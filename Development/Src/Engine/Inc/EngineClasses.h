@@ -20569,6 +20569,8 @@ public:
 	 */
 	void Tick( FLOAT DeltaTime );
 
+	UBOOL IsDisplayingUIMouseCursor() const { return bDisplayHardwareMouseCursor; }
+
 	// FViewportClient interface.
 	virtual void RedrawRequested(FViewport* InViewport) {}
 

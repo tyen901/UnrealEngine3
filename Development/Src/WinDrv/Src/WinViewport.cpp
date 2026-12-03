@@ -798,7 +798,7 @@ void FWindowsViewport::UpdateMouseLock( UBOOL bEnforceMouseLockRequestedFlag )
 	}
 
 	RECT ClipRect;
-	UBOOL bIsHardwareCursorVisible = (GEngine && GEngine->GameViewport && GEngine->GameViewport->bDisplayHardwareMouseCursor);
+	UBOOL bIsHardwareCursorVisible = (GEngine && GEngine->GameViewport && GEngine->GameViewport->IsDisplayingUIMouseCursor());
 	UBOOL bIsAnyCursorVisible = bIsSystemCursorVisible || bIsHardwareCursorVisible;
 	UBOOL bClipRectValid = (::GetClipCursor( &ClipRect ) != 0);
 	UBOOL bHasFocus = HasFocus();

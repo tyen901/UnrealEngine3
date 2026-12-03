@@ -442,6 +442,7 @@
 		901AFC3C12E83C7E00ADC945 /* UnPhysUtils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBB12D4BECB00B26C6F /* UnPhysUtils.cpp */; };
 		901AFC3D12E83C7E00ADC945 /* UnPlayer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBC12D4BECB00B26C6F /* UnPlayer.cpp */; };
 		C412B679FA244A57A52B05AF /* UnPlayerExec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 707B364D4E9D44F6AECD0736 /* UnPlayerExec.cpp */; };
+		958F006073E34E1F802B9271 /* UnGameViewport.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B11429953AE8419BAA83539A /* UnGameViewport.cpp */; };
 		901AFC3E12E83C7E00ADC945 /* UnPNG.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBD12D4BECB00B26C6F /* UnPNG.cpp */; };
 		901AFC3F12E83C7E00ADC945 /* UnPostProcess.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBE12D4BECB00B26C6F /* UnPostProcess.cpp */; };
 		901AFC4012E83C7E00ADC945 /* UnPrefab.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBF12D4BECB00B26C6F /* UnPrefab.cpp */; };
@@ -1390,6 +1391,7 @@
 		90F3064A12D4BECC00B26C6F /* UnPhysUtils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBB12D4BECB00B26C6F /* UnPhysUtils.cpp */; };
 		90F3064B12D4BECC00B26C6F /* UnPlayer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBC12D4BECB00B26C6F /* UnPlayer.cpp */; };
 		57D182913DBA4F06A1031FF7 /* UnPlayerExec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 707B364D4E9D44F6AECD0736 /* UnPlayerExec.cpp */; };
+		59C0753FBECE4B1CB7D7BE92 /* UnGameViewport.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B11429953AE8419BAA83539A /* UnGameViewport.cpp */; };
 		90F3064C12D4BECC00B26C6F /* UnPNG.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBD12D4BECB00B26C6F /* UnPNG.cpp */; };
 		90F3064D12D4BECC00B26C6F /* UnPostProcess.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBE12D4BECB00B26C6F /* UnPostProcess.cpp */; };
 		90F3064E12D4BECC00B26C6F /* UnPrefab.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFBF12D4BECB00B26C6F /* UnPrefab.cpp */; };
@@ -2815,6 +2817,7 @@
 		90F3FFBB12D4BECB00B26C6F /* UnPhysUtils.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysUtils.cpp; sourceTree = "<group>"; };
 		90F3FFBC12D4BECB00B26C6F /* UnPlayer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPlayer.cpp; sourceTree = "<group>"; };
 		707B364D4E9D44F6AECD0736 /* UnPlayerExec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPlayerExec.cpp; sourceTree = "<group>"; };
+		B11429953AE8419BAA83539A /* UnGameViewport.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnGameViewport.cpp; sourceTree = "<group>"; };
 		90F3FFBD12D4BECB00B26C6F /* UnPNG.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPNG.cpp; sourceTree = "<group>"; };
 		90F3FFBE12D4BECB00B26C6F /* UnPostProcess.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPostProcess.cpp; sourceTree = "<group>"; };
 		90F3FFBF12D4BECB00B26C6F /* UnPrefab.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPrefab.cpp; sourceTree = "<group>"; };
@@ -4627,6 +4630,7 @@
 				90F3FFBB12D4BECB00B26C6F /* UnPhysUtils.cpp */,
 				90F3FFBC12D4BECB00B26C6F /* UnPlayer.cpp */,
 				707B364D4E9D44F6AECD0736 /* UnPlayerExec.cpp */,
+				B11429953AE8419BAA83539A /* UnGameViewport.cpp */,
 				90F3FFBD12D4BECB00B26C6F /* UnPNG.cpp */,
 				90F3FFBE12D4BECB00B26C6F /* UnPostProcess.cpp */,
 				90F3FFBF12D4BECB00B26C6F /* UnPrefab.cpp */,
@@ -5183,6 +5187,7 @@
 				90F3064A12D4BECC00B26C6F /* UnPhysUtils.cpp in Sources */,
 				90F3064B12D4BECC00B26C6F /* UnPlayer.cpp in Sources */,
 				57D182913DBA4F06A1031FF7 /* UnPlayerExec.cpp in Sources */,
+				59C0753FBECE4B1CB7D7BE92 /* UnGameViewport.cpp in Sources */,
 				90F3064C12D4BECC00B26C6F /* UnPNG.cpp in Sources */,
 				90F3064D12D4BECC00B26C6F /* UnPostProcess.cpp in Sources */,
 				90F3064E12D4BECC00B26C6F /* UnPrefab.cpp in Sources */,
@@ -5915,6 +5920,7 @@
 				901AFC3C12E83C7E00ADC945 /* UnPhysUtils.cpp in Sources */,
 				901AFC3D12E83C7E00ADC945 /* UnPlayer.cpp in Sources */,
 				C412B679FA244A57A52B05AF /* UnPlayerExec.cpp in Sources */,
+				958F006073E34E1F802B9271 /* UnGameViewport.cpp in Sources */,
 				901AFC3E12E83C7E00ADC945 /* UnPNG.cpp in Sources */,
 				901AFC3F12E83C7E00ADC945 /* UnPostProcess.cpp in Sources */,
 				901AFC4012E83C7E00ADC945 /* UnPrefab.cpp in Sources */,

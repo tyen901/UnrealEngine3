@@ -20504,7 +20504,7 @@ public:
     FStringNoInit PausedMessage;
     FStringNoInit PrecachingMessage;
     BITFIELD bShowTitleSafeZone:1;
-    BITFIELD bDisplayHardwareMouseCursor:1;
+    BITFIELD bDisplayingUIMouseCursor:1;
     BITFIELD bOverrideDiffuseAndSpecular:1;
     BITFIELD bIsPlayInEditorViewport:1;
     BITFIELD bShowSystemMouseCursor:1;
@@ -20794,6 +20794,8 @@ public:
 	 * @param	DeltaTime	The time since the last call to Tick.
 	 */
 	void Tick( FLOAT DeltaTime );
+
+	UBOOL IsDisplayingUIMouseCursor() const { return bDisplayingUIMouseCursor; }
 
 	// FViewportClient interface.
 	virtual void RedrawRequested(FViewport* InViewport) {}

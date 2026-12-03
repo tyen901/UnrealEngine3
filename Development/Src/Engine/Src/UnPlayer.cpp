@@ -307,52 +307,11 @@ UBOOL UPlayerManagerInteraction::InputMotion(INT ControllerId, const FVector& Ti
 UGameViewportClient::UGameViewportClient():
 	ShowFlags(SHOW_ViewMode_Lit|(SHOW_DefaultGame&~SHOW_ViewMode_Mask))
 {
+#if UE3_RETAIL_TD
+	bDisplayingUIMouseCursor = FALSE;
+#else
 	bDisplayHardwareMouseCursor = FALSE;
-}
-
-/**
- * Cleans up all rooted or referenced objects created or managed by the GameViewportClient.  This method is called
- * when this GameViewportClient has been disassociated with the game engine (i.e. is no longer the engine's GameViewport).
- */
-void UGameViewportClient::DetachViewportClient()
-{
-	// notify all interactions to clean up their own references
-	eventGameSessionEnded();
-
-	// if we have a UIController, tear it down now
-	if ( UIController != NULL )
-	{
-		UIController->TearDownUI();
-	}
-
-	UIController = NULL;
-	ViewportConsole = NULL;
-	RemoveFromRoot();
-}
-
-/**
- * Called every frame to allow the game viewport to update time based state.
- * @param	DeltaTime - The time since the last call to Tick.
- */
-void UGameViewportClient::Tick( FLOAT DeltaTime )
-{
-	// first call the unrealscript tick
-	eventTick(DeltaTime);
-
-	// now tick all interactions
-	for ( INT i = 0; i < GlobalInteractions.Num(); i++ )
-	{
-		UInteraction* Interaction = GlobalInteractions(i);
-		Interaction->Tick(DeltaTime);
-	}
-}
-
-FString UGameViewportClient::ConsoleCommand(const FString& Command)
-{
-	FString TruncatedCommand = Command.Left(1000);
-	FConsoleOutputDevice ConsoleOut(ViewportConsole);
-	Exec(*TruncatedCommand,ConsoleOut);
-	return *ConsoleOut;
+#endif
 }
 
 /**
@@ -583,7 +542,7 @@ FVector2D UGameViewportClient::GetMousePosition()
  */
 UBOOL UGameViewportClient::RequiresUncapturedAxisInput() const
 {
-	return Viewport != NULL && bDisplayHardwareMouseCursor == TRUE && Viewport->HasFocus();
+	return Viewport != NULL && IsDisplayingUIMouseCursor() == TRUE && Viewport->HasFocus();
 }
 
 /**
@@ -619,7 +578,7 @@ EMouseCursor UGameViewportClient::GetCursor( FViewport* Viewport, INT X, INT Y )
 
 #endif
 
-	if ( bDisplayHardwareMouseCursor )
+	if ( IsDisplayingUIMouseCursor() )
 	{
 		if ( !bIsPlayingMovie && (Viewport->IsFullscreen() || !bIsWithinTitleBar) )
 		{
@@ -724,64 +683,6 @@ void UGameViewportClient::SetDropDetail(FLOAT DeltaSeconds)
 #endif // 0 
 	}
 }
-
-/**
- * Set this GameViewportClient's viewport and viewport frame to the viewport specified
- */
-void UGameViewportClient::SetViewportFrame( FViewportFrame* InViewportFrame )
-{
-	ViewportFrame = InViewportFrame;
-	SetViewport( ViewportFrame ? ViewportFrame->GetViewport() : NULL );
-}
-
-/**
- * Set this GameViewportClient's viewport to the viewport specified
- */
-void UGameViewportClient::SetViewport( FViewport* InViewport )
-{
-	FViewport* PreviousViewport = Viewport;
-	Viewport = InViewport;
-
-	if ( PreviousViewport == NULL && Viewport != NULL )
-	{
-		// ensure that the player's Origin and Size members are initialized the moment we get a viewport
-		eventLayoutPlayers();
-	}
-
-	if ( UIController != NULL )
-	{
-		UIController->SceneClient->SetRenderViewport(Viewport);
-	}
-
-#if WITH_GFx
-	if(ScaleformInteraction)
-	{
-		ScaleformInteraction->SetRenderViewport(InViewport);
-	}
-#endif
-}
-
-
-/**
- * Retrieve the size of the main viewport.
- *
- * @param	out_ViewportSize	[out] will be filled in with the size of the main viewport
- */
-void UGameViewportClient::GetViewportSize( FVector2D& out_ViewportSize )
-{
-	if ( Viewport != NULL )
-	{
-		out_ViewportSize.X = Viewport->GetSizeX();
-		out_ViewportSize.Y = Viewport->GetSizeY();
-	}
-}
-
-/** @return Whether or not the main viewport is fullscreen or windowed. */
-UBOOL UGameViewportClient::IsFullScreenViewport()
-{
-	return Viewport->IsFullscreen();
-}
-
 
 /**
  * Determine whether a fullscreen viewport should be used in cases where there are multiple players.
@@ -4253,18 +4154,6 @@ FVector2D ULocalPlayer::FastProject(FVector WorldLoc)
 	}
 }
 
-
-void FConsoleOutputDevice::Serialize(const TCHAR* Text,EName Event)
-{
-	FStringOutputDevice::Serialize(Text,Event);
-	FStringOutputDevice::Serialize(TEXT("\n"),Event);
-	GLog->Serialize(Text,Event);
-
-	if( Console != NULL )
-	{
-		Console->eventOutputText(Text);
-	}
-}
 
 /** This will set the StreamingLevels TMap with the current Streaming Level Status and also set which level the player is in **/
 void GetLevelStremingStatus( TMap<FName,INT>& StreamingLevels, FString& LevelPlayerIsInName )
