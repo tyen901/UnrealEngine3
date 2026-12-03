@@ -85,6 +85,38 @@ FLOAT GNegativeOneOneTable[2] = {-1.0f,1.0f};
 /** 
  * Initialization constructor. Passes all parameters to FSceneView constructor
  */
+#if UE3_RETAIL_TD
+FViewInfo::FViewInfo(
+	const FSceneViewFamily* InFamily,
+	FSceneViewStateInterface* InState,
+	INT InParentViewIndex,
+	const FSceneViewFamily* InParentViewFamily,
+	FSynchronizedActorVisibilityHistory* InActorVisibilityHistory,
+	const AActor* InViewActor,
+	const UPostProcessChain* InPostProcessChain,
+	const FPostProcessSettings* InPostProcessSettings,
+	FViewElementDrawer* InDrawer,
+	FLOAT InX,
+	FLOAT InY,
+	FLOAT InSizeX,
+	FLOAT InSizeY,
+	const FMatrix& InViewMatrix,
+	const FMatrix& InProjectionMatrix,
+	const FLinearColor& InBackgroundColor,
+	const FLinearColor& InOverlayColor,
+	const FLinearColor& InColorScale,
+	const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+	FLOAT InLODDistanceFactor,
+	FLOAT InMaxViewDistanceSquaredOverride,
+	UBOOL bInLiteMirror,
+	UBOOL bUseNearFrustumPlane
+	)
+	: FSceneView(InFamily, InState, InParentViewIndex, InParentViewFamily,
+		InActorVisibilityHistory, InViewActor, InPostProcessChain, InPostProcessSettings, InDrawer,
+		InX, InY, InSizeX, InSizeY, InViewMatrix, InProjectionMatrix, InBackgroundColor, InOverlayColor,
+		InColorScale, InHiddenPrimitives, InLODDistanceFactor, InMaxViewDistanceSquaredOverride,
+		bInLiteMirror, bUseNearFrustumPlane)
+#else
 FViewInfo::FViewInfo(
 	const FSceneViewFamily* InFamily,
 	FSceneViewStateInterface* InState,
@@ -135,6 +167,10 @@ FViewInfo::FViewInfo(
 			RenderingOverrides,
 			InLODDistanceFactor
 			)
+#endif
+#if UE3_RETAIL_TD
+	,	bHasTranslucentViewMeshElements(0)
+#endif
 	,	bRenderExponentialFog( FALSE )
 	,	bRequiresVelocities( FALSE )
 	,	bRequiresPrevTransforms( FALSE )
@@ -660,7 +696,8 @@ void FSceneRenderer::ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact
 	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
 	{
 		FViewInfo& View = Views(ViewIndex);
-		if (View.HiddenPrimitives.Find(CompactPrimitiveSceneInfo.Component))
+		if ((View.bLiteMirror && !CompactPrimitiveSceneInfo.Component->bRenderInLiteMirror)
+			|| View.HiddenPrimitives.ContainsItem(CompactPrimitiveSceneInfo.Component))
 		{
 			continue;
 		}
@@ -673,8 +710,9 @@ void FSceneRenderer::ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact
 				STAT(NumMaxDrawDroppedPrimitives++);
 				continue;
 			}
-			if (View.ViewActor && (Bounds.Origin - View.ViewActor->Location).SizeSquared() * Square(View.LODDistanceFactor)
-				> MaxViewDistanceSquaredOverride)
+			if (View.MaxViewDistanceSquaredOverride > 0.0f && View.ViewActor
+				&& (Bounds.Origin - View.ViewActor->Location).SizeSquared() * Square(View.LODDistanceFactor)
+					> View.MaxViewDistanceSquaredOverride)
 			{
 				STAT(NumMaxDrawDroppedPrimitives++);
 				continue;

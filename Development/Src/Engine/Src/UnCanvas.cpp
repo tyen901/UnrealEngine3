@@ -622,16 +622,22 @@ UBOOL FCanvasTileRendererItem::Render( const FCanvas* Canvas )
 		NULL, 
 		0, 
 		0, 
+#if !UE3_RETAIL_TD
 		0,
 		0,
+#endif
 		CanvasRenderTarget->GetSizeX(), 
 		CanvasRenderTarget->GetSizeY(), 
 		FMatrix::Identity,
 		Data->Transform.GetMatrix(), 
 		FLinearColor::Black, 
 		FLinearColor(0.f, 0.f, 0.f, 0.f), 
-		FLinearColor::White, 
+		FLinearColor::White,
+#if UE3_RETAIL_TD
+		TArray<UPrimitiveComponent*>()
+#else
 		TSet<UPrimitiveComponent*>()
+#endif
 		);
 	// Render the batched elements.
 	if( IsInRenderingThread() )
@@ -2163,10 +2169,17 @@ INT DrawStringZ(
 					const FLOAT Y      = StartY + Char.VerticalOffset * YScale;
 					FLOAT SizeX = (Char.USize + XShadowOffset) * XScale;
 					const FLOAT SizeY = (Char.VSize + YShadowOffset) * YScale;
-					const FLOAT U     = Char.StartU / (FLOAT)Tex->OriginalSizeX;
-					const FLOAT V     = Char.StartV / (FLOAT)Tex->OriginalSizeY;
-					const FLOAT SizeU = (Char.USize + XShadowOffset) / (FLOAT)Tex->OriginalSizeX;
-					const FLOAT SizeV = (Char.VSize + YShadowOffset) / (FLOAT)Tex->OriginalSizeY;				
+#if UE3_RETAIL_TD
+					const FLOAT TextureWidth = Tex->SizeX;
+					const FLOAT TextureHeight = Tex->SizeY;
+#else
+					const FLOAT TextureWidth = Tex->OriginalSizeX;
+					const FLOAT TextureHeight = Tex->OriginalSizeY;
+#endif
+					const FLOAT U = Char.StartU / TextureWidth;
+					const FLOAT V = Char.StartV / TextureHeight;
+					const FLOAT SizeU = (Char.USize + XShadowOffset) / TextureWidth;
+					const FLOAT SizeV = (Char.VSize + YShadowOffset) / TextureHeight;
 
                     FLOAT Left, Top, Right, Bottom;
                     Left = X * Depth;
@@ -2841,12 +2854,14 @@ void UCanvas::DrawTile
 	if (XL > 0.f &&
 		YL > 0.f)
 	{
-		// here we use the original size of the texture, not the current size (for instance, 
-		// PVRTC textures, on some platforms anyway, need to be square), but the script code
-		// was written using 0..TexSize coordinates, not 0..1, so to make the 0..1 coords
-		// we divide by what the texture was when the script code was written
+#if UE3_RETAIL_TD
+		const FLOAT SizeX = Tex->GetSurfaceWidth();
+		const FLOAT SizeY = Tex->GetSurfaceHeight();
+#else
+		// Script texture coordinates use the uncooked dimensions (before platform padding).
 		FLOAT SizeX = Tex->GetOriginalSurfaceWidth();
 		FLOAT SizeY = Tex->GetOriginalSurfaceHeight();
+#endif
 
 		::DrawTileZ(
 			Canvas,
@@ -2940,12 +2955,14 @@ void UCanvas::DrawTile
 	if (XL > 0.f &&
 		YL > 0.f)
 	{
-		// here we use the original size of the texture, not the current size (for instance, 
-		// PVRTC textures, on some platforms anyway, need to be square), but the script code
-		// was written using 0..TexSize coordinates, not 0..1, so to make the 0..1 coords
-		// we divide by what the texture was when the script code was written
+#if UE3_RETAIL_TD
+		const FLOAT SizeX = Tex->GetSurfaceWidth();
+		const FLOAT SizeY = Tex->GetSurfaceHeight();
+#else
+		// Script texture coordinates use the uncooked dimensions (before platform padding).
 		FLOAT SizeX = Tex->GetOriginalSurfaceWidth();
 		FLOAT SizeY = Tex->GetOriginalSurfaceHeight();
+#endif
 
 		::DrawTileZ(
 			Canvas,
@@ -3601,12 +3618,14 @@ void UCanvas::DrawTimer
 	if (XL > 0.f &&
 		YL > 0.f)
 	{
-		// here we use the original size of the texture, not the current size (for instance, 
-		// PVRTC textures, on some platforms anyway, need to be square), but the script code
-		// was written using 0..TexSize coordinates, not 0..1, so to make the 0..1 coords
-		// we divide by what the texture was when the script code was written
+#if UE3_RETAIL_TD
+		const FLOAT SizeX = Tex->GetSurfaceWidth();
+		const FLOAT SizeY = Tex->GetSurfaceHeight();
+#else
+		// Script texture coordinates use the uncooked dimensions (before platform padding).
 		FLOAT SizeX = Tex->GetOriginalSurfaceWidth();
 		FLOAT SizeY = Tex->GetOriginalSurfaceHeight();
+#endif
 
 		::DrawTimerZ(
 			Canvas,

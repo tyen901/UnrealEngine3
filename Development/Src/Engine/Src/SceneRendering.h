@@ -631,6 +631,33 @@ public:
 	/** 
 	 * Initialization constructor. Passes all parameters to FSceneView constructor
 	 */
+#if UE3_RETAIL_TD
+	FViewInfo(
+		const FSceneViewFamily* InFamily,
+		FSceneViewStateInterface* InState,
+		INT InParentViewIndex,
+		const FSceneViewFamily* InParentViewFamily,
+		FSynchronizedActorVisibilityHistory* InActorVisibilityHistory,
+		const AActor* InViewActor,
+		const UPostProcessChain* InPostProcessChain,
+		const FPostProcessSettings* InPostProcessSettings,
+		FViewElementDrawer* InDrawer,
+		FLOAT InX,
+		FLOAT InY,
+		FLOAT InSizeX,
+		FLOAT InSizeY,
+		const FMatrix& InViewMatrix,
+		const FMatrix& InProjectionMatrix,
+		const FLinearColor& InBackgroundColor,
+		const FLinearColor& InOverlayColor,
+		const FLinearColor& InColorScale,
+		const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+		FLOAT InLODDistanceFactor = 1.0f,
+		FLOAT InMaxViewDistanceSquaredOverride = 0.0f,
+		UBOOL bInLiteMirror = FALSE,
+		UBOOL bUseNearFrustumPlane = FALSE
+		);
+#else
 	FViewInfo(
 		const FSceneViewFamily* InFamily,
 		FSceneViewStateInterface* InState,
@@ -656,6 +683,7 @@ public:
 		const FRenderingPerformanceOverrides& RenderingOverrides = FRenderingPerformanceOverrides(E_ForceInit),
 		FLOAT InLODDistanceFactor = 1.0f
 		);
+#endif
 
 	/** 
 	* Initialization constructor. 

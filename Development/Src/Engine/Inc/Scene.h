@@ -1788,7 +1788,11 @@ public:
 	FVector4 SpecularOverrideParameter;
 
 	/** The primitives which are hidden for this view. */
+#if UE3_RETAIL_TD
+	TArray<UPrimitiveComponent*> HiddenPrimitives;
+#else
 	TSet<UPrimitiveComponent*> HiddenPrimitives;
+#endif
 
 	/** Per-frame random 2D offset for screen door dissolves */
 	FVector2D ScreenDoorRandomOffset;
@@ -1881,6 +1885,36 @@ public:
 	FVector4 DBATempVariables;
 #endif
  
+#if UE3_RETAIL_TD
+	FLOAT MaxViewDistanceSquaredOverride;
+	UBOOL bLiteMirror;
+
+	FSceneView(
+		const FSceneViewFamily* InFamily,
+		FSceneViewStateInterface* InState,
+		INT InParentViewIndex,
+		const FSceneViewFamily* InParentViewFamily,
+		FSynchronizedActorVisibilityHistory* InActorVisibilityHistory,
+		const AActor* InViewActor,
+		const UPostProcessChain* InPostProcessChain,
+		const FPostProcessSettings* InPostProcessSettings,
+		FViewElementDrawer* InDrawer,
+		FLOAT InX,
+		FLOAT InY,
+		FLOAT InSizeX,
+		FLOAT InSizeY,
+		const FMatrix& InViewMatrix,
+		const FMatrix& InProjectionMatrix,
+		const FLinearColor& InBackgroundColor,
+		const FLinearColor& InOverlayColor,
+		const FLinearColor& InColorScale,
+		const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+		FLOAT InLODDistanceFactor = 1.0f,
+		FLOAT InMaxViewDistanceSquaredOverride = 0.0f,
+		UBOOL bInLiteMirror = FALSE,
+		UBOOL bUseNearFrustumPlane = FALSE
+		);
+#else
 	/** Initialization constructor. */
 	FSceneView(
 		const FSceneViewFamily* InFamily,
@@ -1950,6 +1984,8 @@ public:
 #endif
 		);
 
+#endif
+
 	/** Transforms a point from world-space to the view's screen-space. */
 	FVector4 WorldToScreen(const FVector& WorldPoint) const;
 
@@ -2012,12 +2048,13 @@ public:
 		return DepthAdd / (EncodedW - DepthMul);
 	}
 
+#if !UE3_RETAIL_TD
 private:
-
-#if !CONSOLE
+	#if !CONSOLE
 	void Initialize(UBOOL InUseFauxOrthoViewPos);
-#else
+	#else
 	void Initialize();
+	#endif
 #endif
 	
 };

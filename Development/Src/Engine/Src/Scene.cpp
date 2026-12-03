@@ -333,6 +333,10 @@ FVector4 CreateInvDeviceZToWorldZTransform(FMatrix const & ProjectionMatrix, UBO
 		DepthAdd = - DepthAdd;
 	}
 
+#if UE3_RETAIL_TD
+	const FLOAT InvDepthAdd = 1.0f / DepthAdd;
+	return FVector4(-DepthAdd / DepthMul, DepthMul, InvDepthAdd, DepthMul * InvDepthAdd);
+#else
 	FLOAT SubtractValue = DepthMul / DepthAdd;
 
 	// Subtract a tiny number to avoid divide by 0 errors in the shader when a very far distance is decided from the deph buffer.
@@ -345,8 +349,118 @@ FVector4 CreateInvDeviceZToWorldZTransform(FMatrix const & ProjectionMatrix, UBO
 		1.f / DepthAdd,				// New projection method
 		SubtractValue
 		);
+#endif
 }
 
+#if UE3_RETAIL_TD
+FSceneView::FSceneView(
+	const FSceneViewFamily* InFamily,
+	FSceneViewStateInterface* InState,
+	INT InParentViewIndex,
+	const FSceneViewFamily* InParentViewFamily,
+	FSynchronizedActorVisibilityHistory* InActorVisibilityHistory,
+	const AActor* InViewActor,
+	const UPostProcessChain* InPostProcessChain,
+	const FPostProcessSettings* InPostProcessSettings,
+	FViewElementDrawer* InDrawer,
+	FLOAT InX,
+	FLOAT InY,
+	FLOAT InSizeX,
+	FLOAT InSizeY,
+	const FMatrix& InViewMatrix,
+	const FMatrix& InProjectionMatrix,
+	const FLinearColor& InBackgroundColor,
+	const FLinearColor& InOverlayColor,
+	const FLinearColor& InColorScale,
+	const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+	FLOAT InLODDistanceFactor,
+	FLOAT InMaxViewDistanceSquaredOverride,
+	UBOOL bInLiteMirror,
+	UBOOL bUseNearFrustumPlane
+	):
+	Family(InFamily),
+	State(InState),
+	ParentViewIndex(InParentViewIndex),
+	ParentViewFamily(InParentViewFamily),
+	ActorVisibilityHistory(InActorVisibilityHistory),
+	ViewActor(InViewActor),
+	PostProcessChain(InPostProcessChain),
+	PostProcessSettings(InPostProcessSettings),
+	Drawer(InDrawer),
+	X(InX),
+	Y(InY),
+	ClipX(InX),
+	ClipY(InY),
+	SizeX(InSizeX),
+	SizeY(InSizeY),
+	RenderTargetX(0),
+	RenderTargetY(0),
+	RenderTargetSizeX(Family->RenderTarget->GetSizeX()),
+	RenderTargetSizeY(Family->RenderTarget->GetSizeY()),
+	FrameNumber(UINT_MAX),
+	ViewMatrix(InViewMatrix),
+	ProjectionMatrix(InProjectionMatrix),
+	BackgroundColor(InBackgroundColor),
+	OverlayColor(InOverlayColor),
+	ColorScale(InColorScale),
+	DiffuseOverrideParameter(FVector4(0,0,0,1)),
+	SpecularOverrideParameter(FVector4(0,0,0,1)),
+	HiddenPrimitives(InHiddenPrimitives),
+	ScreenDoorRandomOffset(0.0f, 0.0f),
+	TranslatedViewMatrix(ViewMatrix),
+	PreViewTranslation(0,0,0),
+	TemporalAAParameters(),
+	LODDistanceFactor(InLODDistanceFactor),
+	LODDistanceFactorSquared(Square(InLODDistanceFactor)),
+	bCameraCut(FALSE),
+	bUseLDRSceneColor(FALSE),
+	bIsGameView(GIsGame),
+	bForceLowestMassiveLOD(FALSE),
+	bRenderTemporalAA(FALSE),
+	bForceClear(FALSE),
+	RenderingOverrides(E_ForceInit),
+#if !CONSOLE
+	EditorViewBitflag(1),
+	OverrideLODViewOrigin(0,0,0,0),
+	bAllowTranslucentPrimitivesInHitProxy(TRUE),
+#endif
+	MaxViewDistanceSquaredOverride(InMaxViewDistanceSquaredOverride),
+	bLiteMirror(bInLiteMirror)
+{
+	check(SizeX > 0.0f);
+	check(SizeY > 0.0f);
+
+	ViewProjectionMatrix = ViewMatrix * ProjectionMatrix;
+	InvProjectionMatrix = ProjectionMatrix.Inverse();
+	InvViewMatrix = ViewMatrix.Inverse();
+	InvViewProjectionMatrix = InvProjectionMatrix * InvViewMatrix;
+	TranslatedViewProjectionMatrix = ViewProjectionMatrix;
+	InvTranslatedViewProjectionMatrix = InvViewProjectionMatrix;
+
+	if (ProjectionMatrix.M[3][3] < 1.0f)
+	{
+		ViewOrigin = FVector4(InvViewMatrix.GetOrigin(), 1.0f);
+	}
+	else
+	{
+		ViewOrigin = FVector4(InvViewMatrix.TransformNormal(FVector(0,0,-1)).SafeNormal(), 0.0f);
+	}
+
+	GetViewFrustumBounds(ViewFrustum, ViewProjectionMatrix, bUseNearFrustumPlane);
+	bHasNearClippingPlane = ViewProjectionMatrix.GetFrustumNearPlane(NearClippingPlane);
+	NearClippingDistance = Abs(ProjectionMatrix.M[2][2]) > DELTA
+		? -ProjectionMatrix.M[3][2] / ProjectionMatrix.M[2][2] : 0.0f;
+	bReverseCulling = IsNegativeFloat(ViewMatrix.Determinant());
+
+	InvDeviceZToWorldZTransform = CreateInvDeviceZToWorldZTransform(ProjectionMatrix, GUsesInvertedZ);
+	ScreenPositionScaleBias.Set(
+		0.5f * SizeX / RenderTargetSizeX,
+		-0.5f * SizeY / RenderTargetSizeY,
+		(0.5f * SizeY + RenderTargetY + GPixelCenterOffset) / RenderTargetSizeY,
+		(0.5f * SizeX + RenderTargetX + GPixelCenterOffset) / RenderTargetSizeX
+		);
+}
+#else
 FSceneView::FSceneView(
 	const FSceneViewFamily* InFamily,
 	FSceneViewStateInterface* InState,
@@ -627,6 +741,8 @@ void FSceneView::Initialize()
 			(SizeX / 2.0f + GPixelCenterOffset + RenderTargetX) / RenderTargetSizeX
 		);
 }
+
+#endif
 
 FVector FSceneView::ScreenToWorld(const FVector4& ScreenPoint) const
 {
