@@ -460,11 +460,18 @@ class UDirectionalLightComponent : public ULightComponent
 {
 public:
     //## BEGIN PROPS DirectionalLightComponent
+#if UE3_RETAIL_TD
+    alignas(16) FLOAT TraceDistance;
+    FLOAT PhotonIntensity;
+    INT Photons;
+    FLOAT SoftShadowAngle;
+#else
     FLOAT TraceDistance;
     FLOAT WholeSceneDynamicShadowRadius;
     INT NumWholeSceneDynamicShadowCascades;
     FLOAT CascadeDistributionExponent;
     struct FLightmassDirectionalLightSettings LightmassSettings;
+#endif
     //## END PROPS DirectionalLightComponent
 
     DECLARE_CLASS(UDirectionalLightComponent,ULightComponent,0,Engine)
@@ -472,12 +479,14 @@ public:
 	virtual FVector4 GetPosition() const;
 	virtual ELightComponentType GetLightType() const;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Called after property has changed via e.g. property window or set command.
 	 *
 	 * @param	PropertyThatChanged	UProperty that has been changed, NULL if unknown
 	 */
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#endif
 };
 
 class UDominantDirectionalLightComponent : public UDirectionalLightComponent

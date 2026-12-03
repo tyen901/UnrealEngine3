@@ -330,13 +330,13 @@ public:
 
 	virtual const FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex) const
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 
 	virtual FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex)
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 
@@ -372,7 +372,7 @@ public:
 	virtual FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const
 	{
 		const BYTE Quality = GetRetailEffectiveShadowQuality(ShadowFilterQuality);
-		return &ModShadowProjBoundShaderStates[Quality == SFQ_Low || GRHIShaderPlatform == SP_PCD3D_SM2 ? SFQ_Low : SFQ_Medium];
+		return &ModShadowProjBoundShaderStates[Quality];
 	}
 
 	virtual FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const
@@ -420,7 +420,7 @@ public:
 private:
 
 	/** The DPG info for the point light. */
-	TLightSceneDPGInfo<LightPolicyType> DPGInfos[SDPG_MAX_SceneRender];
+	TLightSceneDPGInfo<LightPolicyType> DPGInfos[LightSceneDPGCount];
 };
 
 #endif

@@ -500,8 +500,10 @@ public:
 	virtual const class FPointLightSceneInfoBase* GetPointLightInfo() const { return NULL; }
 	virtual const class FSpotLightSceneInfo* GetSpotLightInfo() const { return NULL; }
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if distance fading is enabled and passes out distance fade parameters in DistanceFadeValues. */
 	virtual UBOOL GetDirectionalLightDistanceFadeParameters(FVector2D& DistanceFadeValues) const { return FALSE; }
+#endif
 
 	virtual UBOOL DrawTranslucentMesh(
 		const FSceneView& View,

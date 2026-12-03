@@ -562,6 +562,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSkeletalMeshSceneProxy.cpp"
         "${stock_ue3}/Engine/Src/ShadowVolumeRendering.cpp"
         "${stock_ue3}/Engine/Src/LightComponent.cpp"
+        "${stock_ue3}/Engine/Src/DirectionalLightComponent.cpp"
         "${stock_ue3}/Engine/Src/LightSceneInfo.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalRender.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalRenderCPUSkin.cpp"

@@ -8,7 +8,21 @@
 #include "LightRendering.h"
 
 IMPLEMENT_CLASS(UDirectionalLightComponent);
+#if UE3_RETAIL_TD
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(UDirectionalLightComponent) == 0x1a0);
+static_assert(offsetof(UDirectionalLightComponent, TraceDistance) == 0x190);
+#endif
+namespace UE3::RetailEngine
+{
+void StaticClassDirectionalLightComponent()
+{
+	UDirectionalLightComponent::StaticClass();
+}
+}
+#else
 IMPLEMENT_CLASS(UDominantDirectionalLightComponent);
+#endif
 
 /**
  * The directional light policy for TMeshLightingDrawingPolicy.
@@ -43,6 +57,25 @@ public:
 	class PixelParametersType
 	{
 	public:
+#if UE3_RETAIL_TD
+		void Bind(const FShaderParameterMap& ParameterMap)
+		{
+			LightColorParameter.Bind(ParameterMap, TEXT("LightColor"));
+		}
+
+		void SetLight(FShader* PixelShader, const SceneInfoType* Light, const FSceneView* View) const
+		{
+			SetPixelShaderValue(PixelShader->GetPixelShader(), LightColorParameter, FVector(Light->Color.R, Light->Color.G, Light->Color.B));
+		}
+
+		void Serialize(FArchive& Ar)
+		{
+			Ar << LightColorParameter;
+		}
+
+	private:
+		FShaderParameter LightColorParameter;
+#else
 		void Bind(const FShaderParameterMap& ParameterMap)
 		{
 			LightColorParameter.Bind(ParameterMap,TEXT("LightColorAndFalloffExponent"),TRUE);
@@ -88,6 +121,7 @@ public:
 		FShaderParameter LightColorParameter;
 		FShaderParameter bEnableDistanceShadowFadingParameter;
 		FShaderParameter DistanceFadeParameter;
+#endif
 	};
 
 	/**
@@ -142,6 +176,12 @@ class FDirectionalLightSceneInfo : public FLightSceneInfo
 {
 public:
 
+#if UE3_RETAIL_TD
+	explicit FDirectionalLightSceneInfo(const UDirectionalLightComponent* Component)
+		: FLightSceneInfo(Component)
+	{
+	}
+#else
 	/** 
 	 * Radius of the whole scene dynamic shadow centered on the viewer, which replaces the precomputed shadows based on distance from the camera.  
 	 * A Radius of 0 disables the dynamic shadow. This feature is currently only supported on dominant directional lights.
@@ -172,6 +212,7 @@ public:
 		DistanceFieldShadowMapPenumbraSize = Clamp(Component->LightmassSettings.LightSourceAngle / 3.0f, 0.001f, 1.0f);
 		DistanceFieldShadowMapShadowExponent = Component->LightmassSettings.ShadowExponent;
 	}
+#endif
 
 	/** Accesses parameters needed for rendering the light. */
 	virtual void GetParameters(FVector4& LightPositionAndInvRadius, FVector4& LightColorAndFalloffExponent, FVector& LightDirection, FVector2D& SpotAngles) const
@@ -240,6 +281,7 @@ public:
 	}
 #endif
 
+#if !UE3_RETAIL_TD
 	virtual void BeginSceneEditor() 
 	{
 		checkSlow(GIsEditor);
@@ -360,17 +402,20 @@ public:
 		return FSphere(Center, appSqrt(RadiusSquared));
 	}
 
+#endif
+
 	virtual const FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex) const
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 	virtual FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex)
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if distance fading is enabled and passes out distance fade parameters in DistanceFadeValues. */
 	virtual UBOOL GetDirectionalLightDistanceFadeParameters(FVector2D& DistanceFadeValues) const
 	{
@@ -382,6 +427,8 @@ public:
 		DistanceFadeValues = FVector2D(NearDistance, 1.0f / (FarDistance - NearDistance));
 		return WholeSceneDynamicShadowRadius > 0.0f && NumWholeSceneDynamicShadowCascades > 0;
 	}
+
+#endif
 
 	virtual UBOOL DrawTranslucentMesh(
 		const FSceneView& View,
@@ -416,7 +463,7 @@ public:
 	virtual FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const
 	{
 		const BYTE Quality = GetRetailEffectiveShadowQuality(ShadowFilterQuality);
-		return &ModShadowProjBoundShaderStates[Quality == SFQ_Low || GRHIShaderPlatform == SP_PCD3D_SM2 ? SFQ_Low : SFQ_Medium];
+		return &ModShadowProjBoundShaderStates[Quality];
 	}
 
 	virtual FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const
@@ -464,9 +511,10 @@ public:
 private:
 
 	/** The DPG info for the directional light. */
-	TLightSceneDPGInfo<FDirectionalLightPolicy> DPGInfos[SDPG_MAX_SceneRender];
+	TLightSceneDPGInfo<FDirectionalLightPolicy> DPGInfos[LightSceneDPGCount];
 };
 
+#if !UE3_RETAIL_TD
 /**
  * Called after property has changed via e.g. property window or set command.
  *
@@ -485,6 +533,7 @@ void UDirectionalLightComponent::PostEditChangeProperty(FPropertyChangedEvent& P
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif
 
 FLightSceneInfo* UDirectionalLightComponent::CreateSceneInfo() const
 {
@@ -504,6 +553,7 @@ ELightComponentType UDirectionalLightComponent::GetLightType() const
 	return LightType_Directional;
 }
 
+#if !UE3_RETAIL_TD
 void UDominantDirectionalLightComponent::Serialize(FArchive& Ar)
 {
 	if (Ar.Ver() >= VER_DOMINANTLIGHT_NORMALSHADOWS)
@@ -708,3 +758,5 @@ FLOAT UDominantDirectionalLightComponent::GetDominantShadowTransitionDistance(
 	bLightingIsBuilt = GetOwner()->bMovable;
 	return 0.0f;
 }
+
+#endif
