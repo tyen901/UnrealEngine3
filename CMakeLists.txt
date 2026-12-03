@@ -430,6 +430,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ParticleDataManager.cpp"
         "${stock_ue3}/Engine/Src/UnParticleComponents.cpp"
         "${stock_ue3}/Engine/Src/UnInterpCurveEdSetup.cpp"
+        "${stock_ue3}/Engine/Src/UnInterpTrack.cpp"
         "${stock_ue3}/Engine/Src/ParticleBeamTrailVertexFactory.cpp"
         "${stock_ue3}/Engine/Src/ParticleInstancedMeshVertexFactory.cpp"
         "${stock_ue3}/Engine/Src/ParticleSubUVVertexFactory.cpp"

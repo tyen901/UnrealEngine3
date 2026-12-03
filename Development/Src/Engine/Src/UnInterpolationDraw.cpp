@@ -15,14 +15,19 @@ using namespace OC3Ent;
 using namespace Face;
 #endif
 
-static const INT	KeyHalfTriSize = 6;
-static const FColor KeyNormalColor(0,0,0);
-static const FColor KeyCurveColor(100,0,0);
-static const FColor KeyLinearColor(0,100,0);
-static const FColor KeyConstantColor(0,0,100);
-static const FColor	KeySelectedColor(255,128,0);
+namespace MatineeTrackDrawing
+{
+extern const INT KeyHalfTriSize;
+extern const INT KeyVertOffset;
+extern const FColor KeyNormalColor;
+extern const FColor KeyCurveColor;
+extern const FColor KeyLinearColor;
+extern const FColor KeyConstantColor;
+extern const FColor KeySelectedColor;
+}
+using namespace MatineeTrackDrawing;
+
 static const FColor KeyLabelColor(225,225,225);
-static const INT	KeyVertOffset = 3;
 
 static const FLOAT	DrawTrackTimeRes = 0.1f;
 static const FLOAT	CurveHandleScale = 0.5f;
@@ -41,68 +46,6 @@ enum EInterpTrackParticleReplayDragType
 };
 
 	
-/*-----------------------------------------------------------------------------
-  UInterpTrack
------------------------------------------------------------------------------*/
-
-void UInterpTrack::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const FInterpTrackDrawParams& Params )
-{
-#if WITH_EDITORONLY_DATA
-	INT NumKeys = GetNumKeyframes();
-
-	for(INT i=0; i<NumKeys; i++)
-	{
-		FLOAT KeyTime = GetKeyframeTime(i);
-
-		INT PixelPos = appTrunc((KeyTime - Params.StartTime) * Params.PixelsPerSec);
-
-		FIntPoint A(PixelPos - KeyHalfTriSize,	Params.TrackHeight - KeyVertOffset);
-		FIntPoint B(PixelPos + KeyHalfTriSize,	Params.TrackHeight - KeyVertOffset);
-		FIntPoint C(PixelPos,					Params.TrackHeight - KeyVertOffset - KeyHalfTriSize);
-
-		UBOOL bKeySelected = false;
-		for(INT j=0; j<Params.SelectedKeys.Num() && !bKeySelected; j++)
-		{
-			if( Params.SelectedKeys(j).Group == Group && 
-				Params.SelectedKeys(j).Track == this && 
-				Params.SelectedKeys(j).KeyIndex == i )
-				bKeySelected = true;
-		}
-
-		FColor KeyColor = GetKeyframeColor(i);
-		
-		if(Canvas->IsHitTesting()) 
-		{
-			Canvas->SetHitProxy( new HInterpTrackKeypointProxy(Group, this, i) );
-		}
-
-		if(bKeySelected)
-		{
-			DrawTriangle2D(Canvas, A+FIntPoint(-2,1), FVector2D(0,0), B+FIntPoint(2,1), FVector2D(0,0), C+FIntPoint(0,-2), FVector2D(0,0), KeySelectedColor );
-		}
-
-		DrawTriangle2D(Canvas, A, FVector2D(0,0), B, FVector2D(0,0), C, FVector2D(0,0), KeyColor );
-
-		if(Canvas->IsHitTesting()) 
-		{
-			Canvas->SetHitProxy( NULL );
-		}
-	}
-#endif // WITH_EDITORONLY_DATA
-}
-
-/** Return color to draw each keyframe in Matinee. */
-FColor UInterpTrack::GetKeyframeColor(INT KeyIndex) const
-{
-	return KeyNormalColor;
-}
-
-/** Get the icon to draw for this track in Matinee. */
-UMaterial* UInterpTrack::GetTrackIcon() const
-{
-	return (UMaterial*)StaticLoadObject( UMaterial::StaticClass(), NULL, TEXT("EditorMaterials.MatineeGroups.MAT_Groups_Float_Mat"), NULL, LOAD_None, NULL );
-}
-
 /*-----------------------------------------------------------------------------
   UInterpTrackMove
 -----------------------------------------------------------------------------*/
@@ -526,32 +469,6 @@ void UInterpTrackMove::Render3DTrack(UInterpTrackInst* TrInst,
 UMaterial* UInterpTrackMove::GetTrackIcon() const
 {
 	return (UMaterial*)StaticLoadObject( UMaterial::StaticClass(), NULL, TEXT("EditorMaterials.MatineeGroups.MAT_Groups_Move_Mat"), NULL, LOAD_None, NULL );
-}
-
-/*-----------------------------------------------------------------------------
-	UInterpTrackFloatBase
------------------------------------------------------------------------------*/
-
-/** Return color to draw each keyframe in Matinee. */
-FColor UInterpTrackFloatBase::GetKeyframeColor(INT KeyIndex) const
-{
-	if( KeyIndex < 0 || KeyIndex >= FloatTrack.Points.Num() )
-	{
-		return KeyNormalColor;
-	}
-
-	if( FloatTrack.Points(KeyIndex).IsCurveKey() )
-	{
-		return KeyCurveColor;
-	}
-	else if( FloatTrack.Points(KeyIndex).InterpMode == CIM_Linear )
-	{
-		return KeyLinearColor;
-	}
-	else
-	{
-		return KeyConstantColor;
-	}
 }
 
 /*-----------------------------------------------------------------------------

@@ -28,6 +28,15 @@ struct HInterpTrackKeypointProxy : public HHitProxy
 
 	/** Tracks group */
 	class UInterpGroup*		Group;
+
+#if UE3_RETAIL_TD
+    INT TrackIndex;
+    INT KeyIndex;
+
+    HInterpTrackKeypointProxy(class UInterpGroup* InGroup, INT InTrackIndex, INT InKeyIndex)
+        : HHitProxy(HPP_UI), Group(InGroup), TrackIndex(InTrackIndex), KeyIndex(InKeyIndex)
+    {}
+#else
 	/** Track which had a keyframe hit */
 	class UInterpTrack*		Track;
 	/** Index of hit keyframe */
@@ -39,6 +48,7 @@ struct HInterpTrackKeypointProxy : public HHitProxy
 		Track(InTrack),
 		KeyIndex(InKeyIndex)
 	{}
+#endif
 
 	virtual EMouseCursor GetMouseCursor()
 	{

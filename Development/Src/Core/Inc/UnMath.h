@@ -4446,12 +4446,14 @@ enum EInterpCurveMode
 	/** A curve like CIM_Curve, but the arrive and leave tangents are not forced to be the same, so you can create a 'corner' at this key. */
 	CIM_CurveBreak,
 
+#if !UE3_RETAIL_TD
 	/** A cubic-hermite curve between two keypoints, using Arrive/Leave tangents. These tangents will be automatically
 	    updated when points are moved, etc.  Tangents are clamped and will plateau at curve start and end points. */
 	CIM_CurveAutoClamped,
 
 	/** Invalid or unknown curve type. */
 	CIM_Unknown
+#endif
 };
 
 template< class T > class FInterpCurvePoint
@@ -4495,7 +4497,13 @@ public:
 
 	FORCEINLINE UBOOL IsCurveKey() const
 	{
-		return ((InterpMode == CIM_CurveAuto) || (InterpMode == CIM_CurveAutoClamped) || (InterpMode == CIM_CurveUser) || (InterpMode == CIM_CurveBreak));
+#if !UE3_RETAIL_TD
+		if (InterpMode == CIM_CurveAutoClamped)
+		{
+			return TRUE;
+		}
+#endif
+		return InterpMode == CIM_CurveAuto || InterpMode == CIM_CurveUser || InterpMode == CIM_CurveBreak;
 	}
 
 
@@ -4547,7 +4555,9 @@ template< class U > void CurveFindIntervalBounds( const FInterpCurvePoint<FLinea
 /** Which interpolation method to use, needed for backwards compatibility. */
 enum EInterpMethodType
 {
+#if !UE3_RETAIL_TD
 	IMT_UseFixedTangentEvalAndNewAutoTangents,
+#endif
 	IMT_UseFixedTangentEval,
 	IMT_UseBrokenTangentEval
 };
@@ -5155,13 +5165,19 @@ public:
 		{
 			T ArriveTangent = Points(PointIndex).ArriveTangent;
 			T LeaveTangent = Points(PointIndex).LeaveTangent;
+			const BYTE Mode = Points(PointIndex).InterpMode;
+#if UE3_RETAIL_TD
+			const UBOOL bAutoTangent = Mode == CIM_CurveAuto;
+#else
+			const UBOOL bAutoTangent = Mode == CIM_CurveAuto || Mode == CIM_CurveAutoClamped;
+#endif
 
 			if(PointIndex == 0)
 			{
 				if(PointIndex < Points.Num()-1) // Start point
 				{
 					// If first section is not a curve, or is a curve and first point has manual tangent setting.
-					if( Points(PointIndex).InterpMode == CIM_CurveAuto || Points(PointIndex).InterpMode == CIM_CurveAutoClamped )
+					if( bAutoTangent )
 					{
 						appMemset( &LeaveTangent, 0, sizeof(T) );
 					}
@@ -5175,10 +5191,11 @@ public:
 			{
 				if(PointIndex < Points.Num()-1) // Inner point
 				{
-					if( Points(PointIndex).InterpMode == CIM_CurveAuto || Points(PointIndex).InterpMode == CIM_CurveAutoClamped )
+					if( bAutoTangent )
 					{
 						if( Points(PointIndex-1).IsCurveKey() && Points(PointIndex).IsCurveKey() )
 						{
+#if !UE3_RETAIL_TD
 							if( InterpMethod == IMT_UseFixedTangentEvalAndNewAutoTangents )
 							{
 								const UBOOL bWantClamping = ( Points( PointIndex ).InterpMode == CIM_CurveAutoClamped );
@@ -5195,6 +5212,7 @@ public:
 									ArriveTangent );					// Out
 							}
 							else
+#endif
 							{
 								LegacyAutoCalcTangent(
 									Points( PointIndex - 1 ).OutVal,
@@ -5217,7 +5235,7 @@ public:
 				else // End point
 				{
 					// If last section is not a curve, or is a curve and final point has manual tangent setting.
-					if( Points(PointIndex).InterpMode == CIM_CurveAuto || Points(PointIndex).InterpMode == CIM_CurveAutoClamped )
+					if( bAutoTangent )
 					{
 						appMemset( &ArriveTangent, 0, sizeof(T) );
 					}
@@ -5263,6 +5281,9 @@ public:
 
 		Ar << Curve.Points;
 
+#if UE3_RETAIL_TD
+		Ar << Curve.InterpMethod;
+#else
 		if( Ar.IsLoading() && Ar.Ver() < VER_NEW_CURVE_AUTO_TANGENTS )
 		{
 			// Old packages store the interp method value one less than what it should be
@@ -5273,11 +5294,13 @@ public:
 		{
 			Ar << Curve.InterpMethod;
 		}
+#endif
 
 		return Ar;
 	}
 
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	UBOOL UsingLegacyInterpMethod() const
 	{
@@ -5307,6 +5330,7 @@ public:
 			InterpMethod = IMT_UseFixedTangentEvalAndNewAutoTangents;
 		}
 	}
+#endif
 
 };
 
@@ -5317,8 +5341,11 @@ public:
 	{
 		appMemzero( &this->Points, sizeof(this->Points) );
 
-		// Always use new auto-tangents unless we're working with older data
+#if UE3_RETAIL_TD
+		this->InterpMethod = IMT_UseFixedTangentEval;
+#else
 		this->InterpMethod = IMT_UseFixedTangentEvalAndNewAutoTangents;
+#endif
 	}
 };
 

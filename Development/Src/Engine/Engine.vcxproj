@@ -242,6 +242,7 @@
     <ClCompile Include="Src\UnGame.cpp" />
     <ClCompile Include="Src\UnInterpCurveEdSetup.cpp" />
     <ClCompile Include="Src\UnInterpolation.cpp" />
+    <ClCompile Include="Src\UnInterpTrack.cpp" />
     <ClCompile Include="Src\UnInterpolationCurveEd.cpp" />
     <ClCompile Include="Src\UnInterpolationDraw.cpp" />
     <ClCompile Include="Src\UnJPEG.cpp" />

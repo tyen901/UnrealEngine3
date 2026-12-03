@@ -954,6 +954,9 @@
     <ClCompile Include="Src\UnInterpolation.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnInterpTrack.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnInterpolationCurveEd.cpp">
       <Filter>Src</Filter>
     </ClCompile>

@@ -759,6 +759,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UStruct* Defa
 			}
 
 
+#if !UE3_RETAIL_TD
 			//@{
 			//@compatibility
 			// Check to see if we are loading an old InterpCurve Struct.
@@ -774,6 +775,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UStruct* Defa
 				}
 			}
 			//@}
+#endif
 
 
 			UBOOL bSkipSkipWarning = FALSE;
@@ -944,6 +946,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UStruct* Defa
 					Tag.SerializeTaggedProperty( Ar, Property, DestAddress, Tag.Size, NULL );
 
 
+#if !UE3_RETAIL_TD
 					//@{
 					//@compatibility
 					// If we're fixing up interp curves, we need to set the curve method property manually.
@@ -958,6 +961,7 @@ void UStruct::SerializeTaggedProperties( FArchive& Ar, BYTE* Data, UStruct* Defa
 						*(BYTE*)((BYTE*)DestAddress + CurveMethodProperty->Offset) = *(BYTE*)((BYTE*)DestAddress + CurveMethodProperty->Offset) + 1;
 					}
 					//@}
+#endif
 
 
 					AdvanceProperty = TRUE;

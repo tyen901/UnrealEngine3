@@ -47,7 +47,6 @@ IMPLEMENT_CLASS(UInterpGroupInstAI);
 IMPLEMENT_CLASS(UInterpGroupCamera);
 IMPLEMENT_CLASS(UInterpGroupInstCamera);
 
-IMPLEMENT_CLASS(UInterpTrack);
 IMPLEMENT_CLASS(UInterpTrackInst);
 
 IMPLEMENT_CLASS(UInterpTrackInstProperty);
@@ -60,7 +59,6 @@ IMPLEMENT_CLASS(UInterpTrackMoveAxis);
 IMPLEMENT_CLASS(UInterpTrackToggle);
 IMPLEMENT_CLASS(UInterpTrackInstToggle);
 
-IMPLEMENT_CLASS(UInterpTrackFloatBase);
 IMPLEMENT_CLASS(UInterpTrackVectorBase);
 IMPLEMENT_CLASS(UInterpTrackLinearColorBase);
 
@@ -3619,81 +3617,6 @@ FString FInterpEdSelKey::GetOwningTrackSubGroupName( INT* piSubTrack )
 	return FString();
 }
 
-/*-----------------------------------------------------------------------------
- UInterpTrack
------------------------------------------------------------------------------*/
-
-
-/** 
- *	Conditionally calls PreviewUpdateTrack depending on whether or not the track is enabled.
- */
-void UInterpTrack::ConditionalPreviewUpdateTrack(FLOAT NewPosition, class UInterpTrackInst* TrInst)
-{
-	// Is the track enabled?
-	UBOOL bIsTrackEnabled = !bDisableTrack;
-	UInterpGroupInst* GrInst = Cast<UInterpGroupInst>( TrInst->GetOuter() );
-	if( GrInst != NULL )
-	{
-		USeqAct_Interp* Seq = Cast<USeqAct_Interp>( GrInst->GetOuter() );
-		if( Seq != NULL )
-		{
-			if( ActiveCondition == ETAC_GoreEnabled && !Seq->bShouldShowGore ||
-				ActiveCondition == ETAC_GoreDisabled && Seq->bShouldShowGore )
-			{
-				bIsTrackEnabled = FALSE;
-			}
-		}
-	}
-
-	if(bIsTrackEnabled)
-	{
-		PreviewUpdateTrack( NewPosition, TrInst );
-	}
-	else
-	{
-		TrInst->RestoreActorState(this);
-	}
-}
-
-/** 
- *	Conditionally calls UpdateTrack depending on whether or not the track is enabled.
- */
-void UInterpTrack::ConditionalUpdateTrack(FLOAT NewPosition, class UInterpTrackInst* TrInst, UBOOL bJump)
-{
-	// Is the track enabled?
-	UBOOL bIsTrackEnabled = !bDisableTrack;
-	UInterpGroupInst* GrInst = Cast<UInterpGroupInst>( TrInst->GetOuter() );
-	if( GrInst != NULL )
-	{
-		USeqAct_Interp* Seq = Cast<USeqAct_Interp>( GrInst->GetOuter() );
-		if( Seq != NULL )
-		{
-			if( ActiveCondition == ETAC_GoreEnabled && !Seq->bShouldShowGore ||
-				ActiveCondition == ETAC_GoreDisabled && Seq->bShouldShowGore )
-			{
-				bIsTrackEnabled = FALSE;
-			}
-		}
-	}
-
-	if( bIsTrackEnabled )
-	{
-		UpdateTrack(NewPosition, TrInst, bJump);
-	}
-	else
-	{
-		TrInst->RestoreActorState(this);
-	}
-}
-
-
-/** Get the name of the class used to help out when adding tracks, keys, etc. in UnrealEd.
-* @return	String name of the helper class.*/
-const FString	UInterpTrack::GetEdHelperClassName() const
-{
-	return FString( TEXT("UnrealEd.InterpTrackHelper") );
-}
-
 /** 
  * Returns the outer group of this track.  If this track is a subtrack, the group of its parent track is returned
  */
@@ -6266,129 +6189,6 @@ void UInterpTrackMove::ReduceKeys( FLOAT IntervalStart, FLOAT IntervalEnd, FLOAT
 		}
 	}
 }
-/*-----------------------------------------------------------------------------
-  UInterpTrackFloatBase
------------------------------------------------------------------------------*/
-
-/** Total number of keyframes in this track. */
-INT UInterpTrackFloatBase::GetNumKeyframes() const
-{
-	return FloatTrack.Points.Num();
-}
-
-/** Get first and last time of keyframes in this track. */
-void UInterpTrackFloatBase::GetTimeRange(FLOAT& StartTime, FLOAT& EndTime) const
-{
-	if(FloatTrack.Points.Num() == 0)
-	{
-		StartTime = 0.f;
-		EndTime = 0.f;
-	}
-	else
-	{
-		StartTime = FloatTrack.Points(0).InVal;
-		EndTime = FloatTrack.Points( FloatTrack.Points.Num()-1 ).InVal;
-	}
-}
-
-/** Get the time of the keyframe with the given index. */
-FLOAT UInterpTrackFloatBase::GetKeyframeTime(INT KeyIndex) const
-{
-	if( KeyIndex < 0 || KeyIndex >= FloatTrack.Points.Num() )
-		return 0.f;
-
-	return FloatTrack.Points(KeyIndex).InVal;
-}
-
-/** Change the time position of an existing keyframe. This can change the index of the keyframe - the new index is returned. */
-INT UInterpTrackFloatBase::SetKeyframeTime(INT KeyIndex, FLOAT NewKeyTime, UBOOL bUpdateOrder)
-{
-	if( KeyIndex < 0 || KeyIndex >= FloatTrack.Points.Num() )
-		return KeyIndex;
-
-	INT NewKeyIndex = KeyIndex;
-	if(bUpdateOrder)
-	{
-		NewKeyIndex = FloatTrack.MovePoint(KeyIndex, NewKeyTime);
-	}
-	else
-	{
-		FloatTrack.Points(KeyIndex).InVal = NewKeyTime;
-	}
-
-	FloatTrack.AutoSetTangents(CurveTension);
-
-	return NewKeyIndex;
-}
-
-/** Remove the keyframe with the given index. */
-void UInterpTrackFloatBase::RemoveKeyframe(INT KeyIndex)
-{
-	if( KeyIndex < 0 || KeyIndex >= FloatTrack.Points.Num() )
-		return;
-
-	FloatTrack.Points.Remove(KeyIndex);
-
-	FloatTrack.AutoSetTangents(CurveTension);
-}
-
-
-/** 
- *	Duplicate the keyframe with the given index to the specified time. 
- *	Returns the index of the newly created key.
- */
-INT UInterpTrackFloatBase::DuplicateKeyframe(INT KeyIndex, FLOAT NewKeyTime)
-{
-	if( KeyIndex < 0 || KeyIndex >= FloatTrack.Points.Num() )
-	{
-		return INDEX_NONE;
-	}
-
-	FInterpCurvePoint<FLOAT> FloatPoint = FloatTrack.Points(KeyIndex);
-	INT NewKeyIndex = FloatTrack.AddPoint(NewKeyTime, 0.f);
-	FloatTrack.Points(NewKeyIndex) = FloatPoint; // Copy properties from source key.
-	FloatTrack.Points(NewKeyIndex).InVal = NewKeyTime;
-
-	FloatTrack.AutoSetTangents(CurveTension);
-
-	return NewKeyIndex;
-}
-
-/** Return the closest time to the time passed in that we might want to snap to. */
-UBOOL UInterpTrackFloatBase::GetClosestSnapPosition(FLOAT InPosition, TArray<INT> &IgnoreKeys, FLOAT& OutPosition)
-{
-	if(FloatTrack.Points.Num() == 0)
-	{
-		return false;
-	}
-
-	UBOOL bFoundSnap = false;
-	FLOAT ClosestSnap = 0.f;
-	FLOAT ClosestDist = BIG_NUMBER;
-	for(INT i=0; i<FloatTrack.Points.Num(); i++)
-	{
-		if(!IgnoreKeys.ContainsItem(i))
-		{
-			FLOAT Dist = Abs( FloatTrack.Points(i).InVal - InPosition );
-			if(Dist < ClosestDist)
-			{
-				ClosestSnap = FloatTrack.Points(i).InVal;
-				ClosestDist = Dist;
-				bFoundSnap = true;
-			}
-		}
-	}
-
-	OutPosition = ClosestSnap;
-	return bFoundSnap;
-}
-
-void UInterpTrackFloatBase::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	FloatTrack.AutoSetTangents(CurveTension);
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
 /*-----------------------------------------------------------------------------
 	UInterpTrackToggle
 -----------------------------------------------------------------------------*/
