@@ -324,6 +324,7 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	{
 		bVelocityIsSupressed = TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else
 	{
 		const USkeletalMeshComponent* SkeletalMeshComponent = ConstCast<USkeletalMeshComponent>(InComponent);
@@ -336,6 +337,7 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 			}
 		}
 	}
+#endif
 
 	if( MaxDrawDistance == 0 )
 	{
