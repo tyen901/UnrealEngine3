@@ -24,7 +24,10 @@ struct FCookPackagesOptions
 		Ready,
 	};
 
-	EInitialization Initialize(const FString& Params);
+	UBOOL SelectPlatform(const TCHAR* Params);
+	void ParseCommandLine(const FString& Params);
+	UBOOL GeneratesJobs() const;
+	EInitialization PrepareOutput(const FString& Params);
 	UBOOL IsSelectedPackage(const FFilename& Filename) const;
 
 	const TCHAR* GetPlatformName() const;
@@ -56,11 +59,12 @@ struct FCookPackagesOptions
 	FString JobName;
 
 private:
-	UBOOL SelectPlatform(const TCHAR* Params);
 	UBOOL BindConsoleCookers();
-	UBOOL PrepareDistributedJob(const TCHAR* Params, const TArray<FString>& Tokens, const TArray<FString>& Switches);
-	void WriteJobs(const TArray<FString>& Packages, INT NumBuckets, FLOAT PackagesPerBucket) const;
+	EInitialization PrepareDistributedJob(const TCHAR* Params);
+	UBOOL WriteJobs(const TArray<FString>& Packages, INT NumBuckets, FLOAT PackagesPerBucket) const;
 
+	TArray<FString> Tokens;
+	TArray<FString> Switches;
 	TSet<FString> SelectedPackages;
 };
 }

@@ -328,6 +328,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/CookPackageAssets.cpp"
         "${stock_ue3}/UnrealEd/Src/UnAudioCompress.cpp"
         "${stock_ue3}/Editor/Src/CookPackagesOptions.cpp"
+        "${stock_ue3}/Editor/Src/CookPackagesCommandlet.cpp"
         "${stock_ue3}/Editor/Src/PersistentCookerData.cpp"
         "${stock_ue3}/Editor/Src/ScriptExporters.cpp"
         "${stock_ue3}/Editor/Src/UConformCommandlet.cpp"

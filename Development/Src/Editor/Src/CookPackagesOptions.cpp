@@ -140,19 +140,9 @@ UBOOL FCookPackagesOptions::BindConsoleCookers()
 	return TRUE;
 }
 
-FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FString& Params)
+void FCookPackagesOptions::ParseCommandLine(const FString& Params)
 {
-	if (!SelectPlatform(*Params) || !BindConsoleCookers())
-	{
-		return EInitialization::Failed;
-	}
-
-	TArray<FString> Tokens;
-	TArray<FString> Switches;
 	appParseCommandLine(*Params, Tokens, Switches);
-	GIsCooking = TRUE;
-	GIsCookingForDemo = HasSwitch(Switches, TEXT("COOKFORDEMO"));
-	GCookingTarget = Platform;
 
 	bSkipCookingMaps = HasSwitch(Switches, TEXT("SKIPMAPS"));
 	bIniFilesOnly = HasSwitch(Switches, TEXT("INISONLY"));
@@ -169,6 +159,24 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FSt
 	{
 		UserModName = TEXT("UserMod");
 	}
+}
+
+UBOOL FCookPackagesOptions::GeneratesJobs() const
+{
+	return bDistributed && !bCookMapsOnly && !HasSwitch(Switches, TEXT("JOBPACKAGES"))
+		&& HasSwitch(Switches, TEXT("GENERATEJOBS"));
+}
+
+FCookPackagesOptions::EInitialization FCookPackagesOptions::PrepareOutput(const FString& Params)
+{
+	if (!BindConsoleCookers())
+	{
+		return EInitialization::Failed;
+	}
+
+	GIsCooking = TRUE;
+	GIsCookingForDemo = HasSwitch(Switches, TEXT("COOKFORDEMO"));
+	GCookingTarget = Platform;
 
 	CookedOutputDirectory = (appGameDir() + GetCookedDirectory()) + PATH_SEPARATOR;
 	if (!GFileManager->MakeDirectory(*CookedOutputDirectory, TRUE))
@@ -179,9 +187,10 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FSt
 
 	if (bDistributed)
 	{
-		if (PrepareDistributedJob(*Params, Tokens, Switches))
+		const EInitialization JobResult = PrepareDistributedJob(*Params);
+		if (JobResult != EInitialization::Ready)
 		{
-			return EInitialization::GeneratedJobs;
+			return JobResult;
 		}
 		const FString JobDirectory = (appGameDir() + TEXT("Jobs-") + GetPlatformName()) * JobName;
 		CookedOutputDirectory = (JobDirectory * GetCookedDirectory()) + PATH_SEPARATOR;
@@ -190,8 +199,7 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FSt
 	return EInitialization::Ready;
 }
 
-UBOOL FCookPackagesOptions::PrepareDistributedJob(const TCHAR* Params, const TArray<FString>& Tokens,
-	const TArray<FString>& Switches)
+FCookPackagesOptions::EInitialization FCookPackagesOptions::PrepareDistributedJob(const TCHAR* Params)
 {
 	INT JobBucket = 0;
 	if (!bCookMapsOnly)
@@ -212,6 +220,11 @@ UBOOL FCookPackagesOptions::PrepareDistributedJob(const TCHAR* Params, const TAr
 		{
 			INT NumBuckets = 10;
 			Parse(Params, TEXT("NumBuckets="), NumBuckets);
+			if (NumBuckets <= 0)
+			{
+				warnf(NAME_Error, TEXT("NumBuckets must be positive."));
+				return EInitialization::Failed;
+			}
 			TArray<FString> Packages;
 			const TArray<FString> PackageFiles = GPackageFileCache->GetPackageFileList();
 			for (INT FileIndex = 0; FileIndex < PackageFiles.Num(); ++FileIndex)
@@ -231,8 +244,8 @@ UBOOL FCookPackagesOptions::PrepareDistributedJob(const TCHAR* Params, const TAr
 			const FLOAT PackagesPerBucket = static_cast<FLOAT>(Packages.Num()) / NumBuckets;
 			if (HasSwitch(Switches, TEXT("GENERATEJOBS")))
 			{
-				WriteJobs(Packages, NumBuckets, PackagesPerBucket);
-				return TRUE;
+				return WriteJobs(Packages, NumBuckets, PackagesPerBucket)
+					? EInitialization::GeneratedJobs : EInitialization::Failed;
 			}
 
 			Parse(Params, TEXT("JobBucket="), JobBucket);
@@ -244,14 +257,19 @@ UBOOL FCookPackagesOptions::PrepareDistributedJob(const TCHAR* Params, const TAr
 	{
 		JobName = FString::Printf(TEXT("Job_%d"), JobBucket);
 	}
-	return FALSE;
+	return EInitialization::Ready;
 }
 
-void FCookPackagesOptions::WriteJobs(const TArray<FString>& Packages, INT NumBuckets, FLOAT PackagesPerBucket) const
+UBOOL FCookPackagesOptions::WriteJobs(const TArray<FString>& Packages, INT NumBuckets, FLOAT PackagesPerBucket) const
 {
 	const FString Filename = CookedOutputDirectory * TEXT("Jobs.xml");
 	GFileManager->Delete(*Filename);
 	TScopedPointer<FArchive> Writer(GFileManager->CreateFileWriter(*Filename));
+	if (!Writer)
+	{
+		warnf(NAME_Error, TEXT("Couldn't write %s"), *Filename);
+		return FALSE;
+	}
 
 	WriteAnsi(*Writer, TEXT("<JobDescriptions>\r\n\t<Jobs>\r\n"));
 	for (INT Bucket = 0; Bucket < NumBuckets; ++Bucket)
@@ -268,7 +286,12 @@ void FCookPackagesOptions::WriteJobs(const TArray<FString>& Packages, INT NumBuc
 		WriteAnsi(*Writer, Job);
 	}
 	WriteAnsi(*Writer, TEXT("\t</Jobs>\r\n</JobDescriptions>\r\n"));
-	Writer->Close();
+	if (!Writer->Close())
+	{
+		warnf(NAME_Error, TEXT("Couldn't finish writing %s"), *Filename);
+		return FALSE;
+	}
+	return TRUE;
 }
 
 UBOOL FCookPackagesOptions::IsSelectedPackage(const FFilename& Filename) const
