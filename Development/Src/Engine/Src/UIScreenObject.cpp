@@ -1,5 +1,8 @@
 #include "EnginePrivate.h"
 #include "UIScreenObject.h"
+#include "UIObject.h"
+#include "UIScene.h"
+#include "UIState.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIScreenValue_Bounds) == 0x1c);
@@ -27,5 +30,199 @@ const UUIScene* UUIScreenObject::GetScene() const
 UUIScene* UUIScreenObject::GetScene()
 {
 	return NULL;
+}
+UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
+{
+	return static_cast<UINT>(PlayerIndex) < UCONST_MAX_SUPPORTED_GAMEPADS &&
+		(PlayerInputMask & (1u << PlayerIndex)) != 0;
+}
+
+ULocalPlayer* UUIScreenObject::GetPlayerOwner(INT PlayerIndex)
+{
+	if (PlayerIndex != INDEX_NONE)
+	{
+		return GEngine && GEngine->GamePlayers.IsValidIndex(PlayerIndex)
+			? GEngine->GamePlayers(PlayerIndex) : NULL;
+	}
+
+	UUIScene* Scene = GetScene();
+	if (!Scene)
+	{
+		return NULL;
+	}
+	if (Scene->PlayerOwner)
+	{
+		return Scene->PlayerOwner;
+	}
+	return GEngine && GEngine->GamePlayers.Num() > 0 ? GEngine->GamePlayers(0) : NULL;
+}
+
+INT UUIScreenObject::GetBestPlayerIndex() const
+{
+	const UUIScene* Scene = GetScene();
+	if (!Scene)
+	{
+		return 0;
+	}
+	INT PlayerIndex = Scene->LastPlayerIndex;
+	if (PlayerIndex == INDEX_NONE && Scene->PlayerOwner)
+	{
+		PlayerIndex = GEngine->GamePlayers.FindItemIndex(Scene->PlayerOwner);
+	}
+	return Max(PlayerIndex, 0);
+}
+
+INT UUIScreenObject::GetObjectCount() const
+{
+	INT Count = 1;
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Count += Children(Index)->GetObjectCount();
+	}
+	return Count;
+}
+
+UUIState* UUIScreenObject::GetCurrentState(INT PlayerIndex) const
+{
+	for (INT Index = StateStack.Num() - 1; Index >= 0; --Index)
+	{
+		UUIState* State = StateStack(Index);
+		if (State && (!GIsGame || PlayerIndex == INDEX_NONE || State->IsActiveForPlayer(PlayerIndex)))
+		{
+			return State;
+		}
+	}
+	return NULL;
+}
+
+UBOOL UUIScreenObject::HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const
+{
+	for (INT Index = 0; Index < StateStack.Num(); ++Index)
+	{
+		UUIState* State = StateStack(Index);
+		if ((!StateClass || State->IsA(StateClass)) && State->IsActiveForPlayer(PlayerIndex))
+		{
+			if (StateIndex)
+			{
+				*StateIndex = Index;
+			}
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UUIObject* UUIScreenObject::GetFocusControl(UBOOL bRecurse, INT PlayerIndex,
+	UUIObject* FPlayerInteractionData::*FocusField) const
+{
+	if (!FocusControls.IsValidIndex(PlayerIndex))
+	{
+		return NULL;
+	}
+	UUIObject* Focused = FocusControls(PlayerIndex).*FocusField;
+	if (Focused && bRecurse)
+	{
+		if (UUIObject* Descendant = Focused->GetFocusControl(TRUE, PlayerIndex, FocusField))
+		{
+			return Descendant;
+		}
+	}
+	return Focused;
+}
+
+UUIObject* UUIScreenObject::GetFocusedControl(UBOOL bRecurse, INT PlayerIndex) const
+{
+	return GetFocusControl(bRecurse, PlayerIndex, &FPlayerInteractionData::FocusedControl);
+}
+
+UUIObject* UUIScreenObject::GetLastFocusedControl(UBOOL bRecurse, INT PlayerIndex) const
+{
+	return GetFocusControl(bRecurse, PlayerIndex, &FPlayerInteractionData::LastFocusedControl);
+}
+
+void UUIScreenObject::OverrideLastFocusedControl(INT PlayerIndex, UUIObject* ChildToFocus)
+{
+	if (FocusControls.IsValidIndex(PlayerIndex))
+	{
+		FocusControls(PlayerIndex).LastFocusedControl = ChildToFocus;
+	}
+}
+
+void UUIScreenObject::execIsInitialized(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsInitialized();
+}
+
+void UUIScreenObject::execIsNeverFocused(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsNeverFocused();
+}
+
+void UUIScreenObject::execAcceptsPlayerInput(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = AcceptsPlayerInput(PlayerIndex);
+}
+
+void UUIScreenObject::execGetPlayerOwner(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<ULocalPlayer**>(Result) = GetPlayerOwner(PlayerIndex);
+}
+
+void UUIScreenObject::execGetBestPlayerIndex(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetBestPlayerIndex();
+}
+
+void UUIScreenObject::execGetObjectCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetObjectCount();
+}
+
+void UUIScreenObject::execGetCurrentState(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<UUIState**>(Result) = GetCurrentState(PlayerIndex);
+}
+
+void UUIScreenObject::execHasActiveStateOfClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, StateClass);
+	P_GET_INT(PlayerIndex);
+	P_GET_INT_OPTX_REF(StateIndex, 0);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = HasActiveStateOfClass(StateClass, PlayerIndex, pStateIndex);
+}
+
+void UUIScreenObject::execGetFocusedControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = GetFocusedControl(bRecurse, PlayerIndex);
+}
+
+void UUIScreenObject::execGetLastFocusedControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = GetLastFocusedControl(bRecurse, PlayerIndex);
+}
+
+void UUIScreenObject::execOverrideLastFocusedControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT(UUIObject, ChildToFocus);
+	P_FINISH;
+	OverrideLastFocusedControl(PlayerIndex, ChildToFocus);
 }
 #endif

@@ -75,6 +75,34 @@ public:
 	virtual const UUIScene* GetScene() const;
 	virtual UUIScene* GetScene();
 
+	bool IsInitialized() const { return bInitialized != FALSE; }
+	bool IsNeverFocused() const { return bNeverFocus != FALSE; }
+	UBOOL AcceptsPlayerInput(INT PlayerIndex) const;
+	class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
+	INT GetBestPlayerIndex() const;
+	INT GetObjectCount() const;
+	UUIState* GetCurrentState(INT PlayerIndex) const;
+	UBOOL HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const;
+	UUIObject* GetFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
+	UUIObject* GetLastFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
+	void OverrideLastFocusedControl(INT PlayerIndex, UUIObject* ChildToFocus);
+
+	DECLARE_FUNCTION(execIsInitialized);
+	DECLARE_FUNCTION(execIsNeverFocused);
+	DECLARE_FUNCTION(execAcceptsPlayerInput);
+	DECLARE_FUNCTION(execGetPlayerOwner);
+	DECLARE_FUNCTION(execGetBestPlayerIndex);
+	DECLARE_FUNCTION(execGetObjectCount);
+	DECLARE_FUNCTION(execGetCurrentState);
+	DECLARE_FUNCTION(execHasActiveStateOfClass);
+	DECLARE_FUNCTION(execGetFocusedControl);
+	DECLARE_FUNCTION(execGetLastFocusedControl);
+	DECLARE_FUNCTION(execOverrideLastFocusedControl);
+
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
+
+private:
+	UUIObject* GetFocusControl(UBOOL bRecurse, INT PlayerIndex,
+		UUIObject* FPlayerInteractionData::*FocusField) const;
 };
 #endif
