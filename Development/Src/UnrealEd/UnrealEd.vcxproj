@@ -188,6 +188,7 @@
     <ClCompile Include="Src\FindDuplicateKismetObjectsCommandlet.cpp" />
     <ClCompile Include="Src\ParticleLODAuditCommandlets.cpp" />
     <ClCompile Include="Src\FixupEmittersCommandlet.cpp" />
+    <ClCompile Include="Src\FixupSourceUVsCommandlet.cpp" />
     <ClCompile Include="Src\UBrushBuilder.cpp" />
     <ClCompile Include="Src\UContentCommandlets.cpp" />
     <ClCompile Include="Src\UDatabaseCommandlets.cpp" />
