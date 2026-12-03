@@ -684,6 +684,9 @@ class AAIController : public AController
 {
 public:
     //## BEGIN PROPS AIController
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bHunting:1;
+#endif
     BITFIELD bAdjustFromWalls:1;
     BITFIELD bReverseScriptedRoute:1;
     FLOAT Skill;

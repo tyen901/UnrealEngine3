@@ -377,11 +377,11 @@ public:
     FLOAT MinHitWall;
     FLOAT MoveTimer;
     class AActor* MoveTarget;
-    struct FBasedPosition DestinationPosition;
-    struct FBasedPosition FocalPosition;
+    FVector Destination;
+    FVector FocalPoint;
     class AActor* Focus;
     class AActor* GoalList[4];
-    struct FBasedPosition AdjustPosition;
+    FVector AdjustLoc;
     class ANavigationPoint* StartSpot;
     TArrayNoInit<class ANavigationPoint*> RouteCache;
     class UReachSpec* CurrentPath;
@@ -391,23 +391,25 @@ public:
     FLOAT RouteDist;
     FLOAT LastRouteFind;
     class AInterpActor* PendingMover;
-    class AActor* FailedMoveTarget;
-    INT MoveFailureCount;
     FLOAT GroundPitchTime;
+    FVector ViewX;
+    FVector ViewY;
+    FVector ViewZ;
     class APawn* ShotTarget;
     class AActor* LastFailedReach;
     FLOAT FailedReachTime;
     FVector FailedReachLocation;
     FLOAT SightCounter;
-    FLOAT SightCounterInterval;
+    FLOAT RespawnPredictionTime;
     FLOAT InUseNodeCostMultiplier;
     INT HighJumpNodeCostModifier;
-    FLOAT MaxMoveTowardPawnTargetTime;
     class APawn* Enemy;
+    class AActor* Target;
     TArrayNoInit<struct FVisiblePortalInfo> VisiblePortals;
     FLOAT LaneOffset;
     FRotator OldBasedRotation;
-    FVector NavMeshPath_SearchExtent_Modifier;
+    INT currentLaneSlot;
+    INT pathMatesCount;
     //## END PROPS Controller
 
     virtual UBOOL IsLocalPlayerController();

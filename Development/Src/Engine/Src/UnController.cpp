@@ -18,6 +18,17 @@
 #include "EngineInterpolationClasses.h"
 #include "EnginePlatformInterfaceClasses.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AController) == 0x2cc);
+static_assert(offsetof(AController, Pawn) == 0x1c0);
+static_assert(offsetof(AController, MoveTarget) == 0x1e0);
+static_assert(offsetof(AController, Destination) == 0x1e4);
+static_assert(offsetof(AController, Focus) == 0x1fc);
+static_assert(offsetof(AController, AdjustLoc) == 0x210);
+static_assert(offsetof(AController, LaneOffset) == 0x2b4);
+static_assert(sizeof(AAIController) == 0x2e4);
+#endif
+
 IMPLEMENT_CLASS(UCheatManager);
 
 /** GetNetPriority()
@@ -1115,22 +1126,38 @@ ANavigationPoint* AController::FindRandomDest()
 
 void AController::SetFocalPoint( FVector FP, UBOOL bOffsetFromBase )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FocalPoint = FP;
+#else
 	FocalPosition.Set( (bOffsetFromBase && Pawn != NULL) ? Pawn->Base : NULL, FP );
+#endif
 }
 
 FVector AController::GetFocalPoint()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return FocalPoint;
+#else
 	return *FocalPosition;
+#endif
 }
 
 void AController::SetDestinationPosition( FVector Dest, UBOOL bOffsetFromBase )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Destination = Dest;
+#else
 	DestinationPosition.Set( (bOffsetFromBase && Pawn != NULL) ? Pawn->Base : NULL, Dest );
+#endif
 }
 
 FVector AController::GetDestinationPosition()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return Destination;
+#else
 	return *DestinationPosition;
+#endif
 }
 
 
@@ -1141,12 +1168,20 @@ void AController::SetAdjustLocation(FVector NewLoc, UBOOL bAdjust, UBOOL bOffset
 void AAIController::SetAdjustLocation(FVector NewLoc, UBOOL bAdjust, UBOOL bOffsetFromBase)
 {
 	bAdjusting = bAdjust;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AdjustLoc = NewLoc;
+#else
 	AdjustPosition.Set( (bOffsetFromBase && Pawn != NULL) ? Pawn->Base : NULL, NewLoc );
+#endif
 }
 
 FVector AController::GetAdjustLocation()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return AdjustLoc;
+#else
 	return *AdjustPosition;
+#endif
 }
 
 
@@ -1375,6 +1410,14 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 	Pawn->bReducedSpeed = false;
 	Pawn->DesiredSpeed = Pawn->MaxDesiredSpeed;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	MoveTarget = goal;
+	if (!bIgnoreMovementFocus)
+	{
+		Focus = viewfocus ? viewfocus : goal;
+	}
+	const UBOOL bAllowAdvancedTactics = TRUE;
+#else
 	MoveTarget = goal;
 	Focus = viewfocus ? viewfocus : goal;
 
@@ -1390,9 +1433,16 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 
 	UBOOL bAllowAdvancedTactics = (MoveTimer > -1.f);
 
+#endif
+
 	if( goal->GetAPawn() )
 	{
-		MoveTimer = MaxMoveTowardPawnTargetTime; //max before re-assess movetoward
+#if UE3_RETAIL_NATIVE_LOOKUP
+		constexpr FLOAT PawnMoveReassessmentSeconds = 1.2f;
+		MoveTimer = PawnMoveReassessmentSeconds;
+#else
+		MoveTimer = MaxMoveTowardPawnTargetTime;
+#endif
 	}
 	else
 	{
@@ -2575,7 +2625,9 @@ void AAIController::AdjustFromWall(FVector HitNormal, AActor* HitActor)
 		if ( bAdjusting )
 		{
 			FailMove();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			FailedMoveTarget = MoveTarget;
+#endif
 		}
 		else
 		{
@@ -2583,7 +2635,9 @@ void AAIController::AdjustFromWall(FVector HitNormal, AActor* HitActor)
 			if ( !Pawn->PickWallAdjust(HitNormal, HitActor) )
 			{
 				FailMove();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				FailedMoveTarget = MoveTarget;
+#endif
 			}
 		}
 	}
