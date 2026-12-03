@@ -18,6 +18,7 @@ FSkeletalMeshSceneProxy
 -----------------------------------------------------------------------------*/
 #include "LevelUtils.h"
 #include "UnSkeletalRender.h"
+#include "ShadowVolumeRendering.h"
 
 #include "ScenePrivate.h"
 
@@ -972,6 +973,40 @@ FPrimitiveViewRelevance FSkeletalMeshSceneProxy::GetViewRelevance(const FSceneVi
 	}
 	return Result;
 }
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshSceneProxy::DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+	const FVector4& LightPosition, UINT DPGIndex)
+{
+	if (!MeshObject || !GetViewRelevance(&View).GetDPG(DPGIndex))
+	{
+		return;
+	}
+
+	const INT LODIndex = MeshObject->GetLOD();
+	const FStaticLODModel& Model = SkeletalMesh->LODModels(LODIndex);
+	if (!Model.ShadowIndices.Num() || !Model.Edges.Num())
+	{
+		return;
+	}
+
+	MeshObject->CacheVertices(LODIndex, TRUE, TRUE);
+	FMatrix LocalToWorld, WorldToLocal;
+	GetWorldMatrices(&View, LocalToWorld, WorldToLocal);
+	const FVector4 LocalLightPosition = WorldToLocal.TransformFVector4(LightPosition);
+	TArray<FLOAT> PlaneDots;
+	PlaneDots.Add(Model.ShadowIndices.Num() / 3);
+	MeshObject->GetShadowPlaneDots(PlaneDots.GetTypedData(), LocalLightPosition, LODIndex);
+
+	TArray<WORD> Indices;
+	BuildSkeletalShadowVolumeIndices(Indices, Model, PlaneDots.GetTypedData());
+	if (Indices.Num())
+	{
+		const FSkeletalMeshShadowVertexBuffer& Vertices = MeshObject->GetShadowVertexBuffer(LODIndex);
+		DrawInterface.DrawVolume(Vertices, Indices, LocalToWorld, Model.NumVertices * 2, Vertices.BaseExtrusion);
+	}
+}
+#endif
 
 /** Util for getting LOD index currently used by this SceneProxy. */
 INT FSkeletalMeshSceneProxy::GetCurrentLODIndex()

@@ -4864,6 +4864,10 @@ public:
 	* @param	Flags - optional set of flags from EDrawDynamicElementFlags
 	*/
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+		const FVector4& LightPosition, UINT DPGIndex);
+#endif
 
 	/**
 	* Draw only the secion of the material ID given of the scene proxy as a dynamic element

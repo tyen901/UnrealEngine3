@@ -447,7 +447,8 @@ public:
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
 	 */
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	virtual const FVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const
+	virtual void GetShadowPlaneDots(FLOAT* PlaneDots, const FVector4& LocalLightPosition, INT LODIndex) const;
+	virtual const FSkeletalMeshShadowVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const
 	{
 		return LODs(LODIndex).ShadowVertexBuffer;
 	}

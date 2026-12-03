@@ -4,6 +4,9 @@
 =============================================================================*/
 
 // Forward declarations.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+class FShadowVolumeDrawInterface;
+#endif
 class FDecalInteraction;
 class FDecalRenderData;
 class FPrimitiveSceneInfo;
@@ -58,6 +61,11 @@ public:
 		UINT InDepthPriorityGroup,
 		DWORD Flags=0
 		) {}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+		const FVector4& LightPosition, UINT DPGIndex) {}
+#endif
 
 	/**
 	 * Adds a decal interaction to the primitive.  This is called in the rendering thread by AddDecalInteraction_GameThread.

@@ -22,7 +22,13 @@ public:
 	void Update(const void* Positions, UINT Stride) const;
 
 	UINT NumVertices = 0;
+	FLOAT BaseExtrusion = 0.f;
 };
+
+void CalcSkeletalShadowPlaneDots(FLOAT* PlaneDots, const FStaticLODModel& Model,
+	const FVector4& LocalLightPosition, const void* Positions, UINT Stride);
+void BuildSkeletalShadowVolumeIndices(TArray<WORD>& Indices, const FStaticLODModel& Model,
+	const FLOAT* PlaneDots);
 #endif
 
 // smallest blend weight for morph targets
@@ -206,7 +212,8 @@ public:
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
 	 */
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	virtual const FVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const = 0;
+	virtual const FSkeletalMeshShadowVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const = 0;
+	virtual void GetShadowPlaneDots(FLOAT* PlaneDots, const FVector4& LocalLightPosition, INT LODIndex) const = 0;
 #else
 	virtual const FTwoVectors& GetCustomLeftRightVectors(INT SectionIndex) const = 0;
 #endif

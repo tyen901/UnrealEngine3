@@ -1438,6 +1438,7 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
 	FStaticLODModel& LODModel = SkelMesh->LODModels(LODIndex);
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ShadowVertexBuffer.NumVertices = LODModel.NumVertices;
+	ShadowVertexBuffer.BaseExtrusion = 1.f;
 	BeginInitResource(&ShadowVertexBuffer);
 #endif
 
@@ -1633,6 +1634,12 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseMorphResources()
  *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
  */
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectGPUSkin::GetShadowPlaneDots(FLOAT* PlaneDots, const FVector4& LocalLightPosition, INT LODIndex) const
+{
+	CalcSkeletalShadowPlaneDots(PlaneDots, SkeletalMesh->LODModels(LODIndex), LocalLightPosition,
+		CachedShadowVertices.GetTypedData(), sizeof(FVector));
+}
+
 void FSkeletalMeshObjectGPUSkin::CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateShadowVertices) const
 {
 	if ((!bForce && CachedVertexLOD == LODIndex) || !bUpdateShadowVertices || !DynamicData)
