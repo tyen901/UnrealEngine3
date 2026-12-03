@@ -656,11 +656,13 @@ TStaticMeshDrawList<TBasePassDrawingPolicy<FSHLightLightMapPolicy,FNoDensityPoli
 	return BasePassSHLightDrawList[DrawType];
 }
 
+#if !UE3_RETAIL_TD
 template<>
 TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalVertexLightMapPolicy,FNoDensityPolicy> >& FDepthPriorityGroup::GetBasePassDrawList<FShadowedDynamicLightDirectionalVertexLightMapPolicy>(EBasePassDrawListType DrawType)
 {
 	return BasePassShadowedDynamicLightDirectionalVertexLightMapDrawList[DrawType];
 }
+#endif
 
 template<>
 TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalLightMapTexturePolicy,FNoDensityPolicy> >& FDepthPriorityGroup::GetBasePassDrawList<FShadowedDynamicLightDirectionalLightMapTexturePolicy>(EBasePassDrawListType DrawType)

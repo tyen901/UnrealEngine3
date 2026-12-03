@@ -27,6 +27,9 @@ extern UBOOL GUseTextureStreaming;
 
 /** Whether screen door fade effects are used in game */
 extern UBOOL GAllowScreenDoorFade;
+#if UE3_RETAIL_TD
+extern UBOOL GAllowShadowVolumes;
+#endif
 
 /** Cache for property window queries*/
 extern class FPropertyWindowDataCache* GPropertyWindowDataCache;

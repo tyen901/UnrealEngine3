@@ -13248,7 +13248,6 @@ public:
 #endif
 
 	/** Used to parent this StaticMeshComponent to a base building's low LOD. */
-	virtual void SetBase(AActor *NewBase, FVector NewFloor = FVector(0,0,1), INT bNotifyActor=1, USkeletalMeshComponent* SkelComp=NULL, FName BoneName=NAME_None );
 
 	virtual void PostEditMove( UBOOL bFinished );
 

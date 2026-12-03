@@ -5,6 +5,12 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FRawStaticIndexBuffer) == 0x2c, "Retail static index buffer");
+static_assert(sizeof(FRawIndexBuffer) == 0x24, "Retail wireframe index buffer");
+#endif
+
+
 #if !CONSOLE && !PLATFORM_UNIX && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
 #if _WIN64
 #pragma pack (push,16)
@@ -277,6 +283,7 @@ void FRawStaticIndexBuffer::InitRHI()
 	DWORD Size = Indices.Num() * sizeof(WORD);
 	if(Indices.Num())
 	{
+#if !UE3_RETAIL_TD
 		if (bSetupForInstancing)
 		{
 			// Create an instanced index buffer.
@@ -302,6 +309,7 @@ void FRawStaticIndexBuffer::InitRHI()
 			RHIUnlockIndexBuffer(IndexBufferRHI);
 		}
 		else
+#endif
 		{
 			// Create the index buffer.
 			IndexBufferRHI = RHICreateIndexBuffer(sizeof(WORD),Size,&Indices,RUF_Static);
@@ -317,6 +325,9 @@ void FRawStaticIndexBuffer::InitRHI()
 */
 void FRawStaticIndexBuffer::Serialize( FArchive& Ar, UBOOL bNeedsCPUAccess )
 {
+#if UE3_RETAIL_TD
+	Indices.BulkSerialize( Ar );
+#else
 	Indices.SetAllowCPUAccess( bNeedsCPUAccess );
 	Indices.BulkSerialize( Ar );
 	if (Ar.IsLoading())
@@ -325,6 +336,7 @@ void FRawStaticIndexBuffer::Serialize( FArchive& Ar, UBOOL bNeedsCPUAccess )
 		NumVertsPerInstance = 0;
 		bSetupForInstancing = FALSE;
 	}
+#endif
 }
 
 /**

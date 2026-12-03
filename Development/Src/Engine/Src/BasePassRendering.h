@@ -1180,6 +1180,7 @@ void ProcessBasePassMesh(
 					Parameters.PrimitiveSceneInfo->DynamicLightSceneInfo), 
 				LightMapInteraction)); 
 	}
+#if !UE3_RETAIL_TD
 	else if (DominantLightInteractionType == LIT_CachedShadowMap1D
 		// Handle a dominant light without static shadowing with vertex lightmaps
 		|| (bShouldRenderDominantLight && DominantLightInteractionType == LIT_Uncached && LightMapInteraction.GetType() == LMIT_Vertex))
@@ -1200,6 +1201,7 @@ void ProcessBasePassMesh(
 				FDynamicallyShadowedMultiTypeLightLightMapPolicy::ElementDataType(bReceiveDynamicShadows, bOverrideDynamicShadowsOnTranslucency, Action.GetTranslucentPreShadow()), 
 				LightMapInteraction)); 
 	}
+#endif
 	else
 	{
 		// Define a macro to handle a specific case of light-map type.

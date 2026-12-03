@@ -1584,6 +1584,7 @@ public:
 	}
 };
 
+#if !UE3_RETAIL_TD
 /** A light map policy that combines a vertex shadow mapped dynamic light with directional vertex lightmaps. */
 class FShadowedDynamicLightDirectionalVertexLightMapPolicy : public TCombinedShadowedDynamicLightLightMapPolicy<FVertexShadowedDynamicLightLightMapPolicy, FDirectionalVertexLightMapPolicy>
 {
@@ -1635,6 +1636,7 @@ public:
 			   (TCombinedShadowedDynamicLightLightMapPolicy<FVertexShadowedDynamicLightLightMapPolicy, FDirectionalVertexLightMapPolicy>&)B;
 	}	
 };
+#endif
 
 /** A light map policy that combines a texture shadow mapped dynamic light with directional texture lightmaps. */
 class FShadowedDynamicLightDirectionalLightMapTexturePolicy : public TCombinedShadowedDynamicLightLightMapPolicy<FTextureShadowedDynamicLightLightMapPolicy, FDirectionalLightMapTexturePolicy>

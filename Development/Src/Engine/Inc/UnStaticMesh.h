@@ -29,11 +29,13 @@ struct FStaticMeshTriangle
 	DWORD		SmoothingMask;
 	INT			NumUVs;
 
+#if !UE3_RETAIL_TD
 	FVector		TangentX[3]; // Tangent, U-direction
 	FVector		TangentY[3]; // Binormal, V-direction
 	FVector		TangentZ[3]; // Normal
 	UBOOL		bOverrideTangentBasis;
 	UBOOL		bExplicitNormals;
+#endif
 
 	/** IMPORTANT: If you add a new member to this structure, remember to update the many places throughout
 	       the source tree that FStaticMeshTriangles are filled with data and copied around!  Because
@@ -163,6 +165,9 @@ struct FStaticMeshFullVertex
 {
 	FPackedNormal TangentX;
 	FPackedNormal TangentZ;
+#if UE3_RETAIL_TD
+	FColor Color;
+#endif
 
 	/**
 	* Serializer
@@ -173,6 +178,9 @@ struct FStaticMeshFullVertex
 	{
 		Ar << TangentX;
 		Ar << TangentZ;
+#if UE3_RETAIL_TD
+		Ar << Color;
+#endif
 	}
 };
 
@@ -325,7 +333,9 @@ public:
 	/** only required for fractured meshes */
 	TArray<FFragmentRange> Fragments;
 
+#if !UE3_RETAIL_TD
 	FPlatformStaticMeshData*		PlatformData; // platform-specific data
+#endif
 
 	/** Constructor. */
 	FStaticMeshElement():
@@ -337,8 +347,10 @@ public:
 		NumTriangles(0),
 		MinVertexIndex(0),
 		MaxVertexIndex(0),
-		MaterialIndex(0),
-		PlatformData(NULL)
+		MaterialIndex(0)
+#if !UE3_RETAIL_TD
+		, PlatformData(NULL)
+#endif
 	{}
 
 	FStaticMeshElement(UMaterialInterface* InMaterial,UINT InMaterialIndex):
@@ -350,16 +362,20 @@ public:
 		NumTriangles(0),
 		MinVertexIndex(0),
 		MaxVertexIndex(0),
-		MaterialIndex(InMaterialIndex),
-		PlatformData(NULL)
+		MaterialIndex(InMaterialIndex)
+#if !UE3_RETAIL_TD
+		, PlatformData(NULL)
+#endif
 	{
 		EnableCollision = OldEnableCollision = 1;
 	}
 
+#if !UE3_RETAIL_TD
 	~FStaticMeshElement()
 	{
 		delete PlatformData;
 	}
+#endif
 
 	UBOOL operator==( const FStaticMeshElement& In ) const
 	{
@@ -367,52 +383,7 @@ public:
 	}
 
 	/** Serializer. */
-	friend FArchive& operator<<(FArchive& Ar,FStaticMeshElement& E)
-	{
-		Ar	<< E.Material
-			<< E.EnableCollision
-			<< E.OldEnableCollision
-			<< E.bEnableShadowCasting
-			<< E.FirstIndex
-			<< E.NumTriangles
-			<< E.MinVertexIndex
-			<< E.MaxVertexIndex
-			<< E.MaterialIndex;
-
-		if (Ar.Ver() >= VER_STATICMESH_FRAGMENTINDEX)
-		{
-			Ar << E.Fragments;
-		}
-
-		if (Ar.Ver() >= VER_ADDED_PLATFORMMESHDATA)
-		{
-			if (Ar.IsLoading())
-			{
-				// Load a flag to indicate whether the platform-specific data should be allocated.
-				BYTE LoadPlatformData = 0;
-				Ar << LoadPlatformData;
-				if (LoadPlatformData)
-				{
-					// this should only exist in cooked packages, since the cooker creates the mesh data object
-					FPS3StaticMeshData *PlatformMeshData = new FPS3StaticMeshData;
-					Ar << *PlatformMeshData;
-					E.PlatformData = PlatformMeshData;
-				}
-			}
-			else
-			{
-				BYTE LoadPlatformData = (E.PlatformData != NULL);
-				Ar << LoadPlatformData;
-				if (LoadPlatformData)
-				{
-					FPS3StaticMeshData *PlatformMeshData = (FPS3StaticMeshData*)E.PlatformData;
-					Ar << *PlatformMeshData;
-				}
-			}
-		}
-
-		return Ar;
-	}
+	friend FArchive& operator<<(FArchive& Ar,FStaticMeshElement& E);
 };
 
 /** An interface to the static-mesh vertex data storage type. */
@@ -799,6 +770,20 @@ class FStaticMeshVertexBuffer : public FVertexBuffer
 {
 public:
 
+#if UE3_RETAIL_TD
+	FORCEINLINE FColor& VertexColor(UINT VertexIndex)
+	{
+		checkSlow(VertexIndex < GetNumVertices());
+		return ((FStaticMeshFullVertex*)(Data + VertexIndex * Stride))->Color;
+	}
+
+	FORCEINLINE const FColor& VertexColor(UINT VertexIndex) const
+	{
+		checkSlow(VertexIndex < GetNumVertices());
+		return ((const FStaticMeshFullVertex*)(Data + VertexIndex * Stride))->Color;
+	}
+#endif
+
 	/** Default constructor. */
 	FStaticMeshVertexBuffer();
 
@@ -1001,6 +986,34 @@ public:
 	friend FArchive& operator<<(FArchive& Ar,FLegacyExtrusionVertexBuffer& VertexBuffer);
 };
 
+#if UE3_RETAIL_TD
+#include "LocalShadowVertexFactory.h"
+
+class FExtrusionVertexBuffer : public FVertexBuffer
+{
+public:
+	FExtrusionVertexBuffer()
+		: VertexData(NULL), Data(NULL), Stride(0), NumVertices(0)
+	{}
+
+	~FExtrusionVertexBuffer();
+	void Serialize(FArchive& Ar);
+	void Init(UINT InNumVertices);
+	void InitRHI();
+
+	UINT GetStride() const { return Stride; }
+	UINT GetNumVertices() const { return NumVertices; }
+
+private:
+	void AllocateData();
+
+	FStaticMeshVertexDataInterface* VertexData;
+	BYTE* Data;
+	UINT Stride;
+	UINT NumVertices;
+};
+#endif
+
 #include "UnkDOP.h"
 
 /**
@@ -1010,6 +1023,20 @@ class FStaticMeshRenderData
 {
 public:
 
+#if UE3_RETAIL_TD
+	FStaticMeshVertexBuffer VertexBuffer;
+	FPositionVertexBuffer PositionVertexBuffer;
+	FExtrusionVertexBuffer ShadowExtrusionVertexBuffer;
+	UINT NumVertices;
+	FRawStaticIndexBuffer IndexBuffer;
+	FRawIndexBuffer WireframeIndexBuffer;
+	TArray<FStaticMeshElement> Elements;
+	TArray<FMeshEdge> Edges;
+	TArray<BYTE> ShadowTriangleDoubleSided;
+	FStaticMeshTriangleBulkData RawTriangles;
+	FLocalVertexFactory VertexFactory;
+	FLocalShadowVertexFactory ShadowVertexFactory;
+#else
 	/** The buffer containing vertex data. */
 	FStaticMeshVertexBuffer VertexBuffer;
 	/** The buffer containing the position vertex data. */
@@ -1035,6 +1062,7 @@ public:
 	/** Resources neede to render the model with PN-AEN */
 	FRawStaticIndexBuffer					AdjacencyIndexBuffer;
 
+#endif
 	/**
 	 * Special serialize function passing the owning UObject along as required by FUntypedBulkData
 	 * serialization.
@@ -1085,8 +1113,13 @@ public:
 	 */
 	void SetupVertexFactory( FLocalVertexFactory& InOutVertexFactory, UStaticMesh* InParentMesh, FColorVertexBuffer* InOverrideColorVertexBuffer );
 
+#if !UE3_RETAIL_TD
 	// Rendering data.
 	FLocalVertexFactory VertexFactory;
+#endif
+
+private:
+	void SerializeSource(FArchive& Ar, UObject* Owner);
 };
 
 /** Used to expose information in the editor for one section or a particular LOD. */
@@ -1319,11 +1352,15 @@ public:
 
 	// Collision data.
 
-//	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD>	kDOPTreeType;
-	typedef TkDOPTreeCompact<class FStaticMeshCollisionDataProvider,WORD>	kDOPTreeType;
-	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD>			LegacykDOPTreeType;
-	kDOPTreeType							kDOPTree;
-	LegacykDOPTreeType*						LegacykDOPTree;  // this is only used temporarily during the loading process, usually NULL
+#if UE3_RETAIL_TD
+	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD> kDOPTreeType;
+	kDOPTreeType kDOPTree;
+#else
+	typedef TkDOPTreeCompact<class FStaticMeshCollisionDataProvider,WORD> kDOPTreeType;
+	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD> LegacykDOPTreeType;
+	kDOPTreeType kDOPTree;
+	LegacykDOPTreeType* LegacykDOPTree;
+#endif
 
 	URB_BodySetup*							BodySetup;
 	FBoxSphereBounds						Bounds;

@@ -931,7 +931,9 @@ public:
 	/** Base pass draw list - SH light + dynamically shadowed point, spot or directional light */
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FSHLightAndMultiTypeLightMapPolicy,FNoDensityPolicy> > BasePassSHLightAndDynamicLightDrawList[EBasePass_MAX];
 	/** Base pass draw list - vertex shadow mapped dynamic light + directional vertex light maps */
+#if !UE3_RETAIL_TD
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalVertexLightMapPolicy,FNoDensityPolicy> > BasePassShadowedDynamicLightDirectionalVertexLightMapDrawList[EBasePass_MAX];
+#endif
 	/** Base pass draw list - texture shadow mapped dynamic light + directional texture light maps */
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalLightMapTexturePolicy,FNoDensityPolicy> > BasePassShadowedDynamicLightDirectionalLightMapTextureDrawList[EBasePass_MAX];
 	/** Base pass draw list - texture distance field shadowed dynamic light + directional texture light maps */

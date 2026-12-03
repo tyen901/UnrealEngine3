@@ -291,10 +291,12 @@ public:
 	 */
 	void SetVertexLightMap(const FVertexBuffer* LightMapVertexBuffer,UBOOL bUseDirectionalLightMap) const;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Activates the vertex factory for rendering a vertex light-map and vertex shadow-map at the same time.
 	 */
 	void SetVertexLightMapAndShadowMap(const FVertexBuffer* LightMapVertexBuffer, const FVertexBuffer* ShadowMapVertexBuffer) const;
+#endif
 
 	/**
 	* Can be overridden by FVertexFactory subclasses to modify their compile environment just before compilation occurs.
@@ -320,10 +322,12 @@ public:
 	{ 
 		return bUseDirectionalLightMap ? DirectionalVertexLightMapDeclaration : SimpleVertexLightMapDeclaration; 
 	}
+#if !UE3_RETAIL_TD
 	const FVertexDeclarationRHIRef& GetVertexLightMapAndShadowMapDeclaration() const 
 	{ 
 		return DirectionalVertexLightMapAndShadowMapDeclaration; 
 	}
+#endif
 
 	INT GetNumVerticesPerInstance() const { return Data.NumVerticesPerInstance; }
 	virtual UBOOL IsGPUSkinned() const { return FALSE; }
@@ -354,11 +358,13 @@ public:
 	* @param OutStreamStrides - output array of # MaxVertexElementCount stream strides to fill
 	*/
 	void GetVertexLightMapStreamStrides(DWORD *OutStreamStrides,UBOOL bUseDirectionalLightMap) const;
+#if !UE3_RETAIL_TD
 	/**
 	* Fill in array of strides from this factory's vertex streams when using light-maps and shadow-maps at the same time
 	* @param OutStreamStrides - output array of # MaxVertexElementCount stream strides to fill
 	*/
 	void GetVertexLightMapAndShadowMapStreamStrides(DWORD *OutStreamStrides) const;
+#endif
 
 	/**
 	* Vertex factory interface for creating a corresponding decal vertex factory
@@ -455,8 +461,10 @@ private:
 	/** The RHI vertex declaration used to render the factory with a simple vertex light-map. */
 	FVertexDeclarationRHIRef SimpleVertexLightMapDeclaration;
 
+#if !UE3_RETAIL_TD
 	/** The RHI vertex declaration used to render the factory with a directional vertex light-map and a vertex shadow-map at the same time. */
 	FVertexDeclarationRHIRef DirectionalVertexLightMapAndShadowMapDeclaration;
+#endif
 
 	/** The vertex factory's data. */
 	DataType Data;

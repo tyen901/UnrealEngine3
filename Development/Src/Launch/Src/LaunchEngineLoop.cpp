@@ -2302,6 +2302,9 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// Initialize global engine settings.
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("bUseTextureStreaming"), GUseTextureStreaming, GEngineIni );
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowScreenDoorFade"), GAllowScreenDoorFade, GEngineIni );
+#if UE3_RETAIL_TD
+	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowShadowVolumes"), GAllowShadowVolumes, GEngineIni );
+#endif
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowNvidiaStereo3d"), GAllowNvidiaStereo3d, GEngineIni );
 
 #if WITH_STREAMING_PAUSE

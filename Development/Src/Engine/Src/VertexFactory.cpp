@@ -4,6 +4,11 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FVertexFactory) == 0x1c0, "Retail vertex factory");
+static_assert(sizeof(FLocalVertexFactory) == 0x240, "Retail local vertex factory");
+#endif
+
 
 DWORD FVertexFactoryType::NextHashIndex = 0;
 
@@ -159,6 +164,7 @@ void FVertexFactory::SetVertexLightMap(const FVertexBuffer* LightMapVertexBuffer
 	RHISetStreamSource(Streams.Num(),LightMapVertexBuffer->VertexBufferRHI,LightMapStride,0,Data.LightMapStream.bUseInstanceIndex,Data.NumVerticesPerInstance,Data.NumInstances);
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Activates the vertex factory for rendering a vertex light-map and vertex shadow-map at the same time.
  */
@@ -176,6 +182,7 @@ void FVertexFactory::SetVertexLightMapAndShadowMap(const FVertexBuffer* LightMap
 	const INT ShadowMapStride = ShadowMapVertexBuffer == &GNullShadowmapVertexBuffer ? 0 : sizeof(FLOAT);
 	RHISetStreamSource(Streams.Num() + 1,ShadowMapVertexBuffer->VertexBufferRHI,ShadowMapStride,0,FALSE,0,1);
 }
+#endif
 
 void FVertexFactory::ReleaseRHI()
 {
@@ -184,7 +191,9 @@ void FVertexFactory::ReleaseRHI()
 	VertexShadowMapDeclaration.SafeRelease();
 	DirectionalVertexLightMapDeclaration.SafeRelease();
 	SimpleVertexLightMapDeclaration.SafeRelease();
+#if !UE3_RETAIL_TD
 	DirectionalVertexLightMapAndShadowMapDeclaration.SafeRelease();
+#endif
 	Streams.Empty();
 	PositionStream.Empty();
 }
@@ -260,6 +269,7 @@ void FVertexFactory::GetVertexLightMapStreamStrides(DWORD *OutStreamStrides,UBOO
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
 * Fill in array of strides from this factory's vertex streams when using light-maps amd shadow-maps at the same time
 * @param OutStreamStrides - output array of # MaxVertexElementCount stream strides to fill
@@ -276,6 +286,7 @@ void FVertexFactory::GetVertexLightMapAndShadowMapStreamStrides(DWORD *OutStream
 		OutStreamStrides[StreamIndex] = 0;
 	}
 }
+#endif
 
 FVertexElement FVertexFactory::AccessStreamComponent(const FVertexStreamComponent& Component,BYTE Usage,BYTE UsageIndex)
 {
@@ -389,7 +400,9 @@ void FVertexFactory::InitDeclaration(
 	UBOOL bCreateDirectionalLightMapDeclaration, 
 	UBOOL bCreateSimpleLightMapDeclaration)
 {
+#if !UE3_RETAIL_TD
 	static FName NAME_Decal = FName(TEXT("Decal"));
+#endif
 
 	// Make a copy of the vertex factory data.
 	Data = InData;
@@ -400,6 +413,10 @@ void FVertexFactory::InitDeclaration(
 		PatchVertexStreamOffsetsToBeUnique( Elements );
 	}
 
+#if UE3_RETAIL_TD
+	const FName VertexDeclName = NAME_None;
+	Declaration = RHICreateVertexDeclaration(Elements, VertexDeclName);
+#else
 	FName VertexDeclName = IsDecalFactory() ? NAME_Decal : GetType()->GetFName();
 
 	// Create the vertex declaration for rendering the factory normally.
@@ -415,6 +432,7 @@ void FVertexFactory::InitDeclaration(
 	}
 
 	if (GetType()->SupportsStaticLighting())
+#endif
 	{
 		if (bCreateShadowMapDeclaration)
 		{
@@ -442,8 +460,10 @@ void FVertexFactory::InitDeclaration(
 			}
 			DirectionalVertexLightMapDeclaration = RHICreateVertexDeclaration(LightMapElements);
 
+#if !UE3_RETAIL_TD
 			LightMapElements.AddItem(FVertexElement(Streams.Num() + 1,0,VET_Float1,VEU_BlendWeight,0));
 			DirectionalVertexLightMapAndShadowMapDeclaration = RHICreateVertexDeclaration(LightMapElements, VertexDeclName);
+#endif
 		}
 
 		if (bCreateSimpleLightMapDeclaration)

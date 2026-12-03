@@ -67,9 +67,11 @@ public:
 	*/
 	FRawStaticIndexBuffer(UBOOL InNeedsCPUAccess=FALSE)
 	:	Indices(InNeedsCPUAccess)
+#if !UE3_RETAIL_TD
 	,	NumVertsPerInstance(0)
 	,	PreallocateInstanceCount(0)
 	,	bSetupForInstancing(FALSE)
+#endif
 	{
 	}
 
@@ -96,6 +98,7 @@ public:
 	*/
 	void CacheOptimize();
 
+#if !UE3_RETAIL_TD
 	/** Sets the index buffer up for hardware vertex instancing. */
 	void SetupForInstancing(UINT InNumVertsPerInstance, UINT InPreallocateInstanceCount)
 	{
@@ -112,6 +115,7 @@ private:
 	UINT			NumVertsPerInstance;  // provided by the user (often 1+ the max index in the buffer, but not always)
 	UINT			PreallocateInstanceCount; // provided by the user to hint at the expected instance count
 	UBOOL			bSetupForInstancing;
+#endif
 };
 
 /**
