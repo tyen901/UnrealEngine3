@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "UnCoreNative.h"
 #include "UISkin.h"
 #include "UIStyle.h"
 #include "UITexture.h"
@@ -10,6 +11,7 @@
 namespace UE3::RetailEngine
 {
 UClass* StaticClassUIState_Enabled();
+const TArray<FName>& GetUISoundCueNames(const UUIInteraction& Controller);
 }
 
 namespace
@@ -142,3 +144,399 @@ static_assert(sizeof(TLookupMap<FString>) == 0x48);
 static_assert(sizeof(TMap<FName,FUISkinCursor>) == 0x3c);
 static_assert(sizeof(TMap<FName,USoundCue*>) == 0x3c);
 static_assert(sizeof(UUISkin) == 0x1d4);
+
+void UUISkin::GetSkinHierarchy(TArray<UUISkin*>& OutSkins)
+{
+	OutSkins.AddItem(this);
+	for (TObjectIterator<UUISkin> It; It; ++It)
+	{
+		UUISkin* Skin = *It;
+		if (!Skin->HasAnyFlags(RF_ClassDefaultObject) && !Skin->IsIn(GetTransientPackage())
+			&& Skin->IsBasedOnArchetype(this))
+		{
+			OutSkins.AddItem(Skin);
+		}
+	}
+}
+
+void UUISkin::UpdateStyleGroupReferences(const FString& OldName, const FString& NewName)
+{
+	for (INT Index = 0; Index < Styles.Num(); ++Index)
+	{
+		UUIStyle* Style = Styles(Index);
+		if (Style && Style->StyleGroupName == OldName)
+		{
+			Style->Modify(FALSE);
+			Style->StyleGroupName = NewName;
+		}
+	}
+}
+
+void UUISkin::GetStyleGroups(TArray<FString>& OutGroups, UBOOL bIncludeInheritedGroups) const
+{
+	OutGroups = bIncludeInheritedGroups ? StyleGroupMap.GetUniqueElements() : StyleGroups;
+}
+
+INT UUISkin::FindStyleGroupIndex(const FString& GroupName) const
+{
+	if (GroupName.Len() != 0)
+	{
+		if (const INT* Index = StyleGroupMap.Find(GroupName))
+		{
+			return *Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
+FString UUISkin::GetStyleGroupAtIndex(INT Index) const
+{
+	const TArray<FString>& Groups = StyleGroupMap.GetUniqueElements();
+	return Groups.IsValidIndex(Index) ? Groups(Index) : FString();
+}
+
+UBOOL UUISkin::IsInheritedGroupName(const FString& GroupName) const
+{
+	return FindStyleGroupIndex(GroupName) != INDEX_NONE && StyleGroups.FindItemIndex(GroupName) == INDEX_NONE;
+}
+
+UBOOL UUISkin::AddStyleGroupName(const FString& GroupName)
+{
+	if (GroupName.Len() == 0 || FindStyleGroupIndex(GroupName) != INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	StyleGroups.AddItem(GroupName);
+	TArray<UUISkin*> Skins;
+	GetSkinHierarchy(Skins);
+	for (INT Index = 0; Index < Skins.Num(); ++Index)
+	{
+		UUISkin* Skin = Skins(Index);
+		if (Skin != this)
+		{
+			Skin->StyleGroups.RemoveItem(GroupName);
+		}
+		Skin->StyleGroupMap.AddItem(GroupName);
+	}
+	return TRUE;
+}
+
+UBOOL UUISkin::RemoveStyleGroupName(const FString& GroupName)
+{
+	const INT LocalIndex = GroupName.Len() != 0 ? StyleGroups.FindItemIndex(GroupName) : INDEX_NONE;
+	if (LocalIndex == INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	StyleGroups.Remove(LocalIndex);
+	TArray<UUISkin*> Skins;
+	GetSkinHierarchy(Skins);
+	for (INT Index = 0; Index < Skins.Num(); ++Index)
+	{
+		UUISkin* Skin = Skins(Index);
+		Skin->StyleGroups.RemoveItem(GroupName);
+		Skin->StyleGroupMap.RemoveItem(GroupName);
+		Skin->UpdateStyleGroupReferences(GroupName, FString());
+	}
+	return TRUE;
+}
+
+UBOOL UUISkin::RenameStyleGroup(const FString& OldName, const FString& NewName)
+{
+	const INT LocalIndex = OldName.Len() != 0 && NewName.Len() != 0
+		? StyleGroups.FindItemIndex(OldName) : INDEX_NONE;
+	if (LocalIndex == INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	StyleGroups(LocalIndex) = NewName;
+	const INT GroupIndex = StyleGroupMap.FindRef(OldName);
+	// Keep the lookup key until the next skin initialization.
+	*StyleGroupMap.GetItem(GroupIndex) = NewName;
+	TArray<UUISkin*> Skins;
+	GetSkinHierarchy(Skins);
+	for (INT Index = 0; Index < Skins.Num(); ++Index)
+	{
+		UUISkin* Skin = Skins(Index);
+		if (const INT* InheritedIndex = Skin->StyleGroupMap.Find(OldName))
+		{
+			*Skin->StyleGroupMap.GetItem(*InheritedIndex) = NewName;
+		}
+		Skin->UpdateStyleGroupReferences(OldName, NewName);
+	}
+	return TRUE;
+}
+
+void UUISkin::GetSkinSoundCues(TArray<FUISoundCue>& OutSoundCues) const
+{
+	OutSoundCues = SoundCues;
+}
+
+UBOOL UUISkin::GetUISoundCue(FName CueName, USoundCue*& OutSoundCue) const
+{
+	if (CueName != NAME_None)
+	{
+		if (USoundCue* const* Found = SoundCueMap.Find(CueName))
+		{
+			OutSoundCue = *Found;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL UUISkin::RemoveUISoundCue(FName CueName)
+{
+	if (CueName == NAME_None)
+	{
+		return FALSE;
+	}
+
+	UBOOL bRemoved = FALSE;
+	for (INT Index = 0; Index < SoundCues.Num(); ++Index)
+	{
+		if (SoundCues(Index).SoundName == CueName)
+		{
+			SoundCues.Remove(Index);
+			bRemoved = TRUE;
+			break;
+		}
+	}
+	SoundCueMap.Remove(CueName);
+	return bRemoved;
+}
+
+FArchive& operator<<(FArchive& Ar, FUISkinCursor& Cursor)
+{
+	return Ar << Cursor.CursorStyle << Cursor.Cursor;
+}
+
+void UUISkin::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	if (Ar.IsTransacting())
+	{
+		Ar << StyleLookupTable << StyleNameMap << StyleGroupMap;
+	}
+	Ar << CursorMap;
+	if (Ar.IsTransacting())
+	{
+		Ar << SoundCueMap;
+	}
+}
+
+void UUISkin::AddReferencedObjects(TArray<UObject*>& Objects)
+{
+	Super::AddReferencedObjects(Objects);
+	for (TMap<FName,FUISkinCursor>::TConstIterator It(CursorMap); It; ++It)
+	{
+		AddReferencedObject(Objects, It.Value().Cursor);
+	}
+}
+
+UBOOL UUISkin::GetNativePropertyValues(TMap<FString,FString>& Values, DWORD ExportFlags) const
+{
+	TMap<FString,FString> CursorValues;
+	INT LongestName = 0;
+	for (TMap<FName,FUISkinCursor>::TConstIterator It(CursorMap); It; ++It)
+	{
+		const FUISkinCursor& Cursor = It.Value();
+		const FString CursorName = It.Key().ToString();
+		const FString CursorPath = Cursor.Cursor
+			? FString::Printf(TEXT("%s'%s'"), *Cursor.Cursor->GetClass()->GetName(), *Cursor.Cursor->GetPathName())
+			: FString(TEXT("NULL"));
+		LongestName = Max(LongestName, CursorName.Len());
+		CursorValues.Set(CursorName, FString::Printf(TEXT("(CursorStyle=%s,Cursor=%s)"),
+			*Cursor.CursorStyle.ToString(), *CursorPath));
+	}
+	INT Index = 0;
+	for (TMap<FString,FString>::TConstIterator It(CursorValues); It; ++It)
+	{
+		Values.Set(FString::Printf(TEXT("CursorMap[%i]"), Index++),
+			FString::Printf(TEXT("%s => %s"), *It.Key().RightPad(LongestName), *It.Value()));
+	}
+	return Index != 0;
+}
+
+UBOOL UUISkin::AddUISoundCue(FName CueName, USoundCue* SoundToPlay)
+{
+	if (CueName == NAME_None)
+	{
+		return FALSE;
+	}
+
+	const UUIInteraction* Controller = GetCurrentUIController();
+	if (!Controller)
+	{
+		Controller = GetDefaultUIController();
+	}
+	if (!Controller || !UE3::RetailEngine::GetUISoundCueNames(*Controller).ContainsItem(CueName))
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	for (INT Index = 0; Index < SoundCues.Num(); ++Index)
+	{
+		if (SoundCues(Index).SoundName == CueName)
+		{
+			SoundCues(Index).SoundToPlay = SoundToPlay;
+			SoundCueMap.Set(CueName, SoundToPlay);
+			return TRUE;
+		}
+	}
+	SoundCues.AddItem(FUISoundCue{CueName, SoundToPlay});
+	SoundCueMap.Set(CueName, SoundToPlay);
+	return TRUE;
+}
+
+FName UUISkin::GetDataStoreID() const
+{
+	return FName(TEXT("Styles"), FNAME_Add);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetStyleGroups)
+{
+	P_GET_TARRAY_REF(FString,OutGroups);
+	P_GET_UBOOL_OPTX(bIncludeInheritedGroups,TRUE);
+	P_FINISH;
+	GetStyleGroups(OutGroups, bIncludeInheritedGroups);
+}
+
+DECLARE_FUNCTION(UUISkin::execFindStyleGroupIndex)
+{
+	P_GET_STR(GroupName);
+	P_FINISH;
+	*(INT*)Result = FindStyleGroupIndex(GroupName);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetStyleGroupAtIndex)
+{
+	P_GET_INT(Index);
+	P_FINISH;
+	*(FString*)Result = GetStyleGroupAtIndex(Index);
+}
+
+DECLARE_FUNCTION(UUISkin::execRenameStyleGroup)
+{
+	P_GET_STR(OldName);
+	P_GET_STR(NewName);
+	P_FINISH;
+	*(UBOOL*)Result = RenameStyleGroup(OldName, NewName);
+}
+
+DECLARE_FUNCTION(UUISkin::execRemoveStyleGroupName)
+{
+	P_GET_STR(GroupName);
+	P_FINISH;
+	*(UBOOL*)Result = RemoveStyleGroupName(GroupName);
+}
+
+DECLARE_FUNCTION(UUISkin::execAddStyleGroupName)
+{
+	P_GET_STR(GroupName);
+	P_FINISH;
+	*(UBOOL*)Result = AddStyleGroupName(GroupName);
+}
+
+DECLARE_FUNCTION(UUISkin::execIsInheritedGroupName)
+{
+	P_GET_STR(GroupName);
+	P_FINISH;
+	*(UBOOL*)Result = IsInheritedGroupName(GroupName);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetSkinSoundCues)
+{
+	P_GET_TARRAY_REF(FUISoundCue,OutSoundCues);
+	P_FINISH;
+	GetSkinSoundCues(OutSoundCues);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetUISoundCue)
+{
+	P_GET_NAME(CueName);
+	P_GET_OBJECT_REF(USoundCue,OutSoundCue);
+	P_FINISH;
+	*(UBOOL*)Result = GetUISoundCue(CueName, OutSoundCue);
+}
+
+DECLARE_FUNCTION(UUISkin::execRemoveUISoundCue)
+{
+	P_GET_NAME(CueName);
+	P_FINISH;
+	*(UBOOL*)Result = RemoveUISoundCue(CueName);
+}
+
+DECLARE_FUNCTION(UUISkin::execAddUISoundCue)
+{
+	P_GET_NAME(CueName);
+	P_GET_OBJECT(USoundCue,SoundToPlay);
+	P_FINISH;
+	*(UBOOL*)Result = AddUISoundCue(CueName, SoundToPlay);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetCursorResource)
+{
+	P_GET_NAME(CursorName);
+	P_FINISH;
+	*(UUITexture**)Result = GetCursorResource(CursorName);
+}
+
+DECLARE_FUNCTION(UUISkin::execGetAvailableStyles)
+{
+	P_GET_TARRAY_REF(UUIStyle*,OutStyles);
+	P_GET_UBOOL_OPTX(bIncludeInheritedStyles,TRUE);
+	P_FINISH;
+	GetAvailableStyles(OutStyles, bIncludeInheritedStyles);
+}
+
+
+namespace
+{
+const Native* FindUISkinNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUUISkinexecGetStyleGroups"), static_cast<Native>(&UUISkin::execGetStyleGroups) },
+		{ TEXT("intUUISkinexecFindStyleGroupIndex"), static_cast<Native>(&UUISkin::execFindStyleGroupIndex) },
+		{ TEXT("intUUISkinexecGetStyleGroupAtIndex"), static_cast<Native>(&UUISkin::execGetStyleGroupAtIndex) },
+		{ TEXT("intUUISkinexecRenameStyleGroup"), static_cast<Native>(&UUISkin::execRenameStyleGroup) },
+		{ TEXT("intUUISkinexecRemoveStyleGroupName"), static_cast<Native>(&UUISkin::execRemoveStyleGroupName) },
+		{ TEXT("intUUISkinexecAddStyleGroupName"), static_cast<Native>(&UUISkin::execAddStyleGroupName) },
+		{ TEXT("intUUISkinexecIsInheritedGroupName"), static_cast<Native>(&UUISkin::execIsInheritedGroupName) },
+		{ TEXT("intUUISkinexecGetSkinSoundCues"), static_cast<Native>(&UUISkin::execGetSkinSoundCues) },
+		{ TEXT("intUUISkinexecGetUISoundCue"), static_cast<Native>(&UUISkin::execGetUISoundCue) },
+		{ TEXT("intUUISkinexecRemoveUISoundCue"), static_cast<Native>(&UUISkin::execRemoveUISoundCue) },
+		{ TEXT("intUUISkinexecAddUISoundCue"), static_cast<Native>(&UUISkin::execAddUISoundCue) },
+		{ TEXT("intUUISkinexecGetCursorResource"), static_cast<Native>(&UUISkin::execGetCursorResource) },
+		{ TEXT("intUUISkinexecGetAvailableStyles"), static_cast<Native>(&UUISkin::execGetAvailableStyles) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+IMPLEMENT_CLASS(UUISkin)
+
+void InitializeRetailUISkinRegistrant(INT& Lookup)
+{
+	UUISkin::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUISkinNative);
+}
