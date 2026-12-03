@@ -80,6 +80,8 @@ public:
 	FScriptDelegate __OnTopSceneChanged__Delegate;
 	FScriptDelegate __ShouldModulateBackgroundAlpha__Delegate;
 
+	void PreInitialize() override;
+	BYTE GetSceneInputMode();
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;

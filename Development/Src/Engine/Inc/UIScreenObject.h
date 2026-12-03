@@ -73,6 +73,9 @@ public:
 	FScriptDelegate __NotifyVisibilityChanged__Delegate;
 	FScriptDelegate __OnPreRenderCallBack__Delegate;
 
+	virtual void PreInitialize();
+	virtual void InitializeDefaultStates();
+	virtual void EnsureDefaultStates();
 	virtual UUIScreenObject* GetParent();
 	virtual const UUIScene* GetScene() const;
 	virtual UUIScene* GetScene();
@@ -122,7 +125,13 @@ public:
 
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
+protected:
+	INT GetSupportedPlayerCount() const;
+	void InitializePlayerTracking();
+
 private:
+	UUIState* CreateState(UUIState* StateTemplate);
+
 	void PropagateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate,
 		TArray<UUIEvent*>* OutActivatedEvents);

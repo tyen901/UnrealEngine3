@@ -376,6 +376,19 @@ struct FRawInputKeyEventData
 	
 };
 
+#if UE3_RETAIL_TD
+enum EScreenInputMode
+{
+    INPUTMODE_None,
+    INPUTMODE_Locked,
+    INPUTMODE_MatchingOnly,
+    INPUTMODE_ActiveOnly,
+    INPUTMODE_Free,
+    INPUTMODE_Simultaneous,
+    INPUTMODE_MAX,
+};
+#endif
+
 class UUIRoot : public UObject
 {
 public:
