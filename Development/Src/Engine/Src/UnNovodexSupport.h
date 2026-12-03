@@ -462,18 +462,6 @@ void AddForceNoWake(NxActor *Actor, const NxVec3 &force);
 /** Add a force to an NxActor, but only if the force is non-zero. */
 void AddForceZeroCheck(NxActor *Actor, const NxVec3 &force);
 
-/** Perform a cloth line check, uses an approximate obb for non zero extent checks. */
-UBOOL ClothLineCheck(
-				USkeletalMeshComponent* SkelComp,
-				FCheckResult &Result,
-                const FVector& End,
-                const FVector& Start,
-                const FVector& Extent,
-				DWORD TraceFlags);
-
-/** Perform a point check against a cloth(uses an approximate OBB) */
-UBOOL ClothPointCheck(FCheckResult &Result, USkeletalMeshComponent* SkelComp, const FVector& Location, const FVector& Extent);
-
 /** Perform a soft body line check. */
 UBOOL SoftBodyLineCheck(
 					 USkeletalMeshComponent* SkelComp,

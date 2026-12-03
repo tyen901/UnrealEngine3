@@ -6,9 +6,11 @@
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
 
-#if WITH_NOVODEX
+#include "UnNovodexCloth.h"
+
+#if WITH_NOVODEX && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "UnNovodexSupport.h"
-#endif // WITH_NOVODEX
+#endif
 
 static UBOOL LineBoxIntersect
 (
@@ -220,11 +222,13 @@ UBOOL USkeletalMeshComponent::LineCheck(
 
 			Result.Actor = Owner;
 			Result.Component = this;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (TraceFlags & TRACE_Accurate)
 			{
 				Result.Time = Clamp(Result.Time,0.0f,1.0f);
 			}
 			else
+#endif
 			{
 				Result.Time = Clamp(Result.Time - Clamp(0.1f,0.1f / (End - Start).Size(),4.0f / (End - Start).Size()),0.0f,1.0f);
 			}
@@ -253,11 +257,13 @@ UBOOL USkeletalMeshComponent::LineCheck(
 		{
 			if(!bZeroExtent)
 			{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				if (TraceFlags & TRACE_Accurate)
 				{
 					Result.Time = Clamp(PhysAssetResult.Time,0.0f,1.0f);
 				}
 				else
+#endif
 				{
 					// If we hit and it's an extent trace (eg player movement) - pull back the hit location in the same way as static meshes.
 					PhysAssetResult.Time = Clamp(PhysAssetResult.Time - Clamp(0.1f,0.1f / (End - Start).Size(),4.0f / (End - Start).Size()),0.0f,1.0f);
@@ -275,7 +281,11 @@ UBOOL USkeletalMeshComponent::LineCheck(
 	}
 
 #if WITH_NOVODEX && !NX_DISABLE_CLOTH
-	if(ClothSim && bEnableClothSimulation && SkeletalMesh && SkeletalMesh->bEnableClothLineChecks && (TraceFlags & TRACE_ComplexCollision))
+	UBOOL bTraceCloth = ClothSim && bEnableClothSimulation && SkeletalMesh && SkeletalMesh->bEnableClothLineChecks;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bTraceCloth = bTraceCloth && (TraceFlags & TRACE_ComplexCollision);
+#endif
+	if(bTraceCloth)
 	{
 		FCheckResult TempResult;
 
@@ -290,7 +300,7 @@ UBOOL USkeletalMeshComponent::LineCheck(
 	}
 #endif
 
-#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if(SoftBodySim && bEnableSoftBodySimulation && SkeletalMesh && SkeletalMesh->bEnableSoftBodyLineChecks && (TraceFlags & TRACE_ComplexCollision))
 	{
 		FCheckResult TempResult;
