@@ -5,12 +5,6 @@
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
-static_assert(sizeof(UUIEvent) == 0x118);
-static_assert(offsetof(UUIEvent, EventOwner) == 0xf4);
-static_assert(offsetof(UUIEvent, EventActivator) == 0xf8);
-static_assert(offsetof(UUIEvent, Description) == 0xfc);
-static_assert(offsetof(UUIEvent, __AllowEventActivation__Delegate) == 0x10c);
-
 namespace UE3::RetailEngine
 {
 UClass* StaticClassUIScreenObject();

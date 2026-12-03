@@ -480,25 +480,6 @@ INT UUIInteraction::GetPlayerIndex( ULocalPlayer* Player )
 }
 
 /**
- * Retrieves the ControllerId for the player specified.
- *
- * @param	PlayerIndex		the index [into the Engine.GamePlayers array] for the player to retrieve the ControllerId for
- *
- * @return	the ControllerId for the player at the specified index in the GamePlayers array, or INDEX_NONE if the index is invalid
- */
-INT UUIInteraction::GetPlayerControllerId( INT PlayerIndex )
-{
-	INT Result = INDEX_NONE;
-
-	if ( GEngine != NULL && GEngine->GamePlayers.IsValidIndex(PlayerIndex) )
-	{
-		Result = GEngine->GamePlayers(PlayerIndex)->ControllerId;
-	}
-
-	return Result;
-}
-
-/**
  * Returns a reference to the global data store client, if it exists.
  *
  * @return	the global data store client for the game.

@@ -1,8 +1,15 @@
 #include "EnginePrivate.h"
+#include "EngineUserInterfaceClasses.h"
 #include "UIEvent.h"
 #include "UISequence.h"
 
 #if UE3_RETAIL_TD
+static_assert(sizeof(UUIEvent) == 0x118);
+static_assert(offsetof(UUIEvent, EventOwner) == 0xf4);
+static_assert(offsetof(UUIEvent, EventActivator) == 0xf8);
+static_assert(offsetof(UUIEvent, Description) == 0xfc);
+static_assert(offsetof(UUIEvent, __AllowEventActivation__Delegate) == 0x10c);
+
 IMPLEMENT_CLASS(UUIEvent)
 
 UUIScreenObject* UUIEvent::GetOwner()
@@ -15,5 +22,169 @@ void UUIEvent::execGetOwner(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*static_cast<UUIScreenObject**>(Result) = GetOwner();
+}
+
+void UUIEvent::InitializeLinkedVariableValues()
+{
+	Super::InitializeLinkedVariableValues();
+
+	TArray<UObject**> Activators;
+	GetObjectVars(Activators, TEXT("Activator"));
+	for (INT Index = 0; Index < Activators.Num(); ++Index)
+	{
+		*Activators(Index) = EventActivator;
+	}
+
+	TArray<INT*> PlayerValues;
+	GetIntVars(PlayerValues, TEXT("Player Index"));
+	for (INT Index = 0; Index < PlayerValues.Num(); ++Index)
+	{
+		*PlayerValues(Index) = PlayerIndex;
+	}
+
+	const INT GamepadId = UUIInteraction::GetPlayerControllerId(PlayerIndex);
+	PlayerValues.Empty();
+	GetIntVars(PlayerValues, TEXT("Gamepad Id"));
+	for (INT Index = 0; Index < PlayerValues.Num(); ++Index)
+	{
+		*PlayerValues(Index) = GamepadId;
+	}
+}
+
+UBOOL UUIEvent::CanBeActivated(INT ControllerIndex, UUIScreenObject* InEventOwner, UObject* InEventActivator,
+	UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate)
+{
+	if (GWorld && (bClientSideOnly ? !GWorld->IsClient() : (!GWorld->IsServer() && GWorld->GetNetMode() != NM_Standalone)))
+	{
+		return FALSE;
+	}
+	if (IsPendingKill() || !GIsGame || !InEventOwner ||
+		(MaxTriggerCount != 0 && TriggerCount >= MaxTriggerCount))
+	{
+		return FALSE;
+	}
+	if (TriggerCount != 0 && ReTriggerDelay != 0.f && GWorld &&
+		!(static_cast<DOUBLE>(GWorld->GetTimeSeconds()) - ActivationTime > ReTriggerDelay))
+	{
+		return FALSE;
+	}
+	if (!__AllowEventActivation__Delegate.IsCallable(this))
+	{
+		return TRUE;
+	}
+
+	struct
+	{
+		INT ControllerIndex;
+		UUIScreenObject* InEventOwner;
+		UObject* InEventActivator;
+		UBOOL bActivateImmediately;
+		TArray<INT> IndicesToActivate;
+		UBOOL ReturnValue;
+	} Parms = { ControllerIndex, InEventOwner, InEventActivator, bActivateImmediately != FALSE, {}, FALSE };
+	if (IndicesToActivate)
+	{
+		Parms.IndicesToActivate = *IndicesToActivate;
+	}
+	ProcessDelegate(ENGINE_AllowEventActivation, &__AllowEventActivation__Delegate, &Parms);
+	return Parms.ReturnValue != FALSE;
+}
+
+UBOOL UUIEvent::ConditionalActivateUIEvent(INT ControllerIndex, UUIScreenObject* InEventOwner,
+	UObject* InEventActivator, UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate)
+{
+	return CanBeActivated(ControllerIndex, InEventOwner, InEventActivator, bActivateImmediately, IndicesToActivate)
+		? ActivateUIEvent(ControllerIndex, InEventOwner, InEventActivator, bActivateImmediately, IndicesToActivate)
+		: FALSE;
+}
+
+UBOOL UUIEvent::ActivateUIEvent(INT ControllerIndex, UUIScreenObject* InEventOwner, UObject* InEventActivator,
+	UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate)
+{
+	EventOwner = InEventOwner;
+	EventActivator = InEventActivator;
+	PlayerIndex = ControllerIndex;
+	ActivationTime = GWorld ? GWorld->GetTimeSeconds() : 0.f;
+	++TriggerCount;
+	bActive = TRUE;
+	Activated();
+	eventActivated();
+	InitializeLinkedVariableValues();
+
+	if (IndicesToActivate && IndicesToActivate->Num() > 0)
+	{
+		for (INT Index = 0; Index < IndicesToActivate->Num(); ++Index)
+		{
+			const INT OutputIndex = (*IndicesToActivate)(Index);
+			if (OutputLinks.IsValidIndex(OutputIndex))
+			{
+				OutputLinks(OutputIndex).ActivateOutputLink();
+			}
+		}
+	}
+	else
+	{
+		for (INT Index = 0; Index < OutputLinks.Num(); ++Index)
+		{
+			OutputLinks(Index).ActivateOutputLink();
+		}
+	}
+
+	DisplayObjectComment();
+	if (!bActivateImmediately)
+	{
+		return ParentSequence->QueueSequenceOp(this, FALSE);
+	}
+
+	USequence* ActiveSequence = ParentSequence;
+	while (Cast<UUIStateSequence>(ActiveSequence))
+	{
+		ActiveSequence = ActiveSequence->ParentSequence;
+	}
+	TArray<USequenceOp*> PreviousOps = ActiveSequence->ActiveSequenceOps;
+	ActiveSequence->ActiveSequenceOps.Empty();
+	const UBOOL bQueued = ActiveSequence->QueueSequenceOp(this, FALSE);
+	if (bQueued)
+	{
+		ActiveSequence->ExecuteActiveOps(0.f, 0);
+	}
+	ActiveSequence->ActiveSequenceOps.Append(PreviousOps);
+	return bQueued != FALSE;
+}
+
+void UUIEvent::execCanBeActivated(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerIndex);
+	P_GET_OBJECT(UUIScreenObject, InEventOwner);
+	P_GET_OBJECT_OPTX(UObject, InEventActivator, NULL);
+	P_GET_UBOOL_OPTX(bActivateImmediately, FALSE);
+	P_GET_TARRAY_OPTX_REF(INT, IndicesToActivate, TArray<INT>());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = CanBeActivated(ControllerIndex, InEventOwner, InEventActivator,
+		bActivateImmediately, pIndicesToActivate);
+}
+
+void UUIEvent::execConditionalActivateUIEvent(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerIndex);
+	P_GET_OBJECT(UUIScreenObject, InEventOwner);
+	P_GET_OBJECT_OPTX(UObject, InEventActivator, NULL);
+	P_GET_UBOOL_OPTX(bActivateImmediately, FALSE);
+	P_GET_TARRAY_OPTX_REF(INT, IndicesToActivate, TArray<INT>());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ConditionalActivateUIEvent(ControllerIndex, InEventOwner, InEventActivator,
+		bActivateImmediately, pIndicesToActivate);
+}
+
+void UUIEvent::execActivateUIEvent(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerIndex);
+	P_GET_OBJECT(UUIScreenObject, InEventOwner);
+	P_GET_OBJECT_OPTX(UObject, InEventActivator, NULL);
+	P_GET_UBOOL_OPTX(bActivateImmediately, FALSE);
+	P_GET_TARRAY_OPTX_REF(INT, IndicesToActivate, TArray<INT>());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ActivateUIEvent(ControllerIndex, InEventOwner, InEventActivator,
+		bActivateImmediately, pIndicesToActivate);
 }
 #endif
