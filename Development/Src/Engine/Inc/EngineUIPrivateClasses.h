@@ -136,6 +136,13 @@ struct FUIProviderFieldValue : FUIProviderScriptFieldValue
 #endif
 
 #if UE3_RETAIL_TD
+class UUIListElementCellProvider : public UInterface
+{
+public:
+    DECLARE_ABSTRACT_CLASS(UUIListElementCellProvider,UInterface,CLASS_Interface,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIListElementCellProvider)
+};
+
 class UUIListElementProvider : public UInterface
 {
 public:
