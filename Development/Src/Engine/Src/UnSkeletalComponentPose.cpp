@@ -13,6 +13,26 @@
 extern UBOOL GVisualizeSkeletalMeshTickOptimization;
 #endif
 
+/**
+ * Find the index of bone by name. Looks in the current SkeletalMesh being used by this SkeletalMeshComponent.
+ * 
+ * @param BoneName Name of bone to look up
+ * 
+ * @return Index of the named bone in the current SkeletalMesh. Will return INDEX_NONE if bone not found.
+ *
+ * @see USkeletalMesh::MatchRefBone.
+ */
+INT USkeletalMeshComponent::MatchRefBone( FName BoneName) const
+{
+	INT BoneIndex = INDEX_NONE;
+	if ( BoneName != NAME_None && SkeletalMesh )
+	{
+		BoneIndex = SkeletalMesh->MatchRefBone( BoneName );
+	}
+
+	return BoneIndex;
+}
+
 IMPLEMENT_COMPARE_CONSTREF(BYTE, UnSkeletalComponentPose, { return (A - B); } )
 
 /** Takes sorted array Base and then adds any elements from sorted array Insert which is missing from it, preserving order. */
