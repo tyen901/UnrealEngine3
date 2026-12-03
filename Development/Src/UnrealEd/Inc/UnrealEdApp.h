@@ -79,6 +79,10 @@ class WxUnrealEdApp :
 	 */
 	WxEditorFrame* CreateEditorFrame(void);
 
+#if UE3_RETAIL_TD
+	void CreateTransformDialog();
+#endif
+
 public:
 
 	enum EAutosaveState

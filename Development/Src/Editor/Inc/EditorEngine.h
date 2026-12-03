@@ -101,6 +101,9 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	void CancelTransaction(INT Index);
 
 	void SetObjectPropagationDestination(INT Destination);
+	void ApplyDeltaToActor(AActor* Actor, UBOOL bDelta, const FVector* Translation,
+		const FRotator* Rotation, const FVector* Scaling, UBOOL bAltDown = FALSE,
+		UBOOL bShiftDown = FALSE, UBOOL bControlDown = FALSE) const;
 
 	USelection* GetSelectedActors() const;
 	USelection* GetSelectedObjects() const;
