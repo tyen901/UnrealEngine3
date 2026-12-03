@@ -3,6 +3,7 @@
 #include "UIEvent.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
+#include "UIState.h"
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
@@ -19,6 +20,49 @@ static_assert(offsetof(UUIEvent_ProcessInput, ActionMap) == 0x118);
 
 IMPLEMENT_CLASS(UUIEvent)
 IMPLEMENT_CLASS(UUIEvent_ProcessInput)
+IMPLEMENT_CLASS(UUIEvent_State)
+IMPLEMENT_CLASS(UUIEvent_OnEnterState)
+IMPLEMENT_CLASS(UUIEvent_OnLeaveState)
+
+static_assert(sizeof(UUIEvent_State) == 0x118);
+static_assert(sizeof(UUIEvent_OnEnterState) == 0x118);
+static_assert(sizeof(UUIEvent_OnLeaveState) == 0x118);
+
+void UUIEvent_State::InitializeLinkedVariableValues()
+{
+	Super::InitializeLinkedVariableValues();
+
+	if (EventOwner)
+	{
+		if (UUIState* State = Cast<UUIState>(EventActivator))
+		{
+			TArray<UObject**> Variables;
+			GetObjectVars(Variables, TEXT("State"));
+			for (INT Index = 0; Index < Variables.Num(); ++Index)
+			{
+				*Variables(Index) = State;
+			}
+		}
+	}
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIEvent_State()
+{
+	return UUIEvent_State::StaticClass();
+}
+
+UClass* StaticClassUIEvent_OnEnterState()
+{
+	return UUIEvent_OnEnterState::StaticClass();
+}
+
+UClass* StaticClassUIEvent_OnLeaveState()
+{
+	return UUIEvent_OnLeaveState::StaticClass();
+}
+}
 
 UUIScreenObject* UUIEvent::GetOwner()
 {

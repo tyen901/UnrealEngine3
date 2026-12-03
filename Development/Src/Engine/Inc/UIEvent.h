@@ -40,6 +40,26 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
 };
 
+class UUIEvent_State : public UUIEvent
+{
+public:
+	void InitializeLinkedVariableValues() override;
+
+	DECLARE_ABSTRACT_CLASS(UUIEvent_State, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUIEvent_OnEnterState : public UUIEvent_State
+{
+public:
+	DECLARE_CLASS(UUIEvent_OnEnterState, UUIEvent_State, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUIEvent_OnLeaveState : public UUIEvent_State
+{
+public:
+	DECLARE_CLASS(UUIEvent_OnLeaveState, UUIEvent_State, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
 class UUIEvent_ProcessInput : public UUIEvent
 {
 public:
