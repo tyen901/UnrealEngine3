@@ -16,7 +16,9 @@
 #endif
 		IMPLEMENT_CLASS(UUIDataStore_DynamicResource);
 		IMPLEMENT_CLASS(UUIDataStore_Settings);
+#if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_GameState);
+#endif
 		IMPLEMENT_CLASS(UUIDataStore_Fonts);
 		IMPLEMENT_CLASS(UUIDataStore_Remote);
 		IMPLEMENT_CLASS(UUIDataStore_StringAliasMap);

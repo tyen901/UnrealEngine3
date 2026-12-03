@@ -908,7 +908,11 @@ public:
     {
         ProcessDelegate(ENGINE_OnRefreshDataFieldValue,&__OnRefreshDataFieldValue__Delegate,NULL);
     }
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_GameState,UUIDataStore,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataStore_GameState,UUIDataStore,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_GameState)
 };
 
