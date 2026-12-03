@@ -19,6 +19,14 @@ FMeshDrawingPolicy::FMeshDrawingPolicy(
 	VertexFactory(InVertexFactory),
 	MaterialRenderProxy(InMaterialRenderProxy),
 	MaterialResource(&InMaterialResource),
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bIsTwoSidedMaterial(InMaterialResource.IsTwoSided()),
+	bIsWireframeMaterial(InMaterialResource.IsWireframe()),
+	bNeedsBackfacePass(bIsTwoSidedMaterial
+		&& InMaterialResource.GetLightingModel() != MLM_NonDirectional
+		&& InMaterialResource.GetLightingModel() != MLM_Unlit
+		&& GRHIShaderPlatform == SP_PCD3D_SM2),
+#else
 	bIsTwoSidedMaterial(InMaterialResource.IsTwoSided() || bInTwoSidedOverride),
 	bIsWireframeMaterial(InMaterialResource.IsWireframe()),
 	bNeedsBackfacePass(
@@ -27,6 +35,7 @@ FMeshDrawingPolicy::FMeshDrawingPolicy(
 		(InMaterialResource.GetLightingModel() != MLM_Unlit) &&
 		(InMaterialResource.RenderTwoSidedSeparatePass() && !bInTwoSidedSeparatePassOverride)
 		),
+#endif
 	//convert from signed UBOOL to unsigned BITFIELD
 	bOverrideWithShaderComplexity(bInOverrideWithShaderComplexity != FALSE),
 	DepthBias(InDepthBias)
@@ -42,20 +51,29 @@ void FMeshDrawingPolicy::SetMeshRenderState(
 	const ElementDataType& ElementData
 	) const
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	static FName NAME_LandscapeDecl = FName(TEXT("FLandscapeDecalVertexFactory"));
 
 	EmitMeshDrawEvents(PrimitiveSceneInfo, Mesh);
+#endif
 
 	const FRasterizerStateInitializerRHI Initializer = {
 		(Mesh.bWireframe || IsWireframe()) ? FM_Wireframe : FM_Solid,
+#if UE3_RETAIL_NATIVE_LOOKUP
+		(IsTwoSided() && !NeedsBackfacePass()) ? CM_None :
+			(XOR(XOR(View.bReverseCulling,bBackFace), Mesh.ReverseCulling) ? CM_CCW : CM_CW),
+		Mesh.DepthBias,
+#else
 		(IsTwoSided() && !NeedsBackfacePass() || Mesh.bDisableBackfaceCulling) ? CM_None :
 			(XOR(XOR(View.bReverseCulling,bBackFace), Mesh.ReverseCulling) ? CM_CCW : CM_CW),
 		DepthBias + Mesh.DepthBias,
+#endif
 		Mesh.SlopeScaleDepthBias,
 		TRUE
 	};
 	RHISetRasterizerStateImmediate( Initializer);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( Mesh.bIsDecal && 
 		Mesh.DecalState && 
 		// no need to use a scissor rect for triangles already clipped to the decal frustum
@@ -79,6 +97,8 @@ void FMeshDrawingPolicy::SetMeshRenderState(
 			RHISetScissorRect( TRUE, 0, 0, 0, 0 );
 		}
 	}
+#endif
+
 }
 
 void FMeshDrawingPolicy::DrawMesh(const FMeshBatch& Mesh, INT BatchElementIndex) const
@@ -114,6 +134,7 @@ void FMeshDrawingPolicy::DrawMesh(const FMeshBatch& Mesh, INT BatchElementIndex)
 					);
 			}
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else if (Mesh.ParticleType == PET_PresuppliedMemory)
 		{
 			check(Mesh.DynamicVertexData);
@@ -138,14 +159,17 @@ void FMeshDrawingPolicy::DrawMesh(const FMeshBatch& Mesh, INT BatchElementIndex)
 					);
 			}
 		}
+#endif
 		else if (Mesh.ParticleType == PET_Sprite)
 		{
 			RHIDrawSpriteParticles(Mesh);
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else if (Mesh.ParticleType == PET_PointSprite)
 		{
 			RHIDrawPointSpriteParticles(Mesh);
 		}
+#endif
 		else if (Mesh.ParticleType == PET_SubUV)
 		{
 			RHIDrawSubUVParticles(Mesh);
@@ -194,11 +218,14 @@ void FMeshDrawingPolicy::DrawMesh(const FMeshBatch& Mesh, INT BatchElementIndex)
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( Mesh.bIsDecal && Mesh.DecalState && !Mesh.DecalState->bUseSoftwareClip )
 	{
 		// Restore the scissor rect.
 		RHISetScissorRect( FALSE, 0, 0, 0, 0 );
 	}
+#endif
+
 }
 
 void FMeshDrawingPolicy::DrawShared(const FSceneView* View) const
@@ -215,7 +242,7 @@ void FMeshDrawingPolicy::DrawShared(const FSceneView* View) const
 void FMeshDrawingPolicy::GetVertexDeclarationInfo(FVertexDeclarationRHIRef& VertexDeclaration, DWORD *StreamStrides) const
 {
 	check(VertexFactory && VertexFactory->IsInitialized());
-	VertexFactory->GetStreamStrides(StreamStrides);
+	VertexFactory->GetStreamStrides(StreamStrides, TRUE);
 	VertexDeclaration = VertexFactory->GetDeclaration();
 	check(IsValidRef(VertexDeclaration));
 }
