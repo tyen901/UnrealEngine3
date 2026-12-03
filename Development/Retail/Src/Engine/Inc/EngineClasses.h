@@ -20814,6 +20814,9 @@ public:
 	// FExec interface.
 	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
 
+	virtual UBOOL IsKeyboardAvailable(INT ControllerId) const;
+	virtual UBOOL IsMouseAvailable(INT ControllerId) const;
+
 	/**
 	 * Set this GameViewportClient's viewport and viewport frame to the viewport specified
 	 */

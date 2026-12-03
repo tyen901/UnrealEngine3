@@ -94,6 +94,16 @@ EMouseCursor UGameViewportClient::GetCursor(FViewport* InViewport, INT X, INT Y)
 		? MC_Arrow : MC_None;
 }
 
+UBOOL UGameViewportClient::IsKeyboardAvailable(INT ControllerId) const
+{
+	return !Viewport || Viewport->IsKeyboardAvailable(ControllerId);
+}
+
+UBOOL UGameViewportClient::IsMouseAvailable(INT ControllerId) const
+{
+	return !Viewport || Viewport->IsMouseAvailable(ControllerId);
+}
+
 UForceFeedbackManager* UGameViewportClient::GetForceFeedbackManager(INT ControllerId)
 {
 	for (INT Index = 0; Index < GEngine->GamePlayers.Num(); ++Index)
