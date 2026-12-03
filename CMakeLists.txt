@@ -695,6 +695,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/BusyCursor.cpp"
             "${stock_ue3}/UnrealEd/Src/FileDialog.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorPackageSave.cpp"
+            "${stock_ue3}/UnrealEd/Src/EditorLevelDocument.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailEditorMapSave.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameSetup.cpp"
             "${stock_ue3}/UnrealEd/Src/MRUList.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"

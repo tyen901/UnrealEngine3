@@ -226,7 +226,11 @@ public:
 	 *
 	 * @return	MRU/Favorites list
 	 */
+#if UE3_RETAIL_TD
+	class FMRUList* GetMRUFiles();
+#else
 	class FMainMRUFavoritesList* GetMRUFavoritesList();
+#endif
 
 	/**
 	 * Process events the editor frame is registered to.

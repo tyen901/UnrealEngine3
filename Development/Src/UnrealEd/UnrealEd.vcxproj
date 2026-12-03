@@ -96,6 +96,7 @@
     <ClCompile Include="Src\FFeedbackContextEditor.cpp" />
     <ClCompile Include="Src\FileDialog.cpp" />
     <ClCompile Include="Src\FileHelpers.cpp" />
+    <ClCompile Include="Src\EditorLevelDocument.cpp" />
     <ClCompile Include="Src\FoliageEdMode.cpp" />
     <ClCompile Include="Src\FontPropertiesDlg.cpp" />
     <ClCompile Include="Src\GenerateUVsWindow.cpp" />
@@ -421,6 +422,7 @@
     <ClInclude Include="Inc\FFeedbackContextEditor.h" />
     <ClInclude Include="Inc\FileDialog.h" />
     <ClInclude Include="Inc\FileHelpers.h" />
+    <ClInclude Include="Inc\EditorLevelDocument.h" />
     <ClInclude Include="Inc\FoliageEdMode.h" />
     <ClInclude Include="Inc\FontPropertiesDlg.h" />
     <ClInclude Include="Inc\GameStatsReport.h" />

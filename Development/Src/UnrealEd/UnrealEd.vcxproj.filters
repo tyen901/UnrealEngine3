@@ -258,6 +258,9 @@
     <ClCompile Include="Src\FileHelpers.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\EditorLevelDocument.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\FoliageEdMode.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1161,6 +1164,9 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\FileHelpers.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\EditorLevelDocument.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\FoliageEdMode.h">

@@ -8,6 +8,11 @@
 #include "MainToolBar.h"
 #include "MRUList.h"
 
+FMRUList* WxEditorFrame::GetMRUFiles()
+{
+	return MainMenuBar->MRUFiles;
+}
+
 void WxEditorFrame::SetUp()
 {
 	ViewportContainer = new WxViewportsContainer(this, UE3::RetailUnrealEd::IDW_VIEWPORT_CONTAINER);
