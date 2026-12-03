@@ -701,6 +701,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
         add_subdirectory(ThirdParty/UnrealEd/WxWidgets RetailWxWidgets)
         add_library(RetailUnrealEdDesktop STATIC
+            "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
             "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
             "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
             "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp"
