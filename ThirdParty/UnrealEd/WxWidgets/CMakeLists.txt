@@ -12,9 +12,13 @@ if(RETAIL_WX_SOURCE_ARCHIVE)
 endif()
 
 set(wx_patch "${CMAKE_CURRENT_SOURCE_DIR}/SteamEventLoop.patch")
-file(SHA256 "${wx_patch}" wx_patch_id)
-string(SUBSTRING "${wx_patch_id}" 0 12 wx_patch_id)
-set(wx_workspace "${CMAKE_CURRENT_BINARY_DIR}/${wx_patch_id}")
+set(wx_builder "${CMAKE_CURRENT_SOURCE_DIR}/BuildWin32.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wx_patch}" "${wx_builder}")
+file(SHA256 "${wx_patch}" wx_patch_hash)
+file(SHA256 "${wx_builder}" wx_builder_hash)
+string(SHA256 wx_build_id "${wx_patch_hash}:${wx_builder_hash}")
+string(SUBSTRING "${wx_build_id}" 0 12 wx_build_id)
+set(wx_workspace "${CMAKE_CURRENT_BINARY_DIR}/${wx_build_id}")
 set(wx_lib "${wx_workspace}/build/lib")
 set(wx_import_libraries)
 foreach(component mswu_core baseu mswu_xrc)
@@ -37,7 +41,7 @@ ExternalProject_Add(RetailWxWidgetsSource
     URL_HASH SHA256=47cc799469c00fd86408a3805416385a4acb749107ef3d228533d17222d15ec7
     DOWNLOAD_NO_EXTRACT TRUE
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/BuildWin32.py"
+    BUILD_COMMAND "${Python3_EXECUTABLE}" "${wx_builder}"
         "<DOWNLOADED_FILE>" "${wx_workspace}" --zig "${RETAIL_ZIG_EXECUTABLE}"
     BUILD_BYPRODUCTS ${wx_import_libraries} ${wx_runtime_dlls}
     INSTALL_COMMAND "")

@@ -167,3 +167,15 @@ diff --git a/include/wx/object.h b/include/wx/object.h
  
  #define DECLARE_CLASS(name) DECLARE_DYNAMIC_CLASS(name)
  
+diff --git a/setup.h.in b/setup.h.in
+--- a/setup.h.in
++++ b/setup.h.in
+@@ -373,7 +373,7 @@
+ 
+ #define wxUSE_ACCEL 0
+ 
+-#define wxUSE_HOTKEY 0
++#define wxUSE_HOTKEY 1
+ 
+ #define wxUSE_CARET         0
+ 
