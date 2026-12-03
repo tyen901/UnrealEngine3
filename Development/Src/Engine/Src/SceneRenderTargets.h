@@ -634,7 +634,11 @@ public:
 	UBOOL IsHardwarePCFSupported() const;
 	inline UBOOL IsFetch4Supported() const 
 	{
+#if UE3_RETAIL_TD
+		return GSupportsFetch4;
+#else
 		return GSystemSettings.bAllowHardwareShadowFiltering && GSupportsFetch4;
+#endif
 	}
 
 	UINT GetBufferSizeX() const { return BufferSizeX; }

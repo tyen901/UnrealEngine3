@@ -261,7 +261,7 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
 			RHIClear(TRUE, FLinearColor::White, FALSE, 0, FALSE, 0);
 			if (bDrawNormalShadows)
 			{
-				RenderProjectedShadows(Light, DPGIndex, TRUE);
+				RenderProjectedShadows(Light, DPGIndex);
 			}
 		}
 
@@ -927,7 +927,7 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 		}
 
 		const UBOOL bDrawStencilVolumes = CheckForShadowVolumes(Light, DPGIndex);
-		bSceneColorDirty |= RenderProjectedShadows(&Light, DPGIndex, FALSE);
+		bSceneColorDirty |= RenderProjectedShadows(&Light, DPGIndex);
 		if (bDrawStencilVolumes && RenderShadowVolumes(Light, DPGIndex))
 		{
 			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);

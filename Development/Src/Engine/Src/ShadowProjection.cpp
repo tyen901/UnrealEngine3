@@ -1,11 +1,38 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+#include "DynamicPrimitiveDrawing.inl"
+#include "UnTextureLayout.h"
 
 #if UE3_RETAIL_TD
 
 static_assert(offsetof(UEngine, ShadowFilterRadius) == 0x34c);
 
 const UINT SHADOW_BORDER = 5;
+TGlobalResource<FShadowFrustumVertexDeclaration> GShadowFrustumVertexDeclaration;
+
+UBOOL ShouldUseBranchingPCF(BYTE ProjectionTechnique)
+{
+	if (GRHIShaderPlatform == SP_PCD3D_SM2)
+	{
+		return FALSE;
+	}
+	if (!GSupportsHardwarePCF)
+	{
+		return TRUE;
+	}
+	switch (ProjectionTechnique)
+	{
+	case ShadowProjTech_Default:
+		return GEngine->bEnableBranchingPCFShadows;
+	case ShadowProjTech_BPCF_Low:
+	case ShadowProjTech_BPCF_Medium:
+	case ShadowProjTech_BPCF_High:
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
+
 
 FMatrix FProjectedShadowInfo::GetScreenToShadowMatrix(const FSceneView& View) const
 {
@@ -181,5 +208,247 @@ IMPLEMENT_UNIFORM_SHADOW_PROJECTION(F16SampleFetch4PCF, "Fetch4Main");
 IMPLEMENT_UNIFORM_SHADOW_PROJECTION(F16SampleManualPCF, "Main");
 
 #undef IMPLEMENT_UNIFORM_SHADOW_PROJECTION
+
+
+namespace
+{
+FGlobalBoundShaderState ProjectionMaskState;
+
+template<class SamplePolicy>
+void BindUniformShadowProjection(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	TShaderMapRef<TShadowProjectionPixelShader<SamplePolicy>> PixelShader(GetGlobalShaderMap());
+	PixelShader->SetParameters(View, Shadow);
+	static FGlobalBoundShaderState State;
+	SetGlobalBoundShaderState(State, GShadowFrustumVertexDeclaration.VertexDeclarationRHI, VertexShader, *PixelShader, sizeof(FVector));
+}
+
+void BindUniformShadowProjection(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	const INT Quality = INT(Shadow.LightSceneInfo->ShadowFilterQuality) + GSystemSettings.ShadowFilterQualityBias;
+	const UBOOL bUseFourSamples = Quality < 0 || BYTE(Quality) == 0 || GRHIShaderPlatform == SP_PCD3D_SM2;
+	if (GSupportsHardwarePCF)
+	{
+		if (bUseFourSamples)
+		{
+			BindUniformShadowProjection<F4SampleHwPCF>(VertexShader, View, Shadow);
+		}
+		else
+		{
+			BindUniformShadowProjection<F16SampleHwPCF>(VertexShader, View, Shadow);
+		}
+	}
+	else if (bUseFourSamples)
+	{
+		BindUniformShadowProjection<F4SampleManualPCF>(VertexShader, View, Shadow);
+	}
+	else if (GSupportsFetch4)
+	{
+		BindUniformShadowProjection<F16SampleFetch4PCF>(VertexShader, View, Shadow);
+	}
+	else
+	{
+		BindUniformShadowProjection<F16SampleManualPCF>(VertexShader, View, Shadow);
+	}
+}
+
+void DrawReceiverFrustum(const FVector* Vertices)
+{
+	RHIDrawIndexedPrimitiveUP(PT_TriangleList, 0, 8, 12, GCubeIndices, sizeof(WORD), Vertices, sizeof(FVector));
+}
+}
+
+void FProjectedShadowInfo::RenderProjection(const FViewInfo& View, BYTE DPGIndex) const
+{
+	const FPrimitiveViewRelevance Relevance = ParentSceneInfo->Proxy->GetViewRelevance(&View);
+	if (!Relevance.bShadowRelevance || !Relevance.GetDPG(DPGIndex))
+	{
+		return;
+	}
+
+	const UBOOL bBetterModulation = LightSceneInfo->UsesSeparateModulatedShadowReceivers();
+	const UBOOL bModulated = LightSceneInfo->LightShadowMode == LightShadow_Modulate ||
+		LightSceneInfo->LightShadowMode == LightShadow_ModulateBetter;
+	FVector Vertices[8];
+	GetReceiverFrustumVertices(Vertices);
+
+	TShaderMapRef<FShadowProjectionVertexShader> VertexShader(GetGlobalShaderMap());
+	RHISetDepthState(TStaticDepthState<FALSE, CF_LessEqual>::GetRHI());
+	RHISetColorWriteEnable(FALSE);
+	if (bPreShadow)
+	{
+		RHISetStencilState(TStaticStencilState<TRUE, CF_Always, SO_Keep, SO_Keep, SO_Replace,
+			FALSE, CF_Always, SO_Keep, SO_Keep, SO_Keep, 0xff, 0xff, 1>::GetRHI());
+
+		if (bBetterModulation)
+		{
+			RHISetBlendState(TStaticBlendState<BO_Add, BF_One, BF_Zero, BO_Add, BF_Zero, BF_One, CF_LessEqual, 0>::GetRHI());
+			DrawReceiverMask(View, DPGIndex, ReceiverPrimitives);
+		}
+		else
+		{
+			TDynamicPrimitiveDrawer<FDepthDrawingPolicyFactory> Drawer(
+				&View, DPGIndex, FDepthDrawingPolicyFactory::ContextType(DDM_AllOccluders), TRUE);
+			for (INT Index = 0; Index < ReceiverPrimitives.Num(); ++Index)
+			{
+				const FPrimitiveSceneInfo* Primitive = ReceiverPrimitives(Index);
+				Drawer.SetPrimitive(Primitive);
+				Primitive->Proxy->DrawDynamicElements(&Drawer, &View, DPGIndex, 0);
+			}
+		}
+	}
+	else
+	{
+		RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+		RHISetStencilState(TStaticStencilState<TRUE, CF_Always, SO_Keep, SO_Keep, SO_Increment,
+			TRUE, CF_Always, SO_Keep, SO_Keep, SO_Decrement, 0xff, 0xff>::GetRHI());
+		SetGlobalBoundShaderState(ProjectionMaskState, GShadowFrustumVertexDeclaration.VertexDeclarationRHI,
+			*VertexShader, NULL, sizeof(FVector));
+		DrawReceiverFrustum(Vertices);
+
+		if (bBetterModulation)
+		{
+			RHISetBlendState(TStaticBlendState<BO_Add, BF_One, BF_Zero, BO_Add, BF_Zero, BF_One, CF_Greater, 0>::GetRHI());
+			RHISetStencilState(TStaticStencilState<TRUE, CF_NotEqual, SO_Keep, SO_Keep, SO_Replace,
+				FALSE, CF_Always, SO_Keep, SO_Keep, SO_Keep, 0xff, 0xff, 2>::GetRHI());
+			DrawReceiverMask(View, DPGIndex, ModulatedReceiverPrimitives);
+		}
+	}
+
+	RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+	RHISetColorWriteEnable(TRUE);
+	RHISetRasterizerState(View.bReverseCulling
+		? TStaticRasterizerState<FM_Solid, CM_CCW>::GetRHI()
+		: TStaticRasterizerState<FM_Solid, CM_CW>::GetRHI());
+	RHISetStencilState(TStaticStencilState<TRUE, CF_NotEqual, SO_Keep, SO_Keep, SO_Keep,
+		FALSE, CF_Always, SO_Keep, SO_Keep, SO_Keep, 0xff, 0xff, 0>::GetRHI());
+	if (bModulated)
+	{
+		RHISetBlendState(TStaticBlendState<BO_Add, BF_DestColor, BF_Zero, BO_Add, BF_Zero, BF_One>::GetRHI());
+		BindModulatedShadowProjection(View, *this);
+	}
+	else
+	{
+		RHISetBlendState(TStaticBlendState<BO_Add, BF_DestColor, BF_Zero>::GetRHI());
+		if (ShouldUseBranchingPCF(LightSceneInfo->ShadowProjectionTechnique))
+		{
+			BindBranchingShadowProjection(*VertexShader, View, *this);
+		}
+		else
+		{
+			BindUniformShadowProjection(*VertexShader, View, *this);
+		}
+	}
+
+	DrawReceiverFrustum(Vertices);
+	RHISetStencilState(TStaticStencilState<>::GetRHI());
+	RHIClear(FALSE, FLinearColor::Black, FALSE, 0.0f, TRUE, 0);
+}
+
+IMPLEMENT_COMPARE_POINTER(FProjectedShadowInfo, RetailProjectedShadowTile,
+	{ return INT(B->ResolutionX) - INT(A->ResolutionX); });
+
+UBOOL FSceneRenderer::RenderProjectedShadows(const FLightSceneInfo* Light, UINT DPGIndex)
+{
+	TArray<FProjectedShadowInfo*, SceneRenderingAllocator> Shadows;
+	for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
+	{
+		FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
+		if (Shadow.LightSceneInfo != Light)
+		{
+			continue;
+		}
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			const FViewInfo& View = Views(ViewIndex);
+			if (Shadow.ParentSceneInfo->Proxy->GetViewRelevance(&View).GetDPG(DPGIndex) &&
+				View.ProjectedShadowVisibilityMap(Index))
+			{
+				Shadows.AddItem(&Shadow);
+				break;
+			}
+		}
+	}
+	if (Shadows.Num() == 0)
+	{
+		return FALSE;
+	}
+
+	Sort<USE_COMPARE_POINTER(FProjectedShadowInfo, RetailProjectedShadowTile)>(&Shadows(0), Shadows.Num());
+	UBOOL bDirty = FALSE;
+	const FIntPoint AtlasSize = GSceneRenderTargets.GetShadowDepthTextureResolution(FALSE);
+	const UINT BorderWidth = 2 * SHADOW_BORDER;
+	while (TRUE)
+	{
+		FTextureLayout Layout(1, 1, AtlasSize.X, AtlasSize.Y, FALSE, FALSE);
+		INT NumAllocated = 0;
+		for (INT Index = 0; Index < Shadows.Num(); ++Index)
+		{
+			FProjectedShadowInfo& Shadow = *Shadows(Index);
+			if (!Shadow.bRendered && Layout.AddElement(Shadow.X, Shadow.Y, Shadow.ResolutionX + BorderWidth, Shadow.ResolutionY + BorderWidth))
+			{
+				Shadow.bAllocated = TRUE;
+				++NumAllocated;
+			}
+		}
+		if (NumAllocated == 0)
+		{
+			break;
+		}
+
+		GSceneRenderTargets.BeginRenderingShadowDepth(FALSE);
+		FResolveRect Resolve(0, 0, 0, 0);
+		for (INT Index = 0; Index < Shadows.Num(); ++Index)
+		{
+			const FProjectedShadowInfo& Shadow = *Shadows(Index);
+			if (Shadow.bAllocated)
+			{
+				Shadow.RenderDepth(*this, DPGIndex);
+				Resolve.X2 = Max(Resolve.X2, INT(Shadow.X + Shadow.ResolutionX + BorderWidth));
+				Resolve.Y2 = Max(Resolve.Y2, INT(Shadow.Y + Shadow.ResolutionY + BorderWidth));
+			}
+		}
+		GSceneRenderTargets.FinishRenderingShadowDepth(FALSE, DPGIndex == SDPG_UnrealEdForeground ? FResolveRect() : Resolve);
+
+		if (Light->LightShadowMode == LightShadow_Modulate || Light->LightShadowMode == LightShadow_ModulateBetter)
+		{
+			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
+		}
+		else
+		{
+			GSceneRenderTargets.BeginRenderingLightAttenuation();
+		}
+
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			const FViewInfo& View = Views(ViewIndex);
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+			RHISetViewParameters(View);
+			Light->SetScissorRect(&View);
+			for (INT Index = 0; Index < Shadows.Num(); ++Index)
+			{
+				const FProjectedShadowInfo& Shadow = *Shadows(Index);
+				if (Shadow.bAllocated)
+				{
+					Shadow.RenderProjection(View, DPGIndex);
+				}
+			}
+			RHISetScissorRect(FALSE, 0, 0, 0, 0);
+		}
+
+		for (INT Index = 0; Index < Shadows.Num(); ++Index)
+		{
+			FProjectedShadowInfo& Shadow = *Shadows(Index);
+			if (Shadow.bAllocated)
+			{
+				Shadow.bAllocated = FALSE;
+				Shadow.bRendered = TRUE;
+			}
+		}
+		bDirty = Views.Num() != 0;
+	}
+	return bDirty;
+}
 
 #endif

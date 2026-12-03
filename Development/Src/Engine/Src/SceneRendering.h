@@ -1272,7 +1272,11 @@ private:
 	  * @param LightSceneInfo Represents the current light
 	  * @return TRUE if anything got rendered
 	  */
+#if UE3_RETAIL_TD
+	UBOOL RenderProjectedShadows(const FLightSceneInfo* LightSceneInfo, UINT DPGIndex);
+#else
 	UBOOL RenderProjectedShadows( const FLightSceneInfo* LightSceneInfo, UINT DPGIndex, UBOOL bRenderingBeforeLight );
+#endif
 
 #if WITH_MOBILE_RHI
 	/**

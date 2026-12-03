@@ -2793,7 +2793,7 @@ INT FSceneRenderTargets::GetCubeShadowDepthZResolution(INT ShadowIndex) const
 
 UBOOL FSceneRenderTargets::IsHardwarePCFSupported() const 
 {
-#if PS3
+#if UE3_RETAIL_TD || PS3
 	return GSupportsHardwarePCF;
 #else
 	return GSystemSettings.bAllowHardwareShadowFiltering && GSupportsHardwarePCF;

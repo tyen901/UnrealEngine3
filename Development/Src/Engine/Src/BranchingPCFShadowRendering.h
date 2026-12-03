@@ -140,7 +140,11 @@ public:
 
 class FBranchingPCFProjectionPixelShaderInterface : public FShader
 {
+#if UE3_RETAIL_TD
+	using ShaderMetaType = FGlobalShaderType;
+#else
 	DECLARE_SHADER_TYPE(FBranchingPCFProjectionPixelShaderInterface,Global);
+#endif
 public:
 
 	FBranchingPCFProjectionPixelShaderInterface() {}
@@ -154,6 +158,9 @@ public:
 	 * @param View - current view
 	 * @param ShadowInfo - projected shadow info for a single light
 	 */
+#if UE3_RETAIL_TD
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo* ShadowInfo) = 0;
+#else
 	virtual void SetParameters(
 		INT ViewIndex,
 		const FSceneView& View,
@@ -161,6 +168,7 @@ public:
 		)
 	{
 	}
+#endif
 };
 
 /**
@@ -341,7 +349,11 @@ public:
 	FBranchingPCFProjectionPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		:	FBranchingPCFProjectionPixelShaderInterface(Initializer)
 	{
+#if UE3_RETAIL_TD
+		SceneTextureParams.BindRetail(Initializer.ParameterMap);
+#else
 		SceneTextureParams.Bind(Initializer.ParameterMap);
+#endif
 		ScreenToShadowMatrixParameter.Bind(Initializer.ParameterMap,TEXT("ScreenToShadowMatrix"),TRUE);
 		InvRandomAngleTextureSize.Bind(Initializer.ParameterMap,TEXT("InvRandomAngleTextureSize"),TRUE);
 		ShadowDepthTextureParameter.Bind(Initializer.ParameterMap,TEXT("ShadowDepthTexture"),TRUE);
@@ -349,7 +361,9 @@ public:
 		RefiningSampleOffsetsParameter.Bind(Initializer.ParameterMap,TEXT("RefiningSampleOffsets"),TRUE);
 		EdgeSampleOffsetsParameter.Bind(Initializer.ParameterMap,TEXT("EdgeSampleOffsets"),TRUE);
 		ShadowBufferSizeParameter.Bind(Initializer.ParameterMap,TEXT("ShadowBufferSize"),TRUE);
+#if !UE3_RETAIL_TD
 		ShadowFadeFractionParameter.Bind(Initializer.ParameterMap,TEXT("ShadowFadeFraction"),TRUE);
+#endif
 
 		SetSampleOffsets();
 	}
@@ -416,6 +430,12 @@ public:
 	* @param View - current view
 	* @param ShadowInfo - projected shadow info for a single light
 	*/
+#if UE3_RETAIL_TD
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo* ShadowInfo)
+	{
+		SceneTextureParams.SetRetail(&View, this);
+		SetPixelShaderValue(GetPixelShader(), ScreenToShadowMatrixParameter, ShadowInfo->GetScreenToShadowMatrix(View));
+#else
 	virtual void SetParameters(
 		INT ViewIndex,
 		const FSceneView& View,
@@ -428,10 +448,16 @@ public:
 		const FMatrix ScreenToShadow = ShadowInfo->GetScreenToShadowMatrix(View, FALSE);
 		SetPixelShaderValue(FShader::GetPixelShader(),ScreenToShadowMatrixParameter,ScreenToShadow);
 
+#endif
+
 		FVector2D InvTexSize = FVector2D(View.RenderTargetSizeX / FLOAT(GEngine->RandomAngleTexture->SizeX), View.RenderTargetSizeY / FLOAT(GEngine->RandomAngleTexture->SizeY));
 		SetPixelShaderValue(GetPixelShader(),InvRandomAngleTextureSize, InvTexSize);
 
+#if UE3_RETAIL_TD
+		const FIntPoint ShadowBufferResolution = GSceneRenderTargets.GetShadowDepthTextureResolution(FALSE);
+#else
 		const FIntPoint ShadowBufferResolution = ShadowInfo->GetShadowBufferResolution(FALSE);
+#endif
 		if (ShadowBufferSizeParameter.IsBound())
 		{
 			SetPixelShaderValue(GetPixelShader(),ShadowBufferSizeParameter, FVector2D(
@@ -439,6 +465,25 @@ public:
 				(FLOAT)ShadowBufferResolution.Y));
 		}
 
+#if UE3_RETAIL_TD
+		FSamplerStateRHIParamRef DepthSamplerState;
+		if (BranchingPCFPolicy::bUseHardwarePCF)
+		{
+			DepthSamplerState = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+		}
+		else if (BranchingPCFPolicy::bUseFetch4)
+		{
+			DepthSamplerState = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp, MIPBIAS_Get4>::GetRHI();
+		}
+		else
+		{
+			DepthSamplerState = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+		}
+		SetTextureParameterDirectly(GetPixelShader(), ShadowDepthTextureParameter, DepthSamplerState,
+			GSupportsDepthTextures || BranchingPCFPolicy::bUseHardwarePCF || BranchingPCFPolicy::bUseFetch4
+				? GSceneRenderTargets.GetShadowDepthZTexture(FALSE, FALSE)
+				: GSceneRenderTargets.GetShadowDepthColorTexture(FALSE, FALSE));
+#else
 		SetPixelShaderValue(GetPixelShader(),ShadowFadeFractionParameter, ShadowInfo->FadeAlphas(ViewIndex));
 
 		FTexture2DRHIRef ShadowDepthSampler;
@@ -478,6 +523,8 @@ public:
 			ShadowDepthSampler
 			);
 
+#endif
+
 		SetTextureParameter(
 			GetPixelShader(),
 			RandomAngleTextureParameter,
@@ -490,7 +537,11 @@ public:
 		result in more pixels taking the expensive penumbra branch during shadow projection. Larger values also
 		reduce 'banding' that occurs on self-shadowing moving objects. */
 		const FLOAT InvBufferResolution = 1.0f / (FLOAT)ShadowBufferResolution.X;
+#if UE3_RETAIL_TD
+		const FLOAT TexelRadius = GEngine->ShadowFilterRadius * InvBufferResolution;
+#else
 		const FLOAT TexelRadius = GSystemSettings.ShadowFilterRadius * InvBufferResolution;
+#endif
 
 		//pack two samples into each register
 		for(INT SampleIndex = 0;SampleIndex < BranchingPCFPolicy::NumEdgeSamples; SampleIndex += 2)
@@ -532,7 +583,13 @@ public:
 	*/
 	static UBOOL ShouldCache(EShaderPlatform Platform)
 	{
+#if UE3_RETAIL_TD
+		return BranchingPCFPolicy::bUseHardwarePCF
+			? Platform == SP_PCD3D_SM3 || Platform == SP_PS3
+			: BranchingPCFPolicy::bUseFetch4 ? Platform == SP_PCD3D_SM3 : Platform != SP_PCD3D_SM2;
+#else
 		return BranchingPCFPolicy::ShouldCache(Platform);
+#endif
 	}
 
 	/**
@@ -561,7 +618,11 @@ public:
 	UBOOL Serialize(FArchive& Ar)
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
+#if UE3_RETAIL_TD
+		SceneTextureParams.SerializeRetail(Ar);
+#else
 		Ar << SceneTextureParams;
+#endif
 		Ar << ScreenToShadowMatrixParameter;
 		Ar << InvRandomAngleTextureSize;
 		Ar << ShadowDepthTextureParameter;
@@ -569,7 +630,9 @@ public:
 		Ar << RefiningSampleOffsetsParameter;
 		Ar << EdgeSampleOffsetsParameter;
 		Ar << ShadowBufferSizeParameter;
+#if !UE3_RETAIL_TD
 		Ar << ShadowFadeFractionParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
@@ -588,9 +651,12 @@ private:
 	FShaderParameter EdgeSampleOffsetsParameter;	
 	FShaderParameter InvRandomAngleTextureSize;
 	FShaderParameter ShadowBufferSizeParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter ShadowFadeFractionParameter;
+#endif
 };
 
+#if !UE3_RETAIL_TD
 /**
 * A pixel shader for projecting an object's shadow buffer onto the scene.
 * Attenuates shadow based on distance and modulates its color.
@@ -839,6 +905,8 @@ FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShaderRe
 	}
 }
 
+
+#endif
 
 /** ShouldUseBranchingPCF - indicates whether or not to use the Branching PCF shadows based on global settings and per-light settings
 *

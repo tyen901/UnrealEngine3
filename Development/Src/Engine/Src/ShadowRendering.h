@@ -14,6 +14,7 @@ extern void DrawStencilingSphere(const FSphere& Sphere, const FVector& PreViewTr
 /** Renders a cone with a spherical cap, used for rendering spot lights in deferred passes. */
 extern void DrawStencilingCone(const FMatrix& ConeToWorld, FLOAT ConeAngle, FLOAT SphereRadius, const FVector& PreViewTranslation);
 
+#if !UE3_RETAIL_TD
 /**
  * Outputs no color, but can be used to write the mesh's depth values to the depth buffer.
  */
@@ -169,6 +170,8 @@ public:
 		return FALSE;
 	}
 };
+
+#endif
 
 /**
  * A projected shadow transform.
@@ -443,12 +446,21 @@ public:
 	/**
 	 * Renders the shadow subject depth.
 	 */
+#if UE3_RETAIL_TD
+	void RenderDepth(const FSceneRenderer& SceneRenderer, BYTE DepthPriorityGroup) const;
+#else
 	void RenderDepth(const class FSceneRenderer* SceneRenderer, BYTE DepthPriorityGroup, UBOOL bTranslucentPreShadow);
+#endif
 
 	/**
 	 * Projects the shadow onto the scene for a particular view.
 	 */
+#if UE3_RETAIL_TD
+	void RenderProjection(const FViewInfo& View, BYTE DepthPriorityGroup) const;
+	UBOOL DrawReceiverMask(const FViewInfo& View, BYTE DepthPriorityGroup, const PrimitiveArrayType& Primitives) const;
+#else
 	void RenderProjection(INT ViewIndex, const class FViewInfo* View, BYTE DepthPriorityGroup, UBOOL bRenderingBeforeLight) const;
+#endif
 
 	/** Render one pass point light shadow projections. */
 	void RenderOnePassPointLightProjection(INT ViewIndex, const FViewInfo& View, BYTE DepthPriorityGroup) const;
@@ -626,6 +638,12 @@ public:
 #endif
 };
 
+
+#if UE3_RETAIL_TD
+UBOOL ShouldUseBranchingPCF(BYTE ProjectionTechnique);
+void BindBranchingShadowProjection(class FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow);
+void BindModulatedShadowProjection(const FSceneView& View, const FProjectedShadowInfo& Shadow);
+#endif
 
 /**
 * A vertex shader for projecting a shadow depth buffer onto the scene.
