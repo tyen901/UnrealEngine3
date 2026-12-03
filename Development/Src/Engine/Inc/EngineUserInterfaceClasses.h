@@ -369,7 +369,11 @@ public:
     DECLARE_FUNCTION(execGetInputPlatformType);
     DECLARE_FUNCTION(execGetCurrentUIController);
     DECLARE_FUNCTION(execGetSceneClient);
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIRoot,UObject,0,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIRoot,UObject,0|CLASS_Config,Engine)
+#endif
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
 	/**

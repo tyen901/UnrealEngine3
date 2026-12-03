@@ -1,0 +1,282 @@
+class UIRoot extends Object
+	native(UserInterface)
+	hidecategories(Object, UIRoot)
+	abstract;
+
+enum EMaterialAdjustmentType
+{
+	ADJUST_None,
+	ADJUST_Normal,
+	ADJUST_Justified,
+	ADJUST_Bound,
+	ADJUST_Stretch
+};
+
+enum EPositionEvalType
+{
+	EVALPOS_None,
+	EVALPOS_PixelViewport,
+	EVALPOS_PixelScene,
+	EVALPOS_PixelOwner,
+	EVALPOS_PercentageViewport,
+	EVALPOS_PercentageOwner,
+	EVALPOS_PercentageScene
+};
+
+enum EUIExtentEvalType
+{
+	UIEXTENTEVAL_Pixels,
+	UIEXTENTEVAL_PercentSelf,
+	UIEXTENTEVAL_PercentOwner,
+	UIEXTENTEVAL_PercentScene,
+	UIEXTENTEVAL_PercentViewport
+};
+
+enum ETextClipMode
+{
+	CLIP_None,
+	CLIP_Normal,
+	CLIP_Ellipsis,
+	CLIP_Wrap
+};
+
+enum ETextAutoScaleMode
+{
+	UIAUTOSCALE_None,
+	UIAUTOSCALE_Normal,
+	UIAUTOSCALE_Justified,
+	UIAUTOSCALE_ResolutionBased
+};
+
+enum EUIAlignment
+{
+	UIALIGN_Left,
+	UIALIGN_Center,
+	UIALIGN_Right,
+	UIALIGN_Default
+};
+
+enum EUIOrientation
+{
+	UIORIENT_Horizontal,
+	UIORIENT_Vertical
+};
+
+enum EUIWidgetFace
+{
+	UIFACE_Left,
+	UIFACE_Top,
+	UIFACE_Right,
+	UIFACE_Bottom
+};
+
+enum EUIDataProviderFieldType
+{
+	DATATYPE_Property,
+	DATATYPE_Provider,
+	DATATYPE_RangeProperty,
+	DATATYPE_Collection,
+	DATATYPE_ProviderCollection
+};
+
+struct native atomic WIDGET_ID extends Guid
+{
+};
+
+struct native atomic STYLE_ID extends Guid
+{
+};
+
+struct native UIRangeData
+{
+	var(Range) float CurrentValue;
+	var(Range) float MinValue;
+	var(Range) float MaxValue;
+	var(Range) float NudgeValue;
+	var(Range) bool bIntRange;
+};
+
+struct native UIProviderScriptFieldValue
+{
+	var const name PropertyTag;
+	var EUIDataProviderFieldType PropertyType;
+	var string StringValue;
+	var Surface ImageValue;
+	var array<int> ArrayValue;
+	var UIRangeData RangeValue;
+};
+
+struct native UIProviderFieldValue extends UIProviderScriptFieldValue
+{
+	var native const transient Pointer CustomStringNode;
+};
+
+struct native UIStyleReference
+{
+	var name DefaultStyleTag;
+	var const class<UIStyle_Data> RequiredStyleClass;
+	var const STYLE_ID AssignedStyleID;
+	var const transient UIStyle ResolvedStyle;
+};
+
+struct native UIScreenValue_Position
+{
+	var() float Value[2];
+	var() EPositionEvalType ScaleType[2];
+
+	structdefaultproperties
+	{
+		ScaleType(0)=EVALPOS_PixelOwner
+		ScaleType(1)=EVALPOS_PixelOwner
+	}
+};
+
+struct native ScreenPositionRange extends UIScreenValue_Position
+{
+	structdefaultproperties
+	{
+		ScaleType(0)=EVALPOS_None
+		ScaleType(1)=EVALPOS_None
+	}
+};
+
+struct native UIScreenValue_AutoSizeRegion
+{
+	var() float Value[2];
+	var() EUIExtentEvalType EvalType[2];
+};
+
+struct native InputKeyAction
+{
+	var() name InputKeyName;
+	var() EInputEvent InputKeyState;
+	var() array<SequenceAction> ActionsToExecute;
+
+	structdefaultproperties
+	{
+		InputKeyState=IE_Released
+	}
+};
+
+struct native StateInputKeyAction extends InputKeyAction
+{
+	var() class<UIState> Scope;
+
+	structdefaultproperties
+	{
+		Scope=class'UIState_Enabled'
+		InputKeyState=IE_Pressed
+	}
+};
+
+struct native UITextAttributes
+{
+	var() bool Bold, Italic, Underline, Shadow, Strikethrough;
+};
+
+struct native UIImageAdjustmentData
+{
+	var() ScreenPositionRange ProtectedRegion;
+	var() EMaterialAdjustmentType AdjustmentType;
+	var() EUIAlignment Alignment;
+
+	structdefaultproperties
+	{
+		ProtectedRegion=(ScaleType(0)=EVALPOS_PixelOwner,ScaleType(1)=EVALPOS_PixelOwner)
+		AdjustmentType=ADJUST_Normal
+	}
+};
+
+struct native TextureCoordinates
+{
+	var() float U, V, UL, VL;
+};
+
+struct native TextAutoScaleValue
+{
+	var() float MinScale;
+	var() ETextAutoScaleMode AutoScaleMode;
+
+	structdefaultproperties
+	{
+		MinScale=0.6
+	}
+};
+
+struct native transient UICombinedStyleData
+{
+	var init LinearColor TextColor, ImageColor;
+	var init float TextPadding[2], ImagePadding[2];
+	var init Font DrawFont;
+	var init Surface FallbackImage;
+	var init TextureCoordinates AtlasCoords;
+	var init UITextAttributes TextAttributes;
+	var init EUIAlignment TextAlignment[2];
+	var init ETextClipMode TextClipMode;
+	var init EUIAlignment TextClipAlignment;
+	var init UIImageAdjustmentData AdjustmentType[2];
+	var init TextAutoScaleValue TextAutoScaling;
+	var init Vector2D TextScale, TextSpacingAdjust;
+	var const init bool bInitialized;
+
+	structdefaultproperties
+	{
+		TextScale=(X=1.0,Y=1.0)
+	}
+};
+
+struct native export UIMouseCursor
+{
+	var() name CursorStyle;
+	var() UITexture Cursor;
+};
+
+static final function bool IsConsole(optional WorldInfo.EConsoleType ConsoleType=CONSOLE_Any)
+{
+	return class'WorldInfo'.static.IsConsoleBuild(ConsoleType);
+}
+
+native static final function UIInteraction GetCurrentUIController();
+native static final function GameUISceneClient GetSceneClient();
+native static final function EUIOrientation GetFaceOrientation(EUIWidgetFace Face);
+native static final function bool GetCursorPosition(out int CursorX, out int CursorY, optional const UIScene Scene);
+native static final function bool GetCursorSize(out float CursorXL, out float CursorYL);
+native static final function SetMouseCaptureOverride(bool bCaptureMouse);
+native static final function Matrix GetPrimitiveTransform(UIObject Widget, optional bool bIncludeAnchorPosition, optional bool bIncudeRotation, optional bool bIncludeScale);
+native static final function bool SetDataStoreFieldValue(string InDataStoreMarkup, const out UIProviderFieldValue InFieldValue, optional UIScene OwnerScene, optional LocalPlayer OwnerPlayer);
+
+static function bool SetDataStoreStringValue(string InDataStoreMarkup, string InStringValue, optional UIScene OwnerScene, optional LocalPlayer OwnerPlayer)
+{
+	local UIProviderFieldValue FieldValue;
+
+	FieldValue.StringValue = InStringValue;
+	FieldValue.PropertyType = DATATYPE_Property;
+	return SetDataStoreFieldValue(InDataStoreMarkup, FieldValue, OwnerScene, OwnerPlayer);
+}
+
+native static final function bool GetDataStoreFieldValue(string InDataStoreMarkup, out UIProviderFieldValue OutFieldValue, optional UIScene OwnerScene, optional LocalPlayer OwnerPlayer);
+
+static function bool GetDataStoreStringValue(string InDataStoreMarkup, out string OutStringValue, optional UIScene OwnerScene=None, optional LocalPlayer OwnerPlayer=None)
+{
+	local UIProviderFieldValue FieldValue;
+	local bool Result;
+
+	if (GetDataStoreFieldValue(InDataStoreMarkup, FieldValue, OwnerScene, OwnerPlayer))
+	{
+		OutStringValue = FieldValue.StringValue;
+		Result = true;
+	}
+	return Result;
+}
+
+static final function string ConvertWidgetIDToString(UIObject SourceWidget)
+{
+	local string Result;
+
+	if (SourceWidget != None)
+	{
+		Result = ToHex(SourceWidget.WidgetID.A) $ ToHex(SourceWidget.WidgetID.B) $
+			ToHex(SourceWidget.WidgetID.C) $ ToHex(SourceWidget.WidgetID.D);
+	}
+	return Result;
+}

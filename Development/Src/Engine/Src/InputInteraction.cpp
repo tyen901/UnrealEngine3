@@ -4,6 +4,21 @@
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UUIRoot) == 0x3c);
+#endif
+
+UUIInteraction* UUIRoot::GetCurrentUIController()
+{
+	return GEngine && GEngine->GameViewport ? GEngine->GameViewport->UIController : NULL;
+}
+
+void UUIRoot::execGetCurrentUIController(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*(UUIInteraction**)Result = GetCurrentUIController();
+}
+
 UInteraction::UInteraction()
 {
 #if defined(UE3_RETAIL_TD)

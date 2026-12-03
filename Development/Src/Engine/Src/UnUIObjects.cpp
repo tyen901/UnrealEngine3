@@ -109,22 +109,6 @@ UUIInteraction* UUIRoot::GetDefaultUIController()
 	return DefaultUIController;
 }
 /**
- * Returns the UIInteraction instance currently controlling the UI system, which is valid in game.
- *
- * @return	a pointer to the UIInteraction object currently controlling the UI system.
- */
-UUIInteraction* UUIRoot::GetCurrentUIController()
-{
-	UUIInteraction* UIController = NULL;
-	if ( GEngine != NULL && GEngine->GameViewport != NULL )
-	{
-		UIController = GEngine->GameViewport->UIController;
-	}
-
-	return UIController;
-}
-
-/**
  * Returns the game's scene client.
  *
  * @return 	a pointer to the UGameUISceneClient instance currently managing the scenes for the UI System.
@@ -185,11 +169,6 @@ EInputPlatformType UUIRoot::GetInputPlatformType( ULocalPlayer* OwningPlayer/*=N
 
 
 // exec wrappers
-void UUIRoot::execGetCurrentUIController( FFrame& Stack, RESULT_DECL )
-{
-	P_FINISH;
-	*(UUIInteraction**)Result=GetCurrentUIController();
-}
 void UUIRoot::execGetSceneClient( FFrame& Stack, RESULT_DECL )
 {
 	P_FINISH;

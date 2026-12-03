@@ -72,7 +72,7 @@ void UUISkin::Initialize()
 			const TArray<FString>& Groups = Parent->StyleGroupMap.GetUniqueElements();
 			for (INT Index = 0; Index < Groups.Num(); ++Index)
 			{
-				StyleGroups.AddUniqueItem(Groups(Index));
+				StyleGroups.RemoveItem(Groups(Index));
 			}
 		}
 	}
