@@ -13,7 +13,11 @@
 class FMRUList
 {
 public:
+#if UE3_RETAIL_TD
+	FMRUList(const FString& InINISection, wxMenu* InMenu, INT StartMenuID, INT EndMenuID);
+#else
 	FMRUList(const FString& InINISection, wxMenu* InMenu, INT StartMenuID = IDM_MRU_START, INT EndMenuID = IDM_MRU_END);
+#endif
 	virtual ~FMRUList();
 
 	virtual void ReadFromINI();

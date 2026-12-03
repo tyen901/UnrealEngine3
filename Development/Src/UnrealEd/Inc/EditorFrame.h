@@ -970,6 +970,13 @@ private:
 	//Hidden bitmaps that are loaded on demand
 	WxBitmap WizardB;
 	WxBitmap DownArrowB, ArrowDown, ArrowUp;
+#if UE3_RETAIL_TD
+	WxBitmap WhitePlaceholderB;
+	WxBitmap MaterialEditorRGBA, MaterialEditorR, MaterialEditorG, MaterialEditorB, MaterialEditorA;
+	WxBitmap MaterialEditorControlPanelFill, MaterialEditorControlPanelCap;
+	WxBitmap MaterialEditorLeftHandle, MaterialEditorRightHandle, MaterialEditorRightHandleOn;
+	WxBitmap ArrowRight;
+#endif
 
 	DECLARE_EVENT_TABLE();
 };
@@ -991,7 +998,11 @@ public:
 	virtual ~WxMainMenu();
 
 	/** List of MRU and favorite files */
-	class FMainMRUFavoritesList*	MRUFavoritesList;
+#if UE3_RETAIL_TD
+	class FMRUList* MRUFiles;
+#else
+	class FMainMRUFavoritesList* MRUFavoritesList;
+#endif
 
 	/** Menu of MRU files */
 	wxMenu*							MRUMenu;
