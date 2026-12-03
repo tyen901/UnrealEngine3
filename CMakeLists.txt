@@ -811,6 +811,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameSetup.cpp"
             "${stock_ue3}/UnrealEd/Src/MRUList.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailBrowserDataStore.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
             "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
             "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
