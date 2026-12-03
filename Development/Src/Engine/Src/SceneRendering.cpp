@@ -2966,6 +2966,12 @@ void FSceneRenderer::Render()
 
 #endif	// WITH_MOBILE_RHI
 	}
+#if UE3_RETAIL_TD
+	if (Scene)
+	{
+		Scene->ClearMotionBlurInfo();
+	}
+#endif
 }
 
 /**

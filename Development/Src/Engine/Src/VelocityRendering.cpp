@@ -493,15 +493,14 @@ void FVelocityDrawingPolicy::SetMeshRenderState(
 	) const
 {
 	const FMeshBatchElement& BatchElement = Mesh.Elements(BatchElementIndex);
-	FMatrix PreviousLocalToWorld;
-
 #if UE3_RETAIL_TD
-	if (!FScene::GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, PreviousLocalToWorld, View.MotionBlurParams))
-	{
-		PreviousLocalToWorld = BatchElement.LocalToWorld;
-	}
+	const FMotionBlurInfo* MotionInfo;
+	const FMatrix& PreviousLocalToWorld = PrimitiveSceneInfo->Scene->GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, MotionInfo)
+		? MotionInfo->PreviousLocalToWorld : BatchElement.LocalToWorld;
 	VertexShader->SetMesh(PrimitiveSceneInfo, Mesh, BatchElementIndex, View, PreviousLocalToWorld);
 #else
+	FMatrix PreviousLocalToWorld;
+
 
 	// previous transform can be stored in the mesh element's motion blur info
 	if (Mesh.MBInfo != NULL)
@@ -553,9 +552,9 @@ UBOOL FVelocityDrawingPolicy::HasVelocity(const FViewInfo& View, const FPrimitiv
 		return TRUE;
 	}
 
-	FMatrix PreviousLocalToWorld;
-	return !FScene::GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, PreviousLocalToWorld, View.MotionBlurParams)
-		|| !PrimitiveSceneInfo->Component->LocalToWorld.Equals(PreviousLocalToWorld, VelocityTransformTolerance);
+	const FMotionBlurInfo* MotionInfo;
+	return !PrimitiveSceneInfo->Scene->GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, MotionInfo)
+		|| !PrimitiveSceneInfo->Component->LocalToWorld.Equals(MotionInfo->PreviousLocalToWorld, VelocityTransformTolerance);
 #else
 	// No velocity if motionblur is off, or if it's a non-moving object (treat as background in that case)
 	if ( !View.bRequiresVelocities || View.bCameraCut || !PrimitiveSceneInfo->Proxy->IsMovable() )

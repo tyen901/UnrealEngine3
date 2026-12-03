@@ -1279,6 +1279,11 @@ public:
 		return this;
 	}
 
+#if UE3_RETAIL_TD
+	void UpdatePrimitiveMotionBlur(FPrimitiveSceneInfo* PrimitiveSceneInfo, UBOOL bRemoving);
+	void ClearMotionBlurInfo();
+	UBOOL GetPrimitiveMotionBlurInfo(const FPrimitiveSceneInfo* PrimitiveSceneInfo, const FMotionBlurInfo*& OutInfo) const;
+#else
 	/** 
 	 *	Set the primitives motion blur info
 	 * 
@@ -1323,6 +1328,7 @@ public:
 	 *	@return	UBOOL				TRUE if the primitive info was found and set
 	 */
 	static UBOOL GetPrimitiveMotionBlurInfo(const FPrimitiveSceneInfo* PrimitiveSceneInfo, FMatrix& OutPreviousLocalToWorld, const FMotionBlurParams& MotionBlurParams);
+#endif
 
 	/**
 	 *	Add the scene captures view info to the streaming manager
@@ -1403,6 +1409,9 @@ private:
 	 */
 	void DumpDynamicLightShadowInteractions_RenderThread( UBOOL bOnlyIncludeShadowCastingInteractions ) const;
 
+#if UE3_RETAIL_TD
+	TArray<FMotionBlurInfo> MotionBlurInfoArray;
+#else
 	/** The motion blur info entries for the frame. Accessed on Renderthread only! */
 	static TArray<FMotionBlurInfo> MotionBlurInfoArray;
 	/** Stack of indices for available entries in MotionBlurInfoArray. Accessed on Renderthread only! */
@@ -1411,6 +1420,7 @@ private:
 	static TArray<FPrimitiveSceneInfo*> PrimitiveSceneInfosToUpdateAtFrameEnd;
 	/** Unique "frame number" counter to make sure we don't double update */
 	static UINT CacheUpdateCount;
+#endif
 };
 
 #endif // __SCENEPRIVATE_H__

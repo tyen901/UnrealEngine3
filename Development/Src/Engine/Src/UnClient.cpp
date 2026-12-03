@@ -842,6 +842,7 @@ void FViewport::EndRenderFrame( UBOOL bPresent, UBOOL bLockToVsync )
 	extern UBOOL GIsCurrentlyPrecaching;
 	RHIEndDrawingViewport( GetViewportRHI(), GIsCurrentlyPrecaching ? FALSE : bPresent, bLockToVsync );
 
+#if !UE3_RETAIL_TD
 	//grab the new transform out of the proxies for next frame
 	FScene::UpdateMotionBlurCache();
 
@@ -856,6 +857,7 @@ void FViewport::EndRenderFrame( UBOOL bPresent, UBOOL bLockToVsync )
 			FScene::ClearStaleMotionBlurInfo();
 		}
 	}
+#endif
 
 	// Notify GSceneRenderTargets of our current backbuffer.
 	GSceneRenderTargets.SetBackBuffer( RHIGetViewportBackBuffer( GetViewportRHI() ), RHIGetViewportDepthBuffer( GetViewportRHI() ) );

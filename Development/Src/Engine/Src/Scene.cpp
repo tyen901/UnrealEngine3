@@ -49,6 +49,7 @@ IMPLEMENT_CLASS(UScene);
 
 SIZE_T FStaticMeshDrawListBase::TotalBytesUsed = 0;
 
+#if !UE3_RETAIL_TD
 /** The motion blur info entries for the frame. Accessed on Renderthread only! */
 TArray<FMotionBlurInfo> FScene::MotionBlurInfoArray;
 /** Stack of indices for available entries in MotionBlurInfoArray. Accessed on Renderthread only! */
@@ -57,6 +58,7 @@ TArray<INT> FScene::MotionBlurFreeEntries;
 TArray<FPrimitiveSceneInfo*> FScene::PrimitiveSceneInfosToUpdateAtFrameEnd;
 /** Unique "frame number" counter to make sure we don't double update */
 UINT FScene::CacheUpdateCount = 0;
+#endif
 
 // This function is necessary to get a defined initialization order for the global variables.
 void appInitShowFlags()
@@ -974,12 +976,17 @@ public:
 	/** Called in the rendering thread to apply the updated transform. */
 	void Apply()
 	{
+#if UE3_RETAIL_TD
+		PrimitiveSceneInfo->Scene->UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, FALSE);
+#endif
+
 		// Remove the primitive from the scene at its old location
 		// (note that the octree update relies on the bounds not being modified yet).
 		PrimitiveSceneInfo->RemoveFromScene();
 
-		// Update the primitive's motion blur information.
-		FScene::UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, LocalToWorld, FALSE);		
+#if !UE3_RETAIL_TD
+		FScene::UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, LocalToWorld, FALSE);
+#endif
 
 		// Update the primitive's transform.
 		PrimitiveSceneInfo->Proxy->SetTransform(LocalToWorld,LocalToWorldDeterminant);
@@ -1091,9 +1098,11 @@ void FScene::RemovePrimitiveSceneInfo_RenderThread(FPrimitiveSceneInfo* Primitiv
 		}
 	}
 
-	// Update the primitive's motion blur information.
-	// FrameNumber = 0 as for removing the paramater is not needed
-	UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, FMatrix::Identity, TRUE);		
+#if UE3_RETAIL_TD
+	UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, TRUE);
+#else
+	UpdatePrimitiveMotionBlur(PrimitiveSceneInfo, FMatrix::Identity, TRUE);
+#endif
 
 	Primitives.Remove(PrimitiveSceneInfo->Id);
 
@@ -1958,6 +1967,68 @@ UBOOL FScene::RequiresHitProxies() const
 	return (GIsEditor && !GIsCooking && bRequiresHitProxies);
 }
 
+#if UE3_RETAIL_TD
+void FScene::UpdatePrimitiveMotionBlur(FPrimitiveSceneInfo* PrimitiveSceneInfo, UBOOL bRemoving)
+{
+	check(IsInRenderingThread());
+	const FPrimitiveSceneProxy* Proxy = PrimitiveSceneInfo->Proxy;
+	UPrimitiveComponent* Component = PrimitiveSceneInfo->Component;
+	if (!Proxy || !Component || !Proxy->IsMovable())
+	{
+		return;
+	}
+
+	INT& Index = Component->MotionBlurInfoIndex;
+	if (MotionBlurInfoArray.IsValidIndex(Index) && MotionBlurInfoArray(Index).Component == Component)
+	{
+		MotionBlurInfoArray(Index).PrimitiveSceneInfo = bRemoving ? NULL : PrimitiveSceneInfo;
+	}
+	else
+	{
+		// The first transform command carries the previous pose across all updates in this render.
+		FMotionBlurInfo Info;
+		Info.Component = Component;
+		Info.PrimitiveSceneInfo = bRemoving ? NULL : PrimitiveSceneInfo;
+		Info.PreviousLocalToWorld = bRemoving ? Component->LocalToWorld : Proxy->GetLocalToWorld();
+		Index = MotionBlurInfoArray.AddItem(Info);
+	}
+}
+
+void FScene::ClearMotionBlurInfo()
+{
+	check(IsInRenderingThread());
+	for (INT Index = 0; Index < MotionBlurInfoArray.Num(); ++Index)
+	{
+		const FMotionBlurInfo& Info = MotionBlurInfoArray(Index);
+		if (Info.PrimitiveSceneInfo)
+		{
+			Info.Component->MotionBlurInfoIndex = INDEX_NONE;
+		}
+	}
+	MotionBlurInfoArray.Empty();
+}
+
+UBOOL FScene::GetPrimitiveMotionBlurInfo(const FPrimitiveSceneInfo* PrimitiveSceneInfo, const FMotionBlurInfo*& OutInfo) const
+{
+	check(IsInRenderingThread());
+	if (PrimitiveSceneInfo && PrimitiveSceneInfo->Component)
+	{
+		UPrimitiveComponent* Component = PrimitiveSceneInfo->Component;
+		const INT Index = Component->MotionBlurInfoIndex;
+		if (MotionBlurInfoArray.IsValidIndex(Index))
+		{
+			const FMotionBlurInfo& Info = MotionBlurInfoArray(Index);
+			if (Info.Component == Component)
+			{
+				OutInfo = &Info;
+				return TRUE;
+			}
+			Component->MotionBlurInfoIndex = INDEX_NONE;
+		}
+	}
+	return FALSE;
+}
+#else
 /** 
  *	Set the primitives motion blur info
  * 
@@ -2198,6 +2269,8 @@ UBOOL FScene::GetPrimitiveMotionBlurInfo(const FPrimitiveSceneInfo* PrimitiveSce
 	}
 	return FALSE;
 }
+
+#endif
 
 /**
  *	Add the scene captures view info to the streaming manager

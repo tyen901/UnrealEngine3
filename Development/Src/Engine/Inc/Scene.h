@@ -1199,6 +1199,14 @@ public:
 /**
  *	Helper structure for storing motion blur information for a primitive
  */
+#if UE3_RETAIL_TD
+struct FMotionBlurInfo
+{
+	UPrimitiveComponent* Component;
+	FPrimitiveSceneInfo* PrimitiveSceneInfo;
+	FMatrix PreviousLocalToWorld;
+};
+#else
 struct FMotionBlurInfo
 {
 	FMotionBlurInfo()
@@ -1287,6 +1295,7 @@ private:
 	/** To prevent double updates and ending up with the wrong matrix */
 	UINT PrimitiveUpdateFrameNumber;
 };
+#endif
 
 /** Class which allocates channels of a texture for lights based on priority. */
 class FLightChannelAllocator
