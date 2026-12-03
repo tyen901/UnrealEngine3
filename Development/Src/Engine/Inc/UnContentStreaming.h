@@ -791,10 +791,6 @@ struct FStreamingManagerTexture : public FStreamingManagerBase
 private:
 	TArray<UTexture2D*> RequestedMipBatch;
 	INT InitialRequestedMipCount = INDEX_NONE;
-	INT HysteresisLimit = 0;
-	INT DropMipLevelsLimit = 0;
-	INT StopIncreasingLimit = 0;
-	INT StopStreamingLimit = 0;
 	UBOOL bPauseNormalStreaming = FALSE;
 public:
 #endif
@@ -1410,6 +1406,10 @@ protected:
  */
 struct FStreamingHandlerTextureBase
 {
+#if UE3_RETAIL_TD
+	virtual INT GetWantedMips(UTexture2D& Texture, const TArray<FStreamingViewInfo>& Views,
+		FLOAT FudgeFactor, INT MaxMips) = 0;
+#else
 	/**
 	 * Returns mip count wanted by this handler for the passed in texture. 
 	 * 
@@ -1420,6 +1420,7 @@ struct FStreamingHandlerTextureBase
 	 * @return	Number of miplevels that should be streamed in or INDEX_NONE if texture isn't handled by this handler.
 	 */
 	virtual INT GetWantedMips( FStreamingManagerTexture& StreamingManager, FStreamingTexture& StreamingTexture, INT& OptimalWantedMips, FLOAT& MinDistance ) = 0;
+#endif
 };
 
 /**
@@ -1427,6 +1428,10 @@ struct FStreamingHandlerTextureBase
  */
 struct FStreamingHandlerTextureStatic : public FStreamingHandlerTextureBase
 {
+#if UE3_RETAIL_TD
+	INT GetWantedMips(UTexture2D& Texture, const TArray<FStreamingViewInfo>& Views,
+		FLOAT FudgeFactor, INT MaxMips) override;
+#else
 	/**
 	 * Returns mip count wanted by this handler for the passed in texture. 
 	 * 
@@ -1448,11 +1453,13 @@ struct FStreamingHandlerTextureStatic : public FStreamingHandlerTextureBase
 	 * @return	Number of miplevels that should be streamed in or INDEX_NONE if texture isn't handled by this handler.
 	 */
 	INT GetWantedMips2( FStreamingManagerTexture& StreamingManager, FStreamingTexture& StreamingTexture, INT& OptimalWantedMips, FLOAT& MinDistance );
+#endif
 };
 
 /**
  * Streaming handler that bases its decision on the last render time.
  */
+#if !UE3_RETAIL_TD
 struct FStreamingHandlerTextureLastRender : public FStreamingHandlerTextureBase
 {
 	/**
@@ -1466,12 +1473,17 @@ struct FStreamingHandlerTextureLastRender : public FStreamingHandlerTextureBase
 	 */
 	virtual INT GetWantedMips( FStreamingManagerTexture& StreamingManager, FStreamingTexture& StreamingTexture, INT& OptimalWantedMips, FLOAT& MinDistance );
 };
+#endif
 
 /**
  *	Streaming handler that bases its decision on the bForceMipStreaming flag in PrimitiveComponent.
  */
 struct FStreamingHandlerTextureLevelForced : public FStreamingHandlerTextureBase
 {
+#if UE3_RETAIL_TD
+	INT GetWantedMips(UTexture2D& Texture, const TArray<FStreamingViewInfo>& Views,
+		FLOAT FudgeFactor, INT MaxMips) override;
+#else
 	/**
 	 * Returns mip count wanted by this handler for the passed in texture. 
 	 * 
@@ -1493,4 +1505,5 @@ struct FStreamingHandlerTextureLevelForced : public FStreamingHandlerTextureBase
 	 * @return	Number of miplevels that should be streamed in or INDEX_NONE if texture isn't handled by this handler.
 	 */
 	INT GetWantedMips2( FStreamingManagerTexture& StreamingManager, FStreamingTexture& StreamingTexture, INT& PerfectWantedMips, FLOAT& MinDistance );
+#endif
 };
