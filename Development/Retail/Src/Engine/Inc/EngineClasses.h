@@ -13732,6 +13732,22 @@ class USceneCaptureComponent : public UActorComponent
 {
 public:
     //## BEGIN PROPS SceneCaptureComponent
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bEnablePostProcess:1;
+    BITFIELD bEnableFog:1;
+    BITFIELD bSkipUpdateIfOwnerOccluded:1;
+    BITFIELD bNeedsSceneUpdate:1;
+    SCRIPT_ALIGN;
+    FColor ClearColor;
+    BYTE ViewMode;
+    INT SceneLOD;
+    FLOAT FrameRate;
+    class UPostProcessChain* PostProcess;
+    FLOAT MaxUpdateDist;
+    FLOAT MaxStreamingUpdateDist;
+    FCaptureSceneInfo* CaptureInfo;
+    FSceneViewStateInterface* ViewState;
+#else
     BITFIELD bEnabled:1;
     BITFIELD bEnablePostProcess:1;
     BITFIELD bEnableFog:1;
@@ -13751,6 +13767,7 @@ public:
     FCaptureSceneInfo* CaptureInfo;
     FSceneViewStateInterface* ViewState;
     TArrayNoInit<class FPostProcessSceneProxy*> PostProcessProxies;
+#endif
     //## END PROPS SceneCaptureComponent
 
     void SetFrameRate(FLOAT NewFrameRate);
@@ -13807,6 +13824,29 @@ public:
 	*/
 	virtual EShowFlags GetSceneShowFlags();
 };
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+class USceneCaptureCharacterComponent : public USceneCaptureComponent
+{
+public:
+    class UTextureRenderTarget2D* TextureTarget;
+    class UTextureRenderTarget2D* RenderTarget1;
+    class UTextureRenderTarget2D* RenderTarget2;
+    FLOAT FieldOfView;
+    FLOAT NearPlane;
+    FLOAT FarPlane;
+    BITFIELD bUpdateMatrices:1;
+    BITFIELD bHasEverCaptured:1;
+    FLOAT LastRenderTime;
+    FVector LastRenderLocation;
+    FMatrix ViewMatrix;
+    FMatrix ProjMatrix;
+
+    DECLARE_CLASS(USceneCaptureCharacterComponent,USceneCaptureComponent,0,Engine)
+    DECLARE_FUNCTION(execSetCaptureParameters);
+    DECLARE_FUNCTION(execSetView);
+};
+#endif
 
 class USceneCapture2DComponent : public USceneCaptureComponent
 {
