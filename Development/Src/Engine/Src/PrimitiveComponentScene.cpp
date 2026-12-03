@@ -32,6 +32,54 @@ IMPLEMENT_CLASS(UDrawCylinderComponent);
 IMPLEMENT_CLASS(UDrawBoxComponent);
 IMPLEMENT_CLASS(UDrawCapsuleComponent);
 
+FDecalInteraction::FDecalInteraction()
+	: Decal(NULL)
+	, RenderData(NULL)
+	, DecalStaticMesh(NULL)
+{
+}
+
+FDecalInteraction::FDecalInteraction(UDecalComponent* InDecal, FDecalRenderData* InRenderData)
+	: Decal(InDecal)
+	, RenderData(InRenderData)
+	, DecalStaticMesh(NULL)
+{
+}
+
+FDecalInteraction::FDecalInteraction(const FDecalInteraction& Copy)
+	: Decal(NULL)
+	, RenderData(NULL)
+	, DecalStaticMesh(NULL)
+{
+	SafeCopy(Copy);
+}
+
+FDecalInteraction& FDecalInteraction::operator=(const FDecalInteraction& Other)
+{
+	SafeCopy(Other);
+	return *this;
+}
+
+FDecalInteraction::~FDecalInteraction()
+{
+#if !UE3_RETAIL_TD
+	delete DecalStaticMesh;
+#endif
+}
+
+void FDecalInteraction::SafeCopy(const FDecalInteraction& Copy)
+{
+	Decal = Copy.Decal;
+	RenderData = Copy.RenderData;
+	DecalState = Copy.DecalState;
+#if UE3_RETAIL_TD
+	bViewCulled = Copy.bViewCulled;
+#else
+	delete DecalStaticMesh;
+	DecalStaticMesh = NULL;
+#endif
+}
+
 FPrimitiveSceneProxy::FPrimitiveSceneProxy(const UPrimitiveComponent* InComponent, FName InResourceName)
 	: PrimitiveSceneInfo(NULL)
 	, ResourceName(InResourceName)
@@ -109,6 +157,13 @@ FPrimitiveSceneProxy::FPrimitiveSceneProxy(const UPrimitiveComponent* InComponen
 		InComponent->bAcceptsDynamicDecals )
 #endif
 	{
+#if UE3_RETAIL_TD
+		Decals.Reserve(InComponent->DecalList.Num());
+		for (INT DecalIndex = 0; DecalIndex < InComponent->DecalList.Num(); ++DecalIndex)
+		{
+			Decals.AddItem(new FDecalInteraction(*InComponent->DecalList(DecalIndex)));
+		}
+#else
 		Decals[STATIC_DECALS].Empty();
 		Decals[DYNAMIC_DECALS].Empty();
 		for(INT DecalIndex = 0;DecalIndex < InComponent->DecalList.Num();DecalIndex++)
@@ -117,6 +172,7 @@ FPrimitiveSceneProxy::FPrimitiveSceneProxy(const UPrimitiveComponent* InComponen
 			INT DecalType = (NewInteraction->DecalStaticMesh != NULL) ? STATIC_DECALS : DYNAMIC_DECALS;
 			Decals[DecalType].AddItem(NewInteraction);
 		}
+#endif
 	}
 
 #if !CONSOLE
@@ -131,6 +187,12 @@ FPrimitiveSceneProxy::FPrimitiveSceneProxy(const UPrimitiveComponent* InComponen
 
 FPrimitiveSceneProxy::~FPrimitiveSceneProxy()
 {
+#if UE3_RETAIL_TD
+	for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
+	{
+		delete Decals(DecalIndex);
+	}
+#else
 	for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
 	{
 		// Free the static decal interactions.
@@ -140,6 +202,7 @@ FPrimitiveSceneProxy::~FPrimitiveSceneProxy()
 		}
 		Decals[DecalType].Empty();
 	}
+#endif
 }
 
 HHitProxy* FPrimitiveSceneProxy::CreateHitProxies(const UPrimitiveComponent* Component,TArray<TRefCountPtr<HHitProxy> >& OutHitProxies)
@@ -190,10 +253,14 @@ FBoxSphereBounds FPrimitiveSceneProxy::GetBounds() const
  */
 void FPrimitiveSceneProxy::AddDecalInteraction_RenderingThread(const FDecalInteraction& DecalInteraction)
 {
+#if UE3_RETAIL_TD
+	Decals.AddItem(new FDecalInteraction(DecalInteraction));
+#else
 	INT DecalType;
 	//make a copy from the template that will be owned by the proxy
 	FDecalInteraction* NewInteraction = new FDecalInteraction(DecalInteraction);
 	AddDecalInteraction_Internal_RenderingThread(NewInteraction, DecalType);
+#endif
 }
 
 /**
@@ -201,6 +268,7 @@ void FPrimitiveSceneProxy::AddDecalInteraction_RenderingThread(const FDecalInter
  * @param NewDecalInteraction - New interaction created from the template
  * @param DecalType - returns if the decal was added to dynamic or static lists
  */
+#if !UE3_RETAIL_TD
 void FPrimitiveSceneProxy::AddDecalInteraction_Internal_RenderingThread(FDecalInteraction* NewDecalInteraction, INT& DecalType)
 {
 	check(IsInRenderingThread());
@@ -213,6 +281,7 @@ void FPrimitiveSceneProxy::AddDecalInteraction_Internal_RenderingThread(FDecalIn
 	// Add the specified interaction to the proxy's decal interaction list.
 	Decals[DecalType].AddItem(NewDecalInteraction);
 }
+#endif
 
 /**
  * Adds a decal interaction to the primitive.  This simply sends a message to the rendering thread to call AddDecalInteraction_RenderingThread.
@@ -231,11 +300,13 @@ void FPrimitiveSceneProxy::AddDecalInteraction_GameThread(const FDecalInteractio
 		PrimitiveSceneProxy->AddDecalInteraction_RenderingThread(DecalInteraction);
 	});
 
+#if !UE3_RETAIL_TD
 	// remove GT copy of vertex lightmap remapping indices, RT copy deleted when used by the proxy
 	if( GIsGame && !GIsEditor )
 	{
 		DecalInteraction.RenderData->SampleRemapping.Empty();
 	}
+#endif
 }
 
 /**
@@ -245,6 +316,18 @@ void FPrimitiveSceneProxy::RemoveDecalInteraction_RenderingThread(UDecalComponen
 {
 	check(IsInRenderingThread());
 
+#if UE3_RETAIL_TD
+	for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
+	{
+		FDecalInteraction* Interaction = Decals(DecalIndex);
+		if (Interaction->Decal == DecalComponent)
+		{
+			Decals.Remove(DecalIndex);
+			delete Interaction;
+			break;
+		}
+	}
+#else
 	// Find the decal interaction representing the given decal component, and remove it from the interaction list.
 	FDecalInteraction* DecalInteraction = NULL;
 	for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
@@ -261,6 +344,7 @@ void FPrimitiveSceneProxy::RemoveDecalInteraction_RenderingThread(UDecalComponen
 			}
 		}
 	}
+#endif
 }
 
 /**
@@ -516,6 +600,12 @@ UBOOL FPrimitiveSceneProxy::IsShadowCast(const FSceneView* View) const
 }
 
 /** @return True if the primitive has decals with static relevance which should be rendered in the given view. */
+#if UE3_RETAIL_TD
+UBOOL FPrimitiveSceneProxy::HasRelevantDecals(const FSceneView* View) const
+{
+	return (View->Family->ShowFlags & SHOW_Decals) && Decals.Num() > 0;
+}
+#else
 UBOOL FPrimitiveSceneProxy::HasRelevantStaticDecals(const FSceneView* View) const
 {
 	if( View->Family->ShowFlags & SHOW_Decals )
@@ -552,8 +642,22 @@ UBOOL FPrimitiveSceneProxy::HasRelevantDynamicDecals(const FSceneView* View) con
 }
 
 /** @return True if the primitive has decals which should be rendered in the given view and that use a lit material. */
+#endif
+
 UBOOL FPrimitiveSceneProxy::HasLitDecals(const FSceneView* View) const
 {
+#if UE3_RETAIL_TD
+	if (HasRelevantDecals(View))
+	{
+		for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
+		{
+			if (Decals(DecalIndex)->DecalState.MaterialViewRelevance.bLit)
+			{
+				return TRUE;
+			}
+		}
+	}
+#else
 	if( View->Family->ShowFlags & SHOW_Decals )
 	{	
 		for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
@@ -568,6 +672,7 @@ UBOOL FPrimitiveSceneProxy::HasLitDecals(const FSceneView* View) const
 			}
 		}
 	}
+#endif
 	return FALSE;
 }
 
@@ -749,7 +854,7 @@ void UPrimitiveComponent::SetParentToWorld(const FMatrix& ParentToWorld)
 
 void UPrimitiveComponent::AttachDecal(UDecalComponent* Decal, FDecalRenderData* RenderData, const FDecalState* DecalState)
 {
-#if !FINAL_RELEASE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE
 	// Unless the decal is applied to an instanced static mesh, then we'll make sure that the
 	// decal is only attached to this component once!
 	// @todo: We should also check to be sure a decal is never bound to the same instance more than once
@@ -777,6 +882,7 @@ void UPrimitiveComponent::AttachDecal(UDecalComponent* Decal, FDecalRenderData* 
 	}
 
 
+#if !UE3_RETAIL_TD
 	// Grab the local -> world matrix for this mesh.  For instanced components, we'll also take into
 	// account the instance -> local transform by using the instancing API.
 	checkSlow( !IsPrimitiveInstanced() || RenderData->InstanceIndex != INDEX_NONE );
@@ -784,6 +890,7 @@ void UPrimitiveComponent::AttachDecal(UDecalComponent* Decal, FDecalRenderData* 
 
 	// keep track of the transform used during attachment
 	NewDecalInteraction->DecalState.UpdateAttachmentLocalToWorld(InstanceLocalToWorld);
+#endif
 
 	// each primitive component keeps track of its attached decals
 	DecalList.AddItem( NewDecalInteraction );
@@ -793,7 +900,9 @@ void UPrimitiveComponent::AttachDecal(UDecalComponent* Decal, FDecalRenderData* 
 	{
 		SceneInfo->Proxy->AddDecalInteraction_GameThread(*NewDecalInteraction);
 	}
+#if !UE3_RETAIL_TD
 	INC_DWORD_STAT_BY( STAT_DecalInteractionMemory, NewDecalInteraction->DecalState.GetMemoryFootprint()*2 /** x2 for RT copy */ );
+#endif
 }
 
 void UPrimitiveComponent::DetachDecal(UDecalComponent* Decal)
@@ -804,11 +913,17 @@ void UPrimitiveComponent::DetachDecal(UDecalComponent* Decal)
 
 		if ( DecalInteraction && DecalInteraction->Decal == Decal )
 		{
+#if !UE3_RETAIL_TD
 			DEC_DWORD_STAT_BY( STAT_DecalInteractionMemory, DecalInteraction->DecalState.GetMemoryFootprint()*2 /** x2 for RT copy */ );
+#endif
 			// Remove the interaction element from the decal list.  RenderData will be cleared by the decal.
 			delete DecalInteraction;
 			DecalList.Remove(i);
+#if UE3_RETAIL_TD
+			break;
+#else
 			i--;
+#endif
 		}
 	}
 

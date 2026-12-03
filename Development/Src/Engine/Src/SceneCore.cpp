@@ -138,6 +138,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 					);
 			}
 
+#if !UE3_RETAIL_TD
 			// Also handle static meshes for decal interactions
 			for( INT DecalIdx = 0; DecalIdx < PrimitiveSceneInfo->Proxy->Decals[FPrimitiveSceneProxy::STATIC_DECALS].Num(); DecalIdx++ )
 			{
@@ -151,6 +152,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 						);				
 				}
 			}
+#endif
 		}
 	}
 

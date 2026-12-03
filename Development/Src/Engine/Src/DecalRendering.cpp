@@ -6,6 +6,14 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 
+void FDecalState::TransformFrustumVerts(const FMatrix& FrustumVertexTransform)
+{
+	for (INT Index = 0; Index < ARRAY_COUNT(FrustumVerts); ++Index)
+	{
+		FrustumVerts[Index] = FrustumVertexTransform.TransformFVector(FrustumVerts[Index]);
+	}
+}
+
 /**
  * Computes an axis-aligned bounding box of the decal frustum vertices projected to the screen.
  *

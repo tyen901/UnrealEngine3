@@ -323,6 +323,7 @@ public:
 
 		checkSlow( View->Family->ShowFlags & SHOW_Decals );
 
+#if !UE3_RETAIL_TD
 #if !FINAL_RELEASE
 		UBOOL bRichView = IsRichView(View);
 #else
@@ -330,15 +331,22 @@ public:
 #endif
 		// only render decals that haven't been added to a static batch
 		INT StartDecalType = !bRichView ? DYNAMIC_DECALS : STATIC_DECALS;
+#endif
 
 		// Compute the set of decals in this DPG.
 		FMemMark MemStackMark(GRenderingThreadMemStack);
 		TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DPGDecals;
+#if UE3_RETAIL_TD
+		{
+			const TArray<FDecalInteraction*>& ReceiverDecals = Decals;
+#else
 		for (INT DecalType = StartDecalType; DecalType < NUM_DECAL_TYPES; ++ DecalType)
 		{
-			for ( INT DecalIndex = 0 ; DecalIndex < Decals[DecalType].Num() ; ++DecalIndex )
+			const TArray<FDecalInteraction*>& ReceiverDecals = Decals[DecalType];
+#endif
+			for ( INT DecalIndex = 0 ; DecalIndex < ReceiverDecals.Num() ; ++DecalIndex )
 			{
-				FDecalInteraction* Interaction = Decals[DecalType](DecalIndex);
+				FDecalInteraction* Interaction = ReceiverDecals(DecalIndex);
 				if( 
 					// match current DPG
 					InDepthPriorityGroup == Interaction->DecalState.DepthPriorityGroup &&
@@ -719,8 +727,12 @@ public:
 					Result.bStaticRelevance = TRUE;
 				}
 				Result.SetDPG(GetDepthPriorityGroup(View),TRUE);
+#if UE3_RETAIL_TD
+				Result.bDecalRelevance = HasRelevantDecals(View);
+#else
 				Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
 				Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+#endif
 			}
 			if (IsShadowCast(View))
 			{

@@ -592,14 +592,6 @@ FDecalState
 /**
  * Transforms the decal frustum vertices by the specified matrix.
  */
-void FDecalState::TransformFrustumVerts(const FMatrix& FrustumVertexTransform)
-{
-	// Transform decal frustum verts by the specified matrix.
-	for ( INT Index = 0 ; Index < 8 ; ++Index )
-	{
-		FrustumVerts[Index] = FrustumVertexTransform.TransformFVector( FrustumVerts[Index] );
-	}
-}
 void FDecalState::TransformFrustumVerts(const FBoneAtom& FrustumVertexTransform)
 {
 	// Transform decal frustum verts by the specified matrix.
@@ -641,68 +633,6 @@ DWORD FDecalState::GetMemoryFootprint()
 /*-----------------------------------------------------------------------------
 	FDecalInteraction
 -----------------------------------------------------------------------------*/
-
-/** 
-* Default Constructor 
-*/
-FDecalInteraction::FDecalInteraction()
-:	Decal(NULL)
-,	RenderData(NULL)
-,	DecalStaticMesh(NULL)
-{}
-
-/** 
-* Constructor 
-* @param InDecal - decal component for this interaction
-* @param InRenderData - render data generated for this interaction
-*/
-FDecalInteraction::FDecalInteraction(UDecalComponent* InDecal, FDecalRenderData* InRenderData)
-:	Decal(InDecal)
-,	RenderData(InRenderData)
-,	DecalStaticMesh(NULL)
-{}
-
-/** 
-* Copy Constructor  
-*/
-FDecalInteraction::FDecalInteraction(const FDecalInteraction& Copy)
-:	Decal(NULL)
-,	RenderData(NULL)
-,	DecalStaticMesh(NULL)
-{
-	SafeCopy(Copy);
-}
-
-/**
-* Assignment
-*/
-FDecalInteraction& FDecalInteraction::operator=(const FDecalInteraction& Other)
-{
-	SafeCopy(Other);
-	return *this;
-}
-
-/**
-* Destructor
-*/
-FDecalInteraction::~FDecalInteraction()
-{
-	delete DecalStaticMesh;
-}
-
-/**
-* Copies all the decal members except and deletes the existing DecalStaticMesh
-* @param Copy - other decal interaction to copy from
-*/
-void FDecalInteraction::SafeCopy(const FDecalInteraction& Copy)
-{
-	Decal = Copy.Decal;
-	RenderData = Copy.RenderData;
-	DecalState = Copy.DecalState;
-
-	delete DecalStaticMesh;
-	DecalStaticMesh = NULL;
-}
 
 /** 
 * Generate the static mesh using the render proxy of the receiver the decal is attaching to 

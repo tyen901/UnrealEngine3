@@ -4233,20 +4233,15 @@ UBOOL FSceneRenderer::ProcessVisible(
 
 #endif
 #if UE3_RETAIL_TD
-	if (ViewRelevance.IsDecalRelevant() &&
-		(CompactPrimitiveSceneInfo.Proxy->Decals[FPrimitiveSceneProxy::STATIC_DECALS].Num() ||
-		 CompactPrimitiveSceneInfo.Proxy->Decals[FPrimitiveSceneProxy::DYNAMIC_DECALS].Num()))
+	if (ViewRelevance.IsDecalRelevant() && CompactPrimitiveSceneInfo.Proxy->Decals.Num() > 0)
 	{
 		const FLOAT DecalCullDistance = 4096.0f;
-		for (INT DecalType = 0; DecalType < FPrimitiveSceneProxy::NUM_DECAL_TYPES; ++DecalType)
+		for (INT Index = 0; Index < CompactPrimitiveSceneInfo.Proxy->Decals.Num(); ++Index)
 		{
-			for (INT Index = 0; Index < CompactPrimitiveSceneInfo.Proxy->Decals[DecalType].Num(); ++Index)
-			{
-				FDecalInteraction* Interaction = CompactPrimitiveSceneInfo.Proxy->Decals[DecalType](Index);
-				const FVector Distance = Interaction->Decal->Bounds.Origin - View.ViewOrigin;
-				Interaction->bViewCulled = !Interaction->Decal->bNeverCull &&
-					Square(Distance.X) + Square(Distance.Z) + Square(Distance.Y) >= Square(DecalCullDistance);
-			}
+			FDecalInteraction* Interaction = CompactPrimitiveSceneInfo.Proxy->Decals(Index);
+			const FVector Distance = Interaction->Decal->Bounds.Origin - View.ViewOrigin;
+			Interaction->bViewCulled = !Interaction->Decal->bNeverCull &&
+				Square(Distance.X) + Square(Distance.Z) + Square(Distance.Y) >= Square(DecalCullDistance);
 		}
 
 		for (UINT CheckDPGIndex = 0; CheckDPGIndex < SDPG_MAX_SceneRender; ++CheckDPGIndex)
@@ -4394,7 +4389,11 @@ UBOOL FSceneRenderer::ProcessVisible(
 		PrimitiveSceneInfo->ConditionalUpdateStaticMeshes();
 
 		// Check to see if the primitive has a decal which is using a lit material
+#if UE3_RETAIL_TD
+		const UBOOL bHasLitDecals = CompactPrimitiveSceneInfo.Proxy->HasLitDecals(&View);
+#else
 		const UBOOL bHasLitDecals = CompactPrimitiveSceneInfo.Proxy->HasLitDecals(&View) && ViewRelevance.bDecalDynamicRelevance;
+#endif
 
 		// Iterate over the lights affecting the primitive.
 		for(FLightPrimitiveInteraction* Interaction = PrimitiveSceneInfo->LightList;
@@ -4548,6 +4547,17 @@ UBOOL FSceneRenderer::ProcessVisible(
 			// update last render time for decals rendered on this receiver primitive
 			if( PrimitiveSceneInfo->Proxy )
 			{
+#if UE3_RETAIL_TD
+				const TArray<FDecalInteraction*>& Decals = PrimitiveSceneInfo->Proxy->Decals;
+				for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
+				{
+					FDecalInteraction* Interaction = Decals(DecalIndex);
+					if (Interaction && Interaction->Decal)
+					{
+						Interaction->Decal->LastRenderTime = ViewFamily.CurrentWorldTime;
+					}
+				}
+#else
 				for (INT DecalType = 0; DecalType < FPrimitiveSceneProxy::NUM_DECAL_TYPES; ++DecalType)
 				{
 					for( INT DecalIdx=0; DecalIdx < PrimitiveSceneInfo->Proxy->Decals[DecalType].Num(); DecalIdx++ )
@@ -4560,6 +4570,7 @@ UBOOL FSceneRenderer::ProcessVisible(
 						}
 					}
 				}
+#endif
 			}
 		}
 		#if !FINAL_RELEASE

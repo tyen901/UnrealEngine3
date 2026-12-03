@@ -469,8 +469,12 @@ public:
 		DYNAMIC_DECALS,
 		NUM_DECAL_TYPES,
 	};
+#if UE3_RETAIL_TD
+	TArray<FDecalInteraction*> Decals;
+#else
 	/** The decals which interact with the primitive [0 = Static, 1=Dynamic]. */
 	TArray<FDecalInteraction*> Decals[NUM_DECAL_TYPES];
+#endif
 
 	/** The name of the resource used by the component. */
 	FName ResourceName;
@@ -481,10 +485,14 @@ protected:
 	/** @return True if the primitive is casting a shadow. */
 	UBOOL IsShadowCast(const FSceneView* View) const;
 
+#if UE3_RETAIL_TD
+	UBOOL HasRelevantDecals(const FSceneView* View) const;
+#else
 	/** @return True if the primitive has decals with static relevance which should be rendered in the given view. */
 	UBOOL HasRelevantStaticDecals(const FSceneView* View) const;
 	/** @return True if the primitive has decals with dynamic relevance which should be rendered in the given view. */
 	UBOOL HasRelevantDynamicDecals(const FSceneView* View) const;
+#endif
 
 	/** Helper for components that need to initialize view relevance to handle SHOW_Bounds. */
 	void SetRelevanceForShowBounds(EShowFlags ShowFlags, FPrimitiveViewRelevance& ViewRelevance) const;

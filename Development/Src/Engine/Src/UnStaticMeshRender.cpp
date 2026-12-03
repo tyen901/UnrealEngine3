@@ -106,12 +106,11 @@ FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Compone
 
 	if (Component->bAcceptsDecals)
 	{
-		for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
+		const FMatrix WorldToLocal = Component->LocalToWorld.Inverse();
+		for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
 		{
-			for (INT DecalIndex = 0; DecalIndex < Decals[DecalType].Num(); ++DecalIndex)
-			{
-				CreateDecalLightCache(*Decals[DecalType](DecalIndex));
-			}
+			CreateDecalLightCache(*Decals(DecalIndex));
+			Decals(DecalIndex)->DecalState.TransformFrustumVerts(WorldToLocal);
 		}
 	}
 }
@@ -132,15 +131,12 @@ void FStaticMeshSceneProxy::DrawDecalElements(
 
 	FMemMark Mark(GRenderingThreadMemStack);
 	TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
-	for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
+	for (INT Index = 0; Index < Decals.Num(); ++Index)
 	{
-		for (INT Index = 0; Index < Decals[DecalType].Num(); ++Index)
+		FDecalInteraction* Decal = Decals(Index);
+		if (DPGIndex == Decal->DecalState.DepthPriorityGroup && !Decal->DecalState.MaterialViewRelevance.bLit && !Decal->bViewCulled)
 		{
-			FDecalInteraction* Decal = Decals[DecalType](Index);
-			if (DPGIndex == Decal->DecalState.DepthPriorityGroup && !Decal->DecalState.MaterialViewRelevance.bLit && !Decal->bViewCulled)
-			{
-				DrawDecals.AddItem(Decal);
-			}
+			DrawDecals.AddItem(Decal);
 		}
 	}
 	Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,RetailStaticMeshDecal)>(DrawDecals.GetData(), DrawDecals.Num());
@@ -356,8 +352,7 @@ FPrimitiveViewRelevance FStaticMeshSceneProxy::GetViewRelevance(const FSceneView
 		}
 		Result.bShadowRelevance = IsShadowCast(View);
 		MaterialViewRelevance.SetPrimitiveViewRelevance(Result);
-		Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
-		Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+		Result.bDecalRelevance = HasRelevantDecals(View);
 	}
 	return Result;
 }

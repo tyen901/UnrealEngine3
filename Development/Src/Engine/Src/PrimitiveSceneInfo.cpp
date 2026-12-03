@@ -611,6 +611,7 @@ void FPrimitiveSceneInfo::ConditionalUpdateStaticMeshes()
 			StaticMeshes(MeshIndex).AddToDrawLists(Scene);
 		}
 
+#if !UE3_RETAIL_TD
 		// Also re-add the primitive's decal static mesh elements to draw lists
 		for(INT DecalIdx = 0; DecalIdx < Proxy->Decals[FPrimitiveSceneProxy::STATIC_DECALS].Num(); DecalIdx++)
 		{
@@ -621,6 +622,7 @@ void FPrimitiveSceneInfo::ConditionalUpdateStaticMeshes()
 				Decal->DecalStaticMesh->AddToDrawLists(Scene);
 			}
 		}
+#endif
 	}
 }
 

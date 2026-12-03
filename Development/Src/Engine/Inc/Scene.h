@@ -943,10 +943,15 @@ struct FPrimitiveViewRelevance
 	BITFIELD bStaticButFadingRelevance : 1;
 	/** The primitive is casting a shadow. */
 	BITFIELD bShadowRelevance : 1;
+#if UE3_RETAIL_TD
+	BITFIELD bDecalRelevance : 1;
+#else
 	/** The primitive's static decal elements are rendered for the view. */
 	BITFIELD bDecalStaticRelevance : 1;
 	/** The primitive's dynamic decal elements are rendered for the view. */
 	BITFIELD bDecalDynamicRelevance : 1;	
+
+#endif
 
 	/** The primitive has one or more UnrealEd background DPG elements. */
 	BITFIELD bUnrealEdBackgroundDPG : 1;
@@ -1004,8 +1009,12 @@ struct FPrimitiveViewRelevance
 		bDynamicRelevance(FALSE),
 		bStaticButFadingRelevance(FALSE),
 		bShadowRelevance(FALSE),
+#if UE3_RETAIL_TD
+		bDecalRelevance(FALSE),
+#else
 		bDecalStaticRelevance(FALSE),
 		bDecalDynamicRelevance(FALSE),
+#endif
 		bUnrealEdBackgroundDPG(FALSE),
 		bWorldDPG(FALSE),
 		bForegroundDPG(FALSE),
@@ -1035,8 +1044,12 @@ struct FPrimitiveViewRelevance
 		bStaticRelevance |= B.bStaticRelevance != 0;
 		bDynamicRelevance |= B.bDynamicRelevance != 0;
 		bShadowRelevance |= B.bShadowRelevance != 0;
+#if UE3_RETAIL_TD
+		bDecalRelevance |= B.bDecalRelevance != 0;
+#else
 		bDecalStaticRelevance |= B.bDecalStaticRelevance != 0;
 		bDecalDynamicRelevance |= B.bDecalDynamicRelevance != 0;
+#endif
 		bUnrealEdBackgroundDPG |= B.bUnrealEdBackgroundDPG != 0;
 		bWorldDPG |= B.bWorldDPG != 0;
 		bForegroundDPG |= B.bForegroundDPG != 0;
@@ -1103,7 +1116,11 @@ struct FPrimitiveViewRelevance
 	/** @return True if the primitive has decals which are relevant to the view. */
 	UBOOL IsDecalRelevant() const
 	{
+#if UE3_RETAIL_TD
+		return bDecalRelevance;
+#else
 		return (bDecalStaticRelevance | bDecalDynamicRelevance) != 0;
+#endif
 	}
 };
 

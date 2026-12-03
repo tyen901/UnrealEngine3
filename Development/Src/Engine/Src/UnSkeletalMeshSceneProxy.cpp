@@ -799,7 +799,6 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 	{
 		return;
 	}
-	const INT StartDecalType = 0;
 #else
 	// lit decals on static meshes not support for now
 	if( !MeshObject || bDynamicLightingPass )
@@ -834,15 +833,22 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 		// Compute the set of decals in this DPG.
 		FMemMark MemStackMark(GRenderingThreadMemStack);
 		TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DPGDecals;
+#if UE3_RETAIL_TD
+		for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
+		{
+			FDecalInteraction* Interaction = Decals(DecalIndex);
+			if (InDepthPriorityGroup == Interaction->DecalState.DepthPriorityGroup &&
+				Interaction->DecalState.DecalMaterial->GetMaterialResource()->GetLightingModel() == MLM_Unlit)
+			{
+				DPGDecals.AddItem(Interaction);
+			}
+		}
+#else
 		for (INT DecalType = StartDecalType; DecalType < NUM_DECAL_TYPES; ++DecalType)
 		{
 			for ( INT DecalIndex = 0 ; DecalIndex < Decals[DecalType].Num() ; ++DecalIndex )
 			{
 				FDecalInteraction* Interaction = Decals[DecalType](DecalIndex);
-#if UE3_RETAIL_TD
-				if (InDepthPriorityGroup == Interaction->DecalState.DepthPriorityGroup &&
-					Interaction->DecalState.DecalMaterial->GetMaterialResource()->GetLightingModel() == MLM_Unlit)
-#else
 				if( // only render decals that haven't been added to a static batch
 					(!Interaction->DecalStaticMesh || bRichView) &&
 					// match current DPG
@@ -851,12 +857,12 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 					((Interaction->DecalState.MaterialViewRelevance.bTranslucency && bDrawTransparentDecals) || (Interaction->DecalState.MaterialViewRelevance.bOpaque && bDrawOpaqueDecals)) &&
 					// only render lit decals during dynamic lighting pass
 					((Interaction->DecalState.MaterialViewRelevance.bLit && bDynamicLightingPass) || !bDynamicLightingPass) )
-#endif
 				{
 					DPGDecals.AddItem( Interaction );
 				}
 			}
 		}
+#endif
 
 		if ( DPGDecals.Num() > 0 )
 		{
@@ -994,8 +1000,12 @@ FPrimitiveViewRelevance FSkeletalMeshSceneProxy::GetViewRelevance(const FSceneVi
 			{
 				Result.SetDPG(SDPG_Foreground,TRUE);
 			}
+#if UE3_RETAIL_TD
+			Result.bDecalRelevance = HasRelevantDecals(View);
+#else
 			Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
 			Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+#endif
 		}
 		if (IsShadowCast(View))
 		{
