@@ -54,7 +54,7 @@ public:
 	*/
 	virtual BYTE* GetDataPointer()
 	{
-		return (BYTE*)&(*this)(0);
+		return reinterpret_cast<BYTE*>(ArrayType::GetData());
 	}
 	/**
 	* @return resource array interface access
@@ -1088,6 +1088,13 @@ void FExtrusionVertexBuffer::Init(UINT InNumVertices)
 	}
 }
 
+void FExtrusionVertexBuffer::DiscardVertices()
+{
+	VertexData->ResizeBuffer(0);
+	NumVertices = 0;
+	Data = NULL;
+}
+
 void FExtrusionVertexBuffer::InitRHI()
 {
 	FResourceArrayInterface* ResourceArray = VertexData->GetResourceArray();
@@ -1383,6 +1390,12 @@ void FStaticMeshRenderData::SetupVertexFactory( FLocalVertexFactory& InOutVertex
 }
 
 #if UE3_RETAIL_TD
+UBOOL FStaticMeshRenderData::ShouldKeepShadowVolumeData()
+{
+	const UBOOL bConsoleTarget = (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)) != 0;
+	return (GIsEditor && !bConsoleTarget) || (GAllowShadowVolumes && (GIsGame || bConsoleTarget));
+}
+
 void FStaticMeshRenderData::InitResources(UStaticMesh* Parent)
 {
 	BeginInitResource(&IndexBuffer);
@@ -1393,9 +1406,7 @@ void FStaticMeshRenderData::InitResources(UStaticMesh* Parent)
 	BeginInitResource(&VertexBuffer);
 	BeginInitResource(&PositionVertexBuffer);
 
-	const UBOOL bConsoleTarget = (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)) != 0;
-	const UBOOL bUseShadowVolumeResources = (GIsEditor && !bConsoleTarget)
-		|| (GAllowShadowVolumes && (GIsGame || bConsoleTarget));
+	const UBOOL bUseShadowVolumeResources = ShouldKeepShadowVolumeData();
 	if (bUseShadowVolumeResources)
 	{
 		BeginInitResource(&ShadowExtrusionVertexBuffer);

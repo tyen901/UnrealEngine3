@@ -5496,32 +5496,6 @@ void UStaticMeshComponent::TermComponentRBPhys(FRBPhysScene* InScene)
 }
 
 
-void UStaticMesh::ClearPhysMeshCache()
-{
-#if UE3_GENERIC_EDITOR
-	for(INT Index = 0; Index < EditorCollisionMeshes.Num(); ++Index)
-	{
-		UE3RetireCollisionGeometry(EditorCollisionMeshes(Index).Geometry);
-	}
-	EditorCollisionMeshes.Empty();
-#elif WITH_NOVODEX
-	// When we destroy the StaticMesh, add any Novodex meshes that were created for it to the 'pending destroy' list.
-	// They should not be being used by anything if the StaticMesh is being GC'd
-
-	for(INT i=0; i<PhysMesh.Num(); i++)
-	{
-		NxTriangleMesh* nTriMesh = (NxTriangleMesh*)PhysMesh(i);
-		// Don't add if NULL.
-		if(nTriMesh)
-		{
-			GNovodexPendingKillTriMesh.AddItem(nTriMesh);
-		}
-	}
-	PhysMesh.Empty();
-	PhysMeshScale3D.Empty();
-#endif
-}
-
 /** Disables physics collision between a specific pair of meshes. */
 void UStaticMeshComponent::DisableRBCollisionWithSMC(UPrimitiveComponent* OtherSMC, UBOOL bDisabled)
 {

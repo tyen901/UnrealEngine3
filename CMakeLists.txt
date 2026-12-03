@@ -452,6 +452,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSequenceVariables.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceStreaming.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnStaticMesh.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshArchive.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshResources.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshArchive.cpp"

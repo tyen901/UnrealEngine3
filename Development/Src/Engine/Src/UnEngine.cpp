@@ -2221,6 +2221,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if (ParseCommand(&Cmd, TEXT("REBUILDMESH")))
 	{
 		TArray<FString> Tokens, Switches;
@@ -2319,6 +2320,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			}
 		}
 	}
+#endif
 	else if( ParseCommand(&Cmd,TEXT("SHADERCOMPILINGSTATS")) )
 	{
 		GShaderCompilingThreadManager->DumpStats();

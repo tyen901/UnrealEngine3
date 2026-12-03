@@ -11,7 +11,11 @@
  * Warning: Incrementing this effectively requires a content resave!
  * Do not use this version for native serialization backwards compatibility, instead use VER_LATEST_ENGINE/VER_LATEST_ENGINE_LICENSEE.
  */
+#if UE3_RETAIL_TD
+#define STATICMESH_VERSION 16
+#else
 #define STATICMESH_VERSION 18
+#endif
 
 /**
  * FStaticMeshTriangle
@@ -999,6 +1003,7 @@ public:
 	~FExtrusionVertexBuffer();
 	void Serialize(FArchive& Ar);
 	void Init(UINT InNumVertices);
+	void DiscardVertices();
 	void InitRHI();
 
 	UINT GetStride() const { return Stride; }
@@ -1098,6 +1103,9 @@ public:
 	 * Initialize the LOD's render resources.
 	 * @param Parent Parent mesh
 	 */
+#if UE3_RETAIL_TD
+	static UBOOL ShouldKeepShadowVolumeData();
+#endif
 	void InitResources(class UStaticMesh* Parent);
 
 	/** Releases the LOD's render resources. */
@@ -1131,8 +1139,10 @@ struct FStaticMeshLODElement
 	/** Whether to enable shadow casting for this section of this LOD. */
 	UBOOL bEnableShadowCasting;
 
+#if !UE3_RETAIL_TD
 	/** Whether or not this element is selected. */
 	UBOOL bSelected;
+#endif
 
 	/** Whether to enable collision for this section of this LOD */
 	BITFIELD bEnableCollision:1;
@@ -1328,6 +1338,35 @@ class UStaticMesh : public UObject
 {
 	DECLARE_CLASS_INTRINSIC(UStaticMesh,UObject,CLASS_SafeReplace|CLASS_CollapseCategories|0,Engine);
 public:
+#if UE3_RETAIL_TD
+	TIndirectArray<FStaticMeshRenderData> LODModels;
+	TArray<FStaticMeshLODInfo> LODInfo;
+	FLOAT LODDistanceRatio;
+	FLOAT LODMaxRange;
+	FRotator ThumbnailAngle;
+	FLOAT ThumbnailDistance;
+	INT LightMapResolution;
+	INT LightMapCoordinateIndex;
+
+	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD> kDOPTreeType;
+	kDOPTreeType kDOPTree;
+	URB_BodySetup* BodySetup;
+	FBoxSphereBounds Bounds;
+	TArray<void*> PhysMesh;
+	TArray<FVector> PhysMeshScale3D;
+
+	UBOOL UseSimpleLineCollision;
+	UBOOL UseSimpleBoxCollision;
+	UBOOL UseSimpleRigidBodyCollision;
+	UBOOL ForceDoubleSidedShadowVolumes;
+	UBOOL UseFullPrecisionUVs;
+	UBOOL bNeedsCPUAccess;
+	UBOOL bDeferredProcessing;
+	INT InternalVersion;
+	TArray<FLOAT> CachedStreamingTextureFactors;
+	FRenderCommandFence ReleaseResourcesFence;
+	INT ElementToIgnoreForTexFactor;
+#else
 	/** Array of LODs, holding their associated rendering and collision data */
 	TIndirectArray<FStaticMeshRenderData>	LODModels;
 	/** Per-LOD information exposed to the editor */
@@ -1352,15 +1391,10 @@ public:
 
 	// Collision data.
 
-#if UE3_RETAIL_TD
-	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD> kDOPTreeType;
-	kDOPTreeType kDOPTree;
-#else
 	typedef TkDOPTreeCompact<class FStaticMeshCollisionDataProvider,WORD> kDOPTreeType;
 	typedef TkDOPTree<class FStaticMeshCollisionDataProvider,WORD> LegacykDOPTreeType;
 	kDOPTreeType kDOPTree;
 	LegacykDOPTreeType* LegacykDOPTree;
-#endif
 
 	URB_BodySetup*							BodySetup;
 	FBoxSphereBounds						Bounds;
@@ -1467,6 +1501,8 @@ public:
 	/** Unique ID for tracking/caching this mesh during distributed lighting */
 	FGuid LightingGuid;
 
+#endif
+
 	// UObject interface.
 
 	void StaticConstructor();
@@ -1487,13 +1523,17 @@ public:
 	 *
 	 * @return	TRUE if the property can be modified in the editor, otherwise FALSE
 	 */
+#if !UE3_RETAIL_TD
 	virtual UBOOL CanEditChange( const UProperty* InProperty ) const;
+#endif
 
 	virtual void Serialize(FArchive& Ar);
 	virtual void PostLoad();
 	virtual void BeginDestroy();
 	virtual UBOOL IsReadyForFinishDestroy();
+#if !UE3_RETAIL_TD
 	virtual UBOOL Rename( const TCHAR* NewName=NULL, UObject* NewOuter=NULL, ERenameFlags Flags=REN_None );
+#endif
 
 	/**
 	* Used by the cooker to pre-cache the convex data for a given static mesh.  
@@ -1521,7 +1561,9 @@ public:
 	 * Called after duplication & serialization and before PostLoad. Used to e.g. make sure UStaticMesh's UModel
 	 * gets copied as well.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void PostDuplicate();
+#endif
 
 	/**
 	 * Callback used to allow object register its direct object references that are not already covered by
@@ -1533,7 +1575,13 @@ public:
 
 	// UStaticMesh interface.
 
+#if UE3_RETAIL_TD
+	void Build();
+	void StripShadowVolumeData();
+	void EndDeferredProcessing();
+#else
 	void Build(UBOOL bSingleTangentSetOverride = FALSE, UBOOL bSilent = FALSE);
+#endif
 
 	/**
 	 * Initialize the static mesh's render resources.
@@ -1561,7 +1609,9 @@ public:
 	/** 
 	 * Returns detailed info to populate listview columns
 	 */
+#if !UE3_RETAIL_TD
 	virtual FString GetDetailedDescription( INT InIndex );
+#endif
 
 	/**
 	 * Returns the size of the object/ resource for display to artists/ LDs in the Editor.
@@ -1576,6 +1626,7 @@ public:
 	/** Returns the size of kDOP tree. */
 	INT GetkDOPTreeSize() const;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Attempts to load this mesh's high res source static mesh
 	 *
@@ -1746,6 +1797,7 @@ private:
 
 	/** Optimization settings used to simplify mesh LODs. */
 	TArray<FStaticMeshOptimizationSettings> OptimizationSettings;
+#endif
 };
 
 /** Cached vertex information at the time the mesh was painted. */

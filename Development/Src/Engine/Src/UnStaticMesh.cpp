@@ -13,17 +13,24 @@
 
 #include "TessellationRendering.h"
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AStaticMeshActorBase);
 IMPLEMENT_CLASS(AStaticMeshActor);
 IMPLEMENT_CLASS(AStaticMeshCollectionActor);
 IMPLEMENT_CLASS(ADynamicSMActor);
+#endif
+
 IMPLEMENT_CLASS(UStaticMesh);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AStaticMeshActorBasedOnExtremeContent);
 	
+
+#endif
 
 /** Package name, that if set will cause only static meshes in that package to be rebuilt based on SM version. */
 FName GStaticMeshPackageNameToRebuild = NAME_None;
 
+#if !UE3_RETAIL_TD
 FStaticMeshComponentLODInfo::FStaticMeshComponentLODInfo():
 	OverrideVertexColors(NULL)
 {
@@ -185,6 +192,8 @@ UStaticMesh
 TMap<FString, FString> UStaticMesh::PropertyToolTipMap;
 
 
+#endif
+
 /**
  * Initializes the static mesh's render resources.
  */
@@ -195,13 +204,31 @@ void UStaticMesh::InitResources()
 		LODModels(LODIndex).InitResources(this);
 	}
 
-#if STATS
+#if UE3_RETAIL_TD
+	if (bDeferredProcessing)
+	{
+		ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+			EndStaticMeshDeferredProcessing,
+			UStaticMesh*, Mesh, this,
+			{
+				Mesh->EndDeferredProcessing();
+			});
+	}
+#elif STATS
 	DWORD StaticMeshResourceSize = GetResourceSize();
 	INC_DWORD_STAT_BY( STAT_StaticMeshTotalMemory, StaticMeshResourceSize );
 	INC_DWORD_STAT_BY( STAT_StaticMeshTotalMemory2, StaticMeshResourceSize );
 	INC_DWORD_STAT_BY( STAT_StaticMeshkDOPMemory, GetkDOPTreeSize() );
 #endif
 }
+
+#if UE3_RETAIL_TD
+void UStaticMesh::EndDeferredProcessing()
+{
+	RemoveFromRoot();
+	bDeferredProcessing = FALSE;
+}
+#endif
 
 /**
  * Returns the size of the object/ resource for display to artists/ LDs in the Editor.
@@ -210,6 +237,10 @@ void UStaticMesh::InitResources()
  */
 INT UStaticMesh::GetResourceSize()
 {
+#if UE3_RETAIL_TD
+	FArchiveCountMem CountBytesSize(this);
+	return CountBytesSize.GetNum();
+#else
 	if (GExclusiveResourceSizeMode)
 	{
 		return 0;
@@ -220,6 +251,7 @@ INT UStaticMesh::GetResourceSize()
 		INT ResourceSize = CountBytesSize.GetNum();
 		return ResourceSize;
 	}
+#endif
 }
 
 INT UStaticMesh::GetRendererResourceSize() const
@@ -256,7 +288,7 @@ INT UStaticMesh::GetkDOPTreeSize() const
  */
 void UStaticMesh::ReleaseResources()
 {
-#if STATS
+#if STATS && !UE3_RETAIL_TD
 	DWORD StaticMeshResourceSize = GetResourceSize();
 	DEC_DWORD_STAT_BY( STAT_StaticMeshTotalMemory, StaticMeshResourceSize );
 	DEC_DWORD_STAT_BY( STAT_StaticMeshTotalMemory2, StaticMeshResourceSize );
@@ -281,6 +313,18 @@ void UStaticMesh::StaticConstructor()
 	new(GetClass()->HideCategories) FName(NAME_Object);
 #endif
 
+#if UE3_RETAIL_TD
+	new(GetClass(),TEXT("UseSimpleLineCollision"),RF_Public) UBoolProperty(CPP_PROPERTY(UseSimpleLineCollision),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("UseSimpleBoxCollision"),RF_Public) UBoolProperty(CPP_PROPERTY(UseSimpleBoxCollision),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("UseSimpleRigidBodyCollision"),RF_Public) UBoolProperty(CPP_PROPERTY(UseSimpleRigidBodyCollision),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("bNeedsCPUAccess"),RF_Public) UBoolProperty(CPP_PROPERTY(bNeedsCPUAccess),TEXT(""),CPF_Edit | CPF_EditConst);
+	new(GetClass(),TEXT("bDeferredProcessing"),RF_Public) UBoolProperty(CPP_PROPERTY(bDeferredProcessing),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("ForceDoubleSidedShadowVolumes"),RF_Public) UBoolProperty(CPP_PROPERTY(ForceDoubleSidedShadowVolumes),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("UseFullPrecisionUVs"),RF_Public) UBoolProperty(CPP_PROPERTY(UseFullPrecisionUVs),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("LightMapResolution"),RF_Public) UIntProperty(CPP_PROPERTY(LightMapResolution),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("LightMapCoordinateIndex"),RF_Public) UIntProperty(CPP_PROPERTY(LightMapCoordinateIndex),TEXT(""),CPF_Edit);
+	new(GetClass(),TEXT("LODDistanceRatio"),RF_Public) UFloatProperty(CPP_PROPERTY(LODDistanceRatio),TEXT(""),CPF_Edit);
+#else
 	UProperty* UseSimpleLineCollisionProp = new(GetClass(),TEXT("UseSimpleLineCollision"), RF_Public)		UBoolProperty( CPP_PROPERTY(UseSimpleLineCollision), TEXT(""), CPF_Edit );
 	UProperty* UseSimpleBoxCollisionProp = new(GetClass(),TEXT("UseSimpleBoxCollision"),RF_Public)			UBoolProperty(CPP_PROPERTY(UseSimpleBoxCollision),TEXT(""),CPF_Edit);
 	UProperty* UseSimpleRigidBodyCollisionProp = new(GetClass(),TEXT("UseSimpleRigidBodyCollision"),RF_Public)	UBoolProperty(CPP_PROPERTY(UseSimpleRigidBodyCollision),TEXT(""),CPF_Edit);
@@ -299,6 +343,8 @@ void UStaticMesh::StaticConstructor()
 	UProperty* LODDistanceRatioProp = new(GetClass(),TEXT("LODDistanceRatio"),RF_Public)				UFloatProperty(CPP_PROPERTY(LODDistanceRatio),TEXT(""),CPF_Edit);
 	UProperty* LODMaxRangeRatioProp = new(GetClass(),TEXT("LODMaxRange"),RF_Public)				UFloatProperty(CPP_PROPERTY(LODMaxRange),TEXT(""),CPF_Edit);
 	UProperty* StreamingDistanceMultiplierProp = new(GetClass(),TEXT("StreamingDistanceMultiplier"),RF_Public)UFloatProperty(CPP_PROPERTY(StreamingDistanceMultiplier),TEXT(""),CPF_Edit);
+
+#endif
 
 	/**
 	 * The following code creates a dynamic array of structs, where the struct contains a dynamic array of MaterialInstances...In unrealscript, this declaration
@@ -321,8 +367,9 @@ void UStaticMesh::StaticConstructor()
 	StructPropertyOffset += sizeof(UMaterialInterface*);
 	new(LODElementStruct,TEXT("bEnableShadowCasting"),RF_Public)	UBoolProperty(EC_CppProperty,StructPropertyOffset,TEXT(""),CPF_Edit | CPF_Native);
 	StructPropertyOffset += sizeof(UBOOL);
-//	new(LODElementStruct,TEXT("bSelected"),RF_Transient)			UBoolProperty(EC_CppProperty,StructPropertyOffset,TEXT(""),CPF_Edit | CPF_Native);
+#if !UE3_RETAIL_TD
 	StructPropertyOffset += sizeof(UBOOL);
+#endif
 	new(LODElementStruct,TEXT("bEnableCollision"),RF_Public)		UBoolProperty(EC_CppProperty,StructPropertyOffset,TEXT(""),CPF_Edit | CPF_Native);
 
 	// We're finished adding properties to the FStaticMeshLODElement struct - now we link the struct's properties (which sets the PropertiesSize for the struct) and initialize its defaults
@@ -361,7 +408,7 @@ void UStaticMesh::StaticConstructor()
 	UClass* TheClass = GetClass();
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UStaticMesh, BodySetup ) ); //@todo rtgc: is this needed seeing that BodySetup is exposed above?
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
 	new(GetClass(),TEXT("FoliageDefaultSettings"),RF_Public)	UObjectProperty(CPP_PROPERTY(FoliageDefaultSettings),TEXT(""),CPF_Edit | CPF_EditInline, UInstancedFoliageSettings::StaticClass());
 	new(GetClass(), TEXT("SourceFilePath"), RF_Public)	UStrProperty(CPP_PROPERTY(SourceFilePath),TEXT(""),CPF_Edit|CPF_EditorOnly|CPF_EditConst);
 	new(GetClass(), TEXT("SourceFileTimestamp"), RF_Public)	UStrProperty(CPP_PROPERTY(SourceFileTimestamp),TEXT(""),CPF_Edit|CPF_EditorOnly|CPF_EditConst);
@@ -374,6 +421,15 @@ void UStaticMesh::StaticConstructor()
  */
 void UStaticMesh::InitializeIntrinsicPropertyValues()
 {
+#if UE3_RETAIL_TD
+	UseSimpleLineCollision = TRUE;
+	UseSimpleBoxCollision = TRUE;
+	UseSimpleRigidBodyCollision = TRUE;
+	UseFullPrecisionUVs = FALSE;
+	LODDistanceRatio = 1.0f;
+	LODMaxRange = 2000.0f;
+	ElementToIgnoreForTexFactor = INDEX_NONE;
+#else
 	UseSimpleLineCollision		= TRUE;
 	UseSimpleBoxCollision		= TRUE;
 	UseSimpleRigidBodyCollision = TRUE;
@@ -399,6 +455,7 @@ void UStaticMesh::InitializeIntrinsicPropertyValues()
 	StreamingDistanceMultiplier = 1.0f;
 	VertexPositionVersionNumber = 0;
 	bRemoveDegenerates			= TRUE;
+#endif
 }
 
 /**
@@ -409,7 +466,9 @@ void UStaticMesh::InitializeIntrinsicPropertyValues()
  */
 void UStaticMesh::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 {
+#if !UE3_RETAIL_TD
 	Super::AddReferencedObjects( ObjectArray );
+#endif
 	for( INT LODIndex=0; LODIndex<LODModels.Num(); LODIndex++ )
 	{
 		const FStaticMeshRenderData& LODRenderData = LODModels(LODIndex);
@@ -434,6 +493,54 @@ void UStaticMesh::PreEditChange(UProperty* PropertyAboutToChange)
 
 void UStaticMesh::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if UE3_RETAIL_TD
+	LightMapResolution = LightMapResolution > 0 ? appRoundUpToPowerOfTwo(LightMapResolution) : 0;
+	UBOOL bNeedsRebuild = FALSE;
+	if (!(GetOutermost()->PackageFlags & PKG_Cooked))
+	{
+		for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
+		{
+			FStaticMeshRenderData& LOD = LODModels(LODIndex);
+			for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+			{
+				FStaticMeshLODElement& Settings = LODInfo(LODIndex).Elements(ElementIndex);
+				FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+				if (Settings.Material && Settings.Material->IsA(UDecalMaterial::StaticClass()))
+				{
+					Settings.Material = NULL;
+				}
+				Element.Material = Settings.Material;
+				Element.bEnableShadowCasting = Settings.bEnableShadowCasting;
+				Element.EnableCollision = Settings.bEnableCollision;
+				if (Element.OldEnableCollision != Element.EnableCollision)
+				{
+					bNeedsRebuild = TRUE;
+					Element.OldEnableCollision = Element.EnableCollision;
+				}
+			}
+		}
+
+		UProperty* Property = PropertyChangedEvent.Property;
+		if (Property && Property->GetFName() == FName(TEXT("UseFullPrecisionUVs")))
+		{
+			if (!UseFullPrecisionUVs && !GVertexElementTypeSupport.IsSupported(VET_Half2))
+			{
+				UseFullPrecisionUVs = TRUE;
+			}
+			bNeedsRebuild |= LODModels.Num() > 0 && UseFullPrecisionUVs != LODModels(0).VertexBuffer.GetUseFullPrecisionUVs();
+		}
+	}
+	if (bNeedsRebuild)
+	{
+		Build();
+	}
+	else
+	{
+		InitResources();
+		FStaticMeshComponentReattachContext Reattach(this, TRUE);
+	}
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+#else
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
 
 	LightMapResolution = Max(LightMapResolution, 0);
@@ -546,6 +653,7 @@ void UStaticMesh::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedE
 	SetLightingGuid();
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+#endif
 }
 
 
@@ -558,6 +666,7 @@ void UStaticMesh::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedE
  *
  * @return	TRUE if the property can be modified in the editor, otherwise FALSE
  */
+#if !UE3_RETAIL_TD
 UBOOL UStaticMesh::CanEditChange( const UProperty* InProperty ) const
 {
 	UBOOL bIsMutable = Super::CanEditChange( InProperty );
@@ -582,14 +691,46 @@ UBOOL UStaticMesh::CanEditChange( const UProperty* InProperty ) const
 }
 
 
+#endif
+
+void UStaticMesh::ClearPhysMeshCache()
+{
+#if UE3_GENERIC_EDITOR
+	for(INT Index = 0; Index < EditorCollisionMeshes.Num(); ++Index)
+	{
+		UE3RetireCollisionGeometry(EditorCollisionMeshes(Index).Geometry);
+	}
+	EditorCollisionMeshes.Empty();
+#elif WITH_NOVODEX
+	// When we destroy the StaticMesh, add any Novodex meshes that were created for it to the 'pending destroy' list.
+	// They should not be being used by anything if the StaticMesh is being GC'd
+
+	for(INT i=0; i<PhysMesh.Num(); i++)
+	{
+		NxTriangleMesh* nTriMesh = (NxTriangleMesh*)PhysMesh(i);
+		// Don't add if NULL.
+		if(nTriMesh)
+		{
+			GNovodexPendingKillTriMesh.AddItem(nTriMesh);
+		}
+	}
+	PhysMesh.Empty();
+	PhysMeshScale3D.Empty();
+#endif
+}
+
 void UStaticMesh::BeginDestroy()
 {
 	Super::BeginDestroy();
 
+#if UE3_RETAIL_TD
+	ReleaseResources();
+#else
 	if( !GIsUCC && !HasAnyFlags(RF_ClassDefaultObject) )
 	{
 	ReleaseResources();
 	}
+#endif
 
 	// Free any physics-engine per-poly meshes.
 	ClearPhysMeshCache();
@@ -600,6 +741,7 @@ UBOOL UStaticMesh::IsReadyForFinishDestroy()
 	return ReleaseResourcesFence.GetNumPendingFences() == 0;
 }
 
+#if !UE3_RETAIL_TD
 //
 //	UStaticMesh::Rename
 //
@@ -619,175 +761,6 @@ void UStaticMesh::PostDuplicate()
 {
 	Super::PostDuplicate();
 }
-
-#if UE3_RETAIL_TD && PLATFORM_32BITS
-static_assert(sizeof(UStaticMesh::kDOPTreeType) == 0x18, "Retail static mesh kDOP arrays");
-static_assert(sizeof(UStaticMesh::kDOPTreeType::NodeType) == 0x20, "Retail static mesh kDOP node");
-static_assert(sizeof(FkDOPCollisionTriangle<WORD>) == 0x08, "Retail static mesh kDOP triangle");
-#endif
-
-/**
- *	UStaticMesh::Serialize
- */
-void UStaticMesh::Serialize(FArchive& Ar)
-{
-	Super::Serialize(Ar);
-
-	Ar << Bounds;
-	Ar << BodySetup;
-#if UE3_RETAIL_TD
-	Ar << kDOPTree;
-#else
-	if( !Ar.IsLoading() || Ar.Ver() >= VER_COMPACTKDOPSTATICMESH )
-	{
-		Ar << kDOPTree;
-	}
-	else if (Ar.IsLoading())
-	{
-		LegacykDOPTree = new LegacykDOPTreeType();
-		Ar << *LegacykDOPTree; // load the old tree for conversion in postload
-	}
-#endif
-
-	if( Ar.IsLoading() )
-	{
-		Ar << InternalVersion;
-	}
-	else if( Ar.IsSaving() )
-	{
-		InternalVersion = STATICMESH_VERSION;
-		Ar << InternalVersion;
-	}
-
-	// NOTE: The following can be removed after we resave everything and deprecate backwards compatibility
-	const INT STATICMESH_VERSION_CONTENT_TAGS = 17;	// Content tags were introduced in SM version 17
-	if( InternalVersion >= STATICMESH_VERSION_CONTENT_TAGS &&
-		Ar.Ver() < VER_REMOVED_LEGACY_CONTENT_TAGS )
-	{
-		TArray<FName> IgnoredLegacyContentTags;
-		Ar << IgnoredLegacyContentTags;
-	}
-
-	if ( Ar.Ver() >= VER_STATIC_MESH_SOURCE_DATA_COPY )
-	{
-		Ar << SourceData;
-		if ( Ar.Ver() >= VER_STORE_MESH_OPTIMIZATION_SETTINGS )
-		{
-			Ar << OptimizationSettings;
-		}
-		else if ( Ar.IsLoading() )
-		{
-			TArray<FLOAT> MaxDeviations;
-			Ar << MaxDeviations;
-			for ( INT LODIndex = 0; LODIndex < MaxDeviations.Num(); ++LODIndex )
-			{
-				check( OptimizationSettings.Num() == LODIndex );
-				FStaticMeshOptimizationSettings Settings;
-				const FLOAT MaxDeviation = MaxDeviations( LODIndex );
-				Settings.MaxDeviationPercentage = MaxDeviation / Bounds.SphereRadius;
-				OptimizationSettings.AddItem( Settings );
-			}
-		}
-		Ar << bHasBeenSimplified;
-	}
-	else
-	{
-		check( Ar.IsLoading() );
-		OptimizationSettings.Empty();
-		bHasBeenSimplified = FALSE;
-	}
-
-	if (Ar.Ver() >= VER_TAG_MESH_PROXIES)
-	{
-		Ar << bIsMeshProxy;
-	}
-	else
-	{
-		check(Ar.IsLoading());
-		bIsMeshProxy = FALSE;
-	}
-
-	LODModels.Serialize( Ar, this );
-	
-	Ar << LODInfo;
-	
-	Ar << ThumbnailAngle;
-
-	Ar << ThumbnailDistance;
-	
-	if( Ar.IsCountingMemory() )
-	{
-#if UE3_GENERIC_EDITOR
-		EditorCollisionMeshes.CountBytes(Ar);
-#else
-		Ar << PhysMeshScale3D;
-#endif
-
-		// Include collision as part of memory used
-		if ( BodySetup )
-		{
-			BodySetup->Serialize( Ar );
-		}
-
-		//TODO: Count these members when calculating memory used
-		//Ar << kDOPTreeType;
-		//Ar << PhysMesh;
-		//Ar << ReleaseResourcesFence;
-	}
-
-	if( !Ar.IsLoading() || Ar.Ver() >= VER_STATICMESH_VERSION_18 )
-	{
-		Ar << HighResSourceMeshName;
-		Ar << HighResSourceMeshCRC;
-	}
-
-	// serialize the lighting guid if it's there
-	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
-	{
-		SetLightingGuid();
-	}
-	else
-	{
-		Ar << LightingGuid;
-	}
-
-	// Serialize the vertex position version number if it's there
-	if ( Ar.Ver() >= VER_PRESERVE_SMC_VERT_COLORS )
-	{
-		Ar << VertexPositionVersionNumber;
-	}
-	else
-	{
-		VertexPositionVersionNumber = 0;
-	}
-
-	if ( Ar.Ver() >= VER_DYNAMICTEXTUREINSTANCES )
-	{
-		Ar << CachedStreamingTextureFactors;
-	}
-	
-	if( Ar.Ver() >= VER_KEEP_STATIC_MESH_DEGENERATES )
-	{
-		Ar << bRemoveDegenerates;
-	}
-	else
-	{
-		bRemoveDegenerates = TRUE;
-	}
-
-	if( Ar.Ver() >= VER_INSTANCED_STATIC_MESH_PER_LOD_STATIC_LIGHTING )
-	{
-		Ar << bPerLODStaticLightingForInstancing;
-		Ar << ConsolePreallocateInstanceCount;
-	}
-	else
-	{
-		bPerLODStaticLightingForInstancing = FALSE;
-		ConsolePreallocateInstanceCount = 0;
-}
-}
-
-
 
 //
 //	UStaticMesh::PostLoad
@@ -1078,7 +1051,6 @@ void UStaticMesh::PostLoad()
 	}
 #endif
 
-#if !UE3_RETAIL_TD
 	if (LegacykDOPTree && !bWasBuilt && LODModels.Num() )
 	{
 		DOUBLE StartTime = appSeconds();
@@ -1118,9 +1090,8 @@ void UStaticMesh::PostLoad()
 		kDOPTree.Build(kDOPBuildTriangles);
 	}
 	// we are done with the old tree
-	delete LegacykDOPTree; 
+	delete LegacykDOPTree;
 	LegacykDOPTree = 0;
-#endif
 
 
 #if !CONSOLE
@@ -1157,14 +1128,118 @@ void UStaticMesh::PostLoad()
 	}
 }
 
+#else
+void UStaticMesh::PostLoad()
+{
+	Super::PostLoad();
+	if (InternalVersion < STATICMESH_VERSION &&
+		(GStaticMeshPackageNameToRebuild == NAME_None || GStaticMeshPackageNameToRebuild == GetOutermost()->GetFName()))
+	{
+		Build();
+	}
+
+	StripShadowVolumeData();
+	if (!GIsUCC && !HasAnyFlags(RF_ClassDefaultObject))
+	{
+		InitResources();
+	}
+}
+#endif
+
 /**
  * Used by various commandlets to purge editor only and platform-specific data from various objects
  * 
  * @param PlatformsToKeep Platforms for which to keep platform-specific data
  * @param bStripLargeEditorData If TRUE, data used in the editor, but large enough to bloat download sizes, will be removed
  */
+#if UE3_RETAIL_TD
+IMPLEMENT_COMPARE_CONSTREF(FLOAT, RetailStaticMeshTexelRatio, { return A > B ? -1 : B > A ? 1 : 0; });
+
+FLOAT UStaticMesh::GetStreamingTextureFactor(INT RequestedUVIndex)
+{
+	const INT StreamingUVCount = 4;
+	const DOUBLE MinUVLengthProduct = 1.0e-16;
+	check(RequestedUVIndex >= 0 && RequestedUVIndex < StreamingUVCount);
+	CachedStreamingTextureFactors.Empty(StreamingUVCount);
+	CachedStreamingTextureFactors.AddZeroed(StreamingUVCount);
+
+	FStaticMeshTriangleBulkData& Source = LODModels(0).RawTriangles;
+	const INT TriangleCount = Source.GetElementCount();
+	const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)Source.Lock(LOCK_READ_ONLY);
+	if (TriangleCount > 0)
+	{
+		TArray<FLOAT> Ratios[StreamingUVCount];
+		for (INT UVIndex = 0; UVIndex < StreamingUVCount; ++UVIndex)
+		{
+			Ratios[UVIndex].Reserve(TriangleCount);
+		}
+
+		for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+		{
+			const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+			if (Triangle.MaterialIndex == ElementToIgnoreForTexFactor)
+			{
+				continue;
+			}
+
+			const FLOAT Length1 = (Triangle.Vertices[0] - Triangle.Vertices[1]).Size();
+			const FLOAT Length2 = (Triangle.Vertices[0] - Triangle.Vertices[2]).Size();
+			for (INT UVIndex = 0; UVIndex < Min(Triangle.NumUVs, StreamingUVCount); ++UVIndex)
+			{
+				const FLOAT UVLength1 = (Triangle.UVs[0][UVIndex] - Triangle.UVs[1][UVIndex]).Size();
+				const FLOAT UVLength2 = (Triangle.UVs[0][UVIndex] - Triangle.UVs[2][UVIndex]).Size();
+				if (Abs(DOUBLE(UVLength1) * UVLength2) > MinUVLengthProduct)
+				{
+					Ratios[UVIndex].AddItem(Max(Length1 / UVLength1, Length2 / UVLength2));
+				}
+			}
+		}
+
+		for (INT UVIndex = 0; UVIndex < StreamingUVCount; ++UVIndex)
+		{
+			TArray<FLOAT>& UVRatios = Ratios[UVIndex];
+			if (UVRatios.Num() > 0)
+			{
+				Sort<USE_COMPARE_CONSTREF(FLOAT, RetailStaticMeshTexelRatio)>(UVRatios.GetData(), UVRatios.Num());
+				CachedStreamingTextureFactors(UVIndex) = UVRatios(UVRatios.Num() / 2);
+			}
+		}
+	}
+	Source.Unlock();
+	const FLOAT Ratio = CachedStreamingTextureFactors(RequestedUVIndex);
+	return Ratio == 0.0f ? CachedStreamingTextureFactors(0) : Ratio;
+}
+
+void UStaticMesh::StripShadowVolumeData()
+{
+	if (FStaticMeshRenderData::ShouldKeepShadowVolumeData())
+	{
+		return;
+	}
+
+	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
+	{
+		FStaticMeshRenderData& LOD = LODModels(LODIndex);
+		LOD.Edges.Empty();
+		LOD.ShadowTriangleDoubleSided.Empty();
+		LOD.VertexBuffer.RemoveLegacyShadowVolumeVertices(LOD.NumVertices);
+		LOD.ShadowExtrusionVertexBuffer.DiscardVertices();
+		LOD.PositionVertexBuffer.RemoveLegacyShadowVolumeVertices(LOD.NumVertices);
+	}
+}
+#endif
+
 void UStaticMesh::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeEditorData)
 {
+#if UE3_RETAIL_TD
+	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
+	{
+		FStaticMeshRenderData& LOD = LODModels(LODIndex);
+		LOD.RawTriangles.RemoveBulkData();
+		LOD.WireframeIndexBuffer.Indices.Empty();
+	}
+	StripShadowVolumeData();
+#else
 	Super::StripData(PlatformsToKeep, bStripLargeEditorData); 
 
 #if WITH_EDITORONLY_DATA
@@ -1230,6 +1305,7 @@ void UStaticMesh::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLarg
 		kDOPTree.Nodes.Empty();
 		kDOPTree.Triangles.Empty();
 	}
+#endif
 }
 
 /**
@@ -1326,6 +1402,7 @@ FString UStaticMesh::GetDesc()
 	return FString::Printf( TEXT("%d Tris, %d Verts"), LODModels(0).IndexBuffer.Indices.Num() / 3, LODModels(0).NumVertices );
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Returns detailed info to populate listview columns
  */
@@ -3919,4 +3996,6 @@ UBOOL AStaticMeshCollectionActor::ForceReturnComponent(UPrimitiveComponent* Test
 
 
 
+
+#endif
 
