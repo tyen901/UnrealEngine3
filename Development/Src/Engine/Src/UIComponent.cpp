@@ -13,6 +13,326 @@ static_assert(offsetof(UUIComp_Event, EventContainer) == 0x54);
 IMPLEMENT_CLASS(UUIComponent)
 IMPLEMENT_CLASS(UUIComp_Event)
 
+UBOOL UUIComp_Event::SelectDefaultEvents(TArray<INT>& EventIndices) const
+{
+	EventIndices.Empty();
+	if (!GIsGame)
+	{
+		for (INT Index = 0; Index < DefaultEvents.Num(); ++Index)
+		{
+			EventIndices.AddItem(Index);
+		}
+		return EventIndices.Num() != 0;
+	}
+
+	UUIScreenObject* Owner = GetOuterUUIScreenObject();
+	if (!Owner)
+	{
+		return FALSE;
+	}
+	for (INT Index = 0; Index < DefaultEvents.Num(); ++Index)
+	{
+		UUIEvent* Event = DefaultEvents(Index).EventTemplate;
+		if (Event)
+		{
+			UBOOL bAlwaysInstance = FALSE;
+			if (Event->HasLinkedOps(FALSE))
+			{
+				EventIndices.AddItem(Index);
+				continue;
+			}
+			Event->ProcessEvent(Event->FindFunctionChecked(ENGINE_ShouldAlwaysInstance), &bAlwaysInstance);
+			if (bAlwaysInstance)
+			{
+				EventIndices.AddItem(Index);
+			}
+		}
+	}
+	return EventIndices.Num() != 0 || Owner->IsA(UUIScene::StaticClass());
+}
+
+void UUIComp_Event::EnsureEventContainer()
+{
+	SetFlags(GetOuterUUIScreenObject()->GetMaskedFlags(RF_ArchetypeObject | RF_Transient) | RF_Transactional);
+	if (!EventContainer)
+	{
+		Modify(TRUE);
+		EventContainer = CreateGlobalSequence(NAME_None);
+	}
+}
+
+UUISequence* UUIComp_Event::CreateGlobalSequence(FName SequenceName)
+{
+	UUIScreenObject* Widget = GetOuterUUIScreenObject();
+	UUISequence* Template = Widget->IsInPrefabInstance()
+		? GetArchetype<UUIComp_Event>()->EventContainer : NULL;
+	UUISequence* Sequence = UUISequence::ConstructOwnedSequence(
+		UUISequence::StaticClass(), this, Widget, SequenceName, Template);
+	Sequence->ObjName = TEXT("Global_Sequence");
+	return Sequence;
+}
+
+void UUIComp_Event::AttachEventContainer()
+{
+	UUISequence* ParentSequence = NULL;
+	for (UUIScreenObject* Parent = GetOuterUUIScreenObject()->GetParent(); Parent; Parent = Parent->GetParent())
+	{
+		if (Parent->EventProvider && Parent->EventProvider->EventContainer)
+		{
+			ParentSequence = Parent->EventProvider->EventContainer;
+			break;
+		}
+	}
+	USequence* PreviousParent = EventContainer->ParentSequence;
+	if (PreviousParent != ParentSequence)
+	{
+		if (PreviousParent)
+		{
+			PreviousParent->RemoveObject(EventContainer);
+			PreviousParent->NestedSequences.RemoveSingleItem(EventContainer);
+		}
+		EventContainer->ParentSequence = ParentSequence;
+		if (ParentSequence && ParentSequence->AddSequenceObject(EventContainer, FALSE))
+		{
+			ParentSequence->AddNestedSequence(EventContainer);
+		}
+	}
+}
+
+void UUIComp_Event::CreateInputProcessor()
+{
+	if (!InputProcessor)
+	{
+		const EObjectFlags InputFlags = EventContainer->GetMaskedFlags(RF_ArchetypeObject | RF_Public)
+			| RF_Transient;
+		InputProcessor = ConstructObject<UUIEvent_ProcessInput>(UUIEvent_ProcessInput::StaticClass(),
+			EventContainer, NAME_None, InputFlags);
+	}
+}
+
+namespace
+{
+template<class T>
+T* InstanceUISequenceObject(UObject& Outer, T& Template, const UObject& FlagOwner)
+{
+	const EObjectFlags Flags = FlagOwner.GetMaskedFlags(RF_ArchetypeObject | RF_Public | RF_Transient)
+		| RF_Transactional;
+	T* Object = ConstructObject<T>(Template.GetClass(), &Outer, Template.GetFName(), Flags,
+		&Template, INVALID_OBJECT);
+	Object->OnCreated();
+	return Object;
+}
+
+UBOOL RequiresUISequenceInstance(const UObject* Object, const UObject& Outer)
+{
+	return Object && (Object->IsTemplate(RF_ClassDefaultObject)
+		|| (!Outer.IsTemplate(RF_ArchetypeObject) && Object->IsTemplate(RF_ArchetypeObject)));
+}
+
+void AddInstancedUISequenceObject(IUIEventContainer& Container, UUIScreenObject& Owner, USequenceObject* Object)
+{
+	if (!Container.AddSequenceObject(Object, FALSE))
+	{
+		return;
+	}
+
+	USequenceOp* Operation = CastChecked<USequenceOp>(Object);
+	if (UUIEvent* Event = Cast<UUIEvent>(Operation))
+	{
+		Event->EventOwner = &Owner;
+	}
+	UObject& Outer = *Container.GetUObjectInterfaceUIEventContainer();
+	for (INT OutputIndex = 0; OutputIndex < Operation->OutputLinks.Num(); ++OutputIndex)
+	{
+		TArrayNoInit<FSeqOpOutputInputLink>& Links = Operation->OutputLinks(OutputIndex).Links;
+		for (INT LinkIndex = 0; LinkIndex < Links.Num(); ++LinkIndex)
+		{
+			USequenceOp*& LinkedOp = Links(LinkIndex).LinkedOp;
+			if (RequiresUISequenceInstance(LinkedOp, Outer))
+			{
+				LinkedOp = InstanceUISequenceObject(Outer, *LinkedOp, Outer);
+				AddInstancedUISequenceObject(Container, Owner, LinkedOp);
+			}
+		}
+	}
+	for (INT LinkIndex = 0; LinkIndex < Operation->VariableLinks.Num(); ++LinkIndex)
+	{
+		TArrayNoInit<USequenceVariable*>& Variables = Operation->VariableLinks(LinkIndex).LinkedVariables;
+		for (INT Index = 0; Index < Variables.Num(); ++Index)
+		{
+			USequenceVariable*& Variable = Variables(Index);
+			if (RequiresUISequenceInstance(Variable, Outer))
+			{
+				Variable = InstanceUISequenceObject(Outer, *Variable, Outer);
+			}
+		}
+	}
+	for (INT LinkIndex = 0; LinkIndex < Operation->EventLinks.Num(); ++LinkIndex)
+	{
+		TArrayNoInit<USequenceEvent*>& Events = Operation->EventLinks(LinkIndex).LinkedEvents;
+		for (INT Index = 0; Index < Events.Num(); ++Index)
+		{
+			USequenceEvent*& Event = Events(Index);
+			if (RequiresUISequenceInstance(Event, Outer))
+			{
+				Event = InstanceUISequenceObject(Outer, *Event, Outer);
+				AddInstancedUISequenceObject(Container, Owner, Event);
+			}
+		}
+	}
+}
+
+bool UsesEventTemplate(const UUIEvent& Event, const UUIEvent& Template)
+{
+	for (const UObject* Archetype = Event.GetArchetype(); Archetype; Archetype = Archetype->GetArchetype())
+	{
+		if (Archetype == &Template)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+}
+
+void UUIComp_Event::InstanceDefaultEvents(const TMap<UClass*, UUIState*>& DefaultStateInstances,
+	const TArray<INT>& EventIndices)
+{
+	TMap<UClass*, TArray<USequenceObject*>> ExistingStateEvents;
+	TArray<USequenceObject*> ExistingGlobalEvents;
+	EventContainer->FindSeqObjectsByClass(UUIEvent::StaticClass(), ExistingGlobalEvents, FALSE);
+	for (INT Index = 0; Index < DefaultEvents.Num(); ++Index)
+	{
+		UClass* StateClass = DefaultEvents(Index).EventState;
+		if (StateClass && !ExistingStateEvents.HasKey(StateClass))
+		{
+			UUIState* const* State = DefaultStateInstances.Find(StateClass);
+			if (State && (*State)->StateSequence)
+			{
+				(*State)->StateSequence->FindSeqObjectsByClass(UUIEvent::StaticClass(),
+					ExistingStateEvents.FindOrAdd(StateClass), FALSE);
+			}
+		}
+	}
+
+	UUIScreenObject& Owner = *GetOuterUUIScreenObject();
+	for (INT Index = 0; Index < DefaultEvents.Num(); ++Index)
+	{
+		const FDefaultEventSpecification& Specification = DefaultEvents(Index);
+		UUIEvent* Template = Specification.EventTemplate;
+		if (!Template)
+		{
+			continue;
+		}
+
+		IUIEventContainer* Container = EventContainer;
+		const TArray<USequenceObject*>* ExistingEvents = &ExistingGlobalEvents;
+		if (UClass* StateClass = Specification.EventState)
+		{
+			UUIState* const* State = DefaultStateInstances.Find(StateClass);
+			ExistingEvents = ExistingStateEvents.Find(StateClass);
+			if (!State || !ExistingEvents)
+			{
+				continue;
+			}
+			Container = *State;
+		}
+
+		TArray<USequenceObject*> MatchingEvents;
+		for (INT EventIndex = 0; EventIndex < ExistingEvents->Num(); ++EventIndex)
+		{
+			USequenceObject* Event = (*ExistingEvents)(EventIndex);
+			if (Event && Event->GetClass() == Template->GetClass())
+			{
+				MatchingEvents.AddItem(Event);
+			}
+		}
+		if (Template->IsA(UUIEvent_ProcessInput::StaticClass()))
+		{
+			Container->RemoveSequenceObjects(MatchingEvents);
+		}
+		else if (MatchingEvents.Num() != 0)
+		{
+			for (INT EventIndex = 0; EventIndex < MatchingEvents.Num(); ++EventIndex)
+			{
+				UUIEvent* Event = CastChecked<UUIEvent>(MatchingEvents(EventIndex));
+				if (!UsesEventTemplate(*Event, *Template))
+				{
+					Event->SetArchetype(Template, TRUE, NULL);
+				}
+				AddInstancedUISequenceObject(*Container, Owner, Event);
+			}
+		}
+		else if (EventIndices.ContainsItem(Index))
+		{
+			UUIEvent* Event = InstanceUISequenceObject(
+				*Container->GetUObjectInterfaceUIEventContainer(), *Template, *this);
+			AddInstancedUISequenceObject(*Container, Owner, Event);
+		}
+	}
+}
+
+void UUIComp_Event::InitializeEventProvider(UBOOL bRuntime)
+{
+	TArray<INT> DefaultEventIndices;
+	if (SelectDefaultEvents(DefaultEventIndices) && !EventContainer)
+	{
+		EnsureEventContainer();
+	}
+
+	UUIScreenObject* Owner = GetOuterUUIScreenObject();
+	if (!Owner || !EventContainer)
+	{
+		return;
+	}
+
+	AttachEventContainer();
+	TMap<UClass*, UUIState*> DefaultStateInstances;
+	for (INT Index = 0; Index < Owner->InactiveStates.Num(); ++Index)
+	{
+		UUIState* State = Owner->InactiveStates(Index);
+		if (State && State->GetArchetype() == State->GetClass()->GetDefaultObject()
+			&& Owner->DefaultStates.ContainsItem(State->GetClass()))
+		{
+			DefaultStateInstances.Set(State->GetClass(), State);
+		}
+	}
+
+	for (INT Index = 0; Index < Owner->InactiveStates.Num(); ++Index)
+	{
+		UUIState* State = Owner->InactiveStates(Index);
+		if (!State || State->StateSequence)
+		{
+			continue;
+		}
+
+		UBOOL bNeedsSequence = !GIsGame || !DefaultStateInstances.HasKey(State->GetClass());
+		for (INT EventIndex = 0; !bNeedsSequence && EventIndex < DefaultEventIndices.Num(); ++EventIndex)
+		{
+			bNeedsSequence = DefaultEvents(DefaultEventIndices(EventIndex)).EventState == State->GetClass();
+		}
+		if (bNeedsSequence)
+		{
+			State->InitializeStateSequence();
+		}
+	}
+	InstanceDefaultEvents(DefaultStateInstances, DefaultEventIndices);
+
+	if (bRuntime)
+	{
+		CreateInputProcessor();
+		EventContainer->InitializeSequence();
+		for (INT Index = 0; Index < Owner->InactiveStates.Num(); ++Index)
+		{
+			UUIState* State = Owner->InactiveStates(Index);
+			if (State && State->StateSequence)
+			{
+				State->StateSequence->InitializeSequence();
+			}
+		}
+	}
+}
+
 UBOOL UUIComp_Event::RegisterSequence(UUIStateSequence* Sequence)
 {
 	return Sequence ? EventContainer->AddNestedSequence(Sequence) : GIsGame;

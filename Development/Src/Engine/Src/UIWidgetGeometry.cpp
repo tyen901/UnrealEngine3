@@ -180,6 +180,69 @@ FLOAT GetAuthoredAnchorPosition(UUIObject& Widget, EUIWidgetFace Axis)
 }
 }
 
+static_assert(sizeof(FUIScreenValue_Extent) == 8);
+static_assert(offsetof(FUIScreenValue_Extent, ScaleType) == 4);
+static_assert(offsetof(FUIScreenValue_Extent, Orientation) == 5);
+
+void FUIScreenValue_Bounds::SetValue(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType NewScale)
+{
+	Value[Face] = NewValue;
+	if (NewScale != EVALPOS_None)
+	{
+		ScaleType[Face] = NewScale;
+	}
+}
+
+FLOAT UUIScreenObject::GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding)
+{
+	const UBOOL bHorizontal = Orientation == UIORIENT_Horizontal;
+	FUIScreenValue_Extent Extent = { GetPixelExtent(*this, bHorizontal, bIgnoreDockPadding),
+		UIEXTENTEVAL_Pixels, Orientation };
+	switch (OutputType)
+	{
+	case EVALPOS_PercentageViewport:
+		return Extent.GetValue(this, UIEXTENTEVAL_PercentViewport);
+	case EVALPOS_PercentageOwner:
+		return Extent.GetValue(this, UIEXTENTEVAL_PercentOwner);
+	case EVALPOS_PercentageScene:
+		return Extent.GetValue(this, UIEXTENTEVAL_PercentScene);
+	default:
+		return Extent.Value;
+	}
+}
+
+FLOAT FUIScreenValue_Extent::GetScale(UUIScreenObject* Owner, EUIExtentEvalType Type) const
+{
+	if (Type == UIEXTENTEVAL_PercentViewport)
+	{
+		return GetAxis(GetCachedSceneSize(Owner->GetScene()), Orientation == UIORIENT_Horizontal);
+	}
+
+	UUIScreenObject* Basis = Type == UIEXTENTEVAL_PercentSelf ? Owner : Owner->GetParent();
+	if (Basis == NULL || Type == UIEXTENTEVAL_PercentScene)
+	{
+		Basis = Owner->GetScene();
+	}
+	return Basis->GetBounds(Orientation, EVALPOS_PixelViewport, FALSE);
+}
+
+FLOAT FUIScreenValue_Extent::GetValue(UUIScreenObject* Owner, EUIExtentEvalType OutputType) const
+{
+	FLOAT Result = Value;
+	if (Owner && ScaleType != OutputType && Result != 0.f)
+	{
+		if (ScaleType != UIEXTENTEVAL_Pixels)
+		{
+			Result *= GetScale(Owner, ScaleType);
+		}
+		if (OutputType != UIEXTENTEVAL_Pixels)
+		{
+			Result /= GetScale(Owner, OutputType);
+		}
+	}
+	return Result;
+}
+
 void UUIObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale)
 {
 	const EPositionEvalType DestinationScale = Position.ScaleType[Face];

@@ -1,4 +1,7 @@
 #include "EnginePrivate.h"
+#include "UIObject.h"
+#include "UIEvent.h"
+#include "UIComponent.h"
 #include "UISequence.h"
 #include "UIState.h"
 #include "UnCoreNative.h"
@@ -28,11 +31,223 @@ IMPLEMENT_CLASS(UUIState_Disabled)
 IMPLEMENT_CLASS(UUIState_Enabled)
 IMPLEMENT_CLASS(UUIState_Focused)
 
-UBOOL UUIState::IsActiveForPlayer(INT PlayerIndex) const
+namespace
+{
+BYTE StatePlayerBit(INT PlayerIndex)
 {
 	const DWORD Shift = static_cast<DWORD>(PlayerIndex) % (sizeof(DWORD) * CHAR_BIT);
-	return (PlayerIndexMask & (DWORD(1) << Shift)) != 0;
+	return static_cast<BYTE>(DWORD(1) << Shift);
 }
+
+UBOOL DispatchStatePermission(UUIState& State, FName Event, UUIScreenObject* Target, INT PlayerIndex)
+{
+	struct
+	{
+		UUIScreenObject* Target;
+		INT PlayerIndex;
+		UBOOL ReturnValue;
+	} Parms = { Target, PlayerIndex, FALSE };
+	State.ProcessEvent(State.FindFunctionChecked(Event), &Parms);
+	return Parms.ReturnValue;
+}
+
+UBOOL IsStateAllowed(UUIState& State, UUIScreenObject* Target, UUIState* NewState, INT PlayerIndex)
+{
+	struct
+	{
+		UUIScreenObject* Target;
+		UUIState* NewState;
+		INT PlayerIndex;
+		UBOOL ReturnValue;
+	} Parms = { Target, NewState, PlayerIndex, FALSE };
+	State.ProcessEvent(State.FindFunctionChecked(ENGINE_IsStateAllowed), &Parms);
+	return Parms.ReturnValue;
+}
+
+void DispatchStateEvent(UUIState& State, FName Event, UUIScreenObject* Target, INT PlayerIndex, UBOOL bStackChanged)
+{
+	struct
+	{
+		UUIScreenObject* Target;
+		INT PlayerIndex;
+		UBOOL bStackChanged;
+	} Parms = { Target, PlayerIndex, bStackChanged };
+	State.ProcessEvent(State.FindFunctionChecked(Event), &Parms);
+}
+}
+
+UBOOL UUIState::IsActiveForPlayer(INT PlayerIndex) const
+{
+	return (PlayerIndexMask & StatePlayerBit(PlayerIndex)) != 0;
+}
+
+void UUIState::InitializeStateSequence()
+{
+	if (!StateSequence)
+	{
+		CreateStateSequence(NAME_None);
+	}
+}
+
+void UUIState::CreateStateSequence(FName SequenceName)
+{
+	UUIScreenObject* Widget = GetTypedOuter<UUIScreenObject>();
+	if (Widget->EventProvider)
+	{
+		Modify(FALSE);
+		UUIStateSequence* Template = Widget->IsInPrefabInstance()
+			? GetArchetype<UUIState>()->StateSequence : NULL;
+		StateSequence = CastChecked<UUIStateSequence>(UUISequence::ConstructOwnedSequence(
+			UUIStateSequence::StaticClass(), this, Widget, SequenceName, Template));
+		StateSequence->ObjName = GetName() + TEXT("_Sequence");
+	}
+}
+
+void UUIState::RestoreStackPriority()
+{
+	const UUIState* Template = GetArchetype<UUIState>();
+	StackPriority = (Template ? Template : GetClass()->GetDefaultObject<UUIState>())->StackPriority;
+}
+
+UBOOL UUIState::Activate(UUIScreenObject* Target, INT PlayerIndex)
+{
+	const INT StackIndex = Target->StateStack.FindItemIndex(this);
+	if (StackIndex != INDEX_NONE && IsActiveForPlayer(PlayerIndex))
+	{
+		RestoreStackPriority();
+		ReorderStateStack(PlayerIndex, FALSE);
+		return TRUE;
+	}
+
+	for (INT Index = 0; Index < Target->StateStack.Num(); ++Index)
+	{
+		if (!IsStateAllowed(*Target->StateStack(Index), Target, this, PlayerIndex))
+		{
+			return FALSE;
+		}
+	}
+	if (!DispatchStatePermission(*this, ENGINE_ActivateState, Target, PlayerIndex))
+	{
+		return FALSE;
+	}
+
+	const UBOOL bPushedState = PlayerIndexMask == 0 || StackIndex == INDEX_NONE;
+	PlayerIndexMask |= StatePlayerBit(PlayerIndex);
+	UUIState* PreviousState = Target->GetCurrentState(INDEX_NONE);
+	OnActivateState(Target, PlayerIndex, bPushedState);
+	Target->NotifyStateChange(PlayerIndex, this, PreviousState);
+	DispatchStateEvent(*this, ENGINE_OnActivate, Target, PlayerIndex, bPushedState);
+	return TRUE;
+}
+
+UBOOL UUIState::Deactivate(UUIScreenObject* Target, INT PlayerIndex)
+{
+	if (!Target->StateStack.ContainsItem(this) ||
+		!DispatchStatePermission(*this, ENGINE_DeactivateState, Target, PlayerIndex))
+	{
+		return FALSE;
+	}
+
+	PlayerIndexMask &= ~StatePlayerBit(PlayerIndex);
+	UUIState* PreviousState = Target->GetCurrentState(INDEX_NONE);
+	const UBOOL bPoppedState = PlayerIndexMask == 0;
+	RestoreStackPriority();
+	ReorderStateStack(PlayerIndex, FALSE);
+	OnDeactivateState(Target, PlayerIndex, bPoppedState);
+	UUIState* NewState = Target->GetCurrentState(INDEX_NONE);
+	if (NewState != PreviousState)
+	{
+		Target->NotifyStateChange(PlayerIndex, NewState, PreviousState);
+	}
+	DispatchStateEvent(*this, ENGINE_OnDeactivate, Target, PlayerIndex, bPoppedState);
+	return TRUE;
+}
+
+void UUIState::EnterState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState)
+{
+	if (bPushedState)
+	{
+		INT Index = 0;
+		while (Index < Target->StateStack.Num() && Target->StateStack(Index)->StackPriority <= StackPriority)
+		{
+			++Index;
+		}
+		Target->StateStack.InsertItem(this, Index);
+	}
+	Target->ActivateEventByClass(PlayerIndex, UUIEvent_OnEnterState::StaticClass(), this, FALSE, NULL, NULL);
+	if (GIsGame && Target->EventProvider && bPushedState)
+	{
+		Target->EventProvider->RegisterSequence(StateSequence);
+	}
+}
+
+void UUIState::OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState)
+{
+	EnterState(Target, PlayerIndex, bPushedState);
+	if (GIsGame && Target->EventProvider)
+	{
+		Target->EventProvider->RegisterInputEvents(this, PlayerIndex);
+	}
+}
+
+void UUIState::OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState)
+{
+	Target->ActivateEventByClass(PlayerIndex, UUIEvent_OnLeaveState::StaticClass(), this, FALSE, NULL, NULL);
+	if (bPoppedState)
+	{
+		Target->StateStack.RemoveItem(this);
+	}
+	if (GIsGame && Target->EventProvider)
+	{
+		if (bPoppedState)
+		{
+			Target->EventProvider->UnregisterSequence(StateSequence);
+		}
+		Target->EventProvider->UnregisterInputEvents(this, PlayerIndex);
+	}
+}
+
+void UUIState::ReorderStateStack(INT PlayerIndex, UBOOL bNotify)
+{
+	UUIScreenObject* Target = GetTypedOuter<UUIScreenObject>();
+	if (!Target)
+	{
+		return;
+	}
+
+	INT Index = Target->StateStack.FindItemIndex(this);
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+
+	UUIState* PreviousState = Target->StateStack.Last();
+	for (INT Next = Index + 1; Next < Target->StateStack.Num(); ++Next)
+	{
+		if (Target->StateStack(Next)->StackPriority < StackPriority)
+		{
+			Target->StateStack.SwapItems(Index, Next);
+			Index = Next;
+		}
+	}
+	for (INT Previous = Index - 1; Previous >= 0; --Previous)
+	{
+		if (Target->StateStack(Previous)->StackPriority > StackPriority)
+		{
+			Target->StateStack.SwapItems(Index, Previous);
+			Index = Previous;
+		}
+	}
+	if (bNotify && PreviousState && PreviousState != Target->StateStack.Last())
+	{
+		Target->NotifyStateChange(PlayerIndex, this, PreviousState);
+		if (UUIObject* Widget = Cast<UUIObject>(Target))
+		{
+			Widget->ResolveStyles(FALSE, NAME_None, NULL);
+		}
+	}
+}
+
 
 void UUIState::GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass)
 {

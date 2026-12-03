@@ -81,6 +81,7 @@ public:
 	FScriptDelegate __ShouldModulateBackgroundAlpha__Delegate;
 
 	void PreInitialize() override;
+	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
 	enum ESceneRenderMode
 	{

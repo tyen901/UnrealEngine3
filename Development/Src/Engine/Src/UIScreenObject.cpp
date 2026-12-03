@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIScreenObject.h"
+#include "EngineUIPrivateClasses.h"
 #include "UIComponent.h"
 #include "UIEvent.h"
 #include "UIObject.h"
@@ -49,6 +50,228 @@ void ResizePlayerTracking(TArrayNoInit<T>& Tracking, INT PlayerCount)
 void UUIScreenObject::PreInitialize()
 {
 	InitializePlayerTracking();
+}
+
+void UUIScreenObject::Initialize(UUIScene* InOwnerScene, UUIObject*)
+{
+	if (!HasAnyFlags(RF_Transient))
+	{
+		SetFlags(RF_Transactional);
+	}
+
+	if (EventProvider)
+	{
+		if (EventProvider->GetOuter() != this)
+		{
+			UUIComp_Event* OwnedProvider = NULL;
+			for (TObjectIterator<UUIComp_Event> It; It; ++It)
+			{
+				if (It->GetOuter() == this)
+				{
+					OwnedProvider = *It;
+					break;
+				}
+			}
+
+			if (!OwnedProvider)
+			{
+				UUIScreenObject* Archetype = CastChecked<UUIScreenObject>(GetArchetype());
+				if (UUIComp_Event* Template = Archetype->EventProvider)
+				{
+					const EObjectFlags ProviderFlags = GetMaskedFlags(RF_ArchetypeObject | RF_Public | RF_Transactional);
+					OwnedProvider = ConstructObject<UUIComp_Event>(Template->GetClass(), this, NAME_None,
+						ProviderFlags, Template, this);
+					OwnedProvider->TemplateName = Template->TemplateName;
+				}
+			}
+			EventProvider = OwnedProvider;
+			MarkPackageDirty(TRUE);
+		}
+		EventProvider->InitializeEventProvider(GIsGame);
+	}
+
+	ProcessEvent(FindFunctionChecked(ENGINE_Initialized), NULL);
+	UUIScene* Scene = InOwnerScene ? InOwnerScene : CastChecked<UUIScene>(this);
+	if (Scene->SceneClient)
+	{
+		static UClass* InitializedEventClass = LoadClass<UUIEvent>(NULL, TEXT("Engine.UIEvent_Initialized"),
+			NULL, LOAD_None, NULL);
+		const INT PlayerCount = Max(GetSupportedPlayerCount(), 1);
+		for (INT PlayerIndex = 0; PlayerIndex < PlayerCount; ++PlayerIndex)
+		{
+			ActivateInitialState(PlayerIndex);
+			ActivateEventByClass(PlayerIndex, InitializedEventClass, this, TRUE, NULL, NULL);
+		}
+	}
+}
+
+void UUIScreenObject::Created(UUIScreenObject* CreatorContainer)
+{
+	if (CreatorContainer && (CreatorContainer->HasAnyFlags(RF_ArchetypeObject)
+		|| CreatorContainer->IsAPrefabArchetype() || CreatorContainer->IsA(UUIPrefab::StaticClass())))
+	{
+		Modify(FALSE);
+		SetFlags(CreatorContainer->GetMaskedFlags(RF_ArchetypeObject | RF_Public) | RF_Transactional);
+	}
+
+	if (EventProvider)
+	{
+		EventProvider->EnsureEventContainer();
+	}
+
+	TArray<UUIObject*> Widgets;
+	TArchiveObjectReferenceCollector<UUIObject> Collector(&Widgets, this);
+	Serialize(Collector);
+	for (INT Index = 0; Index < Widgets.Num(); ++Index)
+	{
+		Widgets(Index)->Created(this);
+	}
+}
+
+UUIObject* UUIScreenObject::CreateWidget(UUIScreenObject* WidgetOwner, UClass* WidgetClass,
+	UObject* WidgetArchetype, FName WidgetName)
+{
+	if (!WidgetArchetype)
+	{
+		WidgetArchetype = WidgetClass->GetDefaultObject();
+	}
+	FObjectDuplicationParameters Duplicate(WidgetArchetype, WidgetOwner);
+	Duplicate.DestClass = WidgetClass;
+	Duplicate.DestName = WidgetName;
+	Duplicate.FlagMask = WidgetOwner->GetMaskedFlags(RF_ArchetypeObject | RF_Public);
+	if (!WidgetOwner->HasAnyFlags(RF_ArchetypeObject) && WidgetOwner->IsA(UUIScene::StaticClass()))
+	{
+		Duplicate.FlagMask &= ~RF_Public;
+	}
+	Duplicate.ApplyFlags = RF_Transactional;
+	Duplicate.bMigrateArchetypes = TRUE;
+	if (UUIComp_Event* Provider = CastChecked<UUIScreenObject>(WidgetArchetype)->EventProvider)
+	{
+		for (INT Index = 0; Index < Provider->DefaultEvents.Num(); ++Index)
+		{
+			if (UUIEvent* Template = Provider->DefaultEvents(Index).EventTemplate)
+			{
+				Duplicate.DuplicationSeed.Set(Template, Template);
+			}
+		}
+	}
+
+	UUIObject* Widget = CastChecked<UUIObject>(StaticDuplicateObjectEx(Duplicate));
+	Widget->Modify(FALSE);
+	Widget->Created(WidgetOwner);
+	return Widget;
+}
+
+void UUIScreenObject::execCreateWidget(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, WidgetOwner);
+	P_GET_OBJECT(UClass, WidgetClass);
+	P_GET_OBJECT_OPTX(UObject, WidgetArchetype, NULL);
+	P_GET_NAME_OPTX(WidgetName, NAME_None);
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = CreateWidget(WidgetOwner, WidgetClass, WidgetArchetype, WidgetName);
+}
+
+INT UUIScreenObject::InsertChild(UUIObject* NewChild, INT InsertIndex, UBOOL bRenameExisting)
+{
+	if (!NewChild || NewChild->GetParent())
+	{
+		return INDEX_NONE;
+	}
+	if (InsertIndex == INDEX_NONE)
+	{
+		InsertIndex = Children.Num();
+	}
+	UUIObject* ExistingChild = FindChild(NewChild->WidgetTag, FALSE);
+	if (ExistingChild && (ExistingChild == NewChild || !bRenameExisting))
+	{
+		return INDEX_NONE;
+	}
+
+	Children.InsertItem(NewChild, InsertIndex);
+	if (ExistingChild && bRenameExisting == TRUE)
+	{
+		ExistingChild->Modify(FALSE);
+		const EObjectFlags PublicFlag = ExistingChild->GetMaskedFlags(RF_Public);
+		ExistingChild->ClearFlags(RF_Public);
+		ExistingChild->Rename(NULL, this, REN_ForceNoResetLoaders);
+		ExistingChild->SetFlags(PublicFlag);
+	}
+	if (NewChild->GetOuter() != this && NewChild->AllowsWidgetOuterChange())
+	{
+		NewChild->Modify(FALSE);
+		NewChild->Rename(*NewChild->GetName(), this, REN_ForceNoResetLoaders);
+	}
+
+	UUIScene* Scene = GetScene();
+	if (IsInitialized() && NewChild->GetScene() != Scene)
+	{
+		NewChild->PreInitialize();
+		NewChild->Initialize(Scene, Cast<UUIObject>(this));
+		NewChild->eventPostInitialize();
+	}
+	NotifyAddedChild(this, NewChild);
+	if (IsInitialized())
+	{
+		if (!HasAnyFlags(RF_ArchetypeObject))
+		{
+			IUIDataStoreSubscriber* Subscriber = static_cast<IUIDataStoreSubscriber*>(
+				NewChild->GetInterfaceAddress(UUIDataStoreSubscriber::StaticClass()));
+			if (Subscriber)
+			{
+				Subscriber->RefreshSubscriberValue(INDEX_NONE);
+			}
+		}
+		if (Scene)
+		{
+			Scene->RequestSceneUpdate(TRUE, FALSE, TRUE, FALSE);
+			if (NewChild->bSupports3DPrimitives)
+			{
+				Scene->bUpdatePrimitiveUsage = FALSE;
+				Scene->bUsesPrimitives = TRUE;
+				Scene->RequestPrimitiveUpdate(TRUE, FALSE);
+			}
+		}
+	}
+	return InsertIndex;
+}
+
+void UUIScreenObject::execInsertChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, NewChild);
+	P_GET_INT_OPTX(InsertIndex, INDEX_NONE);
+	P_GET_UBOOL_OPTX(bRenameExisting, FALSE);
+	P_FINISH;
+	*static_cast<INT*>(Result) = InsertChild(NewChild, InsertIndex, bRenameExisting);
+}
+
+void UUIScreenObject::NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild)
+{
+	struct
+	{
+		UUIScreenObject* WidgetOwner;
+		UUIObject* NewChild;
+	} Parms = { WidgetOwner, NewChild };
+	ProcessEvent(FindFunctionChecked(ENGINE_AddedChild), &Parms);
+}
+
+void UUIScreenObject::ActivateInitialState(INT PlayerIndex)
+{
+	if (HasActiveStateOfClass(InitialState, PlayerIndex, NULL))
+	{
+		return;
+	}
+	UClass* EnabledState = UUIState_Enabled::StaticClass();
+	if (InitialState == EnabledState || InitialState == UUIState_Disabled::StaticClass()
+		|| ActivateStateByClass(EnabledState, PlayerIndex))
+	{
+		ActivateStateByClass(InitialState, PlayerIndex);
+	}
+}
+
+void UUIScreenObject::eventPostInitialize()
+{
+	ProcessEvent(FindFunctionChecked(ENGINE_PostInitialize), NULL);
 }
 
 INT UUIScreenObject::GetSupportedPlayerCount() const
@@ -313,6 +536,29 @@ void UUIScreenObject::NotifyResolutionChangedDelegate(const FVector2D& OldSize, 
 	}
 }
 
+UBOOL UUIScreenObject::IsAPrefabArchetype(UObject** OwnerPrefab) const
+{
+	UObject* Prefab = GetOuter();
+	if (IsPendingKill() && Prefab == GetTransientPackage())
+	{
+		Prefab = const_cast<UUIScreenObject*>(this)->GetParent();
+	}
+	while (Prefab && !Prefab->IsA(UUIPrefab::StaticClass()))
+	{
+		Prefab = Prefab->GetOuter();
+	}
+	if (Prefab && OwnerPrefab)
+	{
+		*OwnerPrefab = Prefab;
+	}
+	return Prefab != NULL;
+}
+
+UBOOL UUIScreenObject::IsInPrefabInstance() const
+{
+	return GetArchetype<UUIScreenObject>()->IsAPrefabArchetype();
+}
+
 UUIScreenObject* UUIScreenObject::GetParent()
 {
 	return NULL;
@@ -572,6 +818,51 @@ UUIState* UUIScreenObject::GetCurrentState(INT PlayerIndex) const
 		}
 	}
 	return NULL;
+}
+
+UBOOL UUIScreenObject::ActivateState(UUIState* State, INT PlayerIndex)
+{
+	return State && InactiveStates.ContainsItem(State) && State->Activate(this, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::DeactivateState(UUIState* State, INT PlayerIndex)
+{
+	return State && InactiveStates.ContainsItem(State) && State->Deactivate(this, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::ActivateStateByClass(UClass* StateClass, INT PlayerIndex, UUIState** OutState)
+{
+	if (StateClass)
+	{
+		for (INT Index = 0; Index < InactiveStates.Num(); ++Index)
+		{
+			UUIState* State = InactiveStates(Index);
+			if (State->IsA(StateClass) && ActivateState(State, PlayerIndex))
+			{
+				if (OutState)
+				{
+					*OutState = State;
+				}
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+void UUIScreenObject::NotifyStateChange(INT PlayerIndex, UUIState* NewState, UUIState* PreviousState)
+{
+	if (__NotifyActiveStateChanged__Delegate.IsCallable(this))
+	{
+		struct
+		{
+			UUIScreenObject* Sender;
+			INT PlayerIndex;
+			UUIState* NewlyActiveState;
+			UUIState* PreviouslyActiveState;
+		} Parms = { this, PlayerIndex, NewState, PreviousState };
+		ProcessDelegate(ENGINE_NotifyActiveStateChanged, &__NotifyActiveStateChanged__Delegate, &Parms);
+	}
 }
 
 UBOOL UUIScreenObject::HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const

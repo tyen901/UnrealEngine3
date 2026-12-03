@@ -1586,6 +1586,10 @@ public:
 #endif
     //## END PROPS UISceneClient
 
+#if UE3_RETAIL_TD
+    virtual void RequestPrimitiveReinitialization(class UUIScene* Scene)
+        PURE_VIRTUAL(UUISceneClient::RequestPrimitiveReinitialization, );
+#endif
     FMatrix GetCanvasToScreen() const;
 #if UE3_RETAIL_TD
     virtual UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;

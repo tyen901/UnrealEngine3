@@ -2040,6 +2040,7 @@ public:
 	virtual UBOOL IsUIActive( DWORD Flags=SCENEFILTER_Any ) const;
 #if UE3_RETAIL_TD
 	UUIScene* FindSceneByTag(FName SceneTag, ULocalPlayer* PlayerOwner = NULL) const;
+	void RequestPrimitiveReinitialization(UUIScene* Scene) override;
 #endif
 
 protected:

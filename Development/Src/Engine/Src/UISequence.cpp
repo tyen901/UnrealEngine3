@@ -1,4 +1,5 @@
 #include "EnginePrivate.h"
+#include "UIObject.h"
 #include "UIEvent.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
@@ -10,6 +11,33 @@ static_assert(offsetof(UUISequence, NestedSequences) == 0xe0);
 
 IMPLEMENT_CLASS(UUISequence)
 IMPLEMENT_CLASS(UUIStateSequence)
+
+UUISequence* UUISequence::ConstructOwnedSequence(UClass* SequenceClass, UObject* Outer,
+	UUIScreenObject* Widget, FName SequenceName, UUISequence* PrefabSequence)
+{
+	EObjectFlags Flags = Outer->GetMaskedFlags(RF_ArchetypeObject | RF_Transient) | RF_Transactional;
+	if (!Widget->IsInPrefabInstance()
+		&& (Widget->HasAnyFlags(RF_ArchetypeObject) || Widget->IsAPrefabArchetype()
+			|| Widget->IsA(UUIPrefab::StaticClass())))
+	{
+		Flags |= RF_Public;
+	}
+
+	if (GIsGame)
+	{
+		return ConstructObject<UUISequence>(SequenceClass, Outer, SequenceName, Flags, PrefabSequence);
+	}
+
+	UUISequence* Sequence = ConstructObject<UUISequence>(SequenceClass, GetTransientPackage(),
+		NAME_None, Flags, PrefabSequence);
+	Sequence->Modify(FALSE);
+	const EObjectFlags SavedPublic = Sequence->GetMaskedFlags(RF_Public);
+	Sequence->ClearFlags(RF_Public);
+	const FString NewName = SequenceName == NAME_None ? Sequence->GetName() : SequenceName.ToString();
+	Sequence->Rename(*NewName, Outer, REN_ForceNoResetLoaders);
+	Sequence->SetFlags(SavedPublic);
+	return Sequence;
+}
 
 UUIScreenObject* UUISequence::GetOwner()
 {
@@ -61,6 +89,13 @@ void UUISequence::FindUIEvents(UClass* EventClass, TArray<UUIEvent*>& OutEvents)
 void UUISequence::PostLoad()
 {
 	Super::PostLoad();
+	UIEvents.Empty();
+	FindUIEvents(UUIEvent::StaticClass(), UIEvents);
+}
+
+void UUISequence::InitializeSequence()
+{
+	Super::InitializeSequence();
 	UIEvents.Empty();
 	FindUIEvents(UUIEvent::StaticClass(), UIEvents);
 }

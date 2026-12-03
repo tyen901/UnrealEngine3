@@ -2,6 +2,7 @@
 
 #if UE3_RETAIL_TD
 #include "EngineUserInterfaceClasses.h"
+#include "UIScreenValueExtent.h"
 
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -48,6 +49,8 @@ struct FUIScreenValue_Bounds
 	EPositionEvalType ScaleType[UIFACE_MAX];
 	BYTE bInvalidated[UIFACE_MAX];
 	EUIAspectRatioConstraint AspectRatioMode;
+
+	void SetValue(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType NewScale);
 };
 
 struct FPlayerInteractionData
@@ -103,13 +106,24 @@ public:
 	FScriptDelegate __OnPreRenderCallBack__Delegate;
 
 	virtual void PreInitialize();
+	virtual void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner);
+	void eventPostInitialize();
+	virtual void Created(UUIScreenObject* CreatorContainer);
+	UUIObject* CreateWidget(UUIScreenObject* WidgetOwner, UClass* WidgetClass,
+		UObject* WidgetArchetype = NULL, FName WidgetName = NAME_None);
+	DECLARE_FUNCTION(execCreateWidget);
+	virtual INT InsertChild(UUIObject* NewChild, INT InsertIndex = INDEX_NONE, UBOOL bRenameExisting = FALSE);
+	DECLARE_FUNCTION(execInsertChild);
 	virtual void InitializeDefaultStates();
 	virtual void EnsureDefaultStates();
+	UBOOL IsAPrefabArchetype(UObject** OwnerPrefab = NULL) const override;
+	UBOOL IsInPrefabInstance() const override;
 	virtual void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
 	void NotifyResolutionChangedDelegate(const FVector2D& OldSize, const FVector2D& NewSize);
 	virtual void InvalidatePositionDependencies(EUIWidgetFace Face);
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
+	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
 
@@ -135,6 +149,10 @@ public:
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate,
 		TArray<UUIEvent*>* OutActivatedEvents);
 	UUIState* GetCurrentState(INT PlayerIndex) const;
+	virtual UBOOL ActivateState(UUIState* State, INT PlayerIndex);
+	virtual UBOOL DeactivateState(UUIState* State, INT PlayerIndex);
+	UBOOL ActivateStateByClass(UClass* StateClass, INT PlayerIndex, UUIState** OutState = NULL);
+	void NotifyStateChange(INT PlayerIndex, UUIState* NewState, UUIState* PreviousState);
 	UBOOL HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const;
 	UUIObject* GetFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
 	UUIObject* GetLastFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
@@ -163,12 +181,14 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
 protected:
+	virtual void NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild);
 	INT GetSupportedPlayerCount() const;
 	void NotifyChildrenResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
 	void InitializePlayerTracking();
 
 private:
 	UUIState* CreateState(UUIState* StateTemplate);
+	void ActivateInitialState(INT PlayerIndex);
 
 	void PropagateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate,

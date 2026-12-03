@@ -34,6 +34,8 @@ public:
 	UUIEvent_ProcessInput* InputProcessor;
 	TArrayNoInit<FName> DisabledEventAliases;
 
+	void InitializeEventProvider(UBOOL bRuntime);
+	void EnsureEventContainer();
 	virtual UBOOL RegisterSequence(UUIStateSequence* Sequence);
 	virtual UBOOL UnregisterSequence(UUIStateSequence* Sequence);
 	void RegisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);
@@ -42,5 +44,13 @@ public:
 	DECLARE_FUNCTION(execUnregisterInputEvents);
 
 	DECLARE_CLASS(UUIComp_Event, UUIComponent, 0, Engine)
+
+private:
+	UBOOL SelectDefaultEvents(TArray<INT>& EventIndices) const;
+	UUISequence* CreateGlobalSequence(FName SequenceName);
+	void AttachEventContainer();
+	void InstanceDefaultEvents(const TMap<UClass*, UUIState*>& DefaultStateInstances,
+		const TArray<INT>& EventIndices);
+	void CreateInputProcessor();
 };
 #endif

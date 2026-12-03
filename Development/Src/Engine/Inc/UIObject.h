@@ -12,6 +12,7 @@ class IUIStyleResolver;
 class UUIAnimationSeq;
 class UUIDataStore;
 class UUIStyle;
+class UUISkin;
 
 struct FUIStyleReference
 {
@@ -19,6 +20,9 @@ struct FUIStyleReference
 	UClass* RequiredStyleClass;
 	FGuid AssignedStyleID;
 	UUIStyle* ResolvedStyle;
+
+	UUIStyle* GetResolvedStyle(UUISkin* Skin, UBOOL& bChanged);
+	FName GetDefaultStyleTag(const UUISkin* Skin) const;
 };
 
 struct FUINavigationData
@@ -153,14 +157,43 @@ public:
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
 
+	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
+	void Created(UUIScreenObject* CreatorContainer) override;
+	virtual UBOOL AllowsWidgetOuterChange() const { return TRUE; }
 	UUIScreenObject* GetParent() override;
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
+	UBOOL ActivateState(UUIState* State, INT PlayerIndex) override;
+	UBOOL DeactivateState(UUIState* State, INT PlayerIndex) override;
+
+	UBOOL ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty);
+	virtual void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName,
+		INT StyleIndex, UBOOL bChanged);
 
 	DECLARE_ABSTRACT_CLASS(UUIObject, UUIScreenObject, 0, Engine)
 
+protected:
+	virtual void InitializeWidgetComponents();
+	virtual FString GetDefaultDataStoreBindingMarkup(const FString& BindingName) const;
+
 private:
+	void InitializeWidgetID();
 	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale);
 	void UpdateWidgetRenderTransform();
 };
+
+class UUIPrefab : public UUIObject
+{
+public:
+	INT PrefabVersion;
+	INT InternalPrefabVersion;
+	UTexture2D* PrefabPreview;
+	INT ModificationCounter;
+
+	void Modify(UBOOL bAlwaysMarkDirty = TRUE) override;
+	UBOOL AllowsWidgetOuterChange() const override { return FALSE; }
+
+	DECLARE_CLASS(UUIPrefab, UUIObject, 0, Engine)
+};
+
 #endif

@@ -21,6 +21,13 @@ public:
 	BYTE StackPriority;
 
 	UBOOL IsActiveForPlayer(INT PlayerIndex) const;
+	virtual void InitializeStateSequence();
+	virtual void CreateStateSequence(FName SequenceName);
+	virtual UBOOL Activate(UUIScreenObject* Target, INT PlayerIndex);
+	virtual UBOOL Deactivate(UUIScreenObject* Target, INT PlayerIndex);
+	virtual void OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState);
+	virtual void OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState);
+	virtual void ReorderStateStack(INT PlayerIndex, UBOOL bNotify);
 	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }
 	void GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass) override;
 	UBOOL AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse) override;
@@ -34,6 +41,10 @@ public:
 	DECLARE_FUNCTION(execRemoveSequenceObjects);
 
 	DECLARE_ABSTRACT_CLASS(UUIState, UUIRoot, 0, Engine)
+
+protected:
+	void EnterState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState);
+	void RestoreStackPriority();
 };
 
 class UUIState_Disabled : public UUIState

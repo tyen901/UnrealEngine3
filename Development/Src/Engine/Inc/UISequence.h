@@ -16,8 +16,12 @@ class UUISequence : public USequence, public IUIEventContainer
 public:
 	TArray<UUIEvent*> UIEvents;
 
+	static UUISequence* ConstructOwnedSequence(UClass* SequenceClass, UObject* Outer,
+		UUIScreenObject* Widget, FName SequenceName, UUISequence* PrefabSequence);
+
 	UUIScreenObject* GetOwner();
 	virtual void PostLoad() override;
+	void InitializeSequence() override;
 	virtual UBOOL AddNestedSequence(USequence* Sequence);
 	virtual UBOOL RemoveNestedSequence(USequence* Sequence);
 	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }

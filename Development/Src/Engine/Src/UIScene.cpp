@@ -22,6 +22,23 @@ void UUIScene::PreInitialize()
 	Super::PreInitialize();
 }
 
+void UUIScene::RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage)
+{
+	if (bInitializePrimitives && SceneClient)
+	{
+		SceneClient->RequestPrimitiveReinitialization(this);
+	}
+	if (bRecheckPrimitiveUsage)
+	{
+		bUpdatePrimitiveUsage = TRUE;
+	}
+}
+
+void UGameUISceneClient::RequestPrimitiveReinitialization(UUIScene*)
+{
+	GetOuterUUIInteraction()->bIsUIPrimitiveSceneInitialized = FALSE;
+}
+
 BYTE UUIScene::GetSceneInputMode()
 {
 	BYTE InputMode = INPUTMODE_None;
