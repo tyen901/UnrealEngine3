@@ -6464,8 +6464,10 @@ struct FEmitterBaseInfo
     class AActor* Base;
     FVector RelativeLocation;
     FRotator RelativeRotation;
+#if !UE3_RETAIL_TD
     BITFIELD bInheritBaseScale:1;
     SCRIPT_ALIGN;
+#endif
 
     /** Constructors */
     FEmitterBaseInfo() {}
@@ -6494,13 +6496,18 @@ public:
     TArrayNoInit<class UMaterialInstanceConstant*> FreeMatInstConsts;
     //## END PROPS EmitterPool
 
+#if !UE3_RETAIL_TD
     virtual void OnParticleSystemFinished(class UParticleSystemComponent* PSC);
+#endif
     void ClearPoolComponents(UBOOL bClearActive=FALSE);
     void ReturnToPool(class UParticleSystemComponent* PSC);
     void FreeStaticMeshComponents(class UParticleSystemComponent* PSC);
     class UStaticMeshComponent* GetFreeStaticMeshComponent(UBOOL bCreateNewObject=TRUE);
     void FreeMaterialInstanceConstants(class UStaticMeshComponent* SMC);
     class UMaterialInstanceConstant* GetFreeMatInstConsts(UBOOL bCreateNewObject=TRUE);
+#if UE3_RETAIL_TD
+    class UParticleSystemComponent* GetPooledComponent(class UParticleSystem* EmitterTemplate);
+#else
     class UParticleSystemComponent* GetPooledComponent(class UParticleSystem* EmitterTemplate,UBOOL bAutoActivate);
     virtual class UParticleSystemComponent* SpawnEmitter(class UParticleSystem* EmitterTemplate,FVector SpawnLocation,FRotator SpawnRotation=FRotator(EC_EventParm),class AActor* AttachToActor=NULL,class AActor* InInstigator=NULL,INT MaxDLEPooledReuses=0,UBOOL bInheritScaleFromBase=FALSE);
     virtual class UParticleSystemComponent* SpawnEmitterMeshAttachment(class UParticleSystem* EmitterTemplate,class USkeletalMeshComponent* Mesh,FName AttachPointName,UBOOL bAttachToSocket=FALSE,FVector RelativeLoc=FVector(EC_EventParm),FRotator RelativeRot=FRotator(EC_EventParm));
@@ -6517,6 +6524,7 @@ public:
         P_FINISH;
         this->ClearPoolComponents(bClearActive);
     }
+#endif
     DECLARE_FUNCTION(execReturnToPool)
     {
         P_GET_OBJECT(UParticleSystemComponent,PSC);
@@ -6550,10 +6558,16 @@ public:
     DECLARE_FUNCTION(execGetPooledComponent)
     {
         P_GET_OBJECT(UParticleSystem,EmitterTemplate);
+#if UE3_RETAIL_TD
+        P_FINISH;
+        *(class UParticleSystemComponent**)Result=this->GetPooledComponent(EmitterTemplate);
+#else
         P_GET_UBOOL(bAutoActivate);
         P_FINISH;
         *(class UParticleSystemComponent**)Result=this->GetPooledComponent(EmitterTemplate,bAutoActivate);
+#endif
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSpawnEmitter)
     {
         P_GET_OBJECT(UParticleSystem,EmitterTemplate);
@@ -6584,6 +6598,7 @@ public:
         P_FINISH;
         *(class UParticleSystemComponent**)Result=this->SpawnEmitterCustomLifetime(EmitterTemplate,bSkipAutoActivate);
     }
+#endif
     DECLARE_CLASS(AEmitterPool,AActor,0|CLASS_Transient|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
@@ -21506,17 +21521,27 @@ AUTOGENERATE_FUNCTION(APhysicsVolume,-1,execGetGravityZ);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execRemoveFromNavigation);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execAddToNavigation);
 AUTOGENERATE_FUNCTION(AEmitter,-1,execSetTemplate);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitterCustomLifetime);
+#endif
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitterMeshAttachment);
+#endif
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitter);
+#endif
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetPooledComponent);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetFreeMatInstConsts);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execFreeMaterialInstanceConstants);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetFreeStaticMeshComponent);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execFreeStaticMeshComponents);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execReturnToPool);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execClearPoolComponents);
+#endif
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execOnParticleSystemFinished);
+#endif
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw2DLine);
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw3DLine);
 AUTOGENERATE_FUNCTION(AAutoTestManager,-1,execDoMemoryTracking);
@@ -22437,17 +22462,27 @@ FNativeFunctionLookup GEngineAEmitterNatives[] =
 
 FNativeFunctionLookup GEngineAEmitterPoolNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AEmitterPool, execSpawnEmitterCustomLifetime)
+#endif
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AEmitterPool, execSpawnEmitterMeshAttachment)
+#endif
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AEmitterPool, execSpawnEmitter)
+#endif
 	MAP_NATIVE(AEmitterPool, execGetPooledComponent)
 	MAP_NATIVE(AEmitterPool, execGetFreeMatInstConsts)
 	MAP_NATIVE(AEmitterPool, execFreeMaterialInstanceConstants)
 	MAP_NATIVE(AEmitterPool, execGetFreeStaticMeshComponent)
 	MAP_NATIVE(AEmitterPool, execFreeStaticMeshComponents)
 	MAP_NATIVE(AEmitterPool, execReturnToPool)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AEmitterPool, execClearPoolComponents)
+#endif
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AEmitterPool, execOnParticleSystemFinished)
+#endif
 	{NULL, NULL}
 };
 
