@@ -25,6 +25,17 @@ public:
 	{
 	}
 
+#if UE3_RETAIL_TD
+	struct FParameters
+	{
+		TMap<FName, FLinearColor> Vectors;
+		TMap<FName, FLOAT> Scalars;
+		TMap<FName, const UTexture*> Textures;
+	};
+
+	void GameThread_SetParameters(const FParameters& Parameters);
+#endif
+
 	// FMaterialRenderProxy interface.
 	virtual UBOOL GetVectorValue(const FName ParameterName, FLinearColor* OutValue, const FMaterialRenderContext& Context) const;
 	virtual UBOOL GetScalarValue(const FName ParameterName,FLOAT* OutValue, const FMaterialRenderContext& Context) const;
@@ -32,9 +43,15 @@ public:
 
 private:
 
+#if UE3_RETAIL_TD
+	TMap<FName, FLinearColor> VectorParameterArray;
+	TMap<FName, FLOAT> ScalarParameterArray;
+	TMap<FName, const UTexture*> TextureParameterArray;
+#else
 	TArray<TNamedParameter<FLinearColor> > VectorParameterArray;
 	TArray<TNamedParameter<FLOAT> > ScalarParameterArray;
 	TArray<TNamedParameter<const UTexture*> > TextureParameterArray;
+#endif
 };
 
 /** A mapping for UMaterialInstanceConstant's scalar parameters. */

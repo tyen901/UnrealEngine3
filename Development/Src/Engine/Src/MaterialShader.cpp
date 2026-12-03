@@ -113,8 +113,11 @@ UBOOL FStaticParameterSet::ShouldMarkDirty(const FStaticParameterSet* ReferenceS
 {
 	if (ReferenceSet->StaticSwitchParameters.Num() != StaticSwitchParameters.Num()
 		|| ReferenceSet->StaticComponentMaskParameters.Num() != StaticComponentMaskParameters.Num()
+#if !UE3_RETAIL_TD
 		|| ReferenceSet->NormalParameters.Num() != NormalParameters.Num()
-		|| ReferenceSet->TerrainLayerWeightParameters.Num() !=TerrainLayerWeightParameters.Num())
+		|| ReferenceSet->TerrainLayerWeightParameters.Num() !=TerrainLayerWeightParameters.Num()
+#endif
+		)
 	{
 		return TRUE;
 	}
@@ -160,6 +163,7 @@ UBOOL FStaticParameterSet::ShouldMarkDirty(const FStaticParameterSet* ReferenceS
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// normal parameters
 	for (INT RefParamIndex = 0;RefParamIndex < ReferenceSet->NormalParameters.Num();RefParamIndex++)
 	{
@@ -197,12 +201,17 @@ UBOOL FStaticParameterSet::ShouldMarkDirty(const FStaticParameterSet* ReferenceS
 			}
 		}
 	}
+#endif
 
 	return FALSE;
 }
 
 FString FStaticParameterSet::GetSummaryString() const
 {
+#if UE3_RETAIL_TD
+	return FString::Printf(TEXT("(Base Guid %s, %u switches, %u masks)"),
+		*BaseMaterialId.String(), StaticSwitchParameters.Num(), StaticComponentMaskParameters.Num());
+#else
 	return FString::Printf(TEXT("(Base Guid %s, %u switches, %u masks, %u normal params, %u terrain layer weight params)"),
 		*BaseMaterialId.String(),
 		StaticSwitchParameters.Num(),
@@ -210,6 +219,7 @@ FString FStaticParameterSet::GetSummaryString() const
 		NormalParameters.Num(),
 		TerrainLayerWeightParameters.Num()
 		);
+#endif
 }
 
 /** 
@@ -224,8 +234,11 @@ UBOOL FStaticParameterSet::operator==(const FStaticParameterSet &ReferenceSet) c
 	{
 		if (StaticSwitchParameters.Num() == ReferenceSet.StaticSwitchParameters.Num()
 			&& StaticComponentMaskParameters.Num() == ReferenceSet.StaticComponentMaskParameters.Num()
-			&& NormalParameters.Num() == ReferenceSet.NormalParameters.Num() 
-			&& TerrainLayerWeightParameters.Num() == ReferenceSet.TerrainLayerWeightParameters.Num() )
+#if !UE3_RETAIL_TD
+			&& NormalParameters.Num() == ReferenceSet.NormalParameters.Num()
+			&& TerrainLayerWeightParameters.Num() == ReferenceSet.TerrainLayerWeightParameters.Num()
+#endif
+			)
 		{
 			for (INT SwitchIndex = 0; SwitchIndex < StaticSwitchParameters.Num(); SwitchIndex++)
 			{
@@ -250,6 +263,7 @@ UBOOL FStaticParameterSet::operator==(const FStaticParameterSet &ReferenceSet) c
 				}
 			}
 
+#if !UE3_RETAIL_TD
 			for (INT NormalIndex = 0; NormalIndex < NormalParameters.Num(); NormalIndex++)
 			{
 				if (NormalParameters(NormalIndex).ParameterName != ReferenceSet.NormalParameters(NormalIndex).ParameterName
@@ -269,6 +283,7 @@ UBOOL FStaticParameterSet::operator==(const FStaticParameterSet &ReferenceSet) c
 					return FALSE;
 				}
 			}
+#endif
 
 			return TRUE;
 		}
@@ -716,8 +731,12 @@ void FMaterialPixelShaderParameters::Set(FShader* PixelShader,const FMaterialRen
 {
 	const FPixelShaderRHIParamRef PixelShaderRHI = PixelShader->GetPixelShader();
 	const FMaterialRenderProxy& MaterialRenderProxy = *MaterialRenderContext.MaterialRenderProxy;
-	const FUniformExpressionSet& UniformExpressionSet = MaterialRenderContext.Material.ShaderMap->GetUniformExpressionSet();
-	FMaterialShaderParameters::SetShader(PixelShaderRHI, UniformExpressionSet.PixelExpressions, MaterialRenderContext, MaterialRenderProxy.UniformParameterCache.PixelValues);
+#if UE3_RETAIL_TD
+	const FShaderFrequencyUniformExpressions& PixelExpressions = MaterialRenderContext.Material.GetPixelUniformExpressions();
+#else
+	const FShaderFrequencyUniformExpressions& PixelExpressions = MaterialRenderContext.Material.ShaderMap->GetUniformExpressionSet().PixelExpressions;
+#endif
+	FMaterialShaderParameters::SetShader(PixelShaderRHI, PixelExpressions, MaterialRenderContext, MaterialRenderProxy.UniformParameterCache.PixelValues);
 
 #if WITH_MOBILE_RHI
 	if( GUsingMobileRHI )
@@ -778,13 +797,13 @@ void FMaterialPixelShaderParameters::Set(FShader* PixelShader,const FMaterialRen
 	else
 #endif
 	{
-		const FUniformExpressionSet& UniformExpressionSet = MaterialRenderContext.Material.ShaderMap->GetUniformExpressionSet();
+		const auto& CubeExpressions = MaterialRenderContext.Material.GetUniformCubeTextureExpressions();
 		for(INT ParameterIndex = 0;ParameterIndex < UniformPixelCubeShaderResourceParameters.Num();ParameterIndex++)
 		{
 			const TUniformParameter<FShaderResourceParameter>& UniformResourceParameter = UniformPixelCubeShaderResourceParameters(ParameterIndex);
-			checkSlow(UniformResourceParameter.Index < UniformExpressionSet.UniformCubeTextureExpressions.Num());
+			checkSlow(UniformResourceParameter.Index < CubeExpressions.Num());
 			const FTexture* Value = NULL;
-			UniformExpressionSet.UniformCubeTextureExpressions(UniformResourceParameter.Index)->GetTextureValue(MaterialRenderContext,MaterialRenderContext.Material,Value);
+			CubeExpressions(UniformResourceParameter.Index)->GetTextureValue(MaterialRenderContext,MaterialRenderContext.Material,Value);
 			if (!Value)
 			{
 				Value = GWhiteTextureCube;
@@ -1761,12 +1780,17 @@ UBOOL FMaterialShaderMap::IsCompressedShaderCacheComplete(const FCompressedShade
 
 UBOOL FMaterialShaderMap::IsUniformExpressionSetValid() const
 {
+	return IsUniformExpressionSetValid(UniformExpressionSet);
+}
+
+UBOOL FMaterialShaderMap::IsUniformExpressionSetValid(const FUniformExpressionSet& Expressions) const
+{
 	for (TMap<FShaderType*,TRefCountPtr<FShader> >::TConstIterator It(GetShaders()); It; ++It)
 	{
 		const FShader* CurrentShader = It.Value();
 		if (CurrentShader)
 		{
-			if (!CurrentShader->IsUniformExpressionSetValid(UniformExpressionSet))
+			if (!CurrentShader->IsUniformExpressionSetValid(Expressions))
 			{
 				return FALSE;
 			}
@@ -1780,7 +1804,7 @@ UBOOL FMaterialShaderMap::IsUniformExpressionSetValid() const
 			const FShader* CurrentShader = It.Value();
 			if (CurrentShader)
 			{
-				if (!CurrentShader->IsUniformExpressionSetValid(UniformExpressionSet))
+				if (!CurrentShader->IsUniformExpressionSetValid(Expressions))
 				{
 					return FALSE;
 				}

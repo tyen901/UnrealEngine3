@@ -203,6 +203,8 @@ public:
 	friend FArchive& operator<<(FArchive& Ar,class FMaterialUniformExpressionTexture*& Ref);
 
 protected:
+	UTexture* GetReferencedTexture(const FMaterial& Material) const;
+
 	/** Index into FMaterial::UniformExpressionTextures of the texture referenced by this expression. */
 	INT TextureIndex;
 	/** Default value of the expression, only set during compilation before TextureIndex is known. */
@@ -687,13 +689,19 @@ public:
 		MaxTextureDependencyLength(0),
 		ShaderMap(NULL),
 		Id(0,0,0,0),
+#if !UE3_RETAIL_TD
 		LegacyUniformExpressions(NULL),
+#endif
 		UsingTransforms(UsedCoord_None),
 		bUsesSceneColor(FALSE),
 		bUsesSceneDepth(FALSE),
+#if UE3_RETAIL_TD
+		DroppedFallbackComponents(0),
+#else
 		bUsesDynamicParameter(FALSE),
 		bUsesLightmapUVs(FALSE),
 		bUsesMaterialVertexPositionOffset(FALSE),
+#endif
 		bValidCompilationOutput(FALSE)
 	{}
 
@@ -931,7 +939,9 @@ public:
 
 	// Accessors.
 	const TArray<FString>& GetCompileErrors() const { return CompileErrors; }
+#if !UE3_RETAIL_TD
 	const TArray<UMaterialExpression*>& GetErrorExpressions() const { return ErrorExpressions; }
+#endif
 	void SetCompileErrors(const TArray<FString>& InCompileErrors) { CompileErrors = InCompileErrors; }
 	void SetUsesSceneColor(UBOOL bInUsesSceneColor) { bUsesSceneColor = bInUsesSceneColor; }
 	const TMap<UMaterialExpression*,INT>& GetTextureDependencyLengthMap() const { return TextureDependencyLengthMap; }
@@ -952,20 +962,35 @@ public:
 	UBOOL GetUsesSceneColor() const { return bUsesSceneColor; }
 	UBOOL GetUsesSceneDepth() const { return bUsesSceneDepth; }
 	/** Boolean indicating using DynamicParameter */
+#if UE3_RETAIL_TD
+	UBOOL GetUsesDynamicParameter() const { return FALSE; }
+	UBOOL UsesMaterialVertexPositionOffset() const { return FALSE; }
+#else
 	UBOOL GetUsesDynamicParameter() const { return bUsesDynamicParameter; }
 	UBOOL UsesMaterialVertexPositionOffset() const { return bUsesMaterialVertexPositionOffset; }
+#endif
 
 	UBOOL MaterialModifiesMeshPosition() const;
 
-	/** Returns an array of both textures referenced by the uniform expressions of this material and textures used for rendering. */
+	/** Returns the textures referenced by this material. */
+#if UE3_RETAIL_TD
+	TArray<UTexture*> GetTextures() const;
+	const FShaderFrequencyUniformExpressions& GetPixelUniformExpressions() const { return PixelUniformExpressions; }
+#else
 	const TArray<UTexture*>& GetTextures() const { return UniformExpressionTextures; }
+#endif
 
 	/** 
 	 * Empties the uniform expression texture references
 	 */
-	void RemoveUniformExpressionTextures() 
-	{ 
+	void RemoveUniformExpressionTextures()
+	{
+#if UE3_RETAIL_TD
+		PixelUniformExpressions = FShaderFrequencyUniformExpressions();
+		UniformCubeTextureExpressions.Empty();
+#else
 		UniformExpressionTextures.Empty();
+#endif
 	}
 
 
@@ -1033,7 +1058,9 @@ public:
 	static void UpdateEditorLoadedMaterialResources();
 
 protected:
+#if !UE3_RETAIL_TD
 	void SetUsesDynamicParameter(UBOOL bInUsesDynamicParameter) { bUsesDynamicParameter = bInUsesDynamicParameter; }
+#endif
 
 	/** Rebuilds the information about all texture lookups. */
 	void RebuildTextureLookupInfo( UMaterial *Material );
@@ -1041,10 +1068,12 @@ protected:
 	/** Returns the index to the Expression in the Expressions array, or -1 if not found. */
 	INT	FindExpression( const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >&Expressions, const FMaterialUniformExpressionTexture &Expression );
 
+#if !UE3_RETAIL_TD
 	void AddLegacyTextures(const TArray<UTexture*>& InTextures);
 	void AddReferencedTextures(const TArray<UTexture*>& InTextures);
 
 	UBOOL HasLegacyUniformExpressions() const { return LegacyUniformExpressions != NULL; }
+#endif
 
 	/** Useful for debugging. */
 	virtual FString GetBaseMaterialPathName() const { return TEXT(""); }
@@ -1054,7 +1083,9 @@ protected:
 	 * It allows soft texture references from uniform expressions (which are saved in the shader cache) to be reassociated on load,
 	 * And it allows the material to emit RTGC references so that no used textures get garbage collected in game.
 	 */
+#if !UE3_RETAIL_TD
 	TArray<UTexture*> UniformExpressionTextures;
+#endif
 
 private:
 
@@ -1066,7 +1097,9 @@ private:
 	static TSet<FMaterial*> EditorLoadedMaterialResources;
 
 	/** List of material expressions which generated a compiler error during the last compile. */
+#if !UE3_RETAIL_TD
 	TArray<UMaterialExpression*> ErrorExpressions;
+#endif
 
 	TArray<FString> CompileErrors;
 
@@ -1080,21 +1113,28 @@ private:
 
 	FGuid Id;
 
+#if UE3_RETAIL_TD
+	FShaderFrequencyUniformExpressions PixelUniformExpressions;
+	TArray<TRefCountPtr<FMaterialUniformExpressionTexture> > UniformCubeTextureExpressions;
+#else
 	/** If non-NULL, contains legacy uniform expressions. */
 	FUniformExpressionSet* LegacyUniformExpressions;
+#endif
 
 	/** Information about each texture lookup in the pixel shader. */
 	FTextureLookupInfo	TextureLookups;
-
-#if UE3_RETAIL_TD
-	DWORD DroppedFallbackComponents = 0;
-#endif
 
 	UINT NumUserTexCoords;
 
 	/** combination of ECoordTransformUsage flags used by this shader */
 	DWORD UsingTransforms;
 
+#if UE3_RETAIL_TD
+	UBOOL bUsesSceneColor;
+	UBOOL bUsesSceneDepth;
+	DWORD DroppedFallbackComponents;
+	UBOOL bValidCompilationOutput;
+#else
 	/** Boolean indicators of using SceneColorTexture or SceneDepthTexture	*/
 	BITFIELD bUsesSceneColor : 1;
 	BITFIELD bUsesSceneDepth : 1;
@@ -1113,7 +1153,11 @@ private:
 	* (VER_MIN_COMPILEDMATERIAL is defined in MaterialShared.cpp)
 	*/
 	BITFIELD bValidCompilationOutput : 1;
+#endif
 
+#if UE3_RETAIL_TD
+	friend struct FRetailMaterialLayout;
+#endif
 	friend class UDecalMaterial;
 
 	/**
@@ -1637,10 +1681,15 @@ public:
 
 	virtual void Serialize(FArchive& Ar);
 
+#if !UE3_RETAIL_TD
 	enum EBlendMode BlendModeOverrideValue;
 	UBOOL bIsBlendModeOverrided;
 	UBOOL bIsMaskedOverrideValue;
+#endif
 protected:
+#if UE3_RETAIL_TD
+	friend struct FRetailMaterialLayout;
+#endif
 	UMaterial* Material;
 };
 
@@ -1809,11 +1858,13 @@ public:
 	/** An array of static component mask parameters in this set */
 	TArray<FStaticComponentMaskParameter> StaticComponentMaskParameters;
 
+#if !UE3_RETAIL_TD
 	/** An array of texture sample normal parameters in this set */
 	TArray<FNormalParameter> NormalParameters;
 	
 	/** An array of terrain layer weight parameters in this set */
 	TArray<FStaticTerrainLayerWeightParameter> TerrainLayerWeightParameters;
+#endif
 
 	FStaticParameterSet() :
 		BaseMaterialId(0, 0, 0, 0)
@@ -1832,12 +1883,18 @@ public:
 	*/
 	UBOOL IsEmpty()
 	{
-		return StaticSwitchParameters.Num() == 0 && StaticComponentMaskParameters.Num() == 0 && NormalParameters.Num() == 0 && TerrainLayerWeightParameters.Num() == 0;
+		const UBOOL bHasSwitchesOrMasks = StaticSwitchParameters.Num() || StaticComponentMaskParameters.Num();
+#if UE3_RETAIL_TD
+		return !bHasSwitchesOrMasks;
+#else
+		return !bHasSwitchesOrMasks && NormalParameters.Num() == 0 && TerrainLayerWeightParameters.Num() == 0;
+#endif
 	}
 
 	void Serialize(FArchive& Ar)
 	{
 		Ar << BaseMaterialId << StaticSwitchParameters << StaticComponentMaskParameters;
+#if !UE3_RETAIL_TD
 		if( Ar.Ver() >= VER_ADD_NORMAL_PARAMETERS )
 		{
 			Ar << NormalParameters;
@@ -1846,6 +1903,7 @@ public:
 		{
 			Ar << TerrainLayerWeightParameters;
 		}
+#endif
 	}
 
 	/** 
@@ -1872,6 +1930,11 @@ public:
 	FString GetSummaryString() const;
 };
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(void*) != 4 || sizeof(FStaticParameterSet) == 0x28);
+static_assert(sizeof(void*) != 4 || sizeof(FStaticSwitchParameter) == 0x20);
+static_assert(sizeof(void*) != 4 || sizeof(FStaticComponentMaskParameter) == 0x2c);
+#endif
 #if WITH_EDITOR
 /**
  *	Mobile Emulation Material Manager

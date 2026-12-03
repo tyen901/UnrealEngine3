@@ -16,6 +16,32 @@
 	#include "MaterialInstanceConstant.h"
 #endif
 
+#if UE3_RETAIL_TD
+struct FRetailMaterialLayout
+{
+	static_assert(sizeof(void*) != 4 || sizeof(FMaterial) == 0xb8);
+	static_assert(sizeof(void*) != 4 || sizeof(FMaterialResource) == 0xc0);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, CompileErrors) == 0x04);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, TextureDependencyLengthMap) == 0x10);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, MaxTextureDependencyLength) == 0x4c);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, ShaderMap) == 0x50);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, Id) == 0x54);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, PixelUniformExpressions.UniformVectorExpressions) == 0x64);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, PixelUniformExpressions.UniformScalarExpressions) == 0x70);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, PixelUniformExpressions.Uniform2DTextureExpressions) == 0x7c);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, UniformCubeTextureExpressions) == 0x88);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, TextureLookups) == 0x94);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, NumUserTexCoords) == 0xa0);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, UsingTransforms) == 0xa4);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, bUsesSceneColor) == 0xa8);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, bUsesSceneDepth) == 0xac);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, DroppedFallbackComponents) == 0xb0);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterial, bValidCompilationOutput) == 0xb4);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterialResource, ReleaseFence) == 0xb8);
+	static_assert(sizeof(void*) != 4 || __builtin_offsetof(FMaterialResource, Material) == 0xbc);
+};
+#endif
+
 IMPLEMENT_CLASS(UMaterialInterface);
 IMPLEMENT_CLASS(AMaterialInstanceActor);
 
@@ -1370,25 +1396,58 @@ void FMaterial::FillMobileMaterialPixelParams (const UMaterialInterface* InMater
 
 #endif
 
-const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >& FMaterial::GetUniform2DTextureExpressions() const 
-{ 
+const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >& FMaterial::GetUniform2DTextureExpressions() const
+{
+#if UE3_RETAIL_TD
+	return PixelUniformExpressions.Uniform2DTextureExpressions;
+#else
 	if (ShaderMap)
 	{
 		return ShaderMap->GetUniform2DTextureExpressions(); 
 	}
 	static const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> > EmptyExpressions;
 	return EmptyExpressions;
+#endif
 }
 
-const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >& FMaterial::GetUniformCubeTextureExpressions() const 
-{ 
+const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >& FMaterial::GetUniformCubeTextureExpressions() const
+{
+#if UE3_RETAIL_TD
+	return UniformCubeTextureExpressions;
+#else
 	if (ShaderMap)
 	{
 		return ShaderMap->GetUniformCubeTextureExpressions(); 
 	}
 	static const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> > EmptyExpressions;
 	return EmptyExpressions;
+#endif
 }
+
+#if UE3_RETAIL_TD
+TArray<UTexture*> FMaterial::GetTextures() const
+{
+	TArray<UTexture*> Textures;
+	const auto AddTextures = [&Textures](const auto& Expressions)
+	{
+		for (INT Index = 0; Index < Expressions.Num(); ++Index)
+		{
+			if (const FMaterialUniformExpressionTexture* Expression = Expressions(Index)->GetTextureUniformExpression())
+			{
+				if (UTexture* Texture = Expression->GetLegacyReferencedTexture())
+				{
+					Textures.AddUniqueItem(Texture);
+				}
+			}
+		}
+	};
+	AddTextures(PixelUniformExpressions.UniformVectorExpressions);
+	AddTextures(PixelUniformExpressions.UniformScalarExpressions);
+	AddTextures(PixelUniformExpressions.Uniform2DTextureExpressions);
+	AddTextures(UniformCubeTextureExpressions);
+	return Textures;
+}
+#endif
 
 /** This function is intended only for use when cooking in CoderMode! */
 void FMaterial::SetShaderMap(FMaterialShaderMap* InMaterialShaderMap)
@@ -1414,9 +1473,10 @@ void FMaterial::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 		UObject::AddReferencedObject(ObjectArray,DependencyLengthIt.Key());
 	}
 	// Add references to all textures referenced by uniform expressions and used for rendering.
-	for (INT i = 0; i < UniformExpressionTextures.Num(); i++)
+	const TArray<UTexture*>& Textures = GetTextures();
+	for (INT i = 0; i < Textures.Num(); i++)
 	{
-		UObject::AddReferencedObject(ObjectArray,UniformExpressionTextures(i));
+		UObject::AddReferencedObject(ObjectArray,Textures(i));
 	}
 }
 
@@ -1438,32 +1498,15 @@ void FMaterial::Serialize(FArchive& Ar)
 	Ar << NumUserTexCoords;
 
 #if UE3_RETAIL_TD
-	FUniformExpressionSet InlineExpressions;
-	if (Ar.IsLoading())
-	{
-		delete LegacyUniformExpressions;
-		LegacyUniformExpressions = new FUniformExpressionSet;
-	}
-	else if (!LegacyUniformExpressions && ShaderMap)
-	{
-		InlineExpressions = ShaderMap->GetUniformExpressionSet();
-	}
-	FUniformExpressionSet& Expressions = LegacyUniformExpressions ? *LegacyUniformExpressions : InlineExpressions;
-	Ar << Expressions.PixelExpressions.UniformVectorExpressions;
-	Ar << Expressions.PixelExpressions.UniformScalarExpressions;
-	Ar << Expressions.PixelExpressions.Uniform2DTextureExpressions;
-	Ar << Expressions.UniformCubeTextureExpressions;
-
-	UBOOL UsesSceneColor = bUsesSceneColor;
-	UBOOL UsesSceneDepth = bUsesSceneDepth;
-	Ar << UsesSceneColor << UsesSceneDepth << UsingTransforms;
-	bUsesSceneColor = UsesSceneColor;
-	bUsesSceneDepth = UsesSceneDepth;
+	Ar << PixelUniformExpressions << UniformCubeTextureExpressions;
+	Ar << bUsesSceneColor << bUsesSceneDepth << UsingTransforms;
 
 	constexpr INT MinRetailCompiledMaterialVersion = 529;
 	constexpr INT MinRetailCompiledMaterialLicenseeVersion = 6;
-	bValidCompilationOutput = Ar.Ver() >= MinRetailCompiledMaterialVersion &&
-		Ar.LicenseeVer() >= MinRetailCompiledMaterialLicenseeVersion;
+	if (Ar.Ver() >= MinRetailCompiledMaterialVersion && Ar.LicenseeVer() >= MinRetailCompiledMaterialLicenseeVersion)
+	{
+		bValidCompilationOutput = TRUE;
+	}
 	Ar << TextureLookups << DroppedFallbackComponents;
 #else
 	if (Ar.Ver() < VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE)
@@ -1574,12 +1617,6 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	}
 	// Find the material's cached shader map.
 	ShaderMap = FMaterialShaderMap::FindId(*StaticParameters, Platform);
-#if UE3_RETAIL_TD
-	if (ShaderMap && LegacyUniformExpressions && ShaderMap->GetUniformExpressionSet().IsEmpty())
-	{
-		ShaderMap->SetUniformExpressions(*LegacyUniformExpressions);
-	}
-#endif
 	UBOOL bRequiredRecompile = FALSE;
 	if(!bValidCompilationOutput || !ShaderMap || !ShaderMap->IsComplete(this, TRUE))
 	{
@@ -1636,8 +1673,13 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	}
 	else
 	{
+#if UE3_RETAIL_TD
+		FUniformExpressionSet Expressions;
+		Expressions.PixelExpressions = PixelUniformExpressions;
+		Expressions.UniformCubeTextureExpressions = UniformCubeTextureExpressions;
+		check(ShaderMap->IsUniformExpressionSetValid(Expressions));
+#else
 		check(ShaderMap->IsUniformExpressionSetValid());
-#if !UE3_RETAIL_TD
 		if (LegacyUniformExpressions && ShaderMap->GetUniformExpressionSet().IsEmpty())
 		{
 			// This material has legacy uniform expressions, so propagate them to the shader map.
@@ -1894,7 +1936,11 @@ UBOOL FMaterialResource::IsUsedWithAPEXMeshes() const
  */
 UBOOL FMaterialResource::IsPersistent() const { return TRUE; }
 
+#if UE3_RETAIL_TD
+EBlendMode FMaterialResource::GetBlendMode() const { return (EBlendMode)Material->BlendMode; }
+#else
 EBlendMode FMaterialResource::GetBlendMode() const { return bIsBlendModeOverrided ? BlendModeOverrideValue : (EBlendMode)Material->BlendMode; }
+#endif
 
 EMaterialLightingModel FMaterialResource::GetLightingModel() const { return (EMaterialLightingModel)Material->LightingModel; }
 
@@ -1986,7 +2032,11 @@ UBOOL FMaterialResource::HasSeparateTranslucency() const { return Material->Enab
  * Check if the material is masked and uses an expression or a constant that's not 1.0f for opacity.
  * @return TRUE if the material uses opacity
  */
+#if UE3_RETAIL_TD
+UBOOL FMaterialResource::IsMasked() const { return Material->bIsMasked; }
+#else
 UBOOL FMaterialResource::IsMasked() const { return (bIsBlendModeOverrided && BlendModeOverrideValue == BLEND_Masked) ? bIsMaskedOverrideValue : Material->bIsMasked; }
+#endif
 
 #if !UE3_RETAIL_TD
 UBOOL FMaterialResource::UsesImageBasedReflections() const { return Material->bUseImageBasedReflections; }
@@ -2221,8 +2271,13 @@ FMaterialUniformExpressionTexture::FMaterialUniformExpressionTexture() :
 
 FMaterialUniformExpressionTexture::FMaterialUniformExpressionTexture(UTexture* InDefaultValue) :
 	TextureIndex(INDEX_NONE),
+#if UE3_RETAIL_TD
+	DefaultValueDuringCompile(NULL),
+	LegacyTexture(InDefaultValue),
+#else
 	DefaultValueDuringCompile(InDefaultValue),
 	LegacyTexture(NULL),
+#endif
 	TransientOverrideValue(NULL)
 {
 	check(InDefaultValue);
@@ -2230,6 +2285,13 @@ FMaterialUniformExpressionTexture::FMaterialUniformExpressionTexture(UTexture* I
 
 void FMaterialUniformExpressionTexture::Serialize(FArchive& Ar)
 {
+#if UE3_RETAIL_TD
+	Ar << LegacyTexture;
+	if (Ar.IsLoading() && !LegacyTexture)
+	{
+		LegacyTexture = LoadObject<UTexture2D>(NULL, TEXT("EngineResources.DefaultTexture"), NULL, LOAD_None, NULL);
+	}
+#else
 	if (Ar.Ver() < VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE)
 	{
 		// This is a legacy uniform expression that was serialized to the UMaterial's package.
@@ -2246,8 +2308,10 @@ void FMaterialUniformExpressionTexture::Serialize(FArchive& Ar)
 	{
 		Ar << TextureIndex;
 	}
+#endif
 }
 
+#if !UE3_RETAIL_TD
 static UTexture* GetIndexedTexture(const FMaterial& Material, INT TextureIndex)
 {
 	if (TextureIndex >= 0 && TextureIndex < Material.GetTextures().Num())
@@ -2272,6 +2336,16 @@ static UTexture* GetIndexedTexture(const FMaterial& Material, INT TextureIndex)
 	}
 	return NULL;
 }
+#endif
+
+UTexture* FMaterialUniformExpressionTexture::GetReferencedTexture(const FMaterial& Material) const
+{
+#if UE3_RETAIL_TD
+	return LegacyTexture;
+#else
+	return GetIndexedTexture(Material, TextureIndex);
+#endif
+}
 
 void FMaterialUniformExpressionTexture::GetTextureValue(const FMaterialRenderContext& Context,const FMaterial& Material,const FTexture*& OutValue) const
 {
@@ -2281,8 +2355,8 @@ void FMaterialUniformExpressionTexture::GetTextureValue(const FMaterialRenderCon
 	}
 	else
 	{
-		UTexture* IndexedTexture = GetIndexedTexture(Material, TextureIndex);
-		OutValue = IndexedTexture ? IndexedTexture->Resource : NULL;
+		UTexture* Texture = GetReferencedTexture(Material);
+		OutValue = Texture ? Texture->Resource : NULL;
 	}
 }
 
@@ -2294,7 +2368,7 @@ void FMaterialUniformExpressionTexture::GetGameThreadTextureValue(UMaterialInter
 	}
 	else
 	{
-		OutValue = GetIndexedTexture(Material, TextureIndex);
+		OutValue = GetReferencedTexture(Material);
 	}
 }
 
@@ -2305,6 +2379,9 @@ UBOOL FMaterialUniformExpressionTexture::IsIdentical(const FMaterialUniformExpre
 		return FALSE;
 	}
 	FMaterialUniformExpressionTexture* OtherTextureExpression = (FMaterialUniformExpressionTexture*)OtherExpression;
+#if UE3_RETAIL_TD
+	return LegacyTexture == OtherTextureExpression->LegacyTexture;
+#else
 	if (DefaultValueDuringCompile && OtherTextureExpression->DefaultValueDuringCompile)
 	{
 		// During compilation we only know the UTexture and not TextureIndex yet, so compare the UTextures
@@ -2312,6 +2389,7 @@ UBOOL FMaterialUniformExpressionTexture::IsIdentical(const FMaterialUniformExpre
 	}
 	// Not comparing during compilation, compare TextureIndex
 	return TextureIndex == OtherTextureExpression->TextureIndex;
+#endif
 }
 
 IMPLEMENT_MATERIALUNIFORMEXPRESSION_TYPE(FMaterialUniformExpressionTexture);
@@ -2496,8 +2574,8 @@ public:
 			OutValue = NULL;
 			if(!Context.MaterialRenderProxy->GetTextureValue(ParameterName,&OutValue,Context))
 			{
-				UTexture* IndexedTexture = GetIndexedTexture(Material, TextureIndex);
-				OutValue = IndexedTexture ? IndexedTexture->Resource : NULL;
+				UTexture* Texture = GetReferencedTexture(Material);
+				OutValue = Texture ? Texture->Resource : NULL;
 			}
 		}
 	}
@@ -2512,7 +2590,7 @@ public:
 			OutValue = NULL;
 			if(!MaterialInterface->GetTextureParameterValue(ParameterName,OutValue))
 			{
-				OutValue = GetIndexedTexture(Material, TextureIndex);
+				OutValue = GetReferencedTexture(Material);
 			}
 		}
 	}
@@ -2556,7 +2634,7 @@ public:
 		OutValue.R = OutValue.G = OutValue.B = OutValue.A = 0;
 
 		const FMaterial* Material = Context.MaterialRenderProxy->GetMaterial();
-		UTexture* FlipBookTexture = GetIndexedTexture(*Material, TextureIndex);
+		UTexture* FlipBookTexture = GetReferencedTexture(*Material);
 		if (FlipBookTexture)
 		{
 			FlipBookTexture->GetTextureOffset_RenderThread(OutValue);
@@ -3342,10 +3420,12 @@ FMaterial::~FMaterial()
 		ShaderMap->BeginRelease();
 	}
 
+#if !UE3_RETAIL_TD
 	if (LegacyUniformExpressions)
 	{
 		delete LegacyUniformExpressions;
 	}
+#endif
 }
 
 /** Populates OutEnvironment with defines needed to compile shaders for this material. */
@@ -3517,10 +3597,12 @@ void FMaterial::SetupMaterialEnvironment(
 		OutEnvironment.Definitions.Set(TEXT("MATERIAL_DEFINED_NORMALMAP"),TEXT("1"));
 	}
 
+#if !UE3_RETAIL_TD
 	if (bUsesLightmapUVs)
 	{
 		OutEnvironment.Definitions.Set(TEXT("LIGHTMAP_UV_ACCESS"),TEXT("1"));
 	}
+#endif
 
 	if (AllowTranslucencyDoF() && Platform == SP_XBOXD3D)
 	{
@@ -3606,14 +3688,18 @@ public:
 	{
 		bSuccess = TRUE;
 
+#if !UE3_RETAIL_TD
 		Material->ErrorExpressions.Empty();
+#endif
 		Material->CompileErrors.Empty();
 		Material->TextureDependencyLengthMap.Empty();
 		Material->MaxTextureDependencyLength = 0;
 
 		Material->NumUserTexCoords = 0;
+#if !UE3_RETAIL_TD
 		Material->bUsesDynamicParameter = FALSE;
 		Material->bUsesLightmapUVs = FALSE;
+#endif
 
 		// decals need at least texcoord[0].xy for clipping
 		// and texcoord[1].zw for attenuation and distance clipping
@@ -3622,12 +3708,16 @@ public:
 			Material->NumUserTexCoords = 2;				
 		}
 
+#if !UE3_RETAIL_TD
 		Material->UniformExpressionTextures.Empty();
+#endif
 		
 		Material->UsingTransforms = UsedCoord_None;
 		Material->bUsesSceneDepth = FALSE;
 		Material->bUsesSceneColor = FALSE;
+#if !UE3_RETAIL_TD
 		Material->bUsesMaterialVertexPositionOffset = FALSE;
+#endif
 
 		// Add a state item for the root level
 		FunctionStack.AddItem(FMaterialFunctionCompileState(NULL));
@@ -3663,7 +3753,9 @@ public:
 
 		check(FunctionStack.Num() == 1);
 
+#if !UE3_RETAIL_TD
 		Material->bUsesMaterialVertexPositionOffset = Material->HasVertexPositionOffsetConnected();
+#endif
 
 		// Don't allow opaque and masked materials to sample scene color or scene depth as the results are undefined,
 		// unless it's for a PP material effect.
@@ -4165,6 +4257,7 @@ protected:
 		// Any code chunk can have a texture uniform expression (eg FMaterialUniformExpressionFlipBookTextureParameter),
 		// But a texture code chunk must have a texture uniform expression
 		check(!(CodeChunk.Type & MCT_Texture) || TextureUniformExpression);
+#if !UE3_RETAIL_TD
 		if (TextureUniformExpression)
 		{
 			UTexture* DefaultValue = TextureUniformExpression->GetDefaultTextureValue();
@@ -4173,6 +4266,7 @@ protected:
 			// Set the index on the uniform expression so that it can get the corresponding 
 			TextureUniformExpression->SetTextureIndex(Material->UniformExpressionTextures.AddUniqueItem(DefaultValue));
 		}
+#endif
 
 		const TCHAR* FrequencyName = GetShaderFrequencyName(ShaderFrequency);
 		TCHAR FormattedCode[MAX_SPRINTF]=TEXT("");
@@ -4378,7 +4472,9 @@ protected:
 			// Only add the function to ErrorExpressions, since we can't add a reference to the expressions inside the function as they are private objects.
 			// Add the first function node on the stack because that's the one visible in the material being compiled, the rest are all nested functions.
 			UMaterialExpressionMaterialFunctionCall* ErrorFunction = FunctionStack(1).FunctionCall;
+#if !UE3_RETAIL_TD
 			Material->ErrorExpressions.AddItem(ErrorFunction);
+#endif
 			ErrorString = FString(TEXT("Function ")) + ErrorFunction->MaterialFunction->GetName() + TEXT(": ");
 		}
 
@@ -4392,7 +4488,9 @@ protected:
 				&& ErrorExpression->GetClass() != UMaterialExpressionFunctionOutput::StaticClass())
 			{
 				// Add the expression currently being compiled to ErrorExpressions so we can draw it differently
+#if !UE3_RETAIL_TD
 				Material->ErrorExpressions.AddItem(ErrorExpression);
+#endif
 
 				const INT ChopCount = appStrlen(TEXT("MaterialExpression"));
 				const FString ErrorClassName = ErrorExpression->GetClass()->GetName();
@@ -6128,7 +6226,9 @@ protected:
 		{
 			return NonPixelShaderExpressionError();
 		}
+#if !UE3_RETAIL_TD
 		Material->bUsesDynamicParameter = TRUE;
+#endif
 
 		INT ResultIdx = INDEX_NONE;
 		//@todo.SAS. Verify InParamaterIndex is in proper range...
@@ -6148,7 +6248,9 @@ protected:
 		{
 			return NonPixelShaderExpressionError();
 		}
+#if !UE3_RETAIL_TD
 		Material->bUsesLightmapUVs = TRUE;
+#endif
 
 		INT ResultIdx = INDEX_NONE;
 		FString CodeChunk = FString::Printf(TEXT("GetLightmapUVs(Parameters)"));
@@ -6482,6 +6584,11 @@ UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, ESha
 			{
 				DroppedFallbackComponents |= FallbackFailed;
 			}
+		}
+		if (bSuccess)
+		{
+			PixelUniformExpressions = NewUniformExpressionSet.PixelExpressions;
+			UniformCubeTextureExpressions = NewUniformExpressionSet.UniformCubeTextureExpressions;
 		}
 #endif
 	}
@@ -6855,23 +6962,35 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 			// Find where the texture is stored in the Uniform2DTextureExpressions array.
 			if ( TextureSampleParameter && TextureSampleParameter->Texture )
 			{
+#if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSampleParameter->Texture);
+#endif
 				FMaterialUniformExpressionTextureParameter TextureExpression(TextureSampleParameter->ParameterName, TextureSampleParameter->Texture);
+#if !UE3_RETAIL_TD
 				TextureExpression.SetTextureIndex(ReferencedTextureIndex);
+#endif
 				Lookup.TextureIndex = FindExpression( GetUniform2DTextureExpressions(), TextureExpression );
 			}
 			else if ( TextureSampleParameterNormal && TextureSampleParameterNormal->Texture )
 			{
+#if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSampleParameterNormal->Texture);
+#endif
 				FMaterialUniformExpressionTextureParameter TextureExpression(TextureSampleParameterNormal->ParameterName, TextureSampleParameterNormal->Texture);
+#if !UE3_RETAIL_TD
 				TextureExpression.SetTextureIndex(ReferencedTextureIndex);
+#endif
 				Lookup.TextureIndex = FindExpression( GetUniform2DTextureExpressions(), TextureExpression );
 			}
 			else if ( TextureSample->Texture )
 			{
+#if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSample->Texture);
+#endif
 				FMaterialUniformExpressionTexture TextureExpression(TextureSample->Texture);
+#if !UE3_RETAIL_TD
 				TextureExpression.SetTextureIndex(ReferencedTextureIndex);
+#endif
 				Lookup.TextureIndex = FindExpression( GetUniform2DTextureExpressions(), TextureExpression );
 			}
 
@@ -6896,6 +7015,7 @@ INT FMaterial::FindExpression( const TArray<TRefCountPtr<FMaterialUniformExpress
 	return -1;
 }
 
+#if !UE3_RETAIL_TD
 void FMaterial::AddLegacyTextures(const TArray<UTexture*>& InTextures) 
 { 
 	// If there are legacy uniform expressions, gather all referenced textures from them on top of what was passed in.
@@ -6937,6 +7057,8 @@ void FMaterial::AddReferencedTextures(const TArray<UTexture*>& InTextures)
 		UniformExpressionTextures.AddUniqueItem(InTextures(i)); 
 	}
 }
+
+#endif
 
 TSet<FMaterial*> FMaterial::EditorLoadedMaterialResources;
 

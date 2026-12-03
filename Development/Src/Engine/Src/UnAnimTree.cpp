@@ -8,9 +8,7 @@
 #include "UnLinkedObjDrawUtils.h"
 
 IMPLEMENT_CLASS(UAnimObject);
-IMPLEMENT_CLASS(UAnimNode);
 
-IMPLEMENT_CLASS(UAnimNodeBlendBase);
 IMPLEMENT_CLASS(UAnimNodeBlend);
 IMPLEMENT_CLASS(UAnimNodeCrossfader);
 IMPLEMENT_CLASS(UAnimNodeBlendPerBone);
@@ -36,8 +34,6 @@ IMPLEMENT_CLASS(UAnimNodeBlendByProperty);
 
 IMPLEMENT_CLASS(UAnimNodeFrame);
 
-UBOOL UAnimNode::bNodeSearching = FALSE;
-INT UAnimNode::CurrentSearchTag = 0;
 /** Array to keep track of those nodes requiring an actual clear of the cache */
 TArray<UAnimNode*> UAnimNode::NodesRequiringCacheClear;
 
@@ -772,24 +768,6 @@ FString FBoneAtom::ToString() const
 //////////// UAnimNode ////////////////
 ///////////////////////////////////////
 
-/** Get notification that this node has become relevant for the final blend. ie TotalWeight is now > 0 */
-void UAnimNode::OnBecomeRelevant()
-{
-	if( bCallScriptEventOnBecomeRelevant )
-	{
-		eventOnBecomeRelevant();
-	}
-}
-
-/** Get notification that this node is no longer relevant for the final blend. ie TotalWeight is now == 0 */
-void UAnimNode::OnCeaseRelevant()
-{
-	if( bCallScriptEventOnCeaseRelevant )
-	{
-		eventOnCeaseRelevant();
-	}
-}
-
 /** 
  * Clear Cached Result 
  **/
@@ -800,27 +778,6 @@ void UAnimNode::ClearCachedResult()
 	CachedBoneAtoms.Empty();
 	CachedCurveKeys.Empty();
 	CachedNumDesiredBones = 0;
-}
-
-/**
- * Do any initialization. Should not reset any state of the animation tree so should be safe to call multiple times.
- * However, the SkeletalMesh may have changed on the SkeletalMeshComponent, so should update any data that relates to that.
- * 
- * @param meshComp SkeletalMeshComponent to which this node of the tree belongs.
- * @param Parent Parent blend node (will be NULL for root note).
- */
-void UAnimNode::InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBase* Parent)
-{
-	// Reset ticking information
-	NodeTickTag = MeshComp->TickTag;
-	NodeTotalWeight = 0.f;
-	bRelevant = FALSE;
-	bJustBecameRelevant = FALSE;
-
-	if( bCallScriptEventOnInit )
-	{
-		eventOnInit();
-	}
 }
 
 /**
@@ -1032,52 +989,6 @@ void UAnimNode::SaveCachedResults(const FBoneAtomArray& NewAtoms, const FBoneAto
 	NodeCachedAtomsTag = SkelComponent->CachedAtomsTag;
 }
 
-void UAnimNode::GetNodes(TArray<UAnimNode*>& Nodes, bool bForceTraversal/*=FALSE*/)
-{
-	if( SkelComponent && SkelComponent->AnimTickArray.Num() > 0 )
-	{
-		// If we're at the root, then we can just directly use the AnimTickArray, without having to traverse the tree.
-		if( !bForceTraversal && SkelComponent->Animations == this )
-		{
-			Nodes = SkelComponent->AnimTickArray;
-			return;
-		}
-		else
-		{
-			// Make sure we have reserved enough, so we don't pay allocation costs.
-			Nodes.Empty( SkelComponent->AnimTickArray.Num() );
-		}
-	}
-
-	// we can't start another search while we're already in one as it would invalidate SearchTags on the original search
-	check(!UAnimNode::bNodeSearching);
-
-	// set flag allowing GetNodesInternal()
-	UAnimNode::bNodeSearching = TRUE;
-	// increment search tag so all nodes in the tree will consider themselves once
-	UAnimNode::CurrentSearchTag++;
-	GetNodesInternal(Nodes);
-	// reset flag
-	UAnimNode::bNodeSearching = FALSE;
-}
-
-/**
- * Find all AnimNodes including and below this one in the tree. Results are arranged so that parents are before children in the array.
- * 
- * @param Nodes Output array of AnimNode pointers.
- */
-void UAnimNode::GetNodesInternal(TArray<UAnimNode*>& Nodes)
-{
-	// make sure we're only called from inside GetNodes() or another GetNodesInternal()
-	check(UAnimNode::bNodeSearching);
-
-	if (SearchTag != UAnimNode::CurrentSearchTag)
-	{
-		SearchTag = UAnimNode::CurrentSearchTag;
-		Nodes.AddItem(this);
-	}
-}
-
 /** Add this node and all children of the specified class to array. Node are added so a parent is always before its children in the array. */
 void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
 {
@@ -1134,38 +1045,6 @@ void UAnimNode::GetAnimSeqNodes(TArray<UAnimNodeSequence*>& Nodes, FName InSynch
 		}
 	}
 }
-
-/** Find a node whose NodeName matches InNodeName. Will search this node and all below it. */
-UAnimNode* UAnimNode::FindAnimNode(FName InNodeName)
-{
-	TArray<UAnimNode*> Nodes;
-	this->GetNodes( Nodes );
-
-	for(INT i=0; i<Nodes.Num(); i++)
-	{
-		checkSlow( Nodes(i) );
-		if( Nodes(i)->NodeName == InNodeName )
-		{
-			return Nodes(i);
-		}
-	}
-
-	return NULL;
-}
-
-/** Utility for counting the number of parents of this node that have been ticked. */
-UBOOL UAnimNode::WereAllParentsTicked() const
-{
-	for(INT i=0; i<ParentNodes.Num(); i++)
-	{
-		if( ParentNodes(i)->NodeTickTag != SkelComponent->TickTag )
-		{
-			return FALSE;
-		}
-	}
-	return TRUE;
-}
-
 
 /** Returns TRUE if this node is a child of given Node */
 UBOOL UAnimNode::IsChildOf(UAnimNode* Node)
@@ -1229,12 +1108,6 @@ UBOOL UAnimNode::NeedsLoadForServer() const
 		return Super::NeedsLoadForServer();
 	}
 }
-
-void UAnimNode::PlayAnim(UBOOL bLoop, FLOAT Rate, FLOAT StartTime)
-{}
-
-void UAnimNode::StopAnim()
-{}
 
 void UAnimNode::ReplayAnim()
 {}
@@ -1337,102 +1210,6 @@ void UAnimNodeBlendBase::BuildParentNodesArray()
 
 			// Add ourselves to its parent nodes list.
 			ChildNode->ParentNodes.AddUniqueItem(this);
-		}
-	}
-}
-
-#if PERF_ENABLE_INITANIM_STATS
-static FName NAME_BuildTickArray = FName(TEXT("InitAnimTree_BuildTickArray"));
-#endif
-
-/** Used for building array of AnimNodes in 'tick' order - that is, all parents of a node are added to array before it. */
-void UAnimNodeBlendBase::BuildTickArray(TArray<UAnimNode*>& OutTickArray)
-{
-	INITANIM_CUSTOM(NAME_BuildTickArray)	
-
-	// Then iterate over calling BuildTickArray on any children who have had all parents updated.
-	for(INT i=0; i<Children.Num(); i++)
-	{
-		UAnimNode* ChildNode = Children(i).Anim;
-		if( ChildNode && ChildNode->NodeTickTag != SkelComponent->TickTag )
-		{
-			// Set SkelComponent Pointer - required by WereAllParentsTicked()
-			ChildNode->SkelComponent = SkelComponent;
-
-			if( ChildNode->WereAllParentsTicked() )
-			{
-				// Add to array
-				ChildNode->TickArrayIndex = OutTickArray.AddItem(ChildNode);
-				// Use tick tag to indicate it was added
-				ChildNode->NodeTickTag = SkelComponent->TickTag;
-				
-				{
-					EXCLUDE_PARENT_TIME
-					// Call to add its children.
-					ChildNode->BuildTickArray(OutTickArray);
-				}
-			}
-		}
-	}
-}
-
-/**
- * Set final Children weight, to be used during the GetBoneAtoms phase for blending.
- * @param DeltaSeconds Size of timestep we are advancing animation tree by. In seconds.
- */
-void UAnimNodeBlendBase::TickAnim(FLOAT DeltaSeconds)
-{
-	INT const ChildNum = Children.Num();
-	for(INT ChildIndex=0; ChildIndex<ChildNum && ChildIndex < 8; ChildIndex++)
-	{
-		CONSOLE_PREFETCH(Children(ChildIndex).Anim);
-	}
-	for(INT ChildIndex=0; ChildIndex<ChildNum; ChildIndex++)
-	{
-		// update children weight
-		UpdateChildWeight(ChildIndex);
-	}
-}
-
-/** 
- * Update Child Weight : Make sure childIndex isn't OOB
- */
-void UAnimNodeBlendBase::UpdateChildWeight(INT ChildIndex)
-{
-	// Iterate over each child, updating this nodes contribution to its weight.
-	// Only if node is relevant, otherwise it's always going to be zero.
-	check (Children.IsValidIndex(ChildIndex));
-
-	UAnimNode* ChildNode = Children(ChildIndex).Anim;
-	if( ChildNode )
-	{
-		// Calculate the 'global weight' of the connection to this child.
-		FLOAT& ChildNodeWeight = SkelComponent->AnimTickWeightsArray( ChildNode->TickArrayIndex );
-		ChildNodeWeight = ::Min(ChildNodeWeight + NodeTotalWeight * Children(ChildIndex).Weight, 1.f);
-	}
-}
-
-/**
- * Find all AnimNodes including and below this one in the tree. Results are arranged so that parents are before children in the array.
- * For a blend node, will recursively call GetNodes on all child nodes.
- * 
- * @param Nodes Output array of AnimNode pointers.
- */
-void UAnimNodeBlendBase::GetNodesInternal(TArray<UAnimNode*>& Nodes)
-{
-	// make sure we're only called from inside GetNodes() or another GetNodesInternal()
-	checkSlow(UAnimNode::bNodeSearching);
-
-	if (SearchTag != UAnimNode::CurrentSearchTag)
-	{
-		SearchTag = UAnimNode::CurrentSearchTag;
-		Nodes.AddItem(this);
-		for (INT i = 0; i < Children.Num(); i++)
-		{
-			if (Children(i).Anim != NULL)
-			{
-				Children(i).Anim->GetNodesInternal(Nodes);
-			}
 		}
 	}
 }
@@ -2240,33 +2017,6 @@ FLOAT UAnimNodeBlendBase::GetChildWeightTotal()
 	return TotalWeight;
 }
 
-/**
- * Make sure to relay OnChildAnimEnd to Parent AnimNodeBlendBase as long as it exists 
- */ 
-void UAnimNodeBlendBase::OnChildAnimEnd(UAnimNodeSequence* Child, FLOAT PlayedTime, FLOAT ExcessTime) 
-{ 
-	for(INT i=0; i<ParentNodes.Num(); i++)
-	{
-		if (ParentNodes(i)->NodeEndEventTick!=SkelComponent->TickTag)
-		{
-			ParentNodes(i)->OnChildAnimEnd(Child, PlayedTime, ExcessTime); 
-			ParentNodes(i)->NodeEndEventTick = SkelComponent->TickTag;
-		}
-	}
-} 
-
-void UAnimNodeBlendBase::PlayAnim(UBOOL bLoop, FLOAT Rate, FLOAT StartTime)
-{
-	// pass on the call to our children
-	for (INT i = 0; i < Children.Num(); i++)
-	{
-		if (Children(i).Anim != NULL)
-		{
-			Children(i).Anim->PlayAnim(bLoop, Rate, StartTime);
-		}
-	}
-}
-
 void UAnimNodeBlendBase::ReplayAnim()	
 {
 	// pass on the call to our children
@@ -2275,18 +2025,6 @@ void UAnimNodeBlendBase::ReplayAnim()
 		if (Children(i).Anim != NULL)
 		{
 			Children(i).Anim->ReplayAnim();
-		}
-	}
-}
-
-void UAnimNodeBlendBase::StopAnim()
-{
-	// pass on the call to our children
-	for (INT i = 0; i < Children.Num(); i++)
-	{
-		if (Children(i).Anim != NULL)
-		{
-			Children(i).Anim->StopAnim();
 		}
 	}
 }

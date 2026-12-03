@@ -40,6 +40,52 @@ struct FMICReentranceGuard
 };
 
 
+namespace MaterialInstanceParameters
+{
+template<typename ValueType>
+void Set(TMap<FName, ValueType>& Parameters, FName Name, const ValueType& Value)
+{
+	Parameters.Set(Name, Value);
+}
+
+template<typename ValueType>
+const ValueType* Find(const TMap<FName, ValueType>& Parameters, FName Name)
+{
+	return Parameters.Find(Name);
+}
+
+template<typename NamedParameterType, typename ValueType>
+void Set(TArray<NamedParameterType>& Parameters, FName Name, const ValueType& Value)
+{
+	for (INT Index = 0; Index < Parameters.Num(); ++Index)
+	{
+		NamedParameterType& Parameter = Parameters(Index);
+		if (Parameter.Name == Name)
+		{
+			Parameter.Value = Value;
+			return;
+		}
+	}
+	NamedParameterType& Parameter = *new(Parameters) NamedParameterType;
+	Parameter.Name = Name;
+	Parameter.Value = Value;
+}
+
+template<typename ValueType, typename NamedParameterType>
+const ValueType* Find(const TArray<NamedParameterType>& Parameters, FName Name)
+{
+	for (INT Index = 0; Index < Parameters.Num(); ++Index)
+	{
+		const NamedParameterType& Parameter = Parameters(Index);
+		if (Parameter.Name == Name)
+		{
+			return &Parameter.Value;
+		}
+	}
+	return NULL;
+}
+}
+
 /**
  * This is a macro that defines a mapping between the game thread UMaterialInstance parameter arrays and the rendering thread
  * FMaterialInstanceResource parameter maps.
@@ -51,40 +97,24 @@ struct FMICReentranceGuard
 		typedef ResourceType::InstanceType InstanceType; \
 		typedef InValueType ValueType; \
 		typedef InParameterType ParameterType; \
-		typedef ResourceType::TNamedParameter<ValueType> NamedParameterType; \
 		static void GameThread_ClearParameters(const InstanceType* Instance) \
 		{ \
 			ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER( \
 				ClearMIParameters, \
 				const InstanceType*,Instance,Instance, \
 				{ \
-					((ResourceType*)Instance->Resources[0])->ResourceArrayName.Empty(); \
-					if(Instance->Resources[1]) \
+					for (FMaterialInstanceResource* Resource : Instance->Resources) \
 					{ \
-						((ResourceType*)Instance->Resources[1])->ResourceArrayName.Empty(); \
-					} \
-					if(Instance->Resources[2]) \
-					{ \
-						((ResourceType*)Instance->Resources[2])->ResourceArrayName.Empty(); \
+						if (Resource) \
+						{ \
+							static_cast<ResourceType*>(Resource)->ResourceArrayName.Empty(); \
+						} \
 					} \
 				}); \
 		} \
 		static void RenderThread_UpdateParameter( ResourceType* Resource, const FName Name, const ValueType& Value ) \
 		{ \
-			const INT ParameterCount = Resource->ResourceArrayName.Num(); \
-			for ( INT ParameterIndex = 0; ParameterIndex < ParameterCount; ++ParameterIndex ) \
-			{ \
-				NamedParameterType& Parameter = Resource->ResourceArrayName( ParameterIndex ); \
-				if ( Parameter.Name == Name ) \
-				{ \
-					Parameter.Value = Value; \
-					return; \
-				} \
-			} \
-			NamedParameterType NewParameter; \
-			NewParameter.Name = Name; \
-			NewParameter.Value = Value; \
-			Resource->ResourceArrayName.AddItem( NewParameter ); \
+			MaterialInstanceParameters::Set(Resource->ResourceArrayName, Name, Value); \
 		} \
 		static void GameThread_UpdateParameter(const InstanceType* Instance,const ParameterType& Parameter) \
 		{ \
@@ -99,14 +129,12 @@ struct FMICReentranceGuard
 					FName,ParameterName,Parameter.ParameterName, \
 					ValueType,Value,Value, \
 					{ \
-						RenderThread_UpdateParameter( ((ResourceType*)Instance->Resources[0]), ParameterName, Value ); \
-						if(Instance->Resources[1]) \
+						for (FMaterialInstanceResource* Resource : Instance->Resources) \
 						{ \
-							RenderThread_UpdateParameter( ((ResourceType*)Instance->Resources[1]), ParameterName, Value ); \
-						} \
-						if(Instance->Resources[2]) \
-						{ \
-							RenderThread_UpdateParameter( ((ResourceType*)Instance->Resources[2]), ParameterName, Value ); \
+							if (Resource) \
+							{ \
+								RenderThread_UpdateParameter(static_cast<ResourceType*>(Resource), ParameterName, Value); \
+							} \
 						} \
 					}); \
 			} \
@@ -128,16 +156,7 @@ struct FMICReentranceGuard
 		} \
 		FORCEINLINE static const ValueType* FindResourceParameterByName(const ResourceType* Resource,const FName ParameterName) \
 		{ \
-			const INT ParameterCount = Resource->ResourceArrayName.Num(); \
-			for ( INT ParameterIndex = 0; ParameterIndex < ParameterCount; ++ParameterIndex ) \
-			{ \
-				const NamedParameterType& Parameter = Resource->ResourceArrayName( ParameterIndex ); \
-				if ( Parameter.Name == ParameterName ) \
-				{ \
-					return &Parameter.Value; \
-				} \
-			} \
-			return NULL; \
+			return MaterialInstanceParameters::Find<ValueType>(Resource->ResourceArrayName, ParameterName); \
 		} \
 	};
 

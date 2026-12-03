@@ -1451,13 +1451,11 @@ public:
 	 *
 	 * @param	Permutation		The set of static parameters to override and their values	
 	 */
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
 
 	/**
 	 * Clears static parameter overrides so that static parameter expression defaults will be used
 	 *	for subsequent compiles.
 	 */
-	virtual void ClearStaticParameterOverrides();
 };
 
 class UMaterialExpressionLensFlareIntensity : public UMaterialExpression
@@ -2487,13 +2485,11 @@ public:
 	 *
 	 * @param	Permutation		The set of static parameters to override and their values	
 	 */
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
 
 	/**
 	 * Clears static parameter overrides so that static parameter expression defaults will be used
 	 *	for subsequent compiles.
 	 */
-	virtual void ClearStaticParameterOverrides();
 };
 
 class UMaterialExpressionTerrainLayerWeight : public UMaterialExpression
@@ -2553,13 +2549,11 @@ public:
 	 *
 	 * @param	Permutation		The set of static parameters to override and their values	
 	 */
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
 
 	/**
 	 * Clears static parameter overrides so that static parameter expression defaults will be used
 	 *	for subsequent compiles.
 	 */
-	virtual void ClearStaticParameterOverrides();
 };
 
 class UMaterialExpressionTexelSize : public UMaterialExpression
@@ -2946,8 +2940,6 @@ public:
 	virtual UBOOL TextureIsValid( UTexture* InTexture );
 	virtual const TCHAR* GetRequirements();
 	
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
-	virtual void ClearStaticParameterOverrides();
 
 	/**
 	 *	Sets the default texture if none is set
@@ -3390,8 +3382,6 @@ public:
 	* @param	CompressionSettings	Will contain the values of the parameter if successful
 	* @return					True if successful
 	*/
-	virtual UBOOL GetNormalParameterValue(FName ParameterName, BYTE& OutCompressionSettings, FGuid &OutExpressionGuid)
-		PURE_VIRTUAL(UMaterialInterface::GetNormalParameterValue,return FALSE;);
 
 	/**
 	* Gets the weightmap index of the given terrain layer weight parameter
@@ -3400,8 +3390,6 @@ public:
 	* @param	OutWeightmapIndex	Will contain the values of the parameter if successful
 	* @return					True if successful
 	*/
-	virtual UBOOL GetTerrainLayerWeightParameterValue(FName ParameterName, INT& OutWeightmapIndex, FGuid &OutExpressionGuid)
-		PURE_VIRTUAL(UMaterialInterface::GetTerrainLayerWeightParameterValue,return FALSE;);
 
 	virtual UBOOL IsFallbackMaterial() { return FALSE; }
 
@@ -3775,7 +3763,6 @@ public:
 	* @param	CompressionSettings	Will contain the values of the parameter if successful
 	* @return					True if successful
 	*/
-	virtual UBOOL GetNormalParameterValue(FName ParameterName, BYTE& OutCompressionSettings, FGuid &OutExpressionGuid);
 
 	/**
 	* Gets the weightmap index of the given terrain layer weight parameter
@@ -3784,7 +3771,6 @@ public:
 	* @param	OutWeightmapIndex	Will contain the values of the parameter if successful
 	* @return					True if successful
 	*/
-	virtual UBOOL GetTerrainLayerWeightParameterValue(FName ParameterName, INT& OutWeightmapIndex, FGuid &OutExpressionGuid);
 
 	virtual FMaterialRenderProxy* GetRenderProxy(UBOOL Selected, UBOOL bHovered=FALSE) const;
 	virtual UPhysicalMaterial* GetPhysicalMaterial() const;
@@ -4104,23 +4090,18 @@ public:
     //## BEGIN PROPS MaterialInstance
     class UPhysicalMaterial* PhysMaterial;
     class UMaterialInterface* Parent;
-    class UTexture2D* PhysMaterialMask;
-    INT PhysMaterialMaskUVChannel;
-    class UPhysicalMaterial* BlackPhysicalMaterial;
-    class UPhysicalMaterial* WhitePhysicalMaterial;
     BITFIELD bHasStaticPermutationResource:1;
     BITFIELD bStaticPermutationDirty:1;
+    BITFIELD BakerColorOverride:1;
+    BITFIELD BakerBleedBounceAmountOverride:1;
+    BITFIELD BakerBleedEmissiveAmountOverride:1;
+    BITFIELD BakerAlphaOverride:1;
+    BITFIELD BakerAlphaTextureOverride:1;
     BITFIELD ReentrantFlag:1;
-    BITFIELD bNeedsMaterialFlattening:1;
-    SCRIPT_ALIGN;
     FStaticParameterSet* StaticParameters[2];
     FMaterialResource* StaticPermutationResources[2];
-    class FMaterialInstanceResource* Resources[3];
-    TArrayNoInit<class UTexture*> ReferencedTextures_DEPRECATED;
-#if WITH_EDITORONLY_DATA
-    TArrayNoInit<FGuid> ReferencedTextureGuids;
-#endif // WITH_EDITORONLY_DATA
-    FGuid ParentLightingGuid;
+    class FMaterialInstanceResource* Resources[2];
+    TArrayNoInit<class UTexture*> ReferencedTextures;
     //## END PROPS MaterialInstance
 
     virtual void SetParent(class UMaterialInterface* NewParent);
@@ -4203,10 +4184,7 @@ public:
 	 */
 	virtual FMaterialResource* GetMaterialResource(EMaterialShaderQuality OverrideQuality=MSQ_UNSPECIFIED);
 
-	/**
-	 * @return the flattened texture for the material instance, or the parent's if we don't have one
-	 */
-	virtual UTexture* GetMobileTexture(const INT MobileTextureUnit);
+	
 
 	// UMaterialInterface interface.
 
@@ -4241,7 +4219,6 @@ public:
 	 */
 	virtual void OverrideTexture( const UTexture* InTextureToOverride, UTexture* OverrideTexture );
 
-
 	/**
 	 * Checks if the material can be used with the given usage flag.
 	 * If the flag isn't set in the editor, it will be set and the material will be recompiled with it.
@@ -4271,14 +4248,7 @@ public:
 	*/
 	virtual UBOOL GetStaticComponentMaskParameterValue(FName ParameterName, UBOOL &R, UBOOL &G, UBOOL &B, UBOOL &A,FGuid &OutExpressionGuid);
 
-	/**
-	* Gets the compression format of the given normal parameter
-	*
-	* @param	ParameterName	The name of the parameter
-	* @param	CompressionSettings	Will contain the values of the parameter if successful
-	* @return					True if successful
-	*/
-	virtual UBOOL GetNormalParameterValue(FName ParameterName, BYTE& OutCompressionSettings, FGuid &OutExpressionGuid);
+	
 
 	/**
 	* Gets the weightmap index of the given terrain layer weight parameter
@@ -4287,7 +4257,6 @@ public:
 	* @param	OutWeightmapIndex	Will contain the values of the parameter if successful
 	* @return					True if successful
 	*/
-	virtual UBOOL GetTerrainLayerWeightParameterValue(FName ParameterName, INT& OutWeightmapIndex, FGuid &OutExpressionGuid);
 
 	virtual UBOOL IsDependent(UMaterialInterface* TestDependency);
 	virtual FMaterialRenderProxy* GetRenderProxy(UBOOL Selected, UBOOL bHovered=FALSE) const;
@@ -4332,7 +4301,7 @@ public:
 	* @param ShaderPlatform - the platform to compile for.
 	* @param bFlushExistingShaderMaps - forces a compile, removes existing shader maps from shader cache.
 	*/
-	void CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps=FALSE, UBOOL bDebugDump=FALSE);
+	void CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps=FALSE, UBOOL bDebugDump=FALSE, UBOOL bCacheAllPlatforms=FALSE);
 
 	/**
 	 * Passes the compile request up the MIC chain
@@ -4363,7 +4332,7 @@ public:
 	*/
 	void ReleaseStaticPermutations();
 
-	/** === USurface interface === */
+	
 	/**
 	 * Method for retrieving the width of this surface.
 	 *
@@ -4401,27 +4370,13 @@ public:
 	void CheckSafeToModifyInGame(const TCHAR* FuncName, const TCHAR* ParamName) const;
 #endif
 
-	/**
-	 *	Check if the textures have changed since the last time the material was
-	 *	serialized for Lightmass... Update the lists while in here.
-	 *	NOTE: This will mark the package dirty if they have changed.
-	 *
-	 *	@return	UBOOL	TRUE if the textures have changed.
-	 *					FALSE if they have not.
-	 */
-	virtual UBOOL UpdateLightmassTextureTracking();
+	
 
-	/** @return	The bCastShadowAsMasked value for this material. */
-	virtual UBOOL GetCastShadowAsMasked() const;
-	/** @return	The Emissive boost value for this material. */
-	virtual FLOAT GetEmissiveBoost() const;
-	/** @return	The Diffuse boost value for this material. */
-	virtual FLOAT GetDiffuseBoost() const;
-	/** @return	The Specular boost value for this material. */
-	virtual FLOAT GetSpecularBoost() const;
-	/** @return	The ExportResolutionScale value for this material. */
-	virtual FLOAT GetExportResolutionScale() const;
-	virtual FLOAT GetDistanceFieldPenumbraScale() const;
+	
+	
+	
+	
+	
 
 	/**
 	 *	Get all of the textures in the expression chain for the given property (ie fill in the given array with all textures in the chain).
@@ -4436,30 +4391,17 @@ public:
 	virtual UBOOL GetTexturesInPropertyChain(EMaterialProperty InProperty, TArray<UTexture*>& OutTextures, 
 		TArray<FName>* OutTextureParamNames, class FStaticParameterSet* InStaticParameterSet);
 
-	/**
-	 * Returns the lookup texture to be used in the physical material mask.  Tries to get the parents lookup texture if not overridden here. 
-	 */
-	virtual UTexture2D* GetPhysicalMaterialMaskTexture() const;
-
-	/**
-	 * Returns the black physical material to be used in the physical material mask.  Tries to get the parents black phys mat if not overridden here. 
-	 */
-	virtual UPhysicalMaterial* GetBlackPhysicalMaterial() const;
 	
-	/**
-	 * Returns the white physical material to be used in the physical material mask.  Tries to get the parents white phys mat if not overridden here. 
-	 */
-	virtual UPhysicalMaterial* GetWhitePhysicalMaterial() const;
 
-	/** 
-	 * Returns the UV channel that should be used to look up physical material mask information. Tries to get the parents UV channel if not present here. 
-	 */
-	virtual INT GetPhysMaterialMaskUVChannel() const;
+	
 
-	/**
-	 *	Setup the mobile properties for this instance
-	 */
-	virtual void SetupMobileProperties();
+	
+	
+
+	
+
+	
+
 };
 
 struct FFontParameterValue
@@ -4543,9 +4485,7 @@ public:
     virtual void SetTextureParameterValue(FName ParameterName,class UTexture* Value);
     virtual void SetVectorParameterValue(FName ParameterName,const FLinearColor& Value);
     virtual void SetFontParameterValue(FName ParameterName,class UFont* FontValue,INT FontPage);
-    virtual UBOOL GetMobileScalarParameterValue(FName ParameterName,FLOAT& OutValue);
-    virtual UBOOL GetMobileTextureParameterValue(FName ParameterName,class UTexture*& OutValue);
-    virtual UBOOL GetMobileVectorParameterValue(FName ParameterName,FLinearColor& OutValue);
+
     virtual void ClearParameterValues();
     DECLARE_CLASS(UMaterialInstanceConstant,UMaterialInstance,0,Engine)
 	// Constructor.
@@ -4554,12 +4494,7 @@ public:
 	// UMaterialInstance interface.
 	virtual void InitResources();
 
-	/**
-	* Checks if any of the static parameter values are outdated based on what they reference (eg a normalmap has changed format)
-	*
-	* @param	EditorParameters	The new static parameters. 
-	*/
-	virtual void CheckStaticParameterValues(FStaticParameterSet* EditorParameters);
+	
 
 	// UMaterialInterface interface.
 	virtual UBOOL GetFontParameterValue(FName ParameterName,class UFont*& OutFontValue, INT& OutFontPage);
@@ -4585,32 +4520,13 @@ public:
 	 */
 	virtual void CleanupTextureParameterReferences(const TMap<FName,UTexture*>& InRefdTextureParamsMap);
 
-	/**
-	 *	Setup the mobile properties for this instance
-	 */
-	virtual void SetupMobileProperties();
+	
 
-	/**
-	 *	Set the mobile scalar parameter value to the given value.
-	 *
-	 *	@param	ParameterName		Name of the parameter to set
-	 *	@param	InValue				The scalar value to set it to
-	 */
-	void SetMobileScalarParameterValue(FName& ParameterName, FLOAT InValue);
-	/**
-	 *	Set the mobile texture parameter value to the given value.
-	 *
-	 *	@param	ParameterName		Name of the parameter to set
-	 *	@param	InValue				The texture value to set it to
-	 */
-	void SetMobileTextureParameterValue(FName& ParameterName, UTexture* InValue);
-	/**
-	 *	Set the mobile vector parameter value to the given value.
-	 *
-	 *	@param	ParameterName		Name of the parameter to set
-	 *	@param	InValue				The vector value to set it to
-	 */
-	void SetMobileVectorParameterValue(FName& ParameterName, const FLinearColor& InValue);
+	
+
+	
+
+	
 
 	/**
 	 * This will iterate over MICs in the world and find identical MICs and replace uses of the 
@@ -5396,7 +5312,7 @@ VERIFY_CLASS_OFFSET_NODIE(UMaterial,Material,ReferencedTextures_DEPRECATED)
 #endif
 VERIFY_CLASS_SIZE_NODIE(UMaterial)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialInstance,MaterialInstance,PhysMaterial)
-VERIFY_CLASS_OFFSET_NODIE(UMaterialInstance,MaterialInstance,ParentLightingGuid)
+VERIFY_CLASS_OFFSET_NODIE(UMaterialInstance,MaterialInstance,ReferencedTextures)
 VERIFY_CLASS_SIZE_NODIE(UMaterialInstance)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialInstanceConstant,MaterialInstanceConstant,FontParameterValues)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialInstanceConstant,MaterialInstanceConstant,VectorParameterValues)

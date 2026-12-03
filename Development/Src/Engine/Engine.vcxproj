@@ -197,6 +197,7 @@
     <ClCompile Include="Src\UnActorTimers.cpp" />
     <ClCompile Include="Src\UnActorComponent.cpp" />
     <ClCompile Include="Src\UnActorFactory.cpp" />
+    <ClCompile Include="Src\UnAnimLifecycle.cpp" />
     <ClCompile Include="Src\UnAnimPlay.cpp" />
     <ClCompile Include="Src\UnAnimTree.cpp" />
     <ClCompile Include="Src\UnAnimTreeDraw.cpp" />

@@ -566,10 +566,12 @@ struct FAnimNotifyEvent
 {
     FLOAT Time;
     class UAnimNotify* Notify;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || defined(UE3_RETAIL_NATIVE_LOOKUP)
     FName Comment;
-#endif // WITH_EDITORONLY_DATA
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT Duration;
+#endif
 
     /** Constructors */
     FAnimNotifyEvent() {}
@@ -1924,10 +1926,66 @@ struct AnimNode_eventOnInit_Parms
     {
     }
 };
-class UAnimNode : public UAnimObject
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+// The reflected BoneAtom in a node is packed, unlike the SIMD working value.
+struct FAnimNodeBoneAtom
+{
+    FLOAT Rotation[4];
+    FVector Translation;
+    FLOAT Scale;
+
+    FAnimNodeBoneAtom& operator=(const FBoneAtom& Atom)
+    {
+        const FQuat Quat = Atom.GetRotation();
+        Rotation[0] = Quat.X;
+        Rotation[1] = Quat.Y;
+        Rotation[2] = Quat.Z;
+        Rotation[3] = Quat.W;
+        Translation = Atom.GetTranslation();
+        Scale = Atom.GetScale();
+        return *this;
+    }
+
+    operator FBoneAtom() const
+    {
+        return FBoneAtom(FQuat(Rotation[0],Rotation[1],Rotation[2],Rotation[3]),Translation,Scale);
+    }
+};
+#endif
+
+class UAnimNode : public
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    UObject
+#else
+    UAnimObject
+#endif
 {
 public:
     //## BEGIN PROPS AnimNode
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FName ClassName;
+    class USkeletalMeshComponent* SkelComponent;
+    TArrayNoInit<class UAnimNodeBlendBase*> ParentNodes;
+    FName NodeName;
+    TArrayNoInit<FBoneAtom> CachedBoneAtoms;
+    FAnimNodeBoneAtom CachedRootMotionDelta;
+    INT bCachedHasRootMotion;
+    BITFIELD bRelevant:1;
+    BITFIELD bJustBecameRelevant:1;
+    BITFIELD bSkipTickWhenZeroWeight:1;
+    BITFIELD bTickDuringPausedAnims:1;
+    INT NodeTickTag;
+    INT NodeCachedAtomsTag;
+    FLOAT NodeTotalWeight;
+    FLOAT TotalWeightAccumulator;
+    INT DrawWidth;
+    INT DrawHeight;
+    INT NodePosX;
+    INT NodePosY;
+    INT OutDrawY;
+    INT InstanceVersionNumber;
+    INT SearchTag;
+#else
     BITFIELD bRelevant:1;
     BITFIELD bJustBecameRelevant:1;
     BITFIELD bTickDuringPausedAnims:1;
@@ -1954,6 +2012,7 @@ public:
 #if WITH_EDITORONLY_DATA
     TArrayNoInit<FCurveKey> LastUpdatedAnimMorphKeys;
 #endif // WITH_EDITORONLY_DATA
+#endif
     //## END PROPS AnimNode
 
     class UAnimNode* FindAnimNode(FName InNodeName);
@@ -1996,7 +2055,11 @@ public:
     {
         ProcessEvent(FindFunctionChecked(ENGINE_OnInit),NULL);
     }
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    DECLARE_ABSTRACT_CLASS(UAnimNode,UObject,0,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UAnimNode,UAnimObject,0,Engine)
+#endif
 	UAnimNode * GetAnimNode() { return this;}
 	// UAnimNode interface
 
@@ -2008,7 +2071,11 @@ public:
 	virtual void CallDeferredInitAnim();
 
 	/** AnimSets have been updated, update all animations */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void AnimSetsUpdated();
+#else
 	virtual void AnimSetsUpdated() {}
+#endif
 
 	/**
 	 *	Called just after a node has been copied from its AnimTreeTemplate version.
@@ -2027,6 +2094,10 @@ public:
 	 *	@param TotalWeight		The eventual weight that this node will have in the final blend. This is the multiplication of weights of all nodes above this one.
 	 */
 	virtual	void	TickAnim(FLOAT DeltaSeconds) {}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void PreTickAnim() {}
+	virtual void PostTickAnim() {}
+#endif
 
 	/** Parent node is requesting a blend out. Give node a chance to delay that. */
 	virtual UBOOL	CanBlendOutFrom() { return TRUE; }
@@ -2185,6 +2256,13 @@ struct FAnimBlendChild
     FName Name;
     class UAnimNode* Anim;
     FLOAT Weight;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT TotalWeight;
+    INT bHasRootMotion;
+    FAnimNodeBoneAtom RootMotion;
+    BITFIELD bMirrorSkeleton:1;
+    INT DrawY;
+#else
     FLOAT BlendWeight;
     BITFIELD bMirrorSkeleton:1;
     BITFIELD bIsAdditive:1;
@@ -2193,6 +2271,7 @@ struct FAnimBlendChild
 #else
     SCRIPT_ALIGN;
 #endif // WITH_EDITORONLY_DATA
+#endif
 
     /** Constructors */
     FAnimBlendChild() {}
@@ -2209,8 +2288,10 @@ public:
     TArrayNoInit<struct FAnimBlendChild> Children;
     BITFIELD bFixNumChildren:1;
     SCRIPT_ALIGN;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BYTE BlendType;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS AnimNodeBlendBase
 
     virtual void PlayAnim(UBOOL bLoop=FALSE,FLOAT Rate=1.000000,FLOAT StartTime=0.000000);
@@ -2221,6 +2302,10 @@ public:
 	virtual void CallDeferredInitAnim();
 
 	// UAnimNode interface
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void InitAnim(USkeletalMeshComponent* MeshComp,UAnimNodeBlendBase* Parent);
+	virtual void AnimSetsUpdated();
+#endif
 	virtual	void TickAnim(FLOAT DeltaSeconds);
 
 	virtual void BuildParentNodesArray();
@@ -2664,6 +2749,38 @@ class UAnimNodeSequence : public UAnimNode
 {
 public:
     //## BEGIN PROPS AnimNodeSequence
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FName AnimSeqName;
+    FLOAT Rate;
+    BITFIELD bPlaying:1;
+    BITFIELD bLooping:1;
+    BITFIELD bCauseActorAnimEnd:1;
+    BITFIELD bCauseActorAnimPlay:1;
+    BITFIELD bUseLegRotationHack2:1;
+    BITFIELD bZeroRootRotation:1;
+    BITFIELD bZeroRootTranslation:1;
+    BITFIELD bDisableWarningWhenAnimNotFound:1;
+    BITFIELD bNoNotifies:1;
+    BITFIELD bForceRefposeWhenNotPlaying:1;
+    BITFIELD bIgnoreRootOffset:1;
+    BITFIELD bIsIssuingNotifies:1;
+    BITFIELD bForceAlwaysSlave:1;
+    BITFIELD bForceAlwaysMaster:1;
+    BITFIELD bSynchronize:1;
+    BITFIELD bShowTimeLineSlider:1;
+    FMatrix AdjustForLegRotationSpaceHack;
+    FLOAT CurrentTime;
+    FLOAT PreviousTime;
+    class UAnimSequence* AnimSeq;
+    INT AnimLinkupIndex;
+    FLOAT NotifyWeightThreshold;
+    FName SynchGroupName;
+    FLOAT SynchPosOffset;
+    class UTexture2D* DebugTrack;
+    class UTexture2D* DebugCarat;
+    BYTE RootBoneOption[3];
+    BYTE RootRotationOption[3];
+#else
     FName AnimSeqName;
     FLOAT Rate;
     BITFIELD bPlaying:1;
@@ -2702,9 +2819,18 @@ public:
     BYTE RootBoneOption[3];
     BYTE RootRotationOption[3];
     TArrayNoInit<class USkelControlBase*> MetaDataSkelControlList;
+#endif
     //## END PROPS AnimNodeSequence
 
     virtual void SetAnim(FName Sequence);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    DECLARE_FUNCTION(execFindNormalizedPositionFromGroupRelativePosition)
+    {
+        P_GET_FLOAT(GroupRelativePosition);
+        P_FINISH;
+        *(FLOAT*)Result=this->FindGroupRelativePosition(GroupRelativePosition);
+    }
+#endif
     virtual void PlayAnim(UBOOL bLoop=FALSE,FLOAT InRate=1.000000,FLOAT StartTime=0.000000);
     virtual void StopAnim();
     virtual void ReplayAnim();
@@ -2788,17 +2914,23 @@ public:
 protected:
 	// Internal
 	/** Returns the camera associated with the skelmesh's owner, if any. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ACamera* GetPlayerCamera() const;
+#endif
 
 public:
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void BeginDestroy();
+#endif
 
 	// AnimNode interface
 	virtual void InitAnim( USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent );
 	/** Deferred Initialization, called only when the node is relevant in the tree. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void DeferredInitAnim();
+#endif
 	virtual void ResetAnimNodeToSource(UAnimNode *SourceNode);
     virtual UBOOL GetCachedResults(FBoneAtomArray& OutAtoms, FBoneAtom& OutRootMotionDelta, INT& bOutHasRootMotion, FCurveKeyArray& OutCurveKeys, INT NumDesiredBones);
     virtual UBOOL ShouldSaveCachedResults();
@@ -2841,7 +2973,11 @@ public:
 	}
 
 	/** Advance animation time. Take care of issuing notifies, looping and so on */
+	#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void AdvanceBy(FLOAT MoveDelta, FLOAT DeltaSeconds, UBOOL bFireNotifies);
+#else
 	void AdvanceBy(FLOAT MoveDelta, FLOAT DeltaSeconds, UBOOL bFireNotifies);
+#endif
 
 	/** Issue any notifies that are passed when moving from the current position to DeltaSeconds in the future. Called from TickAnim. */
 	void IssueNotifies(FLOAT DeltaSeconds);
@@ -2876,9 +3012,13 @@ public:
 	virtual void OnCeaseRelevant();
 
 	/** Starts playing any camera anim we want to play in conjunction with this anim. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void StartCameraAnim();
+#endif
 	/** Stops playing any active camera anim playing in conjunction with this anim. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void StopCameraAnim();
+#endif
 
 	/** Update animation usage **/
 #if !FINAL_RELEASE

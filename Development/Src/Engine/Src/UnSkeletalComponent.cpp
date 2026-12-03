@@ -221,6 +221,7 @@ void USkeletalMeshComponent::PostLoad()
 void USkeletalMeshComponent::DeleteAnimTree()
 {
 	// make sure any playing camera anims are cleaned up
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UINT const NumAnimNodes = AnimTickArray.Num();
 	for(UINT i=0; i<NumAnimNodes; i++)
 	{
@@ -230,7 +231,8 @@ void USkeletalMeshComponent::DeleteAnimTree()
 			SeqNode->StopCameraAnim();
 		}
 	}
-	
+#endif
+
 	// make sure skel component to be released from pool
 	UAnimNodeSlot::ReleaseSequenceNodes(this);
 
@@ -1105,6 +1107,54 @@ void USkeletalMeshComponent::FinishDestroy()
 
 void USkeletalMeshComponent::TickAnimNodes(FLOAT DeltaTime)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	++TickTag;
+	Animations->TotalWeightAccumulator = 1.f;
+	for (INT Index = 0; Index < AnimTickArray.Num(); ++Index)
+	{
+		AnimTickArray(Index)->PreTickAnim();
+	}
+
+	for (INT Index = 0; Index < AnimTickArray.Num(); ++Index)
+	{
+		UAnimNode* const Node = AnimTickArray(Index);
+		Node->bJustBecameRelevant = FALSE;
+		Node->NodeTotalWeight = Min(Node->TotalWeightAccumulator,1.f);
+		Node->TotalWeightAccumulator = 0.f;
+		UBOOL bJustCeasedRelevant = FALSE;
+		if (!Node->bRelevant && Node->NodeTotalWeight > ZERO_ANIMWEIGHT_THRESH)
+		{
+			Node->OnBecomeRelevant();
+			Node->bRelevant = TRUE;
+			Node->bJustBecameRelevant = TRUE;
+		}
+		else if (Node->bRelevant && Node->NodeTotalWeight <= ZERO_ANIMWEIGHT_THRESH)
+		{
+			Node->OnCeaseRelevant();
+			Node->bRelevant = FALSE;
+			bJustCeasedRelevant = TRUE;
+		}
+
+		if ((Node->bRelevant || bJustCeasedRelevant || !Node->bSkipTickWhenZeroWeight)
+			&& (!bPauseAnims || Node->bTickDuringPausedAnims))
+		{
+			Node->NodeTickTag = TickTag;
+			Node->TickAnim(DeltaTime);
+		}
+	}
+
+	if (!bPauseAnims)
+	{
+		if (UAnimTree* Tree = Cast<UAnimTree>(Animations))
+		{
+			Tree->UpdateAnimNodeSeqGroups(DeltaTime);
+		}
+	}
+	for (INT Index = 0; Index < AnimTickArray.Num(); ++Index)
+	{
+		AnimTickArray(Index)->PostTickAnim();
+	}
+#else
 	// before start ticking, clear unused for released node from last tick
 	// I can't do after tick since other component is still referencing - i.e. sound notifier
 	UAnimNodeSlot::FlushReleasedSequenceNodes(this);
@@ -1256,6 +1306,7 @@ void USkeletalMeshComponent::TickAnimNodes(FLOAT DeltaTime)
 		SCOPE_CYCLE_COUNTER(STAT_AnimSyncGroupTime);
 		AnimTree->UpdateAnimNodeSeqGroups(DeltaTime);
 	}
+#endif
 }
 
 /** Update the PredictedLODLevel and MaxDistanceFactor in the component from its MeshObject. */
@@ -5750,6 +5801,43 @@ static FName NAME_InitMorphNodes = FName(TEXT("InitAnimTree_InitMorphNodes"));
 
 void USkeletalMeshComponent::InitAnimTree(UBOOL bForceReInit)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if ((!bForceReInit && bAnimTreeInitialised) || !Animations)
+	{
+		return;
+	}
+
+	UAnimTree* const Tree = Cast<UAnimTree>(Animations);
+	TArray<UAnimNode*> Nodes;
+	Animations->GetNodes(Nodes,TRUE);
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		UAnimNode* const Node = Nodes(Index);
+		Node->ParentNodes.Empty();
+		Node->SkelComponent = NULL;
+		Node->NodeTickTag = TickTag;
+		Node->NodeTotalWeight = 0.f;
+	}
+
+	Animations->InitAnim(this,NULL);
+	++TickTag;
+	AnimTickArray.Reset(Nodes.Num());
+	AnimTickArray.AddItem(Animations);
+	Animations->NodeTickTag = TickTag;
+	Animations->BuildTickArray(AnimTickArray);
+
+	if (Tree)
+	{
+		Tree->InitTreeMorphNodes(this);
+	}
+	InitSkelControls();
+
+	if (Tree && Owner)
+	{
+		Owner->eventPostInitAnimTree(this);
+	}
+	bAnimTreeInitialised = TRUE;
+#else
 	// If not already initialized (or we are forcing a re-init), and we have an AnimTree
 	if( (bForceReInit || !bAnimTreeInitialised) && Animations && (ParentAnimComponent == NULL || bUpdateMorphWhenParentAnimComponentExists))
 	{
@@ -5936,6 +6024,7 @@ void USkeletalMeshComponent::InitAnimTree(UBOOL bForceReInit)
 		debugf(TEXT(" ======= Total Exclusive Time: %fms"), TotalBlendTime * 1000.f);
 #endif
 	}
+#endif
 }
 
 /** 
@@ -7233,6 +7322,13 @@ IMPLEMENT_FUNCTION(USkeletalMeshComponent,INDEX_NONE,execForceSkelUpdate);
  */
 void USkeletalMeshComponent::UpdateAnimations()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Animations)
+	{
+		++TickTag;
+		Animations->AnimSetsUpdated();
+	}
+#else
 	// Call AnimSetsUpdated() on individual nodes. We'll try to do deferred work as much as we can
 	if( Animations )
 	{
@@ -7246,6 +7342,7 @@ void USkeletalMeshComponent::UpdateAnimations()
 			Node->AnimSetsUpdated();
 		}
 	}
+#endif
 }
 
 

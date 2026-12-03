@@ -455,6 +455,7 @@ public:
 	UBOOL IsCompressedShaderCacheComplete(const FCompressedShaderCodeCache* const Cache) const;
 
 	UBOOL IsUniformExpressionSetValid() const;
+	UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& Expressions) const;
 
 	/**
 	 * Builds a list of the shaders in a shader map.

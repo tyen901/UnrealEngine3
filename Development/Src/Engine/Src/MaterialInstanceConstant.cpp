@@ -6,9 +6,25 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "MaterialInstanceConstant.h"
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(UMaterialInstanceConstant);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialInstanceConstant) == 0xbc);
+static_assert(__builtin_offsetof(UMaterialInstanceConstant, FontParameterValues) == 0x8c);
+static_assert(__builtin_offsetof(UMaterialInstanceConstant, ScalarParameterValues) == 0x98);
+static_assert(__builtin_offsetof(UMaterialInstanceConstant, TextureParameterValues) == 0xa4);
+static_assert(__builtin_offsetof(UMaterialInstanceConstant, VectorParameterValues) == 0xb0);
+static_assert(sizeof(FFontParameterValue) == 0x20);
+static_assert(sizeof(FScalarParameterValue) == 0x1c);
+static_assert(sizeof(FTextureParameterValue) == 0x1c);
+static_assert(sizeof(FVectorParameterValue) == 0x28);
+#endif
+
+#if !UE3_RETAIL_TD
 /** Initializes a MIC's rendering thread mirror of the game thread parameter array. */
 template<typename MappingType>
 void InitMICParameters(const UMaterialInstanceConstant* Instance)
@@ -25,6 +41,22 @@ void InitMICParameters(const UMaterialInstanceConstant* Instance)
 		}
 	}
 }
+
+#endif
+#if UE3_RETAIL_TD
+void FMaterialInstanceConstantResource::GameThread_SetParameters(const FParameters& Parameters)
+{
+	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
+		SetMICParameters,
+		FMaterialInstanceConstantResource*, Resource, this,
+		FParameters, Parameters, Parameters,
+	{
+		Resource->VectorParameterArray = Parameters.Vectors;
+		Resource->ScalarParameterArray = Parameters.Scalars;
+		Resource->TextureParameterArray = Parameters.Textures;
+	});
+}
+#endif
 
 UBOOL FMaterialInstanceConstantResource::GetScalarValue(
 	const FName ParameterName, 
@@ -104,7 +136,9 @@ UMaterialInstanceConstant::UMaterialInstanceConstant()
 		if(GIsEditor)
 		{
 			Resources[1] = new FMaterialInstanceConstantResource(this,TRUE,FALSE);
+#if !UE3_RETAIL_TD
 			Resources[2] = new FMaterialInstanceConstantResource(this,FALSE,TRUE);
+#endif
 		}
 		InitResources();
 	}
@@ -112,33 +146,86 @@ UMaterialInstanceConstant::UMaterialInstanceConstant()
 
 void UMaterialInstanceConstant::InitResources()
 {
+#if UE3_RETAIL_TD
+	Super::InitResources();
+	if (GIsUCCMake || HasAnyFlags(RF_ClassDefaultObject))
+	{
+		return;
+	}
+
+	FMaterialInstanceConstantResource::FParameters Parameters;
+	for (INT Index = 0; Index < VectorParameterValues.Num(); ++Index)
+	{
+		const FVectorParameterValue& Parameter = VectorParameterValues(Index);
+		Parameters.Vectors.Set(Parameter.ParameterName, Parameter.ParameterValue);
+	}
+	for (INT Index = 0; Index < ScalarParameterValues.Num(); ++Index)
+	{
+		const FScalarParameterValue& Parameter = ScalarParameterValues(Index);
+		Parameters.Scalars.Set(Parameter.ParameterName, Parameter.ParameterValue);
+	}
+	for (INT Index = 0; Index < TextureParameterValues.Num(); ++Index)
+	{
+		const FTextureParameterValue& Parameter = TextureParameterValues(Index);
+		if (Parameter.ParameterValue)
+		{
+			Parameters.Textures.Set(Parameter.ParameterName, Parameter.ParameterValue);
+		}
+	}
+	for (INT Index = 0; Index < FontParameterValues.Num(); ++Index)
+	{
+		const FFontParameterValue& Parameter = FontParameterValues(Index);
+		if (Parameter.FontValue && Parameter.FontValue->Textures.IsValidIndex(Parameter.FontPage))
+		{
+			Parameters.Textures.Set(Parameter.ParameterName, Parameter.FontValue->Textures(Parameter.FontPage));
+		}
+	}
+
+	for (FMaterialInstanceResource* Resource : Resources)
+	{
+		if (Resource)
+		{
+			static_cast<FMaterialInstanceConstantResource*>(Resource)->GameThread_SetParameters(Parameters);
+		}
+	}
+#else
 	Super::InitResources();
 
 	InitMICParameters<MICScalarParameterMapping>(this);
 	InitMICParameters<MICVectorParameterMapping>(this);
 	InitMICParameters<MICTextureParameterMapping>(this);
 	InitMICParameters<MICFontParameterMapping>(this);
+#endif
 }
 
 void UMaterialInstanceConstant::SetVectorParameterValue(FName ParameterName, const FLinearColor& Value)
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::SetVectorParameterValue"), *ParameterName.ToString());
 #endif
 
 	FVectorParameterValue* ParameterValue = MICVectorParameterMapping::FindParameterByName(this,ParameterName);
+#if UE3_RETAIL_TD
+	const UBOOL bNewParameter = ParameterValue == NULL;
+#endif
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(VectorParameterValues) FVectorParameterValue;
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->ParameterValue.B = Value.B - 1.f;
+#endif
 	}
 
 	// Don't enqueue an update if it isn't needed
-	if (ParameterValue->ParameterValue != Value)
+	if (
+#if UE3_RETAIL_TD
+		bNewParameter ||
+#endif
+		ParameterValue->ParameterValue != Value)
 	{
 		ParameterValue->ParameterValue = Value;
 
@@ -160,23 +247,32 @@ void UMaterialInstanceConstant::SetVectorParameterValue(FName ParameterName, con
 
 void UMaterialInstanceConstant::SetScalarParameterValue(FName ParameterName, FLOAT Value)
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::SetScalarParameterValue"), *ParameterName.ToString());
 #endif
 
 	FScalarParameterValue* ParameterValue = MICScalarParameterMapping::FindParameterByName(this,ParameterName);
+#if UE3_RETAIL_TD
+	const UBOOL bNewParameter = ParameterValue == NULL;
+#endif
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(ScalarParameterValues) FScalarParameterValue;
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->ParameterValue = Value - 1.f;
+#endif
 	}
 
 	// Don't enqueue an update if it isn't needed
-	if (ParameterValue->ParameterValue != Value)
+	if (
+#if UE3_RETAIL_TD
+		bNewParameter ||
+#endif
+		ParameterValue->ParameterValue != Value)
 	{
 		ParameterValue->ParameterValue = Value;
 
@@ -201,25 +297,34 @@ void UMaterialInstanceConstant::SetScalarParameterValue(FName ParameterName, FLO
 //
 void UMaterialInstanceConstant::SetTextureParameterValue(FName ParameterName, UTexture* Value)
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::SetTextureParameterValue"), *ParameterName.ToString());
 #endif
 
 	FTextureParameterValue* ParameterValue = MICTextureParameterMapping::FindParameterByName(this,ParameterName);
 
+#if UE3_RETAIL_TD
+	const UBOOL bNewParameter = ParameterValue == NULL;
+#endif
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(TextureParameterValues) FTextureParameterValue;
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->ParameterValue = 
 			GEngine ? ((Value == GEngine->DefaultTexture) ? NULL : GEngine->DefaultTexture) : NULL;
+#endif
 	}
 
 	// Don't enqueue an update if it isn't needed
-	if (ParameterValue->ParameterValue != Value)
+	if (
+#if UE3_RETAIL_TD
+		bNewParameter ||
+#endif
+		ParameterValue->ParameterValue != Value)
 	{
 		ParameterValue->ParameterValue = Value;
 
@@ -248,24 +353,33 @@ void UMaterialInstanceConstant::SetTextureParameterValue(FName ParameterName, UT
 */
 void UMaterialInstanceConstant::SetFontParameterValue(FName ParameterName,class UFont* FontValue,INT FontPage)
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::SetFontParameterValue"), *ParameterName.ToString());
 #endif
 
 	FFontParameterValue* ParameterValue = MICFontParameterMapping::FindParameterByName(this,ParameterName);
+#if UE3_RETAIL_TD
+	const UBOOL bNewParameter = ParameterValue == NULL;
+#endif
 	if( !ParameterValue )
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(FontParameterValues) FFontParameterValue;
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->FontValue = FontValue == GEngine->TinyFont ? NULL : GEngine->TinyFont;
 		ParameterValue->FontPage = FontPage - 1;
+#endif
 	}
 
 	// Don't enqueue an update if it isn't needed
-	if (ParameterValue->FontValue != FontValue ||
+	if (
+#if UE3_RETAIL_TD
+		bNewParameter ||
+#endif
+		ParameterValue->FontValue != FontValue ||
 		ParameterValue->FontPage != FontPage)
 	{
 		ParameterValue->FontValue = FontValue;
@@ -276,6 +390,7 @@ void UMaterialInstanceConstant::SetFontParameterValue(FName ParameterName,class 
 	}
 }
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceConstant::GetMobileScalarParameterValue(FName ParameterName,FLOAT& OutValue)
 {
 	if (ReentrantFlag)
@@ -304,7 +419,9 @@ UBOOL UMaterialInstanceConstant::GetMobileScalarParameterValue(FName ParameterNa
 
 	return FALSE;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceConstant::GetMobileTextureParameterValue(FName ParameterName,class UTexture*& OutValue)
 {
 	if (ReentrantFlag)
@@ -333,7 +450,9 @@ UBOOL UMaterialInstanceConstant::GetMobileTextureParameterValue(FName ParameterN
 
 	return FALSE;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceConstant::GetMobileVectorParameterValue(FName ParameterName,FLinearColor& OutValue)
 {
 	if (ReentrantFlag)
@@ -362,11 +481,12 @@ UBOOL UMaterialInstanceConstant::GetMobileVectorParameterValue(FName ParameterNa
 
 	return FALSE;
 }
+#endif
 
 /** Removes all parameter values */
 void UMaterialInstanceConstant::ClearParameterValues()
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::ClearParameterValues"), TEXT(""));
 #endif
 
@@ -375,15 +495,19 @@ void UMaterialInstanceConstant::ClearParameterValues()
 	TextureParameterValues.Empty();
 	FontParameterValues.Empty();
 
+#if !UE3_RETAIL_TD
 	if (GUsingMobileRHI)
 	{
 		SetupMobileProperties();
 	}
 
+#endif
+#if !UE3_RETAIL_TD
 	MICVectorParameterMapping::GameThread_ClearParameters(this);
 	MICScalarParameterMapping::GameThread_ClearParameters(this);
 	MICTextureParameterMapping::GameThread_ClearParameters(this);
 	MICFontParameterMapping::GameThread_ClearParameters(this);
+#endif
 
 	// Update the material instance data in the rendering thread.
 	InitResources();
@@ -495,7 +619,7 @@ UBOOL UMaterialInstanceConstant::GetFontParameterValue(FName ParameterName,class
 
 void UMaterialInstanceConstant::SetParent(UMaterialInterface* NewParent)
 {
-#if !FINAL_RELEASE && !CONSOLE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE && !CONSOLE
 	CheckSafeToModifyInGame(TEXT("MIC::SetParent"), TEXT(""));
 #endif
 
@@ -503,10 +627,12 @@ void UMaterialInstanceConstant::SetParent(UMaterialInterface* NewParent)
 	{
 		Super::SetParent(NewParent);
 
+#if !UE3_RETAIL_TD
 		if (GUsingMobileRHI == TRUE)
 		{
 			SetupMobileProperties();
 		}
+#endif
 
 		InitResources();
 	}
@@ -565,8 +691,10 @@ void UMaterialInstanceConstant::PostEditChangeProperty(FPropertyChangedEvent& Pr
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 	InitResources();
 
+#if !UE3_RETAIL_TD
 	// mark that the instance is dirty, and that it may need to be flattened
 	bNeedsMaterialFlattening = TRUE;
+#endif
 
 	UpdateStaticPermutation();
 }
@@ -618,8 +746,10 @@ void UMaterialInstanceConstant::UpdateParameterNames()
 				// Static component mask parameters
 				bDirty = UpdateParameterSet<FStaticComponentMaskParameter, UMaterialExpressionStaticComponentMaskParameter>(StaticParameters[QualityIndex]->StaticComponentMaskParameters, ParentMaterial) || bDirty;
 
+#if !UE3_RETAIL_TD
 				// Static component mask parameters
 				bDirty = UpdateParameterSet<FNormalParameter, UMaterialExpressionTextureSampleParameterNormal>(StaticParameters[QualityIndex]->NormalParameters, ParentMaterial) || bDirty;
+#endif
 			}
 
 			// Atleast 1 parameter changed, initialize parameters
@@ -665,6 +795,7 @@ void UMaterialInstanceConstant::CleanupTextureParameterReferences(const TMap<FNa
 /**
  *	Setup the mobile properties for this instance
  */
+#if !UE3_RETAIL_TD
 void UMaterialInstanceConstant::SetupMobileProperties()
 {
 #if !FLASH
@@ -833,6 +964,7 @@ void UMaterialInstanceConstant::SetupMobileProperties()
 	MobileOpacityMultiplier = Parent->MobileOpacityMultiplier;
 #endif
 }
+#endif
 
 /**
  *	Set the mobile scalar parameter value to the given value.
@@ -840,6 +972,7 @@ void UMaterialInstanceConstant::SetupMobileProperties()
  *	@param	InParameterName		Name of the parameter to set
  *	@param	InValue				The scalar value to set it to
  */
+#if !UE3_RETAIL_TD
 void UMaterialInstanceConstant::SetMobileScalarParameterValue(FName& ParameterName, FLOAT InValue)
 {
 	if (ParameterName == NAME_MobileSpecularPower)
@@ -947,6 +1080,7 @@ void UMaterialInstanceConstant::SetMobileScalarParameterValue(FName& ParameterNa
 		MobileOpacityMultiplier = InValue;
 	}
 }
+#endif
 
 /**
  *	Set the mobile texture parameter value to the given value.
@@ -954,6 +1088,7 @@ void UMaterialInstanceConstant::SetMobileScalarParameterValue(FName& ParameterNa
  *	@param	InParameterName		Name of the parameter to set
  *	@param	InValue				The texture value to set it to
  */
+#if !UE3_RETAIL_TD
 void UMaterialInstanceConstant::SetMobileTextureParameterValue(FName& ParameterName, UTexture* InValue)
 {
 	if (ParameterName == NAME_MobileBaseTexture)
@@ -989,6 +1124,7 @@ void UMaterialInstanceConstant::SetMobileTextureParameterValue(FName& ParameterN
 		MobileDetailTexture3 = InValue;
 	}
 }
+#endif
 
 /**
  *	Set the mobile vector parameter value to the given value.
@@ -996,6 +1132,7 @@ void UMaterialInstanceConstant::SetMobileTextureParameterValue(FName& ParameterN
  *	@param	InParameterName		Name of the parameter to set
  *	@param	InValue				The vector value to set it to
  */
+#if !UE3_RETAIL_TD
 void UMaterialInstanceConstant::SetMobileVectorParameterValue(FName& ParameterName, const FLinearColor& InValue)
 {
 	if (ParameterName == NAME_MobileSpecularColor)
@@ -1019,12 +1156,14 @@ void UMaterialInstanceConstant::SetMobileVectorParameterValue(FName& ParameterNa
 		MobileDefaultUniformColor = InValue;
 	}
 }
+#endif
 
 /**
 * Checks if any of the static parameter values are outdated based on what they reference (eg a normalmap has changed format)
 *
 * @param	EditorParameters	The new static parameters. 
 */
+#if !UE3_RETAIL_TD
 void UMaterialInstanceConstant::CheckStaticParameterValues(FStaticParameterSet* EditorParameters)
 {
 	if(IsTemplate(RF_ClassDefaultObject)==FALSE && Parent)
@@ -1049,6 +1188,7 @@ void UMaterialInstanceConstant::CheckStaticParameterValues(FStaticParameterSet* 
 		}
 	}
 }
+#endif
 
 
 struct FMICKey
@@ -1207,3 +1347,41 @@ void UMaterialInstanceConstant::CollapseMICs(UINT NumFailuresToPrint)
 	debugf(TEXT("\nAfter collapsing there are now %d MICs, with %d of them level MICs."), NewNumberOfMICs, NewNumberOfLevelMICs);
 	debugf(TEXT("Collapsing took %.2f seconds, post-collapse data collection took %.2f seconds."), EndTime - StartTime, appSeconds() - EndTime);
 }
+
+
+#if UE3_RETAIL_TD
+namespace
+{
+const Native* FindMaterialInstanceConstantNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUMaterialInstanceConstantexecClearParameterValues"), static_cast<Native>(&UMaterialInstance::execClearParameterValues) },
+		{ TEXT("intUMaterialInstanceConstantexecSetFontParameterValue"), static_cast<Native>(&UMaterialInstance::execSetFontParameterValue) },
+		{ TEXT("intUMaterialInstanceConstantexecSetVectorParameterValue"), static_cast<Native>(&UMaterialInstance::execSetVectorParameterValue) },
+		{ TEXT("intUMaterialInstanceConstantexecSetTextureParameterValue"), static_cast<Native>(&UMaterialInstance::execSetTextureParameterValue) },
+		{ TEXT("intUMaterialInstanceConstantexecSetScalarParameterValue"), static_cast<Native>(&UMaterialInstance::execSetScalarParameterValue) },
+		{ TEXT("intUMaterialInstanceConstantexecSetParent"), static_cast<Native>(&UMaterialInstance::execSetParent) },
+	};
+
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailMaterialInstanceConstantRegistrant(INT& Lookup)
+{
+	UMaterialInstanceConstant::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMaterialInstanceConstantNative);
+}
+#endif

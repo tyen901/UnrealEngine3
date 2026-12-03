@@ -6097,6 +6097,7 @@ void UMaterialExpressionTextureSampleParameterNormal::SetDefaultTexture()
 	Texture = LoadObject<UTexture2D>(NULL, TEXT("EngineMaterials.DefaultNormal"), NULL, LOAD_None, NULL);
 }
 
+#if !UE3_RETAIL_TD
 void UMaterialExpressionTextureSampleParameterNormal::SetStaticParameterOverrides(const FStaticParameterSet* Permutation)
 {
 	for(INT NormalParameterIndex = 0;NormalParameterIndex < Permutation->NormalParameters.Num();NormalParameterIndex++)
@@ -6114,6 +6115,8 @@ void UMaterialExpressionTextureSampleParameterNormal::ClearStaticParameterOverri
 {
 	InstanceOverride = NULL;
 }
+
+#endif
 
 
 //
@@ -6638,6 +6641,7 @@ void UMaterialExpressionTerrainLayerWeight::GetAllParameterNames(TArray<FName> &
 	}
 }
 
+#if !UE3_RETAIL_TD
 void UMaterialExpressionTerrainLayerWeight::SetStaticParameterOverrides(const FStaticParameterSet* Permutation)
 {
 	for(INT TerrainLayerWeightParameterIndex = 0;TerrainLayerWeightParameterIndex < Permutation->TerrainLayerWeightParameters.Num();TerrainLayerWeightParameterIndex++)
@@ -6655,6 +6659,8 @@ void UMaterialExpressionTerrainLayerWeight::ClearStaticParameterOverrides()
 {
 	InstanceOverride = NULL;
 }
+
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionTerrainLayerSwitch
@@ -6771,6 +6777,7 @@ void UMaterialExpressionTerrainLayerSwitch::GetAllParameterNames(TArray<FName> &
 	}
 }
 
+#if !UE3_RETAIL_TD
 void UMaterialExpressionTerrainLayerSwitch::SetStaticParameterOverrides(const FStaticParameterSet* Permutation)
 {
 	for(INT TerrainLayerWeightParameterIndex = 0;TerrainLayerWeightParameterIndex < Permutation->TerrainLayerWeightParameters.Num();TerrainLayerWeightParameterIndex++)
@@ -6788,6 +6795,8 @@ void UMaterialExpressionTerrainLayerSwitch::ClearStaticParameterOverrides()
 {
 	InstanceOverride = NULL;
 }
+
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionLandscapeLayerBlend
@@ -7030,6 +7039,7 @@ void UMaterialExpressionLandscapeLayerBlend::PostEditChangeProperty(FPropertyCha
 }
 #endif
 
+#if !UE3_RETAIL_TD
 void UMaterialExpressionLandscapeLayerBlend::SetStaticParameterOverrides(const FStaticParameterSet* Permutation)
 {
 	// Check each layer in the LandscapeLayerBlend node to see if it matches any overridden parameters
@@ -7056,6 +7066,8 @@ void UMaterialExpressionLandscapeLayerBlend::ClearStaticParameterOverrides()
 		Layer.InstanceOverride = NULL;
 	}
 }
+
+#endif
 
 void UMaterialExpressionLandscapeLayerBlend::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
 {

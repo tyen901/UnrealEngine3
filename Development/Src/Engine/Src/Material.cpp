@@ -28,6 +28,10 @@ UClass* StaticClassMaterial()
 #endif
 
 FMaterialResource::FMaterialResource(UMaterial* InMaterial):
+#if UE3_RETAIL_TD
+	Material(InMaterial)
+{}
+#else
 	BlendModeOverrideValue(BLEND_Opaque),
 	bIsBlendModeOverrided(FALSE),
 	bIsMaskedOverrideValue(FALSE),
@@ -39,6 +43,7 @@ FMaterialResource::FMaterialResource(UMaterial* InMaterial):
 		bIsMaskedOverrideValue = Material->bIsMasked;
 	}
 }
+#endif
 
 INT FMaterialResource::CompileProperty(EMaterialProperty Property,FMaterialCompiler* Compiler) const
 {
@@ -970,6 +975,7 @@ UBOOL UMaterial::GetStaticComponentMaskParameterValue(FName ParameterName, UBOOL
  * @param	CompressionSettings	Will contain the values of the parameter if successful
  * @return					True if successful
  */
+#if !UE3_RETAIL_TD
 UBOOL UMaterial::GetNormalParameterValue(FName ParameterName, BYTE& OutCompressionSettings, FGuid &OutExpressionGuid)
 {
 	UBOOL bSuccess = FALSE;
@@ -988,6 +994,7 @@ UBOOL UMaterial::GetNormalParameterValue(FName ParameterName, BYTE& OutCompressi
 	}
 	return bSuccess;
 }
+#endif
 
 /**
 * Gets the weightmap index of the given terrain layer weight parameter
@@ -996,6 +1003,7 @@ UBOOL UMaterial::GetNormalParameterValue(FName ParameterName, BYTE& OutCompressi
 * @param	OutWeightmapIndex	Will contain the values of the parameter if successful
 * @return					True if successful
 */
+#if !UE3_RETAIL_TD
 UBOOL UMaterial::GetTerrainLayerWeightParameterValue(FName ParameterName, INT& OutWeightmapIndex, FGuid &OutExpressionGuid)
 {
 	UBOOL bSuccess = FALSE;
@@ -1019,6 +1027,7 @@ UBOOL UMaterial::GetTerrainLayerWeightParameterValue(FName ParameterName, INT& O
 */
 	return bSuccess;
 }
+#endif
 
 FMaterialRenderProxy* UMaterial::GetRenderProxy(UBOOL Selected,UBOOL Hovered) const
 {
@@ -1070,6 +1079,12 @@ UBOOL UMaterial::CompileStaticPermutation(
 {
 	UBOOL CompileSucceeded = FALSE;
 
+#if UE3_RETAIL_TD
+	if (Quality == MSQ_LOW && FallbackMaterial)
+	{
+		return FallbackMaterial->CompileStaticPermutation(StaticParameters, StaticPermutation, Platform, Quality, bFlushExistingShaderMaps, bDebugDump);
+	}
+#endif
 	check(MaterialResources[Quality]);
 
 	//update the static parameter set with the base material's Id
@@ -1077,7 +1092,11 @@ UBOOL UMaterial::CompileStaticPermutation(
 
 	SetStaticParameterOverrides(StaticParameters);
 
+#if UE3_RETAIL_TD
+	if (GUseSeekFreeLoading && !bFlushExistingShaderMaps)
+#else
 	if ((appGetPlatformType() & UE3::PLATFORM_Stripped) || UE3_LEAN_AND_MEAN)
+#endif
 	{
 		//uniform expressions are guaranteed to be updated since they are always generated during cooking
 		CompileSucceeded = StaticPermutation->InitShaderMap(StaticParameters, Platform, Quality);
@@ -1256,9 +1275,13 @@ void UMaterial::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlus
 		}
 
 		UBOOL bSuccess = FALSE;
+#if UE3_RETAIL_TD
+		if (bFlushExistingShaderMaps)
+#else
 		// Force uniform expressions to be regenerated (but allow re-using existing shader maps) if the material resource has legacy uniform expressions
 		// This ensures that the uniform expressions will have the correct indices into MaterialResources[PlatformIndex]->UniformExpressionTextures
 		if ( bFlushExistingShaderMaps || GetLinkerVersion() < VER_UNIFORMEXPRESSION_POSTLOADFIXUP || MaterialResources[QualityIndex]->HasLegacyUniformExpressions())
+#endif
 		{
 			bSuccess = MaterialResources[QualityIndex]->CacheShaders(ShaderPlatform, (EMaterialShaderQuality)QualityIndex, bFlushExistingShaderMaps);
 		}
@@ -1417,7 +1440,6 @@ void UMaterial::Serialize(FArchive& Ar)
 		if (Resource)
 		{
 			Resource->Serialize(Ar);
-			Resource->AddLegacyTextures(ReferencedTextures);
 		}
 	}
 #else

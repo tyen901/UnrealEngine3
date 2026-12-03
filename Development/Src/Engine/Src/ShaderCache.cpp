@@ -507,6 +507,7 @@ IMPLEMENT_COMPARE_CONSTREF(FStaticParameterSet,SortMaterialsByStaticParamSet,
 		if (MaskA.A != MaskB.A) { return (MaskA.A > MaskB.A) * 2 - 1; } 
 	}
 
+#if !UE3_RETAIL_TD
 	if (A.NormalParameters.Num() > B.NormalParameters.Num())
 	{
 		return 1;
@@ -550,6 +551,7 @@ IMPLEMENT_COMPARE_CONSTREF(FStaticParameterSet,SortMaterialsByStaticParamSet,
 
 		if (TerrainLayerWeightA.WeightmapIndex != TerrainLayerWeightB.WeightmapIndex) { return (TerrainLayerWeightA.WeightmapIndex > TerrainLayerWeightB.WeightmapIndex) * 2 - 1; } 
 	}
+#endif
 
 	return 0;
 })

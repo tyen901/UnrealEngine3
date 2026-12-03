@@ -2650,7 +2650,11 @@ public:
     virtual void ForceUpdateComponents(UBOOL bCollisionUpdate=FALSE,UBOOL bTransformOnly=TRUE);
     virtual FString ConsoleCommand(const FString& Command,UBOOL bWriteToLog=TRUE);
     void Sleep(FLOAT Seconds);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    void FinishAnim(class UAnimNodeSequence* SeqNode);
+#else
     void FinishAnim(class UAnimNodeSequence* SeqNode,UBOOL bFinishOnBlendOut=FALSE);
+#endif
     void SetCollisionSize(FLOAT NewRadius,FLOAT NewHeight);
     void SetCollisionType(BYTE NewCollisionType);
     void SetDrawScale(FLOAT NewScale);
@@ -2774,9 +2778,15 @@ public:
     DECLARE_FUNCTION(execFinishAnim)
     {
         P_GET_OBJECT(UAnimNodeSequence,SeqNode);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
         P_GET_UBOOL_OPTX(bFinishOnBlendOut,FALSE);
+#endif
         P_FINISH;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+        this->FinishAnim(SeqNode);
+#else
         this->FinishAnim(SeqNode,bFinishOnBlendOut);
+#endif
     }
     DECLARE_FUNCTION(execSetCollision);
     DECLARE_FUNCTION(execSetCollisionSize)

@@ -6,8 +6,21 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "MaterialInstance.h"
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(UMaterialInstance);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialInstance) == 0x8c);
+static_assert(__builtin_offsetof(UMaterialInstance, PhysMaterial) == 0x5c);
+static_assert(__builtin_offsetof(UMaterialInstance, Parent) == 0x60);
+static_assert(__builtin_offsetof(UMaterialInstance, StaticParameters) == 0x68);
+static_assert(__builtin_offsetof(UMaterialInstance, StaticPermutationResources) == 0x70);
+static_assert(__builtin_offsetof(UMaterialInstance, Resources) == 0x78);
+static_assert(__builtin_offsetof(UMaterialInstance, ReferencedTextures) == 0x80);
+#endif
 
 FMaterialInstanceResource::FMaterialInstanceResource(UMaterialInstance* InOwner,UBOOL bInSelected,UBOOL bInHovered)
 :	Parent(NULL)
@@ -22,6 +35,16 @@ FMaterialInstanceResource::FMaterialInstanceResource(UMaterialInstance* InOwner,
 
 const FMaterial* FMaterialInstanceResource::GetMaterial() const
 {
+#if UE3_RETAIL_TD
+	checkSlow(IsInRenderingThread());
+	const FMaterialResource* Resource = Owner->GetMaterialResource(RetailMaterialResourceSlot(GRHIShaderPlatform));
+	if (Resource && Resource->GetShaderMap())
+	{
+		return Resource;
+	}
+	UMaterialInterface* RenderMaterial = Owner->bHasStaticPermutationResource ? GEngine->DefaultMaterial : Parent;
+	return RenderMaterial->GetRenderProxy(bSelected)->GetMaterial();
+#else
 	checkSlow(IsInRenderingThread());
 
 	// if there are static permutations expected, look for a good one
@@ -60,6 +83,7 @@ const FMaterial* FMaterialInstanceResource::GetMaterial() const
 		//use the parent's material resource
 		return Parent->GetRenderProxy(bSelected,bHovered)->GetMaterial();
 	}
+#endif
 }
 
 /** Called from the game thread to update DistanceFieldPenumbraScale. */
@@ -81,7 +105,9 @@ void FMaterialInstanceResource::GameThread_SetParent(UMaterialInterface* InParen
 	if( GameThreadParent != InParent )
 	{
 		// Set the game thread accessible parent.
+#if !UE3_RETAIL_TD
 		UMaterialInterface* OldParent = GameThreadParent;
+#endif
 		GameThreadParent = InParent;
 
 		// Set the rendering thread's parent and instance pointers.
@@ -94,11 +120,13 @@ void FMaterialInstanceResource::GameThread_SetParent(UMaterialInterface* InParen
 			Resource->Parent = Parent;
 		});
 
+#if !UE3_RETAIL_TD
 		if( OldParent )
 		{
 			// make sure that the old parent sticks around until we've set the new parent on FMaterialInstanceResource
 			OldParent->ParentRefFence.BeginFence();
 		}
+#endif
 	}
 }
 
@@ -209,9 +237,6 @@ void UMaterialInstance::InitResources()
 		}
 		else
 		{
-			// A material instance was loaded with an invalid GEngine.
-			// This is probably because loading the default properties for the GEngine class lead to a material instance being loaded
-			// before GEngine has been created.  In this case, we'll just pull the default material config value straight from the INI.
 			SafeParent = LoadObject<UMaterialInterface>(NULL,TEXT("engine-ini:Engine.Engine.DefaultMaterialName"),NULL,LOAD_None,NULL);
 		}
 	}
@@ -227,11 +252,13 @@ void UMaterialInstance::InitResources()
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	if (!IsTemplate())
 	{
 		// pull down the value
 		bHasQualitySwitch = GetMaterial() ? GetMaterial()->bHasQualitySwitch : FALSE;
 	}
+#endif
 }
 
 /**
@@ -241,7 +268,11 @@ void UMaterialInstance::InitResources()
  */
 EMaterialShaderQuality UMaterialInstance::GetQualityLevel() const
 {
+#if UE3_RETAIL_TD
+	return RetailMaterialResourceSlot(GRHIShaderPlatform);
+#else
 	return Parent ? Parent->GetQualityLevel() : MSQ_HIGH;
+#endif
 }
 
 /**
@@ -269,6 +300,43 @@ UMaterial* UMaterialInstance::GetMaterial()
 /** Returns the textures used to render this material instance for the given platform. */
 void UMaterialInstance::GetUsedTextures(TArray<UTexture*> &OutTextures, EMaterialShaderQuality Quality, UBOOL bAllQualities, UBOOL bAllowOverride)
 {
+#if UE3_RETAIL_TD
+	OutTextures.Empty();
+	const INT FirstSlot = bAllQualities ? MSQ_HIGH : (Quality == MSQ_UNSPECIFIED ? GetQualityLevel() : Quality);
+	const INT EndSlot = bAllQualities ? MSQ_MAX : FirstSlot + 1;
+	for (INT Slot = FirstSlot; Slot < EndSlot; ++Slot)
+	{
+		const FMaterialResource* Resource = StaticPermutationResources[Slot];
+		if (!bHasStaticPermutationResource)
+		{
+			UMaterial* BaseMaterial = GetMaterial();
+			if (!BaseMaterial)
+			{
+				GEngine->DefaultMaterial->GetUsedTextures(OutTextures, Quality, bAllQualities, bAllowOverride);
+				return;
+			}
+			Resource = BaseMaterial->GetMaterialResource(static_cast<EMaterialShaderQuality>(Slot));
+		}
+		if (Resource)
+		{
+			const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >* ExpressionLists[] = {
+				&Resource->GetUniform2DTextureExpressions(), &Resource->GetUniformCubeTextureExpressions()
+			};
+			for (const auto* List : ExpressionLists)
+			{
+				for (INT Index = 0; Index < List->Num(); ++Index)
+				{
+					UTexture* Texture = NULL;
+					(*List)(Index)->GetGameThreadTextureValue(this, *Resource, Texture, bAllowOverride);
+					if (Texture)
+					{
+						OutTextures.AddUniqueItem(Texture);
+					}
+				}
+			}
+		}
+	}
+#else
 	OutTextures.Empty();
 
 	//Do not care if we're running dedicated server
@@ -345,6 +413,7 @@ void UMaterialInstance::GetUsedTextures(TArray<UTexture*> &OutTextures, EMateria
 			}
 		}
 	}
+#endif
 }
 
 /**
@@ -534,6 +603,10 @@ FMaterialResource* UMaterialInstance::AllocateResource()
  */
 FMaterialResource* UMaterialInstance::GetMaterialResource(EMaterialShaderQuality OverrideQuality)
 {
+#if UE3_RETAIL_TD
+	const EMaterialShaderQuality Slot = OverrideQuality == MSQ_UNSPECIFIED ? GetQualityLevel() : OverrideQuality;
+	return bHasStaticPermutationResource ? StaticPermutationResources[Slot] : NULL;
+#else
 	//if there is a static permutation resource, use that
 	if(bHasStaticPermutationResource)
 	{
@@ -545,12 +618,14 @@ FMaterialResource* UMaterialInstance::GetMaterialResource(EMaterialShaderQuality
 
 	//there was no static permutation resource
 	return Parent ? Parent->GetMaterialResource(OverrideQuality) : NULL;
+#endif
 }
 
 /*
  * get the Mobile Texture of the Material instance. If none is assigned to the MI, then check its' parent for a texture
  * @return Material Instance Texture || Parents Texture || NULL
  */
+#if !UE3_RETAIL_TD
 UTexture* UMaterialInstance::GetMobileTexture(const INT MobileTextureUnit)
 {
 	UTexture* MyTexture = UMaterialInterface::GetMobileTexture( MobileTextureUnit );
@@ -558,9 +633,13 @@ UTexture* UMaterialInstance::GetMobileTexture(const INT MobileTextureUnit)
 	return ( MyTexture && MyTexture != GEngine->DefaultTexture ) ? 
 				MyTexture : Parent ? Parent->GetMobileTexture(MobileTextureUnit) : NULL;
 }
+#endif
 
 FMaterialRenderProxy* UMaterialInstance::GetRenderProxy(UBOOL Selected, UBOOL bHovered) const
 {
+#if UE3_RETAIL_TD
+	return Resources[Selected ? 1 : 0];
+#else
 	check(!( Selected || bHovered ) || GIsEditor);
 #if WITH_EDITOR
 	if ((GEmulateMobileRendering == FALSE)||(GForceDisableEmulateMobileRendering))
@@ -579,6 +658,7 @@ FMaterialRenderProxy* UMaterialInstance::GetRenderProxy(UBOOL Selected, UBOOL bH
 		}
 		return Resources[Selected ? 1 : ( bHovered ? 2 : 0 )];
 	}
+#endif
 #endif
 }
 
@@ -608,6 +688,7 @@ UPhysicalMaterial* UMaterialInstance::GetPhysicalMaterial() const
 /**
  * Returns the lookup texture to be used in the physical material mask.  Tries to get the parents lookup texture if not overridden here. 
  */
+#if !UE3_RETAIL_TD
 UTexture2D* UMaterialInstance::GetPhysicalMaterialMaskTexture() const
 {
 	if(ReentrantFlag)
@@ -630,10 +711,12 @@ UTexture2D* UMaterialInstance::GetPhysicalMaterialMaskTexture() const
 		return NULL;
 	}
 }
+#endif
 	
 /** 
  * Returns the UV channel that should be used to look up physical material mask information. Tries to get the parents UV channel if not present here.
  */
+#if !UE3_RETAIL_TD
 INT UMaterialInstance::GetPhysMaterialMaskUVChannel() const
 {
 	if(ReentrantFlag)
@@ -656,18 +739,22 @@ INT UMaterialInstance::GetPhysMaterialMaskUVChannel() const
 		return -1;
 	}
 }
+#endif
 
 /**
  *	Setup the mobile properties for this instance
  */
+#if !UE3_RETAIL_TD
 void UMaterialInstance::SetupMobileProperties()
 {
 	// 
 }
+#endif
 
 /**
  * Returns the black physical material to be used in the physical material mask.  Tries to get the parents black phys mat if not overridden here. 
  */
+#if !UE3_RETAIL_TD
 UPhysicalMaterial* UMaterialInstance::GetBlackPhysicalMaterial() const
 {
 	if(ReentrantFlag)
@@ -690,10 +777,12 @@ UPhysicalMaterial* UMaterialInstance::GetBlackPhysicalMaterial() const
 		return NULL;
 	}
 }
+#endif
 
 /**
  * Returns the white physical material to be used in the physical material mask.  Tries to get the parents white phys mat if not overridden here. 
  */
+#if !UE3_RETAIL_TD
 UPhysicalMaterial* UMaterialInstance::GetWhitePhysicalMaterial() const
 {
 	if(ReentrantFlag)
@@ -716,6 +805,7 @@ UPhysicalMaterial* UMaterialInstance::GetWhitePhysicalMaterial() const
 		return NULL;
 	}
 }
+#endif
 
 /**
 * Makes a copy of all the instance's inherited and overridden static parameters
@@ -729,11 +819,17 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 	if (Parent)
 	{
 		UMaterial * ParentMaterial = Parent->GetMaterial();
+#if UE3_RETAIL_TD
+		const FStaticParameterSet* Parameters = StaticParameters[MSQ_HIGH];
+#else
+		const FStaticParameterSet* Parameters = StaticParameters[GetQualityLevel()];
+#endif
 		TArray<FName> ParameterNames;
 		TArray<FGuid> Guids;
 
 		// Static Switch Parameters
 		ParentMaterial->GetAllStaticSwitchParameterNames(ParameterNames, Guids);
+#if !UE3_RETAIL_TD
 		if (ParentMaterial->bUsedWithLandscape )
 		{
 			ULandscapeMaterialInstanceConstant* LandscapeMIC = Cast<ULandscapeMaterialInstanceConstant>(this);
@@ -743,6 +839,7 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 				Guids.AddItem(FGuid());
 			}
 		}
+#endif
 		InStaticParameters->StaticSwitchParameters.AddZeroed(ParameterNames.Num());
 		for(INT ParameterIdx=0; ParameterIdx<ParameterNames.Num(); ParameterIdx++)
 		{
@@ -762,9 +859,9 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 			ParentParameter.ExpressionGUID = ExpressionId;
 
 			//if the SourceInstance is overriding this parameter, use its settings
-			for(INT ParameterIdx = 0; ParameterIdx < StaticParameters[GetQualityLevel()]->StaticSwitchParameters.Num(); ParameterIdx++)
+			for(INT ParameterIdx = 0; ParameterIdx < Parameters->StaticSwitchParameters.Num(); ParameterIdx++)
 			{
-				const FStaticSwitchParameter &StaticSwitchParam = StaticParameters[GetQualityLevel()]->StaticSwitchParameters(ParameterIdx);
+				const FStaticSwitchParameter &StaticSwitchParam = Parameters->StaticSwitchParameters(ParameterIdx);
 
 				if(ParameterName == StaticSwitchParam.ParameterName)
 				{
@@ -804,9 +901,9 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 			ParentParameter.ExpressionGUID = ExpressionId;
 
 			//if the SourceInstance is overriding this parameter, use its settings
-			for(INT ParameterIdx = 0; ParameterIdx < StaticParameters[GetQualityLevel()]->StaticComponentMaskParameters.Num(); ParameterIdx++)
+			for(INT ParameterIdx = 0; ParameterIdx < Parameters->StaticComponentMaskParameters.Num(); ParameterIdx++)
 			{
-				const FStaticComponentMaskParameter &StaticComponentMaskParam = StaticParameters[GetQualityLevel()]->StaticComponentMaskParameters(ParameterIdx);
+				const FStaticComponentMaskParameter &StaticComponentMaskParam = Parameters->StaticComponentMaskParameters(ParameterIdx);
 
 				if(ParameterName == StaticComponentMaskParam.ParameterName)
 				{
@@ -822,6 +919,7 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// Normal Parameters
 		ParentMaterial->GetAllNormalParameterNames(ParameterNames, Guids);
 		InStaticParameters->NormalParameters.AddZeroed(ParameterNames.Num());
@@ -892,6 +990,7 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 				}
 			}
 		}
+#endif
 	}
 }
 
@@ -904,15 +1003,37 @@ void UMaterialInstance::GetStaticParameterValues(FStaticParameterSet* InStaticPa
 */
 UBOOL UMaterialInstance::SetStaticParameterValues(const FStaticParameterSet* EditorParameters)
 {
+#if UE3_RETAIL_TD
+	check(IsInGameThread());
+	bStaticPermutationDirty = StaticParameters[MSQ_HIGH]->ShouldMarkDirty(EditorParameters);
+	if (Parent)
+	{
+		const EMaterialShaderQuality Slot = GetQualityLevel();
+		const FMaterialResource* ParentResource = Parent->GetMaterial()->GetMaterialResource(Slot);
+		if (ParentResource->GetId() != StaticParameters[Slot]->BaseMaterialId)
+		{
+			bStaticPermutationDirty = TRUE;
+		}
+		if (bStaticPermutationDirty)
+		{
+			for (FStaticParameterSet* Parameters : StaticParameters)
+			{
+				*Parameters = *EditorParameters;
+			}
+		}
+	}
+	return bStaticPermutationDirty;
+#else
 	check(IsInGameThread());
 
 	for (INT QualityIndex = 0; QualityIndex < MSQ_MAX; QualityIndex++)
 	{
-		// don't need to set the parameters if we don't have a quality switch
+#if !UE3_RETAIL_TD
 		if (QualityIndex != MSQ_HIGH && !bHasQualitySwitch)
 		{
 			continue;
 		}
+#endif
 
 		if (StaticParameters[QualityIndex])
 		{
@@ -949,6 +1070,7 @@ UBOOL UMaterialInstance::SetStaticParameterValues(const FStaticParameterSet* Edi
 	}
 
 	return bStaticPermutationDirty;
+#endif
 }
 
 /**
@@ -991,6 +1113,15 @@ void UMaterialInstance::UpdateStaticPermutation()
 */
 void UMaterialInstance::InitStaticPermutation()
 {
+#if UE3_RETAIL_TD
+	if (Parent && bHasStaticPermutationResource)
+	{
+		FStaticParameterSet UpdatedStaticParameters;
+		GetStaticParameterValues(&UpdatedStaticParameters);
+		SetStaticParameterValues(&UpdatedStaticParameters);
+	}
+	CacheResourceShaders(GRHIShaderPlatform);
+#else
 	if (appGetPlatformType() & UE3::PLATFORM_WindowsServer)
 	{
 		// Do nothing
@@ -1046,6 +1177,7 @@ void UMaterialInstance::InitStaticPermutation()
 		//Make sure the material resource shaders are cached.
 		CacheResourceShaders(GRHIShaderPlatform, FALSE);
 	}
+#endif
 }
 
 /**
@@ -1055,8 +1187,40 @@ void UMaterialInstance::InitStaticPermutation()
 * @param bFlushExistingShaderMaps - forces a compile, removes existing shader maps from shader cache.
 * @param bForceAllPlatforms - compile for all platforms, not just the current.
 */
+#if UE3_RETAIL_TD
+void UMaterialInstance::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps, UBOOL bDebugDump, UBOOL bCacheAllPlatforms)
+#else
 void UMaterialInstance::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps, UBOOL bDebugDump)
+#endif
 {
+#if UE3_RETAIL_TD
+	if (!bHasStaticPermutationResource)
+	{
+		ReleaseStaticPermutations();
+		return;
+	}
+
+	AllocateStaticPermutations();
+	const EMaterialShaderQuality PlatformSlot = RetailMaterialResourceSlot(ShaderPlatform);
+	const EShaderPlatform PcDefaults[] = {SP_PCD3D_SM3, SP_PCD3D_SM2};
+	for (INT Index = 0; Index < ARRAY_COUNT(StaticPermutationResources); ++Index)
+	{
+		const EMaterialShaderQuality Slot = static_cast<EMaterialShaderQuality>(Index);
+		FMaterialResource* Resource = StaticPermutationResources[Slot];
+		if ((GIsEditor && !Resource->GetId().IsValid()) || bFlushExistingShaderMaps)
+		{
+			MarkPackageDirty();
+		}
+		if (Slot != PlatformSlot && !bCacheAllPlatforms)
+		{
+			continue;
+		}
+
+		const EShaderPlatform ResourcePlatform = Slot == PlatformSlot ? ShaderPlatform : PcDefaults[Slot];
+		CompileStaticPermutation(StaticParameters[Slot], Resource, ResourcePlatform, Slot, bFlushExistingShaderMaps, bDebugDump);
+		bStaticPermutationDirty = FALSE;
+	}
+#else
 #if WITH_EDITOR
 	UBOOL bForceMobileEmulationUpdate = FALSE;
 #endif
@@ -1169,6 +1333,7 @@ void UMaterialInstance::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBO
 
 #if WITH_EDITOR
 	FMobileEmulationMaterialManager::GetManager()->UpdateMaterialInterface(this, bForceMobileEmulationUpdate, FALSE);
+#endif
 #endif
 }
 
@@ -1347,6 +1512,7 @@ UBOOL UMaterialInstance::GetStaticComponentMaskParameterValue(FName ParameterNam
 * @param	CompressionSettings	Will contain the values of the parameter if successful
 * @return					True if successful
 */
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstance::GetNormalParameterValue(FName ParameterName, BYTE& OutCompressionSettings, FGuid &OutExpressionGuid)
 {
 	if(ReentrantFlag)
@@ -1383,6 +1549,7 @@ UBOOL UMaterialInstance::GetNormalParameterValue(FName ParameterName, BYTE& OutC
 		return FALSE;
 	}
 }
+#endif
 
 /**
 * Gets the weightmap index of the given terrain layer weight parameter
@@ -1391,6 +1558,7 @@ UBOOL UMaterialInstance::GetNormalParameterValue(FName ParameterName, BYTE& OutC
 * @param	OutWeightmapIndex	Will contain the values of the parameter if successful
 * @return					True if successful
 */
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstance::GetTerrainLayerWeightParameterValue(FName ParameterName, INT& OutWeightmapIndex, FGuid &OutExpressionGuid)
 {
 	if(ReentrantFlag)
@@ -1427,6 +1595,7 @@ UBOOL UMaterialInstance::GetTerrainLayerWeightParameterValue(FName ParameterName
 		return FALSE;
 	}
 }
+#endif
 
 /** === USurface interface === */
 /** 
@@ -1503,6 +1672,13 @@ void UMaterialInstance::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 
 void UMaterialInstance::PreSave()
 {
+#if UE3_RETAIL_TD
+	Super::PreSave();
+	if (!GIsUCCMake && !GIsCooking)
+	{
+		CacheResourceShaders(GRHIShaderPlatform, FALSE, FALSE, TRUE);
+	}
+#else
 	Super::PreSave();
 
 #if WITH_EDITORONLY_DATA
@@ -1522,10 +1698,31 @@ void UMaterialInstance::PreSave()
 		}
 	}
 #endif // WITH_EDITORONLY_DATA
+#endif
 }
 
 void UMaterialInstance::Serialize(FArchive& Ar)
 {
+#if UE3_RETAIL_TD
+	Super::Serialize(Ar);
+	if (bHasStaticPermutationResource)
+	{
+		for (INT Slot = 0; Slot < ARRAY_COUNT(StaticPermutationResources); ++Slot)
+		{
+			FMaterialResource*& Resource = StaticPermutationResources[Slot];
+			if (Ar.IsSaving())
+			{
+				Resource->RemoveExpressions();
+			}
+			if (Ar.IsLoading())
+			{
+				Resource = AllocateResource();
+			}
+			Resource->Serialize(Ar);
+			StaticParameters[Slot]->Serialize(Ar);
+		}
+	}
+#else
 	Super::Serialize(Ar);
 
 	//only serialize the static permutation resource if one exists
@@ -1640,10 +1837,23 @@ void UMaterialInstance::Serialize(FArchive& Ar)
 			}
 		}
 	}
+#endif
 }
 
 void UMaterialInstance::PostLoad()
 {
+#if UE3_RETAIL_TD
+	Super::PostLoad();
+	if (bHasStaticPermutationResource && !Parent)
+	{
+		bHasStaticPermutationResource = FALSE;
+	}
+	InitStaticPermutation();
+	if (!IsTemplate())
+	{
+		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+	}
+#else
 	Super::PostLoad();
 
 	//fixup the instance if the parent doesn't exist anymore
@@ -1706,10 +1916,23 @@ void UMaterialInstance::PostLoad()
 			}
 		}
 	}
+#endif
 }
 
 void UMaterialInstance::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if UE3_RETAIL_TD
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+	if (!Parent)
+	{
+		bHasStaticPermutationResource = FALSE;
+	}
+	InitStaticPermutation();
+	if (!IsTemplate())
+	{
+		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+	}
+#else
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
@@ -1739,6 +1962,7 @@ void UMaterialInstance::PostEditChangeProperty(FPropertyChangedEvent& PropertyCh
 			Resources[i]->UpdateDistanceFieldPenumbraScale(GetDistanceFieldPenumbraScale());
 		}
 	}
+#endif
 }
 
 void UMaterialInstance::BeginDestroy()
@@ -1774,7 +1998,9 @@ void UMaterialInstance::FinishDestroy()
 		if(GIsEditor)
 		{
 			BeginCleanup(Resources[1]);
+#if !UE3_RETAIL_TD
 			BeginCleanup(Resources[2]);
+#endif
 		}
 	}
 
@@ -1876,6 +2102,7 @@ void UMaterialInstance::CheckSafeToModifyInGame(const TCHAR* FuncName, const TCH
  *	@return	UBOOL	TRUE if the textures have changed.
  *					FALSE if they have not.
  */
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstance::UpdateLightmassTextureTracking()
 {
 	UBOOL bTexturesHaveChanged = FALSE;
@@ -1922,8 +2149,10 @@ UBOOL UMaterialInstance::UpdateLightmassTextureTracking()
 
 	return bTexturesHaveChanged;
 }
+#endif
 
 /** @return	The bCastShadowAsMasked value for this material. */
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstance::GetCastShadowAsMasked() const
 {
 	if (LightmassSettings.bOverrideCastShadowAsMasked)
@@ -1938,8 +2167,10 @@ UBOOL UMaterialInstance::GetCastShadowAsMasked() const
 
 	return FALSE;
 }
+#endif
 
 /** @return	The Emissive boost value for this material. */
+#if !UE3_RETAIL_TD
 FLOAT UMaterialInstance::GetEmissiveBoost() const
 {
 	if (LightmassSettings.bOverrideEmissiveBoost)
@@ -1954,8 +2185,10 @@ FLOAT UMaterialInstance::GetEmissiveBoost() const
 
 	return 1.0f;
 }
+#endif
 
 /** @return	The Diffuse boost value for this material. */
+#if !UE3_RETAIL_TD
 FLOAT UMaterialInstance::GetDiffuseBoost() const
 {
 	if (LightmassSettings.bOverrideDiffuseBoost)
@@ -1970,8 +2203,10 @@ FLOAT UMaterialInstance::GetDiffuseBoost() const
 
 	return 1.0f;
 }
+#endif
 
 /** @return	The Specular boost value for this material. */
+#if !UE3_RETAIL_TD
 FLOAT UMaterialInstance::GetSpecularBoost() const
 {
 	if (LightmassSettings.bOverrideSpecularBoost)
@@ -1986,8 +2221,10 @@ FLOAT UMaterialInstance::GetSpecularBoost() const
 
 	return 1.0f;
 }
+#endif
 
 /** @return	The ExportResolutionScale value for this material. */
+#if !UE3_RETAIL_TD
 FLOAT UMaterialInstance::GetExportResolutionScale() const
 {
 	if (LightmassSettings.bOverrideExportResolutionScale)
@@ -2002,7 +2239,9 @@ FLOAT UMaterialInstance::GetExportResolutionScale() const
 
 	return 1.0f;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 FLOAT UMaterialInstance::GetDistanceFieldPenumbraScale() const
 {
 	if (LightmassSettings.bOverrideDistanceFieldPenumbraScale)
@@ -2017,6 +2256,7 @@ FLOAT UMaterialInstance::GetDistanceFieldPenumbraScale() const
 
 	return 1.0f;
 }
+#endif
 
 /**
  *	Get all of the textures in the expression chain for the given property (ie fill in the given array with all textures in the chain).
@@ -2059,3 +2299,42 @@ UBOOL UMaterialInstance::GetTexturesInPropertyChain(EMaterialProperty InProperty
 	}
 	return FALSE;
 }
+
+
+#if UE3_RETAIL_TD
+namespace
+{
+const Native* FindMaterialInstanceNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUMaterialInstanceexecClearParameterValues"), static_cast<Native>(&UMaterialInstance::execClearParameterValues) },
+		{ TEXT("intUMaterialInstanceexecSetFontParameterValue"), static_cast<Native>(&UMaterialInstance::execSetFontParameterValue) },
+		{ TEXT("intUMaterialInstanceexecSetTextureParameterValue"), static_cast<Native>(&UMaterialInstance::execSetTextureParameterValue) },
+		{ TEXT("intUMaterialInstanceexecSetScalarCurveParameterValue"), static_cast<Native>(&UMaterialInstance::execSetScalarCurveParameterValue) },
+		{ TEXT("intUMaterialInstanceexecSetScalarParameterValue"), static_cast<Native>(&UMaterialInstance::execSetScalarParameterValue) },
+		{ TEXT("intUMaterialInstanceexecSetVectorParameterValue"), static_cast<Native>(&UMaterialInstance::execSetVectorParameterValue) },
+		{ TEXT("intUMaterialInstanceexecSetParent"), static_cast<Native>(&UMaterialInstance::execSetParent) },
+	};
+
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailMaterialInstanceRegistrant(INT& Lookup)
+{
+	UMaterialInstance::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMaterialInstanceNative);
+}
+#endif
