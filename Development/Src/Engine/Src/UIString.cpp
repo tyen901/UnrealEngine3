@@ -33,6 +33,11 @@ void FUIStringNode::ApplyStyle(const FUICombinedStyleData&)
 {
 }
 
+void FUIStringNode::CalculateExtent(FLOAT, FLOAT)
+{
+	Extent = FVector2D(0.f, 0.f);
+}
+
 void FUIStringNode::AddReferencedObjects(FArchive& Ar)
 {
 	Ar << NodeDataStore;
@@ -41,6 +46,23 @@ void FUIStringNode::AddReferencedObjects(FArchive& Ar)
 void FUIStringNode_Text::ApplyStyle(const FUICombinedStyleData& Style)
 {
 	NodeStyleParameters = Style;
+}
+
+void FUIStringNode_Text::CalculateExtent(FLOAT, FLOAT ViewportHeight)
+{
+	UFont* Font = NodeStyleParameters.DrawFont;
+	if (Font)
+	{
+		FTextSizingParameters Parameters(Font, Scaling.X, Scaling.Y, ViewportHeight);
+		Parameters.SpacingAdjust = NodeStyleParameters.TextSpacingAdjust;
+		const TCHAR* Text = *RenderedText;
+		if (bForceWrap && *Text == TCHAR('\n'))
+		{
+			++Text;
+		}
+		UCanvas::CanvasStringSize(Parameters, Text);
+		Extent = FVector2D(Parameters.DrawXL, Parameters.DrawYL);
+	}
 }
 
 void FUIStringNode_Text::AddReferencedObjects(FArchive& Ar)
@@ -54,6 +76,21 @@ void FUIStringNode_Image::ApplyStyle(const FUICombinedStyleData& Style)
 	if (Image)
 	{
 		Image->ImageStyleData = Style;
+	}
+}
+
+void FUIStringNode_Image::CalculateExtent(FLOAT LineHeight, FLOAT)
+{
+	if (Image)
+	{
+		Image->GetSurfaceSize(Extent.X, Extent.Y);
+		if (ForcedExtent.X != 0.f)
+		{
+			Extent.X = ForcedExtent.X;
+		}
+		Extent.Y = ForcedExtent.Y != 0.f ? ForcedExtent.Y : LineHeight;
+		Extent.X *= Scaling.X;
+		Extent.Y *= Scaling.Y;
 	}
 }
 
@@ -487,6 +524,81 @@ void UUIString::GetResolvedDataStores(TArray<UUIDataStore*>& OutBoundDataStores)
 		{
 			OutBoundDataStores.AddUniqueItem(DataStore);
 		}
+	}
+}
+
+namespace
+{
+FLOAT GetScaledDefaultCharHeight(UFont* Font, FLOAT ViewportHeight)
+{
+	FLOAT Width, Height;
+	GetCanvasDefaultCharSize(Font, Width, Height, ViewportHeight);
+	return Height * Font->GetScalingFactor(ViewportHeight);
+}
+}
+
+FLOAT UUIString::GetDominantLineHeight(FLOAT ViewportHeight) const
+{
+	UFont* DefaultFont = StringStyleData.DrawFont;
+	if (!StringStyleData.bInitialized || !DefaultFont)
+	{
+		return 0.f;
+	}
+
+	FLOAT Height = 0.f;
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		const FUIStringNode& Node = *Nodes(Index);
+		if (const FUICombinedStyleData* Style = Node.GetTextStyle())
+		{
+			UFont* Font = DefaultFont;
+			if (!Node.GetText(TRUE) && FUIStringParser::StringContainsMarkup(Node.SourceText) && Style->DrawFont)
+			{
+				Font = Style->DrawFont;
+			}
+			Height = Max(Height, GetScaledDefaultCharHeight(Font, ViewportHeight));
+		}
+	}
+	return Height != 0.f ? Height : GetScaledDefaultCharHeight(DefaultFont, ViewportHeight);
+}
+
+void UUIString::ResetFormatting()
+{
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		FUIStringNode* Node = Nodes(Index);
+		Node->bForceWrap = FALSE;
+		if (!Node->IsFormattedNodeParent())
+		{
+			continue;
+		}
+
+		INT End = Index + 1;
+		while (Nodes.IsValidIndex(End))
+		{
+			FUIStringNode* Parent = Nodes(End)->ParentNode;
+			while (Parent && Parent != Node)
+			{
+				Parent = Parent->ParentNode;
+			}
+			if (Parent != Node)
+			{
+				break;
+			}
+			++End;
+		}
+		const INT Descendants = End - Index - 1;
+		if (Descendants)
+		{
+			for (INT ChildIndex = End - 1; ChildIndex > Index; --ChildIndex)
+			{
+				delete Nodes(ChildIndex);
+			}
+			Nodes.Remove(Index + 1, Descendants);
+		}
+
+		Nodes(Index) = new FUIStringNode_Text(*static_cast<FUIStringNode_Text*>(Node));
+		delete Node;
 	}
 }
 

@@ -2430,7 +2430,11 @@ void StringSize(UFont* Font,INT& XL,INT& YL,const TCHAR* Text)
  * @param	DefaultCharHeight	[out] will be set to the height of the typical character
  * @param	pDefaultChar		if specified, pointer to a single character to use for calculating the default character size
  */
-static void GetDefaultCharSize( UFont* DrawFont, FLOAT& DefaultCharWidth, FLOAT& DefaultCharHeight, FLOAT ViewportHeight, const TCHAR* pDefaultChar=NULL )
+#if UE3_RETAIL_TD
+void GetCanvasDefaultCharSize( UFont* DrawFont, FLOAT& DefaultCharWidth, FLOAT& DefaultCharHeight, FLOAT ViewportHeight, const TCHAR* pDefaultChar )
+#else
+static void GetCanvasDefaultCharSize( UFont* DrawFont, FLOAT& DefaultCharWidth, FLOAT& DefaultCharHeight, FLOAT ViewportHeight, const TCHAR* pDefaultChar=NULL )
+#endif
 {
 	// Get the scaling and resolution information from the font.
 	const INT PageIndex = DrawFont->GetResolutionPageIndex(ViewportHeight);
@@ -2468,14 +2472,20 @@ void UCanvas::CanvasStringSize( FTextSizingParameters& Parameters, const TCHAR* 
 		const TCHAR* pCurrentPos = pText;
 
 		// Get the scaling and resolution information from the font.
-		const FLOAT FontResolutionTest = GEngine != NULL && GEngine->GameViewport && GEngine->GameViewport->Viewport != NULL 
+		FLOAT FontResolutionTest = GEngine != NULL && GEngine->GameViewport && GEngine->GameViewport->Viewport != NULL
 			? GEngine->GameViewport->Viewport->GetSizeY() : 768.f;
+#if UE3_RETAIL_TD
+		if (Parameters.ViewportHeight > 0.f)
+		{
+			FontResolutionTest = Parameters.ViewportHeight;
+		}
+#endif
 		const INT PageIndex = Parameters.DrawFont->GetResolutionPageIndex(FontResolutionTest);
 		const FLOAT FontScale = Parameters.DrawFont->GetScalingFactor(FontResolutionTest);
 
 		// get a default character width and height to be used for non-renderable characters
 		FLOAT DefaultCharWidth, DefaultCharHeight;
-		GetDefaultCharSize( Parameters.DrawFont, DefaultCharWidth, DefaultCharHeight, FontResolutionTest );
+		GetCanvasDefaultCharSize( Parameters.DrawFont, DefaultCharWidth, DefaultCharHeight, FontResolutionTest );
 
 		// we'll need to use scaling in multiple places, so create a variable to hold it so that if we modify
 		// how the scale is calculated we only have to update these two lines
@@ -2584,7 +2594,7 @@ void UCanvas::WrapString( FTextSizingParameters& Parameters, FLOAT CurX, const T
 
 	// calculate the width of the default character for this font; this will be used as the size for non-printable characters
 	FLOAT DefaultCharWidth, DefaultCharHeight;
-	GetDefaultCharSize(Parameters.DrawFont, DefaultCharWidth, DefaultCharHeight, ViewportHeight, EOL);
+	GetCanvasDefaultCharSize(Parameters.DrawFont, DefaultCharWidth, DefaultCharHeight, ViewportHeight, EOL);
 	DefaultCharWidth *= ScaleX;
 	DefaultCharHeight *= ScaleY;
 

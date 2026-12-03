@@ -653,6 +653,7 @@ extern INT DrawString(
 );
 
 #if UE3_RETAIL_TD
+void GetCanvasDefaultCharSize(UFont* Font, FLOAT& Width, FLOAT& Height, FLOAT ViewportHeight, const TCHAR* DefaultCharacter=NULL);
 extern INT DrawUIString(FCanvas* Canvas, FLOAT X, FLOAT Y, const TCHAR* Text, UFont* Font,
 	const FLinearColor& Color, FLOAT XScale, FLOAT YScale, FLOAT Spacing,
 	const FLOAT* ViewportHeight, UBOOL bForcePixelAlignment);
