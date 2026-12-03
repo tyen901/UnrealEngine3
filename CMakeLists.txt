@@ -702,6 +702,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailUnrealEdEngine.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailEditorMainMenu.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorMenuButton.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorStatusBars.cpp"
             "${stock_ue3}/UnrealEd/Src/EditorFrameCommands.cpp"

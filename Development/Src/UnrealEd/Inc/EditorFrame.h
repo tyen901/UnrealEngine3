@@ -1008,12 +1008,30 @@ public:
 	/** Destructor */
 	virtual ~WxMainMenu();
 
-	/** List of MRU and favorite files */
 #if UE3_RETAIL_TD
+private:
+	wxMenu* FileMenu;
+	wxMenu* ImportMenu;
+	wxMenu* ExportMenu;
+	wxMenu* EditMenu;
+	wxMenu* ViewMenu;
+	wxMenu* BrowserMenu;
+	wxMenu* ViewportConfigMenu;
+	wxMenu* OpenNewFloatingViewportMenu;
+	wxMenu* DetailModeMenu;
+	wxMenu* BrushMenu;
+	wxMenu* VolumeMenu;
+	wxMenu* BuildMenu;
+	wxMenu* ToolsMenu;
+	wxMenu* HelpMenu;
+	wxMenu* PropertyWindowMenu;
+
+public:
 	class FMRUList* MRUFiles;
+	wxMenu* MRUMenu;
 #else
+	/** List of MRU and favorite files */
 	class FMainMRUFavoritesList* MRUFavoritesList;
-#endif
 
 	/** Menu of MRU files */
 	wxMenu*							MRUMenu;
@@ -1049,6 +1067,7 @@ private:
 	wxMenu*		ToolsMenu;
 	wxMenu*		RenderModeMenu;
 	wxMenu*		HelpMenu;
+#endif
 };
 
 
