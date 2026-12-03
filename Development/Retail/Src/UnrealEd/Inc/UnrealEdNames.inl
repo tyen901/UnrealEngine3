@@ -1,0 +1,4 @@
+AUTOGENERATE_NAME(CheckAreSettingsValid)
+AUTOGENERATE_NAME(FetchDisplayName)
+AUTOGENERATE_NAME(FetchRequiredKeyInTimes)
+AUTOGENERATE_NAME(GenerateCurveData)

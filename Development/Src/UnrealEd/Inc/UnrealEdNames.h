@@ -21,13 +21,9 @@
 #endif
 
 
-#if !defined(UE3_RETAIL_TD)
 AUTOGENERATE_NAME(Build)
-#endif
 AUTOGENERATE_NAME(CheckAreSettingsValid)
-#if !defined(UE3_RETAIL_TD)
 AUTOGENERATE_NAME(Cleanup)
-#endif
 AUTOGENERATE_NAME(FetchDisplayName)
 AUTOGENERATE_NAME(FetchRequiredKeyInTimes)
 AUTOGENERATE_NAME(GenerateCurveData)
