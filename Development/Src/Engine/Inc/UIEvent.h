@@ -19,6 +19,9 @@ public:
 	BITFIELD bPropagateEvent:1;
 	FScriptDelegate __AllowEventActivation__Delegate;
 
+	UUIScreenObject* GetOwner();
+	DECLARE_FUNCTION(execGetOwner);
+
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
 };
 #endif
