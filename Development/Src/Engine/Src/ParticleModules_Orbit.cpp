@@ -167,3 +167,17 @@ UINT UParticleModuleOrbit::RequiredBytesPerInstance(FParticleEmitterInstance* Ow
 {
 	return 0;
 }
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleOrbitBase) == 0x58);
+static_assert(sizeof(UParticleModuleOrbit) == 0xbc);
+static_assert(sizeof(FOrbitChainModuleInstancePayload) == 0x48);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_ORBIT_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_ORBIT_MODULE(ParticleModuleOrbitBase)
+UE3_RETAIL_ORBIT_MODULE(ParticleModuleOrbit)
+#undef UE3_RETAIL_ORBIT_MODULE
+}
+#endif

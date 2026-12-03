@@ -6093,12 +6093,16 @@ public:
     FLOAT UnitScalar;
     struct FRawDistributionFloat SpawnPerUnit;
     BITFIELD bIgnoreSpawnRateWhenMoving:1;
+#if !UE3_RETAIL_TD
     BITFIELD bIgnoreMovementAlongX:1;
     BITFIELD bIgnoreMovementAlongY:1;
     BITFIELD bIgnoreMovementAlongZ:1;
+#endif
     FLOAT MovementTolerance;
+#if !UE3_RETAIL_TD
     FLOAT MaxFrameDistance;
     FLOAT MinFrameDistance;
+#endif
     //## END PROPS ParticleModuleSpawnPerUnit
 
     DECLARE_CLASS(UParticleModuleSpawnPerUnit,UParticleModuleSpawnBase,0,Engine)

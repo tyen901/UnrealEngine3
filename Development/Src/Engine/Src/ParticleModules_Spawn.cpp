@@ -261,15 +261,18 @@ UBOOL UParticleModuleSpawnPerUnit::GetSpawnAmount(FParticleEmitterInstance* Owne
 
 		// Calculate movement delta over last frame, include previous remaining delta
 		FVector TravelDirection = Owner->Location - Owner->OldLocation;
+#if !UE3_RETAIL_TD
 		FVector RemoveComponentMultiplier(
 			bIgnoreMovementAlongX ? 0.0f : 1.0f,
 			bIgnoreMovementAlongY ? 0.0f : 1.0f,
 			bIgnoreMovementAlongZ ? 0.0f : 1.0f
 			);
 		TravelDirection *= RemoveComponentMultiplier;
+#endif
 
 		// Calculate distance traveled
 		FLOAT TravelDistance = TravelDirection.Size();
+#if !UE3_RETAIL_TD
 		if (MaxFrameDistance > 0.0f)
 		{
 			if (TravelDistance > MaxFrameDistance)
@@ -287,7 +290,9 @@ UBOOL UParticleModuleSpawnPerUnit::GetSpawnAmount(FParticleEmitterInstance* Owne
 			Number = 0;
 			Rate = 0.0f;
 		}
-		else if (TravelDistance > 0.0f)
+		else
+#endif
+		if (TravelDistance > 0.0f)
 		{
 			if (TravelDistance > (MovementTolerance * UnitScalar))
 			{
@@ -333,6 +338,7 @@ UBOOL UParticleModuleSpawnPerUnit::GetSpawnAmount(FParticleEmitterInstance* Owne
 }
 
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UParticleModuleStoreSpawnTimeBase)
 IMPLEMENT_CLASS(UParticleModuleStoreSpawnTime)
 
@@ -355,5 +361,23 @@ UINT UParticleModuleStoreSpawnTime::RequiredBytes(FParticleEmitterInstance* Owne
 {
 	return sizeof(FStoreSpawnTimePayload);
 }
+#endif
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleSpawnBase) == 0x58);
+static_assert(sizeof(UParticleModuleSpawn) == 0xa0);
+static_assert(sizeof(UParticleModuleSpawnPerUnit) == 0x80);
+static_assert(offsetof(UParticleModuleSpawnPerUnit, UnitScalar) == 0x58);
+static_assert(offsetof(UParticleModuleSpawnPerUnit, SpawnPerUnit) == 0x5c);
+static_assert(offsetof(UParticleModuleSpawnPerUnit, MovementTolerance) == 0x7c);
+static_assert(sizeof(FParticleSpawnPerUnitInstancePayload) == 0x4);
 
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_SPAWN_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_SPAWN_MODULE(ParticleModuleSpawnBase)
+UE3_RETAIL_SPAWN_MODULE(ParticleModuleSpawn)
+UE3_RETAIL_SPAWN_MODULE(ParticleModuleSpawnPerUnit)
+#undef UE3_RETAIL_SPAWN_MODULE
+}
+#endif
