@@ -1938,6 +1938,14 @@ public:
 #if UE3_RETAIL_TD
 	void InitializeClient(class UUISkin* InitialSkin) override;
 	void NotifyActiveSkinChanged() override;
+	UBOOL ChangeMouseCursor(FName CursorName) override;
+	void SetMousePosition(INT NewMouseX, INT NewMouseY) override;
+	void UpdateMousePosition();
+	void UpdateCursorRenderStatus();
+	void RequestCursorRenderUpdate();
+	void RequestPausedUpdate();
+	DECLARE_FUNCTION(execRequestCursorRenderUpdate);
+	DECLARE_FUNCTION(execRequestPausedUpdate);
 	void SetRenderViewport(FViewport* SceneViewport) override;
 	void Render(FCanvas* Canvas) override;
 	void GetScenesToRender(TArray<UUIScene*>& OutScenes) const;

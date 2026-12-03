@@ -253,6 +253,112 @@ void UGameUISceneClient::NotifyActiveSkinChanged()
 	}
 }
 
+UBOOL UUISceneClient::ChangeMouseCursor(FName)
+{
+	return FALSE;
+}
+
+void UUISceneClient::SetMousePosition(INT, INT)
+{
+}
+
+void UUISceneClient::execChangeMouseCursor(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(CursorName);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ChangeMouseCursor(CursorName);
+}
+
+void UUISceneClient::execSetMousePosition(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(NewMouseX);
+	P_GET_INT(NewMouseY);
+	P_FINISH;
+	SetMousePosition(NewMouseX, NewMouseY);
+}
+
+UBOOL UGameUISceneClient::ChangeMouseCursor(FName CursorName)
+{
+	if (ActiveSkin && CursorName != NAME_None)
+	{
+		if (UUITexture* Cursor = ActiveSkin->GetCursorResource(CursorName))
+		{
+			CurrentMouseCursor = Cursor;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void UGameUISceneClient::SetMousePosition(INT NewMouseX, INT NewMouseY)
+{
+	if (RenderViewport)
+	{
+		RenderViewport->SetMouse(NewMouseX, NewMouseY);
+	}
+	UpdateMousePosition();
+}
+
+void UGameUISceneClient::UpdateMousePosition()
+{
+	if (RenderViewport)
+	{
+		RenderViewport->GetMousePos(MousePosition);
+		if (ActiveControl && ActiveControl->bEnableActiveCursorUpdates)
+		{
+			const FVector2D PixelPosition(static_cast<FLOAT>(MousePosition.X), static_cast<FLOAT>(MousePosition.Y));
+			if (ActiveControl->ContainsPoint(PixelPosition))
+			{
+				ActiveControl->MouseMoved(PixelPosition);
+			}
+		}
+	}
+}
+
+void UGameUISceneClient::UpdateCursorRenderStatus()
+{
+	if (GEngine && GEngine->GameViewport)
+	{
+		for (INT Index = 0; Index < GEngine->GamePlayers.Num(); ++Index)
+		{
+			const ULocalPlayer* Player = GEngine->GamePlayers(Index);
+			if (Player && GEngine->GameViewport->IsMouseAvailable(Player->ControllerId))
+			{
+				const UUIScene* TopScene = ActiveScenes.Num() ? ActiveScenes.Last() : NULL;
+				bRenderCursor = TopScene && TopScene->bDisplayCursor && !TopScene->bHidden;
+				if (bRenderCursor && !CurrentMouseCursor)
+				{
+					ChangeMouseCursor(FName(TEXT("Arrow")));
+				}
+				return;
+			}
+		}
+	}
+	bRenderCursor = FALSE;
+}
+
+void UGameUISceneClient::RequestCursorRenderUpdate()
+{
+	bUpdateCursorRenderStatus = TRUE;
+}
+
+void UGameUISceneClient::RequestPausedUpdate()
+{
+	bUpdatePausedStatus = TRUE;
+}
+
+void UGameUISceneClient::execRequestCursorRenderUpdate(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	RequestCursorRenderUpdate();
+}
+
+void UGameUISceneClient::execRequestPausedUpdate(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	RequestPausedUpdate();
+}
+
 void UUISceneClient::SetRenderViewport(FViewport* SceneViewport)
 {
 	RenderViewport = SceneViewport;

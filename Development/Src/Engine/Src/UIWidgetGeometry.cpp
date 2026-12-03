@@ -207,6 +207,36 @@ FMatrix UUIObject::GetRenderTransform()
 	return Owner ? LocalTransform * Owner->GetRenderTransform() : LocalTransform;
 }
 
+FVector UUIObject::PixelToWidget(const FVector2D& PixelPosition)
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	FVector2D Screen(PixelPosition);
+	if (Client && Client->RenderViewport)
+	{
+		Screen.X = 2.f * PixelPosition.X / Client->RenderViewport->GetSizeX() - 1.f;
+		Screen.Y = 1.f - 2.f * PixelPosition.Y / Client->RenderViewport->GetSizeY();
+	}
+
+	const FMatrix ScreenToWidget = Client ? Client->GetInverseCanvasToScreen(this) : FMatrix::Identity;
+	const FVector4 NearH = ScreenToWidget.TransformFVector4(FVector4(Screen.X, Screen.Y, 0.f, 1.f));
+	const FVector4 FarH = ScreenToWidget.TransformFVector4(FVector4(Screen.X, Screen.Y, 1.f, 1.f));
+	const FLOAT InvNearW = 1.f / NearH.W;
+	const FLOAT InvFarW = 1.f / FarH.W;
+	const FVector Near(NearH.X * InvNearW, NearH.Y * InvNearW, NearH.Z * InvNearW);
+	const FVector Far(FarH.X * InvFarW, FarH.Y * InvFarW, FarH.Z * InvFarW);
+	const FVector RayEnd = Near + (Far - Near).SafeNormal() * (FLT_MAX * 0.5f);
+	const FVector WidgetPoint = FLinePlaneIntersection(Near, RayEnd, FVector(0.f, 0.f, 0.f), FVector(0.f, 0.f, 1.f));
+	return WidgetPoint - FVector(GPixelCenterOffset, GPixelCenterOffset, 0.f);
+}
+
+UBOOL UUIObject::ContainsPoint(const FVector2D& PixelPosition)
+{
+	const FVector Point = PixelToWidget(PixelPosition);
+	return Point.X >= RenderBounds[UIFACE_Left] && Point.X <= RenderBounds[UIFACE_Right]
+		&& Point.Y >= RenderBounds[UIFACE_Top] && Point.Y <= RenderBounds[UIFACE_Bottom];
+}
+
 FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 {
 	return GetViewportPositionPixels(*this, Face, FALSE);

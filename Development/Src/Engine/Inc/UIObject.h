@@ -158,6 +158,9 @@ public:
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
 	FMatrix GetLocalRenderTransform();
 	FMatrix GetRenderTransform();
+	FVector PixelToWidget(const FVector2D& PixelPosition);
+	virtual UBOOL ContainsPoint(const FVector2D& PixelPosition);
+	virtual void MouseMoved(const FVector2D& PixelPosition) {}
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;

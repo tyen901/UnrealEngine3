@@ -1725,6 +1725,10 @@ public:
 #if UE3_RETAIL_TD
 	virtual void InitializeClient(class UUISkin* InitialSkin);
 	virtual UBOOL ChangeActiveSkin(class UUISkin* NewActiveSkin);
+	virtual UBOOL ChangeMouseCursor(FName CursorName);
+	virtual void SetMousePosition(INT NewMouseX, INT NewMouseY);
+	DECLARE_FUNCTION(execChangeMouseCursor);
+	DECLARE_FUNCTION(execSetMousePosition);
 	virtual void NotifyActiveSkinChanged()
 		PURE_VIRTUAL(UUISceneClient::NotifyActiveSkinChanged, );
 	DECLARE_FUNCTION(execChangeActiveSkin);
