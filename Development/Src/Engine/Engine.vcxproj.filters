@@ -1161,6 +1161,9 @@
     <ClCompile Include="Src\UnVehicle.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnVolume.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnWorldInfo.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1274,6 +1277,9 @@
     </ClCompile>
     <ClCompile Include="Src\UnIn.cpp">
       <Filter>Src\UserInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\InputInteraction.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnInteraction.cpp">
       <Filter>Src\UserInterface</Filter>

@@ -361,7 +361,9 @@ class UUIRoot : public UObject
 {
 public:
     //## BEGIN PROPS UIRoot
+#if !defined(UE3_RETAIL_TD)
     TArrayNoInit<FString> BadCapsLocContexts;
+#endif
     //## END PROPS UIRoot
 
     DECLARE_FUNCTION(execGetInputPlatformType);
@@ -690,6 +692,7 @@ public:
 	}
 
 
+#if !defined(UE3_RETAIL_TD)
 	/**
 	 * Process a touchpad touch input event received from the viewport.
 	 *
@@ -720,6 +723,7 @@ public:
 		return FALSE; 
 	}
 
+#endif
 
 public:
 };
@@ -838,18 +842,30 @@ struct FKeyBind
     BITFIELD Control:1;
     BITFIELD Shift:1;
     BITFIELD Alt:1;
+#if !defined(UE3_RETAIL_TD)
     BITFIELD bIgnoreCtrl:1;
     BITFIELD bIgnoreShift:1;
     BITFIELD bIgnoreAlt:1;
+#endif
     SCRIPT_ALIGN;
 
 	FKeyBind()
 	: Name()
 	, Control(FALSE), Shift(FALSE), Alt(FALSE)
+#if !defined(UE3_RETAIL_TD)
 	, bIgnoreCtrl(FALSE), bIgnoreShift(FALSE), bIgnoreAlt(FALSE)
+#endif
 	{}
 
 };
+
+#if defined(UE3_RETAIL_TD)
+struct FInputOverridePair
+{
+    FName Key;
+    FKeyBind Binding;
+};
+#endif
 
 struct FTouchTracker
 {
@@ -874,21 +890,32 @@ class UInput : public UInteraction
 public:
     //## BEGIN PROPS Input
     TArrayNoInit<struct FKeyBind> Bindings;
+#if defined(UE3_RETAIL_TD)
+    TArrayNoInit<struct FInputOverridePair> OverrideBindings;
+#endif
     TArrayNoInit<FName> PressedKeys;
+#if !defined(UE3_RETAIL_TD)
     INT CurrentControllerId;
+#endif
     BYTE CurrentEvent;
     FLOAT CurrentDelta;
     FLOAT CurrentDeltaTime;
     TMap< FName,void* > NameToPtr;
     TArray<FLOAT*> AxisArray;
+#if !defined(UE3_RETAIL_TD)
     TArrayNoInit<class USeqEvent_Input*> CachedInputEvents;
     TArrayNoInit<class USeqEvent_AnalogInput*> CachedAnalogInputEvents;
     TArrayNoInit<class USeqEvent_TouchInput*> CachedTouchInputEvents;
     TArrayNoInit<struct FTouchTracker> CurrentTouches;
+#endif
     //## END PROPS Input
 
     virtual void ResetInput();
+#if defined(UE3_RETAIL_TD)
+    virtual FString GetBind(FName Key);
+#else
     virtual FString GetBind(const FName& Key);
+#endif
     DECLARE_FUNCTION(execResetInput)
     {
         P_FINISH;
@@ -896,7 +923,11 @@ public:
     }
     DECLARE_FUNCTION(execGetBind)
     {
+#if defined(UE3_RETAIL_TD)
+        P_GET_NAME(Key);
+#else
         P_GET_NAME_REF(Key);
+#endif
         P_FINISH;
         *(FString*)Result=this->GetBind(Key);
     }
@@ -937,6 +968,7 @@ public:
 	void ExecInputCommands(const TCHAR* Cmd,class FOutputDevice& Ar);
 	virtual void UpdateAxisValue( FLOAT* Axis, FLOAT Delta );
 
+#if !defined(UE3_RETAIL_TD)
 	/**
 	 * Processes any kismet events looking for this input
 	 *
@@ -945,6 +977,7 @@ public:
 	UBOOL ProcessInputKismetEvents(INT ControllerId, FName InputName, EInputEvent Event);
 	UBOOL ProcessAnalogKismetEvents(INT ControllerId, FName InputName, const FLOAT* FloatValue, const FVector* VectorValue);
 	UBOOL ProcessTouchKismetEvents(INT ControllerId, INT TouchIndex, EInputEvent Event);
+#endif
 };
 
 struct PlayerInput_eventPlayerInput_Parms
@@ -1735,7 +1768,9 @@ FNativeFunctionLookup GEngineUUISceneClientNatives[] =
 #endif // STATIC_LINKING_MOJO
 
 #ifdef VERIFY_CLASS_SIZES
+#if !defined(UE3_RETAIL_TD)
 VERIFY_CLASS_OFFSET_NODIE(UUIRoot,UIRoot,BadCapsLocContexts)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UUIRoot)
 VERIFY_CLASS_OFFSET_NODIE(UDataStoreClient,DataStoreClient,GlobalDataStoreClasses)
 VERIFY_CLASS_OFFSET_NODIE(UDataStoreClient,DataStoreClient,PlayerDataStores)
@@ -1747,7 +1782,9 @@ VERIFY_CLASS_OFFSET_NODIE(UConsole,Console,ConsoleTargetPlayer)
 VERIFY_CLASS_OFFSET_NODIE(UConsole,Console,AutoCompleteIndices)
 VERIFY_CLASS_SIZE_NODIE(UConsole)
 VERIFY_CLASS_OFFSET_NODIE(UInput,Input,Bindings)
+#if !defined(UE3_RETAIL_TD)
 VERIFY_CLASS_OFFSET_NODIE(UInput,Input,CurrentTouches)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UInput)
 VERIFY_CLASS_OFFSET_NODIE(UPlayerInput,PlayerInput,LastAxisKeyName)
 VERIFY_CLASS_OFFSET_NODIE(UPlayerInput,PlayerInput,AutoUnlockTurnTime)

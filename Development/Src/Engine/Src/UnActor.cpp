@@ -4153,28 +4153,37 @@ void AInterpActor::CheckForErrors()
 }
 #endif
 
-UBOOL AVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static constexpr DWORD RetailTraceIgnoreForAI = 0x80000;
+#endif
+
+UBOOL AVolume::ShouldTrace(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags)
 {
-	if( bPawnsOnly && (SourceActor == NULL || SourceActor->GetAPawn() == NULL) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (bPawnsOnly && (SourceActor == NULL || SourceActor->GetAPawn() == NULL))
 	{
 		return FALSE;
 	}
-	else if( bWorldGeometry && (TraceFlags & TRACE_LevelGeometry) )
+#endif
+	if (bWorldGeometry)
 	{
-		return TRUE;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (bIgnoreForAITraces && (TraceFlags & RetailTraceIgnoreForAI))
+		{
+			return FALSE;
+		}
+#endif
+		return (TraceFlags & TRACE_LevelGeometry) != 0;
 	}
-	else if( !bWorldGeometry && (TraceFlags & TRACE_Volumes) )
+	if (!(TraceFlags & TRACE_Volumes))
 	{
-		if( TraceFlags & TRACE_OnlyProjActor )
-		{
-			return (bProjTarget || (bBlockActors && Primitive->BlockActors));
-		}
-		else
-		{
-			return (!(TraceFlags & TRACE_Blocking) || (SourceActor && SourceActor->IsBlockedBy(this,Primitive)));
-		}
+		return FALSE;
 	}
-	return FALSE;
+	if (TraceFlags & TRACE_OnlyProjActor)
+	{
+		return bProjTarget || (bBlockActors && Primitive->BlockActors);
+	}
+	return !(TraceFlags & TRACE_Blocking) || (SourceActor && SourceActor->IsBlockedBy(this, Primitive));
 }
 
 /**
@@ -4187,6 +4196,7 @@ UBOOL AVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, D
  * 
  * @param TraceFlags - misc flags describing the trace
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 UBOOL ADynamicBlockingVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags)
 {
 	if( bPawnsOnly && (SourceActor == NULL || SourceActor->GetAPawn() == NULL) )
@@ -4201,7 +4211,9 @@ UBOOL ADynamicBlockingVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor 
 
 	return Super::ShouldTrace(Primitive, SourceActor, TraceFlags);
 }
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void AVolume::PostEditImport()
 {
 	Super::PostEditImport();
@@ -4214,6 +4226,7 @@ void AVolume::PostEditImport()
 	}
 #endif // !CONSOLE
 }
+#endif
 
 /**
  * Serialize function.
@@ -4357,7 +4370,11 @@ void ACullDistanceVolume::GetPrimitiveMaxDrawDistances(TMap<UPrimitiveComponent*
 
 UBOOL APhysicsVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags)
 {
-	if( bPawnsOnly && (SourceActor == NULL || SourceActor->GetAPawn() == NULL) )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (bIgnoreForAITraces && (TraceFlags & RetailTraceIgnoreForAI))
+#else
+	if (bPawnsOnly && (SourceActor == NULL || SourceActor->GetAPawn() == NULL))
+#endif
 	{
 		return FALSE;
 	}

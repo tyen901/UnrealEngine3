@@ -319,6 +319,7 @@
     <ClCompile Include="Src\UnVehicle.cpp" />
     <ClCompile Include="Src\UnWorld.cpp" />
     <ClCompile Include="Src\UnWorldInfo.cpp" />
+    <ClCompile Include="Src\UnVolume.cpp" />
     <ClCompile Include="Src\VertexFactory.cpp" />
     <ClCompile Include="Src\UnNovodexLibs.cpp" />
     <ClCompile Include="Src\UnNovodexSupport.cpp" />
@@ -358,6 +359,7 @@
     <ClCompile Include="Src\UnCanvas.cpp" />
     <ClCompile Include="Src\UnIn.cpp" />
     <ClCompile Include="Src\UnInteraction.cpp" />
+    <ClCompile Include="Src\InputInteraction.cpp" />
     <ClCompile Include="Src\UnUIDataStores.cpp" />
     <ClCompile Include="Src\UnUIObjects.cpp" />
     <ClCompile Include="Src\UnUIStrings.cpp" />

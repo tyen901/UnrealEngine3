@@ -1039,14 +1039,6 @@ void APawn::rotateToward(FVector FocalPoint)
 #endif
 }
 
-UBOOL APhysicsVolume::WillHurt(APawn *P)
-{
-	if ( !bPainCausing || (DamagePerSec <= 0) || bAIShouldIgnorePain )
-		return FALSE;
-
-	return P->HurtByDamageType(DamageType);
-}
-
 UBOOL APawn::HurtByDamageType(class UClass* DamageType)
 {
 	return TRUE;

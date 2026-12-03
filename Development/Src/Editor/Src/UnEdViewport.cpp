@@ -2049,16 +2049,6 @@ FColor FEditorLevelViewportClient::GetBackgroundColor()
 //	UEditorViewportInput::Exec
 //
 
-UBOOL UEditorViewportInput::Exec(const TCHAR* Cmd,FOutputDevice& Ar)
-{
-	if(CurrentEvent == IE_Pressed || (CurrentEvent == IE_Released && ParseCommand(&Cmd,TEXT("OnRelease"))))
-	{
-		if(Editor->Exec(Cmd,Ar))
-			return 1;
-	}
-
-	return Super::Exec(Cmd,Ar);
-
-}
+#include "EditorViewportInputExec.inl"
 
 IMPLEMENT_CLASS(UEditorViewportInput);

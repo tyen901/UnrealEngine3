@@ -3559,6 +3559,7 @@ void AVolume::execEncompasses( FFrame& Stack, RESULT_DECL )
 	*(DWORD*)Result = Encompasses(InActor->Location);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void AVolume::execEncompassesPoint( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_VECTOR(InLocation);
@@ -3566,6 +3567,7 @@ void AVolume::execEncompassesPoint( FFrame& Stack, RESULT_DECL )
 
 	*(DWORD*)Result = Encompasses(InLocation);
 }
+#endif
 
 void AHUD::Draw3DLine(FVector Start, FVector End, FColor LineColor)
 {

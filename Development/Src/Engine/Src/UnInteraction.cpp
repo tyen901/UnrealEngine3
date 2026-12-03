@@ -9,7 +9,6 @@
 #include "UnUIKeys.h"
 
 IMPLEMENT_CLASS(UConsole);
-IMPLEMENT_CLASS(UInteraction);
 IMPLEMENT_CLASS(UUIInteraction);
 
 // Initialize all of the UI event keys.
@@ -294,22 +293,6 @@ void UConsole::UpdateCompleteIndices()
 		} 
 		*/ 
 	}
-}
-
-/**
- * Minimal initialization constructor.
- */
-UInteraction::UInteraction()
-{
-	// Initialize script execution.
-	InitExecution();
-}
-
-/**
- * Called when the interaction is added to the GlobalInteractions array
- */
-void UInteraction::Init()
-{
 }
 
 /* ==========================================================================================================

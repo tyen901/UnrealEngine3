@@ -7660,20 +7660,6 @@ void FEditorLevelViewportClient::DrawTextureStreamingBounds(const FSceneView* Vi
 	}
 }
 
-/** Serialization. */
-FArchive& operator<<(FArchive& Ar,FEditorLevelViewportClient& Viewport)
-{
-	Ar << Viewport.Input;
-	for( TSet<FEditorLevelViewportClient::FViewportHoverTarget>::TIterator It( FEditorLevelViewportClient::HoveredObjects ); It; ++It )
-	{
-		FEditorLevelViewportClient::FViewportHoverTarget& CurHoverTarget = *It;
-		Ar << CurHoverTarget.HoveredActor;
-		Ar << CurHoverTarget.HoveredModel;
-	}
-
-	return Ar;
-}
-
 /**
  * Copies layout and camera settings from the specified viewport
  *
@@ -7975,16 +7961,6 @@ void FEditorLevelViewportClient::TeleportViewportCamera(FVector NewTargetLocatio
 //	UEditorViewportInput::Exec
 //
 
-UBOOL UEditorViewportInput::Exec(const TCHAR* Cmd,FOutputDevice& Ar)
-{
-	if(CurrentEvent == IE_Pressed || (CurrentEvent == IE_Released && ParseCommand(&Cmd,TEXT("OnRelease"))))
-	{
-		if(Editor->Exec(Cmd,Ar))
-			return 1;
-	}
-
-	return Super::Exec(Cmd,Ar);
-
-}
+#include "../../Editor/Src/EditorViewportInputExec.inl"
 
 IMPLEMENT_CLASS(UEditorViewportInput);

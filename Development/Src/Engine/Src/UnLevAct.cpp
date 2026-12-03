@@ -1451,18 +1451,6 @@ void AActor::SetZone( UBOOL bTest, UBOOL bForceRefresh )
 	}
 }
 
-void APhysicsVolume::SetZone( UBOOL bTest, UBOOL bForceRefresh )
-{
-	if( bDeleteMe )
-	{
-		return;
-	}
-
-	PhysicsVolume = this;
-
-	Register();
-}
-
 void APawn::SetZone( UBOOL bTest, UBOOL bForceRefresh )
 {
 	if( bDeleteMe )
@@ -1501,9 +1489,6 @@ void APawn::SetZone( UBOOL bTest, UBOOL bForceRefresh )
 }
 
 // init actor volumes
-void AVolume::SetVolumes(const TArray<AVolume*>& Volumes)
-{
-}
 void AActor::SetVolumes(const TArray<AVolume*>& Volumes)
 {
 	for( INT i=0; i<Volumes.Num(); i++ )
@@ -1764,10 +1749,6 @@ void AActor::PreBeginPlay()
 			SetTickGroup(TG_PostAsyncWork);
 		}
 	}
-}
-
-void AVolume::SetVolumes()
-{
 }
 
 /** NavMesh PathConstraint and PathGoalEvaluator pools */
@@ -2197,70 +2178,6 @@ void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 #endif
-
-APhysicsVolume* AWorldInfo::GetDefaultPhysicsVolume()
-{
-	if ( !PhysicsVolume )
-	{
-		PhysicsVolume = CastChecked<APhysicsVolume>(GWorld->SpawnActor(ADefaultPhysicsVolume::StaticClass()));
-		PhysicsVolume->Priority = -1000000;
-		PhysicsVolume->bNoDelete = true;
-	}
-	return PhysicsVolume;
-}
-
-APhysicsVolume* AWorldInfo::GetPhysicsVolume(const FVector& Loc, AActor* A, UBOOL bUseTouch)
-{
-	APhysicsVolume *NewVolume = GWorld->GetDefaultPhysicsVolume();
-	if (A != NULL)
-	{
-		// use the base physics volume if possible for skeletal attachments
-		if (A->Base != NULL && A->BaseSkelComponent != NULL)
-		{
-			return A->Base->PhysicsVolume ? A->Base->PhysicsVolume : NewVolume;
-		}
-		// if this actor has no collision
-		if ( !A->bCollideActors && !A->bCollideWorld && GIsGame )
-		{
-			// use base's physics volume if possible
-			if (A->Base != NULL)
-			{
-				return A->Base->PhysicsVolume ? A->Base->PhysicsVolume : NewVolume;
-			}
-			else
-			{
-				// otherwise use the default one
-				return NewVolume;
-			}
-		}
-		// check touching array for volumes if possible
-		if ( bUseTouch )
-		{
-			for ( INT Idx = 0; Idx < A->Touching.Num(); Idx++ )
-			{
-				APhysicsVolume* const V = Cast<APhysicsVolume>(A->Touching(Idx));
-				if ( V && (V->Priority > NewVolume->Priority) && (V->bPhysicsOnContact || V->Encompasses(Loc)) )
-				{
-					NewVolume = V;
-				}
-			}
-			return NewVolume;
-		}
-	}
-	// check for all volumes at that point
-	FMemMark Mark(GMainThreadMemStack);
-	for( FCheckResult* Link=GWorld->Hash->ActorPointCheck( GMainThreadMemStack, Loc, FVector(0.f,0.f,0.f), TRACE_PhysicsVolumes); Link; Link=Link->GetNext() )
-	{
-		APhysicsVolume* const V = (APhysicsVolume*)(Link->Actor);
-		if ( V && (V->Priority > NewVolume->Priority) )
-		{
-			NewVolume = V;
-		}
-	}
-	Mark.Pop();
-
-	return NewVolume;
-}
 
 /**
  * Finds the post process settings to use for a given view location, taking into account the world's default

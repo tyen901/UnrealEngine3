@@ -219,13 +219,7 @@ public:
 };
 
 
-class UEditorViewportInput : public UInput
-{
-public:
-    class UEditorEngine* Editor;
-    DECLARE_CLASS(UEditorViewportInput,UInput,0|CLASS_Transient|CLASS_Config,Editor)
-	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
-};
+#include "EditorViewportInput.h"
 
 #endif
 

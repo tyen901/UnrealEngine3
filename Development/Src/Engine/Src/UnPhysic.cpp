@@ -83,16 +83,6 @@ FLOAT AActor::GetTerminalVelocity()
 	return PhysicsVolume ? PhysicsVolume->TerminalVelocity : ((APhysicsVolume *)(APhysicsVolume::StaticClass()->GetDefaultActor()))->TerminalVelocity;
 }
 
-FLOAT APhysicsVolume::GetGravityZ()
-{
-	return GWorld->GetGravityZ();
-}
-
-FVector APhysicsVolume::GetZoneVelocityForActor(AActor *TheActor)
-{
-	return ZoneVelocity;
-}
-
 FLOAT AActor::GetGravityZ()
 {
 	if ( Physics == PHYS_RigidBody )
@@ -2467,31 +2457,6 @@ void APawn::GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction)
 	{
 		NetBuoyancy = Buoyancy * depth;
 		NetFluidFriction = WaterVolume->FluidFriction * depth;
-	}
-}
-
-/*
-Encompasses()
-returns true if point is within the volume
-*/
-INT AVolume::Encompasses(FVector point,FVector Extent/*=FVector(0.f)*/)
-{
-	if (CollisionComponent == NULL)
-	{
-		return FALSE;
-	}
-	else
-	{
-		FCheckResult Hit(1.f);
-		if (Brush != NULL)
-		{
-			//	debugf(TEXT("%s brush pointcheck %d at %f %f %f"),*GetName(),!Brush->PointCheck(Hit,this,	point, FVector(0.f,0.f,0.f), 0), point.X, point.Y,point.Z);
-			return !Brush->PointCheck(Hit,this,	NULL, point, Extent);
-		}
-		else
-		{
-			return !CollisionComponent->PointCheck(Hit, point, Extent, 0);
-		}
 	}
 }
 

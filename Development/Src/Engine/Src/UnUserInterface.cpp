@@ -23,7 +23,6 @@
 #include "ScaleformEngine.h"
 #endif //WITH_GFx
 
-IMPLEMENT_CLASS(UUIRoot);
 	IMPLEMENT_CLASS(UUISceneClient);
 		IMPLEMENT_CLASS(UGameUISceneClient);
 

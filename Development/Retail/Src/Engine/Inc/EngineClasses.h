@@ -4868,14 +4868,14 @@ class AVolume : public ABrush
 public:
     //## BEGIN PROPS Volume
     class AActor* AssociatedActor;
+    INT LocationPriority;
+    FStringNoInit LocationName;
     BITFIELD bForcePawnWalk:1;
     BITFIELD bProcessAllActors:1;
-    BITFIELD bPawnsOnly:1;
     SCRIPT_ALIGN;
     //## END PROPS Volume
 
     DECLARE_FUNCTION(execEncompasses);
-    DECLARE_FUNCTION(execEncompassesPoint);
     void eventProcessActorSetVolume(class AActor* Other)
     {
         Volume_eventProcessActorSetVolume_Parms Parms(EC_EventParm);
@@ -4883,14 +4883,13 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_ProcessActorSetVolume),&Parms);
     }
     DECLARE_CLASS(AVolume,ABrush,0|CLASS_NativeReplication,Engine)
-	INT Encompasses(FVector point, FVector Extent=FVector(0.f));
+	INT Encompasses(FVector Point);
 	void SetVolumes();
 	virtual void SetVolumes(const TArray<class AVolume*>& Volumes);
 	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags);
 	virtual UBOOL IsAVolume() const {return TRUE;}
 	virtual AVolume* GetAVolume() { return this; }
 	virtual INT* GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel);
-	virtual void PostEditImport();
 
 #if WITH_EDITOR
 	/**
@@ -4936,7 +4935,6 @@ public:
 	 * 
 	 * @param TraceFlags - misc flags describing the trace
 	 */
-	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor *SourceActor, DWORD TraceFlags);
 };
 
 struct FCullDistanceSizePair
@@ -5330,8 +5328,6 @@ public:
     FVector ZoneVelocity;
     BITFIELD bVelocityAffectsWalking:1;
     BITFIELD bPainCausing:1;
-    BITFIELD bAIShouldIgnorePain:1;
-    BITFIELD bEntryPain:1;
     BITFIELD BACKUP_bPainCausing:1;
     BITFIELD bDestructive:1;
     BITFIELD bNoInventory:1;
@@ -5347,7 +5343,6 @@ public:
     class UClass* DamageType;
     INT Priority;
     FLOAT FluidFriction;
-    FLOAT PainInterval;
     FLOAT RigidBodyDamping;
     FLOAT MaxDampingForce;
     class AInfo* PainTimer;
@@ -5356,13 +5351,7 @@ public:
     //## END PROPS PhysicsVolume
 
     virtual FLOAT GetGravityZ();
-    virtual FVector GetZoneVelocityForActor(class AActor* TheActor);
-    DECLARE_FUNCTION(execGetZoneVelocityForActor)
-    {
-        P_GET_OBJECT(AActor,TheActor);
-        P_FINISH;
-        *(FVector*)Result=this->GetZoneVelocityForActor(TheActor);
-    }
+    FVector GetZoneVelocityForActor(class AActor* TheActor);
     void eventPawnLeavingVolume(class APawn* Other)
     {
         PhysicsVolume_eventPawnLeavingVolume_Parms Parms(EC_EventParm);
@@ -5402,7 +5391,7 @@ public:
 	virtual void CheckForErrors();
 #endif
 
-	virtual FLOAT GetVolumeRBGravityZ() { return GetGravityZ(); }
+	FLOAT GetVolumeRBGravityZ() { return GetGravityZ(); }
 };
 
 class ADefaultPhysicsVolume : public APhysicsVolume
@@ -5414,6 +5403,17 @@ public:
     DECLARE_CLASS(ADefaultPhysicsVolume,APhysicsVolume,0|CLASS_Transient,Engine)
     NO_DEFAULT_CONSTRUCTOR(ADefaultPhysicsVolume)
 };
+
+static_assert(sizeof(ABrush) == 0x1e4);
+static_assert(sizeof(AVolume) == 0x1fc);
+static_assert(offsetof(AVolume, LocationPriority) == 0x1e8);
+static_assert(offsetof(AVolume, LocationName) == 0x1ec);
+static_assert(sizeof(APhysicsVolume) == 0x238);
+static_assert(offsetof(APhysicsVolume, ZoneVelocity) == 0x1fc);
+static_assert(offsetof(APhysicsVolume, Priority) == 0x21c);
+static_assert(offsetof(APhysicsVolume, NextPhysicsVolume) == 0x234);
+static_assert(sizeof(ADefaultPhysicsVolume) == 0x238);
+
 
 class AGravityVolume : public APhysicsVolume
 {
@@ -21695,9 +21695,7 @@ AUTOGENERATE_FUNCTION(AActor,261,execFinishAnim);
 AUTOGENERATE_FUNCTION(AActor,256,execSleep);
 AUTOGENERATE_FUNCTION(AActor,-1,execConsoleCommand);
 AUTOGENERATE_FUNCTION(AActor,-1,execForceUpdateComponents);
-AUTOGENERATE_FUNCTION(AVolume,-1,execEncompassesPoint);
 AUTOGENERATE_FUNCTION(AVolume,-1,execEncompasses);
-AUTOGENERATE_FUNCTION(APhysicsVolume,-1,execGetZoneVelocityForActor);
 AUTOGENERATE_FUNCTION(APhysicsVolume,-1,execGetGravityZ);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execRemoveFromNavigation);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execAddToNavigation);
@@ -22617,14 +22615,12 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 
 FNativeFunctionLookup GEngineAVolumeNatives[] = 
 { 
-	MAP_NATIVE(AVolume, execEncompassesPoint)
 	MAP_NATIVE(AVolume, execEncompasses)
 	{NULL, NULL}
 };
 
 FNativeFunctionLookup GEngineAPhysicsVolumeNatives[] = 
 { 
-	MAP_NATIVE(APhysicsVolume, execGetZoneVelocityForActor)
 	MAP_NATIVE(APhysicsVolume, execGetGravityZ)
 	{NULL, NULL}
 };
