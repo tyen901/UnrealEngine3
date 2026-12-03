@@ -193,6 +193,11 @@ void FUIScreenValue_Bounds::SetValue(EUIWidgetFace Face, FLOAT NewValue, EPositi
 	}
 }
 
+FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
+{
+	return GetViewportPositionPixels(*this, Face, FALSE);
+}
+
 FLOAT UUIScreenObject::GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding)
 {
 	const UBOOL bHorizontal = Orientation == UIORIENT_Horizontal;

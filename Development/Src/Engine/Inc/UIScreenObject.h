@@ -123,6 +123,7 @@ public:
 	virtual void InvalidatePositionDependencies(EUIWidgetFace Face);
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
+	FLOAT GetPositionInViewport(EUIWidgetFace Face);
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
