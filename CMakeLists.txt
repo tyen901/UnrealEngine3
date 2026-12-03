@@ -334,6 +334,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnOctree.cpp"
         "${stock_ue3}/Engine/Src/UnOctreeQueries.cpp"
         "${stock_ue3}/Engine/Src/UnPNG.cpp"
+        "${stock_ue3}/Engine/Src/UnPrefabOwnership.cpp"
         "${stock_ue3}/Engine/Src/UnScript.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceAction.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceOp.cpp"

@@ -39,49 +39,6 @@ static void CheckPrefabBrushes(APrefabInstance* PrefInst)
 }
 #endif
 
-/**
- * Determines whether this object is contained within a UPrefab.
- *
- * @param	OwnerPrefab		if specified, receives a pointer to the owning prefab.
- *
- * @return	TRUE if this object is contained within a UPrefab; FALSE if it IS a UPrefab or not contained within one.
- */
-UBOOL UObject::IsAPrefabArchetype( UObject** OwnerPrefab/*=NULL*/ ) const
-{
-	UBOOL bResult = FALSE;
-	for ( UObject* CheckOuter = GetOuter(); CheckOuter; CheckOuter = CheckOuter->GetOuter() )
-	{
-		if ( CheckOuter->IsA(UPrefab::StaticClass()) )
-		{
-			if ( OwnerPrefab != NULL )
-			{
-				*OwnerPrefab = CheckOuter;
-			}
-			bResult = TRUE;
-			break;
-		}
-	}
-	return bResult;
-}
-
-/**
- * @return		TRUE if the object is part of a prefab instance.
- */
-UBOOL UObject::IsInPrefabInstance() const
-{
-	// See if it actually is a APrefabInstance actor.
-	if( IsA(APrefabInstance::StaticClass()) )
-	{
-		return TRUE;
-	}
-
-	// Look at the archetype this object using, and see if it is part of a prefab.
-	const UObject* Archetype = GetArchetype();
-	checkMsg( Archetype, "Object has no archetype" );
-
-	return Archetype->IsAPrefabArchetype();
-}
-
 // Dynamically cast an object type-safely.
 class UClass;
 template< class T > T* Cast(const UObject* Src)

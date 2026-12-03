@@ -269,6 +269,7 @@
     <ClCompile Include="Src\UnPNG.cpp" />
     <ClCompile Include="Src\UnPostProcess.cpp" />
     <ClCompile Include="Src\UnPrefab.cpp" />
+    <ClCompile Include="Src\UnPrefabOwnership.cpp" />
     <ClCompile Include="Src\UnReach.cpp" />
     <ClCompile Include="Src\UnRenderUtils.cpp" />
     <ClCompile Include="Src\UnRoute.cpp" />
