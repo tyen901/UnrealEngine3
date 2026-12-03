@@ -100,7 +100,11 @@ public:
 	 *
 	 * @return					TRUE if the map was saved successfully.
 	 */
+#if UE3_RETAIL_TD
+	static UBOOL SaveMap(UWorld* World, const FFilename& Filename);
+#else
 	static UBOOL SaveMap(UWorld* World, const FFilename& Filename, const UBOOL bAddToMRUList );
+#endif
 
 	/**
 	 * Saves the specified level.  SaveAs is performed as necessary.

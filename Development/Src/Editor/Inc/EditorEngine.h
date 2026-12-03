@@ -87,6 +87,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	virtual void SetPivot(FVector NewPivot, UBOOL SnapPivotToGrid, UBOOL MoveActors, UBOOL bIgnoreAxis);
 	virtual void FinishAllSnaps();
 	virtual void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE);
+	virtual void EndPlayMap();
 
 	virtual void bspMergeCoplanars(UModel* Model, UBOOL RemapLinks, UBOOL MergeDisparateTextures);
 	virtual UBOOL MakeScripts(UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting,

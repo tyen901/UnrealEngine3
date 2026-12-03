@@ -2,7 +2,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Core.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "FileDialog.h"
 
 WxFileDialog::WxFileDialog(wxWindow* parent, const wxString& message /* =  */, const wxString& defaultDir /* =  */, const wxString& defaultFile /* =  */, const wxString& wildcard /* =  */, long style /* = 0 */, const wxPoint& pos /* = wxDefaultPosition */) : 
@@ -18,11 +23,15 @@ wxFileDialog(parent, message, defaultDir, defaultFile, wildcard, style, pos)
  */
 int WxFileDialog::ShowModal()
 {
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Send( CALLBACK_EditorPreModal );
+#endif
 	MakeModal(true);
 	const int ReturnCode = wxFileDialog::ShowModal();
 	MakeModal(false);
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Send( CALLBACK_EditorPostModal );
+#endif
 
 	GFileManager->SetDefaultDirectory();
 	return ReturnCode;

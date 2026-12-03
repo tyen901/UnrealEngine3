@@ -40,6 +40,7 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	void Init() override;
 	void Tick(FLOAT DeltaSeconds) override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
+	virtual UBOOL SaveDirtyPackages(UBOOL bSaveMapPackages, UBOOL bSaveAllWithoutPrompt);
 
 	UThumbnailManager* GetThumbnailManager();
 	UBrowserManager* GetBrowserManager();
