@@ -715,8 +715,10 @@ void FSystemSettings::Initialize( UBOOL bSetupForEditor )
 
 	bInit = TRUE;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// intialize a critical texture streaming value used by texture loading, etc
 	verify( GConfig->GetInt( TEXT( "TextureStreaming" ), TEXT( "MinTextureResidentMipCount" ), GMinTextureResidentMipCount, GEngineIni ) );
+#endif
 }
 
 /**

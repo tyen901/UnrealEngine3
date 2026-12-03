@@ -11,7 +11,11 @@
 
 UBOOL GIsRHIInitialized = FALSE;
 INT GMaxTextureMipCount = MAX_TEXTURE_MIP_COUNT;
-INT GMinTextureResidentMipCount = -1; // set via .ini now!
+#if UE3_RETAIL_NATIVE_LOOKUP
+INT GMinTextureResidentMipCount = 7;
+#else
+INT GMinTextureResidentMipCount = -1;
+#endif
 UBOOL GSupportsDepthTextures = FALSE;
 UBOOL GSupportsHardwarePCF = FALSE;
 UBOOL GSupportsVertexTextureFetch = FALSE;

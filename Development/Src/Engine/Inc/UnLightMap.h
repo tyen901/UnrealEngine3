@@ -237,7 +237,9 @@ class ULightMapTexture2D: public UTexture2D
 	DECLARE_CLASS_INTRINSIC(ULightMapTexture2D,UTexture2D,0,Engine)
 
 	// UObject interface.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void InitializeIntrinsicPropertyValues();
+#endif
 	virtual void Serialize( FArchive& Ar );
 
 	/** 
@@ -250,6 +252,7 @@ class ULightMapTexture2D: public UTexture2D
 	 */
 	virtual FString GetDetailedDescription( INT InIndex );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns whether this is a simple lightmap or not (directional coefficient). */
 	UBOOL IsSimpleLightmap() const
 	{
@@ -323,6 +326,8 @@ class ULightMapTexture2D: public UTexture2D
 
 	/** Bit-field with lightmap flags. */
 	ELightMapFlags LightmapFlags;
+#endif
+
 };
 
 /**

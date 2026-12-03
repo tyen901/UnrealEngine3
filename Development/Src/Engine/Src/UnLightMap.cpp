@@ -72,6 +72,10 @@ ELightingBuildQuality GLightingBuildQuality = Quality_Preview;
 
 IMPLEMENT_CLASS(ULightMapTexture2D);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(ULightMapTexture2D) == sizeof(UTexture2D));
+#endif
+
 void FLightMap::Serialize(FArchive& Ar)
 {
 	Ar << LightGuids;
@@ -83,6 +87,7 @@ void FLightMap::FinishCleanup()
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 * is initialized against its archetype, but before any objects of this class are created.
@@ -91,13 +96,9 @@ void ULightMapTexture2D::InitializeIntrinsicPropertyValues()
 {
 	UTexture2D::InitializeIntrinsicPropertyValues();
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-	LODGroup = TEXTUREGROUP_LightAndShadowMap;
-#else
 	LODGroup = TEXTUREGROUP_Lightmap;
-#endif
 }
-
+#endif
 
 void ULightMapTexture2D::Serialize(FArchive& Ar)
 {
@@ -861,10 +862,8 @@ void FLightMapPendingTexture::StartEncoding()
 		Texture->LODGroup	= TEXTUREGROUP_LightAndShadowMap;
 #else
 		Texture->LODGroup	= TEXTUREGROUP_Lightmap;
-#endif
 		DWORD SimpleLightmapFlag = (CoefficientIndex == SIMPLE_LIGHTMAP_COEF_INDEX) ? LMF_SimpleLightmap : LMF_None;
 		Texture->LightmapFlags = ELightMapFlags( SimpleLightmapFlag | LightmapFlags );
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		Texture->GenerateTextureFileCacheGUID(TRUE);
 #endif
 

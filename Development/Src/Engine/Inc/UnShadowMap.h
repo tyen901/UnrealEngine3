@@ -424,6 +424,7 @@ class UShadowMapTexture2D : public UTexture2D
 	 */
 	virtual FString GetDetailedDescription( INT InIndex );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Overridden to return FALSE because shadow maps don't have source art.
 	 *
@@ -462,6 +463,8 @@ class UShadowMapTexture2D : public UTexture2D
 
 	/** Bit-field with shadowmap flags. */
 	EShadowMapFlags ShadowmapFlags;
+#endif
+
 };
 
 struct FShadowMapPendingTexture;

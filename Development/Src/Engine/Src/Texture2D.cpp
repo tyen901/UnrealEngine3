@@ -122,7 +122,7 @@ STATWIN( DWORD GMaxTextureLightmapMemoryXbox = 0 );
 /** Peak shadowmap memory, if this was running on Xbox. Used by ChartCreation.cpp. */
 STATWIN( DWORD GMaxTextureShadowmapMemoryXbox = 0 );
 
-#if STATS
+#if STATS && !UE3_RETAIL_NATIVE_LOOKUP
 inline void IncMemoryStats( const UTexture2D* Texture )
 {
 	if ( Texture->IsA( ULightMapTexture2D::StaticClass() ) && ((ULightMapTexture2D*)Texture)->IsSimpleLightmap() == FALSE )
@@ -195,6 +195,47 @@ INT GDefragmentationRetryCounterLong = 100;
 extern UBOOL TrackTextureEvent( FStreamingTexture* StreamingTexture, UTexture2D* Texture, UBOOL bIsDestroying, UBOOL bEnableLogging, UBOOL bForceMipLevelsToBeResident );
 
 IMPLEMENT_CLASS(UTexture2D);
+IMPLEMENT_CLASS(UShadowMapTexture2D);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UShadowMapTexture2D) == sizeof(UTexture2D));
+#endif
+
+void UShadowMapTexture2D::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	LODGroup = TEXTUREGROUP_Shadowmap;
+#endif
+}
+
+// Editor thumbnail viewer interface. Unfortunately this is duplicated across all UTexture implementations.
+
+/** 
+ * Returns a one line description of an object for viewing in the generic browser
+ */
+FString UShadowMapTexture2D::GetDesc()
+{
+	return FString::Printf( TEXT("Shadowmap: %dx%d [%s]"), SizeX, SizeY, GPixelFormats[Format].Name );
+}
+
+/** 
+ * Returns detailed info to populate listview columns
+ */
+FString UShadowMapTexture2D::GetDetailedDescription( INT InIndex )
+{
+	FString Description = TEXT( "" );
+	switch( InIndex )
+	{
+	case 0:
+		Description = FString::Printf( TEXT( "%dx%d" ), SizeX, SizeY );
+		break;
+	case 1:
+		Description = GPixelFormats[Format].Name;
+		break;
+	}
+	return( Description );
+}
 
 /** Scoped debug info that provides the texture name to memory allocation and crash callstacks. */
 class FTexture2DScopedDebugInfo : public FScopedDebugInfo
@@ -2682,8 +2723,10 @@ FTexture2DResource::FTexture2DResource( UTexture2D* InOwner, INT InitialMipCount
 #endif
 	STAT( TextureSize = Owner->CalcTextureMemorySize( InitialMipCount ) );
 	STATWIN( TextureSize_360 = Owner->Get360Size(InitialMipCount) );
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	STAT( IncMemoryStats( Owner ) );
 	STATWIN( IncMemoryStats360( Owner ) );
+#endif
 #if XBOX
 	INC_MEMORY_STAT_BY(STAT_TexturePool_PackMipTailSavings,XeCalcUnusedMipTailSize(Owner->SizeX, Owner->SizeY, EPixelFormat(Owner->Format), Owner->Mips.Num(), (Owner->MipTailBaseIdx == -1) ? FALSE : TRUE ));
 #endif
@@ -2695,8 +2738,10 @@ FTexture2DResource::FTexture2DResource( UTexture2D* InOwner, INT InitialMipCount
  */
 FTexture2DResource::~FTexture2DResource()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	STAT( DecMemoryStats( Owner ) );
 	STATWIN( DecMemoryStats360( Owner ) );
+#endif
 #if XBOX
 	DEC_MEMORY_STAT_BY(STAT_TexturePool_PackMipTailSavings,XeCalcUnusedMipTailSize(Owner->SizeX, Owner->SizeY, EPixelFormat(Owner->Format), Owner->Mips.Num(), (Owner->MipTailBaseIdx == -1) ? FALSE : TRUE ));
 #endif

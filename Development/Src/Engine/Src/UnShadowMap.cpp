@@ -9,7 +9,6 @@
 
 #include "UnTextureLayout.h"
 
-IMPLEMENT_CLASS(UShadowMapTexture2D);
 IMPLEMENT_CLASS(UShadowMap2D);
 IMPLEMENT_CLASS(UShadowMap1D);
 
@@ -36,41 +35,6 @@ IMPLEMENT_CLASS(UShadowMap1D);
 	/** Whether to allow lighting builds to generate streaming lightmaps. */
 	extern UBOOL GAllowStreamingLightmaps;
 #endif
-
-void UShadowMapTexture2D::Serialize(FArchive& Ar)
-{
-	Super::Serialize(Ar);
-
-	LODGroup = TEXTUREGROUP_Shadowmap;
-}
-
-// Editor thumbnail viewer interface. Unfortunately this is duplicated across all UTexture implementations.
-
-/** 
- * Returns a one line description of an object for viewing in the generic browser
- */
-FString UShadowMapTexture2D::GetDesc()
-{
-	return FString::Printf( TEXT("Shadowmap: %dx%d [%s]"), SizeX, SizeY, GPixelFormats[Format].Name );
-}
-
-/** 
- * Returns detailed info to populate listview columns
- */
-FString UShadowMapTexture2D::GetDetailedDescription( INT InIndex )
-{
-	FString Description = TEXT( "" );
-	switch( InIndex )
-	{
-	case 0:
-		Description = FString::Printf( TEXT( "%dx%d" ), SizeX, SizeY );
-		break;
-	case 1:
-		Description = GPixelFormats[Format].Name;
-		break;
-	}
-	return( Description );
-}
 
 #if _MSC_VER && !CONSOLE && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
 
@@ -604,9 +568,13 @@ void UShadowMap2D::EncodeTextures( UBOOL bLightingSuccessful )
 			// Shadow factor textures benefit from being stored in gamma space, since they need more precision near 0 to avoid banding in the darks.
 			// Signed distance field textures get stored in linear space, since they need more precision near .5.
 			Texture->SRGB			= PendingTexture.bShadowFactorData ? TRUE : FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Texture->LODGroup		= TEXTUREGROUP_LightAndShadowMap;
+#else
 			Texture->LODGroup		= TEXTUREGROUP_Shadowmap;
 			Texture->ShadowmapFlags	= PendingTexture.ShadowmapFlags;
 			Texture->GenerateTextureFileCacheGUID(TRUE);
+#endif
 
 			if (PendingTexture.bShadowFactorData)
 			{
