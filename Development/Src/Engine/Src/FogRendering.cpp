@@ -5,7 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+#if !UE3_RETAIL_TD
 #include "AmbientOcclusionRendering.h"
+#endif
 
 /** A vertex shader for rendering height fog. */
 template<UINT NumLayers>
@@ -27,7 +29,9 @@ public:
 		FogMinHeightParameter.Bind(Initializer.ParameterMap,TEXT("FogMinHeight"));
 		FogMaxHeightParameter.Bind(Initializer.ParameterMap,TEXT("FogMaxHeight"));
 		ScreenToWorldParameter.Bind(Initializer.ParameterMap,TEXT("ScreenToWorld"));
+#if !UE3_RETAIL_TD
 		FogStartZParameter.Bind(Initializer.ParameterMap,TEXT("FogStartZ"), TRUE);
+#endif
 	}
 
 	void SetParameters(const FViewInfo& View)
@@ -40,17 +44,22 @@ public:
 		SetVertexShaderValue(GetVertexShader(),FogMinHeightParameter,View.HeightFogParams.FogMinHeight);
 		SetVertexShaderValue(GetVertexShader(),FogMaxHeightParameter,View.HeightFogParams.FogMaxHeight);
 
-		FMatrix ScreenToWorld = FMatrix(
+		const FMatrix ScreenToWorld = FMatrix(
 			FPlane(1,0,0,0),
 			FPlane(0,1,0,0),
 			FPlane(0,0,(1.0f - Z_PRECISION),1),
 			FPlane(0,0,-View.NearClippingDistance * (1.0f - Z_PRECISION),0)
 			) *
 			View.InvViewProjectionMatrix;
-
-		// Set the view constants, as many as were bound to the parameter.
+#if UE3_RETAIL_TD
+		SetVertexShaderValue(GetVertexShader(),ScreenToWorldParameter,
+			ScreenToWorld * FTranslationMatrix(-FVector(View.ViewOrigin)));
+#else
 		SetVertexShaderValue(GetVertexShader(),ScreenToWorldParameter,ScreenToWorld);
+#endif
 
+
+#if !UE3_RETAIL_TD
 		{
 			// The fog can be set to start at a certain euclidean distance.
 			// We clamp the value to be behind the near plane z.
@@ -74,6 +83,7 @@ public:
 
 			SetVertexShaderValue(GetVertexShader(),FogStartZParameter, FogClipSpaceZ);
 		}
+#endif
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
@@ -83,7 +93,9 @@ public:
 		Ar << FogMinHeightParameter;
 		Ar << FogMaxHeightParameter;
 		Ar << ScreenToWorldParameter;
+#if !UE3_RETAIL_TD
 		Ar << FogStartZParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
@@ -92,12 +104,27 @@ private:
 	FShaderParameter FogMinHeightParameter;
 	FShaderParameter FogMaxHeightParameter;
 	FShaderParameter ScreenToWorldParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter FogStartZParameter;
+#endif
 };
 
-IMPLEMENT_SHADER_TYPE(template<>,THeightFogVertexShader<1>,TEXT("HeightFogVertexShader"),TEXT("OneLayerMain"),SF_Vertex,0,0);
-IMPLEMENT_SHADER_TYPE(template<>,THeightFogVertexShader<4>,TEXT("HeightFogVertexShader"),TEXT("FourLayerMain"),SF_Vertex,0,0);
+namespace
+{
+constexpr INT NumHeightFogLayers = 4;
+#if UE3_RETAIL_TD
+constexpr INT HeightFogMinVersion = 502;
+constexpr INT HeightFogMinLicenseeVersion = 40;
+#else
+constexpr INT HeightFogMinVersion = 0;
+constexpr INT HeightFogMinLicenseeVersion = 0;
+#endif
+}
 
+IMPLEMENT_SHADER_TYPE(template<>,THeightFogVertexShader<1>,TEXT("HeightFogVertexShader"),TEXT("OneLayerMain"),SF_Vertex,HeightFogMinVersion,HeightFogMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(template<>,THeightFogVertexShader<4>,TEXT("HeightFogVertexShader"),TEXT("FourLayerMain"),SF_Vertex,HeightFogMinVersion,HeightFogMinLicenseeVersion);
+
+#if !UE3_RETAIL_TD
 enum EMSAAShaderFrequency
 {
 	MSAASF_NoMSAA = 0,
@@ -167,9 +194,14 @@ private:
 IMPLEMENT_SHADER_TYPE(template<>,TExponentialHeightFogPixelShader<MSAASF_NoMSAA>,TEXT("HeightFogPixelShader"), TEXT("ExponentialPixelMain"),SF_Pixel,0,0)
 IMPLEMENT_SHADER_TYPE(template<>,TExponentialHeightFogPixelShader<MSAASF_PerPixel>,TEXT("HeightFogPixelShader"),TEXT("ExponentialPixelMain"),SF_Pixel,0,0)
 IMPLEMENT_SHADER_TYPE(template<>,TExponentialHeightFogPixelShader<MSAASF_PerFragment>,TEXT("HeightFogPixelShader"),TEXT("ExponentialPixelMain"),SF_Pixel,0,0)
+#endif
 
 /** A pixel shader for rendering height fog. */
-template<UINT NumLayers,EMSAAShaderFrequency MSAAShaderFrequency>
+template<UINT NumLayers
+#if !UE3_RETAIL_TD
+	, EMSAAShaderFrequency MSAAShaderFrequency
+#endif
+>
 class THeightFogPixelShader : public FGlobalShader
 {
 	DECLARE_SHADER_TYPE(THeightFogPixelShader,Global);
@@ -177,8 +209,12 @@ public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform)
 	{
+#if UE3_RETAIL_TD
+		return TRUE;
+#else
 		// Only compile the downsampled version (NumLayers == 0) for xbox
 		return (NumLayers != 0 || Platform == SP_XBOXD3D) && (MSAAShaderFrequency == MSAASF_NoMSAA || Platform == SP_PCD3D_SM5);
+#endif
 	}
 
 	/**
@@ -196,14 +232,24 @@ public:
 			new(OutEnvironment.CompilerFlags) ECompilerFlags(CFLAG_SkipValidation);
 		}
 
+#if !UE3_RETAIL_TD
 		OutEnvironment.Definitions.Set(TEXT("MSAA_ENABLED"),MSAAShaderFrequency != MSAASF_NoMSAA ? TEXT("1") : TEXT("0"));
 		OutEnvironment.Definitions.Set(TEXT("PER_FRAGMENT"),MSAAShaderFrequency == MSAASF_PerFragment ? TEXT("1") : TEXT("0"));
+#endif
 	}
 
 	THeightFogPixelShader( )	{ }
 	THeightFogPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
 		FGlobalShader(Initializer)
 	{
+#if UE3_RETAIL_TD
+		SceneTextureParameters.BindRetail(Initializer.ParameterMap);
+		FogDistanceScaleParameter.Bind(Initializer.ParameterMap,TEXT("FogDistanceScale"));
+		FogExtinctionDistanceParameter.Bind(Initializer.ParameterMap,TEXT("FogExtinctionDistance"));
+		FogInScatteringParameter.Bind(Initializer.ParameterMap,TEXT("FogInScattering"));
+		FogStartDistanceParameter.Bind(Initializer.ParameterMap,TEXT("FogStartDistance"));
+		FogMinStartDistanceParameter.Bind(Initializer.ParameterMap,TEXT("FogMinStartDistance"), TRUE);
+#else
 		SceneTextureParameters.Bind(Initializer.ParameterMap);
 		FogDistanceScaleParameter.Bind(Initializer.ParameterMap,TEXT("SharedFogParameter0"));
 		FogExtinctionDistanceParameter.Bind(Initializer.ParameterMap,TEXT("SharedFogParameter1"));
@@ -211,12 +257,17 @@ public:
 		FogStartDistanceParameter.Bind(Initializer.ParameterMap,TEXT("SharedFogParameter2"));
 		FogMinStartDistanceParameter.Bind(Initializer.ParameterMap,TEXT("FogMinStartDistance"), TRUE);
 		EncodePowerParameter.Bind(Initializer.ParameterMap,TEXT("EncodePower"), TRUE);
+#endif
 	}
 
 	void SetParameters(const FViewInfo& View, INT NumSceneFogLayers)
 	{
 		check(NumSceneFogLayers > 0);
-		SceneTextureParameters.Set( &View, this);
+#if UE3_RETAIL_TD
+		SceneTextureParameters.SetRetail(&View, this);
+#else
+		SceneTextureParameters.Set(&View, this);
+#endif
 
 		// Set the fog constants.
 		SetPixelShaderValue(GetPixelShader(),FogInScatteringParameter,View.HeightFogParams.FogInScattering);
@@ -224,12 +275,22 @@ public:
 		SetPixelShaderValue(GetPixelShader(),FogExtinctionDistanceParameter,View.HeightFogParams.FogExtinctionDistance);
 		SetPixelShaderValue(GetPixelShader(),FogStartDistanceParameter,View.HeightFogParams.FogStartDistance);
 		SetPixelShaderValue(GetPixelShader(),FogMinStartDistanceParameter,*MinElement(&View.HeightFogParams.FogStartDistance[0], (&View.HeightFogParams.FogStartDistance[0]) + NumSceneFogLayers));
+#if !UE3_RETAIL_TD
 		SetPixelShaderValue(GetPixelShader(),EncodePowerParameter, 1.0f);
+#endif
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
+#if UE3_RETAIL_TD
+		SceneTextureParameters.SerializeRetail(Ar);
+		Ar << FogDistanceScaleParameter;
+		Ar << FogExtinctionDistanceParameter;
+		Ar << FogInScatteringParameter;
+		Ar << FogStartDistanceParameter;
+		Ar << FogMinStartDistanceParameter;
+#else
 		Ar << SceneTextureParameters;
 		Ar << FogDistanceScaleParameter;
 		Ar << FogExtinctionDistanceParameter;
@@ -237,6 +298,7 @@ public:
 		Ar << FogStartDistanceParameter;
 		Ar << FogMinStartDistanceParameter;
 		Ar << EncodePowerParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
@@ -247,9 +309,15 @@ private:
 	FShaderParameter FogInScatteringParameter;
 	FShaderParameter FogStartDistanceParameter;
 	FShaderParameter FogMinStartDistanceParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter EncodePowerParameter;
+#endif
 };
 
+#if UE3_RETAIL_TD
+IMPLEMENT_SHADER_TYPE(template<>,THeightFogPixelShader<1>,TEXT("HeightFogPixelShader"),TEXT("OneLayerMain"),SF_Pixel,HeightFogMinVersion,HeightFogMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(template<>,THeightFogPixelShader<4>,TEXT("HeightFogPixelShader"),TEXT("FourLayerMain"),SF_Pixel,HeightFogMinVersion,HeightFogMinLicenseeVersion);
+#else
 typedef THeightFogPixelShader<0,MSAASF_NoMSAA> FDownsampleDepthAndFogPixelShader;
 IMPLEMENT_SHADER_TYPE(template<>,FDownsampleDepthAndFogPixelShader,TEXT("HeightFogPixelShader"),TEXT("DownsampleDepthAndFogMain"),SF_Pixel,0,0);
 
@@ -270,6 +338,7 @@ IMPLEMENT_SHADER_TYPE(template<>,FPerFragmentOneLayerFogPixelShader,TEXT("Height
 
 typedef THeightFogPixelShader<4,MSAASF_PerFragment>  FPerFragmentFourLayerFogPixelShader;
 IMPLEMENT_SHADER_TYPE(template<>,FPerFragmentFourLayerFogPixelShader,TEXT("HeightFogPixelShader"),TEXT("FourLayerMain"),SF_Pixel,VER_HEIGHTFOG_PIXELSHADER_START_DIST_FIX,0);
+#endif
 
 /** The fog vertex declaration resource type. */
 class FFogVertexDeclaration : public FRenderResource
@@ -298,6 +367,7 @@ TGlobalResource<FFogVertexDeclaration> GFogVertexDeclaration;
 
 void FSceneRenderer::InitFogConstants()
 {
+#if !UE3_RETAIL_TD
 	// console command override
 	FLOAT FogDensityOverride = -1.0f;
 	FLOAT FogStartDistanceOverride = -1.0f;
@@ -317,6 +387,7 @@ void FSceneRenderer::InitFogConstants()
 		FogStartDistanceOverride = CVar->GetFloat();
 	}
 #endif // !FINAL_RELEASE
+#endif
 
 	for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 	{
@@ -326,9 +397,9 @@ void FSceneRenderer::InitFogConstants()
 		if(ShouldRenderFog(View.Family->ShowFlags))
 		{
 			// Remap the fog layers into back to front order.
-			INT FogLayerMap[4];
+			INT FogLayerMap[NumHeightFogLayers];
 			INT NumFogLayers = 0;
-			for(INT AscendingFogIndex = Min(Scene->Fogs.Num(),4) - 1;AscendingFogIndex >= 0;AscendingFogIndex--)
+			for(INT AscendingFogIndex = Min<INT>(Scene->Fogs.Num(),ARRAY_COUNT(FogLayerMap)) - 1;AscendingFogIndex >= 0;AscendingFogIndex--)
 			{
 				const FHeightFogSceneInfo& FogSceneInfo = Scene->Fogs(AscendingFogIndex);
 				if(FogSceneInfo.Height > View.ViewOrigin.Z)
@@ -361,8 +432,7 @@ void FSceneRenderer::InitFogConstants()
 				}
 				// max height is set by the actor's height
 				View.HeightFogParams.FogMaxHeight[LayerIndex] = FogSceneInfo.Height;
-				// This formula is incorrect, but must be used to support legacy content.  The in-scattering color should be computed like this:
-				// FogInScattering[LayerIndex] = FLinearColor(FogComponent->LightColor) * (FogComponent->LightBrightness / (appLoge(2.0f) * FogDistanceScale[LayerIndex]));
+				// Preserve the authored in-scattering scale for legacy height fog.
 				View.HeightFogParams.FogInScattering[LayerIndex] = FogSceneInfo.LightColor / appLoge(0.5f);
 				// anything beyond the extinction distance goes to full fog
 				View.HeightFogParams.FogExtinctionDistance[LayerIndex] = FogSceneInfo.ExtinctionDistance;
@@ -370,6 +440,7 @@ void FSceneRenderer::InitFogConstants()
 				View.HeightFogParams.FogStartDistance[LayerIndex] = Max( 0.f, FogSceneInfo.StartDistance );			
 			}
 
+#if !UE3_RETAIL_TD
 			if (Scene->ExponentialFogs.Num() > 0)
 			{
 				const FLightSceneInfo* DominantDirectionalLight = NULL;
@@ -423,10 +494,26 @@ void FSceneRenderer::InitFogConstants()
 				View.DominantDirectionalLightDirection = DominantDirectionalLight ? -DominantDirectionalLight->GetDirection() : FVector(0,0,1);
 				View.FogMaxOpacity = FogInfo.FogMaxOpacity;
 			}
+#endif
 		}
 	}
 }
 
+#if UE3_RETAIL_TD
+static FGlobalBoundShaderState OneLayerFogBoundShaderState;
+static FGlobalBoundShaderState FourLayerFogBoundShaderState;
+
+template<UINT NumLayers>
+static void SetHeightFogShaders(FGlobalBoundShaderState& BoundShaderState, const FViewInfo& View, INT NumSceneFogLayers)
+{
+	TShaderMapRef<THeightFogVertexShader<NumLayers> > VertexShader(GetGlobalShaderMap());
+	TShaderMapRef<THeightFogPixelShader<NumLayers> > PixelShader(GetGlobalShaderMap());
+	SetGlobalBoundShaderState(BoundShaderState, GFogVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, *PixelShader, sizeof(FVector2D));
+	VertexShader->SetParameters(View);
+	PixelShader->SetParameters(View, NumSceneFogLayers);
+}
+#else
 FGlobalBoundShaderState DownsampleDepthAndFogBoundShaderState;
 
 FGlobalBoundShaderState ExponentialBoundShaderState[MSAASF_Num];
@@ -468,13 +555,20 @@ void SetFogShaders(FScene* Scene,const FViewInfo& View)
 		FourLayerHeightFogPixelShader->SetParameters(View, NumSceneFogs);
 	}
 }
+#endif
 
 UBOOL FSceneRenderer::RenderFog(UINT DPGIndex)
 {
 	const INT NumSceneFogLayers = Scene->Fogs.Num();
+#if UE3_RETAIL_TD
+	if (DPGIndex == SDPG_World && NumSceneFogLayers > 0)
+#else
 	if (DPGIndex == SDPG_World && (NumSceneFogLayers > 0 || Scene->ExponentialFogs.Num() > 0))
+#endif
 	{
+#if !UE3_RETAIL_TD
 		SCOPED_DRAW_EVENT(EventFog)(DEC_SCENE_ITEMS,TEXT("Fog"));
+#endif
 
 		static const FVector2D Vertices[4] =
 		{
@@ -493,6 +587,28 @@ UBOOL FSceneRenderer::RenderFog(UINT DPGIndex)
 		for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 		{
 			const FViewInfo& View = Views(ViewIndex);
+#if UE3_RETAIL_TD
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
+			RHISetViewParameters(View);
+			RHISetDepthState(TStaticDepthState<FALSE,CF_Always>::GetRHI());
+			RHISetRasterizerState(TStaticRasterizerState<FM_Solid,CM_None>::GetRHI());
+			RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_SourceAlpha>::GetRHI());
+
+			if (NumSceneFogLayers == 1)
+			{
+				SetHeightFogShaders<1>(OneLayerFogBoundShaderState, View, 1);
+			}
+			else
+			{
+				SetHeightFogShaders<4>(FourLayerFogBoundShaderState, View, Min(NumSceneFogLayers, NumHeightFogLayers));
+			}
+
+			RHISetColorWriteMask(CW_RGB);
+			RHIDrawIndexedPrimitiveUP(PT_TriangleList, 0, ARRAY_COUNT(Vertices), 2,
+				Indices, sizeof(Indices[0]), Vertices, sizeof(Vertices[0]));
+			RHISetColorWriteMask(CW_RGBA);
+#else
 			if (View.bOneLayerHeightFogRenderedInAO || !View.IsPerspectiveProjection())
 			{
 				// Skip one layer height fog for this view since it was already rendered with ambient occlusion
@@ -584,6 +700,7 @@ UBOOL FSceneRenderer::RenderFog(UINT DPGIndex)
 
 			// Restore the stencil state.
 			RHISetStencilState(TStaticStencilState<>::GetRHI());
+#endif
 		}
 
 		//no need to resolve since we used alpha blending
@@ -594,6 +711,7 @@ UBOOL FSceneRenderer::RenderFog(UINT DPGIndex)
 	return FALSE;
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Renders fog scattering values and max depths into 1/4 size RT0 and RT1. 
  * Called from AmbientOcclusion's DownsampleDepth()
@@ -672,12 +790,17 @@ UBOOL RenderQuarterDownsampledDepthAndFog(const FScene* Scene, const FViewInfo& 
 #endif
 	return FALSE;
 }
+#endif
 
 UBOOL ShouldRenderFog(const EShowFlags& ShowFlags)
 {
+#if UE3_RETAIL_TD
+	return (ShowFlags & SHOW_Fog) != 0;
+#else
 	return (ShowFlags & SHOW_Fog) 
 		&& (ShowFlags & SHOW_Materials) 
 		&& !(ShowFlags & SHOW_TextureDensity) 
 		&& !(ShowFlags & SHOW_ShaderComplexity) 
 		&& !(ShowFlags & SHOW_LightMapDensity);
+#endif
 }

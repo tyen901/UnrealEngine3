@@ -379,6 +379,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/VertexFactory.cpp"
         "${stock_ue3}/Engine/Src/BasePassRendering.cpp"
         "${stock_ue3}/Engine/Src/BasePassShaderTypes.cpp"
+        "${stock_ue3}/Engine/Src/FogRendering.cpp"
+        "${stock_ue3}/Engine/Src/HeightFogComponent.cpp"
         "${stock_ue3}/Engine/Src/HeightFogShaderParameters.cpp"
         "${stock_ue3}/Engine/Src/FogVolumeShaderParameters.cpp"
         "${stock_ue3}/Engine/Src/FogVolumeDensityComponents.cpp"

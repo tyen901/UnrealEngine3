@@ -5,19 +5,28 @@
 
 #include "EnginePrivate.h"
 #include "EngineFogVolumeClasses.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(UHeightFogComponent);
 
 void UHeightFogComponent::SetParentToWorld(const FMatrix& ParentToWorld)
 {
+#if !UE3_RETAIL_TD
 	Super::SetParentToWorld(ParentToWorld);
+#endif
 	Height = ParentToWorld.GetOrigin().Z;
 }
 
 void UHeightFogComponent::Attach()
 {
 	Super::Attach();
+#if UE3_RETAIL_TD
+	if(bEnabled)
+#else
 	if(bEnabled && Density > DELTA / 1000.0f)
+#endif
 	{
 		Scene->AddHeightFog(this);
 	}
@@ -27,7 +36,11 @@ void UHeightFogComponent::UpdateTransform()
 {
 	Super::UpdateTransform();
 	Scene->RemoveHeightFog(this);
+#if UE3_RETAIL_TD
+	if(bEnabled)
+#else
 	if(bEnabled && Density > DELTA / 1000.0f)
+#endif
 	{
 		Scene->AddHeightFog(this);
 	}
@@ -49,6 +62,32 @@ void UHeightFogComponent::SetEnabled(UBOOL bSetEnabled)
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UHeightFogComponent) == 0x74);
+static_assert(offsetof(UHeightFogComponent, Height) == 0x5c);
+static_assert(offsetof(UHeightFogComponent, StartDistance) == 0x70);
+
+namespace
+{
+const Native* FindHeightFogComponentNative(const TCHAR* FunctionName)
+{
+	if (appStrcmp(FunctionName, TEXT("intUHeightFogComponentexecSetEnabled")) == 0)
+	{
+		static const Native SetEnabled = static_cast<Native>(&UHeightFogComponent::execSetEnabled);
+		return &SetEnabled;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailHeightFogComponentRegistrant(INT& Lookup)
+{
+	UHeightFogComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindHeightFogComponentNative);
+}
+#endif
+
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UExponentialHeightFogComponent);
 
 void UExponentialHeightFogComponent::SetParentToWorld(const FMatrix& ParentToWorld)
@@ -104,3 +143,4 @@ void UExponentialHeightFogComponent::SetEnabled(UBOOL bSetEnabled)
 		BeginDeferredReattach();
 	}
 }
+#endif
