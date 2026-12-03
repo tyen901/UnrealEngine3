@@ -186,6 +186,10 @@ public:
 	 **/
 	virtual UBOOL IsControllerTiltActive( INT ControllerID ) const { return FALSE; }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void SetControllerTiltDesiredIfAvailable(INT ControllerID, UBOOL bActive) {}
+#endif
+
 	/**
 	 * sets whether or not the Tilt functionality is turned on
 	 **/

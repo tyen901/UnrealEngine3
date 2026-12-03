@@ -1857,6 +1857,7 @@ public:
     virtual void TellPeerToTravelToSession(struct FUniqueNetId ToPeerNetId,FName SessionName,class UClass* SearchClass,BYTE* PlatformSpecificInfo,INT PlatformSpecificInfoSize);
 #endif
     virtual UBOOL IsControllerTiltActive() const;
+    virtual void SetControllerTiltDesiredIfAvailable(UBOOL bActive);
     virtual void SetControllerTiltActive(UBOOL bActive);
     virtual void SetOnlyUseControllerTiltInput(UBOOL bActive);
     virtual void SetUseTiltForwardAndBack(UBOOL bActive);
@@ -1997,6 +1998,12 @@ public:
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsControllerTiltActive();
+    }
+    DECLARE_FUNCTION(execSetControllerTiltDesiredIfAvailable)
+    {
+        P_GET_UBOOL(bActive);
+        P_FINISH;
+        SetControllerTiltDesiredIfAvailable(bActive);
     }
     DECLARE_FUNCTION(execSetControllerTiltActive)
     {
@@ -2771,6 +2778,7 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execIsKeyboardAvailable);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetUseTiltForwardAndBack);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetOnlyUseControllerTiltInput);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetControllerTiltActive);
+AUTOGENERATE_FUNCTION(APlayerController,-1,execSetControllerTiltDesiredIfAvailable);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsControllerTiltActive);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravelToSession);
@@ -2876,6 +2884,7 @@ FNativeFunctionLookup GEngineAPlayerControllerNatives[] =
 	MAP_NATIVE(APlayerController, execSetUseTiltForwardAndBack)
 	MAP_NATIVE(APlayerController, execSetOnlyUseControllerTiltInput)
 	MAP_NATIVE(APlayerController, execSetControllerTiltActive)
+	MAP_NATIVE(APlayerController, execSetControllerTiltDesiredIfAvailable)
 	MAP_NATIVE(APlayerController, execIsControllerTiltActive)
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(APlayerController, execTellPeerToTravelToSession)
