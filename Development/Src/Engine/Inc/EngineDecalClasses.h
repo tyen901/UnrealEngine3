@@ -244,15 +244,19 @@ public:
     //## END PROPS DecalComponent
 
     void ResetToDefaults();
+#if !UE3_RETAIL_TD
     void SetDecalMaterial(class UMaterialInterface* NewDecalMaterial);
     class UMaterialInterface* GetDecalMaterial() const;
     UBOOL IsWaitingForResetToDefaultsToComplete();
+#endif
+#if UE3_RETAIL_TD
+    DECLARE_FUNCTION(execResetToDefaults);
+#else
     DECLARE_FUNCTION(execResetToDefaults)
     {
         P_FINISH;
         this->ResetToDefaults();
     }
-#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetDecalMaterial)
     {
         P_GET_OBJECT(UMaterialInterface,NewDecalMaterial);
@@ -339,6 +343,7 @@ public:
 	 */
 	virtual void UpdateBounds();
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Enumerates the streaming textures used by the primitive.
 	 * @param OutStreamingTextures - Upon return, contains a list of the streaming textures used by the primitive.
@@ -358,12 +363,14 @@ public:
 	 * @return		A heap-allocated proxy rendering object corresponding to this decal component.
 	 */
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
+#endif
 
 	/**
 	 * @return		TRUE if both IsEnabled() and Super::IsValidComponent() return TRUE.
 	 */
 	virtual UBOOL IsValidComponent() const;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Determines whether the proxy for this primitive type needs to be recreated whenever the primitive moves.
 	 * @return TRUE to recreate the proxy when UpdateTransform is called.
@@ -395,6 +402,7 @@ public:
 	/** EditorLinkSelectionInterface */
 	virtual UBOOL LinkSelection(USelection* SelectedActors);
 	virtual UBOOL UnLinkSelection(USelection* SelectedActors);
+#endif
 
 	// ActorComponent interface.
 #if WITH_EDITOR
@@ -408,9 +416,11 @@ public:
 	virtual void FinishDestroy();
 	virtual void PreSave();
 	virtual void Serialize(FArchive& Ar);
+#if !UE3_RETAIL_TD
 	virtual	INT	GetResourceSize(void);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
+#endif
 
 protected:
 #if UE3_RETAIL_TD
@@ -422,7 +432,9 @@ protected:
 
 	// ActorComponent interface.
 	virtual void Attach();
+#if !UE3_RETAIL_TD
 	virtual void SetParentToWorld(const FMatrix& ParentToWorld);
+#endif
 	virtual void UpdateTransform();
 	virtual void Detach( UBOOL bWillReattach = FALSE );
 };

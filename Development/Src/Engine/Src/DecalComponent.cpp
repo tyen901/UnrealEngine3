@@ -4,6 +4,8 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+
+#if !UE3_RETAIL_TD
 #include "EngineDecalClasses.h"
 #include "ScenePrivate.h"
 #include "UnTerrain.h"
@@ -187,7 +189,6 @@ private:
 /**
  * @return	TRUE if the decal is enabled as specified in scalability options, FALSE otherwise.
  */
-#if !UE3_RETAIL_TD
 static UBOOL bForceEnableForSave=FALSE;
 UBOOL UDecalComponent::IsEnabled() const
 {
@@ -196,7 +197,6 @@ UBOOL UDecalComponent::IsEnabled() const
 	const UBOOL bAllowed = (bStaticDecal && GSystemSettings.bAllowStaticDecals) || (!bStaticDecal && GSystemSettings.bAllowDynamicDecals);
 	return bAllowed && ((GIsGame && bShowInGame) || (!GIsGame && bShowInEditor));
 }
-#endif
 
 
 /**
@@ -277,7 +277,6 @@ void UDecalComponent::CheckForErrors()
  * If the decal is non-static, allocates a sort key and, if the decal is lit, a random
  * depth bias to the decal.
  */
-#if !UE3_RETAIL_TD
 void UDecalComponent::AllocateSortKey()
 {
 	if ( !bStaticDecal )
@@ -288,9 +287,7 @@ void UDecalComponent::AllocateSortKey()
 		SortOrder = ++SDecalSortKey;
 	}
 }
-#endif
 
-#if !UE3_RETAIL_TD
 void UDecalComponent::Attach()
 {
 	// needed to make sure that the render proxy has updated position,tangents
@@ -321,7 +318,6 @@ void UDecalComponent::Attach()
 		}
 	}	
 }
-#endif
 
 void UDecalComponent::SetParentToWorld(const FMatrix& ParentToWorld)
 {
@@ -482,7 +478,6 @@ static void FORCENOINLINE EnqueueDecalRenderDataDeletion( FDecalRenderData* Deca
 /**
  * Attaches to static receivers.
  */
-#if !UE3_RETAIL_TD
 void UDecalComponent::AttachToStaticReceivers()
 {
 	if ( !IsEnabled() || bMovableDecal )
@@ -588,12 +583,10 @@ void UDecalComponent::AttachToStaticReceivers()
 	// free the static receiver data serialized for the decal after copying it as decal render data
 	FreeStaticReceivers();
 }
-#endif
 
 /**
  * Updates ortho planes, computes the receiver set, and connects to a decal manager.
  */
-#if !UE3_RETAIL_TD
 void UDecalComponent::ComputeReceivers()
 {
 	SCOPE_CYCLE_COUNTER(STAT_DecalAttachTime);
@@ -1016,62 +1009,6 @@ void UDecalComponent::ReleaseResources(UBOOL bBlockOnRelease, UPrimitiveComponen
 		ReleaseResourcesFence->Wait();
 	}
 }
-#endif
-
-void UDecalComponent::BeginPlay()
-{
-	Super::BeginPlay();
-
-	// Static decals in game attach here.
-	// Dynamic decals and static decals not in game attach in UDecalComponent::Attach().
-	const UBOOL bDetailModeAllowsRendering	= DetailMode <= GSystemSettings.DetailMode;
-	if ( bStaticDecal && GIsGame && !GIsUCC && bDetailModeAllowsRendering )
-	{
-		if ( StaticReceivers.Num() == 0 )
-		{
-			ComputeReceivers();
-		}
-		else
-		{
-			AttachToStaticReceivers();
-		}		
-		bHasBeenAttached=TRUE;
-	}
-}
-
-void UDecalComponent::BeginDestroy()
-{
-	Super::BeginDestroy();
-	ReleaseResources( FALSE );
-	FreeStaticReceivers();
-}
-
-UBOOL UDecalComponent::IsReadyForFinishDestroy()
-{
-	if (ReleaseResourcesFence)
-	{
-		const UBOOL bDecalIsReadyForFinishDestroy = ReleaseResourcesFence->GetNumPendingFences() == 0;
-		return bDecalIsReadyForFinishDestroy && Super::IsReadyForFinishDestroy();
-	}
-	return Super::IsReadyForFinishDestroy();
-}
-
-void UDecalComponent::FinishDestroy()
-{
-	// Finish cleaning up any receiver render data.
-	for ( INT ReceiverIndex = 0 ; ReceiverIndex < DecalReceivers.Num() ; ++ReceiverIndex )
-	{
-		FDecalReceiver& Receiver = DecalReceivers(ReceiverIndex);
-		delete Receiver.RenderData;
-	}
-	DecalReceivers.Empty();
-
-	// Delete any existing resource fence.
-	delete ReleaseResourcesFence;
-	ReleaseResourcesFence = NULL;
-
-	Super::FinishDestroy();
-}
 
 UBOOL UDecalComponent::IsWaitingForResetToDefaultsToComplete()
 {
@@ -1237,7 +1174,6 @@ void UDecalComponent::GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterial
 /**
  * Fills in the specified decal state object with this decal's state.
  */
-#if !UE3_RETAIL_TD
 void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 {
 	DecalState->DecalComponent = this;
@@ -1377,7 +1313,6 @@ void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 	DecalState->FrustumVerts[6] = HitLocation - (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * FarPlane);
 	DecalState->FrustumVerts[7] = HitLocation - (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * FarPlane);
 }
-#endif
 
 /** 
 * convert interval specified in degrees to clamped dot product range
@@ -1407,7 +1342,6 @@ FVector2D UDecalComponent::CalcDecalDotProductBlendRange() const
 //
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#if !UE3_RETAIL_TD
 void UDecalComponent::Serialize(FArchive& Ar)
 {
 	Super::Serialize( Ar );
@@ -1499,7 +1433,6 @@ void UDecalComponent::Serialize(FArchive& Ar)
 		}		
 	}
 }
-#endif
 
 /**
 * Count memory used by the decal including the vertex data generated for each of its receivers
@@ -1595,3 +1528,5 @@ void UDecalComponent::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 		}
 	}
 }
+
+#endif
