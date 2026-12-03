@@ -16,7 +16,7 @@ namespace UnrealBuildTool
 		{
 			PrivateAssemblyInfo NewPrivateAssembly = new PrivateAssemblyInfo();
 			NewPrivateAssembly.FileItem = FileItem.GetItemByPath(Dir + Name);
-			NewPrivateAssembly.bShouldCopyToOutputDirectory = false;
+			NewPrivateAssembly.bShouldCopyToOutputDirectory = Game is UE3BuildUnrealEd;
 			NewPrivateAssembly.DestinationSubDirectory = SubDir;
 			GlobalCPPEnvironment.PrivateAssemblyDependencies.Add(NewPrivateAssembly);
 		}
