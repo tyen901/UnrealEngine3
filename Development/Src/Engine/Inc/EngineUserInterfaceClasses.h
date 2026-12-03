@@ -1300,6 +1300,8 @@ public:
     UUIInputConfiguration* GetInputConfiguration();
     UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
     DECLARE_FUNCTION(execPlayUISound);
+    virtual UBOOL HasUIPrimitives() const;
+    virtual FSceneInterface* GetUIPrimitiveScene() const;
 #else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;
@@ -1544,8 +1546,12 @@ public:
 	static class UDataStoreClient* GetDataStoreClient();
 };
 
+#if UE3_RETAIL_TD
+#define UCONST_SCENEFILTER_Any 0x00000020
+#else
 #define UCONST_SCENEFILTER_Any 0xFFFFFFFF
 #define UCONST_SCENEFILTER_ReceivesFocus 0x00000020
+#endif
 #define UCONST_SCENEFILTER_UsesPostProcessing 0x00000010
 #define UCONST_SCENEFILTER_PrimitiveUsersOnly 0x00000008
 #define UCONST_SCENEFILTER_PausersOnly 0x00000004
@@ -1594,7 +1600,7 @@ public:
     FMatrix GetInverseCanvasToScreen() const;
     DECLARE_FUNCTION(execIsUIActive)
     {
-        P_GET_INT_OPTX(Flags,-1);
+        P_GET_INT_OPTX(Flags,SCENEFILTER_Any);
         P_FINISH;
         *(UBOOL*)Result=this->IsUIActive(Flags);
     }
@@ -1636,8 +1642,10 @@ public:
 		/** Only consider scenes which render full-screen */
 		SCENEFILTER_UsesPostProcessing=UCONST_SCENEFILTER_UsesPostProcessing,
 
+#if !UE3_RETAIL_TD
 		/** Include only those scenes which can receive focus (i.e. bNeverFocus=false) */
 		SCENEFILTER_ReceivesFocus=UCONST_SCENEFILTER_ReceivesFocus,
+#endif
 
 		/** Include ANY scene, regardless of feature set */
 		SCENEFILTER_Any=UCONST_SCENEFILTER_Any,

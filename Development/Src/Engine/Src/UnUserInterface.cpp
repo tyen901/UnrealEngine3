@@ -115,16 +115,6 @@ FMatrix UUISceneClient::GetInverseCanvasToScreen() const
  	return InvCanvasToScreen;
 }
 
-/**
- * Returns true if the UI scenes should be rendered with post process
- *
- * @return TRUE if post process is enabled for any of the UI scenes
- */
-UBOOL UUISceneClient::UsesPostProcess() const
-{
-	return( bEnablePostProcess && IsUIActive(SCENEFILTER_UsesPostProcessing) );
-}
-
 /* ==========================================================================================================
 	UGameUISceneClient
 ========================================================================================================== */
@@ -404,6 +394,7 @@ UBOOL UGameUISceneClient::GFxMovieMatchesFilter( DWORD FilterFlagMask, FGFxMovie
 }
 #endif //WITH_GFx
 
+#if !UE3_RETAIL_TD
 /**
  * Returns true if there is an unhidden fullscreen UI active
  *
@@ -431,6 +422,8 @@ UBOOL UGameUISceneClient::IsUIActive( DWORD Flags/*=SCENEFILTER_Any*/ ) const
 
 	return bResult;
 }
+
+#endif
 
 /**
  * Check a key event received by the viewport.

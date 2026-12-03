@@ -5,11 +5,21 @@
 #include "UIScreenObject.h"
 #include "UIState.h"
 #if UE3_RETAIL_TD
+#include "UIScene.h"
 #include "UISkin.h"
 #endif
 
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
+
+UBOOL UUISceneClient::UsesPostProcess() const
+{
+#if UE3_RETAIL_TD
+	return bEnablePostProcess && UIScenePostProcess && IsUIActive(SCENEFILTER_UsesPostProcessing);
+#else
+	return bEnablePostProcess && IsUIActive(SCENEFILTER_UsesPostProcessing);
+#endif
+}
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIRoot) == 0x3c);
@@ -53,6 +63,74 @@ static_assert(offsetof(UGameUISceneClient, ActiveScenes) == 0xf8);
 static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x10c);
 static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x12c);
 static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x17c);
+
+static_assert(offsetof(UUIScene, SceneTag) == 0x160);
+static_assert(offsetof(UUIScene, PlayerOwner) == 0x170);
+static_assert(offsetof(UUIScene, __GetSceneInputMode__Delegate) == 0x20c);
+static_assert(offsetof(UUIScreenObject, Opacity) == 0xb0);
+static_assert(NAME_Transient == 107);
+
+UUIScene* UGameUISceneClient::FindSceneByTag(FName SceneTag, ULocalPlayer* PlayerOwner) const
+{
+	for (INT SceneIndex = 0; SceneIndex < ActiveScenes.Num(); ++SceneIndex)
+	{
+		UUIScene* Scene = ActiveScenes(SceneIndex);
+		if (Scene->SceneTag == SceneTag && (!PlayerOwner || Scene->PlayerOwner == PlayerOwner))
+		{
+			return Scene;
+		}
+	}
+	return NULL;
+}
+
+UBOOL UGameUISceneClient::IsUIActive(DWORD Flags) const
+{
+	if (Flags & SCENEFILTER_Any)
+	{
+		return ActiveScenes.Num() > 0;
+	}
+
+	const FLOAT MinVisibleOpacity = 1.0f / 255.0f;
+	for (INT SceneIndex = 0; SceneIndex < ActiveScenes.Num(); ++SceneIndex)
+	{
+		UUIScene* Scene = ActiveScenes(SceneIndex);
+		if (!Scene)
+		{
+			continue;
+		}
+		if ((Flags & SCENEFILTER_IncludeTransient) && Scene == FindSceneByTag(NAME_Transient))
+		{
+			return TRUE;
+		}
+		if (Flags & SCENEFILTER_InputProcessorOnly)
+		{
+			BYTE InputMode = 0;
+			Scene->ProcessDelegate(ENGINE_GetSceneInputMode, &Scene->__GetSceneInputMode__Delegate, &InputMode);
+			if (InputMode != 0)
+			{
+				return TRUE;
+			}
+		}
+		if (((Flags & SCENEFILTER_PausersOnly) && Scene->bPauseGameWhileActive)
+			|| ((Flags & SCENEFILTER_PrimitiveUsersOnly) && Scene->bUsesPrimitives)
+			|| ((Flags & SCENEFILTER_UsesPostProcessing) && Scene->bEnableScenePostProcessing
+				&& !Scene->bHidden && Scene->Opacity > MinVisibleOpacity))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL UUIInteraction::HasUIPrimitives() const
+{
+	return SceneClient->IsUIActive(UUISceneClient::SCENEFILTER_PrimitiveUsersOnly);
+}
+
+FSceneInterface* UUIInteraction::GetUIPrimitiveScene() const
+{
+	return static_cast<FSceneInterface*>(CanvasScene);
+}
 
 static_assert(sizeof(UUIInputConfiguration) == 0x54);
 static_assert(offsetof(UUIInputConfiguration, WidgetInputAliases) == 0x3c);
