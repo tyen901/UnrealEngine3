@@ -5166,6 +5166,36 @@ class UParticleModuleRequired : public UParticleModule
 {
 public:
     //## BEGIN PROPS ParticleModuleRequired
+#if UE3_RETAIL_TD
+    class UMaterialInterface* Material;
+    BYTE ScreenAlignment;
+    BYTE ParticleBurstMethod;
+    BYTE InterpolationMethod;
+    BYTE EmitterRenderMode;
+    SCRIPT_ALIGN;
+    BITFIELD bUseLocalSpace:1;
+    BITFIELD bKillOnDeactivate:1;
+    BITFIELD bKillOnCompleted:1;
+    BITFIELD bRequiresSorting:1;
+    BITFIELD bEmitterDurationUseRange:1;
+    BITFIELD bDurationRecalcEachLoop:1;
+    BITFIELD bDelayFirstLoopOnly:1;
+    BITFIELD bScaleUV:1;
+    BITFIELD bDirectUV:1;
+    BITFIELD bUseMaxDrawCount:1;
+    FLOAT EmitterDuration;
+    FLOAT EmitterDurationLow;
+    INT EmitterLoops;
+    struct FRawDistributionFloat SpawnRate;
+    TArrayNoInit<struct FParticleBurst> BurstList;
+    FLOAT EmitterDelay;
+    INT SubImages_Horizontal;
+    INT SubImages_Vertical;
+    FLOAT RandomImageTime;
+    INT RandomImageChanges;
+    INT MaxDrawCount;
+    FColor EmitterEditorColor;
+#else
     class UMaterialInterface* Material;
     BYTE ScreenAlignment;
     BYTE SortMode;
@@ -5212,6 +5242,7 @@ public:
     FLOAT DownsampleThresholdScreenFraction;
     FVector NormalsSphereCenter;
     FVector NormalsCylinderDirection;
+#endif
     //## END PROPS ParticleModuleRequired
 
     DECLARE_CLASS(UParticleModuleRequired,UParticleModule,0,Engine)
@@ -5224,7 +5255,9 @@ public:
 	 *
 	 *	@param	Owner			The UParticleEmitter that the module is being added to.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void SetToSensibleDefaults(UParticleEmitter* Owner);
+#endif
 
 	/** 
 	 *	Add all curve-editable Objects within this module to the curve editor.

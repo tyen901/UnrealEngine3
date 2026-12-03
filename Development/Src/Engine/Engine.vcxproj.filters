@@ -1548,6 +1548,9 @@
     <ClCompile Include="Src\ParticleModule.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>
+    <ClCompile Include="Src\ParticleModuleRequired.cpp">
+      <Filter>Src\Particles</Filter>
+    </ClCompile>
     <ClCompile Include="Src\ParticleModules_Kinematics.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>
