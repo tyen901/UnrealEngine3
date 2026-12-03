@@ -1532,30 +1532,6 @@ void WxEditorFrame::SetUp()
 	OnSize( DummyEvent );
 }
 
-// Changes the active status bar
-
-void WxEditorFrame::SetStatusBarType( EStatusBar InStatusBar )
-{
-	wxFrame::SetStatusBar( StatusBars[ InStatusBar ] );
-
-	if( StatusBars[ InStatusBar ] != NULL )
-	{
-		// Make all statusbars the same size as the SB_Standard one
-		// FIXME : This is a bit of a hack as I suspect there must be a nice way of doing this, but I can't see it right now.
-		wxRect rect = StatusBars[ SB_Standard ]->GetRect();
-		for( INT x = 0 ; x < SB_Max ; ++x )
-		{
-			StatusBars[ x ]->SetSize( rect );
-		}
-
-		// Hide all status bars, except the active one
-		for( INT x = 0 ; x < SB_Max ; ++x )
-		{
-			StatusBars[ x ]->Show( x == InStatusBar );
-		}
-	}
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 #if !UE3_RETAIL_TD
@@ -1873,29 +1849,6 @@ void WxEditorFrame::OnSize( wxSizeEvent& InEvent )
 		}
 		bFrameMaximized = IsMaximized() ? TRUE : FALSE;
 	}
-}
-
-void WxEditorFrame::OnMove( wxMoveEvent& InEvent )
-{
-	if ( !IsIconized() && !IsMaximized() )
-	{
-		FramePos = GetPosition();
-	}
-}
-
-void WxEditorFrame::OnSplitterChanging( wxSplitterEvent& InEvent )
-{
-	// Prevent user from resizing if we've maximized a viewport
-	if ( ViewportConfigData && ViewportConfigData->IsViewportMaximized() )
-	{
-		InEvent.Veto();
-	}
-}
-
-void WxEditorFrame::OnSplitterDblClk( wxSplitterEvent& InEvent )
-{
-	// Always disallow double-clicking on the splitter bars. Default behavior is otherwise to unsplit.
-	InEvent.Veto();
 }
 
 void WxEditorFrame::OnLightingQualityButton(wxCommandEvent& In)

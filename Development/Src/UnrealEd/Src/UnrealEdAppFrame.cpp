@@ -3,22 +3,9 @@
  */
 
 #if UE3_RETAIL_TD
-#include "XWindow.h"
-#include "Editor.h"
-#include "Bitmaps.h"
-#include "Controls.h"
-#include "Buttons.h"
-#include "UnEdViewport.h"
-#include "UnrealEdMisc.h"
-#include "Utils.h"
-#include "TrackableWindow.h"
-#include "Viewports.h"
-#include "StatusBars.h"
-#include "EditorFrame.h"
+#include "RetailEditorFrame.h"
 #include "RetailEditorModes.h"
 #include "RetailUnrealEdEngine.h"
-#include "../../Launch/Inc/LaunchApp.h"
-#include "UnrealEdApp.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -116,7 +103,74 @@ void WxEditorFrame::Send(ECallbackEventType Event)
 {
 }
 
+void WxEditorFrame::SetStatusBarType(EStatusBar InStatusBar)
+{
+	wxFrame::SetStatusBar(StatusBars[InStatusBar]);
+	if (StatusBars[InStatusBar])
+	{
+		const wxRect Rect = StatusBars[SB_Standard]->GetRect();
+		for (INT Index = 0; Index < SB_Max; ++Index)
+		{
+			StatusBars[Index]->SetSize(Rect);
+		}
+		for (INT Index = 0; Index < SB_Max; ++Index)
+		{
+			StatusBars[Index]->Show(Index == InStatusBar);
+		}
+	}
+}
+
+void WxEditorFrame::OnMove(wxMoveEvent&)
+{
+	if (!IsIconized() && !IsMaximized())
+	{
+		FramePos = GetPosition();
+	}
+}
+
+void WxEditorFrame::OnSplitterChanging(wxSplitterEvent& Event)
+{
+	if (ViewportConfigData && ViewportConfigData->IsViewportMaximized())
+	{
+		Event.Veto();
+	}
+}
+
+void WxEditorFrame::OnSplitterDblClk(wxSplitterEvent& Event)
+{
+	Event.Veto();
+}
+
 #if UE3_RETAIL_TD
+void WxEditorFrame::OnIconize(wxIconizeEvent&)
+{
+	if (!IsIconized())
+	{
+		RestoreAllChildren();
+	}
+}
+
+void WxEditorFrame::OnMaximize(wxMaximizeEvent&)
+{
+	if (IsMaximized())
+	{
+		RestoreAllChildren();
+	}
+}
+
+void WxEditorFrame::RestoreAllChildren()
+{
+	const wxWindowList Children = GetChildren();
+	for (wxWindowList::compatibility_iterator Node = Children.GetFirst(); Node; Node = Node->GetNext())
+	{
+		wxTopLevelWindow* Child = wxDynamicCast(Node->GetData(), wxTopLevelWindow);
+		if (Child && Child->IsIconized())
+		{
+			Child->Iconize(false);
+		}
+	}
+}
+
 WxEditorFrame::~WxEditorFrame()
 {
 	UE3::RetailUnrealEd::FEditorModeTools& ModeTools = UE3::RetailUnrealEd::GEditorModeTools();

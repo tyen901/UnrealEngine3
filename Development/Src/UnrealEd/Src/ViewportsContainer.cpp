@@ -2,7 +2,13 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorResourceIds.h"
+using UE3::RetailUnrealEd::ID_SPLITTERWINDOW;
+#else
 #include "UnrealEd.h"
+#endif
 #include "ViewportsContainer.h"
 
 /*-----------------------------------------------------------------------------
@@ -14,8 +20,9 @@ WxViewportsContainer::WxViewportsContainer( wxWindow* InParent, wxWindowID InId 
   TopSplitter( NULL ),
   BottomSplitter( NULL )
 {
-	// Set a black background
-	SetBackgroundColour( wxColour( 0, 0, 0 ) );
+#if !UE3_RETAIL_TD
+	SetBackgroundColour(wxColour(0, 0, 0));
+#endif
 }
 
 /**
