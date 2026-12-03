@@ -531,14 +531,6 @@ FLOAT FUIRangeData::GetNudgeValue() const
 }
 
 /**
- * Returns the current value of this UIRange.
- */
-FLOAT FUIRangeData::GetCurrentValue() const
-{
-	return (bIntRange == TRUE) ? appRound(CurrentValue) : CurrentValue;
-}
-
-/**
  * Sets the value of this UIRange.
  *
  * @param	NewValue				the new value to assign to this UIRange.

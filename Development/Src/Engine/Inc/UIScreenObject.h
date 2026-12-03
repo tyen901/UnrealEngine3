@@ -149,6 +149,7 @@ public:
 	bool IsInitialized() const { return bInitialized != FALSE; }
 	bool IsNeverFocused() const { return bNeverFocus != FALSE; }
 	UBOOL AcceptsPlayerInput(INT PlayerIndex) const;
+	void GetSupportedPlayerIndexes(TArray<INT>& OutIndexes) const;
 	virtual UBOOL ProcessInputChar(INT PlayerIndex, TCHAR Character);
 	UBOOL ProcessInput(const FInputEventParameters& EventParms);
 	virtual UBOOL ProcessStateInput(const FInputEventParameters& EventParms);

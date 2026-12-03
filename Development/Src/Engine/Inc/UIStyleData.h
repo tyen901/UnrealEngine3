@@ -16,6 +16,33 @@ class UUISkin;
 class UUIStyle;
 class USurface;
 
+enum EUIAlignment : BYTE
+{
+	UIALIGN_Left,
+	UIALIGN_Center,
+	UIALIGN_Right,
+	UIALIGN_Default,
+	UIALIGN_MAX
+};
+
+enum ETextClipMode : BYTE
+{
+	CLIP_None,
+	CLIP_Normal,
+	CLIP_Ellipsis,
+	CLIP_Wrap,
+	CLIP_MAX
+};
+
+enum ETextAutoScaleMode : BYTE
+{
+	UIAUTOSCALE_None,
+	UIAUTOSCALE_Normal,
+	UIAUTOSCALE_Justified,
+	UIAUTOSCALE_ResolutionBased,
+	UIAUTOSCALE_MAX
+};
+
 struct FUITextAttributes
 {
 	BITFIELD Bold:1;

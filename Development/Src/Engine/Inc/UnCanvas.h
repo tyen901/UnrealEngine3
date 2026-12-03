@@ -652,6 +652,12 @@ extern INT DrawString(
 	const FFontRenderInfo& RenderInfo = FFontRenderInfo(EC_EventParm)
 );
 
+#if UE3_RETAIL_TD
+extern INT DrawUIString(FCanvas* Canvas, FLOAT X, FLOAT Y, const TCHAR* Text, UFont* Font,
+	const FLinearColor& Color, FLOAT XScale, FLOAT YScale, FLOAT Spacing,
+	const FLOAT* ViewportHeight, UBOOL bForcePixelAlignment);
+#endif
+
 extern INT DrawStringOutlinedZ(
 	FCanvas* Canvas,
 	FLOAT StartX,

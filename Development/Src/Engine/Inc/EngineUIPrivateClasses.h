@@ -118,6 +118,7 @@ public:
 
 #if UE3_RETAIL_TD
 struct FUIStringNode;
+struct FUIStringNodeModifier;
 
 enum EUIDataProviderFieldType
 {
@@ -232,6 +233,7 @@ public:
 	virtual void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields);
 	virtual UUIDataProvider* GetDefaultDataProvider();
 	virtual UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue);
+	virtual UBOOL ApplyStringStyle(const FString& Field, FUIStringNodeModifier& Modifier);
 	virtual UBOOL ParseDataStoreReference(const FString& FieldReference,
 		UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex);
 	static UBOOL ParseNextDataTag(FString& FieldReference, FString& OutTag);

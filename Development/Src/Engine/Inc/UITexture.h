@@ -59,6 +59,7 @@ public:
 	void SetImageStyle(UUIStyle_Image* NewImageStyle);
 	UBOOL HasValidStyleData() const;
 #if UE3_RETAIL_TD
+	static UBOOL HasZeroImageCoordinates(const FTextureCoordinates& Coordinates);
 	virtual void GetSurfaceSize(FLOAT& OutWidth, FLOAT& OutHeight) const;
 	virtual void Render_Texture(FCanvas* Canvas, const FRenderParameters& Parameters);
 #endif

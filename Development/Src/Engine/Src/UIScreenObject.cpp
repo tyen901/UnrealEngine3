@@ -592,6 +592,18 @@ FString UUIScreenObject::GetWidgetPathName()
 	return FString();
 }
 
+void UUIScreenObject::GetSupportedPlayerIndexes(TArray<INT>& OutIndexes) const
+{
+	OutIndexes.Empty();
+	for (INT PlayerIndex = 0; PlayerIndex < UCONST_MAX_SUPPORTED_GAMEPADS; ++PlayerIndex)
+	{
+		if (AcceptsPlayerInput(PlayerIndex))
+		{
+			OutIndexes.AddItem(PlayerIndex);
+		}
+	}
+}
+
 UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
 {
 	return static_cast<UINT>(PlayerIndex) < UCONST_MAX_SUPPORTED_GAMEPADS &&

@@ -15,10 +15,6 @@ UClass* StaticClassUIScreenObject();
 
 namespace
 {
-constexpr BYTE UIALIGN_MAX = 4;
-constexpr BYTE CLIP_MAX = 4;
-constexpr BYTE UIAUTOSCALE_None = 0;
-
 const UObject* GetTexturePrefabOwner(const UObject* Outer)
 {
 	for (; Outer; Outer = Outer->GetOuter())

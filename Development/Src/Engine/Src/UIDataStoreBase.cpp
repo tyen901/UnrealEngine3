@@ -101,6 +101,11 @@ UBOOL UUIDataProvider::GetDataStoreValue(const FString& FieldReference, FUIProvi
 		&& Provider && Provider->GetFieldValue(FieldName, OutValue, ArrayIndex);
 }
 
+UBOOL UUIDataProvider::ApplyStringStyle(const FString&, FUIStringNodeModifier&)
+{
+	return FALSE;
+}
+
 namespace
 {
 INT ConsumeDataStoreArrayIndex(FString& Tag)

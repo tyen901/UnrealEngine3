@@ -2077,7 +2077,7 @@ INT DrawString(
     return DrawStringZ(Canvas, StartX, StartY, 1.0f, Text, Font, Color, XScale, YScale, HorizSpacingAdjust, ForcedViewportHeight, BlendMode, DoDraw, XShadowOffset, YShadowOffset, RenderInfo);
 }
 
-INT DrawStringZ(
+static INT DrawStringDepth(
 	FCanvas* Canvas,
 	FLOAT StartX,
 	FLOAT StartY,
@@ -2088,12 +2088,13 @@ INT DrawStringZ(
 	FLOAT XScale, 
 	FLOAT YScale, 
 	FLOAT HorizSpacingAdjust, 
-	const FLOAT* ForcedViewportHeight/*=NULL*/,
-	ESimpleElementBlendMode BlendMode/*=SE_BLEND_Translucent*/,
-	UBOOL DoDraw/*=TRUE*/,
-	FLOAT XShadowOffset/*=0.f*/,
-	FLOAT YShadowOffset/*=1.f*/,
-	const FFontRenderInfo& RenderInfo/*=FFontRenderInfo(EC_EventParm)*/)
+	const FLOAT* ForcedViewportHeight,
+	ESimpleElementBlendMode BlendMode,
+	UBOOL DoDraw,
+	FLOAT XShadowOffset,
+	FLOAT YShadowOffset,
+	const FFontRenderInfo& RenderInfo,
+	UBOOL bForcePixelAlignment)
 {
 	SCOPE_CYCLE_COUNTER(STAT_Canvas_DrawStringTime);
 
@@ -2175,8 +2176,9 @@ INT DrawStringZ(
 					}
 					LastTexture = Tex->Resource;
 
-					const FLOAT X      = LineX + StartX;
-					const FLOAT Y      = StartY + Char.VerticalOffset * YScale;
+					const FLOAT X = bForcePixelAlignment ? appFloor(LineX + StartX + 0.5f) : LineX + StartX;
+					const FLOAT AlignedY = bForcePixelAlignment ? appFloor(StartY + 0.5f) : StartY;
+					const FLOAT Y = AlignedY + Char.VerticalOffset * YScale;
 					FLOAT SizeX = (Char.USize + XShadowOffset) * XScale;
 					const FLOAT SizeY = (Char.VSize + YShadowOffset) * YScale;
 #if UE3_RETAIL_TD
@@ -2254,6 +2256,40 @@ INT DrawStringZ(
 
 	return appTrunc(LineX);
 }
+
+INT DrawStringZ(
+	FCanvas* Canvas,
+	FLOAT StartX,
+	FLOAT StartY,
+    FLOAT Depth,
+	const TCHAR* Text,
+	class UFont* Font,
+	const FLinearColor& Color,
+	FLOAT XScale, 
+	FLOAT YScale, 
+	FLOAT HorizSpacingAdjust, 
+	const FLOAT* ForcedViewportHeight,
+	ESimpleElementBlendMode BlendMode,
+	UBOOL DoDraw,
+	FLOAT XShadowOffset,
+	FLOAT YShadowOffset,
+	const FFontRenderInfo& RenderInfo)
+{
+	return DrawStringDepth(Canvas, StartX, StartY, Depth, Text, Font, Color, XScale, YScale,
+		HorizSpacingAdjust, ForcedViewportHeight, BlendMode, DoDraw, XShadowOffset, YShadowOffset,
+		RenderInfo, FALSE);
+}
+
+#if UE3_RETAIL_TD
+INT DrawUIString(FCanvas* Canvas, FLOAT X, FLOAT Y, const TCHAR* Text, UFont* Font,
+	const FLinearColor& Color, FLOAT XScale, FLOAT YScale, FLOAT Spacing,
+	const FLOAT* ViewportHeight, UBOOL bForcePixelAlignment)
+{
+	return DrawStringDepth(Canvas, X, Y, 1.f, Text, Font, Color, XScale, YScale, Spacing,
+		ViewportHeight, SE_BLEND_Translucent, TRUE, 0.f, 0.f, FFontRenderInfo(EC_EventParm), bForcePixelAlignment);
+}
+#endif
+
 
 /**
 * Render string using both a font and a material. The material should have a font exposed as a 

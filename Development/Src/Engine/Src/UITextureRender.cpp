@@ -15,12 +15,6 @@ namespace
 {
 const DOUBLE ImageCoordinateTolerance = 0.0001;
 
-UBOOL HasZeroImageCoordinates(const FTextureCoordinates& Coordinates)
-{
-	return Abs(Coordinates.U) < ImageCoordinateTolerance && Abs(Coordinates.V) < ImageCoordinateTolerance &&
-		Abs(Coordinates.UL) < ImageCoordinateTolerance && Abs(Coordinates.VL) < ImageCoordinateTolerance;
-}
-
 enum EImageAdjustment
 {
 	AdjustNone,
@@ -231,6 +225,12 @@ void DrawStretchedImage(const FUIImageTileDrawer& Tile, const FRenderParameters&
 	Tile.Draw(NearX, FarY, HalfX, HalfY, NearU, FarV, SourceHalfX, SourceHalfY);
 	Tile.Draw(FarX, FarY, HalfX, HalfY, FarU, FarV, SourceHalfX, SourceHalfY);
 }
+}
+
+UBOOL UUITexture::HasZeroImageCoordinates(const FTextureCoordinates& Coordinates)
+{
+	return Abs(Coordinates.U) < ImageCoordinateTolerance && Abs(Coordinates.V) < ImageCoordinateTolerance &&
+		Abs(Coordinates.UL) < ImageCoordinateTolerance && Abs(Coordinates.VL) < ImageCoordinateTolerance;
 }
 
 void UUITexture::GetSurfaceSize(FLOAT& OutWidth, FLOAT& OutHeight) const

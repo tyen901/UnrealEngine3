@@ -122,7 +122,10 @@ public:
 	/**
 	 * Returns the current value of this UIRange.
 	 */
-	FLOAT GetCurrentValue() const;
+	FLOAT GetCurrentValue() const
+	{
+		return bIntRange == TRUE ? appRound(CurrentValue) : CurrentValue;
+	}
 
 	/**
 	 * Sets the value of this UIRange.
