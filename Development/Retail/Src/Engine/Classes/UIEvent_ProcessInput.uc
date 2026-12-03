@@ -4,7 +4,7 @@ class UIEvent_ProcessInput extends UIEvent
 	placeable
 	hidecategories(Object);
 
-var native transient MultiMap_Mirror ActionMap;
+var native transient MultiMap_Mirror ActionMap{TMultiMap<FName,FInputKeyAction>};
 
 event bool IsValidUISequenceObject(optional UIScreenObject TargetObject)
 {

@@ -1297,6 +1297,7 @@ public:
     FPointer CanvasScene;
 
     const FUIInputAliasClassMap* FindInputAliasMap(UClass* WidgetClass) const;
+    UUIInputConfiguration* GetInputConfiguration();
 #else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;

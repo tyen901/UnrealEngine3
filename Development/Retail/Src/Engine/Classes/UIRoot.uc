@@ -191,6 +191,53 @@ struct native UIScreenValue_AutoSizeRegion
 	var() EUIExtentEvalType EvalType[2];
 };
 
+struct native UIAxisEmulationDefinition
+{
+	var name AxisInputKey;
+	var name AdjacentAxisInputKey;
+	var bool bEmulateButtonPress;
+	var name InputKeyToEmulate[2];
+};
+
+struct native export RawInputKeyEventData
+{
+	var name InputKeyName;
+	var byte ModifierKeyFlags;
+};
+
+struct native export UIInputActionAlias
+{
+	var name InputAliasName;
+	var array<RawInputKeyEventData> LinkedInputKeys;
+};
+
+struct native export transient UIInputAliasValue
+{
+	var byte ModifierFlagMask;
+	var name InputAliasName;
+};
+
+struct native export UIInputAliasMap
+{
+	var const native transient MultiMap_Mirror InputAliasLookupTable{TMultiMap<FName,FUIInputAliasValue>};
+};
+
+struct native export UIInputAliasStateMap
+{
+	var string StateClassName;
+	var class<UIState> State;
+	var array<UIInputActionAlias> StateInputAliases;
+};
+
+struct native UIInputAliasClassMap
+{
+	var string WidgetClassName;
+	var class<UIScreenObject> WidgetClass;
+	var array<UIInputAliasStateMap> WidgetStates;
+	var const native transient map{UClass*,FUIInputAliasMap} StateLookupTable;
+	var const native transient map{UClass*,TArray<FUIInputAliasStateMap*>} StateReverseLookupTable;
+};
+
 struct native transient InputEventSubscription
 {
 	var name KeyName;

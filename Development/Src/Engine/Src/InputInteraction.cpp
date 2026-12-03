@@ -1,5 +1,8 @@
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
+#include "UIInputConfiguration.h"
+#include "UIScreenObject.h"
+#include "UIState.h"
 
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
@@ -30,6 +33,142 @@ const FUIInputAliasClassMap* UUIInteraction::FindInputAliasMap(UClass* WidgetCla
 {
 	FUIInputAliasClassMap* const* Found = WidgetInputAliasLookupTable.Find(WidgetClass);
 	return Found ? *Found : NULL;
+}
+
+static_assert(sizeof(UUIInputConfiguration) == 0x54);
+static_assert(offsetof(UUIInputConfiguration, WidgetInputAliases) == 0x3c);
+static_assert(offsetof(UUIInputConfiguration, AxisEmulationDefinitions) == 0x48);
+
+IMPLEMENT_CLASS(UUIInputConfiguration);
+
+void UUIInputConfiguration::LoadInputAliasClasses()
+{
+	for (INT WidgetIndex = 0; WidgetIndex < WidgetInputAliases.Num(); ++WidgetIndex)
+	{
+		FUIInputAliasClassMap& Widget = WidgetInputAliases(WidgetIndex);
+		if (!Widget.WidgetClass && Widget.WidgetClassName.Len() != 0)
+		{
+			Widget.WidgetClass = LoadClass<UUIScreenObject>(NULL, *Widget.WidgetClassName, NULL, 0, NULL);
+		}
+		Widget.WidgetStates.Shrink();
+		for (INT StateIndex = 0; StateIndex < Widget.WidgetStates.Num(); ++StateIndex)
+		{
+			FUIInputAliasStateMap& State = Widget.WidgetStates(StateIndex);
+			if (!State.State && State.StateClassName.Len() != 0)
+			{
+				State.State = LoadClass<UUIState>(NULL, *State.StateClassName, NULL, 0, NULL);
+			}
+		}
+	}
+
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		UClass* WidgetClass = *It;
+		if (!WidgetClass->IsChildOf(UUIScreenObject::StaticClass()) || WidgetClass->HasAnyClassFlags(CLASS_Abstract))
+		{
+			continue;
+		}
+
+		INT Index = 0;
+		while (Index < WidgetInputAliases.Num() && WidgetInputAliases(Index).WidgetClass != WidgetClass)
+		{
+			++Index;
+		}
+		if (Index == WidgetInputAliases.Num())
+		{
+			FUIInputAliasClassMap* Entry = new(WidgetInputAliases) FUIInputAliasClassMap();
+			Entry->WidgetClass = WidgetClass;
+			Entry->WidgetClassName = WidgetClass->GetPathName();
+		}
+	}
+}
+
+void UUIInputConfiguration::execLoadInputAliasClasses(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	LoadInputAliasClasses();
+}
+
+UUIInputConfiguration* UUIInteraction::GetInputConfiguration()
+{
+	if (!UIInputConfig)
+	{
+		UIInputConfig = static_cast<UUIInputConfiguration*>(StaticConstructObject(
+			UUIInputConfiguration::StaticClass(), GetTransientPackage(), NAME_None, RF_RootSet));
+		UIInputConfig->LoadInputAliasClasses();
+	}
+	return UIInputConfig;
+}
+
+void UUIInteraction::InitializeUIInputAliasNames()
+{
+	WidgetInputAliasLookupTable.Empty();
+	TArrayNoInit<FUIInputAliasClassMap>& WidgetAliases = GetInputConfiguration()->WidgetInputAliases;
+	for (INT Index = 0; Index < WidgetAliases.Num(); ++Index)
+	{
+		FUIInputAliasClassMap& Widget = WidgetAliases(Index);
+		WidgetInputAliasLookupTable.Set(Widget.WidgetClass, &Widget);
+	}
+	for (TMap<UClass*, FUIInputAliasClassMap*>::TIterator It(WidgetInputAliasLookupTable); It; ++It)
+	{
+		It.Value()->BuildStateLookups(WidgetInputAliasLookupTable);
+	}
+}
+
+void FUIInputAliasClassMap::BuildStateLookups(const TMap<UClass*, FUIInputAliasClassMap*>& WidgetLookup)
+{
+	StateLookupTable.Empty();
+	StateReverseLookupTable.Empty();
+
+	TArray<UClass*> WidgetClasses;
+	if (GIsGame)
+	{
+		for (UClass* Class = WidgetClass; Class && Class != UUIRoot::StaticClass(); Class = Class->GetSuperClass())
+		{
+			WidgetClasses.AddItem(Class);
+		}
+	}
+	else
+	{
+		WidgetClasses.AddItem(WidgetClass);
+	}
+
+	for (INT ClassIndex = WidgetClasses.Num() - 1; ClassIndex >= 0; --ClassIndex)
+	{
+		FUIInputAliasClassMap* const* ConfiguredWidget = WidgetLookup.Find(WidgetClasses(ClassIndex));
+		if (!ConfiguredWidget || !*ConfiguredWidget)
+		{
+			continue;
+		}
+
+		TArrayNoInit<FUIInputAliasStateMap>& States = (*ConfiguredWidget)->WidgetStates;
+		for (INT StateIndex = 0; StateIndex < States.Num(); ++StateIndex)
+		{
+			FUIInputAliasStateMap& State = States(StateIndex);
+			StateReverseLookupTable.FindOrAdd(State.State).AddItem(&State);
+
+			TMultiMap<FName, FUIInputAliasValue>& Aliases = StateLookupTable.FindOrAdd(State.State).InputAliasLookupTable;
+			for (INT AliasIndex = 0; AliasIndex < State.StateInputAliases.Num(); ++AliasIndex)
+			{
+				const FUIInputActionAlias& Alias = State.StateInputAliases(AliasIndex);
+				for (INT KeyIndex = 0; KeyIndex < Alias.LinkedInputKeys.Num(); ++KeyIndex)
+				{
+					const FRawInputKeyEventData& Key = Alias.LinkedInputKeys(KeyIndex);
+					TArray<FUIInputAliasValue> ExistingAliases;
+					Aliases.MultiFind(Key.InputKeyName, ExistingAliases);
+					for (INT ExistingIndex = 0; ExistingIndex < ExistingAliases.Num(); ++ExistingIndex)
+					{
+						const FUIInputAliasValue& Existing = ExistingAliases(ExistingIndex);
+						if (Existing.ModifierFlagMask == Key.ModifierKeyFlags)
+						{
+							Aliases.RemovePair(Key.InputKeyName, Existing);
+						}
+					}
+					Aliases.Add(Key.InputKeyName, FUIInputAliasValue{ Key.ModifierKeyFlags, Alias.InputAliasName });
+				}
+			}
+		}
+	}
 }
 
 namespace UE3::RetailEngine
