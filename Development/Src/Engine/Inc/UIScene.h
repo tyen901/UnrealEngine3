@@ -110,6 +110,8 @@ public:
 
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
+	FName GetWidgetTag() const override;
+	FString GetWidgetPathName() override;
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;
 	DECLARE_FUNCTION(execIsSceneActive);
 

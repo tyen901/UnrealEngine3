@@ -582,6 +582,16 @@ UUIScene* UUIScreenObject::GetScene()
 {
 	return NULL;
 }
+FName UUIScreenObject::GetWidgetTag() const
+{
+	return NAME_None;
+}
+
+FString UUIScreenObject::GetWidgetPathName()
+{
+	return FString();
+}
+
 UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
 {
 	return static_cast<UINT>(PlayerIndex) < UCONST_MAX_SUPPORTED_GAMEPADS &&

@@ -1,6 +1,7 @@
 #include "EnginePrivate.h"
 #include "UIScene.h"
 #include "UIObject.h"
+#include "UIState.h"
 #include "UITexture.h"
 #include "EngineUIPrivateClasses.h"
 #include "UISequence.h"
@@ -122,6 +123,150 @@ void UGameUISceneClient::Render(FCanvas* Canvas)
 		Parameters.ForcedColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 		CurrentMouseCursor->GetSurfaceSize(Parameters.DrawXL, Parameters.DrawYL);
 		CurrentMouseCursor->Render_Texture(Canvas, Parameters);
+	}
+}
+
+namespace
+{
+FString DescribeDebugControl(UUIScreenObject& Control, UBOOL bFullPath, UBOOL bWidgetPath,
+	UBOOL bBounds, UBOOL bState, UBOOL bUseScenePosition)
+{
+	FString Name;
+	if (bWidgetPath)
+	{
+		Name = bFullPath ? Control.GetWidgetPathName() : Control.GetWidgetTag().ToString();
+	}
+	else
+	{
+		Name = bFullPath ? Control.GetPathName() : Control.GetName();
+	}
+
+	FString Bounds;
+	if (bBounds)
+	{
+		FLOAT Faces[UIFACE_MAX];
+		for (INT Face = UIFACE_Left; Face < UIFACE_MAX; ++Face)
+		{
+			Faces[Face] = bUseScenePosition ? Control.GetPositionInScene(static_cast<EUIWidgetFace>(Face))
+				: static_cast<UUIObject&>(Control).RenderBounds[Face];
+		}
+		Bounds = FString::Printf(TEXT(" [%.2f,%.2f,%.2f,%.2f]"),
+			Faces[UIFACE_Left], Faces[UIFACE_Top], Faces[UIFACE_Right], Faces[UIFACE_Bottom]);
+	}
+
+	FString CurrentState;
+	if (bState)
+	{
+		UUIState* State = Control.GetCurrentState(INDEX_NONE);
+		CurrentState = FString::Printf(TEXT(" (%s)"), *State->GetClass()->GetName());
+	}
+	return Control.GetClass()->GetName() + TEXT(" ") + Name + Bounds + CurrentState;
+}
+}
+
+void UGameUISceneClient::RenderDebugInfo(FCanvas* Canvas)
+{
+	UFont* Font = GEngine->SmallFont;
+	if (Font == NULL)
+	{
+		return;
+	}
+
+	const FLOAT Width = RenderViewport ? static_cast<FLOAT>(RenderViewport->GetSizeX()) : 0.f;
+	const FLOAT Height = RenderViewport ? static_cast<FLOAT>(RenderViewport->GetSizeY()) : 0.f;
+	FLOAT CharWidth, LineHeight;
+	Font->GetCharSize(TEXT('0'), CharWidth, LineHeight);
+	if (CharWidth == 0.f)
+	{
+		Font->GetCharSize(TEXT('A'), CharWidth, LineHeight);
+	}
+
+	const FString MouseText = FString::Printf(TEXT("Mouse: %i,%i"), MousePosition.X, MousePosition.Y);
+	FTextSizingParameters MouseSize(Font, 1.f, 1.f, Height);
+	UCanvas::CanvasStringSize(MouseSize, *MouseText);
+	const FLOAT TextWidth = bShowMousePos ? Width - MouseSize.DrawXL : Width;
+	FLOAT Y = bRenderDebugInfoAtTop ? 0.f : Height;
+
+	auto DrawControl = [&](const TCHAR* Label, UUIScreenObject* Control, const FLinearColor& Color,
+		FLOAT AvailableWidth, UBOOL bUseScenePosition)
+	{
+		TArray<FWrappedStringElement> Lines;
+		if (Control)
+		{
+			const FString Text = FString::Printf(TEXT("%s: %s"), Label,
+				*DescribeDebugControl(*Control, bDisplayFullPaths, bShowWidgetPath,
+					bShowRenderBounds, bShowCurrentState, bUseScenePosition));
+			FTextSizingParameters Bounds(0.f, 0.f, AvailableWidth, 0.f, Font);
+			UCanvas::WrapString(Bounds, 0.f, *Text, Lines);
+		}
+		else
+		{
+			const FString Text = FString::Printf(TEXT("%s: NULL"), Label);
+			new(Lines) FWrappedStringElement(*Text, AvailableWidth, LineHeight);
+		}
+
+		if (!bRenderDebugInfoAtTop)
+		{
+			for (INT Index = 0; Index < Lines.Num(); ++Index)
+			{
+				Y -= Lines(Index).LineExtent.Y;
+			}
+		}
+		const FLOAT FirstLineY = Y;
+		for (INT Index = 0; Index < Lines.Num(); ++Index)
+		{
+			DrawTile(Canvas, 0.f, Y, Width, Lines(Index).LineExtent.Y,
+				0.f, 0.f, 0.f, 0.f, FLinearColor::Black);
+			DrawString(Canvas, 0.f, Y, *Lines(Index).Value, Font, Color);
+			Y += Lines(Index).LineExtent.Y;
+		}
+		if (!bRenderDebugInfoAtTop)
+		{
+			Y = FirstLineY;
+		}
+	};
+
+	const FLinearColor ActiveColor(1.f, 0.f, 0.f, 1.f);
+	const FLinearColor FocusedColor(0.f, 0.f, 1.f, 1.f);
+	const FLinearColor TargetColor(0.f, 1.f, 0.f, 1.f);
+	if (bRenderActiveControlInfo)
+	{
+		DrawControl(TEXT("Active"), ActiveControl, ActiveColor, TextWidth, FALSE);
+	}
+	if (bRenderFocusedControlInfo)
+	{
+		UUIObject* Focused = ActiveScenes.Num() ? ActiveScenes.Last()->GetFocusedControl(TRUE, 0) : NULL;
+		DrawControl(TEXT("Focused"), Focused, FocusedColor,
+			bRenderActiveControlInfo ? Width : TextWidth, FALSE);
+	}
+	if (bRenderTargetControlInfo)
+	{
+		DrawControl(TEXT("Target"), DebugTarget, TargetColor,
+			(bRenderActiveControlInfo || bRenderFocusedControlInfo) ? Width : TextWidth, TRUE);
+		if (DebugTarget)
+		{
+			UUIObject* Widget = Cast<UUIObject>(DebugTarget);
+			if (Widget)
+			{
+				Canvas->SetBaseTransform(CanvasToScreen);
+				Canvas->PushRelativeTransform(Widget->GetRenderTransform());
+			}
+			const FVector2D TopLeft(DebugTarget->GetPositionInViewport(UIFACE_Left),
+				DebugTarget->GetPositionInViewport(UIFACE_Top));
+			const FVector2D BottomRight(DebugTarget->GetPositionInViewport(UIFACE_Right),
+				DebugTarget->GetPositionInViewport(UIFACE_Bottom));
+			DrawBox2D(Canvas, TopLeft, BottomRight, TargetColor);
+			if (Widget)
+			{
+				Canvas->PopTransform();
+				Canvas->SetBaseTransform(FCanvas::CalcBaseTransform2D(RenderViewport->GetSizeX(), RenderViewport->GetSizeY()));
+			}
+		}
+	}
+	if (bShowMousePos)
+	{
+		DrawString(Canvas, TextWidth, bRenderDebugInfoAtTop ? 0.f : Height - LineHeight,
+			*MouseText, Font, FocusedColor);
 	}
 }
 
@@ -604,6 +749,16 @@ UUIScene* UUIScene::GetScene()
 {
 	return this;
 }
+FName UUIScene::GetWidgetTag() const
+{
+	return SceneTag;
+}
+
+FString UUIScene::GetWidgetPathName()
+{
+	return SceneTag.ToString();
+}
+
 UBOOL UUIScene::IsSceneActive(UBOOL bTopmostScene) const
 {
 	const UUIInteraction* Controller = UUIRoot::GetCurrentUIController();

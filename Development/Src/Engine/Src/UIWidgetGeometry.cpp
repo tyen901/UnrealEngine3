@@ -257,6 +257,11 @@ FLOAT UUIScreenObject::GetViewportHeight() const
 	return 768.f;
 }
 
+FLOAT UUIScreenObject::GetPositionInScene(EUIWidgetFace Face)
+{
+	return GetPositionPixels(*this, Face, FALSE, TRUE);
+}
+
 FLOAT UUIScreenObject::GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding)
 {
 	const UBOOL bHorizontal = Orientation == UIORIENT_Horizontal;

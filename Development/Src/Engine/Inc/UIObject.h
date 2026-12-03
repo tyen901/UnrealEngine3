@@ -176,6 +176,8 @@ public:
 	UUIScreenObject* GetParent() override;
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
+	FName GetWidgetTag() const override;
+	FString GetWidgetPathName() override;
 	UBOOL ActivateState(UUIState* State, INT PlayerIndex) override;
 	UBOOL DeactivateState(UUIState* State, INT PlayerIndex) override;
 

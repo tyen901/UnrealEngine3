@@ -416,6 +416,22 @@ const UUIScene* UUIObject::GetScene() const
 	return OwnerScene;
 }
 
+FName UUIObject::GetWidgetTag() const
+{
+	return WidgetTag;
+}
+
+FString UUIObject::GetWidgetPathName()
+{
+	FString Path;
+	if (UUIScreenObject* Parent = GetParent())
+	{
+		Path = Parent->GetWidgetPathName() + TEXT(".");
+	}
+	Path += WidgetTag.ToString();
+	return Path;
+}
+
 UUIScene* UUIObject::GetScene()
 {
 	return OwnerScene;

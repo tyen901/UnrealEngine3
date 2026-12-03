@@ -124,6 +124,7 @@ public:
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
 	FLOAT GetPositionInViewport(EUIWidgetFace Face);
+	FLOAT GetPositionInScene(EUIWidgetFace Face);
 	FLOAT GetViewportHeight() const;
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
@@ -139,6 +140,9 @@ public:
 	virtual UUIScreenObject* GetParent();
 	virtual const UUIScene* GetScene() const;
 	virtual UUIScene* GetScene();
+
+	virtual FName GetWidgetTag() const;
+	virtual FString GetWidgetPathName();
 
 	bool IsInitialized() const { return bInitialized != FALSE; }
 	bool IsNeverFocused() const { return bNeverFocus != FALSE; }
