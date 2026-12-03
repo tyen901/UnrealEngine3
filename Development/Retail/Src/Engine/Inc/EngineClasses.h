@@ -20244,8 +20244,6 @@ class UMantleReachSpec : public UForcedReachSpec
 {
 public:
     //## BEGIN PROPS MantleReachSpec
-    BITFIELD bClimbUp:1;
-    SCRIPT_ALIGN;
     //## END PROPS MantleReachSpec
 
     DECLARE_CLASS(UMantleReachSpec,UForcedReachSpec,0,Engine)

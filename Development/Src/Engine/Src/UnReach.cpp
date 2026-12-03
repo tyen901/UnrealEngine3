@@ -336,6 +336,12 @@ INT UMantleReachSpec::CostFor(APawn* P)
 		return UCONST_BLOCKEDPATHCOST;
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (!P->bCanMantle)
+	{
+		return UCONST_BLOCKEDPATHCOST;
+	}
+#else
 	if( P->Physics != PHYS_Flying && P->Physics != PHYS_RigidBody )
 	{
 		// If it's a climb up and pawn can't climb OR
@@ -346,6 +352,7 @@ INT UMantleReachSpec::CostFor(APawn* P)
 			return UCONST_BLOCKEDPATHCOST;
 		}
 	}
+#endif
 	if (IsBlockedFor(P))
 	{
 		return UCONST_BLOCKEDPATHCOST;

@@ -291,10 +291,175 @@ struct Pawn_eventCacheAnimNodes_Parms
     {
     }
 };
-class APawn : public AActor, public IInterface_Speaker
+class APawn : public AActor
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+    , public IInterface_Speaker
+#endif
 {
 public:
     //## BEGIN PROPS Pawn
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT MaxStepHeight;
+    FLOAT MaxJumpHeight;
+    FLOAT WalkableFloorZ;
+    class AController* Controller;
+    class APawn* NextPawn;
+    FLOAT NetRelevancyTime;
+    class APlayerController* LastRealViewer;
+    class AActor* LastViewer;
+    BITFIELD bUpAndOut:1;
+    BITFIELD bIsWalking:1;
+    BITFIELD bWantsToCrouch:1;
+    BITFIELD bIsCrouched:1;
+    BITFIELD bTryToUncrouch:1;
+    BITFIELD bCanCrouch:1;
+    BITFIELD bCrawler:1;
+    BITFIELD bReducedSpeed:1;
+    BITFIELD bJumpCapable:1;
+    BITFIELD bCanJump:1;
+    BITFIELD bCanWalk:1;
+    BITFIELD bCanSwim:1;
+    BITFIELD bCanFly:1;
+    BITFIELD bCanClimbLadders:1;
+    BITFIELD bCanStrafe:1;
+    BITFIELD bAvoidLedges:1;
+    BITFIELD bStopAtLedges:1;
+    BITFIELD bSimulateGravity:1;
+    BITFIELD bIgnoreForces:1;
+    BITFIELD bCanWalkOffLedges:1;
+    BITFIELD bCanBeBaseForPawns:1;
+    BITFIELD bSimGravityDisabled:1;
+    BITFIELD bDirectHitWall:1;
+    BITFIELD bPushesRigidBodies:1;
+    BITFIELD bForceFloorCheck:1;
+    BITFIELD bForceKeepAnchor:1;
+    BITFIELD bCanMantle:1;
+    BITFIELD bCanClimbCeilings:1;
+    BITFIELD bCanSwatTurn:1;
+    BITFIELD bCanLeap:1;
+    BITFIELD bCanCoverSlip:1;
+    BITFIELD bDisplayPathErrors:1;
+    BITFIELD bIsFemale:1;
+    BITFIELD bCanPickupInventory:1;
+    BITFIELD bAmbientCreature:1;
+    BITFIELD bLOSHearing:1;
+    BITFIELD bMuffledHearing:1;
+    BITFIELD bDontPossess:1;
+    BITFIELD bAutoFire:1;
+    BITFIELD bRollToDesired:1;
+    BITFIELD bStationary:1;
+    BITFIELD bCachedRelevant:1;
+    BITFIELD bSpecialHUD:1;
+    BITFIELD bNoWeaponFiring:1;
+    BITFIELD bCanUse:1;
+    BITFIELD bModifyReachSpecCost:1;
+    BITFIELD bPathfindsAsVehicle:1;
+    BITFIELD bRunPhysicsWithNoController:1;
+    BITFIELD bForceMaxAccel:1;
+    BITFIELD bForceRMVelocity:1;
+    BITFIELD bForceRegularVelocity:1;
+    BITFIELD bPlayedDeath:1;
+    FLOAT UncrouchTime;
+    FLOAT CrouchHeight;
+    FLOAT CrouchRadius;
+    INT FullHeight;
+    FLOAT NonPreferredVehiclePathMultiplier;
+    BYTE PathSearchType;
+    BYTE RemoteViewPitch;
+    BYTE FlashCount;
+    BYTE FiringMode;
+    class UPathConstraint* PathConstraintList;
+    class UPathGoalEvaluator* PathGoalList;
+    FLOAT DesiredSpeed;
+    FLOAT MaxDesiredSpeed;
+    FLOAT HearingThreshold;
+    FLOAT Alertness;
+    FLOAT SightRadius;
+    FLOAT PeripheralVision;
+    FLOAT AvgPhysicsTime;
+    FLOAT Mass;
+    FLOAT Buoyancy;
+    FLOAT MeleeRange;
+    class ANavigationPoint* Anchor;
+    class ANavigationPoint* LastAnchor;
+    FLOAT FindAnchorFailedTime;
+    FLOAT LastValidAnchorTime;
+    FLOAT DestinationOffset;
+    FLOAT NextPathRadius;
+    FVector SerpentineDir;
+    FLOAT SerpentineDist;
+    FLOAT SerpentineTime;
+    FLOAT SpawnTime;
+    INT MaxPitchLimit;
+    FLOAT GroundSpeed;
+    FLOAT WaterSpeed;
+    FLOAT AirSpeed;
+    FLOAT LadderSpeed;
+    FLOAT AccelRate;
+    FLOAT JumpZ;
+    FLOAT OutofWaterZ;
+    FLOAT MaxOutOfWaterStepHeight;
+    FLOAT AirControl;
+    FLOAT WalkingPct;
+    FLOAT CrouchedPct;
+    FLOAT MaxFallSpeed;
+    FLOAT AIMaxFallSpeedFactor;
+    FLOAT BaseEyeHeight;
+    FLOAT EyeHeight;
+    FVector Floor;
+    FLOAT SplashTime;
+    FLOAT OldZ;
+    class APhysicsVolume* HeadVolume;
+    INT Health;
+    INT HealthMax;
+    FLOAT BreathTime;
+    FLOAT UnderWaterTime;
+    FLOAT LastPainTime;
+    FVector RMVelocity;
+    class USceneCaptureCharacterComponent* SceneCapture;
+    class UDrawFrustumComponent* DrawFrustum;
+    FVector noise1spot;
+    FLOAT noise1time;
+    class APawn* noise1other;
+    FLOAT noise1loudness;
+    FVector noise2spot;
+    FLOAT noise2time;
+    class APawn* noise2other;
+    FLOAT noise2loudness;
+    FLOAT SoundDampening;
+    FLOAT DamageScaling;
+    FStringNoInit MenuName;
+    class UClass* ControllerClass;
+    class APlayerReplicationInfo* PlayerReplicationInfo;
+    class ALadderVolume* OnLadder;
+    FName LandMovementState;
+    FName WaterMovementState;
+    class APlayerStart* LastStartSpot;
+    FLOAT LastStartTime;
+    FVector TakeHitLocation;
+    class UClass* HitDamageType;
+    FVector TearOffMomentum;
+    class USkeletalMeshComponent* Mesh;
+    class UCylinderComponent* CylinderComponent;
+    FLOAT RBPushRadius;
+    FLOAT RBPushStrength;
+    class AVehicle* DrivenVehicle;
+    FLOAT AlwaysRelevantDistanceSquared;
+    FLOAT VehicleCheckRadius;
+    class AController* LastHitBy;
+    FLOAT ViewPitchMin;
+    FLOAT ViewPitchMax;
+    INT AllowedYawError;
+    class UClass* InventoryManagerClass;
+    class AInventoryManager* InvManager;
+    class AWeapon* Weapon;
+    FVector FlashLocation;
+    FVector LastFiringFlashLocation;
+    INT ShotCount;
+    class UPrimitiveComponent* PreRagdollCollisionComponent;
+    class URB_BodyInstance* PhysicsPushBody;
+    INT FailedLandingCount;
+#else
     FLOAT MaxStepHeight;
     FLOAT MaxJumpHeight;
     FLOAT WalkableFloorZ;
@@ -484,9 +649,11 @@ public:
     FLOAT RootMotionInterpRate;
     FLOAT RootMotionInterpCurrentTime;
     FVector RootMotionInterpCurveLastValue;
+#endif
     //## END PROPS Pawn
 
     UBOOL PickWallAdjust(FVector WallHitNormal,class AActor* HitActor);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     UBOOL SetDesiredRotation(FRotator TargetDesiredRotation,UBOOL InLockDesiredRotation=FALSE,UBOOL InUnlockWhenReached=FALSE,FLOAT InterpolationTime=-1.000000,UBOOL bResetRotationRate=TRUE);
     void LockDesiredRotation(UBOOL Lock,UBOOL InUnlockWhenReached=FALSE);
     void ResetDesiredRotation();
@@ -503,11 +670,28 @@ public:
     virtual void MAT_SetMorphWeight(FName MorphNodeName,FLOAT MorphWeight);
     virtual void MAT_SetSkelControlScale(FName SkelControlName,FLOAT Scale);
     virtual void MAT_SetSkelControlStrength(FName SkelControlName,FLOAT ControlStrength);
+#endif
+
     virtual UBOOL IsAliveAndWell() const;
     virtual FVector AdjustDestination(class AActor* GoalActor,FVector Dest=FVector(EC_EventParm));
     UBOOL ValidAnchor();
     virtual UBOOL SuggestJumpVelocity(FVector& JumpVelocity,FVector Destination,FVector Start,UBOOL bRequireFallLanding=FALSE);
     virtual FLOAT GetFallDuration();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    virtual UBOOL IsValidTargetFor(const class AController* C);
+    class UTextureRenderTarget2D* CreateHemiTexture();
+    DECLARE_FUNCTION(execIsValidTargetFor)
+    {
+        P_GET_OBJECT(AController,C);
+        P_FINISH;
+        *(UBOOL*)Result=this->IsValidTargetFor(C);
+    }
+    DECLARE_FUNCTION(execCreateHemiTexture)
+    {
+        P_FINISH;
+        *(class UTextureRenderTarget2D**)Result=this->CreateHemiTexture();
+    }
+#endif
     virtual UBOOL IsValidEnemyTargetFor(const class APlayerReplicationInfo* PRI,UBOOL bNoPRIisEnemy);
     virtual UBOOL IsInvisible();
     void SetRemoteViewPitch(INT NewRemoteViewPitch);
@@ -535,8 +719,11 @@ public:
     virtual void IncrementPathChild(INT Cnt,class UCanvas* C);
     virtual void DrawPathStep(class UCanvas* C);
     virtual void ClearPathStep();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void SetRootMotionInterpCurrentTime(FLOAT inTime,FLOAT DeltaTime=0,UBOOL bUpdateSkelPose=FALSE);
     void SetScalarParameterInterp(const struct FScalarParameterInterpStruct& ScalarParameterInterp);
+#endif
+
     DECLARE_FUNCTION(execPickWallAdjust)
     {
         P_GET_STRUCT(FVector,WallHitNormal);
@@ -544,6 +731,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->PickWallAdjust(WallHitNormal,HitActor);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetDesiredRotation)
     {
         P_GET_STRUCT(FRotator,TargetDesiredRotation);
@@ -648,6 +836,8 @@ public:
         P_FINISH;
         this->MAT_SetSkelControlStrength(SkelControlName,ControlStrength);
     }
+#endif
+
     DECLARE_FUNCTION(execIsAliveAndWell)
     {
         P_FINISH;
@@ -737,11 +927,13 @@ public:
         P_FINISH;
         this->SetPushesRigidBodies(NewPush);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execReachedDesiredRotation)
     {
         P_FINISH;
         *(UBOOL*)Result=this->ReachedDesiredRotation();
     }
+#endif
     DECLARE_FUNCTION(execInitRagdoll)
     {
         P_FINISH;
@@ -825,6 +1017,7 @@ public:
         P_FINISH;
         this->ClearPathStep();
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetRootMotionInterpCurrentTime)
     {
         P_GET_FLOAT(inTime);
@@ -839,6 +1032,8 @@ public:
         P_FINISH;
         this->SetScalarParameterInterp(ScalarParameterInterp);
     }
+#endif
+
     void eventSpeak(class USoundCue* Cue)
     {
         Pawn_eventSpeak_Parms Parms(EC_EventParm);
@@ -1042,7 +1237,9 @@ public:
     DECLARE_ABSTRACT_CLASS(APawn,AActor,0|CLASS_Config|CLASS_NativeReplication,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual UObject* GetUObjectInterfaceInterface_Speaker(){return this;}
+#endif
 	// declare type for node evaluation functions
 	typedef FLOAT ( *NodeEvaluator ) (ANavigationPoint*, APawn*, FLOAT);
 
@@ -1116,7 +1313,11 @@ public:
 	virtual void HandleSerpentineMovement(FVector& out_Direction, FLOAT Distance, const FVector& Dest);
 
 	// reach tests
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual UBOOL ReachedDestination(const FVector &Start, const FVector &Dest, AActor* GoalActor, UBOOL bCheckHandle=FALSE);
+#else
+	virtual UBOOL ReachedDestination(const FVector &Start, const FVector &Dest, AActor* GoalActor);
+#endif
 	virtual int pointReachable(FVector aPoint, int bKnowVisible=0);
 	virtual int actorReachable(AActor *Other, UBOOL bKnowVisible=0, UBOOL bNoAnchorCheck=0);
 	virtual int Reachable(FVector aPoint, AActor* GoalActor);
@@ -1186,7 +1387,9 @@ public:
 	virtual UBOOL ShouldBypassSimulatedClientPhysics();
 	virtual FVector CheckForLedges(FVector AccelDir, FVector Delta, FVector GravDir, int &bCheckedFall, int &bMustJump );
 	virtual void physWalking(FLOAT deltaTime, INT Iterations);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void physNavMeshWalking(FLOAT deltaTime);
+#endif
 	virtual void physFlying(FLOAT deltaTime, INT Iterations);
 	virtual void physSwimming(FLOAT deltaTime, INT Iterations);
 	virtual void physFalling(FLOAT deltaTime, INT Iterations);
@@ -1233,6 +1436,7 @@ public:
 		return FVector(Location.X,Location.Y,Location.Z + BaseEyeHeight);
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Checks whether this pawn needs to have its base ticked first and does so if requested
 	 *
@@ -1298,6 +1502,8 @@ public:
 
 	void UpdateScalarParameterInterp(FLOAT DeltaTime);
 
+#endif
+
 protected:
 	virtual void ApplyVelocityBraking(FLOAT DeltaTime, FLOAT Friction);
 	virtual void CalcVelocity(FVector &AccelDir, FLOAT DeltaTime, FLOAT MaxSpeed, FLOAT Friction, INT bFluid, INT bBrake, INT bBuoyant);
@@ -1311,6 +1517,7 @@ private:
 	int checkFloor(FVector Dir, FCheckResult &Hit);
 };
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 class AMatineePawn : public APawn
 {
 public:
@@ -1324,6 +1531,8 @@ public:
 	// Sets Mesh to PreviewMesh
 	void ReplacePreviewMesh(USkeletalMesh * NewPreviewMesh);
 };
+
+#endif
 
 struct FPathSizeInfo
 {
@@ -1694,6 +1903,7 @@ public:
 #endif // !INCLUDED_ENGINE_PAWN_CLASSES
 #endif // !NAMES_ONLY
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(APawn,-1,execSetScalarParameterInterp);
 AUTOGENERATE_FUNCTION(APawn,-1,execSetRootMotionInterpCurrentTime);
 AUTOGENERATE_FUNCTION(APawn,-1,execClearPathStep);
@@ -1745,6 +1955,8 @@ AUTOGENERATE_FUNCTION(APawn,-1,execResetDesiredRotation);
 AUTOGENERATE_FUNCTION(APawn,-1,execLockDesiredRotation);
 AUTOGENERATE_FUNCTION(APawn,-1,execSetDesiredRotation);
 AUTOGENERATE_FUNCTION(APawn,-1,execPickWallAdjust);
+#endif
+
 AUTOGENERATE_FUNCTION(AVehicle,-1,execGetTargetLocation);
 AUTOGENERATE_FUNCTION(AVehicle,-1,execGetMaxRiseForce);
 
@@ -1767,6 +1979,7 @@ AUTOGENERATE_FUNCTION(AVehicle,-1,execGetMaxRiseForce);
 #endif // ENGINE_PAWN_NATIVE_DEFS
 
 #ifdef NATIVES_ONLY
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 FNativeFunctionLookup GEngineAPawnNatives[] = 
 { 
 	MAP_NATIVE(APawn, execSetScalarParameterInterp)
@@ -1823,6 +2036,8 @@ FNativeFunctionLookup GEngineAPawnNatives[] =
 	{NULL, NULL}
 };
 
+#endif
+
 FNativeFunctionLookup GEngineAVehicleNatives[] = 
 { 
 	MAP_NATIVE(AVehicle, execGetTargetLocation)
@@ -1835,8 +2050,13 @@ FNativeFunctionLookup GEngineAVehicleNatives[] =
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(APawn,Pawn,MaxStepHeight)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 VERIFY_CLASS_OFFSET_NODIE(APawn,Pawn,RootMotionInterpCurveLastValue)
+#else
+VERIFY_CLASS_OFFSET_NODIE(APawn,Pawn,FailedLandingCount)
+#endif
 VERIFY_CLASS_SIZE_NODIE(APawn)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if WITH_EDITORONLY_DATA
 VERIFY_CLASS_OFFSET_NODIE(AMatineePawn,MatineePawn,PreviewMesh)
 #endif
@@ -1844,8 +2064,13 @@ VERIFY_CLASS_OFFSET_NODIE(AMatineePawn,MatineePawn,PreviewMesh)
 VERIFY_CLASS_OFFSET_NODIE(AMatineePawn,MatineePawn,PreviewMesh)
 #endif
 VERIFY_CLASS_SIZE_NODIE(AMatineePawn)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(AScout,Scout,PathSizes)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 VERIFY_CLASS_OFFSET_NODIE(AScout,Scout,MaxMantleFallTime)
+#else
+VERIFY_CLASS_OFFSET_NODIE(AScout,Scout,DefaultReachSpecClass)
+#endif
 VERIFY_CLASS_SIZE_NODIE(AScout)
 VERIFY_CLASS_OFFSET_NODIE(AVehicle,Vehicle,Driver)
 VERIFY_CLASS_OFFSET_NODIE(AVehicle,Vehicle,TurnTime)

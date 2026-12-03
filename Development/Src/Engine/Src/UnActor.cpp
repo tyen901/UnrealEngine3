@@ -74,7 +74,8 @@ IMPLEMENT_CLASS(ADynamicPylon);
 IMPLEMENT_CLASS(AAISwitchablePylon);
 #endif
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-static_assert(sizeof(AScout) - offsetof(AScout, PathSizes) == 0x28);
+static_assert(sizeof(AScout) == 0x3ec);
+static_assert(offsetof(AScout, PathSizes) == 0x3c4);
 static_assert(sizeof(FPathSizeInfo) == 0x18);
 #endif
 IMPLEMENT_CLASS(AScout);
@@ -502,16 +503,20 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 	Ptr = Super::GetOptimizedRepList(Recent,Retire,Ptr,Map,Channel);
 	if ( Role==ROLE_Authority )
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( bNetDirty )
 		{
 			DOREP(Pawn,HealthMax);
 		}
+
+#endif
 
 		if (!bNetOwner || bDemoRecording)
 		{
 			DOREP(Pawn,RemoteViewPitch);
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( bNetInitial && !bNetOwner )
 		{
 			DOREP(Pawn,bRootMotionFromInterpCurve);
@@ -524,13 +529,21 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 			}
 		}
 
+#endif
+
 		if ( bNetDirty )
 		{
 			DOREP(Pawn,PlayerReplicationInfo); 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if (bNetOwner)
+#else
 			if (bNetOwner || bReplicateHealthToAll)
+#endif
 			{
 				DOREP(Pawn,Health);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				DOREP(Pawn,HealthMax);
+#endif
 			}
 			else
 			{
@@ -570,10 +583,12 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 				DOREP(Pawn,JumpZ);
 				DOREP(Pawn,AirControl);
 				DOREP(Pawn,InvManager);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				if (bNetInitial)
 				{
 					DOREP(Pawn,bCanSwatTurn);
 				}
+#endif
 			}
 
 			if (!bNetOwner || bDemoRecording)
@@ -605,8 +620,10 @@ INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT*
 				DOREP(Pawn,TakeHitLocation);
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			DOREP(Pawn, bUsedByMatinee);
 			DOREP(Pawn, bFastAttachedMove);
+#endif
 		}
 	}
 

@@ -344,7 +344,7 @@ struct Controller_eventNotifyPathChanged_Parms
     {
     }
 };
-class AController : public AActor, public IInterface_NavigationHandle
+class AController : public AActor
 {
 public:
     //## BEGIN PROPS Controller
@@ -354,20 +354,21 @@ public:
     class AController* NextController;
     BITFIELD bIsPlayer:1;
     BITFIELD bGodMode:1;
+    BITFIELD bAffectedByHitEffects:1;
     BITFIELD bSoaking:1;
     BITFIELD bSlowerZAcquire:1;
+    BITFIELD bForceStrafe:1;
     BITFIELD bNotifyPostLanded:1;
     BITFIELD bNotifyApex:1;
-    BITFIELD bOverrideSearchStart:1;
     BITFIELD bAdvancedTactics:1;
     BITFIELD bCanDoSpecial:1;
     BITFIELD bAdjusting:1;
     BITFIELD bPreparingMove:1;
-    BITFIELD bForceStrafe:1;
+    BITFIELD bIgnoreMovementFocus:1;
     BITFIELD bLOSflag:1;
-    BITFIELD bSkipExtraLOSChecks:1;
+    BITFIELD bUsePlayerHearing:1;
     BITFIELD bNotifyFallingHitWall:1;
-    BITFIELD bEarlyOutOfSighTestsForSameType:1;
+    BITFIELD bForceDesiredRotation:1;
     BITFIELD bPreciseDestination:1;
     BITFIELD bSeeFriendly:1;
     BITFIELD bUsingPathLanes:1;
@@ -868,7 +869,6 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_NotifyPathChanged),NULL);
     }
     DECLARE_ABSTRACT_CLASS(AController,AActor,0|CLASS_NativeReplication,Engine)
-    virtual UObject* GetUObjectInterfaceInterface_NavigationHandle(){return this;}
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 	UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
 	virtual void Spawned();
@@ -1023,15 +1023,7 @@ public:
 	virtual void MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffset, UBOOL bStrafe, UBOOL bShouldWalk);
 
 
-	/** IMPLEMENT Interface_NavigationHandle */
-	virtual UBOOL	CanCoverSlip(ACoverLink* Link, INT SlotIdx);
-	virtual void SetupPathfindingParams( FNavMeshPathParams& out_ParamCache );
-	virtual void InitForPathfinding() {}
-	virtual INT ExtraEdgeCostToAddWhenActive(FNavMeshEdgeBase* Edge) { return 0; }
-	virtual FVector GetEdgeZAdjust(FNavMeshEdgeBase* Edge);
-	/** END */
 
-	virtual FLOAT GetMaxDropHeight();
 };
 
 #define UCONST_MAXCLIENTUPDATEINTERVAL 0.25

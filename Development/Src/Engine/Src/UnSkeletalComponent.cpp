@@ -3751,6 +3751,7 @@ static FRotator AccumRMRotation;
 
 void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& ExtractedRootMotionDelta, INT& bHasRootMotion )
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// If an interp curve has been setup to use, use that instead of the extracted root motion from the bone atoms
 	// Only usable for pawns mesh right now
 	APawn* PawnOwner = Cast<APawn>(GetOwner());
@@ -3792,6 +3793,7 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 #endif
 
 	}
+#endif
 
 	// Root motion movement is done only once per tick. 
 	// Because RootMotionDelta is relative to the last time the animation was ticked. 
@@ -3979,11 +3981,21 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 
 					if( bCanDoRotation )
 					{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Owner->DesiredRotation = Owner->Rotation;
+						APawn* Pawn = Cast<APawn>(Owner);
+						AController* Controller = Pawn != NULL ? Pawn->Controller : NULL;
+						if (Controller != NULL && Controller->bForceDesiredRotation)
+						{
+							Controller->DesiredRotation = Owner->Rotation;
+						}
+#else
 						// Update DesiredRotation for AI Controlled Pawns
 						if( PawnOwner )
 						{
 							PawnOwner->SetDesiredRotation(Owner->Rotation);
 						}
+#endif
 					}
 				}
 			}
@@ -4072,6 +4084,7 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 			}
 			PreviousRMM = RootMotionMode;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// If switching from ShouldBypassSimulatedClientPhysics to not, force a location & velocity update for replication.
 			if( PawnOwner && PawnOwner->bPrevBypassSimulatedClientPhysics && !PawnOwner->ShouldBypassSimulatedClientPhysics())
 			{
@@ -4094,12 +4107,15 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 					Owner->SetBase(OldBase, OldFloor, 0, OldBaseSkelComponent, OldBaseBoneName);
 				}
 			}
+#endif
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( PawnOwner )
 		{
 			PawnOwner->bPrevBypassSimulatedClientPhysics = PawnOwner->ShouldBypassSimulatedClientPhysics();
 		}
+#endif
 
 		// Notify Owner, if requested, that we have processed Root Motion.
 		if( bNotifyRootMotionProcessed && Owner )

@@ -1611,10 +1611,12 @@ UReachSpec* AController::GetNextRoutePath( ANavigationPoint *NavGoal )
 FVector AActor::GetDestination(AController* C)
 {
 	FVector Dest = Location;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (C != NULL && C->Pawn != NULL && C->Pawn->bModifyNavPointDest)
 	{
 		Dest += C->Pawn->AdjustDestination(this, Dest);
 	}
+#endif
 	return Dest;
 }
 #if 0
@@ -2168,7 +2170,9 @@ DWORD AController::LineOfSightTo(const AActor* Other, INT bUseLOSFlag, const FVe
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( !bSkipExtraLOSChecks )
+#endif
 	{
 		//try checking sides - look at dist to four side points, and cull furthest and closest
 		FVector Points[4];
@@ -3249,6 +3253,7 @@ void AController::HearNoise(AActor* NoiseMaker, FLOAT Loudness, FName NoiseType)
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** IMPLEMENT Interface_NavigationHandle */
 FVector AController::GetEdgeZAdjust(struct FNavMeshEdgeBase* Edge)
 {
@@ -3315,8 +3320,7 @@ UBOOL AController::CanCoverSlip(ACoverLink* Link, INT SlotIdx)
 {
 	return Pawn && Pawn->bCanCoverSlip;
 }
-
-
+#endif
 
 // AnimControl Matinee Track support
 

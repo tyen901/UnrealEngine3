@@ -17,6 +17,90 @@
 #include "EngineInterpolationClasses.h"
 #include "EngineAIClasses.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+static_assert(sizeof(APawn) == 0x3c4);
+static_assert(offsetof(APawn, Controller) == 0x1cc);
+static_assert(offsetof(APawn, CrouchHeight) == 0x1ec);
+static_assert(offsetof(APawn, CrouchRadius) == 0x1f0);
+static_assert(offsetof(APawn, Anchor) == 0x230);
+static_assert(offsetof(APawn, LastAnchor) == 0x234);
+static_assert(offsetof(APawn, LastValidAnchorTime) == 0x23c);
+static_assert(offsetof(APawn, CylinderComponent) == 0x368);
+
+namespace
+{
+	const Native* FindPawnNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			Native Function;
+		};
+		static const FEntry Entries[] =
+		{
+			{ TEXT("intAPawnexecClearPathStep"), static_cast<Native>(&APawn::execClearPathStep) },
+			{ TEXT("intAPawnexecDrawPathStep"), static_cast<Native>(&APawn::execDrawPathStep) },
+			{ TEXT("intAPawnexecIncrementPathChild"), static_cast<Native>(&APawn::execIncrementPathChild) },
+			{ TEXT("intAPawnexecIncrementPathStep"), static_cast<Native>(&APawn::execIncrementPathStep) },
+			{ TEXT("intAPawnexecAddGoalEvaluator"), static_cast<Native>(&APawn::execAddGoalEvaluator) },
+			{ TEXT("intAPawnexecAddPathConstraint"), static_cast<Native>(&APawn::execAddPathConstraint) },
+			{ TEXT("intAPawnexecClearConstraints"), static_cast<Native>(&APawn::execClearConstraints) },
+			{ TEXT("intAPawnexecGetVehicleBase"), static_cast<Native>(&APawn::execGetVehicleBase) },
+			{ TEXT("intAPawnexecGetTeamNum"), static_cast<Native>(&APawn::execGetTeamNum) },
+			{ TEXT("intAPawnexecIsPlayerPawn"), static_cast<Native>(&APawn::execIsPlayerPawn) },
+			{ TEXT("intAPawnexecIsLocallyControlled"), static_cast<Native>(&APawn::execIsLocallyControlled) },
+			{ TEXT("intAPawnexecIsHumanControlled"), static_cast<Native>(&APawn::execIsHumanControlled) },
+			{ TEXT("intAPawnexecCreateHemiTexture"), static_cast<Native>(&APawn::execCreateHemiTexture) },
+			{ TEXT("intAPawnexecTermRagdoll"), static_cast<Native>(&APawn::execTermRagdoll) },
+			{ TEXT("intAPawnexecInitRagdoll"), static_cast<Native>(&APawn::execInitRagdoll) },
+			{ TEXT("intAPawnexecGetBoundingCylinder"), static_cast<Native>(&APawn::execGetBoundingCylinder) },
+			{ TEXT("intAPawnexecSetPushesRigidBodies"), static_cast<Native>(&APawn::execSetPushesRigidBodies) },
+			{ TEXT("intAPawnexecForceCrouch"), static_cast<Native>(&APawn::execForceCrouch) },
+			{ TEXT("intAPawnexecReachedPoint"), static_cast<Native>(&APawn::execReachedPoint) },
+			{ TEXT("intAPawnexecReachedDestination"), static_cast<Native>(&APawn::execReachedDestination) },
+			{ TEXT("intAPawnexecGetBestAnchor"), static_cast<Native>(&APawn::execGetBestAnchor) },
+			{ TEXT("intAPawnexecSetAnchor"), static_cast<Native>(&APawn::execSetAnchor) },
+			{ TEXT("intAPawnexecSetRemoteViewPitch"), static_cast<Native>(&APawn::execSetRemoteViewPitch) },
+			{ TEXT("intAPawnexecIsInvisible"), static_cast<Native>(&APawn::execIsInvisible) },
+			{ TEXT("intAPawnexecIsValidEnemyTargetFor"), static_cast<Native>(&APawn::execIsValidEnemyTargetFor) },
+			{ TEXT("intAPawnexecIsValidTargetFor"), static_cast<Native>(&APawn::execIsValidTargetFor) },
+			{ TEXT("intAPawnexecSuggestJumpVelocity"), static_cast<Native>(&APawn::execSuggestJumpVelocity) },
+			{ TEXT("intAPawnexecValidAnchor"), static_cast<Native>(&APawn::execValidAnchor) },
+		};
+		for (const FEntry& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailPawnRegistrant(INT& Lookup)
+{
+	APawn::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPawnNative);
+}
+
+UBOOL APawn::IsValidTargetFor(const AController* C)
+{
+	return C != NULL && IsValidEnemyTargetFor(C->PlayerReplicationInfo, TRUE);
+}
+
+UTextureRenderTarget2D* APawn::CreateHemiTexture()
+{
+	UTextureRenderTarget2D* Texture = ConstructObject<UTextureRenderTarget2D>(
+		UTextureRenderTarget2D::StaticClass(), GetTransientPackage(), NAME_None, RF_Transient);
+	constexpr UINT HemiTextureSize = 2;
+	Texture->Init(HemiTextureSize, HemiTextureSize, PF_A8R8G8B8);
+	return Texture;
+}
+#endif
+
 #if WITH_FACEFX_SDK
 #include "UnFaceFXSupport.h"
 using namespace OC3Ent;
@@ -38,7 +122,9 @@ FDetailedTickStats GDetailedPathFindingStats( 30, 10, 1, 20, TEXT("pathfinding")
 -----------------------------------------------------------------------------*/
 
 IMPLEMENT_CLASS(APawn);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(AMatineePawn);
+#endif
 
 void APawn::PostBeginPlay()
 {
@@ -106,6 +192,7 @@ UBOOL APawn::IsAliveAndWell() const
 	return (Health > 0 && !bHidden && !bDeleteMe && !bPlayedDeath);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** SetDesiredRotation function
 * @param TargetDesiredRotation: DesiredRotation you want
 * @param InLockDesiredRotation: I'd like to lock up DesiredRotation, please nobody else can touch it until I say it's done 
@@ -239,6 +326,8 @@ UBOOL APawn::IsDesiredRotationLocked()
 	return bLockDesiredRotation;
 }
 
+#endif
+
 UBOOL APawn::ReachedDesiredRotation()
 {
 	// Only base success on Yaw 
@@ -257,6 +346,7 @@ UBOOL APawn::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWO
 }
 
 /** Save off commonly used nodes so the tree doesn't need to be iterated over often */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void APawn::CacheAnimNodes()
 {
 	for (INT i = 0; i < Mesh->AnimTickArray.Num(); i++)
@@ -267,6 +357,7 @@ void APawn::CacheAnimNodes()
 		}
 	}
 }
+#endif
 
 void APawn::SetAnchor(ANavigationPoint *NewAnchor)
 {
@@ -710,7 +801,11 @@ UBOOL APawn::moveToward(const FVector &Dest, AActor *GoalActor )
 	const UBOOL bGlider = IsGlider();
 	FCheckResult Hit(1.f);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if ( ReachedDestination(Location, Dest, GoalActor, TRUE) )
+#else
+	if ( ReachedDestination(Location, Dest, GoalActor) )
+#endif
 	{
 		if ( !bGlider )
 		{
@@ -901,6 +996,14 @@ void APawn::rotateToward(FVector FocalPoint)
 		}
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DesiredRotation = Direction.Rotation();
+	DesiredRotation.Yaw &= MAXWORD;
+	if (Physics == PHYS_Walking && (!Controller || !Controller->MoveTarget || !Controller->MoveTarget->GetAPawn()))
+	{
+		DesiredRotation.Pitch = 0;
+	}
+#else
 	// Rotate toward destination
 	// Do not overwrite if DesiredRotation is set by somebody else
 	if ( !bDesiredRotationSet )
@@ -933,6 +1036,7 @@ void APawn::rotateToward(FVector FocalPoint)
 
 		DesiredRotation.Yaw = DesiredRotation.Yaw & 65535;
 	}
+#endif
 }
 
 UBOOL APhysicsVolume::WillHurt(APawn *P)
@@ -1443,12 +1547,17 @@ UBOOL APawn::ReachedDestination(class AActor* GoalActor)
 	ReachedDestination()
 	Return TRUE if sufficiently close to destination.
 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 UBOOL APawn::ReachedDestination(const FVector &TestPosition, const FVector &Dest, AActor* GoalActor, UBOOL bCheckHandle)
+#else
+UBOOL APawn::ReachedDestination(const FVector &TestPosition, const FVector &Dest, AActor* GoalActor)
+#endif
 {
 	if ( GoalActor && (!Controller || !Controller->bAdjusting) )
 	{
 		return GoalActor->ReachedBy(this, TestPosition, Dest);
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else if( bCheckHandle && Controller != NULL && Controller->NavigationHandle != NULL )
 	{
 		UBOOL bRet = FALSE;
@@ -1463,6 +1572,7 @@ UBOOL APawn::ReachedDestination(const FVector &TestPosition, const FVector &Dest
 			return ReachThresholdTest(TestPosition, Controller->NavigationHandle->MoveToDesiredHeightAboveMesh(Dest, CylinderComponent->CollisionHeight), NULL, 0.f, 0.f, 0.f);
 		}
 	}
+#endif
 	else
 	{
 		return ReachThresholdTest(TestPosition, Dest, NULL, 0.f, 0.f, 0.f);
@@ -1471,7 +1581,11 @@ UBOOL APawn::ReachedDestination(const FVector &TestPosition, const FVector &Dest
 
 UBOOL APawn::ReachedPoint( FVector Point, AActor* NewAnchor )
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (ReachedDestination(Location, Point, NULL, TRUE))
+#else
+	if (ReachedDestination(Location, Point, NULL))
+#endif
 	{
 		ANavigationPoint* Nav = Cast<ANavigationPoint>(NewAnchor);
 		if( Nav )
@@ -1547,7 +1661,12 @@ UBOOL APawn::ReachThresholdTest(const FVector &TestPosition, const FVector &Dest
 		else
 		{
 			// see if on slope
-			GWorld->SingleLineCheck( Hit, this, TestPosition - FVector(0.f,0.f,LedgeCheckThreshold+MAXSTEPHEIGHTFUDGE), TestPosition, TRACE_World, FVector(CylinderComponent->CollisionRadius,CylinderComponent->CollisionRadius,CylinderComponent->CollisionHeight));
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			const FLOAT SlopeTraceDepth = 6.f;
+#else
+			const FLOAT SlopeTraceDepth = LedgeCheckThreshold + MAXSTEPHEIGHTFUDGE;
+#endif
+			GWorld->SingleLineCheck( Hit, this, TestPosition - FVector(0.f,0.f,SlopeTraceDepth), TestPosition, TRACE_World, FVector(CylinderComponent->CollisionRadius,CylinderComponent->CollisionRadius,CylinderComponent->CollisionHeight));
 			bCheckSlope = ( (Hit.Normal.Z < 0.95f) && (Hit.Normal.Z >= WalkableFloorZ) );
 		}
 		if ( bCheckSlope )
@@ -3336,6 +3455,7 @@ void APawn::NotifyAnchorFindingResult(ANavigationPoint* EndAnchor, APawn* RouteF
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /////////////////// MATINEE support
 
 
@@ -3870,6 +3990,8 @@ void APawn::MAT_SetSkelControlStrength(FName SkelControlName,FLOAT ControlStreng
 		}
 	}
 }
+#endif
+
 /* epic ===============================================
 * ::GetTeamNum
 *
@@ -3890,6 +4012,9 @@ BYTE APawn::GetTeamNum()
 	{
 		return DrivenVehicle->GetTeamNum();
 	}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return MAXBYTE;
+#else
 	else if ( Base && Cast<APawn>(Base) )
 	{
 		return Cast<APawn>(Base)->GetTeamNum();
@@ -3898,6 +4023,7 @@ BYTE APawn::GetTeamNum()
 	{
 		return eventScriptGetTeamNum();
 	}
+#endif
 }
 
 FVector APawn::GetPawnViewLocation()
@@ -3934,6 +4060,7 @@ FRotator APawn::GetViewRotation()
 
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Checks whether this pawn needs to have its base ticked first and does so if requested
  *
@@ -3957,6 +4084,8 @@ UBOOL APawn::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 	}
 	return Super::Tick(DeltaTime,TickType);
 }
+
+#endif
 
 /**
  *	Initializes the projectile with the given direction.
@@ -3988,6 +4117,7 @@ BYTE AProjectile::GetTeamNum()
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void APawn::SetRootMotionInterpCurrentTime( FLOAT inTime, FLOAT DeltaTime, UBOOL bUpdateSkelPose )
 {
 	RootMotionInterpCurrentTime = inTime;
@@ -4080,3 +4210,4 @@ void APawn::UpdateScalarParameterInterp(FLOAT DeltaTime)
 		}
 	}
 }
+#endif
