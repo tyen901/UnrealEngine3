@@ -141,6 +141,9 @@
     <ClCompile Include="Src\Bitmaps.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\EditorBitmap.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\BuildingStatsBrowser.cpp">
       <Filter>Src</Filter>
     </ClCompile>

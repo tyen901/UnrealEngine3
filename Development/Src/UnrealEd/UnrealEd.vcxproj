@@ -52,6 +52,7 @@
     <ClCompile Include="Src\AssetSelection.cpp" />
     <ClCompile Include="Src\AttachmentEditor.cpp" />
     <ClCompile Include="Src\Bitmaps.cpp" />
+    <ClCompile Include="Src\EditorBitmap.cpp" />
     <ClCompile Include="Src\BuildingStatsBrowser.cpp" />
     <ClCompile Include="Src\BusyCursor.cpp" />
     <ClCompile Include="Src\ButtonBar.cpp" />
