@@ -1005,7 +1005,7 @@ struct FGenericBrowserTypeInfo
 	,	RequiredFlags(InRequiredFlags)
 	,	BorderColor(InBorderColor)
 	,	BrowserType(InBrowserType)
-	,	IsSupportedCallback(InIsSupportedCallback)
+	,	IsSupportedCallback(reinterpret_cast<FPointer>(InIsSupportedCallback))
 	{}
 
 	UBOOL Supports( UObject* Object ) const

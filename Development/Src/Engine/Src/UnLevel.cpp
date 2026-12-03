@@ -3,7 +3,94 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+namespace
+{
+template<class Archive, class ActorArray, class Url>
+void ArchiveLevelBaseFields(Archive& Ar, ActorArray& Actors, Url& URL)
+{
+    Ar << Actors;
+    Ar << URL;
+}
+
+template<class Archive, class ModelRef, class ModelComponentArray, class SequenceArray>
+void ArchiveLevelFields(Archive& Ar, ModelRef& Model, ModelComponentArray& ModelComponents,
+    SequenceArray& GameSequences)
+{
+    Ar << Model;
+    Ar << ModelComponents;
+    Ar << GameSequences;
+}
+}
+
+#if defined(UE3_RETAIL_RECONSTRUCTION)
+
+#include "UnLevel.h"
+#include "UnArcMemory.h"
+
+namespace UE3::Engine
+{
+namespace
+{
+class FLevelPackageArchive
+{
+public:
+    explicit FLevelPackageArchive(Core::FMemoryReader& Reader) : Reader(Reader) {}
+
+    void operator<<(Core::PackageObjectReference& Ref) { Ref.Index = Reader.Read<std::int32_t>(); }
+
+    void operator<<(std::vector<Core::PackageObjectReference>& Refs)
+    {
+        Refs.resize(Reader.ReadArrayCount(sizeof(std::int32_t)));
+        for (auto& Ref : Refs)
+            *this << Ref;
+    }
+
+    void operator<<(FLevelActorReferences& Actors)
+    {
+        *this << Actors.Owner;
+        *this << Actors.Objects;
+    }
+
+    void operator<<(FURL& URL) { Reader << URL; }
+
+private:
+    Core::FMemoryReader& Reader;
+};
+}
+
+ULevelBase::ULevelBase(Core::FName Name, Core::UObject* Outer, const Core::UClass* Class,
+    std::uint64_t Flags, const FURL& InURL)
+    : UObject(Name, Outer, Class, Flags), URL(InURL)
+{
+}
+
+void ULevelBase::Serialize(Core::FMemoryReader& Reader)
+{
+    FLevelPackageArchive Ar(Reader);
+    ArchiveLevelBaseFields(Ar, Actors, URL);
+}
+
+ULevel::ULevel(Core::FName Name, Core::UObject* Outer, const Core::UClass* Class,
+    std::uint64_t Flags, const FURL& InURL)
+    : ULevelBase(Name, Outer, Class, Flags, InURL)
+{
+}
+
+void ULevel::Serialize(Core::FMemoryReader& Reader)
+{
+    Model = nullptr;
+    ULevelBase::Serialize(Reader);
+    FLevelPackageArchive Ar(Reader);
+    ArchiveLevelFields(Ar, ModelRef, ModelComponents, GameSequences);
+}
+}
+
+#else
+
 #include "EnginePrivate.h"
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#endif
 #include "UnNet.h"
 #include "EngineSequenceClasses.h"
 #include "EngineAudioDeviceClasses.h"
@@ -17,12 +104,11 @@
 #include "UnTerrain.h"
 #include "ScenePrivate.h"
 #include "PrecomputedLightVolume.h"
-#include "UnNovodexSupport.h"
-#include "NvApexManager.h"
-#include "NvApexCommands.h"
 
 #if WITH_APEX
 #include "UnNovodexSupport.h"
+#include "NvApexManager.h"
+#include "NvApexCommands.h"
 #include <NxApexSDK.h>
 #include <NxApexSDKCachedData.h>
 #endif
@@ -53,8 +139,7 @@ void ULevelBase::StaticConstructor()
 void ULevelBase::Serialize( FArchive& Ar )
 {
 	Super::Serialize(Ar);
-	Ar << Actors;
-	Ar << URL;
+	ArchiveLevelBaseFields(Ar, Actors, URL);
 }
 IMPLEMENT_CLASS(ULevelBase);
 
@@ -237,11 +322,17 @@ FArchive& operator<<( FArchive& Ar, FPrecomputedVolumeDistanceField& D )
 	return Ar;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(ULevel) == 0x230 && alignof(ULevel) == 4);
+#endif
+
 IMPLEMENT_CLASS(ULevel);
 
 ULevel::ULevel( const FURL& InURL )
 :	ULevelBase( InURL )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	PrecomputedLightVolume(NULL)
+#endif
 {
 }
 
@@ -260,13 +351,17 @@ void ULevel::StaticConstructor()
 	TheClass->EmitObjectReference( STRUCT_OFFSET( ULevel, NavListEnd ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( ULevel, CoverListStart ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( ULevel, CoverListEnd ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( ULevel, PylonListStart ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( ULevel, PylonListEnd ) );
+#endif
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( ULevel, CrossLevelActors ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( ULevel, CoverLinkRefs ) );
 
 	new(TheClass,TEXT("LightmapTotalSize"),RF_Public) UFloatProperty(CPP_PROPERTY(LightmapTotalSize),TEXT(""),CPF_EditConst|CPF_Const);
 	new(TheClass,TEXT("ShadowmapTotalSize"),RF_Public) UFloatProperty(CPP_PROPERTY(ShadowmapTotalSize),TEXT(""),CPF_EditConst|CPF_Const);
+#endif
 }
 
 /**
@@ -286,6 +381,7 @@ void ULevel::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 		AddReferencedObject( ObjectArray, Texture2D );
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Let GC know that we're referencing some UTexture2D objects
 	for( TMap<UPrimitiveComponent*,TArray<FDynamicTextureInstance> >::TIterator It(DynamicTextureInstances); It; ++It )
 	{
@@ -315,22 +411,48 @@ void ULevel::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 			AddReferencedObject( ObjectArray, Link );
 		} 
  	}
+#endif
+}
+
+void ULevel::FinishDestroy()
+{
+	TermLevelRBPhys(NULL);
+
+#if UE3_GENERIC_EDITOR
+	if(EditorBspGeometry)
+	{
+		UE3RetireCollisionGeometry(EditorBspGeometry);
+		EditorBspGeometry = NULL;
+	}
+#elif WITH_NOVODEX
+
+	// Add mesh to list to clean up.
+	if(LevelBSPPhysMesh)
+	{
+		GNovodexPendingKillTriMesh.AddItem(LevelBSPPhysMesh);
+		LevelBSPPhysMesh = NULL;
+	}
+
+#endif // WITH_NOVODEX
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	delete PrecomputedLightVolume;
+	PrecomputedLightVolume = NULL;
+#endif
+
+	Super::FinishDestroy();
 }
 
 void ULevel::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
-
-	Ar << Model;
-
-	Ar << ModelComponents;
-
-	Ar << GameSequences;
+	ArchiveLevelFields(Ar, Model, ModelComponents, GameSequences);
 
 	if( !Ar.IsTransacting() )
 	{
 		Ar << TextureToInstancesMap;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if ( Ar.Ver() >= VER_DYNAMICTEXTUREINSTANCES )
 		{
 			Ar << DynamicTextureInstances;
@@ -405,6 +527,7 @@ void ULevel::Serialize( FArchive& Ar )
 			}
 #endif // if WITH_APEX
 		}
+#endif
 
 		CachedPhysBSPData.BulkSerialize(Ar);
     
@@ -416,11 +539,14 @@ void ULevel::Serialize( FArchive& Ar )
 	    Ar << CachedPhysSMDataVersion;
 		Ar << ForceStreamTextures;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if(Ar.Ver() >= VER_CONVEX_BSP)
 		{
 			Ar << CachedPhysConvexBSPData;
 			Ar << CachedPhysConvexBSPVersion;
 		}
+#endif
+
 	}
 
 	// Mark archive and package as containing a map if we're serializing to disk.
@@ -436,6 +562,7 @@ void ULevel::Serialize( FArchive& Ar )
 	// and cover
 	Ar << CoverListStart;
 	Ar << CoverListEnd;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// and pylons
 	if(Ar.Ver() >= VER_PYLONLIST_IN_ULEVEL)
 	{
@@ -449,9 +576,11 @@ void ULevel::Serialize( FArchive& Ar )
 		Ar << CoverLinkRefs;
 		Ar << CoverIndexPairs;
 	}
+#endif
 
 	// serialize the list of cross level actors
 	Ar << CrossLevelActors;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (Ar.Ver() >= VER_GI_CHARACTER_LIGHTING)
 	{
 		if (HasAnyFlags(RF_ClassDefaultObject))
@@ -487,6 +616,7 @@ void ULevel::Serialize( FArchive& Ar )
 	{
 		Ar << PrecomputedVolumeDistanceField;
 	}
+#endif
 }
 
 
@@ -497,8 +627,10 @@ void ULevel::Serialize( FArchive& Ar )
  */
 void ULevel::SortActorList()
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TickableActors.Reset();
 	PendingUntickableActors.Reset();
+#endif
 
 	INT StartIndex = 0;
 	TArray<AActor*> NewActors;
@@ -537,10 +669,12 @@ void ULevel::SortActorList()
 		if (Actor != NULL && !Actor->bDeleteMe && !Actor->IsStatic())
 		{
 			NewActors.AddItem(Actor);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (Actor->WantsTick())
 			{
 				TickableActors.AddItem(Actor);
 			}
+#endif
 		}
 	}
 
@@ -556,6 +690,7 @@ void ULevel::SortActorList()
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Recreates the array of tickable actors starting from the given actor index. 
  *
@@ -586,6 +721,7 @@ void ULevel::RebuildTickableActors( INT StartIndex )
 		}
 	}
 }
+#endif
 
 /**
  * Makes sure that all light components have valid GUIDs associated.
@@ -1214,11 +1350,14 @@ void ULevel::PostEditUndo()
 {
 	Super::PostEditUndo();
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Rebuild the list of tickable actors because a tickable actor may have 
 	// been removed during undo or redo. In that case, the tickable actors list 
 	// will be holding a pointer to garbage after the next garbage collection, 
 	// which will crash the engine.
 	RebuildTickableActors();
+#endif
+
 	Model->UpdateVertices();
 	// Update model components that were detached earlier
 	UpdateModelComponents();
@@ -1322,8 +1461,10 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 #if !CONSOLE
 	DOUBLE StartTime = appSeconds();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL bUseDynamicStreaming = FALSE;
 	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("UseDynamicStreaming"), bUseDynamicStreaming, GEngineIni);
+#endif
 
 	// Clear the streaming data.
 	if ( TargetLevel )
@@ -1331,7 +1472,9 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 		// Update the streaming manager.
 		GStreamingManager->RemoveLevel( TargetLevel );
 		TargetLevel->TextureToInstancesMap.Empty();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		TargetLevel->DynamicTextureInstances.Empty();
+#endif
 		TargetLevel->ForceStreamTextures.Empty();
 	}
 	else if ( World )
@@ -1342,7 +1485,9 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 			// Update the streaming manager.
 			GStreamingManager->RemoveLevel( Level );
 			Level->TextureToInstancesMap.Empty();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Level->DynamicTextureInstances.Empty();
+#endif
 			Level->ForceStreamTextures.Empty();
 		}
 	}
@@ -1354,7 +1499,9 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 			// Update the streaming manager.
 			GStreamingManager->RemoveLevel( Level );
 			Level->TextureToInstancesMap.Empty();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Level->DynamicTextureInstances.Empty();
+#endif
 			Level->ForceStreamTextures.Empty();
 		}
 	}
@@ -1465,11 +1612,13 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 						// Check if we should consider this a static mesh texture instance.
 						UBOOL bIsStaticMeshTextureInstance = (bStreamNonWorldTextures || bIsWorldTexture) && !bIsSkeletalMeshComponent;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 						// Treat textures bIsLevelPlacedDynamicActor dynamically instead.
 						if ( bIsLevelPlacedDynamicActor && bUseDynamicStreaming )
 						{
 							bIsStaticMeshTextureInstance = FALSE;
 						}
+#endif
 
 						// Is the primitive set to force its textures to be resident?
 						if ( Primitive->bForceMipStreaming )
@@ -1503,6 +1652,7 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 								Level->TextureToInstancesMap.Set( Texture2D, NewTextureInstances );
 							}
 						}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 						// Is the texture used by a dynamic object that we can track at run-time.
 						else if ( bUseDynamicStreaming && Owner && bCanBeStreamedByDistance )
 						{
@@ -1531,6 +1681,7 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 								Level->DynamicTextureInstances.Set( Primitive, NewTextureInstances );
 							}
 						}
+#endif
 					}
 				}
 			}
@@ -1567,7 +1718,11 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 		for ( TMap<UTexture2D*,TArray<FStreamableTextureInstance> >::TIterator It(Level->TextureToInstancesMap); It; ++It )
 		{
 			UTexture2D* Texture2D = TargetTexture ? TargetTexture : It.Key();
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if ( Texture2D->LODGroup == TEXTUREGROUP_LightAndShadowMap )
+#else
 			if ( Texture2D->LODGroup == TEXTUREGROUP_Lightmap || Texture2D->LODGroup == TEXTUREGROUP_Shadowmap )
+#endif
 			{
 				TArray<FStreamableTextureInstance>& TextureInstances = It.Value();
 
@@ -1815,7 +1970,7 @@ void ULevel::RouteBeginPlay(UBOOL bForDynamicActorsOnly)
 				if( !Actor->IsStatic() || Actor->bRouteBeginPlayEvenIfStatic )
 				{
 					Actor->PostBeginPlay();
-#if WITH_FACEFX
+#if WITH_FACEFX && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					APawn* ActorPawn = Cast<APawn>(Actor);
 					ASkeletalMeshActor *ActorSkelMesh = Cast<ASkeletalMeshActor>(Actor);
 					if(ActorPawn || ActorSkelMesh)
@@ -1927,6 +2082,7 @@ void ULevel::AddToNavList( ANavigationPoint *Nav, UBOOL bDebugNavList )
 				Link->NextCoverLink = Next;
 			}
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		APylon* Pylon = Cast<APylon>(Nav);
 		if( Pylon != NULL )
 		{
@@ -1944,6 +2100,7 @@ void ULevel::AddToNavList( ANavigationPoint *Nav, UBOOL bDebugNavList )
 				Pylon->NextPylon = Next;
 			}
 		}
+#endif
 
 		if (bNewList && GIsGame)
 		{
@@ -2073,6 +2230,7 @@ void ULevel::RemoveFromNavList( ANavigationPoint *Nav, UBOOL bDebugNavList )
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// update the Pylon list as well (MIRROR NavList* update!)
 		APylon *Pylon = Cast<APylon>(Nav);
 		if (Pylon != NULL)
@@ -2125,6 +2283,7 @@ void ULevel::RemoveFromNavList( ANavigationPoint *Nav, UBOOL bDebugNavList )
 				}
 			}
 		}
+#endif
 
 		CHECKNAVLIST(bDebugNavList, FString::Printf(TEXT(">>> REMOVED %s from nav list"), *Nav->GetFullName()), Nav );
 	}
@@ -2138,8 +2297,10 @@ void ULevel::ResetNavList()
 	NavListEnd = NULL;
 	CoverListStart = NULL;
 	CoverListEnd = NULL;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	PylonListStart = NULL;
 	PylonListEnd = NULL;
+#endif
 }
 
 /** finds all Material references pointing to the specified material relevant to material parameter modifiers (Matinee tracks, etc)
@@ -2372,3 +2533,5 @@ FPrimitiveSceneProxy* ULineBatchComponent::CreateSceneProxy()
 	return new FLineBatcherSceneProxy(this);
 }
 
+
+#endif

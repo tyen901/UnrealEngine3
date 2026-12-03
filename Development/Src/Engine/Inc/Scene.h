@@ -341,17 +341,14 @@ enum ELightMapInteractionType
 	LMIT_Texture,
 };
 
-/** The number of coefficients that are stored for each light sample. */ 
-static const INT NUM_STORED_LIGHTMAP_COEF = 3;
-
-/** The number of directional coefficients which the lightmap stores for each light sample. */ 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static const INT NUM_DIRECTIONAL_LIGHTMAP_COEF = 3;
+#else
 static const INT NUM_DIRECTIONAL_LIGHTMAP_COEF = 2;
-
-/** The number of simple coefficients which the lightmap stores for each light sample. */ 
+#endif
 static const INT NUM_SIMPLE_LIGHTMAP_COEF = 1;
-
-/** The index at which simple coefficients are stored in any array containing all NUM_STORED_LIGHTMAP_COEF coefficients. */ 
-static const INT SIMPLE_LIGHTMAP_COEF_INDEX = 2;
+static const INT NUM_STORED_LIGHTMAP_COEF = NUM_DIRECTIONAL_LIGHTMAP_COEF + NUM_SIMPLE_LIGHTMAP_COEF;
+static const INT SIMPLE_LIGHTMAP_COEF_INDEX = NUM_DIRECTIONAL_LIGHTMAP_COEF;
 
 /** Compile out simple lightmaps to save memory */
 #define ALLOW_SIMPLE_LIGHTMAPS (!CONSOLE || (MOBILE))

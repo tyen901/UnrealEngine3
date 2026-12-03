@@ -2817,7 +2817,7 @@ void WxCurveEditor::DrawEntry( FViewport* Viewport, FCanvas* Canvas, const FCurv
 			FCurveEdSelKey TestKey(CurveIndex, SubIdx, KeyIdx);
 			UBOOL bSelectedKey = SelectedKeys.ContainsItem(TestKey);
 			FColor BorderColor = EdInterface->GetKeyColor(SubIdx, KeyIdx, Entry.CurveColor);
-			FColor CenterColor = bSelectedKey ? SelectedKeyColor : Entry.CurveColor;
+			FColor CenterColor = bSelectedKey ? FColor(SelectedKeyColor) : Entry.CurveColor;
 
 			if(Canvas->IsHitTesting()) Canvas->SetHitProxy( new HCurveEdKeyProxy(CurveIndex, SubIdx, KeyIdx) );
 			DrawTile(Canvas, NewKeyPos.X-4, NewKeyPos.Y-4, 9, 9, 0.f, 0.f, 1.f, 1.f, BorderColor );

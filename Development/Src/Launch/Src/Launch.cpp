@@ -4,6 +4,10 @@
 =============================================================================*/
 
 #include "LaunchPrivate.h"
+
+#if defined(UE3_RETAIL_TD)
+#include "UE3GameStartup.h"
+#endif
 #include "NvApexManager.h"
 
 #if PLATFORM_DESKTOP && !CONSOLE
@@ -42,6 +46,8 @@ extern "C" int test_main(int argc, char ** argp)
 -----------------------------------------------------------------------------*/
 
 #if _WINDOWS
+#include "WindowsStructuredException.h"
+
 extern TCHAR MiniDumpFilenameW[1024];
 extern INT CreateMiniDump( LPEXCEPTION_POINTERS ExceptionInfo );
 
@@ -59,10 +65,10 @@ static void StaticShutdownAfterError()
 	// Make sure Novodex is correctly torn down.
 	DestroyGameRBPhys();
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	// Make sure FaceFX is shutdown.
 	UnShutdownFaceFX();
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 #if HAVE_WXWIDGETS
 	// Unbind DLLs (e.g. SCC integration)
@@ -337,8 +343,12 @@ UBOOL MakeNamedMutex( const TCHAR* CmdLine )
 {
 	UBOOL bIsFirstInstance = FALSE;
 
+#if defined(UE3_RETAIL_TD)
+	const TCHAR* MutexName = UE3::Launch::GameStartup::InstanceMutex;
+#else
 	TCHAR MutexName[MAX_SPRINTF] = TEXT( "" );
 	appSprintf( MutexName, TEXT( "UnrealEngine3_%d" ), GAMENAME );
+#endif
 
 	GNamedMutex = CreateMutex( NULL, TRUE, MutexName );
 
@@ -411,31 +421,62 @@ extern INT ManagedGuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINS
 	UBOOL GEnableInnerException = FALSE;
 #endif
 
-/**
- * Called from Managed code.
- * The inner exception handler catches crashes/asserts in native C++ code and is the only way to get the correct callstack
- * when running a 64-bit executable. However, XAudio2 doesn't like this and it may result in no sound.
- */
+namespace
+{
+struct FGuardedMainArguments
+{
+	const TCHAR* CmdLine;
+	HINSTANCE Instance;
+	HINSTANCE PreviousInstance;
+	INT ShowCommand;
+};
+
+INT RunInnerGuardedMain( void* Context )
+{
+	const FGuardedMainArguments& Args = *static_cast<const FGuardedMainArguments*>(Context);
+	return GuardedMain( Args.CmdLine, Args.Instance, Args.PreviousInstance, Args.ShowCommand );
+}
+
+INT DumpAndContinueExceptionSearch( void*, void* ExceptionInfo )
+{
+	CreateMiniDump( static_cast<LPEXCEPTION_POINTERS>(ExceptionInfo) );
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+}
+
+/** Native inner guard used by the managed launcher when enabled. */
 INT GuardedMainWrapper( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevInstance, INT nCmdShow )
 {
+	FGuardedMainArguments Args = { CmdLine, hInInstance, hPrevInstance, nCmdShow };
+	if ( !GEnableInnerException )
+	{
+		return RunInnerGuardedMain( &Args );
+	}
+
 	INT ErrorLevel = 0;
-	if ( GEnableInnerException )
-	{
-	 	__try
-		{
-			// Run the guarded code.
-			ErrorLevel = GuardedMain( CmdLine, hInInstance, hPrevInstance, nCmdShow );
-		}
-		__except( CreateMiniDump( GetExceptionInformation() ), EXCEPTION_CONTINUE_SEARCH )
-		{
-		}
-	}
-	else
-	{
-		// Run the guarded code.
-		ErrorLevel = GuardedMain( CmdLine, hInInstance, hPrevInstance, nCmdShow );
-	}
+	RunWin32Structured( RunInnerGuardedMain, DumpAndContinueExceptionSearch, &Args, &ErrorLevel );
 	return ErrorLevel;
+}
+
+namespace
+{
+INT RunOuterGuardedMain( void* Context )
+{
+	const FGuardedMainArguments& Args = *static_cast<const FGuardedMainArguments*>(Context);
+	GIsGuarded = 1;
+#if WITH_MANAGED_CODE
+	const INT ErrorLevel = ManagedGuardedMain( Args.CmdLine, Args.Instance, Args.PreviousInstance, Args.ShowCommand );
+#else
+	const INT ErrorLevel = GuardedMainWrapper( Args.CmdLine, Args.Instance, Args.PreviousInstance, Args.ShowCommand );
+#endif
+	GIsGuarded = 0;
+	return ErrorLevel;
+}
+
+INT FilterOuterGuardedMain( void*, void* ExceptionInfo )
+{
+	return GEnableInnerException ? EXCEPTION_EXECUTE_HANDLER : CreateMiniDump( static_cast<LPEXCEPTION_POINTERS>(ExceptionInfo) );
+}
 }
 
 INT WINAPI WinMain( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, INT nCmdShow )
@@ -487,19 +528,8 @@ INT WINAPI WinMain( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, INT n
 	}
 	else
 	{
-		// Use structured exception handling to trap any crashes, walk the the stack and display a crash dialog box.
- 		__try
- 		{
-			GIsGuarded = 1;
-			// Run the guarded code.
-#if WITH_MANAGED_CODE
-			ErrorLevel = ManagedGuardedMain( CmdLine, hInInstance, hPrevInstance, nCmdShow );
-#else
-			ErrorLevel = GuardedMainWrapper( CmdLine, hInInstance, hPrevInstance, nCmdShow );
-#endif
-			GIsGuarded = 0;
-		}
-		__except( GEnableInnerException ? EXCEPTION_EXECUTE_HANDLER : CreateMiniDump( GetExceptionInformation() ) )
+		FGuardedMainArguments Args = { CmdLine, hInInstance, hPrevInstance, nCmdShow };
+		if ( !RunWin32Structured( RunOuterGuardedMain, FilterOuterGuardedMain, &Args, &ErrorLevel ) )
 		{
 #if !SHIPPING_PC_GAME && !CONSOLE
 			// Release the mutex in the error case to ensure subsequent runs don't find it.

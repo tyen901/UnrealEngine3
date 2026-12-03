@@ -90,6 +90,13 @@ enum TextureGroup
     TEXTUREGROUP_VehicleSpecular=11,
     TEXTUREGROUP_Cinematic  =12,
     TEXTUREGROUP_Effects    =13,
+#if UE3_RETAIL_NATIVE_LOOKUP
+    TEXTUREGROUP_Skybox     =14,
+    TEXTUREGROUP_UI         =15,
+    TEXTUREGROUP_LightAndShadowMap=16,
+    TEXTUREGROUP_RenderTarget=17,
+    TEXTUREGROUP_MAX        =18,
+#else
     TEXTUREGROUP_EffectsNotFiltered=14,
     TEXTUREGROUP_Skybox     =15,
     TEXTUREGROUP_UI         =16,
@@ -105,7 +112,31 @@ enum TextureGroup
     TEXTUREGROUP_ImageBasedReflection=26,
     TEXTUREGROUP_Bokeh      =27,
     TEXTUREGROUP_MAX        =28,
+#endif
 };
+#if UE3_RETAIL_NATIVE_LOOKUP
+#define FOREACH_TEXTUREGROUP_TAIL(op) \
+    op(TEXTUREGROUP_Skybox) \
+    op(TEXTUREGROUP_UI) \
+    op(TEXTUREGROUP_LightAndShadowMap) \
+    op(TEXTUREGROUP_RenderTarget)
+#else
+#define FOREACH_TEXTUREGROUP_TAIL(op) \
+    op(TEXTUREGROUP_EffectsNotFiltered) \
+    op(TEXTUREGROUP_Skybox) \
+    op(TEXTUREGROUP_UI) \
+    op(TEXTUREGROUP_Lightmap) \
+    op(TEXTUREGROUP_RenderTarget) \
+    op(TEXTUREGROUP_MobileFlattened) \
+    op(TEXTUREGROUP_ProcBuilding_Face) \
+    op(TEXTUREGROUP_ProcBuilding_LightMap) \
+    op(TEXTUREGROUP_Shadowmap) \
+    op(TEXTUREGROUP_ColorLookupTable) \
+    op(TEXTUREGROUP_Terrain_Heightmap) \
+    op(TEXTUREGROUP_Terrain_Weightmap) \
+    op(TEXTUREGROUP_ImageBasedReflection) \
+    op(TEXTUREGROUP_Bokeh)
+#endif
 #define FOREACH_ENUM_TEXTUREGROUP(op) \
     op(TEXTUREGROUP_World) \
     op(TEXTUREGROUP_WorldNormalMap) \
@@ -121,20 +152,7 @@ enum TextureGroup
     op(TEXTUREGROUP_VehicleSpecular) \
     op(TEXTUREGROUP_Cinematic) \
     op(TEXTUREGROUP_Effects) \
-    op(TEXTUREGROUP_EffectsNotFiltered) \
-    op(TEXTUREGROUP_Skybox) \
-    op(TEXTUREGROUP_UI) \
-    op(TEXTUREGROUP_Lightmap) \
-    op(TEXTUREGROUP_RenderTarget) \
-    op(TEXTUREGROUP_MobileFlattened) \
-    op(TEXTUREGROUP_ProcBuilding_Face) \
-    op(TEXTUREGROUP_ProcBuilding_LightMap) \
-    op(TEXTUREGROUP_Shadowmap) \
-    op(TEXTUREGROUP_ColorLookupTable) \
-    op(TEXTUREGROUP_Terrain_Heightmap) \
-    op(TEXTUREGROUP_Terrain_Weightmap) \
-    op(TEXTUREGROUP_ImageBasedReflection) \
-    op(TEXTUREGROUP_Bokeh) 
+    FOREACH_TEXTUREGROUP_TAIL(op)
 enum TextureAddress
 {
     TA_Wrap                 =0,
@@ -302,34 +320,9 @@ enum EMovieStreamSource
 
 struct FTextureGroupContainer
 {
-    BITFIELD TEXTUREGROUP_World:1;
-    BITFIELD TEXTUREGROUP_WorldNormalMap:1;
-    BITFIELD TEXTUREGROUP_WorldSpecular:1;
-    BITFIELD TEXTUREGROUP_Character:1;
-    BITFIELD TEXTUREGROUP_CharacterNormalMap:1;
-    BITFIELD TEXTUREGROUP_CharacterSpecular:1;
-    BITFIELD TEXTUREGROUP_Weapon:1;
-    BITFIELD TEXTUREGROUP_WeaponNormalMap:1;
-    BITFIELD TEXTUREGROUP_WeaponSpecular:1;
-    BITFIELD TEXTUREGROUP_Vehicle:1;
-    BITFIELD TEXTUREGROUP_VehicleNormalMap:1;
-    BITFIELD TEXTUREGROUP_VehicleSpecular:1;
-    BITFIELD TEXTUREGROUP_Cinematic:1;
-    BITFIELD TEXTUREGROUP_Effects:1;
-    BITFIELD TEXTUREGROUP_EffectsNotFiltered:1;
-    BITFIELD TEXTUREGROUP_Skybox:1;
-    BITFIELD TEXTUREGROUP_UI:1;
-    BITFIELD TEXTUREGROUP_Lightmap:1;
-    BITFIELD TEXTUREGROUP_RenderTarget:1;
-    BITFIELD TEXTUREGROUP_MobileFlattened:1;
-    BITFIELD TEXTUREGROUP_ProcBuilding_Face:1;
-    BITFIELD TEXTUREGROUP_ProcBuilding_LightMap:1;
-    BITFIELD TEXTUREGROUP_Shadowmap:1;
-    BITFIELD TEXTUREGROUP_ColorLookupTable:1;
-    BITFIELD TEXTUREGROUP_Terrain_Heightmap:1;
-    BITFIELD TEXTUREGROUP_Terrain_Weightmap:1;
-    BITFIELD TEXTUREGROUP_ImageBasedReflection:1;
-    BITFIELD TEXTUREGROUP_Bokeh:1;
+#define UE3_DECLARE_TEXTUREGROUP_FLAG(Group) BITFIELD Group:1;
+    FOREACH_ENUM_TEXTUREGROUP(UE3_DECLARE_TEXTUREGROUP_FLAG)
+#undef UE3_DECLARE_TEXTUREGROUP_FLAG
     SCRIPT_ALIGN;
 
     /** Constructors */
@@ -725,7 +718,6 @@ public:
 
 	// UTexture2D interface.
 	void Init(UINT InSizeX,UINT InSizeY,EPixelFormat InFormat);
-	void LegacySerialize(FArchive& Ar);
 
 	/**
 	 * return the texture/pixel format that should be used internally for an incoming texture load request, if different onload conversion is required 
@@ -1372,7 +1364,9 @@ public:
     BITFIELD Paused:1;
     BITFIELD Stopped:1;
     BITFIELD Looping:1;
+#if !UE3_RETAIL_TD
     BITFIELD ResetOnLastFrame:1;
+#endif
     BITFIELD AutoPlay:1;
     SCRIPT_ALIGN;
     FByteBulkData Data;

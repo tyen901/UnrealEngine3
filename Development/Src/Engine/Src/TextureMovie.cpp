@@ -11,6 +11,28 @@ UTextureMovie
 
 IMPLEMENT_CLASS(UTextureMovie);
 
+namespace
+{
+	void PlayFirstMovieFrame(UCodecMovie* Decoder)
+	{
+#if UE3_RETAIL_TD
+		Decoder->Play(FALSE, TRUE);
+#else
+		Decoder->Play(FALSE, TRUE, TRUE);
+#endif
+	}
+
+	void EnqueueFirstMovieFrame(UCodecMovie* Decoder)
+	{
+		ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+			MovieTextureFirstFrame,
+			UCodecMovie*, Decoder, Decoder,
+		{
+			PlayFirstMovieFrame(Decoder);
+		});
+	}
+}
+
 /**
 * Called before destroying the object.  This is called immediately upon deciding to destroy the object, to allow the object to begin an
 * asynchronous cleanup process.
@@ -126,12 +148,7 @@ void UTextureMovie::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 	else
 	{
 		// begin movie playback so that we have at least one frame from the movie
-		ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
-			PauseCommand,
-			UCodecMovie*,Decoder,Decoder,
-		{
-			Decoder->Play(FALSE,TRUE,TRUE);
-		});
+		EnqueueFirstMovieFrame(Decoder);
 		Paused = TRUE;
 	}
 }
@@ -173,12 +190,7 @@ void UTextureMovie::PostLoad()
 		else
 		{			
 			// begin movie playback so that we have at least one frame from the movie
-			ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
-				PauseCommand,
-				UCodecMovie*,Decoder,Decoder,
-			{
-				Decoder->Play(FALSE,TRUE,TRUE);
-			});
+			EnqueueFirstMovieFrame(Decoder);
 			Paused = TRUE;
 		}
 	}
@@ -329,6 +341,15 @@ void UTextureMovie::Play()
 {
 	check(Decoder);
 
+#if UE3_RETAIL_TD
+	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
+		PlayMovieTextureCommand,
+		UCodecMovie*, Decoder, Decoder,
+		UBOOL, Looping, Looping,
+	{
+		Decoder->Play(Looping, FALSE);
+	});
+#else
 	ENQUEUE_UNIQUE_RENDER_COMMAND_THREEPARAMETER(
 		PauseCommand,
 		UCodecMovie*,Decoder,Decoder,
@@ -337,6 +358,7 @@ void UTextureMovie::Play()
 	{
 		Decoder->Play(Looping,FALSE,ResetOnLastFrame);
 	});
+#endif
 
 	Paused = FALSE;
 	Stopped = FALSE;

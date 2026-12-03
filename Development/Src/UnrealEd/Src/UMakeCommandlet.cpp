@@ -1032,7 +1032,7 @@ void FNativeClassHeaderGenerator::ExportClassHeaderRecursive( UClass* Class, TAr
 				UProperty * Prop = Cast<UProperty>(Child);
 				if( Prop && Prop->IsEditorOnlyProperty() )
 				{
-					TCHAR *ClassType = Class->HasAllClassFlags(CLASS_Native|CLASS_Intrinsic) ? TEXT("Intrinsic") : TEXT("NoExport");
+					const TCHAR* ClassType = Class->HasAllClassFlags(CLASS_Native|CLASS_Intrinsic) ? TEXT("Intrinsic") : TEXT("NoExport");
 					warnf( NAME_Log, TEXT("--%s class %s references an editor-only property %s.  Please ensure the property has #if WITH_EDITORONLY_DATA around it."),
 						ClassType,
 						*Class->GetName(),
@@ -2428,9 +2428,10 @@ FNativeClassHeaderGenerator::FNativeClassHeaderGenerator( UPackage* InPackage, F
 	QWORD ClearMask = RF_TagExp|RF_TagImp;
 	for ( INT i=0; i<FName::GetMaxNames(); i++ )
 	{
-		if( FName::GetEntry(i) )
+		const FName Name(i, 0);
+		if( Name.IsValid() )
 		{
-			FName::GetEntry(i)->ClearFlags( ClearMask );
+			Name.ClearFlags( ClearMask );
 		}
 	}
 
@@ -3094,10 +3095,10 @@ void FNativeClassHeaderGenerator::ExportPackageNames()
 	TArray<FString> Names;
 	for( INT NameIndex=0; NameIndex<FName::GetMaxNames(); NameIndex++ )
 	{
-		FNameEntry* Entry = FName::GetEntry(NameIndex);
-		if ( Entry && Entry->HasAnyFlags(RF_TagExp) )
+		const FName Name(NameIndex, 0);
+		if ( Name.IsValid() && Name.HasAnyFlags(RF_TagExp) )
 		{
-			Names.AddItem(Entry->GetNameString());
+			Names.AddItem(Name.GetNameString());
 		}
 	}
 

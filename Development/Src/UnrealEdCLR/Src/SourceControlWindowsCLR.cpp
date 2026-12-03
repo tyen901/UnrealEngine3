@@ -234,7 +234,7 @@ public:
 	}
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertyChanged::PropertyChanged */
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	/** 
 	 * Called when a property has changed
@@ -518,7 +518,7 @@ public:
 	}
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertyChanged::PropertyChanged */
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	/** 
 	 * Called when a property has changed

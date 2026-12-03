@@ -3,7 +3,8 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
+#if !UE3_RETAIL_BINK_MOVIES
 
 // link with Bink libs
 //#pragma message("Linking Bink Libs...")
@@ -36,6 +37,8 @@
 #include "BinkTexturesRHI.inl"
 #endif
 
+#endif
+
 // bink shaders used by the UCodecMovieBink instances
 UCodecMovieBink::FInternalBinkShaders UCodecMovieBink::BinkShaders;
 
@@ -59,7 +62,7 @@ UCodecMovieBink::UCodecMovieBink()
 /** 
 * Creates the internal bink frame buffer textures
 */
-void UCodecMovieBink::FInternalBinkTextures::Init(HBINK Bink)
+void UCodecMovieBink::FInternalBinkTextures::Init(FTextureBinkCodec* Bink)
 {
 	if( !bInitialized )
 	{
@@ -67,12 +70,16 @@ void UCodecMovieBink::FInternalBinkTextures::Init(HBINK Bink)
 
 		// allocate the texture set info and zero it
 		TextureSet = new FBinkTextureSet;
+#if UE3_RETAIL_BINK_MOVIES
+		// Decoded planes create and size the RHI textures on first upload.
+#else
 		appMemzero(&TextureSet->bink_buffers,sizeof(TextureSet->bink_buffers));
 		appMemzero(TextureSet->textures,BINKMAXFRAMEBUFFERS*sizeof(BINKFRAMETEXTURES));
 		// get information about the YUV frame buffers required by Bink
 		BinkGetFrameBuffersInfo( Bink, &TextureSet->bink_buffers );
 		// create the YUV frame buffers required for decoding by Bink
 		CreateBinkTextures( TextureSet );
+#endif
 		bInitialized=TRUE;
 	}
 	
@@ -90,7 +97,14 @@ void UCodecMovieBink::FInternalBinkTextures::Clear()
 		BinkDoFrameAsyncWait(Bink, -1);
 #endif
 
+#if UE3_RETAIL_BINK_MOVIES
+		if (TextureSet->IsInitialized())
+		{
+			TextureSet->ReleaseResource();
+		}
+#else
 		FreeBinkTextures( TextureSet );
+#endif
 		delete TextureSet;
 		TextureSet = NULL;
 		bInitialized=FALSE;
@@ -127,6 +141,45 @@ void UCodecMovieBink::FInternalBinkShaders::Clear()
 */
 void UCodecMovieBink::DecodeFrame()
 {
+#if UE3_RETAIL_BINK_MOVIES
+	if (!Bink || Bink->IsPaused() || Bink->IsFramePending())
+	{
+		return;
+	}
+	if (!bIsLooping && Bink->FrameNumber() >= Bink->FrameCount())
+	{
+		return;
+	}
+	if (Bink->DecodeFrame(nullptr) <= 0)
+	{
+		return;
+	}
+	if (Bink->ShouldCatchUp())
+	{
+		Bink->AdvanceFrame();
+		if (Bink->DecodeFrame(nullptr) <= 0)
+		{
+			return;
+		}
+	}
+
+	BinkShaders.Init();
+	BinkTextures.Init(Bink);
+	BinkTextures.TextureSet->UploadFrame(Bink->Video());
+	if (bPauseNextFrame)
+	{
+		Bink->SetPaused(true);
+		bPauseNextFrame = FALSE;
+	}
+	else if (Bink->FrameNumber() == Bink->FrameCount())
+	{
+		Bink->Seek(1);
+	}
+	else
+	{
+		Bink->AdvanceFrame();
+	}
+#else
 	if( Bink && 
 		!BinkWait(Bink))
 	{
@@ -178,13 +231,16 @@ void UCodecMovieBink::DecodeFrame()
 				BinkNextFrame( Bink );
 			}
 		}
+		#if !UE3_RETAIL_TD
 		else if (bResetOnLastFrame)
 		{
 			// back to first frame and pause
 			BinkGoto(Bink,1,0);
 			BinkPause(Bink,TRUE);
 		}
+		#endif
 	}
+#endif
 }
 
 /**
@@ -211,16 +267,19 @@ void UCodecMovieBink::RenderFrame( class FTextureMovieResource* InTextureMovieRe
 			// render the last decoded frame to the texture target
 			RHISetRenderTarget( InTextureMovieResource->GetRenderTargetSurface(), FSurfaceRHIRef() );
 			// use the YUV textures from the last decoded frame
-			DrawBinkTextures(
-				BinkTextures.TextureSet,
-				Bink->Width, Bink->Height,
+#if UE3_RETAIL_BINK_MOVIES
+			Draw_Bink_textures(BinkTextures.TextureSet, Bink->Width(), Bink->Height(),
+#else
+			DrawBinkTextures(BinkTextures.TextureSet, Bink->Width, Bink->Height,
+#endif
 				-1.0f,
 				+1.0f,
 				+2.0f / (FLOAT)InTextureMovieResource->GetSizeX(),
 				-2.0f / (FLOAT)InTextureMovieResource->GetSizeY(),
-				1.0f,
-				TRUE,
-				FALSE
+				1.0f
+#if !UE3_RETAIL_BINK_MOVIES
+				, TRUE, FALSE
+#endif
 				);
 			// copy to texture
 			RHICopyToResolveTarget( InTextureMovieResource->GetRenderTargetSurface(), FALSE, FResolveParams() );
@@ -247,12 +306,16 @@ UBOOL UCodecMovieBink::IsSupported()
 */
 UINT UCodecMovieBink::GetSizeX()
 {
+#if UE3_RETAIL_BINK_MOVIES
+	return Bink ? Bink->Width() : 1;
+#else
 	UINT Result=1;
 	if( Bink )
 	{
 		Result = GetBinkInfo()->Width;
 	}
 	return Result;
+#endif
 }
 
 /**
@@ -263,12 +326,16 @@ UINT UCodecMovieBink::GetSizeX()
 */
 UINT UCodecMovieBink::GetSizeY()
 {
+#if UE3_RETAIL_BINK_MOVIES
+	return Bink ? Bink->Height() : 1;
+#else
 	UINT Result=1;
 	if( Bink )
 	{
 		Result = GetBinkInfo()->Height;
 	}
 	return Result;
+#endif
 }
 
 /** 
@@ -318,6 +385,25 @@ UBOOL UCodecMovieBink::Open( const FString& Filename, DWORD Offset, DWORD Size )
 */
 UBOOL UCodecMovieBink::Open( void* Source, DWORD Size )
 {
+#if UE3_RETAIL_BINK_MOVIES
+	if (Bink)
+	{
+		Close();
+	}
+	if (!Source)
+	{
+		return FALSE;
+	}
+	auto Decoder = std::make_unique<FBinkMoviePlayback>();
+	if (Decoder->OpenMemory(Source, Size) < 0)
+	{
+		return FALSE;
+	}
+	MemorySource = static_cast<BYTE*>(Source);
+	Bink = Decoder.release();
+	PlaybackDuration = Bink->FrameCount() / GetFrameRate();
+	return TRUE;
+#else
 	UBOOL Result=FALSE;
 
 	if( Bink )
@@ -344,6 +430,7 @@ UBOOL UCodecMovieBink::Open( void* Source, DWORD Size )
 		}
 	}	
 	return Result;
+#endif
 }
 
 /**
@@ -355,7 +442,11 @@ void UCodecMovieBink::Close()
 	if( Bink )
 	{
 		// close the decoder stream
+#if UE3_RETAIL_BINK_MOVIES
+		delete Bink;
+#else
 		BinkClose( Bink );
+#endif
 		Bink = NULL;
 	}
 
@@ -385,7 +476,11 @@ void UCodecMovieBink::ResetStream()
 	// go back to the first movie frame 
 	if( Bink )
 	{
+#if UE3_RETAIL_BINK_MOVIES
+		Bink->Seek(1);
+#else
 		BinkGoto(Bink,1,0);
+#endif
 	}
 }
 
@@ -397,6 +492,9 @@ void UCodecMovieBink::ResetStream()
 */
 FLOAT UCodecMovieBink::GetFrameRate()
 {
+#if UE3_RETAIL_BINK_MOVIES
+	return Bink ? static_cast<FLOAT>(Bink->WholeFramesPerSecond()) : 0.0f;
+#else
 	FLOAT Result=0.0f;
 	if( Bink )
 	{
@@ -404,6 +502,7 @@ FLOAT UCodecMovieBink::GetFrameRate()
 		Result = GetBinkInfo()->FrameRate / GetBinkInfo()->FrameRateDiv;
 	}
 	return Result;
+#endif
 }
 
 /**
@@ -425,17 +524,28 @@ void UCodecMovieBink::GetFrame( class FTextureMovieResource* InTextureMovieResou
 * @param bOneFrameOnly - if TRUE then the decoding is paused after the first frame is processed 
 * @param bResetOnLastFrame - if TRUE then the movie frame is set to 0 when playback finishes
 */
+#if UE3_RETAIL_TD
+void UCodecMovieBink::Play(UBOOL bLooping, UBOOL bOneFrameOnly)
+#else
 void UCodecMovieBink::Play(UBOOL bLooping, UBOOL bOneFrameOnly, UBOOL bInResetOnLastFrame)
+#endif
 {
 	if( Bink )
 	{
 		// resume playback of a paused stream
+
+#if UE3_RETAIL_BINK_MOVIES
+		Bink->SetPaused(false);
+#else
 		BinkPause(Bink,FALSE);
+#endif
         // request to only process one frame and pause afterwards
 		bPauseNextFrame = bOneFrameOnly;
 
 		bIsLooping = bLooping;
+#if !UE3_RETAIL_TD
 		bResetOnLastFrame = bInResetOnLastFrame;
+#endif
 	}	
 }
 
@@ -449,7 +559,12 @@ void UCodecMovieBink::Pause(UBOOL bPause)
 {
 	if( Bink )
 	{
+
+#if UE3_RETAIL_BINK_MOVIES
+		Bink->SetPaused(bPause != FALSE);
+#else
 		BinkPause( Bink, bPause );
+#endif
 	}
 }
 
@@ -461,7 +576,12 @@ void UCodecMovieBink::Stop()
 {
 	if( Bink )
 	{
+
+#if UE3_RETAIL_BINK_MOVIES
+		Bink->SetPaused(true);
+#else
 		BinkPause( Bink, TRUE );
+#endif
 	}
 }
 

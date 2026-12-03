@@ -7,6 +7,8 @@
 #ifndef __CONTROLS_H__
 #define __CONTROLS_H__
 
+#include "Utils.h"
+
 
 
 UBOOL IsChildWindowOf (wxWindow* InChildWindow, wxWindow* InTestParentWindow);
@@ -445,7 +447,7 @@ protected:
 	{
 		wxTreeItemId id = HitTest( wxPoint( In.GetX(), In.GetY() ) );
 
-		if( id > 0 )
+		if( id.IsOk() )
 		{
 			class WxTreeObjectWrapper* ObjectWrapper = (WxTreeObjectWrapper*)GetItemData( id );
 			if( ObjectWrapper )

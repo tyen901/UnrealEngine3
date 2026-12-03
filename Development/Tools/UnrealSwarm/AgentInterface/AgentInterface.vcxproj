@@ -83,7 +83,7 @@
       </DataExecutionPrevention>
       <TargetMachine>MachineX86</TargetMachine>
       <CLRThreadAttribute>DefaultThreadingAttribute</CLRThreadAttribute>
-      <CLRImageType>ForceSafeILImage</CLRImageType>
+      <CLRImageType Condition="'$(CLRSupport)'=='Safe'">ForceSafeILImage</CLRImageType>
     </Link>
     <PostBuildEvent>
       <Message>Copy output to CPU-specific binary directories</Message>
@@ -125,7 +125,7 @@ copy $(TargetDir)$(TargetName).pdb $(TargetDir)Win64\
       </DataExecutionPrevention>
       <TargetMachine>MachineX86</TargetMachine>
       <CLRThreadAttribute>STAThreadingAttribute</CLRThreadAttribute>
-      <CLRImageType>ForceSafeILImage</CLRImageType>
+      <CLRImageType Condition="'$(CLRSupport)'=='Safe'">ForceSafeILImage</CLRImageType>
     </Link>
     <PostBuildEvent>
       <Message>Copy output to CPU-specific binary directories</Message>

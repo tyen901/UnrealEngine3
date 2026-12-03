@@ -118,7 +118,7 @@ END_EVENT_TABLE()
 WxDlgLightingBuildOptions::WxDlgLightingBuildOptions()
 {
 	SetExtraStyle(GetExtraStyle()|wxWS_EX_BLOCK_EVENTS);
-	wxDialog::Create( GApp->EditorFrame, wxID_ANY, *LocalizeUnrealEd(TEXT("LBO_LightingBuildOptions")), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxDIALOG_MODAL|wxTAB_TRAVERSAL );
+	wxDialog::Create( GApp->EditorFrame, wxID_ANY, *LocalizeUnrealEd(TEXT("LBO_LightingBuildOptions")), wxDefaultPosition, wxDefaultSize, wxCAPTION|wxTAB_TRAVERSAL );
 
 	wxBoxSizer* BoxSizer2 = new wxBoxSizer(wxVERTICAL);
 	SetSizer(BoxSizer2);
@@ -529,7 +529,7 @@ UBOOL FEditorBuildUtils::EditorAutomatedBuildAndSubmit( const FEditorAutomatedBu
 #define PATHBUILDOP(x) \
 	if ( !GEditor->GetMapBuildCancelled() ) \
 { \
-	FPathBuilder::Exec( TEXT(##x) ); \
+	FPathBuilder::Exec( TEXT(x) ); \
 } \
 
 UBOOL IsBuildCancelled()

@@ -73,11 +73,34 @@ Should drop in really quickly and it hides a ton of platform specific ugliness!
 
 */
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 
 /** xenon and windows use the UE3 RHI */
 #define BINK_USING_UNREAL_RHI (XBOX || _WINDOWS || USE_NULL_RHI)
 
+#if _WINDOWS && UE3_RETAIL_TD
+#include "BinkMovieDecoder.h"
+
+class FBinkTextureSet : public FRenderResource
+{
+public:
+	void UploadFrame(const FBinkVideoFrame& Frame);
+
+	FTexture2DRHIRef Ytexture;
+	FTexture2DRHIRef cRtexture;
+	FTexture2DRHIRef cBtexture;
+	FTexture2DRHIRef Atexture;
+	UBOOL bTriggerMovieRefresh = TRUE;
+
+	virtual void InitDynamicRHI();
+	virtual void ReleaseDynamicRHI();
+
+private:
+	UINT Width = 0;
+	UINT Height = 0;
+	UBOOL bHasAlpha = FALSE;
+};
+#else
 typedef struct BINKFRAMETEXTURES
 {
 #ifdef __RADPS3__
@@ -132,21 +155,20 @@ RADDEFFUNC S32 Create_Bink_textures( FBinkTextureSet * set_textures );
 // frees the textures
 RADDEFFUNC void Free_Bink_textures( FBinkTextureSet * set_textures );
 
+#endif
+
 // draws the textures with D3D
-RADDEFFUNC void Draw_Bink_textures( FBinkTextureSet * set_textures,
-                                    U32 width,
-                                    U32 height,
-                                    F32 x_offset,
-                                    F32 y_offset,
-                                    F32 x_scale,
-                                    F32 y_scale,
-                                    F32 alpha_level,
-                                    UBOOL is_premultiplied_alpha,
-									UBOOL bIsFullscreen);
+void Draw_Bink_textures(FBinkTextureSet* set_textures, UINT width, UINT height, FLOAT x_offset,
+	FLOAT y_offset, FLOAT x_scale, FLOAT y_scale, FLOAT alpha_level
+#if !UE3_RETAIL_BINK_MOVIES
+	, UBOOL is_premultiplied_alpha, UBOOL bIsFullscreen
+#endif
+	);
 
 //=============================================================================
 
 
+#if !(_WINDOWS && UE3_RETAIL_TD)
 #if BINK_USING_UNREAL_RHI
 
   // On Windows, we need to use lock and unlock semantics for best performance
@@ -185,6 +207,8 @@ RADDEFFUNC void Draw_Bink_textures( FBinkTextureSet * set_textures,
     RADDEFFUNC void Sync_Bink_textures( FBinkTextureSet * set_textures );
 
   #endif
+
+#endif
 
 #endif
 

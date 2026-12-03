@@ -180,29 +180,33 @@ struct FAudioClassInfo
     }
 };
 
+#if UE3_RETAIL_TD && _WINDOWS
+#pragma pack(push, 4)
+#endif
 class UAudioDevice : public USubsystem
 {
 public:
     //## BEGIN PROPS AudioDevice
     INT MaxChannels;
+    BITFIELD UseEffectsProcessing:1;
+    BITFIELD bGameWasTicking:1;
+    BITFIELD bTestLowPassFilter:1;
+    BITFIELD bTestEQFilter:1;
+    TArrayNoInit<class UAudioComponent*> AudioComponents;
+    TArrayNoInit<FSoundSource*> Sources;
+    TArrayNoInit<FSoundSource*> FreeSources;
+    TMap< FWaveInstance*, FSoundSource* > WaveInstanceSourceMap;
+    TArrayNoInit<struct FListener> Listeners;
+    QWORD CurrentTick;
+    BITFIELD bSoundSpawningEnabled:1;
     INT CommonAudioPoolSize;
     FLOAT LowPassFilterResonance;
-    FLOAT MinCompressedDurationEditor;
-    FLOAT MinCompressedDurationGame;
     FStringNoInit ChirpInSoundNodeWaveName;
     class USoundNodeWave* ChirpInSoundNodeWave;
     FStringNoInit ChirpOutSoundNodeWaveName;
     class USoundNodeWave* ChirpOutSoundNodeWave;
     FPointer CommonAudioPool;
     INT CommonAudioPoolFreeBytes;
-    TArrayNoInit<class UAudioComponent*> AudioComponents;
-    TArrayNoInit<FSoundSource*> Sources;
-    TArrayNoInit<FSoundSource*> FreeSources;
-    TMap< FWaveInstance*, FSoundSource* > WaveInstanceSourceMap;
-    BITFIELD bGameWasTicking:1;
-    BITFIELD bSoundSpawningEnabled:1;
-    TArrayNoInit<struct FListener> Listeners;
-    QWORD CurrentTick;
     TMap< FName, class USoundClass* > SoundClasses;
     TMap< FName, struct FSoundClassProperties > SourceSoundClasses;
     TMap< FName, struct FSoundClassProperties > CurrentSoundClasses;
@@ -252,6 +256,9 @@ public:
 
     #include "UAudioDevice.h"
 };
+#if UE3_RETAIL_TD && _WINDOWS
+#pragma pack(pop)
+#endif
 
 struct FAudioEQEffect
 {
@@ -267,6 +274,15 @@ struct FAudioEQEffect
 		// Cannot use strcutdefaultproperties here as this class is a member of a native class
 		FAudioEQEffect( void ) :
 			RootTime( 0.0 ),
+#if UE3_RETAIL_TD
+			HFFrequency( 12000.0f ),
+			HFGain( 1.0f ),
+			MFCutoffFrequency( 8000.0f ),
+			MFBandwidth( 1000.0f ),
+			MFGain( 1.0f ),
+			LFFrequency( 2000.0f ),
+			LFGain( 1.0f )
+#else
 			HFFrequency( DEFAULT_HIGH_FREQUENCY ),
 			HFGain( 1.0f ),
 			MFCutoffFrequency( DEFAULT_MID_FREQUENCY ),
@@ -274,6 +290,7 @@ struct FAudioEQEffect
 			MFGain( 1.0f ),
 			LFFrequency( DEFAULT_LOW_FREQUENCY ),
 			LFGain( 1.0f )
+#endif
 		{
 		}
 

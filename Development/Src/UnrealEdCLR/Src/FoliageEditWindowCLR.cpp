@@ -55,7 +55,7 @@ ref class MFoliageMeshWrapper : public INotifyPropertyChanged
 	UInstancedFoliageSettings* settings;
 	BitmapSource^ bitmap;
 public:
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	MFoliageMeshWrapper( INT InIndex, FFoliageMeshUIInfo& InMesh )
 	:	index(InIndex)
@@ -394,7 +394,7 @@ public:
 	}
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertyChanged::PropertyChanged */
-	virtual event ComponentModel::PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	/** Copy the window position back to the edit mode before the window closes */
 	void SaveWindowSettings()

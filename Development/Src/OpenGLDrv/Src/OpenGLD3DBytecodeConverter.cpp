@@ -1271,11 +1271,13 @@ static void Convert_breakc( ConversionState* State )
 	*State->OutputBuffer += FString::Printf(TEXT("if( %s %s %s ) break;\n"), ANSI_TO_TCHAR(Source0.SourceExpression), ConvertToComparisonOperator( State->InstructionCode ), ANSI_TO_TCHAR(Source1.SourceExpression));
 }
 
+static const DWORD UnboundedShaderVersion = ~DWORD(0);
+
 const AsmInstructionData GVertexShaderInstructions[] =
 {
 	{ D3DSIO_NOP,			"nop",			0,	0,	NULL,					0,					0 },
 	{ D3DSIO_MOV,			"mov",			1,	1,	Convert_mov,			0,					0 },
-	{ D3DSIO_MOVA,			"mova",			1,	1,	Convert_mov,			D3DVS_VERSION(2,0),	-1 },
+	{ D3DSIO_MOVA,			"mova",			1,	1,	Convert_mov,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
 	{ D3DSIO_ADD,			"add",			1,	2,	Convert_math,			0,					0 },
 	{ D3DSIO_SUB,			"sub",			1,	2,	Convert_math,			0,					0 },
 	{ D3DSIO_MUL,			"mul",			1,	2,	Convert_math,			0,					0 },
@@ -1308,7 +1310,7 @@ const AsmInstructionData GVertexShaderInstructions[] =
 	{ D3DSIO_CRS,			"crs",			1,	2,	Convert_cross,			0,					0 },
 
 	{ D3DSIO_SINCOS,		"sincos",		1,	3,	Convert_sincos,			D3DVS_VERSION(2,0),	D3DVS_VERSION(2,1) },	// earlier version
-	{ D3DSIO_SINCOS,		"sincos",		1,	1,	Convert_sincos,			D3DVS_VERSION(3,0),	-1 },					// later version
+	{ D3DSIO_SINCOS,		"sincos",		1,	1,	Convert_sincos,			D3DVS_VERSION(3,0),	UnboundedShaderVersion },					// later version
 
 	{ D3DSIO_DCL,			"dcl",			0,	2,	NULL,					0,					0 },	// register declaration
 	{ D3DSIO_DEF,			"def",			1,	4,	NULL,					0,					0 },	// constant definition
@@ -1316,16 +1318,16 @@ const AsmInstructionData GVertexShaderInstructions[] =
 	{ D3DSIO_DEFI,			"defi",			1,	4,	NULL,					0,					0 },	// constant definition
 
 	// Flow control
-	{ D3DSIO_REP,			"rep",			0,	1,	Convert_rep,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_ENDREP,		"endrep",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_ENDLOOP,		"endloop",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_IF,			"if",			0,	1,	Convert_if,				D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_ELSE,			"else",			0,	0,	Convert_else,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_ENDIF,			"endif",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_LOOP,			"loop",			0,	2,	Convert_loop,			D3DVS_VERSION(2,0),	-1 },
-	{ D3DSIO_IFC,			"ifc",			0,	2,	Convert_ifc,			D3DVS_VERSION(2,1),	-1 },
-	{ D3DSIO_TEXLDL,		"texldl",		1,	2,	Convert_texldl,			D3DVS_VERSION(3,0),	-1 },
-	{ D3DSIO_BREAKC,		"breakc",		0,	2,	Convert_breakc,			D3DVS_VERSION(2,1),	-1 },
+	{ D3DSIO_REP,			"rep",			0,	1,	Convert_rep,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_ENDREP,		"endrep",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_ENDLOOP,		"endloop",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_IF,			"if",			0,	1,	Convert_if,				D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_ELSE,			"else",			0,	0,	Convert_else,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_ENDIF,			"endif",		0,	0,	Convert_end,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_LOOP,			"loop",			0,	2,	Convert_loop,			D3DVS_VERSION(2,0),	UnboundedShaderVersion },
+	{ D3DSIO_IFC,			"ifc",			0,	2,	Convert_ifc,			D3DVS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_TEXLDL,		"texldl",		1,	2,	Convert_texldl,			D3DVS_VERSION(3,0),	UnboundedShaderVersion },
+	{ D3DSIO_BREAKC,		"breakc",		0,	2,	Convert_breakc,			D3DVS_VERSION(2,1),	UnboundedShaderVersion },
 
 	{ 0,					"",				0,	0,	NULL,					0,					0 }	// end token
 };
@@ -1364,7 +1366,7 @@ const AsmInstructionData GPixelShaderInstructions[] =
 	{ D3DSIO_CRS,			"crs",			1,	2,	Convert_cross,			0,					0 },
 
 	{ D3DSIO_SINCOS,		"sincos",		1,	3,	Convert_sincos,			D3DPS_VERSION(2,0),	D3DPS_VERSION(2,1) },	// earlier version
-	{ D3DSIO_SINCOS,		"sincos",		1,	1,	Convert_sincos,			D3DPS_VERSION(3,0),	-1 },					// later version
+	{ D3DSIO_SINCOS,		"sincos",		1,	1,	Convert_sincos,			D3DPS_VERSION(3,0),	UnboundedShaderVersion },					// later version
 
 	{ D3DSIO_DCL,			"dcl",			0,	2,	NULL,					0,					0 },	// register declaration
 	{ D3DSIO_DEF,			"def",			1,	4,	NULL,					0,					0 },	// constant definition
@@ -1374,7 +1376,7 @@ const AsmInstructionData GPixelShaderInstructions[] =
 	{ D3DSIO_CND,			"cnd",			1,	3,	Convert_cnd,			D3DPS_VERSION(1,0),	D3DPS_VERSION(1,4) },
 	{ D3DSIO_PHASE,			"phase",		0,	0,	NULL,					0,					0 },
 	{ D3DSIO_CMP,			"cmp",			1,	3,	Convert_cmp,			D3DPS_VERSION(1,2),	D3DPS_VERSION(3,0) },
-	{ D3DSIO_DP2ADD,		"dp2add",		1,	3,	Convert_dp2add,			D3DPS_VERSION(2,0),	-1 },
+	{ D3DSIO_DP2ADD,		"dp2add",		1,	3,	Convert_dp2add,			D3DPS_VERSION(2,0),	UnboundedShaderVersion },
 
 	// Texturing instructions
 	{ D3DSIO_TEXCOORD,		"texcoord",		1,	0,	Convert_texcoord,		0,					D3DPS_VERSION(1,3) },					// early version
@@ -1392,23 +1394,23 @@ const AsmInstructionData GPixelShaderInstructions[] =
 	{ D3DSIO_TEXM3x3TEX,	"texm3x3tex",	1,	1,	Convert_texm3x3tex,		D3DPS_VERSION(1,0), D3DPS_VERSION(1,3) },
 	{ D3DSIO_TEXKILL,		"texkill",		1,	0,	Convert_texkill,		D3DPS_VERSION(1,0),	D3DPS_VERSION(3,0) },
 	{ D3DSIO_TEX,			"texld",		1,	1,	Convert_tex,			D3DPS_VERSION(1,4),	D3DPS_VERSION(1,4) },	// version for ps.1.4
-	{ D3DSIO_TEX,			"texld",		1,	2,	Convert_tex,			D3DPS_VERSION(2,0),	-1 },					// late version
+	{ D3DSIO_TEX,			"texld",		1,	2,	Convert_tex,			D3DPS_VERSION(2,0),	UnboundedShaderVersion },					// late version
 	{ D3DSIO_TEXCOORD,		"texcrd",		1,	1,	Convert_texcoord,		D3DPS_VERSION(1,4),	D3DPS_VERSION(1,4) },	// version for ps.1.4
 	{ D3DSIO_TEXLDD,		"texldd",		1,	4,	Convert_texldd,			D3DPS_VERSION(3,0),	D3DPS_VERSION(3,0) },
 
 	// Flow control
-	{ D3DSIO_REP,			"rep",			0,	1,	Convert_rep,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_ENDREP,		"endrep",		0,	0,	Convert_end,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_IF,			"if",			0,	1,	Convert_if,				D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_ELSE,			"else",			0,	0,	Convert_else,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_ENDIF,			"endif",		0,	0,	Convert_end,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_ENDLOOP,		"endloop",		0,	0,	Convert_end,			D3DPS_VERSION(3,0),	-1 },
-	{ D3DSIO_LOOP,			"loop",			0,	2,	Convert_loop,			D3DPS_VERSION(3,0),	-1 },
-	{ D3DSIO_DSX,			"dsx",			1,	1,	Convert_map2gl,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_DSY,			"dsy",			1,	1,	Convert_map2gl,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_IFC,			"ifc",			0,	2,	Convert_ifc,			D3DPS_VERSION(2,1),	-1 },
-	{ D3DSIO_TEXLDL,		"texldl",		1,	2,	Convert_texldl,			D3DPS_VERSION(3,0),	-1 },
-	{ D3DSIO_BREAKC,		"breakc",		0,	2,	Convert_breakc,			D3DPS_VERSION(2,1),	-1 },
+	{ D3DSIO_REP,			"rep",			0,	1,	Convert_rep,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_ENDREP,		"endrep",		0,	0,	Convert_end,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_IF,			"if",			0,	1,	Convert_if,				D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_ELSE,			"else",			0,	0,	Convert_else,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_ENDIF,			"endif",		0,	0,	Convert_end,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_ENDLOOP,		"endloop",		0,	0,	Convert_end,			D3DPS_VERSION(3,0),	UnboundedShaderVersion },
+	{ D3DSIO_LOOP,			"loop",			0,	2,	Convert_loop,			D3DPS_VERSION(3,0),	UnboundedShaderVersion },
+	{ D3DSIO_DSX,			"dsx",			1,	1,	Convert_map2gl,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_DSY,			"dsy",			1,	1,	Convert_map2gl,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_IFC,			"ifc",			0,	2,	Convert_ifc,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
+	{ D3DSIO_TEXLDL,		"texldl",		1,	2,	Convert_texldl,			D3DPS_VERSION(3,0),	UnboundedShaderVersion },
+	{ D3DSIO_BREAKC,		"breakc",		0,	2,	Convert_breakc,			D3DPS_VERSION(2,1),	UnboundedShaderVersion },
 
 	{ 0,					"",				0,	0,	NULL,					0,					0 }	// end token
 };

@@ -10,7 +10,7 @@
 #include "EngineAnimClasses.h"
 #include "UnInterpolationHitProxy.h"
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 using namespace OC3Ent;
 using namespace Face;
 #endif
@@ -1409,7 +1409,7 @@ void UInterpTrackFaceFX::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const 
 
 		FFaceFXTrackKey& Key = FaceFXSeqs(i);
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if(CachedActorFXAsset)
 		{
 			// Get the FxActor

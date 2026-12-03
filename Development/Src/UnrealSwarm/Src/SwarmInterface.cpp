@@ -17,7 +17,13 @@
 
 // Define WIN32_LEAN_AND_MEAN to exclude rarely-used services from windows headers.
 #define WIN32_LEAN_AND_MEAN
+#if UE3_GENERIC_EDITOR
+#pragma pack(push, 8)
+#endif
 #include <windows.h>
+#if UE3_GENERIC_EDITOR
+#pragma pack(pop)
+#endif
 #include <assert.h>
 #include <vcclr.h>
 

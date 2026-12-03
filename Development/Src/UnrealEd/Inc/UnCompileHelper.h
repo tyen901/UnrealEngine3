@@ -595,7 +595,7 @@ public:
 				case CPT_Byte:				return FString::Printf(TEXT("%u"), Byte);
 				case CPT_Int:				return FString::Printf(TEXT("%i"), Int);
 				// Don't use GTrue/GFalse here because they can be localized
-				case CPT_Bool:				return FString::Printf(TEXT("%s"), Bool ? *(FName::GetEntry(NAME_TRUE)->GetNameString()) : *(FName::GetEntry(NAME_FALSE)->GetNameString()));
+				case CPT_Bool:				return FName(Bool ? NAME_TRUE : NAME_FALSE).GetNameString();
 				case CPT_Float:				return FString::Printf(TEXT("%f"), Float);
 				case CPT_Name:				return FString::Printf(TEXT("%s"), *(*(FName*)NameBytes).ToString());
 				case CPT_String:			return String;

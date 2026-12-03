@@ -1328,11 +1328,23 @@ public:
 	URB_BodySetup*							BodySetup;
 	FBoxSphereBounds						Bounds;
 
+#if UE3_GENERIC_EDITOR
+	struct FEditorCollisionMesh
+	{
+		FVector Scale;
+		struct UE3CollisionGeometry* Geometry;
+	};
+	TArray<FEditorCollisionMesh> EditorCollisionMeshes;
+
+	struct UE3CollisionGeometry* GetEditorRigidGeometry(struct UE3PhysicsScene* Scene, const FVector& Scale);
+	void RefreshEditorRigidGeometry();
+#else
 	/** Array of physics-engine shapes that can be used by multiple StaticMeshComponents. */
 	TArray<void*>							PhysMesh;
 
 	/** Scale of each PhysMesh entry. Arrays should be same size. */
 	TArray<FVector>							PhysMeshScale3D;
+#endif
 
 	// Artist-accessible options.
 

@@ -1,0 +1,3 @@
+Source: the MIT-licensed LZO1X decoder from [VideoLAN VLC](https://github.com/videolan/vlc/tree/8ef01e19e729b5f4fa567f42134e9d21af64eacb/modules/demux/mkv) at `8ef01e19e729b5f4fa567f42134e9d21af64eacb`, itself derived from [AxioDL/lzokay](https://github.com/AxioDL/lzokay/tree/db2df1fcbebc2ed06c10f727f72567d40f06a2be). The original license is in LICENSE.
+
+The decoder compares input/output counts and dictionary distances before forming pointers. The encoder is from the same pinned AxioDL revision. The local encoder uses a concrete dictionary, compares the available output count before writing, and encodes empty input as a terminating marker. Its three modes vary the match search budget while writing the same LZO1X block format. See LICENSE for both sources.

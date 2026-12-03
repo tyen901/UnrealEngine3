@@ -5,6 +5,10 @@
 
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4Constraints.h"
+#include "EngineSequenceClasses.h"
+#endif
 
 #if WITH_NOVODEX
 #include "UnNovodexSupport.h"
@@ -337,7 +341,13 @@ static NxActor* GetNxActorFromComponent(UPrimitiveComponent* PrimComp, FName Bon
 
 void ARB_ConstraintActor::SetDisableCollision(UBOOL NewDisableCollision)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(ConstraintInstance && ConstraintInstance->EditorJoint &&
+		!UE3JointSetCollision(ConstraintInstance->EditorJoint, !NewDisableCollision))
+	{
+		appErrorf(TEXT("Could not set constraint pair collision on %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxActor* FirstActor = GetNxActorFromActor(ConstraintActor1, ConstraintSetup->ConstraintBone1);
 	NxActor* SecondActor = GetNxActorFromActor(ConstraintActor2, ConstraintSetup->ConstraintBone2);
 	
@@ -588,11 +598,152 @@ template<typename JointDescType> void SetupBreakableJoint(JointDescType& JointDe
 #define SET_DRIVE_PARAM(VAR, CONDITION, BIT)   (VAR) = (CONDITION) ? ((VAR) | (BIT)) : ((VAR) & ~(BIT))
 
 
+#if UE3_GENERIC_EDITOR
+namespace
+{
+	UE3PhysicsPoint JointVector(const FVector& Vector)
+	{
+		const UE3PhysicsPoint Value = {Vector.X, Vector.Y, Vector.Z};
+		return Value;
+	}
+
+	UE3RigidPose JointPose(const FVector& Position, const FQuat& Rotation)
+	{
+		const UE3RigidPose Value = {JointVector(Position), Rotation.X, Rotation.Y, Rotation.Z, Rotation.W};
+		return Value;
+	}
+
+	UE3RigidPose JointFrame(const FVector& Position, const FVector& Axis, const FVector& Normal)
+	{
+		FQuat Orientation(FMatrix(Axis, Normal, Axis ^ Normal, FVector(0.f)));
+		Orientation.Normalize();
+		return JointPose(Position, Orientation);
+	}
+
+	UE3RigidBody* FindConstraintBody(UPrimitiveComponent* Component, FName Bone)
+	{
+		if(!Component)
+		{
+			return NULL;
+		}
+		if(USkeletalMeshComponent* Skeletal = Cast<USkeletalMeshComponent>(Component))
+		{
+			return Skeletal->GetEditorRigidBody(Bone);
+		}
+		URB_BodyInstance* Body = Component->BodyInstance;
+		return Body ? Body->EditorRigidBody : NULL;
+	}
+
+	UE3D6Motion JointMotion(UBOOL bLimited, FLOAT Extent, FLOAT LockThreshold)
+	{
+		return !bLimited ? UE3_D6_FREE : Extent < LockThreshold ? UE3_D6_LOCKED : UE3_D6_LIMITED;
+	}
+
+	UE3D6AngularLimits JointAngularLimits(const URB_ConstraintSetup& Setup, FLOAT Swing1Scale,
+		FLOAT Swing2Scale, FLOAT TwistScale)
+	{
+		const FLOAT RadiansPerDegree = (FLOAT)PI / 180.f;
+		const FLOAT Swing1 = Setup.Swing1LimitAngle * Swing1Scale;
+		const FLOAT Swing2 = Setup.Swing2LimitAngle * Swing2Scale;
+		const FLOAT Twist = Setup.TwistLimitAngle * TwistScale;
+		const UE3D6AngularLimits Limits = {
+			JointMotion(Setup.bTwistLimited, Twist, RB_MinAngleToLockDOF),
+			JointMotion(Setup.bSwingLimited, Swing2, RB_MinAngleToLockDOF),
+			JointMotion(Setup.bSwingLimited, Swing1, RB_MinAngleToLockDOF),
+			{Twist * RadiansPerDegree, Setup.TwistLimitStiffness, Setup.TwistLimitDamping, Setup.bTwistLimitSoft != 0},
+			{Swing2 * RadiansPerDegree, Setup.SwingLimitStiffness, Setup.SwingLimitDamping, Setup.bSwingLimitSoft != 0},
+			{Swing1 * RadiansPerDegree, Setup.SwingLimitStiffness, Setup.SwingLimitDamping, Setup.bSwingLimitSoft != 0}
+		};
+		return Limits;
+	}
+
+	void CommitConstraintDrives(URB_ConstraintInstance& Instance)
+	{
+		if(!Instance.EditorJoint || !UE3JointIsD6(Instance.EditorJoint))
+		{
+			return;
+		}
+		const UPhysicsAssetInstance* Asset = Instance.GetPhysicsAssetInstance();
+		const FLOAT LinearSpring = Instance.LinearDriveSpring * (Asset ? Asset->LinearSpringScale : 1.f);
+		const FLOAT LinearDamping = Instance.LinearDriveDamping * (Asset ? Asset->LinearDampingScale : 1.f);
+		const FLOAT LinearLimit = Instance.LinearDriveForceLimit * (Asset ? Asset->LinearForceLimitScale : 1.f);
+		const FLOAT AngularSpring = Instance.AngularDriveSpring * (Asset ? Asset->AngularSpringScale : 1.f);
+		const FLOAT AngularDamping = Instance.AngularDriveDamping * (Asset ? Asset->AngularDampingScale : 1.f);
+		const FLOAT AngularLimit = Instance.AngularDriveForceLimit * (Asset ? Asset->AngularForceLimitScale : 1.f);
+		UE3D6Drives Drives = {
+			{
+				{LinearSpring, LinearDamping, LinearLimit, Instance.bLinearXPositionDrive != 0, Instance.bLinearXVelocityDrive != 0},
+				{LinearSpring, LinearDamping, LinearLimit, Instance.bLinearYPositionDrive != 0, Instance.bLinearYVelocityDrive != 0},
+				{LinearSpring, LinearDamping, LinearLimit, Instance.bLinearZPositionDrive != 0, Instance.bLinearZVelocityDrive != 0}
+			},
+			{AngularSpring, AngularDamping, AngularLimit, Instance.bSwingPositionDrive != 0, Instance.bSwingVelocityDrive != 0},
+			{AngularSpring, AngularDamping, AngularLimit, Instance.bTwistPositionDrive != 0, Instance.bTwistVelocityDrive != 0},
+			{AngularSpring, AngularDamping, AngularLimit, Instance.bSwingPositionDrive && Instance.bTwistPositionDrive,
+				Instance.bSwingVelocityDrive && Instance.bTwistVelocityDrive},
+			JointPose(Instance.LinearPositionTarget * U2PScale, Instance.AngularPositionTarget),
+			JointVector(Instance.LinearVelocityTarget * U2PScale),
+			JointVector(Instance.AngularVelocityTarget * (2.f * (FLOAT)PI)),
+			Instance.bAngularSlerpDrive != 0
+		};
+		if(!UE3D6SetDrives(Instance.EditorJoint, Drives))
+		{
+			appErrorf(TEXT("Could not update D6 drives for %s."), *Instance.GetFullName());
+		}
+	}
+
+	URB_ConstraintSetup* FindSkeletalConstraintSetup(const URB_ConstraintInstance& Instance)
+	{
+		USkeletalMeshComponent* Component = Cast<USkeletalMeshComponent>(Instance.OwnerComponent);
+		if(!Component)
+		{
+			return NULL;
+		}
+		check(Component->PhysicsAssetInstance && Component->PhysicsAsset);
+		check(Component->PhysicsAssetInstance->Constraints.Num() == Component->PhysicsAsset->ConstraintSetup.Num());
+		check(Component->PhysicsAsset->ConstraintSetup.IsValidIndex(Instance.ConstraintIndex));
+		return Component->PhysicsAsset->ConstraintSetup(Instance.ConstraintIndex);
+	}
+
+	void __cdecl NotifyEditorConstraintBreak(void* User)
+	{
+		URB_ConstraintInstance* Instance = static_cast<URB_ConstraintInstance*>(User);
+		if(!Instance || !Instance->Owner)
+		{
+			return;
+		}
+		AActor* Owner = Instance->Owner;
+		for(INT Index = 0; Index < Owner->GeneratedEvents.Num(); ++Index)
+		{
+			USeqEvent_ConstraintBroken* Event = Cast<USeqEvent_ConstraintBroken>(Owner->GeneratedEvents(Index));
+			if(Event)
+			{
+				Event->CheckActivate(Owner, Owner);
+			}
+		}
+		ARB_ConstraintActor* ConstraintActor = Cast<ARB_ConstraintActor>(Owner);
+		URB_ConstraintSetup* Setup = ConstraintActor ? ConstraintActor->ConstraintSetup : FindSkeletalConstraintSetup(*Instance);
+		Owner->eventConstraintBrokenNotify(Owner, Setup, Instance);
+	}
+}
+
+void DispatchEditorConstraintBreaks(FRBPhysScene* Scene)
+{
+	UE3SceneDispatchJointBreaks(GetEditorPhysicsScene(Scene), NotifyEditorConstraintBreak);
+}
+#endif
+
 /** 
  *	Create physics engine constraint.
  */
 void URB_ConstraintInstance::InitConstraint(UPrimitiveComponent* PrimComp1, UPrimitiveComponent* PrimComp2, class URB_ConstraintSetup* Setup, FLOAT Scale, AActor* InOwner, UPrimitiveComponent* InPrimComp, UBOOL bMakeKinForBody1)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorJoint)
+	{
+		TermConstraint(NULL, FALSE);
+	}
+#endif
+
 	// if there's already a constraint, get rid of it first
 	if (ConstraintData != NULL)
 	{
@@ -602,7 +753,70 @@ void URB_ConstraintInstance::InitConstraint(UPrimitiveComponent* PrimComp1, UPri
 	Owner = InOwner;
 	OwnerComponent = InPrimComp;
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* First = FindConstraintBody(PrimComp1, Setup->ConstraintBone1);
+	UE3RigidBody* Second = FindConstraintBody(PrimComp2, Setup->ConstraintBone2);
+	if(!First && !Second)
+	{
+		return;
+	}
+	if(Setup->bIsPulley)
+	{
+		UE3PulleyDesc Desc = {};
+		Desc.Frame[0] = JointFrame(Setup->Pos1 * Scale, Setup->PriAxis1, Setup->SecAxis1);
+		Desc.Frame[1] = JointFrame(Setup->Pos2 * Scale, Setup->PriAxis2, Setup->SecAxis2);
+		Desc.Pivot[0] = JointVector(Setup->PulleyPivot1 * U2PScale);
+		Desc.Pivot[1] = JointVector(Setup->PulleyPivot2 * U2PScale);
+		Desc.Ratio = Setup->PulleyRatio;
+		Desc.MaintainMinDistance = Setup->bMaintainMinDistance != 0;
+		Desc.BreakForce = Setup->bLinearBreakable ? Setup->LinearBreakThreshold : FLT_MAX;
+		Desc.BreakTorque = Setup->bAngularBreakable ? Setup->AngularBreakThreshold : FLT_MAX;
+		Desc.MakeKinematicFirst = bMakeKinForBody1 != 0;
+#if !FINAL_RELEASE
+		Desc.Visualize = TRUE;
+#endif
+		Desc.User = this;
+		EditorJoint = UE3PulleyCreate(First, Second, Desc);
+		if(!EditorJoint)
+		{
+			debugf(NAME_Error, TEXT("Could not create pulley constraint %s."), *GetFullName());
+			return;
+		}
+		bTerminated = FALSE;
+		return;
+	}
+	const FLOAT LinearExtent = Max(Max(Setup->LinearXSetup.bLimited ? Setup->LinearXSetup.LimitSize : 0.f,
+		Setup->LinearYSetup.bLimited ? Setup->LinearYSetup.LimitSize : 0.f),
+		Setup->LinearZSetup.bLimited ? Setup->LinearZSetup.LimitSize : 0.f);
+	UE3D6Desc Desc = {};
+	Desc.Frame[0] = JointFrame(Setup->Pos1 * Scale, Setup->PriAxis1, Setup->SecAxis1);
+	Desc.Frame[1] = JointFrame(Setup->Pos2 * Scale, Setup->PriAxis2, Setup->SecAxis2);
+	Desc.Translation[0] = JointMotion(Setup->LinearXSetup.bLimited, Setup->LinearXSetup.LimitSize, RB_MinSizeToLockDOF);
+	Desc.Translation[1] = JointMotion(Setup->LinearYSetup.bLimited, Setup->LinearYSetup.LimitSize, RB_MinSizeToLockDOF);
+	Desc.Translation[2] = JointMotion(Setup->LinearZSetup.bLimited, Setup->LinearZSetup.LimitSize, RB_MinSizeToLockDOF);
+	const UE3D6Limit Linear = {LinearExtent * U2PScale, Setup->LinearLimitStiffness, Setup->LinearLimitDamping,
+		Setup->bLinearLimitSoft != 0};
+	Desc.LinearLimit = Linear;
+	Desc.Angular = JointAngularLimits(*Setup, 1.f, 1.f, 1.f);
+	Desc.Project = Setup->bEnableProjection != 0;
+	Desc.ProjectionDistance = 0.1f;
+	Desc.ProjectionAngle = 10.f * ((FLOAT)PI / 180.f);
+	Desc.BreakForce = Setup->bLinearBreakable ? Setup->LinearBreakThreshold : FLT_MAX;
+	Desc.BreakTorque = Setup->bAngularBreakable ? Setup->AngularBreakThreshold : FLT_MAX;
+	Desc.MakeKinematicFirst = bMakeKinForBody1 != 0;
+#if !FINAL_RELEASE
+	Desc.Visualize = TRUE;
+#endif
+	Desc.User = this;
+	EditorJoint = UE3D6Create(First, Second, Desc);
+	if(!EditorJoint)
+	{
+		debugf(NAME_Error, TEXT("Could not create D6 constraint %s."), *GetFullName());
+		return;
+	}
+	bTerminated = FALSE;
+	CommitConstraintDrives(*this);
+#elif WITH_NOVODEX
 	NxActor* FirstActor = GetNxActorFromComponent(PrimComp1, Setup->ConstraintBone1);
 	NxActor* SecondActor = GetNxActorFromComponent(PrimComp2, Setup->ConstraintBone2);
 
@@ -916,7 +1130,32 @@ void URB_ConstraintInstance::InitConstraint(UPrimitiveComponent* PrimComp1, UPri
  */
 UBOOL URB_ConstraintInstance::TermConstraint(FRBPhysScene* Scene, UBOOL bFireBrokenEvent)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(!EditorJoint)
+	{
+		return TRUE;
+	}
+	if(Scene && !UE3JointBelongsToScene(EditorJoint, GetEditorPhysicsScene(Scene)))
+	{
+		return FALSE;
+	}
+	if(!UE3JointDestroy(EditorJoint))
+	{
+		appErrorf(TEXT("Could not release physics constraint %s."), *GetFullName());
+		return FALSE;
+	}
+	EditorJoint = NULL;
+	bTerminated = TRUE;
+	if(bFireBrokenEvent && Owner && !Owner->bPendingDelete && !Owner->IsPendingKill())
+	{
+		URB_ConstraintSetup* Setup = FindSkeletalConstraintSetup(*this);
+		if(Setup)
+		{
+			Owner->eventConstraintBrokenNotify(Owner, Setup, this);
+		}
+	}
+	return TRUE;
+#elif WITH_NOVODEX
 	NxJoint* Joint = (NxJoint*)	ConstraintData;
 	if (!Joint)
 	{
@@ -1049,7 +1288,11 @@ UPhysicsAssetInstance* URB_ConstraintInstance::GetPhysicsAssetInstance()
 /** Get the position of this constraint in world space. */
 FVector URB_ConstraintInstance::GetConstraintLocation()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3PhysicsPoint Anchor;
+	return EditorJoint && UE3JointGetAnchor(EditorJoint, Anchor) ?
+		FVector(Anchor.X, Anchor.Y, Anchor.Z) * P2UScale : FVector(0,0,0);
+#elif WITH_NOVODEX
 	NxJoint* Joint = (NxJoint*)	ConstraintData;
 	if (!Joint)
 	{
@@ -1067,7 +1310,7 @@ FVector URB_ConstraintInstance::GetConstraintLocation()
 /** Function for turning linear position drive on and off. */
 void URB_ConstraintInstance::SetLinearPositionDrive(UBOOL bEnableXDrive, UBOOL bEnableYDrive, UBOOL bEnableZDrive)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1089,13 +1332,16 @@ void URB_ConstraintInstance::SetLinearPositionDrive(UBOOL bEnableXDrive, UBOOL b
 	bLinearXPositionDrive = bEnableXDrive;
 	bLinearYPositionDrive = bEnableYDrive;
 	bLinearZPositionDrive = bEnableZDrive;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 
 /** Function for turning linear velocity drive on and off. */
 void URB_ConstraintInstance::SetLinearVelocityDrive(UBOOL bEnableXDrive, UBOOL bEnableYDrive, UBOOL bEnableZDrive)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1117,13 +1363,16 @@ void URB_ConstraintInstance::SetLinearVelocityDrive(UBOOL bEnableXDrive, UBOOL b
 	bLinearXVelocityDrive = bEnableXDrive;
 	bLinearYVelocityDrive = bEnableYDrive;
 	bLinearZVelocityDrive = bEnableZDrive;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 
 /** Function for turning angular position drive on and off. */
 void URB_ConstraintInstance::SetAngularPositionDrive(UBOOL bEnableSwingDrive, UBOOL bEnableTwistDrive)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1147,12 +1396,15 @@ void URB_ConstraintInstance::SetAngularPositionDrive(UBOOL bEnableSwingDrive, UB
 
 	bSwingPositionDrive = bEnableSwingDrive;
 	bTwistPositionDrive = bEnableTwistDrive;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for turning angular velocity drive on and off. */
 void URB_ConstraintInstance::SetAngularVelocityDrive(UBOOL bEnableSwingDrive, UBOOL bEnableTwistDrive)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1175,12 +1427,15 @@ void URB_ConstraintInstance::SetAngularVelocityDrive(UBOOL bEnableSwingDrive, UB
 
 	bSwingVelocityDrive = bEnableSwingDrive;
 	bTwistVelocityDrive = bEnableTwistDrive;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for setting linear position target. */
 void URB_ConstraintInstance::SetLinearPositionTarget(FVector InPosTarget)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint)
 	{
@@ -1194,12 +1449,15 @@ void URB_ConstraintInstance::SetLinearPositionTarget(FVector InPosTarget)
 #endif
 
 	LinearPositionTarget = InPosTarget;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for setting linear velocity target. */
 void URB_ConstraintInstance::SetLinearVelocityTarget(FVector InVelTarget)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint)
 	{
@@ -1213,12 +1471,15 @@ void URB_ConstraintInstance::SetLinearVelocityTarget(FVector InVelTarget)
 #endif
 
 	LinearVelocityTarget = InVelTarget;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for setting angular motor parameters. */
 void URB_ConstraintInstance::SetLinearDriveParams(FLOAT InSpring, FLOAT InDamping, FLOAT InForceLimit)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1254,12 +1515,15 @@ void URB_ConstraintInstance::SetLinearDriveParams(FLOAT InSpring, FLOAT InDampin
 	LinearDriveSpring = InSpring;
 	LinearDriveDamping = InDamping;
 	LinearDriveForceLimit = InForceLimit;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for setting target angular position. */
 void URB_ConstraintInstance::SetAngularPositionTarget(const FQuat& InPosTarget)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint)
 	{
@@ -1273,6 +1537,9 @@ void URB_ConstraintInstance::SetAngularPositionTarget(const FQuat& InPosTarget)
 #endif
 
 	AngularPositionTarget = InPosTarget;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 
@@ -1285,7 +1552,7 @@ void URB_ConstraintInstance::SetAngularVelocityTarget(FVector InVelTarget)
 		return;
 	}
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint)
 	{
@@ -1299,12 +1566,15 @@ void URB_ConstraintInstance::SetAngularVelocityTarget(FVector InVelTarget)
 #endif
 
 	AngularVelocityTarget = InVelTarget;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 /** Function for setting angular motor parameters. */
 void URB_ConstraintInstance::SetAngularDriveParams(FLOAT InSpring, FLOAT InDamping, FLOAT InForceLimit)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_GENERIC_EDITOR
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if (Joint && Joint->getState() != NX_JS_BROKEN)
 	{
@@ -1340,6 +1610,9 @@ void URB_ConstraintInstance::SetAngularDriveParams(FLOAT InSpring, FLOAT InDampi
 	AngularDriveSpring = InSpring;
 	AngularDriveDamping = InDamping;
 	AngularDriveForceLimit = InForceLimit;
+#if UE3_GENERIC_EDITOR
+	CommitConstraintDrives(*this);
+#endif
 }
 
 
@@ -1352,7 +1625,16 @@ void URB_ConstraintInstance::SetAngularDOFLimitScale(FLOAT InSwing1LimitScale, F
 		return;
 	}
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorJoint && UE3JointIsD6(EditorJoint))
+	{
+		if(!UE3D6SetAngularLimits(EditorJoint, JointAngularLimits(*InSetup, InSwing1LimitScale, InSwing2LimitScale, InTwistLimitScale)))
+		{
+			appErrorf(TEXT("Could not update D6 angular limits on %s."), *GetFullName());
+		}
+		CommitConstraintDrives(*this);
+	}
+#elif WITH_NOVODEX
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if( Joint && Joint->getState() != NX_JS_BROKEN )
 	{
@@ -1388,7 +1670,12 @@ void URB_ConstraintInstance::SetAngularDOFLimitScale(FLOAT InSwing1LimitScale, F
 /** Allows you to dynamically change the size of the linear limit 'sphere'. */
 void URB_ConstraintInstance::SetLinearLimitSize(float NewLimitSize)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorJoint && UE3JointIsD6(EditorJoint) && !UE3D6SetDistanceLimit(EditorJoint, NewLimitSize * U2PScale))
+	{
+		appErrorf(TEXT("Could not update D6 distance limit on %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxJoint* Joint = (NxJoint*)ConstraintData;
 	if( Joint && Joint->getState() != NX_JS_BROKEN )
 	{
@@ -1407,7 +1694,18 @@ void URB_ConstraintInstance::SetLinearLimitSize(float NewLimitSize)
 /** If bMakeKinForBody1 was used, this function allows the kinematic body to be moved. */
 void URB_ConstraintInstance::MoveKinActorTransform(FMatrix& NewTM)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorJoint)
+	{
+		NewTM.RemoveScaling();
+		check(!NewTM.ContainsNaN());
+		if(NewTM.Determinant() > KINDA_SMALL_NUMBER &&
+			!UE3JointMoveProxy(EditorJoint, JointFrame(NewTM.GetOrigin() * U2PScale, NewTM.GetAxis(0), NewTM.GetAxis(1))))
+		{
+			appErrorf(TEXT("Could not update the constraint kinematic proxy on %s."), *GetFullName());
+		}
+	}
+#elif WITH_NOVODEX
 	if(DummyKinActor)
 	{
 		NxActor* nActor = (NxActor*)DummyKinActor;

@@ -92,7 +92,7 @@ void AActor::TermRBPhys(FRBPhysScene* Scene)
 	}
 }
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 /** 
  *	Update the Actor to match the rigid-body physics of its CollisionComponent (if there are any). 
  */
@@ -246,6 +246,9 @@ void AActor::SyncActorToRBPhysics()
 	}
 }
 
+#endif
+
+#if WITH_NOVODEX
 void AActor::SyncActorToClothPhysics()
 {
 	USkeletalMeshComponent* SkelComp = Cast<USkeletalMeshComponent>(CollisionComponent);
@@ -417,9 +420,11 @@ void AActor::physRigidBody(FLOAT DeltaTime)
 {
 	check(Physics == PHYS_RigidBody);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	SyncActorToRBPhysics();
+#endif
 
+#if WITH_NOVODEX
 	// If the synching caused it to be destroyed, do nothing else.
 	if(IsPendingKill())
 	{

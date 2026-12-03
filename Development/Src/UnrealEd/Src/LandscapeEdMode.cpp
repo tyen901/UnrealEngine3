@@ -882,7 +882,7 @@ class FLandscapeToolPaint : public FLandscapeToolPaintBase<ToolTarget>
 	TMap<QWORD, FLOAT> TotalInfluenceMap;	// amount of time and weight the brush has spent on each vertex.
 public:
 	FLandscapeToolPaint(class FEdModeLandscape* InEdMode)
-	:	FLandscapeToolPaintBase(InEdMode)
+	:	FLandscapeToolPaintBase<ToolTarget>(InEdMode)
 	{}
 
 	virtual const TCHAR* GetIconString() { return TEXT("Paint"); }
@@ -915,13 +915,13 @@ public:
 		UBOOL bUseWeightTargetValue = EdMode->UISettings.GetbUseWeightTargetValue() && ToolTarget::TargetType == LET_Weightmap;
 
 		// The data we'll be writing to
-		TArray<ToolTarget::CacheClass::DataType> Data;
+		TArray<typename ToolTarget::CacheClass::DataType> Data;
 		Cache->GetCachedData(X1,Y1,X2,Y2,Data);
 
 		// The source data we use for editing. 
 		// For heightmaps we use a cached snapshot, for weightmaps we use the live data.
-		TArray<ToolTarget::CacheClass::DataType>* SourceDataArrayPtr = &Data;
-		TArray<ToolTarget::CacheClass::DataType> OriginalData;
+		TArray<typename ToolTarget::CacheClass::DataType>* SourceDataArrayPtr = &Data;
+		TArray<typename ToolTarget::CacheClass::DataType> OriginalData;
 
 		if( ToolTarget::TargetType == LET_Heightmap )
 		{
@@ -943,10 +943,10 @@ public:
 				{
 					FLOAT VertexInfluence = TotalInfluenceMap.FindRef(ALandscape::MakeKey(X,Y));
 
-					ToolTarget::CacheClass::DataType& CurrentValue = DATA_AT(Data,X,Y);
-					ToolTarget::CacheClass::DataType& SourceValue = DATA_AT(OriginalData,X,Y);
+					typename ToolTarget::CacheClass::DataType& CurrentValue = DATA_AT(Data,X,Y);
+					typename ToolTarget::CacheClass::DataType& SourceValue = DATA_AT(OriginalData,X,Y);
 
-					SourceValue = Lerp<ToolTarget::CacheClass::DataType>( SourceValue, CurrentValue, Min<FLOAT>(VertexInfluence * 0.05f, 1.f) );
+					SourceValue = Lerp<typename ToolTarget::CacheClass::DataType>( SourceValue, CurrentValue, Min<FLOAT>(VertexInfluence * 0.05f, 1.f) );
 				}
 			}
 		}
@@ -956,7 +956,7 @@ public:
 
 		// Adjust strength based on brush size and drawscale, so strength 1 = one hemisphere
 		FLOAT AdjustedStrength = ToolTarget::StrengthMultiplier(LandscapeInfo, EdMode->UISettings.GetBrushRadius());
-		ToolTarget::CacheClass::DataType DestValue = ToolTarget::CacheClass::ClampValue(255.f * EdMode->UISettings.GetWeightTargetValue());
+		typename ToolTarget::CacheClass::DataType DestValue = ToolTarget::CacheClass::ClampValue(255.f * EdMode->UISettings.GetWeightTargetValue());
 
 		FPlane BrushPlane;
 		TArray<FVector> Normals;
@@ -1044,8 +1044,8 @@ public:
 			TotalInfluenceMap.Set( It.Key(), VertexInfluence + It.Value() );
 
 			FLOAT PaintAmount = It.Value() * EdMode->UISettings.GetToolStrength() * Pressure * AdjustedStrength;
-			ToolTarget::CacheClass::DataType& CurrentValue = DATA_AT(Data,X,Y);
-			const ToolTarget::CacheClass::DataType& SourceValue = DATA_AT(*SourceDataArrayPtr,X,Y);
+			typename ToolTarget::CacheClass::DataType& CurrentValue = DATA_AT(Data,X,Y);
+			const typename ToolTarget::CacheClass::DataType& SourceValue = DATA_AT(*SourceDataArrayPtr,X,Y);
 
 			if( bUseWeightTargetValue )
 			{
@@ -1100,7 +1100,7 @@ public:
 	virtual void EndTool()
 	{
 		TotalInfluenceMap.Empty();
-		FLandscapeToolPaintBase::EndTool();
+		FLandscapeToolPaintBase<ToolTarget>::EndTool();
 	}
 
 };
@@ -1211,7 +1211,7 @@ class FLandscapeToolSmooth : public FLandscapeToolPaintBase<ToolTarget>
 {
 public:
 	FLandscapeToolSmooth(class FEdModeLandscape* InEdMode)
-		:	FLandscapeToolPaintBase(InEdMode)
+		:	FLandscapeToolPaintBase<ToolTarget>(InEdMode)
 	{}
 
 	virtual const TCHAR* GetIconString() { return TEXT("Smooth"); }
@@ -1240,13 +1240,13 @@ public:
 
 		Cache->CacheData(X1,Y1,X2,Y2);
 
-		TArray<ToolTarget::CacheClass::DataType> Data;
+		TArray<typename ToolTarget::CacheClass::DataType> Data;
 		Cache->GetCachedData(X1,Y1,X2,Y2,Data);
 
 		// Apply the brush
 		if (EdMode->UISettings.GetbDetailSmooth())
 		{
-			LowPassFilter<ToolTarget::CacheClass::DataType>(X1, Y1, X2, Y2, BrushInfo, Data, EdMode->UISettings.GetDetailScale(), EdMode->UISettings.GetToolStrength() * Pressure);
+			LowPassFilter<typename ToolTarget::CacheClass::DataType>(X1, Y1, X2, Y2, BrushInfo, Data, EdMode->UISettings.GetDetailScale(), EdMode->UISettings.GetToolStrength() * Pressure);
 		}
 		else
 		{
@@ -1269,7 +1269,7 @@ public:
 					FilterValue /= 9;
 
 					INT HeightDataIndex = (X-X1) + (Y-Y1)*(1+X2-X1);
-					Data(HeightDataIndex) = Lerp( Data(HeightDataIndex), (ToolTarget::CacheClass::DataType)FilterValue, It.Value() * EdMode->UISettings.GetToolStrength() * Pressure );
+					Data(HeightDataIndex) = Lerp( Data(HeightDataIndex), (typename ToolTarget::CacheClass::DataType)FilterValue, It.Value() * EdMode->UISettings.GetToolStrength() * Pressure );
 				}	
 			}
 		}
@@ -1296,7 +1296,7 @@ class FLandscapeToolFlatten : public FLandscapeToolPaintBase<ToolTarget>
 
 public:
 	FLandscapeToolFlatten(class FEdModeLandscape* InEdMode)
-	:	FLandscapeToolPaintBase(InEdMode)
+	:	FLandscapeToolPaintBase<ToolTarget>(InEdMode)
 	,	bInitializedFlattenHeight(FALSE)
 	{}
 
@@ -1310,13 +1310,13 @@ public:
 		FlattenHeightX = appFloor(FlattenX);
 		FlattenY = InHitY;
 		FlattenHeightY = appFloor(FlattenY);
-		return FLandscapeToolPaintBase::BeginTool(ViewportClient, InTarget, InHitX, InHitY);
+		return FLandscapeToolPaintBase<ToolTarget>::BeginTool(ViewportClient, InTarget, InHitX, InHitY);
 	}
 
 	virtual void EndTool()
 	{
 		bInitializedFlattenHeight = FALSE;
-		FLandscapeToolPaintBase::EndTool();
+		FLandscapeToolPaintBase<ToolTarget>::EndTool();
 	}
 
 	virtual void ApplyTool(FEditorLevelViewportClient* ViewportClient)
@@ -1326,7 +1326,7 @@ public:
 		if( !bInitializedFlattenHeight || EdMode->UISettings.GetbPickValuePerApply())
 		{
 			Cache->CacheData(FlattenHeightX,FlattenHeightY,FlattenHeightX+1,FlattenHeightY+1);
-			//ToolTarget::CacheClass::DataType* FlattenHeightPtr = Cache->GetValueRef(FlattenHeightX,FlattenHeightY);
+			//typename ToolTarget::CacheClass::DataType* FlattenHeightPtr = Cache->GetValueRef(FlattenHeightX,FlattenHeightY);
 			//check(FlattenHeightPtr);
 			FLOAT HeightValue = Cache->GetValue(FlattenX, FlattenY);
 			FlattenHeight = HeightValue;
@@ -1361,7 +1361,7 @@ public:
 
 		Cache->CacheData(X1,Y1,X2,Y2);
 
-		TArray<ToolTarget::CacheClass::DataType> HeightData;
+		TArray<typename ToolTarget::CacheClass::DataType> HeightData;
 		Cache->GetCachedData(X1,Y1,X2,Y2,HeightData);
 
 		// For Add or Sub Flatten Mode
@@ -1408,7 +1408,7 @@ public:
 				}
 				else
 				{
-					ToolTarget::CacheClass::DataType DestValue = -( FlattenNormal.X * X + FlattenNormal.Y * Y + FlattenPlaneDist ) / FlattenNormal.Z;
+					typename ToolTarget::CacheClass::DataType DestValue = -( FlattenNormal.X * X + FlattenNormal.Y * Y + FlattenPlaneDist ) / FlattenNormal.Z;
 					//FLOAT PlaneDist = FlattenNormal | FVector(X, Y, HeightData(HeightDataIndex)) + FlattenPlaneDist;
 					FLOAT PlaneDist = HeightData(HeightDataIndex) - DestValue;
 					DestValue = HeightData(HeightDataIndex) - PlaneDist*It.Value()*EdMode->UISettings.GetToolStrength() * Pressure;
@@ -1961,7 +1961,7 @@ class FLandscapeToolNoise : public FLandscapeToolPaintBase<ToolTarget>
 {
 public:
 	FLandscapeToolNoise(class FEdModeLandscape* InEdMode)
-		:	FLandscapeToolPaintBase(InEdMode)
+		:	FLandscapeToolPaintBase<ToolTarget>(InEdMode)
 	{}
 
 	virtual const TCHAR* GetIconString() { return TEXT("Noise"); }
@@ -1989,7 +1989,7 @@ public:
 		Y2 += 1;
 
 		Cache->CacheData(X1,Y1,X2,Y2);
-		TArray<ToolTarget::CacheClass::DataType> Data;
+		TArray<typename ToolTarget::CacheClass::DataType> Data;
 		Cache->GetCachedData(X1,Y1,X2,Y2,Data);
 
 		FLOAT BrushSizeAdjust = 1.0f;
@@ -3392,7 +3392,7 @@ public:
 
 			TArray<WORD> HeightData;
 			TArray<BYTE> WeightDatas; // Weight*Layers...
-			TArray<ToolTarget::CacheClass::DataType> Data;
+			TArray<typename ToolTarget::CacheClass::DataType> Data;
 
 			TSet<FName> LayerNameSet;
 
@@ -3472,7 +3472,7 @@ public:
 									}
 									else
 									{
-										ToolTarget::CacheClass::DataType OriginalValue = Data(index);
+										typename ToolTarget::CacheClass::DataType OriginalValue = Data(index);
 										if ( EdMode->CurrentToolTarget.TargetType == LET_Heightmap )
 										{
 											GizmoData[LocalX + LocalY*2].Data = Gizmo->GetNormalizedHeight(OriginalValue);
@@ -3798,7 +3798,7 @@ public:
 
 			TArray<WORD> HeightData;
 			TArray<BYTE> WeightDatas; // Weight*Layers...
-			TArray<ToolTarget::CacheClass::DataType> Data;
+			TArray<typename ToolTarget::CacheClass::DataType> Data;
 
 			if (bApplyToAll)
 			{

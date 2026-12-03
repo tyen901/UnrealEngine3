@@ -1736,17 +1736,20 @@ namespace
 		inline void PreInit(INT InArraySize) { ArraySize = InArraySize; }
 	};
 
+	template<>
 	void TArrayStoreData<BYTE>::Store(INT LandscapeX, INT LandscapeY, BYTE Weight)
 	{
 		Data[ (LandscapeY-Y1) * Stride + (LandscapeX-X1) ] = Weight;
 	}
 
+	template<>
 	BYTE TArrayStoreData<BYTE>::Load(INT LandscapeX, INT LandscapeY)
 	{
 		return Data[ (LandscapeY-Y1) * Stride + (LandscapeX-X1) ];
 	}
 
 	// Data items should be initialized with ArraySize
+	template<>
 	void TArrayStoreData<TArray<BYTE>>::Store(INT LandscapeX, INT LandscapeY, BYTE Weight, INT LayerIdx)
 	{
 		TArray<BYTE>& Value = Data[ ((LandscapeY-Y1) * Stride + (LandscapeX-X1)) ];
@@ -1775,16 +1778,19 @@ namespace
 		inline void PreInit(INT InArraySize) { ArraySize = InArraySize; }
 	};
 
+	template<>
 	void TSparseStoreData<BYTE>::Store(INT LandscapeX, INT LandscapeY, BYTE Weight)
 	{
 		SparseData.Set(ALandscape::MakeKey(LandscapeX,LandscapeY), Weight);
 	}
 
+	template<>
 	BYTE TSparseStoreData<BYTE>::Load(INT LandscapeX, INT LandscapeY)
 	{
 		return SparseData.FindRef(ALandscape::MakeKey(LandscapeX,LandscapeY));
 	}
 
+	template<>
 	void TSparseStoreData<TArray<BYTE>>::Store(INT LandscapeX, INT LandscapeY, BYTE Weight, INT LayerIdx)
 	{
 		TArray<BYTE>* Value = SparseData.Find(ALandscape::MakeKey(LandscapeX,LandscapeY));

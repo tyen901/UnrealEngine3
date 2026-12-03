@@ -7,6 +7,10 @@
 #include "EnginePhysicsClasses.h"
 #include "EngineAnimClasses.h"
 
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#endif
+
 #if WITH_NOVODEX
 #include "UnNovodexSupport.h"
 #endif // WITH_NOVODEX
@@ -60,7 +64,7 @@ static void UpdateWorldBoneTM(INT BoneIndex, USkeletalMeshComponent* skelComp, F
  */
 void USkeletalMeshComponent::BlendPhysicsBones( TArray<BYTE>& RequiredBones, FLOAT PhysicsWeight )
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	check(PhysicsAssetInstance);
 
 	// Get drawscale from Owner (if there is one)
@@ -208,7 +212,7 @@ void USkeletalMeshComponent::BlendInPhysics()
 {
 	SCOPE_CYCLE_COUNTER(STAT_BlendInPhysics);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	// Can't do anything without a SkeletalMesh
 	if( !SkeletalMesh )
 	{
@@ -264,7 +268,69 @@ void USkeletalMeshComponent::UpdateRBBonesFromSpaceBases(const FMatrix& CurrentL
 		}
 	}
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+	const auto UpdateSpringTarget = [this, bTeleport](URB_BodyInstance& Instance, const FMatrix& BoneMatrix)
+	{
+		FMatrix Target = BoneMatrix;
+		if(Instance.bMakeSpringToBaseCollisionComponent && GetOwner() && GetOwner()->Base &&
+			GetOwner()->Base->CollisionComponent)
+		{
+			Target = Target * GetOwner()->Base->CollisionComponent->LocalToWorld.Inverse();
+		}
+		Instance.SetBoneSpringTarget(Target, bTeleport);
+	};
+#endif
+
+#if UE3_GENERIC_EDITOR
+	if(PhysicsAsset && PhysicsAssetInstance && SkeletalMesh)
+	{
+		check(PhysicsAsset->BodySetup.Num() == PhysicsAssetInstance->Bodies.Num());
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			if(!Instance || !Instance->EditorRigidBody)
+			{
+				continue;
+			}
+			UE3RigidBody* Body = Instance->EditorRigidBody;
+			const bool Kinematic = UE3RigidBodyIsKinematic(Body);
+			const bool Spring = !Kinematic && (Instance->bEnableBoneSpringLinear || Instance->bEnableBoneSpringAngular);
+			if(!UE3RigidBodyIsDynamic(Body) || (!Kinematic && !bMoveUnfixedBodies && !Spring))
+			{
+				continue;
+			}
+			const FName BoneName = PhysicsAsset->BodySetup(Index)->BoneName;
+			const INT BoneIndex = SkeletalMesh->MatchRefBone(BoneName);
+			if(!SpaceBases.IsValidIndex(BoneIndex))
+			{
+				ensure(BoneIndex < SpaceBases.Num());
+				continue;
+			}
+
+			FMatrix BoneMatrix = SpaceBases(BoneIndex).ToMatrix() * CurrentLocalToWorld;
+			BoneMatrix.RemoveScaling();
+			check(!BoneMatrix.ContainsNaN());
+			if((Kinematic || bMoveUnfixedBodies) && BoneMatrix.Determinant() > SMALL_NUMBER)
+			{
+				const FVector Position = BoneMatrix.GetOrigin() * U2PScale;
+				FQuat Rotation(BoneMatrix);
+				Rotation.Normalize();
+				const UE3RigidPose Pose = {{Position.X, Position.Y, Position.Z}, Rotation.X, Rotation.Y, Rotation.Z, Rotation.W};
+				const bool Updated = Kinematic && !bTeleport ?
+					UE3RigidBodyMoveKinematic(Body, Pose, SMALL_NUMBER) : UE3RigidBodyTeleport(Body, Pose, SMALL_NUMBER);
+				if(!Updated)
+				{
+					appErrorf(TEXT("Could not update rigid-body pose for bone %s."), *BoneName.ToString());
+					return;
+				}
+			}
+			if(Spring)
+			{
+				UpdateSpringTarget(*Instance, BoneMatrix);
+			}
+		}
+	}
+#elif WITH_NOVODEX
 	if(PhysicsAsset && PhysicsAssetInstance && SkeletalMesh)
 	{
 		check( PhysicsAsset->BodySetup.Num() == PhysicsAssetInstance->Bodies.Num() );
@@ -340,21 +406,7 @@ void USkeletalMeshComponent::UpdateRBBonesFromSpaceBases(const FMatrix& CurrentL
 					// If its not kinematic (ie its dynamics), and it has a bone spring on, update the spring target.
 					if(!nActor->readBodyFlag(NX_BF_KINEMATIC) && (BodyInst->bEnableBoneSpringAngular || BodyInst->bEnableBoneSpringLinear))
 					{
-						FMatrix TM = BoneMatrix;
-						// If bMakeSpringToBaseCollisionComponent is TRUE, transform needs to be relative to base component body.
-						if(BodyInst->bMakeSpringToBaseCollisionComponent)
-						{
-							if( GetOwner() &&
-								GetOwner()->Base &&
-								GetOwner()->Base->CollisionComponent )
-							{
-								FMatrix BaseL2W = GetOwner()->Base->CollisionComponent->LocalToWorld;
-								FMatrix InvBaseL2W = BaseL2W.Inverse();
-								TM = TM * InvBaseL2W;
-							}
-						}
-
-						BodyInst->SetBoneSpringTarget( TM, bTeleport );
+						UpdateSpringTarget(*BodyInst, BoneMatrix);
 					}
 				}
 			}
@@ -387,7 +439,7 @@ void USkeletalMeshComponent::UpdateRBJointMotors()
 	}
 #endif
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	if(PhysicsAsset && PhysicsAssetInstance && SkeletalMesh)
 	{
 		check( PhysicsAsset->ConstraintSetup.Num() == PhysicsAssetInstance->Constraints.Num() );

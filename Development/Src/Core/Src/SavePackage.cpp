@@ -391,7 +391,11 @@ private:
 	/** Comparison function used by Sort */
 	static INT Compare( const FName& A, const FName& B )
 	{
-		return A.Compare(B);
+		if (A.GetIndex() == B.GetIndex())
+			return (A.GetNumber() > B.GetNumber()) - (A.GetNumber() < B.GetNumber());
+		const FString BareA = FName(A.GetIndex(), UE3::Core::NAME_NO_NUMBER_INTERNAL).ToString();
+		const FString BareB = FName(B.GetIndex(), UE3::Core::NAME_NO_NUMBER_INTERNAL).ToString();
+		return appStricmp(*BareA, *BareB);
 	}
 
 public:
@@ -1925,7 +1929,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			UPackage* OtherLevel = FindObject<UPackage>(NULL, *Level.LevelName.ToString());
 			if (OtherLevel && OtherLevel->ContainsMap())
 			{
-				debugf(NAME_DevCrossLevel, TEXT("Clearing out ImportGuids for level %s, as it is loaded and can be reset"), *Level.LevelName.ToString());
+				debugf(NAME_Dev, TEXT("Clearing out ImportGuids for level %s, as it is loaded and can be reset"), *Level.LevelName.ToString());
 				InOuter->ImportGuids.Remove(OtherLevelIndex);
 			}
 		}
@@ -2087,12 +2091,11 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 		}
 	}
 
-	for( INT i=0; i<FName::GetMaxNames(); i++ )
+	auto& Names = UE3::Core::GetWindowsProcessNamePool();
+	for (INT Index = 0; Index < static_cast<INT>(Names.EntryCount()); ++Index)
 	{
-		if( FName::GetEntry(i) )
-		{
-			FName::GetEntry(i)->ClearFlags( RF_TagImp | RF_TagExp | RF_LoadForEdit | RF_LoadForClient | RF_LoadForServer );
-		}
+		if (Names.GetEntry(Index))
+			Names.ClearEntryFlags(Index, RF_TagImp | RF_TagExp | RF_LoadContextFlags);
 	}
 
 	DWORD ComparisonFlags = 0;
@@ -2304,7 +2307,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 				// now, add the guid to the appropriate level
 				InOuter->ImportGuids(LevelIndex).Guids.AddUniqueItem(*ObjectGuid);
-				debugf(NAME_DevCrossLevel, TEXT("Adding CrossLevelImport %s [%d]"), *ExternalObject->GetFullName(), *ObjectGuid->String());
+				debugf(NAME_Dev, TEXT("Adding CrossLevelImport %s [%d]"), *ExternalObject->GetFullName(), *ObjectGuid->String());
 			}
 		
 			TArray<UObject*> PrivateObjects;
@@ -2503,16 +2506,11 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 			// Build NameMap.
 			Linker->Summary.NameOffset = Linker->Tell();
-			for( INT i=0; i<FName::GetMaxNames(); i++ )
+			for (INT Index = 0; Index < static_cast<INT>(Names.EntryCount()); ++Index)
 			{
-				if( FName::GetEntry(i) )
-				{
-					FName Name( (EName)i );
-					if( Name.HasAnyFlags(RF_TagExp) )
-					{
-						Linker->NameMap.AddItem( Name );
-					}
-				}
+				const auto Entry = Names.GetEntry(Index);
+				if (Entry && (Entry->Flags & RF_TagExp))
+					Linker->NameMap.AddItem(FName(Index, UE3::Core::NAME_NO_NUMBER_INTERNAL));
 			}
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
@@ -2525,10 +2523,20 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 			// Save names.
 			Linker->Summary.NameCount = Linker->NameMap.Num();
-			for( INT i=0; i<Linker->NameMap.Num(); i++ )
+			const INT MissingNames = static_cast<INT>(Names.EntryCount()) - Linker->NameIndices.Num();
+			if (MissingNames > 0)
+				Linker->NameIndices.AddZeroed(MissingNames);
+			FArchive& Ar = *Linker;
+			for (INT LocalIndex = 0; LocalIndex < Linker->NameMap.Num(); ++LocalIndex)
 			{
-				*Linker << *FName::GetEntry( Linker->NameMap(i).GetIndex() );
-				Linker->NameIndices(Linker->NameMap(i).GetIndex()) = i;
+				const INT NameIndex = Linker->NameMap(LocalIndex).GetIndex();
+				const auto Entry = Names.GetEntry(NameIndex);
+				check(Entry.has_value());
+				const std::wstring Spelling(Entry->Text.begin(), Entry->Text.end());
+				FString Bare(Spelling.c_str());
+				QWORD Flags = Entry->Flags;
+				Ar << Bare << Flags;
+				Linker->NameIndices(NameIndex) = LocalIndex;
 			}
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
@@ -2654,7 +2662,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 				// map the guid to the object for the ExportGuids
 				InOuter->ExportGuids.Set(*ObjectGuid, CrossLevelExports(ExportIndex));
-				debugf(NAME_DevCrossLevel, TEXT("Adding CrossLevelExport %s [%d]"), *CrossLevelExports(ExportIndex)->GetFullName(), *ObjectGuid->String());
+				debugf(NAME_Dev, TEXT("Adding CrossLevelExport %s [%d]"), *CrossLevelExports(ExportIndex)->GetFullName(), *ObjectGuid->String());
 			}
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
@@ -2767,7 +2775,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 				for (INT GuidIndex = 0; GuidIndex < LevelGuids.Guids.Num(); GuidIndex++)
 				{
-					warnf(NAME_DevCrossLevel, TEXT("Saving ImportGuid: %s / %d: %s"), *LevelName, GuidIndex, *LevelGuids.Guids(GuidIndex).String());
+					warnf(NAME_Dev, TEXT("Saving ImportGuid: %s / %d: %s"), *LevelName, GuidIndex, *LevelGuids.Guids(GuidIndex).String());
 				}
 			}
 
@@ -2787,7 +2795,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 				check(ExportIndex > 0);
 				*Linker << ExportIndex;
-				warnf(NAME_DevCrossLevel, TEXT("Saving ExportGuid: %s -> %s"), *It.Key().String(), *Linker->GetExportFullName(ExportIndex - 1));
+				warnf(NAME_Dev, TEXT("Saving ExportGuid: %s -> %s"), *It.Key().String(), *Linker->GetExportFullName(ExportIndex - 1));
 
 				// keep a count of how many we write out
 				Linker->Summary.ExportGuidsCount++;
@@ -2836,9 +2844,9 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 					if( Export._Object->IsA(UStruct::StaticClass()) )
 					{
 						UStruct* Struct = (UStruct*)Export._Object;
-						if (Struct->SuperStruct != NULL)
+						if (Struct->GetSuperStruct() != NULL)
 						{
-							Export.SuperIndex = Linker->ObjectIndices(Struct->SuperStruct->GetIndex());
+							Export.SuperIndex = Linker->ObjectIndices(Struct->GetSuperStruct()->GetIndex());
 							check(Export.SuperIndex!=NULLSUPER_INDEX);
 						}
 						else

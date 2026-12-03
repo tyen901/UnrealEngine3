@@ -272,7 +272,7 @@ void FOpenGLDynamicRHI::EndDrawingViewport(FViewportRHIParamRef ViewportRHI,UBOO
  */
 UBOOL FOpenGLDynamicRHI::IsDrawingViewport()
 {
-	return DrawingViewport != NULL;
+	return IsValidRef(DrawingViewport);
 }
 
 void FOpenGLDynamicRHI::BeginScene()

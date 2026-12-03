@@ -27,15 +27,19 @@ class UWorld : public UObject, public FNetworkNotify
 	TArray<ULevel*>								Levels;
 	/** Persistent level containing the world info, default brush and actors spawned during gameplay among other things			*/
 	ULevel*										PersistentLevel;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Persistent level FaceFXAnimSet, if present																				*/
 	UFaceFXAnimSet*								PersistentFaceFXAnimSet;
+#endif
 	/** Pointer to the current level being edited. Level has to be in the Levels array and == PersistentLevel in the game.		*/
 	ULevel*										CurrentLevel;
 	/** Pointer to the current level in the queue to be made visible, NULL if none are pending.									*/
 	ULevel*										CurrentLevelPendingVisibility;
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Pointer to the current level grid volume being edited, or NULL when not in use. */
 	ALevelGridVolume*							CurrentLevelGridVolume;
+#endif
 
 	/** Saved editor viewport states - one for each view type. Indexed using ELevelViewportType above.							*/
 	FLevelViewportInfo							EditorViews[4];
@@ -52,9 +56,11 @@ public:
 
 	/** Fake NetDriver for capturing network traffic to record demos															*/
 	class UDemoRecDriver*						DemoRecDriver;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Holds client connections to client peers. Used for peer-peer voice traffic and host migration */
 	class UNetDriver*							PeerNetDriver;
-#if WITH_STEAMWORKS_SOCKETS
+#endif
+#if WITH_STEAMWORKS_SOCKETS && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** When the server is using steam sockets, this net driver redirects IP connections to the steam sockets URL */
 	class UNetDriver*							RedirectNetDriver;
 #endif
@@ -67,11 +73,15 @@ public:
 	/** octree for navigation primitives (NavigationPoints, ReachSpecs, etc)													*/
 	FNavigationOctree*							NavigationOctree;
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** octree for crowd attractors.																							*/
 	FCrowdAttractorOctreeType*					CrowdAttractorOctree;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Navigation mesh global data.																							*/
 	FNavMeshWorld*								NavMeshWorld;
+#endif
 
 	/** List of actors that were spawned during tick and need to be ticked														*/
 	TArray<AActor*>								NewlySpawned;
@@ -102,6 +112,10 @@ public:
 	/** Main physics scene, containing static world geometry. */
 	FRBPhysScene*								RBPhysScene;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL bUseTurtleLighting;
+#endif
+
 #if WITH_NOVODEX
 	/** Renderer object used by Novodex to draw debug information in the world.													*/
 	class FNxDebugRenderer*						DebugRenderer;
@@ -111,8 +125,10 @@ public:
 	TArray<URB_BodyInstance*>					BodyInstancePool;
 	/** Pool of URB_ConstraintInstance objects to use at runtime. */
 	TArray<URB_ConstraintInstance*>				ConstraintInstancePool;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Pool of UAnimTree objects to use at runtime. */
 	TArray<class UAnimTree*>					AnimTreePool;
+#endif
 
 	/** Time in seconds (game time so we respect time dilation) since the last time we purged references to pending kill objects */
 	FLOAT										TimeSinceLastPendingKillPurge;
@@ -120,24 +136,33 @@ public:
 	/** Whether a full purge has been triggered, so that the next GarbageCollect will do a full purge no matter what.			*/
 	UBOOL										FullPurgeTriggered;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Whether we should delay GC for one frame to finish some pending operation												*/
 	UBOOL										bShouldDelayGarbageCollect;
+#endif
 
 	/** Whether world object has been initialized via Init()																	*/
 	UBOOL										bIsWorldInitialized;
 	
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TArray<TArray<FString> > DynamicShadowStats;
+	UBOOL bDumpDynamicShadowStats;
+#endif
+
 	/** All static light component's attached to the world's scene. */
 	TSparseArray<ULightComponent*>				StaticLightList;
 	/** All dynamic light component's attached to the world's scene. */
 	TSparseArray<ULightComponent*>				DynamicLightList;
 	/** All light environment components that need to be notified when a static light changes. */
 	TSparseArray<ULightEnvironmentComponent*>	LightEnvironmentList;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** The dominant directional light affecting the world, if any. */
 	UDominantDirectionalLightComponent*			DominantDirectionalLight;
 	/** All the dominant spot lights affecting the world. */
 	TSparseArray<UDominantSpotLightComponent*>	DominantSpotLights;		
 	/** All the dominant point lights affecting the world. */
 	TSparseArray<UDominantPointLightComponent*>	DominantPointLights;	
+#endif
 
 	/** Override, forcing level load requests to be allowed. < 0 == not allowed, 0 == have code choose, > 1 == force allow.		 */
 	INT											AllowLevelLoadOverride;
@@ -151,25 +176,35 @@ public:
 	/** Array of any additional objects that need to be referenced by this world, to make sure they aren't GC'd */
 	TArray<UObject*>							ExtraReferencedObjects;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Is level streaming currently frozen?																					*/
 	UBOOL										bIsLevelStreamingFrozen;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Are crowds currently disabled.																							*/
 	UBOOL										bDisableCrowds;
+#endif
 
-#if USE_MASSIVE_LOD
+#if USE_MASSIVE_LOD && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** True if any massive LOD has been used in the world																		*/
 	UBOOL										bEditorHasMassiveLOD;
 #endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Toggles allowing decal components to be attached to the world/levels */
 	UBOOL bAllowDecalAttach;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** True we want to execute a call to UpdateCulledTriggerVolumes during Tick */
 	UBOOL										bDoDelayedUpdateCullDistanceVolumes;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Array of observers within this world */
 	TArray<FObserverInterface*>					Observers;
+#endif
 
 	/**
 	 * UWorld constructor called at game startup and when creating a new world in the Editor.
@@ -577,7 +612,9 @@ public:
 	/**
 	 *  Requests a one frame delay of Garbage Collection
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DelayGarbageCollection();
+#endif
 
 	/**
 	 * Called after the object has been serialized. Currently ensures that CurrentLevel gets initialized as
@@ -600,7 +637,9 @@ public:
 	 *
 	 * @param DeltaSeconds - The elapsed time between frames
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void TickHostMigration(FLOAT DeltaSeconds);
+#endif
 
 	/** Tick demo recording */
 	INT TickDemoRecord( FLOAT DeltaSeconds );
@@ -686,7 +725,11 @@ public:
 	 */
 	void RemoveActor( AActor* Actor, UBOOL bShouldModifyLevel );
 
-	AActor* SpawnActor( UClass* Class, FName InName=NAME_None, const FVector& Location=FVector(0,0,0), const FRotator& Rotation=FRotator(0,0,0), AActor* Template=NULL, UBOOL bNoCollisionFail=0, UBOOL bRemoteOwned=0, AActor* Owner=NULL, APawn* Instigator=NULL, UBOOL bNoFail=0, class ULevel* OverrideLevel = NULL );
+	AActor* SpawnActor( UClass* Class, FName InName=NAME_None, const FVector& Location=FVector(0,0,0), const FRotator& Rotation=FRotator(0,0,0), AActor* Template=NULL, UBOOL bNoCollisionFail=0, UBOOL bRemoteOwned=0, AActor* Owner=NULL, APawn* Instigator=NULL, UBOOL bNoFail=0
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, class ULevel* OverrideLevel = NULL
+#endif
+		);
 	ABrush*	SpawnBrush();
 	/** spawns a PlayerController and binds it to the passed in Player with the specified RemoteRole and options
 	 * @param Player - the Player to set on the PlayerController
@@ -704,11 +747,23 @@ public:
 	 */
 	void CleanUpBeforeLevelTransition();
 
-	UBOOL FindSpot( const FVector& Extent, FVector& Location, UBOOL bUseComplexCollision, AActor* TestActor = NULL );
-	UBOOL CheckSlice( FVector& Location, const FVector& Extent, INT& bKeepTrying, AActor* TestActor );
+	UBOOL FindSpot( const FVector& Extent, FVector& Location, UBOOL bUseComplexCollision
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, AActor* TestActor = NULL
+#endif
+		);
+	UBOOL CheckSlice( FVector& Location, const FVector& Extent, INT& bKeepTrying
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, AActor* TestActor
+#endif
+		);
 	UBOOL CheckEncroachment( AActor* Actor, FVector TestLocation, FRotator TestRotation, UBOOL bTouchNotify );
 	UBOOL SinglePointCheck( FCheckResult& Hit, const FVector& Location, const FVector& Extent, DWORD TraceFlags );
-    UBOOL EncroachingWorldGeometry( FCheckResult& Hit, const FVector& Location, const FVector& Extent, UBOOL bUseComplexCollision=FALSE, AActor* TestActor = NULL );
+    UBOOL EncroachingWorldGeometry( FCheckResult& Hit, const FVector& Location, const FVector& Extent, UBOOL bUseComplexCollision=FALSE
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, AActor* TestActor = NULL
+#endif
+		);
 	UBOOL SingleLineCheck( FCheckResult& Hit, AActor* SourceActor, const FVector& End, const FVector& Start, DWORD TraceFlags, const FVector& Extent=FVector(0,0,0), ULightComponent* SourceLight = NULL );
 	FCheckResult* MultiPointCheck( FMemStack& Mem, const FVector& Location, const FVector& Extent, DWORD TraceFlags );
 	FCheckResult* MultiLineCheck( FMemStack& Mem, const FVector& End, const FVector& Start, const FVector& Size, DWORD TraceFlags, AActor* SourceActor, ULightComponent* SourceLight = NULL );
@@ -848,10 +903,12 @@ public:
 	 */
 	static void VerifyNavList( const TCHAR* DebugTxt, ANavigationPoint* IgnoreNav = NULL );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * dump cover stats (memory stats)
 	 */
 	void DumpCoverStats();
+#endif
 
 	/**
 	 * Sets the number of frames to delay Streaming Volume updating, 
@@ -862,6 +919,7 @@ public:
 		StreamingVolumeUpdateDelay = InFrameDelay;
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 *	Sets the persistent FaceFXAnimSet to the given one...
 	 *
@@ -890,6 +948,7 @@ public:
 	 *	@param	InActor		The actor to mount it on...
 	 */
 	void MountPersistentFaceFXAnimSetOnActor(AActor* InActor);
+#endif
 };
 
 /** Global UWorld pointer */

@@ -1417,7 +1417,7 @@ FStaticMeshSceneProxy::FLODInfo::FLODInfo(const UStaticMeshComponent* InComponen
 		const FStaticMeshComponentLODInfo& ComponentLODInfo = Component->LODData(LODIndex);
 
 		// Determine if the LOD has static lighting.
-		bHasStaticLighting = ComponentLODInfo.LightMap != NULL || ComponentLODInfo.ShadowMaps.Num() || ComponentLODInfo.ShadowVertexBuffers.Num();
+		bHasStaticLighting = ComponentLODInfo.LightMap.GetReference() != NULL || ComponentLODInfo.ShadowMaps.Num() || ComponentLODInfo.ShadowVertexBuffers.Num();
 
 		// Initialize this LOD's overridden vertex colors, if it has any
 		if( ComponentLODInfo.OverrideVertexColors )
@@ -1574,7 +1574,7 @@ FStaticMeshSceneProxy::FDecalLightCache::FDecalLightCache(const FDecalInteractio
 
 	// If a custom vertex lightmap was specified with the decal, use it.
 	// Otherwise, use the mesh's lightmap texture.
-	if (DecalInteraction.RenderData->LightMap1D != NULL
+	if (DecalInteraction.RenderData->LightMap1D.GetReference() != NULL
 		&& DecalInteraction.RenderData->LightMap1D->GetLightMap1D() != NULL
 		// Only use the custom vertex lightmap if it contains samples!
 		&& DecalInteraction.RenderData->LightMap1D->GetLightMap1D()->NumSamples() > 0)

@@ -1,6 +1,8 @@
 
 #pragma warning( disable : 4786 )  
 
+#include <algorithm>
+#include <cstdio>
 #include <assert.h>
 #include <set>
 #include "NvTriStripObjects.h"
@@ -88,7 +90,7 @@ bool NvStripifier::AlreadyExists(NvFaceInfo* faceInfo, NvFaceInfoVec& faceInfos)
 // Builds the list of all face and edge infos
 //
 void NvStripifier::BuildStripifyInfo(NvFaceInfoVec &faceInfos, NvEdgeInfoVec &edgeInfos,
-									 const unsigned short maxIndex)
+									 const unsigned int maxIndex)
 {
 	// reserve space for the face infos, but do not resize them.
 	int numIndices = indices.size();
@@ -104,7 +106,7 @@ void NvStripifier::BuildStripifyInfo(NvFaceInfoVec &faceInfos, NvEdgeInfoVec &ed
 	int index        = 0;
 	bool bFaceUpdated[3];
 
-	for (i = 0; i < numTriangles; i++)
+	for (int i = 0; i < numTriangles; i++)
 	{	
 		bool bMightAlreadyExist = true;
 		bFaceUpdated[0] = false;
@@ -147,7 +149,7 @@ void NvStripifier::BuildStripifyInfo(NvFaceInfoVec &faceInfos, NvEdgeInfoVec &ed
 		{
 			if (edgeInfo01->m_face1 != NULL)
 			{
-				printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
+				std::printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
 			}
 			else
 			{
@@ -178,7 +180,7 @@ void NvStripifier::BuildStripifyInfo(NvFaceInfoVec &faceInfos, NvEdgeInfoVec &ed
 		{
 			if (edgeInfo12->m_face1 != NULL)
 			{
-				printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
+				std::printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
 			}
 			else
 			{
@@ -209,7 +211,7 @@ void NvStripifier::BuildStripifyInfo(NvFaceInfoVec &faceInfos, NvEdgeInfoVec &ed
 		{
 			if (edgeInfo20->m_face1 != NULL)
 			{
-				printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
+				std::printf("BuildStripifyInfo: > 2 triangles on an edge... uncertain consequences\n");
 			}
 			else
 			{
@@ -431,7 +433,7 @@ void NvStripifier::GetSharedVertices(NvFaceInfo *faceA, NvFaceInfo *faceB, int* 
 //
 // Returns vertex of the input face which is "next" in the input index list
 //
-inline int NvStripifier::GetNextIndex(const WordVec &indices, NvFaceInfo *face){
+inline int NvStripifier::GetNextIndex(const IndexVec &indices, NvFaceInfo *face){
 	
 	int numIndices = indices.size();
 	assert(numIndices >= 2);
@@ -445,22 +447,22 @@ inline int NvStripifier::GetNextIndex(const WordVec &indices, NvFaceInfo *face){
 	
 	if (fv0 != v0 && fv0 != v1){
 		if ((fv1 != v0 && fv1 != v1) || (fv2 != v0 && fv2 != v1)){
-			printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
-			printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
+			std::printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
+			std::printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
 		}
 		return fv0;
 	}
 	if (fv1 != v0 && fv1 != v1){
 		if ((fv0 != v0 && fv0 != v1) || (fv2 != v0 && fv2 != v1)){
-			printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
-			printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
+			std::printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
+			std::printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
 		}
 		return fv1;
 	}
 	if (fv2 != v0 && fv2 != v1){
 		if ((fv0 != v0 && fv0 != v1) || (fv1 != v0 && fv1 != v1)){
-			printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
-			printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
+			std::printf("GetNextIndex: Triangle doesn't have all of its vertices\n");
+			std::printf("GetNextIndex: Duplicate triangle probably got us derailed\n");
 		}
 		return fv2;
 	}
@@ -557,7 +559,7 @@ bool NvStripInfo::Unique(NvFaceInfoVec& faceVec, NvFaceInfo* face)
 void NvStripInfo::Build(NvEdgeInfoVec &edgeInfos, NvFaceInfoVec &faceInfos)
 {
 	// used in building the strips forward and backward
-	WordVec scratchIndices;
+	IndexVec scratchIndices;
 	
 	// build forward... start with the initial face
 	NvFaceInfoVec forwardFaces, backwardFaces;
@@ -719,7 +721,7 @@ void NvStripInfo::Combine(const NvFaceInfoVec &forward, const NvFaceInfoVec &bac
 	
 	// add forward faces
 	numFaces = forward.size();
-	for (i = 0; i < numFaces; i++)
+	for (int i = 0; i < numFaces; i++)
 		m_faces.push_back(forward[i]);
 }
 
@@ -1098,8 +1100,8 @@ void NvStripifier::CreateStrips(const NvStripInfoVec& allStrips, IntVec& stripIn
 // in_indices are the input indices of the mesh to stripify
 // in_cacheSize is the target cache size 
 //
-void NvStripifier::Stripify(const WordVec &in_indices, const int in_cacheSize, 
-							const int in_minStripLength, const unsigned short maxIndex, 
+void NvStripifier::Stripify(const IndexVec &in_indices, const int in_cacheSize, 
+							const int in_minStripLength, const unsigned int maxIndex, 
 							NvStripInfoVec &outStrips, NvFaceInfoVec& outFaceList)
 {
 	meshJump = 0.0f;
@@ -1109,7 +1111,7 @@ void NvStripifier::Stripify(const WordVec &in_indices, const int in_cacheSize,
 	int numSamples = 10;
 	
 	//the cache size, clamped to one
-	cacheSize = max(1, in_cacheSize - CACHE_INEFFICIENCY);
+	cacheSize = std::max(1, in_cacheSize - CACHE_INEFFICIENCY);
 	
 	minStripLength = in_minStripLength;  //this is the strip size threshold below which we dump the strip into a list
 	
@@ -1135,7 +1137,7 @@ void NvStripifier::Stripify(const WordVec &in_indices, const int in_cacheSize,
 		delete allStrips[i];
 	}
 	
-	for (i = 0; i < allEdgeInfos.size(); i++)
+	for (int i = 0; i < allEdgeInfos.size(); i++)
 	{
 		NvEdgeInfo *info = allEdgeInfos[i];
 		while (info != NULL)
@@ -1161,7 +1163,7 @@ bool NvStripifier::IsDegenerate(const NvFaceInfo* face)
 		return false;
 }
 
-bool NvStripifier::IsDegenerate(const unsigned short v0, const unsigned short v1, const unsigned short v2)
+bool NvStripifier::IsDegenerate(const unsigned int v0, const unsigned int v1, const unsigned int v2)
 {
 	if(v0 == v1)
 		return true;
@@ -1267,7 +1269,7 @@ void NvStripifier::SplitUpStripsAndOptimize(NvStripInfoVec &allStrips, NvStripIn
 				tempStrips.push_back(currentStrip);
 			}
 			
-			int leftOff = j * threshold + degenerateCount;
+			int leftOff = numTimes * threshold + degenerateCount;
 			
 			if(numLeftover != 0)
 			{
@@ -1333,7 +1335,7 @@ void NvStripifier::SplitUpStripsAndOptimize(NvStripInfoVec &allStrips, NvStripIn
 		int firstIndex = 0;
 		float minCost = 10000.0f;
 		
-		for(i = 0; i < tempStrips2.size(); i++)
+		for(unsigned int i = 0; i < tempStrips2.size(); i++)
 		{
 			int numNeighbors = 0;
 			
@@ -1656,7 +1658,7 @@ void NvStripifier::FindAllStrips(NvStripInfoVec &allStrips,
 		// far we get
 		//
 		int numExperiments = experimentIndex;
-		for (i = 0; i < numExperiments; i++){
+		for (int i = 0; i < numExperiments; i++){
 			
 			// get the strip set
 			
@@ -1684,7 +1686,7 @@ void NvStripifier::FindAllStrips(NvStripInfoVec &allStrips,
 		//
 		int bestIndex = 0;
 		double bestValue = 0;
-		for (i = 0; i < numExperiments; i++)
+		for (int i = 0; i < numExperiments; i++)
 		{
 			const float avgStripSizeWeight = 1.0f;
 			const float numTrisWeight      = 0.0f;
@@ -1708,7 +1710,7 @@ void NvStripifier::FindAllStrips(NvStripInfoVec &allStrips,
 		CommitStrips(allStrips, experiments[bestIndex]);
 		
 		// and destroy all of the others
-		for (i = 0; i < numExperiments; i++)
+		for (int i = 0; i < numExperiments; i++)
 		{
 			if (i != bestIndex)
 			{

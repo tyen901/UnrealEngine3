@@ -316,7 +316,8 @@ namespace UnrealEdCSharp.ContentBrowser
 													FlowDirection.LeftToRight,
 													typeface,
 													FontSize,
-													Brushes.Black);
+													Brushes.Black,
+													1.0); // The thumbnail bitmap is rendered at 96 DPI.
 
 			FT.MaxTextWidth = BitmapWidth;
 			FT.MaxTextHeight = BitmapHeight;

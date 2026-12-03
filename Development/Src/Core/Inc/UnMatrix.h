@@ -11,6 +11,10 @@
  */
 
 
+#if ASM_X86
+#include <xmmintrin.h>
+#endif
+
 // Constructors.
 
 FORCEINLINE FMatrix::FMatrix()
@@ -166,49 +170,13 @@ FORCEINLINE FVector4 FMatrix::TransformFVector4(const FVector4 &P) const
 	FVector4 Result;
 
 #if ASM_X86
-	#ifdef _MSC_VER
-	__asm
-	{
-		mov		eax,[P]
-		mov		ecx,[this]
-		
-		movups	xmm4,[ecx]			// M[0][0]
-		movups	xmm5,[ecx+16]		// M[1][0]
-		movups	xmm6,[ecx+32]		// M[2][0]
-		movups	xmm7,[ecx+48]		// M[3][0]
+	const __m128 X = _mm_mul_ps(_mm_set1_ps(P.X), _mm_loadu_ps(M[0]));
+	const __m128 Y = _mm_mul_ps(_mm_set1_ps(P.Y), _mm_loadu_ps(M[1]));
+	const __m128 Z = _mm_mul_ps(_mm_set1_ps(P.Z), _mm_loadu_ps(M[2]));
+	const __m128 W = _mm_mul_ps(_mm_set1_ps(P.W), _mm_loadu_ps(M[3]));
 
-		movss	xmm0,[eax]FVector.X
-		shufps	xmm0,xmm0,0
-		mulps	xmm0,xmm4
-
-		movss	xmm1,[eax]FVector.Y
-		shufps	xmm1,xmm1,0
-		mulps	xmm1,xmm5
-
-		movss	xmm2,[eax]FVector.Z
-		shufps	xmm2,xmm2,0
-		mulps	xmm2,xmm6
-
-		addps	xmm0,xmm1
-
-		movss	xmm3,[eax]FVector4.W
-		shufps	xmm3,xmm3,0
-		mulps	xmm3,xmm7
-		
-		// stall
-		lea		eax,[Result]
-
-		addps	xmm2,xmm3
-		
-		// stall
-
-		addps	xmm0,xmm2
-	
-		movups	[eax],xmm0
-	}
-	#else
-		#error Please implement for your compiler.
-	#endif
+	// Keep the x86 pairwise summation order.
+	_mm_storeu_ps(&Result.X, _mm_add_ps(_mm_add_ps(X, Y), _mm_add_ps(Z, W)));
 
 #else
 	Result.X = P.X * M[0][0] + P.Y * M[1][0] + P.Z * M[2][0] + P.W * M[3][0];

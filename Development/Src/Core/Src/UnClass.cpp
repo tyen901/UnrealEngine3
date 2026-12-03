@@ -19,11 +19,11 @@ void InitializePrivateStaticClass( class UClass* TClass_Super_StaticClass, class
 	/* No recursive ::StaticClass calls allowed. Setup extras. */
 	if (TClass_Super_StaticClass != TClass_PrivateStaticClass)
 	{
-		TClass_PrivateStaticClass->SuperStruct = TClass_Super_StaticClass;
+		TClass_PrivateStaticClass->SetSuperStruct(TClass_Super_StaticClass);
 	}
 	else
 	{
-		TClass_PrivateStaticClass->SuperStruct = NULL;
+		TClass_PrivateStaticClass->SetSuperStruct(NULL);
 	}
 	TClass_PrivateStaticClass->ClassWithin = TClass_WithinClass_StaticClass;
 	TClass_PrivateStaticClass->SetClass(UClass::StaticClass());
@@ -41,10 +41,16 @@ void InitializePrivateStaticClass( class UClass* TClass_Super_StaticClass, class
 
 UField::UField( ENativeConstructor, UClass* InClass, const TCHAR* InName, const TCHAR* InPackageName, EObjectFlags InFlags)
 : UObject				( EC_NativeConstructor, InClass, InName, InPackageName, InFlags )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+, SuperField			( NULL )
+#endif
 , Next					( NULL )
 {}
 UField::UField( EStaticConstructor, const TCHAR* InName, const TCHAR* InPackageName, EObjectFlags InFlags )
 : UObject				( EC_StaticConstructor, InName, InPackageName, InFlags )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+, SuperField			( NULL )
+#endif
 , Next					( NULL )
 {}
 /**
@@ -55,6 +61,9 @@ UField::UField( EStaticConstructor, const TCHAR* InName, const TCHAR* InPackageN
 void UField::StaticConstructor()
 {
 	UClass* TheClass = GetClass();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UField, SuperField ) );
+#endif
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UField, Next ) );
 }
 UClass* UField::GetOwnerClass() const
@@ -81,6 +90,9 @@ void UField::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Ar << SuperField;
+#else
 	//@compatibility:
 	if (Ar.Ver() < VER_MOVED_SUPERFIELD_TO_USTRUCT)
 	{
@@ -89,9 +101,10 @@ void UField::Serialize( FArchive& Ar )
 		UStruct* Struct = Cast<UStruct>(this);
 		if (Struct != NULL)
 		{
-			Struct->SuperStruct = Cast<UStruct>(SuperField);
+			Struct->SetSuperStruct(Cast<UStruct>(SuperField));
 		}
 	}
+#endif
 
 	Ar << Next;
 }
@@ -135,7 +148,9 @@ UStruct::UStruct( ENativeConstructor, INT InSize, const TCHAR* InName, const TCH
 ,	ScriptText		( NULL )
 ,	CppText			( NULL )
 #endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	SuperStruct		( InSuperStruct )
+#endif
 ,	Children		( NULL )
 ,	PropertiesSize	( InSize )
 ,	Script			()
@@ -147,7 +162,11 @@ UStruct::UStruct( ENativeConstructor, INT InSize, const TCHAR* InName, const TCH
 ,	RefLink			( NULL )
 ,	PropertyLink	( NULL )
 ,	ConstructorLink	( NULL )
-{}
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	SetSuperStruct(InSuperStruct);
+#endif
+}
 UStruct::UStruct( EStaticConstructor, INT InSize, const TCHAR* InName, const TCHAR* InPackageName, EObjectFlags InFlags )
 :	UField			( EC_StaticConstructor, InName, InPackageName, InFlags )
 #if !CONSOLE
@@ -167,11 +186,12 @@ UStruct::UStruct( EStaticConstructor, INT InSize, const TCHAR* InName, const TCH
 ,	ConstructorLink	( NULL )
 {}
 UStruct::UStruct( UStruct* InSuperStruct )
-:	SuperStruct( InSuperStruct )
-,	PropertiesSize( InSuperStruct ? InSuperStruct->GetPropertiesSize() : 0 )
+:	PropertiesSize( InSuperStruct ? InSuperStruct->GetPropertiesSize() : 0 )
 ,	MinAlignment( Max(InSuperStruct ? InSuperStruct->GetMinAlignment() : 1,1) )
 ,	RefLink( NULL )
-{}
+{
+	SetSuperStruct(InSuperStruct);
+}
 
 /**
  * Static constructor called once per class during static initialization via IMPLEMENT_CLASS
@@ -182,15 +202,23 @@ void UStruct::StaticConstructor()
 {
 	UClass* TheClass = GetClass();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, SuperStruct ) );
+#endif
 #if !CONSOLE
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, ScriptText ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, CppText ) );
 #endif
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, Children ) );
 
-	// Note: None of the *Link members need to be emitted, as they only contain properties
-	// that are in the Children chain or SuperStruct->Children chains.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, RefLink ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, PropertyLink ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, ConfigLink ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, ConstructorLink ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, ComponentLink ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UStruct, TransientLink ) );
+#endif
 
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UStruct, ScriptObjectReferences ) );
 }
@@ -198,9 +226,9 @@ void UStruct::StaticConstructor()
 void UStruct::Register()
 {
 	Super::Register();
-	if (SuperStruct != NULL)
+	if (GetSuperStruct() != NULL)
 	{
-		SuperStruct->ConditionalRegister();
+		GetSuperStruct()->ConditionalRegister();
 	}
 }
 
@@ -284,8 +312,8 @@ LinkStart:
 
 		if( GetFName() == NAME_Matrix
 		||	GetFName() == NAME_Plane
-		||	GetFName() == NAME_SHVector
-		||	GetFName() == NAME_Vector4 
+		||	GetFName() == FName(TEXT("SHVector"))
+		||	GetFName() == FName(TEXT("Vector4"))
 		||	GetFName() == NAME_Quat)
 		{
 // @todo wiiu: This is horrible. Is there no way for GHS to align a type without getting this??
@@ -482,11 +510,24 @@ LinkStart:
 	// Note: Could optimize further by adding UProperty::NeedsDynamicRefCleanup, excluding things like arrays of ints.
 	UProperty** PropertyLinkPtr		= &PropertyLink;
 	UProperty** ConstructorLinkPtr	= &ConstructorLink;
-	UProperty** RefLinkPtr			= (UProperty**)&RefLink;
+	UProperty** RefLinkPtr			= &RefLink;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UProperty** ConfigLinkPtr = &ConfigLink;
+	UProperty** ComponentLinkPtr = &ComponentLink;
+	UProperty** TransientLinkPtr = &TransientLink;
+#endif
 
 	for( TFieldIterator<UProperty> It(this); It; ++It)
 	{
 		UProperty* Property = *It;
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (Property->HasAnyPropertyFlags(CPF_Component) || Cast<UComponentProperty>(Property))
+		{
+			*ComponentLinkPtr = Property;
+			ComponentLinkPtr = &Property->ComponentLinkNext;
+		}
+#endif
 
 		if( Property->ContainsObjectReference() )
 		{
@@ -500,12 +541,31 @@ LinkStart:
 			ConstructorLinkPtr  = &(*ConstructorLinkPtr)->ConstructorLinkNext;
 		}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (Property->HasAnyPropertyFlags(CPF_Config))
+		{
+			*ConfigLinkPtr = Property;
+			ConfigLinkPtr = &Property->ConfigLinkNext;
+		}
+#endif
+
 		if( Property->HasAnyPropertyFlags(CPF_Net) && !GIsEditor )
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Property->RepOwner = Property;
+#endif
 			FArchive TempAr;
 			INT iCode = Property->RepOffset;
 			Property->GetOwnerClass()->SerializeExpr( iCode, TempAr );
 		}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (Property->HasAnyPropertyFlags(CPF_Transient | CPF_DuplicateTransient))
+		{
+			*TransientLinkPtr = Property;
+			TransientLinkPtr = &Property->TransientLinkNext;
+		}
+#endif
 
 		*PropertyLinkPtr = Property;
 		PropertyLinkPtr  = &(*PropertyLinkPtr)->PropertyLinkNext;
@@ -514,6 +574,11 @@ LinkStart:
 	*PropertyLinkPtr    = NULL;
 	*ConstructorLinkPtr = NULL;
 	*RefLinkPtr			= NULL;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	*ConfigLinkPtr = NULL;
+	*ComponentLinkPtr = NULL;
+	*TransientLinkPtr = NULL;
+#endif
 }
 
 /**
@@ -1027,11 +1092,13 @@ void UStruct::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Serialize stuff.
 	if (Ar.Ver() >= VER_MOVED_SUPERFIELD_TO_USTRUCT)
 	{
 		Ar << SuperStruct;
 	}
+#endif
 #if !CONSOLE
 	// if reading data that's cooked for console, skip this data
 	UBOOL const bIsCookedForConsole = IsPackageCookedForConsole(Ar);
@@ -1360,6 +1427,12 @@ void UStruct::InstanceComponentTemplates( BYTE* Data, BYTE* DefaultData, INT Def
 	checkSlow(Data);
 	checkSlow(Owner);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (UProperty* Property = ComponentLink; Property != NULL; Property = Property->ComponentLinkNext)
+	{
+		Property->InstanceComponents( Data + Property->Offset, (DefaultData && (Property->Offset < DefaultsCount)) ? DefaultData + Property->Offset : NULL, Owner, InstanceGraph );
+	}
+#else
 	for ( UProperty* Property = RefLink; Property != NULL; Property = Property->NextRef )
 	{
 		if (Property->HasAnyPropertyFlags(CPF_Component))
@@ -1367,6 +1440,7 @@ void UStruct::InstanceComponentTemplates( BYTE* Data, BYTE* DefaultData, INT Def
 			Property->InstanceComponents( Data + Property->Offset, (DefaultData && (Property->Offset < DefaultsCount)) ? DefaultData + Property->Offset : NULL, Owner, InstanceGraph );
 		}
 	}
+#endif
 }
 
 /**
@@ -1561,23 +1635,23 @@ void UState::Serialize( FArchive& Ar )
 
 	Ar.ThisContainsCode();
 
-	// @script patcher
-	// if serialization set the label table offset, we want to ignore what we read below
-	WORD const TmpLabelTableOffset = LabelTableOffset;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	// The later script patch path can supply a new label table before this field is read.
+	const WORD TmpLabelTableOffset = LabelTableOffset;
+#endif
 
-	// Class/State-specific union info.
 	Ar << ProbeMask;
-	Ar << LabelTableOffset << StateFlags;
-	// serialize the function map
-	//@todo ronp - why is this even serialized anyway?
-	Ar << FuncMap;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Ar << IgnoreMask;
+#endif
+	Ar << LabelTableOffset << StateFlags << FuncMap;
 
-	// @script patcher
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (TmpLabelTableOffset > 0)
 	{
-		// ignore the serialized data by reverting to saved offset
 		LabelTableOffset = TmpLabelTableOffset;
 	}
+#endif
 
 	//@script patcher
 	if ( bRebuildFunctionMap )
@@ -1622,10 +1696,17 @@ void UClass::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 	{
 		AddReferencedObject( ObjectArray, It.Value() );
 	}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (FImplementedInterfaceMap::TIterator It(Interfaces); It; ++It)
+	{
+		AddReferencedObject(ObjectArray, It.Key());
+	}
+#else
 	for (TArray<FImplementedInterface>::TIterator It(Interfaces); It; ++It)
 	{
 		AddReferencedObject(ObjectArray, It->Class);
 	}
+#endif
 }
 
 UObject* UClass::GetDefaultObject( UBOOL bForce /* = FALSE */ )
@@ -1669,7 +1750,11 @@ UObject* UClass::GetDefaultObject( UBOOL bForce /* = FALSE */ )
 					if ( ClassStaticConstructor != NULL &&
 						(!GetSuperClass() || GetSuperClass()->ClassStaticConstructor!=ClassStaticConstructor) )
 					{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						ClassStaticConstructor(ClassDefaultObject);
+#else
 						(ClassDefaultObject->*ClassStaticConstructor)();
+#endif
 					}
 
 					ConditionalLink();
@@ -1692,11 +1777,13 @@ void UClass::Register()
 	ClassConfigName = InClassConfigName;
 
 	// Propagate inherited flags.
-	if (SuperStruct != NULL)
+	if (GetSuperStruct() != NULL)
 	{
 		UClass* SuperClass = GetSuperClass();
 		ClassFlags |= (SuperClass->ClassFlags & CLASS_Inherit);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		ClassCastFlags |= SuperClass->ClassCastFlags;
+#endif
 	}
 
 	// Ensure that native classes receive a default object as soon as they are registered, so that
@@ -1758,13 +1845,15 @@ void UClass::ConditionalLink()
 			{
 				// we must have a class default object by this point.
 				checkSlow(ClassDefaultObject!=NULL);
-				if (SuperStruct != NULL && HasAnyClassFlags(CLASS_Intrinsic))
+				if (GetSuperStruct() != NULL && HasAnyClassFlags(CLASS_Intrinsic))
 				{
 					// re-propagate the class flags from the parent class, so that any class flags that were loaded from disk will be
 					// correctly inherited
 					UClass* SuperClass = GetSuperClass();
 					ClassFlags |= (SuperClass->ClassFlags & CLASS_Inherit);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					ClassCastFlags |= SuperClass->ClassCastFlags;
+#endif
 				}
 
 				// now link the class, which sets up PropertyLink, ConfigLink, ConstructorLink, etc.
@@ -1774,11 +1863,19 @@ void UClass::ConditionalLink()
 				// we may have inherited some properties which require construction (arrays, strings, etc.),
 				// so now we should reinitialize the class default object against its archetype.
 				ClassDefaultObject->InitClassDefaultObject(this);
-				if ( ClassStaticInitializer != NULL )
+	#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if (ClassStaticInitializer != NULL && (!ParentClass || ParentClass->ClassStaticInitializer != ClassStaticInitializer))
+#else
+			if ( ClassStaticInitializer != NULL )
+#endif
 				{
 					// now that we've linked the class and constructed our own versions of any ctor props,
 					// we're ready to allow the intrinsic classes to initialize their values from C++
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					ClassStaticInitializer(ClassDefaultObject);
+#else
 					(ClassDefaultObject->*ClassStaticInitializer)();
+#endif
 				}
 
 				// ok, everything is now hooked up - all UProperties of this class are linked in (including inherited properties)
@@ -1811,7 +1908,9 @@ void UClass::Bind()
 		ClassConstructor = GetSuperClass()->ClassConstructor;
 
 		// propagate casting flags.
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		ClassCastFlags |= GetSuperClass()->ClassCastFlags;
+#endif
 	}
 #if WITH_LIBFFI
 	if( DLLBindName != NAME_None )
@@ -1920,11 +2019,15 @@ UBOOL UClass::ChangeParentClass( UClass* NewParentClass )
 	// First, remove the class flags that were inherited from the old parent class
 	DWORD InheritedClassFlags = (CurrentParent->ClassFlags&CLASS_Inherit);
 	ClassFlags &= ~InheritedClassFlags;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ClassCastFlags &= ~StaticClassCastFlags;
+#endif
 
 	// then propagate the new parent's inheritable class flags
 	ClassFlags |= (NewParentClass->ClassFlags&CLASS_ScriptInherit)|StaticClassFlags;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ClassCastFlags |= NewParentClass->ClassCastFlags;
+#endif
 
 	// if this class already has a class default object, we'll need to detach it
 	if ( ClassDefaultObject != NULL )
@@ -1954,14 +2057,16 @@ UBOOL UClass::ChangeParentClass( UClass* NewParentClass )
 #if !CONSOLE && !DEDICATED_SERVER
 	HideCategories = NewParentClass->HideCategories;
 	AutoExpandCategories = NewParentClass->AutoExpandCategories;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	AutoCollapseCategories = NewParentClass->AutoCollapseCategories;
 	DontSortCategories = NewParentClass->DontSortCategories;
 	bForceScriptOrder = NewParentClass->bForceScriptOrder;
 #endif
+#endif
 
 	// we're now considered misaligned
 	SetFlags(RF_MisalignedObject);
-	SuperStruct = NewParentClass;
+	SetSuperStruct(NewParentClass);
 
 	// finally, tell all our children to re-initialize themselves so that the new
 	// data is propagated correctly
@@ -2124,7 +2229,7 @@ void UClass::Link( FArchive& Ar, UBOOL Props )
 	if( !GIsEditor )
 	{
 		NetFields.Empty();
-		ClassReps = (SuperStruct != NULL) ? GetSuperClass()->ClassReps : TArray<FRepRecord>();
+		ClassReps = (GetSuperStruct() != NULL) ? GetSuperClass()->ClassReps : TArray<FRepRecord>();
 		for( TFieldIterator<UField> It(this,FALSE); It; ++It )
 		{
 			UProperty* P;
@@ -2155,13 +2260,15 @@ void UClass::Link( FArchive& Ar, UBOOL Props )
 	// Emit tokens for all properties that are unique to this class.
 	if( Props )
 	{
+		FGCReferenceTokenStream& ClassTokens = GetClassReferenceTokenStream();
 		// Iterate over properties defined in this class
 		for( TFieldIterator<UProperty> It(this,FALSE); It; ++It)
 		{
 			UProperty* Property = *It;
-			Property->EmitReferenceInfo( &ReferenceTokenStream, 0 );
+			Property->EmitReferenceInfo( &ClassTokens, 0 );
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// If this class has state local variables, update their offsets into a
 		// shared memory buffer and emit tokens.
 		//
@@ -2197,10 +2304,10 @@ void UClass::Link( FArchive& Ar, UBOOL Props )
 						if (SkipIndexIndex == DWORD(INDEX_NONE))
 						{
 							FGCReferenceInfo ReferenceInfo(GCRT_StateLocals, 0);
-							ReferenceTokenStream.EmitReferenceInfo(ReferenceInfo);
-							SkipIndexIndex = ReferenceTokenStream.EmitSkipIndexPlaceholder();
+							ClassTokens.EmitReferenceInfo(ReferenceInfo);
+							SkipIndexIndex = ClassTokens.EmitSkipIndexPlaceholder();
 						}
-						Property->EmitReferenceInfo(&ReferenceTokenStream, 0);
+						Property->EmitReferenceInfo(&ClassTokens, 0);
 					}
 				}
 
@@ -2210,9 +2317,10 @@ void UClass::Link( FArchive& Ar, UBOOL Props )
 
 		if (SkipIndexIndex != DWORD(INDEX_NONE))
 		{
-			const DWORD SkipIndex = ReferenceTokenStream.EmitReturn();
-			ReferenceTokenStream.UpdateSkipIndexPlaceholder(SkipIndexIndex, SkipIndex);
+			const DWORD SkipIndex = ClassTokens.EmitReturn();
+			ClassTokens.UpdateSkipIndexPlaceholder(SkipIndexIndex, SkipIndex);
 		}
+#endif
  	}
 
 	bNeedsPropertiesLinked = PropertyLink == NULL && (GUglyHackFlags&HACK_ClassLoadingDisabled) == 0;
@@ -2224,6 +2332,10 @@ void UClass::Serialize( FArchive& Ar )
 
 	// Variables.
 	Ar << ClassFlags;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Ar << ClassPlatformFlags << ClassWithin << ClassConfigName;
+	Ar << HideCategories << ComponentNameToDefaultObjectMap << Interfaces << AutoExpandCategories;
+#else
 	Ar << ClassWithin << ClassConfigName;
 	Ar << ComponentNameToDefaultObjectMap;
 	Ar << Interfaces;
@@ -2299,6 +2411,7 @@ void UClass::Serialize( FArchive& Ar )
 		Ar << Dummy;
 #endif
 	}
+#endif
 
 	// Defaults.
 
@@ -2367,7 +2480,11 @@ void UClass::SerializeDefaultObject(UObject* Object, FArchive& Ar)
 	// the linker should have a mapping of ExportMap index => bytecode patches, so we can check with negligable performance impact 
 	FPatchData* PatchedDefaults = NULL;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (GIsUCCMake || ((Ar.IsLoading() || Ar.IsSaving()) && !Ar.IsTransacting()))
+#else
 	if( GIsUCCMake || ((Ar.IsLoading() || Ar.IsSaving()) && !Ar.WantBinaryPropertySerialization()) )
+#endif
 	{
 #if SUPPORTS_SCRIPTPATCH_LOADING
 		//@{
@@ -2525,13 +2642,17 @@ UClass::UClass
 	const TCHAR*    InConfigName,
 	EObjectFlags	InFlags,
 	void			(*InClassConstructor)(void*),
-	void			(UObject::*InClassStaticConstructor)(),
-	void			(UObject::*InClassStaticInitializer)()
+	FNativeClassDefaultCallback InClassStaticConstructor,
+	FNativeClassDefaultCallback InClassStaticInitializer
 
 )
 :	UState					( EC_NativeConstructor, InSize, InNameStr, InPackageName, InFlags, InSuperClass!=this ? InSuperClass : NULL )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+,	ClassFlags				( InClassFlags | CLASS_Native | (InClassCastFlags & CLASS_RetailCastFlags) )
+#else
 ,	ClassFlags				( InClassFlags | CLASS_Native )
 ,	ClassCastFlags			( InClassCastFlags )
+#endif
 ,	ClassUnique				( 0 )
 ,	ClassWithin				( InWithinClass )
 ,	ClassConfigName			()
@@ -2541,7 +2662,7 @@ UClass::UClass
 ,	ClassStaticConstructor	( InClassStaticConstructor )
 ,	ClassStaticInitializer	( InClassStaticInitializer )
 ,	bNeedsPropertiesLinked	( TRUE )
-#if !CONSOLE && !DEDICATED_SERVER
+#if !CONSOLE && !DEDICATED_SERVER && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	bForceScriptOrder		(FALSE)
 #endif
 #if WITH_LIBFFI
@@ -2566,12 +2687,16 @@ UClass::UClass
 	const TCHAR*    InConfigName,
 	EObjectFlags	InFlags,
 	void			(*InClassConstructor)(void*),
-	void			(UObject::*InClassStaticConstructor)(),
-	void			(UObject::*InClassStaticInitializer)()
+	FNativeClassDefaultCallback InClassStaticConstructor,
+	FNativeClassDefaultCallback InClassStaticInitializer
 )
 :	UState					( EC_StaticConstructor, InSize, InNameStr, InPackageName, InFlags )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+,	ClassFlags				( InClassFlags | CLASS_Native | (InClassCastFlags & CLASS_RetailCastFlags) )
+#else
 ,	ClassFlags				( InClassFlags | CLASS_Native )
 ,	ClassCastFlags			( InClassCastFlags )
+#endif
 ,	ClassUnique				( 0 )
 ,	ClassWithin				( NULL )
 ,	ClassConfigName			()
@@ -2581,7 +2706,7 @@ UClass::UClass
 ,	ClassStaticConstructor	( InClassStaticConstructor )
 ,	ClassStaticInitializer	( InClassStaticInitializer )
 ,	bNeedsPropertiesLinked	( TRUE )
-#if !CONSOLE && !DEDICATED_SERVER
+#if !CONSOLE && !DEDICATED_SERVER && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	bForceScriptOrder		(FALSE)
 #endif
 #if WITH_LIBFFI
@@ -2592,6 +2717,9 @@ UClass::UClass
 	*(const TCHAR**)&ClassConfigName = InConfigName;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UClass) == 0x1f4 && alignof(UClass) == 4);
+#endif
 IMPLEMENT_CLASS(UClass);
 
 /*-----------------------------------------------------------------------------
@@ -2735,6 +2863,14 @@ void UFunction::Bind()
 	}
 	else
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		TCHAR Proc[MAX_SPRINTF];
+		appSprintf(Proc, TEXT("int%s%sexec%s"), OwnerClass->GetPrefixCPP(), *OwnerClass->GetName(), *GetName());
+		if (const Native* Pointer = FindRetailNative(Proc))
+		{
+			Func = *Pointer;
+		}
+#else
 		// Find dynamic native.
 		ANSICHAR Proc[MAX_SPRINTF];
 
@@ -2746,6 +2882,7 @@ void UFunction::Bind()
 
 		// look up the native function by string name
 		Func = FindNative(OwnerClass->GetFName(), Proc);
+#endif
 	}
 }
 void UFunction::Link( FArchive& Ar, UBOOL Props )

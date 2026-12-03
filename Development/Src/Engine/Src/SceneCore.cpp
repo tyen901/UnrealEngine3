@@ -699,7 +699,7 @@ void FStaticMesh::RemoveFromDrawLists()
 		check(DrawListLinks.Num() == OriginalNumLinks - 1);
 		if(DrawListLinks.Num())
 		{
-			check(DrawListLinks(0) != Link);
+			check(DrawListLinks(0).GetReference() != Link);
 		}
 	}
 }

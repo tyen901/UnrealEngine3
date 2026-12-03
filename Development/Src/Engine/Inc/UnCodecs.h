@@ -10,7 +10,7 @@
 #error UnBuild.h must be included before including this file (UnCodecs.h).
 #endif
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 #include "../Bink/Src/UnCodecBink.h"
 #else
 class UCodecMovieBink : public UCodecMovie

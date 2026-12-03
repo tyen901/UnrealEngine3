@@ -6,7 +6,14 @@
 #ifndef CODEC_BINK_H
 #define CODEC_BINK_H
 
+#if UE3_RETAIL_BINK_MOVIES
+#include "BinkMoviePlayback.h"
+#include "BinkTextures.h"
+using FTextureBinkCodec = FBinkMoviePlayback;
+#else
 #include "BinkHeaders.h"
+using FTextureBinkCodec = BINK;
+#endif
 
 class UCodecMovieBink : public UCodecMovie
 {
@@ -94,7 +101,11 @@ class UCodecMovieBink : public UCodecMovie
 	* @param bOneFrameOnly - if TRUE then the decoding is paused after the first frame is processed 
 	* @param bResetOnLastFrame - if TRUE then the movie frame is set to 0 when playback finishes
 	*/
+	#if UE3_RETAIL_TD
+	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly);
+#else
 	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly, UBOOL bResetOnLastFrame);
+#endif
 
 	/** 
 	* Pause or resume the movie playback.
@@ -145,7 +156,9 @@ private:
 	/** 
 	* Accessor for current BINK info 
 	*/
-	FORCEINLINE BINK* GetBinkInfo() { check(Bink); return (BINK*)Bink; }
+	#if !UE3_RETAIL_BINK_MOVIES
+	FORCEINLINE BINK* GetBinkInfo() { check(Bink); return Bink; }
+#endif
 
 	/**
 	* Do the decoding for the next movie frame
@@ -165,7 +178,7 @@ private:
 	struct FInternalBinkTextures
 	{
 		FInternalBinkTextures() : bInitialized(FALSE) {}
-		void Init(HBINK Bink);
+		void Init(FTextureBinkCodec* Bink);
 		void Clear();
 
 		/** internal frame buffers created for bink decoding. These are also used to render to the final surface */
@@ -192,7 +205,7 @@ private:
 	static FInternalBinkShaders BinkShaders;
 
 	/** Bink handle for use by all the Bink API functions. Also represents a ptr to the BINK struct */
-	HBINK Bink;	
+	FTextureBinkCodec* Bink;
 
 	/** Handle to file we're streaming from, NULL if streaming directly from memory */
 	void* FileHandle;
@@ -204,7 +217,9 @@ private:
 	/** if TRUE loop to start of movie after end of playback */
 	UBOOL bIsLooping;
 	/** if TRUE the movie should reset to first frame when it reaches the end */
+	#if !UE3_RETAIL_TD
 	UBOOL bResetOnLastFrame;
+#endif
 
 	/** fence to flag ready for destroy */
 	FRenderCommandFence* DestroyFence;

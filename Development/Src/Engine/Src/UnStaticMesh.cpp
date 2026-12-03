@@ -2221,7 +2221,11 @@ void UStaticMesh::Serialize(FArchive& Ar)
 	
 	if( Ar.IsCountingMemory() )
 	{
+#if UE3_GENERIC_EDITOR
+		EditorCollisionMeshes.CountBytes(Ar);
+#else
 		Ar << PhysMeshScale3D;
+#endif
 
 		// Include collision as part of memory used
 		if ( BodySetup )
@@ -4195,7 +4199,7 @@ void UStaticMeshComponent::InitResources()
 		}
 
 		// Create the light-map resources.
-		if(LODData(LODIndex).LightMap != NULL)
+		if(IsValidRef(LODData(LODIndex).LightMap))
 		{
 			LODData(LODIndex).LightMap->InitResources();
 		}
@@ -4861,7 +4865,7 @@ void UStaticMeshComponent::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 	Super::AddReferencedObjects(ObjectArray);
 	for(INT LODIndex = 0;LODIndex < LODData.Num();LODIndex++)
 	{
-		if(LODData(LODIndex).LightMap != NULL)
+		if(IsValidRef(LODData(LODIndex).LightMap))
 		{
 			LODData(LODIndex).LightMap->AddReferencedObjects(ObjectArray);
 		}

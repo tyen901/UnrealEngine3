@@ -16,6 +16,16 @@
 #define	BUILT_FROM_CHANGELIST	1532151
 
 
+#if defined(UE3_RETAIL_TD)
+INT GEngineVersion = 3716;
+INT GBuiltFromChangeList = 208239;
+INT GEngineMinNetVersion = 3077;
+INT GEngineNegotiationVersion = 3077;
+INT GPackageFileVersion = 536;
+INT GPackageFileMinVersion = 491;
+INT GPackageFileLicenseeVersion = 43;
+INT GPackageFileCookedContentVersion = 60;
+#else
 INT	GEngineVersion				= ENGINE_VERSION;
 INT	GBuiltFromChangeList		= BUILT_FROM_CHANGELIST;
 
@@ -34,3 +44,4 @@ INT	GPackageFileMinVersion		= 491;
 INT	GPackageFileLicenseeVersion = VER_LATEST_ENGINE_LICENSEE;
 INT GPackageFileCookedContentVersion = VER_LATEST_COOKED_PACKAGE | (VER_LATEST_COOKED_PACKAGE_LICENSEE << 16);
 
+#endif

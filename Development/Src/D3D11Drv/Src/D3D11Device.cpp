@@ -4,42 +4,45 @@
 =============================================================================*/
 
 #include "D3D11DrvPrivate.h"
-#include <delayimp.h>
 
-#include "nvapi.h"
+#include "UnNvApi.h"
 
 /** In bytes. 0 means unlimited. */
 extern INT GTexturePoolSize;
 /** Whether to read the texture pool size from engine.ini on PC. Can be turned on with -UseTexturePool on the command line. */
 extern UBOOL GReadTexturePoolSizeFromIni;
 
-/** This function is used as a SEH filter to catch only delay load exceptions. */
-static UBOOL IsDelayLoadException(PEXCEPTION_POINTERS ExceptionPointers)
+// Probe optional system exports directly so a missing graphics runtime can
+// fall through to the next RHI before the first device is created.
+struct FD3D11Runtime
 {
-	switch(ExceptionPointers->ExceptionRecord->ExceptionCode)
+	HMODULE DXGIModule = LoadLibraryExW(L"dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	HMODULE D3D11Module = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	decltype(&CreateDXGIFactory) CreateFactory = DXGIModule
+		? reinterpret_cast<decltype(&CreateDXGIFactory)>(GetProcAddress(DXGIModule, "CreateDXGIFactory")) : NULL;
+	decltype(&D3D11CreateDevice) CreateDevice = D3D11Module
+		? reinterpret_cast<decltype(&D3D11CreateDevice)>(GetProcAddress(D3D11Module, "D3D11CreateDevice")) : NULL;
+
+	~FD3D11Runtime()
 	{
-	case VcppException(ERROR_SEVERITY_ERROR, ERROR_MOD_NOT_FOUND):
-	case VcppException(ERROR_SEVERITY_ERROR, ERROR_PROC_NOT_FOUND):
-		return EXCEPTION_EXECUTE_HANDLER;
-	default:
-		return EXCEPTION_CONTINUE_SEARCH;
+		if (D3D11Module)
+			FreeLibrary(D3D11Module);
+		if (DXGIModule)
+			FreeLibrary(DXGIModule);
 	}
+};
+
+static const FD3D11Runtime& GetD3D11Runtime()
+{
+	static const FD3D11Runtime Runtime;
+	return Runtime;
 }
 
-/**
- * Since CreateDXGIFactory is a delay loaded import from the D3D11 DLL, if the user
- * doesn't have Vista/DX10, calling CreateDXGIFactory will throw an exception.
- * We use SEH to detect that case and fail gracefully.
- */
 static void SafeCreateDXGIFactory(IDXGIFactory** DXGIFactory)
 {
-	__try
-	{
-		CreateDXGIFactory(__uuidof(IDXGIFactory),(void**)DXGIFactory);
-	}
-	__except(IsDelayLoadException(GetExceptionInformation()))
-	{
-	}
+	const auto CreateFactory = GetD3D11Runtime().CreateFactory;
+	if (CreateFactory)
+		CreateFactory(__uuidof(IDXGIFactory), (void**)DXGIFactory);
 }
 
 static UBOOL SafeTestD3D11CreateDevice(UINT AdapterIndex,IDXGIAdapter* Adapter,D3D_FEATURE_LEVEL& OutFeatureLevel)
@@ -62,41 +65,36 @@ static UBOOL SafeTestD3D11CreateDevice(UINT AdapterIndex,IDXGIAdapter* Adapter,D
 		D3D_FEATURE_LEVEL_11_0
 	};
 
-	__try
+	const auto CreateDevice = GetD3D11Runtime().CreateDevice;
+	if(CreateDevice && SUCCEEDED(CreateDevice(
+		Adapter,
+		D3D_DRIVER_TYPE_UNKNOWN,
+		NULL,
+		DeviceFlags,
+		RequestedFeatureLevels,
+		ARRAY_COUNT(RequestedFeatureLevels),
+		D3D11_SDK_VERSION,
+		&D3DDevice,
+		&OutFeatureLevel,
+		&D3DDeviceContext
+		)))
 	{
-		if(SUCCEEDED(D3D11CreateDevice(
-			Adapter,
-			D3D_DRIVER_TYPE_UNKNOWN,
-			NULL,
-			DeviceFlags,
-			RequestedFeatureLevels,
-			ARRAY_COUNT(RequestedFeatureLevels),
-			D3D11_SDK_VERSION,
-			&D3DDevice,
-			&OutFeatureLevel,
-			&D3DDeviceContext
-			)))
-		{
-			// Log some information about the available D3D11 adapters.
-			DXGI_ADAPTER_DESC AdapterDesc;
-			VERIFYD3D11RESULT(Adapter->GetDesc(&AdapterDesc));
+		// Log some information about the available D3D11 adapters.
+		DXGI_ADAPTER_DESC AdapterDesc;
+		VERIFYD3D11RESULT(Adapter->GetDesc(&AdapterDesc));
 
-			debugf(TEXT("Found D3D11 adapter %u: %s"),AdapterIndex,AdapterDesc.Description);
-			debugf(
-				TEXT("Adapter has %uMB of dedicated video memory, %uMB of dedicated system memory, and %uMB of shared system memory"),
-				AdapterDesc.DedicatedVideoMemory / (1024*1024),
-				AdapterDesc.DedicatedSystemMemory / (1024*1024),
-				AdapterDesc.SharedSystemMemory / (1024*1024)
-				);
+		debugf(TEXT("Found D3D11 adapter %u: %s"),AdapterIndex,AdapterDesc.Description);
+		debugf(
+			TEXT("Adapter has %uMB of dedicated video memory, %uMB of dedicated system memory, and %uMB of shared system memory"),
+			AdapterDesc.DedicatedVideoMemory / (1024*1024),
+			AdapterDesc.DedicatedSystemMemory / (1024*1024),
+			AdapterDesc.SharedSystemMemory / (1024*1024)
+			);
 
-			D3DDevice->Release();
-			D3DDeviceContext->Release();
+		D3DDevice->Release();
+		D3DDeviceContext->Release();
 
-			return TRUE;
-		}
-	}
-	__except(IsDelayLoadException(GetExceptionInformation()))
-	{
+		return TRUE;
 	}
 
 	return FALSE;
@@ -206,16 +204,6 @@ FD3D11DynamicRHI::FD3D11DynamicRHI(IDXGIFactory* InDXGIFactory,D3D_FEATURE_LEVEL
 
 #if UE3_LEAN_AND_MEAN
 	appErrorf(TEXT("DX11 not supported in UE3_LEAN_AND_MEAN config."));
-#else
-	// ensure we are running against the proper D3DX runtime
-	if (FAILED(D3DX11CheckVersion(D3D11_SDK_VERSION, D3DX11_SDK_VERSION)))
-	{
-		appErrorf(
-			NAME_FriendlyError,
-			TEXT("The D3DX11 runtime version does not match what the application was built with (%d). Cannot continue."),
-			D3DX11_SDK_VERSION
-			);
-	}
 #endif
 
 	GTexturePoolSize = 0;
@@ -386,7 +374,7 @@ void FD3D11DynamicRHI::InitD3DDevice()
 		D3D_FEATURE_LEVEL MaxFeatureLevel = D3D_FEATURE_LEVEL_11_0;
 
 		// Creating the Direct3D device.
-		VERIFYD3D11RESULT(D3D11CreateDevice(
+		VERIFYD3D11RESULT(GetD3D11Runtime().CreateDevice(
 			Adapter,
 			DriverType,
 			NULL,

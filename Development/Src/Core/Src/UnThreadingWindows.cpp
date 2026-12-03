@@ -8,9 +8,12 @@
 
 #include "CorePrivate.h"
 
-#if _MSC_VER
+#if _WINDOWS || XBOX
 
 #include "UnThreadingWindows.h"
+#if !XBOX
+#include "Platform/Windows/WindowsStructuredException.h"
+#endif
 
 /** The global synchonization object factory.	*/
 FSynchronizeFactory*	GSynchronizeFactory				= NULL;
@@ -49,14 +52,15 @@ void SetThreadName( DWORD ThreadID, LPCSTR ThreadName )
 #if XBOX
 	if(GSetThreadNames)
 	{
-#endif
 		Sleep(10);
+#endif
 		THREADNAME_INFO ThreadNameInfo;
 		ThreadNameInfo.dwType		= 0x1000;
 		ThreadNameInfo.szName		= ThreadName;
 		ThreadNameInfo.dwThreadID	= ThreadID;
 		ThreadNameInfo.dwFlags		= 0;
 
+#if XBOX
 		__try
 		{
 			RaiseException( MS_VC_EXCEPTION, 0, sizeof(ThreadNameInfo)/sizeof(ULONG_PTR), (ULONG_PTR*)&ThreadNameInfo );
@@ -64,6 +68,18 @@ void SetThreadName( DWORD ThreadID, LPCSTR ThreadName )
 		__except(EXCEPTION_EXECUTE_HANDLER)
 		{
 		}
+#else
+		INT Result;
+		RunWin32Structured(
+			[]( void* Context ) -> INT
+			{
+				RaiseException( MS_VC_EXCEPTION, 0, sizeof(THREADNAME_INFO)/sizeof(ULONG_PTR), static_cast<const ULONG_PTR*>(Context) );
+				return 0;
+			},
+			[]( void*, void* ) -> INT { return EXCEPTION_CONTINUE_EXECUTION; },
+			&ThreadNameInfo,
+			&Result );
+#endif
 #if XBOX
 	}
 #endif
@@ -309,7 +325,7 @@ UBOOL FQueuedThreadWin::Create(FQueuedThreadPool* InPool,DWORD ProcessorMask,
 		// Move the thread to the specified processors if requested
 		if (ThreadHandle != NULL && ProcessorMask > 0)
 		{
-#if PLATFORM_WINDOWS
+#if _WINDOWS && !XBOX
 			// The mask specifies a set of processors to run on
 			SetThreadAffinityMask(ThreadHandle,(DWORD_PTR)ProcessorMask);
 #elif XBOX

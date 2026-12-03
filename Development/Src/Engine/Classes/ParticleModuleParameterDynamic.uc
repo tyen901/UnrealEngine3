@@ -228,7 +228,7 @@ cpptext
 		int TimeIndex = -1;
 		for (int i = 0; i < MaxIndex && TimeIndex==-1; ++i)
 		{
-			if (DynamicParams(i).ParamName == FName("Time"))
+			if (DynamicParams(i).ParamName == FName(TEXT("Time")))
 			{
 				TimeIndex = i;
 			}

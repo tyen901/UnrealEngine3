@@ -17,6 +17,10 @@ protected:
 public:
 	virtual void TermComponentRBPhys(FRBPhysScene* InScene);
 
+#if UE3_GENERIC_EDITOR
+	struct UE3Joint* EditorHandle;
+	virtual void FinishDestroy();
+#endif
 	// URB_Handle interface
 }
 

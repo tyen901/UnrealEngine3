@@ -232,21 +232,9 @@ inline void CheckOpenGLErrors()
 #define CheckOpenGLErrors()
 #endif
 
-// Lines below are needed so we can compile HLSL shaders using D3DX to get the bytecode we then convert to GLSL
-
 #if _WINDOWS
-#include "D3D9Drv.h"
+#include "D3D9ShaderBytecode.h"
+#include <d3d9.h>
 #endif
-
-/** Information about a constant passed back from the worker application. */
-struct FD3D9ConstantDesc
-{
-	enum { MaxNameLength = 256 };
-
-	char Name[MaxNameLength];
-	UBOOL bIsSampler;
-	UINT RegisterIndex;
-	UINT RegisterCount;
-};
 
 #endif // __OPENGLDRVPRIVATE_H__

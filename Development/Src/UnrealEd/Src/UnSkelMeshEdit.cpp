@@ -12,7 +12,10 @@
 
 
 #if WITH_FBX
-#include "UnFbxImporter.h"
+#include "UnFbxSkeletalAnimation.h"
+#include "UnFbxSkeletalSource.h"
+#include "UnFbxAnimationTracks.h"
+#include "UnFbxStaticImport.h"
 #endif // WITH_FBX
 
 IMPLEMENT_COMPARE_CONSTREF( INT, UnSkelMeshEdit, { return (A - B); } )
@@ -724,646 +727,145 @@ void UEditorEngine::ImportPSAIntoAnimSet( UAnimSet* AnimSet, const TCHAR* Filena
 
 #if WITH_FBX
 
-void UEditorEngine::ImportFbxANIMIntoAnimSet( UAnimSet* AnimSet, const TCHAR* InFilename, USkeletalMesh* FillInMesh, UBOOL bImportMorphTracks, UBOOL& bHideMissingTrackError )
+void UEditorEngine::ImportFbxANIMIntoAnimSet(UAnimSet* Set, const TCHAR* InFilename, USkeletalMesh* Mesh,
+	UBOOL bImportMorphTracks, UBOOL& bHideMissingTrackError)
 {
-	GWarn->BeginSlowTask( *LocalizeUnrealEd(TEXT("ImportingFbxAnimations")), TRUE );
-
-	UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-
-	const UBOOL bPrevImportMorph = FbxImporter->ImportOptions->bImportMorph;
-	FbxImporter->ImportOptions->bImportMorph = bImportMorphTracks;
-	if ( !FbxImporter->ImportFromFile( InFilename ) )
+	GWarn->BeginSlowTask(*LocalizeUnrealEd(TEXT("ImportingFbxAnimations")), TRUE);
+	UnFbx::FSourceScene Source;
+	ufbx_error Error;
+	if (!Source.Load(TCHAR_TO_UTF8(InFilename), UnFbx::ESceneContent::Full, &Error))
 	{
-		// Log the error message and fail the import.
-		GWarn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
+		char Message[512];
+		ufbx_format_error(Message, sizeof(Message), &Error);
+		GWarn->Logf(NAME_Error, TEXT("%s: %s"), InFilename, UTF8_TO_TCHAR(Message));
 	}
-	else
+	else if (Mesh && Mesh->RefSkeleton.Num())
 	{
-		// Log the import message and import the mesh.
-		GWarn->Log( FbxImporter->GetErrorMessage() );
-
-		const FFilename Filename( InFilename );
-
-		// Get Mesh nodes array that bind to the skeleton system, then morph animation is imported.
-		TArray<FbxNode*> FBXMeshNodeArray;
-		FbxNode* SkeletonRoot = FbxImporter->FindFBXMeshesByBone(FillInMesh, TRUE, FBXMeshNodeArray);
-
-		if (!SkeletonRoot)
+		const ufbx_scene& Scene = *Source.Get();
+		const FString RootName = Mesh->RefSkeleton(0).Name.ToString();
+		const ufbx_node* Root = ufbx_find_node(&Scene, TCHAR_TO_UTF8(*RootName));
+		if (!Root)
+		{
+			for (size_t I = 0; I < Scene.nodes.count; ++I)
+			{
+				const ufbx_node& Node = *Scene.nodes.data[I];
+				if (!Node.is_root && UnFbx::GetSourceBoneName(Node) == RootName)
+				{
+					Root = &Node;
+					break;
+				}
+			}
+		}
+		if (!Root)
 		{
 			if (!bHideMissingTrackError)
-			{
-				appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_CouldNotFindFbxTrack"), *FillInMesh->RefSkeleton(0).Name.ToString()));
-			}
+				appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_CouldNotFindFbxTrack"), *RootName));
 			bHideMissingTrackError = TRUE;
-			FbxImporter->ReleaseScene();
-			GWarn->EndSlowTask();
-			return;
-		}
-
-		// Check for blend shape curves that are not skinned.  Unskinned geometry can still contain morph curves
-		if( bImportMorphTracks )
-		{
-			TArray<FbxNode*> MeshNodes;
-			FbxImporter->FillFbxMeshArray( FbxImporter->Scene->GetRootNode(), MeshNodes, FbxImporter );
-
-			for( INT NodeIndex = 0; NodeIndex < MeshNodes.Num(); ++NodeIndex )
-			{
-				// Its possible the nodes already exist so make sure they are only added once
-				FBXMeshNodeArray.AddUniqueItem( MeshNodes(NodeIndex) );
-			}
-		}
-
-		TArray<FbxNode*> SortedLinks;
-		FbxImporter->RecursiveBuildSkeleton(SkeletonRoot, SortedLinks);
-
-		if(SortedLinks.Num() == 0)
-		{
-			appMsgf(AMT_OK, *LocalizeUnrealEd("Error_CouldNotBuildValidSkeleton"));
 		}
 		else
 		{
-			FbxImporter->ImportAnimSet( FillInMesh, SortedLinks, Filename.GetBaseFilename(), FBXMeshNodeArray, AnimSet );
+			TArray<const ufbx_node*> Bones;
+			UnFbx::GatherSourceBones(*Root, Bones);
+			if (!Bones.Num())
+				appMsgf(AMT_OK, *LocalizeUnrealEd("Error_CouldNotBuildValidSkeleton"));
+			else
+			{
+				TArray<const ufbx_node*> Meshes;
+				if (bImportMorphTracks)
+				{
+					for (size_t I = 0; I < Scene.nodes.count; ++I)
+					{
+						const ufbx_node* Node = Scene.nodes.data[I];
+						if (Node->mesh && Node->mesh->blend_deformers.count) Meshes.AddItem(Node);
+					}
+				}
+				UnFbx::ImportSkeletalAnimations(Scene, *Mesh, Bones, Meshes, Mesh->GetOuter(), FFilename(InFilename),
+					GetDefault<UFbxImportUI>()->bResampleAnimations, bImportMorphTracks, *GWarn, Set);
+			}
 		}
 	}
-
-	FbxImporter->ImportOptions->bImportMorph = bPrevImportMorph;
-	FbxImporter->ReleaseScene();
 	GWarn->EndSlowTask();
 }
 
-
-// The Unroll filter expects only rotation curves, we need to walk the scene and extract the
-// rotation curves from the nodes property. This can become time consuming but we have no choice.
-static void ApplyUnroll(FbxNode *pNode, FbxAnimLayer* pLayer, FbxAnimCurveFilterUnroll* pUnrollFilter)
+UBOOL UnFbx::ImportSkeletalAnimations(const ufbx_scene& Scene, USkeletalMesh& Mesh,
+	const TArray<const ufbx_node*>& Bones, const TArray<const ufbx_node*>& Meshes,
+	UObject* Parent, const FFilename& Filename, UBOOL bResample, UBOOL bImportMorphTracks,
+	FFeedbackContext& Warn, UAnimSet* Set)
 {
-	if (!pNode || !pLayer || !pUnrollFilter)
+	if (!Bones.Num() || !Scene.anim_stacks.count) return TRUE;
+	const INT Rate = GetAnimationSampleRate(Scene, &Bones(0), Bones.Num(), bResample != FALSE);
+	TArray<FSourceAnimationTake> Takes;
+	size_t NameCount = Scene.anim_stacks.count;
+	for (size_t I = 0; I < Scene.anim_stacks.count; ++I)
 	{
-		return;
-	}
-
-	FbxAnimCurveNode* lCN = pNode->LclRotation.GetCurveNode(pLayer);
-	if (lCN)
-	{
-		FbxAnimCurve* lRCurve[3];
-		lRCurve[0] = lCN->GetCurve(0);
-		lRCurve[1] = lCN->GetCurve(1);
-		lRCurve[2] = lCN->GetCurve(2);
-
-		// Set bone rotation order
-		FbxRotationOrderEnum RotationOrder = eEulerXYZ;
-		pNode->GetRotationOrder(FbxNode::eSOURCE_SET, RotationOrder);
-		pUnrollFilter->SetRotationOrder(RotationOrder*2);
-
-		pUnrollFilter->Apply(lRCurve, 3);
-	}
-
-	for (INT i = 0; i < pNode->GetChildCount(); i++)
-	{
-		ApplyUnroll(pNode->GetChild(i), pLayer, pUnrollFilter);
-	}
-}
-
-void UnFbx::CFbxImporter::MergeAllLayerAnimation(FbxAnimStack* AnimStack, INT ResampleRate)
-{
-	FbxTime lFramePeriod;
-	lFramePeriod.SetSecondDouble(1.0 / ResampleRate);
-
-	FbxTimeSpan lTimeSpan = AnimStack->GetLocalTimeSpan();
-	AnimStack->BakeLayers(Scene->GetEvaluator(), lTimeSpan.GetStart(), lTimeSpan.GetStop(), lFramePeriod);
-
-	// always apply unroll filter
-	FbxAnimCurveFilterUnroll UnrollFilter;
-
-	FbxAnimLayer* lLayer = dynamic_cast<FbxAnimLayer*>(AnimStack->GetMember(FBX_TYPE(FbxAnimLayer),0));
-	UnrollFilter.Reset();
-	ApplyUnroll(Scene->GetRootNode(), lLayer, &UnrollFilter);
-}
-
-
-//-------------------------------------------------------------------------
-//
-//-------------------------------------------------------------------------
-/**
-* Add to the animation set, the animations contained within the FBX document, for the given skeletal mesh
-*/
-void UnFbx::CFbxImporter::ImportAnimSet(USkeletalMesh* SkeletalMesh, TArray<FbxNode*>& SortedLinks, FString Filename, TArray<FbxNode*>& NodeArray, UAnimSet* AnimSet /*=NULL*/ )
-{
-	INT ValidTakeCount = 0;
-
-	// If there are no valid links, then we cannot import the anim set
-	if(SortedLinks.Num() == 0)
-	{
-		return;
-	}
-	
-	INT AnimStackCount = Scene->GetSrcObjectCount(FbxAnimStack::ClassId);
-
-	INT AnimStackIndex;
-	for (AnimStackIndex = 0; AnimStackIndex < AnimStackCount; AnimStackIndex++ )
-	{
-		FbxAnimStack* CurAnimStack = FbxCast<FbxAnimStack>(Scene->GetSrcObject(FbxAnimStack::ClassId, AnimStackIndex));
-		// set current anim stack
-		Scene->GetEvaluator()->SetContext(CurAnimStack);
-		
-		FbxTimeSpan AnimTimeSpan(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
-		// we want even empty anim stack (take) because it can hold pose
-		SortedLinks(0)->GetAnimationInterval(AnimTimeSpan);
-		ValidTakeCount++;
-		if (ImportOptions->bImportMorph) // check morph animation
+		FSourceAnimationTake& Take = *new(Takes) FSourceAnimationTake();
+		if (!Take.Prepare(*Scene.anim_stacks.data[I], *Bones(0), Meshes, bImportMorphTracks != FALSE, Rate))
 		{
-			UBOOL bBlendCurveFound = FALSE;
-		
-			for ( INT NodeIndex = 0; !bBlendCurveFound && NodeIndex < NodeArray.Num(); NodeIndex++ )
-			{
-				// consider blendshape animation curve
-				FbxGeometry* Geometry = (FbxGeometry*)NodeArray(NodeIndex)->GetNodeAttribute();
-				if (Geometry)
-				{
-					INT BlendShapeDeformerCount = Geometry->GetDeformerCount(FbxDeformer::eBLENDSHAPE);
-					for(INT BlendShapeIndex = 0; BlendShapeIndex<BlendShapeDeformerCount; ++BlendShapeIndex)
-					{
-						FbxBlendShape* BlendShape = (FbxBlendShape*)Geometry->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-						INT BlendShapeChannelCount = BlendShape->GetBlendShapeChannelCount();
-						for(INT ChannelIndex = 0; ChannelIndex<BlendShapeChannelCount; ++ChannelIndex)
-						{
-							FbxBlendShapeChannel* Channel = BlendShape->GetBlendShapeChannel(ChannelIndex);
-				
-							if(Channel)
-							{
-								FbxAnimCurve* Curve = Geometry->GetShapeChannel(BlendShapeIndex, ChannelIndex, (FbxAnimLayer*)CurAnimStack->GetMember(0));
-								if (Curve && Curve->KeyGetCount() > 0)
-								{
-									ValidTakeCount++;
-									bBlendCurveFound = TRUE;
-									break;
-								}
-							}
-						}
-					}
-				}
-			}
+			Warn.Logf(NAME_Error, TEXT("Invalid FBX sample interval for %s."), UTF8_TO_TCHAR(Scene.anim_stacks.data[I]->name.data));
+			return FALSE;
 		}
+		if (Take.MorphCurves.Num()) ++NameCount;
 	}
-
-	if (ValidTakeCount == 0)
+	TArray<FName> Names;
+	for (INT I = 0; I < Bones.Num(); ++I)
 	{
-		return;
-	}
-	
-	TArray<FName> FbxRawBoneNames;
-
-	INT TrackNum = SortedLinks.Num();
-
-	for (INT BoneIndex = 0; BoneIndex < TrackNum; BoneIndex++)
-	{
-		FbxRawBoneNames.AddItem(FName(*FSkeletalMeshBinaryImport::FixupBoneName( (char*)MakeName(SortedLinks(BoneIndex)->GetName()) )));
-	}
-
-	// ensure there are no duplicated names
-	for (INT I = 0; I < TrackNum; I++)
-	{
-		for ( INT J = I+1; J < TrackNum; J++ )
+		const FString BoneName = GetSourceBoneName(*Bones(I));
+		const FName Name(*BoneName);
+		if (Names.ContainsItem(Name))
 		{
-			if (FbxRawBoneNames(I) == FbxRawBoneNames(J))
-			{
-				FString RawBoneName = FbxRawBoneNames(J).ToString();
-				appMsgf( AMT_OK, LocalizeSecure( LocalizeUnrealEd("Error_DuplicateBoneName"), *Filename, *RawBoneName ) );
-				return;
-			}
+			appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_DuplicateBoneName"), *Filename, *BoneName));
+			return FALSE;
 		}
+		Names.AddItem(Name);
 	}
-
-	if (!AnimSet)
-	{
-		// TODO: check if the animset name existed
-		
-		// create a new AnimSet to be filled with animSequences
-		FString SkeletonName = ANSI_TO_TCHAR(MakeName(SortedLinks(0)->GetName()));
-		AnimSet = ConstructObject<UAnimSet>( UAnimSet::StaticClass(), Parent, *SkeletonName, RF_Public|RF_Standalone );
-	}
-
-	// Calculate track mapping from target tracks in AnimSet to the source among those we are loading.
+	if (!Set)
+		Set = ConstructObject<UAnimSet>(UAnimSet::StaticClass(), Parent, *MakeImportName(Bones(0)->name.data), RF_Public|RF_Standalone);
 	TArray<INT> TrackMap;
-	TArray<UAnimSequence*> SequencesRequiringRecompression;
-	// Flag to indicate that the AnimSet has had its TrackBoneNames array changed, and therefore its LinkupCache needs to be flushed.
-	UBOOL bAnimSetTrackChanged = FALSE;
-	
-	if ( !GetTrackMapAndExtend(AnimSet, FbxRawBoneNames, SkeletalMesh, TrackMap, bAnimSetTrackChanged, SequencesRequiringRecompression, FALSE))
-	{
-		return;
-	}
-	
-	INT ResampleRate = 30;
-	if ( !ImportOptions->bResample )
-	{
-		// For FBX data, "Frame Rate" is just the speed at which the animation is played back.  It can change
-		// arbitrarily, and the underlying data can stay the same.  What we really want here is the Sampling Rate,
-		// ie: the number of animation keys per second.  These are the individual animation curve keys
-		// on the FBX nodes of the skeleton.  So we loop through the nodes of the skeleton and find the maximum number 
-		// of keys that any node has, then divide this by the total length (in seconds) of the animation to find the 
-		// sampling rate of this set of data 
+	TArray<UAnimSequence*> Recompress;
+	UBOOL bChanged = FALSE;
+	if (!GetTrackMapAndExtend(Set, Names, &Mesh, TrackMap, bChanged, Recompress, FALSE)) return FALSE;
 
-		// we want the maximum resample rate, so that we don't lose any precision of fast anims,
-		// and don't mind creating lerped frames for slow anims
-		INT MaxStackResampleRate = 0;
-
-		for( INT AnimStackIndex = 0; AnimStackIndex < AnimStackCount; AnimStackIndex++ )
+	UBOOL bAsk = TRUE, bReplace = FALSE, bSuccess = TRUE;
+	for (INT I = 0; I < Takes.Num(); ++I)
+	{
+		const ufbx_anim_stack& Stack = *Scene.anim_stacks.data[I];
+		FString Name = Filename.GetBaseFilename();
+		if (NameCount > 1) Name += FString(TEXT("_")) + UTF8_TO_TCHAR(Stack.name.data);
+		UAnimSequence* Seq = Set->FindAnimSequence(FName(*Name));
+		if (Seq)
 		{
-			FbxAnimStack* CurAnimStack = FbxCast<FbxAnimStack>(Scene->GetSrcObject(FbxAnimStack::ClassId, AnimStackIndex));
-
-			FbxTimeSpan AnimStackTimeSpan = CurAnimStack->GetLocalTimeSpan();
-		
-			DOUBLE AnimStackStart = AnimStackTimeSpan.GetStart().GetSecondDouble();
-			DOUBLE AnimStackStop = AnimStackTimeSpan.GetStop().GetSecondDouble();
-
-			FbxAnimLayer* AnimLayer = (FbxAnimLayer*)CurAnimStack->GetMember(0);
-
-			for(INT LinkIndex = 0; LinkIndex < SortedLinks.Num(); ++LinkIndex)
+			if (bAsk)
 			{
-				FbxNode* CurrentLink = SortedLinks(LinkIndex);
-
-				FbxAnimCurve* Curves[6];
-
-				Curves[0] = CurrentLink->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, false);
-				Curves[1] = CurrentLink->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, false);
-				Curves[2] = CurrentLink->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, false);
-				Curves[3] = CurrentLink->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, false);
-				Curves[4] = CurrentLink->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, false);
-				Curves[5] = CurrentLink->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, false);
-
-				for(INT CurveIndex = 0; CurveIndex < 6; ++CurveIndex)
-				{
-					FbxAnimCurve* CurrentCurve = Curves[CurveIndex];
-					if(CurrentCurve)
-					{
-						INT KeyCount = CurrentCurve->KeyGetCount();
-
-						FbxTimeSpan TimeInterval(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
-						BOOL bValidTimeInterval = CurrentCurve->GetTimeInterval(TimeInterval);
-						
-						if(KeyCount > 1 && bValidTimeInterval)
-						{
-							// Ignore the first frame, it doesn't contribute to the sample rate
-							KeyCount -= 1;
-
-							DOUBLE KeyAnimLength = TimeInterval.GetDuration().GetSecondDouble();
-							DOUBLE KeyAnimStart = TimeInterval.GetStart().GetSecondDouble();
-							DOUBLE KeyAnimStop = TimeInterval.GetStop().GetSecondDouble();
-
-							if(KeyAnimLength != 0.0)
-							{
-								INT NewRate = static_cast<INT>(KeyCount / KeyAnimLength);
-								MaxStackResampleRate = Max(NewRate, MaxStackResampleRate);
-							}
-						}
-					}
-				}
+				const UINT Reply = appMsgf(AMT_YesNoYesAllNoAll, LocalizeSecure(LocalizeUnrealEd("Prompt_25"), *Name));
+				bReplace = Reply == ART_Yes || Reply == ART_YesAll;
+				bAsk = Reply == ART_Yes || Reply == ART_No;
 			}
+			if (!bReplace) continue;
 		}
-
-		if(MaxStackResampleRate != 0)
+		FImportedAnimationTracks Samples;
+		if (!Samples.Sample(Scene, Stack, Takes(I), Bones, *Set, Mesh, TrackMap, Warn))
 		{
-			ResampleRate = MaxStackResampleRate;
+			bSuccess = FALSE;
+			break;
 		}
-	}
-
-	UBOOL bAskAboutReplacing = TRUE;
-	UBOOL bDoReplace = FALSE;
-	for( AnimStackIndex = 0; AnimStackIndex < AnimStackCount; AnimStackIndex++ )
-	{
-		FbxAnimStack* CurAnimStack = FbxCast<FbxAnimStack>(Scene->GetSrcObject(FbxAnimStack::ClassId, AnimStackIndex));
-		// set current anim stack
-		Scene->GetEvaluator()->SetContext(CurAnimStack);
-		
-		warnf(NAME_Log,TEXT("Parsing AnimStack %s"),ANSI_TO_TCHAR(CurAnimStack->GetName()));
-
-		// There are a FBX unroll filter bug, so don't bake animation layer at all
-		MergeAllLayerAnimation(CurAnimStack, ResampleRate);
-		
-		UBOOL bValidAnimStack = FALSE;
-				
-		FbxTimeSpan AnimTimeSpan(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
-		// we want even empty anim stack (take) because it can hold pose
-		SortedLinks(0)->GetAnimationInterval(AnimTimeSpan);
-
-		bValidAnimStack = TRUE;
-
-		if (ImportOptions->bImportMorph)
+		TArray<AdditiveAnimRebuildInfo> Additives;
+		if (Seq)
 		{
-			for ( INT NodeIndex = 0; NodeIndex < NodeArray.Num(); NodeIndex++ )
-			{
-				// consider blendshape animation curve
-				FbxGeometry* Geometry = (FbxGeometry*)NodeArray(NodeIndex)->GetNodeAttribute();
-				if (Geometry)
-				{
-					INT BlendShapeDeformerCount = Geometry->GetDeformerCount(FbxDeformer::eBLENDSHAPE);
-					for(INT BlendShapeIndex = 0; BlendShapeIndex<BlendShapeDeformerCount; ++BlendShapeIndex)
-					{
-						FbxBlendShape* BlendShape = (FbxBlendShape*)Geometry->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-
-						INT BlendShapeChannelCount = BlendShape->GetBlendShapeChannelCount();
-						for(INT ChannelIndex = 0; ChannelIndex<BlendShapeChannelCount; ++ChannelIndex)
-						{
-							FbxBlendShapeChannel* Channel = BlendShape->GetBlendShapeChannel(ChannelIndex);
-
-							if(Channel)
-							{
-								// Get the percentage of influence of the shape.
-								FbxAnimCurve* lFCurve = Geometry->GetShapeChannel(BlendShapeIndex, ChannelIndex, (FbxAnimLayer*)CurAnimStack->GetMember(0));
-								if (lFCurve && lFCurve->KeyGetCount() > 0)
-								{
-									FbxTimeSpan TmpAnimSpan(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
-
-									if (lFCurve->GetTimeInterval(TmpAnimSpan))
-									{
-										bValidAnimStack = TRUE;
-										// update animation interval
-										AnimTimeSpan = AnimTimeSpan.Intersect(TmpAnimSpan);
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-		
-		// no animation
-		if (!bValidAnimStack)
-		{
-			continue;
-		}
-		
-		FString SequenceName = Filename;
-
-		if (ValidTakeCount > 1)
-		{
-			SequenceName += "_";
-			SequenceName += ANSI_TO_TCHAR(CurAnimStack->GetName());
-		}
-
-		// See if this sequence already exists.
-		UAnimSequence* DestSeq = AnimSet->FindAnimSequence(FName(*SequenceName));
-
-		// If we're overwriting an animation that had references to an additive, keep that information, so we can update the re-update the additive animations.
-		TArray<AdditiveAnimRebuildInfo> AdditiveAnimRebuildList;
-
-		// If not, create new one now.
-		if(!DestSeq)
-		{
-			DestSeq = ConstructObject<UAnimSequence>( UAnimSequence::StaticClass(), AnimSet );
-
-			AnimSet->Sequences.AddItem( DestSeq );
+			FAnimationUtils::GetAdditiveAnimRebuildList(Seq, Additives);
+			Seq->RecycleAnimSequence();
 		}
 		else
 		{
-			if (bAskAboutReplacing)
-			{
-				// if it's different animset, ask if they'd like to replace
-				UINT MsgResult = appMsgf(AMT_YesNoYesAllNoAll, LocalizeSecure(LocalizeUnrealEd("Prompt_25"), *SequenceName));
-				bDoReplace = MsgResult == ART_Yes || MsgResult == ART_YesAll;
-				bAskAboutReplacing = MsgResult == ART_No || MsgResult == ART_Yes;
-			}
-
-			if(!bDoReplace)
-			{
-				continue; // Move on to next sequence...
-			}
-
-			// We're overriding an existing animation.
-			// If that animation was involved in building an additive animation, get a list of them so we can auto rebuild them with the new data.
-			FAnimationUtils::GetAdditiveAnimRebuildList(DestSeq, AdditiveAnimRebuildList);
-			DestSeq->RecycleAnimSequence();
+			Seq = ConstructObject<UAnimSequence>(UAnimSequence::StaticClass(), Set);
+			Set->Sequences.AddItem(Seq);
 		}
-
-		
-		FbxTime SequenceLength = AnimTimeSpan.GetDuration();
-		DOUBLE SequenceLengthDouble = SequenceLength.GetSecondDouble();
-
-		DestSeq->SequenceName = *SequenceName;
-		DestSeq->SequenceLength = SequenceLengthDouble;
-
-		//RecursiveFillAnimSequence(SkeletonRoot,DestSeq,Start,End,TRUE,ResampleRate);
-
-		DestSeq->RawAnimationData.AddZeroed( AnimSet->TrackBoneNames.Num() );
-
-		//
-		// shape animation START
-		//
-		// Clear before importing 
-		DestSeq->CurveData.Empty();
-
-		UBOOL bMarkDirty = FALSE;
-
-		if (ImportOptions->bImportMorph)
-		{
-			for ( INT NodeIndex = 0; NodeIndex < NodeArray.Num(); NodeIndex++ )
-			{
-				// consider blendshape animation curve
-				FbxGeometry* Geometry = (FbxGeometry*)NodeArray(NodeIndex)->GetNodeAttribute();
-				if (Geometry)
-				{
-					INT BlendShapeDeformerCount = Geometry->GetDeformerCount(FbxDeformer::eBLENDSHAPE);
-					for(INT BlendShapeIndex = 0; BlendShapeIndex<BlendShapeDeformerCount; ++BlendShapeIndex)
-					{
-						FbxBlendShape* BlendShape = (FbxBlendShape*)Geometry->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-						const INT BlendShapeChannelCount = BlendShape->GetBlendShapeChannelCount();
-						
-						FString BlendShapeName = ANSI_TO_TCHAR(MakeName(BlendShape->GetName()));
-
-						for(INT ChannelIndex = 0; ChannelIndex<BlendShapeChannelCount; ++ChannelIndex)
-						{
-							FbxBlendShapeChannel* Channel = BlendShape->GetBlendShapeChannel(ChannelIndex);
-
-							if(Channel)
-							{
-								FString ChannelName = ANSI_TO_TCHAR(MakeName(Channel->GetName()));
-
-								// Maya adds the name of the blendshape and an underscore to the front of the channel name, so remove it
-								if(ChannelName.StartsWith(BlendShapeName))
-								{
-									ChannelName = ChannelName.Right(ChannelName.Len() - (BlendShapeName.Len()+1));
-								}
-
-								// Get the percentage of influence of the shape.						
-								FbxAnimCurve* Curve = Geometry->GetShapeChannel(BlendShapeIndex, ChannelIndex, (FbxAnimLayer*)CurAnimStack->GetMember(0));
-								if (Curve && Curve->KeyGetCount() > 0)
-								{
-									FCurveTrack CurveTrack;
-									appMemzero(&CurveTrack, sizeof(CurveTrack));
-									// FBX shape name is formatted as: "Blendshape$1.$2". 
-									// $1 is the number of blendshape in FBX scene
-									// $2 is the morph target name
-									// Maybe we need to set the curve name as the morph target name as ActorX plug-in
-			
-									//FString name( ANSI_TO_TCHAR( MakeName(Channel->GetName() ) ) );
-									//name += ANSI_TO_TCHAR( MakeName( Channel->GetTargetShape(0)->GetName() ) );
-									//CurveTrack.CurveName = *name;
-
-									// Using the channel name seems more correct in our testing
-									CurveTrack.CurveName = *ChannelName;
-									
-									// get key values of weight
-									TArray<FLOAT> Weights;
-									for (FbxTime CurTime = AnimTimeSpan.GetStart(); CurTime <= AnimTimeSpan.GetStop(); CurTime += FbxLongLong(46186158000) / ResampleRate)
-									{
-										FLOAT KeyValue = Curve->Evaluate(CurTime);
-										Weights.AddItem(KeyValue / 100.0);
-									}
-									CurveTrack.CurveWeights.Append(Weights);
-
-									// Add one blend shape curve
-									// make sure it has valid keys - if all 0, it doesn't have to be saved
-									if (CurveTrack.IsValidCurveTrack())
-									{
-										bMarkDirty |= CurveTrack.CompressCurveWeights();
-										DestSeq->CurveData.AddItem(CurveTrack);
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-
-		DestSeq->MarkPackageDirty(bMarkDirty);
-		
-		
-		//
-		//shape animation END
-		//
-
-		UBOOL NonIdentityScaleFound = FALSE;
-
-		// Import each track.
-		check( AnimSet->TrackBoneNames.Num() == DestSeq->RawAnimationData.Num() );
-		
-
-		for(INT TrackIdx = 0; TrackIdx < AnimSet->TrackBoneNames.Num(); TrackIdx++)
-		{
-			FRawAnimSequenceTrack& RawTrack = DestSeq->RawAnimationData(TrackIdx);
-
-			// Find the source track for this one in the AnimSet
-			INT SourceTrackIdx = TrackMap( TrackIdx );
-
-			// If bone was not found in current skeleton, use SkeletalMesh to create the track.
-			if(SourceTrackIdx == INDEX_NONE)
-			{
-				FName TrackName = AnimSet->TrackBoneNames(TrackIdx);
-				INT PatchBoneIndex = SkeletalMesh->MatchRefBone(TrackName);
-				check(PatchBoneIndex != INDEX_NONE); // Should have checked for this case above!
-
-				// Create 1-frame animation from the reference pose of the skeletal mesh.
-				// This is basically what the compression does, so should be fine.
-
-				FVector RefPosition = SkeletalMesh->RefSkeleton(PatchBoneIndex).BonePos.Position;
-				RawTrack.PosKeys.AddItem(RefPosition);
-
-				FQuat RefOrientation = SkeletalMesh->RefSkeleton(PatchBoneIndex).BonePos.Orientation;
-				// ???
-				if(PatchBoneIndex == 0)
-				{
-					RefOrientation.W *= -1.f;
-				}
-				RawTrack.RotKeys.AddItem(RefOrientation);
-			}
-		}
-
-		UINT NumFrames = 0;
-		INT Index = 0;
-		for (FbxTime CurTime = AnimTimeSpan.GetStart(); CurTime <= (AnimTimeSpan.GetStop()); CurTime += FbxLongLong(46186158000) / ResampleRate, Index++)
-		{
-			++NumFrames;
-			for(INT TrackIdx = 0; TrackIdx < AnimSet->TrackBoneNames.Num(); TrackIdx++)
-			{
-				FRawAnimSequenceTrack& RawTrack = DestSeq->RawAnimationData(TrackIdx);
-
-				//We do not want to clear these every time we loop.
-				if(CurTime == AnimTimeSpan.GetStart())
-				{
-					RawTrack.PosKeys.Empty();
-					RawTrack.RotKeys.Empty();
-				}
-
-				// Find the source track for this one in the AnimSet
-				INT SourceTrackIdx = TrackMap( TrackIdx );
-
-
-				// If bone was not found in current skeleton, use SkeletalMesh to create the track.
-				if(SourceTrackIdx != INDEX_NONE)
-				{
-					check(SourceTrackIdx >= 0 && SourceTrackIdx < TrackNum);
-
-					FbxNode* Link = SortedLinks(SourceTrackIdx);
-		
-
-					// Get node local transform returns "ParentGlobal.Inverse * Global"
-					FbxAMatrix& LocalMatrix = Scene->GetEvaluator()->GetNodeLocalTransform(Link, CurTime);
-
-					FbxAMatrix GlobalMatrix = Link->EvaluateGlobalTransform(CurTime);
-
-					FbxAMatrix ParentGlobalMatrix = Link->GetParent()->EvaluateGlobalTransform(CurTime);
-	
-					FbxVector4 ParentGlobalLinkS = ParentGlobalMatrix.GetS();
-					if (	(ParentGlobalLinkS[0] > 1.0 + SCALE_TOLERANCE || ParentGlobalLinkS[0] < 1.0 - SCALE_TOLERANCE) || 
-							(ParentGlobalLinkS[1] > 1.0 + SCALE_TOLERANCE || ParentGlobalLinkS[1] < 1.0 - SCALE_TOLERANCE) || 
-							(ParentGlobalLinkS[2] > 1.0 + SCALE_TOLERANCE || ParentGlobalLinkS[2] < 1.0 - SCALE_TOLERANCE) )
-					{
-						NonIdentityScaleFound = TRUE;
-
-						if(TrackIdx)
-						{
-							FbxAMatrix OriginalGlobalScale;
-							OriginalGlobalScale.SetS(GlobalMatrix.GetS());
-
-							FbxAMatrix InvOriginalGlobalScale = OriginalGlobalScale.Inverse();
-
-							// First, remove all scaling from the link's current global matrix
-							FbxAMatrix GlobalMtx_NoScale = GlobalMatrix;
-							GlobalMtx_NoScale = GlobalMtx_NoScale * InvOriginalGlobalScale;
-
-							// Now use the scale-less version of the bone's world matrix to convert 
-							// the parent's scale into the bone's local space
-							FbxAMatrix ParentGlobalScale;
-							ParentGlobalScale.SetS(ParentGlobalLinkS);
-
-							FbxAMatrix	Matrix;
-							Matrix = GlobalMtx_NoScale.Inverse() * ParentGlobalScale;
-
-							FbxVector4 NewLocalS = Matrix.GetS();
-
-							FbxVector4 LocalLinkT = LocalMatrix.GetT();
-
-							LocalLinkT[0] *= NewLocalS[0];
-							LocalLinkT[1] *= NewLocalS[1];
-							LocalLinkT[2] *= NewLocalS[2];
-							LocalMatrix.SetT(LocalLinkT);
-						}
-					}
-
-
-					RawTrack.PosKeys.AddItem(Converter.ConvertPos(LocalMatrix.GetT()));
-					RawTrack.RotKeys.AddItem(Converter.ConvertRotToAnimQuat(LocalMatrix.GetQ(),SourceTrackIdx));
-				}
-			}
-		}
-
-		DestSeq->NumFrames = NumFrames;
-
-		if (NonIdentityScaleFound)
-		{
-			warnf( LocalizeSecure(LocalizeUnrealEd("Prompt_NoIdentityScaleForBone"), ANSI_TO_TCHAR(SortedLinks(0)->GetName())));
-		}
-
-		PostProcessSequence(DestSeq, AdditiveAnimRebuildList);
+		Seq->SequenceName = FName(*Name);
+		Samples.Store(*Seq, Takes(I).Clock);
+		if (Samples.bFoundScaledBone)
+			Warn.Logf(TEXT("%s"), LocalizeSecure(LocalizeUnrealEd("Prompt_NoIdentityScaleForBone"), UTF8_TO_TCHAR(Bones(0)->name.data)));
+		PostProcessSequence(Seq, Additives);
 	}
-
-	// If we need to, flush the LinkupCache.
-	if (bAnimSetTrackChanged)
-	{
-		FlushLinkupCache(AnimSet, SequencesRequiringRecompression);
-	}
+	if (bChanged) FlushLinkupCache(Set, Recompress);
+	return bSuccess;
 }
-
 #endif // WITH_FBX

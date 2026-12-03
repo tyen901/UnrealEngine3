@@ -19,7 +19,78 @@
 #include "NvApexScene.h"
 #endif
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+#include "UnRetailFaceFX.h"
+#include "../FaceFX/RetailFaceFXPlayer.h"
+
+namespace
+{
+constexpr FLOAT FaceFXSubtitlePriority = 10000.f;
+
+using UE3::FaceFX::FAnim;
+using UE3::FaceFX::FAnimSet;
+using UE3::FaceFX::FActor;
+using UE3::FaceFX::FPlayer;
+
+struct FComponentFaceFX
+{
+	const USkeletalMesh* Mesh = NULL;
+	FPlayer Player;
+	DOUBLE StartTime = 0.0;
+	FLOAT SampleTime = 0.f;
+	UBOOL bStartedAudio = FALSE;
+	UBOOL bStartedClock = FALSE;
+	TArray<INT> BoneIndices;
+};
+
+DOUBLE FaceFXTime(const AActor* Owner)
+{
+	return Owner && Owner->WorldInfo ? Owner->WorldInfo->AudioTimeSeconds : appSeconds();
+}
+
+const FAnim* FindFaceFXAnim(const UFaceFXAsset& Asset, const FActor& Actor, std::string_view Group,
+	std::string_view Name, UFaceFXAnimSet*& AnimSet)
+{
+	AnimSet = NULL;
+	if (Actor.Group.Name == Group)
+	{
+		return Actor.Group.FindAnim(Name);
+	}
+	for (INT Index = 0; Index < Asset.MountedFaceFXAnimSets.Num(); ++Index)
+	{
+		UFaceFXAnimSet* Mounted = Asset.MountedFaceFXAnimSets(Index);
+		const FAnimSet* Set = UE3::FaceFX::GetRetailAnimSet(*Mounted);
+		if (Set && Set->Group.Name == Group)
+		{
+			AnimSet = Mounted;
+			return Set->Group.FindAnim(Name);
+		}
+	}
+	return nullptr;
+}
+
+USoundCue* ResolveFaceFXSound(const FAnim& Anim, const UFaceFXAsset& Asset, const UFaceFXAnimSet* Set)
+{
+#if WITH_EDITORONLY_DATA
+	const TArray<USoundCue*>& Cues = Set ? Set->ReferencedSoundCues : Asset.ReferencedSoundCues;
+	if (Cues.IsValidIndex(Anim.CueIndex))
+	{
+		return Cues(Anim.CueIndex);
+	}
+#endif
+	return NULL;
+}
+
+void DestroyFaceFXInstance(USkeletalMeshComponent& Component)
+{
+	Component.StopFaceFXAnim();
+	delete static_cast<FComponentFaceFX*>(Component.FaceFXActorInstance);
+	Component.FaceFXActorInstance = NULL;
+}
+}
+#endif
+
+#if WITH_FACEFX_SDK
 	#include "UnFaceFXSupport.h"
 	#include "UnFaceFXRegMap.h"
 	#include "UnFaceFXMaterialParameterProxy.h"
@@ -57,7 +128,7 @@
 	// Priority with which to display sounds triggered by FaceFX.
 	#define SUBTITLE_PRIORITY_FACEFX	10000
 
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 IMPLEMENT_CLASS(USkeletalMeshComponent);
 
@@ -274,7 +345,13 @@ void USkeletalMeshComponent::Attach()
 		InitAnimTree(bForceInit);
 	}
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	if (FaceFXActorInstance != NULL &&
+		(bDisableFaceFX || static_cast<FComponentFaceFX*>(FaceFXActorInstance)->Mesh != SkeletalMesh))
+	{
+		DestroyFaceFXInstance(*this);
+	}
+#elif WITH_FACEFX_SDK
 	// Are we using FaceFX features?
 	if( !bDisableFaceFX && SkeletalMesh != NULL && SkeletalMesh->FaceFXAsset != NULL && SkeletalMesh->FaceFXAsset->FaceFXActor != NULL )
 	{
@@ -303,7 +380,7 @@ void USkeletalMeshComponent::Attach()
 			FaceFXActorInstance = NULL;
 		}
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 	bRequiredBonesUpToDate = FALSE;
 	bUpdatedFixedClothVerts = FALSE;
@@ -834,7 +911,12 @@ void USkeletalMeshComponent::Detach( UBOOL bWillReattach )
 		}
 	}
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	if (!bWillReattach)
+	{
+		DestroyFaceFXInstance(*this);
+	}
+#elif WITH_FACEFX_SDK
 	// NOTE: Our FaceFX actor instance persists during reattachments, because we want the actor to retain it's current
 	//   animation state even during lighting, material and interp property changes!
   	if( !bWillReattach )
@@ -846,7 +928,7 @@ void USkeletalMeshComponent::Detach( UBOOL bWillReattach )
 			FaceFXActorInstance = NULL;
 		}
   	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 #if WITH_APEX
   	if( !bWillReattach && (ApexClothing != NULL) )
@@ -992,7 +1074,9 @@ void USkeletalMeshComponent::PostEditChangeProperty(FPropertyChangedEvent& Prope
  */
 void USkeletalMeshComponent::FinishDestroy()
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	DestroyFaceFXInstance(*this);
+#elif WITH_FACEFX_SDK
 	// Destroy our FaceFX instance if we have one.  We can't always rely on Detach() cleaning this up, because of
 	// cases where a 'Reattach' was enqueued but we never had a chance to get around to doing that
 	if( FaceFXActorInstance != NULL )
@@ -1000,7 +1084,7 @@ void USkeletalMeshComponent::FinishDestroy()
 		delete FaceFXActorInstance;
 		FaceFXActorInstance = NULL;
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 	// make sure cloth is always cleaned up before we destroy the arrays that the cloth sim
 	// has pointers into
@@ -1438,6 +1522,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 	// Update FrameCount.
 	TickCount++;
 	INT FrameCount = TickCount;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	{
 		AActor* ActorOwner = BaseSkelMeshComp->Owner;
 		if( ActorOwner )
@@ -1451,6 +1536,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 			FrameCount += ActorOwner->SkelMeshCompTickTag;
 		}
 	}
+#endif
 
 	// periodic frame skip
 	bSkipTickAnimNodes = FALSE;
@@ -1749,6 +1835,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 		}
 	}
 
+#if WITH_FACEFX_SDK
 	extern UBOOL GShouldLogOutAFrameOfFaceFXDebug;
 	extern UBOOL GShouldTraceFaceFX;
 	if ( GShouldLogOutAFrameOfFaceFXDebug == TRUE )
@@ -1768,6 +1855,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 	{
 		DebugVerifyFaceFXBoneList();
 	}
+#endif
 
 #endif // !FINAL_RELEASE
 }
@@ -2752,7 +2840,71 @@ void USkeletalMeshComponent::UpdateActiveMorphs()
 /** Performs per-frame FaceFX processing. */
 void USkeletalMeshComponent::UpdateFaceFX( TArray<FBoneAtom>& LocalTransforms, UBOOL bTickFaceFX )
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	FComponentFaceFX* State = static_cast<FComponentFaceFX*>(FaceFXActorInstance);
+	if (!State || !State->Player.IsPlaying())
+	{
+		return;
+	}
+	UBOOL bReachedEnd = FALSE;
+	if (bTickFaceFX)
+	{
+		const DOUBLE Now = FaceFXTime(Owner);
+		const FLOAT AnimStart = State->Player.GetAnimStart();
+		if (!State->bStartedClock)
+		{
+			State->bStartedClock = TRUE;
+			State->StartTime = Now;
+		}
+		if (CachedFaceFXAudioComp && CachedFaceFXAudioComp->SoundCue &&
+			CachedFaceFXAudioComp->PlaybackTime != 0.f && !CachedFaceFXAudioComp->bFinished && !GIsBenchmarking)
+		{
+			State->SampleTime = CachedFaceFXAudioComp->PlaybackTime;
+			State->StartTime = Now - (State->SampleTime - AnimStart);
+		}
+		else
+		{
+			State->SampleTime = AnimStart + static_cast<FLOAT>(Now - State->StartTime);
+		}
+		bReachedEnd = State->SampleTime >= State->Player.GetAnimEnd();
+	}
+	State->Player.Sample(State->SampleTime);
+	for (INT Index = 0; Index < State->BoneIndices.Num(); ++Index)
+	{
+		const INT MeshIndex = State->BoneIndices(Index);
+		if (!LocalTransforms.IsValidIndex(MeshIndex))
+		{
+			continue;
+		}
+		const auto Pose = State->Player.GetBone(Index);
+		const FVector Position(Pose.Position[0], -Pose.Position[1], Pose.Position[2]);
+		const FQuat Rotation(Pose.Rotation[0], -Pose.Rotation[1], Pose.Rotation[2], Pose.Rotation[3]);
+		if (FaceFXBlendMode == FXBM_Additive)
+		{
+			const auto& Ref = State->Player.GetActor()->Bones[Index].Reference;
+			const FVector RefPosition(Ref.Position[0], -Ref.Position[1], Ref.Position[2]);
+			const FQuat RefRotation(Ref.Rotation[0], -Ref.Rotation[1], Ref.Rotation[2], Ref.Rotation[3]);
+			LocalTransforms(MeshIndex).AccumulateWithAdditiveScale(FBoneAtom(Rotation, Position) - FBoneAtom(RefRotation, RefPosition));
+		}
+		else
+		{
+			LocalTransforms(MeshIndex).SetComponents(Rotation, Position);
+		}
+	}
+	if (bReachedEnd)
+	{
+		StopFaceFXAnim();
+	}
+	else if (bTickFaceFX && !State->bStartedAudio && State->SampleTime >= 0.f)
+	{
+		State->bStartedAudio = TRUE;
+		if (CachedFaceFXAudioComp && CachedFaceFXAudioComp->SoundCue)
+		{
+			CachedFaceFXAudioComp->SubtitlePriority = FaceFXSubtitlePriority;
+			CachedFaceFXAudioComp->Play();
+		}
+	}
+#elif WITH_FACEFX_SDK
 	// Note: SkeletalMesh and SkeletalMesh->FaceFXAsset cannot be NULL when 
 	// this is called.
 	if( FaceFXActorInstance )
@@ -3050,7 +3202,63 @@ void USkeletalMeshComponent::UpdateFaceFX( TArray<FBoneAtom>& LocalTransforms, U
 
 UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, const FString& AnimName, const FString& GroupName,class USoundCue* SoundCueToPlay)
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	if (bDisableFaceFX || !SkeletalMesh || !SkeletalMesh->FaceFXAsset)
+	{
+		return FALSE;
+	}
+	StopFaceFXAnim();
+	UFaceFXAsset& Asset = *SkeletalMesh->FaceFXAsset;
+	const FActor* Actor = UE3::FaceFX::GetRetailActor(Asset);
+	if (!Actor)
+	{
+		return FALSE;
+	}
+	if (FaceFXAnimSetRef)
+	{
+		Asset.MountFaceFXAnimSet(FaceFXAnimSetRef);
+	}
+	UFaceFXAnimSet* MountedSet = NULL;
+	const FAnim* Anim = FindFaceFXAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*AnimName), MountedSet);
+	if (!Anim)
+	{
+		warnf(TEXT("FaceFX %s has no sequence %s.%s"), *Asset.GetPathName(), *GroupName, *AnimName);
+		return FALSE;
+	}
+	if (!FaceFXActorInstance)
+	{
+		FaceFXActorInstance = new FComponentFaceFX;
+	}
+	FComponentFaceFX& State = *static_cast<FComponentFaceFX*>(FaceFXActorInstance);
+	UE3::FaceFX::FPlaybackError Error;
+	if (!State.Player.Play(*Actor, *Anim, Error))
+	{
+		warnf(TEXT("FaceFX %s, sequence %s.%s: %s %s (%d)"), *Asset.GetPathName(), *GroupName, *AnimName,
+			ANSI_TO_TCHAR(Error.Reason), ANSI_TO_TCHAR(Error.Name.c_str()), Error.Type);
+		return FALSE;
+	}
+	State.Mesh = SkeletalMesh;
+	State.SampleTime = State.Player.GetAnimStart();
+	State.bStartedAudio = FALSE;
+	State.bStartedClock = FALSE;
+	State.BoneIndices.Empty();
+	for (const UE3::FaceFX::FBone& Bone : Actor->Bones)
+	{
+		const FName Name(ANSI_TO_TCHAR(Bone.Name.c_str()), FNAME_Find, TRUE);
+		State.BoneIndices.AddItem(Name == NAME_None ? INDEX_NONE : SkeletalMesh->MatchRefBone(Name));
+	}
+	if (Owner)
+	{
+		CachedFaceFXAudioComp = GIsEditor && !GWorld->HasBegunPlay()
+			? Owner->PreviewGetFaceFXAudioComponent() : Owner->eventGetFaceFXAudioComponent();
+		if (CachedFaceFXAudioComp)
+		{
+			CachedFaceFXAudioComp->Stop();
+			CachedFaceFXAudioComp->SoundCue = SoundCueToPlay ? SoundCueToPlay : ResolveFaceFXSound(*Anim, Asset, MountedSet);
+		}
+	}
+	return TRUE;
+#elif WITH_FACEFX_SDK
 	//debugf(TEXT("PlayFaceFXAnim on: %s, AnimSet: %s, GroupName: %s, AnimName: %s SoundCueToPlay: %s"), *Owner->GetName(), *FaceFXAnimSetRef->GetFullName(), *GroupName, *AnimName, *SoundCueToPlay->GetFullName() );
 	SCOPE_CYCLE_COUNTER(STAT_FaceFX_PlayAnim);
 
@@ -3171,14 +3379,25 @@ UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, c
 			StopFaceFXAnim();
 		}
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 	return FALSE;
 }
 
 void USkeletalMeshComponent::StopFaceFXAnim( void )
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	if (CachedFaceFXAudioComp)
+	{
+		CachedFaceFXAudioComp->Stop();
+		CachedFaceFXAudioComp->SoundCue = NULL;
+		CachedFaceFXAudioComp = NULL;
+	}
+	if (FComponentFaceFX* State = static_cast<FComponentFaceFX*>(FaceFXActorInstance))
+	{
+		State->Player.Stop();
+	}
+#elif WITH_FACEFX_SDK
 	if( FaceFXActorInstance )
 	{
 		//debugf(TEXT("StopFaceFXAnim on: %s AnimName: %s"), *Owner->GetName(), FaceFXActorInstance->GetAnimPlayer().GetCurrentAnimName().GetAsCstr());
@@ -3195,14 +3414,17 @@ void USkeletalMeshComponent::StopFaceFXAnim( void )
 		// Stop the animation playback.
 		FaceFXActorInstance->StopAnim();
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 }
 
 
 /** Returns TRUE if Face FX is currently playing an animation */
 UBOOL USkeletalMeshComponent::IsPlayingFaceFXAnim()
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	const FComponentFaceFX* State = static_cast<const FComponentFaceFX*>(FaceFXActorInstance);
+	return State && State->Player.IsPlaying();
+#elif WITH_FACEFX_SDK
 	if( !FaceFXActorInstance )
 	{
 		return FALSE;
@@ -3217,15 +3439,15 @@ UBOOL USkeletalMeshComponent::IsPlayingFaceFXAnim()
 
 void USkeletalMeshComponent::DeclareFaceFXRegister( const FString& RegName )
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	// This will not add duplicate entries.
 	FFaceFXRegMap::AddRegisterMapping(*RegName);
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 }
 
 FLOAT USkeletalMeshComponent::GetFaceFXRegister( const FString& RegName )
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	if( FaceFXActorInstance )
 	{
 		FFaceFXRegMapEntry* pRegMapEntry = FFaceFXRegMap::GetRegisterMapping(*RegName);
@@ -3238,13 +3460,13 @@ FLOAT USkeletalMeshComponent::GetFaceFXRegister( const FString& RegName )
 			debugf(TEXT("FaceFX: WARNING Attempt to read from undeclared register %s"), *RegName);
 		}
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 	return 0.0f;
 }
 
 void USkeletalMeshComponent::SetFaceFXRegister( const FString& RegName, FLOAT RegVal, BYTE RegOp, FLOAT InterpDuration )
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	if( FaceFXActorInstance )
 	{
 		FFaceFXRegMapEntry* pRegMapEntry = FFaceFXRegMap::GetRegisterMapping(*RegName);
@@ -3273,12 +3495,12 @@ void USkeletalMeshComponent::SetFaceFXRegister( const FString& RegName, FLOAT Re
 			debugf(TEXT("FaceFX: WARNING Attempt to write to undeclared register %s"), *RegName);
 		}
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 }
 
 void USkeletalMeshComponent::SetFaceFXRegisterEx( const FString& RegName, BYTE RegOp, FLOAT FirstValue, FLOAT FirstInterpDuration, FLOAT NextValue, FLOAT NextInterpDuration )
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	if( FaceFXActorInstance )
 	{
 		FFaceFXRegMapEntry* pRegMapEntry = FFaceFXRegMap::GetRegisterMapping(*RegName);
@@ -3308,7 +3530,7 @@ void USkeletalMeshComponent::SetFaceFXRegisterEx( const FString& RegName, BYTE R
 			debugf(TEXT("FaceFX: WARNING Attempt to write to undeclared register %s"), *RegName);
 		}
 	}
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 }
 
 /** Takes sorted array Base and then adds any elements from sorted array Insert which is missing from it, preserving order. */
@@ -4330,6 +4552,22 @@ void USkeletalMeshComponent::UpdateSkelPose( FLOAT DeltaTime, UBOOL bTickFaceFX 
 }
 
 /** Used by the SkelControlFootPlacement to line-check against the world and find the point to place the foot bone. */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+UBOOL USkeletalMeshComponent::LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal)
+{
+	if (Owner)
+	{
+		FCheckResult Hit(1.0f);
+		if (!GWorld->SingleLineCheck(Hit, Owner, End, Start, TRACE_AllBlocking))
+		{
+			HitLocation = Hit.Location;
+			HitNormal = Hit.Normal;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+#else
 UBOOL USkeletalMeshComponent::LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal, const FVector& Extent)
 {
 	if( Owner )
@@ -4357,6 +4595,8 @@ UBOOL USkeletalMeshComponent::LegLineCheck(const FVector& Start, const FVector& 
 
 	return FALSE;
 }
+#endif
+
 
 //
 //	USkeletalMeshComponent::UpdateBounds
@@ -4528,8 +4768,11 @@ void USkeletalMeshComponent::UpdateBounds()
 #endif
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	Bounds.BoxExtent *= BoundsScale;
 	Bounds.SphereRadius *= BoundsScale;
+#endif
+
 
 #if !FINAL_RELEASE
 	const DOUBLE Start = appSeconds();
@@ -4832,7 +5075,9 @@ void USkeletalMeshComponent::SetSkeletalMesh(USkeletalMesh* InSkelMesh, UBOOL bK
 		OldSpaceBases = SpaceBases;
 	}
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	DestroyFaceFXInstance(*this);
+#elif WITH_FACEFX_SDK
 	// Wipe out our existing FaceFX instance if we have one, since our skeletal mesh is changing.  It will be
 	// created again in the reattachment phase below (FComponentReattachContext)
 	if( FaceFXActorInstance != NULL )
@@ -4840,7 +5085,7 @@ void USkeletalMeshComponent::SetSkeletalMesh(USkeletalMesh* InSkelMesh, UBOOL bK
 		delete FaceFXActorInstance;
 		FaceFXActorInstance = NULL;
 	}
-#endif //WITH_FACEFX
+#endif //WITH_FACEFX_SDK
 
 	{
 		FMatrix OldSkelMatrix;
@@ -7000,7 +7245,11 @@ void USkeletalMeshComponent::execPlayFaceFXAnim( FFrame& Stack, RESULT_DECL )
 	P_GET_OBJECT_REF(UFaceFXAnimSet, FaceFXAnimSetRef);
 	P_GET_STR(AnimName);
 	P_GET_STR(GroupName);
+#if UE3_RETAIL_OPEN_FACEFX
+	USoundCue* SoundCueToPlay = NULL;
+#else
 	P_GET_OBJECT_REF(USoundCue, SoundCueToPlay);
+#endif
 	P_FINISH;
 
 	*(UBOOL*)Result = PlayFaceFXAnim(FaceFXAnimSetRef, AnimName, GroupName, SoundCueToPlay);
@@ -7508,7 +7757,7 @@ void USkeletalMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray<
 void USkeletalMeshComponent::DebugVerifyFaceFXBoneList()
 {
 #if !FINAL_RELEASE
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	if ( FaceFXActorInstance )
 	{
 		FxActor* FaceFXActor = FaceFXActorInstance->GetActor();
@@ -7563,7 +7812,7 @@ void USkeletalMeshComponent::DebugVerifyFaceFXBoneList()
 			}
 		}
 	}
-#endif // #if WITH_FACEFX
+#endif // #if WITH_FACEFX_SDK
 #endif // #if !FINAL_RELEASE
 }
 
@@ -7576,7 +7825,7 @@ typedef struct
 void USkeletalMeshComponent::TraceFaceFX( UBOOL bOutput )
 {
 #if !FINAL_RELEASE
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 #if !PS3
 	static TMap<FxActor*, FaceFXActorInfo> FaceFXActorInfoList;
 
@@ -7633,7 +7882,7 @@ void USkeletalMeshComponent::TraceFaceFX( UBOOL bOutput )
 		}
 	}
 #endif //#if !PS3
-#endif //#if WITH_FACEFX
+#endif //#if WITH_FACEFX_SDK
 #endif //#if !FINAL_RELEASE
 }
 

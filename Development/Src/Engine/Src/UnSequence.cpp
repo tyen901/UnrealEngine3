@@ -36,29 +36,45 @@ UBOOL KismetFindOutputLinkTo(const USequence *Sequence, const USequenceOp *Targe
 
 // Base class declarations
 IMPLEMENT_CLASS(USequence);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceAction);
+#endif
 IMPLEMENT_CLASS(USequenceCondition);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceEvent);
+#endif
 IMPLEMENT_CLASS(USequenceFrame);
 IMPLEMENT_CLASS(USequenceFrameWrapped);
 IMPLEMENT_CLASS(USequenceObject);
 IMPLEMENT_CLASS(USequenceOp);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceVariable);
+#endif
 
 // Engine level variables
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Bool);
-IMPLEMENT_CLASS(USeqVar_External);
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Float);
+#endif
 IMPLEMENT_CLASS(UDEPRECATED_SeqVar_Group);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Int);
-IMPLEMENT_CLASS(USeqVar_Named);
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Object);
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_ObjectList);
+#endif
 IMPLEMENT_CLASS(USeqVar_ObjectVolume);
 IMPLEMENT_CLASS(USeqVar_Player);
 IMPLEMENT_CLASS(USeqVar_RandomFloat);
 IMPLEMENT_CLASS(USeqVar_RandomInt);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_String);
+#endif
 IMPLEMENT_CLASS(USeqVar_Vector);
 IMPLEMENT_CLASS(USeqVar_Character)
 
@@ -97,7 +113,9 @@ IMPLEMENT_CLASS(UDEPRECATED_SeqEvent_LevelBeginning);
 IMPLEMENT_CLASS(USeqEvent_Mover);
 IMPLEMENT_CLASS(USeqEvent_ParticleEvent);
 IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_RemoteEvent);
+#endif
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
@@ -110,7 +128,9 @@ IMPLEMENT_CLASS(USeqEvent_TouchInput);
 
 
 // Engine level actions
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_ActivateRemoteEvent);
+#endif
 IMPLEMENT_CLASS(USeqAct_ActorFactory);
 IMPLEMENT_CLASS(USeqAct_ActorFactoryEx);
 IMPLEMENT_CLASS(USeqAct_ProjectileFactory);
@@ -135,20 +155,17 @@ IMPLEMENT_CLASS(USeqAct_GetProperty);
 IMPLEMENT_CLASS(USeqAct_GetVelocity);
 IMPLEMENT_CLASS(USeqAct_GetLocationAndRotation);
 IMPLEMENT_CLASS(USeqAct_IsInObjectList);
-IMPLEMENT_CLASS(USeqAct_Latent);
-IMPLEMENT_CLASS(USeqAct_LevelStreaming);
-IMPLEMENT_CLASS(USeqAct_LevelStreamingBase);
-IMPLEMENT_CLASS(USeqAct_LevelVisibility);
 IMPLEMENT_CLASS(USeqAct_Log);
 IMPLEMENT_CLASS(USeqAct_FeatureTest);
 IMPLEMENT_CLASS(USeqAct_ModifyCover);
 IMPLEMENT_CLASS(USeqAct_ModifyHealth);
 IMPLEMENT_CLASS(USeqAct_ModifyObjectList);
 IMPLEMENT_CLASS(USeqAct_AccessObjectList);
-IMPLEMENT_CLASS(USeqAct_MultiLevelStreaming);
 IMPLEMENT_CLASS(USeqAct_PlayCameraAnim)
 IMPLEMENT_CLASS(USeqAct_ParticleEventGenerator);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
+#endif
 IMPLEMENT_CLASS(USeqAct_PlaySound);
 IMPLEMENT_CLASS(USeqAct_Possess);
 IMPLEMENT_CLASS(USeqAct_PrepareMapChange);
@@ -865,13 +882,14 @@ void AActor::PostRename()
  *
  * @return	TRUE if this variable link can be linked to the a SequenceVariable of the specified type.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL FSeqVarLink::SupportsVariableType( UClass* SequenceVariableClass, UBOOL bRequireExactClass/*=TRUE*/ ) const
 {
 	if (bAllowAnyType)
 	{
 		return TRUE;
 	}
-	else if (ExpectedType != NULL && ExpectedType->IsChildOf(USequenceVariable::StaticClass()))
+	if (ExpectedType != NULL && ExpectedType->IsChildOf(USequenceVariable::StaticClass()))
 	{
 		if( bRequireExactClass )
 		{
@@ -884,6 +902,7 @@ UBOOL FSeqVarLink::SupportsVariableType( UClass* SequenceVariableClass, UBOOL bR
 	}
 	return FALSE;
 }
+#endif
 
 /* ==========================================================================================================
 	FSeqOpOutputInputLink
@@ -915,7 +934,7 @@ UBOOL USequenceObject::IsPendingKill() const
 
 void USequenceObject::CleanUp()
 {
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 	// Remove the reference to the editor version of this object (used for Kismet debugging in PIE)
 	if ( GIsEditor )
 	{
@@ -1117,113 +1136,9 @@ FString USequenceObject::GetSeqObjFullLevelName()
 	return SeqTitle;
 }
 
-/**
- * Traverses the outer chain until a non-sequence object is found, starting with this object.
- *
- * @erturn	a pointer to the first object (including this one) in the Outer chain that does
- *			not have another sequence object as its Outer.
- */
-USequence* USequenceObject::GetRootSequence( UBOOL bOuterFallback/*=FALSE*/ )
-{
-	USequence* RootSeq = GetParentSequenceRoot();
-	if ( RootSeq == NULL )
-	{
-		if ( bOuterFallback )
-		{
-			for ( UObject* NextOuter = this; NextOuter; NextOuter = NextOuter->GetOuter() )
-			{
-				USequence* OuterSequence = Cast<USequence>(NextOuter);
-				if ( OuterSequence == NULL )
-				{
-					break;
-				}
-				else
-				{
-					RootSeq = OuterSequence;
-				}
-			}
-		}
-		else
-		{
-			RootSeq = Cast<USequence>(this);
-		}
-	}
-
-	checkf(RootSeq, TEXT("No root sequence for %s, %s"),*GetFullName(),ParentSequence != NULL ? *ParentSequence->GetFullName() : TEXT("NO PARENT"));
-	return RootSeq;
-}
-/**
- * Traverses the outer chain until a non-sequence object is found, starting with this object.
- *
- * @erturn	a pointer to the first object (including this one) in the Outer chain that does
- *			not have another sequence object as its Outer.
- */
-const USequence* USequenceObject::GetRootSequence( UBOOL bOuterFallback/*=FALSE*/ ) const
-{
-	const USequence* RootSeq = GetParentSequenceRoot();
-	if ( RootSeq == NULL )
-	{
-		if ( bOuterFallback )
-		{
-			for ( const UObject* NextOuter = this; NextOuter; NextOuter = NextOuter->GetOuter() )
-			{
-				const USequence* OuterSequence = ConstCast<USequence>(NextOuter);
-				if ( OuterSequence == NULL )
-				{
-					break;
-				}
-				else
-				{
-					RootSeq = OuterSequence;
-				}
-			}
-		}
-		else
-		{
-			RootSeq = ConstCast<USequence>(this);
-		}
-	}
-
-	checkf(RootSeq, TEXT("No root sequence for %s, %s"),*GetFullName(),ParentSequence != NULL ? *ParentSequence->GetFullName() : TEXT("NO PARENT"));
-	return RootSeq;
-}
-
-/**
- * Traverses the outer chain until a non-sequence object is found, starting with this object's ParentSequence.
- *
- * @erturn	a pointer to the first object (not including this one) in the Outer chain that does
- *			not have another sequence object as its Outer.
- */
-USequence* USequenceObject::GetParentSequenceRoot( UBOOL bOuterFallback/*=FALSE*/ ) const
-{
-	USequence* RootSeq = NULL;
-	if ( ParentSequence != NULL )
-	{
-		RootSeq = ParentSequence->GetParentSequenceRoot(bOuterFallback);
-		if ( RootSeq == NULL )
-		{
-			RootSeq = ParentSequence;
-		}
-	}
-	else
-	{
-		for ( UObject* NextOuter = GetOuter(); NextOuter; NextOuter = NextOuter->GetOuter() )
-		{
-			USequence* OuterSequence = Cast<USequence>(NextOuter);
-			if ( OuterSequence == NULL )
-			{
-				break;
-			}
-			else
-			{
-				RootSeq = OuterSequence;
-			}
-		}
-	}
-
-	return RootSeq;
-}
-
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceHierarchy.inl"
+#endif
 
 /**
  * Finds all incoming links to this object and connects them to NewSeqObj
@@ -1462,6 +1377,7 @@ void USequenceOp::UpdateObject()
 	Super::UpdateObject();
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::InitializeLinkedVariableValues()
 {
 	// if this event has sequence variables attached to the "Player Index" variable links, copy the value of PlayerIndex to those variables now
@@ -1482,6 +1398,7 @@ void USequenceOp::InitializeLinkedVariableValues()
 		*(IntVars(Idx)) = GamepadId;
 	}
 }
+#endif
 
 #if WITH_EDITOR
 void USequenceOp::CheckForErrors()
@@ -1541,6 +1458,7 @@ void USequenceOp::CheckForErrors()
 			for (INT j = 0; j < VarLink.LinkedVariables.Num(); j++)
 			{
 				USeqVar_Object* ObjectVar = Cast<USeqVar_Object>(VarLink.LinkedVariables(j));
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				if (VarLink.bModifiesLinkedObject && ObjectVar != NULL)
 				{
 					AActor* TestActor = Cast<AActor>(ObjectVar->ObjValue);
@@ -1550,6 +1468,7 @@ void USequenceOp::CheckForErrors()
 						GWarn->MapCheck_Add( MCTYPE_WARNING, TestActor, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_KismetFailToModify" ), *GetPathName(), *Reason ) ), TEXT( "KismetFailToModify" ), MCGROUP_KISMET );
 					}
 				}
+#endif
 
 				// Check if a variable is linked to a deprecated property
 				USequenceVariable* SeqVar = Cast<USequenceVariable>(VarLink.LinkedVariables(j));
@@ -1559,6 +1478,7 @@ void USequenceOp::CheckForErrors()
 				}
 			}
 			// make sure the static actor isn't "hardcoded" into the property directly
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			if (VarLink.bModifiesLinkedObject && Prop != NULL)
 			{
 				TArray<UObject*> ObjArray;
@@ -1576,6 +1496,7 @@ void USequenceOp::CheckForErrors()
 					}
 				}
 			}
+#endif
 		}
 	}
 }
@@ -1633,32 +1554,43 @@ void USequenceOp::CleanupConnections()
 }
 
 //@todo: templatize these helper funcs
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetBoolVars(TArray<UBOOL*> &outBools, const TCHAR *inDesc) const
 {
 	GetOpVars<UBOOL,USeqVar_Bool>(outBools,inDesc);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetIntVars(TArray<INT*> &outInts, const TCHAR *inDesc) const
 {
 	GetOpVars<INT,USeqVar_Int>(outInts,inDesc);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetFloatVars(TArray<FLOAT*> &outFloats, const TCHAR *inDesc) const
 {
 	GetOpVars<FLOAT,USeqVar_Float>(outFloats,inDesc);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetVectorVars(TArray<FVector*> &outVectors, const TCHAR *inDesc) const
 {
 	GetOpVars<FVector,USeqVar_Vector>(outVectors,inDesc);
 	GetOpVars<FVector,USeqVar_Object>(outVectors,inDesc);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetStringVars(TArray<FString*> &outStrings, const TCHAR *inDesc) const
 {
 	GetOpVars<FString,USeqVar_String>(outStrings,inDesc);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::GetObjectVars(TArray<UObject**>& OutObjects, const TCHAR* InDesc) const
 {
 	// search for all variables of the expected type
@@ -1724,6 +1656,7 @@ void USequenceOp::GetObjectVars(TArray<UObject**>& OutObjects, const TCHAR* InDe
 		}
 	}
 }
+#endif
 
 void USequenceOp::GetInterpDataVars(TArray<UInterpData*> &outIData, const TCHAR *inDesc)
 {
@@ -2047,6 +1980,7 @@ void USequenceOp::GetLinkedObjectsInternal(TArray<USequenceObject*>& out_Objects
  * @param	ActivatorOp		the sequence op that applied impulse to this op's input link
  * @param	InputLinkIndex	the index [into this op's InputLinks array] for the input link that was given impulse
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::OnReceivedImpulse( USequenceOp* ActivatorOp, INT InputLinkIndex )
 {
 	if ( ActivatorOp != NULL )
@@ -2063,6 +1997,7 @@ void USequenceOp::OnReceivedImpulse( USequenceOp* ActivatorOp, INT InputLinkInde
 		GamepadID = ActivatorOp->GamepadID;
 	}
 }
+#endif
 
 
 
@@ -2202,16 +2137,19 @@ void USequenceOp::PostLoad()
  * Called from parent sequence via ExecuteActiveOps, return
  * TRUE to indicate this action has completed.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequenceOp::UpdateOp(FLOAT DeltaTime)
 {
 	// dummy stub, immediately finish
 	return 1;
 }
+#endif
 
 /**
  * Called once this op has been activated, override in
  * subclasses to provide custom behavior.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::Activated()
 {
 	// Editor-only, Kismet visual debugging
@@ -2232,11 +2170,13 @@ void USequenceOp::Activated()
 	}
 #endif
 }
+#endif
 
 /**
  * Called once this op has been deactivated, default behavior
  * activates all output links.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::DeActivated()
 {
 	if ( bAutoActivateOutputLinks )
@@ -2248,10 +2188,12 @@ void USequenceOp::DeActivated()
 		}
 	}
 }
+#endif
 
 /**
  * Copies the values from all VariableLinks to the member variable [of this sequence op] associated with that VariableLink.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::PublishLinkedVariableValues()
 {
 	for (INT LinkIndex = 0; LinkIndex < VariableLinks.Num(); LinkIndex++)
@@ -2291,10 +2233,12 @@ void USequenceOp::PublishLinkedVariableValues()
 		}
 	}
 }
+#endif
 
 /**
  * Copies the values from member variables contained by this sequence op into any VariableLinks associated with that member variable.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::PopulateLinkedVariableValues()
 {
 	for (INT LinkIndex = 0; LinkIndex < VariableLinks.Num(); LinkIndex++)
@@ -2342,6 +2286,7 @@ void USequenceOp::PopulateLinkedVariableValues()
 		}
 	}
 }
+#endif
 
 /* epic ===============================================
 * ::FindConnectorIndex
@@ -2420,14 +2365,18 @@ void USequenceOp::ForceActivateOutput(INT OutputIdx)
 				}
 				else
 				{
+#if UE3_RETAIL_NATIVE_LOOKUP
+					ParentSequence->QueueDelayedSequenceOp(this, Link.Links(InputIdx), ActivateDelay);
+#else
 					ParentSequence->QueueDelayedSequenceOp(this, &Link.Links(InputIdx), ActivateDelay);
+#endif
 				}
 			}
 		}
 	}
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR && !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::SetBreakpoint(UBOOL bBreakpointOn)
 {
 	bIsBreakpointSet = bBreakpointOn;
@@ -2446,103 +2395,13 @@ void USequenceOp::SetBreakpoint(UBOOL bBreakpointOn)
 //==========================
 // USequence interface
 
-/**
- * Adds all the variables Linked to the external variable to the given variable
- * Link, recursing as necessary for multiply Linked external variables.
- */
-static void AddExternalVariablesToLink(FSeqVarLink &varLink, USeqVar_External *extVar)
-{
-	if (extVar != NULL)
-	{
-		USequence *Seq = extVar->ParentSequence;
-		if (Seq != NULL)
-		{
-			for (INT VarIdx = 0; VarIdx < Seq->VariableLinks.Num(); VarIdx++)
-			{
-				if (Seq->VariableLinks(VarIdx).LinkVar == extVar->GetFName())
-				{
-					for (INT Idx = 0; Idx < Seq->VariableLinks(VarIdx).LinkedVariables.Num(); Idx++)
-					{
-						USequenceVariable *var = Seq->VariableLinks(VarIdx).LinkedVariables(Idx);
-						if (var != NULL)
-						{
-							//debugf(TEXT("... %s"),*var->GetName());
-							// check for a Linked external variable
-							if (var->IsA(USeqVar_External::StaticClass()))
-							{
-								// and recursively add
-								AddExternalVariablesToLink(varLink,(USeqVar_External*)var);
-							}
-							else
-							{
-								// otherwise add this normal instance
-								varLink.LinkedVariables.AddUniqueItem(var);
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
-/** Find the variable referenced by name by the USeqVar_Named and add a reference to it. */
-static void AddNamedVariableToLink(FSeqVarLink& VarLink, USeqVar_Named *NamedVar)
-{	
-	// Do nothing if no variable or no type set.
-	if (NamedVar == NULL || NamedVar->ExpectedType == NULL || NamedVar->FindVarName == NAME_None)
-	{
-		return;
-	}
-	check(NamedVar->ExpectedType->IsChildOf(USequenceVariable::StaticClass()));
-	// start with the current sequence
-	USequence *Seq = NamedVar->ParentSequence;
-	while (Seq != NULL)
-	{
-		// look for named variables in this sequence
-		TArray<USequenceVariable*> Vars;
-		Seq->FindNamedVariables(NamedVar->FindVarName, FALSE, Vars, FALSE);
-		// if one was found
-		if (Vars.Num() > 0)
-		{
-			if (Vars(0)->IsA(USeqVar_External::StaticClass()))
-			{
-				// Recursively add
-				AddExternalVariablesToLink(VarLink,(USeqVar_External*)(Vars(0)));
-			}
-			else
-			{
-				// otherwise add this normal instance
-				VarLink.LinkedVariables.AddUniqueItem(Vars(0));
-			}
-			return;
-		}
-		// otherwise move to the next sequence
-		Seq = Seq->ParentSequence;
-	}
-}
-
-void USequenceObject::PostLoad()
-{
-	if (ParentSequence == NULL)
-	{
-		ParentSequence = Cast<USequence>(GetOuter());
-	}
-
-#if CONSOLE
-	// If this is running on console clear out comment string to save memory
-	// Cant cook this out as it destroys data for USeqAct_Log which should still be able to log messages to the screen on consoles
-	ObjComment.Empty();
-#endif
-
-	Super::PostLoad();
-}
-
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceObject::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 	MarkPackageDirty();
 }
+#endif
 
 /** Used for finding the editor sequence object that corresponds to a PIE sequence object */
 USequenceObject* USequenceObject::FindKismetObject()
@@ -2558,188 +2417,7 @@ USequenceObject* USequenceObject::FindKismetObject()
 	return NULL;
 }
 
-void USequence::PostLoad()
-{
-	Super::PostLoad();
-
-	// Remove NULL entries.
-	SequenceObjects.RemoveItem( NULL );
-
-	if (GetLinkerVersion() < VER_FIXED_KISMET_SEQUENCE_NAMES)
-	{
-		FString MyName = GetName();
-		FString InvalidChars = INVALID_OBJECTNAME_CHARACTERS;
-		for (INT i = 0; i < InvalidChars.Len(); i++)
-		{
-			FString Char = InvalidChars.Mid(i, 1);
-			MyName.ReplaceInline(*Char, TEXT("-"));
-		}
-		if (MyName != GetName())
-		{
-			debugf(TEXT("Fixing up Kismet sequence name: '%s' to '%s'"), *GetName(), *MyName);
-			Rename(*MyName, NULL, REN_ForceNoResetLoaders);
-		}
-	}
-}
-
-/**
- * Conditionally creates the log file for this sequence.
- */
-void USequence::CreateKismetLog()
-{
-#if !NO_LOGGING && !FINAL_RELEASE
-	// Only create log file if we're not a nested USequence Object...
-	if( ParentSequence == NULL
-	// ... and kismet logging is enabled.
-	&& GEngine->bEnableKismetLogging )
-	{
-		// Create the script log archive if necessary.
-		if( LogFile == NULL )
-		{
-			// Create string with system time to create a unique filename.
-			INT Year, Month, DayOfWeek, Day, Hour, Min, Sec, MSec;
-			appSystemTime( Year, Month, DayOfWeek, Day, Hour, Min, Sec, MSec );
-			FString	CurrentTime = FString::Printf(TEXT("%i.%02i.%02i-%02i.%02i.%02i"), Year, Month, Day, Hour, Min, Sec );
-			FString Filename = FString::Printf(TEXT("%sKismetLog-%s.log"), *appGameLogDir(), *CurrentTime);
-
-			LogFile = new FOutputDeviceFile( *Filename );
-			KISMET_LOG(TEXT("Opened Kismet log..."));
-		}
-	}
-#endif
-}
-
-/**
- * Initialize this kismet sequence.
- *  - Creates the script log (if this sequence has no parent sequence)
- *  - Registers all events with the objects that they're associated with.
- *  - Resolves all "named" and "external" variable links contained by this sequence.
- */
-void USequence::InitializeSequence()
-{
-	CreateKismetLog();
-
-	// register any events, clear null entries, and/or handle special variable types
-	NestedSequences.Empty();
-	TArray<USequenceVariable*> ExtNamedVars;
-	for (INT Idx = 0; Idx < SequenceObjects.Num(); Idx++)
-	{
-		USequenceObject* SequenceObj = SequenceObjects(Idx);
-		if (SequenceObj == NULL)
-		{
-			SequenceObjects.Remove(Idx--,1);
-			continue;
-		}
-
-		SequenceObj->Initialize();
-
-		if( SequenceObj->IsA(USequenceEvent::StaticClass()) )
-		{
-			// If event fails to register
-			if( !((USequenceEvent*)(SequenceObj))->RegisterEvent() )
-			{
-				// Put it in unregistered stack
-				UnregisteredEvents.AddItem( (USequenceEvent*)(SequenceObj) );
-			}
-		}
-		else
-		{
-			// replace any external or named variables with their Linked counterparts
-			if (SequenceObj->IsA(USeqVar_External::StaticClass()))
-			{
-				ExtNamedVars.AddItem((USeqVar_External*)SequenceObj);
-			}
-			else if (SequenceObj->IsA(USeqVar_Named::StaticClass()))
-			{
-				ExtNamedVars.AddItem((USeqVar_Named*)SequenceObj);
-			}
-			// save a reference to any nested sequences
-			else if (SequenceObj->IsA(USequence::StaticClass()))
-			{
-				NestedSequences.AddUniqueItem((USequence*)(SequenceObj));
-			}
-		}
-		USequenceOp *Op = Cast<USequenceOp>(SequenceObj);
-		if (Op != NULL)
-		{
-			for (INT ObjIdx = 0; ObjIdx < Op->VariableLinks.Num(); ObjIdx++)
-			{
-				if (Op->VariableLinks(ObjIdx).LinkedVariables.Num() == 0)
-				{
-					KISMET_LOG(TEXT("Op %s culling variable link %s"),*Op->GetFullName(),*(Op->VariableLinks(ObjIdx).LinkDesc));
-					Op->VariableLinks.Remove(ObjIdx--,1);
-				}
-				else
-				{
-					UBOOL bHasLink = FALSE;
-					for (INT VarIdx = 0; VarIdx < Op->VariableLinks(ObjIdx).LinkedVariables.Num(); VarIdx++)
-					{
-						if (Op->VariableLinks(ObjIdx).LinkedVariables(VarIdx) != NULL)
-						{
-							bHasLink = TRUE;
-							break;
-						}
-					}
-					if (!bHasLink)
-					{
-						KISMET_LOG(TEXT("Op %s culling variable link %s"),*Op->GetFullName(),*(Op->VariableLinks(ObjIdx).LinkDesc));
-						Op->VariableLinks.Remove(ObjIdx--,1);
-					}
-				}
-			}
-		}
-	}
-	// hook up external/named variables
-	if (ExtNamedVars.Num() > 0)
-	{
-		for (INT ObjIdx = 0; ObjIdx < SequenceObjects.Num(); ObjIdx++)
-		{
-			// if it's an op with variable links
-			USequenceOp *Op = Cast<USequenceOp>(SequenceObjects(ObjIdx));
-			if (Op != NULL &&
-				Op->VariableLinks.Num() > 0)
-			{
-				// for each variable,
-				for (INT VarIdx = 0; VarIdx < ExtNamedVars.Num(); VarIdx++)
-				{
-					// look for a link to the variable
-					USequenceVariable *Var = ExtNamedVars(VarIdx);
-					INT VarLinkIdx;
-					for (INT LinkIdx = 0; LinkIdx < Op->VariableLinks.Num(); LinkIdx++)
-					{
-						FSeqVarLink &Link = Op->VariableLinks(LinkIdx);
-						if (Link.LinkedVariables.FindItem(Var,VarLinkIdx))
-						{
-							// remove the placeholder var
-							Link.LinkedVariables.Remove(VarLinkIdx,1);
-							INT VarCount = Link.LinkedVariables.Num();
-							// and hookup with the proper concrete var
-							if (Var->IsA(USeqVar_External::StaticClass()))
-							{
-								AddExternalVariablesToLink(Link,(USeqVar_External*)Var);
-							}
-							else
-							{
-								AddNamedVariableToLink(Link,(USeqVar_Named*)Var);
-							}
-#if WITH_EDITORONLY_DATA
-							// Update Kismet object reference so we can display the realtime value
-							if (VarCount < Link.LinkedVariables.Num())
-							{
-								USequenceObject* KismetObject = Var->FindKismetObject();
-								if( KismetObject )
-								{
-									KismetObject->PIESequenceObject = Link.LinkedVariables(Link.LinkedVariables.Num() - 1);
-								}
-							}
-#endif // WITH_EDITORONLY_DATA
-						}
-					}
-				}
-			}
-		}
-	}
-}
+#include "UnSequenceLifecycle.inl"
 
 /**
  * Called from level startup.  Initializes the sequence and activates any level-startup
@@ -2806,7 +2484,7 @@ void USequence::BeginPlay()
 				ActivateIndices.AddItem(0);	
 				Evt->CheckActivate( GWorld->GetWorldInfo(), NULL, 0, &ActivateIndices );
 			}
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 			// associate the editor versions of these objects
 			USequenceObject* KismetObject = SequenceObjects(Idx)->FindKismetObject();
 			if(KismetObject)
@@ -2909,84 +2587,9 @@ void USequence::MarkSequencePendingKill()
 	}
 }
 
-/**
- * Overridden to release log file if opened.
- */
-void USequence::FinishDestroy()
-{
-	FOutputDeviceFile* LogFile = (FOutputDeviceFile*) this->LogFile;
-
-	if( LogFile != NULL )
-	{
-		LogFile->TearDown();
-		delete LogFile;
-		LogFile = NULL;
-	}
-	Super::FinishDestroy();
-}
-/**
- * USequence::ScriptLogf - diverts logging information to the dedicated logfile.
- */
-VARARG_BODY(void, USequence::ScriptLogf, const TCHAR*, VARARG_NONE)
-{
-	if (LogFile != NULL)
-	{
-		FOutputDeviceFile *OutFile = (FOutputDeviceFile*)LogFile;
-		INT		BufferSize	= 1024;
-		TCHAR*	Buffer		= NULL;
-		INT		Result		= -1;
-
-		while(Result == -1)
-		{
-			appSystemFree(Buffer);
-			Buffer = (TCHAR*) appSystemMalloc( BufferSize * sizeof(TCHAR) );
-			GET_VARARGS_RESULT( Buffer, BufferSize, BufferSize-1, Fmt, Fmt, Result );
-			BufferSize *= 2;
-		};
-		Buffer[Result] = 0;
-		OutFile->Serialize( *FString::Printf(TEXT("[%2.3f] %s"),GWorld ? GWorld->GetWorldInfo()->TimeSeconds : 0.f,Buffer), NAME_Log );
-		OutFile->Flush();
-		appSystemFree( Buffer );
-	}
-}
-
-VARARG_BODY(void, USequence::ScriptWarnf, const TCHAR*, VARARG_NONE)
-{
-	INT		BufferSize	= 1024;
-	TCHAR*	Buffer		= NULL;
-	INT		Result		= -1;
-
-	while(Result == -1)
-	{
-		appSystemFree(Buffer);
-		Buffer = (TCHAR*) appSystemMalloc( BufferSize * sizeof(TCHAR) );
-		GET_VARARGS_RESULT( Buffer, BufferSize, BufferSize-1, Fmt, Fmt, Result );
-		BufferSize *= 2;
-	};
-	Buffer[Result] = 0;
-	// dump it to the main log as a warning
-	debugf(NAME_Warning,Buffer);
-	if (LogFile != NULL)
-	{
-		FOutputDeviceFile *OutFile = (FOutputDeviceFile*)LogFile;
-		// dump it to the kismet log as well
-		OutFile->Serialize(*FString::Printf(TEXT("[%2.3f] %s"),GWorld ? GWorld->GetWorldInfo()->TimeSeconds : 0.f,Buffer), NAME_Warning);
-		OutFile->Flush();
-	}
-	// if enabled, send to the screen
-	if (GEngine->bOnScreenKismetWarnings)
-	{
-		for (FLocalPlayerIterator It(GEngine); It; ++It)
-		{
-			if (It->Actor != NULL)
-			{
-				It->Actor->eventClientMessage(FString::Printf(TEXT("Kismet Warning: %s"), Buffer));
-				break;
-			}
-		}
-	}
-	appSystemFree( Buffer );
-}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceLogging.inl"
+#endif
 
 /**
  * Looks for obvious errors and attempts to auto-correct them if
@@ -3054,6 +2657,7 @@ void USequence::CheckForErrors()
  * Steps through the supplied operation stack, adding any newly activated operations to
  * the top of the stack.  Returns TRUE when the OpStack is empty.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 {
 	// first check delay activations
@@ -3149,7 +2753,7 @@ UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 					LatentOp->LatentActivationTime = GWorld->GetTimeSeconds();
 				}
 
-#if !CONSOLE && WITH_EDITOR
+#if !CONSOLE && WITH_EDITOR && !UE3_RETAIL_NATIVE_LOOKUP
 				NextOp->PIEActivationTime = GWorld->GetTimeSeconds();
 #endif
 			}
@@ -3188,7 +2792,7 @@ UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 						FSeqOpOutputLink &Link = NextOp->OutputLinks(OutputIdx);
 						if (Link.bHasImpulse)
 						{
-#if !CONSOLE && WITH_EDITOR
+#if !CONSOLE && WITH_EDITOR && !UE3_RETAIL_NATIVE_LOOKUP
 							Link.PIEActivationTime = GWorld->GetTimeSeconds();
 
 							if(Link.Links.Num() > 0)
@@ -3238,6 +2842,9 @@ UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 			// clear inputs on this op
 			for (INT InputIdx = 0; InputIdx < NextOp->InputLinks.Num(); InputIdx++)
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				NextOp->InputLinks(InputIdx).bHasImpulse = FALSE;
+#else
 				// if we have multiple activations for this input
 				// ignore queued activations for latent actions since those are handled uniquely
 				if (NextOp->InputLinks(InputIdx).QueuedActivations > 0 && !NextOp->bLatentExecution)
@@ -3252,6 +2859,7 @@ UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 					NextOp->InputLinks(InputIdx).bHasImpulse = FALSE;
 					NextOp->InputLinks(InputIdx).QueuedActivations = 0;
 				}
+#endif
 			}
 			// and clear outputs
 			for (INT OutputIdx = 0; OutputIdx < NextOp->OutputLinks.Num(); OutputIdx++)
@@ -3330,27 +2938,33 @@ UBOOL USequence::ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps)
 	}
 	return (ActiveSequenceOps.Num() == 0);
 }
+#endif
 
 /**
  * Is this sequence (and parent sequence) currently enabled?
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequence::IsEnabled() const
 {
 	return (bEnabled && (ParentSequence == NULL || ParentSequence->IsEnabled()));
 }
+#endif
 
 /**
  * Set the sequence enabled flag.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequence::SetEnabled(UBOOL bInEnabled)
 {
 	bEnabled = bInEnabled;
 }
+#endif
 
 /**
  * Builds the list of currently active ops and executes them, recursing into
  * any nested sequences as well.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequence::UpdateOp(FLOAT DeltaTime)
 {
 	checkf(!HasAnyFlags(RF_Unreachable), TEXT("%s"), *GetFullName());
@@ -3384,6 +2998,7 @@ UBOOL USequence::UpdateOp(FLOAT DeltaTime)
 	}
 	return FALSE;
 }
+#endif
 
 void USequence::OnExport()
 {
@@ -3711,54 +3326,6 @@ void USequence::FindSeqObjectsByPropertyValue( const FString& SearchString, TArr
 }
 
 /** 
- *	Find all the SequenceObjects of the specified class within this Sequence and add them to the OutputObjects array. 
- *	Will look in any subSequences as well. 
- *	Objects in parent Sequences are always added to array before children.
- *
- *	@param	DesiredClass	Subclass of SequenceObject to search for.
- *	@param	OutputObjects	Output array of Objects of the desired class.
- */
-void USequence::FindSeqObjectsByClass(UClass* DesiredClass, TArray<USequenceObject*>& OutputObjects, UBOOL bRecursive) const
-{
-	for(INT i=0; i<SequenceObjects.Num(); i++)
-	{
-		if(SequenceObjects(i) != NULL && SequenceObjects(i)->IsA(DesiredClass))
-		{
-			OutputObjects.AddItem( SequenceObjects(i) );
-		}
-	}
-
-	// Look in any subSequences of this one. 
-	if (bRecursive)
-	{
-		// In the game we can optimise by using NestedSequences array - but this might not be valid in the editor
-		if(GIsGame)
-		{
-			for(INT i=0; i < NestedSequences.Num(); i++)
-			{
-				USequence* Seq = NestedSequences(i);
-				if(Seq)
-				{
-					Seq->FindSeqObjectsByClass(DesiredClass, OutputObjects, bRecursive);
-				}
-			}
-		}
-		else
-		{
-			for(INT i=0; i < SequenceObjects.Num(); i++)
-			{
-				USequence* Seq = Cast<USequence>( SequenceObjects(i) );
-				if(Seq)
-				{
-					Seq->FindSeqObjectsByClass(DesiredClass, OutputObjects, bRecursive);
-				}
-			}
-		}
-	}
-}
-
-
-/** 
  *	Searches this Sequence (and subSequences) for SequenceObjects which contain the given string in their name (ie substring match). 
  *	Will only add results to OutputObjects if they are not already there.
  *
@@ -3842,57 +3409,8 @@ void USequence::FindSeqObjectsByObjectName(FName Name, TArray<USequenceObject*>&
 	}
 }
 
-/** 
- *	Search this Sequence and all subSequences to find USequenceVariables with the given VarName.
- *	This function can also find uses of a named variable.
- *
- *	@param	VarName			Checked against VarName (or FindVarName) to find particular Variable.
- *	@param	bFindUses		Instead of find declaration of variable with given name, will find uses of it.
- *  @param	OutputVars		Results of search - array containing found Sequence Variables which match supplied name.
- */
-void USequence::FindNamedVariables(FName VarName, UBOOL bFindUses, TArray<USequenceVariable*>& OutputVars, UBOOL bRecursive) const
-{
-	// If no name passed in, never return variables.
-	if(VarName == NAME_None)
-	{
-		return;
-	}
 
-	// Iterate over Objects in this Sequence
-	for(INT i=0; i<SequenceObjects.Num(); i++)
-	{
-		if(bFindUses)
-		{
-			// Check any USeqVar_Named.
-			USeqVar_Named* NamedVar = Cast<USeqVar_Named>( SequenceObjects(i) );
-			if(NamedVar && NamedVar->FindVarName == VarName)
-			{
-				OutputVars.AddUniqueItem(NamedVar);
-			}
-		}
-		else
-		{
-			// Check any SequenceVariables.
-			USequenceVariable* SeqVar = Cast<USequenceVariable>( SequenceObjects(i) );
-			if(SeqVar && SeqVar->VarName == VarName)
-			{
-				OutputVars.AddUniqueItem(SeqVar);
-			}
-		}
 
-		// Check any subSequences.
-		if (bRecursive)
-		{
-			USequence* SubSeq = Cast<USequence>( SequenceObjects(i) );
-			if(SubSeq)
-			{
-				SubSeq->FindNamedVariables( VarName, bFindUses, OutputVars );
-			}
-		}
-	}
-}
-
-	
 /**
  * Finds all sequence objects contained by this sequence which are linked to any of the specified objects
  *
@@ -4469,6 +3987,7 @@ ULevel* USequence::GetLevel() const
  *
  * @return	TRUE if the sequence operation was successfully added to the list.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequence::QueueSequenceOp( USequenceOp* NewSequenceOp, UBOOL bPushTop/*=FALSE*/ )
 {
 	UBOOL bResult = FALSE;
@@ -4484,6 +4003,7 @@ UBOOL USequence::QueueSequenceOp( USequenceOp* NewSequenceOp, UBOOL bPushTop/*=F
 	}
 	return bResult;
 }
+#endif
 
 /**
  * Adds the specified SequenceOp to this sequence's list of DelayedActivatedOps.
@@ -4494,6 +4014,7 @@ UBOOL USequence::QueueSequenceOp( USequenceOp* NewSequenceOp, UBOOL bPushTop/*=F
  *
  * @return	TRUE if the sequence operation was successfully added to the list.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequence::QueueDelayedSequenceOp( USequenceOp* NewSequenceOp, FSeqOpOutputInputLink* Link, FLOAT ActivateDelay )
 {
 	USequenceOp *LinkedOp = Link->LinkedOp;
@@ -4529,6 +4050,7 @@ UBOOL USequence::QueueDelayedSequenceOp( USequenceOp* NewSequenceOp, FSeqOpOutpu
 	}
 	return FALSE;
 }
+#endif
 
 
 /**
@@ -4730,6 +4252,7 @@ void USequence::RemoveObjects(const TArray<USequenceObject*>& InObjects)
 }
 
 /** Force all named variables, remote actions, and remote events to update status in this sequence. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequence::UpdateNamedVarStatus()
 {
 	for (INT Idx = 0; Idx < SequenceObjects.Num(); Idx++)
@@ -4741,8 +4264,10 @@ void USequence::UpdateNamedVarStatus()
 		}
 	}
 }
+#endif
 
 /** Iterate over all SeqAct_Interp (Matinee) actions calling UpdateConnectorsFromData on them, to ensure they are up to date. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequence::UpdateInterpActionConnectors()
 {
 	TArray<USequenceObject*> MatineeActions;
@@ -4756,6 +4281,7 @@ void USequence::UpdateInterpActionConnectors()
 		TestAction->UpdateConnectorsFromData();
 	}
 }
+#endif
 
 /** 
  * Determine if this sequence (or any of its subsequences) references a certain object.
@@ -4867,18 +4393,6 @@ UBOOL USequence::ContainsSequenceObject( USequenceObject* SearchObject, UBOOL bR
 	return bResult;
 }
 
-void USequence::execFindSeqObjectsByClass(FFrame &Stack,RESULT_DECL)
-{
-	P_GET_OBJECT(UClass, DesiredClass);
-	P_GET_UBOOL(bRecursive);
-	P_GET_TARRAY_REF(USequenceObject*,OutputObjects);
-	P_FINISH;
-
-	check( DesiredClass->IsChildOf(USequenceObject::StaticClass()) );
-
-	FindSeqObjectsByClass(DesiredClass, OutputObjects, bRecursive);
-}
-
 void USequence::execFindSeqObjectsByName(FFrame &Stack,RESULT_DECL)
 {
 	P_GET_STR(ObjName);
@@ -4917,6 +4431,7 @@ void USequenceEvent::CheckForErrors()
 /**
  * Adds this Event to the appropriate Object at runtime.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequenceEvent::RegisterEvent()
 {
 	if ( Originator != NULL && !Originator->IsPendingKill() )
@@ -4930,17 +4445,21 @@ UBOOL USequenceEvent::RegisterEvent()
 
 	return bRegistered;
 }
+#endif
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceEvent::DebugActivateEvent(AActor *InOriginator, AActor *InInstigator, TArray<INT> *ActivateIndices)
 {
 	ActivateEvent( InOriginator, InInstigator, ActivateIndices );
 }
+#endif
 
 
 /**
  * Causes the Event to become active, filling out any associated variables, etc.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceEvent::ActivateEvent(AActor *InOriginator, AActor *InInstigator, TArray<INT> *ActivateIndices, UBOOL bPushTop/*=FALSE*/, UBOOL bFromQueued)
 {
 	// fill in any properties for this Event
@@ -4983,7 +4502,9 @@ void USequenceEvent::ActivateEvent(AActor *InOriginator, AActor *InInstigator, T
 		eventActivated();
 
 #if !CONSOLE && WITH_EDITOR
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		PIEActivationTime = GWorld->GetTimeSeconds();
+#endif
 		ActivateCount++;
 #endif
 
@@ -5028,12 +4549,14 @@ void USequenceEvent::ActivateEvent(AActor *InOriginator, AActor *InInstigator, T
 		ParentSequence->QueueSequenceOp(this, bPushTop);
 	}
 }
+#endif
 
 /**
  * Checks if this Event could be activated, and if bTest == false
  * then the Event will be activated with the specified actor as the
  * instigator.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequenceEvent::CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest, TArray<INT>* ActivateIndices, UBOOL bPushTop)
 {
 	UBOOL bActivated = FALSE;
@@ -5073,10 +4596,12 @@ UBOOL USequenceEvent::CheckActivate(AActor *InOriginator, AActor *InInstigator, 
 #endif
 	return bActivated;
 }
+#endif
 
 /**
  * Fills in the value of the "Instigator" VariableLink
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceEvent::InitializeLinkedVariableValues()
 {
 	Super::InitializeLinkedVariableValues();
@@ -5089,10 +4614,12 @@ void USequenceEvent::InitializeLinkedVariableValues()
 		*(ObjVars(Idx)) = Instigator;
 	}
 }
+#endif
 
 /**
  * Script handler for USequenceEvent::CheckActivate.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceEvent::execCheckActivate(FFrame &Stack, RESULT_DECL)
 {
 	P_GET_ACTOR(InOriginator);
@@ -5106,6 +4633,7 @@ void USequenceEvent::execCheckActivate(FFrame &Stack, RESULT_DECL)
 	// then that function will always have an array to pass in, even if that argument is skipped when calling it
 	*(UBOOL*)Result = CheckActivate(InOriginator, InInstigator, bTest, (pActivateIndices != NULL && pActivateIndices->Num() > 0) ? pActivateIndices : NULL, bPushTop);
 }
+#endif
 
 //==========================
 // USeqEvent_Touch interface
@@ -5291,6 +4819,7 @@ UBOOL USeqEvent_Touch::CheckUnTouchActivate(AActor *InOriginator, AActor *InInst
 //==========================
 // USequenceAction interface
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Converts a sequence action class name into a handle function, so for example "SeqAct_ActionName"
  * would return "OnActionName".
@@ -5422,97 +4951,9 @@ void USequenceAction::Activated()
 		}
 	}
 }
+#endif
 
-//==========================
-// USeqAct_Latent interface
 
-void USeqAct_Latent::Activated()
-{
-	bAborted = FALSE;
-	Super::Activated();
-	// if no actors handled this action then abort
-	if (LatentActors.Num() == 0)
-	{
-		bAborted = TRUE;
-	}
-}
-
-/**
- * Overridden to store a reference to the targeted actor.
- */
-void USeqAct_Latent::PreActorHandle(AActor *inActor)
-{
-	if (inActor != NULL)
-	{
-		KISMET_LOG(TEXT("--> Attaching Latent action %s to actor %s"),*GetName(),*inActor->GetName());
-		LatentActors.AddItem(inActor);
-		inActor->LatentActions.AddItem(this);
-	}
-}
-
-void USeqAct_Latent::AbortFor(AActor* LatentActor)
-{
-	// make sure the actor exists in our list
-	check(LatentActor != NULL && "Trying abort Latent action with a NULL actor");
-	if (!bAborted)
-	{
-		UBOOL bFoundEntry = FALSE;
-		KISMET_LOG(TEXT("%s attempt abort by %s"),*GetName(),*LatentActor->GetName());
-		for (INT Idx = 0; Idx < LatentActors.Num() && !bFoundEntry; Idx++)
-		{
-			if (LatentActors(Idx) == LatentActor)
-			{
-				bFoundEntry = TRUE;
-			}
-		}
-		if (bFoundEntry)
-		{
-			KISMET_LOG(TEXT("%s aborted by %s"),*GetName(),*LatentActor->GetName());
-			bAborted = TRUE;
-		}
-	}
-}
-
-/**
- * Checks to see if all actors associated with this action
- * have either been destroyed or have finished the latent action.
- */
-UBOOL USeqAct_Latent::UpdateOp(FLOAT DeltaTime)
-{										
-	// check to see if this has been aborted
-	if (bAborted)
-	{
-		// clear the Latent actors list
-		LatentActors.Empty();
-	}
-	else
-	{
-		// iterate through the Latent actors list,
-		for (INT Idx = 0; Idx < LatentActors.Num(); Idx++)
-		{
-			AActor *Actor = LatentActors(Idx);
-			// if the actor is invalid or no longer is referencing this action
-			if (Actor == NULL || Actor->IsPendingKill() || !Actor->LatentActions.ContainsItem(this))
-			{
-				// remove the actor from the latent list
-				LatentActors.Remove(Idx--,1);
-			}
-		}
-	}
-	// return true when our Latentactors list is empty, to indicate all have finished processing
-	return (!eventUpdate(DeltaTime) && LatentActors.Num() == 0);
-}
-
-void USeqAct_Latent::DeActivated()
-{
-	// if aborted then activate second Link, otherwise default Link
-	if(OutputLinks.Num() > 0)
-	{
-		INT LinkIdx = ((bAborted && OutputLinks.Num() > 1) ? 1 : 0);
-		OutputLinks(LinkIdx).ActivateOutputLink();
-	}
-	bAborted = FALSE;
-}
 
 //==========================
 // USeqAct_Gate interface
@@ -5532,6 +4973,7 @@ void USeqAct_Toggle::PostLoad()
 	Super::PostLoad();
 
 	// fix up bModifiesLinkedObject in old objects
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GIsEditor && !IsTemplate(RF_ClassDefaultObject) && VariableLinks.Num() > 0)
 	{
 		USeqAct_Toggle* Default = GetClass()->GetDefaultObject<USeqAct_Toggle>();
@@ -5540,6 +4982,7 @@ void USeqAct_Toggle::PostLoad()
 			VariableLinks(0).bModifiesLinkedObject = TRUE;
 		}
 	}
+#endif
 }
 
 /**
@@ -5597,6 +5040,7 @@ void USeqAct_Toggle::Activated()
 				Event->bEnabled = !(Event->bEnabled);
 				KISMET_LOG(TEXT("----> toggled, status? %s"),Event->bEnabled?TEXT("Enabled"):TEXT("Disabled"));
 			}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// relay the toggle to any duplicate events
 			for (INT EvtIdx = 0; EvtIdx < Event->DuplicateEvts.Num(); EvtIdx++)
 			{
@@ -5607,6 +5051,7 @@ void USeqAct_Toggle::Activated()
 					DupEvt->eventToggled();
 				}
 			}
+#endif
 			Event->eventToggled();
 		}
 	}
@@ -5618,6 +5063,7 @@ void USeqAct_Toggle::Activated()
 // USequenceVariable
 
 /** If we changed VarName, update NamedVar status globally. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceVariable::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
@@ -5628,11 +5074,13 @@ void USequenceVariable::PostEditChangeProperty(FPropertyChangedEvent& PropertyCh
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif
 
 /**
  * Returns whether this SequenceObject can exist in a sequence without being linked to anything else (i.e. does not require
  * another sequence object to activate it)
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL USequenceVariable::IsStandalone() const
 {
 	UBOOL bResult = FALSE;
@@ -5648,12 +5096,14 @@ UBOOL USequenceVariable::IsStandalone() const
 
 	return bResult;
 }
+#endif
 
 /**
  * Finds all incoming links to this object and connects them to NewSeqObj
  * Used in ConvertObject()
  */
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceVariable::ConvertObjectInternal(USequenceObject* NewSeqObj, INT LinkIdx)
 {
 	const USequenceVariable* OldVariable = this;
@@ -5687,10 +5137,12 @@ void USequenceVariable::ConvertObjectInternal(USequenceObject* NewSeqObj, INT Li
 		}
 	}
 }
+#endif
 
 /* ==========================================================================================================
 	USeqVar_Bool
 ========================================================================================================== */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Bool::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5716,7 +5168,9 @@ void USeqVar_Bool::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLin
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Bool::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5734,7 +5188,9 @@ void USeqVar_Bool::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLi
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Float::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5771,7 +5227,9 @@ void USeqVar_Float::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLi
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Float::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5802,7 +5260,9 @@ void USeqVar_Float::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarL
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Int::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5840,7 +5300,9 @@ void USeqVar_Int::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Int::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -5871,6 +5333,7 @@ void USeqVar_Int::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLin
 		}
 	}
 }
+#endif
 
 void USeqVar_Vector::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
@@ -5961,6 +5424,7 @@ void USeqVar_Vector::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVar
 }
 
 /** Returns a pointer to a vector representing the object's location */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FVector* USeqVar_Object::GetRef()
 {
 	AActor* ActorValue = Cast<AActor>(ObjValue);
@@ -5978,7 +5442,9 @@ FVector* USeqVar_Object::GetRef()
 	}
 	return NULL;
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Object::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	// Filter out UFields so arbitrary properties won't be directly accessible in Kismet
@@ -5991,10 +5457,12 @@ void USeqVar_Object::PostEditChangeProperty(FPropertyChangedEvent& PropertyChang
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FString USeqVar_Object::GetValueStr()
 {
-#if !CONSOLE && WITH_EDITOR
+#if !CONSOLE && WITH_EDITOR && !UE3_RETAIL_NATIVE_LOOKUP
 	if ( GKismetRealtimeDebugging )
 	{
 		USeqVar_Object* PIEVar = Cast<USeqVar_Object>(PIESequenceObject);
@@ -6006,7 +5474,9 @@ FString USeqVar_Object::GetValueStr()
 #endif
 	return FString::Printf(TEXT("%s"), ObjValue != NULL ? *ObjValue->GetName() : TEXT("???"));
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Object::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -6171,7 +5641,9 @@ void USeqVar_Object::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarL
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_Object::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -6202,7 +5674,9 @@ void USeqVar_Object::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVar
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_String::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -6248,7 +5722,9 @@ void USeqVar_String::PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarL
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_String::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink)
 {
 	if (Op != NULL && Property != NULL)
@@ -6287,6 +5763,7 @@ void USeqVar_String::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVar
 		}
 	}
 }
+#endif
 
 //==========================
 // USeqVar_Player interface
@@ -6462,18 +5939,23 @@ UObject** UDEPRECATED_SeqVar_Group::GetObjectRef(INT Idx)
 // USeqVar_Object List
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_ObjectList::OnCreated()
 {
 	Super::OnCreated();
 	ObjList.Empty();
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_ObjectList::OnExport()
 {
 	// we need to see how to export arrays here, let's look at inventory
 }
+#endif
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UObject** USeqVar_ObjectList::GetObjectRef( INT Idx )
 {
 	UObject** Retval = NULL;
@@ -6487,8 +5969,10 @@ UObject** USeqVar_ObjectList::GetObjectRef( INT Idx )
 
 	return Retval;
 }
+#endif
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FString USeqVar_ObjectList::GetValueStr()
 {
 	FString Retval = FString::Printf(TEXT("ObjectList Entries(%d):  "), ObjList.Num());
@@ -6503,7 +5987,9 @@ FString USeqVar_ObjectList::GetValueStr()
 
 	return Retval;
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqVar_ObjectList::PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent)
 {
 	// Filter out UFields so arbitrary properties won't be directly accessible in Kismet
@@ -6529,6 +6015,7 @@ void USeqVar_ObjectList::PostEditChangeChainProperty(FPropertyChangedChainEvent&
 	
 	Super::PostEditChangeChainProperty(PropertyChangedEvent);
 }
+#endif
 
 
 //==========================
@@ -6797,236 +6284,9 @@ void USeqAct_IsInObjectList::DeActivated()
 }
 
 
-//==========================
-// USeqVar_External 
-
-
-/** PostLoad to ensure color is correct. */
-void USeqVar_External::PostLoad()
-{
-	Super::PostLoad();
-#if WITH_EDITORONLY_DATA
-	if(ExpectedType)
-	{
-		ObjColor = ExpectedType->GetDefaultObject<USequenceVariable>()->ObjColor;
-	}
-#endif // WITH_EDITORONLY_DATA
-}
-
-/**
- * Overridden to update the expected variable type and parent
- * Sequence connectors.
- */
-void USeqVar_External::OnConnect(USequenceObject *connObj, INT connIdx)
-{
-#if WITH_EDITORONLY_DATA
-	USequenceOp *op = Cast<USequenceOp>(connObj);
-	if ( op != NULL && op->VariableLinks.IsValidIndex(connIdx) )
-	{
-		FSeqVarLink& VarLink = op->VariableLinks(connIdx);
-
-		// figure out where we're connected, and what the type is
-		INT VarIdx = 0;
-		if ( VarLink.LinkedVariables.FindItem(this,VarIdx) )
-		{
-			ExpectedType = VarLink.ExpectedType;
-			USequenceVariable* Var = ExpectedType->GetDefaultObject<USequenceVariable>();
-			if ( Var != NULL )
-			{
-				ObjColor = Var->ObjColor;
-			}
-		}
-	}
-#endif // WITH_EDITORONLY_DATA
-
-	GetOuterUSequence()->UpdateConnectors();
-	Super::OnConnect(connObj,connIdx);
-}
-
-FString USeqVar_External::GetValueStr()
-{
-	// if we have been Linked, reflect that in the description
-	if (ExpectedType != NULL &&
-		ExpectedType != USequenceVariable::StaticClass())
-	{
-		return FString::Printf(TEXT("Ext. %s"),*ExpectedType->GetDefaultObject<USequenceObject>()->ObjName);
-	}
-	else
-	{
-		return FString(TEXT("Ext. ???"));
-	}
-}
-
-//==========================
-// USeqVar_Named
-
-/** Overridden to update the expected variable type. */
-void USeqVar_Named::OnConnect(USequenceObject *connObj, INT connIdx)
-{
-#if WITH_EDITORONLY_DATA
-	USequenceOp *op = Cast<USequenceOp>(connObj);
-	if ( op != NULL && op->VariableLinks.IsValidIndex(connIdx) )
-	{
-		FSeqVarLink& VarLink = op->VariableLinks(connIdx);
-
-		// figure out where we're connected, and what the type is
-		INT VarIdx = 0;
-		if (VarLink.LinkedVariables.FindItem(this,VarIdx))
-		{
-			ExpectedType = VarLink.ExpectedType;
-			USequenceVariable* Var = ExpectedType->GetDefaultObject<USequenceVariable>();
-			if( Var != NULL )
-			{
-				ObjColor = Var->ObjColor;
-			}			
-		}
-	}
-#endif // WITH_EDITORONLY_DATA
-
-	Super::OnConnect(connObj,connIdx);
-}
-
-/** Text in Named variables is VarName we are Linking to. */
-FString USeqVar_Named::GetValueStr()
-{
-	// Show the VarName we this variable should Link to.
-	if(FindVarName != NAME_None)
-	{
-		return FString::Printf(TEXT("< %s >"), *FindVarName.ToString());
-	}
-	else
-	{
-		return FString(TEXT("< ??? >"));
-	}
-}
-
-/** PostLoad to ensure colour is correct. */
-void USeqVar_Named::PostLoad()
-{
-	Super::PostLoad();
-
-#if WITH_EDITORONLY_DATA
-	if(ExpectedType)
-	{
-		ObjColor = ExpectedType->GetDefaultObject<USequenceVariable>()->ObjColor;
-	}
-#endif // WITH_EDITORONLY_DATA
-}
-
-/** If we changed FindVarName, update NamedVar status globally. */
-void USeqVar_Named::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if( PropertyThatChanged && PropertyThatChanged->GetFName() == FName(TEXT("FindVarName")) )
-	{
-		if( ParentSequence != NULL )
-		{
-			ParentSequence->UpdateNamedVarStatus();
-		}
-
-		USequence* RootSeq = GetRootSequence();
-		if( RootSeq != NULL )
-		{
-			RootSeq->UpdateInterpActionConnectors();
-		}
-	}
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
-/** 
- *	Check this variable is ok, and set bStatusIsOk accordingly. 
- */
-void USeqVar_Named::UpdateStatus()
-{
-	bStatusIsOk = FALSE;
-	// Do nothing if no variable name specified yet
-	if (FindVarName == NAME_None)
-	{
-		return;
-	}
-
-	// start with the current sequence
-	USequence *Seq = ParentSequence;
-	while (Seq != NULL)
-	{
-		// look for named variables in this sequence
-		TArray<USequenceVariable*> Vars;
-		Seq->FindNamedVariables(FindVarName, FALSE, Vars, FALSE);
-
-		// if one was found
-		if (Vars.Num() > 0)
-		{
-			USequenceVariable *Var = Vars(0);
-			if (Var != NULL)
-			{
-				// If we're referencing an External variable, use that variable's ExpectedType
-				if( Var->GetClass() == USeqVar_External::StaticClass() )
-				{
-					ExpectedType = (Cast<USeqVar_External>(Var))->ExpectedType;
-				}
-				else
-				{
-					ExpectedType = Var->GetClass();
-				}
-			
-				if (ValidateVarLinks())
-				{
-					bStatusIsOk = TRUE;
-				}
-			}
-			return;
-		}
-		// otherwise move to the next sequence
-		// special check for streaming levels 
-		if (Seq->ParentSequence == NULL)
-		{
-			// look up to the persistent level base sequence
-			// since it will be the parent sequence when actually streamed in
-			if (GWorld->PersistentLevel->GameSequences.Num() > 0 && Seq != GWorld->PersistentLevel->GameSequences(0))
-			{
-				Seq = GWorld->PersistentLevel->GameSequences(0);
-			}
-			else
-			{
-				Seq = NULL;
-			}
-		}
-		else
-		{
-			Seq = Seq->ParentSequence;
-		}
-	}
-}
-
-UBOOL USeqVar_Named::ValidateVarLinks()
-{
-	// iterate through all other objects, looking for output links that point to this op
-	if ( ParentSequence )
-	{
-		for ( INT chkIdx = 0; chkIdx < ParentSequence->SequenceObjects.Num(); ++chkIdx )
-		{
-			// if it is a sequence op,
-			USequenceOp *ChkOp = Cast<USequenceOp>(ParentSequence->SequenceObjects(chkIdx));
-			if ( ChkOp != NULL )
-			{
-				// iterate through this op's variable links
-				for ( INT linkIdx = 0; linkIdx < ChkOp->VariableLinks.Num(); ++linkIdx )
-				{
-					// iterate through all the variables linked to this variable link
-					for ( INT inputIdx = 0; inputIdx < ChkOp->VariableLinks(linkIdx).LinkedVariables.Num(); ++inputIdx )
-					{
-						if ( ChkOp->VariableLinks(linkIdx).LinkedVariables(inputIdx) == this && !ChkOp->VariableLinks(linkIdx).SupportsVariableType(ExpectedType, FALSE) )
-						{
-							return FALSE;
-						}
-					}
-				}
-			}
-		}
-	}
-	return TRUE;
-}
-
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceNamedVariables.inl"
+#endif
 
 //==========================
 // USeqAct_SetCameraTarget interface
@@ -7057,13 +6317,13 @@ void USeqAct_SetCameraTarget::Activated()
 * ::UpdateOp
 *
 * Update parameters over time
-* 
+*
 */
 UBOOL USeqAct_SetDOFParams::UpdateOp(FLOAT DeltaTime)
 {
 #if GEMINI_TODO
 	// if this is running on the server then we need to NOT process
-	if( ( GRenderDevice == NULL ) 
+	if( ( GRenderDevice == NULL )
 		|| ( GRenderDevice->PostProcessManager == NULL )
 		)
 	{
@@ -7940,7 +7200,11 @@ void USeqAct_FinishSequence::Activated()
 						FLOAT ActivateDelay = OutputLink.ActivateDelay + LinkedOp->InputLinks(Link.InputLinkIdx).ActivateDelay;
 						if (ActivateDelay > 0.f)
 						{
-							Seq->ParentSequence->QueueDelayedSequenceOp(this, &Link, ActivateDelay);			
+#if UE3_RETAIL_NATIVE_LOOKUP
+							Seq->ParentSequence->QueueDelayedSequenceOp(this, Link, ActivateDelay);
+#else
+							Seq->ParentSequence->QueueDelayedSequenceOp(this, &Link, ActivateDelay);
+#endif
 						}
 						else if( LinkedOp->InputLinks(Link.InputLinkIdx).ActivateInputLink() )
 						{
@@ -8184,7 +7448,11 @@ void USeqAct_Log::OutputLog()
 				USeqVar_RandomInt *RandInt = Cast<USeqVar_RandomInt>(Var);
 				if (RandInt != NULL)
 				{
+#if UE3_RETAIL_NATIVE_LOOKUP
+					INT* IntValue = RandInt->GetIntRef();
+#else
 					INT *IntValue = RandInt->GetRef();
+#endif
 					LogString = FString::Printf(TEXT("%s %d"),*LogString,*IntValue);
 				}
 				else
@@ -9630,6 +8898,7 @@ void USeqAct_SetLocation::Activated()
 *
 * =====================================================
 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_AttachToEvent::Activated()
 {
 	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
@@ -9705,6 +8974,7 @@ void USeqAct_AttachToEvent::Activated()
 		}
 	}
 }
+#endif
 
 /**
  * Overloaded to see if any new inputs have been activated for this
@@ -10002,7 +9272,7 @@ void USeqAct_GetProperty::Activated()
 			TArray<UObject**> ObjVars;
 			GetObjectVars(ObjVars,TEXT("Object"));
 			TArray<INT*> IntVars;
-			GetOpVars<INT,USeqVar_Int>(IntVars,TEXT("Int"));
+			GetIntVars(IntVars,TEXT("Int"));
 			//GetIntVars(IntVars,TEXT("Int"));
 			TArray<FLOAT*> FloatVars;
 			GetFloatVars(FloatVars,TEXT("Float"));
@@ -10109,435 +9379,13 @@ void USeqAct_GetProperty::Activated()
 }
 
 
-/**
- * Given a level name, returns a level name that will work with Play on Editor or Play on Console
- *
- * @param	InLevelName		Raw level name (no UEDPIE or UED<console> prefix)
- */
-static FName MakeSafeLevelName( const FName& InLevelName )
-{
-	// Special case for PIE, the PackageName gets mangled.
-	FName SafeLevelName = InLevelName;
 
-	if( GIsPlayInEditorWorld )
-	{
-		SafeLevelName = *FString::Printf(PLAYWORLD_PACKAGE_PREFIX TEXT("%s"), *InLevelName.ToString() );
-	}
-#if !FINAL_RELEASE		// Don't bother checking for Play on Console packages in final release builds
-	else if( !GIsEditor && ensure( !GIsRoutingPostLoad ) )		// Can't call GetOutermost during loading as Package outer isn't set at that time
-	{
-		// Are we running a "play on console" map package?
-		const FString WorldPackageFilename( FFilename( GWorld->GetOutermost()->GetName() ).GetBaseFilename() );
-
-		// Check for Play on PC.  That prefix is a bit special as it's only 5 characters. (All others are 6)
-		if( WorldPackageFilename.StartsWith( FString( PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX ) + TEXT( "PC") ) )
-		{
-			FString PlayOnConsolePrefix = WorldPackageFilename.Left( 5 );
-			SafeLevelName = *FString( PlayOnConsolePrefix + InLevelName.ToString() );
-		}
-		else if( WorldPackageFilename.StartsWith( FString( PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX ) + TEXT( "WiiU") ) )
-		{
-			FString PlayOnConsolePrefix = WorldPackageFilename.Left( 7 );
-			SafeLevelName = *FString( PlayOnConsolePrefix + InLevelName.ToString() );
-		}
-		else if( WorldPackageFilename.StartsWith( PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX ) )
-		{
-			// This is a Play on Console map package prefix. (6 characters)
-			FString PlayOnConsolePrefix = WorldPackageFilename.Left( 6 );
-			SafeLevelName = *FString( PlayOnConsolePrefix + InLevelName.ToString() );
-		}
-	}
-#endif
-
-	return SafeLevelName;
-}
-
-
-/**
- * Helper function to potentially find a level streaming object by name and cache the result
- *
- * @param	LevelStreamingObject	[in/out]	Level streaming object, can be NULL
- * @param	LevelName							Name of level to search streaming object for in case Level is NULL
- * @return	level streaming object or NULL if none was found
- */
-static ULevelStreaming* FindAndCacheLevelStreamingObject( ULevelStreaming*& LevelStreamingObject, FName LevelName )
-{
-	// Search for the level object by name.
-	if( !LevelStreamingObject && LevelName != NAME_None )
-	{
-		const FName SearchName = MakeSafeLevelName( LevelName );
-
-#if !CONSOLE
-		// look for Play on PC package name
-		FName SearchNamePC = *FString::Printf(PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX CONSOLESUPPORT_NAME_PC TEXT("%s"),*LevelName.ToString());
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceLatent.inl"
+#include "UnSequenceStreaming.inl"
 #else
-		FName SearchNamePC = NAME_None;
+FName MakeSafeLevelName(const FName& InLevelName);
 #endif
-
-		// Iterate over all streaming level objects in world info to find one with matching name.
-		AWorldInfo* WorldInfo = GWorld->GetWorldInfo();		
-		for( INT LevelIndex=0; LevelIndex<WorldInfo->StreamingLevels.Num(); LevelIndex++ )
-		{
-			ULevelStreaming* CurrentStreamingObject = WorldInfo->StreamingLevels(LevelIndex);
-			if( CurrentStreamingObject 
-			&&	(CurrentStreamingObject->PackageName == SearchName || CurrentStreamingObject->PackageName == SearchNamePC) )
-			{
-				LevelStreamingObject = CurrentStreamingObject;
-				break;
-			}
-		}
-	}
-	return LevelStreamingObject;
-}
-
-/**
- * Handles "Activated" for single ULevelStreaming object.
- *
- * @param	LevelStreamingObject	LevelStreaming object to handle "Activated" for.
- */
-void USeqAct_LevelStreamingBase::ActivateLevel( ULevelStreaming* LevelStreamingObject )
-{
-	if( LevelStreamingObject != NULL )
-	{
-		// Loading.
-		if( InputLinks(0).bHasImpulse )
-		{
-			debugfSuppressed( NAME_DevStreaming, TEXT("Streaming in level %s (%s)..."),*LevelStreamingObject->GetName(),*LevelStreamingObject->PackageName.ToString());
-			LevelStreamingObject->bShouldBeLoaded		= TRUE;
-			LevelStreamingObject->bShouldBeVisible		|= bMakeVisibleAfterLoad;
-			LevelStreamingObject->bShouldBlockOnLoad	= bShouldBlockOnLoad;
-		}
-		// Unloading.
-		else if( InputLinks(1).bHasImpulse )
-		{
-			debugfSuppressed( NAME_DevStreaming, TEXT("Streaming out level %s (%s)..."),*LevelStreamingObject->GetName(),*LevelStreamingObject->PackageName.ToString());
-			LevelStreamingObject->bShouldBeLoaded		= FALSE;
-			LevelStreamingObject->bShouldBeVisible		= FALSE;
-		}
-		// notify players of the change
-		for (AController *Controller = GWorld->GetWorldInfo()->ControllerList; Controller != NULL; Controller = Controller->NextController)
-		{
-			APlayerController *PC = Cast<APlayerController>(Controller);
-			if (PC != NULL)
-			{
-				debugf(TEXT("ActivateLevel %s %i %i %i"), 
-							*LevelStreamingObject->PackageName.ToString(), 
-							LevelStreamingObject->bShouldBeLoaded, 
-							LevelStreamingObject->bShouldBeVisible, 
-							LevelStreamingObject->bShouldBlockOnLoad );
-
-
-
-				PC->eventLevelStreamingStatusChanged( 
-					LevelStreamingObject, 
-					LevelStreamingObject->bShouldBeLoaded, 
-					LevelStreamingObject->bShouldBeVisible,
-					LevelStreamingObject->bShouldBlockOnLoad );
-			}
-		}
-	}
-	else
-	{
-		KISMET_WARN(TEXT("Failed to find streaming level object associated with '%s'"),*GetFullName());
-	}
-}
-
-/**
- * Handles "UpdateOp" for single ULevelStreaming object.
- *
- * @param	LevelStreamingObject	LevelStreaming object to handle "UpdateOp" for.
- *
- * @return TRUE if operation has completed, FALSE if still in progress
- */
-UBOOL USeqAct_LevelStreamingBase::UpdateLevel( ULevelStreaming* LevelStreamingObject )
-{
-	// No level streaming object associated with this sequence.
-	if( LevelStreamingObject == NULL )
-	{
-		return TRUE;
-	}
-	// Level is neither loaded nor should it be so we finished (in the sense that we have a pending GC request) unloading.
-	else if( (LevelStreamingObject->LoadedLevel == NULL || LevelStreamingObject->bHasUnloadRequestPending) && !LevelStreamingObject->bShouldBeLoaded )
-	{
-		return TRUE;
-	}
-	// Level shouldn't be loaded but is as background level streaming is enabled so we need to fire finished event regardless.
-	else if( LevelStreamingObject->LoadedLevel && !LevelStreamingObject->bShouldBeLoaded && !GEngine->bUseBackgroundLevelStreaming )
-	{
-		return TRUE;
-	}
-	// Level is both loaded and wanted so we finished loading.
-	else if(	LevelStreamingObject->LoadedLevel && LevelStreamingObject->bShouldBeLoaded 
-	// Make sure we are visible if we are required to be so.
-	&&	(!bMakeVisibleAfterLoad || LevelStreamingObject->bIsVisible) )
-	{
-		return TRUE;
-	}
-
-	// Loading/ unloading in progress.
-	return FALSE;
-}
-
-void USeqAct_LevelStreaming::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-	ULevelStreaming* LevelStreamingObject = FindAndCacheLevelStreamingObject( Level, LevelName );
-	ActivateLevel( LevelStreamingObject );
-}
-
-void USeqAct_LevelStreaming::UpdateStatus()
-{
-	// if both are set and the name does not match
-	if (Level != NULL && LevelName != NAME_None && Level->PackageName != LevelName)
-	{
-		// clear the object ref assuming the name is the valid one
-		Level = NULL;
-	}
-
-	// NOTE: In UpdateStatus we don't want to be holding on to the streaming level reference since that would
-	//   create a cross-level object reference in the editor, so we only cache to a temporary
-	ULevelStreaming* FoundStreamingLevel = Level;
-	bStatusIsOk = FindAndCacheLevelStreamingObject(FoundStreamingLevel,LevelName) != NULL;
-}
-
-void USeqAct_LevelStreaming::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if (PropertyThatChanged != NULL && (PropertyThatChanged->GetFName() == FName(TEXT("Level")) || PropertyThatChanged->GetFName() == FName(TEXT("LevelName"))))
-	{
-		UpdateStatus();
-	}
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
-/**
- * Called from parent sequence via ExecuteActiveOps, return
- * TRUE to indicate this action has completed.
- */
-UBOOL USeqAct_LevelStreaming::UpdateOp(FLOAT DeltaTime)
-{
-	ULevelStreaming* LevelStreamingObject = Level; // to avoid confusion.
-	UBOOL bIsOperationFinished = UpdateLevel( LevelStreamingObject );
-	return bIsOperationFinished;
-}
-
-USequenceObject* USeqAct_LevelStreaming::ConvertObject()
-{
-	USeqAct_MultiLevelStreaming* NewSeqObj = Cast<USeqAct_MultiLevelStreaming>(StaticDuplicateObject(this, this, GetOuter(), TEXT("None"), 0, USeqAct_MultiLevelStreaming::StaticClass()));
-
-	FLevelStreamingNameCombo LevelStreamingData;
-	LevelStreamingData.Level = Level;
-	LevelStreamingData.LevelName = LevelName;
-	NewSeqObj->Levels.AddItem(LevelStreamingData);
-
-	ConvertObjectInternal(NewSeqObj);
-
-	return NewSeqObj;
-};
-
-void USeqAct_MultiLevelStreaming::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	for( INT LevelIndex=0; LevelIndex < Levels.Num(); LevelIndex++ )
-	{
-		FLevelStreamingNameCombo& Combo = Levels(LevelIndex);
-		ULevelStreaming* LevelStreamingObject = FindAndCacheLevelStreamingObject( Combo.Level, Combo.LevelName );
-		ActivateLevel( LevelStreamingObject );
-	}
-	if (bUnloadAllOtherLevels)
-	{
-		// iterate through currently streamed in levels and see if they are in the list to be loaded
-		for (INT LevelIndex = 0; LevelIndex < GWorld->GetWorldInfo()->StreamingLevels.Num(); LevelIndex++)
-		{
-			ULevelStreaming *StreamingLevel = GWorld->GetWorldInfo()->StreamingLevels(LevelIndex);
-			if (StreamingLevel != NULL)
-			{
-				UBOOL bShouldBeLoaded = FALSE;
-				for (INT Idx = 0; Idx < Levels.Num(); Idx++)
-				{
-					if (StreamingLevel == Levels(Idx).Level || StreamingLevel->PackageName == Levels(Idx).LevelName)
-					{
-						bShouldBeLoaded = TRUE;
-						break;
-					}
-				}
-				// if not supposed to be loaded then mark it as such
-				if (!bShouldBeLoaded)
-				{
-					StreamingLevel->bShouldBeLoaded = FALSE;
-					StreamingLevel->bShouldBeVisible = FALSE;
-					// notify players of change
-					for (AController* Controller = GWorld->GetWorldInfo()->ControllerList; Controller != NULL; Controller = Controller->NextController)
-					{
-						APlayerController* PlayerController = Controller->GetAPlayerController();
-						if (PlayerController != NULL)
-						{
-							debugf( TEXT("Activated %s %i %i %i"), *StreamingLevel->PackageName.ToString(), StreamingLevel->bShouldBeLoaded, 
-																	StreamingLevel->bShouldBeVisible, StreamingLevel->bShouldBlockOnLoad );
-
-							PlayerController->eventLevelStreamingStatusChanged( StreamingLevel, StreamingLevel->bShouldBeLoaded,
-																				StreamingLevel->bShouldBeVisible, StreamingLevel->bShouldBlockOnLoad );
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
-
-void USeqAct_MultiLevelStreaming::UpdateStatus()
-{
-	bStatusIsOk = TRUE;
-	for( INT LevelIndex=0; LevelIndex < Levels.Num() && bStatusIsOk; LevelIndex++ )
-	{
-		FLevelStreamingNameCombo& Combo = Levels(LevelIndex);
-		// if both are set and the name does not match
-		if (Combo.Level != NULL && Combo.LevelName != NAME_None && Combo.Level->PackageName != Combo.LevelName)
-		{
-			// clear the object ref assuming the name is the valid one
-			Combo.Level = NULL;
-		}
-
-		// NOTE: In UpdateStatus we don't want to be holding on to the streaming level reference since that would
-		//   create a cross-level object reference in the editor, so we only cache to a temporary
-		ULevelStreaming* FoundStreamingLevel = Combo.Level;
-		bStatusIsOk = bStatusIsOk && (FindAndCacheLevelStreamingObject( FoundStreamingLevel, Combo.LevelName ) != NULL);
-	}
-}
-
-void USeqAct_MultiLevelStreaming::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if (PropertyThatChanged != NULL && (PropertyThatChanged->GetFName() == FName(TEXT("Levels")) || PropertyThatChanged->GetFName() == FName(TEXT("LevelName"))))
-	{
-		UpdateStatus();
-	}
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
-
-/**
- * Called from parent sequence via ExecuteActiveOps, return
- * TRUE to indicate this action has completed.
- */
-UBOOL USeqAct_MultiLevelStreaming::UpdateOp(FLOAT DeltaTime)
-{
-	UBOOL bIsOperationFinished = TRUE;
-	for( INT LevelIndex=0; LevelIndex<Levels.Num(); LevelIndex++ )
-	{
-		FLevelStreamingNameCombo& Combo = Levels(LevelIndex);
-		if( UpdateLevel( Combo.Level ) == FALSE )
-		{
-			bIsOperationFinished = FALSE;
-			break;
-		}
-	}
-	return bIsOperationFinished;
-}
-
-void USeqAct_LevelVisibility::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	ULevelStreaming* LevelStreamingObject = FindAndCacheLevelStreamingObject( Level, LevelName );
-
-	if( LevelStreamingObject != NULL )
-	{
-		// Make visible.
-		if( InputLinks(0).bHasImpulse )
-		{
-			debugfSuppressed( NAME_DevStreaming, TEXT("Making level %s (%s) visible."), *LevelStreamingObject->GetName(), *LevelStreamingObject->PackageName.ToString() );
-			LevelStreamingObject->bShouldBeVisible	= TRUE;
-			// We also need to make sure that the level gets loaded.
-			LevelStreamingObject->bShouldBeLoaded	= TRUE;
-		}
-		// Hide.
-		else if( InputLinks(1).bHasImpulse )
-		{
-			debugfSuppressed( NAME_DevStreaming, TEXT("Hiding level %s (%s)."), *LevelStreamingObject->GetName(), *LevelStreamingObject->PackageName.ToString() );
-			LevelStreamingObject->bShouldBeVisible	= FALSE;
-		}
-		
-		// Notify players of the change.
-		for( AController* Controller=GWorld->GetWorldInfo()->ControllerList; Controller!=NULL; Controller=Controller->NextController )
-		{
-			APlayerController* PlayerController = Controller->GetAPlayerController();
-			if (PlayerController != NULL)
-			{
-
-				debugf(TEXT("Activated %s %i %i %i"), 
-							*LevelStreamingObject->PackageName.ToString(), 
-							LevelStreamingObject->bShouldBeLoaded, 
-							LevelStreamingObject->bShouldBeVisible, 
-							LevelStreamingObject->bShouldBlockOnLoad );
-
-
-
-				PlayerController->eventLevelStreamingStatusChanged( 
-					LevelStreamingObject, 
-					LevelStreamingObject->bShouldBeLoaded, 
-					LevelStreamingObject->bShouldBeVisible,
-					LevelStreamingObject->bShouldBlockOnLoad);
-			}
-		}
-	}
-	else
-	{
-		KISMET_WARN(TEXT("Failed to find streaming level object, LevelName: '%s'"),*LevelName.ToString());
-	}
-}
-
-void USeqAct_LevelVisibility::UpdateStatus()
-{
-	// if both are set and the name does not match
-	if (Level != NULL && LevelName != NAME_None && Level->PackageName != LevelName)
-	{
-		// clear the object ref assuming the name is the valid one
-		Level = NULL;
-	}
-
-	// NOTE: In UpdateStatus we don't want to be holding on to the streaming level reference since that would
-	//   create a cross-level object reference in the editor, so we only cache to a temporary
-	ULevelStreaming* FoundStreamingLevel = Level;
-	bStatusIsOk = FindAndCacheLevelStreamingObject(FoundStreamingLevel,LevelName) != NULL;
-}
-
-void USeqAct_LevelVisibility::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if (PropertyThatChanged != NULL && (PropertyThatChanged->GetFName() == FName(TEXT("Level")) || PropertyThatChanged->GetFName() == FName(TEXT("LevelName"))))
-	{
-		UpdateStatus();
-	}
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
-/**
- * Called from parent sequence via ExecuteActiveOps, return
- * TRUE to indicate this action has completed.
- */
-UBOOL USeqAct_LevelVisibility::UpdateOp(FLOAT DeltaTime)
-{
-	// To avoid confusion.
-	ULevelStreaming* LevelStreamingObject = Level;
-
-	if( LevelStreamingObject == NULL )
-	{
-		// No level streaming object associated with this sequence.
-		return TRUE;
-	}
-	else
-	if( LevelStreamingObject->bIsVisible == LevelStreamingObject->bShouldBeVisible )
-	{
-		// Status matches so we're done.
-		return TRUE;
-	}
-
-	// Toggling visibility in progress.
-	return FALSE;
-}
 
 UBOOL USeqAct_WaitForLevelsVisible::CheckLevelsVisible()
 {
@@ -11208,6 +10056,7 @@ void USeqAct_Trace::Activated()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_ActivateRemoteEvent::Activated()
 {
 	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
@@ -11247,7 +10096,9 @@ void USeqAct_ActivateRemoteEvent::Activated()
 		KISMET_WARN( TEXT("%s failed to find target event: %s"), *GetFullName(), *EventName.ToString() );
 	}
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_ActivateRemoteEvent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
@@ -11257,7 +10108,9 @@ void USeqAct_ActivateRemoteEvent::PostEditChangeProperty(FPropertyChangedEvent& 
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_ActivateRemoteEvent::UpdateStatus()
 {
 	UBOOL bFoundRemoteEvent = FALSE;
@@ -11282,7 +10135,9 @@ void USeqAct_ActivateRemoteEvent::UpdateStatus()
 	}
 	bStatusIsOk = bFoundRemoteEvent;
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqEvent_RemoteEvent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
@@ -11292,7 +10147,9 @@ void USeqEvent_RemoteEvent::PostEditChangeProperty(FPropertyChangedEvent& Proper
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqEvent_RemoteEvent::UpdateStatus()
 {
 	UBOOL bFoundRemoteAction = FALSE;
@@ -11317,6 +10174,7 @@ void USeqEvent_RemoteEvent::UpdateStatus()
 	}
 	bStatusIsOk = bFoundRemoteAction;
 }
+#endif
 
 // Material Instance actions
 

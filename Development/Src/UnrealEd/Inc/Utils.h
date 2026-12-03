@@ -5,6 +5,8 @@
 #ifndef UNREALED_UTILS_H
 #define UNREALED_UTILS_H
 
+struct FViewportClick;
+
 enum EWidgetMovementMode
 {
 	WMM_Rotate,

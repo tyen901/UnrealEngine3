@@ -218,7 +218,9 @@ enum ESplitType
 class FPoly
 {
 public:
-#if CONSOLE
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	typedef TArray<FVector> VerticesArrayType;
+#elif CONSOLE
 	// Store up to 4 vertices inline.
 	typedef TArray<FVector,TInlineAllocator<4> > VerticesArrayType;
 #else
@@ -234,7 +236,9 @@ public:
 	DWORD				PolyFlags;				// FPoly & Bsp poly bit flags (PF_).
 	ABrush*				Actor;					// Brush where this originated, or NULL.
 	UMaterialInterface*	Material;				// Material.
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FName				RulesetVariation;		// Name of variation within a ProcBuilding Ruleset for this face
+#endif
 	FName				ItemName;				// Item name.
 	INT					iLink;					// iBspSurf, or brush fpoly index of first identical polygon, or MAXWORD.
 	INT					iBrushPoly;				// Index of editor solid's polygon this originated from.
@@ -242,9 +246,11 @@ public:
 	FLOAT				ShadowMapScale;			// The number of units/shadowmap texel on this surface.
 	DWORD				LightingChannels;		// Lighting channels of affecting lights.
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// This MUST be the format of FLightmassPrimitiveSettings
 	// The Lightmass settings for surfaces generated from this poly
  	FLightmassPrimitiveSettings		LightmassSettings;
+#endif
 
 	/**
 	 * Constructor, initializing all member variables.

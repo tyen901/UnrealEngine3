@@ -19,7 +19,7 @@ public:
 	/**
 	 * Starts the decoding process
 	 *
-	 * @return results of the decompressed JPEG data
+	 * @return Decoded grayscale or RGBA pixels, released with appFree
 	 */
 	BYTE* Decode();
 	/** @return The width of this JPEG */

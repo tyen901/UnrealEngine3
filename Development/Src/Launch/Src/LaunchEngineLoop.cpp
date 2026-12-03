@@ -4,6 +4,10 @@
 =============================================================================*/
 
 #include "LaunchPrivate.h"
+
+#if defined(UE3_RETAIL_TD)
+#include "UE3GameStartup.h"
+#endif
 #include "UnConsoleSupportContainer.h"
 #include "Database.h"
 #include "ConsoleManager.h"
@@ -48,8 +52,8 @@
 	#include "RealD/RealD.h"
 #endif
  
-#include "GFxUI.h"
 #if WITH_GFx
+	#include "GFxUI.h"
 	#include "ScaleformEngine.h"
 	#include "ScaleformFullscreenMovie.h"
 #endif
@@ -143,8 +147,8 @@ extern void AutoInitializeRegistrantsSwordGame( INT& Lookup );
 extern void AutoInitializeRegistrantsSwordEditor( INT& Lookup );
 #endif
 
-extern void AutoInitializeRegistrantsGFxUI( INT& Lookup );
 #if WITH_GFx
+	extern void AutoInitializeRegistrantsGFxUI( INT& Lookup );
 	extern void AutoInitializeRegistrantsGFxUIEditor( INT& Lookup );
 #endif // WITH_GFx
 
@@ -216,11 +220,6 @@ extern void AutoGenerateNamesSubstanceAirEd();
 
 #define SPAWN_CHILD_PROCESS_TO_COMPILE 0
 
-// General.
-#if _WINDOWS && !CONSOLE
-extern "C" {HINSTANCE hInstance;}
-#endif
-
 #if PS3
 // we use a different GPackage here so that PS3 will use PS3Launch.log to not conflict with PC's
 // Launch.log when using -writetohost
@@ -244,82 +243,14 @@ static FCriticalSection				RemoteDebugCriticalSection;
 
 
 
-/** Helper function called on first allocation to create and initialize GMalloc */
-void GCreateMalloc()
+#if USE_MALLOC_PROFILER && !TRACK_MEM_USING_TAGS && !TRACK_MEM_USING_STAT_SECTIONS
+void appInstallEngineMallocProfiler()
 {
-#if PS3
-	#include "FMallocPS3.h"
-
-	// give malloc a buffer to use instead of calling malloc internally
-	static char buf[0x8000];
-	setvbuf(stdout, buf, _IOLBF, sizeof(buf));
-
-#if USE_FMALLOC_POOLED
-	FMallocPS3Pooled::StaticInit();
-	static FMallocPS3Pooled MallocPS3;
-#endif
-
-#if USE_FMALLOC_DL
-	FMallocPS3DL::StaticInit();
-	static FMallocPS3DL MallocPS3;
-#endif
-
-	// point to the static object
-	GMalloc = &MallocPS3;
-
-#elif defined(XBOX)
-	GMalloc = new FMallocXenonPooled();
-#elif _WIN64
-	GMalloc = new FMallocTBB();
-#elif IPHONE
-	GMalloc = new FMallocIPhoneDL();
-#elif ANDROID
-	GMalloc = new FMallocAnsi();
-#elif FLASH
-	GMalloc = new FMallocAnsi();
-#elif NGP
-//	#include "FMallocNGP.h"
-	GMalloc = new FMallocNGPDL();
-#elif PLATFORM_MACOSX
-	GMalloc = new FMallocAnsi();
-#elif PLATFORM_UNIX
-	GMalloc = new FMallocAnsi();
-#elif WIIU
-	GMalloc = new FMallocBinned();
-#elif _DEBUG && !USE_MALLOC_PROFILER
-	GMalloc = new FMallocDebug();
-#elif _WINDOWS
-	GMalloc = new FMallocBinned();
-#else
-	#error Please define your platform.
-#endif
-
-// so now check to see if we are using a Mem Profiler which wraps the GMalloc
-#if TRACK_MEM_USING_TAGS
-#if USE_MALLOC_PROFILER || TRACK_MEM_USING_STAT_SECTIONS
-	#error Only a single memory allocator should be used at once.  There are multiple defined
-#endif	//#if USE_MALLOC_PROFILER || TRACK_MEM_USING_STAT_SECTIONS
-	GMalloc = new FMallocProxySimpleTag( GMalloc );
-#elif TRACK_MEM_USING_STAT_SECTIONS
-#if USE_MALLOC_PROFILER
-	warnf(TEXT("Running with multiple allocators defined!"));
-#endif	//#if USE_MALLOC_PROFILER
-	GMalloc = new FMallocProxySimpleTrack( GMalloc );
-#elif USE_MALLOC_PROFILER
-	#if (_WINDOWS && !(defined(_DEBUG)) && !LOAD_SYMBOLS_FOR_STACK_WALKING)
-		#pragma message("**** MallocProfiler not supported in this configuration!**** ")
-	#endif
 	GMallocProfiler = new FMallocProfilerEx( GMalloc );
 	GMallocProfiler->BeginProfiling();
 	GMalloc = GMallocProfiler;
-#endif
-
-	// if the allocator is already thread safe, there is no need for the thread safe proxy
-	if (!GMalloc->IsInternallyThreadSafe())
-	{
-		GMalloc = new FMallocThreadSafeProxy( GMalloc );
-	}
 }
+#endif
 
 #if defined(XBOX)
 static FOutputDeviceFile					Log;
@@ -438,7 +369,10 @@ UBOOL GEnableForceFeedback = TRUE;
 #if _WINDOWS
 #include "..\..\Launch\Resources\resource.h"
 /** Resource ID of icon to use for Window */
-#if UDK
+#if defined(UE3_RETAIL_TD)
+INT			GGameIcon	= UE3::Launch::GameStartup::GameIcon;
+INT			GEditorIcon	= UE3::Launch::GameStartup::EditorIcon;
+#elif UDK
 INT			GGameIcon	= IDICON_UDKGame;
 INT			GEditorIcon	= IDICON_UDKEditor;
 #elif GAMENAME == GEARGAME
@@ -453,7 +387,7 @@ INT			GEditorIcon	= IDICON_UTEditor;
 #elif GAMENAME == DUKEGAME
 INT			GGameIcon	= IDICON_DemoGame;
 INT			GEditorIcon	= IDICON_DemoEditor;
-#elif GAMENAME == EXOGAME
+#elif GAMENAME == EXOGAME || GAMENAME == UNREALEDITOR
 INT			GGameIcon	= IDICON_DemoGame;
 INT			GEditorIcon	= IDICON_DemoEditor;
 #elif GAMENAME == SWORDGAME
@@ -463,10 +397,10 @@ INT			GEditorIcon	= IDICON_DemoEditor;
 	#error Hook up your game name here
 #endif
 
-#include "../Debugger/UnDebuggerCore.h"
+#include "../../Engine/Debugger/UnDebuggerCore.h"
 #endif
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 #include "../Bink/Src/FullScreenMovieBink.h"
 #endif
 
@@ -479,6 +413,17 @@ FViewport* GFullScreenMovieViewport = NULL;
 /** Initialize the global full screen movie player */
 void appInitFullScreenMoviePlayer()
 {
+#if UE3_RETAIL_BINK_MOVIES
+	const UBOOL bUseSound = !(ParseParam(appCmdLine(), TEXT("nosound")) || GIsBenchmarking);
+	if (appStrfind(GCmdLine, TEXT("nomovie")) != NULL || GIsEditor || !GIsGame)
+	{
+		GFullScreenMovie = FFullScreenMovieFallback::StaticInitialize(bUseSound);
+	}
+	else
+	{
+		GFullScreenMovie = FFullScreenMovieBink::StaticInitialize(bUseSound);
+	}
+#else
 	UBOOL bUseSound = !(ParseParam(appCmdLine(),TEXT("nosound")) || GIsBenchmarking);
 
 #if !IPHONE
@@ -500,7 +445,7 @@ void appInitFullScreenMoviePlayer()
 	else
 #endif
 	{
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 		GFullScreenMovie = FFullScreenMovieBink::StaticInitialize(bUseSound);
 	#if XBOX
 		GFullScreenMovieViewport = new FXenonViewport(NULL,NULL,TEXT("Movie"),GScreenWidth,GScreenHeight,TRUE);	
@@ -523,6 +468,7 @@ void appInitFullScreenMoviePlayer()
 		GFullScreenMovie = FFullScreenMovieFallback::StaticInitialize(bUseSound);
 #endif
 	}
+#endif
 	check( GFullScreenMovie != NULL );
 }
 
@@ -694,8 +640,12 @@ debugf(TEXT("appGetGameSpySecretKey> returning %s"), GSSecretKey);
 void appSetGameName()
 {
 	// Initialize game name
-#if   GAMENAME == DUKEGAME
+#if defined(UE3_RETAIL_TD)
+	appStrcpy(GGameName, UE3::Launch::GameStartup::GameName);
+#elif GAMENAME == DUKEGAME
 	appStrcpy(GGameName, TEXT("Duke"));
+#elif GAMENAME == UNREALEDITOR
+	appStrcpy(GGameName, TEXT("UnrealEd"));
 #elif GAMENAME == GEARGAME
 	appStrcpy(GGameName, TEXT("Gear"));
 #elif GAMENAME == UTGAME
@@ -1388,7 +1338,7 @@ void CheckNativeClassSizes()
 	extern void AutoCheckNativeClassSizesSwordEditor( UBOOL& Mismatch );
 	AutoCheckNativeClassSizesSwordEditor( Mismatch );
 #endif
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 
@@ -2065,7 +2015,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// VC++ tends to do this in its "external tools" config
 	Token = Token.Trim();
 
+	const UBOOL bHasMakeToken = Token == TEXT("MAKE") || Token == TEXT("MAKECOMMANDLET");
 	bHasEditorToken = Token == TEXT("EDITOR");
+#if UE3_GENERIC_EDITOR
+	bHasEditorToken = bHasEditorToken || !bHasMakeToken;
+#endif
 
 	// set the seek free loading flag if it's given if we are running a commandlet or not
 #if SHIPPING_PC_GAME && !UDK
@@ -2093,7 +2047,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	GIsSeekFreePCConsole = ParseParam(CmdLine, TEXT("SEEKFREELOADINGPCCONSOLE")) && !bHasEditorToken;
 	GUseSeekFreeLoading |= (GIsSeekFreePCServer | GIsSeekFreePCConsole);
 
-	if( Token == TEXT("MAKE") || Token == TEXT("MAKECOMMANDLET") )
+	if( bHasMakeToken )
 	{
 		// Rebuilding script requires some hacks in the engine so we flag that.
 		SwitchToScriptCompilationMode();
@@ -2122,9 +2076,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		GShouldVerifyGCAssumptions = FALSE;
 	}
 
+#if WITH_FACEFX_SDK
 	// Please Trace FX
 	extern UBOOL GShouldTraceFaceFX;
 	GShouldTraceFaceFX = ParseParam ( CmdLine, TEXT("DEBUGFACEFX") );
+#endif
 
 	extern UBOOL GShouldTraceAnimationUsage;
 	GShouldTraceAnimationUsage = ParseParam( CmdLine, TEXT("TRACEANIMUSAGE") );
@@ -2546,7 +2502,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	FAsyncIOSystemXenon*	AsyncIOSystem = new FAsyncIOSystemXenon();
 #elif PS3
 	FAsyncIOSystemPS3*		AsyncIOSystem = new FAsyncIOSystemPS3();
-#elif _MSC_VER
+#elif _WINDOWS
 	FAsyncIOSystemWindows*	AsyncIOSystem = new FAsyncIOSystemWindows();
 #elif ANDROID
 	FAsyncIOSystemAndroid*	AsyncIOSystem = new FAsyncIOSystemAndroid();
@@ -2584,10 +2540,10 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// Init physics engine before loading anything, in case we want to do things like cook during post-load.
 	InitGameRBPhys();
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	// Make sure FaceFX is initialized.
 	UnInitFaceFX();
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 	// create the game specific DLC manager here
 #if MOBILE
@@ -2642,7 +2598,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		// Remove "EDITOR" from command line.
 		const TCHAR* pCmdLine = GCmdLine;
 		const FString Unused = ParseToken(pCmdLine, TRUE);
-		if ( Unused.Len() > 0 )
+		if ( Unused == TEXT("EDITOR") )
 		{
 			const FString CommandLineWithoutToken(pCmdLine);
 
@@ -2903,11 +2859,6 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 			// log out the engine meta data when running a commandlet
 			debugf( NAME_Init, TEXT("Version: %i"), GEngineVersion );
 			debugf( NAME_Init, TEXT("Epic Internal: %i"), GIsEpicInternal );
-#if PLATFORM_64BITS
-			debugf( NAME_Init, TEXT("Compiled (64-bit): %s %s"), ANSI_TO_TCHAR(__DATE__), ANSI_TO_TCHAR(__TIME__) );
-#else
-			debugf( NAME_Init, TEXT("Compiled (32-bit): %s %s"), ANSI_TO_TCHAR(__DATE__), ANSI_TO_TCHAR(__TIME__) );
-#endif
 			debugf( NAME_Init, TEXT("Command line: %s"), appCmdLine() );
 			debugf( NAME_Init, TEXT("Base directory: %s"), appBaseDir() );
 			debugf( NAME_Init, TEXT("Character set: %s"), sizeof(TCHAR)==1 ? TEXT("ANSI") : TEXT("Unicode") );
@@ -3875,10 +3826,10 @@ void FEngineLoop::Exit()
 	DestroyGameRBPhys();
 	ParticleVertexFactoryPool_FreePool();
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	// Make sure FaceFX is shutdown.
 	UnShutdownFaceFX();
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 
 	// Stop the rendering thread.
 	StopRenderingThread();
@@ -4157,9 +4108,11 @@ void FEngineLoop::Tick()
 	GEngine->DeferredCommands.Remove(0, DeferredCommandsCount);
 
 #if STATS
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// update some engine-specific stats
 		SET_MEMORY_STAT(STAT_LandscapeHeightmapTextureMem, GET_MEMORY_STAT(STAT_TEXTUREGROUP_Terrain_Heightmap));
 		SET_MEMORY_STAT(STAT_LandscapeWeightmapTextureMem, GET_MEMORY_STAT(STAT_TEXTUREGROUP_Terrain_Weightmap));
+#endif
 
 		extern void FinishOneFrameParticleStats();
 		FinishOneFrameParticleStats();
@@ -4177,6 +4130,9 @@ void FEngineLoop::Tick()
  */
 void InitializeRegistrantsAndRegisterNames()
 {
+#if defined(UE3_RETAIL_TD)
+	UE3::Launch::GameStartup::InitializeNativeRegistrants();
+#else
 	GUglyHackFlags |= HACK_SkipCopyDuringRegistration;
 
 	// Static linking.
@@ -4195,7 +4151,9 @@ void InitializeRegistrantsAndRegisterNames()
 	AutoInitializeRegistrantsCoreAudio( Lookup );
 #endif
 
+#if WITH_GFx
 	AutoInitializeRegistrantsGFxUI( Lookup );
+#endif
 
 #if defined(XBOX)
 	AutoInitializeRegistrantsXeDrv( Lookup );
@@ -4289,7 +4247,7 @@ void InitializeRegistrantsAndRegisterNames()
 	AutoInitializeRegistrantsSwordEditor( Lookup );
 #endif
 
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 
@@ -4359,7 +4317,7 @@ void InitializeRegistrantsAndRegisterNames()
 		AutoGenerateNamesSwordEditor();
 	#endif
 
-#else
+#elif GAMENAME != UNREALEDITOR
 	#error Hook up your game name here
 #endif
 
@@ -4371,6 +4329,7 @@ void InitializeRegistrantsAndRegisterNames()
 #endif
 
 	GUglyHackFlags &= ~HACK_SkipCopyDuringRegistration;
+#endif
 }
 
 

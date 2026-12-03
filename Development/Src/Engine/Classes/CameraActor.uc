@@ -9,25 +9,18 @@ class CameraActor extends Actor
 	ClassGroup(Common)
 	placeable;
 
-var()			bool			bConstrainAspectRatio;
-
-var()	interp	float			AspectRatio;
-
-var()	interp	float			FOVAngle;
-
-var deprecated	bool					bCamOverridePostProcess;
-/** Blend value for CamOverridePostProcess.  0.f means it's ignored, 1.f means use it exclusively.  */
-var()	interp	float					CamOverridePostProcessAlpha<ClampMin=0.0 | ClampMax=1.0>;
-var()	interp	PostProcessSettings		CamOverridePostProcess;
-
-var		DrawFrustumComponent	DrawFrustum;
-var		StaticMeshComponent		MeshComp;
+var() bool bConstrainAspectRatio;
+var() bool bCamOverridePostProcess;
+var() interp float AspectRatio;
+var() interp float FOVAngle;
+var() interp PostProcessSettings CamOverridePostProcess;
+var export editinline DrawFrustumComponent DrawFrustum;
+var export editinline StaticMeshComponent MeshComp;
 
 cpptext
 {
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-	virtual void PostLoad();
 
 	// AActor interface
 	virtual void Spawned();
@@ -76,7 +69,7 @@ simulated function DisplayDebug(HUD HUD, out float out_YL, out float out_YPos)
 
 	Canvas = HUD.Canvas;
 
-	super.DisplayDebug( HUD, out_YL, out_YPos);
+	Super(Actor).DisplayDebug(HUD, out_YL, out_YPos);
 
 	Canvas.StrLen("TEST", XL, out_YL);
 	out_YPos += out_YL;
@@ -88,7 +81,7 @@ defaultproperties
 {
 	Physics=PHYS_Interpolating
 
-	FOVAngle=95.0
+	FOVAngle=90.0
 	bConstrainAspectRatio=TRUE
 	AspectRatio=AspectRatio16x9
 
@@ -104,16 +97,12 @@ defaultproperties
 	Components.Add(CamMesh0)
 
 	Begin Object Class=DrawFrustumComponent Name=DrawFrust0
-		AlwaysLoadOnClient=FALSE
-		AlwaysLoadOnServer=FALSE
 	End Object
 	DrawFrustum=DrawFrust0
 	Components.Add(DrawFrust0)
 
 	
-	RemoteRole=ROLE_None
 	NetUpdateFrequency=1.f
 	bNoDelete=TRUE
 
-	bEdShouldSnap=TRUE
 }

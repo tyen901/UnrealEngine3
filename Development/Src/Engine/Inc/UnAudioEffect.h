@@ -6,11 +6,17 @@
 #ifndef __UNAUDIOEFFECT_H__
 #define __UNAUDIOEFFECT_H__
 
+#if UE3_RETAIL_TD && _WINDOWS
+#pragma pack(push,4)
+#endif
 class FAudioReverbEffect
 {
 public:
 	/** Sets the default values for a reverb effect */
 	FAudioReverbEffect( void );
+#if UE3_RETAIL_TD
+	virtual ~FAudioReverbEffect() = default;
+#endif
 	/** Sets the platform agnostic parameters */
 	FAudioReverbEffect( FLOAT InRoom, 
 						FLOAT InRoomHF, 
@@ -46,8 +52,19 @@ public:
 	FLOAT		LateGain;				// 0.0 < 1.26 < 10.0
 	FLOAT		LateDelay;				// 0.0 < 0.011 < 0.1	Seconds
 	FLOAT		AirAbsorptionGainHF;	// 0.892 < 0.994 < 1.0
+#if UE3_RETAIL_TD
+	FLOAT		RoomRolloffFactor;
+	UBOOL		DecayHFLimit = TRUE;
+	UBOOL		bReachedDestination = FALSE;
+#else
+	UBOOL		DecayHFLimit = TRUE;
 	FLOAT		RoomRolloffFactor;		// 0.0 < 0.0 < 10.0
+#endif
 };
+#if UE3_RETAIL_TD && _WINDOWS
+#pragma pack(pop)
+static_assert(sizeof(FAudioReverbEffect) == 0x48, "Unexpected retail FAudioReverbEffect size");
+#endif
 
 /**
  * Used to store and manipulate parameters related to a radio effect. 
@@ -66,10 +83,23 @@ public:
 /** 
  * Manager class to handle the interface to various audio effects
  */
+enum class EAudioEffectIsolation : BYTE
+{
+	None,
+	DryAudio,
+	Reverb,
+	Equalizer
+};
+
 class FAudioEffectsManager
 {
 public:
 	FAudioEffectsManager( UAudioDevice* Device );
+
+	void SetIsolation( EAudioEffectIsolation InIsolation )
+	{
+		Isolation = InIsolation;
+	}
 
 	virtual ~FAudioEffectsManager( void ) 
 	{
@@ -161,9 +191,14 @@ protected:
 	/** 
 	 * Helper function to interpolate between different effects
 	 */
+#if UE3_RETAIL_TD
+	UBOOL Interpolate( FAudioReverbEffect& Current, const FAudioReverbEffect& Start, const FAudioReverbEffect& End );
+#else
 	void Interpolate( FAudioReverbEffect& Current, const FAudioReverbEffect& Start, const FAudioReverbEffect& End );
+#endif
 	void Interpolate( FAudioEQEffect& Current, const FAudioEQEffect& Start, const FAudioEQEffect& End );
 
+	EAudioEffectIsolation Isolation = EAudioEffectIsolation::None;
 	UAudioDevice*			AudioDevice;
 	UBOOL					bEffectsInitialised;
 

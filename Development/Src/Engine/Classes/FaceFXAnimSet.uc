@@ -42,7 +42,7 @@ cpptext
 	/** Get list of FaceFX animations in this AnimSet. Names are in the form GroupName.AnimName.*/
 	void GetSequenceNames(TArray<FString>& OutNames);
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	/** Returns the internal FaceFX representation of this FaceFX AnimSet. */
 	class OC3Ent::Face::FxAnimSet* GetFxAnimSet( void );
 #endif

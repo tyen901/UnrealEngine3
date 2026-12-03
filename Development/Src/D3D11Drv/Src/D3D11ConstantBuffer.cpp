@@ -18,14 +18,14 @@ checkAtCompileTime(MAX_GPUSKIN_BONES == 75, ERROR_BONE_CBUFFER_NEEDS_UPDATING);
 const UINT GConstantBufferSizes[MAX_CONSTANT_BUFFER_SLOTS] = 
 {
 	// CBs must be a multiple of 16
-	Align(MAX_GLOBAL_CONSTANT_BUFFER_SIZE, 16),
-	Align(sizeof(FVertexShaderOffsetConstantBufferContents), 16),
-	Align(sizeof(FPixelShaderOffsetConstantBufferContents), 16),
-	Align(BONE_CONSTANT_BUFFER_SIZE, 16),
-	Align(sizeof(FHullShaderOffsetConstantBufferContents), 16),
-	Align(sizeof(FDomainShaderOffsetConstantBufferContents), 16),
-	Align(MAX_IR_CONSTANT_BUFFER_SIZE, 16),
-	Align(MAX_IR_CONSTANT_BUFFER_SIZE, 16)
+	Align<UINT>(MAX_GLOBAL_CONSTANT_BUFFER_SIZE, 16),
+	Align<UINT>(sizeof(FVertexShaderOffsetConstantBufferContents), 16),
+	Align<UINT>(sizeof(FPixelShaderOffsetConstantBufferContents), 16),
+	Align<UINT>(BONE_CONSTANT_BUFFER_SIZE, 16),
+	Align<UINT>(sizeof(FHullShaderOffsetConstantBufferContents), 16),
+	Align<UINT>(sizeof(FDomainShaderOffsetConstantBufferContents), 16),
+	Align<UINT>(MAX_IR_CONSTANT_BUFFER_SIZE, 16),
+	Align<UINT>(MAX_IR_CONSTANT_BUFFER_SIZE, 16)
 };
 
 FD3D11ConstantBuffer::FD3D11ConstantBuffer(FD3D11DynamicRHI* InD3DRHI,UINT InSize,UINT SubBuffers) : 

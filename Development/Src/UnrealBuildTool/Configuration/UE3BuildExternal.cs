@@ -682,6 +682,11 @@ namespace UnrealBuildTool
 				(Platform == UnrealTargetPlatform.Win32 || Platform == UnrealTargetPlatform.Win64))
 			{
 				GlobalCPPEnvironment.Definitions.Add("WITH_RECAST=1");
+				if (Game is UE3BuildUnrealEd)
+				{
+					return;
+				}
+
 				GlobalCPPEnvironment.SystemIncludePaths.Add("../External/Recast/UE3/include");
 
 				FinalLinkEnvironment.LibraryPaths.Add("../External/Recast/UE3/lib");

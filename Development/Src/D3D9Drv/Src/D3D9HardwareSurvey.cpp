@@ -3,7 +3,8 @@ D3D9HardwareSurvey.cpp:
 Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#include "D3D9DrvPrivate.h"
+#include "Engine.h"
+#include <d3d9.h>
 #include "D3D9HardwareSurvey.h"
 #include <shlobj.h>
 

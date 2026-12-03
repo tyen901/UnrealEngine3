@@ -8,6 +8,8 @@
 
 #if _WINDOWS && !CONSOLE
 
+#include "Platform/Windows/WindowsStructuredException.h"
+
 #pragma pack(push,8)
 #include <DbgHelp.h>				
 #include <TlHelp32.h>		
@@ -37,6 +39,79 @@ static TFGetModuleBaseName		FGetModuleBaseName;
 static TFGetModuleFileNameEx	FGetModuleFileNameEx;
 static TFGetModuleInformation	FGetModuleInformation;
 
+struct FStackWalkArgs
+{
+	QWORD* BackTrace;
+	DWORD MaxDepth;
+	CONTEXT* Context;
+};
+
+static INT WalkStack(void* Data)
+{
+	const FStackWalkArgs& Args = *static_cast<const FStackWalkArgs*>(Data);
+	QWORD* BackTrace = Args.BackTrace;
+	DWORD MaxDepth = Args.MaxDepth;
+	CONTEXT* Context = Args.Context;
+	STACKFRAME64		StackFrame64;
+	HANDLE				ProcessHandle;
+	HANDLE				ThreadHandle;
+	UBOOL				bStackWalkSucceeded	= TRUE;
+	DWORD				CurrentDepth		= 0;
+	DWORD				MachineType			= IMAGE_FILE_MACHINE_I386;
+	CONTEXT				ContextCopy = *Context;
+
+	// Get context, process and thread information.
+	ProcessHandle	= GetCurrentProcess();
+	ThreadHandle	= GetCurrentThread();
+
+	// Zero out stack frame.
+	memset( &StackFrame64, 0, sizeof(StackFrame64) );
+
+	// Initialize the STACKFRAME structure.
+	StackFrame64.AddrPC.Mode         = AddrModeFlat;
+	StackFrame64.AddrStack.Mode      = AddrModeFlat;
+	StackFrame64.AddrFrame.Mode      = AddrModeFlat;
+#ifdef _WIN64
+	StackFrame64.AddrPC.Offset       = Context->Rip;
+	StackFrame64.AddrStack.Offset    = Context->Rsp;
+	StackFrame64.AddrFrame.Offset    = Context->Rbp;
+	MachineType                      = IMAGE_FILE_MACHINE_AMD64;
+#else
+	StackFrame64.AddrPC.Offset       = Context->Eip;
+	StackFrame64.AddrStack.Offset    = Context->Esp;
+	StackFrame64.AddrFrame.Offset    = Context->Ebp;
+#endif
+
+	// Walk the stack one frame at a time.
+	while( bStackWalkSucceeded && (CurrentDepth < MaxDepth) )
+	{
+		bStackWalkSucceeded = StackWalk64(  MachineType,
+											ProcessHandle,
+											ThreadHandle,
+											&StackFrame64,
+											&ContextCopy,
+											NULL,
+											SymFunctionTableAccess64,
+											SymGetModuleBase64,
+											NULL );
+
+		BackTrace[CurrentDepth++] = StackFrame64.AddrPC.Offset;
+
+		if( !bStackWalkSucceeded  )
+		{
+			// StackWalk failed! give up.
+			break;
+		}
+
+		// Stop if the frame pointer or address is NULL.
+		if( StackFrame64.AddrFrame.Offset == 0 || StackFrame64.AddrPC.Offset == 0 )
+		{
+			break;
+		}
+	}
+	return CurrentDepth;
+}
+
 /**
  * Helper function performing the actual stack walk. This code relies on the symbols being loaded for best results
  * walking the stack albeit at a significant performance penalty.
@@ -48,76 +123,16 @@ static TFGetModuleInformation	FGetModuleInformation;
  * @param	Context				Thread context information
  * @return	EXCEPTION_EXECUTE_HANDLER
  */
-static INT CaptureStackTraceHelper( QWORD *BackTrace, DWORD MaxDepth, CONTEXT* Context )
+static INT CaptureStackTraceHelper( QWORD* BackTrace, DWORD MaxDepth, CONTEXT* Context )
 {
-	STACKFRAME64		StackFrame64;
-	HANDLE				ProcessHandle;
-	HANDLE				ThreadHandle;
-	unsigned long		LastError;
-	UBOOL				bStackWalkSucceeded	= TRUE;
-	DWORD				CurrentDepth		= 0;
-	DWORD				MachineType			= IMAGE_FILE_MACHINE_I386;
-	CONTEXT				ContextCopy = *Context;
-
-	__try
+	FStackWalkArgs Args = { BackTrace, MaxDepth, Context };
+	INT CurrentDepth = 0;
+	// A fault while unwinding must not recursively re-enter the crash handler.
+	if (!RunWin32Structured(WalkStack,
+		[](void*, void*) -> INT { return EXCEPTION_EXECUTE_HANDLER; }, &Args, &CurrentDepth))
 	{
-		// Get context, process and thread information.
-		ProcessHandle	= GetCurrentProcess();
-		ThreadHandle	= GetCurrentThread();
-
-		// Zero out stack frame.
-		memset( &StackFrame64, 0, sizeof(StackFrame64) );
-
-		// Initialize the STACKFRAME structure.
-		StackFrame64.AddrPC.Mode         = AddrModeFlat;
-		StackFrame64.AddrStack.Mode      = AddrModeFlat;
-		StackFrame64.AddrFrame.Mode      = AddrModeFlat;
-#ifdef _WIN64
-		StackFrame64.AddrPC.Offset       = Context->Rip;
-		StackFrame64.AddrStack.Offset    = Context->Rsp;
-		StackFrame64.AddrFrame.Offset    = Context->Rbp;
-		MachineType                      = IMAGE_FILE_MACHINE_AMD64;
-#else
-		StackFrame64.AddrPC.Offset       = Context->Eip;
-		StackFrame64.AddrStack.Offset    = Context->Esp;
-		StackFrame64.AddrFrame.Offset    = Context->Ebp;
-#endif
-
-		// Walk the stack one frame at a time.
-		while( bStackWalkSucceeded && (CurrentDepth < MaxDepth) )
-		{
-			bStackWalkSucceeded = StackWalk64(  MachineType, 
-												ProcessHandle, 
-												ThreadHandle, 
-												&StackFrame64,
-												&ContextCopy,
-												NULL,
-												SymFunctionTableAccess64,
-												SymGetModuleBase64,
-												NULL );
-
-			BackTrace[CurrentDepth++] = StackFrame64.AddrPC.Offset;
-
-			if( !bStackWalkSucceeded  )
-			{
-				// StackWalk failed! give up.
-				LastError = GetLastError( );
-				break;
-			}
-
-			// Stop if the frame pointer or address is NULL.
-			if( StackFrame64.AddrFrame.Offset == 0 || StackFrame64.AddrPC.Offset == 0 )
-			{
-				break;
-			}
-		}
-	} 
-	__except ( EXCEPTION_EXECUTE_HANDLER )
-	{
-		// We need to catch any exceptions within this function so they don't get sent to 
-		// the engine's error handler, hence causing an infinite loop.
 		return EXCEPTION_EXECUTE_HANDLER;
-	} 
+	}
 
 	// NULL out remaining entries.
 	for ( ; CurrentDepth<MaxDepth; CurrentDepth++ )
@@ -131,13 +146,6 @@ static INT CaptureStackTraceHelper( QWORD *BackTrace, DWORD MaxDepth, CONTEXT* C
 PRAGMA_DISABLE_OPTIMIZATION // Work around "flow in or out of inline asm code suppresses global optimization" warning C4740.
 
 #if USE_FAST_STACKTRACE
-NTSYSAPI WORD NTAPI RtlCaptureStackBackTrace(
-	__in DWORD FramesToSkip,
-	__in DWORD FramesToCapture,
-	__out_ecount(FramesToCapture) PVOID *BackTrace,
-	__out_opt PDWORD BackTraceHash
-	);
-
 /** Maximum callstack depth that is supported by the current OS. */
 ULONG GMaxCallstackDepth = 62;
 

@@ -1380,7 +1380,7 @@ class UAudioComponent : public UActorComponent
 	{
 		AudioComponent_eventOnAudioFinished_Parms Parms(EC_EventParm);
 		Parms.AC = AC;
-		ProcessDelegate(NAME_OnAudioFinished, &__OnAudioFinished__Delegate, &Parms);
+		ProcessDelegate(FName(TEXT("OnAudioFinished")), &__OnAudioFinished__Delegate, &Parms);
 	}
 
 	void delegateOnQueueSubtitles(TArray<FSubtitleCue> Subtitles, FLOAT CueDuration)
@@ -1556,6 +1556,7 @@ public:
 	*/
 	FGlobalComponentReattachContext(const TArray<UClass*>& ExcludeComponents);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Initialization constructor
 	 * Only re-attach those components whose replacement primitive is in a direct child of one of the InParentActors
@@ -1563,6 +1564,8 @@ public:
 	 * @param InParentActors - list of actors called out for reattachment
 	 */
 	 FGlobalComponentReattachContext(const TArray<AActor*>& InParentActors);
+#endif
+
 
 
 	/** Destructor */

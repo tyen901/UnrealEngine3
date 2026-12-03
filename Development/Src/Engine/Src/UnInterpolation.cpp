@@ -19,7 +19,8 @@
 #include "EngineDecalClasses.h"
 #include "AVIWriter.h"
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
+#include "UnFaceFXSupport.h"
 using namespace OC3Ent;
 using namespace Face;
 #endif
@@ -10974,7 +10975,7 @@ FLOAT UInterpTrackFaceFX::GetTrackEndTime() const
 	{
 		const FFaceFXTrackKey& Key = FaceFXSeqs(FaceFXSeqs.Num()-1);
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if(CachedActorFXAsset)
 		{
 			// Get the FxActor
@@ -11115,7 +11116,11 @@ void UInterpTrackFaceFX::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst
 			}
 			else
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Actor->eventPlayActorFaceFXAnim(NULL, NewGroupName, NewSeqName);
+#else
 				Actor->eventPlayActorFaceFXAnim(NULL, NewGroupName, NewSeqName, NewSoundCue);
+#endif
 			}
 
 			FaceFXTrInst->bFirstUpdate = FALSE;
@@ -11161,7 +11166,7 @@ void UInterpTrackFaceFX::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
     load time in the editor as well as whenever the track's data is changed. */
 void UInterpTrackFaceFX::UpdateFaceFXSoundCueReferences( UFaceFXAsset* FaceFXAsset )
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	using namespace OC3Ent;
 	using namespace Face;
 

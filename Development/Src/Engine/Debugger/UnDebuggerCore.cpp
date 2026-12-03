@@ -214,7 +214,7 @@ void UDebuggerCore::Close( UBOOL bUnbindInterfaceImmediately/*=FALSE*/ )
 	}
 }
 
-FORCEINLINE void UDebuggerCore::AttachScriptDebugger( UBOOL bShouldAttach )
+void UDebuggerCore::AttachScriptDebugger( UBOOL bShouldAttach )
 {
 	const UBOOL bWasAttached = IsDebuggerAttached();
 

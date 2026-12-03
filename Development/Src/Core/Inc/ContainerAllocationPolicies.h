@@ -548,8 +548,19 @@ public:
 	typedef TInlineAllocator<NumInlineHashBuckets,typename SecondaryAllocator::HashAllocator> HashAllocator;
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class FDefaultSetAllocator : public TSetAllocator<TSparseArrayAllocator<>,FDefaultAllocator>
+{
+public:
+	static FORCEINLINE UINT GetNumberOfHashBuckets(UINT NumHashedElements)
+	{
+		return appRoundUpToPowerOfTwo(NumHashedElements / DEFAULT_NUMBER_OF_ELEMENTS_PER_HASH_BUCKET + DEFAULT_BASE_NUMBER_OF_HASH_BUCKETS);
+	}
+};
+#else
 class FDefaultSetAllocator : public TSetAllocator<>
 {
 };
+#endif
 
 #endif

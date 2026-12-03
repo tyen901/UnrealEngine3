@@ -321,6 +321,7 @@ public:
 	// Helper functions.
 	UBOOL			UpdateMouseCursor( UBOOL bSetCursor );
 
+#if !defined(UE3_RETAIL_TD)
 	virtual void ToggleFakeMobileTouches(UBOOL bInFakeMobileTouches)
 	{
 #if !FINAL_RELEASE
@@ -344,6 +345,7 @@ public:
 		return FALSE;
 #endif
 	}
+#endif
 
 private:
 
@@ -387,7 +389,7 @@ private:
 
 	/** Information about the state of the window before the window went fullscreen. */
 	RECT					PreFullscreenWindowRect;
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
 	/** If true, we want to fake a mobile touch event.  Reroute mouse input to the mobile input system */
 	UBOOL					bFakeMobileTouches;
 

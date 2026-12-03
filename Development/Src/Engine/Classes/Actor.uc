@@ -1177,7 +1177,11 @@ cpptext
 	virtual void ModifyNxActorDesc(NxActorDesc& ActorDesc,UPrimitiveComponent* PrimComp, const class NxGroupsMask& GroupsMask, UINT MatIndex) {}
 	virtual void PostInitRigidBody(NxActor* nActor, NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp) {}
 	virtual void PreTermRigidBody(NxActor* nActor) {}
+#endif
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	virtual void SyncActorToRBPhysics();
+#endif
+#if WITH_NOVODEX
 	void SyncActorToClothPhysics();
 #endif // WITH_NOVODEX
 

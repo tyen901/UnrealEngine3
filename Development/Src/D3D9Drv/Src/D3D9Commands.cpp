@@ -8,7 +8,11 @@
 #include "EngineParticleClasses.h"
 #include "ChartCreation.h"
 
+#if UE3_GENERIC_EDITOR
+#include <DirectXMath.h>
+#else
 #include <xnamath.h>
+#endif
 // Globals
 
 /**
@@ -436,6 +440,10 @@ void FD3D9DynamicRHI::SetVertexShaderFloatArray(FVertexShaderRHIParamRef VertexS
 	// trivial. Another con to be aware of is that the use of more shader constants contributes to "constant
 	// waterfalling"...a potential performance problem that can not be predicted, but rather must be measured.
 
+#if UE3_GENERIC_EDITOR
+	using namespace DirectX;
+#endif
+
 	// Temp storage space for the vector4 padded data. (Note: We might want to make this dynamic, but using
 	// the stack is cheap and convenient.)
 	const UINT GroupSize = 64;
@@ -448,8 +456,7 @@ void FD3D9DynamicRHI::SetVertexShaderFloatArray(FVertexShaderRHIParamRef VertexS
 		UINT NumValuesThisGroup = Min( NumValues, GroupSize );
 		UINT NumValuesThisGroupDiv4 = (NumValuesThisGroup+4-1)/4;
 
-		// For performance, we use the XnaMath intrinsics. Furthermore, we prefer to use XMLoadFloat4A,
-		// if we can guarantee pFloatValues is 16-byte aligned
+		// Use aligned loads only for 16-byte-aligned input.
 #if  _WIN64
 		BOOL bAligned = (((QWORD)FloatValues)%16)==0 ? TRUE : FALSE;
 #else
@@ -666,7 +673,7 @@ void FD3D9DynamicRHI::SetRenderTarget(FSurfaceRHIParamRef NewRenderTargetRHI, FS
 	Direct3DDevice->SetDepthStencilSurface((NewDepthStencilTarget ? (IDirect3DSurface9*)*NewDepthStencilTarget : NULL));
 
 	// Detect when the back buffer is being set, and set the correct viewport.
-	if( DrawingViewport && (!NewRenderTarget || NewRenderTarget == BackBuffer) )
+	if( DrawingViewport && (!NewRenderTarget || NewRenderTarget == BackBuffer.GetReference()) )
 	{
 		D3DVIEWPORT9 D3DViewport = { 0, 0, DrawingViewport->GetSizeX(), DrawingViewport->GetSizeY(), 0.0f, 1.0f };
 		Direct3DDevice->SetViewport(&D3DViewport);

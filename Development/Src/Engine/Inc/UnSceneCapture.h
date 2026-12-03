@@ -424,7 +424,7 @@ public:
 		const FLOAT InMaxViewDistanceOverride,
 		const FPlane& InMirrorPlane
 		)
-		:	FSceneCaptureProbe(InViewActor,InTextureTarget,InShowFlags,InBackgroundColor,InFrameRate,InPostProcess,bInUseMainScenePostProcessSettings,bSkipUpdateIfTextureUsersOccluded,bInSkipUpdateIfOwnerOccluded,bInSkipPrepass,InMaxUpdateDist,InMaxStreamingUpdateDist,InMaxViewDistanceOverride)
+		:	FSceneCaptureProbe(InViewActor,InTextureTarget,InShowFlags,InBackgroundColor,InFrameRate,InPostProcess,bInUseMainScenePostProcessSettings,bInSkipUpdateIfTextureUsersOccluded,bInSkipUpdateIfOwnerOccluded,bInSkipPrepass,InMaxUpdateDist,InMaxStreamingUpdateDist,InMaxViewDistanceOverride)
 		,	MirrorPlane(InMirrorPlane)
 	{
 	}
@@ -478,7 +478,7 @@ public:
         const AActor* InDestViewActor,
 		const FPlane& InClipPlane
 		)
-		:	FSceneCaptureProbe(InViewActor,InTextureTarget,InShowFlags,InBackgroundColor,InFrameRate,InPostProcess,bInUseMainScenePostProcessSettings,bSkipUpdateIfTextureUsersOccluded,bInSkipUpdateIfOwnerOccluded,bInSkipPrepass,InMaxUpdateDist,InMaxStreamingUpdateDist,InMaxViewDistanceOverride)
+		:	FSceneCaptureProbe(InViewActor,InTextureTarget,InShowFlags,InBackgroundColor,InFrameRate,InPostProcess,bInUseMainScenePostProcessSettings,bInSkipUpdateIfTextureUsersOccluded,bInSkipUpdateIfOwnerOccluded,bInSkipPrepass,InMaxUpdateDist,InMaxStreamingUpdateDist,InMaxViewDistanceOverride)
 		,	SrcToDestChangeBasisM(InSrcToDestChangeBasisM)
 		,	DestViewActor(InDestViewActor ? InDestViewActor : InViewActor)
 		,	ClipPlane(InClipPlane)

@@ -1,0 +1,10 @@
+/Config/*.ini
+!/Config/Default*.ini
+/Cache/
+/Logs/
+/Script/
+/ScriptFinalRelease/
+/ScriptOriginal/
+/ScreenShots/
+/Autosaves/
+/Content/Stock/

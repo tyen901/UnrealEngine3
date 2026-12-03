@@ -910,12 +910,12 @@ void UMaterialEditorInstanceConstant::CopyMobileParametersToSourceInstance()
  * wxWidgets Event Table
  */
 BEGIN_EVENT_TABLE(WxMaterialInstanceConstantEditor, WxMaterialEditorBase)
-	EVT_CLOSE( OnClose )
-	EVT_MENU(ID_MATERIALINSTANCE_CONSTANT_EDITOR_SYNCTOGB, OnMenuSyncToGB)
-	EVT_MENU(ID_MATERIALINSTANCE_CONSTANT_EDITOR_OPENEDITOR, OnMenuOpenEditor)
-	EVT_LIST_ITEM_ACTIVATED(ID_MATERIALINSTANCE_CONSTANT_EDITOR_LIST, OnInheritanceListDoubleClick)
-	EVT_LIST_ITEM_RIGHT_CLICK(ID_MATERIALINSTANCE_CONSTANT_EDITOR_LIST, OnInheritanceListRightClick)
-	EVT_TOOL(ID_MATERIALINSTANCE_CONSTANT_EDITOR_SHOWALLPARAMETERS, OnShowAllMaterialParameters)
+	EVT_CLOSE( WxMaterialInstanceConstantEditor::OnClose )
+	EVT_MENU(ID_MATERIALINSTANCE_CONSTANT_EDITOR_SYNCTOGB, WxMaterialInstanceConstantEditor::OnMenuSyncToGB)
+	EVT_MENU(ID_MATERIALINSTANCE_CONSTANT_EDITOR_OPENEDITOR, WxMaterialInstanceConstantEditor::OnMenuOpenEditor)
+	EVT_LIST_ITEM_ACTIVATED(ID_MATERIALINSTANCE_CONSTANT_EDITOR_LIST, WxMaterialInstanceConstantEditor::OnInheritanceListDoubleClick)
+	EVT_LIST_ITEM_RIGHT_CLICK(ID_MATERIALINSTANCE_CONSTANT_EDITOR_LIST, WxMaterialInstanceConstantEditor::OnInheritanceListRightClick)
+	EVT_TOOL(ID_MATERIALINSTANCE_CONSTANT_EDITOR_SHOWALLPARAMETERS, WxMaterialInstanceConstantEditor::OnShowAllMaterialParameters)
 END_EVENT_TABLE()
 IMPLEMENT_DYNAMIC_CLASS(WxMaterialInstanceConstantEditor, WxMaterialEditorBase);
 WxMaterialInstanceConstantEditor::WxMaterialInstanceConstantEditor() :	WxMaterialEditorBase( NULL, -1, NULL ),   FDockingParent(this)
@@ -1525,7 +1525,7 @@ void FObjectPropertyNode_ParameterGroup::InitChildNodes(void)
 IMPLEMENT_DYNAMIC_CLASS(WxCustomPropertyItem_MIC_Parameter, WxCustomPropertyItem_ConditionalItem);
 
 BEGIN_EVENT_TABLE(WxCustomPropertyItem_MIC_Parameter, WxCustomPropertyItem_ConditionalItem)
-EVT_BUTTON(ID_MATERIALINSTANCE_CONSTANT_EDITOR_RESETTODEFAULT, OnResetToDefault)
+EVT_BUTTON(ID_MATERIALINSTANCE_CONSTANT_EDITOR_RESETTODEFAULT, WxCustomPropertyItem_MIC_Parameter::OnResetToDefault)
 EVT_MENU(ID_PROP_RESET_TO_DEFAULT, WxCustomPropertyItem_MIC_Parameter::OnResetToDefault)
 END_EVENT_TABLE()
 

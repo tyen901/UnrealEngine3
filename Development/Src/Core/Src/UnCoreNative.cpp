@@ -5,6 +5,7 @@
 
 #include "CorePrivate.h"
 #include "CrossLevelReferences.h"
+#include "UnScriptPatcher.h"
 
 #define STATIC_LINKING_MOJO 1
 
@@ -18,6 +19,8 @@
 #undef AUTOGENERATE_FUNCTION
 #undef NAMES_ONLY
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+
 // Register natives.
 #define NATIVES_ONLY
 #define NAMES_ONLY
@@ -30,9 +33,6 @@
 #undef NATIVES_ONLY
 #undef NAMES_ONLY
 
-//@script patcher
-#include "UnScriptPatcher.h"
-
 /**
  * Initialize registrants, basically calling StaticClass() to create the class and also 
  * populating the lookup table.
@@ -43,6 +43,8 @@ void AutoInitializeRegistrantsCore( INT& Lookup )
 {
 	AUTO_INITIALIZE_REGISTRANTS_CORE
 }
+
+#endif
 
 /**
  * Auto generates names.
@@ -83,8 +85,138 @@ void AutoCheckNativeClassSizesCore( UBOOL& Mismatch )
 #endif
 #endif
 
-/** Map of class name to lookup function pointer */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+namespace
+{
+	FRetailNativeLookupProvider GRetailNativeLookupProviders[400]{};
+
+	struct FRetailNativeFunction
+	{
+		const TCHAR* Name;
+		Native Pointer;
+	};
+
+	const FRetailNativeFunction CommandletNatives[] =
+	{
+		{ TEXT("intUCommandletexecMain"), static_cast<Native>(&UCommandlet::execMain) },
+		{ nullptr, nullptr }
+	};
+
+	const FRetailNativeFunction HelpCommandletNatives[] =
+	{
+		{ TEXT("intUHelpCommandletexecMain"), static_cast<Native>(&UCommandlet::execMain) },
+		{ nullptr, nullptr }
+	};
+
+	const FRetailNativeFunction ObjectNatives[] =
+	{
+#define MAP_RETAIL_OBJECT_NATIVE(Function) { TEXT("intUObject") TEXT(#Function), &UObject::Function },
+#include "RetailObjectNatives.inl"
+#undef MAP_RETAIL_OBJECT_NATIVE
+		{ nullptr, nullptr }
+	};
+
+	template <const FRetailNativeFunction* Entries>
+	const Native* FindRetailClassNative(const TCHAR* Name)
+	{
+		for (const FRetailNativeFunction* Entry = Entries; Entry->Name; ++Entry)
+		{
+			if (appStrcmp(Name, Entry->Name) == 0)
+			{
+				return &Entry->Pointer;
+			}
+		}
+		return nullptr;
+	}
+}
+
+void AutoInitializeRegistrantsCore(INT& Lookup)
+{
+	UArrayProperty::StaticClass();
+	UBoolProperty::StaticClass();
+	UByteProperty::StaticClass();
+	UClass::StaticClass();
+	UClassProperty::StaticClass();
+	UCommandlet::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRetailClassNative<CommandletNatives>);
+	UComponent::StaticClass();
+	UComponentProperty::StaticClass();
+	UConst::StaticClass();
+	UDelegateProperty::StaticClass();
+	UDistributionFloat::StaticClass();
+	UDistributionVector::StaticClass();
+	UEnum::StaticClass();
+	UExporter::StaticClass();
+	UFactory::StaticClass();
+	UField::StaticClass();
+	UFloatProperty::StaticClass();
+	UFunction::StaticClass();
+	UHelpCommandlet::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRetailClassNative<HelpCommandletNatives>);
+	UInterface::StaticClass();
+	UInterfaceProperty::StaticClass();
+	UIntProperty::StaticClass();
+	ULinker::StaticClass();
+	ULinkerLoad::StaticClass();
+	ULinkerSave::StaticClass();
+	UMapProperty::StaticClass();
+	UMetaData::StaticClass();
+	UNameProperty::StaticClass();
+	UObject::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRetailClassNative<ObjectNatives>);
+	UObjectProperty::StaticClass();
+	UObjectRedirector::StaticClass();
+	UObjectSerializer::StaticClass();
+	UPackage::StaticClass();
+	UPackageMap::StaticClass();
+	UProperty::StaticClass();
+	UScriptStruct::StaticClass();
+	UState::StaticClass();
+	UStrProperty::StaticClass();
+	UStruct::StaticClass();
+	UStructProperty::StaticClass();
+	USubsystem::StaticClass();
+	USystem::StaticClass();
+	UTextBuffer::StaticClass();
+	UTextBufferFactory::StaticClass();
+}
+
+void ResetRetailNativeLookupProviders() noexcept
+{
+	for (FRetailNativeLookupProvider& Provider : GRetailNativeLookupProviders)
+	{
+		Provider = nullptr;
+	}
+}
+
+void RegisterRetailNativeLookupProvider(INT& Lookup, FRetailNativeLookupProvider Provider)
+{
+	check(Lookup >= 0 && Lookup < ARRAY_COUNT(GRetailNativeLookupProviders));
+	check(Provider != nullptr);
+	GRetailNativeLookupProviders[Lookup++] = Provider;
+}
+
+const Native* FindRetailNative(const TCHAR* NativeName)
+{
+	for (FRetailNativeLookupProvider Provider : GRetailNativeLookupProviders)
+	{
+		if (Provider)
+		{
+			if (const Native* Pointer = Provider(NativeName))
+			{
+				return Pointer;
+			}
+		}
+	}
+	return nullptr;
+}
+
+#else
+
 TMap<FName, FNativeFunctionLookup*> GNativeLookupFuncs;
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UTextBufferFactory.
@@ -676,6 +808,15 @@ IMPLEMENT_CLASS(UEnum);
 	UCommandlet.
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UCommandlet::execMain(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(Params);
+	P_FINISH;
+	*static_cast<INT*>(Result) = Main(Params);
+}
+#endif
+
 INT UCommandlet::Main( const FString& Params )
 {
 	return eventMain( Params );
@@ -1067,7 +1208,7 @@ void UPackage::LookupAllOutstandingCrossLevelExports(ULinkerLoad* Linker)
 		else
 		{
 			// if the object failed to be found, then for somehow it's failed to be loaded, even tho the entire package is now loaded
-			debugf(NAME_DevCrossLevel, TEXT("'%s' is marked as a cross level ref target, but it did not load"), *Linker->GetExportFullName(It.Value() - 1));
+			debugf(static_cast<EName>(FName(TEXT("DevCrossLevel")).GetIndex()), TEXT("'%s' is marked as a cross level ref target, but it did not load"), *Linker->GetExportFullName(It.Value() - 1));
 		}
 	}
 

@@ -104,12 +104,14 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 
 		if(	appStricmp( *PropertyName, TEXT("LODGroup")						) == 0)
 		{	
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// from or to TEXTUREGROUP_ColorLookupTable/TEXTUREGROUP_Bokeh
 			if(LODGroup == TEXTUREGROUP_ColorLookupTable || CachedLODGroup == TEXTUREGROUP_ColorLookupTable
 			|| LODGroup == TEXTUREGROUP_Bokeh || CachedLODGroup == TEXTUREGROUP_Bokeh)
 			{
 				RequiresRecompression = TRUE;
 			}
+#endif
 
 			CachedLODGroup = 0;
 		}
@@ -217,10 +219,12 @@ void UTexture::Serialize(FArchive& Ar)
 
 	SourceArt.Serialize( Ar, this );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
 	{
 		SetLightingGuid();
 	}
+#endif
 }
 
 void UTexture::PostLoad()
@@ -541,87 +545,30 @@ TArray<FString> FTextureLODSettings::GetTextureGroupNames()
  */
 void FTextureLODSettings::ReadEntry( INT GroupId, const TCHAR* GroupName, const TCHAR* IniFilename, const TCHAR* IniSection )
 {
-	// Look for string in filename/ section.
 	FString Entry;
-	if( GConfig->GetString( IniSection, GroupName, Entry, IniFilename ) )
+	if( GConfig->GetString(IniSection, GroupName, Entry, IniFilename) )
 	{
-		// Trim whitespace at the beginning.
-		Entry = Entry.Trim();
-		// Remove brackets.
-		Entry = Entry.Replace( TEXT("("), TEXT("") );
-		Entry = Entry.Replace( TEXT(")"), TEXT("") );
-		
-		// Parse minimum LOD mip count.
-		INT	MinLODSize = 0;
-		if( Parse( *Entry, TEXT("MinLODSize="), MinLODSize ) )
+		Entry = Entry.Trim().Replace(TEXT("("), TEXT("")).Replace(TEXT(")"), TEXT(""));
+		TArray<FString> Entries;
+		Entry.ParseIntoArray(&Entries, TEXT(","), TRUE);
+
+		FTextureLODGroup& Group = TextureLODGroups[GroupId];
+		for( INT EntryIndex = 0; EntryIndex < Entries.Num(); ++EntryIndex )
 		{
-			TextureLODGroups[GroupId].MinLODMipCount = appCeilLogTwo( MinLODSize );
-		}
-
-		// Parse maximum LOD mip count.
-		INT MaxLODSize = 0;
-		if( Parse( *Entry, TEXT("MaxLODSize="), MaxLODSize ) )
-		{
-			TextureLODGroups[GroupId].MaxLODMipCount = appCeilLogTwo( MaxLODSize );
-		}
-
-		// Parse LOD bias.
-		INT LODBias = 0;
-		if( Parse( *Entry, TEXT("LODBias="), LODBias ) )
-		{
-			TextureLODGroups[GroupId].LODBias = LODBias;
-		}
-
-		// Parse min/map/mip filter names.
-		FName MinMagFilter = NAME_Aniso;
-		Parse( *Entry, TEXT("MinMagFilter="), MinMagFilter );
-		FName MipFilter = NAME_Point;
-		Parse( *Entry, TEXT("MipFilter="), MipFilter );
-
-		{
-			FString MipGenSettings;
-			Parse( *Entry, TEXT("MipGenSettings="), MipGenSettings );
-			TextureLODGroups[GroupId].MipGenSettings = UTexture::GetMipGenSettingsFromString(*MipGenSettings, TRUE);
-		}
-
-		// Convert into single filter enum. The code is layed out such that invalid input will 
-		// map to the default state of highest quality filtering.
-
-		// Linear filtering
-		if( MinMagFilter == NAME_Linear )
-		{
-			if( MipFilter == NAME_Point )
+			const TCHAR* Field = *Entries(EntryIndex);
+			INT Value = 0;
+			if( Parse(Field, TEXT("MinLODSize="), Value) )
 			{
-				TextureLODGroups[GroupId].Filter = SF_Bilinear;
+				Group.MinLODMipCount = appCeilLogTwo(Value);
 			}
-			else
+			if( Parse(Field, TEXT("MaxLODSize="), Value) )
 			{
-				TextureLODGroups[GroupId].Filter = SF_Trilinear;
+				Group.MaxLODMipCount = appCeilLogTwo(Value);
 			}
-		}
-		// Point. Don't even care about mip filter.
-		else if( MinMagFilter == NAME_Point )
-		{
-			TextureLODGroups[GroupId].Filter = SF_Point;
-		}
-		// Aniso or unknown.
-		else
-		{
-			if( MipFilter == NAME_Point )
+			if( Parse(Field, TEXT("LODBias="), Value) )
 			{
-				TextureLODGroups[GroupId].Filter = SF_AnisotropicPoint;
+				Group.LODBias = Value;
 			}
-			else
-			{
-				TextureLODGroups[GroupId].Filter = SF_AnisotropicLinear;
-			}
-		}
-
-		// Parse NumStreamedMips
-		INT NumStreamedMips = -1;
-		if( Parse( *Entry, TEXT("NumStreamedMips="), NumStreamedMips ) )
-		{
-			TextureLODGroups[GroupId].NumStreamedMips = NumStreamedMips;
 		}
 	}
 }
@@ -641,6 +588,11 @@ INT FTextureLODSettings::CalculateLODBias( UTexture* Texture ) const
 	// Calculate maximum number of miplevels.
 	INT TextureMaxLOD	= appCeilLogTwo( appTrunc( Max( Texture->GetSurfaceWidth(), Texture->GetSurfaceHeight() ) ) );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const INT BiasedLOD = TextureMaxLOD - Texture->LODBias - LODGroup.LODBias;
+	const INT WantedLOD = Min(Max(BiasedLOD, LODGroup.MinLODMipCount), LODGroup.MaxLODMipCount);
+	return Max(0, TextureMaxLOD - WantedLOD);
+#else
 	// Calculate LOD bias.
 	INT UsedLODBias		= LODGroup.LODBias + Texture->LODBias + Texture->NumCinematicMipLevels;
 	INT MinLOD			= LODGroup.MinLODMipCount - Texture->InternalFormatLODBias;
@@ -650,6 +602,7 @@ INT FTextureLODSettings::CalculateLODBias( UTexture* Texture ) const
 	UsedLODBias			= TextureMaxLOD - WantedMaxLOD;
 
 	return UsedLODBias;
+#endif
 }
 
 /** 

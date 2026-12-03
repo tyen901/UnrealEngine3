@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "SubtitleStorage.h"
+#if UE3_RETAIL_TD
+#include <cwchar>
+#endif
 
 FSubtitleStorage::FSubtitleStorage()
 : ActiveMovie(-1),
@@ -47,6 +50,56 @@ void FSubtitleStorage::Add( FString const& Filename )
 
 	Movie.MovieName = Path.GetBaseFilename();
 	Movie.RandomSelect = FALSE;
+#if UE3_RETAIL_TD
+	constexpr UINT MillisecondsPerSecond = 1000;
+	UINT TimeScale = MillisecondsPerSecond;
+	UBOOL bReadTimeScale = FALSE;
+	FTCHARToANSI FileBytes(*LocFileContents);
+	ANSICHAR* Cursor = FileBytes;
+	while (*Cursor)
+	{
+		while (*Cursor == '\r' || *Cursor == '\n')
+		{
+			++Cursor;
+		}
+		ANSICHAR* Line = Cursor;
+		while (*Cursor && *Cursor != '\r' && *Cursor != '\n')
+		{
+			++Cursor;
+		}
+		if (*Cursor)
+		{
+			*Cursor++ = 0;
+		}
+		if (!bReadTimeScale)
+		{
+			bReadTimeScale = (std::swscanf(ANSI_TO_TCHAR(Line), TEXT("%u"), &TimeScale) == 1);
+			continue;
+		}
+
+		constexpr INT SubtitleLineCapacity = 1024;
+		if (appStrlen(Line) >= SubtitleLineCapacity)
+		{
+			continue;
+		}
+		TCHAR Text[SubtitleLineCapacity] = {};
+		UINT Start = 0;
+		UINT Stop = 0;
+		if (std::swscanf(ANSI_TO_TCHAR(Line), TEXT("%u,%u,%1023ls"), &Start, &Stop, Text) == 3)
+		{
+			FSubtitleKeyFrame Key;
+			Key.Subtitle = Text;
+			Key.StartTime = Start * MillisecondsPerSecond / TimeScale;
+			Key.StopTime = Stop * MillisecondsPerSecond / TimeScale;
+			Movie.KeyFrames.Push(Key);
+			if (Start == 0 && Stop == 0)
+			{
+				Movie.RandomSelect = TRUE;
+			}
+		}
+	}
+	Movies.Push(Movie);
+#else
 	Movie.RandomSelectCycleFrequency = 0;
 
 	// By default the values are specified in ms.
@@ -107,6 +160,7 @@ void FSubtitleStorage::Add( FString const& Filename )
 			warnf( NAME_Warning, TEXT( "Unexpected number of parameters on first line of '%s'. Got %d, expected 1 or 2" ), *LocPath, Parameters.Num() );
 		}
 	}
+#endif
 }
 
 void FSubtitleStorage::ActivateMovie( FString const& MovieName )
@@ -119,6 +173,9 @@ void FSubtitleStorage::ActivateMovie( FString const& MovieName )
 		if (LookupName == Movie.MovieName)
 		{
 			ActiveMovie = MovieIndex;
+#if UE3_RETAIL_TD
+			ActiveTip = (appRand() * Movie.KeyFrames.Num()) / RAND_MAX;
+#else
 			// Initialize random number generator.
 			if( !GIsBenchmarking && !ParseParam(appCmdLine(),TEXT("FIXEDSEED")) )
 			{
@@ -127,6 +184,7 @@ void FSubtitleStorage::ActivateMovie( FString const& MovieName )
 			ActiveTip = ( appRand() * Movie.KeyFrames.Num() ) / RAND_MAX;
 			NextRandomSelectCycleTime = Movie.RandomSelectCycleFrequency;
 			LastSubtitleTime = 0;
+#endif
 			return;
 		}
 	}
@@ -143,6 +201,12 @@ FString FSubtitleStorage::LookupSubtitle( UINT Time )
 
 		if( Movie.RandomSelect )
 		{
+#if UE3_RETAIL_TD
+			if (ActiveTip >= 0)
+			{
+				return Movie.KeyFrames(ActiveTip).Subtitle;
+			}
+#else
 			if( ActiveTip > -1 )
 			{
 				if ( LastSubtitleTime > Time )
@@ -168,6 +232,7 @@ FString FSubtitleStorage::LookupSubtitle( UINT Time )
 					return KeyFrame.Subtitle;
 				}
 			}
+#endif
 		}
 		else
 		{

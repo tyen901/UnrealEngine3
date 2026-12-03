@@ -337,7 +337,7 @@ void DelphiInterface::BindToDll()
 	DelphiBuildHierarchy		= (DelphiVoidVoid)			GetProcAddress( hInterface, "BuildHierarchy" );
 	DelphiClearHierarchy		= (DelphiVoidVoid)			GetProcAddress( hInterface, "ClearHierarchy" );
 	DelphiBuildHierarchy		= (DelphiVoidVoid)			GetProcAddress( hInterface, "BuildHierarchy" );
-	DelphiSetCallback			= (DelphiVoidVoidPtr)		GetProcAddress( hInterface, "SetCallback" );
+	DelphiSetCallback			= (DelphiSetCallbackProc)		GetProcAddress( hInterface, "SetCallback" );
 	DelphiAddBreakpoint			= (DelphiVoidCharInt)		GetProcAddress( hInterface, "AddBreakpoint" );
 	DelphiRemoveBreakpoint		= (DelphiVoidCharInt)		GetProcAddress( hInterface, "RemoveBreakpoint" );
 	DelphiEditorGotoLine		= (DelphiVoidIntInt)		GetProcAddress( hInterface, "EditorGotoLine" );

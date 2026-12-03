@@ -9,8 +9,11 @@
 FFullScreenMovieBink
 -----------------------------------------------------------------------------*/
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 	#include "../Bink/Src/FullScreenMovieBink.inl"
+#if UE3_RETAIL_BINK_MOVIES
+	#include "../Bink/Src/BinkTexturesRHI.inl"
+#endif
 #endif
 
 /*-----------------------------------------------------------------------------
@@ -75,7 +78,11 @@ UBOOL FFullScreenMovieFallback::IsTickable() const
 * @param InStartOfRenderingMovieFrame When the fading in from just audio to audio and video should occur
 * @param InEndOfRenderingMovieFrame When the fading from audio and video to just audio should occur
 */
+#if UE3_RETAIL_TD
+void FFullScreenMovieFallback::GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame, UBOOL bIsSkippable)
+#else
 void FFullScreenMovieFallback::GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame, INT InStartOfRenderingMovieFrame, INT InEndOfRenderingMovieFrame)
+#endif
 {
 
 }

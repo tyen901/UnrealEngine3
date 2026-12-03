@@ -474,7 +474,7 @@ void UModelComponent::InvalidateLightingCache()
 		FModelElement& Element = Elements(ElementIndex);
 		bHasStaticLightingData = bHasStaticLightingData || Element.ShadowMaps.Num() > 0;
 		bHasStaticLightingData = bHasStaticLightingData || Element.IrrelevantLights.Num() > 0;
-		bHasStaticLightingData = bHasStaticLightingData || Element.LightMap != NULL;
+		bHasStaticLightingData = bHasStaticLightingData || IsValidRef(Element.LightMap);
 	}
 	if(bHasStaticLightingData)
 	{

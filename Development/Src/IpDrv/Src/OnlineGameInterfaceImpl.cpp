@@ -8,6 +8,9 @@
 
 IMPLEMENT_CLASS(UOnlineGameInterfaceImpl);
 
+static_assert(sizeof(UOnlineGameInterfaceImpl) == 328);
+static_assert(sizeof(FSessionInfo) == 20);
+
 /**
  * Ticks this object to update any async tasks
  *
@@ -416,12 +419,11 @@ UBOOL UOnlineGameInterfaceImpl::CancelFindOnlineGames(void)
  * until the OnCreateOnlineGameComplete delegate is called.
  *
  * @param HostingPlayerNum the index of the player hosting the match
- * @param SessionName the name of the session being created
  * @param NewGameSettings the settings to use for the new game session
  *
  * @return true if successful creating the session, false otherwsie
  */
-UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum,FName SessionName,UOnlineGameSettings* NewGameSettings)
+UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum, UOnlineGameSettings* NewGameSettings)
 {
 	check(OwningSubsystem && "Was this object created and initialized properly?");
 	DWORD Return = E_FAIL;
@@ -460,7 +462,7 @@ UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum,FName Ses
 			// Update the game state if successful
 			if (Return == S_OK || Return == ERROR_IO_PENDING)
 			{
-				GameSettings->GameState = OGS_Pending;
+				CurrentGameState = OGS_Pending;
 			}
 		}
 		else
@@ -475,7 +477,7 @@ UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum,FName Ses
 
 	if (Return != ERROR_IO_PENDING)
 	{
-		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+		FAsyncTaskDelegateResults Params(Return);
 		TriggerOnlineDelegates(this,CreateOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -503,7 +505,7 @@ DWORD UOnlineGameInterfaceImpl::CreateLanGame(BYTE HostingPlayerNum)
 
 		if (Return == S_OK)
 		{
-			GameSettings->GameState = OGS_Pending;
+			CurrentGameState = OGS_Pending;
 		}
 	}
 
@@ -527,11 +529,10 @@ DWORD UOnlineGameInterfaceImpl::CreateLanGame(BYTE HostingPlayerNum)
  * NOTE: online game de-registration is an async process and does not complete
  * until the OnDestroyOnlineGameComplete delegate is called.
  *
- * @param SessionName the name of the session being destroyed
  *
  * @return true if successful destroying the session, false otherwsie
  */
-UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame(FName SessionName)
+UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame()
 {
 	DWORD Return = E_FAIL;
 	// Don't shut down if it isn't valid
@@ -552,9 +553,9 @@ UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame(FName SessionName)
 		}
 
 		// Update the game state if successful
-		if (GameSettings != NULL && (Return == S_OK || Return == ERROR_IO_PENDING))
+		if (Return == S_OK || Return == ERROR_IO_PENDING)
 		{
-			GameSettings->GameState = OGS_NoSession;
+			CurrentGameState = OGS_NoSession;
 		}
 	}
 	else
@@ -565,7 +566,7 @@ UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame(FName SessionName)
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Fire the delegate off immediately
-		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+		FAsyncTaskDelegateResults Params(Return);
 		TriggerOnlineDelegates(this,DestroyOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -772,12 +773,11 @@ UBOOL UOnlineGameInterfaceImpl::FreeSearchResults(UOnlineGameSearch* Search)
  * Joins the game specified
  *
  * @param PlayerNum the index of the player searching for a match
- * @param SessionName the name of the session being joined
  * @param DesiredGame the desired game to join
  *
  * @return true if the call completed successfully, false otherwise
  */
-UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,const FOnlineGameSearchResult& DesiredGame)
+UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGameSearchResult& DesiredGame)
 {
 	DWORD Return = E_FAIL;
 	// Don't join a session if already in one or hosting one
@@ -786,15 +786,12 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,
 		// Make the selected game our current game settings
 		GameSettings = DesiredGame.GameSettings;
 
-		if (GameSettings != NULL)
 		{
 			Return = S_OK;
 
 			// Create an empty session and fill it based upon game type
-			SessionInfo = CreateSessionInfo();
-			// Copy the session info over
-			// @note: clang warns about overwriting the vtable here, the (void*) cast allows it
-			appMemcpy((void*)SessionInfo,DesiredGame.PlatformData,GetSessionInfoSize());
+			SessionInfo = new FSessionInfo(E_NoInit);
+			appMemcpy(static_cast<void*>(SessionInfo),DesiredGame.PlatformData,sizeof(FSessionInfo));
 			// The session info is created/filled differently depending on type
 			if (GameSettings->bIsLanMatch == FALSE)
 			{
@@ -804,7 +801,7 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,
 			{
 				// Register all local talkers for voice
 				RegisterLocalTalkers();
-				FAsyncTaskDelegateResultsNamedSession Params(SessionName,S_OK);
+				FAsyncTaskDelegateResults Params(S_OK);
 				TriggerOnlineDelegates(this,JoinOnlineGameCompleteDelegates,&Params);
 			}
 
@@ -812,7 +809,7 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,
 			if (Return == S_OK || Return == ERROR_IO_PENDING)
 			{
 				// Set the state so that StartOnlineGame() can work
-				GameSettings->GameState = OGS_Pending;
+				CurrentGameState = OGS_Pending;
 			}
 		}
 
@@ -828,7 +825,7 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,
 
 	if (Return != ERROR_IO_PENDING)
 	{
-		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+		FAsyncTaskDelegateResults Params(Return);
 		TriggerOnlineDelegates(this,JoinOnlineGameCompleteDelegates,&Params);
 	}
 	debugf(NAME_DevOnline, TEXT("JoinOnlineGame  Return:0x%08X"), Return);
@@ -838,11 +835,10 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,
 /**
  * Marks an online game as in progress (as opposed to being in lobby)
  *
- * @param SessionName the name of the session that is being started
  *
  * @return true if the call succeeds, false otherwise
  */
-UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
+UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
 {
 	DWORD Return = E_FAIL;
 	if (GameSettings != NULL && SessionInfo != NULL)
@@ -851,13 +847,13 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
 		if (GameSettings->bIsLanMatch == FALSE)
 		{
 			// Can't start a match multiple times
-			if (GameSettings->GameState == OGS_Pending || GameSettings->GameState == OGS_Ended)
+			if (CurrentGameState == OGS_Pending || CurrentGameState == OGS_Ended)
 			{
 				Return = StartInternetGame();
 			}
 			else
 			{
-				debugf(NAME_Error, TEXT("Can't start an online game in state %i"), GameSettings->GameState);
+				debugf(NAME_Error, TEXT("Can't start an online game in state %i"), CurrentGameState);
 			}
 		}
 		else
@@ -873,7 +869,7 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
 		// Update the game state if successful
 		if (Return == S_OK || Return == ERROR_IO_PENDING)
 		{
-			GameSettings->GameState = OGS_InProgress;
+			CurrentGameState = OGS_InProgress;
 		}
 	}
 	else
@@ -884,7 +880,7 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Indicate that the start completed
-		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+		FAsyncTaskDelegateResults Params(Return);
 		TriggerOnlineDelegates(this,StartOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -893,11 +889,10 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
 /**
  * Marks an online game as having been ended
  *
- * @param SessionName the name of the session being ended
  *
  * @return true if the call succeeds, false otherwise
  */
-UBOOL UOnlineGameInterfaceImpl::EndOnlineGame(FName SessionName)
+UBOOL UOnlineGameInterfaceImpl::EndOnlineGame()
 {
 	DWORD Return = E_FAIL;
 	if (GameSettings != NULL && SessionInfo != NULL)
@@ -906,28 +901,25 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame(FName SessionName)
 		if (GameSettings->bIsLanMatch == FALSE)
 		{
 			// Can't end a match that isn't in progress
-			if (GameSettings->GameState == OGS_InProgress)
+			if (CurrentGameState == OGS_InProgress)
 			{
 				Return = EndInternetGame();
 			}
 			else
 			{
-				debugf(NAME_DevOnline, TEXT("Can't end an online game in state %i"), GameSettings->GameState);
+				debugf(NAME_DevOnline, TEXT("Can't end an online game in state %i"), CurrentGameState);
 			}
 		}
 		else
 		{
 			Return = S_OK;
-			// If the session should be advertised and the lan beacon was destroyed, recreate
-			if (GameSettings->bShouldAdvertise &&
-				LanBeacon == NULL)
-			{
-				// Recreate the beacon
-				Return = StartLanBeacon();
-			}
 		}
 
-		GameSettings->GameState = (Return == ERROR_IO_PENDING ? OGS_Ending : OGS_Ended);
+		if (Return == ERROR_IO_PENDING)
+		{
+			CurrentGameState = OGS_Ending;
+			return TRUE;
+		}
 	}
 	else
 	{
@@ -938,9 +930,10 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame(FName SessionName)
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Just trigger the delegate as having failed
-		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+		FAsyncTaskDelegateResults Params(Return);
 		TriggerOnlineDelegates(this,EndOnlineGameCompleteDelegates,&Params);
 	}
+	CurrentGameState = OGS_Ended;
 	return Return == S_OK || Return == ERROR_IO_PENDING;
 }
 
@@ -948,12 +941,11 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame(FName SessionName)
  * Returns the platform specific connection information for joining the match.
  * Call this function from the delegate of join completion
  *
- * @param SessionName the name of the session that is being resolved
  * @param ConnectInfo the out var containing the platform specific connection information
  *
  * @return true if the call was successful, false otherwise
  */
-UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FName SessionName,FString& ConnectInfo)
+UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FString& ConnectInfo)
 {
 	UBOOL bOk = FALSE;
 	if (SessionInfo != NULL)
@@ -969,111 +961,5 @@ UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FName SessionName,FStri
 	return bOk;
 }
 
-/**
- * Serializes the platform specific data into the provided buffer for the specified search result
- *
- * @param DesiredGame the game to copy the platform specific data for
- * @param PlatformSpecificInfo the buffer to fill with the platform specific information
- *
- * @return true if successful serializing the data, false otherwise
- */
-UBOOL UOnlineGameInterfaceImpl::ReadPlatformSpecificSessionInfo(const FOnlineGameSearchResult& DesiredGame,BYTE* PlatformSpecificInfo)
-{
-	DWORD Return = E_FAIL;
-	if (DesiredGame.GameSettings && DesiredGame.PlatformData)
-	{
-		if (DesiredGame.GameSettings->bIsLanMatch == FALSE)
-		{
-			Return = ReadPlatformSpecificInternetSessionInfo(DesiredGame,PlatformSpecificInfo);
-		}
-		else
-		{
-			FNboSerializeToBuffer Buffer(80);
-			FSessionInfo* SessionInfo = (FSessionInfo*)DesiredGame.PlatformData;
-			// Write the connection data
-			Buffer << SessionInfo->HostAddr;
-			if (Buffer.GetByteCount() <= 80)
-			{
-				// Copy the built up data
-				appMemcpy(PlatformSpecificInfo,Buffer.GetRawBuffer(0),Buffer.GetByteCount());
-				Return = S_OK;
-			}
-			else
-			{
-				debugf(NAME_DevOnline,
-					TEXT("Platform data is larger (%d) than the supplied buffer (80)"),
-					Buffer.GetByteCount());
-			}
-		}
-	}
-	return Return == S_OK;
-}
-
-/**
- * Creates a search result out of the platform specific data and adds that to the specified search object
- *
- * @param SearchingPlayerNum the index of the player searching for a match
- * @param SearchSettings the desired search to bind the session to
- * @param PlatformSpecificInfo the platform specific information to convert to a server object
- *
- * @return true if successful searching for sessions, false otherwise
- */
-UBOOL UOnlineGameInterfaceImpl::BindPlatformSpecificSessionToSearch(BYTE SearchingPlayerNum,UOnlineGameSearch* SearchSettings,BYTE* PlatformSpecificInfo)
-{
-	DWORD Return = E_FAIL;
-	// Verify that we have valid search settings
-	if (SearchSettings != NULL)
-	{
-		// Don't start another while in progress or multiple entries for the
-		// same server will show up in the server list
-		if ((GameSearch && GameSearch->bIsSearchInProgress == FALSE) ||
-			GameSearch == NULL)
-		{
-			// Free up previous results, if present
-			if (SearchSettings->Results.Num())
-			{
-				FreeSearchResults(SearchSettings);
-			}
-			GameSearch = SearchSettings;
-			// Check for master server or lan query
-			if (SearchSettings->bIsLanQuery == FALSE)
-			{
-				Return = BindPlatformSpecificSessionToInternetSearch(SearchingPlayerNum,SearchSettings,PlatformSpecificInfo);
-			}
-			else
-			{
-				// Create an object that we'll copy the data to
-				UOnlineGameSettings* NewServer = ConstructObject<UOnlineGameSettings>(
-					GameSearch->GameSettingsClass);
-				if (NewServer != NULL)
-				{
-					// Add space in the search results array
-					INT NewSearch = GameSearch->Results.Add();
-					FOnlineGameSearchResult& Result = GameSearch->Results(NewSearch);
-					// Link the settings to this result
-					Result.GameSettings = NewServer;
-					// Allocate and read the session data
-					FSessionInfo* SessInfo = new FSessionInfo(E_NoInit);
-					// Read the serialized data from the buffer
-					FNboSerializeFromBuffer Buffer(PlatformSpecificInfo,64);
-					// Read the connection data
-					Buffer >> SessInfo->HostAddr;
-					// Store this in the results
-					Result.PlatformData = SessInfo;
-					Return = S_OK;
-				}
-			}
-		}
-		else
-		{
-			debugf(NAME_DevOnline,TEXT("Ignoring game bind to search request while a search is pending"));
-		}
-	}
-	else
-	{
-		debugf(NAME_Error,TEXT("Can't bind to a search that is null"));
-	}
-	return Return == S_OK;
-}
 
 #endif	//#if WITH_UE3_NETWORKING

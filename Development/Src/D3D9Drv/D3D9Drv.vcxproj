@@ -53,6 +53,7 @@
     <ClInclude Include="Inc\D3D9MeshUtils.h" />
     <ClInclude Include="Inc\D3D9RenderTarget.h" />
     <ClInclude Include="Inc\D3D9Resources.h" />
+    <ClInclude Include="Inc\D3D9ShaderBytecode.h" />
     <ClInclude Include="Inc\D3D9State.h" />
     <ClInclude Include="Inc\D3D9Util.h" />
     <ClInclude Include="Inc\D3D9Viewport.h" />
@@ -74,6 +75,7 @@
     <ClCompile Include="Src\D3D9MeshUtils.cpp" />
     <ClCompile Include="Src\D3D9Query.cpp" />
     <ClCompile Include="Src\D3D9RenderTarget.cpp" />
+    <ClCompile Include="Src\D3D9ShaderBytecode.cpp" />
     <ClCompile Include="Src\D3D9ShaderCompiler.cpp" />
     <ClCompile Include="Src\D3D9Shaders.cpp" />
     <ClCompile Include="Src\D3D9State.cpp" />

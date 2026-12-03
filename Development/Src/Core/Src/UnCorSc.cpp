@@ -7,11 +7,15 @@ Description:
 
 =============================================================================*/
 
+#include "UnScriptScalarOps.h"
+
 #include "CorePrivate.h"
 #include "OpCode.h"
 
 #include "FMallocProfiler.h"
 #include "ScriptCallstackDecoder.h"
+
+namespace Scalar = UE3::Core::Scalar;
 
 #if WITH_LIBFFI
 #include <ffi.h>
@@ -2539,7 +2543,7 @@ void UObject::execNot_PreBool( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL(A);
 	P_FINISH;
 
-	*(DWORD*)Result = !A;
+	*(DWORD*)Result = Scalar::NotBool(A);
 }
 IMPLEMENT_FUNCTION( UObject, 129, execNot_PreBool );
 
@@ -2549,7 +2553,7 @@ void UObject::execEqualEqual_BoolBool( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL(B);
 	P_FINISH;
 
-	*(DWORD*)Result = ((!A) == (!B));
+	*(DWORD*)Result = Scalar::EqualBool(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 242, execEqualEqual_BoolBool );
 
@@ -2559,7 +2563,7 @@ void UObject::execNotEqual_BoolBool( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL(B);
 	P_FINISH;
 
-	*(DWORD*)Result = ((!A) != (!B));
+	*(DWORD*)Result = Scalar::NotEqualBool(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 243, execNotEqual_BoolBool );
 
@@ -2588,7 +2592,7 @@ void UObject::execXorXor_BoolBool( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL(B);
 	P_FINISH;
 
-	*(DWORD*)Result = !A ^ !B;
+	*(DWORD*)Result = Scalar::NotEqualBool(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 131, execXorXor_BoolBool );
 
@@ -2719,7 +2723,7 @@ void UObject::execGreaterGreaterGreater_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = ((DWORD)A) >> B;
+	*(INT*)Result = Scalar::UnsignedRightShiftInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 196, execGreaterGreaterGreater_IntInt );
 
@@ -2738,7 +2742,7 @@ void UObject::execMultiply_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A * B;
+	*(INT*)Result = Scalar::MultiplyInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 144, execMultiply_IntInt );
 
@@ -2778,7 +2782,7 @@ void UObject::execAdd_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A + B;
+	*(INT*)Result = Scalar::AddInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 146, execAdd_IntInt );
 
@@ -2788,7 +2792,7 @@ void UObject::execSubtract_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A - B;
+	*(INT*)Result = Scalar::SubtractInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 147, execSubtract_IntInt );
 
@@ -2798,7 +2802,7 @@ void UObject::execLessLess_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A << B;
+	*(INT*)Result = Scalar::LeftShiftInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 148, execLessLess_IntInt );
 
@@ -2808,7 +2812,7 @@ void UObject::execGreaterGreater_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A >> B;
+	*(INT*)Result = Scalar::RightShiftInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 149, execGreaterGreater_IntInt );
 
@@ -2818,7 +2822,7 @@ void UObject::execLess_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A < B;
+	*(DWORD*)Result = Scalar::LessInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 150, execLess_IntInt );
 
@@ -2828,7 +2832,7 @@ void UObject::execGreater_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A > B;
+	*(DWORD*)Result = Scalar::GreaterInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 151, execGreater_IntInt );
 
@@ -2838,7 +2842,7 @@ void UObject::execLessEqual_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A <= B;
+	*(DWORD*)Result = Scalar::LessEqualInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 152, execLessEqual_IntInt );
 
@@ -2848,7 +2852,7 @@ void UObject::execGreaterEqual_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A >= B;
+	*(DWORD*)Result = Scalar::GreaterEqualInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 153, execGreaterEqual_IntInt );
 
@@ -2858,7 +2862,7 @@ void UObject::execEqualEqual_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A == B;
+	*(DWORD*)Result = Scalar::EqualInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 154, execEqualEqual_IntInt );
 
@@ -2868,7 +2872,7 @@ void UObject::execNotEqual_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A != B;
+	*(DWORD*)Result = Scalar::NotEqualInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 155, execNotEqual_IntInt );
 
@@ -2878,7 +2882,7 @@ void UObject::execAnd_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A & B;
+	*(INT*)Result = Scalar::AndInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 156, execAnd_IntInt );
 
@@ -2888,7 +2892,7 @@ void UObject::execXor_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A ^ B;
+	*(INT*)Result = Scalar::XorInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 157, execXor_IntInt );
 
@@ -2898,7 +2902,7 @@ void UObject::execOr_IntInt( FFrame& Stack, RESULT_DECL )
 	P_GET_INT(B);
 	P_FINISH;
 
-	*(INT*)Result = A | B;
+	*(INT*)Result = Scalar::OrInt(A, B);
 }
 IMPLEMENT_FUNCTION( UObject, 158, execOr_IntInt );
 
@@ -3036,7 +3040,7 @@ void UObject::execSubtract_PreFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(A);
 	P_FINISH;
 
-	*(FLOAT*)Result = -A;
+	*(FLOAT*)Result = Scalar::NegateFloat(A);
 }	
 IMPLEMENT_FUNCTION( UObject, 169, execSubtract_PreFloat );
 
@@ -3056,7 +3060,7 @@ void UObject::execMultiply_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(FLOAT*)Result = A * B;
+	*(FLOAT*)Result = Scalar::MultiplyFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 171, execMultiply_FloatFloat );
 
@@ -3096,7 +3100,7 @@ void UObject::execAdd_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(FLOAT*)Result = A + B;
+	*(FLOAT*)Result = Scalar::AddFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 174, execAdd_FloatFloat );
 
@@ -3106,7 +3110,7 @@ void UObject::execSubtract_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(FLOAT*)Result = A - B;
+	*(FLOAT*)Result = Scalar::SubtractFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 175, execSubtract_FloatFloat );
 
@@ -3116,7 +3120,7 @@ void UObject::execLess_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A < B;
+	*(DWORD*)Result = Scalar::LessFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 176, execLess_FloatFloat );
 
@@ -3126,7 +3130,7 @@ void UObject::execGreater_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A > B;
+	*(DWORD*)Result = Scalar::GreaterFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 177, execGreater_FloatFloat );
 
@@ -3136,7 +3140,7 @@ void UObject::execLessEqual_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A <= B;
+	*(DWORD*)Result = Scalar::LessEqualFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 178, execLessEqual_FloatFloat );
 
@@ -3146,7 +3150,7 @@ void UObject::execGreaterEqual_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A >= B;
+	*(DWORD*)Result = Scalar::GreaterEqualFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 179, execGreaterEqual_FloatFloat );
 
@@ -3156,7 +3160,7 @@ void UObject::execEqualEqual_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A == B;
+	*(DWORD*)Result = Scalar::EqualFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 180, execEqualEqual_FloatFloat );
 
@@ -3166,7 +3170,7 @@ void UObject::execNotEqual_FloatFloat( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(B);
 	P_FINISH;
 
-	*(DWORD*)Result = A != B;
+	*(DWORD*)Result = Scalar::NotEqualFloat(A, B);
 }	
 IMPLEMENT_FUNCTION( UObject, 181, execNotEqual_FloatFloat );
 
@@ -3230,7 +3234,7 @@ void UObject::execAbs( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(A);
 	P_FINISH;
 
-	*(FLOAT*)Result = Abs(A);
+	*(FLOAT*)Result = Scalar::AbsoluteFloat(A);
 }	
 IMPLEMENT_FUNCTION( UObject, 186, execAbs );
 
@@ -3902,6 +3906,22 @@ void UObject::execNormal2D(FFrame& Stack, RESULT_DECL)
 }
 IMPLEMENT_FUNCTION(UObject, 227, execNormal2D);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static FLOAT SmerpAlpha(FLOAT Alpha)
+{
+	return ((3.0f - 2.0f * Alpha) * Alpha) * Alpha;
+}
+
+void UObject::execVSmerp(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR(A);
+	P_GET_VECTOR(B);
+	P_GET_FLOAT(Alpha);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = (B - A) * SmerpAlpha(Alpha) + A;
+}
+#endif
+
 void UObject::execVLerp( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_VECTOR(A);
@@ -4224,6 +4244,27 @@ void UObject::execNormalize( FFrame& Stack, RESULT_DECL )
 	*(FRotator*)Result = Rot.GetNormalized();
 }
 IMPLEMENT_FUNCTION( UObject, INDEX_NONE, execNormalize );
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UObject::execRSmerp(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_ROTATOR(A);
+	P_GET_ROTATOR(B);
+	P_GET_FLOAT(Alpha);
+	P_GET_UBOOL_OPTX(bShortestPath, FALSE);
+	P_FINISH;
+
+	FRotator Delta(Scalar::SubtractInt(B.Pitch, A.Pitch),
+		Scalar::SubtractInt(B.Yaw, A.Yaw), Scalar::SubtractInt(B.Roll, A.Roll));
+	if (bShortestPath)
+	{
+		Delta = Delta.GetNormalized();
+	}
+	Delta *= SmerpAlpha(Alpha);
+	*static_cast<FRotator*>(Result) = FRotator(Scalar::AddInt(A.Pitch, Delta.Pitch),
+		Scalar::AddInt(A.Yaw, Delta.Yaw), Scalar::AddInt(A.Roll, Delta.Roll));
+}
+#endif
 
 void UObject::execRLerp( FFrame& Stack, RESULT_DECL )
 {
@@ -5589,6 +5630,36 @@ void UObject::execScriptTrace(FFrame &Stack, RESULT_DECL)
 IMPLEMENT_FUNCTION(UObject,-1,execScriptTrace);
 
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UObject::execGetStateStackSize(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = StateFrame->StateStack.Num();
+}
+
+void UObject::execGetStateStack(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	FString Names;
+	for (INT Index = 0; Index < StateFrame->StateStack.Num(); ++Index)
+	{
+		Names += StateFrame->StateStack(Index).State->GetFName().ToString();
+		Names += TEXT("\n");
+	}
+	if (StateFrame && StateFrame->StateNode)
+	{
+		Names += StateFrame->StateNode->GetFName().ToString();
+	}
+	*static_cast<FString*>(Result) = Names;
+}
+
+void UObject::execScriptTraceString(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FString*>(Result) = Stack.GetStackTrace();
+}
+#endif
+
 void UObject::execGetScriptTrace(FFrame &Stack, RESULT_DECL)
 {
 	P_FINISH;
@@ -6492,7 +6563,7 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 			// evaluate the property's expression into our temporary memory space
 			Stack.Step(Stack.Object, CurrentPropAddr);
 
-			if( Property->GetClass()->ClassCastFlags & CASTCLASS_UStrProperty )
+			if( Property->GetClass()->MatchesCastType<UStrProperty>() )
 			{
 				// Strings are always passed as a TCHAR pointer.
 				const TCHAR* StringPtr = *(*(FString*)CurrentPropAddr);
@@ -6510,7 +6581,7 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 				NumPointers++;
 			}
 			else
-			if( Property->GetClass()->ClassCastFlags & CASTCLASS_UIntProperty )
+			if( Property->GetClass()->MatchesCastType<UIntProperty>() )
 			{
 				INT* IntPtr = (INT*)CurrentPropAddr;
 				// check pass by reference
@@ -6533,7 +6604,7 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 				}
 			}
 			else
-			if( Property->GetClass()->ClassCastFlags & CASTCLASS_UFloatProperty )
+			if( Property->GetClass()->MatchesCastType<UFloatProperty>() )
 			{
 				FLOAT* FloatPtr = (FLOAT*)CurrentPropAddr;
 				// check pass by reference
@@ -6555,7 +6626,7 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 				}
 			}
 			else
-			if( Property->GetClass()->ClassCastFlags & CASTCLASS_UByteProperty )
+			if( Property->GetClass()->MatchesCastType<UByteProperty>() )
 			{
 				BYTE* BytePtr = (BYTE*)CurrentPropAddr;
 				// check pass by reference
@@ -6577,7 +6648,7 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 				}
 			}
 			else
-			if( Property->GetClass()->ClassCastFlags & CASTCLASS_UStructProperty )
+			if( Property->GetClass()->MatchesCastType<UStructProperty>() )
 			{
 				// structs are always passed by reference.
 				void* StructPointer = CurrentPropAddr;
@@ -6624,32 +6695,31 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 		// Set return parameter type
 		if( ReturnProp != NULL )
 		{
-			DWORD ReturnPropClassCastFlags = ReturnProp->GetClass()->ClassCastFlags;
-			if( ReturnPropClassCastFlags & CASTCLASS_UStrProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UStrProperty>() )
 			{
 				FFIReturnType = &ffi_type_pointer;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UIntProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UIntProperty>() )
 			{
 				FFIReturnType = &ffi_type_sint32;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UFloatProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UFloatProperty>() )
 			{
 				FFIReturnType = &ffi_type_float;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UByteProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UByteProperty>() )
 			{
 				FFIReturnType = &ffi_type_uint8;
 			}
-			if( ReturnPropClassCastFlags & CASTCLASS_UBoolProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UBoolProperty>() )
 			{
 				FFIReturnType = &ffi_type_sint32;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UStructProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UStructProperty>() )
 			{
 				FFIReturnType = &ffi_type_pointer;
 			}
@@ -6698,33 +6768,32 @@ void UObject::CallDLLImportFunction( FFrame& Stack, RESULT_DECL, UFunction* Func
 		// Copy the return parameter
 		if (ReturnProp != NULL)
 		{
-			DWORD ReturnPropClassCastFlags = ReturnProp->GetClass()->ClassCastFlags;
-			if( ReturnPropClassCastFlags & CASTCLASS_UStrProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UStrProperty>() )
 			{
 				*(FString*)Result = ResultData.ResultString;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UIntProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UIntProperty>() )
 			{
 				*(INT*)Result = ResultData.ResultInt;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UFloatProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UFloatProperty>() )
 			{
 				*(FLOAT*)Result = ResultData.ResultFloat;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UByteProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UByteProperty>() )
 			{
 				*(BYTE*)Result = ResultData.ByteResult;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UBoolProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UBoolProperty>() )
 			{
 				*(UBOOL*)Result = ResultData.ResultInt != 0;
 			}
 			else
-			if( ReturnPropClassCastFlags & CASTCLASS_UStructProperty )
+			if( ReturnProp->GetClass()->MatchesCastType<UStructProperty>() )
 			{
 				appMemcpy(Result, ResultData.ResultPtr, ReturnProp->ElementSize);
 			}
@@ -6868,5 +6937,3 @@ void UObject::execProfNodeEvent( FFrame& Stack, RESULT_DECL )
 	ProfNodeEvent(*A);
 }
 IMPLEMENT_FUNCTION(UObject,INDEX_NONE,execProfNodeEvent);
-
-

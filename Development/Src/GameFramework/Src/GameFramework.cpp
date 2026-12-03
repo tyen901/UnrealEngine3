@@ -4,6 +4,70 @@
  */
 
 #include "GameFramework.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+IMPLEMENT_CLASS(AGameBreakableActor);
+IMPLEMENT_CLASS(AGameHUD);
+IMPLEMENT_CLASS(AGamePawn);
+IMPLEMENT_CLASS(UGamePlayerInput);
+IMPLEMENT_CLASS(AGameProjectile);
+IMPLEMENT_CLASS(UGameTypes);
+IMPLEMENT_CLASS(AGameVehicle);
+IMPLEMENT_CLASS(AGameWeapon);
+
+namespace
+{
+	struct FGameFrameworkNative
+	{
+		const TCHAR* Name;
+		Native Pointer;
+	};
+
+	const FGameFrameworkNative GameBreakableActorNatives[] =
+	{
+		{ TEXT("intAGameBreakableActorexecSetParticlesLighting"), static_cast<Native>(&AGameBreakableActor::execSetParticlesLighting) },
+		{ TEXT("intAGameBreakableActorexecGetOffsetToWorld"), static_cast<Native>(&AGameBreakableActor::execGetOffsetToWorld) },
+		{ nullptr, nullptr }
+	};
+
+	const FGameFrameworkNative GamePlayerControllerNatives[] =
+	{
+		{ TEXT("intAGamePlayerControllerexecGetChapterStrings"), static_cast<Native>(&AGamePlayerController::execGetChapterStrings) },
+		{ nullptr, nullptr }
+	};
+
+	template<const FGameFrameworkNative* Natives>
+	const Native* FindNative(const TCHAR* Name)
+	{
+		for (const FGameFrameworkNative* Native = Natives; Native->Name; ++Native)
+		{
+			if (appStrcmp(Name, Native->Name) == 0)
+			{
+				return &Native->Pointer;
+			}
+		}
+		return nullptr;
+	}
+}
+
+void AutoInitializeRegistrantsGameFramework(INT& Lookup)
+{
+	AGameBreakableActor::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindNative<GameBreakableActorNatives>);
+	AGameHUD::StaticClass();
+	AGamePawn::StaticClass();
+	AGamePlayerController::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindNative<GamePlayerControllerNatives>);
+	UGamePlayerInput::StaticClass();
+	AGameProjectile::StaticClass();
+	UGameTypes::StaticClass();
+	AGameVehicle::StaticClass();
+	AGameWeapon::StaticClass();
+	UGameSkelCtrl_Recoil::StaticClass();
+}
+
+#else
 #include "EngineAnimClasses.h"
 #include "EngineDecalClasses.h"
 #include "EngineParticleClasses.h"
@@ -111,3 +175,4 @@ void AutoGenerateNamesGameFramework()
 IMPLEMENT_CLASS(UGameTypes);
 IMPLEMENT_CLASS(AFrameworkGame);
 IMPLEMENT_CLASS(UGameCheatManager);
+#endif

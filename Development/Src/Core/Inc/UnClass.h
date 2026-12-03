@@ -81,6 +81,9 @@ class UField : public UObject
 	DECLARE_ABSTRACT_CASTED_CLASS_INTRINSIC(UField,UObject,0,Core,CASTCLASS_UField)
 
 	// Variables.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UField*			SuperField;
+#endif
 	UField*			Next;
 
 	// Constructors.
@@ -178,7 +181,9 @@ class UStruct : public UField
 	UTextBuffer*		ScriptText;
 	UTextBuffer*		CppText;
 #endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UStruct*			SuperStruct;
+#endif
 	UField*				Children;
 	INT					PropertiesSize;
 	TArray<BYTE>		Script;
@@ -193,7 +198,14 @@ class UStruct : public UField
 	// In memory only.
 	UProperty*			RefLink;
 	UProperty*			PropertyLink;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UProperty*			ConfigLink = NULL;
+#endif
 	UProperty*			ConstructorLink;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UProperty*			ComponentLink = NULL;
+	UProperty*			TransientLink = NULL;
+#endif
 
 	/** Array of object references embedded in script code. Mirrored for easy access by realtime garbage collection code */
 	TArray<UObject*>	ScriptObjectReferences;
@@ -309,7 +321,19 @@ class UStruct : public UField
 	}
 	UStruct* GetSuperStruct() const
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		return static_cast<UStruct*>(SuperField);
+#else
 		return SuperStruct;
+#endif
+	}
+	void SetSuperStruct(UStruct* NewSuperStruct)
+	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		SuperField = NewSuperStruct;
+#else
+		SuperStruct = NewSuperStruct;
+#endif
 	}
 	UBOOL StructCompare( const void* A, const void* B, DWORD PortFlags=0 );
 };
@@ -420,8 +444,8 @@ class UFunction : public UStruct
 	// UFunction interface.
 	UFunction* GetSuperFunction() const
 	{
-		checkSlow(!SuperStruct||SuperStruct->IsA(UFunction::StaticClass()));
-		return (UFunction*)SuperStruct;
+		checkSlow(!GetSuperStruct()||GetSuperStruct()->IsA(UFunction::StaticClass()));
+		return (UFunction*)GetSuperStruct();
 	}
 	UProperty* GetReturnProperty();
 
@@ -465,13 +489,21 @@ class UFunction : public UStruct
 //
 // An UnrealScript state.
 //
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+#pragma pack(push, 4)
+#endif
 class UState : public UStruct
 {
 	DECLARE_CASTED_CLASS_INTRINSIC(UState,UStruct,0,Core,CASTCLASS_UState)
 	NO_DEFAULT_CONSTRUCTOR(UState)
 
 	/** List of functions currently probed by the current class (see UnNames.h) */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	QWORD ProbeMask = 0;
+	QWORD IgnoreMask = 0;
+#else
 	DWORD ProbeMask;
+#endif
 
 	/** Active state flags (see UnStack.h EStateFlags) */
 	DWORD StateFlags;
@@ -504,10 +536,13 @@ class UState : public UStruct
 	// UState interface.
 	UState* GetSuperState() const
 	{
-		checkSlow(!SuperStruct||SuperStruct->IsA(UState::StaticClass()));
-		return (UState*)SuperStruct;
+		checkSlow(!GetSuperStruct()||GetSuperStruct()->IsA(UState::StaticClass()));
+		return (UState*)GetSuperStruct();
 	}
 };
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+#pragma pack(pop)
+#endif
 
 /*-----------------------------------------------------------------------------
 	UEnum.
@@ -636,8 +671,13 @@ class UClass : public UState
 
 	// Variables.
 	DWORD				ClassFlags;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	DWORD				ClassCastFlags;
+#endif
 	INT					ClassUnique;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	BYTE				ClassPlatformFlags = 0;
+#endif
 	UClass*				ClassWithin;
 	FName				ClassConfigName;
 	TArray<FRepRecord>	ClassReps;
@@ -645,11 +685,15 @@ class UClass : public UState
 #if !CONSOLE && !DEDICATED_SERVER
 	TArray<FName>		HideCategories;
 	TArray<FName>		AutoExpandCategories;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TArray<FName>		AutoCollapseCategories;
 	TArray<FName>		DontSortCategories;
+#endif
 	TArray<FName>       DependentOn;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TArray<FName>		ClassGroupNames;
 	UBOOL				bForceScriptOrder;
+#endif
 	FString				ClassHeaderFilename;
 #endif
 #if WITH_LIBFFI
@@ -659,8 +703,8 @@ class UClass : public UState
 	UObject*			ClassDefaultObject;
 
 	void(*ClassConstructor)(void*);
-	void(UObject::*ClassStaticConstructor)();
-	void(UObject::*ClassStaticInitializer)();
+	FNativeClassDefaultCallback ClassStaticConstructor;
+	FNativeClassDefaultCallback ClassStaticInitializer;
 
 	/** A mapping of the component template names inside this class to the template itself */
 	TMap<FName,class UComponent*>	ComponentNameToDefaultObjectMap;
@@ -669,7 +713,12 @@ class UClass : public UState
 	 * The list of interfaces which this class implements, along with the pointer property that is located at the offset of the interface's vtable.
 	 * If the interface class isn't native, the property will be NULL.
 	 **/
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	typedef TMap<UClass*,UProperty*> FImplementedInterfaceMap;
+	FImplementedInterfaceMap Interfaces;
+#else
 	TArray<FImplementedInterface> Interfaces;
+#endif
 
 	// In memory only.
 #if !CONSOLE
@@ -681,14 +730,26 @@ class UClass : public UState
 
 	/** Reference token stream used by realtime garbage collector, finalized in AssembleReferenceTokenStream */
 	FGCReferenceTokenStream ReferenceTokenStream;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FGCReferenceTokenStream ClassReferenceTokenStream;
+#endif
+
+	FGCReferenceTokenStream& GetClassReferenceTokenStream()
+	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		return ClassReferenceTokenStream;
+#else
+		return ReferenceTokenStream;
+#endif
+	}
 
 	// Constructors.
 	UClass();
 	explicit UClass( UClass* InSuperClass );
 	UClass( ENativeConstructor, DWORD InSize, DWORD InClassFlags, DWORD InClassCastFlags, UClass* InBaseClass, UClass* InWithinClass,
-		const TCHAR* InNameStr, const TCHAR* InPackageName, const TCHAR* InClassConfigName, EObjectFlags InFlags, void(*InClassConstructor)(void*), void(UObject::*InClassStaticConstructor)(), void(UObject::*InClassStaticInitializer)() );
+		const TCHAR* InNameStr, const TCHAR* InPackageName, const TCHAR* InClassConfigName, EObjectFlags InFlags, void(*InClassConstructor)(void*), FNativeClassDefaultCallback InClassStaticConstructor, FNativeClassDefaultCallback InClassStaticInitializer );
 	UClass( EStaticConstructor, DWORD InSize, DWORD InClassFlags, DWORD InClassCastFlags,
-		const TCHAR* InNameStr, const TCHAR* InPackageName, const TCHAR* InClassConfigName, EObjectFlags InFlags, void(*InClassConstructor)(void*), void(UObject::*InClassStaticConstructor)(), void(UObject::*InClassStaticInitializer)() );
+		const TCHAR* InNameStr, const TCHAR* InPackageName, const TCHAR* InClassConfigName, EObjectFlags InFlags, void(*InClassConstructor)(void*), FNativeClassDefaultCallback InClassStaticConstructor, FNativeClassDefaultCallback InClassStaticInitializer );
 
 	/**
 	 * Static constructor called once per class during static initialization via IMPLEMENT_CLASS
@@ -804,7 +865,7 @@ class UClass : public UState
 	}
 	UClass* GetSuperClass() const
 	{
-		return (UClass*)SuperStruct;
+		return (UClass*)GetSuperStruct();
 	}
 	UObject* GetDefaultObject( UBOOL bForce = FALSE );
 
@@ -850,6 +911,7 @@ class UClass : public UState
 	 * @return	TRUE if the passed in flag is set, FALSE otherwise
 	 *			(including no flag passed in)
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FORCEINLINE UBOOL HasAnyCastFlag( EClassCastFlag FlagToCheck ) const
 	{
 		return (ClassCastFlags&FlagToCheck) != 0;
@@ -857,6 +919,23 @@ class UClass : public UState
 	FORCEINLINE UBOOL HasAllCastFlags( EClassCastFlag FlagsToCheck ) const
 	{
 		return (ClassCastFlags&FlagsToCheck) == FlagsToCheck;
+	}
+#endif
+
+	template <class T>
+	FORCEINLINE UBOOL MatchesCastType() const
+	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		constexpr DWORD ClassMask = static_cast<DWORD>(T::StaticClassCastFlags) & CLASS_RetailCastFlags;
+		if constexpr (ClassMask != 0)
+		{
+			return HasAllClassFlags(ClassMask);
+		}
+		return IsChildOf(T::StaticClass());
+#else
+		const EClassCastFlag ClassMask = static_cast<EClassCastFlag>(T::StaticClassCastFlags);
+		return ClassMask != CASTCLASS_None ? HasAllCastFlags(ClassMask) : IsChildOf(T::StaticClass());
+#endif
 	}
 
 	UBOOL HasNativesToExport( UObject* InOuter );
@@ -947,9 +1026,15 @@ class UClass : public UState
 			for (const UClass* CurrentClass = this; CurrentClass; CurrentClass = CurrentClass->GetSuperClass())
 			{
 				// SomeInterface might be a base interface of our implemented interface
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				for (FImplementedInterfaceMap::TConstIterator It(CurrentClass->Interfaces); It; ++It)
+				{
+					const UClass* InterfaceClass = It.Key();
+#else
 				for (TArray<FImplementedInterface>::TConstIterator It(CurrentClass->Interfaces); It; ++It)
 				{
 					const UClass* InterfaceClass = It->Class;
+#endif
 					if (InterfaceClass->IsChildOf(SomeInterface))
 					{
 						return TRUE;
@@ -1430,7 +1515,11 @@ protected:
 		{
 			while( CurrentField )
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if( CurrentField->GetClass()->MatchesCastType<T>() )
+#else
 				if( CurrentField->GetClass()->HasAllCastFlags((const EClassCastFlag)T::StaticClassCastFlags) )
+#endif
 				{
 					Struct = CurrentStruct;
 					Field = CurrentField;

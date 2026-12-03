@@ -1,0 +1,4 @@
+https://github.com/ufbx/ufbx-write
+Revision: c686ef7f1803d16b8241fe183fcd1918fe268427 (0.5.0)
+Local extension: a cluster may serialize Mode=Total1, as required by UE3 BindMeshToSkeleton. FBX cluster field and mode tokens: https://help.autodesk.com/cloudhelp/2018/ENU/FBX-Developer-Help/cpp_ref/fbxfiletokens_8h.html
+Local extensions: writable document metadata and preservation of incoming derivatives on mixed-interpolation keyframes.

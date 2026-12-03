@@ -4,6 +4,25 @@
  */
 
 #include "GameFramework.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+IMPLEMENT_CLASS(AGamePlayerController);
+
+void AGamePlayerController::execGetChapterStrings(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Chapter);
+	P_GET_STR_REF(ChapterName);
+	P_GET_STR_REF(ActName);
+	P_FINISH;
+	GetChapterStrings(Chapter, ChapterName, ActName);
+}
+
+void AGamePlayerController::GetChapterStrings(INT Chapter, FString& ChapterName, FString& ActName)
+{
+	UUIRoot::GetSceneClient();
+}
+
+#else
 #include "DelayedUnpauser.h"
 
 IMPLEMENT_CLASS(AGamePlayerController);
@@ -242,4 +261,4 @@ INT AGamePlayerController::GetUIPlayerIndex()
 
 	return Result;
 }
-
+#endif

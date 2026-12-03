@@ -18,7 +18,9 @@
 /**
  * We require at least Visual Studio 2010 w/ SP1 to compile
  */
+#if defined(_MSC_VER)
 checkAtCompileTime(_MSC_VER >= 1600 && _MSC_FULL_VER >= 160040219, VisualStudio2010_SP1_Required);
+#endif
 
 
 /**
@@ -36,6 +38,7 @@ checkAtCompileTime(_MSC_VER >= 1600 && _MSC_FULL_VER >= 160040219, VisualStudio2
 #include "MinWindows.h"
 #include <tchar.h>
 #include <stdlib.h>
+#include <malloc.h>
 #include <math.h>
 #include <float.h>
 
@@ -284,7 +287,7 @@ INT appGetVarArgsAnsi( ANSICHAR* Dest, SIZE_T DestSize, INT Count, const ANSICHA
 #endif
 
 // If C++ exception handling is disabled, force guarding to be off.
-#ifndef _CPPUNWIND
+#if !defined(_CPPUNWIND) && !(defined(__clang__) && defined(__EXCEPTIONS))
 	#error "Bad VCC option: C++ exception handling must be enabled" //lint !e309 suppress as lint doesn't have this defined
 #endif
 
@@ -345,6 +348,8 @@ INT appGetVarArgsAnsi( ANSICHAR* Dest, SIZE_T DestSize, INT Count, const ANSICHA
  */
 #define TCHAR_TO_ANSI(str) (ANSICHAR*)FTCHARToANSI((const TCHAR*)str)
 #define TCHAR_TO_OEM(str) (ANSICHAR*)FTCHARToOEM((const TCHAR*)str)
+extern UBOOL GUnicodeOS;
+
 #define ANSI_TO_TCHAR(str) (TCHAR*)FANSIToTCHAR((const ANSICHAR*)str)
 #define TCHAR_TO_UTF8(str) (ANSICHAR*)FTCHARToUTF8((const TCHAR*)str)
 #define UTF8_TO_TCHAR(str) (TCHAR*)FUTF8ToTCHAR((const ANSICHAR*)str)
@@ -714,6 +719,14 @@ extern QWORD GNumTimingCodeCalls;
  * https://udn.epicgames.com/lists/showpost.php?id=46794&list=unprog3
  */
 
+inline DOUBLE appReadPerformanceCounterSeconds()
+{
+	LARGE_INTEGER Cycles;
+	QueryPerformanceCounter(&Cycles);
+	// Keep the large origin that exposes accidental conversion to FLOAT.
+	return Cycles.QuadPart * GSecondsPerCycle + 16777216.0;
+}
+
 #define DEFINED_appSeconds 1
 /**
  * Returns time in seconds. Origin is arbitrary.
@@ -725,10 +738,7 @@ inline DOUBLE appSeconds()
 #if !FINAL_RELEASE
 	GNumTimingCodeCalls++;
 #endif
-	LARGE_INTEGER Cycles;
-	QueryPerformanceCounter(&Cycles);
-	// Add big number to make bugs apparent where return value is being passed to FLOAT
-	return Cycles.QuadPart * GSecondsPerCycle + 16777216.0;
+	return appReadPerformanceCounterSeconds();
 }
 
 #define DEFINED_appCycles 1
@@ -756,7 +766,6 @@ UBOOL appCanBreakLineAt( TCHAR Previous, TCHAR Current );
 	Memory functions.
 ----------------------------------------------------------------------------*/
 
-extern "C" void* __cdecl _alloca(size_t);
 #define appAlloca(size) ((size==0) ? 0 : _alloca((size+7)&~7))
 
 /**

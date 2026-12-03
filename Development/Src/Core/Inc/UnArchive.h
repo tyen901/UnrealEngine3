@@ -103,15 +103,20 @@ public:
 
 	void Serialize( void* Data, INT Num )
 	{
-		INT NumBytesToAdd = Offset + Num - Bytes.Num();
-		if( NumBytesToAdd > 0 )
+		if (!ArIsError)
 		{
-			Bytes.Add( NumBytesToAdd );
-		}
-		if( Num )
-		{
-			appMemcpy( &Bytes(Offset), Data, Num );
-			Offset+=Num;
+			auto Pos = static_cast<std::size_t>(Offset);
+			const auto Ensure = [&](std::size_t Size)
+			{
+				const INT NumBytesToAdd = static_cast<INT>(Size) - Bytes.Num();
+				if (NumBytesToAdd > 0)
+					Bytes.Add(NumBytesToAdd);
+				return Bytes.GetData();
+			};
+			if (UE3::Core::Detail::WriteMemoryArchive(Pos, Data, static_cast<std::size_t>(Num), MAXINT, Ensure))
+				Offset = static_cast<INT>(Pos);
+			else
+				ArIsError = TRUE;
 		}
 	}
 	/**
@@ -157,7 +162,7 @@ public:
 	virtual FString GetArchiveName() const { return TEXT("FMemoryReader"); }
 	void Seek(INT InPos )
 	{
-		check(InPos<=Bytes.Num());
+		check(InPos >= 0 && InPos <= Bytes.Num());
 		FMemoryArchive::Seek(InPos);
 	}
 
@@ -165,16 +170,12 @@ public:
 	{
 		if (Num && !ArIsError)
 		{
-			// Only serialize if we have the requested amount of data
-			if (Offset + Num <= Bytes.Num())
-			{
-				appMemcpy( Data, &Bytes(Offset), Num );
-				Offset += Num;
-			}
+			auto Pos = static_cast<std::size_t>(Offset);
+			const auto Input = std::as_bytes(std::span(Bytes.GetData(), static_cast<std::size_t>(Bytes.Num())));
+			if (UE3::Core::Detail::CopyMemoryArchive(Input, Pos, Data, static_cast<std::size_t>(Num)))
+				Offset = static_cast<INT>(Pos);
 			else
-			{
 				ArIsError = TRUE;
-			}
 		}
 	}
 	FMemoryReader( TArray<BYTE>& InBytes, UBOOL bIsPersistent = FALSE )

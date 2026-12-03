@@ -110,6 +110,7 @@ FGlobalComponentReattachContext::FGlobalComponentReattachContext(const TArray<UC
 	GEngine->IssueDecalUpdateRequest();
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Initialization constructor
 	 * Only re-attach those components whose replacement primitive is in a direct child of one of the InParentActors
@@ -145,6 +146,8 @@ FGlobalComponentReattachContext::FGlobalComponentReattachContext(const TArray<AA
 
 	GEngine->IssueDecalUpdateRequest();
 }
+#endif
+
 
 
 FGlobalComponentReattachContext::~FGlobalComponentReattachContext()
@@ -408,6 +411,12 @@ void AActor::UpdateComponentsInternal(UBOOL bCollisionUpdate)
 	// if it's a collision only update
 	if (bCollisionUpdate)
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (CollisionComponent)
+		{
+			CollisionComponent->UpdateComponent(GWorld->Scene, this, ActorToWorld, TRUE);
+		}
+#else
 		// then only bother with components asking for updates, or the collision component
 		for(UINT ComponentIndex = 0;ComponentIndex < (UINT)this->Components.Num();ComponentIndex++)
 		{
@@ -418,6 +427,7 @@ void AActor::UpdateComponentsInternal(UBOOL bCollisionUpdate)
 				primComp->UpdateComponent(GWorld->Scene,this,ActorToWorld,TRUE);
 			}
 		}
+#endif
 	}
 	else
 	{
@@ -936,7 +946,11 @@ void UActorComponent::UpdateComponent(FSceneInterface* InScene,AActor* InOwner,c
 		else if(bNeedsReattach)
 		{
 			// Reattach the component if it has changed since it was last updated.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			const UBOOL bWillReattach = FALSE;
+#else
 			const UBOOL bWillReattach = TRUE;
+#endif
 			ConditionalDetach( bWillReattach );
 			ConditionalAttach(InScene,InOwner,InLocalToWorld);
 

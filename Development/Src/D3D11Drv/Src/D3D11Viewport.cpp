@@ -169,7 +169,7 @@ void FD3D11Viewport::ConditionalResetSwapChain(UBOOL bIgnoreFocus)
 			else
 			{
 				// Even though the docs say SetFullscreenState always returns S_OK, that doesn't always seem to be the case.
-				debugf(TEXT("IDXGISwapChain::SetFullscreenState returned %08x; waiting for the next frame to try again."),Result);
+				debugf(TEXT("IDXGISwapChain::SetFullscreenState returned %08x; waiting for the next frame to try again."),static_cast<UINT>(Result));
 			}
 		}
 	}
@@ -513,7 +513,7 @@ void FD3D11DynamicRHI::EndDrawingViewport(FViewportRHIParamRef ViewportRHI,UBOOL
  */
 UBOOL FD3D11DynamicRHI::IsDrawingViewport()
 {
-	return DrawingViewport != NULL;
+	return DrawingViewport.GetReference() != NULL;
 }
 
 void FD3D11DynamicRHI::BeginScene()

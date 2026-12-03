@@ -762,17 +762,14 @@ void HardwareID::PowerState()
 	BatteryRemaining = (Bat.MaxCapacity == 0) ? -1 : (int)((float)Bat.RemainingCapacity/(float)Bat.MaxCapacity * 100.0);
 }
 
-void HardwareID::cpuid32(CPUID_ARGS* p) {
-	__asm {
-		mov	edi, p
-		mov eax, [edi].eax
-		mov ecx, [edi].ecx // for functions such as eax=4
-		cpuid
-		mov [edi].eax, eax
-		mov [edi].ebx, ebx
-		mov [edi].ecx, ecx
-		mov [edi].edx, edx
-	}
+void HardwareID::cpuid32(CPUID_ARGS* p)
+{
+	int Registers[4];
+	__cpuidex(Registers, static_cast<int>(p->eax), static_cast<int>(p->ecx));
+	p->eax = static_cast<DWORD>(Registers[0]);
+	p->ebx = static_cast<DWORD>(Registers[1]);
+	p->ecx = static_cast<DWORD>(Registers[2]);
+	p->edx = static_cast<DWORD>(Registers[3]);
 }
 
 // Assumptions prior to calling:
@@ -785,9 +782,7 @@ int HardwareID::GetCoresPerPackage()
 	int coresPerPackage=1; // Assume 1 core per package if info not available 
 	DWORD t;
 	int cacheIndex;
-	CPUID_ARGS ca;
-	CPUID_ARGS *p;
-	p = &ca;
+	CPUID_ARGS ca = {};
 
 	ca.eax = 0;
 	cpuid32(&ca);

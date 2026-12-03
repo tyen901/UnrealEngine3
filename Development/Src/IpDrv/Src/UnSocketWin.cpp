@@ -216,7 +216,6 @@ UBOOL FSocketWin::SendTo(const BYTE* Data,INT Count,INT& BytesSent,
 {
 	// Write the data and see how much was written
 	BytesSent = sendto(Socket,(const char*)Data,Count,0,Destination,sizeof(SOCKADDR_IN));
-	NETWORK_PROFILER(FSocket::SendTo(Data,Count,BytesSent,Destination));
 	return BytesSent >= 0;
 }
 
@@ -234,7 +233,6 @@ UBOOL FSocketWin::Send(const BYTE* Data,INT Count,INT& BytesSent)
 		BytesSent = send(Socket,(const char*)Data,Count,0);
 	} while ( BytesSent == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK );
 
-	NETWORK_PROFILER(FSocket::Send(Data,Count,BytesSent));
 	return BytesSent != SOCKET_ERROR;
 }
 
@@ -252,7 +250,6 @@ UBOOL FSocketWin::RecvFrom(BYTE* Data,INT BufferSize,INT& BytesRead,
 	INT Size = sizeof(SOCKADDR_IN);
 	// Read into the buffer and set the source address
 	BytesRead = recvfrom(Socket,(char*)Data,BufferSize,0,Source,&Size);
-	NETWORK_PROFILER(FSocket::RecvFrom(Data,BufferSize,BytesRead,Source));
 	return BytesRead >= 0;
 }
 
@@ -266,7 +263,6 @@ UBOOL FSocketWin::RecvFrom(BYTE* Data,INT BufferSize,INT& BytesRead,
 UBOOL FSocketWin::Recv(BYTE* Data,INT BufferSize,INT& BytesRead)
 {
 	BytesRead = recv(Socket,(char*)Data,BufferSize,0);
-	NETWORK_PROFILER(FSocket::Recv(Data,BufferSize,BytesRead));
 	return BytesRead >= 0;
 }
 

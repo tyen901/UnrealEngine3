@@ -1,0 +1,445 @@
+cmake_minimum_required(VERSION 3.25)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(UE3 LANGUAGES CXX)
+endif()
+
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(runtime "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
+set(lzokay "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lzokay")
+set(ue3_source "${CMAKE_CURRENT_SOURCE_DIR}/Development/Src")
+set(ue3_core "${ue3_source}/Core")
+set(ue3_engine "${ue3_source}/Engine")
+
+if((WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4) OR RETAIL_CHECK_TTS)
+    enable_language(C)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/flite" Flite)
+    add_library(RetailFliteSpeech STATIC "${ue3_engine}/Src/FliteSpeech.cpp")
+    target_include_directories(RetailFliteSpeech PUBLIC "${ue3_engine}/Inc")
+    target_compile_features(RetailFliteSpeech PRIVATE cxx_std_20)
+    target_link_libraries(RetailFliteSpeech PRIVATE RetailFlite)
+    add_library(UE3::FliteSpeech ALIAS RetailFliteSpeech)
+endif()
+
+add_library(RetailUE3BitCopy STATIC "${ue3_core}/Src/UE3BitCopy.cpp")
+target_include_directories(RetailUE3BitCopy PUBLIC "${ue3_core}/Src/BitCopy")
+
+add_library(RetailLzo STATIC "${lzokay}/lzokay.cpp")
+target_include_directories(RetailLzo PUBLIC "${lzokay}")
+target_compile_features(RetailLzo PRIVATE cxx_std_14)
+
+set(config ${runtime}/Core/Config)
+set(core ${runtime}/Core/Serialization)
+set(script ${runtime}/Core/Script)
+set(objects ${runtime}/Core/Object)
+set(math ${runtime}/Core/Math)
+add_library(RetailCore STATIC
+    ${config}/UnConfig.cpp
+    ${core}/PackageArchive.cpp
+    ${core}/PackageClassConfig.cpp
+    ${core}/PackageClassDefaults.cpp
+    ${core}/PackageExportCatalog.cpp
+    ${core}/PackageExportObjects.cpp
+    ${core}/PackageFileSummary.cpp
+    ${core}/PackageLiveScalarInitializer.cpp
+    ${core}/PackageObjectProperties.cpp
+    ${core}/PackageObjectTables.cpp
+    ${core}/PackagePropertyTags.cpp
+    ${core}/PackagePropertyPath.cpp
+    ${core}/PackageScalarProperty.cpp
+    ${core}/PackageScriptDeclaration.cpp
+    ${core}/PackageScriptIndex.cpp
+    ${core}/PackageScriptMetadata.cpp
+    ${core}/RetailLzoDecoder.cpp
+    ${core}/RetailPackage.cpp
+    ${math}/Interpolation.cpp
+    ${math}/Transform.cpp
+    ${objects}/LinkerNameMap.cpp
+    ${objects}/NativeClassConstruction.cpp
+    ${objects}/ObjectHash.cpp
+    ${objects}/PackageClassObjects.cpp
+    ${objects}/UnObj.cpp
+    "${ue3_core}/Src/UnArcMemory.cpp"
+    "${ue3_core}/Src/UnName.cpp"
+    "${ue3_core}/Src/UnScriptScalar.cpp"
+    ${script}/NativeFunctionBinding.cpp
+    ${script}/ScriptFrame.cpp
+    ${script}/ScriptScalarCast.cpp
+    ${script}/ScriptScalarLocals.cpp
+)
+target_include_directories(RetailCore PUBLIC "${runtime}" "${ue3_core}/Inc" ${config} ${core} ${script} ${objects} ${math})
+target_compile_features(RetailCore PUBLIC cxx_std_20)
+target_link_libraries(RetailCore PRIVATE RetailLzo)
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(retained_core_sources
+        "${ue3_core}/Src/Core.cpp"
+        "${ue3_core}/Src/ContainerAllocationPolicies.cpp"
+        "${ue3_core}/Src/UnCoreNative.cpp"
+        "${ue3_core}/Src/UnClass.cpp"
+        "${ue3_core}/Src/UnCorSc.cpp"
+        "${ue3_core}/Src/FCallbackDevice.cpp"
+        "${ue3_core}/Src/FConfigCacheIni.cpp"
+        "${ue3_core}/Src/FFileManagerGeneric.cpp"
+        "${ue3_core}/Src/FFileManagerWindows.cpp"
+        "${ue3_core}/Src/ProfilingHelpers.cpp"
+        "${ue3_core}/Src/UHelpCommandlet.cpp"
+        "${ue3_core}/Src/UnAnsi.cpp"
+        "${ue3_core}/Src/UnBulkData.cpp"
+        "${ue3_core}/Src/UnAsyncLoading.cpp"
+        "${ue3_core}/Src/UnAsyncLoadingWindows.cpp"
+        "${ue3_core}/Src/UnMath.cpp"
+        "${ue3_core}/Src/UnMalloc.cpp"
+        "${ue3_core}/Src/UnMem.cpp"
+        "${ue3_core}/Src/UnMisc.cpp"
+        "${ue3_core}/Src/UnObj.cpp"
+        "${ue3_core}/Src/UnObjGC.cpp"
+        "${ue3_core}/Src/UnObjectRedirector.cpp"
+        "${ue3_core}/Src/UnOutputDevices.cpp"
+        "${ue3_core}/Src/UnProp.cpp"
+        "${ue3_core}/Src/UnStats.cpp"
+        "${ue3_core}/Src/UnStatsNotifyProvidersBase.cpp"
+        "${ue3_core}/Src/UnStatsNotifyProviders.cpp"
+        "${ue3_core}/Src/UnVcWin32Format.cpp"
+        "${ue3_core}/Src/UnVcWin32Paths.cpp"
+        "${ue3_core}/Src/UnVcWin32Time.cpp"
+        "${ue3_core}/Src/UnThreadingBase.cpp"
+        "${ue3_core}/Src/RingBuffer.cpp"
+        "${ue3_core}/Src/UnThreadingWindows.cpp"
+        "${ue3_core}/Src/UnArchive.cpp"
+        "${ue3_core}/Src/UnArchiveString.cpp"
+        "${ue3_core}/Src/UnLinker.cpp"
+        "${ue3_core}/Src/SavePackage.cpp"
+    )
+    enable_language(C)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/zlib-1.2.3" RetailZlib)
+    set(retail_png "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/libpng-1.2.8")
+    add_library(RetailPNG STATIC
+        "${retail_png}/png.c"
+        "${retail_png}/pngerror.c"
+        "${retail_png}/pngget.c"
+        "${retail_png}/pngmem.c"
+        "${retail_png}/pngpread.c"
+        "${retail_png}/pngread.c"
+        "${retail_png}/pngrio.c"
+        "${retail_png}/pngrtran.c"
+        "${retail_png}/pngrutil.c"
+        "${retail_png}/pngset.c"
+        "${retail_png}/pngtrans.c"
+        "${retail_png}/pngwio.c"
+        "${retail_png}/pngwrite.c"
+        "${retail_png}/pngwtran.c"
+        "${retail_png}/pngwutil.c"
+    )
+    target_include_directories(RetailPNG PUBLIC "${retail_png}")
+    target_link_libraries(RetailPNG PUBLIC RetailZlib)
+    add_library(RetailCoreCompression OBJECT "${ue3_core}/Src/UnCompression.cpp")
+    set_target_properties(RetailCoreCompression PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    target_link_libraries(RetailCoreCompression PRIVATE RetailCore PUBLIC RetailLzo RetailZlib)
+    target_compile_definitions(RetailCoreCompression PRIVATE _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0)
+    target_include_directories(RetailCoreCompression PRIVATE
+        "${ue3_core}/Inc/Licensee" "${ue3_engine}/Inc" "${ue3_source}/WinDrv/Inc")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(RetailCoreCompression PRIVATE -fms-extensions)
+    endif()
+    target_sources(RetailCore PRIVATE ${retained_core_sources})
+    target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
+    set_property(SOURCE "${ue3_core}/Src/UnCoreNative.cpp" "${ue3_core}/Src/UnClass.cpp" "${ue3_core}/Src/UnCorSc.cpp" "${ue3_core}/Src/UHelpCommandlet.cpp"
+        APPEND PROPERTY COMPILE_DEFINITIONS FINAL_RELEASE=0)
+    set_property(SOURCE ${retained_core_sources} APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${ue3_core}/Inc/Licensee" "${ue3_engine}/Inc" "${ue3_source}/WinDrv/Inc")
+    set_property(SOURCE ${retained_core_sources} APPEND PROPERTY COMPILE_DEFINITIONS
+        _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 UE3_RETAIL_NATIVE_LOOKUP=1)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set_property(SOURCE ${retained_core_sources} APPEND PROPERTY COMPILE_OPTIONS -fms-extensions)
+    endif()
+endif()
+if(WIN32)
+    target_sources(RetailCore PRIVATE "${ue3_core}/Src/WindowsNameText.cpp")
+    target_include_directories(RetailCore PUBLIC ${runtime}/Platform/Windows)
+endif()
+if(MSVC)
+    set_source_files_properties(${math}/Interpolation.cpp ${math}/Transform.cpp PROPERTIES COMPILE_OPTIONS /fp:strict)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(${math}/Interpolation.cpp ${math}/Transform.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+endif()
+
+set(sequence ${runtime}/Engine/Sequence)
+add_library(RetailSequence STATIC
+    ${sequence}/CookedSequence.cpp
+    ${sequence}/Sequence.cpp
+    ${sequence}/SequenceEvent.cpp
+    ${sequence}/SequenceOutputLink.cpp
+    ${sequence}/SequenceRemoteEvents.cpp
+    ${sequence}/WorldSequences.cpp
+)
+target_include_directories(RetailSequence PUBLIC ${sequence})
+target_compile_features(RetailSequence PUBLIC cxx_std_20)
+target_link_libraries(RetailSequence PUBLIC RetailCore)
+
+set(matinee ${runtime}/Engine/Matinee)
+add_library(RetailMatinee STATIC
+    ${matinee}/CookedMatinee.cpp
+    ${matinee}/InterpGroup.cpp
+    ${matinee}/InterpTrackEvent.cpp
+    ${matinee}/MatineeAnimation.cpp
+    ${matinee}/SeqActInterp.cpp
+)
+target_include_directories(RetailMatinee PUBLIC ${matinee})
+target_link_libraries(RetailMatinee PUBLIC RetailSequence RetailCore)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(RetailMatinee PRIVATE -ffp-contract=off)
+endif()
+
+set(world ${runtime}/Engine/World)
+add_library(RetailActorMovement STATIC
+    ${world}/ActorMovement.cpp
+    "${ue3_engine}/Src/PrimitiveComponent.cpp"
+    "${ue3_engine}/Src/UnOctree.cpp"
+    "${ue3_engine}/Src/UnModel.cpp"
+    "${ue3_engine}/Src/UnModelCollision.cpp"
+    ${world}/WorldActorCollision.cpp
+    ${world}/WorldActorMovement.cpp
+    ${world}/WorldActorMove.cpp
+    ${world}/WorldActorEncroachment.cpp
+    ${world}/WorldActorOverlap.cpp
+    ${world}/WorldLineCheck.cpp
+    ${world}/WorldPlacement.cpp
+)
+if(MSVC)
+    set_source_files_properties("${ue3_engine}/Src/UnModelCollision.cpp" "${ue3_engine}/Src/UnOctree.cpp" ${world}/WorldActorCollision.cpp ${world}/WorldLineCheck.cpp ${world}/WorldPlacement.cpp ${world}/WorldActorMove.cpp ${world}/WorldActorEncroachment.cpp ${world}/WorldActorOverlap.cpp "${ue3_engine}/Src/PrimitiveComponent.cpp" PROPERTIES COMPILE_OPTIONS /fp:strict)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties("${ue3_engine}/Src/UnModelCollision.cpp" "${ue3_engine}/Src/UnOctree.cpp" ${world}/WorldActorCollision.cpp ${world}/WorldLineCheck.cpp ${world}/WorldPlacement.cpp ${world}/WorldActorMove.cpp ${world}/WorldActorEncroachment.cpp ${world}/WorldActorOverlap.cpp "${ue3_engine}/Src/PrimitiveComponent.cpp" PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+endif()
+target_include_directories(RetailActorMovement PUBLIC ${world} "${ue3_engine}/Inc")
+target_compile_definitions(RetailActorMovement PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
+target_link_libraries(RetailActorMovement PUBLIC RetailCore RetailLevel)
+
+add_library(RetailTravel STATIC "${ue3_engine}/Src/UnURL.cpp")
+target_include_directories(RetailTravel PUBLIC "${ue3_engine}/Inc")
+target_compile_features(RetailTravel PUBLIC cxx_std_20)
+target_compile_definitions(RetailTravel PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
+target_link_libraries(RetailTravel PUBLIC RetailCore)
+
+add_library(RetailLevel STATIC "${ue3_engine}/Src/UnLevel.cpp")
+target_include_directories(RetailLevel PUBLIC "${ue3_engine}/Inc")
+target_compile_features(RetailLevel PUBLIC cxx_std_20)
+target_compile_definitions(RetailLevel PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
+target_link_libraries(RetailLevel PUBLIC RetailCore RetailTravel)
+
+set(launch ${runtime}/Launch)
+add_library(RetailLaunch STATIC
+    ${launch}/EngineLaunch.cpp
+    ${launch}/GuardedMain.cpp
+    ${launch}/GameEngineStartup.cpp
+    ${launch}/LaunchCommandLine.cpp
+    ${launch}/LaunchEngineIni.cpp
+    ${launch}/PackageEngineClassObjects.cpp
+    ${launch}/PcLaunch.cpp
+    ${launch}/StartupPackages.cpp
+)
+target_include_directories(RetailLaunch PUBLIC ${launch})
+target_compile_features(RetailLaunch PUBLIC cxx_std_20)
+target_link_libraries(RetailLaunch PUBLIC RetailCore RetailTravel)
+if(WIN32)
+    set(windows "${runtime}/Platform/Windows")
+    target_sources(RetailLaunch PRIVATE "${windows}/WindowsLaunch.cpp" "${windows}/WindowsProcess.cpp")
+    target_include_directories(RetailLaunch PUBLIC "${windows}")
+    target_link_libraries(RetailLaunch PRIVATE dbghelp)
+
+    include("${windows}/WindowsStructuredException.cmake")
+    ue3_add_structured_exception_source(RetailCore)
+endif()
+
+add_library(UE3::Core ALIAS RetailCore)
+add_library(UE3::Launch ALIAS RetailLaunch)
+add_library(UE3::Travel ALIAS RetailTravel)
+add_library(UE3::Level ALIAS RetailLevel)
+add_library(UE3::Sequence ALIAS RetailSequence)
+add_library(UE3::Matinee ALIAS RetailMatinee)
+add_library(UE3::ActorMovement ALIAS RetailActorMovement)
+add_library(UE3::BitCopy ALIAS RetailUE3BitCopy)
+
+add_library(RetailEngine INTERFACE)
+target_link_libraries(RetailEngine INTERFACE
+    RetailCore RetailLaunch RetailSequence RetailMatinee RetailActorMovement RetailUE3BitCopy
+)
+add_library(UE3::Engine ALIAS RetailEngine)
+
+option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
+if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(stock_ue3 "${ue3_source}")
+    enable_language(C)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/UnrealEd/ShaderReflection.cmake")
+    add_library(UE3RetailRuntime OBJECT
+        "${stock_ue3}/Core/Src/UnBits.cpp"
+        "${stock_ue3}/Core/Src/UnCoreNet.cpp"
+        "${stock_ue3}/Core/Src/UnObjVer.cpp"
+        "${stock_ue3}/ALAudio/Src/ALAudio.cpp"
+        "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
+        "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
+        "${stock_ue3}/Editor/Src/Editor.cpp"
+        "${stock_ue3}/Editor/Src/EditorNames.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"
+        "${stock_ue3}/Launch/Src/Launch.cpp"
+        "${stock_ue3}/Launch/Src/LaunchEngineLoop.cpp"
+        "${stock_ue3}/Launch/Src/LaunchMisc.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
+        "${stock_ue3}/Engine/Src/ShaderCompiler.cpp"
+        "${stock_ue3}/Engine/Src/ShaderManager.cpp"
+        "${stock_ue3}/Engine/Src/FullScreenMovie.cpp"
+        "${stock_ue3}/Engine/Src/SubtitleStorage.cpp"
+        "${stock_ue3}/Engine/Src/TextureMovie.cpp"
+        "${stock_ue3}/Engine/Src/TextureRenderTarget.cpp"
+        "${stock_ue3}/Engine/Src/UnCodecs.cpp"
+        "${stock_ue3}/Engine/Bink/Src/BinkMovieDecoder.cpp"
+        "${stock_ue3}/Engine/Bink/Src/BinkMoviePlayback.cpp"
+        "${stock_ue3}/Engine/Bink/Src/BinkDirectSound.cpp"
+        "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp"
+        "${stock_ue3}/Engine/Src/PrimitiveComponentScene.cpp"
+        "${stock_ue3}/Engine/Src/RenderingThread.cpp"
+        "${stock_ue3}/Engine/Src/RenderResource.cpp"
+        "${stock_ue3}/Engine/Src/Texture.cpp"
+        "${stock_ue3}/Engine/Src/Texture2D.cpp"
+        "${stock_ue3}/Engine/Src/USettings.cpp"
+        "${stock_ue3}/Engine/Src/UnActor.cpp"
+        "${stock_ue3}/Engine/Src/UnActorComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnAudio.cpp"
+        "${stock_ue3}/Engine/Src/UnAudioDecompress.cpp"
+        "${stock_ue3}/Engine/Src/UnAudioEffect.cpp"
+        "${stock_ue3}/Engine/Src/UnAudioNodes.cpp"
+        "${stock_ue3}/Engine/Src/UnAudioTextToSpeech.cpp"
+        "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp"
+        "${stock_ue3}/Engine/Src/UnBunch.cpp"
+        "${stock_ue3}/Engine/Src/UnCamera.cpp"
+        "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp"
+        "${stock_ue3}/Engine/Src/UnChan.cpp"
+        "${stock_ue3}/Engine/Src/UnConsoleSupportContainer.cpp"
+        "${stock_ue3}/Engine/Src/UnController.cpp"
+        "${stock_ue3}/Engine/Src/UnEngine.cpp"
+        "${stock_ue3}/Engine/Src/UnEngineNames.cpp"
+        "${stock_ue3}/Engine/Src/UnFaceFXAnimSet.cpp"
+        "${stock_ue3}/Engine/Src/UnFaceFXAsset.cpp"
+        "${stock_ue3}/Engine/FaceFX/RetailFaceFXArchive.cpp"
+        "${stock_ue3}/Engine/FaceFX/RetailFaceFXPlayer.cpp"
+        "${stock_ue3}/Engine/Src/UnForceFeedbackWaveform.cpp"
+        "${stock_ue3}/Engine/Src/UnFPoly.cpp"
+        "${stock_ue3}/Engine/Src/UnGame.cpp"
+        "${stock_ue3}/Engine/Src/UnLevel.cpp"
+        "${stock_ue3}/Engine/Src/UnLightMap.cpp"
+        "${stock_ue3}/Engine/Src/UnModel.cpp"
+        "${stock_ue3}/Engine/Src/UnModelComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnModelResources.cpp"
+        "${stock_ue3}/Engine/Src/UnModelRender.cpp"
+        "${stock_ue3}/Engine/Src/UnOctree.cpp"
+        "${stock_ue3}/Engine/Src/UnOctreeQueries.cpp"
+        "${stock_ue3}/Engine/Src/UnPNG.cpp"
+        "${stock_ue3}/Engine/Src/UnScript.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceAction.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceOp.cpp"
+        "${stock_ue3}/Engine/Src/UnActorFactory.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceScheduler.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceEvent.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceObjectVariables.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceVariables.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceStreaming.cpp"
+        "${stock_ue3}/Engine/Src/UnSkeletalComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnURL.cpp"
+        "${stock_ue3}/Engine/Src/UnWorld.cpp"
+        "${stock_ue3}/Engine/Src/VoiceInterfaceCommon.cpp"
+        "${stock_ue3}/GameFramework/Src/GameBreakableActor.cpp"
+        "${stock_ue3}/GameFramework/Src/GameController.cpp"
+        "${stock_ue3}/GameFramework/Src/GameFramework.cpp"
+        "${stock_ue3}/GameFramework/Src/GameSkelControls.cpp"
+        "${stock_ue3}/IpDrv/Src/IpDrv.cpp"
+        "${stock_ue3}/IpDrv/Src/OnlineGameInterfaceImpl.cpp"
+        "${stock_ue3}/IpDrv/Src/OnlineSubsystemCommonImpl.cpp"
+        "${stock_ue3}/IpDrv/Src/TcpNetDriver.cpp"
+        "${stock_ue3}/IpDrv/Src/UnSocket.cpp"
+        "${stock_ue3}/IpDrv/Src/UnSocketWin.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPC.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPCPackage.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/VoiceInterfacePC.cpp"
+        "${stock_ue3}/WinDrv/Src/WinClient.cpp"
+        "${stock_ue3}/WinDrv/Src/WinDrv.cpp"
+        "${stock_ue3}/WinDrv/Src/WinViewport.cpp"
+        "${stock_ue3}/WinDrv/Src/XnaForceFeedbackManager.cpp"
+    )
+    set(saved_retail_source_date_epoch "$ENV{SOURCE_DATE_EPOCH}")
+    set(ENV{SOURCE_DATE_EPOCH} 1231421425)
+    string(TIMESTAMP retail_build_date "%b %d %Y" UTC)
+    string(REGEX REPLACE "^([A-Za-z][A-Za-z][A-Za-z]) 0" "\\1  " retail_build_date "${retail_build_date}")
+    set(ENV{SOURCE_DATE_EPOCH} "${saved_retail_source_date_epoch}")
+    set_property(SOURCE "${stock_ue3}/Engine/Src/UnEngine.cpp"
+        APPEND PROPERTY COMPILE_DEFINITIONS "UE3_RETAIL_BUILD_DATE=\"${retail_build_date}\"")
+    target_include_directories(UE3RetailRuntime PUBLIC
+        "${stock_ue3}/Launch/Inc"
+        "${stock_ue3}/Core/Inc"
+        "${stock_ue3}/Core/Inc/Licensee"
+        "${stock_ue3}/Engine/Inc"
+        "${stock_ue3}/GameFramework/Inc"
+        "${stock_ue3}/IpDrv/Inc"
+        "${stock_ue3}/WinDrv/Inc"
+    )
+    set_property(SOURCE
+        "${stock_ue3}/Engine/Src/VoiceInterfaceCommon.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPC.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPCPackage.cpp"
+        "${stock_ue3}/OnlineSubsystemPC/Src/VoiceInterfacePC.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/Engine/Inc" "${stock_ue3}/OnlineSubsystemPC/Inc")
+    set_property(SOURCE
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
+    target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)
+        set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp"
+            APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=off)
+    elseif(MSVC)
+        set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp"
+            APPEND PROPERTY COMPILE_OPTIONS /fp:strict)
+    endif()
+    find_path(RETAIL_OPENAL_INCLUDE_DIR NAMES AL/efx.h REQUIRED)
+    find_package(Ogg 1.3.5 EXACT CONFIG REQUIRED)
+    find_package(Vorbis 1.3.7 EXACT CONFIG REQUIRED)
+    set_property(SOURCE
+        "${stock_ue3}/ALAudio/Src/ALAudio.cpp"
+        "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
+        "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc" "${RETAIL_OPENAL_INCLUDE_DIR}")
+    set(RETAIL_FFMPEG_ROOT "" CACHE PATH "Install prefix for the pinned Win32 FFmpeg shared build")
+    find_path(RETAIL_FFMPEG_INCLUDE_DIR NAMES libavformat/avformat.h
+        PATHS "${RETAIL_FFMPEG_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+    foreach(ffmpeg_spec IN ITEMS avformat:61 avcodec:61 avutil:59 swresample:5)
+        string(REPLACE ":" ";" ffmpeg_parts "${ffmpeg_spec}")
+        list(GET ffmpeg_parts 0 ffmpeg_lib)
+        list(GET ffmpeg_parts 1 ffmpeg_version)
+        set(ffmpeg_dll "${RETAIL_FFMPEG_ROOT}/bin/${ffmpeg_lib}-${ffmpeg_version}.dll")
+        if(NOT EXISTS "${ffmpeg_dll}")
+            message(FATAL_ERROR "Missing pinned Win32 FFmpeg runtime: ${ffmpeg_dll}")
+        endif()
+        find_library(RETAIL_FFMPEG_${ffmpeg_lib}_IMPLIB NAMES "${ffmpeg_lib}"
+            PATHS "${RETAIL_FFMPEG_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+        add_library(RetailFFmpeg::${ffmpeg_lib} SHARED IMPORTED)
+        set_target_properties(RetailFFmpeg::${ffmpeg_lib} PROPERTIES
+            IMPORTED_LOCATION "${ffmpeg_dll}"
+            IMPORTED_IMPLIB "${RETAIL_FFMPEG_${ffmpeg_lib}_IMPLIB}"
+            INTERFACE_INCLUDE_DIRECTORIES "${RETAIL_FFMPEG_INCLUDE_DIR}")
+        set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "${ffmpeg_dll}")
+    endforeach()
+    if(MINGW)
+        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler_47)
+    else()
+        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler)
+    endif()
+    target_link_libraries(UE3RetailRuntime PUBLIC
+        RetailFFmpeg::avformat RetailFFmpeg::avcodec RetailFFmpeg::avutil RetailFFmpeg::swresample dsound
+        Vorbis::vorbisfile Vorbis::vorbisenc Vorbis::vorbis Ogg::ogg
+        UE3::Engine RetailCoreCompression RetailPNG
+        RetailFliteSpeech
+        EditorShaderReflection
+        advapi32 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
+    )
+    add_library(UE3::RetailRuntime ALIAS UE3RetailRuntime)
+endif()

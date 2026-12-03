@@ -136,7 +136,15 @@ void UProperty::StaticConstructor()
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, ArraySizeEnum ) );
 #endif
 
-	// Note: None of the acceleration links need to be emitted, as they are a subset of other links
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, PropertyLinkNext ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, ConfigLinkNext ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, ConstructorLinkNext ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, NextRef ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, RepOwner ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, ComponentLinkNext ) );
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UProperty, TransientLinkNext ) );
+#endif
 }
 
 //
@@ -154,11 +162,15 @@ void UProperty::Serialize( FArchive& Ar )
 	// Archive the basic info.
 	Ar << ArrayDim << PropertyFlags;
 #if !CONSOLE
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Ar << Category << ArraySizeEnum;
+#else
 	UBOOL const bIsCookedForConsole = IsPackageCookedForConsole(Ar);
 	if ( !bIsCookedForConsole && (!Ar.IsSaving() || !GIsCooking || !(GCookingTarget & UE3::PLATFORM_Console)) )
 	{
 		Ar << Category << ArraySizeEnum;
 	}
+#endif
 #endif
 	
 #if CONSOLE
@@ -574,7 +586,7 @@ void UByteProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(BYTE);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 }
 void UByteProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
@@ -790,7 +802,7 @@ void UIntProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(INT);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 }
 void UIntProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
@@ -1030,7 +1042,7 @@ void UDelegateProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(FScriptDelegate);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	PropertyFlags |= CPF_NeedCtorLink;
 }
 void UDelegateProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
@@ -1363,7 +1375,7 @@ void UBoolProperty::Link( FArchive& Ar, UProperty* Prev )
 	}
 	else
 	{
-		Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+		Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 		BitMask = FIRST_BITFIELD;
 	}
 }
@@ -1504,7 +1516,7 @@ void UFloatProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(FLOAT);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 }
 void UFloatProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
@@ -1635,7 +1647,7 @@ void UObjectProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(UObject*);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	if ((PropertyFlags & CPF_EditInline) && (PropertyFlags & CPF_ExportObject) && !(PropertyFlags & CPF_Component))
 	{
 		PropertyFlags |= CPF_NeedCtorLink;
@@ -2779,7 +2791,7 @@ void UInterfaceProperty::Link( FArchive& Ar, UProperty* Prev )
 
 	// we have a larger size than UObjectProperties
 	ElementSize = sizeof(FScriptInterface);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 
 	// for now, we won't support instancing of interface properties...it might be possible, but for the first pass we'll keep it simple
 	PropertyFlags &= ~CPF_InterfaceClearMask;
@@ -3020,7 +3032,7 @@ void UNameProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link( Ar, Prev );
 	ElementSize = sizeof(FName);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 }
 void UNameProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
@@ -3131,7 +3143,7 @@ void UStrProperty::Link( FArchive& Ar, UProperty* Prev )
 {
 	Super::Link(Ar, Prev);
 	ElementSize = sizeof(FString);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	if (!(PropertyFlags & CPF_Native))
 	{
 		PropertyFlags |= CPF_NeedCtorLink;
@@ -3274,7 +3286,7 @@ void UArrayProperty::Link( FArchive& Ar, UProperty* Prev )
 	Ar.Preload(Inner);
 	Inner->Link(Ar, NULL);
 	ElementSize = sizeof(FScriptArray);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	if (!HasAnyPropertyFlags(CPF_Native))
 	{
 		PropertyFlags |= CPF_NeedCtorLink;
@@ -3848,7 +3860,7 @@ void UMapProperty::Link( FArchive& Ar, UProperty* Prev )
 #endif
 
 	ElementSize = sizeof(TMap<BYTE,BYTE>);
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	if (!(PropertyFlags & CPF_Native))
 	{
 		PropertyFlags |= CPF_NeedCtorLink;
@@ -4119,7 +4131,7 @@ void UStructProperty::Link( FArchive& Ar, UProperty* Prev )
 	// Preload is required here in order to load the value of Struct->PropertiesSize
 	Ar.Preload(Struct);
 	ElementSize = Align(Struct->PropertiesSize, GetMinAlignment());
-	Offset = Align((GetOuter()->GetClass()->ClassCastFlags & CASTCLASS_UStruct) ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
+	Offset = Align(GetOuter()->GetClass()->MatchesCastType<UStruct>() ? ((UStruct*)GetOuter())->GetPropertiesSize() : 0, GetMinAlignment());
 	
 	if (Struct->ConstructorLink && !(PropertyFlags & CPF_Native))
 	{
@@ -4258,30 +4270,21 @@ UBOOL UStructProperty::NetSerializeItem( FArchive& Ar, UPackageMap* Map, void* D
 		if( Ar.IsLoading() )
 			P = FPlane(X,Y,Z,W);
 	}
-	else if (Struct->GetFName() == NAME_UniqueNetId)
-	{
-		// This struct only contains a QWORD
-		QWORD& Qword = *(QWORD*)Data;
-		Ar << Qword;
-	}
 	else
 	{
-		UBOOL bMapped = TRUE;
 		for( TFieldIterator<UProperty> It(Struct); It; ++It )
 		{
 			if( Map->SupportsObject(*It) )
 			{
 				for( INT i=0; i<It->ArrayDim; i++ )
 				{
-					bMapped = It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ElementSize ) && bMapped;
+					It->NetSerializeItem( Ar, Map, (BYTE*)Data+It->Offset+i*It->ElementSize );
 				}
 			}
 		}
 
-		// pretend we succeeded if this property doesn't want retries when replication fails to serialize something
-		return (bMapped || !(PropertyFlags & CPF_RepRetry));
 	}
-	return 1;
+	return TRUE;
 }
 void UStructProperty::Serialize( FArchive& Ar )
 {

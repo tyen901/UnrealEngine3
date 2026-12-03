@@ -5,7 +5,21 @@
 
 #include "EnginePrivate.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UModelComponent) == 0x1f0);
+#endif
+
 IMPLEMENT_CLASS(UModelComponent);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace UE3::RetailEngine
+{
+UClass* StaticClassModelComponent()
+{
+	return UModelComponent::StaticClass();
+}
+}
+#endif
 
 FModelElement::FModelElement(UModelComponent* InComponent,UMaterialInterface* InMaterial):
 	Component(InComponent),
@@ -62,7 +76,7 @@ void UModelComponent::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 		{
 			AddReferencedObject( ObjectArray, Element.ShadowMaps(ShadowMapIndex) );
 		}
-		if(Element.LightMap != NULL)
+		if(IsValidRef(Element.LightMap))
 		{
 			Element.LightMap->AddReferencedObjects(ObjectArray);
 		}
@@ -115,7 +129,7 @@ void UModelComponent::CommitSurfaces()
 				continue;
 			if(Element.ShadowMaps != OldElement->ShadowMaps)
 				continue;
-			if(Element.LightMap != OldElement->LightMap)
+			if(Element.LightMap.GetReference() != OldElement->LightMap.GetReference())
 				continue;
 			if(Element.IrrelevantLights != OldElement->IrrelevantLights)
 				continue;

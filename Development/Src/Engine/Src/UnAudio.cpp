@@ -79,6 +79,8 @@ void UAudioDevice::PostEditChangeProperty(FPropertyChangedEvent& PropertyChanged
 UBOOL UAudioDevice::Init( void )
 {
 	bGameWasTicking = TRUE;
+	bTestLowPassFilter = FALSE;
+	bTestEQFilter = FALSE;
 	bSoundSpawningEnabled = TRUE;
 
 	DebugState = DEBUGSTATE_None;
@@ -103,7 +105,6 @@ UBOOL UAudioDevice::Init( void )
 	}
 
 #if WITH_TTS
-	// Always init TTS, even if it's only a stub
 	TextToSpeech = new FTextToSpeech();
 	TextToSpeech->Init();
 #endif
@@ -152,7 +153,10 @@ void UAudioDevice::ResetInterpolation( void )
 	CurrentMode = NULL;
 
 	// reset audio effects
-	Effects->ResetInterpolation();
+	if( Effects )
+	{
+		Effects->ResetInterpolation();
+	}
 }
 
 /** Enables or Disables the radio effect. */
@@ -224,7 +228,7 @@ void UAudioDevice::GetSoundClassInfo( TMap<FName, FAudioClassInfo>& AudioClassIn
 		USoundNodeWave* SoundNodeWave = *WaveIt;
 		if( SoundNodeWaveClasses.Find( SoundNodeWave ) == NULL )
 		{
-			SoundNodeWaveClasses.Set( SoundNodeWave, NAME_UnGrouped );
+			SoundNodeWaveClasses.Set( SoundNodeWave, FName( TEXT( "Ungrouped" ) ) );
 		}
 	}
 
@@ -761,6 +765,53 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		SetSoundMode( NewMode );
 		return( TRUE );
 	}
+#if UE3_RETAIL_TD
+	else if( ParseCommand( &Cmd, TEXT( "TestLowPassFilter" ) ) )
+	{
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "Enabling low pass filter for all sources." ) );
+			bTestLowPassFilter = TRUE;
+		}
+		return TRUE;
+	}
+	else if( ParseCommand( &Cmd, TEXT( "TestEQFilter" ) ) )
+	{
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "Enabling EQ filter for all sources." ) );
+			bTestEQFilter = TRUE;
+		}
+		return TRUE;
+	}
+	else if( ParseCommand( &Cmd, TEXT( "IsolateDryAudio" ) ) )
+	{
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "Dry audio isolated" ) );
+			Effects->SetIsolation( EAudioEffectIsolation::DryAudio );
+		}
+		return TRUE;
+	}
+	else if( ParseCommand( &Cmd, TEXT( "IsolateReverb" ) ) )
+	{
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "Reverb audio isolated" ) );
+			Effects->SetIsolation( EAudioEffectIsolation::Reverb );
+		}
+		return TRUE;
+	}
+	else if( ParseCommand( &Cmd, TEXT( "IsolateEQ" ) ) )
+	{
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "EQ audio isolated" ) );
+			Effects->SetIsolation( EAudioEffectIsolation::Equalizer );
+		}
+		return TRUE;
+	}
+#else
 	else if( ParseCommand( &Cmd, TEXT( "IsolateDryAudio" ) ) )
 	{
 		Ar.Logf( TEXT( "Dry audio isolated" ) );
@@ -773,6 +824,7 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		DebugState = DEBUGSTATE_IsolateReverb;
 		return( TRUE );
 	}
+#endif
 	else if( ParseCommand( &Cmd, TEXT( "TestLPF" ) ) )
 	{
 		Ar.Logf( TEXT( "LPF set to max for all sources" ) );
@@ -811,8 +863,18 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 	else if( ParseCommand( &Cmd, TEXT( "ResetSoundState" ) ) )
 	{
+#if UE3_RETAIL_TD
+		if( Effects )
+		{
+			Ar.Logf( TEXT( "All volumes reset to their defaults; all test filters removed" ) );
+			Effects->SetIsolation( EAudioEffectIsolation::None );
+			bTestLowPassFilter = FALSE;
+			bTestEQFilter = FALSE;
+		}
+#else
 		Ar.Logf( TEXT( "All volumes reset to their defaults; all test filters removed" ) );
 		DebugState = DEBUGSTATE_None;
+#endif
 		return( TRUE );
 	}
 	// usage ModifySoundClass <soundclassname> vol=<new volume>
@@ -854,7 +916,7 @@ void UAudioDevice::RemoveClass( USoundClass* SoundClass )
 	if( SoundClass )
 	{
 #if WITH_EDITORONLY_DATA
-		USoundClass* MasterClass = SoundClasses.FindRef( NAME_Master );
+		USoundClass* MasterClass = SoundClasses.FindRef( FName( TEXT( "Master" ) ) );
 		MasterClass->EditorData.Remove( SoundClass );
 #endif // WITH_EDITORONLY_DATA
 
@@ -1012,8 +1074,8 @@ void UAudioDevice::ParseSoundClasses( void )
 	}
 
 	// We are bound to have a Master volume.
-	USoundClass* MasterClass = SoundClasses.FindRef( NAME_Master );
-	FSoundClassProperties* MasterClassProperties = DestinationSoundClasses.Find( NAME_Master );
+	USoundClass* MasterClass = SoundClasses.FindRef( FName( TEXT( "Master" ) ) );
+	FSoundClassProperties* MasterClassProperties = DestinationSoundClasses.Find( FName( TEXT( "Master" ) ) );
 	if( MasterClass && MasterClassProperties )
 	{
 		// Follow the tree.
@@ -1343,7 +1405,10 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
 	USoundMode* NewMode = SoundModes.FindRef( NewSoundMode );
 	if( NewMode )
 	{
-		Effects->SetModeSettings( NewMode );
+		if( Effects )
+		{
+			Effects->SetModeSettings( NewMode );
+		}
 
 		// Modify the sound class volumes for this mode (handled separately to EQ as it doesn't require audio effects to work)
 		return( ApplySoundMode( NewMode ) );
@@ -1362,7 +1427,10 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
  */
 void UAudioDevice::SetAudioSettings( INT VolumeIndex, const FReverbSettings& ReverbSettings, const FInteriorSettings& InteriorSettings )
 {
-	Effects->SetReverbSettings( ReverbSettings );
+	if( Effects )
+	{
+		Effects->SetReverbSettings( ReverbSettings );
+	}
 
 	ApplyInteriorSettings( VolumeIndex, InteriorSettings );
 }
@@ -1372,7 +1440,7 @@ void UAudioDevice::SetAudioSettings( INT VolumeIndex, const FReverbSettings& Rev
  */
 void* UAudioDevice::InitEffect( FSoundSource* Source )
 {
-	return( Effects->InitEffect( Source ) );
+	return Effects ? Effects->InitEffect( Source ) : NULL;
 }
 
 /**
@@ -1382,7 +1450,7 @@ void* UAudioDevice::UpdateEffect( FSoundSource* Source )
 {
 	SCOPE_CYCLE_COUNTER( STAT_AudioUpdateEffects );
 
-	return( Effects->UpdateEffect( Source ) );
+	return Effects ? Effects->UpdateEffect( Source ) : NULL;
 }
 
 /**
@@ -1390,7 +1458,10 @@ void* UAudioDevice::UpdateEffect( FSoundSource* Source )
  */
 void UAudioDevice::DestroyEffect( FSoundSource* Source )
 {
-	return( Effects->DestroyEffect( Source ) );
+	if( Effects )
+	{
+		Effects->DestroyEffect( Source );
+	}
 }
 
 /**
@@ -1637,7 +1708,10 @@ void UAudioDevice::Update( UBOOL bGameTicking )
 	HandlePause( bGameTicking );
 
 	// Update the audio effects - reverb, EQ etc
-	Effects->Update();
+	if( Effects )
+	{
+		Effects->Update();
+	}
 
 	// Gets the current state of the sound classes accounting for sound mode
 	GetCurrentSoundClassState();
@@ -2074,7 +2148,7 @@ void USoundMode::Fixup( void )
 			else
 			{
 				Adjuster.SoundClassName = 0;
-				Adjuster.SoundClass = NAME_Master;
+				Adjuster.SoundClass = FName( TEXT( "Master" ) );
 			}
 		}
 	}
@@ -2098,7 +2172,7 @@ void USoundMode::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 			else
 			{
 				Adjuster.SoundClassName = 0;
-				Adjuster.SoundClass = NAME_Master;
+				Adjuster.SoundClass = FName( TEXT( "Master" ) );
 			}
 		}
 	}
@@ -2157,63 +2231,9 @@ UBOOL FSoundSource::IsGameOnly( void )
 	return( TRUE );
 }
 
-/**
- * Set the bReverbApplied variable
- */
-UBOOL FSoundSource::SetReverbApplied( UBOOL bHardwareAvailable )
+void FSoundSource::UpdateEffects()
 {
-	// Do not apply reverb if it is explicitly disallowed
-	bReverbApplied = WaveInstance->bReverb && bHardwareAvailable;
-
-	// Do not apply reverb to music
-	if( WaveInstance->bIsMusic )
-	{
-		bReverbApplied = FALSE;
-	}
-
-	// Do not apply reverb to multichannel sounds
-	if( WaveInstance->WaveData->NumChannels > 2 )
-	{
-		bReverbApplied = FALSE;
-	}
-
-	return( bReverbApplied );
-}
-
-/**
- * Set the SetStereoBleed variable
- */
-FLOAT FSoundSource::SetStereoBleed( void )
-{
-	StereoBleed = 0.0f;
-
-	// All stereo sounds bleed by default
-	if( WaveInstance->WaveData->NumChannels == 2 )
-	{
-		StereoBleed = WaveInstance->StereoBleed;
-
-		if( AudioDevice->GetMixDebugState() == DEBUGSTATE_TestStereoBleed )
-		{
-			StereoBleed = 1.0f;
-		}
-	}
-
-	return( StereoBleed );
-}
-
-/**
- * Set the SetLFEBleed variable
- */
-FLOAT FSoundSource::SetLFEBleed( void )
-{
-	LFEBleed = WaveInstance->LFEBleed;
-
-	if( AudioDevice->GetMixDebugState() == DEBUGSTATE_TestLFEBleed )
-	{
-		LFEBleed = 10.0f;
-	}
-
-	return( LFEBleed );
+	AudioDevice->UpdateEffect( this );
 }
 
 /**
@@ -2567,7 +2587,6 @@ void UAudioComponent::SetSoundCue( USoundCue* NewSoundCue )
  */
 void UAudioComponent::Play( void )
 {
-	debugfSuppressed( NAME_DevAudioVerbose, TEXT( "%g: Playing AudioComponent : '%s' with Sound Cue: '%s'" ), GWorld ? GWorld->GetAudioTimeSeconds() : 0.0f, *GetFullName(), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ) );
 	
 	// Playing is not allowed during map change.
 	UAudioDevice* AudioDevice = GEngine && GEngine->Client ? GEngine->Client->GetAudioDevice() : NULL;
@@ -2579,7 +2598,6 @@ void UAudioComponent::Play( void )
 	// if we have gone over the MaxConcurrentPlay
 	if( ( SoundCue != NULL ) && ( SoundCue->MaxConcurrentPlayCount != 0 ) && ( SoundCue->CurrentPlayCount >= SoundCue->MaxConcurrentPlayCount ) )
 	{
-		//debugf( NAME_DevAudioVerbose, TEXT( "   %g: MaxConcurrentPlayCount AudioComponent : '%s' with Sound Cue: '%s' Max: %d   Curr: %d " ), GWorld ? GWorld->GetAudioTimeSeconds() : 0.0f, *GetFullName(), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ), SoundCue->MaxConcurrentPlayCount, SoundCue->CurrentPlayCount );
 		return;
 	}
 
@@ -2645,7 +2663,6 @@ void UAudioComponent::Play( void )
  */
 void UAudioComponent::Stop( void )
 {
-	debugfSuppressed( NAME_DevAudioVerbose, TEXT( "%g: Stopping AudioComponent : '%s' with Sound Cue: '%s'" ), GWorld ? GWorld->GetAudioTimeSeconds() : 0.0f, *GetFullName(), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ) );
 
 	// Decrease the cue's current play count on the first call to Stop.
 	if( CueFirstNode && SoundCue )
@@ -2776,8 +2793,6 @@ void UAudioComponent::HandleInteriorVolumes( UAudioDevice* AudioDevice, AWorldIn
 		CurrentInteriorLPF = ( SourceInteriorLPF * ( 1.0f - AudioDevice->InteriorLPFInterp ) ) + AudioDevice->InteriorLPFInterp;
 		CurrentHighFrequencyGainMultiplier *= CurrentInteriorLPF;
 
-		debugfSuppressed( NAME_DevAudioVerbose, TEXT( "Ambient in same volume. Volume *= %g LPF *= %g (%s)" ),
-			CurrentInteriorVolume, CurrentInteriorLPF, ( WaveInstances.Num() > 0 ) ? *WaveInstances( 0 )->WaveData->GetName() : TEXT( "NULL" ) );
 	}
 	else
 	{
@@ -2791,8 +2806,6 @@ void UAudioComponent::HandleInteriorVolumes( UAudioDevice* AudioDevice, AWorldIn
 			CurrentInteriorLPF = ( SourceInteriorLPF * ( 1.0f - AudioDevice->ExteriorLPFInterp ) ) + ( AudioDevice->ListenerInteriorSettings.ExteriorLPF * AudioDevice->ExteriorLPFInterp );
 			CurrentHighFrequencyGainMultiplier *= CurrentInteriorLPF;
 
-			debugfSuppressed( NAME_DevAudioVerbose, TEXT( "Ambient in diff volume, ambient outside. Volume *= %g LPF *= %g (%s)" ),
-				CurrentInteriorVolume, CurrentInteriorLPF, ( WaveInstances.Num() > 0 ) ? *WaveInstances( 0 )->WaveData->GetName() : TEXT( "NULL" ) );
 		}
 		else
 		{
@@ -2805,8 +2818,6 @@ void UAudioComponent::HandleInteriorVolumes( UAudioDevice* AudioDevice, AWorldIn
 			FLOAT CurrentExteriorLPF = ( SourceInteriorLPF * ( 1.0f - AudioDevice->ExteriorLPFInterp ) ) + ( AudioDevice->ListenerInteriorSettings.ExteriorLPF * AudioDevice->ExteriorLPFInterp );
 			CurrentHighFrequencyGainMultiplier *= CurrentInteriorLPF*CurrentExteriorLPF;
 
-			debugfSuppressed( NAME_DevAudioVerbose, TEXT( "Ambient in diff volume, ambient inside. Volume *= %g LPF *= %g (%s)" ),
-				CurrentInteriorVolume, CurrentInteriorLPF, ( WaveInstances.Num() > 0 ) ? *WaveInstances( 0 )->WaveData->GetName() : TEXT( "NULL" ) );
 		}
 	}
 }
@@ -3539,13 +3550,18 @@ void AAmbientSound::UpdateComponentsInternal( UBOOL bCollisionUpdate )
 {
 	Super::UpdateComponentsInternal( bCollisionUpdate );
 
+#if UE3_RETAIL_TD
+	if( bAutoPlay && AudioComponent && !AudioComponent->bWasPlaying )
+#else
 	if( bAutoPlay && !ShouldIgnoreAutoPlay() && AudioComponent && !AudioComponent->bWasPlaying )
+#endif
 	{
 		AudioComponent->Play();
 		bIsPlaying = TRUE;
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Check whether the auto-play setting should be ignored, even if enabled. By default,
  * this returns TRUE if the Ambient Sound's level is hidden in the editor, though subclasses may implement custom behavior.
@@ -3556,6 +3572,7 @@ UBOOL AAmbientSound::ShouldIgnoreAutoPlay() const
 {
 	return bHiddenEdLevel;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	AAmbientSoundNonLoop implementation.
@@ -3747,6 +3764,7 @@ void AAmbientSoundSimple::CheckForErrors( void )
 	AmbientSoundSimpleToggleable implementation.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 /**
  * Check whether the auto-play setting should be ignored, even if enabled. If a sound has been
  * explicitly toggled off via Kismet action, autoplay should be ignored from that point on.
@@ -3757,6 +3775,7 @@ UBOOL AAmbientSoundSimpleToggleable::ShouldIgnoreAutoPlay() const
 {
 	return bIgnoreAutoPlay ? TRUE : Super::ShouldIgnoreAutoPlay();
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	WaveModInfo implementation - downsampling of wave files.
@@ -4240,205 +4259,6 @@ void UDrawSoundRadiusComponent::UpdateBounds( void )
 	Bounds = FBoxSphereBounds( FVector( 0, 0, 0 ), FVector( SphereRadius ), SphereRadius ).TransformBy( LocalToWorld );
 }
 
-#if WITH_TTS
-
-/*------------------------------------------------------------------------------------
-	FTTSAudioInfo.
-------------------------------------------------------------------------------------*/
-
-#if SUPPORTS_PRAGMA_PACK
-#pragma pack( push, 8 )
-#endif
-
-#undef WAVE_FORMAT_1M16
-
-#include "../../../External/DECtalk464/include/FonixTtsDtSimple.h"
-
-#if _WINDOWS
-#pragma comment( lib, "FonixTtsDtSimple.lib" )
-#elif _XBOX
-#pragma comment( lib, "FonixTtsDtSimple.lib" )
-#elif PS3 || MOBILE || PLATFORM_MACOSX
-#else
-#error "Undefined platform"
-#endif
-
-#if SUPPORTS_PRAGMA_PACK
-#pragma pack( pop )
-#endif
-
-/**
- * Callback from TTS processing
- */
-static FTextToSpeech* CallbackState = NULL;
-
-SWORD* FTextToSpeech::StaticCallback( SWORD* AudioData, long Flags )
-{
-	if( CallbackState )
-	{
-		CallbackState->WriteChunk( AudioData );
-	}
-
-	check(CallbackState);
-	return( CallbackState->TTSBuffer );
-}
-
-/**
- * Convert UE3 language to TTS language index
- */
-const TCHAR* FTextToSpeech::LanguageConvert[] =
-{
-	TEXT( "INT" ),		// US_English,
-	TEXT( "FRA" ),		// French,
-	TEXT( "DEU" ),		// German,
-	TEXT( "ESN" ),		// Castilian_Spanish,
-	TEXT( "XXX" ),		// Reserved,
-	TEXT( "XXX" ),		// UK_English,
-	TEXT( "ESM" ),		// Latin_American_Spanish,
-	TEXT( "ITA" ),		// Italian
-	NULL
-};
-
-/**
- * Look up the language to use for TTS
- */
-INT FTextToSpeech::GetLanguageIndex( FString& Language )
-{
-	INT LanguageIndex = 0;
-	while( LanguageConvert[LanguageIndex] )
-	{
-		if( !appStricmp( LanguageConvert[LanguageIndex], *Language ) )
-		{
-			return( LanguageIndex );
-		}
-
-		LanguageIndex++;
-	}
-
-	// None found; default to US English
-	return( 0 );
-}
-
-/**
- * Initialise the TTS system
- */
-void FTextToSpeech::Init( void )
-{
-	INT	Error;
-
-	Error = FnxTTSDtSimpleOpen( StaticCallback, NULL );
-	if( Error )
-	{
-		debugf( NAME_Init, TEXT( "Failed to init TTS" ) );
-		return;
-	}
-
-	FString Language = appGetLanguageExt();
-	INT LanguageIndex = GetLanguageIndex( Language );
-
-	Error = FnxTTSDtSimpleSetLanguage( LanguageIndex, NULL );
-	if( Error )
-	{
-		debugf( NAME_Init, TEXT( "Failed to set language for TTS" ) );
-		return;
-	}
-
-	CurrentSpeaker = 0;
-	FnxTTSDtSimpleChangeVoice( ( FnxDECtalkVoiceId )CurrentSpeaker, WAVE_FORMAT_1M16 );
-
-	bInit = TRUE;
-}
-
-/**
- * Free up any resources used by TTS
- */
-FTextToSpeech::~FTextToSpeech( void )
-{
-	if( bInit )
-	{
-		FnxTTSDtSimpleClose();
-	}
-}
-
-/**
- * Write a chunk of data to a buffer
- */
-void FTextToSpeech::WriteChunk( SWORD* AudioData )
-{
-	INT Index = PCMData.Num();
-
-	PCMData.Add( TTS_CHUNK_SIZE );
-
-	SWORD* Destination = &PCMData( Index );
-	appMemcpy( Destination, AudioData, TTS_CHUNK_SIZE * sizeof( SWORD ) );
-}
-
-/**
- * Speak a line of text using the speaker
- */
-void FTextToSpeech::CreatePCMData( USoundNodeWave* Wave )
-{
-	if( bInit )
-	{
-		if( Wave->TTSSpeaker != CurrentSpeaker )
-		{
-			FnxTTSDtSimpleChangeVoice( ( FnxDECtalkVoiceId )Wave->TTSSpeaker, WAVE_FORMAT_1M16 );
-			CurrentSpeaker = Wave->TTSSpeaker;
-		}
-
-		// Best guess at size of generated PCM data
-		PCMData.Empty( Wave->SpokenText.Len() * 1024 );
-
-		CallbackState = this;
-		FnxTTSDtSimpleStart( TCHAR_TO_ANSI( *Wave->SpokenText ), TTSBuffer, TTS_CHUNK_SIZE, WAVE_FORMAT_1M16 );
-		CallbackState = NULL;
-
-		// Copy out the generated PCM data
-		Wave->RawPCMDataSize = PCMData.Num() * sizeof( SWORD );
-		Wave->RawPCMData = ( BYTE* )appMalloc( Wave->RawPCMDataSize );
-		appMemcpy( Wave->RawPCMData, PCMData.GetTypedData(), Wave->RawPCMDataSize );
-
-		Wave->NumChannels = 1;
-		Wave->SampleRate = 11025;
-		Wave->Duration = ( FLOAT )Wave->RawPCMDataSize / ( Wave->SampleRate * sizeof( SWORD ) );
-		Wave->bDynamicResource = TRUE;
-
-		PCMData.Empty();
-	}
-}
-
-/**
- * Create a new sound cue with a single programmatically generated wave
- */
-USoundCue* UAudioDevice::CreateTTSSoundCue( const FString& SpokenText, ETTSSpeaker Speaker )
-{
-	USoundCue* SoundCueTTS = ConstructObject<USoundCue>( USoundCue::StaticClass(), GetTransientPackage() );
-	if( SoundCueTTS )
-	{
-		USoundNodeWave* SoundNodeWaveTTS = ConstructObject<USoundNodeWave>( USoundNodeWave::StaticClass(), SoundCueTTS );
-		if( SoundNodeWaveTTS )
-		{
-			SoundNodeWaveTTS->bUseTTS = TRUE;
-			SoundNodeWaveTTS->TTSSpeaker = Speaker;
-			SoundNodeWaveTTS->SpokenText = SpokenText;
-
-			SoundCueTTS->SoundClass = NAME_VoiceChat;
-			// Link the attenuation node to root.
-			SoundCueTTS->FirstNode = SoundNodeWaveTTS;
-
-			// Expand the TTS data
-			debugf( NAME_DevAudio, TEXT( "Building TTS PCM data for '%s'" ), *SoundCueTTS->GetName() );
-			TextToSpeech->CreatePCMData( SoundNodeWaveTTS );
-		}
-	}
-
-	return( SoundCueTTS );
-}
-
-#undef WAVE_FORMAT_1M16
-
-#endif // WITH_TTS
-
 /*-----------------------------------------------------------------------------
 	AAmbientSoundSpline implementation.
 -----------------------------------------------------------------------------*/
@@ -4787,7 +4607,7 @@ void USimpleSplineAudioComponent::HandleSoundSlot( UAudioDevice* AudioDevice, TA
 	// LOCATION DEPENDENT
 	// Additional inside/outside processing for ambient sounds
 
-	if( SoundCue->SoundClass == NAME_Ambient )
+	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 		{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 		}
@@ -5077,7 +4897,6 @@ FVector UMultiCueSplineAudioComponent::FindClosestLocation( const TArray<struct 
 
 void UMultiCueSplineAudioComponent::Play( )
 {
-	debugfSuppressed( NAME_DevAudioVerbose, TEXT( "%g: Playing AudioComponent : '%s' with Sound Cue: '%s'" ), GWorld ? GWorld->GetAudioTimeSeconds() : 0.0f, *GetFullName(), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ) );
 
 	INT PlayingCuesCounter = 0;
 	for(INT SlotIndex = 0; SlotIndex < SoundSlots.Num(); ++SlotIndex)
@@ -5158,7 +4977,6 @@ void UMultiCueSplineAudioComponent::Play( )
 
 void UMultiCueSplineAudioComponent::Stop( )
 {
-	debugfSuppressed( NAME_DevAudioVerbose, TEXT( "%g: Stopping AudioComponent : '%s' with Sound Cue: '%s'" ), GWorld ? GWorld->GetAudioTimeSeconds() : 0.0f, *GetFullName(), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ) );
 
 	// Decrease the cue's current play count on the first call to Stop.
 	for(INT SlotIndex = 0; SlotIndex < SoundSlots.Num(); ++SlotIndex)
@@ -5299,7 +5117,7 @@ void UMultiCueSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevi
 		}
 
 		// Additional inside/outside processing for ambient sounds
-		if( SoundCue->SoundClass == NAME_Ambient )
+		if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 		{
 			HandleInteriorVolumes( AudioDevice, WorldInfo, TRUE, GetPointForDistanceEval() );
 		}
@@ -5383,7 +5201,7 @@ void USimpleSplineNonLoopAudioComponent::HandleSoundSlot( UAudioDevice* AudioDev
 	// LOCATION DEPENDENT
 	// Additional inside/outside processing for ambient sounds
 
-	if( SoundCue->SoundClass == NAME_Ambient )
+	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 	{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 	}

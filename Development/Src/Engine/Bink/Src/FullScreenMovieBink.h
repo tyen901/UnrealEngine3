@@ -6,7 +6,15 @@
 #ifndef _FULLSCREENMOVIEBINK_H_
 #define _FULLSCREENMOVIEBINK_H_
 
+#if UE3_RETAIL_BINK_MOVIES
+#include "BinkMoviePlayback.h"
+#include "BinkDirectSound.h"
+#include "BinkTextures.h"
+using FFullScreenBinkCodec = FBinkMoviePlayback;
+#else
 #include "BinkHeaders.h"
+using FFullScreenBinkCodec = BINK;
+#endif
 
 // control if we should use background bink decoding
 // disable Xbox as it's not working, although unclear why at the moment
@@ -41,6 +49,10 @@ struct FFullScreenMovieOverlay
 
 	/** When bIsWrapped is TRUE, the text will be wrapped to the next line when it reaches this width */
 	FLOAT WrapWidth;
+#if UE3_RETAIL_TD
+	FLinearColor TextColor;
+	UBOOL bHasTextColor;
+#endif
 };
 
 /**
@@ -113,6 +125,7 @@ public:
 
 	// FFullScreenMovie interface
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Locate the requested movie accounting for language and loc versions in DLC
 	 */
@@ -122,6 +135,7 @@ public:
 	 * Locate the requested movie accounting for language and loc versions
 	 */
 	UBOOL LocateMovie( UDownloadableContentManager* DlcManager, const TCHAR* InMovieFilename );
+#endif
 
 	/**
 	 * Kick off a movie play from the game thread
@@ -132,7 +146,11 @@ public:
 	 * @param InStartOfRenderingMovieFrame
 	 * @param InEndOfRenderingMovieFrame
 	 */
+#if UE3_RETAIL_TD
+	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, UBOOL bIsSkippable=FALSE);
+#else
 	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, INT InStartOfRenderingMovieFrame=-1, INT InEndOfRenderingMovieFrame=-1);
+#endif
 
 	/**
 	 * Stops the currently playing movie
@@ -229,7 +247,11 @@ public:
 	 * @param bIsWrapped TRUE if the text should be wrapped at WrapWidth
 	 * @param WrapWidth Number of pixels before text should wrap
 	 */
+#if UE3_RETAIL_TD
+	virtual void GameThreadAddOverlay(UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth, const FLinearColor* TextColor = NULL );
+#else
 	virtual void GameThreadAddOverlay(UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth );
+#endif
 
 protected:
 
@@ -266,7 +288,7 @@ private:
 	 *
 	 * @return TRUE if the movie was initialized properly, FALSE otherwise
 	 */
-	UBOOL OpenPreloadedMovie(const TCHAR* MovieFilename,void* Buffer);
+	UBOOL OpenPreloadedMovie(const TCHAR* MovieFilename, void* Buffer, DWORD BufferSize);
 
 	/**
 	 * Opens a Bink movie from the supplied memory.
@@ -290,7 +312,11 @@ private:
 	 *
 	 * @return TRUE if successful
 	 */
+#if UE3_RETAIL_TD
+	UBOOL PlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, void* Buffer, DWORD BufferSize, INT StartFrame, INT bIsSkippable);
+#else
 	UBOOL PlayMovie(EMovieMode InMovieMode, const TCHAR* MoviePath, const TCHAR* MovieFilename, void* Buffer=NULL, DWORD BufferSize=0, INT StartFrame=0, INT bIsSkippable=FALSE, INT InStartOfRenderingMovieFrame=-1, INT InEndOfRenderingMovieFrame=-1);
+#endif
 
 	/**
 	 * Stops the movie and uninitializes the system. A new movie cannot be
@@ -312,7 +338,7 @@ private:
 	/**
 	 * Read next bink frame to texture and handle IO failure
 	 */
-	void BinkDecodeFrame( BINK* Bink );
+	void BinkDecodeFrame( FFullScreenBinkCodec* Bink );
 
 	/**
 	 * Perform per-frame processing, including rendering to the screen
@@ -369,8 +395,10 @@ private:
 	/** Game thread's copy of the movie name */
 	FString GameThreadMovieName;
 
+#if !UE3_RETAIL_TD
 	/** Movie thread's copy of the movie root path */
 	FString MoviePath;
+#endif
 
 	/** Movie thread's copy of the movie name */
 	FString MovieName;
@@ -386,7 +414,7 @@ private:
 	DOUBLE FrameRate;
 
 	/** Bink handle */
-	BINK* Bink;
+	FFullScreenBinkCodec* Bink;
 
 	/** Whether we have paused background caching to HDD. */
 	UBOOL bHasPausedBackgroundCaching;
@@ -414,12 +442,14 @@ private:
 	**/
 	UBOOL bHideRenderingOfMovie;
 
+#if !UE3_RETAIL_TD
 	/**  When the fading in from just audio to audio and video should occur **/
 	INT StartOfRenderingMovieFrame;
 
 	/** When the fading from audio and video to just audio should occur **/
 	INT EndOfRenderingMovieFrame;
-	
+	#endif
+
 	/** whether the movie can process input */
 	UBOOL bEnableInputProcessing;
 
@@ -441,7 +471,9 @@ private:
 		*/
 		~FStartupMovie();		
 		/** Root path of the movie */
+#if !UE3_RETAIL_TD
 		const FString MoviePath;
+#endif
 		/** Name of the movie */
 		const FString MovieName;
 		/** Movie bytes loaded from disk. Stays resident until movie finishes playing */
@@ -534,22 +566,27 @@ public:
 	 *
 	 * @param Bink Handle to Bink interface
 	 */
-	void SetAudioChannels(BINK* Bink);
+	void SetAudioChannels(FFullScreenBinkCodec* Bink);
+
+#if UE3_RETAIL_BINK_MOVIES
+	FBinkDirectSound Output;
+#else
 
 	/** 
 	 * Handle setting of channel volumes for the XAudio2 system
 	 */
-	void HandleXAudio2Volumes(BINK* Bink);
+	void HandleXAudio2Volumes(FFullScreenBinkCodec* Bink);
 
 	/** 
 	 * Handle setting of channel volumes for the MultiStream system
 	 */
-	void HandleMultiStreamVolumes(BINK* Bink);
+	void HandleMultiStreamVolumes(FFullScreenBinkCodec* Bink);
 
 	/** 
 	 * Handle setting of channel volumes for the DirectSound system
 	 */
-	void HandleDirectSoundVolumes(BINK* Bink);
+	void HandleDirectSoundVolumes(FFullScreenBinkCodec* Bink);
+#endif
 
 private:
 	/** The volume to apply to foley tracks (everything but center)  */
@@ -562,7 +599,9 @@ private:
 	FLOAT SavedMasterVolume;
 
 	/** The speaker routings for each track */
+	#if !UE3_RETAIL_BINK_MOVIES
 	UINT BinkSoundTracks[8];
+#endif
 };
 
 /**
@@ -598,7 +637,7 @@ public:
 	 * @param Bink Handle to Bink interface
 	 * @return TRUE if successful
 	 */
-	UBOOL MovieInitRendering(BINK* Bink);
+	UBOOL MovieInitRendering(FFullScreenBinkCodec* Bink);
 
 	/**
 	 * Teardown internal rendering structures for a particular movie
@@ -610,14 +649,14 @@ public:
 	 *
 	 * @param Bink Handle to Bink interface
 	 */
-	void BeginUpdateTextures(BINK* Bink);
+	void BeginUpdateTextures(FFullScreenBinkCodec* Bink);
 
 	/**
 	 * End updating textures for a single movie frame
 	 *
 	 * @param Bink Handle to Bink interface
 	 */
-	void EndUpdateTextures(BINK* Bink);
+	void EndUpdateTextures(FFullScreenBinkCodec* Bink);
 
 	/**
 	 * Start rendering for a single movie frame
@@ -643,7 +682,7 @@ public:
 	 * @param TextOverlays List of overlays to draw in a addition to any subtitles
 	 * @param bTriovizRenderToSceneColor TRUE if the movie should be rendered to a Trioviz scene color proxy
 	 */
-	void RenderFrame(BINK* Bink, const TCHAR* Subtitle, const TCHAR* InPauseText, UBOOL bLoadingMovie, const TArray<FFullScreenMovieOverlay>& TextOverlays, UBOOL bTriovizRenderToSceneColor=FALSE);
+	void RenderFrame(FFullScreenBinkCodec* Bink, const TCHAR* Subtitle, const TCHAR* InPauseText, UBOOL bLoadingMovie, const TArray<FFullScreenMovieOverlay>& TextOverlays, UBOOL bTriovizRenderToSceneColor=FALSE);
 
 	/**
 	 * Clear the screen
@@ -714,7 +753,7 @@ private:
 	struct FInternalBinkTextures
 	{
 		FInternalBinkTextures() : bInitialized(FALSE) {}
-		void Init(HBINK Bink);
+		void Init(FFullScreenBinkCodec* Bink);
 		void Clear();
 
 		/** internal frame buffers created for bink decoding. These are also used to render to the final surface */

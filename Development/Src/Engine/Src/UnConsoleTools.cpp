@@ -9,26 +9,19 @@
 
 #if _WINDOWS 
 #include "PreWindowsApi.h"
-#include <d3dx9.h>
+#include <d3dcompiler.h>
 #include "PostWindowsApi.h"
 #endif
 
-/**
- * TranslateCompilerFlag - translates the platform-independent compiler flags into D3DX defines
- * @param CompilerFlag - the platform-independent compiler flag to translate
- * @return DWORD - the value of the appropriate D3DX enum
- */
 static DWORD TranslateCompilerFlag(ECompilerFlags CompilerFlag)
 {
 #if _WINDOWS
-	//@todo: Make this platform independent.
 	switch(CompilerFlag)
 	{
-
-	case CFLAG_PreferFlowControl: return D3DXSHADER_PREFER_FLOW_CONTROL;
-	case CFLAG_Debug: return D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION;
-	case CFLAG_AvoidFlowControl: return D3DXSHADER_AVOID_FLOW_CONTROL;
-	case CFLAG_SkipValidation: return D3DXSHADER_SKIPVALIDATION;
+	case CFLAG_PreferFlowControl: return D3DCOMPILE_PREFER_FLOW_CONTROL;
+	case CFLAG_Debug: return D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
+	case CFLAG_AvoidFlowControl: return D3DCOMPILE_AVOID_FLOW_CONTROL;
+	case CFLAG_SkipValidation: return D3DCOMPILE_SKIP_VALIDATION;
 	default: return 0;
 	};
 #else

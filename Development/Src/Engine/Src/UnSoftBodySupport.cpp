@@ -101,6 +101,8 @@ void USkeletalMesh::ClearSoftBodyMeshCache()
 #endif // WITH_NOVODEX && !NX_DISABLE_SOFTBODY
 }
 
+#endif // WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+
 /** 
  * Replaces the given data with current data to recreate the soft body representation for the mesh
  *
@@ -140,6 +142,3 @@ void USkeletalMesh::RecreateSoftBody(FSoftBodyMeshInfo& MeshInfo)
 	SoftBodyTetraLinks.Append(MeshInfo.TetraLinks);
 	SoftBodyTetraVertsUnscaled.Append(MeshInfo.TetraVertsUnscaled);
 }
-
-
-#endif // WITH_NOVODEX

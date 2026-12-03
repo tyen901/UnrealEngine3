@@ -6,51 +6,77 @@
 
 #if WITH_UE3_NETWORKING
 
+#include "UnCoreNative.h"
+
+#define NAMES_ONLY
+#define AUTOGENERATE_NAME(Name) FName ONLINESUBSYSTEMPC_##Name;
+#include "OnlineSubsystemPCNames.h"
+#undef AUTOGENERATE_NAME
+#undef NAMES_ONLY
+
+#if UE3_RETAIL_TD
+namespace
+{
+const Native* FindOnlineSubsystemPCNative(const TCHAR* Name)
+{
+	struct FEntry
+	{
+		const TCHAR* Name;
+		Native Function;
+	};
+	static const FEntry Entries[] =
+	{
+		{ TEXT("intUOnlineSubsystemPCexecWriteProfileSettings"), static_cast<Native>(&UOnlineSubsystemPC::execWriteProfileSettings) },
+		{ TEXT("intUOnlineSubsystemPCexecReadProfileSettings"), static_cast<Native>(&UOnlineSubsystemPC::execReadProfileSettings) },
+		{ TEXT("intUOnlineSubsystemPCexecInit"), static_cast<Native>(&UOnlineSubsystemPC::execInit) },
+	};
+	for (const FEntry& Entry : Entries)
+	{
+		if (appStrcmp(Entry.Name, Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void AutoInitializeRegistrantsOnlineSubsystemPC(INT& Lookup)
+{
+	UOnlineSubsystemPC::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindOnlineSubsystemPCNative);
+}
+
+#else
 #define STATIC_LINKING_MOJO 1
-
-// Register things.
 #define NAMES_ONLY
-#define AUTOGENERATE_NAME(name) FName ONLINESUBSYSTEMPC_##name;
-#define AUTOGENERATE_FUNCTION(cls,idx,name) IMPLEMENT_FUNCTION(cls,idx,name)
+#define AUTOGENERATE_NAME(Name)
+#define AUTOGENERATE_FUNCTION(Class, Index, Name) IMPLEMENT_FUNCTION(Class, Index, Name)
 #include "OnlineSubsystemPCClasses.h"
 #undef AUTOGENERATE_FUNCTION
-#undef AUTOGENERATE_NAME
-#undef NAMES_ONLY
 
-// Register natives.
 #define NATIVES_ONLY
-#define NAMES_ONLY
-#define AUTOGENERATE_NAME(name)
-#define AUTOGENERATE_FUNCTION(cls,idx,name)
+#define AUTOGENERATE_FUNCTION(Class, Index, Name)
 #include "OnlineSubsystemPCClasses.h"
 #undef AUTOGENERATE_FUNCTION
-#undef AUTOGENERATE_NAME
 #undef NATIVES_ONLY
+#undef AUTOGENERATE_NAME
 #undef NAMES_ONLY
+#undef STATIC_LINKING_MOJO
 
-/**
- * Initialize registrants, basically calling StaticClass() to create the class and also 
- * populating the lookup table.
- *
- * @param	Lookup	current index into lookup table
- */
-void AutoInitializeRegistrantsOnlineSubsystemPC( INT& Lookup )
+void AutoInitializeRegistrantsOnlineSubsystemPC(INT& Lookup)
 {
 	AUTO_INITIALIZE_REGISTRANTS_ONLINESUBSYSTEMPC;
 }
+#endif
 
-/**
- * Auto generates names.
- */
 void AutoGenerateNamesOnlineSubsystemPC()
 {
-	#define NAMES_ONLY
-	#define AUTOGENERATE_FUNCTION(cls,idx,name)
-    #define AUTOGENERATE_NAME(name) ONLINESUBSYSTEMPC_##name = FName(TEXT(#name));
-	#include "OnlineSubsystemPCClasses.h"
-	#undef AUTOGENERATE_FUNCTION
-	#undef AUTOGENERATE_NAME
-	#undef NAMES_ONLY
+#define NAMES_ONLY
+#define AUTOGENERATE_NAME(Name) ONLINESUBSYSTEMPC_##Name = FName(TEXT(#Name));
+#include "OnlineSubsystemPCNames.h"
+#undef AUTOGENERATE_NAME
+#undef NAMES_ONLY
 }
 
-#endif	//#if WITH_UE3_NETWORKING
+#endif

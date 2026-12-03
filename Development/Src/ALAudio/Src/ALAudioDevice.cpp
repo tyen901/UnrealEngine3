@@ -30,11 +30,13 @@
 
 #include "UnConsoleTools.h"
 #include "UnAudioDecompress.h"
-#include <efx.h>
+#include <AL/efx.h>
 
 #if SUPPORTS_PRAGMA_PACK
 #pragma pack( pop )
 #endif
+
+#include "ALEffectsManager.h"
 
 #elif PLATFORM_MACOSX
 
@@ -48,8 +50,10 @@
 /** Global variable to allow or disallow sound (used when app is in the background, it will not play sound) */
 FLOAT GALGlobalVolumeMultiplier = 1.0f;
 
+#if !_WINDOWS
 ALCdevice* UALAudioDevice::HardwareDevice = NULL;
 ALCcontext*	UALAudioDevice::SoundContext = NULL;
+#endif
 
 /*------------------------------------------------------------------------------------
 	UALAudioDevice constructor and UObject interface.
@@ -63,6 +67,10 @@ IMPLEMENT_CLASS( UALAudioDevice );
 void UALAudioDevice::StaticConstructor( void )
 {
 	new( GetClass(), TEXT( "DeviceName" ), RF_Public ) UStrProperty( CPP_PROPERTY( DeviceName ), TEXT( "ALAudio" ), CPF_Config );
+#if _WINDOWS
+	new( GetClass(), TEXT( "MinOggVorbisDurationEditor" ), RF_Public ) UFloatProperty( CPP_PROPERTY( MinOggVorbisDurationEditor ), TEXT( "ALAudio" ), CPF_Config );
+	new( GetClass(), TEXT( "MinOggVorbisDurationGame" ), RF_Public ) UFloatProperty( CPP_PROPERTY( MinOggVorbisDurationGame ), TEXT( "ALAudio" ), CPF_Config );
+#endif
 }
 
 /**
@@ -86,6 +94,11 @@ void UALAudioDevice::Teardown( void )
 	{
 		delete Sources( i );
 	}
+
+#if _WINDOWS
+	delete Effects;
+	Effects = NULL;
+#endif
 
 	// Disable the context
 	if( alcMakeContextCurrent )
@@ -220,33 +233,30 @@ UBOOL UALAudioDevice::Init( void )
 	Effects = NULL;
 	DLLHandle = NULL;
 
-	// Default to sensible channel count.
-	if( MaxChannels < 1 )
-	{
-		MaxChannels = 32;
-	}
-
-	// Find DLL's.
 #if _WINDOWS
 	HardwareDevice = NULL;
 	SoundContext = NULL;
+	if( MaxChannels < 1 )
+	{
+		return FALSE;
+	}
 
+	DLLHandle = appGetDllHandle( AL_DLL );
 	if( !DLLHandle )
 	{
-		DLLHandle = appGetDllHandle( AL_DLL );
-		if( !DLLHandle )
-		{
-			debugf( NAME_Init, TEXT( "Couldn't locate %s - giving up." ), AL_DLL );
-			return( FALSE );
-		}
+		return FALSE;
 	}
-	
-	// Find functions.
+
 	SUPPORTS_AL = TRUE;
 	FindProcs( FALSE );
 	if( !SUPPORTS_AL )
 	{
-		return( FALSE );
+		return FALSE;
+	}
+#else
+	if( MaxChannels < 1 )
+	{
+		MaxChannels = 32;
 	}
 #endif
 
@@ -268,21 +278,30 @@ UBOOL UALAudioDevice::Init( void )
 		return( FALSE );
 	}
 
-	// Display the audio device that was actually opened
+#if _WINDOWS
+	alcGetString( HardwareDevice, ALC_DEVICE_SPECIFIER );
+	const ALCenum OutputChannels = alcGetEnumValue( HardwareDevice, "ALC_OUTPUT_CHANNELS" );
+	constexpr INT SurroundOutputChannels = 6;
+	constexpr INT SampleRate = 44100;
+	constexpr INT AuxiliarySends = 5;
+	constexpr INT StereoSources = 4;
+	const ALCint Attributes[] =
+	{
+		OutputChannels, SurroundOutputChannels,
+		ALC_FREQUENCY, SampleRate,
+		ALC_MAX_AUXILIARY_SENDS, AuxiliarySends,
+		ALC_STEREO_SOURCES, StereoSources,
+		0, 0
+	};
+	const ALCint* ContextAttributes = OutputChannels ? Attributes : Attributes + 2;
+#else
 	const ALCchar* OpenedDeviceName = alcGetString( HardwareDevice, ALC_DEVICE_SPECIFIER );
 	debugf( NAME_Init, TEXT( "ALAudio device requested : %s" ), *DeviceName );
 	debugf( NAME_Init, TEXT( "ALAudio device opened    : %s" ), ANSI_TO_TCHAR( OpenedDeviceName ) );
-
-	// Create a context
-	INT Caps[] = 
-	{ 
-		ALC_FREQUENCY, 44100, 
-#if _WINDOWS
-		ALC_MAX_AUXILIARY_SENDS, 5, 
+	const ALCint Attributes[] = { ALC_FREQUENCY, 44100, ALC_STEREO_SOURCES, 4, 0, 0 };
+	const ALCint* ContextAttributes = Attributes;
 #endif
-		ALC_STEREO_SOURCES, 4, 
-		0, 0 };
-	SoundContext = alcCreateContext( HardwareDevice, Caps );
+	SoundContext = alcCreateContext( HardwareDevice, ContextAttributes );
 	if( !SoundContext )
 	{
 		debugf( NAME_Init, TEXT( "ALAudio: context creation failed." ) );
@@ -313,7 +332,12 @@ UBOOL UALAudioDevice::Init( void )
 
 	// Initialize channels.
 	alError( TEXT( "Emptying error stack" ), 0 );
-	for( INT i = 0; i < Min( MaxChannels, MAX_AUDIOCHANNELS ); i++ )
+#if _WINDOWS
+	constexpr INT MaximumOpenALSources = 64;
+#else
+	constexpr INT MaximumOpenALSources = MAX_AUDIOCHANNELS;
+#endif
+	for( INT i = 0; i < Min( MaxChannels, MaximumOpenALSources ); i++ )
 	{
 		ALuint SourceId;
 		alGenSources( 1, &SourceId );
@@ -343,8 +367,14 @@ UBOOL UALAudioDevice::Init( void )
 	// Use our own distance model.
 	alDistanceModel( AL_NONE );
 
-	// Set up a default (nop) effects manager 
+#if _WINDOWS
+	if( UseEffectsProcessing )
+	{
+		Effects = new FALEffectsManager( *this, Sources );
+	}
+#else
 	Effects = new FAudioEffectsManager( this );
+#endif
 
 	// Initialized.
 	NextResourceID = 1;
@@ -411,12 +441,65 @@ void UALAudioDevice::Update( UBOOL Realtime )
  */
 void UALAudioDevice::Precache( USoundNodeWave* Wave )
 {
+#if _WINDOWS
+	if (!Wave->VorbisDecompressor)
+	{
+		SelectDecompressionType(*Wave);
+		if (Wave->DecompressionType == DTYPE_Native)
+		{
+			PrepareNativeWave(*Wave, TRUE);
+		}
+	}
+#else
 	FALSoundBuffer::Init( Wave, this );
-
-	// If it's not native, then it will remain compressed
 	INC_DWORD_STAT_BY( STAT_AudioMemorySize, Wave->RawData.GetBulkDataSize() );
 	INC_DWORD_STAT_BY( STAT_AudioMemory, Wave->RawData.GetBulkDataSize() );
+#endif
 }
+
+#if _WINDOWS
+void UALAudioDevice::SelectDecompressionType(USoundNodeWave& Wave) const
+{
+	if (!Wave.NumChannels)
+	{
+		Wave.DecompressionType = DTYPE_Invalid;
+	}
+	else if (Wave.bUseTTS || Wave.RawPCMData)
+	{
+		Wave.DecompressionType = DTYPE_Preview;
+	}
+	else
+	{
+		const FLOAT PerChannelThreshold = GIsEditor ? MinOggVorbisDurationEditor : MinOggVorbisDurationGame;
+		Wave.DecompressionType = (Wave.bForceRealTimeDecompression || Wave.Duration > Wave.NumChannels * PerChannelThreshold)
+			? DTYPE_RealTime : DTYPE_Native;
+	}
+}
+
+void UALAudioDevice::PrepareNativeWave(USoundNodeWave& Wave, UBOOL bBackground)
+{
+	Wave.InitAudioResource(Wave.CompressedPCData);
+	Wave.VorbisDecompressor = new FAsyncVorbisDecompress(&Wave);
+	if (bBackground)
+	{
+		Wave.VorbisDecompressor->StartBackgroundTask();
+	}
+	else
+	{
+		Wave.VorbisDecompressor->StartSynchronousTask();
+	}
+}
+
+void UALAudioDevice::FinishNativeWavePreparation(USoundNodeWave& Wave)
+{
+	if (Wave.VorbisDecompressor)
+	{
+		Wave.VorbisDecompressor->EnsureCompletion();
+		delete Wave.VorbisDecompressor;
+		Wave.VorbisDecompressor = NULL;
+	}
+}
+#endif
 
 /**
  * Frees the bulk resource data associated with this SoundNodeWave.
@@ -425,6 +508,9 @@ void UALAudioDevice::Precache( USoundNodeWave* Wave )
  */
 void UALAudioDevice::FreeResource( USoundNodeWave* SoundNodeWave )
 {
+#if _WINDOWS
+	FinishNativeWavePreparation(*SoundNodeWave);
+#endif
 	// Just in case the data was created but never uploaded
 	if( SoundNodeWave->RawPCMData )
 	{
@@ -559,16 +645,12 @@ UBOOL UALAudioDevice::FindExt( const TCHAR* Name )
 //
 //	FindProc
 //
-void UALAudioDevice::FindProc( void*& ProcAddress, char* Name, char* SupportName, UBOOL& Supports, UBOOL AllowExt )
+void* UALAudioDevice::FindProc( const char* Name, const char* SupportName, UBOOL& Supports, UBOOL AllowExt )
 {
-	ProcAddress = NULL;
-	if( !ProcAddress )
-	{
-		ProcAddress = appGetDllExport( DLLHandle, ANSI_TO_TCHAR( Name ) );
-	}
+	void* ProcAddress = appGetDllExport( DLLHandle, ANSI_TO_TCHAR( Name ) );
 	if( !ProcAddress && Supports && AllowExt )
 	{
-		ProcAddress = alGetProcAddress( ( ALchar * ) Name );
+		ProcAddress = alGetProcAddress( Name );
 	}
 	if( !ProcAddress )
 	{
@@ -578,6 +660,7 @@ void UALAudioDevice::FindProc( void*& ProcAddress, char* Name, char* SupportName
 		}
 		Supports = FALSE;
 	}
+	return ProcAddress;
 }
 
 //
@@ -589,7 +672,9 @@ void UALAudioDevice::FindProcs( UBOOL AllowExt )
 #if _WINDOWS
 
 #define AL_EXT( name, strname ) if( AllowExt ) SUPPORTS##name = FindExt( TEXT( #strname ) );
-#define AL_PROC( name, strname, ret, func, parms ) FindProc( *( void ** )&func, #func, #strname, SUPPORTS##name, AllowExt );
+#define AL_PROC( name, strname, ret, func, parms ) \
+	func = NULL; \
+	func = reinterpret_cast<decltype(func)>( FindProc( #func, #strname, SUPPORTS##name, AllowExt ) );
 	#include "ALFuncs.h"
 #undef AL_EXT
 #undef AL_PROC
@@ -664,19 +749,25 @@ UBOOL FALSoundSource::Init( FWaveInstance* InWaveInstance )
 		// Enable/disable spatialisation of sounds
 		alSourcei( SourceId, AL_SOURCE_RELATIVE, WaveInstance->bUseSpatialization ? AL_FALSE : AL_TRUE );
 
-		// Setting looping on a real time decompressed source suppresses the buffers processed message
-		alSourcei( SourceId, AL_LOOPING, ( WaveInstance->LoopingMode == LOOP_Forever ) ? AL_TRUE : AL_FALSE );
-
-		// Always queue up the first buffer
-		alSourceQueueBuffers( SourceId, 1, Buffer->BufferIds );	
-		if( WaveInstance->LoopingMode == LOOP_WithNotification )
-		{		
-			// We queue the sound twice for wave instances that use seamless looping so we can have smooth 
-			// loop transitions. The downside is that we might play at most one frame worth of audio from the 
-			// beginning of the wave after the wave stops looping.
-			alSourceQueueBuffers( SourceId, 1, Buffer->BufferIds );
+#if _WINDOWS
+		const UBOOL bRealTime = Buffer->IsRealTime();
+		if (bRealTime)
+		{
+			const UBOOL bLooping = WaveInstance->LoopingMode != LOOP_Never;
+			Buffer->ReadNextBlock(bLooping);
+			Buffer->ReadNextBlock(bLooping);
+		}
+#else
+		const UBOOL bRealTime = FALSE;
+#endif
+		alSourcei(SourceId, AL_LOOPING, !bRealTime && WaveInstance->LoopingMode == LOOP_Forever ? AL_TRUE : AL_FALSE);
+		alSourceQueueBuffers(SourceId, 1, Buffer->BufferIds);
+		if (bRealTime || WaveInstance->LoopingMode == LOOP_WithNotification)
+		{
+			alSourceQueueBuffers(SourceId, 1, &Buffer->BufferIds[bRealTime ? 1 : 0]);
 		}
 
+		bUseEqualizer = WaveInstance->bEQFilterApplied;
 		Update();
 
 		// Initialization was successful.
@@ -712,10 +803,10 @@ void FALSoundSource::Update( void )
 	}
 
 	FLOAT Volume = WaveInstance->Volume * WaveInstance->VolumeMultiplier;
-	if( SetStereoBleed() )
+	if (Buffer->NumChannels == 2)
 	{
-		// Emulate the bleed to rear speakers followed by stereo fold down
-		Volume *= 1.25f;
+		constexpr FLOAT StereoFoldDownGain = 1.25f;
+		Volume *= StereoFoldDownGain;
 	}
 
 	Volume = Clamp<FLOAT>( Volume, 0.0f, 1.0f );
@@ -724,11 +815,16 @@ void FALSoundSource::Update( void )
 	// apply global multiplier (ie to disable sound when not the foreground app)
 	Volume *= GALGlobalVolumeMultiplier;
 
-	// Set whether to apply reverb
-	SetReverbApplied( TRUE );
+	bReverbApplied = WaveInstance->bReverb && (WaveInstance->bUseSpatialization || Buffer->NumChannels == 1);
 
-	// Set the HighFrequencyGain value
+#if _WINDOWS
+	constexpr FLOAT MinimumHighFrequencyGain = 0.01f;
+	HighFrequencyGain = AudioDevice->bTestLowPassFilter
+		? MinimumHighFrequencyGain
+		: Clamp<FLOAT>( WaveInstance->HighFrequencyGain, MinimumHighFrequencyGain, 1.0f );
+#else
 	SetHighFrequencyGain();
+#endif
 
 	FVector Location;
 	FVector	Velocity;
@@ -758,9 +854,9 @@ void FALSoundSource::Update( void )
 	alSourcefv( SourceId, AL_POSITION, ( ALfloat * )&Location );
 	alSourcefv( SourceId, AL_VELOCITY, ( ALfloat * )&Velocity );
 
-	// Platform dependent call to update the sound output with new parameters
-	// @todo openal: Is this no longer needed?
-	/// AudioDevice->UpdateEffect( this );
+#if _WINDOWS
+	UpdateEffects();
+#endif
 }
 
 /**
@@ -773,6 +869,9 @@ void FALSoundSource::Play( void )
 		alSourcePlay( SourceId );
 		Paused = FALSE;
 		Playing = TRUE;
+#if _WINDOWS
+		bDrainStream = FALSE;
+#endif
 	}
 }
 
@@ -788,6 +887,13 @@ void FALSoundSource::Stop( void )
 		alSourcei( SourceId, AL_BUFFER, 0 );
 		Paused = FALSE;
 		Playing = FALSE;
+#if _WINDOWS
+		if (Buffer->IsRealTime())
+		{
+			delete Buffer;
+		}
+		bDrainStream = FALSE;
+#endif
 		Buffer = NULL;
 	}
 
@@ -833,7 +939,16 @@ void FALSoundSource::HandleQueuedBuffer( void )
 	// Unqueue the processed buffers
 	alSourceUnqueueBuffers( SourceId, 1, &DequeuedBuffer );
 
-	// Notify the wave instance that the current (native) buffer has finished playing.
+#if _WINDOWS
+	if (Buffer->IsRealTime())
+	{
+		if (!bDrainStream)
+		{
+			RefillStreamingBuffer();
+		}
+		return;
+	}
+#endif
 	WaveInstance->NotifyFinished();
 
 	// Queue the same packet again for looping
@@ -891,6 +1006,49 @@ UBOOL FALSoundSource::IsFinished( void )
 	return( TRUE );
 }
 
+#if _WINDOWS
+void FALSoundSource::RefillStreamingBuffer()
+{
+	const UBOOL bEndOfStream = Buffer->ReadNextBlock(WaveInstance->LoopingMode != LOOP_Never);
+	alSourceQueueBuffers(SourceId, 1, &Buffer->BufferIds[Buffer->NextBuffer & 1]);
+	if (bEndOfStream)
+	{
+		if (WaveInstance->LoopingMode == LOOP_Never)
+		{
+			bDrainStream = TRUE;
+		}
+		else if (WaveInstance->LoopingMode == LOOP_WithNotification)
+		{
+			WaveInstance->NotifyFinished();
+		}
+	}
+}
+
+class FALVorbisStream
+{
+public:
+	struct FCompressedData
+	{
+		~FCompressedData() { appFree(Bytes); }
+		BYTE* Bytes = NULL;
+	};
+
+	FCompressedData Compressed;
+	FVorbisAudioInfo Decoder;
+};
+
+UBOOL FALSoundBuffer::ReadNextBlock(UBOOL bLooping)
+{
+	constexpr INT DecodeBytesPerChannel = 0x6000;
+	TArray<BYTE> Samples;
+	Samples.Add(DecodeBytesPerChannel * NumChannels);
+	const UBOOL bEndOfStream = RealTimeStream->Decoder.ReadCompressedData(Samples.GetData(), bLooping, Samples.Num());
+	++NextBuffer;
+	alBufferData(BufferIds[NextBuffer & 1], InternalFormat, Samples.GetData(), Samples.Num(), SampleRate);
+	return bEndOfStream;
+}
+#endif
+
 /*------------------------------------------------------------------------------------
 	FALSoundBuffer.
 ------------------------------------------------------------------------------------*/
@@ -900,8 +1058,20 @@ UBOOL FALSoundSource::IsFinished( void )
  * @param AudioDevice	audio device this sound buffer is going to be attached to.
  */
 FALSoundBuffer::FALSoundBuffer( UALAudioDevice* InAudioDevice )
+:	AudioDevice(InAudioDevice),
+#if _WINDOWS
+	NextBuffer(0),
+#endif
+	ResourceID(0),
+#if _WINDOWS
+	RealTimeStream(NULL),
+#endif
+	InternalFormat(0),
+	BufferSize(0),
+	NumChannels(0),
+	SampleRate(0)
 {
-	AudioDevice	= InAudioDevice;
+	BufferIds[0] = BufferIds[1] = 0;
 }
 
 /**
@@ -916,8 +1086,16 @@ FALSoundBuffer::~FALSoundBuffer( void )
 		AudioDevice->WaveBufferMap.Remove( ResourceID );
 	}
 
-	// Delete AL buffers.
-	alDeleteBuffers( 1, BufferIds );
+#if _WINDOWS
+	const INT NumBuffers = IsRealTime() ? 2 : 1;
+	delete RealTimeStream;
+#else
+	const INT NumBuffers = 1;
+#endif
+	if (BufferIds[0])
+	{
+		alDeleteBuffers(NumBuffers, BufferIds);
+	}
 }
 
 /**
@@ -938,6 +1116,54 @@ FALSoundBuffer* FALSoundBuffer::Init( USoundNodeWave* Wave, UALAudioDevice* Audi
 		return( NULL );
 	}
 
+#if _WINDOWS
+	if (Wave->DecompressionType == DTYPE_Setup)
+	{
+		AudioDevice->SelectDecompressionType(*Wave);
+	}
+	if (Wave->DecompressionType == DTYPE_Invalid)
+	{
+		return NULL;
+	}
+	if (Wave->DecompressionType == DTYPE_RealTime)
+	{
+		FALSoundBuffer* StreamingBuffer = new FALSoundBuffer(AudioDevice);
+		StreamingBuffer->RealTimeStream = new FALVorbisStream;
+		FSoundQualityInfo QualityInfo = {};
+		const INT CompressedSize = Wave->CompressedPCData.GetBulkDataSize();
+		if (CompressedSize > 0)
+		{
+			void* CompressedData = NULL;
+			Wave->CompressedPCData.GetCopy(&CompressedData, FALSE);
+			StreamingBuffer->RealTimeStream->Compressed.Bytes = static_cast<BYTE*>(CompressedData);
+		}
+		if (!StreamingBuffer->RealTimeStream->Compressed.Bytes ||
+			!StreamingBuffer->RealTimeStream->Decoder.ReadCompressedInfo(StreamingBuffer->RealTimeStream->Compressed.Bytes, CompressedSize, &QualityInfo))
+		{
+			delete StreamingBuffer;
+			return NULL;
+		}
+		StreamingBuffer->NumChannels = QualityInfo.NumChannels;
+		StreamingBuffer->SampleRate = QualityInfo.SampleRate;
+		StreamingBuffer->InternalFormat = AudioDevice->GetInternalFormat(QualityInfo.NumChannels);
+		if (!StreamingBuffer->InternalFormat)
+		{
+			delete StreamingBuffer;
+			return NULL;
+		}
+		StreamingBuffer->BufferSize = QualityInfo.SampleDataSize;
+		StreamingBuffer->ResourceName = Wave->GetPathName();
+		alGenBuffers(2, StreamingBuffer->BufferIds);
+		if (AudioDevice->alError(TEXT("Register streaming sound")))
+		{
+			delete StreamingBuffer;
+			return NULL;
+		}
+		StreamingBuffer->NextBuffer = 1;
+		return StreamingBuffer;
+	}
+#endif
+
 	FALSoundBuffer* Buffer = NULL;
 
 	// Find the existing buffer if any
@@ -948,6 +1174,24 @@ FALSoundBuffer* FALSoundBuffer::Init( USoundNodeWave* Wave, UALAudioDevice* Audi
 
 	if( Buffer == NULL )
 	{
+#if _WINDOWS
+		if (Wave->DecompressionType == DTYPE_Native)
+		{
+			if (!Wave->VorbisDecompressor && !Wave->RawPCMData)
+			{
+				AudioDevice->PrepareNativeWave(*Wave, FALSE);
+			}
+			UALAudioDevice::FinishNativeWavePreparation(*Wave);
+			if (!Wave->RawPCMData)
+			{
+				return NULL;
+			}
+		}
+		else if (Wave->DecompressionType != DTYPE_Preview || !Wave->RawPCMData)
+		{
+			return NULL;
+		}
+#endif
 		// Create new buffer.
 		Buffer = new FALSoundBuffer( AudioDevice );
 

@@ -39,7 +39,11 @@ public:
 #endif
 	,	SkeletalMesh(InSkeletalMeshComponent->SkeletalMesh)
 	,	LastFrameNumber(0)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	,	bDecalFactoriesEnabled(InSkeletalMeshComponent->bAcceptsDecals)
+#else
 	,	bDecalFactoriesEnabled(InSkeletalMeshComponent->bAcceptsStaticDecals || InSkeletalMeshComponent->bAcceptsDynamicDecals)
+#endif
 	,	bUseLocalVertexFactory(FALSE)
 	,	ProgressiveDrawingFraction(InSkeletalMeshComponent->ProgressiveDrawingFraction)
 	,	CustomSortAlternateIndexMode((ECustomSortAlternateIndexMode)InSkeletalMeshComponent->CustomSortAlternateIndexMode)

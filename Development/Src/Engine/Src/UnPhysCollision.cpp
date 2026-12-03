@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "UnCollision.h"
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#endif
 
 #if WITH_NOVODEX
 #include "UnNovodexSupport.h"
@@ -1059,6 +1062,93 @@ NxActorDesc* FKAggregateGeom::InstanceNovodexGeom(const FVector& uScale3D, FKCac
 
 #endif
 
+
+#if UE3_GENERIC_EDITOR
+namespace
+{
+	struct FEditorStaticMeshTriangles
+	{
+		TArray<UE3PhysicsPoint> Points;
+		const WORD* Indices;
+		UINT TriangleCount;
+		bool FlipNormals;
+
+		bool Read(const UStaticMesh& Mesh, const FVector& Scale)
+		{
+			if(!Mesh.LODModels.Num())
+			{
+				return false;
+			}
+			const FStaticMeshRenderData& LOD = Mesh.LODModels(0);
+			const INT IndexCount = LOD.IndexBuffer.Indices.Num();
+			if(!LOD.NumVertices || !IndexCount || IndexCount % 3)
+			{
+				return false;
+			}
+
+			Points.Empty(LOD.NumVertices);
+			for(UINT Index = 0; Index < LOD.NumVertices; ++Index)
+			{
+				const FVector Position = LOD.PositionVertexBuffer.VertexPosition(Index) * Scale * U2PScale;
+				const UE3PhysicsPoint Point = {Position.X, Position.Y, Position.Z};
+				Points.AddItem(Point);
+			}
+			Indices = LOD.IndexBuffer.Indices.GetTypedData();
+			TriangleCount = IndexCount / 3;
+			// LOD indices use the opposite winding to PhysX unless the signed scale mirrors them.
+			FlipNormals = !(Scale.X * Scale.Y * Scale.Z < 0.f);
+			return true;
+		}
+
+		UE3PointSpan Vertices() const
+		{
+			const UE3PointSpan Result = {Points.GetTypedData(), UINT(Points.Num())};
+			return Result;
+		}
+	};
+}
+
+UE3CollisionGeometry* UStaticMesh::GetEditorRigidGeometry(UE3PhysicsScene* Scene, const FVector& Scale)
+{
+	for(INT Index = 0; Index < EditorCollisionMeshes.Num(); ++Index)
+	{
+		const FEditorCollisionMesh& Cached = EditorCollisionMeshes(Index);
+		if((Cached.Scale - Scale).IsNearlyZero())
+		{
+			return Cached.Geometry;
+		}
+	}
+
+	FEditorStaticMeshTriangles Triangles;
+	if(!Triangles.Read(*this, Scale))
+	{
+		return NULL;
+	}
+	UE3CollisionGeometry* Geometry = UE3CookStaticMeshTriangles(
+		Scene, Triangles.Vertices(), Triangles.Indices, Triangles.TriangleCount, Triangles.FlipNormals);
+	if(Geometry)
+	{
+		const FEditorCollisionMesh Entry = {Scale, Geometry};
+		EditorCollisionMeshes.AddItem(Entry);
+	}
+	return Geometry;
+}
+
+void UStaticMesh::RefreshEditorRigidGeometry()
+{
+	for(INT Index = 0; Index < EditorCollisionMeshes.Num(); ++Index)
+	{
+		const FEditorCollisionMesh& Cached = EditorCollisionMeshes(Index);
+		FEditorStaticMeshTriangles Triangles;
+		if(!Triangles.Read(*this, Cached.Scale) || !UE3RefreshStaticMeshTriangles(
+			Cached.Geometry, Triangles.Vertices(), Triangles.Indices, Triangles.TriangleCount, Triangles.FlipNormals))
+		{
+			appErrorf(TEXT("Could not refresh live per-triangle collision for %s."), *GetFullName());
+			return;
+		}
+	}
+}
+#endif
 
 /**
  *	Take a UStaticMesh and cook the per-tri data into an OutCacheData for a particular scale.
@@ -2609,6 +2699,34 @@ static void AddEdgeIfNotPresent(TArray<INT>& Edges, INT Edge0, INT Edge1)
 	Edges.AddItem(Edge1);
 }
 
+#if UE3_GENERIC_EDITOR
+namespace
+{
+	struct FHullOutput
+	{
+		TArray<FVector>& Vertices;
+		TArray<INT>& Indices;
+	};
+
+	void __cdecl StoreHullData(void* Context, const UE3PhysicsPoint* Points, UINT PointCount,
+		const UINT* Indices, UINT IndexCount)
+	{
+		FHullOutput& Out = *static_cast<FHullOutput*>(Context);
+		Out.Vertices.Empty(PointCount);
+		Out.Indices.Empty(IndexCount);
+		for(UINT Index = 0; Index < PointCount; ++Index)
+		{
+			const UE3PhysicsPoint& Point = Points[Index];
+			Out.Vertices.AddItem(FVector(Point.X, Point.Y, Point.Z) * P2UScale);
+		}
+		for(UINT Index = 0; Index < IndexCount; ++Index)
+		{
+			Out.Indices.AddItem(Indices[Index]);
+		}
+	}
+}
+#endif
+
 /** 
  *	Process the VertexData array to generate other data that is needed. Will modify existing VertexData. 
  *	Returns FALSE if failed - you probably want to remove this convex at that point.
@@ -2622,23 +2740,36 @@ UBOOL FKConvexElem::GenerateHullData()
 	FacePlaneData.Empty();
 	ElemBox.Init();
 
-#if WITH_NOVODEX && WITH_PHYSX_COOKING
-	// First scale verts stored into physics scale
-	// Do this so any tolerances in PhysX are about right (welding verts etc).
+#if UE3_GENERIC_EDITOR || (WITH_NOVODEX && WITH_PHYSX_COOKING)
 	TArray<FVector> PhysScaleConvexVerts;
-	PhysScaleConvexVerts.Add( VertexData.Num() );
-	for(INT j=0; j<VertexData.Num(); j++)
+	PhysScaleConvexVerts.Add(VertexData.Num());
+	for(INT Index = 0; Index < VertexData.Num(); ++Index)
 	{
-		PhysScaleConvexVerts(j) = VertexData(j) * U2PScale;
-	}	
+		PhysScaleConvexVerts(Index) = VertexData(Index) * U2PScale;
+	}
 
-	// Clean up verts, and see if they look like a good hull.
-	const UBOOL bIsValid = EnsureHullIsValid(PhysScaleConvexVerts);
-	if(!bIsValid)
+	if(!EnsureHullIsValid(PhysScaleConvexVerts))
 	{
 		return FALSE;
 	}
 
+	TArray<INT> Indices;
+#if UE3_GENERIC_EDITOR
+	TArray<UE3PhysicsPoint> Points;
+	Points.Add(PhysScaleConvexVerts.Num());
+	for(INT Index = 0; Index < Points.Num(); ++Index)
+	{
+		const FVector& V = PhysScaleConvexVerts(Index);
+		const UE3PhysicsPoint P = {V.X, V.Y, V.Z};
+		Points(Index) = P;
+	}
+	const UE3PointSpan Span = {Points.GetTypedData(), UINT(Points.Num())};
+	FHullOutput Output = {VertexData, Indices};
+	if(!UE3CookHullData(GetEditorPhysics(), Span, StoreHullData, &Output))
+	{
+		return FALSE;
+	}
+#else
 	// Create mesh. Will compute convex hull of supplied verts.
 	NxConvexMeshDesc ConvexMeshDesc;
 	ConvexMeshDesc.numVertices = PhysScaleConvexVerts.Num();
@@ -2648,126 +2779,107 @@ UBOOL FKConvexElem::GenerateHullData()
 
 	TArray<BYTE> TempBuffer;
 	FNxMemoryBuffer Buffer( &TempBuffer );
-	const UBOOL bSuccess = GNovodexCooking->NxCookConvexMesh(ConvexMeshDesc, Buffer);
-	if(bSuccess)
-	{
-		NxConvexMesh* TempMesh = GNovodexSDK->createConvexMesh(Buffer);
-		if(TempMesh)
-		{
-			// Extract vertex info from mesh
-			INT VertCount = TempMesh->getCount(0,NX_ARRAY_VERTICES);    
-
-			const void* VertBase = TempMesh->getBase(0,NX_ARRAY_VERTICES);    
-
-			NxU32 VertStride = TempMesh->getStride(0,NX_ARRAY_VERTICES);
-			check(VertStride == sizeof(FVector));
-
-			// Copy verts out, whilst calculating centroid.
-			VertexData.Empty(VertCount);
-			VertexData.Add(VertCount);
-			for(INT i=0; i<VertCount; i++)
-			{
-				// Copy vertex from the mesh, and scale back to Unreal scale
-				FVector* V = ((FVector*)VertBase) + i;
-				VertexData(i) = (*V) * P2UScale;
-			
-				// Update bounding box
-				ElemBox += VertexData(i);
-			}
-
-			// Get index information
-			const INT TriCount = TempMesh->getCount(0,NX_ARRAY_TRIANGLES);
-			check(TriCount > 0);
-
-			const NxInternalFormat IndexFormat = TempMesh->getFormat(0,NX_ARRAY_TRIANGLES);
-			check(IndexFormat == NX_FORMAT_INT);
-
-			INT* IndexBase = (INT*)(TempMesh->getBase(0,NX_ARRAY_TRIANGLES));
-
-			NxU32 IndexStride = TempMesh->getStride(0,NX_ARRAY_TRIANGLES);
-			check(IndexStride == sizeof(INT) * 3);
-
-			TArray<INT>	EdgeStore; // List of all unique edges in the mesh
-			TArray<FVector> TriNormals; // Normal of each triangle in the mesh (size == TriCount).
-
-			// Copy indices out to make index buffer.
-			for(INT i=0; i<TriCount; i++)
-			{
-				const INT I0 = IndexBase[(i*3)+0];
-				const INT I1 = IndexBase[(i*3)+2];
-				const INT I2 = IndexBase[(i*3)+1];
-
-				FVector& V0 = VertexData(I0);
-				FVector& V1 = VertexData(I1);
-				FVector& V2 = VertexData(I2);
-
-				// Add to triangle store
-				FaceTriData.AddItem(I0);
-				FaceTriData.AddItem(I1);
-				FaceTriData.AddItem(I2);
-
-				// Add edge to store - we cull these later.
-				AddEdgeIfNotPresent(EdgeStore, I0, I1);
-				AddEdgeIfNotPresent(EdgeStore, I1, I2);
-				AddEdgeIfNotPresent(EdgeStore, I2, I0);
-
-				// Add face normal to lists.
-				FVector TriNormal = ((V2-V0)^(V1-V0)).SafeNormal();
-				TriNormals.AddItem(TriNormal);
-				AddDirIfNotPresent( FaceNormalDirections, TriNormal );
-
-				// Add face plane to list.
-				AddPlaneIfNotPresent(FacePlaneData, FPlane(V0, TriNormal));
-			}
-
-			// Now we pick out the edges that are real 'edges' and not within a face.
-			// We look at the normals of the triangles on either side of an edge.
-			const INT NumEdges = EdgeStore.Num()/2;
-			for(INT i=0; i<NumEdges; i++)
-			{
-				const INT TestEdge0 = EdgeStore((i*2)+0);
-				const INT TestEdge1 = EdgeStore((i*2)+1);
-
-				INT Tri0, Tri1;
-				GetTriIndicesUsingEdge(TestEdge0, TestEdge1, FaceTriData, Tri0, Tri1);
-				if(Tri0 == INDEX_NONE || Tri1 == INDEX_NONE)
-				{
-					debugf( TEXT("FKConvexElem::GenerateHullData : Open mesh.") );
-				}
-				else
-				{
-					const FVector Tri0Normal = TriNormals(Tri0);
-					const FVector Tri1Normal = TriNormals(Tri1);
-					const FLOAT FaceDot = Tri0Normal | Tri1Normal;
-
-					// If faces are not parallel so this is not an edge internal to a poly face. Add edge to list.
-					if( FaceDot < (1.f - DIR_COMPARE_THRESH) )
-					{
-						FVector EdgeDir = (VertexData(TestEdge0) - VertexData(TestEdge1)).SafeNormal();
-						AddDirIfNotPresent(EdgeDirections, EdgeDir);
-					}
-				}
-			}
-
-			GNovodexSDK->releaseConvexMesh(*TempMesh);
-
-			// Build a SIMD version of the vertex data
-			PermuteVertexData();
-		}
-		// Could not create the PhysX mesh - we don't want this hull
-		else
-		{
-			return FALSE;
-		}
-	}
-	// PhysX cooking failed - we don't want this hull
-	else
+	if(!GNovodexCooking->NxCookConvexMesh(ConvexMeshDesc, Buffer))
 	{
 		return FALSE;
 	}
-#endif // WITH_NOVODEX && WITH_PHYSX_COOKING
+	NxConvexMesh* TempMesh = GNovodexSDK->createConvexMesh(Buffer);
+	if(!TempMesh)
+	{
+		return FALSE;
+	}
+	const INT VertCount = TempMesh->getCount(0, NX_ARRAY_VERTICES);
+	const FVector* Vertices = static_cast<const FVector*>(TempMesh->getBase(0, NX_ARRAY_VERTICES));
+	check(TempMesh->getStride(0, NX_ARRAY_VERTICES) == sizeof(FVector));
+	VertexData.Empty(VertCount);
+	for(INT Index = 0; Index < VertCount; ++Index)
+	{
+		VertexData.AddItem(Vertices[Index] * P2UScale);
+	}
 
-	// Convex hull is OK
+	const INT TriCount = TempMesh->getCount(0, NX_ARRAY_TRIANGLES);
+	check(TriCount > 0 && TempMesh->getFormat(0, NX_ARRAY_TRIANGLES) == NX_FORMAT_INT);
+	check(TempMesh->getStride(0, NX_ARRAY_TRIANGLES) == sizeof(INT) * 3);
+	const INT* IndexBase = static_cast<const INT*>(TempMesh->getBase(0, NX_ARRAY_TRIANGLES));
+	Indices.Add(TriCount * 3);
+	for(INT Index = 0; Index < Indices.Num(); ++Index)
+	{
+		Indices(Index) = IndexBase[Index];
+	}
+	GNovodexSDK->releaseConvexMesh(*TempMesh);
+#endif
+
+	for(INT Index = 0; Index < VertexData.Num(); ++Index)
+	{
+		ElemBox += VertexData(Index);
+	}
+
+	const INT NumTriangles = Indices.Num() / 3;
+	TArray<INT>	EdgeStore; // List of all unique edges in the mesh
+	TArray<FVector> TriNormals; // Normal of each triangle in the mesh (size == NumTriangles).
+
+	// Copy indices out to make index buffer.
+	for(INT i=0; i<NumTriangles; i++)
+	{
+		const INT I0 = Indices(i*3);
+		const INT I1 = Indices(i*3+2);
+		const INT I2 = Indices(i*3+1);
+
+		FVector& V0 = VertexData(I0);
+		FVector& V1 = VertexData(I1);
+		FVector& V2 = VertexData(I2);
+
+		// Add to triangle store
+		FaceTriData.AddItem(I0);
+		FaceTriData.AddItem(I1);
+		FaceTriData.AddItem(I2);
+
+		// Add edge to store - we cull these later.
+		AddEdgeIfNotPresent(EdgeStore, I0, I1);
+		AddEdgeIfNotPresent(EdgeStore, I1, I2);
+		AddEdgeIfNotPresent(EdgeStore, I2, I0);
+
+		// Add face normal to lists.
+		FVector TriNormal = ((V2-V0)^(V1-V0)).SafeNormal();
+		TriNormals.AddItem(TriNormal);
+		AddDirIfNotPresent( FaceNormalDirections, TriNormal );
+
+		// Add face plane to list.
+		AddPlaneIfNotPresent(FacePlaneData, FPlane(V0, TriNormal));
+	}
+
+	// Now we pick out the edges that are real 'edges' and not within a face.
+	// We look at the normals of the triangles on either side of an edge.
+	const INT NumEdges = EdgeStore.Num()/2;
+	for(INT i=0; i<NumEdges; i++)
+	{
+		const INT TestEdge0 = EdgeStore((i*2)+0);
+		const INT TestEdge1 = EdgeStore((i*2)+1);
+
+		INT Tri0, Tri1;
+		GetTriIndicesUsingEdge(TestEdge0, TestEdge1, FaceTriData, Tri0, Tri1);
+		if(Tri0 == INDEX_NONE || Tri1 == INDEX_NONE)
+		{
+			debugf( TEXT("FKConvexElem::GenerateHullData : Open mesh.") );
+		}
+		else
+		{
+			const FVector Tri0Normal = TriNormals(Tri0);
+			const FVector Tri1Normal = TriNormals(Tri1);
+			const FLOAT FaceDot = Tri0Normal | Tri1Normal;
+
+			// If faces are not parallel so this is not an edge internal to a poly face. Add edge to list.
+			if( FaceDot < (1.f - DIR_COMPARE_THRESH) )
+			{
+				FVector EdgeDir = (VertexData(TestEdge0) - VertexData(TestEdge1)).SafeNormal();
+				AddDirIfNotPresent(EdgeDirections, EdgeDir);
+			}
+		}
+	}
+
+
+	PermuteVertexData();
+#endif
 	return TRUE;
 }
 

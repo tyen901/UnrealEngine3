@@ -30,6 +30,11 @@
 
 #include <rpcsal.h>					// from DXSDK
 #include <gameux.h>					// from DXSDK For IGameExplorer
+#if defined(__MINGW32__) && defined(__CRT_UUID_DECL)
+// The Windows SDK declares these in gameux.h with MSVC UUID attributes.
+__CRT_UUID_DECL(GameExplorer, 0x9a5ea990, 0x3034, 0x4d6f, 0x91, 0x28, 0x01, 0xf3, 0xc6, 0x10, 0x22, 0xbc)
+__CRT_UUID_DECL(IGameExplorer, 0xe7b2fb72, 0xd728, 0x49b3, 0xa5, 0xf2, 0x18, 0xeb, 0xf5, 0xf1, 0x34, 0x9e)
+#endif
 #include <shlobj.h>
 #include <intshcut.h>
 
@@ -69,8 +74,10 @@
 #endif
 
 // Link with the Wintrust.lib file.
+#if defined(_MSC_VER)
 #pragma comment( lib,"Crypt32.lib" )
 #pragma comment( lib, "Iphlpapi.lib" )
+#endif
 
 /** Whether we should be checking for device lost every drawcall. */
 UBOOL GParanoidDeviceLostChecking = TRUE;
@@ -220,37 +227,6 @@ void appRequestExit( UBOOL Force )
 		GIsRequestingExit = 1;
 	}
 }
-
-/**
- * Returns the last system error code in string form.  NOTE: Only one return value is valid at a time!
- *
- * @param OutBuffer the buffer to be filled with the error message
- * @param BufferLength the size of the buffer in character count
- * @param Error the error code to convert to string form
- */
-const TCHAR* appGetSystemErrorMessage(TCHAR* OutBuffer,INT BufferCount,INT Error)
-{
-	check(OutBuffer && BufferCount);
-	*OutBuffer = TEXT('\0');
-	if (Error == 0)
-	{
-		Error = GetLastError();
-	}
-	FormatMessage( FORMAT_MESSAGE_FROM_SYSTEM, NULL, Error, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), OutBuffer, BufferCount, NULL );
-	TCHAR* Found = appStrchr(OutBuffer,TEXT('\r'));
-	if (Found)
-	{
-		*Found = TEXT('\0');
-	}
-	Found = appStrchr(OutBuffer,TEXT('\n'));
-	if (Found)
-	{
-		*Found = TEXT('\0');
-	}
-	return OutBuffer;
-}
-
-
 
 /** Submits a crash report to a central server (release builds only) */
 void appSubmitErrorReport( const TCHAR* InErrorHist, EErrorReportMode::Type InMode )
@@ -535,80 +511,8 @@ FString appClipboardPaste()
 PRAGMA_ENABLE_OPTIMIZATION 
 
 /*-----------------------------------------------------------------------------
-	DLLs.
------------------------------------------------------------------------------*/
-
-void* appGetDllHandle( const TCHAR* Filename )
-{
-	check(Filename);	
-	return LoadLibraryW(Filename);
-}
-
-//
-// Free a DLL.
-//
-void appFreeDllHandle( void* DllHandle )
-{
-	check(DllHandle);
-	FreeLibrary( (HMODULE)DllHandle );
-}
-
-//
-// Lookup the address of a DLL function.
-//
-void* appGetDllExport( void* DllHandle, const TCHAR* ProcName )
-{
-	check(DllHandle);
-	check(ProcName);
-	return (void*)GetProcAddress( (HMODULE)DllHandle, TCHAR_TO_ANSI(ProcName) );
-}
-
-/*-----------------------------------------------------------------------------
 	Formatted printing and messages.
 -----------------------------------------------------------------------------*/
-
-/**
-* Helper function to write formatted output using an argument list
-*
-* @param Dest - destination string buffer
-* @param DestSize - size of destination buffer
-* @param Count - number of characters to write (not including null terminating character)
-* @param Fmt - string to print
-* @param Args - argument list
-* @return number of characters written or -1 if truncated
-*/
-INT appGetVarArgs( TCHAR* Dest, SIZE_T DestSize, INT Count, const TCHAR*& Fmt, va_list ArgPtr )
-{
-#if USE_SECURE_CRT
-	INT Result = _vsntprintf_s(Dest,DestSize,Count/*_TRUNCATE*/,Fmt,ArgPtr);
-#else
-	INT Result = _vsntprintf(Dest,Count,Fmt,ArgPtr);
-#endif
-	va_end( ArgPtr );
-	return Result;
-}
-
-/**
-* Helper function to write formatted output using an argument list
-* ASCII version
-*
-* @param Dest - destination string buffer
-* @param DestSize - size of destination buffer
-* @param Count - number of characters to write (not including null terminating character)
-* @param Fmt - string to print
-* @param Args - argument list
-* @return number of characters written or -1 if truncated
-*/
-INT appGetVarArgsAnsi( ANSICHAR* Dest, SIZE_T DestSize, INT Count, const ANSICHAR*& Fmt, va_list ArgPtr )
-{
-#if USE_SECURE_CRT
-	INT Result = _vsnprintf_s(Dest,DestSize,Count/*_TRUNCATE*/,Fmt,ArgPtr);
-#else
-	INT Result = _vsnprintf(Dest,Count,Fmt,ArgPtr);
-#endif
-	va_end( ArgPtr );
-	return Result;
-}
 
 void appDebugMessagef( const TCHAR* Fmt, ... )
 {
@@ -725,8 +629,8 @@ VARARG_BODY( UBOOL, appMsgExf, const TCHAR*, VARARG_EXTRA(EAppMsgType Type) VARA
 void appGetLastError( void )
 {
 	TCHAR TempStr[MAX_SPRINTF]=TEXT("");
-	TCHAR ErrorBuffer[1024];
-	appSprintf( TempStr, TEXT("GetLastError : %d\n\n%s"), GetLastError(), appGetSystemErrorMessage(ErrorBuffer,1024) );
+	const TCHAR* ErrorMessage = appGetSystemErrorMessage();
+	appSprintf( TempStr, TEXT("GetLastError : %d\n\n%s"), GetLastError(), ErrorMessage );
 	if( GIsUnattended == TRUE )
 	{
 		appErrorf(TempStr);
@@ -761,23 +665,6 @@ VARARG_BODY( void VARARGS, EdLoadErrorf, const TCHAR*, VARARG_EXTRA(INT Type) )
 /*-----------------------------------------------------------------------------
 	Timing.
 -----------------------------------------------------------------------------*/
-
-//
-// Sleep this thread for Seconds, 0.0 means release the current
-// timeslice to let other threads get some attention.
-//
-void appSleep( FLOAT Seconds )
-{
-	Sleep( (DWORD)(Seconds * 1000.0) );
-}
-
-/**
- * Sleeps forever. This function does not return!
- */
-void appSleepInfinite()
-{
-	Sleep(INFINITE);
-}
 
 /*
  *   @return UTC offset from machine local time in minutes
@@ -843,24 +730,6 @@ void appSecondsToLocalTime( time_t Time, INT& Year, INT& Month, INT& DayOfWeek, 
 	Hour		= TimeStruct.tm_hour;
 	Min			= TimeStruct.tm_min;
 	Sec			= TimeStruct.tm_sec;
-}
-
-//
-// Return the system time.
-//
-void appSystemTime( INT& Year, INT& Month, INT& DayOfWeek, INT& Day, INT& Hour, INT& Min, INT& Sec, INT& MSec )
-{
-	SYSTEMTIME st;
-	GetLocalTime( &st );
-
-	Year		= st.wYear;
-	Month		= st.wMonth;
-	DayOfWeek	= st.wDayOfWeek;
-	Day			= st.wDay;
-	Hour		= st.wHour;
-	Min			= st.wMinute;
-	Sec			= st.wSecond;
-	MSec		= st.wMilliseconds;
 }
 
 //
@@ -997,7 +866,8 @@ void *appCreateProc( const TCHAR* URL, const TCHAR* Parms, UBOOL bLaunchDetached
 		ShowWindowFlags = SW_SHOWMINNOACTIVE;
 	}
 	STARTUPINFO StartupInfo = { sizeof(STARTUPINFO), NULL, NULL, NULL,
-		CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+		static_cast<DWORD>(CW_USEDEFAULT), static_cast<DWORD>(CW_USEDEFAULT),
+		static_cast<DWORD>(CW_USEDEFAULT), static_cast<DWORD>(CW_USEDEFAULT),
 		NULL, NULL, NULL, dwFlags, ShowWindowFlags, NULL, NULL,
 		NULL, NULL, NULL };
 	if( !CreateProcess( NULL, CommandLine.GetCharArray().GetTypedData(), &Attr, &Attr, TRUE, CreateFlags,
@@ -1198,32 +1068,6 @@ UBOOL appDirectoryExists( const TCHAR* DirectoryName )
 	return( FileAttrib != INVALID_FILE_ATTRIBUTES );   
 }
 
-// Get startup directory.  NOTE: Only one return value is valid at a time!
-const TCHAR* appBaseDir()
-{
-	static TCHAR Result[512]=TEXT("");
-	if( !Result[0] )
-	{
-		// Get directory this executable was launched from.
-		GetModuleFileName( hInstance, Result, ARRAY_COUNT(Result) );
-		INT StringLength = appStrlen(Result);
-
-		if(StringLength > 0)
-		{
-			--StringLength;
-			for(; StringLength > 0; StringLength-- )
-			{
-				if( Result[StringLength - 1] == PATH_SEPARATOR[0] || Result[StringLength - 1] == '/' )
-				{
-					break;
-				}
-			}
-		}
-		Result[StringLength] = 0;
-	}
-	return Result;
-}
-
 // Get computer name.  NOTE: Only one return value is valid at a time!
 const TCHAR* appComputerName()
 {
@@ -1232,23 +1076,6 @@ const TCHAR* appComputerName()
 	{
 		DWORD Size=ARRAY_COUNT(Result);
 		GetComputerName( Result, &Size );
-	}
-	return Result;
-}
-
-// Get user name.  NOTE: Only one return value is valid at a time!
-const TCHAR* appUserName()
-{
-	static TCHAR Result[256]=TEXT("");
-	if( !Result[0] )
-	{
-		DWORD Size=ARRAY_COUNT(Result);
-		GetUserName( Result, &Size );
-		TCHAR *c, *d;
-		for( c=Result, d=Result; *c!=0; c++ )
-			if( appIsAlnum(*c) )
-				*d++ = *c;
-		*d++ = 0;
 	}
 	return Result;
 }
@@ -1311,22 +1138,6 @@ void appGetEnvironmentVariable(const TCHAR* VariableName, TCHAR* Result, INT Res
 /*-----------------------------------------------------------------------------
 	App init/exit.
 -----------------------------------------------------------------------------*/
-
-/**
- * Does per platform initialization of timing information and returns the current time. This function is
- * called before the execution of main as GStartTime is statically initialized by it. The function also
- * internally sets GSecondsPerCycle, which is safe to do as static initialization order enforces complex
- * initialization after the initial 0 initialization of the value.
- *
- * @return	current time
- */
-DOUBLE appInitTiming(void)
-{
-	LARGE_INTEGER Frequency;
-	verify( QueryPerformanceFrequency(&Frequency) );
-	GSecondsPerCycle = 1.0 / Frequency.QuadPart;
-	return appSeconds();
-}
 
 /**
  * Handles Game Explorer operations (installing/uninstalling for testing, checking parental controls, etc)
@@ -1620,15 +1431,14 @@ void HandleFirewallIntegration( const TCHAR* CmdLine, const TCHAR* AppPath, cons
 // fwd decl
 void InitSHAHashes();
 
+void appInitWin32Unicode();
+
 /**
 * Called during appInit() after cmd line setup
 */
 void appPlatformPreInit()
 {
-	// Check Windows version.
-	OSVERSIONINFOEX OsVersionInfo = { 0 };
-	OsVersionInfo.dwOSVersionInfoSize = sizeof( OSVERSIONINFOEX );
-	GetVersionEx( ( LPOSVERSIONINFO )&OsVersionInfo );
+	appInitWin32Unicode();
 
 	// Get the total screen size of the primary monitor.
 	GPrimaryMonitorWidth = ::GetSystemMetrics( SM_CXSCREEN );

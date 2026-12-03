@@ -187,7 +187,7 @@ void UFluidSurfaceComponent::Serialize(FArchive& Ar)
 void UFluidSurfaceComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 {
 	Super::AddReferencedObjects(ObjectArray);
-	if(LightMap != NULL)
+	if(IsValidRef(LightMap))
 	{
 		LightMap->AddReferencedObjects(ObjectArray);
 	}

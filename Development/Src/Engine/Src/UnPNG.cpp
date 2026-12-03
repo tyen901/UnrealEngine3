@@ -16,54 +16,12 @@
 
 #include "EnginePrivate.h"
 
-#if !CONSOLE && !PLATFORM_MACOSX
+#if _WINDOWS && !CONSOLE
 
-#if PNG_LIBPNG_VER >= 10513
-
-#if _WIN64
-	#pragma comment(lib, "libpng15_64.lib")
-#else
-	#pragma comment(lib, "libpng15.lib")
-#endif
-
-// Functions that are here to help the GFx libraries link until they are updated to be compiled with libPNG-1.5.13
-
-#ifdef png_check_sig
-#undef png_check_sig
-#endif
-
-extern "C" {
-
-/* (Obsolete) function to check signature bytes.  It does not allow one
- * to check a partial signature.  This function might be removed in the
- * future - use png_sig_cmp().  Returns true (nonzero) if the file is PNG.
- */
-int PNGAPI
-png_check_sig(png_bytep sig, int num)
-{
-  return ((int)!png_sig_cmp(sig, (png_size_t)0, (png_size_t)num));
-}
-
-/* (Obsolete) function to expand grayscale images of less than 8-bit depth
- * to 8 bits.
- */
-void PNGAPI
-png_set_gray_1_2_4_to_8(png_structp png_ptr)
-{
-	png_set_expand_gray_1_2_4_to_8(png_ptr);
-}
-
-};
-
-#else
-
-#if _WIN64
-#pragma comment(lib, "libpng_64.lib")
-#else
-#pragma comment(lib, "libpng.lib")
-#endif
-
-#endif
+#pragma pack(push,8)
+#include <png.h>
+#include <zlib.h>
+#pragma pack(pop)
 
 /** Only allow one thread to use libpng at a time (it's not thread safe) */
 FCriticalSection GPNGSection;

@@ -114,7 +114,13 @@
     <ClCompile Include="Src\UnAnsi.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnArcMemory.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnArchive.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnArchiveString.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnAsyncLoading.cpp">
@@ -126,6 +132,9 @@
     <ClCompile Include="Src\UnAsyncWork.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UE3BitCopy.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnBits.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -133,6 +142,9 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnClass.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnCompression.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnCoreNative.cpp">
@@ -148,6 +160,9 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnLinker.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnMalloc.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnMath.cpp">
@@ -202,6 +217,18 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnVcWin32.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnVcWin32Format.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnVcWin32Paths.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnVcWin32Time.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\WindowsNameText.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\ColorList.cpp">
@@ -573,6 +600,9 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\UnVcWin32.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\WindowsNameText.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\Epic\BaseInclude.h">

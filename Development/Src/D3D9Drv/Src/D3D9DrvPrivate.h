@@ -6,8 +6,7 @@
 #ifndef __D3D9DRVPRIVATE_H__
 #define __D3D9DRVPRIVATE_H__
 
-// Definitions.
-#define DEBUG_SHADERS 0
+#include "D3D9Debug.h"
 
 // Dependencies
 #include "Engine.h"

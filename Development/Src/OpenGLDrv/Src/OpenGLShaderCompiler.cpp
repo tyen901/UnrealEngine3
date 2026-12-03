@@ -16,8 +16,7 @@ extern UBOOL D3D9CompileShaderThroughDll(
 	DWORD CompileFlags,
 	const FShaderCompilerEnvironment& Environment,
 	FShaderCompilerOutput& Output,
-	TArray<D3DXMACRO>& Macros,
-	INT AttributeMacroIndex,
+	TArray<D3D_SHADER_MACRO>& Macros,
 	TArray<FD3D9ConstantDesc>& Constants,
 	FString& DisassemblyString,
 	TArray<FString>& FilteredErrors
@@ -31,26 +30,21 @@ extern void D3D9BeginCompileShaderThroughWorker(
 	LPCSTR IncludePath,
 	DWORD CompileFlags,
 	const FShaderCompilerEnvironment& Environment,
-	TArray<D3DXMACRO>& Macros
+	TArray<D3D_SHADER_MACRO>& Macros
 	);
 extern void D3D9FilterShaderCompileWarnings(const FString& CompileWarnings, TArray<FString>& FilteredWarnings);
 
 extern UBOOL BytecodeVSToGLSLText(const DWORD *Bytecode, FString &OutputShader, UBOOL bHasGlobalConsts, UBOOL bHasBonesConsts);
 extern UBOOL BytecodePSToGLSLText(const DWORD *Bytecode, FString &OutputShader, UBOOL bHasGlobalConsts);
 
-/**
- * TranslateCompilerFlag - translates the platform-independent compiler flags into D3DX defines
- * @param CompilerFlag - the platform-independent compiler flag to translate
- * @return DWORD - the value of the appropriate D3DX enum
- */
 static DWORD TranslateCompilerFlag(ECompilerFlags CompilerFlag)
 {
 	switch(CompilerFlag)
 	{
-	case CFLAG_PreferFlowControl: return D3DXSHADER_PREFER_FLOW_CONTROL;
-	case CFLAG_Debug: return D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION;
-	case CFLAG_AvoidFlowControl: return D3DXSHADER_AVOID_FLOW_CONTROL;
-	case CFLAG_SkipValidation: return D3DXSHADER_SKIPVALIDATION;
+	case CFLAG_PreferFlowControl: return D3DCOMPILE_PREFER_FLOW_CONTROL;
+	case CFLAG_Debug: return D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
+	case CFLAG_AvoidFlowControl: return D3DCOMPILE_AVOID_FLOW_CONTROL;
+	case CFLAG_SkipValidation: return D3DCOMPILE_SKIP_VALIDATION;
 	default: return 0;
 	};
 }
@@ -352,14 +346,14 @@ UBOOL OpenGLBeginCompileShader(
 	TArray<FD3D9ConstantDesc> Constants;
 	FString DisassemblyString;
 
-	// Translate the input environment's definitions to D3DXMACROs.
-	TArray<D3DXMACRO> Macros;
+	// Translate the input environment's definitions to D3D_SHADER_MACROs.
+	TArray<D3D_SHADER_MACRO> Macros;
 	for(TMap<FName,FString>::TConstIterator DefinitionIt(Environment.Definitions);DefinitionIt;++DefinitionIt)
 	{
 		FString Name = DefinitionIt.Key().ToString();
 		FString Definition = DefinitionIt.Value();
 
-		D3DXMACRO* Macro = new(Macros) D3DXMACRO;
+		D3D_SHADER_MACRO* Macro = new(Macros) D3D_SHADER_MACRO;
 		Macro->Name = new ANSICHAR[Name.Len() + 1];
 		appStrncpyANSI( (ANSICHAR*)Macro->Name, TCHAR_TO_ANSI(*Name), Name.Len()+1 );
 		Macro->Definition = new ANSICHAR[Definition.Len() + 1];
@@ -367,7 +361,7 @@ UBOOL OpenGLBeginCompileShader(
 	}
 
 	// set the COMPILER type
-	D3DXMACRO* Macro = new(Macros) D3DXMACRO;
+	D3D_SHADER_MACRO* Macro = new(Macros) D3D_SHADER_MACRO;
 #define COMPILER_NAME "COMPILER_HLSL"
 	Macro->Name = appStrcpyANSI(
 		new ANSICHAR[strlen(COMPILER_NAME) + 1], 
@@ -376,7 +370,7 @@ UBOOL OpenGLBeginCompileShader(
 		);
 	Macro->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 
-	DWORD CompileFlags = D3DXSHADER_ENABLE_BACKWARDS_COMPATIBILITY;
+	DWORD CompileFlags = D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
 
 	for(INT FlagIndex = 0;FlagIndex < Environment.CompilerFlags.Num();FlagIndex++)
 	{
@@ -403,7 +397,7 @@ UBOOL OpenGLBeginCompileShader(
 	}
 
 	// Set SM3_PROFILE, which indicates that we are compiling for sm3.  
-	D3DXMACRO* MacroSM3Profile = new(Macros) D3DXMACRO;
+	D3D_SHADER_MACRO* MacroSM3Profile = new(Macros) D3D_SHADER_MACRO;
 	MacroSM3Profile->Name = appStrcpyANSI(
 		new ANSICHAR[strlen("SM3_PROFILE") + 1], 
 		strlen("SM3_PROFILE") + 1,
@@ -412,7 +406,7 @@ UBOOL OpenGLBeginCompileShader(
 	MacroSM3Profile->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 
 	// Set OGL_PROFILE, which indicates that we want all the changes OpenGL requires.
-	D3DXMACRO* MacroOGLProfile = new(Macros) D3DXMACRO;
+	D3D_SHADER_MACRO* MacroOGLProfile = new(Macros) D3D_SHADER_MACRO;
 	MacroOGLProfile->Name = appStrcpyANSI(
 		new ANSICHAR[strlen("OPENGL") + 1], 
 		strlen("OPENGL") + 1,
@@ -421,8 +415,7 @@ UBOOL OpenGLBeginCompileShader(
 	MacroOGLProfile->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 
 	// Add a define that indicates whether the compiler supports attributes such as [unroll]
-	INT AttributeMacroIndex = Macros.Num();
-	D3DXMACRO* MacroCompilerSupportsAttributes = new(Macros) D3DXMACRO;
+	D3D_SHADER_MACRO* MacroCompilerSupportsAttributes = new(Macros) D3D_SHADER_MACRO;
 	MacroCompilerSupportsAttributes->Name = appStrcpyANSI(
 		new ANSICHAR[strlen("COMPILER_SUPPORTS_ATTRIBUTES") + 1], 
 		strlen("COMPILER_SUPPORTS_ATTRIBUTES") + 1,
@@ -431,7 +424,7 @@ UBOOL OpenGLBeginCompileShader(
 	MacroCompilerSupportsAttributes->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 
 	// Terminate the Macros list.
-	D3DXMACRO* TerminatorMacro = new(Macros) D3DXMACRO;
+	D3D_SHADER_MACRO* TerminatorMacro = new(Macros) D3D_SHADER_MACRO;
 	TerminatorMacro->Name = NULL;
 	TerminatorMacro->Definition = NULL;
 
@@ -463,7 +456,6 @@ UBOOL OpenGLBeginCompileShader(
 			Environment,
 			Output,
 			Macros,
-			AttributeMacroIndex,
 			Constants,
 			DisassemblyString,
 			FilteredErrors

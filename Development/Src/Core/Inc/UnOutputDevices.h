@@ -310,7 +310,7 @@ private:
 	EName	ErrorType;
 };
 
-#if !CONSOLE && defined(_MSC_VER)
+#if _WINDOWS && !CONSOLE
 
 class FOutputDeviceWindowsError : public FOutputDeviceError
 {
@@ -343,7 +343,7 @@ private:
 	FOutputDeviceConsole subclasses.
 -----------------------------------------------------------------------------*/
 
-#if !CONSOLE && defined(_MSC_VER)
+#if _WINDOWS && !CONSOLE
 
 /**
  * Windows implementation of an inherited console log window (if we've been run
@@ -463,7 +463,7 @@ public:
 #endif // CONSOLE
 
 
-#if DEDICATED_SERVER && defined(_MSC_VER)
+#if _WINDOWS && DEDICATED_SERVER
 	#define WANTS_WINDOWS_EVENT_LOGGING 1
 #endif
 

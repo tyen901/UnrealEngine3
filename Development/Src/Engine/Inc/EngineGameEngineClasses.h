@@ -604,7 +604,11 @@ public:
     UBOOL IsPreparingMapChange();
     UBOOL IsMapChangeReady();
     void CancelPendingMapChange();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    void CommitMapChange(UBOOL bShouldSkipLevelStartupEvent=FALSE, UBOOL bShouldSkipLevelBeginningEvent=FALSE);
+#else
     void CommitMapChange();
+#endif
     void SeamlessTravel(const FString& URL,UBOOL bAbsolute=FALSE,FGuid MapPackageGuid=FGuid(EC_EventParm));
     UBOOL IsInSeamlessTravel();
     void SetSeamlessTravelMidpointPause(UBOOL bNowPaused);
@@ -620,7 +624,9 @@ public:
     struct FWorldFractureSettings GetWorldFractureSettings() const;
     class AWorldInfo* GetWorldInfo();
     class AEnvironmentVolume* FindEnvironmentVolume(FVector TestLocation);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual UBOOL BeginHostMigration();
+#endif
     virtual void ToggleHostMigration(UBOOL bEnabled);
     void ClearObjectPools();
     DECLARE_FUNCTION(execReleaseCachedConstraintsAndEvaluators)
@@ -769,8 +775,15 @@ public:
     }
     DECLARE_FUNCTION(execCommitMapChange)
     {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+        P_GET_UBOOL_OPTX(bShouldSkipLevelStartupEvent,FALSE);
+        P_GET_UBOOL_OPTX(bShouldSkipLevelBeginningEvent,FALSE);
+        P_FINISH;
+        this->CommitMapChange(bShouldSkipLevelStartupEvent, bShouldSkipLevelBeginningEvent);
+#else
         P_FINISH;
         this->CommitMapChange();
+#endif
     }
     DECLARE_FUNCTION(execSeamlessTravel)
     {
@@ -857,11 +870,13 @@ public:
         P_FINISH;
         *(class AEnvironmentVolume**)Result=this->FindEnvironmentVolume(TestLocation);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execBeginHostMigration)
     {
         P_FINISH;
         *(UBOOL*)Result=this->BeginHostMigration();
     }
+#endif
     DECLARE_FUNCTION(execToggleHostMigration)
     {
         P_GET_UBOOL(bEnabled);
@@ -2034,6 +2049,7 @@ protected:
 		// Intentionally empty.
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Handles frezing/unfreezing of streaming
 	 */
@@ -2042,6 +2058,7 @@ protected:
 		// Intentionally empty.
 	 }
 
+#endif
 	 /**
 	  * Updates all physics constraint actor joint locations.
 	  */
@@ -2186,6 +2203,10 @@ public:
     BITFIELD bTriggerPostLoadMap:1;
     BITFIELD bStartedLoadMapMovie:1;
     BITFIELD bShouldCommitPendingMapChange:1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BITFIELD bShouldSkipLevelStartupEvent:1;
+    BITFIELD bShouldSkipLevelBeginningEvent:1;
+#endif
     BITFIELD bClearAnimSetLinkupCachesOnLoadMap:1;
     BITFIELD bEnableSecondaryDisplay:1;
     BITFIELD bEnableSecondaryViewport:1;
@@ -2268,11 +2289,13 @@ public:
 	 */
 	virtual void ProcessToggleFreezeCommand();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Handles frezing/unfreezing of streaming
 	 */
 	 virtual void ProcessToggleFreezeStreamingCommand();
 
+#endif
 	// UGameEngine interface.
 	virtual UBOOL Browse( FURL URL, FString& Error );
 	virtual UBOOL LoadMap( const FURL& URL, class UPendingLevel* Pending, FString& Error );
@@ -2390,7 +2413,11 @@ public:
 	 * @return	TRUE if successful, FALSE if there were errors (use GetMapChangeFailureDescription
 	 *			for error description)
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL CommitMapChange(UBOOL bShouldSkipLevelStartupEvent, UBOOL bShouldSkipLevelBeginningEvent);
+#else
 	UBOOL CommitMapChange();
+#endif
 
 	/**
 	 * Commit map change if requested and map change is pending. Called every frame.
@@ -2462,7 +2489,9 @@ public:
 
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execClearObjectPools);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execToggleHostMigration);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execBeginHostMigration);
+#endif
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execFindEnvironmentVolume);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetWorldInfo);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetWorldFractureSettings);
@@ -2595,7 +2624,9 @@ FNativeFunctionLookup GEngineAWorldInfoNatives[] =
 { 
 	MAP_NATIVE(AWorldInfo, execClearObjectPools)
 	MAP_NATIVE(AWorldInfo, execToggleHostMigration)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AWorldInfo, execBeginHostMigration)
+#endif
 	MAP_NATIVE(AWorldInfo, execFindEnvironmentVolume)
 	MAP_NATIVE(AWorldInfo, execGetWorldInfo)
 	MAP_NATIVE(AWorldInfo, execGetWorldFractureSettings)

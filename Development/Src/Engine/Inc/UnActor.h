@@ -33,7 +33,11 @@ inline UBOOL AActor::IsBrush()       const {return ((AActor *)this)->IsABrush();
 inline UBOOL AActor::IsStaticBrush() const {return ((AActor *)this)->IsABrush() && bStatic && !((AActor *)this)->IsAVolume() && !((AActor *)this)->IsABrushShape(); }
 inline UBOOL AActor::IsVolumeBrush() const {return ((AActor *)this)->IsAVolume();}
 inline UBOOL AActor::IsBrushShape() const {return ((AActor *)this)->IsABrushShape();}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+inline UBOOL AActor::IsEncroacher()  const {return bCollideActors && (Physics==PHYS_RigidBody || Physics==PHYS_Interpolating);}
+#else
 inline UBOOL AActor::IsEncroacher()  const {return bCollideActors && (Physics==PHYS_RigidBody || Physics==PHYS_Interpolating || bCollideAsEncroacher);}
+#endif
 
 //
 // See if this actor is owned by TestOwner.

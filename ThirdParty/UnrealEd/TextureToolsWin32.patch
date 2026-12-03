@@ -1,0 +1,95 @@
+diff --git a/src/nvimage/ImageIO.cpp b/src/nvimage/ImageIO.cpp
+--- a/src/nvimage/ImageIO.cpp
++++ b/src/nvimage/ImageIO.cpp
+@@ -135,7 +135,7 @@
+ 	StdInputStream stream(fileName);
+ 	
+ 	if (stream.isError()) {
+-		return false;
++		return NULL;
+ 	}
+ 	
+ 	return loadFloat(fileName, stream);
+@@ -233,7 +233,7 @@
+ 		case TGA_TYPE_INDEXED:
+ 			if( tga.colormap_type!=1 || tga.colormap_size!=24 || tga.colormap_length>256 ) {
+ 				nvDebug( "*** ImageIO::loadTGA: Error, only 24bit paletted images are supported.\n" );
+-				return false;
++				return NULL;
+ 			}
+ 			pal = true;
+ 			break;
+@@ -254,7 +254,7 @@
+ 
+ 		default:
+ 			nvDebug( "*** ImageIO::loadTGA: Error, unsupported image type.\n" );
+-			return false;
++			return NULL;
+ 	}
+ 
+ 	const uint pixel_size = (tga.pixel_size/8);
+diff --git a/src/nvcore/DefsVcWin32.h b/src/nvcore/DefsVcWin32.h
+--- a/src/nvcore/DefsVcWin32.h
++++ b/src/nvcore/DefsVcWin32.h
+@@ -18,22 +18,28 @@
+ #define NV_CONST
+ 
+ // Set standard function names.
++#if _MSC_VER < 1900
+ #define snprintf _snprintf
++#define vsscanf _vsscanf
++#endif
+ #if _MSC_VER < 1500
+ #	define vsnprintf _vsnprintf
+ #endif
+-#define vsscanf _vsscanf
+ #define chdir _chdir
+ #define getcwd _getcwd 
+ 
++#ifndef va_copy
+ #define va_copy(a, b)	a = b
++#endif
+ 
+ #if !defined restrict
+ #define restrict
+ #endif
+ 
+ // Ignore gcc attributes.
++#ifndef __clang__
+ #define __attribute__(X)
++#endif
+ 
+ #if !defined __FUNC__
+ #define __FUNC__ __FUNCTION__ 
+diff --git a/src/nvcore/Memory.h b/src/nvcore/Memory.h
+--- a/src/nvcore/Memory.h
++++ b/src/nvcore/Memory.h
+@@ -25,28 +25,6 @@
+ 	
+ } // nv namespace
+ 
+-
+-// Override new/delete
+-
+-inline void * operator new (size_t size) throw()
+-{
+-	return nv::mem::malloc(size); 
+-}
+-
+-inline void operator delete (void *p) throw()
+-{
+-	nv::mem::free(p); 
+-}
+-
+-inline void * operator new [] (size_t size) throw()
+-{
+-	return nv::mem::malloc(size);
+-}
+-
+-inline void operator delete [] (void * p) throw()
+-{
+-	nv::mem::free(p); 
+-}
+ 
+ /*
+ #ifdef _DEBUG

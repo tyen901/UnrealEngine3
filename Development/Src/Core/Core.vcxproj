@@ -82,19 +82,24 @@
     <ClCompile Include="Src\UFactory.cpp" />
     <ClCompile Include="Src\UHelpCommandlet.cpp" />
     <ClCompile Include="Src\UnAnsi.cpp" />
+    <ClCompile Include="Src\UnArcMemory.cpp" />
     <ClCompile Include="Src\UnArchive.cpp" />
+    <ClCompile Include="Src\UnArchiveString.cpp" />
     <ClCompile Include="Src\UnAsyncLoading.cpp" />
     <ClCompile Include="Src\UnAsyncLoadingWindows.cpp" />
     <ClCompile Include="Src\UnAsyncWork.cpp" />
+    <ClCompile Include="Src\UE3BitCopy.cpp" />
     <ClCompile Include="Src\UnBits.cpp" />
     <ClCompile Include="Src\UnBulkData.cpp" />
     <ClCompile Include="Src\UnClass.cpp" />
+    <ClCompile Include="Src\UnCompression.cpp" />
     <ClCompile Include="Src\UnCoreNative.cpp" />
     <ClCompile Include="Src\UnCoreNet.cpp" />
     <ClCompile Include="Src\UnCorSc.cpp" />
     <ClCompile Include="Src\UnGUID.cpp" />
     <ClCompile Include="Src\UnitTest.cpp" />
     <ClCompile Include="Src\UnLinker.cpp" />
+    <ClCompile Include="Src\UnMalloc.cpp" />
     <ClCompile Include="Src\UnMath.cpp" />
     <ClCompile Include="Src\UnMathTest.cpp" />
     <ClCompile Include="Src\UnMem.cpp" />
@@ -112,7 +117,12 @@
     <ClCompile Include="Src\UnStatsNotifyProvidersBase.cpp" />
     <ClCompile Include="Src\UnThreadingBase.cpp" />
     <ClCompile Include="Src\UnThreadingWindows.cpp" />
+    <ClCompile Include="..\..\..\..\..\Runtime\Platform\Windows\WindowsStructuredException.cpp" />
     <ClCompile Include="Src\UnVcWin32.cpp" />
+    <ClCompile Include="Src\UnVcWin32Format.cpp" />
+    <ClCompile Include="Src\UnVcWin32Paths.cpp" />
+    <ClCompile Include="Src\UnVcWin32Time.cpp" />
+    <ClCompile Include="Src\WindowsNameText.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Inc\AES.h" />
@@ -240,6 +250,7 @@
     <ClInclude Include="Inc\UnType.h" />
     <ClInclude Include="Inc\UnTypeTraits.h" />
     <ClInclude Include="Inc\UnVcWin32.h" />
+    <ClInclude Include="Inc\WindowsNameText.h" />
     <ClInclude Include="Inc\Epic\BaseInclude.h" />
     <ClInclude Include="Inc\Licensee\BaseInclude.h" />
     <ClInclude Include="Inc\CoreNames.h" />

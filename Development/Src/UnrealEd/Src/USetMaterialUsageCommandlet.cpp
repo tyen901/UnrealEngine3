@@ -250,7 +250,7 @@ INT USetMaterialUsageCommandlet::Main( const FString& Params )
 						for(INT ElementIndex = 0;ElementIndex < ModelComponent->GetElements().Num();ElementIndex++)
 						{
 							const FModelElement& Element = ModelComponent->GetElements()(ElementIndex);
-							const UBOOL bHasStaticLighting = Element.LightMap != NULL || Element.ShadowMaps.Num();
+							const UBOOL bHasStaticLighting = IsValidRef(Element.LightMap) || Element.ShadowMaps.Num();
 							if(bHasStaticLighting)
 							{
 								SetMaterialUsage(PackageInfoMap,Element.Material,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE);

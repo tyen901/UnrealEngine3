@@ -43,8 +43,7 @@ struct FGCReferenceInfo
 	,	Offset( InOffset )	
 	{
 		check( InType != GCRT_None );
-		// Change to allow lots of actors that all have replication
-		check( (InOffset & ~0xFFFFF) == 0 );
+		check( (InOffset & ~0xFFFFu) == 0 );
 	}
 	/**
 	 * Constructor
@@ -73,9 +72,9 @@ struct FGCReferenceInfo
 			/** Return depth, e.g. 1 for last entry in an array, 2 for last entry in an array of structs of arrays, ... */
 			DWORD ReturnCount	: 8;
 			/** Type of reference */
-			DWORD Type			: 4;
+			DWORD Type			: 8;
 			/** Offset into struct/ object */
-			DWORD Offset		: 20;
+			DWORD Offset		: 16;
 		};
 		/** DWORD value of reference info, used for easy conversion to/ from DWORD for token array */
 		DWORD Value;
@@ -155,6 +154,9 @@ struct FGCReferenceTokenStream
 	 * @param Other	stream to concatenate
 	 */
 	void PrependStream( const FGCReferenceTokenStream& Other );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void AppendStream(const FGCReferenceTokenStream& Other);
+#endif
 
 	/**
 	 * Emit reference info

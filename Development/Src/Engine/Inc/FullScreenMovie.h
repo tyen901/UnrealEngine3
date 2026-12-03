@@ -95,7 +95,11 @@ public:
 	 * @param InStartOfRenderingMovieFrame
 	 * @param InEndOfRenderingMovieFrame
 	 */
+#if UE3_RETAIL_TD
+	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, UBOOL bIsSkippable=FALSE) = 0;
+#else
 	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, INT InStartOfRenderingMovieFrame=-1, INT InEndOfRenderingMovieFrame=-1) =0;
+#endif
 
 	/**
 	* Stops the currently playing movie
@@ -193,7 +197,11 @@ public:
 	 * @param bIsWrapped TRUE if the text should be wrapped at WrapWidth
 	 * @param WrapWidth Number of pixels before text should wrap
 	 */
+#if UE3_RETAIL_TD
+	virtual void GameThreadAddOverlay(UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth, const FLinearColor* TextColor = NULL )
+#else
 	virtual void GameThreadAddOverlay(UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth )
+#endif
 	{}
 
 	/**

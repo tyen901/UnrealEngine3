@@ -7,7 +7,6 @@
 #include "EngineParticleClasses.h"
 #include "StaticBoundShaderState.h"
 #include "ChartCreation.h"
-#include <xnamath.h>
 
 /** Vertex declaration for just one FVector4 position. */
 class FVector4VertexDeclaration : public FRenderResource
@@ -61,7 +60,10 @@ void FD3D11DynamicRHI::DispatchComputeShader(FComputeShaderRHIParamRef ComputeSh
 
 void FD3D11DynamicRHI::SetViewport(UINT MinX,UINT MinY,FLOAT MinZ,UINT MaxX,UINT MaxY,FLOAT MaxZ)
 {
-	D3D11_VIEWPORT Viewport = { MinX, MinY, MaxX - MinX, MaxY - MinY, MinZ, MaxZ };
+	D3D11_VIEWPORT Viewport = {
+		static_cast<FLOAT>(MinX), static_cast<FLOAT>(MinY),
+		static_cast<FLOAT>(MaxX - MinX), static_cast<FLOAT>(MaxY - MinY), MinZ, MaxZ
+	};
 	//avoid setting a 0 extent viewport, which the debug runtime doesn't like
 	if (Viewport.Width > 0 && Viewport.Height > 0)
 	{
@@ -116,7 +118,7 @@ void FD3D11DynamicRHI::SetBoundShaderState( FBoundShaderStateRHIParamRef BoundSh
 	Direct3DDeviceIMContext->DSSetShader(BoundShaderState->DomainShader,NULL,0);
 	Direct3DDeviceIMContext->GSSetShader(BoundShaderState->GeometryShader,NULL,0);
 
-	if(BoundShaderState->HullShader != NULL && BoundShaderState->DomainShader != NULL)
+	if(BoundShaderState->HullShader.GetReference() != NULL && BoundShaderState->DomainShader.GetReference() != NULL)
 	{
 		bUsingTessellation = TRUE;
 	}
@@ -161,7 +163,7 @@ void FD3D11DynamicRHI::SetTextureParameter(FPixelShaderRHIParamRef PixelShaderRH
 	// Trying to set a valid texture with a NULL shader resource view is probably a code mistake
 	checkSlow(!NewTexture || SRV);
 	Direct3DDeviceIMContext->PSSetShaderResources(TextureIndex,1,&SRV);
-	if (NewTexture->RenderTargetView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Pixel].AddUniqueItem(TextureIndex);
 	}
@@ -236,7 +238,7 @@ void FD3D11DynamicRHI::SetSamplerState(FPixelShaderRHIParamRef PixelShaderRHI,UI
 	ID3D11SamplerState* CachedState = GetCachedSamplerState(NewState);
 	Direct3DDeviceIMContext->PSSetSamplers(SamplerIndex,1,&CachedState);
 
-	if (NewTexture->RenderTargetView != NULL || NewTexture->DepthStencilView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL || NewTexture->DepthStencilView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Pixel].AddUniqueItem(TextureIndex);
 	}
@@ -397,7 +399,7 @@ void FD3D11DynamicRHI::SetSamplerState(FGeometryShaderRHIParamRef GeometryShader
 	ID3D11SamplerState* CachedState = GetCachedSamplerState(NewState);
 	Direct3DDeviceIMContext->GSSetSamplers(SamplerIndex, 1, &CachedState);
 
-	if (NewTexture->RenderTargetView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Geometry].AddUniqueItem(TextureIndex);
 	}
@@ -430,7 +432,7 @@ void FD3D11DynamicRHI::SetSamplerState(FComputeShaderRHIParamRef ComputeShaderRH
 	ID3D11SamplerState* CachedState = GetCachedSamplerState(NewState);
 	Direct3DDeviceIMContext->CSSetSamplers(SamplerIndex, 1, &CachedState);
 
-	if (NewTexture->RenderTargetView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Compute].AddUniqueItem(TextureIndex);
 	}
@@ -479,7 +481,7 @@ void FD3D11DynamicRHI::SetSamplerState(FDomainShaderRHIParamRef DomainShaderRHI,
 	ID3D11SamplerState* CachedState = GetCachedSamplerState(NewState);
 	Direct3DDeviceIMContext->DSSetSamplers(SamplerIndex,1,&CachedState);
 
-	if (NewTexture->RenderTargetView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Domain].AddUniqueItem(TextureIndex);
 	}
@@ -512,7 +514,7 @@ void FD3D11DynamicRHI::SetSamplerState(FHullShaderRHIParamRef HullShaderRHI,UINT
 	ID3D11SamplerState* CachedState = GetCachedSamplerState(NewState);
 	Direct3DDeviceIMContext->HSSetSamplers(SamplerIndex,1,&CachedState);
 
-	if (NewTexture->RenderTargetView != NULL)
+	if (NewTexture->RenderTargetView.GetReference() != NULL)
 	{
 		NewTexture->BoundShaderResourceSlots[SF_Hull].AddUniqueItem(TextureIndex);
 	}
@@ -558,56 +560,19 @@ void FD3D11DynamicRHI::SetVertexShaderFloatArray(FVertexShaderRHIParamRef Vertex
 	// Temp storage space for the vector4 padded data. (Note: We might want to make this dynamic, but using
 	// the stack is cheap and convenient.)
 	const UINT GroupSize = 64;
-	XMFLOAT4A pPaddedVectorValues[GroupSize];
+	alignas(16) FLOAT PaddedValues[GroupSize][4] = {};
 
 	// Process a large set of shader constants in groups of a fixed size
 	while( NumValues )
 	{
 		// Number of values to process this time through the loop
 		UINT NumValuesThisGroup = Min( NumValues, GroupSize );
-		UINT NumValuesThisGroupDiv4 = (NumValuesThisGroup+4-1)/4;
-
-		// For performance, we use the XnaMath intrinsics. Furthermore, we prefer to use XMLoadFloat4A,
-		// if we can guarantee pFloatValues is 16-byte aligned
-#if  _WIN64
-		BOOL bAligned = (((QWORD)FloatValues)%16)==0 ? TRUE : FALSE;
-#else
-		BOOL bAligned = (((UINT)FloatValues)%16)==0 ? TRUE : FALSE;
-#endif
-		if( bAligned )
+		for (UINT Index = 0; Index < NumValuesThisGroup; ++Index)
 		{
-			XMFLOAT4A* pSrc  = (XMFLOAT4A*)FloatValues;  // pFloatValues is 16-byte aligned
-			XMFLOAT4A* pDest = pPaddedVectorValues;
-
-			// Load FLOAT values 4 at a time and store them out as padded FLOAT4 values
-			for( UINT i=0; i<NumValuesThisGroupDiv4; i++ )
-			{
-				XMVECTOR V = XMLoadFloat4A( pSrc++ ); // pFloatValues is 16-byte aligned
-				XMVectorGetXPtr( (FLOAT*)pDest++, V ); // Write V.x to first component of pDest
-				XMVectorGetYPtr( (FLOAT*)pDest++, V ); // Write V.y to first component of pDest
-				XMVectorGetZPtr( (FLOAT*)pDest++, V ); // Write V.w to first component of pDest
-				XMVectorGetWPtr( (FLOAT*)pDest++, V ); // Write V.z to first component of pDest
-			}
-		}
-		else
-		{
-			XMFLOAT4* pSrc  = (XMFLOAT4A*)FloatValues;  // pFloatValues is not aligned
-			XMFLOAT4* pDest = pPaddedVectorValues;
-
-			// Load FLOAT values 4 at a time and store them out as padded FLOAT4 values
-			for( UINT i=0; i<NumValuesThisGroupDiv4; i++ )
-			{
-				XMVECTOR V = XMLoadFloat4( pSrc++ ); // pFloatValues is not aligned
-				XMVectorGetXPtr( (FLOAT*)pDest++, V ); // Write V.x to first component of pDest
-				XMVectorGetYPtr( (FLOAT*)pDest++, V ); // Write V.y to first component of pDest
-				XMVectorGetZPtr( (FLOAT*)pDest++, V ); // Write V.w to first component of pDest
-				XMVectorGetWPtr( (FLOAT*)pDest++, V ); // Write V.z to first component of pDest
-			}
+			PaddedValues[Index][0] = FloatValues[Index];
 		}
 
-		// Set the newly padded vertex shader constants to the D3DDevice
-		//GDirect3DDevice->SetVertexShaderConstantF( BaseIndex, (FLOAT*)pPaddedVectorValues, NumValuesThisGroup );
-		VSConstantBuffers(BufferIndex)->UpdateConstant((const BYTE*)pPaddedVectorValues,BaseIndex,NumValuesThisGroup*sizeof(FLOAT)*4);
+		VSConstantBuffers(BufferIndex)->UpdateConstant((const BYTE*)PaddedValues, BaseIndex, NumValuesThisGroup * sizeof(PaddedValues[0]));
 		// In case we need to continue processing more values, advance to the next group of values
 		NumValues	-= NumValuesThisGroup;
 		FloatValues	+= NumValuesThisGroup;
@@ -845,7 +810,7 @@ void FD3D11DynamicRHI::SetRenderTarget( FSurfaceRHIParamRef NewRenderTargetRHI, 
 	}
 
 	// Only set the render target if different than the currently bound RT
-	if (RTV != CurrentRenderTargets[0] || DSV != CurrentDepthStencilTarget || bMRTSet)
+	if (RTV != CurrentRenderTargets[0].GetReference() || DSV != CurrentDepthStencilTarget.GetReference() || bMRTSet)
 	{
 		// Reset all texture references to this render target
 		if (NewRenderTarget)
@@ -953,7 +918,7 @@ void FD3D11DynamicRHI::SetMRTRenderTarget( FSurfaceRHIParamRef NewRenderTargetRH
 	}
 
 	// Only set the render target if different than the currently bound RT
-	if (RTV != CurrentRenderTargets[TargetIndex])
+	if (RTV != CurrentRenderTargets[TargetIndex].GetReference())
 	{
 		// Reset all texture references to the new render target
 		if (NewRenderTarget)

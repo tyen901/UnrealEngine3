@@ -981,7 +981,9 @@ void AScout::BuildCover( UBOOL bFromDefinePaths )
 		SetPathCollision(FALSE);
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	GWorld->DumpCoverStats();
+#endif
 
 	debugf(TEXT("Time: %.2f"),appSeconds()-BeginTime);
 

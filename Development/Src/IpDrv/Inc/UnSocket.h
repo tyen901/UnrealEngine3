@@ -80,7 +80,7 @@
 	#define IP(sin_addr,n) ((BYTE*)&sin_addr.s_addr)[n-1]
 #endif
 
-#if _MSC_VER
+#if defined(_WIN32) || XBOX
 	#define IP(sin_addr,n) sin_addr.S_un.S_un_b.s_b##n
 #endif
 
@@ -563,7 +563,7 @@ public:
 	 * @param BytesSent out param indicating how much was sent
 	 * @param Destination the network byte ordered address to send to
 	 */
-	virtual UBOOL SendTo(const BYTE* Data,INT Count,INT& BytesSent,const FInternetIpAddr& Destination);
+	virtual UBOOL SendTo(const BYTE* Data,INT Count,INT& BytesSent,const FInternetIpAddr& Destination) = 0;
 	/**
 	 * Sends a buffer on a connected socket
 	 *
@@ -571,7 +571,7 @@ public:
 	 * @param Count the size of the data to send
 	 * @param BytesSent out param indicating how much was sent
 	 */
-	virtual UBOOL Send(const BYTE* Data,INT Count,INT& BytesSent);
+	virtual UBOOL Send(const BYTE* Data,INT Count,INT& BytesSent) = 0;
 	/**
 	 * Reads a chunk of data from the socket. Gathers the source address too
 	 *
@@ -580,7 +580,7 @@ public:
 	 * @param BytesRead out param indicating how many bytes were read from the socket
 	 * @param Source out param receiving the address of the sender of the data
 	 */
-	virtual UBOOL RecvFrom(BYTE* Data,INT BufferSize,INT& BytesRead,FInternetIpAddr& Source);
+	virtual UBOOL RecvFrom(BYTE* Data,INT BufferSize,INT& BytesRead,FInternetIpAddr& Source) = 0;
 	/**
 	 * Reads a chunk of data from a connected socket
 	 *
@@ -588,7 +588,7 @@ public:
 	 * @param BufferSize the max size of the buffer
 	 * @param BytesRead out param indicating how many bytes were read from the socket
 	 */
-	virtual UBOOL Recv(BYTE* Data,INT BufferSize,INT& BytesRead);
+	virtual UBOOL Recv(BYTE* Data,INT BufferSize,INT& BytesRead) = 0;
 	/**
 	 * Determines the connection state of the socket
 	 */

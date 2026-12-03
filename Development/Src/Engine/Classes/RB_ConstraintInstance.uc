@@ -14,6 +14,9 @@ cpptext
 
 	UBOOL TermConstraint(FRBPhysScene* Scene, UBOOL bFireBrokenEvent);
 
+#if UE3_GENERIC_EDITOR
+	struct UE3Joint* EditorJoint;
+#endif
 	void CopyInstanceParamsFrom(class URB_ConstraintInstance* fromInstance);
 }
 

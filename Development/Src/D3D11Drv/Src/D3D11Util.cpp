@@ -4,6 +4,7 @@
 =============================================================================*/
 
 #include "D3D11DrvPrivate.h"
+#include <d3d9.h>
 
 FString GetD3D11ErrorString(HRESULT ErrorCode)
 {

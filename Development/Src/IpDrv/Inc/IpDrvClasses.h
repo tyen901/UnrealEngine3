@@ -2830,153 +2830,67 @@ public:
     #include "UOnlineAuthInterfaceImpl.h"
 };
 
-struct OnlineGameInterfaceImpl_eventOnQosStatusChanged_Parms
-{
-    INT NumComplete;
-    INT NumTotal;
-    OnlineGameInterfaceImpl_eventOnQosStatusChanged_Parms(EEventParm)
-    {
-    }
-};
-struct OnlineGameInterfaceImpl_eventOnJoinMigratedOnlineGameComplete_Parms
-{
-    FName SessionName;
-    UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnJoinMigratedOnlineGameComplete_Parms(EEventParm)
-    {
-    }
-};
-struct OnlineGameInterfaceImpl_eventOnMigrateOnlineGameComplete_Parms
-{
-    FName SessionName;
-    UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnMigrateOnlineGameComplete_Parms(EEventParm)
-    {
-    }
-};
-struct OnlineGameInterfaceImpl_eventOnRecalculateSkillRatingComplete_Parms
-{
-    FName SessionName;
-    UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnRecalculateSkillRatingComplete_Parms(EEventParm)
-    {
-    }
-};
-struct OnlineGameInterfaceImpl_eventOnGameInviteAccepted_Parms
-{
-    struct FOnlineGameSearchResult InviteResult;
-    OnlineGameInterfaceImpl_eventOnGameInviteAccepted_Parms(EEventParm)
-    {
-    }
-};
+
 struct OnlineGameInterfaceImpl_eventOnArbitrationRegistrationComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnArbitrationRegistrationComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnEndOnlineGameComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnEndOnlineGameComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnStartOnlineGameComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnStartOnlineGameComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnUnregisterPlayerComplete_Parms
 {
-    FName SessionName;
-    struct FUniqueNetId PlayerID;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnUnregisterPlayerComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnRegisterPlayerComplete_Parms
 {
-    FName SessionName;
-    struct FUniqueNetId PlayerID;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnRegisterPlayerComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnJoinOnlineGameComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnJoinOnlineGameComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnCancelFindOnlineGamesComplete_Parms
 {
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnCancelFindOnlineGamesComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnDestroyOnlineGameComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnDestroyOnlineGameComplete_Parms(EEventParm)
-    {
-    }
-};
-struct OnlineGameInterfaceImpl_eventOnUpdateOnlineGameComplete_Parms
-{
-    FName SessionName;
-    UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnUpdateOnlineGameComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnCreateOnlineGameComplete_Parms
 {
-    FName SessionName;
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnCreateOnlineGameComplete_Parms(EEventParm)
-    {
-    }
 };
 struct OnlineGameInterfaceImpl_eventOnFindOnlineGamesComplete_Parms
 {
     UBOOL bWasSuccessful;
-    OnlineGameInterfaceImpl_eventOnFindOnlineGamesComplete_Parms(EEventParm)
-    {
-    }
+};
+struct OnlineGameInterfaceImpl_eventOnGameInviteAccepted_Parms
+{
+    FOnlineGameSearchResult InviteResult;
 };
 class UOnlineGameInterfaceImpl : public UObject
 {
 public:
-    //## BEGIN PROPS OnlineGameInterfaceImpl
     class UOnlineSubsystemCommonImpl* OwningSubsystem;
     class UOnlineGameSettings* GameSettings;
     class UOnlineGameSearch* GameSearch;
+    BYTE CurrentGameState;
+    BYTE LanBeaconState;
+    BYTE LanNonce[8];
     TArrayNoInit<FScriptDelegate> CreateOnlineGameCompleteDelegates;
-    TArrayNoInit<FScriptDelegate> UpdateOnlineGameCompleteDelegates;
     TArrayNoInit<FScriptDelegate> DestroyOnlineGameCompleteDelegates;
     TArrayNoInit<FScriptDelegate> JoinOnlineGameCompleteDelegates;
-    TArrayNoInit<FScriptDelegate> MigrateOnlineGameCompleteDelegates;
-    TArrayNoInit<FScriptDelegate> JoinMigratedOnlineGameCompleteDelegates;
-    TArrayNoInit<FScriptDelegate> RecalculateSkillRatingCompleteDelegates;
     TArrayNoInit<FScriptDelegate> StartOnlineGameCompleteDelegates;
     TArrayNoInit<FScriptDelegate> EndOnlineGameCompleteDelegates;
     TArrayNoInit<FScriptDelegate> FindOnlineGamesCompleteDelegates;
     TArrayNoInit<FScriptDelegate> CancelFindOnlineGamesCompleteDelegates;
-    BYTE LanBeaconState;
-    BYTE LanNonce[8];
     INT LanAnnouncePort;
     INT LanGameUniqueId;
     INT LanPacketPlatformMask;
@@ -2986,7 +2900,6 @@ public:
     FSessionInfo* SessionInfo;
     FScriptDelegate __OnFindOnlineGamesComplete__Delegate;
     FScriptDelegate __OnCreateOnlineGameComplete__Delegate;
-    FScriptDelegate __OnUpdateOnlineGameComplete__Delegate;
     FScriptDelegate __OnDestroyOnlineGameComplete__Delegate;
     FScriptDelegate __OnCancelFindOnlineGamesComplete__Delegate;
     FScriptDelegate __OnJoinOnlineGameComplete__Delegate;
@@ -2996,36 +2909,28 @@ public:
     FScriptDelegate __OnEndOnlineGameComplete__Delegate;
     FScriptDelegate __OnArbitrationRegistrationComplete__Delegate;
     FScriptDelegate __OnGameInviteAccepted__Delegate;
-    FScriptDelegate __OnRecalculateSkillRatingComplete__Delegate;
-    FScriptDelegate __OnMigrateOnlineGameComplete__Delegate;
-    FScriptDelegate __OnJoinMigratedOnlineGameComplete__Delegate;
-    FScriptDelegate __OnQosStatusChanged__Delegate;
-    //## END PROPS OnlineGameInterfaceImpl
 
-    virtual UBOOL CreateOnlineGame(BYTE HostingPlayerNum,FName SessionName,class UOnlineGameSettings* NewGameSettings);
-    virtual UBOOL DestroyOnlineGame(FName SessionName);
-    virtual UBOOL FindOnlineGames(BYTE SearchingPlayerNum,class UOnlineGameSearch* SearchSettings);
+    virtual UBOOL CreateOnlineGame(BYTE HostingPlayerNum, UOnlineGameSettings* NewGameSettings);
+    virtual UBOOL DestroyOnlineGame();
+    virtual UBOOL FindOnlineGames(BYTE SearchingPlayerNum, UOnlineGameSearch* SearchSettings);
     virtual UBOOL CancelFindOnlineGames();
-    virtual UBOOL FreeSearchResults(class UOnlineGameSearch* Search);
-    virtual UBOOL JoinOnlineGame(BYTE PlayerNum,FName SessionName,const struct FOnlineGameSearchResult& DesiredGame);
-    virtual UBOOL GetResolvedConnectString(FName SessionName,FString& ConnectInfo);
-    virtual UBOOL StartOnlineGame(FName SessionName);
-    virtual UBOOL EndOnlineGame(FName SessionName);
-    virtual UBOOL ReadPlatformSpecificSessionInfo(const struct FOnlineGameSearchResult& DesiredGame,BYTE* PlatformSpecificInfo);
-    virtual UBOOL BindPlatformSpecificSessionToSearch(BYTE SearchingPlayerNum,class UOnlineGameSearch* SearchSettings,BYTE* PlatformSpecificInfo);
+    virtual UBOOL FreeSearchResults(UOnlineGameSearch* Search);
+    virtual UBOOL JoinOnlineGame(BYTE PlayerNum, const FOnlineGameSearchResult& DesiredGame);
+    virtual UBOOL GetResolvedConnectString(FString& ConnectInfo);
+    virtual UBOOL StartOnlineGame();
+    virtual UBOOL EndOnlineGame();
+
     DECLARE_FUNCTION(execCreateOnlineGame)
     {
         P_GET_BYTE(HostingPlayerNum);
-        P_GET_NAME(SessionName);
         P_GET_OBJECT(UOnlineGameSettings,NewGameSettings);
         P_FINISH;
-        *(UBOOL*)Result=this->CreateOnlineGame(HostingPlayerNum,SessionName,NewGameSettings);
+        *(UBOOL*)Result=this->CreateOnlineGame(HostingPlayerNum,NewGameSettings);
     }
     DECLARE_FUNCTION(execDestroyOnlineGame)
     {
-        P_GET_NAME(SessionName);
         P_FINISH;
-        *(UBOOL*)Result=this->DestroyOnlineGame(SessionName);
+        *(UBOOL*)Result=this->DestroyOnlineGame();
     }
     DECLARE_FUNCTION(execFindOnlineGames)
     {
@@ -3048,162 +2953,88 @@ public:
     DECLARE_FUNCTION(execJoinOnlineGame)
     {
         P_GET_BYTE(PlayerNum);
-        P_GET_NAME(SessionName);
-        P_GET_STRUCT_REF(struct FOnlineGameSearchResult,DesiredGame);
+        P_GET_STRUCT_REF(FOnlineGameSearchResult,DesiredGame);
         P_FINISH;
-        *(UBOOL*)Result=this->JoinOnlineGame(PlayerNum,SessionName,DesiredGame);
+        *(UBOOL*)Result=this->JoinOnlineGame(PlayerNum,DesiredGame);
     }
     DECLARE_FUNCTION(execGetResolvedConnectString)
     {
-        P_GET_NAME(SessionName);
         P_GET_STR_REF(ConnectInfo);
         P_FINISH;
-        *(UBOOL*)Result=this->GetResolvedConnectString(SessionName,ConnectInfo);
+        *(UBOOL*)Result=this->GetResolvedConnectString(ConnectInfo);
     }
     DECLARE_FUNCTION(execStartOnlineGame)
     {
-        P_GET_NAME(SessionName);
         P_FINISH;
-        *(UBOOL*)Result=this->StartOnlineGame(SessionName);
+        *(UBOOL*)Result=this->StartOnlineGame();
     }
     DECLARE_FUNCTION(execEndOnlineGame)
     {
-        P_GET_NAME(SessionName);
         P_FINISH;
-        *(UBOOL*)Result=this->EndOnlineGame(SessionName);
+        *(UBOOL*)Result=this->EndOnlineGame();
     }
-    DECLARE_FUNCTION(execReadPlatformSpecificSessionInfo)
+    void delegateOnArbitrationRegistrationComplete(UBOOL bWasSuccessful)
     {
-        P_GET_STRUCT_REF(struct FOnlineGameSearchResult,DesiredGame);
-        P_GET_ARRAY_REF(BYTE,PlatformSpecificInfo);
-        P_FINISH;
-        *(UBOOL*)Result=this->ReadPlatformSpecificSessionInfo(DesiredGame,PlatformSpecificInfo);
-    }
-    DECLARE_FUNCTION(execBindPlatformSpecificSessionToSearch)
-    {
-        P_GET_BYTE(SearchingPlayerNum);
-        P_GET_OBJECT(UOnlineGameSearch,SearchSettings);
-        P_GET_ARRAY(BYTE,PlatformSpecificInfo);
-        P_FINISH;
-        *(UBOOL*)Result=this->BindPlatformSpecificSessionToSearch(SearchingPlayerNum,SearchSettings,PlatformSpecificInfo);
-    }
-    void delegateOnQosStatusChanged(INT NumComplete,INT NumTotal)
-    {
-        OnlineGameInterfaceImpl_eventOnQosStatusChanged_Parms Parms(EC_EventParm);
-        Parms.NumComplete=NumComplete;
-        Parms.NumTotal=NumTotal;
-        ProcessDelegate(IPDRV_OnQosStatusChanged,&__OnQosStatusChanged__Delegate,&Parms);
-    }
-    void delegateOnJoinMigratedOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
-    {
-        OnlineGameInterfaceImpl_eventOnJoinMigratedOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(IPDRV_OnJoinMigratedOnlineGameComplete,&__OnJoinMigratedOnlineGameComplete__Delegate,&Parms);
-    }
-    void delegateOnMigrateOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
-    {
-        OnlineGameInterfaceImpl_eventOnMigrateOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(IPDRV_OnMigrateOnlineGameComplete,&__OnMigrateOnlineGameComplete__Delegate,&Parms);
-    }
-    void delegateOnRecalculateSkillRatingComplete(FName SessionName,UBOOL bWasSuccessful)
-    {
-        OnlineGameInterfaceImpl_eventOnRecalculateSkillRatingComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(IPDRV_OnRecalculateSkillRatingComplete,&__OnRecalculateSkillRatingComplete__Delegate,&Parms);
-    }
-    void delegateOnGameInviteAccepted(const struct FOnlineGameSearchResult& InviteResult)
-    {
-        OnlineGameInterfaceImpl_eventOnGameInviteAccepted_Parms Parms(EC_EventParm);
-        Parms.InviteResult=InviteResult;
-        ProcessDelegate(IPDRV_OnGameInviteAccepted,&__OnGameInviteAccepted__Delegate,&Parms);
-    }
-    void delegateOnArbitrationRegistrationComplete(FName SessionName,UBOOL bWasSuccessful)
-    {
-        OnlineGameInterfaceImpl_eventOnArbitrationRegistrationComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnArbitrationRegistrationComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnArbitrationRegistrationComplete,&__OnArbitrationRegistrationComplete__Delegate,&Parms);
     }
-    void delegateOnEndOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
+    void delegateOnEndOnlineGameComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnEndOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnEndOnlineGameComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnEndOnlineGameComplete,&__OnEndOnlineGameComplete__Delegate,&Parms);
     }
-    void delegateOnStartOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
+    void delegateOnStartOnlineGameComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnStartOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnStartOnlineGameComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnStartOnlineGameComplete,&__OnStartOnlineGameComplete__Delegate,&Parms);
     }
-    void delegateOnUnregisterPlayerComplete(FName SessionName,struct FUniqueNetId PlayerID,UBOOL bWasSuccessful)
+    void delegateOnUnregisterPlayerComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnUnregisterPlayerComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.PlayerID=PlayerID;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnUnregisterPlayerComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnUnregisterPlayerComplete,&__OnUnregisterPlayerComplete__Delegate,&Parms);
     }
-    void delegateOnRegisterPlayerComplete(FName SessionName,struct FUniqueNetId PlayerID,UBOOL bWasSuccessful)
+    void delegateOnRegisterPlayerComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnRegisterPlayerComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.PlayerID=PlayerID;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnRegisterPlayerComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnRegisterPlayerComplete,&__OnRegisterPlayerComplete__Delegate,&Parms);
     }
-    void delegateOnJoinOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
+    void delegateOnJoinOnlineGameComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnJoinOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnJoinOnlineGameComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnJoinOnlineGameComplete,&__OnJoinOnlineGameComplete__Delegate,&Parms);
     }
     void delegateOnCancelFindOnlineGamesComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnCancelFindOnlineGamesComplete_Parms Parms(EC_EventParm);
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnCancelFindOnlineGamesComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnCancelFindOnlineGamesComplete,&__OnCancelFindOnlineGamesComplete__Delegate,&Parms);
     }
-    void delegateOnDestroyOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
+    void delegateOnDestroyOnlineGameComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnDestroyOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnDestroyOnlineGameComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnDestroyOnlineGameComplete,&__OnDestroyOnlineGameComplete__Delegate,&Parms);
     }
-    void delegateOnUpdateOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
+    void delegateOnCreateOnlineGameComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnUpdateOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(IPDRV_OnUpdateOnlineGameComplete,&__OnUpdateOnlineGameComplete__Delegate,&Parms);
-    }
-    void delegateOnCreateOnlineGameComplete(FName SessionName,UBOOL bWasSuccessful)
-    {
-        OnlineGameInterfaceImpl_eventOnCreateOnlineGameComplete_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnCreateOnlineGameComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnCreateOnlineGameComplete,&__OnCreateOnlineGameComplete__Delegate,&Parms);
     }
     void delegateOnFindOnlineGamesComplete(UBOOL bWasSuccessful)
     {
-        OnlineGameInterfaceImpl_eventOnFindOnlineGamesComplete_Parms Parms(EC_EventParm);
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        OnlineGameInterfaceImpl_eventOnFindOnlineGamesComplete_Parms Parms{bWasSuccessful ? FIRST_BITFIELD : FALSE};
         ProcessDelegate(IPDRV_OnFindOnlineGamesComplete,&__OnFindOnlineGamesComplete__Delegate,&Parms);
     }
-    DECLARE_CLASS(UOnlineGameInterfaceImpl,UObject,0|CLASS_Config,IpDrv)
+    void delegateOnGameInviteAccepted(const FOnlineGameSearchResult& InviteResult)
+    {
+        OnlineGameInterfaceImpl_eventOnGameInviteAccepted_Parms Parms{InviteResult};
+        ProcessDelegate(IPDRV_OnGameInviteAccepted,&__OnGameInviteAccepted__Delegate,&Parms);
+    }
+    DECLARE_CLASS(UOnlineGameInterfaceImpl,UObject,CLASS_Config,IpDrv)
     DECLARE_WITHIN(UOnlineSubsystemCommonImpl)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
     #include "UOnlineGameInterfaceImpl.h"
 };
+
 
 #define UCONST_PRIVATE_MATCH 3
 #define UCONST_REC_MATCH 2
@@ -3408,6 +3239,11 @@ public:
 	virtual void Tick(FLOAT DeltaTime);
 };
 
+struct OnlineSubsystemCommonImpl_eventGetPlayerUniqueNetIdFromIndex_Parms
+{
+    INT UserIndex;
+    FUniqueNetId ReturnValue;
+};
 struct OnlineSubsystemCommonImpl_eventGetPlayerNicknameFromIndex_Parms
 {
     INT UserIndex;
@@ -3441,6 +3277,12 @@ public:
         OnlineSubsystemCommonImpl_eventGetPlayerNicknameFromIndex_Parms Parms(EC_EventParm);
         Parms.UserIndex=UserIndex;
         ProcessEvent(FindFunctionChecked(IPDRV_GetPlayerNicknameFromIndex),&Parms);
+        return Parms.ReturnValue;
+    }
+    FUniqueNetId eventGetPlayerUniqueNetIdFromIndex(INT UserIndex)
+    {
+        OnlineSubsystemCommonImpl_eventGetPlayerUniqueNetIdFromIndex_Parms Parms{UserIndex,{}};
+        ProcessEvent(FindFunctionChecked(IPDRV_GetPlayerUniqueNetIdFromIndex),&Parms);
         return Parms.ReturnValue;
     }
     DECLARE_ABSTRACT_CLASS(UOnlineSubsystemCommonImpl,UOnlineSubsystem,0|CLASS_Config,IpDrv)
@@ -4463,8 +4305,6 @@ AUTOGENERATE_FUNCTION(UOnlineAuthInterfaceImpl,-1,execSendServerAuthRetryRequest
 AUTOGENERATE_FUNCTION(UOnlineAuthInterfaceImpl,-1,execSendClientAuthEndSessionRequest);
 AUTOGENERATE_FUNCTION(UOnlineAuthInterfaceImpl,-1,execSendServerAuthResponse);
 AUTOGENERATE_FUNCTION(UOnlineAuthInterfaceImpl,-1,execSendClientAuthResponse);
-AUTOGENERATE_FUNCTION(UOnlineGameInterfaceImpl,-1,execBindPlatformSpecificSessionToSearch);
-AUTOGENERATE_FUNCTION(UOnlineGameInterfaceImpl,-1,execReadPlatformSpecificSessionInfo);
 AUTOGENERATE_FUNCTION(UOnlineGameInterfaceImpl,-1,execEndOnlineGame);
 AUTOGENERATE_FUNCTION(UOnlineGameInterfaceImpl,-1,execStartOnlineGame);
 AUTOGENERATE_FUNCTION(UOnlineGameInterfaceImpl,-1,execGetResolvedConnectString);
@@ -4726,8 +4566,6 @@ FNativeFunctionLookup GIpDrvUOnlineAuthInterfaceImplNatives[] =
 
 FNativeFunctionLookup GIpDrvUOnlineGameInterfaceImplNatives[] = 
 { 
-	MAP_NATIVE(UOnlineGameInterfaceImpl, execBindPlatformSpecificSessionToSearch)
-	MAP_NATIVE(UOnlineGameInterfaceImpl, execReadPlatformSpecificSessionInfo)
 	MAP_NATIVE(UOnlineGameInterfaceImpl, execEndOnlineGame)
 	MAP_NATIVE(UOnlineGameInterfaceImpl, execStartOnlineGame)
 	MAP_NATIVE(UOnlineGameInterfaceImpl, execGetResolvedConnectString)

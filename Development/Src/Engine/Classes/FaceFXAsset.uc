@@ -67,7 +67,7 @@ cpptext
 	 */
 	void GetSequenceNames(UBOOL bExcludeMountedGroups, TArray<FString>& OutNames);
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	/** Returns the internal FaceFX representation of this FaceFX Asset. */
 	class OC3Ent::Face::FxActor* GetFxActor( void );
 #endif

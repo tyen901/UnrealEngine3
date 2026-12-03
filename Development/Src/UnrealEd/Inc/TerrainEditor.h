@@ -1142,7 +1142,6 @@ protected:
 	bool		CreateLayerViewport();
 	bool		PlaceControls();
 	void		FillTerrainCombo();
-	void		SetInfoArraySize(INT Count);
 	void		FillInfoArray();
 	void		FillImportExportData();
 	void		FillMirrorCombo();

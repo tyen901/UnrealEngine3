@@ -164,6 +164,7 @@ void UTexture2DDynamic::UpdateMipFromJPEG(INT MipIdx,const TArray<BYTE>& MipData
 		TArray<BYTE> MipDataUncompressed;
 		MipDataUncompressed.AddZeroed(SizeX*SizeY*4);
 		appMemcpy(MipDataUncompressed.GetData(),UncompressedImage,MipDataUncompressed.Num());
+		appFree(UncompressedImage);
 		UpdateMip(MipIdx,MipDataUncompressed);
 	}
 }

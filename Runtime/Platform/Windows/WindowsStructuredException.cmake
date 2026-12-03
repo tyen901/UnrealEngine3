@@ -1,0 +1,33 @@
+function(ue3_add_structured_exception_source target)
+    set(windows "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
+    set(seh_source "${windows}/WindowsStructuredException.cpp")
+    if(MSVC)
+        target_sources(${target} PRIVATE "${seh_source}")
+    else()
+        # Select the Windows x86 ABI from the configured target, not the build host.
+        if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+            set(seh_zig_arch x86)
+            set(seh_clang_arch i686)
+        elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
+            set(seh_zig_arch x86_64)
+            set(seh_clang_arch x86_64)
+        else()
+            message(FATAL_ERROR "Unsupported Windows SEH target pointer size: ${CMAKE_SIZEOF_VOID_P}")
+        endif()
+
+        get_filename_component(compiler_name "${CMAKE_CXX_COMPILER}" NAME_WE)
+        if(compiler_name STREQUAL "zig")
+            set(seh_command "${CMAKE_CXX_COMPILER}" c++ -target ${seh_zig_arch}-windows-msvc)
+        else()
+            find_program(RETAIL_SEH_CLANG NAMES clang++ REQUIRED)
+            set(seh_command "${RETAIL_SEH_CLANG}" --target=${seh_clang_arch}-pc-windows-msvc)
+        endif()
+        set(seh_object "${CMAKE_CURRENT_BINARY_DIR}/WindowsStructuredException.obj")
+        add_custom_command(OUTPUT "${seh_object}"
+            COMMAND ${seh_command} -std=c++20 -O2 -c "${seh_source}" -o "${seh_object}"
+            DEPENDS "${seh_source}" "${windows}/WindowsStructuredException.h"
+            VERBATIM)
+        set_source_files_properties("${seh_object}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+        target_sources(${target} PRIVATE "${seh_object}")
+    endif()
+endfunction()

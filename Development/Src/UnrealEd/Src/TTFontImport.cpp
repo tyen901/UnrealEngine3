@@ -1175,8 +1175,7 @@ UBOOL UTrueTypeFontFactory::ImportTrueTypeFont(
 
 		if( FontHandle == NULL ) 
 		{
-			TCHAR ErrorBuffer[1024];
-			Warn->Logf( NAME_Error, TEXT("CreateFont failed: %s"), appGetSystemErrorMessage(ErrorBuffer,1024) );
+			Warn->Logf( NAME_Error, TEXT("CreateFont failed: %s"), appGetSystemErrorMessage() );
 			return FALSE;
 		}
 
@@ -1184,16 +1183,14 @@ UBOOL UTrueTypeFontFactory::ImportTrueTypeFont(
 		HDC DeviceDCHandle = GetDC( NULL );
 		if( DeviceDCHandle == NULL )
 		{
-			TCHAR ErrorBuffer[1024];
-			Warn->Logf( NAME_Error, TEXT("GetDC failed: %s"), appGetSystemErrorMessage(ErrorBuffer,1024) );
+			Warn->Logf( NAME_Error, TEXT("GetDC failed: %s"), appGetSystemErrorMessage() );
 			return FALSE;
 		}
 
 		HDC DCHandle = CreateCompatibleDC( DeviceDCHandle );
 		if( !DCHandle )
 		{
-			TCHAR ErrorBuffer[1024];
-			Warn->Logf( NAME_Error, TEXT("CreateDC failed: %s"), appGetSystemErrorMessage(ErrorBuffer,1024) );
+			Warn->Logf( NAME_Error, TEXT("CreateDC failed: %s"), appGetSystemErrorMessage() );
 			return FALSE;
 		}
 
@@ -1246,8 +1243,7 @@ UBOOL UTrueTypeFontFactory::ImportTrueTypeFont(
 
 		if( BitmapHandle == NULL )
 		{
-			TCHAR ErrorBuffer[1024];
-			Warn->Logf( NAME_Error, TEXT("CreateBitmap failed: %s"), appGetSystemErrorMessage(ErrorBuffer,1024) );
+			Warn->Logf( NAME_Error, TEXT("CreateBitmap failed: %s"), appGetSystemErrorMessage() );
 			return FALSE;
 		}
 

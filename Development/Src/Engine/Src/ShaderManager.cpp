@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "DiagnosticTable.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailShaderArchive.h"
+#endif
 
 EShaderPlatform GRHIShaderPlatform = SP_PCD3D_SM3;
 /** Shader platform to cook for, not meaningful unless GIsCooking is TRUE */
@@ -788,6 +791,44 @@ void FShader::AddAlias(const FShader* Other)
 
 UBOOL FShader::Serialize(FArchive& Ar)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	using namespace UE3::RetailShaderArchive;
+	BYTE Platform = 0;
+	BYTE Frequency = 0;
+	if (!Ar.IsLoading())
+	{
+		Platform = Encode(static_cast<EShaderPlatform>(Target.Platform), Platforms);
+		Frequency = Encode(static_cast<EShaderFrequency>(Target.Frequency), Frequencies);
+		if (Platform == MAXBYTE || Frequency == MAXBYTE)
+		{
+			appErrorf(TEXT("Cannot serialize retail shader target %u/%u"), Target.Platform, Target.Frequency);
+			return TRUE;
+		}
+	}
+
+	Ar << Platform << Frequency;
+	if (Ar.IsLoading())
+	{
+		const EShaderPlatform DecodedPlatform = Decode(Platform, Platforms, SP_NumPlatforms);
+		const EShaderFrequency DecodedFrequency = Decode(Frequency, Frequencies, SF_NumFrequencies);
+		if (DecodedPlatform == SP_NumPlatforms || DecodedFrequency == SF_NumFrequencies)
+		{
+			appErrorf(TEXT("Invalid retail shader target %u/%u"), UINT(Platform), UINT(Frequency));
+			return TRUE;
+		}
+		Target.Platform = DecodedPlatform;
+		Target.Frequency = DecodedFrequency;
+		Hash = FSHAHash{};
+	}
+
+	Ar << Key.Code << Key.ParameterMapCRC << Id << Type;
+	if (Ar.IsLoading() && Type)
+	{
+		Type->RegisterShader(this);
+	}
+	Ar << NumInstructions;
+	return FALSE;
+#else
 	BYTE TargetPlatform = Target.Platform;
 	BYTE TargetFrequency = Target.Frequency;
 	Ar << TargetPlatform << TargetFrequency;
@@ -859,6 +900,7 @@ UBOOL FShader::Serialize(FArchive& Ar)
 		INC_DWORD_STAT_BY_FAST(STAT_ShaderCompression_UncompressedShaderMemory, Key.Code.Num());
 	}
 	return FALSE;
+#endif
 }
 
 void FShader::InitRHI()

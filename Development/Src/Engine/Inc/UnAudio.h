@@ -125,8 +125,7 @@ public:
 		Playing( FALSE ),
 		Paused( FALSE ),
 		bReverbApplied( FALSE ),
-		StereoBleed( 0.0f ),
-		LFEBleed( 0.5f ),
+		bUseEqualizer( FALSE ),
 		HighFrequencyGain( 1.0f ),
 		LastUpdate( 0 )
 	{
@@ -207,26 +206,13 @@ public:
 	}
 
 	/**
-	 * Set the bReverbApplied variable
-	 */
-	UBOOL SetReverbApplied( UBOOL bHardwareAvailable );
-
-	/**
-	 * Set the StereoBleed variable
-	 */
-	FLOAT SetStereoBleed( void );
-
-	/**
-	 * Set the LFEBleed variable
-	 */
-	FLOAT SetLFEBleed( void );
-
-	/**
 	 * Set the HighFrequencyGain value
 	 */
 	void SetHighFrequencyGain( void );
 
 protected:
+	void UpdateEffects();
+
 	// Variables.	
 	UAudioDevice*		AudioDevice;
 	FWaveInstance*		WaveInstance;
@@ -237,10 +223,7 @@ protected:
 	UBOOL				Paused;
 	/** Cached sound mode value used to detect when to switch outputs. */
 	UBOOL				bReverbApplied;
-	/** The amount of stereo sounds to bleed to the rear speakers */
-	FLOAT				StereoBleed;
-	/** The amount of a sound to bleed to the LFE speaker */
-	FLOAT				LFEBleed;
+	UBOOL				bUseEqualizer;
 	/** Low pass filter setting */
 	FLOAT				HighFrequencyGain;
 
@@ -326,46 +309,7 @@ public:
 	FTextToSpeech.
 -----------------------------------------------------------------------------*/
 
-#define TTS_CHUNK_SIZE	71
-
-class FTextToSpeech
-{
-public:
-	FTextToSpeech( void )
-	{
-		bInit = FALSE;
-	}
-
-	~FTextToSpeech( void );
-
-	/** Static callback from TTS engine to feed PCM data to sound system */
-	static SWORD* StaticCallback( SWORD* AudioData, long Flags );
-
-	/** Table used to convert UE3 language extension to TTS language index */
-	static const TCHAR* LanguageConvert[];
-
-	/** Function to convert UE3 language extension to TTS language index */
-	INT GetLanguageIndex( FString& Language );
-
-	/** Initialise the TTS and set the language to the current one */
-	void Init( void );
-
-	/** Write a chunk of data to a buffer */
-	void WriteChunk( SWORD* AudioData );
-
-	/** Convert a line of text into PCM data */
-	void CreatePCMData( USoundNodeWave* Wave );
-
-private:
-	/** Current speaker index (FnxDECtalkVoiceId) */
-	BYTE			CurrentSpeaker;
-
-	UBOOL			bInit;
-
-	SWORD			TTSBuffer[TTS_CHUNK_SIZE];
-	TArray<SWORD>	PCMData;
-
-};
+#include "FliteSpeech.h"
 #endif // WITH TTS
 
 /*-----------------------------------------------------------------------------

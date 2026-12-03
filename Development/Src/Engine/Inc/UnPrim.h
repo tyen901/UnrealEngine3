@@ -104,6 +104,7 @@ struct FCheckResult : public FIteratorActorList
 		{
 			return 1;
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// consider hits that started penetrating as infinitesimally smaller
 		else if (A->bStartPenetrating && !B->bStartPenetrating)
 		{
@@ -113,10 +114,8 @@ struct FCheckResult : public FIteratorActorList
 		{
 			return 1;
 		}
-		else
-		{
-			return 0;
-		}
+#endif
+		return 0;
 	}
 };
 

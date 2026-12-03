@@ -6,17 +6,9 @@
 #include "UnrealEd.h"
 #include "EnginePhysicsClasses.h"
 
-#if WIN32 && WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#if WIN32 && (UE3_GENERIC_EDITOR || (WITH_NOVODEX && !NX_DISABLE_SOFTBODY))
 
-#pragma pack(push,8)
-#include "NxTetra.h"
-#pragma pack(pop)
-
-#ifdef _DEBUG
-	#pragma comment(lib, "NxTetraDebug.lib")
-#else
-	#pragma comment(lib, "NxTetra.lib")
-#endif
+#include "../../Engine/PhysX4/UE3PhysX4.h"
 
 UBOOL ComputeSoftBodySectionVertices(FStaticLODModel* InLODModel, TArray<INT>& InSurfaceToGraphicsVertMap, TArray<FVector>& OutSoftBodySectionVerts, FLOAT InScale);
 
@@ -30,20 +22,43 @@ FLOAT SignedTetraVolume(const FVector& V0, const FVector& V1, const FVector& V2,
 	return (D1 ^ D2) | D3;
 }
 
-UBOOL ComputeSoftBodyTetras(TArray<FVector>&			OutTetraVerts,
-							TArray<INT>&				OutTetraIndices, 
-							const TArray<FVector>	InSurfaceVerts, 
-							const TArray<INT>		InSurfaceIndices,
-							FLOAT					DetailLevel, 
-							INT						SubdivisionLevel, 
-							UBOOL					bGenIsoSurface)
+namespace
 {
-	NxTetraInterface *TetraInterface = getTetraInterface();
-	if(!TetraInterface)
+	struct FTetraOutput
 	{
-		return FALSE;
-	}
+		TArray<FVector>& Vertices;
+		TArray<INT>& Indices;
+	};
 
+	void __cdecl StoreSoftBodyTetras(void* Context, const UE3PhysicsPoint* Points, UINT PointCount,
+		const UINT* Indices, UINT IndexCount)
+	{
+		FTetraOutput& Out = *static_cast<FTetraOutput*>(Context);
+		Out.Vertices.Empty(PointCount);
+		Out.Indices.Empty(IndexCount);
+		for(UINT I = 0; I < PointCount; ++I)
+		{
+			Out.Vertices.AddItem(FVector(Points[I].X, Points[I].Y, Points[I].Z) * P2UScale);
+		}
+		for(UINT I = 0; I < IndexCount; I += 4)
+		{
+			const UINT* Tet = Indices + I;
+			if(SignedTetraVolume(Out.Vertices(Tet[0]), Out.Vertices(Tet[1]),
+				Out.Vertices(Tet[2]), Out.Vertices(Tet[3])) > 0.0f)
+			{
+				for(INT Corner = 0; Corner < 4; ++Corner)
+				{
+					Out.Indices.AddItem(Tet[Corner]);
+				}
+			}
+		}
+	}
+}
+
+static UBOOL ComputeSoftBodyTetras(TArray<FVector>& OutTetraVerts, TArray<INT>& OutTetraIndices,
+	const TArray<FVector>& SurfaceVerts, const TArray<INT>& SurfaceIndices,
+	FLOAT DetailLevel, INT SubdivisionLevel, UBOOL bGenIsoSurface)
+{
 	if(DetailLevel < 0.0f || DetailLevel > 1.0f)
 	{
 		debugf(TEXT("Error: SoftBodyDetailLevel must be within range [0.0, 1.0]."));
@@ -58,127 +73,26 @@ UBOOL ComputeSoftBodyTetras(TArray<FVector>&			OutTetraVerts,
 	OutTetraIndices.Empty();
 	OutTetraVerts.Empty();
 
-	TArray<FLOAT> SurfaceVerts;
-	SurfaceVerts.Add(InSurfaceVerts.Num() * 3);
-
-	for(INT i=0; i<InSurfaceVerts.Num(); i++)
+	TArray<UE3PhysicsPoint> Points;
+	Points.Add(SurfaceVerts.Num());
+	for(INT I = 0; I < SurfaceVerts.Num(); ++I)
 	{
-		FVector Vec = InSurfaceVerts(i) * U2PScale;
-		
-		SurfaceVerts(i*3 + 0) = Vec.X;
-		SurfaceVerts(i*3 + 1) = Vec.Y;
-		SurfaceVerts(i*3 + 2) = Vec.Z;
+		const FVector V = SurfaceVerts(I) * U2PScale;
+		Points(I).X = V.X;
+		Points(I).Y = V.Y;
+		Points(I).Z = V.Z;
 	}
-
-	TArray<UINT> SurfaceIndices;
-	SurfaceIndices.Add(InSurfaceIndices.Num());
-
-	for(INT i=0; i<InSurfaceIndices.Num(); i++)
+	const INT Simplification = DetailLevel < 1.0f ? Max(appTrunc(DetailLevel * SubdivisionLevel), 1) : 0;
+	InitGameRBPhys();
+	FTetraOutput Output = {OutTetraVerts, OutTetraIndices};
+	const UE3TetraResult Result = UE3Tetrahedralize(Points.GetTypedData(), Points.Num(),
+		reinterpret_cast<const UINT*>(SurfaceIndices.GetTypedData()), SurfaceIndices.Num(), SubdivisionLevel,
+		Simplification, bGenIsoSurface, StoreSoftBodyTetras, &Output);
+	if(Result == UE3_TETRA_EMPTY_SURFACE)
 	{
-		SurfaceIndices(i) = (UINT)InSurfaceIndices(i);
+		appMsgf(AMT_OK, *LocalizeUnrealEd("Error_SoftBodyMeshSimplifiedTooMuch"));
 	}
-
-	TetraInterface->setSubdivisionLevel(SubdivisionLevel);
-
-	NxTetraMesh TriMesh;
-	TetraInterface->createTetraMesh(TriMesh, 
-									SurfaceVerts.Num() / 3, 
-									SurfaceVerts.GetTypedData(), 
-									SurfaceIndices.Num() / 3, 
-									SurfaceIndices.GetTypedData(), 
-									false);
-	
-	NxTetraMesh Surface;
-
-	if(bGenIsoSurface)
-	{
-		UBOOL bIsoSingle = FALSE;	// Set to true for a single surface - need to expose
-		TetraInterface->createIsoSurface(TriMesh, Surface, bIsoSingle == TRUE );
-		TetraInterface->releaseTetraMesh( TriMesh );
-		TriMesh = Surface;
-	}
-
-	if( DetailLevel < 1.0f )
-	{
-		INT SimpleSubdivision = Max( (INT)(DetailLevel*SubdivisionLevel), 1 );
-		TetraInterface->setSubdivisionLevel(SimpleSubdivision);
-
-		INT LastTriangleCount = 0;
-		INT NextTriangleCount = 0;
-
-		do
-		{
-			LastTriangleCount = TriMesh.mTcount;
-
-			// Check for the degenerate case that the tetraheadral mesh was actually reduced to zero triangles
-			if(0 == LastTriangleCount)
-			{
-				// At this point, the tetrahedral mesh was reduced to zero triangles, which means 
-				// it can't be reduced anymore. So, we have to force ourselves out of the loop.
-				NextTriangleCount = 0;
-			}
-			else
-			{
-				// We can continue simplifying the mesh
-				NextTriangleCount = TetraInterface->simplifySurface(0.5f, TriMesh, TriMesh);
-			}
-		} while( NextTriangleCount < LastTriangleCount );
-
-		TetraInterface->setSubdivisionLevel(SubdivisionLevel);
-	}
-
-	// In the event that a mesh was reduced to zero triangles, we can't continue because there is no mesh!
-	if(0 == TriMesh.mTcount)
-	{
-		TetraInterface->releaseTetraMesh( TriMesh );
-		appMsgf( AMT_OK, *LocalizeUnrealEd("Error_SoftBodyMeshSimplifiedTooMuch") );
-		return FALSE;
-	}
-
-	NxTetraMesh TetraMesh;
-	TetraInterface->createTetraMesh(TriMesh, TetraMesh);
-	
-	TetraInterface->releaseTetraMesh( TriMesh );
-
-	check(TetraMesh.mIsTetra);
-
-	OutTetraVerts.Add(TetraMesh.mVcount);
-	for(INT i=0; i<OutTetraVerts.Num(); i++)
-	{
-		FVector Vec;
-		Vec.X = TetraMesh.mVertices[i*3 + 0];
-		Vec.Y = TetraMesh.mVertices[i*3 + 1];
-		Vec.Z = TetraMesh.mVertices[i*3 + 2];
-
-		OutTetraVerts(i) = Vec * P2UScale;
-	}
-
-	for(UINT i=0; i<TetraMesh.mTcount; i++)
-	{
-		UINT Idx0 = TetraMesh.mIndices[i*4+0];
-		UINT Idx1 = TetraMesh.mIndices[i*4+1];
-		UINT Idx2 = TetraMesh.mIndices[i*4+2];
-		UINT Idx3 = TetraMesh.mIndices[i*4+3];
-		const FVector& V0 = OutTetraVerts(Idx0);
-		const FVector& V1 = OutTetraVerts(Idx1);
-		const FVector& V2 = OutTetraVerts(Idx2);
-		const FVector& V3 = OutTetraVerts(Idx3);
-
-		// On bad input meshes, tetrahedra with an illegal winding order might be generated.
-		// These tetras are removed here to avoid a crash when being used for simulation.
-		// TODO: we could also remove degenerate tetras from the output as well.
-		if(SignedTetraVolume(V0, V1, V2, V3) > 0.0f)
-		{
-			OutTetraIndices.AddItem(Idx0);
-			OutTetraIndices.AddItem(Idx1);
-			OutTetraIndices.AddItem(Idx2);
-			OutTetraIndices.AddItem(Idx3);
-		}
-	}
-
-	TetraInterface->releaseTetraMesh( TetraMesh );
-
-	return TRUE;
+	return Result == UE3_TETRA_CREATED && OutTetraIndices.Num() != 0;
 }
 
 static inline FVector ComputeBarycentric(const FVector& Pt, 
@@ -534,4 +448,4 @@ UBOOL ComputeSoftBodySectionVertices(FStaticLODModel* InLODModel, TArray<INT>& I
 	return TRUE;
 }
 
-#endif //WIN32 && WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#endif

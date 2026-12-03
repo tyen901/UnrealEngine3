@@ -108,13 +108,21 @@ struct FViewTargetTransitionParams
     FLOAT BlendTime;
     BYTE BlendFunction;
     FLOAT BlendExp;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bLockOutgoing:1;
     SCRIPT_ALIGN;
+#endif
 
 		FViewTargetTransitionParams()
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		: FViewTargetTransitionParams(EC_EventParm)
+#endif
 		{}
 		FViewTargetTransitionParams(EEventParm)
-		: BlendTime(0.f), BlendFunction(VTBlend_Cubic), BlendExp(2.f), bLockOutgoing(FALSE)
+		: BlendTime(0.f), BlendFunction(VTBlend_Cubic), BlendExp(2.f)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		, bLockOutgoing(FALSE)
+#endif
 		{}
 	
 };
@@ -126,6 +134,9 @@ struct Camera_eventUpdateCamera_Parms
     {
     }
 };
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#pragma pack(push,4)
+#endif
 class ACamera : public AActor
 {
 public:
@@ -136,30 +147,44 @@ public:
     BITFIELD bLockedFOV:1;
     BITFIELD bConstrainAspectRatio:1;
     BITFIELD bEnableFading:1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BITFIELD bCamOverridePostProcess:1;
+#else
     BITFIELD bFadeAudio:1;
     BITFIELD bForceDisableTemporalAA:1;
+#endif
     BITFIELD bEnableColorScaling:1;
     BITFIELD bEnableColorScaleInterp:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bUseClientSideCameraUpdates:1;
     BITFIELD bDebugClientSideCamera:1;
     BITFIELD bShouldSendClientSideCameraUpdate:1;
+#endif
     FLOAT LockedFOV;
     FLOAT ConstrainedAspectRatio;
     FLOAT DefaultAspectRatio;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT OffAxisYawAngle;
     FLOAT OffAxisPitchAngle;
+#endif
     FColor FadeColor;
     FLOAT FadeAmount;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT CamOverridePostProcessAlpha;
+#endif
     struct FPostProcessSettings CamPostProcessSettings;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     struct FRenderingPerformanceOverrides RenderingOverrides;
+#endif
     FVector ColorScale;
     FVector DesiredColorScale;
     FVector OriginalColorScale;
     FLOAT ColorScaleInterpDuration;
     FLOAT ColorScaleInterpStartTime;
     struct FTCameraCache CameraCache;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     struct FTCameraCache LastFrameCameraCache;
+#endif
     struct FTViewTarget ViewTarget;
     struct FTViewTarget PendingViewTarget;
     FLOAT BlendTimeToGo;
@@ -167,6 +192,7 @@ public:
     TArrayNoInit<class UCameraModifier*> ModifierList;
     FLOAT FreeCamDistance;
     FVector FreeCamOffset;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FVector2D FadeAlpha;
     FLOAT FadeTime;
     FLOAT FadeTimeRemaining;
@@ -177,12 +203,16 @@ public:
     TArrayNoInit<class UCameraAnimInst*> ActiveAnims;
     TArrayNoInit<class UCameraAnimInst*> FreeAnims;
     class ADynamicCameraActor* AnimCameraActor;
+#endif
     //## END PROPS Camera
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void ApplyCameraModifiers(FLOAT DeltaTime,FTPOV& OutPOV);
     virtual void ApplyAudioFade();
+#endif
     virtual void CheckViewTarget(struct FTViewTarget& VT);
     void SetViewTarget(class AActor* NewViewTarget,struct FViewTargetTransitionParams TransitionParams=FViewTargetTransitionParams(EC_EventParm));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual class UCameraAnimInst* PlayCameraAnim(class UCameraAnim* Anim,FLOAT Rate=1.000000,FLOAT Scale=1.000000,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLoop=FALSE,UBOOL bRandomStartTime=FALSE,FLOAT Duration=0,UBOOL bSingleInstance=FALSE);
     virtual void StopAllCameraAnims(UBOOL bImmediate=FALSE);
     virtual void StopAllCameraAnimsByType(class UCameraAnim* Anim,UBOOL bImmediate=FALSE);
@@ -199,6 +229,7 @@ public:
         P_FINISH;
         this->ApplyAudioFade();
     }
+#endif
     DECLARE_FUNCTION(execCheckViewTarget)
     {
         P_GET_STRUCT_REF(struct FTViewTarget,VT);
@@ -212,6 +243,7 @@ public:
         P_FINISH;
         this->SetViewTarget(NewViewTarget,TransitionParams);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execPlayCameraAnim)
     {
         P_GET_OBJECT(UCameraAnim,Anim);
@@ -246,12 +278,16 @@ public:
         P_FINISH;
         this->StopCameraAnim(AnimInst,bImmediate);
     }
+#endif
     void eventUpdateCamera(FLOAT DeltaTime)
     {
         Camera_eventUpdateCamera_Parms Parms(EC_EventParm);
         Parms.DeltaTime=DeltaTime;
         ProcessEvent(FindFunctionChecked(ENGINE_UpdateCamera),&Parms);
     }
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    DECLARE_CLASS(ACamera,AActor,0,Engine)
+#else
     DECLARE_CLASS(ACamera,AActor,0|CLASS_Transient,Engine)
 protected:
 	void InitTempCameraActor(class ACameraActor* CamActor, class UCameraAnim* AnimToInitFor) const;
@@ -262,6 +298,7 @@ protected:
 	UCameraAnimInst* FindExistingCameraAnimInst(UCameraAnim const* Anim);
 
 public:
+#endif
 	virtual void ModifyPostProcessSettings(FPostProcessSettings& PPSettings) const;
 
 	void	AssignViewTarget(AActor* NewTarget, FTViewTarget& VT, struct FViewTargetTransitionParams TransitionParams=FViewTargetTransitionParams(EC_EventParm));
@@ -274,10 +311,16 @@ class ACameraActor : public AActor
 public:
     //## BEGIN PROPS CameraActor
     BITFIELD bConstrainAspectRatio:1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BITFIELD bCamOverridePostProcess:1;
+#else
     BITFIELD bCamOverridePostProcess_DEPRECATED:1;
+#endif
     FLOAT AspectRatio;
     FLOAT FOVAngle;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT CamOverridePostProcessAlpha;
+#endif
     struct FPostProcessSettings CamOverridePostProcess;
     class UDrawFrustumComponent* DrawFrustum;
     class UStaticMeshComponent* MeshComp;
@@ -286,7 +329,9 @@ public:
     DECLARE_CLASS(ACameraActor,AActor,0,Engine)
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void PostLoad();
+#endif
 
 	// AActor interface
 	virtual void Spawned();
@@ -312,10 +357,37 @@ public:
     NO_DEFAULT_CONSTRUCTOR(ADynamicCameraActor)
 };
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+class AAnimatedCamera : public ACamera
+{
+public:
+    class UCameraAnimInst* AnimInstPool[UCONST_MAX_ACTIVE_CAMERA_ANIMS];
+    TArrayNoInit<class UCameraAnimInst*> ActiveAnims;
+    TArrayNoInit<class UCameraAnimInst*> FreeAnims;
+    ADynamicCameraActor* AnimCameraActor;
+    ADynamicCameraActor* AccumulatorCameraActor;
+
+    void ModifyPostProcessSettings(FPostProcessSettings& Settings) const override;
+    virtual void ApplyCameraModifiersNative(FLOAT DeltaTime, FTPOV& POV);
+    virtual UBOOL PlayCameraAnim(class UCameraAnim* Anim, FLOAT Rate=1.f, FLOAT Scale=1.f,
+        FLOAT BlendInTime=0.f, FLOAT BlendOutTime=0.f, UBOOL bLoop=FALSE,
+        UBOOL bRandomStartTime=FALSE, FLOAT Duration=0.f);
+    virtual void StopCameraAnim(class UCameraAnim* Anim, UBOOL bImmediate=FALSE);
+
+    DECLARE_FUNCTION(execApplyCameraModifiersNative);
+    DECLARE_FUNCTION(execPlayCameraAnim);
+    DECLARE_FUNCTION(execStopCameraAnim);
+    DECLARE_CLASS(AAnimatedCamera,ACamera,0,Engine)
+};
+#endif
 class UCameraAnim : public UObject
 {
 public:
     //## BEGIN PROPS CameraAnim
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    class UInterpGroup* CameraInterpGroup;
+    FLOAT AnimLength;
+#else
     class UInterpGroupCamera* CameraInterpGroup;
 #if WITH_EDITORONLY_DATA
     class UInterpGroup* PreviewInterpGroup;
@@ -325,9 +397,11 @@ public:
     struct FPostProcessSettings BasePPSettings;
     FLOAT BasePPSettingsAlpha;
     FLOAT BaseFOV;
+#endif
     //## END PROPS CameraAnim
 
     DECLARE_CLASS(UCameraAnim,UObject,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 protected:
 	void CalcLocalAABB();
 
@@ -341,8 +415,8 @@ public:
 	FBox GetAABB(FVector const& BaseLoc, FRotator const& BaseRot, FLOAT Scale) const;
 
 	UBOOL InitializeCamera(class UInterpGroup* SrcGroup, class USeqAct_Interp* Interp);
+#endif
 };
-
 class UCameraAnimInst : public UObject
 {
 public:
@@ -352,7 +426,9 @@ public:
     FLOAT CurTime;
     BITFIELD bLooping:1;
     BITFIELD bFinished:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bAutoReleaseWhenFinished:1;
+#endif
     BITFIELD bBlendingIn:1;
     BITFIELD bBlendingOut:1;
     FLOAT BlendInTime;
@@ -360,12 +436,17 @@ public:
     FLOAT CurBlendInTime;
     FLOAT CurBlendOutTime;
     FLOAT PlayRate;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT PlayScale;
+#else
     FLOAT BasePlayScale;
     FLOAT TransientScaleModifier;
+#endif
     FLOAT CurrentBlendWeight;
     FLOAT RemainingTime;
     class UInterpTrackMove* MoveTrack;
     class UInterpTrackInstMove* MoveInst;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     class UAnimNodeSequence* SourceAnimNode;
     BYTE PlaySpace;
     SCRIPT_ALIGN;
@@ -373,14 +454,23 @@ public:
     struct FPostProcessSettings LastPPSettings;
     FLOAT LastPPSettingsAlpha;
     FVector LastCameraLoc;
+#endif
     //## END PROPS CameraAnimInst
 
     void Play(class UCameraAnim* Anim,class AActor* CamActor,FLOAT InRate,FLOAT InScale,FLOAT InBlendInTime,FLOAT InBlendOutTime,UBOOL bInLoop,UBOOL bRandomStartTime,FLOAT Duration=0);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void Update(FLOAT NewRate,FLOAT NewScale,FLOAT NewBlendInTime,FLOAT NewBlendOutTime,FLOAT NewDuration=0);
+#endif
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    virtual void AdvanceAnim(FLOAT DeltaTime,UBOOL bJump);
+#else
     void AdvanceAnim(FLOAT DeltaTime,UBOOL bJump);
+#endif
     void Stop(UBOOL bImmediate=FALSE);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void ApplyTransientScaling(FLOAT Scalar);
     void SetPlaySpace(BYTE NewSpace,FRotator UserPlaySpace=FRotator(EC_EventParm));
+#endif
     DECLARE_FUNCTION(execPlay)
     {
         P_GET_OBJECT(UCameraAnim,Anim);
@@ -395,6 +485,7 @@ public:
         P_FINISH;
         this->Play(Anim,CamActor,InRate,InScale,InBlendInTime,InBlendOutTime,bInLoop,bRandomStartTime,Duration);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execUpdate)
     {
         P_GET_FLOAT(NewRate);
@@ -405,6 +496,7 @@ public:
         P_FINISH;
         this->Update(NewRate,NewScale,NewBlendInTime,NewBlendOutTime,NewDuration);
     }
+#endif
     DECLARE_FUNCTION(execAdvanceAnim)
     {
         P_GET_FLOAT(DeltaTime);
@@ -418,6 +510,7 @@ public:
         P_FINISH;
         this->Stop(bImmediate);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execApplyTransientScaling)
     {
         P_GET_FLOAT(Scalar);
@@ -431,9 +524,16 @@ public:
         P_FINISH;
         this->SetPlaySpace(NewSpace,UserPlaySpace);
     }
+#endif
     DECLARE_CLASS(UCameraAnimInst,UObject,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void RegisterAnimNode(class UAnimNodeSequence* AnimNode);
+#endif
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#pragma pack(pop)
+#endif
 
 struct CameraModifier_eventDisableModifier_Parms
 {
@@ -621,19 +721,31 @@ public:
 #endif // !INCLUDED_ENGINE_CAMERA_CLASSES
 #endif // !NAMES_ONLY
 
+AUTOGENERATE_FUNCTION(ACamera,-1,execSetViewTarget);
+AUTOGENERATE_FUNCTION(ACamera,-1,execCheckViewTarget);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+AUTOGENERATE_FUNCTION(AAnimatedCamera,-1,execStopCameraAnim);
+AUTOGENERATE_FUNCTION(AAnimatedCamera,-1,execPlayCameraAnim);
+AUTOGENERATE_FUNCTION(AAnimatedCamera,-1,execApplyCameraModifiersNative);
+#else
 AUTOGENERATE_FUNCTION(ACamera,-1,execStopCameraAnim);
 AUTOGENERATE_FUNCTION(ACamera,-1,execStopAllCameraAnimsByType);
 AUTOGENERATE_FUNCTION(ACamera,-1,execStopAllCameraAnims);
 AUTOGENERATE_FUNCTION(ACamera,-1,execPlayCameraAnim);
-AUTOGENERATE_FUNCTION(ACamera,-1,execSetViewTarget);
-AUTOGENERATE_FUNCTION(ACamera,-1,execCheckViewTarget);
 AUTOGENERATE_FUNCTION(ACamera,-1,execApplyAudioFade);
 AUTOGENERATE_FUNCTION(ACamera,-1,execApplyCameraModifiers);
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execSetPlaySpace);
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execApplyTransientScaling);
+#endif
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execStop);
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execAdvanceAnim);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execUpdate);
+#endif
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execPlay);
 AUTOGENERATE_FUNCTION(UCameraModifier,-1,execUpdateAlpha);
 AUTOGENERATE_FUNCTION(UCameraModifier,-1,execIsDisabled);
@@ -645,7 +757,7 @@ AUTOGENERATE_FUNCTION(UCameraModifier_CameraShake,-1,execUpdateCameraShake);
 #undef AUTOGENERATE_FUNCTION
 #endif
 
-#ifdef STATIC_LINKING_MOJO
+#if defined(STATIC_LINKING_MOJO) && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #ifndef ENGINE_CAMERA_NATIVE_DEFS
 #define ENGINE_CAMERA_NATIVE_DEFS
 
@@ -681,11 +793,17 @@ FNativeFunctionLookup GEngineACameraNatives[] =
 
 FNativeFunctionLookup GEngineUCameraAnimInstNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UCameraAnimInst, execSetPlaySpace)
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UCameraAnimInst, execApplyTransientScaling)
+#endif
 	MAP_NATIVE(UCameraAnimInst, execStop)
 	MAP_NATIVE(UCameraAnimInst, execAdvanceAnim)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UCameraAnimInst, execUpdate)
+#endif
 	MAP_NATIVE(UCameraAnimInst, execPlay)
 	{NULL, NULL}
 };
@@ -710,17 +828,31 @@ FNativeFunctionLookup GEngineUCameraModifier_CameraShakeNatives[] =
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(ACamera,Camera,PCOwner)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+VERIFY_CLASS_OFFSET_NODIE(AAnimatedCamera,AnimatedCamera,AnimInstPool)
+VERIFY_CLASS_OFFSET_NODIE(AAnimatedCamera,AnimatedCamera,AccumulatorCameraActor)
+VERIFY_CLASS_SIZE_NODIE(AAnimatedCamera)
+#else
 VERIFY_CLASS_OFFSET_NODIE(ACamera,Camera,AnimCameraActor)
+#endif
 VERIFY_CLASS_SIZE_NODIE(ACamera)
 VERIFY_CLASS_OFFSET_NODIE(ACameraActor,CameraActor,AspectRatio)
 VERIFY_CLASS_OFFSET_NODIE(ACameraActor,CameraActor,MeshComp)
 VERIFY_CLASS_SIZE_NODIE(ACameraActor)
 VERIFY_CLASS_SIZE_NODIE(ADynamicCameraActor)
 VERIFY_CLASS_OFFSET_NODIE(UCameraAnim,CameraAnim,CameraInterpGroup)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+VERIFY_CLASS_OFFSET_NODIE(UCameraAnim,CameraAnim,AnimLength)
+#else
 VERIFY_CLASS_OFFSET_NODIE(UCameraAnim,CameraAnim,BaseFOV)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UCameraAnim)
 VERIFY_CLASS_OFFSET_NODIE(UCameraAnimInst,CameraAnimInst,CamAnim)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+VERIFY_CLASS_OFFSET_NODIE(UCameraAnimInst,CameraAnimInst,MoveInst)
+#else
 VERIFY_CLASS_OFFSET_NODIE(UCameraAnimInst,CameraAnimInst,LastCameraLoc)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UCameraAnimInst)
 VERIFY_CLASS_OFFSET_NODIE(UCameraModifier,CameraModifier,CameraOwner)
 VERIFY_CLASS_OFFSET_NODIE(UCameraModifier,CameraModifier,TargetAlpha)

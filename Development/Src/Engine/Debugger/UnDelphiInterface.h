@@ -8,7 +8,7 @@
 
 typedef void (*DelphiVoidVoid)			(void);
 typedef void (*DelphiVoidChar)			(const char*);
-typedef void (*DelphiVoidVoidPtr)		(void*);
+typedef void (*DelphiSetCallbackProc)(void (*Callback)(const char*));
 typedef void (*DelphiVoidCharInt)		(const char*, int);
 typedef void (*DelphiVoidInt)			(int);
 typedef void (*DelphiVoidIntInt)		(int,int);
@@ -62,7 +62,7 @@ private:
 	DelphiVoidVoid			DelphiBuildHierarchy;
 	DelphiVoidInt			DelphiClearWatch;
 	DelphiVoidIntChar		DelphiAddWatch;
-	DelphiVoidVoidPtr		DelphiSetCallback;
+	DelphiSetCallbackProc		DelphiSetCallback;
 	DelphiVoidCharInt		DelphiAddBreakpoint;
 	DelphiVoidCharInt		DelphiRemoveBreakpoint;
 	DelphiVoidIntInt		DelphiEditorGotoLine;

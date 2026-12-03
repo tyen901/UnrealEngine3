@@ -5,7 +5,7 @@
 #include "UnConsoleSupportContainer.h"
 
 // we don't need any of this on console
-#if !CONSOLE && _MSC_VER
+#if _WINDOWS && !CONSOLE
 
 /////////////////////////////////////////////
 //
@@ -231,5 +231,5 @@ FConsoleSupportIterator::operator UBOOL()
 // Suppress linker warning "warning LNK4221: no public symbols found; archive member will be inaccessible"
 INT UnConsoleSupportContainerLinkerHelper;
 
-#endif // !CONSOLE && _MSC_VER
+#endif // _WINDOWS && !CONSOLE
 

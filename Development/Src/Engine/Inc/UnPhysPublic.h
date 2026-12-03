@@ -6,6 +6,11 @@
 
 #include "NvApexManager.h"
 
+#if WITH_NOVODEX
+class NxTriangleMesh;
+extern TArray<NxTriangleMesh*> GNovodexPendingKillTriMesh;
+#endif
+
 /**
  * Physics stats
  */
@@ -94,6 +99,7 @@ const FLOAT Rad2U = 10430.2192f;
 const FLOAT U2Rad = 0.000095875262f;
 
 const FLOAT PhysSkinWidth = 0.025f;
+const UBOOL bUseConvexBSP = FALSE;
 
 #if WITH_NOVODEX
 /** Used to know when cached physics data needs to be re-cooked due to a version increase. */
@@ -351,6 +357,11 @@ struct FPushNotifyInfo
 
 /** Container object for a physics engine 'scene'. */
 
+#if UE3_GENERIC_EDITOR
+struct UE3Physics;
+struct UE3PhysicsScene;
+#endif
+
 class FRBPhysScene
 {
 public:
@@ -366,12 +377,17 @@ public:
 	/** Array of 'push' notifies (overlaps with Pawn's 'push' sensor body). */
 	TArray<FPushNotifyInfo>			PendingPushNotifies;
 	
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+	/** Number of simulation substeps and whether results are pending. */
+	INT NumSubSteps;
+	UBOOL CompartmentsRunning;
+#endif
+
 #if WITH_NOVODEX
 	// Cloth velocity buffer opt
 	TArray<FVector>					ClothVelocityScratch;
 
-	/** Used to track the number of substeps for stats */
-	INT								NumSubSteps;
+
 	/** This is used to get the actual NxScene from the GNovodexSceneMap. */
 	INT								NovodexSceneIndex;
 
@@ -401,8 +417,7 @@ public:
 	/** TRUE if double buffering is currently enabled. */
 	UBOOL                           UsingBufferedScene;
 	
-	/** TRUE if the compartments are currently simulating. */
-	UBOOL							CompartmentsRunning;
+
 
 	INT								CompartmentFrameNumber;
 
@@ -422,10 +437,14 @@ public:
 	:	NovodexSceneIndex( -1 )
 	,PhysXEmitterManager(NULL)
 	,UsingBufferedScene(FALSE)
-	,CompartmentsRunning(FALSE)
 	,CompartmentFrameNumber(0)
 #endif
-	{}
+	{
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+		NumSubSteps = 0;
+		CompartmentsRunning = FALSE;
+#endif
+	}
 
 	void SetGravity(const FVector& NewGrav);
 	UINT FindPhysMaterialIndex(UPhysicalMaterial* PhysMat);
@@ -437,6 +456,15 @@ public:
 FRBPhysScene*		CreateRBPhysScene(const FVector& Gravity);
 void				DestroyRBPhysScene(FRBPhysScene* Scene);
 void				TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime);
+#if UE3_GENERIC_EDITOR
+UE3Physics* GetEditorPhysics();
+void ForgetEditorPhysicalMaterial(UPhysicalMaterial* PhysMat);
+void DispatchEditorConstraintBreaks(FRBPhysScene* Scene);
+void AddEditorPhysicsDebugLines(FRBPhysScene* Scene, class ULineBatchComponent* LineBatcher);
+UBOOL ToggleEditorPhysicsVisualization(DWORD Flag);
+void ClearEditorPhysicsVisualization();
+UE3PhysicsScene* GetEditorPhysicsScene(FRBPhysScene* Scene);
+#endif
 void				DeferredReleaseNxJoint(class NxJoint* InJoint, UBOOL bFreezeBody);
 void				DeferredReleaseNxActor(class NxActor* InActor, UBOOL bFreezeBody);
 void				DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick = FALSE);

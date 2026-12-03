@@ -262,16 +262,26 @@
  *    remove/rename the FaceFX directory ( Development\External\FaceFX )
  *
  **/
-#ifndef WITH_FACEFX
-#define WITH_FACEFX (!UE3_LEAN_AND_MEAN)
+#ifndef UE3_RETAIL_OPEN_FACEFX
+#define UE3_RETAIL_OPEN_FACEFX 0
 #endif
+
+#ifndef WITH_FACEFX
+#define WITH_FACEFX (UE3_RETAIL_OPEN_FACEFX || !UE3_LEAN_AND_MEAN)
+#endif
+
+#if UE3_RETAIL_OPEN_FACEFX && !WITH_FACEFX
+#error The retail FaceFX provider requires WITH_FACEFX.
+#endif
+
+#define WITH_FACEFX_SDK (WITH_FACEFX && !UE3_RETAIL_OPEN_FACEFX)
 
 
 /**
  * Whether to use the FaceFX Editor integration via FaceFX Studio.
  **/
 #ifndef WITH_FACEFX_STUDIO
-#define WITH_FACEFX_STUDIO WITH_FACEFX
+#define WITH_FACEFX_STUDIO WITH_FACEFX_SDK
 #endif
 
 
@@ -289,10 +299,12 @@
 
 
 /** 
- * Whether to include support for Fonix's TTS
+ * Whether to include text-to-speech synthesis
  */
 #ifndef WITH_TTS
-#if PS3 || _WIN64
+#if defined(UE3_RETAIL_TD)
+#define WITH_TTS 1
+#elif PS3 || _WIN64
 //@todo win64: enable once there is a 64 bit version
 #define WITH_TTS 0
 #else

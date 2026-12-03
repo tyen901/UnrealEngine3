@@ -258,7 +258,6 @@ ECompressionFlags FUntypedBulkData::GetDecompressionFlags() const
 {
 	return
 		(BulkDataFlags & BULKDATA_SerializeCompressedZLIB) ? COMPRESS_ZLIB : 
-		(BulkDataFlags & BULKDATA_SerializeCompressedLZX) ? COMPRESS_LZX : 
 		(BulkDataFlags & BULKDATA_SerializeCompressedLZO) ? COMPRESS_LZO : 
 		COMPRESS_None;
 }
@@ -569,10 +568,8 @@ UBOOL FUntypedBulkData::ShouldFreeOnEmpty() const
 * @param Ar	Archive to serialize with
 * @param Owner	Object owning the bulk data
 * @param Idx	Index of bulk data item being serialized
-* @param bSkipLoad	if set don't load data but rather seek over it and say we're empty
-*					(used when load time check determines this platform/detailmode/etc should use an empty resource)
 */
-void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx, UBOOL bSkipLoad)
+void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 {
 	check( LockStatus == LOCKSTATUS_Unlocked );
 
@@ -647,14 +644,8 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx, UBOOL bS
 			{
 				checkf( BulkDataOffsetInFile == Ar.Tell(), TEXT("Bad offset for %s"), *Owner->GetFullName() );
 
-				// skip over data if caller requested we do so
-				if (bSkipLoad)
-				{
-					Ar.Seek(Ar.Tell() + BulkDataSizeOnDisk);
-					ElementCount = 0;
-				}
-				// We're allowing defered serialization.
-				else if( Ar.IsAllowingLazyLoading() )
+				// Defer loading until the payload is needed.
+				if( Ar.IsAllowingLazyLoading() )
 				{
 					Ar.AttachBulkData( Owner, this );
 					AttachedAr = &Ar;
@@ -841,9 +832,8 @@ void FUntypedBulkData::StoreCompressedOnDisk( ECompressionFlags CompressionFlags
 	else
 	{
 		// make sure a valid compression format was specified
-		check(CompressionFlags & (COMPRESS_ZLIB | COMPRESS_LZO | COMPRESS_LZX));
+		check(CompressionFlags & (COMPRESS_ZLIB | COMPRESS_LZO));
 		BulkDataFlags |=	(CompressionFlags & COMPRESS_ZLIB) ? BULKDATA_SerializeCompressedZLIB : 
-							(CompressionFlags & COMPRESS_LZX) ? BULKDATA_SerializeCompressedLZX :
 							(CompressionFlags & COMPRESS_LZO) ? BULKDATA_SerializeCompressedLZO :
 							 BULKDATA_None;
 	}

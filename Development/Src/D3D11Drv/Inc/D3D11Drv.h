@@ -13,12 +13,7 @@
 #pragma pack(push,8)
 #endif
 #define D3D_OVERLOADS 1
-#include "D3D11.h"
-// This depends on the environment variable DXSDK_DIR being setup by the DXSDK.
-// All projects that use D3D must add DXSDK_DIR/Inc to their include paths
-// All projects that link with D3D must add DXSDK_DIR/Lib/x(86|64) to their linker paths
-#include "D3D11.h"
-#include "D3DX11.h"
+#include <d3d11.h>
 #undef DrawText
 #pragma pack(pop)
 
@@ -27,13 +22,6 @@
 #undef NO_STEREO_D3D9
 
 #include "StaticArray.h"
-
-/**
- * Make sure we are compiling against the DXSDK we are expecting to,
- * Which is the June 2010 DX SDK.
- */
-const INT REQUIRED_D3DX11_SDK_VERSION = 43;
-checkAtCompileTime(D3DX11_SDK_VERSION == REQUIRED_D3DX11_SDK_VERSION, D3DX11_SDK_VERSION_DoesNotMatchRequiredVersion);
 
 /** This is a macro that casts a dynamically bound RHI reference to the appropriate D3D type. */
 #define DYNAMIC_CAST_D3D11RESOURCE(Type,Name) \
@@ -585,5 +573,47 @@ private:
 		typename TPixelShader::FParameter PixelShaderParameter
 		);
 };
+
+template<ERHIResourceTypes ResourceTypeEnum>
+void TD3D11TextureBase<ResourceTypeEnum>::UnsetTextureReferences()
+{
+	ID3D11ShaderResourceView* NullView = NULL;
+	for (INT FrequencyIndex = 0; FrequencyIndex < SF_NumFrequencies; FrequencyIndex++)
+	{
+		for (INT SlotIndex = 0; SlotIndex < BoundShaderResourceSlots[FrequencyIndex].Num(); SlotIndex++)
+		{
+			INT TextureIndex = BoundShaderResourceSlots[FrequencyIndex](SlotIndex);
+			if (FrequencyIndex == SF_Pixel)
+			{
+				D3DRHI->GetDeviceContext()->PSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else if (FrequencyIndex == SF_Compute)
+			{
+				D3DRHI->GetDeviceContext()->CSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else if (FrequencyIndex == SF_Geometry)
+			{
+				D3DRHI->GetDeviceContext()->GSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else if (FrequencyIndex == SF_Domain)
+			{
+				D3DRHI->GetDeviceContext()->DSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else if (FrequencyIndex == SF_Hull)
+			{
+				D3DRHI->GetDeviceContext()->HSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else if (FrequencyIndex == SF_Vertex)
+			{
+				D3DRHI->GetDeviceContext()->VSSetShaderResources(TextureIndex, 1, &NullView);
+			}
+			else
+			{
+				check(0);
+			}
+		}
+		BoundShaderResourceSlots[FrequencyIndex].Reset();
+	}
+}
 
 #endif

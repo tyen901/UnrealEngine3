@@ -5,6 +5,7 @@
 #include "UnrealEd.h"
 #include "Controls.h"
 #include "DlgSelectGroup.h"
+#include <commctrl.h>
 
 UBOOL IsChildWindowOf (wxWindow* InChildWindow, wxWindow* InTestParentWindow)
 {
@@ -147,7 +148,7 @@ void WxTextCtrl::OnChar( wxKeyEvent& In )
 		case WXK_DOWN:
 		case WXK_UP:
 		case WXK_TAB:
-			GetParent()->AddPendingEvent( In );
+			wxPostEvent(GetParent(), In);
 			break;
 
 		default:
@@ -445,7 +446,7 @@ void WxTreeCtrl::SortChildren(const wxTreeItemId& item)
 {
     wxCHECK_RET( item.IsOk(), wxT("invalid tree item") );
 	// Just use the default sorting code
-	TreeView_SortChildren(GetHwnd(), item.m_pItem, 0);
+	TreeView_SortChildren(static_cast<HWND>(GetHandle()), item.m_pItem, 0);
 }
 
 /**

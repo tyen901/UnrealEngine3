@@ -52,7 +52,11 @@ public:
 	 * @param InStartOfRenderingMovieFrame When the fading in from just audio to audio and video should occur
 	 * @param InEndOfRenderingMovieFrame When the fading from audio and video to just audio should occur
 	 */
+#if UE3_RETAIL_TD
+	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, UBOOL bIsSkippable=FALSE);
+#else
 	virtual void GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, INT StartFrame=0, INT InStartOfRenderingMovieFrame=-1, INT InEndOfRenderingMovieFrame=-1);
+#endif
 
 	/**
 	* Stops the currently playing movie

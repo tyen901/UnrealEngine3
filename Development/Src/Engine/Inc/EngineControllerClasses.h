@@ -1871,8 +1871,10 @@ public:
     INT FindStairRotation(FLOAT DeltaTime);
     virtual void CleanUpAudioComponents();
     virtual void PeerTravelAsHost(FLOAT TravelCountdownTimer,const FString& URL);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void TellPeerToTravel(struct FUniqueNetId ToPeerNetId);
     virtual void TellPeerToTravelToSession(struct FUniqueNetId ToPeerNetId,FName SessionName,class UClass* SearchClass,BYTE* PlatformSpecificInfo,INT PlatformSpecificInfoSize);
+#endif
     virtual UBOOL IsControllerTiltActive() const;
     virtual void SetControllerTiltActive(UBOOL bActive);
     virtual void SetOnlyUseControllerTiltInput(UBOOL bActive);
@@ -2000,6 +2002,7 @@ public:
         P_FINISH;
         this->PeerTravelAsHost(TravelCountdownTimer,URL);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execTellPeerToTravel)
     {
         P_GET_STRUCT(struct FUniqueNetId,ToPeerNetId);
@@ -2016,6 +2019,7 @@ public:
         P_FINISH;
         this->TellPeerToTravelToSession(ToPeerNetId,SessionName,SearchClass,PlatformSpecificInfo,PlatformSpecificInfoSize);
     }
+#endif
     DECLARE_FUNCTION(execIsControllerTiltActive)
     {
         P_FINISH;
@@ -2825,8 +2829,10 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execSetUseTiltForwardAndBack);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetOnlyUseControllerTiltInput);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetControllerTiltActive);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsControllerTiltActive);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravelToSession);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravel);
+#endif
 AUTOGENERATE_FUNCTION(APlayerController,-1,execPeerTravelAsHost);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCleanUpAudioComponents);
 AUTOGENERATE_FUNCTION(APlayerController,524,execFindStairRotation);
@@ -2930,8 +2936,10 @@ FNativeFunctionLookup GEngineAPlayerControllerNatives[] =
 	MAP_NATIVE(APlayerController, execSetOnlyUseControllerTiltInput)
 	MAP_NATIVE(APlayerController, execSetControllerTiltActive)
 	MAP_NATIVE(APlayerController, execIsControllerTiltActive)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(APlayerController, execTellPeerToTravelToSession)
 	MAP_NATIVE(APlayerController, execTellPeerToTravel)
+#endif
 	MAP_NATIVE(APlayerController, execPeerTravelAsHost)
 	MAP_NATIVE(APlayerController, execCleanUpAudioComponents)
 	MAP_NATIVE(APlayerController, execFindStairRotation)

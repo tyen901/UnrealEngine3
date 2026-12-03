@@ -492,7 +492,7 @@ TRACED_HOOK_HANDLE WxUnrealEdApp::InstallHookHelper(HMODULE DllHandle, LPCSTR Pr
 		{
 			// Install the hook!
 			NTSTATUS HookResult = LhInstallHook(
-				ProcedurePtr,					// Entry point
+				reinterpret_cast<void*>(ProcedurePtr),					// Entry point
 				ReplacementProcedurePtr,		// Hook function
 				NULL,							// Callback
 				HookHandle);					// (Out) Handle
@@ -595,7 +595,7 @@ void WxUnrealEdApp::InstallHooksPreInit()
 	checkf(DllHandle != NULL);
 
 	static TRACED_HOOK_HANDLE GetCursorPosHookHandle =
-		InstallHookHelper(DllHandle, "GetCursorPos", UnrealEdHookedGetCursorPos, TRUE);
+		InstallHookHelper(DllHandle, "GetCursorPos", reinterpret_cast<void*>(&UnrealEdHookedGetCursorPos), TRUE);
 
 	FreeLibrary(DllHandle);
 #endif
@@ -624,7 +624,7 @@ void WxUnrealEdApp::InstallHooksWPF()
 		if (DllHandle != NULL)
 		{
 			static TRACED_HOOK_HANDLE GetPenEventMultipleHookHandle =
-				InstallHookHelper(DllHandle, "GetPenEventMultiple", UnrealEdHookedGetPenEventMultiple, FALSE);
+				InstallHookHelper(DllHandle, "GetPenEventMultiple", reinterpret_cast<void*>(&UnrealEdHookedGetPenEventMultiple), FALSE);
 			HookedPenIMC = TRUE;
 		}
 	}
@@ -888,7 +888,11 @@ bool WxUnrealEdApp::OnInit()
 
 		// Send the tool tip settings to WxWidgets.  Note that values of -1 mean 'use defaults'.
 		wxToolTip::SetDelay( ToolTipDelayInMS );
+#if wxCHECK_VERSION(3, 0, 0)
+		wxToolTip::SetAutoPop( ToolTipDurationInMS );
+#else
 		wxToolTip::SetDisplayTime( ToolTipDurationInMS );
+#endif
 
 		// Save preferences
 		GConfig->SetInt( TEXT( "ToolTips" ), TEXT( "DelayInMS" ), ToolTipDelayInMS, GEditorUserSettingsIni );
@@ -944,7 +948,12 @@ bool WxUnrealEdApp::OnInit()
 	// If a map was loaded via command line, see if the user is attempting to do an automated build/submit
 	bDoAutomatedMapBuild = ParseParam( ParsedCmdLine, TEXT("AutomatedMapBuild") );
 
-	if( !bDoAutomatedMapBuild ) 
+	FString StartupExecFile;
+#if UE3_GENERIC_EDITOR
+	Parse(ParsedCmdLine, TEXT("EditorExecFile="), StartupExecFile);
+#endif
+
+	if( !bDoAutomatedMapBuild && StartupExecFile.Len() == 0 ) 
 	{
 		UBOOL bShowWelcomeScreen = FALSE;
 
@@ -992,13 +1001,18 @@ bool WxUnrealEdApp::OnInit()
 		}
 	}
 
-	if( !bDoAutomatedMapBuild )
+	if( !bDoAutomatedMapBuild && StartupExecFile.Len() == 0 )
 	{
 		if (FEditorFileUtils::GetSimpleMapName().Len() > 0 &&
 			!bMapLoaded && GEditor && GEditor->GetUserSettings().bLoadSimpleLevelAtStartup)
 		{
 			FEditorFileUtils::LoadSimpleMapAtStartup();
 		}
+	}
+
+	if (!bDoAutomatedMapBuild && StartupExecFile.Len() != 0)
+	{
+		GUnrealEd->Exec(*FString::Printf(TEXT("EXECFILE \"%s\""), *StartupExecFile));
 	}
 
 	GWarn->MapCheck_ShowConditionally();
@@ -1147,8 +1161,13 @@ void WxUnrealEdApp::GenerateWxToUnrealKeyMap()
 	WxKeyToUnrealKeyMap.Set(WXK_CAPITAL,KEY_CapsLock);
 	WxKeyToUnrealKeyMap.Set(WXK_ESCAPE,KEY_Escape);
 	WxKeyToUnrealKeyMap.Set(WXK_SPACE,KEY_SpaceBar);
+#if wxCHECK_VERSION(3, 0, 0)
+	WxKeyToUnrealKeyMap.Set(WXK_PAGEUP,KEY_PageUp);
+	WxKeyToUnrealKeyMap.Set(WXK_PAGEDOWN,KEY_PageDown);
+#else
 	WxKeyToUnrealKeyMap.Set(WXK_PRIOR,KEY_PageUp);
 	WxKeyToUnrealKeyMap.Set(WXK_NEXT,KEY_PageDown);
+#endif
 	WxKeyToUnrealKeyMap.Set(WXK_END,KEY_End);
 	WxKeyToUnrealKeyMap.Set(WXK_HOME,KEY_Home);
 

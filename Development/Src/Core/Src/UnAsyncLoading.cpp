@@ -282,7 +282,7 @@ UBOOL FAsyncPackage::CreateLinker()
 			
 			FString PackageNameToLoad = PackageName;
 
-			const FName *TempPackageName = UObject::GetPackageNameToFileMapping()->Find(FName::FName(*PackageName));
+			const FName *TempPackageName = UObject::GetPackageNameToFileMapping()->Find(FName(*PackageName));
 			if (TempPackageName != NULL)
 			{
 				PackageNameToLoad = TempPackageName->ToString();

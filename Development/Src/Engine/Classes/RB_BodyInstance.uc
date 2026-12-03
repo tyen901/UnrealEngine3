@@ -144,6 +144,11 @@ cpptext
 	// Object interface
 	virtual void FinishDestroy();
 
+#if UE3_GENERIC_EDITOR
+	struct UE3RigidBody* EditorRigidBody;
+	struct UE3Joint* EditorBoneSpring;
+#endif
+
 	// RB_BodyInstance interface
 	void InitBody(class URB_BodySetup* setup, const FMatrix& transform, const FVector& Scale3D, UBOOL bFixed, UPrimitiveComponent* PrimComp, FRBPhysScene* InRBScene);
 	UBOOL TermBody(FRBPhysScene* Scene);
@@ -158,6 +163,8 @@ cpptext
 
 #if WITH_NOVODEX
 	class NxActor* GetNxActor();
+#endif
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	void UpdatePhysMaterialOverride();
 #endif
 }

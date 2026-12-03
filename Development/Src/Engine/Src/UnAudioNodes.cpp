@@ -260,7 +260,7 @@ void USoundCue::Fixup( void )
 		else
 		{
 			SoundClassName = 0;
-			SoundClass = NAME_Master;
+			SoundClass = FName( TEXT( "Master" ) );
 		}
 	}
 }
@@ -2427,7 +2427,6 @@ IMPLEMENT_CLASS( USoundNodeAmbientNonLoopToggle );
  */	
 FLOAT USoundNodeWaveParam::GetDuration( void )
 {
-	debugfSuppressed( NAME_DevAudioVerbose, TEXT( "Set the duration of the owning sound cue. There is no way to calculate it from here." ) );
 	return( 0.0f );
 }
 

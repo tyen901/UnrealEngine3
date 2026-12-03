@@ -8,6 +8,7 @@
 #include "DebugRenderSceneProxy.h"
 
 #include "GameCrowdUtilities.h"
+#include "UnOctreeQueries.h"
 
 IMPLEMENT_CLASS(AGameCrowdAgent);
 IMPLEMENT_CLASS(AGameCrowdAgentSkeletal);

@@ -10,9 +10,9 @@
 #ifndef __UNSKELETALMESH_H__
 #define __UNSKELETALMESH_H__
 
-#if WITH_FACEFX
-	#include "UnFaceFXSupport.h"
-#endif // WITH_FACEFX
+#if WITH_FACEFX_SDK
+	#include "UnFaceFX.h"
+#endif // WITH_FACEFX_SDK
 
 #include "GPUSkinPublicDefs.h"
 
@@ -885,7 +885,7 @@ class USkeletalMeshComponent : public UMeshComponent
 	/** How should be blend FaceFX animations? */
 	BYTE	FaceFXBlendMode;
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	// The FaceFX actor instance associated with the skeletal mesh component.
 	OC3Ent::Face::FxActorInstance* FaceFXActorInstance;
 #else
@@ -1084,7 +1084,11 @@ class USkeletalMeshComponent : public UMeshComponent
 	class UAnimNode*		FindAnimNode(FName InNodeName);
 	class USkelControlBase* FindSkelControl(FName InControlName);
 	void TickSkelControls(FLOAT DeltaSeconds);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual UBOOL LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal);
+#else
 	virtual UBOOL LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal, const FVector& Extent = FVector(0.f));
+#endif
 
 	// Attachment interface.
 	void AttachComponent(UActorComponent* Component,FName BoneName,FVector RelativeLocation = FVector(0,0,0),FRotator RelativeRotation = FRotator(0,0,0),FVector RelativeScale = FVector(1,1,1));
@@ -1369,6 +1373,9 @@ public:
 	virtual void SetNotifyRigidBodyCollision(UBOOL bNewNotifyRigidBodyCollision);
 	virtual void SetPhysMaterialOverride(UPhysicalMaterial* NewPhysMaterial);
 	virtual URB_BodyInstance* GetRootBodyInstance();
+#if UE3_GENERIC_EDITOR
+	struct UE3RigidBody* GetEditorRigidBody(FName BoneName);
+#endif
 
 	/** 
 	 *	Used for creating one-way physics interactions.

@@ -142,6 +142,7 @@
     <ClCompile Include="Src\PrecomputedLightVolume.cpp" />
     <ClCompile Include="Src\PreviewScene.cpp" />
     <ClCompile Include="Src\PrimitiveComponent.cpp" />
+    <ClCompile Include="Src\PrimitiveComponentScene.cpp" />
     <ClCompile Include="Src\PrimitiveSceneProxyOcclusionTracker.cpp" />
     <ClCompile Include="Src\ProcBuilding.cpp" />
     <ClCompile Include="Src\RadialBlurComponent.cpp" />
@@ -201,6 +202,7 @@
     <ClCompile Include="Src\UnAudioEffect.cpp" />
     <ClCompile Include="Src\UnAudioNodes.cpp" />
     <ClCompile Include="Src\UnAudioNodesDraw.cpp" />
+    <ClCompile Include="Src\UnAudioTextToSpeech.cpp" />
     <ClCompile Include="Src\UnBrushComponent.cpp" />
     <ClCompile Include="Src\UnCamera.cpp" />
     <ClCompile Include="Src\UnCanvasMeshUtility.cpp" />
@@ -240,7 +242,8 @@
     <ClCompile Include="Src\UnLinkedObjDrawUtils.cpp" />
     <ClCompile Include="Src\UnMaterialEffect.cpp" />
     <ClCompile Include="Src\UnModel.cpp" />
-    <ClCompile Include="Src\UnModelCollision.cpp" />
+    <ClCompile Include="Src\UnModelResources.cpp" />
+    <ClCompile Include="Src\UnModelQueries.cpp" />
     <ClCompile Include="Src\UnModelComponent.cpp" />
     <ClCompile Include="Src\UnModelLight.cpp" />
     <ClCompile Include="Src\UnModelRender.cpp" />
@@ -251,10 +254,12 @@
     <ClCompile Include="Src\UnNavigationConstraintsAndGoals.cpp" />
     <ClCompile Include="Src\UnNavigationHandle.cpp" />
     <ClCompile Include="Src\UnNavigationMesh.cpp" />
+    <ClCompile Include="Src\PylonRecast.cpp" />
     <ClCompile Include="Src\UnNavigationPoint.cpp" />
     <ClCompile Include="Src\UnNovodexGeomUtils.cpp" />
     <ClCompile Include="Src\UnObserver.cpp" />
     <ClCompile Include="Src\UnOctree.cpp" />
+    <ClCompile Include="Src\UnOctreeQueries.cpp" />
     <ClCompile Include="Src\UnPatchCommandlets.cpp" />
     <ClCompile Include="Src\UnPath.cpp" />
     <ClCompile Include="Src\UnPathDebug.cpp" />
@@ -313,6 +318,8 @@
     <ClCompile Include="Src\UnPhysConstraint.cpp" />
     <ClCompile Include="Src\UnPhysDrawing.cpp" />
     <ClCompile Include="Src\UnPhysLevel.cpp" />
+    <ClCompile Include="Src\UnPhysScene4.cpp" />
+    <ClCompile Include="Src\FliteSpeech.cpp" />
     <ClCompile Include="Src\UnPhysSkelComponent.cpp" />
     <ClCompile Include="Src\UnPhysUtils.cpp" />
     <ClCompile Include="Src\UnSoftBodySupport.cpp" />

@@ -490,6 +490,7 @@ public:
 	}
 };
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** iterator that only iterates over Actors that may be ticked (i.e, the Levels' TickableActors array) */
 class FTickableActorIterator : public FActorIteratorBase
 {
@@ -588,6 +589,7 @@ public:
 		ActorIndex		= LocalActorIndex;
 	}
 };
+#endif
 
 /**
  * Base filter class for actor filtering in iterators.

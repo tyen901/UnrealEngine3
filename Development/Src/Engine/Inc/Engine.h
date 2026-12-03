@@ -97,9 +97,9 @@ enum EAIFunctions
 /*-----------------------------------------------------------------------------
 	FaceFX support.
 -----------------------------------------------------------------------------*/
-#if WITH_FACEFX
-#	include "UnFaceFXSupport.h"
-#endif // WITH_FACEFX
+#if WITH_FACEFX_SDK
+#	include "UnFaceFX.h"
+#endif // WITH_FACEFX_SDK
 
 /**
  * Engine stats

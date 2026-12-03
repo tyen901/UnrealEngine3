@@ -145,8 +145,7 @@ void FObjectFullNameAndThumbnail::CountBytes( FArchive& Ar ) const
 	Ar.CountBytes(StaticSize, Align(StaticSize, __alignof(FObjectFullNameAndThumbnail)));
 
 
-	FNameEntry* NameEntry = FName::GetEntry(ObjectFullName.GetIndex());
-	SIZE_T NameSize = NameEntry->GetSize(NAME_SIZE, FALSE);
+	const SIZE_T NameSize = UE3::Core::NamePool::MaxEntryAllocationSize();
 	Ar.CountBytes(NameSize, NameSize);
 
 	if ( ObjectThumbnail != NULL )

@@ -27,6 +27,7 @@
 #include "StreamingPauseRendering.h"
 #include "FScopedMemoryStats.h"
 
+
 #if _WINDLL
 #include "PIB.h"
 #endif
@@ -754,6 +755,10 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				LevelNames.AddItem(*TestURL.Map);
 				PrepareMapChange(LevelNames);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				bShouldSkipLevelStartupEvent = FALSE;
+				bShouldSkipLevelBeginningEvent = FALSE;
+#endif
 				bShouldCommitPendingMapChange				= TRUE;
 				ConditionalCommitMapChange();
 			}
@@ -1632,6 +1637,7 @@ UBOOL UGameEngine::Browse( FURL URL, FString& Error )
 			}
 			GWorld->SetNetDriver(NULL);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// Cleanup peer net driver
 			UNetDriver* PeerNetDriver = GWorld->PeerNetDriver;
 			if (PeerNetDriver)
@@ -1644,6 +1650,7 @@ UBOOL UGameEngine::Browse( FURL URL, FString& Error )
 				PeerNetDriver->LowLevelDestroy();
 			}
 			GWorld->PeerNetDriver = NULL;
+#endif
 		}
 
 		GPendingLevel = new UNetPendingLevel( URL );
@@ -1919,12 +1926,14 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 	NETWORK_PROFILER(GNetworkProfiler.TrackSessionChange(TRUE,URL));
 	MALLOC_PROFILER( FMallocProfiler::SnapshotMemoryLoadMapStart( URL.Map ) );
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// make sure level streaming isn't frozen
 	if (GWorld)
 	{
 		GWorld->bIsLevelStreamingFrozen = FALSE;
 	}
 
+#endif
 #if PS3
 	extern UBOOL GNoRecovery;
 	// if we are in a no recovery state, we can't call LoadMap, as it will [b]lock
@@ -2076,7 +2085,9 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 
 		// Clean up game state.
 		GWorld->SetNetDriver(NULL);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		GWorld->PeerNetDriver = NULL;
+#endif
 #if WITH_STEAMWORKS_SOCKETS
 		GWorld->RedirectNetDriver = NULL;
 #endif
@@ -2102,6 +2113,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			}
 			// clear post process volume so it doesn't prevent the world from being unloaded
 			It->CurrentPPInfo.LastVolumeUsed = NULL;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			It->LevelPPInfo.LastVolumeUsed = NULL;
 			// same with textures so it doesn't affect memory footprint of future map or networking
 			It->CurrentPPInfo.LastSettings.ColorGrading_LookupTable = NULL;
@@ -2114,6 +2126,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 				PPSO.Settings.ColorGrading_LookupTable = NULL;
 				PPSO.Settings.ColorGradingLUT.Reset();
 			}
+#endif
 			// reset split join info so we'll send one after loading the new map if necessary
 			It->bSentSplitJoin = FALSE;
 		}
@@ -2464,6 +2477,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			UPackage::NetObjectNotifies.AddItem(GWorld->GetNetDriver());
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Hook peer net driver to newly loaded level from the pending level
 		GWorld->PeerNetDriver = Pending->PeerNetDriver;
 		if (GWorld->PeerNetDriver)
@@ -2471,6 +2485,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			GWorld->PeerNetDriver->Notify = GWorld;
 		}
 
+#endif
 		// Hook up the DemoRecDriver from the pending level
 		GWorld->DemoRecDriver = Pending->DemoRecDriver;
 		if (GWorld->DemoRecDriver)
@@ -2685,8 +2700,10 @@ static void AsyncMapChangeLevelLoadCompletionCallback( UObject* LevelPackage, vo
  */
 UBOOL UGameEngine::PrepareMapChange(const TArray<FName>& LevelNames)
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// make sure level streaming isn't frozen
 	GWorld->bIsLevelStreamingFrozen = FALSE;
+#endif
 
 	// Make sure we don't interrupt a pending map change in progress.
 	if( !IsPreparingMapChange() )
@@ -2797,7 +2814,12 @@ void UGameEngine::ConditionalCommitMapChange()
 		}
 		
 		// Perform map change.
-		if (!CommitMapChange())
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const UBOOL bCommitted = CommitMapChange(bShouldSkipLevelStartupEvent, bShouldSkipLevelBeginningEvent);
+#else
+		const UBOOL bCommitted = CommitMapChange();
+#endif
+		if (!bCommitted)
 		{
 			debugf(NAME_Warning, TEXT("Committing map change via %s was not successful: %s"), *GetFullName(), *GetMapChangeFailureDescription());
 		}
@@ -2830,7 +2852,11 @@ public:
  * @return	TRUE if successful, FALSE if there were errors (use GetMapChangeFailureDescription 
  *			for error description)
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+UBOOL UGameEngine::CommitMapChange(UBOOL bShouldSkipLevelStartupEvent, UBOOL bShouldSkipLevelBeginningEvent)
+#else
 UBOOL UGameEngine::CommitMapChange()
+#endif
 {
 	if (!IsPreparingMapChange())
 	{
@@ -2930,7 +2956,7 @@ UBOOL UGameEngine::CommitMapChange()
 			}
 		}
 		check( FakePersistentLevel );
-#if WITH_FACEFX
+#if WITH_FACEFX && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FString PersistentPackageName = FakePersistentLevel->GetOutermost()->GetName();
 		FString PFFXAnimSetName = FakePersistentLevel->GetOutermost()->GetName() + TEXT("_FaceFXAnimSet");
 		FString FullyQualName = PersistentPackageName + TEXT(".") + PFFXAnimSetName;
@@ -3107,7 +3133,11 @@ UBOOL UGameEngine::CommitMapChange()
 					USequence* Seq = Level->GameSequences(SeqIdx);
 					if(Seq)
 					{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Seq->NotifyMatchStarted(!bShouldSkipLevelStartupEvent, !bShouldSkipLevelBeginningEvent, FALSE);
+#else
 						Seq->NotifyMatchStarted(TRUE, TRUE);
+#endif
 					}
 				}
 			}
@@ -3133,7 +3163,7 @@ UBOOL UGameEngine::CommitMapChange()
             GWorld->GetGameInfo()->eventPostCommitMapChange(); 
 		}
 
-#if WITH_FACEFX
+#if WITH_FACEFX && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (NewPersistentFaceFXAnimSet)
 		{
 			NewPersistentFaceFXAnimSet->RemoveFromRoot();
@@ -3544,9 +3574,8 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		SET_DWORD_STAT(STAT_PhysicalAllocSize,MemStats.GPUUsed);
 #endif
 		
-#if WITH_FACEFX
-		SET_DWORD_STAT(STAT_FaceFXCurrentAllocSize,OC3Ent::Face::FxGetCurrentBytesAllocated());
-		SET_DWORD_STAT(STAT_FaceFXPeakAllocSize,OC3Ent::Face::FxGetPeakBytesAllocated());
+#if WITH_FACEFX_SDK
+		UpdateFaceFXMemoryStats();
 #endif
 	}
 
@@ -3779,6 +3808,7 @@ void UGameEngine::ProcessToggleFreezeCommand()
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Handles frezing/unfreezing of streaming
  */
@@ -3794,6 +3824,7 @@ void UGameEngine::ProcessToggleFreezeStreamingCommand()
 	GWorld->bIsLevelStreamingFrozen = !GWorld->bIsLevelStreamingFrozen;
 }
 
+#endif
 /**
  * Returns the online subsystem object. Returns null if GEngine isn't a
  * game engine

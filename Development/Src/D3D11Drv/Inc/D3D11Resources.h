@@ -140,46 +140,7 @@ public:
 	}
 
 	/** Unsets all texture slots that a shader resource view for this texture has been bound to. */
-	void UnsetTextureReferences()
-	{
-		ID3D11ShaderResourceView* NullView = NULL;
-		for (INT FrequencyIndex = 0; FrequencyIndex < SF_NumFrequencies; FrequencyIndex++)
-		{
-			for (INT SlotIndex = 0; SlotIndex < BoundShaderResourceSlots[FrequencyIndex].Num(); SlotIndex++)
-			{
-				INT TextureIndex = BoundShaderResourceSlots[FrequencyIndex](SlotIndex);
-				if (FrequencyIndex == SF_Pixel)
-				{
-					D3DRHI->GetDeviceContext()->PSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else if (FrequencyIndex == SF_Compute)
-				{
-					D3DRHI->GetDeviceContext()->CSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else if (FrequencyIndex == SF_Geometry)
-				{
-					D3DRHI->GetDeviceContext()->GSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else if (FrequencyIndex == SF_Domain)
-				{
-					D3DRHI->GetDeviceContext()->DSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else if (FrequencyIndex == SF_Hull)
-				{
-					D3DRHI->GetDeviceContext()->HSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else if (FrequencyIndex == SF_Vertex)
-				{
-					D3DRHI->GetDeviceContext()->VSSetShaderResources(TextureIndex, 1, &NullView);
-				}
-				else
-				{
-					check(0);
-				}
-			}
-			BoundShaderResourceSlots[FrequencyIndex].Reset();
-		}
-	}
+	void UnsetTextureReferences();
 
 
 	/**
@@ -194,7 +155,7 @@ public:
 #if !CONSOLE && !FINAL_RELEASE
 		// If we're emulating mobile rendering and gamma correction for mobile is not enabled, then we'll
 		// switch to a linear shader resource view to avoid SRGB correction on texture lookup
-		if( ViewLinear != NULL && GEmulateMobileRendering && !GUseGammaCorrectionForMobileEmulation )
+		if( ViewLinear.GetReference() != NULL && GEmulateMobileRendering && !GUseGammaCorrectionForMobileEmulation )
 		{
 			SRV = ViewLinear;
 		}
@@ -242,7 +203,7 @@ public:
 		UBOOL bInCubemap,
 		UINT InFlags
 		)
-		: TD3D11TextureBase(
+		: TD3D11TextureBase<ResourceTypeEnum>(
 			InD3DRHI,
 			InView, 
 			InViewLinear,
@@ -298,7 +259,7 @@ public:
 		UINT InNumMips,
 		EPixelFormat InFormat
 		)
-		: TD3D11TextureBase(
+		: TD3D11TextureBase<ResourceTypeEnum>(
 			InD3DRHI,
 			InView, 
 			InViewLinear,

@@ -187,7 +187,7 @@ static INT ResourceIDFromViewportType( ELevelViewportType InType )
 }
 
 WxLevelViewportToolBar::WxLevelViewportToolBar( wxWindow* InParent, wxWindowID InID, FEditorLevelViewportClient* InViewportClient )
-	: WxToolBar( InParent, InID, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT | wxTB_3DBUTTONS )
+	: WxToolBar( InParent, InID, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT )
 	,	LastCameraSpeedID( ID_CAMSPEED_START )
 	,	ViewportClient( InViewportClient )
 	,	MatineeWindow(NULL)
@@ -1964,7 +1964,7 @@ BEGIN_EVENT_TABLE( WxLevelViewportMaximizeToolBar, WxToolBar )
 END_EVENT_TABLE()
 
 WxLevelViewportMaximizeToolBar::WxLevelViewportMaximizeToolBar( wxWindow* InParent, wxWindowID InID, FEditorLevelViewportClient* InViewportClient )
-: WxToolBar( InParent, InID, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT | wxTB_3DBUTTONS )
+: WxToolBar( InParent, InID, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT )
 ,	bIsMaximized( FALSE )
 ,	ViewportClient( InViewportClient )
 {

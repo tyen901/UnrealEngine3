@@ -10,7 +10,7 @@ IMPLEMENT_CLASS(UCodecMovie);
 IMPLEMENT_CLASS(UCodecMovieFallback);
 IMPLEMENT_CLASS(UCodecMovieBink);
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 	#include "../Bink/Src/UnCodecBink.inl"
 #endif
 

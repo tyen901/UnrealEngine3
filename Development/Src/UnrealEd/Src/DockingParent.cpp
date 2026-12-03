@@ -103,7 +103,7 @@ void FDockingParent::SaveDockingLayout()
 	GetLayoutFileName(LayoutFileName);
 
 	// Save layout info
-	FString SavedPerspectiveString = AUIManager.SavePerspective().c_str();
+	FString SavedPerspectiveString = AUIManager.SavePerspective().wc_str();
 	if( SavedPerspectiveString.Len() > 0 )
 	{
 		if( appSaveStringToFile(*SavedPerspectiveString, *LayoutFileName) )
@@ -154,7 +154,7 @@ void FDockingParent::AddDockingWindow( wxWindow* ClientWindow, EDockHost DockHos
 	wxAuiPaneInfo PaneInfo;
 
 	PaneInfo.caption = WindowTitle != NULL ? WindowTitle : wxEmptyString;
-	PaneInfo.name = WindowName != NULL ? WindowName : PaneInfo.caption;
+	PaneInfo.name = WindowName != NULL ? wxString(WindowName) : PaneInfo.caption;
 	// PaneInfo.window = ???;
 	// PaneInfo.frame = ???;
 

@@ -47,6 +47,17 @@ class FGeomObject;
 /** Max Unrealed->Editor Exec command string length. */
 #define MAX_EDCMD 512
 
+//
+// Things to set in mapSetBrush.
+//
+enum EMapSetBrushFlags
+{
+	MSB_BrushColor	= 1,			// Set brush color.
+	MSB_Group		= 2,			// Set group.
+	MSB_PolyFlags	= 4,			// Set poly flags.
+	MSB_CSGOper		= 8,			// Set CSG operation.
+};
+
 /** The editor object. */
 extern class UEditorEngine* GEditor;
 
@@ -2084,17 +2095,6 @@ UBOOL ConditionalCacheETCTextures(UTexture2D* Texture, UBOOL bForceCompression =
  * @return TRUE if any work was completed (no early out was taken)
  */
 UBOOL ConditionalCacheFlashTextures(UTexture2D* Texture, UBOOL bUseFastCompression = FALSE, UBOOL bForceCompression = FALSE, TArray<FColor>* SourceArtOverride = NULL);
-
-//
-// Things to set in mapSetBrush.
-//
-enum EMapSetBrushFlags				
-{
-	MSB_BrushColor	= 1,			// Set brush color.
-	MSB_Group		= 2,			// Set group.
-	MSB_PolyFlags	= 4,			// Set poly flags.
-	MSB_CSGOper		= 8,			// Set CSG operation.
-};
 
 // Byte describing effects for a mesh triangle.
 enum EJSMeshTriType

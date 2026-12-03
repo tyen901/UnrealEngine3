@@ -1517,7 +1517,7 @@ void UClass::EmitObjectReference( INT Offset )
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
 	FGCReferenceInfo ObjectReference( GCRT_Object, Offset );
-	ReferenceTokenStream.EmitReferenceInfo( ObjectReference );
+	GetClassReferenceTokenStream().EmitReferenceInfo( ObjectReference );
 }
 
 /**
@@ -1530,7 +1530,7 @@ void UClass::EmitObjectArrayReference( INT Offset )
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
 	FGCReferenceInfo ObjectReference( GCRT_ArrayObject, Offset );
-	ReferenceTokenStream.EmitReferenceInfo( ObjectReference );
+	GetClassReferenceTokenStream().EmitReferenceInfo( ObjectReference );
 }
 
 /**
@@ -1546,9 +1546,9 @@ DWORD UClass::EmitStructArrayBegin( INT Offset, INT Stride )
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
 	FGCReferenceInfo ReferenceInfo( GCRT_ArrayStruct, Offset );
-	ReferenceTokenStream.EmitReferenceInfo( ReferenceInfo );
-	ReferenceTokenStream.EmitStride( Stride );
-	const DWORD SkipIndexIndex = ReferenceTokenStream.EmitSkipIndexPlaceholder();
+	GetClassReferenceTokenStream().EmitReferenceInfo( ReferenceInfo );
+	GetClassReferenceTokenStream().EmitStride( Stride );
+	const DWORD SkipIndexIndex = GetClassReferenceTokenStream().EmitSkipIndexPlaceholder();
 	return SkipIndexIndex;
 }
 
@@ -1562,8 +1562,8 @@ DWORD UClass::EmitStructArrayBegin( INT Offset, INT Stride )
 void UClass::EmitStructArrayEnd( DWORD SkipIndexIndex )
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
-	const DWORD SkipIndex = ReferenceTokenStream.EmitReturn();
-	ReferenceTokenStream.UpdateSkipIndexPlaceholder( SkipIndexIndex, SkipIndex );
+	const DWORD SkipIndex = GetClassReferenceTokenStream().EmitReturn();
+	GetClassReferenceTokenStream().UpdateSkipIndexPlaceholder( SkipIndexIndex, SkipIndex );
 }
 
 /**
@@ -1578,9 +1578,9 @@ void UClass::EmitFixedArrayBegin( INT Offset, INT Stride, INT Count )
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
 	FGCReferenceInfo FixedArrayReference( GCRT_FixedArray, Offset );
-	ReferenceTokenStream.EmitReferenceInfo( FixedArrayReference );
-	ReferenceTokenStream.EmitStride( Stride );
-	ReferenceTokenStream.EmitCount( Count );
+	GetClassReferenceTokenStream().EmitReferenceInfo( FixedArrayReference );
+	GetClassReferenceTokenStream().EmitStride( Stride );
+	GetClassReferenceTokenStream().EmitCount( Count );
 }
 
 /**
@@ -1589,7 +1589,7 @@ void UClass::EmitFixedArrayBegin( INT Offset, INT Stride, INT Count )
 void UClass::EmitFixedArrayEnd()
 {
 	check( HasAnyClassFlags( CLASS_Intrinsic ) );
-	ReferenceTokenStream.EmitReturn();
+	GetClassReferenceTokenStream().EmitReturn();
 }
 
 /**
@@ -1601,6 +1601,12 @@ void UClass::AssembleReferenceTokenStream()
 {
 	if( !HasAnyFlags( RF_TokenStreamAssembled ) )
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		for (const UClass* Class = this; Class != NULL; Class = Class->GetSuperClass())
+		{
+			ReferenceTokenStream.AppendStream(Class->ClassReferenceTokenStream);
+		}
+#else
 		if( GetSuperClass() )
 		{
 			// Make sure super class has valid token stream.
@@ -1609,6 +1615,7 @@ void UClass::AssembleReferenceTokenStream()
 			// Prepend super's stream. This automatically handles removing the EOS token.
 			ReferenceTokenStream.PrependStream( GetSuperClass()->ReferenceTokenStream );
 		}
+#endif
 
 		// Emit end of stream token.
 		FGCReferenceInfo EndOfStream( GCRT_EndOfStream, 0 );
@@ -1622,6 +1629,13 @@ void UClass::AssembleReferenceTokenStream()
 	}
 }
 
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FGCReferenceTokenStream::AppendStream(const FGCReferenceTokenStream& Other)
+{
+	Tokens += Other.Tokens;
+}
+#endif
 
 /**
  * Prepends passed in stream to existing one.

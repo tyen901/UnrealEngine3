@@ -18,6 +18,7 @@ protected:
 	 */
 	virtual void UpdateComponentsInternal( UBOOL bCollisionUpdate = FALSE );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Check whether the auto-play setting should be ignored, even if enabled. By default,
 	 * this returns TRUE if the Ambient Sound's level is hidden in the editor, though subclasses may implement custom behavior.
@@ -25,5 +26,6 @@ protected:
 	 * @return TRUE if the auto-play setting should be ignored, FALSE otherwise
 	 */
 	virtual UBOOL ShouldIgnoreAutoPlay() const;
+#endif
 
 

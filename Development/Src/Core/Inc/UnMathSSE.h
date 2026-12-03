@@ -14,7 +14,7 @@
 // This depends on the environment variable DXSDK_DIR being setup by the DXSDK.
 // All projects that use D3D must add DXSDK_DIR/Inc to their include paths
 // All projects that link with D3D must add DXSDK_DIR/Lib/x(86|64) to their linker paths
-#if (_WINDOWS && !CONSOLE) || XBOX
+#if ((_WINDOWS && !CONSOLE) || XBOX) && !UE3_GENERIC_EDITOR
 	#define D3D_OVERLOADS 1
 	#include "PreWindowsApi.h"
 	#include <d3dx9.h>
@@ -614,7 +614,7 @@ FORCEINLINE void VectorMatrixMultiply( void *Result, const void* Matrix1, const 
  * @param DstMatrix		FMatrix pointer to where the result should be stored
  * @param SrcMatrix		FMatrix pointer to the Matrix to be inversed
  */
-#if ((_WINDOWS && !CONSOLE) || XBOX) && !UE3_LEAN_AND_MEAN
+#if ((_WINDOWS && !CONSOLE) || XBOX) && !UE3_LEAN_AND_MEAN && !UE3_GENERIC_EDITOR
 #define VectorMatrixInverse( DstMatrix, SrcMatrix ) D3DXMatrixInverse( (D3DXMATRIX*) DstMatrix, NULL, (const D3DXMATRIX*)SrcMatrix )
 #else
 /**
@@ -653,6 +653,11 @@ FORCEINLINE void VectorMatrixInverse( void* DstMatrix, const void* SrcMatrix )
 	Det[3]		= M[0][1]*Tmp[3][0] - M[1][1]*Tmp[3][1] + M[2][1]*Tmp[3][2];
 
 	FLOAT Determinant = M[0][0]*Det[0] - M[1][0]*Det[1] + M[2][0]*Det[2] - M[3][0]*Det[3];
+	#if UE3_GENERIC_EDITOR
+	// The Win32 D3DX routine leaves the destination untouched for singular matrices.
+	if (Determinant == 0.f)
+		return;
+#endif
 	const FLOAT	RDet = 1.0f / Determinant;
 
 	Result[0][0] =  RDet * Det[0];

@@ -721,7 +721,7 @@ void AInstancedFoliageActor::SnapInstancesForLandscape( class ULandscapeHeightfi
 
 				// Test location should remove any Z offset
 				FVector TestLocation = Abs(Instance.ZOffset) > KINDA_SMALL_NUMBER
-					?	Instance.GetInstanceTransform().TransformFVector(FVector(0,0,-Instance.ZOffset))
+					?	FVector(Instance.GetInstanceTransform().TransformFVector(FVector(0,0,-Instance.ZOffset)))
 					:	Instance.Location;
 
 				if( InInstanceBox.IsInside(TestLocation) )

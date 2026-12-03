@@ -78,45 +78,18 @@ void UPackageMap::Copy( UPackageMap* Other )
 
 UBOOL UPackageMap::SerializeName(FArchive& Ar, FName& Name)
 {
-	if (Ar.IsLoading())
+	if( Ar.IsLoading() )
 	{
-		BYTE bHardcoded = 0;
-		Ar.SerializeBits(&bHardcoded, 1);
-		if (bHardcoded)
-		{
-			// replicated by hardcoded index
-			DWORD NameIndex;
-			Ar.SerializeInt(NameIndex, MAX_NETWORKED_HARDCODED_NAME + 1);
-			Name = EName(NameIndex);
-			// hardcoded names never have a Number
-		}
-		else
-		{
-			// replicated by string
-			FString InString;
-			INT InNumber;
-			Ar << InString << InNumber;
-			Name = FName(*InString, InNumber);
-		}
+		FString Spelling;
+		INT Number;
+		Ar << Spelling << Number;
+		Name = FName(*Spelling, Number);
 	}
-	else if (Ar.IsSaving())
+	else if( Ar.IsSaving() )
 	{
-		BYTE bHardcoded = Name.GetIndex() <= MAX_NETWORKED_HARDCODED_NAME;
-		Ar.SerializeBits(&bHardcoded, 1);
-		if (bHardcoded)
-		{
-			// send by hardcoded index
-			checkSlow(Name.GetNumber() <= 0); // hardcoded names should never have a Number
-			DWORD NameIndex = DWORD(Name.GetIndex());
-			Ar.SerializeInt(NameIndex, MAX_NETWORKED_HARDCODED_NAME + 1);
-		}
-		else
-		{
-			// send by string
-			FString OutString = Name.GetNameString();
-			INT OutNumber = Name.GetNumber();
-			Ar << OutString << OutNumber;
-		}
+		FString Spelling = Name.GetNameString();
+		INT Number = Name.GetNumber();
+		Ar << Spelling << Number;
 	}
 	return TRUE;
 }

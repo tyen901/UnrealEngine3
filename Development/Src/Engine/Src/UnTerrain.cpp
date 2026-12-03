@@ -3284,6 +3284,9 @@ void ATerrain::BuildCollisionData()
 		UTerrainComponent* Component = TerrainComponents(CompIndex);
 		if (Component)
 		{
+#if UE3_GENERIC_EDITOR
+			Component->RetireEditorHeightField();
+#endif
 			Component->BuildCollisionData();
 		}
 	}
@@ -4282,7 +4285,7 @@ void ATerrain::RecacheVisibilityFlags()
 void UTerrainComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 {
 	Super::AddReferencedObjects(ObjectArray);
-	if(LightMap != NULL)
+	if(IsValidRef(LightMap))
 	{
 		LightMap->AddReferencedObjects(ObjectArray);
 	}
@@ -5275,10 +5278,10 @@ void UTerrainMaterial::PostLoad()
  */
 void UTerrainLayerSetup::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	UBOOL bRecacheWeightMaps = FALSE;
+	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
+	UBOOL bRecacheWeightMaps = PropertyThatChanged == NULL;
 	UBOOL bRecacheMaterial = TRUE;
 
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
 	if (PropertyThatChanged != NULL)
 	{
 		debugf(TEXT("TerrainLayerSetup: PostEditChange for %s"), *(PropertyThatChanged->GetName()));
@@ -5298,7 +5301,8 @@ void UTerrainLayerSetup::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 			bRecacheWeightMaps = TRUE;
 		}
 		else
-		if (appStricmp(*(PropertyThatChanged->GetName()), TEXT("Material")) == 0)
+		if ((appStricmp(*(PropertyThatChanged->GetName()), TEXT("Material")) == 0) ||
+			(appStricmp(*(PropertyThatChanged->GetName()), TEXT("Materials")) == 0))
 		{
 			bRecacheWeightMaps = TRUE;
 		}

@@ -2411,10 +2411,12 @@ void WxAnimSetViewer::OnSoftBodyGenerate( wxCommandEvent& In )
 	{
 		PreviewSkelComp->TermSoftBodySim(NULL);
 		FlushRenderingCommands();
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY
 		PreviewSkelComp->SkeletalMesh->ClearSoftBodyMeshCache();
-		BuildSoftBodyMapping(*PreviewSkelComp->SkeletalMesh);	
-#endif	//#if WITH_NOVODEX
+#endif
+#if WIN32 && (UE3_GENERIC_EDITOR || (WITH_NOVODEX && !NX_DISABLE_SOFTBODY))
+		BuildSoftBodyMapping(*PreviewSkelComp->SkeletalMesh);
+#endif
 		PreviewSkelComp->InitSoftBodySimBuffers();
 		if(PreviewSkelComp->bEnableSoftBodySimulation)
 		{

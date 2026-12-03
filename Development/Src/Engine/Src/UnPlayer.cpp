@@ -28,8 +28,8 @@
 	#include "RealD/RealD.h"
 #endif
 
-#include "GFxUIClasses.h"
 #if WITH_GFx
+#include "GFxUIClasses.h"
 #include "ScaleformEngine.h"
 #endif // WITH_GFx
 

@@ -332,14 +332,14 @@ void FD3D11DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI,
 {
 	DYNAMIC_CAST_D3D11RESOURCE(Surface,SourceSurface);
 
-	FD3D11Texture2D* ResolveTarget2D = ResolveParams.ResolveTarget ? (FD3D11Texture2D*)ResolveParams.ResolveTarget : SourceSurface->ResolveTarget2D;
+	FD3D11Texture2D* ResolveTarget2D = ResolveParams.ResolveTarget ? (FD3D11Texture2D*)ResolveParams.ResolveTarget : SourceSurface->ResolveTarget2D.GetReference();
 	FD3D11TextureCube* ResolveTargetCube = SourceSurface->ResolveTargetCube;
 
 	check(ResolveTarget2D || ResolveTargetCube);
 
 	ID3D11Texture2D* ResolveTargetResource = ResolveTarget2D ? ResolveTarget2D->Resource : ResolveTargetCube->Resource;
 	if(	SourceSurface->Resource &&
-		SourceSurface->Resource != ResolveTargetResource)
+		SourceSurface->Resource.GetReference() != ResolveTargetResource)
 	{
 		if (bTrackingEvents && CurrentEventNode)
 		{

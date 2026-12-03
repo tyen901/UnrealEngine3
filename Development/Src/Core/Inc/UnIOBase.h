@@ -627,7 +627,7 @@ protected:
 	FAsyncIOSystemWindows
 -----------------------------------------------------------------------------*/
 
-#if _MSC_VER && !(defined XBOX)
+#if _WINDOWS && !XBOX
 /**
  * Windows specific implementation of async IO system. @todo move to PlatformWindows project
  */

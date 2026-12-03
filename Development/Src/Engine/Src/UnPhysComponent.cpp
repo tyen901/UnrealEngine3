@@ -8,6 +8,131 @@
 #include "UnSkeletalRender.h"
 #include "UnTerrain.h"
 
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#include "../PhysX4/UE3PhysX4Constraints.h"
+
+namespace
+{
+	UE3RigidPose ComponentPhysicsPose(const FMatrix& Transform)
+	{
+		const FVector Position = Transform.GetOrigin() * U2PScale;
+		FQuat Rotation(Transform);
+		Rotation.Normalize();
+		const UE3RigidPose Pose = {{Position.X, Position.Y, Position.Z}, Rotation.X, Rotation.Y, Rotation.Z, Rotation.W};
+		return Pose;
+	}
+
+	void SetEditorAwake(URB_BodyInstance* Instance, bool Awake)
+	{
+		if(Instance && Instance->EditorRigidBody && !UE3RigidBodySetAwake(Instance->EditorRigidBody, Awake))
+		{
+			appErrorf(TEXT("Could not update the wake state of %s."), *Instance->GetFullName());
+		}
+	}
+
+	void SetEditorSkeletalAwake(USkeletalMeshComponent& Component, FName BoneName, bool Awake)
+	{
+		UPhysicsAssetInstance* Asset = Component.PhysicsAssetInstance;
+		if(!Asset)
+		{
+			SetEditorAwake(Component.BodyInstance, Awake);
+		}
+		else if(BoneName == NAME_None)
+		{
+			for(INT Index = 0; Index < Asset->Bodies.Num(); ++Index)
+			{
+				SetEditorAwake(Asset->Bodies(Index), Awake);
+			}
+		}
+		else
+		{
+			SetEditorAwake(Asset->FindBodyInstance(BoneName, Component.PhysicsAsset), Awake);
+		}
+	}
+
+	UBOOL ReadEditorAwake(UE3RigidBody* Body)
+	{
+		bool Awake = false;
+		if(Body && !UE3RigidBodyGetAwake(Body, Awake))
+		{
+			appErrorf(TEXT("Could not read editor rigid-body wake state."));
+		}
+		return Awake;
+	}
+
+	UE3RigidBody* FindEditorBody(UPrimitiveComponent& Component, FName BoneName)
+	{
+		if(USkeletalMeshComponent* Skeletal = Cast<USkeletalMeshComponent>(&Component))
+		{
+			return Skeletal->GetEditorRigidBody(BoneName);
+		}
+		return Component.BodyInstance ? Component.BodyInstance->EditorRigidBody : NULL;
+	}
+
+	UE3PhysicsPoint EditorPoint(const FVector& Point)
+	{
+		const UE3PhysicsPoint Result = {Point.X, Point.Y, Point.Z};
+		return Result;
+	}
+
+	bool IsEditorSimulatedBody(const UE3RigidBody* Body)
+	{
+		return Body && UE3RigidBodyIsDynamic(Body) && !UE3RigidBodyIsKinematic(Body);
+	}
+
+	void SetEditorCollisionNotify(URB_BodyInstance* Instance, UBOOL Notify)
+	{
+		if(Instance && Instance->EditorRigidBody && !UE3RigidBodySetNotify(Instance->EditorRigidBody, Notify != 0))
+		{
+			appErrorf(TEXT("Could not update rigid-body collision notifications for %s."), *Instance->GetFullName());
+		}
+	}
+
+	void SetEditorCollisionChannels(UE3RigidBody* Body, const UPrimitiveComponent& Component)
+	{
+		if(Body && !UE3RigidBodySetCollisionChannels(Body, Component.RBChannel, Component.RBCollideWithChannels.Bitfield))
+		{
+			appErrorf(TEXT("Could not update rigid-body collision channels for %s."), *Component.GetFullName());
+		}
+	}
+
+	void SetEditorDominance(UE3RigidBody* Body, BYTE Group, const UPrimitiveComponent& Component)
+	{
+		if(IsEditorSimulatedBody(Body) && !UE3RigidBodySetDominance(Body, Group))
+		{
+			appErrorf(TEXT("Could not update rigid-body dominance for %s."), *Component.GetFullName());
+		}
+	}
+
+	bool SetEditorBodyRotation(UE3RigidBody* Body, const FRotator& Rotation)
+	{
+		const FQuat Q = Rotation.Quaternion();
+		const UE3PhysicsRotation Value = {Q.X, Q.Y, Q.Z, Q.W};
+		return UE3RigidBodySetPose(Body, NULL, &Value);
+	}
+
+	void SyncRigidBodyOwner(AActor* Owner)
+	{
+		if(Owner && Owner->Physics == PHYS_RigidBody)
+		{
+			Owner->SyncActorToRBPhysics();
+		}
+	}
+
+	void __cdecl ClearEditorGrab(void* User)
+	{
+		URB_Handle& Handle = *static_cast<URB_Handle*>(User);
+		Handle.EditorHandle = NULL;
+		Handle.GrabbedComponent = NULL;
+		Handle.GrabbedBoneName = NAME_None;
+		Handle.bRotationConstrained = FALSE;
+		Handle.bInterpolating = FALSE;
+	}
+
+}
+#endif
+
 #if WITH_NOVODEX
 #include "UnNovodexSupport.h"
 #include "UnSoftBodySupport.h"
@@ -220,7 +345,9 @@ static void AddForceFieldToCloth(NxCloth* Cloth, FForceApplicator* Applicator, F
 
 void UPrimitiveComponent::WakeRigidBody(FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorAwake(BodyInstance, true);
+#elif WITH_NOVODEX
 	NxActor* Actor = GetNxActor(BoneName);
 	if (Actor)
 		Actor->wakeUp();
@@ -238,7 +365,9 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execWakeRigidBody);
 
 void UPrimitiveComponent::PutRigidBodyToSleep(FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorAwake(BodyInstance, false);
+#elif WITH_NOVODEX
 	
 	NxActor* Actor = GetNxActor(BoneName);
 	if (Actor)
@@ -265,7 +394,13 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execPutRigidBodyToSleep);
 
 void UPrimitiveComponent::SetBlockRigidBody(UBOOL bNewBlockRigidBody)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(BodyInstance)
+	{
+		const URB_BodySetup* Setup = GetRBBodySetup();
+		BodyInstance->SetBlockRigidBody(bNewBlockRigidBody && !(Setup && Setup->bNoCollision));
+	}
+#elif WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	if(Actor)
 	{
@@ -299,7 +434,9 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execSetBlockRigidBody);
 /** Indicates  */
 void UPrimitiveComponent::SetNotifyRigidBodyCollision(UBOOL bNewNotifyRigidBodyCollision)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorCollisionNotify(BodyInstance, bNewNotifyRigidBodyCollision);
+#elif WITH_NOVODEX
 	if (BodyInstance != NULL)
 	{
 		NxActor* nActor = BodyInstance->GetNxActor();
@@ -358,13 +495,12 @@ void UPrimitiveComponent::SetPhysMaterialOverride(UPhysicalMaterial* NewPhysMate
 	// Save ref to PhysicalMaterial
 	PhysMaterialOverride = NewPhysMaterial;
 
-#if WITH_NOVODEX
-	if( BodyInstance != NULL )
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+	if(BodyInstance)
 	{
-		// Go through the chain of physical materials and update the NxActor
 		BodyInstance->UpdatePhysMaterialOverride();
 	}
-#endif // WITH_NOVODEX
+#endif
 }
 
 /** Script handler for SetPhysMaterialOverride. */
@@ -385,7 +521,9 @@ void UPrimitiveComponent::SetRBDominanceGroup(BYTE InDomGroup)
 {
 	BYTE UseGroup = Clamp<BYTE>(InDomGroup, 0, 31);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorDominance(FindEditorBody(*this, NAME_None), UseGroup, *this);
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor();
 	if(nActor && nActor->isDynamic() && !nActor->readBodyFlag(NX_BF_KINEMATIC))
 	{
@@ -422,7 +560,13 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execGetRootBodyInstance);
 
 void UPrimitiveComponent::SetRBLinearVelocity(const FVector& NewVel, UBOOL bAddToCurrent)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*this, NAME_None);
+	if(IsEditorSimulatedBody(Body) && !UE3RigidBodySetLinearVelocity(Body, EditorPoint(NewVel * U2PScale), bAddToCurrent != 0))
+	{
+		appErrorf(TEXT("Could not set the rigid-body linear velocity of %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor();
 	if (nActor)
 	{
@@ -453,7 +597,13 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execSetRBLinearVelocity);
 
 void UPrimitiveComponent::SetRBAngularVelocity(const FVector& NewAngVel, UBOOL bAddToCurrent)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*this, NAME_None);
+	if(IsEditorSimulatedBody(Body) && !UE3RigidBodySetAngularVelocity(Body, EditorPoint(NewAngVel), bAddToCurrent != 0, NULL))
+	{
+		appErrorf(TEXT("Could not set the rigid-body angular velocity of %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor();
 	if (nActor)
 	{
@@ -520,7 +670,18 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execRetardRBLinearVelocity);
 
 void UPrimitiveComponent::SetRBPosition(const FVector& NewPos, FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(UE3RigidBody* Body = FindEditorBody(*this, BoneName))
+	{
+		const UE3PhysicsPoint Position = EditorPoint(NewPos * U2PScale);
+		if(!UE3RigidBodySetPose(Body, &Position, NULL))
+		{
+			appErrorf(TEXT("Could not set the rigid-body position of %s."), *GetFullName());
+			return;
+		}
+		SyncRigidBodyOwner(Owner);
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor(BoneName);
 	if (nActor != NULL)
 	{
@@ -537,7 +698,17 @@ void UPrimitiveComponent::SetRBPosition(const FVector& NewPos, FName BoneName)
 
 void UPrimitiveComponent::SetRBRotation(const FRotator& NewRot, FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(UE3RigidBody* Body = FindEditorBody(*this, BoneName))
+	{
+		if(!SetEditorBodyRotation(Body, NewRot))
+		{
+			appErrorf(TEXT("Could not set the rigid-body rotation of %s."), *GetFullName());
+			return;
+		}
+		SyncRigidBodyOwner(Owner);
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor(BoneName);
 	if (nActor != NULL)
 	{
@@ -577,7 +748,9 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execSetRBRotation);
 
 UBOOL UPrimitiveComponent::RigidBodyIsAwake(FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	return ReadEditorAwake(BodyInstance ? BodyInstance->EditorRigidBody : NULL);
+#elif WITH_NOVODEX
 	NxActor* Actor = NULL;
 	
 	Actor = GetNxActor(BoneName);
@@ -605,7 +778,17 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execRigidBodyIsAwake);
 
 void UPrimitiveComponent::AddImpulse(FVector Impulse, FVector Position, FName BoneName, UBOOL bVelChange)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*this, BoneName);
+	if(IsEditorSimulatedBody(Body))
+	{
+		const UE3PhysicsPoint At = EditorPoint(Position * U2PScale);
+		if(!UE3RigidBodyAddImpulse(Body, EditorPoint(Impulse * U2PScale), Position.IsZero() ? NULL : &At, bVelChange != 0))
+		{
+			appErrorf(TEXT("Could not apply a rigid-body impulse to %s."), *GetFullName());
+		}
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor(BoneName);
 	if(nActor && nActor->isDynamic() && !nActor->readBodyFlag(NX_BF_KINEMATIC))
 	{
@@ -818,7 +1001,17 @@ void UPrimitiveComponent::AddForceField(FForceApplicator* Applicator, const FBox
 // ADD FORCE
 void UPrimitiveComponent::AddForce(FVector Force, FVector Position, FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*this, BoneName);
+	if(IsEditorSimulatedBody(Body))
+	{
+		const UE3PhysicsPoint At = EditorPoint(Position * U2PScale);
+		if(!UE3RigidBodyAddForce(Body, EditorPoint(Force), Position.IsZero() ? NULL : &At))
+		{
+			appErrorf(TEXT("Could not apply a rigid-body force to %s."), *GetFullName());
+		}
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor(BoneName);
 	if(nActor && nActor->isDynamic() && !nActor->readBodyFlag(NX_BF_KINEMATIC))
 	{
@@ -860,7 +1053,13 @@ IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execAddForce);
 // ADD TORQUE
 void UPrimitiveComponent::AddTorque(FVector Torque, FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*this, BoneName);
+	if(IsEditorSimulatedBody(Body) && !UE3RigidBodyAddTorque(Body, EditorPoint(Torque)))
+	{
+		appErrorf(TEXT("Could not apply a rigid-body torque to %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor(BoneName);
 	if(nActor && nActor->isDynamic() && !nActor->readBodyFlag(NX_BF_KINEMATIC))
 	{
@@ -920,7 +1119,21 @@ void UPrimitiveComponent::GetAllNxActors(TArray<class NxActor*>& OutActors)
 
 void UPrimitiveComponent::UpdateRBKinematicData()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(!BodyInstance || !BodyInstance->EditorRigidBody || !UE3RigidBodyIsKinematic(BodyInstance->EditorRigidBody))
+	{
+		return;
+	}
+	FVector Scale;
+	FMatrix Transform;
+	GetTransformAndScale(Transform, Scale);
+	check(!Transform.ContainsNaN());
+	if(!Scale.IsNearlyZero() && Transform.Determinant() > KINDA_SMALL_NUMBER &&
+		!UE3RigidBodyMoveKinematic(BodyInstance->EditorRigidBody, ComponentPhysicsPose(Transform), KINDA_SMALL_NUMBER))
+	{
+		appErrorf(TEXT("Could not update the kinematic rigid body for %s."), *GetFullName());
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor();
 
 	if(!nActor || !nActor->isDynamic() || !nActor->readBodyFlag(NX_BF_KINEMATIC) || nActor->readBodyFlag(NX_BF_FROZEN))
@@ -1203,7 +1416,9 @@ void UPrimitiveComponent::SetRBCollisionChannels(FRBCollisionChannelContainer Ch
 /** Internal function that updates physics objects to match the RBChannel/RBCollidesWithChannel info. */
 void UPrimitiveComponent::UpdatePhysicsToRBChannels()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorCollisionChannels(FindEditorBody(*this, NAME_None), *this);
+#elif WITH_NOVODEX
 	NxGroupsMask NewMask = CreateGroupsMask(RBChannel, &RBCollideWithChannels);
 
 #if !FINAL_RELEASE
@@ -1242,7 +1457,17 @@ void USkeletalMeshComponent::UpdatePhysicsToRBChannels()
 		return;
 	}
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(PhysicsAssetInstance)
+	{
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			check(Instance);
+			SetEditorCollisionChannels(Instance->EditorRigidBody, *this);
+		}
+	}
+#elif WITH_NOVODEX
 	NxGroupsMask NewMask = CreateGroupsMask(RBChannel, &RBCollideWithChannels);
 
 #if !FINAL_RELEASE
@@ -1312,7 +1537,9 @@ void UPrimitiveComponent::execSetRBChannel( FFrame& Stack, RESULT_DECL )
 /** Force the physics of this skeletal mesh to start simulating. Will do nothing if this object is fixed though. */
 void USkeletalMeshComponent::WakeRigidBody(FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorSkeletalAwake(*this, BoneName, true);
+#elif WITH_NOVODEX
 #if !FINAL_RELEASE
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
@@ -1348,7 +1575,9 @@ void USkeletalMeshComponent::WakeRigidBody(FName BoneName)
 /** Force the physics of this skeletal mesh to start sleeping. Will do nothing if this object is fixed though. */
 void USkeletalMeshComponent::PutRigidBodyToSleep(FName BoneName)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorSkeletalAwake(*this, BoneName, false);
+#elif WITH_NOVODEX
 #if !FINAL_RELEASE
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
@@ -1381,9 +1610,45 @@ void USkeletalMeshComponent::PutRigidBodyToSleep(FName BoneName)
 #endif // WITH_NOVODEX
 }
 
+#if UE3_GENERIC_EDITOR
+UE3RigidBody* USkeletalMeshComponent::GetEditorRigidBody(FName BoneName)
+{
+	URB_BodyInstance* Instance = BodyInstance;
+	if(PhysicsAssetInstance)
+	{
+		if(BoneName == NAME_None)
+		{
+			const INT RootIndex = PhysicsAssetInstance->RootBodyIndex;
+			Instance = PhysicsAssetInstance->Bodies.IsValidIndex(RootIndex) ?
+				PhysicsAssetInstance->Bodies(RootIndex) : NULL;
+		}
+		else
+		{
+			Instance = PhysicsAssetInstance->FindBodyInstance(BoneName, PhysicsAsset);
+		}
+	}
+	return Instance ? Instance->EditorRigidBody : NULL;
+}
+#endif
+
 /** If NAME_None is specified, return TRUE is ANY body is awake. */
 UBOOL USkeletalMeshComponent::RigidBodyIsAwake( FName BoneName )
 {
+#if UE3_GENERIC_EDITOR
+	if(!PhysicsAssetInstance || bUseSingleBodyPhysics || BoneName != NAME_None)
+	{
+		return ReadEditorAwake(GetEditorRigidBody(BoneName));
+	}
+	for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+	{
+		const URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+		if(Instance && ReadEditorAwake(Instance->EditorRigidBody))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+#else
 	if(bUseSingleBodyPhysics || BoneName != NAME_None)
 	{
 		return Super::RigidBodyIsAwake(BoneName);
@@ -1412,6 +1677,7 @@ UBOOL USkeletalMeshComponent::RigidBodyIsAwake( FName BoneName )
 #endif // WITH_NOVODEX
 
 	return bAwake;
+#endif
 }
 
 
@@ -1462,7 +1728,17 @@ void USkeletalMeshComponent::SetBlockRigidBody(UBOOL bNewBlockRigidBody)
 
 void USkeletalMeshComponent::SetNotifyRigidBodyCollision(UBOOL bNewNotifyRigidBodyCollision)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(PhysicsAssetInstance)
+	{
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			checkSlow(Instance);
+			SetEditorCollisionNotify(Instance, bNewNotifyRigidBodyCollision);
+		}
+	}
+#elif WITH_NOVODEX
 	if(PhysicsAssetInstance != NULL)
 	{
 		// Iterate over each bone/body.
@@ -1534,7 +1810,17 @@ void USkeletalMeshComponent::SetRBDominanceGroup(BYTE InDomGroup)
 
 	BYTE UseGroup = Clamp<BYTE>(InDomGroup, 0, 31);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(PhysicsAssetInstance)
+	{
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			check(Instance);
+			SetEditorDominance(Instance->EditorRigidBody, UseGroup, *this);
+		}
+	}
+#elif WITH_NOVODEX
 	if(PhysicsAssetInstance)
 	{
 		for(INT BodyIndex=0; BodyIndex<PhysicsAssetInstance->Bodies.Num(); BodyIndex++)
@@ -1571,7 +1857,27 @@ URB_BodyInstance* USkeletalMeshComponent::GetRootBodyInstance()
 
 void USkeletalMeshComponent::SetRBLinearVelocity(const FVector& NewVel, UBOOL bAddToCurrent)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(bUseSingleBodyPhysics)
+	{
+		Super::SetRBLinearVelocity(NewVel, bAddToCurrent);
+	}
+	else if(PhysicsAssetInstance)
+	{
+		const UE3PhysicsPoint Velocity = EditorPoint(NewVel * U2PScale);
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			check(Instance);
+			UE3RigidBody* Body = Instance->EditorRigidBody;
+			if(IsEditorSimulatedBody(Body) && !UE3RigidBodySetLinearVelocity(Body, Velocity, bAddToCurrent != 0))
+			{
+				appErrorf(TEXT("Could not set the skeletal rigid-body linear velocity of %s."), *GetFullName());
+				return;
+			}
+		}
+	}
+#elif WITH_NOVODEX
 	if(bUseSingleBodyPhysics)
 	{
 		Super::SetRBLinearVelocity(NewVel, bAddToCurrent);
@@ -1610,7 +1916,28 @@ void USkeletalMeshComponent::SetRBLinearVelocity(const FVector& NewVel, UBOOL bA
 
 void USkeletalMeshComponent::SetRBAngularVelocity(const FVector& NewAngVel, UBOOL bAddToCurrent)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(bUseSingleBodyPhysics)
+	{
+		Super::SetRBAngularVelocity(NewAngVel, bAddToCurrent);
+	}
+	else if(URB_BodyInstance* Root = GetRootBodyInstance())
+	{
+		const UE3PhysicsPoint Center = EditorPoint(Root->GetUnrealWorldTM().GetOrigin() * U2PScale);
+		const UE3PhysicsPoint Velocity = EditorPoint(NewAngVel);
+		for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+		{
+			URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+			check(Instance);
+			UE3RigidBody* Body = Instance->EditorRigidBody;
+			if(IsEditorSimulatedBody(Body) && !UE3RigidBodySetAngularVelocity(Body, Velocity, bAddToCurrent != 0, &Center))
+			{
+				appErrorf(TEXT("Could not set the skeletal rigid-body angular velocity of %s."), *GetFullName());
+				return;
+			}
+		}
+	}
+#elif WITH_NOVODEX
 	if(bUseSingleBodyPhysics)
 	{
 		Super::SetRBAngularVelocity(NewAngVel, bAddToCurrent);
@@ -1745,7 +2072,29 @@ void USkeletalMeshComponent::SetRBPosition(const FVector& NewPos, FName BoneName
 	}
 	else
 	{
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+		if(URB_BodyInstance* Root = GetRootBodyInstance())
+		{
+			const UE3PhysicsPoint Position = EditorPoint(NewPos * U2PScale);
+			const UE3PhysicsPoint Delta = EditorPoint((NewPos - Root->GetUnrealWorldTM().GetOrigin()) * U2PScale);
+			if(!UE3RigidBodySetPose(Root->EditorRigidBody, &Position, NULL))
+			{
+				appErrorf(TEXT("Could not set the skeletal root position of %s."), *GetFullName());
+				return;
+			}
+			for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+			{
+				URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+				check(Instance);
+				if(Instance != Root && Instance->EditorRigidBody && !UE3RigidBodyTranslate(Instance->EditorRigidBody, Delta))
+				{
+					appErrorf(TEXT("Could not translate the skeletal rigid bodies of %s."), *GetFullName());
+					return;
+				}
+			}
+			SyncRigidBodyOwner(Owner);
+		}
+#elif WITH_NOVODEX
 		// calculate the deltas to get the root body to NewPos
 		URB_BodyInstance* RootBodyInst = PhysicsAssetInstance->Bodies(PhysicsAssetInstance->RootBodyIndex);
 		if(RootBodyInst->IsValidBodyInstance())
@@ -1799,7 +2148,29 @@ void USkeletalMeshComponent::SetRBRotation(const FRotator& NewRot, FName BoneNam
 	}
 	else
 	{
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+		if(URB_BodyInstance* Root = GetRootBodyInstance())
+		{
+			const FRotator Delta = NewRot - Root->GetUnrealWorldTM().Rotator();
+			if(!SetEditorBodyRotation(Root->EditorRigidBody, NewRot))
+			{
+				appErrorf(TEXT("Could not set the skeletal root rotation of %s."), *GetFullName());
+				return;
+			}
+			for(INT Index = 0; Index < PhysicsAssetInstance->Bodies.Num(); ++Index)
+			{
+				URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Index);
+				check(Instance);
+				if(Instance != Root && Instance->EditorRigidBody &&
+					!SetEditorBodyRotation(Instance->EditorRigidBody, Instance->GetUnrealWorldTM().Rotator() + Delta))
+				{
+					appErrorf(TEXT("Could not rotate the skeletal rigid bodies of %s."), *GetFullName());
+					return;
+				}
+			}
+			SyncRigidBodyOwner(Owner);
+		}
+#elif WITH_NOVODEX
 		// calculate the deltas to get the root body to NewRot
 		URB_BodyInstance* RootBodyInst = PhysicsAssetInstance->Bodies(PhysicsAssetInstance->RootBodyIndex);
 		if(RootBodyInst->IsValidBodyInstance())
@@ -1869,7 +2240,7 @@ void USkeletalMeshComponent::UpdateFullAnimWeightBodiesFlag()
 // Start up actual articulated physics for this 
 void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 
 	// we don't want skelmesh physx assets initialized in the editor (used to get short circuited by lack of RBPhysScene, but we have one in the editor now)
 	if( !GIsGame )
@@ -1957,7 +2328,7 @@ void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
  */
 void USkeletalMeshComponent::TermArticulated(FRBPhysScene* Scene)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	if(!PhysicsAssetInstance)
 	{
 		return;
@@ -4847,7 +5218,7 @@ FKCachedConvexData* UStaticMeshComponent::GetCachedPhysConvexData(const FVector&
 /** Create physics representation for this static mesh. */
 void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	// If no StaticMesh, or no physics scene, or we already have a BodyInstance, do nothing.
 	if( !StaticMesh || !GWorld->RBPhysScene || BodyInstance || bDisableAllRigidBody)
 	{
@@ -4866,9 +5237,61 @@ void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 	{
 		Super::InitComponentRBPhys(bFixed);
 	}
-	// If we are not using the BodySetup, then we need to create a Novodex tri-mesh shape based on the StaticMesh and instance it in the scene.
 	else
 	{
+#if UE3_GENERIC_EDITOR
+		if(!bFixed)
+		{
+			debugf(NAME_Warning, TEXT("Per-triangle static mesh collision requires a fixed body: %s."), *GetFullName());
+			return;
+		}
+
+		FMatrix Transform;
+		FVector Scale;
+		GetTransformAndScale(Transform, Scale);
+		UE3PhysicsScene* Scene = GetEditorPhysicsScene(GWorld->RBPhysScene);
+		UE3CollisionGeometry* Geometry = StaticMesh->GetEditorRigidGeometry(Scene, Scale);
+		if(!Geometry)
+		{
+			debugf(NAME_Error, TEXT("Could not cook per-triangle collision for %s."), *GetFullName());
+			return;
+		}
+
+		check(GEngine->DefaultPhysMaterial);
+		UPhysicalMaterial* PhysMat = PhysMaterialOverride;
+		if(!PhysMat)
+		{
+			const URB_BodySetup* Setup = StaticMesh->BodySetup;
+			PhysMat = Setup && Setup->PhysMaterial ? Setup->PhysMaterial : GEngine->DefaultPhysMaterial;
+		}
+		if(PhysMat->bEnableAnisotropicFriction || PhysMat->bForceConeFriction)
+		{
+			appErrorf(TEXT("Unsupported per-triangle friction mode on %s."), *GetFullName());
+			return;
+		}
+
+		URB_BodyInstance* Instance = GWorld->InstanceRBBody(NULL);
+		Instance->BodyData = NULL;
+		Instance->OwnerComponent = this;
+
+		UE3RigidDesc Desc = {};
+		Desc.Pose = ComponentPhysicsPose(Transform);
+		Desc.User = Instance;
+		Desc.MaterialUser = PhysMat;
+		Desc.Material = {PhysMat->Friction, PhysMat->Restitution};
+		Desc.Channel = RBChannel;
+		Desc.CollidesWith = RBCollideWithChannels.Bitfield;
+		Desc.Flags = UE3_BODY_STATIC | UE3_BODY_RESPONSE |
+			(BlockRigidBody ? UE3_BODY_COLLISION : 0);
+		Instance->EditorRigidBody = UE3AttachFixedGeometry(Scene, Geometry, Desc);
+		if(!Instance->EditorRigidBody)
+		{
+			GWorld->ReturnRBBody(Instance);
+			debugf(NAME_Error, TEXT("Could not attach per-triangle collision for %s."), *GetFullName());
+			return;
+		}
+		BodyInstance = Instance;
+#else
 #if PERF_SHOW_PHYS_INIT_COSTS
 		DOUBLE StartPerTriStaticMesh = appSeconds();
 #endif
@@ -5061,6 +5484,7 @@ void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 #if PERF_SHOW_PHYS_INIT_COSTS
 		TotalPerTriStaticMeshTime += (appSeconds() - StartPerTriStaticMesh);
 #endif
+#endif
 	}
 #endif // WITH_NOVODEX
 }
@@ -5074,7 +5498,13 @@ void UStaticMeshComponent::TermComponentRBPhys(FRBPhysScene* InScene)
 
 void UStaticMesh::ClearPhysMeshCache()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	for(INT Index = 0; Index < EditorCollisionMeshes.Num(); ++Index)
+	{
+		UE3RetireCollisionGeometry(EditorCollisionMeshes(Index).Geometry);
+	}
+	EditorCollisionMeshes.Empty();
+#elif WITH_NOVODEX
 	// When we destroy the StaticMesh, add any Novodex meshes that were created for it to the 'pending destroy' list.
 	// They should not be being used by anything if the StaticMesh is being GC'd
 
@@ -5135,8 +5565,13 @@ void UBrushComponent::BuildSimpleBrushCollision()
 		return;
 	}
 
-	// Get the prepivot from the Actor owner (if there is one).
-	FVector PrePivot = Owner->PrePivot;
+#if UE3_GENERIC_EDITOR
+	if(EditorBrushGeometry)
+	{
+		UE3RetireCollisionGeometry(EditorBrushGeometry);
+		EditorBrushGeometry = NULL;
+	}
+#endif
 
 	// Convert collision model into convex hulls.
 	BrushAggGeom.~FKAggregateGeom();
@@ -5169,7 +5604,127 @@ void UBrushComponent::BuildPhysBrushData()
 
 void UBrushComponent::InitComponentRBPhys(UBOOL bFixed)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(!GWorld->RBPhysScene || BodyInstance || bDisableAllRigidBody)
+	{
+		return;
+	}
+
+	const APhysicsVolume* Volume = Cast<APhysicsVolume>(Owner);
+	const UBOOL bWaterVolume = Volume && Volume->bWaterVolume;
+	const UBOOL bStatic = Owner && Owner->IsStatic();
+	if(bStatic && !BlockRigidBody && !bWaterVolume)
+	{
+		return;
+	}
+	if(bFluidDrain || bFluidTwoWay)
+	{
+		appErrorf(TEXT("Brush %s requires a rigid body fluid contact provider."), *GetFullName());
+		return;
+	}
+	if(!bFixed)
+	{
+		debugf(NAME_Warning, TEXT("Brush collision remains kinematic for %s."), *GetFullName());
+	}
+
+	FVector Scale = this->Scale * Scale3D;
+	if(Owner)
+	{
+		Scale *= Owner->DrawScale * Owner->DrawScale3D;
+	}
+	if(EditorBrushGeometry && !(EditorBrushGeometryScale - Scale).IsNearlyZero())
+	{
+		UE3RetireCollisionGeometry(EditorBrushGeometry);
+		EditorBrushGeometry = NULL;
+	}
+
+	UE3PhysicsScene* Scene = GetEditorPhysicsScene(GWorld->RBPhysScene);
+	if(!EditorBrushGeometry)
+	{
+		if(Brush)
+		{
+			BuildSimpleBrushCollision();
+		}
+		if(!BrushAggGeom.ConvexElems.Num())
+		{
+			if(CachedPhysBrushData.CachedConvexElements.Num())
+			{
+				appErrorf(TEXT("Brush %s has only legacy cooked collision."), *GetFullName());
+			}
+			return;
+		}
+
+		TArray<UE3PhysicsPoint> Points;
+		TArray<INT> Offsets;
+		const FVector PhysicsScale = Scale * U2PScale;
+		for(INT Index = 0; Index < BrushAggGeom.ConvexElems.Num(); ++Index)
+		{
+			const FKConvexElem& Hull = BrushAggGeom.ConvexElems(Index);
+			if(Hull.VertexData.Num() < 4)
+			{
+				continue;
+			}
+			Offsets.AddItem(Points.Num());
+			for(INT PointIndex = 0; PointIndex < Hull.VertexData.Num(); ++PointIndex)
+			{
+				const FVector Vertex = Hull.VertexData(PointIndex) * PhysicsScale;
+				const UE3PhysicsPoint Point = {Vertex.X, Vertex.Y, Vertex.Z};
+				Points.AddItem(Point);
+			}
+		}
+		Offsets.AddItem(Points.Num());
+
+		TArray<UE3PointSpan> Hulls;
+		for(INT Index = 1; Index < Offsets.Num(); ++Index)
+		{
+			const UE3PointSpan Hull = {Points.GetTypedData() + Offsets(Index - 1), UINT(Offsets(Index) - Offsets(Index - 1))};
+			Hulls.AddItem(Hull);
+		}
+		if(!Hulls.Num())
+		{
+			return;
+		}
+		EditorBrushGeometry = UE3CookConvexGeometry(Scene, Hulls.GetTypedData(), Hulls.Num());
+		if(!EditorBrushGeometry)
+		{
+			appErrorf(TEXT("Could not cook collision hulls for brush %s."), *GetFullName());
+			return;
+		}
+		EditorBrushGeometryScale = Scale;
+	}
+
+	check(GEngine->DefaultPhysMaterial);
+	UPhysicalMaterial* PhysMat = PhysMaterialOverride ? PhysMaterialOverride : GEngine->DefaultPhysMaterial;
+	if(PhysMat->bEnableAnisotropicFriction || PhysMat->bForceConeFriction)
+	{
+		appErrorf(TEXT("Unsupported brush friction mode on %s."), *GetFullName());
+		return;
+	}
+	FMatrix Transform = LocalToWorld;
+	Transform.RemoveScaling();
+	URB_BodyInstance* Instance = GWorld->InstanceRBBody(NULL);
+	Instance->BodyData = NULL;
+	Instance->OwnerComponent = this;
+
+	UE3RigidDesc Desc = {};
+	Desc.Pose = ComponentPhysicsPose(Transform);
+	Desc.User = Instance;
+	Desc.MaterialUser = PhysMat;
+	Desc.Material = {PhysMat->Friction, PhysMat->Restitution};
+	Desc.Channel = RBChannel;
+	Desc.CollidesWith = RBCollideWithChannels.Bitfield;
+	Desc.Density = 1.f;
+	Desc.Flags = (bStatic ? UE3_BODY_STATIC : UE3_BODY_KINEMATIC) | UE3_BODY_RESPONSE |
+		((BlockRigidBody || bWaterVolume) ? UE3_BODY_COLLISION : 0);
+	Instance->EditorRigidBody = UE3AttachFixedGeometry(Scene, EditorBrushGeometry, Desc);
+	if(!Instance->EditorRigidBody)
+	{
+		GWorld->ReturnRBBody(Instance);
+		appErrorf(TEXT("Could not attach collision hulls for brush %s."), *GetFullName());
+		return;
+	}
+	BodyInstance = Instance;
+#elif WITH_NOVODEX
 	const UBOOL bCanCollide = (BrushPhysDesc != NULL) || (CachedPhysBrushData.CachedConvexElements.Num() > 0) || (Brush != NULL);
 	// If no Brush, or no physics scene, or we already have a BodyInstance, do nothing.
 	if(!bCanCollide || !GWorld->RBPhysScene || BodyInstance || bDisableAllRigidBody)
@@ -5344,7 +5899,13 @@ void UBrushComponent::InitComponentRBPhys(UBOOL bFixed)
 /** We keep the convex shapes around until actual GC, in case we hide and then reshow the level before GC. */
 void UBrushComponent::FinishDestroy()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorBrushGeometry)
+	{
+		UE3RetireCollisionGeometry(EditorBrushGeometry);
+		EditorBrushGeometry = NULL;
+	}
+#elif WITH_NOVODEX
 	if(BrushPhysDesc)
 	{
 		// Add any convex shapes being used to the 'pending destroy' list.
@@ -5369,6 +5930,31 @@ void UBrushComponent::FinishDestroy()
 }
 
 //////////////// TERRAIN COMPONENT ///////////////
+
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+namespace
+{
+	struct FTerrainRigidSample
+	{
+		SHORT Height;
+		UBOOL Hole, ShareZerothVertex;
+	};
+
+	FTerrainRigidSample GetTerrainRigidSample(const ATerrain& Terrain, INT X, INT Y)
+	{
+		const FTerrainPatch& Patch = Terrain.GetPatch(X, Y);
+		const FVector Vertex = Terrain.GetCollisionVertex(Patch, X, Y, 0, 0, 1);
+		const FLOAT NormalizedHeight = Vertex.Z * 0.5f * TERRAIN_ZSCALE;
+		const FTerrainRigidSample Sample = {
+			::Clamp<SHORT>(appRound(NormalizedHeight * 32767.f), -32766, 32766),
+			!Terrain.IsTerrainQuadVisible(X - (X % Terrain.MaxTesselationLevel),
+				Y - (Y % Terrain.MaxTesselationLevel)),
+			!Terrain.IsTerrainQuadFlipped(X, Y)
+		};
+		return Sample;
+	}
+}
+#endif
 #if WITH_NOVODEX
 /** Contact modification to remove contacts generated when object is underground. */
 bool FNxModifyContact::onContactConstraint(NxU32& changeFlags, 
@@ -5443,6 +6029,18 @@ bool FNxModifyContact::onContactConstraint(NxU32& changeFlags,
 
 
 /** Create a Novodex triangle mesh actor from this terrain component for colliding physics objects against. */
+#if UE3_GENERIC_EDITOR
+void UTerrainComponent::RetireEditorHeightField()
+{
+	UE3CollisionGeometry* Geometry = reinterpret_cast<UE3CollisionGeometry*>(RBHeightfield);
+	if(Geometry)
+	{
+		UE3RetireCollisionGeometry(Geometry);
+		RBHeightfield = NULL;
+	}
+}
+#endif
+
 void UTerrainComponent::InitComponentRBPhys(UBOOL bFixed)
 {
 	// If no physics scene, or we already have a BodyInstance, do nothing.
@@ -5451,7 +6049,84 @@ void UTerrainComponent::InitComponentRBPhys(UBOOL bFixed)
 		return;
 	}
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	ATerrain* Terrain = CastChecked<ATerrain>(Owner);
+	if(!bFixed)
+	{
+		debugf(TEXT("InitComponentRBPhys : Trying to make a non-fixed Terrain!"));
+	}
+	if(CollisionVertices.Num() == 0)
+	{
+		warnf(NAME_Warning, TEXT("Terrain collision data is out of date."));
+		return;
+	}
+
+	FMatrix Transform = LocalToWorld;
+	Transform.RemoveScaling();
+	const FVector OldY = Transform.GetAxis(1);
+	Transform.SetAxis(1, Transform.GetAxis(2));
+	Transform.SetAxis(2, -OldY);
+	const FVector Scale = Terrain->DrawScale * Terrain->DrawScale3D;
+	const UE3TerrainScales Scales = { Scale.Z * U2PScale * TERRAIN_ZSCALE,
+		Scale.X * U2PScale, -Scale.Y * U2PScale };
+	UE3PhysicsScene* Scene = GetEditorPhysicsScene(GWorld->RBPhysScene);
+	UE3CollisionGeometry* Geometry = reinterpret_cast<UE3CollisionGeometry*>(RBHeightfield);
+	if(Geometry && !UE3TerrainScalesMatch(Geometry, Scales))
+	{
+		RetireEditorHeightField();
+		Geometry = NULL;
+	}
+	if(!Geometry)
+	{
+		const INT Rows = TrueSectionSizeX + 1;
+		const INT Columns = TrueSectionSizeY + 1;
+		TArray<UE3TerrainSample> Samples;
+		Samples.Add(Rows * Columns);
+		for(INT Row = 0; Row < Rows; ++Row)
+		{
+			for(INT Column = 0; Column < Columns; ++Column)
+			{
+				const INT X = SectionBaseX + Row;
+				const INT Y = SectionBaseY + Column;
+				const FTerrainRigidSample Source = GetTerrainRigidSample(*Terrain, X, Y);
+				Samples(Row * Columns + Column) = { Source.Height, Source.Hole != FALSE, Source.ShareZerothVertex != FALSE };
+			}
+		}
+		Geometry = UE3CookTerrainHeightField(Scene, Samples.GetTypedData(), Rows, Columns, Scales);
+		if(!Geometry)
+		{
+			appErrorf(TEXT("Could not cook heightfield for %s."), *GetFullName());
+			return;
+		}
+		RBHeightfield = reinterpret_cast<NxHeightField*>(Geometry);
+	}
+
+	UPhysicalMaterial* Material = GEngine->DefaultPhysMaterial;
+	check(Material);
+	URB_BodyInstance* Instance = GWorld->InstanceRBBody(NULL);
+	Instance->BodyData = NULL;
+	Instance->OwnerComponent = this;
+
+	UE3RigidDesc Desc = {};
+	Desc.Pose = ComponentPhysicsPose(Transform);
+	Desc.User = Instance;
+	Desc.MaterialUser = Material;
+	Desc.Material = { Material->Friction, Material->Restitution };
+	Desc.Channel = RBCC_Default;
+	Desc.Flags = UE3_BODY_STATIC | UE3_BODY_COLLISION | UE3_BODY_RESPONSE;
+	if(Terrain->bAllowRigidBodyUnderneath)
+	{
+		Desc.Flags |= UE3_BODY_TERRAIN_UNDERNEATH;
+	}
+	Instance->EditorRigidBody = UE3AttachFixedGeometry(Scene, Geometry, Desc);
+	if(!Instance->EditorRigidBody)
+	{
+		GWorld->ReturnRBBody(Instance);
+		appErrorf(TEXT("Could not attach heightfield for %s."), *GetFullName());
+		return;
+	}
+	BodyInstance = Instance;
+#elif WITH_NOVODEX
 	ATerrain* Terrain = CastChecked<ATerrain>(Owner);
 
 	if(!bFixed)
@@ -5516,34 +6191,12 @@ void UTerrainComponent::InitComponentRBPhys(UBOOL bFixed)
 				INT GlobalPatchX = SectionBaseX + RowIndex;
 				INT GlobalPatchY = SectionBaseY + ColIndex;
 
-				const FTerrainPatch& Patch = Terrain->GetPatch(GlobalPatchX, GlobalPatchY);
-				FVector Vertex = Terrain->GetCollisionVertex(Patch, GlobalPatchX, GlobalPatchY, 0, 0, 1);
-				FLOAT NormalizedHeight = Vertex.Z * 0.5f * TERRAIN_ZSCALE;
-				NxI16 Height = ::Clamp<NxI16>(appRound(NormalizedHeight * 32767.f), -32766, 32766);
-				Sample.height = Height;
-
-				// Assign material to sample
-				// JTODO: Per-triangle materials for terrain...
-				INT SampleMaterial = DefPhysMaterialIndex;
-
-				// See if quad is a hole. Use special material to indicate that if so.
-				if (Terrain->IsTerrainQuadVisible(
-					GlobalPatchX - (GlobalPatchX % Terrain->MaxTesselationLevel), 
-					GlobalPatchY - (GlobalPatchY % Terrain->MaxTesselationLevel)) == FALSE)
-				{
-					SampleMaterial = HoleMaterial;
-				}
-				if (Terrain->IsTerrainQuadFlipped(GlobalPatchX, GlobalPatchY) == FALSE)
-				{
-					Sample.tessFlag = NX_HF_0TH_VERTEX_SHARED;
-				}
-				else
-				{
-					Sample.tessFlag = 0;
-				}
-
-				Sample.materialIndex0 = SampleMaterial;
-				Sample.materialIndex1 = SampleMaterial;
+				const FTerrainRigidSample Source = GetTerrainRigidSample(*Terrain, GlobalPatchX, GlobalPatchY);
+				Sample.height = Source.Height;
+				Sample.tessFlag = Source.ShareZerothVertex ? NX_HF_0TH_VERTEX_SHARED : 0;
+				const INT Material = Source.Hole ? HoleMaterial : DefPhysMaterialIndex;
+				Sample.materialIndex0 = Material;
+				Sample.materialIndex1 = Material;
 			}
 		}
 
@@ -5608,14 +6261,16 @@ void UTerrainComponent::InitComponentRBPhys(UBOOL bFixed)
 	}
 #endif
 
-#if PERF_SHOW_PHYS_INIT_COSTS
+#if !UE3_GENERIC_EDITOR && WITH_NOVODEX && PERF_SHOW_PHYS_INIT_COSTS
 	TotalTerrainTime += (appSeconds() - StartTerrain);
 #endif
 }
 
 void UTerrainComponent::FinishDestroy()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	RetireEditorHeightField();
+#elif WITH_NOVODEX
 	// Free the heightfield data.
 	if(RBHeightfield)
 	{
@@ -5780,7 +6435,12 @@ void URB_Handle::Detach( UBOOL bWillReattach )
  */
 void URB_Handle::TermComponentRBPhys(FRBPhysScene* InScene)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorHandle && (!InScene || UE3JointBelongsToScene(EditorHandle, GetEditorPhysicsScene(InScene))))
+	{
+		ReleaseComponent();
+	}
+#elif WITH_NOVODEX
 	if(HandleData)
 	{
 		// If it matches the one we are shutting down, release.
@@ -5791,6 +6451,14 @@ void URB_Handle::TermComponentRBPhys(FRBPhysScene* InScene)
 	}
 #endif // WITH_NOVODEX
 }
+
+#if UE3_GENERIC_EDITOR
+void URB_Handle::FinishDestroy()
+{
+	ReleaseComponent();
+	Super::FinishDestroy();
+}
+#endif
 
 /////////////// GRAB
 
@@ -5805,7 +6473,26 @@ void URB_Handle::GrabComponent(UPrimitiveComponent* InComponent, FName InBoneNam
 	if(!InComponent)
 		return;
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	UE3RigidBody* Body = FindEditorBody(*InComponent, InBoneName);
+	if(!Body || !UE3RigidBodyIsDynamic(Body))
+	{
+		return;
+	}
+	const UE3GrabDesc Desc = {
+		EditorPoint(LinearStiffnessScale3D * LinearStiffness), EditorPoint(LinearDampingScale3D * LinearDamping),
+		AngularStiffness, AngularDamping, bConstrainRotation != 0, this, ClearEditorGrab
+	};
+	UE3PhysicsPoint BodyOrigin;
+	EditorHandle = UE3GrabCreate(Body, EditorPoint(Location * U2PScale), Desc, BodyOrigin);
+	if(!EditorHandle)
+	{
+		appErrorf(TEXT("Could not create a rigid-body grab for %s."), *InComponent->GetFullName());
+		return;
+	}
+	this->Location = FVector(BodyOrigin.X, BodyOrigin.Y, BodyOrigin.Z) * P2UScale;
+	bRotationConstrained = bConstrainRotation;
+#elif WITH_NOVODEX
 	// Get the NxActor that we want to grab.
 	NxActor* Actor = InComponent->GetNxActor(InBoneName);
 	if (!Actor || !Actor->isDynamic())
@@ -5941,7 +6628,14 @@ void URB_Handle::ReleaseComponent()
 {
 	bInterpolating = FALSE;
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorHandle && !UE3JointDestroy(EditorHandle))
+	{
+		appErrorf(TEXT("Could not release rigid-body grab %s."), *GetFullName());
+		return;
+	}
+	ClearEditorGrab(this);
+#elif WITH_NOVODEX
 	if(GrabbedComponent)
 	{
 		if(HandleData)
@@ -5984,10 +6678,20 @@ void URB_Handle::ReleaseComponent()
 
 void URB_Handle::SetLocation(FVector NewLocation)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorHandle)
+	{
+		Location = NewLocation;
+		const FLOAT MoveToleranceMeters = 0.01f;
+		if(!UE3GrabSetPosition(EditorHandle, EditorPoint(NewLocation * U2PScale), MoveToleranceMeters))
+		{
+			appErrorf(TEXT("Could not move rigid-body grab %s."), *GetFullName());
+		}
+	}
+#elif WITH_NOVODEX
 	if(!KinActorData)
 		return;
 
-#if WITH_NOVODEX
 #if !FINAL_RELEASE
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
@@ -6047,10 +6751,19 @@ void URB_Handle::UpdateSmoothLocation(FVector const& NewLocation)
 
 void URB_Handle::SetOrientation(const FQuat & NewOrientation)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorHandle)
+	{
+		const UE3PhysicsRotation Target = {NewOrientation.X, NewOrientation.Y, NewOrientation.Z, NewOrientation.W};
+		if(!UE3GrabSetRotation(EditorHandle, Target, KINDA_SMALL_NUMBER))
+		{
+			appErrorf(TEXT("Could not rotate rigid-body grab %s."), *GetFullName());
+		}
+	}
+#elif WITH_NOVODEX
 	if(!KinActorData)
 		return;
 
-#if WITH_NOVODEX
 #if !FINAL_RELEASE
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
@@ -6075,10 +6788,20 @@ void URB_Handle::SetOrientation(const FQuat & NewOrientation)
 FQuat URB_Handle::GetOrientation()
 {
 	FQuat Result(0.f,0.f,0.f,0.f);
+#if UE3_GENERIC_EDITOR
+	if(EditorHandle)
+	{
+		UE3PhysicsRotation Rotation;
+		if(!UE3GrabGetRotation(EditorHandle, Rotation))
+		{
+			appErrorf(TEXT("Could not read rigid-body grab %s."), *GetFullName());
+			return Result;
+		}
+		Result = FQuat(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
+	}
+#elif WITH_NOVODEX
 	if(!KinActorData)
 		return Result;
-
-#if WITH_NOVODEX
 
 	NxActor* KinActor = (NxActor*)KinActorData;
 	if( KinActor )

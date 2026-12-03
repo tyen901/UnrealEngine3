@@ -484,6 +484,9 @@ protected:
 	BITFIELD bHiddenEditor : 1;
 	BITFIELD bIsNavigationPoint : 1;
 	BITFIELD bOnlyOwnerSee : 1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	BITFIELD bOwnerNoSeeWithShadow : 1;
+#endif
 	BITFIELD bOwnerNoSee : 1;
 	BITFIELD bMovable : 1;
 	BITFIELD bSelected : 1;
@@ -605,6 +608,104 @@ class UPrimitiveComponent : public UActorComponent
 public:
 
 	static INT CurrentTag;
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FPrimitiveSceneInfo* SceneInfo;
+	FRenderCommandFence DetachFence;
+	FLOAT LocalToWorldDeterminant;
+	FMatrix LocalToWorld;
+	INT MotionBlurInfoIndex;
+	TArray<FDecalInteraction*> DecalList;
+	INT Tag;
+	UPrimitiveComponent* ShadowParent;
+	UFogVolumeDensityComponent* FogVolumeComponent;
+	FBoxSphereBounds Bounds;
+	ULightEnvironmentComponent* LightEnvironment;
+	FLOAT LDMaxDrawDistance;
+	FLOAT CachedMaxDrawDistance;
+	BYTE DepthPriorityGroup;
+	BYTE ViewOwnerDepthPriorityGroup;
+	BYTE DetailMode;
+	FLOAT MotionBlurInstanceScale;
+
+	BITFIELD bUseViewOwnerDepthPriorityGroup:1;
+	BITFIELD bAllowCullDistanceVolume:1;
+	BITFIELD HiddenGame:1;
+	BITFIELD HiddenEditor:1;
+	BITFIELD bOwnerNoSeeWithShadow:1;
+	BITFIELD bRenderInLiteMirror:1;
+	BITFIELD bForceOcclusionTest:1;
+	BITFIELD bIsTransparentToPlayerAndAI:1;
+	BITFIELD bDenyHandMoves:1;
+	BITFIELD bDenyFootMoves:1;
+	BITFIELD bOwnerNoSee:1;
+	BITFIELD bOnlyOwnerSee:1;
+	BITFIELD bIgnoreOwnerHidden:1;
+	BITFIELD bUseAsOccluder:1;
+	BITFIELD bUseAsOccluderAlways:1;
+	BITFIELD bAllowApproximateOcclusion:1;
+	BITFIELD bForceMipStreaming:1;
+	BITFIELD bAcceptsDecals:1;
+	BITFIELD bAcceptsDecalsDuringGameplay:1;
+	BITFIELD bIsRefreshingDecals:1;
+	BITFIELD bAcceptsFoliage:1;
+
+	INT TranslucencySortPriority;
+
+	BITFIELD CastShadow:1;
+	BITFIELD bForceDirectLightMap:1;
+	BITFIELD bCastDynamicShadow:1;
+	BITFIELD bCastHiddenShadow:1;
+	BITFIELD bAcceptsLights:1;
+	BITFIELD bAcceptsDynamicLights:1;
+
+	FLightingChannelContainer LightingChannels;
+
+	BITFIELD bUsePrecomputedShadows:1;
+	BITFIELD bCullModulatedShadowOnBackfaces:1;
+	BITFIELD CollideActors:1;
+	BITFIELD BlockActors:1;
+	BITFIELD BlockZeroExtent:1;
+	BITFIELD BlockNonZeroExtent:1;
+	BITFIELD BlockRigidBody:1;
+	BITFIELD RigidBodyIgnorePawns:1;
+
+	BYTE RBChannel;
+	FRBCollisionChannelContainer RBCollideWithChannels;
+
+	BITFIELD bDisableAllRigidBody:1;
+	BITFIELD bNotifyRigidBodyCollision:1;
+	BITFIELD bFluidDrain:1;
+	BITFIELD bFluidTwoWay:1;
+	BITFIELD bIgnoreRadialImpulse:1;
+	BITFIELD bIgnoreRadialForce:1;
+	BITFIELD bIgnoreForceField:1;
+	BITFIELD bUseCompartment:1;
+	BITFIELD AlwaysLoadOnClient:1;
+	BITFIELD AlwaysLoadOnServer:1;
+	BITFIELD bIgnoreHiddenActorsMembership:1;
+	BITFIELD bWasSNFiltered:1;
+
+	TArrayNoInit<class FOctreeNode*> OctreeNodes;
+	UPhysicalMaterial* PhysMaterialOverride;
+	class URB_BodyInstance* BodyInstance;
+	BYTE RBDominanceGroup;
+	FMatrix CachedParentToWorld;
+	FVector Translation;
+	FRotator Rotation;
+	FLOAT Scale;
+	FVector Scale3D;
+
+	BITFIELD AbsoluteTranslation:1;
+	BITFIELD AbsoluteRotation:1;
+	BITFIELD AbsoluteScale:1;
+
+	FLOAT LastSubmitTime;
+	FLOAT LastRenderTime;
+	BITFIELD PendingRenderCommandExecution:1;
+	SCRIPT_ALIGN;
+	FLOAT ScriptRigidBodyCollisionThreshold;
+#else
 
 	INT Tag;
 	FBoxSphereBounds Bounds;
@@ -920,6 +1021,7 @@ public:
 	 * this PrimitiveComponent occurs and the relative velocity is greater than or equal to this
 	 */
 	FLOAT ScriptRigidBodyCollisionThreshold;
+#endif
 
 	// Should this Component be in the Octree for collision
 	UBOOL ShouldCollide() const;
@@ -933,10 +1035,14 @@ public:
 	/**
 	 * Returns True if a primitive cannot move or be destroyed during gameplay, and can thus cast and receive static shadowing.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL HasStaticShadowing() const;
+#else
 	FORCEINLINE UBOOL HasStaticShadowing() const
 	{
 		return bUsePrecomputedShadows;
 	}
+#endif
 
 	/**
 	 * Returns whether this primitive should render selection.
@@ -945,7 +1051,11 @@ public:
 	 */
 	virtual UBOOL ShouldRenderSelected() const
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		return IsOwnerSelected();
+#else
 		return IsOwnerSelected() && bSelectable;
+#endif
 	}
 
 	/**
@@ -992,10 +1102,12 @@ public:
 	/**
 	 * Called when this actor component has moved, allowing it to discard statically cached lighting information.
 	 */
-	virtual void InvalidateLightingCache() 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void InvalidateLightingCache()
 	{
 		VisibilityId = INDEX_NONE;
 	}
+#endif
 
 	/**
 	 * Function that gets called from within Map_Check to allow this actor to check itself
@@ -1329,6 +1441,9 @@ public:
 
 	DECLARE_FUNCTION(execSetHidden);
 	DECLARE_FUNCTION(execSetOwnerNoSee);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execSetOwnerNoSeeWithShadow);
+#endif
 	DECLARE_FUNCTION(execSetOnlyOwnerSee);
 	DECLARE_FUNCTION(execSetIgnoreOwnerHidden);
 	DECLARE_FUNCTION(execSetShadowParent);
@@ -1412,6 +1527,7 @@ protected:
 		return TRUE;
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
     * Only valid for cases when the primitive will be reattached
 	* @return	TRUE if the base primitive component should handle reattaching decals when the primitive is attached
@@ -1420,6 +1536,7 @@ protected:
 	{
 		return bAllowDecalAutomaticReAttach;
 	}
+#endif
 
 	/** Internal function that updates physics objects to match the RBChannel/RBCollidesWithChannel info. */
 	virtual void UpdatePhysicsToRBChannels();
@@ -1457,6 +1574,9 @@ public:
 	virtual void PostCrossLevelFixup();
 
 	virtual void SetOwnerNoSee(UBOOL bNewOwnerNoSee);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void SetOwnerNoSeeWithShadow(UBOOL bNewOwnerNoSeeWithShadow);
+#endif
 	virtual void SetOnlyOwnerSee(UBOOL bNewOnlyOwnerSee);
 	virtual void SetIgnoreOwnerHidden(UBOOL bNewIgnoreOwnerHidden);
 
@@ -1611,6 +1731,10 @@ class UBrushComponent : public UPrimitiveComponent
 
 	/** Physics engine shapes created for this BrushComponent. */
 	class NxActorDesc*			BrushPhysDesc;
+#if UE3_GENERIC_EDITOR
+	struct UE3CollisionGeometry* EditorBrushGeometry;
+	FVector EditorBrushGeometryScale;
+#endif
 
 	/** Cached brush convex-mesh data for use with the physics engine. */
 	FKCachedConvexData			CachedPhysBrushData;

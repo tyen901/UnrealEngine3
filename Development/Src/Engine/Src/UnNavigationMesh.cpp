@@ -16,7 +16,11 @@
 #include "GenericOctree.h"
 
 #if WITH_RECAST
+#if UE3_GENERIC_EDITOR
+#include "PylonRecast.h"
+#else
 #include "RecastNavMesh.h"
+#endif
 #endif
 
 IMPLEMENT_CLASS(UNavigationMeshBase);
@@ -8642,6 +8646,23 @@ void GeometryExportHelper(const FString& FileName, const TArray<FVector>& GeomVe
 
 #endif // WITH_RECAST
 
+#if WITH_RECAST
+struct APylon::FPylonRecastInputs
+{
+#if UE3_GENERIC_EDITOR
+	struct FExcludedArea
+	{
+		std::vector<UE3::Navigation::FPoint> Vertices;
+		FLOAT MinZ, MaxZ;
+	};
+
+	std::vector<FExcludedArea> Exclusions;
+	std::vector<UE3::Navigation::FPoint> Seeds;
+	UE3::Navigation::FPoint SeedExtent;
+#endif
+};
+#endif
+
 UBOOL APylon::NavMeshPass_Recast()
 {
 	UBOOL bResult = FALSE;
@@ -8675,10 +8696,11 @@ UBOOL APylon::NavMeshPass_Recast()
 			return TRUE;
 		}
 
-		NavMeshPass_Recast_MarkAlreadyBuiltAreas();
-		NavMeshPass_Recast_MarkWalkableSeeds();
+		FPylonRecastInputs Inputs;
+		NavMeshPass_Recast_MarkAlreadyBuiltAreas(Inputs);
+		NavMeshPass_Recast_MarkWalkableSeeds(Inputs);
 		NavMeshPass_Recast_SetupFilters();
-		bResult = NavMeshPass_Recast_GenerateAndImport(GeomVerts, GeomFaces);
+		bResult = NavMeshPass_Recast_GenerateAndImport(GeomVerts, GeomFaces, Inputs);
 	}
 #endif // WITH_RECAST
 
@@ -8686,7 +8708,7 @@ UBOOL APylon::NavMeshPass_Recast()
 }
 
 // NavMeshPass_Recast internal: marking areas with existing navmesh polys
-void APylon::NavMeshPass_Recast_MarkAlreadyBuiltAreas()
+void APylon::NavMeshPass_Recast_MarkAlreadyBuiltAreas(FPylonRecastInputs& Inputs)
 {
 #if WITH_RECAST
 	if (GEngine->bUseRecastNavMesh)
@@ -8694,7 +8716,9 @@ void APylon::NavMeshPass_Recast_MarkAlreadyBuiltAreas()
 		const FBox PylonBounds = GetBounds(WORLD_SPACE);
 		const FLOAT hOffset = NAVMESHGEN_ENTITY_HALF_HEIGHT;
 		TArray<APylon*> Pylons;
+#if !UE3_GENERIC_EDITOR
 		TArray<rcConvexArea> ExcludedAreas;
+#endif
 
 		// Find already built pylons and add intersections as excluded area.
 		UNavigationHandle::GetIntersectingPylons(PylonBounds.GetCenter(), PylonBounds.GetExtent(),Pylons);
@@ -8709,6 +8733,27 @@ void APylon::NavMeshPass_Recast_MarkAlreadyBuiltAreas()
 				{
 					FNavMeshPolyBase* Poly = Polys(PolyIdx);
 
+#if UE3_GENERIC_EDITOR
+					if (Poly->PolyVerts.Num() < 3)
+					{
+						continue;
+					}
+
+					FPylonRecastInputs::FExcludedArea Area;
+					Area.Vertices.reserve(Poly->PolyVerts.Num());
+					Area.MinZ = BIG_NUMBER;
+					Area.MaxZ = -BIG_NUMBER;
+					for (INT VertIndex = 0; VertIndex < Poly->PolyVerts.Num(); ++VertIndex)
+					{
+						const FVector V = Poly->GetVertLocation(VertIndex, TRUE);
+						Area.Vertices.push_back({V.X, V.Y, V.Z});
+						Area.MinZ = Min(Area.MinZ, V.Z);
+						Area.MaxZ = Max(Area.MaxZ, V.Z);
+					}
+					Area.MinZ -= hOffset;
+					Area.MaxZ += hOffset;
+					Inputs.Exclusions.push_back(std::move(Area));
+#else
 					TArray<FVector> PolyVerts;
 					for (INT iVert = 0; iVert < Poly->PolyVerts.Num(); iVert++)
 					{
@@ -8724,17 +8769,20 @@ void APylon::NavMeshPass_Recast_MarkAlreadyBuiltAreas()
 						NewArea.minh -= hOffset;
 						NewArea.maxh += hOffset;
 					}
+#endif
+
 				}
 			}
 		}
-
+#if !UE3_GENERIC_EDITOR
 		rcAddExcludedAreas(ExcludedAreas.GetTypedData(), ExcludedAreas.Num());
+#endif
 	}
 #endif // WITH_RECAST
 }
 
 // NavMeshPass_Recast internal: marking walkable seeds for culling inaccessible polys
-void APylon::NavMeshPass_Recast_MarkWalkableSeeds()
+void APylon::NavMeshPass_Recast_MarkWalkableSeeds(FPylonRecastInputs& Inputs)
 {
 #if WITH_RECAST
 	if (GEngine->bUseRecastNavMesh)
@@ -8786,8 +8834,19 @@ void APylon::NavMeshPass_Recast_MarkWalkableSeeds()
 		// Add pylon's location as accessible area seed
 		WalkableSeeds.AddItem(Location);
 
+#if UE3_GENERIC_EDITOR
+		Inputs.SeedExtent = {150.0f, 150.0f, 800.0f};
+		Inputs.Seeds.reserve(WalkableSeeds.Num());
+		for (INT Index = 0; Index < WalkableSeeds.Num(); ++Index)
+		{
+			const FVector& V = WalkableSeeds(Index);
+			Inputs.Seeds.push_back({V.X, V.Y, V.Z});
+		}
+#else
 		FVector PolySearchExtent(150.0f, 150.0f, 800.0f);
 		rcAddWalkableSeeds(&WalkableSeeds(0).X, WalkableSeeds.Num(), &PolySearchExtent.X);
+#endif
+
 	}
 #endif // WITH_RECAST
 }
@@ -8832,7 +8891,7 @@ void APylon::NavMeshPass_Recast_SetupFilters()
  * @param GeomVerts - verts of collision geometry
  * @param GeomFaces - list of vert indices for collision geometry triangles (3 entries for each)
  */
-UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVerts, const TArray<INT>& GeomFaces)
+UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVerts, const TArray<INT>& GeomFaces, const FPylonRecastInputs& Inputs)
 {
 #if WITH_RECAST
 	if (GEngine->bUseRecastNavMesh)
@@ -8853,6 +8912,77 @@ UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVe
 		// used for snapping nearby vertices to edges: at least 3x CellSize
 		RecastEdgeSnapExtent = FVector(CellSize * 3.2f);
 	
+#if UE3_GENERIC_EDITOR
+		if (GeomFaces.Num() % 3 != 0)
+		{
+			return FALSE;
+		}
+
+		using namespace UE3::Navigation;
+		std::vector<FExportedVertex> Vertices;
+		Vertices.reserve(GeomVerts.Num());
+		for (INT Index = 0; Index < GeomVerts.Num(); ++Index)
+		{
+			const FVector& V = GeomVerts(Index);
+			Vertices.push_back({V.X, V.Y, V.Z});
+		}
+
+		std::vector<std::array<int, 3>> Triangles;
+		Triangles.reserve(GeomFaces.Num() / 3);
+		for (INT Index = 0; Index < GeomFaces.Num(); Index += 3)
+		{
+			Triangles.push_back({GeomFaces(Index), GeomFaces(Index + 1), GeomFaces(Index + 2)});
+		}
+
+		std::vector<FExclusion> Exclusions;
+		Exclusions.reserve(Inputs.Exclusions.size());
+		for (const FPylonRecastInputs::FExcludedArea& Area : Inputs.Exclusions)
+		{
+			Exclusions.push_back({Area.Vertices, Area.MinZ, Area.MaxZ});
+		}
+
+		// UE3 simplifies the imported polygons after Recast builds the voxel contours.
+		constexpr FLOAT ExactVoxelContours = 0.0f;
+		constexpr INT RecastMaxVerticesPerPolygon = 6;
+		const FBuildSettings Settings{CellSize, CellHeight, AgentHeight, MaxAgentHeight,
+			AgentMaxSlope, AgentMaxClimb, Scout->NavMeshGen_MaxDropHeight, ExactVoxelContours, RecastMaxVerticesPerPolygon};
+		const FBuildInput Input{Vertices, Triangles, Exclusions, Inputs.Seeds, Inputs.SeedExtent, VoxelBoundsFilter, this};
+
+		FBuildOutput Output;
+		if (!BuildPylonMesh(Settings, Input, Output))
+		{
+			return FALSE;
+		}
+
+		TArray<FMeshVertex> ImportVerts;
+		for (const FPoint& Vertex : Output.Vertices)
+		{
+			const FVector WorldVertex(Vertex.X, Vertex.Y, Vertex.Z);
+			ImportVerts.AddItem(FMeshVertex(NavMeshPtr->W2LTransformFVector(WorldVertex)));
+		}
+
+		TArray<FNavMeshPolyBase*> ImportPolys;
+		TArray<BYTE> BorderPolys;
+		for (const FPolygon& Polygon : Output.Polygons)
+		{
+			FNavMeshPolyBase* Item = new FNavMeshPolyBase();
+			appMemzero(Item, sizeof(FNavMeshPolyBase));
+			Item->PolyHeight = Polygon.Height;
+			for (INT VertIndex : Polygon.Vertices)
+			{
+				Item->PolyVerts.AddItem(VertIndex);
+			}
+			BorderPolys.AddItem(Polygon.Border ? 1 : 0);
+			ImportPolys.AddItem(Item);
+		}
+		NavMeshPtr->ImportBuildPolys(ImportVerts, ImportPolys, BorderPolys, RecastBoundsZOffset);
+		for (const FDrop& Drop : Output.Drops)
+		{
+			const FVector Top(Drop.Top.X, Drop.Top.Y, Drop.Top.Z);
+			SavePossibleDropDownEdge(Top - FVector(0, 0, Drop.Height), Top, FVector(0, 0, 1), NULL, TRUE);
+		}
+		return TRUE;
+#else
 		rcSetupGeneration(CellSize, CellHeight, AgentHeight, MaxAgentHeight, AgentMaxSlope, AgentMaxClimb);
 
 		// Generate navmesh
@@ -8929,6 +9059,8 @@ UBOOL APylon::NavMeshPass_Recast_GenerateAndImport(const TArray<FVector>& GeomVe
 
 			return TRUE;
 		}
+#endif
+
 	}
 #endif // WITH_RECAST
 

@@ -20,6 +20,14 @@
 #include "EngineFogVolumeClasses.h"
 
 IMPLEMENT_CLASS(UActorFactory);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(UActorFactoryVehicle);
+static_assert(sizeof(UActorFactory) == 0x64);
+static_assert(sizeof(UActorFactoryVehicle) == 0x68);
+#endif
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UActorFactoryActor);
 IMPLEMENT_CLASS(UActorFactoryStaticMesh);
 IMPLEMENT_CLASS(UActorFactoryFracturedStaticMesh);
@@ -55,11 +63,19 @@ IMPLEMENT_CLASS(UActorFactoryFogVolumeSphericalDensityInfo);
 IMPLEMENT_CLASS(UActorFactoryInteractiveFoliage);
 IMPLEMENT_CLASS(UActorFactoryApexDestructible);
 IMPLEMENT_CLASS(UActorFactoryApexClothing);
+#endif
 
 /*-----------------------------------------------------------------------------
 	UActorFactory
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL UActorFactory::CanCreateActor(FString&)
+{
+	return TRUE;
+}
+
+#else
 /**
  * If the ActorFactory thinks it could create an Actor with the current settings.
  * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
@@ -81,8 +97,11 @@ UBOOL UActorFactory::CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly 
 	return bCanCreate;
 }
 
+#endif
+
 AActor* UActorFactory::GetDefaultActor()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( NewActorClassName != TEXT("") )
 	{
 		debugf(TEXT("Loading ActorFactory Class %s"), *NewActorClassName);
@@ -94,17 +113,27 @@ AActor* UActorFactory::GetDefaultActor()
 		}
 	}	
 	check( NewActorClass );
+#endif
 
 	// if the default class is requested during gameplay, but it's bNoDelete, replace it with GameplayActorClass
 	if (GWorld->HasBegunPlay() && NewActorClass == GetClass()->GetDefaultObject<UActorFactory>()->NewActorClass && NewActorClass->GetDefaultActor()->bNoDelete)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (GameplayActorClass != NULL)
+		{
+			GameplayActorClass->GetDefaultActor();
+		}
+#else
 		if ( GameplayActorClass == NULL || GameplayActorClass->GetDefaultActor()->bNoDelete )
 		{
 			appErrorf(TEXT("Actor factories of type %s cannot be used in-game"), *GetClass()->GetName() );
 		}
+#endif
 		NewActorClass = GameplayActorClass;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check( !(NewActorClass->ClassFlags & CLASS_Abstract) );
+#endif
 
 	return NewActorClass->GetDefaultActor();
 }
@@ -113,23 +142,44 @@ AActor* UActorFactory::CreateActor( const FVector* const Location, const FRotato
 {
 	GetDefaultActor();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(Location);
+#endif
 
 	// Don't try and spawn bStatic things once we have started playing level.
 	const UBOOL bBegunPlay = GWorld->HasBegunPlay();
 	if( bBegunPlay && (GetDefaultActor()->IsStatic() || GetDefaultActor()->bNoDelete) )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf( TEXT("Cannot spawn class '%s' because it is bStatic/bNoDelete and HasBegunPlay is true."), *NewActorClass->GetName() );
+#endif
 		return NULL;
 	}
 
 	FRotator const NewRotation = Rotation ? *Rotation : GetDefaultActor()->Rotation;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UWorld* SpawnWorld = GWorld;
+	if (bSpawnInSameLevel)
+	{
+		SpawnWorld = NULL;
+		for (UObject* Outer = ActorFactoryData->GetOuter(); Outer != NULL; Outer = Outer->GetOuter())
+		{
+			SpawnWorld = Cast<UWorld>(Outer);
+			if (SpawnWorld != NULL)
+			{
+				break;
+			}
+		}
+	}
+	return SpawnWorld->SpawnActor(NewActorClass, NAME_None, *Location, NewRotation);
+#else
 	AActor* NewActor = GWorld->SpawnActor(NewActorClass, NAME_None, *Location, NewRotation);
 
 	// Let script modify if it wants
 	eventPostCreateActor(NewActor, ActorFactoryData);
 
 	return NewActor;
+#endif
 }
 
 /**
@@ -171,6 +221,7 @@ UBOOL UActorFactory::IsEnoughRoomToSpawnPawn( const FVector* const Location, con
 	return bHitPawn;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Clears references to resources [usually set by the call to AutoFillFields] when the factory has done its work.  The default behavior
  * (which is to call AutoFillFields() with an empty selection set) should be sufficient for most factories, but this method is provided
@@ -972,6 +1023,8 @@ UBOOL UActorFactoryActor::CanCreateActor( FString& OutErrorMsg, UBOOL bFromAsset
 }
 
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	UActorFactoryVehicle
 -----------------------------------------------------------------------------*/
@@ -982,8 +1035,10 @@ AActor* UActorFactoryVehicle::GetDefaultActor()
 		NewActorClass = VehicleClass;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check( NewActorClass );
 	check( !(NewActorClass->ClassFlags & CLASS_Abstract) );
+#endif
 
 	return NewActorClass->GetDefaultActor();
 }
@@ -1006,6 +1061,7 @@ AActor* UActorFactoryVehicle::CreateActor( const FVector* const Location, const 
 	return NewVehicle;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * If the ActorFactory thinks it could create an Actor with the current settings.
  * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
@@ -1962,4 +2018,4 @@ void AFogVolumeDensityInfo::SetupDefaultFogVolume()
 		SetupFogVolumeActor(this, NULL);
 	}
 }
-
+#endif

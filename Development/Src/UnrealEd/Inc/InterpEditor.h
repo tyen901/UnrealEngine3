@@ -469,11 +469,11 @@ class TInterpTrackIteratorBase
 private:
 
 	// Typedefs that allow for both const and non-const versions of this iterator without any code duplication.
-	typedef typename TChooseClass<bConst,typename const UInterpGroup,typename UInterpGroup>::Result						GroupType;
-	typedef typename TChooseClass<bConst,typename const TArray<UInterpGroup*>,typename TArray<UInterpGroup*> >::Result	GroupArrayType;
+	typedef typename TChooseClass<bConst,const UInterpGroup,UInterpGroup>::Result						GroupType;
+	typedef typename TChooseClass<bConst,const TArray<UInterpGroup*>,TArray<UInterpGroup*> >::Result	GroupArrayType;
 	typedef typename TChooseClass<bConst,typename TArray<UInterpGroup*>::TConstIterator,typename TArray<UInterpGroup*>::TIterator>::Result	GroupIteratorType;
 
-	typedef typename TChooseClass<bConst,typename const UInterpTrack,typename UInterpTrack>::Result						TrackType;
+	typedef typename TChooseClass<bConst,const UInterpTrack,UInterpTrack>::Result						TrackType;
 
 public:
 
@@ -796,7 +796,7 @@ public:
 	 */
 	void RemoveCurrent()
 	{
-		RemoveCurrentTrack();
+		this->RemoveCurrentTrack();
 	}
 
 	/**
@@ -895,7 +895,7 @@ public:
 	 */
 	FORCEINLINE ChildTrackType* operator*()
 	{
-		return CastChecked<ChildTrackType>(GetCurrentTrack());
+		return CastChecked<ChildTrackType>(this->GetCurrentTrack());
 	}
 
 	/**
@@ -903,7 +903,7 @@ public:
 	 */
 	FORCEINLINE ChildTrackType* operator->()
 	{
-		return CastChecked<ChildTrackType>(GetCurrentTrack());
+		return CastChecked<ChildTrackType>(this->GetCurrentTrack());
 	}
 };
 
@@ -938,7 +938,7 @@ public:
 	 */
 	FORCEINLINE const ChildTrackType* operator*()
 	{
-		return CastChecked<ChildTrackType>(GetCurrentTrack());
+		return CastChecked<ChildTrackType>(this->GetCurrentTrack());
 	}
 
 	/**
@@ -946,7 +946,7 @@ public:
 	 */
 	FORCEINLINE const ChildTrackType* operator->()
 	{
-		return CastChecked<ChildTrackType>(GetCurrentTrack());
+		return CastChecked<ChildTrackType>(this->GetCurrentTrack());
 	}
 };
 
@@ -1022,12 +1022,12 @@ class TInterpGroupIteratorBase
 private:
 
 	// Typedefs that allow the iterator to be const or non-const without duplicating any code. 
-	typedef typename TChooseClass<bConst,typename const UInterpGroup,typename UInterpGroup>::Result								GroupType;
-	typedef typename TChooseClass<bConst,typename const TArray<UInterpGroup*>,typename TArray<UInterpGroup*> >::Result			GroupArrayType;
+	typedef typename TChooseClass<bConst,const UInterpGroup,UInterpGroup>::Result								GroupType;
+	typedef typename TChooseClass<bConst,const TArray<UInterpGroup*>,TArray<UInterpGroup*> >::Result			GroupArrayType;
 	typedef typename TChooseClass<bConst,typename GroupArrayType::TConstIterator,typename GroupArrayType::TIterator>::Result	GroupIteratorType;
 
-	typedef typename TChooseClass<bConst,typename const UInterpTrack,typename UInterpTrack>::Result								TrackType;
-	typedef typename TChooseClass<bConst,typename const TArray<UInterpTrack*>,typename TArray<UInterpTrack*> >::Result			TrackArrayType;
+	typedef typename TChooseClass<bConst,const UInterpTrack,UInterpTrack>::Result								TrackType;
+	typedef typename TChooseClass<bConst,const TArray<UInterpTrack*>,TArray<UInterpTrack*> >::Result			TrackArrayType;
 
 public:
 
@@ -1185,7 +1185,7 @@ public:
 	 */
 	void RemoveCurrent()
 	{
-		RemoveCurrentGroup();
+		this->RemoveCurrentGroup();
 	}
 
 private:

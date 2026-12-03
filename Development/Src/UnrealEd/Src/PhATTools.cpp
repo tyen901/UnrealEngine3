@@ -1978,6 +1978,9 @@ void WxPhAT::ToggleSimulation()
 		check(bTerminated);
 		EditorSkelComp->PhysicsAssetInstance = NULL;
 
+#if UE3_GENERIC_EDITOR
+		PhATViewportClient->PreviewScene.ClearLineBatcher();
+#endif
 		// Force an update of the skeletal mesh to get it back to ref pose
 		EditorSkelComp->UpdateSkelPose();
 		EditorSkelComp->ConditionalUpdateTransform();

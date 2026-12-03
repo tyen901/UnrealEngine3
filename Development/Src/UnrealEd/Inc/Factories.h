@@ -317,8 +317,7 @@ protected:
 
 #if WITH_FBX
 
-	UObject* RecursiveImportNode(void* FbxImporter, void* Node, UBOOL bDoCreateActors, UObject* InParent, FName InName, EObjectFlags Flags, INT& Index, INT Total);
-	UObject* ImportANode(void* VoidFbxImporter, void* VoidNode, UBOOL bDoCreateActors, UObject* InParent, FName InName, EObjectFlags Flags, INT& NodeIndex, INT Total = 0, UObject* InMesh = NULL, int LODIndex = 0);
+	UObject* ImportSkeletalFromCurrentFile(UObject* InParent, FName Name, EObjectFlags Flags, FFeedbackContext* Warn);
 #endif	// WITH_FBX
 };
 

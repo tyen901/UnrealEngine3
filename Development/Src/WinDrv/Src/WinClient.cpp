@@ -7,13 +7,13 @@
 #include "EngineAudioDeviceClasses.h"
 #include "..\..\Launch\Resources\resource.h"
 #pragma pack(push,8)
-#include <OleAuto.h>
-#include <WbemIdl.h>
+#include <oleauto.h>
+#include <wbemidl.h>
 #pragma pack(pop)
 
+#if WITH_WINTAB
 #include "WintabSupport.h"
 
-#if WITH_WINTAB
 FWinTab* GWinTab = NULL;
 #endif
 
@@ -622,8 +622,11 @@ void UWindowsClient::ProcessInput( FLOAT DeltaTime )
 
 		if ( GUseNewMouseInput )
 		{
-			if ( FocusViewportClient && FocusViewportClient->WantsPollingMouseMovement() &&
-				 ( FocusViewport == NULL || !FocusViewport->IsFakeMobileTouchesEnabled() ) )
+			if ( FocusViewportClient && FocusViewportClient->WantsPollingMouseMovement()
+#if !defined(UE3_RETAIL_TD)
+				 && ( FocusViewport == NULL || !FocusViewport->IsFakeMobileTouchesEnabled() )
+#endif
+			)
 			{
 				INT DeltaX = 0;
 				INT DeltaY = 0;

@@ -40,6 +40,7 @@ CORE_OBJS =		\
 	UExporter.o	\
 	UFactory.o	\
 	UnAnsi.o	\
+	UE3BitCopy.o	\
 	UnBits.o	\
 	UnCache.o	\
 	UnClass.o	\

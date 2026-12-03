@@ -11,8 +11,8 @@
 #if WITH_EDITOR
 #include "PropertyWindowManager.h"
 #endif
-#include <ErrorRep.h>
-#include <Werapi.h>
+#include <errorrep.h>
+#include <werapi.h>
 
 #pragma comment(lib, "Faultrep.lib")
 #pragma comment(lib, "wer.lib")
@@ -23,7 +23,7 @@
 //
 
 #pragma pack(push,8)
-#include <DbgHelp.h>
+#include <dbghelp.h>
 #pragma pack(pop)
 
 TCHAR MiniDumpFilenameW[1024] = TEXT("");

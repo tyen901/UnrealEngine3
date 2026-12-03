@@ -761,6 +761,10 @@ protected:
 public:
 	virtual void TermComponentRBPhys(FRBPhysScene* InScene);
 
+#if UE3_GENERIC_EDITOR
+	struct UE3Joint* EditorHandle;
+	virtual void FinishDestroy();
+#endif
 	// URB_Handle interface
 };
 
@@ -1332,6 +1336,10 @@ public:
 	// UObject interface
 	virtual void			Serialize(FArchive& Ar);
 
+#if UE3_GENERIC_EDITOR
+	class FRBPhysScene* EditorScene;
+#endif
+
 	// UPhysicsAssetInstance interface
 	void					InitInstance(class USkeletalMeshComponent* SkelComp, class UPhysicsAsset* PhysAsset, UBOOL bFixed, FRBPhysScene* InRBScene);
 	UBOOL					TermInstance(FRBPhysScene* Scene);
@@ -1523,6 +1531,11 @@ public:
 	// Object interface
 	virtual void FinishDestroy();
 
+#if UE3_GENERIC_EDITOR
+	struct UE3RigidBody* EditorRigidBody;
+	struct UE3Joint* EditorBoneSpring;
+#endif
+
 	// RB_BodyInstance interface
 	void InitBody(class URB_BodySetup* setup, const FMatrix& transform, const FVector& Scale3D, UBOOL bFixed, UPrimitiveComponent* PrimComp, FRBPhysScene* InRBScene);
 	UBOOL TermBody(FRBPhysScene* Scene);
@@ -1537,6 +1550,8 @@ public:
 
 #if WITH_NOVODEX
 	class NxActor* GetNxActor();
+#endif
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	void UpdatePhysMaterialOverride();
 #endif
 };
@@ -1715,6 +1730,9 @@ public:
 
 	UBOOL TermConstraint(FRBPhysScene* Scene, UBOOL bFireBrokenEvent);
 
+#if UE3_GENERIC_EDITOR
+	struct UE3Joint* EditorJoint;
+#endif
 	void CopyInstanceParamsFrom(class URB_ConstraintInstance* fromInstance);
 };
 

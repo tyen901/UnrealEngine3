@@ -1007,9 +1007,9 @@ private:
 
 
 BEGIN_EVENT_TABLE(WxKeyBinder, wxTextCtrl)
-	EVT_KEY_DOWN(OnKeyEvent)
-	EVT_KEY_UP(OnKeyEvent)
-	EVT_KILL_FOCUS(OnKillFocus)
+	EVT_KEY_DOWN(WxKeyBinder::OnKeyEvent)
+	EVT_KEY_UP(WxKeyBinder::OnKeyEvent)
+	EVT_KILL_FOCUS(WxKeyBinder::OnKillFocus)
 END_EVENT_TABLE()
 
 
@@ -1046,15 +1046,15 @@ void WxKeyBinder::OnKillFocus(wxFocusEvent& Event)
 }
 
 BEGIN_EVENT_TABLE(WxDlgBindHotkeys, wxFrame)
-	EVT_CLOSE(OnClose)
-	EVT_BUTTON(ID_DLGBINDHOTKEYS_LOAD_CONFIG, OnLoadConfig)
-	EVT_BUTTON(ID_DLGBINDHOTKEYS_SAVE_CONFIG, OnSaveConfig)
-	EVT_BUTTON(ID_DLGBINDHOTKEYS_RESET_TO_DEFAULTS, OnResetToDefaults)
-	EVT_BUTTON(wxID_OK, OnOK)
-	EVT_TREE_SEL_CHANGED(ID_DLGBINDHOTKEYS_TREE, OnCategorySelected)
-	EVT_COMMAND_RANGE(ID_DLGBINDHOTKEYS_BIND_KEY_START, ID_DLGBINDHOTKEYS_BIND_KEY_END, wxEVT_COMMAND_BUTTON_CLICKED, OnBindKey)
-	EVT_KEY_DOWN(OnKeyDown)
-	EVT_CHAR(OnKeyDown)
+	EVT_CLOSE(WxDlgBindHotkeys::OnClose)
+	EVT_BUTTON(ID_DLGBINDHOTKEYS_LOAD_CONFIG, WxDlgBindHotkeys::OnLoadConfig)
+	EVT_BUTTON(ID_DLGBINDHOTKEYS_SAVE_CONFIG, WxDlgBindHotkeys::OnSaveConfig)
+	EVT_BUTTON(ID_DLGBINDHOTKEYS_RESET_TO_DEFAULTS, WxDlgBindHotkeys::OnResetToDefaults)
+	EVT_BUTTON(wxID_OK, WxDlgBindHotkeys::OnOK)
+	EVT_TREE_SEL_CHANGED(ID_DLGBINDHOTKEYS_TREE, WxDlgBindHotkeys::OnCategorySelected)
+	EVT_COMMAND_RANGE(ID_DLGBINDHOTKEYS_BIND_KEY_START, ID_DLGBINDHOTKEYS_BIND_KEY_END, wxEVT_COMMAND_BUTTON_CLICKED, WxDlgBindHotkeys::OnBindKey)
+	EVT_KEY_DOWN(WxDlgBindHotkeys::OnKeyDown)
+	EVT_CHAR(WxDlgBindHotkeys::OnKeyDown)
 END_EVENT_TABLE()
 
 WxDlgBindHotkeys::WxDlgBindHotkeys(wxWindow* InParent) : 
@@ -2311,7 +2311,7 @@ WxDlgMorphLODFbxImport::WxDlgMorphLODFbxImport( wxWindow* InParent, const char* 
 	SetSizer(MainSizer);
 }
 
-WxDlgFbxSceneInfo::WxDlgFbxSceneInfo( wxWindow* InParent, struct FbxSceneInfo& SceneInfo )
+WxDlgFbxSceneInfo::WxDlgFbxSceneInfo( wxWindow* InParent, const FbxSceneInfo& SceneInfo )
 :wxDialog(InParent,wxID_ANY,*LocalizeUnrealEd("WxDlgFbxSceneInfo_Title"),wxDefaultPosition,wxDefaultSize,wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER)
 {
 	wxBoxSizer* MainSizer = new wxBoxSizer(wxVERTICAL);
@@ -2373,8 +2373,8 @@ WxDlgFbxSceneInfo::WxDlgFbxSceneInfo( wxWindow* InParent, struct FbxSceneInfo& S
 		INT GeometryIndex;
 		for ( GeometryIndex = 0; GeometryIndex < SceneInfo.MeshInfo.Num(); GeometryIndex++ )
 		{
-			FbxMeshInfo MeshInfo = SceneInfo.MeshInfo(GeometryIndex);
-			Text = *FString::Printf(TEXT("%s"), ANSI_TO_TCHAR(MeshInfo.Name));
+			const FbxMeshInfo& MeshInfo = SceneInfo.MeshInfo(GeometryIndex);
+			Text = *FString::Printf(TEXT("%s"), *MeshInfo.Name);
 			// create one item for each mesh
 			wxTreeItemId lItemId = lMeshTreeCtrl->AppendItem(lRootId, *Text, -1, -1, NULL);
 
@@ -2389,17 +2389,17 @@ WxDlgFbxSceneInfo::WxDlgFbxSceneInfo( wxWindow* InParent, struct FbxSceneInfo& S
 			// don't display material and texture info before get the UI option back
 			//Text = *FString::Printf(TEXT("       %s%d"), ANSI_TO_TCHAR("Material Count: "), MeshInfo.MaterialNum);
 			//lSubItemId = lMeshTreeCtrl->AppendItem(lItemId, *Text, -1, -1, NULL);
-			if (MeshInfo.LODGroup)
+			if (MeshInfo.LODGroup.Len())
 			{
-				Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("LOD Group: "), ANSI_TO_TCHAR(MeshInfo.LODGroup));
+				Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("LOD Group: "), *MeshInfo.LODGroup);
 				lSubItemId = lMeshTreeCtrl->AppendItem(lItemId, *Text, -1, -1, NULL);
 				Text = *FString::Printf(TEXT("          %s%d"), ANSI_TO_TCHAR("LOD Index: "), MeshInfo.LODLevel);
 				lSubItemId = lMeshTreeCtrl->AppendItem(lItemId, *Text, -1, -1, NULL);
 			}
 
-			if (MeshInfo.bIsSkelMesh && MeshInfo.SkeletonRoot)
+			if (MeshInfo.bIsSkelMesh && MeshInfo.SkeletonRoot.Len())
 			{
-				Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("Skeletal Root: "), ANSI_TO_TCHAR(MeshInfo.SkeletonRoot));
+				Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("Skeletal Root: "), *MeshInfo.SkeletonRoot);
 				lSubItemId = lMeshTreeCtrl->AppendItem(lItemId, *Text, -1, -1, NULL);
 				Text = *FString::Printf(TEXT("          %s%d"), ANSI_TO_TCHAR("Skeletal Elements: "), MeshInfo.SkeletonElemNum);
 				lSubItemId = lMeshTreeCtrl->AppendItem(lItemId, *Text, -1, -1, NULL);
@@ -2416,9 +2416,9 @@ WxDlgFbxSceneInfo::WxDlgFbxSceneInfo( wxWindow* InParent, struct FbxSceneInfo& S
 			wxStaticBox* AnimBox = new wxStaticBox(this, wxID_ANY, wxT("Animation"));
 			wxStaticBoxSizer* AnimSizer = new wxStaticBoxSizer(AnimBox, wxVERTICAL);
 			{
-				if ( SceneInfo.TakeName)
+				if (SceneInfo.TakeName.Len())
 				{
-					Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("Take Name: "), ANSI_TO_TCHAR(SceneInfo.TakeName));
+					Text = *FString::Printf(TEXT("       %s%s"), ANSI_TO_TCHAR("Take Name: "), *SceneInfo.TakeName);
 					AnimSizer->Add( new wxStaticText(
 						this,
 						wxID_ANY,

@@ -106,7 +106,7 @@ void FOpenGLViewport::Resize(UINT InSizeX,UINT InSizeY,UBOOL bInIsFullscreen)
 	DWORD WindowStyle = WS_CAPTION | WS_SYSMENU;
 	DWORD WindowStyleEx = 0;
 	HWND InsertAfter = HWND_NOTOPMOST;
-	RECT WindowRect = {0, 0, InSizeX, InSizeY};
+	RECT WindowRect = {0, 0, static_cast<LONG>(InSizeX), static_cast<LONG>(InSizeY)};
 
 	if (bInIsFullscreen)
 	{

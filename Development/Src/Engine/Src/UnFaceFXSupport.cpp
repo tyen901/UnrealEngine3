@@ -5,7 +5,7 @@
 
 #include "EnginePrivate.h"
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 
 #include "UnFaceFXSupport.h"
 #include "UnFaceFXRegMap.h"
@@ -49,6 +49,14 @@
 
 using namespace OC3Ent;
 using namespace Face;
+
+#if STATS
+void UpdateFaceFXMemoryStats( void )
+{
+	SET_DWORD_STAT(STAT_FaceFXCurrentAllocSize, FxGetCurrentBytesAllocated());
+	SET_DWORD_STAT(STAT_FaceFXPeakAllocSize, FxGetPeakBytesAllocated());
+}
+#endif
 
 void* FxAllocateUE3( FxSize NumBytes )
 {
@@ -175,5 +183,5 @@ void FFaceFXRegMap::AddRegisterMapping( const FName& RegName )
 	}
 }
 
-#endif // WITH_FACEFX
+#endif // WITH_FACEFX_SDK
 

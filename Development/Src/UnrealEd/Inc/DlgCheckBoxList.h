@@ -354,7 +354,7 @@ public:
 	void ShowUncheckAllButton(const UBOOL bInShow)
 	{
 		check(CheckAllButton);
-		UncheckAllButton->Show(bInShow : true : false);
+		UncheckAllButton->Show(bInShow != FALSE);
 	}
 
 private:
@@ -626,8 +626,8 @@ class WxGenericDlgCheckBoxList : public WxDlgCheckBoxList<ObjectType>
 private:
 	void AddDefaultButtons()
 	{
-		AddButton(wxID_OK, *LocalizeUnrealEd("OK"), *LocalizeUnrealEd("OK"));
-		AddButton(wxID_CANCEL, *LocalizeUnrealEd("Cancel"), *LocalizeUnrealEd("Cancel"));
+		this->AddButton(wxID_OK, *LocalizeUnrealEd("OK"), *LocalizeUnrealEd("OK"));
+		this->AddButton(wxID_CANCEL, *LocalizeUnrealEd("Cancel"), *LocalizeUnrealEd("Cancel"));
 	}
 
 public:
@@ -636,7 +636,7 @@ public:
 		// add default button
 		AddDefaultButtons();
 
-		return WxDlgCheckBoxList::ShowDialog(InTitle, BodyText, InSize, ConfigSetting);
+		return WxDlgCheckBoxList<ObjectType>::ShowDialog(InTitle, BodyText, InSize, ConfigSetting);
 	}
 };
 #endif // __DLG_CHECK_BOX_LIST_H__

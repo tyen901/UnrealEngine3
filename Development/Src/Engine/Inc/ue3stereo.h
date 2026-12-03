@@ -15,7 +15,7 @@
 
 #if (!CONSOLE && !PLATFORM_MACOSX)
 
-#include "nvapi.h"
+#include "UnNvApi.h"
 
 namespace nv {
     namespace stereo {
@@ -192,7 +192,7 @@ namespace nv {
         class UE3Stereo
         {
         public:
-            typedef typename D3DType Parms;
+            typedef D3DType Parms;
             typedef typename D3DType::Device Device;
             typedef typename D3DType::Texture Texture;
             typedef typename D3DType::StagingResource StagingResource;

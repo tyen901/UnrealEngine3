@@ -27,6 +27,10 @@ class wxWindow* GetEditorFrame(void);
 
 #include "Engine.h"
 
+#if WITH_FACEFX
+#include "UnFaceFXSupport.h"
+#endif
+
 struct FBuilderPoly
 {
 	TArray<INT> VertexIndices;

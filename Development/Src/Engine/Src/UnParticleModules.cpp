@@ -7,9 +7,6 @@
 #include "EngineParticleClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineAnimClasses.h"
-#if WITH_NOVODEX
-#include "UnNovodexSupport.h"
-#endif
 
 /*-----------------------------------------------------------------------------
 	Abstract base modules used for categorization.

@@ -69,7 +69,9 @@ FAudioReverbEffect::FAudioReverbEffect( FLOAT InRoom,
 void FAudioReverbEffect::Interpolate( FLOAT InterpValue, const FAudioReverbEffect& Start, const FAudioReverbEffect& End )
 {
 	FLOAT InvInterpValue = 1.0f - InterpValue;
+#if !UE3_RETAIL_TD
 	Time = GCurrentTime;
+#endif
 	Volume = ( Start.Volume * InvInterpValue ) + ( End.Volume * InterpValue );
 	Density = ( Start.Density * InvInterpValue ) + ( End.Density * InterpValue );				
 	Diffusion = ( Start.Diffusion * InvInterpValue ) + ( End.Diffusion * InterpValue );				
@@ -82,14 +84,15 @@ void FAudioReverbEffect::Interpolate( FLOAT InterpValue, const FAudioReverbEffec
 	LateGain = ( Start.LateGain * InvInterpValue ) + ( End.LateGain * InterpValue );				
 	LateDelay = ( Start.LateDelay * InvInterpValue ) + ( End.LateDelay * InterpValue );				
 	AirAbsorptionGainHF = ( Start.AirAbsorptionGainHF * InvInterpValue ) + ( End.AirAbsorptionGainHF * InterpValue );	
-	RoomRolloffFactor = ( Start.RoomRolloffFactor * InvInterpValue ) + ( End.RoomRolloffFactor * InterpValue );		
+	RoomRolloffFactor = ( Start.RoomRolloffFactor * InvInterpValue ) + ( End.RoomRolloffFactor * InterpValue );
+	DecayHFLimit = InterpValue > 0.5f;
 }
 
 /** 
  * Reverb preset table - may be exposed in the future
  * 
  * Room - Reverb Gain - 0.0 < x < 1.0 - overall reverb gain - master volume control
- * RoomHF - Reverb Gain High Frequency - 0.0 < x < 0.95 - attenuates the high frequency reflected sound
+ * RoomHF - Reverb Gain High Frequency - 0.0 < x <= 1.0 - attenuates the high frequency reflected sound
  * Rolloff - Room Rolloff - 0.0 < x < 10.0 - multiplies the attenuation due to distance
  * Decay - Decay Time - 0.1 < x < 20.0 - larger is more reverb
  * DecayHF - Decay High Frequency Ratio - 0.1 < x < 2.0 - how much the quicker or slower the high frequencies decay relative to the lower frequencies.
@@ -101,6 +104,12 @@ void FAudioReverbEffect::Interpolate( FLOAT InterpValue, const FAudioReverbEffec
  * Dens - Density - 0.0 < x < 1.0 - Coloration of the late reverb - lower value is more
  * AA - Air Absorption - 0.892 < x < 1.0 - lower value means more absorption
  */
+#if UE3_RETAIL_TD
+constexpr FLOAT MaximumPresetGainHF = 1.0f;
+#else
+constexpr FLOAT MaximumPresetGainHF = 0.95f;
+#endif
+
 FAudioReverbEffect FAudioEffectsManager::ReverbPresets[REVERB_MAX] =
 {
 	//					Room	 RoomHF	  Rolloff Decay DecayHF Ref     RefDel  Rev      RevDel  Diff   Dens   AA
@@ -110,7 +119,7 @@ FAudioReverbEffect FAudioEffectsManager::ReverbPresets[REVERB_MAX] =
 	FAudioReverbEffect( 0.3333f, 0.7079f, 0.00f, 2.31f, 0.64f, 0.4411f, 0.012f, 0.9089f, 0.017f, 1.00f, 1.00f, 0.994f ),	// STONEROOM
 	FAudioReverbEffect( 0.6666f, 0.5781f, 0.00f, 4.32f, 0.59f, 0.4032f, 0.020f, 0.7170f, 0.030f, 1.00f, 1.00f, 0.960f ),	// AUDITORIUM
 	FAudioReverbEffect( 0.3000f, 0.5623f, 0.00f, 3.92f, 0.70f, 0.2427f, 0.020f, 0.9977f, 0.029f, 1.00f, 1.00f, 0.994f ),	// CONCERTHALL
-	FAudioReverbEffect( 0.5333f, 0.9500f, 0.00f, 2.91f, 1.30f, 0.5000f, 0.015f, 0.7063f, 0.022f, 1.00f, 1.00f, 0.960f ),	// CAVE
+	FAudioReverbEffect( 0.5333f, MaximumPresetGainHF, 0.00f, 2.91f, 1.30f, 0.5000f, 0.015f, 0.7063f, 0.022f, 1.00f, 1.00f, 0.960f ),	// CAVE
 	FAudioReverbEffect( 0.4000f, 0.7079f, 0.00f, 1.49f, 0.59f, 0.2458f, 0.007f, 0.6019f, 0.011f, 1.00f, 1.00f, 0.994f ),	// HALLWAY
 	FAudioReverbEffect( 0.5000f, 0.7612f, 0.00f, 2.70f, 0.79f, 0.2472f, 0.013f, 0.6346f, 0.020f, 1.00f, 1.00f, 0.990f ),	// STONECORRIDOR
 	FAudioReverbEffect( 0.6333f, 0.7328f, 0.00f, 1.49f, 0.86f, 0.2500f, 0.007f, 0.9954f, 0.011f, 1.00f, 1.00f, 0.970f ),	// ALLEY
@@ -119,7 +128,7 @@ FAudioReverbEffect FAudioEffectsManager::ReverbPresets[REVERB_MAX] =
 	FAudioReverbEffect( 1.0000f, 0.0562f, 0.00f, 1.49f, 0.21f, 0.0407f, 0.300f, 0.0984f, 0.100f, 0.27f, 1.00f, 0.960f ),	// MOUNTAINS
 	FAudioReverbEffect( 1.0000f, 0.3162f, 0.00f, 1.49f, 0.83f, 0.0000f, 0.061f, 0.5623f, 0.025f, 1.00f, 1.00f, 0.960f ),	// QUARRY
 	FAudioReverbEffect( 1.0000f, 0.1000f, 0.00f, 1.49f, 0.50f, 0.0585f, 0.179f, 0.0553f, 0.100f, 0.21f, 1.00f, 1.000f ),	// PLAIN
-	FAudioReverbEffect( 0.8000f, 0.9500f, 0.00f, 1.65f, 1.50f, 0.2082f, 0.008f, 0.2652f, 0.012f, 1.00f, 1.00f, 0.970f ),	// PARKINGLOT
+	FAudioReverbEffect( 0.8000f, MaximumPresetGainHF, 0.00f, 1.65f, 1.50f, 0.2082f, 0.008f, 0.2652f, 0.012f, 1.00f, 1.00f, 0.970f ),	// PARKINGLOT
 	FAudioReverbEffect( 0.6666f, 0.3162f, 0.00f, 2.81f, 0.14f, 1.6387f, 0.014f, 0.4742f, 0.021f, 0.80f, 0.60f, 0.940f ),	// SEWERPIPE
 	FAudioReverbEffect( 1.0000f, 0.0100f, 0.00f, 1.49f, 0.10f, 0.5963f, 0.007f, 0.1412f, 0.011f, 1.00f, 1.00f, 1.000f ),	// UNDERWATER
 	FAudioReverbEffect( 0.6666f, 0.5011f, 0.00f, 1.10f, 0.83f, 0.6310f, 0.005f, 0.5623f, 0.010f, 1.00f, 1.00f, 0.994f ),	// SMALLROOM
@@ -194,6 +203,33 @@ LONG FAudioEffectsManager::VolumeToMilliBels( FLOAT Volume, INT MaxMilliBels )
 /** 
  * Gets the parameters for reverb based on settings and time
  */
+#if UE3_RETAIL_TD
+UBOOL FAudioEffectsManager::Interpolate( FAudioReverbEffect& Current, const FAudioReverbEffect& Start, const FAudioReverbEffect& End )
+{
+	const DOUBLE Duration = End.Time - Start.Time;
+	const FLOAT Alpha = Duration > 0.0 ? static_cast<FLOAT>((appSeconds() - Start.Time) / Duration) : 1.0f;
+
+	if (Alpha > 1.0f)
+	{
+		if (Current.bReachedDestination)
+		{
+			return FALSE;
+		}
+		Current = End;
+		Current.bReachedDestination = TRUE;
+		return TRUE;
+	}
+
+	if (Alpha < 0.0f)
+	{
+		Current = Start;
+		return FALSE;
+	}
+
+	Current.Interpolate(Alpha, Start, End);
+	return TRUE;
+}
+#else
 void FAudioEffectsManager::Interpolate( FAudioReverbEffect& Current, const FAudioReverbEffect& Start, const FAudioReverbEffect& End )
 {
 	FLOAT InterpValue = 1.0f;
@@ -216,6 +252,7 @@ void FAudioEffectsManager::Interpolate( FAudioReverbEffect& Current, const FAudi
 
 	Current.Interpolate( InterpValue, Start, End );
 }
+#endif
 
 /** 
  * Gets the parameters for EQ based on settings and time
@@ -286,6 +323,21 @@ void FAudioEffectsManager::InitAudioEffects( void )
  */
 void FAudioEffectsManager::SetReverbSettings( const FReverbSettings& ReverbSettings )
 {
+#if UE3_RETAIL_TD
+	if (ReverbSettings.ReverbType != CurrentReverbType)
+	{
+		constexpr FLOAT RetailReverbVolumeScale = 2.0f;
+		SourceReverbEffect = CurrentReverbEffect;
+		SourceReverbEffect.Time = appSeconds();
+		CurrentReverbEffect.bReachedDestination = FALSE;
+
+		DestinationReverbEffect = ReverbPresets[ReverbSettings.ReverbType];
+		DestinationReverbEffect.Time = SourceReverbEffect.Time + ReverbSettings.FadeTime;
+		DestinationReverbEffect.Volume = (ReverbSettings.ReverbType == REVERB_Default)
+			? 0.0f : ReverbSettings.Volume * RetailReverbVolumeScale;
+		CurrentReverbType = static_cast<ReverbPreset>(ReverbSettings.ReverbType);
+	}
+#else
 	/** Update the settings if the reverb type has changed */
 	if( ReverbSettings.bApplyReverb && ReverbSettings.ReverbType != CurrentReverbType )
 	{
@@ -310,6 +362,7 @@ void FAudioEffectsManager::SetReverbSettings( const FReverbSettings& ReverbSetti
 
 		CurrentReverbType = ( ReverbPreset )ReverbSettings.ReverbType;
 	}
+#endif
 }
 
 /**
@@ -347,11 +400,18 @@ void FAudioEffectsManager::SetModeSettings( USoundMode* NewMode )
  */
 void FAudioEffectsManager::Update( void )
 {
+#if UE3_RETAIL_TD
+	if (Interpolate(CurrentReverbEffect, SourceReverbEffect, DestinationReverbEffect))
+	{
+		SetReverbEffectParameters(CurrentReverbEffect);
+	}
+#else
 	/** Interpolate the settings depending on time */
 	Interpolate( CurrentReverbEffect, SourceReverbEffect, DestinationReverbEffect );
 
 	/** Call the platform-specific code to set the effect */
 	SetReverbEffectParameters( CurrentReverbEffect );
+#endif
 
 	/** Interpolate the settings depending on time */
 	Interpolate( CurrentEQEffect, SourceEQEffect, DestinationEQEffect );

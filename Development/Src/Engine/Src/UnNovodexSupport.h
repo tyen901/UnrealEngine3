@@ -259,12 +259,6 @@ extern TArray<NxJoint*>			GNovodexPendingKillJoint;
  */
 extern TArray<NxConvexMesh*>	GNovodexPendingKillConvex;
 
-/** 
- *	Array of NxTriangleMesh objects which are awaiting cleaning up.
- *	This needs to be deferred, as you can't destroy them until all uses of the mesh have been destroyed, and GC guarantees no order.
- */
-extern TArray<NxTriangleMesh*>	GNovodexPendingKillTriMesh;
-
 /** Array of heightfield objects to be cleaned up. */
 extern TArray<NxHeightField*>	GNovodexPendingKillHeightfield;
 
@@ -347,7 +341,6 @@ const INT DelayNxMeshDestruction = 2;
 const UBOOL bUsePrecookedPhysData = TRUE;
 
 /** Loads BSP as convex hulls instead of tri-meshes. */
-const UBOOL bUseConvexBSP = FALSE;
 
 /** Util for seeing if PhysX hardware is present in this computer. */
 UBOOL IsPhysXHardwarePresent();

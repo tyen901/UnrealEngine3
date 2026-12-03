@@ -32,7 +32,6 @@ class UChannel : public UObject
 	INT				NegotiatedVer;	// Negotiated version of engine = Min(client version, server version).
 	FInBunch*		InRec;			// Incoming data with queued dependencies.
 	FOutBunch*		OutRec;			// Outgoing reliable unacked data.
-	DOUBLE			LastUnqueueTime;	// Last time the reliable queue was cleared.
 
 	// Statics.
 	static UClass* ChannelClasses[CHTYPE_MAX];
@@ -743,22 +742,10 @@ class UControlChannel : public UChannel
 	UActorChannel.
 -----------------------------------------------------------------------------*/
 
-/** struct containing property and offset for replicated actor properties */
-struct FReplicatedActorProperty
-{
-	/** offset into the Actor where this reference is located - includes offsets from any outer structs */
-	INT Offset;
-	/** Reference to property object - primarily used for debug logging */
-	const UObjectProperty* Property;
-
-	FReplicatedActorProperty(INT InOffset, const UObjectProperty* InProperty)
-		: Offset(InOffset), Property(InProperty)
-	{}
-};	
-
 //
 // A channel for exchanging actor properties.
 //
+#pragma pack(push, 4)
 class UActorChannel : public UChannel
 {
 	DECLARE_CLASS_INTRINSIC(UActorChannel,UChannel,CLASS_Transient,Engine);
@@ -769,6 +756,7 @@ class UActorChannel : public UChannel
 	UClass* ActorClass;		// Class of the actor.
 	DOUBLE	RelevantTime;	// Last time this actor was relevant to client.
 	DOUBLE	LastUpdateTime;	// Last time this actor was replicated.
+	DOUBLE	LastFullUpdateTime;
 	BITFIELD SpawnAcked:1;	    // Whether spawn has been acknowledged.
 	BITFIELD ActorDirty:1;		// Whether actor is dirty
 	BITFIELD bActorMustStayDirty:1; // ActorDirty may not be cleared at end of this tick
@@ -785,7 +773,7 @@ class UActorChannel : public UChannel
 	/** list of replicated actor properties for ActorClass
 	 * this is used to NULL Recent's references to Actors that lose relevancy
 	 */
-	TArray<FReplicatedActorProperty> ReplicatedActorProperties;
+	TArray<UObjectProperty*> ReplicatedActorProperties;
 
 	// Constructor.
 	void StaticConstructor();
@@ -828,6 +816,7 @@ protected:
 	/** cleans up channel structures and NULLs references to the channel */
 	virtual void CleanUp();
 };
+#pragma pack(pop)
 
 /*-----------------------------------------------------------------------------
 	File transfer channel.

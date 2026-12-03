@@ -5,14 +5,13 @@
 
 #include "WinDrvPrivate.h"
 #include "EngineUserInterfaceClasses.h"
-#include "GameFramework.h"
 #include "..\..\Launch\Resources\resource.h"
 #if WITH_WINTAB
 #include "WintabSupport.h"
 #endif
 
-#include "GFxUIClasses.h"
 #if (WITH_IME && WITH_GFx && WITH_GFx_IME)
+#include "GFxUIClasses.h"
 #include "ScaleformEngine.h"
 #if WITH_GFx_IME
     #if SUPPORTS_PRAGMA_PACK
@@ -61,9 +60,6 @@ RECT GVirtualScreenRect;
 /** This variable reflects the latest status sent to us by WM_ACTIVATEAPP */
 UBOOL GWindowActive = FALSE;
 
-// It's for WTSUnRegisterSessionNotification() to get messages of changes in session state
-#pragma comment( lib, "WtsApi32.lib" )
-
 /**
  * This is client RECT for the window we most recently locked the mouse to (in screen coordinates).  Note that
  * it may not exactly match the rect returned by GetClipCursor, since that rect will be constrained to the
@@ -75,7 +71,9 @@ UBOOL GWindowActive = FALSE;
 RECT GMouseLockClientRect = { 0,0,0,0 };
 
 #if WITH_IME
-#pragma comment( lib, "Imm32.lib" )
+#if defined(_MSC_VER) && !defined(UE3_RETAIL_TD)
+#pragma comment(lib, "Imm32.lib")
+#endif
 
 UBOOL CheckIMESupport( HWND Window )
 {
@@ -197,7 +195,7 @@ FWindowsViewport::FWindowsViewport(UWindowsClient* InClient,FViewportClient* InV
 		}
 	}
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
 	// Used to fake mobile input support
 	bFakeMobileTouches = FALSE;
 
@@ -592,9 +590,10 @@ void FWindowsViewport::Resize(UINT NewSizeX,UINT NewSizeY,UBOOL NewFullscreen,IN
 		UpdateRenderDevice( NewSizeX, NewSizeY, NewFullscreen, bSaveResolutionSettings );
 	}
 
-	// Update any mobile input zones after a viewport resize
+#if !defined(UE3_RETAIL_TD)
 	extern void UpdateMobileInputZoneLayout();
 	UpdateMobileInputZoneLayout();
+#endif
 
 	// Show the viewport.
 	if ( bShowWindow )
@@ -878,7 +877,9 @@ void FWindowsViewport::UpdateMouseLock( UBOOL bEnforceMouseLockRequestedFlag )
 
 UBOOL FWindowsViewport::UpdateMouseCursor( UBOOL bSetCursor )
 {
+#if !defined(UE3_RETAIL_TD)
 	if (!IsFakeMobileTouchesEnabled())
+#endif
 	{
 		UBOOL bHandled = FALSE;
 		HCURSOR NewCursor = NULL;
@@ -967,12 +968,13 @@ UBOOL FWindowsViewport::UpdateMouseCursor( UBOOL bSetCursor )
 			::SetCursor( NewCursor );
 		}
 	}
+#if !defined(UE3_RETAIL_TD)
 	else
 	{
-		HINSTANCE HInstanceForCursor = NULL;
-		HCURSOR NewCursor =  ::LoadCursor(HInstanceForCursor, IDC_ARROW);
+		HCURSOR NewCursor = ::LoadCursor(NULL, IDC_ARROW);
 		::SetCursor(NewCursor);
 	}
+#endif
 
 	return true; //bHandled;
 }
@@ -2230,7 +2232,7 @@ void FWindowsViewport::ProcessDeferredMessage(const FDeferredMessage& DeferredMe
 			OnMouseButtonDown( DeferredMessage.Message, wParam );
 			//has to be done after OnMouseButtonDown so the state is correct
 			UpdateMouseCursor(TRUE);
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
 			if (bFakeMobileTouches)
 			{
 				FVector2D Location;
@@ -2285,7 +2287,7 @@ void FWindowsViewport::ProcessDeferredMessage(const FDeferredMessage& DeferredMe
 			}
 			OnMouseButtonUp( DeferredMessage.Message, wParam );
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
 			if (bFakeMobileTouches)
 			{
 				// Get a pointer to the input system
@@ -2371,7 +2373,7 @@ void FWindowsViewport::Tick(FLOAT DeltaTime)
 	// Update the mouse lock every frame.
 	UpdateMouseLock();
 
-#if !FINAL_RELEASE	
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)	
 	if (bFakeMobileTouches && bIsFakingMobileTouch)
 	{
 		FVector2D Location;
@@ -2490,7 +2492,7 @@ void FWindowsViewport::OnMouseButtonDoubleClick( UINT Message, WPARAM wParam )
 
 void FWindowsViewport::OnMouseButtonDown( UINT Message, WPARAM wParam )
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_TD)
 	// We don't want to process touches if we are faking mobile stuff
 	if (bFakeMobileTouches && HasFocus())
 	{

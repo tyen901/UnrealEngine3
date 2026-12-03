@@ -1,9 +1,9 @@
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 
 typedef struct POS_TC_VERTEX
 {
-  F32 sx, sy, sz, rhw;  // Screen coordinates
-  F32 tu, tv;           // Texture coordinates
+  FLOAT sx, sy, sz, rhw;  // Screen coordinates
+  FLOAT tu, tv;           // Texture coordinates
 } POS_TC_VERTEX;
 
 //
@@ -85,7 +85,11 @@ public:
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
 		Ar << tex3Parameter;
+#if UE3_RETAIL_TD
+		return FGlobalShader::Serialize(Ar);
+#else
 		return FBinkYCrCbToRGBNoPixelAlphaPixelShader::Serialize(Ar);
+#endif
 	}
 	static UBOOL ShouldCache(EShaderPlatform Platform)
 	{
@@ -147,6 +151,73 @@ static TGlobalResource<FBinkVertexDeclaration> GBinkVertexDeclaration;
 //## Free the textures that we allocated.                                   ##
 //##                                                                        ##
 //############################################################################
+
+#if _WINDOWS && UE3_RETAIL_TD
+
+void FBinkTextureSet::InitDynamicRHI()
+{
+	Ytexture = RHICreateTexture2D(Width, Height, PF_G8, 1, TexCreate_Dynamic | TexCreate_NoTiling, NULL);
+	const UINT ChromaWidth = (Width + 1) / 2;
+	const UINT ChromaHeight = (Height + 1) / 2;
+	cRtexture = RHICreateTexture2D(ChromaWidth, ChromaHeight, PF_G8, 1, TexCreate_Dynamic | TexCreate_NoTiling, NULL);
+	cBtexture = RHICreateTexture2D(ChromaWidth, ChromaHeight, PF_G8, 1, TexCreate_Dynamic | TexCreate_NoTiling, NULL);
+	if (bHasAlpha)
+	{
+		Atexture = RHICreateTexture2D(Width, Height, PF_G8, 1, TexCreate_Dynamic | TexCreate_NoTiling, NULL);
+	}
+}
+
+void FBinkTextureSet::ReleaseDynamicRHI()
+{
+	Ytexture.SafeRelease();
+	cRtexture.SafeRelease();
+	cBtexture.SafeRelease();
+	Atexture.SafeRelease();
+	bTriggerMovieRefresh = TRUE;
+}
+
+static void UploadBinkPlane(FTexture2DRHIRef Texture, const BYTE* Source, INT SourcePitch,
+	UINT Width, UINT Height)
+{
+	UINT TexturePitch = 0;
+	BYTE* Target = static_cast<BYTE*>(RHILockTexture2D(Texture, 0, TRUE, TexturePitch, FALSE));
+	for (UINT Row = 0; Row < Height; ++Row)
+	{
+		appMemcpy(Target, Source, Width);
+		Target += TexturePitch;
+		Source += SourcePitch;
+	}
+	RHIUnlockTexture2D(Texture, 0, FALSE);
+}
+
+void FBinkTextureSet::UploadFrame(const FBinkVideoFrame& Frame)
+{
+	const UBOOL bFrameHasAlpha = Frame.Planes[3] != NULL;
+	if (!IsInitialized() || Width != Frame.Width || Height != Frame.Height || bHasAlpha != bFrameHasAlpha)
+	{
+		if (IsInitialized())
+		{
+			ReleaseResource();
+		}
+		Width = Frame.Width;
+		Height = Frame.Height;
+		bHasAlpha = bFrameHasAlpha;
+		InitResource();
+	}
+
+	const UINT ChromaWidth = (Width + 1) / 2;
+	const UINT ChromaHeight = (Height + 1) / 2;
+	UploadBinkPlane(Ytexture, Frame.Planes[0], Frame.Stride[0], Width, Height);
+	UploadBinkPlane(cRtexture, Frame.Planes[2], Frame.Stride[2], ChromaWidth, ChromaHeight);
+	UploadBinkPlane(cBtexture, Frame.Planes[1], Frame.Stride[1], ChromaWidth, ChromaHeight);
+	if (bHasAlpha)
+	{
+		UploadBinkPlane(Atexture, Frame.Planes[3], Frame.Stride[3], Width, Height);
+	}
+	bTriggerMovieRefresh = FALSE;
+}
+
+#else
 
 void Free_Bink_textures( FBinkTextureSet * set_textures )
 {
@@ -365,24 +436,22 @@ void Unlock_Bink_textures( FBinkTextureSet * set_textures, HBINK Bink )
 	}
 }
 
+#endif
+
 //############################################################################
 //##                                                                        ##
 //## Draw our textures onto the screen with our vertex and pixel shaders.   ##
 //##                                                                        ##
 //############################################################################
 
-void Draw_Bink_textures( FBinkTextureSet * set_textures,
-                         U32 width,
-                         U32 height,
-                         F32 x_offset,
-                         F32 y_offset,
-                         F32 x_scale,
-                         F32 y_scale,
-                         F32 alpha_level,
-                         UBOOL is_premultiplied_alpha,
-						 UBOOL bIsFullscreen)
+void Draw_Bink_textures(FBinkTextureSet* set_textures, UINT width, UINT height, FLOAT x_offset,
+	FLOAT y_offset, FLOAT x_scale, FLOAT y_scale, FLOAT alpha_level
+#if !UE3_RETAIL_BINK_MOVIES
+	, UBOOL is_premultiplied_alpha, UBOOL bIsFullscreen
+#endif
+	)
 {
-#if DWTRIOVIZSDK	
+#if !UE3_RETAIL_BINK_MOVIES && DWTRIOVIZSDK
 	// trioviz uses alpha for depth, not blending, so disble alpha if needed
 	UBOOL bOverrideAlpha = !is_premultiplied_alpha;//Fullscreen = is_premultiplied_alpha == FALSE
 	if (bOverrideAlpha && IsValidRef(set_textures->Atexture))
@@ -397,7 +466,6 @@ void Draw_Bink_textures( FBinkTextureSet * set_textures,
 	RHISetRasterizerState(TStaticRasterizerState<FM_Solid,CM_None>::GetRHI());
 
 	
-	BINKFRAMETEXTURES * bt_src = &set_textures->textures[ set_textures->bink_buffers.FrameNum ];
 
 	FSamplerStateRHIRef SamplerStateRHI = TStaticSamplerState<SF_Bilinear>::GetRHI();
 	FBinkYCrCbToRGBNoPixelAlphaPixelShader* BasePixelShader;
@@ -429,12 +497,26 @@ void Draw_Bink_textures( FBinkTextureSet * set_textures,
 	// upload the YUV to RGB matrix
 	//
 
-	Gyuvtorgb[15] = is_premultiplied_alpha ? alpha_level : 1.0;
+#if UE3_RETAIL_BINK_MOVIES
+	Gyuvtorgb[15] = alpha_level;
+#else
+	Gyuvtorgb[15] = is_premultiplied_alpha ? alpha_level : 1.0f;
+#endif
 	SetPixelShaderValue(BasePixelShader->GetPixelShader(),BasePixelShader->torParameter,*(FVector4*)&Gyuvtorgb[0],0);
 	SetPixelShaderValue(BasePixelShader->GetPixelShader(),BasePixelShader->togParameter,*(FVector4*)&Gyuvtorgb[4],0);
 	SetPixelShaderValue(BasePixelShader->GetPixelShader(),BasePixelShader->tobParameter,*(FVector4*)&Gyuvtorgb[8],0);
 	SetPixelShaderValue(BasePixelShader->GetPixelShader(),BasePixelShader->constsParameter,*(FVector4*)&Gyuvtorgb[12],0);
 
+#if UE3_RETAIL_BINK_MOVIES
+	if (alpha_level < 0.999f || IsValidRef(set_textures->Atexture))
+	{
+		RHISetBlendState(TStaticBlendState<BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha>::GetRHI());
+	}
+	else
+	{
+		RHISetBlendState(TStaticBlendState<>::GetRHI());
+	}
+#else
 #if DWTRIOVIZSDK	
 	// disable blending when overriding alpha
 	if (bOverrideAlpha && IsValidRef(set_textures->Atexture))
@@ -464,6 +546,8 @@ void Draw_Bink_textures( FBinkTextureSet * set_textures,
 		}
 	}
 
+#endif
+
 	//
 	// Setup up the vertices.
 	//
@@ -477,10 +561,10 @@ void Draw_Bink_textures( FBinkTextureSet * set_textures,
 	vertices[ 0 ].tu = 0.0f;
 	vertices[ 0 ].tv = 0.0f;
 	vertices[ 1 ] = vertices[ 0 ];
-	vertices[ 1 ].sx = x_offset + ( ( (F32)(S32) width ) * x_scale );
+	vertices[ 1 ].sx = x_offset + ( ( (FLOAT)(INT) width ) * x_scale );
 	vertices[ 1 ].tu = 1.0f;
 	vertices[ 2 ] = vertices[0];
-	vertices[ 2 ].sy = y_offset + ( ( (F32)(S32) height ) * y_scale );
+	vertices[ 2 ].sy = y_offset + ( ( (FLOAT)(INT) height ) * y_scale );
 	vertices[ 2 ].tv = 1.0f;
 	vertices[ 3 ] = vertices[ 1 ];
 	vertices[ 3 ].sy = vertices[ 2 ].sy;

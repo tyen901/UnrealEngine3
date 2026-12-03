@@ -9,6 +9,23 @@
 IMPLEMENT_CLASS(UForceFeedbackWaveform);
 IMPLEMENT_CLASS(UForceFeedbackManager);
 
+void UForceFeedbackWaveform::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+#if defined(UE3_RETAIL_TD)
+	Ar << bIsLooping;
+	Ar << Samples;
+#else
+	if (Ar.IsLoading() && Ar.Ver() < VER_FORCEFEEDBACKWAVERFORM_NOEXPORT_CHANGE)
+	{
+		INT Looping = 0;
+		Ar << Looping;
+		bIsLooping = Looping != 0;
+		Ar << Samples;
+	}
+#endif
+}
+
 /**
  * Updates which waveform sample to use
  *

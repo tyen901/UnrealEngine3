@@ -22,7 +22,7 @@ IMPLEMENT_CLASS(ULandscapeInfo);
 void ULandscapeComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 {
 	Super::AddReferencedObjects(ObjectArray);
-	if(LightMap != NULL)
+	if(IsValidRef(LightMap))
 	{
 		LightMap->AddReferencedObjects(ObjectArray);
 	}

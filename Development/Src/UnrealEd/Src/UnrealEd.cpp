@@ -3,6 +3,36 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+class UClass;
+
+namespace UE3::RetailUnrealEd
+{
+#define UE3_RETAIL_UNREALED_CLASS(Name) UClass* StaticClass##Name();
+#define UE3_RETAIL_UNREALED_PROVIDER(Name)
+#include "UnrealEdRetailRegistrants.inl"
+#undef UE3_RETAIL_UNREALED_PROVIDER
+#undef UE3_RETAIL_UNREALED_CLASS
+}
+
+#define UE3_RETAIL_UNREALED_CLASS(Name)
+#define UE3_RETAIL_UNREALED_PROVIDER(Name) void InitializeRetail##Name##Registrant(int& Lookup);
+#include "UnrealEdRetailRegistrants.inl"
+#undef UE3_RETAIL_UNREALED_PROVIDER
+#undef UE3_RETAIL_UNREALED_CLASS
+
+void AutoInitializeRegistrantsUnrealEd(int& Lookup)
+{
+#define UE3_RETAIL_UNREALED_CLASS(Name) UE3::RetailUnrealEd::StaticClass##Name();
+#define UE3_RETAIL_UNREALED_PROVIDER(Name) InitializeRetail##Name##Registrant(Lookup);
+#include "UnrealEdRetailRegistrants.inl"
+#undef UE3_RETAIL_UNREALED_PROVIDER
+#undef UE3_RETAIL_UNREALED_CLASS
+}
+
+#else
+
 #include "UnrealEd.h"
 #include "UnrealEdPrivateClasses.h"
 #include "StaticMeshEditor.h"
@@ -45,11 +75,9 @@ DEFINE_EVENT_TYPE(wxEVT_DOCKINGCHANGE)
 
 // Register things.
 #define NAMES_ONLY
-#define AUTOGENERATE_NAME(name) FName UNREALED_##name;
+#define AUTOGENERATE_NAME(name)
 #define AUTOGENERATE_FUNCTION(cls,idx,name) IMPLEMENT_FUNCTION(cls,idx,name)
 #include "UnrealEdClasses.h"
-#undef AUTOGENERATE_NAME
-
 #include "UnrealEdCascadeClasses.h"
 #include "UnrealEdGameStatsClasses.h"
 #include "UnrealEdPrivateClasses.h"
@@ -112,25 +140,6 @@ void AutoInitializeRegistrantsUnrealEd( INT& Lookup )
 	AUTO_INITIALIZE_REGISTRANTS_UNREALED_PRIVATE
 }
 
-/**
- * Auto generates names.
- */
-void AutoGenerateNamesUnrealEd()
-{
-	#define NAMES_ONLY
-	#define AUTOGENERATE_NAME(name) UNREALED_##name=FName(TEXT(#name));
-		#include "UnrealEdNames.h"
-	#undef AUTOGENERATE_NAME
-
-	#define AUTOGENERATE_FUNCTION(cls,idx,name)
-	#include "UnrealEdClasses.h"
-	#include "UnrealEdCascadeClasses.h"
-	#include "UnrealEdGameStatsClasses.h"
-	#include "UnrealEdPrivateClasses.h"
-	#undef AUTOGENERATE_FUNCTION
-	#undef NAMES_ONLY
-}
-
 /*-----------------------------------------------------------------------------
 	UUnrealEdEngine.
 -----------------------------------------------------------------------------*/
@@ -140,3 +149,5 @@ IMPLEMENT_CLASS(UUnrealEdEngine);
 	UUnrealEdTypes.
 -----------------------------------------------------------------------------*/
 IMPLEMENT_CLASS(UUnrealEdTypes);
+
+#endif

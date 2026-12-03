@@ -8,7 +8,9 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "UnTerrain.h"
 #include "LandscapeDataAccess.h"
 #include "LandscapeRender.h"
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#elif WITH_NOVODEX
 #include "UnNovodexSupport.h"
 #endif // WITH_NOVODEX
 
@@ -27,7 +29,26 @@ void ULandscapeHeightfieldCollisionComponent::SetParentToWorld(const FMatrix& Pa
 	Super::SetParentToWorld(FTranslationMatrix(FVector(SectionBaseX,SectionBaseY,0)) * ParentToWorld);
 }
 
-/** Create a PhysX Heightfield shape and NxActor for Unreal and rigid body collision. */
+#if UE3_GENERIC_EDITOR
+namespace
+{
+	UE3PhysicsPoint LandscapePhysicsPoint(const FVector& Value)
+	{
+		return { Value.X, Value.Y, Value.Z };
+	}
+
+	void RetireLandscapeHeightfield(ULandscapeHeightfieldCollisionComponent& Component)
+	{
+		if (Component.RBHeightfield)
+		{
+			UE3RetireCollisionGeometry(reinterpret_cast<UE3CollisionGeometry*>(Component.RBHeightfield));
+			Component.RBHeightfield = NULL;
+		}
+	}
+}
+#endif
+
+/** Create the component's native rigid-body heightfield. */
 void ULandscapeHeightfieldCollisionComponent::InitComponentRBPhys(UBOOL bFixed)
 {
 	// If no physics scene, or we already have a BodyInstance, do nothing.
@@ -36,7 +57,123 @@ void ULandscapeHeightfieldCollisionComponent::InitComponentRBPhys(UBOOL bFixed)
 		return;
 	}
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	check(bFixed);
+	FMatrix Transform = LocalToWorld;
+	const FVector Scale = Transform.ExtractScaling();
+	const FVector OldY = Transform.GetAxis(1);
+	Transform.SetAxis(1, Transform.GetAxis(2));
+	Transform.SetAxis(2, -OldY);
+	const UE3TerrainScales Scales = { Scale.Z * TERRAIN_ZSCALE * U2PScale,
+		Scale.Y * CollisionScale * U2PScale, -Scale.X * CollisionScale * U2PScale };
+	UE3PhysicsScene* Scene = GetEditorPhysicsScene(GWorld->RBPhysScene);
+	UE3CollisionGeometry* Geometry = reinterpret_cast<UE3CollisionGeometry*>(RBHeightfield);
+	if (Geometry && !UE3TerrainScalesMatch(Geometry, Scales))
+	{
+		RetireLandscapeHeightfield(*this);
+		Geometry = NULL;
+	}
+
+	ALandscapeProxy* Proxy = GetLandscapeProxy();
+	UPhysicalMaterial* Default = Proxy && Proxy->DefaultPhysMaterial ? Proxy->DefaultPhysMaterial : GEngine->DefaultPhysMaterial;
+	check(Default);
+	if (!Geometry)
+	{
+		TArray<UPhysicalMaterial*> UniqueMaterials;
+		UniqueMaterials.AddItem(Default);
+		TArray<INT> Layers;
+		Layers.AddZeroed(ComponentLayers.Num());
+		for (INT Index = 0; Index < Layers.Num(); ++Index)
+		{
+			const FName Name = ComponentLayers(Index);
+			if (Name == ALandscape::DataWeightmapName)
+			{
+				bIncludeHoles = TRUE;
+				Layers(Index) = !GIsEditor || bHeightFieldDataHasHole ? INDEX_NONE : 0;
+			}
+			else if (Proxy)
+			{
+				for (INT Layer = 0; Layer < Proxy->LayerInfoObjs.Num(); ++Layer)
+				{
+					ULandscapeLayerInfoObject* Info = Proxy->LayerInfoObjs(Layer).LayerInfoObj;
+					if (Info && Info->LayerName == Name)
+					{
+						if (Info->PhysMaterial)
+						{
+							Layers(Index) = UniqueMaterials.AddUniqueItem(Info->PhysMaterial);
+						}
+						break;
+					}
+				}
+			}
+		}
+		check(UniqueMaterials.Num() <= UE3_HEIGHTFIELD_MATERIAL_CAPACITY);
+		TArray<UE3HeightFieldMaterial> Materials;
+		for (INT Index = 0; Index < UniqueMaterials.Num(); ++Index)
+		{
+			UPhysicalMaterial* Material = UniqueMaterials(Index);
+			const UE3HeightFieldMaterial Native = { { Material->Friction, Material->Restitution }, Material };
+			Materials.AddItem(Native);
+		}
+
+		const INT Size = CollisionSizeQuads + 1;
+		const INT Count = Square(Size);
+		check(CollisionHeightData.GetElementCount() == Count);
+		check(!DominantLayerData.GetElementCount() || DominantLayerData.GetElementCount() == Count);
+		const WORD* Heights = static_cast<const WORD*>(CollisionHeightData.Lock(LOCK_READ_ONLY));
+		const BYTE* Dominant = DominantLayerData.GetElementCount() ?
+			static_cast<const BYTE*>(DominantLayerData.Lock(LOCK_READ_ONLY)) : NULL;
+		TArray<UE3TerrainSample> Samples;
+		Samples.Add(Count);
+		for (INT Row = 0; Row < Size; ++Row)
+		{
+			for (INT Column = 0; Column < Size; ++Column)
+			{
+				const INT Source = Column * Size + Row;
+				const INT Layer = Dominant && Dominant[Source] != MAXBYTE ? Layers(Dominant[Source]) : 0;
+				UE3TerrainSample& Sample = Samples(Row * Size + Column);
+				Sample.Height = Clamp<SWORD>((INT)Heights[Source] - 32768, -32678, 32767);
+				Sample.Hole = Layer == INDEX_NONE;
+				Sample.ShareZerothVertex = false;
+				Sample.Material = Sample.Hole ? 0 : static_cast<BYTE>(Layer);
+			}
+		}
+		CollisionHeightData.Unlock();
+		if (Dominant)
+		{
+			DominantLayerData.Unlock();
+		}
+		Geometry = UE3CookLandscapeHeightField(Scene, Samples.GetTypedData(), Size, Size, Scales,
+			Materials.GetTypedData(), Materials.Num());
+		if (!Geometry)
+		{
+			appErrorf(TEXT("Could not cook Landscape heightfield for %s."), *GetFullName());
+			return;
+		}
+		RBHeightfield = reinterpret_cast<NxHeightField*>(Geometry);
+	}
+
+	const FVector Position = Transform.GetOrigin() * U2PScale;
+	const FQuat Rotation(Transform);
+	URB_BodyInstance* Instance = GWorld->InstanceRBBody(NULL);
+	Instance->OwnerComponent = this;
+	Instance->BodyData = NULL;
+	UE3RigidDesc Desc = {};
+	Desc.Pose = { LandscapePhysicsPoint(Position), Rotation.X, Rotation.Y, Rotation.Z, Rotation.W };
+	Desc.User = Instance;
+	Desc.MaterialUser = Default;
+	Desc.Material = { Default->Friction, Default->Restitution };
+	Desc.Channel = RBCC_Default;
+	Desc.Flags = UE3_BODY_STATIC | UE3_BODY_COLLISION | UE3_BODY_RESPONSE;
+	Instance->EditorRigidBody = UE3AttachFixedGeometry(Scene, Geometry, Desc);
+	if (!Instance->EditorRigidBody)
+	{
+		GWorld->ReturnRBBody(Instance);
+		appErrorf(TEXT("Could not attach Landscape heightfield for %s."), *GetFullName());
+		return;
+	}
+	BodyInstance = Instance;
+#elif WITH_NOVODEX
 	INT CollisionSizeVerts = CollisionSizeQuads+1;
 
 	check(bFixed);
@@ -179,7 +316,9 @@ void ULandscapeHeightfieldCollisionComponent::InitComponentRBPhys(UBOOL bFixed)
 
 void ULandscapeHeightfieldCollisionComponent::BeginDestroy()
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	RetireLandscapeHeightfield(*this);
+#elif WITH_NOVODEX
 	// Free the heightfield data.
 	if(RBHeightfield)
 	{
@@ -211,7 +350,9 @@ void ULandscapeHeightfieldCollisionComponent::RecreateHeightfield(UBOOL bUpdateA
 	{
 		TermComponentRBPhys(NULL);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+		RetireLandscapeHeightfield(*this);
+#elif WITH_NOVODEX
 		// Free the existing heightfield data.
 		if(RBHeightfield)
 		{
@@ -286,7 +427,7 @@ void ULandscapeHeightfieldCollisionComponent::PreSave()
 
 UBOOL ULandscapeHeightfieldCollisionComponent::LineCheck(FCheckResult& Result,const FVector& End,const FVector& Start,const FVector& Extent,DWORD TraceFlags)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	if( BodyInstance )
 	{
 		// For LineCheck in editor
@@ -314,6 +455,47 @@ UBOOL ULandscapeHeightfieldCollisionComponent::LineCheck(FCheckResult& Result,co
 			}
 		}
 
+#if UE3_GENERIC_EDITOR
+		const FVector Delta = End - Start;
+		const FLOAT Distance = Delta.Size();
+		if (Distance > SMALL_NUMBER)
+		{
+			const FVector Direction = Delta / Distance;
+			const FVector ModifiedStart = Start - EXTRA_TRACE_DIST * Direction;
+			const UBOOL bRay = Extent.IsZero();
+			UE3HeightFieldHit Hit;
+			if (UE3HeightFieldLineCheck(BodyInstance->EditorRigidBody,
+				LandscapePhysicsPoint(ModifiedStart * U2PScale), LandscapePhysicsPoint(Direction),
+				(Distance + EXTRA_TRACE_DIST) * U2PScale, LandscapePhysicsPoint(Extent * U2PScale),
+				(TraceFlags & TRACE_StopAtAnyHit) != 0, bRay && (TraceFlags & TRACE_Material), Hit))
+			{
+				const FVector Normal(Hit.Normal.X, Hit.Normal.Y, Hit.Normal.Z);
+				if (bRay && (Normal | Direction) > 0.f)
+				{
+					return TRUE;
+				}
+				if (Hit.Distance <= NX_EXTRA_TRACE_DIST)
+				{
+					Result.Time = 0.f;
+					Result.Location = Start;
+				}
+				else
+				{
+					Result.Time = (Hit.Distance - NX_EXTRA_TRACE_DIST) / (Distance * U2PScale);
+					Result.Location = bRay ? FVector(Hit.Position.X, Hit.Position.Y, Hit.Position.Z) * P2UScale :
+						ModifiedStart + Direction * (Hit.Distance * P2UScale);
+				}
+				Result.Normal = Normal.SafeNormal();
+				Result.Actor = Owner;
+				Result.Component = this;
+				if (bRay && (TraceFlags & TRACE_Material))
+				{
+					Result.PhysMaterial = static_cast<UPhysicalMaterial*>(Hit.MaterialUser);
+				}
+				return FALSE;
+			}
+		}
+#else
 		if( Extent.IsZero() )
 		{
 			FVector StartEnd = (End-Start);
@@ -440,6 +622,7 @@ UBOOL ULandscapeHeightfieldCollisionComponent::LineCheck(FCheckResult& Result,co
 				}
 			}
 		}
+#endif
 	}
 #endif
 	return TRUE;
@@ -447,7 +630,17 @@ UBOOL ULandscapeHeightfieldCollisionComponent::LineCheck(FCheckResult& Result,co
 
 UBOOL ULandscapeHeightfieldCollisionComponent::PointCheck(FCheckResult& Result,const FVector& Location,const FVector& Extent,DWORD TraceFlags)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if (BodyInstance && UE3HeightFieldPointCheck(BodyInstance->EditorRigidBody,
+		LandscapePhysicsPoint(Location * U2PScale), LandscapePhysicsPoint(Extent * U2PScale)))
+	{
+		Result.Actor = Owner;
+		Result.Component = this;
+		Result.Time = 0.f;
+		Result.Location = Location;
+		return FALSE;
+	}
+#elif WITH_NOVODEX
 	if( BodyInstance )
 	{
 		NxActor* HeightfieldActor = (NxActor*)BodyInstance->BodyData;

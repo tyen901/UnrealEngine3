@@ -22,7 +22,7 @@
 #include <NxClothingAsset.h>
 #endif
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 using namespace OC3Ent;
 using namespace Face;
 #endif
@@ -3395,7 +3395,7 @@ void ASkeletalMeshActor::PreviewUpdateFaceFX(UBOOL bForceAnim, const FString& Gr
 	// Scrubbing case
 	if(bForceAnim)
 	{
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if(SkeletalMeshComponent->FaceFXActorInstance)
 		{
 			// FaceFX animations start at a neagative time, where zero time is where the sound begins ie. a pre-amble before the audio starts.

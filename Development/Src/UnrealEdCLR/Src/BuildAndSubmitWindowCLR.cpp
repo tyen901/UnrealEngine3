@@ -56,7 +56,7 @@ public:
 	}
 
 	/** INotifyPropertyChanged: Exposed event from INotifyPropertychanged::PropertyChanged */ 
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 
 	/**
 	 * Called when a property has changed

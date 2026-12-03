@@ -99,7 +99,11 @@ PRAGMA_DISABLE_OPTIMIZATION
 
 // Register things.
 #define NAMES_ONLY
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#define AUTOGENERATE_NAME(name)
+#else
 #define AUTOGENERATE_NAME(name) FName ENGINE_##name;
+#endif
 #define AUTOGENERATE_FUNCTION(cls,idx,name) IMPLEMENT_FUNCTION(cls,idx,name)
 #include "EngineGameEngineClasses.h"
 #undef AUTOGENERATE_NAME
@@ -141,6 +145,8 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EnginePlatformInterfaceClasses.h"
 #undef AUTOGENERATE_FUNCTION
 #undef NAMES_ONLY
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 // Register natives.
 #define NATIVES_ONLY
@@ -186,12 +192,13 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EngineCameraClasses.h"
 #include "EnginePlatformInterfaceClasses.h"
 
-// needed for the intrinsic UObject, that is outside of #if DWTRIOVIZSDK
-#include "DwTrioviz/DwTriovizImpl.h"
-
 #undef AUTOGENERATE_FUNCTION
 #undef NATIVES_ONLY
 #undef NAMES_ONLY
+#endif
+
+// needed for the intrinsic UObject, that is outside of #if DWTRIOVIZSDK
+#include "DwTrioviz/DwTriovizImpl.h"
 
 #if CHECK_NATIVE_CLASS_SIZES
 
@@ -242,6 +249,79 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 }
 
 #endif
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+#include "EngineCameraClasses.h"
+
+void InitializeRetailCameraAnimRegistrants(INT& Lookup);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_ENGINE_CLASS(Name) UClass* StaticClass##Name();
+#define UE3_RETAIL_ENGINE_PROVIDER(Name)
+#define UE3_RETAIL_ENGINE_BOUND_CLASS(Class)
+#define UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR(Anim,AnimInst)
+#include "UnEngineRetailRegistrants.inl"
+#undef UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR
+#undef UE3_RETAIL_ENGINE_BOUND_CLASS
+#undef UE3_RETAIL_ENGINE_PROVIDER
+#undef UE3_RETAIL_ENGINE_CLASS
+}
+
+#define UE3_RETAIL_ENGINE_CLASS(Name)
+#define UE3_RETAIL_ENGINE_PROVIDER(Name) void InitializeRetail##Name##Registrant(INT& Lookup);
+#define UE3_RETAIL_ENGINE_BOUND_CLASS(Class)
+#define UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR(Anim,AnimInst)
+#include "UnEngineRetailRegistrants.inl"
+#undef UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR
+#undef UE3_RETAIL_ENGINE_BOUND_CLASS
+#undef UE3_RETAIL_ENGINE_PROVIDER
+#undef UE3_RETAIL_ENGINE_CLASS
+
+namespace
+{
+	constexpr INT RetailEngineClassCount = 0
+#define UE3_RETAIL_ENGINE_CLASS(Name) + 1
+#define UE3_RETAIL_ENGINE_PROVIDER(Name) + 1
+#define UE3_RETAIL_ENGINE_BOUND_CLASS(Class) + 1
+#define UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR(Anim,AnimInst) + 2
+#include "UnEngineRetailRegistrants.inl"
+#undef UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR
+#undef UE3_RETAIL_ENGINE_BOUND_CLASS
+#undef UE3_RETAIL_ENGINE_PROVIDER
+#undef UE3_RETAIL_ENGINE_CLASS
+	;
+	constexpr INT RetailEngineProviderCount = 0
+#define UE3_RETAIL_ENGINE_CLASS(Name)
+#define UE3_RETAIL_ENGINE_PROVIDER(Name) + 1
+#define UE3_RETAIL_ENGINE_BOUND_CLASS(Class)
+#define UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR(Anim,AnimInst) + 1
+#include "UnEngineRetailRegistrants.inl"
+#undef UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR
+#undef UE3_RETAIL_ENGINE_BOUND_CLASS
+#undef UE3_RETAIL_ENGINE_PROVIDER
+#undef UE3_RETAIL_ENGINE_CLASS
+	;
+	static_assert(RetailEngineClassCount == 1008);
+	static_assert(RetailEngineProviderCount == 184);
+}
+
+void AutoInitializeRegistrantsEngine(INT& Lookup)
+{
+#define UE3_RETAIL_ENGINE_CLASS(Name) UE3::RetailEngine::StaticClass##Name();
+#define UE3_RETAIL_ENGINE_PROVIDER(Name) InitializeRetail##Name##Registrant(Lookup);
+#define UE3_RETAIL_ENGINE_BOUND_CLASS(Class) Class::StaticClass();
+#define UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR(Anim,AnimInst) InitializeRetailCameraAnimRegistrants(Lookup);
+#include "UnEngineRetailRegistrants.inl"
+#undef UE3_RETAIL_ENGINE_CAMERA_ANIM_PAIR
+#undef UE3_RETAIL_ENGINE_BOUND_CLASS
+#undef UE3_RETAIL_ENGINE_PROVIDER
+#undef UE3_RETAIL_ENGINE_CLASS
+}
+#endif
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 /**
  * Initialize registrants, basically calling StaticClass() to create the class and also 
@@ -337,6 +417,8 @@ void AutoGenerateNamesEngine()
 	#undef AUTOGENERATE_FUNCTION
 	#undef NAMES_ONLY
 }
+
+#endif
 
 //GFx Includes
 #if WITH_GFx
@@ -1149,7 +1231,13 @@ AWorldInfo* UEngine::GetCurrentWorldInfo()
  */
 FString UEngine::GetBuildDate( void )
 {
-	FString BuildDate = ANSI_TO_TCHAR( __DATE__ );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FString BuildDate = ANSI_TO_TCHAR(UE3_RETAIL_BUILD_DATE);
+#elif defined(UE3_EDITOR_BUILD_DATE)
+	FString BuildDate = ANSI_TO_TCHAR(UE3_EDITOR_BUILD_DATE);
+#else
+	FString BuildDate = ANSI_TO_TCHAR(__DATE__);
+#endif
 	return BuildDate;
 }
 
@@ -2411,6 +2499,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		ProcessToggleFreezeCommand();
 		return TRUE;
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else if( ParseCommand(&Cmd,TEXT("FREEZESTREAMING")) )
 	{
 		ProcessToggleFreezeStreamingCommand();
@@ -2422,6 +2511,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		ProcessToggleFreezeStreamingCommand();
 		return TRUE;
 	}
+#endif
 #if !FINAL_RELEASE
 	else if( ParseCommand(&Cmd,TEXT("SHOWMATERIALDRAWEVENTS")) )
 	{
@@ -6930,7 +7020,7 @@ static void DrawProperty(UCanvas* CanvasObject, UObject* Obj, const FDebugDispla
 		{
 			UStructProperty* StructProp = Cast<UStructProperty>(Prop);
 			if (StructProp != NULL && 
-				StructProp->Struct != NULL && StructProp->Struct->GetFName() == NAME_UniqueNetId)
+				StructProp->Struct != NULL && StructProp->Struct->GetFName() == TEXT("UniqueNetId"))
 			{
 				FUniqueNetId StructNetIdVal = *(FUniqueNetId*)((BYTE*)Obj + StructProp->Offset);
 				ValueText = UOnlineSubsystem::UniqueNetIdToString(StructNetIdVal);
@@ -7586,6 +7676,7 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 					);
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (GWorld->bIsLevelStreamingFrozen)
 			{
 				MessageY += 20;
@@ -7598,6 +7689,7 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 					);
 			}
 
+#endif
 			if (GIsPrepareMapChangeBroken)
 			{
 				MessageY += 20;

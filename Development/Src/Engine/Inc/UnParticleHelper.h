@@ -2285,21 +2285,9 @@ public:
 			  return TRUE;
 		  }
 		  else
-		  if (ParameterName == NAME_TextureOffset1Parameter)
-		  { 
-			  *OutValue = Param_TextureOffset1Parameter;
-			  return TRUE;
-		  }
-		  else
 		  if (ParameterName == NAME_TextureScaleParameter)
 		  {
 			  *OutValue = Param_TextureScaleParameter;
-			  return TRUE;
-		  }
-		  else
-		  if (ParameterName == NAME_MeshEmitterDynamicParameter)
-		  { 
-			  *OutValue = Param_MeshEmitterDynamicParameter;
 			  return TRUE;
 		  }
 

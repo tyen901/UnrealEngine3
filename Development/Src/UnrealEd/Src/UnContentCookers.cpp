@@ -6225,7 +6225,7 @@ void UCookPackagesCommandlet::CookStaticMeshActors( UPackage* Package )
 					const FString OriginalComponentName = Component->GetName();
 					const FString NewComponentName = FString::Printf(TEXT("%s_SMC_%d"),
 						*StaticMeshActor->GetFName().GetNameString(),
-						NAME_INTERNAL_TO_EXTERNAL(StaticMeshActor->GetFName().GetNumber()));
+						StaticMeshActor->GetFName().GetNumber() - 1);
 					if (Component->Rename(*NewComponentName, MeshCollector, REN_ForceNoResetLoaders | REN_KeepNetIndex | REN_Test))
 					{
 						Component->Rename(*NewComponentName, MeshCollector, REN_ForceNoResetLoaders | REN_KeepNetIndex);
@@ -11679,7 +11679,8 @@ void UCookPackagesCommandlet::SaveCookedPackage(UPackage* Package, UObject* Base
 							check(UserModeSHAWriter);
 
 							// write a divider first thing, because all hashes in this file are script-only hashes
-							UserModeSHAWriter->Serialize(HASHES_SHA_DIVIDER, strlen(HASHES_SHA_DIVIDER) + 1);
+							ANSICHAR Divider[] = HASHES_SHA_DIVIDER;
+							UserModeSHAWriter->Serialize(Divider, sizeof(Divider));
 						}
 
 						warnf(TEXT("  Hashing mod/dlc package for package %s"), *Package->GetName());
@@ -14733,7 +14734,8 @@ void UCookPackagesCommandlet::GenerateSHAHashes()
 	if (FilenameToScriptSHAMap.Num())
 	{
 		// divider is some magic, with a null terminator
-		SHAMemoryWriter.Serialize(HASHES_SHA_DIVIDER, strlen(HASHES_SHA_DIVIDER) + 1);
+		ANSICHAR Divider[] = HASHES_SHA_DIVIDER;
+		SHAMemoryWriter.Serialize(Divider, sizeof(Divider));
 
 		for (TMap<FString, TArray<BYTE> >::TConstIterator It(FilenameToScriptSHAMap); It; ++It)
 		{

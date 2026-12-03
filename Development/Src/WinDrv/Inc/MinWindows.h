@@ -45,7 +45,14 @@
 #define WIN32_LEAN_AND_MEAN
 
 // Finally now we can include windows.h
+#if UE3_GENERIC_EDITOR
+// Preserve the Windows SDK ABI without changing the engine's /Zp4 layout.
+#pragma pack(push, 8)
+#endif
 #include <windows.h>
+#if UE3_GENERIC_EDITOR
+#pragma pack(pop)
+#endif
 
 // For GetSaveFileName, GetOpenFileName and OPENFILENAME
 // commdlg.h is included in windows.h but doesn't get included with WIN32_LEAN_AND_MEAN

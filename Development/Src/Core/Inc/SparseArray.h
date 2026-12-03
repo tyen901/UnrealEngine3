@@ -22,15 +22,17 @@ struct FSparseArrayAllocationInfo
 	void* Pointer;
 };
 
-/** Allocated elements are overlapped with free element info in the element list. */
+/** Raw storage for an element slot. */
 template<typename ElementType>
-union TSparseArrayElementOrFreeListLink
+union TSparseArrayElementStorage
 {
 	/** If the element is allocated, its value is stored here. */
 	ElementType ElementData;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** If the element isn't allocated, this is a link in the free element list. */
 	INT NextFreeIndex;
+#endif
 };
 
 /**
@@ -62,13 +64,19 @@ public:
 	{
 		FSparseArrayAllocationInfo Result;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if(FreeIndices.Num() > 0)
+		{
+			Result.Index = FreeIndices.Pop();
+		}
+#else
 		if(NumFreeIndices > 0)
 		{
-			// Remove and use the first index from the list of free elements.
 			Result.Index = FirstFreeIndex;
 			FirstFreeIndex = GetData(FirstFreeIndex).NextFreeIndex;
 			--NumFreeIndices;
 		}
+#endif
 		else
 		{
 			// Add a new element.
@@ -110,10 +118,7 @@ public:
 				(*this)(BaseIndex + Index).~ElementType();
 			}
 
-			// Mark the element as free and add it to the free element list.
-			GetData(BaseIndex + Index).NextFreeIndex = NumFreeIndices > 0 ? FirstFreeIndex : INDEX_NONE;
-			FirstFreeIndex = BaseIndex + Index;
-			++NumFreeIndices;
+			ReleaseIndex(BaseIndex + Index);
 			AllocationFlags(BaseIndex + Index) = FALSE;
 		}
 	}
@@ -136,8 +141,12 @@ public:
 
 		// Free the allocated elements.
 		Data.Empty(ExpectedNumElements);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FreeIndices.Empty();
+#else
 		FirstFreeIndex = 0;
 		NumFreeIndices = 0;
+#endif
 		AllocationFlags.Empty(ExpectedNumElements);
 	}
 
@@ -160,9 +169,7 @@ public:
 				const INT NewElementCount = Data.Num();
 				for ( INT FreeIndex = ElementIndex; FreeIndex < NewElementCount; FreeIndex++ )
 				{
-					GetData(FreeIndex).NextFreeIndex = NumFreeIndices > 0 ? FirstFreeIndex : INDEX_NONE;
-					FirstFreeIndex = FreeIndex;
-					++NumFreeIndices;
+					ReleaseIndex(FreeIndex);
 				}
 				//@fixme - this will have to do until TBitArray has a Reserve method....
 				for ( INT i = 0; i < ElementsToAdd; i++ )
@@ -186,6 +193,15 @@ public:
 		const INT FirstIndexToRemove = MaxAllocatedIndex + 1;
 		if(FirstIndexToRemove < Data.Num())
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			for(INT Index = FreeIndices.Num() - 1; Index >= 0; --Index)
+			{
+				if(FreeIndices(Index) >= FirstIndexToRemove)
+				{
+					FreeIndices.Remove(Index);
+				}
+			}
+#else
 			if(NumFreeIndices > 0)
 			{
 				// Look for elements in the free list that are in the memory to be freed.
@@ -205,6 +221,8 @@ public:
 					}
 				}
 			}
+
+#endif
 
 			// Truncate unallocated elements at the end of the data array.
 			Data.Remove(FirstIndexToRemove,Data.Num() - FirstIndexToRemove);
@@ -240,7 +258,7 @@ public:
 			Compact();
 
 			// Sort the elements according to the provided comparison class.
-			::Sort<FElementOrFreeListLink,ElementCompareClass<CompareClass> >(&GetData(0),Num());
+			::Sort<FElementStorage,ElementCompareClass<CompareClass> >(&GetData(0),Num());
 		}
 	}
 
@@ -250,14 +268,21 @@ public:
 	 */
 	DWORD GetAllocatedSize( void ) const
 	{
-		return	(Data.Num() + Data.GetSlack()) * sizeof(FElementOrFreeListLink) +
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return Data.GetAllocatedSize() + FreeIndices.GetAllocatedSize() + AllocationFlags.GetAllocatedSize();
+#else
+		return	(Data.Num() + Data.GetSlack()) * sizeof(FElementStorage) +
 				AllocationFlags.GetAllocatedSize();
+#endif
 	}
 
 	/** Tracks the container's memory use through an archive. */
 	void CountBytes(FArchive& Ar)
 	{
 		Data.CountBytes(Ar);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FreeIndices.CountBytes(Ar);
+#endif
 		AllocationFlags.CountBytes(Ar);
 	}
 
@@ -331,14 +356,18 @@ public:
 
 	/** Default constructor. */
 	TSparseArray()
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	:	FirstFreeIndex(0)
 	,	NumFreeIndices(0)
+#endif
 	{}
 
 	/** Copy constructor. */
 	TSparseArray(const TSparseArray& InCopy)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	:	FirstFreeIndex(0)
 	,	NumFreeIndices(0)
+#endif
 	{
 		*this = InCopy;
 	}
@@ -353,8 +382,12 @@ public:
 			Data.Add(InCopy.GetMaxIndex());
 
 			// Copy the other array's element allocation state.
+#if UE3_RETAIL_NATIVE_LOOKUP
+			FreeIndices = InCopy.FreeIndices;
+#else
 			FirstFreeIndex = InCopy.FirstFreeIndex;
 			NumFreeIndices = InCopy.NumFreeIndices;
+#endif
 			AllocationFlags = InCopy.AllocationFlags;
 
 			// Determine whether we need per element construction or bulk copy is fine
@@ -363,22 +396,24 @@ public:
 				// Use the inplace new to copy the element to an array element
 				for(INT Index = 0;Index < InCopy.GetMaxIndex();Index++)
 				{
-					const FElementOrFreeListLink& SourceElement = InCopy.GetData(Index);
-					FElementOrFreeListLink& DestElement = GetData(Index);
+					const FElementStorage& SourceElement = InCopy.GetData(Index);
+					FElementStorage& DestElement = GetData(Index);
 					if(InCopy.IsAllocated(Index))
 					{
 						::new((BYTE*)&DestElement.ElementData) ElementType(*(ElementType*)&SourceElement.ElementData);
 					}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					else
 					{
 						DestElement.NextFreeIndex = SourceElement.NextFreeIndex;
 					}
+#endif
 				}
 			}
 			else
 			{
 				// Use the much faster path for types that allow it
-				appMemcpy(Data.GetData(),InCopy.Data.GetData(),sizeof(FElementOrFreeListLink) * InCopy.GetMaxIndex());
+				appMemcpy(Data.GetData(),InCopy.Data.GetData(),sizeof(FElementStorage) * InCopy.GetMaxIndex());
 			}
 		}
 		return *this;
@@ -402,7 +437,14 @@ public:
 	}
 	UBOOL IsAllocated(INT Index) const { return AllocationFlags(Index); }
 	INT GetMaxIndex() const { return Data.Num(); }
-	INT Num() const { return Data.Num() - NumFreeIndices; }
+	INT Num() const
+	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return Data.Num() - FreeIndices.Num();
+#else
+		return Data.Num() - NumFreeIndices;
+#endif
+	}
 
 private:
 
@@ -530,40 +572,56 @@ private:
 	 * The element type stored is only indirectly related to the element type requested, to avoid instantiating TArray redundantly for
 	 * compatible types.
 	 */
-	typedef TSparseArrayElementOrFreeListLink<
+	typedef TSparseArrayElementStorage<
 		TAlignedBytes<sizeof(ElementType),TElementAlignmentCalculator<ElementType>::Alignment>
-		> FElementOrFreeListLink;
+		> FElementStorage;
 
 	/** Extracts the element value from the array's element structure and passes it to the user provided comparison class. */
 	template<typename CompareClass>
 	class ElementCompareClass
 	{
 	public:
-		static INT Compare(const FElementOrFreeListLink& A,const FElementOrFreeListLink& B)
+		static INT Compare(const FElementStorage& A,const FElementStorage& B)
 		{
 			return CompareClass::Compare(*(ElementType*)&A.ElementData,*(ElementType*)&B.ElementData);
 		}
 	};
 
-	TArray<FElementOrFreeListLink,typename Allocator::ElementAllocator> Data;
+	TArray<FElementStorage,typename Allocator::ElementAllocator> Data;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TArray<INT> FreeIndices;
+#endif
 	AllocationBitArrayType AllocationFlags;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** The index of an unallocated element in the array that currently contains the head of the linked list of free elements. */
 	INT FirstFreeIndex;
 
 	/** The number of elements in the free list. */
 	INT NumFreeIndices;
+#endif
 
-	/** Accessor for the element or free list data. */
-	FElementOrFreeListLink& GetData(INT Index)
+	void ReleaseIndex(INT Index)
 	{
-		return ((FElementOrFreeListLink*)Data.GetData())[Index];
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FreeIndices.Push(Index);
+#else
+		GetData(Index).NextFreeIndex = NumFreeIndices > 0 ? FirstFreeIndex : INDEX_NONE;
+		FirstFreeIndex = Index;
+		++NumFreeIndices;
+#endif
 	}
 
-	/** Accessor for the element or free list data. */
-	const FElementOrFreeListLink& GetData(INT Index) const
+	/** Accessor for element storage. */
+	FElementStorage& GetData(INT Index)
 	{
-		return ((FElementOrFreeListLink*)Data.GetData())[Index];
+		return ((FElementStorage*)Data.GetData())[Index];
+	}
+
+	/** Accessor for element storage. */
+	const FElementStorage& GetData(INT Index) const
+	{
+		return ((FElementStorage*)Data.GetData())[Index];
 	}
 };
 

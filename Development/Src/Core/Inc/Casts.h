@@ -11,7 +11,11 @@ template< typename T > T* Cast( UObject* Src )
 {
 	CATCH_UNSUPPORTED_INTERFACECAST(T);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Src && Src->GetClass()->MatchesCastType<T>() ? (T*)Src : NULL;
+#else
 	return Src && Src->IsA(T::StaticClass()) ? (T*)Src : NULL;
+#endif
 }
 template< class T > FORCEINLINE T* ExactCast( UObject* Src )
 {
@@ -38,7 +42,11 @@ template< class T > const T* ConstCast( const UObject* Src )
 {
 	CATCH_UNSUPPORTED_INTERFACECAST(T);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Src && Src->GetClass()->MatchesCastType<T>() ? (T*)Src : NULL;
+#else
 	return Src && Src->IsA(T::StaticClass()) ? (T*)Src : NULL;
+#endif
 }
 
 template< class T, class U > const T* ConstCastChecked( const U* Src )
@@ -89,6 +97,7 @@ TScriptInterface<InterfaceType> ScriptInterfaceCast( UObject* Src )
 }
 
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 // specializations of cast methods
 #if FINAL_RELEASE
 
@@ -162,16 +171,25 @@ DECLARE_CAST_BY_FLAG(UArrayProperty)
 DECLARE_CAST_BY_FLAG(UMapProperty)
 DECLARE_CAST_BY_FLAG(UDelegateProperty)
 DECLARE_CAST_BY_FLAG(UComponent)
+#endif
 
 
 template< class T > FORCEINLINE T* Cast( UObject* Src, EClassFlags Flag )
 {
 	CATCH_UNSUPPORTED_INTERFACECAST(T);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Src && Src->GetClass()->HasAnyClassFlags(Flag) ? (T*)Src : NULL;
+#else
 	return Cast<T>(Src);
+#endif
 }
 template< class T > FORCEINLINE const T* ConstCast( const UObject* Src, EClassFlags Flag )
 {
 	CATCH_UNSUPPORTED_INTERFACECAST(T);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Src && Src->GetClass()->HasAnyClassFlags(Flag) ? (const T*)Src : NULL;
+#else
 	return ConstCast<T>(Src);
+#endif
 }
 

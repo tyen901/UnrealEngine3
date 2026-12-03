@@ -64,6 +64,10 @@ cpptext
 	// UObject interface
 	virtual void			Serialize(FArchive& Ar);
 
+#if UE3_GENERIC_EDITOR
+	class FRBPhysScene* EditorScene;
+#endif
+
 	// UPhysicsAssetInstance interface
 	void					InitInstance(class USkeletalMeshComponent* SkelComp, class UPhysicsAsset* PhysAsset, UBOOL bFixed, FRBPhysScene* InRBScene);
 	UBOOL					TermInstance(FRBPhysScene* Scene);

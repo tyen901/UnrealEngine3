@@ -147,13 +147,6 @@ protected:
 		return new FSessionInfo();
 	}
 
-	/**
-	 *	Return the size of a session info struct
-	 */
-	virtual SIZE_T GetSessionInfoSize()
-	{
-		return sizeof(FSessionInfo);
-	}
 
 public:
 
@@ -186,32 +179,6 @@ protected:
 		return (DWORD)-1;
 	}
 
-	/**
-	 * Serializes the platform specific data into the provided buffer for the specified search result
-	 *
-	 * @param DesiredGame the game to copy the platform specific data for
-	 * @param PlatformSpecificInfo the buffer to fill with the platform specific information
-	 *
-	 * @return true if successful serializing the data, false otherwise
-	 */
-	virtual DWORD ReadPlatformSpecificInternetSessionInfo(const FOnlineGameSearchResult& DesiredGame,BYTE* PlatformSpecificInfo)
-	{
-		return (DWORD)-1;
-	}
-
-	/**
-	 * Builds a search result using the platform specific data specified
-	 *
-	 * @param SearchingPlayerNum the index of the player searching for a match
-	 * @param SearchSettings the desired search to bind the session to
-	 * @param PlatformSpecificInfo the platform specific information to convert to a server object
-	 *
-	 * @return an error/success code
-	 */
-	virtual DWORD BindPlatformSpecificSessionToInternetSearch(BYTE SearchingPlayerNum,UOnlineGameSearch* SearchSettings,BYTE* PlatformSpecificInfo)
-	{
-		return (DWORD)-1;
-	}
 
 	/**
 	 * Creates a new internet enabled game

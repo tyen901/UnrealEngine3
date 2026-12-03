@@ -7,7 +7,6 @@
 #include "EngineDecalClasses.h"
 #include "LevelUtils.h"
 #include "HModel.h"
-#include "BSPOps.h"
 
 /*
  * ScenePrivate.h is needed by callbacks from the rendering thread
@@ -35,17 +34,6 @@ void FModelVertexBuffer::InitRHI()
 	}
 }
 
-/**
-* Serializer for this class
-* @param Ar - archive to serialize to
-* @param B - data to serialize
-*/
-FArchive& operator<<(FArchive& Ar,FModelVertexBuffer& B)
-{
-   B.Vertices.BulkSerialize(Ar);
-   return Ar;
-}
-
 /*-----------------------------------------------------------------------------
 UModelComponent
 -----------------------------------------------------------------------------*/
@@ -61,9 +49,20 @@ void UModelComponent::BuildRenderData()
 	for(INT ElementIndex = 0;ElementIndex < Elements.Num();ElementIndex++)
 	{
 		FModelElement& Element = Elements(ElementIndex);
-		if(Element.LightMap != NULL)
+		if(IsValidRef(Element.LightMap))
 		{
 			Element.LightMap->InitResources();
+		}
+	}
+
+	Edges.Empty();
+	for (INT EdgeIndex = 0; EdgeIndex < TheModel->Edges.Num(); ++EdgeIndex)
+	{
+		const FMeshEdge& Edge = TheModel->Edges(EdgeIndex);
+		if (TheModel->Nodes(Edge.Faces[0]).ComponentIndex == ComponentIndex ||
+			(Edge.Faces[1] != INDEX_NONE && TheModel->Nodes(Edge.Faces[1]).ComponentIndex == ComponentIndex))
+		{
+			Edges.AddItem(EdgeIndex);
 		}
 	}
 
@@ -104,21 +103,16 @@ void UModelComponent::BuildRenderData()
 					{
 						Element.BoundingBox += TheModel->Points(TheModel->Verts(Node.iVertPool + VertexIndex).pVertex);
 					}
-					NodePolys* polys = NodePolys::create(TheModel, &Node);
-					for(INT PolyIndex = 0; PolyIndex < polys->Polys.Num(); PolyIndex++)
+					const UINT BaseIndex = Node.iVertexIndex + Node.NumVertices * BackFace;
+					for (UINT VertexIndex = 2; VertexIndex < Node.NumVertices; ++VertexIndex)
 					{
-						IndexPoly& Poly = polys->Polys(PolyIndex);
-						for (INT VertexIndex = 2; VertexIndex < Poly.Indices.Num(); VertexIndex++)
-						{
-							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(0) + polys->Vertices.Num() * BackFace);
-							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(VertexIndex) + polys->Vertices.Num() * BackFace);
-							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(VertexIndex - 1) + polys->Vertices.Num() * BackFace);
-							Element.NumTriangles++;
- 
-							Element.MinVertexIndex = Min(Node.iVertexIndex + Poly.Indices(0) + polys->Vertices.Num() * BackFace, Element.MinVertexIndex);
-							Element.MaxVertexIndex = Max(Node.iVertexIndex + Poly.Indices(VertexIndex) + polys->Vertices.Num() * BackFace, Element.MaxVertexIndex);
-						}
+						IndexBuffer->Indices.AddItem(BaseIndex);
+						IndexBuffer->Indices.AddItem(BaseIndex + VertexIndex);
+						IndexBuffer->Indices.AddItem(BaseIndex + VertexIndex - 1);
+						++Element.NumTriangles;
 					}
+					Element.MinVertexIndex = Min(BaseIndex, Element.MinVertexIndex);
+					Element.MaxVertexIndex = Max(BaseIndex + Node.NumVertices - 1, Element.MaxVertexIndex);
 				}
 			}
 		}
@@ -591,8 +585,11 @@ public:
 									FBspNode& Node = Component->GetModel()->Nodes(ModelElement.Nodes(NodeIndex));
 									FBspSurf& Surf = Component->GetModel()->Surfs(Node.iSurf);
 
-									// Don't draw portal polygons or those hidden within the editor.
-									if((Surf.PolyFlags & PF_Portal) || Surf.IsHiddenEd())
+									if ((Surf.PolyFlags & PF_Portal)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+										|| Surf.IsHiddenEd()
+#endif
+										)
 										continue;
 
 									const UBOOL bSelected = (Surf.PolyFlags & PF_Selected) == PF_Selected;
@@ -778,7 +775,7 @@ private:
 		:	ModelElement(InModelElement)
 		,	Bounds(ModelElement.BoundingBox)
 		{
-			const UBOOL bHasStaticLighting = ModelElement.LightMap != NULL || ModelElement.ShadowMaps.Num();
+			const UBOOL bHasStaticLighting = IsValidRef(ModelElement.LightMap) || ModelElement.ShadowMaps.Num();
 
 			// Determine the material applied to the model element.
 			Material = ModelElement.Material;

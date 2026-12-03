@@ -91,12 +91,19 @@ void ULightMapTexture2D::InitializeIntrinsicPropertyValues()
 {
 	UTexture2D::InitializeIntrinsicPropertyValues();
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	LODGroup = TEXTUREGROUP_LightAndShadowMap;
+#else
 	LODGroup = TEXTUREGROUP_Lightmap;
+#endif
 }
 
 
 void ULightMapTexture2D::Serialize(FArchive& Ar)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Super::Serialize(Ar);
+#else
 	if ( Ar.IsSaving() )
 	{
 		ULinker* Linker = GetLinker();
@@ -124,30 +131,24 @@ void ULightMapTexture2D::Serialize(FArchive& Ar)
 	{
 		UBOOL bSimpleLightmap = FALSE;
 #if _WINDOWS && !SHIPPING_PC_GAME
-		FNameEntry* NameEntry = FName::GetEntry( GetPureName().GetIndex() );
-		if ( NameEntry->IsUnicode() )
-		{
-			bSimpleLightmap = (*NameEntry->GetUniName() == TEXT('S')) ? TRUE : FALSE;
-		}
-		else
-		{
-			bSimpleLightmap = (*NameEntry->GetAnsiName() == 'S') ? TRUE : FALSE;
-		}
+		const FString Name = GetName();
+		bSimpleLightmap = (*Name)[0] == TEXT('S');
 #endif
 		LightmapFlags = bSimpleLightmap ? LMF_SimpleLightmap : LMF_None;
 	}
 
 	// To handle the case of rebuilding lighting on a map that is saved compressed
-	if( Ar.IsLoading() ) 
-	{ 
+	if( Ar.IsLoading() )
+	{
 		ULinker* Linker = Ar.GetLinker();
 		if( Linker && ( Linker->Summary.PackageFlags & PKG_StoreCompressed ) && TextureFileCacheName == NAME_None )
-		{ 
-			NeverStream = TRUE; 
-		} 
+		{
+			NeverStream = TRUE;
+		}
 	}
 
 	LODGroup = TEXTUREGROUP_Lightmap;
+#endif
 }
 
 /** 
@@ -221,7 +222,11 @@ FStaticLightingMesh::FStaticLightingMesh(
 	NumVertices(InNumVertices),
 	NumShadingVertices(InNumShadingVertices),
 	TextureCoordinateIndex(InTextureCoordinateIndex),
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bCastShadow(bInCastShadow),
+#else
 	bCastShadow(bInCastShadow && InComponent->bCastStaticShadow),
+#endif
 	bSelfShadowOnly(bInSelfShadowOnly),
 	bTwoSidedMaterial(bInTwoSidedMaterial),
 	RelevantLights(InRelevantLights),
@@ -852,7 +857,11 @@ void FLightMapPendingTexture::StartEncoding()
 		Texture->SizeY		= GetSizeY();
 		Texture->Filter		= GUseBilinearLightmaps ? TF_Linear : TF_Nearest;
 		Texture->Format		= GAllowLightmapCompression ? PF_DXT1 : PF_A8R8G8B8;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Texture->LODGroup	= TEXTUREGROUP_LightAndShadowMap;
+#else
 		Texture->LODGroup	= TEXTUREGROUP_Lightmap;
+#endif
 		DWORD SimpleLightmapFlag = (CoefficientIndex == SIMPLE_LIGHTMAP_COEF_INDEX) ? LMF_SimpleLightmap : LMF_None;
 		Texture->LightmapFlags = ELightMapFlags( SimpleLightmapFlag | LightmapFlags );
 		Texture->GenerateTextureFileCacheGUID(TRUE);
@@ -1901,6 +1910,30 @@ void FLightMap2D::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 
 void FLightMap2D::Serialize(FArchive& Ar)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FLightMap::Serialize(Ar);
+	for (INT CoefficientIndex = 0; CoefficientIndex < NUM_STORED_LIGHTMAP_COEF; ++CoefficientIndex)
+	{
+		FVector4& Scale = ScaleVectors[CoefficientIndex];
+		Ar << Textures[CoefficientIndex] << Scale.X << Scale.Y << Scale.Z;
+	}
+	Ar << CoordinateScale << CoordinateBias;
+
+	if (Ar.IsLoading() && (!GIsEditor || (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3))))
+	{
+		if (bAllowDirectionalLightMaps)
+		{
+			Textures[SIMPLE_LIGHTMAP_COEF_INDEX] = NULL;
+		}
+		else
+		{
+			for (INT CoefficientIndex = 0; CoefficientIndex < NUM_DIRECTIONAL_LIGHTMAP_COEF; ++CoefficientIndex)
+			{
+				Textures[CoefficientIndex] = NULL;
+			}
+		}
+	}
+#else
 	FLightMap::Serialize(Ar);
 
 	if (Ar.IsLoading() && Ar.Ver() < VER_MAXCOMPONENT_LIGHTMAP_ENCODING)
@@ -1930,6 +1963,7 @@ void FLightMap2D::Serialize(FArchive& Ar)
 
 	Ar << CoordinateScale << CoordinateBias;
 
+#endif
 }
 
 FLightMapInteraction FLightMap2D::GetInteraction() const
@@ -2384,6 +2418,21 @@ FLightMap1D::~FLightMap1D()
 
 void FLightMap1D::Serialize(FArchive& Ar)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FLightMap::Serialize(Ar);
+	Ar << Owner;
+	DirectionalSamples.Serialize(Ar, Owner);
+	for (FVector4& Scale : ScaleVectors)
+	{
+		Ar << Scale.X << Scale.Y << Scale.Z;
+	}
+	SimpleSamples.Serialize(Ar, Owner);
+
+	if (Ar.IsLoading() && (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)))
+	{
+		SimpleSamples.RemoveBulkData();
+	}
+#else
 	FLightMap::Serialize(Ar);
 	Ar << Owner;
 
@@ -2416,6 +2465,7 @@ void FLightMap1D::Serialize(FArchive& Ar)
 	{
 		SimpleSamples.RemoveBulkData();
 	}
+#endif
 }
 
 void FLightMap1D::InitResources()
@@ -2715,6 +2765,63 @@ void TQuantizedLightSampleBulkData<QuantizedLightSampleType>::SerializeElement( 
 	} 
 };
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+FArchive& SerializeLightMap(FArchive& Ar, FLightMap*& LightMap, UBOOL bAllowDirectionalLightMaps)
+{
+	DWORD LightMapType = FLightMap::LMT_None;
+	if (Ar.IsSaving() && LightMap)
+	{
+		if (LightMap->GetLightMap1D())
+		{
+			LightMapType = FLightMap::LMT_1D;
+		}
+		else if (LightMap->GetLightMap2D())
+		{
+			LightMapType = FLightMap::LMT_2D;
+		}
+	}
+	Ar << LightMapType;
+
+	if (Ar.IsLoading())
+	{
+		if (LightMapType == FLightMap::LMT_1D)
+		{
+			LightMap = new FLightMap1D(bAllowDirectionalLightMaps);
+		}
+		else if (LightMapType == FLightMap::LMT_2D)
+		{
+			LightMap = new FLightMap2D(bAllowDirectionalLightMaps);
+		}
+	}
+	if (LightMap)
+	{
+		LightMap->Serialize(Ar);
+	}
+	return Ar;
+}
+}
+
+FArchive& operator<<(FArchive& Ar, FLightMap*& LightMap)
+{
+	return SerializeLightMap(Ar, LightMap, GSystemSettings.bAllowDirectionalLightMaps);
+}
+
+FArchive& operator<<(FArchive& Ar, FLightMapSerializeHelper& Helper)
+{
+	if (!Ar.IsLoading())
+	{
+		return Ar << Helper.LightMapRef;
+	}
+
+	FLightMap* LightMap = NULL;
+	SerializeLightMap(Ar, LightMap, Helper.bAllowDirectionalLightMaps && GSystemSettings.bAllowDirectionalLightMaps);
+	Helper.LightMapRef = LightMap;
+	return Ar;
+}
+
+#else
 FArchive& operator<<(FArchive& Ar,FLightMap*& R)
 {
 	DWORD LightMapType = FLightMap::LMT_None;
@@ -2802,6 +2909,7 @@ FArchive& operator<<(FArchive& Ar,FLightMapSerializeHelper& R)
 	return Ar;
 }
 
+#endif
 UBOOL FQuantizedLightmapData::HasNonZeroData() const
 {
 	// 1D lightmaps don't have a valid coverage amount, so they shouldn't be discarded if the coverage is 0

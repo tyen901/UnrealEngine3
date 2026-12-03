@@ -4,7 +4,15 @@
 =============================================================================*/
 #include "WinDrv.h"
 
-#if WITH_UE3_NETWORKING
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+void AutoInitializeRegistrantsWinDrv(INT&)
+{
+    UWindowsClient::StaticClass();
+    UXnaForceFeedbackManager::StaticClass();
+}
+
+#elif WITH_UE3_NETWORKING
 #include "UnIpDrv.h"
 #include "EnginePlatformInterfaceClasses.h"
 #include "WinDrvClasses.h"

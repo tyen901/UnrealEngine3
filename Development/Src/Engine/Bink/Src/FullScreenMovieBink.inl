@@ -3,7 +3,7 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#if USE_BINK_CODEC
+#if USE_BINK_CODEC || UE3_RETAIL_BINK_MOVIES
 
 #include "FullScreenMovieBink.h"
 #include "EngineSoundClasses.h"
@@ -13,6 +13,11 @@
 #include "UnAudio.h"
 #include "UnAudioEffect.h"
 #include "Localization.h"
+#if UE3_RETAIL_BINK_MOVIES
+#include <mmsystem.h>
+#include <dsound.h>
+#include <vector>
+#endif
 
 #if XBOX
 #include "FFileManagerXenon.h"
@@ -25,7 +30,7 @@
 #include "PS3Controller.h"
 #include "PS3Client.h"
 #include "PS3Viewport.h"
-#else
+#elif !UE3_RETAIL_BINK_MOVIES
 #include "XAudio2Device.h"
 #endif
 
@@ -83,6 +88,33 @@ public:
 #endif
 
 
+static INT MovieFrameNumber(const FFullScreenBinkCodec* Movie)
+{
+#if UE3_RETAIL_BINK_MOVIES
+	return Movie->FrameNumber();
+#else
+	return Movie->FrameNum;
+#endif
+}
+
+static INT MovieWidth(const FFullScreenBinkCodec* Movie)
+{
+#if UE3_RETAIL_BINK_MOVIES
+	return Movie->Width();
+#else
+	return Movie->Width;
+#endif
+}
+
+static INT MovieHeight(const FFullScreenBinkCodec* Movie)
+{
+#if UE3_RETAIL_BINK_MOVIES
+	return Movie->Height();
+#else
+	return Movie->Height;
+#endif
+}
+
 /*-----------------------------------------------------------------------------
 	FFullScreenMovieBink
 -----------------------------------------------------------------------------*/
@@ -92,6 +124,7 @@ public:
 #endif
 
 
+#if !UE3_RETAIL_BINK_MOVIES
 /**
  * Wrapper function to force Bink allocations to go through the UE3 allocator 
  */
@@ -107,6 +140,7 @@ static void RADLINK BinkFree(void* Ptr)
 {
 	appFree(Ptr);
 }
+#endif
 
 /**
  * Strip off the ".bik" extension from filename.
@@ -139,7 +173,9 @@ FFullScreenMovieBink::FFullScreenMovieBink(UBOOL bUseSound)
 :	MovieFinishEvent(NULL)
 ,	MemoryReadEvent(NULL)
 ,	GameThreadMovieName(TEXT(""))
+#if !UE3_RETAIL_TD
 ,	MoviePath(TEXT(""))
+#endif
 ,	MovieName(TEXT(""))
 ,	MovieMode(MM_Uninitialized)
 ,	MovieStopDelay(0.0f)
@@ -244,10 +280,6 @@ FFullScreenMovieBink::FFullScreenMovieBink(UBOOL bUseSound)
 
 	// by default, we are "done" playing a movie
 	MovieFinishEvent->Trigger();
-
-// jmarshall
-	StartupMovieNames.AddUniqueItem(TEXT("DukeIntro"));
-// jmarshall end
 
 	// read movie entries from config file
 	FConfigSection* MovieIni = GConfig->GetSectionPrivate( TEXT("FullScreenMovie"), FALSE, TRUE, GEngineIni );
@@ -376,7 +408,6 @@ void FFullScreenMovieBink::Tick(FLOAT DeltaTime)
 	DOUBLE TotalBinkTime = appSeconds() - CurTime;
 	if (TotalBinkTime > 0.040)
 	{
-		debugf(NAME_DevMovie, TEXT("!!! BinkTick took too long: %.3f. Skipped %d frames."), FLOAT(TotalBinkTime), GBinkFrameSkipCount);
 	}
 }
 
@@ -521,6 +552,7 @@ UBOOL FFullScreenMovieBink::RequiresKeyboardInput() const
 #endif
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Locate the requested movie accounting for language and loc versions in DLC
  */
@@ -545,7 +577,6 @@ UBOOL FFullScreenMovieBink::LocateMovieInDLC( UDownloadableContentManager* DlcMa
  */
 UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager, const TCHAR* RootMovieName )
 {
-	debugf( NAME_DevMovie, TEXT( "Attempting to find movie: %s" ), RootMovieName );
 
 	// Check that the base movie file exists.
 	MovieName = RootMovieName;
@@ -553,14 +584,12 @@ UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager
 	// Checking in DLC
 	if( DlcManager != NULL )
 	{
-		debugf( NAME_DevMovie, TEXT( " ... trying DLC." ) );
 		if( LocateMovieInDLC( DlcManager, RootMovieName ) )
 		{
 			return TRUE;
 		}
 	}
 
-	debugf( NAME_DevMovie, TEXT( " ... could not find movie; trying filesystem." ) );
 
 	FString FullPath = MoviePath + TEXT( "Movies\\" ) + MovieName + TEXT( ".bik" );
 	if( GFileManager->FileSize( *FullPath ) != -1 )
@@ -579,14 +608,12 @@ UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager
 		// Checking in DLC
 		if( DlcManager != NULL )
 		{
-			debugf( NAME_DevMovie, TEXT( " ... could not find movie; trying language specific movie in DLC." ) );
 			if( LocateMovieInDLC( DlcManager, *LocFilename ) )
 			{
 				return TRUE;
 			}
 		}
 
-		debugf( NAME_DevMovie, TEXT( " ... could not find movie; trying language specific movie on filesystem." ) );
 		if( GFileManager->FileSize( *LocFilename ) != -1 )
 		{
 			return TRUE; 
@@ -600,14 +627,12 @@ UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager
 	// Checking in DLC
 	if( DlcManager != NULL )
 	{
-		debugf( NAME_DevMovie, TEXT( " ... could not find movie; trying LOC movie in DLC." ) );
 		if( LocateMovieInDLC( DlcManager, *MovieName ) )
 		{
 			return TRUE;
 		}
 	}
 
-	debugf( NAME_DevMovie, TEXT( " ... could not find movie; trying LOC movie on filesystem." ) );
 	FullPath = MoviePath + TEXT( "Movies\\" ) + MovieName + TEXT( ".bik" );
 	if( GFileManager->FileSize( *FullPath ) != -1 )
 	{
@@ -616,6 +641,7 @@ UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager
 
 	return FALSE;
 }
+#endif
 
 /**
  * Kick off a movie play from the game thread
@@ -626,7 +652,11 @@ UBOOL FFullScreenMovieBink::LocateMovie( UDownloadableContentManager* DlcManager
  * @param InStartOfRenderingMovieFrame
  * @param InEndOfRenderingMovieFrame
  */
+#if UE3_RETAIL_TD
+void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* InMovieFilename, INT InStartFrame, UBOOL bRequestSkippable)
+#else
 void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCHAR* InMovieFilename, INT InStartFrame, INT InStartOfRenderingMovieFrame, INT InEndOfRenderingMovieFrame)
+#endif
 {
 #if !CONSOLE
 	// If we're going to play startup movies, hide the splashscreen and show the game window.
@@ -652,7 +682,6 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
 	// Check for movie already playing and exit out if so
 	if( MovieFinishEvent->Wait( 0 ) == FALSE )
 	{
-		debugf(NAME_DevMovie,  TEXT( "Attempting to start already playing movie \"%s\"; aborting" ), *GameThreadMovieName );
 		return;
 	}
 
@@ -660,17 +689,17 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
 	FString MovieFilename(InMovieFilename);
 	GameThreadMovieName = GetFilenameWithoutBinkExtension(MovieFilename, true);
 
+#if !UE3_RETAIL_TD
 	// Check to see if the movie exists
 	MoviePath = appGameDir();
 	UDownloadableContentManager* DlcManager = UGameEngine::GetDLCManager();
 	if( !LocateMovie( DlcManager, *GameThreadMovieName ) )
 	{
-		debugf( NAME_DevMovie, TEXT( " ... could not find movie; aborting." ) );
 		return;
 	}
 
 	FString FullPath = MoviePath + TEXT( "Movies\\" ) + MovieName + TEXT( ".bik" );
-	debugf( NAME_DevMovie, TEXT( " ... found movie: %s" ), *FullPath );
+#endif
 
 	// deferred init for bink renderer the first time we try playing a movie
 	if( !BinkRender )
@@ -712,17 +741,14 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
 
 	if( InMovieMode & MF_TypePreloaded )
 	{
-		debugf(NAME_DevMovie, TEXT("Starting memory preloaded movie...%s (%s)"), *GameThreadMovieName, *MovieName);
 		// reset synch event to trigger loading of memory resident movie
 		MemoryReadEvent->Reset();
 	}
 	else if( InMovieMode & MF_TypeSupplied )
 	{
-		debugf(NAME_DevMovie, TEXT("Starting memory supplied movie...%s (%s)"), *GameThreadMovieName, *MovieName);
 	}
 	else
 	{
-		debugf(NAME_DevMovie, TEXT("Starting file streamed movie...%s (%s)"), *GameThreadMovieName, *MovieName);
 	}
 
 	if( BinkAudio && !bMute )
@@ -734,45 +760,58 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
 	// check for skippable movies. only allowed on servers
 	UBOOL bIsSkippable = (SkippableMovieNames.FindItemIndex(GameThreadMovieName) != INDEX_NONE) && 
 		(!GWorld || GWorld->GetWorldInfo()->NetMode != NM_Client);
+#if UE3_RETAIL_TD
+	bIsSkippable |= bRequestSkippable;
+#endif
 	
 	// queue playback parameters to render thread
 	struct FPlayMovieParams
 	{
+#if !UE3_RETAIL_TD
 		FString MoviePath;
+#endif
 		FString MovieName;
 		EMovieMode MovieMode;
 		INT StartFrame;
 		UBOOL bIsSkippable;
+#if !UE3_RETAIL_TD
 		INT StartOfRenderingMovieFrame;
 		INT EndOfRenderingMovieFrame;
+#endif
+
+		void Play(FFullScreenMovieBink* MoviePlayer) const
+		{
+#if UE3_RETAIL_TD
+			MoviePlayer->PlayMovie(MovieMode, *MovieName, NULL, 0, StartFrame, bIsSkippable);
+#else
+			MoviePlayer->PlayMovie(MovieMode, *MoviePath, *MovieName, NULL, 0, StartFrame,
+				bIsSkippable, StartOfRenderingMovieFrame, EndOfRenderingMovieFrame);
+#endif
+		}
 	};
 
 	FPlayMovieParams PlayMovieParams = 
 	{
-		MoviePath, 
-		MovieName, 
+#if UE3_RETAIL_TD
+		MovieFilename,
+#else
+		MoviePath,
+		MovieName,
+#endif
 		InMovieMode,
 		InStartFrame,
 		bIsSkippable,
+#if !UE3_RETAIL_TD
 		InStartOfRenderingMovieFrame,
 		InEndOfRenderingMovieFrame
+#endif
 	};
 	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
 		PlayGearsMovieCommand,
 		FPlayMovieParams, Params, PlayMovieParams,
 		FFullScreenMovieBink*, MoviePlayer, this,
 	{
-		// start playing the movie
-		MoviePlayer->PlayMovie(
-			Params.MovieMode, 
-			*Params.MoviePath, 
-			*Params.MovieName, 
-			NULL,0,
-			Params.StartFrame,
-			Params.bIsSkippable,
-			Params.StartOfRenderingMovieFrame,
-			Params.EndOfRenderingMovieFrame
-			);
+		Params.Play(MoviePlayer);
 
 		// make sure the movie gets a chance to start up, as the next tick may come later
 		MoviePlayer->Tick(1.0f / 30.0f);
@@ -781,9 +820,7 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
 	// wait for the memory to be read in for ram based movie (so game thread loading doesn't conflict with this loading)
 	if( InMovieMode & MF_TypePreloaded && !GIsRequestingExit)
 	{
-		debugf(NAME_DevMovie, TEXT("Waiting for memory preloaded movie to finish loading ..."));
 		MemoryReadEvent->Wait();
-		debugf(NAME_DevMovie, TEXT("Got memory preloaded movie event!!!"));
 	}
 }
 
@@ -796,7 +833,6 @@ void FFullScreenMovieBink::GameThreadPlayMovie(EMovieMode InMovieMode, const TCH
  */
 void FFullScreenMovieBink::GameThreadStopMovie(FLOAT DelayInSeconds,UBOOL bWaitForMovie,UBOOL bForceStop) 
 {
-	debugf(NAME_DevMovie, TEXT("Stopping movie %s"),*GameThreadMovieName);
 
 
 	if( bGameThreadIsBinkRenderValid )
@@ -977,7 +1013,6 @@ INT FFullScreenMovieBink::GameThreadGetCurrentFrame()
  */
 void FFullScreenMovieBink::GameThreadToggleInputProcessing( UBOOL bShouldMovieProcessInput )
 {
-	debugf(NAME_DevMovie,TEXT("%s movie thread input processing"), bShouldMovieProcessInput ? TEXT("Disabling") : TEXT("Enabling"));
 
 	if ( IsInGameThread() )
 	{
@@ -1079,6 +1114,23 @@ void FFullScreenMovieBink::EnsureMovieEndianess(void* Buffer, DWORD BufferSize)
 #endif
 }
 
+#if UE3_RETAIL_TD
+static FFilename GetBinkPlaybackFilename(const TCHAR* MoviePath)
+{
+	FFilename Filename(MoviePath);
+	const FString Language = appGetLanguageExt();
+	if (Language != TEXT("INT"))
+	{
+		const FString LocalizedFilename = Filename.GetLocalizedFilename(*Language);
+		if (GFileManager->FileSize(*LocalizedFilename) != INDEX_NONE)
+		{
+			Filename = LocalizedFilename;
+		}
+	}
+	return Filename;
+}
+#endif
+
 /**
  * Opens a Bink movie with streaming from disk
  *
@@ -1088,12 +1140,23 @@ void FFullScreenMovieBink::EnsureMovieEndianess(void* Buffer, DWORD BufferSize)
  */
 UBOOL FFullScreenMovieBink::OpenStreamedMovie(const TCHAR* MoviePath)
 {
+#if UE3_RETAIL_TD
+	FFilename Filename = GetBinkPlaybackFilename(MoviePath);
+#else
 	FFilename Filename(MoviePath);
+#endif
 #if XBOX || PS3
 	// some platform specific fun
 	Filename = *GFileManager->GetPlatformFilepath(MoviePath);
 #endif
 
+#if UE3_RETAIL_BINK_MOVIES
+	auto Playback = std::make_unique<FBinkMoviePlayback>();
+	if (Playback->OpenFile(*Filename) >= 0)
+	{
+		Bink = Playback.release();
+	}
+#else
 	DWORD BinkOpenFlags = BINKSNDTRACK | BINKNOFRAMEBUFFERS;
 #if DWTRIOVIZSDK
 	BinkOpenFlags |=  BINKALPHA;
@@ -1119,6 +1182,8 @@ UBOOL FFullScreenMovieBink::OpenStreamedMovie(const TCHAR* MoviePath)
  		appHandleIOFailure( *Filename );
  	}
 
+#endif
+
 	return (Bink != NULL);
 }
 /**
@@ -1129,13 +1194,16 @@ UBOOL FFullScreenMovieBink::OpenStreamedMovie(const TCHAR* MoviePath)
  *
  * @return TRUE if the movie was initialized properly, FALSE otherwise
  */
-UBOOL FFullScreenMovieBink::OpenPreloadedMovie(const TCHAR* MoviePath,void* Buffer)
+UBOOL FFullScreenMovieBink::OpenPreloadedMovie(const TCHAR* MoviePath,void* Buffer, DWORD BufferSize)
 {
 	UBOOL Result = TRUE;
 
 	// If passed in buffer is NULL, fill it with data loaded below.
 	if( Buffer == NULL )
 	{
+#if UE3_RETAIL_TD
+		const FFilename Filename = GetBinkPlaybackFilename(MoviePath);
+#else
 		FFilename Filename(MoviePath);
 		FString LangExt(appGetLanguageExt());
 		if( LangExt != TEXT("INT") )
@@ -1147,23 +1215,33 @@ UBOOL FFullScreenMovieBink::OpenPreloadedMovie(const TCHAR* MoviePath,void* Buff
 			}
 		}
 
+#endif
 		if( GFileManager->FileSize(*Filename) != -1	
 		&&	appLoadFileToArray(MemoryMovieBytes, *Filename) )
 		{
 			// Byte swap when loading from file. Note that streamed movies are handled automatically by Bink
 			EnsureMovieEndianess(MemoryMovieBytes.GetData(), MemoryMovieBytes.Num());
 			Buffer = MemoryMovieBytes.GetData();
+			BufferSize = MemoryMovieBytes.Num();
 		}
 	}
 
 	if( Buffer )
 	{
+#if UE3_RETAIL_BINK_MOVIES
+		auto Playback = std::make_unique<FBinkMoviePlayback>();
+		if (Playback->OpenMemory(Buffer, BufferSize) >= 0)
+		{
+			Bink = Playback.release();
+		}
+#else
 		DWORD BinkOpenFlags = BINKSNDTRACK | BINKNOFRAMEBUFFERS | BINKFROMMEMORY;
 #if DWTRIOVIZSDK
 		BinkOpenFlags |=  BINKALPHA;
 #endif
 		// open the movie now in Buffer.
 		Bink = BinkOpen( (char*) Buffer, BinkOpenFlags );
+#endif
 		if( !Bink )
 		{
 			MemoryMovieBytes.Empty();
@@ -1190,12 +1268,20 @@ UBOOL FFullScreenMovieBink::OpenSuppliedMovie(void* Buffer, DWORD BufferSize)
 {
 	EnsureMovieEndianess(Buffer, BufferSize);
 
+#if UE3_RETAIL_BINK_MOVIES
+	auto Playback = std::make_unique<FBinkMoviePlayback>();
+	if (Playback->OpenMemory(Buffer, BufferSize) >= 0)
+	{
+		Bink = Playback.release();
+	}
+#else
 	DWORD BinkOpenFlags = BINKSNDTRACK | BINKNOFRAMEBUFFERS | BINKFROMMEMORY;
 #if DWTRIOVIZSDK
 	BinkOpenFlags |=  BINKALPHA;
 #endif
 
 	Bink = BinkOpen(static_cast<const char*>(Buffer), BinkOpenFlags);
+#endif
 	return (Bink != NULL);
 }
 
@@ -1211,12 +1297,15 @@ UBOOL FFullScreenMovieBink::OpenSuppliedMovie(void* Buffer, DWORD BufferSize)
  *
  * @return TRUE if successful
  */
+#if UE3_RETAIL_TD
+UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* MovieFilename, void* Buffer, DWORD BufferSize, INT StartFrame, INT bIsSkippable)
+#else
 UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* MoviePath, const TCHAR* MovieFilename, void* Buffer, DWORD BufferSize, INT StartFrame, INT bIsSkippable, INT InStartOfRenderingMovieFrame, INT InEndOfRenderingMovieFrame)
+#endif
 {
 	check(!Bink);
 	check(BinkRender);
 
-	debugf(NAME_DevMovie, TEXT("Playing movie [%s]"), MovieFilename ? MovieFilename : TEXT("none"));
 
 	if( BinkAudio )
 	{
@@ -1251,25 +1340,37 @@ UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* Movie
 		}
 	}
 
-	// load subtitle text file
-	FString SubtitlePath = FString( MoviePath ) + TEXT("Movies\\") + BaseMovieName + TEXT(".txt");
-	SubtitleStorage->Load(SubtitlePath);
-
-	// use the region name from the startup movies if available
-	FString FullPath = FString( MoviePath ) + TEXT("Movies\\") + BaseMovieName + TEXT(".bik");
+#if UE3_RETAIL_TD
+	const FString BasePath = appGameDir() + TEXT("Movies\\") + BaseMovieName;
+#else
+	const FString BasePath = FString(MoviePath) + TEXT("Movies\\") + BaseMovieName;
+#endif
+	SubtitleStorage->Load(BasePath + TEXT(".txt"));
+	const FString FullPath = BasePath + TEXT(".bik");
 
 	// open the movie based on playback type
 	DWORD PlaybackType = InMovieMode & MF_TypeMask;
 	switch(PlaybackType)
 	{
+#if UE3_RETAIL_TD
+	case MF_TypeStreamed:
+		if (GNumHardwareThreads > 1)
+		{
+			OpenStreamedMovie(*FullPath);
+			break;
+		}
+		[[fallthrough]];
+#else
 	case MF_TypeStreamed:
 		{
 			OpenStreamedMovie(*FullPath);
 		}
 		break;
+#endif
 	case MF_TypePreloaded:
 		{
-			OpenPreloadedMovie(*FullPath, StartupMoviePtr ? StartupMoviePtr->Buffer : NULL);
+			OpenPreloadedMovie(*FullPath, StartupMoviePtr ? StartupMoviePtr->Buffer : NULL,
+				StartupMoviePtr ? StartupMoviePtr->BufferSize : 0);
 		}
 		break;
 	case MF_TypeSupplied:
@@ -1330,7 +1431,6 @@ UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* Movie
 	// check for failure
 	if( !Bink )
 	{
-		debugf(NAME_DevMovie, TEXT("WARNING: Failed to open/prepare movie '%s' for playback!"), MovieFilename);
 		// reset any settings that we may have set
 		StopCurrentAndPlayNext();		
 		return FALSE;
@@ -1343,6 +1443,20 @@ UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* Movie
 	appPS3BinkSetRenderingThreadPriority(TRUE);
 #endif
 
+#if UE3_RETAIL_BINK_MOVIES
+	NumFrames = Bink->FrameCount();
+	check(StartFrame >= 0 && StartFrame < NumFrames);
+	if (StartFrame > 0)
+	{
+		const INT KeyFrame = Bink->FindKeyFrame(StartFrame, false);
+		if (!KeyFrame || Bink->Seek(KeyFrame) < 0)
+		{
+			StopCurrentAndPlayNext(FALSE);
+			return FALSE;
+		}
+	}
+	FrameRate = Bink->SecondsPerFrame();
+#else
 	// get the length of the movie
 	NumFrames = Bink->Frames;
 
@@ -1359,6 +1473,7 @@ UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* Movie
 	BinkGetRealtime(Bink, &RealTimeInfo, 0);
 	FrameRate = static_cast<DOUBLE>(RealTimeInfo.FrameRateDiv) / static_cast<DOUBLE>(RealTimeInfo.FrameRate);
 
+#endif
 	// get ready for the movie to be decoded and rendered
 	BinkRender->MovieInitRendering(Bink);
 	
@@ -1382,16 +1497,18 @@ UBOOL FFullScreenMovieBink::PlayMovie(EMovieMode InMovieMode, const TCHAR* Movie
 	// setup the subtitles for this movie
 	SubtitleStorage->ActivateMovie(BaseMovieName);
 
+#if !UE3_RETAIL_TD
 	// set the start and end frames for showing rendering
 	StartOfRenderingMovieFrame = InStartOfRenderingMovieFrame;
 	EndOfRenderingMovieFrame = InEndOfRenderingMovieFrame;
 
 	// so if we are "fading in" the video audio with no actual visuals
-	if( ( Bink->FrameNum <= static_cast<UINT>(StartOfRenderingMovieFrame) ) && ( StartOfRenderingMovieFrame != -1 ) )
+	if( ( MovieFrameNumber(Bink) <= static_cast<UINT>(StartOfRenderingMovieFrame) ) && ( StartOfRenderingMovieFrame != -1 ) )
 	{
 		FViewport::SetGameRenderingEnabled( TRUE );	
 		bHideRenderingOfMovie = TRUE;
 	}
+#endif
 
 
 #if USE_ASYNC_BINK
@@ -1454,14 +1571,20 @@ void FFullScreenMovieBink::SkipMovie()
 /**
  * Read next bink frame to texture and handle IO failure
  */
-void FFullScreenMovieBink::BinkDecodeFrame( BINK* Bink )
+void FFullScreenMovieBink::BinkDecodeFrame( FFullScreenBinkCodec* Bink )
 {
+#if UE3_RETAIL_BINK_MOVIES
+	const INT Result = Bink->DecodeFrame(BinkAudio ? &BinkAudio->Output : NULL);
+	if (Result < 0)
+	{
+		appHandleIOFailure(*(appGameDir() + TEXT("Movies\\") + MovieName + TEXT(".bik")));
+	}
+#else
 #if USE_ASYNC_BINK
 
 	// kick off an async decode
 	if (!BinkDoFrameAsync(Bink, GAsyncBinkThread1, GAsyncBinkThread2))
 	{
-		debugf(NAME_DevMovie, TEXT("Error decompressing Async Bink frame: %s"), ANSI_TO_TCHAR(BinkGetError()));
 	}
 	
 #else
@@ -1475,6 +1598,7 @@ void FFullScreenMovieBink::BinkDecodeFrame( BINK* Bink )
 	{
 		appHandleIOFailure(*(appGameDir() + TEXT("Movies\\") + MovieName + TEXT(".bik")));
 	}	
+#endif
 }
 
 /**
@@ -1500,13 +1624,29 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 			if( bIsPausedByUser )
 			{
 				// Resume!
+#if UE3_RETAIL_BINK_MOVIES
+				Bink->SetPaused(false);
+				if (BinkAudio)
+				{
+					BinkAudio->Output.SetPaused(false);
+				}
+#else
 				BinkPause( Bink, FALSE );
+#endif
 				bIsPausedByUser = FALSE;
 			}
 			else
 			{
 				// Pause!
+#if UE3_RETAIL_BINK_MOVIES
+				Bink->SetPaused(true);
+				if (BinkAudio)
+				{
+					BinkAudio->Output.SetPaused(true);
+				}
+#else
 				BinkPause( Bink, TRUE );
+#endif
 				bIsPausedByUser = TRUE;
 			}
 		}
@@ -1516,21 +1656,23 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 	}
 
 
- 	if( ( bIsPausedByUser || !BinkWait(Bink) ) &&
+#if UE3_RETAIL_BINK_MOVIES
+	if( ( bIsPausedByUser || !Bink->IsFramePending() ) &&
+#else
+	if( ( bIsPausedByUser || !BinkWait(Bink) ) &&
+#endif
  		BinkRender->MovieInitRendering(Bink) )
 	{
 		if ( bUpdateAudio && Bink && BinkAudio )
 		{
 			if ( bMute )
 			{
-				debugf(NAME_DevMovie, TEXT("Mute bink movie"));
 				BinkAudio->PushSilence();
 				BinkAudio->Mute();
 				BinkAudio->SetAudioChannels(Bink);
 			}
 			else
 			{
-				debugf(NAME_DevMovie, TEXT("Unmute bink movie"));
 				BinkAudio->PopSilence();
 				BinkAudio->UpdateVolumeLevels();
 				BinkAudio->SetAudioChannels(Bink);
@@ -1553,13 +1695,21 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 		if( !bIsPausedByUser )
 		{
 			// skip frames if necessary to catch up to audio
+#if UE3_RETAIL_BINK_MOVIES
+			while (Bink->ShouldCatchUp())
+#else
 			while( BinkShouldSkip( Bink ) )
+#endif
 			{
 #if USE_ASYNC_BINK
 				// block until its complete
 				BinkDoFrameAsyncWait( Bink, -1 );
 #endif
+#if UE3_RETAIL_BINK_MOVIES
+				Bink->AdvanceFrame();
+#else
 				BinkNextFrame( Bink );
+#endif
 				BinkDecodeFrame( Bink );
 
 				GBinkFrameSkipCount++;
@@ -1573,9 +1723,13 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 		if( !bIsPausedByUser )
 		{
 			// update the current frame
+#if UE3_RETAIL_BINK_MOVIES
+			CurrentFrame = Bink->FrameNumber();
+#else
 			BINKREALTIME RealTimeInfo;
 			BinkGetRealtime(Bink, &RealTimeInfo, 0);
 			CurrentFrame = RealTimeInfo.FrameNum;
+#endif
 		}
 
 		// synch and unlock textures after decoding the movie frame
@@ -1663,13 +1817,14 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 		if( !bIsPausedByUser )
 		{
 			if( MovieMode & MF_LoopPlayback ||
-				Bink->FrameNum < Bink->Frames )
+				MovieFrameNumber(Bink) < NumFrames )
 			{
-				//warnf( TEXT ( "FrameData Hid: %d  FrameNum: %d Start: %d End: %d" ), bHideRenderingOfMovie, Bink->FrameNum, StartOfRenderingMovieFrame, EndOfRenderingMovieFrame  );
+#if !UE3_RETAIL_TD
+				//warnf( TEXT ( "FrameData Hid: %d  FrameNum: %d Start: %d End: %d" ), bHideRenderingOfMovie, MovieFrameNumber(Bink), StartOfRenderingMovieFrame, EndOfRenderingMovieFrame  );
 
 				// if I am hiding it
 				// and I should not be hiding it
-				if( ( bHideRenderingOfMovie == TRUE ) && ( Bink->FrameNum >= static_cast<UINT>(StartOfRenderingMovieFrame) ) && ( StartOfRenderingMovieFrame != -1 ) )
+				if( ( bHideRenderingOfMovie == TRUE ) && ( MovieFrameNumber(Bink) >= static_cast<UINT>(StartOfRenderingMovieFrame) ) && ( StartOfRenderingMovieFrame != -1 ) )
 				{
 					// go ahead and show it
 					//warnf( TEXT ( "SHOWING!!!!" ) );
@@ -1680,7 +1835,7 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 
 				// if I am not hiding it
 				// and I want to be hiding it
-				if( ( bHideRenderingOfMovie == FALSE ) && ( Bink->FrameNum >= static_cast<UINT>(EndOfRenderingMovieFrame) ) && ( EndOfRenderingMovieFrame != -1 ) )
+				if( ( bHideRenderingOfMovie == FALSE ) && ( MovieFrameNumber(Bink) >= static_cast<UINT>(EndOfRenderingMovieFrame) ) && ( EndOfRenderingMovieFrame != -1 ) )
 				{
 					// go ahead and hide it
 					//warnf( TEXT ( "HIDING!!!!" ) );
@@ -1688,10 +1843,15 @@ UBOOL FFullScreenMovieBink::PumpMovie()
 					bHideRenderingOfMovie = TRUE;
 					EndOfRenderingMovieFrame = -1; // set to -1 to not hide again
 				}
+#endif
 
 
 				// increment to the next frame in the movie stream
+#if UE3_RETAIL_BINK_MOVIES
+				Bink->AdvanceFrame((MovieMode & MF_LoopPlayback) != 0);
+#else
 				BinkNextFrame( Bink );
+#endif
 
 #if USE_ASYNC_BINK
 				// kick off the next async decode
@@ -1772,41 +1932,17 @@ void FFullScreenMovieBink::StopCurrentAndPlayNext( UBOOL bPlayNext/*=TRUE*/ )
 		//BINKSUMMARY Summary;
 		//BinkGetSummary(Bink, &Summary);
 
-		//debugf(NAME_DevMovie, TEXT("Movie summary for %s:"), *MovieName);
-		//debugf(NAME_DevMovie, TEXT("	Width of frames: %d."), Summary.Width);
-		//debugf(NAME_DevMovie, TEXT("	Height of frames: %d."), Summary.Height);
-		//debugf(NAME_DevMovie, TEXT("	total time (ms): %d."), Summary.TotalTime);
-		//debugf(NAME_DevMovie, TEXT("	frame rate: %d."), Summary.FileFrameRate);
-		//debugf(NAME_DevMovie, TEXT("	frame rate divisor: %d."), Summary.FileFrameRateDiv);
-		//debugf(NAME_DevMovie, TEXT("	frame rate: %d."), Summary.FrameRate);
-		//debugf(NAME_DevMovie, TEXT("	frame rate divisor: %d."), Summary.FrameRateDiv);
-		//debugf(NAME_DevMovie, TEXT("	Time to open and prepare for decompression: %d."), Summary.TotalOpenTime);
-		//debugf(NAME_DevMovie, TEXT("	Total Frames: %d."), Summary.TotalFrames);
-		//debugf(NAME_DevMovie, TEXT("	Total Frames played: %d."), Summary.TotalPlayedFrames);
-		//debugf(NAME_DevMovie, TEXT("	Total number of skipped frames: %d."), Summary.SkippedFrames);
-		//debugf(NAME_DevMovie, TEXT("	Total number of skipped blits: %d."), Summary.SkippedBlits);
-		//debugf(NAME_DevMovie, TEXT("	Total number of sound skips: %d."), Summary.SoundSkips);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent blitting: %d."), Summary.TotalBlitTime);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent reading: %d."), Summary.TotalReadTime);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent decompressing video: %d."), Summary.TotalVideoDecompTime);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent decompressing audio: %d."), Summary.TotalAudioDecompTime);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent reading while idle: %d."), Summary.TotalIdleReadTime);
-		//debugf(NAME_DevMovie, TEXT("	Total time spent reading in background: %d."), Summary.TotalBackReadTime);
-		//debugf(NAME_DevMovie, TEXT("	Total io speed (bytes/second): %d."), Summary.TotalReadSpeed);
-		//debugf(NAME_DevMovie, TEXT("	Slowest single frame time (ms): %d."), Summary.SlowestFrameTime);
-		//debugf(NAME_DevMovie, TEXT("	Second slowest single frame time (ms): %d."), Summary.Slowest2FrameTime);
-		//debugf(NAME_DevMovie, TEXT("	Slowest single frame number: %d."), Summary.SlowestFrameNum);
-		//debugf(NAME_DevMovie, TEXT("	Second slowest single frame number: %d."), Summary.Slowest2FrameNum);
-		//debugf(NAME_DevMovie, TEXT("	Average data rate of the movie: %d."), Summary.AverageDataRate);
-		//debugf(NAME_DevMovie, TEXT("	Average size of the frame: %d."), Summary.AverageFrameSize);
-		//debugf(NAME_DevMovie, TEXT("	Highest amount of memory allocated: %d."), Summary.HighestMemAmount);
-		//debugf(NAME_DevMovie, TEXT("	Total extra memory allocated: %d."), Summary.TotalIOMemory);
-		//debugf(NAME_DevMovie, TEXT("	Highest extra memory actually used: %d."), Summary.HighestIOUsed);
-		//debugf(NAME_DevMovie, TEXT("	Highest 1 second rate: %d."), Summary.Highest1SecRate);
-		//debugf(NAME_DevMovie, TEXT("	Highest 1 second start frame: %d."), Summary.Highest1SecFrame);
 
 		// clean up the bink player
+#if UE3_RETAIL_BINK_MOVIES
+		if (BinkAudio)
+		{
+			BinkAudio->Output.Close();
+		}
+		delete Bink;
+#else
 		BinkClose(Bink);
+#endif
 		Bink = NULL;
 	}
 
@@ -1882,7 +2018,6 @@ UBOOL FFullScreenMovieBink::ProcessNextStartupSequence()
 				break;
 			}
 		}
-		debugf(NAME_DevMovie, TEXT("Next movie? %d / %d"), StartupSequenceStep, StartupMovies.Num());
 		if( !StartupMovies.IsValidIndex(StartupSequenceStep) )
 		{
 			StartupSequenceStep = -1;
@@ -1913,7 +2048,9 @@ UBOOL FFullScreenMovieBink::ProcessNextStartupSequence()
 			// if this is the last one, then kick off a looping playback, otherwise, single-shot
 			PlayMovie(
 				bLastMovie ? MM_LoopFromSuppliedMemory : MM_PlayOnceFromSuppliedMemory,
+#if !UE3_RETAIL_TD
 				*appGameDir(),
+#endif
 				*StartupMovie.MovieName,
 				StartupMovie.Buffer,
 				StartupMovie.BufferSize,
@@ -2052,7 +2189,11 @@ void FFullScreenMovieBink::GameThreadRemoveAllOverlays()
  * @param bIsWrapped TRUE if the text should be wrapped at WrapWidth
  * @param WrapWidth Number of pixels before text should wrap
  */
+#if UE3_RETAIL_TD
+void FFullScreenMovieBink::GameThreadAddOverlay( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth, const FLinearColor* TextColor )
+#else
 void FFullScreenMovieBink::GameThreadAddOverlay( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered, UBOOL bIsWrapped, FLOAT WrapWidth )
+#endif
 {
 	if( Font != NULL )
 	{
@@ -2069,6 +2210,10 @@ void FFullScreenMovieBink::GameThreadAddOverlay( UFont* Font, const FString& Tex
 		Overlay.bIsCentered = bIsCentered;
 		Overlay.bIsWrapped = bIsWrapped;
 		Overlay.WrapWidth = WrapWidth;
+#if UE3_RETAIL_TD
+		Overlay.bHasTextColor = (TextColor != NULL);
+		Overlay.TextColor = TextColor ? *TextColor : FLinearColor::Black;
+#endif
 
 		ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
 			RemoveAllOverlaysCommand,
@@ -2099,6 +2244,7 @@ FBinkMovieAudio::FBinkMovieAudio()
 ,	SavedMasterVolume(0.0f)
 
 {
+#if !UE3_RETAIL_BINK_MOVIES
 	// init bink audio
 #if PS3
 	UPS3AudioDevice::InitCellAudio();
@@ -2108,6 +2254,7 @@ FBinkMovieAudio::FBinkMovieAudio()
 #else
 	UXAudio2Device::InitHardware();
 	BinkSoundUseXAudio2(UXAudio2Device::XAudio2);
+#endif
 #endif
 }
 
@@ -2188,6 +2335,65 @@ void FBinkMovieAudio::PopSilence()
  * Setup the bink audio tracks which should be loaded
  * Should be called before opening bink movie for playback
  */
+#if UE3_RETAIL_BINK_MOVIES
+void FBinkMovieAudio::SetSoundTracks(const TCHAR* MovieName)
+{
+	extern HWND GGameWindow;
+	if (Output.Open(GGameWindow) < 0)
+	{
+		appErrorf(TEXT("Unable to open the Win32 movie output for %s"), MovieName);
+	}
+}
+
+void FBinkMovieAudio::SetAudioChannels(FFullScreenBinkCodec* Bink)
+{
+	const auto Available = Bink->AudioTrackIDs();
+	std::vector<INT> Selected;
+	std::vector<FBinkTrackMix> Mix;
+	constexpr FLOAT BinkVolumeUnit = 32768.0f;
+	if (Available.size() >= 6)
+	{
+		const TCHAR* Languages[] = { TEXT("FRA"), TEXT("ITA"), TEXT("DEU"), TEXT("ESN"),
+			TEXT("RUS"), TEXT("JPN"), TEXT("POL") };
+		const FString Language = appGetLanguageExt();
+		INT LocalizedTrack = 5;
+		for (INT Index = 0; Index < ARRAY_COUNT(Languages); ++Index)
+		{
+			if (appStricmp(*Language, Languages[Index]) == 0)
+			{
+				LocalizedTrack = 6 + Index;
+				break;
+			}
+		}
+		const INT Tracks[] = { 0, 1, 2, 3, 4, LocalizedTrack };
+		const INT Pans[] = { DSBPAN_LEFT, DSBPAN_RIGHT, DSBPAN_LEFT, DSBPAN_RIGHT, DSBPAN_CENTER, DSBPAN_CENTER };
+		for (INT Index = 0; Index < ARRAY_COUNT(Tracks); ++Index)
+		{
+			Selected.push_back(Tracks[Index]);
+			const FLOAT Volume = Tracks[Index] >= 5 ? VoiceVolume : FoleyVolume;
+			Mix.push_back({Tracks[Index], Volume / BinkVolumeUnit, Pans[Index]});
+		}
+	}
+	else
+	{
+		for (const INT Track : Available)
+		{
+			Selected.push_back(Track);
+			Mix.push_back({Track, FoleyVolume / BinkVolumeUnit, DSBPAN_CENTER});
+		}
+	}
+
+	if (Bink->SelectAudioTracks(Selected) < 0)
+	{
+		appErrorf(TEXT("Unable to select movie audio tracks"));
+	}
+	Output.SetMix(Mix);
+	if (Output.SetPaused(false) < 0)
+	{
+		appErrorf(TEXT("Unable to start Win32 movie audio"));
+	}
+}
+#else
 void FBinkMovieAudio::SetSoundTracks( const TCHAR* MovieName )
 {
 	INT FrontLeft = SPEAKER_FrontLeft;
@@ -2250,14 +2456,13 @@ void FBinkMovieAudio::SetSoundTracks( const TCHAR* MovieName )
 
     BinkSetSoundTrack( 6, BinkSoundTracks );
 
-	debugf( NAME_DevMovie, TEXT( "Channel map: %d/%d/%d/%d/%d/%d" ), BinkSoundTracks[0], BinkSoundTracks[1], BinkSoundTracks[2], BinkSoundTracks[3], BinkSoundTracks[4], BinkSoundTracks[5] );
 }
 
 #if XBOX || _WINDOWS
 /**
  * Handle setting of channel volumes for the XAudio2 system
  */
-void FBinkMovieAudio::HandleXAudio2Volumes( BINK* Bink )
+void FBinkMovieAudio::HandleXAudio2Volumes( FFullScreenBinkCodec* Bink )
 {
 	const UINT NumBinkSoundTracks = ARRAY_COUNT( BinkSoundTracks );
 	UINT SpeakerIndices[NumBinkSoundTracks] = { SPEAKER_FrontLeft, SPEAKER_FrontRight, SPEAKER_FrontCenter, SPEAKER_LowFrequency, SPEAKER_LeftSurround, SPEAKER_RightSurround, SPEAKER_LeftBack, SPEAKER_RightBack };
@@ -2298,7 +2503,7 @@ void FBinkMovieAudio::HandleXAudio2Volumes( BINK* Bink )
 /**
  * Handle setting of channel volumes for the MultiStream system
  */
-void FBinkMovieAudio::HandleMultiStreamVolumes(BINK* Bink)
+void FBinkMovieAudio::HandleMultiStreamVolumes(FFullScreenBinkCodec* Bink)
 {
 	const UINT NumBinkSoundTracks = ARRAY_COUNT(BinkSoundTracks);
 	UINT SpeakerIndices[NumBinkSoundTracks] = { SPEAKER_FrontLeft, SPEAKER_FrontRight, SPEAKER_FrontCenter, SPEAKER_LowFrequency, SPEAKER_LeftSurround, SPEAKER_RightSurround };
@@ -2335,7 +2540,7 @@ void FBinkMovieAudio::HandleMultiStreamVolumes(BINK* Bink)
  *
  * @param Bink Handle to Bink interface
  */
-void FBinkMovieAudio::SetAudioChannels(BINK* Bink)
+void FBinkMovieAudio::SetAudioChannels(FFullScreenBinkCodec* Bink)
 {
 	check(Bink);
 
@@ -2347,6 +2552,8 @@ void FBinkMovieAudio::SetAudioChannels(BINK* Bink)
 }
 
 
+
+#endif
 
 /*-----------------------------------------------------------------------------
 		FBinkMovieRenderClient
@@ -2419,7 +2626,7 @@ void FBinkMovieRenderClient::DestroyViewport()
  * @param Bink Handle to Bink interface
  * @return TRUE if successful
  */
-UBOOL FBinkMovieRenderClient::MovieInitRendering(BINK* Bink)
+UBOOL FBinkMovieRenderClient::MovieInitRendering(FFullScreenBinkCodec* Bink)
 {
 	check(Bink);
 
@@ -2453,18 +2660,19 @@ void FBinkMovieRenderClient::MovieCleanupRendering()
  *
  * @param Bink Handle to Bink interface
  */
-void FBinkMovieRenderClient::BeginUpdateTextures(BINK* Bink)
+void FBinkMovieRenderClient::BeginUpdateTextures(FFullScreenBinkCodec* Bink)
 {
+#if !UE3_RETAIL_BINK_MOVIES
 	check( bInitializedMovieRendering );
 
 #if BINK_USING_UNREAL_RHI
 	// Handle restoring Bink movies if we lost the device during playback.
 	if ( BinkTextures.TextureSet->bTriggerMovieRefresh )
 	{
-		if ( Bink->FrameNum > 1 )
+		if ( MovieFrameNumber(Bink) > 1 )
 		{
 			// This will re-decompress the movie from the last keyframe up until the current frame.
- 			BinkGoto(Bink, Bink->FrameNum-1, 0);
+			BinkGoto(Bink, MovieFrameNumber(Bink)-1, 0);
 		}
 		BinkTextures.TextureSet->bTriggerMovieRefresh = FALSE;
 	}
@@ -2476,6 +2684,7 @@ void FBinkMovieRenderClient::BeginUpdateTextures(BINK* Bink)
 	BinkRegisterFrameBuffers( Bink, &BinkTextures.TextureSet->bink_buffers );
 	// wait for the GPU to finish with the previous frame textures
 	WaitForBinkTextures( BinkTextures.TextureSet );
+#endif
 }
 
 /**
@@ -2483,11 +2692,15 @@ void FBinkMovieRenderClient::BeginUpdateTextures(BINK* Bink)
  *
  * @param Bink Handle to Bink interface
  */
-void FBinkMovieRenderClient::EndUpdateTextures(BINK* Bink)
+void FBinkMovieRenderClient::EndUpdateTextures(FFullScreenBinkCodec* Bink)
 {
+#if UE3_RETAIL_BINK_MOVIES
+	BinkTextures.TextureSet->UploadFrame(Bink->Video());
+#else
 	check(bInitializedMovieRendering);
 	// unlock bink buffer textures so that we can render with them
 	UnlockBinkTextures( BinkTextures.TextureSet, Bink );
+#endif
 }
 
 /**
@@ -2593,7 +2806,7 @@ void FBinkMovieRenderClient::DisplayWrappedString( FCanvas* Canvas, const TCHAR*
 				if( bCentered )
 				{
 					DrawStringOutlinedCenteredZ( Canvas, Parms.Min.X + ( Parms.Width() / 2 ), Parms.Min.Y, SUBTITLE_SCREEN_DEPTH_FOR_3D, 
-						TextLine, Font, FLinearColor::White, GEngine->IsStereoscopic3D(), BackgroundBoxOffset);
+						TextLine, Font, DrawColor, GEngine->IsStereoscopic3D(), BackgroundBoxOffset);
 				}
 				else
 				{
@@ -2618,7 +2831,7 @@ void FBinkMovieRenderClient::DisplayWrappedString( FCanvas* Canvas, const TCHAR*
  * @param TextOverlays List of overlays to draw in a addition to any subtitles
  * @param bTriovizRenderToSceneColor TRUE if the movie should be rendered to a Trioviz scene color proxy
  */
-void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, const TCHAR* InPauseText, UBOOL bLoadingMovie, const TArray<FFullScreenMovieOverlay>& TextOverlays, UBOOL bTriovizRenderToSceneColor)
+void FBinkMovieRenderClient::RenderFrame(FFullScreenBinkCodec* Bink, const TCHAR* Subtitle, const TCHAR* InPauseText, UBOOL bLoadingMovie, const TArray<FFullScreenMovieOverlay>& TextOverlays, UBOOL bTriovizRenderToSceneColor)
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("RenderFMV"));
 
@@ -2631,7 +2844,7 @@ void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, cons
 
 	// Scale FrameWidth or FrameHeight to preserve movie aspect ratio and calculate FrameOffset
 	// to display frame at center of screen
-	const FLOAT MovieAspectRatio = (FLOAT) Bink->Width / Bink->Height;
+	const FLOAT MovieAspectRatio = (FLOAT) MovieWidth(Bink) / MovieHeight(Bink);
 	const FLOAT ScreenAspectRatio = (FLOAT) Viewport->GetSizeX() / Viewport->GetSizeY();
 	if ( ScreenAspectRatio < MovieAspectRatio )
 	{
@@ -2649,14 +2862,18 @@ void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, cons
 	// The loading screen image is usually 16:9, and will squash vertically (centered) to fit entirely within the
 	// horizontal extents, so we need to account for this when positioning the overlay text.
 	FVector2D AspectOffset, AspectTextScale;
-	ComputeAspectOffsetAndScale( Bink->Width, Bink->Height, Viewport->GetSizeX(), Viewport->GetSizeY(), AspectOffset, AspectTextScale );
+	ComputeAspectOffsetAndScale( MovieWidth(Bink), MovieHeight(Bink), Viewport->GetSizeX(), Viewport->GetSizeY(), AspectOffset, AspectTextScale );
 
 	// Clear front buffer, because we preserve movie aspect ratio during playback and we want to have black
 	// stripes (at top and bottom of the screen). If we didn't do that we would have there last rendered scene
 	RHIClear(TRUE,FLinearColor::Black,FALSE,0.0f,FALSE,0);	
 
 	// draw quad to full viewport using cached bink textures
+#if UE3_RETAIL_BINK_MOVIES
+	Draw_Bink_textures(
+#else
 	DrawBinkTextures(
+#endif
 		BinkTextures.TextureSet,
 		FrameWidth, 
 		FrameHeight,
@@ -2664,9 +2881,10 @@ void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, cons
 		-(FrameOffsetY * 2.0f / (FLOAT)Viewport->GetSizeY() - 1.0f),
 		+2.0f / (FLOAT)Viewport->GetSizeX(),
 		-2.0f / (FLOAT)Viewport->GetSizeY(),
-		1.0f,
-		FALSE,
-		TRUE
+		1.0f
+#if !UE3_RETAIL_BINK_MOVIES
+		, FALSE, TRUE
+#endif
 		);
 
 	// only process subtitles if we have an engine
@@ -2719,11 +2937,17 @@ void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, cons
 				FLOAT CorrectedScaleX = AspectTextScale.X * Overlay.ScaleX;
 				FLOAT CorrectedScaleY = AspectTextScale.Y * Overlay.ScaleY;
 				UFont* Font = Overlay.Font;
+#if UE3_RETAIL_TD
+				const FLinearColor Foreground = Overlay.bHasTextColor ? Overlay.TextColor :
+					(Overlay.bIsCentered ? FLinearColor::White : FLinearColor::Black);
+#else
+				const FLinearColor Foreground = FLinearColor::White;
+#endif
 
 				if (Overlay.bIsCentered)
 				{
 					FIntRect SafeZone( Left, Top, Right, Bottom );
-					DisplayWrappedString( &Canvas, *Overlay.Text, TRUE, TRUE, Font, SafeZone, FLinearColor::White  );
+					DisplayWrappedString( &Canvas, *Overlay.Text, TRUE, TRUE, Font, SafeZone, Foreground );
 				}
 				else
 				{
@@ -2734,7 +2958,7 @@ void FBinkMovieRenderClient::RenderFrame(BINK* Bink, const TCHAR* Subtitle, cons
 						Bottom
 						);
 
-					DisplayWrappedString( &Canvas, *Overlay.Text, FALSE, TRUE, Font, SafeZone, FLinearColor::White );
+					DisplayWrappedString( &Canvas, *Overlay.Text, FALSE, TRUE, Font, SafeZone, Foreground );
 				}
 			}
 
@@ -2782,7 +3006,7 @@ void FBinkMovieRenderClient::Tick(FLOAT DeltaTime)
 /** 
  * Creates the internal bink frame buffer textures
  */
-void FBinkMovieRenderClient::FInternalBinkTextures::Init(HBINK Bink)
+void FBinkMovieRenderClient::FInternalBinkTextures::Init(FFullScreenBinkCodec* Bink)
 {
 	if( !bInitialized )
 	{
@@ -2790,12 +3014,14 @@ void FBinkMovieRenderClient::FInternalBinkTextures::Init(HBINK Bink)
 
 		// allocate the texture set info and zero it
 		TextureSet = new FBinkTextureSet;
+#if !UE3_RETAIL_BINK_MOVIES
 		appMemzero(&TextureSet->bink_buffers,sizeof(TextureSet->bink_buffers));
 		appMemzero(TextureSet->textures,sizeof(TextureSet->textures));
 		// get information about the YUV frame buffers required by Bink
 		BinkGetFrameBuffersInfo( Bink, &TextureSet->bink_buffers );
 		// create the YUV frame buffers required for decoding by Bink
 		CreateBinkTextures( TextureSet );
+#endif
 		bInitialized=TRUE;
 	}
 
@@ -2808,7 +3034,14 @@ void FBinkMovieRenderClient::FInternalBinkTextures::Clear()
 {
 	if( bInitialized )
 	{
+#if UE3_RETAIL_BINK_MOVIES
+		if (TextureSet->IsInitialized())
+		{
+			TextureSet->ReleaseResource();
+		}
+#else
 		FreeBinkTextures( TextureSet );
+#endif
 		delete TextureSet;
 		TextureSet = NULL;
 		bInitialized=FALSE;

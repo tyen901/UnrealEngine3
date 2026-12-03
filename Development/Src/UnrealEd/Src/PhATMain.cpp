@@ -407,11 +407,19 @@ void WxPhAT::OnClose( wxCloseEvent& In )
 	// Ensure simulation is not running.
 	if(bRunningSimulation)
 	{
+		SimMouseRelease();
 		ToggleSimulation();
 	}
 
-	// Terminate physics for the floor
-	EditorFloorComp->BodyInstance = NULL;
+	if(EditorFloorComp->BodyInstance)
+	{
+		if(!EditorFloorComp->BodyInstance->TermBody(RBPhysScene))
+		{
+			appErrorf(TEXT("Could not detach the PhAT preview floor from its physics scene."));
+			return;
+		}
+		EditorFloorComp->BodyInstance = NULL;
+	}
 
 	DestroyRBPhysScene(RBPhysScene);
 
@@ -1041,20 +1049,25 @@ void FPhATViewportClient::Tick(FLOAT DeltaSeconds)
 
 		TickRBPhysScene(AssetEditor->RBPhysScene, UseDelta);
 		WaitRBPhysScene(AssetEditor->RBPhysScene);
+#if UE3_GENERIC_EDITOR
+		DispatchEditorConstraintBreaks(AssetEditor->RBPhysScene);
+#endif
 
 		// Update graphics from the physics now.
 		AssetEditor->EditorSkelComp->BlendInPhysics();
 		AssetEditor->EditorSkelComp->ConditionalUpdateTransform();
 
-#if WITH_NOVODEX
-		ULineBatchComponent* LineBatcher = PreviewScene.GetLineBatcher();
-		if( LineBatcher != NULL )
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+		if (ULineBatchComponent* LineBatcher = PreviewScene.GetLineBatcher())
 		{
-			// remove the novodex debug line draws
 			PreviewScene.ClearLineBatcher();
-			AssetEditor->RBPhysScene->AddNovodexDebugLines( LineBatcher );
+#if UE3_GENERIC_EDITOR
+			AddEditorPhysicsDebugLines(AssetEditor->RBPhysScene, LineBatcher);
+#else
+			AssetEditor->RBPhysScene->AddNovodexDebugLines(LineBatcher);
+#endif
 		}
-#endif // WITH_NOVODEX	
+#endif
 	}
 }
 

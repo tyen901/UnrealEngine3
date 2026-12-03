@@ -11,12 +11,14 @@
 #include "UnNet.h"
 #include "FConfigCacheIni.h"
 #include "UnPath.h"
+#include "UnOctreeQueries.h"
 #include "EngineAnimClasses.h"
 #include "EngineSequenceClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAIClasses.h"
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
+#include "UnFaceFXSupport.h"
 using namespace OC3Ent;
 using namespace Face;
 #endif
@@ -3723,7 +3725,7 @@ void APawn::PreviewUpdateFaceFX(UBOOL bForceAnim, const FString& GroupName, cons
 	// Scrubbing case
 	if(bForceAnim)
 	{
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if(Mesh->FaceFXActorInstance)
 		{
 			// FaceFX animations start at a neagative time, where zero time is where the sound begins ie. a pre-amble before the audio starts.

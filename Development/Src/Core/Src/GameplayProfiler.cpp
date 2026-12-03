@@ -301,13 +301,13 @@ FGameplayProfiler::~FGameplayProfiler()
 	Header.Version = GPP_VERSION;
 	Header.SecondsPerCycle	= GSecondsPerCycle;
 	Header.NameTableOffset	= FileWriter->Tell();
-	Header.NameTableEntries	= FName::GetPureNamesTable().Num();
+	Header.NameTableEntries = FName::GetMaxNames();
 
-	// Serialize out full name table. In theory we could avoid ones we don't encounter but it's only a few MByte.
-	const TArray<FNameEntry*>& NameTable = FName::GetPureNamesTable();
-	for( INT NameIndex=0; NameIndex<NameTable.Num(); NameIndex++ )
+	// Preserve name indices, including unassigned slots used by the reader.
+	for (DWORD Index = 0; Index < Header.NameTableEntries; ++Index)
 	{
-		SerializeStringAsANSICharArray( NameTable(NameIndex) ? *NameTable(NameIndex)->GetNameString() : TEXT("Invalid"), *FileWriter );
+		const FName Name(static_cast<INT>(Index), 0);
+		SerializeStringAsANSICharArray(Name.IsValid() ? Name.GetNameString() : FString(TEXT("Invalid")), *FileWriter);
 	}
 
 	// Class hierarchy.

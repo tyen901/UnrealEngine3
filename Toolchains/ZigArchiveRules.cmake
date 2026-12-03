@@ -1,0 +1,5 @@
+foreach(language IN ITEMS C CXX)
+    set(CMAKE_${language}_ARCHIVE_CREATE "\"${RETAIL_ZIG_EXECUTABLE}\" ar qc <TARGET> <LINK_FLAGS> <OBJECTS>")
+    set(CMAKE_${language}_ARCHIVE_APPEND "\"${RETAIL_ZIG_EXECUTABLE}\" ar q <TARGET> <LINK_FLAGS> <OBJECTS>")
+    set(CMAKE_${language}_ARCHIVE_FINISH "\"${RETAIL_ZIG_EXECUTABLE}\" ranlib <TARGET>")
+endforeach()

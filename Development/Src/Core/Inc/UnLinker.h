@@ -898,7 +898,7 @@ public:
 	/** The archive that actually reads the raw data from disk.																*/
 	FArchive*				Loader;
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** OldClassName to NewClassName for ImportMap */
 	static TMap<FName, FName> ObjectNameRedirects;
 	/** OldClassName to NewClassName for ExportMap */
@@ -1044,7 +1044,7 @@ private:
 
 public:
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Add redirects to ULinkerLoad static map
 	 */
@@ -1063,7 +1063,9 @@ public:
 	/**
 	 * Allows object instances to be converted to other classes upon loading a package
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL FixupExportMap();
+#endif
 
 
 	/**
@@ -1604,13 +1606,7 @@ class ULinkerSave : public ULinker, public FArchive
 	// FArchive interface.
 	virtual INT MapName( const FName* Name ) const;
 	virtual INT MapObject( const UObject* Object ) const;
-	FArchive& operator<<( FName& InName )
-	{
-		INT Save = NameIndices(InName.GetIndex());
-		INT Number = InName.GetNumber();
-		FArchive& Ar = *this;
-		return Ar << Save << Number;
-	}
+	virtual FArchive& operator<<( FName& Name );
 	FArchive& operator<<( UObject*& Obj );
 
 	/**

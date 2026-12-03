@@ -435,14 +435,14 @@ void* TD3D11Texture2D<ResourceTypeEnum>::Lock(UINT MipIndex,UINT ArrayIndex,UBOO
 	SCOPE_CYCLE_COUNTER(STAT_D3D11LockTextureTime);
 
 	// Calculate the subresource index corresponding to the specified mip-map.
-	const UINT Subresource = D3D11CalcSubresource(MipIndex,ArrayIndex,NumMips);
+	const UINT Subresource = D3D11CalcSubresource(MipIndex,ArrayIndex,this->NumMips);
 
 	// Calculate the dimensions of the mip-map.
-	const UINT BlockSizeX = GPixelFormats[Format].BlockSizeX;
-	const UINT BlockSizeY = GPixelFormats[Format].BlockSizeY;
-	const UINT BlockBytes = GPixelFormats[Format].BlockBytes;
-	const UINT MipSizeX = Max(SizeX >> MipIndex,BlockSizeX);
-	const UINT MipSizeY = Max(SizeY >> MipIndex,BlockSizeY);
+	const UINT BlockSizeX = GPixelFormats[this->Format].BlockSizeX;
+	const UINT BlockSizeY = GPixelFormats[this->Format].BlockSizeY;
+	const UINT BlockBytes = GPixelFormats[this->Format].BlockBytes;
+	const UINT MipSizeX = Max(this->SizeX >> MipIndex,BlockSizeX);
+	const UINT MipSizeY = Max(this->SizeY >> MipIndex,BlockSizeY);
 	const UINT NumBlocksX = (MipSizeX + BlockSizeX - 1) / BlockSizeX;
 	const UINT NumBlocksY = (MipSizeY + BlockSizeY - 1) / BlockSizeY;
 	const UINT MipBytes = NumBlocksX * NumBlocksY * BlockBytes;
@@ -471,9 +471,9 @@ void* TD3D11Texture2D<ResourceTypeEnum>::Lock(UINT MipIndex,UINT ArrayIndex,UBOO
 		StagingTextureDesc.CPUAccessFlags = bIsDataBeingWrittenTo ? D3D11_CPU_ACCESS_WRITE : D3D11_CPU_ACCESS_READ;
 		TRefCountPtr<ID3D11Texture2D> StagingTexture;
 		VERIFYD3D11CREATETEXTURERESULT(
-			D3DRHI->GetDevice()->CreateTexture2D(&StagingTextureDesc,NULL,StagingTexture.GetInitReference()),
-			SizeX,
-			SizeY,
+			this->D3DRHI->GetDevice()->CreateTexture2D(&StagingTextureDesc,NULL,StagingTexture.GetInitReference()),
+			this->SizeX,
+			this->SizeY,
 			StagingTextureDesc.Format,
 			1,
 			0
@@ -481,17 +481,17 @@ void* TD3D11Texture2D<ResourceTypeEnum>::Lock(UINT MipIndex,UINT ArrayIndex,UBOO
 		LockedData.StagingResource = StagingTexture;
 
 		// Copy the mip-map data from the real resource into the staging resource
-		D3DRHI->GetDeviceContext()->CopySubresourceRegion(StagingTexture,0,0,0,0,Resource,Subresource,NULL);
+		this->D3DRHI->GetDeviceContext()->CopySubresourceRegion(StagingTexture,0,0,0,0,Resource,Subresource,NULL);
 
 		// Map the staging resource, and return the mapped address.
 		D3D11_MAPPED_SUBRESOURCE MappedTexture;
-		VERIFYD3D11RESULT(D3DRHI->GetDeviceContext()->Map(StagingTexture,0,bIsDataBeingWrittenTo ? D3D11_MAP_WRITE : D3D11_MAP_READ,0,&MappedTexture));
+		VERIFYD3D11RESULT(this->D3DRHI->GetDeviceContext()->Map(StagingTexture,0,bIsDataBeingWrittenTo ? D3D11_MAP_WRITE : D3D11_MAP_READ,0,&MappedTexture));
 		LockedData.Data = (BYTE*)MappedTexture.pData;
 		LockedData.Pitch = DestStride = MappedTexture.RowPitch;
 	}
 
 	// Add the lock to the outstanding lock list.
-	D3DRHI->OutstandingLocks.Set(FD3D11LockedKey(Resource,Subresource),LockedData);
+	this->D3DRHI->OutstandingLocks.Set(FD3D11LockedKey(Resource,Subresource),LockedData);
 
 	return (void*)LockedData.Data;
 }
@@ -502,11 +502,11 @@ void TD3D11Texture2D<ResourceTypeEnum>::Unlock(UINT MipIndex,UINT ArrayIndex, UB
 	SCOPE_CYCLE_COUNTER(STAT_D3D11UnlockTextureTime);
 
 	// Calculate the subresource index corresponding to the specified mip-map.
-	const UINT Subresource = D3D11CalcSubresource(MipIndex,ArrayIndex,NumMips);
+	const UINT Subresource = D3D11CalcSubresource(MipIndex,ArrayIndex,this->NumMips);
 
 	// Find the object that is tracking this lock
 	const FD3D11LockedKey LockedKey(Resource,Subresource);
-	const FD3D11LockedData* LockedData = D3DRHI->OutstandingLocks.Find(LockedKey);
+	const FD3D11LockedData* LockedData = this->D3DRHI->OutstandingLocks.Find(LockedKey);
 	check(LockedData);
 
 	BOOL ShouldUpdate = !LockedData->StagingResource || Flags & TexCreate_Dynamic;
@@ -516,10 +516,10 @@ void TD3D11Texture2D<ResourceTypeEnum>::Unlock(UINT MipIndex,UINT ArrayIndex, UB
         if (!bDiscardUpdate)
         {
 		    // PF_A8R8G8B8 memory layout is differently in D3D11 from D3D9, swizzle at the latest moment so that we hide that from the engine
-		    if(Format == PF_A8R8G8B8)
+		    if(this->Format == PF_A8R8G8B8)
 		    {
-			    const UINT MipSizeX = Max(SizeX >> MipIndex, (UINT)1);
-			    const UINT MipSizeY = Max(SizeY >> MipIndex, (UINT)1);
+			    const UINT MipSizeX = Max(this->SizeX >> MipIndex, (UINT)1);
+			    const UINT MipSizeY = Max(this->SizeY >> MipIndex, (UINT)1);
 
 			    for(UINT y = 0; y < MipSizeY; ++y)
 			    {
@@ -539,7 +539,7 @@ void TD3D11Texture2D<ResourceTypeEnum>::Unlock(UINT MipIndex,UINT ArrayIndex, UB
 		    }
 
 		    // If we're writing, we need to update the subresource
-		    D3DRHI->GetDeviceContext()->UpdateSubresource(Resource,Subresource,NULL,LockedData->Data,LockedData->Pitch,0);
+		    this->D3DRHI->GetDeviceContext()->UpdateSubresource(Resource,Subresource,NULL,LockedData->Data,LockedData->Pitch,0);
         }
 		if ( !LockedData->StagingResource )
 		{
@@ -548,7 +548,7 @@ void TD3D11Texture2D<ResourceTypeEnum>::Unlock(UINT MipIndex,UINT ArrayIndex, UB
 	}
 
 	// Remove the lock from the outstanding lock list.
-	D3DRHI->OutstandingLocks.Remove(LockedKey);
+	this->D3DRHI->OutstandingLocks.Remove(LockedKey);
 }
 
 void* FD3D11DynamicRHI::LockTexture2D(FTexture2DRHIParamRef TextureRHI,UINT MipIndex,UBOOL bIsDataBeingWrittenTo,UINT& DestStride,UBOOL bLockWithinMiptail)
@@ -603,8 +603,8 @@ UBOOL FD3D11DynamicRHI::UpdateTexture2D(FTexture2DRHIParamRef TextureRHI,UINT Mi
 
 	for (UINT i = 0; i < n; i++)
 	{
-		D3D11_BOX dest = { rects[i].DestX, rects[i].DestY, 0,
-			rects[i].DestX + rects[i].Width, rects[i].DestY + rects[i].Height, 1 };
+		D3D11_BOX dest = { static_cast<UINT>(rects[i].DestX), static_cast<UINT>(rects[i].DestY), 0,
+			static_cast<UINT>(rects[i].DestX + rects[i].Width), static_cast<UINT>(rects[i].DestY + rects[i].Height), 1 };
 
 		if (Texture->Format == PF_A8R8G8B8)
 		{

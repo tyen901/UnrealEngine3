@@ -920,7 +920,7 @@ public:
 		check(PropertyRequiredToolWindow);
 
 		TArray <UObject*> NewObjects;
-		for ( TArray<T*>::TConstIterator ObjIter( InObjects ); ObjIter; ++ObjIter )
+		for ( typename TArray<T*>::TConstIterator ObjIter( InObjects ); ObjIter; ++ObjIter )
 		{
 			NewObjects.AddItem(*ObjIter);
 		}

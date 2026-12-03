@@ -5,8 +5,7 @@
 #ifndef __UNCONSOLESUPPORTCONTAINER_H__
 #define __UNCONSOLESUPPORTCONTAINER_H__
 
-// don't include this on consoles or in gcc
-#if !CONSOLE && (defined(_MSC_VER) || PLATFORM_UNIX)
+#if !CONSOLE && (_WINDOWS || PLATFORM_UNIX)
 
 #include "UnConsoleTools.h"
 

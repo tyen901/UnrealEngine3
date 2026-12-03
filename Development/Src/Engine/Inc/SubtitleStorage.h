@@ -34,16 +34,31 @@ private:
 	{
 		FString						MovieName;
 		UBOOL						RandomSelect;
+#if !UE3_RETAIL_TD
 		UINT						RandomSelectCycleFrequency;
+#endif
 		TArray<FSubtitleKeyFrame>	KeyFrames;
 	};
+
+#if UE3_RETAIL_TD && _WINDOWS
+	static_assert(sizeof(FSubtitleKeyFrame) == 0x14);
+	static_assert(sizeof(FSubtitleMovie) == 0x1c);
+#endif
 
 	TArray<FSubtitleMovie>	Movies;
 	INT                     ActiveMovie;
 	INT						ActiveTip;
+#if !UE3_RETAIL_TD
 	UINT					NextRandomSelectCycleTime;
+#endif
+#if !UE3_RETAIL_TD
 	UINT					LastSubtitleTime;
+#endif
 };
+
+#if UE3_RETAIL_TD && _WINDOWS
+static_assert(sizeof(FSubtitleStorage) == 0x14);
+#endif
 
 #endif
 

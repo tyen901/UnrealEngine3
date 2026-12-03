@@ -3,6 +3,53 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#pragma once
+
+#if defined(UE3_RETAIL_RECONSTRUCTION)
+
+#include "PackageScalarProperty.h"
+#include <Core/Object/UnObj.h>
+#include "UnURL.h"
+
+namespace UE3::Engine
+{
+struct UModel;
+
+struct FLevelActorReferences
+{
+    Core::PackageObjectReference Owner{};
+    std::vector<Core::PackageObjectReference> Objects;
+};
+
+class ULevelBase : public Core::UObject
+{
+public:
+    virtual void Serialize(Core::FMemoryReader& Ar);
+
+    FLevelActorReferences Actors;
+    FURL URL;
+
+protected:
+    ULevelBase(Core::FName Name, Core::UObject* Outer, const Core::UClass* Class,
+        std::uint64_t Flags, const FURL& InURL);
+};
+
+class ULevel : public ULevelBase
+{
+public:
+    ULevel(Core::FName Name, Core::UObject* Outer, const Core::UClass* Class,
+        std::uint64_t Flags, const FURL& InURL);
+    void Serialize(Core::FMemoryReader& Ar) override;
+
+    Core::PackageObjectReference ModelRef{};
+    UModel* Model = nullptr;
+    std::vector<Core::PackageObjectReference> ModelComponents;
+    std::vector<Core::PackageObjectReference> GameSequences;
+};
+}
+
+#else
+
 /*-----------------------------------------------------------------------------
 	Network notification sink.
 -----------------------------------------------------------------------------*/
@@ -610,8 +657,10 @@ class ULevel : public ULevelBase
 	/** Static information used by texture streaming code, generated during PreSave									*/
 	TMap<UTexture2D*,TArray<FStreamableTextureInstance> >	TextureToInstancesMap;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Information about textures on dynamic primitives. Used by texture streaming code, generated during PreSave.		*/
 	TMap<UPrimitiveComponent*,TArray<FDynamicTextureInstance> >	DynamicTextureInstances;
+#endif
 
 	/** Set of textures used by PrimitiveComponents that have bForceMipStreaming checked. */
 	TMap<UTexture2D*,UBOOL>									ForceStreamTextures;
@@ -621,12 +670,14 @@ class ULevel : public ULevelBase
 	/** Index into Actors array pointing to first dynamic actor. Used as an optimization for FActorIterator			*/
 	INT											iFirstDynamicActor;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Total number of KB used for lightmap textures in the level. */
 	FLOAT										LightmapTotalSize;
 	/** Total number of KB used for shadowmap textures in the level. */
 	FLOAT										ShadowmapTotalSize;
+#endif
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX || defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Physics scene index. */
 	INT											SceneIndex;
 
@@ -636,10 +687,17 @@ class ULevel : public ULevelBase
    	/** Novodex representation of the level BSP geometry (triangle mesh). */
 	class NxActor*								LevelBSPActor;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Novodex representation of the level BSP geometry (convex hulls). */
 	class NxActor*								LevelConvexBSPActor;
 #endif
+#endif
 	
+#if UE3_GENERIC_EDITOR
+	struct UE3CollisionGeometry* EditorBspGeometry;
+	struct UE3RigidBody* EditorBspActor;
+#endif
+
 	/** Cached BSP triangle-mesh data for use with the physics engine. */
 	TArray<BYTE>								CachedPhysBSPData;
 
@@ -679,6 +737,7 @@ class ULevel : public ULevelBase
 	 */
 	TArray<FKCachedPerTriData>					CachedPhysPerTriSMDataStore;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Simplified collision data for the mesh (convex hulls). */
 	FKAggregateGeom								ConvexBSPAggGeom;
 
@@ -690,6 +749,7 @@ class ULevel : public ULevelBase
 	 *	Compared against CurrentCachedPhysConvexBSPVersion.
 	 */
 	INT											CachedPhysConvexBSPVersion;
+#endif
 
 	/**
 	 * Start and end of the navigation list for this level, used for quickly fixing up
@@ -697,6 +757,7 @@ class ULevel : public ULevelBase
 	 */
 	class ANavigationPoint						*NavListStart, *NavListEnd;
 	class ACoverLink							*CoverListStart, *CoverListEnd;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	class APylon								*PylonListStart, *PylonListEnd;
 
 	/** Stores guids and refid into CoverLinkRefs array for all unresolved crosslevel cover links */
@@ -710,12 +771,15 @@ class ULevel : public ULevelBase
 	TArray<AActor*> TickableActors;
 	/** array of Actors that need to be removed from the TickableActors array at the end of the frame */
 	TArray<AActor*> PendingUntickableActors;
+#endif
+
 	/**
 	 * List of actors that have cross level actor references that need to be fixed up when
 	 * streaming a level in/out.
 	 */
 	TArray<class AActor*>						CrossLevelActors;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** 
 	* The precomputed light information for this level.  
 	* The extra level of indirection is to allow forward declaring FPrecomputedLightVolume.
@@ -733,12 +797,15 @@ class ULevel : public ULevelBase
 
 	/** transform to level contents applied by the level streaming system (@see UWorld::AddToWorld()) */
 	FMatrix AppliedLevelTransform;
+#endif
 
 	/** Whether components are currently attached or not. */
 	UBOOL										bAreComponentsCurrentlyAttached;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Whether the geometry needs to be rebuilt for correct lighting */
 	UBOOL										bGeometryDirtyForLighting;
+#endif
 
 	/** The below variables are used temporarily while making a level visible.				*/
 
@@ -786,8 +853,10 @@ class ULevel : public ULevelBase
 
 	// UObject interface.
 	void Serialize( FArchive& Ar );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void BeginDestroy();
 	virtual UBOOL IsReadyForFinishDestroy();
+#endif
 	virtual void FinishDestroy();
 
 	/** Called before an Undo action occurs */
@@ -1028,7 +1097,9 @@ private:
 	 *						MUST be zero or greater. Otherwise, the function will crash. 
 	 *						Default StartIndex is zero.
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void RebuildTickableActors( INT StartIndex = 0 );
+#endif
 
 
 	/** Whether we have a pending call to BuildStreamingData(). */
@@ -1037,3 +1108,5 @@ private:
 	/** Timestamp (in appSeconds) when the next call to BuildStreamingData() should be made, if bDirtyStreamingData is TRUE. */
 	static DOUBLE BuildStreamingDataTimer;
 };
+
+#endif

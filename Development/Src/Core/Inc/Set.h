@@ -737,6 +737,9 @@ private:
 		// If the hash hasn't been created yet, or is smaller than the desired hash size, rehash.
 		if(NumHashedElements > 0 &&
 			(!HashSize ||
+#if UE3_RETAIL_NATIVE_LOOKUP
+			!Hash.GetAllocation() ||
+#endif
 			HashSize < DesiredHashSize ||
 			(HashSize > DesiredHashSize && bAllowShrinking)))
 		{

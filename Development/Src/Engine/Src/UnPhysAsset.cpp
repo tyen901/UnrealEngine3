@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4Constraints.h"
+#endif
 
 IMPLEMENT_CLASS(UPhysicsAsset);
 IMPLEMENT_CLASS(URB_BodySetup);
@@ -677,6 +680,48 @@ UBOOL URB_BodySetup::AddCollisionFromCachedData(const FVector& Scale3D, FKCached
 ///////////////////////////////////////
 
 // Transform is in Unreal scale.
+#if UE3_GENERIC_EDITOR
+namespace
+{
+	UE3PhysicsPoint PhysicsPoint(const FVector& V)
+	{
+		const UE3PhysicsPoint Result = {V.X, V.Y, V.Z};
+		return Result;
+	}
+
+	FVector UnrealVector(const UE3PhysicsPoint& V)
+	{
+		return FVector(V.X, V.Y, V.Z);
+	}
+
+	UE3RigidPose PhysicsPose(const FMatrix& Rotation, const FVector& Position)
+	{
+		FQuat Orientation(Rotation);
+		Orientation.Normalize();
+		const UE3RigidPose Result = {PhysicsPoint(Position), Orientation.X, Orientation.Y, Orientation.Z, Orientation.W};
+		return Result;
+	}
+
+	UE3RigidShape MakePrimitive(UE3ShapeKind Kind, const FMatrix& LocalTM,
+		const FVector& Scale, const FVector& Dimensions)
+	{
+		const UE3RigidShape Result = {Kind, PhysicsPose(LocalTM, LocalTM.GetOrigin() * Scale),
+			PhysicsPoint(Dimensions), {NULL, 0}};
+		return Result;
+	}
+
+	UE3RigidState ReadBody(UE3RigidBody* Body, const FVector& At)
+	{
+		UE3RigidState State;
+		if(!UE3RigidBodyRead(Body, PhysicsPoint(At * U2PScale), State))
+		{
+			appErrorf(TEXT("Could not fetch editor rigid-body state."));
+		}
+		return State;
+	}
+}
+#endif
+
 void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, const FVector& Scale3D, UBOOL bFixed, UPrimitiveComponent* PrimComp, FRBPhysScene* InRBScene)
 {
 	check(PrimComp);
@@ -685,7 +730,120 @@ void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, 
 	OwnerComponent = PrimComp;
 	AActor* Owner = OwnerComponent->GetOwner();
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody || !InRBScene)
+	{
+		return;
+	}
+	if(Scale3D.IsNearlyZero() || transform.ContainsNaN())
+	{
+		debugf(NAME_Warning, TEXT("Invalid rigid-body transform for %s."), *PrimComp->GetFullName());
+		return;
+	}
+
+	UPhysicalMaterial* PhysMat = GetPhysicalMaterial();
+	if(PhysMat->bEnableAnisotropicFriction || PhysMat->bForceConeFriction ||
+		PrimComp->bFluidDrain || PrimComp->bFluidTwoWay || PrimComp->bSkipRBGeomCreation)
+	{
+		appErrorf(TEXT("Unsupported editor rigid-body authoring options on %s."), *PrimComp->GetFullName());
+		return;
+	}
+	const FVector PhysicsScale = Scale3D * U2PScale;
+	TArray<UE3RigidShape> Shapes;
+	const FKAggregateGeom& Geom = setup->AggGeom;
+	if(PhysicsScale.IsUniform())
+	{
+		for(INT I = 0; I < Geom.SphereElems.Num(); ++I)
+		{
+			const FKSphereElem& Elem = Geom.SphereElems(I);
+			if(!Elem.bNoRBCollision)
+			{
+				Shapes.AddItem(MakePrimitive(UE3_SHAPE_SPHERE, Elem.TM, PhysicsScale,
+					FVector(Elem.Radius * PhysicsScale.X + PhysSkinWidth, 0, 0)));
+			}
+		}
+		for(INT I = 0; I < Geom.BoxElems.Num(); ++I)
+		{
+			const FKBoxElem& Elem = Geom.BoxElems(I);
+			if(!Elem.bNoRBCollision)
+			{
+				const FVector HalfExtents = FVector(Elem.X, Elem.Y, Elem.Z) * (0.5f * PhysicsScale.X) + FVector(PhysSkinWidth);
+				Shapes.AddItem(MakePrimitive(UE3_SHAPE_BOX, Elem.TM, PhysicsScale, HalfExtents));
+			}
+		}
+		for(INT I = 0; I < Geom.SphylElems.Num(); ++I)
+		{
+			const FKSphylElem& Elem = Geom.SphylElems(I);
+			if(!Elem.bNoRBCollision)
+			{
+				// PxCapsuleGeometry extends along local X; UE3 stores sphyls along Z.
+				FMatrix TM = Elem.TM;
+				TM.SetAxis(0, Elem.TM.GetAxis(2));
+				TM.SetAxis(2, -Elem.TM.GetAxis(0));
+				Shapes.AddItem(MakePrimitive(UE3_SHAPE_CAPSULE, TM, PhysicsScale,
+					FVector(Elem.Radius * PhysicsScale.X + PhysSkinWidth, 0.5f * Elem.Length * PhysicsScale.X, 0)));
+			}
+		}
+	}
+	TArray<TArray<UE3PhysicsPoint> > ConvexPoints;
+	ConvexPoints.AddZeroed(Geom.ConvexElems.Num());
+	for(INT I = 0; I < Geom.ConvexElems.Num(); ++I)
+	{
+		const FKConvexElem& Elem = Geom.ConvexElems(I);
+		TArray<UE3PhysicsPoint>& Points = ConvexPoints(I);
+		Points.Empty(Elem.VertexData.Num());
+		for(INT PointIndex = 0; PointIndex < Elem.VertexData.Num(); ++PointIndex)
+		{
+			Points.AddItem(PhysicsPoint(Elem.VertexData(PointIndex) * PhysicsScale));
+		}
+		UE3RigidShape Shape = MakePrimitive(UE3_SHAPE_CONVEX, FMatrix::Identity, PhysicsScale, FVector(0.f));
+		Shape.Hull.Data = Points.GetTypedData();
+		Shape.Hull.Count = Points.Num();
+		Shapes.AddItem(Shape);
+	}
+
+	const UBOOL bStatic = Owner && (Owner->IsStatic() || !Owner->bMovable);
+	FVector StartingVelocity(0.f);
+	if(!bStatic && Owner)
+	{
+		StartingVelocity = Velocity = PreviousVelocity = Owner->Velocity;
+	}
+	const UBOOL bNotify = PrimComp->bNotifyRigidBodyCollision;
+	UE3RigidDesc Desc = {};
+	Desc.Pose = PhysicsPose(transform, transform.GetOrigin() * U2PScale);
+	Desc.Velocity = PhysicsPoint(StartingVelocity * U2PScale);
+	Desc.CenterOfMassOffset = PhysicsPoint(setup->COMNudge * U2PScale);
+	Desc.User = this;
+	Desc.MaterialUser = PhysMat;
+	Desc.Material.Friction = PhysMat->Friction;
+	Desc.Material.Restitution = PhysMat->Restitution;
+	Desc.Density = PhysMat->Density;
+	Desc.MassScale = Clamp<FLOAT>(setup->MassScale * InstanceMassScale, 0.01f, 100.f);
+	Desc.LinearDamping = PhysMat->LinearDamping;
+	Desc.AngularDamping = PhysMat->AngularDamping;
+	Desc.SleepEnergy = setup->SleepFamily == SF_Sensitive ? 0.01f : 0.5f;
+	Desc.ContactThreshold = ContactReportForceThreshold;
+	Desc.Channel = OwnerComponent->RBChannel;
+	Desc.CollidesWith = OwnerComponent->RBCollideWithChannels.Bitfield;
+	Desc.Dominance = bStatic ? 0 : Clamp<BYTE>(PrimComp->RBDominanceGroup, 0, 31);
+	Desc.Flags = (bStatic ? UE3_BODY_STATIC : 0) |
+		(!bStatic && (setup->bFixed || bFixed) ? UE3_BODY_KINEMATIC : 0) |
+		(!setup->bNoCollision && PrimComp->BlockRigidBody ? UE3_BODY_COLLISION : 0) |
+		(bEnableCollisionResponse && !bPushBody ? UE3_BODY_RESPONSE : 0) |
+		(bNotify ? UE3_BODY_NOTIFY : 0) |
+		(bNotify && !bStatic && ContactReportForceThreshold >= 0 ? UE3_BODY_THRESHOLD : 0);
+#ifdef ENABLE_CCD
+	if(!bStatic && setup->bEnableContinuousCollisionDetection)
+	{
+		Desc.Flags |= UE3_BODY_CCD;
+	}
+#endif
+	EditorRigidBody = UE3RigidBodyCreate(GetEditorPhysicsScene(InRBScene), Desc, Shapes.GetTypedData(), Shapes.Num());
+	if(!EditorRigidBody)
+	{
+		debugf(NAME_Error, TEXT("Could not create rigid body for %s."), *PrimComp->GetFullName());
+	}
+#elif WITH_NOVODEX
 	// If there is already a body instanced, or there is no scene to create it into, do nothing.
 	if (BodyData || !InRBScene)	// hardware scene support
 	{
@@ -1015,6 +1173,27 @@ void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, 
  */
 UBOOL URB_BodyInstance::TermBody(FRBPhysScene* Scene)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		const INT Result = UE3RigidBodyDetach(EditorRigidBody, Scene ? GetEditorPhysicsScene(Scene) : NULL);
+		if(Result < 0)
+		{
+			appErrorf(TEXT("Could not fetch physics results while terminating %s."), *GetFullName());
+		}
+		if(Result <= 0)
+		{
+			return FALSE;
+		}
+		check(!EditorBoneSpring);
+		EditorRigidBody = NULL;
+		return TRUE;
+	}
+	if(!BodyData)
+	{
+		return TRUE;
+	}
+#endif
 #if WITH_NOVODEX
 	// If this body is in the scene we want, (or NULL was specified) kill it.
 	if(Scene == NULL || SceneIndex == Scene->NovodexSceneIndex)
@@ -1123,6 +1302,16 @@ void URB_BodyInstance::FinishDestroy()
 
 void URB_BodyInstance::SetFixed(UBOOL bNewFixed)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		if((!bNewFixed || !bForceUnfixed) && !UE3RigidBodySetFixed(EditorRigidBody, bNewFixed))
+		{
+			appErrorf(TEXT("Could not update rigid-body state on %s."), *GetFullName());
+		}
+		return;
+	}
+#endif
 #if WITH_NOVODEX
 
 #if !FINAL_RELEASE
@@ -1189,6 +1378,12 @@ void URB_BodyInstance::SetFixed(UBOOL bNewFixed)
 
 UBOOL URB_BodyInstance::IsFixed()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return (ReadBody(EditorRigidBody, FVector(0.f)).Flags & (UE3_BODY_STATIC | UE3_BODY_KINEMATIC)) != 0;
+	}
+#endif
 #if WITH_NOVODEX
 	
 	NxActor* Actor = (NxActor*)BodyData;
@@ -1209,6 +1404,16 @@ UBOOL URB_BodyInstance::IsFixed()
 /** Used to disable rigid body collisions for this body. Overrides the bNoCollision flag in the BodySetup for this body. */
 void URB_BodyInstance::SetBlockRigidBody(UBOOL bNewBlockRigidBody)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		if(!UE3RigidBodySetCollision(EditorRigidBody, bNewBlockRigidBody))
+		{
+			appErrorf(TEXT("Could not update rigid-body state on %s."), *GetFullName());
+		}
+		return;
+	}
+#endif
 #if WITH_NOVODEX
 
 #if !FINAL_RELEASE
@@ -1236,6 +1441,12 @@ void URB_BodyInstance::SetBlockRigidBody(UBOOL bNewBlockRigidBody)
 
 UBOOL URB_BodyInstance::IsValidBodyInstance()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return TRUE;
+	}
+#endif
 	UBOOL Retval = false;
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
@@ -1251,6 +1462,13 @@ UBOOL URB_BodyInstance::IsValidBodyInstance()
 
 FMatrix URB_BodyInstance::GetUnrealWorldTM()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		const UE3RigidPose Pose = ReadBody(EditorRigidBody, FVector(0.f)).Pose;
+		return FQuatRotationTranslationMatrix(FQuat(Pose.QX, Pose.QY, Pose.QZ, Pose.QW), UnrealVector(Pose.Position) * P2UScale);
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	check(Actor);
@@ -1268,6 +1486,12 @@ FMatrix URB_BodyInstance::GetUnrealWorldTM()
 
 FVector URB_BodyInstance::GetUnrealWorldVelocity()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return UnrealVector(ReadBody(EditorRigidBody, FVector(0.f)).LinearVelocity) * P2UScale;
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	check(Actor);
@@ -1287,6 +1511,12 @@ FVector URB_BodyInstance::GetUnrealWorldVelocity()
 
 FVector URB_BodyInstance::GetUnrealWorldAngularVelocity()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return UnrealVector(ReadBody(EditorRigidBody, FVector(0.f)).AngularVelocity);
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	check(Actor);
@@ -1306,6 +1536,12 @@ FVector URB_BodyInstance::GetUnrealWorldAngularVelocity()
 
 FVector URB_BodyInstance::GetUnrealWorldVelocityAtPoint(FVector Point)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return UnrealVector(ReadBody(EditorRigidBody, Point).PointVelocity) * P2UScale;
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	check(Actor);
@@ -1327,6 +1563,12 @@ FVector URB_BodyInstance::GetUnrealWorldVelocityAtPoint(FVector Point)
 
 FVector URB_BodyInstance::GetCOMPosition()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return UnrealVector(ReadBody(EditorRigidBody, FVector(0.f)).CenterOfMass) * P2UScale;
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	if(Actor)
@@ -1345,6 +1587,12 @@ FVector URB_BodyInstance::GetCOMPosition()
 
 FLOAT URB_BodyInstance::GetBodyMass()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		return ReadBody(EditorRigidBody, FVector(0.f)).Mass;
+	}
+#endif
 	FLOAT Retval = 0.f;
 
 #if WITH_NOVODEX
@@ -1411,10 +1659,74 @@ class NxActor* URB_BodyInstance::GetNxActor()
 #endif // WITH_NOVODEX
 
 
+#if UE3_GENERIC_EDITOR
+static void __cdecl EditorBoneSpringInvalidated(void* User)
+{
+	static_cast<URB_BodyInstance*>(User)->EditorBoneSpring = NULL;
+}
+#endif
+
 /** Used to turn the angular/linear bone spring on and off. */
 void URB_BodyInstance::EnableBoneSpring(UBOOL bInEnableLinear, UBOOL bInEnableAngular, const FMatrix& InBoneTarget)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(!bInEnableLinear && !bInEnableAngular)
+	{
+		if(EditorBoneSpring && !UE3JointDestroy(EditorBoneSpring))
+		{
+			appErrorf(TEXT("Could not release the bone spring for %s."), *GetFullName());
+			return;
+		}
+		EditorBoneSpring = NULL;
+	}
+	else if(EditorRigidBody && UE3RigidBodyIsDynamic(EditorRigidBody))
+	{
+		if(!EditorBoneSpring)
+		{
+			UE3RigidBody* BaseBody = NULL;
+			UE3RigidPose ProxyStart;
+			if(bUseKinActorForBoneSpring)
+			{
+				FMatrix Target = InBoneTarget;
+				Target.RemoveScaling();
+				check(!Target.ContainsNaN());
+				if(Target.Determinant() < KINDA_SMALL_NUMBER)
+				{
+					bEnableBoneSpringLinear = bEnableBoneSpringAngular = FALSE;
+					return;
+				}
+				ProxyStart = PhysicsPose(Target, Target.GetOrigin() * U2PScale);
+			}
+			else if(bMakeSpringToBaseCollisionComponent)
+			{
+				AActor* Owner = OwnerComponent ? OwnerComponent->GetOwner() : NULL;
+				UPrimitiveComponent* Component = (Owner && Owner->Base) ? Owner->Base->CollisionComponent : NULL;
+				if(USkeletalMeshComponent* Skeletal = Cast<USkeletalMeshComponent>(Component))
+				{
+					BaseBody = Skeletal->GetEditorRigidBody(NAME_None);
+				}
+				else if(Component && Component->BodyInstance)
+				{
+					BaseBody = Component->BodyInstance->EditorRigidBody;
+				}
+			}
+			EditorBoneSpring = UE3BoneSpringCreate(EditorRigidBody, BaseBody, bUseKinActorForBoneSpring ? &ProxyStart : NULL,
+				this, EditorBoneSpringInvalidated);
+			if(!EditorBoneSpring)
+			{
+				appErrorf(TEXT("Could not create the bone spring for %s."), *GetFullName());
+				return;
+			}
+			SetBoneSpringParams(BoneLinearSpring, BoneLinearDamping, BoneAngularSpring, BoneAngularDamping);
+			SetBoneSpringTarget(InBoneTarget, TRUE);
+		}
+		if(EditorBoneSpring && !UE3BoneSpringEnableDrives(EditorBoneSpring, bInEnableLinear != 0, bInEnableAngular != 0))
+		{
+			appErrorf(TEXT("Could not enable the bone spring drives for %s."), *GetFullName());
+			return;
+		}
+	}
+#elif WITH_NOVODEX
 	// If we don't want any spring, but we have one - get rid of it.
 	if(!bInEnableLinear && !bInEnableAngular && BoneSpring)
 	{
@@ -1525,7 +1837,14 @@ void URB_BodyInstance::EnableBoneSpring(UBOOL bInEnableLinear, UBOOL bInEnableAn
 /** Used to set the spring stiffness and  damping parameters for the bone spring. */
 void URB_BodyInstance::SetBoneSpringParams(FLOAT InLinearSpring, FLOAT InLinearDamping, FLOAT InAngularSpring, FLOAT InAngularDamping)
 {
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	const UE3BoneSpringDriveParams Params = {InLinearSpring, InLinearDamping, InAngularSpring, InAngularDamping};
+	if(EditorBoneSpring && !UE3BoneSpringSetParams(EditorBoneSpring, Params))
+	{
+		appErrorf(TEXT("Could not update the bone spring stiffness for %s."), *GetFullName());
+		return;
+	}
+#elif WITH_NOVODEX
 	if(BoneSpring)
 	{
 		NxJoint* Spring = (NxJoint*)BoneSpring;
@@ -1560,128 +1879,158 @@ void URB_BodyInstance::SetBoneSpringParams(FLOAT InLinearSpring, FLOAT InLinearD
 /** Used to set desired target location of this spring. Usually called by UpdateRBBoneKinematics. */
 void URB_BodyInstance::SetBoneSpringTarget(const FMatrix& InBoneTarget, UBOOL bTeleport)
 {
-#if WITH_NOVODEX
-	if(BoneSpring)
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	if(!EditorBoneSpring)
+#else
+	if(!BoneSpring)
+#endif
 	{
-		FMatrix UseTarget = InBoneTarget;
-		UseTarget.RemoveScaling();
-		check(!UseTarget.ContainsNaN());
+		return;
+	}
+	FMatrix UseTarget = InBoneTarget;
+	UseTarget.RemoveScaling();
+	check(!UseTarget.ContainsNaN());
 
-		NxJoint* Spring = (NxJoint*)BoneSpring;
-		NxD6Joint* D6Joint = Spring->isD6Joint();
-		NxActor* KinActor = (NxActor*)BoneSpringKinActor;
-		check(D6Joint);
+#if UE3_GENERIC_EDITOR
+	const bool UsesKinematicProxy = UE3JointHasProxy(EditorBoneSpring);
+	if(UsesKinematicProxy && UseTarget.Determinant() < KINDA_SMALL_NUMBER)
+	{
+		EnableBoneSpring(FALSE, FALSE, FMatrix::Identity);
+		return;
+	}
+	FVector Axis = UseTarget.GetAxis(0);
+	FVector Normal = UseTarget.GetAxis(1);
+	if(!UsesKinematicProxy && (Axis.IsNearlyZero() || Normal.IsNearlyZero()))
+	{
+		Axis = FVector(1.f, 0.f, 0.f);
+		Normal = FVector(0.f, 1.f, 0.f);
+	}
+	const FMatrix Frame = UsesKinematicProxy ? UseTarget : FMatrix(Axis, Normal, Axis ^ Normal, FVector(0.f));
+	const UE3RigidPose Target = PhysicsPose(Frame, UseTarget.GetOrigin() * U2PScale);
+	if(!UE3BoneSpringSetTarget(EditorBoneSpring, Target, bTeleport != 0, KINDA_SMALL_NUMBER))
+	{
+		appErrorf(TEXT("Could not update the bone spring target for %s."), *GetFullName());
+		return;
+	}
+#else
+	NxJoint* Spring = (NxJoint*)BoneSpring;
+	NxD6Joint* D6Joint = Spring->isD6Joint();
+	NxActor* KinActor = (NxActor*)BoneSpringKinActor;
+	check(D6Joint);
 
-		// If using a kinematic actor, just update its transform.
-		if(KinActor)
+	// If using a kinematic actor, just update its transform.
+	if(KinActor)
+	{
+		NxMat34 nPose = U2NTransform(UseTarget);
+		NxMat34 nCurrentPose = KinActor->getGlobalPose();
+
+		// If bone is scaled to zero - break the bone spring
+		if(	nPose.M.determinant() < (FLOAT)KINDA_SMALL_NUMBER )
 		{
-			NxMat34 nPose = U2NTransform(UseTarget);
-			NxMat34 nCurrentPose = KinActor->getGlobalPose();
-
-			// If bone is scaled to zero - break the bone spring
-			if(	nPose.M.determinant() < (FLOAT)KINDA_SMALL_NUMBER )
+			FMatrix Dummy = FMatrix::Identity;
+			EnableBoneSpring(FALSE, FALSE, Dummy);
+			return;
+		}
+		// Otherwise, if matrices are different, .
+		else if( !MatricesAreEqual(nPose, nCurrentPose, (FLOAT)KINDA_SMALL_NUMBER) )
+		{
+			if(bTeleport)
 			{
-				FMatrix Dummy = FMatrix::Identity;
-				EnableBoneSpring(FALSE, FALSE, Dummy);
-				return;
+				KinActor->setGlobalPose(nPose);
 			}
-			// Otherwise, if matrices are different, .
-			else if( !MatricesAreEqual(nPose, nCurrentPose, (FLOAT)KINDA_SMALL_NUMBER) )
+			else
 			{
-				if(bTeleport)
-				{
-					KinActor->setGlobalPose(nPose);
-				}
-				else
-				{
-					KinActor->moveGlobalPose(nPose);
-				}
+				KinActor->moveGlobalPose(nPose);
 			}
 		}
-		// If not, update joint attachment to world.
-		else
+	}
+	// If not, update joint attachment to world.
+	else
+	{
+		NxD6JointDesc Desc;
+		D6Joint->saveToDesc(Desc);
+
+		FVector LocalAxis = UseTarget.GetAxis(0);
+		FVector LocalNormal = UseTarget.GetAxis(1);
+		if (LocalAxis.IsNearlyZero() || LocalNormal.IsNearlyZero())
 		{
-			NxD6JointDesc Desc;
-			D6Joint->saveToDesc(Desc);
-
-			FVector LocalAxis = UseTarget.GetAxis(0);
-			FVector LocalNormal = UseTarget.GetAxis(1);
-			if (LocalAxis.IsNearlyZero() || LocalNormal.IsNearlyZero())
-			{
-				LocalAxis = FVector(1.f,0.f,0.f);
-				LocalNormal = FVector(0.f,1.f,0.f);
-			}
-
-			Desc.localAnchor[1] = U2NPosition(UseTarget.GetOrigin());
-			Desc.localAxis[1] = U2NVectorCopy(LocalAxis);
-			Desc.localNormal[1] = U2NVectorCopy(LocalNormal);
-
-			D6Joint->loadFromDesc(Desc);
+			LocalAxis = FVector(1.f,0.f,0.f);
+			LocalNormal = FVector(0.f,1.f,0.f);
 		}
 
-		// @todo Hook to a toggleable parameter.
-		// Draw bone springs, if desired.
-		static bool bShowBoneSprings = FALSE;
-		if (bShowBoneSprings)
+		Desc.localAnchor[1] = U2NPosition(UseTarget.GetOrigin());
+		Desc.localAxis[1] = U2NVectorCopy(LocalAxis);
+		Desc.localNormal[1] = U2NVectorCopy(LocalNormal);
+
+		D6Joint->loadFromDesc(Desc);
+	}
+
+	// @todo Hook to a toggleable parameter.
+	// Draw bone springs, if desired.
+	static bool bShowBoneSprings = FALSE;
+	if (bShowBoneSprings)
+	{
+		NxActor *nActor0, *nActor1;
+		Spring->getActors(&nActor0, &nActor1);
+		if (nActor0)
 		{
-			NxActor *nActor0, *nActor1;
-			Spring->getActors(&nActor0, &nActor1);
-			if (nActor0)
+			FLinearColor LineColor(1.f, 1.f, 1.f);
+			if( nActor0->readBodyFlag(NX_BF_KINEMATIC) )
 			{
-				FLinearColor LineColor(1.f, 1.f, 1.f);
-				if( nActor0->readBodyFlag(NX_BF_KINEMATIC) )
+				// color red
+				LineColor.G = 0.2f;
+				LineColor.B = 0.2f;
+			}
+
+			GWorld->LineBatcher->DrawLine(UseTarget.GetOrigin(), N2UPosition(nActor0->getGlobalPosition()), LineColor, SDPG_Foreground);
+		}
+	}
+
+#endif
+
+	if(bDisableOnOverextension || bTeleportOnOverextension)
+	{
+#if UE3_GENERIC_EDITOR
+		const FVector BodyPosition = UnrealVector(ReadBody(EditorRigidBody, FVector(0.f)).Pose.Position) * P2UScale;
+#else
+		NxActor *nActor0, *nActor1;
+		Spring->getActors(&nActor0, &nActor1);
+		check(nActor0);
+		const FVector BodyPosition = N2UPosition(nActor0->getGlobalPosition());
+#endif
+		const FVector SpringError = UseTarget.GetOrigin() - BodyPosition;
+		if(SpringError.Size() > OverextensionThreshold)
+		{
+			if(bDisableOnOverextension)
+			{
+				EnableBoneSpring(FALSE, FALSE, FMatrix::Identity);
+				if(bNotifyOwnerOnOverextension)
 				{
-					// color red
-					LineColor.G = 0.2f; 
-					LineColor.B = 0.2f;
+					OwnerComponent->GetOwner()->eventOnRigidBodySpringOverextension(this);
 				}
-
-				GWorld->LineBatcher->DrawLine(UseTarget.GetOrigin(), N2UPosition(nActor0->getGlobalPosition()), LineColor, SDPG_Foreground);
 			}
-		}
-
-		// If desired - see if spring length has exceeded OverextensionThreshold
-		if(bDisableOnOverextension || bTeleportOnOverextension)
-		{
-			NxActor *nActor0, *nActor1;
-			Spring->getActors(&nActor0, &nActor1);
-			check(nActor0);
-
-			// Calculate distance from body to target (ie length of spring)
-			FVector BodyPosition = N2UPosition( nActor0->getGlobalPosition() );
-			FVector SpringError = UseTarget.GetOrigin() - BodyPosition;
-			
-			if( SpringError.Size() > OverextensionThreshold )
+			else if(bTeleportOnOverextension)
 			{
-				// If desired - disable spring.
-				if(bDisableOnOverextension)
+				if(UPhysicsAssetInstance* Inst = GetPhysicsAssetInstance())
 				{
-					FMatrix Dummy = FMatrix::Identity;
-					EnableBoneSpring(FALSE, FALSE, Dummy);
-
-					// Notify Actor that this spring is now broken.
-					if( bNotifyOwnerOnOverextension )
+					for(INT Index = 0; Index < Inst->Bodies.Num(); ++Index)
 					{
-						OwnerComponent->GetOwner()->eventOnRigidBodySpringOverextension(this);
-					}
-				}
-				// Teleport entire asset.
-				else if(bTeleportOnOverextension)
-				{
-					UPhysicsAssetInstance* Inst = GetPhysicsAssetInstance();
-					if(Inst)
-					{
-						// Apply the spring delta to all the bodies (including this one).
-						for (INT i=0; i<Inst->Bodies.Num(); i++)
+						URB_BodyInstance* Body = Inst->Bodies(Index);
+						check(Body);
+#if UE3_GENERIC_EDITOR
+						if(Body->EditorRigidBody && !UE3RigidBodyTranslate(Body->EditorRigidBody, PhysicsPoint(SpringError * U2PScale)))
 						{
-							check(Inst->Bodies(i));
-							NxActor* UpdateActor = Inst->Bodies(i)->GetNxActor();
-							if (UpdateActor != NULL)
-							{
-								FVector UpdatePos = N2UPosition(UpdateActor->getGlobalPosition());
-								UpdateActor->setGlobalPosition( U2NPosition(UpdatePos + SpringError) );
-							}
+							appErrorf(TEXT("Could not translate the overextended physics asset for %s."), *GetFullName());
+							return;
 						}
+#else
+						if(NxActor* Actor = Body->GetNxActor())
+						{
+							const FVector Position = N2UPosition(Actor->getGlobalPosition());
+							Actor->setGlobalPosition(U2NPosition(Position + SpringError));
+						}
+#endif
 					}
 				}
 			}
@@ -1709,20 +2058,31 @@ void URB_BodyInstance::SetPhysMaterialOverride( UPhysicalMaterial* NewPhysMateri
 	// Save ref to PhysicalMaterial
 	PhysMaterialOverride = NewPhysMaterial;
 
-#if WITH_NOVODEX
-	// Go through the chain of physical materials and update the NxActor
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	UpdatePhysMaterialOverride();
-#endif // WITH_NOVODEX
+#endif
 }
 
-#if WITH_NOVODEX
-/**
- *	UpdatePhysMaterialOverride
- *		Update Nx with the physical material that should be applied to this body
- *		Author: superville
- */
+#if UE3_GENERIC_EDITOR || WITH_NOVODEX
 void URB_BodyInstance::UpdatePhysMaterialOverride()
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		UPhysicalMaterial* PhysMat = GetPhysicalMaterial();
+		if(PhysMat->bEnableAnisotropicFriction || PhysMat->bForceConeFriction)
+		{
+			appErrorf(TEXT("Unsupported friction mode for %s."), *GetFullName());
+			return;
+		}
+		const UE3BspMaterial Material = {PhysMat->Friction, PhysMat->Restitution};
+		if(!UE3RigidBodySetMaterial(EditorRigidBody, Material, PhysMat, PhysMat->LinearDamping, PhysMat->AngularDamping))
+		{
+			appErrorf(TEXT("Could not update the rigid-body material for %s."), *GetFullName());
+		}
+		return;
+	}
+#elif WITH_NOVODEX
 	NxActor* nActor = GetNxActor();
 
 	// If there is no physics object, nothing to do.
@@ -1740,8 +2100,9 @@ void URB_BodyInstance::UpdatePhysMaterialOverride()
 		// Finally assign to all shapes in the physics object.
 		SetNxActorMaterial( nActor, MatIndex, PhysMat );	
 	}
+#endif
 }
-#endif // WITH_NOVODEX
+#endif
 
 /**
 *	GetPhysicalMaterial
@@ -1813,6 +2174,17 @@ UPhysicsAssetInstance* URB_BodyInstance::GetPhysicsAssetInstance()
 /** Used to turn collision response on/off. */
 void URB_BodyInstance::EnableCollisionResponse(UBOOL bInEnableResponse)
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		if(!UE3RigidBodySetResponse(EditorRigidBody, bInEnableResponse))
+		{
+			appErrorf(TEXT("Could not update rigid-body state on %s."), *GetFullName());
+		}
+		bEnableCollisionResponse = bInEnableResponse;
+		return;
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* const BoneActor = GetNxActor();
 
@@ -1838,6 +2210,17 @@ void URB_BodyInstance::EnableCollisionResponse(UBOOL bInEnableResponse)
  */
 void URB_BodyInstance::SetContactReportForceThreshold( FLOAT Threshold )
 {
+#if UE3_GENERIC_EDITOR
+	if(EditorRigidBody)
+	{
+		if(!UE3RigidBodySetThreshold(EditorRigidBody, Threshold))
+		{
+			appErrorf(TEXT("Could not update rigid-body state on %s."), *GetFullName());
+		}
+		ContactReportForceThreshold = Threshold;
+		return;
+	}
+#endif
 #if WITH_NOVODEX
 	NxActor* const BoneActor = GetNxActor();
 
@@ -1926,6 +2309,18 @@ void UPhysicsAssetInstance::Serialize(FArchive& Ar)
 	Ar << CollisionDisableTable;
 }
 
+#if UE3_GENERIC_EDITOR
+static void SetEditorBodyPairIgnored(URB_BodyInstance* First, URB_BodyInstance* Second, bool Ignored)
+{
+	if(First->EditorRigidBody && Second->EditorRigidBody &&
+		!UE3SetRigidBodyPairIgnored(First->EditorRigidBody, Second->EditorRigidBody, Ignored))
+	{
+		appErrorf(TEXT("Could not update collision between physics bodies %s and %s."),
+			*First->GetFullName(), *Second->GetFullName());
+	}
+}
+#endif
+
 void UPhysicsAssetInstance::EnableCollision(class URB_BodyInstance* BodyA, class URB_BodyInstance* BodyB)
 {
 	if(BodyA == BodyB)
@@ -1939,7 +2334,9 @@ void UPhysicsAssetInstance::EnableCollision(class URB_BodyInstance* BodyA, class
 
 	CollisionDisableTable.Remove(Key);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorBodyPairIgnored(BodyA, BodyB, false);
+#elif WITH_NOVODEX
 	NxActor* ActorA = BodyA->GetNxActor();
 	NxActor* ActorB = BodyB->GetNxActor();
 
@@ -1965,7 +2362,9 @@ void UPhysicsAssetInstance::DisableCollision(class URB_BodyInstance* BodyA, clas
 
 	CollisionDisableTable.Set(Key, 0);
 
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+	SetEditorBodyPairIgnored(BodyA, BodyB, true);
+#elif WITH_NOVODEX
 	NxActor* ActorA = BodyA->GetNxActor();
 	NxActor* ActorB = BodyB->GetNxActor();
 
@@ -1994,6 +2393,10 @@ void UPhysicsAssetInstance::InitInstance(USkeletalMeshComponent* SkelComp, class
 		debugf(TEXT("UPhysicsAssetInstance::InitInstance : No RBPhysScene: %s"), *OwnerName);
 		return;
 	}
+
+#if UE3_GENERIC_EDITOR
+	EditorScene = InRBScene;
+#endif
 
 	if(!SkelComp->SkeletalMesh)
 	{
@@ -2139,7 +2542,9 @@ void UPhysicsAssetInstance::InitInstance(USkeletalMeshComponent* SkelComp, class
 			FRigidBodyIndexPair Key(j,i);
 			if( CollisionDisableTable.Find(Key) )
 			{
-#if WITH_NOVODEX
+#if UE3_GENERIC_EDITOR
+				SetEditorBodyPairIgnored(Bodies(i), Bodies(j), true);
+#elif WITH_NOVODEX
 				NxActor* ActorA = Bodies(i)->GetNxActor();
 				NxActor* ActorB = Bodies(j)->GetNxActor();
 
@@ -2166,6 +2571,12 @@ void UPhysicsAssetInstance::InitInstance(USkeletalMeshComponent* SkelComp, class
  */
 UBOOL UPhysicsAssetInstance::TermInstance(FRBPhysScene* Scene)
 {
+#if UE3_GENERIC_EDITOR
+	if(Scene && EditorScene && EditorScene != Scene)
+	{
+		return FALSE;
+	}
+#endif
 	UBOOL bTerminating = FALSE;
 
 	// We shut down the physics for each body and constraint here. 
@@ -2202,6 +2613,9 @@ UBOOL UPhysicsAssetInstance::TermInstance(FRBPhysScene* Scene)
 		}
 	}
 
+#if UE3_GENERIC_EDITOR
+	EditorScene = NULL;
+#endif
 	return bTerminating;
 }
 
@@ -2733,10 +3147,14 @@ void UPhysicalMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyCh
 /** Called when PhysicalMaterial is GC'd to remove it from world's material map. */
 void UPhysicalMaterial::FinishDestroy()
 {
+#if UE3_GENERIC_EDITOR
+	ForgetEditorPhysicalMaterial(this);
+#else
 	if(GWorld && GWorld->RBPhysScene)
 	{
 		GWorld->RBPhysScene->RemovePhysMaterial(this);
 	}
+#endif
 
 	Super::FinishDestroy();
 }

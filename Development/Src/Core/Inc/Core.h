@@ -72,7 +72,7 @@
 #define PLATFORM_UNIX    1
 #define PLATFORM_ANDROID 1
 #elif CONSOLE
-#elif _MSC_VER
+#elif defined(_WIN32)
 #elif (defined(__linux__))
 #define PLATFORM_LINUX   1
 #define PLATFORM_UNIX    1
@@ -213,7 +213,7 @@ public:
 // Platform specific include.
 #if XBOX
 	#include "UnXenon.h"
-#elif _MSC_VER
+#elif defined(_WIN32) && (defined(_MSC_VER) || defined(__clang__))
 	#include "UnVcWin32.h"
 #elif PS3
 	#include "UnPS3.h"
@@ -253,7 +253,7 @@ public:
 
 
 // Check support for variadic macros:
-#if (GCC_VERSION > 030401) || (_MSC_VER >= 1400) || NGP || WIIU
+#if (GCC_VERSION > 030401) || (_MSC_VER >= 1400) || NGP || WIIU || defined(__clang__)
 	#define SUPPORTS_VARIADIC_MACROS	1
 #elif _MSC_VER >= 1300
 	//Visual Studio C++ 2003 doesn't support it, but there is a workaround:
@@ -346,6 +346,10 @@ enum {MINWORD		= 0x0000U    };
 enum {MINDWORD		= 0x00000000U};
 enum {MINSBYTE		= 0x80       };
 enum {MINSWORD		= 0x8000     };
+// The Windows SDK also declares MININT as a macro.
+#ifdef MININT
+#undef MININT
+#endif
 enum {MININT		= 0x80000000 };
 
 enum {MAXBYTE		= 0xff       };
@@ -443,7 +447,8 @@ class		UDebugger; //DEBUGGER
 class		UObjectRedirector;
 
 // Structs.
-class FName;
+namespace UE3::Core { struct FName; }
+using UE3::Core::FName;
 class FArchive;
 class FCompactIndex;
 class FExec;
@@ -466,6 +471,10 @@ extern class FFeedbackContext*				GWarn;
 
 // EName definition.
 #include "UnNames.h"
+using UE3::Core::EName;
+#define REGISTER_NAME(num, name) using UE3::Core::NAME_##name;
+#include "UnNames.h"
+#undef REGISTER_NAME
 
 
 /** Breaks into the debugger.  Forces a GPF in non-debug builds.  Does nothing in shipping version. */
@@ -496,7 +505,7 @@ extern class FFeedbackContext*				GWarn;
 	#elif FLASH
 		#define appIsDebuggerPresent()  TRUE
 		#define appDebugBreak()			( *((INT*)3) = 13 )
-	#elif _MSC_VER
+	#elif defined(_WIN32)
 		#define appIsDebuggerPresent	IsDebuggerPresent
 		#define appDebugBreak()			( appIsDebuggerPresent() ? (DebugBreak(),1) : 1 )
 	#elif PLATFORM_UNIX
@@ -529,7 +538,7 @@ extern class FFeedbackContext*				GWarn;
 	#elif FLASH
 		#define appIsDebuggerPresent()	TRUE
 		#define appDebugBreak()			( *((INT*)3) = 13 )
-	#elif _MSC_VER
+	#elif defined(_WIN32)
 		#define appIsDebuggerPresent	IsDebuggerPresent
 		#define appDebugBreak()			( appIsDebuggerPresent() ? (DebugBreak(),1) : 1 )
 	#elif PLATFORM_UNIX
@@ -939,14 +948,8 @@ inline static UBOOL VARARGS appEnsureNotFalseFormatted( UBOOL bExpressionResult,
 
 
 
-/**
- * Returns the last system error code in string form.  NOTE: Only one return value is valid at a time!
- *
- * @param OutBuffer the buffer to be filled with the error message
- * @param BufferLength the size of the buffer in character count
- * @param Error the error code to convert to string form
- */
-const TCHAR* appGetSystemErrorMessage(TCHAR* OutBuffer,INT BufferCount,INT Error = 0);
+/** Returns a system error message in a shared buffer. Zero uses the thread's last error. */
+const TCHAR* appGetSystemErrorMessage(INT Error = 0);
 /** Pops up a message dialog box containing the input string. */
 void appDebugMessagef( const TCHAR* Fmt, ... );
 /** Pops up a message dialog box containing the last system error code in string form. */
@@ -1925,6 +1928,82 @@ extern "C" TCHAR GPackage[];
 #include "RefCounting.h"				// Reference counting definitions.
 #include "RingBuffer.h"					// Ring buffer definitions.
 #include "UnName.h"						// Global name subsystem.
+using UE3::Core::NAME_INDEX;
+using UE3::Core::NAME_SIZE;
+using UE3::Core::EFindName;
+using UE3::Core::FNAME_Find;
+using UE3::Core::FNAME_Add;
+using UE3::Core::FNAME_Replace;
+using UE3::Core::NAME_PROBEMIN;
+using UE3::Core::NAME_PROBEMAX;
+
+#ifdef _WIN32
+namespace UE3::Core
+{
+namespace Detail
+{
+inline std::wstring FormatWindowsName(FName Name, const NamePool& Names = GetWindowsProcessNamePool())
+{
+	const auto Text = Names.ToString(Name);
+	return {Text.begin(), Text.end()};
+}
+}
+
+inline ::FString FName::ToString() const
+{
+	return ::FString(Detail::FormatWindowsName(*this).c_str());
+}
+
+inline ::FString FName::GetNameString() const
+{
+	return FName(Index, NAME_NO_NUMBER_INTERNAL).ToString();
+}
+
+inline int FName::Compare(const FName& Other) const
+{
+	if (Index == Other.Index)
+	{
+		return Number - Other.Number;
+	}
+	return appStricmp(*GetNameString(), *Other.GetNameString());
+}
+
+inline NAME_INDEX FName::GetMaxNames()
+{
+	return static_cast<NAME_INDEX>(GetWindowsProcessNamePool().EntryCount());
+}
+
+inline std::size_t FName::GetNameTableMemorySize()
+{
+	return GetWindowsProcessNamePool().GetNameTableMemorySize();
+}
+
+inline void FName::ToString(::FString& Out) const
+{
+	Out = Detail::FormatWindowsName(*this).c_str();
+}
+
+inline void FName::AppendString(::FString& Out) const
+{
+	Out += Detail::FormatWindowsName(*this).c_str();
+}
+
+inline ::FString FName::SafeString(EName Index, std::int32_t InstanceNumber)
+{
+	const auto* Names = Detail::GetInitializedWindowsProcessNamePool();
+	if (!Names)
+	{
+		return ::FString(TEXT("Uninitialized"));
+	}
+	const auto IndexValue = static_cast<NAME_INDEX>(Index);
+	if (!Names->GetEntry(IndexValue))
+	{
+		return ::FString(TEXT("Invalid"));
+	}
+	return ::FString(Detail::FormatWindowsName(FName(IndexValue, InstanceNumber), *Names).c_str());
+}
+}
+#endif
 #include "UnStack.h"					// Script stack definition.
 #include "UnScriptMacros.h"				// Script macro definitions
 #include "UnObjBas.h"					// Object base class.

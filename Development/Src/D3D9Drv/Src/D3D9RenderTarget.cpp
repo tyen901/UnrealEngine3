@@ -25,10 +25,10 @@ void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, 
 {
 	DYNAMIC_CAST_D3D9RESOURCE(Surface,SourceSurface);
 	FD3D9Texture2D* ResolveTargetParameter = (FD3D9Texture2D*)ResolveParams.ResolveTarget;
-	TRefCountPtr<FD3D9Texture2D> ResolveTarget2D = ResolveParams.ResolveTarget ? ResolveTargetParameter : SourceSurface->ResolveTargetTexture2D;
+	TRefCountPtr<FD3D9Texture2D> ResolveTarget2D = ResolveParams.ResolveTarget ? ResolveTargetParameter : SourceSurface->ResolveTargetTexture2D.GetReference();
 
 	if( REQUIRE_D3D_RESOLVE || 
-		 SourceSurface->Texture2D != ResolveTarget2D ||
+		 SourceSurface->Texture2D.GetReference() != ResolveTarget2D.GetReference() ||
 		 SourceSurface->ResolveTargetTextureCube )
 	{
 		// surface can't be a part of both 2d/cube textures

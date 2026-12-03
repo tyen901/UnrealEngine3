@@ -186,15 +186,6 @@ public:
 	static CFbxImporter* GetInstance();
 
 	/**
-	 * Detect if the FBX file has skeletal mesh model. If there is deformer definition, then there is skeletal mesh.
-	 * In this function, we don't need to import the scene. But the open process is time-consume if the file is large.
-	 *
-	 * @param InFilename	FBX file name. 
-	 * @return INT -1 if parse failed; 0 if no deformer; 1 if there are deformers.
-	 */
-	INT DetectDeformer(const FFilename& InFilename);
-
-	/**
 	 * Get detail infomation in the Fbx scene
 	 *
 	 * @param Filename Fbx file name
@@ -257,41 +248,8 @@ public:
 	 */
 	FbxNode* RetrieveObjectFromName(const TCHAR* ObjectName, FbxNode* Root = NULL);
 
-	/**
-	 * Creates a static mesh with the given name and flags, imported from within the FBX scene.
-	 * @param InParent
-	 * @param Node	Fbx Node to import
-	 * @param Name	the Unreal Mesh name after import
-	 * @param Flags
-	 * @param InStaticMesh	if LODIndex is not 0, this is the base mesh object. otherwise is NULL
-	 * @param LODIndex	 LOD level to import to
-	 *
-	 * @returns UObject*	the UStaticMesh object.
-	 */
-	UObject* ImportStaticMesh(UObject* InParent, FbxNode* Node, const FName& Name, EObjectFlags Flags, UStaticMesh* InStaticMesh = NULL, int LODIndex = 0);
 
-	/**
-	* Creates a static mesh from all the meshes in FBX scene with the given name and flags.
-	*
-	* @param InParent
-	* @param MeshNodeArray	Fbx Nodes to import
-	* @param Name	the Unreal Mesh name after import
-	* @param Flags
-	* @param InStaticMesh	if LODIndex is not 0, this is the base mesh object. otherwise is NULL
-	* @param LODIndex	 LOD level to import to
-	*
-	* @returns UObject*	the UStaticMesh object.
-	*/
-	UObject* ImportStaticMeshAsSingle(UObject* InParent, TArray<FbxNode*>& MeshNodeArray, const FName& Name, EObjectFlags Flags, UStaticMesh* InStaticMesh, int LODIndex = 0);
 
-	/**
-	 * re-import Unreal static mesh from updated Fbx file
-	 * if the Fbx mesh is in LODGroup, the LOD of mesh will be updated
-	 *
-	 * @param Mesh the original Unreal static mesh object
-	 * @return UObject* the new Unreal mesh object
-	 */
-	UObject* ReimportStaticMesh(UStaticMesh* Mesh);
 	
 	/**
 	* re-import Unreal skeletal mesh from updated Fbx file
@@ -368,22 +326,7 @@ public:
 	 */
 	void ReleaseScene();
 
-	/**
-	 * If the node model is a collision model, then fill it into collision model list
-	 *
-	 * @param Node Fbx node
-	 * @return TRUE if the node is a collision model
-	 */
-	UBOOL FillCollisionModelList(FbxNode* Node);
 
-	/**
-	 * Import collision models for one static mesh if it has collision models
-	 *
-	 * @param StaticMesh - mesh object to import collision models
-	 * @param NodeName - name of Fbx node that the static mesh constructed from
-	 * @return return TRUE if the static mesh has collision model and import successfully
-	 */
-	UBOOL ImportCollisionModels(UStaticMesh* StaticMesh, FbxString* NodeName);
 
 	//help
 	ANSICHAR* MakeName(const ANSICHAR* name);
@@ -410,21 +353,7 @@ public:
 	 */
 	FbxNode* FindFBXMeshesByBone(USkeletalMesh* FillInMesh, UBOOL bExpandLOD, TArray<FbxNode*>& OutFBXMeshNodeArray);
 	
-	/**
-	* Get mesh count (including static mesh and skeletal mesh, except collision models) and find collision models
-	*
-	* @param Node Root node to find meshes
-	* @return INT mesh count
-	*/
-	INT GetFbxMeshCount(FbxNode* Node);
-	
-	/**
-	* Get all Fbx mesh objects
-	*
-	* @param Node Root node to find meshes
-	* @param outMeshArray return Fbx meshes
-	*/
-	void FillFbxMeshArray(FbxNode* Node, TArray<FbxNode*>& outMeshArray, UnFbx::CFbxImporter* FbxImporter);
+
 	
 	/**
 	* Fill FBX skeletons to OutSortedLinks recursively
@@ -530,25 +459,11 @@ private:
 	// Initialized as TRUE when start to import a FBX scene
 	UBOOL bFirstMesh;
 	
-	/**
-	 * Collision model list. The key is fbx node name
-	 * If there is an collision model with old name format, the key is empty string("").
-	 */
-	FbxMap<FbxString, FbxArray<FbxNode* >* > CollisionModels;
 	TMapBase<USkeletalMesh*, UMorphTargetSet*, FALSE> SkelMeshToMorphMap;
 
 	CFbxImporter();
 	~CFbxImporter();
 
-	/**
-	 * Set up the static mesh data from Fbx Mesh.
-	 *
-	 * @param FbxMesh  Fbx Mesh object
-	 * @param StaticMesh Unreal static mesh object to fill data into
-	 * @param LODIndex	LOD level to set up for StaticMesh
-	 * @return UBOOL TRUE if set up successfully
-	 */
-	UBOOL BuildStaticMeshFromGeometry(FbxMesh* FbxMesh, UStaticMesh* StaticMesh, int LODIndex, TMap<FVector, FColor>* ExistingVertexColorData);
 	
 	/**
 	 * Creates a Matinee group for a given actor within a given Matinee sequence.
@@ -705,12 +620,6 @@ private:
 	 */
 	void SetMaterialSkinXXOrder(FSkeletalMeshBinaryImport& SkelMeshImporter, const TArray<FString>& FbxMatList );
 	
-	/**
-	 * Get material mapping array according "Skinxx" flag in material name
-	 *
-	 * @param UStaticMesh* The unreal static mesh.
-	 */
-	void SetMaterialSkinXXOrder(UStaticMesh* StaticMesh);
 
 	/**
 	 * Create materials from Fbx node.

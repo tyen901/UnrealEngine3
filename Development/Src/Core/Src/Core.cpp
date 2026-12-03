@@ -4,6 +4,17 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
+
+#if UE3_GENERIC_EDITOR && defined(_MSC_VER)
+// Replacement allocation functions belong to the editor executable. Defining
+// them inline in every translation unit violates the C++ allocation contract.
+void* operator new(size_t Size) { return appMalloc(Size); }
+void* operator new[](size_t Size) { return appMalloc(Size); }
+void operator delete(void* Ptr) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr) noexcept { appFree(Ptr); }
+void operator delete(void* Ptr, size_t) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr, size_t) noexcept { appFree(Ptr); }
+#endif
 #include "IConsoleManager.h"
 
 /** Returns a unique Runtime ID, always >  0. */
@@ -419,7 +430,9 @@ TCHAR					GNo[64]							= TEXT("No");				/* Localized "no" text */
 TCHAR					GTrue[64]						= TEXT("True");				/* Localized "true" text */
 TCHAR					GFalse[64]						= TEXT("False");			/* Localized "false" text */
 TCHAR					GNone[64]						= TEXT("None");				/* Localized "none" text */
+#if !_WINDOWS
 DOUBLE					GSecondsPerCycle				= 0.0;						/* Seconds per CPU cycle for this PC */
+#endif
 DWORD					GUglyHackFlags					= 0;						/* Flags for passing around globally hacked stuff */
 #if !CONSOLE
 UBOOL					GIsEditor						= FALSE;					/* Whether engine was launched for editing */
@@ -558,7 +571,9 @@ UBOOL					GIsAssociatingLevel				= FALSE;
 /** Global IO manager																						*/
 FIOManager*				GIOManager						= NULL;
 /** Time at which appSeconds() was first initialized (before main)											*/
+#if !_WINDOWS
 DOUBLE					GStartTime						= appInitTiming();
+#endif
 /** System time at engine init.																				*/
 FString					GSystemStartTime;
 /** Whether to use the seekfree package map over the regular linker based one.								*/

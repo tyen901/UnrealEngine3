@@ -20,7 +20,7 @@
 #endif
 
 // Set the socket api name depending on platform
-#if _MSC_VER
+#if defined(_WIN32) || XBOX
 #if XBOX || WITH_PANORAMA
 	#define SOCKET_API TEXT("LiveSock")
 #else
@@ -36,13 +36,21 @@
 	#define SOCKET_API TEXT("Sockets")
 #endif
 
-// BSD socket includes.
+// Platform socket headers.
 #if NGP 
 	#include <net.h>
 #elif WIIU
 	#include <cafe.h>
 	#include <cafe/network.h>
-#elif !_MSC_VER
+#elif defined(_WIN32) && !XBOX
+	#include "PreWindowsApi.h"
+	#if WITH_PANORAMA
+		#include <winsock2.h>
+	#else
+		#include <winsock.h>
+	#endif
+	#include "PostWindowsApi.h"
+#elif !XBOX
 	#include <stdio.h>
 	#include <unistd.h>
 	#include <sys/types.h>
@@ -76,7 +84,7 @@
 	#ifndef MSG_NOSIGNAL
 	#define MSG_NOSIGNAL 0x4000
 	#endif
-#endif	// !_MSC_VER
+#endif
 
 
 /*-----------------------------------------------------------------------------

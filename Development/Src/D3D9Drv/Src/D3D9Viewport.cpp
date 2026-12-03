@@ -283,7 +283,7 @@ void FD3D9DynamicRHI::EndDrawingViewport(FViewportRHIParamRef ViewportRHI,UBOOL 
  */
 UBOOL FD3D9DynamicRHI::IsDrawingViewport()
 {
-	return DrawingViewport != NULL;
+	return IsValidRef(DrawingViewport);
 }
 
 void FD3D9DynamicRHI::BeginScene()

@@ -11,6 +11,10 @@
 ------------------------------------------------------------------------------------*/
 
 class UALAudioDevice;
+class FALVorbisStream;
+#if _WINDOWS
+class FALEffectsManager;
+#endif
 
 #if IPHONE || PLATFORM_MACOSX
 
@@ -24,8 +28,8 @@ class UALAudioDevice;
 #endif
 #define AL_NO_PROTOTYPES 1
 #define ALC_NO_PROTOTYPES 1
-#include "al.h"
-#include "alc.h"
+#include <AL/al.h>
+#include <AL/alc.h>
 #if SUPPORTS_PRAGMA_PACK
 #pragma pack (pop)
 #endif
@@ -89,12 +93,23 @@ public:
 		return( NumChannels ); 
 	}
 		
+#if _WINDOWS
+	UBOOL IsRealTime() const { return RealTimeStream != NULL; }
+	UBOOL ReadNextBlock(UBOOL bLooping);
+#endif
+
 	/** Audio device this buffer is attached to */
 	UALAudioDevice*			AudioDevice;
+#if _WINDOWS
+	DWORD					NextBuffer;
+#endif
 	/** Array of buffer ids used to reference the data stored in AL. */
 	ALuint					BufferIds[2];
 	/** Resource ID of associated USoundNodeWave */
 	INT						ResourceID;
+#if _WINDOWS
+	FALVorbisStream*		RealTimeStream;
+#endif
 	/** Human readable name of resource, most likely name of UObject associated during caching. */
 	FString					ResourceName;
 	/** Format of the data internal to OpenAL */
@@ -121,7 +136,13 @@ public:
 	 */
 	FALSoundSource( UAudioDevice* InAudioDevice )
 	:	FSoundSource( InAudioDevice ),
+#if _WINDOWS
+		bDrainStream( FALSE ),
+#endif
 		SourceId( 0 ),
+#if _WINDOWS
+		LowPassFilter( 0 ),
+#endif
 		Buffer( NULL )
 	{}
 
@@ -182,9 +203,21 @@ public:
 	 */
 	void HandleQueuedBuffer( void );
 
+#if _WINDOWS
+	virtual UBOOL UsesCPUDecompression() { return Buffer && Buffer->IsRealTime(); }
+#endif
+
 protected:
+#if _WINDOWS
+	void RefillStreamingBuffer();
+	UBOOL bDrainStream;
+#endif
 	/** OpenAL source voice associated with this source/ channel. */
 	ALuint				SourceId;
+#if _WINDOWS
+	ALuint				LowPassFilter;
+	friend class FALEffectsManager;
+#endif
 	/** Cached sound buffer associated with currently bound wave instance. */
 	FALSoundBuffer*		Buffer;
 
@@ -273,7 +306,7 @@ protected:
 	ALuint GetInternalFormat( INT NumChannels );
 
 	// Dynamic binding.
-	void FindProc( void*& ProcAddress, char* Name, char* SupportName, UBOOL& Supports, UBOOL AllowExt );
+	void* FindProc( const char* Name, const char* SupportName, UBOOL& Supports, UBOOL AllowExt );
 	UBOOL FindExt( const TCHAR* Name );
 
 	/**
@@ -295,15 +328,30 @@ protected:
 
 	// AL specific
 
-	/** Device/context used to play back sounds (static so it can be initialized early) */
-	static ALCdevice*							HardwareDevice;
-	static ALCcontext*							SoundContext;
+	/** Device/context used to play back sounds. iPhone initializes them early. */
+#if _WINDOWS
+	ALCdevice*							HardwareDevice;
+	ALCcontext*							SoundContext;
+	friend class FALEffectsManager;
+#else
+	static ALCdevice*					HardwareDevice;
+	static ALCcontext*					SoundContext;
+#endif
 	void*										DLLHandle;
 	/** Formats for multichannel sounds */
 	ALenum										Surround40Format;
 	ALenum										Surround51Format;
 	ALenum										Surround61Format;
 	ALenum										Surround71Format;
+
+#if _WINDOWS
+	FLOAT MinOggVorbisDurationEditor;
+	FLOAT MinOggVorbisDurationGame;
+
+	void SelectDecompressionType(USoundNodeWave& Wave) const;
+	void PrepareNativeWave(USoundNodeWave& Wave, UBOOL bBackground);
+	static void FinishNativeWavePreparation(USoundNodeWave& Wave);
+#endif
 
 	friend class FALSoundBuffer;
 };

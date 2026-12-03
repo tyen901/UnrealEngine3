@@ -18,8 +18,10 @@
 #include "PerfMem.h"
 #include "NetworkProfiler.h"
 #include "PrecomputedLightVolume.h"
+#include "UnOctreeQueries.h"
+#include "UnPhysicalMaterial.h"
 
-#if WITH_NOVODEX
+#if WITH_APEX
 #include "UnNovodexSupport.h"
 #endif
 
@@ -31,7 +33,259 @@
 	UWorld implementation.
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UWorld) == 0x254 && alignof(UWorld) == 4);
+#endif
+
 IMPLEMENT_CLASS(UWorld);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnWorldSpawn.inl"
+#endif
+
+UBOOL UWorld::BSPPointCheck( FCheckResult &Result, AActor *Owner, const FVector& Location, const FVector& Extent )
+{
+	UBOOL bBlocked = FALSE;
+
+	for( INT LevelIndex=0; LevelIndex<Levels.Num(); LevelIndex++ )
+	{
+		ULevel* const Level = Levels(LevelIndex);
+		bBlocked = !Level->Model->PointCheck( Result, Owner, NULL, Location, Extent );		
+		// if the check hit the level,
+		if (bBlocked)
+		{
+			// update in the check result
+			Result.Level = Level;
+			Result.LevelIndex = LevelIndex;
+			// and sotp furthing searching
+			break;
+		}
+	}
+
+	return !bBlocked;
+}
+
+FCheckResult* UWorld::MultiPointCheck( FMemStack& Mem, const FVector& Location, const FVector& Extent, DWORD TraceFlags )
+{
+	check(Hash);
+	FCheckResult* Result=NULL;
+
+	if(this->bShowPointChecks)
+	{
+		// Draw box showing extent of point check.
+		DrawWireBox(LineBatcher,FBox(Location-Extent, Location+Extent), FColor(0, 128, 255), SDPG_World);
+	}
+
+	// Check with level.
+	if( TraceFlags & TRACE_Level )
+	{
+		FCheckResult TestHit(1.f);
+		if( BSPPointCheck( TestHit, NULL, Location, Extent )==0 )
+		{
+			// Hit.
+			TestHit.GetNext() = Result;
+			Result            = new(Mem)FCheckResult(TestHit);
+			Result->Actor     = GetWorldInfo();
+			if( TraceFlags & TRACE_StopAtAnyHit )
+			{
+				return Result;
+			}
+		}
+	}
+
+	// Check with actors.
+	FCheckResult* ActorCheckResult = Hash->ActorPointCheck( Mem, Location, Extent, TraceFlags );
+	if (Result != NULL)
+	{
+		// Link the actor hit in after the world
+		Result->Next = ActorCheckResult;
+	}
+	else
+	{
+		Result = ActorCheckResult;
+	}
+
+	return Result;
+}
+
+/*-----------------------------------------------------------------------------
+	Encroachment.
+-----------------------------------------------------------------------------*/
+
+//
+// Check whether Actor is encroaching other actors after a move, and return
+// 0 to ok the move, or 1 to abort it.  If OKed, move is actually completed if Actor->IsEncroacher()
+//
+//
+UBOOL UWorld::CheckEncroachment
+(
+	AActor*			Actor,
+	FVector			TestLocation,
+	FRotator		TestRotation,
+	UBOOL			bTouchNotify
+)
+{
+	check(Actor);
+
+	// If this actor doesn't need encroachment checking, allow the move.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!Actor->bCollideActors)
+#else
+	if (!Actor->bCollideActors && !Actor->IsEncroacher())
+#endif
+	{
+		return FALSE;
+	}
+
+	// set up matrices for calculating movement caused by mover rotation
+	FMatrix WorldToLocal, TestLocalToWorld;
+	FVector StartLocation = Actor->Location;
+	FRotator StartRotation = Actor->Rotation;
+	if ( Actor->IsEncroacher() )
+	{
+		// get old transform
+		WorldToLocal = Actor->WorldToLocal();
+
+		// move the actor
+		if ( (Actor->Location != TestLocation) || (Actor->Rotation != TestRotation) )
+		{
+			Actor->Location = TestLocation;
+			Actor->Rotation = TestRotation;
+			Actor->ForceUpdateComponents(GWorld->InTick);
+		}
+		TestLocalToWorld = Actor->LocalToWorld();
+	}
+
+	FLOAT ColRadius, ColHeight;
+	Actor->GetBoundingCylinder(ColRadius, ColHeight);
+	const UBOOL bIsZeroExtent = (ColRadius == 0.f) && (ColHeight == 0.f);
+
+	// Query the mover about what he wants to do with the actors he is encroaching.
+	FMemMark Mark(GMainThreadMemStack);
+	FCheckResult* FirstHit = Hash ? Hash->ActorEncroachmentCheck(GMainThreadMemStack, Actor, TestLocation, TestRotation, TRACE_AllColliding & (~TRACE_LevelGeometry)) : NULL;
+	for( FCheckResult* Test = FirstHit; Test!=NULL; Test=Test->GetNext() )
+	{
+		if
+		(	Test->Actor!=Actor
+		&&	!Test->Actor->bWorldGeometry
+		&&  !Test->Actor->IsBasedOn(Actor)
+		&& (Test->Component == NULL || (bIsZeroExtent ? Test->Component->BlockZeroExtent : Test->Component->BlockNonZeroExtent))
+		&&	Actor->IsBlockedBy( Test->Actor, Test->Component ) )
+		{
+			UBOOL bStillEncroaching = TRUE;
+			// Actors can be pushed by movers or karma stuff.
+			if (Actor->IsEncroacher() && !Test->Actor->IsEncroacher() && Test->Actor->bPushedByEncroachers)
+			{
+				// check if mover can safely push encroached actor
+				// Move test actor away from mover
+				FVector MoveDir = TestLocation - StartLocation;
+				//FVector OldLoc = Test->Actor->Location;
+				//FVector Dest = Test->Actor->Location + MoveDir;
+				if ( TestRotation != StartRotation )
+				{
+					FVector TestLocalLoc = WorldToLocal.TransformFVector(Test->Actor->Location);
+					// multiply X 1.5 to account for max bounding box center to colliding edge dist change
+					MoveDir += 1.5f * (TestLocalToWorld.TransformFVector(TestLocalLoc) - Test->Actor->Location);
+				}
+				// temporarily turn off blocking for encroacher, so it won't affect the movement
+				const UBOOL bRealBlockActors = Actor->bBlockActors;
+				Actor->bBlockActors = FALSE;
+				Test->Actor->moveSmooth(MoveDir);
+
+				// see if mover still encroaches test actor
+				FCheckResult TestHit(1.f);
+				bStillEncroaching = Test->Actor->IsOverlapping(Actor, &TestHit);
+				if ( bStillEncroaching && Test->Actor->GetAPawn() )
+				{
+					// try moving away
+					FCheckResult Hit(1.f);
+					Actor->ActorLineCheck(Hit, Actor->Location, Test->Actor->Location, FVector(0.f), TRACE_AllColliding);
+					if ( Hit.Time < 1.f )
+					{
+						FVector PushOut = (Hit.Normal + FVector(0.f,0.f,0.1f)) * Test->Actor->GetAPawn()->CylinderComponent->CollisionRadius;
+						Test->Actor->moveSmooth(PushOut);
+						MoveDir += PushOut;
+						bStillEncroaching = Test->Actor->IsOverlapping(Actor, &TestHit);
+					}
+				}
+				Actor->bBlockActors = bRealBlockActors;
+				if ( !bStillEncroaching ) //push test actor back toward brush
+				{
+					MoveActor( Test->Actor, -1.f * MoveDir, Test->Actor->Rotation, 0, TestHit );
+				}
+				Test->Actor->PushedBy(Actor);
+			}
+			if ( bStillEncroaching && Actor->eventEncroachingOn(Test->Actor) )
+			{
+				Mark.Pop();
+
+				// move the encroacher back
+				Actor->Location = StartLocation;
+				Actor->Rotation = StartRotation;
+
+				const UBOOL bTransformOnly = TRUE;
+				Actor->ForceUpdateComponents(GWorld->InTick, bTransformOnly);
+				return TRUE;
+			}
+			else
+			{
+				Actor->eventRanInto(Test->Actor);
+			}
+		}
+	}
+
+	// If bTouchNotify, send Touch and UnTouch notifies.
+	if( bTouchNotify )
+	{
+		// UnTouch notifications.
+		Actor->UnTouchActors();
+	}
+
+	// Notify the encroached actors but not the level.
+	for( FCheckResult* Test = FirstHit; Test; Test=Test->GetNext() )
+		if
+		(	Test->Actor!=Actor
+		&&	!Test->Actor->bWorldGeometry
+		&&  !Test->Actor->IsBasedOn(Actor)
+		&&	Test->Actor!=GetWorldInfo()
+		&& (Test->Component == NULL || (bIsZeroExtent ? Test->Component->BlockZeroExtent : Test->Component->BlockNonZeroExtent)) )
+		{
+			if( Actor->IsBlockedBy(Test->Actor,Test->Component) )
+			{
+				Test->Actor->eventEncroachedBy(Actor);
+			}
+			else if (bTouchNotify)
+			{
+				// Make sure Test->Location is not Zero, if that's the case, use TestLocation
+				const FVector	HitLocation = Test->Location.IsZero() ? TestLocation : Test->Location;
+
+				// Make sure we have a valid Normal
+				FVector NormalDir = Test->Normal.IsZero() ? (TestLocation - Actor->Location) : Test->Normal;
+				if( !NormalDir.IsZero() )
+				{
+					NormalDir.Normalize();
+				}
+				else
+				{
+					NormalDir = TestLocation - Test->Actor->Location;
+					NormalDir.Normalize();
+				}
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Actor->BeginTouch(Test->Actor, Test->Component, HitLocation, NormalDir);
+#else
+				Actor->BeginTouch( Test->Actor, Test->Component, HitLocation, NormalDir, Test->SourceComponent );
+#endif
+			}
+		}
+
+	Mark.Pop();
+
+	// Ok the move.
+	return FALSE;
+}
+
+#include "UnWorldPlacement.inl"
+#include "UnWorldTrace.inl"
 
 /** Global world pointer */
 UWorld* GWorld = NULL;
@@ -45,7 +299,9 @@ extern FParticleDataManager	GParticleDataManager;
  */
 UWorld::UWorld( const FURL& InURL )
 :	URL(InURL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	bAllowDecalAttach(TRUE)
+#endif
 {
 	SetFlags( RF_Transactional );
 }
@@ -59,17 +315,23 @@ void UWorld::StaticConstructor()
 {
 	UClass* TheClass = GetClass();
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, PersistentLevel ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, PersistentFaceFXAnimSet ) );
+#endif
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, SaveGameSummary_DEPRECATED ) );
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, Levels ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, CurrentLevel ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, CurrentLevelPendingVisibility ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, CurrentLevelGridVolume ) );
+#endif
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, NetDriver ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, DemoRecDriver ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, PeerNetDriver ) );
 #if WITH_STEAMWORKS_SOCKETS
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, RedirectNetDriver ) );
+#endif
 #endif
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, NewlySpawned ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, LineBatcher ) );
@@ -77,7 +339,9 @@ void UWorld::StaticConstructor()
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, ExtraReferencedObjects ) );
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, BodyInstancePool ) );
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, ConstraintInstancePool ) );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, AnimTreePool ) );
+#endif
 }
 
 /**
@@ -90,10 +354,12 @@ void UWorld::Serialize( FArchive& Ar )
 	Super::Serialize( Ar );
 
 	Ar << PersistentLevel;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (Ar.Ver() >= VER_WORLD_PERSISTENT_FACEFXANIMSET)
 	{
 		Ar << PersistentFaceFXAnimSet;
 	}
+#endif
 
 	Ar << EditorViews[0];
 	Ar << EditorViews[1];
@@ -111,14 +377,18 @@ void UWorld::Serialize( FArchive& Ar )
 	{
 		Ar << Levels;
 		Ar << CurrentLevel;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Ar << CurrentLevelGridVolume;
+#endif
 		Ar << URL;
 
 		Ar << NetDriver;
 		Ar << DemoRecDriver;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Ar << PeerNetDriver;
 #if WITH_STEAMWORKS_SOCKETS
 		Ar << RedirectNetDriver;
+#endif
 #endif
 
 		Ar << LineBatcher;
@@ -126,7 +396,9 @@ void UWorld::Serialize( FArchive& Ar )
 
 		Ar << BodyInstancePool;
 		Ar << ConstraintInstancePool;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Ar << AnimTreePool;
+#endif
 	}
 
 	Ar << ExtraReferencedObjects;
@@ -156,12 +428,14 @@ void UWorld::FinishDestroy()
 		delete NavigationOctree;
 		NavigationOctree = NULL;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// sweep sweep that away
 		if ( GWorld == this )
 		{
 			FNavMeshWorld::DestroyNavMeshWorld();
 		}
 
+#endif
 		// Release scene.
 		Scene->Release();
 		Scene = NULL;
@@ -189,6 +463,7 @@ void UWorld::PostLoad()
 	Super::PostLoad();
 	CurrentLevel = PersistentLevel;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Make sure that the persistent level isn't in this world's list of streaming levels.  This should
 	// never really happen, but was needed in at least one observed case of corrupt map data.
 	if( PersistentLevel != NULL )
@@ -213,6 +488,7 @@ void UWorld::PostLoad()
 			}
 		}
 	}
+#endif
 }
 
 /**
@@ -472,13 +748,17 @@ void UWorld::Init()
 	// Allocate the world's hash, navigation octree and scene.
 	Hash				= new FPrimitiveOctree();
 	NavigationOctree	= new FNavigationOctree();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	NavMeshWorld		= NULL; // lazy new'd later on if the level has pylons
+#endif
 	Scene				= AllocateScene( this, FALSE, TRUE );
 
 	URL					= PersistentLevel->URL;
 	CurrentLevel		= PersistentLevel;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	bDoDelayedUpdateCullDistanceVolumes = FALSE;
+#endif
 
 	// See whether we're missing the default brush. It was possible in earlier builds to accidentally delete the default
 	// brush of sublevels so we simply spawn a new one if we encounter it missing.
@@ -514,6 +794,7 @@ void UWorld::Init()
 			DefaultBrush->BrushComponent->Brush = DefaultBrush->Brush;
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Reset the lightmass settings on the default brush; they can't be edited by the user but could have
 		// been tainted if the map was created during a window where the memory was uninitialized
 		if (DefaultBrush->Brush != NULL)
@@ -535,6 +816,7 @@ void UWorld::Init()
 				}
 			}
 		}
+#endif
 	}
 
 	Levels.Empty(1);
@@ -559,15 +841,18 @@ void UWorld::Init()
 		WorldInfo->LoadSecondaryLevels();
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// update it's bIsMenuLevel
 	WorldInfo->bIsMenuLevel = (FFilename(GetMapName()).GetBaseFilename() == FFilename(FURL::DefaultLocalMap).GetBaseFilename());
 
 	// Find the PersistentFaceFXAnimSet and set it
 	FindAndSetPersistentFaceFXAnimSet();
 
+#endif
 	// We're initialized now.
 	bIsWorldInitialized = TRUE;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Default to always allow decal attachment on the world
 	bAllowDecalAttach = TRUE;
 
@@ -614,6 +899,7 @@ void UWorld::Init()
 			}
 		}
 	}
+#endif
 }
 
 /**
@@ -715,6 +1001,7 @@ void UWorld::RemoveActor(AActor* Actor, UBOOL bShouldModifyLevel)
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// remove from tickable list if necessary
 	if (Actor->WantsTick() || CheckLevel->PendingUntickableActors.RemoveItem(Actor) > 0)
 	{
@@ -727,6 +1014,7 @@ void UWorld::RemoveActor(AActor* Actor, UBOOL bShouldModifyLevel)
 			}
 		}
 	}
+#endif
 
 	check(bSuccessfulRemoval);
 }
@@ -869,31 +1157,26 @@ void UWorld::UpdateComponents(UBOOL bCurrentLevelOnly)
 		PersistentLineBatcher->ConditionalAttach(Scene,NULL,FMatrix::Identity);
 	}
 
-	if ( bCurrentLevelOnly )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	{
-		check( CurrentLevel );
+		TGuardValue<UBOOL> GuardAllowDecals(bAllowDecalAttach, FALSE);
+#endif
+		if (bCurrentLevelOnly)
 		{
-			// defer reattachment of decals until all level components have updated
-			TGuardValue<UBOOL> GuardAllowDecals(bAllowDecalAttach, FALSE);
-
+			check(CurrentLevel);
 			CurrentLevel->UpdateComponents();
 		}
-		TComponentReattachContext<UDecalComponent> PropagateDecalComponentChanges;
-	}
-	else
-	{
+		else
 		{
-			// defer reattachment of decals until all level components have updated
-			TGuardValue<UBOOL> GuardAllowDecals(bAllowDecalAttach, FALSE);
-
-			for( INT LevelIndex=0; LevelIndex<Levels.Num(); LevelIndex++ )
+			for (INT LevelIndex = 0; LevelIndex < Levels.Num(); ++LevelIndex)
 			{
-				ULevel* Level = Levels(LevelIndex);
-				Level->UpdateComponents();
+				Levels(LevelIndex)->UpdateComponents();
 			}
 		}
-		TComponentReattachContext<UDecalComponent> PropagateDecalComponentChanges;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	}
+	TComponentReattachContext<UDecalComponent> PropagateDecalComponentChanges;
+#endif
 }
 
 /**
@@ -1049,7 +1332,9 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FNavMeshWorld::ClearRefsToLevel(Level);
+#endif
 
 		// grab a list of all actor ref's
 		TArray<FActorReference*> ActorRefs;
@@ -1074,7 +1359,9 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FNavMeshWorld::GetActorReferences(ActorRefs,bIsRemovingLevel);
+#endif
 
 		//debugf(TEXT("%i total cross level actors after getactorreferences!"),ActorRefs.Num());
 #if 0
@@ -1100,17 +1387,23 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 				Nav->RemoveFromNavigationOctree();
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// loop through all levels and clear out cover refs to the level we are removing
 			for(INT LevelIdx=0;LevelIdx<GWorld->Levels.Num();++LevelIdx)
 			{
 				ULevel* CurLevel = GWorld->Levels(LevelIdx);
 				CurLevel->FixupCrossLevelCoverReferences( TRUE, NULL, Level );
 			}
+#endif
 
 		}
 		else
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if( ActorRefs.Num() > 0 )
+#else
 			if( ActorRefs.Num() > 0 || Level->CrossLevelCoverGuidRefs.Num() > 0 )
+#endif
 			{
 #if !FINAL_RELEASE
 				DOUBLE StartTime = appSeconds();
@@ -1137,12 +1430,14 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 					}
 
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					// loop through all levels and clear out cover refs to the level we are removing
 					for(INT LevelIdx=0;LevelIdx<GWorld->Levels.Num();++LevelIdx)
 					{
 						ULevel* CurLevel = GWorld->Levels(LevelIdx);
 						CurLevel->FixupCrossLevelCoverReferences( FALSE, &GuidHash, Level );
 					}
+#endif
 					
 
 					for (INT Idx = ActorRefs.Num()-1; Idx >=0; Idx--)
@@ -1170,7 +1465,9 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 				}
 #endif
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			FNavMeshWorld::PostCrossLevelRefsFixup(Level);
+#endif
 		}
 
 #if !FINAL_RELEASE
@@ -1417,9 +1714,11 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 		StreamingLevel->OldOffset	= StreamingLevel->Offset;
 		UBOOL			bMoveActors	= RelativeOffset.Size() > KINDA_SMALL_NUMBER;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Don't bother transforming if there isn't anything to do!
 		UBOOL		bTransformActors =  !StreamingLevel->LevelTransform.Equals(Level->AppliedLevelTransform);
 		Level->AppliedLevelTransform = StreamingLevel->LevelTransform;
+#endif
 
 		AWorldInfo*	WorldInfo	= GetWorldInfo();
 
@@ -1435,6 +1734,7 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 				}
 			}
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else if (bTransformActors)
 		{
 			for (TMap< UTexture2D*, TArray<FStreamableTextureInstance> >::TIterator It(Level->TextureToInstancesMap); It; ++It)
@@ -1446,6 +1746,7 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 				}
 			}
 		}
+#endif
 
 		// Iterate over all actors in the level and move them if necessary, associate them with the right world info, set the
 		// proper zone and clear their Kismet events.
@@ -1464,6 +1765,7 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 					Actor->PostEditMove( TRUE );
 					Actor->SetZone( 0, 1 );
 				}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				else if( bTransformActors )
 				{
 					Actor->Location = StreamingLevel->LevelTransform.TransformFVector(Actor->Location);
@@ -1473,6 +1775,7 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 					Actor->SetZone( 0, 1 );
 
 				}
+#endif
 				else
 				{
 					Actor->PhysicsVolume = WorldInfo->GetDefaultPhysicsVolume();
@@ -1748,10 +2051,12 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 		// GEMINI_TODO: A nicer precaching scheme.
 		GPrecacheNextFrame = TRUE;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (Level->PrecomputedLightVolume)
 		{
 			Level->PrecomputedLightVolume->AddToWorld(this);
 		}
+#endif
 
 		// Notify the texture streaming system now that everything is set up.
 		GStreamingManager->AddLevel( Level );
@@ -2079,12 +2384,14 @@ static void AsyncLevelLoadCompletionCallback( UObject* LevelPackage, void* /*Unu
 void UWorld::UpdateLevelStreaming( FSceneViewFamily* ViewFamily )
 {
 	SCOPE_CYCLE_COUNTER(STAT_UpdateLevelStreamingTime);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// do nothing if level streaming is frozen
 	if (bIsLevelStreamingFrozen)
 	{
 		return;
 	}
 
+#endif
 	AWorldInfo*	WorldInfo						= GetWorldInfo();
 	UBOOL		bLevelsHaveBeenUnloaded			= FALSE;
 	// whether one or more levels has a pending load request
@@ -2495,6 +2802,7 @@ UBOOL UWorld::AllowLevelLoadRequests()
 
 UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (ParseCommand(&Cmd,TEXT("PEER")))
 	{
 		if (PeerNetDriver != NULL)
@@ -2507,7 +2815,9 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
-	else if( NetDriver && NetDriver->Exec( Cmd, Ar ) )
+	else
+#endif
+	if( NetDriver && NetDriver->Exec( Cmd, Ar ) )
 	{
 		return 1;
 	}
@@ -2697,6 +3007,7 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		GLogDetailedComponentUpdateStats = !GLogDetailedComponentUpdateStats;
 		return 1;
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else if (ParseCommand(&Cmd, TEXT("LOGACTORCOUNTS")))
 	{
 		Ar.Logf(TEXT("Num Actors: %i"), FActorIteratorBase::GetActorCount());
@@ -2710,6 +3021,7 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		return 1;
 	}
+#endif
 	else if( Hash->Exec(Cmd,Ar) )
 	{
 		return 1;
@@ -3108,10 +3420,12 @@ void UWorld::CleanupWorld(UBOOL bSessionEnded)
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if(NavMeshWorld != NULL)
 	{
 		NavMeshWorld->ClearAllNavMeshRefs();
 	}
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -3217,12 +3531,14 @@ void UWorld::AddLevelNavList( ULevel *Level, UBOOL bDebugNavList )
 			Info->CoverList = Level->CoverListStart; 
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// and... the pylon list!
 		if(Level->PylonListStart != NULL && Level->PylonListEnd != NULL)
 		{
 			Level->PylonListEnd->NextPylon = Info->PylonList;
 			Info->PylonList = Level->PylonListStart;
 		}
+#endif
 
 		//debug
 		CHECKNAVLIST(bDebugNavList , FString::Printf(TEXT("AddLevelNavList %s"), *Level->GetFullName()));
@@ -3300,6 +3616,7 @@ void UWorld::RemoveLevelNavList( ULevel *Level, UBOOL bDebugNavList )
 		}
 
 		
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Yay, and the pylon list
 		if (Level->PylonListStart != NULL && Level->PylonListEnd!= NULL)
 		{
@@ -3331,6 +3648,8 @@ void UWorld::RemoveLevelNavList( ULevel *Level, UBOOL bDebugNavList )
 				Level->PylonListEnd->NextPylon = NULL;
 			}
 		}
+#endif
+
 	}
 
 }
@@ -3565,6 +3884,29 @@ APhysicsVolume* UWorld::GetDefaultPhysicsVolume() const
 APhysicsVolume* UWorld::GetPhysicsVolume(FVector Loc, AActor *A, UBOOL bUseTouch) const
 {
 	return GetWorldInfo()->GetPhysicsVolume(Loc,A,bUseTouch);
+}
+
+/**
+ * Activates LevelStartup and/or LevelBeginning events in the sequences in the world
+ *
+ * @param bShouldActivateLevelStartupEvents If TRUE, will activate all LevelStartup events
+ * @param bShouldActivateLevelBeginningEvents If TRUE, will activate all LevelBeginning events
+ * @param bShouldActivateLevelLoadedEvents If TRUE, will activate all LevelLoadedAndVisible events
+ */
+void AWorldInfo::NotifyMatchStarted(UBOOL bShouldActivateLevelStartupEvents, UBOOL bShouldActivateLevelBeginningEvents, UBOOL bShouldActivateLevelLoadedEvents)
+{
+	for (INT LevelIdx = 0; LevelIdx < GWorld->Levels.Num(); LevelIdx++)
+	{
+		ULevel* const Level = GWorld->Levels(LevelIdx);
+		for (INT SeqIdx = 0; SeqIdx < Level->GameSequences.Num(); SeqIdx++)
+		{
+			USequence* Seq = Level->GameSequences(SeqIdx);
+			if(Seq)
+			{
+				Seq->NotifyMatchStarted(bShouldActivateLevelStartupEvents, bShouldActivateLevelBeginningEvents, bShouldActivateLevelLoadedEvents);
+			}
+		}
+	}
 }
 
 /**
@@ -4537,6 +4879,7 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 					EntryURL = TEXT("?closed");
 				}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				// Try to initiate host migration
 				AWorldInfo* WorldInfo = GetWorldInfo();
 				const UBOOL bHostMigrationStarted = WorldInfo != NULL && WorldInfo->BeginHostMigration();
@@ -4546,6 +4889,9 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 					// pass the value of Text to Browse somehow
 					GEngine->SetClientTravel(*EntryURL, TRAVEL_Absolute);					
 				}
+#else
+				GEngine->SetClientTravel(*EntryURL, TRAVEL_Absolute);
+#endif
 				break;
 			}
 			case NMT_Uses:
@@ -4597,6 +4943,7 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 
 				break;
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			case NMT_PeerConnect:
 			{
 				// Client was just told about a new client peer by the server.
@@ -4641,6 +4988,7 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 				break;
 			}			
 
+#endif
 			case NMT_ClientAuthRequest:
 			{
 				QWORD ServerUID;
@@ -5303,6 +5651,7 @@ void UWorld::BuildServerMasterMap(void)
 	UPackage::NetObjectNotifies.AddItem(NetDriver);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  *	Sets the persistent FaceFXAnimSet to the given one...
  *
@@ -5423,6 +5772,7 @@ void UWorld::MountPersistentFaceFXAnimSetOnActor(AActor* InActor)
 }
 
 
+#endif
 /** asynchronously loads the given levels in preparation for a streaming map transition.
  * @param LevelNames the names of the level packages to load. LevelNames[0] will be the new persistent (primary) level
  */
@@ -5470,7 +5820,11 @@ void AWorldInfo::CancelPendingMapChange()
  * if a map change is being prepared but isn't ready yet, the transition code will block until it is
  * wait until IsMapChangeReady() returns true if this is undesired behavior
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void AWorldInfo::CommitMapChange(UBOOL bShouldSkipLevelStartupEvent, UBOOL bShouldSkipLevelBeginningEvent)
+#else
 void AWorldInfo::CommitMapChange()
+#endif
 {
 	// Only the game can do async map changes.
 	UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
@@ -5478,12 +5832,18 @@ void AWorldInfo::CommitMapChange()
 	{
 		if( IsPreparingMapChange() )
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			GameEngine->bShouldSkipLevelStartupEvent = bShouldSkipLevelStartupEvent != FALSE;
+			GameEngine->bShouldSkipLevelBeginningEvent = bShouldSkipLevelBeginningEvent != FALSE;
+#endif
 			GameEngine->bShouldCommitPendingMapChange = TRUE;
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else
 		{
 			debugf(TEXT("AWorldInfo::CommitMapChange being called without a pending map change!"));
 		}
+#endif
 	}
 }
 
@@ -5761,8 +6121,10 @@ void FSeamlessTravelHandler::Tick()
 				UAnimSet::ClearAllAnimSetLinkupCaches();
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// Unmount the PersistentFaceFXAnimSet from all pawns
 			GWorld->SetPersistentFaceFXAnimSet(NULL);
+#endif
 
 			// Make sure there are no pending visibility requests.
 			GWorld->FlushLevelStreaming( NULL, TRUE );
@@ -5850,10 +6212,12 @@ void FSeamlessTravelHandler::Tick()
 					}
 					// add to new world's actor list and remove from old
 					NewWorld->PersistentLevel->Actors.AddItem(TheActor);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					if (TheActor->WantsTick())
 					{
 						NewWorld->PersistentLevel->TickableActors.AddItem(TheActor);
 					}
+#endif
 				}
 				else
 				{
@@ -5898,6 +6262,7 @@ void FSeamlessTravelHandler::Tick()
 			{
 				NewWorld->GetNetDriver()->Notify = NewWorld;
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// copy peer net driver to new world as well
 			NewWorld->PeerNetDriver = GWorld->PeerNetDriver;
 			if (NewWorld->PeerNetDriver)
@@ -5905,6 +6270,7 @@ void FSeamlessTravelHandler::Tick()
 				NewWorld->PeerNetDriver->Notify = NewWorld;
 			}
 
+#endif
 #if WITH_STEAMWORKS_SOCKETS
 			// Copy redirect net driver to new world
 			NewWorld->RedirectNetDriver = GWorld->RedirectNetDriver;
@@ -6371,6 +6737,7 @@ AWorldInfo* AWorldInfo::GetWorldInfo(void)
 	return GWorld ? GWorld->GetWorldInfo() : NULL;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Try to start the process of host migration. This is called when server disconnect is detected.
  * If host migration can't be started then fall back to the normal disconnect process.
@@ -6423,6 +6790,7 @@ UBOOL AWorldInfo::BeginHostMigration()
 	return bResult;
 }
 
+#endif
 /** 
  * Update the current host migration progress
  * 
@@ -6640,6 +7008,7 @@ UBOOL ULevelStreamingAlwaysLoaded::ShouldBeLoaded( const FVector& ViewLocation )
 	return TRUE;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UWorld::DumpCoverStats()
 {
 	AWorldInfo* Info = GetWorldInfo();
@@ -6755,6 +7124,7 @@ void UWorld::DumpCoverStats()
 	warnf(TEXT("+++	Total Inside LEVELS Bytes: %d"), TotalLevelBYTES );
 	warnf(TEXT("TOTAL BYTES: %d"),TotalBytes);
 }
+#endif
 
 UBOOL AWorldInfo::RegisterAttractor(AWorldAttractor* Attractor)
 {

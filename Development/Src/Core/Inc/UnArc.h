@@ -7,6 +7,8 @@
 	Forward declarations.
 -----------------------------------------------------------------------------*/
 
+#include "UnArcMemory.h"
+
 struct FUntypedBulkData;
 
 /*-----------------------------------------------------------------------------
@@ -175,17 +177,8 @@ public:
 #else
 		UBOOL SwapBytes = ArIsPersistent;
 #endif
-		if( SwapBytes )
-		{
-			// Transferring between memory and file, so flip the byte order.
-			for( INT i=Length-1; i>=0; i-- )
-				Serialize( (BYTE*)V + i, 1 );
-		}
-		else
-		{
-			// Transferring around within memory, so keep the byte order.
-			Serialize( V, Length );
-		}
+		UE3::Core::Detail::SerializeByteOrder(V, static_cast<std::size_t>(Length), SwapBytes != FALSE,
+			[this](void* Data, std::size_t Num) { Serialize(Data, static_cast<INT>(Num)); });
 		return *this;
 	}
 #endif

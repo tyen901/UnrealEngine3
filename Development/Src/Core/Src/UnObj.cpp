@@ -87,10 +87,6 @@ DECLARE_CYCLE_STAT(TEXT("LoadLocalized"),STAT_LoadLocalized,STATGROUP_Object);
 DECLARE_CYCLE_STAT(TEXT("LoadObject"),STAT_LoadObject,STATGROUP_Object);
 DECLARE_DWORD_COUNTER_STAT(TEXT("FindObject"),STAT_FindObject,STATGROUP_Object);
 DECLARE_DWORD_COUNTER_STAT(TEXT("FindObjectFast"),STAT_FindObjectFast,STATGROUP_Object);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("NameTable Entries"),STAT_NameTableEntries,STATGROUP_Object);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("NameTable ANSI Entries"),STAT_NameTableAnsiEntries,STATGROUP_Object);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("NameTable Unicode Entries"),STAT_NameTableUnicodeEntries,STATGROUP_Object);
-DECLARE_MEMORY_STAT(TEXT("NameTable Memory Size"),STAT_NameTableMemorySize,STATGROUP_Object);
 DECLARE_CYCLE_STAT(TEXT("~UObject"),STAT_DestroyObject,STATGROUP_Object);
 
 /*-----------------------------------------------------------------------------
@@ -105,13 +101,21 @@ UObject::UObject( const UObject& Src )
 		appErrorf( TEXT("Attempt to copy-construct %s from %s"), *GetFullName(), *Src.GetFullName() );
 }
 UObject::UObject( ENativeConstructor, UClass* InClass, const TCHAR* InName, const TCHAR* InPackageName, EObjectFlags InFlags )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+:	Index			( INDEX_NONE )
+,	ObjectFlags		( InFlags | RF_Native | RF_RootSet | RF_DisregardForGC )
+,	HashNext		( NULL													)
+#else
 :	HashNext		( NULL													)
 ,	ObjectFlags		( InFlags | RF_Native | RF_RootSet | RF_DisregardForGC	)	
+#endif
 ,	HashOuterNext	( NULL													)
 ,	StateFrame		( NULL													)
 ,	_Linker			( NULL													)
 ,	_LinkerIndex	( (PTRINT)INDEX_NONE									)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP) || !_WINDOWS || PLATFORM_64BITS
 ,	Index			( INDEX_NONE											)
+#endif
 ,	Outer			( NULL													)
 ,	Name			( NAME_None												)
 ,	Class			( InClass												)
@@ -134,12 +138,20 @@ UObject::UObject( ENativeConstructor, UClass* InClass, const TCHAR* InName, cons
 		Register();
 }
 UObject::UObject( EStaticConstructor, const TCHAR* InName, const TCHAR* InPackageName, EObjectFlags InFlags )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+:	Index			( INDEX_NONE )
+,	ObjectFlags		( InFlags | RF_Native | RF_RootSet | RF_DisregardForGC )
+,	HashNext		( NULL													)
+#else
 :	HashNext		( NULL													)
 ,	ObjectFlags		( InFlags | RF_Native | RF_RootSet | RF_DisregardForGC	)
+#endif
 ,	StateFrame		( NULL													)
 ,	_Linker			( NULL													)
 ,	_LinkerIndex	( (PTRINT)INDEX_NONE									)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP) || !_WINDOWS || PLATFORM_64BITS
 ,	Index			( INDEX_NONE											)
+#endif
 ,	Outer			( NULL													)
 ,	Name			( NAME_None												)
 ,	Class			( NULL													)
@@ -1797,18 +1809,35 @@ void UObject::Serialize( FArchive& Ar )
 void UObject::SerializeScriptProperties( FArchive& Ar, UObject* DiffObject/*=NULL*/, INT DiffCount/*=0*/ ) const
 {
 	Ar.MarkScriptSerializationStart(this);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if ((Ar.IsLoading() || Ar.IsSaving()) && !Ar.IsTransacting())
+#else
 	if( HasAnyFlags(RF_ClassDefaultObject) )
 	{
 		Ar.StartSerializingDefaults();
 	}
 
 	if( (Ar.IsLoading() || Ar.IsSaving()) && !Ar.WantBinaryPropertySerialization() )
+#endif
 	{
 		if ( DiffObject == NULL )
 		{
 			DiffObject = GetArchetype();
 		}
-		GetClass()->SerializeTaggedProperties( Ar, (BYTE*)this, HasAnyFlags(RF_ClassDefaultObject) ? Class->GetSuperClass() : Class, (BYTE*)DiffObject, DiffCount );		
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const UBOOL bSerializingDefaults = HasAnyFlags(RF_ClassDefaultObject);
+		if (bSerializingDefaults)
+		{
+			Ar.StartSerializingDefaults();
+		}
+#endif
+		GetClass()->SerializeTaggedProperties( Ar, (BYTE*)this, HasAnyFlags(RF_ClassDefaultObject) ? Class->GetSuperClass() : Class, (BYTE*)DiffObject, DiffCount );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (bSerializingDefaults)
+		{
+			Ar.StopSerializingDefaults();
+		}
+#endif
 	}
 	else if ( Ar.GetPortFlags() != 0 )
 	{
@@ -1828,6 +1857,7 @@ void UObject::SerializeScriptProperties( FArchive& Ar, UObject* DiffObject/*=NUL
 		GetClass()->SerializeBin( Ar, (BYTE*)this, 0 );
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (HasAnyFlags(RF_HasStack) && StateFrame->Locals != NULL)
 	{
 		SerializeStateLocals(Ar);
@@ -1837,6 +1867,7 @@ void UObject::SerializeScriptProperties( FArchive& Ar, UObject* DiffObject/*=NUL
 	{
 		Ar.StopSerializingDefaults();
 	}
+#endif
 	Ar.MarkScriptSerializationEnd(this);
 }
 
@@ -2065,7 +2096,7 @@ void UObject::ExportProperties
 						BYTE* DiffData = DiffArr && DynamicArrayIndex < DiffArr->Num()
 							? (BYTE*)DiffArr->GetData() + DynamicArrayIndex * InnerProp->ElementSize
 							: NULL;
-						if (DiffData == NULL && (InnerProp->GetClass()->ClassCastFlags & CASTCLASS_UStructProperty))
+						if (DiffData == NULL && (InnerProp->GetClass()->MatchesCastType<UStructProperty>()))
 						{
 							DiffData = ((UStructProperty*)InnerProp)->Struct->GetDefaults();
 						}
@@ -2640,12 +2671,17 @@ void UObject::LoadConfig( UClass* ConfigClass/*=NULL*/, const TCHAR* InFilename/
 		debugfSuppressed(NAME_DevSave, TEXT("(%s) '%s' loading configuration for property %s from %s"), *ConfigClass->GetName(), *GetName(), *PropertyToLoad->GetName(), *Filename);
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (UProperty* Property = ConfigClass->ConfigLink; Property; Property = Property->ConfigLinkNext)
+	{
+#else
 	for ( UProperty* Property = ConfigClass->PropertyLink; Property; Property = Property->PropertyLinkNext )
 	{
 		if ( !Property->HasAnyPropertyFlags(CPF_Config) )
 		{
 			continue;
 		}
+#endif
 
 		// if we're only supposed to load the value for a specific property, skip all others
 		if ( PropertyToLoad != NULL && PropertyToLoad != Property )
@@ -3222,12 +3258,17 @@ void UObject::SaveConfig( QWORD Flags, const TCHAR* InFilename )
 		Section = PathNameString + TEXT(" ") + GetClass()->GetName();
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (UProperty* Property = GetClass()->ConfigLink; Property; Property = Property->ConfigLinkNext)
+	{
+#else
 	for ( UProperty* Property = GetClass()->PropertyLink; Property; Property = Property->PropertyLinkNext )
 	{
 		if ( !Property->HasAnyPropertyFlags(CPF_Config) )
 		{
 			continue;
 		}
+#endif
 
 		if( (Property->PropertyFlags & Flags) == Flags )
 		{
@@ -3844,12 +3885,17 @@ void UObject::InitProperties( BYTE* Data, INT DataCount, UClass* DefaultsClass, 
 		checkSlow(DestObject);
 		BYTE* ClassDefaults = DefaultsClass->GetDefaults();		
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		for (UProperty* P = DestObject->GetClass()->TransientLink; P; P = P->TransientLinkNext)
+		{
+#else
 		for( UProperty* P=DestObject->GetClass()->PropertyLink; P; P = P->PropertyLinkNext )
-		{		
+		{
 			if( !P->HasAnyPropertyFlags(CPF_Transient|CPF_DuplicateTransient) )
 			{
 				continue;
 			}
+#endif
 
 			// Bools are packed bitfields which might contain both transient and non- transient members so we can't use memcpy.
 			if( Cast<UBoolProperty>(P,CLASS_IsAUBoolProperty) )
@@ -3990,12 +4036,22 @@ void* UObject::GetInterfaceAddress( UClass* InterfaceClass )
 		{
 			for( UClass* CurrentClass=GetClass(); Result == NULL && CurrentClass != NULL; CurrentClass = CurrentClass->GetSuperClass() )
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				for (UClass::FImplementedInterfaceMap::TIterator It(CurrentClass->Interfaces); It; ++It)
+				{
+					UClass* ImplementedInterfaceClass = It.Key();
+#else
 				for (TArray<FImplementedInterface>::TIterator It(CurrentClass->Interfaces); It; ++It)
 				{
 					UClass* ImplementedInterfaceClass = It->Class;
+#endif
 					if ( ImplementedInterfaceClass == InterfaceClass || ImplementedInterfaceClass->IsChildOf(InterfaceClass) )
 					{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						UProperty* VfTableProperty = It.Value();
+#else
 						UProperty* VfTableProperty = It->PointerProperty;
+#endif
 						if ( VfTableProperty != NULL )
 						{
 							checkSlow(VfTableProperty->ArrayDim == 1);
@@ -4333,16 +4389,6 @@ void UObject::StaticTick( FLOAT DeltaTime )
 	// VerifyObjectHash();
 
 #if STATS
-	// Set name table stats.
-	INT NameTableEntries = FName::GetMaxNames();
-	INT NameTableAnsiEntries = FName::GetNumAnsiNames();
-	INT NameTableUnicodeEntries = FName::GetNumUnicodeNames();
-	INT NameTableMemorySize = FName::GetNameTableMemorySize();
-	SET_DWORD_STAT( STAT_NameTableEntries, NameTableEntries );
-	SET_DWORD_STAT( STAT_NameTableAnsiEntries, NameTableAnsiEntries );
-	SET_DWORD_STAT( STAT_NameTableUnicodeEntries, NameTableUnicodeEntries);
-	SET_DWORD_STAT( STAT_NameTableMemorySize, NameTableMemorySize );
-
 	// Set async I/O bandwidth stats.
 	static DWORD PreviousReadSize	= 0;
 	static DWORD PrevioudReadCount	= 0;
@@ -4888,9 +4934,8 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 	else if( ParseCommand(&Str,TEXT("DUMPNATIVES")) )
 	{
 #if _MSC_VER
-		// ISO C++ forbids taking the address of a bound member function to form a pointer to member function.  Say `&UObject::execUndefined'.
 		for( INT i=0; i<EX_Max; i++ )
-			if( GNatives[i] == &execUndefined )
+			if( GNatives[i] == &UObject::execUndefined )
 				debugf( TEXT("Native index %i is available"), i );
 #endif
 		return TRUE;
@@ -5009,15 +5054,15 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 					if (bResult)
 					{
 						FString ExtraInfo;
-						if (It->GetClass()->ClassCastFlags & CASTCLASS_UStructProperty)
+						if (It->GetClass()->MatchesCastType<UStructProperty>())
 						{
 							ExtraInfo = *Cast<UStructProperty>(*It)->Struct->GetName();
 						}
-						else if (It->GetClass()->ClassCastFlags & CASTCLASS_UClassProperty)
+						else if (It->GetClass()->MatchesCastType<UClassProperty>())
 						{
 							ExtraInfo = FString::Printf(TEXT("class<%s>"), *Cast<UClassProperty>(*It)->MetaClass->GetName());
 						}
-						else if (It->GetClass()->ClassCastFlags & CASTCLASS_UObjectProperty)
+						else if (It->GetClass()->MatchesCastType<UObjectProperty>())
 						{
 							ExtraInfo = *Cast<UObjectProperty>(*It)->PropertyClass->GetName();
 						}
@@ -5436,7 +5481,10 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 		else if( ParseCommand(&Str,TEXT("HASH")) )
 		{
 			// Hash info.
-			FName::DisplayHash( Ar );
+			const auto NameStats = UE3::Core::GetWindowsProcessNamePool().GetHashStatistics();
+			Ar.Logf(TEXT("Hash: %i names, %i/%i hash bins, Mem in bytes %i"), static_cast<INT>(NameStats.Names),
+				static_cast<INT>(NameStats.OccupiedBuckets), static_cast<INT>(UE3::Core::FNameDefs::NameHashBucketCount),
+				static_cast<INT>(NameStats.ReportedBytes));
 			INT ObjCount=0, HashCount=0;
 			for( FObjectIterator It; It; ++It )
 				ObjCount++;
@@ -5875,13 +5923,13 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 						// go up the class hierarchy chain, using a trail pointer Depth away
 						for (INT Up = 0; Up < Depth && Travel != UObject::StaticClass(); Up++)
 						{
-							Travel = (UClass*)Travel->SuperStruct;
+							Travel = Travel->GetSuperClass();
 						}
 						// when travel is a UObject, ClassToUse will be pointing to a class Depth away
 						while (Travel != UObject::StaticClass())
 						{
-							Travel = (UClass*)Travel->SuperStruct;
-							ClassToUse = (UClass*)ClassToUse->SuperStruct;
+							Travel = Travel->GetSuperClass();
+							ClassToUse = ClassToUse->GetSuperClass();
 						}
 					}
 
@@ -5973,7 +6021,8 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 				{
 					if( Linker->NameMap(j) != NAME_None )
 					{
-						NameSize += FNameEntry::GetSize( *Linker->NameMap(j).ToString() );
+						NameSize += static_cast<INT>(UE3::Core::GetWindowsProcessNamePool().EntryAllocationSize(
+							Linker->NameMap(j).GetIndex()));
 					}
 				}
 				Ar.Logf
@@ -6258,13 +6307,13 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			// We don't want to bloat GSys->Suppress with the entire list of FNames so we only set the
 			// suppression flag for all currently active names and leave GSys->Suppress be.
-			INT MaxNames = FName::GetMaxNames();			
-			for( INT NameIndex=0; NameIndex<MaxNames; NameIndex++ )
+			auto& Names = UE3::Core::GetWindowsProcessNamePool();
+			const INT NameCount = static_cast<INT>(Names.EntryCount());
+			for (INT NameIndex = 0; NameIndex < NameCount; ++NameIndex)
 			{
-				FNameEntry* NameEntry = FName::GetEntry(NameIndex);
-				if( NameEntry )
+				if (Names.GetEntry(NameIndex))
 				{
-					NameEntry->SetFlags(RF_Suppress);
+					Names.SetEntryFlags(NameIndex, RF_Suppress);
 				}
 			}
 		}
@@ -6283,13 +6332,13 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 		if( EventName == NAME_All )
 		{
 			// Iterate over all names, clearing suppression flag.
-			INT MaxNames = FName::GetMaxNames();			
-			for( INT NameIndex=0; NameIndex<MaxNames; NameIndex++ )
+			auto& Names = UE3::Core::GetWindowsProcessNamePool();
+			const INT NameCount = static_cast<INT>(Names.EntryCount());
+			for (INT NameIndex = 0; NameIndex < NameCount; ++NameIndex)
 			{
-				FNameEntry* NameEntry = FName::GetEntry(NameIndex);
-				if( NameEntry )
+				if (Names.GetEntry(NameIndex))
 				{
-					NameEntry->ClearFlags(RF_Suppress);
+					Names.ClearEntryFlags(NameIndex, RF_Suppress);
 				}
 			}
 			// Empty serialized array of suppressed names.
@@ -6731,13 +6780,6 @@ UPackage* UObject::CreatePackage( UObject* InOuter, const TCHAR* PackageName, UB
 	{
 		InName = PackageName;
 	}
-	if( InName.EndsWith( TEXT( "." ) ) )
-	{
-		FString InName2 = InName.Left( InName.Len() - 1 );
-		debugf( TEXT( "Invalid Package Name entered - '%s' renamed to '%s'" ), *InName, *InName2 );
-		InName = InName2;
-	}
-
 	if(InName.Len() == 0)
 	{
 		InName = MakeUniqueObjectName( InOuter, UPackage::StaticClass() ).ToString();
@@ -6747,11 +6789,6 @@ UPackage* UObject::CreatePackage( UObject* InOuter, const TCHAR* PackageName, UB
 	ResolveName( InOuter, InName, 1, 0, bRemappedPackageName );
 
 	UPackage* Result = NULL;
-	if ( InName.Len() == 0 )
-	{
-		appErrorf( *LocalizeError(TEXT("EmptyPackageName"), TEXT("Core")) );
-	}
-
 	if ( InName != TEXT("None") )
 	{
 		Result = FindObject<UPackage>( InOuter, *InName );
@@ -6761,10 +6798,6 @@ UPackage* UObject::CreatePackage( UObject* InOuter, const TCHAR* PackageName, UB
 			// default is for packages to be downloadable
 			Result->PackageFlags |= PKG_AllowDownload;
 		}
-	}
-	else
-	{
-		appErrorf( *LocalizeError(TEXT("PackageNamedNone"), TEXT("Core")) );
 	}
 	return Result;
 }
@@ -7667,16 +7700,7 @@ FName UObject::MakeUniqueObjectName( UObject* Parent, UClass* Class, FName BaseN
 	{
 		do
 		{
-			// create the next name in the sequence for this class
-			if (BaseNameIndex == NAME_Package)
-			{
-				//package names should default to "Untitled"
-				TestName = FName(NAME_Untitled, ++Class->ClassUnique);
-			}
-			else
-			{
-				TestName = FName(BaseNameIndex, ++Class->ClassUnique);
-			}
+			TestName = FName(BaseNameIndex, ++Class->ClassUnique);
 		} 
 		while( StaticFindObjectFastInternal( NULL, Parent, TestName, FALSE, Parent==ANY_PACKAGE, 0 ) );
 	} 
@@ -7954,7 +7978,9 @@ UObject* UObject::StaticAllocateObject
 	UObject*		DefaultObject				= NULL;
 	UObject*		ObjectArchetype				= InTemplate;
 	DWORD			ClassFlags					= 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	DWORD			CastFlags					= CASTCLASS_None;
+#endif
 	void			(*ClassConstructor)(void*)	= NULL;
 	ULinkerLoad*	Linker						= NULL;
 	INT				LinkerIndex					= INDEX_NONE;
@@ -7966,10 +7992,10 @@ UObject* UObject::StaticAllocateObject
 	 * its ClassStaticConstructor
 	 */
 	// the class's StaticConstructor method
-	void			(UObject::*StaticClassConstructor)() = NULL;
+	FNativeClassDefaultCallback StaticClassConstructor = NULL;
 
 	// the class's StaticInitialize method
-	void			(UObject::*StaticClassInitializer)() = NULL;
+	FNativeClassDefaultCallback StaticClassInitializer = NULL;
 
 	if( Obj == NULL )
 	{
@@ -8109,8 +8135,12 @@ UObject* UObject::StaticAllocateObject
 		if( Cls )
 		{
 			ClassWithin		 = Cls->ClassWithin;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			ClassFlags       = Cls->ClassFlags & (CLASS_Abstract | CLASS_RetailCastFlags);
+#else
 			ClassFlags       = Cls->ClassFlags & CLASS_Abstract;
 			CastFlags        = Cls->ClassCastFlags;
+#endif
 			ClassConstructor = Cls->ClassConstructor;
 			StaticClassConstructor = Cls->ClassStaticConstructor;
 			StaticClassInitializer = Cls->ClassStaticInitializer;
@@ -8219,7 +8249,9 @@ UObject* UObject::StaticAllocateObject
 	{
 		Cls->ClassWithin				= ClassWithin;
 		Cls->ClassFlags					|= ClassFlags;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Cls->ClassCastFlags				|= CastFlags;
+#endif
 		Cls->ClassConstructor			= ClassConstructor;
 		Cls->ClassStaticConstructor		= StaticClassConstructor;
 		Cls->ClassStaticInitializer		= StaticClassInitializer;
@@ -8912,9 +8944,9 @@ void UObject::SetLanguage( const TCHAR* LangExt, UBOOL bReloadObjects )
 UBOOL UObject::IsNameHashed(void)
 {
 	// Classes, default objects, packages, etc. need to be findable without knowing the outer
-	return Class->HasAnyCastFlag(CASTCLASS_UClass) ||
-		Class->HasAnyCastFlag(CASTCLASS_UEnum) ||
-		Class->HasAnyCastFlag(CASTCLASS_UScriptStruct) ||
+	return Class->MatchesCastType<UClass>() ||
+		Class->MatchesCastType<UEnum>() ||
+		Class->MatchesCastType<UScriptStruct>() ||
 		HasAnyFlags(RF_ClassDefaultObject) ||
 		Outer == NULL;
 }

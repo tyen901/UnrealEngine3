@@ -26,10 +26,8 @@ enum EBulkDataFlags
 	BULKDATA_Unused								= 1<<5,
 	/** If specified, only payload data will be written to archive.					*/
 	BULKDATA_StoreOnlyPayload					= 1<<6,
-	/** If set, payload should be [un]compressed using LZX during serialization.	*/
-	BULKDATA_SerializeCompressedLZX				= 1<<7,
 	/** Flag to check if either compression mode is specified						*/
-	BULKDATA_SerializeCompressed				= (BULKDATA_SerializeCompressedZLIB | BULKDATA_SerializeCompressedLZO | BULKDATA_SerializeCompressedLZX),
+	BULKDATA_SerializeCompressed				= (BULKDATA_SerializeCompressedZLIB | BULKDATA_SerializeCompressedLZO),
 
 };
 
@@ -325,10 +323,8 @@ public:
 	 * @param Ar	Archive to serialize with
 	 * @param Owner	Object owning the bulk data
 	 * @param Idx	Index of bulk data item being serialized
-	 * @param bSkipLoad	if set don't load data but rather seek over it and say we're empty
-	 *					(used when load time check determines this platform/detailmode/etc should use an empty resource)
 	 */
-	void Serialize(FArchive& Ar, UObject* Owner, INT Idx = INDEX_NONE, UBOOL bSkipLoad = FALSE);
+	void Serialize(FArchive& Ar, UObject* Owner, INT Idx = INDEX_NONE);
 
 	/**
 	 * Serialize (loading only) bulk data that was original saved via the TLazyArray.

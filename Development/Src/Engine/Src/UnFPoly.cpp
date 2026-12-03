@@ -92,7 +92,9 @@ void FPoly::Init()
 	PolyFlags       = PF_DefaultFlags;
 	Actor			= NULL;
 	Material        = NULL;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	RulesetVariation= NAME_None;
+#endif
 	ItemName        = NAME_None;
 	iLink           = INDEX_NONE;
 	iBrushPoly		= INDEX_NONE;
@@ -105,7 +107,9 @@ void FPoly::Init()
 	ChannelInitializer.bInitialized	= TRUE;
 	LightingChannels				= ChannelInitializer.Bitfield;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	LightmassSettings = FLightmassPrimitiveSettings(EC_NativeConstructor);
+#endif
 }
 
 /**
@@ -1373,7 +1377,15 @@ void UPolys::Modify(UBOOL bAlwaysMarkDirty)
 	Element.ModifyAllItems();
 }
 
-	// UObject interface.
+FArchive& operator<<(FArchive& Ar, FPoly& Poly)
+{
+	Ar << Poly.Base << Poly.Normal << Poly.TextureU << Poly.TextureV;
+	Ar << Poly.Vertices << Poly.PolyFlags;
+	Ar << Poly.Actor << Poly.ItemName << Poly.Material;
+	Ar << Poly.iLink << Poly.iBrushPoly;
+	return Ar << Poly.ShadowMapScale << Poly.LightingChannels;
+}
+
 void UPolys::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
@@ -1444,5 +1456,10 @@ void UPolys::PreSave()
 	}
 #endif // WITH_EDITORONLY_DATA
 }
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FPoly) == 0x64);
+static_assert(sizeof(UPolys) == 0x4c);
+#endif
 
 IMPLEMENT_CLASS(UPolys);

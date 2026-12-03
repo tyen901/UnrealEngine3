@@ -398,7 +398,7 @@ HRESULT FCapturePin::DoBufferProcessingLoop(void)
 						// stop or an error if it's reporting an error.
 						if(hr != S_OK)
 						{
-							debugf(TEXT("Deliver() returned %08x; stopping"), hr);
+							debugf(TEXT("Deliver() returned %08x; stopping"), static_cast<UINT>(hr));
 							return S_OK;
 						}
 					}

@@ -6,14 +6,24 @@
 #include "EnginePrivate.h"
 #include "UnFaceFXSupport.h"
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 using namespace OC3Ent;
 using namespace Face;
 #endif
 
 IMPLEMENT_CLASS(UFaceFXAnimSet);
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+#include "UnRetailFaceFX.h"
+
+const UE3::FaceFX::FAnimSet* UE3::FaceFX::GetRetailAnimSet(const UFaceFXAnimSet& Asset)
+{
+	return static_cast<const FAnimSet*>(Asset.InternalFaceFXAnimSet);
+}
+#endif
+
+
+#if WITH_FACEFX_SDK
 /** Map of all the FaceFXAssets to which a FaceFXAnimSet is mounted. */
 TMultiMap<UFaceFXAnimSet*, UFaceFXAsset*> GFaceFXAnimSetToAssetMap;
 
@@ -26,7 +36,7 @@ void UFaceFXAnimSet::CreateFxAnimSet( class UFaceFXAsset* FaceFXAsset )
 #if WITH_EDITORONLY_DATA
 	DefaultFaceFXAsset = FaceFXAsset;
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	if( DefaultFaceFXAsset && !InternalFaceFXAnimSet )
 	{
 		FxName AnimSetName(TCHAR_TO_ANSI(*GetName()));
@@ -46,7 +56,7 @@ void UFaceFXAnimSet::CreateFxAnimSet( class UFaceFXAsset* FaceFXAsset )
 #endif // WITH_EDITORONLY_DATA
 }
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 class FxAnimSet* UFaceFXAnimSet::GetFxAnimSet( void )
 {
 	if( !InternalFaceFXAnimSet )
@@ -60,7 +70,7 @@ class FxAnimSet* UFaceFXAnimSet::GetFxAnimSet( void )
 void UFaceFXAnimSet::FixupReferencedSoundCues()
 {
 #if WITH_EDITORONLY_DATA
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	NumLoadErrors = 0;
 	FxAnimSet* AnimSet = GetFxAnimSet();
 	if( AnimSet )
@@ -250,7 +260,7 @@ FString UFaceFXAnimSet::GetDesc()
 {
 	INT NumAnims = 0;
 	FString OriginalActorName;
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	FxAnimSet* AnimSet = GetFxAnimSet();
 	if( AnimSet )
 	{
@@ -274,7 +284,10 @@ void UFaceFXAnimSet::PostLoad()
 void UFaceFXAnimSet::FinishDestroy()
 {
 	// Clean up FaceFX stuff when the AnimSet gets garbage collected.
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	delete static_cast<UE3::FaceFX::FAnimSet*>(InternalFaceFXAnimSet);
+	InternalFaceFXAnimSet = NULL;
+#elif WITH_FACEFX_SDK
 	TArray<UFaceFXAsset*> OutAssets;
 	GFaceFXAnimSetToAssetMap.MultiFind(this, OutAssets);
 
@@ -303,7 +316,12 @@ void UFaceFXAnimSet::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
 
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	using namespace UE3::FaceFX;
+	SerializeRetailFaceFX<FAnimSet>(*this, Ar, RawFaceFXAnimSetBytes, RawFaceFXMiniSessionBytes, InternalFaceFXAnimSet, NumLoadErrors, ReadAnimSet);
+#else
+
+#if WITH_FACEFX_SDK
 	FxAnimSet* AnimSet = GetFxAnimSet();
 #endif
 
@@ -312,7 +330,7 @@ void UFaceFXAnimSet::Serialize(FArchive& Ar)
 	{
 		RawFaceFXAnimSetBytes.Empty();
 		
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if( AnimSet )
 		{
 			FxArchive::FxArchiveByteOrder ByteOrder = FxArchive::ABO_LittleEndian;
@@ -348,7 +366,7 @@ void UFaceFXAnimSet::Serialize(FArchive& Ar)
 		Ar << RawFaceFXAnimSetBytes;
 		Ar << RawFaceFXMiniSessionBytes;
 
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 		if( AnimSet )
 		{
 			delete AnimSet;
@@ -392,6 +410,7 @@ void UFaceFXAnimSet::Serialize(FArchive& Ar)
 		//Ar << RawFaceFXAnimSetBytes;
 		//Ar << RawFaceFXMiniSessionBytes;
 	}
+#endif
 }
 
 /**
@@ -421,7 +440,7 @@ void UFaceFXAnimSet::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripL
  */
 INT UFaceFXAnimSet::GetResourceSize()
 {
-#if WITH_FACEFX
+#if WITH_FACEFX_SDK
 	INT Size = 0;
 	if (!GExclusiveResourceSizeMode)
 	{	
@@ -469,7 +488,16 @@ INT UFaceFXAnimSet::GetResourceSize()
 /** Get list of FaceFX animations in this AnimSet. Names are in the form GroupName.AnimName.*/
 void UFaceFXAnimSet::GetSequenceNames(TArray<FString>& OutNames)
 {
-#if WITH_FACEFX
+#if UE3_RETAIL_OPEN_FACEFX
+	using namespace UE3::FaceFX;
+	if (const FAnimSet* AnimSet = GetRetailAnimSet(*this))
+	{
+		for (const FAnim& Anim : AnimSet->Group.Anims)
+		{
+			OutNames.AddItem(FString::Printf(TEXT("%s.%s"), ANSI_TO_TCHAR(AnimSet->Group.Name.c_str()), ANSI_TO_TCHAR(Anim.Name.c_str())));
+		}
+	}
+#elif WITH_FACEFX_SDK
 	FxAnimSet* AnimSet = GetFxAnimSet();
 	if(AnimSet)
 	{

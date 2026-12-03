@@ -186,7 +186,7 @@ void UEditorEngine::CreateSoundClassMenu( wxMenu* Parent )
 	UAudioDevice* AudioDevice = Client ? Client->GetAudioDevice() : NULL;
 	if( AudioDevice )
 	{
-		USoundClass* Master = AudioDevice->GetSoundClass( ( FName )NAME_Master );
+		USoundClass* Master = AudioDevice->GetSoundClass( FName(TEXT("Master")) );
 		if( Master )
 		{
 			RecursiveAddSoundClass( AudioDevice, Parent, Master, FName( TEXT( "Sound Classes: Master" ) ), IDMN_ObjectContext_SoundCue_SoundClasses_START );
@@ -238,7 +238,7 @@ void UEditorEngine::CreateSoundClassMenuForContentBrowser( TArray<FObjectSupport
 	UAudioDevice* AudioDevice = Client ? Client->GetAudioDevice() : NULL;
 	if( AudioDevice )
 	{
-		USoundClass* Master = AudioDevice->GetSoundClass( ( FName )NAME_Master );
+		USoundClass* Master = AudioDevice->GetSoundClass( FName(TEXT("Master")) );
 		if( Master )
 		{
 			RecursiveAddSoundClassForContentBrowser( AudioDevice, OutCommands, ParentIndex, Master, FName( TEXT( "Sound Classes: Master" ) ), IDMN_ObjectContext_SoundCue_SoundClasses_START );

@@ -131,18 +131,6 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 			);
 	}
 
-#if !UE3_LEAN_AND_MEAN
-	// ensure we are running against the proper D3DX runtime
-	if (!D3DXCheckVersion(D3D_SDK_VERSION, D3DX_SDK_VERSION))
-	{
-		appErrorf(
-			NAME_FriendlyError,
-			TEXT("The D3DX9 runtime version does not match what the application was built with (%d). Cannot continue."),
-			D3DX_SDK_VERSION
-			);
-	}
-#endif
-
 	AdapterIndex = D3DADAPTER_DEFAULT;
 	DeviceType = DEBUG_SHADERS ? D3DDEVTYPE_REF : D3DDEVTYPE_HAL;
 	if(SUCCEEDED(Direct3D->GetDeviceCaps(AdapterIndex,DeviceType,&DeviceCaps)))

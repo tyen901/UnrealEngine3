@@ -188,6 +188,10 @@ enum EClassFlags
 
 	CLASS_AllFlags			= 0xFFFFFFFF,
 };
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+inline constexpr DWORD CLASS_RetailCastFlags = CLASS_IsAUProperty | CLASS_IsAUObjectProperty |
+	CLASS_IsAUBoolProperty | CLASS_IsAUState | CLASS_IsAUFunction | CLASS_IsAUStructProperty;
+#endif
 
 /**
  * Flags used for quickly casting classes of certain types; all class cast flags are inherited
@@ -641,6 +645,26 @@ struct FReferencerInformationList
 // Declare the base UObject class.
 typedef const TCHAR* (*StaticConfigFunction)();
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+using FNativeClassDefaultCallback = void (*)(UObject*);
+
+template <auto Method>
+struct TNativeClassDefaultCallback;
+
+template <class Owner, void (Owner::*Method)()>
+struct TNativeClassDefaultCallback<Method>
+{
+	static void Invoke(UObject* Object)
+	{
+		(static_cast<Owner*>(Object)->*Method)();
+	}
+};
+#define UE3_NATIVE_DEFAULT_CALLBACK(Method) &TNativeClassDefaultCallback<Method>::Invoke
+#else
+using FNativeClassDefaultCallback = void (UObject::*)();
+#define UE3_NATIVE_DEFAULT_CALLBACK(Method) static_cast<FNativeClassDefaultCallback>(Method)
+#endif
+
 // These are external functions that the base class will declare as friends.
 void CheckNativeClassSizes();
 void LoadAllNativeScriptPackages();
@@ -838,8 +862,8 @@ void InitializePrivateStaticClass( class UClass* TClass_Super_StaticClass, class
 			StaticConfigName(), \
 			RF_Public | RF_Standalone | RF_Transient | RF_Native | RF_RootSet | RF_DisregardForGC, \
 			(void(*)(void*))TClass::InternalConstructor, \
-			(void(UObject::*)())&TClass::StaticConstructor, \
-			(void(UObject::*)())&TClass::InitializeIntrinsicPropertyValues \
+			UE3_NATIVE_DEFAULT_CALLBACK(&TClass::StaticConstructor), \
+			UE3_NATIVE_DEFAULT_CALLBACK(&TClass::InitializeIntrinsicPropertyValues) \
 		); \
 		check(ReturnClass); \
 		return ReturnClass; \
@@ -1067,6 +1091,9 @@ public:
 //
 // The base class of all objects.
 //
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+#pragma pack(push, 4)
+#endif
 class UObject
 #if VTABLE_AT_END_OF_CLASS
 	: public UObjectBase
@@ -1097,13 +1124,24 @@ class UObject
 private:
 	// Internal per-object variables.
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+	/** Index of object into GObjObjects array. */
+	INT								Index;
+
+#else
 	/** Next object in this hash bin. */
 	UObject*						HashNext;
 
+#endif
 	/** Flags used to track and report various object states. This needs to be 8 byte aligned on 32-bit
 	    platforms to reduce memory waste */
 	EObjectFlags					ObjectFlags;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+	/** Next object in this hash bin. */
+	UObject*						HashNext;
+
+#endif
 	/** Next object in the hash bin that includes outers */
 	UObject*						HashOuterNext;
 
@@ -1124,8 +1162,11 @@ private:
 	 */
 	PTRINT							_LinkerIndex;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP) || !_WINDOWS || PLATFORM_64BITS
 	/** Index of object into GObjObjects array. */
 	INT								Index;
+
+#endif
 
 	/** index into Outermost's NetObjects array, used for replicating references to this object
 	 * INDEX_None means references to this object cannot be replicated
@@ -2998,6 +3039,9 @@ public:
     DECLARE_FUNCTION(execVRandCone);
 	DECLARE_FUNCTION(execVRandCone2);
 	DECLARE_FUNCTION(execVLerp);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execVSmerp);
+#endif
 	DECLARE_FUNCTION(execVInterpTo);
 	DECLARE_FUNCTION(execClampLength);
 	DECLARE_FUNCTION(execNoZDot);
@@ -3028,6 +3072,9 @@ public:
 	DECLARE_FUNCTION(execOrthoRotation);
 	DECLARE_FUNCTION(execNormalize);
 	DECLARE_FUNCTION(execRLerp);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execRSmerp);
+#endif
 	DECLARE_FUNCTION(execRTransform);
 	DECLARE_FUNCTION(execRInterpTo);
 	DECLARE_FUNCTION(execNormalizeRotAxis);
@@ -3230,6 +3277,11 @@ public:
 	DECLARE_FUNCTION(execDebugBreak);
 	DECLARE_FUNCTION(execScriptTrace);
 	DECLARE_FUNCTION(execGetScriptTrace);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execGetStateStackSize);
+	DECLARE_FUNCTION(execGetStateStack);
+	DECLARE_FUNCTION(execScriptTraceString);
+#endif
 	DECLARE_FUNCTION(execSetUTracing);
 	DECLARE_FUNCTION(execIsUTracing);
 	DECLARE_FUNCTION(execHighNative0);
@@ -3308,6 +3360,10 @@ public:
 		ProcessEvent(FindFunctionChecked(NAME_ContinuedState),NULL);
 	}
 };
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+#pragma pack(pop)
+static_assert(sizeof(UObject) == 0x3c && alignof(UObject) == 4);
+#endif
 
 /*-----------------------------------------------------------------------------
 	FObjectDuplicationParameters.

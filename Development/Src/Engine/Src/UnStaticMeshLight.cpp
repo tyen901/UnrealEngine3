@@ -497,7 +497,7 @@ void UStaticMeshComponent::InvalidateLightingCache()
 	{
 		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowMaps.Num() > 0;
 		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowVertexBuffers.Num() > 0;
-		bHasStaticLightingData = bHasStaticLightingData || LODData(i).LightMap != NULL;
+		bHasStaticLightingData = bHasStaticLightingData || IsValidRef(LODData(i).LightMap);
 	}
 	if(bHasStaticLightingData)
 	{

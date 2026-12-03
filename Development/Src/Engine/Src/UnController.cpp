@@ -327,12 +327,14 @@ void APlayerController::ClientUpdateLevelStreamingStatus(FName PackageName, UBOO
 					LevelStreamingObject = CurrentLevelStreamingObject;
 					if (LevelStreamingObject != NULL)
 					{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 						// If we're unloading any levels, we need to request a one frame delay of garbage collection to make sure it happens after the level is actually unloaded
 						if (LevelStreamingObject->bShouldBeLoaded && !bNewShouldBeLoaded)
 						{
 							GWorld->DelayGarbageCollection();
 						}
 
+#endif
 						LevelStreamingObject->bShouldBeLoaded		= bNewShouldBeLoaded;
 						LevelStreamingObject->bShouldBeVisible		= bNewShouldBeVisible;
 						LevelStreamingObject->bShouldBlockOnLoad	= bNewShouldBlockOnLoad;
@@ -2966,6 +2968,7 @@ void APlayerController::PeerTravelAsHost(FLOAT TravelCountdownTimer,const FStrin
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Notify client peer to travel to the new host. RPC sent through peer net driver.
  *
@@ -3057,6 +3060,7 @@ void APlayerController::TellPeerToTravelToSession(struct FUniqueNetId ToPeerNetI
 	}
 }
 
+#endif
 /** allows the game code an opportunity to modify post processing settings
  * @param PPSettings - the post processing settings to apply
  */
@@ -3500,10 +3504,12 @@ void UCheatManager::DrawUnsupportingEdges(const FString& PawnClassName)
 	
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UCheatManager::DumpCoverStats()
 {
 	GWorld->DumpCoverStats();
 }
+#endif
 
 void UCheatManager::GetAnalyticsUserId()
 {

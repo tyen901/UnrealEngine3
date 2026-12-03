@@ -12,6 +12,7 @@
 #include "FileHelpers.h"
 #include "PropertyWindow.h"
 #include "TerrainEditor.h"
+#include "ScopedTransaction.h"
 
 #include "wx\spinctrl.h"
 
@@ -5824,14 +5825,6 @@ void WxTerrainEditor::FillTerrainCombo()
 	OnTerrainCombo(DummyEvent);
 }
 
-void WxTerrainEditor::SetInfoArraySize(INT Count)
-{
-	if (InfoBlocks.Num() < Count)
-	{
-		InfoBlocks.AddZeroed(Count - InfoBlocks.Num());
-	}
-}
-
 void WxTerrainEditor::FillInfoArray()
 {
 	TMap<PTRINT, UBOOL>	OpenMap;
@@ -5881,27 +5874,42 @@ void WxTerrainEditor::FillInfoArray()
 		FTerrainBrowserBlock*	Info;
 
 		ATerrain* Terrain = CurrentTerrain;
-		INT	CurrentCount	= 1;
+		INT NumBlocks = 1 + Terrain->Layers.Num() + Terrain->DecoLayers.Num();
+		for (INT Index = 0; Index < Terrain->Layers.Num(); ++Index)
+		{
+			const UTerrainLayerSetup* Setup = Terrain->Layers(Index).Setup;
+			if (Setup)
+			{
+				NumBlocks += Setup->Materials.Num();
+			}
+		}
+		if (bShowDecoarationMeshes)
+		{
+			for (INT Index = 0; Index < Terrain->DecoLayers.Num(); ++Index)
+			{
+				NumBlocks += Terrain->DecoLayers(Index).Decorations.Num();
+			}
+		}
 
-		InfoBlocks.Empty();
+		// Children keep pointers to their parents for the lifetime of this list.
+		InfoBlocks.Empty(NumBlocks);
+		InfoBlocks.AddZeroed(NumBlocks);
+		INT NextBlock = 0;
 
 		// Add the height map
-		SetInfoArraySize(CurrentCount);
-		InfoBlocks(CurrentCount - 1).SetupBlock(TLT_HeightMap, -1, 
+		Info = &InfoBlocks(NextBlock++);
+		Info->SetupBlock(TLT_HeightMap, -1, 
 				NULL, NULL, NULL, NULL, NULL, 
 				FALSE, TRUE, TRUE, Terrain->bHeightmapLocked, FALSE, FALSE, FALSE, 
 				FALSE, FALSE, FALSE, TRUE, FALSE, NULL);
-		InfoBlocks(CurrentCount - 1).SetDraw(TRUE);
-		CurrentCount++;
+		Info->SetDraw(TRUE);
 
 		// Layers...
 		if (Terrain->Layers.Num() > 0)
 		{
 			for (INT LayerIndex = 0; LayerIndex < Terrain->Layers.Num(); LayerIndex++)
 			{
-				SetInfoArraySize(CurrentCount);
-				Info	= &InfoBlocks(CurrentCount - 1);
-				CurrentCount++;
+				Info	= &InfoBlocks(NextBlock++);
 				FTerrainBrowserBlock*	LayerInfoBlock	= Info;
 
 				FTerrainLayer*		Layer	= &(Terrain->Layers(LayerIndex));
@@ -5934,11 +5942,8 @@ void WxTerrainEditor::FillInfoArray()
 					for (INT MatIndex = 0; MatIndex < LayerSetup->Materials.Num(); MatIndex++)
 					{
 						FTerrainFilteredMaterial* Material = &(LayerSetup->Materials(MatIndex));
-						SetInfoArraySize(CurrentCount);
-						Info	= &InfoBlocks(CurrentCount - 1);
-						CurrentCount++;
+						Info	= &InfoBlocks(NextBlock++);
 
-						FTerrainBrowserBlock*	TFMInfo	= Info;
 
 						UBOOL	bCanOpen	= FALSE;
 						UBOOL	bDispMap	= FALSE;
@@ -5970,9 +5975,7 @@ void WxTerrainEditor::FillInfoArray()
 		{
 			for (INT DecoLayerIndex = 0; DecoLayerIndex < Terrain->DecoLayers.Num(); DecoLayerIndex++)
 			{
-				SetInfoArraySize(CurrentCount);
-				Info	= &InfoBlocks(CurrentCount - 1);
-				CurrentCount++;
+				Info	= &InfoBlocks(NextBlock++);
 				FTerrainBrowserBlock*	DecoLayerInfoBlock	= Info;
 
 				FTerrainDecoLayer*	DecoLayer	= &(Terrain->DecoLayers(DecoLayerIndex));
@@ -6000,9 +6003,7 @@ void WxTerrainEditor::FillInfoArray()
 					for (INT DecoIndex = 0; DecoIndex < DecoLayer->Decorations.Num(); DecoIndex++)
 					{
 						FTerrainDecoration*	Decoration	= &(DecoLayer->Decorations(DecoIndex));
-						SetInfoArraySize(CurrentCount);
-						Info	= &InfoBlocks(CurrentCount - 1);
-						CurrentCount++;
+						Info	= &InfoBlocks(NextBlock++);
 
 						Info->SetupBlock(TLT_Decoration, DecoIndex, NULL, NULL, NULL, Decoration, NULL, 
 							FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, 
@@ -6023,12 +6024,6 @@ void WxTerrainEditor::FillInfoArray()
 				Info->ClearBlock();
 			}
 		}
-	}
-
-	// Debugging...
-	for (INT InfoIndex = 0; InfoIndex < InfoBlocks.Num(); InfoIndex++)
-	{
-		FTerrainBrowserBlock*	Info	= &InfoBlocks(InfoIndex);
 	}
 
 	UpdateScrollBar();
@@ -7567,10 +7562,14 @@ void WxTerrainEditor::ShiftSelected(UBOOL bUp)
 
 	if (SelectedChildBlock != -1)
 	{
-		ParentInfo	= Info;
-		Info		= &InfoBlocks(SelectedChildBlock);
+		Info = &InfoBlocks(SelectedChildBlock);
+		ParentInfo = Info->GetParentBlock();
 	}
 
+	const INT Delta = bUp ? -1 : 1;
+	const FString ShiftDescription = bUp
+		? LocalizeUnrealEd("TerrainBrowser_MoveLayerUp_ToolTip")
+		: LocalizeUnrealEd("TerrainBrowser_MoveLayerDown_ToolTip");
 	UBOOL bRefillInfo = FALSE;
 
 	if (Info)
@@ -7727,97 +7726,36 @@ void WxTerrainEditor::ShiftSelected(UBOOL bUp)
 			break;
 		case TLT_TerrainMaterial:
 		case TLT_FilteredMaterial:
+			if (ParentInfo && ParentInfo->GetLayerType() == TLT_Layer)
 			{
-				check(ParentInfo);
-				if (ParentInfo->GetLayerType() == TLT_Layer)
+				FTerrainLayer* Layer = ParentInfo->GetLayer();
+				UTerrainLayerSetup* Setup = Layer->Setup;
+				const INT Index = Info->GetArrayIndex();
+				if (Setup && Setup->Materials.IsValidIndex(Index) && Setup->Materials.IsValidIndex(Index + Delta))
 				{
-					FTerrainLayer* Layer = ParentInfo->GetLayer();
-					FTerrainFilteredMaterial* Material = Info->GetFilteredMaterial();
-
-					if (Layer && Layer->Setup && Material)
-					{
-						// Find the material in the array
-						INT	MaterialIndex = -1;
-						INT MaterialCount = Layer->Setup->Materials.Num();
-
-						for (INT Index = 0; Index < MaterialCount; Index++)
-						{
-							if (Layer->Setup->Materials(Index) == *Material)
-							{
-								MaterialIndex = Index;
-								break;
-							}
-						}
-
-						if (MaterialIndex != -1)
-						{
-							if (bUp)
-							{
-								if (MaterialIndex > 0)
-								{
-									FTerrainFilteredMaterial Temp = Layer->Setup->Materials(MaterialIndex - 1);
-									Layer->Setup->Materials(MaterialIndex - 1) = *Material;
-									Layer->Setup->Materials(MaterialIndex) = Temp;
-								}
-							}
-							else
-							{
-								if (MaterialIndex + 1 < MaterialCount)
-								{
-									FTerrainFilteredMaterial Temp = Layer->Setup->Materials(MaterialIndex + 1);
-									Layer->Setup->Materials(MaterialIndex + 1) = *Material;
-									Layer->Setup->Materials(MaterialIndex) = Temp;
-								}
-							}
-						}
-					}
+					const FScopedTransaction Transaction(*ShiftDescription);
+					Setup->SetFlags(RF_Transactional);
+					Setup->Modify();
+					Setup->Materials.SwapItems(Index, Index + Delta);
+					SetSelectedChildBlock(SelectedChildBlock + Delta);
+					FPropertyChangedEvent Change(FindFieldChecked<UArrayProperty>(UTerrainLayerSetup::StaticClass(), TEXT("Materials")));
+					Setup->PostEditChangeProperty(Change);
+					return;
 				}
 			}
 			break;
 		case TLT_Decoration:
+			if (ParentInfo && ParentInfo->GetLayerType() == TLT_DecoLayer)
 			{
-				if (ParentInfo->GetLayerType() == TLT_DecoLayer)
+				FTerrainDecoLayer* Layer = ParentInfo->GetDecoLayer();
+				const INT Index = Info->GetArrayIndex();
+				if (Layer->Decorations.IsValidIndex(Index) && Layer->Decorations.IsValidIndex(Index + Delta))
 				{
-					FTerrainDecoLayer* DecoLayer = ParentInfo->GetDecoLayer();
-					FTerrainDecoration* Decoration = Info->GetDecoration();
-
-					if (DecoLayer && Decoration)
-					{
-						// Find the decoration in the array
-						INT	DecorationIndex = -1;
-						INT DecorationCount = DecoLayer->Decorations.Num();
-
-						for (INT Index = 0; Index < DecorationCount; Index++)
-						{
-							if (DecoLayer->Decorations(Index) == *Decoration)
-							{
-								DecorationIndex = Index;
-								break;
-							}
-						}
-
-						if (DecorationIndex != -1)
-						{
-							if (bUp)
-							{
-								if (DecorationIndex > 0)
-								{
-									FTerrainDecoration Temp = DecoLayer->Decorations(DecorationIndex - 1);
-									DecoLayer->Decorations(DecorationIndex - 1) = *Decoration;
-									DecoLayer->Decorations(DecorationIndex) = Temp;
-								}
-							}
-							else
-							{
-								if (DecorationIndex + 1 < DecorationCount)
-								{
-									FTerrainDecoration Temp = DecoLayer->Decorations(DecorationIndex + 1);
-									DecoLayer->Decorations(DecorationIndex + 1) = *Decoration;
-									DecoLayer->Decorations(DecorationIndex) = Temp;
-								}
-							}
-						}
-					}
+					const FScopedTransaction Transaction(*ShiftDescription);
+					CurrentTerrain->Modify();
+					Layer->Decorations.SwapItems(Index, Index + Delta);
+					SetSelectedChildBlock(SelectedChildBlock + Delta);
+					bRefillInfo = TRUE;
 				}
 			}
 			break;

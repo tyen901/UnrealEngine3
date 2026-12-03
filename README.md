@@ -1,5 +1,26 @@
 # Unreal Engine 3 (10897)
 
+## Building this engine branch
+
+The generic Win32 editor uses UnrealBuildTool. With Visual Studio 2022 v143,
+C++/CLI, the Windows SDK, the .NET Framework 4.8 targeting pack, CMake,
+Ninja and Git available, run `BuildUnrealEd.cmd` from this checkout.
+It builds the editor dependencies and tools from source, then links
+`Binaries/Win32/UnrealEd.exe`. No consumer project is required.
+
+For the host engine libraries:
+
+```sh
+cmake -S . -B scratch/host -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build scratch/host --parallel
+```
+
+A consumer can add this directory with `add_subdirectory()` and link
+`UE3::Core`, `UE3::Engine`, or finer-grained engine targets. The Win32
+retail-format object target is opt-in (`UE3_BUILD_RETAIL_RUNTIME=ON`).
+It contains engine code only; consumers provide the game startup interface
+in `Development/Src/Launch/Inc/UE3GameStartup.h`.
+
 A list of useful references that people may need.
 
 ## Variables

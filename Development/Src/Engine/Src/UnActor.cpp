@@ -97,6 +97,10 @@ IMPLEMENT_CLASS(AVehicle);
 IMPLEMENT_CLASS(ALadder);
 IMPLEMENT_CLASS(UDamageType);
 IMPLEMENT_CLASS(UKillZDamageType);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(ABrush) == 0x1e4);
+#endif
+
 IMPLEMENT_CLASS(ABrush);
 IMPLEMENT_CLASS(ABrushShape);
 IMPLEMENT_CLASS(AVolume);
@@ -412,7 +416,9 @@ INT* AActor::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT
 			//DOREP(Actor,DrawScale3D); // Doesn't work in networking, because of vector rounding
 			DOREP(Actor,bCollideActors);
 			DOREP(Actor,bCollideWorld);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			DOREP(Actor,ReplicatedCollisionType);
+#endif
 			DOREP(Actor,bHidden);
 			if( bCollideActors || bCollideWorld )
 			{
@@ -450,9 +456,34 @@ INT* AActor::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT
 	return Ptr;
 }
 
+UBOOL AActor::DelayScriptReplication(FLOAT LastFullUpdateTime)
+{
+	return FALSE;
+}
+
+UBOOL APawn::DelayScriptReplication(FLOAT LastFullUpdateTime)
+{
+	return LastFullUpdateTime != GWorld->GetTimeSeconds();
+}
+
 INT* APawn::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	checkSlow(StaticClass()->ClassFlags & CLASS_NativeReplication);
+
+	static const FLOAT FullReplicationInterval = 0.09f;
+	if( !bTearOff && !bNetInitial &&
+		GWorld->GetTimeSeconds() - Channel->LastFullUpdateTime < FullReplicationInterval )
+	{
+		const APawn* Previous = reinterpret_cast<const APawn*>(Recent);
+		if( NEQ(PlayerReplicationInfo, Previous->PlayerReplicationInfo, Map, Channel) )
+		{
+			static UProperty* ReplicatedInfo = GetReplicatedProperty(
+				StaticClass(), APawn::StaticClass(), TEXT("PlayerReplicationInfo"));
+			*Ptr++ = ReplicatedInfo->RepIndex;
+		}
+		return Super::GetOptimizedRepList(Recent, Retire, Ptr, Map, Channel);
+	}
+	Channel->LastFullUpdateTime = GWorld->GetTimeSeconds();
 
 	// listing these properties here guarantees they will be received no later than receiving bTearOff (which is in the Super call)
 	if (bTearOff && bNetDirty)
@@ -1030,7 +1061,9 @@ static FLOAT				SavedPosition;
 static BYTE					SavedPhysics;
 static UBOOL				SavedbHidden;
 static AActor*				SavedOwner;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 static BYTE					SavedReplicatedCollisionType;
+#endif
 
 /** GetNetPriority()
 @param Viewer		PlayerController owned by the client for whom net priority is being determined
@@ -1083,7 +1116,9 @@ void AActor::PreNetReceive()
 	SavedPhysics = Physics;
 	SavedbHidden = bHidden;
 	SavedOwner = Owner;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	SavedReplicatedCollisionType = ReplicatedCollisionType;
+#endif
 }
 
 void APawn::PreNetReceive()
@@ -1118,6 +1153,7 @@ void AActor::PostNetReceive()
 		SetOwner(SavedOwner);
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// process ReplicatedCollisionType first and restore flags on the Actor so that the replicated values take precedence
 	if (ReplicatedCollisionType != SavedReplicatedCollisionType)
 	{
@@ -1161,6 +1197,7 @@ void AActor::PostNetReceive()
 	}
 	if ( DrawScale!=SavedDrawScale )
 		SetDrawScale(SavedDrawScale);
+#endif
 
 	if (Physics != SavedPhysics)
 	{
@@ -1336,7 +1373,11 @@ void APawn::PostNetReceiveLocation()
 	if( Role == ROLE_SimulatedProxy )
 	{
 		FCheckResult Hit(1.f);
-		if ( GWorld->EncroachingWorldGeometry(Hit,SavedLocation+CollisionComponent->Translation,GetCylinderExtent(), FALSE, this) )
+		if ( GWorld->EncroachingWorldGeometry(Hit,SavedLocation+CollisionComponent->Translation,GetCylinderExtent(), FALSE
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			, this
+#endif
+			) )
 		{
 			APawn* DefaultPawn = (APawn*)(GetClass()->GetDefaultActor());
 
@@ -1412,6 +1453,7 @@ void AMatineeActor::PreNetReceive()
  	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** @hack: saves and restores fade state for a PC when it goes out of scope
  * used for fade track hack below */
 struct FSavedFadeState
@@ -1432,7 +1474,7 @@ private:
 	FLOAT FadeAmount;
 	FLOAT FadeTimeRemaining;
 };
-
+#endif
 void AMatineeActor::PostNetReceive()
 {
 	Super::PostNetReceive();
@@ -1599,6 +1641,7 @@ void AMatineeActor::PostNetReceive()
 		// if we received a different current position
 		if (Position != SavedPosition)
 		{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			//@hack: negate fade tracks if we're updating a stopped matinee
 			// the right fix is probably to pass bJump=TRUE to UpdateInterp() when (!bIsPlaying && !SavedbIsPlaying),
 			// but that may have lots of other side effects I don't have time to test right now
@@ -1613,7 +1656,7 @@ void AMatineeActor::PostNetReceive()
 					}
 				}
 			}
-
+#endif
 			if (bIsPlaying && SavedPosition != -1 && Abs(Position - SavedPosition) < ClientSidePositionErrorTolerance)
 			{
 				// The error value between us and the server is too small to change gameplay, but will cause visual pops
@@ -1745,10 +1788,11 @@ void AActor::PostLoad()
 
 	if ( GIsEditor )
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Propagate the hidden at editor startup flag to the transient hidden flags
 		bHiddenEdTemporary = bHiddenEd;
 		bHiddenEdScene = bHiddenEd;
-
+#endif
 		// Check/warning when loading actors in editor. Should never load bDeleteMe Actors!
 		if ( bDeleteMe )
 		{
@@ -1756,11 +1800,13 @@ void AActor::PostLoad()
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (GetLinker() && (GetLinker()->Ver() < VER_RENAMED_GROUPS_TO_LAYERS))
 	{
 		Layer = Group_DEPRECATED;
 		bHiddenEdLayer = bHiddenEdGroup_DEPRECATED;
 	}
+#endif
 }
 
 void AActor::ProcessEvent( UFunction* Function, void* Parms, void* Result )
@@ -1873,7 +1919,9 @@ void AActor::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	GWorld->bDoDelayedUpdateCullDistanceVolumes = TRUE;
+#endif
 
 	GCallbackEvent->Send( CALLBACK_UpdateUI );
 	Super::PostEditChangeProperty(PropertyChangedEvent);
@@ -1898,9 +1946,13 @@ void AActor::PostEditMove(UBOOL bFinished)
 				// Issue a decal update request if one is found.
 				const UPrimitiveComponent* PrimitiveComponent = Cast<UPrimitiveComponent>( Components(Idx) );
 				const ULightComponent* LightComponent = Cast<ULightComponent>( Components(Idx) );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if ((PrimitiveComponent && PrimitiveComponent->bAcceptsDecals) || LightComponent)
+#else
 				if( (PrimitiveComponent && 
 					(PrimitiveComponent->bAcceptsDynamicDecals || PrimitiveComponent->bAcceptsStaticDecals)) ||
 					LightComponent )
+#endif
 				{
 					GEngine->IssueDecalUpdateRequest();
 #if WITH_EDITOR
@@ -1919,7 +1971,9 @@ void AActor::PostEditMove(UBOOL bFinished)
 #endif
 			}
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		GWorld->bDoDelayedUpdateCullDistanceVolumes = TRUE;
+#endif
 
 		// The engine is going to update constraints
 		GEngine->bAreConstraintsDirty = TRUE;
@@ -2063,7 +2117,9 @@ void AActor::SetCollisionType(BYTE NewCollisionType)
 {
 	UBOOL bOldCollideActors = bCollideActors;
 	CollisionType = (ECollisionType)NewCollisionType;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ReplicatedCollisionType = CollisionType;
+#endif
 	bNetDirty = TRUE;
 	SetCollisionFromCollisionType();
 	// see if we need to update touching actors
@@ -2632,8 +2688,15 @@ UBOOL AActor::IsOverlapping( AActor* Other, FCheckResult* Hit, UPrimitiveCompone
 		return 0;
 	}
 
-	// Things that do encroaching (movers, rigid body actors etc.) can't encroach each other!
-	if(this->IsEncroacher() && Other->IsEncroacher())
+#if defined(UE3_RETAIL_TD)
+	const auto IsOverlapEncroacher = [](const AActor* Actor)
+	{
+		return Actor->bCollideActors && (Actor->Physics == PHYS_RigidBody || Actor->Physics == PHYS_Interpolating);
+	};
+#else
+	const auto IsOverlapEncroacher = [](const AActor* Actor) { return Actor->IsEncroacher(); };
+#endif
+	if (IsOverlapEncroacher(this) && IsOverlapEncroacher(Other))
 	{
 		return 0;
 	}
@@ -2676,6 +2739,7 @@ UBOOL AActor::IsOverlapping( AActor* Other, FCheckResult* Hit, UPrimitiveCompone
 		BoxActor = this;
 		bForceSimpleCollision = TRUE;
 	}
+#if !defined(UE3_RETAIL_TD)
 	// For fluid surfaces, test the bounding box against the fluid.
 	else if(this->IsAFluidSurface())
 	{
@@ -2687,17 +2751,43 @@ UBOOL AActor::IsOverlapping( AActor* Other, FCheckResult* Hit, UPrimitiveCompone
 		PrimitiveActor = Other;
 		BoxActor = this;
 	}
+#endif
 	// For Encroachers, we test the complex primitive of the mover against the bounding box of the other thing.
-	else if(this->IsEncroacher())
+	else if (IsOverlapEncroacher(this))
 	{
 		PrimitiveActor = this;
 		BoxActor = Other;	
 	}
-	else if(Other->IsEncroacher())
+	else if (IsOverlapEncroacher(Other))
 	{
 		PrimitiveActor = Other;	
 		BoxActor = this;
 	}
+#if defined(UE3_RETAIL_TD)
+	else
+	{
+		UCylinderComponent* MyCylinder = Cast<UCylinderComponent>(CollisionComponent);
+		UCylinderComponent* OtherCylinder = Cast<UCylinderComponent>(Other->CollisionComponent);
+		if (MyCylinder && OtherCylinder)
+		{
+			return CylCylIntersect(MyCylinder, OtherCylinder, OverlapAdjust, Hit);
+		}
+		if (MyCylinder)
+		{
+			BoxActor = this;
+			PrimitiveActor = Other;
+		}
+		else if (OtherCylinder)
+		{
+			BoxActor = Other;
+			PrimitiveActor = this;
+		}
+		else
+		{
+			return FALSE;
+		}
+	}
+#else
 	// if we've been provided with both components to test, early out and just check those two components
 	else if( OtherPrimitiveComponent != NULL && OtherPrimitiveComponent->CollideActors &&
 			MyPrimitiveComponent != NULL && MyPrimitiveComponent->CollideActors)
@@ -2792,6 +2882,7 @@ UBOOL AActor::IsOverlapping( AActor* Other, FCheckResult* Hit, UPrimitiveCompone
 		
 		return FALSE;		
 	}
+#endif
 
 	check(BoxActor);
 	check(PrimitiveActor);
@@ -2915,6 +3006,7 @@ void AActor::SetTickGroup(BYTE NewTickGroup)
  * to disable ticking will not take effect until the end of the current list to avoid shuffling
  * elements around while they are being iterated over
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void AActor::SetTickIsDisabled(UBOOL bInDisabled)
 {
 	if (bInDisabled != bTickIsDisabled && !bDeleteMe && !bStatic)
@@ -2936,6 +3028,7 @@ void AActor::SetTickIsDisabled(UBOOL bInDisabled)
 		bTickIsDisabled = bInDisabled;
 	}
 }
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -3476,6 +3569,7 @@ UBOOL AActor::IsReferencedByKismet( USequenceObject** pReferencer/*=NULL*/ ) con
  * @param Reason (out) - If this function returns false, contains the reason why the Kismet action is not allowed to execute on this Actor
  * @return whether the AskingOp can correctly modify this Actor
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 UBOOL AActor::SupportsKismetModification(USequenceOp* AskingOp, FString& Reason) const
 {
 	// the primary thing that goes wrong is the effect works on server but can't replicate to the client
@@ -3496,6 +3590,7 @@ UBOOL AActor::SupportsKismetModification(USequenceOp* AskingOp, FString& Reason)
 		return TRUE;
 	}
 }
+#endif
 
 /** @return whether this Actor has exactly one attached colliding component (directly or indirectly)
  *  and that component is its CollisionComponent
@@ -3544,6 +3639,9 @@ AActor* AActor::GetHitActor()
 
 UBOOL AActor::IsHiddenEd() const
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return bHiddenEd || bHiddenEdGroup || bHiddenEdCustom;
+#else
 	// If any of the standard hide flags are set, return TRUE
 	if( bHiddenEdLayer || bHiddenEdCustom || !bEditable || ( GIsEditor && ( bHiddenEdTemporary || bHiddenEdLevel || bHiddenEdScene ) ) )
 	{
@@ -3551,6 +3649,7 @@ UBOOL AActor::IsHiddenEd() const
 	}
 	// Otherwise, it's visible
 	return FALSE;
+#endif
 }
 
 // Get the name of the map from the last used URL
@@ -3658,9 +3757,15 @@ void ABrush::PostLoad()
 #if !CONSOLE
 	if ( GIsEditor && !Rotation.IsZero() )
 	{
-		// Only path up the rotation if this is a level-placed actor (ie not a prefab).
-		if ( GetOuter() && GetOuter()->IsA(ULevel::StaticClass()) )
+		if (GetOuter() && GetOuter()->IsA(ULevel::StaticClass())
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			&& !IsVolumeBrush()
+#endif
+			)
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Rotation = FRotator(0,0,0);
+#else
 			if ( IsVolumeBrush() )
 			{
 				const FRotator OldRotation = Rotation;
@@ -3671,6 +3776,7 @@ void ABrush::PostLoad()
 			{
 				Rotation = FRotator(0,0,0);
 			}
+#endif
 
 			GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_BrushRotationFixed" ), *GetName() ) ), TEXT( "BrushRotationFixed" ) );
 		}
@@ -3679,7 +3785,11 @@ void ABrush::PostLoad()
 	// Assign the default material to brush polys with NULL material references.
 	if ( Brush && Brush->Polys )
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (IsABrush() && IsStatic() && !IsVolumeBrush())
+#else
 		if ( IsStaticBrush() )
+#endif
 		{
 			for( INT PolyIndex = 0 ; PolyIndex < Brush->Polys->Element.Num() ; ++PolyIndex )
 			{
@@ -3797,6 +3907,7 @@ UBOOL ATrigger_PawnsOnly::ShouldTrace(UPrimitiveComponent *Primitive,AActor *Sou
 	return Super::ShouldTrace(Primitive, SourceActor, TraceFlags);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * This will look over the set of all attached of components that are SetBased on this Actor
  * and then ShadowParent them to our MyPrimComp and use MyLightEnv.
@@ -3913,6 +4024,8 @@ void AActor::SetShadowParentOnAllAttachedComponents(UPrimitiveComponent* MyPrimC
 		}
 	}
 }
+#endif
+
 
 #if WITH_EDITOR
 void AInterpActor::CheckForErrors()
@@ -4494,7 +4607,11 @@ void AActor::SetForcedInitialReplicatedProperty(UProperty* PropToReplicate, UBOO
  */
 UBOOL AActor::FindSpot(FVector BoxExtent, FVector& SpotLocation)
 {
-	return GWorld->FindSpot(BoxExtent, SpotLocation, bCollideComplex, this);
+	return GWorld->FindSpot(BoxExtent, SpotLocation, bCollideComplex
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, this
+#endif
+		);
 }
 
 /**

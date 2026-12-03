@@ -98,6 +98,9 @@ public:
     }
     DECLARE_ABSTRACT_CLASS(UCommandlet,UObject,0|CLASS_Transient,Core)
 	virtual INT Main(const FString& Params);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execMain);
+#endif
 
 	/**
 	 * Parses a string into tokens, separating switches (beginning with - or /) from
@@ -495,14 +498,14 @@ AUTOGENERATE_FUNCTION(UDistributionVector,-1,execGetVectorValue);
 
 #define AUTO_INITIALIZE_REGISTRANTS_CORE \
 	UObject::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Object"), GCoreUObjectNatives); \
+	GNativeLookupFuncs.Set(FName(TEXT("Object")), GCoreUObjectNatives); \
 	UCommandlet::StaticClass(); \
 	UHelpCommandlet::StaticClass(); \
 	UComponent::StaticClass(); \
 	UDistributionFloat::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("DistributionFloat"), GCoreUDistributionFloatNatives); \
+	GNativeLookupFuncs.Set(FName(TEXT("DistributionFloat")), GCoreUDistributionFloatNatives); \
 	UDistributionVector::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("DistributionVector"), GCoreUDistributionVectorNatives); \
+	GNativeLookupFuncs.Set(FName(TEXT("DistributionVector")), GCoreUDistributionVectorNatives); \
 	UExporter::StaticClass(); \
 	UFactory::StaticClass(); \
 	UTextBufferFactory::StaticClass(); \

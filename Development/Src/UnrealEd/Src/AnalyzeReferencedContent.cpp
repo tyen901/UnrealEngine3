@@ -1102,7 +1102,7 @@ LevelName(StaticMeshActor->GetOutermost()->GetName())
 				const FStaticMeshComponentLODInfo& StaticMeshComponentLODInfo = StaticMeshComponent->LODData(LODModelIndex);
 
 				//Again without a lightmap, don't bother?
-				if (StaticMeshComponentLODInfo.LightMap != NULL)
+				if (IsValidRef(StaticMeshComponentLODInfo.LightMap))
 				{
 					//What is the mesh currently using
 					FLightMapInteraction LMInteraction = StaticMeshComponentLODInfo.LightMap->GetInteraction();

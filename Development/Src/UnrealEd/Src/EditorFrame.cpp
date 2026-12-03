@@ -5126,12 +5126,12 @@ void WxEditorFrame::MenuBrushOpen( wxCommandEvent& In )
 		*(appGameDir() + TEXT("Content\\Maps")),
 		TEXT(""),
 		TEXT("Brushes (*.u3d)|*.u3d|All Files|*.*"),
-		wxOPEN | wxFILE_MUST_EXIST,
+		wxFD_OPEN | wxFD_FILE_MUST_EXIST,
 		wxDefaultPosition);
 
 	if( OpenFileDialog.ShowModal() == wxID_OK )
 	{
-		FString S(OpenFileDialog.GetPath());
+		FString S(OpenFileDialog.GetPath().wc_str());
 		GUnrealEd->Exec( *FString::Printf(TEXT("BRUSH LOAD FILE=\"%s\""), *S));
 		GUnrealEd->RedrawLevelEditingViewports();
 	}
@@ -5146,12 +5146,12 @@ void WxEditorFrame::MenuBrushSaveAs( wxCommandEvent& In )
 		*(appGameDir() + TEXT("Content\\Maps")),
 		TEXT(""),
 		TEXT("Brushes (*.u3d)|*.u3d|All Files|*.*"),
-		wxSAVE,
+		wxFD_SAVE,
 		wxDefaultPosition);
 
 	if( SaveFileDialog.ShowModal() == wxID_OK )
 	{
-		FString S(SaveFileDialog.GetPath());
+		FString S(SaveFileDialog.GetPath().wc_str());
 		GUnrealEd->Exec( *FString::Printf(TEXT("BRUSH SAVE FILE=\"%s\""), *S));
 	}
 
@@ -5165,18 +5165,18 @@ void WxEditorFrame::MenuBrushImport( wxCommandEvent& In )
 		*(GApp->LastDir[LD_BRUSH]),
 		TEXT(""),
 		TEXT("Import Types (*.t3d, *.dxf, *.asc, *.ase)|*.t3d;*.dxf;*.asc;*.ase;|All Files|*.*"),
-		wxOPEN | wxFILE_MUST_EXIST,
+		wxFD_OPEN | wxFD_FILE_MUST_EXIST,
 		wxDefaultPosition);
 
 	// Display the Open dialog box.
 	if( ImportFileDialog.ShowModal() == wxID_OK )
 	{
 		WxDlgImportBrush dlg;
-		dlg.ShowModal( FString(ImportFileDialog.GetPath()) );
+		dlg.ShowModal( FString(ImportFileDialog.GetPath().wc_str()) );
 
 		GUnrealEd->RedrawLevelEditingViewports();
 
-		FString S(ImportFileDialog.GetPath());
+		FString S(ImportFileDialog.GetPath().wc_str());
 		GApp->LastDir[LD_BRUSH] = S.Left( S.InStr( TEXT("\\"), 1 ) );
 	}
 
@@ -5190,12 +5190,12 @@ void WxEditorFrame::MenuBrushExport( wxCommandEvent& In )
 		*(GApp->LastDir[LD_BRUSH]),
 		TEXT(""),
 		TEXT("Unreal Text (*.t3d)|*.t3d|All Files|*.*"),
-		wxSAVE,
+		wxFD_SAVE,
 		wxDefaultPosition);
 
 	if( SaveFileDialog.ShowModal() == wxID_OK )
 	{
-		FString S(SaveFileDialog.GetPath());
+		FString S(SaveFileDialog.GetPath().wc_str());
 
 		GUnrealEd->Exec( *FString::Printf(TEXT("BRUSH EXPORT FILE=\"%s\""), *S));
 
@@ -8395,18 +8395,18 @@ void WxEditorFrame::MenuCreateMaterialInstance( wxCommandEvent &In )
 		wxTextEntryDialog TextDlg(this, *LocalizeUnrealEd("EnterMaterialInstanceName"), *LocalizeUnrealEd("PleaseEnterValue"), *DefaultName);
 		if (TextDlg.ShowModal() == wxID_OK)
 		{
-			wxString ObjectName = TextDlg.GetValue();
-			UObject* ExistingObject = FindObject<UObject>(LevelPackage, ObjectName.c_str());
+			const FString ObjectName(TextDlg.GetValue().wc_str());
+			UObject* ExistingObject = FindObject<UObject>(LevelPackage, *ObjectName);
 
 			if (ExistingObject == NULL)
 			{	
 				if (bCreateMaterialInstanceTimeVarying)
 				{
-					InstanceToEdit = ConstructObject<UMaterialInstanceTimeVarying>(UMaterialInstanceTimeVarying::StaticClass(), LevelPackage, ObjectName.c_str(), RF_Transactional);
+					InstanceToEdit = ConstructObject<UMaterialInstanceTimeVarying>(UMaterialInstanceTimeVarying::StaticClass(), LevelPackage, *ObjectName, RF_Transactional);
 				}
 				else
 				{
-					InstanceToEdit = ConstructObject<UMaterialInstanceConstant>(UMaterialInstanceConstant::StaticClass(), LevelPackage, ObjectName.c_str(), RF_Transactional);
+					InstanceToEdit = ConstructObject<UMaterialInstanceConstant>(UMaterialInstanceConstant::StaticClass(), LevelPackage, *ObjectName, RF_Transactional);
 				}
 
 				if(InstanceToEdit)
@@ -8417,7 +8417,7 @@ void WxEditorFrame::MenuCreateMaterialInstance( wxCommandEvent &In )
 			}
 			else
 			{
-				appMsgf( AMT_OK, *FString::Printf(LocalizeSecure(LocalizeUnrealEd("MaterialInstanceNameTaken_F"), ObjectName.c_str())) );
+				appMsgf( AMT_OK, *FString::Printf(LocalizeSecure(LocalizeUnrealEd("MaterialInstanceNameTaken_F"), *ObjectName)) );
 			}
 		}
 

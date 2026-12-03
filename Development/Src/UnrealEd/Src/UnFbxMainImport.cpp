@@ -197,7 +197,6 @@ void CFbxImporter::ReleaseScene()
 	}
 	
 	// reset
-	CollisionModels.Clear();
 	SkelMeshToMorphMap.Reset();
 	SkelMeshToMorphMap.Shrink();
 	CurPhase = NOTSTARTED;
@@ -207,39 +206,6 @@ void CFbxImporter::ReleaseScene()
 FBXImportOptions* UnFbx::CFbxImporter::GetImportOptions()
 {
 	return ImportOptions;
-}
-
-INT CFbxImporter::DetectDeformer(const FFilename& InFilename)
-{
-	INT Result = 0;
-	FString Filename = InFilename;
-	
-	if (OpenFile(Filename, TRUE))
-	{
-		FbxStatistics Statistics;
-		Importer->GetStatistics(&Statistics);
-		INT ItemIndex;
-		FbxString ItemName;
-		INT ItemCount;
-		for ( ItemIndex = 0; ItemIndex < Statistics.GetNbItems(); ItemIndex++ )
-		{
-			Statistics.GetItemPair(ItemIndex, ItemName, ItemCount);
-			if ( ItemName == "Deformer" && ItemCount > 0 )
-			{
-				Result = 1;
-				break;
-			}
-		}
-		Importer->Destroy();
-		Importer = NULL;
-		CurPhase = NOTSTARTED;
-	}
-	else
-	{
-		Result = -1;
-	}
-	
-	return Result; 
 }
 
 UBOOL CFbxImporter::GetSceneInfo(FString Filename, FbxSceneInfo& SceneInfo)
@@ -324,19 +290,19 @@ UBOOL CFbxImporter::GetSceneInfo(FString Filename, FbxSceneInfo& SceneInfo)
 				FbxMesh* Mesh = (FbxMesh*)Geometry;
 				SceneInfo.MeshInfo.Add();
 				FbxMeshInfo& MeshInfo = SceneInfo.MeshInfo.Last();
-				MeshInfo.Name = MakeName(GeoNode->GetName());
+				MeshInfo.Name = ANSI_TO_TCHAR(MakeName(GeoNode->GetName()));
 				MeshInfo.bTriangulated = Mesh->IsTriangleMesh();
 				MeshInfo.MaterialNum = GeoNode->GetMaterialCount();
 				MeshInfo.FaceNum = Mesh->GetPolygonCount();
 				MeshInfo.VertexNum = Mesh->GetControlPointsCount();
 				
 				// LOD info
-				MeshInfo.LODGroup = NULL;
+				MeshInfo.LODGroup.Empty();
 				FbxNode* ParentNode = GeoNode->GetParent();
 				if ( ParentNode->GetNodeAttribute() && ParentNode->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
 				{
 					FbxNodeAttribute* LODGroup = ParentNode->GetNodeAttribute();
-					MeshInfo.LODGroup = MakeName(ParentNode->GetName());
+					MeshInfo.LODGroup = ANSI_TO_TCHAR(MakeName(ParentNode->GetName()));
 					for (INT LODIndex = 0; LODIndex < ParentNode->GetChildCount(); LODIndex++)
 					{
 						if ( GeoNode == ParentNode->GetChild(LODIndex))
@@ -360,7 +326,7 @@ UBOOL CFbxImporter::GetSceneInfo(FString Filename, FbxSceneInfo& SceneInfo)
 					{
 						Link = Link->GetParent();
 					}
-					MeshInfo.SkeletonRoot = MakeName(Link->GetName());
+					MeshInfo.SkeletonRoot = ANSI_TO_TCHAR(MakeName(Link->GetName()));
 					MeshInfo.SkeletonElemNum = Link->GetChildCount(true);
 					
 					FbxTimeSpan AnimTimeSpan(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
@@ -371,20 +337,19 @@ UBOOL CFbxImporter::GetSceneInfo(FString Filename, FbxSceneInfo& SceneInfo)
 				{
 					SceneInfo.NonSkinnedMeshNum++;
 					MeshInfo.bIsSkelMesh = FALSE;
-					MeshInfo.SkeletonRoot = NULL;
+					MeshInfo.SkeletonRoot.Empty();
 				}
 			}
 		}
 		
 		// TODO: display multiple anim stack
-		SceneInfo.TakeName = NULL;
-		for( INT AnimStackIndex = 0; AnimStackIndex < Scene->GetSrcObjectCount(FbxAnimStack::ClassId); AnimStackIndex++ )
+		SceneInfo.TakeName.Empty();
+		if (Scene->GetSrcObjectCount(FbxAnimStack::ClassId) > 0)
 		{
 			FbxAnimStack* CurAnimStack = FbxCast<FbxAnimStack>(Scene->GetSrcObject(FbxAnimStack::ClassId, 0));
 			// TODO: skip empty anim stack
 			const char* AnimStackName = CurAnimStack->GetName();
-			SceneInfo.TakeName = new char[strlen(AnimStackName) + 1];
-			strcpy_s(SceneInfo.TakeName, strlen(AnimStackName) + 1, AnimStackName);
+			SceneInfo.TakeName = ANSI_TO_TCHAR(AnimStackName);
 		}
 		SceneInfo.FrameRate = FbxTime::GetFrameRate(Scene->GetGlobalSettings().GetTimeMode());
 		
@@ -748,55 +713,6 @@ INT GetFbxSkeletalMeshCount(FbxNode* Node)
 	}
 
 	return SkeletalMeshCount;
-}
-
-/**
-* Get mesh count (including static mesh and skeletal mesh, except collision models) and find collision models
-*
-* @param Node Root node to find meshes
-* @return INT mesh count
-*/
-INT CFbxImporter::GetFbxMeshCount(FbxNode* Node)
-{
-	INT MeshCount = 0;
-	if (Node->GetMesh())
-	{
-		if (!FillCollisionModelList(Node))
-		{
-			MeshCount = 1;
-		}
-	}
-
-	INT ChildIndex;
-	for (ChildIndex=0; ChildIndex<Node->GetChildCount(); ++ChildIndex)
-	{
-		MeshCount += GetFbxMeshCount(Node->GetChild(ChildIndex));
-	}
-
-	return MeshCount;
-}
-
-/**
-* Get all Fbx mesh objects
-*
-* @param Node Root node to find meshes
-* @param outMeshArray return Fbx meshes
-*/
-void CFbxImporter::FillFbxMeshArray(FbxNode* Node, TArray<FbxNode*>& outMeshArray, UnFbx::CFbxImporter* FbxImporter)
-{
-	if (Node->GetMesh())
-	{
-		if (!FbxImporter->FillCollisionModelList(Node))
-		{ 
-			outMeshArray.AddItem(Node);
-		}
-	}
-
-	INT ChildIndex;
-	for (ChildIndex=0; ChildIndex<Node->GetChildCount(); ++ChildIndex)
-	{
-		FillFbxMeshArray(Node->GetChild(ChildIndex), outMeshArray, FbxImporter);
-	}
 }
 
 /**

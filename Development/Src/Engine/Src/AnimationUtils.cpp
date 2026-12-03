@@ -515,7 +515,7 @@ UBOOL FAnimationUtils::GetForcedRecompressionSetting()
 	#define TRYCOMPRESSION_INNER(compressionname,winningcompressor_count,winningcompressor_error,winningcompressor_margin,compressionalgorithm)				\
 {																																							\
 	/* try the alternative compressor	*/																													\
-	(##compressionalgorithm)->Reduce( AnimSeq, DefaultSkeletalMesh, bOutput );																				\
+	(compressionalgorithm)->Reduce( AnimSeq, DefaultSkeletalMesh, bOutput );																				\
 	INT NewSize = AnimSeq->GetResourceSize();																												\
 																																							\
 	/* compute the savings and compression error*/																											\
@@ -539,10 +539,10 @@ UBOOL FAnimationUtils::GetForcedRecompressionSetting()
 	if (bKeepNewCompressionMethod)																															\
 	{																																						\
 		WinningCompressorMarginalSavings = MemorySavingsFromPrevious;																						\
-		WinningCompressorCounter = &(##winningcompressor_count);																							\
-		WinningCompressorErrorSum = &(##winningcompressor_error);																							\
-		WinningCompressorMarginalSavingsSum = &(##winningcompressor_margin);																				\
-		WinningCompressorName = ##compressionname;																											\
+		WinningCompressorCounter = &(winningcompressor_count);																							\
+		WinningCompressorErrorSum = &(winningcompressor_error);																							\
+		WinningCompressorMarginalSavingsSum = &(winningcompressor_margin);																				\
+		WinningCompressorName = compressionname;																											\
 		CurrentSize = NewSize;																																\
 		WinningCompressorSavings = MemorySavingsFromOriginal;																								\
 		WinningCompressorError = NewErrorStats.MaxError;																									\
@@ -550,7 +550,7 @@ UBOOL FAnimationUtils::GetForcedRecompressionSetting()
 																																							\
 	PctSaving = OriginalSize > 0 ? 100.f - (100.f * FLOAT(NewSize) / FLOAT(OriginalSize)) : 0.f;															\
 	warnf(TEXT("- %s - bytes saved: %i (%3.1f%% saved), maxdiff: %f %s"),																					\
-##compressionname, MemorySavingsFromOriginal, PctSaving, NewErrorStats.MaxError, bKeepNewCompressionMethod ? TEXT("(**Best so far**)") : TEXT(""));		\
+compressionname, MemorySavingsFromOriginal, PctSaving, NewErrorStats.MaxError, bKeepNewCompressionMethod ? TEXT("(**Best so far**)") : TEXT(""));		\
 																																							\
 	if( !bKeepNewCompressionMethod )																														\
 	{																																						\

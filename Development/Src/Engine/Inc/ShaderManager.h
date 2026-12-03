@@ -1274,7 +1274,7 @@ public:
 	ShaderType* GetShader() const
 	{
 		const TRefCountPtr<FShader>* ShaderRef = Shaders.Find(&ShaderType::StaticType);
-		checkf(ShaderRef != NULL && *ShaderRef != NULL, TEXT("Failed to find shader type %s"), ShaderType::StaticType.GetName());
+		checkf(ShaderRef != NULL && IsValidRef(*ShaderRef), TEXT("Failed to find shader type %s"), ShaderType::StaticType.GetName());
 		return (ShaderType*)(FShader*)*ShaderRef;
 	}
 
@@ -1289,7 +1289,7 @@ public:
 	UBOOL HasShader(ShaderMetaType* Type) const
 	{
 		const TRefCountPtr<FShader>* ShaderRef = Shaders.Find(Type);
-		return ShaderRef != NULL && *ShaderRef != NULL;
+		return ShaderRef != NULL && IsValidRef(*ShaderRef);
 	}
 
 	inline const TMap<FShaderType*,TRefCountPtr<FShader> >& GetShaders() const

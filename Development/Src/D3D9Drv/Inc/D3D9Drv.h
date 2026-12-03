@@ -13,24 +13,13 @@
 #pragma pack(push,8)
 #endif
 #define D3D_OVERLOADS 1
-// This depends on the environment variable DXSDK_DIR being setup by the DXSDK.
-// All projects that use D3D must add DXSDK_DIR/Inc to their include paths
-// All projects that link with D3D must add DXSDK_DIR/Lib/x(86|64) to their linker paths
 #include <d3d9.h>
-#include <d3dx9.h>
 #undef DrawText
 #pragma pack(pop)
 
 #define NO_STEREO_D3D11 1
 #include "ue3stereo.h"
 #undef NO_STEREO_D3D11
-/**
- * Make sure we are compiling against the DXSDK we are expecting to,
- * Which is the June 2010 DX SDK.
- */
-const INT REQUIRED_D3DX_SDK_VERSION = 43;
-checkAtCompileTime(D3DX_SDK_VERSION == REQUIRED_D3DX_SDK_VERSION, D3DX_SDK_VERSION_DoesNotMatchRequiredVersion);
-
 
 /** This is a macro that casts a dynamically bound RHI reference to the appropriate D3D type. */
 #define DYNAMIC_CAST_D3D9RESOURCE(Type,Name) \

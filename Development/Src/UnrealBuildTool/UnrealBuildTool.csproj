@@ -144,7 +144,7 @@
     <Otherwise>
       <ItemGroup>
         <Compile Include="Configuration\UE3BuildIPhoneStub.cs" />
-        <Compile Include="ToolChain\IPhoneToolChainStub.cs" />
+        <Compile Include="ToolChain\IPhoneToolChainstub.cs" />
       </ItemGroup>
     </Otherwise>
   </Choose>
@@ -162,7 +162,7 @@
     <Otherwise>
       <ItemGroup>
         <Compile Include="Configuration\UE3BuildAndroidStub.cs" />
-        <Compile Include="ToolChain\AndroidToolChainStub.cs" />
+        <Compile Include="ToolChain\AndroidToolChainstub.cs" />
       </ItemGroup>
     </Otherwise>
   </Choose>
@@ -193,7 +193,7 @@
     <Otherwise>
       <ItemGroup>
         <Compile Include="Configuration\UE3BuildFlashStub.cs" />
-        <Compile Include="ToolChain\FlashToolChainStub.cs" />
+        <Compile Include="ToolChain\FlashToolChainstub.cs" />
       </ItemGroup>
     </Otherwise>
   </Choose>
@@ -208,6 +208,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Configuration\DebugInfoHeuristic.cs" />
     <Compile Include="Configuration\UE3BuildConfiguration.cs" />
+    <Compile Include="Configuration\UE3BuildUnrealEd.cs" />
     <Compile Include="Configuration\UE3BuildExampleGame.cs" />
     <Compile Include="Configuration\UE3BuildExternal.cs" />
     <Compile Include="Configuration\UE3BuildTarget.cs" />

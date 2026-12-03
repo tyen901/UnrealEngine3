@@ -6,6 +6,8 @@
 #ifndef __UNFILE_H__
 #define __UNFILE_H__
 
+#include "UnCrcTable.h"
+
 #if USE_SECURE_CRT
 #pragma warning(default : 4996)	// enable deprecation warnings
 #endif
@@ -98,13 +100,6 @@ struct FModuleInfo
 	#error Define your platform here!
 #endif
 
-/*-----------------------------------------------------------------------------
-	Global variables.
------------------------------------------------------------------------------*/
-
-// Global variables.
-extern DWORD GCRCTable[];
-
 /*----------------------------------------------------------------------------
 	Byte order conversion.
 ----------------------------------------------------------------------------*/
@@ -176,7 +171,7 @@ static inline void BYTESWAP_ORDER_TCHARARRAY(TCHAR* str)
 #ifndef NEXT_BITFIELD
 	#if __INTEL_BYTE_ORDER__
 		#define NEXT_BITFIELD(b) ((b)<<1)
-		#define FIRST_BITFIELD   (1)
+		#define FIRST_BITFIELD   (1U)
 	#else
 		#define NEXT_BITFIELD(b) ((b)>>1)
 		#define FIRST_BITFIELD   (0x80000000)
@@ -2007,7 +2002,7 @@ inline DWORD appStrihash( const ANSICHAR* Data )
  */
 UBOOL ParseCommand( const TCHAR** Stream, const TCHAR* Match, UBOOL bParseMightTriggerExecution = TRUE );
 /** Parses a name. */
-UBOOL Parse( const TCHAR* Stream, const TCHAR* Match, class FName& Name );
+UBOOL Parse( const TCHAR* Stream, const TCHAR* Match, FName& Name );
 /** Parses a DWORD. */
 UBOOL Parse( const TCHAR* Stream, const TCHAR* Match, DWORD& Value );
 /** Parses a globally unique identifier. */
@@ -2144,8 +2139,9 @@ UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename
 //
 // C++ style memory allocation.
 //
+#if !UE3_GENERIC_EDITOR || !defined(_MSC_VER)
 OPERATOR_NEW_INLINE void* operator new( size_t Size )
-#if __GNUC__ && !PS3 && !IPHONE && !ANDROID && !FLASH
+#if __GNUC__ && __cplusplus < 201703L && !PS3 && !IPHONE && !ANDROID && !FLASH
 throw (std::bad_alloc)
 #endif
 {
@@ -2164,6 +2160,8 @@ OPERATOR_NEW_INLINE void operator delete[]( void* Ptr )
 {
 	appFree( Ptr );
 }
+
+#endif
 
 #if PS3
 

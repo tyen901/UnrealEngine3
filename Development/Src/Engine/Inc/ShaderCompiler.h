@@ -48,7 +48,12 @@ enum EShaderPlatform
 	SP_PCOGL			= 6,
 	SP_WIIU				= 7,
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	SP_PCD3D_SM2		= 8,
+	SP_NumPlatforms		= 9,
+#else
 	SP_NumPlatforms		= 8,
+#endif
 	SP_NumBits			= 4,
 };
 
@@ -72,6 +77,12 @@ namespace ShaderUtils
 
 inline UBOOL IsPCPlatform( const EShaderPlatform Platform )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (Platform == SP_PCD3D_SM2 || Platform == SP_PCD3D_SM4)
+	{
+		return TRUE;
+	}
+#endif
 	return Platform == SP_PCD3D_SM3	|| Platform == SP_PCD3D_SM5 || Platform == SP_PCOGL;
 }
 

@@ -1020,7 +1020,7 @@ public:
 		INT* CurrentIndex = NULL;
 		if(!bAllowDuplicates)
 		{
-			CurrentIndex = Find(Element);
+			CurrentIndex = this->Find(Element);
 		}
 
 		if ( CurrentIndex != NULL )

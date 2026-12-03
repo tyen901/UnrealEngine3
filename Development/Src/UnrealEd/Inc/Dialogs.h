@@ -791,15 +791,15 @@ private:
 -----------------------------------------------------------------------------*/
 struct FbxMeshInfo
 {
-	char* Name;
+	FString Name;
 	INT FaceNum;
 	INT VertexNum;
 	UBOOL bTriangulated;
 	INT MaterialNum;
 	UBOOL bIsSkelMesh;
-	char* SkeletonRoot;
+	FString SkeletonRoot;
 	INT SkeletonElemNum;
-	char* LODGroup;
+	FString LODGroup;
 	INT LODLevel;
 	INT MorphNum;
 };
@@ -820,7 +820,7 @@ struct FbxSceneInfo
 	TArray<FbxMeshInfo> MeshInfo;
 	
 	// only one take supported currently
-	char* TakeName;
+	FString TakeName;
 	DOUBLE FrameRate;
 	DOUBLE TotalTime;
 
@@ -832,7 +832,7 @@ WxDlgFbxSceneInfo
 class WxDlgFbxSceneInfo : public wxDialog
 {
 public:
-	WxDlgFbxSceneInfo( wxWindow* InParent, struct FbxSceneInfo& SceneInfo );
+	WxDlgFbxSceneInfo( wxWindow* InParent, const FbxSceneInfo& SceneInfo );
 	virtual ~WxDlgFbxSceneInfo() { }
 
 private:

@@ -3,111 +3,14 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#include "CorePrivate.h" 
+#include "CorePrivate.h"
+#include "BitCopy/UE3BitCopy.h"
 
 #if WITH_UE3_NETWORKING
 
 // Table.
 static BYTE GShift[8]={0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80};
 static BYTE GMask [8]={0x00,0x01,0x03,0x07,0x0f,0x1f,0x3f,0x7f};
-
-// Optimized arbitrary bit range memory copy routine.
-void appBitsCpy( BYTE* Dest, INT DestBit, BYTE* Src, INT SrcBit, INT BitCount )
-{
-	if( BitCount==0 ) return;
-	
-	// Special case - always at least one bit to copy,
-	// a maximum of 2 bytes to read, 2 to write - only touch bytes that are actually used.
-	if( BitCount <= 8 ) 
-	{
-		DWORD DestIndex	   = DestBit/8;
-		DWORD SrcIndex	   = SrcBit /8;
-		DWORD LastDest	   =( DestBit+BitCount-1 )/8;  
-		DWORD LastSrc	   =( SrcBit +BitCount-1 )/8;  
-		DWORD ShiftSrc     = SrcBit & 7; 
-		DWORD ShiftDest    = DestBit & 7;
-		DWORD FirstMask    = 0xFF << ShiftDest;  
-		DWORD LastMask     = 0xFE << ((DestBit + BitCount-1) & 7) ; // Pre-shifted left by 1.	
-		DWORD Accu;		
-
-		if( SrcIndex == LastSrc )
-			Accu = (Src[SrcIndex] >> ShiftSrc); 
-		else
-			Accu =( (Src[SrcIndex] >> ShiftSrc) | (Src[LastSrc ] << (8-ShiftSrc)) );			
-
-		if( DestIndex == LastDest )
-		{
-			DWORD MultiMask = FirstMask & ~LastMask;
-			Dest[DestIndex] = ( ( Dest[DestIndex] & ~MultiMask ) | ((Accu << ShiftDest) & MultiMask) );		
-		}
-		else
-		{		
-			Dest[DestIndex] = (BYTE)( ( Dest[DestIndex] & ~FirstMask ) | (( Accu << ShiftDest) & FirstMask) ) ;
-			Dest[LastDest ] = (BYTE)( ( Dest[LastDest ] & LastMask  )  | (( Accu >> (8-ShiftDest)) & ~LastMask) ) ;
-		}
-
-		return;
-	}
-
-	// Main copier, uses byte sized shifting. Minimum size is 9 bits, so at least 2 reads and 2 writes.
-	DWORD DestIndex		= DestBit/8;
-	DWORD FirstSrcMask  = 0xFF << ( DestBit & 7);  
-	DWORD LastDest		= ( DestBit+BitCount )/8; 
-	DWORD LastSrcMask   = 0xFF << ((DestBit + BitCount) & 7); 
-	DWORD SrcIndex		= SrcBit/8;
-	DWORD LastSrc		= ( SrcBit+BitCount )/8;  
-	INT   ShiftCount    = (DestBit & 7) - (SrcBit & 7); 
-	INT   DestLoop      = LastDest-DestIndex; 
-	INT   SrcLoop       = LastSrc -SrcIndex;  
-	DWORD FullLoop;
-	DWORD BitAccu;
-
-	// Lead-in needs to read 1 or 2 source bytes depending on alignment.
-	if( ShiftCount>=0 )
-	{
-		FullLoop  = Max(DestLoop, SrcLoop);  
-		BitAccu   = Src[SrcIndex] << ShiftCount; 
-		ShiftCount += 8; //prepare for the inner loop.
-	}
-	else
-	{
-		ShiftCount +=8; // turn shifts -7..-1 into +1..+7
-		FullLoop  = Max(DestLoop, SrcLoop-1);  
-		BitAccu   = Src[SrcIndex] << ShiftCount; 
-		SrcIndex++;		
-		ShiftCount += 8; // Prepare for inner loop.  
-		BitAccu = ( ( (DWORD)Src[SrcIndex] << ShiftCount ) + (BitAccu)) >> 8; 
-	}
-
-	// Lead-in - first copy.
-	Dest[DestIndex] = (BYTE) (( BitAccu & FirstSrcMask) | ( Dest[DestIndex] &  ~FirstSrcMask ) );
-	SrcIndex++;
-	DestIndex++;
-
-	// Fast inner loop. 
-	for(; FullLoop>1; FullLoop--) 
-	{   // ShiftCount ranges from 8 to 15 - all reads are relevant.
-		BitAccu = (( (DWORD)Src[SrcIndex] << ShiftCount ) + (BitAccu)) >> 8; // Copy in the new, discard the old.
-		SrcIndex++;
-		Dest[DestIndex] = (BYTE) BitAccu;  // Copy low 8 bits.
-		DestIndex++;		
-	}
-
-	// Lead-out. 
-	if( LastSrcMask != 0xFF) 
-	{
-		if ((DWORD)(SrcBit+BitCount-1)/8 == SrcIndex ) // Last legal byte ?
-		{
-			BitAccu = ( ( (DWORD)Src[SrcIndex] << ShiftCount ) + (BitAccu)) >> 8; 
-		}
-		else
-		{
-			BitAccu = BitAccu >> 8; 
-		}		
-
-		Dest[DestIndex] = (BYTE)( ( Dest[DestIndex] & LastSrcMask ) | (BitAccu & ~LastSrcMask) );  		
-	}	
-}
 
 /*-----------------------------------------------------------------------------
 	FBitWriter.

@@ -29,8 +29,7 @@ class   FDebuggerWatch;
 class   FDebuggerWatchNode;
 class       FDebuggerArrayNode;
 
-enum    EUserAction;
-enum    EBreakType;
+#include "UnDebuggerInterface.h"
 
 
 /**
@@ -861,7 +860,5 @@ protected:
 	UBOOL EvaluateCondition(UBOOL bOptional=0);
 	const UObject* EvalObject;
 };
-
-#include "UnDebuggerInterface.h"
 
 #endif // __UNDEBUGGERCORE_H__

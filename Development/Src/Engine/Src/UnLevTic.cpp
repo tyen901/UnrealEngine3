@@ -655,7 +655,11 @@ public:
 	 * Global actor iterator
 	 */
 	class FGlobalActorIterator :
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		public FDynamicActorIterator
+#else
 		public FTickableActorIterator
+#endif
 	{
 	public:
 		/**
@@ -947,6 +951,7 @@ void APawn::TickSimulated( FLOAT DeltaSeconds )
 
 void AActor::TickSpecial( FLOAT DeltaSeconds )
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( bCallRigidBodyWakeEvents && CollisionComponent != NULL )
 	{
 		UBOOL bAwake = CollisionComponent->RigidBodyIsAwake();
@@ -963,6 +968,7 @@ void AActor::TickSpecial( FLOAT DeltaSeconds )
 			}			
 		}
 	}
+#endif
 }
 
 void APawn::TickSpecial( FLOAT DeltaSeconds )
@@ -1457,6 +1463,7 @@ void UWorld::TickNetClient( FLOAT DeltaSeconds )
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Tick host migration process.
  *
@@ -1554,6 +1561,7 @@ void UWorld::TickHostMigration(FLOAT DeltaSeconds)
 	}
 }
 
+#endif
 /*-----------------------------------------------------------------------------
 	Network server ticking individual client.
 -----------------------------------------------------------------------------*/
@@ -3116,12 +3124,14 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 			TickNetClient( DeltaSeconds );
 		}
 	}	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Update peer net driver to handle incoming packets as well as new peer connection requests
 	if (PeerNetDriver != NULL)
 	{
 		PeerNetDriver->TickDispatch(DeltaSeconds);
 	}
 
+#endif
 #if WITH_STEAMWORKS_SOCKETS
 	// Update the redirect net driver to handle incoming packets
 	if (RedirectNetDriver != NULL)
@@ -3259,7 +3269,11 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 
 		// Absorb input if paused.
 		NewlySpawned.Empty();
-		for (FTickableActorIterator It; It; ++It)
+	#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (FDynamicActorIterator It; It; ++It)
+#else
+	for (FTickableActorIterator It; It; ++It)
+#endif
 		{
 			AActor*				Actor	= *It;
 			if( Actor->bAlwaysTick && !Actor->ActorIsPendingKill() )
@@ -3386,7 +3400,11 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 		// Update all dirty components.  So this is going to go over all Dynamic Actors and then call 
 		// ConditionalUpdateComponents() which will update their components iff they have been dirtied.  
 		bPostTickComponentUpdate = TRUE;
-		for (FTickableActorIterator It; It; ++It)
+	#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (FDynamicActorIterator It; It; ++It)
+#else
+	for (FTickableActorIterator It; It; ++It)
+#endif
 		{
 			AActor* Actor = *It;
 			Actor->ConditionalUpdateComponents();
@@ -3456,6 +3474,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 		}
 		NetDriver->TickFlush();
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Update peer net driver connections
 	if (PeerNetDriver != NULL)
 	{
@@ -3468,6 +3487,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 		PeerNetDriver->TickFlush();
 	}
 
+#endif
 #if WITH_STEAMWORKS_SOCKETS
 	// Update redirect net driver connections
 	if (RedirectNetDriver != NULL)
@@ -3504,6 +3524,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 		Info->DeferredExecs.Empty(); 
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// remove any Actors that no longer want to be ticked from the tickable list
 	for (INT i = 0; i < Levels.Num(); i++)
 	{
@@ -3521,6 +3542,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 		}
 		Levels(i)->PendingUntickableActors.Empty();
 	}
+#endif
 
 	{
 		bPostTickComponentUpdate = TRUE;
@@ -3548,13 +3570,16 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 	if( HasBegunPlay() )
 	{
 		TimeSinceLastPendingKillPurge += DeltaSeconds;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// See if we should delay garbage collect for this frame
 		if (bShouldDelayGarbageCollect)
 		{
 			bShouldDelayGarbageCollect = FALSE;
 		}
+		else
+#endif
 		// Perform incremental purge update if it's pending or in progress.
-		else if( !IsIncrementalPurgePending() 
+		if( !IsIncrementalPurgePending()
 		// Purge reference to pending kill objects every now and so often.
 		&&	(TimeSinceLastPendingKillPurge > GEngine->TimeBetweenPurgingPendingKillObjects) && GEngine->TimeBetweenPurgingPendingKillObjects > 0 )
 		{
@@ -3688,7 +3713,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 	}
 #endif // !FINAL_RELEASE
 
-#if WITH_EDITOR
+#if WITH_EDITOR && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if(GIsEditor && bDoDelayedUpdateCullDistanceVolumes)
 	{
 		bDoDelayedUpdateCullDistanceVolumes = FALSE;
@@ -3698,6 +3723,7 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  *  Requests a one frame delay of Garbage Collection
  */
@@ -3706,6 +3732,7 @@ void UWorld::DelayGarbageCollection()
 	bShouldDelayGarbageCollect = TRUE;
 }
 
+#endif
 /**
  *  Interface to allow WorldInfo to request immediate garbage collection
  */
@@ -3745,6 +3772,7 @@ void UWorld::PerformGarbageCollection()
 						Level->Actors.Remove( ActorIndex );
 					}
 				}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				for (INT ActorIndex = Level->TickableActors.Num() - 1; ActorIndex >= 0; ActorIndex--)
 				{
 					if (Level->TickableActors(ActorIndex) == NULL)
@@ -3752,6 +3780,7 @@ void UWorld::PerformGarbageCollection()
 						Level->TickableActors.Remove(ActorIndex);
 					}
 				}
+#endif
 			}
 		}
 

@@ -207,37 +207,29 @@ INT UChannel::MaxSendBytes()
 void UChannel::Tick()
 {
 #if WITH_UE3_NETWORKING
-	checkSlow(Connection->Channels[ChIndex]==this);
-
-	// Check if we have any reliable packets that have been blocked for too long
-	// For some reason we are seeing this from time to time on iOS devices
-	// Leave this failsafe in until we solve the underlying issue
-	// @todo ib2merge: Should this maybe be IPHONE only, or maybe removed?
-	if( NumInRec > 0 && Connection->Driver->Time - LastUnqueueTime > Connection->Driver->ConnectionTimeout )
+	if( ChIndex != 0 || OpenAcked )
 	{
-		// Timeout.
-		if( Connection->State != USOCK_Closed )
-		{
-			debugf( NAME_DevNet, TEXT("%s Reliable packets blocked for %f seconds (%f)"), *Connection->Driver->GetName(), Connection->Driver->ConnectionTimeout, Connection->Driver->Time - LastUnqueueTime );
-		}
-		if (Connection->Driver->bIsPeer)
-		{
-			// Notify peer connection failure
-			GEngine->SetProgress(PMT_PeerConnectionFailure,
-				LocalizeError(TEXT("ConnectionFailed_Title"),TEXT("Engine")),
-				LocalizeError(TEXT("ConnectionTimeout"),TEXT("Engine")));
-				
-		}
-		else if (Connection->Actor != NULL)
-		{
-			// Let the player controller know why the connection was dropped
-			Connection->Actor->eventClientSetProgressMessage(PMT_ConnectionFailure,
-				LocalizeError(TEXT("ConnectionTimeout"),TEXT("Engine")),
-				LocalizeError(TEXT("ConnectionFailed_Title"),TEXT("Engine")));
-		}
-		Connection->Close();
+		return;
 	}
-#endif	//#if WITH_UE3_NETWORKING
+
+	INT UnackedCount = 0;
+	for( const FOutBunch* Out = OutRec; Out; Out = Out->Next )
+	{
+		UnackedCount += !Out->ReceivedAck;
+	}
+	static const INT MaxUnackedBunchesForRetry = 8;
+	static const DOUBLE RetryInterval = 1.0;
+	if( UnackedCount <= MaxUnackedBunchesForRetry )
+	{
+		for( FOutBunch* Out = OutRec; Out; Out = Out->Next )
+		{
+			if( !Out->ReceivedAck && Connection->Driver->Time - Out->Time > RetryInterval )
+			{
+				Connection->SendRawBunch(*Out, FALSE);
+			}
+		}
+	}
+#endif
 }
 
 //
@@ -324,10 +316,6 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 		NumInRec++;
 		checkSlow(NumInRec<=RELIABLE_BUFFER);
 		//AssertInSequenced();
-		if( NumInRec == 1 )
-		{
-			LastUnqueueTime = Connection->Driver->Time;
-		}
 	}
 	else
 	{
@@ -353,7 +341,6 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 				return;
 			}
 			//AssertInSequenced();
-			LastUnqueueTime = Connection->Driver->Time;
 		}
 	}
 }
@@ -1002,58 +989,31 @@ void UControlChannel::Tick()
 	Super::Tick();
 
 #if WITH_UE3_NETWORKING
-	if( !OpenAcked )
+	// attempt to send queued messages
+	while (QueuedMessages.Num() > 0 && !Closing)
 	{
-		INT Count = 0;
-		for( FOutBunch* Out=OutRec; Out; Out=Out->Next )
-			if( !Out->ReceivedAck )
-				Count++;
-		if ( Count > 8 )
-			return;
-		// Resend any pending packets if we didn't get the appropriate acks.
-		for( FOutBunch* Out=OutRec; Out; Out=Out->Next )
+		FControlChannelOutBunch Bunch(this, 0);
+		if (Bunch.IsError())
 		{
-			if( !Out->ReceivedAck )
-			{
-				FLOAT Wait = Connection->Driver->Time-Out->Time;
-				checkSlow(Wait>=0.f);
-				if( Wait>1.f )
-				{
-					debugfSuppressed( NAME_DevNetTraffic, TEXT("Channel %i ack timeout; resending %i..."), ChIndex, Out->ChSequence );
-					check(Out->bReliable);
-					Connection->SendRawBunch( *Out, 0 );
-				}
-			}
+			break;
 		}
-	}
-	else
-	{
-		// attempt to send queued messages
-		while (QueuedMessages.Num() > 0 && !Closing)
+		else
 		{
-			FControlChannelOutBunch Bunch(this, 0);
-			if (Bunch.IsError())
+			Bunch.bReliable = 1;
+			Bunch.Serialize(QueuedMessages(0).GetData(), QueuedMessages(0).Num());
+			if (!Bunch.IsError())
 			{
-				break;
+				Super::SendBunch(&Bunch, 1);
+				QueuedMessages.Remove(0, 1);
 			}
 			else
 			{
-				Bunch.bReliable = 1;
-				Bunch.Serialize(QueuedMessages(0).GetData(), QueuedMessages(0).Num());
-				if (!Bunch.IsError())
-				{
-					Super::SendBunch(&Bunch, 1);
-					QueuedMessages.Remove(0, 1);
-				}
-				else
-				{
-					// an error here most likely indicates an unfixable error, such as the text using more than the maximum packet size
-					// so there is no point in queueing it as it will just fail again
-					appErrorfDebug(TEXT("Control channel bunch overflowed"));
-					debugf(NAME_Error, TEXT("Control channel bunch overflowed"));
-					Connection->Close();
-					break;
-				}
+				// an error here most likely indicates an unfixable error, such as the text using more than the maximum packet size
+				// so there is no point in queueing it as it will just fail again
+				appErrorfDebug(TEXT("Control channel bunch overflowed"));
+				debugf(NAME_Error, TEXT("Control channel bunch overflowed"));
+				Connection->Close();
+				break;
 			}
 		}
 	}
@@ -1087,6 +1047,7 @@ void UActorChannel::Init( UNetConnection* InConnection, INT InChannelIndex, UBOO
 	RelevantTime	= Connection->Driver->Time;
 	LastUpdateTime	= Connection->Driver->Time - Connection->Driver->SpawnPrioritySeconds;
 #endif	//#if WITH_UE3_NETWORKING
+	LastFullUpdateTime = -1.0;
 	ActorDirty = TRUE;
 	bActorMustStayDirty = FALSE;
 	bActorStillInitial = FALSE;
@@ -1124,13 +1085,12 @@ void UActorChannel::Close()
 				{
 					for (INT j = 0; j < Chan->ReplicatedActorProperties.Num(); j++)
 					{
-						AActor** ActorRef = (AActor**)((BYTE*)Chan->Recent.GetData() + Chan->ReplicatedActorProperties(j).Offset);
-						if (*ActorRef == Actor)
+						UObjectProperty* Property = Chan->ReplicatedActorProperties(j);
+						AActor** ActorRef = (AActor**)(Chan->Recent.GetData() + Property->Offset);
+						if( *ActorRef == Actor )
 						{
 							*ActorRef = NULL;
 							Chan->ActorDirty = TRUE;
-							debugfSuppressed( NAME_DevNetTraffic, TEXT("Clearing Recent ref to irrelevant Actor %s from channel %i (property %s, Actor %s)"), *Actor->GetName(), Chan->ChIndex,
-										*Chan->ReplicatedActorProperties(j).Property->GetPathName(), *Chan->Actor->GetName() );
 						}
 					}
 				}
@@ -1148,9 +1108,7 @@ void UActorChannel::StaticConstructor()
 	TheClass->EmitObjectReference(STRUCT_OFFSET(UActorChannel,Actor));
 	TheClass->EmitObjectReference(STRUCT_OFFSET(UActorChannel,ActorClass));
 
-	const DWORD SkipIndexIndex = TheClass->EmitStructArrayBegin(STRUCT_OFFSET(UActorChannel, ReplicatedActorProperties), sizeof(FReplicatedActorProperty));
-	TheClass->EmitObjectReference(STRUCT_OFFSET(FReplicatedActorProperty, Property));
-	TheClass->EmitStructArrayEnd(SkipIndexIndex);
+	TheClass->EmitObjectArrayReference(STRUCT_OFFSET(UActorChannel, ReplicatedActorProperties));
 #endif	//#if WITH_UE3_NETWORKING
 }
 
@@ -1224,37 +1182,6 @@ void UActorChannel::ReceivedNak( INT NakPacketId )
 }
 #endif	//#if WITH_UE3_NETWORKING
 
-/** internal helper function for adding Actor properties inside structs to the ReplicatedActorProperties array - @see SetChannelActor() */
-static void AddActorPropertiesFromStruct(const UStructProperty* StructProp, INT BaseOffset, TArray<FReplicatedActorProperty>& ReplicatedActorProperties)
-{
-	checkSlow(StructProp != NULL);
-	checkSlow(StructProp->Struct != NULL);
-
-	BaseOffset += StructProp->Offset;
-	for (INT i = 0; i < StructProp->ArrayDim; i++)
-	{
-		for (UProperty* Prop = StructProp->Struct->PropertyLink; Prop != NULL; Prop = Prop->PropertyLinkNext)
-		{
-			UObjectProperty* ObjectProp = Cast<UObjectProperty>(Prop, CLASS_IsAUObjectProperty);
-			if (ObjectProp != NULL)
-			{
-				if (ObjectProp->PropertyClass != NULL && ObjectProp->PropertyClass->IsChildOf(AActor::StaticClass()))
-				{
-					new(ReplicatedActorProperties) FReplicatedActorProperty(BaseOffset + i * StructProp->ElementSize + ObjectProp->Offset, ObjectProp);
-				}
-			}
-			else
-			{
-				UStructProperty* InnerStructProp = Cast<UStructProperty>(Prop, CLASS_IsAUStructProperty);
-				if (InnerStructProp != NULL)
-				{
-					AddActorPropertiesFromStruct(InnerStructProp, BaseOffset + i * StructProp->ElementSize, ReplicatedActorProperties);
-				}
-			}
-		}
-	}
-}
-
 //
 // Allocate replication tables for the actor channel.
 //
@@ -1324,29 +1251,15 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 	while( Retirement.Num()<ActorClass->ClassReps.Num() )
 		new(Retirement)FPropertyRetirement;
 
-	// figure out list of replicated actor properties
-	for (UProperty* Prop = ActorClass->PropertyLink; Prop != NULL; Prop = Prop->PropertyLinkNext)
+	for( UProperty* Property = ActorClass->PropertyLink; Property != NULL; Property = Property->PropertyLinkNext )
 	{
-		if (Prop->PropertyFlags & CPF_Net)
+		if( Property->HasAnyPropertyFlags(CPF_Net) )
 		{
-			UObjectProperty* ObjectProp = Cast<UObjectProperty>(Prop, CLASS_IsAUObjectProperty);
-			if (ObjectProp != NULL)
+			UObjectProperty* ActorProperty = Cast<UObjectProperty>(Property, CLASS_IsAUObjectProperty);
+			if( ActorProperty != NULL && ActorProperty->PropertyClass != NULL &&
+				ActorProperty->PropertyClass->IsChildOf(AActor::StaticClass()) )
 			{
-				if (ObjectProp->PropertyClass != NULL && ObjectProp->PropertyClass->IsChildOf(AActor::StaticClass()))
-				{
-					for (INT i = 0; i < ObjectProp->ArrayDim; i++)
-					{
-						new(ReplicatedActorProperties) FReplicatedActorProperty(ObjectProp->Offset + i * ObjectProp->ElementSize, ObjectProp);
-					}
-				}
-			}
-			else
-			{
-				UStructProperty* StructProp = Cast<UStructProperty>(Prop, CLASS_IsAUStructProperty);
-				if (StructProp != NULL)
-				{
-					AddActorPropertiesFromStruct(StructProp, 0, ReplicatedActorProperties);
-				}
+				ReplicatedActorProperties.AddItem(ActorProperty);
 			}
 		}
 	}
@@ -1810,7 +1723,6 @@ void UActorChannel::ReplicateActor()
 	bActorMustStayDirty = false;
 	bActorStillInitial = false;
 
-	debugfSuppressed(NAME_DevNetTrafficDetail, TEXT("Replicate %s, bNetDirty: %d, bNetInitial: %d, bNetOwner: %d"), *Actor->GetName(), Actor->bNetDirty, Actor->bNetInitial, Actor->bNetOwner );
 	NETWORK_PROFILER(GNetworkProfiler.TrackReplicateActor(Actor));
 
 	// Get memory for retirement list.
@@ -1839,9 +1751,13 @@ void UActorChannel::ReplicateActor()
 
 	INT     iCount     = ClassCache->RepProperties.Num();
 	LastRep            = Actor->GetOptimizedRepList( CompareBin, &Retirement(0), Reps, Connection->PackageMap,this );
-	if ( Actor->bNetDirty )
+	const UBOOL bNetDirty = Actor->bNetDirty;
+	if( bNetDirty && Actor->DelayScriptReplication(static_cast<FLOAT>(LastFullUpdateTime)) )
 	{
-		//if ( iCount > 0 ) debugf(TEXT("%s iCount %d"),Actor->GetName(), iCount);
+		bActorMustStayDirty = TRUE;
+	}
+	else if( bNetDirty )
+	{
 		for( INT iField=0; iField<iCount; iField++  )
 		{
 			FFieldNetCache* FieldCache = ClassCache->RepProperties(iField);

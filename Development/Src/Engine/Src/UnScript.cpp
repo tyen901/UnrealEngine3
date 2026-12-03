@@ -829,10 +829,12 @@ void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 		TraceFlags -= TRACE_Movers;
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( bMoveIgnoresDestruction )
 	{
 		TraceFlags |= TRACE_MoveIgnoresDestruction;
 	}
+#endif
  
 
 	AActor* TraceActor = this;
@@ -1639,22 +1641,12 @@ void AActor::execVisibleCollidingActors( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(Radius);
 	P_GET_VECTOR_OPTX(TraceLocation,Location);
 	P_GET_UBOOL_OPTX(bIgnoreHidden, FALSE);
-	P_GET_VECTOR_OPTX(Extent,FVector(0.f));
-	P_GET_UBOOL_OPTX(bTraceActors, FALSE);
-	P_GET_OBJECT_OPTX(UClass,InterfaceClass,NULL);
-	P_GET_STRUCT_OPTX_REF(FTraceHitInfo,HitInfo,FTraceHitInfo());	// optional
 	P_FINISH;
 
 	BaseClass = BaseClass ? BaseClass : AActor::StaticClass();
 	FMemMark Mark(GMainThreadMemStack);
 	FCheckResult* Link = GWorld->Hash->ActorRadiusCheck( GMainThreadMemStack, TraceLocation, Radius, TRUE );
 
-	DWORD TraceFlags = TRACE_World;
-	if (bTraceActors)
-	{
-		TraceFlags |= TRACE_ProjTargets;
-	}
-	
 	PRE_ITERATOR;
 		// Fetch next actor in the iteration.
 		OutActor = NULL;
@@ -1664,22 +1656,20 @@ void AActor::execVisibleCollidingActors( FFrame& Stack, RESULT_DECL )
 		{
 			while ( Link )
 			{
-				if( !Link->Actor ||  
+				if( !Link->Actor ||
 					Link->Actor == this ||
-					!Link->Actor->bCollideActors ||	
+					!Link->Actor->bCollideActors ||
 					Link->Actor->bDeleteMe ||
 					!Link->Actor->IsA(BaseClass) ||
-					(bIgnoreHidden && Link->Actor->bHidden) ||
-					(InterfaceClass != NULL && !Link->Actor->GetClass()->ImplementsInterface(InterfaceClass)) )
+					(bIgnoreHidden && Link->Actor->bHidden) )
 				{
 					Link = Link->GetNext();
 				}
 				else
 				{
-					// instead of Actor->Location, we use center of bounding box. It gives better results.
-					FBox Box			= Link->Actor->GetComponentsBoundingBox();
-					FVector ActorOrigin = Box.GetCenter();
-					GWorld->SingleLineCheck( Hit, this, ActorOrigin, TraceLocation, TraceFlags, Extent );
+					const FBox Box = Link->Actor->GetComponentsBoundingBox(FALSE);
+					const FVector ActorOrigin = Box.GetCenter();
+					GWorld->SingleLineCheck( Hit, this, ActorOrigin, TraceLocation, TRACE_World );
 					if( Hit.Actor && (Hit.Actor != Link->Actor))
 					{
 						Link = Link->GetNext();
@@ -1694,16 +1684,6 @@ void AActor::execVisibleCollidingActors( FFrame& Stack, RESULT_DECL )
 			if ( Link )
 			{
 				OutActor = Link->Actor;
-				if(pHitInfo)
-				{
-					//HitInfo.PhysMaterial = DetermineCorrectPhysicalMaterial(*Hit);
-					//HitInfo.Material = Hit->Material ? Hit->Material->GetMaterial() : NULL;
-			
-					HitInfo.Item = Link->Item;
-					HitInfo.LevelIndex = Link->LevelIndex;
-					HitInfo.BoneName = Link->BoneName;
-					HitInfo.HitComponent = Link->Component;
-				}
 				Link = Link->GetNext();
 			}
 		}
@@ -2373,8 +2353,12 @@ UStaticMeshComponent* AEmitterPool::GetFreeStaticMeshComponent(UBOOL bCreateNewO
 	if ((Result == NULL) && (bCreateNewObject == TRUE))
 	{
 		Result = ConstructObject<UStaticMeshComponent>(UStaticMeshComponent::StaticClass(), this);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Result->bAcceptsDecals = FALSE;
+#else
 		Result->bAcceptsStaticDecals = FALSE;
 		Result->bAcceptsDynamicDecals = FALSE;
+#endif
 		Result->CollideActors		= FALSE;
 		Result->BlockActors			= FALSE;
 		Result->BlockZeroExtent		= FALSE;
@@ -2709,7 +2693,7 @@ UParticleSystemComponent* AEmitterPool::SpawnEmitter(class UParticleSystem* Emit
 		}
 		AttachComponent(Result);
 		Result->ActivateSystem(TRUE);
-		OBJ_SET_DELEGATE(Result, OnSystemFinished, this, NAME_OnParticleSystemFinished);
+		OBJ_SET_DELEGATE(Result, OnSystemFinished, this, FName(TEXT("OnParticleSystemFinished")));
 	}
 	else
 	{
@@ -2728,7 +2712,7 @@ UParticleSystemComponent* AEmitterPool::SpawnEmitterMeshAttachment(class UPartic
 	Result->AbsoluteTranslation = FALSE;
 	Result->AbsoluteRotation = FALSE;
 	Result->BeginDeferredUpdateTransform();
-	OBJ_SET_DELEGATE(Result, OnSystemFinished, this, NAME_OnParticleSystemFinished);
+	OBJ_SET_DELEGATE(Result, OnSystemFinished, this, FName(TEXT("OnParticleSystemFinished")));
 	checkf(Mesh, TEXT("EmitterPool::SpawnEmitterMeshAttachment> Invalid mesh for attaching %s"), EmitterTemplate ? *(EmitterTemplate->GetPathName()) : TEXT("NULL"));
 	if (bAttachToSocket)
 	{

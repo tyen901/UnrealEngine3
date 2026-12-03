@@ -6,60 +6,66 @@
 		* Created by Tim Sweeney
 =============================================================================*/
 
-/*-----------------------------------------------------------------------------
-	FURL.
------------------------------------------------------------------------------*/
+#pragma once
 
-//
-// A uniform resource locator.
-//
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace UE3::Core { class FConfigFile; }
+namespace UE3::Core { class FMemoryReader; }
+
+namespace UE3::Engine
+{
+enum class ETravelType : std::uint8_t
+{
+    Absolute,
+    Partial,
+    Relative
+};
+
+struct UrlDefaults
+{
+    static UrlDefaults FromEngineConfig(const Core::FConfigFile& Config,
+        std::optional<std::wstring_view> PortOverride = std::nullopt);
+
+    std::wstring Protocol;
+    std::wstring Name;
+    std::wstring Map;
+    std::wstring LocalMap;
+    std::wstring TransitionMap;
+    std::wstring Host;
+    std::wstring Portal;
+    std::wstring MapExt;
+    std::wstring SaveExt;
+    std::int32_t Port = 0;
+};
+
 class FURL
 {
 public:
-	// URL components.
-	FString Protocol;	// Protocol, i.e. "unreal" or "http".
-	FString Host;		// Optional hostname, i.e. "204.157.115.40" or "unreal.epicgames.com", blank if local.
-	INT		Port;       // Optional host port.
-	FString Map;		// Map name, i.e. "SkyCity", default is "Index".
-	TArray<FString> Op;	// Options.
-	FString Portal;		// Portal to enter through, default is "".
+    explicit FURL(const UrlDefaults& Defaults, std::optional<std::wstring_view> Filename = std::nullopt);
+    FURL(const UrlDefaults& Defaults, const FURL* Base, std::wstring_view Address, ETravelType Travel);
 
-	// Status.
-	UBOOL	Valid;		// Whether parsed successfully.
+    bool IsInternal(const UrlDefaults& Defaults) const;
+    bool IsLocalInternal(const UrlDefaults& Defaults) const;
+    std::wstring String(const UrlDefaults& Defaults, bool FullyQualified = false) const;
+    bool operator==(const FURL& Other) const;
+    friend Core::FMemoryReader& operator<<(Core::FMemoryReader& Ar, FURL& Url);
 
-	// Statics.
-	static FString DefaultProtocol;
-	static FString DefaultName;
-	static FString DefaultMap;
-	static FString DefaultLocalMap;
-	static FString DefaultHost;
-	static FString DefaultPortal;
-	static FString DefaultMapExt;
-	static FString DefaultSaveExt;
-	static INT DefaultPort;
+    void LoadURLConfig(const Core::FConfigFile& Config, std::u16string_view Section);
+    void AddOption(std::wstring_view Option);
+    bool HasOption(std::wstring_view Match) const;
+    std::wstring_view GetOption(std::wstring_view Match, std::wstring_view Default = {}) const;
 
-	// Constructors.
-	FURL( const TCHAR* Filename=NULL );
-	FURL( FURL* Base, const TCHAR* TextURL, ETravelType Type );
-	static void StaticInit();
-	static void StaticExit();
-
-	// Functions.
-	UBOOL IsInternal() const;
-	UBOOL IsLocalInternal() const;
-	UBOOL HasOption( const TCHAR* Test ) const;
-	const TCHAR* GetOption( const TCHAR* Match, const TCHAR* Default ) const;
-	void LoadURLConfig( const TCHAR* Section, const TCHAR* Filename=NULL );
-	void SaveURLConfig( const TCHAR* Section, const TCHAR* Item, const TCHAR* Filename=NULL ) const;
-	void AddOption( const TCHAR* Str );
-	FString String( UBOOL FullyQualified=0 ) const;
-	friend FArchive& operator<<( FArchive& Ar, FURL& U );
-
-	// Operators.
-	UBOOL operator==( const FURL& Other ) const;
+    std::wstring Protocol;
+    std::wstring Host;
+    std::int32_t Port;
+    std::wstring Map;
+    std::vector<std::wstring> Op;
+    std::wstring Portal;
+    bool Valid = true;
 };
-
-/*-----------------------------------------------------------------------------
-	The End.
------------------------------------------------------------------------------*/
-
+}

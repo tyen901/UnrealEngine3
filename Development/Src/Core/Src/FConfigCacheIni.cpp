@@ -873,7 +873,6 @@ FConfigFile* FConfigCacheIni::Find( const TCHAR* Filename, UBOOL CreateIfNotFoun
 	{
 		Result = &Set( Filename, FConfigFile() );
 		Result->Read( Filename );
-		debugf( NAME_DevConfig, TEXT( "GConfig::Find has loaded file:  %s" ), Filename );
 	}
 	return Result;
 }
@@ -1610,16 +1609,10 @@ void FConfigCacheIni::LoadFile( const TCHAR* InFilename, const FConfigFile* Fall
 		}
 		FConfigFile* Result = &Set( *StoreFilename, FConfigFile() );
 		Result->Read( *Filename );
-		debugfSuppressed( NAME_DevConfig, TEXT( "GConfig::LoadFile has loaded file:  %s" ), InFilename );
 	}
 	else if( Fallback )
 	{
 		Set( *Filename, *Fallback );
-		debugf( NAME_DevConfig, TEXT( "GConfig::LoadFile associated file:  %s" ), InFilename );
-	}
-	else
-	{
-		warnf( NAME_DevConfig, TEXT( "FConfigCacheIni::LoadFile failed loading file as it was 0 size.  Filename was:  %s" ), InFilename );
 	}
 
 	// Avoid memory wasted in array slack.

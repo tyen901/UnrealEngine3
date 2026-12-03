@@ -232,6 +232,10 @@ void UStaticMesh::Build(UBOOL bSingleTangentSetOverride, UBOOL bSilent)
 	}
 	kDOPTree.Build(kDOPBuildTriangles);
 
+#if UE3_GENERIC_EDITOR
+	RefreshEditorRigidGeometry();
+#endif
+
 	// Increment the vertex position version number of the mesh as it has been rebuilt. This will trigger components relying on this
 	// mesh to update their override colors as necessary.
 	VertexPositionVersionNumber++;

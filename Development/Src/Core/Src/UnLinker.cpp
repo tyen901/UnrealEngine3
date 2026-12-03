@@ -18,7 +18,7 @@ TMap<FString, TArray<BYTE> > ULinkerSave::PackagesToScriptSHAMap;
 
 
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 /**
  * Here is the format for the ClassRedirection:
@@ -366,9 +366,6 @@ void FGenerationInfo::Serialize(FArchive& Ar, const struct FPackageFileSummary& 
 	Ar << NetObjectCount;
 }
 
-FArchive& operator<<( FArchive& Ar, FTextureAllocations::FTextureType& TextureType );
-FArchive& operator<<( FArchive& Ar, FTextureAllocations& TextureAllocations );
-
 FPackageFileSummary::FPackageFileSummary()
 {
 	appMemzero( this, sizeof(*this) );
@@ -401,28 +398,33 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		Ar << Sum.TotalHeaderSize;
 		Ar << Sum.FolderName;
 		Ar << Sum.PackageFlags;
-		if( Sum.PackageFlags & PKG_FilterEditorOnly )
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		if (Sum.PackageFlags & PKG_FilterEditorOnly)
 		{
 			Ar.SetFilterEditorOnly(TRUE);
 		}
+#endif
 		Ar << Sum.NameCount     << Sum.NameOffset;
 		Ar << Sum.ExportCount   << Sum.ExportOffset;
 		Ar << Sum.ImportCount   << Sum.ImportOffset;
 		Ar << Sum.DependsOffset;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (Sum.GetFileVersion() >= VER_ADDED_CROSSLEVEL_REFERENCES)
 		{
 			Ar << Sum.ImportExportGuidsOffset << Sum.ImportGuidsCount << Sum.ExportGuidsCount;
 		}
 		else
+#endif
 		{
 			Sum.ImportExportGuidsOffset = INDEX_NONE;
 		}
-
-		if( Sum.GetFileVersion() >= VER_ASSET_THUMBNAILS_IN_PACKAGES )
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		if (Sum.GetFileVersion() >= VER_ASSET_THUMBNAILS_IN_PACKAGES)
 		{
 			Ar << Sum.ThumbnailTableOffset;
 		}
+#endif
 
 		INT GenerationCount = Sum.Generations.Num();
 		Ar << Sum.Guid << GenerationCount;
@@ -452,16 +454,21 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		Ar << Sum.CompressedChunks;
 		Ar << Sum.PackageSource;
 
-		// serialize the array of additional packages to cook if the version is high enough
-		if (Sum.GetFileVersion() >= VER_ADDITIONAL_COOK_PACKAGE_SUMMARY)
+		const INT FileVersion = Sum.GetFileVersion();
+		if (FileVersion >= VER_ADDITIONAL_COOK_PACKAGE_SUMMARY
+#if UE3_RETAIL_NATIVE_LOOKUP
+			&& FileVersion != 522
+#endif
+		)
 		{
 			Ar << Sum.AdditionalPackagesToCook;
 		}
-
-		if (Sum.GetFileVersion() >= VER_TEXTURE_PREALLOCATION )
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		if (FileVersion >= VER_TEXTURE_PREALLOCATION)
 		{
 			Ar << Sum.TextureAllocations;
 		}
+#endif
 	}
 
 	return Ar;
@@ -694,7 +701,7 @@ FName ULinker::IndexToName( NAME_INDEX Index, INT Number ) const
 	FName Name;
 	if( !NameMap.IsValidIndex( Index ) )
 	{
-		appErrorf( TEXT( "BOOM" ) );// LocalizeError(TEXT("NameIndex"),TEXT("Core")), Index, ExportMap.Num() );
+		appErrorf(TEXT("Bad name index %i/%i"), Index, NameMap.Num());
 	}
 
 	if (NameMap(Index) == NAME_None)
@@ -705,7 +712,7 @@ FName ULinker::IndexToName( NAME_INDEX Index, INT Number ) const
 	else
 	{		
 		// simply create the name from the NameMap's name index and the serialized instance number
-		Name = FName((EName)NameMap(Index).GetIndex(), Number);
+		Name = FName(NameMap(Index).GetIndex(), Number);
 	}
 
 	return Name;
@@ -962,6 +969,22 @@ UBOOL ULinkerLoad::Tick( FLOAT InTimeLimit, UBOOL bInUseTimeLimit )
 
 		do
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			bExecuteNextStep = CreateLoader()
+				&& SerializePackageFileSummary()
+				&& SerializeNameMap()
+				&& SerializeImportMap()
+				&& SerializeExportMap();
+#if SUPPORTS_SCRIPTPATCH_LOADING
+			bExecuteNextStep = bExecuteNextStep && IntegrateScriptPatches();
+#endif
+			bExecuteNextStep = bExecuteNextStep
+				&& FixupImportMap()
+				&& SerializeDependsMap()
+				&& CreateExportHash()
+				&& FindExistingExports()
+				&& FinalizeCreation();
+#else
 #if PS3
 	 		// force shut down from main thread if a shutdown request happened
 			if (GIsRequestingExit)
@@ -1080,6 +1103,7 @@ UBOOL ULinkerLoad::Tick( FLOAT InTimeLimit, UBOOL bInUseTimeLimit )
                 appSleep(0);
 			}
 #endif
+#endif
 		}
 		// Loop till we are done if no time limit is specified.
 		while( !bUseTimeLimit && !bExecuteNextStep );
@@ -1163,8 +1187,8 @@ UBOOL ULinkerLoad::IsTimeLimitExceeded( const TCHAR* CurrentTask, INT Granularit
  */
 UBOOL ULinkerLoad::CreateLoader()
 {
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	static UBOOL bAlreadyInitialized_CreateActiveRedirectsMap = FALSE;
-#if !FINAL_RELEASE
 	if( bAlreadyInitialized_CreateActiveRedirectsMap == FALSE )
 	{
 		CreateActiveRedirectsMap( GEngineIni );
@@ -1545,20 +1569,25 @@ UBOOL ULinkerLoad::SerializeNameMap()
 
 	while( bFinishedPrecaching && NameMapIndex < Summary.NameCount && !IsTimeLimitExceeded(TEXT("serializing name map"),100) )
 	{
-		// Read the name entry from the file.
-		FNameEntry NameEntry(ENAME_LinkerConstructor);
-		*this << NameEntry;
+		FString Spelling;
+		QWORD Flags = 0;
+		FArchive& Ar = *this;
+		Ar << Spelling << Flags;
+		if (Ar.GetError() || Loader->GetError())
+			appErrorf(TEXT("Cannot load name map entry %i from %s"), NameMapIndex, *Filename);
 
-		// Add it to the name table. We disregard the context flags as we don't support flags on names for final release builds.
-
-		// now, we make sure we DO NOT split the name here because it will have been written out
-		// split, and we don't want to keep splitting A_3_4_9 every time
-
-		NameMap.AddItem( 
-			NameEntry.IsUnicode() ? 
-				FName(ENAME_LinkerConstructor, NameEntry.GetUniName()) : 
-				FName(ENAME_LinkerConstructor, NameEntry.GetAnsiName())
-			);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const UBOOL bLoadName = (Flags & _ContextFlags) != 0;
+#else
+		const UBOOL bLoadName = TRUE;
+#endif
+		FName Name;
+		if (bLoadName)
+		{
+			const std::u16string Bare(*Spelling, *Spelling + Spelling.Len());
+			Name = UE3::Core::GetWindowsProcessNamePool().Make(Bare, UE3::Core::NAME_NO_NUMBER_INTERNAL, FNAME_Add, false);
+		}
+		NameMap.AddItem(Name);
 		NameMapIndex++;
 	}
 
@@ -1597,7 +1626,7 @@ UBOOL ULinkerLoad::FixupImportMap()
 		// Fix up imports.
 
 		// AUTO_CLASS_REDIRECTION_BEGIN
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// I hate goto labels too, but this mucks with the function the least
 restartFixupImportMap: 
 #endif
@@ -1642,7 +1671,7 @@ restartFixupImportMap:
 			}
 
 			// AUTO_CLASS_REDIRECTION_BEGIN
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 			FString RedirectName, ResultPackage, ResultClass;
 			FName* RedirectNameObj = ObjectNameRedirects.Find(Import.ObjectName);
@@ -1778,10 +1807,12 @@ restartFixupImportMap:
 		// Avoid duplicate work in async case.
 		bHasFixedUpImportMap = TRUE;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if ((LoadFlags & ( LOAD_Quiet | LOAD_SeekFree ) ) == 0)
 		{
 			GWarn->UpdateProgress( 3, ULinkerDefs::TotalProgressSteps );
 		}
+#endif
 	}
 	return !IsTimeLimitExceeded( TEXT("fixing up import map") );
 }
@@ -3674,9 +3705,9 @@ void ULinkerLoad::Preload( UObject* Object )
 			if(	Object->IsA(UStruct::StaticClass()) )
 			{
 				Cls = Cast<UClass>(Object);
-				if( ((UStruct*)Object)->SuperStruct )
+				if( UStruct* SuperStruct = static_cast<UStruct*>(Object)->GetSuperStruct() )
 				{
-					Preload( ((UStruct*)Object)->SuperStruct );
+					Preload( SuperStruct );
 				}
 			}
 
@@ -3794,6 +3825,9 @@ void ULinkerLoad::Preload( UObject* Object )
 					// InitProperties
 					Object->LoadConfig();
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					Object->LoadLocalized(NULL, FALSE);
+#else
 					//@todo ronp - passing TRUE for bLoadHierarchecally is only really necessary for classes that
 					// inherit arrays of structs which contain both localized and non-localized data.  What happens
 					// is if the derived class adds any elements to the array (or changes any existing elements in defprops),
@@ -3802,6 +3836,7 @@ void ULinkerLoad::Preload( UObject* Object )
 					// for those elements which were defined in the parent class's loc section but not duplicated into the
 					// derived class's loc section
 					Object->LoadLocalized(NULL, TRUE);
+#endif
 				}
 				// if this is a UClass object and it already has a class default object
 				else if ( Cls != NULL && Cls->GetDefaultsCount() )
@@ -4005,7 +4040,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 				}
 			}
 		}
-		else if ( !LoadClass->HasAnyCastFlag(CASTCLASS_UField) )
+		else if ( !LoadClass->MatchesCastType<UField>() )
 		{
 			// if this object's class is intrinsic, we need to make sure that the class has been linked before creating any instances
 			// of this class; otherwise, the instance will be initialized against incorrect defaults when InitProperties is called
@@ -4275,7 +4310,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 
 				if ( Export.SuperIndex != NULLSUPER_INDEX )
 				{
-					((UStruct*)Export._Object)->SuperStruct = (UStruct*)IndexToObject( Export.SuperIndex );
+					static_cast<UStruct*>(Export._Object)->SetSuperStruct(static_cast<UStruct*>(IndexToObject( Export.SuperIndex )));
 				}
 
 				// If it's a class, bind it to C++.
@@ -4876,7 +4911,7 @@ UObject* ULinkerLoad::ResolveCrossLevelReference(INT LevelIndex, INT GuidIndex, 
 					// if the other map doesn't have this Guid, then it truly doesn't exist
 					if (ExportIndex == 0)
 					{
-						debugf(NAME_DevCrossLevel, TEXT("Guid %s doesn't exist in target level %s"), *ObjectGuid.String(), *LevelGuids.LevelName.ToString());
+						debugf(NAME_Dev, TEXT("Guid %s doesn't exist in target level %s"), *ObjectGuid.String(), *LevelGuids.LevelName.ToString());
 						return NULL;
 					}
 
@@ -4945,7 +4980,7 @@ UObject* ULinkerLoad::ResolveCrossLevelReference(INT LevelIndex, INT GuidIndex, 
 
 	if (Obj == NULL)
 	{
-		debugf(NAME_DevCrossLevel, TEXT("Guid %s isn't loaded yet for cross level reference [%s:%s]"), *ObjectGuid.String(), *PropertyOwner->GetFullName(), *Property->GetName());
+		debugf(NAME_Dev, TEXT("Guid %s isn't loaded yet for cross level reference [%s:%s]"), *ObjectGuid.String(), *PropertyOwner->GetFullName(), *Property->GetName());
 
 		// only allow delayed fixups for properties that are active, or passive properties in the editor
 		if (!GIsGame || (PotentialCrossLevelProperty->PropertyFlags & CPF_CrossLevelActive))
@@ -4957,7 +4992,7 @@ UObject* ULinkerLoad::ResolveCrossLevelReference(INT LevelIndex, INT GuidIndex, 
 	}
 	else
 	{
-		debugf(NAME_DevCrossLevel, TEXT("Got cross level ref pointing to %s"), *Obj->GetFullName());
+		debugf(NAME_Dev, TEXT("Got cross level ref pointing to %s"), *Obj->GetFullName());
 	}
 
 	// return whatever Obj is now, be it NULL (not found) or otherwise
@@ -4967,32 +5002,14 @@ UObject* ULinkerLoad::ResolveCrossLevelReference(INT LevelIndex, INT GuidIndex, 
 
 FArchive& ULinkerLoad::operator<<( FName& Name )
 {
-	NAME_INDEX NameIndex;
+	NAME_INDEX LocalIndex = 0;
+	INT Number = 0;
 	FArchive& Ar = *this;
-	Ar << NameIndex;
-
-	if( !NameMap.IsValidIndex(NameIndex) )
-	{
-		appErrorf( TEXT("Bad name index %i/%i"), NameIndex, NameMap.Num() );
-	}
-
-	// @GEMINI_TODO: Are names ever not loaded because of NotForClient, etc? If not, remove this check
-	// if the name wasn't loaded (because it wasn't valid in this context)
-	if (NameMap(NameIndex) == NAME_None)
-	{
-		INT TempNumber;
-		Ar << TempNumber;
-		Name = NAME_None;
-	}
-	else
-	{
-		INT Number;
-		Ar << Number;
-		// simply create the name from the NameMap's name index and the serialized instance number
-		Name = FName((EName)NameMap(NameIndex).GetIndex(), Number);
-	}
-
-	return *this;
+	Ar << LocalIndex << Number;
+	if (Ar.GetError() || Loader->GetError())
+		appErrorf(TEXT("Cannot load a name reference from %s"), *Filename);
+	Name = IndexToName(LocalIndex, Number);
+	return Ar;
 }
 
 void ULinkerLoad::Serialize( void* V, INT Length )
@@ -5143,7 +5160,7 @@ ULinkerSave::ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bFo
 	
 	// Allocate indices.
 	ObjectIndices.AddZeroed( UObject::GObjObjects.Num() );
-	NameIndices  .AddZeroed( FName::GetMaxNames() );
+	NameIndices  .AddZeroed( static_cast<INT>(UE3::Core::GetWindowsProcessNamePool().EntryCount()) );
 	
 #endif
 }
@@ -5185,7 +5202,7 @@ ULinkerSave::ULinkerSave( UPackage* InParent, UBOOL bForceByteSwapping )
 
 	// Allocate indices.
 	ObjectIndices.AddZeroed( UObject::GObjObjects.Num() );
-	NameIndices  .AddZeroed( FName::GetMaxNames() );
+	NameIndices  .AddZeroed( static_cast<INT>(UE3::Core::GetWindowsProcessNamePool().EntryCount()) );
 
 #endif
 }
@@ -5236,6 +5253,14 @@ void ULinkerSave::Serialize( void* V, INT Length )
 	Saver->Serialize( V, Length );
 }
 	
+FArchive& ULinkerSave::operator<<( FName& Name )
+{
+	INT LocalIndex = MapName(&Name);
+	INT Number = Name.GetNumber();
+	FArchive& Ar = *this;
+	return Ar << LocalIndex << Number;
+}
+
 FArchive& ULinkerSave::operator<<( UObject*& Obj )
 {
 #if !CONSOLE
@@ -5277,7 +5302,7 @@ FArchive& ULinkerSave::operator<<( UObject*& Obj )
 
 			if (ExternalGuid)
 			{
-				debugf(NAME_DevCrossLevel, TEXT("Found delayed fixup for this object location, preserving cross-level reference..."));
+				debugf(NAME_Dev, TEXT("Found delayed fixup for this object location, preserving cross-level reference..."));
 
 				// we don't know what level this object is in, so look in all levels
 				LevelName = NAME_None;
@@ -5302,7 +5327,7 @@ FArchive& ULinkerSave::operator<<( UObject*& Obj )
 						// the cross level reference is 8bits of magic (binary 11110000), followed by index into the FLevelGuid's Guids array
 						CrossLevelReference = 0xF0000000 | (LevelIndex << 16) | GuidIndex;
 
-						debugf(NAME_DevCrossLevel, TEXT("Saving cross level reference %x [%s / %s]"), CrossLevelReference, *LevelName.ToString(), *ExternalGuid->String());
+						debugf(NAME_Dev, TEXT("Saving cross level reference %x [%s / %s]"), CrossLevelReference, *LevelName.ToString(), *ExternalGuid->String());
 
 						return (*this) << CrossLevelReference;
 					}
@@ -5405,6 +5430,7 @@ UBOOL ULinkerLoad::CreateImportClassAndPackage( FName ClassName, FName PackageNa
 	return TRUE;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
 * Allows object instances to be converted to other classes upon loading a package
 */
@@ -5520,6 +5546,7 @@ UBOOL ULinkerLoad::FixupExportMap()
 	return TRUE;
 #endif // #if !FINAL_RELEASE
 }
+#endif
 
 
 

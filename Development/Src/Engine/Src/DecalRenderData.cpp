@@ -256,7 +256,7 @@ void FDecalRenderData::InitResources_GameThread()
 		}
 	}
 
-	if (LightMap1D != NULL)
+	if (IsValidRef(LightMap1D))
 	{
 		LightMap1D->InitResources();
 	}

@@ -62,9 +62,8 @@ UBOOL FArchiveFileReaderWindows::InternalPrecache( INT PrecacheOffset, INT Preca
 
 		if( Count!=BufferCount )
 		{
-			TCHAR ErrorBuffer[1024];
 			ArIsError = 1;
-			Error->Logf( TEXT("ReadFile failed: Count=%i BufferCount=%i Error=%s"), Count, BufferCount, appGetSystemErrorMessage(ErrorBuffer,1024) );
+			Error->Logf( TEXT("ReadFile failed: Count=%i BufferCount=%i Error=%s"), Count, BufferCount, appGetSystemErrorMessage() );
 		}
 	}
 	return TRUE;
@@ -76,9 +75,8 @@ void FArchiveFileReaderWindows::Seek( INT InPos )
 	check(InPos<=Size);
 	if( SetFilePointer( Handle, InPos, NULL, FILE_BEGIN )==INVALID_SET_FILE_POINTER )
 	{
-		TCHAR ErrorBuffer[1024];
 		ArIsError = 1;
-		Error->Logf( TEXT("SetFilePointer Failed %i/%i: %i %s"), InPos, Size, Pos, appGetSystemErrorMessage(ErrorBuffer,1024) );
+		Error->Logf( TEXT("SetFilePointer Failed %i/%i: %i %s"), InPos, Size, Pos, appGetSystemErrorMessage() );
 	}
 	Pos         = InPos;
 	BufferBase  = Pos;
@@ -122,10 +120,9 @@ void FArchiveFileReaderWindows::Serialize( void* V, INT Length )
 				}
 				if( Count!=Length )
 				{
-					TCHAR ErrorBuffer[1024];
 					ArIsError = 1;
 					Error->Logf( TEXT("ReadFile failed: Count=%i Length=%i Error=%s for file %s"), 
-						Count, Length, appGetSystemErrorMessage(ErrorBuffer,1024), *Filename );
+						Count, Length, appGetSystemErrorMessage(), *Filename );
 				}
 				Pos += Length;
 				BufferBase += Length;
