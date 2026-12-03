@@ -139,6 +139,14 @@ void UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFi
 	CookTimestamp = Max(CookTimestamp, Other.CookTimestamp);
 }
 
+void UPersistentCookerData::UpdateCookTimestamp()
+{
+	const TCHAR* Filename = TEXT("TimestampCheckFile.chk");
+	delete GFileManager->CreateFileWriter(Filename);
+	CookTimestamp = GFileManager->GetFileTimestamp(Filename);
+	GFileManager->Delete(Filename, FALSE, FALSE);
+}
+
 void UPersistentCookerData::SetFileTime(const TCHAR* Filename, DOUBLE FileTime)
 {
 	FilenameToTimeMap.Set(Filename, FileTime);

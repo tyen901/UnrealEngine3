@@ -43,7 +43,7 @@ struct FCookPackageFiles
 	{
 		UBOOL bExists;
 		UBOOL bUpToDate;
-		UBOOL bVersionOutdated;
+		DOUBLE SourceTime;
 	};
 	FState GetCookedState(const UPersistentCookerData& CookerData) const;
 

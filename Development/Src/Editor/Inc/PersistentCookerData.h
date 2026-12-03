@@ -26,6 +26,7 @@ class UPersistentCookerData : public UObject
 	void Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
 		const FString& OtherCookedDirectory);
 
+	void UpdateCookTimestamp();
 	void SetFileTime(const TCHAR* Filename, DOUBLE FileTime);
 	DOUBLE GetFileTime(const TCHAR* Filename) const;
 	void SetFileCookedVersion(const TCHAR* Filename, INT CookedVersion);

@@ -99,8 +99,7 @@ FCookPackageFiles::FState FCookPackageFiles::GetCookedState(const UPersistentCoo
 	const DOUBLE DestinationTime = CookerData.GetFileTime(*DestinationFilename);
 	const DOUBLE SourceTime = GFileManager->GetFileTimestamp(*SourceFilename);
 	const UBOOL bExists = GFileManager->FileSize(*DestinationFilename) > 0;
-	return { bExists, DestinationTime >= 0 && DestinationTime >= SourceTime,
-		bExists && CookerData.GetFileCookedVersion(*DestinationFilename) < GPackageFileCookedContentVersion };
+	return { bExists, DestinationTime >= 0 && DestinationTime >= SourceTime, SourceTime };
 }
 
 FFilename GetCookedStartupFilename(const FCookPackagesOptions& Options, const TCHAR* Language)
