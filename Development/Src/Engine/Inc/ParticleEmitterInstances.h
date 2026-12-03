@@ -127,16 +127,22 @@ public:
 	UParticleLODLevel* CurrentLODLevel;
 	/** The offset to the TypeDate payload in the particle data.		*/
 	INT TypeDataOffset;
+#if !UE3_RETAIL_TD
 	/** The offset to the TypeDate instance payload.					*/
 	INT TypeDataInstanceOffset;
+#endif
 	/** The offset to the SubUV payload in the particle data.			*/
 	INT SubUVDataOffset;
+#if UE3_RETAIL_TD
+	DWORD ReservedPayloadWord;
+#else
 	/** The offset to the dynamic parameter payload in the particle data*/
 	INT DynamicParameterDataOffset;
 	/** The offset to the Orbit module payload in the particle data.	*/
 	INT OrbitModuleOffset;
 	/** The offset to the Camera payload in the particle data.			*/
 	INT CameraPayloadOffset;
+#endif
 	/** The location of the emitter instance							*/
 	FVector Location;
 	/** If TRUE, kill this emitter instance when it is deactivated.		*/
@@ -145,12 +151,14 @@ public:
 	BITFIELD bKillOnCompleted:1;
 	/** Whether this emitter requires sorting as specified by artist.	*/
 	BITFIELD bRequiresSorting:1;
+#if !UE3_RETAIL_TD
 	/** If TRUE, halt spawning for this instance.						*/
 	BITFIELD bHaltSpawning:1;
 	/** If TRUE, the emitter has modules that require loop notification.*/
 	BITFIELD bRequiresLoopNotification:1;
 	/** The sort mode to use for this emitter as specified by artist.	*/
 	INT SortMode;
+#endif
 	/** Pointer to the particle data array.								*/
 	BYTE* ParticleData;
 	/** Pointer to the particle index array.							*/
@@ -200,7 +208,9 @@ public:
 	/** The emitter duration at each LOD level for the instance.		*/
 	TArray<FLOAT> EmitterDurations;
 	/** The emitter's delay for the current loop		*/
+#if !UE3_RETAIL_TD
 	FLOAT CurrentDelay;
+#endif
 
 
 	/** The number of triangles to render								*/
@@ -209,7 +219,9 @@ public:
 
 	/** The material to render this instance with.						*/
 	UMaterialInterface* CurrentMaterial;
-#if !FINAL_RELEASE
+#if UE3_RETAIL_TD
+	DWORD ReservedTailWord;
+#elif !FINAL_RELEASE
 	/** Number of events this emitter has generated... */
 	INT EventCount;
 	INT MaxEventCount;
@@ -283,7 +295,9 @@ public:
 	 *	@param	DeltaTime			The current time slice
 	 *	@param	CurrentLODLevel		The current LOD level for the instance
 	 */
+#if !UE3_RETAIL_TD
 	virtual void Tick_ModuleFinalUpdate(FLOAT DeltaTime, UParticleLODLevel* CurrentLODLevel);
+#endif
 
 	/**
 	 *	Set the LOD to the given index
@@ -327,9 +341,13 @@ public:
 	 *	@param	InVelocity		OPTIONAL velocity to have the particle inherit.
 	 *
 	 */
+#if !UE3_RETAIL_TD
 	virtual void ForceSpawn(FLOAT DeltaTime, INT InSpawnCount, INT InBurstCount, FVector& InLocation, FVector& InVelocity);
+#endif
 	virtual FLOAT Spawn(FLOAT OldLeftover, FLOAT Rate, FLOAT DeltaTime, INT Burst = 0, FLOAT BurstTime = 0.0f);
+#if !UE3_RETAIL_TD
 	void CheckSpawnCount(UBOOL bIsSubUV, INT InNewCount, INT InMaxCount);
+#endif
 	virtual void PreSpawn(FBaseParticle* Particle);
 	virtual UBOOL HasCompleted();
 	virtual void PostSpawn(FBaseParticle* Particle, FLOAT InterpolationPercentage, FLOAT SpawnTime);
@@ -348,11 +366,13 @@ public:
 	 */
 	virtual void KillParticlesForced(UBOOL bFireEvents = FALSE);
 
+#if !UE3_RETAIL_TD
 	/** Set the HaltSpawning flag */
 	virtual void SetHaltSpawning(UBOOL bInHaltSpawning)
 	{
 		bHaltSpawning = bInHaltSpawning;
 	}
+#endif
 
 	virtual void RemovedFromScene();
 	virtual FBaseParticle* GetParticle(INT Index);
@@ -469,7 +489,9 @@ public:
 	/**
 	 *	Process received events.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void ProcessParticleEvents(FLOAT DeltaTime, UBOOL bSuppressSpawning);
+#endif
 
 	/**
 	 *	Called when the particle system is deactivating...

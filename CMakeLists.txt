@@ -413,6 +413,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Bink/Src/BinkMovieDecoder.cpp"
         "${stock_ue3}/Engine/Bink/Src/BinkMoviePlayback.cpp"
         "${stock_ue3}/Engine/Bink/Src/BinkDirectSound.cpp"
+        "${stock_ue3}/Engine/Src/ParticleEmitter.cpp"
+        "${stock_ue3}/Engine/Src/ParticleEmitterInstances.cpp"
         "${stock_ue3}/Engine/Src/ParticleLODLevel.cpp"
         "${stock_ue3}/Engine/Src/ParticleModule.cpp"
         "${stock_ue3}/Engine/Src/ParticleModuleRequired.cpp"

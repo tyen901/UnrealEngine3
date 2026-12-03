@@ -111,6 +111,29 @@ FParticleEmitterInstanceType FParticleEmitterInstance::StaticType(TEXT("FParticl
 // Only update the PeakActiveParticles if the frame rate is 20 or better
 const FLOAT FParticleEmitterInstance::PeakActiveParticleUpdateDelta = 0.05f;
 
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FParticleEmitterInstance) == 0x138);
+static_assert(sizeof(FParticleSpriteEmitterInstance) == 0x138);
+static_assert(sizeof(FParticleSpriteSubUVEmitterInstance) == 0x138);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(__builtin_offsetof(FParticleEmitterInstance, CurrentLODLevel) == 0x10);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, Location) == 0x20);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, ModuleOffsetMap) == 0x38);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, ModuleInstanceOffsetMap) == 0x7c);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, ParticleSize) == 0xbc);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, EmitterTime) == 0xd4);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, ParticleBoundingBox) == 0xe4);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, BurstFired) == 0x100);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, EmitterDurations) == 0x11c);
+static_assert(__builtin_offsetof(FParticleEmitterInstance, CurrentMaterial) == 0x130);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+#endif
+
 /** Constructor	*/
 FParticleEmitterInstance::FParticleEmitterInstance() :
 	  SpriteTemplate(NULL)
@@ -118,15 +141,25 @@ FParticleEmitterInstance::FParticleEmitterInstance() :
     , CurrentLODLevelIndex(0)
     , CurrentLODLevel(NULL)
     , TypeDataOffset(0)
+#if !UE3_RETAIL_TD
 	, TypeDataInstanceOffset(-1)
-    , SubUVDataOffset(0)
+#endif
+	, SubUVDataOffset(0)
+#if UE3_RETAIL_TD
+	, ReservedPayloadWord(0)
+#else
 	, DynamicParameterDataOffset(0)
 	, OrbitModuleOffset(0)
 	, CameraPayloadOffset(0)
+#endif
     , KillOnDeactivate(0)
-    , bKillOnCompleted(0)
+	, bKillOnCompleted(0)
+#if UE3_RETAIL_TD
+	, bRequiresSorting(0)
+#else
 	, bHaltSpawning(0)
 	, SortMode(PSORTMODE_None)
+#endif
     , ParticleData(NULL)
     , ParticleIndices(NULL)
     , InstanceData(NULL)
@@ -146,7 +179,9 @@ FParticleEmitterInstance::FParticleEmitterInstance() :
 	, TrianglesToRender(0)
 	, MaxVertexIndex(0)
 	, CurrentMaterial(NULL)
-#if !FINAL_RELEASE
+#if UE3_RETAIL_TD
+	, ReservedTailWord(0)
+#elif !FINAL_RELEASE
 	, EventCount(0)
 	, MaxEventCount(0)
 #endif	//#if !FINAL_RELEASE
@@ -202,7 +237,11 @@ void FParticleEmitterInstance::SetKillOnCompleted(UBOOL bKill)
  */
 void FParticleEmitterInstance::InitParameters(UParticleEmitter* InTemplate, UParticleSystemComponent* InComponent, UBOOL bClearResources)
 {
+#if UE3_RETAIL_TD
+	SpriteTemplate = static_cast<UParticleSpriteEmitter*>(InTemplate);
+#else
 	SpriteTemplate = CastChecked<UParticleSpriteEmitter>(InTemplate);
+#endif
 	Component = InComponent;
 	SetupEmitterDuration();
 }
@@ -240,7 +279,9 @@ void FParticleEmitterInstance::Init()
 		TempInstanceBytes = TypeDataModule->RequiredBytesPerInstance(this);
 		if (TempInstanceBytes)
 		{
+#if !UE3_RETAIL_TD
 			TypeDataInstanceOffset = ReqInstanceBytes;
+#endif
 			ReqInstanceBytes += TempInstanceBytes;
 		}
 	}
@@ -252,14 +293,17 @@ void FParticleEmitterInstance::Init()
 	CurrentMaterial = LODLevel->RequiredModule->Material;
 
 	// NOTE: This code assumes that the same module order occurs in all LOD levels
+#if !UE3_RETAIL_TD
 	DynamicParameterDataOffset = 0;
 	CameraPayloadOffset = 0;
 	bRequiresLoopNotification = FALSE;
+#endif
 	for (INT ModuleIdx = 0; ModuleIdx < LODLevel->Modules.Num(); ModuleIdx++)
 	{
 		UParticleModule* ParticleModule = LODLevel->Modules(ModuleIdx);
 		check(ParticleModule);
 
+#if !UE3_RETAIL_TD
 		// Loop notification?
 		bRequiresLoopNotification |= (ParticleModule->bEnabled && ParticleModule->RequiresLoopingNotification());
 
@@ -267,13 +311,18 @@ void FParticleEmitterInstance::Init()
 		UParticleModule* HighModule = HighLODLevel->Modules(ModuleIdx);
 		check(HighModule);
 		check(HighModule->GetClass() == ParticleModule->GetClass());
+#endif
 
+#if UE3_RETAIL_TD
+		UParticleModule* HighModule = ParticleModule;
+#endif
 		if (ParticleModule->IsA(UParticleModuleTypeDataBase::StaticClass()) == FALSE)
 		{
 			ReqBytes = ParticleModule->RequiredBytes(this);
 			if (ReqBytes)
 			{
 				ModuleOffsetMap.Set(HighModule, ParticleSize);
+#if !UE3_RETAIL_TD
 				if (ParticleModule->IsA(UParticleModuleParameterDynamic::StaticClass()) && (DynamicParameterDataOffset == 0))
 				{
 					DynamicParameterDataOffset = ParticleSize;
@@ -282,6 +331,7 @@ void FParticleEmitterInstance::Init()
 				{
 					CameraPayloadOffset = ParticleSize;
 				}
+#endif
 				ParticleSize	+= ReqBytes;
 			}
 
@@ -290,6 +340,7 @@ void FParticleEmitterInstance::Init()
 			{
 				// Add the high-lodlevel offset to the lookup map
 				ModuleInstanceOffsetMap.Set(HighModule, ReqInstanceBytes);
+#if !UE3_RETAIL_TD
 				// Add all the other LODLevel modules, using the same offset.
 				// This removes the need to always also grab the HighestLODLevel pointer.
 				for (INT LODIdx = 1; LODIdx < SpriteTemplate->LODLevels.Num(); LODIdx++)
@@ -297,6 +348,7 @@ void FParticleEmitterInstance::Init()
 					UParticleLODLevel* LODLevel = SpriteTemplate->LODLevels(LODIdx);
 					ModuleInstanceOffsetMap.Set(LODLevel->Modules(ModuleIdx), ReqInstanceBytes);
 				}
+#endif
 				ReqInstanceBytes += TempInstanceBytes;
 			}
 		}
@@ -309,12 +361,17 @@ void FParticleEmitterInstance::Init()
 
 	if ((InstanceData == NULL) || (ReqInstanceBytes > InstancePayloadSize))
 	{
+#if UE3_RETAIL_TD
+		InstanceData = static_cast<BYTE*>(appRealloc(InstanceData, ReqInstanceBytes, 8));
+#else
 		InstanceData = (BYTE*)(appRealloc(InstanceData, ReqInstanceBytes));
+#endif
 		InstancePayloadSize = ReqInstanceBytes;
 	}
 
 	appMemzero(InstanceData, InstancePayloadSize);
 
+#if !UE3_RETAIL_TD
 	for (INT ModuleIdx = 0; ModuleIdx < LODLevel->Modules.Num(); ModuleIdx++)
 	{
 		UParticleModule* ParticleModule = LODLevel->Modules(ModuleIdx);
@@ -325,6 +382,7 @@ void FParticleEmitterInstance::Init()
 			ParticleModule->PrepPerInstanceBlock(this, (void*)PrepInstData);
 		}
 	}
+#endif
 
 	// Offset into emitter specific payload (e.g. TrailComponent requires extra bytes).
 	PayloadOffset = ParticleSize;
@@ -366,9 +424,13 @@ void FParticleEmitterInstance::Init()
 	}
 
 	// Resize to sensible default.
+#if UE3_RETAIL_TD
+	if (GIsGame == TRUE)
+#else
 	if (GIsGame == TRUE &&
-		// Only presize if any particles will be spawned 
+		// Only presize if any particles will be spawned
 		(GSystemSettings.DetailMode == DM_High || SpriteTemplate->MediumDetailSpawnRateScale > 0))
+#endif
 	{
 		if ((LODLevel->PeakActiveParticles > 0) || (SpriteTemplate->InitialAllocationCount > 0))
 		{
@@ -397,7 +459,11 @@ void FParticleEmitterInstance::Init()
 	SetKillOnCompleted(LODLevel->RequiredModule->bKillOnCompleted);
 
 	// Propagate sorting flag.
+#if UE3_RETAIL_TD
+	bRequiresSorting = LODLevel->RequiredModule->bRequiresSorting;
+#else
 	SortMode = LODLevel->RequiredModule->SortMode;
+#endif
 
 	// Reset the burst lists
 	if (BurstFired.Num() < SpriteTemplate->LODLevels.Num())
@@ -429,6 +495,13 @@ void FParticleEmitterInstance::Init()
  */
 UBOOL FParticleEmitterInstance::Resize(INT NewMaxActiveParticles, UBOOL bSetMaxActiveCount)
 {
+#if UE3_RETAIL_TD
+	if (GEngine && GEngine->MaxParticleResize > 0 &&
+		(NewMaxActiveParticles < 0 || NewMaxActiveParticles > GEngine->MaxParticleResize))
+	{
+		return FALSE;
+	}
+#else
 	if (GEngine->MaxParticleResize > 0)
 	{
 		if ((NewMaxActiveParticles < 0) || (NewMaxActiveParticles > GEngine->MaxParticleResize))
@@ -447,6 +520,7 @@ UBOOL FParticleEmitterInstance::Resize(INT NewMaxActiveParticles, UBOOL bSetMaxA
 			return FALSE;
 		}
 	}
+#endif
 
 	if (NewMaxActiveParticles > MaxActiveParticles)
 	{
@@ -466,7 +540,11 @@ UBOOL FParticleEmitterInstance::Resize(INT NewMaxActiveParticles, UBOOL bSetMaxA
 			SET_DWORD_STAT(STAT_DynamicEmitterGTMem_Largest, Max<DWORD>(NewMem, GET_DWORD_STAT(STAT_DynamicEmitterGTMem_Largest)));
 		}
 #endif
+#if UE3_RETAIL_TD
+		ParticleData = static_cast<BYTE*>(appRealloc(ParticleData, ParticleStride * NewMaxActiveParticles, 8));
+#else
 		ParticleData = (BYTE*) appRealloc(ParticleData, ParticleStride * NewMaxActiveParticles);
+#endif
 		check(ParticleData);
 
 		// Allocate memory for indices.
@@ -475,7 +553,11 @@ UBOOL FParticleEmitterInstance::Resize(INT NewMaxActiveParticles, UBOOL bSetMaxA
 			// Make sure that we clear all when it is the first alloc
 			MaxActiveParticles = 0;
 		}
-		ParticleIndices	= (WORD*) appRealloc(ParticleIndices, sizeof(WORD) * (NewMaxActiveParticles + 1));
+#if UE3_RETAIL_TD
+		ParticleIndices = static_cast<WORD*>(appRealloc(ParticleIndices, sizeof(WORD) * NewMaxActiveParticles, 8));
+#else
+		ParticleIndices = (WORD*) appRealloc(ParticleIndices, sizeof(WORD) * (NewMaxActiveParticles + 1));
+#endif
 
 		// Fill in default 1:1 mapping.
 		for (INT i=MaxActiveParticles; i<NewMaxActiveParticles; i++)
@@ -560,7 +642,9 @@ void FParticleEmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawning)
 		UpdateBoundingBox(DeltaTime);
 	}
 
+#if !UE3_RETAIL_TD
 	Tick_ModuleFinalUpdate(DeltaTime, LODLevel);
+#endif
 
 	// Invalidate the contents of the vertex/index buffer.
 	IsRenderDataDirty = 1;
@@ -596,6 +680,28 @@ FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticle
 
 	SecondsSinceCreation += DeltaTime;
 
+#if UE3_RETAIL_TD
+	const UParticleModuleRequired* Required = CurrentLODLevel->RequiredModule;
+	EmitterTime = SecondsSinceCreation;
+	if (EmitterDuration > KINDA_SMALL_NUMBER)
+	{
+		EmitterTime = appFmod(SecondsSinceCreation, EmitterDuration);
+	}
+
+	if ((SecondsSinceCreation - EmitterDuration * LoopCount) >= EmitterDuration)
+	{
+		++LoopCount;
+		ResetBurstList();
+		if (Required->bDurationRecalcEachLoop)
+		{
+			SetupEmitterDuration();
+		}
+	}
+
+	const FLOAT EmitterDelay = (Required->bDelayFirstLoopOnly && LoopCount > 0) ? 0.0f : Required->EmitterDelay;
+	EmitterTime -= EmitterDelay;
+	return EmitterDelay;
+#else
 	// Update time within emitter loop.
 	UBOOL bValidDuration = TRUE;
 	UBOOL bLooped = FALSE;
@@ -682,6 +788,7 @@ FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticle
 	EmitterTime -= EmitterDelay;
 
 	return EmitterDelay;
+#endif
 }
 
 /**
@@ -696,7 +803,11 @@ FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticle
  */
 FLOAT FParticleEmitterInstance::Tick_SpawnParticles(FLOAT DeltaTime, UParticleLODLevel* CurrentLODLevel, UBOOL bSuppressSpawning, UBOOL bFirstTime)
 {
+#if UE3_RETAIL_TD
+	if (!bSuppressSpawning && EmitterTime >= 0.0f)
+#else
 	if (!bHaltSpawning && !bSuppressSpawning && (EmitterTime >= 0.0f))
+#endif
 	{
 		SCOPE_CYCLE_COUNTER(STAT_ParticleSpawnTime);
 		// If emitter is not done - spawn at current rate.
@@ -773,6 +884,7 @@ void FParticleEmitterInstance::Tick_ModulePostUpdate(FLOAT DeltaTime, UParticleL
  *	@param	DeltaTime			The current time slice
  *	@param	CurrentLODLevel		The current LOD level for the instance
  */
+#if !UE3_RETAIL_TD
 void FParticleEmitterInstance::Tick_ModuleFinalUpdate(FLOAT DeltaTime, UParticleLODLevel* CurrentLODLevel)
 {
 	UParticleLODLevel* HighestLODLevel = SpriteTemplate->LODLevels(0);
@@ -793,6 +905,7 @@ void FParticleEmitterInstance::Tick_ModuleFinalUpdate(FLOAT DeltaTime, UParticle
 		CurrentLODLevel->TypeDataModule->FinalUpdate(this, Offset ? *Offset : 0, DeltaTime);
 	}
 }
+#endif
 
 /**
  *	Set the LOD to the given index
@@ -1024,6 +1137,10 @@ void FParticleEmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
  *
  *	@return	UINT	The number of required bytes for particles in the instance
  */
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FFullSubUVPayload) == 0x1c);
+#endif
+
 UINT FParticleEmitterInstance::RequiredBytes()
 {
 	// If ANY LOD level has subUV, the size must be taken into account.
@@ -1037,6 +1154,7 @@ UINT FParticleEmitterInstance::RequiredBytes()
 		if (LODLevel)
 		{
 			EParticleSubUVInterpMethod	InterpolationMethod	= (EParticleSubUVInterpMethod)LODLevel->RequiredModule->InterpolationMethod;
+#if !UE3_RETAIL_TD
 			if (LODIndex > 0)
 			{
 				if ((InterpolationMethod != PSUVIM_None) && (bHasSubUV == FALSE))
@@ -1059,6 +1177,7 @@ UINT FParticleEmitterInstance::RequiredBytes()
 					TEXT("INVALID PSYS!"));
 				}
 			}
+#endif
 			// Check for SubUV utilization, and update the required bytes accordingly
 			if (InterpolationMethod != PSUVIM_None)
 			{
@@ -1106,11 +1225,15 @@ BYTE* FParticleEmitterInstance::GetModuleInstanceData(UParticleModule* Module)
  */
 BYTE* FParticleEmitterInstance::GetTypeDataModuleInstanceData()
 {
+#if UE3_RETAIL_TD
+	return InstanceData;
+#else
 	if (InstanceData && (TypeDataInstanceOffset != -1))
 	{
 		return &(InstanceData[TypeDataInstanceOffset]);
 	}
 	return NULL;
+#endif
 }
 
 /**
@@ -1231,6 +1354,7 @@ void FParticleEmitterInstance::ResetParticleParameters(FLOAT DeltaTime, DWORD St
 		Particle.Color			= Particle.BaseColor;
 		Particle.RelativeTime	+= Particle.OneOverMaxLifetime * DeltaTime;
 
+#if !UE3_RETAIL_TD
 		if (CameraPayloadOffset > 0)
 		{
 			INT CurrentOffset = CameraPayloadOffset;
@@ -1238,6 +1362,7 @@ void FParticleEmitterInstance::ResetParticleParameters(FLOAT DeltaTime, DWORD St
 			PARTICLE_ELEMENT(FCameraOffsetParticlePayload, CameraOffsetPayload);
 			CameraOffsetPayload.Offset = CameraOffsetPayload.BaseOffset;
 		}
+#endif
 		for (INT OrbitIndex = 0; OrbitIndex < OrbitOffsets.Num(); OrbitIndex++)
 		{
 			INT CurrentOffset = OrbitOffsets(OrbitIndex);
@@ -1430,6 +1555,7 @@ void FParticleEmitterInstance::ParticlePrefetch()
 	}
 }
 
+#if !UE3_RETAIL_TD
 void FParticleEmitterInstance::CheckSpawnCount(UBOOL bIsSubUV, INT InNewCount, INT InMaxCount)
 {
 #if !(FINAL_RELEASE || SHIPPING_PC_GAME)
@@ -1466,6 +1592,7 @@ void FParticleEmitterInstance::CheckSpawnCount(UBOOL bIsSubUV, INT InNewCount, I
 	}
 #endif	//#if !FINAL_RELEASE
 }
+#endif
 
 /**
  *	Spawn particles for this emitter instance
@@ -1493,7 +1620,9 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 	UBOOL bProcessSpawnRate = TRUE;
 	UBOOL bProcessBurstList = TRUE;
 
+#if !UE3_RETAIL_TD
 	if ((GSystemSettings.DetailMode == DM_High) || (SpriteTemplate->MediumDetailSpawnRateScale > 0.0f))
+#endif
 	{
 		// Process all Spawning modules that are present in the emitter.
 		for (INT SpawnModIndex = 0; SpawnModIndex < LODLevel->SpawningModules.Num(); SpawnModIndex++)
@@ -1544,12 +1673,15 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 			BurstCount += Burst;
 		}
 
+#if !UE3_RETAIL_TD
 		if (GSystemSettings.DetailMode != DM_High)
 		{
 			SpawnRate = Max<FLOAT>(0.0f, SpawnRate * SpriteTemplate->MediumDetailSpawnRateScale);
 			BurstCount = appCeil(BurstCount * SpriteTemplate->MediumDetailSpawnRateScale);
 		}
+#endif
 	}
+#if !UE3_RETAIL_TD
 	else
 	{
 		// Disable any spawning if MediumDetailSpawnRateScale is 0 and we are not in high detail mode
@@ -1557,6 +1689,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 		SpawnCount = 0;
 		BurstCount = 0;
 	}
+#endif
 
 	// Spawn new particles...
 	if ((SpawnRate > 0.f) || (BurstCount > 0))
@@ -1583,6 +1716,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 			}
 		}
 #endif
+#if !UE3_RETAIL_TD
 		if ((GEngine->MaxParticleVertexMemory > 0) && Component && (Component->bSkipSpawnCountCheck == FALSE))
 		{
 			INT MaxCount;
@@ -1625,6 +1759,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 				}
 			}
 		}
+#endif
 
 		if (NewCount >= MaxActiveParticles)
 		{
@@ -1640,6 +1775,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 
 		if (bProcessSpawn == TRUE)
 		{
+#if !UE3_RETAIL_TD
 			FParticleEventInstancePayload* EventPayload = NULL;
 			if (LODLevel->EventGenerator)
 			{
@@ -1649,6 +1785,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 					EventPayload = NULL;
 				}
 			}
+#endif
 
 			// Spawn particles.
 			UParticleLODLevel* HighestLODLevel2 = SpriteTemplate->LODLevels(0);
@@ -1681,10 +1818,12 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 
 				ActiveParticles++;
 
+#if !UE3_RETAIL_TD
 				if (EventPayload)
 				{
 					LODLevel->EventGenerator->HandleParticleSpawned(this, EventPayload, Particle);
 				}
+#endif
 
 				INC_DWORD_STAT(STAT_SpriteParticlesSpawned);
 			}
@@ -1720,10 +1859,12 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
 
 				ActiveParticles++;
 
+#if !UE3_RETAIL_TD
 				if (EventPayload)
 				{
 					LODLevel->EventGenerator->HandleParticleSpawned(this, EventPayload, Particle);
 				}
+#endif
 
 				INC_DWORD_STAT(STAT_SpriteParticlesSpawned);
 			}
@@ -1746,6 +1887,7 @@ FLOAT FParticleEmitterInstance::Spawn(FLOAT DeltaTime)
  *	@param	InVelocity		OPTIONAL velocity to have the particle inherit.
  *
  */
+#if !UE3_RETAIL_TD
 void FParticleEmitterInstance::ForceSpawn(FLOAT DeltaTime, INT InSpawnCount, INT InBurstCount, 
 	FVector& InLocation, FVector& InVelocity)
 {
@@ -1896,6 +2038,7 @@ void FParticleEmitterInstance::ForceSpawn(FLOAT DeltaTime, INT InSpawnCount, INT
 		}
 	}
 }
+#endif
 
 /**
  *	Spawn particles for this instance
@@ -2093,6 +2236,7 @@ void FParticleEmitterInstance::KillParticles()
 	{
 		UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 		check(LODLevel);
+#if !UE3_RETAIL_TD
 		FParticleEventInstancePayload* EventPayload = NULL;
 		if (LODLevel->EventGenerator)
 		{
@@ -2102,6 +2246,7 @@ void FParticleEmitterInstance::KillParticles()
 				EventPayload = NULL;
 			}
 		}
+#endif
 
 		// Loop over the active particles... If their RelativeTime is > 1.0f (indicating they are dead),
 		// move them to the 'end' of the active particle list.
@@ -2112,10 +2257,12 @@ void FParticleEmitterInstance::KillParticles()
 			FBaseParticle& Particle		= *((FBaseParticle*) ParticleBase);
 			if (Particle.RelativeTime > 1.0f)
 			{
+#if !UE3_RETAIL_TD
 				if (EventPayload)
 				{
 					LODLevel->EventGenerator->HandleParticleKilled(this, EventPayload, &Particle);
 				}
+#endif
 				// Move it to the 'back' of the list
 				ParticleIndices[i] = ParticleIndices[ActiveParticles-1];
 				ParticleIndices[ActiveParticles-1]	= CurrentIndex;
@@ -2138,6 +2285,7 @@ void FParticleEmitterInstance::KillParticle(INT Index)
 	{
 		UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 		check(LODLevel);
+#if !UE3_RETAIL_TD
 		FParticleEventInstancePayload* EventPayload = NULL;
 		if (LODLevel->EventGenerator)
 		{
@@ -2147,16 +2295,19 @@ void FParticleEmitterInstance::KillParticle(INT Index)
 				EventPayload = NULL;
 			}
 		}
+#endif
 
 		INT KillIndex = ParticleIndices[Index];
 
 		// Handle the kill event, if needed
+#if !UE3_RETAIL_TD
 		if (EventPayload)
 		{
 			const BYTE* ParticleBase	= ParticleData + KillIndex * ParticleStride;
 			FBaseParticle& Particle		= *((FBaseParticle*) ParticleBase);
 			LODLevel->EventGenerator->HandleParticleKilled(this, EventPayload, &Particle);
 		}
+#endif
 
 		// Move it to the 'back' of the list
 		for (INT i=Index; i < ActiveParticles - 1; i++)
@@ -2179,6 +2330,7 @@ void FParticleEmitterInstance::KillParticlesForced(UBOOL bFireEvents)
 {
 	UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 	check(LODLevel);
+#if !UE3_RETAIL_TD
 	FParticleEventInstancePayload* EventPayload = NULL;
 	if (bFireEvents == TRUE)
 	{
@@ -2191,6 +2343,7 @@ void FParticleEmitterInstance::KillParticlesForced(UBOOL bFireEvents)
 			}
 		}
 	}
+#endif
 
 	// Loop over the active particles and kill them.
 	// Move them to the 'end' of the active particle list.
@@ -2198,12 +2351,14 @@ void FParticleEmitterInstance::KillParticlesForced(UBOOL bFireEvents)
 	{
 		const INT CurrentIndex = ParticleIndices[KillIdx];
 		// Handle the kill event, if needed
+#if !UE3_RETAIL_TD
 		if (EventPayload)
 		{
 			const BYTE* ParticleBase = ParticleData + CurrentIndex * ParticleStride;
 			FBaseParticle& Particle = *((FBaseParticle*) ParticleBase);
 			LODLevel->EventGenerator->HandleParticleKilled(this, EventPayload, &Particle);
 		}
+#endif
 		ParticleIndices[KillIdx] = ParticleIndices[ActiveParticles - 1];
 		ParticleIndices[ActiveParticles - 1] = CurrentIndex;
 		ActiveParticles--;
@@ -2275,6 +2430,9 @@ void FParticleEmitterInstance::SetupEmitterDuration()
 		UParticleLODLevel* TempLOD = SpriteTemplate->LODLevels(LODIndex);
 		UParticleModuleRequired* RequiredModule = TempLOD->RequiredModule;
 
+#if UE3_RETAIL_TD
+		const FLOAT EmitterDelay = RequiredModule->EmitterDelay;
+#else
 		CurrentDelay = RequiredModule->EmitterDelay + Component->EmitterDelay;
 		if (RequiredModule->bEmitterDelayUseRange)
 		{
@@ -2284,22 +2442,25 @@ void FParticleEmitterInstance::SetupEmitterDuration()
 		}
 
 
+		const FLOAT EmitterDelay = CurrentDelay;
+#endif
+
 		if (RequiredModule->bEmitterDurationUseRange)
 		{
 			const FLOAT	Rand		= appFrand();
 			const FLOAT	Duration	= RequiredModule->EmitterDurationLow + 
 				((RequiredModule->EmitterDuration - RequiredModule->EmitterDurationLow) * Rand);
-			EmitterDurations(TempLOD->Level) = Duration + CurrentDelay;
+			EmitterDurations(TempLOD->Level) = Duration + EmitterDelay;
 		}
 		else
 		{
-			EmitterDurations(TempLOD->Level) = RequiredModule->EmitterDuration + CurrentDelay;
+			EmitterDurations(TempLOD->Level) = RequiredModule->EmitterDuration + EmitterDelay;
 		}
 
 		if ((LoopCount == 1) && (RequiredModule->bDelayFirstLoopOnly == TRUE) && 
 			((RequiredModule->EmitterLoops == 0) || (RequiredModule->EmitterLoops > 1)))
 		{
-			EmitterDurations(TempLOD->Level) -= CurrentDelay;
+			EmitterDurations(TempLOD->Level) -= EmitterDelay;
 		}
 	}
 
@@ -2336,6 +2497,7 @@ UBOOL FParticleEmitterInstance::IsDynamicDataRequired(UParticleLODLevel* Current
 /**
  *	Process received events.
  */
+#if !UE3_RETAIL_TD
 void FParticleEmitterInstance::ProcessParticleEvents(FLOAT DeltaTime, UBOOL bSuppressSpawning)
 {
 	UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
@@ -2390,6 +2552,7 @@ void FParticleEmitterInstance::ProcessParticleEvents(FLOAT DeltaTime, UBOOL bSup
 		}
 	}
 }
+#endif
 
 
 /**
@@ -2430,7 +2593,11 @@ UBOOL FParticleEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& O
 
 	OutData.ActiveParticleCount = ActiveParticles;
 	OutData.ParticleStride = ParticleStride;
+#if UE3_RETAIL_TD
+	OutData.SortMode = bRequiresSorting ? PSORTMODE_ViewProjDepth : PSORTMODE_None;
+#else
 	OutData.SortMode = SortMode;
+#endif
 
 	// Take scale into account
 	OutData.Scale = FVector(1.0f, 1.0f, 1.0f);
@@ -2473,15 +2640,19 @@ UBOOL FParticleEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& O
 			(LODLevel->RequiredModule->bUseMaxDrawCount == TRUE) ? LODLevel->RequiredModule->MaxDrawCount : -1;
 		NewReplayData->ScreenAlignment	= LODLevel->RequiredModule->ScreenAlignment;
 		NewReplayData->bUseLocalSpace = LODLevel->RequiredModule->bUseLocalSpace;
+#if !UE3_RETAIL_TD
 		NewReplayData->bAllowImageFlipping = LODLevel->RequiredModule->bAllowImageFlipping;
 		NewReplayData->bSquareImageFlipping = LODLevel->RequiredModule->bSquareImageFlipping;
+#endif
 		NewReplayData->EmitterRenderMode = SpriteTemplate->EmitterRenderMode;
+#if !UE3_RETAIL_TD
 		NewReplayData->DynamicParameterDataOffset = DynamicParameterDataOffset;
 		NewReplayData->CameraPayloadOffset = CameraPayloadOffset;
 
         NewReplayData->bOverrideSystemMacroUV = LODLevel->RequiredModule->bOverrideSystemMacroUV;
         NewReplayData->MacroUVRadius = LODLevel->RequiredModule->MacroUVRadius;
         NewReplayData->MacroUVPosition = LODLevel->RequiredModule->MacroUVPosition;
+#endif
         
 		NewReplayData->bLockAxis = FALSE;
 		if (Module_AxisLock && (Module_AxisLock->bEnabled == TRUE))
@@ -2504,12 +2675,14 @@ UBOOL FParticleEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& O
 			NewReplayData->OrbitModuleOffset = *LastOrbitOffset;
 		}
 
+#if !UE3_RETAIL_TD
 		NewReplayData->EmitterNormalsMode = LODLevel->RequiredModule->EmitterNormalsMode;
 		NewReplayData->NormalsSphereCenter = LODLevel->RequiredModule->NormalsSphereCenter;
 		NewReplayData->NormalsCylinderDirection = LODLevel->RequiredModule->NormalsCylinderDirection;
+#endif
 	}
 
-#if !(FINAL_RELEASE || SHIPPING_PC_GAME)
+#if !UE3_RETAIL_TD && !(FINAL_RELEASE || SHIPPING_PC_GAME)
 	if (GEngine->bCheckParticleRenderSize)
 	{
 		INT CheckParticleCount = ActiveParticles;
@@ -2709,14 +2882,14 @@ INT FParticleSpriteEmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSi
 		ResSize = sizeof(FDynamicSpriteEmitterData);
 		ResSize += MaxActiveParticleDataSize;								// Copy of the particle data on the render thread
 		ResSize += MaxActiveParticleIndexSize;								// Copy of the particle indices on the render thread
-		if (DynamicParameterDataOffset == 0)
-		{
-			ResSize += MaxActiveParticles * sizeof(FParticleSpriteVertex);		// The vertex data array
-		}
-		else
-		{
-			ResSize += MaxActiveParticles * sizeof(FParticleSpriteVertexDynamicParameter);
-		}
+#if UE3_RETAIL_TD
+		const SIZE_T VertexSize = sizeof(FParticleSpriteVertex);
+#else
+		const SIZE_T VertexSize = DynamicParameterDataOffset != 0
+			? sizeof(FParticleSpriteVertexDynamicParameter)
+			: sizeof(FParticleSpriteVertex);
+#endif
+		ResSize += MaxActiveParticles * VertexSize;
 	}
 	return ResSize;
 }
@@ -2785,6 +2958,7 @@ void FParticleSpriteSubUVEmitterInstance::KillParticles()
 	{
 		UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 		check(LODLevel);
+#if !UE3_RETAIL_TD
 		FParticleEventInstancePayload* EventPayload = NULL;
 		if (LODLevel->EventGenerator)
 		{
@@ -2794,6 +2968,7 @@ void FParticleSpriteSubUVEmitterInstance::KillParticles()
 				EventPayload = NULL;
 			}
 		}
+#endif
 
 		// Loop over the active particles... If their RelativeTime is > 1.0f (indicating they are dead),
 		// move them to the 'end' of the active particle list.
@@ -2811,10 +2986,12 @@ void FParticleSpriteSubUVEmitterInstance::KillParticles()
 				pkFloats[3] = 0.0f;
 				pkFloats[4] = 0.0f;
 
+#if !UE3_RETAIL_TD
 				if (EventPayload)
 				{
 					LODLevel->EventGenerator->HandleParticleKilled(this, EventPayload, &Particle);
 				}
+#endif
 
 				ParticleIndices[i]	= ParticleIndices[ActiveParticles-1];
 				ParticleIndices[ActiveParticles-1]	= CurrentIndex;
@@ -2956,14 +3133,14 @@ INT FParticleSpriteSubUVEmitterInstance::GetResourceSize(UBOOL bInExclusiveResou
 		ResSize = sizeof(FDynamicSubUVEmitterData);
 		ResSize += MaxActiveParticleDataSize;									// Copy of the particle data on the render thread
 		ResSize += MaxActiveParticleIndexSize;									// Copy of the particle indices on the render thread
-		if (DynamicParameterDataOffset == 0)
-		{
-			ResSize += MaxActiveParticles * sizeof(FParticleSpriteSubUVVertex);	// The vertex data array
-		}
-		else
-		{
-			ResSize += MaxActiveParticles * sizeof(FParticleSpriteSubUVVertexDynamicParameter);
-		}
+#if UE3_RETAIL_TD
+		const SIZE_T VertexSize = sizeof(FParticleSpriteSubUVVertex);
+#else
+		const SIZE_T VertexSize = DynamicParameterDataOffset != 0
+			? sizeof(FParticleSpriteSubUVVertexDynamicParameter)
+			: sizeof(FParticleSpriteSubUVVertex);
+#endif
+		ResSize += MaxActiveParticles * VertexSize;
 	}
 	return ResSize;
 }
@@ -3146,8 +3323,12 @@ void FParticleMeshEmitterInstance::Init()
 			{
 				// If the pool did not return one to us, create one w/ the PSysComponent as the outer.
 				MeshComponent = ConstructObject<UStaticMeshComponent>(UStaticMeshComponent::StaticClass(), Component);
+#if UE3_RETAIL_TD
+				MeshComponent->bAcceptsDecals = FALSE;
+#else
 				MeshComponent->bAcceptsStaticDecals = FALSE;
 				MeshComponent->bAcceptsDynamicDecals = FALSE;
+#endif
 				MeshComponent->CollideActors		= FALSE;
 				MeshComponent->BlockActors			= FALSE;
 				MeshComponent->BlockZeroExtent		= FALSE;
@@ -3272,7 +3453,9 @@ void FParticleMeshEmitterInstance::Init()
 			if (GEmulateMobileRendering == TRUE)
 			{
 				//Make sure the mobile properties are set correctly when emulating 
+#if !UE3_RETAIL_TD
 				MatInst->SetupMobileProperties();
+#endif
 			}
 
 			MatInst->SetFlags(RF_Transient);
@@ -3333,6 +3516,7 @@ void FParticleMeshEmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawning
 				// Determine the rotation to the velocity vector and apply it to the mesh
 				FVector	NewDirection	= Particle.Velocity;
 				
+#if !UE3_RETAIL_TD
 				//check if an orbit module should affect the velocity...		
 				if (LODLevel->RequiredModule->bOrbitModuleAffectsVelocityAlignment &&
 					LODLevel->OrbitModules.Num() > 0)
@@ -3357,7 +3541,9 @@ void FParticleMeshEmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawning
 
 						NewDirection = NewPos - OldPos;
 					}	
-				}			              
+				}
+#endif
+		              
                
 				NewDirection.Normalize();
 				FVector	OldDirection(1.0f, 0.0f, 0.0f);
@@ -3847,7 +4033,11 @@ UBOOL FParticleMeshEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBas
 
 FDynamicEmitterDataBase::FDynamicEmitterDataBase(const UParticleModuleRequired* RequiredModule)
 	: bSelected(FALSE)
+#if UE3_RETAIL_TD
+	, DownsampleThresholdScreenFraction(0)
+#else
 	, DownsampleThresholdScreenFraction(RequiredModule->DownsampleThresholdScreenFraction)
+#endif
 	, SceneProxy(NULL)
 {
 }

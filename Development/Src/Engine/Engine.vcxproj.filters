@@ -1464,6 +1464,9 @@
     <ClCompile Include="Src\ParticleDataManager.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>
+    <ClCompile Include="Src\ParticleEmitter.cpp">
+      <Filter>Src\Particles</Filter>
+    </ClCompile>
     <ClCompile Include="Src\ParticleEmitterInstances.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>
