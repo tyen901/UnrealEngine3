@@ -2080,6 +2080,7 @@ void UMaterialInstance::CheckSafeToModifyInGame(const TCHAR* FuncName, const TCH
 	if(GIsGame && !IsInMapOrTransientPackage() && GAreScreenMessagesEnabled)
 	{
 		const FString Message = FString::Printf(TEXT("%s : Modifying '%s' during gameplay. ParamName: %s"), FuncName, *GetName(), ParamName);
+#if !UE3_RETAIL_TD
 		if (GWorld != NULL)
 		{
 			AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
@@ -2088,6 +2089,7 @@ void UMaterialInstance::CheckSafeToModifyInGame(const TCHAR* FuncName, const TCH
 				GWorld->GetWorldInfo()->AddOnScreenDebugMessage((QWORD)((PTRINT)this), 5.f, FColor(0,255,255), *Message);
 			}
 		}
+#endif
 		debugf(*Message);
 	}
 }
