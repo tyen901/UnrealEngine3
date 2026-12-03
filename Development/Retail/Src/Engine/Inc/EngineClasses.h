@@ -20336,16 +20336,6 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UDEPRECATED_SaveGameSummary)
 };
 
-class UScriptViewportClient : public UObject, public FViewportClient
-{
-public:
-    //## BEGIN PROPS ScriptViewportClient
-    //## END PROPS ScriptViewportClient
-
-    DECLARE_CLASS(UScriptViewportClient,UObject,0|CLASS_Transient,Engine)
-    NO_DEFAULT_CONSTRUCTOR(UScriptViewportClient)
-};
-
 struct FTitleSafeZoneArea
 {
     FLOAT MaxPercentX;
@@ -20538,7 +20528,7 @@ struct GameViewportClient_eventHandleInputKey_Parms
     }
 };
 #pragma pack(push,4)
-class UGameViewportClient : public UScriptViewportClient, public FExec
+class UGameViewportClient : public UObject, public FViewportClient, public FExec
 {
 public:
     //## BEGIN PROPS GameViewportClient
@@ -20574,20 +20564,6 @@ public:
     virtual FString ConsoleCommand(const FString& Command);
     void GetViewportSize(FVector2D& out_ViewportSize);
     UBOOL IsFullScreenViewport();
-    FVector2D GetMousePosition();
-    UBOOL ShouldForceFullscreenViewport() const;
-    virtual INT GetNumCustomInteractions();
-    virtual class UClass* GetCustomInteractionClass(INT InIndex);
-    virtual void SetCustomInteractionObject(class UInteraction* InInteraction);
-    virtual void NotifySplitscreenLayoutChanged();
-    virtual void ForceUpdateMouseCursor(UBOOL bSetCursor);
-    virtual void SetMouse(INT X,INT Y);
-    class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
-    void FixupOwnerReferences(const TArray<INT>& IDMappings);
-    void EnableScaleform();
-    void DisableScaleform();
-    UBOOL IsScaleformEnabled();
-    virtual void DebugSetUISystemEnabled(UBOOL bOldUISystemActive,UBOOL bGFxUISystemActive);
     DECLARE_FUNCTION(execConsoleCommand)
     {
         P_GET_STR(Command);
@@ -20604,85 +20580,6 @@ public:
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsFullScreenViewport();
-    }
-    DECLARE_FUNCTION(execGetMousePosition)
-    {
-        P_FINISH;
-        *(FVector2D*)Result=this->GetMousePosition();
-    }
-    DECLARE_FUNCTION(execShouldForceFullscreenViewport)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->ShouldForceFullscreenViewport();
-    }
-    DECLARE_FUNCTION(execGetNumCustomInteractions)
-    {
-        P_FINISH;
-        *(INT*)Result=this->GetNumCustomInteractions();
-    }
-    DECLARE_FUNCTION(execGetCustomInteractionClass)
-    {
-        P_GET_INT(InIndex);
-        P_FINISH;
-        *(class UClass**)Result=this->GetCustomInteractionClass(InIndex);
-    }
-    DECLARE_FUNCTION(execSetCustomInteractionObject)
-    {
-        P_GET_OBJECT(UInteraction,InInteraction);
-        P_FINISH;
-        this->SetCustomInteractionObject(InInteraction);
-    }
-    DECLARE_FUNCTION(execNotifySplitscreenLayoutChanged)
-    {
-        P_FINISH;
-        this->NotifySplitscreenLayoutChanged();
-    }
-    DECLARE_FUNCTION(execForceUpdateMouseCursor)
-    {
-        P_GET_UBOOL(bSetCursor);
-        P_FINISH;
-        this->ForceUpdateMouseCursor(bSetCursor);
-    }
-    DECLARE_FUNCTION(execSetMouse)
-    {
-        P_GET_INT(X);
-        P_GET_INT(Y);
-        P_FINISH;
-        this->SetMouse(X,Y);
-    }
-    DECLARE_FUNCTION(execGetPlayerOwner)
-    {
-        P_GET_INT(PlayerIndex);
-        P_FINISH;
-        *(class ULocalPlayer**)Result=this->GetPlayerOwner(PlayerIndex);
-    }
-    DECLARE_FUNCTION(execFixupOwnerReferences)
-    {
-        P_GET_TARRAY(INT,IDMappings);
-        P_FINISH;
-        this->FixupOwnerReferences(IDMappings);
-    }
-    DECLARE_FUNCTION(execEnableScaleform)
-    {
-        P_FINISH;
-        this->EnableScaleform();
-    }
-    DECLARE_FUNCTION(execDisableScaleform)
-    {
-        P_FINISH;
-        this->DisableScaleform();
-    }
-    DECLARE_FUNCTION(execIsScaleformEnabled)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsScaleformEnabled();
-    }
-    DECLARE_FUNCTION(execDebugSetUISystemEnabled)
-    {
-        P_GET_UBOOL(bOldUISystemActive);
-        P_GET_UBOOL(bGFxUISystemActive);
-        P_FINISH;
-        this->DebugSetUISystemEnabled(bOldUISystemActive,bGFxUISystemActive);
     }
     void eventSetHardwareMouseCursorVisibility(UBOOL bIsVisible)
     {
@@ -20814,7 +20711,7 @@ public:
         ProcessDelegate(ENGINE_HandleInputKey,&__HandleInputKey__Delegate,&Parms);
         return Parms.ReturnValue;
     }
-    DECLARE_CLASS(UGameViewportClient,UScriptViewportClient,0|CLASS_Transient|CLASS_Config,Engine)
+    DECLARE_CLASS(UGameViewportClient,UObject,0|CLASS_Transient|CLASS_Config,Engine)
     DECLARE_WITHIN(UEngine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
@@ -20877,33 +20774,6 @@ public:
 	 */
 	virtual UBOOL InputChar(FViewport* Viewport,INT ControllerId,TCHAR Character);
 
-	/**
-	 * Check a key event received by the viewport.
-	 * If the viewport client uses the event, it should return true to consume it.
-	 * @param	Viewport - The viewport which the event is from.
-	 * @param	ControllerId - The controller which the key event is from.
-	 * @param	Handle - Identifier unique to this touch event
-	 * @param	Type - What kind of touch event this is (see ETouchType)
-	 * @param	TouchLocation - Screen position of the touch
-	 * @param	DeviceTimestamp - Timestamp of the event
-	 * @param	TouchpadIndex - For devices with multiple touchpads, this is the index of which one
-	 * @return	True to consume the key event, false to pass it on.
-	 */
-	virtual UBOOL InputTouch(FViewport* Viewport, INT ControllerId, UINT Handle, BYTE Type, FVector2D TouchLocation, DOUBLE DeviceTimestamp, UINT TouchpadIndex=0);
-
-	/**
-	 * Each frame, the input system will update the motion data.
-	 *
-	 * @param Viewport - The viewport which the key event is from.
-	 * @param ControllerId - The controller which the key event is from.
-	 * @param Tilt			The current orientation of the device
-	 * @param RotationRate	How fast the tilt is changing
-	 * @param Gravity		Describes the current gravity of the device
-	 * @param Acceleration  Describes the acceleration of the device
-	 * @return	True to consume the motion event, false to pass it on.
-	 */
-	virtual UBOOL InputMotion(FViewport* Viewport, INT ControllerId, const FVector& Tilt, const FVector& RotationRate, const FVector& Gravity, const FVector& Acceleration);
-
 	/** Returns the platform specific forcefeedback manager associated with this viewport */
 	virtual class UForceFeedbackManager* GetForceFeedbackManager(INT ControllerId);
 
@@ -20929,11 +20799,9 @@ public:
 
 	virtual void Precache();
 	virtual void Draw(FViewport* Viewport,FCanvas* Canvas);
-	virtual void LostFocus(FViewport* Viewport);
-	virtual void ReceivedFocus(FViewport* Viewport);
+	virtual UBOOL RequiresHitProxyStorage() { return FALSE; }
 	virtual UBOOL IsFocused(FViewport* Viewport);
 	virtual void CloseRequested(FViewport* Viewport);
-	virtual UBOOL RequiresHitProxyStorage() { return 0; }
 
 	/**
 	 * Determines whether this viewport client should receive calls to InputAxis() if the game's window is not currently capturing the mouse.
@@ -20962,7 +20830,7 @@ public:
 	/**
 	 * Set this GameViewportClient's viewport to the viewport specified
 	 */
-	virtual void SetViewport( FViewport* InViewportFrame );
+	void SetViewport(FViewport* InViewport);
 
 	/** sets bDropDetail and other per-frame detail level flags on the current WorldInfo
 	 * @param DeltaSeconds - amount of time passed since last tick
@@ -21846,20 +21714,6 @@ AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execSpawnPlayActor);
 AUTOGENERATE_FUNCTION(UReachSpec,-1,execGetDirection);
 AUTOGENERATE_FUNCTION(UReachSpec,-1,execGetEnd);
 AUTOGENERATE_FUNCTION(UReachSpec,-1,execCostFor);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execDebugSetUISystemEnabled);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execIsScaleformEnabled);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execDisableScaleform);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execEnableScaleform);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execFixupOwnerReferences);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execGetPlayerOwner);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execSetMouse);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execForceUpdateMouseCursor);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execNotifySplitscreenLayoutChanged);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execSetCustomInteractionObject);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execGetCustomInteractionClass);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execGetNumCustomInteractions);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execShouldForceFullscreenViewport);
-AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execGetMousePosition);
 AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execIsFullScreenViewport);
 AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execGetViewportSize);
 AUTOGENERATE_FUNCTION(UGameViewportClient,-1,execConsoleCommand);
@@ -22263,7 +22117,6 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UTeleportReachSpec::StaticClass(); \
 	USavedMove::StaticClass(); \
 	UDEPRECATED_SaveGameSummary::StaticClass(); \
-	UScriptViewportClient::StaticClass(); \
 	UGameViewportClient::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("GameViewportClient"), GEngineUGameViewportClientNatives); \
 	USelection::StaticClass(); \
@@ -23081,20 +22934,6 @@ FNativeFunctionLookup GEngineUReachSpecNatives[] =
 
 FNativeFunctionLookup GEngineUGameViewportClientNatives[] = 
 { 
-	MAP_NATIVE(UGameViewportClient, execDebugSetUISystemEnabled)
-	MAP_NATIVE(UGameViewportClient, execIsScaleformEnabled)
-	MAP_NATIVE(UGameViewportClient, execDisableScaleform)
-	MAP_NATIVE(UGameViewportClient, execEnableScaleform)
-	MAP_NATIVE(UGameViewportClient, execFixupOwnerReferences)
-	MAP_NATIVE(UGameViewportClient, execGetPlayerOwner)
-	MAP_NATIVE(UGameViewportClient, execSetMouse)
-	MAP_NATIVE(UGameViewportClient, execForceUpdateMouseCursor)
-	MAP_NATIVE(UGameViewportClient, execNotifySplitscreenLayoutChanged)
-	MAP_NATIVE(UGameViewportClient, execSetCustomInteractionObject)
-	MAP_NATIVE(UGameViewportClient, execGetCustomInteractionClass)
-	MAP_NATIVE(UGameViewportClient, execGetNumCustomInteractions)
-	MAP_NATIVE(UGameViewportClient, execShouldForceFullscreenViewport)
-	MAP_NATIVE(UGameViewportClient, execGetMousePosition)
 	MAP_NATIVE(UGameViewportClient, execIsFullScreenViewport)
 	MAP_NATIVE(UGameViewportClient, execGetViewportSize)
 	MAP_NATIVE(UGameViewportClient, execConsoleCommand)
@@ -23863,7 +23702,6 @@ VERIFY_CLASS_SIZE_NODIE(USavedMove)
 VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SaveGameSummary,SaveGameSummary,BaseLevel)
 VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SaveGameSummary,SaveGameSummary,Description)
 VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SaveGameSummary)
-VERIFY_CLASS_SIZE_NODIE(UScriptViewportClient)
 VERIFY_CLASS_OFFSET_NODIE(UGameViewportClient,GameViewportClient,Viewport)
 VERIFY_CLASS_OFFSET_NODIE(UGameViewportClient,GameViewportClient,__HandleInputChar__Delegate)
 VERIFY_CLASS_SIZE_NODIE(UGameViewportClient)
