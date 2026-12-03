@@ -63,7 +63,7 @@ void UDecalComponent::UpdateOrthoPlanes()
 #if UE3_RETAIL_TD
 void UDecalComponent::AttachToStaticReceivers()
 {
-	if (bStaticDecal ? !GSystemSettings.bAllowStaticDecals : !GSystemSettings.bAllowDynamicDecals)
+	if (!IsEnabled())
 	{
 		return;
 	}

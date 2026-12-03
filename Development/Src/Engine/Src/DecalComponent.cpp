@@ -187,6 +187,7 @@ private:
 /**
  * @return	TRUE if the decal is enabled as specified in scalability options, FALSE otherwise.
  */
+#if !UE3_RETAIL_TD
 static UBOOL bForceEnableForSave=FALSE;
 UBOOL UDecalComponent::IsEnabled() const
 {
@@ -195,6 +196,7 @@ UBOOL UDecalComponent::IsEnabled() const
 	const UBOOL bAllowed = (bStaticDecal && GSystemSettings.bAllowStaticDecals) || (!bStaticDecal && GSystemSettings.bAllowDynamicDecals);
 	return bAllowed && ((GIsGame && bShowInGame) || (!GIsGame && bShowInEditor));
 }
+#endif
 
 
 /**
@@ -275,6 +277,7 @@ void UDecalComponent::CheckForErrors()
  * If the decal is non-static, allocates a sort key and, if the decal is lit, a random
  * depth bias to the decal.
  */
+#if !UE3_RETAIL_TD
 void UDecalComponent::AllocateSortKey()
 {
 	if ( !bStaticDecal )
@@ -285,6 +288,7 @@ void UDecalComponent::AllocateSortKey()
 		SortOrder = ++SDecalSortKey;
 	}
 }
+#endif
 
 #if !UE3_RETAIL_TD
 void UDecalComponent::Attach()
@@ -589,6 +593,7 @@ void UDecalComponent::AttachToStaticReceivers()
 /**
  * Updates ortho planes, computes the receiver set, and connects to a decal manager.
  */
+#if !UE3_RETAIL_TD
 void UDecalComponent::ComputeReceivers()
 {
 	SCOPE_CYCLE_COUNTER(STAT_DecalAttachTime);
@@ -914,7 +919,6 @@ void UDecalComponent::AttachReceiver(UPrimitiveComponent* Receiver)
 /**
  * Disconnects the decal from its manager and detaches receivers.
  */
-#if !UE3_RETAIL_TD
 void UDecalComponent::DetachFromReceivers()
 {
 	for ( INT ReceiverIndex = 0 ; ReceiverIndex < DecalReceivers.Num() ; ++ReceiverIndex )
@@ -1159,39 +1163,6 @@ void UDecalComponent::PreSave()
 #endif // WITH_EDITORONLY_DATA
 }
 
-/**
- * @return		TRUE if the application filter passes the specified component, FALSE otherwise.
- */
-UBOOL UDecalComponent::FilterComponent(UPrimitiveComponent* Component) const
-{
-	UBOOL bResult = TRUE;
-
-	const AActor* TheOwner = Component->GetOwner();
-	if ( !TheOwner )
-	{
-		// Actors with no owners fail if the filter is an affect filter.
-		if ( FilterMode == FM_Affect )
-		{
-			bResult = FALSE;
-		}
-	}
-	else
-	{
-		// The actor has an owner; pass it through the filter.
-		if ( FilterMode == FM_Ignore )
-		{
-			// Reject if the component is in the filter.
-			bResult = !Filter.ContainsItem( const_cast<AActor*>(TheOwner) );
-		}
-		else if ( FilterMode == FM_Affect )
-		{
-			// Accept if the component is in the filter.
-			bResult = Filter.ContainsItem( const_cast<AActor*>(TheOwner) );
-		}
-	}
-
-	return bResult;
-}
 
 /**
 * Determines whether the proxy for this primitive type needs to be recreated whenever the primitive moves.
@@ -1223,22 +1194,6 @@ FPrimitiveSceneProxy* UDecalComponent::CreateSceneProxy()
 #endif // !FINAL_RELEASE
 }
 
-/**
- * Sets the component's bounds based on the vertices of the decal frustum.
- */
-void UDecalComponent::UpdateBounds()
-{
-	FVector Verts[8];
-	GenerateDecalFrustumVerts( Verts );
-
-	Bounds = FBoxSphereBounds( FBox( Verts, 8 ) );
-
-	// Expand the bounds slightly to prevent false occlusion.
-	static FLOAT s_fOffset	= 1.0f;
-	static FLOAT s_fScale	= 1.1f;
-	const FVector Value(Bounds.BoxExtent.X + s_fOffset, Bounds.BoxExtent.Y + s_fOffset, Bounds.BoxExtent.Z + s_fOffset);
-	Bounds = FBoxSphereBounds(Bounds.Origin,(Bounds.BoxExtent + FVector(s_fOffset)) * s_fScale,(Bounds.SphereRadius + s_fOffset) * s_fScale);
-}
 
 /**
  * Enumerates the streaming textures used by the primitive.
@@ -1278,22 +1233,6 @@ void UDecalComponent::GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterial
 	OutMaterials.AddItem( GetDecalMaterial() );
 }
 
-/**
- * Fills in the specified vertex list with the local-space decal frustum vertices.
- */
-void UDecalComponent::GenerateDecalFrustumVerts(FVector Verts[8]) const
-{
-	const FLOAT HalfWidth = Width/2.f;
-	const FLOAT HalfHeight = Height/2.f;
-	Verts[0] = Location + (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * NearPlane);
-	Verts[1] = Location + (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * NearPlane);
-	Verts[2] = Location - (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * NearPlane);
-	Verts[3] = Location - (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * NearPlane);
-	Verts[4] = Location + (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * FarPlane);
-	Verts[5] = Location + (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * FarPlane);
-	Verts[6] = Location - (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * FarPlane);
-	Verts[7] = Location - (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * FarPlane);
-}
 
 /**
  * Fills in the specified decal state object with this decal's state.
