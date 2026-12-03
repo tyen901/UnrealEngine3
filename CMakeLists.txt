@@ -3,6 +3,8 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     project(UE3 LANGUAGES CXX)
 endif()
 
+option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
+
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(runtime "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
 set(lzokay "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lzokay")
@@ -10,7 +12,7 @@ set(ue3_source "${CMAKE_CURRENT_SOURCE_DIR}/Development/Src")
 set(ue3_core "${ue3_source}/Core")
 set(ue3_engine "${ue3_source}/Engine")
 
-if((WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4) OR RETAIL_CHECK_TTS)
+if((UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4) OR RETAIL_CHECK_TTS)
     enable_language(C)
     add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/flite" Flite)
     add_library(RetailFliteSpeech STATIC "${ue3_engine}/Src/FliteSpeech.cpp")
@@ -264,7 +266,6 @@ target_link_libraries(RetailEngine INTERFACE
 )
 add_library(UE3::Engine ALIAS RetailEngine)
 
-option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
