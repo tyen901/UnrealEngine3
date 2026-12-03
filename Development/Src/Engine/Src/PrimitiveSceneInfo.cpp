@@ -301,6 +301,9 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 #endif
 	LevelName(InComponent->GetOutermost()->GetFName()),
 	LightList(NULL),
+#if UE3_RETAIL_TD
+	ModulatedShadows(NULL),
+#endif
 	UpperSkyLightColor(FLinearColor::Black),
 	LowerSkyLightColor(FLinearColor::Black),
 	DynamicLightSceneInfo(NULL),
@@ -487,6 +490,26 @@ void FPrimitiveSceneInfo::AddToScene()
 
 	if(bAcceptsLights)
 	{
+#if UE3_RETAIL_TD
+		if (LightEnvironment)
+		{
+			FLightEnvironmentSceneInfo& EnvironmentSceneInfo = Scene->GetLightEnvironmentSceneInfo(LightEnvironment);
+			for (INT Index = 0; Index < EnvironmentSceneInfo.Lights.Num(); ++Index)
+			{
+				FLightSceneInfo* Light = EnvironmentSceneInfo.Lights(Index);
+				Light->CreateLightPrimitiveInteraction(FLightSceneInfoCompact(Light), *CompactPrimitiveSceneInfo);
+			}
+		}
+
+		for (TSparseArray<FLightSceneInfoCompact>::TConstIterator It(Scene->Lights); It; ++It)
+		{
+			const FLightSceneInfoCompact& Light = *It;
+			if (!LightEnvironment || (!Light.LightEnvironment && !Light.bStaticShadowing && !GSystemSettings.bUseCompositeDynamicLights))
+			{
+				Light.LightSceneInfo->CreateLightPrimitiveInteraction(Light, *CompactPrimitiveSceneInfo);
+			}
+		}
+#else
 		if(LightEnvironment)
 		{
 			// For primitives in a light environment, attach it to lights which are in the same light environment.
@@ -517,7 +540,7 @@ void FPrimitiveSceneInfo::AddToScene()
 				}
 			}
 		}
-	
+#endif
 	}
 
 	INC_MEMORY_STAT_BY(STAT_PrimitiveInfoMemory, sizeof(*this) + StaticMeshes.GetAllocatedSize() + Proxy->GetMemoryFootprint());
@@ -532,7 +555,13 @@ void FPrimitiveSceneInfo::RemoveFromScene()
 	{
 		FLightPrimitiveInteraction::Destroy(LightList);
 	}
-	
+#if UE3_RETAIL_TD
+	while (ModulatedShadows)
+	{
+		delete ModulatedShadows;
+	}
+#endif
+
 #if USE_MASSIVE_LOD
 	// find the path to ourself
 	FPathToCompact* PathToSelf = PrimitiveToCompactMap.Find(Component);

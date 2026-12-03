@@ -57,6 +57,9 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	, LightingChannels(Component->LightingChannels)
 	, StaticPrimitiveList(NULL)
 	, DynamicPrimitiveList(NULL)
+#if UE3_RETAIL_TD
+	, ModulatedShadowReceivers(NULL)
+#endif
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	, NumShadowVolumeInteractions(0)
 #endif
@@ -152,10 +155,39 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	}
 }
 
+#if UE3_RETAIL_TD
+UBOOL FLightSceneInfo::UsesSeparateModulatedShadowReceivers() const
+{
+	return LightShadowMode == LightShadow_ModulateBetter && GEngine->bAllowBetterModulatedShadows;
+}
+#endif
+
 void FLightSceneInfo::AddToScene()
 {
 	const FLightSceneInfoCompact& LightSceneInfoCompact = Scene->Lights(Id);
 
+#if UE3_RETAIL_TD
+	if (!LightEnvironment || UsesSeparateModulatedShadowReceivers())
+	{
+		for (TSparseArray<FPrimitiveSceneInfo*>::TConstIterator It(Scene->Primitives); It; ++It)
+		{
+			CreateLightPrimitiveInteraction(LightSceneInfoCompact, FPrimitiveSceneInfoCompact(*It));
+		}
+	}
+	else
+	{
+		FLightEnvironmentSceneInfo& EnvironmentSceneInfo = Scene->GetLightEnvironmentSceneInfo(LightEnvironment);
+		for (INT Index = 0; Index < EnvironmentSceneInfo.Primitives.Num(); ++Index)
+		{
+			CreateLightPrimitiveInteraction(LightSceneInfoCompact, FPrimitiveSceneInfoCompact(EnvironmentSceneInfo.Primitives(Index)));
+		}
+	}
+
+	if (LightEnvironment)
+	{
+		Scene->GetLightEnvironmentSceneInfo(LightEnvironment).Lights.AddItem(this);
+	}
+#else
 	if (GetNumViewDependentWholeSceneShadows() > 0)
 	{
 		Scene->NumWholeSceneShadowLights++;
@@ -200,6 +232,7 @@ void FLightSceneInfo::AddToScene()
 			CreateLightPrimitiveInteraction(LightSceneInfoCompact, PrimitiveIt.GetCurrentElement());
 		}
 	}
+#endif
 }
 
 /**
@@ -210,13 +243,28 @@ void FLightSceneInfo::AddToScene()
  */
 void FLightSceneInfo::CreateLightPrimitiveInteraction(const FLightSceneInfoCompact& LightSceneInfoCompact, const FPrimitiveSceneInfoCompact& PrimitiveSceneInfoCompact)
 {
-	if(	LightSceneInfoCompact.AffectsPrimitive(PrimitiveSceneInfoCompact))
+#if UE3_RETAIL_TD
+	const UBOOL bSeparateReceiver = UsesSeparateModulatedShadowReceivers()
+		&& PrimitiveSceneInfoCompact.Component->bCullModulatedShadowOnBackfaces;
+	if (bSeparateReceiver)
+	{
+		if (!LightSceneInfoCompact.AffectsModShadowPrimitive(PrimitiveSceneInfoCompact))
+		{
+			return;
+		}
+		new FModulatedShadowInteraction(this, PrimitiveSceneInfoCompact.PrimitiveSceneInfo);
+	}
+
+	if (LightSceneInfoCompact.AffectsPrimitive(PrimitiveSceneInfoCompact, !bSeparateReceiver))
+#else
+	if (LightSceneInfoCompact.AffectsPrimitive(PrimitiveSceneInfoCompact))
+#endif
 	{
 		// create light interaction and add to light/primitive lists
 		FLightPrimitiveInteraction::Create(this,PrimitiveSceneInfoCompact.PrimitiveSceneInfo);
 	}
 
-#if USE_MASSIVE_LOD
+#if USE_MASSIVE_LOD && !UE3_RETAIL_TD
 	// recursively check for interactions with child primitives
 	for (INT ChildIndex = 0; ChildIndex < PrimitiveSceneInfoCompact.ChildPrimitives.Num(); ChildIndex++)
 	{
@@ -228,6 +276,7 @@ void FLightSceneInfo::CreateLightPrimitiveInteraction(const FLightSceneInfoCompa
 
 void FLightSceneInfo::RemoveFromScene()
 {
+#if !UE3_RETAIL_TD
 	if (GetNumViewDependentWholeSceneShadows() > 0)
 	{
 		Scene->NumWholeSceneShadowLights--;
@@ -236,6 +285,7 @@ void FLightSceneInfo::RemoveFromScene()
 	{
 		Scene->NumDirectionalLightFunctions--;
 	}
+#endif
 	if(LightEnvironment)
 	{
 		FLightEnvironmentSceneInfo& LightEnvironmentSceneInfo = Scene->GetLightEnvironmentSceneInfo(LightEnvironment);
@@ -249,11 +299,13 @@ void FLightSceneInfo::RemoveFromScene()
 			Scene->LightEnvironments.Remove(LightEnvironment);
 		}
 	}
+#if !UE3_RETAIL_TD
 	else
 	{
 		// Remove the light from the octree.
 		Scene->LightOctree.RemoveElement(OctreeId);
 	}
+#endif
 
 	// Detach the light from the primitives it affects.
 	Detach();
@@ -273,6 +325,12 @@ void FLightSceneInfo::Detach()
 	{
 		FLightPrimitiveInteraction::Destroy(DynamicPrimitiveList);
 	}
+#if UE3_RETAIL_TD
+	while (ModulatedShadowReceivers)
+	{
+		delete ModulatedShadowReceivers;
+	}
+#endif
 
 #if USE_MASSIVE_LOD
 	// clear all orphaned actors, but it may cause problems with a hierarchy because they could have children

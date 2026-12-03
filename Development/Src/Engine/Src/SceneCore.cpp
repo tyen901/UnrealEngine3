@@ -65,6 +65,43 @@ DWORD FLightPrimitiveInteraction::GetMemoryPoolSize()
 	return GLightPrimitiveInteractionAllocator.GetAllocatedSize();
 }
 
+#if UE3_RETAIL_TD
+FModulatedShadowInteraction::FModulatedShadowInteraction(FLightSceneInfo* Light, FPrimitiveSceneInfo* InPrimitive)
+	: Primitive(InPrimitive)
+	, PrevReceiverLink(&Light->ModulatedShadowReceivers)
+	, NextReceiver(*PrevReceiverLink)
+	, PrevShadowLink(&Primitive->ModulatedShadows)
+	, NextShadow(*PrevShadowLink)
+{
+	if (NextReceiver)
+	{
+		NextReceiver->PrevReceiverLink = &NextReceiver;
+	}
+	*PrevReceiverLink = this;
+
+	if (NextShadow)
+	{
+		NextShadow->PrevShadowLink = &NextShadow;
+	}
+	*PrevShadowLink = this;
+}
+
+FModulatedShadowInteraction::~FModulatedShadowInteraction()
+{
+	if (NextReceiver)
+	{
+		NextReceiver->PrevReceiverLink = PrevReceiverLink;
+	}
+	*PrevReceiverLink = NextReceiver;
+
+	if (NextShadow)
+	{
+		NextShadow->PrevShadowLink = PrevShadowLink;
+	}
+	*PrevShadowLink = NextShadow;
+}
+#endif
+
 void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimitiveSceneInfo* PrimitiveSceneInfo)
 {
 	// Attach the light to the primitive's static meshes.

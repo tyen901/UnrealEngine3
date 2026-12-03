@@ -9,6 +9,29 @@ class FScene;
 class FPrimitiveSceneInfo;
 class FLightSceneInfo;
 
+#if UE3_RETAIL_TD
+/** A projected modulated shadow receiver, independently of direct lighting. */
+class FModulatedShadowInteraction
+{
+public:
+	FModulatedShadowInteraction(FLightSceneInfo* Light, FPrimitiveSceneInfo* Primitive);
+	~FModulatedShadowInteraction();
+
+	FPrimitiveSceneInfo* GetPrimitiveSceneInfo() const { return Primitive; }
+	const FModulatedShadowInteraction* GetNextReceiver() const { return NextReceiver; }
+
+private:
+	FModulatedShadowInteraction(const FModulatedShadowInteraction&) = delete;
+	FModulatedShadowInteraction& operator=(const FModulatedShadowInteraction&) = delete;
+
+	FPrimitiveSceneInfo* const Primitive;
+	FModulatedShadowInteraction** PrevReceiverLink;
+	FModulatedShadowInteraction* NextReceiver;
+	FModulatedShadowInteraction** PrevShadowLink;
+	FModulatedShadowInteraction* NextShadow;
+};
+#endif
+
 /**
  * An interaction between a light and a primitive.
  */

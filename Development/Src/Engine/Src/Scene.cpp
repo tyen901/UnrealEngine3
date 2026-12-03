@@ -955,7 +955,9 @@ SIZE_T FScene::GetSizeBytes() const
 		+ ShadowGroups.GetAllocatedSize()
 		+ RadialBlurInfos.GetAllocatedSize()
 		+ CachedPreshadows.GetAllocatedSize()
+#if !UE3_RETAIL_TD
 		+ LightOctree.GetSizeBytes()
+#endif
 		+ PrimitiveOctree.GetSizeBytes();
 }
 

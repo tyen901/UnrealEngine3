@@ -392,6 +392,9 @@ public:
 
 	/** The list of lights affecting this primitive. */
 	class FLightPrimitiveInteraction* LightList;
+#if UE3_RETAIL_TD
+	class FModulatedShadowInteraction* ModulatedShadows;
+#endif
 
 	/** The aggregate light color of the upper sky light hemispheres affecting this primitive. */
 	FLinearColor UpperSkyLightColor;

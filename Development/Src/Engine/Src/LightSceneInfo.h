@@ -8,6 +8,8 @@
 
 #include "StaticArray.h"
 
+class FModulatedShadowInteraction;
+
 /** An interface to the information about a light's effect on a scene's DPG. */
 class FLightSceneDPGInfoInterface
 {
@@ -115,7 +117,9 @@ public:
 };
 
 /** The type of the octree used by FScene to find lights. */
+#if !UE3_RETAIL_TD
 typedef TOctree<FLightSceneInfoCompact,struct FLightOctreeSemantics> FSceneLightOctree;
+#endif
 
 /**
  * The information used to render a light.  This is the rendering thread's mirror of the game thread's ULightComponent.
@@ -152,6 +156,10 @@ public:
 
 	/** The list of dynamic primitives affected by the light. */
 	FLightPrimitiveInteraction* DynamicPrimitiveList;
+#if UE3_RETAIL_TD
+	FModulatedShadowInteraction* ModulatedShadowReceivers;
+	UBOOL UsesSeparateModulatedShadowReceivers() const;
+#endif
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	INT NumShadowVolumeInteractions;
@@ -165,8 +173,10 @@ public:
 	/** The index of the primitive in Scene->Lights. */
 	INT Id;
 
-	/** The identifier for the primitive in Scene->PrimitiveOctree. */
+#if !UE3_RETAIL_TD
+	/** The identifier for the light in Scene->LightOctree. */
 	FOctreeElementId OctreeId;
+#endif
 
 	/** Light function parameters. */
 	FVector	LightFunctionScale;
@@ -544,6 +554,7 @@ public:
 	}
 };
 
+#if !UE3_RETAIL_TD
 /** Defines how the light is stored in the scene's light octree. */
 struct FLightOctreeSemantics
 {
@@ -568,5 +579,6 @@ struct FLightOctreeSemantics
 		Element.LightSceneInfo->OctreeId = Id;
 	}
 };
+#endif
 
 #endif

@@ -1094,8 +1094,10 @@ public:
 	/** Texture layout that tracks current allocations in the PreshadowCache render target. */
 	FTextureLayout PreshadowCacheLayout;
 
+#if !UE3_RETAIL_TD
 	/** An octree containing the lights in the scene. */
 	FSceneLightOctree LightOctree;
+#endif
 
 	/** An octree containing the primitives in the scene. */
 	FScenePrimitiveOctree PrimitiveOctree;
@@ -1128,7 +1130,9 @@ public:
 	,	EnvironmentRotation(0)
 	,	PrecomputedVisibilityHandler(NULL)
 	,	PreshadowCacheLayout(0, 0, 0, 0, FALSE, FALSE)
+#if !UE3_RETAIL_TD
 	,	LightOctree(FVector(0,0,0),HALF_WORLD_MAX)
+#endif
 	,	PrimitiveOctree(FVector(0,0,0),HALF_WORLD_MAX)
 	,	NumUncachedStaticLightingInteractions(0)
 	,	NumMultipleDominantLightInteractions(0)
