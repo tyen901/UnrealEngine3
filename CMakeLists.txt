@@ -309,6 +309,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/AnimationFactories.cpp"
         "${stock_ue3}/Editor/Src/CubeBuilder.cpp"
         "${stock_ue3}/Editor/Src/CookerTextureFileCache.cpp"
+        "${stock_ue3}/Editor/Src/CookJobs.cpp"
+        "${stock_ue3}/Editor/Src/CookPackagesOptions.cpp"
         "${stock_ue3}/Editor/Src/PersistentCookerData.cpp"
         "${stock_ue3}/Editor/Src/ScriptExporters.cpp"
         "${stock_ue3}/Editor/Src/UConformCommandlet.cpp"
@@ -647,6 +649,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"
             "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp"
             "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
+            "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
             "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp")
         target_compile_features(RetailColladaFactory PRIVATE cxx_std_20)
         target_include_directories(RetailColladaFactory PRIVATE
