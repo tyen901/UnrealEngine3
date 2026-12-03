@@ -83,11 +83,17 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	void Tick(FLOAT DeltaSeconds) override;
 	void SetClientTravel(const TCHAR* NextURL, ETravelType TravelType) override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
+	virtual void SetPivot(FVector NewPivot, UBOOL SnapPivotToGrid, UBOOL MoveActors, UBOOL bIgnoreAxis);
 	virtual void FinishAllSnaps();
 	virtual void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE);
 
+	virtual void bspMergeCoplanars(UModel* Model, UBOOL RemapLinks, UBOOL MergeDisparateTextures);
 	virtual UBOOL MakeScripts(UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting,
 		UBOOL MakeSubclasses, UPackage* LimitOuter = NULL, UBOOL bParseOnly = FALSE);
+
+	INT BeginTransaction(const TCHAR* SessionName);
+	INT EndTransaction();
+	void CancelTransaction(INT Index);
 
 	USelection* GetSelectedActors() const;
 	USelection* GetSelectedObjects() const;

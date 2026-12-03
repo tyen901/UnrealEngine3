@@ -1,5 +1,7 @@
 #include "../../UnrealEd/Inc/Editor.h"
 #include "BSPOps.h"
+#include "../../UnrealEd/Inc/UnEdTran.h"
+#include "EditorTransactions.inl"
 
 UEditorEngine* GEditor;
 
@@ -15,6 +17,7 @@ static_assert(offsetof(UEngine, DebugManager) == 0x2e4);
 static_assert(sizeof(FEditorConstraints) == 0x50);
 static_assert(sizeof(UEditorEngine) == 0x55c);
 static_assert(offsetof(UEditorEngine, TempModel) == 0x3b0);
+static_assert(offsetof(UEditorEngine, Trans) == 0x3b4);
 static_assert(offsetof(UEditorEngine, ParentContext) == 0x408);
 static_assert(offsetof(UEditorEngine, Constraints) == 0x448);
 static_assert(offsetof(UEditorEngine, EditPackages) == 0x4c0);

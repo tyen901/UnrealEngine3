@@ -24,6 +24,7 @@
 #include "SurfaceIterators.h"
 #include "BSPOps.h"
 #include "UnEdTran.h"
+#include "../../Editor/Src/EditorTransactions.inl"
 #include "UnConsoleSupportContainer.h"
 #include "FileHelpers.h"
 #include "EditorLevelUtils.h"
@@ -1141,27 +1142,12 @@ UBOOL UEditorEngine::Exec_Brush( const TCHAR* Str, FOutputDevice& Ar )
 	return FALSE;
 }
 
-INT UEditorEngine::BeginTransaction(const TCHAR* SessionName)
-{
-	return Trans->Begin( SessionName );
-}
-
-INT UEditorEngine::EndTransaction()
-{
-	return Trans->End();
-}
-
 void UEditorEngine::ResetTransaction(const TCHAR* Action)
 {
 	if(!GIsUCC)
 	{
 		Trans->Reset( Action );
 	}
-}
-
-void UEditorEngine::CancelTransaction(INT Index)
-{
-	Trans->Cancel( Index );
 }
 
 UBOOL UEditorEngine::UndoTransaction()

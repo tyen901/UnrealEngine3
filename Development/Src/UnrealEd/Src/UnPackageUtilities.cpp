@@ -193,37 +193,6 @@ UBOOL NormalizePackageNames( TArray<FString> PackageNames, TArray<FFilename>& Pa
 }
 
 
-/** 
-* Helper function to save a package that may or may not be a map package
-*
-* @param	Package		The package to save
-* @param	Filename	The location to save the package to
-* @param	KeepObjectFlags	Objects with any these flags will be kept when saving even if unreferenced.
-* @param	ErrorDevice	the output device to use for warning and error messages
-* @param	LinkerToConformAgainst
-* @param				optional linker to use as a base when saving Package; if specified, all common names, imports and exports
-*						in Package will be sorted in the same order as the corresponding entries in the LinkerToConformAgainst
-
-* @return TRUE if successful
-*/
-UBOOL SavePackageHelper(UPackage* Package, FString Filename, EObjectFlags KeepObjectFlags, FOutputDevice* ErrorDevice, ULinkerLoad* LinkerToConformAgainst )
-{
-	// look for a world object in the package (if there is one, there's a map)
-	UWorld* World = FindObject<UWorld>(Package, TEXT("TheWorld"));
-	UBOOL bSavedCorrectly;
-	if (World)
-	{	
-		bSavedCorrectly = UObject::SavePackage(Package, World, 0, *Filename, ErrorDevice, LinkerToConformAgainst);
-	}
-	else
-	{
-		bSavedCorrectly = UObject::SavePackage(Package, NULL, KeepObjectFlags, *Filename, ErrorDevice, LinkerToConformAgainst);
-	}
-
-	// return success
-	return bSavedCorrectly;
-}
-
 /**
  * Policy that marks Asset Sets via GAD Collection
  */

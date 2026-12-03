@@ -244,6 +244,7 @@
     <ClCompile Include="Src\UnPackageTools.cpp" />
     <ClCompile Include="Src\UnAnalyzeContent.cpp" />
     <ClCompile Include="Src\UnPackageUtilities.cpp" />
+    <ClCompile Include="Src\SavePackageHelper.cpp" />
     <ClCompile Include="Src\UnParams.cpp" />
     <ClCompile Include="Src\UnPrecompileShadersCommandlet.cpp" />
     <ClCompile Include="Src\UnrealEd.cpp" />
@@ -444,6 +445,7 @@
     <ClInclude Include="Inc\ObjectsPropertyNode.h" />
     <ClInclude Include="Inc\PackageBackup.h" />
     <ClInclude Include="Inc\PackageHelperFunctions.h" />
+    <ClInclude Include="Inc\SavePackageHelper.h" />
     <ClInclude Include="Inc\PackageUtilityWorkers.h" />
     <ClInclude Include="Inc\PersistentMapInfo.h" />
     <ClInclude Include="Inc\PhAT.h" />

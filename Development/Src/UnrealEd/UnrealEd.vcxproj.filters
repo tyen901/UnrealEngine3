@@ -636,6 +636,9 @@
     <ClCompile Include="Src\UnPackageUtilities.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\SavePackageHelper.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnParams.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1233,6 +1236,9 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\PackageHelperFunctions.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\SavePackageHelper.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\PackageUtilityWorkers.h">

@@ -7,6 +7,8 @@
 #ifndef _PACKAGE_HELPER_FUNCTIONS_H_
 #define _PACKAGE_HELPER_FUNCTIONS_H_
 
+#include "SavePackageHelper.h"
+
 
 /**
  * Flags which modify the way that NormalizePackageNames works.
@@ -41,20 +43,6 @@ void SearchDirectoryRecursive( const FFilename& SearchPathMask, TArray<FString>&
 UBOOL NormalizePackageNames( TArray<FString> PackageNames, TArray<FFilename>& PackagePathNames, const FString& PackageWildcard=FString(TEXT("*.*")), BYTE PackageFilter=NORMALIZE_DefaultFlags );
 
 
-/** 
- * Helper function to save a package that may or may not be a map package
- *
- * @param	Package		The package to save
- * @param	Filename	The location to save the package to
- * @param	KeepObjectFlags	Objects with any these flags will be kept when saving even if unreferenced.
- * @param	ErrorDevice	the output device to use for warning and error messages
- * @param	LinkerToConformAgainst
- * @param				optional linker to use as a base when saving Package; if specified, all common names, imports and exports
- *						in Package will be sorted in the same order as the corresponding entries in the LinkerToConformAgainst
- *
- * @return TRUE if successful
- */
-UBOOL SavePackageHelper(UPackage* Package, FString Filename,  EObjectFlags KeepObjectFlags = RF_Standalone, FOutputDevice* ErrorDevice=GWarn, ULinkerLoad* LinkerToConformAgainst=NULL);
 
 
 /**

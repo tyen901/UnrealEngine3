@@ -6,6 +6,60 @@ Revision history:
 	* Created by Tim Sweeney.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../../UnrealEd/Inc/SavePackageHelper.h"
+
+BEGIN_COMMANDLET(Conform,Editor)
+END_COMMANDLET
+
+INT UConformCommandlet::Main(const FString& Params)
+{
+	GIsRequestingExit = TRUE;
+
+	const TCHAR* Parms = *Params;
+	FString Source, Old;
+	if (!ParseToken(Parms, Source, FALSE) || !ParseToken(Parms, Old, FALSE))
+	{
+		return 1;
+	}
+
+	if (GFileManager->IsReadOnly(*Source))
+	{
+		return 0;
+	}
+
+	FString SourceFilename;
+	GPackageFileCache->FindPackageFile(*Source, NULL, SourceFilename);
+
+	GWarn->Log(TEXT("Loading..."));
+	BeginLoad();
+	UPackage* OldPackage = CreatePackage(NULL, *(FFilename(Old).GetBaseFilename() + TEXT("_OLD")));
+	ULinkerLoad* OldLinker = GetPackageLinker(OldPackage, *Old, LOAD_NoWarn | LOAD_NoVerify, NULL, NULL);
+	EndLoad();
+	UPackage* NewPackage = LoadPackage(NULL, *Source, LOAD_None);
+	if (!OldLinker || !NewPackage)
+	{
+		return 1;
+	}
+
+	GWarn->Log(TEXT("Saving..."));
+	SavePackageHelper(NewPackage, SourceFilename, RF_Standalone, GError, OldLinker);
+	return 0;
+}
+
+IMPLEMENT_CLASS(UConformCommandlet)
+static_assert(sizeof(UConformCommandlet) == 0x7c);
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassConformCommandlet()
+{
+	return UConformCommandlet::StaticClass();
+}
+}
+
+#else
 #include "EditorPrivate.h"
 /*-----------------------------------------------------------------------------
 	UConformCommandlet.
@@ -192,3 +246,5 @@ IMPLEMENT_CLASS(UPackageFlagCommandlet)
 /*-----------------------------------------------------------------------------
 	The End.
 -----------------------------------------------------------------------------*/
+
+#endif
