@@ -451,6 +451,7 @@
     <ClCompile Include="Src\UnParticleComponents.cpp" />
     <ClCompile Include="Src\UnParticleModules.cpp" />
     <ClCompile Include="Src\ParticleModule.cpp" />
+    <ClCompile Include="Src\ParticleModules_Kinematics.cpp" />
     <ClCompile Include="Src\ParticleParameterDistributions.cpp" />
     <ClCompile Include="Src\UnParticleSystemRender.cpp" />
     <ClCompile Include="Src\UnParticleTrailModules.cpp" />

@@ -2485,8 +2485,10 @@ class UParticleModuleAccelerationBase : public UParticleModule
 {
 public:
     //## BEGIN PROPS ParticleModuleAccelerationBase
+#if !UE3_RETAIL_TD
     BITFIELD bAlwaysInWorldSpace:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS ParticleModuleAccelerationBase
 
     DECLARE_ABSTRACT_CLASS(UParticleModuleAccelerationBase,UParticleModule,0,Engine)
@@ -2496,7 +2498,9 @@ public:
 	 *
 	 *	@param	Owner			The UParticleEmitter that the module is being added to.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void SetToSensibleDefaults(UParticleEmitter* Owner);
+#endif
 };
 
 class UParticleModuleAcceleration : public UParticleModuleAccelerationBase
@@ -2504,8 +2508,10 @@ class UParticleModuleAcceleration : public UParticleModuleAccelerationBase
 public:
     //## BEGIN PROPS ParticleModuleAcceleration
     struct FRawDistributionVector Acceleration;
+#if !UE3_RETAIL_TD
     BITFIELD bApplyOwnerScale:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS ParticleModuleAcceleration
 
     DECLARE_CLASS(UParticleModuleAcceleration,UParticleModuleAccelerationBase,0,Engine)
