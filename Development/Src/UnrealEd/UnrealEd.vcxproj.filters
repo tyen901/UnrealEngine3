@@ -669,6 +669,9 @@
     <ClCompile Include="Src\ParticleLODAuditCommandlets.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Src\FixupEmittersCommandlet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Src\PackageHelperFunctions.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

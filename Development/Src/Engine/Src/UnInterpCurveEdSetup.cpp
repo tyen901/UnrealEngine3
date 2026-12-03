@@ -234,3 +234,16 @@ void UInterpCurveEdSetup::ResetTabs()
 
 	Tabs.AddItem(Tab);
 }
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UInterpCurveEdSetup) == 0x4c);
+static_assert(sizeof(FCurveEdTab) == 0x28);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassInterpCurveEdSetup()
+{
+    return UInterpCurveEdSetup::StaticClass();
+}
+}
+#endif
