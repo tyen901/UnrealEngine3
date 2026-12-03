@@ -1,5 +1,7 @@
 #include "RetailEditorFrame.h"
 #include "RetailEditorFrameMenus.h"
+#include "RetailModeBar.h"
+#include "ButtonBar.h"
 #include "RetailEditorResourceIds.h"
 #include "RetailUnrealEdEngine.h"
 #include "ViewportsContainer.h"
@@ -10,7 +12,7 @@ void WxEditorFrame::SetUp()
 {
 	ViewportContainer = new WxViewportsContainer(this, UE3::RetailUnrealEd::IDW_VIEWPORT_CONTAINER);
 	ViewportContainer->SetLabel(TEXT("ViewportContainer"));
-	ButtonBar = NULL;
+	ModeBar = NULL;
 
 	DragGridMenu = new WxDragGridMenu;
 	RotationGridMenu = new WxRotationGridMenu;
@@ -78,4 +80,70 @@ void WxEditorFrame::SetUp()
 
 	wxSizeEvent SizeEvent;
 	OnSize(SizeEvent);
+}
+
+void WxEditorFrame::OnSize(wxSizeEvent& Event)
+{
+	if (!MainToolBar)
+	{
+		return;
+	}
+
+	const wxRect Client = GetClientRect();
+	constexpr INT DefaultModeBarWidth = 1000;
+	constexpr INT DefaultModeBarHeight = 32;
+	constexpr INT ButtonBarWidth = 2 * WxButtonGroup::BUTTON_SZ;
+	wxRect ModeRect(0, 0, Client.GetWidth(), ModeBar ? ModeBar->GetRect().GetHeight() : DefaultModeBarHeight);
+	if (ModeRect.GetWidth() == 0)
+	{
+		ModeRect.width = DefaultModeBarWidth;
+	}
+	if (ModeRect.GetHeight() == 0)
+	{
+		ModeRect.height = DefaultModeBarHeight;
+	}
+
+	INT ModeHeight = 0;
+	if (ModeBar)
+	{
+		ModeBar->SetSize(ModeRect);
+		ModeHeight = ModeRect.GetHeight();
+		if (!ModeHeight && ModeBar->SavedHeight != INDEX_NONE)
+		{
+			ModeHeight = ModeBar->SavedHeight;
+			ModeBar->SetSize(Client.GetWidth(), ModeHeight);
+		}
+	}
+
+	ButtonBar->SetSize(0, ModeHeight, ButtonBarWidth, Client.GetHeight() - ModeHeight);
+
+	const wxSize OldSize = ViewportContainer->GetSize();
+	const wxSize NewSize(Client.GetWidth() - ButtonBarWidth, Client.GetHeight() - ModeHeight);
+	if (bFrameMaximized != UBOOL(IsMaximized()) && ViewportConfigData)
+	{
+		ViewportConfigData->ResizeProportionally(
+			FLOAT(NewSize.x) / FLOAT(OldSize.x), FLOAT(NewSize.y) / FLOAT(OldSize.y), FALSE);
+	}
+	ViewportContainer->SetSize(ButtonBarWidth, ModeHeight, NewSize.x, NewSize.y);
+	ViewportContainer->SetVirtualSize(NewSize.x, NewSize.y);
+	ViewportContainer->Layout();
+	ViewportContainer->SetVirtualSize(-1, -1);
+
+	if (ViewportConfigData)
+	{
+		ViewportConfigData->Layout();
+	}
+
+	if (!IsIconized() && !IsMaximized())
+	{
+		const wxSize Size = Event.GetSize();
+		if (Size.x != 0 && Size.y != 0)
+		{
+			FrameSize = Size;
+		}
+	}
+	if (!IsIconized())
+	{
+		bFrameMaximized = IsMaximized() ? TRUE : FALSE;
+	}
 }

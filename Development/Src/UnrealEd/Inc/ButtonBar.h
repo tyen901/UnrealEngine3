@@ -17,6 +17,13 @@ enum EButtonType
 	A bitmap button with some extra info added.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+class UBrushBuilder;
+}
+#endif
+
 class WxButtonGroupButton : public wxEvtHandler, public FSerializableObject
 {
 public:
@@ -38,7 +45,11 @@ public:
 	EButtonType ButtonType;
 	UClass* Class;
 	INT StartMenuID;
+#if UE3_RETAIL_TD
+	UE3::RetailEditor::UBrushBuilder* BrushBuilder;
+#else
 	UBrushBuilder* BrushBuilder;
+#endif
 
 	DECLARE_EVENT_TABLE()
 };

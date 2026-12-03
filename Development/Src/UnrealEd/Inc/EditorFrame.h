@@ -62,6 +62,9 @@ protected:
 
 public:
 	class WxButtonBar* ButtonBar;
+#if UE3_RETAIL_TD
+	class WxModeBar* ModeBar;
+#endif
 
 	/** Holds all open level editing viewports. */
 	WxViewportsContainer* ViewportContainer;

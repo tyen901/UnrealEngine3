@@ -82,6 +82,9 @@ WxEditorFrame::WxEditorFrame() :
 	RotationGridMenu = NULL;
 	AutoSaveOptionsMenu = NULL;
 	ButtonBar = NULL;
+#if UE3_RETAIL_TD
+	ModeBar = NULL;
+#endif
 	ViewportConfigData = NULL;
 	bViewportResizeTogether = TRUE;
 	bShouldUpdateUI = FALSE;
