@@ -5423,10 +5423,24 @@ static void InfiniteRecursionFunction(UBOOL B)
 }
 #pragma warning (pop)
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(USystem) == 0xf8);
+static_assert(offsetof(USystem, AsyncIOBandwidthLimit) == 0x4c);
+static_assert(offsetof(USystem, ScreenShotPath) == 0x74);
+static_assert(offsetof(USystem, Paths) == 0x80);
+static_assert(offsetof(USystem, SeekFreePCPaths) == 0x8c);
+static_assert(offsetof(USystem, ScriptPaths) == 0x98);
+static_assert(offsetof(USystem, SeekFreePCExtensions) == 0xd4);
+static_assert(offsetof(USystem, TextureFileCacheExtension) == 0xec);
+#endif
+
 USystem::USystem()
 :	SavePath			( E_NoInit )
 ,	CachePath			( E_NoInit )
 ,	CacheExt			( E_NoInit )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+,	ScreenShotPath		( E_NoInit )
+#endif
 ,	Paths				( E_NoInit )
 ,	ScriptPaths			( E_NoInit )
 ,	FRScriptPaths		( E_NoInit )
@@ -5442,11 +5456,16 @@ void USystem::StaticConstructor()
 	new(GetClass(),TEXT("StaleCacheDays"),			RF_Public)UIntProperty   (CPP_PROPERTY(StaleCacheDays		), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("MaxStaleCacheSize"),		RF_Public)UIntProperty   (CPP_PROPERTY(MaxStaleCacheSize	), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("MaxOverallCacheSize"),		RF_Public)UIntProperty   (CPP_PROPERTY(MaxOverallCacheSize	), TEXT("Options"), CPF_Config );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	new(GetClass(),TEXT("PackageSizeSoftLimit"),	RF_Public)UIntProperty   (CPP_PROPERTY(PackageSizeSoftLimit	), TEXT("Options"), CPF_Config );
+#endif
 	new(GetClass(),TEXT("AsyncIOBandwidthLimit"),	RF_Public)UFloatProperty (CPP_PROPERTY(AsyncIOBandwidthLimit), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("SavePath"),				RF_Public)UStrProperty   (CPP_PROPERTY(SavePath				), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("CachePath"),				RF_Public)UStrProperty   (CPP_PROPERTY(CachePath			), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("CacheExt"),				RF_Public)UStrProperty   (CPP_PROPERTY(CacheExt				), TEXT("Options"), CPF_Config );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	new(GetClass(), TEXT("ScreenShotPath"), RF_Public) UStrProperty(CPP_PROPERTY(ScreenShotPath), TEXT("Options"), CPF_Config);
+#endif
 
 	UArrayProperty* A = new(GetClass(),TEXT("Paths"),RF_Public)UArrayProperty( CPP_PROPERTY(Paths), TEXT("Options"), CPF_Config );
 	A->Inner = new(A,TEXT("StrProperty0"),RF_Public)UStrProperty;

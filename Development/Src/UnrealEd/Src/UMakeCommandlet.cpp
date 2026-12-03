@@ -3535,6 +3535,15 @@ INT UMakeCommandlet::Main( const FString& Params )
 	TArray<FString> OptionalPackages;
 	GConfig->GetArray( appEditorEngineScriptConfigSection(), TEXT("OptionalScriptPackages"), OptionalPackages, GEngineIni );
 
+#if defined(UE3_RETAIL_TD)
+	const TArray<FString>& ShippingPaths = USystem::StaticClass()->GetDefaultObject<USystem>()->SeekFreePCPaths;
+	if (!ShippingPaths.Num() || !ShippingPaths(0).Len())
+	{
+		warnf(NAME_Error, TEXT("Core.System.SeekFreePCPaths must name the retail script output directory."));
+		return 1;
+	}
+	const FString ShippingOutputDir = ShippingPaths(0);
+#else
 	FString ShippingOutputDir;
 	if ( bIsRunningAsUser )
 	{
@@ -3545,6 +3554,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	{
 		ShippingOutputDir = appScriptOutputDir();
 	}
+#endif
 
 	// Look to the editor ini for mod script because the editor ini is not signed in cooked pc builds.
 	const TCHAR* ModIni = GEditorIni;

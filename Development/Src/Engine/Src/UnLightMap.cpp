@@ -864,7 +864,9 @@ void FLightMapPendingTexture::StartEncoding()
 #endif
 		DWORD SimpleLightmapFlag = (CoefficientIndex == SIMPLE_LIGHTMAP_COEF_INDEX) ? LMF_SimpleLightmap : LMF_None;
 		Texture->LightmapFlags = ELightMapFlags( SimpleLightmapFlag | LightmapFlags );
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Texture->GenerateTextureFileCacheGUID(TRUE);
+#endif
 
 		UINT MaxNumMips = Max(appCeilLogTwo(Texture->SizeX),appCeilLogTwo(Texture->SizeY)) + 1;
 		UINT NumMips = 1;
@@ -986,8 +988,10 @@ void FLightMapPendingTexture::StartEncoding()
 
 			// We have compressed source art, now store it.
 			CoefficientTexture.Texture->SetCompressedSourceArt(CompressedData.GetData(), CompressedData.Num());
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			CoefficientTexture.Texture->OriginalSizeX = GetSizeX();
 			CoefficientTexture.Texture->OriginalSizeY = GetSizeY();
+#endif
 		}
 
 		for(UINT MipIndex = 1; MipIndex < NumMips; MipIndex++)
@@ -1178,7 +1182,7 @@ static UINT PendingLightMapSize = 0;
 
 void ApplySimpleLightmapModification( FLightMapAllocation* Allocation )
 {
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 	// For simple lightmaps, we may have an optional texture used to modulate them
 	if( Allocation->Primitive->GetClass() == UStaticMeshComponent::StaticClass() )
 	{

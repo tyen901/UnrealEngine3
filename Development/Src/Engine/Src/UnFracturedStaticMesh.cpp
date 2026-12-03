@@ -897,6 +897,7 @@ public:
 };
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // Specialized physical material collision check for Fractured Static Meshes
 // Calculates the physical material that was hit from the physical material mask on the hit material (if it exists)
 template<typename KDOP_IDX_TYPE> 
@@ -948,6 +949,7 @@ struct TkDOPPhysicalMaterialCheck<class FFracturedStaticMeshCollisionDataProvide
 		return ReturnMat;
 	}
 };
+#endif
 
 /*-----------------------------------------------------------------------------
 	UFracturedStaticMeshComponent

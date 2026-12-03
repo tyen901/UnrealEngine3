@@ -5,6 +5,30 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP && PLATFORM_32BITS
+static_assert(sizeof(UTexture2D) == 0x110);
+static_assert(offsetof(UTexture2D, Mips) == 0xb8);
+static_assert(offsetof(UTexture2D, SizeX) == 0xc4);
+static_assert(offsetof(UTexture2D, SizeY) == 0xc8);
+static_assert(offsetof(UTexture2D, TurtleSizeX) == 0xcc);
+static_assert(offsetof(UTexture2D, TurtleSizeY) == 0xd0);
+static_assert(offsetof(UTexture2D, Format) == 0xd4);
+static_assert(offsetof(UTexture2D, AddressX) == 0xd5);
+static_assert(offsetof(UTexture2D, AddressY) == 0xd6);
+static_assert(offsetof(UTexture2D, CachedRequestedMips) == 0xd8);
+static_assert(offsetof(UTexture2D, TimeToForceMipLevelsToBeResident) == 0xe0);
+static_assert(offsetof(UTexture2D, TextureFileCacheName) == 0xe4);
+static_assert(offsetof(UTexture2D, RequestedMips) == 0xec);
+static_assert(offsetof(UTexture2D, ResidentMips) == 0xf0);
+static_assert(offsetof(UTexture2D, PendingMipChangeRequestStatus) == 0xf4);
+static_assert(offsetof(UTexture2D, MipTailBaseIdx) == 0x104);
+static_assert(offsetof(UTexture2D, ResourceMem) == 0x108);
+static_assert(offsetof(UTexture2D, FirstResourceMemMip) == 0x10c);
+static_assert(offsetof(FTexture2DMipMap, SizeX) == 0x34);
+static_assert(offsetof(FTexture2DMipMap, SizeY) == 0x38);
+static_assert(sizeof(FTexture2DMipMap) == 0x3c);
+#endif
+
 #if PS3
 #include "FFileManagerPS3.h"
 #include "PS3DownloadableContent.h"
@@ -1000,7 +1024,7 @@ void UTexture2D::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLarge
 {
 	Super::StripData(PlatformsToKeep, bStripLargeEditorData); 
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 	if( Format == PF_A1 )
 	{
 		// No mips needed for 1 bit textures.  System memory will be used.	
@@ -1135,14 +1159,19 @@ TLinkedList<UTexture2D*>*& UTexture2D::GetCurrentStreamableLink()
  */
 void UTexture2D::LinkStreaming()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP && PLATFORM_32BITS
+	static_assert(offsetof(UTexture2D, StreamableTexturesLink) == 0xf8);
+#endif
 	StreamableTexturesLink = TLinkedList<UTexture2D*>(this);
 	StreamableTexturesLink.Link( GetStreamableList() );
 	NumStreamableTextures++;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( !GIsUCCMake && IsTemplate() == FALSE )
 	{
 		GStreamingManager->AddStreamingTexture(this);
 	}
+#endif
 }
 
 /**
@@ -1151,10 +1180,12 @@ void UTexture2D::LinkStreaming()
  */
 void UTexture2D::UnlinkStreaming()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( !GIsUCCMake && IsTemplate() == FALSE )
 	{
 		GStreamingManager->RemoveStreamingTexture(this);
 	}
+#endif
 
 	// Reset current streamable link if it equals current texture.
 	if( &StreamableTexturesLink == CurrentStreamableLink )
@@ -1234,6 +1265,7 @@ void UTexture2D::PostLoad()
 	Super::PostLoad();
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
 * Called after object has been duplicated.
 */
@@ -1265,27 +1297,24 @@ void UTexture2D::GenerateTextureFileCacheGUID(UBOOL bForceGeneration)
 #endif
 }
 
+#endif
+
 /**
  * Creates a new resource for the texture, and updates any cached references to the resource.
  */
 void UTexture2D::UpdateResource()
 {
-	// 1 bit textures are for physical material masks only
-	// and should not ever be stored on the GPU.
-
-	if( Format != PF_A1 )
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	if (Format == PF_A1)
 	{
-		// Make sure there are no pending requests in flight.
-		while( UpdateStreamingStatus() == TRUE )
-		{
-			// Give up timeslice.
-			appSleep(0);
-		}
-
-		// Route to super.
-		Super::UpdateResource();
+		return;
 	}
-
+#endif
+	while (UpdateStreamingStatus())
+	{
+		appSleep(0);
+	}
+	Super::UpdateResource();
 }
 
 #if !CONSOLE
@@ -1331,7 +1360,9 @@ void UTexture2D::SetLinker( ULinkerLoad* LinkerLoad, INT LinkerIndex )
 			UnlinkStreaming();
 
 			// Can't be streamable as we just changed the linker outside of regular load.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			check( !bIsStreamable );
+#endif
 		}
 	}
 }
@@ -1351,7 +1382,9 @@ void UTexture2D::BeginDestroy()
 	// Safely unlink texture from list of streamable ones.
 	UnlinkStreaming();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	TrackTextureEvent( NULL, this, TRUE, TRUE, FALSE );
+#endif
 }
 
 //@warning:	Do NOT call Compress from within Init as it could cause an infinite recursion.
@@ -1374,12 +1407,12 @@ void UTexture2D::Init(UINT InSizeX,UINT InSizeY,EPixelFormat InFormat)
 
 	SizeX = InSizeX;
 	SizeY = InSizeY;
+	Format = InFormat;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	OriginalSizeX = InSizeX;
 	OriginalSizeY = InSizeY;
-	Format = InFormat;
-
-	// System memory data should be empty when initializing the texture
 	SystemMemoryData.Empty();
+#endif
 
 	// Allocate first mipmap.
 	FTexture2DMipMap* MipMap = new(Mips) FTexture2DMipMap;
@@ -1471,7 +1504,9 @@ UBOOL UTexture2D::IsReadyForStreaming()
  */
 void UTexture2D::WaitForStreaming()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	GStreamingManager->UpdateIndividualResource( this );
+#endif
 
 	// Make sure there are no pending requests in flight.
 	while( UpdateStreamingStatus() == TRUE )
@@ -1490,6 +1525,34 @@ void UTexture2D::WaitForStreaming()
  */
 UBOOL UTexture2D::UpdateStreamingStatus( UBOOL bWaitForMipFading /*= FALSE*/ )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (ResidentMips == RequestedMips)
+	{
+		return FALSE;
+	}
+
+	const INT RequestStatus = PendingMipChangeRequestStatus.GetValue();
+	if (RequestStatus == TexState_ReadyFor_Finalization)
+	{
+		static_cast<FTexture2DResource*>(Resource)->BeginFinalizeMipCount();
+		return TRUE;
+	}
+	if (RequestStatus != TexState_ReadyFor_Requests)
+	{
+		return TRUE;
+	}
+
+	if (bHasCancelationPending)
+	{
+		bHasCancelationPending = FALSE;
+		RequestedMips = ResidentMips;
+	}
+	else
+	{
+		ResidentMips = RequestedMips;
+	}
+	return FALSE;
+#else
 	UBOOL	bHasPendingRequestInFlight	= TRUE;
 	INT		RequestStatus				= PendingMipChangeRequestStatus.GetValue();
 
@@ -1513,7 +1576,6 @@ UBOOL UTexture2D::UpdateStreamingStatus( UBOOL bWaitForMipFading /*= FALSE*/ )
 		// Update part of mip change request is done, time to kick off finalization.
 		else if( RequestStatus == TexState_ReadyFor_Finalization )
 		{
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			// Don't finalize if we're currently fading out the mips slowly.
 			UBOOL bFinalizeNow;
 			EMipFadeSettings MipFadeSetting = (LODGroup == TEXTUREGROUP_Lightmap || LODGroup == TEXTUREGROUP_Shadowmap) ? MipFade_Slow : MipFade_Normal;
@@ -1527,7 +1589,6 @@ UBOOL UTexture2D::UpdateStreamingStatus( UBOOL bWaitForMipFading /*= FALSE*/ )
 			}
 
 			if ( bFinalizeNow || GIsRequestingExit || bHasCancelationPending )
-#endif
 			{
 #if STATS
 				// Are we measuring streaming latency? (Contains negative timestamp based off GStartTime.)
@@ -1561,6 +1622,7 @@ UBOOL UTexture2D::UpdateStreamingStatus( UBOOL bWaitForMipFading /*= FALSE*/ )
 		}
 	}
 	return bHasPendingRequestInFlight;
+#endif
 }
 
 /**
@@ -1571,7 +1633,14 @@ UBOOL UTexture2D::UpdateStreamingStatus( UBOOL bWaitForMipFading /*= FALSE*/ )
  */
 UBOOL UTexture2D::CancelPendingMipChangeRequest()
 {
-	INT RequestStatus = PendingMipChangeRequestStatus.GetValue();
+	const INT RequestStatus = PendingMipChangeRequestStatus.GetValue();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!bHasCancelationPending && RequestStatus >= TexState_ReadyFor_Finalization)
+	{
+		bHasCancelationPending = TRUE;
+		static_cast<FTexture2DResource*>(Resource)->BeginCancelUpdate();
+	}
+#else
 	// Nothing to do if we're already in the process of canceling the request.
 	if( !bHasCancelationPending )
 	{
@@ -1601,6 +1670,7 @@ UBOOL UTexture2D::CancelPendingMipChangeRequest()
 		{
 		}
 	}
+#endif
 	return bHasCancelationPending;
 }
 
@@ -1933,12 +2003,13 @@ UBOOL UTexture2D::HasSameSourceArt(UTexture2D* InTexture)
 #if !CONSOLE
 	TArray<BYTE> RawData1;
 	TArray<BYTE> RawData2;
-	INT SizeX = 0;
-	INT SizeY = 0;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UBOOL bSameSize = SizeX == InTexture->SizeX && SizeY == InTexture->SizeY;
+#else
+	const UBOOL bSameSize = OriginalSizeX == InTexture->OriginalSizeX && OriginalSizeY == InTexture->OriginalSizeY;
+#endif
 
-	if ((OriginalSizeX == InTexture->OriginalSizeX) && 
-		(OriginalSizeY == InTexture->OriginalSizeY) &&
-		(SRGB == InTexture->SRGB))
+	if (bSameSize && SRGB == InTexture->SRGB)
 	{
 		// use the source art if it exists
 		if ( HasSourceArt() )
@@ -2021,12 +2092,14 @@ FTextureResource* UTexture2D::CreateResource()
 	// been loaded from disk.
 	bIsStreamable		= FALSE;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	//Because texture can be referenced by the start up package, GEngine can be NULL and bIsStreamable will be turned on by mistake.
 	//This forces it off without exception of what package it is in
 	if ( bIsCompositingSource )
 	{
 		NeverStream = TRUE;
 	}
+#endif
 
 	// We can only stream textures that have been loaded from "disk" (aka a persistent archive).
 	if( bHasBeenLoadedFromPersistentArchive 
@@ -2112,15 +2185,20 @@ FTextureResource* UTexture2D::CreateResource()
 			{
 				bIsStreamable = TRUE;
 			}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			else
 			{
 				// This should only ever happen in the Editor as the game shouldn't be creating texture at run-time.
 				checkf(GIsEditor, TEXT("Cannot create textures at run-time in the game [unable to find %s]"), *GetOutermost()->GetName());
 			}
+#endif
 		}
 	}
 
 	// Only allow streaming if enabled on the engine level.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bIsStreamable = bIsStreamable && (!GEngine || GEngine->bUseTextureStreaming);
+#else
 	bIsStreamable = bIsStreamable && GUseTextureStreaming;
 
 	if(GetEffectivePixelFormat((EPixelFormat)Format, SRGB) != Format)
@@ -2128,6 +2206,7 @@ FTextureResource* UTexture2D::CreateResource()
 		// we don't want to stream texture that require on load conversion
 		bIsStreamable = FALSE;
 	}
+#endif
 
 	// number of levels in the packed miptail
 	INT NumMipTailLevels = Max(0,Mips.Num() - MipTailBaseIdx);
@@ -2135,7 +2214,9 @@ FTextureResource* UTexture2D::CreateResource()
 	// Handle corrupted textures :(
 	if( Mips.Num() == 0 )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf( NAME_Error, TEXT("%s contains no miplevels! Please delete."), *GetFullName() );
+#endif
 		ResidentMips	= 0;
 		RequestedMips	= 0;
 	}
@@ -2170,6 +2251,13 @@ FTextureResource* UTexture2D::CreateResource()
 		ResidentMips	= RequestedMips;
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UnlinkStreaming();
+	if (bIsStreamable)
+	{
+		LinkStreaming();
+	}
+#else
 	if( GUsingMobileRHI )
 	{
 		for (INT EmptyIdx = 0; EmptyIdx < (Mips.Num() - ResidentMips); EmptyIdx++)
@@ -2177,6 +2265,7 @@ FTextureResource* UTexture2D::CreateResource()
 			Mips(EmptyIdx).Data.RemoveBulkData();
 		}
 	}
+#endif
 
 	FTexture2DResource* Texture2DResource = NULL;
 
@@ -2189,12 +2278,14 @@ FTextureResource* UTexture2D::CreateResource()
 		ResourceMem = NULL;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Unlink and relink if streamable.
 	UnlinkStreaming();
 	if( bIsStreamable )
 	{
 		LinkStreaming();
 	}
+#endif
 
 	return Texture2DResource;
 }
@@ -2253,12 +2344,12 @@ UBOOL UTexture2D::ShouldMipLevelsBeForcedResident() const
 	{
 		return TRUE;
 	}
-	FLOAT CurrentTime = FLOAT(appSeconds() - GStartTime);
-	if ( ForceMipLevelsToBeResidentTimestamp >= CurrentTime )
-	{
-		return TRUE;
-	}
-	return FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return TimeToForceMipLevelsToBeResident > 0.0f;
+#else
+	const FLOAT CurrentTime = FLOAT(appSeconds() - GStartTime);
+	return ForceMipLevelsToBeResidentTimestamp >= CurrentTime;
+#endif
 }
 
 /**
@@ -2279,6 +2370,7 @@ UBOOL UTexture2D::IsFullyStreamedIn()
 	return bIsFullyStreamedIn;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** 
 * script accessible function to create and initialize a new Texture2D with the requested settings 
 */
@@ -2298,17 +2390,11 @@ void UTexture2D::execCreate(FFrame& Stack, RESULT_DECL)
 			// Disable compression
 			NewTexture->CompressionNone			= TRUE;
 			NewTexture->CompressionSettings		= TC_Default;
-#if UE3_RETAIL_NATIVE_LOOKUP
-			NewTexture->CompressionNoMipmaps = TRUE;
-#else
 			NewTexture->MipGenSettings			= TMGS_NoMipmaps;
-#endif
 			NewTexture->CompressionNoAlpha		= TRUE;
 			NewTexture->DeferCompression		= FALSE;
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			// Untiled format
 			NewTexture->bNoTiling				= TRUE;
-#endif
 
 			NewTexture->Init(InSizeX, InSizeY, DesiredFormat);
 		}
@@ -2321,18 +2407,23 @@ void UTexture2D::execCreate(FFrame& Stack, RESULT_DECL)
 	}
 }
 
+#endif
+
 /** Tells the streaming system that it should force all mip-levels to be resident for a number of seconds. */
 void UTexture2D::SetForceMipLevelsToBeResident( FLOAT Seconds, INT CinematicTextureGroups )
 {
-#if !UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TimeToForceMipLevelsToBeResident = Seconds;
+#else
 	DWORD TextureGroupBitfield = (DWORD) CinematicTextureGroups;
 	DWORD MyTextureGroup = GBitFlag[LODGroup];
 	bUseCinematicMipLevels = (TextureGroupBitfield & MyTextureGroup) ? TRUE : FALSE;
-#endif
 	ForceMipLevelsToBeResidentTimestamp = FLOAT(appSeconds() - GStartTime) + Seconds;
+#endif
 }
 
 #if WITH_EDITOR
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Recreates system memory data for textures that do not use GPU resources (1 bit textures).  Should be called when data in the top level mip changes **/
 void UTexture2D::UpdateSystemMemoryData()
 {
@@ -2351,6 +2442,7 @@ void UTexture2D::UpdateSystemMemoryData()
 	appMemcpy( &SystemMemoryData(0), (BYTE*)Mips(0).Data.Lock(LOCK_READ_ONLY), SizeBytes );
 	Mips(0).Data.Unlock();
 }
+#endif
 
 /**
  *	Asynchronously update a set of regions of a texture with new data.
@@ -3418,7 +3510,7 @@ void FTexture2DResource::FinalizeMipCount()
 			MipBiasFade.SetNewMipCount( Owner->RequestedMips, Owner->RequestedMips, LastRenderTime, MipFadeSetting );
 #endif
 
-#if STATS
+#if STATS && !UE3_RETAIL_NATIVE_LOOKUP
 			// Update bandwidth measurements if we've streamed in mip-levels.
 			if ( Owner->Timer > 0.0f && IntermediateTextureSize > TextureSize )
 			{

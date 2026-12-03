@@ -610,54 +610,33 @@ class UTexture2D : public UTexture
 public:
     //## BEGIN PROPS Texture2D
     TIndirectArray<FTexture2DMipMap> Mips;
-    TIndirectArray<FTexture2DMipMap> CachedPVRTCMips;
-    TIndirectArray<FTexture2DMipMap> CachedATITCMips;
-    TIndirectArray<FTexture2DMipMap> CachedETCMips;
-    INT CachedFlashMipsMaxResolution;
-    FTextureMipBulkData CachedFlashMips;
     INT SizeX;
     INT SizeY;
-    INT OriginalSizeX;
-    INT OriginalSizeY;
+    INT TurtleSizeX;
+    INT TurtleSizeY;
     BYTE Format;
     BYTE AddressX;
     BYTE AddressY;
-    SCRIPT_ALIGN;
-    BITFIELD bIsEditorOnly:1;
+    INT CachedRequestedMips;
     BITFIELD bIsStreamable:1;
     BITFIELD bHasCancelationPending:1;
     BITFIELD bHasBeenLoadedFromPersistentArchive:1;
     BITFIELD bForceMiplevelsToBeResident:1;
     BITFIELD bGlobalForceMipLevelsToBeResident:1;
-    BITFIELD bIsCompositingSource:1;
-    BITFIELD bHasBeenPaintedInEditor:1;
-    FLOAT ForceMipLevelsToBeResidentTimestamp;
+    FLOAT TimeToForceMipLevelsToBeResident;
     FName TextureFileCacheName;
-    FGuid TextureFileCacheGuid;
     INT RequestedMips;
     INT ResidentMips;
-    INT MipsToRemoveOnCompress;
     mutable FThreadSafeCounter PendingMipChangeRequestStatus;
 private:
-    TArrayNoInit<BYTE> SystemMemoryData;
     TLinkedList<UTexture2D*> StreamableTexturesLink;
-    INT StreamingIndex;
 public:
     INT MipTailBaseIdx;
     FTexture2DResourceMem* ResourceMem;
     INT FirstResourceMemMip;
-    FLOAT Timer;
     //## END PROPS Texture2D
 
     void SetForceMipLevelsToBeResident(FLOAT Seconds,INT CinematicTextureGroups=0);
-    DECLARE_FUNCTION(execSetForceMipLevelsToBeResident)
-    {
-        P_GET_FLOAT(Seconds);
-        P_GET_INT_OPTX(CinematicTextureGroups,0);
-        P_FINISH;
-        this->SetForceMipLevelsToBeResident(Seconds,CinematicTextureGroups);
-    }
-    DECLARE_FUNCTION(execCreate);
     DECLARE_CLASS(UTexture2D,UTexture,0,Engine)
 	// Static private variables.
 private:
@@ -687,27 +666,9 @@ public:
  	 * Called after object and all its dependencies have been serialized.
 	 */
 	virtual void PostLoad();
-	/**
- 	 * Called after object has been duplicated.
-	 */
-	virtual void PostDuplicate();
-
-	/** 
-	 * Generates a GUID for the texture if one doesn't already exist. 
-	 *
-	 * @param bForceGeneration	Whether we should generate a GUID even if it is already valid.
-	 */
-	void GenerateTextureFileCacheGUID(UBOOL bForceGeneration=FALSE);
-
 	// USurface interface
 	virtual FLOAT GetSurfaceWidth() const { return SizeX; }
 	virtual FLOAT GetSurfaceHeight() const { return SizeY; }
-
-	/**
-	 * @return Width/height this surface was before cooking or other modifications
-	 */
-	virtual FLOAT GetOriginalSurfaceWidth() const { return OriginalSizeX; }
-	virtual FLOAT GetOriginalSurfaceHeight() const { return OriginalSizeY; }
 
 	// UTexture interface.
 	virtual FTextureResource* CreateResource();
@@ -975,8 +936,6 @@ public:
 	static FTexture2DResourceMem* CreateResourceMem(INT SizeX, INT SizeY, INT NumMips, EPixelFormat Format, DWORD TexCreateFlags, FThreadSafeCounter* AsyncCounter);
 
 #if WITH_EDITOR
-	/** Recreates system memory data for textures that do not use GPU resources (1 bit textures).  Should be called when data in the top level mip changes **/
-	void UpdateSystemMemoryData();
 
 	/**
 	 *	Asynchronously update a set of regions of a texture with new data.
@@ -995,9 +954,6 @@ public:
 	*/
 	virtual void PostEditUndo();
 
-	/** Returns system memory data for read only purposes **/
-	const TArray<BYTE>& AccessSystemMemoryData() const { return SystemMemoryData; }
-	
 	friend struct FStreamingManagerTexture;
 	friend struct FStreamingTexture;
 };
@@ -1822,8 +1778,6 @@ public:
 #endif // !INCLUDED_ENGINE_TEXTURE_CLASSES
 #endif // !NAMES_ONLY
 
-AUTOGENERATE_FUNCTION(UTexture2D,-1,execCreate);
-AUTOGENERATE_FUNCTION(UTexture2D,-1,execSetForceMipLevelsToBeResident);
 AUTOGENERATE_FUNCTION(UTextureFlipBook,-1,execSetCurrentFrame);
 AUTOGENERATE_FUNCTION(UTextureFlipBook,-1,execStop);
 AUTOGENERATE_FUNCTION(UTextureFlipBook,-1,execPause);
@@ -1851,7 +1805,6 @@ AUTOGENERATE_FUNCTION(UTextureRenderTarget2D,-1,execCreate);
 #define AUTO_INITIALIZE_REGISTRANTS_ENGINE_TEXTURE \
 	UTexture::StaticClass(); \
 	UTexture2D::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Texture2D"), GEngineUTexture2DNatives); \
 	UTextureFlipBook::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("TextureFlipBook"), GEngineUTextureFlipBookNatives); \
 	UTexture2DComposite::StaticClass(); \
@@ -1870,13 +1823,6 @@ AUTOGENERATE_FUNCTION(UTextureRenderTarget2D,-1,execCreate);
 #endif // ENGINE_TEXTURE_NATIVE_DEFS
 
 #ifdef NATIVES_ONLY
-FNativeFunctionLookup GEngineUTexture2DNatives[] = 
-{ 
-	MAP_NATIVE(UTexture2D, execCreate)
-	MAP_NATIVE(UTexture2D, execSetForceMipLevelsToBeResident)
-	{NULL, NULL}
-};
-
 FNativeFunctionLookup GEngineUTextureFlipBookNatives[] = 
 { 
 	MAP_NATIVE(UTextureFlipBook, execSetCurrentFrame)
@@ -1925,7 +1871,7 @@ VERIFY_CLASS_OFFSET_NODIE(UTexture,Texture,UnpackMin)
 VERIFY_CLASS_OFFSET_NODIE(UTexture,Texture,InternalFormatLODBias)
 VERIFY_CLASS_SIZE_NODIE(UTexture)
 VERIFY_CLASS_OFFSET_NODIE(UTexture2D,Texture2D,Mips)
-VERIFY_CLASS_OFFSET_NODIE(UTexture2D,Texture2D,Timer)
+VERIFY_CLASS_OFFSET_NODIE(UTexture2D,Texture2D,FirstResourceMemMip)
 VERIFY_CLASS_SIZE_NODIE(UTexture2D)
 VERIFY_CLASS_OFFSET_NODIE(UTextureFlipBook,TextureFlipBook,TimeIntoMovie)
 VERIFY_CLASS_OFFSET_NODIE(UTextureFlipBook,TextureFlipBook,ReleaseResourcesFence)

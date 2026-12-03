@@ -686,13 +686,18 @@ class USystem : public USubsystem
 	INT MaxStaleCacheSize;
 	/** The max size the cache can ever be */
 	INT MaxOverallCacheSize;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Soft limit for package size in MByte. There will be a warning when saving for larger packages. */
 	INT PackageSizeSoftLimit;
+#endif
 
 	FLOAT AsyncIOBandwidthLimit;
 	FString SavePath;
 	FString CachePath;
 	FString CacheExt;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FString ScreenShotPath;
+#endif
 	TArray<FString> Paths;
 	/** Paths if -seekfreeloading is used on PC. */
 	TArray<FString> SeekFreePCPaths;

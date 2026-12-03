@@ -590,6 +590,7 @@ UBOOL UMaterialInterface::GetGroupName(FName ParamaterName,FName& OutDesc)
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** 
  * Returns True if this material has a valid physical material mask setup.
  */
@@ -606,6 +607,7 @@ UBOOL UMaterialInterface::HasValidPhysicalMaterialMask() const
 			GetBlackPhysicalMaterial() != NULL && // Black physical material cannot be null
 			GetWhitePhysicalMaterial() != NULL; // White physical material cannot be null
 }
+#endif
 
 TLinkedList<FMaterialUniformExpressionType*>*& FMaterialUniformExpressionType::GetTypeList()
 {

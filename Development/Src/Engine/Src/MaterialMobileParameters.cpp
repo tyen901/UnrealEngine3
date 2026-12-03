@@ -244,6 +244,7 @@ UBOOL UMaterialInterface::IsValidMobileValueSource (const EMobileValueSource InS
 	return bIsValid;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Determines the texel on the physical material mask that was hit and returns the physical material corresponding to hit texel's color
  * 
@@ -309,6 +310,7 @@ UPhysicalMaterial* UMaterialInterface::DetermineMaskedPhysicalMaterialFromUV( co
 
 	return RetMaterial;
 }
+#endif
 
 /**
  *	Retrieve the list of mobile parameter group names.

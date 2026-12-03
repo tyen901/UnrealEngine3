@@ -3367,41 +3367,9 @@ public:
 		PURE_VIRTUAL(UMaterialInterface::GetTexturesInPropertyChain,return FALSE;);
 
 	/**
-	 * Returns the lookup texture to be used in the physical material mask.  Tries to get the parents lookup texture if not overridden here. 
-	 */
-	virtual UTexture2D* GetPhysicalMaterialMaskTexture() const { return NULL; }
-
-	/**
-	 * Returns the black physical material to be used in the physical material mask.  Tries to get the parents black phys mat if not overridden here. 
-	 */
-	virtual UPhysicalMaterial* GetBlackPhysicalMaterial() const { return NULL; }
-
-	/**
-	 * Returns the white physical material to be used in the physical material mask.  Tries to get the parents white phys mat if not overridden here. 
-	 */
-	virtual UPhysicalMaterial* GetWhitePhysicalMaterial() const { return NULL; }
-
-	/** 
-	 * Returns the UV channel that should be used to look up physical material mask information 
-	 */
-	virtual INT GetPhysMaterialMaskUVChannel() const { return -1; }
-
-	/** 
-	 * Returns True if this material has a valid physical material mask setup.
- 	 */
-	UBOOL HasValidPhysicalMaterialMask() const;
-
-	/**
 	 * Returns True if this material is a valid mobile value source for the specified value source.
 	 */
 	UBOOL IsValidMobileValueSource (const EMobileValueSource InSource) const;
-
-	/**
-	 * Determines the texel on the physical material mask that was hit and returns the physical material corresponding to hit texel's color
-	 * 
-	 * @param HitUV the UV that was hit during collision.
-	 */
-	UPhysicalMaterial* DetermineMaskedPhysicalMaterialFromUV( const FVector2D& HitUV ) const;
 
 	/**
 	 *	Retrieve the list of mobile parameter group names.

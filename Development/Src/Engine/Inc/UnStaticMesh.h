@@ -2436,6 +2436,7 @@ public:
 };
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // Specialized physical material collision check for Static Meshes
 // Calculates the physical material that was hit from the physical material mask on the hit material (if it exists)
 template<typename KDOP_IDX_TYPE> 
@@ -2488,6 +2489,7 @@ struct TkDOPPhysicalMaterialCheck<class FStaticMeshCollisionDataProvider, KDOP_I
 		return ReturnMat;
 	}
 };
+#endif
 
 /**
  * FStaticMeshComponentReattachContext - Destroys StaticMeshComponents using a given StaticMesh and recreates them when destructed.

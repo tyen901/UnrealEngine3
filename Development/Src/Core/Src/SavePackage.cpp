@@ -3215,6 +3215,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 		// send a message that the package was saved
 		GCallbackEvent->Send(CALLBACK_PackageSaved, Filename, InOuter);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// In the Editor, warn about saving large packages.
 		if( GIsEditor && !GIsUCC && PackageSize > (GSys->PackageSizeSoftLimit * 1024 * 1024) )
 		{
@@ -3223,6 +3224,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 				PackageSize / 1024 / 1024, 
 				GSys->PackageSizeSoftLimit ) );
 		}
+#endif
 	}
 
 	// We're done!
