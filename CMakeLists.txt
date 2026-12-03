@@ -389,6 +389,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/MaterialShared.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
+        "${stock_ue3}/Engine/Src/UIStyle.cpp"
         "${stock_ue3}/Engine/Src/UIStyleData.cpp"
         "${stock_ue3}/Engine/Src/TextureCube.cpp"
         "${stock_ue3}/Engine/Src/UnTexCompress.cpp"
