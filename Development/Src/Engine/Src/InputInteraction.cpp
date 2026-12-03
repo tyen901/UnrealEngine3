@@ -4,6 +4,9 @@
 #include "UIInputConfiguration.h"
 #include "UIScreenObject.h"
 #include "UIState.h"
+#if UE3_RETAIL_TD
+#include "UISkin.h"
+#endif
 
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
@@ -111,6 +114,41 @@ UUIInputConfiguration* UUIInteraction::GetInputConfiguration()
 		UIInputConfig->LoadInputAliasClasses();
 	}
 	return UIInputConfig;
+}
+
+UBOOL UUIInteraction::PlayUISound(FName SoundCueName, INT PlayerIndex)
+{
+	if (!SceneClient || !SceneClient->ActiveSkin)
+	{
+		return FALSE;
+	}
+
+	USoundCue* SoundCue = NULL;
+	if (!SceneClient->ActiveSkin->GetUISoundCue(SoundCueName, SoundCue))
+	{
+		return FALSE;
+	}
+	if (SoundCue)
+	{
+		const INT ListenerIndex = GEngine->GamePlayers.IsValidIndex(PlayerIndex) ? PlayerIndex : 0;
+		if (GEngine->GamePlayers.IsValidIndex(ListenerIndex))
+		{
+			APlayerController* Listener = GEngine->GamePlayers(ListenerIndex)->Actor;
+			if (Listener)
+			{
+				Listener->PlaySound(SoundCue, TRUE, TRUE, TRUE, NULL, FALSE, TRUE);
+			}
+		}
+	}
+	return TRUE;
+}
+
+void UUIInteraction::execPlayUISound(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(SoundCueName);
+	P_GET_INT_OPTX(PlayerIndex, 0);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = PlayUISound(SoundCueName, PlayerIndex);
 }
 
 void UUIInteraction::InitializeUIInputAliasNames()
