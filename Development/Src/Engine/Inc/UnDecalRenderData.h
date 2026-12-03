@@ -78,6 +78,9 @@ public:
 	INT HitLevelIndex;
 	/** Used to pass information of which BSP nodes where hit */
 	TArray<INT> HitNodeIndices;
+#if UE3_RETAIL_TD
+	TArray<INT> SampleRemapping;
+#endif
 	/** 
 	* If not -1, specifies the fracture static mesh fragment type allowed for projection.
 	* If the index is the core fragment then the decal will only project on core triangles.
@@ -454,8 +457,10 @@ public:
 	/** dot product range for blending decal. Used by the decal vertex factory */
 	FVector2D						DecalBlendRange;
 
+#if !UE3_RETAIL_TD
 	/** Used to remap indices for vertex lighting. */
 	TArray<INT>						SampleRemapping;
+#endif
 
 	/** Instance index, optionally used for components that support mesh instancing */
 	INT								InstanceIndex;

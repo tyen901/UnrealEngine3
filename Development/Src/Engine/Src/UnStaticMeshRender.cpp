@@ -86,8 +86,85 @@ FLightInteraction FStaticMeshSceneProxy::FLODInfo::GetInteraction(const FLightSc
 	return FLightInteraction::Uncached();
 }
 
+FStaticMeshSceneProxy::FDecalLightCache::FDecalLightCache(const FDecalInteraction& Interaction, const UStaticMeshComponent& Component)
+	: DecalComponent(Interaction.Decal)
+	, LightMap(NULL)
+{
+	for (INT Index = 0; Index < Component.IrrelevantLights.Num(); ++Index)
+	{
+		LightInteractions.Set(Component.IrrelevantLights(Index), FLightInteraction::Irrelevant());
+	}
+
+	FDecalRenderData& Data = *Interaction.RenderData;
+	FLightMap* ReceiverLightMap = Component.LODData.Num() ? Component.LODData(0).LightMap.GetReference() : NULL;
+	if (!Data.LightMap1D && Interaction.DecalState.SampleRemapping.Num() && ReceiverLightMap)
+	{
+		if (FLightMap1D* VertexLightMap = ReceiverLightMap->GetLightMap1D())
+		{
+			Data.LightMap1D = VertexLightMap->DuplicateWithRemappedVerts(Interaction.DecalState.SampleRemapping);
+		}
+	}
+	LightMap = Data.LightMap1D ? Data.LightMap1D.GetReference() : ReceiverLightMap;
+	if (LightMap)
+	{
+		for (INT Index = 0; Index < LightMap->LightGuids.Num(); ++Index)
+		{
+			LightInteractions.Set(LightMap->LightGuids(Index), FLightInteraction::LightMap());
+		}
+	}
+}
+
+FLightInteraction FStaticMeshSceneProxy::FDecalLightCache::GetInteraction(const FLightSceneInfo* Light) const
+{
+	if (Light->bStaticLighting)
+	{
+		return FLightInteraction::LightMap();
+	}
+	const FLightInteraction* Interaction = LightInteractions.Find(Light->LightmapGuid);
+	if (!Interaction)
+	{
+		Interaction = LightInteractions.Find(Light->LightGuid);
+	}
+	return Interaction ? *Interaction : FLightInteraction::Uncached();
+}
+
+FLightMapInteraction FStaticMeshSceneProxy::FDecalLightCache::GetLightMapInteraction() const
+{
+	return LightMap ? LightMap->GetInteraction() : FLightMapInteraction();
+}
+
+void FStaticMeshSceneProxy::CreateDecalLightCache(const FDecalInteraction& Interaction)
+{
+	if (Interaction.DecalState.MaterialViewRelevance.bLit)
+	{
+		new(DecalLightCaches) FDecalLightCache(Interaction, *StaticMeshComponent);
+	}
+}
+
+void FStaticMeshSceneProxy::AddDecalInteraction_RenderingThread(const FDecalInteraction& Interaction)
+{
+	FPrimitiveSceneProxy::AddDecalInteraction_RenderingThread(Interaction);
+	FDecalInteraction& AttachedDecal = *Decals.Last();
+	AttachedDecal.DecalState.TransformFrustumVerts(LocalToWorld.Inverse());
+	CreateDecalLightCache(AttachedDecal);
+}
+
+void FStaticMeshSceneProxy::RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent)
+{
+	FPrimitiveSceneProxy::RemoveDecalInteraction_RenderingThread(DecalComponent);
+	for (INT Index = 0; Index < DecalLightCaches.Num(); ++Index)
+	{
+		if (DecalLightCaches(Index).DecalComponent == DecalComponent)
+		{
+			DecalLightCaches.Remove(Index);
+			break;
+		}
+	}
+}
+
 FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Component)
 	: FPrimitiveSceneProxy(Component)
+	, StaticMeshComponent(Component)
 	, StaticMesh(Component->StaticMesh)
 	, ForcedLodModel(Component->ForcedLodModel)
 	, LevelColor(255, 255, 255)

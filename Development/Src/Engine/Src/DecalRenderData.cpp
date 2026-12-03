@@ -410,7 +410,9 @@ INT FDecalRenderData::GetMemoryUsage()
 	ArCountMem << ShadowMap1D;
 	ArCountMem << RigidVertices;
 	ArCountMem << SoftVertices;
+#if !UE3_RETAIL_TD
 	ArCountMem << SampleRemapping;
+#endif
 	MemoryCount += ArCountMem.GetMax();
 
 	// Account for memory that's actually in RHI buffers
@@ -669,6 +671,9 @@ DWORD FDecalState::GetMemoryFootprint()
  	FArchiveCountMem ArCountMem(NULL);
  	ArCountMem << Planes;
  	ArCountMem << HitNodeIndices;
+#if UE3_RETAIL_TD
+	ArCountMem << SampleRemapping;
+#endif
  	return ArCountMem.GetMax() + sizeof(*this);
 }
 

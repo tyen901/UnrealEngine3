@@ -2554,8 +2554,10 @@ FLightMap1D* FLightMap1D::DuplicateWithRemappedVerts(const TArray<INT>& SampleRe
 	// Create a new light map.
 	FLightMap1D* NewLightMap = NULL;
 
-	// Lightmap source samples are only available while in editor
+#if !UE3_RETAIL_TD
+	// Lightmap source samples are only available while in editor.
 	if (GIsEditor)
+#endif
 	{
 		NewLightMap = new FLightMap1D;
 
@@ -2568,7 +2570,36 @@ FLightMap1D* FLightMap1D::DuplicateWithRemappedVerts(const TArray<INT>& SampleRe
 		{
 			NewLightMap->ScaleVectors[ElementIndex] = ScaleVectors[ElementIndex];
 		}
-		
+
+#if UE3_RETAIL_TD
+		if (GIsRHIInitialized)
+		{
+			FUntypedBulkData* Samples;
+			if (NewLightMap->bAllowDirectionalLightMaps)
+			{
+				CopyBulkSamples(DirectionalSamples, NewLightMap->DirectionalSamples, SampleRemapping, NUM_DIRECTIONAL_LIGHTMAP_COEF);
+				Samples = &NewLightMap->DirectionalSamples;
+			}
+			else
+			{
+				CopyBulkSamples(SimpleSamples, NewLightMap->SimpleSamples, SampleRemapping, NUM_SIMPLE_LIGHTMAP_COEF);
+				Samples = &NewLightMap->SimpleSamples;
+			}
+			NewLightMap->CachedSampleDataSize = Samples->GetBulkDataSize();
+			Samples->GetCopy(&NewLightMap->CachedSampleData, TRUE);
+			INC_DWORD_STAT_BY(STAT_VertexLightingAndShadowingMemory, NewLightMap->CachedSampleDataSize);
+			if (IsInRenderingThread())
+			{
+				NewLightMap->InitResource();
+			}
+			else
+			{
+				BeginInitResource(NewLightMap);
+			}
+			return NewLightMap;
+		}
+#endif
+
 		// Access the raw sample data.
 		FQuantizedSimpleLightSample* SourceSimpleSampleData = NULL;
 		FQuantizedDirectionalLightSample* SourceDirectionalSampleData = NULL;
@@ -2699,7 +2730,9 @@ void FLightMap1D::CopyBulkSamples(
 	const TArray<INT>& SampleRemapping,
 	UINT NumCoefficients)
 {
+#if !UE3_RETAIL_TD
 	check(IsInRenderingThread());
+#endif
 
 	// Copy over samples given the index remapping.
 	typename BulkDataType::SampleType* SrcSimpleSampleData = 
@@ -2721,7 +2754,6 @@ void FLightMap1D::CopyBulkSamples(
 	}
 	DestBulkData.Unlock();
 
-	////// restore me
 	RHIUnlockVertexBuffer(VertexBufferRHI);
 }
 

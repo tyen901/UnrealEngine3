@@ -108,6 +108,7 @@ void UDecalComponent::CaptureDecalState(FDecalState* State) const
 	{
 		State->HitNodeIndices = HitNodeIndices;
 	}
+	State->SampleRemapping.Empty();
 	State->DepthPriorityGroup = DepthPriorityGroup;
 	State->bNoClip = bNoClip;
 	State->bProjectOnBackfaces = bProjectOnBackfaces;
