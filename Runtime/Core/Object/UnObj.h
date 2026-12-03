@@ -34,7 +34,7 @@ private:
 
     UObject* HashNext = nullptr;
     UObject* HashOuterNext = nullptr;
-    FName Name;
+    FName Name{};
     UObject* Outer;
     const UClass* Class;
     std::uint64_t Flags;

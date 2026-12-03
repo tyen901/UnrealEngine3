@@ -30,7 +30,7 @@ struct ScriptCallable
 
 struct ScriptFunctionSlot
 {
-    FName Name;
+    FName Name{};
     const ScriptCallable* Body;
     bool DeclaredOnly = false;
 };

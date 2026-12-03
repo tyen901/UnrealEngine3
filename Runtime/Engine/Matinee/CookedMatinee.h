@@ -21,7 +21,7 @@ struct CookedInterpTrack
 struct CookedInterpGroup
 {
     Core::PackageCatalogExport Object;
-    Core::FName GroupName;
+    Core::FName GroupName{};
     bool IsFolder;
     bool IsParented;
     std::vector<std::optional<Core::PackageCatalogExport>> AnimSets;

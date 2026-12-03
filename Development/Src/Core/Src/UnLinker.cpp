@@ -1581,7 +1581,7 @@ UBOOL ULinkerLoad::SerializeNameMap()
 #else
 		const UBOOL bLoadName = TRUE;
 #endif
-		FName Name;
+		FName Name = NAME_None;
 		if (bLoadName)
 		{
 			const std::u16string Bare(*Spelling, *Spelling + Spelling.Len());

@@ -24,7 +24,7 @@ public:
         PlayerOnly = false;
     }
 
-    Core::FName EventName;
+    Core::FName EventName{};
 };
 
 class SeqActActivateRemoteEvent : public SequenceOp
@@ -41,7 +41,7 @@ public:
     void Activated(SequenceContext& Context) override;
 
     Core::UObject* Instigator = nullptr;
-    Core::FName EventName;
+    Core::FName EventName{};
 
 private:
     RemoteEventWorld& World;

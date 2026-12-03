@@ -54,7 +54,7 @@ struct CookedRemoteSequenceOp
     Core::PackageCatalogExport Object;
     std::optional<Core::PackageCatalogExport> Parent;
     CookedSequenceLinks Links;
-    Core::FName EventName;
+    Core::FName EventName{};
 };
 
 struct CookedRemoteSequenceEvent

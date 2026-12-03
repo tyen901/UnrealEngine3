@@ -92,16 +92,9 @@ DECLARE_CYCLE_STAT(TEXT("~UObject"),STAT_DestroyObject,STATGROUP_Object);
 /*-----------------------------------------------------------------------------
 	UObject constructors.
 -----------------------------------------------------------------------------*/
-// StaticAllocateObject assigns Name before placement construction.
 UObject::UObject()
-#ifdef _WIN32
-	: Name(FName::NoInit{})
-#endif
 {}
 UObject::UObject( const UObject& Src )
-#ifdef _WIN32
-	: Name(FName::NoInit{})
-#endif
 {
 	check(&Src);
 	if( Src.GetClass()!=GetClass() )

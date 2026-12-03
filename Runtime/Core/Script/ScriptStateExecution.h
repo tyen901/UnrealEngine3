@@ -75,7 +75,7 @@ private:
     }
 
     const ScriptReceiver& Receiver;
-    FName CurrentState;
+    FName CurrentState{};
 };
 
 inline ScriptGotoStateResult ScriptGotoState(const ScriptReceiver& Receiver, std::optional<FName> Request = std::nullopt,

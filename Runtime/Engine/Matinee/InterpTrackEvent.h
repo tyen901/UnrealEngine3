@@ -10,7 +10,7 @@ class SeqActInterp;
 struct InterpEventKey
 {
     float Time;
-    Core::FName EventName;
+    Core::FName EventName{};
 };
 
 struct InterpTrackInstEvent : InterpTrackInst

@@ -17,13 +17,13 @@ constexpr std::uint32_t ScriptAutoStateFlag = 0x02;
 
 struct ScriptStateLabel
 {
-    FName Name;
+    FName Name{};
     std::uint32_t Offset;
 };
 
 struct ScriptStateNode
 {
-    FName Name;
+    FName Name{};
     ScriptFunctionScope Functions;
     std::uint64_t ProbeMask;
     std::uint64_t IgnoreMask;

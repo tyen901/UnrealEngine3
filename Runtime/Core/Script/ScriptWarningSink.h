@@ -13,8 +13,8 @@ enum class ScriptStateWarningKind { StateNotFound, LabelNotFound };
 struct ScriptStateWarning
 {
     ScriptStateWarningKind Kind;
-    FName State;
-    FName Label;
+    FName State{};
+    FName Label{};
 };
 
 class ScriptStateWarningSink

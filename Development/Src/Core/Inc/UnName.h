@@ -46,14 +46,16 @@ inline constexpr auto FNAME_Replace = FindName::Replace;
 
 struct FName
 {
+#ifdef _WIN32
+	// Native UObject construction initializes reflected properties before placement construction.
+	constexpr FName() noexcept = default;
+#else
 	constexpr FName() noexcept : Index(NAME_None), Number(NAME_NO_NUMBER_INTERNAL) {}
+#endif
 	constexpr FName(EName Name) noexcept : Index(static_cast<NAME_INDEX>(Name)), Number(NAME_NO_NUMBER_INTERNAL) {}
 	constexpr FName(NAME_INDEX InIndex, std::int32_t InNumber) noexcept : Index(InIndex), Number(InNumber) {}
 
 #ifdef _WIN32
-	struct NoInit {};
-	explicit FName(NoInit) noexcept {}
-
 	FName(const char* Name, EFindName FindType = FNAME_Add);
 	FName(const wchar_t* Name, EFindName FindType = FNAME_Add, bool = true);
 	FName(const wchar_t* Name, std::int32_t InNumber, EFindName FindType = FNAME_Add);

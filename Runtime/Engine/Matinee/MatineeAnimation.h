@@ -7,7 +7,7 @@ namespace UE3::Engine
 {
 struct MatineeAnimSequence
 {
-    Core::FName Name;
+    Core::FName Name{};
     float Length;
     std::int32_t NumFrames;
     bool HasNotifies;
@@ -35,7 +35,7 @@ public:
     void SetAnim(Core::FName Name, const MatineeAnimSets& Sets);
     void SetPosition(float Position, bool FireNotifies);
 
-    Core::FName AnimSeqName;
+    Core::FName AnimSeqName{};
     const MatineeAnimSequence* AnimSeq = nullptr;
     MatineeAnimNotifyDispatch* NotifyDispatch = nullptr;
     float CurrentTime = 0.0f;
@@ -66,7 +66,7 @@ private:
 struct AnimControlTrackKey
 {
     float StartTime = 0.0f;
-    Core::FName AnimSeqName;
+    Core::FName AnimSeqName{};
     float AnimStartOffset = 0.0f;
     float AnimEndOffset = 0.0f;
     float AnimPlayRate = 0.0f;
@@ -92,7 +92,7 @@ public:
     void UpdateTrack(float Position, InterpTrackInst& Instance, SeqActInterp& Action, bool Jump) const override;
     void PreviewUpdateTrack(float, InterpTrackInst&, SeqActInterp&) const override;
 
-    Core::FName SlotName;
+    Core::FName SlotName{};
     std::vector<AnimControlTrackKey> AnimSeqs;
 };
 }

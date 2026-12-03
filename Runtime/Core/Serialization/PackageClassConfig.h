@@ -13,7 +13,7 @@ class FConfigFile;
 
 struct PackageClassConfigSource
 {
-    FName Family;
+    FName Family{};
     const FConfigFile& File;
 };
 

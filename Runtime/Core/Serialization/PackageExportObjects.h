@@ -11,7 +11,7 @@ struct PackageNetInfo
 {
     std::array<std::uint32_t, 4> Guid{};
     std::uint32_t Flags = 0;
-    FName ForcedBasePackage;
+    FName ForcedBasePackage{};
     std::vector<std::int32_t> GenerationCounts;
     std::vector<UObject*> NetObjects;
 };
