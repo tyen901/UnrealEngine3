@@ -125,7 +125,8 @@ enum EUIDataProviderFieldType
 	DATATYPE_Provider,
 	DATATYPE_RangeProperty,
 	DATATYPE_Collection,
-	DATATYPE_ProviderCollection
+	DATATYPE_ProviderCollection,
+	DATATYPE_MAX
 };
 
 struct FUIDataProviderField
@@ -763,7 +764,9 @@ struct FGameResourceDataProvider
 {
     FName ProviderTag;
     FStringNoInit ProviderClassName;
+#if !UE3_RETAIL_TD
     BITFIELD bExpandProviders:1;
+#endif
     class UClass* ProviderClass;
 
     /** Constructors */
@@ -788,6 +791,7 @@ public:
 #if UE3_RETAIL_TD
     UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
     void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName) override;
     TArray<FName> GetElementProviderTags() override;
     INT GetElementCount(FName FieldName) override;
     UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
@@ -1734,9 +1738,16 @@ class UUIPropertyDataProvider : public UUIDataProvider
 public:
     //## BEGIN PROPS UIPropertyDataProvider
     TArrayNoInit<class UClass*> ComplexPropertyTypes;
+#if !UE3_RETAIL_TD
     FScriptDelegate __CanSupportComplexPropertyType__Delegate;
+#endif
     //## END PROPS UIPropertyDataProvider
 
+#if UE3_RETAIL_TD
+    virtual UBOOL CanSupportProperty(const UProperty* Property) const;
+    UBOOL eventGetCustomPropertyValue(FUIProviderScriptFieldValue& PropertyValue, INT ArrayIndex);
+    DECLARE_ABSTRACT_CLASS(UUIPropertyDataProvider,UUIDataProvider,CLASS_Transient,Engine)
+#else
     UBOOL delegateCanSupportComplexPropertyType(class UProperty* UnsupportedProperty)
     {
         UIPropertyDataProvider_eventCanSupportComplexPropertyType_Parms Parms(EC_EventParm);
@@ -1746,6 +1757,7 @@ public:
         return Parms.ReturnValue;
     }
     DECLARE_ABSTRACT_CLASS(UUIPropertyDataProvider,UUIDataProvider,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIPropertyDataProvider)
 };
 
@@ -1770,8 +1782,21 @@ struct UIResourceDataProvider_eventInitializeProvider_Parms
     }
 };
 class UUIResourceDataProvider : public UUIPropertyDataProvider
+#if UE3_RETAIL_TD
+    , public IUIListElementCellProvider
+#endif
 {
 public:
+#if UE3_RETAIL_TD
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex = INDEX_NONE) override;
+    DECLARE_ABSTRACT_CLASS(UUIResourceDataProvider,UUIPropertyDataProvider,CLASS_Transient,Engine)
+#else
     //## BEGIN PROPS UIResourceDataProvider
     BITFIELD bSkipDuringEnumeration:1;
     SCRIPT_ALIGN;
@@ -1785,6 +1810,8 @@ public:
     }
     DECLARE_ABSTRACT_CLASS(UUIResourceDataProvider,UUIPropertyDataProvider,0|CLASS_Transient|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
+
+#endif
 
     NO_DEFAULT_CONSTRUCTOR(UUIResourceDataProvider)
 };
@@ -2313,7 +2340,9 @@ VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_StringAliasMap,UIDataStore_StringAliasMap
 VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_StringAliasMap,UIDataStore_StringAliasMap,PlayerIndex)
 VERIFY_CLASS_SIZE_NODIE(UUIDataStore_StringAliasMap)
 VERIFY_CLASS_OFFSET_NODIE(UUIPropertyDataProvider,UIPropertyDataProvider,ComplexPropertyTypes)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UUIPropertyDataProvider,UIPropertyDataProvider,__CanSupportComplexPropertyType__Delegate)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UUIPropertyDataProvider)
 VERIFY_CLASS_OFFSET_NODIE(UUIDataProvider_Settings,UIDataProvider_Settings,Settings)
 VERIFY_CLASS_SIZE_NODIE(UUIDataProvider_Settings)

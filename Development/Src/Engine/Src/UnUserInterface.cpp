@@ -510,14 +510,6 @@ UBOOL FUIRangeData::operator!=( const FUIRangeData& Other ) const
 }
 
 /**
- * Returns true if any values in this struct are non-zero.
- */
-UBOOL FUIRangeData::HasValue() const
-{
-	return CurrentValue != 0 || MinValue != 0 || MaxValue != 0 || NudgeValue != 0 || bIntRange == TRUE;
-}
-
-/**
  * Returns the amount that this range should be incremented/decremented when nudging.
  */
 FLOAT FUIRangeData::GetNudgeValue() const

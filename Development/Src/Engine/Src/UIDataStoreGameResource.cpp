@@ -9,7 +9,44 @@
 
 #if UE3_RETAIL_TD
 
+static_assert(sizeof(FGameResourceDataProvider) == 0x18);
+static_assert(offsetof(FGameResourceDataProvider, ProviderClass) == 0x14);
+static_assert(sizeof(UUIDataStore_GameResource) == 0xc4);
+static_assert(offsetof(UUIDataStore_GameResource, ElementProviderTypes) == 0x7c);
+static_assert(offsetof(UUIDataStore_GameResource, ListElementProviders) == 0x88);
+
+IMPLEMENT_CLASS(UUIDataStore_GameResource)
+
 #include "UIDataStoreGameResource.inl"
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIDataStore_GameResource()
+{
+	return UUIDataStore_GameResource::StaticClass();
+}
+}
+
+TScriptInterface<IUIListElementProvider> UUIDataStore_GameResource::ResolveListElementProvider(const FString& PropertyName)
+{
+	const INT IndexSeparator = PropertyName.InStr(TEXT(";"));
+	const FName FieldTag(*(IndexSeparator == INDEX_NONE ? PropertyName : PropertyName.Left(IndexSeparator)));
+	TArray<FUIDataProviderField> Fields;
+	GetSupportedDataFields(Fields);
+	for (INT Index = 0; Index < Fields.Num(); ++Index)
+	{
+		if (Fields(Index).FieldTag == FieldTag)
+			return TScriptInterface<IUIListElementProvider>(this);
+	}
+	if (IUIListElementCellProvider* Cells = InterfaceCast<IUIListElementCellProvider>(this))
+	{
+		TMap<FName, FString> Tags;
+		Cells->GetElementCellTags(NAME_None, Tags);
+		if (Tags.Find(FieldTag))
+			return TScriptInterface<IUIListElementProvider>(this);
+	}
+	return TScriptInterface<IUIListElementProvider>();
+}
 
 void UUIDataStore_GameResource::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
 {

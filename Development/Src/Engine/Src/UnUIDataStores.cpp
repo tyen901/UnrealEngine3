@@ -11,7 +11,9 @@
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 
+#if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_GameResource);
+#endif
 		IMPLEMENT_CLASS(UUIDataStore_DynamicResource);
 		IMPLEMENT_CLASS(UUIDataStore_Settings);
 		IMPLEMENT_CLASS(UUIDataStore_GameState);
@@ -20,8 +22,10 @@
 		IMPLEMENT_CLASS(UUIDataStore_StringAliasMap);
 		IMPLEMENT_CLASS(UUIDataStore_StringBase);
 		IMPLEMENT_CLASS(UUIDataStore_InputAlias);
+#if !UE3_RETAIL_TD
 	IMPLEMENT_CLASS(UUIPropertyDataProvider);
 		IMPLEMENT_CLASS(UUIResourceDataProvider);
+#endif
 	IMPLEMENT_CLASS(UUIResourceCombinationProvider);
 
 IMPLEMENT_CLASS(UUIDataStore_Registry);

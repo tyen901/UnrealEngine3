@@ -101,7 +101,10 @@ public:
 	/**
 	 * Returns true if any values in this struct are non-zero.
 	 */
-	UBOOL HasValue() const;
+	UBOOL HasValue() const
+	{
+		return CurrentValue != 0.f || MinValue != 0.f || MaxValue != 0.f || NudgeValue != 0.f || bIntRange == TRUE;
+	}
 
 	/**
 	 * Returns the amount that this range should be incremented/decremented when nudging.
