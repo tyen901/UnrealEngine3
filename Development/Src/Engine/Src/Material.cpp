@@ -745,6 +745,12 @@ void UMaterial::GetAllTerrainLayerWeightParameterNames(TArray<FName> &OutParamet
  */
 UMaterial* UMaterial::GetMaterial()
 {
+#if UE3_RETAIL_TD
+	if (GetQualityLevel() == MSQ_LOW && FallbackMaterial)
+	{
+		return FallbackMaterial->GetMaterial();
+	}
+#endif
 	const FMaterialResource* MaterialResource = GetMaterialResource();
 
 	if(MaterialResource)

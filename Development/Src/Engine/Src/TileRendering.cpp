@@ -145,6 +145,14 @@ void FTileRenderer::PrepareShaders(const class FViewInfo& View, const FMaterialR
 	//get the blend mode of the material
 	const EBlendMode MaterialBlendMode = Material->GetBlendMode();
 
+#if UE3_RETAIL_TD
+	FMatrix SavedViewProjection;
+	if (bUseIdentityViewProjection)
+	{
+		SavedViewProjection = View.ViewProjectionMatrix;
+		const_cast<FViewInfo&>(View).ViewProjectionMatrix = FMatrix::Identity;
+	}
+#else
 	static FMatrix SaveViewProjectionMatrix = FMatrix::Identity;
 	static FVector4 SaveViewOrigin(0,0,0,0);
 	static FVector SavePreViewTranslation(0,0,0);
@@ -158,9 +166,11 @@ void FTileRenderer::PrepareShaders(const class FViewInfo& View, const FMaterialR
 		const_cast<FViewInfo&>(View).PreViewTranslation.Set( 0, 0, 0 );
 	}
 
-	// set view shader constants
+#endif
 	RHISetViewParameters(View);
+#if !UE3_RETAIL_TD
 	RHISetMobileHeightFogParams(View.HeightFogParams);
+#endif
 
 	FMeshBatchElement& BatchElement = Mesh.Elements(0);
 	// set the LocalToWorld matrix
@@ -169,11 +179,16 @@ void FTileRenderer::PrepareShaders(const class FViewInfo& View, const FMaterialR
 	// handle translucent material blend modes
 	if (IsTranslucentBlendMode(MaterialBlendMode))
 	{
+#if UE3_RETAIL_TD
+		FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(View,
+			FTranslucencyDrawingPolicyFactory::ContextType(), Mesh, FALSE, FALSE, NULL, HitProxyId);
+#else
 		UBOOL bRenderingToLowResTranslucencyBuffer = FALSE;
 		UBOOL bAllowDownsampling = FALSE;
 		UBOOL bRenderingToDoFBlurBuffer = FALSE;
 		const FProjectedShadowInfo* TranslucentPreShadowInfo = NULL;
 		FTranslucencyDrawingPolicyFactory::DrawDynamicMesh( View, FTranslucencyDrawingPolicyFactory::ContextType(bRenderingToLowResTranslucencyBuffer,bAllowDownsampling,bRenderingToDoFBlurBuffer,TranslucentPreShadowInfo), Mesh, FALSE, FALSE, NULL, HitProxyId);
+#endif
 	}
 	// handle opaque material
 	else
@@ -195,8 +210,12 @@ void FTileRenderer::PrepareShaders(const class FViewInfo& View, const FMaterialR
 
 	if (bUseIdentityViewProjection)
 	{
+#if UE3_RETAIL_TD
+		const_cast<FViewInfo&>(View).ViewProjectionMatrix = SavedViewProjection;
+#else
 		const_cast<FViewInfo&>(View).TranslatedViewProjectionMatrix = SaveViewProjectionMatrix;
 		const_cast<FViewInfo&>(View).ViewOrigin = SaveViewOrigin;
 		const_cast<FViewInfo&>(View).PreViewTranslation = SavePreViewTranslation;
+#endif
 	}
 }

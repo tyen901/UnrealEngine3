@@ -10,6 +10,123 @@
 
 IMPLEMENT_CLASS(UMaterialEffect);
 
+#if UE3_RETAIL_TD
+
+static_assert(sizeof(UMaterialEffect) == 0x68);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UMaterialEffect, Material) == 0x64);
+static_assert(offsetof(UEngine, EmissiveTexturedMaterial) == 0x108);
+static_assert(offsetof(FPostProcessSettings, Scene_Desaturation) == 0x60);
+static_assert(offsetof(FPostProcessSettings, Scene_HighLights) == 0x64);
+static_assert(offsetof(FPostProcessSettings, Scene_MidTones) == 0x70);
+static_assert(offsetof(FPostProcessSettings, Scene_Shadows) == 0x7c);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
+namespace
+{
+class FMaterialPostProcessSceneProxy : public FPostProcessSceneProxy
+{
+public:
+	FMaterialPostProcessSceneProxy(const UMaterialEffect* Effect, const FPostProcessSettings* WorldSettings)
+		: FPostProcessSceneProxy(Effect)
+	{
+		UMaterialInterface* Interface = Effect->Material;
+		UMaterial* BaseMaterial = Interface->GetMaterial();
+		if (BaseMaterial && BaseMaterial->LightingModel != MLM_Unlit)
+		{
+			if (GIsEditor && appMsgf(AMT_YesNo,
+				TEXT("%s assigned to %s via %s uses lighting mode other than MLM_Unlit. Do you want this changed?"),
+				*BaseMaterial->GetFullName(), *Effect->GetFullName(), *Interface->GetFullName()))
+			{
+				BaseMaterial->LightingModel = MLM_Unlit;
+				BaseMaterial->PostEditChange();
+				BaseMaterial->MarkPackageDirty();
+			}
+			else
+			{
+				Interface = GEngine->EmissiveTexturedMaterial;
+			}
+		}
+		MaterialRenderProxy = Interface->GetRenderProxy(FALSE);
+
+		if (WorldSettings)
+		{
+			if (UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(Effect->Material))
+			{
+				Instance->SetScalarParameterValue(NAME_Desaturation, WorldSettings->Scene_Desaturation);
+				Instance->SetVectorParameterValue(NAME_HighLights, FLinearColor(WorldSettings->Scene_HighLights.X,
+					WorldSettings->Scene_HighLights.Y, WorldSettings->Scene_HighLights.Z, 0.f));
+				Instance->SetVectorParameterValue(NAME_MidTones, FLinearColor(WorldSettings->Scene_MidTones.X,
+					WorldSettings->Scene_MidTones.Y, WorldSettings->Scene_MidTones.Z, 0.f));
+				Instance->SetVectorParameterValue(NAME_Shadows, FLinearColor(WorldSettings->Scene_Shadows.X,
+					WorldSettings->Scene_Shadows.Y, WorldSettings->Scene_Shadows.Z, 0.f));
+			}
+		}
+	}
+
+	UBOOL Render(const FScene*, UINT, FViewInfo& View, const FMatrix&, FSceneColorLDRInfo&) override
+	{
+		if (MaterialRenderProxy->GetMaterial()->IsDistorted())
+			return FALSE;
+
+		const UBOOL bLDR = View.bUseLDRSceneColor;
+		const UBOOL bDrawToView = bLDR && FinalEffectInGroup && !GSystemSettings.NeedsUpscale();
+		if (bDrawToView)
+		{
+			RHISetRenderTarget(View.Family->RenderTarget->GetRenderTargetSurface(), FSurfaceRHIRef());
+			RHISetViewport(appTrunc(View.X), appTrunc(View.Y), 0.f,
+				appTrunc(View.X + View.SizeX), appTrunc(View.Y + View.SizeY), 1.f);
+		}
+		else
+		{
+			if (bLDR)
+				GSceneRenderTargets.BeginRenderingSceneColorLDR();
+			else
+				GSceneRenderTargets.BeginRenderingSceneColor();
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
+		}
+
+		RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+		RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+		RHISetColorWriteMask(CW_RGB);
+		FTileRenderer().DrawTile(View, MaterialRenderProxy);
+		RHISetColorWriteMask(CW_RGBA);
+
+		if (!bLDR)
+			GSceneRenderTargets.FinishRenderingSceneColor();
+		else if (!bDrawToView)
+			GSceneRenderTargets.FinishRenderingSceneColorLDR();
+		return TRUE;
+	}
+
+private:
+	const FMaterialRenderProxy* MaterialRenderProxy;
+};
+}
+
+FPostProcessSceneProxy* UMaterialEffect::CreateSceneProxy(const FPostProcessSettings* WorldSettings)
+{
+	if (!Material || (WorldSettings && !WorldSettings->bEnableSceneEffect))
+		return NULL;
+	return new FMaterialPostProcessSceneProxy(this, WorldSettings);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassMaterialEffect()
+{
+	return UMaterialEffect::StaticClass();
+}
+}
+
+#else
+
 /*-----------------------------------------------------------------------------
 FMaterialPostProcessSceneProxy
 -----------------------------------------------------------------------------*/
@@ -203,3 +320,5 @@ FPostProcessSceneProxy* UMaterialEffect::CreateSceneProxy(const FPostProcessSett
 		return NULL;
 	}
 }
+
+#endif // UE3_RETAIL_TD
