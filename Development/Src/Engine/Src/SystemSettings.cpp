@@ -36,12 +36,81 @@ FVSSGenericFloat VSSMaxDrawDistanceScale( 0.5f, 1.5f );
 FVSSGenericFloat VSSScreenPercentage( 0.6f, 1.0f );
 FVSSGenericFloat VSSShadowTexels( 0.5f, 2.5f );
 
+#if UE3_RETAIL_TD
+#define RETAIL_SETTING(Type, Get, Intent, Name, Field, Default, Update, Help) \
+	{ SST_##Type, SSI_##Intent, TEXT(#Name), &GSystemSettings.Field, Update, TEXT(Help), FALSE, \
+		[](FSystemSettings& Settings, const TCHAR* Section, const TCHAR* Key, const TCHAR* Ini) \
+		{ GConfig->Get(Section, Key, Settings.Field, Ini); }, \
+		[](FSystemSettings& Settings) { Settings.Field = Default; } }
+
 FSystemSetting FSystemSettings::SystemSettings[] =
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
-	{ SST_BOOL, SSI_PREFERENCE, TEXT("PhysXEnhanced"), &GSystemSettings.bPhysXEnhanced, &SimpleBool, TEXT("Use enhanced PhysX effects.") },
-	{ SST_BOOL, SSI_PREFERENCE, TEXT("TdBicubicFiltering"), &GSystemSettings.bTdBicubicFiltering, &SimpleBool, TEXT("Use bicubic filtering for static mesh lightmaps.") },
-#endif
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, StaticDecals, bAllowStaticDecals, TRUE, &SimpleBool, "Whether to allow static decals."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicDecals, bAllowDynamicDecals, TRUE, &SimpleBool, "Whether to allow dynamic decals."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, DynamicLights, bAllowDynamicLights, TRUE, &SimpleBool, "Whether to allow dynamic lights."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicShadows, bAllowDynamicShadows, TRUE, &SimpleBool, "Whether to allow dynamic shadows."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LightEnvironmentShadows, bAllowLightEnvironmentShadows, TRUE, &SimpleBool, "Whether to allow dynamic light environments to cast shadows."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, CompositeDynamicLights, bUseCompositeDynamicLights, FALSE, &SimpleBool, "Whether to composte dynamic lights into light environments."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, DirectionalLightmaps, bAllowDirectionalLightMaps, TRUE, &SimpleBool, "Whether to allow directional lightmaps, which use the material's normal and specular."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, MotionBlur, bAllowMotionBlur, FALSE, &SimpleBool, "Whether to allow motion blur."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DepthOfField, bAllowDepthOfField, TRUE, &SimpleBool, "Whether to allow depth of field."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, AmbientOcclusion, bAllowAmbientOcclusion, TRUE, &SimpleBool, "Whether to allow ambient occlusion."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Bloom, bAllowBloom, TRUE, &SimpleBool, "Whether to allow bloom."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, QualityBloom, bAllowQualityBloom, TRUE, &SimpleBool, "Gather depth of field and bloom with full-resolution samples."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Distortion, bAllowDistortion, TRUE, &SimpleBool, "Whether to allow distortion."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DropParticleDistortion, bAllowParticleDistortionDropping, FALSE, &SimpleBool, "Whether to allow dropping distortion on particles based on WorldInfo::bDropDetail."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeLeaves, bAllowSpeedTreeLeaves, TRUE, &SimpleBool, "Whether to allow rendering of SpeedTree leaves."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeFronds, bAllowSpeedTreeFronds, TRUE, &SimpleBool, "Whether to allow rendering of SpeedTree fronds."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, OnlyStreamInTextures, bOnlyStreamInTextures, FALSE, &SimpleBool, "If enabled, texture will only be streamed in, not out."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LensFlares, bAllowLensFlares, TRUE, &SimpleBool, "Whether to allow rendering of LensFlares."),
+	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FogVolumes, bAllowFogVolumes, TRUE, &SimpleBool, "Whether to allow fog volumes."),
+	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FloatingPointRenderTargets, bAllowFloatingPointRenderTargets, TRUE, &SimpleBool, "Whether to allow floating point render targets to be used."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Trilinear, bTrilinear, FALSE, &SimpleBool, "Use trilinear texture sampling."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, OneFrameThreadLag, bAllowOneFrameThreadLag, TRUE, &SimpleBool, "Whether to allow the rendering thread to lag one frame behind the game thread."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, UseVsync, bUseVSync, FALSE, &SimpleBool, "Whether to use VSync or not."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, UpscaleScreenPercentage, bUpscaleScreenPercentage, TRUE, &SimpleBool, "Whether to upscale the screen to take up the full front buffer."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Fullscreen, bFullscreen, FALSE, &SimpleBool, "Fullscreen."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, AllowD3D10, bAllowD3D10, FALSE, &SimpleBool, "Allow the Direct3D 10 renderer."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, EnableHighPolyChars, bEnableHighPolyChars, FALSE, &SimpleBool, "Use higher-detail character models."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, PhysXEnhanced, bPhysXEnhanced, FALSE, &SimpleBool, "Use enhanced PhysX effects."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdMotionBlur, bAllowTdMotionBlur, FALSE, &SimpleBool, "Whether to allow title motion blur."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdSunHaze, bAllowTdSunHaze, FALSE, &SimpleBool, "Enable sun haze."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdTonemapping, bAllowTdTonemapping, FALSE, &SimpleBool, "Enable the game tone mapping pass."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, TdBicubicFiltering, bTdBicubicFiltering, FALSE, &SimpleBool, "Use bicubic filtering for static mesh lightmaps."),
+
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, SkeletalMeshLODBias, SkeletalMeshLODBias, 0, &VSSSkeletalMeshLODBias, "LOD bias for skeletal meshes."),
+	RETAIL_SETTING(INT, GetInt, DEBUG, ParticleLODBias, ParticleLODBias, 0, NULL, "LOD bias for particle systems."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, DetailMode, DetailMode, DM_High, &VSSDetailMode, "Current detail mode; determines whether components of actors should be updated/ ticked."),
+	RETAIL_SETTING(INT, GetInt, UNKNOWN, ShadowFilterQualityBias, ShadowFilterQualityBias, 0, NULL, "Quality bias for projected shadow buffer filtering. Higher values use better quality filtering."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxAnisotropy, MaxAnisotropy, 4, &VSSMaxAnisotropy, "Maximum level of anisotropy used."),
+	RETAIL_SETTING(INT, GetInt, DEBUG, MaxMultisamples, MaxMultiSamples, 1, &VSSMaxMultiSamples, "The maximum number of MSAA samples to use."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MinShadowResolution, MinShadowResolution, 32, NULL, "min dimensions (in texels) allowed for rendering shadow subject depths."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxShadowResolution, MaxShadowResolution, 512, &VSSMaxShadowResolution, "max square dimensions (in texels) allowed for rendering shadow subject depths."),
+	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResX, ResX, 1280, &VSSResX, "Screen X resolution."),
+	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResY, ResY, 720, &VSSResY, "Screen Y resolution."),
+
+	RETAIL_SETTING(FLOAT, GetFloat, DEBUG, ScreenPercentage, ScreenPercentage, 100.f, &VSSScreenPercentage, "Percentage of screen main view should take up."),
+	RETAIL_SETTING(FLOAT, GetFloat, UNKNOWN, SceneCaptureStreamingMultiplier, SceneCaptureStreamingMultiplier, 1.f, NULL, "Scene capture streaming texture update distance scalar."),
+	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, FoliageDrawRadiusMultiplier, FoliageDrawRadiusMultiplier, 1.f, NULL, "Scale foliage draw radii."),
+	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, ShadowTexelsPerPixel, ShadowTexelsPerPixel, 2.f, &VSSShadowTexels, "The ratio of subject pixels to shadow texels."),
+};
+#undef RETAIL_SETTING
+
+FSystemSettings FSystemSettings::CompatibilityPresets[FSystemSettings::CompatibilityPresetCount];
+
+const FSystemSettings& FSystemSettings::GetCompatibilityPreset(INT Level) const
+{
+	check(Level >= 1 && Level <= CompatibilityPresetCount);
+	return CompatibilityPresets[Level - 1];
+}
+
+static const TCHAR* GetRetailSystemSettingsSection(UBOOL bEditor)
+{
+	return bEditor ? TEXT("SystemSettingsEditor") : TEXT("SystemSettings");
+}
+#else
+FSystemSetting FSystemSettings::SystemSettings[] =
+{
 	/** Whether to allow static decals.	*/
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "StaticDecals" ), &GSystemSettings.bAllowStaticDecals, &SimpleBool, TEXT( "Whether to allow static decals." ) },
 	/** Whether to allow dynamic decals. */
@@ -74,12 +143,6 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "AmbientOcclusion" ), &GSystemSettings.bAllowAmbientOcclusion, &SimpleBool, TEXT( "Whether to allow ambient occlusion." ) },
 	/** Whether to allow bloom. */
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "Bloom" ), &GSystemSettings.bAllowBloom, &SimpleBool, TEXT( "Whether to allow bloom." ) },
-#if UE3_RETAIL_NATIVE_LOOKUP
-	{ SST_BOOL, SSI_SCALABILITY, TEXT("QualityBloom"), &GSystemSettings.bAllowQualityBloom, &SimpleBool, TEXT("Gather depth of field and bloom with full-resolution samples.") },
-	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdSunHaze"), &GSystemSettings.bAllowTdSunHaze, &SimpleBool, TEXT("Enable sun haze.") },
-	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdTonemapping"), &GSystemSettings.bAllowTdTonemapping, &SimpleBool, TEXT("Enable the game tone mapping pass.") },
-	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdMotionBlur"), &GSystemSettings.bAllowTdMotionBlur, &SimpleBool, TEXT("Whether to allow title motion blur.") },
-#endif
 	/** Whether to allow light shafts. */
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "bAllowLightShafts" ), &GSystemSettings.bAllowLightShafts, &SimpleBool, TEXT( "Whether to allow light shafts." ) },
 	/** Whether to allow distortion. */
@@ -400,6 +463,16 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 	{ SST_INT, SSI_UNKNOWN, TEXT( "ApexDestructionMaxActorCreatesPerFrame" ), &GSystemSettings.ApexDestructionMaxActorCreatesPerFrame, NULL, TEXT( "UNKNOWN." ) },
 #endif
 };
+#endif
+
+static const TCHAR* GetSystemSettingsFilename()
+{
+#if UE3_RETAIL_TD
+	return GEngineIni;
+#else
+	return GSystemSettingsIni;
+#endif
+}
 
 /**
  * Helpers for reading and writing to specific ini sections
@@ -487,6 +560,15 @@ FSystemSetting* FSystemSettings::FindSystemSetting( FString& SettingName, ESyste
  */
 void FSystemSettings::LoadFromIni( const FString IniSection, const TCHAR* IniFilename, UBOOL bAllowMissingValues )
 {
+#if UE3_RETAIL_TD
+	for (const FSystemSetting& Setting : SystemSettings)
+	{
+		Setting.ReadSetting(*this, *IniSection, Setting.SettingName, IniFilename);
+	}
+	bUseVSync = (bUseVSync && !ParseParam(appCmdLine(), TEXT("novsync"))) ||
+		ParseParam(appCmdLine(), TEXT("vsync"));
+	TextureLODSettings.Initialize(IniFilename, *IniSection);
+#else
 	UBOOL bCheckFoundValuesAtEnd = FALSE;
 	
 	if( !bAllowMissingValues )
@@ -542,6 +624,7 @@ void FSystemSettings::LoadFromIni( const FString IniSection, const TCHAR* IniFil
 				TEXT( "Couldn't find system setting %s in Ini section %s in Ini file %s!" ), SystemSettings[SettingIndex].SettingName, *IniSection, IniFilename );
 		}
 	}
+#endif
 }
 
 /**
@@ -557,6 +640,10 @@ FString FSystemSettings::GetLODGroupString( TextureGroup TextureGroupID, const T
 	const INT MinLODSize = 1 << Group.MinLODMipCount;
 	const INT MaxLODSize = 1 << Group.MaxLODMipCount;
 
+#if UE3_RETAIL_TD
+	return FString::Printf(TEXT("(MinLODSize=%i,MaxLODSize=%i,LODBias=%i)"),
+		MinLODSize, MaxLODSize, Group.LODBias);
+#else
 	const TCHAR* MinMagFilter = TEXT("Aniso");
 	const TCHAR* MipFilter = TEXT("Linear");
 	switch(Group.Filter)
@@ -591,6 +678,7 @@ FString FSystemSettings::GetLODGroupString( TextureGroup TextureGroupID, const T
 
 	return FString::Printf( TEXT( "(MinLODSize=%i,MaxLODSize=%i,LODBias=%i,MinMagFilter=%s,MipFilter=%s%s,MipGenSettings=%s)" ),
 		MinLODSize, MaxLODSize, Group.LODBias, MinMagFilter, MipFilter, *NumStreamedMipsText, UTexture::GetMipGenSettingsString( Group.MipGenSettings ) );
+#endif
 }
 
 /**
@@ -603,7 +691,7 @@ FString FSystemSettings::GetLODGroupString( TextureGroup TextureGroupID, const T
 void FSystemSettings::WriteTextureLODGroupToIni( TextureGroup TextureGroupID, const TCHAR* GroupName, const TCHAR* IniSection )
 {
 	const FString Entry = GetLODGroupString( TextureGroupID, GroupName );
-	GConfig->SetString( IniSection, GroupName, *Entry, GSystemSettingsIni );
+	GConfig->SetString( IniSection, GroupName, *Entry, GetSystemSettingsFilename() );
 }
 
 /**
@@ -617,15 +705,15 @@ void FSystemSettings::SaveToIni( const FString IniSection )
 		switch( Setting->SettingType )
 		{
 		case SST_BOOL:
-			GConfig->SetBool( *IniSection, Setting->SettingName, *( UBOOL* )Setting->SettingAddress, GSystemSettingsIni );
+			GConfig->SetBool( *IniSection, Setting->SettingName, *( UBOOL* )Setting->SettingAddress, GetSystemSettingsFilename() );
 			break;
 
 		case SST_INT:
-			GConfig->SetInt( *IniSection, Setting->SettingName, *( INT* )Setting->SettingAddress, GSystemSettingsIni );
+			GConfig->SetInt( *IniSection, Setting->SettingName, *( INT* )Setting->SettingAddress, GetSystemSettingsFilename() );
 			break;
 
 		case SST_FLOAT:
-			GConfig->SetFloat( *IniSection, Setting->SettingName, *( FLOAT* )Setting->SettingAddress, GSystemSettingsIni );
+			GConfig->SetFloat( *IniSection, Setting->SettingName, *( FLOAT* )Setting->SettingAddress, GetSystemSettingsFilename() );
 			break;
 		}
 	}
@@ -635,7 +723,7 @@ void FSystemSettings::SaveToIni( const FString IniSection )
 	FOREACH_ENUM_TEXTUREGROUP( WRITETEXTURELODGROUPTOINI )
 #undef WRITETEXTURELODGROUPTOINI
 
-	GConfig->Flush( FALSE, GSystemSettingsIni );
+	GConfig->Flush( FALSE, GetSystemSettingsFilename() );
 }
 
 /**
@@ -694,6 +782,12 @@ FSystemSettings::FSystemSettings( void ) :
 	bIsEditor( FALSE )
 {
 	NumberOfSystemSettings = ARRAY_COUNT( SystemSettings );
+#if UE3_RETAIL_TD
+	for (const FSystemSetting& Setting : SystemSettings)
+	{
+		Setting.SetDefault(*this);
+	}
+#endif
 }
 
 /**
@@ -706,6 +800,24 @@ void FSystemSettings::Initialize( UBOOL bSetupForEditor )
 	// Since System Settings is called into before GIsEditor is set, we must cache this value.
 	bIsEditor = bSetupForEditor;
 
+#if UE3_RETAIL_TD
+	const TCHAR* Section = GetRetailSystemSettingsSection(bIsEditor);
+	for (INT Index = 0; Index < CompatibilityPresetCount; ++Index)
+	{
+		const FString CompatSection = FString::Printf(TEXT("AppCompatBucket%d"), Index + 1);
+		FSystemSettings& Preset = CompatibilityPresets[Index];
+		if (GConfig->GetSectionPrivate(*CompatSection, FALSE, TRUE, GCompatIni))
+		{
+			Preset.LoadFromIni(CompatSection, GCompatIni);
+		}
+		else
+		{
+			Preset.LoadFromIni(Section, GEngineIni);
+		}
+	}
+	LoadFromIni(Section, GEngineIni);
+	bInit = TRUE;
+#else
 	// Load the settings from the ini file
 	LoadFromIni( GetSectionName( bIsEditor, NULL ), GSystemSettingsIni, FALSE );
 
@@ -725,6 +837,7 @@ void FSystemSettings::Initialize( UBOOL bSetupForEditor )
 #if !UE3_RETAIL_NATIVE_LOOKUP
 	// intialize a critical texture streaming value used by texture loading, etc
 	verify( GConfig->GetInt( TEXT( "TextureStreaming" ), TEXT( "MinTextureResidentMipCount" ), GMinTextureResidentMipCount, GEngineIni ) );
+#endif
 #endif
 }
 
@@ -1272,16 +1385,22 @@ void FSystemSettings::SetResolution(INT InSizeX, INT InSizeY, UBOOL InFullscreen
  */
 UBOOL FSystemSettings::LoadFromIni( const TCHAR* Override )
 {
+#if UE3_RETAIL_TD
+	const FString SectionName = (Override && *Override)
+		? GetSectionName(bIsEditor, Override) : GetRetailSystemSettingsSection(bIsEditor);
+#else
 	FString SectionName = GetSectionName( bIsEditor, Override );
+#endif
 
 	// Ensure the section exists
-	if( GConfig->GetSectionPrivate( *SectionName, FALSE, FALSE, GSystemSettingsIni ) == NULL )
+	if( GConfig->GetSectionPrivate( *SectionName, FALSE, FALSE, GetSystemSettingsFilename() ) == NULL )
 	{
 		return FALSE;
 	}
 
-	LoadFromIni( SectionName, GSystemSettingsIni, FALSE );
+	LoadFromIni( SectionName, GetSystemSettingsFilename(), FALSE );
 
+#if !UE3_RETAIL_TD
 #if CONSOLE
 	// Always default to using VSYNC on consoles.
 	bUseVSync = TRUE;
@@ -1293,6 +1412,7 @@ UBOOL FSystemSettings::LoadFromIni( const TCHAR* Override )
 	// Enable VSYNC if -vsync is on the command line.
 	bUseVSync = bUseVSync || ParseParam(appCmdLine(), TEXT("vsync"));
 
+#endif
 	return TRUE;
 }
 
@@ -1305,7 +1425,11 @@ void FSystemSettings::SaveToIni( void )
 		return;
 	}
 
+#if UE3_RETAIL_TD
+	SaveToIni(GetRetailSystemSettingsSection(bIsEditor));
+#else
 	FSystemSettings::SaveToIni( GetSectionName( bIsEditor, TEXT( "" ) ) );
+#endif
 }
 
 /**

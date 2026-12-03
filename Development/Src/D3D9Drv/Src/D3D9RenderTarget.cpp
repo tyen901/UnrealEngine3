@@ -215,7 +215,11 @@ FSurfaceRHIRef FD3D9DynamicRHI::CreateTargetableSurface(
 	UBOOL bDepthFormat = (Format == PF_DepthStencil || Format == PF_ShadowDepth|| Format == PF_FilteredShadowDepth || Format == PF_D24);
 
 	// Determine whether to use MSAA for this surface.
+#if UE3_RETAIL_TD
+	const UINT MaxMultiSamples = GSystemSettings.MaxMultiSamples;
+#else
 	UINT MaxMultiSamples = GSystemSettings.bAllowD3D9MSAA ? GSystemSettings.MaxMultiSamples : 1;
+#endif
 	UINT MultiSampleCount = 0;
 	UINT MultiSampleQuality = 0;
 
@@ -223,6 +227,9 @@ FSurfaceRHIRef FD3D9DynamicRHI::CreateTargetableSurface(
 	{
 		GetMultisampleCountAndQuality(MultiSampleCount, MultiSampleQuality);
 		DWORD QualityLevels = 0;
+#if UE3_RETAIL_TD
+		Direct3D->CheckDeviceMultiSampleType(AdapterIndex, DeviceType,(D3DFORMAT)GPixelFormats[Format].PlatformFormat, !bIsFullscreenDevice, (D3DMULTISAMPLE_TYPE)MultiSampleCount, &QualityLevels);
+#else
 		const HRESULT hr = Direct3D->CheckDeviceMultiSampleType(AdapterIndex, DeviceType,(D3DFORMAT)GPixelFormats[Format].PlatformFormat, !bIsFullscreenDevice, (D3DMULTISAMPLE_TYPE)MultiSampleCount, &QualityLevels);
 		
 		// CheckDeviceMultiSampleType returns the *number* of quality levels so when 8xCSAA is supported, NumQualityLevels is 9.
@@ -233,6 +240,7 @@ FSurfaceRHIRef FD3D9DynamicRHI::CreateTargetableSurface(
 			*GetD3DTextureFormatString((D3DFORMAT)GPixelFormats[Format].PlatformFormat), 
 			MultiSampleCount, 
 			MultiSampleQuality);
+#endif
 
 		// MSAA surfaces can't be shared with a texture.
 		Flags |= TargetSurfCreate_Dedicated;

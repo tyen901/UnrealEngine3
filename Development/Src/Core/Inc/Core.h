@@ -1712,6 +1712,10 @@ extern TCHAR					GDefaultLightmassIni[1024];
 extern TCHAR					GDefaultInputIni[1024];
 extern TCHAR					GDefaultGameIni[1024];
 extern TCHAR					GDefaultUIIni[1024];
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern TCHAR GCompatIni[1024];
+extern TCHAR GDefaultCompatIni[1024];
+#endif
 
 extern FLOAT					GNearClippingPlane;
 /** Timestep if a fixed delta time is wanted.										*/

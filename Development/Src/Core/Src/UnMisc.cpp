@@ -5027,7 +5027,12 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	appCreateIniNames( GEditorIni, GDefaultEditorIni, TEXT("DEFEDITORINI="), TEXT("EDITORINI="), TEXT("Editor.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
 	appCreateIniNames( GEditorUserSettingsIni, GDefaultEditorUserSettingsIni, TEXT("DEFEDITORUSERSETTINGSINI="), TEXT("EDITORUSERSETTINGSINI="), TEXT("EditorUserSettings.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
 #endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+	appCreateIniNames(GCompatIni, GDefaultCompatIni, TEXT("DEFCOMPATINI="), TEXT("COMPATINI="),
+		GIsCookingForDemo ? TEXT("DemoCompat.ini") : TEXT("Compat.ini"), DEFAULT_INI_PREFIX, INI_PREFIX);
+#else
 	appCreateIniNames( GSystemSettingsIni, GDefaultSystemSettingsIni, TEXT("DEFSYSTEMSETTINGSINI="), TEXT("SYSTEMSETTINGSINI="), TEXT("SystemSettings.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
+#endif
 #if _WINDOWS
 	appCreateIniNames( GLightmassIni, GDefaultLightmassIni, TEXT("DEFLIGHTMASSINI="), TEXT("LIGHTMASSINI="), TEXT("Lightmass.ini"), DEFAULT_INI_PREFIX, PC_INI_PREFIX );
 #endif
@@ -5128,7 +5133,11 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	appCheckIniForOutdatedness( GEditorIni, GDefaultEditorIni, FALSE, YesNoToAll );
 	appCheckIniForOutdatedness( GEditorUserSettingsIni, GDefaultEditorUserSettingsIni, TRUE, YesNoToAll );
 #endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+	appCheckIniForOutdatedness(GCompatIni, GDefaultCompatIni, FALSE, YesNoToAll);
+#else
 	appCheckIniForOutdatedness( GSystemSettingsIni, GDefaultSystemSettingsIni, FALSE, YesNoToAll );
+#endif
 #if _WINDOWS
 	appCheckIniForOutdatedness( GLightmassIni, GDefaultLightmassIni, FALSE, YesNoToAll );
 #endif

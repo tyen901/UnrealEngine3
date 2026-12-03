@@ -185,6 +185,9 @@ public:
 /**
  * The container for a single system setting
  */
+#if UE3_RETAIL_TD
+class FSystemSettings;
+#endif
 class FSystemSetting
 {
 public:
@@ -195,6 +198,10 @@ public:
 	FVSS* SettingUpdate;
 	const TCHAR* SettingHelp;
 	UBOOL bFound;
+#if UE3_RETAIL_TD
+	void (*ReadSetting)(FSystemSettings&, const TCHAR*, const TCHAR*, const TCHAR*);
+	void (*SetDefault)(FSystemSettings&);
+#endif
  };
 
 
@@ -265,6 +272,10 @@ public:
 	UBOOL bAllowTdSunHaze;
 	UBOOL bAllowTdTonemapping;
 	UBOOL bAllowTdMotionBlur;
+	UBOOL bAllowD3D10;
+	UBOOL bEnableHighPolyChars;
+	UBOOL bTrilinear;
+	FLOAT FoliageDrawRadiusMultiplier;
 #endif
 	/** Whether to allow light shafts.									*/
 	UBOOL   bAllowLightShafts;
@@ -767,6 +778,12 @@ public:
 
 	/** The master list of all configurable system settings */
 	static FSystemSetting SystemSettings[];
+#if UE3_RETAIL_TD
+	static constexpr INT CompatibilityPresetCount = 5;
+	const FSystemSettings& GetCompatibilityPreset(INT Level) const;
+private:
+	static FSystemSettings CompatibilityPresets[CompatibilityPresetCount];
+#endif
 };
 
 /**
