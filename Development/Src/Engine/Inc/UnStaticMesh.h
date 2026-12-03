@@ -2668,6 +2668,11 @@ class FStaticMeshSceneProxy : public FPrimitiveSceneProxy
 public:
 	explicit FStaticMeshSceneProxy(const UStaticMeshComponent* Component);
 
+	virtual void DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+		const FLightSceneInfo& Light, UINT DPGIndex);
+	virtual void DiscardShadowVolume(const FLightSceneInfo& Light);
+	virtual void OnDetachLight(const FLightSceneInfo* Light);
+
 	virtual void DrawStaticElements(FStaticPrimitiveDrawInterface* PDI);
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
 	virtual void DrawDynamicDecalElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,UBOOL bDynamicLightingPass,UBOOL bDrawOpaqueDecals,UBOOL bDrawTransparentDecals,UBOOL bTranslucentReceiverPass);
@@ -2696,6 +2701,7 @@ private:
 		const INT LODIndex;
 	};
 
+	INT GetLOD(FLOAT Distance) const;
 	void CreateDecalLightCache(const FDecalInteraction& DecalInteraction);
 	UBOOL GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const;
 	virtual void SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const;
@@ -2709,6 +2715,24 @@ private:
 	const BITFIELD bUseSelectedMaterial:1;
 	FMaterialViewRelevance MaterialViewRelevance;
 	FLinearColor WireframeColor;
+	struct FCachedShadowVolume
+	{
+		FCachedShadowVolume() : NumTriangles(0) {}
+		FIndexBufferRHIRef IndexBuffer;
+		UINT NumTriangles;
+	};
+
+	class FShadowVolumeCache : public FRenderResource
+	{
+	public:
+		virtual ~FShadowVolumeCache() { ReleaseResource(); }
+		virtual void ReleaseRHI() { Volumes.Empty(); }
+
+		TMap<const FLightSceneInfo*, FCachedShadowVolume> Volumes;
+	};
+
+	INT ShadowVolumeLOD;
+	FShadowVolumeCache ShadowVolumeCache;
 };
 #else
 class FStaticMeshSceneProxy : public FPrimitiveSceneProxy

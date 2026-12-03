@@ -484,6 +484,10 @@ FLightPrimitiveInteraction::~FLightPrimitiveInteraction()
 	check(IsInRenderingThread());
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (PrimitiveSceneInfo->Proxy)
+	{
+		PrimitiveSceneInfo->Proxy->OnDetachLight(LightSceneInfo);
+	}
 	if (bUncachedStaticLighting)
 	{
 		appInterlockedDecrement(&PrimitiveSceneInfo->Scene->NumUncachedStaticLightingInteractions);

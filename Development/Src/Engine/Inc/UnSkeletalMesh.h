@@ -4868,7 +4868,7 @@ public:
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
-		const FVector4& LightPosition, UINT DPGIndex);
+		const FLightSceneInfo& Light, UINT DPGIndex);
 #endif
 
 	/**

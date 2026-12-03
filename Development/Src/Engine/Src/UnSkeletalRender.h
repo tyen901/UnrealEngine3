@@ -25,10 +25,6 @@ public:
 	FLOAT BaseExtrusion = 0.f;
 };
 
-void CalcSkeletalShadowPlaneDots(FLOAT* PlaneDots, const FStaticLODModel& Model,
-	const FVector4& LocalLightPosition, const void* Positions, UINT Stride);
-void BuildSkeletalShadowVolumeIndices(TArray<WORD>& Indices, const FStaticLODModel& Model,
-	const FLOAT* PlaneDots);
 #endif
 
 // smallest blend weight for morph targets

@@ -44,69 +44,6 @@ void FSkeletalMeshShadowVertexBuffer::Update(const void* Positions, UINT Stride)
 	}
 }
 
-void CalcSkeletalShadowPlaneDots(FLOAT* PlaneDots, const FStaticLODModel& Model,
-	const FVector4& LocalLightPosition, const void* Positions, UINT Stride)
-{
-	const BYTE* Source = static_cast<const BYTE*>(Positions);
-	const FVector LightPosition(LocalLightPosition.X, LocalLightPosition.Y, LocalLightPosition.Z);
-	for (INT FirstIndex = 0; FirstIndex < Model.ShadowIndices.Num(); FirstIndex += 3)
-	{
-		const FVector& A = *reinterpret_cast<const FVector*>(Source + Stride * Model.ShadowIndices(FirstIndex));
-		const FVector& B = *reinterpret_cast<const FVector*>(Source + Stride * Model.ShadowIndices(FirstIndex + 1));
-		const FVector& C = *reinterpret_cast<const FVector*>(Source + Stride * Model.ShadowIndices(FirstIndex + 2));
-		const FVector Normal = (B - C) ^ (A - C);
-		const FVector ToLight = LightPosition - A * LocalLightPosition.W;
-		*PlaneDots++ = (Normal.Z * ToLight.Z + Normal.Y * ToLight.Y) + Normal.X * ToLight.X;
-	}
-}
-
-static UBOOL IsShadowFacing(FLOAT PlaneDot)
-{
-	DWORD Bits;
-	appMemcpy(&Bits, &PlaneDot, sizeof(Bits));
-	return Bits >> 31;
-}
-
-void BuildSkeletalShadowVolumeIndices(TArray<WORD>& Indices, const FStaticLODModel& Model,
-	const FLOAT* PlaneDots)
-{
-	const WORD ExtrudeOffset = static_cast<WORD>(Model.NumVertices);
-	Indices.Empty(Model.ShadowIndices.Num() * 2);
-	for (INT Triangle = 0; Triangle < Model.ShadowIndices.Num() / 3; ++Triangle)
-	{
-		if (IsShadowFacing(PlaneDots[Triangle]))
-		{
-			const WORD A = Model.ShadowIndices(Triangle * 3);
-			const WORD B = Model.ShadowIndices(Triangle * 3 + 1);
-			const WORD C = Model.ShadowIndices(Triangle * 3 + 2);
-			const INT Base = Indices.Add(6);
-			Indices(Base) = C + ExtrudeOffset;
-			Indices(Base + 1) = B + ExtrudeOffset;
-			Indices(Base + 2) = A + ExtrudeOffset;
-			Indices(Base + 3) = A;
-			Indices(Base + 4) = B;
-			Indices(Base + 5) = C;
-		}
-	}
-	for (INT EdgeIndex = 0; EdgeIndex < Model.Edges.Num(); ++EdgeIndex)
-	{
-		const FMeshEdge& Edge = Model.Edges(EdgeIndex);
-		const UBOOL bFront = IsShadowFacing(PlaneDots[Edge.Faces[0]]);
-		const UBOOL bOpposite = Edge.Faces[1] != INDEX_NONE && IsShadowFacing(PlaneDots[Edge.Faces[1]]);
-		if (bFront != bOpposite)
-		{
-			const WORD A = static_cast<WORD>(Edge.Vertices[bFront ? 0 : 1]);
-			const WORD B = static_cast<WORD>(Edge.Vertices[bFront ? 1 : 0]);
-			const INT Base = Indices.Add(6);
-			Indices(Base) = B;
-			Indices(Base + 1) = B + ExtrudeOffset;
-			Indices(Base + 2) = A + ExtrudeOffset;
-			Indices(Base + 3) = A + ExtrudeOffset;
-			Indices(Base + 4) = A;
-			Indices(Base + 5) = B;
-		}
-	}
-}
 #endif
 
 const FLOAT MinMorphBlendWeight = 0.01f;

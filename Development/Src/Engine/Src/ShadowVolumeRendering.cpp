@@ -9,6 +9,7 @@
 #include "ScenePrivate.h"
 #include "SceneFilterRendering.h"
 #include "ShadowVolumeRendering.h"
+#include "LocalShadowVertexFactory.h"
 
 static UBOOL GAllowShadowVolumes = TRUE;
 
@@ -21,6 +22,86 @@ UBOOL ShouldUseShadowVolumes()
 {
 	const UBOOL bCookingConsole = (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)) != 0;
 	return (GIsEditor && !bCookingConsole) || (GAllowShadowVolumes && (GIsGame || bCookingConsole));
+}
+
+template<UBOOL bStaticMesh>
+static void CalcShadowVolumePlaneDots(FLOAT* PlaneDots, const WORD* TriangleIndices, INT NumTriangleIndices,
+	const FVector4& LocalLightPosition, const void* Positions, UINT Stride)
+{
+	const BYTE* Source = static_cast<const BYTE*>(Positions);
+	const FVector LightPosition(LocalLightPosition.X, LocalLightPosition.Y, LocalLightPosition.Z);
+	for (INT FirstIndex = 0; FirstIndex < NumTriangleIndices; FirstIndex += 3)
+	{
+		const FVector& A = *reinterpret_cast<const FVector*>(Source + Stride * TriangleIndices[FirstIndex]);
+		const FVector& B = *reinterpret_cast<const FVector*>(Source + Stride * TriangleIndices[FirstIndex + 1]);
+		const FVector& C = *reinterpret_cast<const FVector*>(Source + Stride * TriangleIndices[FirstIndex + 2]);
+		const FVector Normal = (B - C) ^ (A - C);
+		const FVector ToLight = LightPosition - A * LocalLightPosition.W;
+		const FLOAT X = Normal.X * ToLight.X;
+		const FLOAT Y = Normal.Y * ToLight.Y;
+		const FLOAT Z = Normal.Z * ToLight.Z;
+		*PlaneDots++ = bStaticMesh ? (X + Z) + Y : (Z + Y) + X;
+	}
+}
+
+void CalcStaticShadowVolumePlaneDots(FLOAT* PlaneDots, const WORD* TriangleIndices, INT NumTriangleIndices,
+	const FVector4& LocalLightPosition, const void* Positions, UINT Stride)
+{
+	CalcShadowVolumePlaneDots<TRUE>(PlaneDots, TriangleIndices, NumTriangleIndices, LocalLightPosition, Positions, Stride);
+}
+
+void CalcSkinnedShadowVolumePlaneDots(FLOAT* PlaneDots, const WORD* TriangleIndices, INT NumTriangleIndices,
+	const FVector4& LocalLightPosition, const void* Positions, UINT Stride)
+{
+	CalcShadowVolumePlaneDots<FALSE>(PlaneDots, TriangleIndices, NumTriangleIndices, LocalLightPosition, Positions, Stride);
+}
+
+static UBOOL IsShadowFacing(FLOAT PlaneDot)
+{
+	DWORD Bits;
+	appMemcpy(&Bits, &PlaneDot, sizeof(Bits));
+	return Bits >> 31;
+}
+
+void BuildShadowVolumeIndices(TArray<WORD>& Indices, const WORD* TriangleIndices, INT NumTriangleIndices,
+	const TArray<FMeshEdge>& Edges, UINT NumVertices, const FLOAT* PlaneDots)
+{
+	const WORD ExtrudeOffset = static_cast<WORD>(NumVertices);
+	Indices.Empty(NumTriangleIndices * 2);
+	for (INT Triangle = 0; Triangle < NumTriangleIndices / 3; ++Triangle)
+	{
+		if (IsShadowFacing(PlaneDots[Triangle]))
+		{
+			const WORD A = TriangleIndices[Triangle * 3];
+			const WORD B = TriangleIndices[Triangle * 3 + 1];
+			const WORD C = TriangleIndices[Triangle * 3 + 2];
+			const INT Base = Indices.Add(6);
+			Indices(Base) = C + ExtrudeOffset;
+			Indices(Base + 1) = B + ExtrudeOffset;
+			Indices(Base + 2) = A + ExtrudeOffset;
+			Indices(Base + 3) = A;
+			Indices(Base + 4) = B;
+			Indices(Base + 5) = C;
+		}
+	}
+	for (INT EdgeIndex = 0; EdgeIndex < Edges.Num(); ++EdgeIndex)
+	{
+		const FMeshEdge& Edge = Edges(EdgeIndex);
+		const UBOOL bFront = IsShadowFacing(PlaneDots[Edge.Faces[0]]);
+		const UBOOL bOpposite = Edge.Faces[1] != INDEX_NONE && IsShadowFacing(PlaneDots[Edge.Faces[1]]);
+		if (bFront != bOpposite)
+		{
+			const WORD A = static_cast<WORD>(Edge.Vertices[bFront ? 0 : 1]);
+			const WORD B = static_cast<WORD>(Edge.Vertices[bFront ? 1 : 0]);
+			const INT Base = Indices.Add(6);
+			Indices(Base) = B;
+			Indices(Base + 1) = B + ExtrudeOffset;
+			Indices(Base + 2) = A + ExtrudeOffset;
+			Indices(Base + 3) = A + ExtrudeOffset;
+			Indices(Base + 4) = A;
+			Indices(Base + 5) = B;
+		}
+	}
 }
 
 class FShadowVolumeVertexShader : public FGlobalShader
@@ -103,8 +184,7 @@ FStencilShadowVolumeDrawer::~FStencilShadowVolumeDrawer()
 	}
 }
 
-void FStencilShadowVolumeDrawer::DrawVolume(const FVertexBuffer& Vertices, const TArray<WORD>& Indices,
-	const FMatrix& LocalToWorld, UINT VertexCount, FLOAT BaseExtrusion)
+void FStencilShadowVolumeDrawer::PrepareVolume(const FMatrix& LocalToWorld)
 {
 	if (!bDrawn)
 	{
@@ -130,19 +210,43 @@ void FStencilShadowVolumeDrawer::DrawVolume(const FVertexBuffer& Vertices, const
 	DWORD DeterminantBits;
 	appMemcpy(&DeterminantBits, &Determinant, sizeof(DeterminantBits));
 	RHISetStencilState(DeterminantBits >> 31 ? FReverseShadowStencil::GetRHI() : FNormalShadowStencil::GetRHI());
+}
 
+void FStencilShadowVolumeDrawer::DrawVolume(const FVertexBuffer& Vertices, const TArray<WORD>& Indices,
+	const FMatrix& LocalToWorld, UINT VertexCount, FLOAT BaseExtrusion)
+{
+	PrepareVolume(LocalToWorld);
 	TShaderMapRef<FShadowVolumeVertexShader> VertexShader(GetGlobalShaderMap());
 	SetGlobalBoundShaderState(GShadowVolumeBoundShaderState,
 		GShadowVolumeVertexDeclaration.VertexDeclarationRHI, *VertexShader, NULL, sizeof(FVector4));
 	VertexShader->SetParameters(Light.GetPosition(), BaseExtrusion, LocalToWorld);
+	RHISetStreamSource(0, Vertices.VertexBufferRHI, sizeof(FVector4), 0, FALSE, 0, 1);
+	const FIndexBufferRHIRef IndexBuffer = CreateShadowVolumeIndexBuffer(Indices);
+	RHIDrawIndexedPrimitive(IndexBuffer, PT_TriangleList, 0, 0, VertexCount, 0, Indices.Num() / 3);
+}
 
+void FStencilShadowVolumeDrawer::DrawVolume(const FLocalShadowVertexFactory& VertexFactory, FIndexBufferRHIParamRef IndexBuffer,
+	const FMatrix& LocalToWorld, UINT VertexIndexSpan, UINT NumTriangles)
+{
+	PrepareVolume(LocalToWorld);
+	TShaderMapRef<FShadowVolumeVertexShader> VertexShader(GetGlobalShaderMap());
+	DWORD StreamStrides[MaxVertexElementCount];
+	VertexFactory.GetStreamStrides(StreamStrides);
+	RHISetBoundShaderState(RHICreateBoundShaderState(VertexFactory.GetDeclaration(),
+		StreamStrides, VertexShader->GetVertexShader(), NULL, EGST_None));
+	VertexShader->SetParameters(Light.GetPosition(), VertexFactory.GetBaseExtrusion(), LocalToWorld);
+	VertexFactory.Set();
+	RHIDrawIndexedPrimitive(IndexBuffer, PT_TriangleList, 0, 0, VertexIndexSpan, 0, NumTriangles);
+}
+
+FIndexBufferRHIRef CreateShadowVolumeIndexBuffer(const TArray<WORD>& Indices)
+{
 	const UINT IndexBytes = Indices.Num() * sizeof(WORD);
 	const FIndexBufferRHIRef IndexBuffer = RHICreateIndexBuffer(sizeof(WORD), IndexBytes, NULL, RUF_Static);
 	void* Dest = RHILockIndexBuffer(IndexBuffer, 0, IndexBytes);
 	appMemcpy(Dest, Indices.GetTypedData(), IndexBytes);
 	RHIUnlockIndexBuffer(IndexBuffer);
-	RHISetStreamSource(0, Vertices.VertexBufferRHI, sizeof(FVector4), 0, FALSE, 0, 1);
-	RHIDrawIndexedPrimitive(IndexBuffer, PT_TriangleList, 0, 0, VertexCount, 0, Indices.Num() / 3);
+	return IndexBuffer;
 }
 #if UE3_RETAIL_TD
 static UBOOL IsShadowVolumeView(const FVisibleLightViewInfo& LightView, BYTE ShadowMode, UINT DPGIndex)
@@ -175,10 +279,7 @@ UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPG
 
 	const UBOOL bRadialLight = Light.LightType == LightType_Point || Light.LightType == LightType_Spot;
 	const FLOAT LightRadius = bRadialLight ? Light.GetRadius() : 0.0f;
-	if (!(LightRadius == 0.0f || LightRadius > GEngine->ShadowVolumeLightRadiusThreshold))
-	{
-		return FALSE;
-	}
+	const UBOOL bLightRadiusEligible = LightRadius == 0.0f || LightRadius > GEngine->ShadowVolumeLightRadiusThreshold;
 
 	UBOOL bStencilDirty = FALSE;
 	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
@@ -207,9 +308,13 @@ UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPG
 
 			const FLOAT ClipW = Max(Abs(View.WorldToScreen(Primitive.Bounds.Origin).W), 1.0f);
 			const FLOAT ScreenRadius = Primitive.Bounds.SphereRadius / ClipW * ProjectionScale;
-			if (ScreenRadius > GEngine->ShadowVolumePrimitiveScreenSpacePercentageThreshold)
+			if (bLightRadiusEligible && ScreenRadius > GEngine->ShadowVolumePrimitiveScreenSpacePercentageThreshold)
 			{
-				Primitive.Proxy->DrawShadowVolume(Drawer, View, Light.GetPosition(), DPGIndex);
+				Primitive.Proxy->DrawShadowVolume(Drawer, View, Light, DPGIndex);
+			}
+			else if (GIsEditor)
+			{
+				Primitive.Proxy->DiscardShadowVolume(Light);
 			}
 		}
 		bStencilDirty |= Drawer.HasDrawn();

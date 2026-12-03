@@ -20,6 +20,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "ShadowVolumeRendering.h"
 #include "EngineAnimClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "GPUSkinVertexFactory.h"
@@ -1639,7 +1640,8 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseMorphResources()
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 void FSkeletalMeshObjectGPUSkin::GetShadowPlaneDots(FLOAT* PlaneDots, const FVector4& LocalLightPosition, INT LODIndex) const
 {
-	CalcSkeletalShadowPlaneDots(PlaneDots, SkeletalMesh->LODModels(LODIndex), LocalLightPosition,
+	const TArray<WORD>& TriangleIndices = SkeletalMesh->LODModels(LODIndex).ShadowIndices;
+	CalcSkinnedShadowVolumePlaneDots(PlaneDots, TriangleIndices.GetTypedData(), TriangleIndices.Num(), LocalLightPosition,
 		CachedShadowVertices.GetTypedData(), sizeof(FVector));
 }
 

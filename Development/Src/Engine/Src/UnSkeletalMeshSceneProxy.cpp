@@ -1008,7 +1008,7 @@ FPrimitiveViewRelevance FSkeletalMeshSceneProxy::GetViewRelevance(const FSceneVi
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 void FSkeletalMeshSceneProxy::DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
-	const FVector4& LightPosition, UINT DPGIndex)
+	const FLightSceneInfo& Light, UINT DPGIndex)
 {
 	if (!MeshObject || !GetViewRelevance(&View).GetDPG(DPGIndex))
 	{
@@ -1025,13 +1025,14 @@ void FSkeletalMeshSceneProxy::DrawShadowVolume(FShadowVolumeDrawInterface& DrawI
 	MeshObject->CacheVertices(LODIndex, TRUE, TRUE);
 	FMatrix LocalToWorld, WorldToLocal;
 	GetWorldMatrices(&View, LocalToWorld, WorldToLocal);
-	const FVector4 LocalLightPosition = WorldToLocal.TransformFVector4(LightPosition);
+	const FVector4 LocalLightPosition = WorldToLocal.TransformFVector4(Light.GetPosition());
 	TArray<FLOAT> PlaneDots;
 	PlaneDots.Add(Model.ShadowIndices.Num() / 3);
 	MeshObject->GetShadowPlaneDots(PlaneDots.GetTypedData(), LocalLightPosition, LODIndex);
 
 	TArray<WORD> Indices;
-	BuildSkeletalShadowVolumeIndices(Indices, Model, PlaneDots.GetTypedData());
+	BuildShadowVolumeIndices(Indices, Model.ShadowIndices.GetTypedData(), Model.ShadowIndices.Num(),
+		Model.Edges, Model.NumVertices, PlaneDots.GetTypedData());
 	if (Indices.Num())
 	{
 		const FSkeletalMeshShadowVertexBuffer& Vertices = MeshObject->GetShadowVertexBuffer(LODIndex);
