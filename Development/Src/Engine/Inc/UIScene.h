@@ -83,6 +83,7 @@ public:
 	void PreInitialize() override;
 	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
+	UBOOL InputChar(INT ControllerId, TCHAR Character);
 	virtual UBOOL ShouldModulateBackgroundAlpha(FLOAT& AlphaModulationPercent);
 	virtual void Render_Scene(FCanvas* Canvas);
 	virtual void RenderSceneOverlays(FCanvas* Canvas);
@@ -111,5 +112,8 @@ public:
 	FInputEventSubscription* FindInputEventSubscription(FName KeyName, INT PlayerIndex);
 
 	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
+
+private:
+	UBOOL ResolveInputPlayer(INT ControllerId, EScreenInputMode& OutInputMode, INT& OutPlayerIndex);
 };
 #endif

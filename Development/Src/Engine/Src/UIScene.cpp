@@ -185,6 +185,66 @@ BYTE UUIScene::GetSceneInputMode()
 }
 
 
+UBOOL UUIScene::ResolveInputPlayer(INT ControllerId, EScreenInputMode& OutInputMode, INT& OutPlayerIndex)
+{
+	OutInputMode = static_cast<EScreenInputMode>(GetSceneInputMode());
+	OutPlayerIndex = UUIInteraction::GetPlayerIndex(ControllerId);
+	if (OutInputMode == INPUTMODE_None)
+	{
+		return FALSE;
+	}
+
+	if (OutPlayerIndex == INDEX_NONE)
+	{
+		if (OutInputMode != INPUTMODE_Free)
+		{
+			return FALSE;
+		}
+		OutPlayerIndex = UUIInteraction::GetPlayerCount();
+	}
+	else if (!AcceptsPlayerInput(OutPlayerIndex))
+	{
+		return FALSE;
+	}
+
+	LastPlayerIndex = OutPlayerIndex;
+	return TRUE;
+}
+
+UBOOL UUIScene::InputChar(INT ControllerId, TCHAR Character)
+{
+	EScreenInputMode InputMode;
+	INT PlayerIndex;
+	if (!ResolveInputPlayer(ControllerId, InputMode, PlayerIndex))
+	{
+		return InputMode != INPUTMODE_None && InputMode != INPUTMODE_MatchingOnly;
+	}
+
+	if (const FInputEventSubscription* Subscription = FindInputEventSubscription(KEY_Character, PlayerIndex))
+	{
+		for (INT Index = 0; Index < Subscription->Subscribers.Num(); ++Index)
+		{
+			if (Subscription->Subscribers(Index)->ProcessInputChar(PlayerIndex, Character))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return InputMode != INPUTMODE_MatchingOnly;
+}
+
+UBOOL UGameUISceneClient::InputChar(INT ControllerId, TCHAR Character)
+{
+	for (INT Index = ActiveScenes.Num() - 1; Index >= 0; --Index)
+	{
+		if (ActiveScenes(Index)->InputChar(ControllerId, Character))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 void UUIScene::NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
 {
 	Super::NotifyResolutionChanged(OldSize, NewSize);

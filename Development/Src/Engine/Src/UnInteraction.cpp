@@ -431,36 +431,6 @@ void UUIInteraction::Send( ECallbackEventType InType, FViewport* InViewport, UIN
 }
 
 /**
- * Returns the number of players currently active.
- */
-INT UUIInteraction::GetPlayerCount()
-{
-	return GEngine->GamePlayers.Num();
-}
-
-/**
- * Retrieves the index (into the Engine.GamePlayers array) for the player which has the ControllerId specified
- *
- * @param	GamepadIndex	the gamepad index of the player to search for
- */
-INT UUIInteraction::GetPlayerIndex( INT GamepadIndex )
-{
-	INT Result = INDEX_NONE;
-
-	for ( INT PlayerIndex = 0; PlayerIndex < GEngine->GamePlayers.Num(); PlayerIndex++ )
-	{
-		ULocalPlayer* Player = GEngine->GamePlayers(PlayerIndex);
-		if ( Player != NULL && Player->ControllerId == GamepadIndex )
-		{
-			Result = PlayerIndex;
-			break;
-		}
-	}
-
-	return Result;
-}
-
-/**
  * Returns the index [into the Engine.GamePlayers array] for the player specified.
  *
  * @param	Player	the player to search for
@@ -714,6 +684,7 @@ UBOOL UUIInteraction::InputAxis(INT ControllerId,FName Key,FLOAT Delta,FLOAT Del
  *
  * @return	True to consume the character, false to pass it on.
  */
+#if !UE3_RETAIL_TD
 UBOOL UUIInteraction::InputChar(INT ControllerId,TCHAR Character)
 {
 	SCOPE_CYCLE_COUNTER(STAT_UIProcessInput);
@@ -726,6 +697,7 @@ UBOOL UUIInteraction::InputChar(INT ControllerId,TCHAR Character)
 
 	return bResult;
 }
+#endif
 
 /**
  * Initializes the axis button-press/release emulation map.

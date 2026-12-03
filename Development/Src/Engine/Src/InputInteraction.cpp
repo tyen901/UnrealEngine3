@@ -470,6 +470,13 @@ UGameUISceneClient* UUIRoot::GetSceneClient()
 	return Controller ? Controller->SceneClient : NULL;
 }
 
+#if UE3_RETAIL_TD
+UBOOL UUIInteraction::InputChar(INT ControllerId, TCHAR Character)
+{
+	return bProcessInput && SceneClient ? SceneClient->InputChar(ControllerId, Character) : FALSE;
+}
+#endif
+
 void UUIRoot::execGetSceneClient(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
@@ -480,6 +487,36 @@ void UUIRoot::execGetCurrentUIController(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*(UUIInteraction**)Result = GetCurrentUIController();
+}
+
+/**
+ * Returns the number of players currently active.
+ */
+INT UUIInteraction::GetPlayerCount()
+{
+	return GEngine->GamePlayers.Num();
+}
+
+/**
+ * Retrieves the index (into the Engine.GamePlayers array) for the player which has the ControllerId specified
+ *
+ * @param	GamepadIndex	the gamepad index of the player to search for
+ */
+INT UUIInteraction::GetPlayerIndex( INT GamepadIndex )
+{
+	INT Result = INDEX_NONE;
+
+	for ( INT PlayerIndex = 0; PlayerIndex < GEngine->GamePlayers.Num(); PlayerIndex++ )
+	{
+		ULocalPlayer* Player = GEngine->GamePlayers(PlayerIndex);
+		if ( Player != NULL && Player->ControllerId == GamepadIndex )
+		{
+			Result = PlayerIndex;
+			break;
+		}
+	}
+
+	return Result;
 }
 
 /**

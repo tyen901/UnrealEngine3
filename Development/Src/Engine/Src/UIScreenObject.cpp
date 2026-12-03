@@ -578,6 +578,30 @@ UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
 		(PlayerInputMask & (1u << PlayerIndex)) != 0;
 }
 
+UBOOL UUIScreenObject::ProcessInputChar(INT PlayerIndex, TCHAR)
+{
+	UUIEvent_ProcessInput* Processor = EventProvider ? EventProvider->InputProcessor : NULL;
+	if (!Processor)
+	{
+		return FALSE;
+	}
+
+	TArray<FInputKeyAction> StateActions;
+	Processor->ActionMap.MultiFind(KEY_Character, StateActions);
+	UBOOL bHandled = FALSE;
+	for (INT ActionIndex = 0; ActionIndex < StateActions.Num(); ++ActionIndex)
+	{
+		const TArray<USequenceAction*>& Actions = StateActions(ActionIndex).ActionsToExecute;
+		for (INT Index = 0; Index < Actions.Num(); ++Index)
+		{
+			USequenceAction* Action = Actions(Index);
+			Action->PlayerIndex = PlayerIndex;
+			bHandled = EventProvider->EventContainer->QueueSequenceOp(Action, FALSE) || bHandled;
+		}
+	}
+	return bHandled;
+}
+
 ULocalPlayer* UUIScreenObject::GetPlayerOwner(INT PlayerIndex)
 {
 	if (PlayerIndex != INDEX_NONE)

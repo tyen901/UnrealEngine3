@@ -137,6 +137,7 @@ public:
 	bool IsInitialized() const { return bInitialized != FALSE; }
 	bool IsNeverFocused() const { return bNeverFocus != FALSE; }
 	UBOOL AcceptsPlayerInput(INT PlayerIndex) const;
+	virtual UBOOL ProcessInputChar(INT PlayerIndex, TCHAR Character);
 	class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
 	INT GetBestPlayerIndex() const;
 	UUIObject* FindChild(FName WidgetName, UBOOL bRecurse) const;

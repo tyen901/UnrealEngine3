@@ -506,12 +506,14 @@ UBOOL UGameUISceneClient::InputAxis( INT ControllerId, FName Key, FLOAT Delta, F
  *
  * @return	True to consume the character, false to pass it on.
  */
+#if !UE3_RETAIL_TD
 UBOOL UGameUISceneClient::InputChar(INT ControllerId,TCHAR Character)
 {
 	UBOOL bResult = FALSE;
 
 	return bResult || bCaptureUnprocessedInput;
 }
+#endif
 
 /* ==========================================================================================================
 	FUIRangeData
