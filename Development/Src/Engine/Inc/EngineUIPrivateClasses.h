@@ -1757,6 +1757,40 @@ class UGameUISceneClient : public UUISceneClient
 {
 public:
     //## BEGIN PROPS GameUISceneClient
+#if UE3_RETAIL_TD
+    alignas(FMatrix) TArrayNoInit<class UUIScene*> ActiveScenes;
+    class UUITexture* CurrentMouseCursor;
+    BITFIELD bRenderCursor:1;
+    BITFIELD bUpdateInputProcessingStatus:1;
+    BITFIELD bUpdateCursorRenderStatus:1;
+    BITFIELD bEnableDebugInput:1;
+    BITFIELD bUpdatePausedStatus:1;
+    BITFIELD bRenderDebugInfo:1;
+    BITFIELD bRenderDebugInfoAtTop:1;
+    BITFIELD bRenderActiveControlInfo:1;
+    BITFIELD bRenderFocusedControlInfo:1;
+    BITFIELD bRenderTargetControlInfo:1;
+    BITFIELD bSelectVisibleTargetsOnly:1;
+    BITFIELD bInteractiveMode:1;
+    BITFIELD bDisplayFullPaths:1;
+    BITFIELD bShowWidgetPath:1;
+    BITFIELD bShowRenderBounds:1;
+    BITFIELD bShowCurrentState:1;
+    BITFIELD bShowMousePos:1;
+    BITFIELD bInputIntercepted:1;
+    BITFIELD bIgnoreInputIntercepted:1;
+    BITFIELD bRestrictActiveControlToFocusedScene:1;
+    BITFIELD bKillRestoreMenuProgression:1;
+    FLOAT LatestDeltaTime;
+    DOUBLE DoubleClickStartTime;
+    FIntPoint DoubleClickStartPosition;
+    class UTexture* DefaultUITexture[3];
+    TMap<INT, TArray<FName>> InitialPressedKeys;
+    FLOAT OverlaySceneAlphaModulation;
+    class UUIScreenObject* DebugTarget;
+    TArrayNoInit<class UUIAnimationSeq*> AnimSequencePool;
+    TArrayNoInit<class UUIObject*> AnimSubscribers;
+#else
     FLOAT LatestDeltaTime;
     DOUBLE DoubleClickStartTime;
     FIntPoint DoubleClickStartPosition;
@@ -1768,6 +1802,7 @@ public:
     BITFIELD bCaptureUnprocessedInput:1;
     TArrayNoInit<FName> NavAliases;
     TArrayNoInit<FName> AxisInputKeys;
+#endif
     //## END PROPS GameUISceneClient
 
     BYTE GetCurrentNetMode();

@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
+#include "EngineUIPrivateClasses.h"
 #include "UIInputConfiguration.h"
 #include "UIScreenObject.h"
 #include "UIState.h"
@@ -34,6 +35,18 @@ const FUIInputAliasClassMap* UUIInteraction::FindInputAliasMap(UClass* WidgetCla
 	FUIInputAliasClassMap* const* Found = WidgetInputAliasLookupTable.Find(WidgetClass);
 	return Found ? *Found : NULL;
 }
+
+static_assert(sizeof(UUISceneClient) == 0x100);
+static_assert(offsetof(UUISceneClient, RenderViewport) == 0x44);
+static_assert(offsetof(UUISceneClient, ActiveSkin) == 0x48);
+static_assert(offsetof(UUISceneClient, DataStoreManager) == 0x58);
+static_assert(offsetof(UUISceneClient, CanvasToScreen) == 0x70);
+static_assert(offsetof(UUISceneClient, UIScenePostProcess) == 0xf0);
+static_assert(sizeof(UGameUISceneClient) == 0x190);
+static_assert(offsetof(UGameUISceneClient, ActiveScenes) == 0x100);
+static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x114);
+static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x134);
+static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x184);
 
 static_assert(sizeof(UUIInputConfiguration) == 0x54);
 static_assert(offsetof(UUIInputConfiguration, WidgetInputAliases) == 0x3c);

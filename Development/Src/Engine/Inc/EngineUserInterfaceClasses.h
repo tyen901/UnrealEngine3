@@ -1558,9 +1558,25 @@ struct UISceneClient_eventInitializeSceneClient_Parms
     }
 };
 class UUISceneClient : public UUIRoot, public FExec
+#if UE3_RETAIL_TD
+    , public FCallbackEventDevice
+#endif
 {
 public:
     //## BEGIN PROPS UISceneClient
+#if UE3_RETAIL_TD
+    FViewport* RenderViewport;
+    class UUISkin* ActiveSkin;
+    FIntPoint MousePosition;
+    class UUIObject* ActiveControl;
+    class UDataStoreClient* DataStoreManager;
+    class UMaterialInstanceConstant* OpacityParameter;
+    FName OpacityParameterName;
+    FMatrix CanvasToScreen;
+    FMatrix InvCanvasToScreen;
+    class UPostProcessChain* UIScenePostProcess;
+    BITFIELD bEnablePostProcess:1;
+#else
     FViewport* RenderViewport;
     FIntPoint MousePosition;
     class UDataStoreClient* DataStoreManager;
@@ -1569,6 +1585,7 @@ public:
     class UPostProcessChain* UIScenePostProcess;
     BITFIELD bEnablePostProcess:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS UISceneClient
 
     FMatrix GetCanvasToScreen() const;
