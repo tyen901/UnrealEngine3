@@ -1839,6 +1839,8 @@ protected:
 	void UpdateSpawnOutputLinks(INT FixedOutputCount);
 	INT FindOrAddSpawnVariableLink(const FString& LinkDesc);
 	void RemoveStaleSpawnVariables(const TArray<INT>& ActiveLinks);
+	FString AssignSpawnedVariable(UObject* NewSpawn);
+	void ActivateSpawnedOutput(const FString& LinkName);
 };
 
 class USeqAct_ProjectileFactory : public USeqAct_ActorFactory

@@ -343,25 +343,33 @@ void USeqAct_ActorFactoryEx::UpdateDynamicLinks()
 	RemoveStaleSpawnVariables(ActiveLinks);
 }
 
-void USeqAct_ActorFactoryEx::Spawned(UObject *NewSpawn)
+FString USeqAct_ActorFactoryEx::AssignSpawnedVariable(UObject* NewSpawn)
 {
-	INT SpawnIdx = SpawnedCount;
-	// write out the appropriate variable
-	FString LinkDesc = FString::Printf(TEXT("Spawned %d"),SpawnIdx);
-	TArray<UObject**> ObjVars;
-	GetObjectVars(ObjVars,*LinkDesc);
-	for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
+	const FString LinkName = FString::Printf(TEXT("Spawned %d"), SpawnedCount);
+	TArray<UObject**> Variables;
+	GetObjectVars(Variables, *LinkName);
+	for (INT Index = 0; Index < Variables.Num(); ++Index)
 	{
-		*(ObjVars(Idx)) = NewSpawn;
+		*Variables(Index) = NewSpawn;
 	}
-	// activate the proper outputs
-	OutputLinks(0).ActivateOutputLink();
-	for (INT Idx = 0; Idx < OutputLinks.Num(); Idx++)
+	return LinkName;
+}
+
+void USeqAct_ActorFactoryEx::ActivateSpawnedOutput(const FString& LinkName)
+{
+	for (INT Index = 0; Index < OutputLinks.Num(); ++Index)
 	{
-		if (OutputLinks(Idx).LinkDesc == LinkDesc)
+		if (OutputLinks(Index).LinkDesc == LinkName)
 		{
-			OutputLinks(Idx).ActivateOutputLink();
+			OutputLinks(Index).ActivateOutputLink();
 			break;
 		}
 	}
+}
+
+void USeqAct_ActorFactoryEx::Spawned(UObject* NewSpawn)
+{
+	const FString LinkName = AssignSpawnedVariable(NewSpawn);
+	OutputLinks(0).ActivateOutputLink();
+	ActivateSpawnedOutput(LinkName);
 }
