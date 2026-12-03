@@ -960,6 +960,9 @@
     <ClCompile Include="Src\UnLevAct.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnWorldPlayerSpawn.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnLevel.cpp">
       <Filter>Src</Filter>
     </ClCompile>

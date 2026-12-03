@@ -596,50 +596,6 @@ void UWorld::CleanUpBeforeLevelTransition()
 
 
 /*-----------------------------------------------------------------------------
-	Player spawning.
------------------------------------------------------------------------------*/
-
-/** spawns a PlayerController and binds it to the passed in Player with the specified RemoteRole and options
- * @param Player - the Player to set on the PlayerController
- * @param RemoteRole - the RemoteRole to set on the PlayerController
- * @param URL - URL containing player options (name, etc)
- * @param UniqueId - unique net ID of the player (may be zeroed if no online subsystem or not logged in, e.g. a local game or LAN match)
- * @param Error (out) - if set, indicates that there was an error - usually is set to a property from which the calling code can look up the actual message
- * @param InNetPlayerIndex (optional) - the NetPlayerIndex to set on the PlayerController
- * @return the PlayerController that was spawned (may fail and return NULL)
- */
-APlayerController* UWorld::SpawnPlayActor(UPlayer* Player, ENetRole RemoteRole, const FURL& URL, const FUniqueNetId& UniqueId, FString& Error, BYTE InNetPlayerIndex)
-{
-	Error = TEXT("");
-
-	// Make the option string.
-	FString Options;
-	for (INT i = 0; i < URL.Op.Num(); i++)
-	{
-		Options += TEXT('?');
-		Options += URL.Op(i);
-	}
-
-	// Tell UnrealScript to log in.
-	APlayerController* Actor = GetGameInfo()->eventLogin(*URL.Portal, Options, UniqueId, Error);
-	if (Actor == NULL)
-	{
-		debugf( NAME_Warning, TEXT("Login failed: %s"), *Error);
-		return NULL;
-	}
-
-	// Possess the newly-spawned player.
-	Actor->NetPlayerIndex = InNetPlayerIndex;
-	Actor->SetPlayer(Player);
-	//debugf(TEXT("%s got player %s"), *Actor->GetName(), *Player->GetName());
-	Actor->Role = ROLE_Authority;
-	Actor->RemoteRole = RemoteRole;
-	GetGameInfo()->eventPostLogin(Actor);
-
-	return Actor;
-}
-
-/*-----------------------------------------------------------------------------
 	Level actor moving/placing.
 -----------------------------------------------------------------------------*/
 

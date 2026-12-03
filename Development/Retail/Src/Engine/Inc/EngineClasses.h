@@ -11741,7 +11741,9 @@ struct GameInfo_eventLogin_Parms
 {
     FString Portal;
     FString Options;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     struct FUniqueNetId UniqueId;
+#endif
     FString ErrorMessage;
     class APlayerController* ReturnValue;
     GameInfo_eventLogin_Parms(EEventParm)
@@ -12105,13 +12107,19 @@ public:
         Parms.NewPlayer=NewPlayer;
         ProcessEvent(FindFunctionChecked(ENGINE_PostLogin),&Parms);
     }
-    class APlayerController* eventLogin(const FString& Portal,const FString& Options,const struct FUniqueNetId UniqueId,FString& ErrorMessage)
+    class APlayerController* eventLogin(const FString& Portal,const FString& Options,
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+        const struct FUniqueNetId UniqueId,
+#endif
+        FString& ErrorMessage)
     {
         GameInfo_eventLogin_Parms Parms(EC_EventParm);
         Parms.ReturnValue=NULL;
         Parms.Portal=Portal;
         Parms.Options=Options;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
         Parms.UniqueId=UniqueId;
+#endif
         Parms.ErrorMessage=ErrorMessage;
         ProcessEvent(FindFunctionChecked(ENGINE_Login),&Parms);
         ErrorMessage=Parms.ErrorMessage;
@@ -19657,55 +19665,41 @@ struct LocalPlayer_eventGetUniqueNetId_Parms
     {
     }
 };
-class ULocalPlayer : public UPlayer, public FObserverInterface
+#pragma pack(push,4)
+class ULocalPlayer : public UPlayer
 {
 public:
-    //## BEGIN PROPS LocalPlayer
     INT ControllerId;
     class UGameViewportClient* ViewportClient;
     FVector2D Origin;
     FVector2D Size;
     class UPostProcessChain* PlayerPostProcess;
     TArrayNoInit<class UPostProcessChain*> PlayerPostProcessChains;
-    BITFIELD bForceDefaultPostProcessChain:1;
-    BITFIELD bWantToResetToMapDefaultPP:1;
-    BITFIELD bSentSplitJoin:1;
-    BITFIELD bPendingServerAuth:1;
-    SCRIPT_ALIGN;
     FSceneViewStateInterface* ViewState;
-    FSceneViewStateInterface* ViewState2;
     FSynchronizedActorVisibilityHistory ActorVisibilityHistory;
     FVector LastViewLocation;
-    struct FCurrentPostProcessVolumeInfo CurrentPPInfo;
-    struct FCurrentPostProcessVolumeInfo LevelPPInfo;
-    TArrayNoInit<struct FPostProcessSettingsOverride> ActivePPOverrides;
-    BYTE AspectRatioAxisConstraint;
-    FStringNoInit LastMap;
-    class UTranslationContext* TagContext;
-    TScriptInterface<class IOnlineAuthInterface> CachedAuthInt;
-    FLOAT ServerAuthTimestamp;
-    INT ServerAuthTimeout;
-    INT ServerAuthRetryCount;
-    INT MaxServerAuthRetryCount;
-    struct FUniqueNetId ServerAuthUID;
-    //## END PROPS LocalPlayer
+    FCurrentPostProcessVolumeInfo CurrentPPInfo;
+    BITFIELD bOverridePostProcessSettings:1;
+    BITFIELD bSentSplitJoin:1;
+    FPostProcessSettings PostProcessSettingsOverride;
+    FLOAT PPSettingsOverrideStartBlend;
 
+    DECLARE_CLASS(ULocalPlayer,UPlayer,0|CLASS_Transient|CLASS_Config,Engine)
+    DECLARE_WITHIN(UEngine)
+
+    ULocalPlayer();
+    virtual void FinishDestroy();
+    virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
     UBOOL SpawnPlayActor(const FString& URL,FString& OutError);
     void SendSplitJoin();
     UBOOL GetActorVisibility(class AActor* TestActor) const;
-    virtual void OverridePostProcessSettings(struct FPostProcessSettings OverrideSettings,FLOAT BlendInTime=0);
-    virtual void OverridePostProcessSettingsCurve(struct FPostProcessSettings OverrideSettings,const FInterpCurveFloat& Curve);
-    virtual void ClearPostProcessSettingsOverride(FLOAT BlendOutTime=0);
-    class UTranslationContext* GetTranslationContext();
     virtual UBOOL InsertPostProcessingChain(class UPostProcessChain* InChain,INT InIndex,UBOOL bInClone);
     virtual UBOOL RemovePostProcessingChain(INT InIndex);
     virtual UBOOL RemoveAllPostProcessingChains();
     virtual class UPostProcessChain* GetPostProcessChain(INT InIndex);
     virtual void TouchPlayerPostProcessChain();
-    void DeProject(FVector2D RelativeScreenPos,FVector& WorldOrigin,FVector& WorldDirection);
-    FVector2D Project(FVector WorldLoc);
-    void FastDeProject(FVector2D RelativeScreenPos,FVector& WorldOrigin,FVector& WorldDirection);
-    FVector2D FastProject(FVector WorldLoc);
+    void RebuildPlayerPostProcessChain();
+
     DECLARE_FUNCTION(execSpawnPlayActor)
     {
         P_GET_STR(URL);
@@ -19713,42 +19707,20 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->SpawnPlayActor(URL,OutError);
     }
+
     DECLARE_FUNCTION(execSendSplitJoin)
     {
         P_FINISH;
         this->SendSplitJoin();
     }
+
     DECLARE_FUNCTION(execGetActorVisibility)
     {
         P_GET_OBJECT(AActor,TestActor);
         P_FINISH;
         *(UBOOL*)Result=this->GetActorVisibility(TestActor);
     }
-    DECLARE_FUNCTION(execOverridePostProcessSettings)
-    {
-        P_GET_STRUCT_INIT(struct FPostProcessSettings,OverrideSettings);
-        P_GET_FLOAT_OPTX(BlendInTime,0);
-        P_FINISH;
-        this->OverridePostProcessSettings(OverrideSettings,BlendInTime);
-    }
-    DECLARE_FUNCTION(execOverridePostProcessSettingsCurve)
-    {
-        P_GET_STRUCT_INIT(struct FPostProcessSettings,OverrideSettings);
-        P_GET_STRUCT_INIT_REF(FInterpCurveFloat,Curve);
-        P_FINISH;
-        this->OverridePostProcessSettingsCurve(OverrideSettings,Curve);
-    }
-    DECLARE_FUNCTION(execClearPostProcessSettingsOverride)
-    {
-        P_GET_FLOAT_OPTX(BlendOutTime,0);
-        P_FINISH;
-        this->ClearPostProcessSettingsOverride(BlendOutTime);
-    }
-    DECLARE_FUNCTION(execGetTranslationContext)
-    {
-        P_FINISH;
-        *(class UTranslationContext**)Result=this->GetTranslationContext();
-    }
+
     DECLARE_FUNCTION(execInsertPostProcessingChain)
     {
         P_GET_OBJECT(UPostProcessChain,InChain);
@@ -19757,156 +19729,48 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->InsertPostProcessingChain(InChain,InIndex,bInClone);
     }
+
     DECLARE_FUNCTION(execRemovePostProcessingChain)
     {
         P_GET_INT(InIndex);
         P_FINISH;
         *(UBOOL*)Result=this->RemovePostProcessingChain(InIndex);
     }
+
     DECLARE_FUNCTION(execRemoveAllPostProcessingChains)
     {
         P_FINISH;
         *(UBOOL*)Result=this->RemoveAllPostProcessingChains();
     }
+
     DECLARE_FUNCTION(execGetPostProcessChain)
     {
         P_GET_INT(InIndex);
         P_FINISH;
         *(class UPostProcessChain**)Result=this->GetPostProcessChain(InIndex);
     }
+
     DECLARE_FUNCTION(execTouchPlayerPostProcessChain)
     {
         P_FINISH;
         this->TouchPlayerPostProcessChain();
     }
-    DECLARE_FUNCTION(execDeProject)
-    {
-        P_GET_STRUCT(FVector2D,RelativeScreenPos);
-        P_GET_STRUCT_REF(FVector,WorldOrigin);
-        P_GET_STRUCT_REF(FVector,WorldDirection);
-        P_FINISH;
-        this->DeProject(RelativeScreenPos,WorldOrigin,WorldDirection);
-    }
-    DECLARE_FUNCTION(execProject)
-    {
-        P_GET_STRUCT(FVector,WorldLoc);
-        P_FINISH;
-        *(FVector2D*)Result=this->Project(WorldLoc);
-    }
-    DECLARE_FUNCTION(execFastDeProject)
-    {
-        P_GET_STRUCT(FVector2D,RelativeScreenPos);
-        P_GET_STRUCT_REF(FVector,WorldOrigin);
-        P_GET_STRUCT_REF(FVector,WorldDirection);
-        P_FINISH;
-        this->FastDeProject(RelativeScreenPos,WorldOrigin,WorldDirection);
-    }
-    DECLARE_FUNCTION(execFastProject)
-    {
-        P_GET_STRUCT(FVector,WorldLoc);
-        P_FINISH;
-        *(FVector2D*)Result=this->FastProject(WorldLoc);
-    }
-    void eventExit()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_Exit),NULL);
-    }
-    void eventNotifyServerConnectionClose()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_NotifyServerConnectionClose),NULL);
-    }
-    void eventViewportClosed()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_ViewportClosed),NULL);
-    }
-    void eventServerAuthTimedOut()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_ServerAuthTimedOut),NULL);
-    }
-    void eventNotifyServerConnectionOpen()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_NotifyServerConnectionOpen),NULL);
-    }
-    FString eventGetNickname()
-    {
-        LocalPlayer_eventGetNickname_Parms Parms(EC_EventParm);
-        ProcessEvent(FindFunctionChecked(ENGINE_GetNickname),&Parms);
-        return Parms.ReturnValue;
-    }
-    struct FUniqueNetId eventGetUniqueNetId()
-    {
-        LocalPlayer_eventGetUniqueNetId_Parms Parms(EC_EventParm);
-        appMemzero(&Parms.ReturnValue,sizeof(Parms.ReturnValue));
-        ProcessEvent(FindFunctionChecked(ENGINE_GetUniqueNetId),&Parms);
-        return Parms.ReturnValue;
-    }
-    DECLARE_CLASS(ULocalPlayer,UPlayer,0|CLASS_Transient|CLASS_Config,Engine)
-    DECLARE_WITHIN(UEngine)
-	/** Is object propagation currently overriding our view? */
-	static UBOOL bOverrideView;
-	static FVector OverrideLocation;
-	static FRotator OverrideRotation;
 
-	// Constructor.
-	ULocalPlayer();
-
-	/**
-	 * Tick tasks required for auth code
-	 *
-	 * @param DeltaTime	The time passed since the last tick
-	 */
-	virtual void Tick(FLOAT DeltaTime);
-
-	/**
-	 *	Rebuilds the PlayerPostProcessChain.
-	 *	This should be called whenever the chain array has items inserted/removed.
-	 */
-	void RebuildPlayerPostProcessChain();
-
-	/**
-	 * Updates the post-process settings for the player's view.
-	 * @param ViewLocation - The player's current view location.
-	 */
-	virtual void UpdatePostProcessSettings(const FVector& ViewLocation);
-
-	/** Update a specific CurrentPostProcessVolumeInfo with the settings and volume specified
-	 *
-	 *	@param PPInfo - The CurrentPostProcessVolumeInfo struct to update
-	 *	@param NewSettings - The PostProcessSettings to apply to PPInfo
-	 *	@param NewVolume - The PostProcessVolume to apply to PPInfo
-	 */
-	virtual void UpdatePPSetting(FCurrentPostProcessVolumeInfo& PPVolume, FPostProcessSettings& NewSettings, const FLOAT CurrentWorldTime);
-
-#if WITH_REALD
-	FSceneView* CalcSceneViewOffs( FSceneViewFamily* ViewFamily, FVector& ViewLocation, FRotator& ViewRotation, FViewport* Viewport, FMatrix* Offset=NULL, FViewElementDrawer* ViewDrawer=NULL );
-#endif
-
-	/**
-	 * Calculate the view settings for drawing from this view actor
-	 *
-	 * @param	View - output view struct
-	 * @param	ViewLocation - output actor location
-	 * @param	ViewRotation - output actor rotation
-	 * @param	Viewport - current client viewport
-	 * @param	ViewDrawer - optional drawing in the view
-	 */
-	FSceneView* CalcSceneView( FSceneViewFamily* ViewFamily, FVector& ViewLocation, FRotator& ViewRotation, FViewport* Viewport, FViewElementDrawer* ViewDrawer=NULL );
-
-	// UObject interface.
-	virtual void FinishDestroy();
-
-	// FExec interface.
-	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
-
-	void ExecMacro( const TCHAR* Filename, FOutputDevice& Ar );
-
-	// FObserverInterface interface
-	virtual FVector		GetObserverViewLocation()
-	{
-		return LastViewLocation;
-	}
-
+    static UBOOL bOverrideView;
+    static FVector OverrideLocation;
+    static FRotator OverrideRotation;
+    void UpdatePostProcessSettings(const FVector& ViewLocation);
+    FSceneView* CalcSceneView(FSceneViewFamily* ViewFamily,FVector& ViewLocation,FRotator& ViewRotation,FViewport* Viewport);
 };
+#pragma pack(pop)
+#if PLATFORM_32BITS
+static_assert(sizeof(ULocalPlayer) == 0x62c);
+static_assert(offsetof(ULocalPlayer, ViewState) == 0x88);
+static_assert(offsetof(ULocalPlayer, ActorVisibilityHistory) == 0x8c);
+static_assert(offsetof(ULocalPlayer, CurrentPPInfo) == 0xa0);
+static_assert(offsetof(ULocalPlayer, PostProcessSettingsOverride) == 0x36c);
+static_assert(offsetof(ULocalPlayer, PPSettingsOverrideStartBlend) == 0x628);
+#endif
 
 class UPostProcessChain : public UObject
 {
@@ -21917,19 +21781,11 @@ AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execStringToUniqueNetId);
 AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execUniqueNetIdToString);
 AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execInit);
 AUTOGENERATE_FUNCTION(UPlayer,-1,execSwitchController);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execFastProject);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execFastDeProject);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execProject);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execDeProject);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execTouchPlayerPostProcessChain);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execGetPostProcessChain);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execRemoveAllPostProcessingChains);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execRemovePostProcessingChain);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execInsertPostProcessingChain);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execGetTranslationContext);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execClearPostProcessSettingsOverride);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execOverridePostProcessSettingsCurve);
-AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execOverridePostProcessSettings);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execGetActorVisibility);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execSendSplitJoin);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execSpawnPlayActor);

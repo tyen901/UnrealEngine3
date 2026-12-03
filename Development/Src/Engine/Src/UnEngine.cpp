@@ -1301,10 +1301,12 @@ void UEngine::CleanupGameViewport()
 	{
 		if(It->ViewportClient && !It->ViewportClient->Viewport)
 		{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (!It->IsPendingKill() && !It->HasAnyFlags(RF_Unreachable))
 			{
 				It->eventViewportClosed();
 			}
+#endif
 
 			It->ViewportClient = NULL;
 #if WITH_GFx

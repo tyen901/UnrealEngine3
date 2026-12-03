@@ -245,6 +245,7 @@
     <ClCompile Include="Src\UnJPEG.cpp" />
     <ClCompile Include="Src\UnkDOP.cpp" />
     <ClCompile Include="Src\UnLevAct.cpp" />
+    <ClCompile Include="Src\UnWorldPlayerSpawn.cpp" />
     <ClCompile Include="Src\UnLevel.cpp" />
     <ClCompile Include="Src\UnLevTic.cpp" />
     <ClCompile Include="Src\UnLight.cpp" />

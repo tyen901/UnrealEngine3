@@ -729,6 +729,9 @@ class UControlChannel : public UChannel
 
 	// UChannel interface.
 #if WITH_UE3_NETWORKING
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void SendControlText(FString Text);
+#endif
 	virtual INT SendBunch(FOutBunch* Bunch, UBOOL Merge);
 	void ReceivedBunch( FInBunch& Bunch );
 #endif	//#if WITH_UE3_NETWORKING

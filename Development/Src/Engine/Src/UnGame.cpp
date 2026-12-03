@@ -493,6 +493,7 @@ void UGameEngine::PreExit()
 		OnlineSubsystem->eventExit();
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Let LocalPlayers know of exit
 	for (FLocalPlayerIterator It(this); It; ++It)
 	{
@@ -501,6 +502,7 @@ void UGameEngine::PreExit()
 			It->eventExit();
 		}
 	}
+#endif
 
 	if( GPendingLevel )
 	{
@@ -3474,6 +3476,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	SetMaterialCubeMapOverride(CubeMap ? CubeMap->Resource : NULL);
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Tick auth handling for local players
 	for (INT i=0; i<GamePlayers.Num(); i++)
 	{
@@ -3482,6 +3485,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			GamePlayers(i)->Tick(DeltaSeconds);
 		}
 	}
+#endif
 
 	// Issue cause event after first tick to provide a chance for the game to spawn the player and such.
 	if( bWorldWasLoadedThisTick )

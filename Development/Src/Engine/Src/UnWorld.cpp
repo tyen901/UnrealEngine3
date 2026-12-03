@@ -4554,7 +4554,11 @@ void UWorld::WelcomeSplitPlayer(UChildConnection* Connection)
 	debugf(NAME_DevNet, TEXT("JOINSPLIT: Join request: URL=%s"), *URL.String());
 
 	FString Error;
-	APlayerController* PC = SpawnPlayActor(Connection, ROLE_AutonomousProxy, URL, Connection->PlayerId, Error,
+	APlayerController* PC = SpawnPlayActor(Connection, ROLE_AutonomousProxy, URL,
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Connection->PlayerId,
+#endif
+		Error,
 						BYTE(Connection->Parent->Children.Num()));
 
 	if (PC == NULL)
@@ -5372,7 +5376,11 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 					// Spawn the player-actor for this network player.
 					FString Error;
 					debugf(NAME_DevNet, TEXT("Join request: %s"), *Connection->RequestURL);
-					Connection->Actor = SpawnPlayActor(Connection, ROLE_AutonomousProxy, FURL(NULL, *Connection->RequestURL, TRAVEL_Absolute), Connection->PlayerId, Error);
+					Connection->Actor = SpawnPlayActor(Connection, ROLE_AutonomousProxy, FURL(NULL, *Connection->RequestURL, TRAVEL_Absolute),
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Connection->PlayerId,
+#endif
+						Error);
 					if (Connection->Actor == NULL)
 					{
 						// Failed to connect.

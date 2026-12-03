@@ -391,6 +391,7 @@
 		901AFC0B12E83C7E00ADC945 /* UnInterpolationDraw.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8912D4BECB00B26C6F /* UnInterpolationDraw.cpp */; };
 		901AFC0C12E83C7E00ADC945 /* UnkDOP.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8A12D4BECB00B26C6F /* UnkDOP.cpp */; };
 		901AFC0D12E83C7E00ADC945 /* UnLevAct.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8B12D4BECB00B26C6F /* UnLevAct.cpp */; };
+		A564FF2A213B4751BC7DF81C /* UnWorldPlayerSpawn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5DE26DAA9D4B45E69163C731 /* UnWorldPlayerSpawn.cpp */; };
 		901AFC0E12E83C7E00ADC945 /* UnLevel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8C12D4BECB00B26C6F /* UnLevel.cpp */; };
 		901AFC0F12E83C7E00ADC945 /* UnLevTic.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8D12D4BECB00B26C6F /* UnLevTic.cpp */; };
 		901AFC1012E83C7E00ADC945 /* UnLight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8E12D4BECB00B26C6F /* UnLight.cpp */; };
@@ -1336,6 +1337,7 @@
 		90F3061912D4BECC00B26C6F /* UnInterpolationDraw.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8912D4BECB00B26C6F /* UnInterpolationDraw.cpp */; };
 		90F3061A12D4BECC00B26C6F /* UnkDOP.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8A12D4BECB00B26C6F /* UnkDOP.cpp */; };
 		90F3061B12D4BECC00B26C6F /* UnLevAct.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8B12D4BECB00B26C6F /* UnLevAct.cpp */; };
+		B2E21E8291254BA89E5CC855 /* UnWorldPlayerSpawn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5DE26DAA9D4B45E69163C731 /* UnWorldPlayerSpawn.cpp */; };
 		90F3061C12D4BECC00B26C6F /* UnLevel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8C12D4BECB00B26C6F /* UnLevel.cpp */; };
 		90F3061D12D4BECC00B26C6F /* UnLevTic.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8D12D4BECB00B26C6F /* UnLevTic.cpp */; };
 		90F3061E12D4BECC00B26C6F /* UnLight.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF8E12D4BECB00B26C6F /* UnLight.cpp */; };
@@ -2757,6 +2759,7 @@
 		90F3FF8912D4BECB00B26C6F /* UnInterpolationDraw.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnInterpolationDraw.cpp; sourceTree = "<group>"; };
 		90F3FF8A12D4BECB00B26C6F /* UnkDOP.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnkDOP.cpp; sourceTree = "<group>"; };
 		90F3FF8B12D4BECB00B26C6F /* UnLevAct.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnLevAct.cpp; sourceTree = "<group>"; };
+		5DE26DAA9D4B45E69163C731 /* UnWorldPlayerSpawn.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnWorldPlayerSpawn.cpp; sourceTree = "<group>"; };
 		90F3FF8C12D4BECB00B26C6F /* UnLevel.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnLevel.cpp; sourceTree = "<group>"; };
 		90F3FF8D12D4BECB00B26C6F /* UnLevTic.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnLevTic.cpp; sourceTree = "<group>"; };
 		90F3FF8E12D4BECB00B26C6F /* UnLight.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnLight.cpp; sourceTree = "<group>"; };
@@ -4566,6 +4569,7 @@
 				90F3FF8912D4BECB00B26C6F /* UnInterpolationDraw.cpp */,
 				90F3FF8A12D4BECB00B26C6F /* UnkDOP.cpp */,
 				90F3FF8B12D4BECB00B26C6F /* UnLevAct.cpp */,
+				5DE26DAA9D4B45E69163C731 /* UnWorldPlayerSpawn.cpp */,
 				90F3FF8C12D4BECB00B26C6F /* UnLevel.cpp */,
 				90F3FF8D12D4BECB00B26C6F /* UnLevTic.cpp */,
 				90F3FF8E12D4BECB00B26C6F /* UnLight.cpp */,
@@ -5120,6 +5124,7 @@
 				90F3061912D4BECC00B26C6F /* UnInterpolationDraw.cpp in Sources */,
 				90F3061A12D4BECC00B26C6F /* UnkDOP.cpp in Sources */,
 				90F3061B12D4BECC00B26C6F /* UnLevAct.cpp in Sources */,
+				B2E21E8291254BA89E5CC855 /* UnWorldPlayerSpawn.cpp in Sources */,
 				90F3061C12D4BECC00B26C6F /* UnLevel.cpp in Sources */,
 				90F3061D12D4BECC00B26C6F /* UnLevTic.cpp in Sources */,
 				90F3061E12D4BECC00B26C6F /* UnLight.cpp in Sources */,
@@ -5849,6 +5854,7 @@
 				901AFC0B12E83C7E00ADC945 /* UnInterpolationDraw.cpp in Sources */,
 				901AFC0C12E83C7E00ADC945 /* UnkDOP.cpp in Sources */,
 				901AFC0D12E83C7E00ADC945 /* UnLevAct.cpp in Sources */,
+				A564FF2A213B4751BC7DF81C /* UnWorldPlayerSpawn.cpp in Sources */,
 				901AFC0E12E83C7E00ADC945 /* UnLevel.cpp in Sources */,
 				901AFC0F12E83C7E00ADC945 /* UnLevTic.cpp in Sources */,
 				901AFC1012E83C7E00ADC945 /* UnLight.cpp in Sources */,

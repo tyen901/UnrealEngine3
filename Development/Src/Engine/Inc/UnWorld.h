@@ -740,7 +740,11 @@ public:
 	 * @param InNetPlayerIndex (optional) - the NetPlayerIndex to set on the PlayerController
 	 * @return the PlayerController that was spawned (may fail and return NULL)
 	 */
-	APlayerController* SpawnPlayActor(UPlayer* Player, ENetRole RemoteRole, const FURL& URL, const struct FUniqueNetId& UniqueId, FString& Error, BYTE InNetPlayerIndex = 0);
+	APlayerController* SpawnPlayActor(UPlayer* Player, ENetRole RemoteRole, const FURL& URL,
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const struct FUniqueNetId& UniqueId,
+#endif
+		FString& Error, BYTE InNetPlayerIndex = 0);
 
 	/**
 	 * Destroys actors marked as bKillDuringLevelTransition. 

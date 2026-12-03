@@ -402,6 +402,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnWorldPlayerSpawn.cpp"
+				>
+			</File>
+			<File
 				RelativePath="Src\UnLevel.cpp"
 				>
 			</File>

@@ -957,6 +957,40 @@ void UControlChannel::QueueMessage(const FOutBunch* Bunch)
 }
 
 #if WITH_UE3_NETWORKING
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UControlChannel::SendControlText(FString Text)
+{
+	if (QueuedMessages.Num() == 0)
+	{
+		FControlChannelOutBunch Bunch(this, FALSE);
+		if (!Bunch.IsError())
+		{
+			Bunch << Text;
+			if (Bunch.IsError())
+			{
+				Connection->Close();
+			}
+			else
+			{
+				SendBunch(&Bunch, TRUE);
+			}
+			return;
+		}
+	}
+
+	if (QueuedMessages.Num() >= MAX_QUEUED_CONTROL_MESSAGES)
+	{
+		Connection->Close();
+		return;
+	}
+
+	TArray<BYTE>& Queued = QueuedMessages(QueuedMessages.AddItem(TArray<BYTE>()));
+	FMemoryWriter Writer(Queued);
+	Writer.SetByteSwapping(Connection->bNeedsByteSwapping);
+	Writer << Text;
+}
+#endif
+
 INT UControlChannel::SendBunch(FOutBunch* Bunch, UBOOL Merge)
 {
 	// if we already have queued messages, we need to queue subsequent ones to guarantee proper ordering

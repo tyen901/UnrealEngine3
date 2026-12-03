@@ -1174,6 +1174,7 @@ public:
     class UClass* OnlineSubsystemClass;
     FStringNoInit DefaultOnlineSubsystemName;
 private:
+    friend class ULocalPlayer;
     class UPostProcessChain* DefaultPostProcess;
     FStringNoInit DefaultPostProcessName;
 public:
