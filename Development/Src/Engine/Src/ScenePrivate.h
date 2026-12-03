@@ -53,7 +53,9 @@ enum { SDPG_MAX_SceneRender = SDPG_PostProcess };
 #include "DOFAndBloomEffect.h"
 #include "BasePassRendering.h"
 #include "ShadowRendering.h"
+#if !UE3_RETAIL_TD
 #include "BranchingPCFShadowRendering.h"
+#endif
 #include "DistortionRendering.h"
 #include "SceneRendering.h"
 #include "StaticMeshDrawList.h"

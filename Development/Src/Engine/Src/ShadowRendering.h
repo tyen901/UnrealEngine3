@@ -469,7 +469,11 @@ public:
 	}
 
 	/** Returns a matrix that transforms a screen space position into shadow space. */
+#if UE3_RETAIL_TD
+	FMatrix GetScreenToShadowMatrix(const FSceneView& View) const;
+#else
 	FMatrix GetScreenToShadowMatrix(const FSceneView& View, UBOOL bTranslucentPreShadow) const;
+#endif
 
 	/** Returns the resolution of the shadow buffer used for this shadow, based on the shadow's type. */
 	FIntPoint GetShadowBufferResolution(UBOOL bTranslucentPreShadow) const;
@@ -575,10 +579,12 @@ public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform);
 
+#if !UE3_RETAIL_TD
 	void SetParameters(const FSceneView& View, const FProjectedShadowInfo* ShadowInfo);
 	virtual UBOOL Serialize(FArchive& Ar);
 
 	FShaderParameter ScreenToShadowMatrixParameter;
+#endif
 };
 
 
@@ -619,6 +625,7 @@ public:
 /**
 * 
 */
+#if !UE3_RETAIL_TD
 class F4SampleHwPCF
 {
 public:
@@ -735,6 +742,8 @@ public:
 	}
 };
 
+#endif
+
 /**
  * Samples used with the SM3 version
  */
@@ -757,7 +766,11 @@ static const FVector2D FourSampleOffsets[] =
 
 class FShadowProjectionPixelShaderInterface : public FGlobalShader
 {
+#if !UE3_RETAIL_TD
 	DECLARE_SHADER_TYPE(FShadowProjectionPixelShaderInterface,Global);
+#else
+	typedef FGlobalShaderType ShaderMetaType;
+#endif
 public:
 
 	FShadowProjectionPixelShaderInterface() 
@@ -777,15 +790,20 @@ public:
 	 * @param View - current view
 	 * @param ShadowInfo - projected shadow info for a single light
 	 */
+#if UE3_RETAIL_TD
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo& ShadowInfo) = 0;
+#else
 	virtual void SetParameters(
 		INT ViewIndex,
 		const FSceneView& View,
 		const FProjectedShadowInfo* ShadowInfo
 		)
 	{ }
+#endif
 
 };
 
+#if !UE3_RETAIL_TD
 /** Shadow projection parameters used by multiple shaders. */
 class FShadowProjectionShaderParameters
 {
@@ -1416,6 +1434,8 @@ FShadowProjectionPixelShaderInterface* GetModProjPixelShaderRef(BYTE LightShadow
 		}
 	}
 }
+
+#endif
 
 /** 
  * ChooseBoundShaderState - decides which bound shader state should be used based on quality settings

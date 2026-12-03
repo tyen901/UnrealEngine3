@@ -436,6 +436,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/MaterialShared.cpp"
         "${stock_ue3}/Engine/Src/LightMeshRendering.cpp"
         "${stock_ue3}/Engine/Src/LightFunctionRendering.cpp"
+        "${stock_ue3}/Engine/Src/ShadowProjection.cpp"
         "${stock_ue3}/Engine/Src/LightRendering.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
