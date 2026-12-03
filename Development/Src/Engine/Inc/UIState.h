@@ -36,6 +36,12 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIState, UUIRoot, 0, Engine)
 };
 
+class UUIState_Disabled : public UUIState
+{
+public:
+	DECLARE_CLASS(UUIState_Disabled, UUIState, 0, Engine)
+};
+
 class UUIState_Enabled : public UUIState
 {
 public:
