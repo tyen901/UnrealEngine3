@@ -85,7 +85,7 @@ set(PX_GENERATE_STATIC_LIBRARIES ON CACHE BOOL "")
 # the source targets directly for the CPU scenes used by the Win32 editor.
 add_subdirectory("${PHYSX_ROOT_DIR}/source/compiler/cmake" sdk)
 
-set(tetra "${CMAKE_CURRENT_LIST_DIR}/../../../../../../ThirdParty/APEXTetra")
+set(tetra "${CMAKE_CURRENT_LIST_DIR}/../../../../ThirdParty/APEXTetra")
 add_library(UE3PhysX4 SHARED UE3PhysX4.cpp UE3PhysX4Constraints.cpp UE3PhysX4Pulley.cpp UE3Tetrahedralize.cpp
     "${tetra}/ApexCollision.cpp" "${tetra}/ApexIsoMesh.cpp" "${tetra}/ApexMeshHash.cpp"
     "${tetra}/ApexQuadricSimplifier.cpp" "${tetra}/ApexTetrahedralizer.cpp")

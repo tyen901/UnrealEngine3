@@ -117,7 +117,7 @@
     <ClCompile Include="Src\UnStatsNotifyProvidersBase.cpp" />
     <ClCompile Include="Src\UnThreadingBase.cpp" />
     <ClCompile Include="Src\UnThreadingWindows.cpp" />
-    <ClCompile Include="..\..\..\..\..\Runtime\Platform\Windows\WindowsStructuredException.cpp" />
+    <ClCompile Include="..\..\..\Runtime\Platform\Windows\WindowsStructuredException.cpp" />
     <ClCompile Include="Src\UnVcWin32.cpp" />
     <ClCompile Include="Src\UnVcWin32Format.cpp" />
     <ClCompile Include="Src\UnVcWin32NamedEvents.cpp" />
