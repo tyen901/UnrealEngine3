@@ -1237,6 +1237,9 @@ private:
 	  */
 	UBOOL CheckForLightFunction( const FLightSceneInfo* LightSceneInfo, UINT DPGIndex ) const;
 
+#if UE3_RETAIL_TD
+	UBOOL RenderLightFunction(const FLightSceneInfo* LightSceneInfo, UINT DPGIndex);
+#else
 	/** Returns TRUE if a light function needs to be rendered for the given view. */
 	UBOOL CheckForLightFunction( const FViewInfo& View, const FLightSceneInfo* LightSceneInfo, UINT DPGIndex, FLOAT& ClosestDistanceFromViews ) const;
 
@@ -1247,6 +1250,7 @@ private:
 	  * @param LightIndex The light's index into FScene::Lights
 	  */
 	UBOOL RenderLightFunction( const FLightSceneInfo* LightSceneInfo, UINT DPGIndex, UBOOL bShadowsRendered );
+#endif
 
 	/**
 	  * Used by RenderLights to render a light to the scene color buffer.

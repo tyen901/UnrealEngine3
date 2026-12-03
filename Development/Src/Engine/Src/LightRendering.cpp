@@ -268,11 +268,14 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
 		const UBOOL bStencilDirty = bDrawStencilVolumes && RenderShadowVolumes(*Light, DPGIndex);
 		if (bUseAttenuationBuffer)
 		{
-			if (bStencilDirty)
+			if (bDrawLightFunction)
 			{
-				GSceneRenderTargets.BeginRenderingLightAttenuation();
+				if (bStencilDirty)
+				{
+					GSceneRenderTargets.BeginRenderingLightAttenuation();
+				}
+				RenderLightFunction(Light, DPGIndex);
 			}
-			RenderLightFunction(Light, DPGIndex, FALSE);
 			GSceneRenderTargets.FinishRenderingLightAttenuation();
 		}
 

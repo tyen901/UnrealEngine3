@@ -41,7 +41,11 @@ public:
 	}
 };
 
+#if UE3_RETAIL_TD
+IMPLEMENT_MATERIAL_SHADER_TYPE(,FLightFunctionVertexShader,TEXT("LightFunctionVertexShader"),TEXT("Main"),SF_Vertex,VER_DIFFUSEPOWER_DEFAULT,0);
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FLightFunctionVertexShader,TEXT("LightFunctionVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
 /**
  * A pixel shader for projecting a light function onto the scene.
@@ -70,11 +74,17 @@ public:
 		SceneDepthCalcParameter.Bind(Initializer.ParameterMap,TEXT("MinZ_MaxZRatio"),TRUE);
 		ScreenPositionScaleBiasParameter.Bind(Initializer.ParameterMap,TEXT("ScreenPositionScaleBias"),TRUE);
 		ScreenToLightParameter.Bind(Initializer.ParameterMap,TEXT("ScreenToLight"),TRUE);
+#if !UE3_RETAIL_TD
 		LightFunctionParameters.Bind(Initializer.ParameterMap,TEXT("LightFunctionParameters"),TRUE);
+#endif
 		MaterialParameters.Bind(Initializer.ParameterMap);
 	}
 
+#if UE3_RETAIL_TD
+	void SetParameters(const FSceneView* View, const FLightSceneInfo* LightSceneInfo)
+#else
 	void SetParameters( const FSceneView* View, const FLightSceneInfo* LightSceneInfo, FLOAT ShadowFadeFraction )
+#endif
 	{
 		ESceneDepthUsage DepthUsage = SceneDepthUsage_Normal;
 
@@ -85,10 +95,18 @@ public:
 				GetPixelShader(),
 				SceneColorTextureParameter,
 				TStaticSamplerState<SF_Point,AM_Clamp,AM_Clamp,AM_Clamp>::GetRHI(),
+#if UE3_RETAIL_TD
+				GSceneRenderTargets.GetEffectiveSceneColorTexture()
+#else
 				GSceneRenderTargets.GetSceneColorTexture()
+#endif
 				);
 		}
+#if UE3_RETAIL_TD
+		if (SceneDepthTextureParameter.IsBound())
+#else
 		else if(SceneDepthTextureParameter.IsBound())
+#endif
 		{
 #if PS3 || WIIU
 			UBOOL bSetSceneDepthTexture = IsValidRef(GSceneRenderTargets.GetSceneDepthTexture());
@@ -108,6 +126,10 @@ public:
 			}
 		}
 
+#if UE3_RETAIL_TD
+		RHISetViewPixelParameters(View, GetPixelShader(), &SceneDepthCalcParameter, &ScreenPositionScaleBiasParameter, NULL);
+#endif
+
 		// Set the transform from screen space to light space.
 		if ( ScreenToLightParameter.IsBound() )
 		{
@@ -124,17 +146,25 @@ public:
 			SetPixelShaderValue( GetPixelShader(), ScreenToLightParameter, ScreenToLight );
 		}
 
+#if !UE3_RETAIL_TD
 		// Output greyscale for dominant lights, since different lights will be packed into different channels if GOnePassDominantLight is enabled
 		SetPixelShaderValue( 
 			GetPixelShader(), 
 			LightFunctionParameters, 
 			FVector2D(IsDominantLightType(LightSceneInfo->LightType) ? 1.0f : 0.0f, ShadowFadeFraction));
 
+#endif
+
 		// Set additional material parameters used by the emissive shader expression.
 		// Set the flag to work around mip mapping artifacts when doing a deferred pass with textures with mips
 		// This avoids a one pixel artifact at depth discontinuities, where the lowest mip is being used
 		// Note: the one pixel line is currently only fixed on Xbox 360 and PS3, due to RHI limitations
+#if UE3_RETAIL_TD
+		FMaterialRenderContext MaterialRenderContext(LightSceneInfo->LightFunction, *LightSceneInfo->LightFunction->GetMaterial(),
+			View->Family->CurrentWorldTime, View->Family->CurrentRealTime, View);
+#else
 		FMaterialRenderContext MaterialRenderContext(LightSceneInfo->LightFunction, *LightSceneInfo->LightFunction->GetMaterial(), View->Family->CurrentWorldTime, View->Family->CurrentRealTime, View, TRUE, TRUE);
+#endif
 		MaterialParameters.Set(this, MaterialRenderContext, DepthUsage);
 	}
 
@@ -146,7 +176,9 @@ public:
 		Ar << SceneDepthCalcParameter;
 		Ar << ScreenPositionScaleBiasParameter;
 		Ar << ScreenToLightParameter;
+#if !UE3_RETAIL_TD
 		Ar << LightFunctionParameters;
+#endif
 		Ar << MaterialParameters;
 		return bShaderHasOutdatedParameters;
 	}
@@ -162,37 +194,141 @@ private:
 	FShaderParameter SceneDepthCalcParameter;
 	FShaderParameter ScreenPositionScaleBiasParameter;
 	FShaderParameter ScreenToLightParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter LightFunctionParameters;
+#endif
 	FMaterialPixelShaderParameters MaterialParameters;
 };
 
+#if UE3_RETAIL_TD
+IMPLEMENT_MATERIAL_SHADER_TYPE(,FLightFunctionPixelShader,TEXT("LightFunctionPixelShader"),TEXT("Main"),SF_Pixel,VER_DIFFUSEPOWER_DEFAULT,0);
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FLightFunctionPixelShader,TEXT("LightFunctionPixelShader"),TEXT("Main"),SF_Pixel,VER_CONTENT_RESAVE_AUGUST_2007_QA_BUILD,0);
+#endif
 
 /** The light function vertex declaration resource type. */
-class FLightFunctionVertexDeclaration : public FRenderResource
+class FLightFunctionGeometry : public FRenderResource
 {
 public:
 	FVertexDeclarationRHIRef VertexDeclarationRHI;
+#if UE3_RETAIL_TD
+	FVertexBufferRHIRef VerticesRHI;
+	FIndexBufferRHIRef IndicesRHI;
+	enum { VertexCount = 4, TriangleCount = 2 };
+#endif
 
 	/** Destructor. */
-	virtual ~FLightFunctionVertexDeclaration() {}
+	virtual ~FLightFunctionGeometry() {}
 
 	virtual void InitRHI()
 	{
 		FVertexDeclarationElementList Elements;
+#if UE3_RETAIL_TD
+		Elements.AddItem(FVertexElement(0, 0, VET_Float2, VEU_Position, 0));
+#else
 		Elements.AddItem(FVertexElement(0,0,VET_Float3,VEU_Position,0));
+#endif
 		VertexDeclarationRHI = RHICreateVertexDeclaration(Elements);
+#if UE3_RETAIL_TD
+		const FVector2D Vertices[VertexCount] = {
+			FVector2D(-1, -1), FVector2D(-1, 1), FVector2D(1, 1), FVector2D(1, -1)
+		};
+		const WORD Indices[TriangleCount * 3] = { 0, 1, 2, 0, 2, 3 };
+		VerticesRHI = RHICreateVertexBuffer(sizeof(Vertices), NULL, RUF_Static);
+		appMemcpy(RHILockVertexBuffer(VerticesRHI, 0, sizeof(Vertices), FALSE), Vertices, sizeof(Vertices));
+		RHIUnlockVertexBuffer(VerticesRHI);
+		IndicesRHI = RHICreateIndexBuffer(sizeof(WORD), sizeof(Indices), NULL, RUF_Static);
+		appMemcpy(RHILockIndexBuffer(IndicesRHI, 0, sizeof(Indices)), Indices, sizeof(Indices));
+		RHIUnlockIndexBuffer(IndicesRHI);
+#endif
 	}
 
 	virtual void ReleaseRHI()
 	{
 		VertexDeclarationRHI.SafeRelease();
+#if UE3_RETAIL_TD
+		VerticesRHI.SafeRelease();
+		IndicesRHI.SafeRelease();
+#endif
 	}
 };
 
-/** Vertex declaration for the light function fullscreen 2D quad. */
-TGlobalResource<FLightFunctionVertexDeclaration> GLightFunctionVertexDeclaration;
+static TGlobalResource<FLightFunctionGeometry> GLightFunctionGeometry;
 
+#if UE3_RETAIL_TD
+static const FMaterial* GetLightFunctionMaterial(const FLightSceneInfo& Light)
+{
+	const FMaterial* Material = Light.LightFunction ? Light.LightFunction->GetMaterial() : NULL;
+	return Material && Material->IsLightFunction() ? Material : NULL;
+}
+
+UBOOL FSceneRenderer::CheckForLightFunction(const FLightSceneInfo* Light, UINT DPGIndex) const
+{
+	if (!GetLightFunctionMaterial(*Light))
+	{
+		return FALSE;
+	}
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		if (Views(ViewIndex).VisibleLightInfos(Light->Id).DPGInfo[DPGIndex].bHasVisibleLitPrimitives)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL FSceneRenderer::RenderLightFunction(const FLightSceneInfo* Light, UINT DPGIndex)
+{
+	const FMaterial* Material = GetLightFunctionMaterial(*Light);
+	if (!Material)
+	{
+		return FALSE;
+	}
+
+	const FMaterialShaderMap* ShaderMap = Material->GetShaderMap();
+	FLightFunctionVertexShader* VertexShader = ShaderMap->GetShader<FLightFunctionVertexShader>();
+	FLightFunctionPixelShader* PixelShader = ShaderMap->GetShader<FLightFunctionPixelShader>();
+	if (!IsValidRef(Light->LightFunctionBoundShaderState))
+	{
+		DWORD Strides[MaxVertexElementCount] = { sizeof(FVector2D) };
+		Light->LightFunctionBoundShaderState = RHICreateBoundShaderState(GLightFunctionGeometry.VertexDeclarationRHI,
+			Strides, VertexShader->GetVertexShader(), PixelShader->GetPixelShader(), EGST_None);
+	}
+
+	RHISetDepthState(TStaticDepthState<FALSE,CF_Always>::GetRHI());
+	RHISetColorWriteEnable(TRUE);
+	RHISetBlendState(TStaticBlendState<BO_Add,BF_DestColor,BF_Zero,BO_Add,BF_One,BF_Zero>::GetRHI());
+	RHISetRasterizerState(TStaticRasterizerState<FM_Solid,CM_None>::GetRHI());
+	RHISetStencilState(TStaticStencilState<TRUE,CF_Equal>::GetRHI());
+	RHISetStreamSource(0, GLightFunctionGeometry.VerticesRHI, sizeof(FVector2D), 0, FALSE, 0, 1);
+
+	UBOOL bDrawn = FALSE;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		if (View.VisibleLightInfos(Light->Id).DPGInfo[DPGIndex].bHasVisibleLitPrimitives)
+		{
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+			RHISetViewParametersWithOverrides(View, View.ViewProjectionMatrix, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+			Light->SetScissorRect(&View);
+			PixelShader->SetParameters(&View, Light);
+			RHISetBoundShaderState(Light->LightFunctionBoundShaderState);
+			RHIDrawIndexedPrimitive(GLightFunctionGeometry.IndicesRHI, PT_TriangleList, 0, 0,
+				FLightFunctionGeometry::VertexCount, 0, FLightFunctionGeometry::TriangleCount);
+			bDrawn = TRUE;
+		}
+	}
+
+	RHISetDepthState(TStaticDepthState<>::GetRHI());
+	RHISetColorWriteEnable(TRUE);
+	RHISetBlendState(TStaticBlendState<>::GetRHI());
+	RHISetStencilState(TStaticStencilState<>::GetRHI());
+	RHISetScissorRect(FALSE, 0, 0, 0, 0);
+	return bDrawn;
+}
+#else
 /** Returns a fade fraction for a light function and a given view based on the appropriate fade settings. */
 static FLOAT GetLightFunctionFadeFraction(const FViewInfo& View, const FLightSceneInfo* LightSceneInfo)
 {
@@ -295,7 +431,7 @@ UBOOL FSceneRenderer::RenderLightFunction(const FLightSceneInfo* LightSceneInfo,
 			appMemzero(Strides, sizeof(Strides));
 			Strides[0] = sizeof(FVector);
 
-			LightSceneInfo->LightFunctionBoundShaderState = RHICreateBoundShaderState(GLightFunctionVertexDeclaration.VertexDeclarationRHI, Strides, VertexShader->GetVertexShader(), PixelShader->GetPixelShader(), EGST_None);
+			LightSceneInfo->LightFunctionBoundShaderState = RHICreateBoundShaderState(GLightFunctionGeometry.VertexDeclarationRHI, Strides, VertexShader->GetVertexShader(), PixelShader->GetPixelShader(), EGST_None);
 		}
 
 		const FSphere LightBounds = LightSceneInfo->GetBoundingSphere();
@@ -451,3 +587,4 @@ UBOOL FSceneRenderer::RenderLightFunction(const FLightSceneInfo* LightSceneInfo,
 	}
 	return bStencilDirty;
 }
+#endif
