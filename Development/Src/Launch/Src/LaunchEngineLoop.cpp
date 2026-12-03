@@ -7,6 +7,7 @@
 
 #if defined(UE3_RETAIL_TD)
 #include "UE3GameStartup.h"
+#include "StartupPackages.h"
 #endif
 #include "UnConsoleSupportContainer.h"
 #include "Database.h"
@@ -921,32 +922,32 @@ void appGetScriptPackageNames(TArray<FString>& PackageNames, UINT ScriptTypes, c
  * @param PackageNames The output list of package names
  * @param EngineConfigFilename Optional engine config filename to use to lookup the package settings
  */
+static void AppendConfiguredStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename)
+{
+	FConfigSection* PackagesToPreload = GConfig->GetSectionPrivate(TEXT("Engine.StartupPackages"), 0, 1,
+		EngineConfigFilename ? EngineConfigFilename : GEngineIni);
+	if (PackagesToPreload)
+	{
+		for (FConfigSectionMap::TIterator It(*PackagesToPreload); It; ++It)
+		{
+			if (It.Key() == TEXT("Package"))
+			{
+				PackageNames.AddItem(It.Value());
+			}
+		}
+	}
+}
+
 void GetNonNativeStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename=NULL, UBOOL bIsCreatingHashes=FALSE)
 {
-	// if we aren't cooking, we actually just want to use the cooked startup package as the only startup package
 	if (bIsCreatingHashes || (!GIsUCC && !GIsEditor && GUseSeekFreeLoading))
 	{
-		// make sure the startup package exists
 		PackageNames.AddItem(FString(TEXT("Startup_LOC")));
 		PackageNames.AddItem(FString(TEXT("Startup")));
 	}
 	else
 	{
-		// look for any packages that we want to force preload at startup
-		FConfigSection* PackagesToPreload = GConfig->GetSectionPrivate( TEXT("Engine.StartupPackages"), 0, 1, 
-			EngineConfigFilename ? EngineConfigFilename : GEngineIni );
-		if (PackagesToPreload)
-		{
-			// go through list and add to the array
-			for( FConfigSectionMap::TIterator It(*PackagesToPreload); It; ++It )
-			{
-				if (It.Key() == TEXT("Package"))
-				{
-					// add this package to the list to be fully loaded later
-					PackageNames.AddItem(*(It.Value()));
-				}
-			}
-		}
+		AppendConfiguredStartupPackageNames(PackageNames, EngineConfigFilename);
 	}
 }
 
@@ -1044,18 +1045,40 @@ void LoadStartupPackages()
 	UBOOL bSerializeStartupPackagesFromMemory = FALSE;
 	GConfig->GetBool(TEXT("Engine.StartupPackages"), TEXT("bSerializeStartupPackagesFromMemory"), bSerializeStartupPackagesFromMemory, GEngineIni);
 
-	// Get all native script package names.
 	TArray<FString> NativeScriptPackages;
-	appGetScriptPackageNames(NativeScriptPackages, SPT_Native | (!GUseSeekFreeLoading ? SPT_Editor : SPT_SeekfreeLoc));
-
-	// Get list of non-native startup packages.
 	TArray<FString> NonNativeStartupPackages;
-	
-	// if the user wants to skip loading these, then don't (can be helpful for deleting objects in startup packages in the editor, etc)
+#if defined(UE3_RETAIL_TD)
+	const auto RetailNativePackages = UE3::Launch::GetNativeStartupPackageNames(
+		GUseSeekFreeLoading != FALSE, UE3::Launch::GameStartup::AppendNativeScriptPackages,
+		[](std::u16string_view Name)
+		{
+			const std::wstring NativeName(Name.begin(), Name.end());
+			FString Filename;
+			return GPackageFileCache->FindPackageFile(NativeName.c_str(), NULL, Filename) != FALSE;
+		});
+	for (const auto& Name : RetailNativePackages)
+	{
+		const std::wstring NativeName(Name.begin(), Name.end());
+		NativeScriptPackages.AddItem(FString(NativeName.c_str()));
+	}
+
+	const auto StartupPackage = UE3::Launch::GetCombinedStartupPackageName(GIsEditor != FALSE, GIsUCC != FALSE);
+	if (!StartupPackage.empty())
+	{
+		const std::wstring NativeName(StartupPackage.begin(), StartupPackage.end());
+		NonNativeStartupPackages.AddItem(FString(NativeName.c_str()));
+	}
+	else
+	{
+		AppendConfiguredStartupPackageNames(NonNativeStartupPackages, GEngineIni);
+	}
+#else
+	appGetScriptPackageNames(NativeScriptPackages, SPT_Native | (!GUseSeekFreeLoading ? SPT_Editor : SPT_SeekfreeLoc));
 	if (!ParseParam(appCmdLine(), TEXT("NoLoadStartupPackages")))
 	{
 		GetNonNativeStartupPackageNames(NonNativeStartupPackages);
 	}
+#endif
 
 	if( bSerializeStartupPackagesFromMemory )
 	{
