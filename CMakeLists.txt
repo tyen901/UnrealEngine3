@@ -348,6 +348,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/PrimitiveComponentScene.cpp"
         "${stock_ue3}/Engine/Src/RenderingThread.cpp"
         "${stock_ue3}/Engine/Src/RenderResource.cpp"
+        "${stock_ue3}/Engine/Src/StaticBoundShaderState.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
         "${stock_ue3}/Engine/Src/USettings.cpp"

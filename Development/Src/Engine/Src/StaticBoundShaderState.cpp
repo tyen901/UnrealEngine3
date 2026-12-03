@@ -60,7 +60,7 @@ FBoundShaderStateRHIParamRef FGlobalBoundShaderStateResource::GetInitializedRHI(
 		DWORD VertexStreamStrides[MaxVertexElementCount];
 		appMemzero(VertexStreamStrides, sizeof(VertexStreamStrides));
 		VertexStreamStrides[0] = VertexStreamStride;
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		BoundShaderState = RHICreateBoundShaderStateD3D11(
 			VertexDeclaration,
 			VertexStreamStrides,
@@ -81,7 +81,7 @@ FBoundShaderStateRHIParamRef FGlobalBoundShaderStateResource::GetInitializedRHI(
 		DWORD VertexStreamStrides[MaxVertexElementCount];
 		appMemzero(VertexStreamStrides, sizeof(VertexStreamStrides));
 		VertexStreamStrides[0] = VertexStreamStride;
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		FBoundShaderStateRHIRef TempBoundShaderState = RHICreateBoundShaderStateD3D11(
 			VertexDeclaration,
 			VertexStreamStrides,
