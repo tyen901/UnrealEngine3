@@ -364,7 +364,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ue3stereo.cpp"
         "${stock_ue3}/Engine/Src/UnRenderUtils.cpp"
         ${retail_d3d9_runtime}
-        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/CoverGroupRenderingComponent.cpp"
         "${stock_ue3}/Engine/Src/DebugRenderSceneProxy.cpp"
@@ -619,7 +618,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         APPEND PROPERTY INCLUDE_DIRECTORIES
             "${stock_ue3}/D3D9Drv/Inc" "${editor_nvapi_SOURCE_DIR}" "${editordxmath_SOURCE_DIR}/Inc")
     set_property(SOURCE
-        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
     set_property(SOURCE
@@ -662,17 +660,11 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         unset(retail_ffmpeg_implib)
         set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "${ffmpeg_dll}")
     endforeach()
-    if(MINGW)
-        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler_47)
-    else()
-        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler)
-    endif()
     target_link_libraries(UE3RetailRuntime PUBLIC
         RetailFFmpeg::avformat RetailFFmpeg::avcodec RetailFFmpeg::avutil RetailFFmpeg::swresample dsound
         vorbisfile vorbisenc vorbis Ogg::ogg RetailOpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        EditorShaderReflection
         advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
     )
     # The mesh backends are separate from the retail editor factory registrar.

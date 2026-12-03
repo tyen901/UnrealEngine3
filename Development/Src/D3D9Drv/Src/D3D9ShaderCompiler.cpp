@@ -7,16 +7,127 @@
 #include "D3D9Debug.h"
 #include "D3D9ShaderBytecode.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#pragma pack(push, 8)
+#include "../../../External/DirectX9/Include/d3dx9.h"
+#pragma pack(pop)
+#include "WindowsStructuredException.h"
+#endif
+
 #if !UE3_LEAN_AND_MEAN
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+using FD3D9ShaderMacro = D3DXMACRO;
+using FD3D9ShaderInclude = ID3DXInclude;
+using FD3D9ShaderIncludeType = D3DXINCLUDE_TYPE;
+using FD3D9CompilerBuffer = ID3DXBuffer;
+
+namespace
+{
+static_assert(sizeof(D3DXMACRO) == 8);
+static_assert(sizeof(D3DXCONSTANT_DESC) == 0x30);
+
+struct FRetailD3DX9Compiler
+{
+	HMODULE Module = NULL;
+	DWORD LoadError = 0;
+	const ANSICHAR* MissingExport = NULL;
+	decltype(&D3DXCompileShader) Compile = NULL;
+	decltype(&D3DXPreprocessShader) Preprocess = NULL;
+	decltype(&D3DXDisassembleShader) Disassemble = NULL;
+	decltype(&D3DXDebugMute) DebugMute = NULL;
+
+	FRetailD3DX9Compiler()
+	{
+		Module = LoadLibraryExW(L"d3dx9_35.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+		if (!Module)
+		{
+			LoadError = GetLastError();
+			return;
+		}
+		Compile = LoadExport<decltype(Compile)>("D3DXCompileShader");
+		Preprocess = LoadExport<decltype(Preprocess)>("D3DXPreprocessShader");
+		Disassemble = LoadExport<decltype(Disassemble)>("D3DXDisassembleShader");
+		DebugMute = LoadExport<decltype(DebugMute)>("D3DXDebugMute");
+	}
+
+	~FRetailD3DX9Compiler()
+	{
+		if (Module)
+			FreeLibrary(Module);
+	}
+
+	UBOOL IsAvailable() const
+	{
+		return Module && !MissingExport;
+	}
+
+	FString GetError() const
+	{
+		if (MissingExport)
+			return FString::Printf(TEXT("d3dx9_35.dll does not export %s."), ANSI_TO_TCHAR(MissingExport));
+		return FString::Printf(TEXT("Could not load the Win32 d3dx9_35.dll (Windows error %u). Install the Microsoft DirectX End-User Runtimes (June 2010)."), LoadError);
+	}
+
+private:
+	template<class T>
+	T LoadExport(const ANSICHAR* Name)
+	{
+		T Result = reinterpret_cast<T>(GetProcAddress(Module, Name));
+		if (!Result && !MissingExport)
+			MissingExport = Name;
+		return Result;
+	}
+};
+
+const FRetailD3DX9Compiler& GetRetailD3DX9Compiler()
+{
+	static const FRetailD3DX9Compiler Compiler;
+	return Compiler;
+}
+
+struct FRetailD3DXCompileCall
+{
+	const FRetailD3DX9Compiler& Compiler;
+	LPCSTR Source;
+	UINT SourceLength;
+	const D3DXMACRO* Macros;
+	ID3DXInclude* Includes;
+	LPCSTR Entry;
+	LPCSTR Profile;
+	DWORD Flags;
+	ID3DXBuffer** Shader;
+	ID3DXBuffer** Errors;
+	ID3DXConstantTable** ConstantTable;
+
+	static int Invoke(void* Context)
+	{
+		const FRetailD3DXCompileCall& Call = *static_cast<FRetailD3DXCompileCall*>(Context);
+		return Call.Compiler.Compile(Call.Source, Call.SourceLength, Call.Macros, Call.Includes,
+			Call.Entry, Call.Profile, Call.Flags, Call.Shader, Call.Errors, Call.ConstantTable);
+	}
+
+	static int HandleFault(void*, void*)
+	{
+		return EXCEPTION_EXECUTE_HANDLER;
+	}
+};
+}
+#else
+using FD3D9ShaderMacro = D3D_SHADER_MACRO;
+using FD3D9ShaderInclude = ID3DInclude;
+using FD3D9ShaderIncludeType = D3D_INCLUDE_TYPE;
+using FD3D9CompilerBuffer = ID3DBlob;
+#endif
 
 /**
  * An implementation of the HLSL include interface to access a FShaderCompilerEnvironment.
  */
-class FD3DIncludeEnvironment : public ID3DInclude
+class FD3DIncludeEnvironment : public FD3D9ShaderInclude
 {
 public:
 
-	STDMETHOD(Open)(D3D_INCLUDE_TYPE Type,LPCSTR Name,LPCVOID ParentData,LPCVOID* Data,UINT* Bytes)
+	STDMETHOD(Open)(FD3D9ShaderIncludeType Type,LPCSTR Name,LPCVOID ParentData,LPCVOID* Data,UINT* Bytes)
 	{
 		FString Filename(ANSI_TO_TCHAR(Name));
 
@@ -103,7 +214,7 @@ static FString D3D9CreateShaderCompileCommandLine(
 	const FString& IncludePath, 
 	const TCHAR* EntryFunction, 
 	const TCHAR* ShaderProfile, 
-	D3D_SHADER_MACRO *Macros,
+	FD3D9ShaderMacro *Macros,
 	DWORD CompileFlags,
 	UBOOL bPreprocessedCommandLine
 	)
@@ -178,15 +289,31 @@ static FString D3D9CreateShaderCompileCommandLine(
 static void D3D9PreProcessShader(
 	const TCHAR* SourceFilename,
 	const FString& SourceFile,
-	const TArray<D3D_SHADER_MACRO>& Macros,
+	const TArray<FD3D9ShaderMacro>& Macros,
 	FD3DIncludeEnvironment& IncludeEnvironment,
 	const TCHAR* ShaderPath
 	)
 {
-	TRefCountPtr<ID3DBlob> ShaderText;
-	TRefCountPtr<ID3DBlob> PreProcessErrors;
+	TRefCountPtr<FD3D9CompilerBuffer> ShaderText;
+	TRefCountPtr<FD3D9CompilerBuffer> PreProcessErrors;
 
 	FTCHARToANSI AnsiSourceFile(*SourceFile);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FRetailD3DX9Compiler& Compiler = GetRetailD3DX9Compiler();
+	if (!Compiler.IsAvailable())
+	{
+		warnf(NAME_Warning, TEXT("%s"), *Compiler.GetError());
+		return;
+	}
+
+	const HRESULT PreProcessHR = Compiler.Preprocess((ANSICHAR*)AnsiSourceFile, AnsiSourceFile.Length(),
+		&Macros(0), &IncludeEnvironment, ShaderText.GetInitReference(), PreProcessErrors.GetInitReference());
+	if (FAILED(PreProcessHR) && !PreProcessErrors)
+	{
+		warnf(NAME_Warning, TEXT("Preprocess failed for shader %s (0x%08x)"), SourceFilename, DWORD(PreProcessHR));
+		return;
+	}
+#else
 	HRESULT PreProcessHR = D3DPreprocess(
 		(ANSICHAR*)AnsiSourceFile,
 		AnsiSourceFile.Length(),
@@ -195,6 +322,7 @@ static void D3D9PreProcessShader(
 		&IncludeEnvironment,
 		ShaderText.GetInitReference(),
 		PreProcessErrors.GetInitReference());
+#endif
 
 	if(FAILED(PreProcessHR))
 	{
@@ -240,26 +368,96 @@ static void D3D9PreProcessShader(
 	DWORD CompileFlags,
 	const FShaderCompilerEnvironment& Environment,
 	FShaderCompilerOutput& Output,
-	TArray<D3D_SHADER_MACRO>& Macros,
+	TArray<FD3D9ShaderMacro>& Macros,
 	TArray<FD3D9ConstantDesc>& Constants,
 	FString& DisassemblyString,
 	TArray<FString>& FilteredErrors
+#if UE3_RETAIL_NATIVE_LOOKUP
+	, INT AttributeMacroIndex
+#endif
 	)
 {
 	const FString SourceFile = LoadShaderSourceFile(SourceFilename);
 
-	TRefCountPtr<ID3DBlob> Shader;
-	TRefCountPtr<ID3DBlob> Errors;
+	TRefCountPtr<FD3D9CompilerBuffer> Shader;
+	TRefCountPtr<FD3D9CompilerBuffer> Errors;
 	FD3DIncludeEnvironment IncludeEnvironment(Environment);
 
-	TRefCountPtr<ID3DBlob> Disassembly;
+	TRefCountPtr<FD3D9CompilerBuffer> Disassembly;
 	FTCHARToANSI AnsiSourceFile(*SourceFile);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FRetailD3DX9Compiler& Compiler = GetRetailD3DX9Compiler();
+	if (!Compiler.IsAvailable())
+	{
+		FilteredErrors.AddItem(Compiler.GetError());
+		return FALSE;
+	}
+
+	TRefCountPtr<ID3DXConstantTable> ConstantTable;
+	FTCHARToANSI EntryAnsi(FunctionName);
+	FTCHARToANSI ProfileAnsi(ShaderProfile);
+	FRetailD3DXCompileCall Call = { Compiler, (ANSICHAR*)AnsiSourceFile, UINT(AnsiSourceFile.Length()),
+		&Macros(0), &IncludeEnvironment, (ANSICHAR*)EntryAnsi, (ANSICHAR*)ProfileAnsi, CompileFlags,
+		Shader.GetInitReference(), Errors.GetInitReference(), ConstantTable.GetInitReference() };
+
+	Compiler.DebugMute(TRUE);
+	int Status;
+	if (!RunWin32Structured(FRetailD3DXCompileCall::Invoke, FRetailD3DXCompileCall::HandleFault, &Call, &Status) &&
+		!RunWin32Structured(FRetailD3DXCompileCall::Invoke, FRetailD3DXCompileCall::HandleFault, &Call, &Status))
+	{
+		const_cast<ANSICHAR*>(Macros(AttributeMacroIndex).Definition)[0] = '0';
+		Call.Flags |= D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
+		if (!RunWin32Structured(FRetailD3DXCompileCall::Invoke, FRetailD3DXCompileCall::HandleFault, &Call, &Status))
+			Status = E_FAIL;
+	}
+	Compiler.DebugMute(FALSE);
+	const HRESULT Result = HRESULT(Status);
+
+	if (SUCCEEDED(Result))
+	{
+		D3DXCONSTANTTABLE_DESC Description;
+		if (!Shader || !ConstantTable || FAILED(ConstantTable->GetDesc(&Description)))
+		{
+			FilteredErrors.AddItem(TEXT("D3DXCompileShader returned no valid shader constant table."));
+			return FALSE;
+		}
+		for (UINT Index = 0; Index < Description.Constants; ++Index)
+		{
+			D3DXCONSTANT_DESC NativeConstant;
+			UINT Count = 1;
+			const D3DXHANDLE Handle = ConstantTable->GetConstant(NULL, Index);
+			if (FAILED(ConstantTable->GetConstantDesc(Handle, &NativeConstant, &Count)))
+			{
+				FilteredErrors.AddItem(TEXT("Could not read the D3DX shader constant description."));
+				return FALSE;
+			}
+			if (strlen(NativeConstant.Name) >= FD3D9ConstantDesc::MaxNameLength)
+			{
+				FilteredErrors.AddItem(TEXT("D3DX shader constant name exceeds the parameter record."));
+				return FALSE;
+			}
+			FD3D9ConstantDesc& Constant = *new(Constants) FD3D9ConstantDesc;
+			appStrncpyANSI(Constant.Name, NativeConstant.Name, FD3D9ConstantDesc::MaxNameLength);
+			Constant.bIsSampler = NativeConstant.RegisterSet == D3DXRS_SAMPLER;
+			Constant.RegisterIndex = NativeConstant.RegisterIndex;
+			Constant.RegisterCount = NativeConstant.RegisterCount;
+		}
+		const HRESULT DisassembleResult = Compiler.Disassemble(
+			static_cast<const DWORD*>(Shader->GetBufferPointer()), FALSE, NULL, Disassembly.GetInitReference());
+		if (FAILED(DisassembleResult))
+		{
+			FilteredErrors.AddItem(FString::Printf(TEXT("D3DXDisassembleShader failed (0x%08x)."), DWORD(DisassembleResult)));
+			return FALSE;
+		}
+	}
+#else
 	HRESULT Result = CompileD3D9ShaderBytecode((ANSICHAR*)AnsiSourceFile, AnsiSourceFile.Length(),
 		&Macros(0), &IncludeEnvironment, TCHAR_TO_ANSI(FunctionName), TCHAR_TO_ANSI(ShaderProfile),
 		CompileFlags, &Constants, [](void* Context, const FD3D9ConstantDesc& Constant)
 		{
 			static_cast<TArray<FD3D9ConstantDesc>*>(Context)->AddItem(Constant);
 		}, Shader.GetInitReference(), Errors.GetInitReference(), Disassembly.GetInitReference());
+#endif
 
 	if(FAILED(Result))
 	{
@@ -300,7 +498,7 @@ static void D3D9PreProcessShader(
 	LPCSTR IncludePath,
 	DWORD CompileFlags,
 	const FShaderCompilerEnvironment& Environment,
-	TArray<D3D_SHADER_MACRO>& Macros
+	TArray<FD3D9ShaderMacro>& Macros
 	)
 {
 	EWorkerJobType JobType = WJT_D3D9Shader;
@@ -330,7 +528,7 @@ static void D3D9PreProcessShader(
 
 	for (INT MacroIndex = 0; MacroIndex < Macros.Num() - 1; MacroIndex++)
 	{
-		D3D_SHADER_MACRO CurrentMacro = Macros(MacroIndex);
+		FD3D9ShaderMacro CurrentMacro = Macros(MacroIndex);
 		check( CurrentMacro.Name);
 		WorkerInputAppendMemory(CurrentMacro.Name, appStrlen(CurrentMacro.Name), WorkerInput);
 		WorkerInputAppendMemory(CurrentMacro.Definition, appStrlen(CurrentMacro.Definition), WorkerInput);
@@ -377,6 +575,9 @@ static UBOOL FinishCompilingD3D9Shader(
 	UINT NumInstructions = 0;
 	if (bShaderCompileSucceeded)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Parse(*DisassemblyString, TEXT("// approximately "), (DWORD&)NumInstructions);
+#else
 		// Extract the instruction count from the disassembly text.
 		if (Parse(
 			*DisassemblyString,
@@ -429,6 +630,8 @@ static UBOOL FinishCompilingD3D9Shader(
 			NewError.StrippedErrorMessage = FString::Printf(TEXT("Vertex shader uses too many constant registers for Shader Model 3.0! (Used %u, Minimum guaranteed in VS3.0 is 256)"), LargestConstantRegister + 1);
 			Output.Errors.AddItem(NewError);
 		}
+#endif
+
 	}
 
 	if (bShaderCompileSucceeded)
@@ -582,14 +785,14 @@ UBOOL D3D9BeginCompileShader(
 	TArray<FD3D9ConstantDesc> Constants;
 	FString DisassemblyString;
 
-	// Translate the input environment's definitions to D3D_SHADER_MACROs.
-	TArray<D3D_SHADER_MACRO> Macros;
+	// Translate the input environment's definitions to FD3D9ShaderMacros.
+	TArray<FD3D9ShaderMacro> Macros;
 	for(TMap<FName,FString>::TConstIterator DefinitionIt(Environment.Definitions);DefinitionIt;++DefinitionIt)
 	{
 		FString Name = DefinitionIt.Key().ToString();
 		FString Definition = DefinitionIt.Value();
 
-		D3D_SHADER_MACRO* Macro = new(Macros) D3D_SHADER_MACRO;
+		FD3D9ShaderMacro* Macro = new(Macros) FD3D9ShaderMacro;
 		Macro->Name = new ANSICHAR[Name.Len() + 1];
 		appStrncpyANSI( (ANSICHAR*)Macro->Name, TCHAR_TO_ANSI(*Name), Name.Len()+1 );
 		Macro->Definition = new ANSICHAR[Definition.Len() + 1];
@@ -597,7 +800,7 @@ UBOOL D3D9BeginCompileShader(
 	}
 	
 	// set the COMPILER type
-	D3D_SHADER_MACRO* Macro = new(Macros) D3D_SHADER_MACRO;
+	FD3D9ShaderMacro* Macro = new(Macros) FD3D9ShaderMacro;
 #define COMPILER_NAME "COMPILER_HLSL"
 	Macro->Name = appStrcpyANSI(
 		new ANSICHAR[strlen(COMPILER_NAME) + 1], 
@@ -606,12 +809,16 @@ UBOOL D3D9BeginCompileShader(
 		);
 	Macro->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 	
+#if UE3_RETAIL_NATIVE_LOOKUP
+	DWORD CompileFlags = 0;
+#else
 	DWORD CompileFlags = D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
 	if (DEBUG_SHADERS) 
 	{
 		//add the debug flags
 		CompileFlags |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
 	}
+#endif
 
 	for(INT FlagIndex = 0;FlagIndex < Environment.CompilerFlags.Num();FlagIndex++)
 	{
@@ -641,12 +848,12 @@ UBOOL D3D9BeginCompileShader(
 		}
 		if (bShaderModel2)
 		{
-			D3D_SHADER_MACRO* Blending = new(Macros) D3D_SHADER_MACRO;
+			FD3D9ShaderMacro* Blending = new(Macros) FD3D9ShaderMacro;
 			Blending->Name = appStrcpyANSI(new ANSICHAR[sizeof("SUPPORTS_FP_BLENDING")],
 				sizeof("SUPPORTS_FP_BLENDING"), "SUPPORTS_FP_BLENDING");
 			Blending->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "0");
 
-			D3D_SHADER_MACRO* ShaderModel = new(Macros) D3D_SHADER_MACRO;
+			FD3D9ShaderMacro* ShaderModel = new(Macros) FD3D9ShaderMacro;
 			ShaderModel->Name = appStrcpyANSI(new ANSICHAR[sizeof("SM2_PROFILE")],
 				sizeof("SM2_PROFILE"), "SM2_PROFILE");
 			ShaderModel->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
@@ -666,7 +873,7 @@ UBOOL D3D9BeginCompileShader(
 		}
 
 		// Set SM3_PROFILE, which indicates that we are compiling for sm3.  
-		D3D_SHADER_MACRO* MacroSM3Profile = new(Macros) D3D_SHADER_MACRO;
+		FD3D9ShaderMacro* MacroSM3Profile = new(Macros) FD3D9ShaderMacro;
 		MacroSM3Profile->Name = appStrcpyANSI(
 			new ANSICHAR[strlen("SM3_PROFILE") + 1], 
 			strlen("SM3_PROFILE") + 1,
@@ -676,7 +883,10 @@ UBOOL D3D9BeginCompileShader(
 #endif
 
 		// Add a define that indicates whether the compiler supports attributes such as [unroll]
-		D3D_SHADER_MACRO* MacroCompilerSupportsAttributes = new(Macros) D3D_SHADER_MACRO;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const INT AttributeMacroIndex = Macros.Num();
+#endif
+		FD3D9ShaderMacro* MacroCompilerSupportsAttributes = new(Macros) FD3D9ShaderMacro;
 		MacroCompilerSupportsAttributes->Name = appStrcpyANSI(
 			new ANSICHAR[strlen("COMPILER_SUPPORTS_ATTRIBUTES") + 1], 
 			strlen("COMPILER_SUPPORTS_ATTRIBUTES") + 1,
@@ -685,7 +895,7 @@ UBOOL D3D9BeginCompileShader(
 		MacroCompilerSupportsAttributes->Definition = appStrcpyANSI(new ANSICHAR[2], 2, "1");
 
 		// Terminate the Macros list.
-		D3D_SHADER_MACRO* TerminatorMacro = new(Macros) D3D_SHADER_MACRO;
+		FD3D9ShaderMacro* TerminatorMacro = new(Macros) FD3D9ShaderMacro;
 		TerminatorMacro->Name = NULL;
 		TerminatorMacro->Definition = NULL;
 
@@ -722,6 +932,9 @@ UBOOL D3D9BeginCompileShader(
 				Constants,
 				DisassemblyString,
 				FilteredErrors
+#if UE3_RETAIL_NATIVE_LOOKUP
+				, AttributeMacroIndex
+#endif
 				);
 
 			// Process compilation results
