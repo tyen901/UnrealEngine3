@@ -58,6 +58,24 @@ FArchive& operator<<( FArchive& Ar, FBspSurf& Surf )
 	DWORD LightingChannels = Surf.LightingChannels.Bitfield;
 	Ar << LightingChannels;
 	Surf.LightingChannels.Bitfield = LightingChannels;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
+	{
+		Surf.iLightmassIndex = 0;
+	}
+	else
+	{
+		Ar << Surf.iLightmassIndex;
+	}
+
+	// If transacting, we do want to serialize the temporary visibility
+	// flags; but not in any other situation
+	if ( Ar.IsTransacting() )
+	{
+		Ar << Surf.bHiddenEdTemporary;
+		Ar << Surf.bHiddenEdLevel;
+	}
+#endif
 	return Ar;
 }
 

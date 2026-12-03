@@ -155,7 +155,11 @@ void UModel::Serialize(FArchive& Ar)
 		}
 	}
 	Ar << Surfs;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	Verts.BulkSerialize(Ar);
+#else
+	Verts.BulkSerialize(Ar, FVert::GetSizeForBulkSerialization(Ar));
+#endif
 	Ar << NumSharedSides << NumZones;
 	for (INT Index = 0; Index < NumZones; ++Index)
 	{
@@ -167,8 +171,79 @@ void UModel::Serialize(FArchive& Ar)
 	Leaves.BulkSerialize(Ar);
 	Ar << RootOutside << Linked;
 	PortalNodes.BulkSerialize(Ar);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	Edges.BulkSerialize(Ar);
+#else
+	if (Ar.Ver() < VER_REMOVED_SHADOW_VOLUMES)
+	{
+		TArray<FMeshEdge> LegacyEdges;
+		LegacyEdges.BulkSerialize(Ar);
+	}
+
+#endif
 	Ar << NumUniqueVertices << VertexBuffer;
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if(GIsEditor)
+	{
+		CalculateUniqueVertCount();
+	}
+
+	// serialize the lighting guid if it's there
+	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
+	{
+		LightingGuid = appCreateGuid();
+	}
+	else
+	{
+		Ar << LightingGuid;
+	}
+
+ 	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
+ 	{
+		FLightmassPrimitiveSettings TempSettings(EC_NativeConstructor);
+		LightmassSettings.AddItem(TempSettings);
+ 	}
+	else
+	{
+		Ar << LightmassSettings;
+	}
+#endif
 }
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UModel::CalculateUniqueVertCount()
+{
+	NumUniqueVertices = Points.Num();
+
+	if(NumUniqueVertices == 0 && Polys != NULL)
+	{
+		TArray<FVector> UniquePoints;
+
+		for(INT PolyIndex(0); PolyIndex < Polys->Element.Num(); ++PolyIndex)
+		{
+			for(INT VertIndex(0); VertIndex < Polys->Element(PolyIndex).Vertices.Num(); ++VertIndex)
+			{
+				UBOOL bAlreadyAdded(FALSE);
+				for(INT UniqueIndex(0); UniqueIndex < UniquePoints.Num(); ++UniqueIndex)
+				{
+					if(Polys->Element(PolyIndex).Vertices(VertIndex) == UniquePoints(UniqueIndex))
+					{
+						bAlreadyAdded = TRUE;
+						break;
+					}
+				}
+
+				if(!bAlreadyAdded)
+				{
+					UniquePoints.Push(Polys->Element(PolyIndex).Vertices(VertIndex));
+				}
+			}
+		}
+
+		NumUniqueVertices = UniquePoints.Num();
+	}
+}
+#endif
 
 #endif

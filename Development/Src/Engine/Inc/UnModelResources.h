@@ -31,10 +31,42 @@ public:
 	{
 		Ar << Vert.pVertex << Vert.iSide << Vert.ShadowTexCoord;
 #if !CONSOLE
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Ar << Vert.BackfaceShadowTexCoord;
+#else
+		UBOOL const bIsCookedForConsole = IsPackageCookedForConsole(Ar);
+		if ( !bIsCookedForConsole && (!Ar.IsSaving() || !GIsCooking || !(GCookingTarget & UE3::PLATFORM_Console)) )
+		{
+			Ar << Vert.BackfaceShadowTexCoord;
+		}
+#endif
 #endif
 		return Ar;
 	}
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	/**
+	 * Returns the size to be used for bulk serialization. This is != sizeof(FVert) on the PC in
+	 * case we are cooking for console.
+	 *
+	 * @param	Ar	Archive used for serialization
+	 * @return	size we are serializing out with current flags
+	 */
+	static INT GetSizeForBulkSerialization( FArchive &Ar )
+	{
+#if !CONSOLE
+		UBOOL const bIsCookedForConsole = IsPackageCookedForConsole(Ar);
+		if( bIsCookedForConsole || ( Ar.IsSaving() && GIsCooking && (GCookingTarget & UE3::PLATFORM_Console) ) )
+		{
+			return sizeof(FVert) - sizeof(FVector2D);
+		}
+		else
+#endif
+		{
+			return sizeof(FVert);
+		}
+	}
+#endif
 };
 
 //
@@ -345,7 +377,9 @@ class UModel : public UObject
 	TArray<INT>					LeafHulls;
 	TArray<FLeaf>				Leaves;
 	TArray<INT>					PortalNodes;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TArray<FMeshEdge>		Edges;
+#endif
 
 	TArray<FLightmassPrimitiveSettings>	LightmassSettings;
 
@@ -545,6 +579,10 @@ class UModel : public UObject
 	friend class AVolume;
 
 private:
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void CalculateUniqueVertCount();
+#endif
+
 	UBOOL PointCheck
 	(
 		FCheckResult	&Result,
