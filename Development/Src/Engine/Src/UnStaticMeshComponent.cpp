@@ -1,0 +1,359 @@
+/*=============================================================================
+	UnStaticMeshComponent.cpp: Retail static mesh component and instance data.
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+
+#if UE3_RETAIL_TD
+#include "EngineDecalClasses.h"
+
+#if PLATFORM_32BITS
+static_assert(sizeof(FStaticMeshComponentLODInfo) == 0x1c, "Retail mesh instance LOD stride");
+static_assert(offsetof(FStaticMeshComponentLODInfo, ShadowVertexBuffers) == 0x0c, "Retail vertex shadow references");
+static_assert(offsetof(FStaticMeshComponentLODInfo, LightMap) == 0x18, "Retail LOD light map");
+static_assert(sizeof(UStaticMeshComponent) == 0x210, "Retail StaticMeshComponent allocation");
+static_assert(offsetof(UStaticMeshComponent, ForcedLodModel) == 0x1c8, "Retail forced LOD");
+static_assert(offsetof(UStaticMeshComponent, PreviousLODLevel) == 0x1cc, "Retail prior LOD");
+static_assert(offsetof(UStaticMeshComponent, StaticMesh) == 0x1d0, "Retail mesh property");
+static_assert(offsetof(UStaticMeshComponent, WireframeColor) == 0x1d4, "Retail wireframe property");
+static_assert(offsetof(UStaticMeshComponent, OverriddenLightMapResolution) == 0x1dc, "Retail lightmap resolution");
+static_assert(offsetof(UStaticMeshComponent, SubDivisionStepSize) == 0x1e0, "Retail vertex light step");
+static_assert(offsetof(UStaticMeshComponent, MinSubDivisions) == 0x1e4, "Retail minimum light subdivisions");
+static_assert(offsetof(UStaticMeshComponent, MaxSubDivisions) == 0x1e8, "Retail maximum light subdivisions");
+static_assert(offsetof(UStaticMeshComponent, IrrelevantLights) == 0x1f0, "Retail irrelevant light references");
+static_assert(offsetof(UStaticMeshComponent, LODData) == 0x1fc, "Retail instance LOD maps");
+#endif
+
+UStaticMeshComponent::UStaticMeshComponent()
+{
+}
+
+void UStaticMeshComponent::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	Ar << LODData;
+	if (StaticMesh)
+	{
+		StaticMesh->bNeedsCPUAccess = bAcceptsDecals && bAcceptsDecalsDuringGameplay;
+	}
+}
+
+void UStaticMeshComponent::InitLightMapResources()
+{
+	for (INT LODIndex = 0; LODIndex < LODData.Num(); ++LODIndex)
+	{
+		if (LODData(LODIndex).LightMap)
+		{
+			LODData(LODIndex).LightMap->InitResources();
+		}
+	}
+}
+
+void UStaticMeshComponent::PostLoad()
+{
+	Super::PostLoad();
+	InitLightMapResources();
+}
+
+void UStaticMeshComponent::PostEditUndo()
+{
+	InitLightMapResources();
+	Super::PostEditUndo();
+}
+
+void UStaticMeshComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
+{
+	for (INT LODIndex = 0; LODIndex < LODData.Num(); ++LODIndex)
+	{
+		if (LODData(LODIndex).LightMap)
+		{
+			LODData(LODIndex).LightMap->AddReferencedObjects(ObjectArray);
+		}
+	}
+}
+
+UBOOL UStaticMeshComponent::AreNativePropertiesIdenticalTo(UComponent* Other) const
+{
+	return Super::AreNativePropertiesIdenticalTo(Other)
+		&& !LODData.Num() && !static_cast<UStaticMeshComponent*>(Other)->LODData.Num();
+}
+
+void UStaticMeshComponent::Attach()
+{
+	for (INT LODIndex = 0; LODIndex < LODData.Num(); ++LODIndex)
+	{
+		FStaticMeshComponentLODInfo& LOD = LODData(LODIndex);
+		if (LOD.LightMap && LODIndex < StaticMesh->LODModels.Num())
+		{
+			const FLightMap1D* VertexLightMap = LOD.LightMap->GetLightMap1D();
+			if (LODData.Num() != StaticMesh->LODModels.Num() ||
+				(VertexLightMap && VertexLightMap->NumSamples() != StaticMesh->LODModels(LODIndex).NumVertices))
+			{
+				LOD.LightMap = NULL;
+			}
+		}
+	}
+	TickGroup = TickGroup < TG_PostAsyncWork ? (BlockActors ? TG_PreAsyncWork : TG_DuringAsyncWork) : TG_PostAsyncWork;
+	Super::Attach();
+}
+
+UBOOL UStaticMeshComponent::SetStaticMesh(UStaticMesh* NewMesh)
+{
+	if (NewMesh == StaticMesh || (Owner && Owner->IsStatic()))
+	{
+		return FALSE;
+	}
+
+	TermComponentRBPhys(NULL);
+	{
+		FComponentReattachContext Reattach(this);
+		StaticMesh = NewMesh;
+	}
+	if (IsAttached())
+	{
+		InitComponentRBPhys(Owner && Owner->Physics != PHYS_RigidBody);
+	}
+	return TRUE;
+}
+
+void UStaticMeshComponent::execSetStaticMesh(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UStaticMesh, NewMesh);
+	P_FINISH;
+	*(UBOOL*)Result = SetStaticMesh(NewMesh);
+}
+IMPLEMENT_FUNCTION(UStaticMeshComponent, INDEX_NONE, execSetStaticMesh);
+
+void UStaticMeshComponent::execDisableRBCollisionWithSMC(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UStaticMeshComponent, OtherSMC);
+	P_GET_UBOOL(bDisabled);
+	P_FINISH;
+	DisableRBCollisionWithSMC(OtherSMC, bDisabled);
+}
+IMPLEMENT_FUNCTION(UStaticMeshComponent, INDEX_NONE, execDisableRBCollisionWithSMC);
+
+namespace
+{
+const Native* FindStaticMeshComponentNative(const TCHAR* Name)
+{
+	static const Native DisableRBCollision = static_cast<Native>(&UStaticMeshComponent::execDisableRBCollisionWithSMC);
+	static const Native SetStaticMesh = static_cast<Native>(&UStaticMeshComponent::execSetStaticMesh);
+	if (appStrcmp(Name, TEXT("intUStaticMeshComponentexecDisableRBCollisionWithSMC")) == 0)
+	{
+		return &DisableRBCollision;
+	}
+	if (appStrcmp(Name, TEXT("intUStaticMeshComponentexecSetStaticMesh")) == 0)
+	{
+		return &SetStaticMesh;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailStaticMeshComponentRegistrant(INT& Lookup)
+{
+	UStaticMeshComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindStaticMeshComponentNative);
+}
+
+INT UStaticMeshComponent::GetNumElements() const
+{
+	return StaticMesh ? StaticMesh->LODModels(0).Elements.Num() : 0;
+}
+
+UMaterialInterface* UStaticMeshComponent::GetMaterial(INT MaterialIndex) const
+{
+	return GetMaterial(MaterialIndex, 0);
+}
+
+UMaterialInterface* UStaticMeshComponent::GetMaterial(INT MaterialIndex, INT LOD) const
+{
+	if (MaterialIndex < Materials.Num() && Materials(MaterialIndex))
+	{
+		return Materials(MaterialIndex);
+	}
+	if (StaticMesh && LOD < StaticMesh->LODModels.Num())
+	{
+		const TArray<FStaticMeshElement>& Elements = StaticMesh->LODModels(LOD).Elements;
+		if (MaterialIndex < Elements.Num())
+		{
+			MaterialIndex = Elements(MaterialIndex).MaterialIndex;
+		}
+		for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
+		{
+			const FStaticMeshElement& Element = Elements(ElementIndex);
+			if (Element.MaterialIndex == MaterialIndex)
+			{
+				return Element.Material;
+			}
+		}
+	}
+	return NULL;
+}
+
+UBOOL UStaticMeshComponent::UsesOnlyUnlitMaterials() const
+{
+	if (!StaticMesh)
+	{
+		return FALSE;
+	}
+	for (INT ElementIndex = 0; ElementIndex < GetNumElements(); ++ElementIndex)
+	{
+		UMaterialInterface* Interface = GetMaterial(ElementIndex);
+		UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
+		if (!Material || Material->LightingModel != MLM_Unlit)
+		{
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+UBOOL UStaticMeshComponent::GetLightMapResolution(INT& Width, INT& Height) const
+{
+	Width = Height = StaticMesh
+		? (bOverrideLightMapResolution ? OverriddenLightMapResolution : StaticMesh->LightMapResolution)
+		: 0;
+	return FALSE;
+}
+
+void UStaticMeshComponent::GetLightAndShadowMapMemoryUsage(INT& LightMapMemoryUsage, INT& ShadowMapMemoryUsage) const
+{
+	LightMapMemoryUsage = ShadowMapMemoryUsage = 0;
+	if (!HasStaticShadowing() || !StaticMesh)
+	{
+		return;
+	}
+
+	INT Width, Height;
+	GetLightMapResolution(Width, Height);
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(0);
+	const INT Coefficients = GSystemSettings.bAllowDirectionalLightMaps ? NUM_DIRECTIONAL_LIGHTMAP_COEF : 1;
+	if (Width > 0 && Height > 0 && StaticMesh->LightMapCoordinateIndex >= 0 &&
+		UINT(StaticMesh->LightMapCoordinateIndex) < LOD.VertexBuffer.GetNumTexCoords())
+	{
+		const FLOAT LightMapBytesPerTexel = 0.665f;
+		const FLOAT ShadowMapBytesPerTexel = 1.33f;
+		const FLOAT ShadowMapBytes = FLOAT(Width) * FLOAT(Height) * ShadowMapBytesPerTexel;
+		const FLOAT LightMapBytes = static_cast<FLOAT>(static_cast<long double>(Coefficients) * Width * Height * LightMapBytesPerTexel);
+		ShadowMapMemoryUsage = appTrunc(ShadowMapBytes);
+		LightMapMemoryUsage = appTrunc(LightMapBytes);
+	}
+	else
+	{
+		ShadowMapMemoryUsage = LOD.NumVertices * sizeof(FColor);
+		LightMapMemoryUsage = Coefficients * LOD.NumVertices * sizeof(FColor);
+	}
+}
+
+void UStaticMeshComponent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	OverriddenLightMapResolution = OverriddenLightMapResolution > 0
+		? appRoundUpToPowerOfTwo(OverriddenLightMapResolution) : 0;
+	for (INT MaterialIndex = 0; MaterialIndex < Materials.Num(); ++MaterialIndex)
+	{
+		if (Materials(MaterialIndex) && Materials(MaterialIndex)->IsA(UDecalMaterial::StaticClass()))
+		{
+			Materials(MaterialIndex) = NULL;
+		}
+	}
+	SubDivisionStepSize = Clamp(SubDivisionStepSize, 1, 128);
+	MaxSubDivisions = Clamp(MaxSubDivisions, 2, 50);
+	MinSubDivisions = Clamp(MinSubDivisions, 2, MaxSubDivisions);
+	if (StaticMesh)
+	{
+		StaticMesh->bNeedsCPUAccess = bAcceptsDecals && bAcceptsDecalsDuringGameplay;
+	}
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void UStaticMeshComponent::StripData(UE3::EPlatformType, UBOOL)
+{
+	for (INT LODIndex = 0; LODIndex < LODData.Num(); ++LODIndex)
+	{
+		if (LODData(LODIndex).LightMap)
+		{
+			LODData(LODIndex).LightMap->LightGuids.Empty();
+		}
+	}
+	IrrelevantLights.Empty();
+}
+
+UBOOL UStaticMeshComponent::IsValidComponent() const
+{
+	return StaticMesh && StaticMesh->LODModels.Num() && StaticMesh->LODModels(0).NumVertices > 0 && Super::IsValidComponent();
+}
+
+URB_BodySetup* UStaticMeshComponent::GetRBBodySetup()
+{
+	return StaticMesh ? StaticMesh->BodySetup : NULL;
+}
+
+#endif
+
+void UStaticMeshComponent::GetUsedMaterials(TArray<UMaterialInterface*>& OutMaterials) const
+{
+	if (StaticMesh)
+	{
+		for (INT LODIndex = 0; LODIndex < StaticMesh->LODModels.Num(); ++LODIndex)
+		{
+			const TArray<FStaticMeshElement>& Elements = StaticMesh->LODModels(LODIndex).Elements;
+			for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
+			{
+				OutMaterials.AddItem(GetMaterial(ElementIndex, LODIndex));
+			}
+		}
+	}
+}
+
+void UStaticMeshComponent::UpdateBounds()
+{
+	if(StaticMesh)
+	{
+		// Graphics bounds.
+#if !UE3_RETAIL_TD
+		FBoxSphereBounds OriginalBounds = Bounds;
+#endif
+		Bounds = StaticMesh->Bounds.TransformBy(LocalToWorld);
+
+		// Add bounds of collision geometry (if present).
+		if(StaticMesh->BodySetup)
+		{
+			FMatrix Transform;
+			FVector Scale3D;
+			GetTransformAndScale(Transform, Scale3D);
+
+			FBox AggGeomBox = StaticMesh->BodySetup->AggGeom.CalcAABB(Transform, Scale3D);
+#if UE3_RETAIL_TD
+			Bounds = LegacyUnion(Bounds,FBoxSphereBounds(AggGeomBox));
+#else
+			if (AggGeomBox.IsValid)
+			{
+				Bounds = LegacyUnion(Bounds,FBoxSphereBounds(AggGeomBox));
+			}
+#endif
+		}
+
+		// Takes into account that the static mesh collision code nudges collisions out by up to 1 unit.
+		Bounds.BoxExtent += FVector(1,1,1);
+		Bounds.SphereRadius += 1.0f;
+#if !UE3_RETAIL_TD
+		Bounds.BoxExtent *= BoundsScale;
+		Bounds.SphereRadius *= BoundsScale;
+
+#if !CONSOLE
+		if ( !GIsGame && Scene->GetWorld() == GWorld &&
+			(OriginalBounds.Origin.Equals(Bounds.Origin) == FALSE || OriginalBounds.BoxExtent.Equals(Bounds.BoxExtent) == FALSE) )
+		{
+			ULevel::TriggerStreamingDataRebuild();
+		}
+#endif
+#endif
+	}
+	else
+	{
+		Super::UpdateBounds();
+	}
+}

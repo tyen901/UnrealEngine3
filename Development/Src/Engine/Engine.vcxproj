@@ -308,6 +308,7 @@
     <ClCompile Include="Src\UnStandardObjectPropagator.cpp" />
     <ClCompile Include="Src\UnStatChart.cpp" />
     <ClCompile Include="Src\UnStaticMesh.cpp" />
+    <ClCompile Include="Src\UnStaticMeshComponent.cpp" />
     <ClCompile Include="Src\UnStaticMeshArchive.cpp" />
     <ClCompile Include="Src\UnStaticMeshResources.cpp" />
     <ClCompile Include="Src\UnStaticMeshBuild.cpp" />

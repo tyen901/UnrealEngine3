@@ -3430,21 +3430,6 @@ UMaterialInterface* UStaticMeshComponent::GetMaterial(INT MaterialIndex, INT LOD
 	}
 }
 
-void UStaticMeshComponent::GetUsedMaterials(TArray<UMaterialInterface*>& OutMaterials) const
-{
-	if( StaticMesh )
-	{
-		for (INT LODIndex = 0; LODIndex < StaticMesh->LODModels.Num(); LODIndex++)
-		{
-			for (INT ElementIndex = 0; ElementIndex < StaticMesh->LODModels(LODIndex).Elements.Num(); ElementIndex++)
-			{
-				// Get the material for each element at the current lod index
-				OutMaterials.AddItem(GetMaterial(ElementIndex, LODIndex));
-			}
-		}
-	}
-}
-
 UStaticMeshComponent::UStaticMeshComponent()
 {
 }
@@ -3740,56 +3725,6 @@ void UStaticMeshComponent::CheckForErrors()
 	}
 }
 #endif
-
-void UStaticMeshComponent::UpdateBounds()
-{
-	if(StaticMesh)
-	{
-		// Graphics bounds.
-#if !UE3_RETAIL_TD
-		FBoxSphereBounds OriginalBounds = Bounds;
-#endif
-		Bounds = StaticMesh->Bounds.TransformBy(LocalToWorld);
-		
-		// Add bounds of collision geometry (if present).
-		if(StaticMesh->BodySetup)
-		{
-			FMatrix Transform;
-			FVector Scale3D;
-			GetTransformAndScale(Transform, Scale3D);
-
-			FBox AggGeomBox = StaticMesh->BodySetup->AggGeom.CalcAABB(Transform, Scale3D);
-#if UE3_RETAIL_TD
-			Bounds = LegacyUnion(Bounds,FBoxSphereBounds(AggGeomBox));
-#else
-			if (AggGeomBox.IsValid)
-			{
-				Bounds = LegacyUnion(Bounds,FBoxSphereBounds(AggGeomBox));
-			}
-#endif
-		}
-
-		// Takes into account that the static mesh collision code nudges collisions out by up to 1 unit.
-		Bounds.BoxExtent += FVector(1,1,1);
-		Bounds.SphereRadius += 1.0f;
-#if !UE3_RETAIL_TD
-		Bounds.BoxExtent *= BoundsScale;
-		Bounds.SphereRadius *= BoundsScale;
-
-#if !CONSOLE
-		if ( !GIsGame && Scene->GetWorld() == GWorld &&
-			(OriginalBounds.Origin.Equals(Bounds.Origin) == FALSE || OriginalBounds.BoxExtent.Equals(Bounds.BoxExtent) == FALSE) )
-		{
-			ULevel::TriggerStreamingDataRebuild();
-		}
-#endif
-#endif
-	}
-	else
-	{
-		Super::UpdateBounds();
-	}
-}
 
 UBOOL UStaticMeshComponent::IsValidComponent() const
 {

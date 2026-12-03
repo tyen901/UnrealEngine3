@@ -5159,6 +5159,7 @@ INT USkeletalMeshComponent::GetActorMetrics(EActorMetricsType MetricsType)
 
 
 /** Return the BodySetup to use for the physics of this component. Simply return the BodySetup in the StaticMesh. */
+#if !UE3_RETAIL_TD
 URB_BodySetup* UStaticMeshComponent::GetRBBodySetup()
 {
 	if(StaticMesh)
@@ -5168,6 +5169,7 @@ URB_BodySetup* UStaticMeshComponent::GetRBBodySetup()
 
 	return NULL;
 }
+#endif
 
 void UStaticMeshComponent::CookPhysConvexDataForScale(ULevel* Level, const FVector& TotalScale3D, INT& TriByteCount, INT& TriMeshCount, INT& HullByteCount, INT& HullCount)
 {
@@ -5497,7 +5499,11 @@ void UStaticMeshComponent::TermComponentRBPhys(FRBPhysScene* InScene)
 
 
 /** Disables physics collision between a specific pair of meshes. */
+#if UE3_RETAIL_TD
+void UStaticMeshComponent::DisableRBCollisionWithSMC(UStaticMeshComponent* OtherSMC, UBOOL bDisabled)
+#else
 void UStaticMeshComponent::DisableRBCollisionWithSMC(UPrimitiveComponent* OtherSMC, UBOOL bDisabled)
+#endif
 {
 	if(!OtherSMC || OtherSMC == this || !this->BodyInstance || !OtherSMC->BodyInstance)
 		return;
@@ -5520,6 +5526,7 @@ void UStaticMeshComponent::DisableRBCollisionWithSMC(UPrimitiveComponent* OtherS
 }
 
 /** Script version of DisableRBCollisionWithSMC. */
+#if !UE3_RETAIL_TD
 void UStaticMeshComponent::execDisableRBCollisionWithSMC(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_OBJECT(UPrimitiveComponent, OtherSMC);
@@ -5528,6 +5535,7 @@ void UStaticMeshComponent::execDisableRBCollisionWithSMC(FFrame& Stack, RESULT_D
 
 	DisableRBCollisionWithSMC(OtherSMC, bDisabled);
 }
+#endif
 
 //////////////// BRUSH COMPONENT ///////////////
 

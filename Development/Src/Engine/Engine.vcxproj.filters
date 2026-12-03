@@ -1134,6 +1134,9 @@
     <ClCompile Include="Src\UnStaticMesh.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnStaticMeshComponent.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnStaticMeshArchive.cpp">
       <Filter>Src</Filter>
     </ClCompile>

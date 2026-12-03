@@ -1827,6 +1827,13 @@ struct FStaticMeshComponentLODInfo
 	TArray<UShadowMap2D*> ShadowMaps;
 	TArray<UShadowMap1D*> ShadowVertexBuffers;
 	FLightMapRef LightMap;
+#if UE3_RETAIL_TD
+	friend FArchive& operator<<(FArchive& Ar, FStaticMeshComponentLODInfo& LOD)
+	{
+		Ar << LOD.ShadowMaps << LOD.ShadowVertexBuffers << LOD.LightMap;
+		return Ar;
+	}
+#else
 	/**
 	 * 0 if not used, here we take care of the object creation and destruction, OverrideColorVertexBuffer might point to the same FColorVertexBuffer object. 
 	 * The data the pointer points to is accessed by the rendering thread but the RT is not accessing the pointer stored here.
@@ -1936,12 +1943,79 @@ private:
 
 	/** Purposely hidden */
 	FStaticMeshComponentLODInfo &operator=( const FStaticMeshComponentLODInfo &rhs ) { check(0); return *this; }
+#endif
 };
 
 //
 //	UStaticMeshComponent
 //
 
+#if UE3_RETAIL_TD
+class UStaticMeshComponent : public UMeshComponent
+{
+	DECLARE_CLASS_NOEXPORT(UStaticMeshComponent,UMeshComponent,0,Engine);
+public:
+	UStaticMeshComponent();
+
+	INT ForcedLodModel;
+	INT PreviousLODLevel;
+	UStaticMesh* StaticMesh;
+	FColor WireframeColor;
+	BITFIELD bIgnoreInstanceForTextureStreaming:1;
+	BITFIELD bOverrideLightMapResolution:1;
+	INT OverriddenLightMapResolution;
+	INT SubDivisionStepSize;
+	INT MinSubDivisions;
+	INT MaxSubDivisions;
+	BITFIELD bUseSubDivisions:1;
+	TArray<FGuid> IrrelevantLights;
+	TArray<FStaticMeshComponentLODInfo> LODData;
+
+	virtual UBOOL SetStaticMesh(UStaticMesh* NewMesh);
+	virtual INT GetNumElements() const;
+	virtual UMaterialInterface* GetMaterial(INT MaterialIndex) const;
+	virtual UMaterialInterface* GetMaterial(INT MaterialIndex, INT LOD) const;
+	virtual void GetUsedMaterials(TArray<UMaterialInterface*>& OutMaterials) const;
+	virtual UBOOL UsesOnlyUnlitMaterials() const;
+	virtual UBOOL GetLightMapResolution(INT& Width, INT& Height) const;
+	virtual void GetLightAndShadowMapMemoryUsage(INT& LightMapMemoryUsage, INT& ShadowMapMemoryUsage) const;
+	virtual UBOOL IsValidComponent() const;
+	virtual void UpdateBounds();
+	virtual void InitComponentRBPhys(UBOOL bFixed);
+	virtual void TermComponentRBPhys(FRBPhysScene* InScene);
+	virtual URB_BodySetup* GetRBBodySetup();
+	virtual UBOOL PointCheck(FCheckResult& Result, const FVector& Location, const FVector& Extent, DWORD TraceFlags);
+	virtual UBOOL LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags);
+	UBOOL LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags, UINT LODIndex);
+	virtual void GetStaticTriangles(FPrimitiveTriangleDefinitionInterface* PTDI) const;
+	virtual void GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveInfo>& OutStreamingTextures) const;
+	virtual FPrimitiveSceneProxy* CreateSceneProxy();
+	virtual void GenerateDecalRenderData(FDecalState* Decal, TArray<FDecalRenderData*>& OutDecalRenderDatas) const;
+	virtual void GetStaticLightingInfo(FStaticLightingPrimitiveInfo& OutPrimitiveInfo, const TArray<ULightComponent*>& InRelevantLights, const FLightingBuildOptions& Options);
+	virtual void InvalidateLightingCache();
+	virtual void CookPhysConvexDataForScale(ULevel* Level, const FVector& TotalScale3D, INT& TriByteCount, INT& TriMeshCount, INT& HullByteCount, INT& HullCount);
+	virtual FKCachedConvexData* GetCachedPhysConvexData(const FVector& Scale);
+	virtual void Serialize(FArchive& Ar);
+	virtual void PostLoad();
+	virtual void PostEditUndo();
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
+	virtual UBOOL AreNativePropertiesIdenticalTo(UComponent* Other) const;
+	virtual FString GetDetailedInfoInternal() const;
+	virtual void StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeEditorData);
+
+	void SetLODDataCount(UINT MinSize, UINT MaxSize);
+	void DisableRBCollisionWithSMC(UStaticMeshComponent* OtherSMC, UBOOL bDisabled);
+	DECLARE_FUNCTION(execSetStaticMesh);
+	DECLARE_FUNCTION(execDisableRBCollisionWithSMC);
+
+protected:
+	virtual void Attach();
+
+private:
+	void InitLightMapResources();
+};
+#else
 class UStaticMeshComponent : public UMeshComponent
 {
 	DECLARE_CLASS_NOEXPORT(UStaticMeshComponent,UMeshComponent,0,Engine);
@@ -2360,6 +2434,7 @@ public:
 	DECLARE_FUNCTION(execCanBecomeDynamic);
 	DECLARE_FUNCTION(execDisableRBCollisionWithSMC);
 };
+#endif
 
 /**
  * This struct provides the interface into the static mesh collision data
