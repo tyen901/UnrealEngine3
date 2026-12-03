@@ -5,10 +5,14 @@
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+#if !UE3_RETAIL_TD
 #include "ScreenRendering.h"
+#endif
 
+#if !UE3_RETAIL_TD
 /** Controls whether distortion is applied to the minimal screen extents. False applys distortion to the entire screen */
 UBOOL GRenderMinimalDistortion = TRUE;
+#endif
 
 /**
 * A vertex shader for rendering the full screen distortion pass
@@ -44,7 +48,9 @@ private:
 };
 
 /** distortion apply screen vertex shader implementation */
+#if !UE3_RETAIL_TD
 IMPLEMENT_SHADER_TYPE(,FDistortionApplyScreenVertexShader,TEXT("DistortApplyScreenVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
 /**
 * A pixel shader for rendering the full screen distortion pass
@@ -61,11 +67,17 @@ public:
 	{
 		AccumulatedDistortionTextureParam.Bind(Initializer.ParameterMap,TEXT("AccumulatedDistortionTexture"));
 		SceneColorTextureParam.Bind(Initializer.ParameterMap,TEXT("SceneColorTexture"));
+#if !UE3_RETAIL_TD
 		SceneColorRectParameter.Bind(Initializer.ParameterMap,TEXT("SceneColorRect"));
+#endif
 	}
 	FDistortionApplyScreenPixelShader() {}
 
-	void SetParameters(FTextureRHIParamRef AccumulatedDistortionTexture,FTextureRHIParamRef SceneColorTexture, const FVector4& SceneColorRect )
+	void SetParameters(FTextureRHIParamRef AccumulatedDistortionTexture, FTextureRHIParamRef SceneColorTexture
+#if !UE3_RETAIL_TD
+		, const FVector4& SceneColorRect
+#endif
+		)
 	{
 		// Here we use SF_Point as in fullscreen the pixels are 1:1 mapped.
 		// Seems in split screen there is a half texel shift but with SF_Point even that disappears.
@@ -76,6 +88,14 @@ public:
 			AccumulatedDistortionTexture
 			);
 
+#if UE3_RETAIL_TD
+		SetTextureParameter(
+			GetPixelShader(),
+			SceneColorTextureParam,
+			TStaticSamplerState<SF_Point,AM_Clamp,AM_Clamp,AM_Clamp>::GetRHI(),
+			SceneColorTexture
+			);
+#else
 		if (GSystemSettings.bAllowFilteredDistortion)
 		{
 			SetTextureParameter(
@@ -99,6 +119,7 @@ public:
 			SceneColorRectParameter,
 			SceneColorRect
 			);
+#endif
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
@@ -110,18 +131,24 @@ public:
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		Ar << AccumulatedDistortionTextureParam;
 		Ar << SceneColorTextureParam;
+#if !UE3_RETAIL_TD
 		Ar << SceneColorRectParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 private:
 	FShaderResourceParameter AccumulatedDistortionTextureParam;
 	FShaderResourceParameter SceneColorTextureParam;
+#if !UE3_RETAIL_TD
 	FShaderParameter SceneColorRectParameter;
+#endif
 };
 
 /** distortion apply screen pixel shader implementation */
+#if !UE3_RETAIL_TD
 IMPLEMENT_SHADER_TYPE(,FDistortionApplyScreenPixelShader,TEXT("DistortApplyScreenPixelShader"),TEXT("Main"),SF_Pixel,VER_DISTORTIONEFFECT2,0);
+#endif
 
 /**
 * Base draw policy for distort meshes
@@ -157,7 +184,9 @@ protected:
 	TDistortionMeshVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		:	FMeshMaterialVertexShader(Initializer)
 	{
+#if !UE3_RETAIL_TD
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 	}
 
 	TDistortionMeshVertexShader()
@@ -175,23 +204,30 @@ public:
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#if !UE3_RETAIL_TD
 		Ar << MaterialParameters;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FSceneView* View)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,*View);
+#if !UE3_RETAIL_TD
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View->Family->CurrentWorldTime, View->Family->CurrentRealTime, View);
 		MaterialParameters.Set(this,MaterialRenderContext);
+#endif
 	}
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh,INT BatchElementIndex,const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this,Mesh,BatchElementIndex,View);
+#if !UE3_RETAIL_TD
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+#endif
 	}
 
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
 	{ 
 		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
@@ -199,9 +235,10 @@ public:
 
 private:
 	FMaterialVertexShaderParameters MaterialParameters;
+#endif
 };
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 
 /**
  * A hull shader for rendering distortion meshes
@@ -251,9 +288,11 @@ protected:
 
 #endif
 
-IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDistortionMeshVertexShader<FDistortMeshAccumulatePolicy>,TEXT("DistortAccumulateVertexShader"),TEXT("Main"),SF_Vertex,0,0); 
+#if !UE3_RETAIL_TD
+IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDistortionMeshVertexShader<FDistortMeshAccumulatePolicy>,TEXT("DistortAccumulateVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDistortionMeshHullShader<FDistortMeshAccumulatePolicy>,TEXT("DistortAccumulateVertexShader"),TEXT("MainHull"),SF_Hull,0,0); 
 IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDistortionMeshDomainShader<FDistortMeshAccumulatePolicy>,TEXT("DistortAccumulateVertexShader"),TEXT("MainDomain"),SF_Domain,0,0);
 #endif
@@ -315,7 +354,37 @@ private:
 };
 
 //** distortion accumulate pixel shader type implementation */
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT DistortionScreenMinPackageVersion = 502;
+constexpr INT DistortionMinLicenseeVersion = 40;
+}
+
+template<>
+FMeshMaterialShaderType TDistortionMeshVertexShader<FDistortMeshAccumulatePolicy>::StaticType(
+	TEXT("TDistortionMeshVertexShader<FDistortMeshAccumulatePolicy>"), TEXT("DistortAccumulateVertexShader"), TEXT("Main"), SF_Vertex,
+	VER_DIFFUSEPOWER_DEFAULT, DistortionMinLicenseeVersion, ConstructSerializedInstance, ConstructCompiledInstance,
+	ModifyCompilationEnvironment, ShouldCache);
+
+template<>
+FMeshMaterialShaderType TDistortionMeshPixelShader<FDistortMeshAccumulatePolicy>::StaticType(
+	TEXT("TDistortionMeshPixelShader<FDistortMeshAccumulatePolicy>"), TEXT("DistortAccumulatePixelShader"), TEXT("Main"), SF_Pixel,
+	VER_DIFFUSEPOWER_DEFAULT, DistortionMinLicenseeVersion, ConstructSerializedInstance, ConstructCompiledInstance,
+	ModifyCompilationEnvironment, ShouldCache);
+
+FGlobalShaderType FDistortionApplyScreenVertexShader::StaticType(
+	TEXT("FDistortionApplyScreenVertexShader"), TEXT("DistortApplyScreenVertexShader"), TEXT("Main"), SF_Vertex,
+	DistortionScreenMinPackageVersion, DistortionMinLicenseeVersion, ConstructSerializedInstance, ConstructCompiledInstance,
+	ModifyCompilationEnvironment, ShouldCache);
+
+FGlobalShaderType FDistortionApplyScreenPixelShader::StaticType(
+	TEXT("FDistortionApplyScreenPixelShader"), TEXT("DistortApplyScreenPixelShader"), TEXT("Main"), SF_Pixel,
+	DistortionScreenMinPackageVersion, DistortionMinLicenseeVersion, ConstructSerializedInstance, ConstructCompiledInstance,
+	ModifyCompilationEnvironment, ShouldCache);
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDistortionMeshPixelShader<FDistortMeshAccumulatePolicy>,TEXT("DistortAccumulatePixelShader"),TEXT("Main"),SF_Pixel,0,0);
+#endif
 
 /*-----------------------------------------------------------------------------
 TDistortionMeshDrawingPolicy
@@ -389,17 +458,18 @@ private:
 	/** vertex shader based on policy type */
 	TDistortionMeshVertexShader<DistortMeshPolicy>* VertexShader;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	TDistortionMeshHullShader<DistortMeshPolicy>* HullShader;
 	TDistortionMeshDomainShader<DistortMeshPolicy>* DomainShader;
 #endif
 
+	TDistortionMeshPixelShader<DistortMeshPolicy>* DistortPixelShader;
+#if !UE3_RETAIL_TD
 	/** whether we are initializing offsets or accumulating them */
 	UBOOL bInitializeOffsets;
-	/** pixel shader based on policy type */
-	TDistortionMeshPixelShader<DistortMeshPolicy>* DistortPixelShader;
 	/** pixel shader used to initialize offsets */
 	FShaderComplexityAccumulatePixelShader* InitializePixelShader;
+#endif
 };
 
 /**
@@ -417,9 +487,11 @@ TDistortionMeshDrawingPolicy<DistortMeshPolicy>::TDistortionMeshDrawingPolicy(
 	UBOOL bInOverrideWithShaderComplexity
 	)
 :	FMeshDrawingPolicy(InVertexFactory,InMaterialRenderProxy,InMaterialResource,bInOverrideWithShaderComplexity)
+#if !UE3_RETAIL_TD
 ,	bInitializeOffsets(bInInitializeOffsets)
+#endif
 {
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	HullShader = NULL;
 	DomainShader = NULL;
 
@@ -435,6 +507,9 @@ TDistortionMeshDrawingPolicy<DistortMeshPolicy>::TDistortionMeshDrawingPolicy(
 
 	VertexShader = InMaterialResource.GetShader<TDistortionMeshVertexShader<DistortMeshPolicy> >(InVertexFactory->GetType());
 
+#if UE3_RETAIL_TD
+	DistortPixelShader = InMaterialResource.GetShader<TDistortionMeshPixelShader<DistortMeshPolicy> >(InVertexFactory->GetType());
+#else
 	if (bInitializeOffsets)
 	{
 		InitializePixelShader = GetGlobalShaderMap()->GetShader<FShaderComplexityAccumulatePixelShader>();
@@ -445,6 +520,7 @@ TDistortionMeshDrawingPolicy<DistortMeshPolicy>::TDistortionMeshDrawingPolicy(
 		DistortPixelShader = InMaterialResource.GetShader<TDistortionMeshPixelShader<DistortMeshPolicy> >(InVertexFactory->GetType());
 		InitializePixelShader = NULL;
 	}
+#endif
 }
 
 /**
@@ -459,13 +535,15 @@ UBOOL TDistortionMeshDrawingPolicy<DistortMeshPolicy>::Matches(
 {
 	return FMeshDrawingPolicy::Matches(Other) &&
 		VertexShader == Other.VertexShader &&
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 		HullShader == Other.HullShader &&
 		DomainShader == Other.DomainShader &&
 #endif
+#if !UE3_RETAIL_TD
 		bInitializeOffsets == Other.bInitializeOffsets &&
-		DistortPixelShader == Other.DistortPixelShader &&
-		InitializePixelShader == Other.InitializePixelShader;
+		InitializePixelShader == Other.InitializePixelShader &&
+#endif
+		DistortPixelShader == Other.DistortPixelShader;
 }
 
 /**
@@ -482,7 +560,7 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::DrawShared(
 	// Set the translucent shader parameters for the material instance
 	VertexShader->SetParameters(VertexFactory,MaterialRenderProxy,View);
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetParameters(MaterialRenderProxy,*View);
@@ -490,6 +568,9 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::DrawShared(
 	}
 #endif
 
+#if UE3_RETAIL_TD
+	DistortPixelShader->SetParameters(VertexFactory,MaterialRenderProxy,View);
+#else
 #if !FINAL_RELEASE
 	if (bOverrideWithShaderComplexity)
 	{
@@ -510,6 +591,7 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::DrawShared(
 			DistortPixelShader->SetParameters(VertexFactory,MaterialRenderProxy,View);
 		}
 	}
+#endif
 	
 	// Set shared mesh resources
 	FMeshDrawingPolicy::DrawShared(View);
@@ -536,6 +618,9 @@ FBoundShaderStateRHIRef TDistortionMeshDrawingPolicy<DistortMeshPolicy>::CreateB
 		StreamStrides[0] = DynamicStride;
 	}
 
+#if UE3_RETAIL_TD
+	FPixelShaderRHIParamRef PixelShaderRHIRef = DistortPixelShader->GetPixelShader();
+#else
 	FPixelShaderRHIParamRef PixelShaderRHIRef = NULL;
 
 #if !FINAL_RELEASE
@@ -555,10 +640,11 @@ FBoundShaderStateRHIRef TDistortionMeshDrawingPolicy<DistortMeshPolicy>::CreateB
 	{
 		PixelShaderRHIRef = DistortPixelShader->GetPixelShader();
 	}
+#endif
 
 	FBoundShaderStateRHIRef BoundShaderState;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	BoundShaderState = RHICreateBoundShaderStateD3D11(
 		VertexDeclaration, 
 		StreamStrides, 
@@ -596,7 +682,7 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::SetMeshRenderState(
 	// Set transforms
 	VertexShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
@@ -604,6 +690,9 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::SetMeshRenderState(
 	}
 #endif
 
+#if UE3_RETAIL_TD
+	DistortPixelShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View,bBackFace);
+#else
 #if !FINAL_RELEASE
 	// Don't set pixel shader constants if we are overriding with the shader complexity pixel shader
 	if (!bOverrideWithShaderComplexity)
@@ -614,6 +703,7 @@ void TDistortionMeshDrawingPolicy<DistortMeshPolicy>::SetMeshRenderState(
 			DistortPixelShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View,bBackFace);
 		}
 	}
+#endif
 	
 	// Set rasterizer state.
 	const FRasterizerStateInitializerRHI Initializer = {
@@ -694,7 +784,11 @@ UBOOL TDistortionMeshDrawingPolicyFactory<DistortMeshPolicy>::DrawDynamicMesh(
 			Mesh.MaterialRenderProxy,
 			*Mesh.MaterialRenderProxy->GetMaterial(),
 			bInitializeOffsets,
+		#if UE3_RETAIL_TD
+			FALSE
+#else
 			(View.Family->ShowFlags & SHOW_ShaderComplexity) != 0
+#endif
 			);
 		DrawingPolicy.DrawShared(&View,DrawingPolicy.CreateBoundShaderState(Mesh.GetDynamicVertexStride()));
 		for( INT BatchElementIndex=0;BatchElementIndex < Mesh.Elements.Num();BatchElementIndex++ )
@@ -733,7 +827,11 @@ UBOOL TDistortionMeshDrawingPolicyFactory<DistortMeshPolicy>::DrawStaticMesh(
 			StaticMesh.MaterialRenderProxy,
 			*StaticMesh.MaterialRenderProxy->GetMaterial(),
 			bInitializeOffsets,
+		#if UE3_RETAIL_TD
+			FALSE
+#else
 			(View->Family->ShowFlags & SHOW_ShaderComplexity) != 0
+#endif
 			);
 		DrawingPolicy.DrawShared(View,DrawingPolicy.CreateBoundShaderState());
 		for( INT BatchElementIndex=0; BatchElementIndex < StaticMesh.Elements.Num(); BatchElementIndex++ )
@@ -767,8 +865,15 @@ UBOOL TDistortionMeshDrawingPolicyFactory<DistortMeshPolicy>::IsMaterialIgnored(
 * @param DPGIndex - current DPG used to draw items
 * @return TRUE if anything was drawn
 */
+#if UE3_RETAIL_TD
+UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo, UINT DPGIndex)
+#else
 UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT DPGIndex,UBOOL bInitializeOffsets)
+#endif
 {
+#if UE3_RETAIL_TD
+	const UBOOL bInitializeOffsets = FALSE;
+#endif
 	UBOOL bDirty=FALSE;
 
 	// Draw the view's elements with the translucent drawing policy.
@@ -795,7 +900,9 @@ UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT 
 			FPrimitiveSceneInfo* PrimitiveSceneInfo = Prims(PrimIdx);
 			const FPrimitiveViewRelevance& ViewRelevance = ViewInfo->PrimitiveViewRelevanceMap(PrimitiveSceneInfo->Id);
 
+	#if !UE3_RETAIL_TD
 			if( ViewRelevance.bDistortionRelevance )
+	#endif
 			{
 				// Render dynamic scene prim
 				if( ViewRelevance.bDynamicRelevance )
@@ -814,9 +921,11 @@ UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT 
 					for( INT StaticMeshIdx=0; StaticMeshIdx < PrimitiveSceneInfo->StaticMeshes.Num(); StaticMeshIdx++ )
 					{
 						FStaticMesh& StaticMesh = PrimitiveSceneInfo->StaticMeshes(StaticMeshIdx);
-						if( ViewInfo->StaticMeshVisibilityMap(StaticMesh.Id)
-							// Only render static mesh elements using translucent materials
-							&& StaticMesh.IsTranslucent() )
+						if (
+#if !UE3_RETAIL_TD
+							ViewInfo->StaticMeshVisibilityMap(StaticMesh.Id) &&
+#endif
+							StaticMesh.IsTranslucent())
 						{
 							bDirty |= TDistortionMeshDrawingPolicyFactory<FDistortMeshAccumulatePolicy>::DrawStaticMesh(
 								ViewInfo,
@@ -831,6 +940,7 @@ UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT 
 				}
 			}
 
+#if !UE3_RETAIL_TD
 			// render distortion offsets for decals
 			if( ViewRelevance.IsDecalRelevant() )
 			{
@@ -877,6 +987,7 @@ UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT 
 					}
 				}
 			}
+#endif
 		}
 		// Mark dirty if dynamic drawer rendered
 		bDirty |= Drawer.IsDirty();
@@ -885,7 +996,9 @@ UBOOL FDistortionPrimSet::DrawAccumulatedOffsets(const FViewInfo* ViewInfo,UINT 
 }
 
 FGlobalBoundShaderState FDistortionPrimSet::ApplyScreenBoundShaderState;
+#if !UE3_RETAIL_TD
 FGlobalBoundShaderState FDistortionPrimSet::ShaderComplexityTransferBoundShaderState;
+#endif
 
 /** 
 * Convert a Min,Max screen rectangle region into normalized screen space quad vertices
@@ -950,13 +1063,23 @@ static void ScreenToViewspaceCoordsUV(const FIntRect& QuadRect, const FVector2D&
 * @param CanvasTransform - default canvas transform used by scene rendering
 * @return TRUE if anything was drawn
 */
+#if UE3_RETAIL_TD
+void FDistortionPrimSet::DrawScreenDistort(const FViewInfo* ViewInfo)
+#else
 void FDistortionPrimSet::DrawScreenDistort(const class FViewInfo* ViewInfo,UINT DPGIndex,const FMatrix& CanvasTransform, const FIntRect& QuadRect, const FTexture2DRHIRef& SceneTexture)
+#endif
 {
 	// Buffer size
 	FVector2D BufferSize(GSceneRenderTargets.GetBufferSizeX(), GSceneRenderTargets.GetBufferSizeY());
 	FVector2D RTSize(ViewInfo->RenderTargetSizeX, ViewInfo->RenderTargetSizeY);
 	FVector2D RTOffset(ViewInfo->RenderTargetX, ViewInfo->RenderTargetY);
 
+#if UE3_RETAIL_TD
+	const FIntRect QuadRect(
+		ViewInfo->RenderTargetX, ViewInfo->RenderTargetY,
+		ViewInfo->RenderTargetX + ViewInfo->RenderTargetSizeX,
+		ViewInfo->RenderTargetY + ViewInfo->RenderTargetSizeY);
+#else
 	// compute clamp rectangle to avoid leaking in colors from outside of the view
 	// one texel smaller because of bilinear filtering 
 	FVector4 SceneColorRect;
@@ -966,11 +1089,17 @@ void FDistortionPrimSet::DrawScreenDistort(const class FViewInfo* ViewInfo,UINT 
 
 		SceneColorRect = FVector4(ClampUV.Min.X, ClampUV.Min.Y, ClampUV.Max.X, ClampUV.Max.Y);
 	}
+#endif
 
 	TShaderMapRef<FDistortionApplyScreenVertexShader> VertexShader(GetGlobalShaderMap());
 	check(*VertexShader);
 	VertexShader->SetParameters(FMatrix::Identity);
 
+#if UE3_RETAIL_TD
+	TShaderMapRef<FDistortionApplyScreenPixelShader> PixelShader(GetGlobalShaderMap());
+	PixelShader->SetParameters(GSceneRenderTargets.GetLightAttenuationTexture(), GSceneRenderTargets.GetSceneColorRawTexture());
+	SetGlobalBoundShaderState(ApplyScreenBoundShaderState, GSimpleElementVertexDeclaration.VertexDeclarationRHI, *VertexShader, *PixelShader, sizeof(FSimpleElementVertex));
+#else
 	if ((ViewInfo->Family->ShowFlags & SHOW_ShaderComplexity) != 0)
 	{
 		// If the shader complexity viewmode is enabled then we have accumulated complexity in the light attenuation texture
@@ -990,6 +1119,8 @@ void FDistortionPrimSet::DrawScreenDistort(const class FViewInfo* ViewInfo,UINT 
 		SetGlobalBoundShaderState(ApplyScreenBoundShaderState, GSimpleElementVertexDeclaration.VertexDeclarationRHI, *VertexShader, *PixelShader, sizeof(FSimpleElementVertex));
 	}
 	
+#endif
+
 	// set fill state
 	RHISetRasterizerState(TStaticRasterizerState<FM_Solid,CM_None>::GetRHI());
 
@@ -1033,6 +1164,72 @@ void FDistortionPrimSet::AddScenePrimitive(FPrimitiveSceneInfo* PrimitiveSceneIn
  */
 UBOOL FSceneRenderer::RenderDistortion(UINT DPGIndex)
 {
+#if UE3_RETAIL_TD
+	UBOOL bHasDistortion = FALSE;
+	if (GSystemSettings.bAllowDistortion)
+	{
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			const FViewInfo& View = Views(ViewIndex);
+			if (View.DistortionPrimSet[DPGIndex].NumPrims() > 0 ||
+				(View.bHasTranslucentViewMeshElements & (1 << DPGIndex)))
+			{
+				bHasDistortion = TRUE;
+				break;
+			}
+		}
+	}
+
+	UBOOL bDirty = FALSE;
+	if (bHasDistortion)
+	{
+		GSceneRenderTargets.SaveSceneColorRaw();
+		GSceneRenderTargets.BeginRenderingDistortionAccumulation();
+
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			FViewInfo& View = Views(ViewIndex);
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+			RHISetViewParameters(View);
+			RHIClear(TRUE, FLinearColor(0,0,0,0), FALSE, 0, TRUE, 0);
+			RHISetStencilState(TStaticStencilState<
+				TRUE,CF_Always,SO_Keep,SO_Keep,SO_Replace,
+				FALSE,CF_Always,SO_Keep,SO_Keep,SO_Keep,0xff,0xff,1>::GetRHI());
+			RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
+			RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_One,BF_One>::GetRHI());
+			bDirty |= View.DistortionPrimSet[DPGIndex].DrawAccumulatedOffsets(&View, DPGIndex);
+		}
+
+		GSceneRenderTargets.FinishRenderingDistortionAccumulation();
+		if (bDirty)
+		{
+			GSceneRenderTargets.BeginRenderingSceneColorRaw();
+			for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+			{
+				FViewInfo& View = Views(ViewIndex);
+				RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+					View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+				RHISetViewParameters(View);
+				RHISetDepthState(TStaticDepthState<FALSE,CF_Always>::GetRHI());
+				RHISetBlendState(TStaticBlendState<>::GetRHI());
+				RHISetStencilState(TStaticStencilState<
+					TRUE,CF_NotEqual,SO_Keep,SO_Keep,SO_Keep,
+					FALSE,CF_Always,SO_Keep,SO_Keep,SO_Keep,0xff,0xff,0>::GetRHI());
+				View.DistortionPrimSet[DPGIndex].DrawScreenDistort(&View);
+			}
+			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+		}
+		else
+		{
+			GSceneRenderTargets.RestoreSceneColorRaw();
+			bDirty = TRUE;
+		}
+	}
+
+	RHISetStencilState(TStaticStencilState<>::GetRHI());
+	return bDirty;
+#else
 	SCOPED_DRAW_EVENT(EventDistortion)(DEC_SCENE_ITEMS,TEXT("Distortion"));
 
 	UBOOL bRender=FALSE;
@@ -1275,4 +1472,5 @@ UBOOL FSceneRenderer::RenderDistortion(UINT DPGIndex)
 	//restore default stencil state
 	RHISetStencilState(TStaticStencilState<>::GetRHI());
 	return bDirty;
+#endif
 }

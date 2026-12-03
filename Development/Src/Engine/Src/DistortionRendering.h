@@ -16,7 +16,11 @@ public:
 	* @param DPGIndex - current DPG used to draw items
 	* @return TRUE if anything was drawn
 	*/
+#if UE3_RETAIL_TD
+	UBOOL DrawAccumulatedOffsets(const class FViewInfo* ViewInfo, UINT DPGIndex);
+#else
 	UBOOL DrawAccumulatedOffsets(const class FViewInfo* ViewInfo,UINT DPGIndex,UBOOL bInitializeOffsets);
+#endif
 
 	/** 
 	* Apply distortion using the accumulated offsets as a fullscreen quad
@@ -25,7 +29,11 @@ public:
 	* @param CanvasTransform - default canvas transform used by scene rendering
 	* @return TRUE if anything was drawn
 	*/
+#if UE3_RETAIL_TD
+	void DrawScreenDistort(const class FViewInfo* ViewInfo);
+#else
 	void DrawScreenDistort(const class FViewInfo* ViewInfo,UINT DPGIndex,const FMatrix& CanvasTransform, const FIntRect& QuadRect, const FTexture2DRHIRef& SceneTexture);
+#endif
 
 	/**
 	* Add a new primitive to the list of distortion prims
@@ -58,6 +66,8 @@ private:
 	/** bound shader state for applying fullscreen distort */
 	static FGlobalBoundShaderState ApplyScreenBoundShaderState;
 
+#if !UE3_RETAIL_TD
 	/** bound shader state for transfering shader complexity from the accumulation target to scene color */
 	static FGlobalBoundShaderState ShaderComplexityTransferBoundShaderState;
+#endif
 };
