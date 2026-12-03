@@ -41,4 +41,10 @@ class UUIState_Enabled : public UUIState
 public:
 	DECLARE_CLASS(UUIState_Enabled, UUIState, 0, Engine)
 };
+
+class UUIState_Focused : public UUIState
+{
+public:
+	DECLARE_CLASS(UUIState_Focused, UUIState, 0, Engine)
+};
 #endif

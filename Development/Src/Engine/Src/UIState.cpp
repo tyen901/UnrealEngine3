@@ -10,6 +10,7 @@ static_assert(sizeof(UUIEventContainer) == 0x3c);
 static_assert(sizeof(IUIEventContainer) == 0x4);
 static_assert(sizeof(UUIState) == 0x68);
 static_assert(sizeof(UUIState_Enabled) == 0x68);
+static_assert(sizeof(UUIState_Focused) == 0x68);
 static_assert(offsetof(UUIState, StateSequence) == 0x40);
 static_assert(offsetof(UUIState, StateInputActions) == 0x44);
 static_assert(offsetof(UUIState, DisabledInputActions) == 0x50);
@@ -23,6 +24,7 @@ static_assert(offsetof(UUISequence, UIEvents) == 0x118);
 IMPLEMENT_CLASS(UUIEventContainer)
 IMPLEMENT_CLASS(UUIState)
 IMPLEMENT_CLASS(UUIState_Enabled)
+IMPLEMENT_CLASS(UUIState_Focused)
 
 UBOOL UUIState::IsActiveForPlayer(INT PlayerIndex) const
 {
@@ -138,6 +140,11 @@ UClass* StaticClassUIEventContainer()
 UClass* StaticClassUIState_Enabled()
 {
 	return UUIState_Enabled::StaticClass();
+}
+
+UClass* StaticClassUIState_Focused()
+{
+	return UUIState_Focused::StaticClass();
 }
 }
 
