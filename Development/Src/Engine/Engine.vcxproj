@@ -382,6 +382,7 @@
     <ClCompile Include="Src\UnUIObjects.cpp" />
     <ClCompile Include="Src\UnUIStrings.cpp" />
     <ClCompile Include="Src\UnUserInterface.cpp" />
+    <ClCompile Include="Src\UIDataStoreClient.cpp" />
     <ClCompile Include="Src\AmbientOcclusionRendering.cpp" />
     <ClCompile Include="Src\BasePassRendering.cpp" />
     <ClCompile Include="Src\BasePassShaderTypes.cpp" />

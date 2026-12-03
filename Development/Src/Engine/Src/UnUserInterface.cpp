@@ -39,30 +39,6 @@ DECLARE_CYCLE_STAT(TEXT("UI Scene Tick Time"),STAT_UISceneTickTime,STATGROUP_UI)
 DECLARE_CYCLE_STAT(TEXT("UI Tick Time"),STAT_UITickTime,STATGROUP_UI);
 
 
-/**
- * Creates and initializes an instance of a UDataStoreClient.
- *
- * @param	InOuter		the object to use for Outer when creating the global data store client
- *
- * @return	a pointer to a fully initialized instance of the global data store client class.
- */
-UDataStoreClient* FGlobalDataStoreClientManager::CreateGlobalDataStoreClient( UObject* InOuter ) const
-{
-	UDataStoreClient* Result = NULL;
-	if ( GEngine->DataStoreClientClass != NULL )
-	{
-		Result = ConstructObject<UDataStoreClient>(GEngine->DataStoreClientClass, InOuter, NAME_None, RF_Transient);
-		if ( Result != NULL )
-		{
-			Result->AddToRoot();
-		}
-	}
-
-	return Result;
-}
-
-
-
 /* ==========================================================================================================
 	UUISceneClient
 ========================================================================================================== */
