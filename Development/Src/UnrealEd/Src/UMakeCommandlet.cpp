@@ -3,8 +3,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
-#include "Factories.h"
+#endif
+#include "UClassFactoryUC.h"
 
 // @todo: Put UnrealEd into the project settings
 
@@ -957,23 +961,27 @@ void FNativeClassHeaderGenerator::ExportClassHeaderRecursive( UClass* Class, TAr
 					ClassDeclarationModifier = TEXT("ABSTRACT_");
 				}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				// this can only happen if a class was marked with a cast flag manually first, since there is no script keyword for this
 				const UBOOL bCastedClass = Class->HasAnyCastFlag(CASTCLASS_AllFlags) && Class->GetSuperClass() && Class->ClassCastFlags != Class->GetSuperClass()->ClassCastFlags;
 				if ( bCastedClass )
 				{
 					ClassDeclarationModifier += TEXT("CASTED_");
 				}
+#endif
 
 				HeaderText.Logf( TEXT("%sDECLARE_%sCLASS(%s,"), appSpc(4), *ClassDeclarationModifier, ClassCPPName );
 				HeaderText.Logf( TEXT("%s,0"), SuperClassCPPName );
 
 				// append class flags to the definition
 				HeaderText.Logf(TEXT("%s,%s"), *GetClassFlagExportText(Class), *Class->GetOuter()->GetName());
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				if ( bCastedClass )
 				{
 					// append platform flags if any are set
 					HeaderText.Logf(TEXT(",CASTCLASS_%s"), ClassCPPName);
 				}
+#endif
 				HeaderText.Log(TEXT(")\r\n"));
 				if(Class->ClassWithin != Class->GetSuperClass()->ClassWithin)
 				{
@@ -992,9 +1000,9 @@ void FNativeClassHeaderGenerator::ExportClassHeaderRecursive( UClass* Class, TAr
 			TArray<UClass*> UObjectExportedInterfaces;
 			TArray<UClass*> ExportedInterfaces;
 
-			for (TArray<FImplementedInterface>::TIterator It(Class->Interfaces); It; ++It)
+			for (FScriptInterfaceIterator It(*Class); It; ++It)
 			{
-				UClass* InterfaceClass = It->Class;
+				UClass* InterfaceClass = It.GetClass();
 				if ( InterfaceClass->HasAnyClassFlags(CLASS_Native) )
 				{
 					for ( UClass* IClass = InterfaceClass; IClass && IClass->HasAnyClassFlags(CLASS_Interface); IClass = IClass->GetSuperClass() )
@@ -1194,7 +1202,7 @@ void FNativeClassHeaderGenerator::ExportStructs( const TArray<UScriptStruct*>& N
 
 		// Export struct.
 		HeaderText.Logf( TEXT("%sstruct %s"), appSpc(TextIndent), NameLookupCPP->GetNameCPP( Struct ) );
-		if (Struct->SuperStruct != NULL)
+		if (Struct->GetSuperStruct() != NULL)
 		{
 			HeaderText.Logf(TEXT(" : public %s"), NameLookupCPP->GetNameCPP(Struct->GetSuperStruct()));
 		}
@@ -1475,7 +1483,7 @@ FString FNativeClassHeaderGenerator::GetNullParameterValue( UProperty* Prop, UBO
 			return Type + ExtendedType + TEXT("(EC_EventParm)");
 		}
 	}
-	else if ( PropClass->HasAnyCastFlag(CASTCLASS_UObjectProperty) )
+	else if ( PropClass->IsChildOf(UObjectProperty::StaticClass()) )
 	{
 		return TEXT("NULL");
 	}
@@ -2381,9 +2389,9 @@ UBOOL FNativeClassHeaderGenerator::FindDependencyChainRecursive( const UClass* C
 		return TRUE;
 	}
 
-	for (TArray<FImplementedInterface>::TConstIterator It(Class->Interfaces); It; ++It)
+	for (FScriptInterfaceIterator It(*Class); It; ++It)
 	{
-		UClass* InterfaceClass = It->Class;
+		UClass* InterfaceClass = It.GetClass();
 		if ( InterfaceClass->GetOuter() == Class->GetOuter() && FindDependencyChainRecursive( InterfaceClass, Header1, Header2, bChainStarted, DependencyChain ) )
 		{
 			return TRUE;
@@ -2483,9 +2491,9 @@ FNativeClassHeaderGenerator::FNativeClassHeaderGenerator( UPackage* InPackage, F
 				}
 
 				// Add base interface headers as dependencies, if they're different.
-				for (TArray<FImplementedInterface>::TIterator It(Cls->Interfaces); It; ++It)
+				for (FScriptInterfaceIterator It(*Cls); It; ++It)
 				{
-					UClass* InterfaceClass = It->Class;
+					UClass* InterfaceClass = It.GetClass();
 					UBOOL bIsDependentExportClass = InterfaceClass->HasAnyClassFlags(CLASS_Native) && !InterfaceClass->HasAnyClassFlags(CLASS_NoExport|CLASS_Intrinsic);
 					if ( bIsDependentExportClass && InterfaceClass->GetOuter() == Cls->GetOuter() && InterfaceClass->ClassHeaderFilename != Cls->ClassHeaderFilename )
 					{
@@ -3395,11 +3403,11 @@ UBOOL AreScriptPackagesOutOfDate()
 	{
 		// Look for uncompiled shipping script.
 		FString ShippingScriptSourcePath;
-		verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("EditPackagesInPath"), ShippingScriptSourcePath, GEngineIni ));
+		verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("EditPackagesInPath"), ShippingScriptSourcePath, GEngineIni ));
 
 		// Get the list of script filenames from .ini
 		TArray<FString> ShippingScriptPackageNames;
-		FConfigSection* Sec = GConfig->GetSectionPrivate( TEXT("UnrealEd.EditorEngine"), 0, 1, GEngineIni );
+		FConfigSection* Sec = GConfig->GetSectionPrivate( appEditorEngineScriptConfigSection(), 0, 1, GEngineIni );
 		Sec->MultiFind( FName(TEXT("EditPackages")), ShippingScriptPackageNames );
 
 		// clean up the package list
@@ -3411,7 +3419,7 @@ UBOOL AreScriptPackagesOutOfDate()
 
 		// get the list of extra mod packages from the .ini (for UDK)
 		TArray<FString> ModEditPackages;
-		GConfig->GetArray(TEXT("UnrealEd.EditorEngine"), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
+		GConfig->GetArray(appEditorEngineScriptConfigSection(), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
 		bResult |= AreScriptPackagesOutOfDate_Worker( ModEditPackages, ShippingScriptSourcePath, ScriptPackagePath, TRUE );
 
 		bResult |= IsScriptManifestOutOfDate_Worker( ScriptPackagePath );
@@ -3506,22 +3514,22 @@ INT UMakeCommandlet::Main( const FString& Params )
 	}	
 
 	// Can't rely on properties being serialized so we need to manually set them via the .ini config system.
-	verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("FRScriptOutputPath"), GEditor->FRScriptOutputPath, GEngineIni ));
-	verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("EditPackagesOutPath"), GEditor->EditPackagesOutPath, GEngineIni ));
-	verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("EditPackagesInPath"), GEditor->EditPackagesInPath, GEngineIni ));
-	verify(GConfig->GetArray( TEXT("UnrealEd.EditorEngine"), TEXT("EditPackages"), GEditor->EditPackages, GEngineIni ));
+	verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("FRScriptOutputPath"), GEditor->FRScriptOutputPath, GEngineIni ));
+	verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("EditPackagesOutPath"), GEditor->EditPackagesOutPath, GEngineIni ));
+	verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("EditPackagesInPath"), GEditor->EditPackagesInPath, GEngineIni ));
+	verify(GConfig->GetArray( appEditorEngineScriptConfigSection(), TEXT("EditPackages"), GEditor->EditPackages, GEngineIni ));
 
 	// clean up the package list
 	StripUnusedPackagesFromList(GEditor->EditPackages, GEditor->EditPackagesInPath);
 
 	// get the list of extra mod packages from the .ini (for UDK)
 	TArray<FString> ModEditPackages;
-	GConfig->GetArray(TEXT("UnrealEd.EditorEngine"), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
+	GConfig->GetArray(appEditorEngineScriptConfigSection(), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
 	GEditor->EditPackages.Append(ModEditPackages);
 
 	// get a list of packages to skip warning about it the directory doesn't exist
 	TArray<FString> OptionalPackages;
-	GConfig->GetArray( TEXT("UnrealEd.EditorEngine"), TEXT("OptionalScriptPackages"), OptionalPackages, GEngineIni );
+	GConfig->GetArray( appEditorEngineScriptConfigSection(), TEXT("OptionalScriptPackages"), OptionalPackages, GEngineIni );
 
 	FString ShippingOutputDir;
 	if ( bIsRunningAsUser )
@@ -3944,12 +3952,14 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 	if (!bHeaders)
 	{
+#if !UE3_RETAIL_TD
 		// if we successfully compiled scripts, perform any post-compilation steps
 		if (Success)
 		{
 			//build manifest might fail
 			Success = BuildManifest();
 		}
+#endif
 		if (Success)
 		{
 			GEditor->PostScriptCompile();
@@ -4026,6 +4036,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	return 0;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Helper class for building the manifest
  */
@@ -4189,6 +4200,8 @@ UBOOL UMakeCommandlet::BuildManifest(void)
 }
 
 
+#endif
+
 /**
  * Deletes all dependent .u files.  Given an index into the EditPackages array, deletes the .u files corresponding to
  * that index, as well as the .u files corresponding to subsequent members of the EditPackages array.
@@ -4230,3 +4243,15 @@ void UMakeCommandlet::DeleteEditPackages(const FString& ScriptOutputDir, const T
 }
 
 IMPLEMENT_CLASS(UMakeCommandlet)
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMakeCommandlet) == 0x7c);
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassMakeCommandlet()
+{
+	return UMakeCommandlet::StaticClass();
+}
+}
+#endif

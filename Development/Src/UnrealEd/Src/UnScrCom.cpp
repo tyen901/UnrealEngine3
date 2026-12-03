@@ -3,7 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnScrPrecom.h"
 #include "UnScrCom.h"
 #include "OpCode.h"
@@ -1457,7 +1461,7 @@ UBOOL FScriptCompiler::GetToken( FToken& Token, const FPropertyBase* Hint/*=NULL
 				return TRUE;
 			}
 
-			else if (Token.TokenName == NAME_NameOf)
+			else if (Token.MatchesIdentifier(TEXT("NameOf")))
 			{
 				FToken TypeToken;
 				RequireSizeOfParm(TypeToken, TEXT("'NameOf'"));
@@ -1967,6 +1971,21 @@ UBOOL FScriptCompiler::MatchIdentifier( FName Match )
 
 	UngetToken(Token);
 	return 0;
+}
+
+UBOOL FScriptCompiler::MatchIdentifier(const TCHAR* Match)
+{
+	FToken Token;
+	if (!GetToken(Token))
+	{
+		return FALSE;
+	}
+	if (Token.MatchesIdentifier(Match))
+	{
+		return TRUE;
+	}
+	UngetToken(Token);
+	return FALSE;
 }
 
 //
@@ -2664,11 +2683,11 @@ UScriptStruct* FScriptCompiler::CompileStruct( UStruct* Scope, UBOOL& NeedSemico
 		{
 			StructFlags |= STRUCT_Immutable | STRUCT_Atomic;
 		}
-		else if ( StructToken.TokenName == NAME_ImmutableWhenCooked )
+		else if ( StructToken.MatchesIdentifier(TEXT("ImmutableWhenCooked")) )
 		{
 			StructFlags |= STRUCT_ImmutableWhenCooked | STRUCT_AtomicWhenCooked;
 		}
-		else if ( StructToken.TokenName == NAME_StrictConfig )
+		else if ( StructToken.MatchesIdentifier(TEXT("StrictConfig")) )
 		{
 			StructFlags |= STRUCT_StrictConfig;
 		}
@@ -5117,7 +5136,7 @@ UBOOL FScriptCompiler::CompileExpr
 					Token = FPropertyBase(CPT_Int);
 					Token.ArrayDim = 1;
 				}
-				else if (MatchIdentifier(NAME_Sort))
+				else if (MatchIdentifier(TEXT("Sort")))
 				{
 					UArrayProperty *ArrayProp = Cast<UArrayProperty>(Prop);
 					if (ArrayProp == NULL)
@@ -6345,14 +6364,14 @@ UBOOL FScriptCompiler::IsValidFunctionSpecifier( const FToken& Token )
 		||	Token.Matches(NAME_Singular)
 		||	Token.Matches(NAME_Static)
 		||	Token.Matches(NAME_NoExport)
-		||	Token.Matches(NAME_NoExportHeader)
+		||	Token.MatchesIdentifier(TEXT("NoExportHeader"))
 		||	Token.Matches(NAME_Exec)
 		||  Token.Matches(NAME_Server)
 		||  Token.Matches(NAME_Client)
 	    ||  Token.Matches(NAME_Reliable)
 		||	Token.Matches(NAME_Unreliable)
 #if WITH_LIBFFI
-		||	Token.Matches(NAME_DLLImport)
+		||	Token.MatchesIdentifier(TEXT("DLLImport"))
 #endif
 		|| (Token.Matches(NAME_Simulated) && !PeekIdentifier(NAME_State));
 }
@@ -6676,10 +6695,10 @@ void FScriptCompiler::PopNest( ENestType NestType, const TCHAR* Descr )
 			if ( !bReparsingClass )
 			{
 				// Iterate over all the interfaces we claim to implement
-				for ( TArray<FImplementedInterface>::TIterator It(TopClass->Interfaces); It; ++It )
+				for (FScriptInterfaceIterator It(*TopClass); It; ++It)
 				{
 					// And their super-classes
-					for( UClass* Interface = It->Class; Interface; Interface = Interface->GetSuperClass() )
+					for( UClass* Interface = It.GetClass(); Interface; Interface = Interface->GetSuperClass() )
 					{
 						// If this interface is not a common ancestor, we must implement all functions it declares
 						if ( !TopNode->IsChildOf( Interface ) )
@@ -7440,7 +7459,7 @@ UBOOL FScriptCompiler::GetVarType
 			ObjectFlags |= RF_Protected;
 			IsVariable  = TRUE;
 		}
-		else if (Specifier.Matches(NAME_PrivateWrite))
+		else if (Specifier.MatchesIdentifier(TEXT("PrivateWrite")))
 		{
 			ParsePropertyExportText(ExportFlags, TEXT("privatewrite"));
 
@@ -7459,7 +7478,7 @@ UBOOL FScriptCompiler::GetVarType
 			Flags |= CPF_PrivateWrite;
 			IsVariable = TRUE;
 		}
-		else if (Specifier.Matches(NAME_ProtectedWrite))
+		else if (Specifier.MatchesIdentifier(TEXT("ProtectedWrite")))
 		{
 			ParsePropertyExportText(ExportFlags, TEXT("protectedwrite"));
 
@@ -7486,12 +7505,12 @@ UBOOL FScriptCompiler::GetVarType
 			Flags      |= CPF_EditConst;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_EditHide) )
+		else if( Specifier.MatchesIdentifier(TEXT("EditHide")) )
 		{
 			Flags      |= CPF_EditHide;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_EditTextBox) )
+		else if( Specifier.MatchesIdentifier(TEXT("EditTextBox")) )
 		{
 			Flags      |= CPF_EditTextBox;
 			IsVariable  = TRUE;
@@ -7561,7 +7580,7 @@ UBOOL FScriptCompiler::GetVarType
 			Flags	   |= CPF_RepNotify;
 			IsVariable = TRUE;
 		}
-		else if (Specifier.Matches(NAME_RepRetry))
+		else if (Specifier.MatchesIdentifier(TEXT("RepRetry")))
 		{
 			Flags |= CPF_RepRetry;
 			IsVariable = TRUE;
@@ -7627,21 +7646,21 @@ UBOOL FScriptCompiler::GetVarType
 			Flags      |= CPF_ArchetypeProperty;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_SerializeText) )
+		else if( Specifier.MatchesIdentifier(TEXT("SerializeText")) )
 		{
 			Flags      |= CPF_SerializeText;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_CrossLevel) )
+		else if( Specifier.MatchesIdentifier(TEXT("CrossLevel")) )
 		{
 			ScriptErrorf(SCEL_Unknown, TEXT("CrossLevel properties must be either 'crosslevelpassive' or 'crosslevelactive'"));
 		}
-		else if( Specifier.Matches(NAME_CrossLevelActive) )
+		else if( Specifier.MatchesIdentifier(TEXT("CrossLevelActive")) )
 		{
 			Flags      |= CPF_CrossLevelActive;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_CrossLevelPassive) )
+		else if( Specifier.MatchesIdentifier(TEXT("CrossLevelPassive")) )
 		{
 			Flags      |= CPF_CrossLevelPassive;
 			IsVariable  = TRUE;
@@ -8878,7 +8897,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 		UClass* SuperClass = Class->GetSuperClass();
 		if( SuperClass == NULL )
 		{
-			Class->SuperStruct = TempClass;
+			Class->SetSuperStruct(TempClass);
 		}
 		else if( SuperClass != TempClass )
 		{
@@ -8889,8 +8908,10 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 		}
 
 		// if the parent is misaligned, then so are we
-		Class->SetFlags( Class->SuperStruct->GetFlags() & RF_MisalignedObject );
+		Class->SetFlags( Class->GetSuperStruct()->GetFlags() & RF_MisalignedObject );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		Class->ClassCastFlags |= Class->GetSuperClass()->ClassCastFlags;
+#endif
 	}
 	else if( Class->GetSuperClass() )
 	{
@@ -8944,7 +8965,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 	for( ; ; )
 	{
 		GetToken(Token);
-		if( Token.Matches(NAME_Native) || Token.Matches(NAME_NativeOnly) )
+		if( Token.Matches(NAME_Native) || Token.MatchesIdentifier(TEXT("NativeOnly")) )
 		{
 			// Note that this class has C++ code dependencies.
 			if( Class->GetSuperClass() && !Class->GetSuperClass()->HasAnyClassFlags(CLASS_Native) )
@@ -8955,7 +8976,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			Class->SetFlags( RF_Native );
 			Class->ClassFlags |= CLASS_Native;
 
-			if(Token.Matches(NAME_NativeOnly))
+			if(Token.MatchesIdentifier(TEXT("NativeOnly")))
 			{
 				Class->ClassFlags |= CLASS_NativeOnly;
 			}
@@ -9183,7 +9204,8 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol( TEXT(")"), TEXT("'ShowCategories'") );
 		}
-		else if( Token.Matches(NAME_ForceScriptOrder) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		else if( Token.MatchesIdentifier(TEXT("ForceScriptOrder")) )
 		{
 			FToken ForceScriptOrderToken(CPT_Bool);
 
@@ -9198,6 +9220,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			}
 			RequireSymbol( TEXT(")"), TEXT("'ForceScriptOrder'") );
 		}
+#endif
 		else if( Token.Matches(NAME_HideCategories) )
 		{
 			RequireSymbol( TEXT("("), TEXT("'HideCategories'") );
@@ -9216,7 +9239,8 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol( TEXT(")"), TEXT("'HideCategories'") );
 		}
-		else if( Token.Matches(NAME_ClassGroup) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		else if( Token.MatchesIdentifier(TEXT("ClassGroup")) )
 		{
 			RequireSymbol(TEXT("("), TEXT("'ClassGroup'") );
 			do 
@@ -9235,6 +9259,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 
 			RequireSymbol(TEXT(")"), TEXT("'ClassGroup'") );
 		}
+#endif
 		else if( Token.Matches(NAME_AutoExpandCategories) )
 		{
 			RequireSymbol( TEXT("("), TEXT("'AutoExpandCategories'") );
@@ -9248,14 +9273,17 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 				else
 				{
 					const FName CategoryName = Category.Identifier;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Class->AutoCollapseCategories.RemoveItem(CategoryName);
+#endif
 					Class->AutoExpandCategories.AddUniqueItem(CategoryName);
 				}
 			}
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol( TEXT(")"), TEXT("'AutoExpandCategories'") );
 		}
-		else if ( Token.Matches(NAME_AutoCollapseCategories) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		else if ( Token.MatchesIdentifier(TEXT("AutoCollapseCategories")) )
 		{
 			RequireSymbol(TEXT("("), TEXT("'AutoCollapseCategories'"));
 			do
@@ -9275,7 +9303,9 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol(TEXT(")"), TEXT("'AutoCollapseCategories'"));
 		}
-		else if( Token.Matches(NAME_DontAutoCollapseCategories) )
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		else if( Token.MatchesIdentifier(TEXT("DontAutoCollapseCategories")) )
 		{
 			RequireSymbol( TEXT("("), TEXT("'DontAutoCollapseCategories'") );
 			do
@@ -9294,7 +9324,9 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol( TEXT(")"), TEXT("'DontAutoCollapseCategories'") );
 		}
-		else if( Token.Matches(NAME_DontSortCategories) )
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		else if( Token.MatchesIdentifier(TEXT("DontSortCategories")) )
 		{
 			RequireSymbol( TEXT("("), TEXT("'DontSortCategories'") );
 			do
@@ -9313,6 +9345,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			while( MatchSymbol(TEXT(",")) );
 			RequireSymbol( TEXT(")"), TEXT("'DontSortCategories'") );
 		}
+#endif
 		else if( Token.Matches(NAME_CollapseCategories) )
 		{
 			// Class' properties should not be shown categorized in the editor.
@@ -9339,9 +9372,9 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 				}
 				for (UClass* TestClass = Class; TestClass != NULL; TestClass = TestClass->GetSuperClass())
 				{
-					for (INT i = 0; i < TestClass->Interfaces.Num(); i++)
+					for (FScriptInterfaceIterator It(*TestClass); It; ++It)
 					{
-						if (TestClass->Interfaces(i).Class == Interface)
+						if (It.GetClass() == Interface)
 						{
 							ScriptErrorf(SCEL_Class, TEXT("Implements: Interface '%s' is already implemented by '%s'"), *Interface->GetName(), *TestClass->GetName());
 							break;
@@ -9352,7 +9385,11 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 				//propogate the inheritable ClassFlags
 				Class->ClassFlags |= (Interface->ClassFlags) & CLASS_ScriptInherit;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				Class->Interfaces.Set(Interface, NULL);
+#else
 				new (Class->Interfaces) FImplementedInterface(Interface, NULL);
+#endif
 				if ( Interface->HasAnyClassFlags(CLASS_Native) )
 				{
 					ClassData->AddInheritanceParent(Interface);
@@ -9428,9 +9465,9 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 		if ( Class->Interfaces.Num() > 0 )
 		{
 			// non-native classes aren't allowed to implement any native interfaces
-			for (TArray<FImplementedInterface>::TIterator It(Class->Interfaces); It; ++It)
+			for (FScriptInterfaceIterator It(*Class); It; ++It)
 			{
-				if (It->Class->HasAnyClassFlags(CLASS_Native))
+				if (It.GetClass()->HasAnyClassFlags(CLASS_Native))
 				{
 					ScriptErrorf(SCEL_Restricted, TEXT("Non-native classes not allowed to implement native interfaces"));
 				}
@@ -9557,6 +9594,9 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 			// if this base class corresponds to an interface class, assign the vtable UProperty in the class's Interfaces map now...
 			if ( InheritanceParent.InterfaceClass != NULL )
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				Class->Interfaces.Set(InheritanceParent.InterfaceClass, NewProperty);
+#else
 				UBOOL bFound = FALSE;
 				for (INT i = 0; i < Class->Interfaces.Num(); i++)
 				{
@@ -9571,6 +9611,7 @@ void FScriptCompiler::CompileClassDeclaration( FToken& Token, UBOOL& NeedSemicol
 				{
 					new(Class->Interfaces) FImplementedInterface(InheritanceParent.InterfaceClass, NewProperty);
 				}
+#endif
 			}
 		}
 	}
@@ -9623,7 +9664,7 @@ void FScriptCompiler::CompileInterfaceDeclaration( FToken& Token, UBOOL& NeedSem
 		UClass* SuperClass = Class->GetSuperClass();
 		if( SuperClass == NULL )
 		{
-			Class->SuperStruct = TempClass;
+			Class->SetSuperStruct(TempClass);
 		}
 		else if (SuperClass != TempClass)
 		{
@@ -9633,16 +9674,18 @@ void FScriptCompiler::CompileInterfaceDeclaration( FToken& Token, UBOOL& NeedSem
 
 	// Set the appropriate interface class flags
 	Class->ClassFlags |= CLASS_Interface | CLASS_Abstract;
-	if (Class->SuperStruct != NULL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Class->GetSuperStruct() != NULL)
 	{
 		Class->ClassCastFlags |= Class->GetSuperClass()->ClassCastFlags;
 	}
+#endif
 
 	// Interface attributes
 	for (;;) 
 	{
 		GetToken(Token);
-		if( Token.Matches(NAME_Native) || Token.Matches(NAME_NativeOnly) )
+		if( Token.Matches(NAME_Native) || Token.MatchesIdentifier(TEXT("NativeOnly")) )
 		{
 			UClass* SuperClass = Class->GetSuperClass();
 			if ( SuperClass != UInterface::StaticClass() )
@@ -9658,7 +9701,7 @@ void FScriptCompiler::CompileInterfaceDeclaration( FToken& Token, UBOOL& NeedSem
 			Class->ClassFlags |= CLASS_Native;
 
 			// If this class is 'native only' properties should not be accessed from script
-			if( Token.Matches(NAME_NativeOnly) )
+			if( Token.MatchesIdentifier(TEXT("NativeOnly")) )
 			{
 				Class->ClassFlags |= CLASS_NativeOnly;
 			}
@@ -10001,7 +10044,7 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 				ReturnVariableObjectFlags |= RF_Public;
 			}
 		}
-		else if ( Token.Matches(NAME_NoExportHeader))
+		else if ( Token.MatchesIdentifier(TEXT("NoExportHeader")))
 		{
 			FuncInfo.FunctionExportFlags |= FUNCEXPORT_NoExportHeader;
 		}
@@ -10018,7 +10061,7 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 			DelegatePropertyFlags |= CPF_Transient;
 		}
 #if WITH_LIBFFI
-		else if ( Token.Matches(NAME_DLLImport) )
+		else if ( Token.MatchesIdentifier(TEXT("DLLImport")) )
 		{
 			if ( Class->DLLBindName == NAME_None )
 			{
@@ -10332,7 +10375,7 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 				{
 					ScriptErrorf(SCEL_Restricted, TEXT("Replicated functions cannot contain out parameters"));
 				}
-				else if ((TopFunction->FunctionFlags & FUNC_Net) && (Prop->GetClass()->ClassCastFlags & CASTCLASS_UDelegateProperty) != 0)
+				else if ((TopFunction->FunctionFlags & FUNC_Net) && Prop->IsA(UDelegateProperty::StaticClass()))
 				{
 					ScriptErrorf(SCEL_Restricted, TEXT("Replicated functions cannot contain delegate parameters (this would be insecure)"));
 				}
@@ -10562,7 +10605,7 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 					&&	*Function!=TopNode
 					&&	(Function->FunctionFlags & FUNC_Private) )
 				{
-					TopNode->SuperStruct = NULL;
+					TopNode->SetSuperStruct(NULL);
 					goto Found;
 				}
 
@@ -10673,7 +10716,7 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 					}
 
 					// Here we have found the original.
-					TopNode->SuperStruct = *Function;
+					TopNode->SetSuperStruct(*Function);
 					goto Found;
 				}
 			}
@@ -10785,7 +10828,7 @@ void FScriptCompiler::CompileStateDeclaration( FToken& Token, UBOOL& NeedSemiCol
 	if (!bReparsingClass)
 	{
 		State->StateFlags |= StateFlags;
-		State->SuperStruct = ParentState;
+		State->SetSuperStruct(ParentState);
 	}
 	StateInfo.StateReference = State;
 	ClassData->AddState(StateInfo);
@@ -10844,7 +10887,7 @@ void FScriptCompiler::CompileIgnoreDeclaration( FToken& Token, UBOOL& NeedSemiCo
 						UFunction* TopFunction = ((UFunction*) TopNode );
 						TopFunction->FunctionFlags    |= (Function->FunctionFlags & FUNC_FuncOverrideMatch);
 						TopFunction->NumParms          = Function->NumParms;
-						TopFunction->SuperStruct        = *Function;
+						TopFunction->SetSuperStruct(*Function);
 
 						FFunctionData* FunctionData = ClassData->FindFunctionData(*Function);
 						if (FunctionData != NULL)
@@ -11771,7 +11814,7 @@ void FScriptCompiler::CompileCommand( FToken& Token, UBOOL& NeedSemicolon )
 		EmitDebugInfo(DI_PrevStack);
 		Writer << EX_Stop;
 	}
-	else if( Token.Matches(NAME_FilterEditorOnly) )
+	else if( Token.MatchesIdentifier(TEXT("FilterEditorOnly")) )
 	{
 		CheckAllow( TEXT("'FilterEditorOnly'"), ALLOW_Cmd );
 		PushNest( NEST_FilterEditorOnly, TEXT(""), NULL );
@@ -12503,9 +12546,11 @@ UBOOL FScriptCompiler::CompileScript
 				// Copy special categories from parent
 				Class->HideCategories = SuperClass->HideCategories;
 				Class->AutoExpandCategories = SuperClass->AutoExpandCategories;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				Class->AutoCollapseCategories = SuperClass->AutoCollapseCategories;
 				Class->DontSortCategories = SuperClass->DontSortCategories;
 				Class->bForceScriptOrder = SuperClass->bForceScriptOrder;
+#endif
 			}
 
 			check(Class->ClassWithin);

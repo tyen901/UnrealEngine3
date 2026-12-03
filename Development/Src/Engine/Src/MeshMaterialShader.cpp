@@ -46,7 +46,9 @@ void FMeshMaterialShaderType::BeginCompileShader(
 	//update material shader stats
 	UpdateMaterialShaderCompilingStats(Material);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	warnf(NAME_DevShadersDetailed, TEXT("			%s"), GetName());
+#endif
 
 	// Enqueue the compile
 	FShaderType::BeginCompileShader(ShaderMapId, VertexFactoryType, Platform, Environment);
@@ -123,10 +125,12 @@ UINT FMeshMaterialShaderMap::BeginCompile(
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (NumShadersPerVF > 0)
 	{
 		warnf(NAME_DevShadersDetailed, TEXT("			%s - %u shaders"), VertexFactoryType->GetName(), NumShadersPerVF);
 	}
+#endif
 
 	return NumShadersPerVF;
 }

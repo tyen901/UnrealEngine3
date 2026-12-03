@@ -13,7 +13,7 @@ inline constexpr EShaderFrequency Frequencies[] = {
 };
 
 template<typename E, SIZE_T N>
-constexpr E Decode(BYTE Value, const E (&Values)[N], E Invalid)
+constexpr E Decode(DWORD Value, const E (&Values)[N], E Invalid)
 {
 	return Value < N ? Values[Value] : Invalid;
 }
@@ -32,6 +32,7 @@ constexpr BYTE Encode(E Value, const E (&Values)[N])
 }
 
 static_assert(Decode(3, Platforms, SP_NumPlatforms) == SP_PCD3D_SM2);
+static_assert(Decode(0x103, Platforms, SP_NumPlatforms) == SP_NumPlatforms);
 static_assert(Decode(4, Platforms, SP_NumPlatforms) == SP_PCD3D_SM4);
 static_assert(Encode(SF_Pixel, Frequencies) == 1);
 }

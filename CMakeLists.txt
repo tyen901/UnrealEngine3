@@ -304,6 +304,10 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedPackagesCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UAnalyzeScriptCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UBatchExportCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/UClassFactoryUC.cpp"
+        "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnScrPrecom.cpp"
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"
@@ -328,6 +332,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ShaderManager.cpp"
         "${stock_ue3}/Engine/Src/ShaderCache.cpp"
         "${stock_ue3}/Engine/Src/GlobalShader.cpp"
+        "${stock_ue3}/Engine/Src/MaterialShader.cpp"
+        "${stock_ue3}/Engine/Src/MeshMaterialShader.cpp"
+        "${stock_ue3}/Engine/Src/VertexFactory.cpp"
         "${stock_ue3}/Engine/Src/FullScreenMovie.cpp"
         "${stock_ue3}/Engine/Src/SubtitleStorage.cpp"
         "${stock_ue3}/Engine/Src/SystemSettings.cpp"
@@ -451,6 +458,10 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
+    set_property(SOURCE
+        "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/UnrealEd/Inc")
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)

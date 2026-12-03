@@ -193,6 +193,7 @@
     <ClCompile Include="Src\UnEdDragTools.cpp" />
     <ClCompile Include="Src\UnEdExp.cpp" />
     <ClCompile Include="Src\UnEdExpTerrain.cpp" />
+    <ClCompile Include="Src\UClassFactoryUC.cpp" />
     <ClCompile Include="Src\UnEdFact.cpp" />
     <ClCompile Include="Src\UnEdFactMorph.cpp" />
     <ClCompile Include="Src\UnEdFactTerrain.cpp" />

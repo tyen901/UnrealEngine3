@@ -696,6 +696,7 @@ public:
 
 	// Matching predefined text.
 	UBOOL			MatchIdentifier( FName Match );
+	UBOOL            MatchIdentifier(const TCHAR* Match);
 	UBOOL			PeekIdentifier( FName Match );
 	UBOOL			MatchSymbol( const TCHAR* Match );
 	UBOOL			PeekSymbol( const TCHAR* Match );

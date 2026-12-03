@@ -1792,7 +1792,11 @@ BEGIN_COMMANDLET(DiffPackages,UnrealEd)
 	INT NumPackages;
 END_COMMANDLET
 
+#if UE3_RETAIL_TD
+BEGIN_COMMANDLET(Make,Editor)
+#else
 BEGIN_COMMANDLET(Make,UnrealEd)
+#endif
 	/**
 	 * Allows commandlets to override the default behavior and create a custom engine class for the commandlet. If
 	 * the commandlet implements this function, it should fully initialize the UEngine object as well.  Commandlets
@@ -1802,7 +1806,9 @@ BEGIN_COMMANDLET(Make,UnrealEd)
 	/**
 	 * Builds a text manifest of the class hierarchy to be used instead of loading all editor packages at start up
 	 */
+#if !UE3_RETAIL_TD
 	UBOOL BuildManifest(void);
+#endif
 
 	/**
 	 * Deletes all dependent .u files.  Given an index into the EditPackages array, deletes the .u files corresponding to

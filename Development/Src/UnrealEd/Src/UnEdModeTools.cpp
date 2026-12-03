@@ -33,6 +33,16 @@ void FModeTool::Render(const FSceneView* View,FViewport* Viewport,FPrimitiveDraw
 	FModeTool_GeometryModify.
 -----------------------------------------------------------------------------*/
 
+void FModeTool_GeometryModify::SetCurrentModifier( UGeomModifier* InModifier )
+{
+	if( CurrentModifier )
+	{
+		CurrentModifier->WasDeactivated();
+	}
+	CurrentModifier = InModifier;
+	CurrentModifier->WasActivated();
+}
+
 FModeTool_GeometryModify::FModeTool_GeometryModify()
 {
 	ID = MT_GeometryModify;

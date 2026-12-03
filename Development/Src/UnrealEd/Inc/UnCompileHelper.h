@@ -8,6 +8,30 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #ifndef __UNCOMPILEHELPER_H__
 #define __UNCOMPILEHELPER_H__
 
+class FScriptInterfaceIterator
+{
+public:
+	explicit FScriptInterfaceIterator(const UClass& Class) : Iterator(Class.Interfaces) {}
+	explicit operator bool() const { return static_cast<bool>(Iterator); }
+	void operator++() { ++Iterator; }
+	UClass* GetClass() const
+	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		return Iterator.Key();
+#else
+		return Iterator->Class;
+#endif
+	}
+
+private:
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UClass::FImplementedInterfaceMap::TConstIterator Iterator;
+#else
+	TArray<FImplementedInterface>::TConstIterator Iterator;
+#endif
+};
+
+
 extern class FCompilerMetadataManager*	GScriptHelper;
 
 /*-----------------------------------------------------------------------------
@@ -673,6 +697,10 @@ public:
 	UBOOL Matches( const TCHAR* Str ) const
 	{
 		return (TokenType==TOKEN_Identifier || TokenType==TOKEN_Symbol) && appStricmp(Identifier,Str)==0;
+	}
+	UBOOL MatchesIdentifier(const TCHAR* Spelling) const
+	{
+		return TokenType == TOKEN_Identifier && appStricmp(Identifier, Spelling) == 0;
 	}
 	UBOOL Matches( const FName& Name ) const
 	{

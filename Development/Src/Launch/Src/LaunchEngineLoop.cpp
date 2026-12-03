@@ -2685,6 +2685,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		// UCommandlet class if Token is empty.
 		if( Token.Len() && appStrnicmp(*Token,TEXT("-"),1) != 0 )
 		{
+#if UE3_RETAIL_TD
+			const TCHAR* const MakeCommandletClassName = TEXT("Editor.MakeCommandlet");
+#else
+			const TCHAR* const MakeCommandletClassName = TEXT("UnrealEd.MakeCommandlet");
+#endif
 			DWORD CommandletLoadFlags = LOAD_NoWarn|LOAD_Quiet;
 			UBOOL bNoFail = FALSE;
 			UBOOL bIsUsingRunOption = Token == TEXT("RUN");
@@ -2706,7 +2711,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 					CommandletLoadFlags |= LOAD_DisallowFiles;
 
 					// allow the make commandlet to be invoked without requiring the package name
-					Token = TEXT("UnrealEd.MakeCommandlet");
+					Token = MakeCommandletClassName;
 #else	
 					appMsgf(AMT_OK, TEXT("Make is not supported in this mode."));
 					appRequestExit(FALSE);
@@ -2737,7 +2742,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 					CommandletLoadFlags |= LOAD_DisallowFiles;
 
 					// allow the make commandlet to be invoked without requiring the package name
-					Token = TEXT("UnrealEd.MakeCommandlet");
+					Token = MakeCommandletClassName;
 				}
 
 				else if ( Token == TEXT("SERVER") || Token == TEXT("SERVERCOMMANDLET") )

@@ -4397,11 +4397,11 @@ FString appScriptOutputDir()
 
 	if ( ParseParam(appCmdLine(), TEXT("FINAL_RELEASE")) || ParseParam(appCmdLine(), TEXT("FINAL_RELEASE_DC")))
 	{
-		verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("FRScriptOutputPath"), ScriptOutputDir, GEngineIni ));
+		verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("FRScriptOutputPath"), ScriptOutputDir, GEngineIni ));
 	}
 	else
 	{
-		verify(GConfig->GetString( TEXT("UnrealEd.EditorEngine"), TEXT("EditPackagesOutPath"), ScriptOutputDir, GEngineIni ));
+		verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("EditPackagesOutPath"), ScriptOutputDir, GEngineIni ));
 	}
 
 	return ScriptOutputDir;

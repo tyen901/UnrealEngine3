@@ -24,6 +24,7 @@
 #include "AnalyzeReferencedContent.h"
 #include "EditorCommandlets.h"
 #include "EditorClassHierarchy.h"
+#include "UnEdComponents.h"
 
 #define CAMERA_ROTATION_SPEED		32.0f
 #define CAMERA_ZOOM_DAMPEN			200.f
@@ -39,6 +40,10 @@ class FGeomVertex;
 class FGeomEdge;
 class FGeomPoly;
 class FGeomObject;
+class AGroupActor;
+class UEditorUserSettings;
+class wxMenu;
+struct FObjectSupportedCommandType;
 
 /*-----------------------------------------------------------------------------
 	Editor public.
@@ -709,34 +714,13 @@ class UEditorEngine : public UEngine, public IInterface_PylonGeometryProvider, p
 	virtual FViewport* GetAViewport();
 
 	/** Returns the global instance of the editor user settings class. */
-	const UEditorUserSettings& GetUserSettings()
-	{
-		if( UserSettings == NULL )
-		{
-			UserSettings = ConstructObject<UEditorUserSettings>( UEditorUserSettings::StaticClass() );
-		}
-
-		check( UserSettings != NULL );
-		return *UserSettings;
-	}
+	const UEditorUserSettings& GetUserSettings();
 
 	/** Returns the global instance of the editor user settings class. */
-	UEditorUserSettings& AccessUserSettings()
-	{
-		if( UserSettings == NULL )
-		{
-			UserSettings = ConstructObject<UEditorUserSettings>( UEditorUserSettings::StaticClass() );
-		}
-
-		check( UserSettings != NULL );
-		return *UserSettings;
-	}
+	UEditorUserSettings& AccessUserSettings();
 
 	/** Saves the user settings to disk. */
-	void SaveUserSettings()
-	{
-		AccessUserSettings().SaveConfig();
-	}
+	void SaveUserSettings();
 
 	/**
 	 * Updates a single viewport

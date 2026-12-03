@@ -1,8 +1,12 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
-#include "UnScrPrecom.h"
+#endif
+#include "../Inc/UnScrPrecom.h"
 
 /**
  * Process the buffer pointed to by Begin and End into Buffer. Buffer will contain
@@ -958,7 +962,7 @@ void FMacroProcessingFilter::ExpandMacro(const FName& macroName)
 			}
 		}
 	}
-	else if ( macroName == NAME_IfCondition )
+	else if ( macroName == TEXT("IfCondition") )
 	{
 		if (SourceBuffer.PeekChar() != '(' || GetParamList(parameters) != 1)
 		{
@@ -996,7 +1000,7 @@ void FMacroProcessingFilter::ExpandMacro(const FName& macroName)
 			EnableOutputFlag.Push(switchValue);
 		}
 	}
-	else if ( macroName ==  NAME_ElseIf )
+	else if ( macroName == TEXT("ElseIf") )
 	{
 		if ( NestLevel_If < 1 || EnableOutputFlag.Num() < 2 )
 		{
@@ -1203,7 +1207,7 @@ void FMacroProcessingFilter::ExpandMacro(const FName& macroName)
 			}
 		}
 	}
-	else if ( macroName == NAME_Counter || macroName == NAME_GetCounter )
+	else if ( macroName == TEXT("Counter") || macroName == TEXT("GetCounter") )
 	{
 		if ((SourceBuffer.PeekChar() != '(') || (GetParamList(parameters)  != 1)) 
 		{
@@ -1222,14 +1226,14 @@ void FMacroProcessingFilter::ExpandMacro(const FName& macroName)
 			// insert value
 			SourceBuffer.PushString(appItoa(*pCounterValue));
 
-			if ( macroName == NAME_Counter )
+			if ( macroName == TEXT("Counter") )
 			{
 				// increase counter
 				++(*pCounterValue);
 			}
 		}
 	}
-	else if ( macroName == NAME_SetCounter )
+	else if ( macroName == TEXT("SetCounter") )
 	{
 		if ((SourceBuffer.PeekChar() != '(') || (GetParamList(parameters)  != 2)) 
 		{
@@ -1246,7 +1250,7 @@ void FMacroProcessingFilter::ExpandMacro(const FName& macroName)
 			ActiveCounters.Set(counterName, counterValue);
 		}
 	}
-	else if ( macroName == NAME_EngineVersion )
+	else if ( macroName == TEXT("EngineVersion") )
 	{
 		SourceBuffer.PushString(appItoa(GEngineVersion));
 	}
@@ -1304,10 +1308,10 @@ UBOOL FMacroProcessingFilter::ShouldProcessMacro(const FName& macroName)
 
 		// always process the following macros, even inside of `if() blocks
 		|| macroName == NAME_If
-		|| macroName == NAME_ElseIf
+		|| macroName == TEXT("ElseIf")
 		|| macroName == NAME_Else
 		|| macroName == NAME_EndIf
-		|| macroName == NAME_IfCondition;
+		|| macroName == TEXT("IfCondition");
 }
 
 /**

@@ -3,6 +3,10 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+struct FEditorLevelViewportClient;
+class UGeomModifier;
+class UStaticMeshMode_Options;
+
 /**
  * Base class for utility classes that storing settings specific to each mode/tool.
  */
@@ -261,15 +265,7 @@ public:
 
 	virtual FString GetName() const		{ return TEXT("Modifier"); }
 
-	void SetCurrentModifier( UGeomModifier* InModifier )
-	{
-		if( CurrentModifier )
-		{
-			CurrentModifier->WasDeactivated();
-		}
-		CurrentModifier = InModifier;
-		CurrentModifier->WasActivated();
-	}
+	void SetCurrentModifier(UGeomModifier* InModifier);
 	UGeomModifier* GetCurrentModifier()						{ return CurrentModifier; }
 
 	/**

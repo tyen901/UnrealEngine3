@@ -250,6 +250,33 @@ void UEditorEngine::CreateSoundClassMenuForContentBrowser( TArray<FObjectSupport
 	Init & Exit.
 -----------------------------------------------------------------------------*/
 
+const UEditorUserSettings& UEditorEngine::GetUserSettings()
+{
+	if( UserSettings == NULL )
+	{
+		UserSettings = ConstructObject<UEditorUserSettings>( UEditorUserSettings::StaticClass() );
+	}
+
+	check( UserSettings != NULL );
+	return *UserSettings;
+}
+
+UEditorUserSettings& UEditorEngine::AccessUserSettings()
+{
+	if( UserSettings == NULL )
+	{
+		UserSettings = ConstructObject<UEditorUserSettings>( UEditorUserSettings::StaticClass() );
+	}
+
+	check( UserSettings != NULL );
+	return *UserSettings;
+}
+
+void UEditorEngine::SaveUserSettings()
+{
+	AccessUserSettings().SaveConfig();
+}
+
 //
 // Construct the UEditorEngine class.
 //

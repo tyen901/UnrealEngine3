@@ -6,6 +6,9 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 #include "DiagnosticTable.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailShaderArchive.h"
+#endif
 
 //
 // Globals
@@ -1236,7 +1239,9 @@ void FMaterialShaderType::BeginCompileShader(
 	Material->SetupMaterialEnvironment(Platform, NULL, Environment);
 	Environment.MaterialShaderCode = MaterialShaderCode;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	warnf(NAME_DevShadersDetailed, TEXT("			%s"), GetName());
+#endif
 
 	//update material shader stats
 	UpdateMaterialShaderCompilingStats(Material);
@@ -1893,7 +1898,12 @@ void FMaterialShaderMap::FlushShadersByVertexFactoryType(const FVertexFactoryTyp
 
 void FMaterialShaderMap::Serialize(FArchive& Ar)
 {
-	check(Ar.Ver() >= VER_MIN_MATERIALSHADERMAP);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UBOOL bRetailPackage = Ar.Ver() < VER_GLOBAL_SHADER_FILE;
+#else
+	const UBOOL bRetailPackage = FALSE;
+#endif
+	check(bRetailPackage || Ar.Ver() >= VER_MIN_MATERIALSHADERMAP);
 	TShaderMap<FMaterialShaderType>::Serialize(Ar);
 	Ar << MeshShaderMaps;
 	Ar << MaterialId;
@@ -1906,10 +1916,35 @@ void FMaterialShaderMap::Serialize(FArchive& Ar)
 		UniformExpressionSet.Serialize(Ar);
 	}
 
-	// serialize the platform enum as a BYTE
-	INT TempPlatform = (INT)Platform;
-	Ar << TempPlatform;
-	Platform = (EShaderPlatform)TempPlatform;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bRetailPackage)
+	{
+		using namespace UE3::RetailShaderArchive;
+		INT PlatformId = Ar.IsSaving() ? Encode(Platform, Platforms) : 0;
+		if (Ar.IsSaving() && PlatformId == MAXBYTE)
+		{
+			appErrorf(TEXT("Invalid retail material shader map platform %d"), PlatformId);
+			return;
+		}
+
+		Ar << PlatformId;
+		if (Ar.IsLoading())
+		{
+			Platform = Decode(PlatformId, Platforms, SP_NumPlatforms);
+			if (Platform == SP_NumPlatforms)
+			{
+				appErrorf(TEXT("Invalid retail material shader map platform %d"), PlatformId);
+				return;
+			}
+		}
+	}
+	else
+#endif
+	{
+		INT PlatformId = Ar.IsLoading() ? 0 : (INT)Platform;
+		Ar << PlatformId;
+		Platform = (EShaderPlatform)PlatformId;
+	}
 
 	if(Ar.IsLoading())
 	{

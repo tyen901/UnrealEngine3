@@ -646,6 +646,11 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 	DOUBLE StartTime = appSeconds();
 	SCOPE_SECONDS_COUNTER(GShaderCacheLoadTime);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UBOOL bRetailPackage = Ar.Ver() < VER_GLOBAL_SHADER_FILE;
+#else
+	const UBOOL bRetailPackage = FALSE;
+#endif
 	if (Ar.Ver() < VER_SHADER_CACHE_PRIORITY)
 	{
 		ShaderCachePriority = 0;
@@ -721,7 +726,7 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 
 		FMaterialShaderMap* ExistingMaterialShaderIndex = FMaterialShaderMap::FindId(StaticParameters,(EShaderPlatform)Platform);
 
-		if (ShaderMapVersion < VER_MIN_MATERIALSHADERMAP || ShaderMapLicenseeVersion < LICENSEE_VER_MIN_MATERIALSHADERMAP)
+		if (!bRetailPackage && (ShaderMapVersion < VER_MIN_MATERIALSHADERMAP || ShaderMapLicenseeVersion < LICENSEE_VER_MIN_MATERIALSHADERMAP))
 		{
 			++NumRedundantMaterialShaderMaps;
 			Ar.Seek(SkipOffset);
@@ -802,16 +807,34 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 			FMaterialShaderMap* MaterialShaderIndex = new FMaterialShaderMap();
 			MaterialShaderIndex->Serialize(Ar);
 
+			if (bRetailPackage && Ar.IsError())
+			{
+				delete MaterialShaderIndex;
+				return;
+			}
+
 			if(ExistingMaterialShaderIndex)
 			{
 				// merge the new material shader map into the existing one
 				ExistingMaterialShaderIndex->Merge(MaterialShaderIndex);
-				// One cannot delete these right away, as they are used in a many-to-one relationship on load
-				DeferredDeleteMaterialShaderMaps.AddItem(MaterialShaderIndex);
+				if (bRetailPackage)
+				{
+					delete MaterialShaderIndex;
+				}
+				else
+				{
+					// One cannot delete these right away, as they are used in a many-to-one relationship on load
+					DeferredDeleteMaterialShaderMaps.AddItem(MaterialShaderIndex);
+				}
 			}
 			else
 			{
-				if (MaterialShaderIndex->IsUniformExpressionSetValid())
+				if (bRetailPackage)
+				{
+					MaterialShaderIndex->Register();
+					ExistingMaterialShaderIndex = MaterialShaderIndex;
+				}
+				else if (MaterialShaderIndex->IsUniformExpressionSetValid())
 				{
 					// Verify that all of the shaders in this shader map have their compressed code in CompressedCache
 					check(MaterialShaderIndex->IsCompressedShaderCacheComplete(CompressedCache));

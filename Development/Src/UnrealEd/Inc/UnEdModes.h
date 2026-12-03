@@ -46,6 +46,7 @@ enum EEditorMode
 };
 
 class FScopedTransaction;
+struct FViewportClick;
 
 /**
  * Base class for all editor modes.

@@ -3,6 +3,8 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#pragma once
+
 /**
  * Implements some basic functionality used by all editor viewports.
  */

@@ -1352,6 +1352,15 @@ FString appScreenShotDir();
  */
 FString appGameLogDir();
 
+inline const TCHAR* appEditorEngineScriptConfigSection()
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return TEXT("Editor.EditorEngine");
+#else
+	return TEXT("UnrealEd.EditorEngine");
+#endif
+}
+
 /**
  * Returns the directory the engine should save compiled script packages to.
  */
