@@ -397,10 +397,12 @@ public:
 				DrawType = FDepthPriorityGroup::EBasePass_Decals;
 			}
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else if (StaticMesh->IsMasked())
 		{
 			DrawType = FDepthPriorityGroup::EBasePass_Masked;	
 		}
+#endif
 
 		// Find the appropriate draw list for the static mesh based on the light-map policy type.
 		TStaticMeshDrawList<TBasePassDrawingPolicy<LightMapPolicyType,FNoDensityPolicy> >& DrawList =
