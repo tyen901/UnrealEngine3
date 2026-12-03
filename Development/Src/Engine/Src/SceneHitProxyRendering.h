@@ -4,7 +4,7 @@
 =============================================================================*/
 
 /**
- * Outputs no color, but can be used to write the mesh's depth values to the depth buffer.
+ * Draws mesh hit-proxy IDs for viewport selection.
  */
 class FHitProxyDrawingPolicy : public FMeshDrawingPolicy
 {
@@ -21,7 +21,7 @@ public:
 	UBOOL Matches(const FHitProxyDrawingPolicy& Other) const
 	{
 		return FMeshDrawingPolicy::Matches(Other) &&
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 			HullShader == Other.HullShader &&
 			DomainShader == Other.DomainShader &&
 #endif
@@ -51,7 +51,7 @@ private:
 	class FHitProxyVertexShader* VertexShader;
 	class FHitProxyPixelShader* PixelShader;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	class FHitProxyHullShader* HullShader;
 	class FHitProxyDomainShader* DomainShader;
 #endif

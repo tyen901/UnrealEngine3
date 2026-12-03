@@ -99,7 +99,7 @@ private:
 #endif
 };
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 
 /**
  * Hull shader for depth rendering
@@ -161,7 +161,7 @@ IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDepthOnlyVertexShader<FALSE>,TEXT("De
 #endif
 
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FDepthOnlyHullShader,TEXT("DepthOnlyVertexShader"),TEXT("MainHull"),SF_Hull,0,0);	
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FDepthOnlyDomainShader,TEXT("DepthOnlyVertexShader"),TEXT("MainDomain"),SF_Domain,0,0);
 #endif
@@ -369,7 +369,7 @@ FDepthDrawingPolicy::FDepthDrawingPolicy(
 	const EMaterialTessellationMode TessellationMode = InMaterialResource.GetD3D11TessellationMode();
 	VertexShader = NULL;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	HullShader = NULL;	
 	DomainShader = NULL;
 
@@ -400,7 +400,7 @@ void FDepthDrawingPolicy::DrawShared(const FSceneView* View,FBoundShaderStateRHI
 {
 	// Set the depth-only shader parameters for the material.
 	VertexShader->SetParameters(VertexFactory,MaterialRenderProxy,*MaterialResource,*View);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetParameters(MaterialRenderProxy,*View);
@@ -438,7 +438,7 @@ FBoundShaderStateRHIRef FDepthDrawingPolicy::CreateBoundShaderState(DWORD Dynami
         StreamStrides[0] = DynamicStride;
 	}	
 	
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	return RHICreateBoundShaderStateD3D11(
 		VertexDeclaration, 
 		StreamStrides, 
@@ -470,7 +470,7 @@ void FDepthDrawingPolicy::SetMeshRenderState(
 	) const
 {
 	VertexShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
@@ -488,7 +488,7 @@ void FDepthDrawingPolicy::SetMeshRenderState(
 INT Compare(const FDepthDrawingPolicy& A,const FDepthDrawingPolicy& B)
 {
 	COMPAREDRAWINGPOLICYMEMBERS(VertexShader);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	COMPAREDRAWINGPOLICYMEMBERS(HullShader);
 	COMPAREDRAWINGPOLICYMEMBERS(DomainShader);
 #endif

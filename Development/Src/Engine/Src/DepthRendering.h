@@ -61,7 +61,7 @@ public:
 
 private:
 	UBOOL bNeedsPixelShader;
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	class FDepthOnlyHullShader *HullShader;
 	class FDepthOnlyDomainShader *DomainShader;
 #endif

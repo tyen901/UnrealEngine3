@@ -6,8 +6,26 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT RetailHitProxyShaderMinLicenseeVersion = 40;
+
+UBOOL RetainsHitProxyMaterial(const FMaterial& Material)
+{
+	return (Material.IsMasked() || Material.IsTwoSided()) && !IsTranslucentBlendMode(Material.GetBlendMode());
+}
+
+UBOOL ShouldCacheHitProxyShader(EShaderPlatform Platform,const FMaterial& Material)
+{
+	return (Platform == SP_PCD3D_SM2 || Platform == SP_PCD3D_SM3 || Platform == SP_PCD3D_SM4)
+		&& (Material.IsSpecialEngineMaterial() || Material.IsMasked() || RetainsHitProxyMaterial(Material));
+}
+}
+#endif
+
 /**
- * A vertex shader for rendering the depth of a mesh.
+ * Vertex shader for the hit-proxy pass.
  */
 class FHitProxyVertexShader : public FMeshMaterialVertexShader
 {
@@ -18,32 +36,44 @@ public:
 	void SetParameters(const FMaterialRenderProxy* MaterialRenderProxy,const FVertexFactory* VertexFactory,const FSceneView& View)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,View);
+#if !UE3_RETAIL_TD
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set(this,MaterialRenderContext);
+#endif
 	}
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh, INT BatchElementIndex,const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this,Mesh,BatchElementIndex,View);
+#if !UE3_RETAIL_TD
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+#endif
 	}
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#if !UE3_RETAIL_TD
 		Ar << MaterialParameters;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
-	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
-	{ 
-		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
+#if !UE3_RETAIL_TD
+	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const
+	{
+		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet);
 	}
+#endif
 
 	static UBOOL ShouldCache(EShaderPlatform Platform,const FMaterial* Material,const FVertexFactoryType* VertexFactoryType)
 	{
+#if UE3_RETAIL_TD
+		return ShouldCacheHitProxyShader(Platform, *Material);
+#else
 		// Only compile the hit proxy vertex shader on PC
-		return IsPCPlatform(Platform) && 
+		return IsPCPlatform(Platform) &&
 			// and only compile for the default material or materials that are masked.
 			(Material->IsSpecialEngineMaterial() || Material->IsMasked() || Material->MaterialModifiesMeshPosition());
+#endif
 	}
 
 protected:
@@ -51,17 +81,29 @@ protected:
 	FHitProxyVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer) :
 		FMeshMaterialVertexShader(Initializer)
 	{
+#if !UE3_RETAIL_TD
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 	}
 	FHitProxyVertexShader() {}
 
+#if !UE3_RETAIL_TD
 private:
 	FMaterialVertexShaderParameters MaterialParameters;
+#endif
 };
 
-IMPLEMENT_MATERIAL_SHADER_TYPE(,FHitProxyVertexShader,TEXT("HitProxyVertexShader"),TEXT("Main"),SF_Vertex,VER_FIXED_HIT_PROXY_VERTEX_OFFSET,0); 
+#if UE3_RETAIL_TD
+FMeshMaterialShaderType FHitProxyVertexShader::StaticType(
+	TEXT("FHitProxyVertexShader"), TEXT("HitProxyVertexShader"), TEXT("Main"), SF_Vertex,
+	VER_DIFFUSEPOWER_DEFAULT, RetailHitProxyShaderMinLicenseeVersion,
+	FHitProxyVertexShader::ConstructSerializedInstance, FHitProxyVertexShader::ConstructCompiledInstance,
+	FHitProxyVertexShader::ModifyCompilationEnvironment, FHitProxyVertexShader::ShouldCache);
+#else
+IMPLEMENT_MATERIAL_SHADER_TYPE(,FHitProxyVertexShader,TEXT("HitProxyVertexShader"),TEXT("Main"),SF_Vertex,VER_FIXED_HIT_PROXY_VERTEX_OFFSET,0);
+#endif
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 
 /**
  * A hull shader for rendering the depth of a mesh.
@@ -112,7 +154,7 @@ IMPLEMENT_MATERIAL_SHADER_TYPE(,FHitProxyDomainShader,TEXT("HitProxyVertexShader
 #endif
 
 /**
- * A pixel shader for rendering the depth of a mesh.
+ * Pixel shader that writes the hit-proxy ID.
  */
 class FHitProxyPixelShader : public FShader
 {
@@ -121,10 +163,14 @@ public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform,const FMaterial* Material,const FVertexFactoryType* VertexFactoryType)
 	{
+#if UE3_RETAIL_TD
+		return ShouldCacheHitProxyShader(Platform, *Material);
+#else
 		// Only compile the hit proxy vertex shader on PC
 		return IsPCPlatform(Platform) 
 			// and only compile for default materials or materials that are masked.
 			&& (Material->IsSpecialEngineMaterial() || Material->IsMasked() || Material->MaterialModifiesMeshPosition());
+#endif
 	}
 
 	FHitProxyPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
@@ -160,9 +206,9 @@ public:
 		return bShaderHasOutdatedParameters;
 	}
 
-	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
-	{ 
-		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
+	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const
+	{
+		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet);
 	}
 
 private:
@@ -170,7 +216,15 @@ private:
 	FShaderParameter HitProxyIdParameter;
 };
 
+#if UE3_RETAIL_TD
+FMeshMaterialShaderType FHitProxyPixelShader::StaticType(
+	TEXT("FHitProxyPixelShader"), TEXT("HitProxyPixelShader"), TEXT("Main"), SF_Pixel,
+	VER_DIFFUSEPOWER_DEFAULT, RetailHitProxyShaderMinLicenseeVersion,
+	FHitProxyPixelShader::ConstructSerializedInstance, FHitProxyPixelShader::ConstructCompiledInstance,
+	FHitProxyPixelShader::ModifyCompilationEnvironment, FHitProxyPixelShader::ShouldCache);
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FHitProxyPixelShader,TEXT("HitProxyPixelShader"),TEXT("Main"),SF_Pixel,0,0);
+#endif
 
 FHitProxyDrawingPolicy::FHitProxyDrawingPolicy(
 	const FVertexFactory* InVertexFactory,
@@ -178,15 +232,19 @@ FHitProxyDrawingPolicy::FHitProxyDrawingPolicy(
 	):
 	FMeshDrawingPolicy(InVertexFactory,InMaterialRenderProxy,*InMaterialRenderProxy->GetMaterial())
 {
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	HullShader = NULL;
 	DomainShader = NULL;
 #endif
 
 	const FMaterial* MaterialResource = InMaterialRenderProxy->GetMaterial();
+#if UE3_RETAIL_TD
+	VertexShader = MaterialResource->GetShader<FHitProxyVertexShader>(InVertexFactory->GetType());
+	PixelShader = MaterialResource->GetShader<FHitProxyPixelShader>(InVertexFactory->GetType());
+#else
 	if (MaterialResource->IsMasked() || MaterialResource->MaterialModifiesMeshPosition())
 	{
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 		EMaterialTessellationMode MaterialTessellationMode = MaterialResource->GetD3D11TessellationMode();
 		if(GRHIShaderPlatform == SP_PCD3D_SM5
 			&& InVertexFactory->GetType()->SupportsTessellationShaders() 
@@ -207,6 +265,7 @@ FHitProxyDrawingPolicy::FHitProxyDrawingPolicy(
 		VertexShader = DefaultMaterialResource->GetShader<FHitProxyVertexShader>(InVertexFactory->GetType());
 		PixelShader = DefaultMaterialResource->GetShader<FHitProxyPixelShader>(InVertexFactory->GetType());
 	}
+#endif
 }
 
 void FHitProxyDrawingPolicy::DrawShared(const FSceneView* View,FBoundShaderStateRHIParamRef BoundShaderState) const
@@ -215,7 +274,7 @@ void FHitProxyDrawingPolicy::DrawShared(const FSceneView* View,FBoundShaderState
 	VertexShader->SetParameters(MaterialRenderProxy,VertexFactory,*View);
 	PixelShader->SetParameters(MaterialRenderProxy,*View);
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetParameters(MaterialRenderProxy,*View);
@@ -249,7 +308,7 @@ FBoundShaderStateRHIRef FHitProxyDrawingPolicy::CreateBoundShaderState(DWORD Dyn
 
 	FBoundShaderStateRHIRef BoundShaderState;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	BoundShaderState = RHICreateBoundShaderStateD3D11(
 		VertexDeclaration, 
 		StreamStrides, 
@@ -279,7 +338,7 @@ void FHitProxyDrawingPolicy::SetMeshRenderState(
 
 	VertexShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
@@ -289,6 +348,9 @@ void FHitProxyDrawingPolicy::SetMeshRenderState(
 
 	PixelShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View,bBackFace);
 
+#if UE3_RETAIL_TD
+	PixelShader->SetHitProxyId(HitProxyId);
+#else
 	// Per-instance hitproxies are supplied by the vertex factory
 	if( PrimitiveSceneInfo && PrimitiveSceneInfo->bHasPerInstanceHitProxies )
 	{
@@ -298,6 +360,7 @@ void FHitProxyDrawingPolicy::SetMeshRenderState(
 	{
 		PixelShader->SetHitProxyId( HitProxyId );	
 	}
+#endif
 
 	const FRasterizerStateInitializerRHI Initializer = {
 		(Mesh.bWireframe || IsWireframe()) ? FM_Wireframe : FM_Solid,
@@ -318,7 +381,11 @@ void FHitProxyDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* Sta
 	// Add the static mesh to the DPG's hit proxy draw list.
 	const FMaterialRenderProxy* MaterialRenderProxy = StaticMesh->MaterialRenderProxy;
 	const FMaterial* Material = MaterialRenderProxy->GetMaterial();
+#if UE3_RETAIL_TD
+	if (!RetainsHitProxyMaterial(*Material))
+#else
 	if ( !Material->IsMasked() && !Material->IsTwoSided() && !Material->MaterialModifiesMeshPosition() )
+#endif
 	{
 		// Default material doesn't handle masked, and doesn't have the correct bIsTwoSided setting.
 		MaterialRenderProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
@@ -330,7 +397,7 @@ void FHitProxyDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* Sta
 		FHitProxyDrawingPolicy(StaticMesh->VertexFactory,MaterialRenderProxy)
 		);
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 	// If the mesh isn't translucent then we'll also add it to the "opaque-only" draw list.  Depending
 	// on user preferences in the editor, we may use this draw list to disallow selection of
 	// translucent objects in perspective viewports
@@ -356,17 +423,23 @@ UBOOL FHitProxyDrawingPolicyFactory::DrawDynamicMesh(
 	FHitProxyId HitProxyId
 	)
 {
+#if !UE3_RETAIL_TD
 	if (!PrimitiveSceneInfo || PrimitiveSceneInfo->bSelectable)
+#endif
 	{
 		const FMaterialRenderProxy* MaterialRenderProxy = Mesh.MaterialRenderProxy;
 		const FMaterial* Material = MaterialRenderProxy->GetMaterial();
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 		const HHitProxy* HitProxy = GetHitProxyById( HitProxyId );
 		// Only draw translucent primitives to the hit proxy if the user wants those objects to be selectable
 		if( View.bAllowTranslucentPrimitivesInHitProxy || !IsTranslucentBlendMode( Material->GetBlendMode() ) || ( HitProxy && HitProxy->AlwaysAllowsTranslucentPrimitives() ) )
 #endif
 		{
+#if UE3_RETAIL_TD
+			if (!RetainsHitProxyMaterial(*Material))
+#else
 			if ( !Material->IsMasked() && !Material->IsTwoSided() && !Material->MaterialModifiesMeshPosition() )
+#endif
 			{
 				// Default material doesn't handle masked, and doesn't have the correct bIsTwoSided setting.
 				MaterialRenderProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
@@ -381,7 +454,9 @@ UBOOL FHitProxyDrawingPolicyFactory::DrawDynamicMesh(
 			return TRUE;
 		}
 	}
+#if !UE3_RETAIL_TD
 	return FALSE;
+#endif
 }
 
 void FSceneRenderer::RenderHitProxies()
@@ -424,7 +499,7 @@ void FSceneRenderer::RenderHitProxies()
 			RHIClear(FALSE,FLinearColor::Black,TRUE,1.0f,TRUE,0);
 
 			
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 			// Adjust the visibility map for this view
 			if( !View.bAllowTranslucentPrimitivesInHitProxy )
 			{

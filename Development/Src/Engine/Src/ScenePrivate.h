@@ -942,8 +942,10 @@ public:
 	/** hit proxy draw list (includes both opaque and translucent objects) */
 	TStaticMeshDrawList<FHitProxyDrawingPolicy> HitProxyDrawList;
 
+#if !UE3_RETAIL_TD
 	/** hit proxy draw list, with only opaque objects */
 	TStaticMeshDrawList<FHitProxyDrawingPolicy> HitProxyDrawList_OpaqueOnly;
+#endif
 
 	/** draw list for motion blur velocities */
 	TStaticMeshDrawList<FVelocityDrawingPolicy> VelocityDrawList;
