@@ -30,7 +30,7 @@ public:
 		const class FFogVolumeDensitySceneInfo* FogVolumeSceneInfo
 		) const;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 	/** Sets the parameters on the input DomainShader, using fog volume data from the input DensitySceneInfo. */
 	void SetDomainShader(
 		const FSceneView& View,
@@ -344,7 +344,7 @@ public:
 		{
 		}
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		void SetDomainShader(
 			const FSceneView& View,
 			const FMaterialRenderProxy* MaterialRenderProxy,
@@ -391,7 +391,11 @@ public:
 		{
 			return FALSE;
 		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return TRUE;
+#else
 		return !Material->IsUsedWithDecals();
+#endif
 	}
 	
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
@@ -416,7 +420,11 @@ public:
 		{
 			return FALSE;
 		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return TRUE;
+#else
 		return !Material->IsUsedWithDecals();
+#endif
 	}
 	
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
@@ -441,7 +449,11 @@ public:
 		{
 			return FALSE;
 		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return TRUE;
+#else
 		return !Material->IsUsedWithDecals();
+#endif
 	}
 	
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)

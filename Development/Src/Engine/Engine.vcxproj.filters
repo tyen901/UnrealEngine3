@@ -1371,6 +1371,9 @@
     <ClCompile Include="Src\FogVolumeRendering.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>
+    <ClCompile Include="Src\FogVolumeShaderParameters.cpp">
+      <Filter>Src\Scene management</Filter>
+    </ClCompile>
     <ClCompile Include="Src\HitMaskRendering.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>

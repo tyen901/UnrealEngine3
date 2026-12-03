@@ -59,7 +59,11 @@ public:
 	{
 		// Opaque and modulated materials shouldn't apply fog volumes in their base pass.
 		const EBlendMode BlendMode = Material->GetBlendMode();
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const UBOOL bUseFogVolume = IsTranslucentBlendMode(BlendMode) && BlendMode != BLEND_Modulate;
+#else
 		const UBOOL bUseFogVolume = IsTranslucentBlendMode(BlendMode) && ((BlendMode != BLEND_Modulate) && (BlendMode != BLEND_ModulateAndAdd));
+#endif
 		const UBOOL bIsFogVolumeShader = FogDensityPolicyType::DensityFunctionType != FVDF_None;
 		return	(bUseFogVolume || !bIsFogVolumeShader) &&
 				FogDensityPolicyType::ShouldCache(Platform,Material,VertexFactoryType) && 

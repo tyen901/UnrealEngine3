@@ -390,6 +390,7 @@
     <ClCompile Include="Src\FogRendering.cpp" />
     <ClCompile Include="Src\HeightFogShaderParameters.cpp" />
     <ClCompile Include="Src\FogVolumeRendering.cpp" />
+    <ClCompile Include="Src\FogVolumeShaderParameters.cpp" />
     <ClCompile Include="Src\HitMaskRendering.cpp" />
     <ClCompile Include="Src\LightFunctionRendering.cpp" />
     <ClCompile Include="Src\LightMeshRendering.cpp" />
