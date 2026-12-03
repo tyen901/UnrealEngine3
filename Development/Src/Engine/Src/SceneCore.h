@@ -31,6 +31,10 @@ public:
 
 	// Accessors.
 	UBOOL HasShadow() const { return bCastShadow; }
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL CastsShadowVolume() const { return bCastsShadowVolume; }
+	UBOOL CastsProjectedShadow() const { return bCastsProjectedShadow; }
+#endif
 	UBOOL IsLightMapped() const { return bLightMapped; }
 	UBOOL IsDynamic() const { return bIsDynamic; }
 	UBOOL IsUncachedStaticLighting() const { return bUncachedStaticLighting; }
@@ -89,6 +93,10 @@ private:
 
 	/** True if the primitive casts a shadow from the light. */
 	BITFIELD bCastShadow : 1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	BITFIELD bCastsShadowVolume : 1;
+	BITFIELD bCastsProjectedShadow : 1;
+#endif
 
 	/** True if the primitive has a light-map containing the light. */
 	BITFIELD bLightMapped : 1;

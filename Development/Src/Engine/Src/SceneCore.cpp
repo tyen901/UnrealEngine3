@@ -76,6 +76,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 	check(PrimitiveSceneInfo->Proxy);
 	PrimitiveSceneInfo->Proxy->GetLightRelevance(LightSceneInfo, bDynamic, bRelevant, bLightMapped);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Special case handling for movable actors with precomputed lighting interacting with static lights that are active
 	// during gameplay, like e.g. toggleable ones. The intention for precomputing lighting on moving objects is that
 	// other 'static' lights won't affect them so we remove those interactions.
@@ -91,6 +92,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 		// If all that is the case, don't create the interaction.
 		bRelevant = FALSE;
 	}
+#endif
 
 	if( bRelevant )
 	{
@@ -98,6 +100,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 		FLightPrimitiveInteraction* Interaction = new FLightPrimitiveInteraction(LightSceneInfo,PrimitiveSceneInfo,bDynamic,bLightMapped);
 
 #if !CONSOLE
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (GIsEditor)
 		{
 			// Treat the light as completely unbuilt if it has more unbuilt interactions than the threshold.
@@ -108,6 +111,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 				LightSceneInfo->bPrecomputedLightingIsValid = FALSE;
 			}
 		}
+#endif
 
 		if (!PrimitiveSceneInfo->Proxy->IsHiddenGame() && IsDominantLightType(LightSceneInfo->LightType))
 		{
@@ -208,16 +212,50 @@ FLightPrimitiveInteraction::FLightPrimitiveInteraction(
 	UBOOL bInLightMapped
 	):
 	ModShadowStartFadeOutPercent(1.0f),
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	ModShadowStartFadeInPercent(0.0f),
+#else
 	// Disable the fade in, as there is currently a one frame pop and moving the shadow between DPG's is not handled.
 	ModShadowStartFadeInPercent(1.0f),
+#endif
 	LightId(InLightSceneInfo->Id),
 	LightSceneInfo(InLightSceneInfo),
 	PrimitiveSceneInfo(InPrimitiveSceneInfo),
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bCastsShadowVolume(FALSE),
+	bCastsProjectedShadow(FALSE),
+#endif
 	bLightMapped(bInLightMapped),
 	bIsDynamic(bInIsDynamic),
 	bUncachedStaticLighting(FALSE),
 	bNeedsLightRenderingPass(FALSE)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bCastShadow = PrimitiveSceneInfo->bStaticShadowing
+		? LightSceneInfo->bCastStaticShadow && PrimitiveSceneInfo->bCastStaticShadow
+		: LightSceneInfo->bCastDynamicShadow && PrimitiveSceneInfo->bCastDynamicShadow;
+	if (bCastShadow && bIsDynamic)
+	{
+		if (PrimitiveSceneInfo->bStaticShadowing)
+		{
+			bUncachedStaticLighting = LightSceneInfo->bStaticShadowing && PrimitiveSceneInfo->bCastStaticShadow;
+			bCastsShadowVolume = bUncachedStaticLighting || PrimitiveSceneInfo->bCastDynamicShadow;
+		}
+		else
+		{
+			bCastsShadowVolume = !LightSceneInfo->bProjectedShadows && PrimitiveSceneInfo->bCastDynamicShadow;
+			bCastsProjectedShadow = !bCastsShadowVolume;
+		}
+	}
+	if (bUncachedStaticLighting)
+	{
+		appInterlockedIncrement(&PrimitiveSceneInfo->Scene->NumUncachedStaticLightingInteractions);
+	}
+	if (bCastsShadowVolume)
+	{
+		++LightSceneInfo->NumShadowVolumeInteractions;
+	}
+#else
 	// Determine whether this light-primitive interaction produces a shadow.
 	if(PrimitiveSceneInfo->bStaticShadowing)
 	{
@@ -296,6 +334,7 @@ FLightPrimitiveInteraction::FLightPrimitiveInteraction(
 			}
 		}
 	}
+#endif
 #endif
 
 #if USE_MASSIVE_LOD
@@ -444,7 +483,16 @@ FLightPrimitiveInteraction::~FLightPrimitiveInteraction()
 {
 	check(IsInRenderingThread());
 
-#if !FINAL_RELEASE
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (bUncachedStaticLighting)
+	{
+		appInterlockedDecrement(&PrimitiveSceneInfo->Scene->NumUncachedStaticLightingInteractions);
+	}
+	if (bCastsShadowVolume)
+	{
+		--LightSceneInfo->NumShadowVolumeInteractions;
+	}
+#elif !FINAL_RELEASE
 	// Update the game thread's counter of number of uncached static lighting interactions.
 	if(bUncachedStaticLighting)
 	{

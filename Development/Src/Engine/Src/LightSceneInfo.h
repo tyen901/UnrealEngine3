@@ -149,6 +149,10 @@ public:
 	/** The list of dynamic primitives affected by the light. */
 	FLightPrimitiveInteraction* DynamicPrimitiveList;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	INT NumShadowVolumeInteractions;
+#endif
+
 #if USE_MASSIVE_LOD
 	/** The list of primitives waiting for their parents to be attached. */
 	TMultiMap<UPrimitiveComponent*, FLightPrimitiveInteraction*> OrphanedPrimitiveMap;

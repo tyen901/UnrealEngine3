@@ -53,6 +53,9 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	, LightingChannels(Component->LightingChannels)
 	, StaticPrimitiveList(NULL)
 	, DynamicPrimitiveList(NULL)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	, NumShadowVolumeInteractions(0)
+#endif
 	, Id(INDEX_NONE)
 	, bProjectedShadows(Component->HasProjectedShadowing())
 	, bStaticLighting(Component->HasStaticLighting())
@@ -93,6 +96,7 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	, LightComponentName(Component->GetOwner() ? Component->GetOwner()->GetFName() : Component->GetFName())
 	, Scene(Component->GetScene()->GetRenderScene())
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// LightShadow_ModulateBetter is deprecated
 	if (Component->LightShadowMode == LightShadow_ModulateBetter)
 	{
@@ -105,6 +109,7 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	{
 		LightShadowMode = LightShadow_Normal;
 	}
+#endif
 
 	if ( Component->Function && Component->Function->SourceMaterial && Component->Function->SourceMaterial->GetMaterial()->bUsedAsLightFunction )
 	{
