@@ -33,12 +33,10 @@ class FCookPackageAssets
 public:
 	FCookPackageAssets(const FCookPackagesOptions& InOptions, const FTextureLODSettings& InLODSettings,
 		INT InDetailMode, UBOOL bInUseTextureFileCache, UBOOL bInEnableLightMapStreaming,
-		const TSet<UObject*>& InSavedStartupObjects,
 		UPersistentCookerData& InCookerData, FCookerTextureFileCache& InTextureCache,
 		const UPersistentCookerData* InShippingCookerData)
 		: Options(InOptions), LODSettings(InLODSettings), DetailMode(InDetailMode),
 		  bUseTextureFileCache(bInUseTextureFileCache), bEnableLightMapStreaming(bInEnableLightMapStreaming),
-		  SavedStartupObjects(InSavedStartupObjects),
 		  CookerData(InCookerData), TextureCache(InTextureCache), ShippingCookerData(InShippingCookerData),
 		  BrushCollisionBytes(0)
 	{}
@@ -48,6 +46,8 @@ public:
 	void PrepareForSaving(UPackage& Package, UObject& Object, UBOOL bSeekFree,
 		UBOOL bTextureOnly, UShaderCache* ShaderCache);
 	UBOOL WriteTextureOnlyExports(UPackage& Package);
+	void FinishSeekFreeExports(UBOOL bMarkSavedObjects, UShaderCache* ShaderCache);
+	void MarkStartupObjects();
 	INT GetBrushCollisionBytes() const { return BrushCollisionBytes; }
 
 private:
@@ -63,6 +63,7 @@ private:
 	void StoreTextureMip(UTexture2D& Texture, INT MipIndex, const FCookedBulkDataInfo* Previous,
 		UBOOL bStoreInSeparateFile);
 	FName GetTextureCacheName(UTexture2D& Texture) const;
+	void TrackHandledMaterial(UObject& Object);
 	void CompileMaterialShaders(UMaterial& Material, UShaderCache* ShaderCache) const;
 	void CompileMaterialInstanceShaders(UMaterialInstance& Instance, UShaderCache* ShaderCache) const;
 	void CompileTerrainShaders(ATerrain& Terrain, UShaderCache* ShaderCache) const;
@@ -72,7 +73,7 @@ private:
 	const INT DetailMode;
 	const UBOOL bUseTextureFileCache;
 	const UBOOL bEnableLightMapStreaming;
-	const TSet<UObject*>& SavedStartupObjects;
+	TSet<UObject*> HandledShaderMaterials;
 	UPersistentCookerData& CookerData;
 	FCookerTextureFileCache& TextureCache;
 	const UPersistentCookerData* ShippingCookerData;

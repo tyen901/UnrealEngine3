@@ -457,9 +457,44 @@ UBOOL FCookPackageAssets::WriteTextureOnlyExports(UPackage& Package)
 	return bWrotePayload;
 }
 
+void FCookPackageAssets::TrackHandledMaterial(UObject& Object)
+{
+	if (Cast<UMaterial>(&Object) || Cast<UMaterialInstance>(&Object))
+	{
+		HandledShaderMaterials.Add(&Object);
+	}
+}
+
+void FCookPackageAssets::FinishSeekFreeExports(UBOOL bMarkSavedObjects, UShaderCache* ShaderCache)
+{
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject& Object = **It;
+		if (bMarkSavedObjects && Object.HasAnyFlags(RF_Saved))
+		{
+			Object.SetFlags(RF_MarkedByCooker);
+		}
+		Object.ClearFlags(RF_ForceTagExp | RF_Saved);
+		if (bMarkSavedObjects && ShaderCache)
+		{
+			TrackHandledMaterial(Object);
+		}
+	}
+}
+
+void FCookPackageAssets::MarkStartupObjects()
+{
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject& Object = **It;
+		Object.SetFlags(RF_MarkedByCooker);
+		TrackHandledMaterial(Object);
+	}
+}
+
 void FCookPackageAssets::CompileMaterialShaders(UMaterial& Material, UShaderCache* ShaderCache) const
 {
-	if (!ShaderCache || Material.HasAnyFlags(RF_ClassDefaultObject) || SavedStartupObjects.Contains(&Material))
+	if (!ShaderCache || Material.HasAnyFlags(RF_ClassDefaultObject) || HandledShaderMaterials.Contains(&Material))
 	{
 		return;
 	}
@@ -476,7 +511,7 @@ void FCookPackageAssets::CompileMaterialShaders(UMaterial& Material, UShaderCach
 void FCookPackageAssets::CompileMaterialInstanceShaders(UMaterialInstance& Instance, UShaderCache* ShaderCache) const
 {
 	if (!ShaderCache || Instance.HasAnyFlags(RF_ClassDefaultObject) || !Instance.bHasStaticPermutationResource
-		|| SavedStartupObjects.Contains(&Instance))
+		|| HandledShaderMaterials.Contains(&Instance))
 	{
 		return;
 	}

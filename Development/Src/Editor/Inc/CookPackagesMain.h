@@ -10,6 +10,7 @@ class FCookerTextureFileCache;
 class UGuidCache;
 class UObjectReferencer;
 class UPackage;
+class UShaderCache;
 class UWorld;
 
 namespace UE3::RetailEditor
@@ -39,6 +40,7 @@ struct FOpenCookPackage
 	UPackage* Package = NULL;
 	UObjectReferencer* ExportRoot = NULL;
 	UWorld* World = NULL;
+	UShaderCache* ShaderCache = NULL;
 	DWORD InitialPackageFlags = 0;
 	INT SourcePackageIndex = INDEX_NONE;
 	FFilename SourceFilename;
@@ -60,9 +62,9 @@ struct FCookPackagesMain
 		UPersistentCookerData& CookerData);
 
 	ECookPackageOpen OpenNextStandardPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
-		INT& PackageIndex, FOpenCookPackage& Result);
+		FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result);
 	void TagPackageExports(const FOpenCookPackage& Work) const;
-	void PreparePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	void PreparePackageExports(const FCookPackagesOptions& Options, FOpenCookPackage& Work,
 		FCookPackageAssets& Assets) const;
 	ECookPackageWrite WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
 		FCookPackageAssets& Assets, UPersistentCookerData& CookerData,

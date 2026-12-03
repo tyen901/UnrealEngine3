@@ -256,7 +256,7 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 }
 
 ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesOptions& Options,
-	UGuidCache& GuidCache, INT& PackageIndex, FOpenCookPackage& Result)
+	UGuidCache& GuidCache, FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result)
 {
 	check(!Options.bCookUserMod);
 	PackageIndex = Max(PackageIndex, FirstPackageToProcess);
@@ -356,6 +356,10 @@ ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesO
 
 	if (First.bShouldOnlyLoad)
 	{
+		if (Result.bStartup)
+		{
+			Assets.MarkStartupObjects();
+		}
 		return ECookPackageOpen::LoadOnly;
 	}
 	Result.InitialPackageFlags = Result.Package->PackageFlags;
@@ -426,14 +430,13 @@ void FCookPackagesMain::TagPackageExports(const FOpenCookPackage& Work) const
 	}
 }
 
-void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Options, FOpenCookPackage& Work,
 	FCookPackageAssets& Assets) const
 {
 	UPackage& Package = *Work.Package;
-	UShaderCache* ShaderCache = NULL;
 	if (Options.Platform != PLATFORM_Windows && Package.GetFName() != NAME_None)
 	{
-		ShaderCache = new(&Package, TEXT("SeekFreeShaderCache"), RF_Standalone) UShaderCache(Options.ShaderPlatform);
+		Work.ShaderCache = new(&Package, TEXT("SeekFreeShaderCache"), RF_Standalone) UShaderCache(Options.ShaderPlatform);
 	}
 	Assets.PrepareCubemapFaces(Package);
 	for (FObjectIterator It; It; ++It)
@@ -445,7 +448,7 @@ void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Option
 			continue;
 		}
 		Assets.CookObject(Package, &Object, Work.bSeekFree);
-		Assets.PrepareForSaving(Package, Object, Work.bSeekFree, Work.bStripEverythingButTextures, ShaderCache);
+		Assets.PrepareForSaving(Package, Object, Work.bSeekFree, Work.bStripEverythingButTextures, Work.ShaderCache);
 	}
 }
 
@@ -518,7 +521,12 @@ ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOpti
 	}
 
 	CookerData.SetFileTime(*Work.DestinationFilename, GFileManager->GetFileTimestamp(*Work.SourceFilename));
-	return WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache);
+	const ECookPackageWrite Result = WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache);
+	if (Work.bStartup && Result != ECookPackageWrite::Failed)
+	{
+		Assets.MarkStartupObjects();
+	}
+	return Result;
 }
 
 ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
@@ -568,6 +576,10 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	CookerData.GatherCookedBulkDataInfos(&Package);
 	CookerData.SaveToDisk();
 	TextureCache.Flush();
+	if (Work.bSeekFree)
+	{
+		Assets.FinishSeekFreeExports(Work.bNativeScript || Work.bStartup, Work.ShaderCache);
+	}
 	Package.PackageFlags = Work.InitialPackageFlags;
 	return Result;
 }
