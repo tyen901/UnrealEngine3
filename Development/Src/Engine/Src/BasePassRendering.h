@@ -282,7 +282,13 @@ private:
  * The base type is shared between the versions with and without sky light.
  */
 template<typename LightMapPolicyType>
-class TBasePassPixelShaderBaseType : public FMeshMaterialPixelShader, public LightMapPolicyType::PixelParametersType
+class TBasePassPixelShaderBaseType :
+#if UE3_RETAIL_NATIVE_LOOKUP
+	public FShader,
+#else
+	public FMeshMaterialPixelShader,
+#endif
+	public LightMapPolicyType::PixelParametersType
 {
 public:
 
@@ -298,21 +304,31 @@ public:
 
 	/** Initialization constructor. */
 	TBasePassPixelShaderBaseType(const FMeshMaterialShaderType::CompiledShaderInitializerType& Initializer):
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FShader(Initializer)
+#else
 		FMeshMaterialPixelShader(Initializer)
+#endif
 	{
 		LightMapPolicyType::PixelParametersType::Bind(Initializer.ParameterMap);
 		MaterialParameters.Bind(Initializer.ParameterMap);
 		AmbientColorAndSkyFactorParameter.Bind(Initializer.ParameterMap,TEXT("AmbientColorAndSkyFactor"),TRUE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		TemporalAAParameters.Bind(Initializer.ParameterMap,TEXT("TemporalAAParametersPS"),TRUE);
+#endif
 		UpperSkyColorParameter.Bind(Initializer.ParameterMap,TEXT("UpperSkyColor"),TRUE);
 		LowerSkyColorParameter.Bind(Initializer.ParameterMap,TEXT("LowerSkyColor"),TRUE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		DeferredRenderingParameters.Bind(Initializer.ParameterMap,TEXT("DeferredRenderingParameters"),TRUE);
+#endif
 	}
 	TBasePassPixelShaderBaseType() {}
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FMaterial& MaterialResource,const FSceneView* View,UBOOL bDrawLitTranslucencyUnlit)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		VertexFactoryParameters.Set(this, VertexFactory, *View);
+#endif
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, MaterialResource, View->Family->CurrentWorldTime, View->Family->CurrentRealTime, View);
 		MaterialParameters.Set(this,MaterialRenderContext);
 
@@ -332,10 +348,12 @@ public:
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh, INT BatchElementIndex,const FSceneView& View,UBOOL bBackFace,EBlendMode BlendMode)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		VertexFactoryParameters.SetMesh(this, Mesh, BatchElementIndex, View);
+#endif
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View,bBackFace);
 
-#if XBOX
+#if XBOX && !UE3_RETAIL_NATIVE_LOOKUP
 		if (PrimitiveSceneInfo)
 		{
 			const UBOOL bShouldDisableTemporalAA = !View.bRenderTemporalAA || ( PrimitiveSceneInfo->bMovable && !IsTranslucentBlendMode(BlendMode) );
@@ -347,7 +365,7 @@ public:
 		}
 #endif
 
-#if PLATFORM_SUPPORTS_D3D10_PLUS
+#if PLATFORM_SUPPORTS_D3D10_PLUS && !UE3_RETAIL_NATIVE_LOOKUP
 		if (DeferredRenderingParameters.IsBound() && PrimitiveSceneInfo)
 		{
 			const FMaterial* Material = Mesh.MaterialRenderProxy->GetMaterial();
@@ -379,14 +397,20 @@ public:
 		static INT RemoveMe=0;	RemoveMe=1;
 #endif
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#endif
 		LightMapPolicyType::PixelParametersType::Serialize(Ar);
 		Ar << MaterialParameters;
 		Ar << AmbientColorAndSkyFactorParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Ar << TemporalAAParameters;
+#endif
 		Ar << UpperSkyColorParameter;
 		Ar << LowerSkyColorParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Ar << DeferredRenderingParameters;
+#endif
 
 		// set parameter names for platforms that need them
 		UpperSkyColorParameter.SetShaderParamName(TEXT("UpperSkyColor"));
@@ -403,14 +427,22 @@ public:
 private:
 	FMaterialPixelShaderParameters MaterialParameters;
 	FShaderParameter AmbientColorAndSkyFactorParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FShaderParameter TemporalAAParameters;
+#endif
 	FShaderParameter UpperSkyColorParameter;
 	FShaderParameter LowerSkyColorParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FShaderParameter DeferredRenderingParameters;
+#endif
 };
 
 /** The concrete base pass pixel shader type, parameterized by whether sky lighting is needed. */
+#if UE3_RETAIL_NATIVE_LOOKUP
+template<typename LightMapPolicyType,UBOOL bEnableSkyLight,UBOOL bBicubicFiltering=FALSE>
+#else
 template<typename LightMapPolicyType,UBOOL bEnableSkyLight>
+#endif
 class TBasePassPixelShader : public TBasePassPixelShaderBaseType<LightMapPolicyType>
 {
 	DECLARE_SHADER_TYPE(TBasePassPixelShader,MeshMaterial);
@@ -428,6 +460,9 @@ public:
 	{
 		TBasePassPixelShaderBaseType<LightMapPolicyType>::ModifyCompilationEnvironment(Platform, OutEnvironment);
 		OutEnvironment.Definitions.Set(TEXT("ENABLE_SKY_LIGHT"),bEnableSkyLight ? TEXT("1") : TEXT("0"));
+#if UE3_RETAIL_NATIVE_LOOKUP
+		OutEnvironment.Definitions.Set(TEXT("USE_BICUBIC_FILTERING"),bBicubicFiltering ? TEXT("1") : TEXT("0"));
+#endif
 	}
 	
 	/** Initialization constructor. */

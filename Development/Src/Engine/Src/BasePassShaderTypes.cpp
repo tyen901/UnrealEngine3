@@ -10,23 +10,32 @@
 namespace
 {
 constexpr INT RetailBasePassVertexShaderMinLicenseeVersion = 40;
+constexpr INT RetailBasePassPixelShaderMinLicenseeVersion = 43;
 }
 
 typedef TBasePassVertexShader<FNoLightMapPolicy,FNoDensityPolicy> TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy;
 
-template<>
-FMeshMaterialShaderType TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::StaticType(
-	TEXT("TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy"),
-	TEXT("BasePassVertexShader"),
-	TEXT("Main"),
-	SF_Vertex,
-	VER_DIFFUSEPOWER_DEFAULT,
-	RetailBasePassVertexShaderMinLicenseeVersion,
-	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ConstructSerializedInstance,
-	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ConstructCompiledInstance,
-	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ModifyCompilationEnvironment,
-	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ShouldCache
-	);
+#define IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(ShaderClass, Source, Frequency, LicenseeVersion) \
+	template<> FMeshMaterialShaderType ShaderClass::StaticType( \
+		TEXT(#ShaderClass), Source, TEXT("Main"), Frequency, \
+		VER_DIFFUSEPOWER_DEFAULT, LicenseeVersion, \
+		ShaderClass::ConstructSerializedInstance, ShaderClass::ConstructCompiledInstance, \
+		ShaderClass::ModifyCompilationEnvironment, ShaderClass::ShouldCache);
+
+IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy,
+	TEXT("BasePassVertexShader"), SF_Vertex, RetailBasePassVertexShaderMinLicenseeVersion)
+
+#define IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(ShaderClass, Sky, Bicubic) \
+	typedef TBasePassPixelShader<FNoLightMapPolicy,Sky,Bicubic> ShaderClass; \
+	IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(ShaderClass, TEXT("BasePassPixelShader"), SF_Pixel, RetailBasePassPixelShaderMinLicenseeVersion)
+
+IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicyNoSkyLightBicubic, FALSE, TRUE)
+IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicySkyLightBicubic, TRUE, TRUE)
+IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicyNoSkyLightNoBicubic, FALSE, FALSE)
+IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicySkyLightNoBicubic, TRUE, FALSE)
+
+#undef IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER
+#undef IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE
 #else
 #if WITH_D3D11_TESSELLATION
 // Typedef is necessary because the C preprocessor thinks the comma in the template parameter list is a comma in the macro parameter list.
