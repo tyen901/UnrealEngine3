@@ -20435,6 +20435,7 @@ struct GameViewportClient_eventGetSubtitleRegion_Parms
 {
     FVector2D MinPos;
     FVector2D MaxPos;
+    UBOOL ReturnValue;
     GameViewportClient_eventGetSubtitleRegion_Parms(EEventParm)
     {
     }
@@ -20616,7 +20617,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_Tick),&Parms);
         }
     }
-    void eventGetSubtitleRegion(FVector2D& MinPos,FVector2D& MaxPos)
+    UBOOL eventGetSubtitleRegion(FVector2D& MinPos,FVector2D& MaxPos)
     {
         GameViewportClient_eventGetSubtitleRegion_Parms Parms(EC_EventParm);
         Parms.MinPos=MinPos;
@@ -20624,6 +20625,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetSubtitleRegion),&Parms);
         MinPos=Parms.MinPos;
         MaxPos=Parms.MaxPos;
+        return Parms.ReturnValue;
     }
     void eventLayoutPlayers()
     {

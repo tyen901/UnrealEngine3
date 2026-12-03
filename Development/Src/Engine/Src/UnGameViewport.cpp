@@ -69,6 +69,8 @@ static_assert(offsetof(UGameViewportClient, TitleSafeZone) == 0xac);
 static_assert(offsetof(UGameViewportClient, SplitscreenType) == 0xc8);
 static_assert(offsetof(UGameViewportClient, SubtitleMinRegion) == 0xcc);
 static_assert(offsetof(UGameViewportClient, __HandleInputKey__Delegate) == 0xdc);
+static_assert(sizeof(GameViewportClient_eventGetSubtitleRegion_Parms) == 0x14);
+static_assert(offsetof(GameViewportClient_eventGetSubtitleRegion_Parms, ReturnValue) == 0x10);
 static_assert(sizeof(FSceneViewFamily) == 0x40);
 static_assert(offsetof(FSceneViewFamily, GammaCorrection) == 0x3c);
 static_assert(offsetof(FSceneViewFamily, ShowFlags) == 0x14);
