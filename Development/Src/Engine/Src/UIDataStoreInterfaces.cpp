@@ -5,11 +5,13 @@
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIDataStoreSubscriber) == 0x3c);
 static_assert(sizeof(UUIDataStorePublisher) == 0x3c);
+static_assert(sizeof(UUIListElementProvider) == 0x3c);
 static_assert(sizeof(IUIDataStoreSubscriber) == 0x4);
 static_assert(sizeof(IUIDataStorePublisher) == 0x4);
 
 IMPLEMENT_CLASS(UUIDataStoreSubscriber)
 IMPLEMENT_CLASS(UUIDataStorePublisher)
+IMPLEMENT_CLASS(UUIListElementProvider)
 
 namespace UE3::RetailEngine
 {
@@ -21,6 +23,11 @@ UClass* StaticClassUIDataStoreSubscriber()
 UClass* StaticClassUIDataStorePublisher()
 {
 	return UUIDataStorePublisher::StaticClass();
+}
+
+UClass* StaticClassUIListElementProvider()
+{
+	return UUIListElementProvider::StaticClass();
 }
 }
 #endif

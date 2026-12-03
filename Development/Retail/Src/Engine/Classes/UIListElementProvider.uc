@@ -1,0 +1,2 @@
+interface UIListElementProvider
+	native(UIPrivate);
