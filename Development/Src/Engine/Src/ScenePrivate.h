@@ -946,10 +946,12 @@ public:
 #if !UE3_RETAIL_TD
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalVertexLightMapPolicy,FNoDensityPolicy> > BasePassShadowedDynamicLightDirectionalVertexLightMapDrawList[EBasePass_MAX];
 #endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Base pass draw list - texture shadow mapped dynamic light + directional texture light maps */
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalLightMapTexturePolicy,FNoDensityPolicy> > BasePassShadowedDynamicLightDirectionalLightMapTextureDrawList[EBasePass_MAX];
 	/** Base pass draw list - texture distance field shadowed dynamic light + directional texture light maps */
 	TStaticMeshDrawList<TBasePassDrawingPolicy<FDistanceFieldShadowedDynamicLightDirectionalLightMapTexturePolicy,FNoDensityPolicy> > BasePassDistanceFieldShadowedDynamicLightDirectionalLightMapTextureDrawList[EBasePass_MAX];
+#endif
 
 	/** hit proxy draw list (includes both opaque and translucent objects) */
 	TStaticMeshDrawList<FHitProxyDrawingPolicy> HitProxyDrawList;

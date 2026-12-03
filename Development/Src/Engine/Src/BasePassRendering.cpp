@@ -709,6 +709,7 @@ TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalVerte
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 template<>
 TStaticMeshDrawList<TBasePassDrawingPolicy<FShadowedDynamicLightDirectionalLightMapTexturePolicy,FNoDensityPolicy> >& FDepthPriorityGroup::GetBasePassDrawList<FShadowedDynamicLightDirectionalLightMapTexturePolicy>(EBasePassDrawListType DrawType)
 {
@@ -720,3 +721,4 @@ TStaticMeshDrawList<TBasePassDrawingPolicy<FDistanceFieldShadowedDynamicLightDir
 {
 	return BasePassDistanceFieldShadowedDynamicLightDirectionalLightMapTextureDrawList[DrawType];
 }
+#endif

@@ -535,7 +535,9 @@ public:
 			}
 			return InMaterialResource.GetShader<TBasePassPixelShader<LightMapPolicyType,FALSE,bBicubicFiltering> >(VertexFactoryType);
 		};
-		PixelShader = GSystemSettings.bTdBicubicFiltering && bBicubicFilteringEligible
+		const UBOOL bSupportsBicubicFiltering = !std::is_base_of_v<FLightMapTexturePolicy,LightMapPolicyType>
+			|| FSceneRenderTargets::SupportsBicubicLightMapFiltering();
+		PixelShader = GSystemSettings.bTdBicubicFiltering && bBicubicFilteringEligible && bSupportsBicubicFiltering
 			? SelectPixelShader.template operator()<TRUE>()
 			: SelectPixelShader.template operator()<FALSE>();
 #else
@@ -1258,7 +1260,11 @@ void ProcessBasePassMesh(
 		switch(LightMapInteraction.GetType())
 		{
 			HANDLE_LIGHTMAP_TYPE(LMIT_Vertex,FDirectionalVertexLightMapPolicy,FSimpleVertexLightMapPolicy,(),LightMapInteraction);
+#if UE3_RETAIL_NATIVE_LOOKUP
+			HANDLE_LIGHTMAP_TYPE(LMIT_Texture,FDirectionalLightMapTexturePolicy,FSimpleLightMapTexturePolicy,(LightMapInteraction),LightMapInteraction);
+#else
 			HANDLE_LIGHTMAP_TYPE(LMIT_Texture,FDirectionalLightMapTexturePolicy,FSimpleLightMapTexturePolicy,(),LightMapInteraction);
+#endif
 			default:
 #if UE3_RETAIL_NATIVE_LOOKUP
 				ProcessBasePassMesh_LightMapped<ProcessActionType,FNoLightMapPolicy>(Parameters,Action,FNoLightMapPolicy(),FNoLightMapPolicy::ElementDataType());

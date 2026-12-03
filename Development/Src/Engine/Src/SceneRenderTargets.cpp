@@ -1559,6 +1559,50 @@ void FSceneRenderTargets::InitDynamicRHIMobile()
 #endif
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL FSceneRenderTargets::SupportsBicubicLightMapFiltering()
+{
+	return GPixelFormats[PF_FloatRGBA].BlockBytes == sizeof(FFloat16Color);
+}
+
+void FSceneRenderTargets::InitBicubicLightMapTexture()
+{
+	if (!SupportsBicubicLightMapFiltering())
+	{
+		return;
+	}
+
+	constexpr UINT NumSamples = 64;
+	BicubicLightMapTexture = RHICreateTexture2D(NumSamples,1,PF_FloatRGBA,1,0,NULL);
+
+	UINT DestStride;
+	FFloat16Color* Texels = static_cast<FFloat16Color*>(RHILockTexture2D(BicubicLightMapTexture,0,TRUE,DestStride,FALSE));
+	if (DestStride < NumSamples * sizeof(FFloat16Color))
+	{
+		appErrorf(TEXT("Bicubic lightmap texture does not contain an FP16 RGBA row."));
+	}
+	constexpr FLOAT OneSixth = 1.0f / 6.0f;
+	for (UINT Sample = 0;Sample < NumSamples;Sample++)
+	{
+		const FLOAT T = FLOAT(Sample) / FLOAT(NumSamples);
+		const FLOAT T2 = T * T;
+		const FLOAT T3 = T2 * T;
+		const FLOAT ThreeT = 3.0f * T;
+		const FLOAT W0 = (((3.0f - T) * T) * T - ThreeT + 1.0f) * OneSixth;
+		const FLOAT W1 = (3.0f * T3 - 6.0f * T2 + 4.0f) * OneSixth;
+		const FLOAT W2 = (((3.0f - ThreeT) * T + 3.0f) * T + 1.0f) * OneSixth;
+		const FLOAT W3 = T3 * OneSixth;
+		const FLOAT G0 = W0 + W1;
+		const FLOAT G1 = W2 + W3;
+		Texels[Sample].R = W1 / G0 - 0.5f;
+		Texels[Sample].G = W3 / G1 + 1.5f;
+		Texels[Sample].B = G0;
+		Texels[Sample].A = G1;
+	}
+	RHIUnlockTexture2D(BicubicLightMapTexture,0,FALSE);
+}
+#endif
+
 void FSceneRenderTargets::InitDynamicRHI()
 {
 	if(BufferSizeX > 0 && BufferSizeY > 0)
@@ -1575,6 +1619,10 @@ void FSceneRenderTargets::InitDynamicRHI()
 			return;
 		}
 #endif		// WITH_MOBILE_RHI
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+		InitBicubicLightMapTexture();
+#endif
 
 		const DWORD MultiSampleFlag = TargetSurfCreate_Multisample;
 
@@ -2488,6 +2536,10 @@ void FSceneRenderTargets::ReleaseDynamicRHI()
 {
 	// make sure no scene render targets and textures are in use before releasing them
 	RHISetRenderTarget(FSurfaceRHIRef(),FSurfaceRHIRef());
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	BicubicLightMapTexture.SafeRelease();
+#endif
 
 	PrevPerBoneMotionBlur.ReleaseResources();
 

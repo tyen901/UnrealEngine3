@@ -391,6 +391,11 @@ public:
 	virtual void InitDynamicRHI();
 	virtual void ReleaseDynamicRHI();
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	static UBOOL SupportsBicubicLightMapFiltering();
+	const FTexture2DRHIRef& GetBicubicLightMapTexture() const { return BicubicLightMapTexture; }
+#endif
+
 	// Texture Accessors -----------
 
 	const FTexture2DRHIRef& GetFilterColorTexture(FSceneRenderTargetIndex Index) const;
@@ -749,6 +754,10 @@ private:
         /** combination of ESceneRenderTargetFlags */
 		DWORD Flags;
 	};
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void InitBicubicLightMapTexture();
+	FTexture2DRHIRef BicubicLightMapTexture;
+#endif
 	/** static array of all the scene render targets */
 	FSceneRenderTargetItem RenderTargets[MAX_SCENE_RENDERTARGETS];
 	/** Current backbuffer */
