@@ -140,6 +140,11 @@ public:
 	bool IsNeverFocused() const { return bNeverFocus != FALSE; }
 	UBOOL AcceptsPlayerInput(INT PlayerIndex) const;
 	virtual UBOOL ProcessInputChar(INT PlayerIndex, TCHAR Character);
+	UBOOL ProcessInput(const FInputEventParameters& EventParms);
+	virtual UBOOL ProcessStateInput(const FInputEventParameters& EventParms);
+	virtual UBOOL ProcessInputKey(const FSubscribedInputEventParameters& EventParms);
+	virtual UBOOL ProcessInputAxis(const FSubscribedInputEventParameters& EventParms);
+	UBOOL ResolveInputAlias(const FInputEventParameters& EventParms, FName& InputAliasName) const;
 	class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
 	INT GetBestPlayerIndex() const;
 	UUIObject* FindChild(FName WidgetName, UBOOL bRecurse) const;

@@ -111,6 +111,7 @@ public:
 	UBOOL SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	UBOOL UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	FInputEventSubscription* FindInputEventSubscription(FName KeyName, INT PlayerIndex);
+	UBOOL DispatchInputSubscriptions(const FInputEventParameters& EventParms);
 
 	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
 

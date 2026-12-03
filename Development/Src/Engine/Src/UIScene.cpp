@@ -552,4 +552,20 @@ FInputEventSubscription* UUIScene::FindInputEventSubscription(FName KeyName, INT
 	TArray<FInputEventSubscription>* PerPlayer = InputSubscriptions.Find(KeyName);
 	return PerPlayer ? &(*PerPlayer)(PlayerIndex) : NULL;
 }
+
+UBOOL UUIScene::DispatchInputSubscriptions(const FInputEventParameters& EventParms)
+{
+	const FInputEventSubscription* Subscription = FindInputEventSubscription(EventParms.InputKeyName, EventParms.PlayerIndex);
+	if (Subscription)
+	{
+		for (INT Index = 0; Index < Subscription->Subscribers.Num(); ++Index)
+		{
+			if (Subscription->Subscribers(Index)->ProcessInput(EventParms))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
 #endif

@@ -203,6 +203,24 @@ struct native UIScreenValue_AutoSizeRegion
 	var() EUIExtentEvalType EvalType[2];
 };
 
+struct native transient InputEventParameters
+{
+	var const transient int PlayerIndex;
+	var const transient int ControllerId;
+	var const transient name InputKeyName;
+	var const transient EInputEvent EventType;
+	var const transient float InputDelta;
+	var const transient float DeltaTime;
+	var const transient bool bAltPressed;
+	var const transient bool bCtrlPressed;
+	var const transient bool bShiftPressed;
+};
+
+struct native transient SubscribedInputEventParameters extends InputEventParameters
+{
+	var const transient name InputAliasName;
+};
+
 struct native UIAxisEmulationDefinition
 {
 	var name AxisInputKey;

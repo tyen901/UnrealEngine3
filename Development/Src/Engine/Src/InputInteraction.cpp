@@ -1127,3 +1127,77 @@ void InitializeRetailInteractionRegistrant(INT& Lookup)
 	RegisterRetailNativeLookupProvider(Lookup, FindInteractionNative);
 }
 #endif
+
+/* ==========================================================================================================
+	FInputEventParameters
+========================================================================================================== */
+/** Default constructor */
+FInputEventParameters::FInputEventParameters()
+: PlayerIndex(INDEX_NONE)
+, InputKeyName(NAME_None)
+, EventType(IE_MAX)
+, InputDelta(0.f)
+, DeltaTime(0.f)
+, bAltPressed(FALSE)
+, bCtrlPressed(FALSE)
+, bShiftPressed(FALSE)
+{
+}
+
+/** Input Key Event constructor */
+FInputEventParameters::FInputEventParameters( INT InPlayerIndex, INT InControllerId, FName KeyName, EInputEvent Event, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FLOAT AmountDepressed/*=1.f*/ )
+: PlayerIndex(InPlayerIndex)
+, ControllerId(InControllerId)
+, InputKeyName(KeyName)
+, EventType(Event)
+, InputDelta(AmountDepressed)
+, DeltaTime(0.f)
+, bAltPressed(bAlt)
+, bCtrlPressed(bCtrl)
+, bShiftPressed(bShift)
+{
+}
+
+/** Input Axis Event constructor */
+FInputEventParameters::FInputEventParameters( INT InPlayerIndex, INT InControllerId, FName KeyName, FLOAT AxisAmount, FLOAT InDeltaTime, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift )
+: PlayerIndex(InPlayerIndex)
+, ControllerId(InControllerId)
+, InputKeyName(KeyName)
+, EventType(IE_Axis)
+, InputDelta(AxisAmount)
+, DeltaTime(InDeltaTime)
+, bAltPressed(bAlt)
+, bCtrlPressed(bCtrl)
+, bShiftPressed(bShift)
+{
+}
+
+/* ==========================================================================================================
+	FSubscribedInputEventParameters
+========================================================================================================== */
+/** Default constructor */
+FSubscribedInputEventParameters::FSubscribedInputEventParameters() : FInputEventParameters(), InputAliasName(NAME_None)
+{
+}
+
+/** Input Key Event constructor */
+FSubscribedInputEventParameters::FSubscribedInputEventParameters( INT InPlayerIndex, INT InControllerId, FName KeyName, EInputEvent Event, FName InInputAliasName, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FLOAT AmountDepressed/*=1.f*/ )
+: FInputEventParameters(InPlayerIndex, InControllerId, KeyName, Event, bAlt, bCtrl, bShift, AmountDepressed), InputAliasName(InInputAliasName)
+{
+}
+
+/** Input Axis Event constructor */
+FSubscribedInputEventParameters::FSubscribedInputEventParameters( INT InPlayerIndex, INT InControllerId, FName KeyName, FName InInputAliasName, FLOAT AxisAmount, FLOAT InDeltaTime, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift )
+: FInputEventParameters(InPlayerIndex, InControllerId, KeyName, AxisAmount, InDeltaTime, bAlt, bCtrl, bShift), InputAliasName(InInputAliasName)
+{
+}
+
+/** Copy constructor */
+FSubscribedInputEventParameters::FSubscribedInputEventParameters( const FSubscribedInputEventParameters& Other )
+: FInputEventParameters((const FInputEventParameters&)Other), InputAliasName(Other.InputAliasName)
+{
+}
+FSubscribedInputEventParameters::FSubscribedInputEventParameters( const FInputEventParameters& Other, FName InInputAliasName )
+: FInputEventParameters(Other), InputAliasName(InInputAliasName)
+{
+}

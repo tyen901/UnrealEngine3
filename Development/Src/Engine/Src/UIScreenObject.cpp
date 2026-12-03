@@ -28,6 +28,16 @@ static_assert(offsetof(UUIScreenObject, FocusedCue) == 0xb8);
 static_assert(offsetof(UUIScreenObject, __NotifyActiveSkinChanged__Delegate) == 0xe8);
 static_assert(offsetof(UUIScreenObject, __OnPreRenderCallBack__Delegate) == 0x154);
 
+static_assert(sizeof(FInputEventParameters) == 0x20);
+static_assert(offsetof(FInputEventParameters, EventType) == 0x10);
+static_assert(offsetof(FInputEventParameters, InputDelta) == 0x14);
+static_assert(sizeof(FSubscribedInputEventParameters) == 0x28);
+static_assert(offsetof(FSubscribedInputEventParameters, InputAliasName) == 0x20);
+static_assert(offsetof(UUIScreenObject, __OnRawInputKey__Delegate) == 0xf4);
+static_assert(offsetof(UUIScreenObject, __OnProcessInputKey__Delegate) == 0x10c);
+static_assert(offsetof(UUIScreenObject, __OnProcessInputAxis__Delegate) == 0x118);
+static_assert(offsetof(USequenceOp, PlayerIndex) == 0xb8);
+
 IMPLEMENT_CLASS(UUIScreenObject)
 
 namespace
@@ -612,6 +622,120 @@ UBOOL UUIScreenObject::ProcessInputChar(INT PlayerIndex, TCHAR)
 		}
 	}
 	return bHandled;
+}
+
+namespace
+{
+UBOOL ModifiersMatch(BYTE Mask, const FInputEventParameters& Event)
+{
+	return (Mask & (Event.bAltPressed ? KEYMODIFIER_AltExcluded : KEYMODIFIER_AltRequired)) == 0
+		&& (Mask & (Event.bCtrlPressed ? KEYMODIFIER_CtrlExcluded : KEYMODIFIER_CtrlRequired)) == 0
+		&& (Mask & (Event.bShiftPressed ? KEYMODIFIER_ShiftExcluded : KEYMODIFIER_ShiftRequired)) == 0;
+}
+
+template<class Parameters>
+UBOOL DispatchInputDelegate(UUIScreenObject& Widget, FName Name, const FScriptDelegate& Delegate,
+	const Parameters& Event)
+{
+	if (!Delegate.IsCallable(&Widget))
+	{
+		return FALSE;
+	}
+	struct
+	{
+		Parameters EventParms;
+		UBOOL ReturnValue;
+	} Parms = { Event, FALSE };
+	Widget.ProcessDelegate(Name, &Delegate, &Parms);
+	return Parms.ReturnValue;
+}
+}
+
+UBOOL UUIScreenObject::ResolveInputAlias(const FInputEventParameters& EventParms, FName& InputAliasName) const
+{
+	const FUIInputAliasClassMap* WidgetAliases =
+		UUIRoot::GetCurrentUIController()->FindInputAliasMap(GetClass());
+	if (WidgetAliases)
+	{
+		for (INT StateIndex = StateStack.Num() - 1; StateIndex >= 0; --StateIndex)
+		{
+			const FUIInputAliasMap* State = WidgetAliases->StateLookupTable.Find(StateStack(StateIndex)->GetClass());
+			if (State)
+			{
+				TArray<FUIInputAliasValue> Aliases;
+				State->InputAliasLookupTable.MultiFind(EventParms.InputKeyName, Aliases);
+				for (INT AliasIndex = 0; AliasIndex < Aliases.Num(); ++AliasIndex)
+				{
+					const FUIInputAliasValue& Alias = Aliases(AliasIndex);
+					if (ModifiersMatch(Alias.ModifierFlagMask, EventParms))
+					{
+						InputAliasName = Alias.InputAliasName;
+						return TRUE;
+					}
+				}
+			}
+		}
+	}
+	return FALSE;
+}
+
+UBOOL UUIScreenObject::ProcessStateInput(const FInputEventParameters& EventParms)
+{
+	const UUIEvent_ProcessInput* Processor = EventProvider ? EventProvider->InputProcessor : NULL;
+	UBOOL bHandled = FALSE;
+	if (Processor)
+	{
+		TArray<FInputKeyAction> StateActions;
+		Processor->ActionMap.MultiFind(EventParms.InputKeyName, StateActions);
+		for (INT Index = 0; Index < StateActions.Num(); ++Index)
+		{
+			const FInputKeyAction& Entry = StateActions(Index);
+			if (Entry.InputKeyState != EventParms.EventType)
+			{
+				continue;
+			}
+			if (Entry.ActionsToExecute.Num() == 0)
+			{
+				return TRUE;
+			}
+			for (INT ActionIndex = 0; ActionIndex < Entry.ActionsToExecute.Num(); ++ActionIndex)
+			{
+				USequenceAction* Action = Entry.ActionsToExecute(ActionIndex);
+				if (Action)
+				{
+					Action->PlayerIndex = EventParms.PlayerIndex;
+					bHandled = Action->ParentSequence->QueueSequenceOp(Action, FALSE);
+				}
+				else
+				{
+					bHandled = TRUE;
+				}
+			}
+		}
+	}
+	return bHandled;
+}
+
+UBOOL UUIScreenObject::ProcessInput(const FInputEventParameters& EventParms)
+{
+	if (DispatchInputDelegate(*this, ENGINE_OnRawInputKey, __OnRawInputKey__Delegate, EventParms)
+		|| ProcessStateInput(EventParms))
+	{
+		return TRUE;
+	}
+	FName InputAliasName;
+	if (!ResolveInputAlias(EventParms, InputAliasName))
+	{
+		return FALSE;
+	}
+	const FSubscribedInputEventParameters SubscribedParms(EventParms, InputAliasName);
+	if (EventParms.EventType == IE_Axis)
+	{
+		return DispatchInputDelegate(*this, ENGINE_OnProcessInputAxis, __OnProcessInputAxis__Delegate, SubscribedParms)
+			|| ProcessInputAxis(SubscribedParms);
+	}
+	return DispatchInputDelegate(*this, ENGINE_OnProcessInputKey, __OnProcessInputKey__Delegate, SubscribedParms)
+		|| ProcessInputKey(SubscribedParms);
 }
 
 ULocalPlayer* UUIScreenObject::GetPlayerOwner(INT PlayerIndex)
