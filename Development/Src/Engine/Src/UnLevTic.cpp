@@ -28,9 +28,6 @@ UBOOL GLogDetailedDumpStats = TRUE;
 /** Game stats */
 DECLARE_STATS_GROUP(TEXT("Game"),STATGROUP_Game);
 
-// DECLARE_CYCLE_STAT is the reverse of what will be displayed in the game's stat game
-DECLARE_CYCLE_STAT(TEXT("Pawn Physics Time"),STAT_PawnPhysics,STATGROUP_Game);
-
 DECLARE_CYCLE_STAT(TEXT("AI VisManager Time"),STAT_AIVisManagerTime,STATGROUP_Game);
 
 DECLARE_CYCLE_STAT(TEXT("Async Work Wait"),STAT_AsyncWorkWaitTime,STATGROUP_Game);
@@ -845,110 +842,6 @@ void AActor::TickSimulated( FLOAT DeltaSeconds )
 	TickAuthoritative(DeltaSeconds);
 }
 
-void APawn::TickSimulated( FLOAT DeltaSeconds )
-{
-	// Simulated Physics for pawns
-	// simulate gravity
-	if ( bHardAttach )
-	{
-		Acceleration = FVector(0.f,0.f,0.f);
-		// If physics is not PHYS_Interpolating, force to PHYS_None
-		if(Physics != PHYS_Interpolating)
-		{
-			if (Physics == PHYS_RigidBody)
-				setPhysics(PHYS_None);
-			else
-				Physics = PHYS_None;
-		}
-	}
-	else if( Physics == PHYS_RigidBody || Physics == PHYS_Interpolating 
-		// If doing Root Motion, and animation drives physics (all but RMM_Velocity), then we want to skip position simulation.
-		// Instead we'll run physics as normal after animation has been ticked.
- 		|| ShouldBypassSimulatedClientPhysics() 
-		)
-	{
-		performPhysics(DeltaSeconds);
-	}
-	else if (Physics == PHYS_Spider)
-	{
-		// never try to detect/simulate other physics or gravity when spidering
-		Acceleration = Velocity.SafeNormal();
-		moveSmooth(Velocity * DeltaSeconds);
-	}
-	else
-	{
-		// make sure we have a valid physicsvolume (level streaming might kill it)
-		if (PhysicsVolume == NULL)
-		{
-			SetZone(FALSE, FALSE);
-		}
-
-		Acceleration = Velocity.SafeNormal();
-		if ( PhysicsVolume->bWaterVolume )
-			Physics = PHYS_Swimming;
-		else if ( bCanClimbLadders && PhysicsVolume->IsA(ALadderVolume::StaticClass()) )
-			Physics = PHYS_Ladder;
-		else if ( bSimulateGravity )
-			Physics = PHYS_Walking;	// set physics mode guess for use by animation
-		else
-			Physics = PHYS_Flying;
-
-		//simulated pawns just predict location, no script execution
-		moveSmooth(Velocity * DeltaSeconds);
-
-		// allow touched actors to impact physics
-		if( PendingTouch )
-		{
-			PendingTouch->eventPostTouch(this);
-			AActor *OldTouch = PendingTouch;
-			PendingTouch = PendingTouch->PendingTouch;
-			OldTouch->PendingTouch = NULL;
-		}
-
-		// if simulated gravity, check if falling
-		if ( bSimulateGravity && !bSimGravityDisabled && !PhysicsVolume->bWaterVolume)
-		{
-			FVector CollisionCenter = Location + CylinderComponent->Translation;
-			FCheckResult Hit(1.f);
-			if ( Velocity.Z == 0.f )
-			{
-				GWorld->SingleLineCheck(Hit, this, CollisionCenter - FVector(0.f,0.f,1.5f * CylinderComponent->CollisionHeight), CollisionCenter, TRACE_AllBlocking, FVector(CylinderComponent->CollisionRadius,CylinderComponent->CollisionRadius,4.f));
-			}
-			else if ( Velocity.Z < 0.f )
-			{
-				GWorld->SingleLineCheck(Hit, this, CollisionCenter - FVector(0.f,0.f,8.f), CollisionCenter, TRACE_AllBlocking, GetCylinderExtent());
-			}
-
-			if ( (Hit.Time == 1.f) || (Hit.Normal.Z < WalkableFloorZ) )
-			{
-				if ( Velocity.Z == 0.f )
-					Velocity.Z = 0.15f * GetGravityZ();
-				Velocity.Z += GetGravityZ() * DeltaSeconds;
-				Physics = PHYS_Falling;
-			}
-			else
-			{
-				if ( (Velocity.Z == 0.f) && (Hit.Time > 0.67f) )
-				{
-					// step down if walking
-					GWorld->MoveActor( this, FVector(0.f,0.f, -1.f*MaxStepHeight), Rotation, 0, Hit );
-				}
-				Velocity.Z = 0.f;
-			}
-		}
-	}
-
-	// Tick the nonplayer.
-	//clockSlow(GStats.DWORDStats(GEngineStats.STATS_Game_ScriptTickCycles));
-	eventTick(DeltaSeconds);
-	//unclockSlow(GStats.DWORDStats(GEngineStats.STATS_Game_ScriptTickCycles));
-
-	// Update the actor's script state code.
-	ProcessState( DeltaSeconds );
-
-	UpdateTimers(DeltaSeconds );
-}
-
 void AActor::TickSpecial( FLOAT DeltaSeconds )
 {
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -969,32 +862,6 @@ void AActor::TickSpecial( FLOAT DeltaSeconds )
 		}
 	}
 #endif
-}
-
-void APawn::TickSpecial( FLOAT DeltaSeconds )
-{
-	if( (Role==ROLE_Authority) && (BreathTime > 0.f) )
-	{
-		BreathTime -= DeltaSeconds;
-		if (BreathTime < 0.001f)
-		{
-			BreathTime = 0.0f;
-			eventBreathTimer();
-		}
-	}
-	// update MoveTimer here if no physics
-	if (Physics == PHYS_None && Controller != NULL)
-	{
-		Controller->MoveTimer -= DeltaSeconds;
-	}
-
-	// Update Scalar Parameter Interpolation
-	UpdateScalarParameterInterp(DeltaSeconds);
-
-	if ( bScriptTickSpecial )
-	{
-		eventTickSpecial(DeltaSeconds);
-	}
 }
 
 void AEmitterPool::TickSpecial(FLOAT DeltaTime)
@@ -1338,107 +1205,6 @@ UBOOL APlayerController::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 	}
 
 	return 1;
-}
-
-/* Update active timers */
-void AActor::UpdateTimers(FLOAT DeltaSeconds)
-{
-	// split into two loops to avoid infinite loop where
-	// the timer is called, causes settimer to be called
-	// again with a rate less than our current delta
-	// and causing an invalid index to be accessed
-	for (INT Idx = 0; Idx < Timers.Num(); Idx++)
-	{
-		if( !Timers(Idx).bPaused )
-		{
-			// just increment the counters
-			Timers(Idx).Count += (DeltaSeconds * Timers(Idx).TimerTimeDilation);
-		}
-	}
-
-	UBOOL bRemoveTimer = FALSE;
-	
-	for (INT Idx = 0; Idx < Timers.Num() && !IsPendingKill(); Idx++)
-	{
-		// check for a cleared timer
-		// we check this here instead of the previous loop so that if a timer function that is called clears some other timer, that other timer doesn't get called (since its Rate would then be zero)
-		if (Timers(Idx).Rate == 0.f || Timers(Idx).TimerObj == NULL || Timers(Idx).TimerObj->IsPendingKill())
-		{
-			Timers.Remove(Idx--, 1);
-		}
-		else if (Timers(Idx).Rate < Timers(Idx).Count)
-		{
-			UObject* TimerObj = Timers(Idx).TimerObj;
-
-			bRemoveTimer = FALSE;
-
-			// calculate how many times the timer may have elapsed
-			// (for large delta times on looping timers)
-			INT CallCount = Timers(Idx).bLoop == 1 ? appTrunc(Timers(Idx).Count/Timers(Idx).Rate) : 1;
-			
-			// lookup the function to call
-			UFunction *Func = TimerObj->FindFunction(Timers(Idx).FuncName);
-			// if we didn't find the function, or it's not looping
-			if( Func == NULL ||
-				!Timers(Idx).bLoop )
-			{
-				if( Func == NULL ) 
-				{
-					debugf(NAME_Warning,
-						TEXT("Failed to find function %s for timer in actor %s"),
-						*Timers(Idx).FuncName.ToString(), *TimerObj->GetName() );
-				}
-				// mark the timer for removal
-				bRemoveTimer = true;
-			}
-			else
-			{
-				// otherwise reset for loop
-				Timers(Idx).Count -= CallCount * Timers(Idx).Rate;
-			}
-
-			// now call the function
-			if( Func != NULL )
-			{
-				// allocate null func params
-				void *FuncParms = appAlloca(Func->ParmsSize);
-				while( CallCount > 0 )
-				{
-					// make sure any params are cleared
-					appMemzero(FuncParms, Func->ParmsSize);
-
-					// and call the function
-					TimerObj->ProcessEvent(Func,FuncParms);
-					CallCount--;
-					
-					// Make sure Timer is still relevant
-					if( !IsPendingKill() )
-					{
-						// check to see if the timer was cleared from the last call
-						if( Timers(Idx).Rate == 0 )
-						{
-							// mark the timer for removal
-							bRemoveTimer = true;
-							break;
-						}
-						else if( Timers(Idx).Count == 0.f )
-						{
-							// If timer has been re set, then do not flag for removal.
-							bRemoveTimer = false;
-						}
-					}
-				}
-			}
-
-			//check to see if this timer should be removed
-			if( bRemoveTimer && 
-				!IsPendingKill() )
-			{
-				Timers.Remove(Idx--,1);
-			}
-		}
-	}
-
 }
 
 /*-----------------------------------------------------------------------------

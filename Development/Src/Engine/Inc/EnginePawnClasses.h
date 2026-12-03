@@ -1379,7 +1379,9 @@ public:
 	virtual void NotifyAnchorFindingResult(ANavigationPoint* EndAnchor, APawn* RouteFinder);
 
 	// Pawn physics modes
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void setPhysics(BYTE NewPhysics, AActor* NewFloor = NULL, FVector NewFloorV = FVector(0,0,1));
+#endif
 	virtual void performPhysics(FLOAT DeltaSeconds);
 	/** Called in PerformPhysics(), after StartNewPhysics() is done moving the Actor, and before the PendingTouch() event is dispatched. */
 	virtual void PostProcessPhysics( FLOAT DeltaSeconds, const FVector& OldVelocity );
@@ -1390,11 +1392,18 @@ public:
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void physNavMeshWalking(FLOAT deltaTime);
 #endif
+	virtual void physFalling(FLOAT deltaTime, INT Iterations);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void physFlying(FLOAT deltaTime, INT Iterations);
+	void physSwimming(FLOAT deltaTime, INT Iterations);
+	void physSpider(FLOAT deltaTime, INT Iterations);
+	void physLadder(FLOAT deltaTime, INT Iterations);
+#else
 	virtual void physFlying(FLOAT deltaTime, INT Iterations);
 	virtual void physSwimming(FLOAT deltaTime, INT Iterations);
-	virtual void physFalling(FLOAT deltaTime, INT Iterations);
 	virtual void physSpider(FLOAT deltaTime, INT Iterations);
 	virtual void physLadder(FLOAT deltaTime, INT Iterations);
+#endif
 	virtual void startNewPhysics(FLOAT deltaTime, INT Iterations);
 	virtual void GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction);
 	virtual void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc);
@@ -1404,8 +1413,13 @@ public:
 	void processLanded(FVector const& HitNormal, AActor *HitActor, FLOAT remainingTime, INT Iterations);
 	virtual void SetPostLandedPhysics(AActor *HitActor, FVector HitNormal);
 	virtual void processHitWall(FCheckResult const& Hit, FLOAT TimeSlice=0.f);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void Crouch(INT bClientSimulation=0);
+	void UnCrouch(INT bClientSimulation=0);
+#else
 	virtual void Crouch(INT bClientSimulation=0);
 	virtual void UnCrouch(INT bClientSimulation=0);
+#endif
 	void SmoothHitWall(FVector const& HitNormal, AActor *HitActor);
 	virtual FVector NewFallVelocity(FVector OldVelocity, FVector OldAcceleration, FLOAT timeTick);
 	void stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit);

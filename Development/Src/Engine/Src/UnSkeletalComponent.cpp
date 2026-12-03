@@ -4045,6 +4045,7 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Tick Physics right away for RMM_Accel, so there is no frame of lag.
 		// Checking GIsGame because in Editor Matinee can allow Root Motion to be extracted with DeltaTime <= 0.
 		if( RootMotionMode == RMM_Accel && GIsGame && Owner )
@@ -4072,6 +4073,7 @@ void USkeletalMeshComponent::ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& Extr
 				}
 			}
 		}
+#endif
 
 		// Track root motion mode changes
 		if( RootMotionMode != PreviousRMM )

@@ -193,6 +193,7 @@
     <ClCompile Include="Src\UberPostProcessEffect.cpp" />
     <ClCompile Include="Src\ue3stereo.cpp" />
     <ClCompile Include="Src\UnActor.cpp" />
+    <ClCompile Include="Src\UnActorTimers.cpp" />
     <ClCompile Include="Src\UnActorComponent.cpp" />
     <ClCompile Include="Src\UnActorFactory.cpp" />
     <ClCompile Include="Src\UnAnimPlay.cpp" />
@@ -267,6 +268,7 @@
     <ClCompile Include="Src\UnPath.cpp" />
     <ClCompile Include="Src\UnPathDebug.cpp" />
     <ClCompile Include="Src\UnPawn.cpp" />
+    <ClCompile Include="Src\UnPawnPhysics.cpp" />
     <ClCompile Include="Src\UnPhysic.cpp" />
     <ClCompile Include="Src\UnPlayer.cpp" />
     <ClCompile Include="Src\UnPNG.cpp" />

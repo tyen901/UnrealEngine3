@@ -816,6 +816,9 @@
     <ClCompile Include="Src\UnActor.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnActorTimers.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnActorComponent.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1012,6 +1015,9 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnPawn.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnPawnPhysics.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnPhysic.cpp">

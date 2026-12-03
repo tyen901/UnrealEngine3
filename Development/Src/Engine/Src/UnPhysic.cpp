@@ -409,101 +409,7 @@ void AActor::performPhysics(FLOAT DeltaSeconds)
 	}
 }
 
-void APawn::performPhysics(FLOAT DeltaSeconds)
-{
-	// Skip regular perform physics when doing Root Motion, we want to do it right after the animation has been extracted, to prevent having a frame of lag.
-	// GIsGame check to match check in UnSkeletalComponent.cpp. Editor can allow root motion updates with deltatime <= 0.
-	if( Mesh != NULL && Mesh->RootMotionMode == RMM_Accel && GIsGame )
-	{
-		if( Mesh->bProcessingRootMotion == bForceRegularVelocity )
-		{
-			return;
-		}
-	}
-
-	CheckStillInWorld();
-
-	if( bDeleteMe )
-	{
-		return;
-	}
-
-	// make sure we have a valid physicsvolume (level streaming might kill it)
-	if (PhysicsVolume == NULL)
-	{
-		SetZone(FALSE, FALSE);
-	}
-
-	FVector OldVelocity = Velocity;
-
-	if( Physics != PHYS_Walking )
-	{
-		// only crouch while walking
-		if( Physics != PHYS_Falling && bIsCrouched )
-		{
-			UnCrouch();
-		}
-	}
-	else if( bWantsToCrouch && bCanCrouch ) 
-	{
-		// players crouch by setting bWantsToCrouch to true
-		if( !bIsCrouched )
-		{
-			Crouch();
-		}
-		else if( bTryToUncrouch )
-		{
-			UncrouchTime -= DeltaSeconds;
-			if( UncrouchTime <= 0.f )
-			{
-				bWantsToCrouch = FALSE;
-				bTryToUncrouch = FALSE;
-			}
-		}
-	}
-
-	// change position
-	startNewPhysics(DeltaSeconds,0);
-
-	// Pawn has moved, post process this movement.
-	PostProcessPhysics(DeltaSeconds, OldVelocity);
-
-	bSimulateGravity = ((Physics == PHYS_Falling) || (Physics == PHYS_Walking));
-
-	// uncrouch if no longer desiring crouch
-	// or if not in walking physics
-	if( bIsCrouched && ((Physics != PHYS_Walking && Physics != PHYS_Falling) || !bWantsToCrouch))
-	{
-		UnCrouch();
-	}
-
-	if( Controller || bRunPhysicsWithNoController )
-	{
-		if(Controller)
-		{
-			Controller->MoveTimer -= DeltaSeconds;
-		}
-
-		if (Physics != PHYS_RigidBody && Physics != PHYS_Interpolating)
-		{
-			physicsRotation(DeltaSeconds, OldVelocity);
-		}
-	}
-
-	AvgPhysicsTime = 0.8f * AvgPhysicsTime + 0.2f * DeltaSeconds;
-
-	if( PendingTouch )
-	{
-		PendingTouch->eventPostTouch(this);
-		if( PendingTouch )
-		{
-			AActor *OldTouch = PendingTouch;
-			PendingTouch = PendingTouch->PendingTouch;
-			OldTouch->PendingTouch = NULL;
-		}
-	}
-}
-
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void APawn::setPhysics(BYTE NewPhysics, AActor* NewFloor, FVector NewFloorV)
 {
 	// make sure we validate our new floor on initial entry of the walking physics
@@ -514,36 +420,7 @@ void APawn::setPhysics(BYTE NewPhysics, AActor* NewFloor, FVector NewFloorV)
 
 	Super::setPhysics(NewPhysics, NewFloor, NewFloorV);
 }
-
-void APawn::startNewPhysics(FLOAT deltaTime, INT Iterations)
-{
-	SCOPE_CYCLE_COUNTER(STAT_PawnPhysics);
-
-	if ( (deltaTime < 0.0003f) || (Iterations > 7) )
-		return;
-	switch (Physics)
-	{
-		case PHYS_None: return;
-		case PHYS_Walking: physWalking(deltaTime, Iterations); break;
-		case PHYS_Falling: physFalling(deltaTime, Iterations); break;
-		case PHYS_Flying: physFlying(deltaTime, Iterations); break;
-		case PHYS_Swimming: physSwimming(deltaTime, Iterations); break;
-		case PHYS_Spider: physSpider(deltaTime, Iterations); break;
-		case PHYS_Ladder: physLadder(deltaTime, Iterations); break;
-		case PHYS_RigidBody: physRigidBody(deltaTime); break;
-		case PHYS_SoftBody: physSoftBody(deltaTime); break;
-		case PHYS_NavMeshWalking: physNavMeshWalking(deltaTime); break;
-		case PHYS_Interpolating: physInterpolating(deltaTime); break;
-		case PHYS_Custom: physCustom(deltaTime, Iterations); break;
-		default:
-			debugf(NAME_Warning, TEXT("%s has unsupported physics mode %d"), *GetName(), INT(Physics));
-			setPhysics(PHYS_None);
-			break;
-	}
-}
-
-/** Called in PerformPhysics(), after StartNewPhysics() is done moving the Actor, and before the PendingTouch() event is dispatched. */
-void APawn::PostProcessPhysics( FLOAT DeltaSeconds, const FVector& OldVelocity ) {}
+#endif
 
 int AActor::fixedTurn(int current, int desired, int deltaRate)
 {
@@ -2576,53 +2453,6 @@ FLOAT APawn::Swim(FVector Delta, FCheckResult &Hit)
 		}
 	}
 	return airTime;
-}
-
-//get as close to waterline as possible, staying on same side as currently
-FVector APawn::findWaterLine(FVector InWater, FVector OutofWater)
-{
-	FCheckResult Hit(1.f);
-	FMemMark Mark(GMainThreadMemStack);
-	FCheckResult* FirstHit = GWorld->MultiLineCheck
-	(
-		GMainThreadMemStack,
-		InWater,
-		OutofWater,
-		FVector(0,0,0),
-		TRACE_Volumes | TRACE_World,
-		this
-	);
-
-	// Skip owned actors and return the one nearest actor.
-	for( FCheckResult* Check = FirstHit; Check!=NULL; Check=Check->GetNext() )
-	{
-		if( !IsOwnedBy( Check->Actor ) )
-		{
-			if( Check->Actor->bWorldGeometry )
-			{
-				Mark.Pop();
-				return OutofWater;		// never hit a water volume
-			}
-			else
-			{
-				APhysicsVolume *W = Cast<APhysicsVolume>(Check->Actor);
-				if ( W && W->bWaterVolume )
-				{
-					FVector Dir = InWater - OutofWater;
-					Dir = Dir.SafeNormal();
-					FVector Result = Check->Location;
-					if ( W == PhysicsVolume )
-						Result += 0.1f * Dir;
-					else
-						Result -= 0.1f * Dir;
-					Mark.Pop();
-					return Result;
-				}
-			}
-		}
-	}
-	Mark.Pop();
-	return OutofWater;
 }
 
 void AActor::GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction)

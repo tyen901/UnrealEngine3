@@ -1507,17 +1507,23 @@ enum ESplitScreenType
 struct FTimerData
 {
     BITFIELD bLoop:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bPaused:1;
+#endif
     FName FuncName;
     FLOAT Rate;
     FLOAT Count;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT TimerTimeDilation;
+#endif
     class UObject* TimerObj;
 
 		FTimerData(EEventParm)
 		{
 			appMemzero(this, sizeof(FTimerData));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			TimerTimeDilation = 1.0f;
+#endif
 		}
 	
 };
@@ -2702,13 +2708,17 @@ public:
     virtual void GetBoundingCylinder(FLOAT& CollisionRadius,FLOAT& CollisionHeight) const;
     void SetTimer(FLOAT InRate,UBOOL inbLoop=FALSE,FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     void ClearTimer(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void ClearAllTimers(class UObject* inObj=NULL);
     void PauseTimer(UBOOL bPause,FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
+#endif
     UBOOL IsTimerActive(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     FLOAT GetTimerCount(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     FLOAT GetTimerRate(FName TimerFuncName=NAME_Timer,class UObject* inObj=NULL);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void ModifyTimerTimeDilation(const FName TimerName,const FLOAT InTimerTimeDilation,class UObject* inObj=NULL);
     void ResetTimerTimeDilation(const FName TimerName,class UObject* inObj=NULL);
+#endif
     class UAudioComponent* CreateAudioComponent(class USoundCue* InSoundCue,UBOOL bPlay=FALSE,UBOOL bStopWhenOwnerDestroyed=FALSE,UBOOL bUseLocation=FALSE,FVector SourceLocation=FVector(EC_EventParm),UBOOL bAttachToSelf=TRUE);
     void MakeNoise(FLOAT Loudness,FName NoiseType=NAME_None);
     UBOOL PlayerCanSeeMe(UBOOL bForceLOSCheck=FALSE);
@@ -3167,6 +3177,7 @@ public:
         P_FINISH;
         this->ClearTimer(inTimerFunc,inObj);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execClearAllTimers)
     {
         P_GET_OBJECT_OPTX(UObject,inObj,NULL);
@@ -3181,6 +3192,7 @@ public:
         P_FINISH;
         this->PauseTimer(bPause,inTimerFunc,inObj);
     }
+#endif
     DECLARE_FUNCTION(execIsTimerActive)
     {
         P_GET_NAME_OPTX(inTimerFunc,NAME_Timer);
@@ -3202,6 +3214,7 @@ public:
         P_FINISH;
         *(FLOAT*)Result=this->GetTimerRate(TimerFuncName,inObj);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execModifyTimerTimeDilation)
     {
         P_GET_NAME(TimerName);
@@ -3217,6 +3230,7 @@ public:
         P_FINISH;
         this->ResetTimerTimeDilation(TimerName,inObj);
     }
+#endif
     DECLARE_FUNCTION(execCreateAudioComponent)
     {
         P_GET_OBJECT(USoundCue,InSoundCue);
@@ -21493,13 +21507,17 @@ AUTOGENERATE_FUNCTION(AActor,532,execPlayerCanSeeMe);
 AUTOGENERATE_FUNCTION(AActor,512,execMakeNoise);
 AUTOGENERATE_FUNCTION(AActor,-1,execPlaySound);
 AUTOGENERATE_FUNCTION(AActor,-1,execCreateAudioComponent);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execResetTimerTimeDilation);
 AUTOGENERATE_FUNCTION(AActor,-1,execModifyTimerTimeDilation);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execGetTimerRate);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetTimerCount);
 AUTOGENERATE_FUNCTION(AActor,-1,execIsTimerActive);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execPauseTimer);
 AUTOGENERATE_FUNCTION(AActor,-1,execClearAllTimers);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execClearTimer);
 AUTOGENERATE_FUNCTION(AActor,280,execSetTimer);
 AUTOGENERATE_FUNCTION(AActor,279,execDestroy);
@@ -22407,13 +22425,17 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execMakeNoise)
 	MAP_NATIVE(AActor, execPlaySound)
 	MAP_NATIVE(AActor, execCreateAudioComponent)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AActor, execResetTimerTimeDilation)
 	MAP_NATIVE(AActor, execModifyTimerTimeDilation)
+#endif
 	MAP_NATIVE(AActor, execGetTimerRate)
 	MAP_NATIVE(AActor, execGetTimerCount)
 	MAP_NATIVE(AActor, execIsTimerActive)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AActor, execPauseTimer)
 	MAP_NATIVE(AActor, execClearAllTimers)
+#endif
 	MAP_NATIVE(AActor, execClearTimer)
 	MAP_NATIVE(AActor, execSetTimer)
 	MAP_NATIVE(AActor, execDestroy)

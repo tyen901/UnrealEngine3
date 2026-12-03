@@ -374,11 +374,7 @@ public:
     BITFIELD bUsingPathLanes:1;
     SCRIPT_ALIGN;
     BYTE bFire;
-    BYTE bAltFire;
     FLOAT MinHitWall;
-    class UClass* NavigationHandleClass;
-    class UNavigationHandle* NavigationHandle;
-    FVector OverrideSearchStart;
     FLOAT MoveTimer;
     class AActor* MoveTarget;
     struct FBasedPosition DestinationPosition;
