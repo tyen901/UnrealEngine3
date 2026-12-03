@@ -391,6 +391,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/SystemSettings.cpp"
         "${stock_ue3}/Engine/Src/TextureMovie.cpp"
         "${stock_ue3}/Engine/Src/TextureRenderTarget.cpp"
+        "${stock_ue3}/Engine/Src/UnClient.cpp"
         "${stock_ue3}/Engine/Src/UnCodecs.cpp"
         "${stock_ue3}/Engine/Bink/Src/BinkMovieDecoder.cpp"
         "${stock_ue3}/Engine/Bink/Src/BinkMoviePlayback.cpp"
