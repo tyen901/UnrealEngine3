@@ -16,8 +16,13 @@ UDOFEffect
 /** callback for changed property */
 void UDOFEffect::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	MaxNearBlurAmount = MaxNearBlurAmount >= 0.f ? Min(MaxNearBlurAmount, 1.f) : 0.f;
+	MaxFarBlurAmount = MaxFarBlurAmount >= 0.f ? Min(MaxFarBlurAmount, 1.f) : 0.f;
+#else
 	MaxNearBlurAmount = Clamp<FLOAT>( MaxNearBlurAmount, 0.f, 1.f );
 	MaxFarBlurAmount = Clamp<FLOAT>( MaxFarBlurAmount, 0.f, 1.f );
+#endif
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
@@ -29,7 +34,9 @@ void UDOFEffect::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
  */
 FPostProcessSceneProxy* UDOFEffect::CreateSceneProxy(const FPostProcessSettings* WorldSettings)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	//deprecated
+#endif
 	return NULL;
 }
 
@@ -43,3 +50,20 @@ UBOOL UDOFEffect::IsShown(const FSceneView* View) const
 }
 
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UDOFEffect) == 0xa0);
+static_assert(offsetof(UDOFEffect, FalloffExponent) == 0x64);
+static_assert(offsetof(UDOFEffect, MaxFarBlurAmount) == 0x70);
+static_assert(offsetof(UDOFEffect, ModulateBlurColor) == 0x74);
+static_assert(offsetof(UDOFEffect, AutofocusSpeedUp) == 0x7c);
+static_assert(offsetof(UDOFEffect, FocusType) == 0x88);
+static_assert(offsetof(UDOFEffect, FocusPosition) == 0x94);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassDOFEffect()
+{
+	return UDOFEffect::StaticClass();
+}
+}
+#endif

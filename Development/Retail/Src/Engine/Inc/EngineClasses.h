@@ -5517,8 +5517,12 @@ public:
     FLOAT FalloffExponent;
     FLOAT BlurKernelSize;
     FLOAT MaxNearBlurAmount;
-    FLOAT MinBlurAmount;
     FLOAT MaxFarBlurAmount;
+    FColor ModulateBlurColor;
+    BITFIELD bAutofocus:1;
+    FLOAT AutofocusSpeedUp;
+    FLOAT AutofocusSpeedDown;
+    FLOAT AutofocusMaxDistance;
     BYTE FocusType;
     FLOAT FocusInnerRadius;
     FLOAT FocusDistance;
