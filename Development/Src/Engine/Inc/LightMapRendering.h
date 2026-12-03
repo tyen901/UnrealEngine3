@@ -406,7 +406,7 @@ public:
 	public:
 		void Bind(const FShaderParameterMap& ParameterMap)
 		{
-			LightmapCoordinateScaleBiasParameter.Bind(ParameterMap,TEXT("LightmapCoordinateScaleBias"),TRUE);
+			LightmapCoordinateScaleBiasParameter.Bind(ParameterMap,GetCoordinateScaleBiasName(),TRUE);
 		}
 		void SetCoordinateTransform(FShader* VertexShader,const FVector2D& LightmapCoordinateScale,const FVector2D& LightmapCoordinateBias) const
 		{
@@ -422,9 +422,18 @@ public:
 			Ar << LightmapCoordinateScaleBiasParameter;
 
 			// set parameter names for platforms that need them
-			LightmapCoordinateScaleBiasParameter.SetShaderParamName(TEXT("LightmapCoordinateScaleBias"));
+			LightmapCoordinateScaleBiasParameter.SetShaderParamName(GetCoordinateScaleBiasName());
 		}
 	private:
+		static const TCHAR* GetCoordinateScaleBiasName()
+		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			return TEXT("ShadowCoordinateScaleBias");
+#else
+			return TEXT("LightmapCoordinateScaleBias");
+#endif
+		}
+
 		FShaderParameter LightmapCoordinateScaleBiasParameter;
 	};
 

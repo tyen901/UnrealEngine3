@@ -13,8 +13,6 @@ constexpr INT RetailBasePassVertexShaderMinLicenseeVersion = 40;
 constexpr INT RetailBasePassPixelShaderMinLicenseeVersion = 43;
 }
 
-typedef TBasePassVertexShader<FNoLightMapPolicy,FNoDensityPolicy> TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy;
-
 #define IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(ShaderClass, Source, Frequency, LicenseeVersion) \
 	template<> FMeshMaterialShaderType ShaderClass::StaticType( \
 		TEXT(#ShaderClass), Source, TEXT("Main"), Frequency, \
@@ -22,19 +20,34 @@ typedef TBasePassVertexShader<FNoLightMapPolicy,FNoDensityPolicy> TBasePassVerte
 		ShaderClass::ConstructSerializedInstance, ShaderClass::ConstructCompiledInstance, \
 		ShaderClass::ModifyCompilationEnvironment, ShaderClass::ShouldCache);
 
-IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy,
-	TEXT("BasePassVertexShader"), SF_Vertex, RetailBasePassVertexShaderMinLicenseeVersion)
+#define IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(LightMapPolicy, FogPolicy) \
+	typedef TBasePassVertexShader<LightMapPolicy,FogPolicy> TBasePassVertexShader##LightMapPolicy##FogPolicy; \
+	IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(TBasePassVertexShader##LightMapPolicy##FogPolicy, \
+		TEXT("BasePassVertexShader"), SF_Vertex, RetailBasePassVertexShaderMinLicenseeVersion)
 
-#define IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(ShaderClass, Sky, Bicubic) \
-	typedef TBasePassPixelShader<FNoLightMapPolicy,Sky,Bicubic> ShaderClass; \
-	IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(ShaderClass, TEXT("BasePassPixelShader"), SF_Pixel, RetailBasePassPixelShaderMinLicenseeVersion)
+#define IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER(LightMapPolicy, Suffix, Sky, Bicubic) \
+	typedef TBasePassPixelShader<LightMapPolicy,Sky,Bicubic> TBasePassPixelShader##LightMapPolicy##Suffix; \
+	IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE(TBasePassPixelShader##LightMapPolicy##Suffix, \
+		TEXT("BasePassPixelShader"), SF_Pixel, RetailBasePassPixelShaderMinLicenseeVersion)
 
-IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicyNoSkyLightBicubic, FALSE, TRUE)
-IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicySkyLightBicubic, TRUE, TRUE)
-IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicyNoSkyLightNoBicubic, FALSE, FALSE)
-IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER(TBasePassPixelShaderFNoLightMapPolicySkyLightNoBicubic, TRUE, FALSE)
+#define IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADERS(LightMapPolicy) \
+	IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER(LightMapPolicy, NoSkyLightBicubic, FALSE, TRUE) \
+	IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER(LightMapPolicy, SkyLightBicubic, TRUE, TRUE) \
+	IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER(LightMapPolicy, NoSkyLightNoBicubic, FALSE, FALSE) \
+	IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER(LightMapPolicy, SkyLightNoBicubic, TRUE, FALSE)
 
-#undef IMPLEMENT_RETAIL_NO_LIGHTMAP_PIXEL_SHADER
+IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(FNoLightMapPolicy, FNoDensityPolicy)
+IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADERS(FNoLightMapPolicy)
+IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(FDirectionalVertexLightMapPolicy, FNoDensityPolicy)
+IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADERS(FDirectionalVertexLightMapPolicy)
+IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(FSimpleVertexLightMapPolicy, FNoDensityPolicy)
+IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADERS(FSimpleVertexLightMapPolicy)
+IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(FDirectionalLightMapTexturePolicy, FNoDensityPolicy)
+IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER(FSimpleLightMapTexturePolicy, FNoDensityPolicy)
+
+#undef IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADERS
+#undef IMPLEMENT_RETAIL_BASEPASS_PIXEL_SHADER
+#undef IMPLEMENT_RETAIL_BASEPASS_VERTEX_SHADER
 #undef IMPLEMENT_RETAIL_BASEPASS_SHADER_TYPE
 #else
 #if WITH_D3D11_TESSELLATION
