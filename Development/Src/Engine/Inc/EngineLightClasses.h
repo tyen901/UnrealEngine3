@@ -321,11 +321,7 @@ public:
 	 *
 	 * @return For 'toggleable' lights, returns true
 	 **/
-	virtual UBOOL IsToggleable() const
-	{
-		// SkyLightToggleable supports being toggled on the fly!
-		return TRUE;
-	}
+	virtual UBOOL IsToggleable() const;
 };
 
 class ASpotLight : public ALight

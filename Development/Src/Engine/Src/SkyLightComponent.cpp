@@ -8,6 +8,39 @@
 
 IMPLEMENT_CLASS(USkyLightComponent);
 
+#if UE3_RETAIL_TD
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(USkyLightComponent) == 0x190);
+static_assert(offsetof(USkyLightComponent, LowerBrightness) == 0x184);
+static_assert(offsetof(USkyLightComponent, LowerColor) == 0x188);
+static_assert(sizeof(ASkyLight) == 0x1d4);
+static_assert(sizeof(ASkyLightToggleable) == 0x1d4);
+#endif
+
+namespace UE3::RetailEngine
+{
+void StaticClassSkyLight()
+{
+	ASkyLight::StaticClass();
+}
+
+void StaticClassSkyLightComponent()
+{
+	USkyLightComponent::StaticClass();
+}
+
+void StaticClassSkyLightToggleable()
+{
+	ASkyLightToggleable::StaticClass();
+}
+}
+#endif
+
+UBOOL ASkyLightToggleable::IsToggleable() const
+{
+	return TRUE;
+}
+
 /**
  * Information used to render a sky light.
  */
@@ -53,12 +86,16 @@ public:
 	}
 	virtual const FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex) const
 	{
+#if !UE3_RETAIL_TD
 		check(DPGIndex < SDPG_MAX_SceneRender);
+#endif
 		return this;
 	}
 	virtual FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex)
 	{
+#if !UE3_RETAIL_TD
 		check(DPGIndex < SDPG_MAX_SceneRender);
+#endif
 		return this;
 	}
 
@@ -76,6 +113,12 @@ public:
 		return FALSE;
 	}
 
+#if UE3_RETAIL_TD
+	FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader() const override { return NULL; }
+	FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShader() const override { return NULL; }
+	FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const override { return NULL; }
+	FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const override { return NULL; }
+#else
 	/**
 	* @return modulated shadow projection pixel shader for this light type
 	*/
@@ -107,6 +150,7 @@ public:
 	{
 		return NULL;
 	}
+#endif
 
 	// FLightSceneDPGInfoInterface
 	virtual UBOOL DrawStaticMeshesVisible(

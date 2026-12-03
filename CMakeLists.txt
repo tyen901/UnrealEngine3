@@ -576,6 +576,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/DirectionalLightComponent.cpp"
         "${stock_ue3}/Engine/Src/PointLightComponent.cpp"
         "${stock_ue3}/Engine/Src/SpotLightComponent.cpp"
+        "${stock_ue3}/Engine/Src/SkyLightComponent.cpp"
         "${stock_ue3}/Engine/Src/LightSceneInfo.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalRender.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalRenderCPUSkin.cpp"
