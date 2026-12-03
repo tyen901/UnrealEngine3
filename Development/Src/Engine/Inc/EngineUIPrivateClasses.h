@@ -165,6 +165,7 @@ public:
 #if UE3_RETAIL_TD
 	virtual UBOOL GetFieldValueFromScript(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
 	virtual UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
+	virtual UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
 	DECLARE_FUNCTION(execGetFieldValueFromScript);
 #endif
 

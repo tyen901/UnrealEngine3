@@ -31,9 +31,33 @@ UBOOL UUIDataProvider::GetFieldValueFromScript(const FString& FieldName, FUIProv
 	return GetFieldValue(FieldName, FieldValue, ArrayIndex);
 }
 
-UBOOL UUIDataProvider::GetFieldValue(const FString&, FUIProviderFieldValue&, INT)
+namespace
 {
-	return FALSE;
+struct FScriptFieldValueParameters
+{
+	FString FieldName;
+	FUIProviderScriptFieldValue FieldValue;
+	INT ArrayIndex;
+	UBOOL ReturnValue;
+};
+static_assert(sizeof(FScriptFieldValueParameters) == 0x50);
+}
+
+UBOOL UUIDataProvider::GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	static const FName FunctionName(TEXT("GetFieldValue"));
+	FScriptFieldValueParameters Params{FieldName, FieldValue, ArrayIndex, FALSE};
+	ProcessEvent(FindFunctionChecked(FunctionName), &Params);
+	static_cast<FUIProviderScriptFieldValue&>(FieldValue) = Params.FieldValue;
+	return Params.ReturnValue;
+}
+
+UBOOL UUIDataProvider::SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	static const FName FunctionName(TEXT("SetFieldValue"));
+	FScriptFieldValueParameters Params{FieldName, FieldValue, ArrayIndex, FALSE};
+	ProcessEvent(FindFunctionChecked(FunctionName), &Params);
+	return Params.ReturnValue;
 }
 
 DECLARE_FUNCTION(UUIDataProvider::execGetFieldValueFromScript)
