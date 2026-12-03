@@ -1822,89 +1822,6 @@ UBOOL USequenceOp::HasLinkedOps( UBOOL bConsiderInputLinks/*=FALSE*/ ) const
 	return bResult;
 }
 
-INT USequenceOp::CurrentSearchTag = 0;
-
-/**
- * Gets all SequenceObjects that are linked to this SequenceObject.
- *
- * @param	out_Objects		will be filled with all ops that are linked to this op via
- *							the VariableLinks, OutputLinks, or InputLinks arrays. This array is NOT cleared first.
- * @param	ObjectType		if specified, only objects of this class (or derived) will
- *							be added to the output array.
- * @param	bRecurse		if TRUE, recurse into linked ops and add their linked ops to
- *							the output array, recursively.
- */
-void USequenceOp::GetLinkedObjects(TArray<USequenceObject*>& out_Objects, UClass* ObjectType, UBOOL bRecurse)
-{
-	CurrentSearchTag++;
-	GetLinkedObjectsInternal(out_Objects, ObjectType, bRecurse);
-}
-void USequenceOp::GetLinkedObjectsInternal(TArray<USequenceObject*>& out_Objects, UClass* ObjectType, UBOOL bRecurse)
-{
-	// add all ops referenced via the OutputLinks array
-	for ( INT LinkIndex = 0; LinkIndex < OutputLinks.Num(); LinkIndex++ )
-	{
-		FSeqOpOutputLink& OutputLink = OutputLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < OutputLink.Links.Num(); OpIndex++ )
-		{
-			FSeqOpOutputInputLink& ConnectedLink = OutputLink.Links(OpIndex);
-			if (ConnectedLink.LinkedOp != NULL && ConnectedLink.LinkedOp->SearchTag != CurrentSearchTag)
-			{
-				ConnectedLink.LinkedOp->SearchTag = CurrentSearchTag;
-				if ( ObjectType == NULL || ConnectedLink.LinkedOp->IsA(ObjectType) )
-				{
-					out_Objects.AddItem(ConnectedLink.LinkedOp);
-				}
-
-				if ( bRecurse )
-				{
-					ConnectedLink.LinkedOp->GetLinkedObjectsInternal(out_Objects, ObjectType, bRecurse);
-				}
-			}
-		}
-	}
-
-	// add all ops referenced via the VariableLinks array
-	for ( INT LinkIndex = 0; LinkIndex < VariableLinks.Num(); LinkIndex++ )
-	{
-		FSeqVarLink& VarLink = VariableLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < VarLink.LinkedVariables.Num(); OpIndex++ )
-		{
-			USequenceVariable* ConnectedVar = VarLink.LinkedVariables(OpIndex);
-			if (ConnectedVar != NULL)
-			{
-				if ((ObjectType == NULL || ConnectedVar->IsA(ObjectType)))
-				{
-					out_Objects.AddUniqueItem(ConnectedVar);
-				}
-			}
-		}
-	}
-
-	// add all ops referenced via the EventLinks array
-	for ( INT LinkIndex = 0; LinkIndex < EventLinks.Num(); LinkIndex++ )
-	{
-		FSeqEventLink& EventLink = EventLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < EventLink.LinkedEvents.Num(); OpIndex++ )
-		{
-			USequenceEvent* LinkedEvent = EventLink.LinkedEvents(OpIndex);
-			if (LinkedEvent != NULL && LinkedEvent->SearchTag != CurrentSearchTag)
-			{
-				LinkedEvent->SearchTag = CurrentSearchTag;
-				if ( ObjectType == NULL || LinkedEvent->IsA(ObjectType) )
-				{
-					out_Objects.AddItem(LinkedEvent);
-				}
-
-				if ( bRecurse )
-				{
-					LinkedEvent->GetLinkedObjectsInternal(out_Objects, ObjectType, bRecurse);
-				}
-			}
-		}
-	}
-}
-
 /**
  * Notification that an input link on this sequence op has been given impulse by another op.  Propagates the value of
  * PlayerIndex from the ActivatorOp to this one.
@@ -3985,57 +3902,7 @@ UBOOL USequence::QueueDelayedSequenceOp( USequenceOp* NewSequenceOp, FSeqOpOutpu
 #endif
 
 
-/**
- * Adds a new SequenceObject to this sequence's list of ops
- *
- * @param	NewObj		the sequence object to add.
- * @param	bRecurse	if TRUE, recursively add any sequence objects attached to this one
- *
- * @return	TRUE if the object was successfully added to the sequence.
- *
- */
-UBOOL USequence::AddSequenceObject( USequenceObject* NewObj, UBOOL bRecurse/*=FALSE*/ )
-{
-	UBOOL bResult = FALSE;
-	if ( NewObj != NULL )
-	{
-		NewObj->Modify();
-
-		//@caution - we should probably check to make sure this object isn't part of another sequence already (i.e. has a ParentSequence
-		// that isn't this one)
-		if ( !SequenceObjects.ContainsItem(NewObj) )
-		{
-			// only mark the package dirty when outside of an undo transaction if the object is not marked transient
-			UBOOL bObjectWillBeSaved = !NewObj->HasAnyFlags(RF_Transient);
-			Modify( bObjectWillBeSaved );
-			SequenceObjects.AddItem(NewObj);
-
-			if ( bRecurse )
-			{
-				USequenceOp* NewOp = Cast<USequenceOp>(NewObj);
-				if ( NewOp != NULL )
-				{
-					TArray<USequenceObject*> OpsToAdd;
-					NewOp->GetLinkedObjects(OpsToAdd,NULL,TRUE);
-					for ( INT OpIndex = 0; OpIndex < OpsToAdd.Num(); OpIndex++ )
-					{
-						USequenceObject* InnerOp = OpsToAdd(OpIndex);
-
-						// don't recurse because we passed TRUE to GetLinkedObject for its bRecurse variable
-						AddSequenceObject(InnerOp, FALSE);
-					}
-				}					
-			}
-		}
-
-		NewObj->ParentSequence = this;
-		bResult = TRUE;
-	}
-
-	return bResult;
-}
-
-
+#if !UE3_RETAIL_TD
 /**
  * Removes the specified object from the SequenceObjects array, severing any links to that object.
  *
@@ -4168,6 +4035,7 @@ void USequence::RemoveObject( USequenceObject* ObjectToRemove )
 		}
 	}
 }
+#endif
 
 /** Force all named variables, remote actions, and remote events to update status in this sequence. */
 #if !UE3_RETAIL_NATIVE_LOOKUP
