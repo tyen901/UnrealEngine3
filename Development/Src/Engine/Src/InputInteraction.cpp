@@ -7,6 +7,7 @@
 #if UE3_RETAIL_TD
 #include "EngineMaterialClasses.h"
 #include "UIObject.h"
+#include "UIPrefabInstance.h"
 #include "UIScene.h"
 #include "UISkin.h"
 #endif
@@ -134,6 +135,56 @@ void UUIInteraction::Init()
 		PreviousScene->Release();
 	}
 	CanvasScene = new FCanvasScene();
+}
+
+static_assert(sizeof(UUIPrefabInstance) == 0x4a0);
+static_assert(offsetof(UUIPrefabInstance, SourcePrefab) == 0x3dc);
+static_assert(offsetof(UUIPrefabInstance, ArchetypeToInstanceMap) == 0x3e4);
+static_assert(offsetof(UUIPrefabInstance, PI_CompleteObjects) == 0x438);
+static_assert(offsetof(UUIPrefabInstance, PI_ObjectMap) == 0x45c);
+
+namespace
+{
+FString GetPrefabDebugObjectName(const UObject* Object)
+{
+	return Object ? Object->GetFullName() : FString(TEXT("None"));
+}
+
+void LogPrefabInstance(const UUIPrefabInstance& Prefab, FOutputDevice& Ar)
+{
+	Ar.Logf(TEXT("Property values for %s"), *Prefab.GetFullName());
+	Ar.Logf(TEXT("\tArchetypeToInstanceMap (%i elements)"), Prefab.ArchetypeToInstanceMap.Num());
+	for (TMap<UObject*, UObject*>::TConstIterator It(Prefab.ArchetypeToInstanceMap); It; ++It)
+	{
+		Ar.Logf(TEXT("\t\tArc {%s}\t Inst {%s}"), *GetPrefabDebugObjectName(It.Key()), *GetPrefabDebugObjectName(It.Value()));
+	}
+
+	Ar.Logf(TEXT("\tPI_CompleteObjects (%i elements)"), Prefab.PI_CompleteObjects.Num());
+	for (INT Index = 0; Index < Prefab.PI_CompleteObjects.Num(); ++Index)
+	{
+		Ar.Logf(TEXT("\t\t%i) %s"), Index, *GetPrefabDebugObjectName(Prefab.PI_CompleteObjects(Index)));
+	}
+}
+}
+
+UBOOL UUIInteraction::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	if (ParseCommand(&Cmd, TEXT("DEBUGUIPREFAB")))
+	{
+		FString Name;
+		if (ParseToken(Cmd, Name, TRUE))
+		{
+			if (const UUIPrefabInstance* Prefab = FindObject<UUIPrefabInstance>(ANY_PACKAGE, *Name))
+			{
+				LogPrefabInstance(*Prefab, Ar);
+				return TRUE;
+			}
+		}
+
+		Ar.Logf(TEXT("No UIPrefabInstances found using the name '%s'"), *Name);
+		return TRUE;
+	}
+	return ScriptConsoleExec(Cmd, Ar, this) || SceneClient->Exec(Cmd, Ar);
 }
 
 void UUIInteraction::ReleaseCanvasScene()

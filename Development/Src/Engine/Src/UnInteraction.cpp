@@ -732,6 +732,7 @@ UGameUISceneClient* UUIInteraction::GetDefaultSceneClient() const
 	return SceneClientClass->GetDefaultObject<UGameUISceneClient>();
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Handles processing console commands.
  *
@@ -753,5 +754,6 @@ UBOOL UUIInteraction::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 	return FALSE;
 }
+#endif
 
 
