@@ -832,7 +832,11 @@ public:
 	 * @param	PlayerOwner		the player that will be associated with this DataStore.  Only relevant if this data store is
 	 *							associated with a particular player; NULL if this is a global data store.
 	 */
+#if UE3_RETAIL_TD
+	virtual void InitializeDataStore() override;
+#else
 	virtual void OnRegister( ULocalPlayer* PlayerOwner );
+#endif
 
 	/* === UObject interface === */
 	/** Required since maps are not yet supported by script serialization */
@@ -844,6 +848,7 @@ public:
 	 */
 	virtual void PostReloadConfig( UProperty* PropertyThatWasLoaded );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Callback for retrieving a textual representation of natively serialized properties.  Child classes should implement this method if they wish
 	 * to have natively serialized property values included in things like diffcommandlet output.
@@ -857,6 +862,7 @@ public:
 	 * @return	return TRUE if property values were added to the map.
 	 */
 	virtual UBOOL GetNativePropertyValues( TMap<FString,FString>& out_PropertyValues, DWORD ExportFlags=0 ) const;
+#endif
 };
 
 class UUIDataStore_MenuItems : public UUIDataStore_GameResource

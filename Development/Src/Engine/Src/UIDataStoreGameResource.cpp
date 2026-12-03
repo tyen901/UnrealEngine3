@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "FConfigCacheIni.h"
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 
@@ -69,6 +70,86 @@ TScriptInterface<IUIListElementCellProvider> UUIDataStore_GameResource::GetEleme
 	if (Providers.IsValidIndex(ListIndex))
 		return ScriptInterfaceCast<IUIListElementCellProvider>(Providers(ListIndex));
 	return TScriptInterface<IUIListElementCellProvider>();
+}
+
+void UUIDataStore_GameResource::LoadDependentClasses()
+{
+	for (INT Index = ElementProviderTypes.Num() - 1; Index >= 0; --Index)
+	{
+		FGameResourceDataProvider& Type = ElementProviderTypes(Index);
+		if (Type.ProviderClassName.Len())
+		{
+			Type.ProviderClass = LoadClass<UUIResourceDataProvider>(NULL, *Type.ProviderClassName, NULL, LOAD_None, NULL);
+			if (Type.ProviderClass == NULL)
+				ElementProviderTypes.Remove(Index);
+		}
+	}
+}
+
+void UUIDataStore_GameResource::InitializeDataStore()
+{
+	InitializeListElementProviders();
+}
+
+void UUIDataStore_GameResource::InitializeListElementProviders()
+{
+	ListElementProviders.Empty();
+	for (INT Index = 0; Index < ElementProviderTypes.Num(); ++Index)
+	{
+		const FGameResourceDataProvider& Type = ElementProviderTypes(Index);
+		UClass* ProviderClass = Type.ProviderClass;
+		TArray<FString> Sections;
+		if (!GConfig->GetPerObjectConfigSections(*ProviderClass->GetConfigName(), ProviderClass->GetName(), Sections))
+			continue;
+
+		for (INT SectionIndex = 0; SectionIndex < Sections.Num(); ++SectionIndex)
+		{
+			const FString& Section = Sections(SectionIndex);
+			const FName Name(*Section.Left(Section.InStr(TEXT(" "))));
+			if (Name == NAME_None)
+				continue;
+
+			UUIResourceDataProvider* Provider = Cast<UUIResourceDataProvider>(
+				StaticFindObject(ProviderClass, ANY_PACKAGE, *Name.ToString(), TRUE));
+			if (Provider == NULL)
+				Provider = ConstructObject<UUIResourceDataProvider>(ProviderClass, this, Name);
+			if (Provider != NULL)
+				ListElementProviders.Add(Type.ProviderTag, Provider);
+		}
+	}
+}
+
+void UUIDataStore_GameResource::AddReferencedObjects(TArray<UObject*>& ObjectArray)
+{
+	for (TMultiMap<FName, UUIResourceDataProvider*>::TIterator It(ListElementProviders); It; ++It)
+	{
+		if (UUIResourceDataProvider* Provider = It.Value())
+			AddReferencedObject(ObjectArray, Provider);
+	}
+}
+
+void UUIDataStore_GameResource::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	if (!Ar.IsPersistent())
+	{
+		for (TMultiMap<FName, UUIResourceDataProvider*>::TIterator It(ListElementProviders); It; ++It)
+		{
+			UUIResourceDataProvider* Provider = It.Value();
+			Ar << Provider;
+		}
+	}
+}
+
+void UUIDataStore_GameResource::PostReloadConfig(UProperty* PropertyThatWasLoaded)
+{
+	if (!HasAnyFlags(RF_ClassDefaultObject) &&
+		(PropertyThatWasLoaded == NULL || PropertyThatWasLoaded->GetFName() == FName(TEXT("ElementProviderTypes"))))
+	{
+		LoadDependentClasses();
+		InitializeListElementProviders();
+		eventRefreshSubscribers();
+	}
 }
 
 #endif
