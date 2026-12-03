@@ -6397,9 +6397,9 @@ void USkeletalMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray<
 
 		FDecalRenderData* DecalRenderData = new FDecalRenderData( NULL, FALSE, FALSE );
 		DecalRenderData->NumTriangles = DecalRenderData->GetNumIndices()/3;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		DecalRenderData->DecalBlendRange = Decal->DecalComponent->CalcDecalDotProductBlendRange();
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Record that we need to generate a RefToLocal transform for the bone this decal is attached to.
 		if( MeshObject )
 		{
