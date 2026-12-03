@@ -1510,6 +1510,12 @@ FString LoadShaderSourceFile(const TCHAR* Filename)
 		}
 		else
 		{
+#if UE3_RETAIL_TD
+			if (!appLoadFileToString(FileContents, *ShaderFilename, GFileManager, LoadFileHash_EnableVerify))
+			{
+				appErrorf(TEXT("Couldn't load shader file '%s'"), *ShaderFilename);
+			}
+#else
 			// Load the binary version of the shader file.
 			FFilename BinaryShaderFilename = FString(appBaseDir()) * appShaderDir() * TEXT("Binaries") * FFilename(Filename).GetBaseFilename(TRUE);
 #if WITH_REALD
@@ -1542,7 +1548,8 @@ FString LoadShaderSourceFile(const TCHAR* Filename)
 				appErrorf(TEXT("Couldn't load shader file \'%s\'"),Filename);
 			}
 
-			//update the shader file cache
+#endif
+
 			GShaderFileCache.Set(ShaderFilename, *FileContents);
 		}
 	}

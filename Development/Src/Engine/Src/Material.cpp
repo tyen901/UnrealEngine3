@@ -47,12 +47,16 @@ FMaterialResource::FMaterialResource(UMaterial* InMaterial):
 
 INT FMaterialResource::CompileProperty(EMaterialProperty Property,FMaterialCompiler* Compiler) const
 {
+#if UE3_RETAIL_TD
+	Compiler->SetMaterialProperty(Property);
+	const INT SelectionColorIndex = Compiler->ComponentMask(Compiler->VectorParameter(NAME_SelectionColor,FLinearColor::Black),1,1,1,0);
+#else
 	// If the property is not active, don't compile it
 	if (!IsActiveMaterialProperty(Material, Property))
 	{
 		return INDEX_NONE;
 	}
-	
+
 	const EShaderFrequency ShaderFrequency = GetMaterialPropertyShaderFrequency(Property);
 	Compiler->SetMaterialProperty(Property);
 	INT SelectionColorIndex = INDEX_NONE;
@@ -60,6 +64,7 @@ INT FMaterialResource::CompileProperty(EMaterialProperty Property,FMaterialCompi
 	{
 		SelectionColorIndex = Compiler->Mul(Compiler->ComponentMask(Compiler->VectorParameter(NAME_SelectionColor,FLinearColor::Black),1,1,1,0), Compiler->PerInstanceSelectionMask());
 	}
+#endif
 	
 	switch(Property)
 	{

@@ -752,16 +752,36 @@ void FShaderFrequencyUniformExpressions::ClearDefaultTextureValueReferences()
 	}
 }
 
+static UBOOL UsesRetailPixelUniforms(EShaderFrequency Frequency)
+{
+#if UE3_RETAIL_TD
+	return Frequency == SF_Pixel;
+#else
+	return FALSE;
+#endif
+}
+
 void FShaderFrequencyUniformExpressions::GetInputsString(EShaderFrequency Frequency, FString& InputsString) const
 {
-	const TCHAR* FrequencyName = GetShaderFrequencyName(Frequency);
+	const UBOOL bRetailPixel = UsesRetailPixelUniforms(Frequency);
+	const TCHAR* FrequencyName = bRetailPixel ? TEXT("") : GetShaderFrequencyName(Frequency);
 	for(INT VectorIndex = 0;VectorIndex < UniformVectorExpressions.Num();VectorIndex++)
 	{
 		InputsString += FString::Printf(TEXT("float4 Uniform%sVector_%i;\r\n"), FrequencyName, VectorIndex);
 	}
-	for(INT ScalarIndex = 0;ScalarIndex < UniformScalarExpressions.Num();ScalarIndex += 4)
+	if (bRetailPixel)
 	{
-		InputsString += FString::Printf(TEXT("float4 Uniform%sScalars_%i;\r\n"), FrequencyName, ScalarIndex / 4);
+		for (INT ScalarIndex = 0; ScalarIndex < UniformScalarExpressions.Num(); ++ScalarIndex)
+		{
+			InputsString += FString::Printf(TEXT("float UniformScalar_%i;\r\n"), ScalarIndex);
+		}
+	}
+	else
+	{
+		for (INT ScalarIndex = 0; ScalarIndex < UniformScalarExpressions.Num(); ScalarIndex += 4)
+		{
+			InputsString += FString::Printf(TEXT("float4 Uniform%sScalars_%i;\r\n"), FrequencyName, ScalarIndex / 4);
+		}
 	}
 	for(INT TextureIndex = 0;TextureIndex < Uniform2DTextureExpressions.Num();TextureIndex++)
 	{
@@ -851,9 +871,10 @@ FString FUniformExpressionSet::GetSummaryString() const
 void FUniformExpressionSet::GetInputsString(FString& InputsString) const
 {
 	PixelExpressions.GetInputsString(SF_Pixel, InputsString);
+	const TCHAR* CubeSamplerName = UsesRetailPixelUniforms(SF_Pixel) ? TEXT("TextureCube") : TEXT("PixelTextureCube");
 	for(INT TextureIndex = 0;TextureIndex < UniformCubeTextureExpressions.Num();TextureIndex++)
 	{
-		InputsString += FString::Printf(TEXT("samplerCUBE PixelTextureCube_%i;\r\n"),TextureIndex);
+		InputsString += FString::Printf(TEXT("samplerCUBE %s_%i;\r\n"), CubeSamplerName, TextureIndex);
 	}
 	VertexExpressions.GetInputsString(SF_Vertex, InputsString);
 #if WITH_D3D11_TESSELLATION
@@ -3625,6 +3646,25 @@ void FMaterial::SetupMaterialEnvironment(
 }
 
 #if !CONSOLE
+#if UE3_RETAIL_TD
+static UBOOL HasRetailMaterialTemplateFormat(const FString& Template)
+{
+	// MaterialTemplate.usf is a format string: the UV count precedes thirteen string substitutions.
+	const TCHAR* Expected = TEXT("usssssssssssss");
+	for (const TCHAR* Text = *Template; *Text; ++Text)
+	{
+		if (*Text == TEXT('%'))
+		{
+			if (!*Expected || *++Text != *Expected++)
+			{
+				return FALSE;
+			}
+		}
+	}
+	return !*Expected;
+}
+#endif
+
 class FHLSLMaterialTranslator : public FMaterialCompiler
 {
 protected:
@@ -3650,6 +3690,7 @@ protected:
 	FString DistortionCodeChunk;
 	FString TwoSidedLightingMaskCodeChunk;
 	FString CustomLightingCodeChunk;
+#if !UE3_RETAIL_TD
 	FString CustomLightingDiffuseCodeChunk;
 	FString AnisotropicDirectionCodeChunk;
 	FString WorldPositionOffsetCodeChunk;
@@ -3661,6 +3702,7 @@ protected:
 
 	/** Line number of the #line in MaterialTemplate.usf */
 	INT MaterialTemplateLineNumber;
+#endif
 
 	/** Stores the input declarations */
 	FString InputsString;
@@ -3678,7 +3720,9 @@ public:
 	,	UniformExpressionSet(InUniformExpressionSet)
 	,	Platform(InPlatform)
 	,	Quality(InQuality)
+#if !UE3_RETAIL_TD
 	,	MaterialTemplateLineNumber(INDEX_NONE)
+#endif
 	,	NextSymbolIndex(INDEX_NONE)
 	{}
  
@@ -3727,7 +3771,10 @@ public:
 		FunctionStack.AddItem(FMaterialFunctionCompileState(NULL));
 
 		// Generate code
-		INT NormalChunk, EmissiveColorChunk, DiffuseColorChunk, DiffusePowerChunk, SpecularColorChunk, SpecularPowerChunk, OpacityChunk, MaskChunk, DistortionChunk, TwoSidedLightingMaskChunk, CustomLightingChunk, CustomLightingDiffuseChunk, AnisotropicDirectionChunk, WorldPositionOffsetChunk, WorldDisplacementChunk, TessellationMultiplierChunk, SubsurfaceInscatteringColorChunk, SubsurfaceAbsorptionColorChunk, SubsurfaceScatteringRadiusChunk;
+		INT NormalChunk, EmissiveColorChunk, DiffuseColorChunk, DiffusePowerChunk, SpecularColorChunk, SpecularPowerChunk, OpacityChunk, MaskChunk, DistortionChunk, TwoSidedLightingMaskChunk, CustomLightingChunk;
+#if !UE3_RETAIL_TD
+		INT CustomLightingDiffuseChunk, AnisotropicDirectionChunk, WorldPositionOffsetChunk, WorldDisplacementChunk, TessellationMultiplierChunk, SubsurfaceInscatteringColorChunk, SubsurfaceAbsorptionColorChunk, SubsurfaceScatteringRadiusChunk;
+#endif
 
 		STAT(DOUBLE HLSLTranslateTime = 0);
 		{
@@ -3743,6 +3790,7 @@ public:
 			DistortionChunk						= ForceCast(Material->CompileProperty(MP_Distortion						,this),MCT_Float2);
 			TwoSidedLightingMaskChunk			= ForceCast(Material->CompileProperty(MP_TwoSidedLightingMask				,this),MCT_Float3);
 			CustomLightingChunk					= ForceCast(Material->CompileProperty(MP_CustomLighting					,this),MCT_Float3);
+#if !UE3_RETAIL_TD
 			CustomLightingDiffuseChunk			= ForceCast(Material->CompileProperty(MP_CustomLightingDiffuse				,this),MCT_Float3);
 			AnisotropicDirectionChunk			= ForceCast(Material->CompileProperty(MP_AnisotropicDirection				,this),MCT_Float3);
 			WorldPositionOffsetChunk			= ForceCast(Material->CompileProperty(MP_WorldPositionOffset				,this),MCT_Float3);
@@ -3752,6 +3800,7 @@ public:
 			SubsurfaceInscatteringColorChunk = ForceCast(Material->CompileProperty(MP_SubsurfaceInscatteringColor,this),MCT_Float3);
 			SubsurfaceAbsorptionColorChunk = ForceCast(Material->CompileProperty(MP_SubsurfaceAbsorptionColor,this),MCT_Float3);
 			SubsurfaceScatteringRadiusChunk = ForceCast(Material->CompileProperty(MP_SubsurfaceScatteringRadius,this),MCT_Float1);
+#endif
 		}
 		INC_FLOAT_STAT_BY(STAT_ShaderCompiling_HLSLTranslation,(FLOAT)HLSLTranslateTime);
 
@@ -3794,14 +3843,9 @@ public:
 			Errorf(TEXT("Dynamically lit translucency is not supported for %s materials."), *GetBlendModeString(Material->GetBlendMode()));
 		}
 
-		InputsString = TEXT("");
-		UniformExpressionSet.GetInputsString(InputsString);
-
-		// Output the implementation for any custom expressions we will call below.
-		for(INT ExpressionIndex = 0;ExpressionIndex < CustomExpressionImplementations.Num();ExpressionIndex++)
-		{
-			InputsString += CustomExpressionImplementations(ExpressionIndex) + "\r\n\r\n";
-		}
+#if !UE3_RETAIL_TD
+		BuildInputsString();
+#endif
 
 		NormalCodeChunk = GetFixedParameterCode(NormalChunk,MP_Normal);
 		EmissiveColorCodeChunk = GetFixedParameterCode(EmissiveColorChunk,MP_EmissiveColor);
@@ -3814,6 +3858,7 @@ public:
 		DistortionCodeChunk = GetFixedParameterCode(DistortionChunk,MP_Distortion);
 		TwoSidedLightingMaskCodeChunk = GetFixedParameterCode(TwoSidedLightingMaskChunk,MP_TwoSidedLightingMask);
 		CustomLightingCodeChunk = GetFixedParameterCode(CustomLightingChunk,MP_CustomLighting);
+#if !UE3_RETAIL_TD
 		CustomLightingDiffuseCodeChunk = GetFixedParameterCode(CustomLightingDiffuseChunk,MP_CustomLightingDiffuse);
 		AnisotropicDirectionCodeChunk = GetFixedParameterCode(AnisotropicDirectionChunk,MP_AnisotropicDirection);
 		WorldPositionOffsetCodeChunk = GetFixedParameterCode(WorldPositionOffsetChunk,MP_WorldPositionOffset);
@@ -3822,9 +3867,18 @@ public:
 		SubsurfaceInscatteringColorCodeChunk = GetFixedParameterCode(SubsurfaceInscatteringColorChunk,MP_SubsurfaceInscatteringColor);
 		SubsurfaceAbsorptionColorCodeChunk = GetFixedParameterCode(SubsurfaceAbsorptionColorChunk,MP_SubsurfaceAbsorptionColor);
 		SubsurfaceScatteringRadiusCodeChunk = GetFixedParameterCode(SubsurfaceScatteringRadiusChunk,MP_SubsurfaceScatteringRadius);
+#else
+		BuildInputsString();
+#endif
 
 		MaterialTemplate = LoadShaderSourceFile(TEXT("MaterialTemplate"));
 
+#if UE3_RETAIL_TD
+		if (!HasRetailMaterialTemplateFormat(MaterialTemplate))
+		{
+			Errorf(TEXT("MaterialTemplate.usf does not match the retail material format"));
+		}
+#else
 		// Find the string index of the '#line' statement in MaterialTemplate.usf
 		const INT LineIndex = MaterialTemplate.InStr(TEXT("#line"));
 		check(LineIndex != INDEX_NONE);
@@ -3844,6 +3898,7 @@ public:
 		// At this point MaterialTemplateLineNumber is one less than the line number of the '#line' statement
 		// For some reason we have to add 2 more to the #line value to get correct error line numbers from D3DXCompileShader
 		MaterialTemplateLineNumber += 3;
+#endif
 
 		UniformExpressionSet.ClearDefaultTextureValueReferences();
 
@@ -3861,28 +3916,37 @@ public:
 		const UBOOL bDropNormal = (DroppedComponents & FMaterial::FallbackNormal) != 0;
 		const UBOOL bDropDiffuse = (DroppedComponents & FMaterial::FallbackDiffuse) != 0;
 		const UBOOL bDropEmissive = (DroppedComponents & FMaterial::FallbackEmissive) != 0;
-#endif
+		const FString OpacityMaskClipValue = FString::Printf(TEXT("%.5f"), Material->GetOpacityMaskClipValue());
+
+		return FString::Printf(
+			*MaterialTemplate,
+			Material->NumUserTexCoords,
+			*InputsString,
+			bDropNormal ? TEXT("float3(0,0,1)") : *NormalCodeChunk,
+			bDropEmissive ? TEXT("float3(1,0,0)") : *EmissiveColorCodeChunk,
+			bDropEmissive ? TEXT("float3(0,0,0)") :
+				bDropDiffuse ? TEXT("float3(0,1,0)") : *DiffuseColorCodeChunk,
+			bDropDiffuse ? TEXT("1.0") : *DiffusePowerCodeChunk,
+			bDropSpecular ? TEXT("float3(0,0,0)") : *SpecularColorCodeChunk,
+			bDropSpecular ? TEXT("0") : *SpecularPowerCodeChunk,
+			*OpacityCodeChunk,
+			*MaskCodeChunk,
+			*OpacityMaskClipValue,
+			*DistortionCodeChunk,
+			*TwoSidedLightingMaskCodeChunk,
+			*CustomLightingCodeChunk);
+#else
 		// Note: This Printf maxes out the number of supported variable arguments to a function using VARARG_DECL
 		const FString MaterialShaderCode = FString::Printf(
 			*MaterialTemplate,
 			Material->NumUserTexCoords,
 			*InputsString,
-#if UE3_RETAIL_TD
-			bDropNormal ? TEXT("return float3(0,0,1)") : *NormalCodeChunk,
-			bDropEmissive ? TEXT("return float3(1,0,0)") : *EmissiveColorCodeChunk,
-			bDropEmissive ? TEXT("return float3(0,0,0)") :
-				bDropDiffuse ? TEXT("return float3(0,1,0)") : *DiffuseColorCodeChunk,
-			bDropDiffuse ? TEXT("return 1.0") : *DiffusePowerCodeChunk,
-			bDropSpecular ? TEXT("return float3(0,0,0)") : *SpecularColorCodeChunk,
-			bDropSpecular ? TEXT("return 0") : *SpecularPowerCodeChunk,
-#else
 			*NormalCodeChunk,
 			*EmissiveColorCodeChunk,
 			*DiffuseColorCodeChunk,
 			*DiffusePowerCodeChunk,	
 			*SpecularColorCodeChunk,
 			*SpecularPowerCodeChunk,
-#endif
 			*FString::Printf(TEXT("return %.5f"),Material->GetOpacityMaskClipValue()),
 			*OpacityCodeChunk,
 			*GetDefinitions(MP_OpacityMask),
@@ -3902,9 +3966,19 @@ public:
 			);
 
 		return MaterialShaderCode;
+#endif
 	}
 
 protected:
+	void BuildInputsString()
+	{
+		InputsString.Empty();
+		UniformExpressionSet.GetInputsString(InputsString);
+		for (INT ExpressionIndex = 0; ExpressionIndex < CustomExpressionImplementations.Num(); ++ExpressionIndex)
+		{
+			InputsString += CustomExpressionImplementations(ExpressionIndex) + TEXT("\r\n\r\n");
+		}
+	}
 
 	// GetParameterCode
 	virtual const TCHAR* GetParameterCode(INT Index)
@@ -3958,6 +4032,14 @@ protected:
 	// GetFixedParameterCode
 	virtual FString GetFixedParameterCode(INT Index, EMaterialProperty InProperty)
 	{
+#if UE3_RETAIL_TD
+		if (Index == INDEX_NONE)
+		{
+			return FString();
+		}
+		SetMaterialProperty(InProperty);
+		return GetParameterCode(Index);
+#else
 		if(Index != INDEX_NONE)
 		{
 			checkf(Index >= 0 && Index < CodeChunks[InProperty].Num(), TEXT("Index out of range %d/%d [%s]"), Index, CodeChunks[InProperty].Num(), *this->Material->GetFriendlyName());
@@ -4026,6 +4108,7 @@ protected:
 			};
 			return TEXT("	return 0");
 		}
+#endif
 	}
 
 protected:
@@ -4089,7 +4172,11 @@ protected:
 			return INDEX_NONE;
 		}
 
-		if (bInlined)
+		if (bInlined
+#if UE3_RETAIL_TD
+			|| (Type & MCT_Float)
+#endif
+			)
 		{
 			const INT CodeIndex = CodeChunks[MaterialProperty].Num();
 			// Adding an inline code chunk, the definition will be the code to inline
@@ -4272,14 +4359,21 @@ protected:
 		}
 #endif
 
-		const TCHAR* FrequencyName = GetShaderFrequencyName(ShaderFrequency);
+		const UBOOL bRetailPixel = UsesRetailPixelUniforms(ShaderFrequency);
+		const TCHAR* FrequencyName = bRetailPixel ? TEXT("") : GetShaderFrequencyName(ShaderFrequency);
 		TCHAR FormattedCode[MAX_SPRINTF]=TEXT("");
 		if(CodeChunk.Type == MCT_Float)
 		{
-			const static TCHAR IndexToMask[] = {'x', 'y', 'z', 'w'};
 			const INT ScalarInputIndex = UniformExpressionSet.GetExpresssions(ShaderFrequency).UniformScalarExpressions.AddUniqueItem(CodeChunk.UniformExpression);
-			// Update the above appMalloc if this appSprintf grows in size, e.g. %s, ...
-			appSprintf(FormattedCode, TEXT("Uniform%sScalars_%u.%c"), FrequencyName, ScalarInputIndex / 4, IndexToMask[ScalarInputIndex % 4]);
+			if (bRetailPixel)
+			{
+				appSprintf(FormattedCode, TEXT("UniformScalar_%u"), ScalarInputIndex);
+			}
+			else
+			{
+				const static TCHAR IndexToMask[] = {'x', 'y', 'z', 'w'};
+				appSprintf(FormattedCode, TEXT("Uniform%sScalars_%u.%c"), FrequencyName, ScalarInputIndex / 4, IndexToMask[ScalarInputIndex % 4]);
+			}
 		}
 		else if(CodeChunk.Type & MCT_Float)
 		{
@@ -5154,7 +5248,11 @@ protected:
 			switch(TextureType)
 			{
 			case MCT_Texture2D:
+#if UE3_RETAIL_TD
+				SampleCode = TEXT("tex2D(%s,%s)");
+#else
 				SampleCode = TEXT("tex2Dbias(%s,float4(%s,0,Parameters.MipBias))");
+#endif
 				break;
 			case MCT_TextureCube:
 				SampleCode = TEXT("texCUBE(%s,%s)");
@@ -5725,8 +5823,12 @@ protected:
 			}
 		}
 
+#if UE3_RETAIL_TD
+		return AddCodeChunk(GetParameterType(Base),0,GetTextureDependencyLengths(Base,Exponent),TEXT("pow(%s,%s)"),GetParameterCode(Base),*ExponentCode);
+#else
 		// use ClampedPow so artist are prevented to cause NAN creeping into the math
 		return AddCodeChunk(GetParameterType(Base),0,GetTextureDependencyLengths(Base,Exponent),TEXT("ClampedPow(%s,%s)"),GetParameterCode(Base),*ExponentCode);
+#endif
 	}
 
 	virtual INT SquareRoot(INT X)
