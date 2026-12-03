@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIScene.h"
+#include "EngineUIPrivateClasses.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIDockingNode) == 0x08);
@@ -22,6 +23,32 @@ UUIScene* UUIScene::GetScene()
 {
 	return this;
 }
+UBOOL UUIScene::IsSceneActive(UBOOL bTopmostScene) const
+{
+	const UUIInteraction* Controller = UUIRoot::GetCurrentUIController();
+	const UGameUISceneClient* Client = Controller ? Controller->SceneClient : NULL;
+	if (!Client)
+	{
+		return SceneClient != NULL;
+	}
+
+	for (INT Index = 0; Index < Client->ActiveScenes.Num(); ++Index)
+	{
+		if (Client->ActiveScenes(Index) == this)
+		{
+			return !bTopmostScene || Client->ActiveScenes.Last() == this;
+		}
+	}
+	return FALSE;
+}
+
+void UUIScene::execIsSceneActive(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bTopmostScene, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsSceneActive(bTopmostScene);
+}
+
 UBOOL UUIScene::SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex)
 {
 	TArray<FInputEventSubscription>* PerPlayer = InputSubscriptions.Find(KeyName);

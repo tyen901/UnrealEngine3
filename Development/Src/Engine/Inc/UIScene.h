@@ -82,6 +82,8 @@ public:
 
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
+	UBOOL IsSceneActive(UBOOL bTopmostScene) const;
+	DECLARE_FUNCTION(execIsSceneActive);
 
 	UBOOL SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	UBOOL UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
