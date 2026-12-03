@@ -243,6 +243,7 @@
     <ClCompile Include="Src\UnMaterialEffect.cpp" />
     <ClCompile Include="Src\UnModel.cpp" />
     <ClCompile Include="Src\UnModelResources.cpp" />
+    <ClCompile Include="Src\UnModelFastLineCheck.cpp" />
     <ClCompile Include="Src\UnModelQueries.cpp" />
     <ClCompile Include="Src\UnModelComponent.cpp" />
     <ClCompile Include="Src\UnModelLight.cpp" />

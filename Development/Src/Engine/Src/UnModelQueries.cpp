@@ -6,8 +6,6 @@
 #include "EnginePrivate.h"
 #include "UnModelResources.h"
 
-DECLARE_CYCLE_STAT(TEXT("BSP Line Check"),STAT_BSPZeroExtentTime,STATGROUP_Collision);
-
 void UModel::GetSurfacePlanes(
 	const AActor*	Owner,
 	TArray<FPlane>& OutPlanes)
@@ -27,46 +25,6 @@ void UModel::GetSurfacePlanes(
 			OutPlanes.AddItem(Surfs(SurfaceIndex).Plane.TransformByUsingAdjointT(Matrix, DetM, MatrixTA));
 		}
 	}
-}
-
-/*---------------------------------------------------------------------------------------
-   Fast line check.
----------------------------------------------------------------------------------------*/
-
-// Fast line check.
-static FBspNode* GLineCheckNodes;
-static BYTE LineCheckInner( INT iNode, FVector End, FVector Start, BYTE Outside )
-{
-	while( iNode != INDEX_NONE )
-	{
-		const FBspNode&	Node = GLineCheckNodes[iNode];
-		FLOAT Dist1	         = Node.Plane.PlaneDot(Start);
-		FLOAT Dist2	         = Node.Plane.PlaneDot(End  );
-		BYTE  NotCsg         = Node.NodeFlags & NF_NotCsg;
-		INT   G1             = *(INT*)&Dist1 >= 0;
-		INT   G2             = *(INT*)&Dist2 >= 0;
-		if( G1!=G2 )
-		{
-			FVector Middle;
-			FLOAT Alpha = Dist1/(Dist1-Dist2);
-			Middle.X    = Start.X + (End.X-Start.X) * Alpha;
-			Middle.Y    = Start.Y + (End.Y-Start.Y) * Alpha;
-			Middle.Z    = Start.Z + (End.Z-Start.Z) * Alpha;
-			if( !LineCheckInner(Node.iChild[G2],Middle,End,G2^((G2^Outside) & NotCsg)) )
-				return 0;
-			End = Middle;
-		}
-		Outside = G1^((G1^Outside)&NotCsg);
-		iNode   = Node.iChild[G1];
-	}
-	return Outside;
-}
-BYTE UModel::FastLineCheck( FVector End, FVector Start )
-{
-	SCOPE_CYCLE_COUNTER(STAT_BSPZeroExtentTime);
-
-	GLineCheckNodes = &Nodes(0);
-	return Nodes.Num() ? LineCheckInner(0,End,Start,RootOutside) : RootOutside;
 }
 
 #if !UE3_RETAIL_TD
