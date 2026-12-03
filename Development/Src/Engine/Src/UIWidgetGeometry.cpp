@@ -398,4 +398,98 @@ void UUIObject::InvalidatePositionDependencies(EUIWidgetFace Face)
 	}
 }
 
+
+namespace UE3::RetailEngine
+{
+void ResolveDockingFace(UUIObject& Widget, EUIWidgetFace Face)
+{
+	FUIDockingSet& Dock = Widget.DockTargets;
+	for (;;)
+	{
+		if (Dock.bResolved[Face] && !Widget.Position.bInvalidated[Face])
+		{
+			return;
+		}
+
+		const UBOOL bHorizontal = IsHorizontal(Face);
+		const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
+		const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+		const EUIWidgetFace Opposite = Face == Near ? Far : Near;
+		UBOOL bOppositeInvalidated = FALSE;
+		FLOAT NewPosition;
+		if (Dock.TargetFace[Face] < UIFACE_MAX)
+		{
+			const EUIWidgetFace TargetFace = static_cast<EUIWidgetFace>(Dock.TargetFace[Face]);
+			UUIScreenObject* Target = GetDockTarget(Dock, Face);
+			if (!Target)
+			{
+				Target = Widget.GetScene();
+			}
+			NewPosition = GetViewportPositionPixels(*Target, TargetFace, FALSE);
+			if (IsHorizontal(TargetFace) == bHorizontal)
+			{
+				NewPosition += GetDockPaddingPixels(Widget, Face);
+			}
+
+			FVector2D ViewportOffset(0.f, 0.f);
+			UUIScene* Scene = Widget.GetScene();
+			if (Scene && Scene->SceneClient)
+			{
+				Scene->SceneClient->GetViewportOffset(Scene, ViewportOffset);
+			}
+			const FLOAT LocalPosition = NewPosition - GetAxis(ViewportOffset, bHorizontal);
+			const UBOOL bKeepExtent = Dock.TargetFace[Opposite] >= UIFACE_MAX &&
+				(bHorizontal ? Dock.bLockWidthWhenDocked : Dock.bLockHeightWhenDocked);
+			if (!bKeepExtent)
+			{
+				Widget.Position.SetValue(Face, LocalPosition, EVALPOS_PixelViewport);
+			}
+			else
+			{
+				const FLOAT PositionChangeTolerance = 1.0e-5f;
+				if (Face == Near)
+				{
+					const FLOAT Extent = GetPositionPixels(Widget, Far, FALSE) - GetPositionPixels(Widget, Near, FALSE);
+					if (Abs(Extent - GetPositionPixels(Widget, Far, FALSE)) > PositionChangeTolerance ||
+						Widget.Position.ScaleType[Far] != EVALPOS_PixelOwner)
+					{
+						Widget.Position.bInvalidated[Far] = TRUE;
+						Widget.InvalidatePositionDependencies(Far);
+						bOppositeInvalidated = TRUE;
+					}
+					Widget.Position.SetValue(Far, Extent, EVALPOS_PixelOwner);
+				}
+				else
+				{
+					const FLOAT OppositePosition = GetPositionPixels(Widget, Near, FALSE);
+					const FLOAT NewNearPosition = Widget.RenderBounds[Far] != 0.f || Widget.RenderBounds[Near] != 0.f
+						? LocalPosition - (Widget.RenderBounds[Far] - Widget.RenderBounds[Near])
+						: OppositePosition;
+					if (Abs(NewNearPosition - OppositePosition) > PositionChangeTolerance ||
+						Widget.Position.ScaleType[Near] != EVALPOS_PixelViewport)
+					{
+						Widget.InvalidatePosition(Near);
+						bOppositeInvalidated = TRUE;
+					}
+					Widget.Position.SetValue(Near, NewNearPosition, EVALPOS_PixelViewport);
+				}
+			}
+		}
+		else
+		{
+			NewPosition = GetViewportPositionPixels(Widget, Face, FALSE);
+		}
+
+		Widget.RenderBounds[Face] = NewPosition;
+		Dock.bResolved[Face] = TRUE;
+		Widget.Position.bInvalidated[Face] = FALSE;
+		if (!bOppositeInvalidated || !Dock.bResolved[Opposite])
+		{
+			return;
+		}
+		Dock.bResolved[Opposite] = FALSE;
+		Face = Opposite;
+	}
+}
+}
 #endif
