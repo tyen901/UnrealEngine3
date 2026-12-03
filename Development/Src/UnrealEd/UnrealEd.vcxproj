@@ -275,6 +275,7 @@
     <ClCompile Include="Src\WindowPlacement.cpp" />
     <ClCompile Include="Src\UUnitTestCommandlet.cpp" />
     <ClCompile Include="Src\Viewports.cpp" />
+    <ClCompile Include="Src\ViewportSplitterLayout.cpp" />
     <ClCompile Include="Src\ViewportsContainer.cpp" />
     <ClCompile Include="Src\Wizards.cpp" />
     <ClCompile Include="Src\Cascade.cpp" />

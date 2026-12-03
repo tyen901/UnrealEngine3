@@ -720,6 +720,9 @@
     <ClCompile Include="Src\Viewports.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\ViewportSplitterLayout.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\ViewportsContainer.cpp">
       <Filter>Src</Filter>
     </ClCompile>

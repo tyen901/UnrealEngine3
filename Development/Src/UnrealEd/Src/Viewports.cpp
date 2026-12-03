@@ -484,41 +484,6 @@ void FViewportConfig_Data::Apply( WxViewportsContainer* InParent, UBOOL bFoundMa
 	}
 }
 
-/*
- * Scales the splitter windows proportionally.
- * Used when switching between windowed and maximized mode.
- */
-void FViewportConfig_Data::ResizeProportionally( FLOAT ScaleX, FLOAT ScaleY, UBOOL bRedraw/*=TRUE*/ )
-{
-	if ( MaximizedViewport >= 0 )
-	{
-		Layout();
-	}
-	else
-	{
-		for( INT x = 0 ; x < SplitterWindows.Num() ; ++x )
-		{
-			wxSplitterWindow* Splitter = SplitterWindows(x);
-			wxSize WindowSize = Splitter->GetSize();
-			FLOAT Scale, OldSize;
-			if (Splitter->GetSplitMode() == wxSPLIT_HORIZONTAL)
-			{
-				Scale = ScaleY;
-				OldSize = WindowSize.y;
-			}
-			else
-			{
-				Scale = ScaleX;
-				OldSize = WindowSize.x;
-			}
-			FLOAT NewSize = FLOAT(OldSize) * Scale;
-			FLOAT Proportion = FLOAT(Splitter->GetSashPosition()) / OldSize;
-			INT Sash = appTrunc( Proportion * NewSize );
-			Splitter->SetSashPosition( Sash, bRedraw == TRUE );
-		}
-	}
-}
-
 /**
  * Sets up this instance with the data from a template.
  */
@@ -970,14 +935,6 @@ void FViewportConfig_Data::Layout()
 }
 
 /**
- * Returns TRUE if a viewport is maximized, otherwise FALSE.
- */
-UBOOL FViewportConfig_Data::IsViewportMaximized()
-{
-	return (MaximizedViewport >= 0);
-}
-
-/**
  * Helper function to allow setting of a viewports size explicitely
  * @param Viewport - Viewport to resize
  * @param InWidth - New width requested for this viewport
@@ -1036,47 +993,6 @@ void FViewportConfig_Data::ResizeViewportToSize(FViewport* Viewport, const INT I
 		}
 	}
 }
-
-/**
- * Finds which SplitterWindow contains the specified window.
- * Returns the index in the SplitterWindow array, or -1 if not found.
- * It also returns which window it was:
- *    WindowID == 1 if it was the first window (GetWindow1)
- *    WindowID == 2 if it was the second window (GetWindow2)
- * WindowID may be NULL.
- */
-INT FViewportConfig_Data::FindSplitter( wxWindow* ContainedWindow, INT *WhichWindow/*=NULL*/ )
-{
-	// First, find the ViewportWindow:
-	INT i;
-	wxSplitterWindow* Splitter;
-	INT Found=0;
-	for( i=0; i < SplitterWindows.Num(); ++i )
-	{
-		Splitter = SplitterWindows(i);
-		if ( ContainedWindow == Splitter->GetWindow1() )
-		{
-			Found = 1;
-			break;
-		}
-		if ( ContainedWindow == Splitter->GetWindow2() )
-		{
-			Found = 2;
-			break;
-		}
-	}
-	if ( !Found )
-	{
-		return -1;
-	}
-	if ( WhichWindow )
-	{
-		*WhichWindow = Found;
-	}
-	return i;
-}
-
-
 
 /**
  * Opens a new floating viewport window
