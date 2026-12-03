@@ -41,6 +41,15 @@ public:
 	virtual ~FTextureResource() {}
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailTextureCompression
+{
+	/** Writes one natively encoded BC1/BC2/BC3 mip, without a DDS container. */
+	void EncodeDxtMip(const FColor* Pixels, INT SizeX, INT SizeY, EPixelFormat Format,
+		UBOOL bSRGB, UBOOL bNormalMap, TArray<BYTE>& Encoded);
+}
+#endif
+
 /**
  * FTextureResource implementation for streamable 2D textures.
  */
