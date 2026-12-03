@@ -80,6 +80,45 @@ FLOAT UAnimNodeSlot::PlayCustomAnim(FName AnimName, FLOAT Rate, FLOAT BlendInTim
 	return Sequence->GetAnimPlaybackLength();
 }
 
+void UAnimNodeSlot::MAT_SetAnimPosition(INT ChannelIndex, FName InAnimSeqName,
+	FLOAT InPosition, UBOOL bFireNotifies, UBOOL bLooping)
+{
+	const INT ChildIndex = ChannelIndex + 1;
+	if (ChildIndex < Children.Num())
+	{
+		if (UAnimNodeSequence* Sequence = Cast<UAnimNodeSequence>(Children(ChildIndex).Anim))
+		{
+			if (Sequence->AnimSeqName != InAnimSeqName)
+			{
+				Sequence->SetAnim(InAnimSeqName);
+			}
+			Sequence->bPlaying = FALSE;
+			Sequence->bLooping = bLooping;
+			Sequence->SetPosition(InPosition, bFireNotifies);
+		}
+	}
+}
+
+void UAnimNodeSlot::MAT_SetAnimWeights(const FAnimSlotInfo& SlotInfo)
+{
+	if (Children.Num() == 0)
+	{
+		return;
+	}
+
+	FLOAT Accumulated = 0.0f;
+	for (INT ChildIndex = Children.Num() - 1; ChildIndex > 0; --ChildIndex)
+	{
+		const INT ChannelIndex = ChildIndex - 1;
+		const FLOAT ChannelWeight = SlotInfo.ChannelWeights.IsValidIndex(ChannelIndex)
+			? Clamp(SlotInfo.ChannelWeights(ChannelIndex), 0.0f, 1.0f)
+			: 0.0f;
+		Children(ChildIndex).Weight = ChannelWeight * (1.0f - Accumulated);
+		Accumulated += Children(ChildIndex).Weight;
+	}
+	Children(0).Weight = 1.0f - Accumulated;
+}
+
 void UAnimNodeSlot::SetActorAnimEndNotification(UBOOL bNewStatus)
 {
 	for (INT Index = 1; Index < Children.Num(); ++Index)

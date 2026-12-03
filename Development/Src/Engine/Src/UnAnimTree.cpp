@@ -759,6 +759,7 @@ FString FBoneAtom::ToString() const
 
 /** Save the supplied array of BoneAtoms in the CachedBoneAtoms. */
 /** Add this node and all children of the specified class to array. Node are added so a parent is always before its children in the array. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
 {
 	TArray<UAnimNode*>* AllNodes;
@@ -797,6 +798,7 @@ void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
 		}
 	}
 }
+#endif
 
 /** Return an array with all UAnimNodeSequence childs, including this node. */
 void UAnimNode::GetAnimSeqNodes(TArray<UAnimNodeSequence*>& Nodes, FName InSynchGroupName)
@@ -5420,6 +5422,7 @@ void UAnimNodeSlot::InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBas
 }
 
 /** Update position of given channel */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeSlot::MAT_SetAnimPosition(INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bFireNotifies, UBOOL bLooping, UBOOL bEnableRootMotion)
 {
 	const INT ChildNum = ChannelIndex + 1;
@@ -5514,8 +5517,10 @@ void UAnimNodeSlot::MAT_SetAnimPosition(INT ChannelIndex, FName InAnimSeqName, F
 #endif
 	}
 }
+#endif
 
 /** Update weight of channels */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeSlot::MAT_SetAnimWeights(const FAnimSlotInfo& SlotInfo)
 {
 	const INT NumChilds = Children.Num();
@@ -5558,7 +5563,7 @@ void UAnimNodeSlot::MAT_SetAnimWeights(const FAnimSlotInfo& SlotInfo)
 		}
 	}
 }
-
+#endif
 
 /** Rename all child nodes upon Add/Remove, so they match their position in the array. */
 void UAnimNodeSlot::RenameChildConnectors()

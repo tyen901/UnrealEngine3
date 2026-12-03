@@ -3522,7 +3522,11 @@ public:
 	virtual void InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBase* Parent);
 
 	/** Update position of given channel */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void MAT_SetAnimPosition(INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bFireNotifies, UBOOL bLooping);
+#else
 	virtual void MAT_SetAnimPosition(INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bFireNotifies, UBOOL bLooping, UBOOL bEnableRootMotion);
+#endif
 	/** Update weight of channels */
 	virtual void MAT_SetAnimWeights(const FAnimSlotInfo& SlotInfo);
 	/** Rename all child nodes upon Add/Remove, so they match their position in the array. */

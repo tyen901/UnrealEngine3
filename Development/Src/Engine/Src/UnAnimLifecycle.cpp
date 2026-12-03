@@ -1380,6 +1380,23 @@ void UAnimNode::GetNodes(TArray<UAnimNode*>& Nodes, bool bForceTraversal/*=FALSE
 	UAnimNode::bNodeSearching = FALSE;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
+{
+	TArray<UAnimNode*> Traversal;
+	GetNodes(Traversal, TRUE);
+	Nodes.Reserve(Traversal.Num());
+	for (INT Index = 0; Index < Traversal.Num(); ++Index)
+	{
+		UAnimNode* Node = Traversal(Index);
+		if (Node->IsA(BaseClass))
+		{
+			Nodes.AddItem(Node);
+		}
+	}
+}
+#endif
+
 void UAnimNode::GetNodesInternal(TArray<UAnimNode*>& Nodes)
 {
 	// make sure we're only called from inside GetNodes() or another GetNodesInternal()
