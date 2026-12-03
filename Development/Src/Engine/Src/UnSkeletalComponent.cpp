@@ -6308,6 +6308,19 @@ IMPLEMENT_FUNCTION(USkeletalMeshComponent,INDEX_NONE,execToggleInstanceVertexWei
  */
 FDecalState* USkeletalMeshComponent::TransformDecalToRefPoseSpace(FDecalState* Decal, INT BoneIndex) const
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FMatrix BoneToWorld = GetBoneMatrix(BoneIndex);
+	BoneToWorld.RemoveScaling();
+	const FMatrix WorldToRef = (SkeletalMesh->RefBasesInvMatrix(BoneIndex) * BoneToWorld).Inverse();
+
+	Decal->HitLocation = WorldToRef.TransformFVector(Decal->HitLocation);
+	Decal->HitTangent = WorldToRef.TransformNormal(Decal->HitTangent);
+	Decal->HitBinormal = WorldToRef.TransformNormal(Decal->HitBinormal);
+	Decal->HitNormal = WorldToRef.TransformNormal(Decal->HitNormal);
+	Decal->WorldTexCoordMtx = FMatrix(Decal->HitTangent / Decal->Width,
+		Decal->HitBinormal / Decal->Height, Decal->HitNormal, FVector(0.f, 0.f, 0.f)).Transpose();
+	return Decal;
+#else
 	FDecalState* NewDecalState = NULL;
 
 	FBoneAtom ComponentSpaceToWorldTM = GetBoneAtom( BoneIndex );
@@ -6329,6 +6342,7 @@ FDecalState* USkeletalMeshComponent::TransformDecalToRefPoseSpace(FDecalState* D
 	NewDecalState->TransformFrustumVerts( WorldToRef );
 
 	return NewDecalState;
+#endif
 }
 
 /** 
@@ -6339,21 +6353,16 @@ UBOOL USkeletalMeshComponent::SupportsDecalRendering() const
 	return MeshObject && MeshObject->SupportsDecalRendering();
 }
 
-namespace{
-class FIndexRemap
-{
-public:
-	INT NewIndex;
-	UBOOL bIsRigid;
-	FIndexRemap(INT InNewIndex,UBOOL bInIsRigid)
-		: NewIndex( InNewIndex )
-		, bIsRigid( bInIsRigid )
-	{}
-};
-} // namespace
-
 void USkeletalMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecalRenderData* >& OutDecalRenderDatas) const
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	OutDecalRenderDatas.Reset();
+	if (!Decal->bProjectOnSkeletalMeshes || Decal->DecalComponent->bStaticDecal || !SkeletalMesh)
+	{
+		return;
+	}
+	Decal->HitBoneIndex = Decal->HitBone == NAME_None ? INDEX_NONE : SkeletalMesh->MatchRefBone(Decal->HitBone);
+#else
 	SCOPE_CYCLE_COUNTER(STAT_DecalSkeletalMeshAttachTime);
 
 	OutDecalRenderDatas.Reset();
@@ -6389,6 +6398,7 @@ void USkeletalMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray<
 		// Find the named bone index
 		Decal->HitBoneIndex = MatchRefBone( Decal->HitBone );
 	}
+#endif
 
 	if ( Decal->HitBoneIndex != INDEX_NONE )
 	{
@@ -6397,6 +6407,7 @@ void USkeletalMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray<
 
 		FDecalRenderData* DecalRenderData = new FDecalRenderData( NULL, FALSE, FALSE );
 		DecalRenderData->NumTriangles = DecalRenderData->GetNumIndices()/3;
+
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		DecalRenderData->DecalBlendRange = Decal->DecalComponent->CalcDecalDotProductBlendRange();
 
