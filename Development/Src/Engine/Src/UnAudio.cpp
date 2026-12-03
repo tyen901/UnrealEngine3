@@ -1431,10 +1431,12 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
 	USoundMode* NewMode = SoundModes.FindRef( NewSoundMode );
 	if( NewMode )
 	{
+#if !UE3_RETAIL_TD
 		if( Effects )
 		{
 			Effects->SetModeSettings( NewMode );
 		}
+#endif
 
 		// Modify the sound class volumes for this mode (handled separately to EQ as it doesn't require audio effects to work)
 		return( ApplySoundMode( NewMode ) );

@@ -159,7 +159,9 @@ void FAudioEQEffect::ClampValues( void )
 void FAudioEQEffect::Interpolate( FLOAT InterpValue, const FAudioEQEffect& Start, const FAudioEQEffect& End )
 {
 	FLOAT InvInterpValue = 1.0f - InterpValue;
-	RootTime = GCurrentTime;	
+#if !UE3_RETAIL_TD
+	RootTime = GCurrentTime;
+#endif
 	HFFrequency = ( Start.HFFrequency * InvInterpValue ) + ( End.HFFrequency * InterpValue );
 	HFGain = ( Start.HFGain * InvInterpValue ) + ( End.HFGain * InterpValue );
 	MFCutoffFrequency = ( Start.MFCutoffFrequency * InvInterpValue ) + ( End.MFCutoffFrequency * InterpValue );
@@ -259,19 +261,24 @@ void FAudioEffectsManager::Interpolate( FAudioReverbEffect& Current, const FAudi
  */
 void FAudioEffectsManager::Interpolate( FAudioEQEffect& Current, const FAudioEQEffect& Start, const FAudioEQEffect& End )
 {
-	FLOAT InterpValue = 1.0f;
-	if( End.RootTime - Start.RootTime > 0.0 )
-	{
-		InterpValue = ( FLOAT )( ( GCurrentTime - Start.RootTime ) / ( End.RootTime - Start.RootTime ) );
-	}
-
+	const DOUBLE Duration = End.RootTime - Start.RootTime;
+#if UE3_RETAIL_TD
+	const FLOAT InterpValue = Duration > 0.0 ? static_cast<FLOAT>((appSeconds() - Start.RootTime) / Duration) : 1.0f;
+	if( InterpValue > 1.0f )
+#else
+	const FLOAT InterpValue = Duration > 0.0 ? static_cast<FLOAT>((GCurrentTime - Start.RootTime) / Duration) : 1.0f;
 	if( InterpValue >= 1.0f )
+#endif
 	{
 		Current = End;
 		return;
 	}
 
+#if UE3_RETAIL_TD
+	if( InterpValue < 0.0f )
+#else
 	if( InterpValue <= 0.0f )
+#endif
 	{
 		Current = Start;
 		return;
@@ -309,9 +316,14 @@ void FAudioEffectsManager::InitAudioEffects( void )
 	CurrentReverbType = REVERB_SmallRoom;
 	SetReverbSettings( ReverbSettings );
 
+#if UE3_RETAIL_TD
+	CurrentMode = SOUNDMODE_ALL_OFF;
+	SetModeSettings(SOUNDMODE_NORMAL, ReverbSettings.FadeTime);
+#else
 	CurrentMode = NULL;
 	USoundMode* Mode = AudioDevice->SoundModes.FindRef( AudioDevice->BaseSoundModeName );
 	SetModeSettings( Mode );
+#endif
 }
 
 
@@ -369,6 +381,20 @@ void FAudioEffectsManager::SetReverbSettings( const FReverbSettings& ReverbSetti
  * Sets new EQ mode if necessary. Otherwise interpolates to the current settings and calls SetEffect to handle
  * the platform specific aspect.
  */
+#if UE3_RETAIL_TD
+void FAudioEffectsManager::SetModeSettings( ESoundMode NewMode, FLOAT FadeTime )
+{
+	if (NewMode != CurrentMode)
+	{
+		SourceEQEffect = CurrentEQEffect;
+		SourceEQEffect.RootTime = appSeconds();
+		// Every Win32 mode uses the same PC EQ preset; group ducking is separate.
+		DestinationEQEffect = FAudioEQEffect();
+		DestinationEQEffect.RootTime = SourceEQEffect.RootTime + FadeTime;
+		CurrentMode = NewMode;
+	}
+}
+#else
 void FAudioEffectsManager::SetModeSettings( USoundMode* NewMode )
 {
 	if( NewMode && NewMode != CurrentMode )
@@ -394,6 +420,7 @@ void FAudioEffectsManager::SetModeSettings( USoundMode* NewMode )
 		CurrentMode = NewMode;
 	}
 }
+#endif
 
 /** 
  * Feed in new settings to the audio effect system
