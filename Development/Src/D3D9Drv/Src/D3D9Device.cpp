@@ -260,6 +260,48 @@ FD3D9DynamicRHI::~FD3D9DynamicRHI()
 	GIsRHIInitialized = FALSE;
 }
 
+#if UE3_RETAIL_TD
+static void NormalizeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE DeviceType, UBOOL bWindowed)
+{
+	const INT Requested = GSystemSettings.MaxMultiSamples;
+	INT CoverageMode;
+	if (Requested == D3D9MSAA_8x)
+	{
+		CoverageMode = D3D9CSAA_8x;
+	}
+	else if (Requested == D3D9MSAA_16x)
+	{
+		CoverageMode = D3D9CSAA_16x;
+	}
+	else
+	{
+		return;
+	}
+
+	UINT Count, Quality;
+	GetMultisampleCountAndQuality(CoverageMode, Count, Quality);
+	TArray<EPixelFormat, TInlineAllocator<4>> Formats;
+	Formats.AddItem(PF_A8R8G8B8);
+	Formats.AddItem(PF_DepthStencil);
+	Formats.AddItem(PF_FloatRGBA);
+	if (GSystemSettings.bAllowMotionBlur)
+	{
+		Formats.AddItem(PF_G16R16);
+	}
+	for (INT Index = 0; Index < Formats.Num(); ++Index)
+	{
+		DWORD QualityLevels = 0;
+		const D3DFORMAT Format = static_cast<D3DFORMAT>(GPixelFormats[Formats(Index)].PlatformFormat);
+		if (Direct3D->CheckDeviceMultiSampleType(D3DADAPTER_DEFAULT, DeviceType, Format,
+			bWindowed, static_cast<D3DMULTISAMPLE_TYPE>(Count), &QualityLevels) != D3D_OK || QualityLevels <= Quality)
+		{
+			return;
+		}
+	}
+	GSystemSettings.MaxMultiSamples = CoverageMode;
+}
+#endif
+
 /**
  * Initializes the D3D device for the current viewport state.
  * This function must be called from the main game thread.
@@ -799,6 +841,10 @@ void FD3D9DynamicRHI::UpdateD3DDeviceFromViewports()
 					D3DBackBuffer
 					);
 
+#if UE3_RETAIL_TD
+				NormalizeRetailD3D9Multisampling(Direct3D, DeviceType, !NewDeviceFullscreen);
+#endif
+
 				// Notify all initialized FRenderResources that there's a valid RHI device to create their RHI resources for now.
 				check(!GIsRHIInitialized);
 				GIsRHIInitialized = TRUE;
@@ -828,11 +874,12 @@ void FD3D9DynamicRHI::UpdateD3DDeviceFromViewports()
 					}
 				}
 
+#if !UE3_RETAIL_TD
 				if (GSystemSettings.UsesMSAA())
 				{
 					UINT MultiSampleCount = 0;
 					UINT MultiSampleQuality = 0;
-					GetMultisampleCountAndQuality(MultiSampleCount, MultiSampleQuality);
+					GetMultisampleCountAndQuality(GSystemSettings.MaxMultiSamples, MultiSampleCount, MultiSampleQuality);
 
 					TArray<EPixelFormat> FormatsThatRequireMSAA;
 					FormatsThatRequireMSAA.AddItem(PF_A8R8G8B8); // LightAttenuation
@@ -856,6 +903,7 @@ void FD3D9DynamicRHI::UpdateD3DDeviceFromViewports()
 						}
 					}
 				}
+#endif
 
 				// WRH - 2007/10/06 - disable ATI checks for texture filtering optimization if desired. 
 				// Recent ATI drivers (7.8+) analyzes a texture's mips on upload to see if it is eligible

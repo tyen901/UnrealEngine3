@@ -225,7 +225,7 @@ FSurfaceRHIRef FD3D9DynamicRHI::CreateTargetableSurface(
 
 	if (MaxMultiSamples > 1 && (Flags & TargetSurfCreate_Multisample))
 	{
-		GetMultisampleCountAndQuality(MultiSampleCount, MultiSampleQuality);
+		GetMultisampleCountAndQuality(MaxMultiSamples, MultiSampleCount, MultiSampleQuality);
 		DWORD QualityLevels = 0;
 #if UE3_RETAIL_TD
 		Direct3D->CheckDeviceMultiSampleType(AdapterIndex, DeviceType,(D3DFORMAT)GPixelFormats[Format].PlatformFormat, !bIsFullscreenDevice, (D3DMULTISAMPLE_TYPE)MultiSampleCount, &QualityLevels);

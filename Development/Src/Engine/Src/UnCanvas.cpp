@@ -2787,12 +2787,33 @@ void UCanvas::Update()
 	UCanvas scaled sprites.
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UCanvas) == 0x88);
+static_assert(offsetof(UCanvas, SceneView) == 0x70);
+
+void UCanvas::SetPos(FLOAT X, FLOAT Y)
+{
+	CurX = X;
+	CurY = Y;
+}
+
+static FLOAT CanvasDrawDepth(const UCanvas&)
+{
+	return 1.0f;
+}
+#else
 void UCanvas::SetPos(FLOAT X, FLOAT Y, FLOAT Z)
 {
 	CurX = X;
 	CurY = Y;
     CurZ = Z > 0.0f ? Z : 0.1f; // Ensure that Z is positive and non-zero.
 }
+
+static FLOAT CanvasDrawDepth(const UCanvas& Canvas)
+{
+	return Canvas.CurZ;
+}
+#endif
 
 void UCanvas::SetDrawColor(BYTE R, BYTE G, BYTE B, BYTE A)
 {
@@ -2927,7 +2948,7 @@ void UCanvas::DrawBlendedTile(UTexture* Tex, FLOAT XL, FLOAT YL, FLOAT U, FLOAT 
 {
 	if (Tex != NULL)
 	{
-		DrawTile(Tex, OrgX + CurX, OrgY + CurY, CurZ, XL, YL, U, V, UL, VL, DrawColor, (ECanvasBlendMode)Blend);
+		DrawTile(Tex, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL, DrawColor, (ECanvasBlendMode)Blend);
 	}
 }
 
@@ -3078,11 +3099,11 @@ INT UCanvas::WrappedPrint(UBOOL Draw, INT& out_XL, INT& out_YL, UFont* Font, FLO
 			LineWidth *= ScaleX;
 
 			FLOAT CenteredX = DrawX + ((RenderParms.DrawXL - LineWidth) * 0.5f);
-			LineXL = DrawStringZ(Canvas, CenteredX, DrawY, CurZ, *WrappedStrings(Idx).Value, Font, DrawColor, ScaleX, ScaleY, 0.0f, NULL, SE_BLEND_Translucent, Draw, 0.f, 1.f, RenderInfo);
+			LineXL = DrawStringZ(Canvas, CenteredX, DrawY, CanvasDrawDepth(*this), *WrappedStrings(Idx).Value, Font, DrawColor, ScaleX, ScaleY, 0.0f, NULL, SE_BLEND_Translucent, Draw, 0.f, 1.f, RenderInfo);
 		}
 		else
 		{
-			LineXL = DrawStringZ(Canvas, DrawX, DrawY, CurZ, *WrappedStrings(Idx).Value, Font, DrawColor, ScaleX, ScaleY, 0.0f, NULL, SE_BLEND_Translucent, Draw, 0.f, 1.f, RenderInfo);
+			LineXL = DrawStringZ(Canvas, DrawX, DrawY, CanvasDrawDepth(*this), *WrappedStrings(Idx).Value, Font, DrawColor, ScaleX, ScaleY, 0.0f, NULL, SE_BLEND_Translucent, Draw, 0.f, 1.f, RenderInfo);
 		}
 		XL = Max<FLOAT>(XL,LineXL);
 		DrawY += Font->GetMaxCharHeight() * ScaleY;
@@ -3139,7 +3160,7 @@ void UCanvas::execDrawTile( FFrame& Stack, RESULT_DECL )
 		Tex,
 		OrgX+CurX,
 		OrgY+CurY,
-        CurZ,
+        CanvasDrawDepth(*this),
 		XL,
 		YL,
 		U,
@@ -3218,7 +3239,7 @@ void UCanvas::execDrawMaterialTile( FFrame& Stack, RESULT_DECL )
 		Material,
 		OrgX+CurX,
 		OrgY+CurY,
-        CurZ,
+        CanvasDrawDepth(*this),
 		XL,
 		YL,
 		U,
@@ -3265,7 +3286,7 @@ void UCanvas::execDrawText( FFrame& Stack, RESULT_DECL )
 
 	if (RenderInfo.bClipText)
 	{
-		DrawStringZ(Canvas, appTrunc(OrgX + CurX), appTrunc(OrgY + CurY), CurZ, *InText, Font, DrawColor, XScale, YScale, 0.0f, NULL, SE_BLEND_Translucent, TRUE, 0.f, 1.f, RenderInfo);
+		DrawStringZ(Canvas, appTrunc(OrgX + CurX), appTrunc(OrgY + CurY), CanvasDrawDepth(*this), *InText, Font, DrawColor, XScale, YScale, 0.0f, NULL, SE_BLEND_Translucent, TRUE, 0.f, 1.f, RenderInfo);
 	}
 	else
 	{
@@ -3467,7 +3488,7 @@ void UCanvas::execDrawTileStretched( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT_OPTX(ScalingFactor, 1.0);
 	P_FINISH;
 
-	DrawTileStretched(Tex, CurX, CurY, CurZ, AWidth, AHeight, U, V, UL, VL, TileDrawColor, bStretchHorizontally, bStretchVertically, ScalingFactor);
+	DrawTileStretched(Tex, CurX, CurY, CanvasDrawDepth(*this), AWidth, AHeight, U, V, UL, VL, TileDrawColor, bStretchHorizontally, bStretchVertically, ScalingFactor);
 
 }
 
@@ -3538,7 +3559,7 @@ void UCanvas::DrawRotatedTile(UTexture* Tex, FRotator Rotation, FLOAT XL, FLOAT 
 
 	Canvas->PushRelativeTransform(FinalTransform);
 
-	DrawTile(Tex,OrgX+CurX,OrgY+CurY,CurZ,XL,YL,U,V,UL,VL,DrawColor);
+	DrawTile(Tex,OrgX+CurX,OrgY+CurY,CanvasDrawDepth(*this),XL,YL,U,V,UL,VL,DrawColor);
 
 	Canvas->PopTransform();
 }
@@ -3561,7 +3582,7 @@ void UCanvas::DrawRotatedMaterialTile(UMaterialInterface* Tex, FRotator Rotation
 		VL = 1.0f;
 	}
 
-	FLOAT Z = CurZ;
+	FLOAT Z = CanvasDrawDepth(*this);
 	// due to rotation transform, the calculated stereoscopic disparity in DrawTileZ will be rotated, hurting the eyeballs,
 	// so in that case, we do it out here, before the rotation
 	FLOAT S3DDisparity = GetStereoscopicDisparity(Z);
@@ -3675,7 +3696,7 @@ void UCanvas::execDrawTimer( FFrame& Stack, RESULT_DECL )
 		TotalTime,
 		OrgX+CurX,
 		OrgY+CurY,
-		CurZ,
+		CanvasDrawDepth(*this),
 		XL,
 		YL,
 		U,

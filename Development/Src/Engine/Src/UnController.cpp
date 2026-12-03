@@ -3160,6 +3160,17 @@ UBOOL APlayerController::IsControllerTiltActive() const
 	return Retval;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void APlayerController::SetControllerTiltDesiredIfAvailable(UBOOL bActive)
+{
+	ULocalPlayer* LocalPlayer = Cast<ULocalPlayer>(Player);
+	if (LocalPlayer && LocalPlayer->ViewportClient && LocalPlayer->ViewportClient->Viewport)
+	{
+		LocalPlayer->ViewportClient->Viewport->SetControllerTiltDesiredIfAvailable(LocalPlayer->ControllerId, bActive);
+	}
+}
+#endif
+
 /**
  * sets whether or not the Tilt functionality is turned on
  **/
