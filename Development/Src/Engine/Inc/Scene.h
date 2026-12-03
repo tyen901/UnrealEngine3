@@ -2247,12 +2247,13 @@ public:
 	/** The current real time. */
 	FLOAT CurrentRealTime;
 
+#if UE3_RETAIL_TD
+	TArray<TArray<FString> >* DynamicShadowStats;
+	UBOOL bAllowMotionBlur;
+#else
 	/** Indicates whether the view family is updated in realtime. */
 	UBOOL bRealtimeUpdate;
 
-#if UE3_RETAIL_TD
-	UBOOL bAllowMotionBlur;
-#else
 	/** Indicates whether ambient occlusion is allowed on any views in this view family. */
 	UBOOL bAllowAmbientOcclusion;
 #endif
@@ -2290,7 +2291,11 @@ public:
 		FLOAT InCurrentWorldTime,
 		FLOAT InDeltaWorldTime,
 		FLOAT InCurrentRealTime,
+#if UE3_RETAIL_TD
+		TArray<TArray<FString> >* InDynamicShadowStats,
+#else
 		UBOOL InbRealtimeUpdate,
+#endif
 		UBOOL InbAllowViewEffect,
 		UBOOL InbDeferClear,
 		UBOOL InbClearScene,
@@ -2345,7 +2350,11 @@ public:
 		FLOAT InCurrentWorldTime,
 		FLOAT InDeltaWorldTime,
 		FLOAT InCurrentRealTime,
+#if UE3_RETAIL_TD
+		TArray<TArray<FString> >* InDynamicShadowStats=NULL,
+#else
 		UBOOL InbRealtimeUpdate=FALSE,
+#endif
 		UBOOL InbAllowViewEffect=FALSE,
 		UBOOL InbDeferClear=FALSE,
 		UBOOL InbClearScene=TRUE,
@@ -2363,7 +2372,11 @@ public:
 		InCurrentWorldTime,
 		InDeltaWorldTime,
 		InCurrentRealTime,
+#if UE3_RETAIL_TD
+		InDynamicShadowStats,
+#else
 		InbRealtimeUpdate,
+#endif
 		InbAllowViewEffect,
 		InbDeferClear,
 		InbClearScene,

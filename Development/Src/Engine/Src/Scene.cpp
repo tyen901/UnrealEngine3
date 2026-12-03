@@ -876,6 +876,10 @@ void FSceneView::DeprojectFVector2D(const FVector2D& ScreenPos, FVector& out_Wor
 	out_WorldDirection = RayDirWorldSpace.SafeNormal();
 }
 
+#if UE3_RETAIL_TD
+static_assert(offsetof(FSceneViewFamily, DynamicShadowStats) == 0x28);
+#endif
+
 FSceneViewFamily::FSceneViewFamily(
 	const FRenderTarget* InRenderTarget,
 	FSceneInterface* InScene,
@@ -883,7 +887,11 @@ FSceneViewFamily::FSceneViewFamily(
 	FLOAT InCurrentWorldTime,
 	FLOAT InDeltaWorldTime,
 	FLOAT InCurrentRealTime,
+#if UE3_RETAIL_TD
+	TArray<TArray<FString> >* InDynamicShadowStats,
+#else
 	UBOOL InbRealtimeUpdate,
+#endif
 	UBOOL InbAllowViewEffect,
 	UBOOL InbDeferClear,
 	UBOOL InbClearScene,
@@ -901,7 +909,11 @@ FSceneViewFamily::FSceneViewFamily(
 	CurrentWorldTime(InCurrentWorldTime),
 	DeltaWorldTime(InDeltaWorldTime),
 	CurrentRealTime(InCurrentRealTime),
+#if UE3_RETAIL_TD
+	DynamicShadowStats(InDynamicShadowStats),
+#else
 	bRealtimeUpdate(InbRealtimeUpdate),
+#endif
 #if UE3_RETAIL_TD
 	bAllowMotionBlur(InbAllowViewEffect),
 #else

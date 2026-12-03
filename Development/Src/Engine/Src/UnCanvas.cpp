@@ -605,7 +605,11 @@ UBOOL FCanvasTileRendererItem::Render( const FCanvas* Canvas )
 		CurrentWorldTime,
 		DeltaWorldTime,
 		CurrentRealTime,
+#if UE3_RETAIL_TD
+		NULL,FALSE,FALSE,TRUE,TRUE,
+#else
 		FALSE,FALSE,FALSE,TRUE,TRUE,
+#endif
 		CanvasRenderTarget->GetDisplayGamma()
 #if !UE3_RETAIL_TD
 		, FALSE, FALSE
