@@ -29,9 +29,21 @@ void LoadRetailGlobalShaderMap(EShaderPlatform Platform, FArchive& Ar)
 }
 #endif
 
-IMPLEMENT_SHADER_TYPE(,FNULLPixelShader,TEXT("NULLPixelShader"),TEXT("Main"),SF_Pixel,0,0);
-IMPLEMENT_SHADER_TYPE(,FOneColorVertexShader,TEXT("OneColorShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
-IMPLEMENT_SHADER_TYPE(,FOneColorPixelShader,TEXT("OneColorShader"),TEXT("MainPixelShader"),SF_Pixel,0,0);
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr INT CoreUtilityShaderMinVersion = 502;
+constexpr INT CoreUtilityShaderMinLicenseeVersion = 40;
+#else
+constexpr INT CoreUtilityShaderMinVersion = 0;
+constexpr INT CoreUtilityShaderMinLicenseeVersion = 0;
+#endif
+}
+
+IMPLEMENT_SHADER_TYPE(,FNULLPixelShader,TEXT("NULLPixelShader"),TEXT("Main"),SF_Pixel,CoreUtilityShaderMinVersion,CoreUtilityShaderMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(,FOneColorVertexShader,TEXT("OneColorShader"),TEXT("MainVertexShader"),SF_Vertex,CoreUtilityShaderMinVersion,CoreUtilityShaderMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(,FOneColorPixelShader,TEXT("OneColorShader"),TEXT("MainPixelShader"),SF_Pixel,CoreUtilityShaderMinVersion,CoreUtilityShaderMinLicenseeVersion);
+#if !UE3_RETAIL_TD
 IMPLEMENT_SHADER_TYPE(,FSplashVertexShader,TEXT("SplashScreenShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
 IMPLEMENT_SHADER_TYPE(,FSplashPixelShader,TEXT("SplashScreenShader"),TEXT("MainPixelShader"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FRestoreColorAndDepthVertexShader,TEXT("RestoreColorDepthShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
@@ -40,6 +52,7 @@ IMPLEMENT_SHADER_TYPE(,FRestoreDownsamplingDepthOnlyPixelShader,TEXT("RestoreCol
 IMPLEMENT_SHADER_TYPE(,FRestoreColorAndDepthPixelShader,TEXT("RestoreColorDepthShader"),TEXT("MainPixelShaderColorAndDepth"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FRestoreDownsamplingColorAndDepthPixelShader,TEXT("RestoreColorDepthShader"),TEXT("MainPixelShaderDownsamplingColorAndDepth"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FMemCopyVertexShader,TEXT("MemCopyShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
+#endif
 
 void FGlobalShaderType::BeginCompileShader(EShaderPlatform Platform)
 {
