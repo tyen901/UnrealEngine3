@@ -61,15 +61,5 @@ var() float MaxWaveformDistance;
 
 cpptext
 {
-	void Serialize( FArchive& Ar )
-	{
-		Super::Serialize(Ar);
-		if (Ar.IsLoading() && Ar.Ver() < VER_FORCEFEEDBACKWAVERFORM_NOEXPORT_CHANGE)
-		{
-			INT TempIsLooping = 0;
-			Ar << TempIsLooping;
-			bIsLooping = (TempIsLooping == 0) ? FALSE : TRUE;
-			Ar << Samples;
-		}
-	}
+	virtual void Serialize(FArchive& Ar) override;
 }
