@@ -1305,7 +1305,7 @@ public:
     UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
     DECLARE_FUNCTION(execPlayUISound);
     virtual UBOOL HasUIPrimitives() const;
-    virtual FSceneInterface* GetUIPrimitiveScene() const;
+    virtual class FCanvasScene* GetUIPrimitiveScene() const;
 #else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;

@@ -1720,6 +1720,62 @@ protected:
  */
 extern FSceneInterface* AllocateScene(UWorld* World, UBOOL bAlwaysAllowAudioPlayback, UBOOL bInRequiresHitProxies);
 
+#if UE3_RETAIL_TD
+class FCanvasScene : public FSceneInterface
+{
+public:
+	FCanvasScene();
+	virtual ~FCanvasScene() {}
+
+	INT GetPrimitiveCount() const;
+	void ClearComponents();
+	void AddView(FSceneViewFamily& Family, const FVector2D& Origin, const FVector2D& Size,
+		FViewport* Viewport, UBOOL bLiteMirror, UBOOL bUseNearFrustumPlane);
+	void SetViewOrigin(const FVector& InOrigin) { ViewOrigin = InOrigin; }
+	void SetFOV(FLOAT InFOV) { FOV = InFOV; }
+
+	virtual void AddPrimitive(UPrimitiveComponent* Primitive);
+	virtual void RemovePrimitive(UPrimitiveComponent* Primitive, UBOOL bWillReattach);
+	virtual void UpdatePrimitiveTransform(UPrimitiveComponent* Primitive);
+	virtual void AddLight(ULightComponent* Light);
+	virtual void RemoveLight(ULightComponent* Light);
+	virtual void UpdateLightTransform(ULightComponent* Light);
+	virtual void UpdateLightColorAndBrightness(ULightComponent* Light);
+	virtual void AddSceneCapture(USceneCaptureComponent*) {}
+	virtual void RemoveSceneCapture(USceneCaptureComponent*) {}
+	virtual void AddFluidSurface(UFluidSurfaceComponent*) {}
+	virtual void RemoveFluidSurface(UFluidSurfaceComponent*) {}
+	virtual const TArray<UFluidSurfaceComponent*>* GetFluidSurfaces() { return NULL; }
+	virtual void AddHeightFog(UHeightFogComponent*) {}
+	virtual void RemoveHeightFog(UHeightFogComponent*) {}
+	virtual void AddExponentialHeightFog(UExponentialHeightFogComponent*) {}
+	virtual void RemoveExponentialHeightFog(UExponentialHeightFogComponent*) {}
+	virtual void AddFogVolume(const UPrimitiveComponent*) {}
+	virtual void AddFogVolume(const UFogVolumeDensityComponent*, const UPrimitiveComponent*) {}
+	virtual void RemoveFogVolume(const UPrimitiveComponent*) {}
+	virtual void AddWindSource(UWindDirectionalSourceComponent*) {}
+	virtual void RemoveWindSource(UWindDirectionalSourceComponent*) {}
+	virtual const TArray<FWindSourceSceneProxy*>& GetWindSources_RenderThread() const;
+	virtual FVector4 GetWindParameters(const FVector& Position) const;
+	virtual void AddRadialBlur(URadialBlurComponent*) {}
+	virtual void RemoveRadialBlur(URadialBlurComponent*) {}
+	virtual void Release();
+	virtual void GetRelevantLights(UPrimitiveComponent* Primitive, TArray<const ULightComponent*>* RelevantLights) const;
+	virtual UBOOL AllowAudioPlayback();
+	virtual UBOOL RequiresHitProxies() const;
+	virtual UWorld* GetWorld() const;
+	virtual FScene* GetRenderScene();
+
+private:
+	FSceneInterface* RenderScene;
+	TArray<UPrimitiveComponent*> Primitives;
+	TArray<ULightComponent*> Lights;
+	FVector ViewOrigin;
+	FLOAT FOV;
+};
+#endif
+
+
 /**
  * An interface to an actor visibility state for a single frame of a view.
  */

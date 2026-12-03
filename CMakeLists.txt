@@ -446,6 +446,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/Scene.cpp"
         "${stock_ue3}/Engine/Src/ConvexVolume.cpp"
         "${stock_ue3}/Engine/Src/UnCanvas.cpp"
+        "${stock_ue3}/Engine/Src/CanvasScene.cpp"
         "${stock_ue3}/Engine/Src/UnViewportGeometry.cpp"
         "${stock_ue3}/Engine/Src/UnLocalPlayerView.cpp"
         "${stock_ue3}/Engine/Src/UnPlayerExec.cpp"

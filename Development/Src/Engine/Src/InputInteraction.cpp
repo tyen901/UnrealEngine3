@@ -229,9 +229,9 @@ UBOOL UUIInteraction::HasUIPrimitives() const
 	return SceneClient->IsUIActive(UUISceneClient::SCENEFILTER_PrimitiveUsersOnly);
 }
 
-FSceneInterface* UUIInteraction::GetUIPrimitiveScene() const
+FCanvasScene* UUIInteraction::GetUIPrimitiveScene() const
 {
-	return static_cast<FSceneInterface*>(CanvasScene);
+	return static_cast<FCanvasScene*>(CanvasScene);
 }
 
 static_assert(sizeof(UUIInputConfiguration) == 0x54);

@@ -30,6 +30,21 @@ UGameViewportClient::UGameViewportClient()
 	bUIMouseCaptureOverride = FALSE;
 }
 
+UBOOL UGameViewportClient::IsFocused(FViewport* InViewport)
+{
+	return InViewport->HasFocus() || InViewport->HasMouseCapture();
+}
+
+UBOOL UGameViewportClient::RequiresUncapturedAxisInput() const
+{
+	return Viewport && bDisplayingUIMouseCursor && Viewport->HasFocus();
+}
+
+void UGameViewportClient::SetDisplayingUIMouseCursor(UBOOL bDisplay)
+{
+	bDisplayingUIMouseCursor = bDisplay;
+}
+
 void UGameViewportClient::SetDropDetail(FLOAT DeltaSeconds)
 {
 	if (GEngine->Client)
