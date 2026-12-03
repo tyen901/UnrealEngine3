@@ -4428,6 +4428,7 @@ static void ApplyScaleToFloat(FLOAT& Dst, const FVector& DeltaScale, FLOAT Magni
 	Dst = Max( 0.0f, Dst );
 }
 
+#if !UE3_RETAIL_TD
 void APointLight::PostLoad()
 {
 	Super::PostLoad();
@@ -4481,6 +4482,7 @@ void ADirectionalLight::PostLoad()
 		LightComponent->Function = NULL;
 	}
 }
+#endif
 
 #if WITH_EDITOR
 void AWindPointSource::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)

@@ -53,7 +53,15 @@ class ALight : public AActor
 public:
     //## BEGIN PROPS Light
     class ULightComponent* LightComponent;
+#if UE3_RETAIL_TD
+    FColor BakerColor;
+    FLOAT BakerBrightness;
+    BITFIELD bUseBakerColorAndBrightness:1;
     BITFIELD bEnabled:1;
+    FLOAT SampleFactor;
+#else
+    BITFIELD bEnabled:1;
+#endif
     SCRIPT_ALIGN;
     //## END PROPS Light
 
@@ -93,11 +101,7 @@ public:
 	 *
 	 * @return For 'toggleable' lights, returns true
 	 */
-	virtual UBOOL IsToggleable() const
-	{
-		// By default, lights are not toggleable.  You can override this in derived classes.
-		return FALSE;
-	}
+	virtual UBOOL IsToggleable() const;
 
     /** Invalidates lighting for a lighting rebuild. */
     void InvalidateLightingForRebuild(UBOOL bOnlyVisible = FALSE);
@@ -116,12 +120,14 @@ public:
 	 **/
 	virtual void DetermineAndSetEditorIcon();
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Called from within SpawnActor, setting up the default value for the Lightmass light source angle.
 	 */
 	virtual void Spawned();
 
 	virtual void PostLoad();
+#endif
 };
 
 class ADirectionalLightToggleable : public ADirectionalLight
@@ -208,12 +214,14 @@ public:
 	 */
 	virtual void PostEditImport();
 
+#if !UE3_RETAIL_TD
 	virtual void PostLoad();
 
 	/**
 	 * Called from within SpawnActor, setting up the default value for the Lightmass light source radius.
 	 */
 	virtual void Spawned();
+#endif
 };
 
 class ADominantPointLight : public APointLight
@@ -245,6 +253,7 @@ public:
 	 **/
 	virtual void DetermineAndSetEditorIcon();
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Returns true if the light supports being toggled off and on on-the-fly
 	 *
@@ -255,6 +264,7 @@ public:
 		// PointLightMovable supports being toggled on the fly!
 		return TRUE;
 	}
+#endif
 };
 
 class APointLightToggleable : public APointLight
@@ -340,12 +350,14 @@ public:
 	 */
 	virtual void PostEditImport();
 
+#if !UE3_RETAIL_TD
 	virtual void PostLoad();
 
     /**
 	 * Called from within SpawnActor, setting up the default value for the Lightmass light source radius.
 	 */
 	virtual void Spawned();
+#endif
 };
 
 class ADominantSpotLight : public ASpotLight
@@ -387,6 +399,7 @@ public:
 	 **/
 	virtual void DetermineAndSetEditorIcon();
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Returns true if the light supports being toggled off and on on-the-fly
 	 *
@@ -397,7 +410,7 @@ public:
 		// SpotLightMovable supports being toggled on the fly!
 		return TRUE;
 	}
-
+#endif
 };
 
 class ASpotLightToggleable : public ASpotLight

@@ -4,28 +4,102 @@
 
 #include "EnginePrivate.h"
 
-static USpriteComponent* GetSpriteComponentFromActor( ALight* LightParent )
-{
-	USpriteComponent* Retval = NULL;
-	for( INT CompIdx = 0; CompIdx < LightParent->Components.Num(); ++CompIdx )
-	{
-		UComponent* AComp = LightParent->Components(CompIdx);
+#if UE3_RETAIL_TD
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(ALight) == 0x1d4);
+static_assert(offsetof(ALight, LightComponent) == 0x1c0);
+static_assert(offsetof(ALight, BakerColor) == 0x1c4);
+static_assert(offsetof(ALight, BakerBrightness) == 0x1c8);
+static_assert(offsetof(ALight, SampleFactor) == 0x1d0);
+static_assert(sizeof(ADirectionalLight) == sizeof(ALight));
+static_assert(sizeof(ADirectionalLightToggleable) == sizeof(ALight));
+static_assert(sizeof(APointLight) == sizeof(ALight));
+static_assert(sizeof(APointLightMovable) == sizeof(ALight));
+static_assert(sizeof(APointLightToggleable) == sizeof(ALight));
+static_assert(sizeof(ASpotLight) == sizeof(ALight));
+static_assert(sizeof(ASpotLightMovable) == sizeof(ALight));
+static_assert(sizeof(ASpotLightToggleable) == sizeof(ALight));
+static_assert(sizeof(AStaticLightCollectionActor) == 0x1e4);
+static_assert(offsetof(AStaticLightCollectionActor, LightComponents) == 0x1d4);
+static_assert(offsetof(AStaticLightCollectionActor, MaxLightComponents) == 0x1e0);
+#endif
 
-		// now check to see if it actually is a SpriteComponent
-		if( ( AComp != NULL ) && ( AComp->IsA(USpriteComponent::StaticClass()) == TRUE ) )
-		{
-			Retval = Cast<USpriteComponent>(AComp);
-			break;
-		}
-	}
-	return Retval;
+namespace UE3::RetailEngine
+{
+void StaticClassLight()
+{
+	ALight::StaticClass();
 }
 
-static void SetIcon( USpriteComponent* SpriteComp, const FString& IconName )
+void StaticClassDirectionalLight()
 {
-	if( SpriteComp != NULL )
+	ADirectionalLight::StaticClass();
+}
+
+void StaticClassDirectionalLightToggleable()
+{
+	ADirectionalLightToggleable::StaticClass();
+}
+
+void StaticClassPointLight()
+{
+	APointLight::StaticClass();
+}
+
+void StaticClassPointLightMovable()
+{
+	APointLightMovable::StaticClass();
+}
+
+void StaticClassPointLightToggleable()
+{
+	APointLightToggleable::StaticClass();
+}
+
+void StaticClassSpotLight()
+{
+	ASpotLight::StaticClass();
+}
+
+void StaticClassSpotLightMovable()
+{
+	ASpotLightMovable::StaticClass();
+}
+
+void StaticClassSpotLightToggleable()
+{
+	ASpotLightToggleable::StaticClass();
+}
+
+void StaticClassStaticLightCollectionActor()
+{
+	AStaticLightCollectionActor::StaticClass();
+}
+}
+#endif
+
+static USpriteComponent* GetSpriteComponentFromActor(ALight* LightParent)
+{
+	for (INT CompIdx = 0; CompIdx < LightParent->Components.Num(); ++CompIdx)
 	{
-		SpriteComp->Sprite = LoadObject<UTexture2D>(NULL, *IconName, NULL, LOAD_None, NULL);
+		if (USpriteComponent* Sprite = Cast<USpriteComponent>(LightParent->Components(CompIdx)))
+		{
+			return Sprite;
+		}
+	}
+	return NULL;
+}
+
+static void SetIcon(USpriteComponent* SpriteComp, const TCHAR* IconName)
+{
+	if (SpriteComp)
+	{
+#if UE3_RETAIL_TD
+		const FString ObjectPath = FString(TEXT("EngineResources.LightIcons.")) + IconName;
+#else
+		const FString ObjectPath = FString(TEXT("EditorResources.LightIcons.")) + IconName;
+#endif
+		SpriteComp->Sprite = LoadObject<UTexture2D>(NULL, *ObjectPath, NULL, LOAD_None, NULL);
 	}
 }
 
@@ -113,6 +187,11 @@ void ALight::SetValuesForLight_DynamicAndStaticAffecting()
 	LightComponent->LightingChannels.Dynamic	= TRUE;
 }
 
+UBOOL ALight::IsToggleable() const
+{
+	return FALSE;
+}
+
 void ALight::InvalidateLightingForRebuild(UBOOL bOnlyVisible)
 {
 	// Make a copy of AllComponents as calling InvalidateLightingCacheInner on some components will cause them to reattach, modifying AllComponents
@@ -139,23 +218,24 @@ void ADirectionalLight::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Stationary_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Stationary_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Stationary_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Stationary_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Stationary_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Stationary_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Stationary_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Stationary_UserSelected") );
 		break;
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Called from within SpawnActor, setting up the default value for the Lightmass light source angle.
  */
@@ -171,6 +251,7 @@ void ADirectionalLight::Spawned()
 		DirLightComp->LightmassSettings.LightSourceAngle = 1.0f;
 	}
 }
+#endif
 
 void ADirectionalLightToggleable::DetermineAndSetEditorIcon()
 {
@@ -179,19 +260,19 @@ void ADirectionalLightToggleable::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Toggleable_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Toggleable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Toggleable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Toggleable_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Toggleable_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Toggleable_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Toggleable_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Directional_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Directional_Toggleable_UserSelected") );
 		break;
 	}
 }
@@ -209,19 +290,19 @@ void APointLight::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Stationary_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Stationary_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Stationary_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Stationary_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Stationary_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Stationary_UserSelected") );
 		break;
 	}
 }
@@ -233,19 +314,19 @@ void APointLightMovable::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Moveable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Moveable_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Moveable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Moveable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Moveable_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Moveable_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Moveable_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Moveable_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Moveable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Moveable_UserSelected") );
 		break;
 	}
 }
@@ -257,19 +338,19 @@ void APointLightToggleable::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Point_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Point_Toggleable_UserSelected") );
 		break;
 	}
 }
@@ -287,19 +368,19 @@ void ASpotLight::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Stationary_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Stationary_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Stationary_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Stationary_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Stationary_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Stationary_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Stationary_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Stationary_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Stationary_UserSelected") );
 		break;
 	}
 }
@@ -399,19 +480,19 @@ void ASpotLightMovable::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Moveable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Moveable_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Moveable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Moveable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Moveable_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Moveable_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Moveable_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Moveable_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Moveable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Moveable_UserSelected") );
 		break;
 	}
 }
@@ -423,19 +504,19 @@ void ASpotLightToggleable::DetermineAndSetEditorIcon()
 	switch( LightComponent->LightAffectsClassification )
 	{
 	case LAC_USER_SELECTED:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Toggleable_UserSelected") );
 		break;
 	case LAC_DYNAMIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Toggleable_Dynamics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Toggleable_Dynamics") );
 		break;
 	case LAC_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Toggleable_Statics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Toggleable_Statics") );
 		break;
 	case LAC_DYNAMIC_AND_STATIC_AFFECTING:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Toggleable_DynamicsAndStatics") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Toggleable_DynamicsAndStatics") );
 		break;
 	default:
-		SetIcon( SpriteComp, TEXT("EditorResources.LightIcons.Light_Spot_Toggleable_UserSelected") );
+		SetIcon( SpriteComp, TEXT("Light_Spot_Toggleable_UserSelected") );
 		break;
 	}
 }
@@ -493,6 +574,7 @@ void APointLight::PostEditImport()
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Called from within SpawnActor, setting up the default value for the Lightmass light source radius.
  */
@@ -524,6 +606,7 @@ void ASpotLight::Spawned()
 		SpotLightComp->LightmassSettings.LightSourceRadius = 32.0f;
 	}
 }
+#endif
 
 /* ==========================================================================================================
 	AStaticLightCollectionActor
@@ -601,7 +684,9 @@ void AStaticLightCollectionActor::Serialize( FArchive& Ar )
 		}
 		else if ( Ar.IsSaving() )
 		{
+#if !UE3_RETAIL_TD
 			check(GIsCooking);
+#endif
 
 			// serialize the default matrix for any components which are NULL so that we are always guaranteed to
 			// de-serialize the correct amount of data
