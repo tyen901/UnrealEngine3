@@ -22,6 +22,14 @@ UBOOL UFactory::bAllowOneTimeWarningMessages = TRUE;
 
 void UFactory::StaticConstructor()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	new(GetClass(),TEXT("Description"),RF_Public) UStrProperty(CPP_PROPERTY(Description),TEXT(""),0);
+	UArrayProperty* FormatsProperty =
+		new(GetClass(),TEXT("Formats"),RF_Public) UArrayProperty(CPP_PROPERTY(Formats),TEXT(""),0);
+	FormatsProperty->Inner = new(FormatsProperty,TEXT("StrProperty0"),RF_Public) UStrProperty;
+	GetClass()->EmitObjectReference(STRUCT_OFFSET(UFactory, SupportedClass));
+	GetClass()->EmitObjectReference(STRUCT_OFFSET(UFactory, ContextClass));
+#endif
 }
 
 void UFactory::Serialize( FArchive& Ar )
@@ -39,6 +47,7 @@ void UFactory::Serialize( FArchive& Ar )
  */
 UBOOL UFactory::FactoryCanImport( const FFilename& Filename )
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	//check extension (only do the following for t3d)
 	if (Filename.GetExtension() == TEXT("t3d"))
 	{
@@ -68,6 +77,8 @@ UBOOL UFactory::FactoryCanImport( const FFilename& Filename )
 			warnf(NAME_Warning, LocalizeSecure(LocalizeUnrealEd("FactoryImport_Error_UnableToLoadFile"), *Filename));
 		}
 	}
+
+#endif
 
 	return FALSE;
 }
@@ -141,7 +152,7 @@ UObject* UFactory::StaticImportObject
 				}
 			}
 		}
-		Sort<USE_COMPARE_POINTER( UFactory, UFactory )>( &Factories( 0 ), Factories.Num() );
+		Sort<USE_COMPARE_POINTER( UFactory, UFactory )>( Factories.GetTypedData(), Factories.Num() );
 	}
 
 	UBOOL bLoadedFile=0;
@@ -178,6 +189,8 @@ UObject* UFactory::StaticImportObject
 			{
 				debugf( NAME_Log, TEXT("FactoryCreateBinary: %s with %s (%i %i %s)"), *Class->GetName(), *Factories(i)->GetClass()->GetName(), Factory->bCreateNew, Factory->bText, Filename );
 				
+				TArray<BYTE> Data;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				// Sanity check the file size of the impending import and prompt the user if they wish to continue if the file size is very large
 				const INT FileSize = GFileManager->FileSize( Filename );
 				UBOOL bValidFileSize = TRUE;
@@ -198,8 +211,11 @@ UObject* UFactory::StaticImportObject
 					bValidFileSize = FALSE;
 				}
 
-				TArray<BYTE> Data;
-				if( bValidFileSize && appLoadFileToArray( Data, Filename ) )
+				const UBOOL bLoadedBinary = bValidFileSize && appLoadFileToArray(Data, Filename);
+#else
+				const UBOOL bLoadedBinary = appLoadFileToArray(Data, Filename);
+#endif
+				if (bLoadedBinary)
 				{
 					bLoadedFile = TRUE;
 					Data.AddItem( 0 );
@@ -265,6 +281,7 @@ UBOOL UFactory::ValidForCurrentGame()
 	return 1;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 UBOOL UFactory::ImportUntypedBulkDataFromText(const TCHAR*& Buffer, FUntypedBulkData& BulkData)
 {
 	FString StrLine;
@@ -389,4 +406,14 @@ UBOOL UFactory::ParseObjectPropertyName(const FString& PropertyText, FString& Ou
 	return TRUE;
 }
 
+#endif
+
 IMPLEMENT_CLASS(UFactory);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UFactory) == 0x70);
+static_assert(offsetof(UFactory, SupportedClass) == 0x3c);
+static_assert(offsetof(UFactory, ContextClass) == 0x40);
+static_assert(offsetof(UFactory, Description) == 0x44);
+static_assert(offsetof(UFactory, Formats) == 0x50);
+#endif

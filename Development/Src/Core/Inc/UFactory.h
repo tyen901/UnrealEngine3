@@ -12,7 +12,11 @@
  */
 class UFactory : public UObject
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_ABSTRACT_CLASS_INTRINSIC(UFactory,UObject,CLASS_Transient,Core)
+#else
 	DECLARE_ABSTRACT_CLASS_NOEXPORT(UFactory,UObject,CLASS_Transient|0,Core)
+#endif
 
 	// Per-class variables.
 	UClass*					SupportedClass;
@@ -44,13 +48,19 @@ class UFactory : public UObject
 	/**
 	 * @return		The object class supported by this factory.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual
+#endif
 	UClass* GetSupportedClass();
 
 	/**
 	 * Resolves SupportedClass for factories which support multiple classes.
 	 * Such factories will have a NULL SupportedClass member.
 	 */
-	virtual UClass* ResolveSupportedClass();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual
+#endif
+	UClass* ResolveSupportedClass();
 
 	/**
 	 * Resets the saved state of this factory.  The states are used to suppress messages during multiple object import. 
@@ -76,8 +86,10 @@ class UFactory : public UObject
 	virtual UObject* FactoryCreateNew( UClass* InClass, UObject* InParent, FName InName, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn ) {return NULL;}
 	virtual UBOOL FactoryCanImport( const FFilename& Filename );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual UBOOL ImportUntypedBulkDataFromText(const TCHAR*& Buffer, FUntypedBulkData& BulkData);
 	virtual UBOOL ParseObjectPropertyName(const FString& PropertyText, FString& OutClass, FString& OutName);
+#endif
 
 	// UFactory functions.
 	static UObject* StaticImportObject( UClass* Class, UObject* InOuter, FName Name, EObjectFlags Flags, const TCHAR* Filename=TEXT(""), UObject* Context=NULL, UFactory* Factory=NULL, const TCHAR* Parms=NULL, FFeedbackContext* Warn=GWarn, INT MaxImportFileSize = 0x4100000 );

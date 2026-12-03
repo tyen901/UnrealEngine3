@@ -209,19 +209,7 @@ class UParticleSystemFactoryNew : public UFactory
 	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,DWORD Flags,UObject* Context,FFeedbackContext* Warn);
 };
 
-class UAnimSetFactoryNew : public UFactory
-{
-	DECLARE_CLASS(UAnimSetFactoryNew,UFactory,0,Editor)
-	void StaticConstructor();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,DWORD Flags,UObject* Context,FFeedbackContext* Warn);
-};
-
-class UAnimTreeFactoryNew : public UFactory
-{
-	DECLARE_CLASS(UAnimTreeFactoryNew,UFactory,0,Editor)
-	void StaticConstructor();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,DWORD Flags,UObject* Context,FFeedbackContext* Warn);
-};
+#include "AnimationFactories.h"
 
 class UPrefabFactory : public UFactory
 {

@@ -1574,44 +1574,6 @@ UObject* UParticleSystemFactoryNew::FactoryCreateNew(UClass* Class,UObject* InPa
 
 IMPLEMENT_CLASS(UParticleSystemFactoryNew);
 
-/*------------------------------------------------------------------------------
-	UAnimSetFactoryNew.
-------------------------------------------------------------------------------*/
-
-void UAnimSetFactoryNew::StaticConstructor()
-{
-	SupportedClass		= UAnimSet::StaticClass();
-	bCreateNew			= 1;
-	Description			= TEXT("AnimSet");
-	new(GetClass()->HideCategories) FName(TEXT("Object"));
-}
-
-UObject* UAnimSetFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,DWORD Flags,UObject* Context,FFeedbackContext* Warn)
-{
-	return StaticConstructObject(Class,InParent,Name,Flags);
-}
-
-IMPLEMENT_CLASS(UAnimSetFactoryNew);
-
-/*------------------------------------------------------------------------------
-	UAnimTreeFactoryNew.
-------------------------------------------------------------------------------*/
-
-void UAnimTreeFactoryNew::StaticConstructor()
-{
-	SupportedClass		= UAnimTree::StaticClass();
-	bCreateNew			= 1;
-	Description			= TEXT("AnimTree");
-	new(GetClass()->HideCategories) FName(TEXT("Object"));
-}
-
-UObject* UAnimTreeFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,DWORD Flags,UObject* Context,FFeedbackContext* Warn)
-{
-	return StaticConstructObject(Class,InParent,Name,Flags);
-}
-
-IMPLEMENT_CLASS(UAnimTreeFactoryNew);
-
 /*-----------------------------------------------------------------------------
 	UPrefabFactory.
 -----------------------------------------------------------------------------*/
