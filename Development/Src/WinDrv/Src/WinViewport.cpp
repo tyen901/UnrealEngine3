@@ -5,6 +5,9 @@
 
 #include "WinDrvPrivate.h"
 #include "EngineUserInterfaceClasses.h"
+#if UE3_RETAIL_TD
+#include "FullScreenMovie.h"
+#endif
 #include "..\..\Launch\Resources\resource.h"
 #if WITH_WINTAB
 #include "WintabSupport.h"
@@ -1459,7 +1462,11 @@ LONG FWindowsViewport::ViewportWndProc( UINT Message, WPARAM wParam, LPARAM lPar
 		UpdateModifierState();
 	}
 
-	if( !Client->ProcessWindowsMessages || Client->Viewports.FindItemIndex(this) == INDEX_NONE )
+	if( !Client->ProcessWindowsMessages || Client->Viewports.FindItemIndex(this) == INDEX_NONE
+#if UE3_RETAIL_TD
+		|| !GAllowViewportMessagesDuringMovie
+#endif
+	)
 	{
 		return DefWindowProc( Window, Message, wParam, lParam );
 	}

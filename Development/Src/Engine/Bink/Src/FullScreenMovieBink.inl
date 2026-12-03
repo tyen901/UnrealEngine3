@@ -206,6 +206,10 @@ FFullScreenMovieBink::FFullScreenMovieBink(UBOOL bUseSound)
 	check(GSynchronizeFactory);
 	MovieFinishEvent = GSynchronizeFactory->CreateSynchEvent(TRUE);
 	MemoryReadEvent	 = GSynchronizeFactory->CreateSynchEvent(TRUE);
+#if UE3_RETAIL_TD
+	MovieSkipEvent = GSynchronizeFactory->CreateSynchEvent(TRUE);
+	MovieSkipEvent->Trigger();
+#endif
 
 #if PS3
 	// override bink allocators
@@ -336,6 +340,9 @@ FFullScreenMovieBink::~FFullScreenMovieBink()
 	delete BinkRender;
 	delete BinkAudio;
 	delete SubtitleStorage;
+#if UE3_RETAIL_TD
+	GSynchronizeFactory->Destroy(MovieSkipEvent);
+#endif
 }
 
 /** 
@@ -440,6 +447,31 @@ UBOOL FFullScreenMovieBink::IsTickable() const
  */
 UBOOL FFullScreenMovieBink::InputKey(FViewport* Viewport,INT ControllerId,FName Key,EInputEvent Event,FLOAT AmountDepressed,UBOOL bGamepad)
 {
+#if UE3_RETAIL_TD
+	if (!Bink || MovieFinishEvent->Wait(0) || Event != IE_Released || !MovieSkipEvent->Wait(0) || !GIsRunning)
+	{
+		return FALSE;
+	}
+	if (Key != KEY_XboxTypeS_Start && Key != KEY_XboxTypeS_A && Key != KEY_XboxTypeS_B &&
+		Key != KEY_Escape && Key != KEY_Enter && Key != KEY_SpaceBar)
+	{
+		return FALSE;
+	}
+
+	if (IsInGameThread())
+	{
+		ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+			SkipRetailBinkMovie,
+			FFullScreenMovieBink*, MoviePlayer, this,
+			{ MoviePlayer->SkipMovie(); });
+	}
+	else
+	{
+		SkipMovie();
+	}
+	GEngine->LoadingMovieSkipped();
+	return TRUE;
+#else
 	UBOOL Result = FALSE;
 
 	if( ( bEnableInputProcessing ) && ( bHideRenderingOfMovie == FALSE ) )
@@ -510,6 +542,7 @@ UBOOL FFullScreenMovieBink::InputKey(FViewport* Viewport,INT ControllerId,FName 
 	}
 
 	return Result;
+#endif
 }
 
 
@@ -896,6 +929,22 @@ void FFullScreenMovieBink::GameThreadStopMovie(FLOAT DelayInSeconds,UBOOL bWaitF
  * Block game thread until movie is complete (must have been started
  * with GameThreadPlayMovie or it may never return)
  */
+#if UE3_RETAIL_TD
+void FFullScreenMovieBink::GameThreadBeginLoadingMovie()
+{
+	if (UAudioDevice* AudioDevice = GEngine->GetAudioDevice())
+	{
+		AudioDevice->StopAllSounds(TRUE);
+	}
+	MovieSkipEvent->Reset();
+}
+
+void FFullScreenMovieBink::GameThreadAllowMovieSkip()
+{
+	MovieSkipEvent->Trigger();
+}
+#endif
+
 void FFullScreenMovieBink::GameThreadWaitForMovie()
 {
 	// wait for the event

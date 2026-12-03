@@ -1257,6 +1257,7 @@ public:
     FString GetLastMovieName();
     UBOOL PlayLoadMapMovie();
     void StopMovie(UBOOL bDelayStopUntilGameHasRendered);
+    virtual void LoadingMovieSkipped() {}
     void RemoveAllOverlays();
     void AddOverlay(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,UBOOL bIsCentered,const FLinearColor* TextColor=NULL);
     void AddOverlayWrapped(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,FLOAT WrapWidth,const FLinearColor* TextColor=NULL);

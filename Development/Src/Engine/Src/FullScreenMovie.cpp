@@ -5,6 +5,10 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_TD
+UBOOL GAllowViewportMessagesDuringMovie = TRUE;
+#endif
+
 /*-----------------------------------------------------------------------------
 FFullScreenMovieBink
 -----------------------------------------------------------------------------*/

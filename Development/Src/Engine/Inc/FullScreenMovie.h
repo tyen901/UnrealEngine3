@@ -115,6 +115,10 @@ public:
 	* with GameThreadPlayMovie or it may never return)
 	*/
 	virtual void GameThreadWaitForMovie() = 0;
+#if UE3_RETAIL_TD
+	virtual void GameThreadBeginLoadingMovie() {}
+	virtual void GameThreadAllowMovieSkip() {}
+#endif
 
 	/**
 	* Checks to see if the movie has finished playing. Will return immediately
@@ -216,5 +220,8 @@ Extern vars
 
 /** global for full screen movie player - see appInitFullScreenMoviePlayer */
 extern FFullScreenMovieSupport* GFullScreenMovie;
+#if UE3_RETAIL_TD
+	extern UBOOL GAllowViewportMessagesDuringMovie;
+#endif
 
 #endif //_FULLSCREENMOVIE_H_

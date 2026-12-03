@@ -166,6 +166,10 @@ public:
 	 * with GameThreadPlayMovie or it may never return)
 	 */
 	virtual void GameThreadWaitForMovie();
+#if UE3_RETAIL_TD
+	virtual void GameThreadBeginLoadingMovie() override;
+	virtual void GameThreadAllowMovieSkip() override;
+#endif
 
 	/**
 	 * Checks to see if the movie has finished playing. Will return immediately
@@ -388,6 +392,9 @@ private:
 
 	/** An event used to block the game thread while the rendeing thread is reading a play-from-ram movie from disk */
 	FEvent* MemoryReadEvent;
+#if UE3_RETAIL_TD
+	FEvent* MovieSkipEvent;
+#endif
 
 	/** The read in data for memory playback */
 	TArray<BYTE> MemoryMovieBytes;
