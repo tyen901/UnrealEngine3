@@ -1052,7 +1052,8 @@ void FSkeletalMeshObjectCPUSkin::CacheVertices(INT LODIndex, UBOOL bForce, UBOOL
 		}
 	}
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	if (bUpdateShadowVertices && CachedVertexLOD == LODIndex && CachedShadowVertexLOD != LODIndex)
+	if (bUpdateShadowVertices && CachedVertexLOD == LODIndex && CachedShadowVertexLOD != LODIndex
+		&& IsValidRef(MeshLOD.ShadowVertexBuffer.VertexBufferRHI))
 	{
 		MeshLOD.ShadowVertexBuffer.Update(CachedFinalVertices.GetTypedData(), sizeof(FFinalSkinVertex));
 		CachedShadowVertexLOD = LODIndex;
@@ -1106,7 +1107,10 @@ void FSkeletalMeshObjectCPUSkin::FSkeletalMeshObjectLOD::InitResources(UBOOL bUs
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	BeginInitResource(&AlternateVertexBuffer);
-	BeginInitResource(&ShadowVertexBuffer);
+	if (ShouldUseShadowVolumes())
+	{
+		BeginInitResource(&ShadowVertexBuffer);
+	}
 #else
 	// queue a call to update the vertex influence buffer
 	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(

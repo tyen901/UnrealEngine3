@@ -9296,6 +9296,10 @@ UBOOL UCookPackagesCommandlet::Init( const TCHAR* Params, UBOOL& bQuitAfterInit 
 		}
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	LoadShadowVolumeConfig(PlatformEngineConfigFilename);
+#endif
+
 	// Add a blank line to break up initial logging from cook logging.
 	warnf(TEXT(" "));
 

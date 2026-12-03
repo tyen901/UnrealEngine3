@@ -31,6 +31,11 @@ extern UBOOL GAllowScreenDoorFade;
 extern UBOOL GAllowShadowVolumes;
 #endif
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void LoadShadowVolumeConfig(const TCHAR* IniFilename);
+UBOOL ShouldUseShadowVolumes();
+#endif
+
 /** Cache for property window queries*/
 extern class FPropertyWindowDataCache* GPropertyWindowDataCache;
 

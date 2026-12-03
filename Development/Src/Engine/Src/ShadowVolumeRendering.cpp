@@ -9,6 +9,19 @@
 #include "ScenePrivate.h"
 #include "ShadowVolumeRendering.h"
 
+static UBOOL GAllowShadowVolumes = TRUE;
+
+void LoadShadowVolumeConfig(const TCHAR* IniFilename)
+{
+	GConfig->GetBool(TEXT("Engine.Engine"), TEXT("AllowShadowVolumes"), GAllowShadowVolumes, IniFilename);
+}
+
+UBOOL ShouldUseShadowVolumes()
+{
+	const UBOOL bCookingConsole = (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)) != 0;
+	return (GIsEditor && !bCookingConsole) || (GAllowShadowVolumes && (GIsGame || bCookingConsole));
+}
+
 class FShadowVolumeVertexShader : public FGlobalShader
 {
 	DECLARE_SHADER_TYPE(FShadowVolumeVertexShader,Global);

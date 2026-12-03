@@ -1439,7 +1439,10 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	ShadowVertexBuffer.NumVertices = LODModel.NumVertices;
 	ShadowVertexBuffer.BaseExtrusion = 1.f;
-	BeginInitResource(&ShadowVertexBuffer);
+	if (ShouldUseShadowVolumes())
+	{
+		BeginInitResource(&ShadowVertexBuffer);
+	}
 #endif
 
 	
@@ -1642,7 +1645,8 @@ void FSkeletalMeshObjectGPUSkin::GetShadowPlaneDots(FLOAT* PlaneDots, const FVec
 
 void FSkeletalMeshObjectGPUSkin::CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateShadowVertices) const
 {
-	if ((!bForce && CachedVertexLOD == LODIndex) || !bUpdateShadowVertices || !DynamicData)
+	if ((!bForce && CachedVertexLOD == LODIndex) || !bUpdateShadowVertices || !DynamicData
+		|| !IsValidRef(LODs(LODIndex).ShadowVertexBuffer.VertexBufferRHI))
 	{
 		return;
 	}
