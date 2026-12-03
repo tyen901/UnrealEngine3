@@ -643,6 +643,11 @@ public:
 UBOOL ShouldUseBranchingPCF(BYTE ProjectionTechnique);
 void BindBranchingShadowProjection(class FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow);
 void BindModulatedShadowProjection(const FSceneView& View, const FProjectedShadowInfo& Shadow);
+template<BYTE LightType>
+class FShadowProjectionPixelShaderInterface* GetRetailModulatedProjectionShader(BYTE Quality);
+template<BYTE LightType>
+class FBranchingPCFProjectionPixelShaderInterface* GetRetailBranchingModulatedProjectionShader(BYTE Quality);
+BYTE GetRetailEffectiveShadowQuality(BYTE Quality);
 #endif
 
 /**
@@ -665,6 +670,7 @@ public:
 	*/
 	FModShadowProjectionVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer);
 
+#if !UE3_RETAIL_TD
 	/**
 	* Sets the current vertex shader
 	* @param View - current view
@@ -677,6 +683,7 @@ public:
 	* @param Ar - archive to serialize to
 	*/
 	virtual UBOOL Serialize(FArchive& Ar);
+#endif
 };
 
 /**

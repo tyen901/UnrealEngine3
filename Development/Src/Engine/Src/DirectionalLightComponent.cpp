@@ -402,6 +402,28 @@ public:
 		return FALSE;
 	}
 
+#if UE3_RETAIL_TD
+	virtual FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader() const
+	{
+		return GetRetailModulatedProjectionShader<LightType_Directional>(ShadowFilterQuality);
+	}
+
+	virtual FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShader() const
+	{
+		return GetRetailBranchingModulatedProjectionShader<LightType_Directional>(ShadowFilterQuality);
+	}
+
+	virtual FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const
+	{
+		const BYTE Quality = GetRetailEffectiveShadowQuality(ShadowFilterQuality);
+		return &ModShadowProjBoundShaderStates[Quality == SFQ_Low || GRHIShaderPlatform == SP_PCD3D_SM2 ? SFQ_Low : SFQ_Medium];
+	}
+
+	virtual FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const
+	{
+		return &ModBranchingPCFBoundShaderStates[GetRetailEffectiveShadowQuality(ShadowFilterQuality)];
+	}
+#else
 	/**
 	* @return modulated shadow projection pixel shader for this light type
 	*/
@@ -437,6 +459,7 @@ public:
 
 		return CurrentBPCFBoundShaderState;
 	}
+#endif
 
 private:
 

@@ -139,7 +139,7 @@ template<class SamplePolicy>
 void BindBranchingProjectionShader(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
 {
 	TShaderMapRef<FBranchingPCFProjectionPixelShader<SamplePolicy>> PixelShader(GetGlobalShaderMap());
-	PixelShader->SetParameters(View, &Shadow);
+	PixelShader->SetParameters(View, Shadow);
 	static FGlobalBoundShaderState State;
 	SetGlobalBoundShaderState(State, GShadowFrustumVertexDeclaration.VertexDeclarationRHI, VertexShader, *PixelShader, sizeof(FVector));
 }
@@ -164,12 +164,12 @@ void BindBranchingProjectionQuality(FShadowProjectionVertexShader* VertexShader,
 
 void BindBranchingShadowProjection(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
 {
-	const INT EffectiveQuality = INT(Shadow.LightSceneInfo->ShadowFilterQuality) + GSystemSettings.ShadowFilterQualityBias;
-	if (EffectiveQuality < 0 || BYTE(EffectiveQuality) == SFQ_Low)
+	const BYTE EffectiveQuality = GetRetailEffectiveShadowQuality(Shadow.LightSceneInfo->ShadowFilterQuality);
+	if (EffectiveQuality == SFQ_Low)
 	{
 		BindBranchingProjectionQuality<FLowQualityHwPCF, FLowQualityFetch4PCF, FLowQualityManualPCF>(VertexShader, View, Shadow);
 	}
-	else if (BYTE(EffectiveQuality) == SFQ_Medium)
+	else if (EffectiveQuality == SFQ_Medium)
 	{
 		BindBranchingProjectionQuality<FMediumQualityHwPCF, FMediumQualityFetch4PCF, FMediumQualityManualPCF>(VertexShader, View, Shadow);
 	}

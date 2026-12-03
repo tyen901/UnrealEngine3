@@ -159,7 +159,7 @@ public:
 	 * @param ShadowInfo - projected shadow info for a single light
 	 */
 #if UE3_RETAIL_TD
-	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo* ShadowInfo) = 0;
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo& Shadow) = 0;
 #else
 	virtual void SetParameters(
 		INT ViewIndex,
@@ -431,10 +431,10 @@ public:
 	* @param ShadowInfo - projected shadow info for a single light
 	*/
 #if UE3_RETAIL_TD
-	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo* ShadowInfo)
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo& Shadow)
 	{
 		SceneTextureParams.SetRetail(&View, this);
-		SetPixelShaderValue(GetPixelShader(), ScreenToShadowMatrixParameter, ShadowInfo->GetScreenToShadowMatrix(View));
+		SetPixelShaderValue(GetPixelShader(), ScreenToShadowMatrixParameter, Shadow.GetScreenToShadowMatrix(View));
 #else
 	virtual void SetParameters(
 		INT ViewIndex,

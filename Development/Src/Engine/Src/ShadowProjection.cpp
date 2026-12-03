@@ -5,6 +5,10 @@
 
 #if UE3_RETAIL_TD
 
+#include "BranchingPCFShadowRendering.h"
+#include "LightRendering.h"
+#include "PointLightSceneInfo.h"
+
 static_assert(offsetof(UEngine, ShadowFilterRadius) == 0x34c);
 
 const UINT SHADOW_BORDER = 5;
@@ -31,6 +35,17 @@ UBOOL ShouldUseBranchingPCF(BYTE ProjectionTechnique)
 	default:
 		return FALSE;
 	}
+}
+
+
+BYTE GetRetailEffectiveShadowQuality(BYTE Quality)
+{
+	const INT EffectiveQuality = INT(Quality) + GSystemSettings.ShadowFilterQualityBias;
+	if (EffectiveQuality < 0 || BYTE(EffectiveQuality) == SFQ_Low)
+	{
+		return SFQ_Low;
+	}
+	return BYTE(EffectiveQuality) == SFQ_Medium ? SFQ_Medium : SFQ_High;
 }
 
 
@@ -91,7 +106,7 @@ FShadowProjectionVertexShader::FShadowProjectionVertexShader(const ShaderMetaTyp
 
 UBOOL FShadowProjectionVertexShader::ShouldCache(EShaderPlatform Platform)
 {
-	return Platform == SP_PCD3D_SM2 || Platform == SP_PCD3D_SM3;
+	return TRUE;
 }
 
 FGlobalShaderType FShadowProjectionVertexShader::StaticType(
@@ -101,6 +116,20 @@ FGlobalShaderType FShadowProjectionVertexShader::StaticType(
 	FShadowProjectionVertexShader::ConstructCompiledInstance,
 	FShadowProjectionVertexShader::ModifyCompilationEnvironment,
 	FShadowProjectionVertexShader::ShouldCache);
+
+
+FModShadowProjectionVertexShader::FModShadowProjectionVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+	: FShadowProjectionVertexShader(Initializer)
+{
+}
+
+FGlobalShaderType FModShadowProjectionVertexShader::StaticType(
+	TEXT("FModShadowProjectionVertexShader"), TEXT("ModShadowProjectionVertexShader"), TEXT("Main"),
+	SF_Vertex, ProjectedShadowMinPackageVersion, ProjectedShadowMinLicenseeVersion,
+	FModShadowProjectionVertexShader::ConstructSerializedInstance,
+	FModShadowProjectionVertexShader::ConstructCompiledInstance,
+	FModShadowProjectionVertexShader::ModifyCompilationEnvironment,
+	FModShadowProjectionVertexShader::ShouldCache);
 
 template<class SamplePolicy>
 class TShadowProjectionPixelShader : public FShadowProjectionPixelShaderInterface
@@ -122,7 +151,19 @@ public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform)
 	{
-		return Platform == SP_PCD3D_SM2 || Platform == SP_PCD3D_SM3;
+		if constexpr (SamplePolicy::NumSamples == 4)
+		{
+			return SamplePolicy::Sampling != SDS_HardwarePCF || Platform != SP_XBOXD3D;
+		}
+		if constexpr (SamplePolicy::Sampling == SDS_HardwarePCF)
+		{
+			return Platform == SP_PCD3D_SM3 || Platform == SP_PS3;
+		}
+		if constexpr (SamplePolicy::Sampling == SDS_Fetch4)
+		{
+			return Platform == SP_PCD3D_SM3;
+		}
+		return Platform != SP_PCD3D_SM2;
 	}
 
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& Environment)
@@ -210,6 +251,242 @@ IMPLEMENT_UNIFORM_SHADOW_PROJECTION(F16SampleManualPCF, "Main");
 #undef IMPLEMENT_UNIFORM_SHADOW_PROJECTION
 
 
+template<class FilterShader, BYTE LightKind>
+class TRetailModulatedProjectionPixelShader : public FilterShader
+{
+	DECLARE_SHADER_TYPE(TRetailModulatedProjectionPixelShader, Global);
+
+public:
+	TRetailModulatedProjectionPixelShader() {}
+
+	TRetailModulatedProjectionPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FilterShader(Initializer)
+	{
+		ShadowModulateColor.Bind(Initializer.ParameterMap, TEXT("ShadowModulateColor"));
+		ScreenToWorld.Bind(Initializer.ParameterMap, TEXT("ScreenToWorld"), TRUE);
+		if constexpr (LightKind != LightType_Directional)
+		{
+			LightPosition.Bind(Initializer.ParameterMap, TEXT("LightPosition"));
+			FalloffExponent.Bind(Initializer.ParameterMap, TEXT("FalloffExponent"));
+		}
+		if constexpr (LightKind == LightType_Spot)
+		{
+			SpotDirection.Bind(Initializer.ParameterMap, TEXT("SpotDirection"), TRUE);
+			SpotAngles.Bind(Initializer.ParameterMap, TEXT("SpotAngles"), TRUE);
+		}
+	}
+
+	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& Environment)
+	{
+		FilterShader::ModifyCompilationEnvironment(Platform, Environment);
+		const TCHAR* Define = LightKind == LightType_Point ? TEXT("MODSHADOW_LIGHTTYPE_POINT") :
+			LightKind == LightType_Spot ? TEXT("MODSHADOW_LIGHTTYPE_SPOT") : TEXT("MODSHADOW_LIGHTTYPE_DIRECTIONAL");
+		Environment.Definitions.Set(Define, TEXT("1"));
+	}
+
+	virtual UBOOL Serialize(FArchive& Ar)
+	{
+		const UBOOL bOutdated = FilterShader::Serialize(Ar);
+		Ar << ShadowModulateColor << ScreenToWorld;
+		if constexpr (LightKind != LightType_Directional)
+		{
+			Ar << LightPosition << FalloffExponent;
+		}
+		if constexpr (LightKind == LightType_Spot)
+		{
+			Ar << SpotDirection << SpotAngles;
+		}
+		return bOutdated;
+	}
+
+	virtual void SetParameters(const FSceneView& View, const FProjectedShadowInfo& Shadow)
+	{
+		FilterShader::SetParameters(View, Shadow);
+		const FLightSceneInfo& Light = *Shadow.LightSceneInfo;
+		const FPixelShaderRHIParamRef PixelShader = this->GetPixelShader();
+		SetPixelShaderValue(PixelShader, ShadowModulateColor, Lerp(FLinearColor::White, Light.ModShadowColor, Shadow.FadeAlpha));
+
+		const FMatrix ScreenToWorldMatrix = FMatrix(
+			FPlane(1, 0, 0, 0),
+			FPlane(0, 1, 0, 0),
+			FPlane(0, 0, 1.0f - Z_PRECISION, 1),
+			FPlane(0, 0, -View.NearClippingDistance * (1.0f - Z_PRECISION), 0)) * View.InvViewProjectionMatrix;
+		SetPixelShaderValue(PixelShader, ScreenToWorld, ScreenToWorldMatrix);
+
+		if constexpr (LightKind != LightType_Directional)
+		{
+			const FPointLightSceneInfoBase& Point = *Light.GetPointLightInfo();
+			SetPixelShaderValue(PixelShader, LightPosition, FVector4(Point.GetOrigin(), 1.0f / Point.Radius));
+			SetPixelShaderValue(PixelShader, FalloffExponent, Point.ShadowFalloffExponent);
+		}
+		if constexpr (LightKind == LightType_Spot)
+		{
+			FVector4 PositionAndRadius, ColorAndFalloff;
+			FVector Direction;
+			FVector2D Angles;
+			Light.GetParameters(PositionAndRadius, ColorAndFalloff, Direction, Angles);
+			SetPixelShaderValue(PixelShader, SpotDirection, Light.GetDirection());
+			SetPixelShaderValue(PixelShader, SpotAngles, FVector4(Angles.X, Angles.Y, 0, 0));
+		}
+	}
+
+private:
+	FShaderParameter ShadowModulateColor;
+	FShaderParameter ScreenToWorld;
+	FShaderParameter LightPosition;
+	FShaderParameter FalloffExponent;
+	FShaderParameter SpotDirection;
+	FShaderParameter SpotAngles;
+};
+
+#define IMPLEMENT_RETAIL_MODULATED_SHADER(ShaderName, Policy, LightKind, FilterClass, SamplePolicy, Source, Entry) \
+	template<> \
+	TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::ShaderMetaType \
+	TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::StaticType( \
+		TEXT(ShaderName #Policy #SamplePolicy), TEXT(Source), TEXT(Entry), SF_Pixel, \
+		ProjectedShadowMinPackageVersion, ProjectedShadowMinLicenseeVersion, \
+		TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::ConstructSerializedInstance, \
+		TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::ConstructCompiledInstance, \
+		TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::ModifyCompilationEnvironment, \
+		TRetailModulatedProjectionPixelShader<FilterClass<SamplePolicy>, LightKind>::ShouldCache);
+
+#define IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, SamplePolicy, Entry) \
+	IMPLEMENT_RETAIL_MODULATED_SHADER("TModShadowProjectionPixelShader", Policy, LightKind, TShadowProjectionPixelShader, \
+		SamplePolicy, "ModShadowProjectionPixelShader", Entry)
+
+#define IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, SamplePolicy, Entry) \
+	IMPLEMENT_RETAIL_MODULATED_SHADER("TBranchingPCFModProjectionPixelShader", Policy, LightKind, FBranchingPCFProjectionPixelShader, \
+		SamplePolicy, "BranchingPCFModProjectionPixelShader", Entry)
+
+#define IMPLEMENT_RETAIL_MODULATED_LIGHT(Policy, LightKind) \
+	IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, F4SampleHwPCF, "HardwarePCFMain") \
+	IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, F4SampleManualPCF, "Main") \
+	IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, F16SampleHwPCF, "HardwarePCFMain") \
+	IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, F16SampleFetch4PCF, "Fetch4Main") \
+	IMPLEMENT_RETAIL_MODULATED_UNIFORM(Policy, LightKind, F16SampleManualPCF, "Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FLowQualityHwPCF, "HardwarePCFMain") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FMediumQualityHwPCF, "HardwarePCFMain") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FHighQualityHwPCF, "HardwarePCFMain") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FLowQualityFetch4PCF, "Fetch4Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FMediumQualityFetch4PCF, "Fetch4Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FHighQualityFetch4PCF, "Fetch4Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FLowQualityManualPCF, "Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FMediumQualityManualPCF, "Main") \
+	IMPLEMENT_RETAIL_MODULATED_BRANCHING(Policy, LightKind, FHighQualityManualPCF, "Main")
+
+IMPLEMENT_RETAIL_MODULATED_LIGHT(FPointLightPolicy, LightType_Point)
+IMPLEMENT_RETAIL_MODULATED_LIGHT(FDirectionalLightPolicy, LightType_Directional)
+IMPLEMENT_RETAIL_MODULATED_LIGHT(FSpotLightPolicy, LightType_Spot)
+
+#undef IMPLEMENT_RETAIL_MODULATED_LIGHT
+#undef IMPLEMENT_RETAIL_MODULATED_BRANCHING
+#undef IMPLEMENT_RETAIL_MODULATED_UNIFORM
+#undef IMPLEMENT_RETAIL_MODULATED_SHADER
+
+namespace
+{
+template<class FilterShader, BYTE LightKind>
+TRetailModulatedProjectionPixelShader<FilterShader, LightKind>* GetModulatedProjectionShader()
+{
+	TShaderMapRef<TRetailModulatedProjectionPixelShader<FilterShader, LightKind>> Shader(GetGlobalShaderMap());
+	return *Shader;
+}
+
+template<BYTE LightKind>
+FShadowProjectionPixelShaderInterface* GetUniformModulatedProjectionShader(BYTE Quality)
+{
+	const UBOOL bSmallFilter = Quality == SFQ_Low || GRHIShaderPlatform == SP_PCD3D_SM2;
+	if (GSupportsHardwarePCF)
+	{
+		if (bSmallFilter)
+		{
+			return GetModulatedProjectionShader<TShadowProjectionPixelShader<F4SampleHwPCF>, LightKind>();
+		}
+		return GetModulatedProjectionShader<TShadowProjectionPixelShader<F16SampleHwPCF>, LightKind>();
+	}
+	if (bSmallFilter)
+	{
+		return GetModulatedProjectionShader<TShadowProjectionPixelShader<F4SampleManualPCF>, LightKind>();
+	}
+	if (GSupportsFetch4)
+	{
+		return GetModulatedProjectionShader<TShadowProjectionPixelShader<F16SampleFetch4PCF>, LightKind>();
+	}
+	return GetModulatedProjectionShader<TShadowProjectionPixelShader<F16SampleManualPCF>, LightKind>();
+}
+
+template<BYTE LightKind, class HardwarePolicy, class Fetch4Policy, class ManualPolicy>
+FBranchingPCFProjectionPixelShaderInterface* GetBranchingModulatedProjectionShader()
+{
+	if (GSupportsHardwarePCF)
+	{
+		return GetModulatedProjectionShader<FBranchingPCFProjectionPixelShader<HardwarePolicy>, LightKind>();
+	}
+	if (GSupportsFetch4)
+	{
+		return GetModulatedProjectionShader<FBranchingPCFProjectionPixelShader<Fetch4Policy>, LightKind>();
+	}
+	return GetModulatedProjectionShader<FBranchingPCFProjectionPixelShader<ManualPolicy>, LightKind>();
+}
+
+template<BYTE LightKind>
+FBranchingPCFProjectionPixelShaderInterface* GetBranchingModulatedProjectionShader(BYTE Quality)
+{
+	switch (Quality)
+	{
+	case SFQ_Low:
+		return GetBranchingModulatedProjectionShader<LightKind, FLowQualityHwPCF, FLowQualityFetch4PCF, FLowQualityManualPCF>();
+	case SFQ_Medium:
+		return GetBranchingModulatedProjectionShader<LightKind, FMediumQualityHwPCF, FMediumQualityFetch4PCF, FMediumQualityManualPCF>();
+	default:
+		return GetBranchingModulatedProjectionShader<LightKind, FHighQualityHwPCF, FHighQualityFetch4PCF, FHighQualityManualPCF>();
+	}
+}
+}
+
+template<BYTE LightType>
+FShadowProjectionPixelShaderInterface* GetRetailModulatedProjectionShader(BYTE Quality)
+{
+	return GetUniformModulatedProjectionShader<LightType>(GetRetailEffectiveShadowQuality(Quality));
+}
+
+template<BYTE LightType>
+FBranchingPCFProjectionPixelShaderInterface* GetRetailBranchingModulatedProjectionShader(BYTE Quality)
+{
+	return GetBranchingModulatedProjectionShader<LightType>(GetRetailEffectiveShadowQuality(Quality));
+}
+
+#define INSTANTIATE_RETAIL_MODULATED_PROJECTION(LightType) \
+	template FShadowProjectionPixelShaderInterface* GetRetailModulatedProjectionShader<LightType>(BYTE); \
+	template FBranchingPCFProjectionPixelShaderInterface* GetRetailBranchingModulatedProjectionShader<LightType>(BYTE);
+
+INSTANTIATE_RETAIL_MODULATED_PROJECTION(LightType_Point)
+INSTANTIATE_RETAIL_MODULATED_PROJECTION(LightType_Directional)
+INSTANTIATE_RETAIL_MODULATED_PROJECTION(LightType_Spot)
+
+#undef INSTANTIATE_RETAIL_MODULATED_PROJECTION
+
+void BindModulatedShadowProjection(const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	TShaderMapRef<FModShadowProjectionVertexShader> VertexShader(GetGlobalShaderMap());
+	const FLightSceneInfo& Light = *Shadow.LightSceneInfo;
+	if (ShouldUseBranchingPCF(Light.ShadowProjectionTechnique))
+	{
+		FBranchingPCFProjectionPixelShaderInterface* PixelShader = Light.GetBranchingPCFModProjPixelShader();
+		PixelShader->SetParameters(View, Shadow);
+		SetGlobalBoundShaderState(*Light.GetBranchingPCFModProjBoundShaderState(),
+			GShadowFrustumVertexDeclaration.VertexDeclarationRHI, *VertexShader, PixelShader, sizeof(FVector));
+	}
+	else
+	{
+		FShadowProjectionPixelShaderInterface* PixelShader = Light.GetModShadowProjPixelShader();
+		PixelShader->SetParameters(View, Shadow);
+		SetGlobalBoundShaderState(*Light.GetModShadowProjBoundShaderState(),
+			GShadowFrustumVertexDeclaration.VertexDeclarationRHI, *VertexShader, PixelShader, sizeof(FVector));
+	}
+}
+
+
 namespace
 {
 FGlobalBoundShaderState ProjectionMaskState;
@@ -225,8 +502,7 @@ void BindUniformShadowProjection(FShadowProjectionVertexShader* VertexShader, co
 
 void BindUniformShadowProjection(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
 {
-	const INT Quality = INT(Shadow.LightSceneInfo->ShadowFilterQuality) + GSystemSettings.ShadowFilterQualityBias;
-	const UBOOL bUseFourSamples = Quality < 0 || BYTE(Quality) == 0 || GRHIShaderPlatform == SP_PCD3D_SM2;
+	const UBOOL bUseFourSamples = GetRetailEffectiveShadowQuality(Shadow.LightSceneInfo->ShadowFilterQuality) == SFQ_Low || GRHIShaderPlatform == SP_PCD3D_SM2;
 	if (GSupportsHardwarePCF)
 	{
 		if (bUseFourSamples)

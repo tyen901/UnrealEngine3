@@ -18,6 +18,9 @@ class FSpotLightPolicy
 {
 public:
 	typedef class FSpotLightSceneInfo SceneInfoType;
+#if UE3_RETAIL_TD
+	static const BYTE RetailLightKind = LightType_Spot;
+#endif
 	class VertexParametersType
 	{
 	public:

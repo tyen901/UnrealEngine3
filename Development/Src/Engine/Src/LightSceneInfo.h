@@ -517,24 +517,40 @@ public:
 	/**
 	* @return modulated shadow projection pixel shader for this light type
 	*/
+#if UE3_RETAIL_TD
+	virtual class FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader() const = 0;
+#else
 	virtual class FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader(UBOOL bRenderingBeforeLight) const = 0;
+#endif
 	
 	/**
 	* @return Branching PCF modulated shadow projection pixel shader for this light type
 	*/
+#if UE3_RETAIL_TD
+	virtual class FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShader() const = 0;
+#else
 	virtual class FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShader(UBOOL bRenderingBeforeLight) const = 0;
+#endif
 
 	/**
 	* @return modulated shadow projection bound shader state for this light type
 	*/
+#if UE3_RETAIL_TD
+	virtual FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const = 0;
+#else
 	virtual FGlobalBoundShaderState* GetModShadowProjBoundShaderState(UBOOL bRenderingBeforeLight) const = 0;
+#endif
 	/** Bound shader state for this light's modulated shadow projection. This is mutable because it is cached on first use, possibly when const */
 	mutable TStaticArray<FGlobalBoundShaderState,SFQ_Num> ModShadowProjBoundShaderStates;
 
 	/**
 	* @return PCF Branching modulated shadow projection bound shader state for this light type
 	*/
+#if UE3_RETAIL_TD
+	virtual FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const = 0;
+#else
 	virtual FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState(UBOOL bRenderingBeforeLight) const = 0;
+#endif
 	/** Bound shader state for this light's PCF Branching modulated shadow projection. This is mutable because it is cached on first use, possibly when const */
 	mutable TStaticArray<FGlobalBoundShaderState,SFQ_Num> ModBranchingPCFBoundShaderStates;
 
