@@ -1638,6 +1638,9 @@
     <ClCompile Include="Src\UnConn.cpp">
       <Filter>Net</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnGuidCache.cpp">
+      <Filter>Net</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnDownload.cpp">
       <Filter>Net</Filter>
     </ClCompile>

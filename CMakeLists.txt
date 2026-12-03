@@ -440,6 +440,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnForceFeedbackWaveform.cpp"
         "${stock_ue3}/Engine/Src/UnFPoly.cpp"
         "${stock_ue3}/Engine/Src/UnGame.cpp"
+        "${stock_ue3}/Engine/Src/UnGuidCache.cpp"
         "${stock_ue3}/Engine/Src/UnLevel.cpp"
         "${stock_ue3}/Engine/Src/UnLightMap.cpp"
         "${stock_ue3}/Engine/Src/UnModel.cpp"

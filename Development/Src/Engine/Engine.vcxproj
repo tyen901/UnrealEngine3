@@ -480,6 +480,7 @@
     <ClCompile Include="Src\UnBunch.cpp" />
     <ClCompile Include="Src\UnChan.cpp" />
     <ClCompile Include="Src\UnConn.cpp" />
+    <ClCompile Include="Src\UnGuidCache.cpp" />
     <ClCompile Include="Src\UnDownload.cpp" />
     <ClCompile Include="Src\UnNetDrv.cpp" />
     <ClCompile Include="Src\UnPenLev.cpp" />

@@ -2696,6 +2696,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnGuidCache.cpp"
+				>
+			</File>
+			<File
 				RelativePath="Inc\UnConn.h"
 				>
 			</File>
