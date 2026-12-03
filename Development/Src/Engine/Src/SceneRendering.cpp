@@ -2563,6 +2563,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 #endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Add one line to the postprocessing warnings printed on the screen. */
 static void AddPostprocessWarningLine(const FViewInfo& View, UINT& InOutY, const TCHAR* Text)
 {
@@ -2591,6 +2592,7 @@ static void AddPostprocessWarningLine(const FViewInfo& View, UINT& InOutY, const
 
 	InOutY += 12;
 }
+#endif
 
 /**
  * Render texture content to screen, for debugging purpose, activated by console command "VisualizeTexture"
@@ -2875,6 +2877,7 @@ void FSceneRenderer::ProcessAndRenderDebugOptions()
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// show post processing warnings on screen
 	{
 		for(INT ViewIndex = 0; ViewIndex < Views.Num(); ViewIndex++)
@@ -2908,6 +2911,7 @@ void FSceneRenderer::ProcessAndRenderDebugOptions()
 			}
 		}
 	}
+#endif
 
 	// process the freeze command for next frame
 	for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
@@ -5396,6 +5400,7 @@ UBOOL FViewInfo::UseFullMotionBlur() const
 	return GMotionBlurFullMotionBlur < 0 ? MotionBlurParams.bFullMotionBlur : (GMotionBlurFullMotionBlur > 0);
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL FViewInfo::RequiresMotionBlurButHasNoUberPostProcess(const FViewInfo &View) const
 {
 	UBOOL bRequiresUberpostprocess = FALSE;
@@ -5418,6 +5423,7 @@ UBOOL FViewInfo::RequiresMotionBlurButHasNoUberPostProcess(const FViewInfo &View
 
 	return bRequiresUberpostprocess && !bIncludesUberpostprocess;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	Stat declarations.

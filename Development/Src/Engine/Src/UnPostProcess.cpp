@@ -6,6 +6,7 @@
  
 IMPLEMENT_CLASS(UPostProcessEffect);
 IMPLEMENT_CLASS(UPostProcessChain);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(APostProcessVolume);
 
 namespace
@@ -67,6 +68,8 @@ namespace
 	static const FName NAME_Mobile_DOF_FarBlurFactor				= FName( TEXT("MobilePostProcess.Mobile_DOF_FarBlurFactor") );
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 UPostProcessEffect
 -----------------------------------------------------------------------------*/
@@ -78,6 +81,13 @@ UPostProcessEffect
 */
 UBOOL UPostProcessEffect::IsShown(const FSceneView* View) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!(View->Family->ShowFlags & SHOW_PostProcess))
+	{
+		return FALSE;
+	}
+	return (View->Family->ShowFlags & SHOW_Editor) ? bShowInEditor : bShowInGame;
+#else
 	check(View);
 	check(View->Family);
 
@@ -96,6 +106,7 @@ UBOOL UPostProcessEffect::IsShown(const FSceneView* View) const
 	{
 		return bShowInGame;
 	}
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -107,11 +118,38 @@ FPostProcessSceneProxy
 * @param InEffect - post process effect to mirror in this proxy
 */
 FPostProcessSceneProxy::FPostProcessSceneProxy(const UPostProcessEffect* InEffect)
+#if UE3_RETAIL_NATIVE_LOOKUP
+:	DepthPriorityGroup(InEffect->SceneDPG)
+,	FinalEffectInGroup(0)
+,	bAffectsLightingOnly(InEffect->bAffectsLightingOnly)
+#else
 :	DepthPriorityGroup(InEffect ? InEffect->SceneDPG : SDPG_PostProcess)
 ,	FinalEffectInGroup(0)
 ,	bAffectsLightingOnly(InEffect ? InEffect->bAffectsLightingOnly : FALSE)
+#endif
 {
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UPostProcessEffect) == 0x64);
+static_assert(offsetof(UPostProcessEffect, EffectName) == 0x40);
+static_assert(offsetof(UPostProcessEffect, SceneDPG) == 0x60);
+static_assert(sizeof(UPostProcessChain) == 0x48);
+static_assert(offsetof(UPostProcessChain, Effects) == 0x3c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassPostProcessChain()
+{
+	return UPostProcessChain::StaticClass();
+}
+
+UClass* StaticClassPostProcessEffect()
+{
+	return UPostProcessEffect::StaticClass();
+}
+}
+#else
 
 /*-----------------------------------------------------------------------------
 APostProcessVolume
@@ -1323,3 +1361,4 @@ void FPostProcessSettings::DisableMobileDOFOverrideConditional()
 		bEnableDOF = FALSE;
 	}
 }
+#endif

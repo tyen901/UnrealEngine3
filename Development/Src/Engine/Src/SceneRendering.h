@@ -685,7 +685,9 @@ public:
 	/** 
 	* To output Warning that uber post process is required. 
 	*/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL RequiresMotionBlurButHasNoUberPostProcess(const FViewInfo &View) const;
+#endif
 
 private:
 

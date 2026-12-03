@@ -5508,29 +5508,6 @@ public:
 	 * @return TRUE if the effect should be rendered
 	 */
 	virtual UBOOL IsShown(const FSceneView* View) const;
-
-	/**
-	* @return TRUE if the effect requires the uber post process
-	*/
-	virtual UBOOL RequiresUberpostprocess() const 
-	{ 
-		return FALSE; 
-	}
-
-	/**
-	* Tells the SceneRenderer is this effect includes the uber post process.
-	*/
-	virtual UBOOL IncludesUberpostprocess() const
-	{
-		return FALSE;
-	}
-
-	/**
-	* This allows to print a warning when the effect is used.
-	*/
-	virtual void OnPostProcessWarning(FString& OutWarning) const
-	{
-	}
 };
 
 class UDOFEffect : public UPostProcessEffect
@@ -20050,14 +20027,6 @@ public:
 	* ever exists in the SDPG_PostProcess scene
 	*/
 	virtual void PostLoad();
-
-	/**
-	* This allows to print a warning when the effect is used.
-	*/
-	virtual void OnPostProcessWarning(FString& OutWarning) const
-	{
-		OutWarning = TEXT("Warning: DOFAndBloom should no longer be used, use Uberpostprocess instead.");
-	}
 };
 
 class UDOFBloomMotionBlurEffect : public UDOFAndBloomEffect
@@ -20086,14 +20055,6 @@ public:
 	 * @return TRUE if the effect should be rendered
 	 */
 	virtual UBOOL IsShown(const FSceneView* View) const;
-	
-	/**
-	* This allows to print a warning when the effect is used.
-	*/
-	virtual void OnPostProcessWarning(FString& OutWarning) const
-	{
-		OutWarning = TEXT("Warning: DOFAndBloomAndMotionBlur should no longer be used, use Uberpostprocess instead.");
-	}
 };
 
 class UUberPostProcessEffect : public UDOFBloomMotionBlurEffect
@@ -20149,22 +20110,6 @@ public:
 	 * ever exists in the SDPG_PostProcess scene
 	 */
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-
-	/**
-	* Tells the SceneRenderer is this effect includes the uber post process.
-	*/
-	virtual UBOOL IncludesUberpostprocess() const
-	{
-		return TRUE;
-	}
-
-	/**
-	* This allows to print a warning when the effect is used.
-	*/
-	virtual void OnPostProcessWarning(FString& OutWarning) const
-	{
-		// we don't want to output any warning but derive from a effect that might do that.
-	}
 };
 
 class UMaterialEffect : public UPostProcessEffect
@@ -20211,22 +20156,6 @@ public:
 	 * @return TRUE if the effect should be rendered
 	 */
 	virtual UBOOL IsShown(const FSceneView* View) const;
-
-	/**
-	* @return TRUE if the effect requires the uber post process
-	*/
-	virtual UBOOL RequiresUberpostprocess() const 
-	{ 
-		return TRUE; 
-	}
-
-	/**
-	* This allows to print a warning when the effect is used.
-	*/
-	virtual void OnPostProcessWarning(FString& OutWarning) const
-	{
-		OutWarning = TEXT("Warning: MotionBlur should no longer be used, use Uberpostprocess instead.");
-	}
 };
 
 class UPrimitiveComponentFactory : public UObject
