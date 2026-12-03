@@ -124,6 +124,7 @@ public:
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
 	FLOAT GetPositionInViewport(EUIWidgetFace Face);
+	FLOAT GetViewportHeight() const;
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);

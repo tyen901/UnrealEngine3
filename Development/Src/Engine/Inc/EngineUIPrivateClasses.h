@@ -1925,7 +1925,9 @@ public:
 	/* =======================================
 		FExec interface
 	======================================= */
+#if !UE3_RETAIL_TD
 	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
+#endif
 
 	/* =======================================
 		UUISceneClient interface
@@ -1948,6 +1950,7 @@ public:
 	DECLARE_FUNCTION(execRequestPausedUpdate);
 	void SetRenderViewport(FViewport* SceneViewport) override;
 	void Render(FCanvas* Canvas) override;
+	UBOOL IsSceneInitialized(const UUIScene* Scene) const override;
 	void GetScenesToRender(TArray<UUIScene*>& OutScenes) const;
 	virtual void RenderDebugInfo(FCanvas* Canvas);
 	UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const override;

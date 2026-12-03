@@ -1640,6 +1640,9 @@ public:
     //## END PROPS UISceneClient
 
 #if UE3_RETAIL_TD
+    virtual UBOOL IsSceneInitialized(const class UUIScene* Scene) const
+        PURE_VIRTUAL(UUISceneClient::IsSceneInitialized, return FALSE;);
+    DECLARE_FUNCTION(execIsSceneInitialized);
     virtual void Render(class FCanvas* Canvas) PURE_VIRTUAL(UUISceneClient::Render, );
     virtual void RenderScene(class FCanvas* Canvas, class UUIScene* Scene);
     virtual void RequestPrimitiveReinitialization(class UUIScene* Scene)

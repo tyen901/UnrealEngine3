@@ -242,6 +242,21 @@ FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 	return GetViewportPositionPixels(*this, Face, FALSE);
 }
 
+FLOAT UUIScreenObject::GetViewportHeight() const
+{
+	const UUIScene* Scene = GetScene();
+	if (Scene && Scene->SceneClient && Scene->SceneClient->IsSceneInitialized(Scene))
+	{
+		return Scene->CurrentViewportSize.Y;
+	}
+	UGameViewportClient* ViewportClient = GEngine->GameViewport;
+	if (ViewportClient && ViewportClient->Viewport)
+	{
+		return static_cast<FLOAT>(ViewportClient->Viewport->GetSizeY());
+	}
+	return 768.f;
+}
+
 FLOAT UUIScreenObject::GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding)
 {
 	const UBOOL bHorizontal = Orientation == UIORIENT_Horizontal;

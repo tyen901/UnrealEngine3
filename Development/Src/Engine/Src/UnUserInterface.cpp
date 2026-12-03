@@ -43,23 +43,6 @@ DECLARE_CYCLE_STAT(TEXT("UI Tick Time"),STAT_UITickTime,STATGROUP_UI);
 	UUISceneClient
 ========================================================================================================== */
 /**
- * Handles processing console commands.
- *
- * @param	Cmd		the text that was entered into the console
- * @param	Ar		the archive to use for serializing responses
- *
- * @return	TRUE if the command specified was processed
- */
-UBOOL UUISceneClient::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
-{
-	if ( ScriptConsoleExec(Cmd, Ar, this) )
-	{
-		return TRUE;
-	}
-	return FALSE;
-}
-
-/**
  * Performs any initialization for the UISceneClient.
  */
 #if !UE3_RETAIL_TD
@@ -125,6 +108,7 @@ FMatrix UUISceneClient::GetInverseCanvasToScreen() const
 /* ==========================================================================================================
 	UGameUISceneClient
 ========================================================================================================== */
+#if !UE3_RETAIL_TD
 /**
  * Handles processing console commands.
  *
@@ -142,7 +126,7 @@ UBOOL UGameUISceneClient::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 	return FALSE;
 }
-
+#endif
 
 /**
  * Called when the UI controller receives a CALLBACK_ViewportResized notification.

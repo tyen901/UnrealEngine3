@@ -26,6 +26,26 @@ UBOOL UUISceneClient::UsesPostProcess() const
 #endif
 }
 
+UBOOL UUISceneClient::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	return ScriptConsoleExec(Cmd, Ar, this) != FALSE;
+}
+
+#if UE3_RETAIL_TD
+UBOOL UGameUISceneClient::IsSceneInitialized(const UUIScene* Scene) const
+{
+	return Scene && Scene->IsInitialized()
+		&& (ActiveScenes.ContainsItem(const_cast<UUIScene*>(Scene)) || Scene->bIssuedPreRenderCallback);
+}
+
+void UUISceneClient::execIsSceneInitialized(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScene, Scene);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsSceneInitialized(Scene);
+}
+#endif
+
 BYTE UGameUISceneClient::GetCurrentNetMode()
 {
 	return GWorld ? GWorld->GetNetMode() : NM_MAX;
