@@ -376,6 +376,73 @@ void UGameUISceneClient::UpdatePausedState()
 	ProcessEvent(FindFunctionChecked(ENGINE_ConditionalPause), &bDesiredPauseState);
 }
 
+void UUIInteraction::Tick(FLOAT DeltaTime)
+{
+	extern UBOOL GTickAndRenderUI;
+	if (!GTickAndRenderUI)
+	{
+		return;
+	}
+
+	Super::Tick(DeltaTime);
+	SceneClient->Tick(DeltaTime);
+	if (HasUIPrimitives())
+	{
+		if (FCanvasScene* PrimitiveScene = GetUIPrimitiveScene())
+		{
+			if (!bIsUIPrimitiveSceneInitialized)
+			{
+				bIsUIPrimitiveSceneInitialized = TRUE;
+				PrimitiveScene->ClearComponents();
+				SceneClient->InitializePrimitivesForScenes(PrimitiveScene);
+			}
+			SceneClient->PreRenderPrimitivesForScenes(PrimitiveScene);
+		}
+	}
+}
+
+void UGameUISceneClient::Tick(FLOAT DeltaTime)
+{
+	LatestDeltaTime = DeltaTime;
+	if (bUpdateInputProcessingStatus)
+	{
+		bUpdateInputProcessingStatus = FALSE;
+		UpdateInputProcessingStatus();
+	}
+	if (bUpdateCursorRenderStatus)
+	{
+		bUpdateCursorRenderStatus = FALSE;
+		UpdateCursorRenderStatus();
+	}
+	if (bUpdatePausedStatus)
+	{
+		bUpdatePausedStatus = FALSE;
+		UpdatePausedState();
+	}
+	UpdateMousePosition();
+
+	for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+	{
+		ActiveScenes(Index)->TickActiveToolTip(DeltaTime);
+	}
+	if (bRenderCursor)
+	{
+		UpdateActiveControlFromMouse();
+	}
+	for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+	{
+		ActiveScenes(Index)->TickSequence(DeltaTime);
+	}
+	for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+	{
+		ActiveScenes(Index)->TickScene(DeltaTime);
+	}
+	for (INT Index = 0; Index < AnimSubscribers.Num(); ++Index)
+	{
+		AnimSubscribers(Index)->TickAnimations(DeltaTime);
+	}
+}
+
 void UGameUISceneClient::InitializeClient(UUISkin* InitialSkin)
 {
 	Super::InitializeClient(InitialSkin);

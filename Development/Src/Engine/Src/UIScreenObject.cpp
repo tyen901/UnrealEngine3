@@ -588,6 +588,36 @@ UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
 		(PlayerInputMask & (1u << PlayerIndex)) != 0;
 }
 
+void UUIScreenObject::InitializeScenePrimitives(FSceneInterface* PrimitiveScene)
+{
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->InitializeScenePrimitives(PrimitiveScene);
+	}
+}
+
+void UUIScreenObject::PreRenderScenePrimitives(FSceneInterface* PrimitiveScene)
+{
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		UUIObject* Child = Children(Index);
+		Child->UpdateWidgetPrimitives(PrimitiveScene);
+		Child->PreRenderScenePrimitives(PrimitiveScene);
+	}
+}
+
+void UUIScreenObject::IssuePreRenderCallback()
+{
+	if (__OnPreRenderCallBack__Delegate.IsCallable(this))
+	{
+		ProcessDelegate(ENGINE_OnPreRenderCallBack, &__OnPreRenderCallBack__Delegate, NULL);
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->IssuePreRenderCallback();
+	}
+}
+
 void UUIScreenObject::NotifyActiveSkinChanged()
 {
 	for (INT Index = 0; Index < Children.Num(); ++Index)

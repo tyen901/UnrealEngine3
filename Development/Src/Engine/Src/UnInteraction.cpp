@@ -707,6 +707,7 @@ void UUIInteraction::InitializeUIInputAliasNames()
 	#undef DEFINE_UIKEY
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Called once a frame to update the interaction's state.
  *
@@ -725,6 +726,7 @@ void UUIInteraction::Tick( FLOAT DeltaTime )
 		SceneClient->Tick(DeltaTime);
 	}
 }
+#endif
 
 /**
  * Returns the CDO for the configured scene client class.

@@ -268,6 +268,7 @@ void UGameUISceneClient::FlushPlayerInput()
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /**
  * Called once a frame to update the UI's state.
  *
@@ -298,6 +299,7 @@ void UGameUISceneClient::Tick(FLOAT DeltaTime)
 		SCOPE_CYCLE_COUNTER(STAT_UIKismetTime);
 	}
 }
+#endif
 
 #if CONSOLE
 #define SAVE_CONFIG

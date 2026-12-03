@@ -130,6 +130,9 @@ public:
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
 	virtual void NotifyActiveSkinChanged();
 	virtual void Render_Children(FCanvas* Canvas);
+	virtual void InitializeScenePrimitives(FSceneInterface* PrimitiveScene);
+	virtual void PreRenderScenePrimitives(FSceneInterface* PrimitiveScene);
+	virtual void IssuePreRenderCallback();
 	void Render_Child(FCanvas* Canvas, UUIObject& Child);
 
 	virtual UUIScreenObject* GetParent();

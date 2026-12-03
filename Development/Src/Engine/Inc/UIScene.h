@@ -84,6 +84,15 @@ public:
 	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
 	void TickSequence(FLOAT DeltaTime);
+	void TickActiveToolTip(FLOAT DeltaTime);
+	virtual void TickScene(FLOAT DeltaTime);
+	virtual void UpdateScene();
+	void IssuePreRenderCallback() override;
+	void RefreshPrimitiveUsage();
+	virtual void RefreshSceneFormatting();
+	void RefreshSceneStyles();
+	void BuildDockingStack();
+	void ResolveScenePositions();
 	UBOOL InputChar(INT ControllerId, TCHAR Character);
 	virtual UBOOL ShouldModulateBackgroundAlpha(FLOAT& AlphaModulationPercent);
 	virtual void Render_Scene(FCanvas* Canvas);

@@ -308,6 +308,96 @@ void UUIInteraction::execCreateTransientWidget(FFrame& Stack, RESULT_DECL)
 	*static_cast<UUIObject**>(Result) = CreateTransientWidget(WidgetClass, WidgetTag, Owner);
 }
 
+void UGameUISceneClient::InitializePrimitivesForScenes(FSceneInterface* PrimitiveScene)
+{
+	for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+	{
+		ActiveScenes(Index)->InitializeScenePrimitives(PrimitiveScene);
+	}
+}
+
+void UGameUISceneClient::PreRenderPrimitivesForScenes(FSceneInterface* PrimitiveScene)
+{
+	TArray<UUIScene*> ScenesToRender;
+	GetScenesToRender(ScenesToRender);
+	for (INT Index = 0; Index < ScenesToRender.Num(); ++Index)
+	{
+		UUIScene* Scene = ScenesToRender(Index);
+		if (!Scene->bHidden)
+		{
+			Scene->PreRenderScenePrimitives(PrimitiveScene);
+		}
+	}
+}
+
+void UUIScene::IssuePreRenderCallback()
+{
+	const FVector2D OldSize = CurrentViewportSize;
+	SceneClient->GetViewportSize(this, CurrentViewportSize);
+	NotifyResolutionChanged(OldSize, CurrentViewportSize);
+	Super::IssuePreRenderCallback();
+	bIssuedPreRenderCallback = TRUE;
+}
+
+void UUIScene::RefreshPrimitiveUsage()
+{
+	bUpdatePrimitiveUsage = FALSE;
+	bUsesPrimitives = bSupports3DPrimitives;
+	if (!bUsesPrimitives)
+	{
+		const TArray<UUIObject*> Widgets = GetChildren(TRUE, NULL);
+		for (INT Index = 0; Index < Widgets.Num(); ++Index)
+		{
+			if (Widgets(Index)->bSupports3DPrimitives)
+			{
+				bUsesPrimitives = TRUE;
+				break;
+			}
+		}
+	}
+}
+
+void UUIScene::TickScene(FLOAT)
+{
+	UpdateScene();
+}
+
+void UUIScene::UpdateScene()
+{
+	if (!bIssuedPreRenderCallback)
+	{
+		IssuePreRenderCallback();
+	}
+	if (bRefreshStringFormatting)
+	{
+		RefreshSceneFormatting();
+		bRefreshStringFormatting = FALSE;
+		bUpdateScenePositions = TRUE;
+	}
+	if (bRefreshWidgetStyles)
+	{
+		bRefreshWidgetStyles = FALSE;
+		RefreshSceneStyles();
+	}
+	if (bUpdateDockingStack)
+	{
+		BuildDockingStack();
+	}
+	if (bUpdateScenePositions)
+	{
+		ResolveScenePositions();
+	}
+	if (bUpdateNavigationLinks)
+	{
+		bUpdateNavigationLinks = FALSE;
+		RebuildKeyboardNavigation();
+	}
+	if (bUpdatePrimitiveUsage)
+	{
+		RefreshPrimitiveUsage();
+	}
+}
+
 void UUIScene::TickSequence(FLOAT DeltaTime)
 {
 	if (GIsGame && EventProvider && EventProvider->EventContainer)

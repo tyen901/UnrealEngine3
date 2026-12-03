@@ -162,6 +162,8 @@ public:
 	virtual UBOOL ContainsPoint(const FVector2D& PixelPosition);
 	virtual void MouseMoved(const FVector2D& PixelPosition) {}
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
+	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
+	virtual void TickAnimations(FLOAT DeltaTime);
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Created(UUIScreenObject* CreatorContainer) override;

@@ -1993,6 +1993,9 @@ public:
 	virtual void UpdateCursorRenderStatus();
 	virtual UBOOL ShouldEnableAxisEmulation() const;
 	virtual void UpdatePausedState();
+	void UpdateActiveControlFromMouse();
+	void InitializePrimitivesForScenes(FSceneInterface* PrimitiveScene);
+	void PreRenderPrimitivesForScenes(FSceneInterface* PrimitiveScene);
 	void RequestCursorRenderUpdate();
 	void RequestPausedUpdate();
 	DECLARE_FUNCTION(execRequestCursorRenderUpdate);
