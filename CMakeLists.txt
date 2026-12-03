@@ -311,6 +311,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/CookerTextureFileCache.cpp"
         "${stock_ue3}/Editor/Src/CookJobs.cpp"
         "${stock_ue3}/Editor/Src/CookPackageInputs.cpp"
+        "${stock_ue3}/Editor/Src/CookPackagePlan.cpp"
         "${stock_ue3}/Editor/Src/CookPackagesOptions.cpp"
         "${stock_ue3}/Editor/Src/PersistentCookerData.cpp"
         "${stock_ue3}/Editor/Src/ScriptExporters.cpp"
