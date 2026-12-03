@@ -507,6 +507,9 @@
     <ClCompile Include="Src\DecalManager.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\DecalMaterial.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\DecalRenderData.cpp">
       <Filter>Src</Filter>
     </ClCompile>

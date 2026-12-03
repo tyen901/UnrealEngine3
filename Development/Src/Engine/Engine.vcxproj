@@ -77,6 +77,7 @@
     <ClCompile Include="Src\DecalActor.cpp" />
     <ClCompile Include="Src\DecalComponent.cpp" />
     <ClCompile Include="Src\DecalManager.cpp" />
+    <ClCompile Include="Src\DecalMaterial.cpp" />
     <ClCompile Include="Src\DecalRenderData.cpp" />
     <ClCompile Include="Src\DemoRecording.cpp" />
     <ClCompile Include="Src\DepthDependentHaloRendering.cpp" />

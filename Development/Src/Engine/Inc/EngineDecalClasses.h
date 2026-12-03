@@ -484,7 +484,9 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PreSave();
 	virtual void PostLoad();
+#if !UE3_RETAIL_TD
 	virtual void Serialize(FArchive& Ar);
+#endif
 };
 
 #undef DECLARE_CLASS
