@@ -1758,7 +1758,7 @@ class UGameUISceneClient : public UUISceneClient
 public:
     //## BEGIN PROPS GameUISceneClient
 #if UE3_RETAIL_TD
-    alignas(FMatrix) TArrayNoInit<class UUIScene*> ActiveScenes;
+    TArrayNoInit<class UUIScene*> ActiveScenes;
     class UUITexture* CurrentMouseCursor;
     BITFIELD bRenderCursor:1;
     BITFIELD bUpdateInputProcessingStatus:1;

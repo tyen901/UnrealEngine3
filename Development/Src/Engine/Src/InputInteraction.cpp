@@ -46,10 +46,10 @@ static_assert(offsetof(UUISceneClient, DataStoreManager) == 0x58);
 static_assert(offsetof(UUISceneClient, CanvasToScreen) == 0x70);
 static_assert(offsetof(UUISceneClient, UIScenePostProcess) == 0xf0);
 static_assert(sizeof(UGameUISceneClient) == 0x190);
-static_assert(offsetof(UGameUISceneClient, ActiveScenes) == 0x100);
-static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x114);
-static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x134);
-static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x184);
+static_assert(offsetof(UGameUISceneClient, ActiveScenes) == 0xf8);
+static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x10c);
+static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x12c);
+static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x17c);
 
 static_assert(sizeof(UUIInputConfiguration) == 0x54);
 static_assert(offsetof(UUIInputConfiguration, WidgetInputAliases) == 0x3c);
