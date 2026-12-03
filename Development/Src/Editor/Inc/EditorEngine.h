@@ -84,6 +84,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	void Tick(FLOAT DeltaSeconds) override;
 	void SetClientTravel(const TCHAR* NextURL, ETravelType TravelType) override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
+	UBOOL Exec_Obj(const TCHAR* Cmd, FOutputDevice& Ar);
 	virtual void SetPivot(FVector NewPivot, UBOOL SnapPivotToGrid, UBOOL MoveActors, UBOOL bIgnoreAxis);
 	virtual void FinishAllSnaps();
 	virtual void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE);
