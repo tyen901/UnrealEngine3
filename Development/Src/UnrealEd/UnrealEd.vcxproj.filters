@@ -507,6 +507,9 @@
     <ClCompile Include="Src\UBatchExportCommandlet.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UExamineOutersCommandlet.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UBrushBuilder.cpp">
       <Filter>Src</Filter>
     </ClCompile>

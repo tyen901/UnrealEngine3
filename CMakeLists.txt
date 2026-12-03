@@ -333,6 +333,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/SavePackageHelper.cpp"
         "${stock_ue3}/UnrealEd/Src/UAnalyzeScriptCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UBatchExportCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/UExamineOutersCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UBrushBuilder.cpp"
         "${stock_ue3}/UnrealEd/Src/UClassFactoryUC.cpp"
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
