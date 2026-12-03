@@ -790,6 +790,7 @@ public:
     TArray<FName> GetElementProviderTags() override;
     INT GetElementCount(FName FieldName) override;
     UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    UBOOL IsElementEnabled(FName FieldName, INT ListIndex) override;
     TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
     TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
 #endif
