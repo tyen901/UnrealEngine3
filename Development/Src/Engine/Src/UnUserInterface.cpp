@@ -394,6 +394,7 @@ UBOOL UGameUISceneClient::IsUIActive( DWORD Flags/*=SCENEFILTER_Any*/ ) const
 
 #endif
 
+#if !UE3_RETAIL_TD
 /**
  * Check a key event received by the viewport.
  *
@@ -460,6 +461,7 @@ UBOOL UGameUISceneClient::InputAxis( INT ControllerId, FName Key, FLOAT Delta, F
 
 	return bResult || bCaptureUnprocessedInput;
 }
+#endif
 
 /**
  * Check a character input received by the viewport.

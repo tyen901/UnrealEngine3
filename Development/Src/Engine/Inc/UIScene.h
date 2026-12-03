@@ -111,11 +111,13 @@ public:
 	UBOOL SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	UBOOL UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	FInputEventSubscription* FindInputEventSubscription(FName KeyName, INT PlayerIndex);
-	UBOOL DispatchInputSubscriptions(const FInputEventParameters& EventParms);
+	virtual UBOOL InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT AmountDepressed, UBOOL bGamepad);
+	UBOOL InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamepad);
 
 	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
 
 private:
 	UBOOL ResolveInputPlayer(INT ControllerId, EScreenInputMode& OutInputMode, INT& OutPlayerIndex);
+	void DismissToolTipOnInput();
 };
 #endif

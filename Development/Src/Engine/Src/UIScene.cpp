@@ -553,17 +553,154 @@ FInputEventSubscription* UUIScene::FindInputEventSubscription(FName KeyName, INT
 	return PerPlayer ? &(*PerPlayer)(PlayerIndex) : NULL;
 }
 
-UBOOL UUIScene::DispatchInputSubscriptions(const FInputEventParameters& EventParms)
+namespace
 {
-	const FInputEventSubscription* Subscription = FindInputEventSubscription(EventParms.InputKeyName, EventParms.PlayerIndex);
-	if (Subscription)
+struct FSceneInputModifiers
+{
+	UBOOL bAlt;
+	UBOOL bCtrl;
+	UBOOL bShift;
+
+	explicit FSceneInputModifiers(const UUIScene& Scene)
 	{
-		for (INT Index = 0; Index < Subscription->Subscribers.Num(); ++Index)
+		FViewport* Viewport = Scene.SceneClient ? Scene.SceneClient->RenderViewport : NULL;
+		bShift = Viewport && IsShiftDown(Viewport);
+		bCtrl = Viewport && IsCtrlDown(Viewport);
+		bAlt = Viewport && IsAltDown(Viewport);
+	}
+};
+
+struct FSceneRawInputParameters
+{
+	FInputEventParameters Event;
+	UBOOL bHandled;
+};
+
+UBOOL DispatchInputSubscriptions(const FInputEventSubscription& Subscription, const FInputEventParameters& Event)
+{
+	for (INT Index = 0; Index < Subscription.Subscribers.Num(); ++Index)
+	{
+		if (Subscription.Subscribers(Index)->ProcessInput(Event))
 		{
-			if (Subscription->Subscribers(Index)->ProcessInput(EventParms))
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+}
+
+UBOOL UUIScene::InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT AmountDepressed, UBOOL)
+{
+	EScreenInputMode InputMode;
+	INT PlayerIndex;
+	if (!ResolveInputPlayer(ControllerId, InputMode, PlayerIndex))
+	{
+		return InputMode != INPUTMODE_None && InputMode != INPUTMODE_MatchingOnly;
+	}
+
+	UBOOL bHandled = FALSE;
+	if (const FInputEventSubscription* Subscription = FindInputEventSubscription(Key, PlayerIndex))
+	{
+		const FSceneInputModifiers Modifiers(*this);
+		const FInputEventParameters Params(PlayerIndex, ControllerId, Key, Event,
+			Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift, AmountDepressed);
+		bHandled = DispatchInputSubscriptions(*Subscription, Params);
+		DismissToolTipOnInput();
+	}
+
+	if (!bHandled && __OnRawInputKey__Delegate.IsCallable(this))
+	{
+		const FSceneInputModifiers Modifiers(*this);
+		FSceneRawInputParameters Params = {
+			FInputEventParameters(PlayerIndex, ControllerId, Key, Event,
+				Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift, AmountDepressed),
+			FALSE
+		};
+		ProcessDelegate(ENGINE_OnRawInputKey, &__OnRawInputKey__Delegate, &Params);
+		bHandled = Params.bHandled;
+		if (bHandled)
+		{
+			Params.bHandled = FALSE;
+			ProcessEvent(FindFunctionChecked(ENGINE_PlayInputKeyNotification), &Params);
+		}
+	}
+	return bHandled || InputMode != INPUTMODE_MatchingOnly;
+}
+
+UBOOL UUIScene::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL)
+{
+	const UBOOL bCursorConsumesAxis = bDisplayCursor;
+	EScreenInputMode InputMode;
+	INT PlayerIndex;
+	if (!ResolveInputPlayer(ControllerId, InputMode, PlayerIndex))
+	{
+		return InputMode != INPUTMODE_None && InputMode != INPUTMODE_MatchingOnly;
+	}
+
+	if (const FInputEventSubscription* Subscription = FindInputEventSubscription(Key, PlayerIndex))
+	{
+		const FSceneInputModifiers Modifiers(*this);
+		const FInputEventParameters Params(PlayerIndex, ControllerId, Key, Delta, DeltaTime,
+			Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift);
+		if (DispatchInputSubscriptions(*Subscription, Params))
+		{
+			return TRUE;
+		}
+	}
+
+	UBOOL bHandled = bCursorConsumesAxis;
+	if (!bHandled && __OnRawInputAxis__Delegate.IsCallable(this))
+	{
+		const FSceneInputModifiers Modifiers(*this);
+		FSceneRawInputParameters Params = {
+			FInputEventParameters(PlayerIndex, ControllerId, Key, Delta, DeltaTime,
+				Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift),
+			FALSE
+		};
+		ProcessDelegate(ENGINE_OnRawInputAxis, &__OnRawInputAxis__Delegate, &Params);
+		bHandled = Params.bHandled;
+	}
+	return bHandled || InputMode != INPUTMODE_MatchingOnly;
+}
+
+UBOOL UGameUISceneClient::InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT AmountDepressed, UBOOL bGamepad)
+{
+	if (InitialPressedKeys.Num() && (Event == IE_Repeat || Event == IE_Released))
+	{
+		if (TArray<FName>* PlayerKeys = InitialPressedKeys.Find(ControllerId))
+		{
+			const INT KeyIndex = PlayerKeys->FindItemIndex(Key);
+			if (KeyIndex != INDEX_NONE)
 			{
+				if (Event == IE_Released)
+				{
+					PlayerKeys->Remove(KeyIndex);
+				}
 				return TRUE;
 			}
+		}
+	}
+	if (bEnableDebugInput && IsUIActive(SCENEFILTER_Any) && DebugInputKey(Key, Event))
+	{
+		return TRUE;
+	}
+	for (INT Index = ActiveScenes.Num() - 1; Index >= 0; --Index)
+	{
+		if (ActiveScenes(Index)->InputKey(ControllerId, Key, Event, AmountDepressed, bGamepad))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL UGameUISceneClient::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL)
+{
+	for (INT Index = ActiveScenes.Num() - 1; Index >= 0; --Index)
+	{
+		if (ActiveScenes(Index)->InputAxis(ControllerId, Key, Delta, DeltaTime, FALSE))
+		{
+			return TRUE;
 		}
 	}
 	return FALSE;
