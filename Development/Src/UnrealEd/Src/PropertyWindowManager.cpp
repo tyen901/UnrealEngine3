@@ -2,10 +2,19 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Editor.h"
+#include "Bitmaps.h"
+#include "Controls.h"
+#include "Buttons.h"
+class WxPropertyWindowHost;
+#else
 #include "UnrealEd.h"
+#include "BusyCursor.h"
+#endif
 #include "PropertyWindowManager.h"
 #include "PropertyWindow.h"
-#include "BusyCursor.h"
 
 IMPLEMENT_CLASS(UPropertyWindowManager);	
 
@@ -27,6 +36,53 @@ void InitPropertySubSystem()
 	check( bWasInitializationSuccessful );
 }
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UPropertyWindowManager) == 0xdc);
+static_assert(offsetof(UPropertyWindowManager, PropertyWindows) == 0x3c);
+static_assert(offsetof(UPropertyWindowManager, ArrowDownB) == 0x48);
+static_assert(offsetof(UPropertyWindowManager, Prop_ResetToDefaultB) == 0xc8);
+static_assert(offsetof(UPropertyWindowManager, bInitialized) == 0xd0);
+static_assert(offsetof(UPropertyWindowManager, bShowAllPropertyItemButtons) == 0xd4);
+static_assert(offsetof(UPropertyWindowManager, bShowOnlyModifiedProperties) == 0xd8);
+
+UPropertyWindowManager::UPropertyWindowManager()
+	: bInitialized(FALSE)
+{
+	GConfig->GetBool(TEXT("EditorFrame"), TEXT("ShowAllPropertyItemButtons"), bShowAllPropertyItemButtons, GEditorUserSettingsIni);
+	GConfig->GetBool(TEXT("EditorFrame"), TEXT("ShowOnlyModifiedProperties"), bShowOnlyModifiedProperties, GEditorUserSettingsIni);
+}
+
+UBOOL UPropertyWindowManager::Initialize()
+{
+	if (!bInitialized)
+	{
+		if (!ArrowDownB.Load(TEXT("DownArrowLarge"))
+			|| !ArrowRightB.Load(TEXT("RightArrowLarge"))
+			|| !CheckBoxOnB.Load(TEXT("CheckBox_On"))
+			|| !CheckBoxOffB.Load(TEXT("CheckBox_Off"))
+			|| !CheckBoxUnknownB.Load(TEXT("CheckBox_Unknown"))
+			|| !Prop_AddNewItemB.Load(TEXT("Prop_Add"))
+			|| !Prop_RemoveAllItemsFromArrayB.Load(TEXT("Prop_Empty"))
+			|| !Prop_InsertNewItemHereB.Load(TEXT("Prop_Insert"))
+			|| !Prop_DeleteItemB.Load(TEXT("Prop_Delete"))
+			|| !Prop_ShowGenericBrowserB.Load(TEXT("Prop_Browse"))
+			|| !Prop_UseMouseToPickColorB.Load(TEXT("Prop_Pick"))
+			|| !Prop_ClearAllTextB.Load(TEXT("Prop_Clear"))
+			|| !Prop_UseMouseToPickActorB.Load(TEXT("Prop_Find"))
+			|| !Prop_UseCurrentBrowserSelectionB.Load(TEXT("Prop_Use"))
+			|| !Prop_NewObjectB.Load(TEXT("Prop_NewObject"))
+			|| !Prop_DuplicateB.Load(TEXT("Prop_Duplicate"))
+			|| !Prop_ResetToDefaultB.Load(TEXT("Prop_ResetToDefault")))
+		{
+			return FALSE;
+		}
+
+		bInitialized = TRUE;
+	}
+	return TRUE;
+}
+
+#else
 ///////////////////////////////////////////////////////////////////////////////
 //
 // UPropertyWindowManager -- property window manager.
@@ -97,6 +153,8 @@ UBOOL UPropertyWindowManager::Initialize()
 	return TRUE;
 }
 
+#endif
+
 /**
  * Property window management.  Registers a property window with the manager.
  *
@@ -117,6 +175,24 @@ void UPropertyWindowManager::UnregisterWindow(WxPropertyWindow* InPropertyWindow
 {
 	PropertyWindows.RemoveItem( InPropertyWindow );
 }
+
+/**
+ * Serializes all managed property windows to the specified archive.
+ *
+ * @param		Ar		The archive to read/write.
+ */
+void UPropertyWindowManager::Serialize(FArchive& Ar)
+{
+	Super::Serialize( Ar );
+
+	for( INT WindowIndex = 0 ; WindowIndex < PropertyWindows.Num() ; ++WindowIndex )
+	{
+		WxPropertyWindow* PropertyWindow = PropertyWindows(WindowIndex);
+		PropertyWindow->Serialize( Ar );
+	}
+}
+
+#if !UE3_RETAIL_TD
 
 /**
  * Dissociates all set objects and hides windows.
@@ -163,22 +239,6 @@ void UPropertyWindowManager::ClearAllThatContainObjects(const TArray< UObject* >
 	}
 }
 
-
-/**
- * Serializes all managed property windows to the specified archive.
- *
- * @param		Ar		The archive to read/write.
- */
-void UPropertyWindowManager::Serialize(FArchive& Ar)
-{
-	Super::Serialize( Ar );
-
-	for( INT WindowIndex = 0 ; WindowIndex < PropertyWindows.Num() ; ++WindowIndex )
-	{
-		WxPropertyWindow* PropertyWindow = PropertyWindows(WindowIndex);
-		PropertyWindow->Serialize( Ar );
-	}
-}
 
 /**
  * Callback used to allow object register its direct object references that are not already covered by
@@ -364,3 +424,5 @@ const TArray<UObject*>& UPropertyWindowManager::GetEditedSeqActInterps (void)
 	return CachedEditedSeqActInterps;
 }
 
+
+#endif

@@ -16,6 +16,41 @@ class WxPropertyWindow;
  */
 void InitPropertySubSystem();
 
+#if UE3_RETAIL_TD
+class UPropertyWindowManager : public UObject
+{
+	DECLARE_CLASS_INTRINSIC(UPropertyWindowManager, UObject, CLASS_Transient, UnrealEd);
+
+	UPropertyWindowManager();
+
+	UBOOL Initialize();
+	void RegisterWindow(WxPropertyWindow* InPropertyWindow);
+	void UnregisterWindow(WxPropertyWindow* InPropertyWindow);
+	virtual void Serialize(FArchive& Ar);
+
+	TArray<WxPropertyWindow*> PropertyWindows;
+	WxMaskedBitmap ArrowDownB;
+	WxMaskedBitmap ArrowRightB;
+	WxMaskedBitmap CheckBoxOnB;
+	WxMaskedBitmap CheckBoxOffB;
+	WxMaskedBitmap CheckBoxUnknownB;
+	WxMaskedBitmap Prop_AddNewItemB;
+	WxMaskedBitmap Prop_RemoveAllItemsFromArrayB;
+	WxMaskedBitmap Prop_InsertNewItemHereB;
+	WxMaskedBitmap Prop_DeleteItemB;
+	WxMaskedBitmap Prop_ShowGenericBrowserB;
+	WxMaskedBitmap Prop_UseMouseToPickColorB;
+	WxMaskedBitmap Prop_ClearAllTextB;
+	WxMaskedBitmap Prop_UseMouseToPickActorB;
+	WxMaskedBitmap Prop_UseCurrentBrowserSelectionB;
+	WxMaskedBitmap Prop_NewObjectB;
+	WxMaskedBitmap Prop_DuplicateB;
+	WxMaskedBitmap Prop_ResetToDefaultB;
+	UBOOL bInitialized;
+	UBOOL bShowAllPropertyItemButtons;
+	UBOOL bShowOnlyModifiedProperties;
+};
+#else
 /**
  * A container for all property windows.  Manages property window serialization.
  */
@@ -224,5 +259,7 @@ private:
 
 
 };
+
+#endif
 
 #endif // __PROPERTYWINDOWMANAGER_H__
