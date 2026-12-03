@@ -6,6 +6,10 @@
 #ifndef __ARRAY_H__
 #define __ARRAY_H__
 
+#if defined(__cpp_aligned_new)
+#include <new>
+#endif
+
 /**
  * Generic non-const iterator which can operate on types that expose the following:
  * - A type called ElementType representing the contained type.
@@ -1987,6 +1991,17 @@ template<typename T> void* operator new( size_t Size, TIndirectArray<T>& Array )
 	const INT Index = Array.AddRawItem((T*)appMalloc(Size));
 	return &Array(Index);
 }
+
+#if defined(__cpp_aligned_new)
+template<typename T> void* operator new(size_t Size, std::align_val_t Alignment, TIndirectArray<T>& Array)
+{
+	check(Size == sizeof(T));
+	// The array destroys elements with typed delete, which uses aligned delete for these types.
+	T* Item = static_cast<T*>(::operator new(Size, Alignment));
+	Array.AddRawItem(Item);
+	return Item;
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	Transactional array.
