@@ -68,6 +68,31 @@ void WxEditorFrame::OnHotkey(wxKeyEvent& Event)
 	NavigateEditorWindows(Event);
 }
 
+void WxEditorFrame::OnDockingChange(WxDockEvent& Event)
+{
+	const INT PaneID = Event.GetDockID();
+	switch (Event.GetDockingChangeType())
+	{
+	case DCT_Docking:
+		GUnrealEd->GetBrowserManager()->DockBrowserWindow(PaneID);
+		break;
+	case DCT_Floating:
+		GUnrealEd->GetBrowserManager()->UndockBrowserWindow(PaneID);
+		break;
+	case DCT_Clone:
+		GUnrealEd->GetBrowserManager()->CloneBrowser(PaneID);
+		break;
+	case DCT_Remove:
+		GUnrealEd->GetBrowserManager()->RemoveBrowser(PaneID);
+		break;
+	}
+}
+
+void WxEditorFrame::MenuViewShowBrowser(wxCommandEvent& Event)
+{
+	GUnrealEd->GetBrowserManager()->ShowWindowByMenuID(Event.GetId());
+}
+
 WxFloatingFrame::WxFloatingFrame(wxWindow* Parent, wxWindowID Id, const FString& Name)
 	: wxFrame(Parent, Id, TEXT("FloatingFrame"), wxDefaultPosition, wxDefaultSize, FloatingFrameStyle)
 	, DockName(Name)

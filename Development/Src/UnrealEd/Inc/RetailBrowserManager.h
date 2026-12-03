@@ -36,6 +36,12 @@ class UBrowserManager : public UObject
 
 	WxBrowser* GetBrowserPane(const TCHAR* FriendlyName, UBOOL bCanonicalOnly = TRUE);
 	virtual void Initialize();
+	void InitializeBrowserMenu(wxMenu* Menu);
+	void DockBrowserWindow(INT PaneID);
+	void UndockBrowserWindow(INT PaneID);
+	void CloneBrowser(INT PaneID);
+	UBOOL RemoveBrowser(INT PaneID);
+	void ShowWindowByMenuID(INT MenuID);
 	void SaveState();
 	void DestroyBrowsers();
 
@@ -45,6 +51,13 @@ private:
 	void CreateBrowserPanes(wxWindow* Parent, TArray<WxBrowser*>& CreatedPanes);
 	void AttachDocked(WxBrowser* Browser);
 	void AttachFrame(WxBrowser* Browser);
+	INT FindFloatingFrame(INT PaneID);
+	INT FindDockedPage(INT PaneID);
+	WxBrowser* FindBrowser(INT PaneID);
+	INT GetNextPaneID() const;
+	INT GetCloneCount(INT PaneID) const;
+	WxBrowser* CloneBrowserPane(wxWindow* Parent, INT PaneID);
+	void AddToBrowserMenu(WxBrowser* Browser);
 	void ShowWindow(INT PaneID, UBOOL bShow);
 	void DestroyBrowserPanes();
 };
