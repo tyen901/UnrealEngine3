@@ -186,6 +186,7 @@
     <ClCompile Include="Src\DumpLightmapInfoCommandlet.cpp" />
     <ClCompile Include="Src\ExportLocCommandlet.cpp" />
     <ClCompile Include="Src\FindDuplicateKismetObjectsCommandlet.cpp" />
+    <ClCompile Include="Src\ParticleLODAuditCommandlets.cpp" />
     <ClCompile Include="Src\UBrushBuilder.cpp" />
     <ClCompile Include="Src\UContentCommandlets.cpp" />
     <ClCompile Include="Src\UDatabaseCommandlets.cpp" />

@@ -351,6 +351,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/DumpLightmapInfoCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/ExportLocCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/FindDuplicateKismetObjectsCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/ParticleLODAuditCommandlets.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailPackageAuditCommandlets.cpp"
         "${stock_ue3}/UnrealEd/Src/UBrushBuilder.cpp"
         "${stock_ue3}/UnrealEd/Src/UClassFactoryUC.cpp"
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
