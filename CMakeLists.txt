@@ -441,5 +441,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         EditorShaderReflection
         advapi32 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
     )
+    target_link_libraries(UE3RetailRuntime INTERFACE $<TARGET_OBJECTS:RetailCoreCompression>)
     add_library(UE3::RetailRuntime ALIAS UE3RetailRuntime)
 endif()
