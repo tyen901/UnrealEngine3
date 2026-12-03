@@ -26,6 +26,129 @@ static_assert(offsetof(UUIScreenObject, __OnPreRenderCallBack__Delegate) == 0x15
 
 IMPLEMENT_CLASS(UUIScreenObject)
 
+namespace
+{
+template<typename T>
+void ResizePlayerTracking(TArrayNoInit<T>& Tracking, INT PlayerCount)
+{
+	const INT PreviousCount = Tracking.Num();
+	if (PreviousCount < PlayerCount)
+	{
+		Tracking.AddZeroed(PlayerCount - PreviousCount);
+	}
+	else if (PreviousCount > PlayerCount)
+	{
+		Tracking.Remove(PlayerCount, PreviousCount - PlayerCount);
+	}
+}
+}
+
+void UUIScreenObject::PreInitialize()
+{
+	InitializePlayerTracking();
+}
+
+INT UUIScreenObject::GetSupportedPlayerCount() const
+{
+	const INT PlayerCount = GEngine->GamePlayers.Num();
+	if (GIsGame)
+	{
+		UUIScene* Scene = const_cast<UUIScreenObject*>(this)->GetScene();
+		if (Scene && Scene->GetSceneInputMode() == INPUTMODE_Free)
+		{
+			return UCONST_MAX_SUPPORTED_GAMEPADS;
+		}
+	}
+	return PlayerCount;
+}
+
+void UUIScreenObject::InitializePlayerTracking()
+{
+	const INT PlayerCount = GetSupportedPlayerCount();
+	ResizePlayerTracking(FocusControls, PlayerCount);
+	ResizePlayerTracking(FocusPropagation, PlayerCount);
+}
+
+void UUIScreenObject::EnsureDefaultStates()
+{
+	UClass* EnabledState = UUIState_Enabled::StaticClass();
+	if (!InitialState)
+	{
+		InitialState = EnabledState;
+	}
+
+	UBOOL bHasInitialState = FALSE;
+	UBOOL bHasEnabledState = FALSE;
+	for (INT Index = 0; Index < DefaultStates.Num() && !(bHasInitialState && bHasEnabledState); ++Index)
+	{
+		UClass* StateClass = DefaultStates(Index);
+		if (StateClass)
+		{
+			bHasInitialState = bHasInitialState || StateClass->IsChildOf(InitialState);
+			bHasEnabledState = bHasEnabledState || StateClass->IsChildOf(EnabledState);
+		}
+	}
+	for (INT Index = 0; Index < InactiveStates.Num() && !(bHasInitialState && bHasEnabledState); ++Index)
+	{
+		UUIState* State = InactiveStates(Index);
+		if (State)
+		{
+			bHasInitialState = bHasInitialState || State->IsA(InitialState);
+			bHasEnabledState = bHasEnabledState || State->IsA(EnabledState);
+		}
+	}
+
+	if (!bHasInitialState)
+	{
+		DefaultStates.AddUniqueItem(InitialState);
+	}
+	if (!bHasEnabledState)
+	{
+		DefaultStates.AddUniqueItem(EnabledState);
+	}
+}
+
+UUIState* UUIScreenObject::CreateState(UUIState* StateTemplate)
+{
+	if (!StateTemplate)
+	{
+		return NULL;
+	}
+	const EObjectFlags StateFlags = GetMaskedFlags(RF_ArchetypeObject | RF_Public | RF_Transient)
+		| RF_Transactional;
+	UUIState* State = ConstructObject<UUIState>(StateTemplate->GetClass(), this, NAME_None,
+		StateFlags, StateTemplate);
+	if (State)
+	{
+		Modify(FALSE);
+		InactiveStates.AddItem(State);
+	}
+	return State;
+}
+
+void UUIScreenObject::InitializeDefaultStates()
+{
+	EnsureDefaultStates();
+	for (INT ClassIndex = 0; ClassIndex < DefaultStates.Num(); ++ClassIndex)
+	{
+		UClass* StateClass = DefaultStates(ClassIndex);
+		UBOOL bHasState = FALSE;
+		for (INT Index = 0; Index < InactiveStates.Num(); ++Index)
+		{
+			UUIState* State = InactiveStates(Index);
+			if (State && State->IsA(StateClass))
+			{
+				bHasState = TRUE;
+				break;
+			}
+		}
+		if (!bHasState)
+		{
+			CreateState(StateClass->GetDefaultObject<UUIState>());
+		}
+	}
+}
+
 UUIScreenObject* UUIScreenObject::GetParent()
 {
 	return NULL;

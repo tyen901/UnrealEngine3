@@ -315,7 +315,12 @@ UBOOL FindSeparatingAxis(
 		}
 		else
 		{
+#if UE3_RETAIL_TD
+			// The mesh sweep keeps the penetration marker until the caller pulls back and clamps the hit.
+			HitTime = -1.f;
+#else
 			HitTime = 0.f;
+#endif
 
 			// Use a vector pointing back along check vector as the hit normal
 			OutHitNormal = -LineDir;

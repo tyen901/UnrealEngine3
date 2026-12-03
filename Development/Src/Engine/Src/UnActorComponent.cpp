@@ -196,6 +196,60 @@ FPrimitiveSceneAttachmentContext::~FPrimitiveSceneAttachmentContext()
 }
 
 
+void AActor::InitRBPhys()
+{
+	if(bDeleteMe)
+		return;
+
+#if WITH_NOVODEX
+	if (!GWorld->RBPhysScene)
+		return;
+#endif // WITH_NOVODEX
+
+	// Iterate over all prim components in this actor, creating collision geometry for each one.
+	for(UINT ComponentIndex = 0; ComponentIndex < (UINT)Components.Num(); ComponentIndex++)
+	{
+		UActorComponent* ActorComp = Components(ComponentIndex);
+		if(ActorComp && ActorComp->IsAttached())
+		{
+			// If physics is PHYS_RigidBody, we only create a rigid body for the CollisionComponent.
+			if(Physics == PHYS_RigidBody && ActorComp != CollisionComponent)
+			{
+				continue;
+			}
+
+			// Physics for object are considered 'fixed' unless Physics mode is PHYS_RigidBody
+			UBOOL bFixed = true;
+			if(Physics == PHYS_RigidBody)
+			{
+				bFixed = false;
+			}
+
+			// Initialize any physics for this component.
+			ActorComp->InitComponentRBPhys(bFixed);
+		}
+	}
+}
+
+/**
+ *	Iterate over Actor calling TermComponentRBPhys on each ActorComponent.
+ *	This function is called to shut down any rigid-body information for the actor, when the actor is destroyed or when
+ *	the physics scene is being torn down.
+ *	If Scene is NULL, it will always shut down physics. If an RBPhysScene is passed in, it will only shut down physics it the physics is in that scene.
+ */
+void AActor::TermRBPhys(FRBPhysScene* Scene)
+{
+	// Iterate over all prim components in this actor, creating collision geometry for each one.
+	for(UINT ComponentIndex = 0; ComponentIndex < (UINT)Components.Num(); ComponentIndex++)
+	{
+		UActorComponent* ActorComp = Components(ComponentIndex);
+		if(ActorComp)
+		{
+			ActorComp->TermComponentRBPhys(Scene);
+		}
+	}
+}
+
 void AActor::ClearComponents()
 {
 	for(INT ComponentIndex = 0;ComponentIndex < Components.Num();ComponentIndex++)

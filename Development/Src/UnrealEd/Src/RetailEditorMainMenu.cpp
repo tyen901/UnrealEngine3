@@ -216,6 +216,11 @@ WxMainMenu::~WxMainMenu()
 	delete MRUFiles;
 }
 
+wxMenu* WxEditorFrame::GetMRUMenu()
+{
+	return MainMenuBar->MRUMenu;
+}
+
 void WxEditorFrame::GetSortedVolumeClasses(TArray<UClass*>* VolumeClasses)
 {
 	for (TObjectIterator<UClass> It; It; ++It)

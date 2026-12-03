@@ -304,6 +304,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/Editor.cpp"
         "${stock_ue3}/Editor/Src/EditorNames.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorEngine.cpp"
+        "${stock_ue3}/Editor/Src/RetailEditorObjectPropagation.cpp"
         "${stock_ue3}/Editor/Src/EditorViewportInput.cpp"
         "${stock_ue3}/UnrealEd/Src/ViewportInputReferences.cpp"
         "${stock_ue3}/Editor/Src/AnimationFactories.cpp"
@@ -363,7 +364,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ue3stereo.cpp"
         "${stock_ue3}/Engine/Src/UnRenderUtils.cpp"
         ${retail_d3d9_runtime}
-        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/CoverGroupRenderingComponent.cpp"
         "${stock_ue3}/Engine/Src/DebugRenderSceneProxy.cpp"
@@ -436,6 +436,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/MaterialShared.cpp"
         "${stock_ue3}/Engine/Src/LightMeshRendering.cpp"
         "${stock_ue3}/Engine/Src/LightFunctionRendering.cpp"
+        "${stock_ue3}/Engine/Src/ShadowProjection.cpp"
         "${stock_ue3}/Engine/Src/LightRendering.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
@@ -516,6 +517,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPostProcess.cpp"
         "${stock_ue3}/Engine/Src/UnPhysConstraintFrames.cpp"
         "${stock_ue3}/Engine/Src/UnPhysShapeDrawing.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysShapeCollision.cpp"
         "${stock_ue3}/Engine/Src/UnPhysMesh.cpp"
         "${stock_ue3}/Engine/Src/UnPrefabOwnership.cpp"
         "${stock_ue3}/Engine/Src/UnReach.cpp"
@@ -536,10 +538,12 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSkeletalComponent.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponentCollision.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponentPose.cpp"
+        "${stock_ue3}/Engine/Src/UnAnimNodeSlot.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMesh.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshArchive.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshBuild.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnStaticMeshCollision.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshRender.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshResources.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshArchive.cpp"
@@ -553,6 +557,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSkeletalRenderGPUSkin.cpp"
         "${stock_ue3}/Engine/Src/GPUSkinVertexFactory.cpp"
         "${stock_ue3}/Engine/Src/UnkDOP.cpp"
+        "${stock_ue3}/Engine/Src/UnCollision.cpp"
         "${stock_ue3}/Engine/Src/UnURL.cpp"
         "${stock_ue3}/Engine/Src/UnWorld.cpp"
         "${stock_ue3}/Engine/Src/UnWorldPlayerSpawn.cpp"
@@ -614,7 +619,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         APPEND PROPERTY INCLUDE_DIRECTORIES
             "${stock_ue3}/D3D9Drv/Inc" "${editor_nvapi_SOURCE_DIR}" "${editordxmath_SOURCE_DIR}/Inc")
     set_property(SOURCE
-        "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
     set_property(SOURCE
@@ -657,17 +661,11 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         unset(retail_ffmpeg_implib)
         set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "${ffmpeg_dll}")
     endforeach()
-    if(MINGW)
-        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler_47)
-    else()
-        target_link_libraries(UE3RetailRuntime PUBLIC d3dcompiler)
-    endif()
     target_link_libraries(UE3RetailRuntime PUBLIC
         RetailFFmpeg::avformat RetailFFmpeg::avcodec RetailFFmpeg::avutil RetailFFmpeg::swresample dsound
         vorbisfile vorbisenc vorbis Ogg::ogg RetailOpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        EditorShaderReflection
         advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
     )
     # The mesh backends are separate from the retail editor factory registrar.
@@ -706,6 +704,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorMainMenu.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailEditorMainToolbar.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorMenuButton.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorStatusBars.cpp"
             "${stock_ue3}/UnrealEd/Src/EditorFrameCommands.cpp"

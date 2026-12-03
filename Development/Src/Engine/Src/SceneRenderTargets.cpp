@@ -2690,6 +2690,14 @@ void FSceneRenderTargets::ReleaseDynamicRHI()
 /** Returns the size of the shadow depth buffer, taking into account platform limitations and game specific resolution limits. */
 FIntPoint FSceneRenderTargets::GetShadowDepthTextureResolution(UBOOL bWholeSceneDominantShadow) const
 {
+#if UE3_RETAIL_TD
+	if (!bWholeSceneDominantShadow)
+	{
+		const INT MaxShadowDepthAtlasSize = 2048;
+		const INT ShadowDepthAtlasSize = Clamp(2 * GSystemSettings.MaxShadowResolution, 1, MaxShadowDepthAtlasSize);
+		return FIntPoint(ShadowDepthAtlasSize, ShadowDepthAtlasSize);
+	}
+#endif
 	FIntPoint ShadowBufferResolution;
 	if (bWholeSceneDominantShadow)
 	{

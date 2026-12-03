@@ -333,9 +333,6 @@ extern INT						GNumPhysXTriMeshes;
 /** Number of frames to wait before releasing a mesh - to avoid any problems where it is still being used. */
 const INT DelayNxMeshDestruction = 2;
 
-/** Allows you to force data to be re-cooked on load, instead of using cooked data in packages. */
-const UBOOL bUsePrecookedPhysData = TRUE;
-
 /** Loads BSP as convex hulls instead of tri-meshes. */
 
 /** Util for seeing if PhysX hardware is present in this computer. */

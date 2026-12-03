@@ -2036,11 +2036,13 @@ INT DrawShadowedString(FCanvas* Canvas,FLOAT StartX,FLOAT StartY,const TCHAR* Te
 
 INT DrawShadowedStringZ(FCanvas* Canvas,FLOAT StartX,FLOAT StartY,FLOAT Z,const TCHAR* Text,class UFont* Font,const FLinearColor& Color)
 {
+#if !UE3_RETAIL_TD
 	if (Font->ImportOptions.bUseDistanceFieldAlpha)
 	{	
 		// just render text in single pass for distance field drop shadow
 		return DrawStringZ(Canvas,StartX,StartY,Z, Text,Font,Color,1.0f,1.0f,0.0f,NULL,SE_BLEND_MaskedDistanceFieldShadowed);
 	}
+#endif
 
 	// Draw a shadow of the text offset by 1 pixel in X and Y.
 	DrawStringZ(Canvas,StartX + 1,StartY + 1,Z,Text,Font,FLinearColor::Black);
@@ -2107,6 +2109,7 @@ INT DrawStringZ(
 	ActualColor.A *= Canvas->AlphaModulate;
 
 	FBatchedElements* BatchedElements = NULL;
+#if !UE3_RETAIL_TD
 	if (Font->ImportOptions.bUseDistanceFieldAlpha)
 	{
 		// convert blend mode to distance field type
@@ -2120,6 +2123,7 @@ INT DrawStringZ(
 			break;
 		};
 	}	
+#endif
 	FHitProxyId HitProxyId = Canvas->GetHitProxyId();
 	FTexture* LastTexture = NULL;
 	UTexture2D* Tex = NULL;

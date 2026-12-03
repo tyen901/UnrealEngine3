@@ -846,6 +846,9 @@
     <ClCompile Include="Src\UnAnimPlay.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnAnimNodeSlot.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnAnimTree.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1240,6 +1243,9 @@
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnPhysCollision.cpp">
+      <Filter>Src\PhysicsEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnPhysShapeCollision.cpp">
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnPhysMesh.cpp">

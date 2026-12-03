@@ -46,6 +46,15 @@ static_assert(offsetof(UUIInteraction, AxisEmulationDefinitions) == 0x118);
 static_assert(offsetof(UUIInteraction, AxisInputEmulation) == 0x154);
 static_assert(offsetof(UUIInteraction, CanvasScene) == 0x1a4);
 
+void UUIInteraction::InitializeGlobalDataStore()
+{
+	if (!DataStoreManager)
+	{
+		DataStoreManager = CreateGlobalDataStoreClient(this);
+		DataStoreManager->InitializeDataStores();
+	}
+}
+
 const FUIInputAliasClassMap* UUIInteraction::FindInputAliasMap(UClass* WidgetClass) const
 {
 	FUIInputAliasClassMap* const* Found = WidgetInputAliasLookupTable.Find(WidgetClass);

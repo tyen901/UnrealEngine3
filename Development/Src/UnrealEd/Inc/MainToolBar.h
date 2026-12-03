@@ -46,13 +46,38 @@ private:
 /**
  * The toolbar that sits at the top of the main editor frame.
  */
+#if UE3_RETAIL_TD
+class WxMainToolBar : public wxToolBar
+{
+public:
+	WxMainToolBar(wxWindow* Parent, wxWindowID Id);
+	void SetCurrentCoordSystem(ECoordSystem CoordSystem);
+	void SetPushViewState(UBOOL bIsPushingView);
+	void EnablePushView(UBOOL bEnabled);
+
+private:
+	void OnTransformButtonRightClick(wxCommandEvent& Event);
+	DECLARE_EVENT_TABLE();
+
+	WxMaskedBitmap NewB, OpenB, SaveB, SaveAllB, UndoB, RedoB, CutB, CopyB, PasteB, SearchB;
+	WxMaskedBitmap FullScreenB, GenericB, KismetB, MouseLockB, ShowWidgetB, TranslateB, RotateB;
+	WxMaskedBitmap ScaleB, ScaleNonUniformB, BrushPolysB, PrefabLockB, KeepLightingB, DistributionToggleB;
+	WxMaskedBitmap CamSlowB, CamNormalB, CamFastB, ViewPushStartB, ViewPushStopB, ViewPushSyncB;
+	WxMaskedBitmap LightManagerB, PublishCookB, PublishCopyB, SocketsB;
+	WxMaskedBitmap ExportFbxB, BakeErrorCheckB, BakeFbxB, ImportFbxB;
+	WxMaskedBitmap CollisionNonUniformB, CollisionNonShapedB, CollisionNoGeometryB, ToggleLightingDummyB;
+	WxBitmap BuildGeometryB, BuildLightingB, BuildPathsB, BuildCoverB, BuildAllB;
+	WxBitmap PlayB, PlayPSB, PlayXBB;
+	WxMenuButton MRUButton;
+	wxMenu PasteSpecialMenu;
+	wxComboBox* CoordSystemCombo;
+	wxToolBarToolBase* ViewPushStartStopButton;
+};
+#else
 class WxMainToolBar : public WxToolBar
 {
 public:
 	WxMainToolBar(wxWindow* InParent, wxWindowID InID);
-#if UE3_RETAIL_TD
-	void SetCurrentCoordSystem(ECoordSystem CoordSystem);
-#endif
 
 	enum EPlatformButtons { B_PC=0, B_PCMobilePreview, B_PCMobilePreviewSettings, B_PS3, B_XBox360, B_NGP, B_iOS, B_MAX };
 
@@ -152,6 +177,7 @@ private:
 public:
 	wxComboBox* CoordSystemCombo;
 };
+#endif
 
 /**
  *	WxLightingQualityToolBarButtonRightClick 

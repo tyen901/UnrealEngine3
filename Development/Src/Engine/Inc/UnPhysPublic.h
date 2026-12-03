@@ -105,9 +105,12 @@ const UBOOL bUseConvexBSP = FALSE;
 /** Used to know when cached physics data needs to be re-cooked due to a version increase. */
 extern INT	GCurrentPhysXVersion;
 // Touch this value if something in UE3 related to physics changes
-extern BYTE	CurrentEpicPhysDataVersion;
+extern BYTE	GCurrentEpicPhysDataVersion;
 // This value will auto-update as the SDK changes
 extern INT	GCurrentCachedPhysDataVersion;
+
+/** When false, recook collision instead of reading the packaged data. */
+const UBOOL bUsePrecookedPhysData = TRUE;
 
 #if WITH_APEX
 class FIApexScene;
@@ -569,7 +572,11 @@ public:
 	FBox	CalcAABB(const FMatrix& BoneTM, FLOAT Scale);
 
 	/** Returns FALSE if there is a HIT (Unreal style) */
-	UBOOL	LineCheck(FCheckResult& Result, const FMatrix& Matrix, FLOAT Scale, const FVector& End, const FVector& Start, const FVector& Extent, UBOOL bSkipCloseAndParallelChecks=FALSE) const;
+	UBOOL	LineCheck(FCheckResult& Result, const FMatrix& Matrix, FLOAT Scale, const FVector& End, const FVector& Start, const FVector& Extent
+#if !UE3_RETAIL_TD
+		, UBOOL bSkipCloseAndParallelChecks=FALSE
+#endif
+	) const;
 
 	/** Returns FALSE if there is a HIT (Unreal style) */
 	UBOOL	PointCheck(FCheckResult& Result, FLOAT& OutBestDistance, const FMatrix& BoxMatrix, FLOAT BoxScale, const FVector& Location, const FVector& Extent) const;
@@ -635,7 +642,11 @@ public:
 	FBox	CalcAABB(const FMatrix& BoneTM, const FVector& Scale3D);
 
 	/** Returns FALSE if there is a HIT (Unreal style) */
-	UBOOL	LineCheck(FCheckResult& Result, const FMatrix& WorldToBox, const FVector& LocalEnd, const FVector& LocalStart, const FVector& BoxExtent, UBOOL bSkipCloseAndParallelChecks=FALSE) const;
+	UBOOL	LineCheck(FCheckResult& Result, const FMatrix& WorldToBox, const FVector& LocalEnd, const FVector& LocalStart, const FVector& BoxExtent
+#if !UE3_RETAIL_TD
+		, UBOOL bSkipCloseAndParallelChecks=FALSE
+#endif
+	) const;
 
 	/** Returns FALSE if there is a HIT (Unreal style) */
 	UBOOL	PointCheck(FCheckResult& Result, FLOAT& OutBestDistance, const FMatrix& WorldToBox, const FVector& LocalLocation, const FVector& BoxExtent) const;

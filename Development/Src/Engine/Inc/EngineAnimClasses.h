@@ -3400,19 +3400,28 @@ class UAnimNodeSlot : public UAnimNodeBlendBase
 public:
     //## BEGIN PROPS AnimNodeSlot
     BITFIELD bIsPlayingCustomAnim:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bEarlyAnimEndNotify:1;
     BITFIELD bSkipBlendWhenNotRendered:1;
     BITFIELD bAdditiveAnimationsOverrideSource:1;
     BITFIELD bIsBeingUsedByInterpGroup:1;
     BITFIELD bDontAddToAlwaysTickArray:1;
+#endif
     FLOAT PendingBlendOutTime;
     INT CustomChildIndex;
     INT TargetChildIndex;
     TArrayNoInit<FLOAT> TargetWeight;
     FLOAT BlendTimeToGo;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    class UAnimNodeSynch* SynchNode;
+#endif
     //## END PROPS AnimNodeSlot
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT PlayCustomAnim(FName AnimName,FLOAT Rate,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=FALSE);
+#else
     FLOAT PlayCustomAnim(FName AnimName,FLOAT Rate,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=FALSE,FLOAT StartTime=0,FLOAT EndTime=0);
+#endif
     UBOOL PlayCustomAnimByDuration(FName AnimName,FLOAT Duration,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=TRUE);
     FName GetPlayedAnimation();
     void StopCustomAnim(FLOAT BlendOutTime);
@@ -3431,10 +3440,15 @@ public:
         P_GET_FLOAT_OPTX(BlendOutTime,0);
         P_GET_UBOOL_OPTX(bLooping,FALSE);
         P_GET_UBOOL_OPTX(bOverride,FALSE);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+        P_FINISH;
+        *(FLOAT*)Result=this->PlayCustomAnim(AnimName,Rate,BlendInTime,BlendOutTime,bLooping,bOverride);
+#else
         P_GET_FLOAT_OPTX(StartTime,0);
         P_GET_FLOAT_OPTX(EndTime,0);
         P_FINISH;
         *(FLOAT*)Result=this->PlayCustomAnim(AnimName,Rate,BlendInTime,BlendOutTime,bLooping,bOverride,StartTime,EndTime);
+#endif
     }
     DECLARE_FUNCTION(execPlayCustomAnimByDuration)
     {

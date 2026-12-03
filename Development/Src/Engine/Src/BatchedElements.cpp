@@ -119,6 +119,7 @@ private:
 	FShaderParameter ClipRefParameter;
 };
 
+#if !UE3_RETAIL_TD
 /**
 * A pixel shader for rendering a masked texture using signed distance filed for alpha on a simple element.
 */
@@ -243,6 +244,7 @@ private:
 	/** outline glow inner radius */
 	FShaderParameter GlowInnerRadiusParameter;
 };
+#endif
 
 /**
  * A pixel shader for rendering a texture on a simple element.
@@ -282,6 +284,7 @@ private:
 };
 
 
+#if !UE3_RETAIL_TD
 /**
 * A pixel shader for rendering a texture with the ability to weight the colors for each channel.
 * The shader also features the ability to view alpha channels and desaturate any red, green or blue channels
@@ -335,8 +338,7 @@ private:
 	FShaderParameter ColorWeightsParameter; 
 	FShaderParameter GammaParameter;
 };
-
-
+#endif
 
 /**
  * A vertex shader for rendering a texture on a simple element.
@@ -393,14 +395,28 @@ private:
 	FShaderParameter TransformParameter;
 };
 
-// Shader implementations.
-IMPLEMENT_SHADER_TYPE(,FSimpleElementPixelShader,TEXT("SimpleElementPixelShader"),TEXT("Main"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
-IMPLEMENT_SHADER_TYPE(,FSimpleElementGammaPixelShader,TEXT("SimpleElementPixelShader"),TEXT("GammaMain"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
-IMPLEMENT_SHADER_TYPE(,FSimpleElementMaskedGammaPixelShader,TEXT("SimpleElementPixelShader"),TEXT("GammaMaskedMain"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr INT SimpleElementShaderMinVersion = 502;
+constexpr INT SimpleElementShaderMinLicenseeVersion = 40;
+#else
+constexpr INT SimpleElementShaderMinVersion = VER_SIMPLE_ELEMENT_SHADER_VER0;
+constexpr INT SimpleElementShaderMinLicenseeVersion = 0;
+#endif
+}
+
+IMPLEMENT_SHADER_TYPE(,FSimpleElementPixelShader,TEXT("SimpleElementPixelShader"),TEXT("Main"),SF_Pixel,SimpleElementShaderMinVersion,SimpleElementShaderMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(,FSimpleElementGammaPixelShader,TEXT("SimpleElementPixelShader"),TEXT("GammaMain"),SF_Pixel,SimpleElementShaderMinVersion,SimpleElementShaderMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(,FSimpleElementMaskedGammaPixelShader,TEXT("SimpleElementPixelShader"),TEXT("GammaMaskedMain"),SF_Pixel,SimpleElementShaderMinVersion,SimpleElementShaderMinLicenseeVersion);
+#if !UE3_RETAIL_TD
 IMPLEMENT_SHADER_TYPE(,FSimpleElementDistanceFieldGammaPixelShader,TEXT("SimpleElementPixelShader"),TEXT("GammaDistanceFieldMain"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
-IMPLEMENT_SHADER_TYPE(,FSimpleElementHitProxyPixelShader,TEXT("SimpleElementHitProxyPixelShader"),TEXT("Main"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
+#endif
+IMPLEMENT_SHADER_TYPE(,FSimpleElementHitProxyPixelShader,TEXT("SimpleElementHitProxyPixelShader"),TEXT("Main"),SF_Pixel,SimpleElementShaderMinVersion,SimpleElementShaderMinLicenseeVersion);
+#if !UE3_RETAIL_TD
 IMPLEMENT_SHADER_TYPE(,FSimpleElementColorChannelMaskPixelShader,TEXT("SimpleElementColorChannelMaskPixelShader"),TEXT("Main"),SF_Pixel,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
-IMPLEMENT_SHADER_TYPE(,FSimpleElementVertexShader,TEXT("SimpleElementVertexShader"),TEXT("Main"),SF_Vertex,VER_SIMPLE_ELEMENT_SHADER_VER0,0);
+#endif
+IMPLEMENT_SHADER_TYPE(,FSimpleElementVertexShader,TEXT("SimpleElementVertexShader"),TEXT("Main"),SF_Vertex,SimpleElementShaderMinVersion,SimpleElementShaderMinLicenseeVersion);
 
 /** The simple element vertex declaration. */
 TGlobalResource<FSimpleElementVertexDeclaration> GSimpleElementVertexDeclaration;
@@ -864,6 +880,7 @@ void FBatchedElements::PrepareShaders(
 				    SetGlobalBoundShaderState( MaskedBoundShaderState, GSimpleElementVertexDeclaration.VertexDeclarationRHI, 
 					    *VertexShader, *MaskedPixelShader, sizeof(FSimpleElementVertex));
 		    }
+#if !UE3_RETAIL_TD
 		    // render distance field elements
 		    else if (
 			    BlendMode == SE_BLEND_MaskedDistanceField || 
@@ -983,6 +1000,7 @@ void FBatchedElements::PrepareShaders(
 				SetGlobalBoundShaderState( ColorChannelMaskShaderState, GSimpleElementVertexDeclaration.VertexDeclarationRHI, 
 					*VertexShader, *ColorChannelMaskPixelShader, sizeof(FSimpleElementVertex));
 			}
+#endif
 		    else
 			{
 				SetBlendState( BlendMode );

@@ -276,6 +276,11 @@ struct FLineCollisionInfo
 		LocalEnd = WorldToLocal.TransformFVector(End);
 		// Calculate the vector's direction in local space
 		LocalDir = LocalEnd - LocalStart;
+#if UE3_RETAIL_TD
+		LocalOneOverDir.X = LocalDir.X != 0.f ? 1.f / LocalDir.X : 0.f;
+		LocalOneOverDir.Y = LocalDir.Y != 0.f ? 1.f / LocalDir.Y : 0.f;
+		LocalOneOverDir.Z = LocalDir.Z != 0.f ? 1.f / LocalDir.Z : 0.f;
+#else
 		// Build the one over dir
 		// can be infinity and that is ok, even good!
 		LocalOneOverDir.X = 1.f / LocalDir.X;
@@ -294,6 +299,7 @@ struct FLineCollisionInfo
 		{
 			LocalOneOverDir.Z = 1.0f / 0.0f;
 		}
+#endif
 #endif
 		// Clear the closest hit time
 		Result->Time = MAX_FLT;
@@ -1220,6 +1226,12 @@ template <typename COLL_DATA_PROVIDER, typename KDOP_IDX_TYPE> struct TkDOPNode
 		{
 			if (HitTime < Check.LCI.Result->Time)
 			{
+#if UE3_RETAIL_TD
+				if (HitTime < 0.f)
+				{
+					Check.LCI.Result->bStartPenetrating = TRUE;
+				}
+#endif
 				// Store the better time
 				Check.LCI.Result->Time = HitTime;
 				// Get the material and item that was hit

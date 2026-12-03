@@ -621,6 +621,7 @@ UBOOL FLightSceneInfoCompact::AffectsPrimitive(const FPrimitiveSceneInfoCompact&
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /** Sets the bReceiveDynamicShadowsParameter parameter only. */
 void FForwardShadowingShaderParameters::SetReceiveShadows(FShader* PixelShader, UBOOL bReceiveDynamicShadows) const
 {
@@ -678,3 +679,4 @@ void FForwardShadowingShaderParameters::Set(
 			);
 	}
 }
+#endif

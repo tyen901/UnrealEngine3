@@ -433,6 +433,7 @@
 		901AFC3312E83C7E00ADC945 /* UnPhysAsset.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB212D4BECB00B26C6F /* UnPhysAsset.cpp */; };
 		901AFC3412E83C7E00ADC945 /* UnPhysAssetTools.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB312D4BECB00B26C6F /* UnPhysAssetTools.cpp */; };
 		901AFC3512E83C7E00ADC945 /* UnPhysCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB412D4BECB00B26C6F /* UnPhysCollision.cpp */; };
+		901AFC3512E83C7E00ADC946 /* UnPhysShapeCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB412D4BECB00B26C70 /* UnPhysShapeCollision.cpp */; };
 		901AFC3612E83C7E00ADC945 /* UnPhysComponent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB512D4BECB00B26C6F /* UnPhysComponent.cpp */; };
 		901AFC3712E83C7E00ADC945 /* UnPhysConstraint.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB612D4BECB00B26C6F /* UnPhysConstraint.cpp */; };
 		901AFC3812E83C7E00ADC945 /* UnPhysDrawing.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB712D4BECB00B26C6F /* UnPhysDrawing.cpp */; };
@@ -1382,6 +1383,7 @@
 		90F3064112D4BECC00B26C6F /* UnPhysAsset.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB212D4BECB00B26C6F /* UnPhysAsset.cpp */; };
 		90F3064212D4BECC00B26C6F /* UnPhysAssetTools.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB312D4BECB00B26C6F /* UnPhysAssetTools.cpp */; };
 		90F3064312D4BECC00B26C6F /* UnPhysCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB412D4BECB00B26C6F /* UnPhysCollision.cpp */; };
+		90F3064312D4BECC00B26C70 /* UnPhysShapeCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB412D4BECB00B26C70 /* UnPhysShapeCollision.cpp */; };
 		90F3064412D4BECC00B26C6F /* UnPhysComponent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB512D4BECB00B26C6F /* UnPhysComponent.cpp */; };
 		90F3064512D4BECC00B26C6F /* UnPhysConstraint.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB612D4BECB00B26C6F /* UnPhysConstraint.cpp */; };
 		90F3064612D4BECC00B26C6F /* UnPhysDrawing.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FFB712D4BECB00B26C6F /* UnPhysDrawing.cpp */; };
@@ -2808,6 +2810,7 @@
 		90F3FFB212D4BECB00B26C6F /* UnPhysAsset.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysAsset.cpp; sourceTree = "<group>"; };
 		90F3FFB312D4BECB00B26C6F /* UnPhysAssetTools.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysAssetTools.cpp; sourceTree = "<group>"; };
 		90F3FFB412D4BECB00B26C6F /* UnPhysCollision.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysCollision.cpp; sourceTree = "<group>"; };
+		90F3FFB412D4BECB00B26C70 /* UnPhysShapeCollision.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysShapeCollision.cpp; sourceTree = "<group>"; };
 		90F3FFB512D4BECB00B26C6F /* UnPhysComponent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysComponent.cpp; sourceTree = "<group>"; };
 		90F3FFB612D4BECB00B26C6F /* UnPhysConstraint.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysConstraint.cpp; sourceTree = "<group>"; };
 		90F3FFB712D4BECB00B26C6F /* UnPhysDrawing.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnPhysDrawing.cpp; sourceTree = "<group>"; };
@@ -4621,6 +4624,7 @@
 				90F3FFB212D4BECB00B26C6F /* UnPhysAsset.cpp */,
 				90F3FFB312D4BECB00B26C6F /* UnPhysAssetTools.cpp */,
 				90F3FFB412D4BECB00B26C6F /* UnPhysCollision.cpp */,
+				90F3FFB412D4BECB00B26C70 /* UnPhysShapeCollision.cpp */,
 				90F3FFB512D4BECB00B26C6F /* UnPhysComponent.cpp */,
 				90F3FFB612D4BECB00B26C6F /* UnPhysConstraint.cpp */,
 				90F3FFB712D4BECB00B26C6F /* UnPhysDrawing.cpp */,
@@ -5178,6 +5182,7 @@
 				90F3064112D4BECC00B26C6F /* UnPhysAsset.cpp in Sources */,
 				90F3064212D4BECC00B26C6F /* UnPhysAssetTools.cpp in Sources */,
 				90F3064312D4BECC00B26C6F /* UnPhysCollision.cpp in Sources */,
+				90F3064312D4BECC00B26C70 /* UnPhysShapeCollision.cpp in Sources */,
 				90F3064412D4BECC00B26C6F /* UnPhysComponent.cpp in Sources */,
 				90F3064512D4BECC00B26C6F /* UnPhysConstraint.cpp in Sources */,
 				90F3064612D4BECC00B26C6F /* UnPhysDrawing.cpp in Sources */,
@@ -5911,6 +5916,7 @@
 				901AFC3312E83C7E00ADC945 /* UnPhysAsset.cpp in Sources */,
 				901AFC3412E83C7E00ADC945 /* UnPhysAssetTools.cpp in Sources */,
 				901AFC3512E83C7E00ADC945 /* UnPhysCollision.cpp in Sources */,
+				901AFC3512E83C7E00ADC946 /* UnPhysShapeCollision.cpp in Sources */,
 				901AFC3612E83C7E00ADC945 /* UnPhysComponent.cpp in Sources */,
 				901AFC3712E83C7E00ADC945 /* UnPhysConstraint.cpp in Sources */,
 				901AFC3812E83C7E00ADC945 /* UnPhysDrawing.cpp in Sources */,

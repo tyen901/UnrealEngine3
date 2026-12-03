@@ -351,6 +351,14 @@ FArchive& operator<<( FArchive& Ar, FPrecomputedVolumeDistanceField& D )
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 static_assert(sizeof(ULevel) == 0x230 && alignof(ULevel) == 4);
+static_assert(sizeof(FCachedPhysSMData) == 0x10 && sizeof(FCachedPerTriPhysSMData) == 0x10);
+static_assert(offsetof(ULevel, CachedPhysSMDataMap) == 0x148);
+static_assert(offsetof(ULevel, CachedPhysSMDataVersion) == 0x184);
+static_assert(offsetof(ULevel, CachedPhysSMDataStore) == 0x188);
+static_assert(offsetof(ULevel, CachedPhysPerTriSMDataMap) == 0x194);
+static_assert(offsetof(ULevel, CachedPhysPerTriSMDataStore) == 0x1d0);
+static_assert(offsetof(ULevel, bAlreadyInitializedAllActorRBPhys) == 0x228);
+static_assert(offsetof(ULevel, CurrentActorIndexForInitActorsRBPhys) == 0x22c);
 #endif
 
 IMPLEMENT_CLASS(ULevel);
@@ -646,6 +654,85 @@ void ULevel::Serialize( FArchive& Ar )
 #endif
 }
 
+
+void ULevel::ClearPhysStaticMeshCache()
+{
+	CachedPhysSMDataMap.Empty();
+	CachedPhysSMDataStore.Empty();
+	CachedPhysPerTriSMDataMap.Empty();
+	CachedPhysPerTriSMDataStore.Empty();
+}
+
+#if UE3_RETAIL_TD
+void ULevel::IncrementalInitActorsRBPhys(INT NumActorsToInit)
+{
+	if (NumActorsToInit == 0)
+	{
+		NumActorsToInit = Actors.Num();
+	}
+	const INT Count = Min(NumActorsToInit, Actors.Num() - CurrentActorIndexForInitActorsRBPhys);
+	for (INT Index = 0; Index < Count; ++Index)
+	{
+		AActor* Actor = Actors(CurrentActorIndexForInitActorsRBPhys++);
+		if (Actor)
+		{
+			Actor->InitRBPhys();
+		}
+	}
+	if (CurrentActorIndexForInitActorsRBPhys == Actors.Num())
+	{
+		ClearPhysStaticMeshCache();
+		CurrentActorIndexForInitActorsRBPhys = 0;
+		bAlreadyInitializedAllActorRBPhys = TRUE;
+	}
+}
+#endif
+
+#if WITH_NOVODEX
+namespace
+{
+template<typename CacheEntry, typename CookedData>
+CookedData* FindCookedStaticMeshData(
+	UStaticMesh* Mesh, const FVector& Scale, INT CachedVersion,
+	const TMultiMap<UStaticMesh*, CacheEntry>& MeshMap, TArray<CookedData>& Data)
+{
+	if (!bUsePrecookedPhysData || CachedVersion != GCurrentCachedPhysDataVersion)
+	{
+		return NULL;
+	}
+
+	TArray<CacheEntry> CachedEntries;
+	MeshMap.MultiFind(Mesh, CachedEntries);
+	for (INT Index = 0; Index < CachedEntries.Num(); ++Index)
+	{
+		const CacheEntry& Entry = CachedEntries(Index);
+		if ((Entry.Scale3D - Scale).IsNearlyZero())
+		{
+			return &Data(Entry.CachedDataIndex);
+		}
+	}
+	return NULL;
+}
+}
+#endif
+
+FKCachedConvexData* ULevel::FindPhysStaticMeshCachedData(UStaticMesh* InMesh, const FVector& InScale3D)
+{
+#if WITH_NOVODEX
+	return FindCookedStaticMeshData(InMesh, InScale3D, CachedPhysSMDataVersion, CachedPhysSMDataMap, CachedPhysSMDataStore);
+#else
+	return NULL;
+#endif
+}
+
+FKCachedPerTriData* ULevel::FindPhysPerTriStaticMeshCachedData(UStaticMesh* InMesh, const FVector& InScale3D)
+{
+#if WITH_NOVODEX
+	return FindCookedStaticMeshData(InMesh, InScale3D, CachedPhysSMDataVersion, CachedPhysPerTriSMDataMap, CachedPhysPerTriSMDataStore);
+#else
+	return NULL;
+#endif
+}
 
 /**
  * Sorts the actor list by net relevancy and static behaviour. First all not net relevant static

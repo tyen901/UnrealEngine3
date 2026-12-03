@@ -5,6 +5,16 @@ class UIRoot extends Object
 
 const SCENE_DATASTORE_TAG='SceneData';
 
+enum EScreenInputMode
+{
+	INPUTMODE_None,
+	INPUTMODE_Locked,
+	INPUTMODE_MatchingOnly,
+	INPUTMODE_ActiveOnly,
+	INPUTMODE_Free,
+	INPUTMODE_Simultaneous
+};
+
 enum EMaterialAdjustmentType
 {
 	ADJUST_None,

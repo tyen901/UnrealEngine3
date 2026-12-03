@@ -15,6 +15,19 @@ static_assert(offsetof(UUIScene, SceneInputMode) == 0x1ec);
 
 IMPLEMENT_CLASS(UUIScene)
 
+void UUIScene::PreInitialize()
+{
+	ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);
+	Super::PreInitialize();
+}
+
+BYTE UUIScene::GetSceneInputMode()
+{
+	BYTE InputMode = INPUTMODE_None;
+	ProcessDelegate(ENGINE_GetSceneInputMode, &__GetSceneInputMode__Delegate, &InputMode);
+	return InputMode;
+}
+
 const UUIScene* UUIScene::GetScene() const
 {
 	return this;

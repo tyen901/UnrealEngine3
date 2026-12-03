@@ -282,6 +282,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnAnimNodeSlot.cpp"
+				>
+			</File>
+			<File
 				RelativePath="Src\UnAnimTree.cpp"
 				>
 			</File>
@@ -662,6 +666,10 @@
 				</File>
 				<File
 					RelativePath="Src\UnPhysCollision.cpp"
+					>
+				</File>
+				<File
+					RelativePath="Src\UnPhysShapeCollision.cpp"
 					>
 				</File>
 				<File
