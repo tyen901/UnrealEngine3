@@ -1582,6 +1582,9 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(Ar);
+					checkf(Ar.Tell() == SkipOffset,
+						TEXT("Shader %s ended at %i, expected %i"),
+						ShaderType->GetName(), Ar.Tell(), SkipOffset);
 #else
 					TArray<WORD> Serializations;
 					if (Ar.Ver() >= VER_FIXED_AUTO_SHADER_VERSIONING)
@@ -1599,10 +1602,13 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 						// Remove all references to the shader and delete it since it has outdated parameters.
 						ShaderType->DeregisterShader(Shader);
 						delete Shader;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 						Ar.Seek(SkipOffset);
+#endif
 						NumLegacyShaders++;
 						OutdatedShaderTypes.AddUniqueItem(FString(ShaderType->GetName()));
 					}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					else
 					{
 						// If this happens it probably indicates a bug in the automatic shader versioning
@@ -1613,6 +1619,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 							Ar.Tell()
 							);
 					}
+#endif
 				}
 			}
 		}
