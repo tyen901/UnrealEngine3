@@ -1,0 +1,202 @@
+#include "EnginePrivate.h"
+#include "UIEvent.h"
+#include "UISequence.h"
+#include "UIState.h"
+#include "UnCoreNative.h"
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UUIEvent) == 0x118);
+static_assert(offsetof(UUIEvent, EventOwner) == 0xf4);
+static_assert(offsetof(UUIEvent, EventActivator) == 0xf8);
+static_assert(offsetof(UUIEvent, Description) == 0xfc);
+static_assert(offsetof(UUIEvent, __AllowEventActivation__Delegate) == 0x10c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIScreenObject();
+}
+
+IMPLEMENT_CLASS(UUISequence)
+IMPLEMENT_CLASS(UUIStateSequence)
+
+UUIScreenObject* UUISequence::GetOwner()
+{
+	UClass* OwnerClass = UE3::RetailEngine::StaticClassUIScreenObject();
+	for (UObject* Owner = GetOuter(); Owner; Owner = Owner->GetOuter())
+	{
+		if (Owner->IsA(OwnerClass))
+		{
+			return static_cast<UUIScreenObject*>(static_cast<void*>(Owner));
+		}
+	}
+	return NULL;
+}
+
+void UUISequence::FindUIEvents(UClass* EventClass, TArray<UUIEvent*>& OutEvents) const
+{
+	TArray<USequenceObject*> Found;
+	FindSeqObjectsByClass(EventClass, Found, FALSE);
+	for (INT Index = 0; Index < Found.Num(); ++Index)
+	{
+		OutEvents.AddItem(CastChecked<UUIEvent>(Found(Index)));
+	}
+}
+
+void UUISequence::PostLoad()
+{
+	Super::PostLoad();
+	UIEvents.Empty();
+	FindUIEvents(UUIEvent::StaticClass(), UIEvents);
+}
+
+void UUISequence::GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass)
+{
+	if (!GIsGame)
+	{
+		FindUIEvents(LimitClass ? LimitClass : UUIEvent::StaticClass(), OutEvents);
+		return;
+	}
+
+	if (!LimitClass)
+	{
+		OutEvents.Append(UIEvents);
+		return;
+	}
+
+	for (INT Index = 0; Index < UIEvents.Num(); ++Index)
+	{
+		UUIEvent* Event = UIEvents(Index);
+		if (Event->IsA(LimitClass))
+		{
+			OutEvents.AddUniqueItem(Event);
+		}
+	}
+}
+
+UBOOL UUISequence::AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse)
+{
+	const UBOOL bAdded = Super::AddSequenceObject(NewObject, bRecurse);
+	if (bAdded == TRUE)
+	{
+		if (UUIEvent* Event = Cast<UUIEvent>(NewObject))
+		{
+			if (!Event->HasAnyFlags(RF_Transient))
+			{
+				UIEvents.AddUniqueItem(Event);
+			}
+		}
+	}
+	return bAdded;
+}
+
+void UUISequence::RemoveObject(USequenceObject* ObjectToRemove)
+{
+	Super::RemoveObject(ObjectToRemove);
+	if (UUIEvent* Event = Cast<UUIEvent>(ObjectToRemove))
+	{
+		UIEvents.RemoveItem(Event);
+	}
+}
+
+void UUISequence::RemoveSequenceObject(USequenceObject* ObjectToRemove)
+{
+	RemoveObject(ObjectToRemove);
+}
+
+void UUISequence::RemoveSequenceObjects(const TArray<USequenceObject*>& ObjectsToRemove)
+{
+	RemoveObjects(ObjectsToRemove);
+}
+
+void UUISequence::execGetOwner(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIScreenObject**>(Result) = GetOwner();
+}
+
+void UUISequence::execGetUIEvents(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY_REF(UUIEvent*, OutEvents);
+	P_GET_OBJECT_OPTX(UClass, LimitClass, NULL);
+	P_FINISH;
+	GetUIEvents(OutEvents, LimitClass);
+}
+
+void UUISequence::execAddSequenceObject(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(USequenceObject, NewObject);
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = AddSequenceObject(NewObject, bRecurse);
+}
+
+void UUISequence::execRemoveSequenceObject(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(USequenceObject, ObjectToRemove);
+	P_FINISH;
+	RemoveSequenceObject(ObjectToRemove);
+}
+
+void UUISequence::execRemoveSequenceObjects(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY_REF(USequenceObject*, ObjectsToRemove);
+	P_FINISH;
+	RemoveSequenceObjects(ObjectsToRemove);
+}
+
+UUIState* UUIStateSequence::GetOwnerState()
+{
+	return GetTypedOuter<UUIState>();
+}
+
+void UUIStateSequence::execGetOwnerState(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIState**>(Result) = GetOwnerState();
+}
+
+namespace
+{
+const Native* FindUISequenceNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Pointer;
+	} Entries[] =
+	{
+		{ TEXT("intUUISequenceexecRemoveSequenceObjects"), static_cast<Native>(&UUISequence::execRemoveSequenceObjects) },
+		{ TEXT("intUUISequenceexecRemoveSequenceObject"), static_cast<Native>(&UUISequence::execRemoveSequenceObject) },
+		{ TEXT("intUUISequenceexecAddSequenceObject"), static_cast<Native>(&UUISequence::execAddSequenceObject) },
+		{ TEXT("intUUISequenceexecGetUIEvents"), static_cast<Native>(&UUISequence::execGetUIEvents) },
+		{ TEXT("intUUISequenceexecGetOwner"), static_cast<Native>(&UUISequence::execGetOwner) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Pointer;
+		}
+	}
+	return NULL;
+}
+
+const Native* FindUIStateSequenceNative(const TCHAR* Name)
+{
+	static const Native GetOwnerState = static_cast<Native>(&UUIStateSequence::execGetOwnerState);
+	return appStrcmp(Name, TEXT("intUUIStateSequenceexecGetOwnerState")) == 0 ? &GetOwnerState : NULL;
+}
+}
+
+void InitializeRetailUISequenceRegistrant(INT& Lookup)
+{
+	UUISequence::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUISequenceNative);
+}
+
+void InitializeRetailUIStateSequenceRegistrant(INT& Lookup)
+{
+	UUIStateSequence::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIStateSequenceNative);
+}
+#endif

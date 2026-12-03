@@ -21,6 +21,7 @@ public:
 	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }
 	void GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass) override;
 	UBOOL AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse = FALSE) override;
+	void RemoveObject(USequenceObject* ObjectToRemove) override;
 	void RemoveSequenceObject(USequenceObject* ObjectToRemove) override;
 	void RemoveSequenceObjects(const TArray<USequenceObject*>& ObjectsToRemove) override;
 
@@ -31,6 +32,9 @@ public:
 	DECLARE_FUNCTION(execRemoveSequenceObjects);
 
 	DECLARE_CLASS(UUISequence, USequence, 0, Engine)
+
+private:
+	void FindUIEvents(UClass* EventClass, TArray<UUIEvent*>& OutEvents) const;
 };
 
 class UUIStateSequence : public UUISequence
