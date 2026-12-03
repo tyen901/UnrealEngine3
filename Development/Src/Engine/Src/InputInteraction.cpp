@@ -26,6 +26,9 @@ static_assert(sizeof(FUIKeyRepeatData) == 0x10);
 static_assert(sizeof(FUIAxisEmulationData) == 0x14);
 static_assert(sizeof(UUIInteraction) == 0x1a8);
 static_assert(offsetof(UUIInteraction, SceneClientClass) == 0x74);
+static_assert(offsetof(UUIInteraction, SceneClient) == 0x78);
+static_assert(offsetof(UGameViewportClient, UIController) == 0x5c);
+static_assert(offsetof(UEngine, GameViewport) == 0x2c8);
 static_assert(offsetof(UUIInteraction, UISoundCueNames) == 0x88);
 static_assert(offsetof(UUIInteraction, UIInputConfig) == 0xa4);
 static_assert(offsetof(UUIInteraction, WidgetInputAliasLookupTable) == 0xa8);
@@ -270,6 +273,18 @@ UUIInteraction* UUIRoot::GetCurrentUIController()
 	return GEngine && GEngine->GameViewport ? GEngine->GameViewport->UIController : NULL;
 }
 
+UGameUISceneClient* UUIRoot::GetSceneClient()
+{
+	UUIInteraction* Controller = GetCurrentUIController();
+	return Controller ? Controller->SceneClient : NULL;
+}
+
+void UUIRoot::execGetSceneClient(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*(UGameUISceneClient**)Result = GetSceneClient();
+}
+
 void UUIRoot::execGetCurrentUIController(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
@@ -317,6 +332,21 @@ void UInteraction::Init()
 
 namespace
 {
+	const Native* FindUIRootNative(const TCHAR* Name)
+	{
+		if (appStrcmp(Name, TEXT("intUUIRootexecGetSceneClient")) == 0)
+		{
+			static const Native Func = static_cast<Native>(&UUIRoot::execGetSceneClient);
+			return &Func;
+		}
+		if (appStrcmp(Name, TEXT("intUUIRootexecGetCurrentUIController")) == 0)
+		{
+			static const Native Func = static_cast<Native>(&UUIRoot::execGetCurrentUIController);
+			return &Func;
+		}
+		return NULL;
+	}
+
 	const Native* FindInteractionNative(const TCHAR* Name)
 	{
 		if (appStrcmp(Name, TEXT("intUInteractionexecInit")) == 0)
@@ -326,6 +356,12 @@ namespace
 		}
 		return nullptr;
 	}
+}
+
+void InitializeRetailUIRootRegistrant(INT& Lookup)
+{
+	UUIRoot::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIRootNative);
 }
 
 void InitializeRetailInteractionRegistrant(INT& Lookup)

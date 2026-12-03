@@ -1740,7 +1740,9 @@ public:
 
 AUTOGENERATE_FUNCTION(UUIRoot,-1,execGetSceneClient);
 AUTOGENERATE_FUNCTION(UUIRoot,-1,execGetCurrentUIController);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UUIRoot,-1,execGetInputPlatformType);
+#endif
 AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execFindPlayerDataStoreIndex);
 AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execUnregisterDataStore);
 AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execRegisterDataStore);
@@ -1796,7 +1798,9 @@ FNativeFunctionLookup GEngineUUIRootNatives[] =
 { 
 	MAP_NATIVE(UUIRoot, execGetSceneClient)
 	MAP_NATIVE(UUIRoot, execGetCurrentUIController)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UUIRoot, execGetInputPlatformType)
+#endif
 	{NULL, NULL}
 };
 

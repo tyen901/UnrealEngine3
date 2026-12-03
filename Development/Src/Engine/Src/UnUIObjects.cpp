@@ -67,24 +67,6 @@ FString UUIRoot::GetInputPlatformTypeText( BYTE PlatformType )
 }
 
 /**
- * Returns the game's scene client.
- *
- * @return 	a pointer to the UGameUISceneClient instance currently managing the scenes for the UI System.
- */
-UGameUISceneClient* UUIRoot::GetSceneClient()
-{
-	UGameUISceneClient* SceneClient = NULL;
-
-	UUIInteraction* CurrentUIController = GetCurrentUIController();
-	if ( CurrentUIController != NULL )
-	{
-		SceneClient = CurrentUIController->SceneClient;
-	}
-
-	return SceneClient;
-}
-
-/**
  * Returns the platform type for the current input device.  This is not necessarily the platform the game is actually running
  * on; for example, if the game is running on a PC, but the player is using an Xbox controller, the current InputPlatformType
  * would be IPT_360.
@@ -127,12 +109,6 @@ EInputPlatformType UUIRoot::GetInputPlatformType( ULocalPlayer* OwningPlayer/*=N
 
 
 // exec wrappers
-void UUIRoot::execGetSceneClient( FFrame& Stack, RESULT_DECL )
-{
-	P_FINISH;
-	*(UGameUISceneClient**)Result=GetSceneClient();
-}
-
 void UUIRoot::execGetInputPlatformType( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_OBJECT_OPTX(ULocalPlayer,OwningPlayer,NULL);
