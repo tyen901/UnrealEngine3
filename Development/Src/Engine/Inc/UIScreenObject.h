@@ -13,12 +13,41 @@ class UUIObject;
 class UUIScene;
 class UUIState;
 
+enum EUIWidgetFace : BYTE
+{
+	UIFACE_Left,
+	UIFACE_Top,
+	UIFACE_Right,
+	UIFACE_Bottom,
+	UIFACE_MAX
+};
+
+enum EPositionEvalType : BYTE
+{
+	EVALPOS_None,
+	EVALPOS_PixelViewport,
+	EVALPOS_PixelScene,
+	EVALPOS_PixelOwner,
+	EVALPOS_PercentageViewport,
+	EVALPOS_PercentageOwner,
+	EVALPOS_PercentageScene,
+	EVALPOS_MAX
+};
+
+enum EUIAspectRatioConstraint : BYTE
+{
+	UIASPECTRATIO_AdjustNone,
+	UIASPECTRATIO_AdjustWidth,
+	UIASPECTRATIO_AdjustHeight,
+	UIASPECTRATIO_MAX
+};
+
 struct FUIScreenValue_Bounds
 {
-	FLOAT Value[4];
-	BYTE ScaleType[4];
-	BYTE bInvalidated[4];
-	BYTE AspectRatioMode;
+	FLOAT Value[UIFACE_MAX];
+	EPositionEvalType ScaleType[UIFACE_MAX];
+	BYTE bInvalidated[UIFACE_MAX];
+	EUIAspectRatioConstraint AspectRatioMode;
 };
 
 struct FPlayerInteractionData
@@ -76,6 +105,14 @@ public:
 	virtual void PreInitialize();
 	virtual void InitializeDefaultStates();
 	virtual void EnsureDefaultStates();
+	virtual void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
+	void NotifyResolutionChangedDelegate(const FVector2D& OldSize, const FVector2D& NewSize);
+	virtual void InvalidatePositionDependencies(EUIWidgetFace Face);
+	void InvalidatePosition(EUIWidgetFace Face);
+	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
+	virtual void RebuildKeyboardNavigation();
+	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
+
 	virtual UUIScreenObject* GetParent();
 	virtual const UUIScene* GetScene() const;
 	virtual UUIScene* GetScene();
@@ -127,6 +164,7 @@ public:
 
 protected:
 	INT GetSupportedPlayerCount() const;
+	void NotifyChildrenResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
 	void InitializePlayerTracking();
 
 private:

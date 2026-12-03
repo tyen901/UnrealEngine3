@@ -13,6 +13,9 @@ static_assert(sizeof(FPlayerInteractionData) == 0x08);
 static_assert(sizeof(FUIFocusPropagationData) == 0x14);
 static_assert(sizeof(UUIScreenObject) == 0x160);
 static_assert(offsetof(UUIScreenObject, Position) == 0x3c);
+static_assert(offsetof(FUIScreenValue_Bounds, ScaleType) == 0x10);
+static_assert(offsetof(FUIScreenValue_Bounds, bInvalidated) == 0x14);
+static_assert(offsetof(UUIObject, TabIndex) == 0x1c4);
 static_assert(offsetof(UUIScreenObject, Children) == 0x60);
 static_assert(offsetof(UUIScreenObject, InitialState) == 0x78);
 static_assert(offsetof(UUIScreenObject, StateStack) == 0x88);
@@ -146,6 +149,167 @@ void UUIScreenObject::InitializeDefaultStates()
 		{
 			CreateState(StateClass->GetDefaultObject<UUIState>());
 		}
+	}
+}
+
+
+void UUIScreenObject::InvalidatePositionDependencies(EUIWidgetFace)
+{
+}
+
+void UUIScreenObject::InvalidatePosition(EUIWidgetFace Face)
+{
+	Position.bInvalidated[Face] = TRUE;
+	InvalidatePositionDependencies(Face);
+}
+
+void UUIScreenObject::NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
+{
+	for (INT Index = 0; Index < UIFACE_MAX; ++Index)
+	{
+		const EPositionEvalType Scale = Position.ScaleType[Index];
+		if (Scale >= EVALPOS_PercentageViewport && Scale <= EVALPOS_PercentageScene)
+		{
+			InvalidatePosition(static_cast<EUIWidgetFace>(Index));
+		}
+	}
+	NotifyChildrenResolutionChanged(OldSize, NewSize);
+}
+
+void UUIScreenObject::NotifyChildrenResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
+{
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (UUIObject* Child = Children(Index))
+		{
+			Child->NotifyResolutionChanged(OldSize, NewSize);
+			Child->NotifyResolutionChangedDelegate(OldSize, NewSize);
+		}
+	}
+}
+
+UBOOL UUIScreenObject::IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget) const
+{
+	if (Position.bInvalidated[Face])
+	{
+		return FALSE;
+	}
+	if (!Widget)
+	{
+		return TRUE;
+	}
+	const FUIDockingSet& Dock = Widget->DockTargets;
+	if (Dock.TargetFace[Face] >= UIFACE_MAX)
+	{
+		return TRUE;
+	}
+	const EUIWidgetFace TargetFace = static_cast<EUIWidgetFace>(Dock.TargetFace[Face]);
+	const UUIObject* Target = Dock.TargetWidget[Face];
+	if (Target && Target != Dock.OwnerWidget)
+	{
+		return Target->IsPositionCurrent(TargetFace, Target);
+	}
+	const UUIScene* Scene = Widget->GetScene();
+	return Scene && Scene->IsPositionCurrent(TargetFace);
+}
+
+namespace
+{
+struct FWidgetTabOrder
+{
+	static INT Compare(const UUIObject* A, const UUIObject* B)
+	{
+		return static_cast<INT>(static_cast<UINT>(A->TabIndex) - static_cast<UINT>(B->TabIndex));
+	}
+};
+}
+
+void UUIScreenObject::RebuildKeyboardNavigation()
+{
+	for (INT PlayerIndex = 0; PlayerIndex < FocusPropagation.Num(); ++PlayerIndex)
+	{
+		FocusPropagation(PlayerIndex).FirstFocusTarget = NULL;
+		FocusPropagation(PlayerIndex).LastFocusTarget = NULL;
+		for (INT ChildIndex = 0; ChildIndex < Children.Num(); ++ChildIndex)
+		{
+			UUIObject* Child = Children(ChildIndex);
+			if (!Child->FocusPropagation.IsValidIndex(PlayerIndex))
+			{
+				Child->PreInitialize();
+			}
+			FUIFocusPropagationData& ChildFocus = Child->FocusPropagation(PlayerIndex);
+			ChildFocus.NextFocusTarget = NULL;
+			ChildFocus.PrevFocusTarget = NULL;
+		}
+		TArray<UUIObject*> Focusable;
+		for (INT ChildIndex = 0; ChildIndex < Children.Num(); ++ChildIndex)
+		{
+			UUIObject* Child = Children(ChildIndex);
+			if (Child && Child->CanAcceptFocus(PlayerIndex))
+			{
+				Focusable.AddItem(Child);
+			}
+		}
+		Sort<UUIObject*, FWidgetTabOrder>(Focusable.GetData(), Focusable.Num());
+		if (Focusable.Num())
+		{
+			FocusPropagation(PlayerIndex).FirstFocusTarget = Focusable(0);
+			FocusPropagation(PlayerIndex).LastFocusTarget = Focusable.Last();
+			for (INT ChildIndex = 0; ChildIndex < Focusable.Num(); ++ChildIndex)
+			{
+				FUIFocusPropagationData& ChildFocus = Focusable(ChildIndex)->FocusPropagation(PlayerIndex);
+				ChildFocus.NextFocusTarget = ChildIndex + 1 < Focusable.Num() ? Focusable(ChildIndex + 1) : NULL;
+				ChildFocus.PrevFocusTarget = ChildIndex > 0 ? Focusable(ChildIndex - 1) : NULL;
+			}
+		}
+	}
+}
+
+UBOOL UUIScreenObject::CanAcceptFocus(INT PlayerIndex)
+{
+	if (bHidden)
+	{
+		return FALSE;
+	}
+	for (UUIScreenObject* Widget = this; Widget; Widget = Widget->GetParent())
+	{
+		if (!Widget->HasActiveStateOfClass(UUIState_Enabled::StaticClass(), PlayerIndex, NULL))
+		{
+			return FALSE;
+		}
+	}
+	if (!AcceptsPlayerInput(PlayerIndex))
+	{
+		return FALSE;
+	}
+	if (!bNeverFocus)
+	{
+		for (INT Index = 0; Index < InactiveStates.Num(); ++Index)
+		{
+			if (InactiveStates(Index) && InactiveStates(Index)->IsA(UUIState_Focused::StaticClass()))
+			{
+				return TRUE;
+			}
+		}
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (Children(Index)->CanAcceptFocus(PlayerIndex))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+void UUIScreenObject::NotifyResolutionChangedDelegate(const FVector2D& OldSize, const FVector2D& NewSize)
+{
+	if (__NotifyResolutionChanged__Delegate.IsCallable(this))
+	{
+		struct FResolutionChangedParams
+		{
+			FVector2D OldViewportSize;
+			FVector2D NewViewportSize;
+		} Params = { OldSize, NewSize };
+		ProcessDelegate(ENGINE_NotifyResolutionChanged, &__NotifyResolutionChanged__Delegate, &Params);
 	}
 }
 

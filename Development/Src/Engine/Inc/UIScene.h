@@ -82,6 +82,17 @@ public:
 
 	void PreInitialize() override;
 	BYTE GetSceneInputMode();
+	enum ESceneRenderMode
+	{
+		SPLITRENDER_Fullscreen = 0,
+		SPLITRENDER_PlayerOwner = 1
+	};
+
+	virtual void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
+	virtual void RequestFormattingUpdate();
+	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
+	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
+
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;

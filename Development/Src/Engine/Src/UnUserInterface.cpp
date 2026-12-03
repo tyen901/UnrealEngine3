@@ -78,6 +78,7 @@ void UUISceneClient::InitializeClient()
  *
  * @param	inViewport	the viewport to use for rendering scenes
  */
+#if !UE3_RETAIL_TD
 void UUISceneClient::SetRenderViewport( FViewport* SceneViewport )
 {
 	RenderViewport = SceneViewport;
@@ -89,6 +90,8 @@ void UUISceneClient::SetRenderViewport( FViewport* SceneViewport )
 		}
 	}
 }
+
+#endif
 
 /**
  * Returns the current local to world screen projection matrix.
@@ -150,10 +153,12 @@ UBOOL UGameUISceneClient::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
  *
  * @param	SceneViewport	the viewport that was resized
  */
+#if !UE3_RETAIL_TD
 void UGameUISceneClient::NotifyViewportResized( FViewport* SceneViewport )
 {
 
 }
+#endif
 
 
 /**

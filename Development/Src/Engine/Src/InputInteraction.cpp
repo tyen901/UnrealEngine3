@@ -78,6 +78,99 @@ static_assert(offsetof(UUIScene, PlayerOwner) == 0x170);
 static_assert(offsetof(UUIScene, __GetSceneInputMode__Delegate) == 0x20c);
 static_assert(offsetof(UUIScreenObject, Opacity) == 0xb0);
 static_assert(NAME_Transient == 107);
+static_assert(offsetof(UUIScene, CurrentViewportSize) == 0x1f0);
+static_assert(offsetof(UUISceneClient, InvCanvasToScreen) == 0xb0);
+
+void UUISceneClient::SetRenderViewport(FViewport* SceneViewport)
+{
+	RenderViewport = SceneViewport;
+	Send(CALLBACK_ViewportResized, SceneViewport, 0);
+}
+
+UBOOL UUISceneClient::GetViewportOffset(const UUIScene*, FVector2D&) const
+{
+	return FALSE;
+}
+
+UBOOL UGameUISceneClient::GetViewportOffset(const UUIScene* Scene, FVector2D& OutOffset) const
+{
+	OutOffset = FVector2D(0.0f, 0.0f);
+	FVector2D Size;
+	if (Scene && Scene->PlayerOwner && Scene->SceneRenderMode == UUIScene::SPLITRENDER_PlayerOwner
+		&& Super::GetViewportSize(Scene, Size))
+	{
+		OutOffset.X = Scene->PlayerOwner->Origin.X * Size.X;
+		OutOffset.Y = Scene->PlayerOwner->Origin.Y * Size.Y;
+	}
+	return TRUE;
+}
+
+UBOOL UUISceneClient::GetViewportSize(const UUIScene*, FVector2D& OutSize) const
+{
+	if (!RenderViewport)
+	{
+		return FALSE;
+	}
+	OutSize = FVector2D(static_cast<FLOAT>(RenderViewport->GetSizeX()),
+		static_cast<FLOAT>(RenderViewport->GetSizeY()));
+	return TRUE;
+}
+
+UBOOL UGameUISceneClient::GetViewportSize(const UUIScene* Scene, FVector2D& OutSize) const
+{
+	const UBOOL bHasSize = Super::GetViewportSize(Scene, OutSize);
+	if (bHasSize && Scene && Scene->PlayerOwner && Scene->SceneRenderMode == UUIScene::SPLITRENDER_PlayerOwner)
+	{
+		OutSize.X *= Scene->PlayerOwner->Size.X;
+		OutSize.Y *= Scene->PlayerOwner->Size.Y;
+	}
+	return bHasSize;
+}
+
+void UGameUISceneClient::UpdateCanvasToScreen()
+{
+	FVector2D Size;
+	if (!GetViewportSize(NULL, Size))
+	{
+		Size = FVector2D(1024.0f, 768.0f);
+	}
+	CanvasToScreen = FCanvas::CalcBaseTransform3D(appTrunc(Size.X), appTrunc(Size.Y), 90.0f, GNearClippingPlane);
+	InvCanvasToScreen = CanvasToScreen.Inverse();
+}
+
+void UGameUISceneClient::Send(ECallbackEventType InType, FViewport* InViewport, UINT)
+{
+	if (InType != CALLBACK_ViewportResized || InViewport != RenderViewport || !RenderViewport)
+	{
+		return;
+	}
+	UpdateCanvasToScreen();
+	const FVector2D NewSize(static_cast<FLOAT>(InViewport->GetSizeX()),
+		static_cast<FLOAT>(InViewport->GetSizeY()));
+	for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+	{
+		UUIScene* Scene = ActiveScenes(Index);
+		const FVector2D OldSize = Scene->CurrentViewportSize;
+		Scene->CurrentViewportSize = NewSize;
+		Scene->NotifyResolutionChanged(OldSize, NewSize);
+		Scene->NotifyResolutionChangedDelegate(OldSize, NewSize);
+	}
+}
+
+void UGameUISceneClient::SetRenderViewport(FViewport* SceneViewport)
+{
+	const UBOOL bChanged = RenderViewport != SceneViewport;
+	Super::SetRenderViewport(SceneViewport);
+	if (bChanged)
+	{
+		for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+		{
+			UUIScene* Scene = ActiveScenes(Index);
+			Scene->RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+			Scene->RequestFormattingUpdate();
+		}
+	}
+}
 
 UUIScene* UGameUISceneClient::FindSceneByTag(FName SceneTag, ULocalPlayer* PlayerOwner) const
 {

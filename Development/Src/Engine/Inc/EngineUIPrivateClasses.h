@@ -1935,7 +1935,15 @@ public:
 	 *
 	 * @param	SceneViewport	the viewport that was resized
 	 */
+#if UE3_RETAIL_TD
+	void SetRenderViewport(FViewport* SceneViewport) override;
+	UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const override;
+	UBOOL GetViewportSize(const class UUIScene* Scene, FVector2D& OutSize) const override;
+	void Send(ECallbackEventType InType, FViewport* InViewport, UINT InMessage) override;
+	virtual void UpdateCanvasToScreen();
+#else
 	virtual void NotifyViewportResized( FViewport* SceneViewport );
+#endif
 
 	/**
 	 * Process an input event which interacts with the in-game scene debugging overlays

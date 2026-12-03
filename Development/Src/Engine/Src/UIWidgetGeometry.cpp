@@ -1,0 +1,338 @@
+#include "EnginePrivate.h"
+#include "UIObject.h"
+#include "UIScene.h"
+#include "EngineUIPrivateClasses.h"
+
+#if UE3_RETAIL_TD
+static_assert(offsetof(UUIObject, DockTargets) == 0x1c8);
+static_assert(offsetof(UUIObject, RenderBounds) == 0x200);
+static_assert(offsetof(UUIObject, Rotation) == 0x230);
+static_assert(offsetof(FUIRotation, TransformMatrix) == 0x10);
+static_assert(offsetof(FUIRotation, AnchorType) == 0x60);
+static_assert(offsetof(FUIDockingSet, TargetFace) == 0x2c);
+
+namespace
+{
+struct FPositionBasis
+{
+	FLOAT Origin;
+	FLOAT Scale;
+};
+
+UBOOL IsHorizontal(EUIWidgetFace Face)
+{
+	return Face == UIFACE_Left || Face == UIFACE_Right;
+}
+
+UBOOL IsPercentage(EPositionEvalType Scale)
+{
+	return Scale >= EVALPOS_PercentageViewport && Scale <= EVALPOS_PercentageScene;
+}
+
+FLOAT GetAxis(const FVector2D& Vector, UBOOL bHorizontal)
+{
+	return bHorizontal ? Vector.X : Vector.Y;
+}
+
+FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition = FALSE);
+FLOAT GetViewportPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding);
+
+FLOAT GetPixelExtent(UUIScreenObject& Widget, UBOOL bHorizontal, UBOOL bIgnorePadding)
+{
+	const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
+	const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+	return GetPositionPixels(Widget, Far, bIgnorePadding) - GetPositionPixels(Widget, Near, bIgnorePadding);
+}
+
+FVector2D GetCachedSceneSize(const UUIScene* Scene)
+{
+	return Scene && Scene->SceneClient ? Scene->CurrentViewportSize : FVector2D(1024.0f, 768.0f);
+}
+
+FPositionBasis GetPositionBasis(UUIScreenObject& Widget, EUIWidgetFace Face, EPositionEvalType Scale,
+	UBOOL bSelfAsOwner, UBOOL bIgnorePadding)
+{
+	const UBOOL bHorizontal = IsHorizontal(Face);
+	UUIScene* Scene = Widget.GetScene();
+	if (Scale == EVALPOS_PercentageViewport)
+	{
+		return FPositionBasis{ 0.0f, GetAxis(GetCachedSceneSize(Scene), bHorizontal) };
+	}
+	UUIScreenObject* Space = NULL;
+	const UBOOL bOwnerScale = Scale == EVALPOS_PixelOwner || Scale == EVALPOS_PercentageOwner;
+	if (bOwnerScale)
+	{
+		Space = bSelfAsOwner ? &Widget : Widget.GetParent();
+	}
+	if ((bOwnerScale && !Space) || Scale == EVALPOS_PixelScene || Scale == EVALPOS_PercentageScene)
+	{
+		Space = Scene != &Widget ? Scene : NULL;
+		if (Scene && !Space)
+		{
+			return FPositionBasis{ 0.0f, GetAxis(GetCachedSceneSize(Scene), bHorizontal) };
+		}
+	}
+	FPositionBasis Basis{ 0.0f, 1.0f };
+	if (Space)
+	{
+		const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
+		const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+		const UBOOL bFarFace = Face == Far;
+		Basis.Origin = GetViewportPositionPixels(bFarFace ? Widget : *Space, Near, bIgnorePadding);
+		if (IsPercentage(Scale))
+		{
+			Basis.Scale = bFarFace
+				? GetPixelExtent(*Space, bHorizontal, bIgnorePadding)
+				: GetViewportPositionPixels(*Space, Far, bIgnorePadding) - Basis.Origin;
+		}
+	}
+	return Basis;
+}
+
+UUIObject* GetDockTarget(const FUIDockingSet& Dock, EUIWidgetFace Face)
+{
+	return Dock.TargetWidget[Face] != Dock.OwnerWidget ? Dock.TargetWidget[Face] : NULL;
+}
+
+FLOAT GetDockPaddingPixels(UUIObject& Widget, EUIWidgetFace Face)
+{
+	const FUIDockingSet& Dock = Widget.DockTargets;
+	const FUIScreenValue_DockPadding& Padding = Dock.DockPadding;
+	const UBOOL bHorizontal = IsHorizontal(Face);
+	UUIScreenObject* Space = NULL;
+	switch (Padding.PaddingScaleType[Face])
+	{
+	case UIPADDINGEVAL_PercentTarget:
+		Space = GetDockTarget(Dock, Face);
+		if (!Space)
+		{
+			Space = Widget.GetScene();
+		}
+		break;
+	case UIPADDINGEVAL_PercentOwner:
+		Space = &Widget;
+		break;
+	case UIPADDINGEVAL_PercentScene:
+		Space = Widget.GetScene();
+		break;
+	case UIPADDINGEVAL_PercentViewport:
+		return Padding.PaddingValue[Face] * GetAxis(GetCachedSceneSize(Widget.GetScene()), bHorizontal);
+	default:
+		break;
+	}
+	return Space ? Padding.PaddingValue[Face] * GetPixelExtent(*Space, bHorizontal, TRUE) : Padding.PaddingValue[Face];
+}
+
+FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition)
+{
+	if (UUIObject* Object = Cast<UUIObject>(&Widget))
+	{
+		if (Widget.IsPositionCurrent(Face, Object))
+		{
+			return Object->RenderBounds[Face];
+		}
+		const FUIDockingSet& Dock = Object->DockTargets;
+		if (Dock.TargetFace[Face] < UIFACE_MAX)
+		{
+			UUIScreenObject* Target = GetDockTarget(Dock, Face);
+			if (!Target)
+			{
+				Target = Widget.GetScene();
+			}
+			if (Target)
+			{
+				const FLOAT TargetPosition = GetViewportPositionPixels(*Target, static_cast<EUIWidgetFace>(Dock.TargetFace[Face]), FALSE);
+				return TargetPosition + (bIgnorePadding ? 0.0f : GetDockPaddingPixels(*Object, Face));
+			}
+		}
+	}
+	const FPositionBasis Basis = GetPositionBasis(Widget, Face, Widget.Position.ScaleType[Face], FALSE, bIgnorePadding && !bViewportPosition);
+	return Widget.Position.Value[Face] * Basis.Scale + Basis.Origin;
+}
+
+FLOAT GetViewportPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding)
+{
+	FLOAT Value = GetPositionPixels(Widget, Face, bIgnorePadding, TRUE);
+	if (!bIgnorePadding)
+	{
+		UUIScene* Scene = Widget.GetScene();
+		FVector2D Offset;
+		if (Scene && Scene->SceneClient && Scene->SceneClient->GetViewportOffset(Scene, Offset))
+		{
+			Value += GetAxis(Offset, IsHorizontal(Face));
+		}
+	}
+	return Value;
+}
+
+FLOAT GetLocalPosition(UUIScreenObject& Widget, EUIWidgetFace Face)
+{
+	const FPositionBasis Basis = GetPositionBasis(Widget, Face, EVALPOS_PixelOwner, FALSE, FALSE);
+	return GetViewportPositionPixels(Widget, Face, FALSE) - Basis.Origin;
+}
+
+FLOAT GetAuthoredAnchorPosition(UUIObject& Widget, EUIWidgetFace Axis)
+{
+	const EPositionEvalType Scale = static_cast<EPositionEvalType>(Widget.Rotation.AnchorPosition.ScaleType[Axis]);
+	const FPositionBasis Input = GetPositionBasis(Widget, Axis, Scale, TRUE, FALSE);
+	const FPositionBasis Output = GetPositionBasis(Widget, Axis, EVALPOS_PixelOwner, TRUE, FALSE);
+	return Widget.Rotation.AnchorPosition.Value[Axis] * Input.Scale + Input.Origin - Output.Origin;
+}
+}
+
+void UUIObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale)
+{
+	const EPositionEvalType DestinationScale = Position.ScaleType[Face];
+	if (InputScale != DestinationScale)
+	{
+		const FPositionBasis Input = GetPositionBasis(*this, Face, InputScale, FALSE, FALSE);
+		const FPositionBasis Destination = GetPositionBasis(*this, Face, DestinationScale, FALSE, FALSE);
+		NewValue = (NewValue * Input.Scale + Input.Origin - Destination.Origin) / Destination.Scale;
+	}
+	const FLOAT PositionChangeTolerance = 1.0e-5f;
+	const UBOOL bChanged = Abs(Position.Value[Face] - NewValue) > PositionChangeTolerance;
+	if (bChanged)
+	{
+		if (UUIScene* Scene = GetScene())
+		{
+			Scene->RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+		}
+		InvalidatePosition(Face);
+	}
+	Position.Value[Face] = NewValue;
+	if (bChanged)
+	{
+		RebuildKeyboardNavigation();
+	}
+}
+
+void UUIObject::UpdateWidgetRenderTransform()
+{
+	FVector Anchor(0.0f, 0.0f, 0.0f);
+	switch (Rotation.AnchorType)
+	{
+	case RA_Absolute:
+		Anchor.X = GetAuthoredAnchorPosition(*this, UIFACE_Left);
+		Anchor.Y = GetAuthoredAnchorPosition(*this, UIFACE_Top);
+		break;
+	case RA_Center:
+		Anchor.X = GetPixelExtent(*this, TRUE, FALSE) * 0.5f;
+		Anchor.Y = GetPixelExtent(*this, FALSE, FALSE) * 0.5f;
+		break;
+	case RA_PivotLeft:
+		Anchor.X = Anchor.Y = GetPixelExtent(*this, FALSE, FALSE) * 0.5f;
+		break;
+	case RA_PivotRight:
+		Anchor.Y = GetPixelExtent(*this, FALSE, FALSE) * 0.5f;
+		Anchor.X = GetLocalPosition(*this, UIFACE_Right) - Anchor.Y;
+		break;
+	case RA_PivotTop:
+		Anchor.X = Anchor.Y = GetPixelExtent(*this, TRUE, FALSE) * 0.5f;
+		break;
+	case RA_PivotBottom:
+		Anchor.X = GetPixelExtent(*this, TRUE, FALSE) * 0.5f;
+		Anchor.Y = GetLocalPosition(*this, UIFACE_Bottom) - Anchor.X;
+		break;
+	case RA_UpperRight:
+		Anchor.X = GetPixelExtent(*this, TRUE, FALSE);
+		break;
+	case RA_LowerLeft:
+		Anchor.Y = GetPixelExtent(*this, FALSE, FALSE);
+		break;
+	case RA_LowerRight:
+		Anchor.X = GetPixelExtent(*this, TRUE, FALSE);
+		Anchor.Y = GetPixelExtent(*this, FALSE, FALSE);
+		break;
+	case RA_UpperLeft:
+	default:
+		break;
+	}
+	Rotation.TransformMatrix = FTranslationMatrix(FVector(-Anchor.X, -Anchor.Y, Rotation.AnchorPosition.ZDepth))
+		* FRotationMatrix(Rotation.Rotation) * FTranslationMatrix(Anchor);
+	RebuildKeyboardNavigation();
+}
+
+void UUIObject::NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
+{
+	for (INT Index = 0; Index < UIFACE_MAX; ++Index)
+	{
+		if (IsPercentage(Position.ScaleType[Index]))
+		{
+			InvalidatePosition(static_cast<EUIWidgetFace>(Index));
+		}
+	}
+
+	UUIScene* Scene = GetScene();
+	for (INT Axis = UIFACE_Left; Axis <= UIFACE_Top; ++Axis)
+	{
+		const EUIWidgetFace Near = static_cast<EUIWidgetFace>(Axis);
+		const EUIWidgetFace Far = static_cast<EUIWidgetFace>(Axis + UIFACE_Right);
+		const UBOOL bHorizontal = Axis == UIFACE_Left;
+		const UBOOL bFixedDockedExtent = bHorizontal ? DockTargets.bLockWidthWhenDocked : DockTargets.bLockHeightWhenDocked;
+		if (bFixedDockedExtent && IsPercentage(Position.ScaleType[Near])
+			&& DockTargets.TargetFace[Near] >= UIFACE_MAX && DockTargets.TargetFace[Far] < UIFACE_MAX)
+		{
+			Scene->CurrentViewportSize = OldSize;
+			const FLOAT OldExtent = GetPixelExtent(*this, bHorizontal, FALSE);
+			const FLOAT FarPosition = GetPositionPixels(*this, Far, FALSE);
+			Scene->CurrentViewportSize = NewSize;
+			SetPositionFromScale(Near, FarPosition - OldExtent, EVALPOS_PixelViewport);
+		}
+	}
+
+	if (Position.AspectRatioMode == UIASPECTRATIO_AdjustWidth && IsPercentage(Position.ScaleType[UIFACE_Right]))
+	{
+		Scene->CurrentViewportSize = OldSize;
+		const FLOAT OldWidth = GetPixelExtent(*this, TRUE, FALSE);
+		Scene->CurrentViewportSize = NewSize;
+		SetPositionFromScale(UIFACE_Right, OldWidth / (OldSize.Y / NewSize.Y), EVALPOS_PixelOwner);
+	}
+	else if (Position.AspectRatioMode == UIASPECTRATIO_AdjustHeight && IsPercentage(Position.ScaleType[UIFACE_Bottom]))
+	{
+		Scene->CurrentViewportSize = OldSize;
+		const FLOAT OldHeight = GetPixelExtent(*this, FALSE, FALSE);
+		Scene->CurrentViewportSize = NewSize;
+		SetPositionFromScale(UIFACE_Bottom, OldHeight / (OldSize.X / NewSize.X), EVALPOS_PixelOwner);
+	}
+
+	UpdateWidgetRenderTransform();
+	NotifyChildrenResolutionChanged(OldSize, NewSize);
+}
+
+
+void UUIObject::InvalidatePositionDependencies(EUIWidgetFace Face)
+{
+	const UBOOL bHorizontal = Face == UIFACE_Left || Face == UIFACE_Right;
+	const EUIWidgetFace NearFace = bHorizontal ? UIFACE_Left : UIFACE_Top;
+	const EUIWidgetFace FarFace = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+	const UBOOL bNear = Face == NearFace;
+	if (bNear && IsPositionCurrent(FarFace)
+		&& (Position.ScaleType[FarFace] == EVALPOS_PixelOwner
+			|| Position.ScaleType[FarFace] == EVALPOS_PercentageOwner))
+	{
+		Position.bInvalidated[FarFace] = TRUE;
+	}
+	if (!bNear && (bHorizontal ? DockTargets.bLockWidthWhenDocked : DockTargets.bLockHeightWhenDocked)
+		&& IsPositionCurrent(NearFace))
+	{
+		Position.bInvalidated[NearFace] = TRUE;
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (UUIObject* Child = Children(Index))
+		{
+			const EPositionEvalType ChildNearScale = Child->Position.ScaleType[NearFace];
+			if (Child->IsPositionCurrent(NearFace)
+				&& (ChildNearScale == EVALPOS_PercentageOwner || (bNear && ChildNearScale == EVALPOS_PixelOwner)))
+			{
+				Child->InvalidatePosition(NearFace);
+			}
+			if (Child->IsPositionCurrent(FarFace) && Child->Position.ScaleType[FarFace] == EVALPOS_PercentageOwner)
+			{
+				Child->InvalidatePosition(FarFace);
+			}
+		}
+	}
+}
+
+#endif

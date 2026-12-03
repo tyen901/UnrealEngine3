@@ -1587,6 +1587,9 @@ public:
     //## END PROPS UISceneClient
 
     FMatrix GetCanvasToScreen() const;
+#if UE3_RETAIL_TD
+    virtual UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;
+#endif
     FMatrix GetInverseCanvasToScreen() const;
     DECLARE_FUNCTION(execIsUIActive)
     {
@@ -1661,6 +1664,9 @@ public:
 	 * @param	inViewport	the viewport to use for rendering scenes
 	 */
 	virtual void SetRenderViewport( FViewport* SceneViewport );
+#if UE3_RETAIL_TD
+	virtual UBOOL GetViewportSize(const class UUIScene* Scene, FVector2D& OutSize) const;
+#endif
 
 	/**
 	 * Provides the scene client with a way to apply a platform input type other than the actual input type being used.

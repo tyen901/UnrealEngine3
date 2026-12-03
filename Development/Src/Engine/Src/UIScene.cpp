@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIScene.h"
+#include "UIObject.h"
 #include "EngineUIPrivateClasses.h"
 
 #include "SceneDataStore.h"
@@ -26,6 +27,67 @@ BYTE UUIScene::GetSceneInputMode()
 	BYTE InputMode = INPUTMODE_None;
 	ProcessDelegate(ENGINE_GetSceneInputMode, &__GetSceneInputMode__Delegate, &InputMode);
 	return InputMode;
+}
+
+
+void UUIScene::NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
+{
+	Super::NotifyResolutionChanged(OldSize, NewSize);
+	if (bIssuedPreRenderCallback)
+	{
+		RequestFormattingUpdate();
+	}
+	RebuildKeyboardNavigation();
+}
+
+void UUIScene::InvalidatePositionDependencies(EUIWidgetFace Face)
+{
+	const UBOOL bHorizontal = Face == UIFACE_Left || Face == UIFACE_Right;
+	const EUIWidgetFace NearFace = bHorizontal ? UIFACE_Left : UIFACE_Top;
+	const EUIWidgetFace FarFace = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+	const UBOOL bNear = Face == NearFace;
+	if (bNear && IsPositionCurrent(FarFace))
+	{
+		const EPositionEvalType FarScale = Position.ScaleType[FarFace];
+		if (FarScale == EVALPOS_PixelOwner || (bHorizontal
+			? FarScale == EVALPOS_PixelScene || FarScale == EVALPOS_PercentageScene
+			: FarScale == EVALPOS_PercentageOwner))
+		{
+			Position.bInvalidated[FarFace] = TRUE;
+		}
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (UUIObject* Child = Children(Index))
+		{
+			const EPositionEvalType ChildNearScale = Child->Position.ScaleType[NearFace];
+			if (Child->IsPositionCurrent(NearFace)
+				&& (ChildNearScale == EVALPOS_PercentageOwner || ChildNearScale == EVALPOS_PercentageScene
+					|| (bNear && (ChildNearScale == EVALPOS_PixelOwner || ChildNearScale == EVALPOS_PixelScene))))
+			{
+				Child->InvalidatePosition(NearFace);
+			}
+			const EPositionEvalType ChildFarScale = Child->Position.ScaleType[FarFace];
+			if (Child->IsPositionCurrent(FarFace)
+				&& (ChildFarScale == EVALPOS_PercentageOwner || ChildFarScale == EVALPOS_PercentageScene))
+			{
+				Child->InvalidatePosition(FarFace);
+			}
+		}
+	}
+}
+
+void UUIScene::RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles)
+{
+	bUpdateDockingStack |= bDocking != FALSE;
+	bUpdateScenePositions |= bPositions != FALSE;
+	bUpdateNavigationLinks |= bNavigation != FALSE;
+	bRefreshWidgetStyles |= bWidgetStyles != FALSE;
+}
+
+void UUIScene::RequestFormattingUpdate()
+{
+	bRefreshStringFormatting = TRUE;
 }
 
 const UUIScene* UUIScene::GetScene() const

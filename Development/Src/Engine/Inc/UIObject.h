@@ -28,10 +28,20 @@ struct FUINavigationData
 	BYTE bNullOverride[4];
 };
 
+enum EUIDockPaddingEvalType : BYTE
+{
+	UIPADDINGEVAL_Pixels,
+	UIPADDINGEVAL_PercentTarget,
+	UIPADDINGEVAL_PercentOwner,
+	UIPADDINGEVAL_PercentScene,
+	UIPADDINGEVAL_PercentViewport,
+	UIPADDINGEVAL_MAX
+};
+
 struct FUIScreenValue_DockPadding
 {
 	FLOAT PaddingValue[4];
-	BYTE PaddingScaleType[4];
+	EUIDockPaddingEvalType PaddingScaleType[4];
 };
 
 struct FUIDockingSet
@@ -53,12 +63,27 @@ struct FUIAnchorPosition
 	FLOAT ZDepth;
 };
 
+enum ERotationAnchor : BYTE
+{
+	RA_Absolute,
+	RA_Center,
+	RA_PivotLeft,
+	RA_PivotRight,
+	RA_PivotTop,
+	RA_PivotBottom,
+	RA_UpperLeft,
+	RA_UpperRight,
+	RA_LowerLeft,
+	RA_LowerRight,
+	RA_MAX
+};
+
 struct FUIRotation
 {
 	FRotator Rotation;
 	FMatrix TransformMatrix;
 	FUIAnchorPosition AnchorPosition;
-	BYTE AnchorType;
+	ERotationAnchor AnchorType;
 };
 
 struct FUIDataStoreBinding
@@ -124,10 +149,18 @@ public:
 	FScriptDelegate __OnContextMenuItemSelected__Delegate;
 	FScriptDelegate __OnUIAnimEnd__Delegate;
 
+	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
+	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
+	UBOOL CanAcceptFocus(INT PlayerIndex) override;
+
 	UUIScreenObject* GetParent() override;
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
 
 	DECLARE_ABSTRACT_CLASS(UUIObject, UUIScreenObject, 0, Engine)
+
+private:
+	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale);
+	void UpdateWidgetRenderTransform();
 };
 #endif

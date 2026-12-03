@@ -26,6 +26,12 @@ UUIScreenObject* UUIObject::GetParent()
 	return OwnerScene;
 }
 
+UBOOL UUIObject::CanAcceptFocus(INT PlayerIndex)
+{
+	const INT PRIVATE_NotFocusable = 0x04;
+	return !(PrivateFlags & PRIVATE_NotFocusable) && Super::CanAcceptFocus(PlayerIndex);
+}
+
 const UUIScene* UUIObject::GetScene() const
 {
 	return OwnerScene;
