@@ -89,7 +89,7 @@ public:
 	virtual void UpdateScene();
 	void IssuePreRenderCallback() override;
 	void RefreshPrimitiveUsage();
-	virtual void RefreshSceneFormatting();
+	void RefreshSceneFormatting() override;
 	void RefreshSceneStyles();
 	void BuildDockingStack();
 	void ResolveScenePositions();

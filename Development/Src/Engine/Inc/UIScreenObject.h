@@ -133,6 +133,7 @@ public:
 	virtual void InitializeScenePrimitives(FSceneInterface* PrimitiveScene);
 	virtual void PreRenderScenePrimitives(FSceneInterface* PrimitiveScene);
 	virtual void IssuePreRenderCallback();
+	virtual void RefreshSceneFormatting() {}
 	void Render_Child(FCanvas* Canvas, UUIObject& Child);
 
 	virtual UUIScreenObject* GetParent();

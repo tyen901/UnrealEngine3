@@ -4,6 +4,7 @@
 #include "UIScene.h"
 #include "EngineUIPrivateClasses.h"
 #include "UISkin.h"
+#include "UIState.h"
 #include "UIStyle.h"
 #include "UIStyleResolver.h"
 
@@ -216,10 +217,105 @@ UBOOL UUIObject::ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag
 	return bResolved;
 }
 
+void UUIObject::SetStyleDirtiness(UBOOL bDirty, UUIState* State)
+{
+	FStylePropertyMap Styles;
+	CollectStyleProperties(*this, NAME_None, NULL, Styles);
+	State = State ? State : GetCurrentState(INDEX_NONE);
+	for (FStylePropertyMap::TIterator It(Styles); It; ++It)
+	{
+		check(It.Value()->ResolvedStyle);
+		UUIStyle_Data* Data = It.Value()->ResolvedStyle->GetStyleForState(State);
+		check(Data);
+		Data->SetDirtiness(bDirty);
+	}
+}
+
 void UUIObject::OnStyleResolved(UUIStyle*, const FName&, INT, UBOOL)
 {
 }
 
+UBOOL UUIObject::AddDockingNodes(TArray<FUIDockingNode>& Stack)
+{
+	UBOOL bValid = TRUE;
+	for (INT FaceIndex = 0; FaceIndex < UIFACE_MAX; ++FaceIndex)
+	{
+		if (!AddDockingNode(Stack, static_cast<EUIWidgetFace>(FaceIndex)))
+		{
+			bValid = FALSE;
+		}
+		DockTargets.bResolved[FaceIndex] = FALSE;
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (Children(Index)->AddDockingNodes(Stack))
+		{
+			bValid = FALSE;
+		}
+	}
+	return bValid;
+}
+
+UBOOL UUIObject::AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face)
+{
+	for (INT Index = 0; Index < Stack.Num(); ++Index)
+	{
+		if (Stack(Index).Widget == this && Stack(Index).Face == Face)
+		{
+			return TRUE;
+		}
+	}
+
+	if (DockTargets.bLinking[Face])
+	{
+		if (GIsGame)
+		{
+			UUIScene* Scene = GetScene();
+			Scene->ProcessEvent(Scene->FindFunctionChecked(ENGINE_LogDockingStack), NULL);
+		}
+		return FALSE;
+	}
+
+	DockTargets.bLinking[Face] = TRUE;
+	UBOOL bValid = TRUE;
+	UUIObject* Target = DockTargets.TargetWidget[Face];
+	if (Target && Target != DockTargets.OwnerWidget)
+	{
+		bValid = Target->AddDockingNode(Stack, static_cast<EUIWidgetFace>(DockTargets.TargetFace[Face]));
+	}
+	else if (DockTargets.TargetFace[Face] >= UIFACE_MAX)
+	{
+		if (Face == UIFACE_Right)
+		{
+			bValid = AddDockingNode(Stack, UIFACE_Left);
+		}
+		else if (Face == UIFACE_Bottom)
+		{
+			bValid = AddDockingNode(Stack, UIFACE_Top);
+		}
+		else
+		{
+			const EUIWidgetFace Opposite = Face == UIFACE_Left ? UIFACE_Right : UIFACE_Bottom;
+			if (DockTargets.TargetFace[Opposite] < UIFACE_MAX)
+			{
+				bValid = AddDockingNode(Stack, Opposite);
+			}
+		}
+	}
+	Stack.AddItem(FUIDockingNode{ this, Face });
+	DockTargets.bLinking[Face] = FALSE;
+	return bValid;
+}
+
+namespace UE3::RetailEngine
+{
+void ResolveDockingFace(UUIObject& Widget, EUIWidgetFace Face);
+}
+
+void UUIObject::ResolveFacePosition(EUIWidgetFace Face)
+{
+	UE3::RetailEngine::ResolveDockingFace(*this, Face);
+}
 
 void UUIObject::InitializeWidgetID()
 {

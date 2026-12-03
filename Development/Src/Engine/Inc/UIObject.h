@@ -9,6 +9,7 @@
 
 class IUIDataStoreSubscriber;
 class IUIStyleResolver;
+struct FUIDockingNode;
 class UUIAnimationSeq;
 class UUIDataStore;
 class UUIStyle;
@@ -164,6 +165,10 @@ public:
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
 	virtual void TickAnimations(FLOAT DeltaTime);
+	virtual UBOOL AddDockingNodes(TArray<FUIDockingNode>& Stack);
+	virtual UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
+	virtual void ResolveFacePosition(EUIWidgetFace Face);
+	void UpdateRenderBoundsVertices(UBOOL bRecurse);
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Created(UUIScreenObject* CreatorContainer) override;
@@ -175,6 +180,7 @@ public:
 	UBOOL DeactivateState(UUIState* State, INT PlayerIndex) override;
 
 	UBOOL ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty);
+	virtual void SetStyleDirtiness(UBOOL bDirty, UUIState* State);
 	virtual void Render_Widget(FCanvas* Canvas) {}
 	virtual void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName,
 		INT StyleIndex, UBOOL bChanged);

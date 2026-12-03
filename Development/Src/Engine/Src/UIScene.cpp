@@ -357,6 +357,75 @@ void UUIScene::RefreshPrimitiveUsage()
 	}
 }
 
+void UUIScene::RefreshSceneFormatting()
+{
+	const TArray<UUIObject*> Widgets = GetChildren(TRUE, NULL);
+	for (INT Index = 0; Index < Widgets.Num(); ++Index)
+	{
+		Widgets(Index)->RefreshSceneFormatting();
+	}
+}
+
+void UUIScene::RefreshSceneStyles()
+{
+	const TArray<UUIObject*> Widgets = GetChildren(TRUE, NULL);
+	for (INT Index = 0; Index < Widgets.Num(); ++Index)
+	{
+		if (UUIObject* Widget = Widgets(Index))
+		{
+			Widget->SetStyleDirtiness(TRUE, NULL);
+			Widget->ResolveStyles(FALSE, NAME_None, NULL);
+		}
+	}
+}
+
+void UUIScene::BuildDockingStack()
+{
+	DockingStack.Empty((GetObjectCount() - 1) * UIFACE_MAX);
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->AddDockingNodes(DockingStack);
+	}
+	bUpdateDockingStack = FALSE;
+	RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->Send(CALLBACK_UIEditor_ModifiedRenderOrder, this);
+	}
+}
+
+void UUIScene::ResolveScenePositions()
+{
+	bUpdateScenePositions = FALSE;
+	bUpdateNavigationLinks = TRUE;
+	for (INT Index = 0; Index < DockingStack.Num(); ++Index)
+	{
+		const FUIDockingNode& Node = DockingStack(Index);
+		Node.Widget->DockTargets.bResolved[Node.Face] = FALSE;
+		Node.Widget->Position.bInvalidated[Node.Face] = TRUE;
+	}
+	for (INT Face = UIFACE_Left; Face < UIFACE_MAX; ++Face)
+	{
+		Position.bInvalidated[Face] = FALSE;
+	}
+
+	bResolvingScenePositions = TRUE;
+	for (INT Index = 0; Index < DockingStack.Num(); ++Index)
+	{
+		const FUIDockingNode& Node = DockingStack(Index);
+		Node.Widget->ResolveFacePosition(static_cast<EUIWidgetFace>(Node.Face));
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->UpdateRenderBoundsVertices(TRUE);
+	}
+	bResolvingScenePositions = FALSE;
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->Send(CALLBACK_UIEditor_RefreshScenePositions);
+	}
+}
+
 void UUIScene::TickScene(FLOAT)
 {
 	UpdateScene();

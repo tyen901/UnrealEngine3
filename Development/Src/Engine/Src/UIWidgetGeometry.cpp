@@ -379,6 +379,70 @@ void UUIObject::UpdateWidgetRenderTransform()
 	RebuildKeyboardNavigation();
 }
 
+void UUIObject::UpdateRenderBoundsVertices(UBOOL bRecurse)
+{
+	UBOOL bTransformed = FALSE;
+	for (const UUIObject* Widget = this; Widget; Widget = Widget->Owner)
+	{
+		if (!(Widget->Rotation.TransformMatrix == FMatrix::Identity) || Widget->ZDepth != 0.f)
+		{
+			bTransformed = TRUE;
+			break;
+		}
+	}
+
+	if (bTransformed)
+	{
+		const FLOAT Left = GetPositionInViewport(UIFACE_Left);
+		const FLOAT Top = GetPositionInViewport(UIFACE_Top);
+		const FLOAT Right = GetPositionInViewport(UIFACE_Right);
+		const FLOAT Bottom = GetPositionInViewport(UIFACE_Bottom);
+		const FVector4 Corners[] =
+		{
+			FVector4(Left, Top, 0.f, 1.f),
+			FVector4(Right, Top, 0.f, 1.f),
+			FVector4(Right, Bottom, 0.f, 1.f),
+			FVector4(Left, Bottom, 0.f, 1.f),
+		};
+
+		UUIScene* Scene = GetScene();
+		UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+		FViewport* Viewport = Client ? Client->RenderViewport : NULL;
+		if (Viewport)
+		{
+			const FMatrix Transform = Client->GetCanvasToScreen(this);
+			FVector2D Offset(0.f, 0.f);
+			Client->GetViewportOffset(Scene, Offset);
+			const FLOAT Width = static_cast<FLOAT>(Viewport->GetSizeX());
+			const FLOAT Height = static_cast<FLOAT>(Viewport->GetSizeY());
+			const FLOAT InvScale = 1.f / Client->GetViewportScale(Scene);
+			for (INT CornerIndex = 0; CornerIndex < ARRAY_COUNT(Corners); ++CornerIndex)
+			{
+				const FVector4 Clip = Transform.TransformFVector4(Corners[CornerIndex]);
+				const FLOAT InvW = 1.f / Clip.W;
+				RenderBoundsVertices[CornerIndex] = FVector2D(
+					((Clip.X * InvW + 1.f) * 0.5f * Width - Offset.X + GPixelCenterOffset) * InvScale,
+					((0.5f - Clip.Y * InvW * 0.5f) * Height - Offset.Y + GPixelCenterOffset) * InvScale);
+			}
+		}
+		else
+		{
+			for (INT CornerIndex = 0; CornerIndex < ARRAY_COUNT(Corners); ++CornerIndex)
+			{
+				RenderBoundsVertices[CornerIndex] = FVector2D(0.f, 0.f);
+			}
+		}
+	}
+
+	if (bRecurse)
+	{
+		for (INT Index = 0; Index < Children.Num(); ++Index)
+		{
+			Children(Index)->UpdateRenderBoundsVertices(TRUE);
+		}
+	}
+}
+
 void UUIObject::NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize)
 {
 	for (INT Index = 0; Index < UIFACE_MAX; ++Index)

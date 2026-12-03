@@ -1665,6 +1665,7 @@ public:
     FMatrix GetInverseCanvasToScreen(class UUIObject* Widget = NULL) const;
     virtual void UpdateCanvasToScreen() PURE_VIRTUAL(UUISceneClient::UpdateCanvasToScreen, );
     virtual UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;
+    virtual FLOAT GetViewportScale(const class UUIScene*) const { return 1.f; }
     DECLARE_FUNCTION(execGetCanvasToScreen);
     DECLARE_FUNCTION(execGetInverseCanvasToScreen);
     DECLARE_FUNCTION(execUpdateCanvasToScreen);
