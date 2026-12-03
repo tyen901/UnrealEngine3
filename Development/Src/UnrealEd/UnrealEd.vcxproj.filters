@@ -654,6 +654,21 @@
     <ClCompile Include="Src\UnPackageTools.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\DumpEmittersCommandlet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\DumpLightmapInfoCommandlet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\ExportLocCommandlet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\FindDuplicateKismetObjectsCommandlet.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\PackageHelperFunctions.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnPackageUtilities.cpp">
       <Filter>Src</Filter>
     </ClCompile>

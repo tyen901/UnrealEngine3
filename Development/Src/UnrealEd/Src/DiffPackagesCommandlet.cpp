@@ -4,7 +4,15 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "FConfigCacheIni.h"
+#include "../Inc/DiffPackagesCommandlet.h"
+
+static_assert(sizeof(UDiffPackagesCommandlet) == 0x94);
+#else
 #include "UnrealEd.h"
+#endif
 
 // the maximum number of packages that can be compared
 #define MAX_PACKAGECOUNT 3
@@ -15,6 +23,15 @@
 // whether to skip levels when building the initial diff sets (for debugging)
 #define OPTIMIZE_LEVEL_DIFFS 1
 
+
+FString UDiffPackagesCommandlet::GetPackageLabel(INT Index) const
+{
+#if UE3_RETAIL_TD
+	return Packages[Index] ? Packages[Index]->GetName() : FString(TEXT("None"));
+#else
+	return PackageFilenames[Index];
+#endif
+}
 
 static const TCHAR* GetDiffTypeText( EObjectDiff DiffType, const INT NumPackages )
 {
@@ -617,9 +634,15 @@ UBOOL UDiffPackagesCommandlet::Initialize( const TCHAR* Parms )
 
 					// to avoid conflicts when loading packages from different locations that have the same name, create a dummy package to contain
 					// the file we're about the load - this will prevent the second/third versions of the file from replacing the first version when loaded.
+#if UE3_RETAIL_TD
+					Package = CreatePackage(NULL, TEXT("FirstPackage"));
+#else
 					Package = CreatePackage(NULL, TEXT("Package_A"));
+#endif
 					Packages[0] = LoadPackage(Package, *Filename, LOAD_None);
+#if !UE3_RETAIL_TD
 					PackageFilenames[0] = FFilename(Filename).GetBaseFilename();
+#endif
 					NumPackages++;
 				}
 				else if ( bSecondPackage )
@@ -628,9 +651,15 @@ UBOOL UDiffPackagesCommandlet::Initialize( const TCHAR* Parms )
 
 					// to avoid conflicts when loading packages from different locations that have the same name, create a dummy package to contain
 					// the file we're about the load - this will prevent the second/third versions of the file from replacing the first version when loaded.
+#if UE3_RETAIL_TD
+					Package = CreatePackage(NULL, TEXT("SecondPackage"));
+#else
 					Package = CreatePackage(NULL, TEXT("Package_B"));
+#endif
 					Packages[1] = LoadPackage(Package, *Filename, LOAD_None);
+#if !UE3_RETAIL_TD
 					PackageFilenames[1] = FFilename(Filename).GetBaseFilename();
+#endif
 					NumPackages++;
 				}
 				else if ( bAncestorPackage )
@@ -639,9 +668,15 @@ UBOOL UDiffPackagesCommandlet::Initialize( const TCHAR* Parms )
 
 					// to avoid conflicts when loading packages from different locations that have the same name, create a dummy package to contain
 					// the file we're about the load - this will prevent the second/third versions of the file from replacing the first version when loaded.
+#if UE3_RETAIL_TD
+					Package = CreatePackage(NULL, TEXT("AncestorPackage"));
+#else
 					Package = CreatePackage(NULL, TEXT("Package_C"));
+#endif
 					Packages[2] = LoadPackage(Package, *Filename, LOAD_None);
+#if !UE3_RETAIL_TD
 					PackageFilenames[2] = FFilename(Filename).GetBaseFilename();
+#endif
 					NumPackages++;
 				}
 
@@ -684,6 +719,7 @@ UBOOL UDiffPackagesCommandlet::Initialize( const TCHAR* Parms )
 	}
 
 	// if the filenames are identical (different directories) then apply a suffix so we can distinguish them
+#if !UE3_RETAIL_TD
 	if (PackageFilenames[0] == PackageFilenames[2] || PackageFilenames[1] == PackageFilenames[2])
 	{
 		PackageFilenames[2] += TEXT(" (O)");
@@ -699,6 +735,7 @@ UBOOL UDiffPackagesCommandlet::Initialize( const TCHAR* Parms )
 	{
 		PackageFilenames[i] = PackageFilenames[i].RightPad(LongestLen);
 	}
+#endif
 
 	// now process the switches
 	if ( Switches.ContainsItem(TEXT("FULL")) )
@@ -1149,8 +1186,8 @@ EObjectDiff UDiffPackagesCommandlet::DiffObjects(UObject* ObjA, UObject* ObjB, U
 						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("(%s) %s::%s"), GetDiffTypeText(PropDiff.DiffType,NumPackages), *FullPath, *PropName));
 
 						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     Was: %s"), *PropTextAncestor));
-						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[0], *PropTextA));
-						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[1], *PropTextB));
+						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(0), *PropTextA));
+						AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(1), *PropTextB));
 					}
 
 					// accumulate diff types
@@ -1176,8 +1213,8 @@ EObjectDiff UDiffPackagesCommandlet::DiffObjects(UObject* ObjA, UObject* ObjB, U
 					}
 
 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("(%s) %s::%s"), GetDiffTypeText(PropDiff.DiffType,NumPackages), *FullPath, *PropName));
-					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[0], *PropTextA));
-					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[1], *PropTextB));
+					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(0), *PropTextA));
+					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(1), *PropTextB));
 
 					// accumulate diff types
 					OverallDiffType = OD_ABConflict;
@@ -1584,8 +1621,8 @@ EObjectDiff UDiffPackagesCommandlet::CompareNativePropertyValues( UObject* ObjA,
 // 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("(%s) %s::%s"), GetDiffTypeText(PropDiff.DiffType,NumPackages), *FullPath, *PropName));
 // 
 // 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     Was: %s"), *PropTextAncestor));
-// 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[0], *PropTextA));
-// 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[1], *PropTextB));
+// 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(0), *PropTextA));
+// 					AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(1), *PropTextB));
 
 					NativeDataComparison.DiffType = OD_ABConflict;
 					AppendComparisonResultText(NativeDataComparison.DiffText, FString::Printf(TEXT("(%s) %s"),
@@ -1599,8 +1636,8 @@ EObjectDiff UDiffPackagesCommandlet::CompareNativePropertyValues( UObject* ObjA,
 				FString ObjectPathName = ObjA ? ObjA->GetFullName(Packages[0]) : ObjB->GetFullName(Packages[1]);
 // 				CurrentPropertyComparison.DiffType = OD_ABConflict;
 // 				AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("(%s) %s::%s"), GetDiffTypeText(PropDiff.DiffType,NumPackages), *ObjectPathName, *PropName));
-// 				AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[0], *PropTextA));
-// 				AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *PackageFilenames[1], *PropTextB));
+// 				AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(0), *PropTextA));
+// 				AppendComparisonResultText(PropDiff.DiffText, FString::Printf(TEXT("     %s: %s"), *GetPackageLabel(1), *PropTextB));
 
 				// accumulate diff types
 				NativeDataComparison.DiffType = OD_ABConflict;
@@ -1636,3 +1673,13 @@ EObjectDiff UDiffPackagesCommandlet::CompareNativePropertyValues( UObject* ObjA,
 }
 
 IMPLEMENT_CLASS(UDiffPackagesCommandlet)
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassDiffPackagesCommandlet()
+{
+    return UDiffPackagesCommandlet::StaticClass();
+}
+}
+#endif

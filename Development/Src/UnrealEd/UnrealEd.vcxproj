@@ -182,6 +182,10 @@
     <ClCompile Include="Src\UAnalyzeScriptCommandlet.cpp" />
     <ClCompile Include="Src\UBatchExportCommandlet.cpp" />
     <ClCompile Include="Src\UExamineOutersCommandlet.cpp" />
+    <ClCompile Include="Src\DumpEmittersCommandlet.cpp" />
+    <ClCompile Include="Src\DumpLightmapInfoCommandlet.cpp" />
+    <ClCompile Include="Src\ExportLocCommandlet.cpp" />
+    <ClCompile Include="Src\FindDuplicateKismetObjectsCommandlet.cpp" />
     <ClCompile Include="Src\UBrushBuilder.cpp" />
     <ClCompile Include="Src\UContentCommandlets.cpp" />
     <ClCompile Include="Src\UDatabaseCommandlets.cpp" />
@@ -252,6 +256,7 @@
     <ClCompile Include="Src\UnPackageTools.cpp" />
     <ClCompile Include="Src\UnAnalyzeContent.cpp" />
     <ClCompile Include="Src\UnPackageUtilities.cpp" />
+    <ClCompile Include="Src\PackageHelperFunctions.cpp" />
     <ClCompile Include="Src\SavePackageHelper.cpp" />
     <ClCompile Include="Src\UnParams.cpp" />
     <ClCompile Include="Src\UnPrecompileShadersCommandlet.cpp" />
