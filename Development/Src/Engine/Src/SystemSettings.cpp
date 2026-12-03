@@ -76,6 +76,7 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "Bloom" ), &GSystemSettings.bAllowBloom, &SimpleBool, TEXT( "Whether to allow bloom." ) },
 #if UE3_RETAIL_NATIVE_LOOKUP
 	{ SST_BOOL, SSI_SCALABILITY, TEXT("QualityBloom"), &GSystemSettings.bAllowQualityBloom, &SimpleBool, TEXT("Gather depth of field and bloom with full-resolution samples.") },
+	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdSunHaze"), &GSystemSettings.bAllowTdSunHaze, &SimpleBool, TEXT("Enable sun haze.") },
 	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdTonemapping"), &GSystemSettings.bAllowTdTonemapping, &SimpleBool, TEXT("Enable the game tone mapping pass.") },
 #endif
 	/** Whether to allow light shafts. */

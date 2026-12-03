@@ -262,6 +262,7 @@ public:
 	UBOOL	bAllowBloom;
 #if UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bAllowQualityBloom;
+	UBOOL bAllowTdSunHaze;
 	UBOOL bAllowTdTonemapping;
 #endif
 	/** Whether to allow light shafts.									*/
