@@ -12658,15 +12658,13 @@ class APlayerStart : public ANavigationPoint
 {
 public:
     //## BEGIN PROPS PlayerStart
+    class URequestedTextureResources* PlayerStartTextureResources;
     BITFIELD bEnabled:1;
     BITFIELD bPrimaryStart:1;
-    BITFIELD bBestStart:1;
-    INT TeamIndex;
-    INT Score;
-    INT SelectionIndex;
     //## END PROPS PlayerStart
 
     DECLARE_CLASS(APlayerStart,ANavigationPoint,0,Engine)
+    void Serialize(FArchive& Ar) override;
 #if WITH_EDITOR
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
 #endif
@@ -13555,44 +13553,10 @@ public:
     class UTexture2D* Sprite;
     BITFIELD bIsScreenSizeScaled:1;
     FLOAT ScreenSize;
-    FLOAT U;
-    FLOAT UL;
-    FLOAT V;
-    FLOAT VL;
-#if WITH_EDITORONLY_DATA
-    FName SpriteCategoryName;
-#endif // WITH_EDITORONLY_DATA
     //## END PROPS SpriteComponent
 
-    virtual void SetSprite(class UTexture2D* NewSprite);
-    virtual void SetUV(INT NewU,INT NewUL,INT NewV,INT NewVL);
-    virtual void SetSpriteAndUV(class UTexture2D* NewSprite,INT NewU,INT NewUL,INT NewV,INT NewVL);
-    DECLARE_FUNCTION(execSetSprite)
-    {
-        P_GET_OBJECT(UTexture2D,NewSprite);
-        P_FINISH;
-        this->SetSprite(NewSprite);
-    }
-    DECLARE_FUNCTION(execSetUV)
-    {
-        P_GET_INT(NewU);
-        P_GET_INT(NewUL);
-        P_GET_INT(NewV);
-        P_GET_INT(NewVL);
-        P_FINISH;
-        this->SetUV(NewU,NewUL,NewV,NewVL);
-    }
-    DECLARE_FUNCTION(execSetSpriteAndUV)
-    {
-        P_GET_OBJECT(UTexture2D,NewSprite);
-        P_GET_INT(NewU);
-        P_GET_INT(NewUL);
-        P_GET_INT(NewV);
-        P_GET_INT(NewVL);
-        P_FINISH;
-        this->SetSpriteAndUV(NewSprite,NewU,NewUL,NewV,NewVL);
-    }
-    DECLARE_CLASS(USpriteComponent,UPrimitiveComponent,0,Engine)
+    void SetSprite(class UTexture2D* NewSprite);
+    DECLARE_CLASS_NOEXPORT(USpriteComponent,UPrimitiveComponent,0,Engine)
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
 	virtual void UpdateBounds();
 };
@@ -21711,9 +21675,6 @@ AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execTransformHitLocation);
 AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execTransformVectorDir);
 AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execTransformActor);
 AUTOGENERATE_FUNCTION(UHeightFogComponent,-1,execSetEnabled);
-AUTOGENERATE_FUNCTION(USpriteComponent,-1,execSetSpriteAndUV);
-AUTOGENERATE_FUNCTION(USpriteComponent,-1,execSetUV);
-AUTOGENERATE_FUNCTION(USpriteComponent,-1,execSetSprite);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetEnabled);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurOpacity);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurFalloffExponent);
@@ -22779,9 +22740,6 @@ FNativeFunctionLookup GEngineUCylinderComponentNatives[] =
 
 FNativeFunctionLookup GEngineUSpriteComponentNatives[] = 
 { 
-	MAP_NATIVE(USpriteComponent, execSetSpriteAndUV)
-	MAP_NATIVE(USpriteComponent, execSetUV)
-	MAP_NATIVE(USpriteComponent, execSetSprite)
 	{NULL, NULL}
 };
 
@@ -23636,11 +23594,7 @@ VERIFY_CLASS_OFFSET_NODIE(ULineBatchComponent,LineBatchComponent,DefaultLifeTime
 VERIFY_CLASS_SIZE_NODIE(ULineBatchComponent)
 VERIFY_CLASS_SIZE_NODIE(UModelComponent)
 VERIFY_CLASS_OFFSET_NODIE(USpriteComponent,SpriteComponent,Sprite)
-#if WITH_EDITORONLY_DATA
-VERIFY_CLASS_OFFSET_NODIE(USpriteComponent,SpriteComponent,SpriteCategoryName)
-#else
-VERIFY_CLASS_OFFSET_NODIE(USpriteComponent,SpriteComponent,VL)
-#endif
+VERIFY_CLASS_OFFSET_NODIE(USpriteComponent,SpriteComponent,ScreenSize)
 VERIFY_CLASS_SIZE_NODIE(USpriteComponent)
 VERIFY_CLASS_OFFSET_NODIE(URadialBlurComponent,RadialBlurComponent,Material)
 VERIFY_CLASS_OFFSET_NODIE(URadialBlurComponent,RadialBlurComponent,LocalToWorld)

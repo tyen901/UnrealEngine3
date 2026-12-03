@@ -6,6 +6,11 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 
+FVector4 FSceneView::WorldToScreen(const FVector& WorldPoint) const
+{
+	return ViewProjectionMatrix.TransformFVector4(FVector4(WorldPoint,1));
+}
+
 /** Global realtime clock for the rendering thread. */
 FTimer GRenderingRealtimeClock;
 

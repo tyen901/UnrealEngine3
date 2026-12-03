@@ -104,6 +104,7 @@ void ULevel::Serialize(Core::FMemoryReader& Reader)
 #include "UnTerrain.h"
 #include "ScenePrivate.h"
 #include "PrecomputedLightVolume.h"
+#include "LevelUtils.h"
 
 #if WITH_APEX
 #include "UnNovodexSupport.h"
@@ -141,6 +142,30 @@ void ULevelBase::Serialize( FArchive& Ar )
 	Super::Serialize(Ar);
 	ArchiveLevelBaseFields(Ar, Actors, URL);
 }
+/**
+ * Returns the streaming level corresponding to the specified ULevel, or NULL if none exists.
+ *
+ * @param		Level		The level to query.
+ * @return					The level's streaming level, or NULL if none exists.
+ */
+ULevelStreaming* FLevelUtils::FindStreamingLevel(ULevel* Level)
+{
+	ULevelStreaming* MatchingLevel = NULL;
+
+	AWorldInfo*	WorldInfo = GWorld->GetWorldInfo();
+	for( INT LevelIndex = 0 ; LevelIndex < WorldInfo->StreamingLevels.Num() ; ++LevelIndex )
+	{
+		ULevelStreaming* CurStreamingLevel = WorldInfo->StreamingLevels( LevelIndex );
+		if( CurStreamingLevel && CurStreamingLevel->LoadedLevel == Level )
+		{
+			MatchingLevel = CurStreamingLevel;
+			break;
+		}
+	}
+
+	return MatchingLevel;
+}
+
 IMPLEMENT_CLASS(ULevelBase);
 
 

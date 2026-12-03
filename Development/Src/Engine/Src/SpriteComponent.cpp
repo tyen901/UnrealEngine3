@@ -6,6 +6,12 @@
 #include "EnginePrivate.h"
 #include "LevelUtils.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(USpriteComponent) == 0x1d0);
+static_assert(offsetof(USpriteComponent, Sprite) == 0x1bc);
+static_assert(offsetof(USpriteComponent, ScreenSize) == 0x1c4);
+#endif
+
 IMPLEMENT_CLASS(USpriteComponent);
 
 /** Represents a sprite to the scene manager. */
@@ -17,14 +23,16 @@ public:
 	FSpriteSceneProxy(const USpriteComponent* InComponent):
 		FPrimitiveSceneProxy(InComponent),
 		ScreenSize(InComponent->ScreenSize),
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		U(InComponent->U),	
 		V(InComponent->V),
+#endif
 		Color(255,255,255),
 		LevelColor(255,255,255),
 		PropertyColor(255,255,255),
 		bIsScreenSizeScaled(InComponent->bIsScreenSizeScaled)
 	{
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 		// Extract the sprite category from the component if in the editor
 		if ( GIsEditor )
 		{
@@ -41,17 +49,27 @@ public:
 
 		if(InComponent->Sprite)
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Texture = InComponent->Sprite->Resource;
+			SizeX = Scale * InComponent->Sprite->GetSurfaceWidth();
+			SizeY = Scale * InComponent->Sprite->GetSurfaceHeight();
+#else
 			Texture = InComponent->Sprite;
 			// Set UL and VL to the size of the texture if they are set to 0.0, otherwise use the given value
 			UL = InComponent->UL == 0.0f ? InComponent->Sprite->GetSurfaceWidth() : InComponent->UL;
 			VL = InComponent->VL == 0.0f ? InComponent->Sprite->GetSurfaceHeight() : InComponent->VL;
 			SizeX = Scale * UL;
 			SizeY = Scale * VL;
+#endif
 		}
 		else
 		{
 			Texture = NULL;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			SizeX = SizeY = 0;
+#else
 			SizeX = SizeY = UL = VL = 0;
+#endif
 		}
 
         AActor* Owner = InComponent->GetOwner();
@@ -69,7 +87,7 @@ public:
 					Color.A = 255;
 				}
 			}
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 			else if (GIsEditor)
 			{
 				// The sprite should be tinted whatever the owners icon color is set to.
@@ -79,8 +97,16 @@ public:
 			}
 #endif // WITH_EDITORONLY_DATA
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const UBOOL bOwnerSelected = Owner->IsSelected();
+			if (bOwnerSelected)
+				Color = FColor(128, 230, 128);
+			if (Owner->bLockLocation)
+				Color = FColor(255, 0, 0);
+#else
 			//save off override states
 			bIsActorLocked = Owner->bLockLocation;
+#endif
 
 			// Level colorization
 			ULevel* Level = Owner->GetLevel();
@@ -88,7 +114,11 @@ public:
 			if ( LevelStreaming )
 			{
 				// Selection takes priority over level coloration.
+#if UE3_RETAIL_NATIVE_LOOKUP
+				LevelColor = bOwnerSelected ? Color : LevelStreaming->DrawColor;
+#else
 				LevelColor = LevelStreaming->DrawColor;
+#endif
 			}
 		}
 
@@ -107,7 +137,11 @@ public:
 	 */
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FTexture* TextureResource = Texture;
+#else
 		FTexture* TextureResource = Texture != NULL ? Texture->Resource : NULL;
+#endif
 		// Determine the DPG the primitive should be drawn in for this view.
 		if ((GetViewRelevance(View).GetDPG(DPGIndex) == TRUE) && TextureResource)
 		{
@@ -125,6 +159,10 @@ public:
 				}
 			}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const FColor& SpriteColor = (View->Family->ShowFlags & SHOW_LevelColoration) ? LevelColor :
+				((View->Family->ShowFlags & SHOW_PropertyColoration) ? PropertyColor : Color);
+#else
 			FColor ColorToUse = Color;
 
 			// Override the colors for special situations
@@ -146,6 +184,7 @@ public:
 
 			const FColor& SpriteColor = (View->Family->ShowFlags & SHOW_LevelColoration) ? LevelColorToUse :
 											( (View->Family->ShowFlags & SHOW_PropertyColoration) ? PropertyColor : ColorToUse );
+#endif
 
 			PDI->DrawSprite(
 				Origin,
@@ -154,14 +193,18 @@ public:
 				TextureResource,
 				SpriteColor,
 				DPGIndex,
+#if UE3_RETAIL_NATIVE_LOOKUP
+				0.0f, TextureResource->GetSizeX(), 0.0f, TextureResource->GetSizeY()
+#else
 				U,UL,V,VL
+#endif
 				);
 		}
 	}
 	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View)
 	{
 		UBOOL bVisible = (View->Family->ShowFlags & SHOW_Sprites) ? TRUE : FALSE;
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_NATIVE_LOOKUP
 		if ( GIsEditor && bVisible && SpriteCategoryIndex != INDEX_NONE && SpriteCategoryIndex < View->SpriteCategoryVisibility.Num() )
 		{
 			bVisible = View->SpriteCategoryVisibility( SpriteCategoryIndex );
@@ -188,19 +231,25 @@ private:
 	FLOAT SizeX;
 	FLOAT SizeY;
 	const FLOAT ScreenSize;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FTexture* Texture;
+#else
 	const UTexture2D* Texture;
 	const FLOAT U;
 	FLOAT UL;
 	const FLOAT V;
 	FLOAT VL;
+#endif
 	FColor Color;
 	FColor LevelColor;
 	FColor PropertyColor;
 	const BITFIELD bIsScreenSizeScaled : 1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	BITFIELD bIsActorLocked : 1;
-#if !CONSOLE
+#endif
+#if !CONSOLE && !UE3_RETAIL_NATIVE_LOOKUP
 	INT SpriteCategoryIndex;
-#endif // #if !CONSOLE
+#endif // #if !CONSOLE && !UE3_RETAIL_NATIVE_LOOKUP
 };
 
 FPrimitiveSceneProxy* USpriteComponent::CreateSceneProxy()
@@ -221,6 +270,7 @@ void USpriteComponent::SetSprite(UTexture2D* NewSprite)
 	Sprite = NewSprite;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Change the sprite's UVs */
 void USpriteComponent::SetUV(INT NewU, INT NewUL, INT NewV, INT NewVL)
 {
@@ -240,3 +290,4 @@ void USpriteComponent::SetSpriteAndUV(UTexture2D* NewSprite, INT NewU, INT NewUL
 	VL = NewVL;
 	SetSprite(NewSprite);
 }
+#endif

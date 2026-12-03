@@ -349,6 +349,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Bink/Src/BinkDirectSound.cpp"
         "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp"
         "${stock_ue3}/Engine/Src/PrimitiveComponentScene.cpp"
+        "${stock_ue3}/Engine/Src/SpriteComponent.cpp"
         "${stock_ue3}/Engine/Src/RenderingThread.cpp"
         "${stock_ue3}/Engine/Src/RenderResource.cpp"
         "${stock_ue3}/Engine/Src/StaticBoundShaderState.cpp"

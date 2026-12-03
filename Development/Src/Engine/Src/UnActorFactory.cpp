@@ -20,11 +20,13 @@
 #include "EngineFogVolumeClasses.h"
 
 IMPLEMENT_CLASS(UActorFactory);
+IMPLEMENT_CLASS(UActorFactoryPlayerStart);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UActorFactoryVehicle);
 static_assert(sizeof(UActorFactory) == 0x64);
 static_assert(sizeof(UActorFactoryVehicle) == 0x68);
+static_assert(sizeof(UActorFactoryPlayerStart) == 0x64);
 #endif
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -44,7 +46,6 @@ IMPLEMENT_CLASS(UActorFactoryEmitter);
 IMPLEMENT_CLASS(UActorFactoryAI);
 IMPLEMENT_CLASS(UActorFactoryVehicle);
 IMPLEMENT_CLASS(UActorFactorySkeletalMesh);
-IMPLEMENT_CLASS(UActorFactoryPlayerStart);
 IMPLEMENT_CLASS(UActorFactoryDynamicSM);
 IMPLEMENT_CLASS(UActorFactoryAmbientSound);
 IMPLEMENT_CLASS(UActorFactoryAmbientSoundMovable);

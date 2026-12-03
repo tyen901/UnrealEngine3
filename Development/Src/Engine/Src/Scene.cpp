@@ -626,11 +626,6 @@ void FSceneView::Initialize()
 		);
 }
 
-FVector4 FSceneView::WorldToScreen(const FVector& WorldPoint) const
-{
-	return ViewProjectionMatrix.TransformFVector4(FVector4(WorldPoint,1));
-}
-
 FVector FSceneView::ScreenToWorld(const FVector4& ScreenPoint) const
 {
 	return InvViewProjectionMatrix.TransformFVector4(ScreenPoint);

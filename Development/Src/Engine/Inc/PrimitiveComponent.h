@@ -1830,8 +1830,10 @@ class UCylinderComponent : public UPrimitiveComponent
 	/** If TRUE, this cylinder will always draw when SHOW_Collision is on, even if CollideActors is FALSE. */
 	BITFIELD	bDrawNonColliding:1;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** If TRUE, this cylinder will always draw when the actor is selected. */
 	BITFIELD	bAlwaysRenderIfSelected:1;
+#endif
 		
 	// UPrimitiveComponent interface.
 
@@ -1908,12 +1910,18 @@ class UDrawSphereComponent : public UPrimitiveComponent
 	DECLARE_CLASS_NOEXPORT(UDrawSphereComponent,UPrimitiveComponent,0,Engine);
 
 	FColor				SphereColor;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UMaterial*			SphereMaterial;
+#else
 	UMaterialInterface*	SphereMaterial;
+#endif
 	FLOAT				SphereRadius;
 	INT					SphereSides;
 	BITFIELD			bDrawWireSphere:1;
 	BITFIELD			bDrawLitSphere:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	BITFIELD			bDrawOnlyIfSelected:1;
+#endif
 
 	// UPrimitiveComponent interface.
 	/**
@@ -1923,12 +1931,14 @@ class UDrawSphereComponent : public UPrimitiveComponent
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
 	virtual void UpdateBounds();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** 
 	 * Retrieves the materials used in this component 
 	 * 
 	 * @param OutMaterials	The list of used materials.
 	 */
 	virtual void GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterials ) const; 
+#endif
 };
 
 //

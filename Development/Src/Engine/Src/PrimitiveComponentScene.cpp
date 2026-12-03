@@ -10,7 +10,12 @@
 #include "ScenePrivate.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
 static_assert(sizeof(UPrimitiveComponent) == 0x1c0);
+static_assert(sizeof(UCylinderComponent) == 0x1d0);
+static_assert(sizeof(UDrawSphereComponent) == 0x1d0);
+static_assert(offsetof(UDrawSphereComponent, SphereRadius) == 0x1c4);
 #endif
 
 IMPLEMENT_CLASS(UPrimitiveComponent);
@@ -2037,7 +2042,9 @@ FPrimitiveSceneProxy* UCylinderComponent::CreateSceneProxy()
 			:	FPrimitiveSceneProxy(InComponent)
 			,	bShouldCollide( InComponent->ShouldCollide() )
 			,	bDrawNonColliding( InComponent->bDrawNonColliding )
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			,	bAlwaysRenderIfSelected( InComponent->bAlwaysRenderIfSelected )
+#endif
 			,	bDrawBounds( InComponent->bDrawBoundingBox )
 			,	BoundingBox( InComponent->Bounds.Origin - InComponent->Bounds.BoxExtent, InComponent->Bounds.Origin + InComponent->Bounds.BoxExtent )
 			,	Origin( InComponent->GetOrigin() )
@@ -2080,7 +2087,11 @@ FPrimitiveSceneProxy* UCylinderComponent::CreateSceneProxy()
 
         virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View)
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const UBOOL bVisible = (View->Family->ShowFlags & SHOW_Collision) && (bShouldCollide || bDrawNonColliding);
+#else
 			const UBOOL bVisible = (bSelected && bAlwaysRenderIfSelected) || ((View->Family->ShowFlags & SHOW_Collision) && (bShouldCollide || bDrawNonColliding));
+#endif
 			FPrimitiveViewRelevance Result;
 			Result.bDynamicRelevance = IsShown(View) && bVisible;
 			Result.SetDPG(SDPG_World,TRUE);
@@ -2096,7 +2107,9 @@ FPrimitiveSceneProxy* UCylinderComponent::CreateSceneProxy()
 	private:
 		const BITFIELD	bShouldCollide:1;
 		const BITFIELD	bDrawNonColliding:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		const BITFIELD	bAlwaysRenderIfSelected:1;
+#endif
 		const BITFIELD	bDrawBounds:1;
 		FBox BoundingBox;
 		FVector Origin;
@@ -2303,6 +2316,23 @@ void UCylinderComponent::execSetCylinderSize( FFrame& Stack, RESULT_DECL )
 }
 IMPLEMENT_FUNCTION(UCylinderComponent,INDEX_NONE,execSetCylinderSize);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindCylinderComponentNative(const TCHAR* Name)
+{
+	static const Native SetCylinderSize = static_cast<Native>(&UCylinderComponent::execSetCylinderSize);
+	return appStrcmp(Name, TEXT("intUCylinderComponentexecSetCylinderSize")) == 0 ? &SetCylinderSize : NULL;
+}
+}
+
+void InitializeRetailCylinderComponentRegistrant(INT& Lookup)
+{
+	UCylinderComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindCylinderComponentNative);
+}
+#endif
+
 ///////////////////////////////////////////////////////////////////////////////
 // ARROW COMPONENT
 ///////////////////////////////////////////////////////////////////////////////
@@ -2424,8 +2454,10 @@ FPrimitiveSceneProxy* UDrawSphereComponent::CreateSceneProxy()
 			  SphereRadius(InComponent->SphereRadius),
 			  SphereSides(InComponent->SphereSides),
 			  bDrawWireSphere(InComponent->bDrawWireSphere),
-			  bDrawLitSphere(InComponent->bDrawLitSphere),
-			  bDrawOnlyIfSelected(InComponent->bDrawOnlyIfSelected)
+			  bDrawLitSphere(InComponent->bDrawLitSphere)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			, bDrawOnlyIfSelected(InComponent->bDrawOnlyIfSelected)
+#endif
 		{}
 
 		  // FPrimitiveSceneProxy interface.
@@ -2455,7 +2487,11 @@ FPrimitiveSceneProxy* UDrawSphereComponent::CreateSceneProxy()
 
 		virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View)
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const UBOOL bVisible = bDrawWireSphere || bDrawLitSphere;
+#else
 			const UBOOL bVisible = (bDrawWireSphere || bDrawLitSphere) && (bSelected || !bDrawOnlyIfSelected);
+#endif
 			FPrimitiveViewRelevance Result;
 			Result.bDynamicRelevance = IsShown(View) && bVisible;
 			Result.SetDPG( SDPG_World,TRUE );
@@ -2476,7 +2512,9 @@ FPrimitiveSceneProxy* UDrawSphereComponent::CreateSceneProxy()
 		const INT		SphereSides;
 		const BITFIELD				bDrawWireSphere:1;
 		const BITFIELD				bDrawLitSphere:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		const BITFIELD				bDrawOnlyIfSelected:1;
+#endif
 	};
 
 	return new FDrawSphereSceneProxy( this );
@@ -2487,6 +2525,7 @@ void UDrawSphereComponent::UpdateBounds()
 	Bounds = FBoxSphereBounds( FVector(0,0,0), FVector(SphereRadius), SphereRadius ).TransformBy(LocalToWorld);
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** 
  * Retrieves the materials used in this component 
  * 
@@ -2496,6 +2535,8 @@ void UDrawSphereComponent::GetUsedMaterials( TArray<UMaterialInterface*>& OutMat
 {
 	OutMaterials.AddItem( SphereMaterial );
 }
+
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 // CYLINDER COMPONENT
