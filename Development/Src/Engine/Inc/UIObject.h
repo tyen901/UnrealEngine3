@@ -182,6 +182,7 @@ public:
 	FString GetDefaultDataStoreBinding(INT BindingIndex) const;
 	UBOOL RefreshDefaultDataStoreBinding(INT BindingIndex);
 	void GetDefaultBoundDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
+	void GetDataStoreBindings(TArray<FUIDataStoreBinding*>& OutBindings, FName PropertyName = NAME_None);
 	void UpdateRenderBoundsVertices(UBOOL bRecurse);
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;

@@ -242,19 +242,33 @@ FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 	return GetViewportPositionPixels(*this, Face, FALSE);
 }
 
-FLOAT UUIScreenObject::GetViewportHeight() const
+namespace
 {
-	const UUIScene* Scene = GetScene();
+FVector2D GetSceneViewportExtent(const UUIScreenObject& Widget)
+{
+	const UUIScene* Scene = Widget.GetScene();
 	if (Scene && Scene->SceneClient && Scene->SceneClient->IsSceneInitialized(Scene))
 	{
-		return Scene->CurrentViewportSize.Y;
+		return Scene->CurrentViewportSize;
 	}
 	UGameViewportClient* ViewportClient = GEngine->GameViewport;
 	if (ViewportClient && ViewportClient->Viewport)
 	{
-		return static_cast<FLOAT>(ViewportClient->Viewport->GetSizeY());
+		return FVector2D(static_cast<FLOAT>(ViewportClient->Viewport->GetSizeX()),
+			static_cast<FLOAT>(ViewportClient->Viewport->GetSizeY()));
 	}
-	return 768.f;
+	return FVector2D(1024.f, 768.f);
+}
+}
+
+FLOAT UUIScreenObject::GetViewportHeight() const
+{
+	return GetSceneViewportExtent(*this).Y;
+}
+
+FLOAT UUIScreenObject::GetViewportWidth() const
+{
+	return GetSceneViewportExtent(*this).X;
 }
 
 FLOAT UUIScreenObject::GetPositionInScene(EUIWidgetFace Face)
