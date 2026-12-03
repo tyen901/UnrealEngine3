@@ -4,9 +4,11 @@ call "%~dp0Toolchains\Env.cmd"
 if errorlevel 1 exit /b 1
 set "ue3dev=%~dp0Development"
 if not defined UE3_VS_ROOT (
-    set "vswhere=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-    call :find_vs
-    if errorlevel 1 exit /b 1
+    for /f "usebackq delims=" %%i in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Toolchains\FindVisualStudio.ps1"`) do set "UE3_VS_ROOT=%%i"
+)
+if not defined UE3_VS_ROOT (
+    echo No Visual Studio 2022 installation with MSVC 14.44 x86 and C++/CLI was found. Import UnrealEd.Win32.vsconfig or set UE3_VS_ROOT. 1>&2
+    exit /b 1
 )
 if not exist "%UE3_VS_ROOT%\Common7\Tools\VsDevCmd.bat" (
     echo Missing Visual Studio 2022 developer tools under "%UE3_VS_ROOT%". 1>&2
@@ -57,9 +59,3 @@ for /f "usebackq delims=" %%d in ("%UE3_EDITOR_DEPS%\dlls.txt") do (
     if errorlevel 1 exit /b 1
 )
 exit /b 0
-
-:find_vs
-if exist "%vswhere%" for /f "usebackq delims=" %%i in (`"%vswhere%" -version "[17.0,18.0)" -latest -products * -requires Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 Microsoft.VisualStudio.Component.VC.14.44.17.14.CLI.Support Microsoft.VisualStudio.Component.Windows11SDK.26100 -property installationPath`) do set "UE3_VS_ROOT=%%i"
-if defined UE3_VS_ROOT exit /b 0
-echo No Visual Studio 2022 installation with x86 C++, C++/CLI and Windows SDK 10.0.26100 was found. See README.md. 1>&2
-exit /b 1

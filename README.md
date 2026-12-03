@@ -5,7 +5,7 @@
 The generic Win32 editor uses UnrealBuildTool. Import
 [`UnrealEd.Win32.vsconfig`](UnrealEd.Win32.vsconfig) into Visual Studio
 2022 (17.14) or its Build Tools. It selects MSVC v143 **14.44**, C++/CLI,
-ATL/MFC, Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
+Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
 targeting pack. Servicing patches within these versions may differ. Put Git
 on PATH. The build script uses [Toolchains/Env.cmd](Toolchains/Env.cmd)
 to download SHA-256-pinned CMake **3.31.9**, Ninja **1.13.1**, and Zig
