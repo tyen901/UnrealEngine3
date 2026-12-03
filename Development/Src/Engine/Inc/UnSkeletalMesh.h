@@ -4939,20 +4939,28 @@ public:
 	/** 
 	 * Render bones for debug display
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DebugDrawBones(FPrimitiveDrawInterface* PDI,const FSceneView* View, const TArray<FBoneAtom>& InSpaceBases, const class FStaticLODModel& LODModel, const FColor& LineColor, INT ChunkIndexPreview);
+#endif
 
 	/** 
 	 * Render physics asset for debug display
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DebugDrawPhysicsAsset(FPrimitiveDrawInterface* PDI,const FSceneView* View);
+#endif
 
 	/** Render any per-poly collision data for tri's rigidly weighted to bones. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DebugDrawPerPolyCollision(FPrimitiveDrawInterface* PDI, const TArray<FBoneAtom>& InSpaceBases);
+#endif
 
 	/** 
 	 * Render soft body tetrahedra for debug display
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DebugDrawSoftBodyTetras(FPrimitiveDrawInterface* PDI, const FSceneView* View);
+#endif
 
 	virtual DWORD GetMemoryFootprint( void ) const { return( sizeof( *this ) + GetAllocatedSize() ); }
 	DWORD GetAllocatedSize( void ) const { return( FPrimitiveSceneProxy::GetAllocatedSize() + LODSections.GetAllocatedSize() ); }
@@ -4962,7 +4970,9 @@ public:
 	*
 	* @param bNeedsMorphUsage - TRUE if the materials used by this skeletal mesh need morph target usage
 	*/
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void UpdateMorphMaterialUsage(UBOOL bNeedsMorphUsage);
+#endif
 
 	friend class FSkeletalMeshSectionIter;
 
@@ -4992,19 +5002,26 @@ protected:
 		,	bEnableShadowCasting(TRUE)
 		{}
 		*/
-		FSectionElementInfo(UMaterialInterface* InMaterial, UBOOL bInEnableShadowCasting, INT InUseMaterialIndex, INT InClothingAssetIndex)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+FSectionElementInfo(UMaterialInterface* InMaterial, UBOOL bInEnableShadowCasting)
+		: Material(InMaterial), bEnableShadowCasting(bInEnableShadowCasting)
+#else
+FSectionElementInfo(UMaterialInterface* InMaterial, UBOOL bInEnableShadowCasting, INT InUseMaterialIndex, INT InClothingAssetIndex)
 		:	Material( InMaterial )
 		,	bEnableShadowCasting( bInEnableShadowCasting )
 		,	UseMaterialIndex( InUseMaterialIndex )
 		,	ClothingAssetIndex( InClothingAssetIndex )
+#endif
 		{}
 		UMaterialInterface* Material;
 		/** Whether shadow casting is enabled for this section. */
 		UBOOL bEnableShadowCasting;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		/** Index into the materials array of the skel mesh or the component after LOD mapping */
 		INT UseMaterialIndex;
 		/** Index of the Clothing Asset to use */
 		INT ClothingAssetIndex;
+#endif
 	};
 
 	/** Section elements for a particular LOD */
@@ -5012,7 +5029,9 @@ protected:
 	{
 		TArray<FSectionElementInfo> SectionElements;
 		// mapping from new sections used when swapping to instance weights to the base SectionElements
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		TArray< TArray<INT> > InstanceWeightsSectionElementsMapping;
+#endif
 	};
 	
 	/** Array of section elements for each LOD */
@@ -5022,7 +5041,9 @@ protected:
 	FColor BoneColor;
 
 	/** The color used by the wireframe mesh overlay mode */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FColor WireframeOverlayColor;
+#endif
 
 	/**
 	* Draw only the section of the scene proxy as a dynamic element
@@ -5038,7 +5059,11 @@ protected:
 	*/
 	void DrawDynamicElementsSection(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,
 		const FStaticLODModel& LODModel, const INT LODIndex, const FSkelMeshSection& Section, 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const FSkelMeshChunk& Chunk, const FSectionElementInfo& SectionElementInfo);
+#else
 		const FSkelMeshChunk& Chunk, const FSectionElementInfo& SectionElementInfo, const FTwoVectors& CustomLeftRightVectors );
+#endif
 
 };
 

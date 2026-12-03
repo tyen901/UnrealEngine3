@@ -437,7 +437,11 @@ public:
 	/**
 	 * Allows derived types to transform decal state into a space that's appropriate for the given skinning algorithm.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void TransformDecalState(const FDecalState& DecalState, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset);
+#else
 	virtual void TransformDecalState(const FDecalState& DecalState, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset, FBoneAtom& OutDecalRefToLocal);
+#endif
 
 	/**
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections

@@ -1349,6 +1349,28 @@ TArray<FVector>* FSkeletalMeshObjectCPUSkin::GetSoftBodyTetraPosData() const
  * Transforms the decal from refpose space to local space, in preparation for application
  * to post-skinned (ie local space) verts on the GPU.
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectCPUSkin::TransformDecalState(const FDecalState& DecalState,
+	FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset)
+{
+	OutDecalOffset = FVector2D(DecalState.OffsetX, DecalState.OffsetY);
+	if (DynamicData && DecalState.HitBoneIndex != INDEX_NONE)
+	{
+		const FMatrix& RefToLocal = DynamicData->ReferenceToLocal(DecalState.HitBoneIndex);
+		OutDecalLocation = RefToLocal.TransformFVector(DecalState.HitLocation);
+		OutDecalMatrix = FMatrix(
+			RefToLocal.TransformNormal(DecalState.HitTangent) / DecalState.Width,
+			RefToLocal.TransformNormal(DecalState.HitBinormal) / DecalState.Height,
+			RefToLocal.TransformNormal(DecalState.HitNormal),
+			FVector(0.f, 0.f, 0.f)).Transpose();
+	}
+	else
+	{
+		OutDecalMatrix = DecalState.WorldTexCoordMtx;
+		OutDecalLocation = DecalState.HitLocation;
+	}
+}
+#else
 void FSkeletalMeshObjectCPUSkin::TransformDecalState(const FDecalState& DecalState,
 													 FMatrix& OutDecalMatrix,
 													 FVector& OutDecalLocation,
@@ -1361,11 +1383,7 @@ void FSkeletalMeshObjectCPUSkin::TransformDecalState(const FDecalState& DecalSta
 	{
 		if( DynamicData->ReferenceToLocal.IsValidIndex(DecalState.HitBoneIndex) )
 		{
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			OutDecalRefToLocal = FBoneAtom(DynamicData->ReferenceToLocal(DecalState.HitBoneIndex));
-#else
 			OutDecalRefToLocal = DynamicData->ReferenceToLocal(DecalState.HitBoneIndex);
-#endif
 		}
 		else
 		{
@@ -1392,6 +1410,7 @@ void FSkeletalMeshObjectCPUSkin::TransformDecalState(const FDecalState& DecalSta
 		OutDecalRefToLocal = FBoneAtom::Identity; // default
 	}
 }
+#endif
 
 /**
  * Get the origin and direction vectors for TRISORT_CustomLeftRight sections

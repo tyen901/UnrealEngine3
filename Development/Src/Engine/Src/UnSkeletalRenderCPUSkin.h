@@ -448,7 +448,11 @@ public:
 	 * Transforms the decal from refpose space to local space, in preparation for application
 	 * to post-skinned (ie local space) verts on the GPU.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void TransformDecalState(const FDecalState& DecalState, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset);
+#else
 	virtual void TransformDecalState(const FDecalState& DecalState, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset, FBoneAtom& OutDecalRefToLocal);
+#endif
 	
 	virtual const FIndexBuffer* GetDynamicIndexBuffer(INT InLOD) const
 	{

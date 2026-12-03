@@ -190,7 +190,11 @@ public:
 	/**
 	 * Allows derived types to transform decal state into a space that's appropriate for the given skinning algorithm.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void TransformDecalState(const FDecalState& Decal, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset) = 0;
+#else
 	virtual void TransformDecalState(const FDecalState& Decal, FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset, FBoneAtom& OutDecalRefToLocal) = 0;
+#endif
 
 	/** 
 	 *	Given a set of views, update the MinDesiredLODLevel member to indicate the minimum (ie best) LOD we would like to use to render this mesh. 

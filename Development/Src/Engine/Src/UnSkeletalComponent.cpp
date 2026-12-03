@@ -208,6 +208,58 @@ void PrintOutSkelMeshLODs()
 	USkeletalMeshComponent.
 -----------------------------------------------------------------------------*/
 
+// UObject interface
+// Override to have counting working better
+void USkeletalMeshComponent::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+		 	
+	if(Ar.IsCountingMemory())
+ 	{
+		// add all native variables - mostly bigger chunks 
+ 		SpaceBases.CountBytes(Ar);
+ 		LocalAtoms.CountBytes(Ar);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		CachedLocalAtoms.CountBytes(Ar);
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		CachedSpaceBases.CountBytes(Ar);
+#endif
+ 		RequiredBones.CountBytes(Ar);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+ 		ComposeOrderedRequiredBones.CountBytes(Ar);
+#endif
+ 		ParentBoneMap.CountBytes(Ar);
+ 		TemporarySavedAnimSets.CountBytes(Ar);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+ 		MorphTargetIndexMap.CountBytes(Ar);
+#endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+ 		InstanceVertexWeightBones.CountBytes(Ar);
+#endif
+ 		ClothMeshWeldedPosData.CountBytes(Ar);
+ 		ClothMeshWeldedNormalData.CountBytes(Ar);
+ 		ClothMeshWeldedIndexData.CountBytes(Ar);
+ 	}
+}
+
+/**
+* Returns the size of the object/ resource for display to artists/ LDs in the Editor.
+*
+* @return size of resource as to be displayed to artists/ LDs in the Editor.
+*/
+INT USkeletalMeshComponent::GetResourceSize()
+{
+	INT ResourceSize = 0;
+ 	// Get Mesh Object's memory
+ 	if(MeshObject)
+ 	{
+ 		ResourceSize += MeshObject->GetResourceSize();
+ 	}
+
+	return ResourceSize;
+}
+
 void USkeletalMeshComponent::PostLoad()
 {
 	// Skeletal mesh components do not support using precomputed shadows. Disable them

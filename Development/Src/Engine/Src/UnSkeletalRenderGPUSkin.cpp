@@ -1697,6 +1697,15 @@ TArray<FVector>* FSkeletalMeshObjectGPUSkin::GetSoftBodyTetraPosData() const
 /**
  * Allows derived types to transform decal state into a space that's appropriate for the given skinning algorithm.
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalState,
+	FMatrix& OutDecalMatrix, FVector& OutDecalLocation, FVector2D& OutDecalOffset)
+{
+	OutDecalMatrix = DecalState.WorldTexCoordMtx;
+	OutDecalLocation = DecalState.HitLocation;
+	OutDecalOffset = FVector2D(DecalState.OffsetX, DecalState.OffsetY);
+}
+#else
 void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalState,
 													 FMatrix& OutDecalMatrix,
 													 FVector& OutDecalLocation,
@@ -1712,11 +1721,7 @@ void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalSta
 	{
 		if( DynamicData->ReferenceToLocal.IsValidIndex(DecalState.HitBoneIndex) )
 		{
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			OutDecalRefToLocal = FBoneAtom(DynamicData->ReferenceToLocal(DecalState.HitBoneIndex));
-#else
 			OutDecalRefToLocal = DynamicData->ReferenceToLocal(DecalState.HitBoneIndex);
-#endif
 		}
 		else
 		{
@@ -1729,6 +1734,7 @@ void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalSta
 		OutDecalRefToLocal = FBoneAtom::Identity; 	// default
 	}
 }
+#endif
 
 /**
  * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
