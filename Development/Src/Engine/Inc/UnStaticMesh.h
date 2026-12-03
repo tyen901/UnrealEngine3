@@ -2675,10 +2675,10 @@ public:
 
 	virtual void DrawStaticElements(FStaticPrimitiveDrawInterface* PDI);
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
-	virtual void DrawDynamicDecalElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,UBOOL bDynamicLightingPass,UBOOL bDrawOpaqueDecals,UBOOL bDrawTransparentDecals,UBOOL bTranslucentReceiverPass);
+	virtual void DrawLitDecalElements(FPrimitiveDrawInterface* PDI, const FSceneView* View,
+		UINT DPGIndex, UBOOL bKeepLightScissor);
 	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
 		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver);
-	virtual void DrawStaticDecalElements(FStaticPrimitiveDrawInterface* PDI,const FDecalInteraction& DecalInteraction);
 	virtual void AddDecalInteraction_RenderingThread(const FDecalInteraction& DecalInteraction);
 	virtual void RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent);
 	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View);
@@ -2717,6 +2717,9 @@ private:
 
 	INT GetLOD(FLOAT Distance) const;
 	void CreateDecalLightCache(const FDecalInteraction& DecalInteraction);
+	INT FindDecalLightCacheIndex(const UDecalComponent* DecalComponent) const;
+	void DrawDecalSurface(FPrimitiveDrawInterface* PDI, const FDecalInteraction& Decal, UINT DPGIndex,
+		const FLightCacheInterface* LightCache) const;
 	UBOOL GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const;
 	virtual void SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const;
 

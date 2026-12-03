@@ -152,14 +152,23 @@ void FStaticMeshSceneProxy::AddDecalInteraction_RenderingThread(const FDecalInte
 void FStaticMeshSceneProxy::RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent)
 {
 	FPrimitiveSceneProxy::RemoveDecalInteraction_RenderingThread(DecalComponent);
+	const INT Index = FindDecalLightCacheIndex(DecalComponent);
+	if (Index != INDEX_NONE)
+	{
+		DecalLightCaches.Remove(Index);
+	}
+}
+
+INT FStaticMeshSceneProxy::FindDecalLightCacheIndex(const UDecalComponent* DecalComponent) const
+{
 	for (INT Index = 0; Index < DecalLightCaches.Num(); ++Index)
 	{
 		if (DecalLightCaches(Index).DecalComponent == DecalComponent)
 		{
-			DecalLightCaches.Remove(Index);
-			break;
+			return Index;
 		}
 	}
+	return INDEX_NONE;
 }
 
 FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Component)
@@ -197,6 +206,76 @@ IMPLEMENT_COMPARE_CONSTPOINTER(FDecalInteraction, RetailStaticMeshDecal,
 	return A->DecalState.SortOrder <= B->DecalState.SortOrder ? -1 : 1;
 })
 
+void FStaticMeshSceneProxy::DrawDecalSurface(FPrimitiveDrawInterface* PDI, const FDecalInteraction& Decal,
+	UINT DPGIndex, const FLightCacheInterface* LightCache) const
+{
+	const FDecalState& State = Decal.DecalState;
+	const FDecalRenderData& Data = *Decal.RenderData;
+	FMeshBatch Mesh;
+	FMeshBatchElement& Element = Mesh.Elements(0);
+	Element.IndexBuffer = Data.bUsesIndexResources ? &Data.IndexBuffer : NULL;
+	Mesh.VertexFactory = &Data.VertexFactory;
+	Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
+	Mesh.LCI = LightCache;
+	Element.LocalToWorld = LocalToWorld;
+	Element.WorldToLocal = LocalToWorld.Inverse();
+	Element.FirstIndex = 0;
+	Element.NumPrimitives = Data.NumTriangles;
+	Element.MinVertexIndex = 0;
+	Element.MaxVertexIndex = Data.DecalVertexBuffer.GetNumVertices() - 1;
+	Mesh.ReverseCulling = LocalToWorldDeterminant < 0.0f;
+	Mesh.CastShadow = FALSE;
+	Mesh.DepthBias = State.DepthBias;
+	Mesh.SlopeScaleDepthBias = State.SlopeScaleDepthBias;
+	Mesh.Type = PT_TriangleList;
+	Mesh.DepthPriorityGroup = DPGIndex;
+	Mesh.bIsDecal = TRUE;
+	Mesh.DecalState = &State;
+
+	const FLinearColor WireColor(0.5f, 1.0f, 0.5f);
+	const INT NumPasses = DrawRichMesh(PDI, Mesh, WireColor, LevelColor, PropertyColor, PrimitiveSceneInfo, FALSE);
+	INC_DWORD_STAT_BY(STAT_DecalTriangles, Mesh.GetNumPrimitives() * NumPasses);
+	INC_DWORD_STAT(STAT_DecalDrawCalls);
+}
+
+void FStaticMeshSceneProxy::DrawLitDecalElements(FPrimitiveDrawInterface* PDI, const FSceneView* View,
+	UINT DPGIndex, UBOOL bKeepLightScissor)
+{
+	FMemMark Mark(GRenderingThreadMemStack);
+	TArray<FDecalInteraction*, TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
+	for (INT Index = 0; Index < Decals.Num(); ++Index)
+	{
+		FDecalInteraction* Decal = Decals(Index);
+		if (Decal->DecalState.DepthPriorityGroup == DPGIndex && Decal->DecalState.MaterialViewRelevance.bLit)
+		{
+			DrawDecals.AddItem(Decal);
+		}
+	}
+	Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,RetailStaticMeshDecal)>(DrawDecals.GetData(), DrawDecals.Num());
+
+	for (INT Index = 0; Index < DrawDecals.Num(); ++Index)
+	{
+		const FDecalInteraction& Decal = *DrawDecals(Index);
+		const FDecalState& State = Decal.DecalState;
+		FVector2D RectMin, RectMax;
+		if (!Decal.RenderData->NumTriangles || !State.QuadToClippedScreenSpaceAABB(View, RectMin, RectMax, LocalToWorld))
+		{
+			continue;
+		}
+		if (!bKeepLightScissor)
+		{
+			RHISetScissorRect(TRUE, appTrunc(RectMin.X), appTrunc(RectMin.Y), appTrunc(RectMax.X), appTrunc(RectMax.Y));
+		}
+		const INT CacheIndex = FindDecalLightCacheIndex(Decal.Decal);
+		DrawDecalSurface(PDI, Decal, DPGIndex, CacheIndex == INDEX_NONE ? NULL : &DecalLightCaches(CacheIndex));
+	}
+	if (!bKeepLightScissor)
+	{
+		RHISetScissorRect(FALSE, 0, 0, 0, 0);
+	}
+	Mark.Pop();
+}
+
 void FStaticMeshSceneProxy::DrawDecalElements(
 	FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
 	const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver)
@@ -222,34 +301,13 @@ void FStaticMeshSceneProxy::DrawDecalElements(
 	{
 		const FDecalInteraction& Decal = *DrawDecals(Index);
 		const FDecalState& State = Decal.DecalState;
-		FDecalRenderData& Data = *Decal.RenderData;
+		const FDecalRenderData& Data = *Decal.RenderData;
 		FVector2D RectMin, RectMax;
 		if (!Data.NumTriangles || !State.QuadToClippedScreenSpaceAABB(View, RectMin, RectMax, LocalToWorld) ||
 			(Data.bUsesIndexResources && !Data.NumIndicesInitialized))
 		{
 			continue;
 		}
-
-		FMeshBatch Mesh;
-		FMeshBatchElement& Element = Mesh.Elements(0);
-		Element.IndexBuffer = Data.bUsesIndexResources ? &Data.IndexBuffer : NULL;
-		Mesh.VertexFactory = &Data.VertexFactory;
-		Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
-		Mesh.LCI = Data.LCI;
-		Element.LocalToWorld = LocalToWorld;
-		Element.WorldToLocal = LocalToWorld.Inverse();
-		Element.FirstIndex = 0;
-		Element.NumPrimitives = Data.NumTriangles;
-		Element.MinVertexIndex = 0;
-		Element.MaxVertexIndex = Data.DecalVertexBuffer.GetNumVertices() - 1;
-		Mesh.ReverseCulling = LocalToWorldDeterminant < 0.0f;
-		Mesh.CastShadow = FALSE;
-		Mesh.DepthBias = State.DepthBias;
-		Mesh.SlopeScaleDepthBias = State.SlopeScaleDepthBias;
-		Mesh.Type = PT_TriangleList;
-		Mesh.DepthPriorityGroup = DPGIndex;
-		Mesh.bIsDecal = TRUE;
-		Mesh.DecalState = &State;
 
 		FPrimitiveDrawInterface* PDI = TranslucencyPDI;
 		if (!State.MaterialViewRelevance.bTranslucency)
@@ -258,10 +316,7 @@ void FStaticMeshSceneProxy::DrawDecalElements(
 			PDI = BasePassPDI;
 		}
 		RHISetScissorRect(TRUE, appTrunc(RectMin.X), appTrunc(RectMin.Y), appTrunc(RectMax.X), appTrunc(RectMax.Y));
-		const FLinearColor WireColor(0.5f, 1.0f, 0.5f);
-		const INT NumPasses = DrawRichMesh(PDI, Mesh, WireColor, LevelColor, PropertyColor, PrimitiveSceneInfo, FALSE);
-		INC_DWORD_STAT_BY(STAT_DecalTriangles, Mesh.GetNumPrimitives() * NumPasses);
-		INC_DWORD_STAT(STAT_DecalDrawCalls);
+		DrawDecalSurface(PDI, Decal, DPGIndex, Data.LCI);
 	}
 	RHISetScissorRect(FALSE, 0, 0, 0, 0);
 	Mark.Pop();
