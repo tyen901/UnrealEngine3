@@ -187,6 +187,127 @@ BYTE UUIScene::GetSceneInputMode()
 }
 
 
+UUIScene* UGameUISceneClient::GetTransientScene() const
+{
+	return FindSceneByTag(NAME_Transient);
+}
+
+void UGameUISceneClient::execGetTransientScene(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = GetTransientScene();
+}
+
+void UGameUISceneClient::execFindSceneByTag(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(SceneTag);
+	P_GET_OBJECT_OPTX(ULocalPlayer, PlayerOwner, NULL);
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = FindSceneByTag(SceneTag, PlayerOwner);
+}
+
+UUIScene* UGameUISceneClient::CreateSceneFromTemplate(UUIScene* SceneTemplate, UObject* Outer, FName SceneTag, UClass* SceneClass)
+{
+	if (SceneTag == NAME_None)
+	{
+		SceneTag = SceneTemplate->SceneTag;
+	}
+	UClass* TemplateClass = SceneTemplate->GetClass();
+	if (!SceneClass || !SceneClass->IsChildOf(TemplateClass))
+	{
+		SceneClass = TemplateClass;
+	}
+
+	FObjectDuplicationParameters Duplicate(SceneTemplate, GetTransientPackage());
+	Duplicate.DestName = MakeUniqueObjectName(Outer, TemplateClass, SceneTag);
+	Duplicate.DestClass = SceneClass;
+	Duplicate.FlagMask = RF_AllFlags & ~(RF_DisregardForGC | RF_Standalone | RF_RootSet | RF_ArchetypeObject);
+	Duplicate.ApplyFlags = RF_Transient;
+	Duplicate.bMigrateArchetypes = TRUE;
+
+	UUIScene* Scene = CastChecked<UUIScene>(StaticDuplicateObjectEx(Duplicate));
+	Scene->SceneClient = this;
+	Scene->SceneTag = SceneTag;
+	Scene->Created(NULL);
+	return Scene;
+}
+
+UUIScene* UGameUISceneClient::CreateScene(UClass* SceneClass, FName SceneTag, UUIScene* SceneTemplate)
+{
+	SceneClass = SceneClass ? SceneClass : UUIScene::StaticClass();
+	if (!SceneTemplate || !SceneClass->IsChildOf(SceneTemplate->GetClass()))
+	{
+		SceneTemplate = SceneClass->GetDefaultObject<UUIScene>();
+	}
+	return CreateSceneFromTemplate(SceneTemplate, GetTransientPackage(), SceneTag, SceneClass);
+}
+
+UUIObject* UGameUISceneClient::CreateTransientWidget(UClass* WidgetClass, FName WidgetTag, UUIObject* Owner)
+{
+	UUIScene* TransientScene = GetTransientScene();
+	UUIObject* Widget = TransientScene->CreateWidget(TransientScene, WidgetClass, NULL, NAME_None);
+	if (Widget)
+	{
+		Widget->WidgetTag = WidgetTag;
+		UUIScreenObject* Container = Owner && TransientScene->FindChild(Owner->WidgetTag, TRUE)
+			? static_cast<UUIScreenObject*>(Owner)
+			: TransientScene;
+		Container->InsertChild(Widget, INDEX_NONE, TRUE);
+	}
+	return Widget;
+}
+
+UUIScene* UUIInteraction::CreateScene(UClass* SceneClass, FName SceneTag, UUIScene* SceneTemplate)
+{
+	SceneClass = SceneClass ? SceneClass : UUIScene::StaticClass();
+	if (!SceneTemplate)
+	{
+		SceneTemplate = SceneClass->GetDefaultObject<UUIScene>();
+	}
+	return SceneClient->CreateSceneFromTemplate(SceneTemplate, GetTransientPackage(), SceneTag, SceneClass);
+}
+
+UUIObject* UUIInteraction::CreateTransientWidget(UClass* WidgetClass, FName WidgetTag, UUIObject* Owner)
+{
+	return SceneClient->CreateTransientWidget(WidgetClass, WidgetTag, Owner);
+}
+
+void UGameUISceneClient::execCreateScene(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, SceneClass);
+	P_GET_NAME_OPTX(SceneTag, NAME_None);
+	P_GET_OBJECT_OPTX(UUIScene, SceneTemplate, NULL);
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = CreateScene(SceneClass, SceneTag, SceneTemplate);
+}
+
+void UGameUISceneClient::execCreateTransientWidget(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, WidgetClass);
+	P_GET_NAME(WidgetTag);
+	P_GET_OBJECT_OPTX(UUIObject, Owner, NULL);
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = CreateTransientWidget(WidgetClass, WidgetTag, Owner);
+}
+
+void UUIInteraction::execCreateScene(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, SceneClass);
+	P_GET_NAME_OPTX(SceneTag, NAME_None);
+	P_GET_OBJECT_OPTX(UUIScene, SceneTemplate, NULL);
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = CreateScene(SceneClass, SceneTag, SceneTemplate);
+}
+
+void UUIInteraction::execCreateTransientWidget(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, WidgetClass);
+	P_GET_NAME(WidgetTag);
+	P_GET_OBJECT_OPTX(UUIObject, Owner, NULL);
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = CreateTransientWidget(WidgetClass, WidgetTag, Owner);
+}
+
 void UUIScene::TickSequence(FLOAT DeltaTime)
 {
 	if (GIsGame && EventProvider && EventProvider->EventContainer)

@@ -2105,6 +2105,14 @@ public:
 	virtual UBOOL IsUIActive( DWORD Flags=SCENEFILTER_Any ) const;
 #if UE3_RETAIL_TD
 	UUIScene* FindSceneByTag(FName SceneTag, ULocalPlayer* PlayerOwner = NULL) const;
+	UUIScene* GetTransientScene() const;
+	UUIScene* CreateScene(UClass* SceneClass, FName SceneTag, UUIScene* SceneTemplate);
+	UUIScene* CreateSceneFromTemplate(UUIScene* SceneTemplate, UObject* Outer, FName SceneTag, UClass* SceneClass);
+	UUIObject* CreateTransientWidget(UClass* WidgetClass, FName WidgetTag, UUIObject* Owner);
+	DECLARE_FUNCTION(execFindSceneByTag);
+	DECLARE_FUNCTION(execGetTransientScene);
+	DECLARE_FUNCTION(execCreateScene);
+	DECLARE_FUNCTION(execCreateTransientWidget);
 	void RequestPrimitiveReinitialization(UUIScene* Scene) override;
 #endif
 

@@ -1343,6 +1343,10 @@ public:
     UUIInputConfiguration* GetInputConfiguration();
     UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
     DECLARE_FUNCTION(execPlayUISound);
+    class UUIScene* CreateScene(UClass* SceneClass, FName SceneTag = NAME_None, class UUIScene* SceneTemplate = NULL);
+    class UUIObject* CreateTransientWidget(UClass* WidgetClass, FName WidgetTag, class UUIObject* Owner = NULL);
+    DECLARE_FUNCTION(execCreateScene);
+    DECLARE_FUNCTION(execCreateTransientWidget);
     static UBOOL IsMenuLevel(FString MapName = TEXT(""));
     DECLARE_FUNCTION(execIsMenuLevel);
     void Render(class FCanvas* Canvas);
