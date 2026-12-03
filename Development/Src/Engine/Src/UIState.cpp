@@ -1,6 +1,7 @@
 #include "EnginePrivate.h"
 #include "UISequence.h"
 #include "UIState.h"
+#include "UnCoreNative.h"
 #include <climits>
 
 #if UE3_RETAIL_TD
@@ -95,8 +96,40 @@ void UUIState::execRemoveSequenceObjects(FFrame& Stack, RESULT_DECL)
 	RemoveSequenceObjects(ObjectsToRemove);
 }
 
+namespace
+{
+const Native* FindUIStateNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Pointer;
+	} Entries[] =
+	{
+		{ TEXT("intUUIStateexecRemoveSequenceObjects"), static_cast<Native>(&UUIState::execRemoveSequenceObjects) },
+		{ TEXT("intUUIStateexecRemoveSequenceObject"), static_cast<Native>(&UUIState::execRemoveSequenceObject) },
+		{ TEXT("intUUIStateexecAddSequenceObject"), static_cast<Native>(&UUIState::execAddSequenceObject) },
+		{ TEXT("intUUIStateexecGetUIEvents"), static_cast<Native>(&UUIState::execGetUIEvents) },
+		{ TEXT("intUUIStateexecIsActiveForPlayer"), static_cast<Native>(&UUIState::execIsActiveForPlayer) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Pointer;
+		}
+	}
+	return NULL;
+}
+}
+
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIState()
+{
+	return UUIState::StaticClass();
+}
+
 UClass* StaticClassUIEventContainer()
 {
 	return UUIEventContainer::StaticClass();
@@ -106,5 +139,11 @@ UClass* StaticClassUIState_Enabled()
 {
 	return UUIState_Enabled::StaticClass();
 }
+}
+
+void InitializeRetailUIStateRegistrant(INT& Lookup)
+{
+	UE3::RetailEngine::StaticClassUIState();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIStateNative);
 }
 #endif
