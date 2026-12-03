@@ -193,6 +193,14 @@ void FUIScreenValue_Bounds::SetValue(EUIWidgetFace Face, FLOAT NewValue, EPositi
 	}
 }
 
+FMatrix UUIObject::GetLocalRenderTransform()
+{
+	const FLOAT Left = GetPositionInViewport(UIFACE_Left);
+	const FLOAT Top = GetPositionInViewport(UIFACE_Top);
+	return FTranslationMatrix(RenderOffset) * FTranslationMatrix(FVector(-Left, -Top, ZDepth))
+		* Rotation.TransformMatrix * FTranslationMatrix(FVector(Left, Top, 0.f));
+}
+
 FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 {
 	return GetViewportPositionPixels(*this, Face, FALSE);

@@ -156,6 +156,8 @@ public:
 	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
+	FMatrix GetLocalRenderTransform();
+	virtual void PostRender_Widget(FCanvas* Canvas) {}
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Created(UUIScreenObject* CreatorContainer) override;
