@@ -380,6 +380,8 @@
     <ClCompile Include="Src\UnCanvas.cpp" />
     <ClCompile Include="Src\UnIn.cpp" />
     <ClCompile Include="Src\UnInteraction.cpp" />
+    <ClCompile Include="Src\UnGameConsole.cpp" />
+    <ClCompile Include="Src\UnPlayerManagerInteraction.cpp" />
     <ClCompile Include="Src\InputInteraction.cpp" />
     <ClCompile Include="Src\UIDataStoreBase.cpp" />
     <ClCompile Include="Src\UnUIDataStores.cpp" />

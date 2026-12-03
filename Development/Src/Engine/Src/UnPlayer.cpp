@@ -75,7 +75,6 @@ FVector		ULocalPlayer::OverrideLocation;
 FRotator	ULocalPlayer::OverrideRotation;
 
 IMPLEMENT_CLASS(UGameViewportClient);
-IMPLEMENT_CLASS(UPlayerManagerInteraction);
 
 
 
@@ -123,121 +122,6 @@ public:
 	}
 };
 
-
-/** UPlayerManagerInteraction */
-/**
- * Routes an input key event to the player's interactions array
- *
- * @param	Viewport - The viewport which the key event is from.
- * @param	ControllerId - The controller which the key event is from.
- * @param	Key - The name of the key which an event occured for.
- * @param	Event - The type of event which occured.
- * @param	AmountDepressed - For analog keys, the depression percent.
- * @param	bGamepad - input came from gamepad (ie xbox controller)
- *
- * @return	True to consume the key event, false to pass it on.
- */
-UBOOL UPlayerManagerInteraction::InputKey(INT ControllerId,FName Key,EInputEvent Event,FLOAT AmountDepressed/*=1.f*/,UBOOL bGamepad/*=FALSE*/)
-{
-	UBOOL bResult = FALSE;
-
-	INT PlayerIndex = UUIInteraction::GetPlayerIndex(ControllerId);
-	if ( GEngine->GamePlayers.IsValidIndex(PlayerIndex) )
-	{
-		ULocalPlayer* TargetPlayer = GEngine->GamePlayers(PlayerIndex);
-		if ( TargetPlayer != NULL && TargetPlayer->Actor != NULL )
-		{
-			APlayerController* PC = TargetPlayer->Actor;
-			for ( INT InteractionIndex = 0; !bResult && InteractionIndex < PC->Interactions.Num(); InteractionIndex++ )
-			{
-				UInteraction* PlayerInteraction = PC->Interactions(InteractionIndex);
-				if ( OBJ_DELEGATE_IS_SET(PlayerInteraction,OnReceivedNativeInputKey) )
-				{
-					bResult = PlayerInteraction->delegateOnReceivedNativeInputKey(ControllerId, Key, Event, AmountDepressed, bGamepad);
-				}
-
-				bResult = bResult || PlayerInteraction->InputKey(ControllerId, Key, Event, AmountDepressed, bGamepad);
-			}
-		}
-	}
-
-	return bResult;
-}
-
-/**
- * Routes an axis input event to the player's interactions array.
- *
- * @param	Viewport - The viewport which the axis movement is from.
- * @param	ControllerId - The controller which the axis movement is from.
- * @param	Key - The name of the axis which moved.
- * @param	Delta - The axis movement delta.
- * @param	DeltaTime - The time since the last axis update.
- *
- * @return	True to consume the axis movement, false to pass it on.
- */
-UBOOL UPlayerManagerInteraction::InputAxis( INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamepad/*=FALSE*/ )
-{
-	UBOOL bResult = FALSE;
-
-	INT PlayerIndex = UUIInteraction::GetPlayerIndex(ControllerId);
-	if ( GEngine->GamePlayers.IsValidIndex(PlayerIndex) )
-	{
-		ULocalPlayer* TargetPlayer = GEngine->GamePlayers(PlayerIndex);
-		if ( TargetPlayer != NULL && TargetPlayer->Actor != NULL )
-		{
-			APlayerController* PC = TargetPlayer->Actor;
-			for ( INT InteractionIndex = 0; !bResult && InteractionIndex < PC->Interactions.Num(); InteractionIndex++ )
-			{
-				UInteraction* PlayerInteraction = PC->Interactions(InteractionIndex);
-				if ( OBJ_DELEGATE_IS_SET(PlayerInteraction,OnReceivedNativeInputAxis) )
-				{
-					bResult = PlayerInteraction->delegateOnReceivedNativeInputAxis(ControllerId, Key, Delta, DeltaTime, bGamepad);
-				}
-
-				bResult = bResult || PlayerInteraction->InputAxis(ControllerId, Key, Delta, DeltaTime, bGamepad);
-			}
-		}
-	}
-
-	return bResult;
-}
-
-/**
- * Routes a character input to the player's Interaction array.
- *
- * @param	Viewport - The viewport which the axis movement is from.
- * @param	ControllerId - The controller which the axis movement is from.
- * @param	Character - The character.
- *
- * @return	True to consume the character, false to pass it on.
- */
-UBOOL UPlayerManagerInteraction::InputChar( INT ControllerId, TCHAR Character )
-{
-	UBOOL bResult = FALSE;
-
-	INT PlayerIndex = UUIInteraction::GetPlayerIndex(ControllerId);
-	if ( GEngine->GamePlayers.IsValidIndex(PlayerIndex) )
-	{
-		ULocalPlayer* TargetPlayer = GEngine->GamePlayers(PlayerIndex);
-		if ( TargetPlayer != NULL && TargetPlayer->Actor != NULL )
-		{
-			APlayerController* PC = TargetPlayer->Actor;
-			for ( INT InteractionIndex = 0; !bResult && InteractionIndex < PC->Interactions.Num(); InteractionIndex++ )
-			{
-				UInteraction* PlayerInteraction = PC->Interactions(InteractionIndex);
-				if ( OBJ_DELEGATE_IS_SET(PlayerInteraction,OnReceivedNativeInputChar) )
-				{
-					TCHAR CharString[2] = { Character, 0 };
-					bResult = PlayerInteraction->delegateOnReceivedNativeInputChar(ControllerId, CharString);
-				}
-
-				bResult = bResult || PlayerInteraction->InputChar(ControllerId, Character);
-			}
-		}
-	}
-
-	return bResult;
-}
 
 /**
  * Process a touchpad touch input event received from the viewport.

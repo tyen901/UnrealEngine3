@@ -1344,6 +1344,12 @@
     <ClCompile Include="Src\UnInteraction.cpp">
       <Filter>Src\UserInterface</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnGameConsole.cpp">
+      <Filter>Src\UserInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnPlayerManagerInteraction.cpp">
+      <Filter>Src\UserInterface</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UIDataStoreBase.cpp">
       <Filter>Src\UserInterface</Filter>
     </ClCompile>

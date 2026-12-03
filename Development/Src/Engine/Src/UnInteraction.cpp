@@ -8,7 +8,6 @@
 #include "EngineUIPrivateClasses.h"
 #include "UnUIKeys.h"
 
-IMPLEMENT_CLASS(UConsole);
 IMPLEMENT_CLASS(UUIInteraction);
 
 #if STATS

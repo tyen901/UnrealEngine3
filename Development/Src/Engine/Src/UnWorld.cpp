@@ -1979,12 +1979,14 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 			}
 			Level->bAlreadyRoutedSequenceBeginPlay = TRUE;
 
+#if !UE3_RETAIL_TD
 			// update the auto-complete list for the console
 			UConsole* ViewportConsole = (GEngine->GameViewport != NULL) ? GEngine->GameViewport->ViewportConsole : NULL;
 			if (ViewportConsole != NULL)
 			{
 				ViewportConsole->BuildRuntimeAutoCompleteList();
 			}
+#endif
 
 			bExecuteNextStep = !IsTimeLimitExceeded( TEXT("routing BeginPlay on sequences"), StartTime, Level );
 		}
@@ -3247,12 +3249,14 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
 		Level->SortActorList();
 	}
 
+#if !UE3_RETAIL_TD
 	// update the auto-complete list for the console
 	UConsole* ViewportConsole = (GEngine->GameViewport != NULL) ? GEngine->GameViewport->ViewportConsole : NULL;
 	if (ViewportConsole != NULL)
 	{
 		ViewportConsole->BuildRuntimeAutoCompleteList();
 	}
+#endif
 
 	debugf(TEXT("Bringing up level for play took: %f"), appSeconds() - StartTime );
 

@@ -792,6 +792,34 @@ struct Console_eventOutputText_Parms
 class UConsole : public UInteraction
 {
 public:
+#if UE3_RETAIL_TD
+    //## BEGIN PROPS Console
+    class ULocalPlayer* ConsoleTargetPlayer;
+    class UUIScene* LargeConsoleScene;
+    class UUIScene* MiniConsoleScene;
+    class UUILabel* ConsoleBufferText;
+    class UConsoleEntry* MiniConsoleInput;
+    class UConsoleEntry* LargeConsoleInput;
+    class UTexture2D* DefaultTexture_Black;
+    class UTexture2D* DefaultTexture_White;
+    FName ConsoleKey;
+    FName TypeKey;
+    INT MaxScrollbackSize;
+    TArrayNoInit<FString> Scrollback;
+    INT SBHead;
+    INT SBPos;
+    INT HistoryTop;
+    INT HistoryBot;
+    INT HistoryCur;
+    FStringNoInit History[16];
+    FStringNoInit TypedStr;
+    INT TypedStrPos;
+    BITFIELD bCaptureKeyInput:1;
+    BITFIELD bCtrl:1;
+    BITFIELD bEnableUI:1;
+    //## END PROPS Console
+
+#else
     //## BEGIN PROPS Console
     class ULocalPlayer* ConsoleTargetPlayer;
     class UTexture2D* DefaultTexture_Black;
@@ -835,6 +863,7 @@ public:
         P_FINISH;
         this->UpdateCompleteIndices();
     }
+#endif
     void eventOutputText(const FString& Text)
     {
         Console_eventOutputText_Parms Parms(EC_EventParm);
@@ -1160,6 +1189,7 @@ public:
 	 */
 	virtual UBOOL InputChar(INT ControllerId,TCHAR Character);
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Process a touchpad touch input event received from the viewport.
 	 *
@@ -1183,6 +1213,7 @@ public:
 	 * @return	True to consume the motion event, false to pass it on.
 	 */
 	virtual UBOOL InputMotion(INT ControllerId, const FVector& Tilt, const FVector& RotationRate, const FVector& Gravity, const FVector& Acceleration);
+#endif
 };
 
 #if UE3_RETAIL_TD && !SUPPORTS_PRAGMA_PACK
@@ -1796,8 +1827,10 @@ AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execRegisterDataStore);
 AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execCreateDataStore);
 AUTOGENERATE_FUNCTION(UDataStoreClient,-1,execFindDataStore);
 AUTOGENERATE_FUNCTION(UInteraction,-1,execInit);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UConsole,-1,execUpdateCompleteIndices);
 AUTOGENERATE_FUNCTION(UConsole,-1,execBuildRuntimeAutoCompleteList);
+#endif
 AUTOGENERATE_FUNCTION(UInput,-1,execGetBind);
 AUTOGENERATE_FUNCTION(UInput,-1,execResetInput);
 #if !UE3_RETAIL_TD
@@ -1871,8 +1904,10 @@ FNativeFunctionLookup GEngineUInteractionNatives[] =
 
 FNativeFunctionLookup GEngineUConsoleNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UConsole, execUpdateCompleteIndices)
 	MAP_NATIVE(UConsole, execBuildRuntimeAutoCompleteList)
+#endif
 	{NULL, NULL}
 };
 
@@ -1924,7 +1959,9 @@ VERIFY_CLASS_OFFSET_NODIE(UInteraction,Interaction,__OnReceivedNativeInputKey__D
 VERIFY_CLASS_OFFSET_NODIE(UInteraction,Interaction,__OnInitialize__Delegate)
 VERIFY_CLASS_SIZE_NODIE(UInteraction)
 VERIFY_CLASS_OFFSET_NODIE(UConsole,Console,ConsoleTargetPlayer)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UConsole,Console,AutoCompleteIndices)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UConsole)
 VERIFY_CLASS_OFFSET_NODIE(UInput,Input,Bindings)
 #if !defined(UE3_RETAIL_TD)
