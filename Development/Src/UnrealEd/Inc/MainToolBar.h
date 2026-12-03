@@ -50,6 +50,9 @@ class WxMainToolBar : public WxToolBar
 {
 public:
 	WxMainToolBar(wxWindow* InParent, wxWindowID InID);
+#if UE3_RETAIL_TD
+	void SetCurrentCoordSystem(ECoordSystem CoordSystem);
+#endif
 
 	enum EPlatformButtons { B_PC=0, B_PCMobilePreview, B_PCMobilePreviewSettings, B_PS3, B_XBox360, B_NGP, B_iOS, B_MAX };
 

@@ -41,6 +41,9 @@ enum EResourceId
 	IDM_AUTOSAVE_004,
 	IDM_AUTOSAVE_005,
 
+	ID_BackdropPopupGrid1 = 0x45df,
+	ID_BackdropPopupGrid1024 = 0x45e9,
+
 	IDW_VIEWPORT_CONTAINER = 0x1865,
 	ID_SPLITTERWINDOW = 0x1fd6,
 

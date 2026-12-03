@@ -4,6 +4,9 @@
 #include "ButtonBar.h"
 #include "RetailEditorResourceIds.h"
 #include "RetailUnrealEdEngine.h"
+#include "RetailEditorModes.h"
+#include "ResourceIDs.h"
+#include "LevelViewportToolBar.h"
 #include "ViewportsContainer.h"
 #include "MainToolBar.h"
 #include "MRUList.h"
@@ -11,6 +14,61 @@
 FMRUList* WxEditorFrame::GetMRUFiles()
 {
 	return MainMenuBar->MRUFiles;
+}
+
+WxBitmap& WxEditorFrame::GetDownArrowB()
+{
+	return DownArrowB;
+}
+
+WxDragGridMenu* WxEditorFrame::GetDragGridMenu()
+{
+	return DragGridMenu;
+}
+
+WxRotationGridMenu* WxEditorFrame::GetRotationGridMenu()
+{
+	return RotationGridMenu;
+}
+
+WxScaleGridMenu* WxEditorFrame::GetScaleGridMenu()
+{
+	return ScaleGridMenu;
+}
+
+WxAutoSaveOptionsMenu* WxEditorFrame::GetAutoSaveOptionsMenu()
+{
+	return AutoSaveOptionsMenu;
+}
+
+void WxEditorFrame::UpdateUI()
+{
+	if (ButtonBar)
+	{
+		ButtonBar->UpdateUI();
+	}
+
+	if (ViewportConfigData)
+	{
+		for (INT Index = 0; Index < ViewportConfigData->GetViewportCount(); ++Index)
+		{
+			FVCD_Viewport& Viewport = ViewportConfigData->AccessViewport(Index);
+			if (Viewport.bEnabled)
+			{
+				Viewport.ViewportWindow->ToolBar->UpdateUI();
+			}
+		}
+	}
+
+	if (StatusBars[SB_Standard])
+	{
+		StatusBars[SB_Standard]->UpdateUI();
+	}
+
+	if (MainToolBar)
+	{
+		MainToolBar->SetCurrentCoordSystem(UE3::RetailUnrealEd::GEditorModeTools().CoordSystem);
+	}
 }
 
 void WxEditorFrame::SetUp()
