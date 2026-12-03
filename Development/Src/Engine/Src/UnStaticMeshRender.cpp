@@ -306,6 +306,11 @@ FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Compone
 	, PropertyColor(255, 255, 255)
 	, bCastShadow(Component->CastShadow)
 	, bUseSelectedMaterial(Component->ShouldRenderSelected())
+	, bShouldCollide(Component->ShouldCollide())
+	, bBlockZeroExtent(Component->BlockZeroExtent)
+	, bBlockNonZeroExtent(Component->BlockNonZeroExtent)
+	, bBlockRigidBody(Component->BlockRigidBody)
+	, bHasOwner(Component->GetOwner() != NULL)
 	, MaterialViewRelevance(Component->GetMaterialViewRelevance())
 	, WireframeColor(Component->WireframeColor)
 	, ShadowVolumeLOD(INDEX_NONE)
@@ -594,6 +599,128 @@ void FStaticMeshSceneProxy::DrawStaticElements(FStaticPrimitiveDrawInterface* PD
 				PDI->DrawMesh(Mesh, MinDist, MaxDist);
 			}
 		}
+	}
+}
+
+void FStaticMeshSceneProxy::OnTransformChanged()
+{
+	TotalScale3D = FVector(LocalToWorld.GetAxis(0).Size(), LocalToWorld.GetAxis(1).Size(), LocalToWorld.GetAxis(2).Size());
+}
+
+UBOOL FStaticMeshSceneProxy::ShouldDrawCollision(const FSceneView* View) const
+{
+	const EShowFlags ShowFlags = View->Family->ShowFlags;
+	return (bShouldCollide &&
+		((bBlockNonZeroExtent && (ShowFlags & SHOW_CollisionNonZeroExtent)) ||
+		 (bBlockZeroExtent && (ShowFlags & SHOW_CollisionZeroExtent)))) ||
+		(bBlockRigidBody && (ShowFlags & SHOW_CollisionRigidBody));
+}
+
+UBOOL FStaticMeshSceneProxy::ShouldDrawSimpleCollision(const FSceneView* View) const
+{
+	const EShowFlags ShowFlags = View->Family->ShowFlags;
+	return (StaticMesh->UseSimpleBoxCollision && (ShowFlags & SHOW_CollisionNonZeroExtent)) ||
+		(StaticMesh->UseSimpleLineCollision && (ShowFlags & SHOW_CollisionZeroExtent)) ||
+		(StaticMesh->UseSimpleRigidBodyCollision && (ShowFlags & SHOW_CollisionRigidBody));
+}
+
+void FStaticMeshSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI, const FSceneView* View, UINT DPGIndex, DWORD)
+{
+	const EShowFlags ShowFlags = View->Family->ShowFlags;
+	const UBOOL bCollisionView = IsCollisionView(View);
+	const UBOOL bCollisionVisible = bCollisionView && ShouldDrawCollision(View);
+	const UBOOL bSimpleCollision = ShouldDrawSimpleCollision(View);
+	const UBOOL bDrawComplexCollision = bCollisionVisible && !bSimpleCollision;
+	const UBOOL bDrawSimpleCollision = bCollisionVisible && bSimpleCollision;
+	const UBOOL bDrawMesh = bCollisionView ? bDrawComplexCollision : IsRichView(View) || HasViewDependentDPG() || IsMovable();
+
+	if (GetDepthPriorityGroup(View) == DPGIndex && (ShowFlags & SHOW_StaticMeshes) && bDrawMesh)
+	{
+		const INT LODIndex = GetLOD((FVector(View->ViewOrigin) - PrimitiveSceneInfo->Bounds.Origin).Size());
+		const FStaticMeshRenderData& LOD = StaticMesh->LODModels(LODIndex);
+		if ((ShowFlags & SHOW_Wireframe) && !(ShowFlags & SHOW_Materials))
+		{
+			FLinearColor BaseColor = (ShowFlags & SHOW_LevelColoration) ? FLinearColor(LevelColor) : WireframeColor;
+			if (ShowFlags & SHOW_PropertyColoration)
+			{
+				BaseColor = FLinearColor(PropertyColor);
+			}
+			else if (bDrawComplexCollision)
+			{
+				BaseColor = FLinearColor(GEngine->C_ScaleBoxHi);
+			}
+			const FColoredMaterialRenderProxy WireframeMaterial(
+				GEngine->WireframeMaterial->GetRenderProxy(FALSE),
+				GetSelectionColor(BaseColor, !(ShowFlags & SHOW_Selection) || bUseSelectedMaterial, FALSE));
+
+			FMeshBatch Mesh;
+			FMeshBatchElement& Element = Mesh.Elements(0);
+			Mesh.VertexFactory = &LOD.VertexFactory;
+			Mesh.MaterialRenderProxy = &WireframeMaterial;
+			Mesh.DepthPriorityGroup = DPGIndex;
+			Mesh.ReverseCulling = LocalToWorldDeterminant < 0.f;
+			Mesh.CastShadow = bCastShadow;
+			Element.LocalToWorld = LocalToWorld;
+			Element.WorldToLocal = LocalToWorld.Inverse();
+			Element.FirstIndex = 0;
+			Element.MinVertexIndex = 0;
+			Element.MaxVertexIndex = LOD.NumVertices - 1;
+			if (LOD.WireframeIndexBuffer.IsInitialized())
+			{
+				Mesh.Type = PT_LineList;
+				Element.IndexBuffer = &LOD.WireframeIndexBuffer;
+				Element.NumPrimitives = LOD.WireframeIndexBuffer.Indices.Num() / 2;
+			}
+			else
+			{
+				Mesh.Type = PT_TriangleList;
+				Mesh.bWireframe = TRUE;
+				Element.IndexBuffer = &LOD.IndexBuffer;
+				Element.NumPrimitives = LOD.IndexBuffer.Indices.Num() / 3;
+			}
+			const INT NumPasses = PDI->DrawMesh(Mesh);
+			INC_DWORD_STAT_BY(STAT_StaticMeshTriangles, Mesh.GetNumPrimitives() * NumPasses);
+		}
+		else
+		{
+			const FLinearColor ViewLevelColor(bCollisionView ? GEngine->C_ScaleBoxHi : LevelColor);
+			for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+			{
+				FMeshBatch Mesh;
+				if (GetMeshElement(LODIndex, ElementIndex, DPGIndex, Mesh))
+				{
+					const INT NumPasses = DrawRichMesh(PDI, Mesh, WireframeColor, ViewLevelColor, PropertyColor,
+						PrimitiveSceneInfo, bUseSelectedMaterial);
+					INC_DWORD_STAT_BY(STAT_StaticMeshTriangles, Mesh.GetNumPrimitives() * NumPasses);
+				}
+			}
+		}
+	}
+
+	if (((DPGIndex == SDPG_World && (ShowFlags & SHOW_Collision) && bShouldCollide) || bDrawSimpleCollision) && StaticMesh->BodySetup)
+	{
+		const UMaterial* Material = (ShowFlags & SHOW_Lighting) ? GEngine->LevelColorationLitMaterial : GEngine->LevelColorationUnlitMaterial;
+		const FLinearColor BaseColor(GEngine->C_ScaleBoxHi);
+		const FColoredMaterialRenderProxy CollisionMaterial(Material->GetRenderProxy(bUseSelectedMaterial), BaseColor);
+		FMatrix GeomToWorld = LocalToWorld;
+		GeomToWorld.SetAxis(0, GeomToWorld.GetAxis(0) / TotalScale3D.X);
+		GeomToWorld.SetAxis(1, GeomToWorld.GetAxis(1) / TotalScale3D.Y);
+		GeomToWorld.SetAxis(2, GeomToWorld.GetAxis(2) / TotalScale3D.Z);
+
+		const UBOOL bHighlighted = (ShowFlags & SHOW_Collision) || bUseSelectedMaterial;
+		const UBOOL bDrawSolid = bDrawSimpleCollision && !(ShowFlags & SHOW_Wireframe);
+		StaticMesh->BodySetup->AggGeom.DrawAggGeom(PDI, GeomToWorld, TotalScale3D,
+			GetSelectionColor(BaseColor, bHighlighted, FALSE), &CollisionMaterial, !bHasOwner, bDrawSolid);
+	}
+
+	if (DPGIndex == SDPG_UnrealEdForeground && (ShowFlags & SHOW_Bounds) && (ShowFlags & SHOW_StaticMeshes) &&
+		(GIsGame || !bHasOwner || bUseSelectedMaterial))
+	{
+		const FBoxSphereBounds& Bounds = PrimitiveSceneInfo->Bounds;
+		const FColor SphereColor(255, 255, 0);
+		const INT NumSides = 32;
+		DrawWireBox(PDI, Bounds.GetBox(), FColor(72, 72, 255), DPGIndex);
+		DrawWireSphere(PDI, Bounds.Origin, SphereColor, Bounds.SphereRadius, NumSides, DPGIndex);
 	}
 }
 

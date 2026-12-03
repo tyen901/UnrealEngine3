@@ -2716,6 +2716,9 @@ private:
 	};
 
 	INT GetLOD(FLOAT Distance) const;
+	virtual void OnTransformChanged();
+	UBOOL ShouldDrawCollision(const FSceneView* View) const;
+	UBOOL ShouldDrawSimpleCollision(const FSceneView* View) const;
 	void CreateDecalLightCache(const FDecalInteraction& DecalInteraction);
 	INT FindDecalLightCacheIndex(const UDecalComponent* DecalComponent) const;
 	void DrawDecalSurface(FPrimitiveDrawInterface* PDI, const FDecalInteraction& Decal, UINT DPGIndex,
@@ -2728,10 +2731,16 @@ private:
 	const UStaticMesh* StaticMesh;
 	TIndirectArray<FLODInfo> LODs;
 	const INT ForcedLodModel;
+	FVector TotalScale3D;
 	FColor LevelColor;
 	FColor PropertyColor;
 	const BITFIELD bCastShadow:1;
 	const BITFIELD bUseSelectedMaterial:1;
+	const BITFIELD bShouldCollide:1;
+	const BITFIELD bBlockZeroExtent:1;
+	const BITFIELD bBlockNonZeroExtent:1;
+	const BITFIELD bBlockRigidBody:1;
+	const BITFIELD bHasOwner:1;
 	FMaterialViewRelevance MaterialViewRelevance;
 	FLinearColor WireframeColor;
 	struct FCachedShadowVolume

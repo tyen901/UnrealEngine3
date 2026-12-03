@@ -1238,6 +1238,14 @@ FLinearColor ConditionalAdjustForMobileEmulation(const FSceneView* View, const F
 
 UBOOL IsRichView(const FSceneView* View)
 {
+#if UE3_RETAIL_TD
+	const static EShowFlags NonRichShowFlags = SHOW_Materials | SHOW_Lighting;
+	const static EShowFlags RichShowFlags = SHOW_BSPSplit | SHOW_LevelColoration | SHOW_Wireframe |
+		SHOW_LightComplexity | SHOW_PropertyColoration | SHOW_TextureDensity | SHOW_ShaderComplexity |
+		SHOW_MeshEdges | SHOW_LightInfluences;
+	const EShowFlags ShowFlags = View->Family->ShowFlags;
+	return (ShowFlags & NonRichShowFlags) != NonRichShowFlags || (ShowFlags & RichShowFlags) != 0;
+#else
 	// Flags which make the view rich when absent.
 	const static EShowFlags NonRichShowFlags =
 		SHOW_Materials |
@@ -1263,6 +1271,7 @@ UBOOL IsRichView(const FSceneView* View)
 		SHOW_VertexColors;
 
 	return (View->Family->ShowFlags & RichShowFlags) != 0;
+#endif
 }
 
 /** Utility for returning if a view is using one of the collision views. */

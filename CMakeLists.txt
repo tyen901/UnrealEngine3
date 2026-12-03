@@ -511,6 +511,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPNG.cpp"
         "${stock_ue3}/Engine/Src/UnPostProcess.cpp"
         "${stock_ue3}/Engine/Src/UnPhysConstraintFrames.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysShapeDrawing.cpp"
         "${stock_ue3}/Engine/Src/UnPhysMesh.cpp"
         "${stock_ue3}/Engine/Src/UnPrefabOwnership.cpp"
         "${stock_ue3}/Engine/Src/UnReach.cpp"
