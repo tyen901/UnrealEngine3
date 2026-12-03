@@ -51,6 +51,7 @@ class UPostProcessChain;
 #define SHOW_ShaderComplexity            EShowFlags(E_ForceInit, 23)
 #define SHOW_SpeedTrees                  EShowFlags(E_ForceInit, 24)
 #define SHOW_LensFlares                  EShowFlags(E_ForceInit, 25)
+#define SHOW_MotionBlur                  EShowFlags(E_ForceInit, 28)
 #define SHOW_Editor                      EShowFlags(E_ForceInit, 32)
 #define SHOW_Game                        EShowFlags(E_ForceInit, 33)
 #define SHOW_Collision                   EShowFlags(E_ForceInit, 34)
