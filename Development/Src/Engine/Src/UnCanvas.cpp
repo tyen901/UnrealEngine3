@@ -634,7 +634,7 @@ UBOOL FCanvasTileRendererItem::Render( const FCanvas* Canvas )
 		FLinearColor(0.f, 0.f, 0.f, 0.f), 
 		FLinearColor::White,
 #if UE3_RETAIL_TD
-		TArray<UPrimitiveComponent*>()
+		TArray<FPrimitiveSceneInfo*>()
 #else
 		TSet<UPrimitiveComponent*>()
 #endif

@@ -372,7 +372,7 @@ FSceneView::FSceneView(
 	const FLinearColor& InBackgroundColor,
 	const FLinearColor& InOverlayColor,
 	const FLinearColor& InColorScale,
-	const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+	const TArray<FPrimitiveSceneInfo*>& InHiddenPrimitives,
 	FLOAT InLODDistanceFactor,
 	FLOAT InMaxViewDistanceSquaredOverride,
 	UBOOL bInLiteMirror,

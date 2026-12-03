@@ -1806,7 +1806,7 @@ public:
 
 	/** The primitives which are hidden for this view. */
 #if UE3_RETAIL_TD
-	TArray<UPrimitiveComponent*> HiddenPrimitives;
+	TArray<FPrimitiveSceneInfo*> HiddenPrimitives;
 #else
 	TSet<UPrimitiveComponent*> HiddenPrimitives;
 #endif
@@ -1925,7 +1925,7 @@ public:
 		const FLinearColor& InBackgroundColor,
 		const FLinearColor& InOverlayColor,
 		const FLinearColor& InColorScale,
-		const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+		const TArray<FPrimitiveSceneInfo*>& InHiddenPrimitives,
 		FLOAT InLODDistanceFactor = 1.0f,
 		FLOAT InMaxViewDistanceSquaredOverride = 0.0f,
 		UBOOL bInLiteMirror = FALSE,

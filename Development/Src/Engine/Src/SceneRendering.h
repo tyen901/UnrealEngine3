@@ -502,6 +502,9 @@ public:
 
 	/** A map from primitive ID to a boolean visibility value. */
 	TBitArray<SceneRenderingBitArrayAllocator> PrimitiveVisibilityMap;
+#if UE3_RETAIL_TD
+	TBitArray<SceneRenderingBitArrayAllocator> PrimitiveVisibilityCandidates;
+#endif
 
 #if USE_MASSIVE_LOD
 	/** A map from primitive ID to a boolean value denoting if the primitive was a parent and it was processed (even if not visible). */
@@ -651,7 +654,7 @@ public:
 		const FLinearColor& InBackgroundColor,
 		const FLinearColor& InOverlayColor,
 		const FLinearColor& InColorScale,
-		const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+		const TArray<FPrimitiveSceneInfo*>& InHiddenPrimitives,
 		FLOAT InLODDistanceFactor = 1.0f,
 		FLOAT InMaxViewDistanceSquaredOverride = 0.0f,
 		UBOOL bInLiteMirror = FALSE,

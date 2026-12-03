@@ -105,7 +105,7 @@ FViewInfo::FViewInfo(
 	const FLinearColor& InBackgroundColor,
 	const FLinearColor& InOverlayColor,
 	const FLinearColor& InColorScale,
-	const TArray<UPrimitiveComponent*>& InHiddenPrimitives,
+	const TArray<FPrimitiveSceneInfo*>& InHiddenPrimitives,
 	FLOAT InLODDistanceFactor,
 	FLOAT InMaxViewDistanceSquaredOverride,
 	UBOOL bInLiteMirror,
@@ -697,7 +697,7 @@ void FSceneRenderer::ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact
 	{
 		FViewInfo& View = Views(ViewIndex);
 		if ((View.bLiteMirror && !CompactPrimitiveSceneInfo.Component->bRenderInLiteMirror)
-			|| View.HiddenPrimitives.ContainsItem(CompactPrimitiveSceneInfo.Component))
+			|| !View.PrimitiveVisibilityCandidates(CompactPrimitiveSceneInfo.PrimitiveSceneInfo->Id))
 		{
 			continue;
 		}
@@ -1642,6 +1642,13 @@ void FSceneRenderer::InitViews()
 
 		// Allocate the view's visibility maps.
 		View.PrimitiveVisibilityMap.Init(FALSE,Scene->Primitives.GetMaxIndex());
+#if UE3_RETAIL_TD
+		View.PrimitiveVisibilityCandidates.Init(TRUE, Scene->Primitives.GetMaxIndex());
+		for (INT Index = 0; Index < View.HiddenPrimitives.Num(); ++Index)
+		{
+			View.PrimitiveVisibilityCandidates(View.HiddenPrimitives(Index)->Id) = FALSE;
+		}
+#endif
 		View.StaticMeshVisibilityMap.Init(FALSE,Scene->StaticMeshes.GetMaxIndex());
 		View.StaticMeshOccluderMap.Init(FALSE,Scene->StaticMeshes.GetMaxIndex());
 		View.StaticMeshVelocityMap.Init(FALSE,Scene->StaticMeshes.GetMaxIndex());
