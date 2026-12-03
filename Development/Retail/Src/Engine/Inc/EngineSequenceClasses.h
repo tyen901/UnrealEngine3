@@ -1885,18 +1885,14 @@ public:
     class UActorFactory* Factory;
     BYTE PointSelection;
     TArrayNoInit<class AActor*> SpawnPoints;
-    TArrayNoInit<FVector> SpawnLocations;
-    TArrayNoInit<FVector> SpawnOrientations;
     INT SpawnCount;
     FLOAT SpawnDelay;
     INT LastSpawnIdx;
-    INT CurrentSpawnIdx;
     INT SpawnedCount;
     FLOAT RemainingDelay;
     //## END PROPS SeqAct_ActorFactory
 
     DECLARE_CLASS(USeqAct_ActorFactory,USeqAct_Latent,0,Engine)
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
 	virtual void Activated();
 	virtual UBOOL UpdateOp(FLOAT DeltaTime);
