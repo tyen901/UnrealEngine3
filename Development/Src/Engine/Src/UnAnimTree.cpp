@@ -2404,23 +2404,6 @@ void UAnimTree::PostLoad()
 	}
 }
 
-void UAnimTree::InitAnim(USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent)
-{
-	START_INITANIM_TIMER
-	{
-		EXCLUDE_PARENT_TIME
-		Super::InitAnim(meshComp, Parent);
-	}
-
-	if( meshComp )
-	{
-		// Calling this here isn't ideal and should be fixed.
-		// This should be called when a new AnimTree is set, and provides new ComposePrePassBoneNames and ComposePostPassBoneNames.
-		// @note when fixed, special care should be taken as some code calls InitAnimTree() directly without calling SetAnimTree();
-		meshComp->bUpdateComposeSkeletonPasses = TRUE;
-	}
-}
-
 void UAnimTree::ResetAnimNodeToSource(UAnimNode *SourceNode)
 {
 	Super::ResetAnimNodeToSource(SourceNode);
@@ -2487,21 +2470,6 @@ void UAnimTree::PostAnimNodeInstance(UAnimNode* SourceNode, TMap<UAnimNode*,UAni
 
 	// let our instance know if our Template had its ParentNodeArray already built, so we can skip that.
 	bParentNodeArrayBuilt = SrcAnimTree->bParentNodeArrayBuilt;
-}
-
-void UAnimTree::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if( PropertyThatChanged 
-		&& (PropertyThatChanged->GetFName() == FName(TEXT("ComposePrePassBoneNames")) || PropertyThatChanged->GetFName() == FName(TEXT("ComposePostPassBoneNames"))) )
-	{
-		if( SkelComponent )
-		{
-			SkelComponent->bUpdateComposeSkeletonPasses = TRUE;
-		}
-	}
-
-	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
 /** Utility function, to check if a node is relevant for synchronization group. */
@@ -2901,120 +2869,6 @@ INT UAnimTree::GetGroupIndex(FName GroupName)
 	}
 
 	return INDEX_NONE;
-}
-
-/** Get all SkelControls within this AnimTree. */
-void UAnimTree::GetSkelControls(TArray<USkelControlBase*>& OutControls)
-{
-	OutControls.Empty();
-
-	// Iterate over array of list-head structs.
-	for(INT i=0; i<SkelControlLists.Num(); i++)
-	{
-		// Then walk down each list, adding the SkelControl if its not already in the array.
-		USkelControlBase* Control = SkelControlLists(i).ControlHead;
-		while(Control)
-		{
-			OutControls.AddUniqueItem(Control);
-			Control = Control->NextControl;
-		}
-	}
-}
-
-/** Get all MorphNodes within this AnimTree. */
-void UAnimTree::GetMorphNodes(TArray<UMorphNodeBase*>& OutNodes)
-{
-	// Firest empty the array we will put nodes into.
-	OutNodes.Empty();
-
-	// Iterate over each node connected to the root.
-	for(INT i=0; i<RootMorphNodes.Num(); i++)
-	{
-		// If non-NULL, call GetNodes. This will add itself and any children.
-		if( RootMorphNodes(i) )
-		{
-			RootMorphNodes(i)->GetNodes(OutNodes);
-		}
-	}
-}
-
-/** Calls GetActiveMorphs on each element of the RootMorphNodes array. */
-void UAnimTree::GetTreeActiveMorphs(TArray<FActiveMorph>& OutMorphs)
-{
-	// Iterate over each node connected to the root.
-	for(INT i=0; i<RootMorphNodes.Num(); i++)
-	{
-		// If non-NULL, call GetNodes. This will add itself and any children.
-		if( RootMorphNodes(i) )
-		{
-			RootMorphNodes(i)->GetActiveMorphs(OutMorphs);
-		}
-	}
-}
-
-/** Call InitMorph on all morph nodes attached to the tree. */
-void UAnimTree::InitTreeMorphNodes(USkeletalMeshComponent* InSkelComp)
-{
-	TArray<UMorphNodeBase*>	AllNodes;
-	GetMorphNodes(AllNodes);
-
-	for(INT i=0; i<AllNodes.Num(); i++)
-	{
-		if(AllNodes(i))
-		{
-			AllNodes(i)->InitMorphNode(InSkelComp);
-		}
-	}
-}
-
-/** Utility for find a SkelControl in an AnimTree by name. */
-USkelControlBase* UAnimTree::FindSkelControl(FName InControlName)
-{
-	// Always return NULL if we did not pass in a name.
-	if(InControlName == NAME_None)
-	{
-		return NULL;
-	}
-
-	// Iterate over array of list-head structs.
-	for(INT i=0; i<SkelControlLists.Num(); i++)
-	{
-		// Then walk down each list, adding the SkelControl if its not already in the array.
-		USkelControlBase* Control = SkelControlLists(i).ControlHead;
-		while(Control)
-		{
-			if( Control->ControlName == InControlName )
-			{
-				return Control;
-			}
-			Control = Control->NextControl;
-		}
-	}
-
-	return NULL;
-}
-
-/** Utility for find a MorphNode in an AnimTree by name. */
-UMorphNodeBase* UAnimTree::FindMorphNode(FName InNodeName)
-{
-	// Always return NULL if we did not pass in a name.
-	if(InNodeName == NAME_None)
-	{
-		return NULL;
-	}
-
-	TArray<UMorphNodeBase*>	MorphNodes;
-	GetMorphNodes(MorphNodes);
-
-	for(INT i=0; i<MorphNodes.Num(); i++)
-	{
-		if(MorphNodes(i)->NodeName == InNodeName)
-		{
-			return MorphNodes(i);
-		}
-	}
-
-	return NULL;
 }
 
 /** Used to return saved pose if desired.  */

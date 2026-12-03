@@ -15,6 +15,7 @@
 #endif // WITH_FACEFX_SDK
 
 #include "GPUSkinPublicDefs.h"
+#include "UnPackedBoneAtom.h"
 
 #include "NvApexManager.h"
 
@@ -275,10 +276,138 @@ struct FSkelMeshComponentLODInfo
 //	USkeletalMeshComponent
 //
 class USkeletalMesh;
+class UAnimTree;
+class UAnimNode;
+class FSkeletalMeshObject;
 class USkeletalMeshComponent : public UMeshComponent
 {
 	DECLARE_CLASS_NOEXPORT(USkeletalMeshComponent,UMeshComponent,0,Engine)
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	USkeletalMesh* SkeletalMesh;
+	USkeletalMeshComponent* AttachedToSkelComponent;
+	FMatrix LocalToLegRotatedWorld;
+	BITFIELD bUseLegRotationHack1:1;
+	UAnimTree* AnimTreeTemplate;
+	UAnimNode* Animations;
+	TArray<UAnimNode*> AnimTickArray;
+	UPhysicsAsset* PhysicsAsset;
+	UPhysicsAssetInstance* PhysicsAssetInstance;
+	FLOAT PhysicsWeight;
+	FLOAT GlobalAnimRateScale;
+	FSkeletalMeshObject* MeshObject;
+	FColor WireframeColor;
+	TArray<FMatrix> SpaceBases;
+	TArray<FBoneAtom> LocalAtoms;
+	TArray<BYTE> RequiredBones;
+	USkeletalMeshComponent* ParentAnimComponent;
+	TArrayNoInit<INT> ParentBoneMap;
+	TArrayNoInit<UAnimSet*> AnimSets;
+	TArrayNoInit<UAnimSet*> TemporarySavedAnimSets;
+	TArrayNoInit<UMorphTargetSet*> MorphSets;
+	TArrayNoInit<FActiveMorph> ActiveMorphs;
+	TArrayNoInit<FAttachment> Attachments;
+	TArrayNoInit<BYTE> SkelControlIndex;
+	INT ForcedLodModel;
+	INT PredictedLODLevel;
+	INT OldPredictedLODLevel;
+	FLOAT MaxDistanceFactor;
+	INT bForceWireframe;
+	INT bForceRefpose;
+	INT bOldForceRefPose;
+	INT bNoSkeletonUpdate;
+	INT bDisplayBones;
+	INT bShowPrePhysBones;
+	INT bHideSkin;
+	INT bForceRawOffset;
+	INT bIgnoreControllers;
+	INT bTransformFromAnimParent;
+	INT TickTag;
+	INT CachedAtomsTag;
+	INT bUseSingleBodyPhysics;
+	INT bRequiredBonesUpToDate;
+	FLOAT MinDistFactorForKinematicUpdate;
+	FName PhysicsBlendZeroDriftBoneName;
+	INT FramesPhysicsAsleep;
+	BITFIELD bSkipAllUpdateWhenPhysicsAsleep:1;
+	BITFIELD bUpdateSkelWhenNotRendered:1;
+	BITFIELD bIgnoreControllersWhenNotRendered:1;
+	BITFIELD bNotUpdatingKinematicDueToDistance:1;
+	BITFIELD bForceDiscardRootMotion:1;
+	BITFIELD bRootMotionModeChangeNotify:1;
+	BITFIELD bRootMotionExtractedNotify:1;
+	BITFIELD bDisableFaceFXMaterialInstanceCreation:1;
+	BITFIELD bAnimTreeInitialised:1;
+	BITFIELD bHasPhysicsAssetInstance:1;
+	BITFIELD bUpdateKinematicBonesFromAnimation:1;
+	BITFIELD bUpdateJointsFromAnimation:1;
+	BITFIELD bSkelCompFixed:1;
+	BITFIELD bHasHadPhysicsBlendedIn:1;
+	BITFIELD bForceUpdateAttachmentsInTick:1;
+	BITFIELD bEnableFullAnimWeightBodies:1;
+	BITFIELD bPerBoneVolumeEffects:1;
+	BITFIELD bSyncActorLocationToRootRigidBody:1;
+	BITFIELD bUseRawData:1;
+	BITFIELD bDisableWarningWhenAnimNotFound:1;
+	BITFIELD bOverrideAttachmentOwnerVisibility:1;
+	BITFIELD bPauseAnims:1;
+	BITFIELD bChartDistanceFactor:1;
+	BITFIELD bEnableLineCheckWithBounds:1;
+	FVector LineCheckBoundsScale;
+	BITFIELD bEnableClothSimulation:1;
+	BITFIELD bDisableClothCollision:1;
+	BITFIELD bClothFrozen:1;
+	BITFIELD bAutoFreezeClothWhenNotRendered:1;
+	BITFIELD bClothBaseVelClamp:1;
+	BITFIELD bAttachClothVertsToBaseBody:1;
+	BITFIELD bCacheAnimSequenceNodes:1;
+	BITFIELD bForceMeshObjectUpdates:1;
+	FVector ClothExternalForce;
+	FVector ClothWind;
+	FVector ClothBaseVelClampRange;
+	FLOAT ClothBlendWeight;
+	FLOAT ClothDynamicBlendWeight;
+	FLOAT ClothMinBlendDistance;
+	FLOAT ClothMaxBlendDistance;
+	FPointer ClothSim;
+	INT SceneIndex;
+	TArray<FVector> ClothMeshPosData;
+	TArray<FVector> ClothMeshNormalData;
+	TArray<INT> ClothMeshIndexData;
+	INT NumClothMeshVerts;
+	INT NumClothMeshIndices;
+	TArray<INT> ClothMeshParentData;
+	INT NumClothMeshParentIndices;
+	TArray<FVector> ClothMeshWeldedPosData;
+	TArray<FVector> ClothMeshWeldedNormalData;
+	TArray<INT> ClothMeshWeldedIndexData;
+	INT ClothDirtyBufferFlag;
+	BYTE ClothRBChannel;
+	FRBCollisionChannelContainer ClothRBCollideWithChannels;
+	FLOAT ClothForceScale;
+	BITFIELD bEnableValidBounds:1;
+	FVector ValidBoundsMin;
+	FVector ValidBoundsMax;
+	FLOAT ClothAttachmentTearFactor;
+	UMaterial* LimitMaterial;
+	FAnimNodeBoneAtom RootMotionDelta;
+	FVector RootMotionVelocity;
+	FVector RootBoneTranslation;
+	FVector RootMotionAccelScale;
+	BYTE RootMotionMode;
+	BYTE PreviousRMM;
+	BYTE PendingRMM;
+	BYTE OldPendingRMM;
+	INT bRMMOneFrameDelay;
+	BYTE RootMotionRotationMode;
+	BYTE FaceFXBlendMode;
+#if WITH_FACEFX_SDK
+	OC3Ent::Face::FxActorInstance* FaceFXActorInstance;
+#else
+	void* FaceFXActorInstance;
+#endif
+	UAudioComponent* CachedFaceFXAudioComp;
+#else
 	USkeletalMesh*						SkeletalMesh;
 
 	/** If this component is attached to another SkeletalMeshComponent, this is the one it's attached to. */
@@ -941,6 +1070,8 @@ class USkeletalMeshComponent : public UMeshComponent
 	/** Dropped Delta Time when component skipped ticking for optimizations */
 	FLOAT		ComponentDroppedDeltaTime;
 
+#endif
+
 	// USkeletalMeshComponent interface
 	void DeleteAnimTree();
 
@@ -962,11 +1093,19 @@ class USkeletalMeshComponent : public UMeshComponent
 	void UpdateSkelPose( FLOAT DeltaTime = 0.f, UBOOL bTickFaceFX = TRUE );
 	void UpdateMorph( FLOAT DeltaTime = 0.f, UBOOL bTickFaceFX = TRUE );
 	void ProcessRootMotion( FLOAT DeltaTime, FBoneAtom& ExtractedRootMotionDelta, INT& bHasRootMotion );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void ComposeSkeleton(TArray<FBoneAtom>& Atoms,const TArray<BYTE>& Bones);
+#else
 	void ComposeSkeleton();
 	void ApplyControllersForBoneIndex(INT BoneIndex, UBOOL bPrePhysControls, UBOOL bPostPhysControls, const UAnimTree* Tree, UBOOL bRenderedRecently, const BYTE* BoneProcessed);
+#endif
 	void UpdateActiveMorphs();
 	/** Builds required bones for 3 pass Compose Skeleton. */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void BuildPrioritizedBranchList(TArray<BYTE>& PriorityList);
+#else
 	void BuildComposeSkeletonPasses();
+#endif
 	void BlendPhysicsBones( TArray<BYTE>& RequiredBones, FLOAT PhysicsWeight );
 	void BlendInPhysics();
 	UBOOL DoesBlendPhysics();
@@ -1065,7 +1204,11 @@ class USkeletalMeshComponent : public UMeshComponent
 
 	// SkelControls.
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FMatrix CalcComponentToFrameMatrix(INT BoneIndex, BYTE Space, FName OtherBoneName);
+#else
 	FBoneAtom CalcComponentToFrameMatrix( INT BoneIndex, BYTE Space, FName OtherBoneName );
+#endif
 	void CalcBothComponentFrameMatrix(const INT BoneIndex, const BYTE Space, const FName OtherBoneName, FBoneAtom &ComponentToFrame, FBoneAtom& FrameToComponent) const;
 
 	void InitAnimTree(UBOOL bForceReInit=TRUE);
@@ -1224,7 +1367,9 @@ class USkeletalMeshComponent : public UMeshComponent
 	/**
 	* Returns the FIApexClothing interface pointer.
 	**/
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FIApexClothing * GetApexClothing(void) const { return ApexClothing; };
+#endif
 	/** 
 	* Returns the number of clothing vertices
 	**/

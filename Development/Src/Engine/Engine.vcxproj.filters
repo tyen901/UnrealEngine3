@@ -849,6 +849,9 @@
     <ClCompile Include="Src\UnAnimTree.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnAnimTreeRuntime.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnAnimTreeDraw.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1086,10 +1089,19 @@
     <ClCompile Include="Src\UnSkelControl.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnSkelControlBase.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnSkelControlSingleBone.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnSkeletalAnim.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnSkeletalComponent.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnSkeletalComponentPose.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnSkeletalComponentClothing.cpp">

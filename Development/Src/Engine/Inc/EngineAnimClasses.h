@@ -174,8 +174,12 @@ enum EBoneControlSpace
     BCS_ParentBoneSpace     =3,
     BCS_BoneSpace           =4,
     BCS_OtherBoneSpace      =5,
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BCS_MAX                 =6,
+#else
     BCS_BaseMeshSpace       =6,
     BCS_MAX                 =7,
+#endif
 };
 #define FOREACH_ENUM_EBONECONTROLSPACE(op) \
     op(BCS_WorldSpace) \
@@ -184,7 +188,12 @@ enum EBoneControlSpace
     op(BCS_ParentBoneSpace) \
     op(BCS_BoneSpace) \
     op(BCS_OtherBoneSpace) \
-    op(BCS_BaseMeshSpace) 
+    FOREACH_ENUM_EBONECONTROLSPACE_EXTRA(op)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    #define FOREACH_ENUM_EBONECONTROLSPACE_EXTRA(op)
+#else
+    #define FOREACH_ENUM_EBONECONTROLSPACE_EXTRA(op) op(BCS_BaseMeshSpace)
+#endif
 enum ESplineControlRotMode
 {
     SCR_NoChange            =0,
@@ -1952,32 +1961,7 @@ struct AnimNode_eventOnInit_Parms
     {
     }
 };
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-// The reflected BoneAtom in a node is packed, unlike the SIMD working value.
-struct FAnimNodeBoneAtom
-{
-    FLOAT Rotation[4];
-    FVector Translation;
-    FLOAT Scale;
-
-    FAnimNodeBoneAtom& operator=(const FBoneAtom& Atom)
-    {
-        const FQuat Quat = Atom.GetRotation();
-        Rotation[0] = Quat.X;
-        Rotation[1] = Quat.Y;
-        Rotation[2] = Quat.Z;
-        Rotation[3] = Quat.W;
-        Translation = Atom.GetTranslation();
-        Scale = Atom.GetScale();
-        return *this;
-    }
-
-    operator FBoneAtom() const
-    {
-        return FBoneAtom(FQuat(Rotation[0],Rotation[1],Rotation[2],Rotation[3]),Translation,Scale);
-    }
-};
-#endif
+#include "UnPackedBoneAtom.h"
 
 class UAnimNode : public
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -3680,7 +3664,9 @@ struct FAnimGroup
     class UAnimNodeSequence* NotifyMaster;
     FName GroupName;
     FLOAT RateScale;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT SynchPctPosition;
+#endif
 
     /** Constructors */
     FAnimGroup() {}
@@ -3694,7 +3680,7 @@ struct FSkelControlListHead
 {
     FName BoneName;
     class USkelControlBase* ControlHead;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || defined(UE3_RETAIL_NATIVE_LOOKUP)
     INT DrawY;
 #endif // WITH_EDITORONLY_DATA
 
@@ -3752,6 +3738,26 @@ class UAnimTree : public UAnimNodeBlendBase
 {
 public:
     //## BEGIN PROPS AnimTree
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    TArrayNoInit<FAnimGroup> AnimGroups;
+    TArrayNoInit<FName> PrioritizedSkelBranches;
+    TArrayNoInit<BYTE> PriorityList;
+    TArrayNoInit<class UMorphNodeBase*> RootMorphNodes;
+    TArrayNoInit<FSkelControlListHead> SkelControlLists;
+    INT MorphConnDrawY;
+    BITFIELD bBeingEdited:1;
+    FLOAT PreviewPlayRate;
+    class USkeletalMesh* PreviewSkelMesh;
+    TArrayNoInit<class USkeletalMesh*> SocketSkelMesh;
+    TArrayNoInit<class UStaticMesh*> SocketStaticMesh;
+    TArrayNoInit<FName> SocketName;
+    TArrayNoInit<class UAnimSet*> PreviewAnimSets;
+    TArrayNoInit<class UMorphTargetSet*> PreviewMorphSets;
+    FVector PreviewCamPos;
+    FRotator PreviewCamRot;
+    FVector PreviewFloorPos;
+    INT PreviewFloorYaw;
+#else
     class UAnimTree* AnimTreeTemplate;
     BITFIELD bEnablePooling:1;
     BITFIELD bUseSavedPose:1;
@@ -3788,6 +3794,7 @@ public:
     TArrayNoInit<class UAnimNodeFrame*> AnimNodeFrames;
 #endif // WITH_EDITORONLY_DATA
     TArrayNoInit<class UAnimNode*> AnimTickArray;
+#endif
     //## END PROPS AnimTree
 
     class USkelControlBase* FindSkelControl(FName InControlName);
@@ -4391,10 +4398,43 @@ struct SkelControlBase_eventTickSkelControl_Parms
     {
     }
 };
-class USkelControlBase : public UAnimObject
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+typedef FMatrix FSkelControlTransform;
+#else
+typedef FBoneAtom FSkelControlTransform;
+#endif
+class USkelControlBase : public
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    UObject
+#else
+    UAnimObject
+#endif
 {
 public:
     //## BEGIN PROPS SkelControlBase
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    USkeletalMeshComponent* SkelComponent;
+    FName ControlName;
+    FLOAT ControlStrength;
+    FLOAT BlendInTime;
+    FLOAT BlendOutTime;
+    FLOAT StrengthTarget;
+    FLOAT BlendTimeToGo;
+    BITFIELD bSetStrengthFromAnimNode:1;
+    BITFIELD bInitializedCachedNodeList:1;
+    BITFIELD bPropagateSetActive:1;
+    BITFIELD bIgnoreWhenNotRendered:1;
+    BITFIELD bEnableEaseInOut:1;
+    TArrayNoInit<FName> StrengthAnimNodeNameList;
+    TArrayNoInit<class UAnimNode*> CachedNodeList;
+    FLOAT BoneScale;
+    INT ControlTickTag;
+    INT IgnoreAtOrAboveLOD;
+    USkelControlBase* NextControl;
+    INT ControlPosX;
+    INT ControlPosY;
+    INT DrawWidth;
+#else
     FName ControlName;
     FLOAT ControlStrength;
     FLOAT BlendInTime;
@@ -4423,11 +4463,14 @@ public:
     class USkelControlBase* NextControl;
     INT ControlPosX_DEPRECATED;
     INT ControlPosY_DEPRECATED;
+#endif
     //## END PROPS SkelControlBase
 
     void SetSkelControlActive(UBOOL bInActive);
     void SetSkelControlStrength(FLOAT NewStrength,FLOAT InBlendTime);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT GetControlMetadataWeight() const;
+#endif
     DECLARE_FUNCTION(execSetSkelControlActive)
     {
         P_GET_UBOOL(bInActive);
@@ -4441,6 +4484,7 @@ public:
         P_FINISH;
         this->SetSkelControlStrength(NewStrength,InBlendTime);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execGetControlMetadataWeight)
     {
         P_FINISH;
@@ -4453,7 +4497,12 @@ public:
         Parms.SkelComp=SkelComp;
         ProcessEvent(FindFunctionChecked(ENGINE_TickSkelControl),&Parms);
     }
+#endif
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    DECLARE_ABSTRACT_CLASS(USkelControlBase,UObject,0,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(USkelControlBase,UAnimObject,0,Engine)
+#endif
 	USkelControlBase * GetSkelControlBase() { return this; }
 	/**
 	*	Called from the SkeletalMeshComponent Tick function, to allow SkelControls to do any time-based update,
@@ -4470,7 +4519,7 @@ public:
 	*	Calculate the new component-space transforms for the affected bones.
 	*	The output array OutBoneTransforms must correspond to the OutBoneIndices array returned above (be in the same order etc).
 	*/
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms) {}
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms) {}
 
 	/**
 	*	Allows you to modify the scaling of all affected bones.
@@ -4481,9 +4530,11 @@ public:
 	/** Allows you to modify the scaling of the controller bone. */
 	virtual FLOAT GetBoneScale(INT BoneIndex, USkeletalMeshComponent* SkelComp) { return BoneScale; }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// UObject functions
 	virtual void PostLoad();
 	virtual void Serialize(FArchive& Ar);
+#endif
 
 	// UTILS
 
@@ -4525,7 +4576,7 @@ public:
 	virtual INT GetWidgetCount() { return 0; }
 
 	/** The transform to use when drawing the widget, in world space. */
-	virtual FBoneAtom GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex) { return FMatrix::Identity; }
+	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex) { return FMatrix::Identity; }
 
 	/** Update properties of this controller based on the widget being manipulated in the 3D viewport. */
 	virtual void HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec) {}
@@ -4547,10 +4598,12 @@ public:
 	*/
 	virtual FLOAT	GetControlAlpha();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Used by high level systems to assign a 'target' for a generic control. One example is the ControlTargets array in SkeletalMeshActor. */
 	virtual void SetControlTargetLocation(const FVector& TargetLocation) {}
 	/** Called after (copy/)pasted - reset values or re-link if needed**/
 	virtual void OnPaste();
+#endif
 };
 
 class USkelControl_CCD_IK : public USkelControlBase
@@ -4574,10 +4627,10 @@ public:
     DECLARE_CLASS(USkelControl_CCD_IK,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);	
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);	
 
 	virtual INT GetWidgetCount();
-	virtual FBoneAtom GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
+	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 	virtual void HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 };
 
@@ -4591,7 +4644,7 @@ public:
     DECLARE_CLASS(USkelControl_Multiply,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 	FQuat ExtractAngle(INT BoneIndex, USkeletalMeshComponent* SkelComp);
 };
 
@@ -4606,7 +4659,7 @@ public:
     DECLARE_CLASS(USkelControl_TwistBone,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 	FQuat ExtractRollAngle(INT BoneIndex, USkeletalMeshComponent* SkelComp);
 };
 
@@ -4639,10 +4692,10 @@ public:
     DECLARE_CLASS(USkelControlLimb,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 
 	virtual INT GetWidgetCount();
-	virtual FBoneAtom GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
+	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 	virtual void HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 	virtual void DrawSkelControl3D(const FSceneView* View, FPrimitiveDrawInterface* PDI, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 };
@@ -4665,7 +4718,7 @@ public:
 
     DECLARE_CLASS(USkelControlFootPlacement,USkelControlLimb,0,Engine)
 	// USkelControlBase interface
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);	
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);	
 };
 
 class USkelControlLookAt : public USkelControlBase
@@ -4747,10 +4800,10 @@ public:
 	virtual	FLOAT	GetControlAlpha();
 	virtual void	TickSkelControl(FLOAT DeltaSeconds, USkeletalMeshComponent* SkelComp);
 	virtual void	GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void	CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);	
+	virtual void	CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);	
 	
 	virtual INT		GetWidgetCount() { return 1; }
-	virtual FBoneAtom GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
+	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 	virtual void	HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 	virtual void	DrawSkelControl3D(const FSceneView* View, FPrimitiveDrawInterface* PDI, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 
@@ -4766,6 +4819,19 @@ class USkelControlSingleBone : public USkelControlBase
 {
 public:
     //## BEGIN PROPS SkelControlSingleBone
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BITFIELD bApplyTranslation:1;
+    BITFIELD bAddTranslation:1;
+    BITFIELD bApplyRotation:1;
+    BITFIELD bAddRotation:1;
+    SCRIPT_ALIGN;
+    FVector BoneTranslation;
+    BYTE BoneTranslationSpace;
+    BYTE BoneRotationSpace;
+    FName TranslationSpaceBoneName;
+    FRotator BoneRotation;
+    FName RotationSpaceBoneName;
+#else
     BITFIELD bApplyTranslation:1;
     BITFIELD bApplyRotation:1;
     BITFIELD bAddTranslation:1;
@@ -4778,15 +4844,16 @@ public:
     FName TranslationSpaceBoneName;
     FRotator BoneRotation;
     FName RotationSpaceBoneName;
+#endif
     //## END PROPS SkelControlSingleBone
 
     DECLARE_CLASS(USkelControlSingleBone,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 
 	virtual INT GetWidgetCount();
-	virtual FBoneAtom GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
+	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 	virtual void HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 };
 
@@ -4803,7 +4870,7 @@ public:
 
     DECLARE_CLASS(USkelControlHandlebars,USkelControlSingleBone,0,Engine)
 	// SkelControl interface
-	void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 
 	// Editor modification
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
@@ -4827,7 +4894,7 @@ public:
     DECLARE_CLASS(USkelControlWheel,USkelControlSingleBone,0,Engine)
 	// SkelControlWheel interface
 	void UpdateWheelControl( FLOAT InDisplacement, FLOAT InRoll, FLOAT InSteering );
-	void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);
+	void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);
 };
 
 class USkelControlSpline : public USkelControlBase
@@ -4846,7 +4913,7 @@ public:
     DECLARE_CLASS(USkelControlSpline,USkelControlBase,0,Engine)
 	// USkelControlBase interface
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);	
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);	
 };
 
 class USkelControlTrail : public USkelControlBase
@@ -4872,7 +4939,7 @@ public:
 	// USkelControlBase interface
 	virtual void TickSkelControl(FLOAT DeltaSeconds, USkeletalMeshComponent* SkelComp);
 	virtual void GetAffectedBones(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<INT>& OutBoneIndices);
-	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FBoneAtom>& OutBoneTransforms);	
+	virtual void CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp, TArray<FSkelControlTransform>& OutBoneTransforms);	
 };
 
 struct FAnimSetMeshLinkup

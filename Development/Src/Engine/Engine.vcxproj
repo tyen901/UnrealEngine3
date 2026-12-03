@@ -204,6 +204,7 @@
     <ClCompile Include="Src\UnAnimSet.cpp" />
     <ClCompile Include="Src\UnAnimPlay.cpp" />
     <ClCompile Include="Src\UnAnimTree.cpp" />
+    <ClCompile Include="Src\UnAnimTreeRuntime.cpp" />
     <ClCompile Include="Src\UnAnimTreeDraw.cpp" />
     <ClCompile Include="Src\UnAudio.cpp" />
     <ClCompile Include="Src\UnAudioDecompress.cpp" />
@@ -293,8 +294,11 @@
     <ClCompile Include="Src\UnSequenceMusic.cpp" />
     <ClCompile Include="Src\UnShadowMap.cpp" />
     <ClCompile Include="Src\UnSkelControl.cpp" />
+    <ClCompile Include="Src\UnSkelControlBase.cpp" />
+    <ClCompile Include="Src\UnSkelControlSingleBone.cpp" />
     <ClCompile Include="Src\UnSkeletalAnim.cpp" />
     <ClCompile Include="Src\UnSkeletalComponent.cpp" />
+    <ClCompile Include="Src\UnSkeletalComponentPose.cpp" />
     <ClCompile Include="Src\UnSkeletalComponentClothing.cpp" />
     <ClCompile Include="Src\UnSkeletalMesh.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshArchive.cpp" />

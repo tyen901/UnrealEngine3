@@ -362,3 +362,15 @@ UBOOL USkeletalMeshComponent::GetBonesWithinRadius( const FVector& Origin, FLOAT
 
 	return (out_Bones.Num()>0);
 }
+
+void USkeletalMeshComponent::execGetBonesWithinRadius(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR(Origin);
+	P_GET_FLOAT(Radius);
+	P_GET_INT(TraceFlags);
+	P_GET_TARRAY_REF(FName,out_Bones);
+	P_FINISH;
+
+	*(UBOOL*)Result = GetBonesWithinRadius( Origin, Radius, TraceFlags, out_Bones );
+}
+IMPLEMENT_FUNCTION(USkeletalMeshComponent,INDEX_NONE,execGetBonesWithinRadius);
