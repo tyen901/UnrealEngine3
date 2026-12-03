@@ -146,6 +146,9 @@ public:
 	FDecalState			DecalState;
 	/** Optional static mesh element for this decal/receiver association */
 	class FStaticMesh*	DecalStaticMesh;
+#if UE3_RETAIL_TD
+	UBOOL bViewCulled = FALSE;
+#endif
 
 	/** 
 	* Default Constructor 

@@ -89,6 +89,8 @@ FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Compone
 	: FPrimitiveSceneProxy(Component)
 	, StaticMesh(Component->StaticMesh)
 	, ForcedLodModel(Component->ForcedLodModel)
+	, LevelColor(255, 255, 255)
+	, PropertyColor(255, 255, 255)
 	, bCastShadow(Component->CastShadow)
 	, bUseSelectedMaterial(Component->ShouldRenderSelected())
 	, MaterialViewRelevance(Component->GetMaterialViewRelevance())
@@ -110,6 +112,84 @@ FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Compone
 			}
 		}
 	}
+}
+
+IMPLEMENT_COMPARE_CONSTPOINTER(FDecalInteraction, RetailStaticMeshDecal,
+{
+	return A->DecalState.SortOrder <= B->DecalState.SortOrder ? -1 : 1;
+})
+
+void FStaticMeshSceneProxy::DrawDecalElements(
+	FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+	const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver)
+{
+	if (MaterialViewRelevance.bTranslucency != bTranslucentReceiver)
+	{
+		return;
+	}
+
+	FMemMark Mark(GRenderingThreadMemStack);
+	TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
+	for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
+	{
+		for (INT Index = 0; Index < Decals[DecalType].Num(); ++Index)
+		{
+			FDecalInteraction* Decal = Decals[DecalType](Index);
+			if (DPGIndex == Decal->DecalState.DepthPriorityGroup && !Decal->DecalState.MaterialViewRelevance.bLit && !Decal->bViewCulled)
+			{
+				DrawDecals.AddItem(Decal);
+			}
+		}
+	}
+	Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,RetailStaticMeshDecal)>(DrawDecals.GetData(), DrawDecals.Num());
+
+	for (INT Index = 0; Index < DrawDecals.Num(); ++Index)
+	{
+		const FDecalInteraction& Decal = *DrawDecals(Index);
+		const FDecalState& State = Decal.DecalState;
+		FDecalRenderData& Data = *Decal.RenderData;
+		FVector2D RectMin, RectMax;
+		if (!Data.NumTriangles || !State.QuadToClippedScreenSpaceAABB(View, RectMin, RectMax, LocalToWorld) ||
+			(Data.bUsesIndexResources && !Data.NumIndicesInitialized))
+		{
+			continue;
+		}
+
+		FMeshBatch Mesh;
+		FMeshBatchElement& Element = Mesh.Elements(0);
+		Element.IndexBuffer = Data.bUsesIndexResources ? &Data.IndexBuffer : NULL;
+		Mesh.VertexFactory = Data.DecalVertexFactory->CastToFVertexFactory();
+		Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
+		Mesh.LCI = Data.LCI;
+		Element.LocalToWorld = LocalToWorld;
+		Element.WorldToLocal = LocalToWorld.Inverse();
+		Element.FirstIndex = 0;
+		Element.NumPrimitives = Data.NumTriangles;
+		Element.MinVertexIndex = 0;
+		Element.MaxVertexIndex = Data.DecalVertexBuffer.GetNumVertices() - 1;
+		Mesh.ReverseCulling = LocalToWorldDeterminant < 0.0f;
+		Mesh.CastShadow = FALSE;
+		Mesh.DepthBias = State.DepthBias;
+		Mesh.SlopeScaleDepthBias = State.SlopeScaleDepthBias;
+		Mesh.Type = PT_TriangleList;
+		Mesh.DepthPriorityGroup = DPGIndex;
+		Mesh.bIsDecal = TRUE;
+		Mesh.DecalState = &State;
+
+		FPrimitiveDrawInterface* PDI = TranslucencyPDI;
+		if (!State.MaterialViewRelevance.bTranslucency)
+		{
+			RHISetBlendState(TStaticBlendState<>::GetRHI());
+			PDI = BasePassPDI;
+		}
+		RHISetScissorRect(TRUE, appTrunc(RectMin.X), appTrunc(RectMin.Y), appTrunc(RectMax.X), appTrunc(RectMax.Y));
+		const FLinearColor WireColor(0.5f, 1.0f, 0.5f);
+		const INT NumPasses = DrawRichMesh(PDI, Mesh, WireColor, LevelColor, PropertyColor, PrimitiveSceneInfo, FALSE);
+		INC_DWORD_STAT_BY(STAT_DecalTriangles, Mesh.GetNumPrimitives() * NumPasses);
+		INC_DWORD_STAT(STAT_DecalDrawCalls);
+	}
+	RHISetScissorRect(FALSE, 0, 0, 0, 0);
+	Mark.Pop();
 }
 
 FPrimitiveSceneProxy* UStaticMeshComponent::CreateSceneProxy()

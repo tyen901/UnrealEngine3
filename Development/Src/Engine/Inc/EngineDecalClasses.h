@@ -197,6 +197,9 @@ public:
     FVector HitBinormal;
     BITFIELD bNoClip:1;
     BITFIELD bStaticDecal:1;
+#if UE3_RETAIL_TD
+    BITFIELD bNeverCull:1;
+#endif
     BITFIELD bProjectOnBackfaces:1;
     BITFIELD bProjectOnHidden:1;
     BITFIELD bProjectOnBSP:1;

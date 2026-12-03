@@ -530,9 +530,13 @@ public:
 	TArray<const FPrimitiveSceneInfo*,SceneRenderingAllocator> VisibleDynamicPrimitives;
 
 	/** The dynamic opaque decal primitives visible in this view. */
+#if UE3_RETAIL_TD
+	TArray<const FPrimitiveSceneInfo*,SceneRenderingAllocator> VisibleDecalPrimitives[SDPG_MAX_SceneRender];
+#else
 	TArray<const FPrimitiveSceneInfo*,SceneRenderingAllocator> VisibleOpaqueDynamicDecalPrimitives[SDPG_MAX_SceneRender];
 	/** The dynamic translucent decal primitives visible in this view. */
 	TArray<const FPrimitiveSceneInfo*,SceneRenderingAllocator> VisibleTranslucentDynamicDecalPrimitives[SDPG_MAX_SceneRender];
+#endif
 
 	/** Set of translucent prims for this view - one for each DPG */
 	FTranslucentPrimSet TranslucentPrimSet[SDPG_MAX_SceneRender];
@@ -781,10 +785,18 @@ public:
     UBOOL RenderDPGBasePass(UINT DPGIndex, FViewInfo& View);
 
 	/** Begins the rendering for a given DPG.  */
-    UBOOL RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting);
+    UBOOL RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
+#if UE3_RETAIL_TD
+	, UBOOL& bBasePassDirtiedColor
+#endif
+	);
 
 	/** Ends the rendering for a given DPG. */
-    void RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting);
+    void RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
+#if UE3_RETAIL_TD
+	, UBOOL bBasePassDirtiedColor
+#endif
+	);
 
 	/** Finishes the view family rendering. */
     void RenderFinish (UBOOL bDeferPrePostProcessResolve);
@@ -1021,7 +1033,11 @@ private:
 	*							if FALSE render opqaue decals on opaque/translucent receivers
 	* @return TRUE if anything was rendered to scene color
 	*/
+#if UE3_RETAIL_TD
+	UBOOL RenderDecals(UINT DPGIndex, UBOOL bTranslucentReceiver, UBOOL bPreFog);
+#else
 	UBOOL RenderDecals(const FViewInfo& View, UINT DPGIndex, UBOOL bTranslucentPass);
+#endif
 
 	/** 
 	* Issues occlusion tests if a depth pass was not rendered.

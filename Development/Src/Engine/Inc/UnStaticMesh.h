@@ -2671,6 +2671,8 @@ public:
 	virtual void DrawStaticElements(FStaticPrimitiveDrawInterface* PDI);
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
 	virtual void DrawDynamicDecalElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,UBOOL bDynamicLightingPass,UBOOL bDrawOpaqueDecals,UBOOL bDrawTransparentDecals,UBOOL bTranslucentReceiverPass);
+	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver);
 	virtual void DrawStaticDecalElements(FStaticPrimitiveDrawInterface* PDI,const FDecalInteraction& DecalInteraction);
 	virtual void AddDecalInteraction_RenderingThread(const FDecalInteraction& DecalInteraction);
 	virtual void RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent);
@@ -2701,6 +2703,8 @@ private:
 	const UStaticMesh* StaticMesh;
 	TIndirectArray<FLODInfo> LODs;
 	const INT ForcedLodModel;
+	FColor LevelColor;
+	FColor PropertyColor;
 	const BITFIELD bCastShadow:1;
 	const BITFIELD bUseSelectedMaterial:1;
 	FMaterialViewRelevance MaterialViewRelevance;

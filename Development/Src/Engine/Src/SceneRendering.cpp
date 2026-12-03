@@ -1912,7 +1912,9 @@ UBOOL FSceneRenderer::RenderDPGBasePassStaticData(UINT DPGIndex, FViewInfo& View
 {
 	UBOOL bDirty = FALSE;
 	// render opaque decals
+#if !UE3_RETAIL_TD
 	bDirty |= RenderDecals(View,DPGIndex,FALSE);
+#endif
 
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_StaticDrawListDrawTime, !bIsSceneCapture);
 
@@ -2142,8 +2144,15 @@ UBOOL FSceneRenderer::RenderDPGBasePass(UINT DPGIndex, FViewInfo& View)
 * @param bIsOcclusionTesting - TRUE if occlusion testing is allowed for this rendering pass
 * @return TRUE if rendering for this DPG should be skipped
 */
-UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting)
+UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
+#if UE3_RETAIL_TD
+	, UBOOL& bBasePassDirtiedColor
+#endif
+	)
 {
+#if UE3_RETAIL_TD
+	bBasePassDirtiedColor = FALSE;
+#endif
 	if( !GUsingMobileRHI )
 	{
 		const UBOOL bWorldDpg = (DPGIndex == SDPG_World);
@@ -2175,7 +2184,9 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		RenderDominantLightShadowsForBasePass(DPGIndex);
 #endif
 
+#if !UE3_RETAIL_TD
 		UBOOL bBasePassDirtiedColor = FALSE;
+#endif
 
 		// Clear scene color buffer if necessary.
 		if ( bRequiresClear )
@@ -2321,7 +2332,11 @@ UBOOL FSceneRenderer::ApplyMobileDPGLights( UINT DPGIndex )
 * @param bDeferPrePostProcessResolve - TRUE if the pre post process resolve is deferred
 * @param bSceneColorDirty - TRUE if the scene color is left dirty
 */
-void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting)
+void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
+#if UE3_RETAIL_TD
+	, UBOOL bBasePassDirtiedColor
+#endif
+	)
 {
 	UBOOL bRenderUnlitTranslucency = (ViewFamily.ShowFlags & SHOW_UnlitTranslucency) != 0;
 	
@@ -2340,6 +2355,14 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 	if( !GUsingMobileRHI )
 	{
+#if UE3_RETAIL_TD
+		if ((bBasePassDirtiedColor || bSceneColorDirty) && (ViewFamily.ShowFlags & SHOW_Decals))
+		{
+			GSceneRenderTargets.BeginRenderingSceneColor();
+			bSceneColorDirty |= RenderDecals(DPGIndex, FALSE, TRUE);
+			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+		}
+#else
 		if( ViewFamily.ShowFlags & SHOW_Decals )
 		{
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_UnlitDecalDrawTime, !bIsSceneCapture);
@@ -2360,6 +2383,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 		}
+#endif
 
 #if !UE3_RETAIL_TD
 		if(!GOnePassDominantLight)
@@ -2430,6 +2454,12 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			// If any translucent elements were drawn, render post-fog decals for translucent receivers.
 			if( bTranslucencyDirtiedColor )
 			{
+#if UE3_RETAIL_TD
+				if (ViewFamily.ShowFlags & SHOW_Decals)
+				{
+					RenderDecals(DPGIndex, TRUE, FALSE);
+				}
+#endif
 				// Only need to resolve if a PP effect might need to read from scene color at the end of the DPG.
 				if ( !bDeferPrePostProcessResolve )
 				{
@@ -2471,6 +2501,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 		// post process effects pass for scene DPGs
 		RenderPostProcessEffects(DPGIndex);
 	}
+#if !UE3_RETAIL_TD
 	else
 	{
 		// GUsingMobileRHI
@@ -2529,6 +2560,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 		}
 #endif
 	}
+#endif
 }
 
 /** Add one line to the postprocessing warnings printed on the screen. */
@@ -2971,10 +3003,21 @@ void FSceneRenderer::Render()
 
 			SCOPED_DRAW_EVENT(EventDPG)(DEC_SCENE_ITEMS,TEXT("DPG %s"),GetSceneDPGName((ESceneDepthPriorityGroup)DPGIndex));
 
-			if (RenderDPGBegin(DPGIndex, bRequiresClear, bSceneColorDirty, bIsOcclusionTesting))
+#if UE3_RETAIL_TD
+			UBOOL bBasePassDirtiedColor;
+#endif
+			if (RenderDPGBegin(DPGIndex, bRequiresClear, bSceneColorDirty, bIsOcclusionTesting
+#if UE3_RETAIL_TD
+				, bBasePassDirtiedColor
+#endif
+				))
 			{
-				RenderDPGLights( DPGIndex, bSceneColorDirty );
-				RenderDPGEnd(DPGIndex, bDeferPrePostProcessResolve, bSceneColorDirty, bIsOcclusionTesting);
+				RenderDPGLights(DPGIndex, bSceneColorDirty);
+				RenderDPGEnd(DPGIndex, bDeferPrePostProcessResolve, bSceneColorDirty, bIsOcclusionTesting
+#if UE3_RETAIL_TD
+					, bBasePassDirtiedColor
+#endif
+					);
 			}
 		}
 
@@ -3042,10 +3085,21 @@ void FSceneRenderer::Render()
 			}
 #endif
 			const UBOOL bIsOcclusionTesting = bIsWorldDPG && !GIgnoreAllOcclusionQueries;
-			UBOOL bShouldRenderDPG = RenderDPGBegin( DPGs[ DPGIndex ], bIrrelevantRequiresClear, bIrrelevantSceneColorDirty, bIsOcclusionTesting);
+#if UE3_RETAIL_TD
+			UBOOL bBasePassDirtiedColor;
+#endif
+			const UBOOL bShouldRenderDPG = RenderDPGBegin(DPGs[DPGIndex], bIrrelevantRequiresClear, bIrrelevantSceneColorDirty, bIsOcclusionTesting
+#if UE3_RETAIL_TD
+				, bBasePassDirtiedColor
+#endif
+				);
 			if ( bShouldRenderDPG )
 			{
-				RenderDPGEnd( DPGs[ DPGIndex ], bIrrelevantPostProcessResolveSwitch, bIrrelevantSceneColorDirty, bIsOcclusionTesting );
+				RenderDPGEnd(DPGs[DPGIndex], bIrrelevantPostProcessResolveSwitch, bIrrelevantSceneColorDirty, bIsOcclusionTesting
+#if UE3_RETAIL_TD
+					, bBasePassDirtiedColor
+#endif
+					);
 			}
 		}
 
@@ -4129,6 +4183,31 @@ UBOOL FSceneRenderer::ProcessVisible(
 	}
 
 #endif
+#if UE3_RETAIL_TD
+	if (ViewRelevance.IsDecalRelevant() &&
+		(CompactPrimitiveSceneInfo.Proxy->Decals[FPrimitiveSceneProxy::STATIC_DECALS].Num() ||
+		 CompactPrimitiveSceneInfo.Proxy->Decals[FPrimitiveSceneProxy::DYNAMIC_DECALS].Num()))
+	{
+		const FLOAT DecalCullDistance = 4096.0f;
+		for (INT DecalType = 0; DecalType < FPrimitiveSceneProxy::NUM_DECAL_TYPES; ++DecalType)
+		{
+			for (INT Index = 0; Index < CompactPrimitiveSceneInfo.Proxy->Decals[DecalType].Num(); ++Index)
+			{
+				FDecalInteraction* Interaction = CompactPrimitiveSceneInfo.Proxy->Decals[DecalType](Index);
+				Interaction->bViewCulled = !Interaction->Decal->bNeverCull &&
+					(Interaction->Decal->Location - View.ViewOrigin).SizeSquared() >= Square(DecalCullDistance);
+			}
+		}
+
+		for (UINT CheckDPGIndex = 0; CheckDPGIndex < SDPG_MAX_SceneRender; ++CheckDPGIndex)
+		{
+			if (ViewRelevance.GetDPG(CheckDPGIndex))
+			{
+				View.VisibleDecalPrimitives[CheckDPGIndex].AddItem(CompactPrimitiveSceneInfo.PrimitiveSceneInfo);
+			}
+		}
+	}
+#else
 	if( ViewRelevance.bDecalStaticRelevance )
 	{
 		// determine static mesh visibility generated by decal interactions
@@ -4169,8 +4248,10 @@ UBOOL FSceneRenderer::ProcessVisible(
 		}
 	}
 
+#endif
 	if( ViewRelevance.IsRelevant() )
     {
+#if !UE3_RETAIL_TD
 		if( ViewRelevance.bDecalDynamicRelevance )
 		{
 			// Find set of dynamic decals with different material relevancies
@@ -4245,6 +4326,7 @@ UBOOL FSceneRenderer::ProcessVisible(
 			}
 		}
 
+#endif
 		FPrimitiveSceneInfo* PrimitiveSceneInfo = CompactPrimitiveSceneInfo.PrimitiveSceneInfo;
 
 		// This primitive is in the view frustum, view relevant, and unoccluded; it's visible.

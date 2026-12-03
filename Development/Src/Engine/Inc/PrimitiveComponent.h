@@ -167,6 +167,11 @@ public:
 	 * @param	bDrawTransparentDecals	TRUE if we want to draw transparent decals
 	 * @param	bTranslucentReceiverPass	TRUE during the decal pass for translucent receivers, FALSE for opaque receivers.
 	 */
+#if UE3_RETAIL_TD
+	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver) {}
+#endif
+
 	virtual void DrawDynamicDecalElements(
 		FPrimitiveDrawInterface* PDI,
 		const FSceneView* View,

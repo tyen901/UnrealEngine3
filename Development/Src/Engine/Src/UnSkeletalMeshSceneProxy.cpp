@@ -776,6 +776,11 @@ IMPLEMENT_COMPARE_CONSTPOINTER( FDecalInteraction, UnSkeletalMeshRender,
 * @param	bDrawTransparentDecals	TRUE if we want to draw transparent decals
 * @param	bTranslucentReceiverPass	TRUE during the decal pass for translucent receivers, FALSE for opaque receivers.
 */
+#if UE3_RETAIL_TD
+void FSkeletalMeshSceneProxy::DrawDecalElements(
+	FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+	const FSceneView* View, UINT InDepthPriorityGroup, UBOOL bTranslucentReceiverPass)
+#else
 void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 									  FPrimitiveDrawInterface* PDI,
 									  const FSceneView* View,
@@ -785,9 +790,17 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 									  UBOOL bDrawTransparentDecals,
 									  UBOOL bTranslucentReceiverPass
 									  )
+#endif
 {
 	SCOPE_CYCLE_COUNTER(STAT_DecalRenderDynamicSkelTime);
 
+#if UE3_RETAIL_TD
+	if (!MeshObject || MaterialViewRelevance.bTranslucency != bTranslucentReceiverPass)
+	{
+		return;
+	}
+	const INT StartDecalType = 0;
+#else
 	// lit decals on static meshes not support for now
 	if( !MeshObject || bDynamicLightingPass )
 	{
@@ -801,6 +814,7 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 #endif
 	// only render decals that haven't been added to a static batch
 	INT StartDecalType = !bRichView ? DYNAMIC_DECALS : STATIC_DECALS;
+#endif
 
 	checkSlow( View->Family->ShowFlags & SHOW_Decals );
 
@@ -811,7 +825,11 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 
 	// Determine the DPG the primitive should be drawn in for this view.
 
+#if UE3_RETAIL_TD
+	if (GetViewRelevance(View).GetDPG(InDepthPriorityGroup))
+#else
 	if( GetDepthPriorityGroup(View) == InDepthPriorityGroup )
+#endif
 	{
 		// Compute the set of decals in this DPG.
 		FMemMark MemStackMark(GRenderingThreadMemStack);
@@ -821,6 +839,10 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 			for ( INT DecalIndex = 0 ; DecalIndex < Decals[DecalType].Num() ; ++DecalIndex )
 			{
 				FDecalInteraction* Interaction = Decals[DecalType](DecalIndex);
+#if UE3_RETAIL_TD
+				if (InDepthPriorityGroup == Interaction->DecalState.DepthPriorityGroup &&
+					Interaction->DecalState.DecalMaterial->GetMaterialResource()->GetLightingModel() == MLM_Unlit)
+#else
 				if( // only render decals that haven't been added to a static batch
 					(!Interaction->DecalStaticMesh || bRichView) &&
 					// match current DPG
@@ -829,6 +851,7 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 					((Interaction->DecalState.MaterialViewRelevance.bTranslucency && bDrawTransparentDecals) || (Interaction->DecalState.MaterialViewRelevance.bOpaque && bDrawOpaqueDecals)) &&
 					// only render lit decals during dynamic lighting pass
 					((Interaction->DecalState.MaterialViewRelevance.bLit && bDynamicLightingPass) || !bDynamicLightingPass) )
+#endif
 				{
 					DPGDecals.AddItem( Interaction );
 				}
@@ -837,10 +860,11 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 
 		if ( DPGDecals.Num() > 0 )
 		{
-			// Sort decals for the translucent receiver pass
-			if( bTranslucentReceiverPass )
+#if !UE3_RETAIL_TD
+			if (bTranslucentReceiverPass)
+#endif
 			{
-				Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,UnSkeletalMeshRender)>( DPGDecals.GetTypedData(), DPGDecals.Num() );
+				Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,UnSkeletalMeshRender)>(DPGDecals.GetTypedData(), DPGDecals.Num());
 			}
 
 			check(SkeletalMesh->LODInfo.Num() == SkeletalMesh->LODModels.Num());
@@ -849,7 +873,17 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 			for ( INT DecalIndex = 0 ; DecalIndex < DPGDecals.Num() ; ++DecalIndex )
 			{
 				const FDecalInteraction* Decal	= DPGDecals(DecalIndex);
+#if UE3_RETAIL_TD
+				const FDecalState& DecalState = Decal->DecalState;
+				FPrimitiveDrawInterface* PDI = TranslucencyPDI;
+				if (!DecalState.MaterialViewRelevance.bTranslucency)
+				{
+					RHISetBlendState(TStaticBlendState<>::GetRHI());
+					PDI = BasePassPDI;
+				}
+#else
 				FDecalState DecalState = Decal->DecalState;
+#endif
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 				FMatrix DecalMatrix;
@@ -871,8 +905,6 @@ void FSkeletalMeshSceneProxy::DrawDynamicDecalElements(
 				{
 					const FSkelMeshSection& Section = Iter.GetSection();
 					const FSkelMeshChunk& Chunk = Iter.GetChunk();
-					const FSectionElementInfo& SectionElementInfo = Iter.GetSectionElementInfo();
-
 					FMeshBatch Mesh;
 					FMeshBatchElement& BatchElement = Mesh.Elements(0);
 					Mesh.bWireframe |= bForceWireframe;
