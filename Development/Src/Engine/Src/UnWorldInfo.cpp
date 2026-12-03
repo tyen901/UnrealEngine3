@@ -261,6 +261,38 @@ void FTdPostProcessModifier::Apply(
 	}
 }
 
+static_assert(offsetof(AWorldInfo, DefaultReverbSettings) == 0xbd0);
+static_assert(offsetof(AWorldInfo, HighestPriorityReverbVolume) == 0xbdc);
+static_assert(offsetof(AWorldInfo, StreamingLevels) == 0xbec);
+
+AReverbVolume* AWorldInfo::GetReverbSettings(const FVector& ViewLocation, UBOOL bUseVolumes, FReverbSettings* OutSettings)
+{
+	if (bUseVolumes)
+	{
+		for (AReverbVolume* Volume = HighestPriorityReverbVolume; Volume; Volume = Volume->NextLowerPriorityVolume)
+		{
+			if (Volume->Encompasses(ViewLocation))
+			{
+				*OutSettings = Volume->Settings;
+				return Volume;
+			}
+		}
+	}
+
+	const AWorldInfo* SettingsWorld = this;
+	if (StreamingLevels.Num() > 0)
+	{
+		ULevelStreaming* First = StreamingLevels(0);
+		if (First && First->LoadedLevel && First->IsA(ULevelStreamingPersistent::StaticClass()))
+		{
+			SettingsWorld = First->LoadedLevel->GetWorldInfo();
+		}
+	}
+
+	*OutSettings = SettingsWorld->DefaultReverbSettings;
+	return NULL;
+}
+
 APostProcessVolume* AWorldInfo::GetPostProcessSettings(
 	const FVector& ViewLocation,
 	UBOOL bUseVolumes,

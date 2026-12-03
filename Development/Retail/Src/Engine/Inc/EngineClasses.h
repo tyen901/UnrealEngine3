@@ -6204,11 +6204,8 @@ class AReverbVolume : public AVolume
 public:
     //## BEGIN PROPS ReverbVolume
     FLOAT Priority;
-    BITFIELD bEnabled:1;
-    SCRIPT_ALIGN;
-    struct FReverbSettings Settings;
-    FInteriorSettings AmbientZoneSettings;
-    class AReverbVolume* NextLowerPriorityVolume;
+    FReverbSettings Settings;
+    AReverbVolume* NextLowerPriorityVolume;
     //## END PROPS ReverbVolume
 
     DECLARE_CLASS(AReverbVolume,AVolume,0,Engine)
