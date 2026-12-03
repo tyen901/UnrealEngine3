@@ -26,6 +26,19 @@ enum SkinColorRenderMode;
 class FSkeletalMeshObject : public FDeferredCleanupInterface
 {
 public:
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	explicit FSkeletalMeshObject(USkeletalMeshComponent* Component)
+		: MinDesiredLODLevel(0)
+		, MaxDistanceFactor(0.f)
+		, WorkingMinDesiredLODLevel(0)
+		, WorkingMaxDistanceFactor(0.f)
+		, bHasBeenUpdatedAtLeastOnce(FALSE)
+		, SkeletalMesh(Component->SkeletalMesh)
+		, LastFrameNumber(0)
+		, bDecalFactoriesEnabled(Component->bAcceptsDecals)
+		, bUseLocalVertexFactory(Component->bForceRefpose)
+	{}
+#else
 	FSkeletalMeshObject(USkeletalMeshComponent* InSkeletalMeshComponent) 
 	:	MinDesiredLODLevel(0)
 	,	MaxDistanceFactor(0.f)
@@ -99,6 +112,7 @@ public:
 
 		InitLODInfos(InSkeletalMeshComponent);
 	}
+#endif
 	virtual ~FSkeletalMeshObject() {}
 	virtual void InitResources() = 0;
 	virtual void ReleaseResources() = 0;
@@ -181,8 +195,10 @@ public:
 	friend class FSkeletalMeshSceneProxy;
 	friend class FSkeletalMeshSectionIter;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** @return if per-bone motion blur is enabled for this object. This includes is the system overwrites the skeletal mesh setting. */
 	UBOOL ShouldUsePerBoneMotionBlur() const { return bUsePerBoneMotionBlur; }
+#endif
 
 	// FDeferredCleanupInterface
 	virtual void FinishCleanup()
@@ -201,6 +217,7 @@ public:
 	 */
 	const TArray<FSkelMeshChunk>& GetRenderChunks(INT InLODIndex) const;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Update the hidden material section flags for an LOD entry
 	 *
@@ -221,6 +238,7 @@ public:
 	 * Initialize the array of LODInfo based on the settings of the current skel mesh component
 	 */
 	void InitLODInfos(const USkeletalMeshComponent* SkelComponent);
+#endif
 
 	/** Setup for rendering a specific LOD entry of the component */
 	struct FSkelMeshObjectLODInfo
@@ -243,7 +261,9 @@ public:
 			,bUseInstancedVertexInfluences(FALSE)
 		{}
 	};	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TArray<FSkelMeshObjectLODInfo> LODInfo;
+#endif
 
 	/** 
 	 *	Lowest (best) LOD that was desired for rendering this SkeletalMesh last frame. 
@@ -257,6 +277,10 @@ public:
 	 */
 	FLOAT MaxDistanceFactor;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FVector LatestViewOrigin;
+#endif
+
 	/** This frames min desired LOD level. This is copied (flipped) to MinDesiredLODLevel at the beginning of the next frame. */
 	INT WorkingMinDesiredLODLevel;
 
@@ -266,6 +290,7 @@ public:
     /** This is set to TRUE when we have sent our Mesh data to the rendering thread at least once as it needs to have have a datastructure created there for each MeshObject **/
 	UBOOL           bHasBeenUpdatedAtLeastOnce;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** These are bones that need to be transformed because they have a decal attached to them, even if they are not used for skinning in all LODs */
 	TArray<WORD>	DecalRequiredBoneIndices;
 
@@ -278,6 +303,7 @@ public:
 	
 	/** Index of the section to preview... If set to -1, all section will be rendered */
 	INT				SectionIndexPreview;
+#endif
 #endif
 
 protected:
@@ -292,6 +318,7 @@ protected:
 	/** TRUE if we are only using local vertex factories for this mesh (when bForceRefpose = TRUE) */
 	UBOOL			bUseLocalVertexFactory;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Editor only. Used for visualizing drawing order in Animset Viewer. If < 1.0,
 	 * only the specified fraction of triangles will be rendered
 	 */
@@ -305,6 +332,7 @@ protected:
 	 *	If TRUE, per-bone motion blur is enabled for this object. This includes is the system overwrites the skeletal mesh setting.
 	 */
 	UBOOL			bUsePerBoneMotionBlur;
+#endif
 };
 
 /** Dynamic data updates needed by the rendering thread are sent with this */
@@ -351,7 +379,11 @@ public:
 * @param	LODIndex - each LOD has its own mapping of bones to update
 * @param	ExtraRequiredBoneIndices - any extra bones apart from those active in the LOD that we'd like to update
 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UpdateRefToLocalMatrices(TArray<FMatrix>& ReferenceToLocal,const USkeletalMeshComponent* Component,INT LODIndex);
+#else
 void UpdateRefToLocalMatrices( TArray<FBoneAtom>& ReferenceToLocal, const USkeletalMeshComponent* SkeletalMeshComponent, INT LODIndex, const TArray<WORD>* ExtraRequiredBoneIndices=NULL );
+#endif
 
 /**
  * Utility function that calculates the local-space origin and bone direction vectors for the
@@ -360,7 +392,9 @@ void UpdateRefToLocalMatrices( TArray<FBoneAtom>& ReferenceToLocal, const USkele
  * @param	SkeletalMeshComponent - mesh primitive with updated bone matrices
  * @param	LODIndex - current LOD
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UpdateCustomLeftRightVectors( TArray<FTwoVectors>& OutCustomLeftRightVectors, const USkeletalMeshComponent* SkeletalMeshComponent, INT LODIndex );
+#endif
 
 extern const VectorRegister		VECTOR_PACK_127_5;
 extern const VectorRegister		VECTOR4_PACK_127_5;

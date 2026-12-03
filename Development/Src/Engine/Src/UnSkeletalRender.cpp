@@ -21,6 +21,156 @@ const FLOAT MaxMorphBlendWeight = 5.0f;
 FSkeletalMeshObject
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+UBOOL USkeletalMeshComponent::UpdateLODStatus()
+{
+	const INT MaxLOD = SkeletalMesh->LODModels.Num() - 1;
+	if (ForcedLodModel > 0)
+	{
+		PredictedLODLevel = Clamp(ForcedLodModel - 1,0,MaxLOD);
+	}
+	else
+	{
+		PredictedLODLevel = MeshObject ? Clamp(MeshObject->MinDesiredLODLevel + GSystemSettings.SkeletalMeshLODBias,0,MaxLOD) : MaxLOD;
+	}
+
+	const UBOOL bChanged = PredictedLODLevel != OldPredictedLODLevel;
+	OldPredictedLODLevel = PredictedLODLevel;
+	if (bChanged)
+	{
+		bRequiredBonesUpToDate = FALSE;
+		if (Animations)
+		{
+			TArray<UAnimNodeSequence*> Nodes;
+			Animations->GetAnimSeqNodes(Nodes);
+			for (INT Index = 0; Index < Nodes.Num(); ++Index)
+			{
+				Nodes(Index)->CachedBoneAtoms.Empty();
+			}
+		}
+	}
+
+	if (MeshObject)
+	{
+		MaxDistanceFactor = MeshObject->MaxDistanceFactor;
+		if (ClothSim && ClothMaxBlendDistance >= 0.f)
+		{
+			const FLOAT Distance = (MeshObject->LatestViewOrigin - LocalToWorld.GetOrigin()).Size();
+			if (Distance > ClothMaxBlendDistance)
+			{
+				ClothDynamicBlendWeight = 0.f;
+			}
+			else if (Distance > ClothMinBlendDistance)
+			{
+				ClothDynamicBlendWeight = ClothBlendWeight *
+					(1.f - (Distance - ClothMinBlendDistance) / (ClothMaxBlendDistance - ClothMinBlendDistance));
+			}
+			else
+			{
+				ClothDynamicBlendWeight = ClothBlendWeight;
+			}
+		}
+	}
+
+	return bChanged;
+}
+#else
+UBOOL USkeletalMeshComponent::UpdateLODStatus()
+{
+	// Predict the best (min) LOD level we are going to need. Basically we use the Min (best) LOD the renderer desired last frame.
+	// Because we update bones based on this LOD level, we have to update bones to this LOD before we can allow rendering at it.
+
+	// Support forcing to a particular LOD.
+	if(ForcedLodModel > 0)
+	{
+		PredictedLODLevel = ::Clamp(ForcedLodModel - 1, 0, SkeletalMesh->LODModels.Num()-1);
+	}
+	else
+	{
+		// If no MeshObject - just assume lowest LOD.
+		if(MeshObject)
+		{
+			PredictedLODLevel = ::Clamp(MeshObject->MinDesiredLODLevel + GSystemSettings.SkeletalMeshLODBias, 0, SkeletalMesh->LODModels.Num()-1);
+		}
+		else
+		{
+			PredictedLODLevel = SkeletalMesh->LODModels.Num()-1;
+		}
+	}
+
+	// now check to see if we have a MinLODLevel
+	if( ( MinLodModel > 0 ) && ( MinLodModel <= SkeletalMesh->LODModels.Num()-1 ) )
+	{
+		PredictedLODLevel = ::Clamp(PredictedLODLevel, MinLodModel, SkeletalMesh->LODModels.Num()-1);
+	}
+
+	// See if LOD has changed. 
+	UBOOL bLODChanged = (PredictedLODLevel != OldPredictedLODLevel);
+	OldPredictedLODLevel = PredictedLODLevel;
+
+	//If so, we need to recalc required bones.	
+	if( bLODChanged )
+	{
+		bRequiredBonesUpToDate = FALSE;
+	}
+
+	// Read back MaxDistanceFactor from the render object.
+	if(MeshObject)
+	{
+		MaxDistanceFactor = MeshObject->MaxDistanceFactor;
+
+#if CHART_DISTANCE_FACTORS
+		// Only chart DistanceFactor if it was actually rendered recently
+		if(bChartDistanceFactor && ((LastRenderTime > GWorld->GetWorldInfo()->TimeSeconds - 1.0f) || bUpdateSkelWhenNotRendered))
+		{
+			AddDistanceFactorToChart(MaxDistanceFactor);
+		}
+#endif // CHART_DISTANCE_FACTORS
+
+		// Cloth LOD
+		if ( ClothSim )
+		{
+			ClothDynamicBlendWeight = ClothBlendWeight;
+
+			// If using cloth distance factor
+			if(ClothBlendMinDistanceFactor >= 0.0f)
+			{
+				if ( MaxDistanceFactor < ClothBlendMinDistanceFactor )
+				{
+					ClothDynamicBlendWeight = 0.0f;
+				}
+				else if ( MaxDistanceFactor < ClothBlendMaxDistanceFactor )
+				{
+					ClothDynamicBlendWeight = (MaxDistanceFactor - ClothBlendMinDistanceFactor) / (ClothBlendMaxDistanceFactor - ClothBlendMinDistanceFactor);
+					ClothDynamicBlendWeight *= ClothBlendWeight;
+				}
+			}
+		}
+
+#if WITH_APEX
+		if(bLODChanged)
+		{
+			FIApexClothing *Clothing = GetApexClothing();
+			if ( Clothing )
+			{
+				Clothing->SetGraphicalLod(PredictedLODLevel);
+			}
+		}
+#endif
+
+	}
+
+	return bLODChanged;
+}
+#endif
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FSkeletalMeshObject) == 0x34);
+static_assert(offsetof(FSkeletalMeshObject,MinDesiredLODLevel) == 0x04);
+static_assert(offsetof(FSkeletalMeshObject,MaxDistanceFactor) == 0x08);
+static_assert(offsetof(FSkeletalMeshObject,LatestViewOrigin) == 0x0c);
+#endif
+
 /** 
 *	Given a set of views, update the MinDesiredLODLevel member to indicate the minimum (ie best) LOD we would like to use to render this mesh. 
 *	This is called from the rendering thread (PreRender) so be very careful what you read/write to.
@@ -47,7 +197,11 @@ void FSkeletalMeshObject::UpdateMinDesiredLODLevel(const FSceneView* View, const
 		FLOAT LODDistanceFactor = SkeletalMesh->LODInfo(LODLevel).DisplayFactor;
 
 		// If we are considering shifting to a better (lower) LOD, bias with hysteresis.
-		if(LODLevel  <= CurrentLODLevel)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if(LODLevel < CurrentLODLevel)
+#else
+		if(LODLevel <= CurrentLODLevel)
+#endif
 		{
 			LODDistanceFactor += SkeletalMesh->LODInfo(LODLevel).LODHysteresis;
 		}
@@ -59,6 +213,10 @@ void FSkeletalMeshObject::UpdateMinDesiredLODLevel(const FSceneView* View, const
 			break;
 		}
 	}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	LatestViewOrigin = FVector(View->ViewOrigin);
+#endif
 
 	// Different path for first-time vs subsequent-times in this function (ie splitscreen)
 	if(FrameNumber != LastFrameNumber)
@@ -84,6 +242,9 @@ void FSkeletalMeshObject::UpdateMinDesiredLODLevel(const FSceneView* View, const
  */
 const TArray<FSkelMeshChunk>& FSkeletalMeshObject::GetRenderChunks(INT InLODIndex) const
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return SkeletalMesh->LODModels(InLODIndex).Chunks;
+#else
 	const FStaticLODModel& LOD = SkeletalMesh->LODModels(InLODIndex);
 	const FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(InLODIndex);
 	const UBOOL bUseInstance = MeshLODInfo.bUseInstancedVertexInfluences && 
@@ -91,8 +252,10 @@ const TArray<FSkelMeshChunk>& FSkeletalMeshObject::GetRenderChunks(INT InLODInde
 		LOD.VertexInfluences.IsValidIndex(MeshLODInfo.InstanceWeightIdx) &&
 		LOD.VertexInfluences(MeshLODInfo.InstanceWeightIdx).Chunks.Num() > 0;
 	return bUseInstance ? LOD.VertexInfluences(MeshLODInfo.InstanceWeightIdx).Chunks : LOD.Chunks;
+#endif
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Update the hidden material section flags for an LOD entry
  *
@@ -138,11 +301,36 @@ void FSkeletalMeshObject::InitLODInfos(const USkeletalMeshComponent* SkelCompone
 		}		
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 Global functions
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UpdateRefToLocalMatrices(TArray<FMatrix>& ReferenceToLocal,const USkeletalMeshComponent* Component,INT LODIndex)
+{
+	const USkeletalMesh* const Mesh = Component->SkeletalMesh;
+	const USkeletalMeshComponent* const Parent = Component->ParentAnimComponent;
+	const TArray<FMatrix>& RefBases = Mesh->RefBasesInvMatrix;
+	const TArray<WORD>& ActiveBones = Mesh->LODModels(LODIndex).ActiveBoneIndices;
+	if (ReferenceToLocal.Num() != RefBases.Num())
+	{
+		ReferenceToLocal.Empty(RefBases.Num());
+		ReferenceToLocal.Add(RefBases.Num());
+	}
+
+	const UBOOL bUseParent = Parent && Component->ParentBoneMap.Num() == Mesh->RefSkeleton.Num();
+	const TArray<FMatrix>& Bases = bUseParent ? Parent->SpaceBases : Component->SpaceBases;
+	for (INT Index = 0; Index < ActiveBones.Num(); ++Index)
+	{
+		const INT BoneIndex = ActiveBones(Index);
+		const INT SourceIndex = bUseParent ? Component->ParentBoneMap(BoneIndex) : BoneIndex;
+		ReferenceToLocal(BoneIndex) = RefBases.IsValidIndex(BoneIndex) && Bases.IsValidIndex(SourceIndex)
+		                            ? RefBases(BoneIndex) * Bases(SourceIndex) : FMatrix::Identity;
+	}
+}
+#else
 /**
  * Utility function that fills in the array of ref-pose to local-space matrices using 
  * the mesh component's updated space bases
@@ -277,3 +465,4 @@ void UpdateCustomLeftRightVectors( TArray<FTwoVectors>& OutVectors, const USkele
 		}
 	}
 }
+#endif
