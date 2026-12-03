@@ -730,8 +730,10 @@ class USphericalHarmonicLightComponent : public ULightComponent
 public:
     //## BEGIN PROPS SphericalHarmonicLightComponent
     FSHVectorRGB WorldSpaceIncidentLighting;
+#if !UE3_RETAIL_TD
     BITFIELD bRenderBeforeModShadows:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS SphericalHarmonicLightComponent
 
     DECLARE_CLASS(USphericalHarmonicLightComponent,ULightComponent,0,Engine)

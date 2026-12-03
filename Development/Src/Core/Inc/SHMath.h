@@ -8,14 +8,22 @@
 #define MAX_SH_BASIS	(MAX_SH_ORDER*MAX_SH_ORDER)
 
 /** A vector of spherical harmonic coefficients. */
+#if UE3_RETAIL_TD
+class FSHVector
+#else
 MS_ALIGN(16) class FSHVector
+#endif
 {
 public:
 
+#if UE3_RETAIL_TD
+	FLOAT V[MAX_SH_BASIS];
+#else
 	enum { NumComponentsPerSIMDVector = 4 };
 	enum { NumSIMDVectors = (MAX_SH_BASIS + NumComponentsPerSIMDVector - 1) / NumComponentsPerSIMDVector };
 
 	FLOAT V[NumSIMDVectors * NumComponentsPerSIMDVector];
+#endif
 
 	/** The integral of the constant SH basis. */
 	static const FLOAT ConstantBasisIntegral;
@@ -57,6 +65,11 @@ public:
 	/** Changed to FLOAT& from FLOAT to avoid LHS **/
 	friend FORCEINLINE FSHVector operator*(const FSHVector& A,const FLOAT& B)
 	{
+#if UE3_RETAIL_TD
+		FSHVector Result = A;
+		Result *= B;
+		return Result;
+#else
 		const VectorRegister ReplicatedScalar = VectorLoadFloat1(&B);
 
 		FSHVector Result;
@@ -69,11 +82,17 @@ public:
 			VectorStoreAligned(MulResult, &Result.V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return Result;
+#endif
 	}
 
 	/** Addition operator. */
 	friend FORCEINLINE FSHVector operator+(const FSHVector& A,const FSHVector& B)
 	{
+#if UE3_RETAIL_TD
+		FSHVector Result = A;
+		Result += B;
+		return Result;
+#else
 		FSHVector Result;
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
 		{
@@ -85,11 +104,17 @@ public:
 			VectorStoreAligned(AddResult, &Result.V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return Result;
+#endif
 	}
 	
 	/** Subtraction operator. */
 	friend FORCEINLINE FSHVector operator-(const FSHVector& A,const FSHVector& B)
 	{
+#if UE3_RETAIL_TD
+		FSHVector Result = A;
+		Result -= B;
+		return Result;
+#else
 		FSHVector Result;
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
 		{
@@ -101,11 +126,20 @@ public:
 			VectorStoreAligned(SubResult, &Result.V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return Result;
+#endif
 	}
 
 	/** Dot product operator. */
 	friend FORCEINLINE FLOAT Dot(const FSHVector& A,const FSHVector& B)
 	{
+#if UE3_RETAIL_TD
+		FLOAT Result = A.V[0] * B.V[0];
+		for (INT BasisIndex = 1; BasisIndex < MAX_SH_BASIS; ++BasisIndex)
+		{
+			Result += A.V[BasisIndex] * B.V[BasisIndex];
+		}
+		return Result;
+#else
 		VectorRegister ReplicatedResult = VectorZero();
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
 		{
@@ -120,6 +154,7 @@ public:
 		FLOAT Result;
 		VectorStoreFloat1(ReplicatedResult,&Result);
 		return Result;
+#endif
 	}
 
 	/** In-place addition operator. */
@@ -127,6 +162,13 @@ public:
 	/** Now this avoids FSHVector + operator thus LHS on *this as well as Result and more **/
 	FORCEINLINE FSHVector& operator+=(const FSHVector& B)
 	{
+#if UE3_RETAIL_TD
+		for (INT BasisIndex = 0; BasisIndex < MAX_SH_BASIS; ++BasisIndex)
+		{
+			V[BasisIndex] += B.V[BasisIndex];
+		}
+		return *this;
+#else
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
 		{
 			VectorRegister AddResult = VectorAdd(
@@ -137,6 +179,7 @@ public:
 			VectorStoreAligned(AddResult, &V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return *this;
+#endif
 	}
 	
 	/** In-place subtraction operator. */
@@ -144,6 +187,13 @@ public:
 	/** Now this avoids FSHVector - operator thus LHS on *this as well as Result and **/
 	FORCEINLINE FSHVector& operator-=(const FSHVector& B)
 	{
+#if UE3_RETAIL_TD
+		for (INT BasisIndex = 0; BasisIndex < MAX_SH_BASIS; ++BasisIndex)
+		{
+			V[BasisIndex] -= B.V[BasisIndex];
+		}
+		return *this;
+#else
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
 		{
 			VectorRegister SubResult = VectorSubtract(
@@ -154,6 +204,7 @@ public:
 			VectorStoreAligned(SubResult, &V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return *this;
+#endif
 	}
 
 	/** In-place scalar division operator. */
@@ -162,6 +213,9 @@ public:
 	/** Now this avoids FSHVector * operator thus LHS on *this as well as Result and LHS **/
 	FORCEINLINE FSHVector& operator/=(const FLOAT& Scalar)
 	{
+#if UE3_RETAIL_TD
+		return *this *= 1.0f / Scalar;
+#else
 		// Talk to Smedis - so make this to / function 
 		const FLOAT B = (1.0f/Scalar);
 		const VectorRegister ReplicatedScalar = VectorLoadFloat1(&B);
@@ -175,6 +229,7 @@ public:
 			VectorStoreAligned(MulResult, &V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return *this;
+#endif
 	}
 
 	/** In-place scalar multiplication operator. */
@@ -183,6 +238,13 @@ public:
 	/** Now this avoids FSHVector * operator thus LHS on *this as well as Result and LHS **/
 	FORCEINLINE FSHVector& operator*=(const FLOAT& B)
 	{
+#if UE3_RETAIL_TD
+		for (INT BasisIndex = 0; BasisIndex < MAX_SH_BASIS; ++BasisIndex)
+		{
+			V[BasisIndex] *= B;
+		}
+		return *this;
+#else
 		const VectorRegister ReplicatedScalar = VectorLoadFloat1(&B);
 
 		for(INT BasisIndex = 0;BasisIndex < NumSIMDVectors;BasisIndex++)
@@ -194,6 +256,7 @@ public:
 			VectorStoreAligned(MulResult, &V[BasisIndex * NumComponentsPerSIMDVector]);
 		}
 		return *this;
+#endif
 	}
 
 	/** Calculates the integral of the function over the surface of the sphere. */
@@ -220,7 +283,11 @@ public:
 
 	/** The ambient incident lighting function. */
 	static FSHVector AmbientFunction();
+#if UE3_RETAIL_TD
+};
+#else
 } GCC_ALIGN(16);
+#endif
 
 /** A vector of colored spherical harmonic coefficients. */
 class FSHVectorRGB

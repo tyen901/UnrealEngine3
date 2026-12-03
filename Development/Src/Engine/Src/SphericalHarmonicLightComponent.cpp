@@ -9,6 +9,23 @@
 
 IMPLEMENT_CLASS(USphericalHarmonicLightComponent);
 
+#if UE3_RETAIL_TD
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(FSHVector) == 0x24);
+static_assert(sizeof(FSHVectorRGB) == 0x6c);
+static_assert(sizeof(USphericalHarmonicLightComponent) == 0x1f0);
+static_assert(offsetof(USphericalHarmonicLightComponent, WorldSpaceIncidentLighting) == 0x184);
+#endif
+
+namespace UE3::RetailEngine
+{
+void StaticClassSphericalHarmonicLightComponent()
+{
+	USphericalHarmonicLightComponent::StaticClass();
+}
+}
+#endif
+
 /**
  * The SH light policy for TMeshLightingDrawingPolicy.
  */
@@ -49,7 +66,7 @@ public:
 		FShaderParameter WorldIncidentLightingParameter;
 	};
 
-	static UBOOL ShouldCacheStaticLightingShaders()
+	static constexpr UBOOL ShouldCacheStaticLightingShaders()
 	{
 		return FALSE;
 	}
@@ -62,7 +79,12 @@ public:
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment) {}
 };
 
+#if UE3_RETAIL_TD
+IMPLEMENT_RETAIL_LIGHT_VS(FSphericalHarmonicLightPolicy, FNoStaticShadowingPolicy, TEXT("SphericalHarmonicLightVertexShader"))
+IMPLEMENT_RETAIL_LIGHT_PS(FSphericalHarmonicLightPolicy, FNoStaticShadowingPolicy, TEXT("SphericalHarmonicLightPixelShader"))
+#else
 IMPLEMENT_SHADOWLESS_LIGHT_SHADER_TYPE(FSphericalHarmonicLightPolicy,TEXT("SphericalHarmonicLightVertexShader"),TEXT("SphericalHarmonicLightPixelShader"),VER_TRANSLUCENT_PRESHADOWS,0)
+#endif
 
 /**
  * The scene info for a directional light.
@@ -78,9 +100,12 @@ public:
 	FSphericalHarmonicLightSceneInfo(const USphericalHarmonicLightComponent* Component)
 	:	FLightSceneInfo(Component)
 	,	WorldSpaceIncidentLighting(Component->WorldSpaceIncidentLighting)
+#if !UE3_RETAIL_TD
 	,	bRenderBeforeModShadows(Component->bRenderBeforeModShadows)
+#endif
 	{}
 
+#if !UE3_RETAIL_TD
 	/** Composites the light's influence into an SH vector. */
 	virtual void CompositeInfluence(const FVector& Point, FSHVectorRGB& CompositeSH) const
 	{
@@ -116,20 +141,24 @@ public:
 			Interaction.GetPrimitiveSceneInfo()->BeginDeferredUpdateStaticMeshes();
 		}
 	}
+#endif
 
 	// FLightSceneInfo interface.
+#if !UE3_RETAIL_TD
 	virtual UBOOL GetProjectedShadowInitializer(const FBoxSphereBounds& SubjectBounds,FProjectedShadowInitializer& OutInitializer) const
 	{
 		return FALSE;
 	}
+#endif
+
 	virtual const FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex) const
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 	virtual FLightSceneDPGInfoInterface* GetDPGInfo(UINT DPGIndex)
 	{
-		check(DPGIndex < SDPG_MAX_SceneRender);
+		check(DPGIndex < LightSceneDPGCount);
 		return &DPGInfos[DPGIndex];
 	}
 
@@ -152,6 +181,12 @@ public:
 		return FALSE;
 	}
 
+#if UE3_RETAIL_TD
+	FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader() const override { return NULL; }
+	FBranchingPCFProjectionPixelShaderInterface* GetBranchingPCFModProjPixelShader() const override { return NULL; }
+	FGlobalBoundShaderState* GetModShadowProjBoundShaderState() const override { return NULL; }
+	FGlobalBoundShaderState* GetBranchingPCFModProjBoundShaderState() const override { return NULL; }
+#else
 	virtual class FShadowProjectionPixelShaderInterface* GetModShadowProjPixelShader(UBOOL bRenderingBeforeLight) const
 	{
 		return NULL;
@@ -168,17 +203,21 @@ public:
 	{
 		return NULL;
 	}
+#endif
 
 private:
 
 	/** The DPG info for the SH light. */
-	TLightSceneDPGInfo<FSphericalHarmonicLightPolicy> DPGInfos[SDPG_MAX_SceneRender];
+	TLightSceneDPGInfo<FSphericalHarmonicLightPolicy> DPGInfos[LightSceneDPGCount];
 
+#if !UE3_RETAIL_TD
 	/**
 	 * If TRUE, the SH light can be combined into the base pass as an optimization.  
 	 * If FALSE, the SH light will be rendered after modulated shadows.
 	 */
 	const BITFIELD bRenderBeforeModShadows : 1;
+#endif
+
 };
 
 static void SetSHPixelParameters(
@@ -232,6 +271,7 @@ ELightComponentType USphericalHarmonicLightComponent::GetLightType() const
 	return LightType_SphericalHarmonic;
 }
 
+#if !UE3_RETAIL_TD
 void FSHLightLightMapPolicy::SetMesh(
 	const FSceneView& View,
 	const FPrimitiveSceneInfo* PrimitiveSceneInfo,
@@ -273,3 +313,4 @@ void FSHLightAndMultiTypeLightMapPolicy::SetMesh(
 		SetSHPixelParameters(PixelShader, Light->WorldSpaceIncidentLighting, PixelShaderParameters->WorldIncidentLightingParameter);
 	}
 }
+#endif

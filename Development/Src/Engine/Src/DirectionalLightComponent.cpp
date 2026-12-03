@@ -146,7 +146,7 @@ public:
 		}	
 	};
 
-	static UBOOL ShouldCacheStaticLightingShaders()
+	static constexpr UBOOL ShouldCacheStaticLightingShaders()
 	{
 		return TRUE;
 	}

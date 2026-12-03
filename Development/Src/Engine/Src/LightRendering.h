@@ -1176,6 +1176,9 @@ UBOOL DrawLitDynamicMesh(
 	switch(CachedInteraction.GetType())
 	{
 	case LIT_CachedShadowMap1D:
+#if UE3_RETAIL_TD
+		if constexpr (LightPolicyType::ShouldCacheStaticLightingShaders())
+#endif
 		{
 			TMeshLightingDrawingPolicy<FShadowVertexBufferPolicy,LightPolicyType> DrawingPolicy(
 				Mesh.VertexFactory,
@@ -1197,7 +1200,13 @@ UBOOL DrawLitDynamicMesh(
 			}
 			return TRUE;
 		}
+#if UE3_RETAIL_TD
+		return FALSE;
+#endif
 	case LIT_CachedShadowMap2D:
+#if UE3_RETAIL_TD
+		if constexpr (LightPolicyType::ShouldCacheStaticLightingShaders())
+#endif
 		{
 			TMeshLightingDrawingPolicy<FShadowTexturePolicy,LightPolicyType> DrawingPolicy(
 				Mesh.VertexFactory,
@@ -1229,6 +1238,9 @@ UBOOL DrawLitDynamicMesh(
 			}
 			return TRUE;
 		}
+#if UE3_RETAIL_TD
+		return FALSE;
+#endif
 #if !UE3_RETAIL_TD
 	case LIT_CachedSignedDistanceFieldShadowMap2D:
 		{
@@ -1347,6 +1359,9 @@ public:
 		switch(CachedInteraction.GetType())
 		{
 		case LIT_CachedShadowMap1D:
+#if UE3_RETAIL_TD
+			if constexpr (LightPolicyType::ShouldCacheStaticLightingShaders())
+#endif
 			{
 				ShadowVertexBufferDrawList[DrawType].AddMesh(
 					Mesh,
@@ -1360,9 +1375,12 @@ public:
 						bReceiveDynamicShadows
 						)
 					);
-				break;
 			}
+			break;
 		case LIT_CachedShadowMap2D:
+#if UE3_RETAIL_TD
+			if constexpr (LightPolicyType::ShouldCacheStaticLightingShaders())
+#endif
 			{
 				ShadowTextureDrawList[DrawType].AddMesh(
 					Mesh,
@@ -1379,8 +1397,8 @@ public:
 						bReceiveDynamicShadows
 						)
 					);
-				break;
 			}
+			break;
 #if !UE3_RETAIL_TD
 		case LIT_CachedSignedDistanceFieldShadowMap2D:
 			{
