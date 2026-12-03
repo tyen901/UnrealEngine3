@@ -148,6 +148,9 @@ public:
 	 * and no gamma-correction in the shader.
 	 */
 	UBOOL				bIgnoreGammaConversions;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL bUseWorldCubeMapOverride;
+#endif
 
 	/**
 	 * Default constructor, initializing last render time.
@@ -158,6 +161,9 @@ public:
 	, LastRenderTime(-FLT_MAX)
 	, bGreyScaleFormat(FALSE)
 	, bIgnoreGammaConversions(FALSE)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	, bUseWorldCubeMapOverride(FALSE)
+#endif
 	{}
 
 	// Destructor

@@ -1793,10 +1793,40 @@ struct FMeshFace
 };
 template <> struct TIsPODType<FMeshFace> { enum { Value = true }; };
 
+/*
+This class is to keep compatibility with ActorX FQuat
+*/
+struct FQuatNoAlign
+{
+	// Variables.
+	FLOAT X,Y,Z,W;
+
+	operator FQuat() const { return FQuat(X,Y,Z,W); }
+	FQuatNoAlign& operator=(const FQuat& InQuat)
+	{
+		X = InQuat.X;
+		Y = InQuat.Y;
+		Z = InQuat.Z;
+		W = InQuat.W;
+		return *this;
+	}
+
+
+	// Serializer.
+	friend FArchive& operator<<( FArchive& Ar, FQuatNoAlign& F )
+	{
+		return Ar << F.X << F.Y << F.Z << F.W;
+	}
+};
+
 // A bone: an orientation, and a position, all relative to their parent.
 struct VJointPos
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FQuatNoAlign Orientation;
+#else
 	FQuat   	Orientation;  //
+#endif
 	FVector		Position;     //  needed or not ?
 
 	FLOAT       Length;       //  For collision testing / debugging drawing...
@@ -1810,21 +1840,6 @@ struct VJointPos
 	}
 };
 template <> struct TIsPODType<VJointPos> { enum { Value = true }; };
-
-/*
-This class is to keep compatibility with ActorX FQuat
-*/
-struct FQuatNoAlign
-{
-	// Variables.
-	FLOAT X,Y,Z,W;
-
-	// Serializer.
-	friend FArchive& operator<<( FArchive& Ar, FQuatNoAlign& F )
-	{
-		return Ar << F.X << F.Y << F.Z << F.W;
-	}
-};
 
 // NoAlign VJointPos - To keep alignment working with ActorX
 struct VJointPosNoAlign
@@ -1860,7 +1875,13 @@ struct FMeshBone
 	{
 		Ar << F.Name << F.Flags << F.BonePos << F.NumChildren << F.ParentIndex;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		constexpr INT VER_RETAIL_BONE_DISPLAY_COLOR_OMITTED = 522;
+		if ((Ar.IsLoading() && Ar.Ver() < VER_SKELMESH_DRAWSKELTREEMANAGER) ||
+			Ar.Ver() == VER_RETAIL_BONE_DISPLAY_COLOR_OMITTED)
+#else
 		if( Ar.IsLoading() && Ar.Ver() < VER_SKELMESH_DRAWSKELTREEMANAGER )
+#endif
 		{
 			F.BoneColor = FColor(255, 255, 255, 255);
 		}
@@ -2214,9 +2235,14 @@ struct FSkelMeshSection
 		Ar << S.ChunkIndex;
 		Ar << S.BaseIndex;
 		
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		WORD NumTriangles = static_cast<WORD>(S.NumTriangles);
+		Ar << NumTriangles;
+		S.NumTriangles = NumTriangles;
+#else
 		if (Ar.Ver() < VER_DWORD_SKELETAL_MESH_INDICES)
 		{
-			WORD NumTriangles;
+			WORD NumTriangles = static_cast<WORD>(S.NumTriangles);
 			Ar << NumTriangles;
 			S.NumTriangles = NumTriangles;
 		}
@@ -2234,6 +2260,7 @@ struct FSkelMeshSection
 			S.TriangleSorting = TRISORT_None;
 		}
 
+#endif
 		return Ar;
 	}
 };
@@ -3389,6 +3416,11 @@ public:
 	* Rendering data.
 	*/
 	FMultiSizeIndexContainer	MultiSizeIndexContainer; 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TArray<WORD> ShadowIndices;
+	TArray<BYTE> ShadowTriangleDoubleSided;
+	TArray<struct FMeshEdge> Edges;
+#endif
 	UINT						Size;
 	UINT						NumVertices;
 	/** The number of unique texture coordinate sets in this lod */
@@ -3400,8 +3432,10 @@ public:
 	/** static vertices from chunks for skinning on GPU */
 	FSkeletalMeshVertexBuffer	VertexBufferGPUSkin;
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** A buffer for vertex colors */
 	FSkeletalMeshVertexColorBuffer	ColorVertexBuffer;
+#endif
 
 	/** Optional array of weight/bone influences that can be used by this mesh. Defaults are in VertexBufferGPUSkin */
 	TArray<FSkeletalMeshVertexInfluences> VertexInfluences;
@@ -3611,6 +3645,7 @@ struct FSkeletalMeshLODInfo
 	/** Per-section control over whether to enable shadow casting. */
 	TArray<UBOOL>						bEnableShadowCasting;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Per-section sorting options */
 	TArray<BYTE>						OLD_TriangleSorting;	// deprecated
 	TArray<FTriangleSortSettings>		TriangleSortSettings;
@@ -3620,6 +3655,7 @@ struct FSkeletalMeshLODInfo
 
 	/** Whether to disable morph targets for this LOD. */
 	BITFIELD							bHasBeenSimplified:1;
+#endif
 };
 
 struct FBoneMirrorInfo
@@ -3795,6 +3831,80 @@ class USkeletalMesh : public UObject
 {
 	DECLARE_CLASS_NOEXPORT(USkeletalMesh, UObject, CLASS_SafeReplace | 0, Engine)
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FBoxSphereBounds Bounds;
+	TArray<UMaterialInterface*> Materials;
+	FVector Origin;
+	FRotator RotOrigin;
+	TArray<FMeshBone> RefSkeleton;
+	INT SkeletalDepth;
+	TMap<FName,INT> NameIndexMap;
+	TIndirectArray<FStaticLODModel> LODModels;
+	TArray<FMatrix> RefBasesInvMatrix;
+	TArray<FBoneMirrorInfo> SkelMirrorTable;
+	BYTE SkelMirrorAxis;
+	BYTE SkelMirrorFlipAxis;
+	TArray<USkeletalMeshSocket*> Sockets;
+	TArray<FSkeletalMeshLODInfo> LODInfo;
+	TArray<FName> PerPolyCollisionBones;
+	TArray<FName> AddToParentPerPolyCollisionBone;
+	TArray<struct FPerPolyBoneCollisionData> PerPolyBoneKDOPs;
+	BITFIELD bPerPolyUseSoftWeighting:1;
+	BITFIELD bUseSimpleLineCollision:1;
+	BITFIELD bUseSimpleBoxCollision:1;
+	BITFIELD bForceCPUSkinning:1;
+	BITFIELD bUseFullPrecisionUVs:1;
+	UFaceFXAsset* FaceFXAsset;
+	UPhysicsAsset* BoundsPreviewAsset;
+	INT LODBiasPC;
+	INT LODBiasPS3;
+	INT LODBiasXbox360;
+	TArray<FPointer> ClothMesh;
+	TArray<FLOAT> ClothMeshScale;
+	TArray<INT> ClothToGraphicsVertMap;
+	TArray<INT> ClothWeldingMap;
+	INT ClothWeldingDomain;
+	TArray<INT> ClothWeldedIndices;
+	BITFIELD bForceNoWelding:1;
+	INT NumFreeClothVerts;
+	TArray<INT> ClothIndexBuffer;
+	TArray<FName> ClothBones;
+	BITFIELD bEnableClothBendConstraints:1;
+	BITFIELD bEnableClothDamping:1;
+	BITFIELD bUseClothCOMDamping:1;
+	FLOAT ClothStretchStiffness;
+	FLOAT ClothBendStiffness;
+	FLOAT ClothDensity;
+	FLOAT ClothThickness;
+	FLOAT ClothDamping;
+	INT ClothIterations;
+	FLOAT ClothFriction;
+	FLOAT ClothRelativeGridSpacing;
+	FLOAT ClothPressure;
+	FLOAT ClothCollisionResponseCoefficient;
+	FLOAT ClothAttachmentResponseCoefficient;
+	FLOAT ClothAttachmentTearFactor;
+	FLOAT ClothSleepLinearVelocity;
+	BITFIELD bEnableClothOrthoBendConstraints:1;
+	BITFIELD bEnableClothSelfCollision:1;
+	BITFIELD bEnableClothPressure:1;
+	BITFIELD bEnableClothTwoWayCollision:1;
+	TArray<FClothSpecialBoneInfo> ClothSpecialBones;
+	BITFIELD bEnableClothLineChecks:1;
+	BITFIELD bClothMetal:1;
+	FLOAT ClothMetalImpulseThreshold;
+	FLOAT ClothMetalPenetrationDepth;
+	FLOAT ClothMetalMaxDeformationDistance;
+	BITFIELD bEnableClothTearing:1;
+	FLOAT ClothTearFactor;
+	INT ClothTearReserve;
+	TMap<QWORD,INT> ClothTornTriMap;
+	TArray<UBOOL> GraphicsIndexIsCloth;
+	FRenderCommandFence ReleaseResourcesFence;
+	FGuid SkelMeshGUID;
+	INT NumUVSets;
+	BITFIELD bDeferredProcessing:1;
+#else
 	FBoxSphereBounds				Bounds;
 	/** List of materials applied to this mesh. */
 	TArray<UMaterialInterface*>		Materials;
@@ -4168,15 +4278,13 @@ class USkeletalMesh : public UObject
 	/** A fence which is used to keep track of the rendering thread releasing the static mesh resources. */
 	FRenderCommandFence				ReleaseResourcesFence;
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	FGuid							SkelMeshGUID;
-#else
 	/** Runtime UID for this SkeletalMeshm, used when linking meshes to AnimSets. */
 	QWORD							SkelMeshRUID;
-#endif
 
 	/** When enabled the material in the APEX clothing asset will override the skeletal mesh material. */
 	BITFIELD						bUseClothingAssetMaterial : 1;
+
+#endif
 
 	/**
 	* Initialize the mesh's render resources.
@@ -4352,6 +4460,7 @@ class USkeletalMesh : public UObject
 	*/
 	void DebugVerifySkeletalMeshLOD();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Returns TRUE if the mesh has optimizations stored for the specified LOD.
 	 * @param LODIndex - LOD index for which to look for optimization settings.
@@ -4412,6 +4521,7 @@ class USkeletalMesh : public UObject
 	{
 		OptimizationSettings.Empty();
 	}
+#endif
 	/**
 	 * Initializes Lod information for clothing 
 	 */
@@ -4421,9 +4531,12 @@ class USkeletalMesh : public UObject
 
 #include "UnkDOP.h"
 
-typedef TkDOPTreeCompact<class FSkelMeshCollisionDataProvider,WORD>	TSkeletalKDOPTree;
-typedef TkDOPTree<class FSkelMeshCollisionDataProvider,WORD>	TSkeletalKDOPTreeLegacy;
-
+typedef TkDOPTree<class FSkelMeshCollisionDataProvider,WORD> TSkeletalKDOPTreeLegacy;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+typedef TSkeletalKDOPTreeLegacy TSkeletalKDOPTree;
+#else
+typedef TkDOPTreeCompact<class FSkelMeshCollisionDataProvider,WORD> TSkeletalKDOPTree;
+#endif
 
 /** Data used for doing line checks against triangles rigidly weighted to a specific bone. */
 struct FPerPolyBoneCollisionData
@@ -4438,6 +4551,9 @@ struct FPerPolyBoneCollisionData
 
 	friend FArchive& operator<<(FArchive& Ar,FPerPolyBoneCollisionData& Data)
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Ar << Data.KDOPTree << Data.CollisionVerts;
+#else
 		TSkeletalKDOPTreeLegacy LegacykDOPTree;
 		UBOOL bNeedsKDopConversion = FALSE;
 		if( !Ar.IsLoading() || Ar.Ver() >= VER_COMPACTKDOPSTATICMESH )		
@@ -4485,6 +4601,7 @@ struct FPerPolyBoneCollisionData
 			}
 			Data.KDOPTree.Build(kDOPBuildTriangles);
 		}
+#endif
 		return Ar;
 	}
 };

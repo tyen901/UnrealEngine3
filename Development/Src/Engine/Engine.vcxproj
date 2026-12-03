@@ -296,6 +296,7 @@
     <ClCompile Include="Src\UnSkeletalComponent.cpp" />
     <ClCompile Include="Src\UnSkeletalComponentClothing.cpp" />
     <ClCompile Include="Src\UnSkeletalMesh.cpp" />
+    <ClCompile Include="Src\UnSkeletalMeshArchive.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshCollision.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshMerge.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshSorting.cpp" />

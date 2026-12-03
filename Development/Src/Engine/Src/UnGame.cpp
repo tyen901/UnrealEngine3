@@ -3469,6 +3469,11 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	GWorld->Tick( LEVELTICK_All, DeltaSeconds );
 	UNCLOCK_CYCLES(GameCycles);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UTextureCube* CubeMap = GIsGarbageCollecting ? NULL : GWorld->GetWorldInfo()->CubeMapOverride;
+	SetMaterialCubeMapOverride(CubeMap ? CubeMap->Resource : NULL);
+#endif
+
 	// Tick auth handling for local players
 	for (INT i=0; i<GamePlayers.Num(); i++)
 	{

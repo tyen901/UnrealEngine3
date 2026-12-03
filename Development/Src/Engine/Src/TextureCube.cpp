@@ -301,6 +301,9 @@ public:
 #endif
 #endif
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		bUseWorldCubeMapOverride = appStristr(*Owner->GetName(), TEXT("CM_GenericOutdoor")) != NULL;
+#endif
 		//Initialize the MipData array
 		for ( INT FaceIndex=0;FaceIndex<6; FaceIndex++)
 		{
@@ -429,6 +432,14 @@ public:
 		DEC_DWORD_STAT_BY( Owner->LODGroup + STAT_TextureGroupFirst, TextureSize );
 		STATWIN( DEC_DWORD_STAT_BY( STAT_XboxTextureMemory, TextureSize_360 ) );
 		FTextureResource::ReleaseRHI();
+	}
+#endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void ReleaseResource()
+	{
+		ClearMaterialCubeMapOverride(this);
+		FTextureResource::ReleaseResource();
 	}
 #endif
 

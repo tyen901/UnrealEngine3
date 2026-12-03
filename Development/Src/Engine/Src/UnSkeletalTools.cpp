@@ -1491,39 +1491,6 @@ UBOOL USkeletalMesh::CreateSkinningStreams(
 }
 
 
-// Pre-calculate refpose-to-local transforms
-void USkeletalMesh::CalculateInvRefMatrices()
-{
-	if( RefBasesInvMatrix.Num() != RefSkeleton.Num() )
-	{
-		RefBasesInvMatrix.Empty(RefSkeleton.Num());
-		RefBasesInvMatrix.Add(RefSkeleton.Num());
-
-		// Temporary storage for calculating mesh-space ref pose
-		TArray<FMatrix> RefBases;
-		RefBases.Add( RefSkeleton.Num() );
-
-		// Precompute the Mesh.RefBasesInverse.
-		for( INT b=0; b<RefSkeleton.Num(); b++)
-		{
-			// Make sure quaternions are normalized. It's a little scary that we can get ref skeletons not normalized!
-			RefSkeleton(b).BonePos.Orientation.Normalize();
-			// Render the default pose.
-			RefBases(b) = GetRefPoseMatrix(b);
-
-			// Construct mesh-space skeletal hierarchy.
-			if( b>0 )
-			{
-				INT Parent = RefSkeleton(b).ParentIndex;
-				RefBases(b) = RefBases(b) * RefBases(Parent);
-			}
-
-			// Precompute inverse so we can use from-refpose-skin vertices.
-			RefBasesInvMatrix(b) = FBoneAtom(RefBases(b).Inverse()); 
-		}
-	}
-}
-
 // Find the most dominant bone for each vertex
 static INT GetDominantBoneIndex(FSoftSkinVertex* SoftVert)
 {
@@ -2522,34 +2489,11 @@ void USkeletalMesh::ClearClothMeshCache()
 #endif // WITH_NOVODEX
 }
 
-
 ////// SKELETAL MESH THUMBNAIL SUPPORT ////////
 
 /** 
  * Returns a one line description of an object for viewing in the thumbnail view of the generic browser
  */
-FString USkeletalMesh::GetDesc()
-{
-	check(LODModels.Num() > 0);
-	return FString::Printf( TEXT("%d Triangles, %d Bones"), LODModels(0).GetTotalFaces(), RefSkeleton.Num() );
-}
-
 /** 
  * Returns detailed info to populate listview columns
  */
-FString USkeletalMesh::GetDetailedDescription( INT InIndex )
-{
-	FString Description = TEXT( "" );
-	switch( InIndex )
-	{
-	case 0:
-		Description = FString::Printf( TEXT( "%d Triangles" ), LODModels(0).GetTotalFaces() );
-		break;
-	case 1: 
-		Description = FString::Printf( TEXT( "%d Bones" ), RefSkeleton.Num() );
-		break;
-	}
-	return( Description );
-}
-
-

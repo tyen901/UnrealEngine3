@@ -641,6 +641,26 @@ UBOOL FMaterialShaderParameters::IsUniformExpressionSetValid(const FShaderFreque
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+static const FTexture* GMaterialCubeMapOverride = NULL;
+
+void SetMaterialCubeMapOverride(const FTexture* Texture)
+{
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+		SetMaterialCubeMapOverrideCommand,
+		const FTexture*, Texture, Texture,
+		{
+			GMaterialCubeMapOverride = Texture;
+		});
+}
+
+void ClearMaterialCubeMapOverride(const FTexture* Texture)
+{
+	if (GMaterialCubeMapOverride == Texture)
+	{
+		GMaterialCubeMapOverride = NULL;
+	}
+}
+
 void FMaterialPixelShaderParameters::BindRetail(const FShaderParameterMap& ParameterMap)
 {
 	bRetailBindings = TRUE;
@@ -726,9 +746,109 @@ void FMaterialPixelShaderParameters::Bind(const FShaderParameterMap& ParameterMa
 	FluidDetailNormalTextureParameter.Bind(ParameterMap,TEXT("FluidDetailNormalTexture"),TRUE);
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FMaterialPixelShaderParameters::SetRetail(FShader* PixelShader, const FMaterialRenderContext& Context) const
+{
+	const FPixelShaderRHIParamRef PixelShaderRHI = PixelShader->GetPixelShader();
+	const FMaterial* Material = Context.MaterialRenderProxy->GetMaterial();
+	const FShaderFrequencyUniformExpressions* Expressions = Material ? &Material->GetPixelUniformExpressions() : NULL;
+
+	for (INT BindingIndex = 0; BindingIndex < RetailConstantParameters.Num(); ++BindingIndex)
+	{
+		const auto& Binding = RetailConstantParameters(BindingIndex);
+		switch (Binding.Expression)
+		{
+		case ERetailUniformExpression::Scalar:
+		{
+			FLinearColor Value(0.0f, 0.0f, 0.0f, 1.0f);
+			if (Expressions && Expressions->UniformScalarExpressions.IsValidIndex(Binding.Index))
+			{
+				Expressions->UniformScalarExpressions(Binding.Index)->GetNumberValue(Context, Value);
+			}
+			SetPixelShaderValue(PixelShaderRHI, Binding.ShaderParameter, Value.R);
+			break;
+		}
+		case ERetailUniformExpression::Vector:
+		{
+			FLinearColor Value(5.0f, 0.0f, 5.0f, 1.0f);
+			if (Expressions && Expressions->UniformVectorExpressions.IsValidIndex(Binding.Index))
+			{
+				Expressions->UniformVectorExpressions(Binding.Index)->GetNumberValue(Context, Value);
+			}
+			SetPixelShaderValue(PixelShaderRHI, Binding.ShaderParameter, Value);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	for (INT BindingIndex = 0; BindingIndex < RetailResourceParameters.Num(); ++BindingIndex)
+	{
+		const auto& Binding = RetailResourceParameters(BindingIndex);
+		const FTexture* Texture = NULL;
+		switch (Binding.Expression)
+		{
+		case ERetailUniformExpression::Texture2D:
+			if (Expressions && Expressions->Uniform2DTextureExpressions.IsValidIndex(Binding.Index))
+			{
+				Expressions->Uniform2DTextureExpressions(Binding.Index)->GetTextureValue(Context, *Material, Texture);
+			}
+			if (!Texture || !Texture->IsInitialized())
+			{
+				Texture = GWhiteTexture;
+			}
+			break;
+		case ERetailUniformExpression::TextureCube:
+			if (Material)
+			{
+				const auto& Cubes = Material->GetUniformCubeTextureExpressions();
+				if (Cubes.IsValidIndex(Binding.Index))
+				{
+					Cubes(Binding.Index)->GetTextureValue(Context, *Material, Texture);
+				}
+			}
+			if (!Texture || !Texture->IsInitialized())
+			{
+				Texture = GWhiteTextureCube;
+			}
+			if (Texture->bUseWorldCubeMapOverride && GMaterialCubeMapOverride)
+			{
+				Texture = GMaterialCubeMapOverride;
+			}
+			break;
+		default:
+			continue;
+		}
+		SetTextureParameterDirectly(PixelShaderRHI, Binding.ShaderParameter, Texture);
+	}
+
+	const FSceneView* View = Context.View;
+	if (Material)
+	{
+		SetPixelShaderValue(PixelShaderRHI, WorldToViewParameter, View->ViewMatrix);
+		SetPixelShaderValue(PixelShaderRHI, InvViewProjectionParameter, View->InvViewProjectionMatrix);
+		SetPixelShaderValue(PixelShaderRHI, ViewProjectionParameter, View->ViewProjectionMatrix);
+		SetPixelShaderValue(PixelShaderRHI, CameraWorldPositionParameter, View->ViewOrigin);
+		if (Material->IsUsedWithGammaCorrection())
+		{
+			SetPixelShaderValue(PixelShaderRHI, InvGammaParameter, 1.0f / View->Family->GammaCorrection);
+		}
+	}
+	SceneTextureParameters.SetRetail(View, PixelShader);
+}
+#endif
+
 /** Sets pixel parameters that are material specific but not FMeshBatch specific. */
 void FMaterialPixelShaderParameters::Set(FShader* PixelShader,const FMaterialRenderContext& MaterialRenderContext, ESceneDepthUsage DepthUsage/*=SceneDepthUsage_Normal*/) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bRetailBindings)
+	{
+		SetRetail(PixelShader, MaterialRenderContext);
+		return;
+	}
+#endif
 	const FPixelShaderRHIParamRef PixelShaderRHI = PixelShader->GetPixelShader();
 	const FMaterialRenderProxy& MaterialRenderProxy = *MaterialRenderContext.MaterialRenderProxy;
 #if UE3_RETAIL_TD
@@ -866,6 +986,16 @@ void FMaterialPixelShaderParameters::SetMesh(
 	UBOOL bBackFace
 	) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bRetailBindings)
+	{
+		const FPixelShaderRHIParamRef PixelShaderRHI = PixelShader->GetPixelShader();
+		SetPixelShaderValue(PixelShaderRHI, LocalToWorldParameter, Mesh.Elements(BatchElementIndex).LocalToWorld);
+		SetPixelShaderValue(PixelShaderRHI, TwoSidedSignParameter,
+			XOR(bBackFace,XOR(View.bReverseCulling,Mesh.ReverseCulling)) ? -1.0f : +1.0f);
+		return;
+	}
+#endif
 	FMaterialShaderParameters::SetMeshShader(PixelShader->GetPixelShader(),PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
 	DOFParameters.SetPS(PixelShader, View.DepthOfFieldParams);
 

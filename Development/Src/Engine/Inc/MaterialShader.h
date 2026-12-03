@@ -48,6 +48,11 @@ extern void UpdateMaterialShaderCompilingStats(const FMaterial* Material);
  */
 extern void DumpMaterialStats( EShaderPlatform Platform );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void SetMaterialCubeMapOverride(const FTexture* Texture);
+void ClearMaterialCubeMapOverride(const FTexture* Texture);
+#endif
+
 template<typename ParameterType> 
 struct TUniformParameter
 {
@@ -183,6 +188,8 @@ private:
 			return Ar << Parameter.Index << Parameter.ShaderParameter;
 		}
 	};
+
+	void SetRetail(FShader* PixelShader, const FMaterialRenderContext& Context) const;
 
 	TArray<TRetailUniformParameter<FShaderParameter> > RetailConstantParameters;
 	TArray<TRetailUniformParameter<FShaderResourceParameter> > RetailResourceParameters;

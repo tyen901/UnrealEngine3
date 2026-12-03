@@ -752,11 +752,13 @@ void USkeletalMeshComponent::UpdateTransform()
 		}
 #endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Are morph targets disabled for this LOD?
 		if ( SkeletalMesh->LODInfo( UseLOD ).bHasBeenSimplified)
 		{
 			ActiveMorphs.Empty();
 		}
+#endif
 		if (GEmulateMobileRendering && ActiveMorphs.Num())
 		{
 			ActiveMorphs.Empty();
@@ -6502,7 +6504,7 @@ FMatrix USkeletalMeshComponent::GetTransformMatrix()
 	}
 	else
 	{
-		Rotation = SkeletalMesh->RefSkeleton(0).BonePos.Orientation*FQuat(LocalToWorld.GetMatrixWithoutScale());
+		Rotation = FQuat(SkeletalMesh->RefSkeleton(0).BonePos.Orientation) * FQuat(LocalToWorld.GetMatrixWithoutScale());
 	}
 
 	// now I need to get scale
@@ -7774,7 +7776,7 @@ FDecalState* USkeletalMeshComponent::TransformDecalToRefPoseSpace(FDecalState* D
 
 	FBoneAtom ComponentSpaceToWorldTM = GetBoneAtom( BoneIndex );
 	ComponentSpaceToWorldTM.RemoveScaling();
-	const FBoneAtom RefToWorld = SkeletalMesh->RefBasesInvMatrix(BoneIndex) * ComponentSpaceToWorldTM;
+	const FBoneAtom RefToWorld = FBoneAtom(SkeletalMesh->RefBasesInvMatrix(BoneIndex)) * ComponentSpaceToWorldTM;
 	const FBoneAtom WorldToRef = RefToWorld.Inverse();
 
 	NewDecalState = Decal;
