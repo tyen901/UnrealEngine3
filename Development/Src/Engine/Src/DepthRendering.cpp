@@ -6,6 +6,20 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT RetailDepthShaderMinLicenseeVersion = 40;
+
+UBOOL ShouldCacheFullDepthShader(const FMaterial& Material)
+{
+	return Material.IsSpecialEngineMaterial()
+		|| Material.IsMasked()
+		|| (Material.IsTwoSided() && !IsTranslucentBlendMode(Material.GetBlendMode()));
+}
+}
+#endif
+
 /**
  * A vertex shader for rendering the depth of a mesh.
  */
@@ -19,13 +33,20 @@ protected:
 	TDepthOnlyVertexShader(const FMeshMaterialShaderType::CompiledShaderInitializerType& Initializer) :
 		FMeshMaterialVertexShader(Initializer)
 	{
+#if !UE3_RETAIL_TD
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 	}
 
 public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform,const FMaterial* Material,const FVertexFactoryType* VertexFactoryType)
 	{
+#if UE3_RETAIL_TD
+		return bUsePositionOnlyStream
+			? VertexFactoryType == &FLocalVertexFactory::StaticType && Material->IsSpecialEngineMaterial()
+			: ShouldCacheFullDepthShader(*Material);
+#else
 		// Only the local vertex factory supports the position-only stream
 		if (bUsePositionOnlyStream)
 		{
@@ -38,27 +59,36 @@ public:
 
 		// Only compile for the default material and masked materials
 		return Material->IsSpecialEngineMaterial() || Material->IsMasked() || Material->MaterialModifiesMeshPosition() || Material->RenderLitTranslucencyPrepass() || Material->RenderLitTranslucencyDepthPostpass();
+#endif
+
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#if !UE3_RETAIL_TD
 		Ar << MaterialParameters;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FMaterial& MaterialResource,const FSceneView& View)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,View);
+#if !UE3_RETAIL_TD
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, MaterialResource, View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set(this,MaterialRenderContext);
+#endif
 	}
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh, INT BatchElementIndex,const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this, Mesh, BatchElementIndex,View);
+#if !UE3_RETAIL_TD
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo, Mesh, BatchElementIndex,View);
+#endif
 	}
 
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
 	{ 
 		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
@@ -66,6 +96,7 @@ public:
 
 private:
 	FMaterialVertexShaderParameters MaterialParameters;
+#endif
 };
 
 #if WITH_D3D11_TESSELLATION
@@ -114,14 +145,72 @@ public:
 
 #endif
 
+#if UE3_RETAIL_TD
+#define IMPLEMENT_RETAIL_DEPTH_VERTEX_SHADER(PositionOnly, StoreName, Source) \
+	template<> FMeshMaterialShaderType TDepthOnlyVertexShader<PositionOnly>::StaticType( \
+		StoreName, Source, TEXT("Main"), SF_Vertex, VER_DIFFUSEPOWER_DEFAULT, RetailDepthShaderMinLicenseeVersion, \
+		TDepthOnlyVertexShader<PositionOnly>::ConstructSerializedInstance, TDepthOnlyVertexShader<PositionOnly>::ConstructCompiledInstance, \
+		TDepthOnlyVertexShader<PositionOnly>::ModifyCompilationEnvironment, TDepthOnlyVertexShader<PositionOnly>::ShouldCache);
+
+IMPLEMENT_RETAIL_DEPTH_VERTEX_SHADER(TRUE, TEXT("TDepthOnlyVertexShader<1>"), TEXT("PositionOnlyDepthVertexShader"))
+IMPLEMENT_RETAIL_DEPTH_VERTEX_SHADER(FALSE, TEXT("TDepthOnlyVertexShader<0>"), TEXT("DepthOnlyVertexShader"))
+#undef IMPLEMENT_RETAIL_DEPTH_VERTEX_SHADER
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDepthOnlyVertexShader<TRUE>,TEXT("PositionOnlyDepthVertexShader"),TEXT("Main"),SF_Vertex,0,0);
 IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TDepthOnlyVertexShader<FALSE>,TEXT("DepthOnlyVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
+
 
 #if WITH_D3D11_TESSELLATION
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FDepthOnlyHullShader,TEXT("DepthOnlyVertexShader"),TEXT("MainHull"),SF_Hull,0,0);	
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FDepthOnlyDomainShader,TEXT("DepthOnlyVertexShader"),TEXT("MainDomain"),SF_Domain,0,0);
 #endif
 
+#if UE3_RETAIL_TD
+class FDepthOnlyPixelShader : public FShader
+{
+	DECLARE_SHADER_TYPE(FDepthOnlyPixelShader,MeshMaterial);
+public:
+	FDepthOnlyPixelShader() {}
+	FDepthOnlyPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FShader(Initializer)
+	{
+		MaterialParameters.Bind(Initializer.ParameterMap);
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform,const FMaterial* Material,const FVertexFactoryType*)
+	{
+		return ShouldCacheFullDepthShader(*Material);
+	}
+
+	virtual UBOOL Serialize(FArchive& Ar)
+	{
+		const UBOOL bOutdated = FShader::Serialize(Ar);
+		Ar << MaterialParameters;
+		return bOutdated;
+	}
+
+	void SetParameters(const FVertexFactory*,const FMaterialRenderProxy* MaterialProxy,const FMaterial& Material,const FSceneView* View)
+	{
+		const FMaterialRenderContext Context(MaterialProxy, Material, View->Family->CurrentWorldTime, View->Family->CurrentRealTime, View);
+		MaterialParameters.Set(this, Context);
+	}
+
+	void SetMesh(const FPrimitiveSceneInfo* Primitive,const FMeshBatch& Mesh,INT ElementIndex,const FSceneView& View,UBOOL bBackFace)
+	{
+		MaterialParameters.SetMesh(this, Primitive, Mesh, ElementIndex, View, bBackFace);
+	}
+
+private:
+	FMaterialPixelShaderParameters MaterialParameters;
+};
+
+FMeshMaterialShaderType FDepthOnlyPixelShader::StaticType(
+	TEXT("FDepthOnlyPixelShader"), TEXT("DepthOnlyPixelShader"), TEXT("Main"), SF_Pixel,
+	VER_DIFFUSEPOWER_DEFAULT, RetailDepthShaderMinLicenseeVersion,
+	FDepthOnlyPixelShader::ConstructSerializedInstance, FDepthOnlyPixelShader::ConstructCompiledInstance,
+	FDepthOnlyPixelShader::ModifyCompilationEnvironment, FDepthOnlyPixelShader::ShouldCache);
+#else
 /**
 * A pixel shader for rendering the depth of a mesh.
 */
@@ -227,7 +316,7 @@ public:
 };
 
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FTranslucencyPostRenderDepthPixelShader,TEXT("TranslucencyPostRenderDepthPixelShader"),TEXT("Main"),SF_Pixel,0,0);
-
+#endif
 FDepthDrawingPolicy::FDepthDrawingPolicy(
 	const FVertexFactory* InVertexFactory,
 	const FMaterialRenderProxy* InMaterialRenderProxy,
@@ -238,6 +327,11 @@ FDepthDrawingPolicy::FDepthDrawingPolicy(
 	):
 	FMeshDrawingPolicy(InVertexFactory,InMaterialRenderProxy,InMaterialResource,FALSE,FALSE,0.f,bOutputDepthToSceneColorAlpha)
 {
+#if UE3_RETAIL_TD
+	bNeedsPixelShader = TRUE;
+	VertexShader = InMaterialResource.GetShader<TDepthOnlyVertexShader<FALSE> >(InVertexFactory->GetType());
+	PixelShader = InMaterialResource.GetShader<FDepthOnlyPixelShader>(InVertexFactory->GetType());
+#else
 	// The primitive needs to be rendered with the material's pixel and vertex shaders if it is masked
 	bNeedsPixelShader = FALSE;
 	if (bForceUsePixelShader || InMaterialResource.IsMasked())
@@ -298,6 +392,7 @@ FDepthDrawingPolicy::FDepthDrawingPolicy(
 	{
 		VertexShader = InMaterialResource.GetShader<TDepthOnlyVertexShader<FALSE> >(InVertexFactory->GetType());
 	}
+#endif
 
 }
 
@@ -472,6 +567,28 @@ INT Compare(const FPositionOnlyDepthDrawingPolicy& A,const FPositionOnlyDepthDra
 
 void FDepthDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* StaticMesh)
 {
+#if UE3_RETAIL_TD
+	const FMaterialRenderProxy* MaterialProxy = StaticMesh->MaterialRenderProxy;
+	const FMaterial* Material = MaterialProxy->GetMaterial();
+	const EBlendMode BlendMode = Material->GetBlendMode();
+	auto& Group = Scene->DPGs[StaticMesh->DepthPriorityGroup];
+	if (BlendMode == BLEND_Opaque && StaticMesh->VertexFactory->SupportsPositionOnlyStream() && !Material->IsTwoSided())
+	{
+		const FMaterialRenderProxy* DefaultProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
+		Group.PositionOnlyDepthDrawList.AddMesh(StaticMesh, FPositionOnlyDepthDrawingPolicy::ElementDataType(),
+			FPositionOnlyDepthDrawingPolicy(StaticMesh->VertexFactory, DefaultProxy, *DefaultProxy->GetMaterial()));
+	}
+	else if (BlendMode == BLEND_Opaque || BlendMode == BLEND_Masked)
+	{
+		if (!Material->IsTwoSided() && (BlendMode == BLEND_Opaque || !Material->IsMasked()))
+		{
+			MaterialProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
+		}
+		auto& DrawList = BlendMode == BLEND_Masked ? Group.MaskedDepthDrawList : Group.DepthDrawList;
+		DrawList.AddMesh(StaticMesh, FDepthDrawingPolicy::ElementDataType(),
+			FDepthDrawingPolicy(StaticMesh->VertexFactory, MaterialProxy, *MaterialProxy->GetMaterial()));
+	}
+#else
 	const FMaterialRenderProxy* MaterialRenderProxy = StaticMesh->MaterialRenderProxy;
 	const FMaterial* Material = MaterialRenderProxy->GetMaterial();
 	const EBlendMode BlendMode = Material->GetBlendMode();
@@ -529,6 +646,7 @@ void FDepthDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* Static
 				);
 		}
 	}
+#endif
 }
 
 UBOOL FDepthDrawingPolicyFactory::DrawDynamicMesh(
@@ -541,6 +659,47 @@ UBOOL FDepthDrawingPolicyFactory::DrawDynamicMesh(
 	FHitProxyId HitProxyId
 	)
 {
+#if UE3_RETAIL_TD
+	if (!Mesh.bUseAsOccluder)
+	{
+		return FALSE;
+	}
+
+	const FMaterialRenderProxy* MaterialProxy = Mesh.MaterialRenderProxy;
+	const FMaterial* Material = MaterialProxy->GetMaterial();
+	const EBlendMode BlendMode = Material->GetBlendMode();
+	if (IsTranslucentBlendMode(BlendMode))
+	{
+		return FALSE;
+	}
+
+	if (BlendMode == BLEND_Opaque && Mesh.VertexFactory->SupportsPositionOnlyStream() && !Material->IsTwoSided())
+	{
+		const FMaterialRenderProxy* DefaultProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
+		FPositionOnlyDepthDrawingPolicy Policy(Mesh.VertexFactory, DefaultProxy, *DefaultProxy->GetMaterial());
+		Policy.DrawShared(&View, Policy.CreateBoundShaderState(Mesh.GetDynamicVertexStride()));
+		for (INT ElementIndex = 0; ElementIndex < Mesh.Elements.Num(); ++ElementIndex)
+		{
+			Policy.SetMeshRenderState(View, PrimitiveSceneInfo, Mesh, ElementIndex, bBackFace, FPositionOnlyDepthDrawingPolicy::ElementDataType());
+			Policy.DrawMesh(Mesh, ElementIndex);
+		}
+	}
+	else
+	{
+		if (!Material->IsMasked() && !Material->IsTwoSided())
+		{
+			MaterialProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
+		}
+		FDepthDrawingPolicy Policy(Mesh.VertexFactory, MaterialProxy, *MaterialProxy->GetMaterial());
+		Policy.DrawShared(&View, Policy.CreateBoundShaderState(Mesh.GetDynamicVertexStride()));
+		for (INT ElementIndex = 0; ElementIndex < Mesh.Elements.Num(); ++ElementIndex)
+		{
+			Policy.SetMeshRenderState(View, PrimitiveSceneInfo, Mesh, ElementIndex, bBackFace, FDepthDrawingPolicy::ElementDataType());
+			Policy.DrawMesh(Mesh, ElementIndex);
+		}
+	}
+	return TRUE;
+#else
 	UBOOL bDirty = FALSE;
 
 	//Do a per-FMeshBatch check on top of the proxy check in RenderPrePass to handle the case where a proxy that is relevant 
@@ -620,6 +779,7 @@ UBOOL FDepthDrawingPolicyFactory::DrawDynamicMesh(
 	}
 	
 	return bDirty;
+#endif
 }
 
 
@@ -638,8 +798,12 @@ UBOOL FDepthDrawingPolicyFactory::DrawStaticMesh(
 	const EMaterialLightingModel LightingModel = Material->GetLightingModel();
 	const UBOOL bNeedsBackfacePass =
 		Material->IsTwoSided() &&
+#if UE3_RETAIL_TD
+		(LightingModel != MLM_NonDirectional);
+#else
 		(LightingModel != MLM_NonDirectional) &&
 		Material->RenderTwoSidedSeparatePass();
+#endif
 	INT bBackFace = bNeedsBackfacePass ? 1 : 0;
 	do
 	{

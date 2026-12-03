@@ -6,8 +6,12 @@
 template<UBOOL>
 class TDepthOnlyVertexShader;
 
+#if UE3_RETAIL_TD
+class FDepthOnlyPixelShader;
+#else
 template<UBOOL>
 class TDepthOnlyPixelShader;
+#endif
 
 /**
  * Used to write out depth for opaque and masked materials during the depth-only pass.
@@ -63,7 +67,11 @@ private:
 #endif
 
 	TDepthOnlyVertexShader<FALSE> * VertexShader;
+#if UE3_RETAIL_TD
+	FDepthOnlyPixelShader* PixelShader;
+#else
 	TDepthOnlyPixelShader<FALSE> * PixelShader;
+#endif
 };
 
 /**
