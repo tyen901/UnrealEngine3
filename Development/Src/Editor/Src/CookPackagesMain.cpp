@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "RetailPhysXAvailability.h"
 #include "EngineSoundClasses.h"
 #include "EngineTextureClasses.h"
 #include "ShaderCache.h"
@@ -321,6 +322,11 @@ UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Option
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache)
 {
 	check(!Options.bCookUserMod);
+	if (UE3::RetailPhysics::IsSdkDisabledForBringup())
+	{
+		warnf(NAME_Error, TEXT("Retail package cooking requires PhysX; this Faithful bring-up build has it disabled."));
+		return FALSE;
+	}
 	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
 	{
 		CollectCookerGarbage();
