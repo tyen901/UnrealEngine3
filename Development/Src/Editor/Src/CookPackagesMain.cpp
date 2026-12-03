@@ -13,6 +13,7 @@
 #include "../Inc/CookPackagesMain.h"
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/CookerTextureFileCache.h"
+#include "GameCookReferences.h"
 #include "../Inc/PersistentCookerData.h"
 
 namespace UE3::RetailEditor
@@ -71,6 +72,44 @@ FOpenCookPackage CreateAuxiliaryCookerPackage(const TCHAR* Name, const FFilename
 		| PKG_ServerSideOnly | CompressionFlags;
 	Work.DestinationFilename = Destination;
 	return Work;
+}
+
+void AppendMapCookReferences(UWorld& World, const UPackage& Package,
+	const TMap<FName, TArray<FName> >& ExtrasToForceCookPerMap)
+{
+	TArray<UObject*> References;
+	if (const TArray<FName>* Configured = ExtrasToForceCookPerMap.Find(Package.GetFName()))
+	{
+		for (INT Index = 0; Index < Configured->Num(); ++Index)
+		{
+			FString Kind;
+			FString Name;
+			(*Configured)(Index).ToString().Split(TEXT("'"), &Kind, &Name);
+			UObject* Object = NULL;
+			if (appStricmp(*Kind, TEXT("class")) == 0)
+			{
+				Object = LoadClass<UObject>(NULL, *Name, NULL, LOAD_None, NULL);
+			}
+			else if (appStricmp(*Kind, TEXT("object")) == 0)
+			{
+				Object = LoadObject<UObject>(NULL, *Name, NULL, LOAD_None, NULL);
+			}
+			if (Object)
+			{
+				References.AddUniqueItem(Object);
+			}
+		}
+	}
+
+	GameCook::GatherSeekFreeMapReferences(References);
+	for (INT Index = 0; Index < References.Num(); ++Index)
+	{
+		UObject* Object = References(Index);
+		if (!Object->HasAnyFlags(RF_MarkedByCooker | RF_Transient) && Object->HasAnyFlags(RF_Public))
+		{
+			World.ExtraReferencedObjects.AddItem(Object);
+		}
+	}
 }
 
 class FTextureOnlyCookExports
@@ -271,6 +310,8 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 
 	GConfig->Parse1ToNSectionOfNames(TEXT("Engine.PackagesToForceCookPerMap"), TEXT("Map"), TEXT("Package"),
 		PackagesToForceCookPerMap, PlatformEngineConfigFilename);
+	GConfig->Parse1ToNSectionOfNames(TEXT("Engine.ExtrasToForceCookPerMap"), TEXT("Map"), TEXT("Extras"),
+		ExtrasToForceCookPerMap, GEngineIni);
 
 	bCookingPS3UserMod = Options.bCookUserMod && Options.Platform == PLATFORM_PS3;
 	FirstPackageToProcess = Options.bSkipNotRequiredPackages ? Plan.FirstRequiredPackage : 0;
@@ -432,6 +473,7 @@ ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesO
 				}
 			}
 		}
+		AppendMapCookReferences(*Result.World, *Result.Package, ExtrasToForceCookPerMap);
 	}
 	return ECookPackageOpen::Cook;
 }

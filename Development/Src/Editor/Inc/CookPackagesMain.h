@@ -84,6 +84,7 @@ public:
 	TArray<FString> MultiplayerSoundCues;
 	TArray<FString> MultiplayerSoundObjects;
 	TMap<FName, TArray<FName> > PackagesToForceCookPerMap;
+	TMap<FName, TArray<FName> > ExtrasToForceCookPerMap;
 	UPackage* StartupPackage;
 	UObjectReferencer* StartupReferencer;
 	UBOOL bSerializeStartupPackagesFromMemory;
