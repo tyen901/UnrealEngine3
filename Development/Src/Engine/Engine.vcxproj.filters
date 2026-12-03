@@ -1053,6 +1053,9 @@
     <ClCompile Include="Src\UnPlayer.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnPlayerExec.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnPNG.cpp">
       <Filter>Src</Filter>
     </ClCompile>

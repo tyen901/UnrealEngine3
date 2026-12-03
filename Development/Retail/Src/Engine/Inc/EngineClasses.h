@@ -19760,6 +19760,7 @@ public:
     static FVector OverrideLocation;
     static FRotator OverrideRotation;
     void UpdatePostProcessSettings(const FVector& ViewLocation);
+    void ExecMacro(const TCHAR* Filename,FOutputDevice& Ar);
     FSceneView* CalcSceneView(FSceneViewFamily* ViewFamily,FVector& ViewLocation,FRotator& ViewRotation,FViewport* Viewport);
 };
 #pragma pack(pop)

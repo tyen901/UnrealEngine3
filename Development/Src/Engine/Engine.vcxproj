@@ -280,6 +280,7 @@
     <ClCompile Include="Src\UnPawnPhysics.cpp" />
     <ClCompile Include="Src\UnPhysic.cpp" />
     <ClCompile Include="Src\UnPlayer.cpp" />
+    <ClCompile Include="Src\UnPlayerExec.cpp" />
     <ClCompile Include="Src\UnPNG.cpp" />
     <ClCompile Include="Src\UnPostProcess.cpp" />
     <ClCompile Include="Src\UnPrefab.cpp" />

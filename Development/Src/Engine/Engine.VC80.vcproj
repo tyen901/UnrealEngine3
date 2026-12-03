@@ -482,6 +482,10 @@
 				>
 			</File>
 			<File
+				RelativePath=".\Src\UnPlayerExec.cpp"
+				>
+			</File>
+			<File
 				RelativePath="Src\UnPNG.cpp"
 				>
 			</File>
