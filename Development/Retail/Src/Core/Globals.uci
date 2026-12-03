@@ -1,0 +1,3 @@
+`define Location "("$Name$") `{ClassName}::"$GetStateName()$":"$GetFuncName()
+`define StaticLocation "`{ClassName}::"$GetStateName()$":"$GetFuncName()
+`define ShowVar(expr,name) "`if(`name)`name`else`expr`endif:'"$`expr$"'"
