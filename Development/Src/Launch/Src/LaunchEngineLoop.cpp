@@ -2362,6 +2362,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowScreenDoorFade"), GAllowScreenDoorFade, GEngineIni );
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowNvidiaStereo3d"), GAllowNvidiaStereo3d, GEngineIni );
 
+#if UE3_RETAIL_TD && _WINDOWS
+	extern void InitializeRetailToneMappingReadback();
+	InitializeRetailToneMappingReadback();
+#endif
+
 #if WITH_STREAMING_PAUSE
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("bUseStreamingPause"), GUseStreamingPause, GEngineIni );
 #endif // WITH_STREAMING_PAUSE
