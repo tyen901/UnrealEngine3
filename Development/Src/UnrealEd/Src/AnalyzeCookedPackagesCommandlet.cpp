@@ -89,7 +89,7 @@ INT UAnalyzeCookedPackagesCommandlet::Main( const FString& Params )
 					}
 					else if( ClassIndex < 0 )
 					{
-						Linker->ImportMap(-ClassIndex-1).ObjectName;
+						ClassName = Linker->ImportMap(-ClassIndex-1).ObjectName;
 					}
 
 					// Find the name of this object's Outer.  For UClasses, this will generally be the

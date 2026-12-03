@@ -273,6 +273,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     enable_language(C)
     include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/UnrealEd/ShaderReflection.cmake")
     add_library(UE3RetailRuntime OBJECT
+        "${stock_ue3}/Core/Src/UExporter.cpp"
         "${stock_ue3}/Core/Src/UnBits.cpp"
         "${stock_ue3}/Core/Src/UnCoreNet.cpp"
         "${stock_ue3}/Core/Src/UnObjVer.cpp"
@@ -284,6 +285,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedContentCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedPackagesCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UAnalyzeScriptCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/UBatchExportCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"

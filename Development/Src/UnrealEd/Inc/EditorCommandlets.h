@@ -122,8 +122,7 @@ TMap<FString,FMaterialStats> ResourceNameToMaterialStats;
 END_COMMANDLET
 
 
-BEGIN_COMMANDLET(BatchExport,UnrealEd)
-END_COMMANDLET
+#include "BatchExportCommandlet.h"
 
 BEGIN_COMMANDLET(ExportLoc,UnrealEd)
 END_COMMANDLET
