@@ -863,6 +863,7 @@ UBOOL UWindowsClient::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 	{
 		return TRUE;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else if (ParseCommand(&Cmd, TEXT("MAKESECONDSCREEN")))
 	{
 		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
@@ -891,6 +892,7 @@ UBOOL UWindowsClient::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 
 		return TRUE;
 	}
+#endif
 	else if (ParseCommand(&Cmd, TEXT("PARANOIDDEVICELOSTCHECKING")))
 	{
 		// Whether we should be calling TestCooperativeLevel every drawcall

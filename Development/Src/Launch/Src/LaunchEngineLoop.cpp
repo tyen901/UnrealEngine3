@@ -8,6 +8,7 @@
 #if defined(UE3_RETAIL_TD)
 #include "UE3GameStartup.h"
 #include "StartupPackages.h"
+#include "../../UnrealEd/Inc/Editor.h"
 #endif
 #include "UnConsoleSupportContainer.h"
 #include "Database.h"
@@ -1526,6 +1527,7 @@ void appUpdateTimeAndHandleMaxTickRate()
 		GUnclampedDeltaTime = GDeltaTime;
 		LastTime			= GCurrentTime;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Enforce a maximum delta time if wanted.
 		const FLOAT MaxDeltaTime = Cast<UGameEngine>(GEngine) ? (CastChecked<UGameEngine>(GEngine))->MaxDeltaTime : 0.f;
 		if( MaxDeltaTime > 0.f )
@@ -1543,6 +1545,8 @@ void appUpdateTimeAndHandleMaxTickRate()
 				GDeltaTime = Min<DOUBLE>( GDeltaTime, MaxDeltaTime );
 			}
 		}
+#endif
+
 	}
 }
 
@@ -2973,9 +2977,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 			Class->GetDefaultObject<UCommandlet>()->CreateCustomEngine();
 			if ( GEngine == NULL )
 			{
-#if !_WINDOWS || !WITH_EDITOR  // !!! FIXME
-				//STUBBED("GIsEditor");
-#else
+#if UE3_RETAIL_NATIVE_LOOKUP || (_WINDOWS && WITH_EDITOR)
 				if ( GIsEditor )
 				{
 					UClass* EditorEngineClass	= UObject::StaticLoadClass( UEditorEngine::StaticClass(), NULL, TEXT("engine-ini:Engine.Engine.EditorEngine"), NULL, LOAD_None, NULL );
@@ -2989,7 +2991,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 					debugf(TEXT("Initializing Editor Engine Completed"));
 				}
 				else
-#endif //!_WINDOWS || !WITH_EDITOR
+#endif
 				{
 					// pretend we're the game (with no client) again while loading/initializing the engine from seekfree 
 					if (bIsSeekFreeDedicatedServer)
@@ -3004,9 +3006,11 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 					EngineClass->ConditionalLink();
 					GEngine = ConstructObject<UEngine>( EngineClass );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					// Setup up particle count clamping values...
 					GEngine->MaxParticleSpriteCount = GEngine->MaxParticleVertexMemory / (4 * sizeof(FParticleSpriteVertex));
 					GEngine->MaxParticleSubUVCount = GEngine->MaxParticleVertexMemory / (4 * sizeof(FParticleSpriteSubUVVertex));
+#endif
 
 					debugf(TEXT("Initializing Game Engine..."));
 					GEngine->Init();
@@ -3555,11 +3559,14 @@ INT FEngineLoop::Init()
 
 	check( GEngine );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// if we should use all available cores then we want to compress with all
 	if( ParseParam(appCmdLine(), TEXT("USEALLAVAILABLECORES")) == TRUE )
 	{
 		GNumUnusedThreads_SerializeCompressed = 0;
 	}
+
+#endif
 
 	// If the -nosound or -benchmark parameters are used, disable sound.
 	if(ParseParam(appCmdLine(),TEXT("nosound")) || GIsBenchmarking)
@@ -3567,6 +3574,9 @@ INT FEngineLoop::Init()
 		GEngine->bUseSound = FALSE;
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GEngine->Init();
+#else
 	// Disable texture streaming if that was requested
 	if( ParseParam( appCmdLine(), TEXT( "NoTextureStreaming" ) ) )
 	{
@@ -3627,6 +3637,8 @@ INT FEngineLoop::Init()
 
 #endif
 
+#endif
+
 	// Init variables used for benchmarking and ticking.
 	GCurrentTime				= appSeconds();
 	MaxFrameCounter				= 0;
@@ -3638,6 +3650,10 @@ INT FEngineLoop::Init()
 	Parse(appCmdLine(),TEXT("SECONDS="),FloatMaxTickTime);
 	MaxTickTime					= FloatMaxTickTime;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	constexpr FLOAT BenchmarkFramesPerSecond = 30.f;
+	MaxFrameCounter = appTrunc(FloatMaxTickTime * BenchmarkFramesPerSecond);
+#else
 	// look of a version of seconds that only is applied if GIsBenchmarking is set. This makes it easier on
 	// say, iOS, where we have a toggle setting to enable benchmarking, but don't want to have to make user
 	// also disable the seconds setting as well. -seconds= will exit the app after time even if benchmarking
@@ -3671,6 +3687,7 @@ INT FEngineLoop::Init()
 	debugf(TEXT("Initializing Engine..."));
 	GEngine->Init();
 	debugf(TEXT("Initializing Engine Completed"));
+#endif
 
 	// Verify native class sizes and member offsets.
 	CheckNativeClassSizes();

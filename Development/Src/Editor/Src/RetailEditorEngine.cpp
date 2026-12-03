@@ -1,0 +1,79 @@
+#include "../../UnrealEd/Inc/Editor.h"
+#include "BSPOps.h"
+
+UEditorEngine* GEditor;
+
+static USelection* GSelectedActors;
+static USelection* GSelectedObjects;
+
+IMPLEMENT_CLASS(UEditorEngine);
+
+static_assert(sizeof(UEngine) == 0x3ac);
+static_assert(offsetof(UEngine, GamePlayers) == 0x2bc);
+static_assert(offsetof(UEngine, DeferredCommands) == 0x2cc);
+static_assert(offsetof(UEngine, DebugManager) == 0x2e4);
+static_assert(sizeof(FEditorConstraints) == 0x50);
+static_assert(sizeof(UEditorEngine) == 0x55c);
+static_assert(offsetof(UEditorEngine, TempModel) == 0x3b0);
+static_assert(offsetof(UEditorEngine, ParentContext) == 0x408);
+static_assert(offsetof(UEditorEngine, Constraints) == 0x448);
+static_assert(offsetof(UEditorEngine, EditPackages) == 0x4c0);
+static_assert(offsetof(UEditorEngine, EditPackagesInPath) == 0x4cc);
+static_assert(offsetof(UEditorEngine, EditPackagesOutPath) == 0x4d8);
+static_assert(offsetof(UEditorEngine, FRScriptOutputPath) == 0x4e4);
+static_assert(offsetof(UEditorEngine, StreamingBoundsTexture) == 0x558);
+
+void UEditorEngine::StaticConstructor()
+{
+}
+
+void UEditorEngine::InitEditor()
+{
+	UEngine::Init();
+
+	if (!GIsUCCMake)
+	{
+		GSelectedActors = new(GetTransientPackage(), TEXT("SelectedActors"), RF_Transactional) USelection;
+		GSelectedActors->AddToRoot();
+
+		GSelectedObjects = new(GetTransientPackage(), TEXT("SelectedObjects"), RF_Transactional) USelection;
+		GSelectedObjects->AddToRoot();
+	}
+
+	VERIFY_CLASS_OFFSET(AActor, Actor, Owner);
+
+	TempModel = new UModel(NULL, TRUE);
+	FBSPOps::GFastRebuild = FALSE;
+	Bootstrapping = FALSE;
+}
+
+void UEditorEngine::SetClientTravel(const TCHAR* NextURL, ETravelType TravelType)
+{
+}
+
+void UEditorEngine::FinishAllSnaps()
+{
+	check(0);
+}
+
+void UEditorEngine::RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies)
+{
+}
+
+USelection* UEditorEngine::GetSelectedActors() const
+{
+	return GSelectedActors;
+}
+
+USelection* UEditorEngine::GetSelectedObjects() const
+{
+	return GSelectedObjects;
+}
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassEditorEngine()
+{
+	return UEditorEngine::StaticClass();
+}
+}

@@ -3222,6 +3222,7 @@ void AGameInfo::DoNavFearCostFallOff()
 	bDoFearCostFallOff = (TotalFear > 0);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** Check to see if we should start in cinematic mode (e.g. matinee movie capture) */
 UBOOL AGameInfo::ShouldStartInCinematicMode(INT& OutHidePlayer,INT& OutHideHUD,INT& OutDisableMovement,INT& OutDisableTurning,INT& OutDisableInput)
 {
@@ -3241,6 +3242,7 @@ UBOOL AGameInfo::ShouldStartInCinematicMode(INT& OutHidePlayer,INT& OutHideHUD,I
 	}
 	return StartInCinematicMode;
 }
+#endif
 
 //
 // Network

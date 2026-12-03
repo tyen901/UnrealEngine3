@@ -3508,10 +3508,12 @@ INT UMakeCommandlet::Main( const FString& Params )
 #endif
 
 	UBOOL bHeaders = FALSE;
-	if( ParseParam( appCmdLine(), TEXT("HEADERS") ) )
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	if (ParseParam(appCmdLine(), TEXT("HEADERS")))
 	{
 		bHeaders = TRUE;
-	}	
+	}
+#endif	
 
 	// Can't rely on properties being serialized so we need to manually set them via the .ini config system.
 	verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("FRScriptOutputPath"), GEditor->FRScriptOutputPath, GEngineIni ));
@@ -3519,6 +3521,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	verify(GConfig->GetString( appEditorEngineScriptConfigSection(), TEXT("EditPackagesInPath"), GEditor->EditPackagesInPath, GEngineIni ));
 	verify(GConfig->GetArray( appEditorEngineScriptConfigSection(), TEXT("EditPackages"), GEditor->EditPackages, GEngineIni ));
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// clean up the package list
 	StripUnusedPackagesFromList(GEditor->EditPackages, GEditor->EditPackagesInPath);
 
@@ -3526,6 +3529,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	TArray<FString> ModEditPackages;
 	GConfig->GetArray(appEditorEngineScriptConfigSection(), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
 	GEditor->EditPackages.Append(ModEditPackages);
+#endif
 
 	// get a list of packages to skip warning about it the directory doesn't exist
 	TArray<FString> OptionalPackages;
@@ -3840,7 +3844,11 @@ INT UMakeCommandlet::Main( const FString& Params )
 					GEditor->ParentContext = Package;
 
 					GUglyHackFlags |= HACK_VerifyObjectReferencesOnly;
-					Success = GEditor->MakeScripts( NULL, GWarn, 0, TRUE, TRUE, Package, !bNeedsCompile, bHeaders );
+#if UE3_RETAIL_NATIVE_LOOKUP
+					Success = GEditor->MakeScripts(NULL, GWarn, FALSE, TRUE, TRUE, Package, !bNeedsCompile);
+#else
+					Success = GEditor->MakeScripts(NULL, GWarn, FALSE, TRUE, TRUE, Package, !bNeedsCompile, bHeaders);
+#endif
 					GUglyHackFlags &= ~HACK_VerifyObjectReferencesOnly;
 					GEditor->ParentContext = NULL;
 					GEditor->Bootstrapping = 0;
@@ -3959,11 +3967,11 @@ INT UMakeCommandlet::Main( const FString& Params )
 			//build manifest might fail
 			Success = BuildManifest();
 		}
-#endif
 		if (Success)
 		{
 			GEditor->PostScriptCompile();
 		}
+#endif
 		if (ParseParam(appCmdLine(),TEXT("LISTUNREFERENCED")))
 		{
 			warnf( TEXT("Checking for unreferenced functions...") );

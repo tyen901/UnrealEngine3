@@ -422,7 +422,9 @@ public:
 	INT			CurrentGridSz;				// Index into GridSizes.
 	BITFIELD	RotGridEnabled:1;			// Rotation grid on/off.
 	FRotator	RotGridSize;				// Rotation grid.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	INT			AngleSnapType;			// Angle snap type
+#endif
 
 	FLOAT GetGridSize();
 	void SetGridSz( INT InIndex );
@@ -446,6 +448,9 @@ private:
 	UEditorEngine definition.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../../Editor/Inc/EditorEngine.h"
+#else
 class UEditorEngine : public UEngine, public IInterface_PylonGeometryProvider, public FCallbackEventDevice
 {
 	DECLARE_CLASS_NOEXPORT(UEditorEngine,UEngine,CLASS_Transient|CLASS_Config|0,UnrealEd)
@@ -1846,6 +1851,7 @@ private:
 	 */
 	void DoMoveSelectedActorsToCurrentLevel( const UBOOL bUseCurrentLevelGridVolume );
 };
+#endif
 
 /*-----------------------------------------------------------------------------
 	Parameter parsing functions.

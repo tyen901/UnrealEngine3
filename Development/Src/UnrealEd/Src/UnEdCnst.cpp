@@ -3,7 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 
 /*------------------------------------------------------------------------------
 	Functions.
@@ -40,7 +44,11 @@ void FEditorConstraints::SetRotGridSize( INT InAngle )
 	GEditor->FinishAllSnaps();
 
 	InAngle = Clamp<INT>( InAngle, MIN_ROT_ANGLE, MAX_ROT_ANGLE );
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GEditor->Exec(*FString::Printf(TEXT("MAP ROTGRID PITCH=%d YAW=%d ROLL=%d"), InAngle, InAngle, InAngle), *GLog);
+#else
 	GUnrealEd->Exec( *FString::Printf( TEXT("MAP ROTGRID PITCH=%d YAW=%d ROLL=%d"), InAngle, InAngle, InAngle ) );
+#endif
 
 	GEditor->RedrawLevelEditingViewports();
 	GCallbackEvent->Send( CALLBACK_UpdateUI );

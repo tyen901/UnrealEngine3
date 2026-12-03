@@ -13440,8 +13440,15 @@ static void LogClasses( const FClassTree* Node, INT& Indent )
 // Returns 1 if success, 0 if errors.
 // Not recursive.
 //
-UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting, UBOOL MakeSubclasses, UPackage* LimitOuter/* = NULL */, UBOOL bParseOnly/*=0 */, UBOOL bHeaders/*=FALSE*/)
+UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting, UBOOL MakeSubclasses, UPackage* LimitOuter/* = NULL */, UBOOL bParseOnly
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	, UBOOL bHeaders
+#endif
+	)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	constexpr UBOOL bHeaders = FALSE;
+#endif
 	FMemMark Mark(GMainThreadMemStack);
 	FTransactionBase* Transaction = Trans ? Trans->CreateInternalTransaction() : NULL;
 	FScriptCompiler	Compiler( Warn, bParseOnly );

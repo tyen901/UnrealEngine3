@@ -61,7 +61,6 @@ enum { SDPG_MAX_SceneRender = SDPG_PostProcess };
 #include "TranslucentRendering.h"
 #include "VelocityRendering.h"
 #include "TextureDensityRendering.h"
-#include "LightMapDensityRendering.h"
 #include "UnDecalRenderData.h"
 #include "HitMaskRendering.h"
 #include "UnTextureLayout.h"
@@ -508,6 +507,14 @@ public:
 	 */
 	void TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime,INT FrameNumber);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	static UBOOL ShouldRequeryUnoccludedPrimitive()
+	{
+		static FRandomStream RandomStream(0);
+		return RandomStream.GetFraction() < GEngine->PercentUnoccludedRequeries;
+	}
+#endif
+
 	/**
 	 * Checks whether a primitive is occluded this frame.  Also updates the occlusion history for the primitive.
 	 * @param Primitive - The primitive to perform the occlusion query for; this is a template parameter which should have the following interface:
@@ -701,8 +708,12 @@ public:
 					else if (bOcclusionStateIsDefinite)
 					{
 						// If the primitive's is definitely unoccluded, only requery it occasionally.
+#if UE3_RETAIL_NATIVE_LOOKUP
+						bRunQuery = ShouldRequeryUnoccludedPrimitive();
+#else
 						FLOAT FractionMultiplier = Max(PrimitiveOcclusionHistory->LastPixelsPercentage/GEngine->MaxOcclusionPixelsFraction, 1.0f);
 						bRunQuery = (FractionMultiplier * GOcclusionRandomStream.GetFraction() < GEngine->MaxOcclusionPixelsFraction);
+#endif
 						bGroupedQuery = FALSE;
 					}
 					else

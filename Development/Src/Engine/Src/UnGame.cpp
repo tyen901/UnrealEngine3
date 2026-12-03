@@ -19,9 +19,33 @@
 #include "Database.h"
 #include "FMallocProfiler.h"
 #include "ProfilingHelpers.h"
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #include "ScenePrivate.h"
+#endif
 #include "NetworkProfiler.h"
 #include "FConfigCacheIni.h"
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(FURL) == 0x44);
+static_assert(sizeof(UGameEngine) == 0x4ac);
+static_assert(offsetof(UGameEngine, GPendingLevel) == 0x3ac);
+static_assert(offsetof(UGameEngine, LastURL) == 0x3b0);
+static_assert(offsetof(UGameEngine, LastRemoteURL) == 0x3f4);
+static_assert(offsetof(UGameEngine, ServerActors) == 0x438);
+static_assert(offsetof(UGameEngine, TravelURL) == 0x444);
+static_assert(offsetof(UGameEngine, TravelType) == 0x450);
+static_assert(offsetof(UGameEngine, OnlineSubsystem) == 0x458);
+static_assert(offsetof(UGameEngine, LevelsToLoadForPendingMapChange) == 0x45c);
+static_assert(offsetof(UGameEngine, LoadedLevelsForPendingMapChange) == 0x468);
+static_assert(offsetof(UGameEngine, PendingMapChangeFailureDescription) == 0x474);
+static_assert(offsetof(UGameEngine, MaxSmoothedFrameRate) == 0x480);
+static_assert(offsetof(UGameEngine, MinSmoothedFrameRate) == 0x484);
+static_assert(offsetof(UGameEngine, PendingLevelStreamingStatusUpdates) == 0x488);
+static_assert(offsetof(UGameEngine, ObjectReferencers) == 0x494);
+static_assert(offsetof(UGameEngine, PackagesToFullyLoad) == 0x4a0);
+#endif
 
 #include "AVIWriter.h"
 #include "StreamingPauseRendering.h"
@@ -84,12 +108,14 @@ void UGameEngine::RedrawViewports( UBOOL bShouldPresent /*= TRUE*/ )
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// render the secondary viewports
 	checkSlow(SecondaryViewportClients.Num() == SecondaryViewportFrames.Num());
 	for (INT SecondaryIndex = 0; SecondaryIndex < SecondaryViewportFrames.Num(); SecondaryIndex++)
 	{
 		SecondaryViewportFrames(SecondaryIndex)->GetViewport()->Draw(bShouldPresent);
 	}
+#endif
 
 }
 
@@ -221,7 +247,9 @@ void UGameEngine::Init()
 		GameViewport = ViewportClient;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	bCheckForMovieCapture = TRUE;
+#endif
 
 	// Attach the viewport client to a new viewport.
 	if(ViewportClient)
@@ -276,6 +304,7 @@ void UGameEngine::Init()
 				);
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Call the function to make a new secondary viewport
 		if (GSystemSettings.bAllowSecondaryDisplays && bEnableSecondaryDisplay && bEnableSecondaryViewport)
 		{
@@ -289,6 +318,7 @@ void UGameEngine::Init()
 			warnf(NAME_Log, TEXT("***** Creating secondary viewport!"));
 			CreateSecondaryViewport(ScreenX, ScreenY);
 		}
+#endif
 
 		// Start up the networking layer before the UI and after
 		// rendering has been set up (important!)
@@ -351,8 +381,10 @@ void UGameEngine::Init()
 	appXenonPatchPackages();
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Create the objects that will handle DLC, ads, etc
 	InitGameSingletonObjects();
+#endif
 
 	// Create default URL.
 	// @note:  if we change how we determine the valid start up map update LaunchEngineLoop's GetStartupMap()
@@ -366,13 +398,19 @@ void UGameEngine::Init()
 	// @todo ib2merge: Chair had added an "!GIsEditor ||" to this if, with this comment: Always load into the default map, which will then load into the specified map
 	if (!ParseToken(Tmp, Parm, ARRAY_COUNT(Parm), 0) || Parm[0] == '-')
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		appStrcpy(Parm, *FURL::DefaultLocalMap);
+#else
 		appStrcpy(Parm, *(FURL::DefaultLocalMap + FURL::DefaultLocalOptions));
+#endif
 	}
 	FURL URL( &DefaultURL, Parm, TRAVEL_Partial );
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( !URL.Valid )
 	{
 		appErrorf( LocalizeSecure(LocalizeError(TEXT("InvalidUrl"),TEXT("Engine")), Parm) );
 	}
+#endif
 	UBOOL Success = Browse( URL, Error );
 
 	// If waiting for a network connection, go into the starting level.
@@ -388,15 +426,21 @@ void UGameEngine::Init()
 		}
 		else
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Browse(FURL(&DefaultURL, *FURL::DefaultLocalMap, TRAVEL_Partial), Error);
+#else
 			Success = Browse(FURL(&DefaultURL, *(FURL::DefaultLocalMap + FURL::DefaultLocalOptions), TRAVEL_Partial), Error);
+#endif
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Handle failure.
 	if( !Success )
 	{
 		appErrorf( LocalizeSecure(LocalizeError(TEXT("FailedBrowse"),TEXT("Engine")), Parm, *Error) );
 	}
+#endif
 
 #if USING_REMOTECONTROL
 	extern UBOOL GUsewxWindows;
@@ -756,8 +800,8 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				PrepareMapChange(LevelNames);
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-				bShouldSkipLevelStartupEvent = FALSE;
-				bShouldSkipLevelBeginningEvent = FALSE;
+				bShouldSkipLevelStartupEventOnMapCommit = FALSE;
+				bShouldSkipLevelBeginningEventOnMapCommit = FALSE;
 #endif
 				bShouldCommitPendingMapChange				= TRUE;
 				ConditionalCommitMapChange();
@@ -885,11 +929,13 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else if( ParseCommand(&Cmd,TEXT("SHOT")) || ParseCommand(&Cmd,TEXT("SCREENSHOT")) )
 	{
 		GEngine->SetRequestScreenshot();
 		return TRUE;
 	}
+#endif
 	else if( ParseCommand(&Cmd,TEXT("EXIT")) || ParseCommand(&Cmd,TEXT("QUIT")))
 	{
 #if DO_CHARTING
@@ -948,12 +994,14 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT("%f"), GetMaxTickRate(0,FALSE) );
 		return TRUE;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else if( ParseCommand( &Str, TEXT("UNCAPFPS") ) )
 	{
 		GSystemSettings.bUseVSync = FALSE;
 		bSmoothFrameRate = FALSE;
 		return TRUE;
 	}
+#endif
 	else if( ParseCommand( &Cmd, TEXT("CANCEL") ) )
 	{
 		static UBOOL InCancel = FALSE;
@@ -1027,8 +1075,10 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
         // this will defer the MemFragCheck to the end of the frame so we can force a GC and get a real frag with no gc'able objects
         new(GEngine->DeferredCommands) FString( TEXT( "MemFragCheckPostGC" ) );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		FColor ErrorColor(255,0,0);
 		GWorld->GetWorldInfo()->AddOnScreenDebugMessage((QWORD)((PTRINT)this), 1.0f, ErrorColor, TEXT("MemFragCheck is Active!!!!") );
+#endif
 
 		return TRUE;
 	}
@@ -1683,6 +1733,7 @@ UBOOL UGameEngine::Browse( FURL URL, FString& Error )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Enum entries represent index to global object referencer stored in UGameEngine */
 enum EGametypeContentReferencerTypes
 {
@@ -1916,9 +1967,22 @@ void LoadGametypeContent(UEngine* GameEngine, const FURL& URL)
 	LoadGametypeContent_Helper(GameEngine, GameTypeStr, AsyncLoadMapGameTypeContentCallback, AsyncLoadLocalizedMapGameTypeContentCallback);
 }
 
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 extern UBOOL GPrecacheNextFrame;
+
+static void StopLoadMapMovieIfRequested(UGameEngine& Engine, UBOOL bStartedLoadMapMovie)
+{
+	UBOOL bShouldStop = FALSE;
+	if (GFullScreenMovie && bStartedLoadMapMovie &&
+		GConfig->GetBool(TEXT("FullScreenMovie"), TEXT("bShouldStopMovieAtEndOfLoadMap"), bShouldStop, GEngineIni) &&
+		bShouldStop)
+	{
+		Engine.StopMovie(TRUE);
+	}
+}
 
 //
 // Load a map.
@@ -1971,8 +2035,11 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 		UTexture2D::CancelPendingTextureStreaming();
 	}
 
-	// play a load map movie if specified in ini
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL bStartedLoadMapMovie = FALSE;
+#else
 	bStartedLoadMapMovie = FALSE;
+#endif
 
 #if DO_CHARTING
 	// Dump and reset the FPS chart on map changes.
@@ -2051,7 +2118,11 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			{
 				TransitionGameType = TEXT("");
 			}
+#if UE3_RETAIL_NATIVE_LOOKUP
+			RedrawViewports();
+#else
 			LoadMapRedrawViewports();
+#endif
 			TransitionType = TT_None;
 		}
 
@@ -2063,6 +2134,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			UAnimSet::ClearAllAnimSetLinkupCaches();
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Clean up networking
 		{
 			// Shut down all net driver connections before shutting down the net driver itself
@@ -2087,6 +2159,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 				}
 			}
 		}
+#endif
 
 		// Clean up game state.
 		GWorld->SetNetDriver(NULL);
@@ -2175,11 +2248,13 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 #endif
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (bCookSeparateSharedMPGameContent)
 	{
 		debugf(NAME_Log, TEXT("LoadMap: %s: freeing any shared gametype resources"), *URL.String());
 		FreeGametypeContent(GEngine);
 	}
+#endif
 
 #if EXPERIMENTAL_FAST_BOOT_IPHONE
 	// we don't need to GC during startup, and this will block on the rendering thread
@@ -2231,12 +2306,14 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 
 	if( GUseSeekFreeLoading )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Load gametype specific data
 		if (bCookSeparateSharedMPGameContent)
 		{
 			debugf(NAME_Log, TEXT("LoadMap: %s: issuing load request for shared gametype resources"), *URL.String());
 			LoadGametypeContent(GEngine, URL);
 		}
+#endif
 
 		// Load localized part of level first in case it exists.
 		FString LocalizedMapPackageName	= URL.Map + LOCALIZED_SEEKFREE_SUFFIX;
@@ -2542,8 +2619,10 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 	check(GWorld->PersistentLevel);
 	LoadPackagesFully(FULLYLOAD_Map, GWorld->PersistentLevel->GetOutermost()->GetName());
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Disable the screensaver when running the game
 	GEngine->EnableScreenSaver( FALSE );
+#endif
 
 	// Initialize gameplay for the level.
 	GWorld->BeginPlay(URL);
@@ -2611,28 +2690,25 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 
 	MALLOC_PROFILER( FMallocProfiler::SnapshotMemoryLoadMapEnd( URL.Map ); )
 
-	// Successfully started local level.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	StopLoadMapMovieIfRequested(*this, bStartedLoadMapMovie);
+#endif
+
 	return TRUE;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Called from the first Tick after LoadMap() has been called.
  * Turns off the loading movie if it was started by LoadMap().
  */
 void UGameEngine::PostLoadMap()
 {
-	UBOOL bShouldStopMovieAtEndOfLoadMap = FALSE;
-	if ( GFullScreenMovie != NULL && bStartedLoadMapMovie &&
-		GConfig->GetBool(TEXT("FullScreenMovie"), TEXT("bShouldStopMovieAtEndOfLoadMap"), bShouldStopMovieAtEndOfLoadMap, GEngineIni) &&
-		bShouldStopMovieAtEndOfLoadMap )
-	{
-		// this will stop the movie we started at the start of LoadMap()
-		// passing TRUE so that the movie will be delayed being stopped until the game has rendered a frame
-		StopMovie(TRUE);
-	}
+	StopLoadMapMovieIfRequested(*this, bStartedLoadMapMovie);
 
 	bStartedLoadMapMovie = FALSE;
 }
+#endif
 
 //
 // Jumping viewport.
@@ -2820,7 +2896,7 @@ void UGameEngine::ConditionalCommitMapChange()
 		
 		// Perform map change.
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-		const UBOOL bCommitted = CommitMapChange(bShouldSkipLevelStartupEvent, bShouldSkipLevelBeginningEvent);
+		const UBOOL bCommitted = CommitMapChange(bShouldSkipLevelStartupEventOnMapCommit, bShouldSkipLevelBeginningEventOnMapCommit);
 #else
 		const UBOOL bCommitted = CommitMapChange();
 #endif
@@ -3253,12 +3329,22 @@ FLOAT UGameEngine::GetMaxTickRate( FLOAT DeltaTime, UBOOL bAllowFrameRateSmoothi
 		}
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bSmoothFrameRate && bAllowFrameRateSmoothing && GIsClient)
+	{
+		static FLOAT RunningAverageDeltaTime = 1.f / 100.f;
+		RunningAverageDeltaTime = Lerp<FLOAT>(RunningAverageDeltaTime, Min<FLOAT>(DeltaTime, 0.2f), 1.f / 300.f);
+		const FLOAT AverageFPS = 1.f / RunningAverageDeltaTime;
+		MaxTickRate = Min(Max(AverageFPS, MinSmoothedFrameRate), MaxSmoothedFrameRate);
+	}
+#else
 	// See if the code in the base class wants to replace this
 	FLOAT SuperTickRate = Super::GetMaxTickRate(DeltaTime, bAllowFrameRateSmoothing);
 	if(SuperTickRate != 0.0)
 	{
 		MaxTickRate = SuperTickRate;
 	}
+#endif
 #endif
 
 	return MaxTickRate;
@@ -3399,7 +3485,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			GamePlayers(0)->Exec( *(FString("CAUSEEVENT ") + InitialExec), *GLog );
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		bTriggerPostLoadMap = TRUE;
+#endif
+
 	}
 
 	// Tick the viewports.
@@ -3716,6 +3805,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		Client->GetAudioDevice()->Update( !GWorld->IsPaused() || (GWorld->GetWorldInfo() && GWorld->GetWorldInfo()->bGameplayFramePause) );
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Did we start measuring the loading movie and there's no movie playing anymore?
 	if ( !appIsNearlyZero(LoadingMovieStartTime) && (!GFullScreenMovie || !GFullScreenMovie->GameThreadIsMoviePlaying(TEXT(""))) )
 	{
@@ -3726,12 +3816,14 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		// Stop measuring.
 		LoadingMovieStartTime = 0.0;
 	}
+#endif
 
 	if( GIsClient )
 	{
 		// Update resource streaming after viewports have had a chance to update view information. Normal update.
 		GStreamingManager->Tick( DeltaSeconds );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if ( bTriggerPostLoadMap )
 		{
 			bTriggerPostLoadMap = FALSE;
@@ -3739,6 +3831,8 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			// Turns off the loading movie (if it was turned on by LoadMap) and other post-load cleanup.
 			PostLoadMap();
 		}
+#endif
+
 	}
 
 	UNCLOCK_CYCLES(LocalTickCycles);
@@ -3765,8 +3859,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	}
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Update constraints if dirtied. Shouldn't occur in game.
 	UpdateConstraintActors();
+#endif
 
 	// See whether any map changes are pending and we requested them to be committed.
 	ConditionalCommitMapChange();
@@ -3790,6 +3886,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		AVIWriter->Update();
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Start the movie capture if needed
 	if (bCheckForMovieCapture && GEngine->bStartWithMatineeCapture && GEngine->MatineeCaptureType == 0)
 	{
@@ -3800,6 +3897,8 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		}
 		bCheckForMovieCapture = FALSE;
 	}
+#endif
+
 }
 
 /**
@@ -3855,6 +3954,22 @@ void UGameEngine::execGetOnlineSubsystem( FFrame& Stack, RESULT_DECL )
 	*(class UOnlineSubsystem**)Result=UGameEngine::GetOnlineSubsystem();
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindGameEngineNative(const TCHAR* Name)
+{
+	static const Native GetOnlineSubsystem = static_cast<Native>(&UGameEngine::execGetOnlineSubsystem);
+	return appStrcmp(Name, TEXT("intUGameEngineexecGetOnlineSubsystem")) == 0 ? &GetOnlineSubsystem : NULL;
+}
+}
+
+void InitializeRetailGameEngineRegistrant(INT& Lookup)
+{
+	UGameEngine::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindGameEngineNative);
+}
+#else
 /**
  * Script to C++ thunking code
  */
@@ -3882,6 +3997,8 @@ void UGameEngine::execHasSecondaryScreenActive( FFrame& Stack, RESULT_DECL )
 	*(UBOOL*)Result = UGameEngine::HasSecondaryScreenActive();
 }
 
+
+#endif
 
 /**
  * Creates the online subsystem that was specified in UEngine's
@@ -4170,6 +4287,7 @@ UNetDriver* UGameEngine::ConstructNetDriver()
 	return NULL;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
 * Creates a UNetDriver and associates a name with it.
 *
@@ -4352,3 +4470,5 @@ void UGameEngine::CloseSecondaryViewports()
 	}
 	SecondaryViewportClients.Empty();
 }
+
+#endif

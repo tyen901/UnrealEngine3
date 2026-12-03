@@ -351,7 +351,7 @@ void ACamera::ApplyCameraModifiers(FLOAT DeltaTime, FTPOV& OutPOV)
 				ApplyAnimToCamera(AnimCameraActor, AnimInst, OutPOV);
 			}
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
 			if (PCOwner->bDebugCameraAnims)
 			{
 				WorldInfo->AddOnScreenDebugMessage((QWORD)AnimInst, 1.0f, FColor(255,255,255), FString::Printf(TEXT("%s: CurrentBlendWeight: %f CurTime: %f"), *AnimInst->CamAnim->GetName(), AnimInst->CurrentBlendWeight, AnimInst->CurTime));

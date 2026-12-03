@@ -270,25 +270,6 @@ struct FWorldFractureSettings
     }
 };
 
-struct FScreenMessageString
-{
-    QWORD Key;
-    FString ScreenMessage;
-    FColor DisplayColor;
-    FLOAT TimeToDisplay;
-    FLOAT CurrentTimeDisplayed;
-
-    /** Constructors */
-    FScreenMessageString()
-    : TimeToDisplay(0)
-    , CurrentTimeDisplayed(0)
-    {}
-    FScreenMessageString(EEventParm)
-    {
-        appMemzero(this, sizeof(FScreenMessageString));
-    }
-};
-
 struct FLightmassWorldInfoSettings
 {
     FLOAT StaticLightingLevelScale;
@@ -563,8 +544,6 @@ public:
     class UTexture2D* ImageReflectionEnvironmentTexture;
     FLinearColor ImageReflectionEnvironmentColor;
     FLOAT ImageReflectionEnvironmentRotation;
-    TMap<INT, FScreenMessageString> ScreenMessages;
-    TArrayNoInit<struct FScreenMessageString> PriorityScreenMessages;
 #if WITH_EDITORONLY_DATA
     INT MaxTrianglesPerLeaf;
     class UDEPRECATED_LightmassLevelSettings* LMLevelSettings_DEPRECATED;
@@ -582,7 +561,6 @@ public:
     virtual void ReleaseCachedConstraintsAndEvaluators();
     virtual class UNavMeshPathConstraint* GetNavMeshPathConstraintFromCache(class UClass* ConstraintClass,class UNavigationHandle* Requestor);
     virtual class UNavMeshPathGoalEvaluator* GetNavMeshPathGoalEvaluatorFromCache(class UClass* GoalEvalClass,class UNavigationHandle* Requestor);
-    void AddOnScreenDebugMessage(INT Key,FLOAT TimeToDisplay,FColor DisplayColor,const FString& DebugMessage);
     void SetMusicVolume(FLOAT VolumeMultiplier);
     void UpdateMusicTrack(struct FMusicTrackStruct NewMusicTrack);
     virtual FLOAT GetGravityZ();
@@ -647,15 +625,6 @@ public:
         P_GET_OBJECT(UNavigationHandle,Requestor);
         P_FINISH;
         *(class UNavMeshPathGoalEvaluator**)Result=this->GetNavMeshPathGoalEvaluatorFromCache(GoalEvalClass,Requestor);
-    }
-    DECLARE_FUNCTION(execAddOnScreenDebugMessage)
-    {
-        P_GET_INT(Key);
-        P_GET_FLOAT(TimeToDisplay);
-        P_GET_STRUCT(FColor,DisplayColor);
-        P_GET_STR(DebugMessage);
-        P_FINISH;
-        this->AddOnScreenDebugMessage(Key,TimeToDisplay,DisplayColor,DebugMessage);
     }
     DECLARE_FUNCTION(execIsMenuLevel);
     DECLARE_FUNCTION(execSetMusicVolume)
@@ -1008,12 +977,6 @@ public:
 	*/
 	UBOOL IsMenuLevel( FString MapName=TEXT("") );
 
-	/** Add a string to the On-screen debug message system */
-    void AddOnScreenDebugMessage(QWORD Key,FLOAT TimeToDisplay,FColor DisplayColor,const FString& DebugMessage);
-
-	/** Retrieve the message for the given key */
-	UBOOL OnScreenDebugMessageExists(QWORD Key);
-
 	/**
 	 * overidden to track references of pooled path constraints
 	 */
@@ -1318,10 +1281,6 @@ public:
     FStringNoInit LocalPlayerClassName;
     class UMaterial* DefaultMaterial;
     FStringNoInit DefaultMaterialName;
-    class UMaterial* DefaultDecalMaterial;
-    FStringNoInit DefaultDecalMaterialName;
-    class UTexture* DefaultTexture;
-    FStringNoInit DefaultTextureName;
     class UMaterial* WireframeMaterial;
     FStringNoInit WireframeMaterialName;
     class UMaterial* EmissiveTexturedMaterial;
@@ -1338,101 +1297,45 @@ public:
     FStringNoInit LevelColorationLitMaterialName;
     class UMaterial* LevelColorationUnlitMaterial;
     FStringNoInit LevelColorationUnlitMaterialName;
-    class UMaterial* LightingTexelDensityMaterial;
-    FStringNoInit LightingTexelDensityName;
-    class UMaterial* ShadedLevelColorationLitMaterial;
-    FStringNoInit ShadedLevelColorationLitMaterialName;
-    class UMaterial* ShadedLevelColorationUnlitMaterial;
-    FStringNoInit ShadedLevelColorationUnlitMaterialName;
     class UMaterial* RemoveSurfaceMaterial;
     FStringNoInit RemoveSurfaceMaterialName;
-    class UMaterial* VertexColorMaterial;
-    FStringNoInit VertexColorMaterialName;
-    class UMaterial* VertexColorViewModeMaterial_ColorOnly;
-    FStringNoInit VertexColorViewModeMaterialName_ColorOnly;
-    class UMaterial* VertexColorViewModeMaterial_AlphaAsColor;
-    FStringNoInit VertexColorViewModeMaterialName_AlphaAsColor;
-    class UMaterial* VertexColorViewModeMaterial_RedOnly;
-    FStringNoInit VertexColorViewModeMaterialName_RedOnly;
-    class UMaterial* VertexColorViewModeMaterial_GreenOnly;
-    FStringNoInit VertexColorViewModeMaterialName_GreenOnly;
-    class UMaterial* VertexColorViewModeMaterial_BlueOnly;
-    FStringNoInit VertexColorViewModeMaterialName_BlueOnly;
-    class UMaterial* HeatmapMaterial;
-    FStringNoInit HeatmapMaterialName;
-    class UMaterial* BoneWeightMaterial;
-    FStringNoInit BoneWeightMaterialName;
-    class UMaterial* TangentColorMaterial;
-    FStringNoInit TangentColorMaterialName;
-    class UMaterial* MobileEmulationMasterMaterial;
-    FStringNoInit MobileEmulationMasterMaterialName;
-    class UMaterial* ProcBuildingSimpleMaterial;
-    FStringNoInit ProcBuildingSimpleMaterialName;
-    class UStaticMesh* BuildingQuadStaticMesh;
-    FStringNoInit BuildingQuadStaticMeshName;
-    FLOAT ProcBuildingLODColorTexelsPerWorldUnit;
-    FLOAT ProcBuildingLODLightingTexelsPerWorldUnit;
-    INT MaxProcBuildingLODColorTextureSize;
-    INT MaxProcBuildingLODLightingTextureSize;
-    BITFIELD UseProcBuildingLODTextureCropping:1;
-    BITFIELD ForcePowerOfTwoProcBuildingLODTextures:1;
-    BITFIELD bCombineSimilarMappings:1;
-    BITFIELD bRenderLightMapDensityGrayscale:1;
-    BITFIELD bScreenshotRequested:1;
+    TArrayNoInit<FColor> LightComplexityColors;
+    TArrayNoInit<FLinearColor> ShaderComplexityColors;
+    BITFIELD bUsePixelShaderComplexity:1;
+    BITFIELD bUseAdditiveComplexity:1;
+    BITFIELD bCaptureCharacterLighting:1;
     BITFIELD bUseSound:1;
+    BITFIELD bUseTextureStreaming:1;
     BITFIELD bUseBackgroundLevelStreaming:1;
     BITFIELD bSubtitlesEnabled:1;
     BITFIELD bSubtitlesForcedOff:1;
-    BITFIELD bSmoothFrameRate:1;
-    BITFIELD bCheckForMultiplePawnsSpawnedInAFrame:1;
-    BITFIELD bShouldGenerateSimpleLightmaps:1;
     BITFIELD bForceStaticTerrain:1;
+    BITFIELD bKeepLighting:1;
     BITFIELD bForceCPUSkinning:1;
     BITFIELD bUsePostProcessEffects:1;
     BITFIELD bOnScreenKismetWarnings:1;
     BITFIELD bEnableKismetLogging:1;
     BITFIELD bAllowMatureLanguage:1;
+    BITFIELD bEnableVSMShadows:1;
+    BITFIELD bEnableBranchingPCFShadows:1;
+    BITFIELD bAllowBetterModulatedShadows:1;
+    BITFIELD bRenderTerrainCollisionAsOverlay:1;
     BITFIELD bDisablePhysXHardwareSupport:1;
     BITFIELD bPauseOnLossOfFocus:1;
-    BITFIELD bCheckParticleRenderSize:1;
     BITFIELD bEnableColorClear:1;
-    BITFIELD bAreConstraintsDirty:1;
-    BITFIELD bHasPendingGlobalReattach:1;
-    BITFIELD bEnableOnScreenDebugMessages:1;
-    BITFIELD bEnableOnScreenDebugMessagesDisplay:1;
-    BITFIELD bSuppressMapWarnings:1;
-    BITFIELD bCookSeparateSharedMPGameContent:1;
-    BITFIELD bUseRecastNavMesh:1;
-    BITFIELD bDisableAILogging:1;
-    BITFIELD bUseNormalMapsForSimpleLightMaps:1;
-    BITFIELD bStartWithMatineeCapture:1;
-    BITFIELD bCompressMatineeCapture:1;
-    BITFIELD bLockReadOnlyLevels:1;
-    FLOAT MaxRMSDForCombiningMappings;
-    INT ImageReflectionTextureSize;
-    FLinearColor LightingOnlyBrightness;
-    TArrayNoInit<FColor> LightComplexityColors;
-    TArrayNoInit<FLinearColor> ShaderComplexityColors;
     FLOAT MaxPixelShaderAdditiveComplexityCount;
+    FLOAT MaxPixelShaderOpaqueComplexityCount;
+    FLOAT MaxVertexShaderComplexityCount;
     FLOAT MinTextureDensity;
     FLOAT IdealTextureDensity;
     FLOAT MaxTextureDensity;
-    FLOAT MinLightMapDensity;
-    FLOAT IdealLightMapDensity;
-    FLOAT MaxLightMapDensity;
-    FLOAT RenderLightMapDensityGrayscaleScale;
-    FLOAT RenderLightMapDensityColorScale;
-    FLinearColor LightMapDensityVertexMappedColor;
-    FLinearColor LightMapDensitySelectedColor;
-    TArrayNoInit<struct FStatColorMapping> StatColorMappings;
+    FLOAT MinLightmapTextureDensity;
+    FLOAT IdealLightmapTextureDensity;
+    FLOAT MaxLightmapTextureDensity;
     class UMaterial* EditorBrushMaterial;
     FStringNoInit EditorBrushMaterialName;
     class UPhysicalMaterial* DefaultPhysMaterial;
     FStringNoInit DefaultPhysMaterialName;
-    class UPhysicalMaterial* LandscapeHolePhysMaterial;
-    FStringNoInit LandscapeHolePhysMaterialName;
-    class UApexDestructibleDamageParameters* ApexDamageParams;
-    FStringNoInit ApexDamageParamsName;
     class UMaterial* TerrainErrorMaterial;
     FStringNoInit TerrainErrorMaterialName;
     INT TerrainMaterialMaxTextureCount;
@@ -1458,24 +1361,10 @@ public:
     FStringNoInit SceneCaptureReflectActorMaterialName;
     class UMaterial* SceneCaptureCubeActorMaterial;
     FStringNoInit SceneCaptureCubeActorMaterialName;
-    class UTexture2D* ScreenDoorNoiseTexture;
-    FStringNoInit ScreenDoorNoiseTextureName;
-    class UTexture2D* ImageGrainNoiseTexture;
-    FStringNoInit ImageGrainNoiseTextureName;
     class UTexture2D* RandomAngleTexture;
     FStringNoInit RandomAngleTextureName;
     class UTexture2D* RandomNormalTexture;
     FStringNoInit RandomNormalTextureName;
-    class UTexture2D* RandomMirrorDiscTexture;
-    FStringNoInit RandomMirrorDiscTextureName;
-    class UTexture* WeightMapPlaceholderTexture;
-    FStringNoInit WeightMapPlaceholderTextureName;
-    class UTexture2D* LightMapDensityTexture;
-    FStringNoInit LightMapDensityTextureName;
-    class UTexture2D* LightMapDensityNormal;
-    FStringNoInit LightMapDensityNormalName;
-    class USoundNodeWave* DefaultSound;
-    FStringNoInit DefaultSoundName;
     FLOAT TimeBetweenPurgingPendingKillObjects;
     class UClient* Client;
     TArray<class ULocalPlayer*> GamePlayers;
@@ -1484,11 +1373,8 @@ public:
     INT TickCycles;
     INT GameCycles;
     INT ClientCycles;
-    FLOAT MaxSmoothedFrameRate;
-    FLOAT MinSmoothedFrameRate;
-    INT NumPawnsAllowedToBeSpawnedInAFrame;
+    class UDebugManager* DebugManager;
     class FRemoteControlExec* RemoteControlExec;
-    class FMobileMaterialEmulator* MobileMaterialEmulator;
     FColor C_WorldBox;
     FColor C_BrushWire;
     FColor C_AddWire;
@@ -1501,47 +1387,30 @@ public:
     FColor C_BSPCollision;
     FColor C_OrthoBackground;
     FColor C_Volume;
-    FColor C_BrushShape;
     FLOAT StreamingDistanceFactor;
     FStringNoInit ScoutClassName;
     BYTE TransitionType;
     FStringNoInit TransitionDescription;
     FStringNoInit TransitionGameType;
     FLOAT MeshLODRange;
+    FLOAT ShadowFilterRadius;
+    FLOAT DepthBias;
+    FLOAT ModShadowFadeDistanceExponent;
     FLOAT CameraRotationThreshold;
     FLOAT CameraTranslationThreshold;
     FLOAT PrimitiveProbablyVisibleTime;
     FLOAT PercentUnoccludedRequeries;
-    FLOAT MaxOcclusionPixelsFraction;
-    INT MaxFluidNumVerts;
-    FLOAT FluidSimulationTimeLimit;
+    FLOAT ShadowVolumeLightRadiusThreshold;
+    FLOAT ShadowVolumePrimitiveScreenSpacePercentageThreshold;
     INT MaxParticleResize;
     INT MaxParticleResizeWarn;
-    INT MaxParticleVertexMemory;
-    INT MaxParticleSpriteCount;
-    INT MaxParticleSubUVCount;
+    class UMaterial* TerrainCollisionMaterial;
+    FStringNoInit TerrainCollisionMaterialName;
     INT BeginUPTryCount;
     TArrayNoInit<struct FDropNoteInfo> PendingDroppedNotes;
     FStringNoInit DynamicCoverMeshComponentName;
     FLOAT NetClientTicksPerSecond;
-    FLOAT MaxTrackedOcclusionIncrement;
-    FLOAT TrackedOcclusionStepSize;
-    FLinearColor DefaultSelectedMaterialColor;
-    FLinearColor DefaultHoveredMaterialColor;
-    FLinearColor SelectedMaterialColor;
-    FLinearColor UnselectedMaterialColor;
-    TArrayNoInit<FName> IgnoreSimulatedFuncWarnings;
-private:
-    INT ScreenSaverInhibitorSemaphore;
-    FRunnableThread* ScreenSaverInhibitor;
-public:
-    class UTranslationContext* GlobalTranslationContext;
-    DOUBLE LoadingMovieStartTime;
-    FStringNoInit MatineeCaptureName;
-    FStringNoInit MatineePackageCaptureName;
-    FStringNoInit VisibleLevelsForMatineeCapture;
-    INT MatineeCaptureFPS;
-    INT MatineeCaptureType;
+    class ATdLOIGroupManager* LOIGroupManager;
     //## END PROPS Engine
 
     UBOOL IsEditor();
@@ -1567,8 +1436,8 @@ public:
     UBOOL PlayLoadMapMovie();
     void StopMovie(UBOOL bDelayStopUntilGameHasRendered);
     void RemoveAllOverlays();
-    void AddOverlay(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,UBOOL bIsCentered);
-    void AddOverlayWrapped(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,FLOAT WrapWidth);
+    void AddOverlay(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,UBOOL bIsCentered,const FLinearColor* TextColor=NULL);
+    void AddOverlayWrapped(class UFont* Font,const FString& Text,FLOAT X,FLOAT Y,FLOAT ScaleX,FLOAT ScaleY,FLOAT WrapWidth,const FLinearColor* TextColor=NULL);
     UBOOL IsRealDStereoEnabled();
     class UEngine* GetEngine();
     class UPostProcessChain* GetDefaultPostProcessChain();
@@ -1580,52 +1449,10 @@ public:
     UBOOL GetSystemSettingBool(const FString& SettingName);
     INT GetSystemSettingInt(const FString& SettingName);
     FLOAT GetSystemSettingFloat(const FString& SettingName);
-    DECLARE_FUNCTION(execIsEditor)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsEditor();
-    }
-    DECLARE_FUNCTION(execIsGame)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsGame();
-    }
     DECLARE_FUNCTION(execGetCurrentWorldInfo)
     {
         P_FINISH;
         *(class AWorldInfo**)Result=this->GetCurrentWorldInfo();
-    }
-    DECLARE_FUNCTION(execGetBuildDate)
-    {
-        P_FINISH;
-        *(FString*)Result=this->GetBuildDate();
-    }
-    DECLARE_FUNCTION(execGetDeviceUUID)
-    {
-        P_FINISH;
-        *(FString*)Result=this->GetDeviceUUID();
-    }
-    DECLARE_FUNCTION(execGetOSVersion)
-    {
-        P_FINISH;
-        *(FLOAT*)Result=this->GetOSVersion();
-    }
-    DECLARE_FUNCTION(execGetDevicePushNotificationToken)
-    {
-        P_FINISH;
-        *(FString*)Result=this->GetDevicePushNotificationToken();
-    }
-    DECLARE_FUNCTION(execBuildBugSubmissionString)
-    {
-        P_GET_STR(BugField);
-        P_GET_STR(BugFieldData);
-        P_FINISH;
-        *(FString*)Result=this->BuildBugSubmissionString(BugField,BugFieldData);
-    }
-    DECLARE_FUNCTION(execHasNetworkConnection)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->HasNetworkConnection();
     }
     DECLARE_FUNCTION(execGetTinyFont)
     {
@@ -1647,11 +1474,6 @@ public:
         P_FINISH;
         *(class UFont**)Result=this->GetLargeFont();
     }
-    DECLARE_FUNCTION(execGetSubtitleFont)
-    {
-        P_FINISH;
-        *(class UFont**)Result=this->GetSubtitleFont();
-    }
     DECLARE_FUNCTION(execGetAdditionalFont)
     {
         P_GET_INT(AdditionalFontIndex);
@@ -1662,16 +1484,6 @@ public:
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsSplitScreen();
-    }
-    DECLARE_FUNCTION(execIsStereoscopic3D)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsStereoscopic3D();
-    }
-    DECLARE_FUNCTION(execIsUsingES2Renderer)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsUsingES2Renderer();
     }
     DECLARE_FUNCTION(execGetAudioDevice)
     {
@@ -1708,8 +1520,9 @@ public:
         P_GET_FLOAT(ScaleX);
         P_GET_FLOAT(ScaleY);
         P_GET_UBOOL(bIsCentered);
+        P_GET_STRUCT_OPTX_REF(FLinearColor,TextColor,FLinearColor::White);
         P_FINISH;
-        this->AddOverlay(Font,Text,X,Y,ScaleX,ScaleY,bIsCentered);
+        this->AddOverlay(Font,Text,X,Y,ScaleX,ScaleY,bIsCentered,pTextColor);
     }
     DECLARE_FUNCTION(execAddOverlayWrapped)
     {
@@ -1720,80 +1533,9 @@ public:
         P_GET_FLOAT(ScaleX);
         P_GET_FLOAT(ScaleY);
         P_GET_FLOAT(WrapWidth);
+        P_GET_STRUCT_OPTX_REF(FLinearColor,TextColor,FLinearColor::White);
         P_FINISH;
-        this->AddOverlayWrapped(Font,Text,X,Y,ScaleX,ScaleY,WrapWidth);
-    }
-    DECLARE_FUNCTION(execIsRealDStereoEnabled)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsRealDStereoEnabled();
-    }
-    DECLARE_FUNCTION(execGetEngine)
-    {
-        P_FINISH;
-        *(class UEngine**)Result=this->GetEngine();
-    }
-    DECLARE_FUNCTION(execGetDefaultPostProcessChain)
-    {
-        P_FINISH;
-        *(class UPostProcessChain**)Result=this->GetDefaultPostProcessChain();
-    }
-    DECLARE_FUNCTION(execGetWorldPostProcessChain)
-    {
-        P_FINISH;
-        *(class UPostProcessChain**)Result=this->GetWorldPostProcessChain();
-    }
-    DECLARE_FUNCTION(execAddTextureStreamingSlaveLoc)
-    {
-        P_GET_STRUCT(FVector,InLoc);
-        P_GET_FLOAT(BoostFactor);
-        P_GET_UBOOL(bOverrideLocation);
-        P_GET_FLOAT(OverrideDuration);
-        P_FINISH;
-        this->AddTextureStreamingSlaveLoc(InLoc,BoostFactor,bOverrideLocation,OverrideDuration);
-    }
-    DECLARE_FUNCTION(execBasicSaveObject)
-    {
-        P_GET_OBJECT(UObject,Obj);
-        P_GET_STR(PathName);
-        P_GET_UBOOL(bIsSaveGame);
-        P_GET_INT(Version);
-        P_GET_UBOOL_OPTX(bEncrypt,FALSE);
-        P_FINISH;
-        *(UBOOL*)Result=this->BasicSaveObject(Obj,PathName,bIsSaveGame,Version,bEncrypt);
-    }
-    DECLARE_FUNCTION(execBasicLoadObject)
-    {
-        P_GET_OBJECT(UObject,Obj);
-        P_GET_STR(PathName);
-        P_GET_UBOOL(bIsSaveGame);
-        P_GET_INT(Version);
-        P_FINISH;
-        *(UBOOL*)Result=this->BasicLoadObject(Obj,PathName,bIsSaveGame,Version);
-    }
-    DECLARE_FUNCTION(execLaunchURL)
-    {
-        P_GET_STR(URL);
-        P_FINISH;
-        this->LaunchURL(URL);
-    }
-    DECLARE_FUNCTION(execGetSystemSettingBool)
-    {
-        P_GET_STR(SettingName);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetSystemSettingBool(SettingName);
-    }
-    DECLARE_FUNCTION(execGetSystemSettingInt)
-    {
-        P_GET_STR(SettingName);
-        P_FINISH;
-        *(INT*)Result=this->GetSystemSettingInt(SettingName);
-    }
-    DECLARE_FUNCTION(execGetSystemSettingFloat)
-    {
-        P_GET_STR(SettingName);
-        P_FINISH;
-        *(FLOAT*)Result=this->GetSystemSettingFloat(SettingName);
+        this->AddOverlayWrapped(Font,Text,X,Y,ScaleX,ScaleY,WrapWidth,pTextColor);
     }
     DECLARE_ABSTRACT_CLASS(UEngine,USubsystem,0|CLASS_Transient|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
@@ -1986,7 +1728,6 @@ public:
 	virtual UBOOL GetPropertyColorationColor(class UObject* Object, FColor& OutColor);
 
 	/** Uses StatColorMappings to find a color for this stat's value. */
-	UBOOL GetStatValueColoration(const FString& StatName, FLOAT Value, FColor& OutColor);
 
 	/**
 	 * @return TRUE if selection of translucent objects in perspective viewports is allowed
@@ -2007,13 +1748,6 @@ public:
 	}
 
 	/**
-	 * Enables or disables the ScreenSaver (PC only)
-	 *
-	 * @param bEnable	If TRUE the enable the screen saver, if FALSE disable it.
-	 */
-	void EnableScreenSaver( UBOOL bEnable );
-
-	/**
 	 * Get the index of the provided sprite category
 	 *
 	 * @param	InSpriteCategory	Sprite category to get the index of
@@ -2028,13 +1762,7 @@ public:
 
 
 	/**
-	 * Trips a bool in engine side code to signal a screenshot request on next frame
-	 */
-	void SetRequestScreenshot();
-
-	/**
 	 * Starts playing a loading movie from memory.
-	 * Keeps track of the total time fullscreen movies are playing to cover loading.
 	 *
 	 * @param MovieName		Name of the movie to play in its entirety
 	 */
@@ -2059,10 +1787,6 @@ protected:
 	 }
 
 #endif
-	 /**
-	  * Updates all physics constraint actor joint locations.
-	  */
-	 virtual void UpdateConstraintActors();
 };
 
 struct FURL
@@ -2160,38 +1884,11 @@ struct FFullyLoadedPackagesInfo
     }
 };
 
-struct FNamedNetDriver
-{
-    FName NetDriverName;
-    class UNetDriver* NetDriver;
-
-    /** Constructors */
-    FNamedNetDriver() {}
-    FNamedNetDriver(EEventParm)
-    {
-        appMemzero(this, sizeof(FNamedNetDriver));
-    }
-};
-
-struct FAnimTag
-{
-    FStringNoInit Tag;
-    TArrayNoInit<FString> Contains;
-
-    /** Constructors */
-    FAnimTag() {}
-    FAnimTag(EEventParm)
-    {
-        appMemzero(this, sizeof(FAnimTag));
-    }
-};
-
 class UGameEngine : public UEngine
 {
 public:
     //## BEGIN PROPS GameEngine
     class UPendingLevel* GPendingLevel;
-    FStringNoInit PendingLevelPlayerControllerClassName;
     struct FURL LastURL;
     struct FURL LastRemoteURL;
     TArrayNoInit<FString> ServerActors;
@@ -2199,54 +1896,23 @@ public:
     BYTE TravelType;
     SCRIPT_ALIGN;
     BITFIELD bWorldWasLoadedThisTick:1;
-    BITFIELD bCheckForMovieCapture:1;
-    BITFIELD bTriggerPostLoadMap:1;
-    BITFIELD bStartedLoadMapMovie:1;
     BITFIELD bShouldCommitPendingMapChange:1;
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bShouldSkipLevelStartupEvent:1;
-    BITFIELD bShouldSkipLevelBeginningEvent:1;
-#endif
+    BITFIELD bShouldSkipLevelStartupEventOnMapCommit:1;
+    BITFIELD bShouldSkipLevelBeginningEventOnMapCommit:1;
+    BITFIELD bSmoothFrameRate:1;
     BITFIELD bClearAnimSetLinkupCachesOnLoadMap:1;
-    BITFIELD bEnableSecondaryDisplay:1;
-    BITFIELD bEnableSecondaryViewport:1;
     class UOnlineSubsystem* OnlineSubsystem;
-    class UDownloadableContentEnumerator* DLCEnumerator;
-    FStringNoInit DownloadableContentEnumeratorClassName;
-    class UDownloadableContentManager* DLCManager;
-    FStringNoInit DownloadableContentManagerClassName;
     TArrayNoInit<FName> LevelsToLoadForPendingMapChange;
     TArrayNoInit<class ULevel*> LoadedLevelsForPendingMapChange;
     FStringNoInit PendingMapChangeFailureDescription;
-    FLOAT MaxDeltaTime;
-    FStringNoInit SecondaryViewportClientClassName;
-    TArray<class UScriptViewportClient*> SecondaryViewportClients;
-    TArray<FViewportFrame*> SecondaryViewportFrames;
+    FLOAT MaxSmoothedFrameRate;
+    FLOAT MinSmoothedFrameRate;
     TArrayNoInit<struct FLevelStreamingStatus> PendingLevelStreamingStatusUpdates;
     TArrayNoInit<class UObjectReferencer*> ObjectReferencers;
     TArrayNoInit<struct FFullyLoadedPackagesInfo> PackagesToFullyLoad;
-    TArrayNoInit<struct FNamedNetDriver> NamedNetDrivers;
-    TArrayNoInit<struct FAnimTag> AnimTags;
     //## END PROPS GameEngine
 
-    UBOOL CreateNamedNetDriver(FName NetDriverName);
-    void DestroyNamedNetDriver(FName NetDriverName);
-    DECLARE_FUNCTION(execCreateNamedNetDriver)
-    {
-        P_GET_NAME(NetDriverName);
-        P_FINISH;
-        *(UBOOL*)Result=this->CreateNamedNetDriver(NetDriverName);
-    }
-    DECLARE_FUNCTION(execDestroyNamedNetDriver)
-    {
-        P_GET_NAME(NetDriverName);
-        P_FINISH;
-        this->DestroyNamedNetDriver(NetDriverName);
-    }
     DECLARE_FUNCTION(execGetOnlineSubsystem);
-    DECLARE_FUNCTION(execGetDLCEnumerator);
-    DECLARE_FUNCTION(execGetDLCManager);
-    DECLARE_FUNCTION(execHasSecondaryScreenActive);
     DECLARE_CLASS(UGameEngine,UEngine,0|CLASS_Transient|CLASS_Config,Engine)
 
 	// Constructors.
@@ -2259,14 +1925,6 @@ public:
 	 */
 	void RedrawViewports( UBOOL bShouldPresent = TRUE );
 	
-	/**
-	 * Called to allow overloading by child engines
-	 */
-	virtual void LoadMapRedrawViewports(void)
-	{
-		RedrawViewports();
-	}
-
 	// UObject interface.
 	void FinishDestroy();
 
@@ -2299,7 +1957,6 @@ public:
 	// UGameEngine interface.
 	virtual UBOOL Browse( FURL URL, FString& Error );
 	virtual UBOOL LoadMap( const FURL& URL, class UPendingLevel* Pending, FString& Error );
-	virtual void PostLoadMap();
 	virtual void CancelPending();
 
 	/**
@@ -2326,51 +1983,6 @@ public:
 	 * can provide their own version without modifying Epic code.
 	 */
 	virtual void InitOnlineSubsystem(void);
-
-	/**
-	 * Creates the specified objects for dealing with DLC.
-	 */
-	void InitGameSingletonObjects(void);
-
-	/**
-	 * @return the DLC enumerator, or null if GEngine isn't a game engine
-	 */
-	static UDownloadableContentEnumerator* GetDLCEnumerator(void)
-	{
-		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
-		if (GameEngine)
-		{
-			return GameEngine->DLCEnumerator;
-		}
-		return NULL;
-	}
-
-	/**
-	 * @return the DLC manager, or null if GEngine isn't a game engine
-	 */
-	static UDownloadableContentManager* GetDLCManager(void)
-	{
-		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
-		if (GameEngine)
-		{
-			return GameEngine->DLCManager;
-		}
-		return NULL;
-	}
-
-	/**
-	 * @return TRUE, if the GEngine is a game engine and has any secondary screens active
-	 */
-	static UBOOL HasSecondaryScreenActive(void)
-	{
-		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
-		if (GameEngine)
-		{
-			check(GameEngine->SecondaryViewportClients.Num() == GameEngine->SecondaryViewportFrames.Num());
-			return (GameEngine->SecondaryViewportFrames.Num() > 0 ? TRUE : FALSE);
-		}
-		return FALSE;
-	}
 
 	// Async map change/ persistent level transition code.
 
@@ -2460,24 +2072,6 @@ public:
 	 */
 	void CleanupPackagesToFullyLoad(EFullyLoadPackageType FullyLoadType, const FString& Tag);
 
-	/**
-	 * Finds a UNetDriver based on its name.
-	 *
-	 * @param NetDriverName The name associated with the driver to find.
-	 *
-	 * @return A pointer to the UNetDriver that was found, or NULL if it wasn't found.
-	 */
-	UNetDriver* FindNamedNetDriver(FName NetDriverName);
-
-	/**
-	 * Creates a new FViewportFrame with a viewport client of class SecondaryViewportClientClassName
-	 */
-	void CreateSecondaryViewport(UINT SizeX, UINT SizeY);
-
-	/**
-	 * Closes all secondary viewports opened with CreateSecondaryViewport
-	 */
-	void CloseSecondaryViewports();
 };
 
 #undef DECLARE_CLASS
@@ -2536,7 +2130,6 @@ AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetGravityZ);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execUpdateMusicTrack);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execSetMusicVolume);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsMenuLevel);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execAddOnScreenDebugMessage);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetNavMeshPathGoalEvaluatorFromCache);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetNavMeshPathConstraintFromCache);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execReleaseCachedConstraintsAndEvaluators);
@@ -2554,17 +2147,6 @@ AUTOGENERATE_FUNCTION(UDownloadableContentManager,-1,execGetDLCNonPackageFilePat
 AUTOGENERATE_FUNCTION(UDownloadableContentManager,-1,execClearDLC);
 AUTOGENERATE_FUNCTION(UDownloadableContentManager,-1,execInstallDLCs);
 AUTOGENERATE_FUNCTION(UDownloadableContentManager,-1,execInstallDLC);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetSystemSettingFloat);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetSystemSettingInt);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetSystemSettingBool);
-AUTOGENERATE_FUNCTION(UEngine,-1,execLaunchURL);
-AUTOGENERATE_FUNCTION(UEngine,-1,execBasicLoadObject);
-AUTOGENERATE_FUNCTION(UEngine,-1,execBasicSaveObject);
-AUTOGENERATE_FUNCTION(UEngine,-1,execAddTextureStreamingSlaveLoc);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetWorldPostProcessChain);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetDefaultPostProcessChain);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetEngine);
-AUTOGENERATE_FUNCTION(UEngine,-1,execIsRealDStereoEnabled);
 AUTOGENERATE_FUNCTION(UEngine,-1,execAddOverlayWrapped);
 AUTOGENERATE_FUNCTION(UEngine,-1,execAddOverlay);
 AUTOGENERATE_FUNCTION(UEngine,-1,execRemoveAllOverlays);
@@ -2572,30 +2154,14 @@ AUTOGENERATE_FUNCTION(UEngine,-1,execStopMovie);
 AUTOGENERATE_FUNCTION(UEngine,-1,execPlayLoadMapMovie);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetLastMovieName);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetAudioDevice);
-AUTOGENERATE_FUNCTION(UEngine,-1,execIsUsingES2Renderer);
-AUTOGENERATE_FUNCTION(UEngine,-1,execIsStereoscopic3D);
 AUTOGENERATE_FUNCTION(UEngine,-1,execIsSplitScreen);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetAdditionalFont);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetSubtitleFont);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetLargeFont);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetMediumFont);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetSmallFont);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetTinyFont);
-AUTOGENERATE_FUNCTION(UEngine,-1,execHasNetworkConnection);
-AUTOGENERATE_FUNCTION(UEngine,-1,execBuildBugSubmissionString);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetDevicePushNotificationToken);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetOSVersion);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetDeviceUUID);
-AUTOGENERATE_FUNCTION(UEngine,-1,execGetBuildDate);
 AUTOGENERATE_FUNCTION(UEngine,-1,execGetCurrentWorldInfo);
-AUTOGENERATE_FUNCTION(UEngine,-1,execIsGame);
-AUTOGENERATE_FUNCTION(UEngine,-1,execIsEditor);
-AUTOGENERATE_FUNCTION(UGameEngine,-1,execHasSecondaryScreenActive);
-AUTOGENERATE_FUNCTION(UGameEngine,-1,execGetDLCManager);
-AUTOGENERATE_FUNCTION(UGameEngine,-1,execGetDLCEnumerator);
 AUTOGENERATE_FUNCTION(UGameEngine,-1,execGetOnlineSubsystem);
-AUTOGENERATE_FUNCTION(UGameEngine,-1,execDestroyNamedNetDriver);
-AUTOGENERATE_FUNCTION(UGameEngine,-1,execCreateNamedNetDriver);
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
@@ -2671,7 +2237,6 @@ FNativeFunctionLookup GEngineAWorldInfoNatives[] =
 	MAP_NATIVE(AWorldInfo, execUpdateMusicTrack)
 	MAP_NATIVE(AWorldInfo, execSetMusicVolume)
 	MAP_NATIVE(AWorldInfo, execIsMenuLevel)
-	MAP_NATIVE(AWorldInfo, execAddOnScreenDebugMessage)
 	MAP_NATIVE(AWorldInfo, execGetNavMeshPathGoalEvaluatorFromCache)
 	MAP_NATIVE(AWorldInfo, execGetNavMeshPathConstraintFromCache)
 	MAP_NATIVE(AWorldInfo, execReleaseCachedConstraintsAndEvaluators)
@@ -2704,17 +2269,6 @@ FNativeFunctionLookup GEngineUDownloadableContentManagerNatives[] =
 
 FNativeFunctionLookup GEngineUEngineNatives[] = 
 { 
-	MAP_NATIVE(UEngine, execGetSystemSettingFloat)
-	MAP_NATIVE(UEngine, execGetSystemSettingInt)
-	MAP_NATIVE(UEngine, execGetSystemSettingBool)
-	MAP_NATIVE(UEngine, execLaunchURL)
-	MAP_NATIVE(UEngine, execBasicLoadObject)
-	MAP_NATIVE(UEngine, execBasicSaveObject)
-	MAP_NATIVE(UEngine, execAddTextureStreamingSlaveLoc)
-	MAP_NATIVE(UEngine, execGetWorldPostProcessChain)
-	MAP_NATIVE(UEngine, execGetDefaultPostProcessChain)
-	MAP_NATIVE(UEngine, execGetEngine)
-	MAP_NATIVE(UEngine, execIsRealDStereoEnabled)
 	MAP_NATIVE(UEngine, execAddOverlayWrapped)
 	MAP_NATIVE(UEngine, execAddOverlay)
 	MAP_NATIVE(UEngine, execRemoveAllOverlays)
@@ -2722,35 +2276,19 @@ FNativeFunctionLookup GEngineUEngineNatives[] =
 	MAP_NATIVE(UEngine, execPlayLoadMapMovie)
 	MAP_NATIVE(UEngine, execGetLastMovieName)
 	MAP_NATIVE(UEngine, execGetAudioDevice)
-	MAP_NATIVE(UEngine, execIsUsingES2Renderer)
-	MAP_NATIVE(UEngine, execIsStereoscopic3D)
 	MAP_NATIVE(UEngine, execIsSplitScreen)
 	MAP_NATIVE(UEngine, execGetAdditionalFont)
-	MAP_NATIVE(UEngine, execGetSubtitleFont)
 	MAP_NATIVE(UEngine, execGetLargeFont)
 	MAP_NATIVE(UEngine, execGetMediumFont)
 	MAP_NATIVE(UEngine, execGetSmallFont)
 	MAP_NATIVE(UEngine, execGetTinyFont)
-	MAP_NATIVE(UEngine, execHasNetworkConnection)
-	MAP_NATIVE(UEngine, execBuildBugSubmissionString)
-	MAP_NATIVE(UEngine, execGetDevicePushNotificationToken)
-	MAP_NATIVE(UEngine, execGetOSVersion)
-	MAP_NATIVE(UEngine, execGetDeviceUUID)
-	MAP_NATIVE(UEngine, execGetBuildDate)
 	MAP_NATIVE(UEngine, execGetCurrentWorldInfo)
-	MAP_NATIVE(UEngine, execIsGame)
-	MAP_NATIVE(UEngine, execIsEditor)
 	{NULL, NULL}
 };
 
 FNativeFunctionLookup GEngineUGameEngineNatives[] = 
 { 
-	MAP_NATIVE(UGameEngine, execHasSecondaryScreenActive)
-	MAP_NATIVE(UGameEngine, execGetDLCManager)
-	MAP_NATIVE(UGameEngine, execGetDLCEnumerator)
 	MAP_NATIVE(UGameEngine, execGetOnlineSubsystem)
-	MAP_NATIVE(UGameEngine, execDestroyNamedNetDriver)
-	MAP_NATIVE(UGameEngine, execCreateNamedNetDriver)
 	{NULL, NULL}
 };
 

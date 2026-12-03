@@ -1303,7 +1303,7 @@ INT DrawRichMesh(
 {
 	UBOOL PassesRendered=0;
 
-#if FINAL_RELEASE
+#if FINAL_RELEASE || defined(UE3_RETAIL_TD)
 	// Draw the mesh unmodified.
 	PassesRendered = PDI->DrawMesh( Mesh );
 #else

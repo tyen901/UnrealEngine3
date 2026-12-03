@@ -916,6 +916,7 @@ void FMaterialPixelShaderParameters::SetMesh(
 	}
 
 
+#if !defined(UE3_RETAIL_TD)
 	if( EnableScreenDoorFadeParameter.IsBound() )
 	{
 		// Grab the current fade opacity for this primitive in this view
@@ -1004,7 +1005,7 @@ void FMaterialPixelShaderParameters::SetMesh(
 		}
 	}
 
-
+#endif
 
 #if WITH_MOBILE_RHI
 	if( GUsingMobileRHI )

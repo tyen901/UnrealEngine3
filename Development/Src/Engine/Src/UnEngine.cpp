@@ -582,6 +582,52 @@ IMPLEMENT_CLASS(UDEPRECATED_SaveGameSummary);
 IMPLEMENT_CLASS(UObjectReferencer);
 
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+	const Native* FindEngineNative(const TCHAR* Name)
+	{
+		static const struct
+		{
+			const TCHAR* Name;
+			Native Function;
+		} Entries[] =
+		{
+			{ TEXT("intUEngineexecAddOverlayWrapped"), static_cast<Native>(&UEngine::execAddOverlayWrapped) },
+			{ TEXT("intUEngineexecAddOverlay"), static_cast<Native>(&UEngine::execAddOverlay) },
+			{ TEXT("intUEngineexecRemoveAllOverlays"), static_cast<Native>(&UEngine::execRemoveAllOverlays) },
+			{ TEXT("intUEngineexecStopMovie"), static_cast<Native>(&UEngine::execStopMovie) },
+			{ TEXT("intUEngineexecPlayLoadMapMovie"), static_cast<Native>(&UEngine::execPlayLoadMapMovie) },
+			{ TEXT("intUEngineexecGetLastMovieName"), static_cast<Native>(&UEngine::execGetLastMovieName) },
+			{ TEXT("intUEngineexecGetAudioDevice"), static_cast<Native>(&UEngine::execGetAudioDevice) },
+			{ TEXT("intUEngineexecIsSplitScreen"), static_cast<Native>(&UEngine::execIsSplitScreen) },
+			{ TEXT("intUEngineexecGetAdditionalFont"), static_cast<Native>(&UEngine::execGetAdditionalFont) },
+			{ TEXT("intUEngineexecGetLargeFont"), static_cast<Native>(&UEngine::execGetLargeFont) },
+			{ TEXT("intUEngineexecGetMediumFont"), static_cast<Native>(&UEngine::execGetMediumFont) },
+			{ TEXT("intUEngineexecGetSmallFont"), static_cast<Native>(&UEngine::execGetSmallFont) },
+			{ TEXT("intUEngineexecGetTinyFont"), static_cast<Native>(&UEngine::execGetTinyFont) },
+			{ TEXT("intUEngineexecGetCurrentWorldInfo"), static_cast<Native>(&UEngine::execGetCurrentWorldInfo) },
+		};
+
+		for (const auto& Entry : Entries)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return nullptr;
+	}
+}
+
+void InitializeRetailEngineRegistrant(INT& Lookup)
+{
+	UEngine::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindEngineNative);
+}
+#endif
+
+
 /**
  * Compresses and decompresses thumbnails using the PNG format.  This is used by the package loading and
  * saving process.
@@ -647,6 +693,7 @@ public:
 };
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Helper class inhibiting screen saver by e.g. moving the mouse by 0 pixels every 50 seconds on Windows.
  */
@@ -673,6 +720,7 @@ class FScreenSaverInhibitor : public FRunnable
 		return 0;
 	}
 };
+#endif
 
 /*-----------------------------------------------------------------------------
 	Engine init and exit.
@@ -705,6 +753,7 @@ void UEngine::Init()
 	// Subsystems.
 	FURL::StaticInit();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Check for overrides to the default map on the command line
 	TCHAR MapName[512];
 	if ( Parse(appCmdLine(), TEXT("DEFAULTMAP="), MapName, ARRAY_COUNT(MapName)) )
@@ -721,6 +770,7 @@ void UEngine::Init()
 #if WITH_SUBSTANCE_AIR
 	SubstanceAir::Helpers::SetupSubstanceAir();
 #endif // WITH_SUBSTANCE_AIR
+#endif
 	
 	// Initialize random number generator.
 	if( GIsBenchmarking || ParseParam(appCmdLine(),TEXT("FIXEDSEED")) )
@@ -736,6 +786,13 @@ void UEngine::Init()
 
 	// Add to root.
 	AddToRoot();
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (GIsUCCMake)
+	{
+		return;
+	}
+#endif
 
 	// Assign thumbnail compressor/decompressor
 	FObjectThumbnail::SetThumbnailCompressor( new FPNGThumbnailCompressor() );
@@ -783,19 +840,23 @@ void UEngine::Init()
 		}
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Set colors for selection materials
 		SelectedMaterialColor = DefaultSelectedMaterialColor;
 		UnselectedMaterialColor = FLinearColor::Black;
+#endif
 
 		// Create the global chart-drawing object.
 		GStatChart = new FStatChart();
 
 		if (GConfig)
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			UBOOL bTemp = TRUE;
 			GConfig->GetBool(TEXT("Engine.Engine"), TEXT("bEnableOnScreenDebugMessages"), bTemp, GEngineIni);
 			bEnableOnScreenDebugMessages = bTemp ? TRUE : FALSE;
 			bEnableOnScreenDebugMessagesDisplay = bEnableOnScreenDebugMessages;
+#endif
 
 			GConfig->GetBool(TEXT("DevOptions.Debug"), TEXT("ShowSelectedLightmap"), GShowDebugSelectedLightmap, GEngineIni);
 		}
@@ -811,13 +872,15 @@ void UEngine::Init()
 		UWorld::CreateNew();
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( GlobalTranslationContext == NULL )
 	{
 		GlobalTranslationContext = ConstructObject<UTranslationContext>(UTranslationContext::StaticClass(), this);
 		
 		UStringsTag* StringsTag = ConstructObject<UStringsTag>(UStringsTag::StaticClass(), GlobalTranslationContext);
 		GlobalTranslationContext->RegisterTranslatorTag(StringsTag);
-	}  
+	}
+#endif
 
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	// Zero out unit time history
@@ -881,6 +944,52 @@ void LoadSpecialMaterial(const FString& MaterialName, UMaterial*& Material, UBOO
  */
 void UEngine::InitializeObjectReferences()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	LoadSpecialMaterial(DefaultMaterialName, DefaultMaterial, TRUE);
+	LoadSpecialMaterial(WireframeMaterialName, WireframeMaterial, TRUE);
+	LoadSpecialMaterial(EmissiveTexturedMaterialName, EmissiveTexturedMaterial, FALSE);
+	LoadSpecialMaterial(LevelColorationLitMaterialName, LevelColorationLitMaterial, TRUE);
+	LoadSpecialMaterial(LevelColorationUnlitMaterialName, LevelColorationUnlitMaterial, TRUE);
+	LoadSpecialMaterial(SceneCaptureReflectActorMaterialName, SceneCaptureReflectActorMaterial, FALSE);
+	LoadSpecialMaterial(SceneCaptureCubeActorMaterialName, SceneCaptureCubeActorMaterial, FALSE);
+	LoadSpecialMaterial(TerrainCollisionMaterialName, TerrainCollisionMaterial, TRUE);
+	LoadSpecialMaterial(TerrainErrorMaterialName, TerrainErrorMaterial, TRUE);
+	LoadSpecialMaterial(DefaultFogVolumeMaterialName, DefaultFogVolumeMaterial, FALSE);
+	LoadSpecialMaterial(DefaultUICaretMaterialName, DefaultUICaretMaterial, FALSE);
+
+	if (GIsEditor == TRUE)
+	{
+		LoadSpecialMaterial(GeomMaterialName, GeomMaterial, FALSE);
+		LoadSpecialMaterial(TickMaterialName, TickMaterial, FALSE);
+		LoadSpecialMaterial(CrossMaterialName, CrossMaterial, FALSE);
+		LoadSpecialMaterial(EditorBrushMaterialName, EditorBrushMaterial, FALSE);
+
+		if (!RemoveSurfaceMaterial)
+		{
+			RemoveSurfaceMaterial = LoadObject<UMaterial>(NULL, *RemoveSurfaceMaterialName, NULL, LOAD_None, NULL);
+		}
+	}
+	else
+	{
+		LoadSpecialMaterial(DefaultMaterialName, GeomMaterial, FALSE);
+		LoadSpecialMaterial(DefaultMaterialName, TickMaterial, FALSE);
+		LoadSpecialMaterial(DefaultMaterialName, CrossMaterial, FALSE);
+		LoadSpecialMaterial(DefaultMaterialName, EditorBrushMaterial, FALSE);
+	}
+
+	if (!RandomAngleTexture)
+	{
+		RandomAngleTexture = LoadObject<UTexture2D>(NULL, *RandomAngleTextureName, NULL, LOAD_None, NULL);
+	}
+	if (!RandomNormalTexture)
+	{
+		RandomNormalTexture = LoadObject<UTexture2D>(NULL, *RandomNormalTextureName, NULL, LOAD_None, NULL);
+	}
+	if (!DefaultPhysMaterial)
+	{
+		DefaultPhysMaterial = LoadObject<UPhysicalMaterial>(NULL, *DefaultPhysMaterialName, NULL, LOAD_None, NULL);
+	}
+#else
 	if (DefaultMaterialName.Len() == 0)
 	{
 		appErrorf(TEXT("Invalid DefaultMaterialName! Make sure that script was compiled successfully, especially if running with -unattended."));
@@ -1018,6 +1127,8 @@ void UEngine::InitializeObjectReferences()
 		return;
 	}
 
+#endif
+
 	if ( ConsoleClass == NULL )
 	{
 		ConsoleClass = LoadClass<UConsole>(NULL, *ConsoleClassName, NULL, LOAD_None, NULL);
@@ -1038,7 +1149,16 @@ void UEngine::InitializeObjectReferences()
 		DataStoreClientClass = LoadClass<UDataStoreClient>(NULL, *DataStoreClientClassName, NULL, LOAD_None, NULL);
 	}
 
-#if WITH_UE3_NETWORKING
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!OnlineSubsystemClass && DefaultOnlineSubsystemName.Len())
+	{
+		OnlineSubsystemClass = LoadClass<UOnlineSubsystem>(NULL, *DefaultOnlineSubsystemName, NULL, LOAD_None, NULL);
+	}
+	if (!DefaultPostProcess && DefaultPostProcessName.Len())
+	{
+		DefaultPostProcess = LoadObject<UPostProcessChain>(NULL, *DefaultPostProcessName, NULL, LOAD_None, NULL);
+	}
+#elif WITH_UE3_NETWORKING
 	const TCHAR* OSSName = appGetOSSPackageName();
 	if (OnlineSubsystemClass == NULL && OSSName != NULL)
 	{
@@ -1089,10 +1209,13 @@ void UEngine::InitializeObjectReferences()
 		DefaultUIScenePostProcess = LoadObject<UPostProcessChain>(NULL,*DefaultUIScenePostProcessName,NULL,LOAD_None,NULL);
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( DefaultSound == NULL && DefaultSoundName.Len() )
 	{
 		DefaultSound = LoadObject<USoundNodeWave>( NULL, *DefaultSoundName, NULL, LOAD_None, NULL );
 	}
+
+#endif
 
 	// set the font object pointers
 	if( TinyFont == NULL && TinyFontName.Len() )
@@ -1495,9 +1618,17 @@ void UEngine::RemoveAllOverlays()
  * @param ScaleY Text vertical scale
  * @param bIsCentered TRUE if the text should be centered
  */
-void UEngine::AddOverlay( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered )
+void UEngine::AddOverlay( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, UBOOL bIsCentered
+#if UE3_RETAIL_NATIVE_LOOKUP
+	, const FLinearColor* TextColor
+#endif
+	)
 {
-	GFullScreenMovie->GameThreadAddOverlay( Font, Text, X, Y, ScaleX, ScaleY, bIsCentered, FALSE, 0 );
+	GFullScreenMovie->GameThreadAddOverlay( Font, Text, X, Y, ScaleX, ScaleY, bIsCentered, FALSE, 0
+#if UE3_RETAIL_NATIVE_LOOKUP
+		, TextColor
+#endif
+		);
 }
 
 
@@ -1512,9 +1643,17 @@ void UEngine::AddOverlay( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FL
  * @param ScaleY Text vertical scale
  * @param WrapWidth Width before text is wrapped to the next line
  */
-void UEngine::AddOverlayWrapped( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, FLOAT WrapWidth )
+void UEngine::AddOverlayWrapped( UFont* Font, const FString& Text, FLOAT X, FLOAT Y, FLOAT ScaleX, FLOAT ScaleY, FLOAT WrapWidth
+#if UE3_RETAIL_NATIVE_LOOKUP
+	, const FLinearColor* TextColor
+#endif
+	)
 {
-	GFullScreenMovie->GameThreadAddOverlay( Font, Text, X, Y, ScaleX, ScaleY, FALSE, TRUE, WrapWidth );
+	GFullScreenMovie->GameThreadAddOverlay( Font, Text, X, Y, ScaleX, ScaleY, FALSE, TRUE, WrapWidth
+#if UE3_RETAIL_NATIVE_LOOKUP
+		, TextColor
+#endif
+		);
 }
 
 /**
@@ -3581,6 +3720,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // !FINAL_RELEASE
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else if (ParseCommand(&Cmd,TEXT("TOGGLEONSCREENDEBUGMESSAGEDISPLAY")))
 	{
 		GEngine->bEnableOnScreenDebugMessagesDisplay = !GEngine->bEnableOnScreenDebugMessagesDisplay;
@@ -3597,6 +3737,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		debugf(TEXT("OnScreenDebug Message System is now %s"), 
 			GEngine->bEnableOnScreenDebugMessages ? TEXT("ENABLED") : TEXT("DISABLED"));
 	}
+#endif
 	else if (ParseCommand(&Cmd, TEXT("SetMaxMipLevel")))
 	{
 		GLargestLightmapMipLevel = appAtof(Cmd);
@@ -5263,6 +5404,7 @@ UBOOL UEngine::GetPropertyColorationColor(UObject* Object, FColor& OutColor)
 	return FALSE;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Uses StatColorMappings to find a color for this stat's value. */
 UBOOL UEngine::GetStatValueColoration(const FString& StatName, FLOAT Value, FColor& OutColor)
 {
@@ -5329,6 +5471,7 @@ UBOOL UEngine::GetStatValueColoration(const FString& StatName, FLOAT Value, FCol
 	// No entry for this stat name
 	return FALSE;
 }
+#endif
 
 void UEngine::OnLostFocusPause(UBOOL EnablePause)
 {
@@ -5350,6 +5493,9 @@ void UEngine::OnLostFocusPause(UBOOL EnablePause)
 /** Get tick rate limitor. */
 FLOAT UEngine::GetMaxTickRate( FLOAT DeltaTime, UBOOL bAllowFrameRateSmoothing )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return 0.f;
+#else
 	FLOAT MaxTickRate = 0;
 
 #if !CONSOLE || MOBILE
@@ -5385,8 +5531,10 @@ FLOAT UEngine::GetMaxTickRate( FLOAT DeltaTime, UBOOL bAllowFrameRateSmoothing )
 #endif
 
 	return MaxTickRate;
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Updates all physics constraint actor joint locations.
  */
@@ -5453,6 +5601,7 @@ void UEngine::SetRequestScreenshot()
 {
 	GEngine->bScreenshotRequested = TRUE;	
 }
+#endif
 
 /**
  * Starts playing a loading movie from memory.
@@ -5464,6 +5613,7 @@ void UEngine::PlayLoadingMovie( const TCHAR* MovieName )
 {
 	if ( GFullScreenMovie )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// If we aren't already tracking the loading movie time
 		if ( appIsNearlyZero(LoadingMovieStartTime) )
 		{
@@ -5474,6 +5624,7 @@ void UEngine::PlayLoadingMovie( const TCHAR* MovieName )
 			debugf( TEXT("--- LOADING MOVIE START ---") );
 		}
 
+#endif
 		GFullScreenMovie->GameThreadPlayMovie( MM_LoopFromMemory, MovieName );
 	}
 }
@@ -7602,7 +7753,7 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 	const INT StatsXOffset	= 4;
 #endif
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
 	if( !GIsHighResScreenshot && !GIsTiledScreenshot && !GIsDumpingMovie && GAreScreenMessagesEnabled )
 	{
 		AWorldInfo* WorldInfo = GWorld->GetWorldInfo();

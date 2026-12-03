@@ -1958,6 +1958,33 @@ void AActor::PostEditMove(UBOOL bFinished)
 		// propagate our movement
 		GObjectPropagator->OnActorMove(this);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (GIsEditor && !GIsPlayInEditorWorld)
+		{
+			for (INT Index = 0; Index < Components.Num(); ++Index)
+			{
+				const UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Components(Index));
+				if (Primitive && Primitive->bAcceptsDecals)
+				{
+					GEngine->IssueDecalUpdateRequest();
+					break;
+				}
+			}
+		}
+
+		for (FActorIterator It; It; ++It)
+		{
+			ARB_ConstraintActor* Constraint = Cast<ARB_ConstraintActor>(*It);
+			if (Constraint && (Constraint->ConstraintActor1 == this ||
+				Constraint->ConstraintActor2 == this || Constraint->PulleyPivotActor1 == this ||
+				Constraint->PulleyPivotActor2 == this))
+			{
+				Constraint->UpdateConstraintFramesFromActor();
+			}
+		}
+
+		GCallbackEvent->Send(CALLBACK_UpdateUI);
+#else
 		if ( GIsEditor && !GIsPlayInEditorWorld )
 		{
 #if WITH_EDITOR
@@ -1969,13 +1996,9 @@ void AActor::PostEditMove(UBOOL bFinished)
 				// Issue a decal update request if one is found.
 				const UPrimitiveComponent* PrimitiveComponent = Cast<UPrimitiveComponent>( Components(Idx) );
 				const ULightComponent* LightComponent = Cast<ULightComponent>( Components(Idx) );
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-				if ((PrimitiveComponent && PrimitiveComponent->bAcceptsDecals) || LightComponent)
-#else
 				if( (PrimitiveComponent && 
 					(PrimitiveComponent->bAcceptsDynamicDecals || PrimitiveComponent->bAcceptsStaticDecals)) ||
 					LightComponent )
-#endif
 				{
 					GEngine->IssueDecalUpdateRequest();
 #if WITH_EDITOR
@@ -1994,9 +2017,7 @@ void AActor::PostEditMove(UBOOL bFinished)
 #endif
 			}
 		}
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		GWorld->bDoDelayedUpdateCullDistanceVolumes = TRUE;
-#endif
 
 		// The engine is going to update constraints
 		GEngine->bAreConstraintsDirty = TRUE;
@@ -2007,6 +2028,7 @@ void AActor::PostEditMove(UBOOL bFinished)
 		GCallbackEvent->Send( CALLBACK_OnActorMoved, this );
 
 		GCallbackEvent->Send( CALLBACK_UpdateUI );
+#endif
 	}
 	
 	// Mark components as dirty so their rendering gets updated.
@@ -3838,7 +3860,11 @@ FColor ABrush::GetWireColor() const
 {
 	FColor Color = GEngine->C_BrushWire;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (IsABrush() && IsStatic() && !IsAVolume())
+#else
 	if( IsStaticBrush() )
+#endif
 	{
 		Color = bColored ?						BrushColor :
 				CsgOper == CSG_Subtract ?		GEngine->C_SubtractWire :
@@ -3852,10 +3878,12 @@ FColor ABrush::GetWireColor() const
 	{
 		Color = bColored ? BrushColor : GEngine->C_Volume;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else if( IsBrushShape() )
 	{
 		Color = bColored ? BrushColor : GEngine->C_BrushShape;
 	}
+#endif
 
 	return Color;
 }

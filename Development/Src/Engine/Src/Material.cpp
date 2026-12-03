@@ -111,6 +111,9 @@ public:
 			return MaterialResource;
 		}
 	
+#if UE3_RETAIL_TD
+		return GetDefaultMaterialProxy()->GetMaterial();
+#else
 		UMaterial* FallbackMaterial = GEngine->DefaultMaterial;
 		if (MaterialResource && MaterialResource->IsUsedWithDecals())
 		{
@@ -120,6 +123,7 @@ public:
 		// this check is to stop the infinite "retry to compile DefaultMaterial" which can occur when MSP types are mismatched or another similar error state
 		check(this != FallbackMaterial->GetRenderProxy(bSelected,bHovered));	
 		return FallbackMaterial->GetRenderProxy(bSelected,bHovered)->GetMaterial();
+#endif
 	}
 	virtual UBOOL GetVectorValue(const FName ParameterName, FLinearColor* OutValue, const FMaterialRenderContext& Context) const
 	{
@@ -128,6 +132,10 @@ public:
 		{
 			if(ParameterName == NAME_SelectionColor)
 			{
+#if UE3_RETAIL_TD
+				static const FLinearColor SelectedMaterialColor(10.0f / 255.0f, 5.0f / 255.0f, 60.0f / 255.0f, 1.0f);
+				*OutValue = bSelected ? SelectedMaterialColor : FLinearColor::Black;
+#else
 				*OutValue = GEngine->UnselectedMaterialColor;
 				if( GIsEditor && (Context.View->Family->ShowFlags & SHOW_Selection) )
 				{
@@ -140,13 +148,14 @@ public:
 						*OutValue = GEngine->DefaultHoveredMaterialColor;
 					}
 				}
+#endif
 				return TRUE;
 			}
 			return FALSE;
 		}
 		else
 		{
-			return GEngine->DefaultMaterial->GetRenderProxy(bSelected,bHovered)->GetVectorValue(ParameterName, OutValue, Context);
+			return GetDefaultMaterialProxy()->GetVectorValue(ParameterName, OutValue, Context);
 		}
 	}
 	virtual UBOOL GetScalarValue(const FName ParameterName, FLOAT* OutValue, const FMaterialRenderContext& Context) const
@@ -158,7 +167,7 @@ public:
 		}
 		else
 		{
-			return GEngine->DefaultMaterial->GetRenderProxy(bSelected,bHovered)->GetScalarValue(ParameterName, OutValue, Context);
+			return GetDefaultMaterialProxy()->GetScalarValue(ParameterName, OutValue, Context);
 		}
 	}
 	virtual UBOOL GetTextureValue(const FName ParameterName,const FTexture** OutValue, const FMaterialRenderContext& Context) const
@@ -170,7 +179,7 @@ public:
 		}
 		else
 		{
-			return GEngine->DefaultMaterial->GetRenderProxy(bSelected,bHovered)->GetTextureValue(ParameterName,OutValue,Context);
+			return GetDefaultMaterialProxy()->GetTextureValue(ParameterName,OutValue,Context);
 		}
 	}
 
@@ -199,6 +208,14 @@ public:
 	}
 
 private:
+	const FMaterialRenderProxy* GetDefaultMaterialProxy() const
+	{
+#if UE3_RETAIL_TD
+		return GEngine->DefaultMaterial->GetRenderProxy(bSelected);
+#else
+		return GEngine->DefaultMaterial->GetRenderProxy(bSelected,bHovered);
+#endif
+	}
 
 	UMaterial* Material;
 	FLOAT DistanceFieldPenumbraScale;

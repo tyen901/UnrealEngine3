@@ -5341,6 +5341,9 @@ protected:
 
 	virtual INT FluidDetailNormal(INT TextureCoordinate)
 	{
+#if UE3_RETAIL_TD
+		return Errorf(TEXT("Fluid Normal is not supported by the retail material profile."));
+#else
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
@@ -5375,6 +5378,7 @@ protected:
 		INT DerivedZ = SquareRoot(InnerResult);
 		INT DerivedFluidNormal = ForceCast(AppendVector(FluidNormalXY, DerivedZ), MCT_Float3);
 		return DerivedFluidNormal;
+#endif
 	}	
 
 	static DWORD GetTextureFlags(UTexture* InTexture)

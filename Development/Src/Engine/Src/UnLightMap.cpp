@@ -2272,7 +2272,9 @@ FLightMap1D::FLightMap1D(UObject* InOwner, FLightMapData1D*& Data, FQuantizedLig
 		}
 
 		QuantizeBulkSamples(DirectionalSamples, *Data, InvScale, NUM_DIRECTIONAL_LIGHTMAP_COEF, 0);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GEngine->bShouldGenerateSimpleLightmaps )
+#endif
 		{
 			QuantizeBulkSamples(SimpleSamples, *Data, InvScale, NUM_SIMPLE_LIGHTMAP_COEF, SIMPLE_LIGHTMAP_COEF_INDEX);
 		}
@@ -2294,7 +2296,9 @@ FLightMap1D::FLightMap1D(UObject* InOwner, FLightMapData1D*& Data, FQuantizedLig
 
 		// copy over the quantized data
 		CopyQuantizedData(DirectionalSamples, QuantizedData, NUM_DIRECTIONAL_LIGHTMAP_COEF, 0);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GEngine->bShouldGenerateSimpleLightmaps )
+#endif
 		{
 			CopyQuantizedData(SimpleSamples, QuantizedData, NUM_SIMPLE_LIGHTMAP_COEF, SIMPLE_LIGHTMAP_COEF_INDEX);
 		}

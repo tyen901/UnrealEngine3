@@ -864,6 +864,10 @@ public:
 	void WelcomeSplitPlayer(UChildConnection* Connection);
 // End FNetworkNotify interface
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UNetDriver* GetNetDriver() const { return NetDriver; }
+	void SetNetDriver(UNetDriver* NewDriver) { NetDriver = NewDriver; }
+#else
 	/**
 	 * Used to get a net driver object by name. Default name is the game net driver
 	 *
@@ -897,6 +901,8 @@ public:
 			NetDriver = NewDriver;
 		}
 	}
+
+#endif
 
 	/** verifies that the navlist pointers have not been corrupted.
 	 *	helps track down errors w/ dynamic pathnodes being added/removed from the navigation list

@@ -3303,6 +3303,7 @@ void AWorldInfo::DoMemoryTracking()
 		GEngine->Exec( TEXT("MemLeakCheck") );
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  *	This function will add a debug message to the onscreen message list.
  *	It will be displayed for FrameCount frames.
@@ -3381,6 +3382,7 @@ UBOOL AWorldInfo::OnScreenDebugMessageExists(QWORD Key)
 
 	return FALSE;
 }
+#endif
 
 /**
  * Cleans up components, streaming data and assorted other intermediate data.
@@ -5852,8 +5854,8 @@ void AWorldInfo::CommitMapChange()
 		if( IsPreparingMapChange() )
 		{
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			GameEngine->bShouldSkipLevelStartupEvent = bShouldSkipLevelStartupEvent != FALSE;
-			GameEngine->bShouldSkipLevelBeginningEvent = bShouldSkipLevelBeginningEvent != FALSE;
+			GameEngine->bShouldSkipLevelStartupEventOnMapCommit = bShouldSkipLevelStartupEvent != FALSE;
+			GameEngine->bShouldSkipLevelBeginningEventOnMapCommit = bShouldSkipLevelBeginningEvent != FALSE;
 #endif
 			GameEngine->bShouldCommitPendingMapChange = TRUE;
 		}
@@ -5870,8 +5872,10 @@ void AWorldInfo::CommitMapChange()
 	Seamless world traveling
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 extern void LoadGametypeContent(UEngine* GameEngine, const FURL& URL);
 extern void FreeGametypeContent(UEngine* InGameEngine);
+#endif
 
 FSeamlessTravelHandler GSeamlessTravelHandler;
 
@@ -6009,12 +6013,14 @@ void FSeamlessTravelHandler::StartLoadingDestination()
 	{
 		if (GUseSeekFreeLoading)
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// load gametype specific resources
 			if (GEngine->bCookSeparateSharedMPGameContent)
 			{
 				debugf(NAME_Log, TEXT("LoadMap: %s: issuing load request for shared gametype resources"), *PendingTravelURL.String());
 				LoadGametypeContent(GEngine, PendingTravelURL);
 			}
+#endif
 
 			// Only load localized package if it exists as async package loading doesn't handle errors gracefully.
 			FString LocalizedPackageName = PendingTravelURL.Map + LOCALIZED_SEEKFREE_SUFFIX;
