@@ -1,4 +1,6 @@
+#include "XWindow.h"
 #include "Editor.h"
+#include "Docking.h"
 #include "RetailBrowserManager.h"
 
 static_assert(sizeof(FBrowserPaneInfo) == 0x28);
@@ -23,4 +25,61 @@ WxBrowser* UBrowserManager::GetBrowserPane(const TCHAR* FriendlyName, UBOOL bCan
 		}
 	}
 	return NULL;
+}
+
+WxDockingContainer* UBrowserManager::GetDockingContainer()
+{
+	if (!DockingContainerPtr)
+	{
+		extern wxWindow* GetEditorFrame();
+		DockingContainerPtr = new WxDockingContainer(GetEditorFrame(), wxID_ANY);
+	}
+	return DockingContainerPtr;
+}
+
+TArray<WxFloatingFrame*>& UBrowserManager::GetFloatingWindows()
+{
+	if (!FloatingWindowsArrayPtr)
+	{
+		FloatingWindowsArrayPtr = new TArray<WxFloatingFrame*>;
+	}
+	return *FloatingWindowsArrayPtr;
+}
+
+void UBrowserManager::SaveState()
+{
+	wxNotebook* Notebook = GetDockingContainer()->GetNotebook();
+	const INT Selection = Notebook->GetSelection();
+	if (Selection >= 0)
+	{
+		const WxBrowser* Page = static_cast<WxBrowser*>(Notebook->GetPage(Selection));
+		LastSelectedPaneID = Page->GetDockID();
+	}
+	SaveConfig();
+}
+
+void UBrowserManager::DestroyBrowserPanes()
+{
+	for (INT Index = 0; Index < BrowserPanes.Num(); ++Index)
+	{
+		if (WxBrowser* Pane = BrowserPanes(Index).WxBrowserPtr)
+		{
+			Pane->SaveWindowState();
+			Pane->Destroy();
+			BrowserPanes(Index).WxBrowserPtr = NULL;
+		}
+	}
+}
+
+void UBrowserManager::DestroyBrowsers()
+{
+	GetDockingContainer()->Destroy();
+	TArray<WxFloatingFrame*>& FloatingWindows = GetFloatingWindows();
+	for (INT Index = 0; Index < FloatingWindows.Num(); ++Index)
+	{
+		FloatingWindows(Index)->Destroy();
+	}
+	FloatingWindows.Empty();
+	delete FloatingWindowsArrayPtr;
+	DestroyBrowserPanes();
 }

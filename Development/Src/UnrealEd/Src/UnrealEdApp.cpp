@@ -70,7 +70,6 @@
 
 
 
-UUnrealEdEngine*	GUnrealEd;
 WxDlgAddSpecial*	GDlgAddSpecial;
 
 /*-----------------------------------------------------------------------------

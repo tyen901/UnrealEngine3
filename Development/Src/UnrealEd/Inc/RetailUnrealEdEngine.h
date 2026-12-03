@@ -47,4 +47,6 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 
 #pragma pack(pop)
 
+extern UUnrealEdEngine* GUnrealEd;
+
 USelection* GetGBSelection();

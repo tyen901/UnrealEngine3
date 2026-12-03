@@ -12,6 +12,8 @@ struct FBrowserPaneInfo
 	class WxBrowser* WxBrowserPtr;
 };
 
+class wxWindow;
+
 class UBrowserManager : public UObject
 {
 	DECLARE_BASE_CLASS(UBrowserManager, UObject, CLASS_Config, CASTCLASS_None, UnrealEd)
@@ -33,6 +35,11 @@ class UBrowserManager : public UObject
 	virtual void Initialize();
 	void SaveState();
 	void DestroyBrowsers();
+
+private:
+	WxDockingContainer* GetDockingContainer();
+	TArray<WxFloatingFrame*>& GetFloatingWindows();
+	void DestroyBrowserPanes();
 };
 
 #pragma pack(pop)

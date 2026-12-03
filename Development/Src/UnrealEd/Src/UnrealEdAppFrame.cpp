@@ -15,12 +15,15 @@
 #include "Viewports.h"
 #include "StatusBars.h"
 #include "EditorFrame.h"
+#include "RetailEditorModes.h"
+#include "RetailUnrealEdEngine.h"
 #include "../../Launch/Inc/LaunchApp.h"
 #include "UnrealEdApp.h"
 #else
 #include "UnrealEd.h"
 #endif
 
+UUnrealEdEngine* GUnrealEd;
 WxUnrealEdApp* GApp;
 
 /**
@@ -114,6 +117,37 @@ void WxEditorFrame::Send(ECallbackEventType Event)
 }
 
 #if UE3_RETAIL_TD
+WxEditorFrame::~WxEditorFrame()
+{
+	UE3::RetailUnrealEd::FEditorModeTools& ModeTools = UE3::RetailUnrealEd::GEditorModeTools();
+	if (ModeTools.GetCurrentModeID() == UE3::RetailUnrealEd::EM_CoverEdit)
+	{
+		ModeTools.SetCurrentMode(UE3::RetailUnrealEd::EM_Default);
+	}
+
+	if (ViewportConfigData)
+	{
+		ViewportConfigData->SaveToINI();
+	}
+	delete ViewportConfigData;
+	ViewportConfigData = NULL;
+
+	GEditor->SaveConfig();
+	ModeTools.SaveConfig();
+
+	GUnrealEd->GetBrowserManager()->SaveState();
+	GUnrealEd->GetBrowserManager()->DestroyBrowsers();
+
+	GConfig->SetInt(TEXT("EditorFrame"), TEXT("FramePos.x"), FramePos.x, GEditorUserSettingsIni);
+	GConfig->SetInt(TEXT("EditorFrame"), TEXT("FramePos.y"), FramePos.y, GEditorUserSettingsIni);
+	GConfig->SetInt(TEXT("EditorFrame"), TEXT("FrameSize.x"), FrameSize.x, GEditorUserSettingsIni);
+	GConfig->SetInt(TEXT("EditorFrame"), TEXT("FrameSize.y"), FrameSize.y, GEditorUserSettingsIni);
+	GConfig->SetInt(TEXT("EditorFrame"), TEXT("FrameMaximized"), bFrameMaximized, GEditorUserSettingsIni);
+	GConfig->SetBool(TEXT("EditorFrame"), TEXT("ViewportResizeTogether"), bViewportResizeTogether, GEditorUserSettingsIni);
+
+	GIsRequestingExit = TRUE;
+}
+
 void WxEditorFrame::Create()
 {
 	const wxString Caption(*GetLocalizedCaption());

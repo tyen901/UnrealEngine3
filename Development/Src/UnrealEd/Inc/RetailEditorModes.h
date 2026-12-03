@@ -1,0 +1,54 @@
+#pragma once
+
+namespace UE3::RetailUnrealEd
+{
+class FEdMode;
+
+enum EEditorMode
+{
+	EM_None,
+	EM_Default,
+	EM_TerrainEdit,
+	EM_Geometry,
+	EM_InterpEdit,
+	EM_Texture,
+	EM_CoverEdit
+};
+
+class FEditorModeTools : public FCallbackEventDevice
+{
+public:
+	FEditorModeTools();
+
+	virtual ~FEditorModeTools();
+	void Send(ECallbackEventType Event, UObject* Object) override;
+
+	EEditorMode GetCurrentModeID() const;
+	void SetCurrentMode(EEditorMode Mode);
+	void SaveConfig();
+
+	TArray<FEdMode*> Modes;
+	UBOOL PivotShown;
+	UBOOL Snapping;
+	FVector PivotLocation;
+	FVector SnappedLocation;
+	FVector GridBase;
+	ECoordSystem CoordSystem;
+	FString InfoString;
+
+private:
+	enum EWidgetMode
+	{
+		WM_None = -1,
+		WM_Translate
+	};
+
+	FEdMode* CurrentMode;
+	EWidgetMode WidgetMode;
+	EWidgetMode OverrideWidgetMode;
+	UBOOL bShowWidget;
+	UBOOL bMouseLock;
+};
+
+FEditorModeTools& GEditorModeTools();
+}
