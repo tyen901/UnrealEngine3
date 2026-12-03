@@ -7,6 +7,138 @@
 #include "EnginePhysicsClasses.h"
 #include "UnCollision.h"
 
+#if UE3_RETAIL_TD
+
+UBOOL UStaticMeshComponent::LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags)
+{
+	return LineCheck(Result, End, Start, Extent, TraceFlags, 0);
+}
+
+UBOOL UStaticMeshComponent::LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags, UINT LODIndex)
+{
+	if (!StaticMesh)
+	{
+		return TRUE;
+	}
+
+	Result.Time = 1.f;
+	const UBOOL bZeroExtent = Extent.IsZero();
+	const UBOOL bSimpleCheck = bZeroExtent ? StaticMesh->UseSimpleLineCollision : StaticMesh->UseSimpleBoxCollision;
+	UBOOL bHit = FALSE;
+	FLOAT MaxPullbackDistance;
+	if (Owner && bSimpleCheck && !(TraceFlags & (TRACE_ShadowCast | TRACE_ComplexCollision)))
+	{
+		URB_BodySetup* Setup = StaticMesh->BodySetup;
+		if (!Setup)
+		{
+			return TRUE;
+		}
+
+		FMatrix Transform;
+		FVector Scale3D;
+		GetTransformAndScale(Transform, Scale3D);
+		bHit = !Setup->AggGeom.LineCheck(Result, Transform, Scale3D, End, Start, Extent, TraceFlags & TRACE_StopAtAnyHit, FALSE);
+		if (bHit)
+		{
+			Result.PhysMaterial = Setup->PhysMaterial;
+		}
+		MaxPullbackDistance = 1.f;
+	}
+	else if (StaticMesh->kDOPTree.Nodes.Num())
+	{
+		const FStaticMeshCollisionDataProvider Provider(this, LocalToWorld, LocalToWorldDeterminant, LODIndex);
+		if (bZeroExtent)
+		{
+			TkDOPLineCollisionCheck<FStaticMeshCollisionDataProvider, WORD> Check(Start, End, TraceFlags, Provider, &Result);
+			bHit = StaticMesh->kDOPTree.LineCheck(Check);
+			if (bHit)
+			{
+				Result.Normal = Check.GetHitNormal();
+			}
+		}
+		else
+		{
+			TkDOPBoxCollisionCheck<FStaticMeshCollisionDataProvider, WORD> Check(Start, End, Extent, TraceFlags, Provider, &Result);
+			bHit = StaticMesh->kDOPTree.BoxCheck(Check);
+			if (bHit)
+			{
+				Result.Normal = Check.GetHitNormal();
+			}
+		}
+		MaxPullbackDistance = 4.f;
+	}
+	else
+	{
+		return TRUE;
+	}
+
+	if (bHit)
+	{
+		const FLOAT MinPullbackDistance = 0.1f;
+		const FLOAT FractionalPullback = 0.1f;
+		const FVector Delta = End - Start;
+		const FLOAT Distance = Delta.Size();
+		Result.Time = Clamp(Result.Time - Clamp(FractionalPullback, MinPullbackDistance / Distance, MaxPullbackDistance / Distance), 0.f, 1.f);
+		Result.Location = Start + Delta * Result.Time;
+		Result.Actor = Owner;
+		Result.Component = this;
+	}
+	return !bHit;
+}
+
+UBOOL UStaticMeshComponent::PointCheck(FCheckResult& Result, const FVector& Location, const FVector& Extent, DWORD TraceFlags)
+{
+	if (!StaticMesh)
+	{
+		return TRUE;
+	}
+
+	const UBOOL bZeroExtent = Extent.IsZero();
+	const UBOOL bSimpleCheck = bZeroExtent ? StaticMesh->UseSimpleLineCollision : StaticMesh->UseSimpleBoxCollision;
+	if (bSimpleCheck && !(TraceFlags & TRACE_ComplexCollision))
+	{
+		URB_BodySetup* Setup = StaticMesh->BodySetup;
+		if (!Setup)
+		{
+			return TRUE;
+		}
+
+		FMatrix Transform;
+		FVector Scale3D;
+		GetTransformAndScale(Transform, Scale3D);
+		FCheckResult ShapeResult(1.f);
+		if (Setup->AggGeom.PointCheck(ShapeResult, Transform, Scale3D, Location, Extent))
+		{
+			return TRUE;
+		}
+		Result.Normal = ShapeResult.Normal;
+		Result.Location = ShapeResult.Location;
+		Result.PhysMaterial = Setup->PhysMaterial;
+	}
+	else if (StaticMesh->kDOPTree.Nodes.Num())
+	{
+		const FStaticMeshCollisionDataProvider Provider(this, LocalToWorld, LocalToWorldDeterminant);
+		TkDOPPointCollisionCheck<FStaticMeshCollisionDataProvider, WORD> Check(Location, Extent, Provider, &Result);
+		if (!StaticMesh->kDOPTree.PointCheck(Check))
+		{
+			return TRUE;
+		}
+		Result.Normal = Check.GetHitNormal();
+		Result.Location = Check.GetHitLocation();
+		Result.Normal.Normalize();
+	}
+	else
+	{
+		return TRUE;
+	}
+
+	Result.Actor = Owner;
+	Result.Component = this;
+	return FALSE;
+}
+
+#else
+
 //
 //	UStaticMesh::LineCheck
 //
@@ -312,4 +444,6 @@ BYTE UStaticMeshComponent::ClosestPointOnComponentInternal(IGJKHelper* ExtentHel
 
 	return Result;
 }
+
+#endif
 

@@ -782,19 +782,25 @@ static inline void ScaleRotByVecRecip(FMatrix& InMatrix, const FVector& Vec)
 void UPrimitiveComponent::GetTransformAndScale(FMatrix& OutTransform, FVector& OutScale)
 {
 	OutScale = Scale * Scale3D;
+#if UE3_RETAIL_TD
+	if (Owner)
+#else
 	// When using AbsoluteScale, the scale of the owner is removed from the LocalToWorld even though it wasn't applied in the first place.
 	if ((Owner != NULL) && !AbsoluteScale)
+#endif
 	{
 		OutScale *= Owner->DrawScale * Owner->DrawScale3D;
 	}
 
 	if(OutScale.IsNearlyZero())
 	{
+#if !UE3_RETAIL_TD
 		// Only complain about the scale if the object is not hidden
 		if( Owner && !Owner->bHidden )
 		{
 			debugf(TEXT("GetTransformAndScale : Zero scale! (%s)"), *GetPathName());
 		}
+#endif
 		OutTransform = FMatrix::Identity;
 		return;
 	}

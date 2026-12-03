@@ -666,6 +666,10 @@
 					>
 				</File>
 				<File
+					RelativePath="Src\UnPhysShapeCollision.cpp"
+					>
+				</File>
+				<File
 					RelativePath="Src\UnPhysComponent.cpp"
 					>
 				</File>

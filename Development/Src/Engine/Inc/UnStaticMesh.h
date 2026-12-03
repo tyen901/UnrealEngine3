@@ -1983,7 +1983,7 @@ public:
 	virtual URB_BodySetup* GetRBBodySetup();
 	virtual UBOOL PointCheck(FCheckResult& Result, const FVector& Location, const FVector& Extent, DWORD TraceFlags);
 	virtual UBOOL LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags);
-	UBOOL LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags, UINT LODIndex);
+	virtual UBOOL LineCheck(FCheckResult& Result, const FVector& End, const FVector& Start, const FVector& Extent, DWORD TraceFlags, UINT LODIndex);
 	virtual void GetStaticTriangles(FPrimitiveTriangleDefinitionInterface* PTDI) const;
 	virtual void GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveInfo>& OutStreamingTextures) const;
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
