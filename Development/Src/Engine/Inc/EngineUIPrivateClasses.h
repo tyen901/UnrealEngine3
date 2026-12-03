@@ -109,7 +109,9 @@ protected:
 	virtual ~IUIDataStorePublisher() {}
 public:
 	typedef UUIDataStorePublisher UClassType;
+#if !UE3_RETAIL_TD
 	virtual UObject* GetUObjectInterfaceUIDataStorePublisher()=0;
+#endif
     virtual UBOOL SaveSubscriberValue(TArray<class UUIDataStore*>& out_BoundDataStores,INT BindingIndex=-1)=0;
     NO_DEFAULT_CONSTRUCTOR(IUIDataStorePublisher)
 };
