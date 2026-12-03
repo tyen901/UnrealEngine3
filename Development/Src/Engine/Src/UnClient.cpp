@@ -393,7 +393,6 @@ UBOOL FRenderTarget::ReadFloat16Pixels(FFloat16Color* OutImageData,ECubeFace Cub
 	for (INT Y = 0; Y < ImageHeight; Y++)
 	{
 		FFloat16Color* SourceData = ((FFloat16Color*)&SurfaceData(0)) + Y * ImageWidth;
-#if !UE3_RETAIL_TD
 		for (INT X = 0; X < ImageWidth; X++)
 		{
 			OutImageColors[ Y * ImageWidth + X ] = SourceData[X];
@@ -968,6 +967,7 @@ void FViewport::Draw( UBOOL bShouldPresent /*= TRUE */)
 		    }
 	    }
 
+#if !UE3_RETAIL_TD
 		// Reset the camera cut flags
 		for(INT PlayerIndex = 0;PlayerIndex < GEngine->GamePlayers.Num();PlayerIndex++)
 		{
