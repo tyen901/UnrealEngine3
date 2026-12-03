@@ -18,6 +18,17 @@ public:
 
 	virtual void FillDeclElements(FVertexDeclarationElementList& Elements, INT&	Offset)
 	{
+#if UE3_RETAIL_TD
+		Elements.AddItem(FVertexElement(0, 0x00, VET_Float3, VEU_Position, 0));
+		Elements.AddItem(FVertexElement(0, 0x0c, VET_Float3, VEU_Normal, 0));
+		Elements.AddItem(FVertexElement(0, 0x18, VET_Float3, VEU_Tangent, 0));
+		Elements.AddItem(FVertexElement(0, 0x24, VET_Float2, VEU_TextureCoordinate, 0));
+		Elements.AddItem(FVertexElement(0, 0x2c, VET_Float1, VEU_BlendWeight, 0));
+		Elements.AddItem(FVertexElement(0, 0x40, VET_Float2, VEU_TextureCoordinate, 1));
+		Elements.AddItem(FVertexElement(0, 0x48, VET_Float4, VEU_TextureCoordinate, 2));
+		Elements.AddItem(FVertexElement(0, 0x30, VET_Float4, VEU_TextureCoordinate, 3));
+		Offset = sizeof(FParticleSpriteSubUVVertex);
+#else
 		/** The stream to read the vertex position from.		*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float3,VEU_Position,0));
 		Offset += sizeof(FLOAT) * 3;
@@ -40,6 +51,7 @@ public:
 		/** SHARED WITH the size scaling information.			*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float4,VEU_TextureCoordinate,2));
 		Offset += sizeof(FLOAT) * 4;
+#endif
 	}
 
 
@@ -117,6 +129,7 @@ FVertexFactoryShaderParameters* FParticleSubUVVertexFactory::ConstructShaderPara
 /**
  * Should we cache the material's shadertype on this platform with this vertex factory? 
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleSubUVDynamicParameterVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
 	return ((Material->IsUsedWithParticleSubUV() && Material->GetUsesDynamicParameter()) || Material->IsSpecialEngineMaterial()) && !Material->IsUsedWithDecals();
@@ -137,5 +150,8 @@ void FParticleSubUVDynamicParameterVertexFactory::InitRHI()
 	SetDeclaration(GParticleSystemSubUVDynamicParameterVertexDeclaration.VertexDeclarationRHI);
 }
 
+#endif
+#if !UE3_RETAIL_TD
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleSubUVVertexFactory,"ParticleSpriteVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE,VER_SPRITE_SUBUV_VFETCH_SUPPORT,0);
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleSubUVDynamicParameterVertexFactory,"ParticleSpriteVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE, VER_SPRITE_SUBUV_VFETCH_SUPPORT,0);
+#endif

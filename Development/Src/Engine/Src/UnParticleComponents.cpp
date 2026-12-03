@@ -7,20 +7,137 @@
 #include "EngineParticleClasses.h"
 #include "EngineMaterialClasses.h"
 #include "LevelUtils.h"
-#if WITH_NOVODEX
-#include "UnNovodexSupport.h"
-#endif
 
 #include "EngineSequenceClassesProfile.h"
 #include "EngineAnimClasses.h"
 #include "DynamicLightEnvironmentComponent.h"
 
 IMPLEMENT_CLASS(AEmitter);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AEmitterCameraLensEffectBase);
+#endif
 
 IMPLEMENT_CLASS(UParticleSystem);
 IMPLEMENT_CLASS(UParticleSystemComponent);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UParticleSystemReplay);
+#endif
+
+#if UE3_RETAIL_TD && defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+static_assert(sizeof(AActor) == 0x1c0, "Retail actor base");
+static_assert(sizeof(AEmitter) == 0x1c8, "Retail emitter actor");
+static_assert(offsetof(AEmitter, ParticleSystemComponent) == 0x1c0, "Retail emitter owner");
+static_assert(sizeof(UParticleSystem) == 0xe4, "Retail particle system");
+
+namespace
+{
+	struct FParticleNative
+	{
+		const TCHAR* Name;
+		Native Callback;
+	};
+
+	template <INT N>
+	const Native* FindParticleNative(const TCHAR* Name, const FParticleNative (&Table)[N])
+	{
+		for (INT Index = 0; Index < N; ++Index)
+		{
+			if (appStrcmp(Name, Table[Index].Name) == 0)
+			{
+				return &Table[Index].Callback;
+			}
+		}
+		return NULL;
+	}
+
+#define PARTICLE_NATIVE(Owner, Method) { TEXT("int" #Owner "exec" #Method), static_cast<Native>(&Owner::exec##Method) }
+	const Native* FindEmitterNative(const TCHAR* Name)
+	{
+		static const FParticleNative Table[] = {
+			PARTICLE_NATIVE(AEmitter, SetTemplate),
+		};
+		return FindParticleNative(Name, Table);
+	}
+
+	const Native* FindParticleSystemNative(const TCHAR* Name)
+	{
+		static const FParticleNative Table[] = {
+			PARTICLE_NATIVE(UParticleSystem, SetLODDistance),
+			PARTICLE_NATIVE(UParticleSystem, SetCurrentLODMethod),
+			PARTICLE_NATIVE(UParticleSystem, GetLODDistance),
+			PARTICLE_NATIVE(UParticleSystem, GetLODLevelCount),
+			PARTICLE_NATIVE(UParticleSystem, GetCurrentLODMethod),
+		};
+		return FindParticleNative(Name, Table);
+	}
+
+	const Native* FindParticleSystemComponentNative(const TCHAR* Name)
+	{
+		static const FParticleNative Table[] = {
+			PARTICLE_NATIVE(UParticleSystemComponent, ResetToDefaults),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetActive),
+			PARTICLE_NATIVE(UParticleSystemComponent, ClearParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetMaterialParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetActorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetColorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetVectorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetFloatParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetMaterialParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetActorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetColorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetVectorParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetFloatParameter),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetEditorLODLevel),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetLODLevel),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetEditorLODLevel),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetLODLevel),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamTargetStrength),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamTargetTangent),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamTargetPoint),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamSourceStrength),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamSourceTangent),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamSourcePoint),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamDistance),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamEndPoint),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamTessellationFactor),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetBeamType),
+			PARTICLE_NATIVE(UParticleSystemComponent, RewindEmitterInstances),
+			PARTICLE_NATIVE(UParticleSystemComponent, RewindEmitterInstance),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetKillOnCompleted),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetKillOnDeactivate),
+			PARTICLE_NATIVE(UParticleSystemComponent, GetSkipUpdateDynamicDataDuringTick),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetSkipUpdateDynamicDataDuringTick),
+			PARTICLE_NATIVE(UParticleSystemComponent, KillParticlesForced),
+			PARTICLE_NATIVE(UParticleSystemComponent, DeactivateSystem),
+			PARTICLE_NATIVE(UParticleSystemComponent, ActivateSystem),
+			PARTICLE_NATIVE(UParticleSystemComponent, SetTemplate),
+		};
+		return FindParticleNative(Name, Table);
+	}
+
+#undef PARTICLE_NATIVE
+}
+
+void InitializeRetailEmitterRegistrant(INT& Lookup)
+{
+	AEmitter::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindEmitterNative);
+}
+
+void InitializeRetailParticleSystemRegistrant(INT& Lookup)
+{
+	UParticleSystem::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindParticleSystemNative);
+}
+
+void InitializeRetailParticleSystemComponentRegistrant(INT& Lookup)
+{
+	UParticleSystemComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindParticleSystemComponentNative);
+}
+#endif
 
 /** Whether to allow particle systems to perform work. */
 UBOOL GIsAllowingParticles = TRUE;
@@ -478,6 +595,7 @@ void Particle_ModifyVectorDistribution(UDistributionVector* pkDistribution, FVec
 /*-----------------------------------------------------------------------------
 	AEmitter implementation.
 -----------------------------------------------------------------------------*/
+#if !UE3_RETAIL_TD
 void AEmitter::Spawned()
 {
 	Super::Spawned();
@@ -517,6 +635,7 @@ void AEmitter::PostBeginPlay()
 UBOOL AEmitter::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 {
 	UBOOL bResult = Super::Tick(DeltaTime, TickType);
+#if !UE3_RETAIL_TD
 	if (bResult)
 	{
 		// Process events here...
@@ -617,8 +736,11 @@ UBOOL AEmitter::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 		}
 	}
 
+#endif
 	return bResult;
 }
+
+#endif
 
 void AEmitter::SetTemplate(UParticleSystem* NewTemplate, UBOOL bDestroyOnFinish)
 {
@@ -626,10 +748,12 @@ void AEmitter::SetTemplate(UParticleSystem* NewTemplate, UBOOL bDestroyOnFinish)
 	{
 		FComponentReattachContext ReattachContext(ParticleSystemComponent);
 		ParticleSystemComponent->SetTemplate(NewTemplate);
+#if !UE3_RETAIL_TD
 		if (bPostUpdateTickGroup)
 		{
 			ParticleSystemComponent->SetTickGroup(TG_PostUpdateWork);
 		}
+#endif
 	}
 	bDestroyOnSystemFinish = bDestroyOnFinish;
 }
@@ -863,6 +987,7 @@ void UParticleSystem::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	//cap the WarmupTickRate to realistic values
 	if (WarmupTickRate <= 0)
 	{
@@ -873,6 +998,7 @@ void UParticleSystem::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 		WarmupTickRate = WarmupTime;
 	}
 
+#endif
 	ThumbnailImageOutOfDate = TRUE;
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
@@ -881,7 +1007,7 @@ void UParticleSystem::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 void UParticleSystem::PreSave()
 {
 	Super::PreSave();
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
 	// Ensure that soloing is undone...
 	for (INT EmitterIdx = 0; EmitterIdx < Emitters.Num(); EmitterIdx++)
 	{
@@ -930,7 +1056,9 @@ void UParticleSystem::PostLoad()
 			UMaterial* UMat = NULL;
 			UParticleSpriteEmitter* SpriteEmitter = Cast<UParticleSpriteEmitter>(Emitter);
 
+#if !UE3_RETAIL_TD
 			if (SpriteEmitter->bCookedOut == FALSE)
+#endif
 			{
 				UParticleLODLevel* LODLevel = SpriteEmitter->LODLevels(0);
 				check(LODLevel);
@@ -1021,6 +1149,7 @@ void UParticleSystem::PostLoad()
 		CurveEdSetup->ResetTabs();
 	}
 
+#if !UE3_RETAIL_TD
 	if (LODSettings.Num() == 0)
 	{
 		if (Emitters.Num() > 0)
@@ -1050,6 +1179,7 @@ void UParticleSystem::PostLoad()
 		}
 	}
 
+#endif
 	// Add default LOD Distances
 	if( LODDistances.Num() == 0 && Emitters.Num() > 0 )
 	{
@@ -1069,7 +1199,9 @@ void UParticleSystem::PostLoad()
 		if (Emitters.Num() == 0)
 		{
 			LODDistances.Empty();
+#if !UE3_RETAIL_TD
 			LODSettings.Empty();
+#endif
 		}
 	}
 
@@ -1249,7 +1381,9 @@ void UParticleSystem::PostLoad()
 #endif
 
 	// Set up the SoloTracking...
+#if !UE3_RETAIL_TD
 	SetupSoloing();
+#endif
 }
 
 /**
@@ -1340,6 +1474,7 @@ void UParticleSystem::GetParametersUtilized(TArray<TArray<FString> >& ParticleSy
 /**
  *	Setup the soloing information... Obliterates all current soloing.
  */
+#if !UE3_RETAIL_TD
 void UParticleSystem::SetupSoloing()
 {
 #if WITH_EDITOR
@@ -1523,6 +1658,7 @@ UBOOL UParticleSystem::TurnOffSoloing()
 /**
  *	Editor helper function for setting the LOD validity flags used in Cascade.
  */
+#endif
 void UParticleSystem::SetupLODValidity()
 {
 	for (INT EmitterIdx = 0; EmitterIdx < Emitters.Num(); EmitterIdx++)
@@ -2091,6 +2227,7 @@ void UParticleSystemComponent::PostLoad()
 	}
 	bIsViewRelevanceDirty = TRUE;
 
+#if !UE3_RETAIL_TD
 	// If the net index is not NONE (it was loaded from a level), the Ref Count needs to be incremented because it is transient
 	if (GetNetIndex() != INDEX_NONE)
 	{
@@ -2101,6 +2238,7 @@ void UParticleSystemComponent::PostLoad()
 		}
 	}
 
+#endif
 	// Initialize the system to avoid hitching
 	//@todo.SAS. Do we want to make this a flag on the PSys?
 	InitializeSystem();
@@ -2184,6 +2322,11 @@ void UParticleSystemComponent::Attach()
 		Template = NULL;
 	}
 
+#if UE3_RETAIL_TD
+	if (Template)
+	{
+		bAcceptsLights = Template->bLit;
+#else
 	UBOOL bAttachLightEnvToOwner = FALSE;
 	if (Template)
 	{
@@ -2278,6 +2421,7 @@ void UParticleSystemComponent::Attach()
 			}
 		}
 
+#endif
 		if (Template->bHasPhysics)
 		{
 			TickGroup = TG_PreAsyncWork;
@@ -2318,12 +2462,15 @@ void UParticleSystemComponent::Attach()
 
 	bJustAttached = TRUE;
 
+#if !UE3_RETAIL_TD
 	if (bAttachLightEnvToOwner)
 	{
 		// Attach the light environment component to Owner
 		// Attaching a DLE may attach components using it, so we do this after the call to Super::Attach() above to avoid re-entry.
 		Owner->AttachComponent(LightEnvironment);
 	}
+#endif
+
 }
 
 void UParticleSystemComponent::UpdateTransform()
@@ -2401,6 +2548,7 @@ void UParticleSystemComponent::UpdateDynamicData()
  *
  * @return	The newly created dynamic data, or NULL on failure
  */
+#if !UE3_RETAIL_TD
 FDynamicEmitterDataBase* UParticleSystemComponent::CreateDynamicDataFromReplay( FParticleEmitterInstance* EmitterInstance, 
 	const FDynamicEmitterReplayDataBase* EmitterReplayData, UBOOL bSelected )
 {
@@ -2579,6 +2727,7 @@ FDynamicEmitterDataBase* UParticleSystemComponent::CreateDynamicDataFromReplay( 
  *
  * @return	Returns the dynamic data to render this frame
  */
+#endif
 FParticleDynamicData* UParticleSystemComponent::CreateDynamicData()
 {
 	FParticleDynamicData* ParticleDynamicData = new FParticleDynamicData();
@@ -2587,6 +2736,25 @@ FParticleDynamicData* UParticleSystemComponent::CreateDynamicData()
 		INC_DWORD_STAT(STAT_DynamicPSysCompCount);
 		INC_DWORD_STAT_BY(STAT_DynamicPSysCompMem, sizeof(FParticleDynamicData));
 	}
+#if UE3_RETAIL_TD
+	if (!bForcedInActive)
+	{
+		const UBOOL bSelected = IsOwnerSelected();
+		ParticleDynamicData->DynamicEmitterDataArray.Empty(EmitterInstances.Num());
+		for (INT Index = 0; Index < EmitterInstances.Num(); ++Index)
+		{
+			FParticleEmitterInstance* Instance = EmitterInstances(Index);
+			if (Instance)
+			{
+				FDynamicEmitterDataBase* Packet = Instance->GetDynamicData(bSelected);
+				if (Packet)
+				{
+					ParticleDynamicData->DynamicEmitterDataArray.AddItem(Packet);
+				}
+			}
+		}
+	}
+#else
 	if (Template)
 	{
 		ParticleDynamicData->SystemPositionForMacroUVs = LocalToWorld.TransformFVector(Template->MacroUVPosition);
@@ -2712,6 +2880,7 @@ FParticleDynamicData* UParticleSystemComponent::CreateDynamicData()
 		}
 	}
 
+#endif
 	return ParticleDynamicData;
 }
 
@@ -2719,6 +2888,36 @@ FParticleDynamicData* UParticleSystemComponent::CreateDynamicData()
 
 void UParticleSystemComponent::UpdateDynamicData(FParticleSystemSceneProxy* Proxy)
 {
+#if UE3_RETAIL_TD
+	if (Proxy)
+	{
+		if (Template && EmitterInstances.Num() &&
+			(bOverrideLODMethod ? LODMethod : Template->LODMethod) == PARTICLESYSTEMLODMETHOD_Automatic)
+		{
+			const FLOAT PendingDistance = Proxy->GetPendingLODDistance();
+			INT BestLOD = 0;
+			while (BestLOD + 1 < Template->LODDistances.Num() &&
+				PendingDistance >= Template->LODDistances(BestLOD + 1))
+			{
+				++BestLOD;
+			}
+			if (LODLevel != BestLOD)
+			{
+				SetLODLevel(BestLOD);
+			}
+		}
+		for (INT Index = 0; Index < EmitterInstances.Num(); ++Index)
+		{
+			const FParticleEmitterInstance* Instance = EmitterInstances(Index);
+			if (Instance && Instance->ActiveParticles > 0)
+			{
+				Proxy->UpdateData(CreateDynamicData());
+				return;
+			}
+		}
+		Proxy->UpdateData(NULL);
+	}
+#else
 	if (Proxy)
 	{
 		if (EmitterInstances.Num() > 0)
@@ -2765,6 +2964,7 @@ void UParticleSystemComponent::UpdateDynamicData(FParticleSystemSceneProxy* Prox
 			Proxy->UpdateData(NULL);
 		}
 	}
+#endif
 }
 
 void UParticleSystemComponent::UpdateViewRelevance(FParticleSystemSceneProxy* Proxy)
@@ -2784,7 +2984,9 @@ void UParticleSystemComponent::UpdateViewRelevance(FParticleSystemSceneProxy* Pr
 		Proxy->UpdateViewRelevance(TempViewRel);
 	}
 
+#if !UE3_RETAIL_TD
 	bRecacheViewRelevance = FALSE;
+#endif
 }
 
 void UParticleSystemComponent::UpdateLODInformation()
@@ -3004,8 +3206,10 @@ void UParticleSystemComponent::PostEditChangeChainProperty(FPropertyChangedChain
 
 void UParticleSystemComponent::UpdateBounds()
 {
+#if !UE3_RETAIL_TD
 	if (bSkipBoundsUpdate == FALSE)
 	{
+#endif
 		FBox BoundingBox;
 		BoundingBox.Init();
 
@@ -3033,7 +3237,9 @@ void UParticleSystemComponent::UpdateBounds()
 		}
 
 		Bounds = FBoxSphereBounds(BoundingBox);
+#if !UE3_RETAIL_TD
 	}
+#endif
 }
 
 void UParticleSystemComponent::Tick(FLOAT DeltaTime)
@@ -3095,16 +3301,19 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 			{
 				bForcedInActive = TRUE;
 
+#if !UE3_RETAIL_TD
 				SpawnEvents.Empty();
 				DeathEvents.Empty();
 				CollisionEvents.Empty();
 				KismetEvents.Empty();
 				AttractorCollisionEvents.Empty();
 
+#endif
 				return;
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		AccumLODDistanceCheckTime += DeltaTime;
 		if ((GIsGame == TRUE) &&  (GbEnableGameThreadLODCalculation == TRUE))
 		{
@@ -3130,9 +3339,11 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 				bLODUpdatePending = FALSE;
 			}
 		}
+#endif
+
 	}
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
 	INT LocalEditorDetailMode = GSystemSettings.DetailMode;
 	if (GIsEditor && !GIsGame)
 	{
@@ -3144,7 +3355,11 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 #endif
 
 	bForcedInActive = FALSE;
+#if UE3_RETAIL_TD
+	DeltaTime *= GetOwner() ? GetOwner()->CustomTimeDilation : 1.0f;
+#else
 	DeltaTime *= (GetOwner() ? GetOwner()->CustomTimeDilation : 1.f) * CustomTimeDilation;
+#endif
 
 	AccumTickTime += DeltaTime;
 
@@ -3167,24 +3382,28 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Orient the Z axis toward the camera
 	if (Template->bOrientZAxisTowardCamera)
 	{
 		OrientZAxisTowardCamera();
 	}
 
+#endif
 	if (Template->SystemUpdateMode == EPSUM_FixedTime)
 	{
 		// Use the fixed delta time!
 		DeltaTime = Template->UpdateTime_Delta;
 	}
 
+#if !UE3_RETAIL_TD
 	// Clear out the events.
 	SpawnEvents.Empty();
 	DeathEvents.Empty();
 	CollisionEvents.Empty();
 	AttractorCollisionEvents.Empty();
 
+#endif
 	// Tick Subemitters.
 	INT TotalActiveParticles = 0;
 	INT EmitterIndex;
@@ -3215,6 +3434,7 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Now, process any events that have occurred.
 	for (EmitterIndex = 0; EmitterIndex < EmitterInstances.Num(); EmitterIndex++)
 	{
@@ -3239,6 +3459,7 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 	// Clear out the Kismet events, as they should have been processed by now...
 	KismetEvents.Empty();
 
+#endif
 	// Indicate that we have been ticked since being attached.
 	bJustAttached = FALSE;
 
@@ -3287,6 +3508,13 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 			}
 		}
 
+#if UE3_RETAIL_TD
+		const FBox NewBounds = Bounds.GetBox() + BoundingBox;
+		if (NewBounds.Min != Bounds.GetBox().Min || NewBounds.Max != Bounds.GetBox().Max)
+		{
+			ConditionalUpdateTransform();
+		}
+#else
 		TimeSinceLastForceUpdateTransform += DeltaTime;
 		// Only update the primitive's bounding box in the octree if the system bounding box has gotten larger.
 		if(!Bounds.GetBox().IsInside(BoundingBox.Min) 
@@ -3297,6 +3525,8 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 			ConditionalUpdateTransform();
 			TimeSinceLastForceUpdateTransform = 0.0f;
 		}
+#endif
+
 	}
 
 	PartSysVelocity = (LocalToWorld.GetOrigin() - OldPosition) / DeltaTime;
@@ -3319,7 +3549,7 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
 	}
 #endif
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
 	if (GIsEditor && !GIsGame)
 	{
 		// Reset the global Detail Level setting that was altered earlier in this function
@@ -3334,6 +3564,7 @@ void UParticleSystemComponent::Tick(FLOAT DeltaTime)
  *
  * @return TRUE if the primitive supports motion blur velocity rendering in its generated meshes
  */
+#if !UE3_RETAIL_TD
 UBOOL UParticleSystemComponent::HasMotionBlurVelocityMeshes() const
 {
 	for( INT InstanceIndex=0; InstanceIndex<EmitterInstances.Num(); InstanceIndex++ )
@@ -3398,6 +3629,7 @@ UBOOL UParticleSystemComponent::LODLevelHasMotionBlurVelocityMeshes(INT InLODInd
 }
 
 // If particles have not already been initialised (ie. EmitterInstances created) do it now.
+#endif
 void UParticleSystemComponent::InitParticles()
 {
 	if (IsTemplate() == TRUE)
@@ -3408,10 +3640,12 @@ void UParticleSystemComponent::InitParticles()
 	if (Template != NULL)
 	{
 		WarmupTime = Template->WarmupTime;
+#if !UE3_RETAIL_TD
 		WarmupTickRate = Template->WarmupTickRate;
 
 		bSkipSpawnCountCheck = Template->bSkipSpawnCountCheck;
 
+#endif
 		// If nothing is initialized, create EmitterInstances here.
 		if (EmitterInstances.Num() == 0)
 		{
@@ -3444,6 +3678,7 @@ void UParticleSystemComponent::InitParticles()
 		}
 		else
 		{
+#if !UE3_RETAIL_TD
 			// create new instances as needed
 			for (INT Idx = 0; Idx < Template->Emitters.Num(); Idx++)
 			{
@@ -3453,6 +3688,7 @@ void UParticleSystemComponent::InitParticles()
 					Instance->SetHaltSpawning(FALSE);
 				}
 			}
+#endif
 			while (EmitterInstances.Num() < Template->Emitters.Num())
 			{
 				INT					Index	= EmitterInstances.Num();
@@ -3694,8 +3930,12 @@ void UParticleSystemComponent::SetTemplate(class UParticleSystem* NewTemplate)
 				InitializeSystem();
 			}
 
+#if UE3_RETAIL_TD
+			bAcceptsLights = NewTemplate->bLit;
+#else
 			bAcceptsLights = (LODLevel >= 0 && LODLevel < NewTemplate->LODSettings.Num() && NewTemplate->LODSettings.Num() > 0) ? 
 				NewTemplate->LODSettings(LODLevel).bLit : FALSE;
+#endif
 
 			if ((SceneInfo == NULL) || bResetInstances)
 			{
@@ -3759,6 +3999,7 @@ if (Template)
 
 	if( GIsAllowingParticles && bDetailModeAllowsRendering )
 	{
+#if !UE3_RETAIL_TD
 		// Force an LOD update
 		if ((GIsGame == TRUE) && (LODMethod == PARTICLESYSTEMLODMETHOD_DirectSet))
 		{
@@ -3783,6 +4024,7 @@ if (Template)
 			bLODUpdatePending = TRUE;
 		}
 
+#endif
 		if (bFlagAsJustAttached)
 		{
 			bJustAttached = TRUE;
@@ -3802,6 +4044,17 @@ if (Template)
 			BeginDeferredUpdateTransform();
 		}
 
+#if UE3_RETAIL_TD
+		if (EmitterInstances.Num() && !GIsGame)
+		{
+			RewindEmitterInstances();
+		}
+		else
+		{
+			InitializeSystem();
+		}
+
+#else
 		// if no instances, or recycling
 		if (EmitterInstances.Num() == 0 || (GIsGame && (!bAutoActivate || bHasBeenActivated)))
 		{
@@ -3823,6 +4076,7 @@ if (Template)
 		// Flag the system as having been activated at least once
 		bHasBeenActivated = TRUE;
 
+#endif
 		INT DesiredLODLevel = 0;
 		UBOOL bCalculateLODLevel = 
 			(bOverrideLODMethod == TRUE) ? (LODMethod != PARTICLESYSTEMLODMETHOD_DirectSet) : 
@@ -3873,6 +4127,12 @@ if (Template)
 			bWarmingUp = TRUE;
 			ResetBurstLists();
 
+#if UE3_RETAIL_TD
+			const FLOAT NativeWarmupTimeStep = 0.096f;
+			WarmupTime = Min(WarmupTime, 4.0f);
+			FLOAT WarmupElapsed = 0.0f;
+			const FLOAT WarmupTimestep = NativeWarmupTimeStep;
+#else
 			FLOAT WarmupElapsed = 0.f;
 			FLOAT WarmupTimestep = 0.032f;
 			if (WarmupTickRate > 0)
@@ -3880,6 +4140,7 @@ if (Template)
 				WarmupTimestep = (WarmupTickRate <= WarmupTime) ? WarmupTickRate : WarmupTime;
 			}
 
+#endif
 			while (WarmupElapsed < WarmupTime)
 			{
 				Tick(WarmupTimestep);
@@ -3982,6 +4243,7 @@ void UParticleSystemComponent::ResetToDefaults()
 	}
 }
 
+#if !UE3_RETAIL_TD
 void UParticleSystemComponent::SetStopSpawning(INT InEmitterIndex,UBOOL bInStopSpawning)
 {
 	if ((InEmitterIndex >= 0) && (InEmitterIndex < EmitterInstances.Num()))
@@ -4005,6 +4267,7 @@ void UParticleSystemComponent::SetStopSpawning(INT InEmitterIndex,UBOOL bInStopS
 	}
 }
 
+#endif
 void UParticleSystemComponent::UpdateInstances()
 {
 	SCOPE_CYCLE_COUNTER(STAT_ParticleUpdateInstancesTime);
@@ -4027,6 +4290,7 @@ UBOOL UParticleSystemComponent::HasCompleted()
 {
 	UBOOL bHasCompleted = TRUE;
 
+#if !UE3_RETAIL_TD
 	// If we're currently capturing or replaying captured frames, then we'll stay active for that
 	if( ReplayState != PRS_Disabled )
 	{
@@ -4035,6 +4299,7 @@ UBOOL UParticleSystemComponent::HasCompleted()
 		// the scene, so we'll force the system to stay alive!
 		return FALSE;
 	}
+#endif
 
 	for (INT i=0; i<EmitterInstances.Num(); i++)
 	{
@@ -4119,6 +4384,7 @@ void UParticleSystemComponent::InitializeSystem()
 			return;
 		}
 
+#if !UE3_RETAIL_TD
 		if( Template != NULL )
 		{
 			EmitterDelay = Template->Delay;
@@ -4130,6 +4396,7 @@ void UParticleSystemComponent::InitializeSystem()
 			}
 		}
 
+#endif
 		// Allocate the emitter instances and particle data
 		InitParticles();
 		if (IsAttached())
@@ -4370,7 +4637,9 @@ void UParticleSystemComponent::CacheViewRelevanceFlags(class UParticleSystem* Ne
 			}
 		}
 		bIsViewRelevanceDirty = FALSE;
+#if !UE3_RETAIL_TD
 		bRecacheViewRelevance = TRUE;
+#endif
 	}
 }
 
@@ -4724,7 +4993,11 @@ INT UParticleSystemComponent::DetermineLODLevelForLocation(const FVector& Effect
 
 				if (PlayerController->PlayerCamera != NULL)
 				{
+#if UE3_RETAIL_TD
+					POVLoc = PlayerController->PlayerCamera->CameraCache.POV.Location;
+#else
 					POVLoc = PlayerController->PlayerCamera->LastFrameCameraCache.POV.Location;
+#endif
 				}
 				else
 				{
@@ -4773,7 +5046,11 @@ FLOAT UParticleSystemComponent::GetMaxLifespan()
 {
 	if (Template != NULL)
 	{
+#if UE3_RETAIL_TD
+		return Template->GetMaxLifespan(0.0f);
+#else
 		return Template->GetMaxLifespan(EmitterDelay);
+#endif
 	}
 	return 0.0f;
 }
@@ -4799,6 +5076,11 @@ void UParticleSystemComponent::SetLODLevel(INT InLODLevel)
 	INT NewLODLevel = Clamp(InLODLevel + GSystemSettings.ParticleLODBias,0,Template->GetLODLevelCount()-1);
 	if (LODLevel != NewLODLevel)
 	{
+#if UE3_RETAIL_TD
+		LODLevel = NewLODLevel;
+		bIsViewRelevanceDirty = TRUE;
+
+#else
 		bRecacheViewRelevance = TRUE;
 
 		const UBOOL bHasMotionBlur = LODLevelHasMotionBlurVelocityMeshes(LODLevel);
@@ -4821,6 +5103,7 @@ void UParticleSystemComponent::SetLODLevel(INT InLODLevel)
 			BeginDeferredReattach();
 		}
 
+#endif
 		for (INT i=0; i<EmitterInstances.Num(); i++)
 		{
 			FParticleEmitterInstance* Instance = EmitterInstances(i);
@@ -5419,6 +5702,7 @@ void UParticleSystemComponent::GetUsedMaterials( TArray<UMaterialInterface*>& Ou
  *	@param	InLocation			The location of the particle when the event fired.
  *	@param	InVelocity			The velocity of the particle when the event fired.
  */
+#if !UE3_RETAIL_TD
 void UParticleSystemComponent::ReportEventSpawn(FName& InEventName, FLOAT InEmitterTime, 
 	FVector& InLocation, FVector& InVelocity)
 {
@@ -5539,6 +5823,7 @@ void UParticleSystemComponent::ReportEventKismet(FName& InEventName, FLOAT InEmi
 	KismetData->Normal = InNormal;
 }
 
+#endif
 void UParticleSystemComponent::KillParticlesForced()
 {
 	for (INT EmitterIndex=0;EmitterIndex<EmitterInstances.Num();EmitterIndex++)
@@ -5588,6 +5873,7 @@ UBOOL UParticleSystemComponent::GetSkipUpdateDynamicDataDuringTick()
 /**
  *	Function for setting the bSkipBoundsUpdate flag.
  */
+#if !UE3_RETAIL_TD
 void UParticleSystemComponent::SetSkipBoundsUpdate(UBOOL bInSkipBoundsUpdate)
 {
 	bSkipBoundsUpdate = bInSkipBoundsUpdate;
@@ -5631,6 +5917,7 @@ UParticleSystemReplay* UParticleSystemComponent::FindReplayClipForIDNumber( cons
  *
  * @param AnimNotifyData The AnimNotify_Trails which will have all of the various params on it
  */
+#endif
 void UParticleSystemComponent::TrailsNotify(const UAnimNotify_Trails* AnimNotifyData)
 {
 	for (INT InstIdx = 0; InstIdx < EmitterInstances.Num(); InstIdx++)
@@ -5677,6 +5964,7 @@ void UParticleSystemComponent::TrailsNotifyEnd(const UAnimNotify_Trails* AnimNot
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** UParticleSystemReplay serialization */
 void UParticleSystemReplay::Serialize( FArchive& Ar )
 {
@@ -5779,6 +6067,9 @@ FArchive& operator<<( FArchive& Ar, FParticleEmitterReplayFrame& Obj )
 }
 
 
+#endif
+
+#if !UE3_RETAIL_TD
 void AEmitterCameraLensEffectBase::UpdateLocation(const FVector& CamLoc, const FRotator& CamRot, FLOAT CamFOVDeg)
 {
 	FRotationMatrix M(CamRot);
@@ -5803,3 +6094,4 @@ void AEmitterCameraLensEffectBase::UpdateLocation(const FVector& CamLoc, const F
 	// the camera.
 	ConditionalUpdateComponents();
 }
+#endif

@@ -19,6 +19,15 @@ public:
 
 	virtual void FillDeclElements(FVertexDeclarationElementList& Elements, INT& Offset)
 	{
+#if UE3_RETAIL_TD
+		Elements.AddItem(FVertexElement(0, 0x00, VET_Float3, VEU_Position, 0));
+		Elements.AddItem(FVertexElement(0, 0x0c, VET_Float3, VEU_Normal, 0));
+		Elements.AddItem(FVertexElement(0, 0x18, VET_Float3, VEU_Tangent, 0));
+		Elements.AddItem(FVertexElement(0, 0x24, VET_Float2, VEU_TextureCoordinate, 0));
+		Elements.AddItem(FVertexElement(0, 0x2c, VET_Float1, VEU_BlendWeight, 0));
+		Elements.AddItem(FVertexElement(0, 0x30, VET_Float4, VEU_TextureCoordinate, 1));
+		Offset = sizeof(FParticleBeamTrailVertex);
+#else
 		/** The stream to read the vertex position from.		*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float3,VEU_Position,0));
 		Offset += sizeof(FLOAT) * 3;
@@ -37,6 +46,7 @@ public:
 		/** The stream to read the texture coordinates from.	*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float4,VEU_TextureCoordinate,0));
 		Offset += sizeof(FLOAT) * 4;
+#endif
 	}
 
 	virtual void InitRHI()
@@ -106,6 +116,7 @@ FVertexFactoryShaderParameters* FParticleBeamTrailVertexFactory::ConstructShader
 /**
  * Should we cache the material's shadertype on this platform with this vertex factory? 
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleBeamTrailDynamicParameterVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
 	return ((Material->IsUsedWithBeamTrails() && Material->GetUsesDynamicParameter()) || Material->IsSpecialEngineMaterial()) && !Material->IsUsedWithDecals();
@@ -128,6 +139,7 @@ void FParticleBeamTrailDynamicParameterVertexFactory::InitRHI()
 
 ///////////////////////////////////////////////////////////////////////////////
 
+#endif
 void FParticleBeamTrailVertexFactoryShaderParameters::Set(FShader* VertexShader,const FVertexFactory* VertexFactory,const FSceneView& View) const
 {
 	FParticleBeamTrailVertexFactory* ParticleVF = (FParticleBeamTrailVertexFactory*)VertexFactory;
@@ -172,5 +184,7 @@ void FParticleBeamTrailVertexFactoryShaderParameters::SetMesh(FShader* VertexSha
 
 ///////////////////////////////////////////////////////////////////////////////
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleBeamTrailVertexFactory,"ParticleBeamTrailVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE,VER_BEAM_TRAIL_DYNAMIC_PARAMETER,0);
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleBeamTrailDynamicParameterVertexFactory,"ParticleBeamTrailVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE, VER_BEAM_TRAIL_DYNAMIC_PARAMETER,0);
+#endif

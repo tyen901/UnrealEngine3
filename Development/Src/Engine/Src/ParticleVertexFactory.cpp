@@ -19,6 +19,15 @@ public:
 
 	virtual void FillDeclElements(FVertexDeclarationElementList& Elements, INT& Offset)
 	{
+#if UE3_RETAIL_TD
+		Elements.AddItem(FVertexElement(0, 0x00, VET_Float3, VEU_Position, 0));
+		Elements.AddItem(FVertexElement(0, 0x0c, VET_Float3, VEU_Normal, 0));
+		Elements.AddItem(FVertexElement(0, 0x18, VET_Float3, VEU_Tangent, 0));
+		Elements.AddItem(FVertexElement(0, 0x24, VET_Float2, VEU_TextureCoordinate, 0));
+		Elements.AddItem(FVertexElement(0, 0x2c, VET_Float1, VEU_BlendWeight, 0));
+		Elements.AddItem(FVertexElement(0, 0x30, VET_Float4, VEU_TextureCoordinate, 1));
+		Offset = sizeof(FParticleSpriteVertex);
+#else
 		/** The stream to read the vertex position from.		*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float3,VEU_Position,0));
 		Offset += sizeof(FLOAT) * 3;
@@ -38,6 +47,7 @@ public:
 		/** The stream to read the texture coordinates from.	*/
 		Elements.AddItem(FVertexElement(0,Offset,VET_Float2,VEU_TextureCoordinate,0));
 		Offset += sizeof(FLOAT) * 2;
+#endif
 #endif
 	}
 
@@ -133,9 +143,10 @@ UBOOL FParticleVertexFactory::ShouldCache(EShaderPlatform Platform, const class 
 void FParticleVertexFactory::ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
 {
 	FVertexFactory::ModifyCompilationEnvironment(Platform, OutEnvironment);
-	OutEnvironment.Definitions.Set(TEXT("PARTICLES_ALLOW_AXIS_ROTATION"),TEXT("1"));
-	// There are only 2 slots required for the axis rotation vectors.
 	OutEnvironment.Definitions.Set(TEXT("NUM_AXIS_ROTATION_VECTORS"),TEXT("2"));
+#if !UE3_RETAIL_TD
+	OutEnvironment.Definitions.Set(TEXT("PARTICLES_ALLOW_AXIS_ROTATION"),TEXT("1"));
+
 	// Occlusion percentage - currently always enabled for particle systems.
 	OutEnvironment.Definitions.Set(TEXT("USE_OCCLUSION_PERCENTAGE"),TEXT("1"));
 #if ALLOW_INDEXED_PARTICLE_SPRITES
@@ -149,6 +160,7 @@ void FParticleVertexFactory::ModifyCompilationEnvironment(EShaderPlatform Platfo
 	{
 		OutEnvironment.Definitions.Set(TEXT("USE_PARTICLE_VERTEX_INDEX"),TEXT("0"));
 	}
+#endif
 }
 
 /**
@@ -194,6 +206,7 @@ FVertexFactoryShaderParameters* FParticleVertexFactory::ConstructShaderParameter
 /**
  * Should we cache the material's shadertype on this platform with this vertex factory? 
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleDynamicParameterVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
 	return ((Material->IsUsedWithParticleSprites() && Material->GetUsesDynamicParameter()) || Material->IsSpecialEngineMaterial()) && !Material->IsUsedWithDecals();
@@ -235,7 +248,8 @@ UBOOL FParticlePointSpriteVertexFactory::ShouldCache(EShaderPlatform Platform, c
 		);
 }
 
-//
+#endif
+
 void FParticleVertexFactoryShaderParameters::Set(FShader* VertexShader,const FVertexFactory* VertexFactory,const FSceneView& View) const
 {
 	FParticleVertexFactory* ParticleVF = (FParticleVertexFactory*)VertexFactory;
@@ -307,6 +321,7 @@ void FParticleVertexFactoryShaderParameters::Set(FShader* VertexShader,const FVe
 	SetVertexShaderValue(VertexShader->GetVertexShader(),ScreenAlignmentParameter,FVector4((FLOAT)ParticleVF->GetScreenAlignment(),0.0f,0.0f,0.0f));
 	SetVertexShaderValue(VertexShader->GetVertexShader(), ParticleUpRightResultScalarsParameter, UpRightScalarParam);
 
+#if !UE3_RETAIL_TD
 	const EEmitterNormalsMode NormalsMode = (EEmitterNormalsMode)ParticleVF->EmitterNormalsMode;
 	//@todo - use static branching
 	SetVertexShaderValue(VertexShader->GetVertexShader(), NormalsTypeParameter, (FLOAT)ParticleVF->EmitterNormalsMode);
@@ -330,6 +345,7 @@ void FParticleVertexFactoryShaderParameters::Set(FShader* VertexShader,const FVe
 			};
 		SetVertexShaderValue(VertexShader->GetVertexShader(), CornerUVsParameter, CornerUVs);
 	}
+#endif
 }
 
 void FParticleVertexFactoryShaderParameters::SetMesh(FShader* VertexShader, const FMeshBatch& Mesh, INT BatchElementIndex,const FSceneView& View) const
@@ -341,6 +357,8 @@ void FParticleVertexFactoryShaderParameters::SetMesh(FShader* VertexShader, cons
 		);
 }
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleVertexFactory,"ParticleSpriteVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE, VER_SPRITE_SUBUV_VFETCH_SUPPORT,0);
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleDynamicParameterVertexFactory,"ParticleSpriteVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE, VER_SPRITE_SUBUV_VFETCH_SUPPORT,0);
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticlePointSpriteVertexFactory,"ParticleSpriteVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE, VER_SPRITE_SUBUV_VFETCH_SUPPORT,0);
+#endif

@@ -21,7 +21,9 @@ private:
 
 	FShaderParameter InvNumVerticesPerInstanceParameter;
 	FShaderParameter NumVerticesPerInstanceParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter PreViewTranslationParameter;
+#endif
 };
 
 /**

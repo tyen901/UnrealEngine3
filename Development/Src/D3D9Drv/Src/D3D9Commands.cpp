@@ -1091,6 +1091,9 @@ void FD3D9DynamicRHI::DrawSpriteParticles(const FMeshBatch& Mesh)
 	check(Mesh.DynamicVertexData);
 	FDynamicSpriteEmitterData* SpriteData = (FDynamicSpriteEmitterData*)(Mesh.DynamicVertexData);
 
+#if UE3_RETAIL_TD
+	const INT ParticleCount = SpriteData->GetDrawParticleCount();
+#else
 	// Sort the particles if required
 	INT ParticleCount = SpriteData->Source.ActiveParticleCount;
 
@@ -1103,6 +1106,7 @@ void FD3D9DynamicRHI::DrawSpriteParticles(const FMeshBatch& Mesh)
 	{
 		ParticleCount = SpriteData->Source.MaxDrawCount;
 	}
+#endif
 
 	// Render the particles are indexed tri-lists
 	void* OutVertexData = NULL;
@@ -1134,6 +1138,9 @@ void FD3D9DynamicRHI::DrawSubUVParticles(const FMeshBatch& Mesh)
 	check(Mesh.DynamicVertexData);
 	FDynamicSubUVEmitterData* SubUVData = (FDynamicSubUVEmitterData*)(Mesh.DynamicVertexData);
 
+#if UE3_RETAIL_TD
+	const INT ParticleCount = SubUVData->GetDrawParticleCount();
+#else
 	// Sort the particles if required
 	INT ParticleCount = SubUVData->Source.ActiveParticleCount;
 
@@ -1146,6 +1153,7 @@ void FD3D9DynamicRHI::DrawSubUVParticles(const FMeshBatch& Mesh)
 	{
 		ParticleCount = SubUVData->Source.MaxDrawCount;
 	}
+#endif
 
 	// Render the particles are indexed tri-lists
 	void* OutVertexData = NULL;
