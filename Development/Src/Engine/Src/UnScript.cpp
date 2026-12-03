@@ -1719,11 +1719,14 @@ void AActor::execPlaySound( FFrame& Stack, RESULT_DECL )
 	P_GET_UBOOL_OPTX(bStopWhenOwnerDestroyed, FALSE);
 	P_GET_VECTOR_OPTX(SoundLocation, Location);
 	P_GET_UBOOL_OPTX(bNoRepToRelevant, FALSE);
+#if UE3_RETAIL_TD
+	P_GET_UBOOL_OPTX(bPlayOnSelf, TRUE);
+#endif
 	P_FINISH;
 
 	if ( InSoundCue == NULL )
 	{
-#if !CONSOLE
+#if !UE3_RETAIL_TD && !CONSOLE
 		debugf(TEXT("%s PLAYSOUND with no sound cue called from %s"), *GetName(), *Stack.Node->GetName());
 		debugf(TEXT("%s"), *Stack.GetStackTrace() );
 #endif
@@ -1731,14 +1734,24 @@ void AActor::execPlaySound( FFrame& Stack, RESULT_DECL )
 		return;
 	}
 
-	PlaySound(InSoundCue, bNotReplicated, bNoRepToOwner, bStopWhenOwnerDestroyed, &SoundLocation, bNoRepToRelevant);
+	PlaySound(InSoundCue, bNotReplicated, bNoRepToOwner, bStopWhenOwnerDestroyed, &SoundLocation, bNoRepToRelevant
+#if UE3_RETAIL_TD
+		, bPlayOnSelf
+#endif
+	);
 }
 
-void AActor::PlaySound(USoundCue* InSoundCue, UBOOL bNotReplicated/*=FALSE*/, UBOOL bNoRepToOwner/*=FALSE*/, UBOOL bStopWhenOwnerDestroyed/*=FALSE*/, FVector* pSoundLocation/*=NULL*/, UBOOL bNoRepToRelevant/*=FALSE*/)
+void AActor::PlaySound(USoundCue* InSoundCue, UBOOL bNotReplicated/*=FALSE*/, UBOOL bNoRepToOwner/*=FALSE*/, UBOOL bStopWhenOwnerDestroyed/*=FALSE*/, FVector* pSoundLocation/*=NULL*/, UBOOL bNoRepToRelevant/*=FALSE*/
+#if UE3_RETAIL_TD
+	, UBOOL bPlayOnSelf
+#endif
+)
 {
 	if ( InSoundCue == NULL )
 	{
+#if !UE3_RETAIL_TD
 		debugf(NAME_Warning, TEXT("%s::PlaySound: NULL sound cue specified!"), *GetName());
+#endif
 		return;
 	}
 
@@ -1749,7 +1762,7 @@ void AActor::PlaySound(USoundCue* InSoundCue, UBOOL bNotReplicated/*=FALSE*/, UB
 		? *pSoundLocation
 		: Location;
 
-#if !FINAL_RELEASE
+#if !UE3_RETAIL_TD && !FINAL_RELEASE
 	if( GShouldLogAllPlaySoundCalls == TRUE )
 	{
 		warnf( TEXT("%f %s::PlaySound %s  Loc: %s"), WorldInfo->TimeSeconds, *GetName(), *InSoundCue->GetName(), *SoundLocation.ToString() );
@@ -1800,12 +1813,19 @@ void AActor::PlaySound(USoundCue* InSoundCue, UBOOL bNotReplicated/*=FALSE*/, UB
 				APlayerController *NextListener = GEngine->GamePlayers(iPlayers)->Actor;
 				if( NextListener && NextListener->IsLocalPlayerController() )
 				{
+#if UE3_RETAIL_TD
+					if (bPlayOnSelf || NextListener != GetTopPlayerController())
+					{
+						NextListener->HearSound(InSoundCue, this, SoundLocation, bStopWhenOwnerDestroyed);
+					}
+#else
 					// break once someone plays the sound ( so we don't double up on splitscreen )
 					if(NextListener->HearSound(InSoundCue, this, SoundLocation, bStopWhenOwnerDestroyed))
 					{
 						//debugf(TEXT("%s played %s"),*NextListener->GetName(),*InSoundCue->GetPathName());
 						break;
 					}
+#endif
 				}
 			}
 		}
