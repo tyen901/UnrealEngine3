@@ -196,68 +196,6 @@ UBOOL UDecalComponent::IsEnabled() const
 	return bAllowed && ((GIsGame && bShowInGame) || (!GIsGame && bShowInEditor));
 }
 
-/**
- * Builds orthogonal planes from HitLocation, HitNormal, Width, Height and Thickness.
- */
-void UDecalComponent::UpdateOrthoPlanes()
-{
-	enum PlaneIndex
-	{
-		DP_LEFT,
-		DP_RIGHT,
-		DP_FRONT,
-		DP_BACK,
-		DP_NEAR,
-		DP_FAR,
-		DP_NUM
-	};
-
-	// Set the decal's backface direction based on the handedness of the owner frame if it's static decal.
-	bFlipBackfaceDirection = bStaticDecal && Owner ? (Owner->DrawScale3D.X*Owner->DrawScale3D.Y*Owner->DrawScale3D.Z < 0.f ) : FALSE;
-
-	const FVector& Position = Location;
-	const FVector Normal = Orientation.Vector().SafeNormal() * (bFlipBackfaceDirection ? 1.0f : -1.0f);
-	const FRotationMatrix NewFrame( Orientation );
-	const FLOAT OffsetRad = static_cast<FLOAT>( PI*DecalRotation/180. );
-	const FLOAT CosT = appCos( OffsetRad );
-	const FLOAT SinT = appSin( OffsetRad );
-
-	const FMatrix OffsetMatrix(
-		FPlane(1.0f,	0.0f,	0.0f,	0.0f),
-		FPlane(0.0f,	CosT,	SinT,	0.0f),
-		FPlane(0.0f,	-SinT,	CosT,	0.0f),
-		FPlane(0.0f,	0.0f,	0.0f,	1.0f) );
-
-	const FMatrix OffsetFrame( OffsetMatrix*NewFrame );
-
-	const FVector Tangent = -OffsetFrame.GetAxis(1).SafeNormal();
-	const FVector Binormal = OffsetFrame.GetAxis(2).SafeNormal();
-
-	// Ensure the Planes array is correctly sized.
-	if ( Planes.Num() != DP_NUM )
-	{
-		Planes.Empty( DP_NUM );
-		Planes.Add( DP_NUM );
-	}
-
-	const FLOAT TDotP = Tangent | Position;
-	const FLOAT BDotP = Binormal | Position;
-	const FLOAT NDotP = Normal | Position;
-
-	Planes(DP_LEFT)	= FPlane( -Tangent, Width/2.f - TDotP );
-	Planes(DP_RIGHT)= FPlane( Tangent, Width/2.f + TDotP );
-
-	Planes(DP_FRONT)= FPlane( -Binormal, Height/2.f - BDotP );
-	Planes(DP_BACK)	= FPlane( Binormal, Height/2.f + BDotP );
-
-	Planes(DP_NEAR)	= FPlane( Normal, -NearPlane + NDotP );
-	Planes(DP_FAR)	= FPlane( -Normal, FarPlane - NDotP );
-
-	HitLocation = Position;
-	HitNormal = Normal;
-	HitBinormal = Binormal;
-	HitTangent = Tangent;
-}
 
 /**
  * @return		TRUE if Super::IsValidComponent() return TRUE.
@@ -348,6 +286,7 @@ void UDecalComponent::AllocateSortKey()
 	}
 }
 
+#if !UE3_RETAIL_TD
 void UDecalComponent::Attach()
 {
 	// needed to make sure that the render proxy has updated position,tangents
@@ -378,6 +317,7 @@ void UDecalComponent::Attach()
 		}
 	}	
 }
+#endif
 
 void UDecalComponent::SetParentToWorld(const FMatrix& ParentToWorld)
 {
@@ -538,6 +478,7 @@ static void FORCENOINLINE EnqueueDecalRenderDataDeletion( FDecalRenderData* Deca
 /**
  * Attaches to static receivers.
  */
+#if !UE3_RETAIL_TD
 void UDecalComponent::AttachToStaticReceivers()
 {
 	if ( !IsEnabled() || bMovableDecal )
@@ -643,6 +584,7 @@ void UDecalComponent::AttachToStaticReceivers()
 	// free the static receiver data serialized for the decal after copying it as decal render data
 	FreeStaticReceivers();
 }
+#endif
 
 /**
  * Updates ortho planes, computes the receiver set, and connects to a decal manager.
@@ -972,6 +914,7 @@ void UDecalComponent::AttachReceiver(UPrimitiveComponent* Receiver)
 /**
  * Disconnects the decal from its manager and detaches receivers.
  */
+#if !UE3_RETAIL_TD
 void UDecalComponent::DetachFromReceivers()
 {
 	for ( INT ReceiverIndex = 0 ; ReceiverIndex < DecalReceivers.Num() ; ++ReceiverIndex )
@@ -1069,6 +1012,7 @@ void UDecalComponent::ReleaseResources(UBOOL bBlockOnRelease, UPrimitiveComponen
 		ReleaseResourcesFence->Wait();
 	}
 }
+#endif
 
 void UDecalComponent::BeginPlay()
 {

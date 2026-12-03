@@ -413,7 +413,12 @@ public:
 	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
 
 protected:
+#if UE3_RETAIL_TD
+	void AttachDecalRenderData(UPrimitiveComponent* Receiver, FDecalRenderData* RenderData, const FDecalState* State);
+	void ReleaseResources(UBOOL bBlockOnRelease);
+#else
 	void ReleaseResources(UBOOL bBlockOnRelease, UPrimitiveComponent* Receiver=NULL);
+#endif
 
 	// ActorComponent interface.
 	virtual void Attach();
@@ -510,9 +515,11 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(ADecalManager,-1,execAreDynamicDecalsEnabled);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UDecalComponent,-1,execIsWaitingForResetToDefaultsToComplete);
 AUTOGENERATE_FUNCTION(UDecalComponent,-1,execGetDecalMaterial);
 AUTOGENERATE_FUNCTION(UDecalComponent,-1,execSetDecalMaterial);
+#endif
 AUTOGENERATE_FUNCTION(UDecalComponent,-1,execResetToDefaults);
 
 #ifndef NAMES_ONLY
@@ -546,9 +553,11 @@ FNativeFunctionLookup GEngineADecalManagerNatives[] =
 
 FNativeFunctionLookup GEngineUDecalComponentNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UDecalComponent, execIsWaitingForResetToDefaultsToComplete)
 	MAP_NATIVE(UDecalComponent, execGetDecalMaterial)
 	MAP_NATIVE(UDecalComponent, execSetDecalMaterial)
+#endif
 	MAP_NATIVE(UDecalComponent, execResetToDefaults)
 	{NULL, NULL}
 };
@@ -565,7 +574,9 @@ VERIFY_CLASS_OFFSET_NODIE(ADecalManager,DecalManager,DecalTemplate)
 VERIFY_CLASS_OFFSET_NODIE(ADecalManager,DecalManager,ActiveDecals)
 VERIFY_CLASS_SIZE_NODIE(ADecalManager)
 VERIFY_CLASS_OFFSET_NODIE(UDecalComponent,DecalComponent,DecalMaterial)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UDecalComponent,DecalComponent,ParentRelLocRotMatrix)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UDecalComponent)
 VERIFY_CLASS_OFFSET_NODIE(UActorFactoryDecal,ActorFactoryDecal,DecalMaterial)
 VERIFY_CLASS_SIZE_NODIE(UActorFactoryDecal)
