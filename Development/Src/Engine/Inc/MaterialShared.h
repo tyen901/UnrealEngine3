@@ -662,6 +662,13 @@ enum ECoordTransformUsage
 /**
  * A material.
  */
+#if UE3_RETAIL_TD
+inline EMaterialShaderQuality RetailMaterialResourceSlot(EShaderPlatform Platform)
+{
+	return Platform == SP_PCD3D_SM2 ? MSQ_LOW : MSQ_HIGH;
+}
+#endif
+
 class FMaterial
 {
 	friend class FMaterialPixelShaderParameters;
@@ -801,9 +808,14 @@ public:
 	/** Entry point for compiling a specific material property.  This must call SetMaterialProperty. */
 	virtual INT CompileProperty(EMaterialProperty Property,FMaterialCompiler* Compiler) const = 0;
 	virtual UBOOL IsTwoSided() const = 0;
+#if UE3_RETAIL_TD
+	UBOOL RequiresTwoSidedBackfacePass() const;
+#endif
+#if !UE3_RETAIL_TD
 	virtual UBOOL RenderTwoSidedSeparatePass() const = 0;
 	virtual UBOOL RenderLitTranslucencyPrepass() const = 0;
 	virtual UBOOL RenderLitTranslucencyDepthPostpass() const = 0;
+#endif
 	virtual UBOOL NeedsDepthTestDisabled() const = 0;
 	virtual UBOOL AllowsFog() const { return TRUE; }
 	virtual UBOOL UsesOneLayerDistortion() const { return FALSE; }
@@ -811,8 +823,10 @@ public:
 	virtual UBOOL IsLightFunction() const = 0;
 	virtual UBOOL IsWireframe() const = 0;
 	virtual UBOOL IsDistorted() const = 0;
+#if !UE3_RETAIL_TD
 	virtual UBOOL HasSubsurfaceScattering() const = 0;
 	virtual UBOOL HasSeparateTranslucency() const = 0;
+#endif
 	virtual UBOOL IsSpecialEngineMaterial() const = 0;
 	virtual UBOOL IsTerrainMaterial() const = 0;
 	virtual UBOOL IsSpecularAllowed() const { return TRUE; }
@@ -851,7 +865,9 @@ public:
 	virtual FLOAT GetImageReflectionNormalDampening() const { return 1.0f; }
 	virtual FLOAT GetShadowDepthBias() const { return 0.0f; }
 	virtual UBOOL UsesPerPixelCameraVector() const { return FALSE; }
+#if !UE3_RETAIL_TD
 	virtual UBOOL CastLitTranslucencyShadowAsMasked() const = 0;
+#endif
 	virtual UBOOL TranslucencyInheritDominantShadowsFromOpaque() const { return FALSE; }
 	virtual enum EBlendMode GetBlendMode() const = 0;
 	virtual enum EMaterialLightingModel GetLightingModel() const = 0;
@@ -877,6 +893,16 @@ public:
 	virtual void FillMobileMaterialPixelParams (const UMaterialInterface* InMaterial, FMobileMaterialPixelParams& OutVertexParams, const UMaterialInterface* MobileTextureMaterial=NULL) const;
 #endif
 protected:
+#if UE3_RETAIL_TD
+	UBOOL CompileWithFallback(
+		FStaticParameterSet* StaticParameters,
+		EShaderPlatform Platform,
+		EMaterialShaderQuality Quality,
+		TRefCountPtr<FMaterialShaderMap>& OutShaderMap,
+		UBOOL bForceCompile,
+		UBOOL bDebugDump,
+		UBOOL bGenerateFallback);
+#endif
 	virtual UBOOL HasNormalmapConnected() const { return FALSE; }
 	virtual UBOOL AllowTranslucencyDoF() const { return FALSE; }
 	virtual UBOOL TranslucencyReceiveDominantShadowsFromStatic() const { return FALSE; }
@@ -888,6 +914,20 @@ public:
 	 * Should shaders compiled for this material be saved to disk?
 	 */
 	virtual UBOOL IsPersistent() const = 0;
+
+#if UE3_RETAIL_TD
+	enum EFallbackComponent : DWORD
+	{
+		FallbackSpecular = 1u << 0,
+		FallbackNormal   = 1u << 1,
+		FallbackDiffuse  = 1u << 2,
+		FallbackEmissive = 1u << 3,
+		FallbackFailed   = 1u << 31,
+	};
+
+	DWORD GetDroppedFallbackComponents() const { return DroppedFallbackComponents; }
+	void ClearDroppedFallbackComponents() { DroppedFallbackComponents = 0; }
+#endif
 
 	// Accessors.
 	const TArray<FString>& GetCompileErrors() const { return CompileErrors; }
@@ -1045,6 +1085,10 @@ private:
 
 	/** Information about each texture lookup in the pixel shader. */
 	FTextureLookupInfo	TextureLookups;
+
+#if UE3_RETAIL_TD
+	DWORD DroppedFallbackComponents = 0;
+#endif
 
 	UINT NumUserTexCoords;
 
@@ -1371,6 +1415,7 @@ struct FExpressionInput
 	/** Material expression that this input is connected to, or NULL if not connected. */
 	class UMaterialExpression*	Expression;
 
+#if !UE3_RETAIL_TD
 	/** Index into Expression's outputs array that this input is connected to. */
 	INT							OutputIndex;
 
@@ -1380,6 +1425,7 @@ struct FExpressionInput
 	 */
 	FString						InputName;
 
+#endif
 	UBOOL						Mask,
 								MaskR,
 								MaskG,
@@ -1479,24 +1525,32 @@ public:
 	/** Entry point for compiling a specific material property.  This must call SetMaterialProperty. */
 	virtual INT CompileProperty(EMaterialProperty Property,FMaterialCompiler* Compiler) const;
 	virtual UBOOL IsTwoSided() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL RenderTwoSidedSeparatePass() const;
 	virtual UBOOL RenderLitTranslucencyPrepass() const;
 	virtual UBOOL RenderLitTranslucencyDepthPostpass() const;
+#endif
 	virtual UBOOL NeedsDepthTestDisabled() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL AllowsFog() const;
 	virtual UBOOL UsesOneLayerDistortion() const;
+#endif
 	virtual UBOOL IsUsedWithFogVolumes() const;
 	virtual UBOOL IsLightFunction() const;
 	virtual UBOOL IsWireframe() const;
 	virtual UBOOL IsSpecialEngineMaterial() const;
 	virtual UBOOL IsTerrainMaterial() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsLightmapSpecularAllowed() const;
+#endif
 	virtual UBOOL IsDecalMaterial() const;
 	virtual UBOOL IsUsedWithSkeletalMesh() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsUsedWithTerrain() const;
 	virtual UBOOL IsUsedWithLandscape() const;
 	virtual UBOOL IsUsedWithMobileLandscape() const;
 	virtual UBOOL IsUsedWithFracturedMeshes() const;
+#endif
 	virtual UBOOL IsUsedWithSpeedTree() const;
 	virtual UBOOL IsUsedWithParticleSystem() const;
 	virtual UBOOL IsUsedWithParticleSprites() const;
@@ -1506,9 +1560,12 @@ public:
 	virtual UBOOL IsUsedWithLensFlare() const;
 	virtual UBOOL IsUsedWithGammaCorrection() const;
 	virtual UBOOL IsUsedWithInstancedMeshParticles() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsUsedWithFluidSurfaces() const;
 	virtual UBOOL IsUsedWithMaterialEffect() const;
 	virtual UBOOL IsUsedWithDecals() const;
+#endif
+#if !UE3_RETAIL_TD
 	virtual	UBOOL IsUsedWithMorphTargets() const;
 	virtual	UBOOL IsUsedWithRadialBlur() const;
 	virtual	UBOOL IsUsedWithInstancedMeshes() const;
@@ -1517,6 +1574,7 @@ public:
 	virtual UBOOL IsUsedWithScreenDoorFade() const;
 	virtual enum EMaterialTessellationMode GetD3D11TessellationMode() const;
 	virtual UBOOL IsCrackFreeDisplacementEnabled() const;
+#endif
 	virtual enum EBlendMode GetBlendMode() const;
 	virtual enum EMaterialLightingModel GetLightingModel() const;
 #if WITH_MOBILE_RHI
@@ -1526,9 +1584,12 @@ public:
 #endif //WITH_MOBILE_RHI
 	virtual FLOAT GetOpacityMaskClipValue() const;
 	virtual UBOOL IsDistorted() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL HasSubsurfaceScattering() const;
 	virtual UBOOL HasSeparateTranslucency() const;
+#endif
 	virtual UBOOL IsMasked() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL UsesImageBasedReflections() const;
 	virtual UBOOL UsesMaskedAntialiasing() const;
 	virtual FLOAT GetImageReflectionNormalDampening() const;
@@ -1536,12 +1597,15 @@ public:
 	virtual UBOOL UsesPerPixelCameraVector() const;
 	virtual UBOOL CastLitTranslucencyShadowAsMasked() const;
 	virtual UBOOL TranslucencyInheritDominantShadowsFromOpaque() const;
+#endif
 	virtual FString GetFriendlyName() const;
 protected:
 	virtual UBOOL HasNormalmapConnected() const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL AllowTranslucencyDoF() const;
 	virtual UBOOL TranslucencyReceiveDominantShadowsFromStatic() const;
 	virtual UBOOL HasVertexPositionOffsetConnected() const;
+#endif
 	/** Useful for debugging. */
 	virtual FString GetBaseMaterialPathName() const;
 public:
@@ -1567,7 +1631,9 @@ public:
 	 *
 	 * @return the FTexture object that represents the flattened texture for this material (can be NULL)
 	 */
+#if !UE3_RETAIL_TD
 	virtual class FTexture* GetMobileTexture(const INT MobileTextureUnit) const;
+#endif
 
 	virtual void Serialize(FArchive& Ar);
 

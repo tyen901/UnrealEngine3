@@ -651,6 +651,9 @@
     <ClCompile Include="Src\MaterialShared.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\MaterialMobileParameters.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Mobile.cpp">
       <Filter>Src</Filter>
     </ClCompile>

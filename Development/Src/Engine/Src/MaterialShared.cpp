@@ -8,6 +8,9 @@
 #include "EnginePhysicsClasses.h"
 #include "EngineTextureClassesProfile.h"
 #include "TessellationRendering.h"
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+#endif
 #if WITH_EDITOR
 	// The mobile emulation manager requires this.
 	#include "MaterialInstanceConstant.h"
@@ -15,6 +18,45 @@
 
 IMPLEMENT_CLASS(UMaterialInterface);
 IMPLEMENT_CLASS(AMaterialInstanceActor);
+
+#if UE3_RETAIL_TD
+namespace
+{
+const Native* FindMaterialInterfaceNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUMaterialInterfaceexecGetVectorCurveParameterValue"), static_cast<Native>(&UMaterialInterface::execGetVectorCurveParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetVectorParameterValue"), static_cast<Native>(&UMaterialInterface::execGetVectorParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetTextureParameterValue"), static_cast<Native>(&UMaterialInterface::execGetTextureParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetScalarCurveParameterValue"), static_cast<Native>(&UMaterialInterface::execGetScalarCurveParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetScalarParameterValue"), static_cast<Native>(&UMaterialInterface::execGetScalarParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetFontParameterValue"), static_cast<Native>(&UMaterialInterface::execGetFontParameterValue) },
+		{ TEXT("intUMaterialInterfaceexecGetPhysicalMaterial"), static_cast<Native>(&UMaterialInterface::execGetPhysicalMaterial) },
+		{ TEXT("intUMaterialInterfaceexecGetMaterial"), static_cast<Native>(&UMaterialInterface::execGetMaterial) },
+	};
+
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailMaterialInterfaceRegistrant(INT& Lookup)
+{
+	UMaterialInterface::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMaterialInterfaceNative);
+}
+#endif
 
 void GatherMaterialKeyData(FProgramKeyData& MaterialKeyData, const UMaterialInterface* MaterialInterface, const UWorld* InWorld);
 
@@ -38,16 +80,32 @@ FMaterialViewRelevance UMaterialInterface::GetViewRelevance()
 		MaterialViewRelevance.bMasked = Material->bIsMasked;
 		MaterialViewRelevance.bTranslucency = bIsTranslucent;
 		MaterialViewRelevance.bDistortion = Material->HasDistortion();
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bOneLayerDistortionRelevance = bIsTranslucent && Material->bUseOneLayerDistortion;
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bInheritDominantShadowsRelevance = bIsTranslucent && Material->bTranslucencyInheritDominantShadowsFromOpaque;
+#endif
 		MaterialViewRelevance.bLit = bIsLit;
 		MaterialViewRelevance.bUsesSceneColor = Material->UsesSceneColor();
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bSceneTextureRenderBehindTranslucency = Material->bSceneTextureRenderBehindTranslucency && Material->UsesSceneColor();
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bDynamicLitTranslucencyPrepass = bIsTranslucent && bIsLit && Material->bUseLitTranslucencyDepthPass;
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bDynamicLitTranslucencyPostRenderDepthPass = bIsTranslucent && Material->bUseLitTranslucencyPostRenderDepthPass;
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bSoftMasked = Material->BlendMode == BLEND_SoftMasked;
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bTranslucencyDoF = bIsTranslucent && Material->bAllowTranslucencyDoF;
+#endif
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bSeparateTranslucency = bIsTranslucent && Material->EnableSeparateTranslucency;
+#endif
 		return MaterialViewRelevance;
 	}
 	else
@@ -57,6 +115,7 @@ FMaterialViewRelevance UMaterialInterface::GetViewRelevance()
 }
 
 
+#if !UE3_RETAIL_TD
 /**
  * UObject: Performs operations after the object is loaded
  */
@@ -126,6 +185,7 @@ void UMaterialInterface::PreSave()
 	Super::PreSave();
 }
 
+#endif
 
 /**
  * NOTE: This will be called on the render thread, it is not recommended to override this in a subclass as
@@ -135,6 +195,9 @@ void UMaterialInterface::PreSave()
  */
 EMaterialShaderQuality UMaterialInterface::GetDesiredQualityLevel() const
 {
+#if UE3_RETAIL_TD
+	return RetailMaterialResourceSlot(GRHIShaderPlatform);
+#else
 	// figure out the desired quality level for this material, defaulting to high
 	EMaterialShaderQuality Quality = MSQ_HIGH;
 
@@ -152,6 +215,7 @@ EMaterialShaderQuality UMaterialInterface::GetDesiredQualityLevel() const
 	}
 
 	return Quality;
+#endif
 }
 
 
@@ -173,6 +237,7 @@ INT UMaterialInterface::GetHeight() const
  * @param PlatformsToKeep Platforms for which to keep platform-specific data
  * @param bStripLargeEditorData If TRUE, data used in the editor, but large enough to bloat download sizes, will be removed
  */
+#if !UE3_RETAIL_TD
 void UMaterialInterface::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeEditorData)
 {
 	Super::StripData(PlatformsToKeep, bStripLargeEditorData); 
@@ -239,6 +304,7 @@ UTexture* UMaterialInterface::GetMobileTexture(const INT MobileTextureUnit)
 
 
 
+#endif
 /**
  * Forces the streaming system to disregard the normal logic for the specified duration and
  * instead always load all mip-levels for all textures used by this material.
@@ -267,6 +333,7 @@ void UMaterialInterface::SetForceMipLevelsToBeResident( UBOOL OverrideForceMiple
 	}
 }
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInterface::IsReadyForFinishDestroy()
 {
 	UBOOL bIsReady = Super::IsReadyForFinishDestroy();
@@ -345,6 +412,7 @@ void UMaterialInterface::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 	}
 }
 
+#endif
 /** Controls discarding of shaders whose source .usf file has changed since the shader was compiled. */
 UBOOL ShouldReloadChangedShaders()
 {
@@ -494,220 +562,6 @@ UBOOL UMaterialInterface::GetGroupName(FName ParamaterName,FName& OutDesc)
 	return FALSE;
 }
 
-UBOOL UMaterialInterface::GetMobileScalarParameterValue(FName ParameterName, FLOAT& OutValue)
-{
-	//@todo. Do we need a faster way to do this?
-	if (ParameterName == NAME_MobileSpecularPower)
-	{
-		OutValue = MobileSpecularPower;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEnvironmentAmount)
-	{
-		OutValue = MobileEnvironmentAmount;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEnvironmentFresnelAmount)
-	{
-		OutValue = MobileEnvironmentFresnelAmount;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEnvironmentFresnelExponent)
-	{
-		OutValue = MobileEnvironmentFresnelExponent;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileRimLightingStrength)
-	{
-		OutValue = MobileRimLightingStrength;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileRimLightingExponent)
-	{
-		OutValue = MobileRimLightingExponent;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileBumpOffsetReferencePlane)
-	{
-		OutValue = MobileBumpOffsetReferencePlane;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileBumpOffsetHeightRatio)
-	{
-		OutValue = MobileBumpOffsetHeightRatio;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileTransformCenterX)
-	{
-		OutValue = MobileTransformCenterX;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileTransformCenterY)
-	{
-		OutValue = MobileTransformCenterY;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobilePannerSpeedX)
-	{
-		OutValue = MobilePannerSpeedX;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobilePannerSpeedY)
-	{
-		OutValue = MobilePannerSpeedY;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileRotateSpeed)
-	{
-		OutValue = MobileRotateSpeed;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileFixedScaleX)
-	{
-		OutValue = MobileFixedScaleX;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileFixedScaleY)
-	{
-		OutValue = MobileFixedScaleY;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileSineScaleX)
-	{
-		OutValue = MobileSineScaleX;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileSineScaleY)
-	{
-		OutValue = MobileSineScaleY;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileSineScaleFrequencyMultipler)
-	{
-		OutValue = MobileSineScaleFrequencyMultipler;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileFixedOffsetX)
-	{
-		OutValue = MobileFixedOffsetX;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileFixedOffsetY)
-	{
-		OutValue = MobileFixedOffsetY;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileTangentVertexFrequencyMultiplier)
-	{
-		OutValue = MobileTangentVertexFrequencyMultiplier;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileVerticalFrequencyMultiplier)
-	{
-		OutValue = MobileVerticalFrequencyMultiplier;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileMaxVertexMovementAmplitude)
-	{
-		OutValue = MobileMaxVertexMovementAmplitude;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileSwayFrequencyMultiplier)
-	{
-		OutValue = MobileSwayFrequencyMultiplier;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileSwayMaxAngle)
-	{
-		OutValue = MobileSwayMaxAngle;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileOpacityMultiplier)
-	{
-		OutValue = MobileOpacityMultiplier;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-UBOOL UMaterialInterface::GetMobileTextureParameterValue(FName ParameterName, UTexture*& OutValue)
-{
-	if (ParameterName == NAME_MobileBaseTexture)
-	{
-		OutValue = MobileBaseTexture ? MobileBaseTexture : (GEngine ? GEngine->DefaultTexture : NULL);
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileNormalTexture)
-	{
-		OutValue = MobileNormalTexture;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEmissiveTexture)
-	{
-		OutValue = MobileEmissiveTexture;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEnvironmentTexture)
-	{
-		OutValue = MobileEnvironmentTexture;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileMaskTexture)
-	{
-		OutValue = MobileMaskTexture;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileDetailTexture)
-	{
-		OutValue = MobileDetailTexture;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileDetailTexture2)
-	{
-		OutValue = MobileDetailTexture2;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileDetailTexture3)
-	{
-		OutValue = MobileDetailTexture3;
-		return TRUE;
-	}
-	
-	return FALSE;
-}
-
-UBOOL UMaterialInterface::GetMobileVectorParameterValue(FName ParameterName, FLinearColor& OutValue)
-{
-	if (ParameterName == NAME_MobileSpecularColor)
-	{
-		OutValue = MobileSpecularColor;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEmissiveColor)
-	{
-		OutValue = MobileEmissiveColor;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileEnvironmentColor)
-	{
-		OutValue = MobileEnvironmentColor;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileRimLightingColor)
-	{
-		OutValue = MobileRimLightingColor;
-		return TRUE;
-	}
-	else if (ParameterName == NAME_MobileDefaultUniformColor)
-	{
-		OutValue = MobileDefaultUniformColor;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
 /** 
  * Returns True if this material has a valid physical material mask setup.
  */
@@ -723,344 +577,6 @@ UBOOL UMaterialInterface::HasValidPhysicalMaterialMask() const
 			MaskTexture->AccessSystemMemoryData().Num() > 0 && // system memory data for the mask texture must exist
 			GetBlackPhysicalMaterial() != NULL && // Black physical material cannot be null
 			GetWhitePhysicalMaterial() != NULL; // White physical material cannot be null
-}
-
-/**
- * Returns True if this material is a valid mobile value source for the specified value source.
- *
- * @param InSource The mobile value source to use with this material.
- */
-UBOOL UMaterialInterface::IsValidMobileValueSource (const EMobileValueSource InSource) const
-{
-	// NOTE: We can't currently know whether the mesh will have vertex color data when processing materials
-	const UBOOL bHaveVertexColors = TRUE;
-
-	const UBOOL bIsValid =
-		(InSource == MVS_Constant) ||
-		((InSource >= MVS_VertexColorRed) && (InSource <= MVS_VertexColorAlpha) && bHaveVertexColors) ||
-		((InSource >= MVS_BaseTextureRed) && (InSource <= MVS_BaseTextureAlpha) && (MobileBaseTexture != NULL)) ||
-		((InSource >= MVS_MaskTextureRed) && (InSource <= MVS_MaskTextureAlpha) && (MobileMaskTexture != NULL)) ||
-		((InSource == MVS_NormalTextureAlpha) && (MobileNormalTexture != NULL)) ||
-		((InSource >= MVS_EmissiveTextureRed) && (InSource <= MVS_EmissiveTextureAlpha) && (MobileEmissiveTexture != NULL));
-
-	return bIsValid;
-}
-
-/**
- * Determines the texel on the physical material mask that was hit and returns the physical material corresponding to hit texel's color
- * 
- * @param HitUV the UV that was hit during collision.
- */
-UPhysicalMaterial* UMaterialInterface::DetermineMaskedPhysicalMaterialFromUV( const FVector2D& UV ) const
-{
-	// The return value 
-	UPhysicalMaterial* RetMaterial = NULL;
-	if( HasValidPhysicalMaterialMask() )
-	{	
-		UTexture2D* MaskTexture = GetPhysicalMaterialMaskTexture();
-		// If we are at this point the mask texture should be valid
-		check( MaskTexture );
-
-		// The width and height of the mask texture
-		const UINT MaskWidth = (UINT)(MaskTexture->GetSurfaceWidth());
-		const UINT MaskHeight = (UINT)(MaskTexture->GetSurfaceHeight());
-
-		// The number of bytes  needed to store all 1 bit pixels in a line of pixels is the width of the image divided by the number of bits in a byte
-		const UINT BytesPerLine = MaskWidth / 8;
-
-		// Nearest texel (point sample texture lookup)
-		FLOAT BoundX = UV.X - appFloor(UV.X); // convert UVs from large range into 0-1
-		const UINT NearestTexelX = Clamp<UINT>(appRound( BoundX * MaskWidth ), 0, MaskWidth - 1);
-		FLOAT BoundY = UV.Y - appFloor(UV.Y);
-		const UINT NearestTexelY = Clamp<UINT>(appRound( BoundY * MaskHeight ), 0, MaskHeight - 1);	
-
-		// The index to the byte in the image data that contains the nearest texel
-		const UINT ByteIndexX = NearestTexelX / 8;
-		
-		// Get the texel data to determine the color of the hit texel
-		const TArray<BYTE>& Texels = MaskTexture->AccessSystemMemoryData();
-		
-		// The byte that contains the hit texel 
-		const BYTE TexelByte = Texels( NearestTexelY * BytesPerLine + ByteIndexX );
-		
-			
-		// Get the actual bit index that was hit.  We will use this index to look at the actual bit in the Byte that contains our hit texel.
-		// If the texel index is less than 8, just use that as the bit index, 
-		// otherwise the bit that corresponds to the hit texel is: texel index - byte containing the pixel * num bits in a byte).  
-		const BYTE TexelBitIndex = NearestTexelX < 8 ? NearestTexelX : (NearestTexelX - ByteIndexX*8);
-
-		// Determine state of the bit, (account for most significant bit as left most texel)
-		if( ( TexelByte & ( 1<<(7-TexelBitIndex) ) ) != 0 )
-		{
-			// The bit is set which means its black
-			// Texel is black at this spot so return the black phys mat
-			RetMaterial = GetBlackPhysicalMaterial();
-		}
-		else
-		{
-			// The bit is not set which means its white
-			// Texel is white at this spot so return the white phys mat
-			RetMaterial = GetWhitePhysicalMaterial();
-		}
-	}
-	else
-	{
-		// Invalid physical material mask setup.  Log a warning
-		GWarn->Logf(TEXT("Physical material mask is not valid.  The masked texture must be PF_A1 format, and all physical material mask entries on the material must be valid."));
-	}
-
-	return RetMaterial;
-}
-
-/**
- *	Retrieve the list of mobile parameter group names.
- *
- *	@param	OutGroupNames		TArray filled with the group names
- */
-void UMaterialInterface::GetMobileParameterGroupNames(TArray<FName>& OutGroupNames)
-{
-	OutGroupNames.Empty();
-	OutGroupNames.AddItem(NAME_Base);
-	OutGroupNames.AddItem(NAME_Specular);
-	OutGroupNames.AddItem(NAME_Emissive);
-	OutGroupNames.AddItem(NAME_Environment);
-	OutGroupNames.AddItem(NAME_RimLighting);
-	OutGroupNames.AddItem(NAME_BumpOffset);
-	OutGroupNames.AddItem(NAME_Masking);
-	OutGroupNames.AddItem(NAME_TextureBlending);
-	OutGroupNames.AddItem(NAME_ColorBlending);
-	OutGroupNames.AddItem(NAME_TextureTransform);
-	OutGroupNames.AddItem(NAME_VertexAnimation);
-}
-
-/**
- *	Retrieve the list of mobile scalar parameter names for the given group.
- *
- *	@param	InGroupName			Name of the group
- *	@param	OutParamNames		TArray filled with the parameter names
- *	@return	UBOOL				TRUE if group was valid, FALSE if not
- */
-UBOOL UMaterialInterface::GetMobileScalarParameterNamesForGroup(FName& InGroupName, TArray<FName>& OutParamNames)
-{
-	OutParamNames.Empty();
-
-	if (InGroupName == NAME_Base)
-	{
-		// No scalars... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Specular)
-	{
-		OutParamNames.AddItem(NAME_MobileSpecularPower);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Emissive)
-	{
-		// No scalars... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Environment)
-	{
-		OutParamNames.AddItem(NAME_MobileEnvironmentAmount);
-		OutParamNames.AddItem(NAME_MobileEnvironmentFresnelAmount);
-		OutParamNames.AddItem(NAME_MobileEnvironmentFresnelExponent);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_RimLighting)
-	{
-		OutParamNames.AddItem(NAME_MobileRimLightingStrength);
-		OutParamNames.AddItem(NAME_MobileRimLightingExponent);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_BumpOffset)
-	{
-		OutParamNames.AddItem(NAME_MobileBumpOffsetReferencePlane);
-		OutParamNames.AddItem(NAME_MobileBumpOffsetHeightRatio);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Masking)
-	{
-		OutParamNames.AddItem(NAME_MobileOpacityMultiplier);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureBlending)
-	{
-		// No scalars... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_ColorBlending)
-	{
-		// No scalars... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureTransform)
-	{
-		OutParamNames.AddItem(NAME_MobileTransformCenterX);
-		OutParamNames.AddItem(NAME_MobileTransformCenterY);
-		OutParamNames.AddItem(NAME_MobilePannerSpeedX);
-		OutParamNames.AddItem(NAME_MobilePannerSpeedY);
-		OutParamNames.AddItem(NAME_MobileRotateSpeed);
-		OutParamNames.AddItem(NAME_MobileFixedScaleX);
-		OutParamNames.AddItem(NAME_MobileFixedScaleY);
-		OutParamNames.AddItem(NAME_MobileSineScaleX);
-		OutParamNames.AddItem(NAME_MobileSineScaleY);
-		OutParamNames.AddItem(NAME_MobileSineScaleFrequencyMultipler);
-		OutParamNames.AddItem(NAME_MobileFixedOffsetX);
-		OutParamNames.AddItem(NAME_MobileFixedOffsetY);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_VertexAnimation)
-	{
-		OutParamNames.AddItem(NAME_MobileTangentVertexFrequencyMultiplier);
-		OutParamNames.AddItem(NAME_MobileVerticalFrequencyMultiplier);
-		OutParamNames.AddItem(NAME_MobileMaxVertexMovementAmplitude);
-		OutParamNames.AddItem(NAME_MobileSwayFrequencyMultiplier);
-		OutParamNames.AddItem(NAME_MobileSwayMaxAngle);
-		return TRUE;
-	}
-	
-	// Unknown group!
-	return FALSE;
-}
-
-/**
- *	Retrieve the list of mobile vector parameter names for the given group.
- *
- *	@param	InGroupName			Name of the group
- *	@param	OutParamNames		TArray filled with the parameter names
- *	@return	UBOOL				TRUE if group was valid, FALSE if not
- */
-UBOOL UMaterialInterface::GetMobileVectorParameterNamesForGroup(FName& InGroupName, TArray<FName>& OutParamNames)
-{
-	OutParamNames.Empty();
-
-	if (InGroupName == NAME_Base)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Specular)
-	{
-		OutParamNames.AddItem(NAME_MobileSpecularColor);
-	}
-	else if (InGroupName == NAME_Emissive)
-	{
-		OutParamNames.AddItem(NAME_MobileEmissiveColor);
-	}
-	else if (InGroupName == NAME_Environment)
-	{
-		OutParamNames.AddItem(NAME_MobileEnvironmentColor);
-	}
-	else if (InGroupName == NAME_RimLighting)
-	{
-		OutParamNames.AddItem(NAME_MobileRimLightingColor);
-	}
-	else if (InGroupName == NAME_BumpOffset)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Masking)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureBlending)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_ColorBlending)
-	{
-		OutParamNames.AddItem(NAME_MobileDefaultUniformColor);
-	}
-	else if (InGroupName == NAME_TextureTransform)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_VertexAnimation)
-	{
-		// No vectors... but valid group
-		return TRUE;
-	}
-
-	// Unknown group!
-	return FALSE;
-}
-
-/**
- *	Retrieve the list of mobile texture parameter names for the given group.
- *
- *	@param	InGroupName			Name of the group
- *	@param	OutParamNames		TArray filled with the parameter names
- *	@return	UBOOL				TRUE if group was valid, FALSE if not
- */
-UBOOL UMaterialInterface::GetMobileTextureParameterNamesForGroup(FName& InGroupName, TArray<FName>& OutParamNames)
-{
-	OutParamNames.Empty();
-
-	if (InGroupName == NAME_Base)
-	{
-		OutParamNames.AddItem(NAME_MobileBaseTexture);
-		OutParamNames.AddItem(NAME_MobileNormalTexture);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Specular)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Emissive)
-	{
-		OutParamNames.AddItem(NAME_MobileEmissiveTexture);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Environment)
-	{
-		OutParamNames.AddItem(NAME_MobileEnvironmentTexture);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_RimLighting)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_BumpOffset)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Masking)
-	{
-		OutParamNames.AddItem(NAME_MobileMaskTexture);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureBlending)
-	{
-		OutParamNames.AddItem(NAME_MobileDetailTexture);
-		OutParamNames.AddItem(NAME_MobileDetailTexture2);
-		OutParamNames.AddItem(NAME_MobileDetailTexture3);
-		return TRUE;
-	}
-	else if (InGroupName == NAME_ColorBlending)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureTransform)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-	else if (InGroupName == NAME_VertexAnimation)
-	{
-		// No textures... but valid group
-		return TRUE;
-	}
-
-	// Unknown group!
-	return FALSE;
 }
 
 TLinkedList<FMaterialUniformExpressionType*>*& FMaterialUniformExpressionType::GetTypeList()
@@ -1365,6 +881,9 @@ INT FMaterialCompiler::Errorf(const TCHAR* Format,...)
 
 INT FExpressionInput::Compile(FMaterialCompiler* Compiler)
 {
+#if UE3_RETAIL_TD
+	const INT OutputIndex = 0;
+#endif
 	if(Expression)
 	{
 		if(Mask)
@@ -1552,6 +1071,7 @@ UBOOL IsActiveMaterialProperty(const UMaterial* Material, const EMaterialPropert
 		case MP_CustomLightingDiffuse:
 			Active = bIsMeshMaterial && Material->LightingModel == MLM_Custom;
 			break;
+#if !UE3_RETAIL_TD
 		case MP_AnisotropicDirection:
 			Active = bIsMeshMaterial && Material->LightingModel == MLM_Anisotropic;
 			break;
@@ -1564,6 +1084,7 @@ UBOOL IsActiveMaterialProperty(const UMaterial* Material, const EMaterialPropert
 		case MP_SubsurfaceScatteringRadius:
 			Active = Material->EnableSubsurfaceScattering;
 			break;
+#endif
 		case MP_EmissiveColor:
 			// Emissive is always active, even for light functions and post process materials
 			Active = TRUE;
@@ -1915,6 +1436,36 @@ void FMaterial::Serialize(FArchive& Ar)
 	Ar << MaxTextureDependencyLength;
 	Ar << Id;
 	Ar << NumUserTexCoords;
+
+#if UE3_RETAIL_TD
+	FUniformExpressionSet InlineExpressions;
+	if (Ar.IsLoading())
+	{
+		delete LegacyUniformExpressions;
+		LegacyUniformExpressions = new FUniformExpressionSet;
+	}
+	else if (!LegacyUniformExpressions && ShaderMap)
+	{
+		InlineExpressions = ShaderMap->GetUniformExpressionSet();
+	}
+	FUniformExpressionSet& Expressions = LegacyUniformExpressions ? *LegacyUniformExpressions : InlineExpressions;
+	Ar << Expressions.PixelExpressions.UniformVectorExpressions;
+	Ar << Expressions.PixelExpressions.UniformScalarExpressions;
+	Ar << Expressions.PixelExpressions.Uniform2DTextureExpressions;
+	Ar << Expressions.UniformCubeTextureExpressions;
+
+	UBOOL UsesSceneColor = bUsesSceneColor;
+	UBOOL UsesSceneDepth = bUsesSceneDepth;
+	Ar << UsesSceneColor << UsesSceneDepth << UsingTransforms;
+	bUsesSceneColor = UsesSceneColor;
+	bUsesSceneDepth = UsesSceneDepth;
+
+	constexpr INT MinRetailCompiledMaterialVersion = 529;
+	constexpr INT MinRetailCompiledMaterialLicenseeVersion = 6;
+	bValidCompilationOutput = Ar.Ver() >= MinRetailCompiledMaterialVersion &&
+		Ar.LicenseeVer() >= MinRetailCompiledMaterialLicenseeVersion;
+	Ar << TextureLookups << DroppedFallbackComponents;
+#else
 	if (Ar.Ver() < VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE)
 	{
 		// Deserialize the legacy uniform expressions and store them as LegacyUniformExpressions
@@ -1967,13 +1518,15 @@ void FMaterial::Serialize(FArchive& Ar)
 	}
 	
 	Ar << TextureLookups;
-	DWORD DummyDroppedFallbackComponents;
+	DWORD DummyDroppedFallbackComponents = 0;
 	Ar << DummyDroppedFallbackComponents;
+#endif
 }
 
 void FMaterialResource::Serialize(FArchive& Ar)
 {
 	FMaterial::Serialize(Ar);
+#if !UE3_RETAIL_TD
 	if (Ar.Ver() >= VER_MATERIAL_BLEND_OVERRIDE )
 	{
 		INT BlendModeOverrideValueTemp = (INT)BlendModeOverrideValue;
@@ -1982,6 +1535,7 @@ void FMaterialResource::Serialize(FArchive& Ar)
 		Ar << bIsBlendModeOverrided;
 		Ar << bIsMaskedOverrideValue;
 	}
+#endif
 }
 
 /** Initializes the material's shader map. */
@@ -2020,6 +1574,12 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	}
 	// Find the material's cached shader map.
 	ShaderMap = FMaterialShaderMap::FindId(*StaticParameters, Platform);
+#if UE3_RETAIL_TD
+	if (ShaderMap && LegacyUniformExpressions && ShaderMap->GetUniformExpressionSet().IsEmpty())
+	{
+		ShaderMap->SetUniformExpressions(*LegacyUniformExpressions);
+	}
+#endif
 	UBOOL bRequiredRecompile = FALSE;
 	if(!bValidCompilationOutput || !ShaderMap || !ShaderMap->IsComplete(this, TRUE))
 	{
@@ -2077,12 +1637,14 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	else
 	{
 		check(ShaderMap->IsUniformExpressionSetValid());
+#if !UE3_RETAIL_TD
 		if (LegacyUniformExpressions && ShaderMap->GetUniformExpressionSet().IsEmpty())
 		{
 			// This material has legacy uniform expressions, so propagate them to the shader map.
 			ShaderMap->SetUniformExpressions(*LegacyUniformExpressions);
 		}
 
+#endif
 		// Only initialize the shaders if no recompile was required or if we are not deferring shader compiling
 		if (!bRequiredRecompile || !DeferFinishCompiling() && !GShaderCompilingThreadManager->IsDeferringCompilation())
 		{
@@ -2111,28 +1673,60 @@ UBOOL IsTranslucentBlendMode(EBlendMode BlendMode)
 	return BlendMode != BLEND_Opaque && BlendMode != BLEND_Masked && BlendMode != BLEND_SoftMasked && BlendMode != BLEND_DitheredTranslucent;
 }
 
+#if UE3_RETAIL_TD
+static UBOOL RetailSupportsMaterialFacingSign(EShaderPlatform Platform)
+{
+	return Platform != SP_PCD3D_SM2;
+}
+
+UBOOL FMaterial::RequiresTwoSidedBackfacePass() const
+{
+	const EMaterialLightingModel LightingModel = GetLightingModel();
+	return IsTwoSided() && LightingModel != MLM_NonDirectional &&
+		LightingModel != MLM_Unlit && !RetailSupportsMaterialFacingSign(GRHIShaderPlatform);
+}
+#endif
+
 UBOOL FMaterialResource::IsTwoSided() const { return Material->TwoSided; }
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::RenderTwoSidedSeparatePass() const { return Material->TwoSidedSeparatePass && IsTranslucentBlendMode((EBlendMode)Material->BlendMode); }
+#endif
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::RenderLitTranslucencyPrepass() const { return Material->bUseLitTranslucencyDepthPass && IsTranslucentBlendMode((EBlendMode)Material->BlendMode) && Material->LightingModel!=MLM_Unlit; }
+#endif
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::RenderLitTranslucencyDepthPostpass() const { return Material->bUseLitTranslucencyPostRenderDepthPass && IsTranslucentBlendMode((EBlendMode)Material->BlendMode); }
+#endif
 UBOOL FMaterialResource::NeedsDepthTestDisabled() const { return Material->bDisableDepthTest; }
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::AllowsFog() const 
 { 
 	// Currently not supporting fog on translucent decals WITH skinning as there are not enough vertex shader constants to handle the worst case combinations
 	// (GPU skin + morph + translucent + decal + lit)
 	return Material->bAllowFog; 
 }
+#endif
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::UsesOneLayerDistortion() const { return Material->bUseOneLayerDistortion && IsTranslucentBlendMode((EBlendMode)Material->BlendMode); }
+#endif
 UBOOL FMaterialResource::IsWireframe() const { return Material->Wireframe; }
 UBOOL FMaterialResource::IsUsedWithFogVolumes() const { return Material->bUsedWithFogVolumes; }
 UBOOL FMaterialResource::IsLightFunction() const { return Material->bUsedAsLightFunction; }
 UBOOL FMaterialResource::IsSpecialEngineMaterial() const { return Material->bUsedAsSpecialEngineMaterial; }
 UBOOL FMaterialResource::IsTerrainMaterial() const { return FALSE; }
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsLightmapSpecularAllowed() const { return Material->bAllowLightmapSpecular; }
+#endif
 UBOOL FMaterialResource::HasNormalmapConnected() const { return Material->Normal.Expression != NULL; }
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::HasVertexPositionOffsetConnected() const { return Material->WorldPositionOffset.Expression != NULL; }
+#endif
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::AllowTranslucencyDoF() const { return Material->bAllowTranslucencyDoF && IsTranslucentBlendMode((EBlendMode)Material->BlendMode); }
+#endif
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::TranslucencyReceiveDominantShadowsFromStatic() const { return Material->bTranslucencyReceiveDominantShadowsFromStatic && IsTranslucentBlendMode((EBlendMode)Material->BlendMode); }
+#endif
 FString FMaterialResource::GetBaseMaterialPathName() const { return Material->GetPathName(); }
 
 UBOOL FMaterialResource::IsDecalMaterial() const
@@ -2145,25 +1739,33 @@ UBOOL FMaterialResource::IsUsedWithSkeletalMesh() const
 	return Material->bUsedWithSkeletalMesh;
 }
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithTerrain() const
 {
 	return Material->bUsedWithTerrain;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithLandscape() const
 {
 	return Material->bUsedWithLandscape;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithMobileLandscape() const
 {
 	return Material->bUsedWithMobileLandscape;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithFracturedMeshes() const
 {
 	return Material->bUsedWithFracturedMeshes;
 }
+#endif
 
 UBOOL FMaterialResource::IsUsedWithSpeedTree() const
 {
@@ -2210,60 +1812,82 @@ UBOOL FMaterialResource::IsUsedWithInstancedMeshParticles() const
 	return Material->bUsedWithInstancedMeshParticles;
 }
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithFluidSurfaces() const
 {
 	return Material->bUsedWithFluidSurfaces;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithMaterialEffect() const
 {
 	return Material->bUsedWithMaterialEffect;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithDecals() const
 {
 	return Material->bUsedWithDecals;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithMorphTargets() const
 {
 	return Material->bUsedWithMorphTargets;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithRadialBlur() const
 {
 	return Material->bUsedWithRadialBlur;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithInstancedMeshes() const
 {
 	return Material->bUsedWithInstancedMeshes;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithSplineMeshes() const
 {
 	return Material->bUsedWithSplineMeshes;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithScreenDoorFade() const
 {
 	return Material->bUsedWithScreenDoorFade;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 EMaterialTessellationMode FMaterialResource::GetD3D11TessellationMode() const 
 { 
 	return (EMaterialTessellationMode)Material->D3D11TessellationMode; 
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsCrackFreeDisplacementEnabled() const 
 { 
 	return Material->bEnableCrackFreeDisplacement;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::IsUsedWithAPEXMeshes() const
 {
 	return Material->bUsedWithAPEXMeshes;
 }
+#endif
 
 /**
  * Should shaders compiled for this material be saved to disk?
@@ -2276,141 +1900,7 @@ EMaterialLightingModel FMaterialResource::GetLightingModel() const { return (EMa
 
 
 
-/** Helper function to accumulate all the material constants */
-void GatherMaterialKeyData(FProgramKeyData& MaterialKeyData, const UMaterialInterface* MaterialInterface, const UWorld* InWorld)
-{
-	BYTE LightingModel = MLM_Unlit;
-	BYTE BlendMode = BLEND_Opaque;
 
-	//Make sure this isn't one of the material instances that was created in this function!!!
-	// Find root material that has all the "real" settings
-	//@todo MOBEMU Cast away const (temp)
-	const UMaterialInterface* TextureMaterialInterface = MaterialInterface;
-	const UMaterialInterface* ParamMaterialInterface = MaterialInterface;
-	UMaterial* RootMaterial = const_cast<UMaterialInterface*>(MaterialInterface)->GetMaterial();
-	if (RootMaterial != NULL)
-	{
-		LightingModel = RootMaterial->LightingModel;
-		BlendMode = RootMaterial->BlendMode;
-		ParamMaterialInterface = RootMaterial;
-	}
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsLightingEnabled, (LightingModel != MLM_Unlit) );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_BlendMode, (BlendMode));
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_BaseTextureTexCoordsSource, ParamMaterialInterface->MobileBaseTextureTexCoordsSource );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_DetailTextureTexCoordsSource, ParamMaterialInterface->MobileDetailTextureTexCoordsSource );
-	if (TextureMaterialInterface->MobileDetailTexture == NULL)
-	{
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_DetailTextureTexCoordsSource, 0);
-	}
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_MaskTextureTexCoordsSource, ParamMaterialInterface->MobileMaskTextureTexCoordsSource );
-	if (TextureMaterialInterface->MobileMaskTexture == NULL)
-	{
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_MaskTextureTexCoordsSource, 0);
-	}
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsBaseTextureTransformed, ParamMaterialInterface->bBaseTextureTransformed);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsEmissiveTextureTransformed, ParamMaterialInterface->bEmissiveTextureTransformed);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsNormalTextureTransformed, ParamMaterialInterface->bNormalTextureTransformed);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsMaskTextureTransformed, ParamMaterialInterface->bMaskTextureTransformed);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsDetailTextureTransformed, ParamMaterialInterface->bDetailTextureTransformed);
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsSpecularEnabled, ParamMaterialInterface->bUseMobileSpecular );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsDetailNormalEnabled, ParamMaterialInterface->bUseMobileDetailNormal );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsPixelSpecularEnabled, ParamMaterialInterface->bUseMobilePixelSpecular );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsNormalMappingEnabled, (TextureMaterialInterface->MobileNormalTexture != NULL) );
-
-	const UBOOL bUseEnvironmentMapping = (TextureMaterialInterface->MobileEnvironmentTexture != NULL) && TextureMaterialInterface->IsValidMobileValueSource((EMobileValueSource)ParamMaterialInterface->MobileEnvironmentMaskSource);
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsEnvironmentMappingEnabled, bUseEnvironmentMapping );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_MobileEnvironmentBlendMode, ParamMaterialInterface->MobileEnvironmentBlendMode);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsMobileEnvironmentFresnelEnabled, (ParamMaterialInterface->MobileEnvironmentFresnelAmount != 0.0f) );
-
-	if( ParamMaterialInterface->bUseMobileBumpOffset && TextureMaterialInterface->MobileMaskTexture == NULL )
-	{
-		warnf(NAME_Warning, TEXT( "Missing MobileMaskTexture for bump offset material: %s" ), *TextureMaterialInterface->GetName() );
-	}
-	const UBOOL bUseBumpOffset = ParamMaterialInterface->bUseMobileBumpOffset && TextureMaterialInterface->MobileMaskTexture != NULL;
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsBumpOffsetEnabled, bUseBumpOffset );
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsUsingOneDetailTexture, (TextureMaterialInterface->MobileDetailTexture != NULL) );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsUsingTwoDetailTexture, (TextureMaterialInterface->MobileDetailTexture2 != NULL) );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsUsingThreeDetailTexture, (TextureMaterialInterface->MobileDetailTexture3 != NULL) );
-	// if there is a material, like water, that will be broken without this feature, force it to stay as desired and not be overwritten by system settings
-	MaterialKeyData.LockProgramKeyValue(FProgramKeyData::PKDT_IsUsingOneDetailTexture, ParamMaterialInterface->bLockColorBlending);
-	MaterialKeyData.LockProgramKeyValue(FProgramKeyData::PKDT_IsUsingTwoDetailTexture, ParamMaterialInterface->bLockColorBlending);
-	MaterialKeyData.LockProgramKeyValue(FProgramKeyData::PKDT_IsUsingThreeDetailTexture, ParamMaterialInterface->bLockColorBlending);
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_TextureBlendFactorSource, static_cast<EMobileTextureBlendFactorSource>(ParamMaterialInterface->MobileTextureBlendFactorSource) );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsWaveVertexMovementEnabled, ParamMaterialInterface->bUseMobileWaveVertexMovement );
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_SpecularMask, static_cast<EMobileSpecularMask>(MaterialInterface->MobileSpecularMask) );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_AmbientOcclusionSource, ParamMaterialInterface->MobileAmbientOcclusionSource );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseUniformColorMultiply, ParamMaterialInterface->bUseMobileUniformColorMultiply );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseVertexColorMultiply, ParamMaterialInterface->bUseMobileVertexColorMultiply );
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseLandscapeMonochromeLayerBlending, ParamMaterialInterface->bUseMobileLandscapeMonochromeLayerBlending );
-
-	EMobileColorMultiplySource FinalColorMultiplySource = (EMobileColorMultiplySource)ParamMaterialInterface->MobileColorMultiplySource;
-	if(	( FinalColorMultiplySource >= MCMS_MaskTextureRed && FinalColorMultiplySource <= MCMS_MaskTextureAlpha && MaterialInterface->MobileMaskTexture == NULL ) )
-	{
-		FinalColorMultiplySource = MCMS_None;
-	}
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_ColorMultiplySource, FinalColorMultiplySource );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseFallbackStreamColor, 0 );
-
-	const UBOOL bUseRimLighting = (ParamMaterialInterface->MobileRimLightingStrength > KINDA_SMALL_NUMBER) && TextureMaterialInterface->IsValidMobileValueSource((EMobileValueSource)ParamMaterialInterface->MobileRimLightingMaskSource);
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsRimLightingEnabled, bUseRimLighting);
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_RimLightingMaskSource, ParamMaterialInterface->MobileRimLightingMaskSource);
-
-	if( !bUseRimLighting )
-	{
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_RimLightingMaskSource, 0 );
-	}
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_EnvironmentMaskSource, ParamMaterialInterface->MobileEnvironmentMaskSource );
-	if( !bUseEnvironmentMapping )
-	{
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_EnvironmentMaskSource, 0 );
-	}
-
-	const UBOOL bUseEmissive = (
-		(ParamMaterialInterface->MobileEmissiveColorSource == MECS_Constant) ||
-		((ParamMaterialInterface->MobileEmissiveColorSource == MECS_EmissiveTexture) && (ParamMaterialInterface->MobileEmissiveTexture != NULL)) ||
-		((ParamMaterialInterface->MobileEmissiveColorSource == MECS_BaseTexture) && (ParamMaterialInterface->MobileBaseTexture != NULL))
-	) && TextureMaterialInterface->IsValidMobileValueSource((EMobileValueSource)ParamMaterialInterface->MobileEmissiveMaskSource);
-
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsEmissiveEnabled, bUseEmissive ? 1 : 0 );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_EmissiveColorSource, ParamMaterialInterface->MobileEmissiveColorSource );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_EmissiveMaskSource, ParamMaterialInterface->MobileEmissiveMaskSource );
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_AlphaValueSource, ((TextureMaterialInterface->MobileMaskTexture != NULL) ? ParamMaterialInterface->MobileAlphaValueSource : MAVS_DiffuseTextureAlpha));
-	
-	if( !bUseEmissive )
-	{
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_EmissiveColorSource, 0 );
-		MaterialKeyData.OverrideProgramKeyValue(FProgramKeyData::PKDT_EmissiveMaskSource, 0 );
-	}
-
-#if WITH_MOBILE_RHI
-	UBOOL bUseGammaCorrection = GSystemSettings.bMobileGlobalGammaCorrection; 
-	if (GSystemSettings.bMobileAllowGammaCorrectionLevelOverride)
-	{
-		AWorldInfo* WorldInfo = InWorld != NULL ? InWorld->GetWorldInfo() : NULL;
-		bUseGammaCorrection = WorldInfo != NULL ? WorldInfo->bUseGammaCorrection : FALSE;
-	}
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseGammaCorrection, bUseGammaCorrection);	
-#else
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_UseGammaCorrection, FALSE);
-#endif
-
-#if WITH_MOBILE_RHI && WITH_GFx
-	UBOOL bUseGfxGammaCorrection = GSystemSettings.bMobileGfxGammaCorrection;
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsGfxGammaCorrectionEnabled, bUseGfxGammaCorrection);
-#else
-	MaterialKeyData.AssignProgramKeyValue(FProgramKeyData::PKDT_IsGfxGammaCorrectionEnabled, FALSE);
-#endif
-}
 
 #if WITH_MOBILE_RHI
 void FMaterialResource::FillMobileMaterialVertexParams (FMobileMaterialVertexParams& OutVertexParams) const
@@ -2475,11 +1965,22 @@ FLOAT FMaterialResource::GetOpacityMaskClipValue() const { return Material->Opac
 * Check for distortion use
 * @return TRUE if material uses distortion
 */
-UBOOL FMaterialResource::IsDistorted() const { return Material->bUsesDistortion && !Material->bUseOneLayerDistortion; }
+UBOOL FMaterialResource::IsDistorted() const
+{
+#if UE3_RETAIL_TD
+	return Material->bUsesDistortion;
+#else
+	return Material->bUsesDistortion && !Material->bUseOneLayerDistortion;
+#endif
+}
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::HasSubsurfaceScattering() const { return Material->EnableSubsurfaceScattering; }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::HasSeparateTranslucency() const { return Material->EnableSeparateTranslucency; }
+#endif
 
 /**
  * Check if the material is masked and uses an expression or a constant that's not 1.0f for opacity.
@@ -2487,39 +1988,41 @@ UBOOL FMaterialResource::HasSeparateTranslucency() const { return Material->Enab
  */
 UBOOL FMaterialResource::IsMasked() const { return (bIsBlendModeOverrided && BlendModeOverrideValue == BLEND_Masked) ? bIsMaskedOverrideValue : Material->bIsMasked; }
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::UsesImageBasedReflections() const { return Material->bUseImageBasedReflections; }
+#endif
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::UsesMaskedAntialiasing() const { return Material->bEnableMaskedAntialiasing; }
+#endif
 
+#if !UE3_RETAIL_TD
 FLOAT FMaterialResource::GetImageReflectionNormalDampening() const { return Material->ImageReflectionNormalDampening; }
+#endif
 
+#if !UE3_RETAIL_TD
 FLOAT FMaterialResource::GetShadowDepthBias() const { return Material->ShadowDepthBias; }
+#endif
 
 /** @return TRUE if the author wants the camera vector to be computed per-pixel */
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::UsesPerPixelCameraVector() const {	return Material->bPerPixelCameraVector; }
+#endif
 
 /** @return TRUE if lit translucent objects will cast shadow as if they were masked */
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::CastLitTranslucencyShadowAsMasked() const { return IsTranslucentBlendMode((EBlendMode)Material->BlendMode) && Material->bCastLitTranslucencyShadowAsMasked; }
+#endif
 
 /** Returns TRUE if the material is translucent and wants to inherit dynamic shadows cast by dominant lights onto opaque pixels. */
+#if !UE3_RETAIL_TD
 UBOOL FMaterialResource::TranslucencyInheritDominantShadowsFromOpaque() const 
 { 
 	return IsTranslucentBlendMode((EBlendMode)Material->BlendMode) && Material->bTranslucencyInheritDominantShadowsFromOpaque; 
 }
+#endif
 
 FString FMaterialResource::GetFriendlyName() const { return *Material->GetName(); }
-
-/**
- * For UMaterials, this will return the flattened texture for platforms that don't 
- * have full material support
- *
- * @return the FTexture object that represents the flattened texture for this material (can be NULL)
- */
-class FTexture* FMaterialResource::GetMobileTexture(const INT MobileTextureUnit) const
-{
-	UTexture* MobileTexture = Material->GetMobileTexture(MobileTextureUnit);
-	return MobileTexture ? MobileTexture->Resource : NULL;
-}
 
 /** Allows the resource to do things upon compile. */
 UBOOL FMaterialResource::Compile( FStaticParameterSet* StaticParameters, EShaderPlatform Platform, EMaterialShaderQuality Quality, TRefCountPtr<FMaterialShaderMap>& OutShaderMap, UBOOL bForceCompile, UBOOL bDebugDump)
@@ -2530,7 +2033,12 @@ UBOOL FMaterialResource::Compile( FStaticParameterSet* StaticParameters, EShader
 		SCOPE_SECONDS_COUNTER(MaterialCompilingTime);
 		check(Material);
 
+#if UE3_RETAIL_TD
+		bOk = CompileWithFallback(StaticParameters, Platform, Quality, OutShaderMap,
+			bForceCompile, bDebugDump, Platform == SP_PCD3D_SM2 && !Material->IsFallbackMaterial());
+#else
 		bOk = FMaterial::Compile( StaticParameters, Platform, Quality, OutShaderMap, bForceCompile, bDebugDump);
+#endif
 
 		if ( bOk )
 		{
@@ -3914,11 +3422,16 @@ void FMaterial::SetupMaterialEnvironment(
 	}
 
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_TWOSIDED"),IsTwoSided() ? TEXT("1") : TEXT("0"));
+#if UE3_RETAIL_TD
+	OutEnvironment.Definitions.Set(TEXT("MATERIAL_TWOSIDED_SEPARATE_PASS"),
+		RetailSupportsMaterialFacingSign(Platform) ? TEXT("0") : TEXT("1"));
+#else
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_TWOSIDED_SEPARATE_PASS"),RenderTwoSidedSeparatePass() ? TEXT("1") : TEXT("0"));
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_LIT_TRANSLUCENCY_PREPASS"),RenderLitTranslucencyPrepass() ? TEXT("1") : TEXT("0"));
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_LIT_TRANSLUCENCY_DEPTH_POSTPASS"),RenderLitTranslucencyDepthPostpass() ? TEXT("1") : TEXT("0"));
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_CAST_LIT_TRANSLUCENCY_SHADOW_AS_MASKED"),CastLitTranslucencyShadowAsMasked() ? TEXT("1") : TEXT("0"));
 	OutEnvironment.Definitions.Set(TEXT("MATERIAL_ENABLE_SUBSURFACE_SCATTERING"),HasSubsurfaceScattering() ? TEXT("1") : TEXT("0"));
+#endif
 
 	if (IsUsedWithScreenDoorFade())
 	{
@@ -4241,19 +3754,39 @@ public:
 		return bSuccess;
 	}
 
-	FString GetMaterialShaderCode()
-	{	
+	FString GetMaterialShaderCode(
+#if UE3_RETAIL_TD
+		DWORD DroppedComponents = 0
+#endif
+		)
+	{
+#if UE3_RETAIL_TD
+		const UBOOL bDropSpecular = (DroppedComponents & FMaterial::FallbackSpecular) != 0;
+		const UBOOL bDropNormal = (DroppedComponents & FMaterial::FallbackNormal) != 0;
+		const UBOOL bDropDiffuse = (DroppedComponents & FMaterial::FallbackDiffuse) != 0;
+		const UBOOL bDropEmissive = (DroppedComponents & FMaterial::FallbackEmissive) != 0;
+#endif
 		// Note: This Printf maxes out the number of supported variable arguments to a function using VARARG_DECL
 		const FString MaterialShaderCode = FString::Printf(
 			*MaterialTemplate,
 			Material->NumUserTexCoords,
 			*InputsString,
+#if UE3_RETAIL_TD
+			bDropNormal ? TEXT("return float3(0,0,1)") : *NormalCodeChunk,
+			bDropEmissive ? TEXT("return float3(1,0,0)") : *EmissiveColorCodeChunk,
+			bDropEmissive ? TEXT("return float3(0,0,0)") :
+				bDropDiffuse ? TEXT("return float3(0,1,0)") : *DiffuseColorCodeChunk,
+			bDropDiffuse ? TEXT("return 1.0") : *DiffusePowerCodeChunk,
+			bDropSpecular ? TEXT("return float3(0,0,0)") : *SpecularColorCodeChunk,
+			bDropSpecular ? TEXT("return 0") : *SpecularPowerCodeChunk,
+#else
 			*NormalCodeChunk,
 			*EmissiveColorCodeChunk,
 			*DiffuseColorCodeChunk,
 			*DiffusePowerCodeChunk,	
 			*SpecularColorCodeChunk,
 			*SpecularPowerCodeChunk,
+#endif
 			*FString::Printf(TEXT("return %.5f"),Material->GetOpacityMaskClipValue()),
 			*OpacityCodeChunk,
 			*GetDefinitions(MP_OpacityMask),
@@ -6904,6 +6437,14 @@ protected:
 */
 UBOOL FMaterial::Compile(FStaticParameterSet* StaticParameters, EShaderPlatform Platform, EMaterialShaderQuality Quality, TRefCountPtr<FMaterialShaderMap>& OutShaderMap, UBOOL bForceCompile, UBOOL bDebugDump)
 {
+#if UE3_RETAIL_TD
+	return CompileWithFallback(StaticParameters, Platform, Quality, OutShaderMap,
+		bForceCompile, bDebugDump, FALSE);
+}
+
+UBOOL FMaterial::CompileWithFallback(FStaticParameterSet* StaticParameters, EShaderPlatform Platform, EMaterialShaderQuality Quality, TRefCountPtr<FMaterialShaderMap>& OutShaderMap, UBOOL bForceCompile, UBOOL bDebugDump, UBOOL bGenerateFallback)
+{
+#endif
 #if !CONSOLE
 	// Generate the material shader code.
 	FUniformExpressionSet NewUniformExpressionSet;
@@ -6912,8 +6453,33 @@ UBOOL FMaterial::Compile(FStaticParameterSet* StaticParameters, EShaderPlatform 
 
 	if(bSuccess)
 	{
+#if UE3_RETAIL_TD
+		DroppedFallbackComponents = 0;
+#endif
 		const FString MaterialShaderCode = MaterialTranslator.GetMaterialShaderCode();
 		bSuccess = CompileShaderMap(StaticParameters, Platform, NewUniformExpressionSet, OutShaderMap, MaterialShaderCode, bForceCompile, bDebugDump);
+#if UE3_RETAIL_TD
+		if (bGenerateFallback && !bSuccess)
+		{
+			const EFallbackComponent Order[] = {FallbackSpecular, FallbackNormal, FallbackDiffuse, FallbackEmissive};
+			for (const EFallbackComponent Component : Order)
+			{
+				DroppedFallbackComponents |= Component;
+				CompileErrors.Empty();
+				const FString FallbackShaderCode = MaterialTranslator.GetMaterialShaderCode(DroppedFallbackComponents);
+				bSuccess = CompileShaderMap(StaticParameters, Platform, NewUniformExpressionSet,
+					OutShaderMap, FallbackShaderCode, bForceCompile, bDebugDump);
+				if (bSuccess)
+				{
+					break;
+				}
+			}
+			if (!bSuccess)
+			{
+				DroppedFallbackComponents |= FallbackFailed;
+			}
+		}
+#endif
 	}
 
 	return bSuccess;

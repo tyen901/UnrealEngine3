@@ -3,7 +3,7 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#include "EngineMaterialClasses.h"
+#include <EngineMaterialClasses.h>
 
 /**
 * Morph mesh vertex data used for comparisons and importing

@@ -7,7 +7,25 @@
 #include "EngineMaterialClasses.h"
 #include "EngineDecalClasses.h"
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialInterface) == 0x5c);
+static_assert(sizeof(FExpressionInput) == 0x1c);
+static_assert(__builtin_offsetof(UMaterial, FallbackMaterial) == 0x22c);
+static_assert(__builtin_offsetof(UMaterial, MaterialResources) == 0x230);
+static_assert(sizeof(UMaterial) == 0x2bc);
+#endif
+
 IMPLEMENT_CLASS(UMaterial);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassMaterial()
+{
+	return UMaterial::StaticClass();
+}
+}
+#endif
 
 FMaterialResource::FMaterialResource(UMaterial* InMaterial):
 	BlendModeOverrideValue(BLEND_Opaque),
@@ -54,6 +72,7 @@ INT FMaterialResource::CompileProperty(EMaterialProperty Property,FMaterialCompi
 	case MP_SpecularPower: return Material->SpecularPower.Compile(Compiler,15.0f);
 	case MP_Normal: return Material->Normal.Compile(Compiler,FVector(0,0,1));
 	case MP_CustomLighting: return Material->CustomLighting.Compile(Compiler,FColor(0,0,0));
+#if !UE3_RETAIL_TD
 	case MP_CustomLightingDiffuse: return Material->CustomSkylightDiffuse.Compile(Compiler,FColor(0,0,0));
 	case MP_AnisotropicDirection: return Material->AnisotropicDirection.Compile(Compiler,FVector(0,1,0));
 	case MP_WorldPositionOffset: return Material->WorldPositionOffset.Compile(Compiler,FVector(0,0,0));
@@ -62,6 +81,7 @@ INT FMaterialResource::CompileProperty(EMaterialProperty Property,FMaterialCompi
 	case MP_SubsurfaceInscatteringColor: return Material->SubsurfaceInscatteringColor.Compile(Compiler,FColor(255,255,255));
 	case MP_SubsurfaceAbsorptionColor: return Material->SubsurfaceAbsorptionColor.Compile(Compiler,FColor(230,200,200));
 	case MP_SubsurfaceScatteringRadius: return Material->SubsurfaceScatteringRadius.Compile(Compiler,0.0f);
+#endif
 	default:
 		return INDEX_NONE;
 	};
@@ -194,7 +214,9 @@ UMaterial::UMaterial()
 		if(GIsEditor)
 		{
 			DefaultMaterialInstances[1] = new FDefaultMaterialInstance(this,TRUE,FALSE);
+#if !UE3_RETAIL_TD
 			DefaultMaterialInstances[2] = new FDefaultMaterialInstance(this,FALSE,TRUE);
+#endif
 		}
 	}
 
@@ -211,6 +233,9 @@ UMaterial::UMaterial()
  */
 EMaterialShaderQuality UMaterial::GetQualityLevel() const
 {
+#if UE3_RETAIL_TD
+	return GetDesiredQualityLevel();
+#else
 	EMaterialShaderQuality Quality = GetDesiredQualityLevel();
 
 	// make sure we have the desired level, otherwise, use another
@@ -236,12 +261,17 @@ EMaterialShaderQuality UMaterial::GetQualityLevel() const
 	}
 
 	return Quality;
+#endif
 }
 
 /** @return TRUE if the material uses distortion */
 UBOOL UMaterial::HasDistortion() const
 {
+#if UE3_RETAIL_TD
+	return bUsesDistortion && IsTranslucentBlendMode((EBlendMode)BlendMode);
+#else
     return !bUseOneLayerDistortion && bUsesDistortion && IsTranslucentBlendMode((EBlendMode)BlendMode);
+#endif
 }
 
 /** @return TRUE if the material uses the scene color texture */
@@ -369,10 +399,12 @@ UBOOL UMaterial::GetUsageByFlag(EMaterialUsage Usage) const
 	switch(Usage)
 	{
 		case MATUSAGE_SkeletalMesh: UsageValue = bUsedWithSkeletalMesh; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_Terrain: UsageValue = bUsedWithTerrain; break;
 		case MATUSAGE_Landscape: UsageValue = bUsedWithLandscape; break;
 		case MATUSAGE_MobileLandscape: UsageValue = bUsedWithMobileLandscape; break;
 		case MATUSAGE_FracturedMeshes: UsageValue = bUsedWithFracturedMeshes; break;
+#endif
 		case MATUSAGE_ParticleSprites: UsageValue = bUsedWithParticleSprites; break;
 		case MATUSAGE_BeamTrails: UsageValue = bUsedWithBeamTrails; break;
 		case MATUSAGE_ParticleSubUV: UsageValue = bUsedWithParticleSubUV; break;
@@ -381,16 +413,20 @@ UBOOL UMaterial::GetUsageByFlag(EMaterialUsage Usage) const
 		case MATUSAGE_GammaCorrection: UsageValue = bUsedWithGammaCorrection; break;
 		case MATUSAGE_LensFlare: UsageValue = bUsedWithLensFlare; break;
 		case MATUSAGE_InstancedMeshParticles: UsageValue = bUsedWithInstancedMeshParticles; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_FluidSurface: UsageValue = bUsedWithFluidSurfaces; break;
 		case MATUSAGE_Decals: UsageValue = bUsedWithDecals; break;
 		case MATUSAGE_MaterialEffect: UsageValue = bUsedWithMaterialEffect; break;
 		case MATUSAGE_MorphTargets: UsageValue = bUsedWithMorphTargets; break;
+#endif
 		case MATUSAGE_FogVolumes: UsageValue = bUsedWithFogVolumes; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_RadialBlur: UsageValue = bUsedWithRadialBlur; break;
 		case MATUSAGE_InstancedMeshes: UsageValue = bUsedWithInstancedMeshes; break;
 		case MATUSAGE_SplineMesh: UsageValue = bUsedWithSplineMeshes; break;
 		case MATUSAGE_ScreenDoorFade: UsageValue = bUsedWithScreenDoorFade; break;
 		case MATUSAGE_APEXMesh: UsageValue = bUsedWithAPEXMeshes; break;
+#endif
 		default: appErrorf(TEXT("Unknown material usage: %u"), (INT)Usage);
 	};
 	return UsageValue;
@@ -402,10 +438,12 @@ void UMaterial::SetUsageByFlag(EMaterialUsage Usage, UBOOL NewValue)
 	switch(Usage)
 	{
 		case MATUSAGE_SkeletalMesh: bUsedWithSkeletalMesh = NewValue; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_Terrain: bUsedWithTerrain = NewValue; break;
 		case MATUSAGE_Landscape: bUsedWithLandscape = NewValue; break;
 		case MATUSAGE_MobileLandscape: bUsedWithMobileLandscape = NewValue; break;
 		case MATUSAGE_FracturedMeshes: bUsedWithFracturedMeshes = NewValue; break;
+#endif
 		case MATUSAGE_ParticleSprites: bUsedWithParticleSprites = NewValue; break;
 		case MATUSAGE_BeamTrails: bUsedWithBeamTrails = NewValue; break;
 		case MATUSAGE_ParticleSubUV: bUsedWithParticleSubUV = NewValue; break;
@@ -414,16 +452,20 @@ void UMaterial::SetUsageByFlag(EMaterialUsage Usage, UBOOL NewValue)
 		case MATUSAGE_GammaCorrection: bUsedWithGammaCorrection = NewValue; break;
 		case MATUSAGE_LensFlare: bUsedWithLensFlare = NewValue; break;
 		case MATUSAGE_InstancedMeshParticles: bUsedWithInstancedMeshParticles = NewValue; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_FluidSurface: bUsedWithFluidSurfaces = NewValue; break;
 		case MATUSAGE_Decals: bUsedWithDecals = NewValue; break;
 		case MATUSAGE_MaterialEffect: bUsedWithMaterialEffect = NewValue; break;
 		case MATUSAGE_MorphTargets: bUsedWithMorphTargets = NewValue; break;
+#endif
 		case MATUSAGE_FogVolumes: bUsedWithFogVolumes = NewValue; break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_RadialBlur: bUsedWithRadialBlur = NewValue; break;
 		case MATUSAGE_InstancedMeshes: bUsedWithInstancedMeshes = NewValue; break;
 		case MATUSAGE_SplineMesh: bUsedWithSplineMeshes = NewValue; break;
 		case MATUSAGE_ScreenDoorFade: bUsedWithScreenDoorFade = NewValue; break;
 		case MATUSAGE_APEXMesh: bUsedWithAPEXMeshes = NewValue; break;
+#endif
 		default: appErrorf(TEXT("Unknown material usage: %u"), (INT)Usage);
 	};
 }
@@ -965,7 +1007,9 @@ FMaterialRenderProxy* UMaterial::GetRenderProxy(UBOOL Selected,UBOOL Hovered) co
 {
 	check(!( Selected || Hovered ) || GIsEditor);
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	return DefaultMaterialInstances[Selected ? 1 : 0];
+#elif WITH_EDITOR
 	if ((GEmulateMobileRendering == FALSE)||(GForceDisableEmulateMobileRendering))
 	{
 		return DefaultMaterialInstances[Selected ? 1 : ( Hovered ? 2 : 0 )];
@@ -1116,6 +1160,38 @@ EBlendMode UMaterial::GetBlendModeFromString(const TCHAR* InBlendModeStr)
  * @param ShaderPlatform - platform to compile for
  * @param bFlushExistingShaderMaps - forces a compile, removes existing shader maps from shader cache.
  */
+#if UE3_RETAIL_TD
+void UMaterial::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps, UBOOL bCacheAllPlatforms)
+{
+	const EMaterialShaderQuality PlatformSlot = RetailMaterialResourceSlot(ShaderPlatform);
+	const EShaderPlatform PcDefaults[] = {SP_PCD3D_SM3, SP_PCD3D_SM2};
+	for (INT Index = 0; Index < MSQ_MAX; ++Index)
+	{
+		FMaterialResource*& Resource = MaterialResources[Index];
+		if (!Resource)
+		{
+			Resource = AllocateResource();
+		}
+		const EMaterialShaderQuality Slot = (EMaterialShaderQuality)Index;
+		if ((Slot == MSQ_LOW && FallbackMaterial) ||
+			(Slot == MSQ_HIGH && IsFallbackMaterial() && !GIsEditor) ||
+			(Slot != PlatformSlot && !bCacheAllPlatforms))
+		{
+			continue;
+		}
+
+		const EShaderPlatform ResourcePlatform = Slot == PlatformSlot ? ShaderPlatform : PcDefaults[Index];
+		if (bFlushExistingShaderMaps)
+		{
+			Resource->CacheShaders(ResourcePlatform, Slot, TRUE);
+		}
+		else
+		{
+			Resource->InitShaderMap(ResourcePlatform, Slot);
+		}
+	}
+}
+#else
 void UMaterial::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps)
 {
 #if !CONSOLE
@@ -1195,6 +1271,7 @@ void UMaterial::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlus
 #endif
 	}
 }
+#endif
 
 /**
  * Flushes existing resource shader maps and resets the material resource's Ids.
@@ -1215,6 +1292,7 @@ void UMaterial::FlushResourceShaderMaps()
 #endif
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Rebuilds the MaterialFunctionInfos array with the current state of the material's function dependencies,
  * And updates any function call nodes in this material so their inputs and outputs stay valid.
@@ -1258,14 +1336,21 @@ void UMaterial::RebuildMaterialFunctionInfo()
 	}
 }
 
+#endif
 /**
  * Gets the material resource based on the input platform
  * @return - the appropriate FMaterialResource if one exists, otherwise NULL
  */
 FMaterialResource* UMaterial::GetMaterialResource(EMaterialShaderQuality OverrideQuality)
 {
-	// allow the called to override (useful for precompiler needing to compile all qualities)
-	return MaterialResources[(OverrideQuality == MSQ_UNSPECIFIED) ? GetQualityLevel() : OverrideQuality];
+	const EMaterialShaderQuality Quality = OverrideQuality == MSQ_UNSPECIFIED ? GetQualityLevel() : OverrideQuality;
+#if UE3_RETAIL_TD
+	if (Quality == MSQ_LOW && FallbackMaterial)
+	{
+		return FallbackMaterial->GetMaterialResource(MSQ_LOW);
+	}
+#endif
+	return MaterialResources[Quality];
 }
 
 /**
@@ -1304,6 +1389,21 @@ void UMaterial::AddReferencedObjects(TArray<UObject*>& ObjectArray)
 void UMaterial::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
+
+#if UE3_RETAIL_TD
+	for (FMaterialResource*& Resource : MaterialResources)
+	{
+		if (!Resource && !IsTemplate())
+		{
+			Resource = AllocateResource();
+		}
+		if (Resource)
+		{
+			Resource->Serialize(Ar);
+			Resource->AddLegacyTextures(ReferencedTextures);
+		}
+	}
+#else
 
 	// explicitly record which qualities were saved out, so we know what to load in
 	// (default to just HIGH detail for old packages)
@@ -1415,6 +1515,7 @@ void UMaterial::Serialize(FArchive& Ar)
 		}
 	}
 #endif
+#endif
 }
 
 void UMaterial::PostDuplicate()
@@ -1433,6 +1534,20 @@ void UMaterial::PostDuplicate()
 void UMaterial::PostLoad()
 {
 	Super::PostLoad();
+
+#if UE3_RETAIL_TD
+	const EShaderPlatform Platform = (GCookingTarget & UE3::PLATFORM_Windows) ? SP_PCD3D_SM3 : GRHIShaderPlatform;
+	CacheResourceShaders(Platform, FALSE);
+	if (FallbackMaterial)
+	{
+		MaterialResources[MSQ_LOW]->ClearDroppedFallbackComponents();
+	}
+	if (!IsTemplate())
+	{
+		ReferencedTextures.Empty();
+		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+	}
+#else
 
 #if !CONSOLE
 	//@todo. Are there other scenarios where we would want to do this?
@@ -1543,6 +1658,7 @@ void UMaterial::PostLoad()
 			}
 		}
 	}
+#endif
 }
 
 void UMaterial::PreEditChange(UProperty* PropertyThatChanged)
@@ -1575,11 +1691,13 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 			BlendMode = BLEND_Additive;
 			LightingModel = MLM_Unlit;
 		}
+#if !UE3_RETAIL_TD
 		else if(PropertyThatChanged->GetName()==TEXT("bUsedWithDecals") && bUsedWithDecals && !bUsedWithStaticLighting)
 		{
 			// bUsedWithDecals has been set - automatically set bUsedWithStaticLighting to match
 			bUsedWithStaticLighting = TRUE;
 		}
+#endif
 	}
 
 	// check for distortion in material 
@@ -1631,12 +1749,14 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 		FlushResourceShaderMaps();
 		CacheResourceShaders(GRHIShaderPlatform, TRUE);
 
+#if !UE3_RETAIL_TD
 		// Ensure that the ReferencedTextureGuids array is up to date.
 		if (GIsEditor)
 		{
 			UpdateLightmassTextureTracking();
 		}
 
+#endif
 		// Ensure that any components with static elements using this material are reattached so changes
 		// are propagated to them. The preview material is only applied to the preview mesh component,
 		// and that reattach is handled by the material editor.
@@ -1646,6 +1766,7 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 		}
 	}
 	
+#if !UE3_RETAIL_TD
 	for (INT i = 0; i < ARRAY_COUNT(DefaultMaterialInstances); i++)
 	{
 		if (DefaultMaterialInstances[i])
@@ -1654,6 +1775,7 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 		}
 	}
 
+#endif
 #if WITH_EDITOR
 	FMobileEmulationMaterialManager::GetManager()->UpdateMaterialInterface(this, FALSE, FALSE);
 #endif
@@ -1779,81 +1901,6 @@ UBOOL UMaterial::IsDynamicParameter(UMaterialExpression* Expression)
 		return TRUE;
 	}
 
-	return FALSE;
-}
-
-/**
- *	See if the given mobile group is enabled for this material chain
- *
- *	@param	InGroupName		Name of the group
- *	@return	UBOOL			TRUE if it is enabled, FALSE if not
- */
-UBOOL UMaterial::IsMobileGroupEnabled(FName& InGroupName)
-{
-	if (InGroupName == NAME_Base)
-	{
-		// this is always enabled...
-		return TRUE;
-	}
-	else if (InGroupName == NAME_Specular)
-	{
-		return bUseMobileSpecular;
-	}
-	else if (InGroupName == NAME_Emissive)
-	{
-		return 
-			(((MobileEmissiveColorSource == MECS_Constant) ||
-			((MobileEmissiveColorSource == MECS_EmissiveTexture) && (MobileEmissiveTexture != NULL)) ||
-			((MobileEmissiveColorSource == MECS_BaseTexture) && (MobileBaseTexture != NULL))) &&
-			IsValidMobileValueSource((EMobileValueSource)MobileEmissiveMaskSource));
-	}
-	else if (InGroupName == NAME_Environment)
-	{
-		// Environment group - dependent on MobileEnvironmentMaskSource
-		return 
-			((MobileEnvironmentTexture != NULL) &&
-			 IsValidMobileValueSource((EMobileValueSource)MobileEnvironmentMaskSource));
-	}
-	else if (InGroupName == NAME_RimLighting)
-	{
-		return 
-			((MobileRimLightingStrength > KINDA_SMALL_NUMBER) &&
-			IsValidMobileValueSource((EMobileValueSource)MobileRimLightingMaskSource));
-	}
-	else if (InGroupName == NAME_BumpOffset)
-	{
-		// BumpOffset group - dependent on bUseMobileBumpOffset
-		return (bUseMobileBumpOffset && (MobileMaskTexture == NULL));
-	}
-	else if (InGroupName == NAME_Masking)
-	{
-		//@todo. Fix this up
-		// Masking group - dependent on ???
-		return TRUE;
-	}
-	else if (InGroupName == NAME_TextureBlending)
-	{
-		//@todo. Fix this up
-		// TextureBlending group - dependent on MobileTextureBlendFactorSource
-		return TRUE;
-	}
-	else if (InGroupName == NAME_ColorBlending)
-	{
-		// ColorBlending group - dependent on bUseMobileUniformColorMultiply || bUseMobileVertexColorMultiply
-		return (bUseMobileUniformColorMultiply || bUseMobileVertexColorMultiply);
-	}
-	else if (InGroupName == NAME_TextureTransform)
-	{
-		// TextureTransform group - dependent on bBaseTextureTransformed || bEmissiveTextureTransformed || bNormalTextureTransformed || bMaskTextureTransformed || bDetailTextureTransformed
-		return (bBaseTextureTransformed || bEmissiveTextureTransformed || bNormalTextureTransformed || bMaskTextureTransformed || bDetailTextureTransformed);
-	}
-	else if (InGroupName == NAME_VertexAnimation)
-	{
-		// VertexAnimation group - dependent on bUseMobileWaveVertexMovement
-		return bUseMobileWaveVertexMovement;
-	}
-
-	// 
 	return FALSE;
 }
 
@@ -2140,9 +2187,10 @@ void UMaterial::FinishDestroy()
 		}
 	}
 
-	delete DefaultMaterialInstances[0];
-	delete DefaultMaterialInstances[1];
-	delete DefaultMaterialInstances[2];
+	for (FDefaultMaterialInstance* Instance : DefaultMaterialInstances)
+	{
+		delete Instance;
+	}
 	Super::FinishDestroy();
 }
 
@@ -2305,16 +2353,20 @@ void UMaterial::RemoveExpressions(UBOOL bRemoveAllExpressions)
 	OpacityMask.Expression = NULL;
 	Distortion.Expression = NULL;
 	CustomLighting.Expression = NULL;
+#if !UE3_RETAIL_TD
 	CustomSkylightDiffuse.Expression = NULL;
 	AnisotropicDirection.Expression = NULL;
+#endif
 	TwoSidedLightingMask.Expression = NULL;
 	TwoSidedLightingColor.Expression = NULL;
+#if !UE3_RETAIL_TD
 	WorldPositionOffset.Expression = NULL;
 	WorldDisplacement.Expression = NULL;
 	TessellationMultiplier.Expression = NULL;
 	SubsurfaceInscatteringColor.Expression = NULL;
 	SubsurfaceAbsorptionColor.Expression = NULL;
 	SubsurfaceScatteringRadius.Expression = NULL;
+#endif
 }
 
 /**
@@ -2363,6 +2415,7 @@ void UMaterial::UpdateMaterialShaders(TArray<FShaderType*>& ShaderTypesToFlush, 
 	FMaterial::UpdateEditorLoadedMaterialResources();
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Check if the textures have changed since the last time the material was
  *	serialized for Lightmass... Update the lists while in here.
@@ -2419,6 +2472,7 @@ UBOOL UMaterial::UpdateLightmassTextureTracking()
 	return bTexturesHaveChanged;
 }
 
+#endif
 /**
 *	Get the expression input for the given property
 *
@@ -2453,6 +2507,7 @@ FExpressionInput* UMaterial::GetExpressionInputForProperty(EMaterialProperty InP
 		return &Normal;
 	case MP_CustomLighting:
 		return &CustomLighting;
+#if !UE3_RETAIL_TD
 	case MP_CustomLightingDiffuse:
 		return &CustomSkylightDiffuse;
 	case MP_AnisotropicDirection:
@@ -2469,6 +2524,7 @@ FExpressionInput* UMaterial::GetExpressionInputForProperty(EMaterialProperty InP
 		return &SubsurfaceInscatteringColor;
 	case MP_SubsurfaceScatteringRadius:
 		return &SubsurfaceInscatteringColor;
+#endif
 	}
 
 	return NULL;

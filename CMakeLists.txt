@@ -302,6 +302,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/EditorNames.cpp"
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedContentCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedPackagesCommandlet.cpp"
+        "${stock_ue3}/UnrealEd/Src/AnalyzeFallbackMaterialsCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UAnalyzeScriptCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UBatchExportCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UClassFactoryUC.cpp"
@@ -357,6 +358,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/RenderingThread.cpp"
         "${stock_ue3}/Engine/Src/RenderResource.cpp"
         "${stock_ue3}/Engine/Src/StaticBoundShaderState.cpp"
+        "${stock_ue3}/Engine/Src/Material.cpp"
+        "${stock_ue3}/Engine/Src/MaterialShared.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
         "${stock_ue3}/Engine/Src/USettings.cpp"
@@ -442,6 +445,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
     set_property(SOURCE "${stock_ue3}/Engine/Src/UnEngine.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS "UE3_RETAIL_BUILD_DATE=\"${retail_build_date}\"")
+    target_include_directories(UE3RetailRuntime BEFORE PUBLIC
+        "${stock_ue3}/../Retail/Src/Engine/Inc/Materials")
     target_include_directories(UE3RetailRuntime PUBLIC
         "${stock_ue3}/Launch/Inc"
         "${stock_ue3}/Core/Inc"

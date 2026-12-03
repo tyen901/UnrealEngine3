@@ -8,7 +8,7 @@
 #if WITH_SPEEDTREE
 
 #include "SpeedTree.h"
-#include "EngineMaterialClasses.h"
+#include <EngineMaterialClasses.h>
 
 // Forward declarations.
 class FSpeedTreeComponentStaticLighting;

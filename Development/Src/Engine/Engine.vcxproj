@@ -129,6 +129,7 @@
     <ClCompile Include="Src\MaterialInstanceConstant.cpp" />
     <ClCompile Include="Src\MaterialInstanceTimeVarying.cpp" />
     <ClCompile Include="Src\MaterialShared.cpp" />
+    <ClCompile Include="Src\MaterialMobileParameters.cpp" />
     <ClCompile Include="Src\MicroTransactionProxy.cpp" />
     <ClCompile Include="Src\Mobile.cpp" />
     <ClCompile Include="Src\NavMeshRenderingComponent.cpp" />

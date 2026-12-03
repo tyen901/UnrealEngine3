@@ -82,12 +82,16 @@ INT TDynamicPrimitiveDrawer<DrawingPolicyFactoryType>::DrawMesh(const FMeshBatch
 	if( Mesh.DepthPriorityGroup == DPGIndex )
 	{
 		const FMaterial* Material = Mesh.MaterialRenderProxy->GetMaterial();
+#if UE3_RETAIL_TD
+		const UBOOL bNeedsBackfacePass = Material->RequiresTwoSidedBackfacePass();
+#else
 		const EMaterialLightingModel LightingModel = Material->GetLightingModel();
 		const UBOOL bNeedsBackfacePass =
 			Material->IsTwoSided() &&
 			(LightingModel != MLM_NonDirectional) &&
 			(LightingModel != MLM_Unlit) &&
 			(!bIsLitTranslucencyDepthDrawing && Material->RenderTwoSidedSeparatePass());
+#endif
 		INT bBackFace = bNeedsBackfacePass ? 1 : 0;
 		do
 		{

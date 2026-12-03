@@ -92,6 +92,7 @@ public:
 	}
 };
 
+#if !UE3_RETAIL_TD
 /**
 * Translucent depth-only draw policy factory.
 * Creates the policies needed for rendering a mesh based on its material
@@ -137,4 +138,4 @@ public:
 		return !bRender;
 	}
 };
-
+#endif

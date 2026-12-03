@@ -729,6 +729,7 @@ struct FMeshBatch
 		return MaterialRenderProxy && MaterialRenderProxy->GetMaterial()->IsDistorted();
 	}
 
+#if !UE3_RETAIL_TD
 	FORCEINLINE UBOOL HasSubsurfaceScattering() const
 	{
 		return MaterialRenderProxy && MaterialRenderProxy->GetMaterial()->HasSubsurfaceScattering();
@@ -749,6 +750,7 @@ struct FMeshBatch
 		return MaterialRenderProxy && MaterialRenderProxy->GetMaterial()->RenderLitTranslucencyDepthPostpass();
 	}
 	
+#endif
 	//@return TRUE if the mesh element is used for decal rendering
 	FORCEINLINE UBOOL IsDecal() const
 	{
