@@ -4169,20 +4169,6 @@ void USequence::RemoveObject( USequenceObject* ObjectToRemove )
 	}
 }
 
-/**
- * Removes the specified objects from this Sequence's SequenceObjects array, severing any links to these objects.
- *
- * @param	InObjects	the sequence objects to remove from this sequence.  All links to these objects will be cleared,
- *						and the objects will be removed from all SequenceObject arrays.
- */
-void USequence::RemoveObjects(const TArray<USequenceObject*>& InObjects)
-{
-	for(INT ObjIdx=0; ObjIdx<InObjects.Num(); ObjIdx++)
-	{
-		RemoveObject(InObjects(ObjIdx));
-	}
-}
-
 /** Force all named variables, remote actions, and remote events to update status in this sequence. */
 #if !UE3_RETAIL_NATIVE_LOOKUP
 void USequence::UpdateNamedVarStatus()

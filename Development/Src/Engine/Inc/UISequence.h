@@ -1,0 +1,44 @@
+#pragma once
+
+#if UE3_RETAIL_TD
+#include "EngineSequenceClassesProfile.h"
+#include "UIEventContainer.h"
+
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UUIScreenObject;
+class UUIState;
+
+class UUISequence : public USequence, public IUIEventContainer
+{
+public:
+	TArray<UUIEvent*> UIEvents;
+
+	UUIScreenObject* GetOwner();
+	virtual void PostLoad() override;
+	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }
+	void GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass) override;
+	UBOOL AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse = FALSE) override;
+	void RemoveSequenceObject(USequenceObject* ObjectToRemove) override;
+	void RemoveSequenceObjects(const TArray<USequenceObject*>& ObjectsToRemove) override;
+
+	DECLARE_FUNCTION(execGetOwner);
+	DECLARE_FUNCTION(execGetUIEvents);
+	DECLARE_FUNCTION(execAddSequenceObject);
+	DECLARE_FUNCTION(execRemoveSequenceObject);
+	DECLARE_FUNCTION(execRemoveSequenceObjects);
+
+	DECLARE_CLASS(UUISequence, USequence, 0, Engine)
+};
+
+class UUIStateSequence : public UUISequence
+{
+public:
+	UUIState* GetOwnerState();
+	DECLARE_FUNCTION(execGetOwnerState);
+
+	DECLARE_CLASS(UUIStateSequence, UUISequence, 0, Engine)
+};
+#endif

@@ -1,0 +1,44 @@
+#pragma once
+
+#if UE3_RETAIL_TD
+#include "EngineUserInterfaceClasses.h"
+#include "UIEventContainer.h"
+
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UUIStateSequence;
+
+class UUIState : public UUIRoot, public IUIEventContainer
+{
+public:
+	UUIStateSequence* StateSequence;
+	TArrayNoInit<FInputKeyAction> StateInputActions;
+	TArrayNoInit<FInputKeyAction> DisabledInputActions;
+	FName MouseCursorName;
+	BYTE PlayerIndexMask;
+	BYTE StackPriority;
+
+	UBOOL IsActiveForPlayer(INT PlayerIndex) const;
+	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }
+	void GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass) override;
+	UBOOL AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse) override;
+	void RemoveSequenceObject(USequenceObject* ObjectToRemove) override;
+	void RemoveSequenceObjects(const TArray<USequenceObject*>& ObjectsToRemove) override;
+
+	DECLARE_FUNCTION(execIsActiveForPlayer);
+	DECLARE_FUNCTION(execGetUIEvents);
+	DECLARE_FUNCTION(execAddSequenceObject);
+	DECLARE_FUNCTION(execRemoveSequenceObject);
+	DECLARE_FUNCTION(execRemoveSequenceObjects);
+
+	DECLARE_ABSTRACT_CLASS(UUIState, UUIRoot, 0, Engine)
+};
+
+class UUIState_Enabled : public UUIState
+{
+public:
+	DECLARE_CLASS(UUIState_Enabled, UUIState, 0, Engine)
+};
+#endif

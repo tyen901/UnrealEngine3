@@ -181,6 +181,19 @@ struct FTextureCoordinates
 
 };
 
+#if UE3_RETAIL_TD
+struct FInputKeyAction
+{
+    FName InputKeyName;
+    BYTE InputKeyState;
+    TArray<class USequenceAction*> ActionsToExecute;
+
+    FInputKeyAction() {}
+    FInputKeyAction(EEventParm)
+    : InputKeyName(NAME_None), InputKeyState(IE_Released)
+    {}
+};
+#else
 struct FInputKeyAction
 {
     FName InputKeyName;
@@ -222,6 +235,7 @@ struct FInputKeyAction
 		UBOOL IsLinkedTo( const class USequenceOp* CheckOp ) const;
 	
 };
+#endif
 
 struct FInputEventParameters
 {
