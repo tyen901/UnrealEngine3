@@ -40,6 +40,14 @@ FArchive* FCookerTextureFileCache::GetArchive(const FName& CacheName)
 	return Writer;
 }
 
+void FCookerTextureFileCache::Flush()
+{
+	for (TMap<FName, FArchive*>::TIterator It(Writers); It; ++It)
+	{
+		It.Value()->Flush();
+	}
+}
+
 void FCookerTextureFileCache::Close()
 {
 	for (TMap<FName, FArchive*>::TIterator It(Writers); It; ++It)

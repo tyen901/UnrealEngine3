@@ -5,6 +5,7 @@
 #include "EnginePrivate.h"
 #include "ScopedPointer.h"
 #include "../Inc/CookPackageInputs.h"
+#include "../Inc/CookPackageIO.h"
 #include "../Inc/CookPackagePlan.h"
 #include "../Inc/CookPackagesOptions.h"
 
@@ -12,24 +13,6 @@ namespace UE3::RetailEditor
 {
 namespace
 {
-void CollectCookerGarbage()
-{
-	GWorld->ClearComponents();
-	UObject::CollectGarbage(RF_Native);
-	for (TObjectIterator<UWorld> It; It; ++It)
-	{
-		UWorld* World = *It;
-		if (World != GWorld)
-		{
-			UObject::StaticExec(*FString::Printf(TEXT("OBJ REFS CLASS=WORLD NAME=%s.TheWorld"),
-				*World->GetOutermost()->GetName()));
-			const TMap<UObject*,UProperty*> Route = FArchiveTraceRoute::FindShortestRootPath(
-				World, TRUE, GARBAGE_COLLECTION_KEEPFLAGS);
-			FArchiveTraceRoute::PrintRootPath(Route, World);
-		}
-	}
-}
-
 void AppendLegacyStreamingPackages(TArray<FString>& Filenames, const FString& SourceFilename)
 {
 	UPackage* Package = UObject::LoadPackage(NULL, *SourceFilename, LOAD_None);

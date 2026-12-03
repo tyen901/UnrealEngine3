@@ -6,15 +6,62 @@
 
 #include "CookPackagePlan.h"
 
+class FCookerTextureFileCache;
+class UGuidCache;
+class ULinkerLoad;
 class UObjectReferencer;
 class UPackage;
+class UWorld;
 
 namespace UE3::RetailEditor
 {
+enum class ECookPackageOpen
+{
+	Finished,
+	MultiplayerResources,
+	Skip,
+	LoadOnly,
+	Cook,
+	Failed,
+};
+
+enum class ECookPackageWrite
+{
+	Skipped,
+	TextureFileCachePayloads,
+	Saved,
+	Failed,
+};
+
+struct FOpenCookPackage
+{
+	UPackage* Package = NULL;
+	UObjectReferencer* ExportRoot = NULL;
+	UWorld* World = NULL;
+	DWORD InitialPackageFlags = 0;
+	FFilename SourceFilename;
+	FFilename DestinationFilename;
+	UBOOL bSeekFree = FALSE;
+	UBOOL bNativeScript = FALSE;
+	UBOOL bStartup = FALSE;
+	UBOOL bStandaloneSeekFree = FALSE;
+	UBOOL bStripEverythingButTextures = FALSE;
+	UBOOL bFullyCompressed = FALSE;
+	UBOOL bNeverCompress = FALSE;
+	UBOOL bSeparateMultiplayerMap = FALSE;
+};
+
 struct FCookPackagesMain
 {
-	FCookPackagesMain(const FCookPackagesOptions& Options, const FCookPackageSelection& Selection,
-		const TCHAR* PlatformEngineConfigFilename, UPersistentCookerData& CookerData);
+	FCookPackagesMain(const FCookPackagesOptions& Options, FCookPackageSelection& Selection,
+		const TArray<FString>& StandardCookTokens, const TCHAR* PlatformEngineConfigFilename,
+		UPersistentCookerData& CookerData);
+
+	ECookPackageOpen OpenNextStandardPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+		INT& PackageIndex, FOpenCookPackage& Result);
+	void TagPackageExports(const FOpenCookPackage& Work) const;
+	ECookPackageWrite WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+		ULinkerLoad* Conform, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
 
 	FCookPackagePlan Plan;
 	TArray<FString> MultiplayerSoundCues;
@@ -23,6 +70,7 @@ struct FCookPackagesMain
 	UPackage* StartupPackage;
 	UObjectReferencer* StartupReferencer;
 	UBOOL bSerializeStartupPackagesFromMemory;
+	UBOOL bUseTextureFileCache;
 	UBOOL bCookingPS3UserMod;
 	INT FirstPackageToProcess;
 };

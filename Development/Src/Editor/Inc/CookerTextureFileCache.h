@@ -13,6 +13,7 @@ public:
 	~FCookerTextureFileCache();
 
 	FArchive* GetArchive(const FName& CacheName);
+	void Flush();
 	void Close();
 
 	static FString GetFilename(const FString& CookedDirectory, const FName& CacheName);

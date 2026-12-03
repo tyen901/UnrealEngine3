@@ -4,14 +4,73 @@
 
 #include "EnginePrivate.h"
 #include "EngineSoundClasses.h"
+#include "EngineTextureClasses.h"
+#include "ShaderCache.h"
+#include "UnNet.h"
 #include "../Inc/CookPackageInputs.h"
+#include "../Inc/CookPackageIO.h"
 #include "../Inc/CookPackagesMain.h"
 #include "../Inc/CookPackagesOptions.h"
+#include "../Inc/CookerTextureFileCache.h"
+#include "../Inc/PersistentCookerData.h"
 
 namespace UE3::RetailEditor
 {
 namespace
 {
+class FTextureOnlyCookExports
+{
+public:
+	FTextureOnlyCookExports(const FOpenCookPackage& Work, UBOOL bConsoleCook)
+		: bContainsTextures(FALSE)
+	{
+		if (Work.bStripEverythingButTextures)
+		{
+			for (FObjectIterator It; It; ++It)
+			{
+				UObject* Object = *It;
+				const UBOOL bTexture = Object->IsA(UTexture2D::StaticClass())
+					&& (!bConsoleCook || !Object->HasAllFlags(RF_NotForClient | RF_NotForServer));
+				if (bTexture)
+				{
+					if (Object->IsIn(Work.Package))
+					{
+						bContainsTextures = TRUE;
+						if (!Object->HasAnyFlags(RF_Standalone))
+						{
+							PromotedTextures.AddItem(Object);
+							Object->SetFlags(RF_Standalone);
+						}
+					}
+				}
+				else if (Object->HasAnyFlags(RF_Standalone))
+				{
+					StrippedObjects.AddItem(Object);
+					Object->ClearFlags(RF_Standalone);
+				}
+			}
+		}
+	}
+
+	~FTextureOnlyCookExports()
+	{
+		for (INT Index = 0; Index < StrippedObjects.Num(); ++Index)
+		{
+			StrippedObjects(Index)->SetFlags(RF_Standalone);
+		}
+		for (INT Index = 0; Index < PromotedTextures.Num(); ++Index)
+		{
+			PromotedTextures(Index)->ClearFlags(RF_Standalone);
+		}
+	}
+
+	UBOOL bContainsTextures;
+
+private:
+	TArray<UObject*> StrippedObjects;
+	TArray<UObject*> PromotedTextures;
+};
+
 class FMultiplayerSoundReferences : public FArchive
 {
 public:
@@ -91,11 +150,13 @@ void GetMultiplayerSoundObjects(const TArray<FString>& CueNames, TArray<FString>
 }
 }
 
-FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, const FCookPackageSelection& Selection,
-	const TCHAR* PlatformEngineConfigFilename, UPersistentCookerData& CookerData)
+FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookPackageSelection& Selection,
+	const TArray<FString>& StandardCookTokens, const TCHAR* PlatformEngineConfigFilename,
+	UPersistentCookerData& CookerData)
 	: StartupPackage(NULL)
 	, StartupReferencer(NULL)
 	, bSerializeStartupPackagesFromMemory(FALSE)
+	, bUseTextureFileCache(FALSE)
 	, bCookingPS3UserMod(FALSE)
 	, FirstPackageToProcess(0)
 {
@@ -107,11 +168,16 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, const 
 		}
 	}
 
+	if (!Options.bCookUserMod)
+	{
+		Selection.InitializeStandardCook(Options, StandardCookTokens, PlatformEngineConfigFilename);
+	}
+	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("UseTextureFileCache"),
+		bUseTextureFileCache, PlatformEngineConfigFilename);
 	if (Options.bIniFilesOnly || Options.bMergeJobs)
 	{
 		return;
 	}
-
 	Plan = GeneratePackageList(Options, FCookPackageInputs(Options, PlatformEngineConfigFilename), Selection, CookerData);
 	if (Selection.bCookSeparateSharedMPResources)
 	{
@@ -145,5 +211,225 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, const 
 
 	bCookingPS3UserMod = Options.bCookUserMod && Options.Platform == PLATFORM_PS3;
 	FirstPackageToProcess = Options.bSkipNotRequiredPackages ? Plan.FirstRequiredPackage : 0;
+}
+
+ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesOptions& Options,
+	UGuidCache& GuidCache, INT& PackageIndex, FOpenCookPackage& Result)
+{
+	check(!Options.bCookUserMod);
+	PackageIndex = Max(PackageIndex, FirstPackageToProcess);
+	if (PackageIndex >= Plan.Packages.Num())
+	{
+		return ECookPackageOpen::Finished;
+	}
+
+	const INT FirstIndex = PackageIndex;
+	const FPackageToCook& First = Plan.Packages(PackageIndex);
+	Result = FOpenCookPackage();
+	Result.SourceFilename = First.SourceFilename;
+	Result.DestinationFilename = First.DestinationFilename;
+	Result.bSeekFree = First.bSeekFree;
+	Result.bNativeScript = First.bNativeScript;
+	Result.bStartup = First.bStartup;
+	Result.bStandaloneSeekFree = First.bStandaloneSeekFree;
+	Result.bNeverCompress = First.bNeverCompress;
+	Result.bStripEverythingButTextures = FirstIndex < Plan.FirstRequiredPackage && Options.Platform != PLATFORM_Windows;
+	Result.bFullyCompressed = bSerializeStartupPackagesFromMemory && (First.bNativeScript || First.bStartup);
+	Result.bSeparateMultiplayerMap = Plan.FirstMultiplayerMapPackage != INDEX_NONE
+		&& FirstIndex >= Plan.FirstMultiplayerMapPackage;
+
+	CollectCookerGarbage();
+	SaveLocalShaderCaches();
+
+	if (FirstIndex == Plan.FirstMultiplayerMapPackage)
+	{
+		return ECookPackageOpen::MultiplayerResources;
+	}
+	if (First.bStartup)
+	{
+		Result.Package = StartupPackage;
+		Result.ExportRoot = StartupReferencer;
+		Result.DestinationFilename = Options.CookedOutputDirectory + StartupPackage->GetName()
+			+ (Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx"));
+
+		const FString LanguageSuffix = FString(TEXT("_")) + UObject::GetLanguage();
+		for (; PackageIndex < Plan.Packages.Num() && Plan.Packages(PackageIndex).bStartup; ++PackageIndex)
+		{
+			FString Name = Plan.Packages(PackageIndex).SourceFilename.GetBaseFilename();
+			if (Name.EndsWith(LanguageSuffix))
+			{
+				Name = Name.Left(Name.Len() - LanguageSuffix.Len());
+			}
+			UPackage* Source = LoadPackageForCooking(*Name, Options, GuidCache);
+			if (!Source)
+			{
+				return ECookPackageOpen::Failed;
+			}
+			for (FObjectIterator It; It; ++It)
+			{
+				if (It->IsIn(Source))
+				{
+					StartupReferencer->ReferencedObjects.AddItem(*It);
+					It->ClearFlags(RF_MarkedByCooker);
+				}
+			}
+		}
+	}
+	else
+	{
+		++PackageIndex;
+		UPackage* Source = LoadPackageForCooking(*First.SourceFilename, Options, GuidCache);
+		if (!Source)
+		{
+			return First.bStandaloneSeekFree ? ECookPackageOpen::Failed : ECookPackageOpen::Skip;
+		}
+		Result.Package = Source;
+		if (First.bStandaloneSeekFree)
+		{
+			GuidCache.SetPackageGuid(Source->GetFName(), Source->GetGuid());
+
+			const FString SourceName = First.SourceFilename.GetBaseFilename();
+			const FString CookedName = SourceName + STANDALONE_SEEKFREE_SUFFIX;
+			Result.Package = UObject::CreatePackage(NULL, *CookedName);
+			Result.Package->MakeNewGuid();
+			Result.Package->PackageFlags |= Source->PackageFlags & (PKG_AllowDownload | PKG_ClientOptional | PKG_ServerSideOnly);
+			if (!(Result.Package->PackageFlags & PKG_ServerSideOnly))
+			{
+				Result.Package->CreateEmptyNetInfo();
+			}
+			Result.DestinationFilename = First.DestinationFilename.Replace(
+				*(SourceName + TEXT(".")), *(CookedName + TEXT(".")), FALSE);
+			Result.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(), Result.Package,
+				NAME_None, RF_Cooked);
+			for (FObjectIterator It; It; ++It)
+			{
+				if (It->IsIn(Source))
+				{
+					Result.ExportRoot->ReferencedObjects.AddItem(*It);
+				}
+			}
+		}
+	}
+
+	if (First.bShouldOnlyLoad)
+	{
+		return ECookPackageOpen::LoadOnly;
+	}
+	Result.InitialPackageFlags = Result.Package->PackageFlags;
+	Result.Package->PackageFlags |= PKG_Cooked;
+	Result.World = FindObject<UWorld>(Result.Package, TEXT("TheWorld"));
+	if (Result.World && Result.World->PersistentLevel)
+	{
+		Result.World->PersistentLevel->UpdateComponents();
+	}
+	if (Result.World && Result.bSeekFree)
+	{
+		if (const TArray<FName>* Required = PackagesToForceCookPerMap.Find(Result.Package->GetFName()))
+		{
+			for (INT Index = 0; Index < Required->Num(); ++Index)
+			{
+				const FName PackageName = (*Required)(Index);
+				UPackage* RequiredPackage = LoadPackageForCooking(*PackageName.ToString(), Options, GuidCache);
+				if (RequiredPackage)
+				{
+					for (FObjectIterator It; It; ++It)
+					{
+						if (It->IsIn(RequiredPackage) && !It->HasAnyFlags(RF_MarkedByCooker | RF_Transient)
+							&& It->HasAnyFlags(RF_Public))
+						{
+							Result.World->ExtraReferencedObjects.AddItem(*It);
+						}
+					}
+				}
+			}
+		}
+	}
+	return ECookPackageOpen::Cook;
+}
+
+void FCookPackagesMain::TagPackageExports(const FOpenCookPackage& Work) const
+{
+	UPackage& Package = *Work.Package;
+	Package.PackageFlags |= PKG_DisallowLazyLoading;
+	if (Work.bFullyCompressed)
+	{
+		Package.PackageFlags |= PKG_StoreFullyCompressed;
+	}
+	if (!Work.bSeekFree)
+	{
+		return;
+	}
+	Package.PackageFlags |= PKG_RequireImportsAlreadyLoaded;
+	if (!Work.bFullyCompressed)
+	{
+		Package.PackageFlags |= PKG_StoreCompressed;
+	}
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (Object->HasAnyFlags(RF_MarkedByCooker | RF_Transient)
+			|| Object->IsIn(UObject::GetTransientPackage()) || Object->IsIn(&Package))
+		{
+			continue;
+		}
+		if (Work.bSeparateMultiplayerMap && MultiplayerSoundObjects.ContainsItem(Object->GetPathName()))
+		{
+			continue;
+		}
+		for (UObject* Export = Object; Export; Export = Export->GetOuter())
+		{
+			Export->SetFlags(RF_ForceTagExp);
+		}
+	}
+}
+
+ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	ULinkerLoad* Conform, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
+{
+	UPackage& Package = *Work.Package;
+	if (Options.bSkipSavingMaps && Work.World)
+	{
+		Package.PackageFlags = Work.InitialPackageFlags;
+		return ECookPackageWrite::Skipped;
+	}
+
+	if (Work.bStripEverythingButTextures && bUseTextureFileCache)
+	{
+		return ECookPackageWrite::TextureFileCachePayloads;
+	}
+
+	const TCHAR* Filename = *Work.DestinationFilename;
+	CookerData.SetFileTime(Filename, GFileManager->GetFileTimestamp(*Work.SourceFilename));
+	if (Work.bNeverCompress)
+	{
+		Package.PackageFlags &= ~(PKG_StoreCompressed | PKG_StoreFullyCompressed);
+	}
+
+	const UBOOL bWindowsCook = Options.Platform == PLATFORM_Windows;
+	if (bWindowsCook)
+	{
+		GFileManager->MakeDirectory(*Work.DestinationFilename.GetPath(), TRUE);
+		for (TObjectIterator<UShaderCache> It; It; ++It)
+		{
+			It->ClearFlags(RF_ForceTagExp);
+		}
+	}
+	const UBOOL bByteSwap = Options.Platform == PLATFORM_Xbox360 || Options.Platform == PLATFORM_PS3;
+	const FTextureOnlyCookExports TextureOnly(Work, bByteSwap);
+	ECookPackageWrite Result = ECookPackageWrite::Skipped;
+	if (!Work.bStripEverythingButTextures || TextureOnly.bContainsTextures)
+	{
+		UObject* SaveRoot = Work.ExportRoot ? static_cast<UObject*>(Work.ExportRoot) : Work.World;
+		CookerData.SetFileCookedVersion(Filename, GPackageFileCookedContentVersion);
+		const UBOOL bSaved = UObject::SavePackage(&Package, SaveRoot, RF_Standalone,
+			Filename, GWarn, Conform, bByteSwap, TRUE, SAVE_None);
+		Result = bSaved ? ECookPackageWrite::Saved : ECookPackageWrite::Failed;
+	}
+
+	CookerData.GatherCookedBulkDataInfos(&Package);
+	CookerData.SaveToDisk();
+	TextureCache.Flush();
+	Package.PackageFlags = Work.InitialPackageFlags;
+	return Result;
 }
 }
