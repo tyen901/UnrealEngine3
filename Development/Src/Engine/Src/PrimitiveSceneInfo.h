@@ -18,7 +18,9 @@ public:
 	UPrimitiveComponent* Component;
 	ULightEnvironmentComponent* LightEnvironment;
 	FBoxSphereBounds Bounds;
+#if !UE3_RETAIL_TD
 	FLOAT MinDrawDistanceSquared;
+#endif
 	FLOAT MaxDrawDistanceSquared;
 	FLightingChannelContainer LightingChannels;
 
@@ -30,17 +32,23 @@ public:
 	FLOAT MassiveLODDistanceSquared;
 #endif
 
+#if !UE3_RETAIL_TD
 	/** Used for precomputed visibility */
 	INT VisibilityId;
+#endif
 
 	BITFIELD bAllowApproximateOcclusion : 1;
+#if !UE3_RETAIL_TD
 	BITFIELD bFirstFrameOcclusion : 1;
+#endif
 	BITFIELD bAcceptsLights : 1;
 	BITFIELD bHasViewDependentDPG : 1;
 	BITFIELD bStaticShadowing : 1;
 	BITFIELD bCastDynamicShadow : 1;
 	BITFIELD bLightEnvironmentForceNonCompositeDynamicLights : 1;
+#if !UE3_RETAIL_TD
 	BITFIELD bIgnoreNearPlaneIntersection : 1;
+#endif
 	BITFIELD StaticDepthPriorityGroup : UCONST_SDPG_NumBits;
 	BITFIELD bHasCustomOcclusionBounds : 1;
 	BITFIELD bDrawsAtAllDistances : 1;
@@ -177,13 +185,19 @@ public:
 	FOctreeElementId OctreeId;
 
 	/** The translucency sort priority */
+#if UE3_RETAIL_TD
+	INT TranslucencySortPriority;
+#else
 	SWORD TranslucencySortPriority;
+#endif
 
 	/** The number of dominant lights affecting this primitive. */
 	WORD NumAffectingDominantLights;
 
+#if !UE3_RETAIL_TD
 	/** Used for precomputed visibility */
 	INT VisibilityId;
+#endif
 
 	/** If the primitive has a single static mesh that is drawn at all distances, its static mesh ID is cached here. */
 	INT StaticMeshId;
@@ -194,20 +208,26 @@ public:
 	/** True if the primitive casts dynamic shadows. */
 	BITFIELD bCastDynamicShadow : 1;
 	
+#if !UE3_RETAIL_TD
 	/** True if the primitive only self shadows and does not cast shadows on other primitives. */
 	BITFIELD bSelfShadowOnly : 1;
+#endif
 
+#if !UE3_RETAIL_TD
 	/** 
 	 * For mobile platforms only! If true, the primitive will not receive projected mod shadows, not from itself nor any other mod shadow caster. 
 	 * This can be used to avoid self-shadowing artifacts.
 	 */
 	BITFIELD bNoModSelfShadow : 1;
+#endif
 
+#if !UE3_RETAIL_TD
 	/** 
 	 * Optimization for objects which don't need to receive dynamic dominant light shadows. 
 	 * This is useful for objects which eat up a lot of GPU time and are heavily texture bound yet never receive noticeable shadows from dominant lights like trees.
 	 */
 	BITFIELD bAcceptsDynamicDominantLightShadows : 1;
+#endif
 
 	/** True if the primitive casts static shadows. */
 	BITFIELD bCastStaticShadow : 1;
@@ -215,8 +235,10 @@ public:
 	/** True if the primitive casts shadows even when hidden. */
 	BITFIELD bCastHiddenShadow : 1;
 
+#if !UE3_RETAIL_TD
 	/** Whether this primitive should cast dynamic shadows as if it were a two sided material. */
 	BITFIELD bCastShadowAsTwoSided : 1;
+#endif
 
 	/** Whether to allow a preshadow (the static environment casting dynamic shadows on dynamic objects) onto this object. */
 	BITFIELD bAllowPreShadow : 1;
@@ -227,6 +249,7 @@ public:
 	/** True if the primitive should be affected by dynamic lights. */
 	BITFIELD bAcceptsDynamicLights : 1;
 
+#if !UE3_RETAIL_TD
 	/** 
 	 * If TRUE, lit translucency using this light environment will render in one pass, 
 	 * Which is cheaper and ensures correct blending but approximates lighting using one directional light and all other lights in an unshadowed SH environment.
@@ -234,6 +257,7 @@ public:
 	 * Both settings still work correctly with bAllowDynamicShadowsOnTranslucency.
 	 */
 	BITFIELD bUseOnePassLightingOnTranslucency : 1;
+#endif
 
 	/** If this is True, this primitive will be used to occlusion cull other primitives. */
 	BITFIELD bUseAsOccluder:1;
@@ -241,14 +265,20 @@ public:
 	/** If this is True, this primitive doesn't need exact occlusion info. */
 	BITFIELD bAllowApproximateOcclusion : 1;
 
+#if !UE3_RETAIL_TD
 	/** If this is True, the component will return 'occluded' for the first frame. */
 	BITFIELD bFirstFrameOcclusion:1;
+#endif
 
+#if !UE3_RETAIL_TD
 	/** Whether to ignore the near plane intersection test before occlusion querying. */
 	BITFIELD bIgnoreNearPlaneIntersection : 1;
+#endif
 
+#if !UE3_RETAIL_TD
 	/** If this is True, this primitive can be selected in the editor. */
 	BITFIELD bSelectable : 1;
+#endif
 
 	/** 
 	 * Whether the primitive can move at runtime. 
@@ -268,8 +298,10 @@ public:
 	/** If TRUE, the primitive has a custom occlusion bounds that should be used */
 	BITFIELD	bHasCustomOcclusionBounds : 1;
 
+#if !UE3_RETAIL_TD
 	/** Determines whether or not we allow shadowing fading.  Some objects (especially in cinematics) having the shadow fade/pop out looks really bad. **/
 	BITFIELD bAllowShadowFade : 1;
+#endif
 
 	/** Whether any dominant light is allowed to affect the primitive. */
 	BITFIELD bAllowDominantLightInfluence : 1;
@@ -298,11 +330,15 @@ public:
 	/** If this primitive has a single static mesh that draws at all distances, cache its bUseAsOccluder flag here. */
 	BITFIELD bStaticMeshUseAsOccluder : 1;
 
+#if !UE3_RETAIL_TD
 	/** If this primitive has per-instance hit proxies. */
 	BITFIELD bHasPerInstanceHitProxies : 1;
+#endif
 
+#if !UE3_RETAIL_TD
 	/** Environment shadow factor used when previewing unbuilt lighting on this primitive. */
 	BYTE PreviewEnvironmentShadowing;
+#endif
 
 	/** The primitive's bounds. */
 	FBoxSphereBounds Bounds;
@@ -310,8 +346,10 @@ public:
 	/** The primitive's cull distance. */
 	FLOAT MaxDrawDistance;
 
+#if !UE3_RETAIL_TD
 	/** The primitive's minimum cull distance. */
 	FLOAT MinDrawDistance;
+#endif
 	/**
 	 * Scalar controlling the amount of motion blur to be applied when object moves.
 	 * 0=object motion blur off, 1=full motion blur(default), value should be 0 or bigger
@@ -341,8 +379,10 @@ public:
 	/** The single dominant light that is allowed to affect this primitive, if any.  This is ignored if bAllowDominantLightInfluence == FALSE. */
 	const ULightComponent* AffectingDominantLight;
 
+#if !UE3_RETAIL_TD
 	/** If specified, only OverrideLightComponent can affect the primitive. */
 	const ULightComponent* OverrideLightComponent;
+#endif
 
 	/** The name of the level the primitive is in. */
 	FName LevelName;
@@ -436,8 +476,10 @@ public:
 		return (!UpperSkyLightColor.Equals(FLinearColor::Black) || !LowerSkyLightColor.Equals(FLinearColor::Black));
 	}
 
+#if !UE3_RETAIL_TD
 	/** Returns the scene's preview skylight color */
 	FLinearColor GetPreviewSkyLightColor() const;
+#endif
 };
 
 /** Defines how the primitive is stored in the scene's primitive octree. */

@@ -1080,13 +1080,15 @@ UBOOL DrawLitDynamicMesh(
 	}
 
 	const UBOOL bRenderShaderComplexity = (View.Family->ShowFlags & SHOW_ShaderComplexity) != 0;
-	// Only allow receiving dynamic shadows from non-dominant lights or from dominant lights
-	// When bUseAsOccluder == TRUE, to emulate the behavior when doing one pass dominant lighting, and when bAcceptsDynamicDominantLightShadows == TRUE.
 	UBOOL bReceiveDynamicShadows = FALSE;
 	if (PrimitiveSceneInfo)
 	{	
 		bReceiveDynamicShadows = bTranslucent && (bUseTranslucencyLightAttenuation || TranslucentPreShadowInfo || !PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && PrimitiveSceneInfo->bTranslucencyShadowed)
-			|| !bTranslucent && (!IsDominantLightType(LightSceneInfo->LightType) || PrimitiveSceneInfo->bUseAsOccluder && PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows);
+			|| !bTranslucent
+#if !UE3_RETAIL_TD
+				&& (!IsDominantLightType(LightSceneInfo->LightType) || PrimitiveSceneInfo->bUseAsOccluder && PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows)
+#endif
+			;
 	}
 	const UBOOL bOverrideDynamicShadowsOnTranslucency = bTranslucent && !PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && PrimitiveSceneInfo->bTranslucencyShadowed;
 
@@ -1250,10 +1252,12 @@ public:
 			DrawType = ELightPass_Decals;
 		}
 
-		// Only allow receiving dynamic shadows from non-dominant lights or from dominant lights
-		// When bUseAsOccluder == TRUE, to emulate the behavior when doing one pass dominant lighting, and when bAcceptsDynamicDominantLightShadows == TRUE.
-		const UBOOL bReceiveDynamicShadows = !IsDominantLightType(LightSceneInfo->LightType) 
+#if UE3_RETAIL_TD
+		const UBOOL bReceiveDynamicShadows = TRUE;
+#else
+		const UBOOL bReceiveDynamicShadows = !IsDominantLightType(LightSceneInfo->LightType)
 			|| (Mesh->PrimitiveSceneInfo ? Mesh->PrimitiveSceneInfo->bUseAsOccluder && Mesh->PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows : FALSE);
+#endif
 
 		const FMaterial& MaterialResource = *Mesh->MaterialRenderProxy->GetMaterial();
 

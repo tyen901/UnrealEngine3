@@ -11,6 +11,224 @@
 
 #include "ScenePrivate.h"
 
+#if UE3_RETAIL_TD
+
+FStaticMeshSceneProxy::FLODInfo::FLODInfo(const UStaticMeshComponent* InComponent,INT InLODIndex)
+	: Component(InComponent)
+	, LODIndex(InLODIndex)
+{
+#if PLATFORM_32BITS
+	static_assert(sizeof(FLODInfo) == 0x18, "Retail static mesh scene LOD");
+#endif
+	const FStaticMeshComponentLODInfo* InstanceData = GetInstanceData();
+	const UBOOL bHasStaticLighting = InstanceData &&
+		(InstanceData->LightMap || InstanceData->ShadowMaps.Num() || InstanceData->ShadowVertexBuffers.Num());
+
+	const TArray<FStaticMeshElement>& Elements = Component->StaticMesh->LODModels(LODIndex).Elements;
+	Materials.Reserve(Elements.Num());
+	for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
+	{
+		UMaterialInterface* Material = Component->GetMaterial(Elements(ElementIndex).MaterialIndex, LODIndex);
+		if (!Material || (bHasStaticLighting && !Material->CheckMaterialUsage(MATUSAGE_StaticLighting)))
+		{
+			Material = GEngine->DefaultMaterial;
+		}
+		Materials.AddItem(Material);
+	}
+}
+
+const FStaticMeshComponentLODInfo* FStaticMeshSceneProxy::FLODInfo::GetInstanceData() const
+{
+	return LODIndex < Component->LODData.Num() ? &Component->LODData(LODIndex) : NULL;
+}
+
+FLightMapInteraction FStaticMeshSceneProxy::FLODInfo::GetLightMapInteraction() const
+{
+	const FStaticMeshComponentLODInfo* InstanceData = GetInstanceData();
+	return InstanceData && InstanceData->LightMap
+		? InstanceData->LightMap->GetInteraction()
+		: FLightMapInteraction();
+}
+
+FLightInteraction FStaticMeshSceneProxy::FLODInfo::GetInteraction(const FLightSceneInfo* Light) const
+{
+	if (Light->bStaticShadowing)
+	{
+		if (const FStaticMeshComponentLODInfo* InstanceData = GetInstanceData())
+		{
+			if (InstanceData->LightMap)
+			{
+				return FLightInteraction::LightMap();
+			}
+			for (INT Index = 0; Index < InstanceData->ShadowVertexBuffers.Num(); ++Index)
+			{
+				const UShadowMap1D* Shadow = InstanceData->ShadowVertexBuffers(Index);
+				if (Shadow && Shadow->GetLightGuid() == Light->LightGuid)
+				{
+					return FLightInteraction::ShadowMap1D(Shadow);
+				}
+			}
+			for (INT Index = 0; Index < InstanceData->ShadowMaps.Num(); ++Index)
+			{
+				const UShadowMap2D* Shadow = InstanceData->ShadowMaps(Index);
+				if (Shadow && Shadow->IsValid() && Shadow->GetLightGuid() == Light->LightGuid)
+				{
+					return FLightInteraction::ShadowMap2D(Shadow->GetTexture(), Shadow->GetCoordinateScale(), Shadow->GetCoordinateBias(), TRUE);
+				}
+			}
+		}
+		if (Component->IrrelevantLights.ContainsItem(Light->LightGuid))
+		{
+			return FLightInteraction::Irrelevant();
+		}
+	}
+	return FLightInteraction::Uncached();
+}
+
+FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Component)
+	: FPrimitiveSceneProxy(Component)
+	, StaticMesh(Component->StaticMesh)
+	, ForcedLodModel(Component->ForcedLodModel)
+	, bCastShadow(Component->CastShadow)
+	, bUseSelectedMaterial(Component->ShouldRenderSelected())
+	, MaterialViewRelevance(Component->GetMaterialViewRelevance())
+	, WireframeColor(Component->WireframeColor)
+{
+	LODs.Empty(StaticMesh->LODModels.Num());
+	for (INT LODIndex = 0; LODIndex < StaticMesh->LODModels.Num(); ++LODIndex)
+	{
+		new(LODs) FLODInfo(Component, LODIndex);
+	}
+
+	if (Component->bAcceptsDecals)
+	{
+		for (INT DecalType = 0; DecalType < NUM_DECAL_TYPES; ++DecalType)
+		{
+			for (INT DecalIndex = 0; DecalIndex < Decals[DecalType].Num(); ++DecalIndex)
+			{
+				CreateDecalLightCache(*Decals[DecalType](DecalIndex));
+			}
+		}
+	}
+}
+
+FPrimitiveSceneProxy* UStaticMeshComponent::CreateSceneProxy()
+{
+	return new FStaticMeshSceneProxy(this);
+}
+
+UBOOL UStaticMeshComponent::ShouldRecreateProxyOnUpdateTransform() const
+{
+	return !Owner || Owner->IsStatic() || !Owner->bMovable;
+}
+
+void FStaticMeshSceneProxy::SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const
+{
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(LODIndex);
+	const FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+	FMeshBatchElement& Batch = Mesh.Elements(0);
+	Batch.IndexBuffer = &LOD.IndexBuffer;
+	Batch.FirstIndex = Element.FirstIndex;
+	Batch.NumPrimitives = Element.NumTriangles;
+}
+
+UBOOL FStaticMeshSceneProxy::GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const
+{
+	SetIndexSource(LODIndex, ElementIndex, Mesh);
+	FMeshBatchElement& Batch = Mesh.Elements(0);
+	if (!Batch.NumPrimitives)
+	{
+		return FALSE;
+	}
+
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(LODIndex);
+	const FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+	const FLODInfo& LCI = LODs(LODIndex);
+	Mesh.VertexFactory = &LOD.VertexFactory;
+	Mesh.DynamicVertexData = NULL;
+	Mesh.MaterialRenderProxy = LCI.Materials(ElementIndex)->GetRenderProxy(bUseSelectedMaterial);
+	Mesh.LCI = &LCI;
+	Batch.LocalToWorld = LocalToWorld;
+	Batch.WorldToLocal = LocalToWorld.Inverse();
+	Batch.MinVertexIndex = Element.MinVertexIndex;
+	Batch.MaxVertexIndex = Element.MaxVertexIndex;
+	Mesh.Type = PT_TriangleList;
+	Mesh.UseDynamicData = FALSE;
+	Mesh.ReverseCulling = LocalToWorldDeterminant < 0.0f;
+	Mesh.CastShadow = bCastShadow && Element.bEnableShadowCasting;
+	Mesh.DepthPriorityGroup = static_cast<ESceneDepthPriorityGroup>(DPG);
+	Mesh.bUseAsOccluder = TRUE;
+	return TRUE;
+}
+
+void FStaticMeshSceneProxy::DrawStaticElements(FStaticPrimitiveDrawInterface* PDI)
+{
+	if (HasViewDependentDPG() || IsMovable())
+	{
+		return;
+	}
+
+	const BYTE DPG = GetStaticDepthPriorityGroup();
+	const INT NumLODs = StaticMesh->LODModels.Num();
+	const INT FirstLOD = ForcedLodModel > 0 ? ForcedLodModel - 1 : 0;
+	const INT LastLOD = ForcedLodModel > 0 ? ForcedLodModel : NumLODs;
+	const FLOAT Range = StaticMesh->LODMaxRange * StaticMesh->LODDistanceRatio;
+	for (INT LODIndex = FirstLOD; LODIndex < LastLOD; ++LODIndex)
+	{
+		const FLOAT MinDist = ForcedLodModel > 0 ? 0.0f : LODIndex * Range / NumLODs;
+		const FLOAT MaxDist = ForcedLodModel > 0 || LODIndex + 1 == NumLODs
+			? WORLD_MAX : (LODIndex + 1) * Range / NumLODs;
+		const FStaticMeshRenderData& LOD = StaticMesh->LODModels(LODIndex);
+		for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+		{
+			FMeshBatch Mesh;
+			if (GetMeshElement(LODIndex, ElementIndex, DPG, Mesh))
+			{
+				PDI->DrawMesh(Mesh, MinDist, MaxDist);
+			}
+		}
+	}
+}
+
+FPrimitiveViewRelevance FStaticMeshSceneProxy::GetViewRelevance(const FSceneView* View)
+{
+	FPrimitiveViewRelevance Result;
+	if (View->Family->ShowFlags & SHOW_StaticMeshes)
+	{
+		if (IsShown(View))
+		{
+			Result.bDynamicRelevance = HasViewDependentDPG() || IsMovable();
+			Result.bStaticRelevance = !Result.bDynamicRelevance;
+			Result.SetDPG(GetDepthPriorityGroup(View), TRUE);
+		}
+		Result.bShadowRelevance = IsShadowCast(View);
+		MaterialViewRelevance.SetPrimitiveViewRelevance(Result);
+		Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
+		Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+	}
+	return Result;
+}
+
+void FStaticMeshSceneProxy::GetLightRelevance(const FLightSceneInfo* Light,UBOOL& bDynamic,UBOOL& bRelevant,UBOOL& bLightMapped) const
+{
+	bDynamic = TRUE;
+	bRelevant = FALSE;
+	bLightMapped = TRUE;
+	for (INT LODIndex = 0; LODIndex < LODs.Num(); ++LODIndex)
+	{
+		const ELightInteractionType Type = LODs(LODIndex).GetInteraction(Light).GetType();
+		bRelevant |= Type != LIT_CachedIrrelevant;
+		bLightMapped &= Type == LIT_CachedLightMap || Type == LIT_CachedIrrelevant;
+		bDynamic &= Type == LIT_Uncached;
+	}
+	if (!LODs.Num())
+	{
+		bRelevant = TRUE;
+		bLightMapped = FALSE;
+	}
+}
+
+#else
 #if XBOX
 // Contains the optimized plane dots function
 #include "UnStaticMeshRenderXe.h"
@@ -1754,3 +1972,5 @@ UBOOL UStaticMeshComponent::ShouldRecreateProxyOnUpdateTransform() const
 
 	return bMovable==FALSE;
 }
+
+#endif

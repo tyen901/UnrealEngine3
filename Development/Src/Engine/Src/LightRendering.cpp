@@ -8,25 +8,6 @@
 #include "LightRendering.h"
 #include "SceneFilterRendering.h"
 
-/** Returns TRUE if the mesh - light combination have a deferred interaction. */
-UBOOL HasDeferredInteraction(
-	const FMaterial* Material,
-	const FPrimitiveSceneInfo* PrimitiveSceneInfo,
-	const FLightSceneInfo* LightSceneInfo,
-	const FMeshBatch& Mesh
-	)
-{
-	const BYTE PrimitiveChannelMask = PrimitiveSceneInfo->LightingChannels.GetDeferredShadingChannelMask();
-	const BYTE LightChannelMask = LightSceneInfo->LightingChannels.GetDeferredShadingChannelMask();
-	return ShouldUseDeferredShading()
-		&& MeshSupportsDeferredLighting(Material, PrimitiveSceneInfo)
-		&& LightSceneInfo->SupportsDeferredShading()
-		// At least one of the deferred lighting channels must match for there to be a deferred interaction
-		&& (PrimitiveChannelMask & LightChannelMask)
-		// We can only apply deferred lighting to the world DPG.
-		&& Mesh.DepthPriorityGroup == SDPG_World;
-}
-
 /** A vertex shader for rendering the light in a deferred pass. */
 template<UBOOL bRadialLight>
 class TDeferredLightVertexShader : public FGlobalShader
@@ -235,65 +216,6 @@ static UBOOL ShouldRenderLight(const FVisibleLightViewInfo& VisibleLightViewInfo
 	// only render the light if it has visible primitives and is in the view frustum,
 	// since only lights whose volumes are visible will contribute to the visible primitives.
 	return VisibleLightViewInfo.DPGInfo[DPGIndex].bHasVisibleLitPrimitives && VisibleLightViewInfo.bInViewFrustum;
-}
-
-ELightInteractionType FMeshLightingDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* StaticMesh,FLightSceneInfo* Light)
-{
-	if (!StaticMesh->IsTranslucent() && !StaticMesh->IsDistortion())
-	{
-		// Don't draw the light on the mesh if it's unlit.
-		// SoftMasked cannot handle additive lights properly so better not affect it at all
-		const FMaterial* const Material = StaticMesh->MaterialRenderProxy->GetMaterial();
-
-		if (Material->GetLightingModel() != MLM_Unlit 
-			&& Material->GetBlendMode() != BLEND_SoftMasked 
-			// Don't render the light affecting this mesh if it will be handled in a deferred pass
-			&& !HasDeferredInteraction(Material, StaticMesh->PrimitiveSceneInfo, Light,*StaticMesh))
-		{
-			return Light->GetDPGInfo(StaticMesh->DepthPriorityGroup)->AttachStaticMesh(Light,StaticMesh);
-		}
-	}
-
-	return LIT_CachedIrrelevant;
-}
-
-UBOOL FMeshLightingDrawingPolicyFactory::DrawDynamicMesh(
-	const FSceneView& View,
-	const FLightSceneInfo* Light,
-	const FMeshBatch& Mesh,
-	UBOOL bBackFace,
-	UBOOL bPreFog,
-	const FPrimitiveSceneInfo* PrimitiveSceneInfo,
-	FHitProxyId HitProxyId
-	)
-{
-	if (!Mesh.IsTranslucent() && !Mesh.IsDistortion())
-	{
-		// Don't draw the light on the mesh if it's unlit.
-		const FMaterial* const Material = Mesh.MaterialRenderProxy->GetMaterial();
-		const EBlendMode BlendMode = Material->GetBlendMode();
-
-		// SoftMasked cannot handle additive lights properly so better not affect it at all
-		if (!IsTranslucentBlendMode(BlendMode) 
-			&& BlendMode != BLEND_SoftMasked
-			&& Material->GetLightingModel() != MLM_Unlit
-			// Don't render the light affecting this mesh if it will be handled in a deferred pass
-			&& !HasDeferredInteraction(Material, PrimitiveSceneInfo, Light, Mesh))
-		{
-			// Draw the light's effect on the primitive.
-			return Light->GetDPGInfo(Mesh.DepthPriorityGroup)->DrawDynamicMesh(
-				View,
-				Light,
-				Mesh,
-				bBackFace,
-				bPreFog,
-				PrimitiveSceneInfo,
-				HitProxyId
-				);
-		}
-	}
-
-	return FALSE;
 }
 
 UBOOL FSceneRenderer::RenderLights(UINT DPGIndex,UBOOL bAffectedByModulatedShadows, UBOOL bWasSceneColorDirty)

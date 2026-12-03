@@ -700,7 +700,7 @@
  * See https://udn.epicgames.com/Three/MassiveLOD for information on the feature
  */
 #ifndef USE_MASSIVE_LOD
-#define USE_MASSIVE_LOD 1
+#define USE_MASSIVE_LOD (!UE3_RETAIL_TD)
 #endif
 
 /** Should be set to 0 in cases where hardware instancing is not needed, as it slows down non-instanced rendering slightly on Xenon. */

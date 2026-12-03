@@ -1356,6 +1356,9 @@
     <ClCompile Include="Src\LightFunctionRendering.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>
+    <ClCompile Include="Src\LightMeshRendering.cpp">
+      <Filter>Src\Scene management</Filter>
+    </ClCompile>
     <ClCompile Include="Src\LightRendering.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>

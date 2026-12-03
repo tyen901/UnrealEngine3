@@ -610,6 +610,28 @@ void FStaticMesh::UnlinkDrawList(FStaticMesh::FDrawListElementLink* Link)
 
 void FStaticMesh::AddToDrawLists(FScene* Scene)
 {
+#if UE3_RETAIL_TD
+	if (Scene->RequiresHitProxies())
+	{
+		FHitProxyDrawingPolicyFactory::AddStaticMesh(Scene, this);
+	}
+	if (!IsTranslucent())
+	{
+		if (DepthPriorityGroup == SDPG_World)
+		{
+			FDepthDrawingPolicyFactory::AddStaticMesh(Scene, this);
+			if (!PrimitiveSceneInfo->bStaticShadowing)
+			{
+				FVelocityDrawingPolicyFactory::AddStaticMesh(Scene, this);
+			}
+		}
+		FBasePassOpaqueDrawingPolicyFactory::AddStaticMesh(Scene, this);
+	}
+	for (FLightPrimitiveInteraction* Interaction = PrimitiveSceneInfo->LightList; Interaction; Interaction = Interaction->GetNextLight())
+	{
+		FMeshLightingDrawingPolicyFactory::AddStaticMesh(Scene, this, Interaction->GetLight());
+	}
+#else
 	if ( !GIsRHIInitialized )
 	{
 		return;
@@ -685,6 +707,7 @@ void FStaticMesh::AddToDrawLists(FScene* Scene)
 			}
 		}
 	}
+#endif
 }
 
 void FStaticMesh::RemoveFromDrawLists()

@@ -385,6 +385,7 @@
     <ClCompile Include="Src\FogVolumeRendering.cpp" />
     <ClCompile Include="Src\HitMaskRendering.cpp" />
     <ClCompile Include="Src\LightFunctionRendering.cpp" />
+    <ClCompile Include="Src\LightMeshRendering.cpp" />
     <ClCompile Include="Src\LightRendering.cpp" />
     <ClCompile Include="Src\LightSceneInfo.cpp" />
     <ClCompile Include="Src\LightShaftRendering.cpp" />

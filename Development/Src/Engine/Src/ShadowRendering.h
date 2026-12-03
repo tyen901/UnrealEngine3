@@ -233,7 +233,11 @@ public:
 	FShadowStaticMeshElement(const FMaterialRenderProxy* InRenderProxy, const FStaticMesh* InMesh) :
 		RenderProxy(InRenderProxy),
 		Mesh(InMesh),
-		bIsTwoSided(InRenderProxy->GetMaterial()->IsTwoSided() || InMesh->PrimitiveSceneInfo->bCastShadowAsTwoSided)
+		bIsTwoSided(InRenderProxy->GetMaterial()->IsTwoSided()
+#if !UE3_RETAIL_TD
+			|| InMesh->PrimitiveSceneInfo->bCastShadowAsTwoSided
+#endif
+		)
 	{}
 
 	FShadowStaticMeshElement& operator = (const FShadowStaticMeshElement& Other)

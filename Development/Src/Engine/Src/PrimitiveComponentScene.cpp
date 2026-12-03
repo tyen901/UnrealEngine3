@@ -294,7 +294,11 @@ void FPrimitiveSceneProxy::RemoveDecalInteraction_GameThread(UDecalComponent* De
 void FPrimitiveSceneProxy::SetSelection_RenderThread(const UBOOL bInSelected)
 {
 	check(IsInRenderingThread());
+#if UE3_RETAIL_TD
+	bSelected = bInSelected;
+#else
 	bSelected = bInSelected && PrimitiveSceneInfo->bSelectable;
+#endif
 }
 
 /**

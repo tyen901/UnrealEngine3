@@ -75,6 +75,14 @@ private:
 	TRefCountPtr<HHitProxy> CurrentHitProxy;
 };
 
+static void GatherStaticMeshes(FPrimitiveSceneInfo& Primitive)
+{
+	FBatchingSPDI BatchingSPDI(&Primitive);
+	BatchingSPDI.SetHitProxy(Primitive.DefaultDynamicHitProxy);
+	Primitive.Proxy->DrawStaticElements(&BatchingSPDI);
+	Primitive.StaticMeshes.Shrink();
+}
+
 void FPrimitiveSceneInfoCompact::Init(FPrimitiveSceneInfo* InPrimitiveSceneInfo)
 {
 	PrimitiveSceneInfo = InPrimitiveSceneInfo;
@@ -82,7 +90,9 @@ void FPrimitiveSceneInfoCompact::Init(FPrimitiveSceneInfo* InPrimitiveSceneInfo)
 	Component = PrimitiveSceneInfo->Component;
 	LightEnvironment = PrimitiveSceneInfo->LightEnvironment;
 	Bounds = PrimitiveSceneInfo->Bounds;
+#if !UE3_RETAIL_TD
 	MinDrawDistanceSquared = Square(PrimitiveSceneInfo->MinDrawDistance);
+#endif
 	MaxDrawDistanceSquared = Square(PrimitiveSceneInfo->MaxDrawDistance);
 	LightingChannels = PrimitiveSceneInfo->LightingChannels;
 #if USE_MASSIVE_LOD
@@ -92,16 +102,22 @@ void FPrimitiveSceneInfoCompact::Init(FPrimitiveSceneInfo* InPrimitiveSceneInfo)
 	STAT(bHasBeenAdded = FALSE);
 #endif
 
+#if !UE3_RETAIL_TD
 	VisibilityId = PrimitiveSceneInfo->VisibilityId;
+#endif
 
 	bAllowApproximateOcclusion = PrimitiveSceneInfo->bAllowApproximateOcclusion;
+#if !UE3_RETAIL_TD
 	bFirstFrameOcclusion = PrimitiveSceneInfo->bFirstFrameOcclusion;
+#endif
 	bAcceptsLights = PrimitiveSceneInfo->bAcceptsLights;
 	bHasViewDependentDPG = Proxy->HasViewDependentDPG();
 	bStaticShadowing = PrimitiveSceneInfo->bStaticShadowing;
 	bCastDynamicShadow = PrimitiveSceneInfo->bCastDynamicShadow;
 	bLightEnvironmentForceNonCompositeDynamicLights = PrimitiveSceneInfo->bLightEnvironmentForceNonCompositeDynamicLights;
+#if !UE3_RETAIL_TD
 	bIgnoreNearPlaneIntersection = PrimitiveSceneInfo->bIgnoreNearPlaneIntersection;
+#endif
 	
 	StaticDepthPriorityGroup = bHasViewDependentDPG ? 0 : Proxy->GetStaticDepthPriorityGroup();
 
@@ -189,36 +205,57 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	Component(InComponent),
 	Owner(InComponent->GetOwner()),
 	Id(INDEX_NONE),
+#if UE3_RETAIL_TD
+	TranslucencySortPriority(InComponent->TranslucencySortPriority),
+#else
 	TranslucencySortPriority(Clamp(InComponent->TranslucencySortPriority, SHRT_MIN, SHRT_MAX)),
+#endif
 	NumAffectingDominantLights(0),
+#if !UE3_RETAIL_TD
 	VisibilityId(InComponent->VisibilityId),
+#endif
 	StaticMeshId(INDEX_NONE),
 	bStaticShadowing(InComponent->HasStaticShadowing()),
-	// Disable dynamic shadow casting if the primitive only casts indirect shadows, since dynamic shadows are always shadowing direct lighting
+#if UE3_RETAIL_TD
+	bCastDynamicShadow(InComponent->bCastDynamicShadow && InComponent->CastShadow),
+#else
 	bCastDynamicShadow(InComponent->bCastDynamicShadow && InComponent->CastShadow && !InComponent->GetShadowIndirectOnly()),
 	bSelfShadowOnly(InComponent->bSelfShadowOnly),
 	bNoModSelfShadow(InComponent->bNoModSelfShadow),
 	bAcceptsDynamicDominantLightShadows(InComponent->bAcceptsDynamicDominantLightShadows),
+#endif
+#if UE3_RETAIL_TD
+	bCastStaticShadow(InComponent->CastShadow),
+#else
 	bCastStaticShadow(InComponent->CastShadow && InComponent->bCastStaticShadow),
+#endif
 	bCastHiddenShadow(InComponent->bCastHiddenShadow),
+#if !UE3_RETAIL_TD
 	bCastShadowAsTwoSided(InComponent->bCastShadowAsTwoSided),
+#endif
 	bAllowPreShadow((InComponent->LightEnvironment && InComponent->LightEnvironment->IsEnabled()) ?
 		InComponent->LightEnvironment->AllowPreShadow() :
 		TRUE),
 	bAcceptsLights(InComponent->bAcceptsLights),
 	bAcceptsDynamicLights(InComponent->bAcceptsDynamicLights),
+#if !UE3_RETAIL_TD
 	bUseOnePassLightingOnTranslucency(InComponent->bUseOnePassLightingOnTranslucency && !InComponent->HasStaticShadowing()),
+#endif
 	bUseAsOccluder(InComponent->bUseAsOccluder),
 	bAllowApproximateOcclusion(InComponent->bAllowApproximateOcclusion),
+#if !UE3_RETAIL_TD
 	bFirstFrameOcclusion(InComponent->bFirstFrameOcclusion),
 	bIgnoreNearPlaneIntersection(InComponent->bIgnoreNearPlaneIntersection),
 	bSelectable(InComponent->bSelectable),
+#endif
 	bMovable(InProxy->IsMovable()),
 	bNeedsStaticMeshUpdate(FALSE),
 	bRenderSHLightInBasePass(FALSE),
 	bLightEnvironmentForceNonCompositeDynamicLights(InComponent->LightEnvironment ? InComponent->LightEnvironment->bForceNonCompositeDynamicLights : TRUE),
 	bHasCustomOcclusionBounds(InProxy->HasCustomOcclusionBounds()),
+#if !UE3_RETAIL_TD
 	bAllowShadowFade(InComponent->bAllowShadowFade),
+#endif
 	bAllowDominantLightInfluence(
 		!InComponent->LightEnvironment 
 		|| !InComponent->LightEnvironment->IsEnabled() 
@@ -234,11 +271,15 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	bDrawsAtAllDistances(FALSE),
 	bStaticMeshCastShadow(FALSE),
 	bStaticMeshUseAsOccluder(FALSE),
+#if !UE3_RETAIL_TD
 	bHasPerInstanceHitProxies(InComponent->bUsePerInstanceHitProxies),
 	PreviewEnvironmentShadowing(InComponent->PreviewEnvironmentShadowing),
+#endif
 	Bounds(InComponent->Bounds),
 	MaxDrawDistance(InComponent->CachedMaxDrawDistance),
+#if !UE3_RETAIL_TD
 	MinDrawDistance(InComponent->MinDrawDistance),
+#endif
 	MotionBlurInstanceScale(InComponent->MotionBlurInstanceScale),
 	DefaultDynamicHitProxy(NULL),
 	LightingChannels(InComponent->LightingChannels),
@@ -252,7 +293,9 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 			InComponent->LightEnvironment->GetAffectingDominantLight() :
 			NULL
 		),
+#if !UE3_RETAIL_TD
 	OverrideLightComponent(InComponent->OverrideLightComponent),
+#endif
 	LevelName(InComponent->GetOutermost()->GetFName()),
 	LightList(NULL),
 	UpperSkyLightColor(FLinearColor::Black),
@@ -294,10 +337,13 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 		}
 	}
 
-	// Replace 0 MaxDrawDistance with FLT_MAX so we don't have to add any special case handling later.
 	if( MaxDrawDistance == 0 )
 	{
+#if UE3_RETAIL_TD
+		MaxDrawDistance = WORLD_MAX;
+#else
 		MaxDrawDistance = FLT_MAX;
+#endif
 	}
 
 #if USE_MASSIVE_LOD
@@ -328,6 +374,10 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 #endif
 	}
 
+#if UE3_RETAIL_TD
+	GatherStaticMeshes(*this);
+#endif
+
 	// If there is only one static mesh then this primitive has no LODs. We can cache some information to speed up visibility calculations later.
 	if ( StaticMeshes.Num() == 1 )
 	{
@@ -351,11 +401,9 @@ void FPrimitiveSceneInfo::AddToScene()
 {
 	check(IsInRenderingThread());
 
-	// Cache the primitive's static mesh elements.
-	FBatchingSPDI BatchingSPDI(this);
-	BatchingSPDI.SetHitProxy(DefaultDynamicHitProxy);
-	Proxy->DrawStaticElements(&BatchingSPDI);
-	StaticMeshes.Shrink();
+#if !UE3_RETAIL_TD
+	GatherStaticMeshes(*this);
+#endif
 
 	for(INT MeshIndex = 0;MeshIndex < StaticMeshes.Num();MeshIndex++)
 	{
@@ -619,7 +667,9 @@ UINT FPrimitiveSceneInfo::GetMemoryFootprint()
 	return( sizeof( *this ) + HitProxies.GetAllocatedSize() + StaticMeshes.GetAllocatedSize() );
 }
 
+#if !UE3_RETAIL_TD
 FLinearColor FPrimitiveSceneInfo::GetPreviewSkyLightColor() const
 {
 	return Scene->PreviewSkyLightColor * Min(2.0f * Square(PreviewEnvironmentShadowing / 255.0f), 1.0f);
 }
+#endif

@@ -1990,6 +1990,7 @@ public:
 	virtual void GetStaticTriangles(FPrimitiveTriangleDefinitionInterface* PTDI) const;
 	virtual void GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveInfo>& OutStreamingTextures) const;
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
+	virtual UBOOL ShouldRecreateProxyOnUpdateTransform() const;
 	virtual void GenerateDecalRenderData(FDecalState* Decal, TArray<FDecalRenderData*>& OutDecalRenderDatas) const;
 	virtual void GetStaticLightingInfo(FStaticLightingPrimitiveInfo& OutPrimitiveInfo, const TArray<ULightComponent*>& InRelevantLights, const FLightingBuildOptions& Options);
 	virtual void InvalidateLightingCache();
@@ -2664,6 +2665,51 @@ private:
 /**
  * A static mesh component scene proxy.
  */
+#if UE3_RETAIL_TD
+class FStaticMeshSceneProxy : public FPrimitiveSceneProxy
+{
+public:
+	explicit FStaticMeshSceneProxy(const UStaticMeshComponent* Component);
+
+	virtual void DrawStaticElements(FStaticPrimitiveDrawInterface* PDI);
+	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
+	virtual void DrawDynamicDecalElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,UBOOL bDynamicLightingPass,UBOOL bDrawOpaqueDecals,UBOOL bDrawTransparentDecals,UBOOL bTranslucentReceiverPass);
+	virtual void DrawStaticDecalElements(FStaticPrimitiveDrawInterface* PDI,const FDecalInteraction& DecalInteraction);
+	virtual void AddDecalInteraction_RenderingThread(const FDecalInteraction& DecalInteraction);
+	virtual void RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent);
+	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View);
+	virtual void GetLightRelevance(const FLightSceneInfo* Light,UBOOL& bDynamic,UBOOL& bRelevant,UBOOL& bLightMapped) const;
+	virtual DWORD GetMemoryFootprint() const { return sizeof(*this) + FPrimitiveSceneProxy::GetAllocatedSize() + LODs.GetAllocatedSize(); }
+
+private:
+	class FLODInfo : public FLightCacheInterface
+	{
+	public:
+		FLODInfo(const UStaticMeshComponent* InComponent,INT InLODIndex);
+		virtual FLightInteraction GetInteraction(const FLightSceneInfo* Light) const;
+		virtual FLightMapInteraction GetLightMapInteraction() const;
+
+		TArray<UMaterialInterface*> Materials;
+
+	private:
+		const FStaticMeshComponentLODInfo* GetInstanceData() const;
+		const UStaticMeshComponent* const Component;
+		const INT LODIndex;
+	};
+
+	void CreateDecalLightCache(const FDecalInteraction& DecalInteraction);
+	UBOOL GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const;
+	virtual void SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const;
+
+	const UStaticMesh* StaticMesh;
+	TIndirectArray<FLODInfo> LODs;
+	const INT ForcedLodModel;
+	const BITFIELD bCastShadow:1;
+	const BITFIELD bUseSelectedMaterial:1;
+	FMaterialViewRelevance MaterialViewRelevance;
+	FLinearColor WireframeColor;
+};
+#else
 class FStaticMeshSceneProxy : public FPrimitiveSceneProxy
 {
 protected:
@@ -2961,6 +3007,8 @@ protected:
 		return !IsMovable() || bForceStaticDecal;
 	}
 };
+
+#endif
 
 #if WITH_EDITOR
 UBOOL StaticMesh_MergeComponents( UObject* Outer, const TArray<UStaticMeshComponent*>& ComponentsToMerge, UStaticMesh** OutStaticMesh, FVector* OutMergeOrigin );

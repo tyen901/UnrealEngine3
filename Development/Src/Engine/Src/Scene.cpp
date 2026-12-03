@@ -853,6 +853,9 @@ void FScene::AddPrimitiveSceneInfo_RenderThread(FPrimitiveSceneInfo* PrimitiveSc
 	PrimitiveSceneInfo->LinkShadowParent();
 
 	// Add the primitive to the scene.
+#if UE3_RETAIL_TD
+	PrimitiveSceneInfo->Proxy->CreateRenderThreadResources();
+#endif
 	PrimitiveSceneInfo->AddToScene();
 	
 	if(PrimitiveSceneInfo->LightEnvironment)
@@ -913,6 +916,7 @@ void FScene::AddPrimitive(UPrimitiveComponent* Primitive)
 		return;
 	}
 
+#if !UE3_RETAIL_TD
 	// Create any RenderThreadResources required.
 	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
 		FCreateRenderThreadResourcesCommand,
@@ -920,6 +924,7 @@ void FScene::AddPrimitive(UPrimitiveComponent* Primitive)
 	{
 		PrimitiveSceneProxy->CreateRenderThreadResources();
 	});
+#endif
 
 	// Cache the primitive's initial transform.
 	Proxy->SetTransform(Primitive->LocalToWorld,Primitive->LocalToWorldDeterminant);
@@ -933,7 +938,7 @@ void FScene::AddPrimitive(UPrimitiveComponent* Primitive)
 	// Verify the primitive is valid (this will compile away to a nop without CHECK_FOR_PIE_PRIMITIVE_ATTACH_SCENE_MISMATCH)
 	VerifyProperPIEScene(Primitive, World);
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 	// Make sure deferred shader compiling is completed before exposing shader maps to the rendering thread
 	GShaderCompilingThreadManager->FinishDeferredCompilation();
 #endif
