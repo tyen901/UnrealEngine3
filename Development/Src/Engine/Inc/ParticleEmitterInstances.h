@@ -757,7 +757,9 @@ struct FParticleMeshEmitterInstance : public FParticleEmitterInstance
 	 *
 	 *	@return	The replay data, or NULL on failure
 	 */
+#if !UE3_RETAIL_TD
 	virtual FDynamicEmitterReplayDataBase* GetReplayData();
+#endif
 
 	/**
 	 *	Retrieve the allocated size of this instance.
@@ -785,7 +787,9 @@ protected:
 	 *
 	 * @return Returns TRUE if successful
 	 */
+#if !UE3_RETAIL_TD
 	virtual UBOOL FillReplayData( FDynamicEmitterReplayDataBase& OutData );
+#endif
 };
 
 #if WITH_NOVODEX

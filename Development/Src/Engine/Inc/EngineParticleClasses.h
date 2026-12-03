@@ -6633,30 +6633,42 @@ public:
     class UStaticMesh* Mesh;
     BITFIELD CastShadows:1;
     BITFIELD DoCollisions:1;
+#if !UE3_RETAIL_TD
     BITFIELD bAllowMotionBlur:1;
+#endif
     BITFIELD bOverrideMaterial:1;
+#if !UE3_RETAIL_TD
     BITFIELD bCameraFacing:1;
     BITFIELD bApplyParticleRotationAsSpin:1;
+#endif
     SCRIPT_ALIGN;
     BYTE MeshAlignment;
+#if !UE3_RETAIL_TD
     BYTE AxisLockOption;
     BYTE CameraFacingUpAxisOption_DEPRECATED;
     BYTE CameraFacingOption;
     FLOAT Pitch;
     FLOAT Roll;
     FLOAT Yaw;
+#endif
     //## END PROPS ParticleModuleTypeDataMesh
 
     DECLARE_CLASS(UParticleModuleTypeDataMesh,UParticleModuleTypeDataBase,0,Engine)
 	virtual void	PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !UE3_RETAIL_TD
 	virtual void	PostLoad();
+#endif
 	virtual FParticleEmitterInstance*	CreateInstance(UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent);
 	virtual void	SetToSensibleDefaults(UParticleEmitter* Owner);
 	
+#if !UE3_RETAIL_TD
 	virtual void	Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
+#endif
 	virtual UBOOL	SupportsSpecificScreenAlignmentFlags() const	{	return TRUE;	}	
+#if !UE3_RETAIL_TD
 	virtual UINT	RequiredBytes(FParticleEmitterInstance* Owner = NULL);
 	virtual UINT	RequiredBytesPerInstance(FParticleEmitterInstance* Owner = NULL);
+#endif
 
 	virtual UBOOL	SupportsSubUV() const	{ return TRUE; }
 	virtual UBOOL	IsAMeshEmitter() const	{ return TRUE; }

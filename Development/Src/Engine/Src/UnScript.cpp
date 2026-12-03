@@ -1986,6 +1986,7 @@ UAudioComponent* APlayerController::GetPooledAudioComponent(USoundCue* ASound, A
 /** set to each pool component's finished delegate to return it to the pool
  * for custom lifetime PSCs, must be called manually when done with the component
  */
+#if !UE3_RETAIL_TD
 void AEmitterPool::OnParticleSystemFinished(UParticleSystemComponent* PSC)
 {
 	// remove from active arrays
@@ -2012,6 +2013,8 @@ void AEmitterPool::OnParticleSystemFinished(UParticleSystemComponent* PSC)
 * 
 *  @param  bClearActive    If TRUE, clear active as well as inactive pool components
 */
+#endif
+
 extern void ParticleVertexFactoryPool_ClearPool();
 void AEmitterPool::ClearPoolComponents(UBOOL bClearActive)
 {
@@ -2239,6 +2242,75 @@ DECLARE_CYCLE_STAT(TEXT("Particle Pool Time"),STAT_ParticlePoolTime,STATGROUP_Pa
  * includes creating a new one if necessary as well as taking one from the active list if the max number active has been exceeded
  * @return the ParticleSystemComponent to use
  */
+#if UE3_RETAIL_TD
+UParticleSystemComponent* AEmitterPool::GetPooledComponent(UParticleSystem* EmitterTemplate)
+{
+	SCOPE_CYCLE_COUNTER(STAT_ParticlePoolTime);
+	UParticleSystemComponent* Result = NULL;
+	while (PoolComponents.Num())
+	{
+		Result = PoolComponents.Pop();
+		if (Result && !Result->IsPendingKill())
+		{
+			break;
+		}
+		Result = NULL;
+	}
+
+	if (!Result)
+	{
+		for (INT Index = 0; Index < ActiveComponents.Num(); )
+		{
+			const UParticleSystemComponent* Active = ActiveComponents(Index);
+			if (!Active || Active->IsPendingKill())
+			{
+				ActiveComponents.Remove(Index, 1);
+			}
+			else
+			{
+				++Index;
+			}
+		}
+
+		if (MaxActiveEffects > 0 && ActiveComponents.Num() >= MaxActiveEffects)
+		{
+			Result = ActiveComponents(0);
+			Result->DeactivateSystem();
+			GParticleDataManager.RemoveParticleSystemComponent(Result);
+			if (OBJ_DELEGATE_IS_SET(Result, OnSystemFinished) && Result->__OnSystemFinished__Delegate.Object &&
+				Result->__OnSystemFinished__Delegate.Object != this)
+			{
+				Result->delegateOnSystemFinished(Result);
+			}
+			OBJ_SET_DELEGATE(Result, OnSystemFinished, NULL, NAME_None);
+			ActiveComponents.Remove(0, 1);
+		}
+		else if (PSCTemplate)
+		{
+			Result = ConstructObject<UParticleSystemComponent>(PSCTemplate->GetClass(), this, NAME_None, 0, PSCTemplate, INVALID_OBJECT);
+		}
+		else
+		{
+			return NULL;
+		}
+	}
+
+	if (Result->Template == EmitterTemplate)
+	{
+		Result->RewindEmitterInstances();
+		Result->KillParticlesForced();
+		Result->bJustAttached = TRUE;
+		Result->ActivateSystem();
+	}
+	else
+	{
+		Result->ResetToDefaults();
+		Result->SetTemplate(EmitterTemplate);
+	}
+	ActiveComponents.AddItem(Result);
+	return Result;
+}
+#else
 UParticleSystemComponent* AEmitterPool::GetPooledComponent(UParticleSystem* EmitterTemplate, UBOOL bAutoActivate)
 {
 	SCOPE_CYCLE_COUNTER(STAT_ParticlePoolTime);
@@ -2528,6 +2600,8 @@ UParticleSystemComponent* AEmitterPool::SpawnEmitterCustomLifetime(class UPartic
 {
 	return GetPooledComponent(EmitterTemplate, !bSkipAutoActivate);
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	Script processing function.

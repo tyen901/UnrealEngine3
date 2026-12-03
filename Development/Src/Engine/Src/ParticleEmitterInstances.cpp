@@ -3954,6 +3954,7 @@ UBOOL FParticleMeshEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* D
  *
  *	@return	The replay data, or NULL on failure
  */
+#if !UE3_RETAIL_TD
 FDynamicEmitterReplayDataBase* FParticleMeshEmitterInstance::GetReplayData()
 {
 	if (ActiveParticles <= 0)
@@ -3979,6 +3980,8 @@ FDynamicEmitterReplayDataBase* FParticleMeshEmitterInstance::GetReplayData()
  *	@param	OutNum			The size of this instance
  *	@param	OutMax			The maximum size of this instance
  */
+#endif
+
 void FParticleMeshEmitterInstance::GetAllocatedSize(INT& OutNum, INT& OutMax)
 {
 	INT Size = sizeof(FParticleMeshEmitterInstance);
@@ -4021,6 +4024,7 @@ INT FParticleMeshEmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSize
  *
  * @return Returns TRUE if successful
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleMeshEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& OutData )
 {
 	// Call parent implementation first to fill in common particle source data
@@ -4118,6 +4122,8 @@ UBOOL FParticleMeshEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBas
 
 	return TRUE;
 }
+
+#endif
 
 #if !UE3_RETAIL_TD
 FDynamicEmitterDataBase::FDynamicEmitterDataBase(const UParticleModuleRequired* RequiredModule)

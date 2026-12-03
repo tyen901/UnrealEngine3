@@ -423,6 +423,8 @@
     <ClCompile Include="Src\ParticleBeamTrailVertexFactory.cpp" />
     <ClCompile Include="Src\ParticleDataManager.cpp" />
     <ClCompile Include="Src\ParticleEmitter.cpp" />
+    <ClCompile Include="Src\ParticleEmitterPool.cpp" />
+    <ClCompile Include="Src\ParticleModuleTypeDataMesh.cpp" />
     <ClCompile Include="Src\ParticleEmitterInstances.cpp" />
     <ClCompile Include="Src\ParticleInstancedMeshVertexFactory.cpp" />
     <ClCompile Include="Src\ParticleModules_Camera.cpp" />
