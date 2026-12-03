@@ -1298,6 +1298,8 @@ public:
 
     const FUIInputAliasClassMap* FindInputAliasMap(UClass* WidgetClass) const;
     UUIInputConfiguration* GetInputConfiguration();
+    UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
+    DECLARE_FUNCTION(execPlayUISound);
 #else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;
