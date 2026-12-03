@@ -64,11 +64,14 @@ const FUIInputAliasClassMap* UUIInteraction::FindInputAliasMap(UClass* WidgetCla
 static_assert(sizeof(UUISceneClient) == 0x100);
 static_assert(offsetof(UUISceneClient, RenderViewport) == 0x44);
 static_assert(offsetof(UUISceneClient, ActiveSkin) == 0x48);
+static_assert(offsetof(UUISceneClient, MousePosition) == 0x4c);
 static_assert(offsetof(UUISceneClient, DataStoreManager) == 0x58);
 static_assert(offsetof(UUISceneClient, CanvasToScreen) == 0x70);
 static_assert(offsetof(UUISceneClient, UIScenePostProcess) == 0xf0);
 static_assert(sizeof(UGameUISceneClient) == 0x190);
 static_assert(offsetof(UGameUISceneClient, ActiveScenes) == 0xf8);
+static_assert(offsetof(UGameUISceneClient, CurrentMouseCursor) == 0x104);
+static_assert(offsetof(UGameUISceneClient, OverlaySceneAlphaModulation) == 0x168);
 static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x10c);
 static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x12c);
 static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x17c);
@@ -222,6 +225,14 @@ UBOOL UGameUISceneClient::IsUIActive(DWORD Flags) const
 		}
 	}
 	return FALSE;
+}
+
+void UUIInteraction::Render(FCanvas* Canvas)
+{
+	if (!SceneClient->bInputIntercepted || SceneClient->bIgnoreInputIntercepted)
+	{
+		SceneClient->Render(Canvas);
+	}
 }
 
 UBOOL UUIInteraction::HasUIPrimitives() const

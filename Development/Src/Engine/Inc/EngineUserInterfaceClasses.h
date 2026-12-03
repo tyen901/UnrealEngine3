@@ -1304,6 +1304,7 @@ public:
     UUIInputConfiguration* GetInputConfiguration();
     UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
     DECLARE_FUNCTION(execPlayUISound);
+    void Render(class FCanvas* Canvas);
     virtual UBOOL HasUIPrimitives() const;
     virtual class FCanvasScene* GetUIPrimitiveScene() const;
 #else
@@ -1601,6 +1602,8 @@ public:
     //## END PROPS UISceneClient
 
 #if UE3_RETAIL_TD
+    virtual void Render(class FCanvas* Canvas) PURE_VIRTUAL(UUISceneClient::Render, );
+    virtual void RenderScene(class FCanvas* Canvas, class UUIScene* Scene);
     virtual void RequestPrimitiveReinitialization(class UUIScene* Scene)
         PURE_VIRTUAL(UUISceneClient::RequestPrimitiveReinitialization, );
 #endif
