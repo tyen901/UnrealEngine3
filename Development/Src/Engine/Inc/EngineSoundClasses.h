@@ -812,11 +812,13 @@ public:
 #endif // !INCLUDED_ENGINE_SOUND_CLASSES
 #endif // !NAMES_ONLY
 
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(USoundNodeWaveStreaming,-1,execGeneratePCMData);
 AUTOGENERATE_FUNCTION(USoundNodeWaveStreaming,-1,execAvailableAudioBytes);
 AUTOGENERATE_FUNCTION(USoundNodeWaveStreaming,-1,execResetAudio);
 AUTOGENERATE_FUNCTION(USoundNodeWaveStreaming,-1,execQueueSilence);
 AUTOGENERATE_FUNCTION(USoundNodeWaveStreaming,-1,execQueueAudio);
+#endif
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION

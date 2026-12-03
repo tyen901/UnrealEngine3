@@ -3817,7 +3817,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 	}
 #endif
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	else if (ParseCommand(&Cmd,TEXT("CountDisabledParticleItems")))
 	{
 		INT ParticleSystemCount = 0;
