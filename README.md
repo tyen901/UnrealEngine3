@@ -2,11 +2,22 @@
 
 ## Building this engine branch
 
-The generic Win32 editor uses UnrealBuildTool. With Visual Studio 2022 v143,
-C++/CLI, the Windows SDK, the .NET Framework 4.8 targeting pack, CMake,
-Ninja and Git available, run `BuildUnrealEd.cmd` from this checkout.
-It builds the editor dependencies and tools from source, then links
-`Binaries/Win32/UnrealEd.exe`. No consumer project is required.
+The generic Win32 editor uses UnrealBuildTool. Import
+[`UnrealEd.Win32.vsconfig`](UnrealEd.Win32.vsconfig) into Visual Studio
+2022 (17.14) or its Build Tools. It selects MSVC v143 **14.44**, C++/CLI,
+ATL/MFC, Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
+targeting pack. Servicing patches within these versions may differ. Put Git
+on PATH. The build script uses [Toolchains/Env.cmd](Toolchains/Env.cmd)
+to download SHA-256-pinned CMake **3.31.9**, Ninja **1.13.1**, and Zig
+**0.15.2** into the engine’s ignored scratch directory.
+
+Run `BuildUnrealEd.cmd --preflight` to check the installation without a
+build, then `BuildUnrealEd.cmd` to build dependencies and link
+`Binaries/Win32/UnrealEd.exe`. The editor dependency recipes pin and fetch
+their sources; no consumer project or legacy UE3 SDK is required. Set
+`UE3_VS_ROOT` to select a particular VS 2022 installation or
+`UE3_EDITOR_DEPS` to put intermediate dependencies outside this checkout.
+Reuse that directory only with the same checkout and toolchain.
 
 For the host engine libraries:
 

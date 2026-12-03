@@ -374,7 +374,11 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(ENV{SOURCE_DATE_EPOCH} 1231421425)
     string(TIMESTAMP retail_build_date "%b %d %Y" UTC)
     string(REGEX REPLACE "^([A-Za-z][A-Za-z][A-Za-z]) 0" "\\1  " retail_build_date "${retail_build_date}")
-    set(ENV{SOURCE_DATE_EPOCH} "${saved_retail_source_date_epoch}")
+    if(saved_retail_source_date_epoch STREQUAL "")
+        unset(ENV{SOURCE_DATE_EPOCH})
+    else()
+        set(ENV{SOURCE_DATE_EPOCH} "${saved_retail_source_date_epoch}")
+    endif()
     set_property(SOURCE "${stock_ue3}/Engine/Src/UnEngine.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS "UE3_RETAIL_BUILD_DATE=\"${retail_build_date}\"")
     target_include_directories(UE3RetailRuntime PUBLIC
@@ -405,17 +409,15 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp" "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp"
             APPEND PROPERTY COMPILE_OPTIONS /fp:strict)
     endif()
-    find_path(RETAIL_OPENAL_INCLUDE_DIR NAMES AL/efx.h REQUIRED)
-    find_package(Ogg 1.3.5 EXACT CONFIG REQUIRED)
-    find_package(Vorbis 1.3.7 EXACT CONFIG REQUIRED)
+    add_subdirectory(ThirdParty/RetailAudio)
     set_property(SOURCE
         "${stock_ue3}/ALAudio/Src/ALAudio.cpp"
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
-        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc" "${RETAIL_OPENAL_INCLUDE_DIR}")
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc")
     set(RETAIL_FFMPEG_ROOT "" CACHE PATH "Install prefix for the pinned Win32 FFmpeg shared build")
-    find_path(RETAIL_FFMPEG_INCLUDE_DIR NAMES libavformat/avformat.h
-        PATHS "${RETAIL_FFMPEG_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+    find_path(retail_ffmpeg_headers NAMES libavformat/avformat.h
+        PATHS "${RETAIL_FFMPEG_ROOT}/include" NO_DEFAULT_PATH NO_CACHE REQUIRED)
     foreach(ffmpeg_spec IN ITEMS avformat:61 avcodec:61 avutil:59 swresample:5)
         string(REPLACE ":" ";" ffmpeg_parts "${ffmpeg_spec}")
         list(GET ffmpeg_parts 0 ffmpeg_lib)
@@ -424,13 +426,14 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         if(NOT EXISTS "${ffmpeg_dll}")
             message(FATAL_ERROR "Missing pinned Win32 FFmpeg runtime: ${ffmpeg_dll}")
         endif()
-        find_library(RETAIL_FFMPEG_${ffmpeg_lib}_IMPLIB NAMES "${ffmpeg_lib}"
-            PATHS "${RETAIL_FFMPEG_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+        find_library(retail_ffmpeg_implib NAMES "${ffmpeg_lib}"
+            PATHS "${RETAIL_FFMPEG_ROOT}/lib" NO_DEFAULT_PATH NO_CACHE REQUIRED)
         add_library(RetailFFmpeg::${ffmpeg_lib} SHARED IMPORTED)
         set_target_properties(RetailFFmpeg::${ffmpeg_lib} PROPERTIES
             IMPORTED_LOCATION "${ffmpeg_dll}"
-            IMPORTED_IMPLIB "${RETAIL_FFMPEG_${ffmpeg_lib}_IMPLIB}"
-            INTERFACE_INCLUDE_DIRECTORIES "${RETAIL_FFMPEG_INCLUDE_DIR}")
+            IMPORTED_IMPLIB "${retail_ffmpeg_implib}"
+            INTERFACE_INCLUDE_DIRECTORIES "${retail_ffmpeg_headers}")
+        unset(retail_ffmpeg_implib)
         set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "${ffmpeg_dll}")
     endforeach()
     if(MINGW)
@@ -440,7 +443,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
     target_link_libraries(UE3RetailRuntime PUBLIC
         RetailFFmpeg::avformat RetailFFmpeg::avcodec RetailFFmpeg::avutil RetailFFmpeg::swresample dsound
-        Vorbis::vorbisfile Vorbis::vorbisenc Vorbis::vorbis Ogg::ogg
+        vorbisfile vorbisenc vorbis Ogg::ogg RetailOpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
         EditorShaderReflection
