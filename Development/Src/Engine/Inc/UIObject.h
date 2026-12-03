@@ -167,6 +167,7 @@ public:
 	UBOOL DeactivateState(UUIState* State, INT PlayerIndex) override;
 
 	UBOOL ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty);
+	virtual void Render_Widget(FCanvas* Canvas) {}
 	virtual void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName,
 		INT StyleIndex, UBOOL bChanged);
 
