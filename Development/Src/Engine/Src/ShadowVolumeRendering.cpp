@@ -7,6 +7,7 @@
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "GlobalShader.h"
 #include "ScenePrivate.h"
+#include "SceneFilterRendering.h"
 #include "ShadowVolumeRendering.h"
 
 static UBOOL GAllowShadowVolumes = TRUE;
@@ -107,6 +108,7 @@ void FStencilShadowVolumeDrawer::DrawVolume(const FVertexBuffer& Vertices, const
 {
 	if (!bDrawn)
 	{
+		RHISetRenderTarget(GSceneRenderTargets.GetSceneColorSurface(), GSceneRenderTargets.GetSceneDepthSurface());
 		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
 			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
 		RHISetViewParametersWithOverrides(View, View.ViewProjectionMatrix,
@@ -142,4 +144,236 @@ void FStencilShadowVolumeDrawer::DrawVolume(const FVertexBuffer& Vertices, const
 	RHISetStreamSource(0, Vertices.VertexBufferRHI, sizeof(FVector4), 0, FALSE, 0, 1);
 	RHIDrawIndexedPrimitive(IndexBuffer, PT_TriangleList, 0, 0, VertexCount, 0, Indices.Num() / 3);
 }
+#if UE3_RETAIL_TD
+static UBOOL IsShadowVolumeView(const FVisibleLightViewInfo& LightView, BYTE ShadowMode, UINT DPGIndex)
+{
+	return LightView.DPGInfo[DPGIndex].bHasVisibleLitPrimitives ||
+		(LightView.bInViewFrustum && (ShadowMode == LightShadow_Modulate || ShadowMode == LightShadow_ModulateBetter));
+}
+
+UBOOL FSceneRenderer::CheckForShadowVolumes(const FLightSceneInfo& Light, UINT DPGIndex) const
+{
+	if (ShouldUseShadowVolumes() && Light.NumShadowVolumeInteractions > 0)
+	{
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			if (IsShadowVolumeView(Views(ViewIndex).VisibleLightInfos(Light.Id), Light.LightShadowMode, DPGIndex))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPGIndex)
+{
+	if (!ShouldUseShadowVolumes())
+	{
+		return FALSE;
+	}
+
+	const UBOOL bRadialLight = Light.LightType == LightType_Point || Light.LightType == LightType_Spot;
+	const FLOAT LightRadius = bRadialLight ? Light.GetRadius() : 0.0f;
+	if (!(LightRadius == 0.0f || LightRadius > GEngine->ShadowVolumeLightRadiusThreshold))
+	{
+		return FALSE;
+	}
+
+	UBOOL bStencilDirty = FALSE;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		if (!IsShadowVolumeView(View.VisibleLightInfos(Light.Id), Light.LightShadowMode, DPGIndex))
+		{
+			continue;
+		}
+
+		const FLOAT ProjectionScale = Max(0.5f * View.ProjectionMatrix.M[0][0], 0.5f * View.ProjectionMatrix.M[1][1]);
+		FStencilShadowVolumeDrawer Drawer(View, Light);
+		for (const FLightPrimitiveInteraction* Interaction = Light.DynamicPrimitiveList; Interaction; Interaction = Interaction->GetNextPrimitive())
+		{
+			if (!Interaction->CastsShadowVolume() || Interaction->CastsProjectedShadow())
+			{
+				continue;
+			}
+
+			const FPrimitiveSceneInfo& Primitive = *Interaction->GetPrimitiveSceneInfo();
+			const FPrimitiveViewRelevance Relevance = Primitive.Proxy->GetViewRelevance(&View);
+			if (!(Relevance.bStaticRelevance || Relevance.bDynamicRelevance) || !Relevance.GetDPG(DPGIndex))
+			{
+				continue;
+			}
+
+			const FLOAT ClipW = Max(Abs(View.WorldToScreen(Primitive.Bounds.Origin).W), 1.0f);
+			const FLOAT ScreenRadius = Primitive.Bounds.SphereRadius / ClipW * ProjectionScale;
+			if (ScreenRadius > GEngine->ShadowVolumePrimitiveScreenSpacePercentageThreshold)
+			{
+				Primitive.Proxy->DrawShadowVolume(Drawer, View, Light.GetPosition(), DPGIndex);
+			}
+		}
+		bStencilDirty |= Drawer.HasDrawn();
+	}
+	return bStencilDirty;
+}
+
+class FModShadowVolumeVertexShader : public FGlobalShader
+{
+	DECLARE_SHADER_TYPE(FModShadowVolumeVertexShader, Global);
+public:
+	FModShadowVolumeVertexShader() {}
+	FModShadowVolumeVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FGlobalShader(Initializer)
+	{}
+
+	static UBOOL ShouldCache(EShaderPlatform Platform) { return TRUE; }
+};
+
+IMPLEMENT_SHADER_TYPE(, FModShadowVolumeVertexShader, TEXT("ModShadowVolumeVertexShader"), TEXT("Main"), SF_Vertex, ShadowVolumeShaderPackageVersion, 0);
+
+template<ELightComponentType LightType>
+class TModShadowVolumePixelShader : public FGlobalShader
+{
+	DECLARE_SHADER_TYPE(TModShadowVolumePixelShader, Global);
+public:
+	TModShadowVolumePixelShader() {}
+	TModShadowVolumePixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FGlobalShader(Initializer)
+	{
+		const FShaderParameterMap& ParameterMap = Initializer.ParameterMap;
+		SceneTextures.BindRetail(ParameterMap);
+		ShadowModulateColor.Bind(ParameterMap, TEXT("ShadowModulateColor"));
+		ScreenToWorld.Bind(ParameterMap, TEXT("ScreenToWorld"), TRUE);
+		if (LightType != LightType_Directional)
+		{
+			LightPosition.Bind(ParameterMap, TEXT("LightPosition"));
+			FalloffExponent.Bind(ParameterMap, TEXT("FalloffExponent"));
+		}
+		if (LightType == LightType_Spot)
+		{
+			SpotDirection.Bind(ParameterMap, TEXT("SpotDirection"), TRUE);
+			SpotAngles.Bind(ParameterMap, TEXT("SpotAngles"), TRUE);
+		}
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform Platform) { return TRUE; }
+
+	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
+	{
+		const TCHAR* LightTypeDefine = LightType == LightType_Directional ? TEXT("MODSHADOW_LIGHTTYPE_DIRECTIONAL")
+			: (LightType == LightType_Point ? TEXT("MODSHADOW_LIGHTTYPE_POINT") : TEXT("MODSHADOW_LIGHTTYPE_SPOT"));
+		OutEnvironment.Definitions.Set(LightTypeDefine, TEXT("1"));
+	}
+
+	virtual UBOOL Serialize(FArchive& Ar)
+	{
+		const UBOOL bOutdated = FGlobalShader::Serialize(Ar);
+		SceneTextures.SerializeRetail(Ar) << ShadowModulateColor << ScreenToWorld;
+		if (LightType != LightType_Directional)
+		{
+			Ar << LightPosition << FalloffExponent;
+		}
+		if (LightType == LightType_Spot)
+		{
+			Ar << SpotDirection << SpotAngles;
+		}
+		return bOutdated;
+	}
+
+	void SetParameters(const FSceneView& View, const FLightSceneInfo& Light)
+	{
+		SceneTextures.SetRetail(&View, this);
+		const FPixelShaderRHIParamRef PixelShader = GetPixelShader();
+		SetPixelShaderValue(PixelShader, ShadowModulateColor, Light.ModShadowColor);
+		if (LightType != LightType_Directional)
+		{
+			const FMatrix ScreenToWorldMatrix(
+				FPlane(1, 0, 0, 0),
+				FPlane(0, 1, 0, 0),
+				FPlane(0, 0, 1.0f - Z_PRECISION, 1),
+				FPlane(0, 0, -View.NearClippingDistance * (1.0f - Z_PRECISION), 0));
+			SetPixelShaderValue(PixelShader, ScreenToWorld, ScreenToWorldMatrix * View.InvViewProjectionMatrix);
+
+			FVector4 PositionAndInvRadius;
+			FVector4 ColorAndFalloffExponent;
+			FVector Direction;
+			FVector2D Angles;
+			Light.GetParameters(PositionAndInvRadius, ColorAndFalloffExponent, Direction, Angles);
+			SetPixelShaderValue(PixelShader, LightPosition, PositionAndInvRadius);
+			SetPixelShaderValue(PixelShader, FalloffExponent, ColorAndFalloffExponent.W);
+			if (LightType == LightType_Spot)
+			{
+				SetPixelShaderValue(PixelShader, SpotDirection, Light.GetDirection());
+				SetPixelShaderValue(PixelShader, SpotAngles, Angles);
+			}
+		}
+	}
+
+private:
+	FSceneTextureShaderParameters SceneTextures;
+	FShaderParameter ShadowModulateColor;
+	FShaderParameter ScreenToWorld;
+	FShaderParameter LightPosition;
+	FShaderParameter FalloffExponent;
+	FShaderParameter SpotDirection;
+	FShaderParameter SpotAngles;
+};
+
+typedef TModShadowVolumePixelShader<LightType_Directional> TModShadowVolumePixelShaderFDirectionalLightPolicy;
+typedef TModShadowVolumePixelShader<LightType_Point> TModShadowVolumePixelShaderFPointLightPolicy;
+typedef TModShadowVolumePixelShader<LightType_Spot> TModShadowVolumePixelShaderFSpotLightPolicy;
+
+IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFDirectionalLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
+IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFPointLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
+IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFSpotLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
+
+template<ELightComponentType LightType>
+static void DrawModulatedShadowVolumeQuad(const FViewInfo& View, const FLightSceneInfo& Light)
+{
+	static FGlobalBoundShaderState BoundShaderState;
+	TShaderMapRef<FModShadowVolumeVertexShader> VertexShader(GetGlobalShaderMap());
+	TShaderMapRef<TModShadowVolumePixelShader<LightType> > PixelShader(GetGlobalShaderMap());
+	PixelShader->SetParameters(View, Light);
+	SetGlobalBoundShaderState(BoundShaderState, GFilterVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, *PixelShader, sizeof(FFilterVertex));
+	DrawDenormalizedQuad(0, 0, View.RenderTargetSizeX, View.RenderTargetSizeY,
+		View.RenderTargetX, View.RenderTargetY, View.RenderTargetSizeX, View.RenderTargetSizeY,
+		View.RenderTargetSizeX, View.RenderTargetSizeY, GSceneRenderTargets.GetBufferSizeX(), GSceneRenderTargets.GetBufferSizeY());
+}
+
+UBOOL FSceneRenderer::RenderModulatedShadowVolumes(const FLightSceneInfo& Light)
+{
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+		RHISetViewParametersWithOverrides(View, FMatrix::Identity, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+		Light.SetScissorRect(&View);
+		RHISetStencilState(TStaticStencilState<TRUE, CF_NotEqual>::GetRHI());
+		RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+		RHISetBlendState(TStaticBlendState<BO_Add, BF_DestColor, BF_Zero, BO_Add, BF_Zero, BF_One>::GetRHI());
+		RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+
+		switch (Light.LightType)
+		{
+		case LightType_Point:
+			DrawModulatedShadowVolumeQuad<LightType_Point>(View, Light);
+			break;
+		case LightType_Spot:
+			DrawModulatedShadowVolumeQuad<LightType_Spot>(View, Light);
+			break;
+		case LightType_Directional:
+			DrawModulatedShadowVolumeQuad<LightType_Directional>(View, Light);
+			break;
+		default:
+			appErrorf(TEXT("Light type %d has no modulated shadow volume shader"), Light.LightType);
+		}
+		RHISetScissorRect(FALSE, 0, 0, 0, 0);
+		RHISetStencilState(TStaticStencilState<>::GetRHI());
+	}
+
+	return Views.Num() > 0;
+}
+#endif
 #endif

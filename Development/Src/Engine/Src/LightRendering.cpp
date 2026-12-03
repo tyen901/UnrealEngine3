@@ -8,6 +8,7 @@
 #include "LightRendering.h"
 #include "SceneFilterRendering.h"
 
+#if !UE3_RETAIL_TD
 /** A vertex shader for rendering the light in a deferred pass. */
 template<UBOOL bRadialLight>
 class TDeferredLightVertexShader : public FGlobalShader
@@ -206,6 +207,7 @@ IMPLEMENT_DEFERREDLIGHT_PERSAMPLE_PIXELSHADER_TYPE(FALSE, FALSE, TEXT("Direction
 
 // Bound shader states used for the second shader pass when MSAA is enabled
 FGlobalBoundShaderState DeferredLightSecondPassBoundState[3];
+#endif
 
 /**
  * Helper function to encapsulate the logic for whether a light should be rendered,
@@ -218,6 +220,77 @@ static UBOOL ShouldRenderLight(const FVisibleLightViewInfo& VisibleLightViewInfo
 	return VisibleLightViewInfo.DPGInfo[DPGIndex].bHasVisibleLitPrimitives && VisibleLightViewInfo.bInViewFrustum;
 }
 
+#if UE3_RETAIL_TD
+UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
+{
+	UBOOL bSceneColorDirty = bWasSceneColorDirty;
+	const UBOOL bDrawShadows = ViewFamily.ShouldDrawShadows() &&
+		(GRHIShaderPlatform != SP_PCD3D_SM2 || DPGIndex == SDPG_World);
+
+	for (TSparseArray<FLightSceneInfoCompact>::TConstIterator LightIt(Scene->Lights); LightIt; ++LightIt)
+	{
+		const FLightSceneInfo* const Light = LightIt->LightSceneInfo;
+		if (Square(Light->Color.R) < DELTA && Square(Light->Color.G) < DELTA && Square(Light->Color.B) < DELTA)
+		{
+			continue;
+		}
+
+		UBOOL bVisible = FALSE;
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			if (ShouldRenderLight(Views(ViewIndex).VisibleLightInfos(Light->Id), DPGIndex))
+			{
+				bVisible = TRUE;
+				break;
+			}
+		}
+		if (!bVisible)
+		{
+			continue;
+		}
+
+		const UBOOL bDrawNormalShadows = bDrawShadows && Light->LightShadowMode == LightShadow_Normal;
+		const UBOOL bDrawProjectedShadows = bDrawNormalShadows && CheckForProjectedShadows(Light, DPGIndex);
+		const UBOOL bDrawStencilVolumes = bDrawNormalShadows && CheckForShadowVolumes(*Light, DPGIndex);
+		const UBOOL bDrawLightFunction = CheckForLightFunction(Light, DPGIndex);
+		const UBOOL bUseAttenuationBuffer = bDrawProjectedShadows || bDrawLightFunction;
+
+		if (bUseAttenuationBuffer)
+		{
+			GSceneRenderTargets.BeginRenderingLightAttenuation();
+			RHIClear(TRUE, FLinearColor::White, FALSE, 0, FALSE, 0);
+			if (bDrawNormalShadows)
+			{
+				RenderProjectedShadows(Light, DPGIndex, TRUE);
+			}
+		}
+
+		const UBOOL bStencilDirty = bDrawStencilVolumes && RenderShadowVolumes(*Light, DPGIndex);
+		if (bUseAttenuationBuffer)
+		{
+			if (bStencilDirty)
+			{
+				GSceneRenderTargets.BeginRenderingLightAttenuation();
+			}
+			RenderLightFunction(Light, DPGIndex, FALSE);
+			GSceneRenderTargets.FinishRenderingLightAttenuation();
+		}
+
+		GSceneRenderTargets.SetLightAttenuationMode(bUseAttenuationBuffer);
+		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
+		bSceneColorDirty |= RenderLight(Light, DPGIndex);
+		GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+
+		if (bStencilDirty)
+		{
+			RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
+		}
+	}
+
+	GSceneRenderTargets.SetLightAttenuationMode(TRUE);
+	return bSceneColorDirty;
+}
+#else
 UBOOL FSceneRenderer::RenderLights(UINT DPGIndex,UBOOL bAffectedByModulatedShadows, UBOOL bWasSceneColorDirty)
 {
 	UBOOL bSceneColorDirty = bWasSceneColorDirty;
@@ -404,6 +477,7 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex,UBOOL bAffectedByModulatedShado
 
 	return bSceneColorDirty;
 }
+#endif
 
 /**
  * Used by RenderLights to render a light to the scene color buffer.
@@ -418,11 +492,13 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_LightingDrawTime, !bIsSceneCapture);
 
+#if !UE3_RETAIL_TD
 	if (ShouldUseDeferredShading() && LightSceneInfo->SupportsDeferredShading() && DPGIndex == SDPG_World)
 	{
 		// Render the light's influence in a deferred pass on meshes that support it
 		bDirty |= RenderLightDeferred(LightSceneInfo, DPGIndex);
 	}
+#endif
 
 	for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 	{
@@ -435,8 +511,12 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 			SCOPED_CONDITIONAL_DRAW_EVENT(EventView,Views.Num() > 1)(DEC_SCENE_ITEMS,TEXT("View%d"),ViewIndex);
 			// Set the device viewport for the view.
 			RHISetViewport(View.RenderTargetX,View.RenderTargetY,0.0f,View.RenderTargetX + View.RenderTargetSizeX,View.RenderTargetY + View.RenderTargetSizeY,1.0f);
+#if UE3_RETAIL_TD
+			RHISetViewParametersWithOverrides(View, View.ViewProjectionMatrix, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+#else
 			RHISetViewParameters(View);
 			RHISetMobileHeightFogParams(View.HeightFogParams);
+#endif
 
 			// The scissor rect calculation uses the last column of the projection matrix, 
 			// Which is manipulated by scene capture reflect actors to handle clipping, so the scissor does not work correctly.
@@ -451,6 +531,9 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 			// Additive blending, depth tests, no depth writes, preserve destination alpha.
 			RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
 			RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
+#if UE3_RETAIL_TD
+			RHISetStencilState(TStaticStencilState<TRUE, CF_Equal>::GetRHI());
+#endif
 
 			// Draw the light's effect on static meshes.
 			bDirty |= LightSceneInfo->GetDPGInfo(DPGIndex)->DrawStaticMeshesVisible(View,View.StaticMeshVisibilityMap,FLightSceneDPGInfoInterface::ELightPass_Default);
@@ -524,12 +607,16 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 
 			// Reset the scissor rectangle and stencil state.
 			RHISetScissorRect(FALSE,0,0,0,0);
+#if UE3_RETAIL_TD
+			RHISetStencilState(TStaticStencilState<>::GetRHI());
+#endif
 			RHISetDepthBoundsTest( FALSE, FVector4(0.0f,0.0f,0.0f,1.0f), FVector4(0.0f,0.0f,1.0f,1.0f));
 		}
 	}
 	return bDirty;
 }
 
+#if !UE3_RETAIL_TD
 /** Renders the light's influence on the scene in a deferred pass. */
 UBOOL FSceneRenderer::RenderLightDeferred(const FLightSceneInfo* LightSceneInfo, UINT DPGIndex)
 {
@@ -810,9 +897,16 @@ UBOOL FSceneRenderer::RenderLightDeferred(const FLightSceneInfo* LightSceneInfo,
 
 	return TRUE;
 }
+#endif
 
 UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 {
+#if UE3_RETAIL_TD
+	if (GRHIShaderPlatform == SP_PCD3D_SM2 && DPGIndex != SDPG_World)
+	{
+		return FALSE;
+	}
+#endif
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_RenderModulatedShadowsTime, !bIsSceneCapture);
 	UBOOL bSceneColorDirty = FALSE;
 	SCOPED_DRAW_EVENT(EventRenderModShadow)(DEC_SCENE_ITEMS,TEXT("ModShadow"));
@@ -820,6 +914,25 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 	// Render modulated projected shadows to scene color buffer.
 	GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
 	
+#if UE3_RETAIL_TD
+	for (INT LightIndex = 0; LightIndex < VisibleShadowCastingLightInfos.Num(); ++LightIndex)
+	{
+		const FLightSceneInfo& Light = *VisibleShadowCastingLightInfos(LightIndex);
+		if (Light.LightShadowMode != LightShadow_Modulate && Light.LightShadowMode != LightShadow_ModulateBetter)
+		{
+			continue;
+		}
+
+		const UBOOL bDrawStencilVolumes = CheckForShadowVolumes(Light, DPGIndex);
+		bSceneColorDirty |= RenderProjectedShadows(&Light, DPGIndex, FALSE);
+		if (bDrawStencilVolumes && RenderShadowVolumes(Light, DPGIndex))
+		{
+			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
+			bSceneColorDirty |= RenderModulatedShadowVolumes(Light);
+			RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
+		}
+	}
+#else
 	// Draw each light.
 	for(INT LightIndex=0; LightIndex<VisibleShadowCastingLightInfos.Num(); LightIndex++ )
 	{
@@ -836,6 +949,7 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 		}
 	}	
 
+#endif
 	GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 	return bSceneColorDirty;
 }

@@ -1688,14 +1688,18 @@ void FSceneRenderer::InitViews()
 
 			// check if the light has any visible lit primitives 
 			// or uses modulated shadows since they are always rendered
-			if( LightSceneInfo->LightShadowMode == LightShadow_Modulate || 
+			if( LightSceneInfo->LightShadowMode == LightShadow_Modulate ||
+#if UE3_RETAIL_TD
+				LightSceneInfo->LightShadowMode == LightShadow_ModulateBetter ||
+#endif
 				VisibleLightViewInfo.HasVisibleLitPrimitives())
 			{
 				// dir lights are always visible, and point/spot only if in the frustum
-				if (LightSceneInfo->LightType == LightType_Point 
-					|| LightSceneInfo->LightType == LightType_DominantPoint 
-					|| LightSceneInfo->LightType == LightType_Spot
-					|| LightSceneInfo->LightType == LightType_DominantSpot)
+				if (LightSceneInfo->LightType == LightType_Point || LightSceneInfo->LightType == LightType_Spot
+#if !UE3_RETAIL_TD
+					|| LightSceneInfo->LightType == LightType_DominantPoint || LightSceneInfo->LightType == LightType_DominantSpot
+#endif
+					)
 				{
 					if (View.ViewFrustum.IntersectSphere(LightSceneInfo->GetOrigin(), LightSceneInfo->GetRadius()))
 					{
@@ -2255,11 +2259,15 @@ void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 {
 	if (ViewFamily.ShowFlags & SHOW_Lighting)
 	{
+#if UE3_RETAIL_TD
+		bSceneColorDirty |= RenderLights(DPGIndex, bSceneColorDirty);
+#else
 		{
 			SCOPED_DRAW_EVENT(EventShadowedLights)(DEC_SCENE_ITEMS,TEXT("ShadowedLights"));
 			// Render the scene lights that are affected by modulated shadows.
 			bSceneColorDirty |= RenderLights(DPGIndex,TRUE,bSceneColorDirty);
 		}
+#endif
 
 		if( !(ViewFamily.ShowFlags & SHOW_ShaderComplexity) 
 		&& ViewFamily.ShouldDrawShadows())
@@ -2268,11 +2276,13 @@ void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 			bSceneColorDirty |= RenderModulatedShadows(DPGIndex);
 		}
 
+#if !UE3_RETAIL_TD
 		{
 			SCOPED_DRAW_EVENT(EventUnshadowedLights)(DEC_SCENE_ITEMS,TEXT("UnshadowedLights"));
 			// Render the scene lights that aren't affected by modulated shadows.
 			bSceneColorDirty |= RenderLights(DPGIndex,FALSE,bSceneColorDirty);
 		}
+#endif
 	}
 }
 

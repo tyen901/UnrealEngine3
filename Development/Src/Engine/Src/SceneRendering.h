@@ -1047,7 +1047,11 @@ private:
 	UBOOL RenderFog(UINT DPGIndex);
 
 	/** Renders the scene's lighting. */
+#if UE3_RETAIL_TD
+	UBOOL RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty);
+#else
 	UBOOL RenderLights(UINT DPGIndex,UBOOL bAffectedByModulatedShadows, UBOOL bWasSceneColorDirty);
+#endif
 
 	/** Renders the scene's subsurface scattering. */
 	UBOOL RenderSubsurfaceScattering(UINT DPGIndex);
@@ -1244,6 +1248,12 @@ private:
 	 * @return TRUE if anything got rendered
 	 */
 	UBOOL RenderModulatedShadows(UINT DPGIndex);
+
+#if UE3_RETAIL_TD
+	UBOOL CheckForShadowVolumes(const FLightSceneInfo& Light, UINT DPGIndex) const;
+	UBOOL RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPGIndex);
+	UBOOL RenderModulatedShadowVolumes(const FLightSceneInfo& Light);
+#endif
 
 #if WITH_MOBILE_RHI
 	/**
