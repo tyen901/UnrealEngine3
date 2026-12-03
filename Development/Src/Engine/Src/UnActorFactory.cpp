@@ -20,11 +20,28 @@
 #include "EngineFogVolumeClasses.h"
 
 IMPLEMENT_CLASS(UActorFactory);
+IMPLEMENT_CLASS(UActorFactoryAI);
 IMPLEMENT_CLASS(UActorFactoryPlayerStart);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UActorFactoryVehicle);
 static_assert(sizeof(UActorFactory) == 0x64);
+static_assert(sizeof(UActorFactoryAI) == 0x8c);
+static_assert(offsetof(UActorFactoryAI, ControllerClass) == 0x64);
+static_assert(offsetof(UActorFactoryAI, PawnClass) == 0x68);
+static_assert(offsetof(UActorFactoryAI, PawnName) == 0x6c);
+static_assert(offsetof(UActorFactoryAI, InventoryList) == 0x7c);
+static_assert(offsetof(UActorFactoryAI, TeamIndex) == 0x88);
+static_assert(offsetof(AController, PlayerReplicationInfo) == 0x1c4);
+static_assert(offsetof(AWorldInfo, Game) == 0xcc4);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassActorFactoryAI()
+{
+	return UActorFactoryAI::StaticClass();
+}
+}
 static_assert(sizeof(UActorFactoryVehicle) == 0x68);
 static_assert(sizeof(UActorFactoryPlayerStart) == 0x64);
 #endif
@@ -43,7 +60,6 @@ IMPLEMENT_CLASS(UActorFactoryPhysicsAsset);
 IMPLEMENT_CLASS(UActorFactoryRigidBody);
 IMPLEMENT_CLASS(UActorFactoryMover);
 IMPLEMENT_CLASS(UActorFactoryEmitter);
-IMPLEMENT_CLASS(UActorFactoryAI);
 IMPLEMENT_CLASS(UActorFactoryVehicle);
 IMPLEMENT_CLASS(UActorFactorySkeletalMesh);
 IMPLEMENT_CLASS(UActorFactoryDynamicSM);
@@ -894,58 +910,6 @@ AActor* UActorFactoryAI::GetDefaultActor()
 	return NewActorClass->GetDefaultActor();
 }
 
-AActor* UActorFactoryAI::CreateActor( const FVector* const Location, const FRotator* const Rotation, const USeqAct_ActorFactory* const ActorFactoryData )
-{
-	// first create the pawn
-	APawn* newPawn = NULL;
-	if (PawnClass != NULL)
-	{
-		// check that the area around the location is clear of other characters
-		UBOOL bHitPawn = IsEnoughRoomToSpawnPawn( Location, ActorFactoryData );
-
-		if (!bHitPawn)
-		{
-			newPawn = (APawn*)Super::CreateActor( Location, Rotation, ActorFactoryData );
-			if (newPawn != NULL)
-			{
-				// create the controller
-				if (ControllerClass != NULL)
-				{
-					// If no pointer for rotation supplied, use default rotation.
-					FRotator NewRotation;
-					if(Rotation)
-						NewRotation = *Rotation;
-					else
-						NewRotation = ControllerClass->GetDefaultActor()->Rotation;
-
-					check(Location);
-					AAIController* newController = (AAIController*)GWorld->SpawnActor(ControllerClass, NAME_None, *Location, NewRotation);
-					if (newController != NULL)
-					{
-						// handle the team assignment
-						newController->eventSetTeam(TeamIndex);
-						// force the controller to possess, etc
-						newController->eventPossess(newPawn, false);
-
-
-						if (newController && newController->PlayerReplicationInfo && PawnName != TEXT("") )
-							newController->PlayerReplicationInfo->eventSetPlayerName(PawnName);
-					}
-				}
-				if (bGiveDefaultInventory && newPawn->WorldInfo->Game != NULL)
-				{
-					newPawn->WorldInfo->Game->eventAddDefaultInventory(newPawn);
-				}
-				// create any inventory
-				for (INT idx = 0; idx < InventoryList.Num(); idx++)
-				{
-					newPawn->eventCreateInventory( InventoryList(idx), false  );
-				}
-			}
-		}
-	}
-	return newPawn;
-}
 
 /**
  * If the ActorFactory thinks it could create an Actor with the current settings.
@@ -1025,6 +989,55 @@ UBOOL UActorFactoryActor::CanCreateActor( FString& OutErrorMsg, UBOOL bFromAsset
 
 
 #endif
+
+/*-----------------------------------------------------------------------------
+	UActorFactoryAI
+-----------------------------------------------------------------------------*/
+AActor* UActorFactoryAI::CreateActor(const FVector* const Location, const FRotator* const Rotation, const USeqAct_ActorFactory* const ActorFactoryData)
+{
+	if (PawnClass == NULL || IsEnoughRoomToSpawnPawn(Location, ActorFactoryData))
+	{
+		return NULL;
+	}
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	NewActorClass = PawnClass;
+#endif
+	APawn* NewPawn = static_cast<APawn*>(Super::CreateActor(Location, Rotation, ActorFactoryData));
+	if (NewPawn == NULL)
+	{
+		return NULL;
+	}
+
+	if (ControllerClass != NULL)
+	{
+		const FRotator NewRotation = Rotation ? *Rotation : ControllerClass->GetDefaultActor()->Rotation;
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		check(Location);
+#endif
+		AAIController* NewController = static_cast<AAIController*>(GWorld->SpawnActor(ControllerClass, NAME_None, *Location, NewRotation));
+		if (NewController != NULL)
+		{
+			NewController->eventSetTeam(TeamIndex);
+			NewController->eventPossess(NewPawn, FALSE);
+
+			if (NewController->PlayerReplicationInfo != NULL && PawnName != TEXT(""))
+			{
+				NewController->PlayerReplicationInfo->eventSetPlayerName(PawnName);
+			}
+		}
+	}
+
+	if (bGiveDefaultInventory && NewPawn->WorldInfo->Game != NULL)
+	{
+		NewPawn->WorldInfo->Game->eventAddDefaultInventory(NewPawn);
+	}
+	for (INT Index = 0; Index < InventoryList.Num(); ++Index)
+	{
+		NewPawn->eventCreateInventory(InventoryList(Index), FALSE);
+	}
+	return NewPawn;
+}
 
 /*-----------------------------------------------------------------------------
 	UActorFactoryVehicle
