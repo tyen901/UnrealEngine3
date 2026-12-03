@@ -2018,7 +2018,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	const UBOOL bHasMakeToken = Token == TEXT("MAKE") || Token == TEXT("MAKECOMMANDLET");
 	bHasEditorToken = Token == TEXT("EDITOR");
 #if UE3_GENERIC_EDITOR
-	bHasEditorToken = bHasEditorToken || !bHasMakeToken;
+	bHasEditorToken = bHasEditorToken || (!bHasMakeToken && !ParseParam(CmdLine, TEXT("game")));
 #endif
 
 	// set the seek free loading flag if it's given if we are running a commandlet or not

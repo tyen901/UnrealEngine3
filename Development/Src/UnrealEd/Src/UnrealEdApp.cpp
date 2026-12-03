@@ -1013,6 +1013,11 @@ bool WxUnrealEdApp::OnInit()
 	if (!bDoAutomatedMapBuild && StartupExecFile.Len() != 0)
 	{
 		GUnrealEd->Exec(*FString::Printf(TEXT("EXECFILE \"%s\""), *StartupExecFile));
+
+		if ( ParseParam(ParsedCmdLine, TEXT("ExitAfterEditorExecFile")) )
+		{
+			appRequestExit(FALSE);
+		}
 	}
 
 	GWarn->MapCheck_ShowConditionally();
