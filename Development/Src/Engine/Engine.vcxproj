@@ -216,6 +216,7 @@
     <ClCompile Include="Src\UnContentStreaming.cpp" />
     <ClCompile Include="Src\UnController.cpp" />
     <ClCompile Include="Src\UnCover.cpp" />
+    <ClCompile Include="Src\UnCoverGroup.cpp" />
     <ClCompile Include="Src\UnCrowd.cpp" />
     <ClCompile Include="Src\UnCurveEdPresetCurve.cpp" />
     <ClCompile Include="Src\UnDistributions.cpp" />

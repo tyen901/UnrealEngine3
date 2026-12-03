@@ -6399,10 +6399,12 @@ void FSeamlessTravelHandler::Tick()
 			{
 				if (It->Actor != NULL)
 				{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					if(It->Actor->NavigationHandle!=NULL)
 					{
 						FNavMeshWorld::RegisterActiveHandle(It->Actor->NavigationHandle);
 					}
+#endif
 					It->Actor->eventNotifyLoadedWorld(GWorld->GetOutermost()->GetFName(), bSwitchedToDefaultMap);
 					It->Actor->eventServerNotifyLoadedWorld(GWorld->GetOutermost()->GetFName());
 				}

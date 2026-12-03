@@ -11425,12 +11425,18 @@ public:
         P_FINISH;
         this->ToggleGroup();
     }
+    virtual UBOOL Contains(ACoverLink* Link);
+    DECLARE_FUNCTION(execContains)
+    {
+        P_GET_OBJECT(ACoverLink, Link);
+        P_FINISH;
+        *(UBOOL*)Result = Contains(Link);
+    }
     DECLARE_CLASS(ACoverGroup,AInfo,0,Engine)
 	void AutoFillGroup( ECoverGroupFillAction CGFA, TArray<class ACoverLink*>& Links );
 
 	virtual void GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRemovingLevel);
 
-	virtual void PostLoad();
 #if WITH_EDITOR
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 	virtual void CheckForErrors();

@@ -85,6 +85,10 @@ public:
 //=============================================================================
 // UPathRenderingComponent
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UPathRenderingComponent) == 0x1c0);
+#endif
+
 IMPLEMENT_CLASS(UPathRenderingComponent);
 
 /**

@@ -2844,6 +2844,7 @@ AUTOGENERATE_FUNCTION(AEnvironmentVolume,-1,execSetSplitNavMesh);
 AUTOGENERATE_FUNCTION(APathTargetPoint,-1,execShouldBeHiddenBySHOW_NavigationNodes);
 AUTOGENERATE_FUNCTION(ANavMeshObstacle,-1,execUnRegisterObstacle);
 AUTOGENERATE_FUNCTION(ANavMeshObstacle,-1,execRegisterObstacle);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execStaticGetValidatedAnchorPosition);
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execGetValidatedAnchorPosition);
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execGetAllCoverSlotsInRadius);
@@ -2886,6 +2887,7 @@ AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execClearConstraints);
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execGetNextBreadCrumb);
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execUpdateBreadCrumbs);
 AUTOGENERATE_FUNCTION(UNavigationHandle,-1,execCopyPathStoreToPathCache);
+#endif
 AUTOGENERATE_FUNCTION(UNavMeshGoal_At,-1,execRecycleNative);
 AUTOGENERATE_FUNCTION(UNavMeshGoal_ClosestActorInList,-1,execRecycleInternal);
 AUTOGENERATE_FUNCTION(UNavMeshGoal_GenericFilterContainer,-1,execGetGoalPoint);

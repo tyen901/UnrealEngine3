@@ -1354,6 +1354,7 @@ public:
     FLOAT MaxLandingVelocity;
     INT MinNumPlayerStarts;
     class UClass* DefaultReachSpecClass;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     TArrayNoInit<FColor> EdgePathColors;
     FLOAT NavMeshGen_StepSize;
     FLOAT NavMeshGen_EntityHalfHeight;
@@ -1378,6 +1379,7 @@ public:
     FLOAT MinMantleLateralDist;
     FLOAT MaxMantleLateralDist;
     FLOAT MaxMantleFallTime;
+#endif
     //## END PROPS Scout
 
     DECLARE_CLASS(AScout,APawn,0|CLASS_Transient|CLASS_Config,Engine)
@@ -1430,10 +1432,12 @@ public:
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual FVector GetDefaultForcedPathSize(UReachSpec* Spec)
 	{
 		return GetSize(FName(TEXT("Common"),FNAME_Find));
 	}
+#endif
 
 	virtual void PostBeginPlay();
 	virtual void SetPrototype();
@@ -1502,6 +1506,7 @@ public:
 	virtual void BuildCover(  UBOOL bFromDefinePaths = FALSE );
 	virtual void FinishPathBuild();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 *	Rebuilds nav meshes
 	 *	@param PassNum			Pass number given.
@@ -1510,11 +1515,13 @@ public:
 	 */
 	virtual UBOOL GenerateNavMesh( UBOOL bShowMapCheck, UBOOL bOnlyBuildSelected );
 	virtual void  AbortNavMeshGeneration( TArray<USeqAct_Interp*>& InterpActs );
+#endif
 
 #endif
 
 	static AScout* GetGameSpecificDefaultScoutObject();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// ** Navigation mesh functions follow
 typedef UBOOL(APylon::*NavMashPassFunc)();
 	
@@ -1541,6 +1548,7 @@ typedef UBOOL(APylon::*NavMashPassFunc)();
 	 * if your game adds custom edge types, you should call Register() on them in your overidden scout class here
 	 */
 	virtual void InitializeCustomEdgeClasses() {}
+#endif
 
 protected:
 #if WITH_EDITOR

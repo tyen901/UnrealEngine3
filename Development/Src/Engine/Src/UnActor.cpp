@@ -68,9 +68,15 @@ IMPLEMENT_CLASS(UFloorToCeilingReachSpec);
 IMPLEMENT_CLASS(UCeilingReachSpec);
 IMPLEMENT_CLASS(APathNode);
 IMPLEMENT_CLASS(ANavigationPoint);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(APylon);
 IMPLEMENT_CLASS(ADynamicPylon);
 IMPLEMENT_CLASS(AAISwitchablePylon);
+#endif
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(AScout) - offsetof(AScout, PathSizes) == 0x28);
+static_assert(sizeof(FPathSizeInfo) == 0x18);
+#endif
 IMPLEMENT_CLASS(AScout);
 IMPLEMENT_CLASS(AProjectile);
 IMPLEMENT_CLASS(ATeleporter);

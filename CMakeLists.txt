@@ -328,6 +328,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         ${retail_d3d9_runtime}
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
+        "${stock_ue3}/Engine/Src/CoverGroupRenderingComponent.cpp"
+        "${stock_ue3}/Engine/Src/DebugRenderSceneProxy.cpp"
+        "${stock_ue3}/Engine/Src/PathRenderingComponent.cpp"
         "${stock_ue3}/Engine/Src/ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/ShaderManager.cpp"
         "${stock_ue3}/Engine/Src/ShaderCache.cpp"
@@ -367,6 +370,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnCheckpoint.cpp"
         "${stock_ue3}/Engine/Src/UnConsoleSupportContainer.cpp"
         "${stock_ue3}/Engine/Src/UnController.cpp"
+        "${stock_ue3}/Engine/Src/UnCoverGroup.cpp"
         "${stock_ue3}/Engine/Src/UnEngine.cpp"
         "${stock_ue3}/Engine/Src/UnEngineNames.cpp"
         "${stock_ue3}/Engine/Src/UnFaceFXAnimSet.cpp"

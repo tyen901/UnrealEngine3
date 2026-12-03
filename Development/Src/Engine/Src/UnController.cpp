@@ -1194,10 +1194,12 @@ void AController::execMoveToDirectNonPathPos(FFrame& Stack, RESULT_DECL)
 	P_GET_UBOOL_OPTX(bShouldWalk, (Pawn != NULL) ? Pawn->bIsWalking : 0);
 	P_FINISH;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if(NavigationHandle != NULL)
 	{
 		NavigationHandle->SetFinalDestination(dest);
 	}
+#endif
 
 	MoveTo(dest,viewfocus,DesiredOffset,bShouldWalk);
 }
@@ -1257,6 +1259,7 @@ void AController::execPollMoveTo( FFrame& Stack, RESULT_DECL )
 	if ( bAdjusting )
 	{
 		bAdjusting = !Pawn->moveToward(GetAdjustLocation(), NULL);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( !bAdjusting )
 		{
 			if( NavigationHandle != NULL && NavigationHandle->HandleFinishedAdjustMove() )
@@ -1264,6 +1267,7 @@ void AController::execPollMoveTo( FFrame& Stack, RESULT_DECL )
 				return;
 			}
 		}
+#endif
 	}
 	if (!bAdjusting)
 	{
@@ -1635,6 +1639,7 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 	if ( bAdjusting )
 	{
 		bAdjusting = !Pawn->moveToward(GetAdjustLocation(), MoveTarget);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( !bAdjusting )
 		{
 			if( NavigationHandle != NULL && NavigationHandle->HandleFinishedAdjustMove() )
@@ -1642,6 +1647,7 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 				return;
 			}
 		}
+#endif
 	}
 	if ( !MoveTarget || !Pawn )
 	{
@@ -2553,12 +2559,14 @@ void AAIController::AdjustFromWall(FVector HitNormal, AActor* HitActor)
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
  		if( NavigationHandle != NULL && NavigationHandle->HandleWallAdjust(HitNormal, HitActor) )
  		{
  			FailMove();
  			FailedMoveTarget = MoveTarget;
  			return;
  		}
+#endif
 
 		if ( bAdjusting )
 		{
@@ -2581,7 +2589,9 @@ void APlayerController::PostScriptDestroyed()
 {
 	PlayerInput = NULL;
 	CheatManager = NULL;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	NavigationHandle = NULL;
+#endif
 	Super::PostScriptDestroyed();
 }
 
@@ -3457,6 +3467,7 @@ void UCheatManager::LogParticleActivateSystemCalls( UBOOL bShoudLog )
 	GShouldLogAllParticleActivateSystemCalls = bShoudLog;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UCheatManager::VerifyNavMeshObjects()
 {
 	FNavMeshWorld::VerifyPathObjects();
@@ -3504,7 +3515,6 @@ void UCheatManager::DrawUnsupportingEdges(const FString& PawnClassName)
 	
 }
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UCheatManager::DumpCoverStats()
 {
 	GWorld->DumpCoverStats();

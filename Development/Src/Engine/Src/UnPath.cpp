@@ -1500,6 +1500,7 @@ void UReachSpec::AddToDebugRenderProxy(FDebugRenderSceneProxy* DRSP)
 	if ( Start && *End && !End->IsPendingKill() )
 	{
 		FPlane PathColorValue = PathColor();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FVector Dir = (End->Location - Start->Location);
 		FLOAT Size = Dir.Size();
 		Dir /= Size;
@@ -1512,6 +1513,7 @@ void UReachSpec::AddToDebugRenderProxy(FDebugRenderSceneProxy* DRSP)
 			// if there's no edge going back, draw a red dashed line from middle back to non connected point
 			new(DRSP->DashedLines) FDebugRenderSceneProxy::FDashedLine(Start->Location + Dir * (Size - EndDist) ,Start->Location + (Dir * StartDist),FLinearColor(255,0,0),6.f);
 		}
+#endif
 
 		FLinearColor Color = FLinearColor(PathColorValue.X,PathColorValue.Y,PathColorValue.Z,PathColorValue.W);
 		//new(DRSP->ArrowLines) FDebugRenderSceneProxy::FArrowLine(Start->Location + (Dir * StartDist), Start->Location + Dir * EndDist,Color);

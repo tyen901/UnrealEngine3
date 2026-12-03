@@ -9,6 +9,10 @@
 #include "EngineAIClasses.h"
 #include "DebugRenderSceneProxy.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UCoverGroupRenderingComponent) == 0x1c0);
+#endif
+
 IMPLEMENT_CLASS(UCoverGroupRenderingComponent);
 
 /** Represents a CoverGroupRenderingComponent to the scene manager. */
