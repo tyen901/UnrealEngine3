@@ -150,3 +150,88 @@ UBOOL UEditorEngine::Exec_Obj(const TCHAR* Cmd, FOutputDevice& Ar)
 	}
 	return FALSE;
 }
+
+UBOOL UEditorEngine::SafeExec(const TCHAR* InCmd, FOutputDevice& Ar)
+{
+	const TCHAR* Cmd = InCmd;
+	if (ParseCommand(&Cmd, TEXT("MACRO")) ||
+		ParseCommand(&Cmd, TEXT("EXEC")) ||
+		!ParseCommand(&Cmd, TEXT("NEW")))
+	{
+		return FALSE;
+	}
+
+	EObjectFlags Flags = RF_Public | RF_Standalone;
+	if (!ParseCommand(&Cmd, TEXT("STANDALONE")))
+	{
+		if (ParseCommand(&Cmd, TEXT("PUBLIC")))
+		{
+			Flags = RF_Public;
+		}
+		else if (ParseCommand(&Cmd, TEXT("PRIVATE")))
+		{
+			Flags = 0;
+		}
+	}
+
+	const FString ClassName = ParseToken(Cmd, FALSE);
+	UClass* Class = FindObject<UClass>(ANY_PACKAGE, *ClassName);
+	if (!Class)
+	{
+		Ar.Logf(NAME_ExecWarning, TEXT("Unrecognized or missing factor class %s"), *ClassName);
+		return TRUE;
+	}
+
+	FString PackageName = ParentContext ? ParentContext->GetName() : TEXT("");
+	FString GroupName, FileName, ObjectName;
+	UClass* ContextClass = NULL;
+	UObject* Context = NULL;
+	Parse(Cmd, TEXT("Package="), PackageName);
+	Parse(Cmd, TEXT("Group="), GroupName);
+	Parse(Cmd, TEXT("File="), FileName);
+	ParseObject<UClass>(Cmd, TEXT("ContextClass="), ContextClass, NULL);
+	ParseObject(Cmd, TEXT("Context="), ContextClass, Context, NULL);
+
+	if (!Parse(Cmd, TEXT("Name="), ObjectName) && FileName.Len())
+	{
+		ObjectName = FileName;
+		for (;;)
+		{
+			INT Separator = ObjectName.InStr(PATH_SEPARATOR);
+			if (Separator == INDEX_NONE)
+			{
+				Separator = ObjectName.InStr(TEXT("/"));
+			}
+			if (Separator == INDEX_NONE)
+			{
+				break;
+			}
+			ObjectName = ObjectName.Mid(Separator + 1);
+		}
+		const INT Extension = ObjectName.InStr(TEXT("."));
+		if (Extension != INDEX_NONE)
+		{
+			ObjectName = ObjectName.Left(Extension);
+		}
+	}
+
+	UFactory* Factory = Class->IsChildOf(UFactory::StaticClass()) ? ConstructObject<UFactory>(Class) : NULL;
+	UClass* SupportedClass = Factory ? Factory->GetSupportedClass() : Class;
+	UObject* NewObject = NULL;
+	if (SupportedClass)
+	{
+		if (GroupName.Len())
+		{
+			PackageName += TEXT(".");
+			PackageName += GroupName;
+		}
+		NewObject = UFactory::StaticImportObject(
+			SupportedClass, CreatePackage(NULL, *PackageName), *ObjectName, Flags,
+			*FileName, Context, Factory, Cmd, GWarn);
+	}
+	if (!NewObject)
+	{
+		Ar.Logf(NAME_ExecWarning, TEXT("Failed factoring: %s"), InCmd);
+	}
+	return TRUE;
+}

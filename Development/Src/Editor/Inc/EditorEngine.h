@@ -94,6 +94,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	virtual void bspMergeCoplanars(UModel* Model, UBOOL RemapLinks, UBOOL MergeDisparateTextures);
 	virtual UBOOL MakeScripts(UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting,
 		UBOOL MakeSubclasses, UPackage* LimitOuter = NULL, UBOOL bParseOnly = FALSE);
+	virtual UBOOL SafeExec(const TCHAR* Cmd, FOutputDevice& Ar);
 
 	INT BeginTransaction(const TCHAR* SessionName);
 	INT EndTransaction();
