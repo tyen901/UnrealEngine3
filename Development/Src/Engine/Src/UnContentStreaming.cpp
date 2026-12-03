@@ -7,6 +7,12 @@
 
 #include "EngineDecalClasses.h"
 
+FStreamingManagerCollection* GStreamingManager;
+
+#if UE3_RETAIL_TD
+#include "UnContentStreamingRetail.inl"
+#else
+
 /*-----------------------------------------------------------------------------
 	Stats.
 -----------------------------------------------------------------------------*/
@@ -78,7 +84,6 @@ DOUBLE GStreamingDynamicPrimitivesTime = 0.0;
 -----------------------------------------------------------------------------*/
 
 /** Global streaming manager */
-FStreamingManagerCollection* GStreamingManager;
 
 /** Collection of views that need to be taken into account for streaming. */
 TArray<FStreamingViewInfo> FStreamingManagerBase::CurrentViewInfos;
@@ -5688,6 +5693,8 @@ INT FStreamingHandlerTextureLevelForced::GetWantedMips2( FStreamingManagerTextur
 	PerfectWantedMips = WantedMipCount;
 	return WantedMipCount;
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	Texture streaming helper structs.

@@ -430,8 +430,13 @@ protected:
  * Streaming manager collection, routing function calls to streaming managers that have been added
  * via AddStreamingManager.
  */
+struct FStreamingManagerTexture;
+
 struct FStreamingManagerCollection : public FStreamingManagerBase
 {
+#if UE3_RETAIL_TD
+	FStreamingManagerTexture& GetTextureStreamingManager();
+#endif
 	/** Default constructor, initializing all member variables. */
 	FStreamingManagerCollection();
 
@@ -776,6 +781,23 @@ struct FStreamableTextureInstance4
  */
 struct FStreamingManagerTexture : public FStreamingManagerBase
 {
+#if UE3_RETAIL_TD
+	void BeginRequestedMipBatch();
+	void QueueRequestedMipChange(UTexture2D& Texture);
+	void OrderRequestedMipBatch();
+	UBOOL ProcessRequestedMipBatch();
+	INT GetRequestedMipBatchRemaining() const;
+	void SetPauseNormalStreaming(UBOOL bEnabled);
+private:
+	TArray<UTexture2D*> RequestedMipBatch;
+	INT InitialRequestedMipCount = INDEX_NONE;
+	INT HysteresisLimit = 0;
+	INT DropMipLevelsLimit = 0;
+	INT StopIncreasingLimit = 0;
+	INT StopStreamingLimit = 0;
+	UBOOL bPauseNormalStreaming = FALSE;
+public:
+#endif
 	/** Constructor, initializing all members */
 	FStreamingManagerTexture();
 
@@ -1151,7 +1173,9 @@ protected:
 		FThreadSettings	ThreadSettings;
 
 		/** All streaming UTexture2D objects. */
+#if !UE3_RETAIL_TD
 		TArray<FStreamingTexture> StreamingTextures;
+#endif
 
 		/** Index of the StreamingTexture that will be updated next by UpdateStreamingTextures(). */
 		INT CurrentUpdateStreamingTextureIndex;
