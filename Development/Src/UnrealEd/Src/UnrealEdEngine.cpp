@@ -11,7 +11,7 @@
 #include "PropertyWindow.h"
 #include "PropertyWindowManager.h"
 #include "EngineAnimClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "BusyCursor.h"
 #include "DlgGenericComboEntry.h"
 #include "Sentinel.h"

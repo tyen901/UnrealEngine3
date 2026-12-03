@@ -5,8 +5,8 @@
 
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
-#include "EngineAudioDeviceClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
+#include "EngineSequenceClassesProfile.h"
 #include "AnimationCompression.h"
 #include "AnimationEncodingFormat.h"
 #include "AnimationUtils.h"

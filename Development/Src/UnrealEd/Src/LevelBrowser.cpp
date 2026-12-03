@@ -4,7 +4,7 @@
 
 #include "UnrealEd.h"
 #include "LevelBrowser.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "LevelUtils.h"
 #include "SceneManager.h"
 #include "FileHelpers.h"

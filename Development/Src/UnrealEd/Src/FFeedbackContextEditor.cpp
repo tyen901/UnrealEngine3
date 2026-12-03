@@ -3,7 +3,7 @@
  */
 
 #include "UnrealEd.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "FFeedbackContextEditor.h"
 #include "DlgMapCheck.h"
 #include "DlgBuildProgress.h"

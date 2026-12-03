@@ -438,35 +438,19 @@ enum EOnlineGameState
 {
     OGS_NoSession           =0,
     OGS_Pending             =1,
-#if defined(UE3_RETAIL_TD)
-    OGS_InProgress          =2,
-    OGS_Ending              =3,
-    OGS_Ended               =4,
-    OGS_MAX                 =5,
-#else
     OGS_Starting            =2,
     OGS_InProgress          =3,
     OGS_Ending              =4,
     OGS_Ended               =5,
     OGS_MAX                 =6,
-#endif
 };
-#if defined(UE3_RETAIL_TD)
-#define FOREACH_ENUM_EONLINEGAMESTATE(op) \
-    op(OGS_NoSession) \
-    op(OGS_Pending) \
-    op(OGS_InProgress) \
-    op(OGS_Ending) \
-    op(OGS_Ended)
-#else
 #define FOREACH_ENUM_EONLINEGAMESTATE(op) \
     op(OGS_NoSession) \
     op(OGS_Pending) \
     op(OGS_Starting) \
     op(OGS_InProgress) \
     op(OGS_Ending) \
-    op(OGS_Ended)
-#endif
+    op(OGS_Ended) 
 enum ENetworkNotificationPosition
 {
     NNP_TopLeft             =0,
@@ -1937,9 +1921,7 @@ struct Actor_eventPlayActorFaceFXAnim_Parms
     class UFaceFXAnimSet* AnimSet;
     FString GroupName;
     FString SeqName;
-#if !UE3_RETAIL_NATIVE_LOOKUP
     class USoundCue* SoundCueToPlay;
-#endif
     UBOOL ReturnValue;
     Actor_eventPlayActorFaceFXAnim_Parms(EEventParm)
     {
@@ -2338,147 +2320,6 @@ class AActor : public UObject
 {
 public:
     //## BEGIN PROPS Actor
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bExludeHandMoves:1;
-    BITFIELD bExludeFootMoves:1;
-    BITFIELD bPhysXMutatable:1;
-private:
-    BITFIELD bStatic:1;
-public:
-    BITFIELD bHidden:1;
-    BITFIELD bNoDelete:1;
-    BITFIELD bDeleteMe:1;
-    BITFIELD bTicked:1;
-    BITFIELD bOnlyOwnerSee:1;
-    BITFIELD bStasis:1;
-    BITFIELD bWorldGeometry:1;
-    BITFIELD bIgnoreRigidBodyPawns:1;
-    BITFIELD bOrientOnSlope:1;
-    BITFIELD bIgnoreEncroachers:1;
-    BITFIELD bPushedByEncroachers:1;
-    BITFIELD bDestroyedByInterpActor:1;
-    BITFIELD bRouteBeginPlayEvenIfStatic:1;
-    BITFIELD bIsMoving:1;
-    BITFIELD bAlwaysEncroachCheck:1;
-    BITFIELD bHasAlternateTargetLocation:1;
-    BITFIELD bNetTemporary:1;
-    BITFIELD bOnlyRelevantToOwner:1;
-    BITFIELD bNetDirty:1;
-    BITFIELD bAlwaysRelevant:1;
-    BITFIELD bReplicateInstigator:1;
-    BITFIELD bReplicateMovement:1;
-    BITFIELD bSkipActorPropertyReplication:1;
-    BITFIELD bUpdateSimulatedPosition:1;
-    BITFIELD bTearOff:1;
-    BITFIELD bOnlyDirtyReplication:1;
-    BITFIELD bDemoRecording:1;
-    BITFIELD bDemoOwner:1;
-    BITFIELD bForceDemoRelevant:1;
-    BITFIELD bNetInitialRotation:1;
-    BITFIELD bReplicateRigidBodyLocation:1;
-    BITFIELD bKillDuringLevelTransition:1;
-    BITFIELD bExchangedRoles:1;
-    BITFIELD bConsiderAllStaticMeshComponentsForStreaming:1;
-    BITFIELD bIgnoreForAITraces:1;
-    BITFIELD bInteractable:1;
-    BITFIELD bLOIObject:1;
-    BITFIELD bDebug:1;
-    BITFIELD bPostRenderIfNotVisible:1;
-    BITFIELD bForceNetUpdate:1;
-    BITFIELD bPendingNetUpdate:1;
-    BITFIELD bHardAttach:1;
-    BITFIELD bIgnoreBaseRotation:1;
-    BITFIELD bShadowParented:1;
-    BITFIELD bCanBeAdheredTo:1;
-    BITFIELD bCanBeFrictionedTo:1;
-    BITFIELD bHurtEntry:1;
-    BITFIELD bGameRelevant:1;
-    BITFIELD bMovable:1;
-    BITFIELD bDestroyInPainVolume:1;
-    BITFIELD bCanBeDamaged:1;
-    BITFIELD bShouldBaseAtStartup:1;
-    BITFIELD bPendingDelete:1;
-    BITFIELD bCanTeleport:1;
-    BITFIELD bAlwaysTick:1;
-    BITFIELD bBlocksNavigation:1;
-    BITFIELD BlockRigidBody:1;
-    BITFIELD bCollideWhenPlacing:1;
-    BITFIELD bCollideActors:1;
-    BITFIELD bCollideWorld:1;
-    BITFIELD bCollideComplex:1;
-    BITFIELD bBlockActors:1;
-    BITFIELD bProjTarget:1;
-    BITFIELD bBlocksTeleport:1;
-    BITFIELD bNoEncroachCheck:1;
-    BITFIELD bPhysRigidBodyOutOfWorldCheck:1;
-    BITFIELD bComponentOutsideWorld:1;
-    BITFIELD bBounce:1;
-    BITFIELD bJustTeleported:1;
-    BITFIELD bNetInitial:1;
-    BITFIELD bNetOwner:1;
-    BITFIELD bHiddenEd:1;
-    BITFIELD bHiddenEdGroup:1;
-    BITFIELD bHiddenEdCustom:1;
-    BITFIELD bEdShouldSnap:1;
-    BITFIELD bTempEditor:1;
-    BITFIELD bPathColliding:1;
-    BITFIELD bPathTemp:1;
-    BITFIELD bScriptInitialized:1;
-    BITFIELD bLockLocation:1;
-    TArrayNoInit<class UActorComponent*> Components;
-    TArrayNoInit<class UActorComponent*> AllComponents;
-    FRenderCommandFence DetachFence;
-    FLOAT CustomTimeDilation;
-    BYTE Physics;
-    BYTE RemoteRole;
-    BYTE Role;
-    BYTE CollisionType;
-    BYTE TickGroup;
-    class AActor* Owner;
-    class AActor* Base;
-    TArrayNoInit<struct FTimerData> Timers;
-    INT NetTag;
-    FLOAT NetUpdateTime;
-    FLOAT NetUpdateFrequency;
-    FLOAT NetPriority;
-    FLOAT LastNetUpdateTime;
-    class APawn* Instigator;
-    class AWorldInfo* WorldInfo;
-    FLOAT LifeSpan;
-    FLOAT CreationTime;
-    FLOAT LastRenderTime;
-    FName Tag;
-    FName InitialState;
-    FName Group;
-    TArrayNoInit<class AActor*> Touching;
-    TArrayNoInit<class AActor*> Children;
-    FLOAT LatentFloat;
-    class UAnimNodeSequence* LatentSeqNode;
-    class APhysicsVolume* PhysicsVolume;
-    FVector Location;
-    FRotator Rotation;
-    FVector Velocity;
-    FVector Acceleration;
-    FVector AngularVelocity;
-    class USkeletalMeshComponent* BaseSkelComponent;
-    FName BaseBoneName;
-    TArrayNoInit<class AActor*> Attached;
-    FVector RelativeLocation;
-    FRotator RelativeRotation;
-    FLOAT DrawScale;
-    FVector DrawScale3D;
-    FVector PrePivot;
-    class UPrimitiveComponent* CollisionComponent;
-    INT OverlapTag;
-    FRotator RotationRate;
-    FRotator DesiredRotation;
-    class AActor* PendingTouch;
-    FLOAT MinDistForNetRBCorrection;
-    class UClass* MessageClass;
-    TArrayNoInit<class UClass*> SupportedEvents;
-    TArrayNoInit<class USequenceEvent*> GeneratedEvents;
-    TArrayNoInit<class USeqAct_Latent*> LatentActions;
-#else
     TArrayNoInit<class UActorComponent*> Components;
     TArrayNoInit<class UActorComponent*> AllComponents;
     FVector Location;
@@ -2638,7 +2479,6 @@ public:
     TArrayNoInit<class UClass*> SupportedEvents;
     TArrayNoInit<class USequenceEvent*> GeneratedEvents;
     TArrayNoInit<class USeqAct_Latent*> LatentActions;
-#endif
     //## END PROPS Actor
 
     virtual void ForceUpdateComponents(UBOOL bCollisionUpdate=FALSE,UBOOL bTransformOnly=TRUE);
@@ -2655,9 +2495,7 @@ public:
     virtual BYTE MovingWhichWay(FLOAT& Amount);
     UBOOL SetRelativeRotation(FRotator NewRotation);
     UBOOL SetRelativeLocation(FVector NewLocation);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void SetShadowParentOnAllAttachedComponents(class UPrimitiveComponent* MyPrimComp,class ULightEnvironmentComponent* MyLightEnv);
-#endif
     INT fixedTurn(INT Current,INT Desired,INT DeltaRate);
     void AutonomousPhysics(FLOAT DeltaSeconds);
     virtual FLOAT GetTerminalVelocity();
@@ -2692,9 +2530,7 @@ public:
     void DetachComponent(class UActorComponent* ExComponent);
     void ReattachComponent(class UActorComponent* ComponentToReattach);
     void SetTickGroup(BYTE NewTickGroup);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void SetTickIsDisabled(UBOOL bInDisabled);
-#endif
     UBOOL ClampRotation(FRotator& out_Rot,FRotator rBase,FRotator rUpperLimits,FRotator rLowerLimits);
     UBOOL FindSpot(FVector BoxExtent,FVector& SpotLocation);
     UBOOL ContainsPoint(FVector Spot);
@@ -2727,9 +2563,7 @@ public:
     FGuid GetPackageGuid(FName PackageName);
     UBOOL IsInPersistentLevel(UBOOL bIncludeLevelStreamingPersistent=FALSE) const;
     virtual class UParticleSystem* GetAnimTrailParticleSystem(const class UAnimNotify_Trails* AnimNotifyData) const;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual UBOOL SupportsKismetModification(class USequenceOp* AskingOp,FString& Reason) const;
-#endif
     FVector GetAvoidanceVector(const TArray<class AActor*>& Obstacles,FVector GoalLocation,FLOAT CollisionRadius,FLOAT MaxSpeed,INT NumSamples=8,FLOAT VelocityStepRate=0.100000,FLOAT MaxTimeTilOverlap=1.000000);
     UBOOL WillOverlap(FVector PosA,FVector VelA,FVector PosB,FVector VelB,FLOAT StepSize,FLOAT Radius,FLOAT& Time);
     virtual UBOOL ShouldBeHiddenBySHOW_NavigationNodes();
@@ -2826,7 +2660,6 @@ public:
         *(UBOOL*)Result=this->SetRelativeLocation(NewLocation);
     }
     DECLARE_FUNCTION(execSetHardAttach);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetShadowParentOnAllAttachedComponents)
     {
         P_GET_OBJECT(UPrimitiveComponent,MyPrimComp);
@@ -2834,8 +2667,6 @@ public:
         P_FINISH;
         this->SetShadowParentOnAllAttachedComponents(MyPrimComp,MyLightEnv);
     }
-#endif
-
     DECLARE_FUNCTION(execfixedTurn)
     {
         P_GET_INT(Current);
@@ -3099,14 +2930,12 @@ public:
         P_FINISH;
         this->SetTickGroup(NewTickGroup);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetTickIsDisabled)
     {
         P_GET_UBOOL(bInDisabled);
         P_FINISH;
         this->SetTickIsDisabled(bInDisabled);
     }
-#endif
     DECLARE_FUNCTION(execClampRotation)
     {
         P_GET_STRUCT_REF(FRotator,out_Rot);
@@ -3355,7 +3184,6 @@ public:
         P_FINISH;
         *(class UParticleSystem**)Result=this->GetAnimTrailParticleSystem(AnimNotifyData);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSupportsKismetModification)
     {
         P_GET_OBJECT(USequenceOp,AskingOp);
@@ -3363,7 +3191,6 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->SupportsKismetModification(AskingOp,Reason);
     }
-#endif
     DECLARE_FUNCTION(execGetAvoidanceVector)
     {
         P_GET_TARRAY_REF(class AActor*,Obstacles);
@@ -3591,20 +3418,14 @@ public:
     {
         ProcessEvent(FindFunctionChecked(ENGINE_StopActorFaceFXAnim),NULL);
     }
-    UBOOL eventPlayActorFaceFXAnim(class UFaceFXAnimSet* AnimSet,const FString& GroupName,const FString& SeqName
-#if !UE3_RETAIL_NATIVE_LOOKUP
-        ,class USoundCue* SoundCueToPlay
-#endif
-        )
+    UBOOL eventPlayActorFaceFXAnim(class UFaceFXAnimSet* AnimSet,const FString& GroupName,const FString& SeqName,class USoundCue* SoundCueToPlay)
     {
         Actor_eventPlayActorFaceFXAnim_Parms Parms(EC_EventParm);
         Parms.ReturnValue=FALSE;
         Parms.AnimSet=AnimSet;
         Parms.GroupName=GroupName;
         Parms.SeqName=SeqName;
-#if !UE3_RETAIL_NATIVE_LOOKUP
         Parms.SoundCueToPlay=SoundCueToPlay;
-#endif
         ProcessEvent(FindFunctionChecked(ENGINE_PlayActorFaceFXAnim),&Parms);
         return Parms.ReturnValue;
     }
@@ -4223,11 +4044,7 @@ public:
 	virtual UBOOL FindInterpMoveTrack(class UInterpTrackMove** MoveTrack, class UInterpTrackInstMove** MoveTrackInst, class USeqAct_Interp** OutSeq);
 
 	/** whether this Actor wants to be ticked */
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	FORCEINLINE UBOOL WantsTick() const { return !bStatic; }
-#else
 	FORCEINLINE UBOOL WantsTick() const { return !bStatic && !bTickIsDisabled; }
-#endif
 	/** accessor for the value of bStatic */
 	FORCEINLINE UBOOL IsStatic() const { return bStatic; }
 	/**
@@ -4699,9 +4516,7 @@ public:
     INT PolyFlags;
     BITFIELD bColored:1;
     BITFIELD bSolidWhenSelected:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bPlaceableFromClassBrowser:1;
-#endif
     class UModel* Brush;
     class UBrushComponent* BrushComponent;
     TArrayNoInit<struct FGeomSelection> SavedSelections;
@@ -5638,95 +5453,6 @@ struct FMobilePostProcessSettings
 	
 };
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-#pragma pack(push,4)
-struct FCurveInfo
-{
-    FVector Ms[16];
-    FVector Bs[16];
-    TArray<FVector2D> ControlPointsR;
-    TArray<FVector2D> ControlPointsG;
-    TArray<FVector2D> ControlPointsB;
-    TArray<FVector2D> ControlPointsA;
-
-    FCurveInfo()
-    {
-        for (INT Index = 0; Index < ARRAY_COUNT(Ms); ++Index)
-        {
-            Ms[Index] = FVector(1.f, 1.f, 1.f);
-            Bs[Index] = FVector(0.f, 0.f, 0.f);
-        }
-    }
-};
-
-struct FPostProcessSettings
-{
-    BITFIELD bEnableBloom:1;
-    BITFIELD bEnableDOF:1;
-    BITFIELD bEnableMotionBlur:1;
-    BITFIELD bEnableSceneEffect:1;
-    FLOAT Bloom_Scale;
-    FLOAT Bloom_InterpolationDuration;
-    FLOAT DOF_FalloffExponent;
-    FLOAT DOF_BlurKernelSize;
-    FLOAT DOF_MaxNearBlurAmount;
-    FLOAT DOF_MaxFarBlurAmount;
-    FColor DOF_ModulateBlurColor;
-    BYTE DOF_FocusType;
-    FLOAT DOF_FocusInnerRadius;
-    FLOAT DOF_FocusDistance;
-    FVector DOF_FocusPosition;
-    FLOAT DOF_InterpolationDuration;
-    BITFIELD DOF_Autofocus:1;
-    FLOAT DOF_AutofocusMaxDistance;
-    FLOAT DOF_AutofocusSpeed;
-    FLOAT MotionBlur_MaxVelocity;
-    FLOAT MotionBlur_Amount;
-    BITFIELD MotionBlur_FullMotionBlur:1;
-    FLOAT MotionBlur_CameraRotationThreshold;
-    FLOAT MotionBlur_CameraTranslationThreshold;
-    FLOAT MotionBlur_InterpolationDuration;
-    FLOAT Scene_Desaturation;
-    FVector Scene_HighLights;
-    FVector Scene_MidTones;
-    FVector Scene_Shadows;
-    FLOAT Scene_InterpolationDuration;
-    FVector HazeColor;
-    FLOAT HazeAngleCurve;
-    FLOAT HazeAngleStart;
-    FLOAT HazeDistanceCurve;
-    FLOAT HazeDistanceDivider;
-    FLOAT HazeAngleClampHigh;
-    FLOAT HazeTotalClampCloseHigh;
-    FLOAT HazeTotalClampFarHigh;
-    FLOAT HazeTotalClampFarDistance;
-    FLOAT HazeMultiplier;
-    FLOAT HazeTotalClampLow;
-    BITFIELD HazeEnabled:1;
-    FVector HazeSunLocation;
-    FLOAT Scene_ExposureManual;
-    FLOAT Scene_ExposureSpeedUp;
-    FLOAT Scene_ExposureSpeedDown;
-    FLOAT Scene_ExposureHigh;
-    FLOAT Scene_ExposureLow;
-    BITFIELD Scene_ExposureReset:1;
-    FLOAT TdMotionBlurAmount;
-    FLOAT TdMotionBlurStartPlayerSpeed;
-    BITFIELD TdMotionBlurEnabled:1;
-    BITFIELD TdMotionBlurUseDistance:1;
-    BITFIELD TdMotionBlurUseDirection:1;
-    BITFIELD TdMotionBlurForce:1;
-    FVector TdMotionBlurForcedDirection;
-    FLOAT TdMotionBlurForcedAmount;
-    class UTexture2D* TdMotionBlurMask;
-    class UTexture2D* SaturationMask;
-    FCurveInfo Curves;
-};
-
-static_assert(sizeof(FCurveInfo) == 0x1b0);
-static_assert(sizeof(FPostProcessSettings) == 0x2bc);
-#pragma pack(pop)
-#else
 struct FPostProcessSettings
 {
     BITFIELD bOverride_EnableBloom:1;
@@ -6028,7 +5754,6 @@ struct FPostProcessSettings
 		void DisableMobileDOFOverrideConditional();
 	
 };
-#endif
 
 class APostProcessVolume : public AVolume
 {
@@ -13949,22 +13674,14 @@ public:
     class UClass* GameplayActorClass;
     FStringNoInit MenuName;
     INT MenuPriority;
-#if !UE3_RETAIL_NATIVE_LOOKUP
     INT AlternateMenuPriority_DEPRECATED;
     FStringNoInit NewActorClassName;
-#endif
     class UClass* NewActorClass;
     BITFIELD bPlaceable:1;
-#if UE3_RETAIL_NATIVE_LOOKUP
-    BITFIELD bSpawnInSameLevel:1;
-    FStringNoInit SpecificGameName;
-#else
     BITFIELD bShowInEditorQuickMenu:1;
-#endif
     SCRIPT_ALIGN;
     //## END PROPS ActorFactory
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
     void eventPostCreateActor(class AActor* NewActor,const class USeqAct_ActorFactory* ActorFactoryData=NULL)
     {
         ActorFactory_eventPostCreateActor_Parms Parms(EC_EventParm);
@@ -13972,19 +13689,12 @@ public:
         Parms.ActorFactoryData=ActorFactoryData;
         ProcessEvent(FindFunctionChecked(ENGINE_PostCreateActor),&Parms);
     }
-#endif
     DECLARE_ABSTRACT_CLASS(UActorFactory,UObject,0|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Editor");}
 
 	/** Called to actual create an actor at the supplied location/rotation, using the properties in the ActorFactory */
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-	virtual UBOOL CanCreateActor(FString& OutErrorMsg);
-	virtual void AutoFillFields(class USelection* Selection) {}
-	virtual FString GetMenuName() { return MenuName; }
-	virtual AActor* GetDefaultActor();
-#else
 	/**
 	 * If the ActorFactory thinks it could create an Actor with the current settings.
 	 * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
@@ -14010,7 +13720,6 @@ public:
 
 	/** Initialize NewActorClass if necessary, and return default actor for that class. */
 	virtual AActor* GetDefaultActor();
-#endif
 
     protected:
 	/**
@@ -14555,7 +14264,6 @@ public:
     DECLARE_CLASS(UActorFactoryVehicle,UActorFactory,0|CLASS_Config,Engine)
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 	
-#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * If the ActorFactory thinks it could create an Actor with the current settings.
 	 * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
@@ -14565,7 +14273,6 @@ public:
 	 * @return	True if the actor can be created with this factory
 	 */
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual AActor* GetDefaultActor();
 };
@@ -14621,9 +14328,7 @@ public:
     virtual void PrintAllPathObjectEdges();
     virtual void PrintNavMeshObstacles();
     virtual void VerifyNavMeshCoverRefs();
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void DumpCoverStats();
-#endif
     virtual void GetAnalyticsUserId();
     DECLARE_FUNCTION(execLogPlaySoundCalls)
     {
@@ -14663,13 +14368,11 @@ public:
         P_FINISH;
         this->VerifyNavMeshCoverRefs();
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execDumpCoverStats)
     {
         P_FINISH;
         this->DumpCoverStats();
     }
-#endif
     DECLARE_FUNCTION(execGetAnalyticsUserId)
     {
         P_FINISH;
@@ -14908,11 +14611,7 @@ public:
 	* @param bOneFrameOnly - if TRUE then the decoding is paused after the first frame is processed 
 	* @param bResetOnLastFrame - if TRUE then the movie frame is set to 0 when playback finishes
 	*/
-#if UE3_RETAIL_TD
-	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly) {}
-#else
 	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly, UBOOL bResetOnLastFrame) {}
-#endif
 	/** 
 	* Pause or resume the movie playback.
 	*
@@ -16616,9 +16315,7 @@ public:
     INT CurrentSample;
     FLOAT ElapsedTime;
     FLOAT ScaleAllWaveformsBy;
-#if !defined(UE3_RETAIL_TD)
     class AActor* WaveformInstigator;
-#endif
     //## END PROPS ForceFeedbackManager
 
     DECLARE_ABSTRACT_CLASS(UForceFeedbackManager,UObject,0|CLASS_Transient,Engine)
@@ -16665,23 +16362,24 @@ class UForceFeedbackWaveform : public UObject
 {
 public:
     //## BEGIN PROPS ForceFeedbackWaveform
-#if defined(UE3_RETAIL_TD)
-    UBOOL bIsLooping;
-    TArray<struct FWaveformSample> Samples;
-#else
     BITFIELD bIsLooping:1;
     TArrayNoInit<struct FWaveformSample> Samples;
     FLOAT WaveformFalloffStartDistance;
     FLOAT MaxWaveformDistance;
-#endif
     //## END PROPS ForceFeedbackWaveform
 
-#if defined(UE3_RETAIL_TD)
-    DECLARE_CLASS_NOEXPORT(UForceFeedbackWaveform,UObject,CLASS_SafeReplace,Engine)
-#else
     DECLARE_CLASS(UForceFeedbackWaveform,UObject,0,Engine)
-#endif
-    void Serialize(FArchive& Ar);
+	void Serialize( FArchive& Ar )
+	{
+		Super::Serialize(Ar);
+		if (Ar.IsLoading() && Ar.Ver() < VER_FORCEFEEDBACKWAVERFORM_NOEXPORT_CHANGE)
+		{
+			INT TempIsLooping = 0;
+			Ar << TempIsLooping;
+			bIsLooping = (TempIsLooping == 0) ? FALSE : TRUE;
+			Ar << Samples;
+		}
+	}
 };
 
 #define UCONST_HeaderFlags_NoEventStrings 1
@@ -21428,9 +21126,7 @@ AUTOGENERATE_FUNCTION(AActor,-1,execGetActorMetrics);
 AUTOGENERATE_FUNCTION(AActor,-1,execShouldBeHiddenBySHOW_NavigationNodes);
 AUTOGENERATE_FUNCTION(AActor,-1,execWillOverlap);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetAvoidanceVector);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execSupportsKismetModification);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execGetAnimTrailParticleSystem);
 AUTOGENERATE_FUNCTION(AActor,-1,execIsInPersistentLevel);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetPackageGuid);
@@ -21487,9 +21183,7 @@ AUTOGENERATE_FUNCTION(AActor,-1,execPointCheckComponent);
 AUTOGENERATE_FUNCTION(AActor,-1,execTraceComponent);
 AUTOGENERATE_FUNCTION(AActor,277,execTrace);
 AUTOGENERATE_FUNCTION(AActor,-1,execClampRotation);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execSetTickIsDisabled);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execSetTickGroup);
 AUTOGENERATE_FUNCTION(AActor,-1,execReattachComponent);
 AUTOGENERATE_FUNCTION(AActor,-1,execDetachComponent);
@@ -21529,9 +21223,7 @@ AUTOGENERATE_FUNCTION(AActor,-1,execGetTerminalVelocity);
 AUTOGENERATE_FUNCTION(AActor,3971,execAutonomousPhysics);
 AUTOGENERATE_FUNCTION(AActor,3969,execMoveSmooth);
 AUTOGENERATE_FUNCTION(AActor,-1,execfixedTurn);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execSetShadowParentOnAllAttachedComponents);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execSetHardAttach);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeLocation);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeRotation);
@@ -21688,9 +21380,7 @@ AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawMaterialTile);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execPreOptimizeDrawTiles);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTile);
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execGetAnalyticsUserId);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execDumpCoverStats);
-#endif
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execVerifyNavMeshCoverRefs);
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execPrintNavMeshObstacles);
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execPrintAllPathObjectEdges);
@@ -22349,9 +22039,7 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execShouldBeHiddenBySHOW_NavigationNodes)
 	MAP_NATIVE(AActor, execWillOverlap)
 	MAP_NATIVE(AActor, execGetAvoidanceVector)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AActor, execSupportsKismetModification)
-#endif
 	MAP_NATIVE(AActor, execGetAnimTrailParticleSystem)
 	MAP_NATIVE(AActor, execIsInPersistentLevel)
 	MAP_NATIVE(AActor, execGetPackageGuid)
@@ -22408,9 +22096,7 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execTraceComponent)
 	MAP_NATIVE(AActor, execTrace)
 	MAP_NATIVE(AActor, execClampRotation)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AActor, execSetTickIsDisabled)
-#endif
 	MAP_NATIVE(AActor, execSetTickGroup)
 	MAP_NATIVE(AActor, execReattachComponent)
 	MAP_NATIVE(AActor, execDetachComponent)
@@ -22450,9 +22136,7 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execAutonomousPhysics)
 	MAP_NATIVE(AActor, execMoveSmooth)
 	MAP_NATIVE(AActor, execfixedTurn)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AActor, execSetShadowParentOnAllAttachedComponents)
-#endif
 	MAP_NATIVE(AActor, execSetHardAttach)
 	MAP_NATIVE(AActor, execSetRelativeLocation)
 	MAP_NATIVE(AActor, execSetRelativeRotation)
@@ -22795,9 +22479,7 @@ FNativeFunctionLookup GEngineUCanvasNatives[] =
 FNativeFunctionLookup GEngineUCheatManagerNatives[] = 
 { 
 	MAP_NATIVE(UCheatManager, execGetAnalyticsUserId)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UCheatManager, execDumpCoverStats)
-#endif
 	MAP_NATIVE(UCheatManager, execVerifyNavMeshCoverRefs)
 	MAP_NATIVE(UCheatManager, execPrintNavMeshObstacles)
 	MAP_NATIVE(UCheatManager, execPrintAllPathObjectEdges)

@@ -3,7 +3,7 @@
 */
 #include "GameFramework.h"
 
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineAnimClasses.h"
 #include "DebugRenderSceneProxy.h"
 

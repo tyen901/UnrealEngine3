@@ -4,7 +4,7 @@
 =============================================================================*/ 
 
 #include "EnginePrivate.h"
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #include "EnginePlatformInterfaceClasses.h"
 
 IMPLEMENT_CLASS(UInGameAdManager);

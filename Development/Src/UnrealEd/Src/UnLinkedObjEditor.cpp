@@ -7,7 +7,7 @@
 #include "UnLinkedObjEditor.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "PropertyWindow.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 extern UBOOL GKismetRealtimeDebugging;
 

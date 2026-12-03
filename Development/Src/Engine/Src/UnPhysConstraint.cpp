@@ -7,7 +7,7 @@
 #include "EnginePhysicsClasses.h"
 #if UE3_GENERIC_EDITOR
 #include "../PhysX4/UE3PhysX4Constraints.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #endif
 
 #if WITH_NOVODEX

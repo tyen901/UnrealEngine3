@@ -7,7 +7,7 @@
 
 #include "FullScreenMovieBink.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnSubtitleManager.h"
 #include "SubtitleStorage.h"
 #include "UnAudio.h"

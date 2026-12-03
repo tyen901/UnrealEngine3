@@ -5,7 +5,7 @@
 #include "UnrealEd.h"
 #include "AssetSelection.h"
 //#include "..\..\Launch\Resources\resource.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EnginePhysicsClasses.h"
 #include "EnginePrefabClasses.h"
 #include "EngineMeshClasses.h"

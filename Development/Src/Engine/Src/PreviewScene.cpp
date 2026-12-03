@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 FPreviewScene::FPreviewScene(const FRotator& LightRotation,
 							 FLOAT SkyBrightness,

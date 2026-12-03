@@ -9,9 +9,9 @@
 // needed for the RemotePropagator
 #include "UnIpDrv.h"
 #include "EnginePrefabClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineDecalClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineFluidClasses.h"
 
@@ -2222,6 +2222,20 @@ void FReimportManager::UnregisterHandler( FReimportHandler& InHandler )
  */
 UBOOL FReimportManager::Reimport( UObject* Obj )
 {
+	// Factory construction registers handlers through Instance(), after the manager exists.
+	static const UBOOL bBuiltInHandlersInitialized = []()
+	{
+		UReimportTextureFactory::StaticClass();
+		UReimportStaticMeshFactory::StaticClass();
+		UReimportFbxStaticMeshFactory::StaticClass();
+		UReimportSkeletalMeshFactory::StaticClass();
+		UReimportFbxSkeletalMeshFactory::StaticClass();
+		UReimportSoundFactory::StaticClass();
+		UReimportApexGenericAssetFactory::StaticClass();
+		return TRUE;
+	}();
+	(void)bBuiltInHandlersInitialized;
+
 	for( INT HandlerIndex = 0; HandlerIndex < Handlers.Num(); ++HandlerIndex )
 	{
 		if( Handlers( HandlerIndex )->Reimport( Obj ) )
@@ -2236,27 +2250,6 @@ UBOOL FReimportManager::Reimport( UObject* Obj )
 /** Constructor */
 FReimportManager::FReimportManager()
 {
-	// Create reimport handler for textures
-	// NOTE: New factories can be created anywhere, inside or outside of editor
-	// This is just here for convenience
-	UReimportTextureFactory::StaticClass();
-
-	// Create reimport handler for static meshes
-	UReimportStaticMeshFactory::StaticClass();
-
-	// Create reimport handler for FBX static meshes
-	UReimportFbxStaticMeshFactory::StaticClass();
-
-	// Create reimport handler for skeletal meshes
-	UReimportSkeletalMeshFactory::StaticClass();
-
-	// Create reimport handler for FBX skeletal meshes
-	UReimportFbxSkeletalMeshFactory::StaticClass();
-
-	// Create reimport handler for sound node waves
-	UReimportSoundFactory::StaticClass();
-	// Create reimport handler for Apex Assets
-	UReimportApexGenericAssetFactory::StaticClass();
 }
 
 /** Destructor */

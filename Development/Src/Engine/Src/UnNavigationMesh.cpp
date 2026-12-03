@@ -10,7 +10,7 @@
 #include "UnTerrain.h"
 #include "EngineAIClasses.h"
 #include "EngineMaterialClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "DebugRenderSceneProxy.h"
 #include "GenericOctree.h"

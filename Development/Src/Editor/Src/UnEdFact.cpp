@@ -7,7 +7,7 @@
 #include "EngineSoundClasses.h"
 #include "EngineParticleClasses.h"
 #include "EngineAnimClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 // Needed for DDS support.
 #pragma pack(push,8)

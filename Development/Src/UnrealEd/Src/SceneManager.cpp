@@ -6,7 +6,7 @@
 #include "SceneManager.h"
 #include "..\..\Launch\Resources\resource.h"
 #include "UnTerrain.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "PropertyWindow.h"
 
 /** IDs for Scene Manager window elements. */

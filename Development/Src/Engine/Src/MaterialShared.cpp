@@ -6,7 +6,7 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineTextureClasses.h"
+#include "EngineTextureClassesProfile.h"
 #include "TessellationRendering.h"
 #if WITH_EDITOR
 	// The mobile emulation manager requires this.

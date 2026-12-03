@@ -5,7 +5,7 @@
 
 #include "UnrealEd.h"
 #include "UnTerrain.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 /*------------------------------------------------------------------------------
 	UTerrainExporterT3D implementation.

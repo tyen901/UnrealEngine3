@@ -13,7 +13,7 @@
 #include "UnPath.h"
 #include "UnOctreeQueries.h"
 #include "EngineAnimClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAIClasses.h"
 

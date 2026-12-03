@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "UnAudioEffect.h"
 #include "UnSubtitleManager.h"
@@ -79,8 +79,10 @@ void UAudioDevice::PostEditChangeProperty(FPropertyChangedEvent& PropertyChanged
 UBOOL UAudioDevice::Init( void )
 {
 	bGameWasTicking = TRUE;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	bTestLowPassFilter = FALSE;
 	bTestEQFilter = FALSE;
+#endif
 	bSoundSpawningEnabled = TRUE;
 
 	DebugState = DEBUGSTATE_None;

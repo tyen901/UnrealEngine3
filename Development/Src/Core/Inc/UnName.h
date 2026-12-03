@@ -46,11 +46,14 @@ inline constexpr auto FNAME_Replace = FindName::Replace;
 
 struct FName
 {
-	constexpr FName() noexcept = default;
-	constexpr FName(EName Name) noexcept : Index(static_cast<NAME_INDEX>(Name)) {}
+	constexpr FName() noexcept : Index(NAME_None), Number(NAME_NO_NUMBER_INTERNAL) {}
+	constexpr FName(EName Name) noexcept : Index(static_cast<NAME_INDEX>(Name)), Number(NAME_NO_NUMBER_INTERNAL) {}
 	constexpr FName(NAME_INDEX InIndex, std::int32_t InNumber) noexcept : Index(InIndex), Number(InNumber) {}
 
 #ifdef _WIN32
+	struct NoInit {};
+	explicit FName(NoInit) noexcept {}
+
 	FName(const char* Name, EFindName FindType = FNAME_Add);
 	FName(const wchar_t* Name, EFindName FindType = FNAME_Add, bool = true);
 	FName(const wchar_t* Name, std::int32_t InNumber, EFindName FindType = FNAME_Add);
@@ -70,8 +73,8 @@ struct FName
 	void ClearFlags(std::uint64_t Flags) const;
 #endif
 
-	NAME_INDEX Index = NAME_None;
-	std::int32_t Number = NAME_NO_NUMBER_INTERNAL;
+	NAME_INDEX Index;
+	std::int32_t Number;
 
 	NAME_INDEX GetIndex() const noexcept { return Index; }
 	std::int32_t GetNumber() const noexcept { return Number; }

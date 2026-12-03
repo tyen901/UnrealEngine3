@@ -6,7 +6,7 @@
 #include "UnrealEd.h"
 #include "UnLinkedObjEditor.h"
 #include "DialogueManager.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnLinkedObjDrawUtils.h"
 
 WxDialogueManager::WxDialogueManager( wxWindow* InParent, wxWindowID InID, USequence* InSequence ) :

@@ -28,7 +28,7 @@
 #include "ViewportsContainer.h"
 #include "ScopedTransaction.h"
 #include "LevelUtils.h"
-#include "..\..\engine\inc\EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "..\..\engine\inc\EnginePhysicsClasses.h"
 #include "..\..\engine\inc\EnginePrefabClasses.h"
 #include "..\..\engine\inc\EngineAnimClasses.h"

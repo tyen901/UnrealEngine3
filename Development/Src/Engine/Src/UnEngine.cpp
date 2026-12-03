@@ -8,7 +8,7 @@
 #include "EngineAIClasses.h"
 #include "EnginePhysicsClasses.h" 
 #include "EngineForceFieldClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineParticleClasses.h"
@@ -23,7 +23,7 @@
 #include "EngineFoliageClasses.h"
 #include "EngineSpeedTreeClasses.h"
 #include "EngineFluidClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSplineClasses.h"
 #include "EngineProcBuildingClasses.h"
 #include "EnginePlatformInterfaceClasses.h"
@@ -105,15 +105,15 @@ PRAGMA_DISABLE_OPTIMIZATION
 #define AUTOGENERATE_NAME(name) FName ENGINE_##name;
 #endif
 #define AUTOGENERATE_FUNCTION(cls,idx,name) IMPLEMENT_FUNCTION(cls,idx,name)
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #undef AUTOGENERATE_NAME
 
 #include "EngineBaseClasses.h"
-#include "EngineClasses.h"
-#include "EngineTextureClasses.h"
+#include "EngineClassesProfile.h"
+#include "EngineTextureClassesProfile.h"
 #include "EngineLightClasses.h"
 #include "EngineSkeletalMeshClasses.h"
-#include "EngineControllerClasses.h"
+#include "EngineControllerClassesProfile.h"
 #include "EngineReplicationInfoClasses.h"
 #include "EnginePawnClasses.h"
 #include "EngineAIClasses.h"
@@ -121,7 +121,7 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EngineTerrainClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineForceFieldClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineParticleClasses.h"
@@ -138,10 +138,10 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EngineSpeedTreeClasses.h"
 #include "EngineLensFlareClasses.h"
 #include "EngineFluidClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSplineClasses.h"
 #include "EngineProcBuildingClasses.h"
-#include "EngineCameraClasses.h"
+#include "EngineCameraClassesProfile.h"
 #include "EnginePlatformInterfaceClasses.h"
 #undef AUTOGENERATE_FUNCTION
 #undef NAMES_ONLY
@@ -153,15 +153,15 @@ PRAGMA_DISABLE_OPTIMIZATION
 #define NAMES_ONLY
 #define AUTOGENERATE_NAME(name)
 #define AUTOGENERATE_FUNCTION(cls,idx,name)
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #undef AUTOGENERATE_NAME
 
 #include "EngineBaseClasses.h"
-#include "EngineClasses.h"
-#include "EngineTextureClasses.h"
+#include "EngineClassesProfile.h"
+#include "EngineTextureClassesProfile.h"
 #include "EngineLightClasses.h"
 #include "EngineSkeletalMeshClasses.h"
-#include "EngineControllerClasses.h"
+#include "EngineControllerClassesProfile.h"
 #include "EngineReplicationInfoClasses.h"
 #include "EnginePawnClasses.h"
 #include "EngineAIClasses.h"
@@ -169,7 +169,7 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EngineTerrainClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineForceFieldClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineParticleClasses.h"
@@ -186,10 +186,10 @@ PRAGMA_DISABLE_OPTIMIZATION
 #include "EngineSpeedTreeClasses.h"
 #include "EngineLensFlareClasses.h"
 #include "EngineFluidClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSplineClasses.h"
 #include "EngineProcBuildingClasses.h"
-#include "EngineCameraClasses.h"
+#include "EngineCameraClassesProfile.h"
 #include "EnginePlatformInterfaceClasses.h"
 
 #undef AUTOGENERATE_FUNCTION
@@ -210,20 +210,20 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 #define VERIFY_CLASS_SIZES
 	VERIFY_CLASS_SIZE_NODIE( AWeapon );
 	VERIFY_CLASS_SIZE_NODIE( AKActor );
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #include "EngineBaseClasses.h"
-#include "EngineClasses.h"
-#include "EngineTextureClasses.h"
+#include "EngineClassesProfile.h"
+#include "EngineTextureClassesProfile.h"
 #include "EngineLightClasses.h"
 #include "EngineSkeletalMeshClasses.h"
-#include "EngineControllerClasses.h"
+#include "EngineControllerClassesProfile.h"
 #include "EngineReplicationInfoClasses.h"
 #include "EnginePawnClasses.h"
 #include "EngineAIClasses.h"
 #include "EngineMaterialClasses.h"
 #include "EngineTerrainClasses.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineParticleClasses.h"
@@ -240,7 +240,7 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 #include "EngineSplineClasses.h"	
 #include "EngineProcBuildingClasses.h"
 #include "EngineFluidClasses.h"
-#include "EngineCameraClasses.h"
+#include "EngineCameraClassesProfile.h"
 #include "EnginePlatformInterfaceClasses.h"
 #undef AUTOGENERATE_FUNCTION
 #undef AUTOGENERATE_NAME
@@ -252,7 +252,7 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 
-#include "EngineCameraClasses.h"
+#include "EngineCameraClassesProfile.h"
 
 void InitializeRetailCameraAnimRegistrants(INT& Lookup);
 
@@ -379,13 +379,13 @@ void AutoGenerateNamesEngine()
 	#undef AUTOGENERATE_NAME
 
 	#define AUTOGENERATE_FUNCTION(cls,idx,name)
-	#include "EngineGameEngineClasses.h"
+	#include "EngineGameEngineClassesProfile.h"
 	#include "EngineBaseClasses.h"
-	#include "EngineClasses.h"
- 	#include "EngineTextureClasses.h"
+	#include "EngineClassesProfile.h"
+ 	#include "EngineTextureClassesProfile.h"
 	#include "EngineLightClasses.h"
 	#include "EngineSkeletalMeshClasses.h"
-	#include "EngineControllerClasses.h"
+	#include "EngineControllerClassesProfile.h"
 	#include "EngineReplicationInfoClasses.h"
 	#include "EnginePawnClasses.h"
 	#include "EngineAIClasses.h"
@@ -393,7 +393,7 @@ void AutoGenerateNamesEngine()
 	#include "EngineTerrainClasses.h"
 	#include "EnginePhysicsClasses.h"
 	#include "EngineForceFieldClasses.h"
-	#include "EngineSequenceClasses.h"
+	#include "EngineSequenceClassesProfile.h"
 	#include "EngineSoundClasses.h"
 	#include "EngineInterpolationClasses.h"
 	#include "EngineParticleClasses.h"
@@ -412,7 +412,7 @@ void AutoGenerateNamesEngine()
 	#include "EngineFluidClasses.h"
 	#include "EngineSplineClasses.h"	
 	#include "EngineProcBuildingClasses.h"
-	#include "EngineCameraClasses.h"
+	#include "EngineCameraClassesProfile.h"
 	#include "EnginePlatformInterfaceClasses.h"
 	#undef AUTOGENERATE_FUNCTION
 	#undef NAMES_ONLY

@@ -27,7 +27,7 @@
 // Copyright 2002-2008 AGEIA Technologies, Inc. All rights reserved.
 // Copyright 2001-2006 NovodeX. All rights reserved.
 #include "EnginePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 #if WITH_NOVODEX
 

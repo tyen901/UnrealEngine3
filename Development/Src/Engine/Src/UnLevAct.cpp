@@ -5,7 +5,7 @@
 #include "EnginePrivate.h"
 #include "UnNet.h"
 #include "EngineAnimClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineMeshClasses.h"
 #include "UnPhysicalMaterial.h"
 #include "DemoRecording.h"

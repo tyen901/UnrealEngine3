@@ -11,7 +11,7 @@
 #include "UnNovodexSupport.h"
 #endif
 
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineAnimClasses.h"
 #include "DynamicLightEnvironmentComponent.h"
 

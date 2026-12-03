@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineClasses.h"
+#include "EngineClassesProfile.h"
 
 #pragma once
 

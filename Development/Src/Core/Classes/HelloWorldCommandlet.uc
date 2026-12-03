@@ -12,24 +12,24 @@ var string strparm;
 
 function int Main( string Parms )
 {
-	log( "Hello, world!" );
+	`log( "Hello, world!" );
 	if( Parms!="" )
-		log( "Command line parameters=" $ Parms );
+		`log( "Command line parameters=" $ Parms );
 	if( intparm!=0 )
-		log( "You specified intparm=" $ intparm );
+		`log( "You specified intparm=" $ intparm );
 	if( strparm!="" )
-		log( "You specified strparm=" $ strparm );
+		`log( "You specified strparm=" $ strparm );
 	return 0;
 }
 
 defaultproperties
 {
 	HelpCmd="HelloWorld"
-	HelpOneLiner="Sample 'hello world' commandlet"
+	HelpDescription="Sample 'hello world' commandlet"
 	HelpUsage="HelloWorld (no parameters)"
 	HelpWebLink=""
-	HelpParm(0)="IntParm"
-	HelpDesc(0)="An integer parameter"
-	HelpParm(1)="StrParm"
-	HelpDesc(1)="A string parameter"
+	HelpParamNames(0)="IntParm"
+	HelpParamDescriptions(0)="An integer parameter"
+	HelpParamNames(1)="StrParm"
+	HelpParamDescriptions(1)="A string parameter"
 }

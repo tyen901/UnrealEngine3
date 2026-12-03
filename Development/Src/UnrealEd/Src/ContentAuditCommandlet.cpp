@@ -4,7 +4,7 @@
 
 #include "UnrealEd.h"
 #include "EngineMaterialClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnPropertyTag.h"
 #include "EngineUIPrivateClasses.h"
 #include "EnginePhysicsClasses.h"

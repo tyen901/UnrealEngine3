@@ -4,7 +4,7 @@
 =============================================================================*/ 
 
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EnginePrefabClasses.h"
 #include "LevelUtils.h"
 

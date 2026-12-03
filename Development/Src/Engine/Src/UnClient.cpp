@@ -5,7 +5,7 @@
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 IMPLEMENT_CLASS(UClient);
 

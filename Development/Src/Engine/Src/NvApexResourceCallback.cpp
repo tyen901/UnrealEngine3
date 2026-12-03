@@ -37,9 +37,9 @@
 
 #include "NvApexResourceCallback.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineParticleClasses.h"
-#include "EngineClasses.h"
+#include "EngineClassesProfile.h"
 #include "EngineMeshClasses.h"
 
 #include "UnNovodexSupport.h"

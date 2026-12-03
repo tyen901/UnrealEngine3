@@ -6,7 +6,7 @@
 #ifndef _INC_COREAUDIODEVICE
 #define _INC_COREAUDIODEVICE
 
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnAudioEffect.h"
 #import <AudioToolbox/AudioToolbox.h>
 #import <AVFoundation/AVFoundation.h>

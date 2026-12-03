@@ -5,7 +5,7 @@
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineForceFieldClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "UnFracturedStaticMesh.h"
 #include "EngineMeshClasses.h"

@@ -498,14 +498,14 @@ AUTOGENERATE_FUNCTION(UDistributionVector,-1,execGetVectorValue);
 
 #define AUTO_INITIALIZE_REGISTRANTS_CORE \
 	UObject::StaticClass(); \
-	GNativeLookupFuncs.Set(FName(TEXT("Object")), GCoreUObjectNatives); \
+	GNativeLookupFuncs.Set(FName("Object"), GCoreUObjectNatives); \
 	UCommandlet::StaticClass(); \
 	UHelpCommandlet::StaticClass(); \
 	UComponent::StaticClass(); \
 	UDistributionFloat::StaticClass(); \
-	GNativeLookupFuncs.Set(FName(TEXT("DistributionFloat")), GCoreUDistributionFloatNatives); \
+	GNativeLookupFuncs.Set(FName("DistributionFloat"), GCoreUDistributionFloatNatives); \
 	UDistributionVector::StaticClass(); \
-	GNativeLookupFuncs.Set(FName(TEXT("DistributionVector")), GCoreUDistributionVectorNatives); \
+	GNativeLookupFuncs.Set(FName("DistributionVector"), GCoreUDistributionVectorNatives); \
 	UExporter::StaticClass(); \
 	UFactory::StaticClass(); \
 	UTextBufferFactory::StaticClass(); \

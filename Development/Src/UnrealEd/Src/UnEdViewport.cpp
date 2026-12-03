@@ -4,9 +4,9 @@
 
 #include "UnrealEd.h"
 #include "EngineDecalClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineMaterialClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EnginePrefabClasses.h"
 #include "EngineSplineClasses.h"
 #include "EngineAIClasses.h"

@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "EditorPrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 //
 //	UEditorEngine::DisableRealtimeViewports

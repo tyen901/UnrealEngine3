@@ -2,10 +2,10 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 #include "EnginePrivate.h"
-#include "EngineClasses.h"
+#include "EngineClassesProfile.h"
 #include "EngineMeshClasses.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "EngineProcBuildingClasses.h"
 

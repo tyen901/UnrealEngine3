@@ -8,7 +8,7 @@
 #if WITH_UE3_NETWORKING && WITH_STEAMWORKS
 
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 // Desired samplerate for data sent to Fonix
 #define RAW_SAMPLERATE 16000

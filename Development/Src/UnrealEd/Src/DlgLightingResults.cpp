@@ -6,7 +6,7 @@
 
 #include "UnrealEd.h"
 #include "DlgLightingResults.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "BusyCursor.h"
 #include "ScopedTransaction.h"
 #include "LevelBrowser.h"

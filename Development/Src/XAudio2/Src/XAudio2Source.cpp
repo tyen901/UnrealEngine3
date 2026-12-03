@@ -12,7 +12,7 @@
 
 #include "Engine.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnAudioDecompress.h"
 #include "UnAudioEffect.h"
 #include "XAudio2Device.h"

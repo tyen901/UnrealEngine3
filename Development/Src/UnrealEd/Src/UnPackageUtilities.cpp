@@ -4,7 +4,7 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 #include "UnrealEd.h"
 #include "EngineMaterialClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnPropertyTag.h"
 #include "EngineUIPrivateClasses.h"
 #include "EnginePhysicsClasses.h"

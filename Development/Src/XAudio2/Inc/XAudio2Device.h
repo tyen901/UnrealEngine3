@@ -596,8 +596,10 @@ protected:
 	/** Next resource ID value used for registering USoundNodeWave objects */
 	INT									NextResourceID;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FLOAT MinCompressedDurationGame;
 	FLOAT MinCompressedDurationEditor;
+#endif
 
 	/** Variables required for the early init */
 	static INT							NumSpeakers;

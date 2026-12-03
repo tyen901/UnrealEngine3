@@ -6,7 +6,7 @@
 #include "UnrealEd.h"
 #include "UnLinkedObjEditor.h"
 #include "Kismet.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "KismetDebugger.h"
 

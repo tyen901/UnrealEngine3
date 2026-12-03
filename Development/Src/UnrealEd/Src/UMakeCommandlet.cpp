@@ -44,6 +44,13 @@ IMPLEMENT_COMPARE_CONSTREF( FString, UMakeCommandlet, { return appStricmp(*A,*B)
 
 FCompilerMetadataManager*	GScriptHelper = NULL;
 
+static UBOOL GeneratedHeaderTextMatches(const FString& Original, const FString& Generated)
+{
+	const FString NormalizedOriginal = Original.Replace(TEXT("\r\n"), TEXT("\n"));
+	const FString NormalizedGenerated = Generated.Replace(TEXT("\r\n"), TEXT("\n"));
+	return appStrcmp(*NormalizedOriginal, *NormalizedGenerated) == 0;
+}
+
 #define PROP_MARKER_BEGIN TEXT("//## BEGIN PROPS")
 #define PROP_MARKER_END	TEXT("//## END PROPS")
 
@@ -265,7 +272,7 @@ UBOOL FNativeClassHeaderGenerator::HavePropertiesChanged()
 	FString OriginalPropertyLayout = OriginalHeader.Mid(OriginalStart, OriginalEnd - OriginalStart);
 	FString CurrentPropertyLayout = HeaderText.Mid(CurrentStart, CurrentEnd - CurrentStart);
 
-	return OriginalPropertyLayout != CurrentPropertyLayout;
+	return !GeneratedHeaderTextMatches(OriginalPropertyLayout, CurrentPropertyLayout);
 }
 
 /**
@@ -2922,12 +2929,12 @@ FNativeClassHeaderGenerator::FNativeClassHeaderGenerator( UPackage* InPackage, F
 			*HeaderAPI,
 			*HeaderText);
 
-		if(OriginalHeader.Len() == 0 || appStrcmp(*OriginalHeader, *FullHeader))
+		if(OriginalHeader.Len() == 0 || !GeneratedHeaderTextMatches(OriginalHeader, FullHeader))
 		{
 			if ( OriginalHeader.Len() > 0 && !bAutoExport
 			&&	(GIsSilent || GIsUnattended) )
 			{
-				warnf(NAME_Error,TEXT("Cannot export %s while in silent/unattended mode."),*HeaderPath);
+			warnf(NAME_Error,TEXT("Cannot export %s while in silent/unattended mode."),*HeaderPath);
 			}
 			else 
 			{
@@ -3133,7 +3140,7 @@ void FNativeClassHeaderGenerator::ExportPackageNames()
 	FString	HeaderPath = HeaderFileLocation * PackageNamesHeaderFilename;
 	appLoadFileToString(OriginalNamesHeader,*HeaderPath);
 
-	if(OriginalNamesHeader.Len() == 0 || appStrcmp(*OriginalNamesHeader, *PackageNamesText))
+	if(OriginalNamesHeader.Len() == 0 || !GeneratedHeaderTextMatches(OriginalNamesHeader, PackageNamesText))
 	{
 		if ( OriginalNamesHeader.Len() > 0 && !bAutoExport
 		&&	(GIsSilent || GIsUnattended) )
@@ -3266,7 +3273,7 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 	if( ManifestAgeInSeconds <= 0 )
 	{
 		// The compiled script package doesn't exist.
-		if(  !GIsUCCMake || GIsUnattended )
+		if( !GIsUCCMake )
 		{
 			warnf( NAME_Error, TEXT("Manifest doesn't exist: %s"), *ManifestFile );
 		}
@@ -3276,7 +3283,7 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 	else if ( SourceAgeInSeconds < ManifestAgeInSeconds )
 	{
 		// The source script file is newer than the compiled script package.
-		if(  !GIsUCCMake || GIsUnattended )
+		if( !GIsUCCMake )
 		{
 			warnf( NAME_Error, TEXT("Manifest is out of date!") );
 		}

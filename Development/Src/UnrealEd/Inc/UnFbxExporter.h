@@ -34,7 +34,7 @@
 #ifndef __UNFBXEXPORTER_H__
 #define __UNFBXEXPORTER_H__
 
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "MatineeExporter.h"
 #include "UnFbxMeshDocument.h"

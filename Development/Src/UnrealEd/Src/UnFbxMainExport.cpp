@@ -34,7 +34,7 @@
 
 #if WITH_FBX
 #include "EngineParticleClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "UnFbxExporter.h"
 #include "UnFbxExportMaterial.h"

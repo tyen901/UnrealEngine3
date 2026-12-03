@@ -155,7 +155,7 @@ private:
 
 #endif	//	SUPPORTS_DEBUG_LOGGING
 
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 #endif	// __ENGINEUSERINTERFACEGLOBALINCLUDES_H__
 #endif	// NAMES_ONLY

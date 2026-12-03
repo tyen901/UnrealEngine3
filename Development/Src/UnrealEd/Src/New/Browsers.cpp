@@ -4,7 +4,7 @@
 #include "EngineSoundClasses.h"
 #include "EngineParticleClasses.h"
 #include "EngineAnimClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 #include "AnimSetViewer.h"
 #include "UnLinkedObjEditor.h"

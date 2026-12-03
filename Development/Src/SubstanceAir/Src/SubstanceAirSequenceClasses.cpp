@@ -4,7 +4,7 @@
 //! @copyright Allegorithmic. All rights reserved.
 
 #include <Engine.h>
-#include <EngineSequenceClasses.h>
+#include <EngineSequenceClassesProfile.h>
 
 #include "SubstanceAirTypedefs.h"
 #include "SubstanceAirHelpers.h"

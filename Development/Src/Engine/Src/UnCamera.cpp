@@ -4,11 +4,11 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"
-#include "EngineCameraClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineCameraClassesProfile.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "UnCoreNative.h"

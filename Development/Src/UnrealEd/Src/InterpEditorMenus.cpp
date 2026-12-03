@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "UnrealEd.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"
 #include "InterpEditor.h"

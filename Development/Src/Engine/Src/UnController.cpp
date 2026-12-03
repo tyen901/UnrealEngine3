@@ -13,8 +13,8 @@
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EnginePlatformInterfaceClasses.h"
 

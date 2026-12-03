@@ -31,7 +31,7 @@
 #if WITH_FBX
 
 #include "EngineInterpolationClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "UnFbxMatineeImport.h"
 #include "UnFbxSourceData.h"

@@ -5,7 +5,7 @@
 
 #include "UnrealEd.h"
 #include "UnLinkedObjEditor.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "UnObjectTools.h"
 #include "UnLinkedObjDrawUtils.h"

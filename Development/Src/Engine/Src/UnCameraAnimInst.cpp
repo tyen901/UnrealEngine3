@@ -1,5 +1,5 @@
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)

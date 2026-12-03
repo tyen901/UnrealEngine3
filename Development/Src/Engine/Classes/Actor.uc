@@ -1055,6 +1055,7 @@ cpptext
 	virtual void TickSpecial( FLOAT DeltaSeconds );
 	virtual UBOOL PlayerControlled();
 	virtual UBOOL IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation);
+	virtual UBOOL DelayScriptReplication(FLOAT LastFullUpdateTime);
 
 	/**
 	 * Check if this actor is the owner when doing relevancy checks for actors marked bOnlyRelevantToOwner

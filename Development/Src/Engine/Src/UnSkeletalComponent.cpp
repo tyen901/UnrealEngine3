@@ -11,7 +11,7 @@
 #include "UnSkeletalRenderGPUSkin.h"
 #include "UnDecalRenderData.h"
 #include "NvApexManager.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "AnimationEncodingFormat.h"
 

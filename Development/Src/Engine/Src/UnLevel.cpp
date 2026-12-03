@@ -92,8 +92,8 @@ void ULevel::Serialize(Core::FMemoryReader& Reader)
 #include "../PhysX4/UE3PhysX4.h"
 #endif
 #include "UnNet.h"
-#include "EngineSequenceClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineSequenceClassesProfile.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineMaterialClasses.h"
 #include "EnginePhysicsClasses.h"

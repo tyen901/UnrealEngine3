@@ -10,7 +10,7 @@
 #include "DemoRecording.h"
 
 #include "EngineUserInterfaceClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "EngineAIClasses.h"
 

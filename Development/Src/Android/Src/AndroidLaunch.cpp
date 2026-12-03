@@ -18,7 +18,7 @@
 #include "ES2RHIDebug.h"
 #include "FFileManagerAndroid.h"
 #include "AndroidJNI.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 #if WITH_ES2_RHI
 #include "ES2RHIPrivate.h"

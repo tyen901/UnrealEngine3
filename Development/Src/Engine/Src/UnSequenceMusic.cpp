@@ -4,8 +4,8 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineSequenceClassesProfile.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 IMPLEMENT_CLASS(UMusicTrackDataStructures);
 IMPLEMENT_CLASS(USeqAct_PlayMusicTrack);

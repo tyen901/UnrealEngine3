@@ -5,7 +5,7 @@
 
 #include "EditorPrivate.h"
 #include "UnTerrain.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 /*------------------------------------------------------------------------------
 	UTextBufferExporterTXT implementation.

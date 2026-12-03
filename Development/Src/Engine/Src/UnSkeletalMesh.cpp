@@ -10,7 +10,7 @@
 #include "ScenePrivate.h"
 #include "GPUSkinVertexFactory.h"
 #include "UnSkeletalMeshSorting.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 
 #include "EngineMeshClasses.h"

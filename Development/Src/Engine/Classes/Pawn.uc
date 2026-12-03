@@ -362,6 +362,7 @@ cpptext
 	APawn* GetPlayerPawn() const;
 	virtual FLOAT GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth);
 	virtual INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
+	virtual UBOOL DelayScriptReplication(FLOAT LastFullUpdateTime) override;
 	virtual void NotifyBump(AActor *Other, UPrimitiveComponent* OtherComp, const FVector &HitNormal);
 	virtual void TickSimulated( FLOAT DeltaSeconds );
 	virtual void TickSpecial( FLOAT DeltaSeconds );

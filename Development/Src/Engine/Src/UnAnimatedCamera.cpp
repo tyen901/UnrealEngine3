@@ -1,5 +1,5 @@
 #include "EnginePrivate.h"
-#include "EngineCameraClasses.h"
+#include "EngineCameraClassesProfile.h"
 #include "UnCoreNative.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)

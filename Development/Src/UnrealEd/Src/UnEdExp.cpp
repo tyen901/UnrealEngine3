@@ -5,7 +5,7 @@
 
 #include "UnrealEd.h"
 #include "UnTerrain.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineMaterialClasses.h"
 #include "EnginePhysicsClasses.h"

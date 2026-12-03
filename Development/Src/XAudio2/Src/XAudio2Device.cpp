@@ -15,7 +15,7 @@
 #include <xaudio2fx.h>
 
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnAudioEffect.h"
 #include "UnConsoleTools.h"
 #include "UnAudioDecompress.h"
@@ -47,10 +47,12 @@ IMPLEMENT_CLASS( UXAudio2Device );
  */
 void UXAudio2Device::StaticConstructor( void )
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	new(GetClass(), TEXT("MinCompressedDurationGame"), RF_Public)
 		UFloatProperty(CPP_PROPERTY(MinCompressedDurationGame), TEXT("XAudio2"), CPF_Config);
 	new(GetClass(), TEXT("MinCompressedDurationEditor"), RF_Public)
 		UFloatProperty(CPP_PROPERTY(MinCompressedDurationEditor), TEXT("XAudio2"), CPF_Config);
+#endif
 }
 
 /**  

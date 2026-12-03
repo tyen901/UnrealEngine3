@@ -1,7 +1,7 @@
 
 #include "UnrealEd.h"
 #include "..\..\Launch\Resources\resource.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 /*-----------------------------------------------------------------------------
 	WxMainMenu.

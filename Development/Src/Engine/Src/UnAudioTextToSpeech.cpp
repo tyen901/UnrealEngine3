@@ -1,5 +1,5 @@
 #include "EnginePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 
 #if WITH_TTS

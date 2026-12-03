@@ -10,7 +10,7 @@ Revision history:
 #include "EditorPrivate.h"
 #include "UnLinker.h"
 #include "EngineAnimClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 /*-----------------------------------------------------------------------------
 	ULoadPackage commandlet.

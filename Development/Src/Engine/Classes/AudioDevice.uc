@@ -81,23 +81,14 @@ struct native AudioClassInfo
 
 /** The maximum number of concurrent audible sounds */
 var		config const	int								MaxChannels;
-var		config const	bool							UseEffectsProcessing;
-var		native const	bool							bGameWasTicking;
-var		native const	bool							bTestLowPassFilter;
-var		native const	bool							bTestEQFilter;
-
-var		transient const	array<AudioComponent>			AudioComponents;
-var		native const	array<pointer>					Sources{FSoundSource};
-var		native const	array<pointer>					FreeSources{FSoundSource};
-var		native const	Map{FWaveInstance*, FSoundSource*}	WaveInstanceSourceMap;
-
-var		native const	array<Listener>					Listeners;
-var		native const	QWORD							CurrentTick;
-
 /** The amount of memory to reserve for always resident sounds */
 var		config const	int								CommonAudioPoolSize;
 /** Low pass filter OneOverQ value */
 var		config const	float							LowPassFilterResonance;
+/** Sound duration in seconds below which sounds are entirely expanded to PCM at load time in the Editor. */
+var		config const	float							MinCompressedDurationEditor;
+/** Sound duration in seconds below which sounds are entirely expanded to PCM at load time in the Game. */
+var		config const	float							MinCompressedDurationGame;
 
 /** Sound node wave to use for the radio chirp in sound */
 var		config const	string							ChirpInSoundNodeWaveName;
@@ -110,6 +101,16 @@ var			   const	SoundNodeWave					ChirpOutSoundNodeWave;
 var		native const	pointer							CommonAudioPool;
 /** Available size in permanent memory stack */
 var		native const	int								CommonAudioPoolFreeBytes;
+
+var		transient const	array<AudioComponent>			AudioComponents;
+var		native const	array<pointer>					Sources{FSoundSource};
+var		native const	array<pointer>					FreeSources{FSoundSource};
+var		native const	Map{FWaveInstance*, FSoundSource*}	WaveInstanceSourceMap;
+
+var		native const	bool							bGameWasTicking;
+
+var		native const	array<Listener>					Listeners;
+var		native const	QWORD							CurrentTick;
 
 /** Map of available sound classes */
 var()					Map{FName, class USoundClass*}	SoundClasses;

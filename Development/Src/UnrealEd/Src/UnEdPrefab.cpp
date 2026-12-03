@@ -3,7 +3,7 @@
 =============================================================================*/
 
 #include "UnrealEd.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EnginePrefabClasses.h"
 #include "UnLinkedObjEditor.h"
 #include "Kismet.h"

@@ -4,7 +4,7 @@
 
 #include "OnlineSubsystemLive.h"
 #include "VoiceInterfaceCommon.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "XAudio2Device.h"
 
 #if WITH_UE3_NETWORKING

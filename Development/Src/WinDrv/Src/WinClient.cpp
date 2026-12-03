@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "WinDrvPrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "..\..\Launch\Resources\resource.h"
 #pragma pack(push,8)
 #include <oleauto.h>

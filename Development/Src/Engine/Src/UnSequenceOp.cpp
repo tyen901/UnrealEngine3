@@ -1,5 +1,5 @@
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(FSeqOpInputLink) == 0x20);

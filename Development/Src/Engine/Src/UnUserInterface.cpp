@@ -13,7 +13,7 @@
 #include "EngineUIPrivateClasses.h"
 
 // UI kismet classes
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 // Utility classes
 #include "ScopedObjectStateChange.h"

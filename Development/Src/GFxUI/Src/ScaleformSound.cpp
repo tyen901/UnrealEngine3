@@ -69,7 +69,7 @@ static FMOD_RESULT InitGFxSoundPS3 ( FMOD::System* pFMOD )
 // Video system sound interfaces
 #if defined(SF_OS_WIN32) || defined(SF_OS_XBOX360)
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnAudioEffect.h"
 #include "XAudio2Device.h"
 #include "Video/Video_VideoSoundSystemXA2.h"

@@ -7,7 +7,7 @@ so we can mimic the data we would receive from the app store normally.
 =============================================================================*/ 
 
 #include "EnginePrivate.h"
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #include "EnginePlatformInterfaceClasses.h"
 #include "AES.h"
 #include "MicroTransactionProxy.h"

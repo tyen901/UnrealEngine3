@@ -13,7 +13,7 @@
 #if CHECK_NATIVE_CLASS_SIZES
 #include "EngineMaterialClasses.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineParticleClasses.h"

@@ -16,7 +16,7 @@
 #undef ENUMS_ONLY
 
 #include "EngineAIClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "PersistentMapInfo.h"
 #include "UnContentCookers.h"

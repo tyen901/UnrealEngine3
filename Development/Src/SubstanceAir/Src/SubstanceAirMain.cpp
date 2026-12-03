@@ -3,7 +3,7 @@
 //! @copyright Allegorithmic. All rights reserved.
 
 #include <Engine.h>
-#include <EngineSequenceClasses.h>
+#include <EngineSequenceClassesProfile.h>
 #include <EngineInterpolationClasses.h>
 
 #include "SubstanceAirTypedefs.h"

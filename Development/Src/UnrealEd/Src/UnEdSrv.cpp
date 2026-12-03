@@ -8,11 +8,11 @@
 #include "BusyCursor.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineInterpolationClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineAnimClasses.h"
 #include "EnginePrefabClasses.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "EngineFluidClasses.h"
 #include "EngineProcBuildingClasses.h"
@@ -5950,6 +5950,19 @@ UBOOL UEditorEngine::Exec( const TCHAR* Stream, FOutputDevice& Ar )
 		else if( ParseCommand( &Str, TEXT("LOAD") ) )
 		{
 			return Map_Load( Str, Ar );
+		}
+		else if( ParseCommand( &Str, TEXT("SAVE") ) )
+		{
+			FString Filename;
+			if( !Parse(Str, TEXT("FILE="), Filename) || Filename.Len() == 0 )
+			{
+				Ar.Logf(NAME_ExecWarning, TEXT("MAP SAVE requires FILE=<map path>."));
+			}
+			else if( !FEditorFileUtils::SaveMap(GWorld, FFilename(Filename), FALSE) )
+			{
+				Ar.Logf(NAME_ExecWarning, TEXT("MAP SAVE failed for %s."), *Filename);
+			}
+			return TRUE;
 		}
 		else if( ParseCommand( &Str, TEXT("IMPORT") ) )
 		{

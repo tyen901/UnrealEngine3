@@ -6,7 +6,7 @@
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "ScopedObjectStateChange.h"
 #include "UnUIKeys.h"
 

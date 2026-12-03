@@ -69,6 +69,9 @@ cpptext
 	 * Builds the collision data for this terrain
 	 */
 	void BuildCollisionData(void);
+#if UE3_GENERIC_EDITOR
+	void RetireEditorHeightField();
+#endif
 
 	/**
 	 * @return Whether or not the collision data for this component is dirty.

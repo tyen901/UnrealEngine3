@@ -20,7 +20,7 @@ THE WARRANTY OF DESIGN, MERCHANTABILITY AND FITNESS FOR ANY PURPOSE.
 
 #include "GFxUI.h"
 
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineUIPrivateClasses.h"
 #include "UnUIMarkupResolver.h"
 #include "GFxUIUIPrivateClasses.h"

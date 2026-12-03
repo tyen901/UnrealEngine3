@@ -4,7 +4,7 @@
 =============================================================================*/
 
 #include "UnrealEd.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineAnimClasses.h"
 #include "RemoteControl.h"
 #include "LevelUtils.h"

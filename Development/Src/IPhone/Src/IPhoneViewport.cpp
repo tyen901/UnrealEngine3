@@ -6,10 +6,10 @@
 #include "IPhoneDrv.h"
 #include "IPhoneInput.h"
 #include "IPhoneObjCWrapper.h"
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 
 #include "EngineAIClasses.h"			// needed only for gameframeworkclasses.h
-#include "EngineSequenceClasses.h"		// needed only for gameframeworkclasses.h
+#include "EngineSequenceClassesProfile.h"		// needed only for gameframeworkclasses.h
 #include "EngineUserInterfaceClasses.h"	// needed only for gameframeworkclasses.h
 #include "EnginePhysicsClasses.h"		// needed only for gameframeworkclasses.h
 #include "GameFrameworkClasses.h"

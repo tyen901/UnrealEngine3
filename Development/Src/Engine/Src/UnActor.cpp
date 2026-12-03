@@ -7,7 +7,7 @@
 #include "UnNet.h"
 #include "EngineAIClasses.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineMeshClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineFoliageClasses.h"

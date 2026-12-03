@@ -551,10 +551,6 @@ AUTOGENERATE_NAME(WaitForWritesToFinish)
 AUTOGENERATE_NAME(WriteCloudDocument)
 AUTOGENERATE_NAME(WriteKeyValue)
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-#include "EngineRetailNames.inl"
-#endif
-
 #ifdef DEFINED_NAME_MACRO
 #undef DEFINED_NAME_MACRO
 #undef AUTOGENERATE_NAME

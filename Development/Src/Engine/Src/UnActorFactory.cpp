@@ -13,9 +13,9 @@
 #include "UnFracturedStaticMesh.h"
 #include "EngineMeshClasses.h"
 #include "EngineFoliageClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "LensFlare.h"
 #include "EngineFogVolumeClasses.h"
 

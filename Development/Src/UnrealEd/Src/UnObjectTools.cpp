@@ -11,7 +11,7 @@
 #include "DlgMoveAssets.h"
 #include "DlgReferenceTree.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "PropertyWindow.h"
 #include "ReferencedAssetsBrowser.h"

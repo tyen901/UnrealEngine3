@@ -1,7 +1,7 @@
 #include "UnrealEd.h"
 
 #if WITH_FBX
-#include "EngineGameEngineClasses.h"
+#include "EngineGameEngineClassesProfile.h"
 #include "Factories.h"
 #include "SkelImport.h"
 #include "UnFbxSkeletalScene.h"

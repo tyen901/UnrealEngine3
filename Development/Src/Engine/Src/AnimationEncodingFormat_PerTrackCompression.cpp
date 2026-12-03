@@ -5,7 +5,7 @@
 
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "AnimationCompression.h"
 #include "AnimationEncodingFormat_PerTrackCompression.h"
 #include "AnimationUtils.h"

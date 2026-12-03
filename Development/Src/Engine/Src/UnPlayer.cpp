@@ -5,12 +5,12 @@
  
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineUIPrivateClasses.h"
 #include "EngineParticleClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "SceneRenderTargets.h"
 

@@ -6,7 +6,7 @@ Actor Error checking functions
 
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineAIClasses.h"
 #include "UnEdTran.h"
 

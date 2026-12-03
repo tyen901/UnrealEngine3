@@ -1,5 +1,5 @@
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 IMPLEMENT_CLASS(USequenceAction);
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);

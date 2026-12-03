@@ -7,7 +7,7 @@ Description:
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnNet.h"
 #include "UnPhysicalMaterial.h"
 #include "DemoRecording.h"

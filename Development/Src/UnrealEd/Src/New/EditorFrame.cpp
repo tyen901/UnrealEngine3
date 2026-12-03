@@ -3,7 +3,7 @@
 #include "UnLinkedObjEditor.h"
 #include "Kismet.h"
 #include "..\..\engine\inc\EngineParticleClasses.h"
-#include "..\..\engine\inc\EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 
 #include "..\..\Launch\Resources\resource.h"
 

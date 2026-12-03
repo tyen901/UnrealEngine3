@@ -9,7 +9,7 @@
 #include "ScopedTransaction.h"
 #include "UnFaceFXSupport.h"
 #include "Kismet.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "SpeedTree.h"
 #include "PropertyWindow.h"
 #include "LevelUtils.h"

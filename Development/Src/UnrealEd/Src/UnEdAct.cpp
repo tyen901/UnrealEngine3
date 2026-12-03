@@ -5,7 +5,7 @@
 #include "UnrealEd.h"
 #include "ScopedTransaction.h"
 #include "Factories.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EnginePrefabClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineMeshClasses.h"

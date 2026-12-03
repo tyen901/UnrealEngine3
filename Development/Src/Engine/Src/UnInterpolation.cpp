@@ -4,13 +4,13 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineClasses.h"
-#include "EngineSequenceClasses.h"
+#include "EngineClassesProfile.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"
 #include "EngineParticleClasses.h"
 #include "EngineMaterialClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "EngineMeshClasses.h"
 #include "EngineSoundClasses.h"
 #include "UnLinkedObjDrawUtils.h"

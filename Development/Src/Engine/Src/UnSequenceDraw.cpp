@@ -7,7 +7,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "EngineSequenceClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "UnLinkedObjDrawUtils.h"
 
 #define LO_CIRCLE_SIDES			16
