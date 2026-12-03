@@ -19996,16 +19996,6 @@ class UDOFAndBloomEffect : public UDOFEffect
 public:
     //## BEGIN PROPS DOFAndBloomEffect
     FLOAT BloomScale;
-    FLOAT BloomThreshold;
-    FColor BloomTint;
-    FLOAT BloomScreenBlendThreshold;
-    FLOAT SceneMultiplier_DEPRECATED;
-    FLOAT BlurBloomKernelSize;
-    BITFIELD bEnableReferenceDOF_DEPRECATED:1;
-    SCRIPT_ALIGN;
-    BYTE DepthOfFieldType;
-    BYTE DepthOfFieldQuality;
-    class UTexture2D* BokehTexture;
     //## END PROPS DOFAndBloomEffect
 
     DECLARE_CLASS(UDOFAndBloomEffect,UDOFEffect,0,Engine)
@@ -20023,14 +20013,6 @@ public:
 	 * @return TRUE if the effect should be rendered
 	 */
 	virtual UBOOL IsShown(const FSceneView* View) const;
-	
-	// UObject interface
-
-	/**
-	* Called after this instance has been serialized.  UberPostProcessEffect should only
-	* ever exists in the SDPG_PostProcess scene
-	*/
-	virtual void PostLoad();
 };
 
 class UDOFBloomMotionBlurEffect : public UDOFAndBloomEffect

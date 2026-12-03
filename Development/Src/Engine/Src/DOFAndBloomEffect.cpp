@@ -8,7 +8,9 @@
 #include "SceneFilterRendering.h"
 
 IMPLEMENT_CLASS(UDOFAndBloomEffect);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UBlurEffect);
+#endif
 
 /*-----------------------------------------------------------------------------
 FDOFShaderParameters
@@ -102,13 +104,19 @@ void FDOFShaderParameters::SetDS(FShader* DomainShader, const FDepthOfFieldParam
 
 void FDOFShaderParameters::ComputeShaderConstants(const FDepthOfFieldParams& Params, FVector4 Out[2])
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Out[0] = FVector4(Params.FocusDistance, 1.0f / Params.FocusInnerRadius, Params.FalloffExponent, 0.0f);
+	Out[1] = FVector4(Params.MaxNearBlurAmount, Params.MaxFarBlurAmount, 0.0f, 0.0f);
+#else
 	UINT BufferSizeX = GSceneRenderTargets.GetBufferSizeX();
 	UINT BufferSizeY = GSceneRenderTargets.GetBufferSizeY();
 
 	Out[0] = FVector4(Params.FocusDistance, 1.0f / Params.FocusInnerRadius, Params.FalloffExponent, Clamp(Params.MinBlurAmount, 0.0f, 1.0f));
 	Out[1] = FVector4(Min(Params.MaxNearBlurAmount, 1.0f), Min(Params.MaxFarBlurAmount, 1.0f), 1.0f / BufferSizeX, 1.0f / BufferSizeY);
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /*-----------------------------------------------------------------------------
 FPostProcessParameters
 -----------------------------------------------------------------------------*/
@@ -960,3 +968,6 @@ void UBlurEffect::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedE
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+#else
+#include "RetailDOFAndBloomEffect.inl"
+#endif

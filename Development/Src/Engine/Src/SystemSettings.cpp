@@ -74,6 +74,9 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "AmbientOcclusion" ), &GSystemSettings.bAllowAmbientOcclusion, &SimpleBool, TEXT( "Whether to allow ambient occlusion." ) },
 	/** Whether to allow bloom. */
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "Bloom" ), &GSystemSettings.bAllowBloom, &SimpleBool, TEXT( "Whether to allow bloom." ) },
+#if UE3_RETAIL_NATIVE_LOOKUP
+	{ SST_BOOL, SSI_SCALABILITY, TEXT("QualityBloom"), &GSystemSettings.bAllowQualityBloom, &SimpleBool, TEXT("Gather depth of field and bloom with full-resolution samples.") },
+#endif
 	/** Whether to allow light shafts. */
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "bAllowLightShafts" ), &GSystemSettings.bAllowLightShafts, &SimpleBool, TEXT( "Whether to allow light shafts." ) },
 	/** Whether to allow distortion. */

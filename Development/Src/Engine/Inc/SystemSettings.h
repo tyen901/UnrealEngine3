@@ -260,6 +260,9 @@ public:
 	UBOOL	bAllowAmbientOcclusion;
 	/** Whether to allow bloom.											*/
 	UBOOL	bAllowBloom;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL bAllowQualityBloom;
+#endif
 	/** Whether to allow light shafts.									*/
 	UBOOL   bAllowLightShafts;
 	/** Whether to allow distortion.									*/

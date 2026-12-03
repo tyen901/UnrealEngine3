@@ -6,6 +6,8 @@
 #ifndef _INC_DOFANDBLOOMEFFECT
 #define _INC_DOFANDBLOOMEFFECT
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+
 
 
 
@@ -375,4 +377,5 @@ protected:
 	static FGlobalBoundShaderState BlendBoundShaderState;
 };
 
+#endif
 #endif
