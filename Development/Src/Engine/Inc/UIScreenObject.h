@@ -80,6 +80,12 @@ public:
 	UBOOL AcceptsPlayerInput(INT PlayerIndex) const;
 	class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
 	INT GetBestPlayerIndex() const;
+	UUIObject* FindChild(FName WidgetName, UBOOL bRecurse) const;
+	UUIObject* FindChildUsingID(const FGuid& WidgetID, UBOOL bRecurse) const;
+	INT FindChildIndex(FName WidgetName) const;
+	UBOOL ContainsChild(const UUIObject* Child, UBOOL bRecurse) const;
+	UBOOL ContainsChildOfClass(UClass* SearchClass, UBOOL bRecurse) const;
+	TArray<UUIObject*> GetChildren(UBOOL bRecurse, const TArray<UUIObject*>* ExclusionSet) const;
 	INT GetObjectCount() const;
 	UUIState* GetCurrentState(INT PlayerIndex) const;
 	UBOOL HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const;
@@ -92,6 +98,12 @@ public:
 	DECLARE_FUNCTION(execAcceptsPlayerInput);
 	DECLARE_FUNCTION(execGetPlayerOwner);
 	DECLARE_FUNCTION(execGetBestPlayerIndex);
+	DECLARE_FUNCTION(execFindChild);
+	DECLARE_FUNCTION(execFindChildUsingID);
+	DECLARE_FUNCTION(execFindChildIndex);
+	DECLARE_FUNCTION(execContainsChild);
+	DECLARE_FUNCTION(execContainsChildOfClass);
+	DECLARE_FUNCTION(execGetChildren);
 	DECLARE_FUNCTION(execGetObjectCount);
 	DECLARE_FUNCTION(execGetCurrentState);
 	DECLARE_FUNCTION(execHasActiveStateOfClass);
@@ -102,6 +114,9 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
 private:
+	void AppendChildren(TArray<UUIObject*>& OutChildren, UBOOL bRecurse,
+		const TArray<UUIObject*>* ExclusionSet) const;
+
 	UUIObject* GetFocusControl(UBOOL bRecurse, INT PlayerIndex,
 		UUIObject* FPlayerInteractionData::*FocusField) const;
 };

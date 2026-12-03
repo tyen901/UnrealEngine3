@@ -72,6 +72,104 @@ INT UUIScreenObject::GetBestPlayerIndex() const
 	return Max(PlayerIndex, 0);
 }
 
+namespace
+{
+template<class Predicate>
+UUIObject* FindMatchingChild(const UUIScreenObject& Parent, UBOOL bRecurse, const Predicate& Matches)
+{
+	for (INT Index = 0; Index < Parent.Children.Num(); ++Index)
+	{
+		UUIObject* Child = Parent.Children(Index);
+		if (Matches(Child))
+		{
+			return Child;
+		}
+	}
+	if (bRecurse)
+	{
+		for (INT Index = 0; Index < Parent.Children.Num(); ++Index)
+		{
+			if (UUIObject* Child = FindMatchingChild(*Parent.Children(Index), TRUE, Matches))
+			{
+				return Child;
+			}
+		}
+	}
+	return NULL;
+}
+}
+
+UUIObject* UUIScreenObject::FindChild(FName WidgetName, UBOOL bRecurse) const
+{
+	return FindMatchingChild(*this, bRecurse,
+		[&](const UUIObject* Child) { return Child->WidgetTag == WidgetName; });
+}
+
+UUIObject* UUIScreenObject::FindChildUsingID(const FGuid& WidgetID, UBOOL bRecurse) const
+{
+	return FindMatchingChild(*this, bRecurse,
+		[&](const UUIObject* Child) { return Child->WidgetID == WidgetID; });
+}
+
+INT UUIScreenObject::FindChildIndex(FName WidgetName) const
+{
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		if (Children(Index)->WidgetTag == WidgetName)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
+UBOOL UUIScreenObject::ContainsChild(const UUIObject* Child, UBOOL bRecurse) const
+{
+	return Child && FindMatchingChild(*this, bRecurse, [&](const UUIObject* Candidate) { return Candidate == Child; });
+}
+
+UBOOL UUIScreenObject::ContainsChildOfClass(UClass* SearchClass, UBOOL bRecurse) const
+{
+	return SearchClass && FindMatchingChild(*this, bRecurse,
+		[&](const UUIObject* Child) { return Child->IsA(SearchClass); });
+}
+
+TArray<UUIObject*> UUIScreenObject::GetChildren(UBOOL bRecurse, const TArray<UUIObject*>* ExclusionSet) const
+{
+	TArray<UUIObject*> ChildList;
+	AppendChildren(ChildList, bRecurse, ExclusionSet);
+	return ChildList;
+}
+
+void UUIScreenObject::AppendChildren(TArray<UUIObject*>& OutChildren, UBOOL bRecurse,
+	const TArray<UUIObject*>* ExclusionSet) const
+{
+	const INT FirstChild = OutChildren.Num();
+	if (!ExclusionSet)
+	{
+		OutChildren.Append(Children);
+	}
+	else
+	{
+		for (INT Index = 0; Index < Children.Num(); ++Index)
+		{
+			UUIObject* Child = Children(Index);
+			if (!ExclusionSet->ContainsItem(Child))
+			{
+				OutChildren.AddItem(Child);
+			}
+		}
+	}
+	if (bRecurse)
+	{
+		const INT EndChild = OutChildren.Num();
+		for (INT Index = FirstChild; Index < EndChild; ++Index)
+		{
+			OutChildren(Index)->AppendChildren(OutChildren, TRUE, ExclusionSet);
+		}
+	}
+}
+
 INT UUIScreenObject::GetObjectCount() const
 {
 	INT Count = 1;
@@ -178,6 +276,54 @@ void UUIScreenObject::execGetBestPlayerIndex(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*static_cast<INT*>(Result) = GetBestPlayerIndex();
+}
+
+void UUIScreenObject::execFindChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(WidgetName);
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = FindChild(WidgetName, bRecurse);
+}
+
+void UUIScreenObject::execFindChildUsingID(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT(FGuid, WidgetID);
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_FINISH;
+	*static_cast<UUIObject**>(Result) = FindChildUsingID(WidgetID, bRecurse);
+}
+
+void UUIScreenObject::execFindChildIndex(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(WidgetName);
+	P_FINISH;
+	*static_cast<INT*>(Result) = FindChildIndex(WidgetName);
+}
+
+void UUIScreenObject::execContainsChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, Child);
+	P_GET_UBOOL_OPTX(bRecurse, TRUE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ContainsChild(Child, bRecurse);
+}
+
+void UUIScreenObject::execContainsChildOfClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, SearchClass);
+	P_GET_UBOOL_OPTX(bRecurse, TRUE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ContainsChildOfClass(SearchClass, bRecurse);
+}
+
+void UUIScreenObject::execGetChildren(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bRecurse, FALSE);
+	P_GET_TARRAY_OPTX(UUIObject*, ExclusionSet, TArray<UUIObject*>());
+	const UBOOL bHasExclusion = (GRuntimeUCFlags & RUC_SkippedOptionalParm) == 0;
+	P_FINISH;
+	*static_cast<TArray<UUIObject*>*>(Result) = GetChildren(bRecurse, bHasExclusion ? &ExclusionSet : NULL);
 }
 
 void UUIScreenObject::execGetObjectCount(FFrame& Stack, RESULT_DECL)
