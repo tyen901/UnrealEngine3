@@ -2238,6 +2238,23 @@ void FSceneRenderTargets::InitDynamicRHI()
 		// Are fog volumes allowed?
 		if ( GSystemSettings.bAllowFogVolumes )
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const UBOOL bSplitIntegral = UsesSplitFogVolumeIntegral();
+			const DWORD IntegralFormat = bSplitIntegral ? PF_A8R8G8B8 : SceneColorBufferFormat;
+			if (bSplitIntegral)
+			{
+				RenderTargets[FogFrontfacesIntegralAccumulation].Texture = RHICreateTexture2D(
+					FogAccumulationBufferSizeX, FogAccumulationBufferSizeY, IntegralFormat, 1, TexCreate_ResolveTargetable, NULL);
+				RenderTargets[FogFrontfacesIntegralAccumulation].Surface = RHICreateTargetableSurface(
+					FogAccumulationBufferSizeX, FogAccumulationBufferSizeY, IntegralFormat,
+					RenderTargets[FogFrontfacesIntegralAccumulation].Texture, 0, TEXT("FogFrontfacesIntegralAccumulationRT"));
+			}
+			RenderTargets[FogBackfacesIntegralAccumulation].Texture = RHICreateTexture2D(
+				FogAccumulationBufferSizeX, FogAccumulationBufferSizeY, IntegralFormat, 1, TexCreate_ResolveTargetable, NULL);
+			RenderTargets[FogBackfacesIntegralAccumulation].Surface = RHICreateTargetableSurface(
+				FogAccumulationBufferSizeX, FogAccumulationBufferSizeY, IntegralFormat,
+				RenderTargets[FogBackfacesIntegralAccumulation].Texture, 0, TEXT("FogBackfacesIntegralAccumulationRT"));
+#else
 #if XBOX && !USE_NULL_RHI
 			//have to use a low precision format that supports blending and filtering since the only fp format Xenon can blend to (7e3) doesn't have enough precision
 			// Overlap with the light attenuation buffer since both the light attenuation texture and the fog integral textures have short lifetimes that don't overlap
@@ -2262,6 +2279,7 @@ void FSceneRenderTargets::InitDynamicRHI()
 			RenderTargets[FogBackfacesIntegralAccumulation].Texture = RHICreateTexture2D(FogAccumulationBufferSizeX,FogAccumulationBufferSizeY,SceneColorBufferFormat,1,TexCreate_ResolveTargetable,NULL);
 			RenderTargets[FogBackfacesIntegralAccumulation].Surface = RHICreateTargetableSurface(
 				FogAccumulationBufferSizeX,FogAccumulationBufferSizeY,SceneColorBufferFormat,RenderTargets[FogBackfacesIntegralAccumulation].Texture,0,TEXT("FogBackfacesIntegralAccumulationRT"));
+#endif
 #endif
 		}
 

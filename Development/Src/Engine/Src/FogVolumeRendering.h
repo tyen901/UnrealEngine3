@@ -6,7 +6,9 @@ enum EFogVolumeDensityFunction
 {
 	FVDF_None,
 	FVDF_Constant,
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FVDF_ConstantHeight,
+#endif
 	FVDF_LinearHalfspace,
 	FVDF_Sphere,
 	FVDF_Cone
@@ -71,6 +73,7 @@ public:
 	/** The fog component the scene info is for. */
 	const class UFogVolumeDensityComponent* Component;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** 
 	* Controls whether the fog volume affects intersecting translucency.  
 	* If FALSE, the fog volume will sort normally with translucency and not fog intersecting translucent objects.
@@ -81,6 +84,7 @@ public:
 	 * Controls whether the fog volume affects opaque pixels, or just intersecting translucency.  
 	 */
 	UBOOL bOnlyAffectsTranslucency;
+#endif
 
 	/** 
 	* A color used to approximate the material color when fogging intersecting translucency. 
@@ -91,19 +95,27 @@ public:
 	/** The AABB of the associated fog volume primitive component. */
 	FBox VolumeBounds;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** The Depth Priority Group of the associated primitive component. */
 	UINT DPGIndex;
+#endif
 
 	/** Distance from the camera at which the fog should start, in world units. */
 	FLOAT StartDistance;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FLOAT MaxDistance;
 
 	/** Name of the owner actor, used for debugging */
 	FName OwnerName;
+#endif
 
 	/** Initialization ctor */
-	FFogVolumeDensitySceneInfo(const class UFogVolumeDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeDensitySceneInfo(const class UFogVolumeDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual ~FFogVolumeDensitySceneInfo()
 	{
@@ -119,7 +131,9 @@ public:
 		FHitProxyId HitProxyId) = 0;
 
 	/** Gets the number of pixel shader instructions to render the integral. */
+	#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const = 0;
+#endif
 
 	/** Get the density function parameters that will be passed to the integral pixel shader. */
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& View) const = 0;
@@ -152,12 +166,20 @@ public:
 
 	/** Default constructor for creating a fog volume scene info without the corresponding component */
 	FFogVolumeConstantDensitySceneInfo() :
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FFogVolumeDensitySceneInfo(NULL, FBox(0)),
+#else
 		FFogVolumeDensitySceneInfo(NULL, FBox(0), SDPG_World),
+#endif
 		Density(0.005f)
 	{}
 
 	/** Initialization constructor. */
-	FFogVolumeConstantDensitySceneInfo(const class UFogVolumeConstantDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeConstantDensitySceneInfo(const class UFogVolumeConstantDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual UBOOL DrawDynamicMesh(
 		const FViewInfo& View,
@@ -167,7 +189,9 @@ public:
 		const FPrimitiveSceneInfo* PrimitiveSceneInfo,
 		FHitProxyId HitProxyId);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const;
+#endif
 
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& View) const;
 	virtual FLOAT GetMaxIntegral() const;
@@ -177,6 +201,7 @@ public:
 	}
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
 * Constant density fog, limited to a height
 */
@@ -191,7 +216,11 @@ public:
 	FLOAT Height;
 
 	/** Initialization constructor. */
-	FFogVolumeConstantHeightDensitySceneInfo(const class UFogVolumeConstantHeightDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeConstantHeightDensitySceneInfo(const class UFogVolumeConstantHeightDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual UBOOL DrawDynamicMesh(
 		const FViewInfo& View,
@@ -201,7 +230,9 @@ public:
 		const FPrimitiveSceneInfo* PrimitiveSceneInfo,
 		FHitProxyId HitProxyId);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const;
+#endif
 
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& Vie) const;
 	virtual FLOAT GetMaxIntegral() const;
@@ -210,6 +241,7 @@ public:
 		return FVDF_ConstantHeight;
 	}
 };
+#endif
 
 /** Halfspace fog defined by a plane, with density increasing linearly away from the plane. */
 class FFogVolumeLinearHalfspaceDensitySceneInfo : public FFogVolumeDensitySceneInfo
@@ -220,10 +252,19 @@ public:
 	FLOAT PlaneDistanceFactor;
 
 	/** Plane in worldspace that defines the fogged halfspace, whose normal points away from the fogged halfspace. */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FVector HalfspaceNormal;
+	FLOAT HalfspaceDistance;
+#else
 	FPlane HalfspacePlane;
+#endif
 
 	/** Initialization constructor. */
-	FFogVolumeLinearHalfspaceDensitySceneInfo(const class UFogVolumeLinearHalfspaceDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeLinearHalfspaceDensitySceneInfo(const class UFogVolumeLinearHalfspaceDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual UBOOL DrawDynamicMesh(
 		const FViewInfo& View,
@@ -233,7 +274,9 @@ public:
 		const FPrimitiveSceneInfo* PrimitiveSceneInfo,
 		FHitProxyId HitProxyId);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const;
+#endif
 
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& Vie) const;
 	virtual FVector4 GetSecondDensityFunctionParameters(const FSceneView& Vie) const;
@@ -257,7 +300,11 @@ public:
 	FSphere Sphere;
 
 	/** Initialization constructor. */
-	FFogVolumeSphericalDensitySceneInfo(const class UFogVolumeSphericalDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeSphericalDensitySceneInfo(const class UFogVolumeSphericalDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual UBOOL DrawDynamicMesh(
 		const FViewInfo& View,
@@ -267,7 +314,9 @@ public:
 		const FPrimitiveSceneInfo* PrimitiveSceneInfo,
 		FHitProxyId HitProxyId);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const;
+#endif
 
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& Vie) const;
 	virtual FVector4 GetSecondDensityFunctionParameters(const FSceneView& Vie) const;
@@ -301,7 +350,11 @@ public:
 	FLOAT ConeMaxAngle;
 
 	/** Initialization constructor. */
-	FFogVolumeConeDensitySceneInfo(const class UFogVolumeConeDensityComponent* InComponent, const FBox &InVolumeBounds, UINT InDPGIndex);
+	FFogVolumeConeDensitySceneInfo(const class UFogVolumeConeDensityComponent* InComponent, const FBox& InVolumeBounds
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, UINT InDPGIndex
+#endif
+		);
 
 	virtual UBOOL DrawDynamicMesh(
 		const FViewInfo& View,
@@ -311,7 +364,9 @@ public:
 		const FPrimitiveSceneInfo* PrimitiveSceneInfo,
 		FHitProxyId HitProxyId);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UINT GetNumIntegralShaderInstructions(const FMaterial* MaterialResource, const FVertexFactory* InVertexFactory) const;
+#endif
 
 	virtual FVector4 GetFirstDensityFunctionParameters(const FSceneView& Vie) const;
 	virtual FVector4 GetSecondDensityFunctionParameters(const FSceneView& Vie) const;
@@ -501,7 +556,11 @@ public:
 	TFogIntegralVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		:	FMeshMaterialVertexShader(Initializer)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		HeightFogParameters.Bind(Initializer.ParameterMap);
+#else
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 	}
 
 	TFogIntegralVertexShader()
@@ -512,30 +571,48 @@ public:
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Ar << HeightFogParameters;
+#else
 		Ar << MaterialParameters;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FSceneView& View)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,View);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		HeightFogParameters.SetVertexShader(VertexFactory, MaterialRenderProxy,
+			*MaterialRenderProxy->GetMaterial(), &View, TRUE, this);
+#else
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set(this,MaterialRenderContext);
+#endif
 	}
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo, const FMeshBatch& Mesh, INT BatchElementIndex, const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this,Mesh,BatchElementIndex,View);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+#endif
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
 	{ 
 		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
 	}
 
+#endif
+
 private:
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FHeightFogShaderParameters HeightFogParameters;
+#else
 	FMaterialVertexShaderParameters MaterialParameters;
+#endif
 };
 
 /**
@@ -557,7 +634,11 @@ public:
 	TFogIntegralPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		:	FShader(Initializer)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		MaterialParameters.BindRetail(Initializer.ParameterMap);
+#else
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 		DepthFilterSampleOffsets.Bind(Initializer.ParameterMap,TEXT("DepthFilterSampleOffsets"),TRUE);
 		ScreenToWorldParameter.Bind(Initializer.ParameterMap,TEXT("ScreenToWorld"),TRUE);
 		CameraPosParameter.Bind(Initializer.ParameterMap,TEXT("FogCameraPosition"),TRUE);
@@ -565,7 +646,9 @@ public:
 		FirstDensityFunctionParameters.Bind(Initializer.ParameterMap,TEXT("FirstDensityFunctionParameters"),TRUE);
 		SecondDensityFunctionParameters.Bind(Initializer.ParameterMap,TEXT("SecondDensityFunctionParameters"),TRUE);
 		StartDistanceParameter.Bind(Initializer.ParameterMap,TEXT("StartDistance"),TRUE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		MaxDistanceParameter.Bind(Initializer.ParameterMap,TEXT("MaxDistance"),TRUE);
+#endif
 		InvMaxIntegralParameter.Bind(Initializer.ParameterMap,TEXT("InvMaxIntegral"), TRUE);
 	}
 
@@ -586,7 +669,10 @@ public:
 		const FVector2D SceneDepthTexelSize = FVector2D( 1.0f / (FLOAT)GSceneRenderTargets.GetBufferSizeX(), 1.0f / (FLOAT)GSceneRenderTargets.GetBufferSizeY());
 
 		const UINT NumDepthFilterSamples = 2;
-		static const FVector4 SampleOffsets[NumDepthFilterSamples] =
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		static
+#endif
+		const FVector4 SampleOffsets[NumDepthFilterSamples] =
 		{
 			//sample the texel to the left and above
 			FVector4(-SceneDepthTexelSize.X, 0, 0, SceneDepthTexelSize.Y), 
@@ -603,12 +689,21 @@ public:
 			FPlane(0,1,0,0),
 			FPlane(0,0,(1.0f - Z_PRECISION),1),
 			FPlane(0,0,-View.NearClippingDistance * (1.0f - Z_PRECISION),0)
-			) * View.InvTranslatedViewProjectionMatrix;
+			)
+#if UE3_RETAIL_NATIVE_LOOKUP
+			* View.InvViewProjectionMatrix;
+#else
+			* View.InvTranslatedViewProjectionMatrix;
+#endif
 
 		SetPixelShaderValue( GetPixelShader(), ScreenToWorldParameter, ScreenToWorld );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		SetPixelShaderValue(GetPixelShader(), CameraPosParameter, View.ViewOrigin);
+#else
 		const FVector4 TranslatedViewOrigin = View.ViewOrigin + FVector4(View.PreViewTranslation,0);
 		SetPixelShaderValue( GetPixelShader(), CameraPosParameter, TranslatedViewOrigin);
+#endif
 
 		//set the face parameter with 1 if a backface is being rendered, or -1 if a frontface is being rendered
 		SetPixelShaderValue( GetPixelShader(), FaceParameter, bBackFace ? 1.0f : -1.0f);
@@ -617,7 +712,9 @@ public:
 		SetPixelShaderValue( GetPixelShader(), FirstDensityFunctionParameters, DensitySceneInfo->GetFirstDensityFunctionParameters(View));
 		SetPixelShaderValue( GetPixelShader(), SecondDensityFunctionParameters, DensitySceneInfo->GetSecondDensityFunctionParameters(View));
 		SetPixelShaderValue( GetPixelShader(), StartDistanceParameter, DensitySceneInfo->StartDistance);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		SetPixelShaderValue( GetPixelShader(), MaxDistanceParameter, DensitySceneInfo->MaxDistance);
+#endif
 		SetPixelShaderValue( GetPixelShader(), InvMaxIntegralParameter, 1.0f / DensitySceneInfo->GetMaxIntegral());
 	}
 
@@ -637,7 +734,9 @@ public:
 		Ar << FirstDensityFunctionParameters;
 		Ar << SecondDensityFunctionParameters;
 		Ar << StartDistanceParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Ar << MaxDistanceParameter;
+#endif
 		Ar << InvMaxIntegralParameter;
 		return bShaderHasOutdatedParameters;
 	}
@@ -656,7 +755,9 @@ private:
 	FShaderParameter FirstDensityFunctionParameters;
 	FShaderParameter SecondDensityFunctionParameters;
 	FShaderParameter StartDistanceParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FShaderParameter MaxDistanceParameter;
+#endif
 	FShaderParameter InvMaxIntegralParameter;
 };
 
@@ -783,7 +884,11 @@ public:
 	FFogVolumeApplyVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		:	FMeshMaterialVertexShader(Initializer)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		HeightFogParameters.Bind(Initializer.ParameterMap);
+#else
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 	}
 
 	FFogVolumeApplyVertexShader()
@@ -794,30 +899,48 @@ public:
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Ar << HeightFogParameters;
+#else
 		Ar << MaterialParameters;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FSceneView& View)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,View);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		HeightFogParameters.SetVertexShader(VertexFactory, MaterialRenderProxy,
+			*MaterialRenderProxy->GetMaterial(), &View, TRUE, this);
+#else
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set(this,MaterialRenderContext);
+#endif
 	}
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo, const FMeshBatch& Mesh, INT BatchElementIndex, const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this, Mesh, BatchElementIndex, View);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+#endif
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
 	{ 
 		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
 	}
 
+#endif
+
 private:
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FHeightFogShaderParameters HeightFogParameters;
+#else
 	FMaterialVertexShaderParameters MaterialParameters;
+#endif
 };
 
 
@@ -838,7 +961,11 @@ public:
 		:	FShader(Initializer)
 	{
 		MaxIntegralParameter.Bind(Initializer.ParameterMap,TEXT("MaxIntegral"), TRUE);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		MaterialParameters.BindRetail(Initializer.ParameterMap);
+#else
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#endif
 		AccumulatedFrontfacesLineIntegralTextureParam.Bind(Initializer.ParameterMap,TEXT("AccumulatedFrontfacesLineIntegralTexture"), TRUE);
 		AccumulatedBackfacesLineIntegralTextureParam.Bind(Initializer.ParameterMap,TEXT("AccumulatedBackfacesLineIntegralTexture"), TRUE);
 	}

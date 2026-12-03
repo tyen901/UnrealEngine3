@@ -464,6 +464,9 @@ public:
 	const FTexture2DRHIRef& GetAOHistoryTexture() const { return RenderTargets[AOHistory].Texture; }
 	const FTexture2DRHIRef& GetVelocityTexture() const { return RenderTargets[VelocityBuffer].Texture; }
 	const FTexture2DRHIRef& GetQuarterSizeSceneColorTexture() const { return RenderTargets[QuarterSizeSceneColor].Texture; }
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL UsesSplitFogVolumeIntegral() const { return GRHIShaderPlatform == SP_PCD3D_SM2; }
+#endif
 	const FTexture2DRHIRef& GetFogFrontfacesIntegralAccumulationTexture() const { return RenderTargets[FogFrontfacesIntegralAccumulation].Texture; }	
 	const FTexture2DRHIRef& GetFogBackfacesIntegralAccumulationTexture() const { return RenderTargets[FogBackfacesIntegralAccumulation].Texture; }
 	const FTexture2DRHIRef& GetHitProxyTexture() const { return RenderTargets[HitProxy].Texture; }

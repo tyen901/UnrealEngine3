@@ -42,17 +42,22 @@ class AFogVolumeDensityInfo : public AInfo
 public:
     //## BEGIN PROPS FogVolumeDensityInfo
     class UFogVolumeDensityComponent* DensityComponent;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     class UStaticMeshComponent* AutomaticMeshComponent;
+#endif
     BITFIELD bEnabled:1;
     SCRIPT_ALIGN;
     //## END PROPS FogVolumeDensityInfo
 
     DECLARE_ABSTRACT_CLASS(AFogVolumeDensityInfo,AInfo,0,Engine)
 public:
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void Serialize(FArchive& Ar);
 	virtual void PostLoad();
 	virtual void PostEditImport();
 	virtual void SetupDefaultFogVolume();
+#endif
+
 };
 
 class AFogVolumeConeDensityInfo : public AFogVolumeDensityInfo
@@ -137,6 +142,12 @@ class UFogVolumeDensityComponent : public UActorComponent
 {
 public:
     //## BEGIN PROPS FogVolumeDensityComponent
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bEnabled:1;
+    SCRIPT_ALIGN;
+    FLinearColor ApproxFogLightColor;
+    FLOAT StartDistance;
+#else
     class UMaterialInterface* FogMaterial;
     class UMaterialInterface* DefaultFogVolumeMaterial;
     BITFIELD bEnabled:1;
@@ -147,6 +158,7 @@ public:
     FLinearColor ApproxFogLightColor;
     FLOAT StartDistance;
     FLOAT MaxDistance;
+#endif
     TArrayNoInit<class AActor*> FogVolumeActors;
     //## END PROPS FogVolumeDensityComponent
 
@@ -170,7 +182,11 @@ private:
 	 * Collision is disabled for the actor, each component gets assigned the default fog volume material,
 	 * lighting, shadowing, decal accepting, and occluding are disabled.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void SetFogActorDefaults();
+#else
 	void SetFogActorDefaults(const INT FogActorIndex);
+#endif
 
 protected:
 	// ActorComponent interface.
@@ -191,7 +207,9 @@ public:
 #endif
 
 	/** Returns FogMaterial if it is valid, otherwise DefaultFogVolumeMaterial */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UMaterialInterface*	GetMaterial() const;
+#endif
 };
 
 class UFogVolumeConeDensityComponent : public UFogVolumeDensityComponent
@@ -269,6 +287,7 @@ public:
 	virtual class FFogVolumeDensitySceneInfo* CreateFogVolumeDensityInfo(const UPrimitiveComponent* MeshComponent) const;
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 class UActorFactoryFogVolumeConstantDensityInfo : public UActorFactory
 {
 public:
@@ -315,6 +334,8 @@ public:
 #undef DECLARE_CASTED_CLASS
 #undef DECLARE_ABSTRACT_CLASS
 #undef DECLARE_ABSTRACT_CASTED_CLASS
+#endif
+
 #endif // !INCLUDED_ENGINE_FOGVOLUME_CLASSES
 #endif // !NAMES_ONLY
 
@@ -367,7 +388,9 @@ FNativeFunctionLookup GEngineUFogVolumeDensityComponentNatives[] =
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(AFogVolumeDensityInfo,FogVolumeDensityInfo,DensityComponent)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(AFogVolumeDensityInfo,FogVolumeDensityInfo,AutomaticMeshComponent)
+#endif
 VERIFY_CLASS_SIZE_NODIE(AFogVolumeDensityInfo)
 VERIFY_CLASS_SIZE_NODIE(AFogVolumeConeDensityInfo)
 VERIFY_CLASS_SIZE_NODIE(AFogVolumeConstantDensityInfo)
@@ -376,7 +399,9 @@ VERIFY_CLASS_SIZE_NODIE(AFogVolumeSphericalDensityInfo)
 VERIFY_CLASS_OFFSET_NODIE(UExponentialHeightFogComponent,ExponentialHeightFogComponent,FogHeight)
 VERIFY_CLASS_OFFSET_NODIE(UExponentialHeightFogComponent,ExponentialHeightFogComponent,LightInscatteringColor)
 VERIFY_CLASS_SIZE_NODIE(UExponentialHeightFogComponent)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UFogVolumeDensityComponent,FogVolumeDensityComponent,FogMaterial)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UFogVolumeDensityComponent,FogVolumeDensityComponent,FogVolumeActors)
 VERIFY_CLASS_SIZE_NODIE(UFogVolumeDensityComponent)
 VERIFY_CLASS_OFFSET_NODIE(UFogVolumeConeDensityComponent,FogVolumeConeDensityComponent,MaxDensity)

@@ -7,9 +7,13 @@
 #include "ScenePrivate.h"
 #include "EngineFogVolumeClasses.h"
 #include "EngineMaterialClasses.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(AFogVolumeDensityInfo);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void AFogVolumeDensityInfo::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
@@ -48,6 +52,7 @@ void AFogVolumeDensityInfo::PostEditImport()
 		SetupDefaultFogVolume();
 	}
 }
+#endif
 
 IMPLEMENT_CLASS(UFogVolumeDensityComponent);
 
@@ -99,9 +104,15 @@ void UFogVolumeDensityComponent::RemoveFogVolumeComponents()
  * Collision is disabled for the actor, each component gets assigned the default fog volume material,
  * lighting, shadowing, decal accepting, and occluding are disabled.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UFogVolumeDensityComponent::SetFogActorDefaults()
+{
+	for (INT FogActorIndex = 0; FogActorIndex < FogVolumeActors.Num(); ++FogActorIndex)
+#else
 void UFogVolumeDensityComponent::SetFogActorDefaults(const INT FogActorIndex)
 {
 	if (IsWithin<INT>(FogActorIndex, 0, FogVolumeActors.Num()))
+#endif
 	{
 		AActor* CurrentActor = FogVolumeActors(FogActorIndex);
 		if (CurrentActor)
@@ -126,22 +137,31 @@ void UFogVolumeDensityComponent::SetFogActorDefaults(const INT FogActorIndex)
 					CurrentComponent->bCastDynamicShadow = FALSE;
 					CurrentComponent->CastShadow = FALSE;
 					CurrentComponent->bUsePrecomputedShadows = FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+					CurrentComponent->bAcceptsDecals = FALSE;
+					CurrentComponent->bAcceptsDecalsDuringGameplay = FALSE;
+#else
 					CurrentComponent->bAcceptsStaticDecals = FALSE;
 					CurrentComponent->bAcceptsDynamicDecals = FALSE;
+#endif
 					CurrentComponent->bUseAsOccluder = FALSE;
 				}
 
 				UStaticMeshComponent* CurrentStaticMeshComponent = Cast<UStaticMeshComponent>(CurrentActor->Components(ComponentIndex));
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				USkeletalMeshComponent* CurrentSkeletalMeshComponent = Cast<USkeletalMeshComponent>(CurrentActor->Components(ComponentIndex));
+#endif
 
 				if (CurrentStaticMeshComponent)
 				{
 					CurrentStaticMeshComponent->WireframeColor = FColor(100,100,200,255);
 				}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				else if (CurrentSkeletalMeshComponent)
 				{
 					CurrentSkeletalMeshComponent->WireframeColor = FColor(100,100,200,255);
 				}
+#endif
 			}
 		}
 	}
@@ -153,6 +173,7 @@ void UFogVolumeDensityComponent::Attach()
 
 	if(bEnabled)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		AFogVolumeDensityInfo* FogOwner = CastChecked<AFogVolumeDensityInfo>(Owner);
 		// Setup the AutomaticMeshComponent
 		if (FogOwner->AutomaticMeshComponent)
@@ -178,6 +199,7 @@ void UFogVolumeDensityComponent::Attach()
 			Scene->AddFogVolume(this, FogOwner->AutomaticMeshComponent);
 		}
 
+#endif
 		AddFogVolumeComponents();
 	}
 }
@@ -186,20 +208,24 @@ void UFogVolumeDensityComponent::UpdateTransform()
 {
 	Super::UpdateTransform();
 	RemoveFogVolumeComponents();
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	AFogVolumeDensityInfo* FogOwner = CastChecked<AFogVolumeDensityInfo>(Owner);
 	if (FogOwner->AutomaticMeshComponent)
 	{
 		Scene->RemoveFogVolume(FogOwner->AutomaticMeshComponent);
 		FogOwner->AutomaticMeshComponent->FogVolumeComponent = NULL;
 	}
-
+#endif
 	if (bEnabled)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (FogOwner->AutomaticMeshComponent)
 		{
 			FogOwner->AutomaticMeshComponent->FogVolumeComponent = this;
 			Scene->AddFogVolume(this, FogOwner->AutomaticMeshComponent);
 		}
+#endif
 		AddFogVolumeComponents();
 	}
 }
@@ -208,13 +234,14 @@ void UFogVolumeDensityComponent::Detach( UBOOL bWillReattach )
 {
 	Super::Detach( bWillReattach );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	AFogVolumeDensityInfo* FogOwner = CastChecked<AFogVolumeDensityInfo>(Owner);
 	if (FogOwner->AutomaticMeshComponent)
 	{
 		Scene->RemoveFogVolume(FogOwner->AutomaticMeshComponent);
 		FogOwner->AutomaticMeshComponent->FogVolumeComponent = NULL;
 	}
-
+#endif
 	RemoveFogVolumeComponents();
 }
 
@@ -241,11 +268,15 @@ void UFogVolumeDensityComponent::PostEditChangeChainProperty(FPropertyChangedCha
 			FName PropertyName = MemberProperty->GetFName();
 			if (PropertyName == TEXT("FogVolumeActors"))
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				SetFogActorDefaults();
+#else
 				if (PropertyChangedEvent.ChangeType == EPropertyChangeType::ValueSet)
 				{
 					INT FogActorIndex = PropertyChangedEvent.GetArrayIndex(TEXT("FogVolumeActors"));
 					SetFogActorDefaults(FogActorIndex);
 				}
+#endif
 			}
 		}
 	}
@@ -290,6 +321,7 @@ void UFogVolumeDensityComponent::CheckForErrors()
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UMaterialInterface*	UFogVolumeDensityComponent::GetMaterial() const
 {
 	if (FogMaterial == NULL)
@@ -301,6 +333,7 @@ UMaterialInterface*	UFogVolumeDensityComponent::GetMaterial() const
 		return FogMaterial;
 	}
 }
+#endif
 
 IMPLEMENT_CLASS(AFogVolumeConstantDensityInfo);
 IMPLEMENT_CLASS(UFogVolumeConstantDensityComponent);
@@ -311,6 +344,9 @@ IMPLEMENT_CLASS(UFogVolumeConstantDensityComponent);
 */
 FFogVolumeDensitySceneInfo* UFogVolumeConstantDensityComponent::CreateFogVolumeDensityInfo(const UPrimitiveComponent* MeshComponent) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return new FFogVolumeConstantDensitySceneInfo(this, MeshComponent->Bounds.GetBox());
+#else
 	// Only create a density info if there is work to be done.
 	if( Density > 0 )
 	{
@@ -320,6 +356,7 @@ FFogVolumeDensitySceneInfo* UFogVolumeConstantDensityComponent::CreateFogVolumeD
 	{
 		return NULL;
 	}
+#endif
 }
 
 IMPLEMENT_CLASS(AFogVolumeLinearHalfspaceDensityInfo);
@@ -343,6 +380,9 @@ void UFogVolumeLinearHalfspaceDensityComponent::SetParentToWorld(const FMatrix& 
 */
 FFogVolumeDensitySceneInfo* UFogVolumeLinearHalfspaceDensityComponent::CreateFogVolumeDensityInfo(const UPrimitiveComponent* MeshComponent) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return new FFogVolumeLinearHalfspaceDensitySceneInfo(this, MeshComponent->Bounds.GetBox());
+#else
 	// Only create a density info if there is work to be done.
 	if( PlaneDistanceFactor > 0 )
 	{
@@ -352,6 +392,7 @@ FFogVolumeDensitySceneInfo* UFogVolumeLinearHalfspaceDensityComponent::CreateFog
 	{
 		return NULL;
 	}
+#endif
 }
 
 
@@ -366,8 +407,10 @@ void UFogVolumeSphericalDensityComponent::SetParentToWorld(const FMatrix& Parent
 
 void UFogVolumeSphericalDensityComponent::Attach()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Use the owner's scale to calculate SphereRadius
 	SphereRadius = 600.0f * Owner->DrawScale * (Owner->DrawScale3D.X + Owner->DrawScale3D.Y + Owner->DrawScale3D.Z) / 3.0f;
+#endif
 	Super::Attach();
 
 	if ( PreviewSphereRadius )
@@ -382,6 +425,9 @@ void UFogVolumeSphericalDensityComponent::Attach()
 */
 FFogVolumeDensitySceneInfo* UFogVolumeSphericalDensityComponent::CreateFogVolumeDensityInfo(const UPrimitiveComponent* MeshComponent) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return new FFogVolumeSphericalDensitySceneInfo(this, MeshComponent->Bounds.GetBox());
+#else
 	// Only create a density info if there is work to be done.
 	if( MaxDensity > 0 )
 	{
@@ -391,6 +437,7 @@ FFogVolumeDensitySceneInfo* UFogVolumeSphericalDensityComponent::CreateFogVolume
 	{
 		return NULL;
 	}
+#endif
 }
 
 IMPLEMENT_CLASS(AFogVolumeConeDensityInfo);
@@ -446,6 +493,9 @@ void UFogVolumeConeDensityComponent::Attach()
 */
 FFogVolumeDensitySceneInfo* UFogVolumeConeDensityComponent::CreateFogVolumeDensityInfo(const UPrimitiveComponent* MeshComponent) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return new FFogVolumeConeDensitySceneInfo(this, MeshComponent->Bounds.GetBox());
+#else
 	// Only create a density info if there is work to be done.
 	if( MaxDensity > 0 )
 	{
@@ -455,6 +505,92 @@ FFogVolumeDensitySceneInfo* UFogVolumeConeDensityComponent::CreateFogVolumeDensi
 	{
 		return NULL;
 	}
+#endif
 }
 
 
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UFogVolumeDensityComponent) == 0x7c);
+static_assert(offsetof(UFogVolumeDensityComponent, ApproxFogLightColor) == 0x5c);
+static_assert(offsetof(UFogVolumeDensityComponent, StartDistance) == 0x6c);
+static_assert(offsetof(UFogVolumeDensityComponent, FogVolumeActors) == 0x70);
+static_assert(sizeof(UFogVolumeConstantDensityComponent) == 0x80);
+static_assert(sizeof(UFogVolumeLinearHalfspaceDensityComponent) == 0x90);
+static_assert(sizeof(UFogVolumeSphericalDensityComponent) == 0x94);
+static_assert(sizeof(UFogVolumeConeDensityComponent) == 0xa4);
+static_assert(sizeof(AFogVolumeDensityInfo) == 0x1c8);
+static_assert(offsetof(AFogVolumeDensityInfo, DensityComponent) == 0x1c0);
+static_assert(sizeof(AFogVolumeConstantDensityInfo) == 0x1c8);
+static_assert(sizeof(AFogVolumeLinearHalfspaceDensityInfo) == 0x1c8);
+static_assert(sizeof(AFogVolumeSphericalDensityInfo) == 0x1c8);
+static_assert(sizeof(AFogVolumeConeDensityInfo) == 0x1c8);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassFogVolumeConeDensityComponent()
+{
+	return UFogVolumeConeDensityComponent::StaticClass();
+}
+
+UClass* StaticClassFogVolumeConeDensityInfo()
+{
+	return AFogVolumeConeDensityInfo::StaticClass();
+}
+
+UClass* StaticClassFogVolumeConstantDensityComponent()
+{
+	return UFogVolumeConstantDensityComponent::StaticClass();
+}
+
+UClass* StaticClassFogVolumeConstantDensityInfo()
+{
+	return AFogVolumeConstantDensityInfo::StaticClass();
+}
+
+UClass* StaticClassFogVolumeDensityInfo()
+{
+	return AFogVolumeDensityInfo::StaticClass();
+}
+
+UClass* StaticClassFogVolumeLinearHalfspaceDensityComponent()
+{
+	return UFogVolumeLinearHalfspaceDensityComponent::StaticClass();
+}
+
+UClass* StaticClassFogVolumeLinearHalfspaceDensityInfo()
+{
+	return AFogVolumeLinearHalfspaceDensityInfo::StaticClass();
+}
+
+UClass* StaticClassFogVolumeSphericalDensityComponent()
+{
+	return UFogVolumeSphericalDensityComponent::StaticClass();
+}
+
+UClass* StaticClassFogVolumeSphericalDensityInfo()
+{
+	return AFogVolumeSphericalDensityInfo::StaticClass();
+}
+
+}
+
+namespace
+{
+const Native* FindFogVolumeDensityComponentNative(const TCHAR* FunctionName)
+{
+	if (appStrcmp(FunctionName, TEXT("intUFogVolumeDensityComponentexecSetEnabled")) == 0)
+	{
+		static const Native SetEnabled = static_cast<Native>(&UFogVolumeDensityComponent::execSetEnabled);
+		return &SetEnabled;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailFogVolumeDensityComponentRegistrant(INT& Lookup)
+{
+	UFogVolumeDensityComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindFogVolumeDensityComponentNative);
+}
+#endif
