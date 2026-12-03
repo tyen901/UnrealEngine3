@@ -149,6 +149,9 @@ public:
 	void UpdateUI();
 	void UpdateDirtiedUI();
 	virtual void SetUp();
+#if UE3_RETAIL_TD
+	void OptionProxyInit();
+#endif
 	void SetStatusBarType( EStatusBar InStatusBar );
 	void SetViewportConfig( EViewportConfig InConfig );
 	FGetInfoRet GetInfo( INT Item );

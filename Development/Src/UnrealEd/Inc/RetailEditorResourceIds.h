@@ -85,6 +85,7 @@ enum EResourceId
 	ID_DlgTransform_OnApply = 0x1db7,
 	ID_DlgTransform_DeltaCheck = 0x1db8,
 
+	IDM_NEW_SHADER_EXPRESSION_START = 0x1fec,
 	IDM_VOLUME_CLASSES_START = 0x2092,
 	IDM_VOLUME_CLASSES_END = 0x20d2,
 	IDM_WINDOW_LIGHT_MANAGER = 0x20d5,

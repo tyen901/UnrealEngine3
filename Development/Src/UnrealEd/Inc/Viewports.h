@@ -223,7 +223,11 @@ public:
 	virtual ~FViewportConfig_Data();
 
 	void	SetTemplate( EViewportConfig InTemplate );
+#if UE3_RETAIL_TD
+	void	Apply( WxViewportsContainer* InParent );
+#else
 	void	Apply( WxViewportsContainer* InParent, UBOOL bFoundMaximizedViewport=FALSE );
+#endif
 	void	ResizeProportionally( FLOAT ScaleX, FLOAT ScaleY, UBOOL bRedraw=TRUE );
 	void	ToggleMaximize( FViewport* Viewport );
 	void	Layout();

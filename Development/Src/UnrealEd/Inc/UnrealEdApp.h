@@ -81,6 +81,7 @@ class WxUnrealEdApp :
 
 #if UE3_RETAIL_TD
 	void CreateTransformDialog();
+	void LoadMaterialEditorResources();
 #endif
 
 public:
@@ -111,6 +112,23 @@ public:
 	WxDlgBuildProgress* DlgBuildProgress;
 	WxStartupTipDialog* StartupTipDialog;
 	FAutoConvexCollision* AutoConvexHelper;
+
+#if UE3_RETAIL_TD
+	UTexture2D* MaterialEditor_RightHandleOn;
+	UTexture2D* MaterialEditor_RightHandle;
+	UTexture2D* MaterialEditor_RGBA;
+	UTexture2D* MaterialEditor_R;
+	UTexture2D* MaterialEditor_G;
+	UTexture2D* MaterialEditor_B;
+	UTexture2D* MaterialEditor_A;
+	UTexture2D* MaterialEditor_LeftHandle;
+	UTexture2D* MaterialEditor_ControlPanelFill;
+	UTexture2D* MaterialEditor_ControlPanelCap;
+	UTexture2D* UpArrow;
+	UTexture2D* DownArrow;
+	UTexture2D* MaterialEditor_LabelBackground;
+	UTexture2D* MaterialEditor_Delete;
+#endif
 
 	TMap<INT,UClass*> ShaderExpressionMap;		// For relating menu ID's to shader expression classes
 

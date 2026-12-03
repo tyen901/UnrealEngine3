@@ -1,5 +1,7 @@
 #pragma once
 
+class WxModeBar;
+
 namespace UE3::RetailUnrealEd
 {
 class FEdMode;
@@ -23,6 +25,9 @@ public:
 	virtual ~FEditorModeTools();
 	void Send(ECallbackEventType Event, UObject* Object) override;
 
+	void Init();
+	void SetModeBar(EEditorMode Mode, WxModeBar* ModeBar);
+	void AddInterpEditMode();
 	EEditorMode GetCurrentModeID() const;
 	void SetCurrentMode(EEditorMode Mode);
 	void SaveConfig();

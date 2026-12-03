@@ -16,3 +16,28 @@ public:
 
 	DECLARE_EVENT_TABLE()
 };
+
+class WxModeBarDefault : public WxModeBar
+{
+public:
+	WxModeBarDefault(wxWindow* Parent, wxWindowID Id);
+	~WxModeBarDefault() override;
+
+	DECLARE_EVENT_TABLE()
+};
+
+class WxModeBarTexture : public WxModeBar
+{
+public:
+	WxModeBarTexture(wxWindow* Parent, wxWindowID Id);
+	~WxModeBarTexture() override;
+
+	DECLARE_EVENT_TABLE()
+};
+
+class WxModeBarInterpEdit : public WxModeBar
+{
+public:
+	WxModeBarInterpEdit(wxWindow* Parent, wxWindowID Id);
+	~WxModeBarInterpEdit() override;
+};
