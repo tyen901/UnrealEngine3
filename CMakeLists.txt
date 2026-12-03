@@ -652,22 +652,30 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
 
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
         add_subdirectory(ThirdParty/UnrealEd/WxWidgets RetailWxWidgets)
+        add_library(RetailUnrealEdDesktop STATIC
+            "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
+            "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
+            "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailUnrealEdEngine.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp")
         add_library(RetailColladaFactory STATIC
             "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"
-            "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp"
-            "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
-            "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
-            "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp")
-        target_compile_features(RetailColladaFactory PRIVATE cxx_std_20)
-        target_include_directories(RetailColladaFactory PRIVATE
-            "${stock_ue3}/UnrealEd/Inc"
-            $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
-        target_compile_definitions(RetailColladaFactory PRIVATE
-            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
-        target_compile_options(RetailColladaFactory PRIVATE
-            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+            "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp")
+        foreach(retail_editor_target IN ITEMS RetailUnrealEdDesktop RetailColladaFactory)
+            target_compile_features(${retail_editor_target} PRIVATE cxx_std_20)
+            target_include_directories(${retail_editor_target} PRIVATE
+                "${stock_ue3}/UnrealEd/Inc"
+                $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
+            target_compile_definitions(${retail_editor_target} PRIVATE
+                $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
+            target_compile_options(${retail_editor_target} PRIVATE
+                $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+        endforeach()
+        target_link_libraries(RetailUnrealEdDesktop PUBLIC RetailWxWidgets)
         target_link_libraries(RetailColladaFactory PRIVATE
-            RetailColladaStaticMesh RetailColladaSkeletalMesh RetailWxWidgets)
+            RetailColladaStaticMesh RetailColladaSkeletalMesh RetailUnrealEdDesktop)
         target_link_libraries(UE3RetailRuntime INTERFACE RetailColladaFactory)
         get_target_property(retail_wx_runtime_dlls RetailWxWidgets RETAIL_RUNTIME_DLLS)
         set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_wx_runtime_dlls})
