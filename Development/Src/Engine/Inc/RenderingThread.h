@@ -6,6 +6,11 @@
 /** The rendering command queue. */
 extern FRingBuffer GRenderCommandBuffer;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+/** Keep render-thread tickables active while the game thread loads a map. */
+void SetRenderingTickablesDuringMapLoad(UBOOL bEnabled);
+#endif
+
 /**
  * Whether the renderer is currently running in a separate thread.
  * If this is false, then all rendering commands will be executed immediately instead of being enqueued in the rendering command buffer.

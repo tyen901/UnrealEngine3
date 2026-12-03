@@ -49,6 +49,18 @@ UBOOL GGameThreadWantsToSuspendRendering = FALSE;
  */
 UBOOL GIsRenderingThreadIdling = FALSE;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+FThreadSafeCounter GRenderingTickablesDuringMapLoad;
+}
+
+void SetRenderingTickablesDuringMapLoad(UBOOL bEnabled)
+{
+	GRenderingTickablesDuringMapLoad.Set(bEnabled);
+}
+#endif
+
 /** Whether the rendering thread is suspended (not even processing the tickables) */
 volatile INT GIsRenderingThreadSuspended = 0;
 
@@ -217,6 +229,13 @@ void RenderingThreadMain()
 				RenderingCommandByteCount += CommandSize;
 #endif
 			}
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (GRenderingTickablesDuringMapLoad.GetValue())
+			{
+				TickRenderingTickables();
+			}
+#endif
 
 			// Suspending loop.
 			{
