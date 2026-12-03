@@ -12,6 +12,41 @@
 #include "EngineSoundClasses.h"
 #include "UIScene.h"
 #include "FullScreenMovie.h"
+#include "UnCoreNative.h"
+
+IMPLEMENT_CLASS(UGameViewportClient);
+
+namespace
+{
+	const Native* FindGameViewportClientNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			Native Function;
+		};
+		static const FEntry Entries[] =
+		{
+			{ TEXT("intUGameViewportClientexecIsFullScreenViewport"), static_cast<Native>(&UGameViewportClient::execIsFullScreenViewport) },
+			{ TEXT("intUGameViewportClientexecGetViewportSize"), static_cast<Native>(&UGameViewportClient::execGetViewportSize) },
+			{ TEXT("intUGameViewportClientexecConsoleCommand"), static_cast<Native>(&UGameViewportClient::execConsoleCommand) }
+		};
+		for (const FEntry& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailGameViewportClientRegistrant(INT& Lookup)
+{
+	UGameViewportClient::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindGameViewportClientNative);
+}
 
 UBOOL GPrecacheNextFrame = FALSE;
 UBOOL GIsTiledScreenshot = FALSE;

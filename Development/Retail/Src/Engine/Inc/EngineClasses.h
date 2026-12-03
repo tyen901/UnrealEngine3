@@ -20813,16 +20813,6 @@ public:
 	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
 
 	/**
-	 * Helper function to toggles, enable or disable the specified show flag. Called by Exec().
-	 *
-	 * @param Cmd		Exec command line, as passed on from Exec().
-	 * @param Ar		Output device used for reporting the result.
-	 * @param SetMode	Specifies whether the flag should be toggled, enabled or disabled.
-	 * @return			TRUE if the flag was modified.
-	 */
-	UBOOL SetShowFlags(const TCHAR* Cmd,FOutputDevice& Ar, ESetMode SetMode );
-
-	/**
 	 * Set this GameViewportClient's viewport and viewport frame to the viewport specified
 	 */
 	virtual void SetViewportFrame( FViewportFrame* InViewportFrame );

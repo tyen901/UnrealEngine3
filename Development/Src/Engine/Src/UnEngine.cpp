@@ -501,6 +501,47 @@ UBOOL GShowUnitTimes = FALSE;
 UBOOL GShowUnitMaxTimes = FALSE;
 /** Whether to draw a simple unit time graph on the HUD */
 UBOOL GShowUnitTimeGraph = FALSE;
+#if UE3_RETAIL_TD
+UBOOL ExecRetailViewportStat(const TCHAR* Cmd)
+{
+	if (ParseCommand(&Cmd, TEXT("FPS")))
+	{
+		GShowFpsCounter ^= TRUE;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("LEVELS")))
+	{
+		GShowLevelStats = ~GShowLevelStats & RLS_All;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("LEVELSUNLOADED")))
+	{
+		GShowLevelStats = ~GShowLevelStats & RLS_Unloaded;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("LEVELSLOADED")))
+	{
+		GShowLevelStats = ~GShowLevelStats & RLS_Loaded;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("UNIT")))
+	{
+		GShowUnitTimes ^= RUS_Unit;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("XUNITX")))
+	{
+		GShowUnitTimes ^= RUS_Aligned;
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("XUNIT")))
+	{
+		GShowUnitTimes ^= RUS_Extended;
+		return TRUE;
+	}
+	return FALSE;
+}
+#endif
 /** Whether to filter unit time data for graphs/peaks; Default to filtered times as raw times are much too noisy in charts */
 UBOOL GShowRawUnitTimes = FALSE;
 /** Whether to show active sound waves */
@@ -3956,12 +3997,19 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GShowVersion ^= TRUE;
 			return TRUE;
 		}
+#if UE3_RETAIL_TD
+		else if (ExecRetailViewportStat(Temp))
+		{
+			return TRUE;
+		}
+#else
 		// Check for FPS counter
 		else if (ParseCommand(&Temp,TEXT("FPS")))
 		{
 			GShowFpsCounter ^= TRUE;
 			return TRUE;
 		}
+#endif
 		else if( ParseCommand(&Temp,TEXT("HITCHES")) )
 		{
 			GShowHitches ^= TRUE;
@@ -3989,38 +4037,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				GForceEnableScopedCycleStats--;
 			}
 		}
-#if UE3_RETAIL_TD
-		else if (ParseCommand(&Temp, TEXT("LEVELS")))
-		{
-			GShowLevelStats = ~GShowLevelStats & RLS_All;
-			return TRUE;
-		}
-		else if (ParseCommand(&Temp, TEXT("LEVELSUNLOADED")))
-		{
-			GShowLevelStats = ~GShowLevelStats & RLS_Unloaded;
-			return TRUE;
-		}
-		else if (ParseCommand(&Temp, TEXT("LEVELSLOADED")))
-		{
-			GShowLevelStats = ~GShowLevelStats & RLS_Loaded;
-			return TRUE;
-		}
-		else if (ParseCommand(&Temp, TEXT("UNIT")))
-		{
-			GShowUnitTimes ^= RUS_Unit;
-			return TRUE;
-		}
-		else if (ParseCommand(&Temp, TEXT("XUNITX")))
-		{
-			GShowUnitTimes ^= RUS_Aligned;
-			return TRUE;
-		}
-		else if (ParseCommand(&Temp, TEXT("XUNIT")))
-		{
-			GShowUnitTimes ^= RUS_Extended;
-			return TRUE;
-		}
-#else
+#if !UE3_RETAIL_TD
 		// Check for Level stats.
 		else if (ParseCommand(&Temp,TEXT("LEVELS")))
 		{
