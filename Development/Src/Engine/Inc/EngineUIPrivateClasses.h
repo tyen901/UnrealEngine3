@@ -231,6 +231,9 @@ public:
 	virtual UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
 	virtual void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields);
 	virtual UUIDataProvider* GetDefaultDataProvider();
+	virtual UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue);
+	virtual UBOOL ParseDataStoreReference(const FString& FieldReference,
+		UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex);
 	static UBOOL ParseNextDataTag(FString& FieldReference, FString& OutTag);
 	DECLARE_FUNCTION(execGetFieldValueFromScript);
 #endif

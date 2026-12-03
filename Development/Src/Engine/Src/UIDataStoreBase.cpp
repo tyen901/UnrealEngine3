@@ -92,6 +92,73 @@ UBOOL UUIDataProvider::ParseNextDataTag(FString& FieldReference, FString& OutTag
 	return TRUE;
 }
 
+UBOOL UUIDataProvider::GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue)
+{
+	UUIDataProvider* Provider = NULL;
+	INT ArrayIndex = INDEX_NONE;
+	FString FieldName;
+	return ParseDataStoreReference(FieldReference, Provider, FieldName, ArrayIndex)
+		&& Provider && Provider->GetFieldValue(FieldName, OutValue, ArrayIndex);
+}
+
+namespace
+{
+INT ConsumeDataStoreArrayIndex(FString& Tag)
+{
+	const INT Separator = Tag.InStr(TEXT(";"));
+	if (Separator == INDEX_NONE)
+	{
+		return INDEX_NONE;
+	}
+
+	const INT ArrayIndex = appAtoi(*Tag + Separator + 1);
+	Tag = Tag.Left(Separator);
+	return ArrayIndex;
+}
+}
+
+UBOOL UUIDataProvider::ParseDataStoreReference(const FString& FieldReference,
+	UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex)
+{
+	FString Remainder = FieldReference;
+	FString Tag;
+	if (!ParseNextDataTag(Remainder, Tag))
+	{
+		if (!Tag.Len())
+		{
+			return FALSE;
+		}
+		OutProvider = GetDefaultDataProvider();
+		OutArrayIndex = ConsumeDataStoreArrayIndex(Tag);
+		OutFieldName = Tag;
+		return TRUE;
+	}
+
+	const INT ArrayIndex = ConsumeDataStoreArrayIndex(Tag);
+	const FName FieldTag(*Tag);
+	TArray<FUIDataProviderField> Fields;
+	GetSupportedDataFields(Fields);
+	for (INT Index = 0; Index < Fields.Num(); ++Index)
+	{
+		const FUIDataProviderField& Field = Fields(Index);
+		if (Field.FieldTag != FieldTag)
+		{
+			continue;
+		}
+		if (Field.FieldType == DATATYPE_Provider || Field.FieldType == DATATYPE_ProviderCollection)
+		{
+			const INT ProviderIndex = ArrayIndex == INDEX_NONE ? 0 : ArrayIndex;
+			if (Field.FieldProviders.IsValidIndex(ProviderIndex))
+			{
+				return Field.FieldProviders(ProviderIndex)->ParseDataStoreReference(Remainder,
+					OutProvider, OutFieldName, OutArrayIndex);
+			}
+		}
+		break;
+	}
+	return FALSE;
+}
+
 DECLARE_FUNCTION(UUIDataProvider::execGetFieldValueFromScript)
 {
 	P_GET_STR(FieldName);
