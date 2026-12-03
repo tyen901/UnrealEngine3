@@ -1601,6 +1601,7 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 					const UBOOL bIsTargetTexture = (!TargetTexture || TargetTexture == Texture2D);
 					UBOOL bShouldHandleTexture = (Texture2D && bIsTargetTexture);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					// Check if this is a lightmap/shadowmap that shouldn't be streamed.
 					if ( bShouldHandleTexture )
 					{
@@ -1612,6 +1613,7 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 							bShouldHandleTexture			= FALSE;
 						}
 					}
+#endif
 
 					// Check if this is a duplicate texture
 					if (bShouldHandleTexture)
