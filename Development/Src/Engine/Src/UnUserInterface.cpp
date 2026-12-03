@@ -141,6 +141,7 @@ void UGameUISceneClient::NotifyViewportResized( FViewport* SceneViewport )
 #endif
 
 
+#if !UE3_RETAIL_TD
 /**
  * Resets the time and mouse position values used for simulating double-click events to the current value or invalid values.
  */
@@ -169,7 +170,7 @@ UBOOL UGameUISceneClient::ShouldSimulateDoubleClick() const
 		&&	Abs(MousePosition.X - DoubleClickStartPosition.X) <= UIController->DoubleClickPixelTolerance
 		&&	Abs(MousePosition.Y - DoubleClickStartPosition.Y) <= UIController->DoubleClickPixelTolerance;
 }
-
+#endif
 
 #if !UE3_RETAIL_TD
 /**

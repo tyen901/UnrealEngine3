@@ -681,6 +681,128 @@ UBOOL UGameUISceneClient::IsUIActive(DWORD Flags) const
 	return FALSE;
 }
 
+namespace
+{
+constexpr FLOAT InitialInputRepeatDelayScale = 1.5f;
+constexpr FLOAT SubsequentInputRepeatDelayScale = 0.5f;
+}
+
+void UGameUISceneClient::ResetDoubleClickTracking(UBOOL bClearValues)
+{
+	DoubleClickStartTime = bClearValues ? -1.0 : appSeconds();
+	DoubleClickStartPosition = bClearValues ? FIntPoint(INDEX_NONE, INDEX_NONE) : MousePosition;
+}
+
+UBOOL UGameUISceneClient::ShouldSimulateDoubleClick() const
+{
+	const UUIInteraction* Controller = GetOuterUUIInteraction();
+	return appSeconds() - DoubleClickStartTime < Controller->DoubleClickTriggerSeconds
+		&& Abs(MousePosition.X - DoubleClickStartPosition.X) <= Controller->DoubleClickPixelTolerance
+		&& Abs(MousePosition.Y - DoubleClickStartPosition.Y) <= Controller->DoubleClickPixelTolerance;
+}
+
+UBOOL UUIInteraction::InputKey(INT ControllerId, FName Key, EInputEvent Event,
+	FLOAT AmountDepressed, UBOOL bGamepad)
+{
+	const UBOOL bMouseButton = SupportedDoubleClickKeys.ContainsItem(Key);
+	UBOOL bHandled = FALSE;
+	if (bProcessInput && SceneClient)
+	{
+		if (bMouseButton)
+		{
+			const DOUBLE Now = appSeconds();
+			if (Event == IE_Pressed)
+			{
+				if (SceneClient->ShouldSimulateDoubleClick())
+				{
+					Event = IE_DoubleClick;
+				}
+				MouseButtonRepeatInfo.CurrentRepeatKey = Key;
+				MouseButtonRepeatInfo.NextRepeatTime = Now + MouseButtonRepeatDelay * InitialInputRepeatDelayScale;
+			}
+			else if (Event == IE_Repeat)
+			{
+				if (MouseButtonRepeatInfo.CurrentRepeatKey != Key)
+				{
+					Event = IE_Pressed;
+					MouseButtonRepeatInfo.CurrentRepeatKey = Key;
+					MouseButtonRepeatInfo.NextRepeatTime = Now + MouseButtonRepeatDelay * InitialInputRepeatDelayScale;
+				}
+				else if (Now < MouseButtonRepeatInfo.NextRepeatTime)
+				{
+					bHandled = TRUE;
+				}
+				else
+				{
+					MouseButtonRepeatInfo.NextRepeatTime = Now + MouseButtonRepeatDelay * SubsequentInputRepeatDelayScale;
+				}
+			}
+		}
+
+		bHandled = bHandled || SceneClient->InputKey(ControllerId, Key, Event, AmountDepressed, bGamepad);
+		if (bMouseButton && (Event == IE_Pressed || Event == IE_DoubleClick))
+		{
+			SceneClient->ResetDoubleClickTracking(Event == IE_DoubleClick);
+		}
+	}
+	return bHandled || (bMouseButton && Event == IE_Repeat);
+}
+
+UBOOL UUIInteraction::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamepad)
+{
+	if (!bProcessInput || !SceneClient)
+	{
+		return FALSE;
+	}
+
+	UBOOL bHandled = FALSE;
+	const FUIAxisEmulationDefinition* Definition = AxisEmulationDefinitions.Find(Key);
+	if (Definition && Definition->bEmulateButtonPress)
+	{
+		const INT PlayerIndex = GetPlayerIndex(ControllerId);
+		if (PlayerIndex >= 0 && PlayerIndex < ARRAY_COUNT(AxisInputEmulation) && AxisInputEmulation[PlayerIndex].bEnabled)
+		{
+			FUIAxisEmulationData& Emulation = AxisInputEmulation[PlayerIndex];
+			EInputEvent Event = IE_MAX;
+			if (Abs(Delta) >= UIJoystickDeadZone)
+			{
+				Event = Emulation.CurrentRepeatKey == Key ? IE_Repeat : IE_Pressed;
+				Emulation.CurrentRepeatKey = Key;
+			}
+			else if (Emulation.CurrentRepeatKey == Key)
+			{
+				Event = IE_Released;
+				Emulation.CurrentRepeatKey = NAME_None;
+			}
+			else
+			{
+				bHandled = bCaptureUnprocessedInput;
+			}
+
+			const DOUBLE Now = appSeconds();
+			if (Event == IE_Repeat)
+			{
+				if (Now < Emulation.NextRepeatTime)
+				{
+					return TRUE;
+				}
+				Emulation.NextRepeatTime = Now + AxisRepeatDelay * SubsequentInputRepeatDelayScale;
+			}
+			else if (Event == IE_Pressed)
+			{
+				Emulation.NextRepeatTime = Now + AxisRepeatDelay * InitialInputRepeatDelayScale;
+			}
+
+			if (Event != IE_MAX)
+			{
+				const FName EmulatedKey = Definition->InputKeyToEmulate[Delta > 0.0f ? 0 : 1];
+				bHandled = SceneClient->InputKey(ControllerId, EmulatedKey, Event, static_cast<FLOAT>(bGamepad), FALSE);
+			}
+		}
+	}
+	return bHandled || SceneClient->InputAxis(ControllerId, Key, Delta, DeltaTime, bGamepad);
+}
+
 void UUIInteraction::Render(FCanvas* Canvas)
 {
 	if (!SceneClient->bInputIntercepted || SceneClient->bIgnoreInputIntercepted)

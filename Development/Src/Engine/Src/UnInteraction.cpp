@@ -453,6 +453,7 @@ INT UUIInteraction::GetPlayerIndex( ULocalPlayer* Player )
 	return Result;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Check a key event received by the viewport.
  *
@@ -529,7 +530,9 @@ UBOOL UUIInteraction::InputKey(INT ControllerId,FName Key,EInputEvent Event,FLOA
 
 	return bResult;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 /**
  * Check an axis movement received by the viewport.
  *
@@ -651,6 +654,7 @@ UBOOL UUIInteraction::InputAxis(INT ControllerId,FName Key,FLOAT Delta,FLOAT Del
 
 	return bResult;
 }
+#endif
 
 /**
  * Check a character input received by the viewport.
