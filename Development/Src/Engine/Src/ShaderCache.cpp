@@ -20,6 +20,16 @@ UClass* StaticClassShaderCache()
 }
 }
 
+static void SerializeShaderRecords(const TMap<FGuid,FShader*>& InShaders,FArchive& Ar,
+	const TMap<FShaderType*,DWORD>* SourceCRCs);
+
+template<typename Type>
+static UBOOL HasOutdatedRetailShaderSource(Type* ShaderType,const TMap<Type*,DWORD>& SourceCRCs)
+{
+	const DWORD* SavedCRC = SourceCRCs.Find(ShaderType);
+	return SavedCRC && *SavedCRC != UE3::RetailShaderArchive::GetShaderFileCRC(ShaderType->GetShaderFilename());
+}
+
 template<typename Type>
 static void CopyMissingRetailShaderCRCs(TMap<Type*,DWORD>& Dest,const TMap<Type*,DWORD>& Source)
 {
@@ -719,8 +729,9 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 	Platform = DecodedPlatform;
 
 	Ar << ShaderTypeCRCs << VertexFactoryTypeCRCs;
+	const UBOOL bReloadChangedShaders = ShouldReloadChangedShaders();
 	TMap<FGuid,FShader*> ShaderRecords;
-	SerializeShaders(ShaderRecords,Ar);
+	SerializeShaderRecords(ShaderRecords,Ar,bReloadChangedShaders ? &ShaderTypeCRCs : NULL);
 #else
 	if (Ar.Ver() < VER_SHADER_CACHE_PRIORITY)
 	{
@@ -762,6 +773,21 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 	INT NumMaterialShaderMaps = 0;
 	INT NumRedundantMaterialShaderMaps = 0;
 	Ar << NumMaterialShaderMaps;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TArray<FVertexFactoryType*> OutdatedVertexFactories;
+	if (bReloadChangedShaders && NumMaterialShaderMaps > 0)
+	{
+		for (TLinkedList<FVertexFactoryType*>::TIterator It(FVertexFactoryType::GetTypeList());It;It.Next())
+		{
+			FVertexFactoryType* VertexFactory = *It;
+			if (HasOutdatedRetailShaderSource(VertexFactory,VertexFactoryTypeCRCs))
+			{
+				OutdatedVertexFactories.AddItem(VertexFactory);
+				OutdatedVFTypes.AddItem(VertexFactory->GetName());
+			}
+		}
+	}
+#endif
 
 	// One cannot delete these right away, as they are used in a many-to-one relationship on load
 	TArray<FMaterialShaderMap*> DeferredDeleteMaterialShaderMaps;
@@ -875,6 +901,11 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 			{
 				delete MaterialShaderIndex;
 				return;
+			}
+
+			for (INT Index = 0;Index < OutdatedVertexFactories.Num();Index++)
+			{
+				MaterialShaderIndex->FlushShadersByVertexFactoryType(OutdatedVertexFactories(Index));
 			}
 #endif
 
@@ -1388,8 +1419,14 @@ private:
  *	@param	InShaders				The shaders to serialize.
  *	@param	Ar						The archive to serialize them to.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+static void SerializeShaderRecords(const TMap<FGuid,FShader*>& InShaders,FArchive& Ar,
+	const TMap<FShaderType*,DWORD>* SourceCRCs)
+#else
 void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
+#endif
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Whether to generate or use automatic shader versioning data
 	UBOOL bSerializeAutomaticVersioningData = FALSE;
 #if !CONSOLE
@@ -1400,6 +1437,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 		// Only use automatic versioning on PC, but not when saving shaders into a cooked package for a non-PC platform
 		bSerializeAutomaticVersioningData = TRUE;
 	}
+#endif
 #endif
 
 	if (Ar.IsSaving())
@@ -1480,6 +1518,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 			FGuid ShaderId;
 			Ar << ShaderType << ShaderId;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			FSHAHash SavedHash;
 			if (Ar.Ver() < VER_FIXED_AUTO_SHADER_VERSIONING)
 			{
@@ -1490,6 +1529,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 				// Load the hash of the shader's files that it was compiled with
 				Ar << SavedHash;
 			}
+#endif
 
 			// Deserialize the offset of the next shader.
 			INT SkipOffset = 0;
@@ -1514,15 +1554,17 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 					Ar.Seek(SkipOffset);
 					NumRedundantShaders++;
 				}
-#if !UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_NATIVE_LOOKUP
+				else if (SourceCRCs && HasOutdatedRetailShaderSource(ShaderType,*SourceCRCs))
+#else
 				else if (ShouldReloadChangedShaders() && SavedHash != CurrentHash)
+#endif
 				{
 					// If the shader has changed since it was last compiled, skip it.
 					Ar.Seek(SkipOffset);
 					NumLegacyShaders++;
 					OutdatedShaderTypes.AddUniqueItem(FString(ShaderType->GetName()));
 				}
-#endif
 				else if ((Ar.Ver() < ShaderType->GetMinPackageVersion()) || (Ar.LicenseeVer() < ShaderType->GetMinLicenseePackageVersion()))
 				{
 					// If the shader type's serialization is compatible with the version the shader was saved in, skip it.
@@ -1534,6 +1576,9 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 					// Create a new instance of the shader type.
 					Shader = ShaderType->ConstructForDeserialization();
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(Ar);
+#else
 					TArray<WORD> Serializations;
 					if (Ar.Ver() >= VER_FIXED_AUTO_SHADER_VERSIONING)
 					{
@@ -1541,9 +1586,6 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 						Ar << Serializations;
 					}
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(Ar);
-#else
 					FShaderLoadArchive LoadArchive(Ar, Serializations, bSerializeAutomaticVersioningData);
 					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(LoadArchive) || LoadArchive.HadSerializationMismatch();
 #endif
@@ -1593,6 +1635,13 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 		}
 	}
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void SerializeShaders(const TMap<FGuid,FShader*>& InShaders,FArchive& Ar)
+{
+	SerializeShaderRecords(InShaders,Ar,NULL);
+}
+#endif
 
 /**
  * Returns the reference shader cache for the passed in platform
