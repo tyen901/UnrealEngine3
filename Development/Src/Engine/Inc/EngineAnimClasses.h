@@ -5211,7 +5211,9 @@ AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execRemoveMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execAddMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodePose,-1,execSetMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeWeight,-1,execSetNodeWeight);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(USkelControlBase,-1,execGetControlMetadataWeight);
+#endif
 AUTOGENERATE_FUNCTION(USkelControlBase,-1,execSetSkelControlStrength);
 AUTOGENERATE_FUNCTION(USkelControlBase,-1,execSetSkelControlActive);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execCanLookAtPoint);
@@ -5538,7 +5540,9 @@ FNativeFunctionLookup GEngineUMorphNodeWeightNatives[] =
 
 FNativeFunctionLookup GEngineUSkelControlBaseNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(USkelControlBase, execGetControlMetadataWeight)
+#endif
 	MAP_NATIVE(USkelControlBase, execSetSkelControlStrength)
 	MAP_NATIVE(USkelControlBase, execSetSkelControlActive)
 	{NULL, NULL}

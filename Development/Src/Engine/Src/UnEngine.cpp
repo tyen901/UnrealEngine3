@@ -5360,6 +5360,7 @@ UBOOL UEngine::ExecMemFunctions( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // WITH_GFx
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("TVisualizeSkeletalMeshTickOptimization")) )
 	{
 		extern UBOOL GVisualizeSkeletalMeshTickOptimization;
@@ -5389,6 +5390,7 @@ UBOOL UEngine::ExecMemFunctions( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT( "Visualization for skeletal mesh tick optimization is %s" ), GVisualizeSkeletalMeshTickOptimization == TRUE ? TEXT( "enabled" ) : TEXT( "disabled" ) );
 		return TRUE;
 	}
+#endif
 #endif // !FINAL_RELEASE
 
 	return FALSE;
