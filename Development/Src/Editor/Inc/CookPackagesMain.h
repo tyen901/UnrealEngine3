@@ -40,6 +40,7 @@ struct FOpenCookPackage
 	UObjectReferencer* ExportRoot = NULL;
 	UWorld* World = NULL;
 	DWORD InitialPackageFlags = 0;
+	INT SourcePackageIndex = INDEX_NONE;
 	FFilename SourceFilename;
 	FFilename DestinationFilename;
 	UBOOL bSeekFree = FALSE;
@@ -67,6 +68,13 @@ struct FCookPackagesMain
 		FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
 		FCookerTextureFileCache& TextureCache) const;
 
+private:
+	ECookPackageWrite WriteLocalizedExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+		FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
+	ECookPackageWrite WritePreparedPackage(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+		FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
+
+public:
 	FCookPackagePlan Plan;
 	TArray<FString> MultiplayerSoundCues;
 	TArray<FString> MultiplayerSoundObjects;

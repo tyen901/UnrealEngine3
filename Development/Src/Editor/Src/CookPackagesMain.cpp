@@ -19,6 +19,45 @@ namespace UE3::RetailEditor
 {
 namespace
 {
+UBOOL HasLocalizedExports(UPackage& Package)
+{
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (Object->IsLocalizedResource() && (Object->IsIn(&Package) || Object->HasAnyFlags(RF_ForceTagExp))
+			&& !Object->HasAnyFlags(RF_MarkedByCooker))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL HasSourceExportsForLanguage(UPackage& Package, const TCHAR* Language)
+{
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (!Object->IsLocalizedResource() || !(Object->IsIn(&Package) || Object->HasAnyFlags(RF_ForceTagExp))
+			|| Object->HasAnyFlags(RF_MarkedByCooker))
+		{
+			continue;
+		}
+
+		const FString SourcePackageName = Object->GetOutermost()->GetName();
+		FString SourceFilename;
+		if (GPackageFileCache->FindPackageFile(*SourcePackageName, NULL, SourceFilename))
+		{
+			const FFilename PackageName = FPackageFileCache::PackageFromPath(*SourcePackageName);
+			if (SourceFilename.InStr(PackageName.GetLocalizedFilename(Language), FALSE, TRUE) != INDEX_NONE)
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
 class FTextureOnlyCookExports
 {
 public:
@@ -229,6 +268,7 @@ ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesO
 	const INT FirstIndex = PackageIndex;
 	const FPackageToCook& First = Plan.Packages(PackageIndex);
 	Result = FOpenCookPackage();
+	Result.SourcePackageIndex = FirstIndex;
 	Result.SourceFilename = First.SourceFilename;
 	Result.DestinationFilename = First.DestinationFilename;
 	Result.bSeekFree = First.bSeekFree;
@@ -408,19 +448,83 @@ void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Option
 	}
 }
 
-ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
-	FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
-	FCookerTextureFileCache& TextureCache) const
+ECookPackageWrite FCookPackagesMain::WriteLocalizedExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
 {
-	UPackage& Package = *Work.Package;
-	if (Options.bSkipSavingMaps && Work.World)
+	const UBOOL bIsGameScript = Work.bNativeScript && Work.SourcePackageIndex == Plan.FirstGameScriptPackage;
+	if (!Work.bSeekFree || (Work.bNativeScript && !bIsGameScript) || !HasLocalizedExports(*Work.Package))
 	{
-		Package.PackageFlags = Work.InitialPackageFlags;
 		return ECookPackageWrite::Skipped;
 	}
 
+	const TCHAR* Language = UObject::GetLanguage();
+	if (appStricmp(Language, TEXT("INT")) != 0 && !HasSourceExportsForLanguage(*Work.Package, Language))
+	{
+		return ECookPackageWrite::Skipped;
+	}
+
+	const FFilename LocalizedName = FFilename(Work.DestinationFilename.GetBaseFilename() + LOCALIZED_SEEKFREE_SUFFIX)
+		.GetLocalizedFilename();
+	FOpenCookPackage Localized;
+	Localized.Package = UObject::CreatePackage(NULL, *LocalizedName);
+	Localized.InitialPackageFlags = Localized.Package->PackageFlags;
+	Localized.Package->PackageFlags |= PKG_Cooked | PKG_DisallowLazyLoading | PKG_RequireImportsAlreadyLoaded
+		| PKG_ServerSideOnly;
+	if (!Work.bNeverCompress)
+	{
+		Localized.Package->PackageFlags |= Work.bFullyCompressed ? PKG_StoreFullyCompressed : PKG_StoreCompressed;
+	}
+	Localized.DestinationFilename = Work.DestinationFilename.GetPath()
+		* (LocalizedName + (Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx")));
+	Localized.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
+		Localized.Package, NAME_None, RF_Cooked);
+
+	for (FObjectIterator It; It; ++It)
+	{
+		if (It->IsLocalizedResource() && It->HasAnyFlags(RF_ForceTagExp))
+		{
+			Localized.ExportRoot->ReferencedObjects.AddItem(*It);
+		}
+	}
+
+	const ECookPackageWrite Result = WritePreparedPackage(Options, Localized, Assets, CookerData, TextureCache);
+	for (INT Index = 0; Index < Localized.ExportRoot->ReferencedObjects.Num(); ++Index)
+	{
+		UObject* Object = Localized.ExportRoot->ReferencedObjects(Index);
+		Object->ClearFlags(RF_ForceTagExp);
+		if (bIsGameScript && Object->HasAnyFlags(RF_TagExp))
+		{
+			Object->SetFlags(RF_MarkedByCooker);
+		}
+	}
+	return Result;
+}
+
+ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
+{
+	if (Work.World && Work.World->PersistentLevel)
+	{
+		Work.World->PersistentLevel->BuildPhysStaticMeshCache();
+		Work.World->PersistentLevel->ClearComponents();
+	}
+
+	const ECookPackageWrite Localized = WriteLocalizedExports(Options, Work, Assets, CookerData, TextureCache);
+	if (Localized == ECookPackageWrite::Failed || (Options.bSkipSavingMaps && Work.World))
+	{
+		Work.Package->PackageFlags = Work.InitialPackageFlags;
+		return Localized;
+	}
+
+	CookerData.SetFileTime(*Work.DestinationFilename, GFileManager->GetFileTimestamp(*Work.SourceFilename));
+	return WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache);
+}
+
+ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
+{
+	UPackage& Package = *Work.Package;
 	const TCHAR* Filename = *Work.DestinationFilename;
-	CookerData.SetFileTime(Filename, GFileManager->GetFileTimestamp(*Work.SourceFilename));
 	if (Work.bNeverCompress)
 	{
 		Package.PackageFlags &= ~(PKG_StoreCompressed | PKG_StoreFullyCompressed);
