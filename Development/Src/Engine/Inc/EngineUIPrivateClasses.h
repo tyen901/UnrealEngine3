@@ -119,6 +119,22 @@ public:
 #if UE3_RETAIL_TD
 struct FUIStringNode;
 
+enum EUIDataProviderFieldType
+{
+	DATATYPE_Property,
+	DATATYPE_Provider,
+	DATATYPE_RangeProperty,
+	DATATYPE_Collection,
+	DATATYPE_ProviderCollection
+};
+
+struct FUIDataProviderField
+{
+	FName FieldTag;
+	BYTE FieldType;
+	TArray<class UUIDataProvider*> FieldProviders;
+};
+
 struct FUIProviderScriptFieldValue
 {
 	FName PropertyTag;
