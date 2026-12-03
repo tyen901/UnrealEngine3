@@ -40,6 +40,7 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 {
 #if UE3_RETAIL_NATIVE_LOOKUP
 	{ SST_BOOL, SSI_PREFERENCE, TEXT("PhysXEnhanced"), &GSystemSettings.bPhysXEnhanced, &SimpleBool, TEXT("Use enhanced PhysX effects.") },
+	{ SST_BOOL, SSI_PREFERENCE, TEXT("TdBicubicFiltering"), &GSystemSettings.bTdBicubicFiltering, &SimpleBool, TEXT("Use bicubic filtering for static mesh lightmaps.") },
 #endif
 	/** Whether to allow static decals.	*/
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "StaticDecals" ), &GSystemSettings.bAllowStaticDecals, &SimpleBool, TEXT( "Whether to allow static decals." ) },

@@ -232,6 +232,7 @@ public:
 	UBOOL	bAllowSpeedTreeFronds;
 #if UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bPhysXEnhanced;
+	UBOOL bTdBicubicFiltering;
 #endif
 	/** Whether to allow static decals.									*/
 	UBOOL	bAllowStaticDecals;

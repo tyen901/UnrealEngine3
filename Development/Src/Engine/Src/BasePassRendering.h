@@ -24,7 +24,7 @@ extern UBOOL MeshSupportsDeferredLighting(const FMaterial* Material, const FPrim
 /** Returns TRUE if the engine should use deferred shading instead of forward lighting. */
 inline UBOOL ShouldUseDeferredShading()
 {
-#if CONSOLE
+#if CONSOLE || UE3_RETAIL_NATIVE_LOOKUP
 	return FALSE;
 #else
 	return GAllowDeferredShading && GRHIShaderPlatform == SP_PCD3D_SM5;
@@ -172,7 +172,7 @@ private:
 	typename FogDensityPolicyType::ShaderParametersType FogVolumeParameters;
 };
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 
 /**
  * The base shader type for hull shaders.
@@ -439,7 +439,7 @@ private:
 
 /** The concrete base pass pixel shader type, parameterized by whether sky lighting is needed. */
 #if UE3_RETAIL_NATIVE_LOOKUP
-template<typename LightMapPolicyType,UBOOL bEnableSkyLight,UBOOL bBicubicFiltering=FALSE>
+template<typename LightMapPolicyType,UBOOL bEnableSkyLight,UBOOL bBicubicFiltering>
 #else
 template<typename LightMapPolicyType,UBOOL bEnableSkyLight>
 #endif
@@ -515,6 +515,9 @@ public:
 		LightMapPolicyType InLightMapPolicy,
 		EBlendMode InBlendMode,
 		UBOOL bInEnableSkyLight,
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UBOOL bBicubicFilteringEligible,
+#endif
 		UBOOL bOverrideWithShaderComplexity = FALSE,
 		UBOOL bInDrawLitTranslucencyUnlit = TRUE,
 		UBOOL bInRenderingToLowResTranslucency = FALSE,
@@ -532,7 +535,7 @@ public:
 		bShouldOverwriteTranslucentAlpha(bInShouldOverwriteTranslucentAlpha),
 		bAllowGlobalFog(bInAllowGlobalFog)
 	{
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		HullShader = NULL;
 		DomainShader = NULL;
 	
@@ -549,6 +552,21 @@ public:
 #endif
 		VertexShader = InMaterialResource.GetShader<TBasePassVertexShader<LightMapPolicyType,FogDensityPolicyType> >(InVertexFactory->GetType());
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		FVertexFactoryType* const VertexFactoryType = InVertexFactory->GetType();
+		const auto SelectPixelShader = [&]<UBOOL bBicubicFiltering>()
+			-> TBasePassPixelShaderBaseType<LightMapPolicyType>*
+		{
+			if (bEnableSkyLight)
+			{
+				return InMaterialResource.GetShader<TBasePassPixelShader<LightMapPolicyType,TRUE,bBicubicFiltering> >(VertexFactoryType);
+			}
+			return InMaterialResource.GetShader<TBasePassPixelShader<LightMapPolicyType,FALSE,bBicubicFiltering> >(VertexFactoryType);
+		};
+		PixelShader = GSystemSettings.bTdBicubicFiltering && bBicubicFilteringEligible
+			? SelectPixelShader.template operator()<TRUE>()
+			: SelectPixelShader.template operator()<FALSE>();
+#else
 		// Find the appropriate shaders based on whether sky lighting is needed.
 		if (bEnableSkyLight)
 		{
@@ -558,6 +576,7 @@ public:
 		{
 			PixelShader = InMaterialResource.GetShader<TBasePassPixelShader<LightMapPolicyType,FALSE> >(InVertexFactory->GetType());
 		}
+#endif
 	}
 
 	// FMeshDrawingPolicy interface.
@@ -582,7 +601,7 @@ public:
 			return FMeshDrawingPolicy::Matches(Other) &&
 				VertexShader == Other.VertexShader &&
 				PixelShader == Other.PixelShader &&
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 				HullShader == Other.HullShader &&
 				DomainShader == Other.DomainShader &&
 #endif
@@ -599,7 +618,7 @@ public:
 	void DrawShared(const FSceneView* View,FBoundShaderStateRHIParamRef BoundShaderState) const
 	{
 		VertexShader->SetParameters(VertexFactory, MaterialRenderProxy, *MaterialResource, *View, bAllowGlobalFog);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		if (HullShader)
 		{
 			HullShader->SetParameters(MaterialRenderProxy, *View);
@@ -779,7 +798,7 @@ public:
 #endif
 		FBoundShaderStateRHIRef BoundShaderState;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		BoundShaderState = RHICreateBoundShaderStateD3D11(
 			VertexDeclaration, 
 			StreamStrides, 
@@ -821,7 +840,7 @@ public:
 			MaterialRenderProxy,
 			ElementData.LightMapElementData);
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 		if(HullShader && DomainShader)
 		{
 			// Set the fog volume parameters.
@@ -890,7 +909,7 @@ public:
 		{
 			COMPAREDRAWINGPOLICYMEMBERS(VertexShader);
 			COMPAREDRAWINGPOLICYMEMBERS(PixelShader);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 			COMPAREDRAWINGPOLICYMEMBERS(HullShader);
 			COMPAREDRAWINGPOLICYMEMBERS(DomainShader);
 #endif
@@ -910,7 +929,7 @@ public:
 protected:
 	TBasePassVertexShader<LightMapPolicyType,FogDensityPolicyType>* VertexShader;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_NATIVE_LOOKUP
 	TBasePassHullShader<LightMapPolicyType,FogDensityPolicyType>* HullShader;
 	TBasePassDomainShader<LightMapPolicyType,FogDensityPolicyType>* DomainShader;
 #endif
@@ -993,10 +1012,12 @@ class FDrawTranslucentMeshAction
 public:
 
 	const FViewInfo& View;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	const FProjectedShadowInfo* TranslucentPreShadowInfo;
 	const FLightSceneInfo* MergedDynamicLight;
 	const FSHVectorRGB& CompositedDynamicLighting;
 	UBOOL bUseCompositedTranslucentLighting;
+#endif
 	UBOOL bBackFace;
 	UBOOL bDrawLitTranslucencyUnlit;
 	UBOOL bRenderingToLowResTranslucencyBuffer;
@@ -1006,10 +1027,12 @@ public:
 	/** Initialization constructor. */
 	FDrawTranslucentMeshAction(
 		const FViewInfo& InView,
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		const FProjectedShadowInfo* InTranslucentPreShadowInfo,
 		const FLightSceneInfo* InMergedDynamicLight,
 		const FSHVectorRGB& InCompositedDynamicLighting,
 		UBOOL bInUseCompositedTranslucentLighting,
+#endif
 		UBOOL bInBackFace,
 		FHitProxyId InHitProxyId,
 		UBOOL bInDrawLitTranslucencyUnlit,
@@ -1017,10 +1040,12 @@ public:
 		UBOOL bInIsRenderingToDoFBlurBuffer
 		):
 	View(InView),
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		TranslucentPreShadowInfo(InTranslucentPreShadowInfo),
 		MergedDynamicLight(InMergedDynamicLight),
 		CompositedDynamicLighting(InCompositedDynamicLighting),
 		bUseCompositedTranslucentLighting(bInUseCompositedTranslucentLighting),
+#endif
 		bBackFace(bInBackFace),
 		bDrawLitTranslucencyUnlit(bInDrawLitTranslucencyUnlit),
 		bRenderingToLowResTranslucencyBuffer(bInIsRenderingToLowResTranslucencyBuffer),
@@ -1055,8 +1080,6 @@ public:
 			&& Parameters.Material->TranslucencyInheritDominantShadowsFromOpaque();
 	}
 
-#endif
-
 	const FLightSceneInfo* GetTranslucencyMergedDynamicLightInfo() const
 	{
 		return MergedDynamicLight;
@@ -1071,6 +1094,8 @@ public:
 	{ 
 		return TranslucentPreShadowInfo; 
 	}
+
+#endif
 
 	/** Draws the translucent mesh with a specific light-map type, and fog volume type */
 	template<typename LightMapPolicyType,typename FogDensityPolicyType>
