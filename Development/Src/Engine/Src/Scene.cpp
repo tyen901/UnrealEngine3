@@ -862,7 +862,7 @@ FSceneViewFamily::FSceneViewFamily(
 	FLOAT InDeltaWorldTime,
 	FLOAT InCurrentRealTime,
 	UBOOL InbRealtimeUpdate,
-	UBOOL InbAllowAmbientOcclusion,
+	UBOOL InbAllowViewEffect,
 	UBOOL InbDeferClear,
 	UBOOL InbClearScene,
 	UBOOL InbResolveScene,
@@ -877,7 +877,11 @@ FSceneViewFamily::FSceneViewFamily(
 	DeltaWorldTime(InDeltaWorldTime),
 	CurrentRealTime(InCurrentRealTime),
 	bRealtimeUpdate(InbRealtimeUpdate),
-	bAllowAmbientOcclusion(InbAllowAmbientOcclusion),
+#if UE3_RETAIL_TD
+	bAllowMotionBlur(InbAllowViewEffect),
+#else
+	bAllowAmbientOcclusion(InbAllowViewEffect),
+#endif
 	bDeferClear(InbDeferClear),
 	bClearScene(InbClearScene),
 	bResolveScene(InbResolveScene),

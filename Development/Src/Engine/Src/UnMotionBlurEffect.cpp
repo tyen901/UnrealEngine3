@@ -8,6 +8,9 @@
 #include "SceneFilterRendering.h"
 
 IMPLEMENT_CLASS(UMotionBlurEffect);
+#if UE3_RETAIL_TD
+#include "RetailMotionBlurEffect.inl"
+#else
 IMPLEMENT_CLASS(UDOFBloomMotionBlurEffect);
 
 extern UBOOL GMotionBlurWithoutUberPostProcessWarning;
@@ -55,4 +58,4 @@ UBOOL UDOFBloomMotionBlurEffect::IsShown(const FSceneView* View) const
 {
 	return (GSystemSettings.bAllowBloom || GSystemSettings.bAllowDepthOfField) && Super::IsShown( View );
 }
-
+#endif

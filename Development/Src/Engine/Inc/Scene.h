@@ -2120,8 +2120,12 @@ public:
 	/** Indicates whether the view family is updated in realtime. */
 	UBOOL bRealtimeUpdate;
 
+#if UE3_RETAIL_TD
+	UBOOL bAllowMotionBlur;
+#else
 	/** Indicates whether ambient occlusion is allowed on any views in this view family. */
 	UBOOL bAllowAmbientOcclusion;
+#endif
 
 	/** Used to defer the back buffer clearing to just before the back buffer is drawn to */
 	UBOOL bDeferClear;
@@ -2155,7 +2159,7 @@ public:
 		FLOAT InDeltaWorldTime,
 		FLOAT InCurrentRealTime,
 		UBOOL InbRealtimeUpdate,
-		UBOOL InbAllowAmbientOcclusion,
+		UBOOL InbAllowViewEffect,
 		UBOOL InbDeferClear,
 		UBOOL InbClearScene,
 		UBOOL InbResolveScene,
@@ -2204,7 +2208,7 @@ public:
 		FLOAT InDeltaWorldTime,
 		FLOAT InCurrentRealTime,
 		UBOOL InbRealtimeUpdate=FALSE,
-		UBOOL InbAllowAmbientOcclusion=FALSE,
+		UBOOL InbAllowViewEffect=FALSE,
 		UBOOL InbDeferClear=FALSE,
 		UBOOL InbClearScene=TRUE,
 		UBOOL InbResolveScene=TRUE,
@@ -2219,7 +2223,7 @@ public:
 		InDeltaWorldTime,
 		InCurrentRealTime,
 		InbRealtimeUpdate,
-		InbAllowAmbientOcclusion,
+		InbAllowViewEffect,
 		InbDeferClear,
 		InbClearScene,
 		InbResolveScene,
