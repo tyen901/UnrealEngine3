@@ -837,6 +837,7 @@ void FFullScreenMovieBink::GameThreadStopMovie(FLOAT DelayInSeconds,UBOOL bWaitF
 
 	if( bGameThreadIsBinkRenderValid )
 	{
+#if !UE3_RETAIL_TD
 		// If this is a looping movie (loading screen) then we'll flush all async loads before we
 		// cancel the movie to give the texture streaming a chance to catch up.  This can be safely
 		// removed if it's ever a problem; we're simply using the fact that a load screen is still
@@ -846,6 +847,7 @@ void FFullScreenMovieBink::GameThreadStopMovie(FLOAT DelayInSeconds,UBOOL bWaitF
 			// Block for a while, streaming in all textures
 			GStreamingManager->StreamAllResources( TRUE );
 		}
+#endif
 
 		ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
 			StopGearsMovieCommand,
