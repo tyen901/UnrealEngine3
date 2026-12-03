@@ -6,6 +6,28 @@
 #include "EnginePrivate.h"
 #include "BatchedElements.h"
 
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr const TCHAR* SimpleElementTextureParameterName = TEXT("Texture");
+#else
+constexpr const TCHAR* SimpleElementTextureParameterName = TEXT("InTexture");
+#endif
+
+FLOAT GetSimpleElementGammaTargetBias(ESimpleElementBlendMode BlendMode)
+{
+	if (BlendMode == SE_BLEND_Modulate
+#if !UE3_RETAIL_TD
+		|| BlendMode == SE_BLEND_ModulateAndAdd
+#endif
+		)
+	{
+		return 1.0f;
+	}
+	return appPow(2.0f,GCurrentColorExpBias);
+}
+}
+
 /**
  * Simple pixel shader that just reads from a texture
  * This is used for resolves and needs to be as efficient as possible
@@ -20,9 +42,11 @@ public:
 	FSimpleElementPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
 		FGlobalShader(Initializer)
 	{
-		TextureParameter.Bind(Initializer.ParameterMap,TEXT("InTexture"));
+		TextureParameter.Bind(Initializer.ParameterMap,SimpleElementTextureParameterName);
 		TextureComponentReplicateParameter.Bind(Initializer.ParameterMap,TEXT("TextureComponentReplicate"),TRUE);
+#if !UE3_RETAIL_TD
 		TextureComponentReplicateAlphaParameter.Bind(Initializer.ParameterMap,TEXT("TextureComponentReplicateAlpha"));
+#endif
 	}
 	FSimpleElementPixelShader() {}
 
@@ -30,7 +54,9 @@ public:
 	{
 		SetTextureParameter(GetPixelShader(),TextureParameter,Texture);
 		SetPixelShaderValue(GetPixelShader(),TextureComponentReplicateParameter,Texture->bGreyScaleFormat ? FLinearColor(1,0,0,0) : FLinearColor(0,0,0,0));
+#if !UE3_RETAIL_TD
 		SetPixelShaderValue(GetPixelShader(),TextureComponentReplicateAlphaParameter,Texture->bGreyScaleFormat ? FLinearColor(1,0,0,0) : FLinearColor(0,0,0,1));
+#endif
 		RHISetRenderTargetBias(appPow(2.0f,GCurrentColorExpBias));
 	}
 
@@ -39,14 +65,18 @@ public:
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		Ar << TextureParameter;
 		Ar << TextureComponentReplicateParameter;
+#if !UE3_RETAIL_TD
 		Ar << TextureComponentReplicateAlphaParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 private:
 	FShaderResourceParameter TextureParameter;
 	FShaderParameter TextureComponentReplicateParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter TextureComponentReplicateAlphaParameter;
+#endif
 };
 
 /**
@@ -70,7 +100,7 @@ public:
 	{
 		FSimpleElementPixelShader::SetParameters(Texture);
 		SetPixelShaderValue(GetPixelShader(),GammaParameter,Gamma);
-		RHISetRenderTargetBias(((BlendMode == SE_BLEND_Modulate) || (BlendMode == SE_BLEND_ModulateAndAdd)) ? 1.0f : appPow(2.0f,GCurrentColorExpBias));
+		RHISetRenderTargetBias(GetSimpleElementGammaTargetBias(BlendMode));
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
@@ -105,7 +135,7 @@ public:
 	{
 		FSimpleElementGammaPixelShader::SetParameters(Texture,Gamma,BlendMode);
 		SetPixelShaderValue(GetPixelShader(),ClipRefParameter,ClipRef);
-		RHISetRenderTargetBias(((BlendMode == SE_BLEND_Modulate) || (BlendMode == SE_BLEND_ModulateAndAdd)) ? 1.0f : appPow(2.0f,GCurrentColorExpBias));
+		RHISetRenderTargetBias(GetSimpleElementGammaTargetBias(BlendMode));
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
@@ -256,14 +286,18 @@ public:
 
 	static UBOOL ShouldCache(EShaderPlatform Platform) 
 	{ 
-		return IsPCPlatform(Platform); 
+#if UE3_RETAIL_TD
+		return Platform == SP_PCD3D_SM2 || Platform == SP_PCD3D_SM3 || Platform == SP_PCD3D_SM4;
+#else
+		return IsPCPlatform(Platform);
+#endif
 	}
 
 
 	FSimpleElementHitProxyPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
 		FShader(Initializer)
 	{
-		TextureParameter.Bind(Initializer.ParameterMap,TEXT("InTexture"));
+		TextureParameter.Bind(Initializer.ParameterMap,SimpleElementTextureParameterName);
 	}
 	FSimpleElementHitProxyPixelShader() {}
 
