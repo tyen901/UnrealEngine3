@@ -1510,15 +1510,13 @@ void FSceneRenderer::InitViews()
 		FSceneViewState* ViewState = (FSceneViewState*) View.State;
 		static UBOOL bEnableTimeScale = TRUE;
 
-		// We can't use LatentOcclusionQueries when doing TiledScreenshot because in that case
-		// 1-frame lag = 1-tile lag = clipped geometry, so we turn off occlusion queries
-		// Occlusion culling is also disabled for hit proxy rendering.
-		extern UBOOL GIsTiledScreenshot;
-	
-		// HighResScreenshot should get best results so we don't do the occlusion optimization based on the former frame
-		extern UBOOL GIsHighResScreenshot;
+		// A one-frame occlusion result would belong to the previous screenshot tile.
 		const UBOOL bIsHitTesting = (ViewFamily.ShowFlags & SHOW_HitProxies) != 0;
-		if (GIsHighResScreenshot || GIsTiledScreenshot || (GGameScreenshotCounter != 0) || GIgnoreAllOcclusionQueries || bIsHitTesting)
+		UBOOL bSkipOcclusionQueries = GIsTiledScreenshot || GIgnoreAllOcclusionQueries || bIsHitTesting;
+#if !UE3_RETAIL_TD
+		bSkipOcclusionQueries = bSkipOcclusionQueries || GIsHighResScreenshot || GGameScreenshotCounter != 0;
+#endif
+		if (bSkipOcclusionQueries)
 		{
 			View.bDisableQuerySubmissions = TRUE;
 			View.bIgnoreExistingQueries = TRUE;
