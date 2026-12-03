@@ -83,6 +83,9 @@ public:
 	void PreInitialize() override;
 	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
+	virtual UBOOL ShouldModulateBackgroundAlpha(FLOAT& AlphaModulationPercent);
+	virtual void Render_Scene(FCanvas* Canvas);
+	virtual void RenderSceneOverlays(FCanvas* Canvas);
 	enum ESceneRenderMode
 	{
 		SPLITRENDER_Fullscreen = 0,

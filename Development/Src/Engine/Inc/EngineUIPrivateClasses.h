@@ -1937,6 +1937,9 @@ public:
 	 */
 #if UE3_RETAIL_TD
 	void SetRenderViewport(FViewport* SceneViewport) override;
+	void Render(FCanvas* Canvas) override;
+	void GetScenesToRender(TArray<UUIScene*>& OutScenes) const;
+	virtual void RenderDebugInfo(FCanvas* Canvas);
 	UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const override;
 	UBOOL GetViewportSize(const class UUIScene* Scene, FVector2D& OutSize) const override;
 	void Send(ECallbackEventType InType, FViewport* InViewport, UINT InMessage) override;

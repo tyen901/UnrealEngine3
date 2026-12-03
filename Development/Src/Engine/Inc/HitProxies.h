@@ -152,6 +152,9 @@ struct HObject : HHitProxy
 	{
 		Ar << Object;
 	}
+
+protected:
+	HObject(UObject* InObject, EHitProxyPriority InPriority): HHitProxy(InPriority), Object(InObject) {}
 };
 
 /**

@@ -123,9 +123,12 @@ public:
 	virtual void InvalidatePositionDependencies(EUIWidgetFace Face);
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
+	FLOAT GetPositionInViewport(EUIWidgetFace Face);
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
+	virtual void Render_Children(FCanvas* Canvas);
+	void Render_Child(FCanvas* Canvas, UUIObject& Child);
 
 	virtual UUIScreenObject* GetParent();
 	virtual const UUIScene* GetScene() const;

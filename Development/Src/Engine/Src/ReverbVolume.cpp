@@ -5,6 +5,13 @@
 
 #include "EnginePrivate.h"
  
+#if UE3_RETAIL_TD
+static_assert(sizeof(AReverbVolume) == 0x210);
+static_assert(offsetof(AReverbVolume, Priority) == 0x1fc);
+static_assert(offsetof(AReverbVolume, Settings) == 0x200);
+static_assert(offsetof(AReverbVolume, NextLowerPriorityVolume) == 0x20c);
+#endif
+
 IMPLEMENT_CLASS( AReverbVolume );
 
 /**
@@ -114,11 +121,15 @@ void AReverbVolume::UpdateComponentsInternal( UBOOL bCollisionUpdate )
  */
 void AReverbVolume::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if !UE3_RETAIL_TD
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+#endif
 
 	Settings.Volume = Clamp<FLOAT>( Settings.Volume, 0.0f, 1.0f );
+#if !UE3_RETAIL_TD
 	AmbientZoneSettings.InteriorTime = Max<FLOAT>( 0.01f, AmbientZoneSettings.InteriorTime );
 	AmbientZoneSettings.InteriorLPFTime = Max<FLOAT>( 0.01f, AmbientZoneSettings.InteriorLPFTime );
 	AmbientZoneSettings.ExteriorTime = Max<FLOAT>( 0.01f, AmbientZoneSettings.ExteriorTime );
 	AmbientZoneSettings.ExteriorLPFTime = Max<FLOAT>( 0.01f, AmbientZoneSettings.ExteriorLPFTime );
+#endif
 }

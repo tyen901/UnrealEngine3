@@ -164,10 +164,15 @@ void FParticleDataManager::UpdateDynamicData()
 			FParticleSystemSceneProxy* SceneProxy = (FParticleSystemSceneProxy*)Scene_GetProxyFromInfo(PSysComp->SceneInfo);
 			if (SceneProxy != NULL)
 			{
+#if UE3_RETAIL_TD
+				PSysComp->CacheViewRelevanceFlags();
+				PSysComp->UpdateViewRelevance(SceneProxy);
+#else
 				if (PSysComp->bRecacheViewRelevance == TRUE)
 				{
 					PSysComp->UpdateViewRelevance(SceneProxy);
 				}
+#endif
 
 				// check to see if this PSC is active.  When you attach a PSC it gets added to the DataManager
 				// even if it might be bIsActive = FALSE  (e.g. attach and later in the frame activate it)

@@ -5317,6 +5317,12 @@ void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily
 			delete SceneRenderer;
 		});
 	}
+#if UE3_RETAIL_TD
+	if (ViewFamily->DynamicShadowStats)
+	{
+		FlushRenderingCommands();
+	}
+#endif
 }
 
 /**

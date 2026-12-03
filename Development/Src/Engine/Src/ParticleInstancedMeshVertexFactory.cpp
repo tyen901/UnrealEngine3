@@ -10,13 +10,16 @@ void FParticleInstancedMeshVertexFactoryShaderParameters::Bind(const FShaderPara
 {
 	InvNumVerticesPerInstanceParameter.Bind(ParameterMap,TEXT("InvNumVerticesPerInstance"),TRUE);
 	NumVerticesPerInstanceParameter.Bind(ParameterMap,TEXT("NumVerticesPerInstance"),TRUE);
+#if !UE3_RETAIL_TD
 	PreViewTranslationParameter.Bind(ParameterMap,TEXT("InstancedPreViewTranslation"),TRUE);
+#endif
 }
 
 void FParticleInstancedMeshVertexFactoryShaderParameters::Serialize(FArchive& Ar)
 {
 	Ar << InvNumVerticesPerInstanceParameter;
 	Ar << NumVerticesPerInstanceParameter;
+#if !UE3_RETAIL_TD
 	if( Ar.Ver() >= VER_ADDED_PRE_VIEW_TRANSLATION_PARAMETER )
 	{
 		Ar << PreViewTranslationParameter;
@@ -25,13 +28,16 @@ void FParticleInstancedMeshVertexFactoryShaderParameters::Serialize(FArchive& Ar
 	{
 		PreViewTranslationParameter = FShaderParameter();
 	}
+#endif
 }
 
 void FParticleInstancedMeshVertexFactoryShaderParameters::Set(FShader* VertexShader,const FVertexFactory* VertexFactory,const FSceneView& View) const
 {
 	SetVertexShaderValue(VertexShader->GetVertexShader(),InvNumVerticesPerInstanceParameter,1.0f / (FLOAT)VertexFactory->GetNumVerticesPerInstance());
 	SetVertexShaderValue(VertexShader->GetVertexShader(),NumVerticesPerInstanceParameter,(FLOAT)VertexFactory->GetNumVerticesPerInstance());
+#if !UE3_RETAIL_TD
 	SetVertexShaderValue(VertexShader->GetVertexShader(),PreViewTranslationParameter,View.PreViewTranslation);
+#endif
 }
 
 void FParticleInstancedMeshVertexFactoryShaderParameters::SetMesh(FShader* VertexShader,const FMeshBatch& Mesh,INT BatchElementIndex,const FSceneView& View) const
@@ -63,6 +69,7 @@ void FParticleInstancedMeshVertexFactory::InitRHI()
 		Elements.AddItem(AccessStreamComponent(Data.TextureCoordinateComponent,VEU_TextureCoordinate));
 	}
 
+#if !UE3_RETAIL_TD
 	if(Data.ColorComponent.VertexBuffer)
 	{
 		Elements.AddItem(AccessStreamComponent(Data.ColorComponent,VEU_Color, 1));
@@ -74,6 +81,7 @@ void FParticleInstancedMeshVertexFactory::InitRHI()
 		FVertexStreamComponent NullColorComponent(&GNullColorVertexBuffer, 0, 0, VET_Color);
 		Elements.AddItem(AccessStreamComponent(NullColorComponent,VEU_Color,1));
 	}
+#endif
 
 	if(Data.TextureCoordinateComponent.VertexBuffer)
 	{
@@ -102,5 +110,6 @@ void FParticleInstancedMeshVertexFactory::ModifyCompilationEnvironment(EShaderPl
 	OutEnvironment.Definitions.Set(TEXT("COLOR_OVER_LIFE"),TEXT("1"));
 }
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_VERTEX_FACTORY_TYPE(FParticleInstancedMeshVertexFactory,"MeshInstancedVertexFactory",TRUE,FALSE,TRUE,FALSE,TRUE,VER_SM2_BLENDING_SHADER_FIXES, 0);
-
+#endif

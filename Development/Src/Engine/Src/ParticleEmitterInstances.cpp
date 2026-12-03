@@ -1014,7 +1014,10 @@ void FParticleEmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 	SCOPE_CYCLE_COUNTER(STAT_ParticleUpdateBounds);
 	if (Component)
 	{
-		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) && (Component->bSkipBoundsUpdate == FALSE) &&
+		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) &&
+#if !UE3_RETAIL_TD
+			(Component->bSkipBoundsUpdate == FALSE) &&
+#endif
 			(Component->Template != NULL) && (Component->Template->bUseFixedRelativeBoundingBox == FALSE));
 
 		// Take component scale into account
@@ -2644,7 +2647,11 @@ UBOOL FParticleEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& O
 		NewReplayData->bAllowImageFlipping = LODLevel->RequiredModule->bAllowImageFlipping;
 		NewReplayData->bSquareImageFlipping = LODLevel->RequiredModule->bSquareImageFlipping;
 #endif
+#if UE3_RETAIL_TD
+		NewReplayData->EmitterRenderMode = LODLevel->RequiredModule->EmitterRenderMode;
+#else
 		NewReplayData->EmitterRenderMode = SpriteTemplate->EmitterRenderMode;
+#endif
 #if !UE3_RETAIL_TD
 		NewReplayData->DynamicParameterDataOffset = DynamicParameterDataOffset;
 		NewReplayData->CameraPayloadOffset = CameraPayloadOffset;
@@ -2766,6 +2773,16 @@ FDynamicEmitterDataBase* FParticleSpriteEmitterInstance::GetDynamicData(UBOOL bS
 		return NULL;
 	}
 
+#if UE3_RETAIL_TD
+	UMaterialInterface* Material = CurrentMaterial;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_ParticleSprites))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	FDynamicSpriteEmitterData* Data = new FDynamicSpriteEmitterData(LODLevel->RequiredModule);
+	Data->CaptureRenderSource(*this, *LODLevel, Material->GetRenderProxy(bSelected), bSelected, DET_Sprite);
+	return Data;
+#else
 	// Allocate the dynamic data
 	FDynamicSpriteEmitterData* NewEmitterData = ::new FDynamicSpriteEmitterData(LODLevel->RequiredModule);
 	{
@@ -2786,6 +2803,7 @@ FDynamicEmitterDataBase* FParticleSpriteEmitterInstance::GetDynamicData(UBOOL bS
 	NewEmitterData->Init( bSelected );
 
 	return NewEmitterData;
+#endif
 }
 
 /**
@@ -2796,6 +2814,23 @@ FDynamicEmitterDataBase* FParticleSpriteEmitterInstance::GetDynamicData(UBOOL bS
  */
 UBOOL FParticleSpriteEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* DynamicData, UBOOL bSelected)
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
+	if (!IsDynamicDataRequired(LODLevel))
+	{
+		return FALSE;
+	}
+
+	check(DynamicData->GetEmitterType() == DET_Sprite);
+	UMaterialInterface* Material = CurrentMaterial;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_ParticleSprites))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	FDynamicSpriteEmitterData* Data = static_cast<FDynamicSpriteEmitterData*>(DynamicData);
+	Data->CaptureRenderSource(*this, *LODLevel, Material->GetRenderProxy(bSelected), bSelected, DET_Sprite);
+	return TRUE;
+#else
 	checkf((DynamicData->GetSource().eEmitterType == DET_Sprite), TEXT("Sprite::UpdateDynamicData> Invalid DynamicData type!"));
 
 	if (ActiveParticles <= 0)
@@ -2819,6 +2854,7 @@ UBOOL FParticleSpriteEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase*
 	SpriteDynamicData->Init( bSelected );
 
 	return TRUE;
+#endif
 }
 
 /**
@@ -3018,6 +3054,20 @@ FDynamicEmitterDataBase* FParticleSpriteSubUVEmitterInstance::GetDynamicData(UBO
 		return NULL;
 	}
 
+#if UE3_RETAIL_TD
+	UMaterialInterface* Material = CurrentMaterial;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_ParticleSubUV))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	FDynamicSubUVEmitterData* Data = new FDynamicSubUVEmitterData(LODLevel->RequiredModule);
+	Data->CaptureRenderSource(*this, *LODLevel, Material->GetRenderProxy(bSelected), bSelected, DET_SubUV);
+	Data->SubUVDataOffset = SubUVDataOffset;
+	Data->SubImages_Horizontal = LODLevel->RequiredModule->SubImages_Horizontal;
+	Data->SubImages_Vertical = LODLevel->RequiredModule->SubImages_Vertical;
+	Data->bDirectUV = LODLevel->RequiredModule->bDirectUV;
+	return Data;
+#else
 	// Allocate the dynamic data
 	FDynamicSubUVEmitterData* NewEmitterData = ::new FDynamicSubUVEmitterData(LODLevel->RequiredModule);
 	{
@@ -3038,6 +3088,7 @@ FDynamicEmitterDataBase* FParticleSpriteSubUVEmitterInstance::GetDynamicData(UBO
 	NewEmitterData->Init( bSelected );
 
 	return NewEmitterData;
+#endif
 }
 
 /**
@@ -3048,6 +3099,27 @@ FDynamicEmitterDataBase* FParticleSpriteSubUVEmitterInstance::GetDynamicData(UBO
  */
 UBOOL FParticleSpriteSubUVEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* DynamicData, UBOOL bSelected)
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
+	if (!IsDynamicDataRequired(LODLevel))
+	{
+		return FALSE;
+	}
+
+	check(DynamicData->GetEmitterType() == DET_SubUV);
+	UMaterialInterface* Material = CurrentMaterial;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_ParticleSubUV))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	FDynamicSubUVEmitterData* Data = static_cast<FDynamicSubUVEmitterData*>(DynamicData);
+	Data->CaptureRenderSource(*this, *LODLevel, Material->GetRenderProxy(bSelected), bSelected, DET_SubUV);
+	Data->SubUVDataOffset = SubUVDataOffset;
+	Data->SubImages_Horizontal = LODLevel->RequiredModule->SubImages_Horizontal;
+	Data->SubImages_Vertical = LODLevel->RequiredModule->SubImages_Vertical;
+	Data->bDirectUV = LODLevel->RequiredModule->bDirectUV;
+	return TRUE;
+#else
 	checkf((DynamicData->GetSource().eEmitterType == DET_SubUV), TEXT("SubUV::UpdateDynamicData> Invalid DynamicData type!"));
 
 	if (ActiveParticles <= 0)
@@ -3070,6 +3142,7 @@ UBOOL FParticleSpriteSubUVEmitterInstance::UpdateDynamicData(FDynamicEmitterData
 	SubUVDynamicData->Init( bSelected );
 
 	return TRUE;
+#endif
 }
 
 /**
@@ -3598,7 +3671,10 @@ void FParticleMeshEmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 	// Currently, just 'forcing' the mesh size to be taken into account.
 	if ((Component != NULL) && (ActiveParticles > 0))
 	{
-		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) && (Component->bSkipBoundsUpdate == FALSE) &&
+		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) &&
+#if !UE3_RETAIL_TD
+			(Component->bSkipBoundsUpdate == FALSE) &&
+#endif
 			(Component->Template != NULL) && (Component->Template->bUseFixedRelativeBoundingBox == FALSE));
 
 		// Take scale into account
@@ -3791,6 +3867,9 @@ FDynamicEmitterDataBase* FParticleMeshEmitterInstance::GetDynamicData(UBOOL bSel
 		INC_DWORD_STAT_BY(STAT_DynamicEmitterMem, sizeof(FDynamicMeshEmitterData));
 	}
 
+#if UE3_RETAIL_TD
+	NewEmitterData->Init(*this, *LODLevel, *MeshComponent, bSelected);
+#else
 	// Now fill in the source data
 	if( !FillReplayData( NewEmitterData->Source ) )
 	{
@@ -3806,6 +3885,7 @@ FDynamicEmitterDataBase* FParticleMeshEmitterInstance::GetDynamicData(UBOOL bSel
 		MeshTypeData->Mesh,
 		MeshComponent,
 		FALSE );		// Use Nx fluid?
+#endif
 
 	return NewEmitterData;
 }
@@ -3841,9 +3921,16 @@ UBOOL FParticleMeshEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* D
 		return FALSE;
 	}
 
+#if UE3_RETAIL_TD
+	check(DynamicData->GetEmitterType() == DET_Mesh);
+#else
 	checkf((DynamicData->GetSource().eEmitterType == DET_Mesh), TEXT("Mesh::UpdateDynamicData> Invalid DynamicData type!"));
+#endif
 
 	FDynamicMeshEmitterData* MeshDynamicData = (FDynamicMeshEmitterData*)DynamicData;
+#if UE3_RETAIL_TD
+	MeshDynamicData->Init(*this, *LODLevel, *MeshComponent, bSelected);
+#else
 	// Now fill in the source data
 	if( !FillReplayData( MeshDynamicData->Source ) )
 	{
@@ -3857,6 +3944,7 @@ UBOOL FParticleMeshEmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* D
 		MeshTypeData->Mesh,
 		MeshComponent,
 		FALSE );		// Use Nx fluid?
+#endif
 
 	return TRUE;
 }
@@ -4031,13 +4119,10 @@ UBOOL FParticleMeshEmitterInstance::FillReplayData( FDynamicEmitterReplayDataBas
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 FDynamicEmitterDataBase::FDynamicEmitterDataBase(const UParticleModuleRequired* RequiredModule)
 	: bSelected(FALSE)
-#if UE3_RETAIL_TD
-	, DownsampleThresholdScreenFraction(0)
-#else
 	, DownsampleThresholdScreenFraction(RequiredModule->DownsampleThresholdScreenFraction)
-#endif
 	, SceneProxy(NULL)
 {
 }
@@ -4051,6 +4136,8 @@ UBOOL FDynamicEmitterDataBase::ShouldRenderDownsampled(const FSceneView* View, c
 		Square(Bounds.SphereRadius) > DownsampleThresholdScreenFraction * DistanceSquared * Square(View->LODDistanceFactor) :
 		FALSE;
 }
+
+#endif
 
 /** FDynamicSpriteEmitterReplayDataBase Serialization */
 void FDynamicSpriteEmitterReplayDataBase::Serialize( FArchive& Ar )

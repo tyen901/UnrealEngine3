@@ -213,6 +213,11 @@ public:
 	/**
 	 * Sets the listener's location and orientation for the viewport
 	 */
+#if UE3_RETAIL_TD
+	void SetListener(INT ViewportIndex, const FVector& Location, const FVector& Up, const FVector& Right,
+		const FVector& Front, const FVector& Velocity);
+	void SetReverbSettings(const FReverbSettings& ReverbSettings);
+#else
 	void SetListener( INT ViewportIndex, INT MaxViewportIndex, const FVector& Location, const FVector& Up, const FVector& Right, const FVector& Front, UBOOL bUpdateVelocity );
 
 	/**
@@ -223,6 +228,7 @@ public:
 	 * @param	InteriorSettings	The interior settings to use.
 	 */
 	void SetAudioSettings( INT VolumeIndex, const FReverbSettings& ReverbSettings, const FInteriorSettings& InteriorSettings );
+#endif
 
 	/**
 	 * Creates an audio component to handle playing a sound cue

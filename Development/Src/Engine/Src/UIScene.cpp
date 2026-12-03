@@ -1,6 +1,7 @@
 #include "EnginePrivate.h"
 #include "UIScene.h"
 #include "UIObject.h"
+#include "UITexture.h"
 #include "EngineUIPrivateClasses.h"
 
 #include "SceneDataStore.h"
@@ -10,11 +11,148 @@ static_assert(sizeof(FInputEventSubscription) == 0x14);
 static_assert(offsetof(FInputEventSubscription, Subscribers) == 0x08);
 static_assert(sizeof(UUIScene) == 0x248);
 static_assert(offsetof(UUIScene, PlayerOwner) == 0x170);
+static_assert(offsetof(UUIScene, RenderStack) == 0x198);
+static_assert(offsetof(UUIScene, __ShouldModulateBackgroundAlpha__Delegate) == 0x23c);
 static_assert(offsetof(UUIScene, InputSubscriptions) == 0x1a4);
 static_assert(offsetof(UUIScene, LastPlayerIndex) == 0x1e0);
 static_assert(offsetof(UUIScene, SceneInputMode) == 0x1ec);
 
 IMPLEMENT_CLASS(UUIScene)
+
+void UGameUISceneClient::GetScenesToRender(TArray<UUIScene*>& OutScenes) const
+{
+	TArray<UBOOL> bRenderParents;
+	bRenderParents.AddZeroed(GEngine->GamePlayers.Num() + 1);
+	for (INT Group = 0; Group < bRenderParents.Num(); ++Group)
+	{
+		bRenderParents(Group) = TRUE;
+	}
+	const INT FullscreenGroup = bRenderParents.Num() - 1;
+
+	for (INT Index = ActiveScenes.Num() - 1; Index >= 0; --Index)
+	{
+		UUIScene* Scene = ActiveScenes(Index);
+		if (!Scene)
+		{
+			continue;
+		}
+
+		const INT PlayerIndex = GEngine->GamePlayers.FindItemIndex(Scene->PlayerOwner);
+		const INT Group = PlayerIndex == INDEX_NONE ? FullscreenGroup : PlayerIndex;
+		if ((bRenderParents(Group) &&
+			(Scene->SceneRenderMode != UUIScene::SPLITRENDER_Fullscreen || bRenderParents(FullscreenGroup)))
+			|| Scene->bAlwaysRenderScene)
+		{
+			OutScenes.InsertItem(Scene, 0);
+		}
+		if (!Scene->bRenderParentScenes)
+		{
+			bRenderParents(FullscreenGroup) = FALSE;
+			bRenderParents(Group) = FALSE;
+		}
+	}
+}
+
+void UGameUISceneClient::Render(FCanvas* Canvas)
+{
+	TArray<UUIScene*> Scenes;
+	GetScenesToRender(Scenes);
+	if (!Scenes.Num())
+	{
+		return;
+	}
+
+	UUIInteraction* Interaction = GetOuterUUIInteraction();
+	FCanvasScene* PrimitiveScene = Interaction->HasUIPrimitives() ? Interaction->GetUIPrimitiveScene() : NULL;
+	const UBOOL bHasPrimitives = PrimitiveScene && PrimitiveScene->GetPrimitiveCount() > 0;
+
+	Canvas->SetBaseTransform(CanvasToScreen);
+	TArray<FLOAT> SceneAlpha;
+	SceneAlpha.Add(Scenes.Num());
+	FLOAT BackgroundAlpha = 1.f;
+	for (INT Index = Scenes.Num() - 1; Index >= 0; --Index)
+	{
+		UUIScene* Scene = Scenes(Index);
+		SceneAlpha(Index) = Scene->bAlwaysRenderScene ? 1.f : BackgroundAlpha;
+		FLOAT Modulation = OverlaySceneAlphaModulation;
+		if (Scene->ShouldModulateBackgroundAlpha(Modulation))
+		{
+			BackgroundAlpha *= Modulation;
+		}
+	}
+
+	for (INT Index = 0; Index < Scenes.Num(); ++Index)
+	{
+		UUIScene* Scene = Scenes(Index);
+		if (!Scene->bHidden)
+		{
+			Canvas->SetDepthTestingEnabled(bHasPrimitives && Scene->bEnableSceneDepthTesting);
+			const FLOAT CanvasAlpha = Canvas->AlphaModulate;
+			Canvas->AlphaModulate *= SceneAlpha(Index);
+			RenderScene(Canvas, Scene);
+			Canvas->AlphaModulate = CanvasAlpha;
+			Canvas->SetDepthTestingEnabled(FALSE);
+		}
+	}
+
+	Canvas->SetBaseTransform(FCanvas::CalcBaseTransform2D(RenderViewport->GetSizeX(), RenderViewport->GetSizeY()));
+	if (bRenderDebugInfo)
+	{
+		RenderDebugInfo(Canvas);
+	}
+
+	UGameViewportClient* GameViewport = Interaction->GetOuterUGameViewportClient();
+	const UBOOL bViewportFocused = !GameViewport || !GameViewport->Viewport || GameViewport->IsFocused(GameViewport->Viewport);
+	const UBOOL bDrawCursor = bRenderCursor && CurrentMouseCursor && bViewportFocused;
+	GameViewport->SetDisplayingUIMouseCursor(bDrawCursor);
+	if (bDrawCursor && MousePosition.Y >= 0)
+	{
+		FRenderParameters Parameters{};
+		Parameters.DrawX = static_cast<FLOAT>(MousePosition.X);
+		Parameters.DrawY = static_cast<FLOAT>(MousePosition.Y);
+		Parameters.Scaling = FVector2D(1.f, 1.f);
+		const BYTE DefaultTextAlignment = 3;
+		Parameters.TextAlignment[0] = Parameters.TextAlignment[1] = DefaultTextAlignment;
+		Parameters.ImageExtent = FVector2D(0.f, 0.f);
+		Parameters.DrawCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
+		Parameters.SpacingAdjust = FVector2D(0.f, 0.f);
+		Parameters.ViewportHeight = RenderViewport ? static_cast<FLOAT>(RenderViewport->GetSizeY()) : 0.f;
+		Parameters.ForcedColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+		CurrentMouseCursor->GetSurfaceSize(Parameters.DrawXL, Parameters.DrawYL);
+		CurrentMouseCursor->Render_Texture(Canvas, Parameters);
+	}
+}
+
+void UUISceneClient::RenderScene(FCanvas* Canvas, UUIScene* Scene)
+{
+	Scene->Render_Scene(Canvas);
+}
+
+UBOOL UUIScene::ShouldModulateBackgroundAlpha(FLOAT& AlphaModulationPercent)
+{
+	if (!__ShouldModulateBackgroundAlpha__Delegate.IsCallable(this))
+	{
+		return bRenderParentScenes;
+	}
+	struct
+	{
+		FLOAT AlphaModulationPercent;
+		UBOOL ReturnValue;
+	} Params = { AlphaModulationPercent, FALSE };
+	ProcessDelegate(ENGINE_ShouldModulateBackgroundAlpha, &__ShouldModulateBackgroundAlpha__Delegate, &Params);
+	AlphaModulationPercent = Params.AlphaModulationPercent;
+	return Params.ReturnValue;
+}
+
+void UUIScene::Render_Scene(FCanvas* Canvas)
+{
+	RenderStack.Empty(GetObjectCount() - 1);
+	const FLOAT CanvasAlpha = Canvas->AlphaModulate;
+	Canvas->AlphaModulate *= Opacity;
+	Render_Children(Canvas);
+	RenderSceneOverlays(Canvas);
+	Canvas->AlphaModulate = CanvasAlpha;
+}
 
 void UUIScene::PreInitialize()
 {

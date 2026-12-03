@@ -156,10 +156,12 @@ public:
 		AxisRotationVectorSourceIndexParameter.Bind(ParameterMap, TEXT("AxisRotationVectorSourceIndex"));
 		AxisRotationVectorsArrayParameter.Bind(ParameterMap, TEXT("AxisRotationVectors"));
 		ParticleUpRightResultScalarsParameter.Bind(ParameterMap, TEXT("ParticleUpRightResultScalars"));
+#if !UE3_RETAIL_TD
 		NormalsTypeParameter.Bind(ParameterMap, TEXT("NormalsType"),TRUE);
 		NormalsSphereCenterParameter.Bind(ParameterMap, TEXT("NormalsSphereCenter"),TRUE);
 		NormalsCylinderUnitDirectionParameter.Bind(ParameterMap, TEXT("NormalsCylinderUnitDirection"),TRUE);
 		CornerUVsParameter.Bind(ParameterMap, TEXT("CornerUVs"), (GRHIShaderPlatform != SP_PS3 && GRHIShaderPlatform != SP_PCOGL) ? TRUE : FALSE);
+#endif
 	}
 
 	virtual void Serialize(FArchive& Ar)
@@ -172,10 +174,12 @@ public:
 		Ar << AxisRotationVectorSourceIndexParameter;
 		Ar << AxisRotationVectorsArrayParameter;
 		Ar << ParticleUpRightResultScalarsParameter;
+#if !UE3_RETAIL_TD
 		Ar << NormalsTypeParameter;
 		Ar << NormalsSphereCenterParameter;
 		Ar << NormalsCylinderUnitDirectionParameter;
 		Ar << CornerUVsParameter;
+#endif
 		
 		// set parameter names for platforms that need them
 		CameraWorldPositionParameter.SetShaderParamName(TEXT("CameraWorldPosition"));
@@ -186,7 +190,9 @@ public:
 		AxisRotationVectorSourceIndexParameter.SetShaderParamName(TEXT("AxisRotationVectorSourceIndex"));
 		AxisRotationVectorsArrayParameter.SetShaderParamName(TEXT("AxisRotationVectors"));
 		ParticleUpRightResultScalarsParameter.SetShaderParamName(TEXT("ParticleUpRightResultScalars"));
+#if !UE3_RETAIL_TD
 		CornerUVsParameter.SetShaderParamName(TEXT("CornerUVs"));
+#endif
 	}
 
 	virtual void Set(FShader* VertexShader,const FVertexFactory* VertexFactory,const FSceneView& View) const;
@@ -202,8 +208,10 @@ private:
 	FShaderParameter AxisRotationVectorSourceIndexParameter;
 	FShaderParameter AxisRotationVectorsArrayParameter;
 	FShaderParameter ParticleUpRightResultScalarsParameter;
+#if !UE3_RETAIL_TD
 	FShaderParameter NormalsTypeParameter;
 	FShaderParameter NormalsSphereCenterParameter;
 	FShaderParameter NormalsCylinderUnitDirectionParameter;
 	FShaderParameter CornerUVsParameter;
+#endif
 };

@@ -6204,11 +6204,8 @@ class AReverbVolume : public AVolume
 public:
     //## BEGIN PROPS ReverbVolume
     FLOAT Priority;
-    BITFIELD bEnabled:1;
-    SCRIPT_ALIGN;
-    struct FReverbSettings Settings;
-    FInteriorSettings AmbientZoneSettings;
-    class AReverbVolume* NextLowerPriorityVolume;
+    FReverbSettings Settings;
+    AReverbVolume* NextLowerPriorityVolume;
     //## END PROPS ReverbVolume
 
     DECLARE_CLASS(AReverbVolume,AVolume,0,Engine)
@@ -6388,9 +6385,13 @@ class AEmitter : public AActor
 public:
     //## BEGIN PROPS Emitter
     class UParticleSystemComponent* ParticleSystemComponent;
+#if !UE3_RETAIL_TD
     class UDynamicLightEnvironmentComponent* LightEnvironment;
+#endif
     BITFIELD bDestroyOnSystemFinish:1;
+#if !UE3_RETAIL_TD
     BITFIELD bPostUpdateTickGroup:1;
+#endif
     BITFIELD bCurrentlyActive:1;
     SCRIPT_ALIGN;
     //## END PROPS Emitter
@@ -6408,8 +6409,12 @@ public:
 	void AutoPopulateInstanceProperties();
 
 	// AActor interface.
+#if !UE3_RETAIL_TD
 	virtual void Spawned();
+#endif
+#if !UE3_RETAIL_TD
 	virtual void PostBeginPlay();
+#endif
 	/**
 	 *	ticks the actor
 	 *	@param	DeltaTime	The time slice of this tick
@@ -6417,7 +6422,9 @@ public:
 	 *
 	 *	@return	TRUE if the actor was ticked, FALSE if it was aborted (e.g. because it's in stasis)
 	 */
+#if !UE3_RETAIL_TD
 	virtual UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
+#endif
 
 	/**
 	 * Function that gets called from within Map_Check to allow this actor to check itself

@@ -711,6 +711,79 @@ void UUIScreenObject::AppendChildren(TArray<UUIObject*>& OutChildren, UBOOL bRec
 	}
 }
 
+namespace
+{
+struct HUIHitProxy : HObject
+{
+	DECLARE_HIT_PROXY(HUIHitProxy, HObject);
+
+	explicit HUIHitProxy(UUIObject* InWidget)
+		: HObject(InWidget, HPP_Foreground)
+		, Widget(InWidget)
+	{}
+
+	EMouseCursor GetMouseCursor() override { return MC_Cross; }
+
+	UUIObject* Widget;
+};
+}
+
+void UUIScreenObject::Render_Children(FCanvas* Canvas)
+{
+	UUIScene* Scene = GetScene();
+	const FLOAT CanvasAlpha = Canvas->AlphaModulate;
+	TArray<UUIObject*> ChildrenToRender(Children);
+	for (INT Player = 0; Player < FocusControls.Num(); ++Player)
+	{
+		UUIObject* Focused = FocusControls(Player).FocusedControl;
+		const INT Index = Focused ? ChildrenToRender.FindItemIndex(Focused) : INDEX_NONE;
+		if (Index != INDEX_NONE)
+		{
+			ChildrenToRender.Remove(Index);
+			ChildrenToRender.AddItem(Focused);
+		}
+	}
+
+	for (INT Index = 0; Index < ChildrenToRender.Num(); ++Index)
+	{
+		UUIObject* Child = ChildrenToRender(Index);
+		if (Child->bHidden)
+		{
+			continue;
+		}
+
+		Scene->RenderStack.AddItem(Child);
+		Canvas->PushRelativeTransform(Child->GetLocalRenderTransform());
+		Canvas->PushDepthSortKey(appCeil(Child->ZDepth));
+		Render_Child(Canvas, *Child);
+		Canvas->PopDepthSortKey();
+		Canvas->PopTransform();
+	}
+	Canvas->AlphaModulate = CanvasAlpha;
+}
+
+void UUIScreenObject::Render_Child(FCanvas* Canvas, UUIObject& Child)
+{
+	const FLOAT CanvasAlpha = Canvas->AlphaModulate;
+	if (Canvas->IsHitTesting())
+	{
+		Canvas->SetHitProxy(new HUIHitProxy(&Child));
+		Canvas->AlphaModulate = 1.f;
+		const FLOAT Left = Child.GetPositionInViewport(UIFACE_Left);
+		const FLOAT Top = Child.GetPositionInViewport(UIFACE_Top);
+		const FLOAT Width = Child.GetPositionInViewport(UIFACE_Right) - Left;
+		const FLOAT Height = Child.GetPositionInViewport(UIFACE_Bottom) - Top;
+		DrawTile(Canvas, Left, Top, Width, Height, 0.f, 0.f, 0.f, 0.f, FLinearColor::White, NULL, TRUE);
+	}
+
+	Canvas->AlphaModulate = Child.Opacity * CanvasAlpha;
+	Child.Render_Widget(Canvas);
+	Canvas->SetHitProxy(NULL);
+	Child.Render_Children(Canvas);
+	Child.PostRender_Widget(Canvas);
+	Canvas->AlphaModulate = CanvasAlpha;
+}
+
 INT UUIScreenObject::GetObjectCount() const
 {
 	INT Count = 1;

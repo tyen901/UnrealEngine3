@@ -1382,6 +1382,27 @@ void UAudioDevice::FinishDestroy( void )
 	Super::FinishDestroy();
 }
 
+#if UE3_RETAIL_TD
+static_assert(offsetof(UAudioDevice, Listeners) == 0xa8);
+static_assert(sizeof(FListener) == 0x40);
+static_assert(offsetof(FListener, Velocity) == 0x34);
+
+void UAudioDevice::SetListener(INT ViewportIndex, const FVector& Location, const FVector& Up,
+	const FVector& Right, const FVector& Front, const FVector& Velocity)
+{
+	if (Listeners.Num() <= ViewportIndex)
+	{
+		Listeners.Add(ViewportIndex + 1 - Listeners.Num());
+	}
+
+	FListener& Listener = Listeners(ViewportIndex);
+	Listener.Location = Location;
+	Listener.Up = Up;
+	Listener.Right = Right;
+	Listener.Front = Front;
+	Listener.Velocity = Velocity;
+}
+#else
 void UAudioDevice::SetListener( INT ViewportIndex, INT MaxViewportIndex, const FVector& Location, const FVector& Up, const FVector& Right, const FVector& Front, UBOOL bUpdateVelocity )
 {
 	if( Listeners.Num() != MaxViewportIndex )
@@ -1400,6 +1421,7 @@ void UAudioDevice::SetListener( INT ViewportIndex, INT MaxViewportIndex, const F
 	Listeners( ViewportIndex ).Right = Right;
 	Listeners( ViewportIndex ).Front = Front;
 }
+#endif
 
 /**
  * Set up the sound EQ effect
@@ -1422,6 +1444,15 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
 	return( FALSE );
 }
 
+#if UE3_RETAIL_TD
+void UAudioDevice::SetReverbSettings(const FReverbSettings& ReverbSettings)
+{
+	if (Effects)
+	{
+		Effects->SetReverbSettings(ReverbSettings);
+	}
+}
+#else
 /**
  * Starts a transition to new reverb and interior settings
  *
@@ -1438,6 +1469,7 @@ void UAudioDevice::SetAudioSettings( INT VolumeIndex, const FReverbSettings& Rev
 
 	ApplyInteriorSettings( VolumeIndex, InteriorSettings );
 }
+#endif
 
 /**
  * Platform dependent call to init effect data on a sound source
@@ -2759,6 +2791,7 @@ void UAudioComponent::CheckOcclusion( const FVector& ListenerLocation )
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Apply the interior settings to the ambient sound as appropriate
  */
@@ -2825,6 +2858,7 @@ void UAudioComponent::HandleInteriorVolumes( UAudioDevice* AudioDevice, AWorldIn
 		}
 	}
 }
+#endif
 
 FLOAT UAudioComponent::GetDuration( )
 {
@@ -3056,12 +3090,14 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 		bCenterChannelOnly = SoundClassProperties->bCenterChannelOnly;	// A class with bCenterChannelOnly applied may have children without this property
 	}
 
+#if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
 	USoundClass* SoundClass = AudioDevice->GetSoundClass(SoundCue->SoundClass);
 	if( SoundClass != NULL && SoundClass->Properties.bApplyAmbientVolumes )
 	{
 		HandleInteriorVolumes( AudioDevice, WorldInfo, FALSE, GetPointForDistanceEval() );
 	}
+#endif
 
 	// Recurse nodes, have SoundNodeWave's create new wave instances and update bFinished unless we finished fading out.
 	bFinished = TRUE;
@@ -4609,12 +4645,13 @@ void USimpleSplineAudioComponent::HandleSoundSlot( UAudioDevice* AudioDevice, TA
 	}
 
 	// LOCATION DEPENDENT
+#if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
-
 	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 		{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 		}
+#endif
 
 	// Recurse nodes, have SoundNodeWave's create new wave instances and update bFinished unless we finished fading out. 
 	USoundNode::CalculateAttenuatedVolume( this, DistanceAlgorithm, DistanceToAttenuationEval, RadiusMin, RadiusMax, dBAttenuationAtMax );
@@ -5121,10 +5158,12 @@ void UMultiCueSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevi
 		}
 
 		// Additional inside/outside processing for ambient sounds
+#if !UE3_RETAIL_TD
 		if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 		{
 			HandleInteriorVolumes( AudioDevice, WorldInfo, TRUE, GetPointForDistanceEval() );
 		}
+#endif
 
 		// Recurse nodes, have SoundNodeWave's create new wave instances and update bFinished unless we finished fading out. 
 		if( FadeOutStopTime == -1 || ( PlaybackTime <= FadeOutStopTime ) )
@@ -5203,12 +5242,14 @@ void USimpleSplineNonLoopAudioComponent::HandleSoundSlot( UAudioDevice* AudioDev
 	}
 
 	// LOCATION DEPENDENT
+#if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
 
 	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
 	{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 	}
+#endif
 
 	// Recurse nodes, have SoundNodeWave's create new wave instances and update bFinished unless we finished fading out. 
 	USoundNode::CalculateAttenuatedVolume( this, DistanceAlgorithm, DistanceToAttenuationEval, RadiusMin, RadiusMax, dBAttenuationAtMax );

@@ -1120,6 +1120,43 @@ class UParticleSystemComponent : public UPrimitiveComponent
 {
 public:
     //## BEGIN PROPS ParticleSystemComponent
+#if UE3_RETAIL_TD
+    class UParticleSystem* Template;
+    TArrayNoInit<struct FParticleEmitterInstance*> EmitterInstances;
+    TArrayNoInit<class UStaticMeshComponent*> SMComponents;
+    TArrayNoInit<class UMaterialInterface*> SMMaterialInterfaces;
+    BITFIELD bAutoActivate:1;
+    BITFIELD bWasCompleted:1;
+    BITFIELD bSuppressSpawning:1;
+    BITFIELD bWasDeactivated:1;
+    BITFIELD bResetOnDetach:1;
+    BITFIELD bUpdateOnDedicatedServer:1;
+    BITFIELD bJustAttached:1;
+    BITFIELD bIsActive:1;
+    BITFIELD bWarmingUp:1;
+    BITFIELD bIsCachedInPool:1;
+    BITFIELD bOverrideLODMethod:1;
+    BITFIELD bSkipUpdateDynamicDataDuringTick:1;
+    BITFIELD bUpdateComponentInTick:1;
+    BITFIELD bDeferredBeamUpdate:1;
+    BITFIELD bForcedInActive:1;
+    BITFIELD bIsWarmingUp:1;
+    BITFIELD bIsViewRelevanceDirty:1;
+    TArrayNoInit<struct FParticleSysParam> InstanceParameters;
+    FVector OldPosition;
+    FVector PartSysVelocity;
+    FLOAT WarmupTime;
+private:
+    INT LODLevel;
+public:
+    FLOAT SecondsBeforeInactive;
+    INT EditorLODLevel;
+    FLOAT AccumTickTime;
+    BYTE LODMethod;
+    TArrayNoInit<FMaterialViewRelevance> CachedViewRelevanceFlags;
+    FScriptDelegate __OnSystemFinished__Delegate;
+    DWORD NativeComponentTail;
+#else
     class UParticleSystem* Template;
     class UClass* LightEnvironmentClass;
     class AActor* LightEnvironmentSharedInstigator;
@@ -1185,6 +1222,7 @@ public:
     FLOAT CustomTimeDilation;
     FLOAT EmitterDelay;
     FScriptDelegate __OnSystemFinished__Delegate;
+#endif
     //## END PROPS ParticleSystemComponent
 
     void SetTemplate(class UParticleSystem* NewTemplate);
@@ -1194,8 +1232,12 @@ public:
     void KillParticlesInEmitter(FName InEmitterName);
     void SetSkipUpdateDynamicDataDuringTick(UBOOL bInSkipUpdateDynamicDataDuringTick);
     UBOOL GetSkipUpdateDynamicDataDuringTick();
+#if !UE3_RETAIL_TD
     void SetSkipBoundsUpdate(UBOOL bInSkipBoundsUpdate);
+#endif
+#if !UE3_RETAIL_TD
     UBOOL GetSkipBoundsUpdate();
+#endif
     virtual void SetKillOnDeactivate(INT EmitterIndex,UBOOL bKill);
     virtual void SetKillOnCompleted(INT EmitterIndex,UBOOL bKill);
     virtual void RewindEmitterInstance(INT EmitterIndex);
@@ -1232,7 +1274,9 @@ public:
     void ClearParameter(FName ParameterName,BYTE ParameterType=0);
     void SetActive(UBOOL bNowActive,UBOOL bFlagAsJustAttached=FALSE);
     void ResetToDefaults();
+#if !UE3_RETAIL_TD
     void SetStopSpawning(INT InEmitterIndex,UBOOL bInStopSpawning);
+#endif
     DECLARE_FUNCTION(execSetTemplate)
     {
         P_GET_OBJECT(UParticleSystem,NewTemplate);
@@ -1272,17 +1316,21 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->GetSkipUpdateDynamicDataDuringTick();
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetSkipBoundsUpdate)
     {
         P_GET_UBOOL(bInSkipBoundsUpdate);
         P_FINISH;
         this->SetSkipBoundsUpdate(bInSkipBoundsUpdate);
     }
+#endif
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execGetSkipBoundsUpdate)
     {
         P_FINISH;
         *(UBOOL*)Result=this->GetSkipBoundsUpdate();
     }
+#endif
     DECLARE_FUNCTION(execSetKillOnDeactivate)
     {
         P_GET_INT(EmitterIndex);
@@ -1518,15 +1566,21 @@ public:
     DECLARE_FUNCTION(execSetActive)
     {
         P_GET_UBOOL(bNowActive);
+#if UE3_RETAIL_TD
+        P_FINISH;
+        this->SetActive(bNowActive);
+#else
         P_GET_UBOOL_OPTX(bFlagAsJustAttached,FALSE);
         P_FINISH;
         this->SetActive(bNowActive,bFlagAsJustAttached);
+#endif
     }
     DECLARE_FUNCTION(execResetToDefaults)
     {
         P_FINISH;
         this->ResetToDefaults();
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetStopSpawning)
     {
         P_GET_INT(InEmitterIndex);
@@ -1534,6 +1588,7 @@ public:
         P_FINISH;
         this->SetStopSpawning(InEmitterIndex,bInStopSpawning);
     }
+#endif
     void delegateOnSystemFinished(class UParticleSystemComponent* PSystem)
     {
         ParticleSystemComponent_eventOnSystemFinished_Parms Parms(EC_EventParm);
@@ -1618,7 +1673,9 @@ public:
 	virtual void Tick(FLOAT DeltaTime);
 
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
+#if !UE3_RETAIL_TD
 	virtual void SetLightEnvironment(ULightEnvironmentComponent* NewLightEnvironment);
+#endif
 
 	/** 
 	 * Retrieves the materials used in this component 
@@ -1633,7 +1690,9 @@ public:
 	 *
 	 * @return TRUE if the primitive supports motion blur velocity rendering in its generated meshes
 	 */
+#if !UE3_RETAIL_TD
 	virtual UBOOL HasMotionBlurVelocityMeshes() const;
+#endif
 
 	/**
 	 * Determine if the given LODLevel requires motion blur velocity rendering.
@@ -1641,7 +1700,9 @@ public:
 	 *	@param	InLODIndex	The index of LOD level of interest
 	 *	@return TRUE		if the given LODLevel requires motion blur velocity rendering in its generated meshes
 	 */
+#if !UE3_RETAIL_TD
 	virtual UBOOL LODLevelHasMotionBlurVelocityMeshes(INT InLODIndex) const;
+#endif
 
 	// UParticleSystemComponent interface
 	virtual void InitParticles();
@@ -1761,7 +1822,9 @@ public:
 	 *
 	 * @return Returns the replay clip or NULL if none
 	 */
+#if !UE3_RETAIL_TD
 	UParticleSystemReplay* FindReplayClipForIDNumber( const INT InClipIDNumber );
+#endif
 
 	/**
 	 * Called by AnimNotify_Trails
@@ -1784,6 +1847,14 @@ public:
 	 */
 	void TrailsNotifyEnd(const UAnimNotify_Trails* AnimNotifyData);
 };
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleSystemComponent) == 0x240, "Retail particle system component size");
+static_assert(offsetof(UParticleSystemComponent, EmitterInstances) == 0x1c0, "Retail emitter lists");
+static_assert(offsetof(UParticleSystemComponent, InstanceParameters) == 0x1e8, "Retail particle parameters");
+static_assert(offsetof(UParticleSystemComponent, __OnSystemFinished__Delegate) == 0x230, "Retail finish delegate");
+#endif
+
 
 class UDistributionFloatParticleParameter : public UDistributionFloatParameterBase
 {
@@ -7320,7 +7391,9 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(AEmitterCameraLensEffectBase,-1,execUpdateLocation);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetStopSpawning);
+#endif
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execResetToDefaults);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetActive);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execClearParameter);
@@ -7357,8 +7430,12 @@ AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execRewindEmitterInstances);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execRewindEmitterInstance);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetKillOnCompleted);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetKillOnDeactivate);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execGetSkipBoundsUpdate);
+#endif
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetSkipBoundsUpdate);
+#endif
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execGetSkipUpdateDynamicDataDuringTick);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetSkipUpdateDynamicDataDuringTick);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execKillParticlesInEmitter);
@@ -7541,7 +7618,9 @@ FNativeFunctionLookup GEngineAEmitterCameraLensEffectBaseNatives[] =
 
 FNativeFunctionLookup GEngineUParticleSystemComponentNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UParticleSystemComponent, execSetStopSpawning)
+#endif
 	MAP_NATIVE(UParticleSystemComponent, execResetToDefaults)
 	MAP_NATIVE(UParticleSystemComponent, execSetActive)
 	MAP_NATIVE(UParticleSystemComponent, execClearParameter)
@@ -7578,8 +7657,12 @@ FNativeFunctionLookup GEngineUParticleSystemComponentNatives[] =
 	MAP_NATIVE(UParticleSystemComponent, execRewindEmitterInstance)
 	MAP_NATIVE(UParticleSystemComponent, execSetKillOnCompleted)
 	MAP_NATIVE(UParticleSystemComponent, execSetKillOnDeactivate)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UParticleSystemComponent, execGetSkipBoundsUpdate)
+#endif
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UParticleSystemComponent, execSetSkipBoundsUpdate)
+#endif
 	MAP_NATIVE(UParticleSystemComponent, execGetSkipUpdateDynamicDataDuringTick)
 	MAP_NATIVE(UParticleSystemComponent, execSetSkipUpdateDynamicDataDuringTick)
 	MAP_NATIVE(UParticleSystemComponent, execKillParticlesInEmitter)

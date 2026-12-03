@@ -839,8 +839,12 @@ void FViewport::EndRenderFrame( UBOOL bPresent, UBOOL bLockToVsync )
 {
 	check( IsInRenderingThread() );
 
+#if UE3_RETAIL_TD
+	RHIEndDrawingViewport(GetViewportRHI(), bPresent, bLockToVsync);
+#else
 	extern UBOOL GIsCurrentlyPrecaching;
 	RHIEndDrawingViewport( GetViewportRHI(), GIsCurrentlyPrecaching ? FALSE : bPresent, bLockToVsync );
+#endif
 
 #if !UE3_RETAIL_TD
 	//grab the new transform out of the proxies for next frame

@@ -768,16 +768,7 @@ public:
 
 	FLinearColor GetEnvironmentColor() const;
 
-	/**
-	 * Finds the reverb settings to use for a given view location, taking into account the world's default
-	 * settings and the reverb volumes in the world.
-	 *
-	 * @param	ViewLocation			Current view location.
-	 * @param	OutReverbSettings		[out] Upon return, the reverb settings for a camera at ViewLocation.
-	 * @param	OutInteriorSettings		[out] Upon return, the interior settings for a camera at ViewLocation.
-	 * @return							If the settings came from a reverb volume, the reverb volume's object index is returned.
-	 */
-	INT GetAudioSettings( const FVector& ViewLocation, struct FReverbSettings* OutReverbSettings, struct FInteriorSettings* OutInteriorSettings );
+	AReverbVolume* GetReverbSettings(const FVector& ViewLocation, UBOOL bUseVolumes, FReverbSettings* OutSettings);
 
 	/**
 	 * Finds the portal volume actor at a given location

@@ -475,6 +475,21 @@ UBOOL GShowHitches = FALSE;
 /** Whether to show the memory summary stats. */
 UBOOL GShowMemorySummaryStats = FALSE;
 /** Whether to show the level stats */
+#if UE3_RETAIL_TD
+enum ERetailLevelStats
+{
+	RLS_All = 1,
+	RLS_Unloaded = 2,
+	RLS_Loaded = 4
+};
+enum ERetailUnitStats
+{
+	RUS_Unit = 1,
+	RUS_FPS = 2,
+	RUS_Extended = 7,
+	RUS_Aligned = 16
+};
+#endif
 static UBOOL GShowLevelStats = FALSE;
 /** Whether to show overhead view of streaming volumes */
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -3970,6 +3985,38 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				GForceEnableScopedCycleStats--;
 			}
 		}
+#if UE3_RETAIL_TD
+		else if (ParseCommand(&Temp, TEXT("LEVELS")))
+		{
+			GShowLevelStats = ~GShowLevelStats & RLS_All;
+			return TRUE;
+		}
+		else if (ParseCommand(&Temp, TEXT("LEVELSUNLOADED")))
+		{
+			GShowLevelStats = ~GShowLevelStats & RLS_Unloaded;
+			return TRUE;
+		}
+		else if (ParseCommand(&Temp, TEXT("LEVELSLOADED")))
+		{
+			GShowLevelStats = ~GShowLevelStats & RLS_Loaded;
+			return TRUE;
+		}
+		else if (ParseCommand(&Temp, TEXT("UNIT")))
+		{
+			GShowUnitTimes ^= RUS_Unit;
+			return TRUE;
+		}
+		else if (ParseCommand(&Temp, TEXT("XUNITX")))
+		{
+			GShowUnitTimes ^= RUS_Aligned;
+			return TRUE;
+		}
+		else if (ParseCommand(&Temp, TEXT("XUNIT")))
+		{
+			GShowUnitTimes ^= RUS_Extended;
+			return TRUE;
+		}
+#else
 		// Check for Level stats.
 		else if (ParseCommand(&Temp,TEXT("LEVELS")))
 		{
@@ -4000,6 +4047,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GShowUnitMaxTimes = FALSE;
 			return TRUE;
 		}
+#endif // UE3_RETAIL_TD
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 		else if (ParseCommand(&Temp,TEXT("UNITMAX")))
 		{
@@ -6811,6 +6859,13 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 
 			FString	LevelName	= It.Key().ToString();
 			INT		Status		= It.Value();
+#if UE3_RETAIL_TD
+			if ((GShowLevelStats == RLS_Unloaded && Status != LEVEL_Unloaded)
+				|| (GShowLevelStats == RLS_Loaded && Status == LEVEL_Unloaded))
+			{
+				continue;
+			}
+#endif
 			FColor	Color		= GetColorForLevelStatus(Status);
 
 			UPackage* LevelPackage = FindObject<UPackage>( NULL, *LevelName );
@@ -7758,6 +7813,97 @@ INT DrawUnitTimes( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 
 	return Y;
 }
+
+#if UE3_RETAIL_TD
+static INT DrawRetailFrameTime(FViewport* Viewport, FCanvas* Canvas, INT Y)
+{
+	if (!GShowFpsCounter)
+	{
+		return Y;
+	}
+
+	static DOUBLE LastTime = 0.0;
+	const DOUBLE Time = appSeconds();
+	const FLOAT FrameMillis = (Time - LastTime) * 1000.0;
+	LastTime = Time;
+
+	UFont* Font = GEngine->MediumFont;
+	DrawShadowedString(Canvas, Viewport->GetSizeX() - 220, 120,
+		*FString::Printf(TEXT("%4.2f ms"), FrameMillis), Font, FLinearColor::White);
+	return 120 + appTrunc(Font->GetMaxCharHeight() * 1.1f);
+}
+
+static FColor RetailUnitTimeColor(FLOAT Time)
+{
+	return Time < 34.0f ? FColor(0, 255, 0)
+		: Time < 40.0f ? FColor(255, 255, 0)
+		: FColor(255, 0, 0);
+}
+
+static void DrawRetailUnitTimes(FCanvas* Canvas, INT X, INT Y)
+{
+	if (!GShowUnitTimes)
+	{
+		return;
+	}
+
+	extern DWORD GGameThreadTime;
+	extern DWORD GRenderThreadTime;
+	static DOUBLE LastTime = 0.0;
+	static FLOAT FrameMillis = 0.0f;
+	static FLOAT GameMillis = 0.0f;
+	static FLOAT DrawMillis = 0.0f;
+	const DOUBLE Time = appSeconds();
+	const DOUBLE FrameSeconds = LastTime != 0.0 ? Time - LastTime : 0.0;
+	LastTime = Time;
+	FrameMillis = FrameMillis * 0.9 + 100.0 * FrameSeconds;
+	GameMillis = GameMillis * 0.9 + 100.0 * GGameThreadTime * GSecondsPerCycle;
+	DrawMillis = DrawMillis * 0.9 + 100.0 * GRenderThreadTime * GSecondsPerCycle;
+
+	UFont* Font = GEngine->SmallFont;
+	const INT RowHeight = appTrunc(Font->GetMaxCharHeight() * 1.1f);
+	INT LabelHeight, LabelWidth;
+	Font->GetStringHeightAndWidth(TEXT("Frame: "), LabelHeight, LabelWidth);
+	INT ValueX = X + LabelWidth;
+	if (GShowUnitTimes & RUS_Aligned)
+	{
+		INT ValueHeight, ValueWidth;
+		Font->GetStringHeightAndWidth(TEXT(" 000.00 ms "), ValueHeight, ValueWidth);
+		X = X - LabelWidth - ValueWidth;
+		ValueX = X + LabelWidth;
+	}
+
+	if (GShowUnitTimes & RUS_FPS)
+	{
+		DrawShadowedString(Canvas, X, Y, TEXT("FPS:"), Font, FLinearColor::White);
+		DrawShadowedString(Canvas, ValueX, Y, *FString::Printf(TEXT("%3.2f"), 1000.0f / FrameMillis),
+			Font, RetailUnitTimeColor(FrameMillis));
+		Y += RowHeight;
+	}
+
+	const TCHAR* Labels[] = { TEXT("Frame:"), TEXT("Game:"), TEXT("Draw:") };
+	const FLOAT Times[] = { FrameMillis, GameMillis, DrawMillis };
+	for (INT Index = 0; Index < ARRAY_COUNT(Labels); ++Index)
+	{
+		DrawShadowedString(Canvas, X, Y, Labels[Index], Font, FLinearColor::White);
+		DrawShadowedString(Canvas, ValueX, Y, *FString::Printf(TEXT("%3.2f ms"), Times[Index]),
+			Font, RetailUnitTimeColor(Times[Index]));
+		Y += RowHeight;
+	}
+}
+
+void DrawRetailViewportStats(FViewport* Viewport, FCanvas* Canvas)
+{
+	const INT StatX = Viewport->GetSizeX() - 90;
+	const INT StatY = DrawRetailFrameTime(Viewport, Canvas, 20);
+	DrawRetailUnitTimes(Canvas, StatX, StatY);
+	DrawLevelStats(Viewport, Canvas, 4, 20);
+	if (GStatChart)
+	{
+		GStatChart->Render(Viewport, Canvas);
+	}
+}
+#endif
 
 /**
  *	Renders stats
