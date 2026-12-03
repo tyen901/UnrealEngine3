@@ -33,6 +33,42 @@ INT USkeletalMeshComponent::MatchRefBone( FName BoneName) const
 	return BoneIndex;
 }
 
+FVector USkeletalMeshComponent::GetBoneAxis( FName BoneName, BYTE Axis ) const
+{
+	INT BoneIndex = MatchRefBone(BoneName);
+	if (BoneIndex == INDEX_NONE)
+	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		debugf(NAME_Warning, TEXT("USkeletalMeshComponent::execGetBoneAxis : Could not find bone: %s"), *BoneName.ToString());
+#endif
+		return FVector(0.f, 0.f, 0.f);
+	}
+	else if (Axis == AXIS_None || Axis == 3 || Axis > 4)
+	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		debugf(NAME_Warning, TEXT("USkeletalMeshComponent::execGetBoneAxis: Invalid axis specified"));
+#endif
+		return FVector(0.f, 0.f, 0.f);
+	}
+	else
+	{
+		INT MatrixAxis;
+		if (Axis == AXIS_X)
+		{
+			MatrixAxis = 0;
+		}
+		else if (Axis == AXIS_Y)
+		{
+			MatrixAxis = 1;
+		}
+		else
+		{
+			MatrixAxis = 2;
+		}
+		return GetBoneMatrix(BoneIndex).GetAxis(MatrixAxis).SafeNormal();
+	}
+}
+
 IMPLEMENT_COMPARE_CONSTREF(BYTE, UnSkeletalComponentPose, { return (A - B); } )
 
 /** Takes sorted array Base and then adds any elements from sorted array Insert which is missing from it, preserving order. */

@@ -5342,37 +5342,7 @@ void USkeletalMeshComponent::execGetBoneAxis(FFrame& Stack, RESULT_DECL)
 	*(FVector*)Result = GetBoneAxis(BoneName,Axis);
 }
 
-FVector USkeletalMeshComponent::GetBoneAxis( FName BoneName, BYTE Axis ) const
-{
-	INT BoneIndex = MatchRefBone(BoneName);
-	if (BoneIndex == INDEX_NONE)
-	{
-		debugf(NAME_Warning, TEXT("USkeletalMeshComponent::execGetBoneAxis : Could not find bone: %s"), *BoneName.ToString());
-		return FVector(0.f, 0.f, 0.f);
-	}
-	else if (Axis == AXIS_None || Axis == 3 || Axis > 4)
-	{
-		debugf(NAME_Warning, TEXT("USkeletalMeshComponent::execGetBoneAxis: Invalid axis specified"));
-		return FVector(0.f, 0.f, 0.f);
-	}
-	else
-	{
-		INT MatrixAxis;
-		if (Axis == AXIS_X)
-		{
-			MatrixAxis = 0;
-		}
-		else if (Axis == AXIS_Y)
-		{
-			MatrixAxis = 1;
-		}
-		else
-		{
-			MatrixAxis = 2;
-		}
-		return GetBoneMatrix(BoneIndex).GetAxis(MatrixAxis).SafeNormal();
-	}
-}
+
 IMPLEMENT_FUNCTION(USkeletalMeshComponent, INDEX_NONE, execGetBoneAxis);
 
 /** 
