@@ -629,23 +629,6 @@ void FAsyncPVRTCCompressor::FinishTasks()
 
 #endif   //_MSC_VER && !CONSOLE && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
 
-/**
- * Shared compression functionality. 
- */
-void UTexture::Compress()
-{
-	// High dynamic range textures are currently always stored as RGBE (shared exponent) textures.
-	RGBE = (CompressionSettings == TC_HighDynamicRange);
-
-	// better this would be data driven, also TextureMipGenSettings::TMGS_None should be introduced
-	if(LODGroup == TEXTUREGROUP_ColorLookupTable)
-	{
-		MipGenSettings = TMGS_NoMipmaps;
-		SRGB = FALSE;
-		RGBE = FALSE;
-	}
-}
-
 /** Defines an image's data. */
 class FImageData
 {

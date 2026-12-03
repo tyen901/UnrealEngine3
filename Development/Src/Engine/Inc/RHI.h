@@ -28,7 +28,11 @@ extern UBOOL GIsRHIInitialized;
 //
 
 /** Maximum number of miplevels in a texture. */
+#if UE3_RETAIL_NATIVE_LOOKUP
+enum { MAX_TEXTURE_MIP_COUNT = 13 };
+#else
 enum { MAX_TEXTURE_MIP_COUNT = 14 };
+#endif
 
 /** The maximum number of vertex elements which can be used by a vertex declaration. */
 enum { MaxVertexElementCount = 16 };

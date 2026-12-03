@@ -959,6 +959,9 @@ void UTexture2D::PostEditUndo()
 
 void UTexture2D::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+#else
 	if( ( !appIsPowerOfTwo(SizeX) || !appIsPowerOfTwo(SizeY) ) && MipGenSettings != TMGS_NoMipmaps )
 	{
 		// Force NPT textures to have no mipmaps.
@@ -984,6 +987,7 @@ void UTexture2D::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 
 	// always clear flash
 	CachedFlashMips.RemoveBulkData();
+#endif
 }
 
 /**
@@ -1761,7 +1765,7 @@ UBOOL UTexture2D::HasSourceArt() const
  */
 void UTexture2D::CompressSourceArt()
 {
-#if !CONSOLE && !PLATFORM_MACOSX
+#if !UE3_RETAIL_NATIVE_LOOKUP && !CONSOLE && !PLATFORM_MACOSX
 	if( HasSourceArt() && bIsSourceArtUncompressed )
 	{
 		TArray<BYTE> UncompressedData;
@@ -1794,16 +1798,25 @@ void UTexture2D::GetUncompressedSourceArt( TArray<BYTE>& OutSourceArt )
 
 #if !CONSOLE && !PLATFORM_MACOSX
 	OutSourceArt.Empty();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const INT SourceWidth = SizeX;
+	const INT SourceHeight = SizeY;
+#else
+	const INT SourceWidth = OriginalSizeX;
+	const INT SourceHeight = OriginalSizeY;
+#endif
 
 	// Check if we have existing source art for compressed textures.
 	if( SourceArt.GetBulkDataSize() != 0 )
 	{
-		// If we have compressed source art, we have to decompress it. 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		// If we have compressed source art, we have to decompress it.
 		if( !bIsSourceArtUncompressed )
+#endif
 		{
 			// Decompress source art.
 			FPNGHelper PNG;
-			PNG.InitCompressed(SourceArt.Lock(LOCK_READ_WRITE), SourceArt.GetBulkDataSize(), OriginalSizeX, OriginalSizeY);
+			PNG.InitCompressed(SourceArt.Lock(LOCK_READ_WRITE), SourceArt.GetBulkDataSize(), SourceWidth, SourceHeight);
 			try
 			{
 				OutSourceArt = PNG.GetRawData();
@@ -1815,7 +1828,7 @@ void UTexture2D::GetUncompressedSourceArt( TArray<BYTE>& OutSourceArt )
 			SourceArt.Unlock();
 
 			// Check to see if source art was saved at the incorrect resolution
-			if( PNG.GetPNGHeaderWidth() != OriginalSizeX || PNG.GetPNGHeaderHeight() != OriginalSizeY )
+			if( PNG.GetPNGHeaderWidth() != SourceWidth || PNG.GetPNGHeaderHeight() != SourceHeight )
 			{
 				FString ErrorMsg = FString::Printf(TEXT("The saved source art for %s was corrupted when originally imported. Please reimport this texture from source."), *GetPathName() );
 				if ( GIsEditor && !GIsUCC )
@@ -1828,10 +1841,11 @@ void UTexture2D::GetUncompressedSourceArt( TArray<BYTE>& OutSourceArt )
 				}
 			}
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Otherwise, we don't have to decompress source art if it's already uncompressed.
 		else
 		{
-			const INT TextureSize = OriginalSizeX * OriginalSizeY * 4;
+			const INT TextureSize = SourceWidth * SourceHeight * 4;
 			OutSourceArt.Add(TextureSize);
 
 			// Provide the raw source art data since it's already uncompressed.
@@ -1839,6 +1853,7 @@ void UTexture2D::GetUncompressedSourceArt( TArray<BYTE>& OutSourceArt )
 			appMemcpy(OutSourceArt.GetData(), TexData, TextureSize);
 			SourceArt.Unlock();
 		}
+#endif
 	}
 	// other wise use the plain raw data if it's in the right format
 	else
@@ -1847,7 +1862,7 @@ void UTexture2D::GetUncompressedSourceArt( TArray<BYTE>& OutSourceArt )
 		// must be supported internally. 
 		check( IsSupportedForUncompressedSourceArt((EPixelFormat)Format) );
 
-		const INT TextureSize = OriginalSizeX * OriginalSizeY * 4;
+		const INT TextureSize = SourceWidth * SourceHeight * 4;
 		OutSourceArt.Add(TextureSize);
 
 		// get highest level mip
@@ -1868,12 +1883,19 @@ void UTexture2D::SetUncompressedSourceArt( const void* UncompressedData, INT Dat
 {
 	check( UncompressedData != NULL );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FPNGHelper PNG;
+	PNG.InitRaw(UncompressedData, DataSize, SizeX, SizeY);
+	const TArray<BYTE>& Data = PNG.GetCompressedData();
+	SetCompressedSourceArt(Data.GetData(), Data.Num());
+#else
 	SourceArt.Lock(LOCK_READ_WRITE);
 	void* SourceArtPointer = SourceArt.Realloc( DataSize );
 	appMemcpy( SourceArtPointer, UncompressedData, DataSize );
 	SourceArt.Unlock();
 
 	bIsSourceArtUncompressed = TRUE;
+#endif
 }
 
 /**
@@ -1893,7 +1915,9 @@ void UTexture2D::SetCompressedSourceArt( const void* CompressedData, INT DataSiz
 	appMemcpy( SourceArtPointer, CompressedData, DataSize );
 	SourceArt.Unlock();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	bIsSourceArtUncompressed = FALSE;
+#endif
 }
 
 /**
@@ -2274,11 +2298,17 @@ void UTexture2D::execCreate(FFrame& Stack, RESULT_DECL)
 			// Disable compression
 			NewTexture->CompressionNone			= TRUE;
 			NewTexture->CompressionSettings		= TC_Default;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			NewTexture->CompressionNoMipmaps = TRUE;
+#else
 			NewTexture->MipGenSettings			= TMGS_NoMipmaps;
+#endif
 			NewTexture->CompressionNoAlpha		= TRUE;
 			NewTexture->DeferCompression		= FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// Untiled format
 			NewTexture->bNoTiling				= TRUE;
+#endif
 
 			NewTexture->Init(InSizeX, InSizeY, DesiredFormat);
 		}
@@ -2294,9 +2324,11 @@ void UTexture2D::execCreate(FFrame& Stack, RESULT_DECL)
 /** Tells the streaming system that it should force all mip-levels to be resident for a number of seconds. */
 void UTexture2D::SetForceMipLevelsToBeResident( FLOAT Seconds, INT CinematicTextureGroups )
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	DWORD TextureGroupBitfield = (DWORD) CinematicTextureGroups;
 	DWORD MyTextureGroup = GBitFlag[LODGroup];
 	bUseCinematicMipLevels = (TextureGroupBitfield & MyTextureGroup) ? TRUE : FALSE;
+#endif
 	ForceMipLevelsToBeResidentTimestamp = FLOAT(appSeconds() - GStartTime) + Seconds;
 }
 
@@ -2660,11 +2692,13 @@ void FTexture2DResource::InitRHI()
 	{
 		TexCreateFlags |= TexCreate_NoMipTail;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// disable tiled format if needed
 	if( Owner->bNoTiling )
 	{
 		TexCreateFlags |= TexCreate_NoTiling;
 	}
+#endif
 #if PS3
 	// PS3 can provide automatic texture biasing for normal maps.
 	if( Owner->BiasNormalMap() )
@@ -3043,11 +3077,13 @@ void FTexture2DResource::UpdateMipCount()
 	{
 		TexCreateFlags |= TexCreate_NoMipTail;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// disable tiled format if needed
 	if( Owner->bNoTiling )
 	{
 		TexCreateFlags |= TexCreate_NoTiling;
 	}
+#endif
 #if PS3
 	// PS3 can provide automatic texture biasing for normal maps.
 	if( Owner->BiasNormalMap() )

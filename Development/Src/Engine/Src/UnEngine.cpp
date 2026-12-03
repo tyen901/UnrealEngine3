@@ -1690,11 +1690,17 @@ struct FSortedTexture
  	INT		LODGroup;
  	UBOOL	bIsStreaming;
 	INT		UsageCount;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	INT		bForcePVRTC4;
+#endif
 	INT		Format;
 
 	/** Constructor, initializing every member variable with passed in values. */
-	FSortedTexture(	INT InOrigSizeX, INT InOrigSizeY, INT InCookedSizeX, INT InCookedSizeY, INT InCurSizeX, INT InCurSizeY, INT InLODBias, INT InMaxSize, INT InCurrentSize, const FString& InName, INT InLODGroup, UBOOL bInIsStreaming, INT InUsageCount, UBOOL InbForcePVRTC4, INT InFormat )
+	FSortedTexture(	INT InOrigSizeX, INT InOrigSizeY, INT InCookedSizeX, INT InCookedSizeY, INT InCurSizeX, INT InCurSizeY, INT InLODBias, INT InMaxSize, INT InCurrentSize, const FString& InName, INT InLODGroup, UBOOL bInIsStreaming, INT InUsageCount,
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		UBOOL InbForcePVRTC4,
+#endif
+		INT InFormat )
 	:	OrigSizeX( InOrigSizeX )
 	,	OrigSizeY( InOrigSizeY )
 	,	CookedSizeX( InCookedSizeX )
@@ -1708,7 +1714,9 @@ struct FSortedTexture
  	,	LODGroup( InLODGroup )
  	,	bIsStreaming( bInIsStreaming )
 	,	UsageCount( InUsageCount )
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	,	bForcePVRTC4( InbForcePVRTC4 )
+#endif
 	,	Format( InFormat )
 	{}
 };
@@ -2828,7 +2836,9 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 										LODGroup, 
 										bIsStreamingTexture,
 										UsageCount,
+#if !UE3_RETAIL_NATIVE_LOOKUP
 										Texture->bForcePVRTC4,
+#endif
 										Texture->Format);
 			}
 		}
@@ -2842,11 +2852,19 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		// Display.
 		INT TotalMaxSize		= 0;
 		INT TotalCurrentSize	= 0;
-		Ar.Logf( TEXT(",Authored Width,Authored Height,Cooked Width,Cooked Height,Current Width,Current Height,Max Size,Current Size,LODBias,LODGroup,Name,Streaming,Usage Count,ForcePVRTC4,Format") );
+		Ar.Logf( TEXT(",Authored Width,Authored Height,Cooked Width,Cooked Height,Current Width,Current Height,Max Size,Current Size,LODBias,LODGroup,Name,Streaming,Usage Count")
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			TEXT(",ForcePVRTC4")
+#endif
+			TEXT(",Format") );
 		for( INT TextureIndex=0; TextureIndex<SortedTextures.Num(); TextureIndex++ )
  		{
  			const FSortedTexture& SortedTexture = SortedTextures(TextureIndex);
-			Ar.Logf( TEXT(",%i,%i,%i,%i,%i,%i,%i,%i,%i,%s,%s,%s,%i,%i,%s"),
+			Ar.Logf( TEXT(",%i,%i,%i,%i,%i,%i,%i,%i,%i,%s,%s,%s,%i")
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				TEXT(",%i")
+#endif
+				TEXT(",%s"),
  				SortedTexture.OrigSizeX,
  				SortedTexture.OrigSizeY,
 				SortedTexture.CookedSizeX,
@@ -2860,7 +2878,9 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				*SortedTexture.Name,
 				SortedTexture.bIsStreaming ? TEXT("YES") : TEXT("NO"),
 				SortedTexture.UsageCount,
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				SortedTexture.bForcePVRTC4,
+#endif
 				GPixelFormats[SortedTexture.Format].Name);
 			
 			TotalMaxSize		+= SortedTexture.MaxSize;

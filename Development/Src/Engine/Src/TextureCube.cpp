@@ -11,6 +11,20 @@
 
 IMPLEMENT_CLASS(UTextureCube);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UTextureCube) == 0xe4);
+static_assert(offsetof(UTextureCube, SizeX) == 0xb8);
+static_assert(offsetof(UTextureCube, SizeY) == 0xbc);
+static_assert(offsetof(UTextureCube, Format) == 0xc0);
+static_assert(offsetof(UTextureCube, NumMips) == 0xc4);
+static_assert(offsetof(UTextureCube, FacePosX) == 0xcc);
+static_assert(offsetof(UTextureCube, FaceNegX) == 0xd0);
+static_assert(offsetof(UTextureCube, FacePosY) == 0xd4);
+static_assert(offsetof(UTextureCube, FaceNegY) == 0xd8);
+static_assert(offsetof(UTextureCube, FacePosZ) == 0xdc);
+static_assert(offsetof(UTextureCube, FaceNegZ) == 0xe0);
+#endif
+
 /**
  * Initializes property values for intrinsic classes.  It is called immediately after the class default object
  * is initialized against its archetype, but before any objects of this class are created.
@@ -41,12 +55,16 @@ void UTextureCube::PostEditChangeProperty(FPropertyChangedEvent& PropertyChanged
 */
 void UTextureCube::PostLoad()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Validate();
+#else
 	//Dedicated servers have no texture internals
 	if ((appGetPlatformType() & UE3::PLATFORM_WindowsServer) == 0 &&
 		(GCookingTarget & UE3::PLATFORM_WindowsServer) == 0)
 	{
 		Validate();
 	}
+#endif
 
 	Super::PostLoad();	
 }
@@ -337,11 +355,15 @@ public:
 						MipIndex < FaceTexture->Mips.Num() &&
 						FaceTexture->Mips(MipIndex).Data.IsAvailableForUse() )
 					{
+#if UE3_RETAIL_NATIVE_LOOKUP
+						if (!FaceTexture->Mips(MipIndex).Data.IsStoredInSeparateFile())
+#else
 						if( FaceTexture->Mips(MipIndex).Data.IsStoredInSeparateFile() )
 						{
 							debugf( NAME_Error, TEXT("Corrupt texture [%s]! Missing bulk data for MipIndex=%d"),*FaceTexture->GetFullName(),MipIndex );
 						}
-						else			
+						else
+#endif			
 						{
 							// Get copy of data, potentially loading array or using already loaded version.
 							FaceTexture->Mips(MipIndex).Data.GetCopy( &MipData[FaceIndex][MipIndex], TRUE );
@@ -413,7 +435,11 @@ public:
 		// Create the sampler state RHI resource.
 		FSamplerStateInitializerRHI SamplerStateInitializer
 		(
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Owner->bIsCubemapValid && Owner->FacePosX->Filter == TF_Linear ? SF_Trilinear : SF_Point,
+#else
 			Owner->bIsCubemapValid ? GSystemSettings.TextureLODSettings.GetSamplerFilter( Owner->FacePosX ) : SF_Point,
+#endif
 			AM_Clamp,
 			AM_Clamp,
 			AM_Clamp

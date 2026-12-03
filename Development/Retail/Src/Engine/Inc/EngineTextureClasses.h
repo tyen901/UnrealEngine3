@@ -337,6 +337,34 @@ class UTexture : public USurface
 {
 public:
     //## BEGIN PROPS Texture
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD SRGB:1;
+    BITFIELD RGBE:1;
+    BITFIELD CompressionNoAlpha:1;
+    BITFIELD CompressionNone:1;
+    BITFIELD CompressionNoMipmaps:1;
+    BITFIELD CompressionFullDynamicRange:1;
+    BITFIELD DeferCompression:1;
+    BITFIELD NeverStream:1;
+    BITFIELD bDitherMipMapAlpha:1;
+    BITFIELD bPreserveBorderR:1;
+    BITFIELD bPreserveBorderG:1;
+    BITFIELD bPreserveBorderB:1;
+    BITFIELD bPreserveBorderA:1;
+    BITFIELD bAsyncResourceReleaseHasBeenStarted:1;
+    BITFIELD bDeferredProcessing:1;
+    FLOAT UnpackMin[4];
+    FLOAT UnpackMax[4];
+    FByteBulkData SourceArt;
+    BYTE CompressionSettings;
+    BYTE Filter;
+    BYTE LODGroup;
+    INT LODBias;
+    INT CachedCombinedLODBias;
+    FStringNoInit SourceFilePath;
+    FStringNoInit SourceFileTimestamp;
+    FTextureResource* Resource;
+#else
     BITFIELD SRGB:1;
     BITFIELD RGBE:1;
     BITFIELD bIsSourceArtUncompressed:1;
@@ -381,6 +409,7 @@ public:
     FLOAT AdjustRGBCurve;
     FLOAT AdjustHue;
     INT InternalFormatLODBias;
+#endif
     //## END PROPS Texture
 
     DECLARE_ABSTRACT_CLASS(UTexture,USurface,0,Engine)
@@ -538,6 +567,7 @@ public:
 		return 0;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual const FGuid& GetLightingGuid() const
 	{
 #if WITH_EDITORONLY_DATA
@@ -554,6 +584,7 @@ public:
 		LightingGuid = appCreateGuid();
 #endif // WITH_EDITORONLY_DATA
 	}
+#endif
 };
 
 struct FTexture2DMipMap

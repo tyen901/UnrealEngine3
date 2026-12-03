@@ -7,6 +7,34 @@
 
 IMPLEMENT_CLASS(UTexture);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UTexture) == 0xb8);
+static_assert(offsetof(UTexture, UnpackMin) == 0x40);
+static_assert(offsetof(UTexture, UnpackMax) == 0x50);
+static_assert(offsetof(UTexture, SourceArt) == 0x60);
+static_assert(offsetof(UTexture, CompressionSettings) == 0x90);
+static_assert(offsetof(UTexture, Filter) == 0x91);
+static_assert(offsetof(UTexture, LODGroup) == 0x92);
+static_assert(offsetof(UTexture, LODBias) == 0x94);
+static_assert(offsetof(UTexture, CachedCombinedLODBias) == 0x98);
+static_assert(offsetof(UTexture, SourceFilePath) == 0x9c);
+static_assert(offsetof(UTexture, SourceFileTimestamp) == 0xa8);
+static_assert(offsetof(UTexture, Resource) == 0xb4);
+#endif
+
+void UTexture::Compress()
+{
+	RGBE = (CompressionSettings == TC_HighDynamicRange);
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	if (LODGroup == TEXTUREGROUP_ColorLookupTable)
+	{
+		MipGenSettings = TMGS_NoMipmaps;
+		SRGB = FALSE;
+		RGBE = FALSE;
+	}
+#endif
+}
+
 void UTexture::ReleaseResource()
 {
 	check(Resource);
@@ -55,15 +83,19 @@ void UTexture::PreEditChange(UProperty* PropertyAboutToChange)
 		ReleaseResource();
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// backup old "LODGroup" to detect changes from specific enum values to a new value
 	CachedLODGroup = LODGroup;
+#endif
 }
 
 void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	SetLightingGuid();
+#endif
 
 	// Determine whether any property that requires recompression of the texture, or notification to Materials has changed.
 	UBOOL RequiresRecompression = FALSE;
@@ -88,6 +120,10 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 		||	appStricmp( *PropertyName, TEXT("bPreserveBorderG")				) == 0
 		||	appStricmp( *PropertyName, TEXT("bPreserveBorderB")				) == 0
 		||	appStricmp( *PropertyName, TEXT("bPreserveBorderA")				) == 0
+#if UE3_RETAIL_NATIVE_LOOKUP
+		||	appStricmp( *PropertyName, TEXT("CompressionNoMipmaps") ) == 0
+		||	appStricmp( *PropertyName, TEXT("DeferCompression") ) == 0
+#else
 		||	appStricmp( *PropertyName, TEXT("AdjustBrightness")				) == 0
 		||	appStricmp( *PropertyName, TEXT("AdjustBrightnessCurve")		) == 0
 		||	appStricmp( *PropertyName, TEXT("AdjustVibrance")				) == 0
@@ -97,24 +133,25 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 		||	appStricmp( *PropertyName, TEXT("DeferCompression")				) == 0
 		||	appStricmp( *PropertyName, TEXT("MipGenSettings")				) == 0
 		||	appStricmp( *PropertyName, TEXT("MipsToRemoveOnCompress")		) == 0
+#endif
 		)
 		{
 			RequiresRecompression = TRUE;
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if(	appStricmp( *PropertyName, TEXT("LODGroup")						) == 0)
 		{	
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			// from or to TEXTUREGROUP_ColorLookupTable/TEXTUREGROUP_Bokeh
 			if(LODGroup == TEXTUREGROUP_ColorLookupTable || CachedLODGroup == TEXTUREGROUP_ColorLookupTable
 			|| LODGroup == TEXTUREGROUP_Bokeh || CachedLODGroup == TEXTUREGROUP_Bokeh)
 			{
 				RequiresRecompression = TRUE;
 			}
-#endif
 
 			CachedLODGroup = 0;
 		}
+#endif
 
 	}		
 	else if(PropertyChangedEvent.ChangeType == EPropertyChangeType::Undo ||
@@ -128,7 +165,9 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 	}
 
 	// Update cached LOD bias.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	NumCinematicMipLevels = Max<INT>( NumCinematicMipLevels, 0 );
+#endif
 	CachedCombinedLODBias = GSystemSettings.TextureLODSettings.CalculateLODBias( this );
 
 	// Only compress when we really need to to avoid lag when level designers/ artists manipulate properties like clamping in the editor.
@@ -138,8 +177,10 @@ void UTexture::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 		if (!(
 			(CompressionSettings == TC_Default)	||
 			(CompressionSettings == TC_Normalmap) || 
-			(CompressionSettings == TC_NormalmapAlpha) ||
-			(CompressionSettings == TC_NormalmapBC5)
+			(CompressionSettings == TC_NormalmapAlpha)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			|| (CompressionSettings == TC_NormalmapBC5)
+#endif
 			))
 		{
 			DeferCompression = FALSE;
@@ -231,11 +272,13 @@ void UTexture::PostLoad()
 {
 	Super::PostLoad();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// to be backwards compatible, the flag was removed
 	if(CompressionNoMipmaps_DEPRECATED)
 	{
 		MipGenSettings = TMGS_NoMipmaps;
 	}
+#endif
 
 	// High dynamic range textures are currently always stored as RGBE (shared exponent) textures.
 	// We explicitly set this here as older versions of the engine didn't correctly update the RGBE field.
@@ -310,6 +353,13 @@ void UTexture::FinishDestroy()
 
 void UTexture::PreSave()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!CompressionNone && DeferCompression)
+	{
+		Compress();
+		DeferCompression = FALSE;
+	}
+#else
 	GCallbackEvent->Send( CALLBACK_TexturePreSave, this );
 
 	Super::PreSave();
@@ -339,6 +389,7 @@ void UTexture::PreSave()
 		DeferCompression = FALSE;
 	}
 #endif // WITH_EDITORONLY_DATA
+#endif
 }
 
 /**
@@ -638,6 +689,7 @@ const FTextureLODSettings::FTextureLODGroup& FTextureLODSettings::GetTextureLODG
 	return TextureLODGroups[GroupIndex];
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void FTextureLODSettings::GetMipGenSettings(UTexture& Texture, FLOAT& OutSharpen, UINT& OutKernelSize, UBOOL& bOutDownsampleWithAverage, UBOOL& bOutSharpenWithoutColorShift, UBOOL &bOutBorderColorBlack) const
 {
 	TextureMipGenSettings Setting = (TextureMipGenSettings)Texture.MipGenSettings;
@@ -682,7 +734,7 @@ void FTextureLODSettings::GetMipGenSettings(UTexture& Texture, FLOAT& OutSharpen
 		bOutBorderColorBlack = TRUE;
 	}
 }
-
+#endif
 
 /**
  * Will return the LODBias for a passed in LODGroup

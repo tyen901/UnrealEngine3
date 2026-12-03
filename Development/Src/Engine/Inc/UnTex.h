@@ -734,7 +734,9 @@ struct FTextureLODSettings
 	*/
 	void ComputeInGameMaxResolution(INT LODBias, UTexture& Texture, UINT& OutSizeX, UINT& OutSizeY) const;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	void GetMipGenSettings(UTexture& Texture, FLOAT& OutSharpen, UINT& OutKernelSize, UBOOL& bOutDownsampleWithAverage, UBOOL& bOutSharpenWithoutColorShift, UBOOL &bOutBorderColorBlack) const;
+#endif
 
 	/**
 	 * Will return the LODBias for a passed in LODGroup
