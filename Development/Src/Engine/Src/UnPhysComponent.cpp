@@ -5179,44 +5179,6 @@ void UStaticMeshComponent::CookPhysConvexDataForScale(ULevel* Level, const FVect
 }
 
 
-/** Returns the cached pre-cooked convex mesh to use for the physics for this static mesh (if there is any). */
-FKCachedConvexData* UStaticMeshComponent::GetCachedPhysConvexData(const FVector& InScale3D)
-{
-#if WITH_NOVODEX
-	if(StaticMesh)
-	{
-#if WITH_NOVODEX
-		// See if the body setup itself has data cooked for that scale.
-		URB_BodySetup* BS = StaticMesh->BodySetup;
-		if( bUsePrecookedPhysData && 
-			BS && 
-			BS->PreCachedPhysDataVersion == GCurrentCachedPhysDataVersion &&
-			BS->PreCachedPhysScale.Num() == BS->PreCachedPhysData.Num() )
-		{
-			for(INT i=0; i<BS->PreCachedPhysScale.Num(); i++)
-			{
-				if((BS->PreCachedPhysScale(i) - InScale3D).IsNearlyZero())
-				{
-					return &BS->PreCachedPhysData(i);
-				}
-			}
-		}
-#endif // WITH_NOVODEX
-		// If not - look in level cooked data cache.
-		if(Owner)
-		{
-			// Query the cooked geom cache in the level for this mesh at this scale.
-			ULevel* Level = Owner->GetLevel();
-			check(Level);
-			return Level->FindPhysStaticMeshCachedData(StaticMesh, InScale3D);
-		}
-	}
-#endif // WITH_NOVODEX
-
-	return NULL;
-}
-
-
 /** Create physics representation for this static mesh. */
 void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 {

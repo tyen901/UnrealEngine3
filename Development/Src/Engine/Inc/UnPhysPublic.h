@@ -105,9 +105,12 @@ const UBOOL bUseConvexBSP = FALSE;
 /** Used to know when cached physics data needs to be re-cooked due to a version increase. */
 extern INT	GCurrentPhysXVersion;
 // Touch this value if something in UE3 related to physics changes
-extern BYTE	CurrentEpicPhysDataVersion;
+extern BYTE	GCurrentEpicPhysDataVersion;
 // This value will auto-update as the SDK changes
 extern INT	GCurrentCachedPhysDataVersion;
+
+/** When false, recook collision instead of reading the packaged data. */
+const UBOOL bUsePrecookedPhysData = TRUE;
 
 #if WITH_APEX
 class FIApexScene;

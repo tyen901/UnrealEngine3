@@ -357,3 +357,32 @@ void UStaticMeshComponent::UpdateBounds()
 		Super::UpdateBounds();
 	}
 }
+
+FKCachedConvexData* UStaticMeshComponent::GetCachedPhysConvexData(const FVector& InScale3D)
+{
+#if WITH_NOVODEX
+	if (StaticMesh)
+	{
+		URB_BodySetup* Setup = StaticMesh->BodySetup;
+		if (bUsePrecookedPhysData && Setup &&
+			Setup->PreCachedPhysDataVersion == GCurrentCachedPhysDataVersion &&
+			Setup->PreCachedPhysScale.Num() == Setup->PreCachedPhysData.Num())
+		{
+			for (INT Index = 0; Index < Setup->PreCachedPhysScale.Num(); ++Index)
+			{
+				if ((Setup->PreCachedPhysScale(Index) - InScale3D).IsNearlyZero())
+				{
+					return &Setup->PreCachedPhysData(Index);
+				}
+			}
+		}
+		if (Owner)
+		{
+			ULevel* Level = Owner->GetLevel();
+			check(Level);
+			return Level->FindPhysStaticMeshCachedData(StaticMesh, InScale3D);
+		}
+	}
+#endif
+	return NULL;
+}

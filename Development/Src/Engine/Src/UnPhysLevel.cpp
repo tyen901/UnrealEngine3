@@ -767,6 +767,7 @@ void ULevel::OutputInitRBPhysStats()
 /**
  *	Iterates over all actors calling InitRBPhys on them.
  */
+#if !UE3_RETAIL_TD
 void ULevel::IncrementalInitActorsRBPhys(INT NumActorsToInit)
 {
 #if PERF_SHOW_PHYS_INIT_COSTS
@@ -840,6 +841,7 @@ void ULevel::IncrementalInitActorsRBPhys(INT NumActorsToInit)
 		check(!GIsEditor && GIsGame);
 	}
 }
+#endif
 
 
 /**
@@ -965,79 +967,6 @@ void ULevel::BuildPhysStaticMeshCache()
 		TriMeshCount, ((FLOAT)TriByteCount)/1024.f, 
 		HullCount, ((FLOAT)HullByteCount)/1024.f, 
 		((FLOAT)(TriByteCount + HullByteCount))/1024.f);
-}
-
-
-/**  Clear the static mesh cooked collision data cache. */
-void ULevel::ClearPhysStaticMeshCache()
-{
-	CachedPhysSMDataMap.Empty();
-	CachedPhysSMDataStore.Empty();
-	CachedPhysPerTriSMDataMap.Empty();
-	CachedPhysPerTriSMDataStore.Empty();
-}
-
-/** 
- *	Utility for finding if we have cached data for a paricular static mesh at a particular scale.
- *	Returns NULL if there is no cached data. 
- *	The returned pointer will change if anything is added/removed from the cache, so should not be held.
- */
-FKCachedConvexData* ULevel::FindPhysStaticMeshCachedData(UStaticMesh* InMesh, const FVector& InScale3D)
-{
-	// If we are intentionally not using precooked data, or its out of date, dont use it.
-#if WITH_NOVODEX
-	if( !bUsePrecookedPhysData || CachedPhysSMDataVersion != GCurrentCachedPhysDataVersion )
-	{
-		return NULL;
-	}
-
-	// First look up mesh in map to find all cached data for this mesh
-	TArray<FCachedPhysSMData> OutData;
-	CachedPhysSMDataMap.MultiFind(InMesh, OutData);
-
-	// Then iterate over results to see if we have one at the right scale.
-	for(INT i=0; i<OutData.Num(); i++)
-	{
-		if( (OutData(i).Scale3D - InScale3D).IsNearlyZero() )
-		{
-			check( OutData(i).CachedDataIndex < CachedPhysSMDataStore.Num() );
-			return &CachedPhysSMDataStore( OutData(i).CachedDataIndex );
-		}
-	}
-#endif // WITH_NOVODEX
-
-	return NULL;
-}
-
-/** 
- *	Utility for finding if we have cached per-triangle data for a paricular static mesh at a particular scale.
- *	Returns NULL if there is no cached data. Pointer is to element of a map, so it invalid if anything is added/removed from map.
- */
-FKCachedPerTriData* ULevel::FindPhysPerTriStaticMeshCachedData(UStaticMesh* InMesh, const FVector& InScale3D)
-{
-	// If we are intentionally not using precooked data, or its out of date, dont use it.
-#if WITH_NOVODEX
-	if( !bUsePrecookedPhysData || CachedPhysSMDataVersion != GCurrentCachedPhysDataVersion )
-	{
-		return NULL;
-	}
-
-	// First look up mesh in map to find all cached data for this mesh
-	TArray<FCachedPerTriPhysSMData> OutData;
-	CachedPhysPerTriSMDataMap.MultiFind(InMesh, OutData);
-
-	// Then iterate over results to see if we have one at the right scale.
-	for(INT i=0; i<OutData.Num(); i++)
-	{
-		if( (OutData(i).Scale3D - InScale3D).IsNearlyZero() )
-		{
-			check( OutData(i).CachedDataIndex < CachedPhysPerTriSMDataStore.Num() );
-			return &CachedPhysPerTriSMDataStore( OutData(i).CachedDataIndex );
-		}
-	}
-#endif // WITH_NOVODEX
-
-	return NULL;
 }
 
 
@@ -1276,7 +1205,7 @@ public:
 
 
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !UE3_RETAIL_TD
 	/** Used to access the PhysX version without exposing the define */
 	INT GCurrentPhysXVersion = NX_PHYSICS_SDK_VERSION;
 	// Touch this value if something in UE3 related to physics changes

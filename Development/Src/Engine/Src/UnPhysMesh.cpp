@@ -6,6 +6,12 @@
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
 
+#if UE3_RETAIL_TD && WITH_NOVODEX
+INT GCurrentPhysXVersion = 0x02080000;
+BYTE GCurrentEpicPhysDataVersion = 15;
+INT GCurrentCachedPhysDataVersion = GCurrentPhysXVersion | GCurrentEpicPhysDataVersion;
+#endif
+
 IMPLEMENT_CLASS(UKMeshProps);
 IMPLEMENT_CLASS(URB_BodySetup);
 
