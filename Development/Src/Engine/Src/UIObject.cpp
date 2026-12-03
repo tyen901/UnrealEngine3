@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIObject.h"
+#include "UIScene.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIStyleReference) == 0x20);
@@ -15,6 +16,15 @@ static_assert(offsetof(UUIObject, AnimStack) == 0x320);
 static_assert(offsetof(UUIObject, StyleSubscribers) == 0x32c);
 
 IMPLEMENT_CLASS(UUIObject)
+
+UUIScreenObject* UUIObject::GetParent()
+{
+	if (Owner)
+	{
+		return Owner;
+	}
+	return OwnerScene;
+}
 
 const UUIScene* UUIObject::GetScene() const
 {

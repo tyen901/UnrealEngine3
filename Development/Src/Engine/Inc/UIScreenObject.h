@@ -8,6 +8,7 @@
 #undef ENABLE_DECLARECLASS_MACRO
 
 class UUIComp_Event;
+class UUIEvent;
 class UUIObject;
 class UUIScene;
 class UUIState;
@@ -72,6 +73,7 @@ public:
 	FScriptDelegate __NotifyVisibilityChanged__Delegate;
 	FScriptDelegate __OnPreRenderCallBack__Delegate;
 
+	virtual UUIScreenObject* GetParent();
 	virtual const UUIScene* GetScene() const;
 	virtual UUIScene* GetScene();
 
@@ -87,6 +89,11 @@ public:
 	UBOOL ContainsChildOfClass(UClass* SearchClass, UBOOL bRecurse) const;
 	TArray<UUIObject*> GetChildren(UBOOL bRecurse, const TArray<UUIObject*>* ExclusionSet) const;
 	INT GetObjectCount() const;
+	void FindEventsOfClass(UClass* EventClass, TArray<UUIEvent*>& OutEvents,
+		UUIState* LimitScope, UBOOL bExactClass) const;
+	void ActivateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
+		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate,
+		TArray<UUIEvent*>* OutActivatedEvents);
 	UUIState* GetCurrentState(INT PlayerIndex) const;
 	UBOOL HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const;
 	UUIObject* GetFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
@@ -105,6 +112,8 @@ public:
 	DECLARE_FUNCTION(execContainsChildOfClass);
 	DECLARE_FUNCTION(execGetChildren);
 	DECLARE_FUNCTION(execGetObjectCount);
+	DECLARE_FUNCTION(execFindEventsOfClass);
+	DECLARE_FUNCTION(execActivateEventByClass);
 	DECLARE_FUNCTION(execGetCurrentState);
 	DECLARE_FUNCTION(execHasActiveStateOfClass);
 	DECLARE_FUNCTION(execGetFocusedControl);
@@ -114,6 +123,10 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
 private:
+	void PropagateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
+		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate,
+		TArray<UUIEvent*>* OutActivatedEvents);
+
 	void AppendChildren(TArray<UUIObject*>& OutChildren, UBOOL bRecurse,
 		const TArray<UUIObject*>* ExclusionSet) const;
 

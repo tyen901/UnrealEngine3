@@ -124,6 +124,7 @@ public:
 	FScriptDelegate __OnContextMenuItemSelected__Delegate;
 	FScriptDelegate __OnUIAnimEnd__Delegate;
 
+	UUIScreenObject* GetParent() override;
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
 

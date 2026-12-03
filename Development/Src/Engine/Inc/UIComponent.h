@@ -1,0 +1,38 @@
+#pragma once
+
+#if UE3_RETAIL_TD
+#include "CoreClasses.h"
+#include "UIScreenObject.h"
+
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UUIEvent;
+class UUIEvent_ProcessInput;
+class UUISequence;
+
+struct FDefaultEventSpecification
+{
+	UUIEvent* EventTemplate;
+	UClass* EventState;
+};
+
+class UUIComponent : public UComponent
+{
+public:
+	DECLARE_ABSTRACT_CLASS(UUIComponent, UComponent, 0, Engine)
+	DECLARE_WITHIN(UUIScreenObject)
+};
+
+class UUIComp_Event : public UUIComponent
+{
+public:
+	TArrayNoInit<FDefaultEventSpecification> DefaultEvents;
+	UUISequence* EventContainer;
+	UUIEvent_ProcessInput* InputProcessor;
+	TArrayNoInit<FName> DisabledEventAliases;
+
+	DECLARE_CLASS(UUIComp_Event, UUIComponent, 0, Engine)
+};
+#endif

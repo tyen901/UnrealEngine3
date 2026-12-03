@@ -1,7 +1,10 @@
 #include "EnginePrivate.h"
 #include "UIScreenObject.h"
+#include "UIComponent.h"
+#include "UIEvent.h"
 #include "UIObject.h"
 #include "UIScene.h"
+#include "UISequence.h"
 #include "UIState.h"
 
 #if UE3_RETAIL_TD
@@ -22,6 +25,11 @@ static_assert(offsetof(UUIScreenObject, __NotifyActiveSkinChanged__Delegate) == 
 static_assert(offsetof(UUIScreenObject, __OnPreRenderCallBack__Delegate) == 0x154);
 
 IMPLEMENT_CLASS(UUIScreenObject)
+
+UUIScreenObject* UUIScreenObject::GetParent()
+{
+	return NULL;
+}
 
 const UUIScene* UUIScreenObject::GetScene() const
 {
@@ -180,6 +188,92 @@ INT UUIScreenObject::GetObjectCount() const
 	return Count;
 }
 
+void UUIScreenObject::FindEventsOfClass(UClass* EventClass, TArray<UUIEvent*>& OutEvents,
+	UUIState* LimitScope, UBOOL bExactClass) const
+{
+	const INT FirstEvent = OutEvents.Num();
+	if (!LimitScope && EventProvider && EventProvider->EventContainer)
+	{
+		EventProvider->EventContainer->GetUIEvents(OutEvents, EventClass);
+	}
+	for (INT Index = 0; Index < StateStack.Num(); ++Index)
+	{
+		UUIState* State = StateStack(Index);
+		if ((!LimitScope || State == LimitScope) && State->StateSequence)
+		{
+			State->StateSequence->GetUIEvents(OutEvents, EventClass);
+		}
+	}
+	if (bExactClass)
+	{
+		for (INT Index = OutEvents.Num() - 1; Index >= FirstEvent; --Index)
+		{
+			if (OutEvents(Index)->GetClass() != EventClass)
+			{
+				OutEvents.Remove(Index);
+			}
+		}
+	}
+}
+
+void UUIScreenObject::ActivateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
+	UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate, TArray<UUIEvent*>* OutActivatedEvents)
+{
+	if (!GIsGame)
+	{
+		return;
+	}
+
+	TArray<UUIEvent*> LocalEvents;
+	TArray<UUIEvent*>& Events = OutActivatedEvents ? *OutActivatedEvents : LocalEvents;
+	Events.Empty();
+	FindEventsOfClass(EventClass, Events, NULL, FALSE);
+	for (INT Index = 0; Index < Events.Num(); ++Index)
+	{
+		Events(Index)->ConditionalActivateUIEvent(PlayerIndex, this, EventActivator, bActivateImmediately,
+			IndicesToActivate);
+	}
+
+	if (UUIScreenObject* Parent = GetParent())
+	{
+		Parent->PropagateEventByClass(PlayerIndex, EventClass, EventActivator, bActivateImmediately,
+			IndicesToActivate, OutActivatedEvents);
+	}
+}
+
+void UUIScreenObject::PropagateEventByClass(INT PlayerIndex, UClass* EventClass, UObject* EventActivator,
+	UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate, TArray<UUIEvent*>* OutActivatedEvents)
+{
+	if (!GIsGame)
+	{
+		return;
+	}
+
+	TArray<UUIEvent*> LocalEvents;
+	TArray<UUIEvent*>& Events = OutActivatedEvents ? *OutActivatedEvents : LocalEvents;
+	const INT FirstNewEvent = Events.Num();
+	FindEventsOfClass(EventClass, Events, NULL, FALSE);
+	for (INT Index = FirstNewEvent; Index < Events.Num(); ++Index)
+	{
+		UUIEvent* Event = Events(Index);
+		if (Event->bPropagateEvent)
+		{
+			Event->ConditionalActivateUIEvent(PlayerIndex, this, EventActivator, bActivateImmediately,
+				IndicesToActivate);
+		}
+		else
+		{
+			Events.Remove(Index--);
+		}
+	}
+
+	if (UUIScreenObject* Parent = GetParent())
+	{
+		Parent->PropagateEventByClass(PlayerIndex, EventClass, EventActivator, bActivateImmediately,
+			IndicesToActivate, OutActivatedEvents);
+	}
+}
+
 UUIState* UUIScreenObject::GetCurrentState(INT PlayerIndex) const
 {
 	for (INT Index = StateStack.Num() - 1; Index >= 0; --Index)
@@ -330,6 +424,29 @@ void UUIScreenObject::execGetObjectCount(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*static_cast<INT*>(Result) = GetObjectCount();
+}
+
+void UUIScreenObject::execFindEventsOfClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, EventClass);
+	P_GET_TARRAY_REF(UUIEvent*, OutEvents);
+	P_GET_OBJECT_OPTX(UUIState, LimitScope, NULL);
+	P_GET_UBOOL_OPTX(bExactClass, FALSE);
+	P_FINISH;
+	FindEventsOfClass(EventClass, OutEvents, LimitScope, bExactClass);
+}
+
+void UUIScreenObject::execActivateEventByClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT(UClass, EventClass);
+	P_GET_OBJECT_OPTX(UObject, EventActivator, NULL);
+	P_GET_UBOOL_OPTX(bActivateImmediately, FALSE);
+	P_GET_TARRAY_OPTX(INT, IndicesToActivate, TArray<INT>());
+	P_GET_TARRAY_OPTX_REF(UUIEvent*, OutActivatedEvents, TArray<UUIEvent*>());
+	P_FINISH;
+	ActivateEventByClass(PlayerIndex, EventClass, EventActivator, bActivateImmediately,
+		&IndicesToActivate, pOutActivatedEvents);
 }
 
 void UUIScreenObject::execGetCurrentState(FFrame& Stack, RESULT_DECL)

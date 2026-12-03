@@ -191,6 +191,12 @@ struct native UIScreenValue_AutoSizeRegion
 	var() EUIExtentEvalType EvalType[2];
 };
 
+struct native DefaultEventSpecification
+{
+	var UIEvent EventTemplate;
+	var class<UIState> EventState;
+};
+
 struct native InputKeyAction
 {
 	var() name InputKeyName;
