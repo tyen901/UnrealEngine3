@@ -207,14 +207,18 @@ public:
     BITFIELD bProjectOnSkeletalMeshes:1;
     BITFIELD bProjectOnTerrain:1;
     BITFIELD bFlipBackfaceDirection:1;
+#if !UE3_RETAIL_TD
     BITFIELD bMovableDecal:1;
     BITFIELD bHasBeenAttached:1;
     BITFIELD bDecalMaterialSetAtRunTime:1;
+#endif
     class UPrimitiveComponent* HitComponent;
     FName HitBone;
     INT HitNodeIndex;
     INT HitLevelIndex;
+#if !UE3_RETAIL_TD
     INT FracturedStaticMeshComponentIndex;
+#endif
     TArrayNoInit<INT> HitNodeIndices;
     TArrayNoInit<struct FDecalReceiver> DecalReceivers;
     TArrayNoInit<class FStaticReceiverData*> StaticReceivers;
@@ -224,15 +228,19 @@ public:
     FLOAT SlopeScaleDepthBias;
     INT SortOrder;
     FLOAT BackfaceAngle;
+#if !UE3_RETAIL_TD
     FVector2D BlendRange;
     FLOAT StreamingDistanceMultiplier;
     BYTE DecalTransform;
+#endif
     BYTE FilterMode;
     TArrayNoInit<class AActor*> Filter;
     TArrayNoInit<class UPrimitiveComponent*> ReceiverImages;
+#if !UE3_RETAIL_TD
     FVector ParentRelativeLocation;
     FRotator ParentRelativeOrientation;
     FMatrix ParentRelLocRotMatrix;
+#endif
     //## END PROPS DecalComponent
 
     void ResetToDefaults();
@@ -244,6 +252,7 @@ public:
         P_FINISH;
         this->ResetToDefaults();
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetDecalMaterial)
     {
         P_GET_OBJECT(UMaterialInterface,NewDecalMaterial);
@@ -260,6 +269,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsWaitingForResetToDefaultsToComplete();
     }
+#endif
     DECLARE_CLASS(UDecalComponent,UPrimitiveComponent,0,Engine)
 public:
 	/**

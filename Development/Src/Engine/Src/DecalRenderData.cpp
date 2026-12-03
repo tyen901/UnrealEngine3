@@ -445,6 +445,7 @@ FArchive& operator<<(FArchive& Ar, FStaticReceiverData& Tgt)
 	Tgt.Indices.BulkSerialize(Ar);
 	Ar << Tgt.NumTriangles;
 	Ar << Tgt.LightMap1D;
+#if !UE3_RETAIL_TD
 	if (Ar.Ver() >= VER_DECAL_SHADOWMAPS)
 	{
 		Ar << Tgt.ShadowMap1D;
@@ -457,6 +458,7 @@ FArchive& operator<<(FArchive& Ar, FStaticReceiverData& Tgt)
 	{
 		Ar << Tgt.InstanceIndex;
 	}
+#endif
 	return Ar;
 }
 

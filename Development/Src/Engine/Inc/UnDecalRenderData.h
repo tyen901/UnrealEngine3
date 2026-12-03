@@ -485,8 +485,10 @@ class FStaticReceiverData
 public:
 	/** The receiving component. */
 	UPrimitiveComponent*	Component;
+#if !UE3_RETAIL_TD
 	/** Component-specific instance index on the receiving component, for instanced primitives */
 	INT						InstanceIndex;
+#endif
 	/** Source vertex data. */
 	TArray<FDecalVertex>	Vertices;
 	/** Index buffer. */
@@ -495,6 +497,7 @@ public:
 	UINT					NumTriangles;
 	/** Lightmap vertex buffer. */
 	FLightMapRef			LightMap1D;
+#if !UE3_RETAIL_TD
 	/** Shadowmap vertex buffers */
 	TArray<UShadowMap1D*>	ShadowMap1D;
 	/** Members available for decal receiver-specific use. */
@@ -505,6 +508,9 @@ public:
 		, NumTriangles( 0 )
 		, Data(0)
 	{}
+#else
+	FStaticReceiverData() : Component(NULL), NumTriangles(0) {}
+#endif
 
 	/**
 	 * FStaticReceiverData serializer.

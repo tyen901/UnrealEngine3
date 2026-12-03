@@ -1098,19 +1098,6 @@ void UDecalComponent::BeginDestroy()
 	FreeStaticReceivers();
 }
 
-/**
- * Frees any StaticReceivers data.
- */
-void UDecalComponent::FreeStaticReceivers()
-{
-	// Free any static receiver information.
-	for ( INT ReceiverIndex = 0 ; ReceiverIndex < StaticReceivers.Num() ; ++ReceiverIndex )
-	{
-		delete StaticReceivers(ReceiverIndex);
-	}
-	StaticReceivers.Empty();
-}
-
 UBOOL UDecalComponent::IsReadyForFinishDestroy()
 {
 	if (ReleaseResourcesFence)
@@ -1367,6 +1354,7 @@ void UDecalComponent::GenerateDecalFrustumVerts(FVector Verts[8]) const
 /**
  * Fills in the specified decal state object with this decal's state.
  */
+#if !UE3_RETAIL_TD
 void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 {
 	DecalState->DecalComponent = this;
@@ -1421,10 +1409,6 @@ void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 	DecalState->HitNormal = HitNormal;
 	DecalState->HitTangent = HitTangent;
 	DecalState->HitBinormal = HitBinormal;
-#if UE3_RETAIL_TD
-	DecalState->DecalLocalToWorld = FMatrix(-HitNormal, HitTangent, HitBinormal, HitLocation);
-	DecalState->DecalWorldToLocal = DecalState->DecalLocalToWorld.Inverse();
-#endif
 	DecalState->OffsetX = OffsetX;
 	DecalState->OffsetY = OffsetY;
 
@@ -1510,6 +1494,7 @@ void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 	DecalState->FrustumVerts[6] = HitLocation - (HitBinormal * HalfHeight) - (HitTangent * HalfWidth) - (HitNormal * FarPlane);
 	DecalState->FrustumVerts[7] = HitLocation - (HitBinormal * HalfHeight) + (HitTangent * HalfWidth) - (HitNormal * FarPlane);
 }
+#endif
 
 /** 
 * convert interval specified in degrees to clamped dot product range
@@ -1539,6 +1524,7 @@ FVector2D UDecalComponent::CalcDecalDotProductBlendRange() const
 //
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#if !UE3_RETAIL_TD
 void UDecalComponent::Serialize(FArchive& Ar)
 {
 	Super::Serialize( Ar );
@@ -1630,6 +1616,7 @@ void UDecalComponent::Serialize(FArchive& Ar)
 		}		
 	}
 }
+#endif
 
 /**
 * Count memory used by the decal including the vertex data generated for each of its receivers
