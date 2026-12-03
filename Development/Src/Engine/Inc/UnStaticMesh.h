@@ -2683,7 +2683,7 @@ public:
 	virtual void RemoveDecalInteraction_RenderingThread(UDecalComponent* DecalComponent);
 	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View);
 	virtual void GetLightRelevance(const FLightSceneInfo* Light,UBOOL& bDynamic,UBOOL& bRelevant,UBOOL& bLightMapped) const;
-	virtual DWORD GetMemoryFootprint() const { return sizeof(*this) + FPrimitiveSceneProxy::GetAllocatedSize() + LODs.GetAllocatedSize(); }
+	virtual DWORD GetMemoryFootprint() const { return sizeof(*this) + FPrimitiveSceneProxy::GetAllocatedSize() + LODs.GetAllocatedSize() + DecalLightCaches.GetAllocatedSize(); }
 
 private:
 	class FLODInfo : public FLightCacheInterface
@@ -2701,11 +2701,27 @@ private:
 		const INT LODIndex;
 	};
 
+	class FDecalLightCache : public FLightCacheInterface
+	{
+	public:
+		FDecalLightCache(const FDecalInteraction& Interaction, const UStaticMeshComponent& Component);
+		virtual FLightInteraction GetInteraction(const FLightSceneInfo* Light) const;
+		virtual FLightMapInteraction GetLightMapInteraction() const;
+
+		const UDecalComponent* const DecalComponent;
+
+	private:
+		TMap<FGuid, FLightInteraction> LightInteractions;
+		const FLightMap* LightMap;
+	};
+
 	INT GetLOD(FLOAT Distance) const;
 	void CreateDecalLightCache(const FDecalInteraction& DecalInteraction);
 	UBOOL GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const;
 	virtual void SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const;
 
+	const UStaticMeshComponent* const StaticMeshComponent;
+	TIndirectArray<FDecalLightCache> DecalLightCaches;
 	const UStaticMesh* StaticMesh;
 	TIndirectArray<FLODInfo> LODs;
 	const INT ForcedLodModel;
