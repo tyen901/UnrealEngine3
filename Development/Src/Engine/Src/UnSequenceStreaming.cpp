@@ -4,9 +4,26 @@
 #if UE3_RETAIL_NATIVE_LOOKUP
 
 #include "UnSequenceStreaming.inl"
+#include "UnSequenceMapChange.inl"
+
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(USeqAct_Latent) == 0xec);
+static_assert(sizeof(USeqAct_PrepareMapChange) == 0x104);
+static_assert(sizeof(USeqAct_WaitForLevelsVisible) == 0xfc);
+#endif
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqAct_PrepareMapChange()
+{
+	return USeqAct_PrepareMapChange::StaticClass();
+}
+
+UClass* StaticClassSeqAct_WaitForLevelsVisible()
+{
+	return USeqAct_WaitForLevelsVisible::StaticClass();
+}
+
 UClass* StaticClassSeqAct_LevelStreaming()
 {
 	return USeqAct_LevelStreaming::StaticClass();

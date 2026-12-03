@@ -2518,7 +2518,9 @@ public:
     //## END PROPS SeqAct_PrepareMapChange
 
     DECLARE_CLASS(USeqAct_PrepareMapChange,USeqAct_Latent,0,Engine)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PostLoad();
+#endif
 
 	/**
 	 * Called when this sequence action is being activated. Kicks off async background loading.
@@ -2635,11 +2637,6 @@ public:
     //## END PROPS SeqAct_WaitForLevelsVisible
 
     UBOOL CheckLevelsVisible();
-    DECLARE_FUNCTION(execCheckLevelsVisible)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->CheckLevelsVisible();
-    }
     DECLARE_CLASS(USeqAct_WaitForLevelsVisible,USeqAct_Latent,0,Engine)
 	UBOOL UpdateOp(FLOAT DeltaTime);
 };
@@ -5377,7 +5374,6 @@ AUTOGENERATE_FUNCTION(USeqAct_Delay,-1,execResetDelayActive);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execAddPlayerToDirectorTracks);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execStop);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execSetPosition);
-AUTOGENERATE_FUNCTION(USeqAct_WaitForLevelsVisible,-1,execCheckLevelsVisible);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(USequenceEvent,-1,execCheckActivate);
 #endif
@@ -5448,7 +5444,6 @@ AUTOGENERATE_FUNCTION(USeqVar_Player,-1,execUpdatePlayersList);
 	USeqAct_SetMotionBlurParams::StaticClass(); \
 	USeqAct_StreamInTextures::StaticClass(); \
 	USeqAct_WaitForLevelsVisible::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SeqAct_WaitForLevelsVisible"), GEngineUSeqAct_WaitForLevelsVisibleNatives); \
 	USeqAct_Log::StaticClass(); \
 	USeqAct_FeatureTest::StaticClass(); \
 	USeqAct_ModifyCover::StaticClass(); \
@@ -5620,12 +5615,6 @@ FNativeFunctionLookup GEngineUSeqAct_InterpNatives[] =
 	MAP_NATIVE(USeqAct_Interp, execAddPlayerToDirectorTracks)
 	MAP_NATIVE(USeqAct_Interp, execStop)
 	MAP_NATIVE(USeqAct_Interp, execSetPosition)
-	{NULL, NULL}
-};
-
-FNativeFunctionLookup GEngineUSeqAct_WaitForLevelsVisibleNatives[] = 
-{ 
-	MAP_NATIVE(USeqAct_WaitForLevelsVisible, execCheckLevelsVisible)
 	{NULL, NULL}
 };
 
