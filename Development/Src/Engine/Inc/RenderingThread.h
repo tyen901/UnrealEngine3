@@ -9,6 +9,9 @@ extern FRingBuffer GRenderCommandBuffer;
 #if UE3_RETAIL_NATIVE_LOOKUP
 /** Keep render-thread tickables active while the game thread loads a map. */
 void SetRenderingTickablesDuringMapLoad(UBOOL bEnabled);
+void EnqueueMapLoadRenderingSuspension(UBOOL bSuspend);
+void BeginMovieTextureStreamingTicks();
+void EndMovieTextureStreamingTicks();
 #endif
 
 /**

@@ -44,6 +44,22 @@ volatile UBOOL GIsRenderingThreadHealthy = TRUE;
 
 UBOOL GGameThreadWantsToSuspendRendering = FALSE;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void EnqueueMapLoadRenderingSuspension(UBOOL bSuspend)
+{
+	if (bSuspend)
+	{
+		ENQUEUE_UNIQUE_RENDER_COMMAND(SuspendForMapLoad,
+			{ GGameThreadWantsToSuspendRendering = TRUE; });
+	}
+	else
+	{
+		ENQUEUE_UNIQUE_RENDER_COMMAND(ResumeAfterMapLoad,
+			{ GGameThreadWantsToSuspendRendering = FALSE; RHIResumeRendering(); });
+	}
+}
+#endif
+
 /**
  * If the rendering thread is in its idle loop (which ticks rendering tickables
  */
@@ -68,6 +84,25 @@ volatile INT GIsRenderingThreadSuspended = 0;
  * Maximum rate the rendering thread will tick tickables when idle (in Hz)
  */
 FLOAT GRenderingThreadMaxIdleTickFrequency = 40.f;
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+constexpr FLOAT MovieTextureStreamingIdleHz = 50.0f;
+FLOAT GIdleHzBeforeMovieTextureStreaming;
+}
+
+void BeginMovieTextureStreamingTicks()
+{
+	GIdleHzBeforeMovieTextureStreaming = GRenderingThreadMaxIdleTickFrequency;
+	GRenderingThreadMaxIdleTickFrequency = MovieTextureStreamingIdleHz;
+}
+
+void EndMovieTextureStreamingTicks()
+{
+	GRenderingThreadMaxIdleTickFrequency = GIdleHzBeforeMovieTextureStreaming;
+}
+#endif
+
 
 /** Whether we should generate crash reports even if the debugger is attached. */
 extern UBOOL GAlwaysReportCrash;

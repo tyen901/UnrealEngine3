@@ -152,9 +152,15 @@ public:
     class UDecalComponent* DecalTemplate;
     TArrayNoInit<class UDecalComponent*> PoolDecals;
     INT MaxActiveDecals;
+#if UE3_RETAIL_TD
+    BITFIELD bLogPoolOverflow:1;
+    BITFIELD bLogPoolOverflowList:1;
+#endif
     FLOAT DecalLifeSpan;
+#if !UE3_RETAIL_TD
     FLOAT DecalDepthBias;
     FVector2D DecalBlendRange;
+#endif
     TArrayNoInit<struct FActiveDecalInfo> ActiveDecals;
     //## END PROPS DecalManager
 
