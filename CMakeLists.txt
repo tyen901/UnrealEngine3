@@ -360,6 +360,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/RHI.cpp"
         "${stock_ue3}/Engine/Src/SceneFilterRendering.cpp"
         "${stock_ue3}/Engine/Src/ScenePostProcessing.cpp"
+        "${stock_ue3}/Engine/Src/ShaderComplexityRendering.cpp"
         "${stock_ue3}/Engine/Src/SceneRenderTargets.cpp"
         "${stock_ue3}/Engine/Src/ScreenRendering.cpp"
         "${stock_ue3}/Engine/Src/ue3stereo.cpp"

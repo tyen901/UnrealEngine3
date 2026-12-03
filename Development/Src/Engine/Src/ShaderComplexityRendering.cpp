@@ -7,11 +7,30 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "ScenePrivate.h"
 #include "SceneFilterRendering.h"
 
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr INT ShaderComplexityMinVersion = 502;
+constexpr INT ShaderComplexityMinLicenseeVersion = 40;
+constexpr UINT NumShaderComplexityColors = 6;
+#else
+constexpr INT ShaderComplexityMinVersion = 0;
+constexpr INT ShaderComplexityMinLicenseeVersion = 0;
+constexpr UINT NumShaderComplexityColors = 9;
+#endif
+}
+
 /**
  * Gets the maximum shader complexity count from the ini settings.
  */
 FLOAT GetMaxShaderComplexityCount()
 {
+#if UE3_RETAIL_TD
+	if (!GEngine->bUsePixelShaderComplexity)
+		return GEngine->MaxVertexShaderComplexityCount;
+	if (!GEngine->bUseAdditiveComplexity)
+		return GEngine->MaxPixelShaderOpaqueComplexityCount;
+#endif
 	return GEngine->MaxPixelShaderAdditiveComplexityCount;
 }
 
@@ -20,18 +39,17 @@ void FShaderComplexityAccumulatePixelShader::SetParameters(
 	UINT NumPixelInstructions)
 {
 	//normalize the complexity so we can fit it in a low precision scene color which is necessary on some platforms
-	const FLOAT NormalizedComplexity = FLOAT(NumPixelInstructions) / GetMaxShaderComplexityCount();
+#if UE3_RETAIL_TD
+	const UINT InstructionCount = GEngine->bUsePixelShaderComplexity ? NumPixelInstructions : NumVertexInstructions;
+#else
+	const UINT InstructionCount = NumPixelInstructions;
+#endif
+	const FLOAT NormalizedComplexity = FLOAT(InstructionCount) / GetMaxShaderComplexityCount();
 
 	SetPixelShaderValue( GetPixelShader(), NormalizedComplexityParameter, NormalizedComplexity);
 }
 
-IMPLEMENT_SHADER_TYPE(,FShaderComplexityAccumulatePixelShader,TEXT("ShaderComplexityAccumulatePixelShader"),TEXT("Main"),SF_Pixel,0,0);
-
-/**
-* The number of shader complexity colors from the engine ini that will be passed to the shader. 
-* Changing this requires a recompile of the FShaderComplexityApplyPixelShader.
-*/
-const UINT NumShaderComplexityColors = 9;
+IMPLEMENT_SHADER_TYPE(,FShaderComplexityAccumulatePixelShader,TEXT("ShaderComplexityAccumulatePixelShader"),TEXT("Main"),SF_Pixel,ShaderComplexityMinVersion,ShaderComplexityMinLicenseeVersion);
 
 /**
 * Pixel shader that is used to map shader complexity stored in scene color into color.
@@ -117,7 +135,7 @@ private:
 	FShaderParameter ShaderComplexityColorsParameter;
 };
 
-IMPLEMENT_SHADER_TYPE(,FShaderComplexityApplyPixelShader,TEXT("ShaderComplexityApplyPixelShader"),TEXT("Main"),SF_Pixel,0,0);
+IMPLEMENT_SHADER_TYPE(,FShaderComplexityApplyPixelShader,TEXT("ShaderComplexityApplyPixelShader"),TEXT("Main"),SF_Pixel,ShaderComplexityMinVersion,ShaderComplexityMinLicenseeVersion);
 
 //reuse the generic filter vertex declaration
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
