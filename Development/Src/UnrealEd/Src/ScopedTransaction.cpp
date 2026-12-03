@@ -2,8 +2,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
-#include "ScopedTransaction.h"
+#endif
+#include "../Inc/ScopedTransaction.h"
 
 FScopedTransaction::FScopedTransaction(const TCHAR* SessionName)
 {
