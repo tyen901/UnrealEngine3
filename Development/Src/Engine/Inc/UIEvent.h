@@ -8,6 +8,7 @@
 #undef ENABLE_DECLARECLASS_MACRO
 
 class UUIScreenObject;
+class UUIScene;
 
 class UUIEvent : public USequenceEvent
 {
@@ -20,6 +21,7 @@ public:
 	FScriptDelegate __AllowEventActivation__Delegate;
 
 	UUIScreenObject* GetOwner();
+	UUIScene* GetOwnerScene();
 	void InitializeLinkedVariableValues() override;
 	virtual UBOOL CanBeActivated(INT ControllerIndex, UUIScreenObject* InEventOwner, UObject* InEventActivator,
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate);
@@ -29,6 +31,7 @@ public:
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate);
 
 	DECLARE_FUNCTION(execGetOwner);
+	DECLARE_FUNCTION(execGetOwnerScene);
 	DECLARE_FUNCTION(execCanBeActivated);
 	DECLARE_FUNCTION(execConditionalActivateUIEvent);
 	DECLARE_FUNCTION(execActivateUIEvent);

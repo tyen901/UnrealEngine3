@@ -23,6 +23,13 @@ enum EPositionEvalType
 	EVALPOS_PercentageScene
 };
 
+enum EUIAspectRatioConstraint
+{
+	UIASPECTRATIO_AdjustNone,
+	UIASPECTRATIO_AdjustWidth,
+	UIASPECTRATIO_AdjustHeight
+};
+
 enum EUIExtentEvalType
 {
 	UIEXTENTEVAL_Pixels,
@@ -129,6 +136,44 @@ struct native UIScreenValue_Position
 		ScaleType(0)=EVALPOS_PixelOwner
 		ScaleType(1)=EVALPOS_PixelOwner
 	}
+};
+
+struct native UIScreenValue_Bounds
+{
+	var() editconst float Value[4];
+	var() editconst EPositionEvalType ScaleType[4];
+	var transient byte bInvalidated[4];
+	var() EUIAspectRatioConstraint AspectRatioMode;
+
+	structdefaultproperties
+	{
+		Value(2)=1.0
+		Value(3)=1.0
+		ScaleType(0)=EVALPOS_PercentageOwner
+		ScaleType(1)=EVALPOS_PercentageOwner
+		ScaleType(2)=EVALPOS_PercentageOwner
+		ScaleType(3)=EVALPOS_PercentageOwner
+		bInvalidated(0)=1
+		bInvalidated(1)=1
+		bInvalidated(2)=1
+		bInvalidated(3)=1
+		AspectRatioMode=UIASPECTRATIO_AdjustNone
+	}
+};
+
+struct native transient PlayerInteractionData
+{
+	var UIObject FocusedControl;
+	var UIObject LastFocusedControl;
+};
+
+struct native UIFocusPropagationData
+{
+	var() const transient editconst UIObject FirstFocusTarget;
+	var() const transient editconst UIObject LastFocusTarget;
+	var() const transient editconst UIObject NextFocusTarget;
+	var() const transient editconst UIObject PrevFocusTarget;
+	var transient bool bPendingReceiveFocus;
 };
 
 struct native ScreenPositionRange extends UIScreenValue_Position

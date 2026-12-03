@@ -1,7 +1,9 @@
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
 #include "UIEvent.h"
+#include "UIScreenObject.h"
 #include "UISequence.h"
+#include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIEvent) == 0x118);
@@ -22,6 +24,18 @@ void UUIEvent::execGetOwner(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*static_cast<UUIScreenObject**>(Result) = GetOwner();
+}
+
+UUIScene* UUIEvent::GetOwnerScene()
+{
+	UUIScreenObject* Owner = GetOwner();
+	return Owner ? Owner->GetScene() : NULL;
+}
+
+void UUIEvent::execGetOwnerScene(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = GetOwnerScene();
 }
 
 void UUIEvent::InitializeLinkedVariableValues()
@@ -186,5 +200,37 @@ void UUIEvent::execActivateUIEvent(FFrame& Stack, RESULT_DECL)
 	P_FINISH;
 	*static_cast<UBOOL*>(Result) = ActivateUIEvent(ControllerIndex, InEventOwner, InEventActivator,
 		bActivateImmediately, pIndicesToActivate);
+}
+namespace
+{
+const Native* FindUIEventNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Pointer;
+	} Entries[] =
+	{
+		{ TEXT("intUUIEventexecActivateUIEvent"), static_cast<Native>(&UUIEvent::execActivateUIEvent) },
+		{ TEXT("intUUIEventexecConditionalActivateUIEvent"), static_cast<Native>(&UUIEvent::execConditionalActivateUIEvent) },
+		{ TEXT("intUUIEventexecCanBeActivated"), static_cast<Native>(&UUIEvent::execCanBeActivated) },
+		{ TEXT("intUUIEventexecGetOwnerScene"), static_cast<Native>(&UUIEvent::execGetOwnerScene) },
+		{ TEXT("intUUIEventexecGetOwner"), static_cast<Native>(&UUIEvent::execGetOwner) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Pointer;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUIEventRegistrant(INT& Lookup)
+{
+	UUIEvent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIEventNative);
 }
 #endif

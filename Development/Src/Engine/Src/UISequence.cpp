@@ -1,29 +1,17 @@
 #include "EnginePrivate.h"
 #include "UIEvent.h"
+#include "UIScreenObject.h"
 #include "UISequence.h"
 #include "UIState.h"
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
-namespace UE3::RetailEngine
-{
-UClass* StaticClassUIScreenObject();
-}
-
 IMPLEMENT_CLASS(UUISequence)
 IMPLEMENT_CLASS(UUIStateSequence)
 
 UUIScreenObject* UUISequence::GetOwner()
 {
-	UClass* OwnerClass = UE3::RetailEngine::StaticClassUIScreenObject();
-	for (UObject* Owner = GetOuter(); Owner; Owner = Owner->GetOuter())
-	{
-		if (Owner->IsA(OwnerClass))
-		{
-			return static_cast<UUIScreenObject*>(static_cast<void*>(Owner));
-		}
-	}
-	return NULL;
+	return GetTypedOuter<UUIScreenObject>();
 }
 
 void UUISequence::FindUIEvents(UClass* EventClass, TArray<UUIEvent*>& OutEvents) const

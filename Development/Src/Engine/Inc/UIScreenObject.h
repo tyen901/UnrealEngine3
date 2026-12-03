@@ -1,0 +1,79 @@
+#pragma once
+
+#if UE3_RETAIL_TD
+#include "EngineUserInterfaceClasses.h"
+
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UUIComp_Event;
+class UUIObject;
+class UUIScene;
+class UUIState;
+
+struct FUIScreenValue_Bounds
+{
+	FLOAT Value[4];
+	BYTE ScaleType[4];
+	BYTE bInvalidated[4];
+	BYTE AspectRatioMode;
+};
+
+struct FPlayerInteractionData
+{
+	UUIObject* FocusedControl;
+	UUIObject* LastFocusedControl;
+};
+
+struct FUIFocusPropagationData
+{
+	UUIObject* FirstFocusTarget;
+	UUIObject* LastFocusTarget;
+	UUIObject* NextFocusTarget;
+	UUIObject* PrevFocusTarget;
+	BITFIELD bPendingReceiveFocus:1;
+	SCRIPT_ALIGN;
+};
+
+class UUIScreenObject : public UUIRoot
+{
+public:
+	FUIScreenValue_Bounds Position;
+	FLOAT ZDepth;
+	BITFIELD bHidden:1;
+	BITFIELD bInitialized:1;
+	BITFIELD bNeverFocus:1;
+	BITFIELD bSupports3DPrimitives:1;
+	TArrayNoInit<UUIObject*> Children;
+	TArrayNoInit<UClass*> DefaultStates;
+	UClass* InitialState;
+	TArrayNoInit<UUIState*> InactiveStates;
+	TArrayNoInit<UUIState*> StateStack;
+	TArrayNoInit<FPlayerInteractionData> FocusControls;
+	TArrayNoInit<FUIFocusPropagationData> FocusPropagation;
+	BYTE PlayerInputMask;
+	FLOAT Opacity;
+	UUIComp_Event* EventProvider;
+	FName FocusedCue;
+	FName MouseEnterCue;
+	FName NavigateUpCue;
+	FName NavigateDownCue;
+	FName NavigateLeftCue;
+	FName NavigateRightCue;
+	FScriptDelegate __NotifyActiveSkinChanged__Delegate;
+	FScriptDelegate __OnRawInputKey__Delegate;
+	FScriptDelegate __OnRawInputAxis__Delegate;
+	FScriptDelegate __OnProcessInputKey__Delegate;
+	FScriptDelegate __OnProcessInputAxis__Delegate;
+	FScriptDelegate __NotifyPositionChanged__Delegate;
+	FScriptDelegate __NotifyResolutionChanged__Delegate;
+	FScriptDelegate __NotifyActiveStateChanged__Delegate;
+	FScriptDelegate __NotifyVisibilityChanged__Delegate;
+	FScriptDelegate __OnPreRenderCallBack__Delegate;
+
+	virtual UUIScene* GetScene() const;
+
+	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
+};
+#endif
