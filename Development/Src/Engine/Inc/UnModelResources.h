@@ -799,7 +799,9 @@ private:
 	/** The nodes which this component renders. */
 	TArray<WORD> Nodes;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TArray<INT> Edges;
+#endif
 
 	/** The elements used to render the nodes. */
 	TIndirectArray<FModelElement> Elements;
