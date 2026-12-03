@@ -211,6 +211,10 @@ public:
 	{
 		LocalToWorldParameter.Bind(ParameterMap,TEXT("LocalToWorld"));
 		WorldToLocalParameter.Bind(ParameterMap,TEXT("WorldToLocal"),TRUE);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		BoneMatricesParameter.Bind(ParameterMap, TEXT("BoneMatrices"));
+		MaxBoneInfluencesParameter.Bind(ParameterMap, TEXT("MaxBoneInfluences"), TRUE);
+#else
 #if QUAT_SKINNING
 		BoneMatricesParameter.Bind(ParameterMap,TEXT("BoneQuats"));
 		BoneScalesParameter.Bind(ParameterMap,TEXT("BoneScales"), TRUE);
@@ -222,6 +226,7 @@ public:
 		MeshExtensionParameter.Bind(ParameterMap,TEXT("MeshExtension"),TRUE);
 		PreviousBoneMatricesParameter.Bind(ParameterMap,TEXT("PreviousBoneMatrices"),TRUE);
 		UsePerBoneMotionBlurParameter.Bind(ParameterMap,TEXT("bUsePerBoneMotionBlur"),TRUE);
+#endif
 	}
 	/**
 	* Serialize shader params to an archive
@@ -232,6 +237,9 @@ public:
 		Ar << LocalToWorldParameter;
 		Ar << WorldToLocalParameter;
 		Ar << BoneMatricesParameter;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Ar << MaxBoneInfluencesParameter;
+#else
 #if QUAT_SKINNING
 		Ar << BoneScalesParameter;
 #endif
@@ -240,6 +248,7 @@ public:
 		Ar << MeshExtensionParameter;
 		Ar << PreviousBoneMatricesParameter;
 		Ar << UsePerBoneMotionBlurParameter;
+#endif
 		
 		// set parameter names for platforms that need them
 		LocalToWorldParameter.SetShaderParamName(TEXT("LocalToWorld"));
@@ -257,6 +266,10 @@ public:
 			ShaderData.BoneMatrices.GetTypedData(),
 			ShaderData.BoneMatrices.Num()
 			);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		SetVertexShaderValue(VertexShader->GetVertexShader(), MaxBoneInfluencesParameter,
+		                     static_cast<FLOAT>(ShaderData.MaxBoneInfluences));
+#else
 #if QUAT_SKINNING
 		SetVertexShaderFloats(
 			VertexShader->GetVertexShader(),
@@ -345,6 +358,7 @@ public:
 				GPUVertexFactory->SetOldBoneDataStartIndex(View.FrameNumber, OldBoneDataStartIndex);
 			}
 		}
+#endif
 	}
 	/**
 	* Set the l2w transform shader
@@ -352,6 +366,10 @@ public:
 	virtual void SetMesh(FShader* VertexShader, const FMeshBatch& Mesh, INT BatchElementIndex, const FSceneView& View) const
 	{
 		const FMeshBatchElement& BatchElement = Mesh.Elements(BatchElementIndex);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		SetVertexShaderValue(VertexShader->GetVertexShader(), LocalToWorldParameter, BatchElement.LocalToWorld);
+		SetVertexShaderValue(VertexShader->GetVertexShader(), WorldToLocalParameter, BatchElement.WorldToLocal);
+#else
 		const FGPUSkinVertexFactory* VertexFactory = (const FGPUSkinVertexFactory*)Mesh.VertexFactory;
 		const FGPUSkinVertexFactory::ShaderDataType& ShaderData = VertexFactory->GetShaderData();
 
@@ -384,11 +402,15 @@ public:
 
 		// This does not set the full 4x4 matrix as the shader side only has the size of a 4x3 matrix.
 		SetVertexShaderValue(VertexShader->GetVertexShader(),WorldToLocalParameter,WorldToLocalWithFriends);
+#endif
 	}
 private:
 	FShaderParameter LocalToWorldParameter;
 	FShaderParameter WorldToLocalParameter;
 	FShaderParameter BoneMatricesParameter;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FShaderParameter MaxBoneInfluencesParameter;
+#else
 #if QUAT_SKINNING
 	FShaderParameter BoneScalesParameter;
 #endif
@@ -397,6 +419,7 @@ private:
 	FShaderParameter MeshExtensionParameter;
 	FShaderResourceParameter PreviousBoneMatricesParameter;
 	FShaderParameter UsePerBoneMotionBlurParameter;
+#endif
 };
 
 FVertexFactoryShaderParameters* FGPUSkinVertexFactory::ConstructShaderParameters(EShaderFrequency ShaderFrequency)

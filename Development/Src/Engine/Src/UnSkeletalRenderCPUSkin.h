@@ -43,9 +43,17 @@ struct FFinalSkinVertex
 	FVector			Position;
 	FPackedNormal	TangentX;
 	FPackedNormal	TangentZ;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FVector2D UVs[3];
+#else
 	FLOAT			U;
 	FLOAT			V;
+#endif
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FFinalSkinVertex) == 0x2c, "Retail final skin vertex");
+#endif
 
 /**
  * Skeletal mesh vertices which have been skinned to their final positions 
@@ -195,13 +203,22 @@ public:
 	FDynamicSkelMeshObjectDataCPUSkin(
 		USkeletalMeshComponent* InSkelMeshComponent,
 		INT InLODIndex,
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const TArray<FActiveMorph>& InActiveMorphs
+#else
 		const TArray<FActiveMorph>& InActiveMorphs,
 		const TArray<WORD>* DecalRequiredBoneIndices
+#endif
 		);
 
 	/** ref pose to local space transforms */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TArray<FMatrix> ReferenceToLocal;
+#else
 	TArray<FBoneAtom> ReferenceToLocal;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** origin and direction vectors for TRISORT_CustomLeftRight sections */
 	TArray<FTwoVectors> CustomLeftRightVectors;
 
@@ -209,6 +226,8 @@ public:
 	/** component space bone transforms*/
 	TArray<FBoneAtom> MeshSpaceBases;
 #endif
+#endif
+
 	/** currently LOD for bones being updated */
 	INT LODIndex;
 	/** morph targets to blend when skinning verts */
@@ -236,7 +255,7 @@ public:
 
 #endif
 
-#if !NX_DISABLE_SOFTBODY
+#if !NX_DISABLE_SOFTBODY && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 	TArray<FVector> SoftBodyTetraPosData;
 
@@ -259,7 +278,7 @@ public:
  			ResourceSize += ClothParentIndices.GetAllocatedSize();
  		#endif
  		
- 		#if !NX_DISABLE_SOFTBODY
+ 		#if !NX_DISABLE_SOFTBODY && !defined(UE3_RETAIL_NATIVE_LOOKUP)
  			ResourceSize += SoftBodyTetraPosData.GetAllocatedSize();
  		#endif
 
@@ -309,6 +328,7 @@ public:
 	 */
 	virtual void UpdateDynamicData_RenderThread(FDynamicSkelMeshObjectData* InDynamicData);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** 
 	 * Called by the game thread to toggle usage for the instanced vertex weights.
 	 * @param bEnabled - TRUE to enable the usage of influence weights
@@ -345,6 +365,8 @@ public:
 	 */
 	virtual void EnableColorModeRendering(SkinColorRenderMode ColorIndex);
 
+#endif
+
 	/**
 	 * Re-skin cached vertices for an LOD and update the vertex buffer. Note that this
 	 * function is called from the render thread!
@@ -352,7 +374,11 @@ public:
 	 * @param	bForce - force update even if LOD index hasn't changed
 	 * @param	bUpdateDecalVertices - whether to update the decal vertices
 	 */
+	#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateShadowVertices) const;
+#else
 	virtual void CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateDecalVertices) const;
+#endif
 
 	/**
 	 * @param	LODIndex - each LOD has its own vertex data
@@ -370,7 +396,9 @@ public:
 	 *	Get the array of component-space bone transforms. 
 	 *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FBoneAtom>* GetSpaceBases() const;
+#endif
 
 	/** Get the LOD to render this mesh at. */
 	virtual INT GetLOD() const
@@ -389,7 +417,9 @@ public:
 	 *	Get the array of tetrahedron vertex positions. 
 	 *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FVector>* GetSoftBodyTetraPosData() const;
+#endif
 
 	/** 
 	* @return TRUE if the primitive component can render decals
@@ -397,7 +427,11 @@ public:
 	virtual UBOOL SupportsDecalRendering() const
 	{
 		//@todo decal - fix detachment and resource cleanup of decals on CPU skinned skeletal meshes
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		return bDecalFactoriesEnabled;
+#else
 		return FALSE;
+#endif
 	}
 
 	/**
@@ -424,7 +458,14 @@ public:
 	/**
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual const FVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const
+	{
+		return LODs(LODIndex).ShadowVertexBuffer;
+	}
+#else
 	virtual const FTwoVectors& GetCustomLeftRightVectors(INT SectionIndex) const;
+#endif
 
 	/**
 	*	Return true if this does have valid dynamic data to render
@@ -456,10 +497,12 @@ public:
 
 		ResourceSize += CachedFinalVertices.GetAllocatedSize();
 		ResourceSize += CachedClothTangents.GetAllocatedSize();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		ResourceSize += CachedSoftBodyPositions.GetAllocatedSize();
 		ResourceSize += CachedSoftBodyNormals.GetAllocatedSize();
 		ResourceSize += CachedSoftBodyTangents.GetAllocatedSize();
 		ResourceSize += BonesOfInterest.GetAllocatedSize();
+#endif
 
 		return ResourceSize;
 	}
@@ -468,7 +511,17 @@ private:
 	struct FSkeletalMeshObjectLOD
 	{
 		FLocalVertexFactory				VertexFactory;
-		mutable FFinalSkinVertexBuffer	VertexBuffer;
+		mutable FFinalSkinVertexBuffer VertexBuffer;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		FFinalSkinVertexBuffer AlternateVertexBuffer;
+		FLocalVertexFactory AlternateVertexFactory;
+		FSkeletalMeshShadowVertexBuffer ShadowVertexBuffer;
+		mutable UBOOL bAlternateVertexBuffer = FALSE;
+		FFinalSkinVertexBuffer& GetActiveVertexBuffer()
+		{
+			return bAlternateVertexBuffer ? AlternateVertexBuffer : VertexBuffer;
+		}
+#endif
 
 		mutable FFinalDynamicIndexBuffer DynamicIndexBuffer;
 
@@ -483,7 +536,9 @@ private:
 			{}
 		};
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		mutable VertexWeightsBuffer VertexInfluenceBuffer;
+#endif
 
 		/** Resources for a decal drawn at a particular LOD. */
 		class FDecalLOD
@@ -514,15 +569,27 @@ private:
 
 		FSkeletalMeshObjectLOD(USkeletalMesh* InSkelMesh,INT InLOD)
 		:	VertexBuffer(InSkelMesh,InLOD)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		,	AlternateVertexBuffer(InSkelMesh,InLOD)
+#endif
 		,	DynamicIndexBuffer(InSkelMesh, InLOD)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		,	VertexInfluenceBuffer(InSkelMesh, InLOD)
+#endif
 		,	bResourcesInitialized( FALSE )
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			ShadowVertexBuffer.NumVertices = InSkelMesh->LODModels(InLOD).NumVertices;
+#endif
 		}
 		/** 
 		 * Init rendering resources for this LOD 
 		 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		void InitResources();
+#else
 		void InitResources(UBOOL bUseInstancedVertexWeights);
+#endif
 		/** 
 		 * Release rendering resources for this LOD 
 		 */
@@ -552,8 +619,10 @@ private:
 		{
 			UINT Size = VertexBuffer.GetResourceSize();
 			Size += DynamicIndexBuffer.GetResourceSize();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Size += sizeof(VertexInfluenceBuffer);
 			Size += VertexInfluenceBuffer.Influences.GetAllocatedSize();
+#endif
 			Size += Decals.GetAllocatedSize();
 
 			return Size;
@@ -573,6 +642,9 @@ private:
 
  	/** Index of LOD level's vertices that are currently stored in CachedFinalVertices */
  	mutable INT	CachedVertexLOD;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	mutable INT CachedShadowVertexLOD;
+#endif
 
  	/** Cached skinned vertices. Only updated/accessed by the rendering thread */
  	mutable TArray<FFinalSkinVertex> CachedFinalVertices;
@@ -581,6 +653,9 @@ private:
  	mutable TArray<FVector> CachedClothTangents;
 
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DWORD LastUpdateFrame = 0;
+#else
  	/** Cached vertex positions of the soft-body surface mesh. Only updated/accessed by the rendering thread */
  	mutable TArray<FVector> CachedSoftBodyPositions;
 
@@ -595,7 +670,12 @@ private:
 
 	/** Bone weight viewing in editor */
 	SkinColorRenderMode RenderColorMode;
+#endif
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FSkeletalMeshObjectCPUSkin) == 0x68, "Retail CPU skeletal mesh object");
+#endif
 
 #if QUAT_SKINNING
 const VectorRegister		VECTOR_2222				= { 2.f, 2.f, 2.f, 2.f };

@@ -13,6 +13,38 @@ Globals
 -----------------------------------------------------------------------------*/
 
 // smallest blend weight for morph targets
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshShadowVertexBuffer::InitDynamicRHI()
+{
+	if (NumVertices)
+	{
+		VertexBufferRHI = RHICreateVertexBuffer(2 * NumVertices * sizeof(FVector4), NULL, RUF_Dynamic);
+	}
+}
+
+void FSkeletalMeshShadowVertexBuffer::ReleaseDynamicRHI()
+{
+	VertexBufferRHI.SafeRelease();
+}
+
+void FSkeletalMeshShadowVertexBuffer::Update(const void* Positions, UINT Stride) const
+{
+	if (NumVertices)
+	{
+		const BYTE* Source = static_cast<const BYTE*>(Positions);
+		FVector4* Vertices = static_cast<FVector4*>(
+			RHILockVertexBuffer(VertexBufferRHI, 0, 2 * NumVertices * sizeof(FVector4), FALSE));
+		for (UINT Index = 0; Index < NumVertices; ++Index)
+		{
+			const FVector& Position = *reinterpret_cast<const FVector*>(Source + Index * Stride);
+			Vertices[Index] = FVector4(Position, 0.f);
+			Vertices[Index + NumVertices] = FVector4(Position, 1.f);
+		}
+		RHIUnlockVertexBuffer(VertexBufferRHI);
+	}
+}
+#endif
+
 const FLOAT MinMorphBlendWeight = 0.01f;
 // largest blend weight for morph targets
 const FLOAT MaxMorphBlendWeight = 5.0f;

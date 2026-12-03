@@ -29,19 +29,30 @@ public:
 	FDynamicSkelMeshObjectDataGPUSkin(
 		USkeletalMeshComponent* InSkelMeshComponent,
 		INT InLODIndex,
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const TArray<FActiveMorph>& InActiveMorphs
+#else
 		const TArray<FActiveMorph>& InActiveMorphs,
 		const TArray<WORD>* DecalRequiredBoneIndices
+#endif
 		);
 
 	/** ref pose to local space transforms */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TArray<FMatrix> ReferenceToLocal;
+#else
 	TArray<FBoneAtom> ReferenceToLocal;
+#endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** origin and direction vectors for TRISORT_CustomLeftRight sections */
 	TArray<FTwoVectors> CustomLeftRightVectors;
 
 #if !FINAL_RELEASE 
 	/** component space bone transforms*/
 	TArray<FBoneAtom> MeshSpaceBases;
+#endif
+
 #endif
 
 	/** currently LOD for bones being updated */
@@ -71,6 +82,10 @@ public:
 		return ResourceSize;
  	}
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FDynamicSkelMeshObjectDataGPUSkin) == 0x24, "Retail GPU skinning packet");
+#endif
 
 /** morph target mesh data for a single vertex delta */
 struct FMorphGPUSkinVertex
@@ -335,6 +350,7 @@ public:
 	*/
 	virtual void UpdateDynamicData_RenderThread(FDynamicSkelMeshObjectData* InDynamicData);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** 
 	 * Called by the game thread to toggle usage for the instanced vertex weights.
 	 * @param bEnabled - TRUE to enable the usage of influence weights
@@ -359,6 +375,8 @@ public:
 	*/
 	virtual void UpdateVertexInfluences_RenderThread(FDynamicUpdateVertexInfluencesData* InDynamicData);
 
+#endif
+
 	/**
 	 * @param	LODIndex - each LOD has its own vertex data
 	 * @param	ChunkIdx - index for current mesh chunk
@@ -373,13 +391,19 @@ public:
 	 */
 	virtual FDecalVertexFactoryBase* GetDecalVertexFactory(INT LODIndex,INT ChunkIdx,const FDecalInteraction* Decal);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateShadowVertices) const;
+#else
 	virtual void CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateDecalVertices) const {}
+#endif
 
 	/** 
 	 *	Get the array of component-space bone transforms. 
 	 *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FBoneAtom>* GetSpaceBases() const;
+#endif
 
 	/** Get the LOD to render this mesh at. */
 	virtual INT GetLOD() const
@@ -398,7 +422,9 @@ public:
 	 *	Get the array of tetrahedron vertex positions. 
 	 *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FVector>* GetSoftBodyTetraPosData() const;
+#endif
 
 	/** 
 	* @return TRUE if the primitive component can render decals
@@ -416,7 +442,14 @@ public:
 	/**
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual const FVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const
+	{
+		return LODs(LODIndex).ShadowVertexBuffer;
+	}
+#else
 	virtual const FTwoVectors& GetCustomLeftRightVectors(INT SectionIndex) const;
+#endif
 
 	/**
 	*	Return true if this does have valid dynamic data to render
@@ -457,17 +490,25 @@ public:
 	public:
 		FVertexFactoryBuffers()
 			: VertexBufferGPUSkin(NULL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			, ColorVertexBuffer(NULL)
+#endif
 			, MorphVertexBuffer(NULL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			, AltVertexWeightsBuffer(NULL)
 			, InstancedWeightsBuffer(NULL)
+#endif
 		{}
 
 		FSkeletalMeshVertexBuffer* VertexBufferGPUSkin;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FSkeletalMeshVertexColorBuffer*	ColorVertexBuffer;
+#endif
 		FMorphVertexBuffer* MorphVertexBuffer;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FSkeletalMeshVertexInfluences* AltVertexWeightsBuffer;
 		FInfluenceWeightsVertexBuffer* InstancedWeightsBuffer;
+#endif
 	};
 
 private:
@@ -563,7 +604,9 @@ private:
 		,	LODIndex(InLOD)
 		,	bDecalFactoriesEnabled(bInDecalFactoriesEnabled)
 		,	MorphVertexBuffer(InSkelMesh,LODIndex)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		,	WeightsVertexBuffer(InSkelMesh,LODIndex)
+#endif
 		{
 		}
 
@@ -573,7 +616,11 @@ private:
 		 * @param MeshLODInfo - information about the state of the bone influence swapping
          * @param bInUsePerBoneMotionBlur - use per-bone motion blur on this object
 		 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		void InitResources(UBOOL bUseLocalVertexFactory);
+#else
 		void InitResources(UBOOL bUseLocalVertexFactory, const FSkelMeshObjectLODInfo& MeshLODInfo, UBOOL bInUsePerBoneMotionBlur);		
+#endif
 
 		/** 
 		 * Release rendering resources for this LOD 
@@ -585,7 +632,11 @@ private:
 		 * @param MeshLODInfo - information about the state of the bone influence swapping
          * @param Chunks - relevant chunk information (either original or from swapped influence)
 		 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		void InitMorphResources();
+#else
 		void InitMorphResources(const FSkelMeshObjectLODInfo& MeshLODInfo, UBOOL bInUsePerBoneMotionBlur);
+#endif
 
 		/** 
 		 * Release rendering resources for the morph stream of this LOD
@@ -605,11 +656,17 @@ private:
 		 */
 		UINT GetResourceSize()
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			UINT Size = MorphVertexBuffer.GetResourceSize();
+#else
 			UINT Size = WeightsVertexBuffer.GetResourceSize();
 			Size += MorphVertexBuffer.GetResourceSize();
+#endif
 
 			Size += GPUSkinVertexFactories.GetResourceSize();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Size += GPUSkinVertexFactoriesAltWeights.GetResourceSize();
+#endif
 
 			if ( LocalVertexFactory.IsValid() )
 			{
@@ -629,16 +686,24 @@ private:
 		/** TRUE if the owning skeletal mesh data object accepts decals.  If FALSE, DecalVertexFactories are not updated. */
 		UBOOL bDecalFactoriesEnabled;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		FSkeletalMeshShadowVertexBuffer ShadowVertexBuffer;
+#endif
+
 		/** Vertex buffer that stores the morph target vertex deltas. Updated on the CPU */
 		FMorphVertexBuffer MorphVertexBuffer;
 
 		/** Vertex buffer that stores instanced influence weights and bones */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FInfluenceWeightsVertexBuffer WeightsVertexBuffer;
+#endif
 
 		/** Default GPU skinning vertex factories and matrices */
 		FVertexFactoryData GPUSkinVertexFactories;
 		/** Alt weighting GPU skinning vertex factories and matrices */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FVertexFactoryData GPUSkinVertexFactoriesAltWeights;
+#endif
 
 		/** one vertex factory for each chunk */
 		TScopedPointer<FLocalVertexFactory> LocalVertexFactory;
@@ -656,13 +721,21 @@ private:
 		 *
 		 * @param OutVertexBuffers output vertex buffers
 		 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		void GetVertexBuffers(FVertexFactoryBuffers& OutVertexBuffers, FStaticLODModel& LODModel);
+#else
 		void GetVertexBuffers(FVertexFactoryBuffers& OutVertexBuffers,FStaticLODModel& LODModel,const FSkelMeshObjectLODInfo& MeshLODInfo,UBOOL bAllowAltWeights);
+#endif
 	};
 
 	/** 
 	* Initialize morph rendering resources for each LOD 
 	*/
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void InitMorphResources();
+#else
 	void InitMorphResources(UBOOL bInUsePerBoneMotionBlur);
+#endif
 
 	/** 
 	* Release morph rendering resources for each LOD. 
@@ -673,13 +746,24 @@ private:
 	TArray<struct FSkeletalMeshObjectLOD> LODs;
 
 	/** Data that is updated dynamically and is needed for rendering */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	mutable INT CachedVertexLOD;
+	mutable TArray<FVector> CachedShadowVertices;
+#endif
 	FDynamicSkelMeshObjectDataGPUSkin* DynamicData;
 
 	/** TRUE if the morph resources have been initialized */
 	UBOOL bMorphResourcesInitialized;
 
 	/** TRUE if the instanced vertex influence weights have been initialized */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL bInfluenceWeightsInitialized;
+#endif
 };
+
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(FSkeletalMeshObjectGPUSkin) == 0x58, "Retail GPU skeletal mesh object");
+#endif
 
 #endif // __UNSKELETALRENDERGPUSKIN_H__

@@ -13,6 +13,18 @@ class FDecalState;
 class UDecalComponent;
 class FIApexClothing;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+class FSkeletalMeshShadowVertexBuffer : public FVertexBuffer
+{
+public:
+	void InitDynamicRHI();
+	void ReleaseDynamicRHI();
+	void Update(const void* Positions, UINT Stride) const;
+
+	UINT NumVertices = 0;
+};
+#endif
+
 // smallest blend weight for morph targets
 extern const FLOAT MinMorphBlendWeight;
 // largest blend weight for morph targets
@@ -118,6 +130,7 @@ public:
 	virtual void ReleaseResources() = 0;
 	virtual void Update(INT LODIndex,USkeletalMeshComponent* InSkeletalMeshComponent,const TArray<FActiveMorph>& ActiveMorphs) = 0;
 	virtual void UpdateDynamicData_RenderThread(class FDynamicSkelMeshObjectData* InDynamicData) = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** 
 	 * Called by the game thread to toggle usage for the instanced vertex weights.
 	 * @param bEnabled - TRUE to enable the usage of influence weights
@@ -132,12 +145,18 @@ public:
 	 */
 	virtual void UpdateVertexInfluences(INT LODIdx,const TArray<FBoneIndexPair>& BonePairs,UBOOL bResetInfluences) = 0;
 	virtual void UpdateVertexInfluences_RenderThread(class FDynamicUpdateVertexInfluencesData* InDynamicData) = 0;
+#endif
+
 	virtual const FVertexFactory* GetVertexFactory(INT LODIndex,INT ChunkIdx) const = 0;
 	virtual FDecalVertexFactoryBase* GetDecalVertexFactory(INT LODIndex,INT ChunkIdx,const FDecalInteraction* Decal) = 0;
 	virtual void CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateDecalVertices) const = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FBoneAtom>* GetSpaceBases() const = 0;
+#endif
 	virtual INT GetLOD() const = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual TArray<FVector>* GetSoftBodyTetraPosData() const = 0;
+#endif
 	virtual UBOOL SupportsDecalRendering() const = 0;	
 	/** 
 	 * Enable blend weight rendering in the editor
@@ -182,7 +201,11 @@ public:
 	/**
 	 * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual const FVertexBuffer& GetShadowVertexBuffer(INT LODIndex) const = 0;
+#else
 	virtual const FTwoVectors& GetCustomLeftRightVectors(INT SectionIndex) const = 0;
+#endif
 
 	/**
 	 *	Return true if this does have valid dynamic data to render

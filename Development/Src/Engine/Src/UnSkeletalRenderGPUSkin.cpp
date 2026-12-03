@@ -154,9 +154,14 @@ FSkeletalMeshObjectGPUSkin
  */
 FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectGPUSkin(USkeletalMeshComponent* InSkeletalMeshComponent) 
 :	FSkeletalMeshObject(InSkeletalMeshComponent)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+,	CachedVertexLOD(INDEX_NONE)
+#endif
 ,	DynamicData(NULL)
 ,	bMorphResourcesInitialized(FALSE)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	bInfluenceWeightsInitialized(FALSE)
+#endif
 {
 	// create LODs to match the base mesh
 	LODs.Empty(SkeletalMesh->LODModels.Num());
@@ -184,8 +189,12 @@ void FSkeletalMeshObjectGPUSkin::InitResources()
 	for( INT LODIndex=0;LODIndex < LODs.Num();LODIndex++ )
 	{
 		FSkeletalMeshObjectLOD& SkelLOD = LODs(LODIndex);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		SkelLOD.InitResources(bUseLocalVertexFactory);
+#else
 		const FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(LODIndex);
 		SkelLOD.InitResources(FALSE,MeshLODInfo, bUsePerBoneMotionBlur);
+#endif
 	}
 }
 
@@ -206,7 +215,11 @@ void FSkeletalMeshObjectGPUSkin::ReleaseResources()
 /** 
 * Initialize morph rendering resources for each LOD 
 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectGPUSkin::InitMorphResources()
+#else
 void FSkeletalMeshObjectGPUSkin::InitMorphResources(UBOOL bInUsePerBoneMotionBlur)
+#endif
 {
 	if( bMorphResourcesInitialized )
 	{
@@ -218,8 +231,12 @@ void FSkeletalMeshObjectGPUSkin::InitMorphResources(UBOOL bInUsePerBoneMotionBlu
 	{
 		FSkeletalMeshObjectLOD& SkelLOD = LODs(LODIndex);
 		// init any morph vertex buffers for each LOD
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		SkelLOD.InitMorphResources();
+#else
 		const FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(LODIndex);
 		SkelLOD.InitMorphResources(MeshLODInfo,bInUsePerBoneMotionBlur);
+#endif
 	}
 	bMorphResourcesInitialized = TRUE;
 }
@@ -250,12 +267,20 @@ void FSkeletalMeshObjectGPUSkin::Update(INT LODIndex,USkeletalMeshComponent* InS
 	if( !bMorphResourcesInitialized && ActiveMorphs.Num() > 0 )
 	{
 		// initialized on-the-fly in order to avoid creating extra vertex streams for each skel mesh instance
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		InitMorphResources();
+#else
 		InitMorphResources(InSkeletalMeshComponent->bPerBoneMotionBlur);		
+#endif
 	}
 
 	// create the new dynamic data for use by the rendering thread
 	// this data is only deleted when another update is sent
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FDynamicSkelMeshObjectDataGPUSkin* NewDynamicData = new FDynamicSkelMeshObjectDataGPUSkin(InSkeletalMeshComponent, LODIndex, ActiveMorphs);
+#else
 	FDynamicSkelMeshObjectDataGPUSkin* NewDynamicData = new FDynamicSkelMeshObjectDataGPUSkin(InSkeletalMeshComponent,LODIndex,ActiveMorphs,&DecalRequiredBoneIndices);
+#endif
 
 
 	// queue a call to update this data
@@ -268,12 +293,14 @@ void FSkeletalMeshObjectGPUSkin::Update(INT LODIndex,USkeletalMeshComponent* InS
 	}
 	);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( GIsEditor )
 	{
 		// this does not need thread-safe update
 		ProgressiveDrawingFraction = InSkeletalMeshComponent->ProgressiveDrawingFraction;
 		CustomSortAlternateIndexMode = (ECustomSortAlternateIndexMode)InSkeletalMeshComponent->CustomSortAlternateIndexMode;
 	}
+#endif
 }
 
 /**
@@ -296,6 +323,43 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
 	checkSlow(DynamicData);
 
 	FSkeletalMeshObjectLOD& LOD = LODs(DynamicData->LODIndex);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const FStaticLODModel& LODModel = SkeletalMesh->LODModels(DynamicData->LODIndex);
+	const UBOOL bMorphed = DynamicData->NumWeightedActiveMorphs > 0;
+	FVertexFactoryData& Factories = LOD.GPUSkinVertexFactories;
+	auto UpdateFactory = [this](FGPUSkinVertexFactory& Factory, const FSkelMeshChunk& Chunk)
+	{
+		FGPUSkinVertexFactory::ShaderDataType& ShaderData = Factory.GetShaderData();
+		TArray<FBoneSkinning>& Matrices = ShaderData.BoneMatrices;
+		Matrices.Reset();
+		Matrices.Add(Chunk.BoneMap.Num());
+		for (INT BoneIndex = 0; BoneIndex < Chunk.BoneMap.Num(); ++BoneIndex)
+		{
+			Matrices(BoneIndex).SetMatrixTranspose(DynamicData->ReferenceToLocal(Chunk.BoneMap(BoneIndex)));
+		}
+		ShaderData.MaxBoneInfluences = Min<INT>(Chunk.MaxBoneInfluences, MAX_INFLUENCES);
+	};
+	if (bMorphed || Factories.VertexFactories.Num())
+	{
+		for (INT ChunkIndex = 0; ChunkIndex < LODModel.Chunks.Num(); ++ChunkIndex)
+		{
+			FGPUSkinVertexFactory& Factory = bMorphed
+				? static_cast<FGPUSkinVertexFactory&>(Factories.MorphVertexFactories(ChunkIndex))
+				: Factories.VertexFactories(ChunkIndex);
+			UpdateFactory(Factory, LODModel.Chunks(ChunkIndex));
+		}
+	}
+	if (bDecalFactoriesEnabled && (bMorphed || Factories.DecalVertexFactories.Num()))
+	{
+		for (INT ChunkIndex = 0; ChunkIndex < LODModel.Chunks.Num(); ++ChunkIndex)
+		{
+			FGPUSkinVertexFactory& Factory = bMorphed
+				? static_cast<FGPUSkinVertexFactory&>(Factories.MorphDecalVertexFactories(ChunkIndex))
+				: Factories.DecalVertexFactories(ChunkIndex);
+			UpdateFactory(Factory, LODModel.Chunks(ChunkIndex));
+		}
+	}
+#else
 	const FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(DynamicData->LODIndex);
 
 	// if hasn't been updated, force update again
@@ -458,6 +522,8 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
 		}
 	}
 
+#endif
+
 	// only update if the morph data changed and there are weighted morph targets
 	if( bMorphNeedsUpdate &&
 		DynamicData->NumWeightedActiveMorphs > 0 )
@@ -465,6 +531,9 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
 		// update the morph data for the lod
 		LOD.UpdateMorphVertexBuffer( DynamicData->ActiveMorphs );
 	}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	CachedVertexLOD = INDEX_NONE;
+#endif
 }
 
 /** 
@@ -472,6 +541,7 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
  * @param bEnabled - TRUE to enable the usage of influence weights
  * @param LODIdx - Index of the influences to toggle
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void FSkeletalMeshObjectGPUSkin::ToggleVertexInfluences(UBOOL bEnabled, INT LODIdx)
 {
 	bEnabled = bEnabled && !GSystemSettings.bDisableSkeletalInstanceWeights;
@@ -605,11 +675,22 @@ void FSkeletalMeshObjectGPUSkin::UpdateVertexInfluences_RenderThread(FDynamicUpd
 	}
 }
 
+#endif
+
 /**
 * Update the contents of the morph target vertex buffer by accumulating all 
 * delta positions and delta normals from the set of active morph targets
 * @param ActiveMorphs - morph targets to accumulate. assumed to be weighted and have valid targets
 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static UBOOL IsRenderableMorph(const FActiveMorph& Morph, INT LODIndex)
+{
+	return Morph.Weight >= MinMorphBlendWeight && Morph.Weight <= MaxMorphBlendWeight
+		&& Morph.Target && Morph.Target->MorphLODModels.IsValidIndex(LODIndex)
+		&& Morph.Target->MorphLODModels(LODIndex).Vertices.Num() > 0;
+}
+#endif
+
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::UpdateMorphVertexBuffer( const TArray<FActiveMorph>& ActiveMorphs )
 {
 	SCOPE_CYCLE_COUNTER( STAT_MorphVertexBuffer_Update );
@@ -658,8 +739,15 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::UpdateMorphVertexBuffer
 			for( INT MorphIdx=0; MorphIdx < ActiveMorphs.Num(); MorphIdx++ )
 			{
 				const FActiveMorph& Morph = ActiveMorphs(MorphIdx);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if (!IsRenderableMorph(Morph, LODIndex))
+				{
+					continue;
+				}
+#else
 				checkSlow(Morph.Target && Morph.Target->MorphLODModels.IsValidIndex(LODIndex) && Morph.Target->MorphLODModels(LODIndex).Vertices.Num());
 				checkSlow(Morph.Weight >= MinMorphBlendWeight && Morph.Weight <= MaxMorphBlendWeight);
+#endif
 				const FMorphTargetLODModel& MorphLODModel = Morph.Target->MorphLODModels(LODIndex);
 
 				FLOAT ClampedMorphWeight = Min(Morph.Weight,1.0f);
@@ -756,17 +844,21 @@ const FVertexFactory* FSkeletalMeshObjectGPUSkin::GetVertexFactory(INT LODIndex,
 	checkSlow( LODs.IsValidIndex(LODIndex) );
 	checkSlow( DynamicData );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	const FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(LODIndex);
+#endif
 	const FSkeletalMeshObjectLOD& LOD = LODs(LODIndex);
 
 	// use the morph enabled vertex factory if any active morphs are set
 	if( DynamicData->NumWeightedActiveMorphs > 0 )
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (MeshLODInfo.bUseInstancedVertexInfluences && 
 			LOD.GPUSkinVertexFactoriesAltWeights.MorphVertexFactories.IsValidIndex(ChunkIdx))
 		{
 			return &LOD.GPUSkinVertexFactoriesAltWeights.MorphVertexFactories(ChunkIdx);
 		}
+#endif
 		return &LOD.GPUSkinVertexFactories.MorphVertexFactories(ChunkIdx);
 	}
 	// use the local gpu vertex factory (when bForceRefpose is true)
@@ -777,11 +869,13 @@ const FVertexFactory* FSkeletalMeshObjectGPUSkin::GetVertexFactory(INT LODIndex,
 	// use the default gpu skin vertex factory
 	else
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (MeshLODInfo.bUseInstancedVertexInfluences && 
 			LOD.GPUSkinVertexFactoriesAltWeights.VertexFactories.IsValidIndex(ChunkIdx))
 		{
 			return &LOD.GPUSkinVertexFactoriesAltWeights.VertexFactories(ChunkIdx);
 		}
+#endif
 		return &LOD.GPUSkinVertexFactories.VertexFactories(ChunkIdx);
 	}
 }
@@ -796,17 +890,21 @@ FDecalVertexFactoryBase* FSkeletalMeshObjectGPUSkin::GetDecalVertexFactory(INT L
 	checkSlow( bDecalFactoriesEnabled );
 	checkSlow( LODs.IsValidIndex(LODIndex) );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FSkelMeshObjectLODInfo& MeshLODInfo = LODInfo(LODIndex);
+#endif
 	FSkeletalMeshObjectLOD& LOD = LODs(LODIndex);
 
 	// use the morph enabled decal vertex factory if any active morphs are set
 	if( DynamicData->NumWeightedActiveMorphs > 0 )
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (MeshLODInfo.bUseInstancedVertexInfluences && 
 			LOD.GPUSkinVertexFactoriesAltWeights.MorphDecalVertexFactories.IsValidIndex(ChunkIdx))
 		{
 			return &LOD.GPUSkinVertexFactoriesAltWeights.MorphDecalVertexFactories(ChunkIdx);
 		}
+#endif
 		return &LOD.GPUSkinVertexFactories.MorphDecalVertexFactories(ChunkIdx);
 	}
 	// use the local decal vertex factory (when bForceRefpose is true)
@@ -817,11 +915,13 @@ FDecalVertexFactoryBase* FSkeletalMeshObjectGPUSkin::GetDecalVertexFactory(INT L
 	// use the default gpu skin decal vertex factory
 	else
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (MeshLODInfo.bUseInstancedVertexInfluences && 
 			LOD.GPUSkinVertexFactoriesAltWeights.DecalVertexFactories.IsValidIndex(ChunkIdx))
 		{
 			return &LOD.GPUSkinVertexFactoriesAltWeights.DecalVertexFactories(ChunkIdx);
 		}
+#endif
 		return &LOD.GPUSkinVertexFactories.DecalVertexFactories(ChunkIdx);
 	}
 }
@@ -843,6 +943,7 @@ void InitGPUSkinVertexFactoryComponents(typename VertexFactoryType::DataType* Ve
 	VertexFactoryData->TangentBasisComponents[1] = FVertexStreamComponent(
 		VertexBuffers.VertexBufferGPUSkin,STRUCT_OFFSET(FGPUSkinVertexBase,TangentZ),VertexBuffers.VertexBufferGPUSkin->GetStride(),VET_PackedNormal);
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (VertexBuffers.AltVertexWeightsBuffer != NULL &&
 		VertexBuffers.AltVertexWeightsBuffer->IsInitialized())
 	{
@@ -871,13 +972,16 @@ void InitGPUSkinVertexFactoryComponents(typename VertexFactoryType::DataType* Ve
 	}
 	else
 	{
+#endif
 		// bone indices
 		VertexFactoryData->BoneIndices = FVertexStreamComponent(
 			VertexBuffers.VertexBufferGPUSkin,STRUCT_OFFSET(FGPUSkinVertexBase,InfluenceBones),VertexBuffers.VertexBufferGPUSkin->GetStride(),VET_UByte4);
 		// bone weights
 		VertexFactoryData->BoneWeights = FVertexStreamComponent(
 			VertexBuffers.VertexBufferGPUSkin,STRUCT_OFFSET(FGPUSkinVertexBase,InfluenceWeights),VertexBuffers.VertexBufferGPUSkin->GetStride(),VET_UByte4N);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	}
+#endif
 
 	// uvs
 	if( !VertexBuffers.VertexBufferGPUSkin->GetUseFullPrecisionUVs() )
@@ -940,6 +1044,7 @@ void InitGPUSkinVertexFactoryComponents(typename VertexFactoryType::DataType* Ve
 	}
 
 	// Color data may be NULL
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( VertexBuffers.ColorVertexBuffer != NULL && 
 		VertexBuffers.ColorVertexBuffer->IsInitialized() )
 	{
@@ -947,6 +1052,7 @@ void InitGPUSkinVertexFactoryComponents(typename VertexFactoryType::DataType* Ve
 		VertexFactoryData->ColorComponent = FVertexStreamComponent(
 			VertexBuffers.ColorVertexBuffer,STRUCT_OFFSET(FGPUSkinVertexColor,VertexColor),VertexBuffers.ColorVertexBuffer->GetStride(),VET_Color);
 	}
+#endif
 }
 
 /** 
@@ -1129,15 +1235,22 @@ static void CreateVertexFactoryMorph(TIndirectArray<VertexFactoryType>& VertexFa
  * @param OutVertexBuffers output vertex buffers
  */
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::GetVertexBuffers(
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FVertexFactoryBuffers& OutVertexBuffers, FStaticLODModel& LODModel)
+#else
 	FVertexFactoryBuffers& OutVertexBuffers,
 	FStaticLODModel& LODModel,
 	const FSkelMeshObjectLODInfo& MeshLODInfo,
 	UBOOL bAllowAltWeights)
+#endif
 {
 	OutVertexBuffers.VertexBufferGPUSkin = &LODModel.VertexBufferGPUSkin;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	OutVertexBuffers.ColorVertexBuffer = &LODModel.ColorVertexBuffer;
+#endif
 	OutVertexBuffers.MorphVertexBuffer = &MorphVertexBuffer;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (bAllowAltWeights)
 	{
 		check(LODModel.VertexInfluences.IsValidIndex(MeshLODInfo.InstanceWeightIdx));
@@ -1152,6 +1265,7 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::GetVertexBuffers(
 			OutVertexBuffers.InstancedWeightsBuffer = &WeightsVertexBuffer;
 		}
 	}
+#endif
 }
 
 /**
@@ -1308,18 +1422,28 @@ void FSkeletalMeshObjectGPUSkin::FVertexFactoryData::ReleaseMorphVertexFactories
  * @param Chunks - relevant chunk information (either original or from swapped influence)
  */
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL bUseLocalVertexFactory)
+#else
 	UBOOL bUseLocalVertexFactory,
 	const FSkelMeshObjectLODInfo& MeshLODInfo,
 	UBOOL bInUsePerBoneMotionBlur
 	)
+#endif
 {
 	check(SkelMesh);
 	check(SkelMesh->LODModels.IsValidIndex(LODIndex));
 
 	// vertex buffer for each lod has already been created when skelmesh was loaded
 	FStaticLODModel& LODModel = SkelMesh->LODModels(LODIndex);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	ShadowVertexBuffer.NumVertices = LODModel.NumVertices;
+	BeginInitResource(&ShadowVertexBuffer);
+#endif
+
 	
 	// initialize vertex buffer of partial (per skelmeshcomponent) weight/bone influences if it exists
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( LODModel.VertexInfluences.IsValidIndex(MeshLODInfo.InstanceWeightIdx) && !GSystemSettings.bDisableSkeletalInstanceWeights)
 	{
 		const FSkeletalMeshVertexInfluences& VertexInfluences = LODModel.VertexInfluences(MeshLODInfo.InstanceWeightIdx);
@@ -1331,13 +1455,16 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
 			BeginInitResource(&WeightsVertexBuffer);
 		}
 	}
+#endif
 
 	LocalVertexFactory.Reset();
 	if (bUseLocalVertexFactory)
 	{
 		// clear gpu skin factories since they be wont used
 		GPUSkinVertexFactories.ClearFactories();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		GPUSkinVertexFactoriesAltWeights.ClearFactories();
+#endif
 
 		// only need one local vertex factory because this is no unique data per chunk when using the local factory.
 		LocalVertexFactory.Reset(new FLocalVertexFactory());
@@ -1379,11 +1506,17 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
 	{
 		// Vertex buffers available for the LOD
 		FVertexFactoryBuffers VertexBuffers;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		GetVertexBuffers(VertexBuffers, LODModel);
+		GPUSkinVertexFactories.InitVertexFactories(VertexBuffers, LODModel.Chunks, bDecalFactoriesEnabled, FALSE);
+#else
 		GetVertexBuffers(VertexBuffers,LODModel,MeshLODInfo,FALSE);
 		// init gpu skin factories
 		GPUSkinVertexFactories.InitVertexFactories(VertexBuffers,LODModel.Chunks,bDecalFactoriesEnabled,bInUsePerBoneMotionBlur);
+#endif
 
 		// determine if there are alternate weights
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (LODModel.VertexInfluences.IsValidIndex(MeshLODInfo.InstanceWeightIdx) && !GSystemSettings.bDisableSkeletalInstanceWeights)
 		{
 			const FSkeletalMeshVertexInfluences& VertInfluences = LODModel.VertexInfluences(MeshLODInfo.InstanceWeightIdx);
@@ -1397,6 +1530,7 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
 			// init gpu skin factories for alternate weights
 			GPUSkinVertexFactoriesAltWeights.InitVertexFactories(VertexBuffersAltWeights,ChunksAltWeight,bDecalFactoriesEnabled,bInUsePerBoneMotionBlur);
 		}
+#endif
 	}
 }
 
@@ -1404,11 +1538,17 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitResources(
  * Release rendering resources for this LOD 
  */
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseResources()
-{	
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	BeginReleaseResource(&ShadowVertexBuffer);
+#endif
+	
 	// Release gpu skin default/decal vertex factories
 	GPUSkinVertexFactories.ReleaseVertexFactories();
 	// Release gpu skin default/decal vertex factories for alt weights
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	GPUSkinVertexFactoriesAltWeights.ReleaseVertexFactories();
+#endif
 	// Release local default/decal vertex factories
 	if (LocalVertexFactory)
 	{
@@ -1419,7 +1559,9 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseResources()
 		BeginReleaseResource(LocalDecalVertexFactory.GetOwnedPointer());
 	}
 	// Release the influence weight vertex buffer
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	BeginReleaseResource(&WeightsVertexBuffer);
+#endif
 }
 
 /** 
@@ -1427,7 +1569,11 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseResources()
  * @param MeshLODInfo - information about the state of the bone influence swapping
  * @param Chunks - relevant chunk information (either original or from swapped influence)
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitMorphResources()
+#else
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitMorphResources(const FSkelMeshObjectLODInfo& MeshLODInfo, UBOOL bInUsePerBoneMotionBlur)
+#endif
 {
 	check(SkelMesh);
 	check(SkelMesh->LODModels.IsValidIndex(LODIndex));
@@ -1440,11 +1586,17 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitMorphResources(cons
 
 	// Vertex buffers available for the LOD
 	FVertexFactoryBuffers VertexBuffers;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	GetVertexBuffers(VertexBuffers, LODModel);
+	GPUSkinVertexFactories.InitMorphVertexFactories(VertexBuffers, LODModel.Chunks, bDecalFactoriesEnabled, FALSE);
+#else
 	GetVertexBuffers(VertexBuffers,LODModel,MeshLODInfo,FALSE);
 	// init morph skin factories
 	GPUSkinVertexFactories.InitMorphVertexFactories(VertexBuffers,LODModel.Chunks,bDecalFactoriesEnabled,bInUsePerBoneMotionBlur);
+#endif
 
 	// determine if there are alternate weights
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (LODModel.VertexInfluences.IsValidIndex(MeshLODInfo.InstanceWeightIdx) && !GSystemSettings.bDisableSkeletalInstanceWeights)
 	{
 		const FSkeletalMeshVertexInfluences& VertInfluences = LODModel.VertexInfluences(MeshLODInfo.InstanceWeightIdx);
@@ -1458,6 +1610,7 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::InitMorphResources(cons
 		// init morph skin factories for alternate weights
 		GPUSkinVertexFactoriesAltWeights.InitMorphVertexFactories(VertexBuffersAltWeights,ChunksAltWeight,bDecalFactoriesEnabled,bInUsePerBoneMotionBlur);
 	}
+#endif
 }
 
 /** 
@@ -1468,7 +1621,9 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseMorphResources()
 	// Release morph default/decal vertex factories
 	GPUSkinVertexFactories.ReleaseMorphVertexFactories();
 	// Release morph default/decal vertex factories for alt weights
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	GPUSkinVertexFactoriesAltWeights.ReleaseMorphVertexFactories();
+#endif
 	// release the delta vertex buffer
 	BeginReleaseResource(&MorphVertexBuffer);
 }
@@ -1477,6 +1632,47 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::ReleaseMorphResources()
  *	Get the array of component-space bone transforms. 
  *	Not safe to hold this point between frames, because it exists in dynamic data passed from main thread.
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FSkeletalMeshObjectGPUSkin::CacheVertices(INT LODIndex, UBOOL bForce, UBOOL bUpdateShadowVertices) const
+{
+	if ((!bForce && CachedVertexLOD == LODIndex) || !bUpdateShadowVertices || !DynamicData)
+	{
+		return;
+	}
+	const FStaticLODModel& LODModel = SkeletalMesh->LODModels(LODIndex);
+	const FSkeletalMeshVertexBuffer& Vertices = LODModel.VertexBufferGPUSkin;
+	CachedShadowVertices.Reset();
+	CachedShadowVertices.Add(LODModel.NumVertices);
+	for (INT ChunkIndex = 0; ChunkIndex < LODModel.Chunks.Num(); ++ChunkIndex)
+	{
+		const FSkelMeshChunk& Chunk = LODModel.Chunks(ChunkIndex);
+		const INT RigidEnd = Chunk.GetSoftVertexBufferIndex();
+		const INT ChunkEnd = RigidEnd + Chunk.GetNumSoftVertices();
+		for (INT VertexIndex = Chunk.GetRigidVertexBufferIndex(); VertexIndex < ChunkEnd; ++VertexIndex)
+		{
+			const FGPUSkinVertexBase& Vertex = *Vertices.GetVertexPtr(VertexIndex);
+			const FVector Position = Vertices.GetVertexPosition(VertexIndex);
+			if (VertexIndex < RigidEnd)
+			{
+				CachedShadowVertices(VertexIndex) =
+					DynamicData->ReferenceToLocal(Chunk.BoneMap(Vertex.InfluenceBones[SkinningTools::GetRigidInfluenceIndex()])).TransformFVector(Position);
+			}
+			else
+			{
+				FVector Result(0.f, 0.f, 0.f);
+				for (INT Influence = 0; Influence < Chunk.MaxBoneInfluences; ++Influence)
+				{
+					Result += DynamicData->ReferenceToLocal(Chunk.BoneMap(Vertex.InfluenceBones[Influence]))
+						.TransformFVector(Position) * (FLOAT(Vertex.InfluenceWeights[Influence]) / 255.f);
+				}
+				CachedShadowVertices(VertexIndex) = Result;
+			}
+		}
+	}
+	LODs(LODIndex).ShadowVertexBuffer.Update(CachedShadowVertices.GetTypedData(), sizeof(FVector));
+	CachedVertexLOD = LODIndex;
+}
+#else
 TArray<FBoneAtom>* FSkeletalMeshObjectGPUSkin::GetSpaceBases() const
 {
 #if !FINAL_RELEASE
@@ -1496,6 +1692,7 @@ TArray<FVector>* FSkeletalMeshObjectGPUSkin::GetSoftBodyTetraPosData() const
 	// Soft-Bodies only work with CPU skinning currently.
 	return NULL;	
 }
+#endif
 
 /**
  * Allows derived types to transform decal state into a space that's appropriate for the given skinning algorithm.
@@ -1515,7 +1712,11 @@ void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalSta
 	{
 		if( DynamicData->ReferenceToLocal.IsValidIndex(DecalState.HitBoneIndex) )
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			OutDecalRefToLocal = FBoneAtom(DynamicData->ReferenceToLocal(DecalState.HitBoneIndex));
+#else
 			OutDecalRefToLocal = DynamicData->ReferenceToLocal(DecalState.HitBoneIndex);
+#endif
 		}
 		else
 		{
@@ -1532,6 +1733,7 @@ void FSkeletalMeshObjectGPUSkin::TransformDecalState(const FDecalState& DecalSta
 /**
  * Get the origin and direction vectors for TRISORT_CustomLeftRight sections
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 const FTwoVectors& FSkeletalMeshObjectGPUSkin::GetCustomLeftRightVectors(INT SectionIndex) const
 {
 	if( DynamicData && DynamicData->CustomLeftRightVectors.IsValidIndex(SectionIndex) )
@@ -1544,6 +1746,7 @@ const FTwoVectors& FSkeletalMeshObjectGPUSkin::GetCustomLeftRightVectors(INT Sec
 		return Bad;
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 FDynamicSkelMeshObjectDataGPUSkin
@@ -1560,13 +1763,20 @@ FDynamicSkelMeshObjectDataGPUSkin
 FDynamicSkelMeshObjectDataGPUSkin::FDynamicSkelMeshObjectDataGPUSkin(
 	USkeletalMeshComponent* InSkelMeshComponent,
 	INT InLODIndex,
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const TArray<FActiveMorph>& InActiveMorphs
+#else
 	const TArray<FActiveMorph>& InActiveMorphs,
 	const TArray<WORD>* DecalRequiredBoneIndices
+#endif
 	)
 	:	LODIndex(InLODIndex)
 	,	ActiveMorphs(InActiveMorphs)
 	,	NumWeightedActiveMorphs(0)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UpdateRefToLocalMatrices(ReferenceToLocal, InSkelMeshComponent, LODIndex);
+#else
 	// update ReferenceToLocal
 	UpdateRefToLocalMatrices( ReferenceToLocal, InSkelMeshComponent, LODIndex, DecalRequiredBoneIndices );
 
@@ -1577,22 +1787,34 @@ FDynamicSkelMeshObjectDataGPUSkin::FDynamicSkelMeshObjectDataGPUSkin(
 	MeshSpaceBases = InSkelMeshComponent->SpaceBases;
 #endif
 
+#endif
+
 	// find number of morphs that are currently weighted and will affect the mesh
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (INT MorphIdx = 0; MorphIdx < ActiveMorphs.Num(); ++MorphIdx)
+#else
 	for( INT MorphIdx=ActiveMorphs.Num()-1; MorphIdx >= 0; MorphIdx-- )
+#endif
 	{
 		const FActiveMorph& Morph = ActiveMorphs(MorphIdx);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (IsRenderableMorph(Morph, LODIndex))
+#else
 		if( Morph.Weight >= MinMorphBlendWeight &&
 			Morph.Weight <= MaxMorphBlendWeight &&
 			Morph.Target &&
 			Morph.Target->MorphLODModels.IsValidIndex(LODIndex) &&
 			Morph.Target->MorphLODModels(LODIndex).Vertices.Num() )
+#endif
 		{
 			NumWeightedActiveMorphs++;
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else
 		{
 			ActiveMorphs.Remove(MorphIdx);
 		}
+#endif
 	}
 }
 

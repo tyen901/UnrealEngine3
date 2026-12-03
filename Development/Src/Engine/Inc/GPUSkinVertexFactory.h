@@ -230,7 +230,10 @@ public:
 		}
 
 		/** Reference to shared ref pose to local space matrices */
-		TArray<FBoneSkinning>& BoneMatrices;	
+		TArray<FBoneSkinning>& BoneMatrices;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		INT MaxBoneInfluences = 0;
+#endif	
 #if QUAT_SKINNING		
 		TArray<FBoneScale>& BoneScales;
 #endif
