@@ -1257,8 +1257,10 @@ public:
 	virtual void TickSpecial( FLOAT DeltaSeconds );
 	UBOOL PlayerControlled();
 	virtual void SetBase(AActor *NewBase, FVector NewFloor = FVector(0,0,1), INT bNotifyActor=1, USkeletalMeshComponent* SkelComp=NULL, FName BoneName=NAME_None );
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+#endif
+#if WITH_EDITOR
 	virtual void CheckForErrors();
 #endif
 	virtual UBOOL IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation);

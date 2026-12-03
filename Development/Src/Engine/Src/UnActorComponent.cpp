@@ -530,13 +530,17 @@ void AActor::ConditionalForceUpdateComponents(UBOOL bCollisionUpdate,UBOOL bTran
 
 void AActor::InvalidateLightingCache()
 {
-	// Make a copy of AllComponents as calling InvalidateLightingCache on some components will cause them to reattach, modifying AllComponents
-	TArray<UActorComponent*> TempAllComponents = AllComponents;
-	for(INT ComponentIndex = 0;ComponentIndex < TempAllComponents.Num();ComponentIndex++)
+#if UE3_RETAIL_TD
+	const TArray<UActorComponent*>& ComponentsToInvalidate = AllComponents;
+#else
+	// Reattaching components can change the stock actor's list.
+	const TArray<UActorComponent*> ComponentsToInvalidate = AllComponents;
+#endif
+	for (INT Index = 0; Index < ComponentsToInvalidate.Num(); ++Index)
 	{
-		if(TempAllComponents(ComponentIndex))
+		if (UActorComponent* Component = ComponentsToInvalidate(Index))
 		{
-			TempAllComponents(ComponentIndex)->InvalidateLightingCache();
+			Component->InvalidateLightingCache();
 		}
 	}
 }

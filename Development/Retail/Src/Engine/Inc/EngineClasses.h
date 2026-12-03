@@ -4115,7 +4115,9 @@ public:
 	 * @param		OutLayers		[out] Receives the list of layer names.
 	 */
 	void GetLayers(TArray<FString>& OutLayers) const;
+#endif
 
+#if WITH_EDITOR || UE3_RETAIL_TD
 	/**
 	 * Called by ApplyDeltaToActor to perform an actor class-specific operation based on widget manipulation.
 	 * The default implementation is simply to translate the actor's location.
@@ -4134,6 +4136,9 @@ public:
 	 */
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 
+#endif
+
+#if WITH_EDITOR
 	/**
 	 * Called by MirrorActors to perform a mirroring operation on the actor
 	 */
@@ -13322,9 +13327,10 @@ public:
     //## END PROPS Trigger
 
     DECLARE_CLASS(ATrigger,AActor,0,Engine)
-#if WITH_EDITOR
-	// AActor interface.
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+#endif
+#if WITH_EDITOR
 	virtual void CheckForErrors();
 #endif
 };

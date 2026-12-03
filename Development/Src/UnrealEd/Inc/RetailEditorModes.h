@@ -36,13 +36,19 @@ public:
 	ECoordSystem CoordSystem;
 	FString InfoString;
 
-private:
 	enum EWidgetMode
 	{
 		WM_None = -1,
-		WM_Translate
+		WM_Translate,
+		WM_Scale = 2
 	};
 
+	EWidgetMode GetWidgetMode() const
+	{
+		return OverrideWidgetMode == WM_None ? WidgetMode : OverrideWidgetMode;
+	}
+
+private:
 	FEdMode* CurrentMode;
 	EWidgetMode WidgetMode;
 	EWidgetMode OverrideWidgetMode;

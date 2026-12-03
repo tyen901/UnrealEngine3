@@ -542,6 +542,9 @@ void FBSPOps::csgPrepMovingBrush( ABrush* Actor )
 
 	// Allocate tables.
 	Actor->ClearFlags( RF_NotForClient | RF_NotForServer );
+#if UE3_RETAIL_TD
+	Actor->Brush->ClearFlags( RF_NotForClient | RF_NotForServer );
+#endif
 
 	RebuildBrush(Actor->Brush);
 
@@ -1083,6 +1086,7 @@ INT	FBSPOps::bspAddNode( UModel* Model, INT iParent, ENodePlace NodePlace, DWORD
 		Surf->ShadowMapScale= EdPoly->ShadowMapScale;
 		Surf->LightingChannels.Bitfield = EdPoly->LightingChannels;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 //		if (EdPoly->LightingChannels)
 		// Find the LightmassPrimitiveSettings in the UModel...
 		INT FoundLightmassIndex = INDEX_NONE;
@@ -1091,6 +1095,7 @@ INT	FBSPOps::bspAddNode( UModel* Model, INT iParent, ENodePlace NodePlace, DWORD
 			FoundLightmassIndex = Model->LightmassSettings.AddItem(EdPoly->LightmassSettings);
 		}
 		Surf->iLightmassIndex = FoundLightmassIndex;
+#endif
 
 		Surf->Actor	 		= EdPoly->Actor;
 		Surf->iBrushPoly	= EdPoly->iBrushPoly;
@@ -1236,6 +1241,19 @@ void FBSPOps::RebuildBrush(UModel* Brush)
 	bspBuildBounds(Brush);
 }
 
+void FBSPOps::FinalizeTransformedBrush(ABrush* Brush)
+{
+	Brush->BrushComponent->Brush->BuildBound();
+#if UE3_RETAIL_TD
+	if (!Brush->IsABrush() || !Brush->IsStatic() || Brush->IsAVolume())
+#else
+	if (!Brush->IsStaticBrush())
+#endif
+	{
+		csgPrepMovingBrush(Brush);
+	}
+}
+
 /**
  * Rotates the specified brush's vertices.
  */
@@ -1263,12 +1281,7 @@ void FBSPOps::RotateBrushVerts(ABrush* Brush, const FRotator& Rotation, UBOOL bC
 			Poly->Finalize(Brush,0);
 		}
 
-		Brush->BrushComponent->Brush->BuildBound();
-
-		if( !Brush->IsStaticBrush() )
-		{
-			csgPrepMovingBrush( Brush );
-		}
+		FinalizeTransformedBrush(Brush);
 
 		if ( bClearComponents )
 		{

@@ -113,6 +113,7 @@ public:
 	 * Rotates the specified brush's vertices.
 	 */
 	static void RotateBrushVerts(ABrush* Brush, const FRotator& Rotation, UBOOL bClearComponents);
+	static void FinalizeTransformedBrush(ABrush* Brush);
 
 	/** Errors encountered in Csg operation. */
 	static INT GErrors;

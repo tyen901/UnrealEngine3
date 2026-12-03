@@ -212,6 +212,7 @@
     <ClCompile Include="Src\UnEdSrv.cpp" />
     <ClCompile Include="Src\UnEdTran.cpp" />
     <ClCompile Include="Src\UnEdViewport.cpp" />
+    <ClCompile Include="Src\EditorViewportActorTransform.cpp" />
     <ClCompile Include="Src\ViewportInputReferences.cpp" />
     <ClCompile Include="Src\UnFbxAnimationExport.cpp" />
     <ClCompile Include="Src\UnFbxFactory.cpp" />

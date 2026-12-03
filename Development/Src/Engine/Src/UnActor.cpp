@@ -2041,7 +2041,7 @@ void AActor::PostEditMove(UBOOL bFinished)
 	MarkComponentsAsDirty();
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 /**
  * Called by ApplyDeltaToActor to perform an actor class-specific operation based on widget manipulation.
  * The default implementation is simply to translate the actor's location.
@@ -2088,6 +2088,9 @@ void AActor::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMat
 
 	GCallbackEvent->Send( CALLBACK_UpdateUI );
 }
+#endif
+
+#if WITH_EDITOR
 /**
 * Called by MirrorActors to perform a mirroring operation on the actor
 */
@@ -3527,7 +3530,7 @@ UBOOL AKActorFromStatic::IgnoreBlockingBy( const AActor *Other ) const
 	return (Other->GetAPawn() != NULL);
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void APawn::EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
 {
 	Super::EditorApplyRotation(DeltaRotation, bAltDown, bShiftDown, bCtrlDown);
@@ -4386,7 +4389,7 @@ UBOOL APhysicsVolume::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceA
 	return ((TraceFlags & TRACE_PhysicsVolumes) || Super::ShouldTrace(Primitive,SourceActor,TraceFlags));
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ATrigger::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
 {
 	const FVector ModifiedScale = DeltaScale * 500.0f;
@@ -4490,6 +4493,9 @@ void AWindPointSource::EditorApplyScale(const FVector& DeltaScale, const FMatrix
 	PostEditChange();
 }
 
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_TD
 void APointLight::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
 {
 	UPointLightComponent* PointLightComponent = Cast<UPointLightComponent>( LightComponent );

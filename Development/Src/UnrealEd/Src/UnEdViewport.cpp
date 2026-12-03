@@ -6416,27 +6416,6 @@ void FEditorLevelViewportClient::ApplyDeltaToActors(const FVector& InDrag,
 	ApplyDeltaToRotateWidget( InRot );
 }
 
-//
-//	FEditorLevelViewportClient::ApplyDeltaToActor
-//
-
-void FEditorLevelViewportClient::ApplyDeltaToActor( AActor* InActor, const FVector& InDeltaDrag, const FRotator& InDeltaRot, const FVector& InDeltaScale )
-{
-	const UBOOL bAltDown = Input->IsAltPressed();
-	const UBOOL	bShiftDown = Input->IsShiftPressed();
-	const UBOOL bControlDown = Input->IsCtrlPressed();
-
-	GEditor->ApplyDeltaToActor(
-		InActor,
-		TRUE,
-		&InDeltaDrag,
-		&InDeltaRot,
-		&InDeltaScale,
-		bAltDown,
-		bShiftDown,
-		bControlDown );
-}
-
 /** Updates the rotate widget with the passed in delta rotation. */
 void FEditorLevelViewportClient::ApplyDeltaToRotateWidget( const FRotator& InRot )
 {

@@ -193,7 +193,7 @@ public:
     //## END PROPS PointLight
 
     DECLARE_CLASS(APointLight,ALight,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	// AActor interface.
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 #endif
@@ -325,7 +325,7 @@ public:
     //## END PROPS SpotLight
 
     DECLARE_CLASS(ASpotLight,ALight,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	// AActor interface.
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 #endif
