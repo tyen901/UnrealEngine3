@@ -26,6 +26,21 @@ UBOOL UUISceneClient::UsesPostProcess() const
 #endif
 }
 
+BYTE UGameUISceneClient::GetCurrentNetMode()
+{
+	return GWorld ? GWorld->GetNetMode() : NM_MAX;
+}
+
+UBOOL UGameUISceneClient::CanUnpauseInternalUI()
+{
+	return !IsUIActive(SCENEFILTER_PausersOnly);
+}
+
+void UGameUISceneClient::RequestInputProcessingUpdate()
+{
+	bUpdateInputProcessingStatus = TRUE;
+}
+
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIRoot) == 0x3c);
 static_assert(sizeof(UInteraction) == 0x6c);

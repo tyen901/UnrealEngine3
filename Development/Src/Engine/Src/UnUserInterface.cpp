@@ -126,14 +126,6 @@ FMatrix UUISceneClient::GetInverseCanvasToScreen() const
 	UGameUISceneClient
 ========================================================================================================== */
 /**
- * @return	the current netmode
- */
-BYTE/*ENetMode*/ UGameUISceneClient::GetCurrentNetMode()
-{
-	return GWorld ? GWorld->GetNetMode() : NM_MAX;
-}
-
-/**
  * Handles processing console commands.
  *
  * @param	Cmd		the text that was entered into the console
@@ -255,15 +247,6 @@ void UGameUISceneClient::UpdatePausedState( INT PlayerIndex )
 }
 
 /**
- * Callback which allows the UI to prevent unpausing if scenes which require pausing are still active.
- * @see PlayerController.SetPause
- */
-UBOOL UGameUISceneClient::CanUnpauseInternalUI()
-{
-	return !IsUIActive(SCENEFILTER_PausersOnly);
-}
-
-/**
  * Clears the arrays of pressed keys for all local players in the game; used when the UI begins processing input.  Also
  * updates the InitialPressedKeys maps for all players.
  */
@@ -298,14 +281,6 @@ void UGameUISceneClient::FlushPlayerInput()
 	}
 }
 
-
-/**
- * Triggers a call to UpdateInputProcessingStatus on the next Tick().
- */
-void UGameUISceneClient::RequestInputProcessingUpdate()
-{
-	bUpdateInputProcessingStatus = TRUE;
-}
 
 
 /**
