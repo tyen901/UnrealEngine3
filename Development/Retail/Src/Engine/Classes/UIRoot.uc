@@ -191,6 +191,12 @@ struct native UIScreenValue_AutoSizeRegion
 	var() EUIExtentEvalType EvalType[2];
 };
 
+struct native transient InputEventSubscription
+{
+	var name KeyName;
+	var array<UIScreenObject> Subscribers;
+};
+
 struct native DefaultEventSpecification
 {
 	var UIEvent EventTemplate;

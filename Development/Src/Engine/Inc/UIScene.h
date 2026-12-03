@@ -21,6 +21,12 @@ struct FUIDockingNode
 	BYTE Face;
 };
 
+struct FInputEventSubscription
+{
+	FName KeyName;
+	TArray<UUIScreenObject*> Subscribers;
+};
+
 class UUIScene : public UUIScreenObject
 {
 public:
@@ -36,7 +42,7 @@ public:
 	UClass* DefaultContextMenuClass;
 	TArrayNoInit<FUIDockingNode> DockingStack;
 	TArrayNoInit<UUIObject*> RenderStack;
-	TMap<FName, TArray<UUIScreenObject*>> InputSubscriptions;
+	TMap<FName, TArray<FInputEventSubscription>> InputSubscriptions;
 	INT LastPlayerIndex;
 	BITFIELD bUpdateDockingStack:1;
 	BITFIELD bUpdateScenePositions:1;
@@ -76,6 +82,10 @@ public:
 
 	const UUIScene* GetScene() const override;
 	UUIScene* GetScene() override;
+
+	UBOOL SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
+	UBOOL UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
+	FInputEventSubscription* FindInputEventSubscription(FName KeyName, INT PlayerIndex);
 
 	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
 };

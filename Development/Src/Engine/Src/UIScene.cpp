@@ -3,6 +3,8 @@
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIDockingNode) == 0x08);
+static_assert(sizeof(FInputEventSubscription) == 0x14);
+static_assert(offsetof(FInputEventSubscription, Subscribers) == 0x08);
 static_assert(sizeof(UUIScene) == 0x248);
 static_assert(offsetof(UUIScene, PlayerOwner) == 0x170);
 static_assert(offsetof(UUIScene, InputSubscriptions) == 0x1a4);
@@ -19,5 +21,46 @@ const UUIScene* UUIScene::GetScene() const
 UUIScene* UUIScene::GetScene()
 {
 	return this;
+}
+UBOOL UUIScene::SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex)
+{
+	TArray<FInputEventSubscription>* PerPlayer = InputSubscriptions.Find(KeyName);
+	if (!PerPlayer)
+	{
+		TArray<FInputEventSubscription> Slots;
+		for (INT Index = 0; Index < UCONST_MAX_SUPPORTED_GAMEPADS; ++Index)
+		{
+			Slots.AddItem(FInputEventSubscription{ KeyName, {} });
+		}
+		PerPlayer = &InputSubscriptions.Set(KeyName, Slots);
+	}
+	if (!Subscriber->AcceptsPlayerInput(PlayerIndex))
+	{
+		return FALSE;
+	}
+
+	TArray<UUIScreenObject*>& Subscribers = (*PerPlayer)(PlayerIndex).Subscribers;
+	if (Subscribers.ContainsItem(Subscriber))
+	{
+		return FALSE;
+	}
+	Subscribers.InsertItem(Subscriber, 0);
+	return TRUE;
+}
+
+UBOOL UUIScene::UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex)
+{
+	TArray<FInputEventSubscription>* PerPlayer = InputSubscriptions.Find(KeyName);
+	if (!PerPlayer || !Subscriber->AcceptsPlayerInput(PlayerIndex))
+	{
+		return FALSE;
+	}
+	return (*PerPlayer)(PlayerIndex).Subscribers.RemoveSingleItem(Subscriber) != 0;
+}
+
+FInputEventSubscription* UUIScene::FindInputEventSubscription(FName KeyName, INT PlayerIndex)
+{
+	TArray<FInputEventSubscription>* PerPlayer = InputSubscriptions.Find(KeyName);
+	return PerPlayer ? &(*PerPlayer)(PlayerIndex) : NULL;
 }
 #endif
