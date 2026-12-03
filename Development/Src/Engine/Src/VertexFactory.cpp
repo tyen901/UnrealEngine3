@@ -491,13 +491,27 @@ UBOOL operator<<(FArchive& Ar,FVertexFactoryVSParameterRef& Ref)
 {
 	UBOOL bShaderHasOutdatedParameters = FALSE;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UBOOL bRetailPackage = Ar.Ver() < VER_GLOBAL_SHADER_FILE;
+#else
+	const UBOOL bRetailPackage = FALSE;
+#endif
 	Ar << Ref.VertexFactoryType;
 
+	if (!bRetailPackage)
+	{
 #if CONSOLE
-	FSHAHash Dummy;
-	Ar << Dummy;
+		FSHAHash Dummy;
+		Ar << Dummy;
 #else
-	Ar << Ref.VFHash;
+		Ar << Ref.VFHash;
+#endif
+	}
+#if UE3_RETAIL_NATIVE_LOOKUP && !CONSOLE
+	else if (Ar.IsLoading())
+	{
+		Ref.VFHash = FSHAHash{};
+	}
 #endif
 
 	if (Ar.IsLoading())
@@ -505,13 +519,13 @@ UBOOL operator<<(FArchive& Ar,FVertexFactoryVSParameterRef& Ref)
 		delete Ref.Parameters;
 		if (Ref.VertexFactoryType)
 		{
-			const FSHAHash& CurrentVFHash = Ref.VertexFactoryType->GetSourceHash();
+			const FSHAHash* CurrentVFHash = bRetailPackage ? NULL : &Ref.VertexFactoryType->GetSourceHash();
 
 			if (Ar.Ver() >= Ref.VertexFactoryType->GetMinPackageVersion() 
 				&& Ar.LicenseeVer() >= Ref.VertexFactoryType->GetMinLicenseePackageVersion()
 #if !CONSOLE
 				// Only create the vertex factory shader parameters if the current vertex factory file hash matches the one the shader was compiled with
-				&& (!ShouldReloadChangedShaders() || Ref.VFHash == CurrentVFHash)
+				&& (!CurrentVFHash || !ShouldReloadChangedShaders() || Ref.VFHash == *CurrentVFHash)
 #endif
 				)
 			{
@@ -543,7 +557,7 @@ UBOOL operator<<(FArchive& Ar,FVertexFactoryVSParameterRef& Ref)
 	{
 		Ar.Seek( SkipOffset );
 	}
-	else if (Ar.IsSaving())
+	else if (!bRetailPackage && Ar.IsSaving())
 	{
 		//saving a NULL FVertexFactoryParameterRef will corrupt the shader cache
 		//the shader containing this parameter ref should have been thrown away on load

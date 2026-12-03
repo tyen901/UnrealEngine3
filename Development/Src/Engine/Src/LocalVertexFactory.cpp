@@ -122,4 +122,8 @@ FVertexFactoryShaderParameters* FLocalVertexFactory::ConstructShaderParameters(E
 	return ShaderFrequency == SF_Vertex ? new FLocalVertexFactoryShaderParameters() : NULL;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_VERTEX_FACTORY_TYPE(FLocalVertexFactory,"LocalVertexFactory",TRUE,TRUE,TRUE,TRUE,TRUE, VER_CONTENT_RESAVE_AUGUST_2007_QA_BUILD,0);
+#else
 IMPLEMENT_VERTEX_FACTORY_TYPE(FLocalVertexFactory,"LocalVertexFactory",TRUE,TRUE,TRUE,TRUE,TRUE, VER_VERTEX_FACTORY_LOCALTOWORLD_FLIP,0);
+#endif

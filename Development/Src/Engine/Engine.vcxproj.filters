@@ -1263,6 +1263,9 @@
     <ClCompile Include="Src\BasePassRendering.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>
+    <ClCompile Include="Src\BasePassShaderTypes.cpp">
+      <Filter>Src\Scene management</Filter>
+    </ClCompile>
     <ClCompile Include="Src\BatchedElements.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>
@@ -1279,6 +1282,9 @@
       <Filter>Src\Scene management</Filter>
     </ClCompile>
     <ClCompile Include="Src\FogRendering.cpp">
+      <Filter>Src\Scene management</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\HeightFogShaderParameters.cpp">
       <Filter>Src\Scene management</Filter>
     </ClCompile>
     <ClCompile Include="Src\FogVolumeRendering.cpp">

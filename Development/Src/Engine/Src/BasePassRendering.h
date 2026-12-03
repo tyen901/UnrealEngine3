@@ -39,6 +39,14 @@ class TBasePassVertexShader : public FMeshMaterialVertexShader, public LightMapP
 {
 	DECLARE_SHADER_TYPE(TBasePassVertexShader,MeshMaterial);
 
+private:
+#if UE3_RETAIL_NATIVE_LOOKUP
+	static constexpr bool bRetailBinding = std::is_same_v<LightMapPolicyType,FNoLightMapPolicy>
+		&& std::is_same_v<FogDensityPolicyType,FNoDensityPolicy>;
+#else
+	static const bool bRetailBinding = false;
+#endif
+
 protected:
 
 	TBasePassVertexShader() {}
@@ -46,9 +54,19 @@ protected:
 		FMeshMaterialVertexShader(Initializer)
 	{
 		LightMapPolicyType::VertexParametersType::Bind(Initializer.ParameterMap);
-		MaterialParameters.Bind(Initializer.ParameterMap);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (!bRetailBinding)
+#endif
+		{
+			MaterialParameters.Bind(Initializer.ParameterMap);
+		}
 		HeightFogParameters.Bind(Initializer.ParameterMap);
-		FogVolumeParameters.Bind(Initializer.ParameterMap);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (!bRetailBinding)
+#endif
+		{
+			FogVolumeParameters.Bind(Initializer.ParameterMap);
+		}
 	}
 
 public:
@@ -80,8 +98,13 @@ public:
 		LightMapPolicyType::VertexParametersType::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
 		Ar << HeightFogParameters;
-		Ar << MaterialParameters;
-		Ar << FogVolumeParameters;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (!bRetailBinding)
+#endif
+		{
+			Ar << MaterialParameters;
+			Ar << FogVolumeParameters;
+		}
 		return bShaderHasOutdatedParameters;
 	}
 
@@ -94,9 +117,14 @@ public:
 		)
 	{
 		VertexFactoryParameters.Set(this,VertexFactory,View);
-		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, InMaterialResource, View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
-		MaterialParameters.Set(this,MaterialRenderContext);
-		HeightFogParameters.SetVertexShader(VertexFactory, MaterialRenderProxy, MaterialRenderContext.Material, &View, bAllowGlobalFog, this);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (!bRetailBinding)
+#endif
+		{
+			FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, InMaterialResource, View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
+			MaterialParameters.Set(this,MaterialRenderContext);
+		}
+		HeightFogParameters.SetVertexShader(VertexFactory, MaterialRenderProxy, InMaterialResource, &View, bAllowGlobalFog, this);
 	}
 
 	void SetFogVolumeParameters(
@@ -112,12 +140,26 @@ public:
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh, INT BatchElementIndex,const FSceneView& View)
 	{
 		VertexFactoryParameters.SetMesh(this,Mesh,BatchElementIndex,View);
-		MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (!bRetailBinding)
+#endif
+		{
+			MaterialParameters.SetMesh(this,PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
+		}
 	}
 
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
 	{ 
-		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if constexpr (bRetailBinding)
+		{
+			return TRUE;
+		}
+		else
+#endif
+		{
+			return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet);
+		}
 	}
 
 private:

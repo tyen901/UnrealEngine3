@@ -1,0 +1,80 @@
+/*=============================================================================
+	BasePassShaderTypes.cpp: Base pass shader type registration.
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+#include "ScenePrivate.h"
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+constexpr INT RetailBasePassVertexShaderMinLicenseeVersion = 40;
+}
+
+typedef TBasePassVertexShader<FNoLightMapPolicy,FNoDensityPolicy> TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy;
+
+template<>
+FMeshMaterialShaderType TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::StaticType(
+	TEXT("TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy"),
+	TEXT("BasePassVertexShader"),
+	TEXT("Main"),
+	SF_Vertex,
+	VER_DIFFUSEPOWER_DEFAULT,
+	RetailBasePassVertexShaderMinLicenseeVersion,
+	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ConstructSerializedInstance,
+	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ConstructCompiledInstance,
+	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ModifyCompilationEnvironment,
+	TBasePassVertexShaderFNoLightMapPolicyFNoDensityPolicy::ShouldCache
+	);
+#else
+#if WITH_D3D11_TESSELLATION
+// Typedef is necessary because the C preprocessor thinks the comma in the template parameter list is a comma in the macro parameter list.
+// BasePass Vertex Shader needs to include hull and domain shaders for tessellation, these only compile for D3D11
+#define IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FogDensityPolicyType) \
+	typedef TBasePassVertexShader<LightMapPolicyType,FogDensityPolicyType> TBasePassVertexShader##LightMapPolicyType##FogDensityPolicyType; \
+	IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TBasePassVertexShader##LightMapPolicyType##FogDensityPolicyType,TEXT("BasePassVertexShader"),TEXT("Main"),SF_Vertex,0,0); \
+	typedef TBasePassHullShader<LightMapPolicyType,FogDensityPolicyType> TBasePassHullShader##LightMapPolicyType##FogDensityPolicyType; \
+	IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TBasePassHullShader##LightMapPolicyType##FogDensityPolicyType,TEXT("BasePassTessellationShaders"),TEXT("MainHull"),SF_Hull,0,0); \
+	typedef TBasePassDomainShader<LightMapPolicyType,FogDensityPolicyType> TBasePassDomainShader##LightMapPolicyType##FogDensityPolicyType; \
+	IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TBasePassDomainShader##LightMapPolicyType##FogDensityPolicyType,TEXT("BasePassTessellationShaders"),TEXT("MainDomain"),SF_Domain,0,0); 
+#else
+
+#define IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FogDensityPolicyType) \
+	typedef TBasePassVertexShader<LightMapPolicyType,FogDensityPolicyType> TBasePassVertexShader##LightMapPolicyType##FogDensityPolicyType; \
+	IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TBasePassVertexShader##LightMapPolicyType##FogDensityPolicyType,TEXT("BasePassVertexShader"),TEXT("Main"),SF_Vertex,0,0); 
+#endif
+
+#define IMPLEMENT_BASEPASS_PIXELSHADER_TYPE(LightMapPolicyType,bEnableSkyLight,SkyLightShaderName) \
+	typedef TBasePassPixelShader<LightMapPolicyType,bEnableSkyLight> TBasePassPixelShader##LightMapPolicyType##SkyLightShaderName; \
+	IMPLEMENT_MATERIAL_SHADER_TYPE(template<>,TBasePassPixelShader##LightMapPolicyType##SkyLightShaderName,TEXT("BasePassPixelShader"),TEXT("Main"),SF_Pixel,VER_FIXED_TRANSLUCENT_SHADOW_FILTERING,0);
+
+// Implement a vertex shader for each supported combination of affecting fog primitives
+// These are for forward per-vertex fogging of translucency, opaque materials will always use FNoDensityPolicy
+#define IMPLEMENT_BASEPASS_LIGHTMAPPED_VERTEXONLY_TYPE(LightMapPolicyType) \
+	IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FNoDensityPolicy); \
+	IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FConstantDensityPolicy); \
+	IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FLinearHalfspaceDensityPolicy); \
+	IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FSphereDensityPolicy); \
+	IMPLEMENT_BASEPASS_VERTEXSHADER_TYPE(LightMapPolicyType,FConeDensityPolicy);
+
+// Implement a pixel shader type for skylights and one without, and one vertex shader that will be shared between them
+#define IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(LightMapPolicyType) \
+	IMPLEMENT_BASEPASS_LIGHTMAPPED_VERTEXONLY_TYPE(LightMapPolicyType) \
+	IMPLEMENT_BASEPASS_PIXELSHADER_TYPE(LightMapPolicyType,FALSE,NoSkyLight); \
+	IMPLEMENT_BASEPASS_PIXELSHADER_TYPE(LightMapPolicyType,TRUE,SkyLight);
+
+// Implement shader types per lightmap policy
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FNoLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FDirectionalVertexLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FSimpleVertexLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FDirectionalLightMapTexturePolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FSimpleLightMapTexturePolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FDirectionalLightLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FDynamicallyShadowedMultiTypeLightLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FSHLightAndMultiTypeLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FSHLightLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FShadowedDynamicLightDirectionalVertexLightMapPolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FShadowedDynamicLightDirectionalLightMapTexturePolicy); 
+IMPLEMENT_BASEPASS_LIGHTMAPPED_SHADER_TYPE(FDistanceFieldShadowedDynamicLightDirectionalLightMapTexturePolicy);
+#endif

@@ -353,12 +353,14 @@
     <ClCompile Include="Src\UnUserInterface.cpp" />
     <ClCompile Include="Src\AmbientOcclusionRendering.cpp" />
     <ClCompile Include="Src\BasePassRendering.cpp" />
+    <ClCompile Include="Src\BasePassShaderTypes.cpp" />
     <ClCompile Include="Src\BatchedElements.cpp" />
     <ClCompile Include="Src\DecalRendering.cpp" />
     <ClCompile Include="Src\DepthRendering.cpp" />
     <ClCompile Include="Src\DrawingPolicy.cpp" />
     <ClCompile Include="Src\DynamicMeshBuilder.cpp" />
     <ClCompile Include="Src\FogRendering.cpp" />
+    <ClCompile Include="Src\HeightFogShaderParameters.cpp" />
     <ClCompile Include="Src\FogVolumeRendering.cpp" />
     <ClCompile Include="Src\HitMaskRendering.cpp" />
     <ClCompile Include="Src\LightFunctionRendering.cpp" />

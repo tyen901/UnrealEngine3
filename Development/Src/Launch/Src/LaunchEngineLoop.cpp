@@ -1121,6 +1121,18 @@ void LoadStartupPackages()
 	// Load the other startup packages.
 	LoadPackageList(NonNativeStartupPackages);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const TCHAR* Language = UObject::GetLanguage();
+	if (GUseSeekFreeLoading && appStricmp(Language, TEXT("INT")) != 0)
+	{
+		const FString LocalizedStartupPackage = FString(TEXT("Startup_")) + Language;
+		if (!FindObject<UPackage>(NULL, *LocalizedStartupPackage, TRUE))
+		{
+			UObject::SetLanguage(TEXT("INT"));
+		}
+	}
+#endif
+
 	debugf(NAME_Init,TEXT("Finished loading startup packages in %.2f seconds"), appSeconds() - StartTime);
 }
 
