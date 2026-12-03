@@ -8,14 +8,11 @@ static_assert(offsetof(FViewportConfig_Template, ViewportTemplates) == 0x14);
 
 namespace
 {
-constexpr QWORD DefaultBrushWireframeFlags = 0x16a617d913008b1eULL;
-constexpr QWORD DefaultLitFlags = 0x16a63fd91300335eULL;
-
 void SetViewport(FViewportConfig_Viewport& View, ELevelViewportType Type)
 {
 	View.bEnabled = TRUE;
 	View.ViewportType = Type;
-	View.ShowFlags = Type == LVT_Perspective ? DefaultLitFlags : DefaultBrushWireframeFlags;
+	View.ShowFlags = Type == LVT_Perspective ? RetailDefaultEditorShowMask : RetailBrushWireframeEditorShowMask;
 	if (Type == LVT_Perspective)
 	{
 		View.bSetListenerPosition = TRUE;
@@ -25,7 +22,7 @@ void SetViewport(FViewportConfig_Viewport& View, ELevelViewportType Type)
 
 FViewportConfig_Viewport::FViewportConfig_Viewport()
 	: ViewportType(LVT_Perspective)
-	, ShowFlags(DefaultBrushWireframeFlags)
+	, ShowFlags(RetailBrushWireframeEditorShowMask)
 	, bEnabled(FALSE)
 	, bSetListenerPosition(FALSE)
 {

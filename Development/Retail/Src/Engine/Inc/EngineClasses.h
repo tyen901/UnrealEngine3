@@ -20324,19 +20324,6 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UScriptViewportClient)
 };
 
-struct FShowFlags_Mirror
-{
-    QWORD flags0;
-    QWORD flags1;
-
-    /** Constructors */
-    FShowFlags_Mirror() {}
-    FShowFlags_Mirror(EEventParm)
-    {
-        appMemzero(this, sizeof(FShowFlags_Mirror));
-    }
-};
-
 struct FTitleSafeZoneArea
 {
     FLOAT MaxPercentX;
@@ -20528,6 +20515,7 @@ struct GameViewportClient_eventHandleInputKey_Parms
     {
     }
 };
+#pragma pack(push,4)
 class UGameViewportClient : public UScriptViewportClient, public FExec
 {
 public:
@@ -20546,26 +20534,16 @@ public:
     FStringNoInit PrecachingMessage;
     BITFIELD bShowTitleSafeZone:1;
     BITFIELD bDisplayingUIMouseCursor:1;
-    BITFIELD bOverrideDiffuseAndSpecular:1;
-    BITFIELD bIsPlayInEditorViewport:1;
-    BITFIELD bShowSystemMouseCursor:1;
+    BITFIELD bUIMouseCaptureOverride:1;
     BITFIELD bDisableWorldRendering:1;
-    BITFIELD bCapturedWorldRendering:1;
-    BITFIELD bDebugNoGFxUI:1;
     SCRIPT_ALIGN;
-    struct FTitleSafeZoneArea TitleSafeZone;
-    TArrayNoInit<struct FSplitscreenData> SplitscreenInfo;
-protected:
-    BYTE DesiredSplitscreenType;
-    BYTE ActiveSplitscreenType;
-public:
+    FTitleSafeZoneArea TitleSafeZone;
+    TArrayNoInit<FSplitscreenData> SplitscreenInfo;
+    BYTE SplitscreenType;
     BYTE Default2PSplitType;
     BYTE Default3PSplitType;
-    FStringNoInit ProgressMessage[2];
-    FLOAT ProgressTimeOut;
-    FLOAT ProgressFadeTime;
-    TArrayNoInit<struct FDebugDisplayProperty> DebugProperties;
-    UGFxInteraction* ScaleformInteraction;
+    FVector2D SubtitleMinRegion;
+    FVector2D SubtitleMaxRegion;
     FScriptDelegate __HandleInputKey__Delegate;
     FScriptDelegate __HandleInputAxis__Delegate;
     FScriptDelegate __HandleInputChar__Delegate;
@@ -20818,9 +20796,6 @@ public:
     DECLARE_WITHIN(UEngine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
-	/** Make sure that the UC mirror struct matches the size of EShowFlags */
-	checkAtCompileTime( sizeof(FShowFlags_Mirror) == sizeof(EShowFlags), ShowFlags_Mirror__MustMatchSizeOfEShowFlags );
-
 	// Constructor.
 	UGameViewportClient();
 
@@ -20914,7 +20889,7 @@ public:
 	 */
 	FORCEINLINE ESplitScreenType GetCurrentSplitscreenType() const
 	{
-		return static_cast<ESplitScreenType>(ActiveSplitscreenType);
+		return static_cast<ESplitScreenType>(SplitscreenType);
 	}
 
 	/**
@@ -20975,6 +20950,7 @@ public:
 	    virtual UObject* GetUObject() { return this; }
 	#endif
 };
+#pragma pack(pop)
 
 class UOnlineGameSettings : public USettings
 {

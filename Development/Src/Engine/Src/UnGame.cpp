@@ -2211,6 +2211,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 			It->bSentSplitJoin = FALSE;
 		}
 
+#if !UE3_RETAIL_TD
 		// clear any "DISPLAY" properties referencing level objects
 		if (GEngine->GameViewport != NULL)
 		{
@@ -2235,6 +2236,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 				}
 			}
 		}
+#endif
 
 		// This has to happen after DestroyActor gets called 
 		// Otherwise, this pool isn't going to get cleaned up

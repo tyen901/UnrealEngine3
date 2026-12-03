@@ -12,6 +12,35 @@ static_assert(offsetof(UGameViewportClient, ViewportFrame) == 0x48);
 static_assert(offsetof(UGameViewportClient, GlobalInteractions) == 0x4c);
 static_assert(offsetof(UGameViewportClient, UIController) == 0x5c);
 static_assert(offsetof(UGameViewportClient, ViewportConsole) == 0x60);
+static_assert(sizeof(UGameViewportClient) == 0x100);
+static_assert(offsetof(UGameViewportClient, ShowFlags) == 0x64);
+static_assert(offsetof(UGameViewportClient, TitleSafeZone) == 0xac);
+static_assert(offsetof(UGameViewportClient, SplitscreenType) == 0xc8);
+static_assert(offsetof(UGameViewportClient, SubtitleMinRegion) == 0xcc);
+static_assert(offsetof(UGameViewportClient, __HandleInputKey__Delegate) == 0xdc);
+static_assert(sizeof(FSceneViewFamily) == 0x40);
+static_assert(offsetof(FSceneViewFamily, GammaCorrection) == 0x3c);
+static_assert(offsetof(FSceneViewFamily, ShowFlags) == 0x14);
+static_assert(offsetof(FSceneViewFamily, bAllowMotionBlur) == 0x2c);
+
+UGameViewportClient::UGameViewportClient()
+	: ShowFlags(MakeRetailShowFlags(RetailDefaultGameShowMask))
+{
+	bDisplayingUIMouseCursor = FALSE;
+	bUIMouseCaptureOverride = FALSE;
+}
+
+void UGameViewportClient::SetDropDetail(FLOAT DeltaSeconds)
+{
+	if (GEngine->Client)
+	{
+		const FLOAT FrameRate = DeltaSeconds > 0.0f ? 1.0f / DeltaSeconds : 0.0f;
+		AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+		const FLOAT Desired = GEngine->Client->MinDesiredFrameRate;
+		WorldInfo->bDropDetail = FrameRate < Clamp(Desired, 1.0f, 100.0f) && !GIsBenchmarking;
+		WorldInfo->bAggressiveLOD = FrameRate < Clamp(Desired - 5.0f, 1.0f, 100.0f) && !GIsBenchmarking;
+	}
+}
 #endif
 
 void UGameViewportClient::DetachViewportClient()

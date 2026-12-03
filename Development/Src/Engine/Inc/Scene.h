@@ -24,6 +24,67 @@ class UPostProcessChain;
 //	EShowFlags
 //
 
+#if UE3_RETAIL_TD
+
+#define SHOW_MissingCollision            EShowFlags(E_ForceInit, 0)
+#define SHOW_Decals                      EShowFlags(E_ForceInit, 1)
+#define SHOW_DecalInfo                   EShowFlags(E_ForceInit, 2)
+#define SHOW_LightRadius                 EShowFlags(E_ForceInit, 3)
+#define SHOW_AudioRadius                 EShowFlags(E_ForceInit, 4)
+#define SHOW_DynamicShadows              EShowFlags(E_ForceInit, 5)
+#define SHOW_PostProcess                 EShowFlags(E_ForceInit, 6)
+#define SHOW_BSPSplit                    EShowFlags(E_ForceInit, 7)
+#define SHOW_SceneCaptureUpdates         EShowFlags(E_ForceInit, 8)
+#define SHOW_Sprites                     EShowFlags(E_ForceInit, 9)
+#define SHOW_LevelColoration             EShowFlags(E_ForceInit, 10)
+#define SHOW_Wireframe                   EShowFlags(E_ForceInit, 11)
+#define SHOW_Lighting                    EShowFlags(E_ForceInit, 12)
+#define SHOW_Materials                   EShowFlags(E_ForceInit, 13)
+#define SHOW_LightComplexity             EShowFlags(E_ForceInit, 14)
+#define SHOW_Brushes                     EShowFlags(E_ForceInit, 15)
+#define SHOW_CollisionNonZeroExtent      EShowFlags(E_ForceInit, 16)
+#define SHOW_CollisionZeroExtent         EShowFlags(E_ForceInit, 17)
+#define SHOW_CollisionRigidBody          EShowFlags(E_ForceInit, 18)
+#define SHOW_PropertyColoration          EShowFlags(E_ForceInit, 19)
+#define SHOW_TextureDensity              EShowFlags(E_ForceInit, 21)
+#define SHOW_TerrainCollision            EShowFlags(E_ForceInit, 22)
+#define SHOW_ShaderComplexity            EShowFlags(E_ForceInit, 23)
+#define SHOW_SpeedTrees                  EShowFlags(E_ForceInit, 24)
+#define SHOW_LensFlares                  EShowFlags(E_ForceInit, 25)
+#define SHOW_Editor                      EShowFlags(E_ForceInit, 32)
+#define SHOW_Game                        EShowFlags(E_ForceInit, 33)
+#define SHOW_Collision                   EShowFlags(E_ForceInit, 34)
+#define SHOW_Grid                        EShowFlags(E_ForceInit, 35)
+#define SHOW_Selection                   EShowFlags(E_ForceInit, 36)
+#define SHOW_Bounds                      EShowFlags(E_ForceInit, 37)
+#define SHOW_StaticMeshes                EShowFlags(E_ForceInit, 38)
+#define SHOW_Terrain                     EShowFlags(E_ForceInit, 39)
+#define SHOW_BSP                         EShowFlags(E_ForceInit, 40)
+#define SHOW_SkeletalMeshes              EShowFlags(E_ForceInit, 41)
+#define SHOW_Constraints                 EShowFlags(E_ForceInit, 42)
+#define SHOW_Fog                         EShowFlags(E_ForceInit, 43)
+#define SHOW_Foliage                     EShowFlags(E_ForceInit, 44)
+#define SHOW_BSPTriangles                EShowFlags(E_ForceInit, 45)
+#define SHOW_Paths                       EShowFlags(E_ForceInit, 46)
+#define SHOW_MeshEdges                   EShowFlags(E_ForceInit, 47)
+#define SHOW_LargeVertices               EShowFlags(E_ForceInit, 48)
+#define SHOW_UnlitTranslucency           EShowFlags(E_ForceInit, 49)
+#define SHOW_Portals                     EShowFlags(E_ForceInit, 50)
+#define SHOW_HitProxies                  EShowFlags(E_ForceInit, 51)
+#define SHOW_ShadowFrustums              EShowFlags(E_ForceInit, 52)
+#define SHOW_ModeWidgets                 EShowFlags(E_ForceInit, 53)
+#define SHOW_KismetRefs                  EShowFlags(E_ForceInit, 54)
+#define SHOW_Volumes                     EShowFlags(E_ForceInit, 55)
+#define SHOW_CamFrustums                 EShowFlags(E_ForceInit, 56)
+#define SHOW_NavigationNodes             EShowFlags(E_ForceInit, 57)
+#define SHOW_Particles                   EShowFlags(E_ForceInit, 58)
+#define SHOW_LightInfluences             EShowFlags(E_ForceInit, 59)
+#define SHOW_BuilderBrush                EShowFlags(E_ForceInit, 60)
+#define SHOW_TerrainPatches              EShowFlags(E_ForceInit, 61)
+#define SHOW_Cover                       EShowFlags(E_ForceInit, 62)
+#define SHOW_ActorTags                   EShowFlags(E_ForceInit, 63)
+
+#else
 #if CONSOLE && FINAL_RELEASE
 
 #define MAKE_SHOW_FLAG(BitNum)                           (1<<(BitNum-1))
@@ -128,6 +189,8 @@ class UPostProcessChain;
 
 // more flags can be added to the end, the number can go up to 127 (see MAKE_SHOW_FLAG)
 
+#endif
+
 
 /*
  * The following code declares combined EShowFlag constants.
@@ -140,7 +203,9 @@ extern EShowFlags SHOW_DefaultGame;
 extern EShowFlags SHOW_DefaultEditor;
 
 // The show flags which only editor views can use.
+#if !UE3_RETAIL_TD
 extern EShowFlags SHOW_EditorOnly_Mask;
+#endif
 
 /**
  * View modes, predefined configurations of a subset of the show flags.
@@ -163,9 +228,13 @@ extern EShowFlags SHOW_ViewMode_ShaderComplexity;
 // Colored according to world-space texture density.
 extern EShowFlags SHOW_ViewMode_TextureDensity;
 // Colored according to world-space LightMap texture density.
+#if !UE3_RETAIL_TD
 extern EShowFlags SHOW_ViewMode_LightMapDensity;
+#endif
 // Colored according to light count - showing lightmap texel density on texture mapped objects.
+#if !UE3_RETAIL_TD
 extern EShowFlags SHOW_ViewMode_LitLightmapDensity;
+#endif
 
 // -----------------------------------------------------------------------------
 
@@ -2094,6 +2163,9 @@ private:
 /**
  * A set of views into a scene which only have different view transforms and owner actors.
  */
+#if UE3_RETAIL_TD
+#pragma pack(push,4)
+#endif
 class FSceneViewFamily
 {
 public:
@@ -2138,16 +2210,18 @@ public:
 	/** if TRUE then results of scene rendering are copied/resolved to the RenderTarget. */
 	UBOOL bResolveScene;
 
+#if !UE3_RETAIL_TD
 	/** If TRUE, then the opacity channel will be written out to the destination alpha */
 	UBOOL bWriteOpacityToAlpha;
 
 	/** If TRUE, then the renderer will be forced to write its results to the RenderTarget */
 	UBOOL bScreenCaptureRenderTarget;
+#endif
 
 	/** Gamma correction used when rendering this family. Default is 1.0 */
 	FLOAT GammaCorrection;
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 	/** Indicates whether, of not, the base attachment volume should be drawn. */
 	UBOOL bDrawBaseInfo;
 #endif
@@ -2165,9 +2239,11 @@ public:
 		UBOOL InbDeferClear,
 		UBOOL InbClearScene,
 		UBOOL InbResolveScene,
-		FLOAT InGammaCorrection,
- 		UBOOL InbWriteOpacityToAlpha,
-		UBOOL InbScreenCaptureRenderTarget
+		FLOAT InGammaCorrection
+#if !UE3_RETAIL_TD
+		, UBOOL InbWriteOpacityToAlpha
+		, UBOOL InbScreenCaptureRenderTarget
+#endif
 		);
 
 	inline UBOOL ShouldPostProcess() const
@@ -2183,6 +2259,10 @@ public:
 
 	UBOOL ShouldDrawShadows() const;
 };
+
+#if UE3_RETAIL_TD
+#pragma pack(pop)
+#endif
 
 /**
  * Call from the game thread to send a message to the rendering thread to being rendering this view family.
@@ -2214,9 +2294,12 @@ public:
 		UBOOL InbDeferClear=FALSE,
 		UBOOL InbClearScene=TRUE,
 		UBOOL InbResolveScene=TRUE,
-		FLOAT InGammaCorrection=1.0f,
-		UBOOL InbWriteOpacityToAlpha=FALSE,
-		UBOOL InbScreenCaptureRenderTarget=FALSE)
+		FLOAT InGammaCorrection=1.0f
+#if !UE3_RETAIL_TD
+		, UBOOL InbWriteOpacityToAlpha=FALSE
+		, UBOOL InbScreenCaptureRenderTarget=FALSE
+#endif
+		)
 		:	FSceneViewFamily(
 		InRenderTarget,
 		InScene,
@@ -2229,9 +2312,11 @@ public:
 		InbDeferClear,
 		InbClearScene,
 		InbResolveScene,
-		InGammaCorrection,
-		InbWriteOpacityToAlpha,
-		InbScreenCaptureRenderTarget
+		InGammaCorrection
+#if !UE3_RETAIL_TD
+		, InbWriteOpacityToAlpha
+		, InbScreenCaptureRenderTarget
+#endif
 		)
 	{}
 	/** Destructor. */

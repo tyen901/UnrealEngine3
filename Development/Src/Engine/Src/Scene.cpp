@@ -14,7 +14,9 @@
 
 EShowFlags SHOW_Collision_Any;
 EShowFlags SHOW_ViewMode_Lit;
+#if !UE3_RETAIL_TD
 EShowFlags SHOW_EditorOnly_Mask;
+#endif
 EShowFlags SHOW_ViewMode_Wireframe;
 EShowFlags SHOW_ViewMode_BrushWireframe;
 EShowFlags SHOW_ViewMode_Unlit;
@@ -22,8 +24,12 @@ EShowFlags SHOW_ViewMode_LightingOnly;
 EShowFlags SHOW_ViewMode_LightComplexity;
 EShowFlags SHOW_ViewMode_ShaderComplexity;
 EShowFlags SHOW_ViewMode_TextureDensity;
+#if !UE3_RETAIL_TD
 EShowFlags SHOW_ViewMode_LightMapDensity;
+#endif
+#if !UE3_RETAIL_TD
 EShowFlags SHOW_ViewMode_LitLightmapDensity;
+#endif
 EShowFlags SHOW_DefaultGame;
 EShowFlags SHOW_DefaultEditor;
 EShowFlags SHOW_ViewMode_Mask;
@@ -63,6 +69,21 @@ UINT FScene::CacheUpdateCount = 0;
 // This function is necessary to get a defined initialization order for the global variables.
 void appInitShowFlags()
 {
+#if UE3_RETAIL_TD
+	SHOW_Collision_Any = SHOW_CollisionNonZeroExtent | SHOW_CollisionZeroExtent | SHOW_CollisionRigidBody;
+	SHOW_ViewMode_Lit = SHOW_BSPTriangles | SHOW_Fog | SHOW_Materials | SHOW_Lighting | SHOW_PostProcess;
+	SHOW_ViewMode_Wireframe = SHOW_Wireframe | SHOW_BSPTriangles;
+	SHOW_ViewMode_BrushWireframe = SHOW_Wireframe | SHOW_Brushes;
+	SHOW_ViewMode_Unlit = SHOW_BSPTriangles | SHOW_Fog | SHOW_Materials | SHOW_PostProcess;
+	SHOW_ViewMode_LightingOnly = SHOW_BSPTriangles | SHOW_Lighting | SHOW_PostProcess;
+	SHOW_ViewMode_LightComplexity = SHOW_BSPTriangles | SHOW_LightComplexity;
+	SHOW_ViewMode_ShaderComplexity = SHOW_BSPTriangles | SHOW_Materials | SHOW_Lighting | SHOW_ShaderComplexity | SHOW_Decals;
+	SHOW_ViewMode_TextureDensity = SHOW_BSPTriangles | SHOW_Materials | SHOW_TextureDensity;
+	SHOW_ViewMode_Mask = SHOW_Wireframe | SHOW_BSPTriangles | SHOW_Lighting | SHOW_Materials |
+		SHOW_LightComplexity | SHOW_Brushes | SHOW_TextureDensity | SHOW_PostProcess | SHOW_ShaderComplexity | SHOW_Fog;
+	SHOW_DefaultGame = MakeRetailShowFlags(RetailDefaultGameShowMask);
+	SHOW_DefaultEditor = MakeRetailShowFlags(RetailDefaultEditorShowMask);
+#else
 	// The following code defines combined EShowFlag constants.
 
 	SHOW_Collision_Any = SHOW_CollisionNonZeroExtent | SHOW_CollisionZeroExtent | SHOW_CollisionRigidBody;
@@ -97,6 +118,7 @@ void appInitShowFlags()
 	EShowFlags SHOW_ViewMode_Mask_Part1 = SHOW_InstancedStaticMeshes | SHOW_Wireframe | SHOW_BSPTriangles | SHOW_Lighting | SHOW_Materials | SHOW_LightComplexity;
 	EShowFlags SHOW_ViewMode_Mask_Part2 = SHOW_Brushes | SHOW_TextureDensity | SHOW_PostProcess | SHOW_ShaderComplexity | SHOW_LightMapDensity | SHOW_VertexColors;
 	SHOW_ViewMode_Mask = SHOW_ViewMode_Mask_Part1 | SHOW_ViewMode_Mask_Part2;
+#endif
 }
 
 #if WITH_SLI && !UE3_RETAIL_TD
@@ -866,9 +888,12 @@ FSceneViewFamily::FSceneViewFamily(
 	UBOOL InbDeferClear,
 	UBOOL InbClearScene,
 	UBOOL InbResolveScene,
-	FLOAT InGammaCorrection,
-	UBOOL InbWriteOpacityToAlpha,
-	UBOOL InbScreenCaptureRenderTarget)
+	FLOAT InGammaCorrection
+#if !UE3_RETAIL_TD
+	, UBOOL InbWriteOpacityToAlpha
+	, UBOOL InbScreenCaptureRenderTarget
+#endif
+	)
 	:
 	RenderTarget(InRenderTarget),
 	Scene(InScene),
@@ -885,10 +910,13 @@ FSceneViewFamily::FSceneViewFamily(
 	bDeferClear(InbDeferClear),
 	bClearScene(InbClearScene),
 	bResolveScene(InbResolveScene),
+#if !UE3_RETAIL_TD
 	bWriteOpacityToAlpha(InbWriteOpacityToAlpha),
 	bScreenCaptureRenderTarget(InbScreenCaptureRenderTarget),
+#endif
 	GammaCorrection(InGammaCorrection)
 {
+#if !UE3_RETAIL_TD
 #if !FINAL_RELEASE
 	static IConsoleVariable* CVar = GConsoleManager->FindConsoleVariable(TEXT("RenderTimeFrozen")); 
 	INT Value = CVar->GetInt();
@@ -916,6 +944,7 @@ FSceneViewFamily::FSceneViewFamily(
 
 	bDrawBaseInfo = TRUE;
 #endif
+#endif // !UE3_RETAIL_TD
 }
 
 FSceneViewFamilyContext::~FSceneViewFamilyContext()

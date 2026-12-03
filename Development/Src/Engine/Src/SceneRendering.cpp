@@ -1556,10 +1556,10 @@ void FSceneRenderer::InitViews()
 			// detect conditions where we should reset motion blur 
 			if (View.bRequiresPrevTransforms)
 			{
-				const UBOOL bDoCameraInterpolation = (View.Family->ShowFlags & SHOW_CameraInterpolation) != 0;
-
 				if (bFirstFrameOrTimeWasReset ||
-					!bDoCameraInterpolation ||
+#if !UE3_RETAIL_TD
+					!(View.Family->ShowFlags & SHOW_CameraInterpolation) ||
+#endif
 					View.bCameraCut ||
 					IsLargeCameraMovement(View, 
 					ViewState->PrevViewMatrix, ViewState->PrevViewOrigin, 
@@ -2290,6 +2290,9 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		}
 #endif
 
+#if UE3_RETAIL_TD
+		if (!(ViewFamily.ShowFlags & SHOW_TextureDensity))
+#else
 		if ( (ViewFamily.ShowFlags & SHOW_TextureDensity) && AllowDebugViewmodes() )
 		{
 			// Override the base pass with the texture density pass if the viewmode is enabled.
@@ -2303,6 +2306,7 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 			bBasePassDirtiedColor |= RenderLightMapDensities(DPGIndex);
 		}
 		else
+#endif
 		{
 			// Draw the base pass for all visible primitives in this DPG.
 			bBasePassDirtiedColor |= RenderBasePass(DPGIndex);
@@ -2435,11 +2439,13 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 		bRenderUnlitTranslucency = FALSE;
 	}
 
+#if !UE3_RETAIL_TD
 	// unless we want to visualize SSAO
 	if(ViewFamily.ShowFlags & SHOW_VisualizeSSAO)
 	{
 		bRenderUnlitTranslucency = FALSE;
 	}
+#endif
 
 	UBOOL bIsWorldDpg = (DPGIndex == SDPG_World);
 
@@ -5162,8 +5168,10 @@ static void RenderViewFamily_RenderThread( FSceneRenderer* SceneRenderer )
 
 void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily)
 {
+#if !UE3_RETAIL_TD
 	// Enforce the editor only show flags restrictions.
 	check(GIsEditor || !(ViewFamily->ShowFlags & SHOW_EditorOnly_Mask));
+#endif
 
 	// Flush the canvas first.
 	Canvas->Flush();

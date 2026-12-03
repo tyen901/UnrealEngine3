@@ -9,7 +9,21 @@
 /*-----------------------------------------------------------------------------
 	Size of EShowFlags
 -----------------------------------------------------------------------------*/
-#if CONSOLE && FINAL_RELEASE
+#if UE3_RETAIL_TD
+typedef TStaticBitArray<64> EShowFlags;
+
+constexpr QWORD RetailDefaultGameShowMask = 0x04023bc213003362ULL;
+constexpr QWORD RetailDefaultEditorShowMask = 0x16a63fd91300335eULL;
+constexpr QWORD RetailBrushWireframeEditorShowMask = 0x16a617d913008b1eULL;
+
+FORCEINLINE EShowFlags MakeRetailShowFlags(QWORD Mask)
+{
+	EShowFlags Flags(E_NoInit);
+	static_assert(sizeof(Flags) == sizeof(Mask));
+	appMemcpy(&Flags, &Mask, sizeof(Mask));
+	return Flags;
+}
+#elif CONSOLE && FINAL_RELEASE
 struct FShippingShowFlags
 {
 	//default constructor

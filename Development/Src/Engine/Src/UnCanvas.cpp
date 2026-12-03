@@ -606,8 +606,10 @@ UBOOL FCanvasTileRendererItem::Render( const FCanvas* Canvas )
 		DeltaWorldTime,
 		CurrentRealTime,
 		FALSE,FALSE,FALSE,TRUE,TRUE,
-		CanvasRenderTarget->GetDisplayGamma(),
-		FALSE, FALSE
+		CanvasRenderTarget->GetDisplayGamma()
+#if !UE3_RETAIL_TD
+		, FALSE, FALSE
+#endif
 		);
 
 	// make a temporary view
