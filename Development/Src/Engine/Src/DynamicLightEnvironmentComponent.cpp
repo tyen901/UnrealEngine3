@@ -3,6 +3,549 @@
  */
 
 #include "EnginePrivate.h"
+
+/** Compute the direction which the spherical harmonic is highest at. */
+static FVector SHGetMaximumDirection(const FSHVector& SH,UBOOL bLowerHemisphere,UBOOL bUpperHemisphere)
+{
+	// This is an approximation which only takes into account first and second order spherical harmonics.
+	FLOAT Z = SH.V[2];
+	if(!bLowerHemisphere)
+	{
+		Z = Max(Z,0.0f);
+	}
+	if(!bUpperHemisphere)
+	{
+		Z = Min(Z,0.0f);
+	}
+	return FVector(
+		-SH.V[3],
+		-SH.V[1],
+		Z
+		);
+}
+
+/** Clamps each color component above 0. */
+static FLinearColor GetPositiveColor(const FLinearColor& Color)
+{
+	return FLinearColor(
+		Max(Color.R,0.0f),
+		Max(Color.G,0.0f),
+		Max(Color.B,0.0f),
+		Color.A
+		);
+}
+
+/**
+ * Calculates the intensity to use for a light that minimizes Dot(RemainingLightEnvironment,RemainingLightEnvironment),
+ * given RemainingLightEnvironment = LightEnvironment - UnitLightFunction * <resulting intensity>.
+ * In other words, it tries to set a light intensity that accounts for as much of the light environment as possible given UnitLightFunction.
+ * @param LightEnvironment - The light environment to subtract the light function from.
+ * @param UnitLightFunction - The incident lighting that would result from a light intensity of 1.
+ * @return The light intensity that minimizes the light remaining in the environment.
+ */
+static FLinearColor GetLightIntensity(const FSHVectorRGB& LightEnvironment,const FSHVector& UnitLightFunction)
+{
+	return GetPositiveColor(Dot(LightEnvironment,UnitLightFunction) / Dot(UnitLightFunction,UnitLightFunction));
+}
+
+/** Remove skylighting from a light environment. */
+static void ExtractEnvironmentSkyLight(FSHVectorRGB& LightEnvironment,FLinearColor& OutSkyColor,UBOOL bLowerHemisphere,UBOOL bUpperHemisphere)
+{
+	// Set up SH coefficients representing incident lighting from a sky light of unit brightness.
+	FSHVector SkyFunction;
+	if(bLowerHemisphere)
+	{
+		SkyFunction += FSHVector::LowerSkyFunction();
+	}
+	if(bUpperHemisphere)
+	{
+		SkyFunction += FSHVector::UpperSkyFunction();
+	}
+
+	// Calculate the sky light intensity.
+	const FLinearColor Intensity = GetLightIntensity(LightEnvironment,SkyFunction);
+	if(Intensity.R > 0.0f || Intensity.G > 0.0f || Intensity.B > 0.0f)
+	{
+		OutSkyColor += Intensity;
+		LightEnvironment -= SkyFunction * Intensity;
+	}
+}
+
+/** Adds a skylight to a light environment. */
+#if UE3_RETAIL_TD
+
+IMPLEMENT_CLASS(UDynamicLightEnvironmentComponent);
+
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(UDynamicLightEnvironmentComponent) == 0xc0);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, State) == 0x60);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, AmbientShadowColor) == 0x70);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, AmbientGlow) == 0x8c);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, LightDesaturation) == 0x9c);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, ShadowFilterQuality) == 0xb4);
+static_assert(offsetof(UDynamicLightEnvironmentComponent, BouncedLightingIntensity) == 0xb8);
+#endif
+
+namespace UE3::RetailEngine
+{
+void StaticClassDynamicLightEnvironmentComponent()
+{
+	UDynamicLightEnvironmentComponent::StaticClass();
+}
+}
+
+class FDynamicLightEnvironmentState
+{
+public:
+	explicit FDynamicLightEnvironmentState(UDynamicLightEnvironmentComponent* InComponent);
+	void Update();
+	void Tick(FLOAT DeltaTime);
+	void CreateEnvironmentLightList();
+	void DetachRepresentativeLights();
+	void AddReferencedObjects(TArray<UObject*>& ObjectArray);
+
+private:
+	void UpdateOwner();
+	void UpdateStaticEnvironment();
+	void UpdateDynamicEnvironment();
+	void UpdateEnvironmentInterpolation(FLOAT DeltaTime, FLOAT TimeBetweenUpdates);
+	UBOOL DoesLightAffectOwner(const ULightComponent& Light, const FVector& OwnerPosition) const;
+	UBOOL IsLightVisible(const ULightComponent& Light, FLOAT& OutVisibility) const;
+	void AddLightToEnvironment(const ULightComponent& Light, FSHVectorRGB& LightEnvironment,
+		FSHVectorRGB& ShadowEnvironment, const FVector& OwnerPosition) const;
+	template<typename LightType> LightType* AllocateLight() const;
+	void SynthesizePointLight(FSHVectorRGB& Environment, UBOOL bSynthesizeLighting, UBOOL bSynthesizeShadow);
+
+	UDynamicLightEnvironmentComponent* Component;
+	FBoxSphereBounds OwnerBounds;
+	FVector PredictedOwnerPosition;
+	FLightingChannelContainer OwnerLightingChannels;
+	UPackage* OwnerPackage;
+	FLOAT LastUpdateTime;
+	FLOAT InvisibleUpdateTime;
+	FLOAT VisibleUpdateTime;
+	mutable TArray<ULightComponent*> RepresentativeLightPool;
+	FSHVectorRGB StaticLightEnvironment;
+	FSHVectorRGB StaticShadowEnvironment;
+	FSHVectorRGB DynamicLightEnvironment;
+	FSHVectorRGB DynamicShadowEnvironment;
+	FSHVectorRGB TargetStaticLightEnvironment;
+	FSHVectorRGB TargetStaticShadowEnvironment;
+	UBOOL bFirstFullUpdate;
+	TArray<FVector> LightVisibilitySamplePoints;
+};
+
+FDynamicLightEnvironmentState::FDynamicLightEnvironmentState(UDynamicLightEnvironmentComponent* InComponent)
+	: Component(InComponent),
+	  OwnerBounds(FVector(0,0,0), FVector(0,0,0), 0.0f),
+	  PredictedOwnerPosition(0,0,0),
+	  OwnerPackage(NULL),
+	  LastUpdateTime(0.0f),
+	  InvisibleUpdateTime(InComponent->InvisibleUpdateTime),
+	  VisibleUpdateTime(InComponent->MinTimeBetweenFullUpdates),
+	  bFirstFullUpdate(TRUE)
+{
+	LightVisibilitySamplePoints.Reserve(Component->NumVolumeVisibilitySamples);
+	for (INT Sample = 1; Sample < Component->NumVolumeVisibilitySamples; ++Sample)
+	{
+		const FLOAT Z = 2.0f * appSRand() - 1.0f;
+		const FLOAT Y = 2.0f * appSRand() - 1.0f;
+		const FLOAT X = 2.0f * appSRand() - 1.0f;
+		LightVisibilitySamplePoints.AddItem(FVector(X, Y, Z));
+	}
+	LightVisibilitySamplePoints.AddItem(FVector(0,0,0));
+}
+
+void FDynamicLightEnvironmentState::UpdateOwner()
+{
+	AActor* Owner = Component->GetOwner();
+	for (INT Index = 0; Index < Owner->Components.Num(); ++Index)
+	{
+		UActorComponent* Child = Owner->Components(Index);
+		if (Child && !Child->IsAttached())
+		{
+			Child->ConditionalAttach(GWorld->Scene, Owner, Owner->LocalToWorld());
+		}
+	}
+
+	OwnerBounds = FBoxSphereBounds(Owner->Location, FVector(0,0,0), 50.0f);
+	OwnerLightingChannels.Bitfield = 0;
+	OwnerLightingChannels.bInitialized = TRUE;
+	for (INT Index = 0; Index < Owner->AllComponents.Num(); ++Index)
+	{
+		const UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Owner->AllComponents(Index));
+		if (Primitive && Primitive->LightEnvironment == Component)
+		{
+			OwnerBounds = OwnerBounds + Primitive->Bounds;
+			OwnerLightingChannels.Bitfield |= Primitive->LightingChannels.Bitfield;
+		}
+	}
+	OwnerPackage = Owner->GetOutermost();
+	PredictedOwnerPosition = OwnerBounds.Origin;
+}
+
+UBOOL FDynamicLightEnvironmentState::DoesLightAffectOwner(
+	const ULightComponent& Light, const FVector& OwnerPosition) const
+{
+	if (!Light.bEnabled)
+	{
+		return FALSE;
+	}
+
+	FLightingChannelContainer Channels = Light.LightingChannels;
+	Channels.Dynamic = Channels.CompositeDynamic;
+	Channels.CompositeDynamic = FALSE;
+	return Channels.OverlapsWith(OwnerLightingChannels) &&
+		Light.AffectsLevel(OwnerPackage) &&
+		Light.AffectsBounds(FBoxSphereBounds(OwnerPosition, OwnerBounds.BoxExtent, OwnerBounds.SphereRadius));
+}
+
+UBOOL FDynamicLightEnvironmentState::IsLightVisible(
+	const ULightComponent& Light, FLOAT& OutVisibility) const
+{
+	if (Light.IsA(USkyLightComponent::StaticClass()) || !Light.CastShadows || !Light.CastStaticShadows)
+	{
+		OutVisibility = 1.0f;
+		return TRUE;
+	}
+
+	INT NumVisibleSamples = 0;
+	for (INT Index = 0; Index < LightVisibilitySamplePoints.Num(); ++Index)
+	{
+		const FVector Sample = PredictedOwnerPosition + LightVisibilitySamplePoints(Index) * OwnerBounds.BoxExtent;
+		const FVector4 LightPosition = Light.GetPosition();
+		const FVector LightVector = FVector(LightPosition) - Sample * LightPosition.W;
+		FCheckResult Hit(1.0f);
+		if (GWorld->SingleLineCheck(Hit, Component->GetOwner(), Sample, Sample + LightVector,
+			TRACE_Level | TRACE_Actors | TRACE_ShadowCast | TRACE_StopAtAnyHit,
+			FVector(0,0,0), const_cast<ULightComponent*>(&Light)))
+		{
+			++NumVisibleSamples;
+		}
+	}
+	OutVisibility = FLOAT(NumVisibleSamples) / FLOAT(LightVisibilitySamplePoints.Num());
+	return OutVisibility > 0.0f;
+}
+
+void FDynamicLightEnvironmentState::AddLightToEnvironment(
+	const ULightComponent& Light, FSHVectorRGB& LightEnvironment,
+	FSHVectorRGB& ShadowEnvironment, const FVector& OwnerPosition) const
+{
+	FLOAT Visibility;
+	if (!DoesLightAffectOwner(Light, OwnerPosition) || !IsLightVisible(Light, Visibility))
+	{
+		return;
+	}
+
+	FSHVectorRGB LightContribution;
+	if (const USkyLightComponent* Sky = ConstCast<USkyLightComponent>(&Light))
+	{
+		LightContribution = FSHVector::UpperSkyFunction() * (FLinearColor(Sky->LightColor) * Sky->Brightness)
+			+ FSHVector::LowerSkyFunction() * (FLinearColor(Sky->LowerColor) * Sky->LowerBrightness);
+	}
+	else
+	{
+		const FVector4 LightPosition = Light.GetPosition();
+		const FVector Direction = (FVector(LightPosition) - OwnerPosition * LightPosition.W).SafeNormal();
+		LightContribution = SHBasisFunction(Direction) * (Light.GetDirectIntensity(OwnerPosition) * Visibility);
+	}
+	LightEnvironment += LightContribution;
+	if (Light.bCastCompositeShadow)
+	{
+		ShadowEnvironment += LightContribution;
+	}
+}
+
+void FDynamicLightEnvironmentState::UpdateStaticEnvironment()
+{
+	TargetStaticLightEnvironment = FSHVectorRGB();
+	TargetStaticShadowEnvironment = FSHVectorRGB();
+	for (TSparseArray<ULightComponent*>::TConstIterator It(GWorld->StaticLightList); It; ++It)
+	{
+		AddLightToEnvironment(**It, TargetStaticLightEnvironment, TargetStaticShadowEnvironment, PredictedOwnerPosition);
+	}
+
+	const FSHVector Luminance = TargetStaticLightEnvironment.GetLuminance();
+	FSHVectorRGB Achromatic;
+	Achromatic.R = Achromatic.G = Achromatic.B = Luminance;
+	const FLOAT Desaturation = Component->BouncedLightingDesaturation;
+	TargetStaticLightEnvironment +=
+		(Achromatic * Desaturation + TargetStaticLightEnvironment * (1.0f - Desaturation))
+		* Component->BouncedLightingIntensity;
+	TargetStaticLightEnvironment += FSHVector::AmbientFunction() * (Component->AmbientGlow * 4.0f);
+	TargetStaticShadowEnvironment += SHBasisFunction(Component->AmbientShadowSourceDirection.SafeNormal())
+		* Component->AmbientShadowColor;
+}
+
+void FDynamicLightEnvironmentState::UpdateDynamicEnvironment()
+{
+	DynamicLightEnvironment = FSHVectorRGB();
+	DynamicShadowEnvironment = FSHVectorRGB();
+	for (TSparseArray<ULightComponent*>::TConstIterator It(GWorld->DynamicLightList); It; ++It)
+	{
+		AddLightToEnvironment(**It, DynamicLightEnvironment, DynamicShadowEnvironment, OwnerBounds.Origin);
+	}
+}
+
+void FDynamicLightEnvironmentState::Update()
+{
+	UpdateOwner();
+	UpdateStaticEnvironment();
+	if (Component->bDynamic)
+	{
+		UpdateDynamicEnvironment();
+	}
+	StaticLightEnvironment = TargetStaticLightEnvironment;
+	StaticShadowEnvironment = TargetStaticShadowEnvironment;
+	CreateEnvironmentLightList();
+}
+
+void FDynamicLightEnvironmentState::UpdateEnvironmentInterpolation(FLOAT DeltaTime, FLOAT TimeBetweenUpdates)
+{
+	const FLOAT Remaining = Max(LastUpdateTime + TimeBetweenUpdates - GWorld->GetTimeSeconds(), DELTA);
+	const FLOAT Blend = Clamp(DeltaTime / Remaining, 0.0f, 1.0f);
+	StaticLightEnvironment = TargetStaticLightEnvironment * Blend + StaticLightEnvironment * (1.0f - Blend);
+	StaticShadowEnvironment = TargetStaticShadowEnvironment * Blend + StaticShadowEnvironment * (1.0f - Blend);
+}
+
+void FDynamicLightEnvironmentState::Tick(FLOAT DeltaTime)
+{
+	if (bFirstFullUpdate)
+	{
+		Update();
+		bFirstFullUpdate = FALSE;
+		return;
+	}
+
+	if (!Component->bDynamic)
+	{
+		return;
+	}
+
+	const FVector PreviousPosition = PredictedOwnerPosition;
+	const FLOAT PreviousRadius = OwnerBounds.SphereRadius;
+	UpdateOwner();
+	FLOAT ClosestViewDistanceSquared = 0.0f;
+	if (GIsGame)
+	{
+		ClosestViewDistanceSquared = Square(WORLD_MAX);
+		for (INT Index = 0; Index < GEngine->GamePlayers.Num(); ++Index)
+		{
+			if (const ULocalPlayer* Player = GEngine->GamePlayers(Index))
+			{
+				ClosestViewDistanceSquared = Min(ClosestViewDistanceSquared,
+					(Player->LastViewLocation - OwnerBounds.Origin).SizeSquared());
+			}
+		}
+	}
+
+	const FLOAT FullRateDistance = Max(2.0f * OwnerBounds.SphereRadius, DELTA);
+	const FLOAT DistanceFactor = Clamp(appSqrt(ClosestViewDistanceSquared) / FullRateDistance, 1.0f, 10.0f);
+	const FLOAT Now = GWorld->GetTimeSeconds();
+	const UBOOL bVisible = Now - Component->LastRenderTime < 1.0f;
+	const FLOAT UpdateInterval = DistanceFactor * (bVisible ? VisibleUpdateTime : InvisibleUpdateTime);
+	if (Now - LastUpdateTime > UpdateInterval)
+	{
+		LastUpdateTime = Now;
+		if (PredictedOwnerPosition != PreviousPosition || OwnerBounds.SphereRadius != PreviousRadius)
+		{
+			UpdateStaticEnvironment();
+		}
+		InvisibleUpdateTime = Component->InvisibleUpdateTime * (0.8 + 0.4 * appSRand());
+		VisibleUpdateTime = Component->MinTimeBetweenFullUpdates * (0.8 + 0.4 * appSRand());
+	}
+
+	UpdateDynamicEnvironment();
+	UpdateEnvironmentInterpolation(DeltaTime, UpdateInterval);
+	if (bVisible)
+	{
+		CreateEnvironmentLightList();
+	}
+}
+
+static void SetRepresentativeLightColor(const FLinearColor& Intensity, FColor& Color, FLOAT& Brightness)
+{
+	Brightness = Max(Max(Intensity.R, Max(Intensity.G, Intensity.B)), DELTA);
+	Color = FColor(Intensity / Brightness);
+}
+
+void FDynamicLightEnvironmentState::SynthesizePointLight(
+	FSHVectorRGB& Environment, UBOOL bSynthesizeLighting, UBOOL bSynthesizeShadow)
+{
+	FVector Direction = SHGetMaximumDirection(Environment.GetLuminance(), TRUE, TRUE);
+	if (Direction.SizeSquared() < DELTA)
+	{
+		return;
+	}
+	Direction.Normalize();
+
+	const FSHVector UnitLight = SHBasisFunction(Direction);
+	const FLinearColor Intensity = GetLightIntensity(Environment, UnitLight).Desaturate(Component->LightDesaturation);
+	if (Intensity.R <= 0.0f && Intensity.G <= 0.0f && Intensity.B <= 0.0f)
+	{
+		return;
+	}
+	Environment -= UnitLight * Intensity;
+
+	UPointLightComponent* Light = AllocateLight<UPointLightComponent>();
+	const FVector Offset = Direction * OwnerBounds.SphereRadius * Component->LightDistance;
+	Light->Radius = (Component->ShadowDistance + Component->LightDistance + 2.0f) * OwnerBounds.SphereRadius;
+	Light->LightingChannels = OwnerLightingChannels;
+	Light->LightEnvironment = Component;
+	if (bSynthesizeLighting)
+	{
+		const FLOAT Attenuation = appPow(Max(1.0f - (Offset / Light->Radius).SizeSquared(), 0.0f), Light->FalloffExponent);
+		SetRepresentativeLightColor(Intensity / Attenuation, Light->LightColor, Light->Brightness);
+	}
+	else
+	{
+		Light->Brightness = 0.0f;
+	}
+
+	Light->CastShadows = bSynthesizeShadow;
+	if (bSynthesizeShadow)
+	{
+		Light->LightShadowMode = Component->LightShadowMode;
+		Light->ShadowFalloffExponent = 0.5f;
+		Light->ModShadowFadeoutTime = Component->ModShadowFadeoutTime;
+		Light->ModShadowFadeoutExponent = Component->ModShadowFadeoutExponent;
+		Light->ShadowFilterQuality = Component->ShadowFilterQuality;
+
+		const FLinearColor Ambient = GetLightIntensity(Environment, FSHVector::AmbientFunction());
+		Light->ModShadowColor.R = Min(Ambient.R / Max(Ambient.R + Intensity.R, DELTA), 1.0f);
+		Light->ModShadowColor.G = Min(Ambient.G / Max(Ambient.G + Intensity.G, DELTA), 1.0f);
+		Light->ModShadowColor.B = Min(Ambient.B / Max(Ambient.B + Intensity.B, DELTA), 1.0f);
+	}
+	Light->ConditionalAttach(Component->GetScene(), NULL, FTranslationMatrix(OwnerBounds.Origin + Offset));
+}
+
+void FDynamicLightEnvironmentState::CreateEnvironmentLightList()
+{
+	FSHVectorRGB Environment = StaticLightEnvironment + DynamicLightEnvironment;
+	DetachRepresentativeLights();
+
+	if (Component->bSynthesizePointLight)
+	{
+		SynthesizePointLight(Environment, TRUE, FALSE);
+	}
+	if (Component->bCastShadows && GSystemSettings.bAllowLightEnvironmentShadows)
+	{
+		FSHVectorRGB Shadow = StaticShadowEnvironment + DynamicShadowEnvironment;
+		SynthesizePointLight(Shadow, FALSE, TRUE);
+	}
+
+	if (Component->bSynthesizeSHLight)
+	{
+		USphericalHarmonicLightComponent* Light = AllocateLight<USphericalHarmonicLightComponent>();
+		Light->LightingChannels = OwnerLightingChannels;
+		Light->LightEnvironment = Component;
+		Light->WorldSpaceIncidentLighting = Environment;
+		Light->ConditionalAttach(Component->GetScene(), NULL, FMatrix::Identity);
+	}
+	else
+	{
+		FLinearColor UpperColor = FLinearColor::Black;
+		FLinearColor LowerColor = FLinearColor::Black;
+		ExtractEnvironmentSkyLight(Environment, UpperColor, FALSE, TRUE);
+		ExtractEnvironmentSkyLight(Environment, LowerColor, TRUE, FALSE);
+		USkyLightComponent* Light = AllocateLight<USkyLightComponent>();
+		Light->LightingChannels = OwnerLightingChannels;
+		Light->LightEnvironment = Component;
+		SetRepresentativeLightColor(UpperColor.Desaturate(Component->LightDesaturation), Light->LightColor, Light->Brightness);
+		SetRepresentativeLightColor(LowerColor.Desaturate(Component->LightDesaturation), Light->LowerColor, Light->LowerBrightness);
+		Light->ConditionalAttach(Component->GetScene(), NULL, FMatrix::Identity);
+	}
+}
+
+void FDynamicLightEnvironmentState::DetachRepresentativeLights()
+{
+	for (INT Index = 0; Index < RepresentativeLightPool.Num(); ++Index)
+	{
+		RepresentativeLightPool(Index)->ConditionalDetach(FALSE);
+	}
+}
+
+void FDynamicLightEnvironmentState::AddReferencedObjects(TArray<UObject*>& ObjectArray)
+{
+	for (INT Index = 0; Index < RepresentativeLightPool.Num(); ++Index)
+	{
+		UObject::AddReferencedObject(ObjectArray, RepresentativeLightPool(Index));
+	}
+}
+
+void UDynamicLightEnvironmentComponent::Tick(FLOAT DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (bEnabled)
+	{
+		State->Tick(DeltaTime);
+	}
+}
+
+void UDynamicLightEnvironmentComponent::Attach()
+{
+	Super::Attach();
+	if (bEnabled)
+	{
+		if (!State)
+		{
+			State = new FDynamicLightEnvironmentState(this);
+		}
+		if (!GIsGame)
+		{
+			State->Update();
+			if (UWorld* World = Scene->GetWorld())
+			{
+				World->LightEnvironmentList.AddItem(this);
+			}
+		}
+		State->CreateEnvironmentLightList();
+	}
+}
+
+void UDynamicLightEnvironmentComponent::UpdateTransform()
+{
+	Super::UpdateTransform();
+	if (bEnabled && !GIsGame)
+	{
+		State->Update();
+		State->CreateEnvironmentLightList();
+	}
+}
+
+void UDynamicLightEnvironmentComponent::Detach(UBOOL bWillReattach)
+{
+	Super::Detach(bWillReattach);
+	if (!GIsGame)
+	{
+		if (UWorld* World = Scene->GetWorld())
+		{
+			for (TSparseArray<ULightEnvironmentComponent*>::TIterator It(World->LightEnvironmentList); It; ++It)
+			{
+				if (*It == this)
+				{
+					World->LightEnvironmentList.Remove(It.GetIndex());
+					break;
+				}
+			}
+		}
+	}
+	if (State)
+	{
+		State->DetachRepresentativeLights();
+	}
+}
+
+void UDynamicLightEnvironmentComponent::UpdateLight(const ULightComponent*)
+{
+	if (bEnabled && IsAttached() && !GIsGame)
+	{
+		BeginDeferredReattach();
+	}
+}
+
+#else
+
 #include "DynamicLightEnvironmentComponent.h"
 #include "PrimitiveSceneInfo.h"
 #include "EngineParticleClasses.h"
@@ -443,26 +986,6 @@ void DrawLightEnvironmentDebugInfo(const FSceneView* View,FPrimitiveDrawInterfac
 	}
 }
 
-/** Compute the direction which the spherical harmonic is highest at. */
-static FVector SHGetMaximumDirection(const FSHVector& SH,UBOOL bLowerHemisphere,UBOOL bUpperHemisphere)
-{
-	// This is an approximation which only takes into account first and second order spherical harmonics.
-	FLOAT Z = SH.V[2];
-	if(!bLowerHemisphere)
-	{
-		Z = Max(Z,0.0f);
-	}
-	if(!bUpperHemisphere)
-	{
-		Z = Min(Z,0.0f);
-	}
-	return FVector(
-		-SH.V[3],
-		-SH.V[1],
-		Z
-		);
-}
-
 /** Compute the direction which the spherical harmonic is lowest at. */
 static FVector SHGetMinimumDirection(const FSHVector& SH,UBOOL bLowerHemisphere,UBOOL bUpperHemisphere)
 {
@@ -481,30 +1004,6 @@ static FVector SHGetMinimumDirection(const FSHVector& SH,UBOOL bLowerHemisphere,
 		+SH.V[1],
 		Z
 		);
-}
-
-/** Clamps each color component above 0. */
-static FLinearColor GetPositiveColor(const FLinearColor& Color)
-{
-	return FLinearColor(
-		Max(Color.R,0.0f),
-		Max(Color.G,0.0f),
-		Max(Color.B,0.0f),
-		Color.A
-		);
-}
-
-/**
- * Calculates the intensity to use for a light that minimizes Dot(RemainingLightEnvironment,RemainingLightEnvironment),
- * given RemainingLightEnvironment = LightEnvironment - UnitLightFunction * <resulting intensity>.
- * In other words, it tries to set a light intensity that accounts for as much of the light environment as possible given UnitLightFunction.
- * @param LightEnvironment - The light environment to subtract the light function from.
- * @param UnitLightFunction - The incident lighting that would result from a light intensity of 1.
- * @return The light intensity that minimizes the light remaining in the environment.
- */
-static FLinearColor GetLightIntensity(const FSHVectorRGB& LightEnvironment,const FSHVector& UnitLightFunction)
-{
-	return GetPositiveColor(Dot(LightEnvironment,UnitLightFunction) / Dot(UnitLightFunction,UnitLightFunction));
 }
 
 /**
@@ -537,30 +1036,6 @@ static UBOOL ExtractDominantLight(FSHVectorRGB& InOutLightEnvironment,FVector& O
 	return FALSE;
 }
 
-/** Remove skylighting from a light environment. */
-static void ExtractEnvironmentSkyLight(FSHVectorRGB& LightEnvironment,FLinearColor& OutSkyColor,UBOOL bLowerHemisphere,UBOOL bUpperHemisphere)
-{
-	// Set up SH coefficients representing incident lighting from a sky light of unit brightness.
-	FSHVector SkyFunction;
-	if(bLowerHemisphere)
-	{
-		SkyFunction += FSHVector::LowerSkyFunction();
-	}
-	if(bUpperHemisphere)
-	{
-		SkyFunction += FSHVector::UpperSkyFunction();
-	}
-
-	// Calculate the sky light intensity.
-	const FLinearColor Intensity = GetLightIntensity(LightEnvironment,SkyFunction);
-	if(Intensity.R > 0.0f || Intensity.G > 0.0f || Intensity.B > 0.0f)
-	{
-		OutSkyColor += Intensity;
-		LightEnvironment -= SkyFunction * Intensity;
-	}
-}
-
-/** Adds a skylight to a light environment. */
 static FSHVectorRGB GetSkyLightEnvironment(const UDynamicLightEnvironmentComponent* LightEnvironment,const USkyLightComponent* SkyLight)
 {
 	const FLinearColor DirectUpperColor = FLinearColor(SkyLight->LightColor) * SkyLight->Brightness;
@@ -1779,25 +2254,6 @@ UBOOL FDynamicLightEnvironmentState::IsLightVisible(const ULightComponent* Light
 	return OutVisibilityFactor > 0.0f;
 }
 
-template<typename LightType>
-LightType* FDynamicLightEnvironmentState::AllocateLight() const
-{
-	// Try to find an unattached light of matching type in the representative light pool.
-	for(INT LightIndex = 0;LightIndex < RepresentativeLightPool.Num();LightIndex++)
-	{
-		ULightComponent* Light = RepresentativeLightPool(LightIndex);
-		if(Light && !Light->IsAttached() && Light->IsA(LightType::StaticClass()))
-		{
-			return CastChecked<LightType>(Light);
-		}
-	}
-
-	// Create a new light.
-	LightType* NewLight = ConstructObject<LightType>(LightType::StaticClass(),Component);
-	RepresentativeLightPool.AddItem(NewLight);
-	return NewLight;
-}
-
 UBOOL FDynamicLightEnvironmentState::DoesLightAffectOwner(const ULightComponent* Light,const FVector& OwnerPosition) const
 {
 	// Skip disabled lights.
@@ -2155,42 +2611,6 @@ void FDynamicLightEnvironmentState::AddRelevantLights(TArray<ALight*>& RelevantL
 	}
 }
 
-void UDynamicLightEnvironmentComponent::FinishDestroy()
-{
-	Super::FinishDestroy();
-
-	if (State)
-	{
-		State->ClearPreviewComponents();
-		// Clean up the light environment's state.
-		delete State;
-		State = NULL;
-	}
-}
-
-void UDynamicLightEnvironmentComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
-{
-	Super::AddReferencedObjects(ObjectArray);
-
-	if(State)
-	{
-		State->AddReferencedObjects(ObjectArray);
-	}
-}
-
-void UDynamicLightEnvironmentComponent::Serialize(FArchive& Ar)
-{
-	Super::Serialize(Ar);
-
-	if(!Ar.IsSaving() && !Ar.IsLoading())
-	{
-		// If serialization is being used to find references for garbage collection, use AddReferencedObjects to gather a list to serialize.
-		TArray<UObject*> ReferencedObjects;
-		AddReferencedObjects(ReferencedObjects);
-		Ar << ReferencedObjects;
-	}
-}
-
 void UDynamicLightEnvironmentComponent::PostLoad()
 {
 	Super::PostLoad();
@@ -2542,4 +2962,63 @@ FString UParticleLightEnvironmentComponent::GetDetailedInfoInternal() const
 	return Result;  
 }
 
+#endif
+
+template<typename LightType>
+LightType* FDynamicLightEnvironmentState::AllocateLight() const
+{
+	// Try to find an unattached light of matching type in the representative light pool.
+	for(INT LightIndex = 0;LightIndex < RepresentativeLightPool.Num();LightIndex++)
+	{
+		ULightComponent* Light = RepresentativeLightPool(LightIndex);
+		if(Light && !Light->IsAttached() && Light->IsA(LightType::StaticClass()))
+		{
+			return CastChecked<LightType>(Light);
+		}
+	}
+
+	// Create a new light.
+	LightType* NewLight = ConstructObject<LightType>(LightType::StaticClass(),Component);
+	RepresentativeLightPool.AddItem(NewLight);
+	return NewLight;
+}
+
+void UDynamicLightEnvironmentComponent::FinishDestroy()
+{
+	Super::FinishDestroy();
+
+	if (State)
+	{
+#if !UE3_RETAIL_TD
+		State->ClearPreviewComponents();
+#endif
+		delete State;
+		State = NULL;
+	}
+}
+
+void UDynamicLightEnvironmentComponent::AddReferencedObjects(TArray<UObject*>& ObjectArray)
+{
+#if !UE3_RETAIL_TD
+	Super::AddReferencedObjects(ObjectArray);
+#endif
+
+	if(State)
+	{
+		State->AddReferencedObjects(ObjectArray);
+	}
+}
+
+void UDynamicLightEnvironmentComponent::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+
+	if(!Ar.IsSaving() && !Ar.IsLoading())
+	{
+		// If serialization is being used to find references for garbage collection, use AddReferencedObjects to gather a list to serialize.
+		TArray<UObject*> ReferencedObjects;
+		AddReferencedObjects(ReferencedObjects);
+		Ar << ReferencedObjects;
+	}
+}
 

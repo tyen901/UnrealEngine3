@@ -804,6 +804,43 @@ public:
 	friend void DrawLightEnvironmentDebugInfo(const FSceneView* View,FPrimitiveDrawInterface* PDI);
 };
 
+#if UE3_RETAIL_TD
+class UDynamicLightEnvironmentComponent : public ULightEnvironmentComponent
+{
+public:
+    class FDynamicLightEnvironmentState* State;
+    FLOAT InvisibleUpdateTime;
+    FLOAT MinTimeBetweenFullUpdates;
+    INT NumVolumeVisibilitySamples;
+    FLinearColor AmbientShadowColor;
+    FVector AmbientShadowSourceDirection;
+    FLinearColor AmbientGlow;
+    FLOAT LightDesaturation;
+    FLOAT LightDistance;
+    FLOAT ShadowDistance;
+    BITFIELD bCastShadows:1;
+    BITFIELD bDynamic:1;
+    BITFIELD bSynthesizePointLight:1;
+    BITFIELD bSynthesizeSHLight:1;
+    FLOAT ModShadowFadeoutTime;
+    FLOAT ModShadowFadeoutExponent;
+    BYTE ShadowFilterQuality;
+    BYTE LightShadowMode;
+    FLOAT BouncedLightingIntensity;
+    FLOAT BouncedLightingDesaturation;
+
+    DECLARE_CLASS(UDynamicLightEnvironmentComponent,ULightEnvironmentComponent,0,Engine)
+
+    virtual void FinishDestroy();
+    virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
+    virtual void Serialize(FArchive& Ar);
+    virtual void Tick(FLOAT DeltaTime);
+    virtual void Attach();
+    virtual void UpdateTransform();
+    virtual void Detach(UBOOL bWillReattach = FALSE);
+    virtual void UpdateLight(const ULightComponent* Light);
+};
+#else
 class UDynamicLightEnvironmentComponent : public ULightEnvironmentComponent
 {
 public:
@@ -950,6 +987,7 @@ protected:
      */
 	virtual FString GetDetailedInfoInternal() const;
 };
+#endif
 
 class UDrawLightConeComponent : public UDrawConeComponent
 {
@@ -1004,7 +1042,9 @@ AUTOGENERATE_FUNCTION(USpotLightComponent,-1,execSetRotation);
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execIsEnabled);
 #endif
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execSetEnabled);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UDynamicLightEnvironmentComponent,-1,execResetEnvironment);
+#endif
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
@@ -1173,11 +1213,13 @@ VERIFY_CLASS_OFFSET_NODIE(ULightEnvironmentComponent,LightEnvironmentComponent,D
 VERIFY_CLASS_OFFSET_NODIE(ULightEnvironmentComponent,LightEnvironmentComponent,AffectedComponents)
 VERIFY_CLASS_SIZE_NODIE(ULightEnvironmentComponent)
 VERIFY_CLASS_OFFSET_NODIE(UDynamicLightEnvironmentComponent,DynamicLightEnvironmentComponent,State)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UDynamicLightEnvironmentComponent,DynamicLightEnvironmentComponent,OverriddenLightComponents)
 VERIFY_CLASS_SIZE_NODIE(UDynamicLightEnvironmentComponent)
 VERIFY_CLASS_OFFSET_NODIE(UParticleLightEnvironmentComponent,ParticleLightEnvironmentComponent,ReferenceCount)
 VERIFY_CLASS_OFFSET_NODIE(UParticleLightEnvironmentComponent,ParticleLightEnvironmentComponent,SharedParticleSystem)
 VERIFY_CLASS_SIZE_NODIE(UParticleLightEnvironmentComponent)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UDrawLightConeComponent)
 VERIFY_CLASS_SIZE_NODIE(UDrawLightRadiusComponent)
 VERIFY_CLASS_OFFSET_NODIE(ULightFunction,LightFunction,SourceMaterial)

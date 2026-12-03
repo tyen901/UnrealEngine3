@@ -2393,11 +2393,13 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("LIGHTENV")) )
 	{
 		extern UBOOL ExecLightEnvironment(const TCHAR* Cmd, FOutputDevice& Ar);
 		return ExecLightEnvironment(Cmd, Ar);
 	}
+#endif
 	else if( ParseCommand(&Cmd,TEXT("rebuilddistro")) )
 	{
 		for (TObjectIterator<UDistributionFloat> It; It; ++It)

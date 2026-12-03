@@ -297,6 +297,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     )
     add_library(UE3RetailRuntime OBJECT
         "${stock_ue3}/Core/Src/Color.cpp"
+        "${stock_ue3}/Core/Src/SHMath.cpp"
         "${stock_ue3}/Core/Src/UnBits.cpp"
         "${stock_ue3}/Core/Src/UnCoreNet.cpp"
         "${stock_ue3}/Core/Src/UnObjVer.cpp"
@@ -589,6 +590,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/LightComponent.cpp"
         "${stock_ue3}/Engine/Src/UnLight.cpp"
         "${stock_ue3}/Engine/Src/LightEnvironmentComponent.cpp"
+        "${stock_ue3}/Engine/Src/DynamicLightEnvironmentComponent.cpp"
         "${stock_ue3}/Engine/Src/DirectionalLightComponent.cpp"
         "${stock_ue3}/Engine/Src/PointLightComponent.cpp"
         "${stock_ue3}/Engine/Src/SpotLightComponent.cpp"
