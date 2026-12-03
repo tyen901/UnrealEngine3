@@ -195,6 +195,7 @@ public:
 	UBOOL ActivateState(UUIState* State, INT PlayerIndex) override;
 	UBOOL DeactivateState(UUIState* State, INT PlayerIndex) override;
 
+	UBOOL HasManagedStyle() const;
 	UBOOL ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty);
 	virtual void SetStyleDirtiness(UBOOL bDirty, UUIState* State);
 	virtual void Render_Widget(FCanvas* Canvas) {}

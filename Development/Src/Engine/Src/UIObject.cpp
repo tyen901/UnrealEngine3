@@ -174,13 +174,18 @@ UUIStyle* FUIStyleReference::GetResolvedStyle(UUISkin* Skin, UBOOL& bChanged)
 	return ResolvedStyle;
 }
 
+UBOOL UUIObject::HasManagedStyle() const
+{
+	return (PrivateFlags & PRIVATE_ManagedStyle) != 0;
+}
+
 UBOOL UUIObject::ResolveStyles(UBOOL bClearExistingValue, FName StyleResolverTag, UProperty* SourceProperty)
 {
 	UUISkin* ActiveSkin = GetScene()->SceneClient->ActiveSkin;
 	FStylePropertyMap Styles;
 	CollectStyleProperties(*this, StyleResolverTag, SourceProperty, Styles);
 
-	const UBOOL bManagedStyle = (PrivateFlags & PRIVATE_ManagedStyle) != 0;
+	const UBOOL bManagedStyle = HasManagedStyle();
 	if (bClearExistingValue && !bManagedStyle)
 	{
 		for (FStylePropertyMap::TIterator It(Styles); It; ++It)
