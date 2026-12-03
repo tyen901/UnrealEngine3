@@ -1017,7 +1017,9 @@ public:
     BITFIELD bEdgeRight:1;
     BITFIELD bEnableMouseSmoothing:1;
     BITFIELD bEnableFOVScaling:1;
+#if !defined(UE3_RETAIL_TD)
     BITFIELD bLockTurnUntilRelease:1;
+#endif
     FName LastAxisKeyName;
     FLOAT DoubleClickTimer;
     FLOAT DoubleClickTime;
@@ -1032,12 +1034,15 @@ public:
     FLOAT aStrafe;
     FLOAT aUp;
     FLOAT aLookUp;
+#if !defined(UE3_RETAIL_TD)
     FLOAT aRightAnalogTrigger;
     FLOAT aLeftAnalogTrigger;
+#endif
     FLOAT aPS3AccelX;
     FLOAT aPS3AccelY;
     FLOAT aPS3AccelZ;
     FLOAT aPS3Gyro;
+#if !defined(UE3_RETAIL_TD)
     FLOAT aWiiUPointerX;
     FLOAT aWiiUPointerY;
     FVector aTilt;
@@ -1046,6 +1051,7 @@ public:
     FVector aAcceleration;
     FVector aTouch[5];
     FVector aBackTouch[5];
+#endif
     FLOAT RawJoyUp;
     FLOAT RawJoyRight;
     FLOAT RawJoyLookRight;
@@ -1061,9 +1067,12 @@ public:
     FLOAT SmoothedMouse[2];
     INT MouseSamples;
     FLOAT MouseSamplingTotal;
+#if !defined(UE3_RETAIL_TD)
     FLOAT AutoUnlockTurnTime;
+#endif
     //## END PROPS PlayerInput
 
+#if !defined(UE3_RETAIL_TD)
     virtual void CancelMobileInput();
     virtual void InitInputSystem();
     DECLARE_FUNCTION(execCancelMobileInput)
@@ -1076,6 +1085,7 @@ public:
         P_FINISH;
         this->InitInputSystem();
     }
+#endif
     void eventPlayerInput(FLOAT DeltaTime)
     {
         PlayerInput_eventPlayerInput_Parms Parms(EC_EventParm);
@@ -1093,10 +1103,14 @@ public:
 	/** Override to detect input from a gamepad */
 	virtual UBOOL InputKey(INT ControllerId, FName Key, enum EInputEvent Event, FLOAT AmountDepressed = 1.f, UBOOL bGamepad = FALSE );
 	virtual UBOOL InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamepad=FALSE);
+#if !defined(UE3_RETAIL_TD)
 	virtual UBOOL InputTouch(INT ControllerId, UINT Handle, ETouchType Type, FVector2D TouchLocation, DOUBLE DeviceTimestamp, UINT TouchpadIndex=0);
 	virtual UBOOL InputMotion(INT ControllerId, const FVector& Tilt, const FVector& RotationRate, const FVector& Gravity, const FVector& Acceleration);
+#endif
 	virtual void  UpdateAxisValue( FLOAT* Axis, FLOAT Delta );
+#if !defined(UE3_RETAIL_TD)
 	virtual UBOOL IsGamepadKey(FName Name) const;
+#endif
 };
 
 class UPlayerManagerInteraction : public UInteraction

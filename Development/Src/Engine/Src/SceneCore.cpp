@@ -193,6 +193,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Add the mesh to the shadow depth draw list if any whole scene shadows are active,
 	// Or if we are in the editor, because a whole scene shadow may be activated past this point for previewing unbuilt lighting.
 	// Moved outside of the bRelevant check to match the functionality of AddToDrawLists, which disregards light relevance for whole scene shadow lights
@@ -208,6 +209,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 			}
 		}
 	}
+#endif
 }
 
 void FLightPrimitiveInteraction::Destroy(FLightPrimitiveInteraction* LightPrimitiveInteraction)

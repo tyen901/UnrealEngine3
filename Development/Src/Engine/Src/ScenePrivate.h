@@ -980,8 +980,10 @@ public:
 	/** draw list for motion blur velocities */
 	TStaticMeshDrawList<FVelocityDrawingPolicy> VelocityDrawList;
 
+#if !UE3_RETAIL_TD
 	/** Draw list used for rendering whole scene shadow depths. */
 	TStaticMeshDrawList<FShadowDepthDrawingPolicy> WholeSceneShadowDepthDrawList;
+#endif
 
 	/** Maps a light-map type to the appropriate base pass draw list. */
 	template<typename LightMapPolicyType>

@@ -8,6 +8,7 @@
 #include "UnKeys.h"
 
 IMPLEMENT_CLASS(UInput);
+IMPLEMENT_CLASS(UPlayerInput);
 #if defined(UE3_RETAIL_TD)
 #include "UnCoreNative.h"
 
@@ -46,8 +47,19 @@ void InitializeRetailInputRegistrant(INT& Lookup)
 	UInput::StaticClass();
 	RegisterRetailNativeLookupProvider(Lookup, FindInputNative);
 }
-#else
-IMPLEMENT_CLASS(UPlayerInput);
+static_assert(sizeof(UPlayerInput) == 0x170);
+static_assert(offsetof(UPlayerInput, LastAxisKeyName) == 0xe8);
+static_assert(offsetof(UPlayerInput, SmoothedMouse) == 0x160);
+static_assert(offsetof(UPlayerInput, MouseSamples) == 0x168);
+static_assert(offsetof(UPlayerInput, MouseSamplingTotal) == 0x16c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassPlayerInput()
+{
+    return UPlayerInput::StaticClass();
+}
+}
 #endif
 
 //
@@ -1071,6 +1083,92 @@ UBOOL UPlayerInput::InputTouch(INT ControllerId, UINT Handle, ETouchType Type, F
  */
 void UPlayerInput::CancelMobileInput()
 {
+}
+
+#else
+
+namespace
+{
+UBOOL IsRetailGamepadInput(FName Key)
+{
+    return Key == KEY_XboxTypeS_LeftX || Key == KEY_XboxTypeS_LeftY ||
+        Key == KEY_XboxTypeS_RightX || Key == KEY_XboxTypeS_RightY ||
+        Key == KEY_XboxTypeS_LeftThumbstick || Key == KEY_XboxTypeS_RightThumbstick ||
+        Key == KEY_XboxTypeS_Back || Key == KEY_XboxTypeS_Start ||
+        Key == KEY_XboxTypeS_A || Key == KEY_XboxTypeS_B ||
+        Key == KEY_XboxTypeS_X || Key == KEY_XboxTypeS_Y ||
+        Key == KEY_XboxTypeS_LeftShoulder || Key == KEY_XboxTypeS_RightShoulder ||
+        Key == KEY_XboxTypeS_LeftTrigger || Key == KEY_XboxTypeS_RightTrigger ||
+        Key == KEY_XboxTypeS_DPad_Up || Key == KEY_XboxTypeS_DPad_Down ||
+        Key == KEY_XboxTypeS_DPad_Right || Key == KEY_XboxTypeS_DPad_Left ||
+        Key == KEY_Gamepad_LeftStick_Up || Key == KEY_Gamepad_LeftStick_Down ||
+        Key == KEY_Gamepad_LeftStick_Right || Key == KEY_Gamepad_LeftStick_Left ||
+        Key == KEY_Gamepad_RightStick_Up || Key == KEY_Gamepad_RightStick_Down ||
+        Key == KEY_Gamepad_RightStick_Right || Key == KEY_Gamepad_RightStick_Left ||
+        Key == KEY_SIXAXIS_AccelX || Key == KEY_SIXAXIS_AccelY ||
+        Key == KEY_SIXAXIS_AccelZ || Key == KEY_SIXAXIS_Gyro;
+}
+}
+
+void UPlayerInput::FlushPressedKeys()
+{
+    if (ULocalPlayer* LocalPlayer = Cast<ULocalPlayer>(GetOuterAPlayerController()->Player))
+    {
+        if (PressedKeys.Num() > 0)
+        {
+            bExecutingBindCommand = FALSE;
+        }
+
+        const TArray<FName> PressedKeyCopy = PressedKeys;
+        for (INT Index = 0; Index < PressedKeyCopy.Num(); ++Index)
+        {
+            const FName Key = PressedKeyCopy(Index);
+            if (DELEGATE_IS_SET(OnReceivedNativeInputKey))
+            {
+                delegateOnReceivedNativeInputKey(LocalPlayer->ControllerId, Key, IE_Released, 0.0f);
+            }
+            InputKey(LocalPlayer->ControllerId, Key, IE_Released, 0.0f, bUsingGamepad);
+        }
+    }
+    Super::FlushPressedKeys();
+}
+
+UBOOL UPlayerInput::InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT AmountDepressed, UBOOL bGamepad)
+{
+    if (Key != KEY_LeftShift && Key != KEY_RightShift &&
+        Key != KEY_LeftControl && Key != KEY_RightControl &&
+        Key != KEY_LeftAlt && Key != KEY_RightAlt)
+    {
+        bUsingGamepad = !!bGamepad;
+    }
+    if (IsRetailGamepadInput(LastAxisKeyName))
+    {
+        bUsingGamepad = TRUE;
+    }
+    const UBOOL Result = Super::InputKey(ControllerId, Key, Event, AmountDepressed, bGamepad);
+    LastAxisKeyName = NAME_Name;
+    return Result;
+}
+
+UBOOL UPlayerInput::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamepad)
+{
+    if (Key == KEY_MouseX && SmoothedMouse[0] > 0.0f)
+    {
+        MouseSamplingTotal += DeltaTime;
+        ++MouseSamples;
+    }
+    LastAxisKeyName = Key;
+    return Super::InputAxis(ControllerId, Key, Delta, DeltaTime, bGamepad);
+}
+
+void UPlayerInput::UpdateAxisValue(FLOAT* Axis, FLOAT Delta)
+{
+    if (Delta != 0.0f)
+    {
+        bUsingGamepad = IsRetailGamepadInput(LastAxisKeyName);
+    }
+    Super::UpdateAxisValue(Axis, Delta);
+    LastAxisKeyName = NAME_Name;
 }
 
 #endif

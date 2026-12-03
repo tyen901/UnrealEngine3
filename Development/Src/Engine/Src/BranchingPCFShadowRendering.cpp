@@ -5,6 +5,9 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+#if UE3_RETAIL_TD
+#include "BranchingPCFShadowRendering.h"
+#endif
 #include "UnTextureLayout.h"
  
 /*-----------------------------------------------------------------------------
@@ -70,6 +73,12 @@ void FDiskSampleGenerator::GenerateSamples(FVector2D* SampleOffsets, INT NumSamp
 FBranchingPCFProjectionPixelShader
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_TD
+#define BPCF_MIN_VERSION(Version) (UINT)(Version)
+#else
+#define BPCF_MIN_VERSION(Version) Max((UINT)VER_MIN_SHADER, (UINT)(Version))
+#endif
+
 /**
 * A macro for declaring a new instance of the FBranchingPCFProjectionPixelShader template
 */
@@ -80,7 +89,7 @@ FBranchingPCFProjectionPixelShader
 	SourceFilename, \
 	FunctionName, \
 	Frequency, \
-	Max((UINT)VER_MIN_SHADER,(UINT)MinVersion), \
+	BPCF_MIN_VERSION(MinVersion), \
 	Max((UINT)LICENSEE_VER_MIN_SHADER,(UINT)0), \
 	FBranchingPCFProjectionPixelShader<BranchingPCFPolicy>::ConstructSerializedInstance, \
 	FBranchingPCFProjectionPixelShader<BranchingPCFPolicy>::ConstructCompiledInstance, \
@@ -120,6 +129,57 @@ IMPLEMENT_BPCF_SHADER_TYPE(FMediumQualityFetch4PCF,Fetch4PCFMediumQualityShaderN
 
 typedef FBranchingPCFProjectionPixelShader<FHighQualityFetch4PCF> Fetch4PCFHighQualityShaderName;
 IMPLEMENT_BPCF_SHADER_TYPE(FHighQualityFetch4PCF,Fetch4PCFHighQualityShaderName,TEXT("BranchingPCFProjectionPixelShader"),TEXT("Fetch4Main"),SF_Pixel, 0);
+
+
+#if UE3_RETAIL_TD
+
+namespace
+{
+template<class SamplePolicy>
+void BindBranchingProjectionShader(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	TShaderMapRef<FBranchingPCFProjectionPixelShader<SamplePolicy>> PixelShader(GetGlobalShaderMap());
+	PixelShader->SetParameters(View, &Shadow);
+	static FGlobalBoundShaderState State;
+	SetGlobalBoundShaderState(State, GShadowFrustumVertexDeclaration.VertexDeclarationRHI, VertexShader, *PixelShader, sizeof(FVector));
+}
+
+template<class HardwarePolicy, class Fetch4Policy, class ManualPolicy>
+void BindBranchingProjectionQuality(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	if (GSupportsHardwarePCF)
+	{
+		BindBranchingProjectionShader<HardwarePolicy>(VertexShader, View, Shadow);
+	}
+	else if (GSupportsFetch4)
+	{
+		BindBranchingProjectionShader<Fetch4Policy>(VertexShader, View, Shadow);
+	}
+	else
+	{
+		BindBranchingProjectionShader<ManualPolicy>(VertexShader, View, Shadow);
+	}
+}
+}
+
+void BindBranchingShadowProjection(FShadowProjectionVertexShader* VertexShader, const FSceneView& View, const FProjectedShadowInfo& Shadow)
+{
+	const INT EffectiveQuality = INT(Shadow.LightSceneInfo->ShadowFilterQuality) + GSystemSettings.ShadowFilterQualityBias;
+	if (EffectiveQuality < 0 || BYTE(EffectiveQuality) == SFQ_Low)
+	{
+		BindBranchingProjectionQuality<FLowQualityHwPCF, FLowQualityFetch4PCF, FLowQualityManualPCF>(VertexShader, View, Shadow);
+	}
+	else if (BYTE(EffectiveQuality) == SFQ_Medium)
+	{
+		BindBranchingProjectionQuality<FMediumQualityHwPCF, FMediumQualityFetch4PCF, FMediumQualityManualPCF>(VertexShader, View, Shadow);
+	}
+	else
+	{
+		BindBranchingProjectionQuality<FHighQualityHwPCF, FHighQualityFetch4PCF, FHighQualityManualPCF>(VertexShader, View, Shadow);
+	}
+}
+
+#else
 
 
 /* SetBranchingPCFParameters - chooses the appropriate instance of the FBranchingPCFProjectionPixelShader class template,
@@ -232,3 +292,5 @@ UBOOL ShouldUseBranchingPCF(BYTE ShadowProjectionTechnique)
 
 	return FALSE;
 }
+
+#endif
