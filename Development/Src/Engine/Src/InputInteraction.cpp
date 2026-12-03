@@ -80,6 +80,7 @@ static_assert(offsetof(UUIInteraction, SceneClient) == 0x78);
 static_assert(offsetof(UGameViewportClient, UIController) == 0x5c);
 static_assert(offsetof(UEngine, GameViewport) == 0x2c8);
 static_assert(offsetof(UUIInteraction, UISoundCueNames) == 0x88);
+static_assert(offsetof(UUIInteraction, DataStoreManager) == 0xa0);
 static_assert(offsetof(UUIInteraction, UIInputConfig) == 0xa4);
 static_assert(offsetof(UUIInteraction, WidgetInputAliasLookupTable) == 0xa8);
 static_assert(offsetof(UUIInteraction, AxisEmulationDefinitions) == 0x118);
@@ -892,6 +893,30 @@ void UUIRoot::execGetSceneClient(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*(UGameUISceneClient**)Result = GetSceneClient();
+}
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailUnrealEd
+{
+UDataStoreClient* GetBrowserDataStoreClient();
+}
+#endif
+
+UDataStoreClient* UUIInteraction::GetDataStoreClient()
+{
+	const UUIInteraction* Controller = UUIRoot::GetCurrentUIController();
+	if (!Controller)
+	{
+		Controller = UUIInteraction::StaticClass()->GetDefaultObject<UUIInteraction>();
+	}
+	UDataStoreClient* Client = Controller ? Controller->DataStoreManager : NULL;
+#if UE3_RETAIL_TD
+	if (!Client && GIsEditor && !GIsGame)
+	{
+		return UE3::RetailUnrealEd::GetBrowserDataStoreClient();
+	}
+#endif
+	return Client;
 }
 
 void UUIRoot::execGetCurrentUIController(FFrame& Stack, RESULT_DECL)

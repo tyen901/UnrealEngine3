@@ -450,33 +450,6 @@ INT UUIInteraction::GetPlayerIndex( ULocalPlayer* Player )
 }
 
 /**
- * Returns a reference to the global data store client, if it exists.
- *
- * @return	the global data store client for the game.
- */
-UDataStoreClient* UUIInteraction::GetDataStoreClient()
-{
-	UDataStoreClient* Result = NULL;
-
-	if ( GEngine != NULL && GEngine->GameViewport != NULL && GEngine->GameViewport->UIController != NULL )
-	{
-		Result = GEngine->GameViewport->UIController->DataStoreManager;
-	}
-	else
-	{
-		// dedicated server case
-		UUIInteraction* CDO = UUIInteraction::StaticClass()->GetDefaultObject<UUIInteraction>();
-		if ( CDO != NULL )
-		{
-			Result = CDO->DataStoreManager;
-		}
-	}
-
-	return Result;
-}
-
-
-/**
  * Check a key event received by the viewport.
  *
  * @param	Viewport - The viewport which the key event is from.
