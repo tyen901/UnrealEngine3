@@ -12,7 +12,13 @@ static_assert(offsetof(UUIEvent, EventActivator) == 0xf8);
 static_assert(offsetof(UUIEvent, Description) == 0xfc);
 static_assert(offsetof(UUIEvent, __AllowEventActivation__Delegate) == 0x10c);
 
+static_assert(sizeof(FInputKeyAction) == 0x18);
+static_assert(offsetof(FInputKeyAction, InputKeyState) == 0x08);
+static_assert(sizeof(UUIEvent_ProcessInput) == 0x154);
+static_assert(offsetof(UUIEvent_ProcessInput, ActionMap) == 0x118);
+
 IMPLEMENT_CLASS(UUIEvent)
+IMPLEMENT_CLASS(UUIEvent_ProcessInput)
 
 UUIScreenObject* UUIEvent::GetOwner()
 {

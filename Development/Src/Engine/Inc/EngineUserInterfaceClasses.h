@@ -192,6 +192,11 @@ struct FInputKeyAction
     FInputKeyAction(EEventParm)
     : InputKeyName(NAME_None), InputKeyState(IE_Released)
     {}
+
+    UBOOL operator==(const FInputKeyAction& Other) const
+    {
+        return InputKeyName == Other.InputKeyName && InputKeyState == Other.InputKeyState;
+    }
 };
 #else
 struct FInputKeyAction

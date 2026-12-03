@@ -2,6 +2,7 @@
 
 #if UE3_RETAIL_TD
 #include "EngineSequenceClassesProfile.h"
+#include "EngineUserInterfaceClasses.h"
 
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -37,5 +38,13 @@ public:
 	DECLARE_FUNCTION(execActivateUIEvent);
 
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
+};
+
+class UUIEvent_ProcessInput : public UUIEvent
+{
+public:
+	TMultiMap<FName, FInputKeyAction> ActionMap;
+
+	DECLARE_CLASS(UUIEvent_ProcessInput, UUIEvent, CLASS_Transient | CLASS_Localized | CLASS_Placeable, Engine)
 };
 #endif
