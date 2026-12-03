@@ -231,6 +231,9 @@
     <ClCompile Include="Src\EditorFrame.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\EditorFrameCommands.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\EditorLevelUtils.cpp">
       <Filter>Src</Filter>
     </ClCompile>

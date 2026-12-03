@@ -86,6 +86,7 @@
     <ClCompile Include="Src\EditorBuildUtils.cpp" />
     <ClCompile Include="Src\EditorClassHierarchy.cpp" />
     <ClCompile Include="Src\EditorFrame.cpp" />
+    <ClCompile Include="Src\EditorFrameCommands.cpp" />
     <ClCompile Include="Src\EditorLevelUtils.cpp" />
     <ClCompile Include="Src\EditorUnitTests.cpp" />
     <ClCompile Include="Src\ExportMeshUtils.cpp" />

@@ -2302,22 +2302,6 @@ void WxEditorFrame::OnMatineeListMenuItem( wxCommandEvent& In )
 	}
 }
 
-void WxEditorFrame::MenuFileExit( wxCommandEvent& In )
-{
-	// By calling Close instead of destroy, our Close Event handler will get called
-	Close();
-}
-
-void WxEditorFrame::MenuEditUndo( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("TRANSACTION UNDO") );
-}
-
-void WxEditorFrame::MenuEditRedo( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("TRANSACTION REDO") );
-}
-
 void WxEditorFrame::MenuFarPlaneScrollChanged( wxCommandEvent& In )
 {
 	wxControl* Control = MainToolBar->FindControl(ID_FarPlaneSlider);
@@ -2443,21 +2427,6 @@ void WxEditorFrame::MenuEditPasteHere( wxCommandEvent& In )
 	GUnrealEd->Exec( *cmd );
 }
 
-void WxEditorFrame::MenuEditDuplicate( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("DUPLICATE") );
-}
-
-void WxEditorFrame::MenuEditDelete( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("DELETE") );
-}
-
-void WxEditorFrame::MenuEditSelectNone( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("SELECT NONE") );
-}
-
 /**
  * Called in response to the user selecting the option to select the builder brush; Deselects everything else in the editor and
  * then selects the builder brush
@@ -2467,21 +2436,6 @@ void WxEditorFrame::MenuEditSelectNone( wxCommandEvent& In )
 void WxEditorFrame::MenuEditSelectBuilderBrush( wxCommandEvent& In )
 {
 	GUnrealEd->Exec( TEXT("SELECT BUILDERBRUSH") );
-}
-
-void WxEditorFrame::MenuEditSelectAll( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT ALL") );
-}
-
-void WxEditorFrame::MenuEditSelectByProperty( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT BYPROPERTY") );
-}
-
-void WxEditorFrame::MenuEditSelectInvert( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT INVERT") );
 }
 
 /*
@@ -4885,16 +4839,6 @@ void WxEditorFrame::MenuRedrawAllViewports( wxCommandEvent& In )
 	GUnrealEd->RedrawAllViewports();
 }
 
-void WxEditorFrame::MenuAlignWall( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY TEXALIGN WALL") );
-}
-
-void WxEditorFrame::MenuToolCheckErrors( wxCommandEvent& In )
-{
-	GUnrealEd->Exec(TEXT("MAP CHECK"));
-}
-
 void WxEditorFrame::MenuReviewPaths( wxCommandEvent& In )
 {
 	GWarn->MapCheck_Clear();
@@ -4911,11 +4855,6 @@ void WxEditorFrame::MenuRotateActors( wxCommandEvent& In )
 
 void WxEditorFrame::MenuResetParticleEmitters( wxCommandEvent& In )
 {
-}
-
-void WxEditorFrame::MenuSelectAllSurfs( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ALL") );
 }
 
 void WxEditorFrame::MenuBrushAdd( wxCommandEvent& In )
@@ -5174,26 +5113,6 @@ void WxEditorFrame::MenuSurfPopupAlignFit( wxCommandEvent& In )
 	GTexAlignTools.GetAligner( TEXALIGN_Fit )->Align( TEXALIGN_Fit );
 }
 
-void WxEditorFrame::MenuSurfPopupSelectMatchingGroups( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MATCHING GROUPS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectMatchingItems( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MATCHING ITEMS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectMatchingBrush( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MATCHING BRUSH") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectMatchingTexture( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MATCHING TEXTURE") );
-}
-
 void WxEditorFrame::MenuSurfPopupSelectMatchingResolution( wxCommandEvent& In )
 {
 	if (In.GetId() == ID_SurfPopupSelectMatchingResolutionCurrentLevel)
@@ -5204,61 +5123,6 @@ void WxEditorFrame::MenuSurfPopupSelectMatchingResolution( wxCommandEvent& In )
 	{
 		GUnrealEd->Exec( TEXT("POLY SELECT MATCHING RESOLUTION") );
 	}
-}
-
-void WxEditorFrame::MenuSurfPopupSelectAllAdjacents( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ADJACENT ALL") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectAdjacentCoplanars( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ADJACENT COPLANARS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectAdjacentWalls( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ADJACENT WALLS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectAdjacentFloors( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ADJACENT FLOORS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectAdjacentSlants( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT ADJACENT SLANTS") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectReverse( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT REVERSE") );
-}
-
-void WxEditorFrame::MenuSurfPopupSelectMemorize( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MEMORY SET") );
-}
-
-void WxEditorFrame::MenuSurfPopupRecall( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MEMORY RECALL") );
-}
-
-void WxEditorFrame::MenuSurfPopupOr( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MEMORY INTERSECTION") );
-}
-
-void WxEditorFrame::MenuSurfPopupAnd( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MEMORY UNION") );
-}
-
-void WxEditorFrame::MenuSurfPopupXor( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("POLY SELECT MEMORY XOR") );
 }
 
 void WxEditorFrame::MenuBlockingVolumeBBox( wxCommandEvent& In )
@@ -5376,16 +5240,6 @@ void WxEditorFrame::MenuActorPopupSelectAllBased( wxCommandEvent& In )
 void WxEditorFrame::MenuActorPopupSelectMatchingProcBuildingsByRuleset( wxCommandEvent& In )
 {
 	GUnrealEd->Exec( TEXT("ACTOR SELECT MATCHINGPROCBUILDINGRULESETS") );
-}
-
-void WxEditorFrame::MenuActorPopupSelectMatchingStaticMeshesThisClass( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT MATCHINGSTATICMESH") );
-}
-
-void WxEditorFrame::MenuActorPopupSelectMatchingStaticMeshesAllClasses( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT MATCHINGSTATICMESH ALLCLASSES") );
 }
 
 void WxEditorFrame::MenuActorPopupSelectMatchingSkeletalMeshesThisClass( wxCommandEvent& In )
@@ -5533,16 +5387,6 @@ void WxEditorFrame::MenuActorPopupSelectKismetReferencedAll( wxCommandEvent& In 
 	GUnrealEd->Exec( TEXT("ACTOR SELECT KISMETREF 1 ALL") );
 }
 
-void WxEditorFrame::MenuActorPopupSelectKismetUnreferenced( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT KISMETREF 0") );
-}
-
-void WxEditorFrame::MenuActorPopupSelectKismetReferenced( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR SELECT KISMETREF 1") );
-}
-
 void WxEditorFrame::MenuActorPopupAlignCameras( wxCommandEvent& In )
 {
 	// If Shift is held down then we'll only focus the active viewport around the actor
@@ -5592,41 +5436,6 @@ void WxEditorFrame::MenuActorPopupLockMovement( wxCommandEvent& In )
 	}
 }
 
-void WxEditorFrame::MenuActorPopupSnapViewToActor( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("CAMERA SNAP") );
-}
-
-void WxEditorFrame::MenuActorPopupMerge( wxCommandEvent& In )
-{
-	GUnrealEd->Exec(TEXT("BRUSH MERGEPOLYS"));
-}
-
-void WxEditorFrame::MenuActorPopupSeparate( wxCommandEvent& In )
-{
-	GUnrealEd->Exec(TEXT("BRUSH SEPARATEPOLYS"));
-}
-
-void WxEditorFrame::MenuActorPopupToFirst( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SENDTO FIRST") );
-}
-
-void WxEditorFrame::MenuActorPopupToLast( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SENDTO LAST") );
-}
-
-void WxEditorFrame::MenuActorPopupToBrush( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP BRUSH GET") );
-}
-
-void WxEditorFrame::MenuActorPopupFromBrush( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP BRUSH PUT") );
-}
-
 void WxEditorFrame::MenuActorPopupMakeAdd( wxCommandEvent& In )
 {
 	GUnrealEd->Exec( *FString::Printf(TEXT("MAP SETBRUSH CSGOPER=%d"), (INT)CSG_Add) );
@@ -5657,31 +5466,6 @@ void WxEditorFrame::MenuAlignPivotToFloor( wxCommandEvent& In )
 	GUnrealEd->Exec( TEXT("ACTOR ALIGN SNAPTOFLOOR ALIGN=1 USEPIVOT=1") );
 }
 
-void WxEditorFrame::MenuMoveToGrid( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR ALIGN MOVETOGRID") );
-}
-
-void WxEditorFrame::MenuSaveBrushAsCollision( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("STATICMESH SAVEBRUSHASCOLLISION") );
-}
-
-void WxEditorFrame::MenuActorSelectShow( wxCommandEvent& In )			
-{	
-	GUnrealEd->Exec(TEXT("ACTOR HIDE UNSELECTED"));	
-}
-
-void WxEditorFrame::MenuActorSelectHide( wxCommandEvent& In )			
-{	
-	GUnrealEd->Exec(TEXT("ACTOR HIDE SELECTED"));	
-}
-
-void WxEditorFrame::MenuActorSelectInvert( wxCommandEvent& In )		
-{	
-	GUnrealEd->Exec(TEXT("ACTOR SELECT INVERT"));	
-}
-
 void WxEditorFrame::MenuActorSelectRelevantLights( wxCommandEvent& In )
 {
 	GUnrealEd->Exec(TEXT("ACTOR SELECT RELEVANTLIGHTS"));	
@@ -5690,11 +5474,6 @@ void WxEditorFrame::MenuActorSelectRelevantLights( wxCommandEvent& In )
 void WxEditorFrame::MenuActorSelectRelevantDominantLights( wxCommandEvent& In )
 {
 	GUnrealEd->Exec(TEXT("ACTOR SELECT RELEVANTDOMINANTLIGHTS"));	
-}
-
-void WxEditorFrame::MenuActorShowAll( wxCommandEvent& In )				
-{	
-	GUnrealEd->Exec(TEXT("ACTOR UNHIDE ALL"));	
 }
 
 /**
@@ -7056,26 +6835,6 @@ void WxEditorFrame::MenuActorUnBakePrePivot( wxCommandEvent& In )
 	GUnrealEd->Exec( TEXT("ACTOR UNBAKEPREPIVOT") );
 }
 
-void WxEditorFrame::MenuActorPivotReset( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR RESET PIVOT") );
-}
-
-void WxEditorFrame::MenuActorMirrorX( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR MIRROR X=-1") );
-}
-
-void WxEditorFrame::MenuActorMirrorY( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR MIRROR Y=-1") );
-}
-
-void WxEditorFrame::MenuActorMirrorZ( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("ACTOR MIRROR Z=-1") );
-}
-
 void WxEditorFrame::MenuActorSetDetailModeLow( wxCommandEvent& In )
 {
 	GUnrealEd->Exec( *FString::Printf( TEXT("SETDETAILMODE MODE=%d"), (INT)DM_Low ) );
@@ -7104,26 +6863,6 @@ void WxEditorFrame::MenuActorPopupMakeSemiSolid( wxCommandEvent& In )
 void WxEditorFrame::MenuActorPopupMakeNonSolid( wxCommandEvent& In )
 {
 	GUnrealEd->Exec( *FString::Printf( TEXT("MAP SETBRUSH CLEARFLAGS=%d SETFLAGS=%d"), (INT)(PF_Semisolid + PF_NotSolid), (INT)PF_NotSolid ) );
-}
-
-void WxEditorFrame::MenuActorPopupBrushSelectAdd( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SELECT ADDS") );
-}
-
-void WxEditorFrame::MenuActorPopupBrushSelectSubtract( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SELECT SUBTRACTS") );
-}
-
-void WxEditorFrame::MenuActorPopupBrushSelectNonSolid( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SELECT NONSOLIDS") );
-}
-
-void WxEditorFrame::MenuActorPopupBrushSelectSemiSolid( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("MAP SELECT SEMISOLIDS") );
 }
 
 /**
@@ -8373,21 +8112,6 @@ void WxEditorFrame::MenuAssignMaterialToMultipleActors( wxCommandEvent &In )
 	}
 }
 
-void WxEditorFrame::MenuActorPivotMoveHere( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("PIVOT HERE") );
-}
-
-void WxEditorFrame::MenuActorPivotMoveHereSnapped( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("PIVOT SNAPPED") );
-}
-
-void WxEditorFrame::MenuActorPivotMoveCenterOfSelection( wxCommandEvent& In )
-{
-	GUnrealEd->Exec( TEXT("PIVOT CENTERSELECTION") );
-}
-
 void WxEditorFrame::MenuEmitterAutoPopulate(wxCommandEvent& In)
 {
 	// Iterate over selected Actors.
@@ -9027,11 +8751,6 @@ void WxEditorFrame::MenuSetFileListeners( wxCommandEvent& In )
 void WxEditorFrame::MenuJournalUpdate(wxCommandEvent& In)
 {
 	GConfig->SetBool(TEXT("GameAssetDatabase"), TEXT("ForceJournalUpdate"), TRUE, GEditorUserSettingsIni);
-}
-
-void WxEditorFrame::MenuCleanBSPMaterials(wxCommandEvent& In)
-{
-	GUnrealEd->Exec( TEXT("CLEANBSPMATERIALS") );
 }
 
 /**
