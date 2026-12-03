@@ -27,6 +27,77 @@ void CollectCookerGarbage()
 	}
 }
 
+FCookerConformSource LoadCookerConformSource(const FFilename& DestinationFilename, UObject* SaveRoot)
+{
+	if (ParseParam(appCmdLine(), TEXT("NOCONFORM")))
+	{
+		return {};
+	}
+
+	FString Directory;
+	const UBOOL bExplicitDirectory = Parse(appCmdLine(), TEXT("CONFORMDIR="), Directory);
+	if (!bExplicitDirectory)
+	{
+		Directory = appGameDir() * TEXT("Build\\\\ConformSourceBuild\\\\CookedXenon");
+	}
+	if (Directory.Len())
+	{
+		TArray<FString> Directories;
+		GFileManager->FindFiles(Directories, *Directory, FALSE, TRUE);
+		if (!Directories.Num())
+		{
+			Directory = appConvertRelativePathToFull(*Directory);
+			GFileManager->FindFiles(Directories, *Directory, FALSE, TRUE);
+			if (!Directories.Num() && bExplicitDirectory && appMsgf(AMT_YesNo,
+				TEXT("Conform path specified doesn't exist (%s).  Choose 'Yes' to stop cooking or 'No' to continue without cooking without conforming"), *Directory))
+			{
+				return { NULL, TRUE };
+			}
+		}
+	}
+
+	const FFilename SourceFilename = Directory * DestinationFilename.GetCleanFilename();
+	if (GFileManager->FileSize(*SourceFilename) <= 0)
+	{
+		return {};
+	}
+
+	UObject::BeginLoad();
+	const FString PackageName = DestinationFilename.GetBaseFilename();
+	UPackage* OldPackage = UObject::CreatePackage(NULL, *(PackageName + TEXT("_OLD")));
+	FString PreviousFilename;
+	GPackageFileCache->FindPackageFile(*PackageName, NULL, PreviousFilename);
+	ULinkerLoad* Linker = UObject::GetPackageLinker(OldPackage, *SourceFilename,
+		LOAD_Quiet | LOAD_NoWarn | LOAD_NoVerify, NULL, NULL);
+	if (PreviousFilename.Len())
+	{
+		GPackageFileCache->CachePackage(*PreviousFilename, TRUE, FALSE);
+	}
+	UObject::EndLoad();
+
+	if (Linker && SaveRoot && SaveRoot->IsA(UObjectReferencer::StaticClass())
+		&& SaveRoot->GetName().StartsWith(TEXT("ObjectReferencer_")))
+	{
+		UClass* ReferencerClass = UObjectReferencer::StaticClass();
+		for (INT Index = 0; Index < Linker->ExportMap.Num(); ++Index)
+		{
+			const UObject* Original = Linker->ExportMap(Index)._Object;
+			if (!Original || Original->GetClass() != ReferencerClass)
+			{
+				continue;
+			}
+			const FString Name = Original->GetName();
+			if (Name.StartsWith(TEXT("ObjectReferencer_")) && Name != SaveRoot->GetName())
+			{
+				UObjectReferencer* Existing = FindObject<UObjectReferencer>(SaveRoot->GetOuter(), *Name, TRUE);
+				check(Existing == NULL);
+				SaveRoot->Rename(*Name, NULL, REN_ForceNoResetLoaders);
+			}
+		}
+	}
+	return { Linker, FALSE };
+}
+
 UPackage* LoadPackageForCooking(const TCHAR* Filename, const FCookPackagesOptions& Options, UGuidCache& GuidCache)
 {
 	UPackage* Package = UObject::LoadPackage(NULL, Filename, LOAD_None);

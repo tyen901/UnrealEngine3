@@ -409,7 +409,7 @@ void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Option
 }
 
 ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
-	ULinkerLoad* Conform, FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
+	FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
 	FCookerTextureFileCache& TextureCache) const
 {
 	UPackage& Package = *Work.Package;
@@ -448,9 +448,15 @@ ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOpti
 	else if (!Work.bStripEverythingButTextures || TextureOnly.bContainsTextures)
 	{
 		UObject* SaveRoot = Work.ExportRoot ? static_cast<UObject*>(Work.ExportRoot) : Work.World;
+		const FCookerConformSource Conform = LoadCookerConformSource(Work.DestinationFilename, SaveRoot);
+		if (Conform.bAbort)
+		{
+			Package.PackageFlags = Work.InitialPackageFlags;
+			return ECookPackageWrite::Failed;
+		}
 		CookerData.SetFileCookedVersion(Filename, GPackageFileCookedContentVersion);
 		const UBOOL bSaved = UObject::SavePackage(&Package, SaveRoot, RF_Standalone,
-			Filename, GWarn, Conform, bByteSwap, TRUE, SAVE_None);
+			Filename, GWarn, Conform.Linker, bByteSwap, TRUE, SAVE_None);
 		Result = bSaved ? ECookPackageWrite::Saved : ECookPackageWrite::Failed;
 	}
 

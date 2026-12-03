@@ -8,7 +8,6 @@
 
 class FCookerTextureFileCache;
 class UGuidCache;
-class ULinkerLoad;
 class UObjectReferencer;
 class UPackage;
 class UWorld;
@@ -65,7 +64,7 @@ struct FCookPackagesMain
 	void PreparePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
 		FCookPackageAssets& Assets) const;
 	ECookPackageWrite WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
-		ULinkerLoad* Conform, FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
+		FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
 		FCookerTextureFileCache& TextureCache) const;
 
 	FCookPackagePlan Plan;
