@@ -3100,23 +3100,41 @@ FArchive& FSceneTextureShaderParameters::SerializeRetail(FArchive& Ar)
 		<< SceneDownsampled8Parameter;
 }
 
-void FSceneTextureShaderParameters::SetRetail(const FSceneView* View, FShader* PixelShader) const
+void FSceneTextureShaderParameters::SetRetail(
+	const FSceneView* View,
+	FShader* PixelShader,
+	ERetailSceneColorFilter SceneColorFilter) const
 {
 	const FPixelShaderRHIParamRef PixelShaderRHI = PixelShader->GetPixelShader();
-	const FSamplerStateRHIParamRef PointClamp = TStaticSamplerState<SF_Point,AM_Clamp,AM_Clamp,AM_Clamp>::GetRHI();
 	if (SceneColorTextureParameter.IsBound())
 	{
-		SetTextureParameterDirectly(PixelShaderRHI, SceneColorTextureParameter, PointClamp,
+		FSamplerStateRHIParamRef SceneColorSampler;
+		switch (SceneColorFilter)
+		{
+		case ERetailSceneColorFilter::Bilinear:
+			SceneColorSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+			break;
+		case ERetailSceneColorFilter::Point:
+			SceneColorSampler = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+			break;
+		default:
+			SceneColorSampler = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+			break;
+		}
+		SetTextureParameterDirectly(PixelShaderRHI, SceneColorTextureParameter, SceneColorSampler,
 			View->bUseLDRSceneColor ? GSceneRenderTargets.GetSceneColorLDRTexture() : GSceneRenderTargets.GetEffectiveSceneColorTexture());
 	}
 	if (SceneDownsampled8Parameter.IsBound())
 	{
-		SetTextureParameterDirectly(PixelShaderRHI, SceneDownsampled8Parameter, PointClamp,
+		SetTextureParameterDirectly(PixelShaderRHI, SceneDownsampled8Parameter,
+			TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
 			GSceneRenderTargets.GetFilterColorTexture(SRTI_FilterColor0));
 	}
 	if (SceneDepthTextureParameter.IsBound() && GSupportsDepthTextures && IsValidRef(GSceneRenderTargets.GetSceneDepthTexture()))
 	{
-		SetTextureParameterDirectly(PixelShaderRHI, SceneDepthTextureParameter, PointClamp, GSceneRenderTargets.GetSceneDepthTexture());
+		SetTextureParameterDirectly(PixelShaderRHI, SceneDepthTextureParameter,
+			TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
+			GSceneRenderTargets.GetSceneDepthTexture());
 	}
 	RHISetViewPixelParameters(View, PixelShaderRHI, &SceneDepthCalcParameter, &ScreenPositionScaleBiasParameter, NULL);
 }

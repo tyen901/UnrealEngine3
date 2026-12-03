@@ -1507,7 +1507,14 @@ public:
 #if UE3_RETAIL_NATIVE_LOOKUP
 	void BindRetail(const FShaderParameterMap& ParameterMap);
 	FArchive& SerializeRetail(FArchive& Ar);
-	void SetRetail(const FSceneView* View, FShader* PixelShader) const;
+	enum class ERetailSceneColorFilter : BYTE
+	{
+		Trilinear,
+		Bilinear,
+		Point,
+	};
+	void SetRetail(const FSceneView* View, FShader* PixelShader,
+		ERetailSceneColorFilter SceneColorFilter = ERetailSceneColorFilter::Trilinear) const;
 #endif
 
 	void SetSceneColorTextureOnly(FShader* PixelShader) const;
