@@ -4,6 +4,8 @@
 
 namespace UE3::RetailShaderArchive
 {
+DWORD GetShaderFileCRC(const TCHAR* Filename);
+
 inline constexpr EShaderPlatform Platforms[] = {
 	SP_PCD3D_SM3, SP_PS3, SP_XBOXD3D, SP_PCD3D_SM2, SP_PCD3D_SM4
 };

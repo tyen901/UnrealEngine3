@@ -178,7 +178,10 @@ protected:
 };
 
 /** A collection of persistent shaders and material shader maps. */
-class UShaderCache : public UObject, public FShaderCache
+class UShaderCache : public UObject
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	, public FShaderCache
+#endif
 {
 	DECLARE_CLASS_INTRINSIC(UShaderCache,UObject,0,Engine);
 	NO_DEFAULT_CONSTRUCTOR(UShaderCache);
@@ -204,6 +207,11 @@ public:
 	 * @param OtherCache	Shader cache to merge
 	 */
 	void Merge(UShaderCache* OtherCache);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	static void RecordShaderTypeCRC(EShaderPlatform Platform,FShaderType* Type,DWORD CRC);
+	static void RecordVertexFactoryCRC(EShaderPlatform Platform,FVertexFactoryType* Type,DWORD CRC);
+#endif
 
 	/**
 	 * Adds a material shader map to the cache fragment.
@@ -247,11 +255,13 @@ public:
 	{ 
 		bDirty = TRUE; 
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Sets the priority on this shader cache
 	void SetPriority(INT Priority)
 	{
 		ShaderCachePriority = Priority;
 	}
+#endif
 
 	/**
 	 * Returns a list of all material shader maps residing in this shader cache.	 
@@ -267,14 +277,23 @@ public:
 
 private:
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TMap<FShaderType*,DWORD> ShaderTypeCRCs;
+	TMap<FVertexFactoryType*,DWORD> VertexFactoryTypeCRCs;
+#endif
 	/** Map from material static parameter set to shader map. */
 	TMap<FStaticParameterSet,TRefCountPtr<class FMaterialShaderMap> > MaterialShaderMap;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**Shader map priority based on shader cache life span. Lower means it's a longer life span*/
 	INT ShaderCachePriority;
+#endif
 
 	/** Whether shader cache has been modified since the last save.	*/
 	UBOOL bDirty;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	BYTE Platform;
+#endif
 
 	/** Loads the shader cache. */
 	void Load(FArchive& Ar, UBOOL bIsAlwaysLoaded);

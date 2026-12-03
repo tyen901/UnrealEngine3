@@ -7,6 +7,7 @@
 #include "DiagnosticTable.h"
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "RetailShaderArchive.h"
+#include "ShaderCache.h"
 #endif
 
 EShaderPlatform GRHIShaderPlatform = SP_PCD3D_SM3;
@@ -94,6 +95,9 @@ FCriticalSection FileCacheCriticalSection;
 
 /** The shader file hash cache, used to minimize loading and hashing shader files */
 TMap<FString, FSHAHash> GShaderHashCache;
+#if UE3_RETAIL_NATIVE_LOOKUP
+static TMap<FString,DWORD> GRetailShaderFileCRCs;
+#endif
 
 UBOOL FShaderParameterMap::FindParameterAllocation(const TCHAR* ParameterName,WORD& OutBufferIndex,WORD& OutBaseIndex,WORD& OutSize,WORD& OutSamplerIndex) const
 {
@@ -503,6 +507,13 @@ const FSHAHash& FShaderType::GetSourceHash() const
  */
 void FShaderType::BeginCompileShader(UINT Id, FVertexFactoryType* VFType, EShaderPlatform Platform, const FShaderCompilerEnvironment& InEnvironment)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (GetMaterialShaderType() || GetMeshMaterialShaderType())
+	{
+		UShaderCache::RecordShaderTypeCRC(Platform,this,UE3::RetailShaderArchive::GetShaderFileCRC(GetShaderFilename()));
+	}
+#endif
+
 	// Allow the shader type to modify its compile environment.
 	FShaderCompilerEnvironment Environment = InEnvironment;
 	(*ModifyCompilationEnvironmentRef)(Platform, Environment);
@@ -1226,6 +1237,30 @@ const FSHAHash& GetShaderFileHash(const TCHAR* Filename)
 	return NewHash;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+DWORD UE3::RetailShaderArchive::GetShaderFileCRC(const TCHAR* Filename)
+{
+	check(IsInGameThread());
+	if (const DWORD* CachedCRC = GRetailShaderFileCRCs.Find(Filename))
+	{
+		return *CachedCRC;
+	}
+
+	TArray<FString> IncludeFilenames;
+	GetShaderIncludes(Filename,IncludeFilenames);
+	DWORD CRC = 0;
+	for (INT Index = 0;Index < IncludeFilenames.Num();Index++)
+	{
+		const FString Include = LoadShaderSourceFile(*IncludeFilenames(Index));
+		// Retail cache CRCs use the include character count as a byte count.
+		CRC = appMemCrc(*Include,Include.Len(),CRC);
+	}
+	const FString Source = LoadShaderSourceFile(Filename);
+	CRC = appMemCrc(*Source,Source.Len() * sizeof(TCHAR),CRC);
+	return GRetailShaderFileCRCs.Set(Filename,CRC);
+}
+#endif
+
 /**
  * Flushes the shader file and CRC cache, and regenerates the binary shader files if necessary.
  * Allows shader source files to be re-read properly even if they've been modified since startup.
@@ -1233,6 +1268,9 @@ const FSHAHash& GetShaderFileHash(const TCHAR* Filename)
 void FlushShaderFileCache()
 {
 	GShaderHashCache.Empty();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GRetailShaderFileCRCs.Empty();
+#endif
 	GShaderFileCache.Empty();
 
 	GenerateBinaryShaderFiles();
