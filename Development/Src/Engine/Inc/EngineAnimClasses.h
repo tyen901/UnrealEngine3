@@ -3602,6 +3602,12 @@ struct FSynchGroup
     BITFIELD bFireSlaveNotifies:1;
     FLOAT RateScale;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    BITFIELD bUseSharedMasterControlNode:1;
+    FLOAT SharedMasterRelativePosition;
+    FLOAT SharedMasterMoveDelta;
+#endif
+
     /** Constructors */
     FSynchGroup() {}
     FSynchGroup(EEventParm)
