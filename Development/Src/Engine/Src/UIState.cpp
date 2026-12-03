@@ -12,6 +12,7 @@ static_assert(sizeof(FInputKeyAction) == 0x18);
 static_assert(sizeof(UUIEventContainer) == 0x3c);
 static_assert(sizeof(IUIEventContainer) == 0x4);
 static_assert(sizeof(UUIState) == 0x68);
+static_assert(sizeof(UUIState_Active) == 0x68);
 static_assert(sizeof(UUIState_Disabled) == 0x68);
 static_assert(sizeof(UUIState_Enabled) == 0x68);
 static_assert(sizeof(UUIState_Focused) == 0x68);
@@ -27,6 +28,7 @@ static_assert(offsetof(UUISequence, UIEvents) == 0x118);
 
 IMPLEMENT_CLASS(UUIEventContainer)
 IMPLEMENT_CLASS(UUIState)
+IMPLEMENT_CLASS(UUIState_Active)
 IMPLEMENT_CLASS(UUIState_Disabled)
 IMPLEMENT_CLASS(UUIState_Enabled)
 IMPLEMENT_CLASS(UUIState_Focused)
@@ -352,6 +354,11 @@ UClass* StaticClassUIState()
 UClass* StaticClassUIEventContainer()
 {
 	return UUIEventContainer::StaticClass();
+}
+
+UClass* StaticClassUIState_Active()
+{
+	return UUIState_Active::StaticClass();
 }
 
 UClass* StaticClassUIState_Disabled()

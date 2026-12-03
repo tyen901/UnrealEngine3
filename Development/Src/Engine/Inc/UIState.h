@@ -47,6 +47,12 @@ protected:
 	void RestoreStackPriority();
 };
 
+class UUIState_Active : public UUIState
+{
+public:
+	DECLARE_CLASS(UUIState_Active, UUIState, 0, Engine)
+};
+
 class UUIState_Disabled : public UUIState
 {
 public:
