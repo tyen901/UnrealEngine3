@@ -193,49 +193,109 @@ void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
-void FTdPostProcessModifier::Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result) const
+namespace
 {
-	Result.Bloom_Scale = Base.Bloom_Scale + Bloom_Scale;
-	Result.DOF_FalloffExponent = Base.DOF_FalloffExponent + DOF_FalloffExponent;
-	Result.DOF_BlurKernelSize = Base.DOF_BlurKernelSize + DOF_BlurKernelSize;
-	Result.DOF_MaxNearBlurAmount = Base.DOF_MaxNearBlurAmount + DOF_MaxNearBlurAmount;
-	Result.DOF_MaxFarBlurAmount = Base.DOF_MaxFarBlurAmount + DOF_MaxFarBlurAmount;
-	Result.DOF_FocusInnerRadius = Base.DOF_FocusInnerRadius + DOF_FocusInnerRadius;
-	Result.DOF_FocusDistance = Base.DOF_FocusDistance + DOF_FocusDistance;
-	Result.DOF_AutofocusMaxDistance = Base.DOF_AutofocusMaxDistance + DOF_AutofocusMaxDistance;
-	Result.DOF_AutofocusSpeed = Base.DOF_AutofocusSpeed + DOF_AutofocusSpeed;
-	Result.MotionBlur_MaxVelocity = Base.MotionBlur_MaxVelocity + MotionBlur_MaxVelocity;
-	Result.MotionBlur_Amount = Base.MotionBlur_Amount + MotionBlur_Amount;
-	Result.MotionBlur_CameraRotationThreshold = Base.MotionBlur_CameraRotationThreshold + MotionBlur_CameraRotationThreshold;
-	Result.MotionBlur_CameraTranslationThreshold = Base.MotionBlur_CameraTranslationThreshold + MotionBlur_CameraTranslationThreshold;
-	Result.Scene_Desaturation = Base.Scene_Desaturation + Scene_Desaturation;
-	Result.Scene_HighLights = Base.Scene_HighLights + Scene_HighLights;
-	Result.Scene_MidTones = Base.Scene_MidTones + Scene_MidTones;
-	Result.Scene_Shadows = Base.Scene_Shadows + Scene_Shadows;
-	Result.HazeColor = Base.HazeColor + HazeColor;
-	Result.HazeAngleCurve = Base.HazeAngleCurve + HazeAngleCurve;
-	Result.HazeAngleStart = Base.HazeAngleStart + HazeAngleStart;
-	Result.HazeDistanceCurve = Base.HazeDistanceCurve + HazeDistanceCurve;
-	Result.HazeDistanceDivider = Base.HazeDistanceDivider + HazeDistanceDivider;
-	Result.HazeAngleClampHigh = Base.HazeAngleClampHigh + HazeAngleClampHigh;
-	Result.HazeTotalClampCloseHigh = Base.HazeTotalClampCloseHigh + HazeTotalClampCloseHigh;
-	Result.HazeTotalClampFarHigh = Base.HazeTotalClampFarHigh + HazeTotalClampFarHigh;
-	Result.HazeTotalClampFarDistance = Base.HazeTotalClampFarDistance + HazeTotalClampFarDistance;
-	Result.HazeMultiplier = Base.HazeMultiplier + HazeMultiplier;
-	Result.HazeTotalClampLow = Base.HazeTotalClampLow + HazeTotalClampLow;
-	Result.Scene_ExposureManual = Base.Scene_ExposureManual + Scene_ExposureManual;
-	Result.Scene_ExposureSpeedUp = Base.Scene_ExposureSpeedUp + Scene_ExposureSpeedUp;
-	Result.Scene_ExposureSpeedDown = Base.Scene_ExposureSpeedDown + Scene_ExposureSpeedDown;
-	Result.Scene_ExposureHigh = Base.Scene_ExposureHigh + Scene_ExposureHigh;
-	Result.Scene_ExposureLow = Base.Scene_ExposureLow + Scene_ExposureLow;
-	Result.TdMotionBlurAmount = Base.TdMotionBlurAmount + TdMotionBlurAmount;
-	Result.TdMotionBlurStartPlayerSpeed = Base.TdMotionBlurStartPlayerSpeed + TdMotionBlurStartPlayerSpeed;
+FORCEINLINE UBOOL IsUnsetPostProcessModifier(FLOAT Value)
+{
+	return Value == 0.f;
+}
 
-	for (INT Index = 0; Index < ARRAY_COUNT(Curves.Ms); ++Index)
+FORCEINLINE UBOOL IsUnsetPostProcessModifier(const FVector& Value)
+{
+	return Value.IsZero();
+}
+}
+
+void FTdPostProcessModifier::Apply(
+	const FPostProcessSettings& Base,
+	FPostProcessSettings& Result,
+	const FTdPostProcessModifier* Fallback,
+	UBOOL bOverrideCurves) const
+{
+	const auto Select = [this, Fallback](auto Field) -> const auto&
 	{
-		Result.Curves.Ms[Index] = Curves.Ms[Index] + Base.Curves.Ms[Index] - FVector(1.f, 1.f, 1.f);
-		Result.Curves.Bs[Index] = Curves.Bs[Index] + Base.Curves.Bs[Index];
+		const auto& Value = this->*Field;
+		return Fallback && IsUnsetPostProcessModifier(Value) ? Fallback->*Field : Value;
+	};
+	Result.Bloom_Scale = Base.Bloom_Scale + Select(&FTdPostProcessModifier::Bloom_Scale);
+	Result.DOF_FalloffExponent = Base.DOF_FalloffExponent + Select(&FTdPostProcessModifier::DOF_FalloffExponent);
+	Result.DOF_BlurKernelSize = Base.DOF_BlurKernelSize + Select(&FTdPostProcessModifier::DOF_BlurKernelSize);
+	Result.DOF_MaxNearBlurAmount = Base.DOF_MaxNearBlurAmount + Select(&FTdPostProcessModifier::DOF_MaxNearBlurAmount);
+	Result.DOF_MaxFarBlurAmount = Base.DOF_MaxFarBlurAmount + Select(&FTdPostProcessModifier::DOF_MaxFarBlurAmount);
+	Result.DOF_FocusInnerRadius = Base.DOF_FocusInnerRadius + Select(&FTdPostProcessModifier::DOF_FocusInnerRadius);
+	Result.DOF_FocusDistance = Base.DOF_FocusDistance + Select(&FTdPostProcessModifier::DOF_FocusDistance);
+	Result.DOF_AutofocusMaxDistance = Base.DOF_AutofocusMaxDistance + Select(&FTdPostProcessModifier::DOF_AutofocusMaxDistance);
+	Result.DOF_AutofocusSpeed = Base.DOF_AutofocusSpeed + Select(&FTdPostProcessModifier::DOF_AutofocusSpeed);
+	Result.MotionBlur_MaxVelocity = Base.MotionBlur_MaxVelocity + Select(&FTdPostProcessModifier::MotionBlur_MaxVelocity);
+	Result.MotionBlur_Amount = Base.MotionBlur_Amount + Select(&FTdPostProcessModifier::MotionBlur_Amount);
+	Result.MotionBlur_CameraRotationThreshold = Base.MotionBlur_CameraRotationThreshold + Select(&FTdPostProcessModifier::MotionBlur_CameraRotationThreshold);
+	Result.MotionBlur_CameraTranslationThreshold = Base.MotionBlur_CameraTranslationThreshold + Select(&FTdPostProcessModifier::MotionBlur_CameraTranslationThreshold);
+	Result.Scene_Desaturation = Base.Scene_Desaturation + Select(&FTdPostProcessModifier::Scene_Desaturation);
+	Result.Scene_HighLights = Base.Scene_HighLights + Select(&FTdPostProcessModifier::Scene_HighLights);
+	Result.Scene_MidTones = Base.Scene_MidTones + Select(&FTdPostProcessModifier::Scene_MidTones);
+	Result.Scene_Shadows = Base.Scene_Shadows + Select(&FTdPostProcessModifier::Scene_Shadows);
+	Result.HazeColor = Base.HazeColor + Select(&FTdPostProcessModifier::HazeColor);
+	Result.HazeAngleCurve = Base.HazeAngleCurve + Select(&FTdPostProcessModifier::HazeAngleCurve);
+	Result.HazeAngleStart = Base.HazeAngleStart + Select(&FTdPostProcessModifier::HazeAngleStart);
+	Result.HazeDistanceCurve = Base.HazeDistanceCurve + Select(&FTdPostProcessModifier::HazeDistanceCurve);
+	Result.HazeDistanceDivider = Base.HazeDistanceDivider + Select(&FTdPostProcessModifier::HazeDistanceDivider);
+	Result.HazeAngleClampHigh = Base.HazeAngleClampHigh + Select(&FTdPostProcessModifier::HazeAngleClampHigh);
+	Result.HazeTotalClampCloseHigh = Base.HazeTotalClampCloseHigh + Select(&FTdPostProcessModifier::HazeTotalClampCloseHigh);
+	Result.HazeTotalClampFarHigh = Base.HazeTotalClampFarHigh + Select(&FTdPostProcessModifier::HazeTotalClampFarHigh);
+	Result.HazeTotalClampFarDistance = Base.HazeTotalClampFarDistance + Select(&FTdPostProcessModifier::HazeTotalClampFarDistance);
+	Result.HazeMultiplier = Base.HazeMultiplier + Select(&FTdPostProcessModifier::HazeMultiplier);
+	Result.HazeTotalClampLow = Base.HazeTotalClampLow + Select(&FTdPostProcessModifier::HazeTotalClampLow);
+	Result.Scene_ExposureManual = Base.Scene_ExposureManual + Select(&FTdPostProcessModifier::Scene_ExposureManual);
+	Result.Scene_ExposureSpeedUp = Base.Scene_ExposureSpeedUp + Select(&FTdPostProcessModifier::Scene_ExposureSpeedUp);
+	Result.Scene_ExposureSpeedDown = Base.Scene_ExposureSpeedDown + Select(&FTdPostProcessModifier::Scene_ExposureSpeedDown);
+	Result.Scene_ExposureHigh = Base.Scene_ExposureHigh + Select(&FTdPostProcessModifier::Scene_ExposureHigh);
+	Result.Scene_ExposureLow = Base.Scene_ExposureLow + Select(&FTdPostProcessModifier::Scene_ExposureLow);
+	Result.TdMotionBlurAmount = Base.TdMotionBlurAmount + Select(&FTdPostProcessModifier::TdMotionBlurAmount);
+	Result.TdMotionBlurStartPlayerSpeed = Base.TdMotionBlurStartPlayerSpeed + Select(&FTdPostProcessModifier::TdMotionBlurStartPlayerSpeed);
+
+	const FCurveInfo& CurveModifier = Fallback && !bOverrideCurves ? Fallback->Curves : Curves;
+	for (INT Index = 0; Index < ARRAY_COUNT(CurveModifier.Ms); ++Index)
+	{
+		Result.Curves.Ms[Index] = CurveModifier.Ms[Index] + Base.Curves.Ms[Index] - FVector(1.f, 1.f, 1.f);
+		Result.Curves.Bs[Index] = CurveModifier.Bs[Index] + Base.Curves.Bs[Index];
 	}
+}
+
+APostProcessVolume* AWorldInfo::GetPostProcessSettings(
+	const FVector& ViewLocation,
+	UBOOL bUseVolumes,
+	FPostProcessSettings& OutPostProcessSettings)
+{
+	APostProcessVolume* Volume = bUseVolumes ? HighestPriorityPostProcessVolume : NULL;
+	while (Volume && (!Volume->bEnabled || !Volume->Encompasses(ViewLocation)))
+	{
+		Volume = Volume->NextLowerPriorityVolume;
+	}
+
+	const AWorldInfo* SettingsWorld = this;
+	if (StreamingLevels.Num() > 0)
+	{
+		ULevelStreaming* First = StreamingLevels(0);
+		if (First && First->LoadedLevel && First->IsA(ULevelStreamingPersistent::StaticClass()))
+		{
+			SettingsWorld = First->LoadedLevel->GetWorldInfo();
+		}
+	}
+
+	const FTdPostProcessModifier& WorldModifier = SettingsWorld->DefaultPostProcessSettingsModifierPC;
+	if (Volume)
+	{
+		OutPostProcessSettings = Volume->Settings;
+		Volume->PostProcessSettingsModifierPC.Apply(Volume->Settings, OutPostProcessSettings,
+			&WorldModifier, Volume->bOverrideSKUSpecificCurveModifier);
+	}
+	else
+	{
+		OutPostProcessSettings = SettingsWorld->DefaultPostProcessSettings;
+		WorldModifier.Apply(SettingsWorld->DefaultPostProcessSettings, OutPostProcessSettings);
+	}
+
+	return Volume;
 }
 
 FPostProcessSettings AWorldInfo::GetModifiedPostProcessSettings()

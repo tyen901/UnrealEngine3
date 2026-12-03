@@ -5813,7 +5813,8 @@ struct FTdPostProcessModifier
     FLOAT TdMotionBlurStartPlayerSpeed;
     FCurveInfo Curves;
 
-    void Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result) const;
+    void Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result,
+        const FTdPostProcessModifier* Fallback = NULL, UBOOL bOverrideCurves = FALSE) const;
 };
 
 static_assert(sizeof(FTdPostProcessModifier) == 0x25c);
@@ -6129,11 +6130,13 @@ class APostProcessVolume : public AVolume
 public:
     //## BEGIN PROPS PostProcessVolume
     FLOAT Priority;
-    BITFIELD bOverrideWorldPostProcessChain:1;
+    FPostProcessSettings Settings;
+    BITFIELD bOverrideSKUSpecificCurveModifier:1;
     BITFIELD bEnabled:1;
-    SCRIPT_ALIGN;
-    struct FPostProcessSettings Settings;
-    class APostProcessVolume* NextLowerPriorityVolume;
+    FTdPostProcessModifier PostProcessSettingsModifierXbox360;
+    FTdPostProcessModifier PostProcessSettingsModifierPS3;
+    FTdPostProcessModifier PostProcessSettingsModifierPC;
+    APostProcessVolume* NextLowerPriorityVolume;
     //## END PROPS PostProcessVolume
 
     DECLARE_CLASS(APostProcessVolume,AVolume,0,Engine)

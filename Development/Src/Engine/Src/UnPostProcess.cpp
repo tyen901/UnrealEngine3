@@ -6,9 +6,9 @@
  
 IMPLEMENT_CLASS(UPostProcessEffect);
 IMPLEMENT_CLASS(UPostProcessChain);
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(APostProcessVolume);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 namespace
 {
 	static const FName NAME_EnableBloom								= FName( TEXT("bEnableBloom") );
@@ -136,6 +136,13 @@ static_assert(offsetof(UPostProcessEffect, EffectName) == 0x40);
 static_assert(offsetof(UPostProcessEffect, SceneDPG) == 0x60);
 static_assert(sizeof(UPostProcessChain) == 0x48);
 static_assert(offsetof(UPostProcessChain, Effects) == 0x3c);
+static_assert(sizeof(APostProcessVolume) == 0xbd8);
+static_assert(offsetof(APostProcessVolume, Priority) == 0x1fc);
+static_assert(offsetof(APostProcessVolume, Settings) == 0x200);
+static_assert(offsetof(APostProcessVolume, PostProcessSettingsModifierXbox360) == 0x4c0);
+static_assert(offsetof(APostProcessVolume, PostProcessSettingsModifierPS3) == 0x71c);
+static_assert(offsetof(APostProcessVolume, PostProcessSettingsModifierPC) == 0x978);
+static_assert(offsetof(APostProcessVolume, NextLowerPriorityVolume) == 0xbd4);
 
 namespace UE3::RetailEngine
 {
@@ -148,8 +155,13 @@ UClass* StaticClassPostProcessEffect()
 {
 	return UPostProcessEffect::StaticClass();
 }
+
+UClass* StaticClassPostProcessVolume()
+{
+	return APostProcessVolume::StaticClass();
 }
-#else
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 APostProcessVolume
@@ -160,106 +172,36 @@ APostProcessVolume
  */
 void APostProcessVolume::ClearComponents()
 {
-	// Route clear to super first.
 	Super::ClearComponents();
 
-	// GWorld will be NULL during exit purge.
-	if( GWorld )
+	if (GWorld)
 	{
-		APostProcessVolume* CurrentVolume  = GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume;
-		APostProcessVolume*	PreviousVolume = NULL;
-
-		// Iterate over linked list, removing this volume if found.
-		while( CurrentVolume )
+		APostProcessVolume** Link = &GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume;
+		while (*Link && *Link != this)
 		{
-			// Found.
-			if( CurrentVolume == this )
-			{
-				// Remove from linked list.
-				if( PreviousVolume )
-				{
-					PreviousVolume->NextLowerPriorityVolume = NextLowerPriorityVolume;
-				}
-				// Special case removal from first entry.
-				else
-				{
-					GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume = NextLowerPriorityVolume;
-				}
-
-				// BREAK OUT OF LOOP
-				break;
-			}
-			// Further traverse linked list.
-			else
-			{
-				PreviousVolume	= CurrentVolume;
-				CurrentVolume	= CurrentVolume->NextLowerPriorityVolume;
-			}
+			Link = &(*Link)->NextLowerPriorityVolume;
 		}
-
-		// Reset next pointer to avoid dangling end bits and also for GC.
+		if (*Link == this)
+		{
+			*Link = NextLowerPriorityVolume;
+		}
 		NextLowerPriorityVolume = NULL;
 	}
 }
 
-/**
- * Routes UpdateComponents call to Super and adds volume to linked list in world info.
- */
 void APostProcessVolume::UpdateComponentsInternal(UBOOL bCollisionUpdate)
 {
-	// Route update to super first.
-	Super::UpdateComponentsInternal( bCollisionUpdate );
+	Super::UpdateComponentsInternal(bCollisionUpdate);
 
-	APostProcessVolume* CurrentVolume  = GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume;
-	APostProcessVolume*	PreviousVolume = NULL;
-
-	// First volume in the world info.
-	if( CurrentVolume == NULL )
+	APostProcessVolume** Link = &GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume;
+	while (*Link && *Link != this && !(Priority > (*Link)->Priority))
 	{
-		GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume = this;
-		NextLowerPriorityVolume	= NULL;
+		Link = &(*Link)->NextLowerPriorityVolume;
 	}
-	// Find where to insert in sorted linked list.
-	else
+	if (*Link != this)
 	{
-		// Avoid double insertion!
-		while( CurrentVolume && CurrentVolume != this )
-		{
-			// We use > instead of >= to be sure that we are not inserting twice in the case of multiple volumes having
-			// the same priority and the current one already having being inserted after one with the same priority.
-			if( Priority > CurrentVolume->Priority )
-			{
-				// Special case for insertion at the beginning.
-				if( PreviousVolume == NULL )
-				{
-					GWorld->GetWorldInfo()->HighestPriorityPostProcessVolume = this;
-				}
-				// Insert before current node by fixing up previous to point to current.
-				else
-				{
-					PreviousVolume->NextLowerPriorityVolume = this;
-				}
-				// Point to current volume, finalizing insertion.
-				NextLowerPriorityVolume = CurrentVolume;
-
-				// BREAK OUT OF LOOP.
-				break;
-			}
-			// Further traverse linked list.
-			else
-			{
-				PreviousVolume	= CurrentVolume;
-				CurrentVolume	= CurrentVolume->NextLowerPriorityVolume;
-			}
-		}
-
-		// We're the lowest priority volume, insert at the end.
-		if( CurrentVolume == NULL )
-		{
-			check( PreviousVolume );
-			PreviousVolume->NextLowerPriorityVolume = this;
-			NextLowerPriorityVolume = NULL;
-		}
+		NextLowerPriorityVolume = *Link;
+		*Link = this;
 	}
 }
 
@@ -268,8 +210,11 @@ void APostProcessVolume::UpdateComponentsInternal(UBOOL bCollisionUpdate)
 */
 void APostProcessVolume::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	// clamp desaturation to 0..1
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Settings.Scene_Desaturation = Settings.Scene_Desaturation >= 0.f ? Min(Settings.Scene_Desaturation, 1.f) : 0.f;
+#else
 	Settings.Scene_Desaturation = Clamp(Settings.Scene_Desaturation, 0.f, 1.f);
+#endif
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
@@ -282,6 +227,9 @@ void APostProcessVolume::PostLoad()
 {
 	Super::PostLoad();
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Settings.Scene_Desaturation = Settings.Scene_Desaturation >= 0.f ? Min(Settings.Scene_Desaturation, 1.f) : 0.f;
+#else
 	// clamp desaturation to 0..1 (fixup for old data)
 	Settings.Scene_Desaturation = Clamp(Settings.Scene_Desaturation, 0.f, 1.f);
 
@@ -291,8 +239,10 @@ void APostProcessVolume::PostLoad()
 		// Before the override flag was introduced the override state was derived if the texture was actually defined.
 		Settings.bOverride_Scene_ColorGradingLUT = Settings.ColorGrading_LookupTable != 0;
 	}
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // helper macro for OverrideSettingsFor()
 #define LERP_POSTPROCESS(Group, Name) \
 	if( bOverride_##Group##_##Name ) \

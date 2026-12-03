@@ -2183,6 +2183,7 @@ void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Finds the post process settings to use for a given view location, taking into account the world's default
  * settings and the post process volumes in the world.
@@ -2237,6 +2238,7 @@ APostProcessVolume* AWorldInfo::GetPostProcessSettings(const FVector& ViewLocati
 
 	return Volume;
 }
+#endif
 
 /** Checks whether modulate-better shadows are allowed in this world. */
 UBOOL AWorldInfo::GetAllowTemporalAA() const
