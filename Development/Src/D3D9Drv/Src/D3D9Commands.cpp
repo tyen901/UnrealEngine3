@@ -542,7 +542,11 @@ void FD3D9DynamicRHI::SetShaderParameter(FPixelShaderRHIParamRef PixelShaderRHI,
  */
 void FD3D9DynamicRHI::SetViewParameters( const FSceneView& View )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FD3D9DynamicRHI::SetViewParametersWithOverrides(View, View.ViewProjectionMatrix, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+#else
 	FD3D9DynamicRHI::SetViewParametersWithOverrides(View, View.TranslatedViewProjectionMatrix, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+#endif
 }
 
 /**
@@ -554,6 +558,15 @@ void FD3D9DynamicRHI::SetViewParameters( const FSceneView& View )
  */
 void FD3D9DynamicRHI::SetViewParametersWithOverrides( const FSceneView& View, const FMatrix& ViewProjectionMatrix, const FVector4& DiffuseOverride, const FVector4& SpecularOverride )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Direct3DDevice->SetVertexShaderConstantF(VSR_ViewProjMatrix, (const FLOAT*)&ViewProjectionMatrix, 4);
+	Direct3DDevice->SetVertexShaderConstantF(VSR_ViewOrigin, (const FLOAT*)&View.ViewOrigin, 1);
+	if (GSupportsDepthTextures)
+	{
+		Direct3DDevice->SetPixelShaderConstantF(PSR_MinZ_MaxZ_Ratio, (const FLOAT*)&View.InvDeviceZToWorldZTransform, 1);
+	}
+	Direct3DDevice->SetPixelShaderConstantF(PSR_ScreenPositionScaleBias, (const FLOAT*)&View.ScreenPositionScaleBias, 1);
+#else
 	const FVector4 TranslatedViewOrigin = View.ViewOrigin + FVector4(View.PreViewTranslation,0);
 	const FVector4 PreViewTranslation = View.PreViewTranslation;
 	const FVector4 NvStereoEnabled = nv::stereo::IsStereoEnabled() ? FVector4(1, 1, 1, 1) : FVector4(0, 0, 0, 0);
@@ -579,6 +592,7 @@ void FD3D9DynamicRHI::SetViewParametersWithOverrides( const FSceneView& View, co
 	const FVector4 RealDBAVars1       = FVector4(100, 0, -100, 0);
 #endif
     // WITH_REALD END
+#endif
 }
 
 /**
