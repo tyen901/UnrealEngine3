@@ -450,6 +450,7 @@
     <ClCompile Include="Src\UnParticleBeamModules.cpp" />
     <ClCompile Include="Src\UnParticleComponents.cpp" />
     <ClCompile Include="Src\UnParticleModules.cpp" />
+    <ClCompile Include="Src\ParticleModule.cpp" />
     <ClCompile Include="Src\UnParticleSystemRender.cpp" />
     <ClCompile Include="Src\UnParticleTrailModules.cpp" />
     <ClCompile Include="Src\LensFlare.cpp" />

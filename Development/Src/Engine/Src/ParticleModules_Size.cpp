@@ -39,6 +39,7 @@ void UParticleModuleSize::SpawnEx(FParticleEmitterInstance* Owner, INT Offset, F
 	Particle.BaseSize	+= Size;
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleSize_Seeded implementation.
 -----------------------------------------------------------------------------*/
@@ -93,6 +94,7 @@ void UParticleModuleSize_Seeded::EmitterLoopingNotify(FParticleEmitterInstance* 
 		PrepRandomSeedInstancePayload(Owner, Payload, RandomSeedInfo);
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleSizeMultiplyVelocity implementation.
@@ -106,15 +108,27 @@ void UParticleModuleSizeMultiplyVelocity::Spawn(FParticleEmitterInstance* Owner,
 	
 	if(MultiplyX)
 	{
-		Particle.Size.X = ScaleSize( Particle.Size.X, SizeScale.X, CapMinSize.X, CapMaxSize.X );	
+#if UE3_RETAIL_TD
+		Particle.Size.X *= SizeScale.X;
+#else
+		Particle.Size.X = ScaleSize( Particle.Size.X, SizeScale.X, CapMinSize.X, CapMaxSize.X );
+#endif
 	}
 	if(MultiplyY)
 	{
-		Particle.Size.Y = ScaleSize( Particle.Size.Y, SizeScale.Y, CapMinSize.Y, CapMaxSize.Y );	
+#if UE3_RETAIL_TD
+		Particle.Size.Y *= SizeScale.Y;
+#else
+		Particle.Size.Y = ScaleSize( Particle.Size.Y, SizeScale.Y, CapMinSize.Y, CapMaxSize.Y );
+#endif
 	}
 	if(MultiplyZ)
 	{
-		Particle.Size.Z = ScaleSize( Particle.Size.Z, SizeScale.Z, CapMinSize.Z, CapMaxSize.Z );	
+#if UE3_RETAIL_TD
+		Particle.Size.Z *= SizeScale.Z;
+#else
+		Particle.Size.Z = ScaleSize( Particle.Size.Z, SizeScale.Z, CapMinSize.Z, CapMaxSize.Z );
+#endif
 	}
 }
 
@@ -126,15 +140,27 @@ void UParticleModuleSizeMultiplyVelocity::Update(FParticleEmitterInstance* Owner
 		
 		if(MultiplyX)
 		{
-			Particle.Size.X = ScaleSize( Particle.Size.X, SizeScale.X, CapMinSize.X, CapMaxSize.X );	
+#if UE3_RETAIL_TD
+			Particle.Size.X *= SizeScale.X;
+#else
+			Particle.Size.X = ScaleSize( Particle.Size.X, SizeScale.X, CapMinSize.X, CapMaxSize.X );
+#endif
 		}
 		if(MultiplyY)
 		{
-			Particle.Size.Y = ScaleSize( Particle.Size.Y, SizeScale.Y, CapMinSize.Y, CapMaxSize.Y );	
+#if UE3_RETAIL_TD
+			Particle.Size.Y *= SizeScale.Y;
+#else
+			Particle.Size.Y = ScaleSize( Particle.Size.Y, SizeScale.Y, CapMinSize.Y, CapMaxSize.Y );
+#endif
 		}
 		if(MultiplyZ)
 		{
-			Particle.Size.Z = ScaleSize( Particle.Size.Z, SizeScale.Z, CapMinSize.Z, CapMaxSize.Z );	
+#if UE3_RETAIL_TD
+			Particle.Size.Z *= SizeScale.Z;
+#else
+			Particle.Size.Z = ScaleSize( Particle.Size.Z, SizeScale.Z, CapMinSize.Z, CapMaxSize.Z );
+#endif
 		}
 	}
 	END_UPDATE_LOOP;
@@ -156,6 +182,7 @@ void UParticleModuleSizeMultiplyVelocity::SetToSensibleDefaults(UParticleEmitter
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Called when a property has change on an instance of the module.
  *
@@ -204,6 +231,7 @@ FLOAT UParticleModuleSizeMultiplyVelocity::ScaleSize(FLOAT Size, FLOAT Scale, FL
 	} 
 	return NewSize;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleSizeMultiplyLife implementation.
@@ -365,6 +393,7 @@ void UParticleModuleSizeScale::SetToSensibleDefaults(UParticleEmitter* Owner)
 	}
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleSizeScaleByTime implementation.
 -----------------------------------------------------------------------------*/
@@ -533,3 +562,24 @@ void UParticleModuleSizeScaleOverDensity::SetToSensibleDefaults( UParticleEmitte
 		SizeScaleOverDensityDist->bIsDirty = TRUE;
 	}
 }
+#endif
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleSizeBase) == 0x54);
+static_assert(sizeof(UParticleModuleSize) == 0x70);
+static_assert(sizeof(UParticleModuleSizeMultiplyLife) == 0x74);
+static_assert(sizeof(UParticleModuleSizeMultiplyVelocity) == 0x74);
+static_assert(offsetof(UParticleModuleSizeMultiplyVelocity, VelocityMultiplier) == 0x54);
+static_assert(sizeof(UParticleModuleSizeScale) == 0x74);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_SIZE_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_SIZE_MODULE(ParticleModuleSize)
+UE3_RETAIL_SIZE_MODULE(ParticleModuleSizeBase)
+UE3_RETAIL_SIZE_MODULE(ParticleModuleSizeMultiplyLife)
+UE3_RETAIL_SIZE_MODULE(ParticleModuleSizeMultiplyVelocity)
+UE3_RETAIL_SIZE_MODULE(ParticleModuleSizeScale)
+#undef UE3_RETAIL_SIZE_MODULE
+}
+#endif

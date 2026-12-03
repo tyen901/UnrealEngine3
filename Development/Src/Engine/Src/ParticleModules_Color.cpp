@@ -121,6 +121,7 @@ void UParticleModuleColor::SetToSensibleDefaults(UParticleEmitter* Owner)
 
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleColor_Seeded implementation.
 -----------------------------------------------------------------------------*/
@@ -175,6 +176,7 @@ void UParticleModuleColor_Seeded::EmitterLoopingNotify(FParticleEmitterInstance*
 		PrepRandomSeedInstancePayload(Owner, Payload, RandomSeedInfo);
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleColorByParameter implementation.
@@ -608,5 +610,26 @@ UBOOL UParticleModuleColorScaleOverLife::PerformCustomMenuEntry(INT InEntryIndex
 		return TRUE;
 	}
 	return FALSE;
+}
+#endif
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleColorBase) == 0x54);
+static_assert(sizeof(UParticleModuleColor) == 0x90);
+static_assert(offsetof(UParticleModuleColor, StartColor) == 0x54);
+static_assert(offsetof(UParticleModuleColor, StartAlpha) == 0x70);
+static_assert(sizeof(UParticleModuleColorByParameter) == 0x60);
+static_assert(sizeof(UParticleModuleColorOverLife) == 0x90);
+static_assert(sizeof(UParticleModuleColorScaleOverLife) == 0x90);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_COLOR_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_COLOR_MODULE(ParticleModuleColor)
+UE3_RETAIL_COLOR_MODULE(ParticleModuleColorBase)
+UE3_RETAIL_COLOR_MODULE(ParticleModuleColorByParameter)
+UE3_RETAIL_COLOR_MODULE(ParticleModuleColorOverLife)
+UE3_RETAIL_COLOR_MODULE(ParticleModuleColorScaleOverLife)
+#undef UE3_RETAIL_COLOR_MODULE
 }
 #endif

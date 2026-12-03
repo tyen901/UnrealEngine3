@@ -1545,6 +1545,9 @@
     <ClCompile Include="Src\UnParticleModules.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>
+    <ClCompile Include="Src\ParticleModule.cpp">
+      <Filter>Src\Particles</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnParticleSystemRender.cpp">
       <Filter>Src\Particles</Filter>
     </ClCompile>

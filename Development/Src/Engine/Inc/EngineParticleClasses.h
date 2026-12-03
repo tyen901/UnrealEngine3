@@ -2091,25 +2091,40 @@ public:
     //## BEGIN PROPS ParticleModule
     BITFIELD bSpawnModule:1;
     BITFIELD bUpdateModule:1;
+#if !UE3_RETAIL_TD
     BITFIELD bFinalUpdateModule:1;
+#endif
     BITFIELD bCurvesAsColor:1;
     BITFIELD b3DDrawMode:1;
     BITFIELD bSupported3DDrawMode:1;
     BITFIELD bEnabled:1;
     BITFIELD bEditable:1;
     BITFIELD LODDuplicate:1;
+#if !UE3_RETAIL_TD
     BITFIELD bSupportsRandomSeed:1;
+#endif
+#if !UE3_RETAIL_TD
     BITFIELD bRequiresLoopingNotification:1;
+#endif
     SCRIPT_ALIGN;
+#if UE3_RETAIL_TD
+    FColor ModuleEditorColor;
+    BYTE LODValidity;
+    SCRIPT_ALIGN;
+    TArray<FName> IdenticalIgnoreProperties;
+#else
     BYTE LODValidity;
     SCRIPT_ALIGN;
 #if WITH_EDITORONLY_DATA
     FColor ModuleEditorColor;
 #endif // WITH_EDITORONLY_DATA
+#endif
     //## END PROPS ParticleModule
 
     DECLARE_ABSTRACT_CLASS(UParticleModule,UObject,0,Engine)
+#if !UE3_RETAIL_TD
 	virtual void	PostLoad();
+#endif
 
 	/**
 	 *	Called on a particle that is freshly spawned by the emitter.
@@ -2127,6 +2142,7 @@ public:
 	 *	@param	DeltaTime	The time since the last update.
 	 */
 	virtual void	Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+#if !UE3_RETAIL_TD
 	/**
 	 *	Called on an emitter when all other update operations have taken place
 	 *	INCLUDING bounding box cacluations!
@@ -2136,6 +2152,7 @@ public:
 	 *	@param	DeltaTime	The time since the last update.
 	 */
 	virtual void	FinalUpdate(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+#endif
 
 	/**
 	 *	Returns the number of bytes that the module requires in the particle payload block.
@@ -2275,6 +2292,7 @@ public:
 	 */
 	virtual UBOOL   IsSizeMultiplyLife() { return FALSE; };
 
+#if !UE3_RETAIL_TD
 	/**
 	 *	Returns whether the module supports the RandomSeed functionality
 	 *
@@ -2303,6 +2321,7 @@ public:
 	virtual void EmitterLoopingNotify(FParticleEmitterInstance* Owner)
 	{
 	}
+#endif
 
 	/**
 	 *	Comparison routine...
@@ -2397,6 +2416,7 @@ public:
 	 */
 	virtual UBOOL	TouchesMeshRotation() const	{ return FALSE; }
 
+#if !UE3_RETAIL_TD
 	/** 
 	 *	Prepare a random seed instance payload...
 	 *
@@ -2427,6 +2447,7 @@ public:
 	 *	@return	UBOOL			TRUE if successful; FALSE if not (not found, etc.)
 	 */
 	virtual UBOOL SetRandomSeedEntry(INT InIndex, INT InRandomSeed);
+#endif
 
 #if WITH_EDITOR
 	/**
@@ -3919,8 +3940,10 @@ class UParticleModuleLocation : public UParticleModuleLocationBase
 public:
     //## BEGIN PROPS ParticleModuleLocation
     struct FRawDistributionVector StartLocation;
+#if !UE3_RETAIL_TD
     FLOAT DistributeOverNPoints;
     FLOAT DistributeThreshold;
+#endif
     //## END PROPS ParticleModuleLocation
 
     DECLARE_CLASS(UParticleModuleLocation,UParticleModuleLocationBase,0,Engine)
@@ -3933,7 +3956,10 @@ protected:
 	 *	@param	SpawnTime			The time of the spawn
 	 *	@param	InRandomStream		The random stream to use for retrieving random values
 	 */
-	virtual void SpawnEx(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime, class FRandomStream* InRandomStream);
+#if !UE3_RETAIL_TD
+	virtual
+#endif
+	void SpawnEx(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime, class FRandomStream* InRandomStream);
 
 public:
 	virtual void Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
@@ -5758,8 +5784,10 @@ public:
     BITFIELD MultiplyY:1;
     BITFIELD MultiplyZ:1;
     SCRIPT_ALIGN;
+#if !UE3_RETAIL_TD
     FVector CapMaxSize;
     FVector CapMinSize;
+#endif
     //## END PROPS ParticleModuleSizeMultiplyVelocity
 
     DECLARE_CLASS(UParticleModuleSizeMultiplyVelocity,UParticleModuleSizeBase,0,Engine)
@@ -5773,6 +5801,7 @@ public:
 	 */
 	virtual void SetToSensibleDefaults(UParticleEmitter* Owner);
 	
+#if !UE3_RETAIL_TD
 	/**
 	 *	Called when a property has change on an instance of the module.
 	 *
@@ -5784,6 +5813,7 @@ public:
 	 * Applies the scaling factor and min/max caps
 	 */
 	 FLOAT ScaleSize(FLOAT Size, FLOAT Scale, FLOAT Min, FLOAT Max);
+#endif
 };
 
 class UParticleModuleSizeScale : public UParticleModuleSizeBase
@@ -6921,9 +6951,11 @@ class UParticleModuleVelocityBase : public UParticleModule
 {
 public:
     //## BEGIN PROPS ParticleModuleVelocityBase
+#if !UE3_RETAIL_TD
     BITFIELD bInWorldSpace:1;
     BITFIELD bApplyOwnerScale:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS ParticleModuleVelocityBase
 
     DECLARE_ABSTRACT_CLASS(UParticleModuleVelocityBase,UParticleModule,0,Engine)

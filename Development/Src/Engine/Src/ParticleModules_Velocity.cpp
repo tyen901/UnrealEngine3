@@ -34,6 +34,18 @@ void UParticleModuleVelocity::SpawnEx(FParticleEmitterInstance* Owner, INT Offse
 {
 	SPAWN_INIT;
 	{
+#if UE3_RETAIL_TD
+		FVector Vel = StartVelocity.GetValue(Owner->EmitterTime, Owner->Component);
+		const UBOOL bUseLocalSpace = Owner->SpriteTemplate->GetCurrentLODLevel(Owner)->RequiredModule->bUseLocalSpace;
+		const FVector FromOrigin = bUseLocalSpace
+			? Particle.Location.SafeNormal()
+			: (Particle.Location - Owner->Location).SafeNormal();
+		if (!bUseLocalSpace)
+		{
+			Vel = Owner->Component->LocalToWorld.TransformNormal(Vel);
+		}
+		Vel += FromOrigin * StartVelocityRadial.GetValue(Owner->EmitterTime, Owner->Component);
+#else
 		FVector FromOrigin;
 		FVector Vel = StartVelocity.GetValue(Owner->EmitterTime, Owner->Component, 0, InRandomStream);
 
@@ -68,11 +80,13 @@ void UParticleModuleVelocity::SpawnEx(FParticleEmitterInstance* Owner, INT Offse
 		}
 		Vel *= OwnerScale;
 		Vel += FromOrigin * StartVelocityRadial.GetValue(Owner->EmitterTime, Owner->Component, InRandomStream) * OwnerScale;
+#endif
 		Particle.Velocity		+= Vel;
 		Particle.BaseVelocity	+= Vel;
 	}
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleVelocityInheritParent implementation.
 -----------------------------------------------------------------------------*/
@@ -127,6 +141,7 @@ void UParticleModuleVelocity_Seeded::EmitterLoopingNotify(FParticleEmitterInstan
 		PrepRandomSeedInstancePayload(Owner, Payload, RandomSeedInfo);
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleVelocityInheritParent implementation.
@@ -168,6 +183,9 @@ void UParticleModuleVelocityOverLifetime::Spawn(FParticleEmitterInstance* Owner,
 	if (Absolute)
 	{
 		SPAWN_INIT;
+#if UE3_RETAIL_TD
+		const FVector Vel = VelOverLife.GetValue(Particle.RelativeTime, Owner->Component);
+#else
 		FVector OwnerScale(1.0f);
 		if ((bApplyOwnerScale == TRUE) && Owner && Owner->Component)
 		{
@@ -179,6 +197,7 @@ void UParticleModuleVelocityOverLifetime::Spawn(FParticleEmitterInstance* Owner,
 			}
 		}
 		FVector Vel = VelOverLife.GetValue(Particle.RelativeTime, Owner->Component) * OwnerScale;
+#endif
 		Particle.Velocity		= Vel;
 		Particle.BaseVelocity	= Vel;
 	}
@@ -186,6 +205,22 @@ void UParticleModuleVelocityOverLifetime::Spawn(FParticleEmitterInstance* Owner,
 
 void UParticleModuleVelocityOverLifetime::Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime)
 {
+#if UE3_RETAIL_TD
+	const UBOOL bUseLocalSpace = Owner->SpriteTemplate->GetCurrentLODLevel(Owner)->RequiredModule->bUseLocalSpace;
+	if (Absolute)
+	{
+		BEGIN_UPDATE_LOOP;
+			const FVector Velocity = VelOverLife.GetValue(Particle.RelativeTime, Owner->Component);
+			Particle.Velocity = bUseLocalSpace ? Velocity : FVector(Owner->Component->LocalToWorld.TransformNormal(Velocity));
+		END_UPDATE_LOOP;
+	}
+	else
+	{
+		BEGIN_UPDATE_LOOP;
+			Particle.Velocity *= VelOverLife.GetValue(Particle.RelativeTime, Owner->Component);
+		END_UPDATE_LOOP;
+	}
+#else
 	UParticleLODLevel* LODLevel	= Owner->SpriteTemplate->GetCurrentLODLevel(Owner);
 	check(LODLevel);
 	FVector OwnerScale(1.0f);
@@ -290,8 +325,10 @@ void UParticleModuleVelocityOverLifetime::Update(FParticleEmitterInstance* Owner
 			}
 		}
 	}
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleVelocityCone implementation.
 -----------------------------------------------------------------------------*/
@@ -519,3 +556,23 @@ void UParticleModuleVelocityCone::Render3DPreview(FParticleEmitterInstance* Owne
 	}
 #endif
 }
+#endif
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleVelocity) == 0x8c);
+static_assert(sizeof(UParticleModuleVelocityBase) == 0x54);
+static_assert(sizeof(UParticleModuleVelocityInheritParent) == 0x70);
+static_assert(sizeof(UParticleModuleVelocityOverLifetime) == 0x74);
+static_assert(offsetof(UParticleModuleVelocity, StartVelocity) == 0x54);
+static_assert(offsetof(UParticleModuleVelocity, StartVelocityRadial) == 0x70);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_VELOCITY_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_VELOCITY_MODULE(ParticleModuleVelocity)
+UE3_RETAIL_VELOCITY_MODULE(ParticleModuleVelocityBase)
+UE3_RETAIL_VELOCITY_MODULE(ParticleModuleVelocityInheritParent)
+UE3_RETAIL_VELOCITY_MODULE(ParticleModuleVelocityOverLifetime)
+#undef UE3_RETAIL_VELOCITY_MODULE
+}
+#endif

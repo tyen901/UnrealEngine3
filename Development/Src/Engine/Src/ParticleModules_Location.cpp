@@ -37,6 +37,9 @@ void UParticleModuleLocation::SpawnEx(FParticleEmitterInstance* Owner, INT Offse
 	SPAWN_INIT;
 	UParticleLODLevel* LODLevel	= Owner->SpriteTemplate->GetCurrentLODLevel(Owner);
 	check(LODLevel);
+#if UE3_RETAIL_TD
+	FVector Location = StartLocation.GetValue(Owner->EmitterTime, Owner->Component);
+#else
 	FVector Location;
 
 	if (DistributeOverNPoints != 0.0f)
@@ -59,6 +62,7 @@ void UParticleModuleLocation::SpawnEx(FParticleEmitterInstance* Owner, INT Offse
 	{
 		Location = StartLocation.GetValue(Owner->EmitterTime, Owner->Component, 0, InRandomStream);
 	}
+#endif
 
 	if (LODLevel->RequiredModule->bUseLocalSpace)
 	{
@@ -126,6 +130,7 @@ void UParticleModuleLocation::Render3DPreview(FParticleEmitterInstance* Owner, c
 #endif	//#if WITH_EDITOR
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleLocation_Seeded implementation.
 -----------------------------------------------------------------------------*/
@@ -259,6 +264,7 @@ void UParticleModuleLocationWorldOffset_Seeded::EmitterLoopingNotify(FParticleEm
 		PrepRandomSeedInstancePayload(Owner, Payload, RandomSeedInfo);
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleLocationDirect implementation.
@@ -876,6 +882,7 @@ void UParticleModuleLocationPrimitiveCylinder::SetToSensibleDefaults(UParticleEm
 	bAdjustForWorldSpace = TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleLocationPrimitiveCylinder_Seeded implementation.
 -----------------------------------------------------------------------------*/
@@ -930,6 +937,7 @@ void UParticleModuleLocationPrimitiveCylinder_Seeded::EmitterLoopingNotify(FPart
 		PrepRandomSeedInstancePayload(Owner, Payload, RandomSeedInfo);
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleLocationPrimitiveSphere implementation.
@@ -1083,6 +1091,7 @@ void UParticleModuleLocationPrimitiveSphere::Render3DPreview(FParticleEmitterIns
 #endif	//#if WITH_EDITOR
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleLocationPrimitiveSphere_Seeded implementation.
 -----------------------------------------------------------------------------*/
@@ -3545,3 +3554,30 @@ UBOOL FParticleModuleUtils::VertInfluencedByActiveBone(FParticleEmitterInstance*
 
 	return FALSE;
 }
+#endif
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleLocation) == 0x70);
+static_assert(sizeof(UParticleModuleLocationBase) == 0x54);
+static_assert(sizeof(UParticleModuleLocationDirect) == 0xc4);
+static_assert(sizeof(UParticleModuleLocationEmitter) == 0x6c);
+static_assert(sizeof(UParticleModuleLocationEmitterDirect) == 0x5c);
+static_assert(sizeof(UParticleModuleLocationPrimitiveBase) == 0x90);
+static_assert(sizeof(UParticleModuleLocationPrimitiveCylinder) == 0xd0);
+static_assert(sizeof(UParticleModuleLocationPrimitiveSphere) == 0xac);
+static_assert(offsetof(UParticleModuleLocation, StartLocation) == 0x54);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_LOCATION_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocation)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationBase)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationDirect)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationEmitter)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationEmitterDirect)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationPrimitiveBase)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationPrimitiveCylinder)
+UE3_RETAIL_LOCATION_MODULE(ParticleModuleLocationPrimitiveSphere)
+#undef UE3_RETAIL_LOCATION_MODULE
+}
+#endif
