@@ -287,7 +287,11 @@ BEGIN_COMMANDLET(FindEmitterModuleLODErrors,UnrealEd)
 	void CheckPackageForModuleLODErrors( const FFilename& Filename, UBOOL bFixup );
 END_COMMANDLET
 
+#if UE3_RETAIL_TD
+BEGIN_COMMANDLET(FixupRedirects,Editor)
+#else
 BEGIN_COMMANDLET(FixupRedirects,UnrealEd)
+#endif
 	/**
 	 * Allows commandlets to override the default behavior and create a custom engine class for the commandlet. If
 	 * the commandlet implements this function, it should fully initialize the UEngine object as well.  Commandlets

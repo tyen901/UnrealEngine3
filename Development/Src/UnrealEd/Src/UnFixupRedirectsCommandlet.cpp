@@ -3,8 +3,17 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+
+static_assert(sizeof(UFixupRedirectsCommandlet) == 0x7c);
+#else
 #include "UnrealEd.h"
+#endif
+
+#if HAVE_SCC && !UE3_RETAIL_TD
 #include "SourceControl.h"
+#endif
 
 /**
  * Container struct that holds info about a redirector that was followed. 
@@ -132,8 +141,10 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 	UBOOL bIsQuietMode			= FALSE;
 	UBOOL bIsTestOnly			= FALSE;
 	UBOOL bShouldRestoreProgress= FALSE;
+#if !UE3_RETAIL_TD
 	UBOOL bIsSCCDisabled		= FALSE;
 	UBOOL bUpdateEnginePackages = FALSE;
+#endif
 
 	while (ParseToken(CommandLine, Token, 1))
 	{
@@ -149,6 +160,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		{
 			bShouldRestoreProgress = TRUE;
 		}
+#if !UE3_RETAIL_TD
 		else if (Token == TEXT("-NoAutoCheckout"))
 		{
 			bIsSCCDisabled = TRUE;
@@ -157,6 +169,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		{
 			bUpdateEnginePackages = TRUE;
 		}
+#endif
 		else
 		{
 			FString PackageName;
@@ -168,7 +181,9 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 	}
 
 	UBOOL bShouldSkipErrors = FALSE;
+#if !UE3_RETAIL_TD
 	GConvertNetIndexErrorsToWarnings = TRUE;
+#endif
 
 	/////////////////////////////////////////////////////////////////////
 	// Display any script code referenced redirects
@@ -393,7 +408,9 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 	// Find redirectors that are referenced by read-only packages
 	/////////////////////////////////////////////////////////////////////
 
+#if !UE3_RETAIL_TD
 	UBOOL bEngineRedirectorCantBeCleaned = FALSE;
+#endif
 
 	// Make sure all packages are writeable!
 	for( INT PackageIndex = 0; PackageIndex < UpdatePackages.Num(); PackageIndex++ )
@@ -403,7 +420,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		if (GFileManager->IsReadOnly(*Filename))
 		{
 			// initialize source control if it hasn't been initialized yet
-#if HAVE_SCC
+#if HAVE_SCC && !UE3_RETAIL_TD
 			if (!bIsSCCDisabled)
 			{
 				FSourceControl::Init();
@@ -437,6 +454,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 						RedirectorsThatCantBeCleaned.AddUniqueItem(Redir.RedirectorName);
 						warnf(NAME_Log, TEXT("   ... can't fixup references to %s"), *Redir.RedirectorName);
 
+#if !UE3_RETAIL_TD
 						// if this redirector is in an Engine package, we need to alert the user, because
 						// Engine packages are shared between games, so if one game still needs the redirector
 						// to be valid, then we can't check in Engine packages after another game has
@@ -450,6 +468,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 								bEngineRedirectorCantBeCleaned = TRUE;
 							}
 						}
+#endif
 					}
 					// any redirectors in this file can't be deleted
 					else if (Redir.RedirectorPackageFilename == Filename)
@@ -468,6 +487,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// warn about an engine package that can't be cleaned up (may want to revert engine packages)
 	if (bEngineRedirectorCantBeCleaned)
 	{
@@ -476,6 +496,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		bUpdateEnginePackages=FALSE;
 	}
 
+#endif
 	warnf(NAME_Log, TEXT(""));
 
 	/////////////////////////////////////////////////////////////////////
@@ -642,7 +663,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 			if (ReferencedTrashPackages.FindItemIndex(PackageName) == INDEX_NONE)
 			{
 				// initialize source control if it hasn't been initialized yet
-#if HAVE_SCC
+#if HAVE_SCC && !UE3_RETAIL_TD
 				FSourceControl::Init();
 
 				// get file SCC status
@@ -722,7 +743,7 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 		}
 	}
 
-#if HAVE_SCC
+#if HAVE_SCC && !UE3_RETAIL_TD
 	/////////////////////////////////////////////////////////////////////
 	// Submit the results to source control
 	/////////////////////////////////////////////////////////////////////
@@ -763,3 +784,12 @@ INT UFixupRedirectsCommandlet::Main( const FString& Params )
 
 IMPLEMENT_CLASS(UFixupRedirectsCommandlet)
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassFixupRedirectsCommandlet()
+{
+    return UFixupRedirectsCommandlet::StaticClass();
+}
+}
+#endif

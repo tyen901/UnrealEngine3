@@ -3,18 +3,34 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+
+BEGIN_COMMANDLET(FixAmbiguousMaterialParameters,Editor)
+END_COMMANDLET
+
+static_assert(sizeof(UFixAmbiguousMaterialParametersCommandlet) == 0x7c);
+#else
 #include "UnrealEd.h"
+#endif
+
 #include "EngineMaterialClasses.h"
 
+#if HAVE_SCC
 #include "SourceControl.h"
+#endif
 
 /** A FMaterialCompiler implementation which is used to traverse the material's expression tree. */
 class FGatherExpressionsCompiler : public FMaterialCompiler
 {
 public:
 
+#if UE3_RETAIL_TD
+	TArray<UMaterialExpression*> Expressions;
+#else
 	TArray<FMaterialExpressionKey> Expressions;
 	TArray<FMaterialExpressionKey> ExpressionStack;
+#endif
 	EMaterialShaderQuality Quality;
 
 	FGatherExpressionsCompiler(EMaterialShaderQuality InQuality)
@@ -36,6 +52,14 @@ public:
 
 	virtual INT CallExpression(FMaterialExpressionKey ExpressionKey,FMaterialCompiler* InCompiler)
 	{
+#if UE3_RETAIL_TD
+		UMaterialExpression* Expression = ExpressionKey.Expression;
+		if (!Expressions.ContainsItem(Expression))
+		{
+			Expressions.AddItem(Expression);
+			Expression->Compile(this, ExpressionKey.OutputIndex);
+		}
+#else
 		if(ExpressionStack.FindItemIndex(ExpressionKey) == INDEX_NONE)
 		{
 			Expressions.AddItem(ExpressionKey);
@@ -44,6 +68,7 @@ public:
 			FMaterialExpressionKey PoppedExpressionKey = ExpressionStack.Pop();
 			check(PoppedExpressionKey == ExpressionKey);
 		}
+#endif
 		return INDEX_NONE;
 	}
 
@@ -473,14 +498,20 @@ INT UFixAmbiguousMaterialParametersCommandlet::Main( const FString& Params )
 						MaterialIt->MaterialResources[Quality]->CompileProperty(MP_Distortion,&GatherExpressionsCompiler);
 						MaterialIt->MaterialResources[Quality]->CompileProperty(MP_TwoSidedLightingMask,&GatherExpressionsCompiler);
 						MaterialIt->MaterialResources[Quality]->CompileProperty(MP_CustomLighting,&GatherExpressionsCompiler);
+#if !UE3_RETAIL_TD
 						MaterialIt->MaterialResources[Quality]->CompileProperty(MP_CustomLightingDiffuse,&GatherExpressionsCompiler);
 						MaterialIt->MaterialResources[Quality]->CompileProperty(MP_AnisotropicDirection,&GatherExpressionsCompiler);
+#endif
 
 						// Use the order of the expressions to build an unambiguous parameter value map.
 						TMap<FName,FLinearColor> ParameterValueMap;
 						for(INT ExpressionIndex = 0;ExpressionIndex < GatherExpressionsCompiler.Expressions.Num();ExpressionIndex++)
 						{
+#if UE3_RETAIL_TD
+							UMaterialExpression* Expression = GatherExpressionsCompiler.Expressions(ExpressionIndex);
+#else
 							UMaterialExpression* Expression = GatherExpressionsCompiler.Expressions(ExpressionIndex).Expression;
+#endif
 							UMaterialExpressionVectorParameter* VectorParameter = Cast<UMaterialExpressionVectorParameter>(Expression);
 							UMaterialExpressionScalarParameter* ScalarParameter = Cast<UMaterialExpressionScalarParameter>(Expression);
 
@@ -572,3 +603,13 @@ INT UFixAmbiguousMaterialParametersCommandlet::Main( const FString& Params )
 	return 0;
 }
 IMPLEMENT_CLASS(UFixAmbiguousMaterialParametersCommandlet)
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassFixAmbiguousMaterialParametersCommandlet()
+{
+    return UFixAmbiguousMaterialParametersCommandlet::StaticClass();
+}
+}
+#endif
