@@ -2008,8 +2008,10 @@ UBOOL UPrimitiveComponent::SetupLightmapResolutionViewInfo(FPrimitiveSceneProxy&
  */
 void UMeshComponent::BeginDestroy()
 {
+#if !UE3_RETAIL_TD
 	// Notify the streaming system.
 	GStreamingManager->NotifyPrimitiveDetached( this );
+#endif
 
 	Super::BeginDestroy();
 }

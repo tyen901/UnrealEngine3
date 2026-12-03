@@ -4272,12 +4272,14 @@ void AActor::AttachComponent(class UActorComponent* NewComponent)
 		NewComponent->ConditionalAttach(GWorld->Scene,this,LocalToWorld());
 		Components.AddItem(NewComponent);
 
+#if !UE3_RETAIL_TD
 		// Notify the texture streaming system
 		const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(NewComponent);
 		if ( Primitive )
 		{
 			GStreamingManager->NotifyPrimitiveAttached( Primitive, DPT_Spawned );
 		}
+#endif
 	}
 }
 
@@ -4291,12 +4293,14 @@ void AActor::DetachComponent(UActorComponent* ExComponent)
 	{
 		if(Components.RemoveItem(ExComponent) > 0)
 		{
+#if !UE3_RETAIL_TD
 			// Notify the texture streaming system
 			const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(ExComponent);
 			if ( Primitive )
 			{
 				GStreamingManager->NotifyPrimitiveDetached( Primitive );
 			}
+#endif
 
 			// If the component passed in was actually in the components array, detach the component from this actor.
 			ExComponent->ConditionalDetach();

@@ -471,7 +471,9 @@ UBOOL UWorld::DestroyActor( AActor* ThisActor, UBOOL bNetForce, UBOOL bShouldMod
 	}
 
 	// Notify the texture streaming manager about the destruction of this actor.
+#if !UE3_RETAIL_TD
 	GStreamingManager->NotifyActorDestroyed( ThisActor );
+#endif
 
 	// Terminate any physics engine stuff for this actor right away.
 	ThisActor->TermRBPhys(NULL);

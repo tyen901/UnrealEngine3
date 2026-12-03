@@ -186,7 +186,9 @@ IMPLEMENT_CLASS(USeqAct_SetWorldAttractorParam);
 IMPLEMENT_CLASS(USeqAct_SetPhysics);
 IMPLEMENT_CLASS(USeqAct_SetRigidBodyIgnoreVehicles);
 IMPLEMENT_CLASS(USeqAct_SetString);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(USeqAct_StreamInTextures);
+#endif
 IMPLEMENT_CLASS(USeqAct_Switch);
 IMPLEMENT_CLASS(USeqAct_Timer);
 IMPLEMENT_CLASS(USeqAct_Toggle);
@@ -7562,6 +7564,7 @@ void USeqAct_Delay::DeActivated()
 //============================
 // USeqAct_StreamInTextures interface
 
+#if !UE3_RETAIL_TD
 void USeqAct_StreamInTextures::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
@@ -7810,7 +7813,7 @@ void USeqAct_StreamInTextures::CheckForErrors()
 	Super::CheckForErrors();
 }
 #endif
-
+#endif
 //============================
 
 /**

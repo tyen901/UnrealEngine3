@@ -9,6 +9,15 @@
 
 FStreamingManagerCollection* GStreamingManager;
 
+/**
+ * Helper function to flush resource streaming from within Core project.
+ */
+void FlushResourceStreaming()
+{
+	RETURN_IF_EXIT_REQUESTED;
+	GStreamingManager->BlockTillAllRequestsFinished();
+}
+
 #if UE3_RETAIL_TD
 #include "UnContentStreamingRetail.inl"
 #else
@@ -155,15 +164,6 @@ FLOAT FStreamingManagerTexture::BandwidthMaximum = 0.0f;
 /** Minimum bandwidth measured since the start of the game.  */
 FLOAT FStreamingManagerTexture::BandwidthMinimum = 0.0f;
 #endif
-
-/**
- * Helper function to flush resource streaming from within Core project.
- */
-void FlushResourceStreaming()
-{
-	RETURN_IF_EXIT_REQUESTED;
-	GStreamingManager->BlockTillAllRequestsFinished();
-}
 
 /**
  * Helper function to map screen texels to a mip level, includes the global bias

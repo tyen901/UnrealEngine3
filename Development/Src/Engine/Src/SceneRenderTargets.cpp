@@ -2551,6 +2551,7 @@ void FSceneRenderTargets::InitDynamicRHI()
  * Prepares texture pool memory to fit temporal AA allocation, if needed.
  * Must be called on the gamethread.
  */
+#if !UE3_RETAIL_TD
 void FSceneRenderTargets::PrepareTemporalAAAllocation()
 {
 	check(IsInGameThread());
@@ -2572,7 +2573,9 @@ void FSceneRenderTargets::PrepareTemporalAAAllocation()
 			}
 		}
 	}
+
 }
+#endif
 
 /**
  * Updates the allocation for the temporal AA render targets based on whether they are currently needed.

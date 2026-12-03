@@ -155,7 +155,9 @@ void UGameEngine::Init()
 	VERIFY_CLASS_OFFSET( USequenceAction, SequenceAction, HandlerName );
 	VERIFY_CLASS_OFFSET( USeqAct_Latent, SeqAct_Latent, LatentActors );
 	VERIFY_CLASS_OFFSET( USeqAct_Interp, SeqAct_Interp, PlayRate );
+#if !UE3_RETAIL_TD
 	VERIFY_CLASS_OFFSET( USeqAct_Interp, SeqAct_Interp, RenderingOverrides );
+#endif
 
 	VERIFY_CLASS_OFFSET( UPrimitiveComponent, PrimitiveComponent, Tag );
 	VERIFY_CLASS_OFFSET( UPrimitiveComponent, PrimitiveComponent, LightingChannels );
@@ -1123,6 +1125,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand( &Cmd, TEXT("MemLeakCheckWaiting") ) )
 	{
 		const UBOOL bSkipSlowCommands = ParseParam( Str, TEXT("FAST") );
@@ -1138,6 +1141,8 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
+#endif
+
 #if !FINAL_RELEASE
 	else if( ParseCommand(&Str,TEXT("TRIMMEMORY")) )
 	{
@@ -2270,11 +2275,13 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 		UObject::CollectGarbage( GARBAGE_COLLECTION_KEEPFLAGS, TRUE );
 	}
 
+#if !UE3_RETAIL_TD
 	// Cancels the Forced StreamType for textures using a timer.
 	if ( GStreamingManager )
 	{
 		GStreamingManager->CancelForcedResources();
 	}
+#endif
 
 #if CONSOLE
 	appDefragmentTexturePool();
@@ -2689,8 +2696,10 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 	// that requires calculating the scene, so redraw everything now to take care of it all though don't present the frame.
 	RedrawViewports(FALSE);
 
+#if !UE3_RETAIL_TD
 	// RedrawViewports() may have added a dummy playerstart location. Remove all views to start from fresh the next Tick().
 	GStreamingManager->RemoveStreamingViews( RemoveStreamingViews_All );
+#endif
 
 	MALLOC_PROFILER( FMallocProfiler::SnapshotMemoryLoadMapEnd( URL.Map ); )
 
@@ -3845,7 +3854,11 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	if( GIsClient )
 	{
 		// Update resource streaming after viewports have had a chance to update view information. Normal update.
+#if UE3_RETAIL_TD
+		GStreamingManager->UpdateResourceStreaming(DeltaSeconds);
+#else
 		GStreamingManager->Tick( DeltaSeconds );
+#endif
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
 		if ( bTriggerPostLoadMap )

@@ -418,6 +418,7 @@ void APlayerController::ServerUpdateLevelVisibility(FName PackageName, UBOOL bIs
 	}
 }
 
+#if !UE3_RETAIL_TD
 void APlayerController::ClientAddTextureStreamingLoc(FVector InLoc, FLOAT Duration, UBOOL bOverrideLocation )
 {
 	if (GStreamingManager != NULL)
@@ -425,7 +426,7 @@ void APlayerController::ClientAddTextureStreamingLoc(FVector InLoc, FLOAT Durati
 		GStreamingManager->AddViewSlaveLocation(InLoc, 1.0f, bOverrideLocation, Duration);
 	}
 }
-
+#endif
 /** Whether or not to allow mature language **/
 void APlayerController::SetAllowMatureLanguage( UBOOL bAllowMatureLanguge )
 {

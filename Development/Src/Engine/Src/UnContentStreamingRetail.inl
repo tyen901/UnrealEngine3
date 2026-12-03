@@ -55,23 +55,15 @@ struct FRequestedMipOrder
 }
 
 TArray<FStreamingViewInfo> FStreamingManagerBase::CurrentViewInfos;
-UBOOL FStreamingManagerBase::bPendingRemoveViews = FALSE;
 
-void FStreamingManagerBase::AddViewInformation(const FVector& ViewOrigin, FLOAT ScreenSize,
-	FLOAT FOVScreenSize, FLOAT, UBOOL, FLOAT)
-{
-	CurrentViewInfos.AddItem(FStreamingViewInfo(ViewOrigin, ScreenSize, FOVScreenSize, 1.0f, FALSE, 0.0f));
-}
+#if PLATFORM_32BITS
+static_assert(sizeof(FStreamingViewInfo) == 0x14);
+static_assert(sizeof(FStreamingManagerCollection) == 0x18);
+#endif
 
-void FStreamingManagerBase::RemoveStreamingViews(ERemoveStreamingViews RemovalType)
+void FStreamingManagerBase::AddViewInformation(const FVector& ViewOrigin, FLOAT ScreenSize, FLOAT FOVScreenSize)
 {
-	if (RemovalType == RemoveStreamingViews_All)
-		bPendingRemoveViews = TRUE;
-}
-
-void FStreamingManagerBase::Tick(FLOAT DeltaTime, UBOOL bProcessEverything)
-{
-	UpdateResourceStreaming(DeltaTime, bProcessEverything);
+	CurrentViewInfos.AddItem(FStreamingViewInfo{ViewOrigin, ScreenSize, FOVScreenSize});
 }
 
 FStreamingManagerCollection::FStreamingManagerCollection()
@@ -95,7 +87,7 @@ void FStreamingManagerCollection::SetNumIterationsForNextFrame(INT Count)
 	NumIterations = Count;
 }
 
-void FStreamingManagerCollection::UpdateResourceStreaming(FLOAT DeltaTime, UBOOL bProcessEverything)
+void FStreamingManagerCollection::UpdateResourceStreaming(FLOAT DeltaTime)
 {
 	if (DisableResourceStreamingCount != 0)
 		return;
@@ -105,27 +97,17 @@ void FStreamingManagerCollection::UpdateResourceStreaming(FLOAT DeltaTime, UBOOL
 		if (Iteration > 0)
 			FlushRenderingCommands();
 		for (INT Index = 0; Index < StreamingManagers.Num(); ++Index)
-			StreamingManagers(Index)->UpdateResourceStreaming(DeltaTime, bProcessEverything);
+			StreamingManagers(Index)->UpdateResourceStreaming(DeltaTime);
 	}
 	NumIterations = 1;
 
-	if (bPendingRemoveViews)
-	{
-		bPendingRemoveViews = FALSE;
-		CurrentViewInfos.Empty();
-	}
-	else
-	{
-		CurrentViewInfos.Reset();
-	}
+	CurrentViewInfos.Reset();
 }
 
-INT FStreamingManagerCollection::BlockTillAllRequestsFinished(FLOAT TimeLimit, UBOOL bLogResults)
+void FStreamingManagerCollection::BlockTillAllRequestsFinished()
 {
-	INT Pending = 0;
 	for (INT Index = 0; Index < StreamingManagers.Num(); ++Index)
-		Pending += StreamingManagers(Index)->BlockTillAllRequestsFinished(TimeLimit, bLogResults);
-	return Pending;
+		StreamingManagers(Index)->BlockTillAllRequestsFinished();
 }
 
 void FStreamingManagerCollection::NotifyLevelChange()
@@ -178,17 +160,16 @@ FStreamingManagerTexture::FStreamingManagerTexture()
 	MemoryStopStreamingLimit *= BytesPerMiB;
 }
 
-INT FStreamingManagerTexture::BlockTillAllRequestsFinished(FLOAT, UBOOL)
+void FStreamingManagerTexture::BlockTillAllRequestsFinished()
 {
 	FlushRenderingCommands();
 	for (TObjectIterator<UTexture2D> It; It; ++It)
 		It->WaitForStreaming();
-	return 0;
 }
 
 FStreamingManagerTexture& FStreamingManagerCollection::GetTextureStreamingManager()
 {
-	return *static_cast<FStreamingManagerTexture*>(StreamingManagers(0));
+	return StreamingManagers(0)->GetTextureStreamingManager();
 }
 
 void FStreamingManagerTexture::BeginRequestedMipBatch()
@@ -279,7 +260,7 @@ INT FStreamingHandlerTextureLevelForced::GetWantedMips(UTexture2D& Texture,
 	return INDEX_NONE;
 }
 
-void FStreamingManagerTexture::UpdateResourceStreaming(FLOAT DeltaTime, UBOOL)
+void FStreamingManagerTexture::UpdateResourceStreaming(FLOAT DeltaTime)
 {
 	TLinkedList<UTexture2D*>*& Link = UTexture2D::GetCurrentStreamableLink();
 	if (Link == UTexture2D::GetStreamableList())

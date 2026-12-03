@@ -754,12 +754,14 @@ void UActorComponent::ConditionalAttach(FSceneInterface* InScene,AActor* InOwner
 		Attach();
 	}
 
+#if !UE3_RETAIL_TD
 	// Notify the streaming system. Will only update the component data if it's already tracked.
 	const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(this);
 	if ( Primitive )
 	{
 		GStreamingManager->NotifyPrimitiveUpdated( Primitive );
 	}
+#endif
 }
 
 /**

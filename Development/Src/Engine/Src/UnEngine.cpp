@@ -2834,7 +2834,11 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			INT				DroppedMips			= Texture->Mips.Num() - Texture->ResidentMips;
 			INT				CurSizeX			= Texture->SizeX >> DroppedMips;
 			INT				CurSizeY			= Texture->SizeY >> DroppedMips;
+#if UE3_RETAIL_TD
+			const UBOOL bIsStreamingTexture = Texture->bIsStreamable;
+#else
 			UBOOL			bIsStreamingTexture = GStreamingManager->IsManagedStreamingResource( Texture );
+#endif
 			INT				MaxSize				= Texture->CalcTextureMemorySize( TMC_AllMips );
 			INT				CurrentSize			= Texture->CalcTextureMemorySize( TMC_ResidentMips );
 			INT				UsageCount			= TextureToUsageMap.FindRef( Texture );
@@ -4493,10 +4497,13 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // !FINAL_RELEASE
+#if !UE3_RETAIL_TD
 	else if (GStreamingManager && GStreamingManager->Exec(Cmd,Ar))
 	{
 		// The streaming manager has handled the exec command.
 	}
+#endif
+
 #if _WINDOWS && USE_DYNAMIC_RHI && !USE_NULL_RHI
 	else if (ParseCommand(&Cmd,TEXT("TexturePoolSize")))
 	{
@@ -5819,10 +5826,12 @@ UPostProcessChain* UEngine::GetWorldPostProcessChain()
  * @param bOverrideLocation		Whether this is an override location, which forces the streaming system to ignore all other locations
  * @param OverrideDuration		How long the streaming system should keep checking this location if bOverrideLocation is TRUE, in seconds. 0 means just for the next Tick.
  */
+#if !UE3_RETAIL_TD
 void UEngine::AddTextureStreamingSlaveLoc(FVector InLoc, FLOAT BoostFactor, UBOOL bOverrideLocation, FLOAT OverrideDuration)
 {
 	GStreamingManager->AddViewSlaveLocation(InLoc, BoostFactor, bOverrideLocation, OverrideDuration);
 }
+#endif
 
 /** Header to determine if an archive is encrypted or not. **/
 static UINT EncryptedMagic = 0xC0DEDBAD;

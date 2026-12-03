@@ -1527,12 +1527,14 @@ public:
 				Component->Attach();
 			}
 
+#if !UE3_RETAIL_TD
 			// Notify the streaming system. Will only update the component data if it's already tracked.
 			const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(Component);
 			if ( Primitive )
 			{
 				GStreamingManager->NotifyPrimitiveUpdated( Primitive );
 			}
+#endif
 		}
 	}
 };

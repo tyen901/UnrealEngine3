@@ -1585,8 +1585,10 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 	// Clear the streaming data.
 	if ( TargetLevel )
 	{
+#if !UE3_RETAIL_TD
 		// Update the streaming manager.
 		GStreamingManager->RemoveLevel( TargetLevel );
+#endif
 		TargetLevel->TextureToInstancesMap.Empty();
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		TargetLevel->DynamicTextureInstances.Empty();
@@ -1598,8 +1600,10 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 		for ( INT LevelIndex=0; LevelIndex < World->Levels.Num(); LevelIndex++ )
 		{
 			ULevel* Level = World->Levels(LevelIndex);
+#if !UE3_RETAIL_TD
 			// Update the streaming manager.
 			GStreamingManager->RemoveLevel( Level );
+#endif
 			Level->TextureToInstancesMap.Empty();
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Level->DynamicTextureInstances.Empty();
@@ -1612,8 +1616,10 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 		for (TObjectIterator<ULevel> It; It; ++It)
 		{
 			ULevel* Level = *It;
+#if !UE3_RETAIL_TD
 			// Update the streaming manager.
 			GStreamingManager->RemoveLevel( Level );
+#endif
 			Level->TextureToInstancesMap.Empty();
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Level->DynamicTextureInstances.Empty();
@@ -1862,8 +1868,10 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// Update the streaming manager.
 		GStreamingManager->AddLevel( Level );
+#endif
 
 		if ( TargetLevel )
 		{

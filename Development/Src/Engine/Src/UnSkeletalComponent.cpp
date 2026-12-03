@@ -1472,12 +1472,14 @@ void USkeletalMeshComponent::AttachComponent(UActorComponent* Component,FName Bo
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Notify the texture streaming system about the new component
 	const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(Component);
 	if ( Primitive )
 	{
 		GStreamingManager->NotifyPrimitiveAttached( Primitive, DPT_Spawned );
 	}
+#endif
 }
 
 /**
@@ -1527,12 +1529,14 @@ void USkeletalMeshComponent::DetachComponent(UActorComponent* Component)
 		{
 			if(Attachments(AttachmentIndex).Component == Component)
 			{
+#if !UE3_RETAIL_TD
 				// Notify the texture streaming system
 				const UPrimitiveComponent* Primitive = ConstCast<UPrimitiveComponent>(Component);
 				if ( Primitive )
 				{
 					GStreamingManager->NotifyPrimitiveDetached( Primitive );
 				}
+#endif
 
 				// This attachment is the specified component, detach it from the scene and remove it from the attachments array.
 				Component->ConditionalDetach();
@@ -4225,9 +4229,11 @@ void USkeletalMeshComponent::SetSkeletalMesh(USkeletalMesh* InSkelMesh, UBOOL bK
 	InitMorphTargets();
 	InitLODInfos();
 
+#if !UE3_RETAIL_TD
 	// Notify the streaming system. Don't use Update(), because this may be the first time the mesh has been set
 	// and the component may have to be added to the streaming system for the first time.
 	GStreamingManager->NotifyPrimitiveAttached( this, DPT_Spawned );
+#endif
 
 #if _XBOX && TRACE_SETSKELMESH
 	XTraceStopRecording();

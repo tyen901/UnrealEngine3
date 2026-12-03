@@ -2998,9 +2998,11 @@ UBOOL UStaticMeshComponent::SetStaticMesh(UStaticMesh* NewMesh, UBOOL bForce)
 			InitComponentRBPhys(bFixed);
 		}
 
+#if !UE3_RETAIL_TD
 		// Notify the streaming system. Don't use Update(), because this may be the first time the mesh has been set
 		// and the component may have to be added to the streaming system for the first time.
 		GStreamingManager->NotifyPrimitiveAttached( this, DPT_Spawned );
+#endif
 		return TRUE;
 	}
 	return FALSE;

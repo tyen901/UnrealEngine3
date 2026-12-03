@@ -823,7 +823,9 @@ void UWorld::Init()
 
 	Levels.Empty(1);
 	Levels.AddItem( PersistentLevel );
+#if !UE3_RETAIL_TD
 	GStreamingManager->AddLevel( PersistentLevel );
+#endif
 
 	AWorldInfo* WorldInfo = GetWorldInfo();
 	for( INT ActorIndex=0; ActorIndex<PersistentLevel->Actors.Num(); ActorIndex++ )
@@ -1054,7 +1056,9 @@ UBOOL UWorld::EditorDestroyLevel( ULevel* ToDestroy )
 	check(ToDestroy);
 	check(ToDestroy != PersistentLevel);
 
+#if !UE3_RETAIL_TD
 	GStreamingManager->RemoveLevel( ToDestroy );
+#endif
 	Levels.RemoveItem(ToDestroy);
 	ToDestroy->ClearComponents();
 
@@ -2060,8 +2064,10 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 		}
 #endif
 
+#if !UE3_RETAIL_TD
 		// Notify the texture streaming system now that everything is set up.
 		GStreamingManager->AddLevel( Level );
+#endif
 	}
 
 	StreamingLevel->bIsVisible = !Level->bHasVisibilityRequestPending;
@@ -2163,7 +2169,9 @@ void UWorld::RemoveFromWorld( ULevelStreaming* StreamingLevel )
 		}
 
 		// Remove from the world's level array and destroy actor components.
+#if !UE3_RETAIL_TD
 		GStreamingManager->RemoveLevel( Level );
+#endif
 		Levels.RemoveItem(Level );
 		Level->ClearComponents();
 
