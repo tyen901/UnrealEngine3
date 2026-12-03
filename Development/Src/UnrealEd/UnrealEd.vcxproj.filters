@@ -654,6 +654,9 @@
     <ClCompile Include="Src\UnrealEdApp.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnrealEdAppFrame.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnrealEdEngine.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -678,6 +681,9 @@
     <ClCompile Include="Src\UnSkelMeshEdit.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnStaticMeshCreate.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnStaticMeshEdit.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -700,6 +706,9 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\Utils.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\WindowPlacement.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\Viewports.cpp">

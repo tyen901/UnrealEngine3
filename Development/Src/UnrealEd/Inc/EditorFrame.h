@@ -14,6 +14,13 @@ class USeqAct_Interp;
 #include "SimplygonMeshUtilities.h"
 #endif // #if WITH_SIMPLYGON
 
+typedef struct
+{
+	INT iValue;
+	FString String;
+	UClass*	pClass;
+} FGetInfoRet;
+
 class WxEditorFrame : public wxFrame, public FCallbackEventDevice
 {
 	// Used for dynamic creation of the window. This must be declared for any
@@ -47,7 +54,11 @@ protected:
 	 * Returns the localized caption for this frame window. It looks in the
 	 * editor's INI file to determine which localization file to use
 	 */
+#if UE3_RETAIL_TD
+	virtual FString GetLocalizedCaption();
+#else
 	virtual FString GetLocalizedCaption(FString levelName = TEXT(""));
+#endif
 
 public:
 	class WxButtonBar* ButtonBar;
@@ -224,7 +235,9 @@ public:
 	/**
 	 * Process events the editor frame is registered to (file change notifications)
 	 */
+#if !UE3_RETAIL_TD
 	void Send( ECallbackEventType InType, const FString& InString, UObject* InObject);
+#endif
 
 	/**
 	 * Helper function to enable and disable file listening that puts the file extensions local to one function
@@ -340,7 +353,9 @@ private:
 	/**
 	 * Override for handling custom windows messages from a wxWidget window.  We need to handle custom balloon notification messages.
 	 */
+#if !UE3_RETAIL_TD
 	virtual WXLRESULT MSWWindowProc(WXUINT nMsg, WXWPARAM wParam, WXLPARAM lParam);
+#endif
 
 	/**
 	 * Adds Matinees in the specified level to the Matinee list menu

@@ -222,29 +222,6 @@ void FSkeletalMeshVertexInfluences::InitRHI()
  * Releases the index buffer's render resources.
  */	
 /**
- * Creates a new index buffer
- */
-void FMultiSizeIndexContainer::CreateIndexBuffer(BYTE DataTypeSize)
-{
-	check( IndexBuffer == NULL );
-
-	this->DataTypeSize = DataTypeSize;
-
-	if (DataTypeSize == sizeof(WORD))
-	{
-		IndexBuffer = new FRawStaticIndexBuffer16or32<WORD>(NeedsCPUAccess);
-	}
-	else
-	{
-#if !DISALLOW_32BIT_INDICES
-		IndexBuffer = new FRawStaticIndexBuffer16or32<DWORD>(NeedsCPUAccess);
-#else
-		appErrorf( TEXT("When DISALLOW_32BIT_INDICES is defined, 32 bit indices should not be used") );
-#endif
-	}
-}
-
-/**
  * Repopulates the index buffer
  */
 void FMultiSizeIndexContainer::RebuildIndexBuffer( const FMultiSizeIndexContainerData& InData )
@@ -714,49 +691,6 @@ void FSkeletalMeshSourceData::Serialize( FArchive& Ar, USkeletalMesh* SkeletalMe
 /*-----------------------------------------------------------------------------
 USkeletalMesh
 -----------------------------------------------------------------------------*/
-
-/**
-* Calculate max # of bone influences used by this skel mesh chunk
-*/
-void FSkelMeshChunk::CalcMaxBoneInfluences()
-{
-	// if we only have rigid verts then there is only one bone
-	MaxBoneInfluences = 1;
-	// iterate over all the soft vertices for this chunk and find max # of bones used
-	for( INT VertIdx=0; VertIdx < SoftVertices.Num(); VertIdx++ )
-	{
-		FSoftSkinVertex& SoftVert = SoftVertices(VertIdx);
-
-		// calc # of bones used by this soft skinned vertex
-		INT BonesUsed=0;
-		for( INT InfluenceIdx=0; InfluenceIdx < MAX_INFLUENCES; InfluenceIdx++ )
-		{
-			if( SoftVert.InfluenceWeights[InfluenceIdx] > 0 )
-			{
-				BonesUsed++;
-			}
-		}
-		// reorder bones so that there aren't any unused influence entries within the [0,BonesUsed] range
-		for( INT InfluenceIdx=0; InfluenceIdx < BonesUsed; InfluenceIdx++ )
-		{
-			if( SoftVert.InfluenceWeights[InfluenceIdx] == 0 )
-			{
-                for( INT ExchangeIdx=InfluenceIdx+1; ExchangeIdx < MAX_INFLUENCES; ExchangeIdx++ )
-				{
-                    if( SoftVert.InfluenceWeights[ExchangeIdx] != 0 )
-					{
-						Exchange(SoftVert.InfluenceWeights[InfluenceIdx],SoftVert.InfluenceWeights[ExchangeIdx]);
-						Exchange(SoftVert.InfluenceBones[InfluenceIdx],SoftVert.InfluenceBones[ExchangeIdx]);
-						break;
-					}
-				}
-			}
-		}
-
-		// maintain max bones used
-		MaxBoneInfluences = Max(MaxBoneInfluences,BonesUsed);			
-	}
-}
 
 /*-----------------------------------------------------------------------------
 	USkeletalMesh

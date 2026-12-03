@@ -551,7 +551,7 @@
  *
  */
 #ifndef WITH_EASYHOOK
-#define WITH_EASYHOOK ( _WINDOWS )
+#define WITH_EASYHOOK ( _WINDOWS && !UE3_RETAIL_TD )
 #endif
 
 /**

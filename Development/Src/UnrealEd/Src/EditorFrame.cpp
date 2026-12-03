@@ -1349,117 +1349,6 @@ BEGIN_EVENT_TABLE( WxEditorFrame, wxFrame )
 
 END_EVENT_TABLE()
 
-// Used for dynamic creation of the window. This must be declared for any
-// subclasses of WxEditorFrame
-IMPLEMENT_DYNAMIC_CLASS(WxEditorFrame,wxFrame);
-
-/**
- * Default constructor. Construction is a 2 phase process: class creation
- * followed by a call to Create(). This is required for dynamically determining
- * which editor frame class to create for the editor's main frame.
- */
-WxEditorFrame::WxEditorFrame() :
-	ViewportContainer( NULL ),
-	DlgFolderList( NULL )
-{
-	MainMenuBar = NULL;
-	MainToolBar = NULL;
-	DragGridMenu = NULL;
-	RotationGridMenu = NULL;
-	AutoSaveOptionsMenu = NULL;
-	ButtonBar = NULL;
-	ViewportConfigData = NULL;
-	bViewportResizeTogether = TRUE;
-	bShouldUpdateUI = FALSE;
-
-	FramePos.x = -1;
-	FramePos.y = -1;
-	FrameSize.Set( -1, -1 );
-	bFrameMaximized = TRUE;
-
-	// Set default grid sizes, powers of two
-	for( INT i = 0 ; i < FEditorConstraints::MAX_GRID_SIZES ; ++i )
-	{
-		GEditor->Constraints.GridSizes[i] = (float)(1 << i);
-	}
-
-}
-
-/**
- * Part 2 of the 2 phase creation process. First it loads the localized caption.
- * Then it creates the window with that caption. And finally finishes the
- * window initialization
- */
-void WxEditorFrame::Create()
-{
-	wxString Caption = *GetLocalizedCaption();
-
-	GConfig->GetInt( TEXT("EditorFrame"), TEXT("FramePos.x"), (INT&)FramePos.x, GEditorUserSettingsIni );
-	GConfig->GetInt( TEXT("EditorFrame"), TEXT("FramePos.y"), (INT&)FramePos.y, GEditorUserSettingsIni );
-	GConfig->GetInt( TEXT("EditorFrame"), TEXT("FrameSize.x"), (INT&)FrameSize.x, GEditorUserSettingsIni );
-	GConfig->GetInt( TEXT("EditorFrame"), TEXT("FrameSize.y"), (INT&)FrameSize.y, GEditorUserSettingsIni );
-	GConfig->GetBool( TEXT("EditorFrame"), TEXT("ViewportResizeTogether"), bViewportResizeTogether, GEditorUserSettingsIni );
-
-	// Ensure that the window doesn't overlap the windows toolbar
-	FWindowUtil::ForceTopLeftPosOffToolbar( FramePos.x, FramePos.y );
-
-	// Assert if this fails
-	const bool bSuccess = wxFrame::Create( NULL, -1, Caption, FramePos, FrameSize );
-	check( bSuccess );
-
-	for( INT StatusBarIndex = 0; StatusBarIndex < SB_Max; ++StatusBarIndex )
-	{
-		StatusBars[ StatusBarIndex ] = NULL;
-	}
-
-	HWND WindowHnd = (HWND)this->GetHandle();
-	if( WindowHnd )
-	{
-		// Set the window icon
-		{
-			extern INT GEditorIcon;
-
-			// @todo: Ideally we could set the icon a bit earlier, or adjust the window class's icon before the window is created
-			// @todo: Consider using wxIcon and wxFrame::SetIcon here instead (which will propagate icons to child windows)
-			HICON EditorIconHandle = LoadIcon( hInstance, MAKEINTRESOURCE( GEditorIcon ) );
-			if( EditorIconHandle != NULL )
-			{
-				::SendMessage( WindowHnd, WM_SETICON, (WPARAM)ICON_SMALL, (LPARAM)EditorIconHandle );
-				::SendMessage( WindowHnd, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)EditorIconHandle );
-			}
-		}
-
-		// Make window foreground.
-		SetWindowPos( WindowHnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE );
-		SetWindowPos( WindowHnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE );
-	}
-	
-	//read constants from the 
-	InitWireframeConstants();
-
-	GCallbackEvent->Register(CALLBACK_FileChanged, this);
-
-	//turn on file notifications if we need to 
-	SetFileSystemNotifications(GEditor->AccessUserSettings().bAutoReimportTextures, GEditor->AccessUserSettings().bAutoReimportApexAssets);
-
-	// Set help text to appear in the 5th slot of the status bar
-	SetStatusBarPane(5);
-}
-
-/**
- * Returns the localized caption for this frame window. It looks in the
- * editor's INI file to determine which localization file to use
- */
-FString WxEditorFrame::GetLocalizedCaption(FString levelName)
-{
-	if(levelName == TEXT(""))
-	{
-		return FString::Printf(TEXT("Duke's Enormous Tool 2004"));
-	}
-
-	return FString::Printf(TEXT("Duke's Enormous Tool 2004: %s"), *levelName);
-}
-
 WxEditorFrame::~WxEditorFrame()
 {
 	GCallbackEvent->UnregisterAll(this);
@@ -1669,11 +1558,7 @@ void WxEditorFrame::SetStatusBarType( EStatusBar InStatusBar )
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void WxEditorFrame::Send(ECallbackEventType Event)
-{
-	//@todo RefreshCaption
-}
-
+#if !UE3_RETAIL_TD
 /** Handle global file changed events. */
 void WxEditorFrame::Send( ECallbackEventType InType, const FString& InString, UObject* InObject)
 {
@@ -1750,6 +1635,7 @@ void WxEditorFrame::Send( ECallbackEventType InType, const FString& InString, UO
 		}
 	}
 }
+#endif
 
 /**
  * Helper function to enable and disable file listening that puts the file extensions local to one function
@@ -1761,22 +1647,6 @@ void WxEditorFrame::SetFileSystemNotifications(const UBOOL bTextureListenOnOff, 
 #if WITH_MANAGED_CODE
 	SetFileSystemNotificationsForEditor(bTextureListenOnOff, bApexListenOnOff);
 #endif
-}
-
-/**
- * Updates the application's title bar caption.
- */
-void WxEditorFrame::RefreshCaption(const FFilename* LevelFilename)
-{
-	FString BaseCaption;
-	
-	if(LevelFilename->Len() > 0)
-		BaseCaption = GetLocalizedCaption(*LevelFilename);
-	else
-		BaseCaption = GetLocalizedCaption(TEXT("Untitled"));
-
-	//const FString CaptionWithLevel = *FString::Printf( LocalizeSecure(LocalizeUnrealEd("UnrealEdCaption_F"), (LevelFilename->Len()?*LevelFilename->GetBaseFilename():*LocalizeUnrealEd("Untitled")), *BaseCaption) );
-	SetTitle( *BaseCaption );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -8839,6 +8709,7 @@ void WxEditorFrame::PlayFromHere(INT WhichConsole, const UBOOL bPlayInViewport, 
 	GUnrealEd->PlayMap(&StartLocation, StartRotation, WhichConsole, MyViewportIndex, bUseMobilePreview);
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Override for handling custom windows messages from a wxWidget window.  We need to handle custom balloon notification messages.
  */
@@ -8868,7 +8739,7 @@ WXLRESULT WxEditorFrame::MSWWindowProc(WXUINT nMsg, WXWPARAM wParam, WXLPARAM lP
 		return wxFrame::MSWWindowProc(nMsg, wParam, lParam );
 	}
 }
-
+#endif
 
 void WxEditorFrame::MenuPlayFromHereInEditor( wxCommandEvent& In )
 {

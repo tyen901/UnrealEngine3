@@ -18,6 +18,8 @@ class WxDlgGeometryTools;
 class WxDlgStaticMeshTools;
 class WxDlgMapCheck;
 class WxDlgLightingResults;
+class WxDlgLoadErrors;
+class WxDlgSurfaceProperties;
 class WxDlgLightingBuildInfo;
 class WxDlgStaticMeshLightingInfo;
 class WxStartupTipDialog;
@@ -36,7 +38,7 @@ class WxDlgCreateMeshProxy;
 	typedef _HOOK_TRACE_INFO_* TRACED_HOOK_HANDLE;
 #endif
 
-#include "../../Unrealed/src/ConvexDecompTool.h"
+#include "../Src/ConvexDecompTool.h"
 
 /*-----------------------------------------------------------------------------
 	FAutoConvexCollision

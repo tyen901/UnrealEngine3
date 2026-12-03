@@ -1,0 +1,169 @@
+diff --git a/include/wx/evtloop.h b/include/wx/evtloop.h
+--- a/include/wx/evtloop.h
++++ b/include/wx/evtloop.h
+@@ -14,6 +14,10 @@
+ 
+ #include "wx/utils.h"
+ 
++#ifdef __WXMSW__
++    #include "wx/msw/wrapwin.h"
++#endif
++
+ class WXDLLIMPEXP_FWD_CORE wxEventLoop;
+ 
+ // ----------------------------------------------------------------------------
+@@ -40,6 +44,19 @@
+ 
+     // dispatch a single event, return false if we should exit from the loop
+     virtual bool Dispatch() = 0;
++
++#ifdef __WXMSW__
++    class wxUnrealCallbacks
++    {
++    public:
++        virtual ~wxUnrealCallbacks() { }
++        virtual bool IsUnrealWindowHandle(HWND hwnd) const = 0;
++        virtual bool IsRequestingExit() const = 0;
++        virtual void SetRequestingExit(bool requestingExit) = 0;
++    };
++
++    static void SetUnrealCallbacks(wxUnrealCallbacks *callbacks);
++#endif
+ 
+     // return currently active (running) event loop, may be NULL
+     static wxEventLoop *GetActive() { return ms_activeLoop; }
+diff --git a/include/wx/msw/app.h b/include/wx/msw/app.h
+--- a/include/wx/msw/app.h
++++ b/include/wx/msw/app.h
+@@ -30,6 +30,8 @@
+ public:
+     wxApp();
+     virtual ~wxApp();
++
++    virtual void TickUnreal() { }
+ 
+     // override base class (pure) virtuals
+     virtual bool Initialize(int& argc, wxChar **argv);
+diff --git a/include/wx/msw/evtloop.h b/include/wx/msw/evtloop.h
+--- a/include/wx/msw/evtloop.h
++++ b/include/wx/msw/evtloop.h
+@@ -26,6 +26,9 @@
+     // implement base class pure virtuals
+     virtual bool Pending() const;
+     virtual bool Dispatch();
++
++    // The main wx app drives the engine; nested modal loops still use Run().
++    virtual int MainRun();
+ 
+     // MSW-specific methods
+     // --------------------
+diff --git a/src/common/appcmn.cpp b/src/common/appcmn.cpp
+--- a/src/common/appcmn.cpp
++++ b/src/common/appcmn.cpp
+@@ -309,7 +309,11 @@
+ {
+     wxEventLoopTiedPtr mainLoop(&m_mainLoop, new wxEventLoop);
+ 
++#ifdef __WXMSW__
++    return m_mainLoop->MainRun();
++#else
+     return m_mainLoop->Run();
++#endif
+ }
+ 
+ void wxAppBase::ExitMainLoop()
+diff --git a/src/msw/evtloop.cpp b/src/msw/evtloop.cpp
+--- a/src/msw/evtloop.cpp
++++ b/src/msw/evtloop.cpp
+@@ -53,6 +53,12 @@
+ // ============================================================================
+ 
+ wxWindowMSW *wxEventLoop::ms_winCritical = NULL;
++static wxEventLoopBase::wxUnrealCallbacks *gs_unrealCallbacks = NULL;
++
++void wxEventLoopBase::SetUnrealCallbacks(wxUnrealCallbacks *callbacks)
++{
++    gs_unrealCallbacks = callbacks;
++}
+ 
+ // ----------------------------------------------------------------------------
+ // ctor/dtor
+@@ -102,6 +108,9 @@
+     // children which themselves were not created by wx (i.e. wxActiveX control children)
+     if ( !wndThis )
+     {
++        if ( !gs_unrealCallbacks || gs_unrealCallbacks->IsUnrealWindowHandle(hwnd) )
++            return false;
++
+         while ( hwnd && (::GetWindowLong(hwnd, GWL_STYLE) & WS_CHILD ))
+         {
+             hwnd = ::GetParent(hwnd);
+@@ -191,6 +200,52 @@
+ // wxEventLoop running and exiting
+ // ----------------------------------------------------------------------------
+ 
++int wxEventLoop::MainRun()
++{
++    wxCHECK_MSG( !IsRunning(), -1, _T("can't reenter a message loop") );
++    wxEventLoopActivator activate(this);
++
++    for ( ;; )
++    {
++#if wxUSE_THREADS
++        wxMutexGuiLeaveOrEnter();
++#endif
++        OnNextIteration();
++
++        wxCHECK_MSG( gs_unrealCallbacks, -1, _T("Unreal callbacks must be registered") );
++        do
++        {
++            if ( wxTheApp )
++            {
++                wxTheApp->TickUnreal();
++                wxTheApp->ProcessIdle();
++            }
++        } while ( !Pending() && !gs_unrealCallbacks->IsRequestingExit() && !m_shouldExit );
++
++        if ( m_shouldExit )
++        {
++            while ( Pending() )
++                Dispatch();
++
++            gs_unrealCallbacks->SetRequestingExit(true);
++            return m_exitcode;
++        }
++
++        while ( Pending() )
++        {
++            if ( !Dispatch() )
++            {
++                gs_unrealCallbacks->SetRequestingExit(true);
++                break;
++            }
++        }
++
++        OnNextIteration();
++        if ( gs_unrealCallbacks->IsRequestingExit() )
++            return m_exitcode;
++    }
++}
++
+ // ----------------------------------------------------------------------------
+ // wxEventLoopManual customization
+ // ----------------------------------------------------------------------------
+diff --git a/include/wx/object.h b/include/wx/object.h
+--- a/include/wx/object.h
++++ b/include/wx/object.h
+@@ -158,8 +158,10 @@
+     DECLARE_DYNAMIC_CLASS(name)
+ 
+ #define DECLARE_DYNAMIC_CLASS(name)                                           \
+-    DECLARE_ABSTRACT_CLASS(name)                                              \
+-    static wxObject* wxCreateObject();
++    public:                                                                   \
++        static wxClassInfo ms_classInfo;                                      \
++        virtual wxClassInfo *GetClassInfo() const;                             \
++        static wxObject* wxCreateObject();
+ 
+ #define DECLARE_CLASS(name) DECLARE_DYNAMIC_CLASS(name)
+ 

@@ -1137,6 +1137,12 @@
     <ClCompile Include="Src\UnSkeletalRenderGPUSkin.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnSkeletalRequiredBones.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnSkeletalMeshSkinningBuild.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnSkeletalTools.cpp">
       <Filter>Src</Filter>
     </ClCompile>

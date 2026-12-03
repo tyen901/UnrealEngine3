@@ -77,13 +77,6 @@ enum EPIVButtons
 	PIV_Stop
 };
 
-typedef struct
-{
-	INT iValue;
-	FString String;
-	UClass*	pClass;
-} FGetInfoRet;
-
 class FListViewSortOptions
 {
 public:
@@ -114,8 +107,8 @@ struct WxButtonCollection
 
 // unrealed stuff
 
-#include "..\..\core\inc\unmsg.h"
-#include "..\src\GeomFitUtils.h"
+#include "UnMsg.h"
+#include "../Src/GeomFitUtils.h"
 
 extern class UUnrealEdEngine* GUnrealEd;
 
@@ -136,7 +129,7 @@ extern class UUnrealEdEngine* GUnrealEd;
 #include "StatusBars.h"
 #include "FCallbackDeviceEditor.h"
 #include "EditorFrame.h"
-#include "..\..\Launch\Inc\LaunchApp.h"
+#include "../../Launch/Inc/LaunchApp.h"
 #include "UnrealEdApp.h"
 #include "Wizards.h"
 #include "SpeedTreeEditor.h"

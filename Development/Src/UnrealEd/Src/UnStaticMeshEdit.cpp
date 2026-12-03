@@ -12,9 +12,6 @@
 
 UBOOL GBuildStaticMeshCollision = 1;
 
-/** Compare function used to sort non-indexed triangles by texture/polyflags. */
-IMPLEMENT_COMPARE_CONSTREF( FStaticMeshTriangle, UnStaticMeshEdit, { return (A.MaterialIndex - B.MaterialIndex); } )
-
 static FLOAT MeshToPrimTolerance = 0.001f;
 
 /** Floating point comparitor */
@@ -254,47 +251,6 @@ void AddConvexGeomFromVertices( const TArray<FVector>& Verts, FKAggregateGeom* A
 	ConvexElem->VertexData = Verts;
 	ConvexElem->GenerateHullData();
 }
-
-/**
- * Creates a static mesh object from raw triangle data.
- */
-UStaticMesh* CreateStaticMesh(TArray<FStaticMeshTriangle>& Triangles,TArray<FStaticMeshElement>& Materials,UObject* InOuter,FName InName)
-{
-	const UPackage* Package = InOuter->GetOutermost();
-	if ( Package->PackageFlags & PKG_Cooked )
-	{
-		appMsgf( AMT_OK, *LocalizeUnrealEd("Error_OperationDisallowedOnCookedContent") );
-		return NULL;
-	}
-
-	// Create the UStaticMesh object.
-	FStaticMeshComponentReattachContext	ComponentReattachContext(FindObject<UStaticMesh>(InOuter,*InName.ToString()));
-	UStaticMesh*						StaticMesh = new(InOuter,InName,RF_Public|RF_Standalone) UStaticMesh;
-
-	// Add one LOD for the base mesh
-	new(StaticMesh->LODModels) FStaticMeshRenderData();
-	StaticMesh->LODInfo.AddItem(FStaticMeshLODInfo());
-
-	Sort<USE_COMPARE_CONSTREF(FStaticMeshTriangle,UnStaticMeshEdit)>(&Triangles(0),Triangles.Num());
-
-	StaticMesh->LODModels(0).RawTriangles.RemoveBulkData();
-	StaticMesh->LODModels(0).RawTriangles.Lock(LOCK_READ_WRITE);
-	void* RawTriangleData = StaticMesh->LODModels(0).RawTriangles.Realloc(Triangles.Num());
-	check( StaticMesh->LODModels(0).RawTriangles.GetBulkDataSize() == Triangles.Num() * Triangles.GetTypeSize() );
-	appMemcpy( RawTriangleData, Triangles.GetData(), StaticMesh->LODModels(0).RawTriangles.GetBulkDataSize() );
-	StaticMesh->LODModels(0).RawTriangles.Unlock();
-
-	for(UINT MaterialIndex = 0;MaterialIndex < (UINT)Materials.Num();MaterialIndex++)
-	{
-		new(StaticMesh->LODModels(0).Elements) FStaticMeshElement(Materials(MaterialIndex));
-	}
-
-	StaticMesh->Build();
-	StaticMesh->MarkPackageDirty();
-	return StaticMesh;
-
-}
-
 
 /**
  *Constructor, setting all values to usable defaults 

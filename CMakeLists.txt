@@ -4,6 +4,8 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
+option(UE3_BUILD_RETAIL_COLLADA_IMPORT "Build the retail COLLADA mesh import backends" OFF)
+option(UE3_BUILD_RETAIL_COLLADA_FACTORY "Build the native Win32 COLLADA factory and source-built wx dependency" OFF)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(runtime "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
@@ -615,6 +617,51 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         EditorShaderReflection
         advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
     )
+    # The mesh backends are separate from the retail editor factory registrar.
+    if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)
+        add_subdirectory(ThirdParty/UnrealEd/FCollada RetailFCollada EXCLUDE_FROM_ALL)
+        add_library(RetailColladaSkeletalMesh STATIC
+            "${stock_ue3}/UnrealEd/Src/UnColladaSkeletalMesh.cpp"
+            "${stock_ue3}/UnrealEd/Src/UnSkeletalMeshImport.cpp"
+            "${stock_ue3}/Engine/Src/UnSkeletalRequiredBones.cpp"
+            "${stock_ue3}/Engine/Src/UnSkeletalMeshSkinningBuild.cpp")
+        target_compile_features(RetailColladaSkeletalMesh PRIVATE cxx_std_20)
+        target_include_directories(RetailColladaSkeletalMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(RetailColladaSkeletalMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
+        target_compile_options(RetailColladaSkeletalMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+        target_link_libraries(RetailColladaSkeletalMesh PRIVATE RetailColladaGeometry)
+
+        add_library(RetailColladaStaticMesh STATIC
+            "${stock_ue3}/UnrealEd/Src/UnColladaStaticMesh.cpp")
+        target_compile_features(RetailColladaStaticMesh PRIVATE cxx_std_20)
+        target_include_directories(RetailColladaStaticMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(RetailColladaStaticMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
+        target_compile_options(RetailColladaStaticMesh PRIVATE $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+        target_link_libraries(RetailColladaStaticMesh PRIVATE RetailColladaGeometry)
+    endif()
+
+    if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
+        add_subdirectory(ThirdParty/UnrealEd/WxWidgets RetailWxWidgets)
+        add_library(RetailColladaFactory STATIC
+            "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"
+            "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp"
+            "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
+            "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp")
+        target_compile_features(RetailColladaFactory PRIVATE cxx_std_20)
+        target_include_directories(RetailColladaFactory PRIVATE
+            "${stock_ue3}/UnrealEd/Inc"
+            $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(RetailColladaFactory PRIVATE
+            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
+        target_compile_options(RetailColladaFactory PRIVATE
+            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+        target_link_libraries(RetailColladaFactory PRIVATE
+            RetailColladaStaticMesh RetailColladaSkeletalMesh RetailWxWidgets)
+        target_link_libraries(UE3RetailRuntime INTERFACE RetailColladaFactory)
+        get_target_property(retail_wx_runtime_dlls RetailWxWidgets RETAIL_RUNTIME_DLLS)
+        set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_wx_runtime_dlls})
+        add_library(UE3::RetailColladaFactory ALIAS RetailColladaFactory)
+    endif()
     target_link_libraries(UE3RetailRuntime INTERFACE $<TARGET_OBJECTS:RetailCoreCompression>)
     add_library(UE3::RetailRuntime ALIAS UE3RetailRuntime)
 endif()

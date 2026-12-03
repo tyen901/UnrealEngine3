@@ -70,7 +70,6 @@
 
 
 
-WxUnrealEdApp*		GApp;
 UUnrealEdEngine*	GUnrealEd;
 WxDlgAddSpecial*	GDlgAddSpecial;
 
@@ -365,60 +364,10 @@ void FAutoConvexCollision::SetCollisionTypeOnSelectedActors( BYTE InCollisionTyp
 	WxUnrealEdApp
 -----------------------------------------------------------------------------*/
 
-/**
- * Function for getting the editor frame window without knowing about it
- */
-class wxWindow* GetEditorFrame(void)
-{
-	return GApp->EditorFrame;
-}
-
 BEGIN_EVENT_TABLE( WxUnrealEdApp, wxApp )
 	EVT_KEY_DOWN( WxUnrealEdApp::KeyPressed )
 	EVT_NAVIGATION_KEY( WxUnrealEdApp::NavKeyPressed )
 END_EVENT_TABLE()
-
-/**
- * Uses INI file configuration to determine which class to use to create
- * the editor's frame. Will fall back to Epic's hardcoded frame if it is
- * unable to create the configured one properly
- */
-WxEditorFrame* WxUnrealEdApp::CreateEditorFrame(void)
-{
-	// Look up the name of the frame we are creating
-	FString EditorFrameName;
-	GConfig->GetString(TEXT("EditorFrame"),TEXT("FrameClassName"),
-		EditorFrameName,GEditorIni);
-	// In case the INI is messed up
-	if (EditorFrameName.Len() == 0)
-	{
-		EditorFrameName = TEXT("WxEditorFrame");
-	}
-	// Use the wxWindows' RTTI system to create the window
-	wxObject* NewObject = wxCreateDynamicObject(*EditorFrameName);
-	if (NewObject == NULL)
-	{
-		debugf(TEXT("Failed to create the editor frame class %s"),
-			*EditorFrameName);
-		debugf(TEXT("Falling back to WxEditorFrame"));
-		// Fallback to the default frame
-		NewObject = new WxEditorFrame();
-	}
-	// Make sure it's the right type too
-	if (wxDynamicCast(NewObject,WxEditorFrame) == NULL)
-	{
-		debugf(TEXT("Class %s is not derived from WxEditorFrame"),
-			*EditorFrameName);
-		debugf(TEXT("Falling back to WxEditorFrame"));
-		delete NewObject;
-		NewObject = new WxEditorFrame();
-	}
-	WxEditorFrame* Frame = wxDynamicCast(NewObject,WxEditorFrame);
-	check(Frame);
-	// Now do the window intialization
-	Frame->Create();
-	return Frame;
-}
 
 /**
  *  Updates text and value for various progress meters.

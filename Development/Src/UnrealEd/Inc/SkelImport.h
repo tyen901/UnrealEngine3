@@ -2,7 +2,7 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 /*-----------------------------------------------------------------------------
-	Data structures only used for importing PSA/PSK files.
+	Raw source data for skeletal mesh and animation import.
 -----------------------------------------------------------------------------*/
 
 #ifndef __SKELIMPORT_H__

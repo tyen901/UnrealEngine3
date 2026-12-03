@@ -4507,8 +4507,10 @@ class USkeletalMesh : public UObject
 		const TArray<FVertInfluence>& Influences, 
 		const TArray<FMeshWedge>& Wedges, 
 		const TArray<FMeshFace>& Faces, 
-		const TArray<FVector>& Points,
-		const FSkelMeshExtraInfluenceImportData* ExtraInfluenceData=NULL
+		const TArray<FVector>& Points
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		,const FSkelMeshExtraInfluenceImportData* ExtraInfluenceData=NULL
+#endif
 		);
 
 	/** Calculate the required bones for this LOD, including possible extra influences */

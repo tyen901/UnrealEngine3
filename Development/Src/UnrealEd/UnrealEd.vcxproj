@@ -241,6 +241,7 @@
     <ClCompile Include="Src\UnGeomModifiers.cpp" />
     <ClCompile Include="Src\UnLinkedObjEditor.cpp" />
     <ClCompile Include="Src\UnMeshEd.cpp" />
+    <ClCompile Include="Src\UnSkeletalMeshImport.cpp" />
     <ClCompile Include="Src\UnObjectTools.cpp" />
     <ClCompile Include="Src\UnPackageTools.cpp" />
     <ClCompile Include="Src\UnAnalyzeContent.cpp" />
@@ -251,6 +252,7 @@
     <ClCompile Include="Src\UnrealEd.cpp" />
     <ClCompile Include="Src\UnrealEdNames.cpp" />
     <ClCompile Include="Src\UnrealEdApp.cpp" />
+    <ClCompile Include="Src\UnrealEdAppFrame.cpp" />
     <ClCompile Include="Src\UnrealEdEngine.cpp" />
     <ClCompile Include="Src\UnrealEdMisc.cpp" />
     <ClCompile Include="Src\UnrealEdSrv.cpp" />
@@ -259,6 +261,7 @@
     <ClCompile Include="Src\UnSequenceDraw.cpp" />
     <ClCompile Include="Src\UnShadow.cpp" />
     <ClCompile Include="Src\UnSkelMeshEdit.cpp" />
+    <ClCompile Include="Src\UnStaticMeshCreate.cpp" />
     <ClCompile Include="Src\UnStaticMeshEdit.cpp" />
     <ClCompile Include="Src\UnTerrainEdit.cpp" />
     <ClCompile Include="Src\UnTexAlignTools.cpp" />
@@ -267,6 +270,7 @@
     <ClCompile Include="Src\USetMaterialUsageCommandlet.cpp" />
     <ClCompile Include="Src\UStripSourceCommandlet.cpp" />
     <ClCompile Include="Src\Utils.cpp" />
+    <ClCompile Include="Src\WindowPlacement.cpp" />
     <ClCompile Include="Src\UUnitTestCommandlet.cpp" />
     <ClCompile Include="Src\Viewports.cpp" />
     <ClCompile Include="Src\ViewportsContainer.cpp" />

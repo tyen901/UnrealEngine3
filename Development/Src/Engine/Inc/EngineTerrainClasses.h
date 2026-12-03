@@ -178,7 +178,7 @@ public:
 
 #if WITH_EDITOR
 	ULandscapeLayerInfoObject* GetLayerInfo(const TCHAR* LayerName, UPackage* Package = NULL, const TCHAR* SourceFilePath = NULL);
-	ULandscapeInfo* GetLandscapeInfo(UBOOL bSpawnNewActor = TRUE);
+	class ULandscapeInfo* GetLandscapeInfo(UBOOL bSpawnNewActor = TRUE);
 
 	virtual void PostScriptDestroyed();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);

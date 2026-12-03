@@ -310,6 +310,8 @@
     <ClCompile Include="Src\UnSkeletalRender.cpp" />
     <ClCompile Include="Src\UnSkeletalRenderCPUSkin.cpp" />
     <ClCompile Include="Src\UnSkeletalRenderGPUSkin.cpp" />
+    <ClCompile Include="Src\UnSkeletalRequiredBones.cpp" />
+    <ClCompile Include="Src\UnSkeletalMeshSkinningBuild.cpp" />
     <ClCompile Include="Src\UnSkeletalTools.cpp" />
     <ClCompile Include="Src\UnStandardObjectPropagator.cpp" />
     <ClCompile Include="Src\UnStatChart.cpp" />
