@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "BSPOps.h"
+#endif
 #include "EngineDecalClasses.h"
 #include "LevelUtils.h"
 #include "HModel.h"
@@ -55,6 +58,7 @@ void UModelComponent::BuildRenderData()
 		}
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	Edges.Empty();
 	for (INT EdgeIndex = 0; EdgeIndex < TheModel->Edges.Num(); ++EdgeIndex)
 	{
@@ -65,6 +69,7 @@ void UModelComponent::BuildRenderData()
 			Edges.AddItem(EdgeIndex);
 		}
 	}
+#endif
 
 	// Build the component's index buffer and compute each element's bounding box.
 	for(INT ElementIndex = 0;ElementIndex < Elements.Num();ElementIndex++)
@@ -103,6 +108,7 @@ void UModelComponent::BuildRenderData()
 					{
 						Element.BoundingBox += TheModel->Points(TheModel->Verts(Node.iVertPool + VertexIndex).pVertex);
 					}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 					const UINT BaseIndex = Node.iVertexIndex + Node.NumVertices * BackFace;
 					for (UINT VertexIndex = 2; VertexIndex < Node.NumVertices; ++VertexIndex)
 					{
@@ -113,6 +119,23 @@ void UModelComponent::BuildRenderData()
 					}
 					Element.MinVertexIndex = Min(BaseIndex, Element.MinVertexIndex);
 					Element.MaxVertexIndex = Max(BaseIndex + Node.NumVertices - 1, Element.MaxVertexIndex);
+#else
+					TScopedPointer<NodePolys> polys(NodePolys::create(TheModel, &Node));
+					for(INT PolyIndex = 0; PolyIndex < polys->Polys.Num(); PolyIndex++)
+					{
+						IndexPoly& Poly = polys->Polys(PolyIndex);
+						for (INT VertexIndex = 2; VertexIndex < Poly.Indices.Num(); VertexIndex++)
+						{
+							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(0) + polys->Vertices.Num() * BackFace);
+							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(VertexIndex) + polys->Vertices.Num() * BackFace);
+							IndexBuffer->Indices.AddItem(Node.iVertexIndex + Poly.Indices(VertexIndex - 1) + polys->Vertices.Num() * BackFace);
+							Element.NumTriangles++;
+ 
+							Element.MinVertexIndex = Min(Node.iVertexIndex + Poly.Indices(0) + polys->Vertices.Num() * BackFace, Element.MinVertexIndex);
+							Element.MaxVertexIndex = Max(Node.iVertexIndex + Poly.Indices(VertexIndex) + polys->Vertices.Num() * BackFace, Element.MaxVertexIndex);
+						}
+					}
+#endif
 				}
 			}
 		}

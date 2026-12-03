@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "BSPOps.h"
+#endif
 #include "UnModelResources.h"
 
 /*-----------------------------------------------------------------------------
@@ -598,6 +601,7 @@ FVector UModel::GetCenter()
 */
 INT UModel::BuildVertexBuffers()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	NumUniqueVertices = 0;
 	for (INT NodeIndex = 0; NodeIndex < Nodes.Num(); ++NodeIndex)
 	{
@@ -657,6 +661,80 @@ INT UModel::BuildVertexBuffers()
 		}
 	}
 	return NumUniqueVertices;
+#else
+	// Calculate the size of the vertex buffer and the base vertex index of each node.
+	INT NumVertices = 0;
+	for(INT NodeIndex = 0;NodeIndex < Nodes.Num();NodeIndex++)
+	{
+		FBspNode& Node = Nodes(NodeIndex);
+		FBspSurf& Surf = Surfs(Node.iSurf);
+		Node.iVertexIndex = NumVertices;
+		TScopedPointer<NodePolys> polys(NodePolys::create(this, &Node));
+		NumVertices += (Surf.PolyFlags & PF_TwoSided) ? (polys->Vertices.Num() * 2) : polys->Vertices.Num();
+	}
+
+	// size vertex buffer data
+	VertexBuffer.Vertices.Empty(NumVertices);
+	VertexBuffer.Vertices.Add(NumVertices);
+
+	if(NumVertices > 0)
+	{
+		// Initialize the vertex data
+		FModelVertex* DestVertex = (FModelVertex*)VertexBuffer.Vertices.GetData();
+		for(INT NodeIndex = 0;NodeIndex < Nodes.Num();NodeIndex++)
+		{
+			FBspNode& Node = Nodes(NodeIndex);
+			FBspSurf& Surf = Surfs(Node.iSurf);
+			const FVector& TextureBase = Points(Surf.pBase);
+			const FVector& TextureX = Vectors(Surf.vTextureU);
+			const FVector& TextureY = Vectors(Surf.vTextureV);
+
+			// Use the texture coordinates and normal to create an orthonormal tangent basis.
+			FVector TangentX = TextureX;
+			FVector TangentY = TextureY;
+			FVector TangentZ = Vectors(Surf.vNormal);
+			CreateOrthonormalBasis(TangentX,TangentY,TangentZ);
+
+			TScopedPointer<NodePolys> polys(NodePolys::create(this, &Node));
+			for (INT VertexIndex = 0; VertexIndex < polys->Vertices.Num(); ++VertexIndex)
+			{
+				FVector& Position = polys->Vertices(VertexIndex);
+				DestVertex->Position = Position;
+				DestVertex->TexCoord.X = ((Position - TextureBase) | TextureX) / 128.0f;
+				DestVertex->TexCoord.Y = ((Position - TextureBase) | TextureY) / 128.0f;
+				DestVertex->ShadowTexCoord = polys->ShadowTexCoords(VertexIndex);
+				DestVertex->TangentX = TangentX;
+				DestVertex->TangentZ = TangentZ;
+
+				// store the sign of the determinant in TangentZ.W
+				DestVertex->TangentZ.Vector.W = GetBasisDeterminantSign( TangentX, TangentY, TangentZ ) < 0 ? 0 : 255;
+
+				DestVertex++;
+			}
+
+			if(Surf.PolyFlags & PF_TwoSided)
+			{
+				for (INT VertexIndex = 0; VertexIndex < polys->Vertices.Num(); ++VertexIndex)
+				{
+					FVector& Position = polys->Vertices(VertexIndex);
+					DestVertex->Position = Position;
+					DestVertex->TexCoord.X = ((Position - TextureBase) | TextureX) / 128.0f;
+					DestVertex->TexCoord.Y = ((Position - TextureBase) | TextureY) / 128.0f;
+					DestVertex->ShadowTexCoord = polys->ShadowTexCoords(VertexIndex);
+					DestVertex->TangentX = TangentX;
+					DestVertex->TangentZ = -TangentZ;
+
+					// store the sign of the determinant in TangentZ.W
+					DestVertex->TangentZ.Vector.W = GetBasisDeterminantSign( TangentX, TangentY, -TangentZ ) < 0 ? 0 : 255;
+
+					DestVertex++;
+				}
+			}
+		}
+	}
+
+	return NumVertices;
+#endif
 }
 
 #endif
