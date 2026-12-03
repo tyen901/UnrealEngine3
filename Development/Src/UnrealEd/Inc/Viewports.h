@@ -29,6 +29,10 @@ namespace EditorViewportDefs
 	const FRotator DefaultPerspectiveViewRotation( (INT)( -15.0f * (32768.f / 180.f) ), 0, 0 );
 }
 
+#if UE3_RETAIL_TD
+#pragma pack(push, 4)
+#endif
+
 /**
  * The default values for a viewport within an FViewportConfig_Template.
  */
@@ -39,7 +43,11 @@ public:
 	virtual ~FViewportConfig_Viewport();
 
 	ELevelViewportType ViewportType;
+#if UE3_RETAIL_TD
+	QWORD ShowFlags;
+#else
 	EShowFlags ShowFlags;
+#endif
 
 	/** If FALSE, this viewport template is not being used within its owner config template. */
 	UBOOL bEnabled;
@@ -68,6 +76,10 @@ public:
 	/** The viewport templates within this config template. */
 	FViewportConfig_Viewport ViewportTemplates[4];
 };
+
+#if UE3_RETAIL_TD
+#pragma pack(pop)
+#endif
 
 
 
