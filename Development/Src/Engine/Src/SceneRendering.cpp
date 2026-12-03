@@ -239,7 +239,9 @@ FViewInfo::FViewInfo(const FSceneView* InView)
 		// The final effect should never render to the backbuffer if post-process AA is enabled.
 		UINT DPGIndex = SDPG_PostProcess;
 		INT FinalIdx = -1;
+#if !UE3_RETAIL_TD
 		UBOOL bHasPostProcessAA = FALSE;
+#endif
 		for( INT ProxyIdx=0; ProxyIdx < PostProcessSceneProxies.Num(); ProxyIdx++ )
 		{
 			if( PostProcessSceneProxies(ProxyIdx)->GetDepthPriorityGroup() == DPGIndex
@@ -247,10 +249,16 @@ FViewInfo::FViewInfo(const FSceneView* InView)
 			{
 				FinalIdx = ProxyIdx;
 				PostProcessSceneProxies(FinalIdx)->TerminatesPostProcessChain( FALSE );
+#if !UE3_RETAIL_TD
 				bHasPostProcessAA |= PostProcessSceneProxies(ProxyIdx)->HasPostProcessAA(*this);
+#endif
 			}
 		}
-		if (FinalIdx != -1 && !bHasPostProcessAA)
+		if (FinalIdx != INDEX_NONE
+#if !UE3_RETAIL_TD
+			&& !bHasPostProcessAA
+#endif
+			)
 		{
 			PostProcessSceneProxies(FinalIdx)->TerminatesPostProcessChain( TRUE );
 		}
@@ -277,7 +285,9 @@ void FViewInfo::Init()
 	LightInscatteringColor = FVector(0,0,0);
 	DominantDirectionalLightDirection = FVector(0,0,0);
 	FogMaxOpacity = 1;
+#if !UE3_RETAIL_TD
 	bRequiresPrevTransforms = (Family->ShowFlags & SHOW_TemporalAA) ? TRUE : FALSE;
+#endif
 
 	PostProcessSceneProxies.Empty();
 }
@@ -472,8 +482,10 @@ FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyCon
 	}
 #endif
 
+#if !UE3_RETAIL_TD
 	// Prepare Temporal AA shared memory, if necessary:
 	PrepareTemporalAAAllocation();
+#endif
 }
 
 /**
@@ -2679,8 +2691,10 @@ void FSceneRenderer::VisualizeSceneTexture()
 */
 void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 {
+#if !UE3_RETAIL_TD
 	// Apply temporal anti-aliasing before post processing, so that there won't be ghosting from blurring effects like DOF
 	RenderTemporalAA();
+#endif
 
 	// If all post process effects are in SDPG_PostProcess, then only one resolve is necessary after the scene is rendered.
 	if( bDeferPrePostProcessResolve )
@@ -2708,6 +2722,7 @@ void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// PostProcessAA
 	if(const FPostProcessAA* PostProcessAA = FPostProcessAA::GetDeferredObject())
 	{
@@ -2718,6 +2733,7 @@ void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 			PostProcessAA->Render(Views(ViewIndex));
 		}
 	}
+#endif
 
 #if !FINAL_RELEASE
 	ProcessAndRenderDebugOptions();
