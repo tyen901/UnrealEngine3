@@ -1400,8 +1400,10 @@ public:
 	 * @param Primitive - primitive component to update
 	 */
 	virtual void UpdatePrimitiveTransform(UPrimitiveComponent* Primitive) = 0;
+#if !UE3_RETAIL_TD
 	/** Updates the AffectingDominantLight property of a primitive. */
 	virtual void UpdatePrimitiveAffectingDominantLight(UPrimitiveComponent* Primitive, ULightComponent* NewAffectingDominantLight) {}
+#endif
 	/** 
 	 * Adds a new light component to the scene
 	 * 

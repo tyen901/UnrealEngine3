@@ -37,6 +37,7 @@ FLinearColor FLightSceneInfo::GetDirectIntensity(const FVector& Point) const
 	return Color;
 }
 
+#if !UE3_RETAIL_TD
 /** Composites the light's influence into an SH vector. */
 void FLightSceneInfo::CompositeInfluence(const FVector& Point, FSHVectorRGB& CompositeSH) const
 {
@@ -45,6 +46,7 @@ void FLightSceneInfo::CompositeInfluence(const FVector& Point, FSHVectorRGB& Com
 	const FSHVectorRGB LightEnvironment = SHBasisFunction(LightVector) * DirectIntensity;
 	CompositeSH += LightEnvironment;
 }
+#endif
 
 FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	: LightComponent(Component)
@@ -354,6 +356,7 @@ void FLightSceneInfo::Detach()
 	}
 }
 
+#if !UE3_RETAIL_TD
 void FLightSceneInfo::DetachPrimitiveShared(const FLightPrimitiveInteraction& Interaction) 
 {
 	FPrimitiveSceneInfo* PrimitiveSceneInfo = Interaction.GetPrimitiveSceneInfo();
@@ -430,6 +433,7 @@ void FLightSceneInfo::AttachPrimitiveShared(const FLightPrimitiveInteraction& In
 		}
 	}
 }
+#endif
 
 /** Determines whether two bounding spheres intersect. */
 FORCEINLINE UBOOL AreSpheresNotIntersecting(

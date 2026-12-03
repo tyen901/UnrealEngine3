@@ -45,7 +45,9 @@ public:
 	BITFIELD bHasViewDependentDPG : 1;
 	BITFIELD bStaticShadowing : 1;
 	BITFIELD bCastDynamicShadow : 1;
+#if !UE3_RETAIL_TD
 	BITFIELD bLightEnvironmentForceNonCompositeDynamicLights : 1;
+#endif
 #if !UE3_RETAIL_TD
 	BITFIELD bIgnoreNearPlaneIntersection : 1;
 #endif
@@ -240,9 +242,10 @@ public:
 	BITFIELD bCastShadowAsTwoSided : 1;
 #endif
 
+#if !UE3_RETAIL_TD
 	/** Whether to allow a preshadow (the static environment casting dynamic shadows on dynamic objects) onto this object. */
 	BITFIELD bAllowPreShadow : 1;
-
+#endif
 	/** True if the primitive receives lighting. */
 	BITFIELD bAcceptsLights : 1;
 
@@ -295,9 +298,10 @@ public:
 	/** Whether to render SHLightSceneInfo in the BasePass instead of as a separate pass after modulated shadows. */
 	BITFIELD	bRenderSHLightInBasePass : 1;
 
+#if !UE3_RETAIL_TD
 	/** The value of the Component->LightEnvironment->bForceNonCompositeDynamicLights; or TRUE if it has no light environment. */
 	BITFIELD	bLightEnvironmentForceNonCompositeDynamicLights : 1;
-
+#endif
 	/** If TRUE, the primitive has a custom occlusion bounds that should be used */
 	BITFIELD	bHasCustomOcclusionBounds : 1;
 
@@ -306,6 +310,7 @@ public:
 	BITFIELD bAllowShadowFade : 1;
 #endif
 
+#if !UE3_RETAIL_TD
 	/** Whether any dominant light is allowed to affect the primitive. */
 	BITFIELD bAllowDominantLightInfluence : 1;
 
@@ -317,7 +322,7 @@ public:
 
 	/** Contains the shadow factor used on translucency when bAllowDynamicShadowsOnTranslucency is FALSE. */
 	BITFIELD bTranslucencyShadowed : 1;
-
+#endif
 	/** This primitive already computed per bone velocity. */
 	BITFIELD bHasVelocity : 1;
 
@@ -379,9 +384,10 @@ public:
 	/** The light environment which the primitive is in. */
 	ULightEnvironmentComponent* LightEnvironment;
 
+#if !UE3_RETAIL_TD
 	/** The single dominant light that is allowed to affect this primitive, if any.  This is ignored if bAllowDominantLightInfluence == FALSE. */
 	const ULightComponent* AffectingDominantLight;
-
+#endif
 #if !UE3_RETAIL_TD
 	/** If specified, only OverrideLightComponent can affect the primitive. */
 	const ULightComponent* OverrideLightComponent;
@@ -408,12 +414,13 @@ public:
 	/** The spherical harmonic light to be rendered in the base pass, if any. */
 	const class FLightSceneInfo* SHLightSceneInfo;
 
+#if !UE3_RETAIL_TD
 	/** Shadowing factor applied to BrightestDominantLightSceneInfo. */
 	FLOAT DominantShadowFactor;
 
 	/** The brightest dominant light affecting this primitive. */
 	const class FLightSceneInfo* BrightestDominantLightSceneInfo;
-
+#endif
 	/** A primitive which this primitive is grouped with for projected shadows. */
 	UPrimitiveComponent* ShadowParent;
 

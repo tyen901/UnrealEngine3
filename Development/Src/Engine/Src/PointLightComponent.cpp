@@ -258,6 +258,7 @@ public:
 		SpotAngles = FVector2D(0, 0);
 	}
 
+#if !UE3_RETAIL_TD
 	virtual void DetachPrimitive(const FLightPrimitiveInteraction& Interaction) 
 	{
 		DetachPrimitiveShared(Interaction);
@@ -267,6 +268,7 @@ public:
 	{
 		AttachPrimitiveShared(Interaction);
 	}
+#endif
 
 #if !UE3_RETAIL_TD
 	/**

@@ -61,8 +61,10 @@ public:
 	UBOOL IsLightMapped() const { return bLightMapped; }
 	UBOOL IsDynamic() const { return bIsDynamic; }
 	UBOOL IsUncachedStaticLighting() const { return bUncachedStaticLighting; }
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if the primitive's static meshes should be added to the light's static draw lists. */
 	UBOOL ShouldAddStaticMeshesToLightingDrawLists() const;
+#endif
 	FLightSceneInfo *	GetLight() const { return LightSceneInfo; }
 	INT GetLightId() const { return LightId; }
 	FPrimitiveSceneInfo* GetPrimitiveSceneInfo() const { return PrimitiveSceneInfo; }

@@ -206,6 +206,7 @@ public:
 		SpotAngles = FVector2D(CosOuterCone, InvCosConeDifference);
 	}
 
+#if !UE3_RETAIL_TD
 	virtual void DetachPrimitive(const FLightPrimitiveInteraction& Interaction) 
 	{
 		DetachPrimitiveShared(Interaction);
@@ -215,6 +216,7 @@ public:
 	{
 		AttachPrimitiveShared(Interaction);
 	}
+#endif
 
 	virtual FLinearColor GetDirectIntensity(const FVector& Point) const
 	{

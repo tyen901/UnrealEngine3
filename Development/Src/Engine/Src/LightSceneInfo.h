@@ -365,6 +365,7 @@ public:
 
 	virtual FLinearColor GetDirectIntensity(const FVector& Point) const;
 
+#if !UE3_RETAIL_TD
 	/** Composites the light's influence into an SH vector. */
 	virtual void CompositeInfluence(const FVector& Point, FSHVectorRGB& CompositeSH) const;
 
@@ -372,6 +373,7 @@ public:
 	{
 		return NULL;
 	}
+#endif
 
 	virtual FPlane GetShadowPlane() const { return FPlane(0,0,1,0); }
 
@@ -419,8 +421,10 @@ public:
 
 protected:
 
+#if !UE3_RETAIL_TD
 	void DetachPrimitiveShared(const FLightPrimitiveInteraction& Interaction);
 	void AttachPrimitiveShared(const FLightPrimitiveInteraction& Interaction);
+#endif
 
 	inline BYTE GetEffectiveShadowFilterQuality(UBOOL bRenderingBeforeLight) const
 	{

@@ -33,6 +33,11 @@ class FScene;
 
 /** max DPG for scene rendering */
 enum { SDPG_MAX_SceneRender = SDPG_PostProcess };
+#if UE3_RETAIL_TD
+enum { LightSceneDPGCount = SDPG_MAX };
+#else
+enum { LightSceneDPGCount = SDPG_MAX_SceneRender };
+#endif
 
 // Dependencies.
 #include "StaticBoundShaderState.h"
@@ -1169,7 +1174,9 @@ public:
 	virtual void AddPrimitive(UPrimitiveComponent* Primitive);
 	virtual void RemovePrimitive(UPrimitiveComponent* Primitive, UBOOL bWillReattach);
 	virtual void UpdatePrimitiveTransform(UPrimitiveComponent* Primitive);
+#if !UE3_RETAIL_TD
 	virtual void UpdatePrimitiveAffectingDominantLight(UPrimitiveComponent* Primitive, ULightComponent* NewAffectingDominantLight);
+#endif
 	virtual void AddLight(ULightComponent* Light);
 	virtual void RemoveLight(ULightComponent* Light);
 	virtual void UpdateLightTransform(ULightComponent* Light);

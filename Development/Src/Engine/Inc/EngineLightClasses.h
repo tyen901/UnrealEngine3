@@ -748,6 +748,9 @@ public:
 protected:
     BITFIELD bEnabled:1;
 public:
+#if UE3_RETAIL_TD
+    FLOAT LastRenderTime;
+#else
     BITFIELD bForceNonCompositeDynamicLights:1;
     BITFIELD bAllowDynamicShadowsOnTranslucency:1;
 protected:
@@ -757,21 +760,19 @@ protected:
     class ULightComponent* AffectingDominantLight;
     TArrayNoInit<class UPrimitiveComponent*> AffectedComponents;
 public:
+#endif
     //## END PROPS LightEnvironmentComponent
 
     void SetEnabled(UBOOL bNewEnabled);
     UBOOL IsEnabled() const;
-    DECLARE_FUNCTION(execSetEnabled)
-    {
-        P_GET_UBOOL(bNewEnabled);
-        P_FINISH;
-        this->SetEnabled(bNewEnabled);
-    }
+    DECLARE_FUNCTION(execSetEnabled);
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execIsEnabled)
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsEnabled();
     }
+#endif
     DECLARE_CLASS(ULightEnvironmentComponent,UActorComponent,0,Engine)
 	/**
 	 * Signals to the light environment that a light has changed, so the environment may need to be updated.
@@ -779,6 +780,7 @@ public:
 	 */
 	virtual void UpdateLight(const ULightComponent* Light) {}
 
+#if !UE3_RETAIL_TD
 	// Methods that update AffectedComponents
 	void AddAffectedComponent(UPrimitiveComponent* NewComponent);
 	void RemoveAffectedComponent(UPrimitiveComponent* OldComponent);
@@ -794,6 +796,7 @@ public:
 
 	/** Adds lights that affect this Light Environment to RelevantLightList. */
 	virtual void AddRelevantLights(TArray<ALight*>& RelevantLightList, UBOOL bDominantOnly) const {}
+#endif
 
 	friend class FDynamicLightEnvironmentState;
 	friend void DrawLightEnvironmentDebugInfo(const FSceneView* View,FPrimitiveDrawInterface* PDI);
@@ -995,7 +998,9 @@ AUTOGENERATE_FUNCTION(UPointLightComponent,-1,execSetTranslation);
 #if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(USpotLightComponent,-1,execSetRotation);
 #endif
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execIsEnabled);
+#endif
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execSetEnabled);
 AUTOGENERATE_FUNCTION(UDynamicLightEnvironmentComponent,-1,execResetEnvironment);
 
@@ -1074,7 +1079,9 @@ FNativeFunctionLookup GEngineUSpotLightComponentNatives[] =
 
 FNativeFunctionLookup GEngineULightEnvironmentComponentNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(ULightEnvironmentComponent, execIsEnabled)
+#endif
 	MAP_NATIVE(ULightEnvironmentComponent, execSetEnabled)
 	{NULL, NULL}
 };

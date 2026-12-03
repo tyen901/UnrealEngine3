@@ -133,10 +133,17 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 
 	if( bRelevant )
 	{
+#if UE3_RETAIL_TD
+		for (INT ElementIndex = 0; ElementIndex < PrimitiveSceneInfo->StaticMeshes.Num(); ++ElementIndex)
+		{
+			FMeshLightingDrawingPolicyFactory::AddStaticMesh(
+				PrimitiveSceneInfo->Scene, &PrimitiveSceneInfo->StaticMeshes(ElementIndex), LightSceneInfo);
+		}
+#endif
 		// Create the light interaction.
 		FLightPrimitiveInteraction* Interaction = new FLightPrimitiveInteraction(LightSceneInfo,PrimitiveSceneInfo,bDynamic,bLightMapped);
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if (GIsEditor)
 		{
@@ -163,6 +170,7 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 		// Attach the light to the primitive.
 		LightSceneInfo->AttachPrimitive(*Interaction);
 
+#if !UE3_RETAIL_TD
 		if (Interaction->ShouldAddStaticMeshesToLightingDrawLists())
 		{
 			// Attach the light to the primitive's static meshes.
@@ -175,7 +183,6 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 					);
 			}
 
-#if !UE3_RETAIL_TD
 			// Also handle static meshes for decal interactions
 			for( INT DecalIdx = 0; DecalIdx < PrimitiveSceneInfo->Proxy->Decals[FPrimitiveSceneProxy::STATIC_DECALS].Num(); DecalIdx++ )
 			{
@@ -189,8 +196,8 @@ void FLightPrimitiveInteraction::Create(FLightSceneInfo* LightSceneInfo,FPrimiti
 						);				
 				}
 			}
-#endif
 		}
+#endif
 	}
 
 #if !UE3_RETAIL_TD
@@ -217,6 +224,7 @@ void FLightPrimitiveInteraction::Destroy(FLightPrimitiveInteraction* LightPrimit
 	delete LightPrimitiveInteraction;
 }
 
+#if !UE3_RETAIL_TD
 /** Returns TRUE if the primitive's static meshes should be added to the light's static draw lists. */
 UBOOL FLightPrimitiveInteraction::ShouldAddStaticMeshesToLightingDrawLists() const
 {
@@ -230,6 +238,7 @@ UBOOL FLightPrimitiveInteraction::ShouldAddStaticMeshesToLightingDrawLists() con
 		// This happens if a light environment is applied to a static mesh, because the DLE directional light is set as DynamicLightSceneInfo
 		|| !bIsDominantLight && PrimitiveSceneInfo->DynamicLightSceneInfo != LightSceneInfo;
 }
+#endif
 
 #if !FINAL_RELEASE
 static TArray<FString> UnbuiltInteractionsLightLog;
@@ -546,7 +555,7 @@ FLightPrimitiveInteraction::~FLightPrimitiveInteraction()
 	}
 #endif
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 	if (!PrimitiveSceneInfo->Proxy->IsHiddenGame() && IsDominantLightType(LightSceneInfo->LightType))
 	{
 		checkSlow(PrimitiveSceneInfo->NumAffectingDominantLights > 0);

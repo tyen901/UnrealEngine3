@@ -76,7 +76,7 @@ public:
 	UBOOL bInViewFrustum;
 
 	/** Information about the light in each DPG. */
-	FDPGInfo DPGInfo[SDPG_MAX_SceneRender];
+	FDPGInfo DPGInfo[LightSceneDPGCount];
 	
 	/** Whether each shadow in the corresponding FVisibleLightInfo::AllProjectedShadows array is visible. */
 	TBitArray<SceneRenderingBitArrayAllocator> ProjectedShadowVisibilityMap;
@@ -92,7 +92,7 @@ public:
 	/** Check whether the Light has visible lit primitives in any DPG */
 	UBOOL HasVisibleLitPrimitives() const 
 	{ 
-		for (UINT DPGIndex=0;DPGIndex<SDPG_MAX_SceneRender;++DPGIndex)
+		for (UINT DPGIndex=0;DPGIndex<ARRAY_COUNT(DPGInfo);++DPGIndex)
 		{
 			if (DPGInfo[DPGIndex].bHasVisibleLitPrimitives) 
 			{

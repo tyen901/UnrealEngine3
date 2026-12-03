@@ -4455,6 +4455,11 @@ UBOOL FSceneRenderer::ProcessVisible(
 
 			// The light doesn't need to be rendered if it only affects light-maps or if it is a skylight.
 			const FLightSceneInfo* LightSceneInfo = Interaction->GetLight();
+#if UE3_RETAIL_TD
+			const UBOOL bRenderLight =
+				(ViewRelevance.bForceDirectionalLightsDynamic && LightSceneInfo->LightType == LightType_Directional) ||
+				(!Interaction->IsLightMapped() && LightSceneInfo->LightType != LightType_Sky);
+#else
 			const UBOOL bForceLightDynamic = ViewRelevance.bForceDirectionalLightsDynamic && (LightSceneInfo->LightType == LightType_Directional || LightSceneInfo->LightType == LightType_DominantDirectional);
 			const UBOOL bIsNotSkyLight = !Interaction->IsLightMapped() && LightSceneInfo->LightType != LightType_Sky;
 			const UBOOL bDirectionalLightAttached = PrimitiveSceneInfo->DynamicLightSceneInfo && PrimitiveSceneInfo->DynamicLightSceneInfo->LightType == LightType_Directional;
@@ -4489,6 +4494,7 @@ UBOOL FSceneRenderer::ProcessVisible(
 			
 			// Use multi-pass lighting to render dynamic, non-skylight lights that are not going to be merged into the base pass.
 			Interaction->SetNeedsLightRenderingPass(bRenderLight && !bMergedIntoBasePass);
+#endif
 
 			if ( bRenderLight )
 			{
@@ -4500,7 +4506,7 @@ UBOOL FSceneRenderer::ProcessVisible(
 					VisibleLightViewInfo2 = &(View2->VisibleLightInfos(Interaction->GetLightId()));
 				}
 #endif
-				for(UINT DPGIndex = 0;DPGIndex < SDPG_MAX_SceneRender;DPGIndex++)
+				for (UINT DPGIndex = 0; DPGIndex < ARRAY_COUNT(VisibleLightViewInfo.DPGInfo); ++DPGIndex)
 				{
 					if(ViewRelevance.GetDPG(DPGIndex))
 					{
@@ -4513,7 +4519,9 @@ UBOOL FSceneRenderer::ProcessVisible(
 						}
 #endif
 
+#if !UE3_RETAIL_TD
 						if (!bMergedIntoBasePass)
+#endif
 						{
 							if( ViewRelevance.bDynamicRelevance )
 							{
@@ -4579,6 +4587,13 @@ UBOOL FSceneRenderer::ProcessVisible(
 				// Update the actor's LastRenderTime.
 				PrimitiveSceneInfo->Owner->LastRenderTime = ViewFamily.CurrentWorldTime;
 			}
+
+#if UE3_RETAIL_TD
+			if (PrimitiveSceneInfo->LightEnvironment)
+			{
+				PrimitiveSceneInfo->LightEnvironment->LastRenderTime = ViewFamily.CurrentWorldTime;
+			}
+#endif
 
 			// Store the primitive for parent occlusion rendering.
 			if ( ViewState && ViewState->IsViewParent() )

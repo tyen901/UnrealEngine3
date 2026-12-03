@@ -55,11 +55,13 @@ public:
 	{
 	}
 
+#if !UE3_RETAIL_TD
 	/** Composites the light's influence into an SH vector. */
 	virtual void CompositeInfluence(const FVector& Point, FSHVectorRGB& CompositeSH) const
 	{
 		CompositeSH += FSHVector::UpperSkyFunction() * Color + FSHVector::LowerSkyFunction() * LowerColor;
 	}
+#endif
 
 	// FLightSceneInfo interface.
 	virtual void AttachPrimitive(const FLightPrimitiveInteraction& Interaction)

@@ -233,6 +233,7 @@ public:
 		SpotAngles = FVector2D(0, 0);
 	}
 
+#if !UE3_RETAIL_TD
 	virtual void DetachPrimitive(const FLightPrimitiveInteraction& Interaction) 
 	{
 		DetachPrimitiveShared(Interaction);
@@ -253,6 +254,7 @@ public:
 			PrimitiveSceneInfo->BeginDeferredUpdateStaticMeshes();
 		}
 	}
+#endif
 
 #if UE3_RETAIL_TD
 	virtual UBOOL GetProjectedShadowInitializer(const FSphere& Subject, FProjectedShadowInitializer& OutInitializer) const

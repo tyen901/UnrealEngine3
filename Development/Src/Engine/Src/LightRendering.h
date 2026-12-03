@@ -6,12 +6,6 @@
 #ifndef _INC_LIGHTRENDERING
 #define _INC_LIGHTRENDERING
 
-#if UE3_RETAIL_TD
-enum { LightSceneDPGCount = SDPG_PostProcess + 1 };
-#else
-enum { LightSceneDPGCount = SDPG_MAX_SceneRender };
-#endif
-
 extern UBOOL GVisualizeMipLevels;
 
 /**
@@ -1160,17 +1154,21 @@ UBOOL DrawLitDynamicMesh(
 	}
 
 	const UBOOL bRenderShaderComplexity = (View.Family->ShowFlags & SHOW_ShaderComplexity) != 0;
+#if UE3_RETAIL_TD
+	const UBOOL bReceiveDynamicShadows = PrimitiveSceneInfo &&
+		(!bTranslucent || bUseTranslucencyLightAttenuation || TranslucentPreShadowInfo != NULL);
+	const UBOOL bOverrideDynamicShadowsOnTranslucency = FALSE;
+#else
 	UBOOL bReceiveDynamicShadows = FALSE;
 	if (PrimitiveSceneInfo)
 	{	
 		bReceiveDynamicShadows = bTranslucent && (bUseTranslucencyLightAttenuation || TranslucentPreShadowInfo || !PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && PrimitiveSceneInfo->bTranslucencyShadowed)
 			|| !bTranslucent
-#if !UE3_RETAIL_TD
 				&& (!IsDominantLightType(LightSceneInfo->LightType) || PrimitiveSceneInfo->bUseAsOccluder && PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows)
-#endif
 			;
 	}
 	const UBOOL bOverrideDynamicShadowsOnTranslucency = bTranslucent && !PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && PrimitiveSceneInfo->bTranslucencyShadowed;
+#endif
 
 	const FMaterial& MaterialResource = *Mesh.MaterialRenderProxy->GetMaterial();
 

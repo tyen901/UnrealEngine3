@@ -114,7 +114,9 @@ void FPrimitiveSceneInfoCompact::Init(FPrimitiveSceneInfo* InPrimitiveSceneInfo)
 	bHasViewDependentDPG = Proxy->HasViewDependentDPG();
 	bStaticShadowing = PrimitiveSceneInfo->bStaticShadowing;
 	bCastDynamicShadow = PrimitiveSceneInfo->bCastDynamicShadow;
+#if !UE3_RETAIL_TD
 	bLightEnvironmentForceNonCompositeDynamicLights = PrimitiveSceneInfo->bLightEnvironmentForceNonCompositeDynamicLights;
+#endif
 #if !UE3_RETAIL_TD
 	bIgnoreNearPlaneIntersection = PrimitiveSceneInfo->bIgnoreNearPlaneIntersection;
 #endif
@@ -233,9 +235,11 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 #if !UE3_RETAIL_TD
 	bCastShadowAsTwoSided(InComponent->bCastShadowAsTwoSided),
 #endif
+#if !UE3_RETAIL_TD
 	bAllowPreShadow((InComponent->LightEnvironment && InComponent->LightEnvironment->IsEnabled()) ?
 		InComponent->LightEnvironment->AllowPreShadow() :
 		TRUE),
+#endif
 	bAcceptsLights(InComponent->bAcceptsLights),
 	bAcceptsDynamicLights(InComponent->bAcceptsDynamicLights),
 #if UE3_RETAIL_TD
@@ -254,11 +258,14 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	bMovable(InProxy->IsMovable()),
 	bNeedsStaticMeshUpdate(FALSE),
 	bRenderSHLightInBasePass(FALSE),
+#if !UE3_RETAIL_TD
 	bLightEnvironmentForceNonCompositeDynamicLights(InComponent->LightEnvironment ? InComponent->LightEnvironment->bForceNonCompositeDynamicLights : TRUE),
+#endif
 	bHasCustomOcclusionBounds(InProxy->HasCustomOcclusionBounds()),
 #if !UE3_RETAIL_TD
 	bAllowShadowFade(InComponent->bAllowShadowFade),
 #endif
+#if !UE3_RETAIL_TD
 	bAllowDominantLightInfluence(
 		!InComponent->LightEnvironment 
 		|| !InComponent->LightEnvironment->IsEnabled() 
@@ -269,6 +276,7 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	bTranslucencyShadowed((InComponent->LightEnvironment && InComponent->LightEnvironment->IsEnabled()) ?
 		InComponent->LightEnvironment->IsTranslucencyShadowed() :
 		FALSE),
+#endif
 	bHasVelocity(FALSE),
 	bVelocityIsSupressed(FALSE),
 	bDrawsAtAllDistances(FALSE),
@@ -291,11 +299,13 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 			InComponent->LightEnvironment :
 			NULL
 		),
+#if !UE3_RETAIL_TD
 	AffectingDominantLight(
 		(InComponent->LightEnvironment && InComponent->LightEnvironment->IsEnabled()) ?
 			InComponent->LightEnvironment->GetAffectingDominantLight() :
 			NULL
 		),
+#endif
 #if !UE3_RETAIL_TD
 	OverrideLightComponent(InComponent->OverrideLightComponent),
 #endif
@@ -308,12 +318,14 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 	LowerSkyLightColor(FLinearColor::Black),
 	DynamicLightSceneInfo(NULL),
 	SHLightSceneInfo(NULL),
+#if !UE3_RETAIL_TD
 	DominantShadowFactor(
 		(InComponent->LightEnvironment && InComponent->LightEnvironment->IsEnabled()) ?
 			InComponent->LightEnvironment->GetDominantShadowFactor() :
 			1.0f
 		),
 	BrightestDominantLightSceneInfo(NULL),
+#endif
 	ShadowParent(InComponent->ShadowParent),
 	FogVolumeSceneInfo(NULL),
 	LastRenderTime(-FLT_MAX),

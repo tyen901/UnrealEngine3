@@ -1177,6 +1177,7 @@ void FScene::UpdatePrimitiveTransform(UPrimitiveComponent* Primitive)
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Updates the AffectingDominantLight property of a primitive. 
  * Note: this function assumes that NewAffectingDominantLight is in fact a dominant light.
@@ -1202,7 +1203,7 @@ void FScene::UpdatePrimitiveAffectingDominantLight(UPrimitiveComponent* Primitiv
 		});
 	}
 }
-
+#endif
 void FScene::RemovePrimitiveSceneInfo_RenderThread(FPrimitiveSceneInfo* PrimitiveSceneInfo)
 {
 	SCOPE_CYCLE_COUNTER(STAT_RemoveScenePrimitiveTime);
