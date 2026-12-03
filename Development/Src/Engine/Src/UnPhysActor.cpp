@@ -20,7 +20,6 @@
 static FLOAT AxisSpringScale = 100.0f;
 #endif // WITH_NOVODEX
 
-IMPLEMENT_CLASS(UKMeshProps);	
 IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
 IMPLEMENT_CLASS(AKAsset);

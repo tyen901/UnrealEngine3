@@ -10,7 +10,6 @@
 #endif
 
 IMPLEMENT_CLASS(UPhysicsAsset);
-IMPLEMENT_CLASS(URB_BodySetup);
 
 IMPLEMENT_CLASS(UPhysicsAssetInstance);
 IMPLEMENT_CLASS(URB_BodyInstance);
@@ -474,25 +473,6 @@ void UPhysicsAsset::ClearShapeCaches()
 /////////// URB_BodySetup /////////////
 ///////////////////////////////////////
 
-void URB_BodySetup::CopyBodyPropertiesFrom(class URB_BodySetup* FromSetup)
-{
-	CopyMeshPropsFrom(FromSetup);
-
-	PhysMaterial = FromSetup->PhysMaterial;
-	COMNudge = FromSetup->COMNudge;
-	bFixed = FromSetup->bFixed;
-	bNoCollision = FromSetup->bNoCollision;
-
-	bBlockNonZeroExtent = FromSetup->bBlockNonZeroExtent;
-	bBlockZeroExtent = FromSetup->bBlockZeroExtent;
-
-	bEnableContinuousCollisionDetection = FromSetup->bEnableContinuousCollisionDetection;
-	bAlwaysFullAnimWeight = FromSetup->bAlwaysFullAnimWeight;
-	MassScale = FromSetup->MassScale;
-	SleepFamily = FromSetup->SleepFamily;
-
-}
-
 // Cleanup all collision geometries currently in this StaticMesh. Must be called before the StaticMesh is destroyed.
 void URB_BodySetup::ClearShapeCache()
 {
@@ -539,83 +519,6 @@ void URB_BodySetup::ClearShapeCache()
 	CollisionGeom.Empty();
 	CollisionGeomScale3D.Empty();
 #endif // WITH_NOVODEX
-}
-
-/** Pre-cache this mesh at all desired scales. */
-void URB_BodySetup::PreCachePhysicsData()
-{
-	PreCachedPhysData.Empty();
-
-#if WITH_NOVODEX
-	// Go over each scale we want to pre-cache data for.
-	for(INT i=0; i<PreCachedPhysScale.Num(); i++)
-	{
-		INT NewDataIndex = PreCachedPhysData.AddZeroed();
-		FKCachedConvexData& NewCachedData = PreCachedPhysData(NewDataIndex);
-
-		FVector Scale3D = PreCachedPhysScale(i);
-		if(abs(Scale3D.GetMin()) > KINDA_SMALL_NUMBER)
-		{
-			MakeCachedConvexDataForAggGeom( &NewCachedData, AggGeom.ConvexElems, Scale3D, *GetName() );
-		}
-	}
-
-	// Save version number
-	PreCachedPhysDataVersion = GCurrentCachedPhysDataVersion;
-#endif // WITH_NOVODEX
-}
-
-void URB_BodySetup::BeginDestroy()
-{
-	Super::BeginDestroy();
-
-	AggGeom.FreeRenderInfo();
-}	
-
-void URB_BodySetup::FinishDestroy()
-{
-	ClearShapeCache();
-	Super::FinishDestroy();
-}
-
-void URB_BodySetup::PreSave()
-{
-	Super::PreSave();
-
-#if WITH_EDITORONLY_DATA
-	if(!IsTemplate())
-	{
-		// Pre-cache physics data at particular scales for this mesh.
-		PreCachePhysicsData();
-	}
-#endif // WITH_EDITORONLY_DATA
-}
-
-void URB_BodySetup::Serialize(FArchive& Ar)
-{
-	Super::Serialize(Ar);
-	Ar << PreCachedPhysData;
-}
-
-
-void URB_BodySetup::PostLoad()
-{
-	Super::PostLoad();
-}
-
-void URB_BodySetup::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	// If we change the CCD flag, we need to create shapes - so we have to flush the shape cache.
-	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-	if( PropertyThatChanged && (PropertyThatChanged->GetFName()  == FName(TEXT("bEnableContinuousCollisionDetection"))) )
-	{
-		// This is yucky because we are not actually free'ing the memory for the shapes, but if the game is running,
-		// we will crash if we try and destroy the meshes while things are actually using them.
-		CollisionGeom.Empty();
-		CollisionGeomScale3D.Empty();
-	}
-
-	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
 /*

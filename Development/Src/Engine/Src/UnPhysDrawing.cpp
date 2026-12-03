@@ -519,36 +519,6 @@ void FKAggregateGeom::DrawAggGeom(FPrimitiveDrawInterface* PDI, const FMatrix& P
 	}
 }
 
-/** Release the RenderInfo (if its there) and safely clean up any resources. Call on the game thread. */
-void FKAggregateGeom::FreeRenderInfo()
-{
-	// See if we have rendering resources to free
-	if(RenderInfo)
-	{
-		// Should always have these if RenderInfo exists
-		check(RenderInfo->VertexBuffer);
-		check(RenderInfo->IndexBuffer);
-		check(RenderInfo->CollisionVertexFactory);
-
-		// Fire off commands to free these resources
-		BeginReleaseResource(RenderInfo->VertexBuffer);
-		BeginReleaseResource(RenderInfo->IndexBuffer);
-		BeginReleaseResource(RenderInfo->CollisionVertexFactory);
-
-		// Wait until those commands have been processed
-		FRenderCommandFence Fence;
-		Fence.BeginFence();
-		Fence.Wait();
-
-		// Release memory.
-		delete RenderInfo->VertexBuffer;
-		delete RenderInfo->IndexBuffer;
-		delete RenderInfo->CollisionVertexFactory;
-		delete RenderInfo;
-		RenderInfo = NULL;
-	}
-}
-
 /////////////////////////////////////////////////////////////////////////////////////
 // UPhysicsAsset
 /////////////////////////////////////////////////////////////////////////////////////

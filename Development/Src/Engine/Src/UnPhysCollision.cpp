@@ -25,51 +25,8 @@
 #define TOL_FUNC(x,y,absTol,relTol)  (Abs(x - y) <= Max(absTol, relTol * Max(Abs(x), Abs(y))))
 
 ///////////////////////////////////////
-///////////// UKMeshProps /////////////
-///////////////////////////////////////
-
-
-void UKMeshProps::CopyMeshPropsFrom(UKMeshProps* fromProps)
-{
-	COMNudge = fromProps->COMNudge;
-	AggGeom = fromProps->AggGeom;
-}
-
-void UKMeshProps::Serialize( FArchive& Ar )
-{
-	Super::Serialize(Ar);
-}
-
-///////////////////////////////////////
 /////////// FKAggregateGeom ///////////
 ///////////////////////////////////////
-
-FBox FKAggregateGeom::CalcAABB(const FMatrix& BoneTM, const FVector& Scale3D)
-{
-	FBox Box(0);
-
-	// If uniformly scaled, we look at sphere/box/sphyl bounds.
-	if(Scale3D.IsUniform())
-	{
-		const FLOAT ScaleFactor = Scale3D.X;
-
-		for(INT i=0; i<SphereElems.Num(); i++)
-			Box += SphereElems(i).CalcAABB(BoneTM, ScaleFactor);
-
-		for(INT i=0; i<BoxElems.Num(); i++)
-			Box += BoxElems(i).CalcAABB(BoneTM, ScaleFactor);
-
-		for(INT i=0; i<SphylElems.Num(); i++)
-			Box += SphylElems(i).CalcAABB(BoneTM, ScaleFactor);
-	}
-
-	// Accumulate convex element bounding boxes.
-	for(INT i=0; i<ConvexElems.Num(); i++)
-		Box += ConvexElems(i).CalcAABB(BoneTM, Scale3D);
-
-	return Box;
-
-}
 
 /**
   * Calculates a tight box-sphere bounds for the aggregate geometry; this is more expensive than CalcAABB
@@ -116,6 +73,10 @@ void FKAggregateGeom::CalcBoxSphereBounds(FBoxSphereBounds& Output, const FMatri
 // These line-checks do the normal weird Unreal thing of returning 0 if we hit or 1 otherwise.
 UBOOL FKAggregateGeom::LineCheck(FCheckResult& Result, const FMatrix& Matrix, const FVector& Scale3D,  const FVector& End, const FVector& Start, const FVector& Extent, UBOOL bStopAtAnyHit, UBOOL bOnlyPerPolyShapes) const
 {
+#if UE3_RETAIL_TD
+	const UBOOL bSkipCloseAndParallelChecks = FALSE;
+#endif
+
 	// JTODO: Do some kind of early rejection here! This is a bit rubbish...
 	Result.Time = 1.0f;
 
@@ -1203,18 +1164,6 @@ void MakeCachedPerTriMeshDataForStaticMesh(FKCachedPerTriData* OutCacheData, USt
 ///////////// FKSphereElem ////////////
 ///////////////////////////////////////
 
-FBox FKSphereElem::CalcAABB(const FMatrix& BoneTM, FLOAT Scale)
-{
-	FMatrix ElemTM = TM;
-	ElemTM.ScaleTranslation( FVector(Scale) );
-	ElemTM *= BoneTM;
-
-	const FVector BoxCenter = ElemTM.GetOrigin();
-	const FVector BoxExtents(Radius * Scale);
-
-	return FBox(BoxCenter - BoxExtents, BoxCenter + BoxExtents);
-}
-
 static UBOOL SphereLineIntersect(FCheckResult& Result, const FVector& Origin, FLOAT Radius, const FVector& Start, const FVector& Dir, FLOAT Length)
 {
 	const FVector StartToOrigin = Origin - Start;
@@ -1534,19 +1483,6 @@ public:
 ////////////// FKBoxElem //////////////
 ///////////////////////////////////////
 
-FBox FKBoxElem::CalcAABB(const FMatrix& BoneTM, FLOAT Scale)
-{
-	FMatrix ElemTM = TM;
-	ElemTM.ScaleTranslation( FVector(Scale) );
-	ElemTM *= BoneTM;
-
-	FVector Extent(0.5f * Scale * X, 0.5f * Scale * Y, 0.5f * Scale * Z);
-	FBox LocalBox(-Extent, Extent);
-
-	return LocalBox.TransformBy(ElemTM);
-
-}
-
 UBOOL FKBoxElem::LineCheck(FCheckResult& Result, const FMatrix& Matrix, FLOAT Scale,  const FVector& End, const FVector& Start, const FVector& Extent, UBOOL bSkipCloseAndParallelChecks) const
 {
 	// Transform start and end points into box space.
@@ -1799,30 +1735,6 @@ UBOOL FKBoxElem::PointCheck(FCheckResult& Result, FLOAT& OutBestDistance, const 
 ////////////// FKSphylElem ////////////
 ///////////////////////////////////////
 
-FBox FKSphylElem::CalcAABB(const FMatrix& BoneTM, FLOAT Scale)
-{
-	FMatrix ElemTM = TM;
-	ElemTM.ScaleTranslation( FVector(Scale) );
-	ElemTM *= BoneTM;
-
-	const FVector SphylCenter = ElemTM.GetOrigin();
-
-	// Get sphyl axis direction
-	const FVector Axis = ElemTM.GetAxis(2);
-	// Get abs of that vector
-	const FVector AbsAxis(Abs(Axis.X), Abs(Axis.Y), Abs(Axis.Z));
-	// Scale by length of sphyl
-	const FVector AbsDist = (Scale * 0.5f * Length) * AbsAxis;
-
-	const FVector MaxPos = SphylCenter + AbsDist;
-	const FVector MinPos = SphylCenter - AbsDist;
-	const FVector Extent(Scale * Radius);
-
-	FBox Result(MinPos - Extent, MaxPos + Extent);
-
-	return Result;
-}
-
 UBOOL FKSphylElem::LineCheck(FCheckResult& Result, const FMatrix& Matrix, FLOAT Scale,  const FVector& End, const FVector& Start, const FVector& Extent) const
 {
 	if(!Extent.IsZero())
@@ -1981,13 +1893,6 @@ void FKConvexElem::Reset()
 	FacePlaneData.Empty();
 	ElemBox.Init();
 }
-
-FBox FKConvexElem::CalcAABB(const FMatrix& BoneTM, const FVector& Scale3D)
-{
-	const FMatrix LocalToWorld = FScaleMatrix(Scale3D) * BoneTM;
-	return ElemBox.TransformBy(LocalToWorld);
-}
-
 
 /** What is considered 'too close' for a check co-planar to a separating plane. */
 static const FLOAT ConvexSweptBox_ParallelRegion = 0.01f;

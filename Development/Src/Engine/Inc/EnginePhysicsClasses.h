@@ -979,7 +979,9 @@ public:
     BITFIELD bBlockNonZeroExtent:1;
     BITFIELD bEnableContinuousCollisionDetection:1;
     BITFIELD bAlwaysFullAnimWeight:1;
+#if !UE3_RETAIL_TD
     BITFIELD bConsiderForBounds:1;
+#endif
     class UPhysicalMaterial* PhysMaterial;
     FLOAT MassScale;
     TArrayNoInit<FPointer> CollisionGeom;

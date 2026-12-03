@@ -784,7 +784,9 @@ public:
 	TArrayNoInit<FKSphylElem>		SphylElems;
 	TArrayNoInit<FKConvexElem>		ConvexElems;
 	FKConvexGeomRenderInfo*			RenderInfo;
+#if !UE3_RETAIL_TD
 	BITFIELD						bSkipCloseAndParallelChecks:1;
+#endif
 	
 	FKAggregateGeom() {}
 

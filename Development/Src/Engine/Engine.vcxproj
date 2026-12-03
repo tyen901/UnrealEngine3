@@ -332,6 +332,7 @@
     <ClCompile Include="Src\UnPhysAsset.cpp" />
     <ClCompile Include="Src\UnPhysAssetTools.cpp" />
     <ClCompile Include="Src\UnPhysCollision.cpp" />
+    <ClCompile Include="Src\UnPhysMesh.cpp" />
     <ClCompile Include="Src\UnPhysComponent.cpp" />
     <ClCompile Include="Src\UnPhysConstraint.cpp" />
     <ClCompile Include="Src\UnPhysConstraintFrames.cpp" />
