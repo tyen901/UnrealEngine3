@@ -5,8 +5,73 @@
 #include "EnginePrivate.h"
 #include "EngineDecalClasses.h"
 
-IMPLEMENT_CLASS(ADecalActorBase);
 IMPLEMENT_CLASS(ADecalActor);
+
+#if UE3_RETAIL_TD
+
+static_assert(sizeof(ADecalActor) == 0x1c4);
+static_assert(offsetof(ADecalActor, Decal) == 0x1c0);
+
+void ADecalActor::PostLoad()
+{
+	Decal->Location = Location;
+	Decal->Orientation = Rotation;
+	Super::PostLoad();
+}
+
+void ADecalActor::PostEditMove(UBOOL bFinished)
+{
+	Super::PostEditMove(bFinished);
+	FComponentReattachContext ReattachContext(Decal);
+	Decal->Location = Location;
+	Decal->Orientation = Rotation;
+}
+
+#if WITH_EDITOR
+void ADecalActor::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation,
+	UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
+{
+	const FLOAT EditDeltaScale = 500.0f;
+	const FLOAT TilingScale = 0.001f;
+	const FLOAT OffsetScale = 0.0005f;
+	const FVector Delta = DeltaScale * EditDeltaScale;
+	if (bCtrlDown)
+	{
+		Decal->NearPlane = Max(0.f, Min(Decal->NearPlane + Delta.X, Decal->FarPlane));
+		Decal->TileX += Delta.Y * TilingScale;
+		Decal->TileY += Delta.Z * TilingScale;
+	}
+	else if (bAltDown)
+	{
+		Decal->FarPlane += Delta.X;
+		Decal->NearPlane = Max(0.f, Min(Decal->NearPlane + Delta.X, Decal->FarPlane));
+		Decal->FarPlane = Max(0.f, Decal->FarPlane);
+		Decal->OffsetX -= Delta.Y * OffsetScale;
+		Decal->OffsetY -= Delta.Z * OffsetScale;
+	}
+	else
+	{
+		Decal->FarPlane = Max(Decal->NearPlane, Decal->FarPlane);
+		Decal->Width = Max(0.f, Decal->Width + Delta.Y);
+		Decal->Height = Max(0.f, Decal->Height - Delta.Z);
+	}
+}
+
+void ADecalActor::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (!Decal)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this,
+			*FString::Printf(TEXT("%s : Decal actor has NULL Decal property - please delete!"), *GetName()),
+			TEXT("DecalComponentNull"));
+	}
+}
+#endif
+
+#else
+
+IMPLEMENT_CLASS(ADecalActorBase);
 IMPLEMENT_CLASS(ADecalActorMovable);
 
 void ADecalActorBase::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
@@ -130,4 +195,5 @@ void ADecalActorBase::CheckForErrors()
 
 	}
 }
+#endif
 #endif

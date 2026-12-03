@@ -59,6 +59,22 @@ enum EDecalTransform
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
+#if UE3_RETAIL_TD
+class ADecalActor : public AActor
+{
+public:
+    UDecalComponent* Decal;
+
+    DECLARE_CLASS(ADecalActor,AActor,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(ADecalActor)
+    virtual void PostLoad();
+    virtual void PostEditMove(UBOOL bFinished);
+#if WITH_EDITOR
+    virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+    virtual void CheckForErrors();
+#endif
+};
+#else
 class ADecalActorBase : public AActor, public IEditorLinkSelectionInterface
 {
 public:
@@ -107,6 +123,7 @@ public:
     DECLARE_CLASS(ADecalActorMovable,ADecalActorBase,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(ADecalActorMovable)
 };
+#endif
 
 struct FActiveDecalInfo
 {
@@ -578,10 +595,12 @@ FNativeFunctionLookup GEngineUDecalComponentNatives[] =
 #endif // STATIC_LINKING_MOJO
 
 #ifdef VERIFY_CLASS_SIZES
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(ADecalActorBase,DecalActorBase,Decal)
 VERIFY_CLASS_SIZE_NODIE(ADecalActorBase)
-VERIFY_CLASS_SIZE_NODIE(ADecalActor)
 VERIFY_CLASS_SIZE_NODIE(ADecalActorMovable)
+#endif
+VERIFY_CLASS_SIZE_NODIE(ADecalActor)
 VERIFY_CLASS_OFFSET_NODIE(ADecalManager,DecalManager,DecalTemplate)
 VERIFY_CLASS_OFFSET_NODIE(ADecalManager,DecalManager,ActiveDecals)
 VERIFY_CLASS_SIZE_NODIE(ADecalManager)
