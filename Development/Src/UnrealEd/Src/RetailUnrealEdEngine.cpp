@@ -129,3 +129,8 @@ INT UUnrealEdEngine::GetTimeTillAutosave() const
 {
 	return CanAutosave() ? appTrunc(SecondsPerMinute * (AutosaveTimeMinutes - AutosaveCount / SecondsPerMinute)) : INDEX_NONE;
 }
+
+void UUnrealEdEngine::ResetAutosaveTimer()
+{
+	AutosaveCount = 0;
+}

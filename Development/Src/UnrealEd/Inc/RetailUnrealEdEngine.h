@@ -45,6 +45,7 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	UBOOL CanAutosave() const;
 	UBOOL AutoSaveSoon() const;
 	INT GetTimeTillAutosave() const;
+	virtual void ResetAutosaveTimer();
 
 	UThumbnailManager* GetThumbnailManager();
 	UBrowserManager* GetBrowserManager();

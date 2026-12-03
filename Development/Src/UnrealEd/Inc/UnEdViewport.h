@@ -571,6 +571,9 @@ public:
 	 * Restores realtime setting to stored value. This will only enable realtime and 
 	 * never disable it (unless bAllowDisable is TRUE)
 	 */
+#if UE3_RETAIL_TD
+	void RestoreRealtime();
+#else
 	void RestoreRealtime( const UBOOL bAllowDisable = FALSE )
 	{
 		if( bAllowDisable )
@@ -582,6 +585,7 @@ public:
 			bIsRealtime |= bStoredRealtime;
 		}
 	}
+#endif
 
 	/** Restores the audio realtime setting to stored value. */
 	void RestoreAudioRealtime()
