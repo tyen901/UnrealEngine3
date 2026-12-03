@@ -249,7 +249,9 @@ struct FStaticMeshBuildVertex
 	FPackedNormal TangentZ;
 	FVector2D UVs[MAX_TEXCOORDS];
 	FColor Color;
+#if !UE3_RETAIL_TD
 	WORD FragmentIndex;
+#endif
 };
 
 /**
@@ -1097,7 +1099,11 @@ public:
 	* @param Parent Parent mesh
 	* @param bRemoveDegenerates	Whether to remove degenerate triangles or keep them
 	*/
+#if UE3_RETAIL_TD
+	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, class UStaticMesh* Parent);
+#else
 	void Build(TArray<FkDOPBuildCollisionTriangle<WORD> >& kDOPBuildTriangles, UBOOL BuildKDop, class UStaticMesh* Parent, UBOOL bSingleTangentSetOverride, UBOOL bRemoveDegenerates, UBOOL bSilent);
+#endif
 
 	/**
 	 * Initialize the LOD's render resources.

@@ -40,6 +40,7 @@ struct FanFace
 };
 
 
+#if !UE3_RETAIL_TD
 /**
  * Returns FALSE if the two vertices differ in some significant way
  */
@@ -142,6 +143,8 @@ static INT AddVertex(
 	return Vertices.AddItem(Vertex);
 }
 
+#endif
+
 //
 //	ClassifyTriangleVertices
 //
@@ -178,6 +181,7 @@ ESplitType ClassifyTriangleVertices(const FPlane& Plane,FVector* Vertices)
 //	UStaticMesh::Build
 //
 
+#if !UE3_RETAIL_TD
 void UStaticMesh::Build(UBOOL bSingleTangentSetOverride, UBOOL bSilent)
 {
 #if !CONSOLE
@@ -266,6 +270,8 @@ void UStaticMesh::Build(UBOOL bSingleTangentSetOverride, UBOOL bSilent)
 }
 
 
+#endif
+
 /**
 * Fill an array with triangles which will be used to build a KDOP tree
 * @param kDOPBuildTriangles - the array to fill
@@ -288,6 +294,7 @@ void FStaticMeshRenderData::GetKDOPTriangles(TArray<FkDOPBuildCollisionTriangle<
 
 
 // this is used for a sub-quardatic routine to find "equal" verts
+#if !UE3_RETAIL_TD
 struct FStaticMeshVertIndexAndZ
 {
 	INT Index;  // this will be TriangleIndex * 3 + VertIndex
@@ -1019,7 +1026,390 @@ FLOAT UStaticMesh::GetStreamingTextureFactor( INT RequestedUVIndex)
 	return CachedStreamingTextureFactors(RequestedUVIndex);
 }
 
-#if WITH_EDITOR
+#endif
+
+#if UE3_RETAIL_TD && !CONSOLE
+namespace
+{
+static_assert(sizeof(FStaticMeshBuildVertex) == 0x3c, "Retail static-mesh builder vertex");
+
+struct FStaticMeshFaceTangents
+{
+	FVector X;
+	FVector Y;
+	FVector Z;
+
+	FStaticMeshFaceTangents() : X(0,0,0), Y(0,0,0), Z(0,0,0)
+	{}
+};
+
+FStaticMeshFaceTangents CalculateFaceTangents(const FStaticMeshTriangle& Triangle)
+{
+	const FVector& Position = Triangle.Vertices[0];
+	const FVector Edge1 = Triangle.Vertices[1] - Position;
+	const FVector Edge2 = Triangle.Vertices[2] - Position;
+	const FVector2D& UV = Triangle.UVs[0][0];
+	const FVector2D UVEdge1 = Triangle.UVs[1][0] - UV;
+	const FVector2D UVEdge2 = Triangle.UVs[2][0] - UV;
+
+	const FMatrix ParameterToLocal(
+		FPlane(Edge1, 0), FPlane(Edge2, 0), FPlane(Position, 0), FPlane(0,0,0,1));
+	const FMatrix ParameterToTexture(
+		FPlane(UVEdge1.X, UVEdge1.Y, 0, 0), FPlane(UVEdge2.X, UVEdge2.Y, 0, 0),
+		FPlane(UV.X, UV.Y, 1, 0), FPlane(0,0,0,1));
+	const FMatrix TextureToLocal = ParameterToTexture.InverseSlow() * ParameterToLocal;
+
+	FStaticMeshFaceTangents Basis;
+	Basis.X = TextureToLocal.TransformNormal(FVector(1,0,0)).SafeNormal();
+	Basis.Y = TextureToLocal.TransformNormal(FVector(0,1,0)).SafeNormal();
+	Basis.Z = ((Triangle.Vertices[1] - Triangle.Vertices[2]) ^ (Position - Triangle.Vertices[2])).SafeNormal();
+	CreateOrthonormalBasis(Basis.X, Basis.Y, Basis.Z);
+	return Basis;
+}
+
+UBOOL SharesSmoothingEdge(const FStaticMeshTriangle& A, const FStaticMeshTriangle& B)
+{
+	INT CommonVertices = 0;
+	for (INT IndexA = 0; IndexA < 3; ++IndexA)
+	{
+		for (INT IndexB = 0; IndexB < 3; ++IndexB)
+		{
+			if (A.Vertices[IndexA] == B.Vertices[IndexB])
+			{
+				++CommonVertices;
+			}
+		}
+	}
+	return CommonVertices > 1;
+}
+
+FStaticMeshFaceTangents SmoothVertex(
+	const FStaticMeshTriangle* Triangles, const TArray<FStaticMeshFaceTangents>& FaceTangents,
+	INT TriangleIndex, INT VertexIndex)
+{
+	const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+	TArray<FanFace> Fan;
+	for (INT FaceIndex = 0; FaceIndex < FaceTangents.Num(); ++FaceIndex)
+	{
+		if (FaceIndex == TriangleIndex)
+		{
+			FanFace Face = { FaceIndex, VertexIndex, TRUE };
+			Fan.AddItem(Face);
+		}
+		else
+		{
+			INT LinkedVertexIndex = INDEX_NONE;
+			for (INT Corner = 0; Corner < 3; ++Corner)
+			{
+				if (Triangles[FaceIndex].Vertices[Corner] == Triangle.Vertices[VertexIndex])
+				{
+					LinkedVertexIndex = Corner;
+				}
+			}
+			if (LinkedVertexIndex != INDEX_NONE)
+			{
+				FanFace Face = { FaceIndex, LinkedVertexIndex, FALSE };
+				Fan.AddItem(Face);
+			}
+		}
+	}
+
+	for (UBOOL bChanged = TRUE; bChanged;)
+	{
+		bChanged = FALSE;
+		for (INT ConnectedIndex = 0; ConnectedIndex < Fan.Num(); ++ConnectedIndex)
+		{
+			if (!Fan(ConnectedIndex).Filled)
+			{
+				continue;
+			}
+			const FStaticMeshTriangle& Connected = Triangles[Fan(ConnectedIndex).FaceIndex];
+			for (INT CandidateIndex = 0; CandidateIndex < Fan.Num(); ++CandidateIndex)
+			{
+				FanFace& Candidate = Fan(CandidateIndex);
+				const FStaticMeshTriangle& CandidateTriangle = Triangles[Candidate.FaceIndex];
+				if (!Candidate.Filled && (CandidateTriangle.SmoothingMask & Connected.SmoothingMask) &&
+					SharesSmoothingEdge(Connected, CandidateTriangle))
+				{
+					Candidate.Filled = TRUE;
+					bChanged = TRUE;
+				}
+			}
+		}
+	}
+
+	FStaticMeshFaceTangents Basis;
+	const FStaticMeshFaceTangents& SourceBasis = FaceTangents(TriangleIndex);
+	const FLOAT Determinant = FTriple(SourceBasis.X, SourceBasis.Y, SourceBasis.Z);
+	for (INT FanIndex = 0; FanIndex < Fan.Num(); ++FanIndex)
+	{
+		const FanFace& Face = Fan(FanIndex);
+		if (Face.Filled)
+		{
+			const FStaticMeshFaceTangents& Other = FaceTangents(Face.FaceIndex);
+			const FLOAT OtherDeterminant = FTriple(Other.X, Other.Y, Other.Z);
+			if (Determinant * OtherDeterminant > 0.0f &&
+				StaticMesh_UVsEqual(Triangle.UVs[VertexIndex][0], Triangles[Face.FaceIndex].UVs[Face.LinkedVertexIndex][0]))
+			{
+				Basis.X += Other.X;
+				Basis.Y += Other.Y;
+			}
+			Basis.Z += Other.Z;
+		}
+	}
+
+	Basis.X.Normalize();
+	Basis.Y.Normalize();
+	Basis.Z.Normalize();
+	Basis.Y -= Basis.X * (Basis.X | Basis.Y);
+	Basis.Y.Normalize();
+	Basis.X -= Basis.Z * (Basis.Z | Basis.X);
+	Basis.X.Normalize();
+	Basis.Y -= Basis.Z * (Basis.Z | Basis.Y);
+	Basis.Y.Normalize();
+	return Basis;
+}
+
+INT FindOrAddVertex(
+	const FStaticMeshTriangle& Triangle, INT Corner, const FStaticMeshFaceTangents& Basis,
+	TArray<FStaticMeshBuildVertex>& Vertices)
+{
+	const FLOAT MeshWeldTolerance = 0.008f;
+	FStaticMeshBuildVertex Vertex;
+	Vertex.Position = Triangle.Vertices[Corner];
+	Vertex.TangentX = Basis.X;
+	Vertex.TangentY = Basis.Y;
+	Vertex.TangentZ = Basis.Z;
+	Vertex.Color = Triangle.Colors[Corner];
+	const INT UVCount = Min<INT>(Triangle.NumUVs, MAX_TEXCOORDS);
+	for (INT UVIndex = 0; UVIndex < MAX_TEXCOORDS; ++UVIndex)
+	{
+		Vertex.UVs[UVIndex] = UVIndex < UVCount ? Triangle.UVs[Corner][UVIndex] : FVector2D(0,0);
+	}
+
+	for (INT Index = 0; Index < Vertices.Num(); ++Index)
+	{
+		const FStaticMeshBuildVertex& Existing = Vertices(Index);
+		if (!Existing.Position.Equals(Vertex.Position, MeshWeldTolerance) ||
+			!(Existing.TangentX == Vertex.TangentX) || !(Existing.TangentY == Vertex.TangentY) ||
+			!(Existing.TangentZ == Vertex.TangentZ) || Existing.Color != Vertex.Color)
+		{
+			continue;
+		}
+		UBOOL bUVsMatch = TRUE;
+		for (INT UVIndex = 0; UVIndex < UVCount; ++UVIndex)
+		{
+			if (!StaticMesh_UVsEqual(Existing.UVs[UVIndex], Vertex.UVs[UVIndex]))
+			{
+				bUVsMatch = FALSE;
+				break;
+			}
+		}
+		if (bUVsMatch)
+		{
+			return Index;
+		}
+	}
+	return Vertices.AddItem(Vertex);
+}
+}
+
+void FStaticMeshRenderData::Build(
+	TArray<FkDOPBuildCollisionTriangle<WORD> >& CollisionTriangles, UBOOL bBuildKDOP, UStaticMesh* Parent)
+{
+	const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)RawTriangles.Lock(LOCK_READ_ONLY);
+	const INT TriangleCount = RawTriangles.GetElementCount();
+	IndexBuffer.Indices.Empty();
+	WireframeIndexBuffer.Indices.Empty();
+	Edges.Empty();
+	ShadowTriangleDoubleSided.Empty();
+	VertexBuffer.CleanUp();
+	PositionVertexBuffer.CleanUp();
+	VertexBuffer.SetUseFullPrecisionUVs(Parent->UseFullPrecisionUVs);
+
+	INT FragmentCount = 1;
+	for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
+	{
+		FragmentCount = Max(FragmentCount, Elements(ElementIndex).Fragments.Num());
+	}
+
+	TArray<FRawStaticIndexBuffer> FragmentIndices;
+	for (INT FragmentIndex = 0; FragmentIndex < Elements.Num() * FragmentCount; ++FragmentIndex)
+	{
+		new(FragmentIndices) FRawStaticIndexBuffer(TRUE);
+	}
+
+	INT NumTexCoords = 1;
+	TArray<FStaticMeshFaceTangents> FaceTangents;
+	FaceTangents.Reserve(TriangleCount);
+	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+	{
+		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+		FaceTangents.AddItem(CalculateFaceTangents(Triangle));
+		NumTexCoords = Clamp<INT>(Triangle.NumUVs, NumTexCoords, MAX_TEXCOORDS);
+	}
+
+	TArray<FStaticMeshBuildVertex> Vertices;
+	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+	{
+		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+		if (Triangle.Vertices[0] == Triangle.Vertices[1] || Triangle.Vertices[0] == Triangle.Vertices[2] ||
+			Triangle.Vertices[1] == Triangle.Vertices[2])
+		{
+			continue;
+		}
+
+		INT Indices[3];
+		for (INT Corner = 0; Corner < 3; ++Corner)
+		{
+			Indices[Corner] = FindOrAddVertex(Triangle, Corner, SmoothVertex(Triangles, FaceTangents, TriangleIndex, Corner), Vertices);
+		}
+		if (Indices[0] == Indices[1] || Indices[0] == Indices[2] || Indices[1] == Indices[2])
+		{
+			continue;
+		}
+
+		const INT FragmentIndex = Triangle.MaterialIndex * FragmentCount + Triangle.FragmentIndex;
+		FRawStaticIndexBuffer& Fragment = FragmentIndices(FragmentIndex);
+		for (INT Corner = 0; Corner < 3; ++Corner)
+		{
+			Fragment.Indices.AddItem(Indices[Corner]);
+		}
+		if (bBuildKDOP && Elements(Triangle.MaterialIndex).EnableCollision)
+		{
+			new(CollisionTriangles) FkDOPBuildCollisionTriangle<WORD>(
+				Indices[0], Indices[1], Indices[2], FragmentIndex,
+				Triangle.Vertices[0], Triangle.Vertices[1], Triangle.Vertices[2]);
+		}
+	}
+
+	NumVertices = Vertices.Num();
+	VertexBuffer.Init(Vertices, NumTexCoords);
+	PositionVertexBuffer.Init(Vertices);
+	ShadowExtrusionVertexBuffer.Init(NumVertices);
+
+	for (INT ElementIndex = 0; ElementIndex < Elements.Num(); ++ElementIndex)
+	{
+		FStaticMeshElement& Element = Elements(ElementIndex);
+		Element.FirstIndex = IndexBuffer.Indices.Num();
+		Element.NumTriangles = 0;
+		Element.MinVertexIndex = NumVertices;
+		Element.MaxVertexIndex = 0;
+		Element.Fragments.Empty(FragmentCount);
+		Element.Fragments.AddZeroed(FragmentCount);
+
+		for (INT FragmentIndex = 0; FragmentIndex < FragmentCount; ++FragmentIndex)
+		{
+			FRawStaticIndexBuffer& Fragment = FragmentIndices(ElementIndex * FragmentCount + FragmentIndex);
+			if (Fragment.Indices.Num())
+			{
+				Fragment.CacheOptimize();
+				FFragmentRange& Range = Element.Fragments(FragmentIndex);
+				Range.BaseIndex = IndexBuffer.Indices.Num();
+				Range.NumPrimitives = Fragment.Indices.Num() / 3;
+				Element.NumTriangles += Range.NumPrimitives;
+				for (INT Index = 0; Index < Fragment.Indices.Num(); ++Index)
+				{
+					const WORD VertexIndex = Fragment.Indices(Index);
+					Element.MinVertexIndex = Min<UINT>(Element.MinVertexIndex, VertexIndex);
+					Element.MaxVertexIndex = Max<UINT>(Element.MaxVertexIndex, VertexIndex);
+					IndexBuffer.Indices.AddItem(VertexIndex);
+				}
+			}
+		}
+
+		if (!Element.NumTriangles)
+		{
+			Element.FirstIndex = Element.MinVertexIndex = Element.MaxVertexIndex = 0;
+		}
+	}
+
+	FStaticMeshEdgeBuilder(IndexBuffer.Indices, Vertices, Edges).FindEdges();
+	WireframeIndexBuffer.Indices.Empty(2 * Edges.Num());
+	ShadowTriangleDoubleSided.AddZeroed(IndexBuffer.Indices.Num() / 3);
+	for (INT EdgeIndex = 0; EdgeIndex < Edges.Num(); ++EdgeIndex)
+	{
+		const FMeshEdge& Edge = Edges(EdgeIndex);
+		WireframeIndexBuffer.Indices.AddItem(Edge.Vertices[0]);
+		WireframeIndexBuffer.Indices.AddItem(Edge.Vertices[1]);
+		if (Edge.Faces[1] == INDEX_NONE)
+		{
+			ShadowTriangleDoubleSided(Edge.Faces[0]) = TRUE;
+		}
+	}
+	for (UBOOL bChanged = TRUE; bChanged;)
+	{
+		bChanged = FALSE;
+		for (INT EdgeIndex = 0; EdgeIndex < Edges.Num(); ++EdgeIndex)
+		{
+			const FMeshEdge& Edge = Edges(EdgeIndex);
+			if (Edge.Faces[1] != INDEX_NONE)
+			{
+				BYTE& Face0 = ShadowTriangleDoubleSided(Edge.Faces[0]);
+				BYTE& Face1 = ShadowTriangleDoubleSided(Edge.Faces[1]);
+				if (Face0 != Face1)
+				{
+					Face0 = Face1 = TRUE;
+					bChanged = TRUE;
+				}
+			}
+		}
+	}
+	RawTriangles.Unlock();
+}
+
+void UStaticMesh::Build()
+{
+	if (GetOutermost()->PackageFlags & PKG_Cooked)
+	{
+		return;
+	}
+	GWarn->BeginSlowTask(*FString::Printf(TEXT("(%s) Building"), *GetPathName()), TRUE);
+	FStaticMeshComponentReattachContext Reattach(this);
+	ReleaseResources();
+	ReleaseResourcesFence.Wait();
+	MarkPackageDirty();
+
+	TArray<FkDOPBuildCollisionTriangle<WORD> > CollisionTriangles;
+	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
+	{
+		LODModels(LODIndex).Build(CollisionTriangles, LODIndex == 0, this);
+	}
+	for (INT LODIndex = 0; LODIndex < LODModels.Num(); ++LODIndex)
+	{
+		FStaticMeshRenderData& LOD = LODModels(LODIndex);
+		if (LOD.Elements.Num() && LOD.Elements(0).Name.StartsWith(TEXT("skin")))
+		{
+			const INT SkinPrefixLength = 8;
+			for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+			{
+				FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+				Element.MaterialIndex = appAtoi(*Element.Name.Mid(SkinPrefixLength));
+			}
+		}
+	}
+
+	const FStaticMeshRenderData& BaseLOD = LODModels(0);
+	FBox BoundingBox(0);
+	for (UINT VertexIndex = 0; VertexIndex < BaseLOD.NumVertices; ++VertexIndex)
+	{
+		BoundingBox += BaseLOD.PositionVertexBuffer.VertexPosition(VertexIndex);
+	}
+	BoundingBox.GetCenterAndExtents(Bounds.Origin, Bounds.BoxExtent);
+
+	Bounds.SphereRadius = 0.0f;
+	for (UINT VertexIndex = 0; VertexIndex < BaseLOD.NumVertices; ++VertexIndex)
+	{
+		const FVector Offset = BaseLOD.PositionVertexBuffer.VertexPosition(VertexIndex) - Bounds.Origin;
+		Bounds.SphereRadius = Max(Offset.Size(), Bounds.SphereRadius);
+	}
+	kDOPTree.Build(CollisionTriangles);
+	InitResources();
+	GWarn->EndSlowTask();
+}
+#endif
+
+#if WITH_EDITOR && !UE3_RETAIL_TD
 struct FStaticMeshMergeElement
 {
 	FVector2D LightMapScale;
