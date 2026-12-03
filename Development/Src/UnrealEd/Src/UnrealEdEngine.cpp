@@ -194,6 +194,11 @@ void UUnrealEdEngine::PreExit()
 		AVIWriter->Close();
 	}
 
+	if (GWorld)
+	{
+		GWorld->TermWorldRBPhys();
+	}
+
 	Super::PreExit();
 }
 
