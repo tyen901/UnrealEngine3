@@ -24,7 +24,7 @@ public:
 	UBOOL Matches(const FVelocityDrawingPolicy& Other) const
 	{
 		return FMeshDrawingPolicy::Matches(Other) &&
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 			HullShader == Other.HullShader &&
 			DomainShader == Other.DomainShader &&
 #endif
@@ -54,7 +54,7 @@ private:
 	class FVelocityVertexShader* VertexShader;
 	class FVelocityPixelShader* PixelShader;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	class FVelocityHullShader* HullShader;
 	class FVelocityDomainShader* DomainShader;
 #endif

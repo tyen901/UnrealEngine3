@@ -386,6 +386,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/Scene.cpp"
         "${stock_ue3}/Engine/Src/SceneCore.cpp"
         "${stock_ue3}/Engine/Src/SceneHitProxyRendering.cpp"
+        "${stock_ue3}/Engine/Src/VelocityRendering.cpp"
         "${stock_ue3}/Engine/Src/SpriteComponent.cpp"
         "${stock_ue3}/Engine/Src/RenderingThread.cpp"
         "${stock_ue3}/Engine/Src/RenderResource.cpp"

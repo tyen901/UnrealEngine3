@@ -15,6 +15,29 @@ FLOAT MinScreenRadiusForVelocityPassSquared = Square(MinScreenRadiusForVelocityP
 FLOAT MinDistanceToDropVelocityPassSquared = Square(MinDistanceToDropVelocityPass);
 
 //=============================================================================
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT RetailVelocityShaderMinLicenseeVersion = 40;
+constexpr FLOAT VelocityTransformTolerance = 0.0001f;
+constexpr FLOAT VelocityDepthBias = 0.001f;
+constexpr FLOAT VelocityStretchScale = 1.6f;
+constexpr FLOAT VelocityEncodingFloor = 1.0f / 255.0f;
+
+UBOOL ShouldCacheVelocityShader(const FMaterial& Material)
+{
+	return (Material.IsSpecialEngineMaterial() || Material.IsMasked()
+		|| (Material.IsTwoSided() && !IsTranslucentBlendMode(Material.GetBlendMode())))
+		&& !Material.IsDecalMaterial();
+}
+
+const FMaterialRenderProxy* SelectVelocityMaterial(const FMaterialRenderProxy* Proxy, const FMaterial& Material)
+{
+	return (Material.IsMasked() || Material.IsTwoSided())
+		? Proxy : GEngine->DefaultMaterial->GetRenderProxy(FALSE);
+}
+}
+#else
 /** Shader parameters used by domain and vertex velocity shaders */
 class FVelocityShaderParameters
 {
@@ -46,7 +69,7 @@ public:
 		Set(VertexShader->GetVertexShader(), View, bFullMotionBlur);
 	}
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	/** Set the domain shader parameter values. */
 	void SetDomainShader(FShader* DomainShader, const FViewInfo& View, UBOOL bFullMotionBlur)
 	{
@@ -58,6 +81,7 @@ private:
 
 	FShaderParameter			PreViewTranslationDeltaParameter;
 };
+#endif
 
 //=============================================================================
 /** Encapsulates the Velocity vertex shader. */
@@ -69,34 +93,58 @@ public:
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FViewInfo& View, UBOOL bFullMotionBlur)
 	{
+#if UE3_RETAIL_TD
+		VertexFactoryParameters.Set(this, VertexFactory, View);
+		SetVertexShaderValue(GetVertexShader(), PrevViewProjectionMatrixParameter, View.PrevViewProjMatrix);
+
+		const FSceneViewState* ViewState = static_cast<const FSceneViewState*>(View.State);
+		const FLOAT Stretch = bFullMotionBlur ? 0.0f
+			: View.MotionBlurParams.MotionBlurAmount * ViewState->MotionBlurTimeScale * VelocityStretchScale;
+		const FLOAT DepthBias = GUsesInvertedZ ? -VelocityDepthBias : VelocityDepthBias;
+		SetVertexShaderValue(GetVertexShader(), StretchTimeScaleParameter, FVector4(Stretch, DepthBias, 0.0f, 0.0f));
+#else
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set( this, MaterialRenderContext );
 
 		VertexFactoryParameters.Set( this, VertexFactory, View );
 
 		VelocityParameters.SetVertexShader(this, View, bFullMotionBlur);
+#endif
 	}
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo, const FMeshBatch& Mesh, INT BatchElementIndex, const FViewInfo& View,const FMatrix& PreviousLocalToWorld)
 	{
 		VertexFactoryParameters.SetMesh(this,Mesh,BatchElementIndex,View);
+#if UE3_RETAIL_TD
+		SetVertexShaderValue(GetVertexShader(), PreviousLocalToWorldParameter, PreviousLocalToWorld);
+#else
 		MaterialParameters.SetMesh( this, PrimitiveSceneInfo, Mesh, BatchElementIndex, View );
 		// LocalToWorld in shader includes PreViewTranslation, this makes Previews.. consistent with that
 		SetVertexShaderValue(GetVertexShader(), PreviousLocalToWorldParameter, PreviousLocalToWorld.ConcatTranslation(View.PrevPreViewTranslation));
+#endif
 	}
 
 	UBOOL SupportsVelocity() const
 	{
+#if UE3_RETAIL_TD
+		return PreviousLocalToWorldParameter.IsBound() && StretchTimeScaleParameter.IsBound();
+#else
 		return PreviousLocalToWorldParameter.IsBound();
+#endif
 	}
 
-	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const 
-	{ 
-		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet); 
+#if !UE3_RETAIL_TD
+	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const
+	{
+		return MaterialParameters.IsUniformExpressionSetValid(UniformExpressionSet);
 	}
+#endif
 
 	static UBOOL ShouldCache(EShaderPlatform Platform,const FMaterial* Material,const FVertexFactoryType* VertexFactoryType)
 	{
+#if UE3_RETAIL_TD
+		return ShouldCacheVelocityShader(*Material);
+#else
 		//Only compile the velocity shaders for the default material or if it's masked,
 		return (Material->IsSpecialEngineMaterial() || Material->IsMasked() 
 			//or if the material is opaque and two-sided,
@@ -105,15 +153,24 @@ public:
 			|| Material->MaterialModifiesMeshPosition()) 
 			//and exclude decal materials.
 			&& !Material->IsDecalMaterial();
+#endif
 	}
 
 protected:
 	FVelocityVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
-		FMeshMaterialVertexShader(Initializer),
-		VelocityParameters(Initializer.ParameterMap)
+		FMeshMaterialVertexShader(Initializer)
+#if !UE3_RETAIL_TD
+		, VelocityParameters(Initializer.ParameterMap)
+#endif
 	{
+#if UE3_RETAIL_TD
+		PrevViewProjectionMatrixParameter.Bind(Initializer.ParameterMap, TEXT("PrevViewProjectionMatrix"));
+		PreviousLocalToWorldParameter.Bind(Initializer.ParameterMap, TEXT("PreviousLocalToWorld"), TRUE);
+		StretchTimeScaleParameter.Bind(Initializer.ParameterMap, TEXT("StretchTimeScale"), TRUE);
+#else
 		MaterialParameters.Bind(Initializer.ParameterMap);
 		PreviousLocalToWorldParameter.Bind(Initializer.ParameterMap,TEXT("PreviousLocalToWorld"),TRUE);
+#endif
 	}
 	FVelocityVertexShader() {}
 
@@ -121,19 +178,27 @@ protected:
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		bShaderHasOutdatedParameters |= Ar << VertexFactoryParameters;
-		Ar << MaterialParameters;
-		Ar << VelocityParameters;
-		Ar << PreviousLocalToWorldParameter;
+#if UE3_RETAIL_TD
+		Ar << PrevViewProjectionMatrixParameter << PreviousLocalToWorldParameter << StretchTimeScaleParameter;
+#else
+		Ar << MaterialParameters << VelocityParameters << PreviousLocalToWorldParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
 private:
+#if UE3_RETAIL_TD
+	FShaderParameter PrevViewProjectionMatrixParameter;
+	FShaderParameter PreviousLocalToWorldParameter;
+	FShaderParameter StretchTimeScaleParameter;
+#else
 	FMaterialVertexShaderParameters MaterialParameters;
 	FVelocityShaderParameters VelocityParameters;
-	FShaderParameter			PreviousLocalToWorldParameter;
+	FShaderParameter PreviousLocalToWorldParameter;
+#endif
 };
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 
 //=============================================================================
 /** Encapsulates the Velocity hull shader. */
@@ -201,7 +266,15 @@ IMPLEMENT_MATERIAL_SHADER_TYPE(,FVelocityDomainShader,TEXT("VelocityShader"),TEX
 
 #endif
 
-IMPLEMENT_MATERIAL_SHADER_TYPE(,FVelocityVertexShader,TEXT("VelocityShader"),TEXT("MainVertexShader"),SF_Vertex,0,0); 
+#if UE3_RETAIL_TD
+FMeshMaterialShaderType FVelocityVertexShader::StaticType(
+	TEXT("FVelocityVertexShader"), TEXT("VelocityShader"), TEXT("MainVertexShader"), SF_Vertex,
+	VER_DIFFUSEPOWER_DEFAULT, RetailVelocityShaderMinLicenseeVersion,
+	FVelocityVertexShader::ConstructSerializedInstance, FVelocityVertexShader::ConstructCompiledInstance,
+	FVelocityVertexShader::ModifyCompilationEnvironment, FVelocityVertexShader::ShouldCache);
+#else
+IMPLEMENT_MATERIAL_SHADER_TYPE(,FVelocityVertexShader,TEXT("VelocityShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
+#endif
 
 //=============================================================================
 /** Encapsulates the Velocity pixel shader. */
@@ -211,6 +284,9 @@ class FVelocityPixelShader : public FShader
 public:
 	static UBOOL ShouldCache(EShaderPlatform Platform,const FMaterial* Material,const FVertexFactoryType* VertexFactoryType)
 	{
+#if UE3_RETAIL_TD
+		return ShouldCacheVelocityShader(*Material);
+#else
 		//Only compile the velocity shaders for the default material or if it's masked,
 		return (Material->IsSpecialEngineMaterial() || Material->IsMasked() 
 			//or if the material is opaque and two-sided,
@@ -219,6 +295,7 @@ public:
 			|| Material->MaterialModifiesMeshPosition()) 
 			//and exclude decal materials.
 			&& !Material->IsDecalMaterial();
+#endif
 	}
 
 	FVelocityPixelShader() {}
@@ -227,23 +304,38 @@ public:
 		: FShader(Initializer)
 	{
 		MaterialParameters.Bind(Initializer.ParameterMap);
+#if UE3_RETAIL_TD
+		VelocityScaleOffset.Bind(Initializer.ParameterMap, TEXT("VelocityScaleOffset"), TRUE);
+		IndividualVelocityScale.Bind(Initializer.ParameterMap, TEXT("IndividualVelocityScale"), TRUE);
+#else
 		IndividualVelocityScale.Bind( Initializer.ParameterMap, TEXT("IndividualVelocityScale"), TRUE );
 		PrevViewProjectionMatrixParameter.Bind(Initializer.ParameterMap,TEXT("PrevViewProjectionMatrix"),TRUE);
+#endif
 	}
 
 	void SetParameters(const FVertexFactory* VertexFactory,const FMaterialRenderProxy* MaterialRenderProxy,const FViewInfo& View)
 	{
 		FMaterialRenderContext MaterialRenderContext(MaterialRenderProxy, *MaterialRenderProxy->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
 		MaterialParameters.Set( this, MaterialRenderContext );
+#if !UE3_RETAIL_TD
 		// Set the view-projection matrix from the previous frame.
 		// LocalToWorld in shader includes PreViewTranslation, this makes Previews.. consistent with that
 		SetShaderValue(GetPixelShader(), PrevViewProjectionMatrixParameter, FTranslationMatrix(-View.PreViewTranslation) * View.PrevViewProjMatrix );
+#endif
 	}
 
 	void SetMesh(const FPrimitiveSceneInfo* PrimitiveSceneInfo,const FMeshBatch& Mesh,INT BatchElementIndex,const FViewInfo& View,UBOOL bBackFace, FLOAT MotionBlurInstanceScale, UBOOL bFullMotionBlur)
 	{
 		MaterialParameters.SetMesh( this, PrimitiveSceneInfo, Mesh, BatchElementIndex, View, bBackFace );
 
+#if UE3_RETAIL_TD
+		const FSceneViewState* ViewState = static_cast<const FSceneViewState*>(View.State);
+		const FLOAT MaxVelocity = MAX_PIXELVELOCITY * View.MotionBlurParams.MaxVelocity;
+		const FLOAT ObjectScale = ViewState->MotionBlurTimeScale * View.MotionBlurParams.MotionBlurAmount * MotionBlurInstanceScale;
+		const FLOAT ScaleX = MaxVelocity > VelocityTransformTolerance ? 0.5f * (ObjectScale / MaxVelocity) : 0.0f;
+		const FLOAT ScaleY = MaxVelocity > VelocityTransformTolerance ? (0.5f * ObjectScale) / ((MaxVelocity / View.SizeX) * View.SizeY) : 0.0f;
+		const FVector4 PackedVelocityScale(ScaleX, ScaleY, VelocityEncodingFloor, 1.0f);
+#else
 		// to mask out motion blur on foreground objects
 		UBOOL ForegroundDPG = (View.MotionBlurParams.MaxVelocity == 0.0f);
 
@@ -282,14 +374,18 @@ public:
 			}
 		}
 
+#endif
 		SetPixelShaderValue( GetPixelShader(), IndividualVelocityScale, PackedVelocityScale );
 	}
 
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
-		Ar << MaterialParameters << IndividualVelocityScale;
-		Ar << PrevViewProjectionMatrixParameter;
+#if UE3_RETAIL_TD
+		Ar << MaterialParameters << VelocityScaleOffset << IndividualVelocityScale;
+#else
+		Ar << MaterialParameters << IndividualVelocityScale << PrevViewProjectionMatrixParameter;
+#endif
 		return bShaderHasOutdatedParameters;
 	}
 
@@ -299,12 +395,25 @@ public:
 	}
 	
 private:
-	FMaterialPixelShaderParameters	MaterialParameters;
-	FShaderParameter				IndividualVelocityScale;
+	FMaterialPixelShaderParameters MaterialParameters;
+#if UE3_RETAIL_TD
+	FShaderParameter VelocityScaleOffset;
+	FShaderParameter IndividualVelocityScale;
+#else
+	FShaderParameter IndividualVelocityScale;
 	FShaderParameter PrevViewProjectionMatrixParameter;
+#endif
 };
 
+#if UE3_RETAIL_TD
+FMeshMaterialShaderType FVelocityPixelShader::StaticType(
+	TEXT("FVelocityPixelShader"), TEXT("VelocityShader"), TEXT("MainPixelShader"), SF_Pixel,
+	VER_DIFFUSEPOWER_DEFAULT, RetailVelocityShaderMinLicenseeVersion,
+	FVelocityPixelShader::ConstructSerializedInstance, FVelocityPixelShader::ConstructCompiledInstance,
+	FVelocityPixelShader::ModifyCompilationEnvironment, FVelocityPixelShader::ShouldCache);
+#else
 IMPLEMENT_MATERIAL_SHADER_TYPE(,FVelocityPixelShader,TEXT("VelocityShader"),TEXT("MainPixelShader"),SF_Pixel,VER_IMPROVED_MOTIONBLUR2,0);
+#endif
 
 
 //=============================================================================
@@ -320,7 +429,7 @@ FVelocityDrawingPolicy::FVelocityDrawingPolicy(
 	const FMaterialShaderMap* MaterialShaderIndex = InMaterialResource.GetShaderMap();
 	const FMeshMaterialShaderMap* MeshShaderIndex = MaterialShaderIndex->GetMeshShaderMap(InVertexFactory->GetType());
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	HullShader = NULL;
 	DomainShader = NULL;
 
@@ -362,7 +471,7 @@ void FVelocityDrawingPolicy::DrawShared( const FSceneView* SceneView, FBoundShad
 	VertexShader->SetParameters( VertexFactory, MaterialRenderProxy, *View, bFullMotionBlur );
 	PixelShader->SetParameters( VertexFactory, MaterialRenderProxy, *View );
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	if(HullShader && DomainShader)
 	{
 		HullShader->SetParameters( MaterialRenderProxy, *View );
@@ -386,6 +495,14 @@ void FVelocityDrawingPolicy::SetMeshRenderState(
 	const FMeshBatchElement& BatchElement = Mesh.Elements(BatchElementIndex);
 	FMatrix PreviousLocalToWorld;
 
+#if UE3_RETAIL_TD
+	if (!FScene::GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, PreviousLocalToWorld, View.MotionBlurParams))
+	{
+		PreviousLocalToWorld = BatchElement.LocalToWorld;
+	}
+	VertexShader->SetMesh(PrimitiveSceneInfo, Mesh, BatchElementIndex, View, PreviousLocalToWorld);
+#else
+
 	// previous transform can be stored in the mesh element's motion blur info
 	if (Mesh.MBInfo != NULL)
 	{
@@ -400,10 +517,11 @@ void FVelocityDrawingPolicy::SetMeshRenderState(
 	{
 		VertexShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View,BatchElement.LocalToWorld);
 	}
+#endif
 
 	UBOOL bFullMotionBlur = View.UseFullMotionBlur();
 
-	#if WITH_D3D11_TESSELLATION
+	#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 		if(HullShader && DomainShader)
 		{
 			DomainShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View);
@@ -411,7 +529,11 @@ void FVelocityDrawingPolicy::SetMeshRenderState(
 		}
 	#endif
 
+#if UE3_RETAIL_TD
+	PixelShader->SetMesh(PrimitiveSceneInfo, Mesh, BatchElementIndex, View, bBackFace, PrimitiveSceneInfo->Component->MotionBlurInstanceScale, bFullMotionBlur);
+#else
 	PixelShader->SetMesh(PrimitiveSceneInfo,Mesh,BatchElementIndex,View,bBackFace,PrimitiveSceneInfo->MotionBlurInstanceScale, bFullMotionBlur);
+#endif
 	FMeshDrawingPolicy::SetMeshRenderState(View,PrimitiveSceneInfo,Mesh,BatchElementIndex,bBackFace,ElementData);
 }
 
@@ -420,6 +542,21 @@ UBOOL FVelocityDrawingPolicy::HasVelocity(const FViewInfo& View, const FPrimitiv
 {
 	checkSlow(IsInRenderingThread());
 
+#if UE3_RETAIL_TD
+	if (!View.bRequiresVelocities || PrimitiveSceneInfo->bStaticShadowing)
+	{
+		return FALSE;
+	}
+	if (View.PrimitiveViewRelevanceMap(PrimitiveSceneInfo->Id).GetDPG(SDPG_Foreground)
+		|| Abs(PrimitiveSceneInfo->Component->MotionBlurInstanceScale - 1.0f) >= VelocityTransformTolerance)
+	{
+		return TRUE;
+	}
+
+	FMatrix PreviousLocalToWorld;
+	return !FScene::GetPrimitiveMotionBlurInfo(PrimitiveSceneInfo, PreviousLocalToWorld, View.MotionBlurParams)
+		|| !PrimitiveSceneInfo->Component->LocalToWorld.Equals(PreviousLocalToWorld, VelocityTransformTolerance);
+#else
 	// No velocity if motionblur is off, or if it's a non-moving object (treat as background in that case)
 	if ( !View.bRequiresVelocities || View.bCameraCut || !PrimitiveSceneInfo->Proxy->IsMovable() )
 	{
@@ -474,6 +611,7 @@ UBOOL FVelocityDrawingPolicy::HasVelocity(const FViewInfo& View, const FPrimitiv
 	}
 
 	return TRUE;
+#endif
 }
 
 
@@ -496,7 +634,7 @@ FBoundShaderStateRHIRef FVelocityDrawingPolicy::CreateBoundShaderState(DWORD Dyn
 
 	FBoundShaderStateRHIRef BoundShaderState;
 
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	BoundShaderState = RHICreateBoundShaderStateD3D11(
 		VertexDeclaration, 
 		StreamStrides, 
@@ -517,7 +655,7 @@ INT Compare(const FVelocityDrawingPolicy& A,const FVelocityDrawingPolicy& B)
 {
 	COMPAREDRAWINGPOLICYMEMBERS(VertexShader);
 	COMPAREDRAWINGPOLICYMEMBERS(PixelShader);
-#if WITH_D3D11_TESSELLATION
+#if WITH_D3D11_TESSELLATION && !UE3_RETAIL_TD
 	COMPAREDRAWINGPOLICYMEMBERS(HullShader);
 	COMPAREDRAWINGPOLICYMEMBERS(DomainShader);
 #endif
@@ -532,6 +670,18 @@ INT Compare(const FVelocityDrawingPolicy& A,const FVelocityDrawingPolicy& B)
 
 void FVelocityDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* StaticMesh,ContextType)
 {
+#if UE3_RETAIL_TD
+	const FMaterialRenderProxy* MaterialProxy = StaticMesh->MaterialRenderProxy;
+	const FMaterial& Material = *MaterialProxy->GetMaterial();
+	const EBlendMode BlendMode = Material.GetBlendMode();
+	if ((BlendMode == BLEND_Opaque || BlendMode == BLEND_Masked) && !Material.IsDecalMaterial())
+	{
+		MaterialProxy = SelectVelocityMaterial(MaterialProxy, Material);
+		Scene->DPGs[StaticMesh->DepthPriorityGroup].VelocityDrawList.AddMesh(
+			StaticMesh, FVelocityDrawingPolicy::ElementDataType(),
+			FVelocityDrawingPolicy(StaticMesh->VertexFactory, MaterialProxy, *MaterialProxy->GetMaterial()));
+	}
+#else
 	// Velocity only needs to be directly rendered for movable meshes.
 	if (StaticMesh->PrimitiveSceneInfo->Proxy->IsMovable())
 	{
@@ -558,6 +708,7 @@ void FVelocityDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMesh* Sta
 			}
 	    }
 	}
+#endif
 }
 
 UBOOL FVelocityDrawingPolicyFactory::DrawDynamicMesh(
@@ -570,11 +721,16 @@ UBOOL FVelocityDrawingPolicyFactory::DrawDynamicMesh(
 	FHitProxyId HitProxyId
 	)
 {
-	// Only draw opaque materials in the depth pass.
 	const FMaterialRenderProxy* MaterialRenderProxy = Mesh.MaterialRenderProxy;
 	const FMaterial* Material = MaterialRenderProxy->GetMaterial();
-	EBlendMode BlendMode = Material->GetBlendMode();
-	if ( (BlendMode == BLEND_Opaque || BlendMode == BLEND_Masked || BlendMode == BLEND_SoftMasked || BlendMode == BLEND_DitheredTranslucent) && !Material->IsDecalMaterial() )
+	const EBlendMode BlendMode = Material->GetBlendMode();
+#if UE3_RETAIL_TD
+	if ((BlendMode == BLEND_Opaque || (BlendMode == BLEND_Masked && !Material->IsDecalMaterial()))
+		&& FVelocityDrawingPolicy::HasVelocity(View, PrimitiveSceneInfo))
+	{
+		MaterialRenderProxy = SelectVelocityMaterial(MaterialRenderProxy, *Material);
+#else
+	if ((BlendMode == BLEND_Opaque || BlendMode == BLEND_Masked || BlendMode == BLEND_SoftMasked || BlendMode == BLEND_DitheredTranslucent) && !Material->IsDecalMaterial())
 	{
 		// This should be enforced at a higher level
 		//@todo - figure out why this is failing and re-enable
@@ -584,6 +740,7 @@ UBOOL FVelocityDrawingPolicyFactory::DrawDynamicMesh(
 			// Default material doesn't handle masked, and doesn't have the correct bIsTwoSided setting.
 			MaterialRenderProxy = GEngine->DefaultMaterial->GetRenderProxy(FALSE);
 		}
+#endif
 		FVelocityDrawingPolicy DrawingPolicy(Mesh.VertexFactory, MaterialRenderProxy, *MaterialRenderProxy->GetMaterial());
 		if ( DrawingPolicy.SupportsVelocity() )
 		{			
