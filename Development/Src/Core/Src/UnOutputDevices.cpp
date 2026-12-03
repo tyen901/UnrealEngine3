@@ -283,6 +283,20 @@ static void CreateBackupCopy(TCHAR* Filename)
 	}
 }
 
+// Fatal reporting can run while the allocator is locked. Use the registered
+// category literals rather than converting an FName to an allocated FString.
+static const TCHAR* GetFatalLogCategory(EName Event)
+{
+	switch (Event)
+	{
+#define REGISTER_NAME(Index, Name) case static_cast<EName>(Index): return TEXT(#Name);
+#include "UnNames.h"
+#undef REGISTER_NAME
+	default:
+		return TEXT("Invalid");
+	}
+}
+
 /**
  * Serializes the passed in data unless the current event is suppressed.
  *
@@ -396,7 +410,7 @@ void FOutputDeviceFile::Serialize( const TCHAR* Data, enum EName Event )
 						LogAr->Serialize( ACh, Len );
 					}
 
-					appStrcat(Ch,*FName::SafeString(Event));
+					appStrcat(Ch,GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event));
 					appStrcat(Ch,TEXT(": "));
 					for( i=0; Ch[i]; i++ )
 					{
@@ -426,7 +440,7 @@ void FOutputDeviceFile::Serialize( const TCHAR* Data, enum EName Event )
 #else
 				if (!bSuppressEventTag)
 				{
-					WriteRaw( *FName::SafeString(Event) );
+					WriteRaw( GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event) );
 					WriteRaw( TEXT(": ") );
 				}
 				WriteRaw( Data );
@@ -530,11 +544,11 @@ void FOutputDeviceDebug::Serialize( const TCHAR* Data, enum EName Event )
 			{
 				if(GPrintLogTimes)
 				{
-					appOutputDebugStringf(TEXT("[%07.2f] %s: %s%s"), appSeconds() - GStartTime, *FName::SafeString(Event), Data, LINE_TERMINATOR);
+					appOutputDebugStringf(TEXT("[%07.2f] %s: %s%s"), appSeconds() - GStartTime, GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event), Data, LINE_TERMINATOR);
 				}
 				else
 				{
-					appOutputDebugStringf(TEXT("%s: %s%s"),*FName::SafeString(Event), Data, LINE_TERMINATOR);
+					appOutputDebugStringf(TEXT("%s: %s%s"),GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event), Data, LINE_TERMINATOR);
 				}
 			}
 		}
@@ -1223,11 +1237,11 @@ void FOutputDeviceConsoleWindows::Serialize( const TCHAR* Data, enum EName Event
 					{
 						if (GPrintLogTimes)
 						{
-							appSprintf(OutputString,TEXT("[%07.2f] %s: %s%s"),appSeconds() - GStartTime,*FName::SafeString(Event),Data,LINE_TERMINATOR);
+							appSprintf(OutputString,TEXT("[%07.2f] %s: %s%s"),appSeconds() - GStartTime,GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event),Data,LINE_TERMINATOR);
 						}
 						else
 						{
-							appSprintf(OutputString,TEXT("%s: %s%s"),*FName::SafeString(Event),Data,LINE_TERMINATOR);
+							appSprintf(OutputString,TEXT("%s: %s%s"),GIsCriticalError ? GetFatalLogCategory(Event) : *FName::SafeString(Event),Data,LINE_TERMINATOR);
 						}
 					}
 
