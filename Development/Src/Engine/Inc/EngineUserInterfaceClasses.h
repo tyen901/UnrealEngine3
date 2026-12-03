@@ -1181,6 +1181,9 @@ public:
 	virtual UBOOL InputMotion(INT ControllerId, const FVector& Tilt, const FVector& RotationRate, const FVector& Gravity, const FVector& Acceleration);
 };
 
+#if UE3_RETAIL_TD && !SUPPORTS_PRAGMA_PACK
+#pragma pack(push, 4)
+#endif
 struct FUIKeyRepeatData
 {
     FName CurrentRepeatKey;
@@ -1219,6 +1222,10 @@ struct FUIAxisEmulationData : public FUIKeyRepeatData
 
 };
 
+#if UE3_RETAIL_TD && !SUPPORTS_PRAGMA_PACK
+#pragma pack(pop)
+#endif
+
 struct UIInteraction_eventGetNATType_Parms
 {
     BYTE ReturnValue;
@@ -1250,10 +1257,47 @@ struct UIInteraction_eventGetLoginStatus_Parms
     {
     }
 };
-class UUIInteraction : public UInteraction, public FExec, public FGlobalDataStoreClientManager, public FCallbackEventDevice
+#if UE3_RETAIL_TD
+#include "UIInputAliases.h"
+#endif
+
+class UUIInteraction : public UInteraction, public FExec, public FGlobalDataStoreClientManager
+#if !UE3_RETAIL_TD
+    , public FCallbackEventDevice
+#endif
 {
 public:
     //## BEGIN PROPS UIInteraction
+#if UE3_RETAIL_TD
+    class UClass* SceneClientClass;
+    class UGameUISceneClient* SceneClient;
+    FStringNoInit UISkinName;
+    TArrayNoInit<FName> UISoundCueNames;
+    TArrayNoInit<FName> SupportedDoubleClickKeys;
+    class UDataStoreClient* DataStoreManager;
+    UUIInputConfiguration* UIInputConfig;
+    TMap<UClass*, FUIInputAliasClassMap*> WidgetInputAliasLookupTable;
+    BITFIELD bProcessInput:1;
+    BITFIELD bDisableToolTips:1;
+    BITFIELD bFocusOnActive:1;
+    BITFIELD bCaptureUnprocessedInput:1;
+    BITFIELD bFocusedStateRules:1;
+    BITFIELD bIsUIPrimitiveSceneInitialized:1;
+    FLOAT UIJoystickDeadZone;
+    FLOAT UIAxisMultiplier;
+    FLOAT AxisRepeatDelay;
+    FLOAT MouseButtonRepeatDelay;
+    FLOAT DoubleClickTriggerSeconds;
+    INT DoubleClickPixelTolerance;
+    FLOAT ToolTipInitialDelaySeconds;
+    FLOAT ToolTipExpirationSeconds;
+    FUIKeyRepeatData MouseButtonRepeatInfo;
+    TMap<FName, FUIAxisEmulationDefinition> AxisEmulationDefinitions;
+    FUIAxisEmulationData AxisInputEmulation[4];
+    FPointer CanvasScene;
+
+    const FUIInputAliasClassMap* FindInputAliasMap(UClass* WidgetClass) const;
+#else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;
     class UClass* SceneClientClass;
@@ -1273,6 +1317,7 @@ public:
     TArrayNoInit<struct FUIAxisEmulationDefinition> ConfiguredAxisEmulationDefinitions;
     TMap< FName,struct FUIAxisEmulationDefinition > AxisEmulationDefinitions;
     struct FUIAxisEmulationData AxisInputEmulation[4];
+#endif
     //## END PROPS UIInteraction
 
     DECLARE_FUNCTION(execGetPlayerCount)
@@ -1345,6 +1390,7 @@ public:
 	======================================= */
 	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
 
+#if !UE3_RETAIL_TD
 	/* === FCallbackEventDevice interface === */
 	/**
 	 * Called for notifications that require no additional information.
@@ -1355,6 +1401,7 @@ public:
 	 * Called when the viewport has been resized.
 	 */
 	virtual void Send( ECallbackEventType InType, FViewport* InViewport, UINT InMessage);
+#endif
 
 	/* ==============================================
 		FGlobalDataStoreClientManager interface
