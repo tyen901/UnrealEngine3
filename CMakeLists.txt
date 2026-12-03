@@ -566,6 +566,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPCPackage.cpp"
         "${stock_ue3}/OnlineSubsystemPC/Src/VoiceInterfacePC.cpp"
         "${stock_ue3}/WinDrv/Src/WinClient.cpp"
+        "${stock_ue3}/WinDrv/Src/WinDisplayAdapters.cpp"
         "${stock_ue3}/WinDrv/Src/WinDrv.cpp"
         "${stock_ue3}/WinDrv/Src/WinViewport.cpp"
         "${stock_ue3}/WinDrv/Src/XnaForceFeedbackManager.cpp"
