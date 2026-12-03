@@ -131,6 +131,9 @@ class FMaterialPixelShaderParameters : public FMaterialShaderParameters
 public:
 
 	void Bind(const FShaderParameterMap& ParameterMap);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void BindRetail(const FShaderParameterMap& ParameterMap);
+#endif
 
 	/** Sets pixel parameters that are material specific but not FMeshBatch specific. */
 	void Set(FShader* PixelShader,const FMaterialRenderContext& MaterialRenderContext, ESceneDepthUsage DepthUsage = SceneDepthUsage_Normal) const;
@@ -156,6 +159,35 @@ public:
 	UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& InSet) const;
 
 private:
+#if UE3_RETAIL_NATIVE_LOOKUP
+	enum class ERetailUniformExpression : BYTE
+	{
+		Vector = 0x08,
+		Scalar = 0x0f,
+		Texture2D = 0x10,
+		TextureCube = 0x20
+	};
+
+	template<typename ParameterType>
+	struct TRetailUniformParameter
+	{
+		ERetailUniformExpression Expression;
+		INT Index;
+		ParameterType ShaderParameter;
+
+		friend FArchive& operator<<(FArchive& Ar, TRetailUniformParameter& Parameter)
+		{
+			BYTE Expression = Ar.IsLoading() ? 0 : (BYTE)Parameter.Expression;
+			Ar << Expression;
+			Parameter.Expression = (ERetailUniformExpression)Expression;
+			return Ar << Parameter.Index << Parameter.ShaderParameter;
+		}
+	};
+
+	TArray<TRetailUniformParameter<FShaderParameter> > RetailConstantParameters;
+	TArray<TRetailUniformParameter<FShaderResourceParameter> > RetailResourceParameters;
+	UBOOL bRetailBindings = FALSE;
+#endif
 	TArray<TUniformParameter<FShaderResourceParameter> > UniformPixelCubeShaderResourceParameters;
 	/** The scene texture parameters. */
 	FSceneTextureShaderParameters SceneTextureParameters;

@@ -3013,6 +3013,24 @@ void FSceneTextureShaderParameters::Bind(const FShaderParameterMap& ParameterMap
 	DecompressSceneColorParameter.Bind(ParameterMap,TEXT("bDecompressSceneColor"),TRUE);
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FSceneTextureShaderParameters::BindRetail(const FShaderParameterMap& ParameterMap)
+{
+	SceneColorTextureParameter.Bind(ParameterMap,TEXT("SceneColorTexture"), TRUE);
+	SceneDepthTextureParameter.Bind(ParameterMap,TEXT("SceneDepthTexture"), TRUE);
+	SceneDepthCalcParameter.Bind(ParameterMap,TEXT("MinZ_MaxZRatio"), TRUE);
+	ScreenPositionScaleBiasParameter.Bind(ParameterMap,TEXT("ScreenPositionScaleBias"), TRUE);
+	SceneDownsampled8Parameter.Bind(ParameterMap,TEXT("SceneDownsampled8"), TRUE);
+}
+
+FArchive& FSceneTextureShaderParameters::SerializeRetail(FArchive& Ar)
+{
+	return Ar << SceneColorTextureParameter << SceneDepthTextureParameter
+		<< SceneDepthCalcParameter << ScreenPositionScaleBiasParameter
+		<< SceneDownsampled8Parameter;
+}
+#endif
+
 void FSceneTextureShaderParameters::SetSceneColorTextureOnly(FShader* PixelShader) const
 {	
 	SetTextureParameterDirectly(

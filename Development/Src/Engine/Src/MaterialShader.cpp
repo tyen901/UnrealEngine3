@@ -625,6 +625,51 @@ UBOOL FMaterialShaderParameters::IsUniformExpressionSetValid(const FShaderFreque
 	return TRUE;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FMaterialPixelShaderParameters::BindRetail(const FShaderParameterMap& ParameterMap)
+{
+	bRetailBindings = TRUE;
+	RetailConstantParameters.Empty();
+	RetailResourceParameters.Empty();
+
+	const FUniformExpressionSet& UniformExpressions = *ParameterMap.UniformExpressionSet;
+	const FShaderFrequencyUniformExpressions& PixelExpressions = UniformExpressions.PixelExpressions;
+	const auto BindUniforms = [&ParameterMap](auto& Parameters, const auto& Expressions,
+		ERetailUniformExpression Expression, const TCHAR* Name)
+	{
+		using FParameter = std::remove_reference_t<decltype(Parameters(0))>;
+		for (INT Index = 0; Index < Expressions.Num(); ++Index)
+		{
+			FParameter Parameter{};
+			Parameter.Expression = Expression;
+			Parameter.Index = Index;
+			Parameter.ShaderParameter.Bind(ParameterMap, *FString::Printf(Name, Index), TRUE);
+			if (Parameter.ShaderParameter.IsBound())
+			{
+				Parameters.AddItem(Parameter);
+			}
+		}
+	};
+	BindUniforms(RetailConstantParameters, PixelExpressions.UniformScalarExpressions,
+		ERetailUniformExpression::Scalar, TEXT("UniformScalar_%u"));
+	BindUniforms(RetailConstantParameters, PixelExpressions.UniformVectorExpressions,
+		ERetailUniformExpression::Vector, TEXT("UniformVector_%u"));
+	BindUniforms(RetailResourceParameters, PixelExpressions.Uniform2DTextureExpressions,
+		ERetailUniformExpression::Texture2D, TEXT("Texture2D_%u"));
+	BindUniforms(RetailResourceParameters, UniformExpressions.UniformCubeTextureExpressions,
+		ERetailUniformExpression::TextureCube, TEXT("TextureCube_%u"));
+
+	LocalToWorldParameter.Bind(ParameterMap,TEXT("LocalToWorldMatrix"), TRUE);
+	WorldToViewParameter.Bind(ParameterMap,TEXT("WorldToViewMatrix"), TRUE);
+	InvViewProjectionParameter.Bind(ParameterMap,TEXT("InvViewProjectionMatrix"), TRUE);
+	ViewProjectionParameter.Bind(ParameterMap,TEXT("ViewProjectionMatrix"), TRUE);
+	CameraWorldPositionParameter.Bind(ParameterMap,TEXT("CameraWorldPos"), TRUE);
+	SceneTextureParameters.BindRetail(ParameterMap);
+	TwoSidedSignParameter.Bind(ParameterMap,TEXT("TwoSidedSign"), TRUE);
+	InvGammaParameter.Bind(ParameterMap,TEXT("MatInverseGamma"), TRUE);
+}
+#endif
+
 void FMaterialPixelShaderParameters::Bind(const FShaderParameterMap& ParameterMap)
 {
 	FMaterialShaderParameters::Bind(ParameterMap, SF_Pixel);
@@ -976,6 +1021,19 @@ void FMaterialPixelShaderParameters::SetMesh(
 
 FArchive& operator<<(FArchive& Ar,FMaterialPixelShaderParameters& Parameters)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (Ar.Ver() < VER_GLOBAL_SHADER_FILE)
+	{
+		Parameters.bRetailBindings = TRUE;
+		Ar << Parameters.RetailConstantParameters << Parameters.RetailResourceParameters;
+		Ar << Parameters.LocalToWorldParameter << Parameters.WorldToViewParameter
+			<< Parameters.InvViewProjectionParameter << Parameters.ViewProjectionParameter
+			<< Parameters.CameraWorldPositionParameter;
+		Parameters.SceneTextureParameters.SerializeRetail(Ar);
+		return Ar << Parameters.TwoSidedSignParameter << Parameters.InvGammaParameter;
+	}
+	Parameters.bRetailBindings = FALSE;
+#endif
 	check(Ar.Ver() >= VER_MIN_MATERIAL_PIXELSHADER);
 
 	Ar << (FMaterialShaderParameters&)Parameters;
@@ -1015,6 +1073,33 @@ FArchive& operator<<(FArchive& Ar,FMaterialPixelShaderParameters& Parameters)
 
 UBOOL FMaterialPixelShaderParameters::IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bRetailBindings)
+	{
+		const FShaderFrequencyUniformExpressions& Expressions = UniformExpressionSet.PixelExpressions;
+		for (INT BindingIndex = 0; BindingIndex < RetailConstantParameters.Num(); ++BindingIndex)
+		{
+			const auto& Parameter = RetailConstantParameters(BindingIndex);
+			if ((Parameter.Expression == ERetailUniformExpression::Scalar && Expressions.UniformScalarExpressions.IsValidIndex(Parameter.Index))
+				|| (Parameter.Expression == ERetailUniformExpression::Vector && Expressions.UniformVectorExpressions.IsValidIndex(Parameter.Index)))
+			{
+				continue;
+			}
+			return FALSE;
+		}
+		for (INT BindingIndex = 0; BindingIndex < RetailResourceParameters.Num(); ++BindingIndex)
+		{
+			const auto& Parameter = RetailResourceParameters(BindingIndex);
+			if ((Parameter.Expression == ERetailUniformExpression::Texture2D && Expressions.Uniform2DTextureExpressions.IsValidIndex(Parameter.Index))
+				|| (Parameter.Expression == ERetailUniformExpression::TextureCube && UniformExpressionSet.UniformCubeTextureExpressions.IsValidIndex(Parameter.Index)))
+			{
+				continue;
+			}
+			return FALSE;
+		}
+		return TRUE;
+	}
+#endif
 	for(INT ParameterIndex = 0;ParameterIndex < UniformPixelCubeShaderResourceParameters.Num();ParameterIndex++)
 	{
 		const TUniformParameter<FShaderResourceParameter>& UniformResourceParameter = UniformPixelCubeShaderResourceParameters(ParameterIndex);

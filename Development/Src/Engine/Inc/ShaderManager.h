@@ -1504,6 +1504,10 @@ class FSceneTextureShaderParameters
 public:
 	/** Binds the parameters using a compiled shader's parameter map. */
 	void Bind(const FShaderParameterMap& ParameterMap);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void BindRetail(const FShaderParameterMap& ParameterMap);
+	FArchive& SerializeRetail(FArchive& Ar);
+#endif
 
 	void SetSceneColorTextureOnly(FShader* PixelShader) const;
 
@@ -1539,6 +1543,9 @@ private:
 #endif
 	/** true if GSceneRenderTargets.bSceneColorTextureIsRaw */
 	FShaderParameter DecompressSceneColorParameter;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FShaderResourceParameter SceneDownsampled8Parameter;
+#endif
 };
 
 
