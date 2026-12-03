@@ -12314,9 +12314,13 @@ public:
     class AInventory* Inventory;
     class AInventoryManager* InvManager;
     FStringNoInit ItemName;
+    BITFIELD bRenderOverlays:1;
+    BITFIELD bReceiveOwnerEvents:1;
     BITFIELD bDropOnDeath:1;
     BITFIELD bDelayedSpawn:1;
     BITFIELD bPredictRespawns:1;
+    BYTE InventorySlot;
+    BYTE DefaultInventorySlot;
     FLOAT RespawnTime;
     FLOAT MaxDesireability;
     FStringNoInit PickupMessage;
@@ -12396,11 +12400,11 @@ public:
     FVector FireOffset;
     BITFIELD bWeaponPutDown:1;
     BITFIELD bCanThrow:1;
-    BITFIELD bWasOptionalSet:1;
-    BITFIELD bWasDoNotActivate:1;
     BITFIELD bInstantHit:1;
     BITFIELD bMeleeWeapon:1;
     FLOAT WeaponRange;
+    FLOAT ClothImpulseRadius;
+    FLOAT ClothImpulseScale;
     class UMeshComponent* Mesh;
     FLOAT DefaultAnimSpeed;
     FLOAT Priority;
