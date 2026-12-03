@@ -28,6 +28,30 @@ void USeqAct_ActorFactory::PostEditChangeProperty(FPropertyChangedEvent& Propert
  * and does not have any initialization to do in InitializeLinkedVariableValues(), 
  * so it is not be necessary to call Super::Activated()
  */
+void USeqAct_ActorFactory::OrderSpawnPoints()
+{
+	if (SpawnPoints.Num() <= 1)
+	{
+		return;
+	}
+	switch (PointSelection)
+	{
+	case PS_Random:
+		for (INT Index = 0; Index < SpawnPoints.Num(); ++Index)
+		{
+			SpawnPoints.SwapItems(Index, Index + appRand() % (SpawnPoints.Num() - Index));
+		}
+		LastSpawnIdx = INDEX_NONE;
+		break;
+	case PS_Reverse:
+		for (INT Index = 0; Index < SpawnPoints.Num() / 2; ++Index)
+		{
+			SpawnPoints.SwapItems(Index, SpawnPoints.Num() - Index - 1);
+		}
+		break;
+	}
+}
+
 void USeqAct_ActorFactory::Activated()
 {
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -78,33 +102,7 @@ UBOOL USeqAct_ActorFactory::UpdateOp(FLOAT DeltaTime)
 				if (SpawnPoints.Num() > 0)
 #endif
 				{
-					// process point selection if necessary
-					if (SpawnPoints.Num() > 1)
-					{
-						switch (PointSelection)
-						{
-						case PS_Random:
-							// randomize the list of points
-							for (INT Idx = 0; Idx < SpawnPoints.Num(); Idx++)
-							{
-								INT NewIdx = Idx + (appRand()%(SpawnPoints.Num()-Idx));
-								SpawnPoints.SwapItems(NewIdx,Idx);
-							}
-							LastSpawnIdx = -1;
-							break;
-						case PS_Normal:
-							break;
-						case PS_Reverse:
-							// reverse the list
-							for (INT Idx = 0; Idx < SpawnPoints.Num()/2; Idx++)
-							{
-								SpawnPoints.SwapItems(Idx,SpawnPoints.Num()-1-Idx);
-							}
-							break;
-						default:
-							break;
-						}
-					}
+					OrderSpawnPoints();
 					AActor *NewSpawn = NULL;
 					INT SpawnIdx = LastSpawnIdx;
 					for (INT Count = 0; Count < SpawnPoints.Num() && NewSpawn == NULL; Count++)
@@ -283,64 +281,66 @@ void USeqAct_ActorFactory::DeActivated()
 	bIsSpawning = FALSE;
 }
 
+void USeqAct_ActorFactoryEx::UpdateSpawnOutputLinks(INT FixedOutputCount)
+{
+	const INT DesiredOutputCount = SpawnCount + FixedOutputCount;
+	const INT ExistingOutputCount = OutputLinks.Num();
+	if (ExistingOutputCount > DesiredOutputCount)
+	{
+		OutputLinks.Remove(DesiredOutputCount, ExistingOutputCount - DesiredOutputCount);
+	}
+	else if (ExistingOutputCount < DesiredOutputCount)
+	{
+		OutputLinks.AddZeroed(DesiredOutputCount - ExistingOutputCount);
+		for (INT Index = FixedOutputCount; Index < DesiredOutputCount; ++Index)
+		{
+			OutputLinks(Index).LinkDesc = FString::Printf(TEXT("Spawned %d"), Index - FixedOutputCount + 1);
+		}
+	}
+}
+
+INT USeqAct_ActorFactoryEx::FindOrAddSpawnVariableLink(const FString& LinkDesc)
+{
+	for (INT Index = 0; Index < VariableLinks.Num(); ++Index)
+	{
+		if (VariableLinks(Index).LinkDesc == LinkDesc)
+		{
+			return Index;
+		}
+	}
+	const INT Index = VariableLinks.AddZeroed();
+	FSeqVarLink& Link = VariableLinks(Index);
+	Link.LinkDesc = LinkDesc;
+	Link.ExpectedType = USeqVar_Object::StaticClass();
+	Link.MinVars = 0;
+	Link.MaxVars = 255;
+	Link.bWriteable = TRUE;
+	return Index;
+}
+
+void USeqAct_ActorFactoryEx::RemoveStaleSpawnVariables(const TArray<INT>& ActiveLinks)
+{
+	for (INT Index = 0; Index < VariableLinks.Num(); ++Index)
+	{
+		if (VariableLinks(Index).PropertyName == NAME_None && !ActiveLinks.ContainsItem(Index))
+		{
+			VariableLinks.Remove(Index--);
+		}
+	}
+}
+
 void USeqAct_ActorFactoryEx::UpdateDynamicLinks()
 {
 #if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::UpdateDynamicLinks();
 #endif
-	INT OutputLinksDelta = OutputLinks.Num() - (SpawnCount + 2);
-	if (OutputLinksDelta > 0)
+	UpdateSpawnOutputLinks(2);
+	TArray<INT> ActiveLinks;
+	for (INT Index = 1; Index <= SpawnCount; ++Index)
 	{
-		// remove the extras
-		OutputLinks.Remove(OutputLinks.Num()-OutputLinksDelta,OutputLinksDelta); 
+		ActiveLinks.AddItem(FindOrAddSpawnVariableLink(FString::Printf(TEXT("Spawned %d"), Index)));
 	}
-	else
-	if (OutputLinksDelta < 0)
-	{
-		// add new entries
-		OutputLinks.AddZeroed(Abs(OutputLinksDelta));
-		// save room for the finished/aborted links
-		for (INT Idx = 2; Idx < SpawnCount + 2; Idx++)
-		{
-			OutputLinks(Idx).LinkDesc = FString::Printf(TEXT("Spawned %d"),Idx-2+1);
-		}
-	}
-
-	// sync up variable links
-	TArray<INT> ValidLinkIndices;
-	for (INT Idx = 0; Idx < SpawnCount; Idx++)
-	{
-		FString LinkDesc = FString::Printf(TEXT("Spawned %d"),Idx+1);
-		UBOOL bFoundLink = FALSE;
-		for (INT VarIdx = 0; VarIdx < VariableLinks.Num() && !bFoundLink; VarIdx++)
-		{
-			if (VariableLinks(VarIdx).LinkDesc == LinkDesc)
-			{
-				ValidLinkIndices.AddItem(VarIdx);
-				bFoundLink = TRUE;
-			}
-		}
-		if (!bFoundLink)
-		{
-			// add a new entry
-			INT VarIdx = VariableLinks.AddZeroed();
-			VariableLinks(VarIdx).LinkDesc = LinkDesc;
-			VariableLinks(VarIdx).ExpectedType = USeqVar_Object::StaticClass();
-			VariableLinks(VarIdx).MinVars = 0;
-			VariableLinks(VarIdx).MaxVars = 255;
-			VariableLinks(VarIdx).bWriteable = TRUE;
-			ValidLinkIndices.AddItem(VarIdx);
-		}
-	}
-	// cull out dead links
-	for (INT VarIdx = 0; VarIdx < VariableLinks.Num(); VarIdx++)
-	{
-		if (VariableLinks(VarIdx).PropertyName == NAME_None &&
-			!ValidLinkIndices.ContainsItem(VarIdx))
-		{
-			VariableLinks.Remove(VarIdx--,1);
-		}
-	}
+	RemoveStaleSpawnVariables(ActiveLinks);
 }
 
 void USeqAct_ActorFactoryEx::Spawned(UObject *NewSpawn)

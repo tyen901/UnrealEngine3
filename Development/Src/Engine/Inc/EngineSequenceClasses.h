@@ -1798,6 +1798,11 @@ public:
 
 	virtual void Spawned(UObject *NewSpawn);
 
+protected:
+	void OrderSpawnPoints();
+
+public:
+
 	/**
 	 * Checks any of the bEnabled inputs and sets the new value.
 	 */
@@ -1829,6 +1834,11 @@ public:
     DECLARE_CLASS(USeqAct_ActorFactoryEx,USeqAct_ActorFactory,0,Engine)
 	virtual void UpdateDynamicLinks();
 	virtual void Spawned(UObject *NewSpawn);
+
+protected:
+	void UpdateSpawnOutputLinks(INT FixedOutputCount);
+	INT FindOrAddSpawnVariableLink(const FString& LinkDesc);
+	void RemoveStaleSpawnVariables(const TArray<INT>& ActiveLinks);
 };
 
 class USeqAct_ProjectileFactory : public USeqAct_ActorFactory
