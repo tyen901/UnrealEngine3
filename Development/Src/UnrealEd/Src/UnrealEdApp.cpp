@@ -1014,7 +1014,7 @@ bool WxUnrealEdApp::OnInit()
 	{
 		GUnrealEd->Exec(*FString::Printf(TEXT("EXECFILE \"%s\""), *StartupExecFile));
 
-		if ( ParseParam(ParsedCmdLine, TEXT("ExitAfterEditorExecFile")) )
+		if ( ParseParam(appCmdLine(), TEXT("ExitAfterEditorExecFile")) )
 		{
 			appRequestExit(FALSE);
 		}
