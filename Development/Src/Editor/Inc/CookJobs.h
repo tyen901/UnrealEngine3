@@ -4,16 +4,14 @@
 
 #pragma once
 
-#include "Engine.h"
-#include "ShaderCompiler.h"
-
 class FCookerTextureFileCache;
 class UGuidCache;
 class UPersistentCookerData;
 
 namespace UE3::RetailEditor
 {
-void MergeCookJobs(EPlatformType Platform, EShaderPlatform ShaderPlatform, UBOOL bCookUserMod,
-	const FString& UserModName, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
+struct FCookPackagesOptions;
+
+void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
 	FCookerTextureFileCache& TextureCache);
 }

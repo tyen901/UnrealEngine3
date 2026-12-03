@@ -6,52 +6,13 @@
 #include "ShaderCache.h"
 #include "UnNet.h"
 #include "../Inc/CookJobs.h"
+#include "../Inc/CookPackagesOptions.h"
 #include "../Inc/PersistentCookerData.h"
 
 namespace UE3::RetailEditor
 {
 namespace
 {
-const TCHAR* GetCookPlatformName(EPlatformType Platform)
-{
-	switch (Platform)
-	{
-	case PLATFORM_Windows: return TEXT("PC");
-	case PLATFORM_Xbox360: return TEXT("Xenon");
-	case PLATFORM_PS3: return TEXT("PS3");
-	case PLATFORM_Linux: return TEXT("Linux");
-	case PLATFORM_MacOSX: return TEXT("MacOSX");
-	default: return TEXT("");
-	}
-}
-
-FString GetCookedDirectory(EPlatformType Platform, UBOOL bCookUserMod, const FString& UserModName)
-{
-	if (!bCookUserMod)
-	{
-		return FString(TEXT("Cooked")) + GetCookPlatformName(Platform);
-	}
-	switch (Platform)
-	{
-	case PLATFORM_Windows: return TEXT("Published\\CookedPC");
-	case PLATFORM_PS3: return FString(TEXT("Mods\\PS3\\")) + UserModName;
-	default: return TEXT("");
-	}
-}
-
-FString GetGuidCacheFilename(EPlatformType Platform, UBOOL bCookUserMod, const FString& UserModName)
-{
-	FString Filename(TEXT("GuidCache"));
-	if (bCookUserMod && UserModName.Len())
-	{
-		Filename += TEXT("_");
-		Filename += UserModName;
-	}
-	return Filename + (Platform == PLATFORM_Windows
-		? FString(TEXT(".")) + GSys->Extensions(0)
-		: FString(TEXT(".xxx")));
-}
-
 UPackage* LoadCookJobPackage(const TCHAR* PackageName, const TCHAR* Filename, INT JobIndex, INT FileIndex)
 {
 	UPackage* Outer = UObject::CreatePackage(NULL, *FString::Printf(TEXT("%s_%d_%d"), PackageName, JobIndex, FileIndex));
@@ -77,17 +38,15 @@ UBOOL FindJobShaderPlatform(const FFilename& Filename, EPlatformType Platform, E
 }
 }
 
-void MergeCookJobs(EPlatformType Platform, EShaderPlatform ShaderPlatform, UBOOL bCookUserMod,
-	const FString& UserModName, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
+void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
 	FCookerTextureFileCache& TextureCache)
 {
 	const FString GameDirectory = appGameDir();
-	const FString JobsDirectory = GameDirectory + TEXT("Jobs-") + GetCookPlatformName(Platform);
-	const FString CookedDirectory = GetCookedDirectory(Platform, bCookUserMod, UserModName);
+	const FString JobsDirectory = GameDirectory + TEXT("Jobs-") + Options.GetPlatformName();
+	const FString CookedDirectory = Options.GetCookedDirectory();
 	const FString Destination = GameDirectory + CookedDirectory;
-	const FString PersistentCookerFilename = bCookUserMod && Platform == PLATFORM_PS3
-		? TEXT("GlobalPersistentCookerDataPS3.upk") : TEXT("GlobalPersistentCookerData.upk");
-	const FString GuidCacheFilename = GetGuidCacheFilename(Platform, bCookUserMod, UserModName);
+	const FString PersistentCookerFilename = Options.GetPersistentCookerFilename();
+	const FString GuidCacheFilename = Options.GetGuidCacheFilename();
 
 	TArray<FString> Jobs;
 	GFileManager->FindFiles(Jobs, *(JobsDirectory * TEXT("*.*")), FALSE, TRUE);
@@ -102,7 +61,7 @@ void MergeCookJobs(EPlatformType Platform, EShaderPlatform ShaderPlatform, UBOOL
 		{
 			const FFilename Filename(Files(FileIndex));
 			const FFilename Leaf(Filename.GetCleanFilename());
-			EShaderPlatform CachePlatform = ShaderPlatform;
+			EShaderPlatform CachePlatform = Options.ShaderPlatform;
 			if (Leaf == PersistentCookerFilename)
 			{
 				CookerData.MergeJob(*Filename, ChildCookedDirectory, JobIndex, FileIndex, TextureCache);
@@ -118,7 +77,7 @@ void MergeCookJobs(EPlatformType Platform, EShaderPlatform ShaderPlatform, UBOOL
 			{
 				continue;
 			}
-			else if (FindJobShaderPlatform(Leaf, Platform, CachePlatform))
+			else if (FindJobShaderPlatform(Leaf, Options.Platform, CachePlatform))
 			{
 				UPackage* UniquePackage = UObject::CreatePackage(NULL,
 					*FString::Printf(TEXT("ShaderCache_%d_%d"), JobIndex, FileIndex));
@@ -137,7 +96,7 @@ void MergeCookJobs(EPlatformType Platform, EShaderPlatform ShaderPlatform, UBOOL
 	}
 
 	CookerData.SaveToDisk();
-	GuidCache.SaveToDisk(Platform == PLATFORM_Xbox360 || Platform == PLATFORM_PS3);
+	GuidCache.SaveToDisk(Options.Platform == PLATFORM_Xbox360 || Options.Platform == PLATFORM_PS3);
 	SaveLocalShaderCaches();
 }
 }

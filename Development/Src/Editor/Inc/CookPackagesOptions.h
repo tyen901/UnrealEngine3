@@ -1,0 +1,66 @@
+/*=============================================================================
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#pragma once
+
+#include "Engine.h"
+#include "ShaderCompiler.h"
+
+class FConsoleSupport;
+class FConsoleSoundCooker;
+struct FConsoleTextureCooker;
+struct FConsoleSkeletalMeshCooker;
+struct FConsoleStaticMeshCooker;
+
+namespace UE3::RetailEditor
+{
+struct FCookPackagesOptions
+{
+	enum class EInitialization
+	{
+		Failed,
+		GeneratedJobs,
+		Ready,
+	};
+
+	EInitialization Initialize(const FString& Params);
+	UBOOL IsSelectedPackage(const FFilename& Filename) const;
+
+	const TCHAR* GetPlatformName() const;
+	FString GetCookedDirectory() const;
+	FString GetGuidCacheFilename() const;
+	const TCHAR* GetPersistentCookerFilename() const;
+
+	EPlatformType Platform = PLATFORM_Unknown;
+	EShaderPlatform ShaderPlatform = SP_NumPlatforms;
+	FConsoleSupport* ConsoleSupport = NULL;
+	FConsoleTextureCooker* TextureCooker = NULL;
+	FConsoleSoundCooker* SoundCooker = NULL;
+	FConsoleSkeletalMeshCooker* SkeletalMeshCooker = NULL;
+	FConsoleStaticMeshCooker* StaticMeshCooker = NULL;
+	UBOOL bNoPackedMipTail = FALSE;
+	UBOOL bSkipCookingMaps = FALSE;
+	UBOOL bIniFilesOnly = FALSE;
+	UBOOL bSkipSavingMaps = FALSE;
+	UBOOL bSkipNotRequiredPackages = FALSE;
+	UBOOL bCookAllMaps = FALSE;
+	UBOOL bForceRecookSeekFree = FALSE;
+	UBOOL bDistributed = FALSE;
+	UBOOL bMergeJobs = FALSE;
+	UBOOL bCookMapsOnly = FALSE;
+	UBOOL bDumpBulkData = FALSE;
+	UBOOL bCookUserMod = TRUE;
+	FString UserModName;
+	FString CookedOutputDirectory;
+	FString JobName;
+
+private:
+	UBOOL SelectPlatform(const TCHAR* Params);
+	UBOOL BindConsoleCookers();
+	UBOOL PrepareDistributedJob(const TCHAR* Params, const TArray<FString>& Tokens, const TArray<FString>& Switches);
+	void WriteJobs(const TArray<FString>& Packages, INT NumBuckets, FLOAT PackagesPerBucket) const;
+
+	TSet<FString> SelectedPackages;
+};
+}
