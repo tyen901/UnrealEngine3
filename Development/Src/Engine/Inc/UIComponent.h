@@ -33,6 +33,11 @@ public:
 	UUIEvent_ProcessInput* InputProcessor;
 	TArrayNoInit<FName> DisabledEventAliases;
 
+	void RegisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);
+	void UnregisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);
+	DECLARE_FUNCTION(execRegisterInputEvents);
+	DECLARE_FUNCTION(execUnregisterInputEvents);
+
 	DECLARE_CLASS(UUIComp_Event, UUIComponent, 0, Engine)
 };
 #endif
