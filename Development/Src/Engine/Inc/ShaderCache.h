@@ -147,6 +147,7 @@ private:
 	TMap<FShaderType*, FTypeSpecificCompressedShaderCode> ShaderTypeCompressedShaderCode;
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** A collection of persistent shaders. */
 class FShaderCache
 {
@@ -176,6 +177,7 @@ protected:
 	/** Platform this shader cache is for. */
 	BYTE Platform;
 };
+#endif
 
 /** A collection of persistent shaders and material shader maps. */
 class UShaderCache : public UObject
@@ -329,6 +331,7 @@ extern UShaderCache* GetReferenceShaderCache( EShaderPlatform Platform );
  */
 extern UShaderCache* GetLocalShaderCache( EShaderPlatform Platform );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Returns the global shader cache for the passed in platform
  *
@@ -336,6 +339,7 @@ extern UShaderCache* GetLocalShaderCache( EShaderPlatform Platform );
  * @return	The global shader cache for the passed in platform
  */
 extern FShaderCache* GetGlobalShaderCache( EShaderPlatform Platform );
+#endif
 
 /**
  * Saves the local shader cache for the passed in platform.
@@ -354,7 +358,9 @@ extern FString GetLocalShaderCacheFilename( EShaderPlatform Platform );
 /** @return The filename for the reference shader cache file on the specified platform. */
 extern FString GetReferenceShaderCacheFilename( EShaderPlatform Platform );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** @return The filename for the global shader cache on the specified platform. */
 extern FString GetGlobalShaderCacheFilename(EShaderPlatform Platform);
+#endif
 
 #endif

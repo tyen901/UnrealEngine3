@@ -5,7 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "GlobalShader.h"
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #include "GlobalShaderNGP.h"
+#endif
 #include "StaticBoundShaderState.h"
 
 /** The global shader map. */
@@ -72,6 +74,7 @@ FShader* FGlobalShaderType::FinishCompileShader(const FShaderCompileJob& Compile
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void SerializeGlobalShaders(EShaderPlatform Platform,FArchive& Ar)
 {
 	check(IsInGameThread());
@@ -167,6 +170,7 @@ void SerializeGlobalShaders(EShaderPlatform Platform,FArchive& Ar)
 		GlobalShaderMap.Serialize(GlobalShaderArchive);
 	}
 }
+#endif
 
 /**
  * Makes sure all global shaders are loaded and/or compiled for the passed in platform.
@@ -186,11 +190,13 @@ void VerifyGlobalShaders(EShaderPlatform Platform)
 	warnf(NAME_DevShaders, TEXT("Verifying Global Shaders for %s"), ShaderPlatformToText(Platform));
 
 	UBOOL bGlobalShaderCacheNeedToBeSaved = FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if ( Platform == SP_NGP )
 	{
 		
 	}
 	else
+#endif
 	{
 		// Ensure that the global shader map contains all global shader types.
 		TShaderMap<FGlobalShaderType>* GlobalShaderMap = GetGlobalShaderMap(Platform);

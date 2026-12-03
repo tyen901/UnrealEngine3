@@ -59,8 +59,10 @@ enum EShaderCacheType
  */
 UShaderCache* GShaderCaches[SC_NumShaderCacheTypes][SP_NumPlatforms];
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** The global shader caches for global shaders. */
 FShaderCache* GGlobalShaderCaches[SP_NumPlatforms];
+#endif
 
 UBOOL GSerializingLocalShaderCache = FALSE;
 
@@ -321,6 +323,7 @@ FArchive& operator<<(FArchive& Ar, FCompressedShaderCodeCache& Ref)
 	return Ar;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Loads the shader cache. */
 void FShaderCache::Load(FArchive& Ar)
 {
@@ -393,6 +396,7 @@ void FShaderCache::Save(FArchive& Ar,const TMap<FGuid,FShader*>& Shaders,UBOOL b
 	check(Ar.IsSaving());
 	SerializeShaders(Shaders, Ar);
 }
+#endif
 
 /**
  * Constructor.
@@ -1676,6 +1680,7 @@ UShaderCache* GetLocalShaderCache( EShaderPlatform Platform )
 	return GShaderCaches[SC_Local][Platform];
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Returns the global shader cache for the passed in platform
  *
@@ -1690,6 +1695,7 @@ FShaderCache* GetGlobalShaderCache( EShaderPlatform Platform )
 	}
 	return GGlobalShaderCaches[Platform];
 }
+#endif
 
 /**
  * Saves the local shader cache for the passed in platform.
@@ -1861,6 +1867,7 @@ FString GetReferenceShaderCacheFilename( EShaderPlatform Platform )
 	return GetShaderCacheFilename(TEXT("RefShaderCache"), TEXT("upk"), Platform);
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FString GetGlobalShaderCacheFilename(EShaderPlatform Platform)
 {
 	// platforms with flattened materials don't have a shader cache (yet), so we just
@@ -1872,3 +1879,4 @@ FString GetGlobalShaderCacheFilename(EShaderPlatform Platform)
 	}
 	return GetShaderCacheFilename(TEXT("GlobalShaderCache"),TEXT("bin"),Platform);
 }
+#endif

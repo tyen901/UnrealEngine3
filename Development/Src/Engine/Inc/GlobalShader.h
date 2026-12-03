@@ -429,8 +429,10 @@ public:
 	FGammaCorrectionVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer);
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Serializes the global shader map using the specified archive. */
 extern void SerializeGlobalShaders(EShaderPlatform Platform,FArchive& Ar);
+#endif
 
 /**
  * Makes sure all global shaders are loaded and/or compiled for the passed in platform.
