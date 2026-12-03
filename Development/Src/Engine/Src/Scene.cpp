@@ -1917,8 +1917,10 @@ void FScene::AddSceneCapture(USceneCaptureComponent* CaptureComponent)
         // Add the game thread copy of the scene capture info
 		CaptureInfo->GameThreadId = SceneCapturesGameThread.AddItem(CaptureInfo);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Copy the post-process scene proxies that were created during the capture component's attach phase.
 		SceneProbe->SetPostProcessProxies(CaptureComponent->PostProcessProxies);
+#endif
 		
 		// Send a command to the rendering thread to add the capture to the scene.
 		ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
