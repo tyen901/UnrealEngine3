@@ -764,6 +764,37 @@ class UParticleSystem : public UObject
 {
 public:
     //## BEGIN PROPS ParticleSystem
+#if UE3_RETAIL_TD
+    BYTE SystemUpdateMode;
+    BYTE LODMethod;
+    FLOAT UpdateTime_FPS;
+    FLOAT UpdateTime_Delta;
+    FLOAT WarmupTime;
+    TArrayNoInit<class UParticleEmitter*> Emitters;
+    class UParticleSystemComponent* PreviewComponent;
+    FRotator ThumbnailAngle;
+    FLOAT ThumbnailDistance;
+    FLOAT ThumbnailWarmup;
+    BITFIELD bLit:1;
+    BITFIELD bRegenerateLODDuplicate:1;
+    BITFIELD bUseFixedRelativeBoundingBox:1;
+    BITFIELD bShouldResetPeakCounts:1;
+    BITFIELD bHasPhysics:1;
+    BITFIELD bUseRealtimeThumbnail:1;
+    BITFIELD ThumbnailImageOutOfDate:1;
+    class UInterpCurveEdSetup* CurveEdSetup;
+    FLOAT LODDistanceCheckTime;
+    TArrayNoInit<FLOAT> LODDistances;
+    INT EditorLODSetting;
+    FBox FixedRelativeBoundingBox;
+    FLOAT SecondsBeforeInactive;
+    FStringNoInit FloorMesh;
+    FVector FloorPosition;
+    FRotator FloorRotation;
+    FLOAT FloorScale;
+    FVector FloorScale3D;
+    class UTexture2D* ThumbnailImage;
+#else
     BYTE SystemUpdateMode;
     BYTE LODMethod;
     BYTE OcclusionBoundsMethod;
@@ -812,6 +843,7 @@ public:
     FLOAT MacroUVRadius;
     FBox CustomOcclusionBounds;
     TArrayNoInit<struct FLODSoloTrack> SoloTracking;
+#endif
     //## END PROPS ParticleSystem
 
     virtual BYTE GetCurrentLODMethod();
@@ -1777,6 +1809,21 @@ class UParticleLODLevel : public UObject
 {
 public:
     //## BEGIN PROPS ParticleLODLevel
+#if UE3_RETAIL_TD
+    INT Level;
+    INT LevelSetting;
+    BITFIELD bEnabled:1;
+    BITFIELD ConvertedModules:1;
+    class UParticleModuleRequired* RequiredModule;
+    TArrayNoInit<class UParticleModule*> Modules;
+    class UParticleModule* TypeDataModule;
+    class UParticleModuleSpawn* SpawnModule;
+    TArrayNoInit<class UParticleModuleSpawnBase*> SpawningModules;
+    TArrayNoInit<class UParticleModule*> SpawnModules;
+    TArrayNoInit<class UParticleModule*> UpdateModules;
+    TArrayNoInit<class UParticleModuleOrbit*> OrbitModules;
+    INT PeakActiveParticles;
+#else
     INT Level;
     BITFIELD bEnabled:1;
     BITFIELD ConvertedModules:1;
@@ -1791,6 +1838,7 @@ public:
     TArrayNoInit<class UParticleModuleOrbit*> OrbitModules;
     TArrayNoInit<class UParticleModuleEventReceiverBase*> EventReceiverModules;
     INT PeakActiveParticles;
+#endif
     //## END PROPS ParticleLODLevel
 
     DECLARE_CLASS(UParticleLODLevel,UObject,0,Engine)
@@ -1863,6 +1911,36 @@ class UParticleEmitter : public UObject
 {
 public:
     //## BEGIN PROPS ParticleEmitter
+#if UE3_RETAIL_TD
+    FName EmitterName;
+    BITFIELD UseLocalSpace:1;
+    BITFIELD KillOnDeactivate:1;
+    BITFIELD bKillOnCompleted:1;
+    BITFIELD ScaleUV:1;
+    BITFIELD DirectUV:1;
+    BITFIELD bEnabled:1;
+    BITFIELD ConvertedModules:1;
+    FRawDistributionFloat SpawnRate;
+    FLOAT EmitterDuration;
+    INT EmitterLoops;
+    BYTE ParticleBurstMethod;
+    BYTE InterpolationMethod;
+    BYTE EmitterRenderMode;
+    TArrayNoInit<FParticleBurst> BurstList;
+    INT SubImages_Horizontal;
+    INT SubImages_Vertical;
+    FLOAT RandomImageTime;
+    INT RandomImageChanges;
+    INT SubUVDataOffset;
+    FColor EmitterEditorColor;
+    TArrayNoInit<class UParticleLODLevel*> LODLevels;
+    TArrayNoInit<class UParticleModule*> Modules;
+    class UParticleModule* TypeDataModule;
+    TArrayNoInit<class UParticleModule*> SpawnModules;
+    TArrayNoInit<class UParticleModule*> UpdateModules;
+    INT PeakActiveParticles;
+    INT InitialAllocationCount;
+#else
     FName EmitterName;
     INT SubUVDataOffset;
     BYTE EmitterRenderMode;
@@ -1878,6 +1956,7 @@ public:
     INT PeakActiveParticles;
     INT InitialAllocationCount;
     FLOAT MediumDetailSpawnRateScale;
+#endif
     //## END PROPS ParticleEmitter
 
     virtual FLOAT GetMaxLifespan(FLOAT InComponentDelay);
@@ -7465,7 +7544,11 @@ VERIFY_CLASS_SIZE_NODIE(UParticleSystemComponent)
 VERIFY_CLASS_SIZE_NODIE(UDistributionFloatParticleParameter)
 VERIFY_CLASS_SIZE_NODIE(UDistributionVectorParticleParameter)
 VERIFY_CLASS_OFFSET_NODIE(UParticleEmitter,ParticleEmitter,EmitterName)
+#if UE3_RETAIL_TD
+VERIFY_CLASS_OFFSET_NODIE(UParticleEmitter,ParticleEmitter,LODLevels)
+#else
 VERIFY_CLASS_OFFSET_NODIE(UParticleEmitter,ParticleEmitter,MediumDetailSpawnRateScale)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UParticleEmitter)
 VERIFY_CLASS_SIZE_NODIE(UParticleSpriteEmitter)
 VERIFY_CLASS_OFFSET_NODIE(UParticleLODLevel,ParticleLODLevel,Level)

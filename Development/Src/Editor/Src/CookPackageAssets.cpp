@@ -125,6 +125,48 @@ void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBO
 	}
 }
 
+static_assert(sizeof(UParticleSystem) == 0xe4);
+static_assert(offsetof(UParticleSystem, Emitters) == 0x4c);
+static_assert(offsetof(UParticleSystem, ThumbnailImage) == 0xe0);
+static_assert(sizeof(UParticleEmitter) == 0xd0);
+static_assert(offsetof(UParticleEmitter, LODLevels) == 0x94);
+static_assert(sizeof(UParticleLODLevel) == 0x94);
+static_assert(offsetof(UParticleLODLevel, LevelSetting) == 0x40);
+static_assert(offsetof(UParticleLODLevel, RequiredModule) == 0x48);
+
+void FCookPackageAssets::CookParticleSystem(UParticleSystem& Particles) const
+{
+	Particles.ThumbnailImageOutOfDate = TRUE;
+	if (UTexture2D* Thumbnail = Particles.ThumbnailImage)
+	{
+		Thumbnail->SetFlags(RF_NotForClient | RF_NotForServer);
+		Thumbnail->ClearFlags(RF_Standalone);
+	}
+	Particles.ThumbnailImage = NULL;
+
+	for (INT EmitterIndex = Particles.Emitters.Num() - 1; EmitterIndex >= 0; --EmitterIndex)
+	{
+		const UParticleEmitter* Emitter = Particles.Emitters(EmitterIndex);
+		UBOOL bKeepEmitter = FALSE;
+		if (Emitter)
+		{
+			for (INT LODIndex = 0; LODIndex < Emitter->LODLevels.Num(); ++LODIndex)
+			{
+				const UParticleLODLevel* LOD = Emitter->LODLevels(LODIndex);
+				if (LOD && LOD->bEnabled)
+				{
+					bKeepEmitter = TRUE;
+					break;
+				}
+			}
+		}
+		if (!bKeepEmitter)
+		{
+			Particles.Emitters.Remove(EmitterIndex);
+		}
+	}
+}
+
 void FCookPackageAssets::CookSoundNodeWave(USoundNodeWave& Wave) const
 {
 	::CookSoundNodeWave(&Wave, Options.Platform);
