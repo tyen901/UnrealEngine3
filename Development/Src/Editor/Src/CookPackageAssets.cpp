@@ -9,6 +9,7 @@
 #include "EngineTextureClasses.h"
 #include "ShaderCache.h"
 #include "UnCodecs.h"
+#include "../../UnrealEd/Inc/UnAudioCompress.h"
 #include "UnTerrain.h"
 #include "../Inc/CookPackageAssets.h"
 #include "../Inc/CookPackagesOptions.h"
@@ -121,6 +122,26 @@ void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBO
 			Bulk.Lock(LOCK_READ_WRITE);
 			Bulk.Unlock();
 		}
+	}
+}
+
+void FCookPackageAssets::CookSoundNodeWave(USoundNodeWave& Wave) const
+{
+	::CookSoundNodeWave(&Wave, Options.Platform);
+	switch (Options.Platform)
+	{
+	case PLATFORM_Xbox360:
+		Wave.CompressedPCData.RemoveBulkData();
+		Wave.CompressedPS3Data.RemoveBulkData();
+		break;
+	case PLATFORM_PS3:
+		Wave.CompressedPCData.RemoveBulkData();
+		Wave.CompressedXbox360Data.RemoveBulkData();
+		break;
+	case PLATFORM_Windows:
+		Wave.CompressedPS3Data.RemoveBulkData();
+		Wave.CompressedXbox360Data.RemoveBulkData();
+		break;
 	}
 }
 

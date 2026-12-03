@@ -779,7 +779,7 @@ INT USoundNodeWave::GetResourceSize( void )
 #if _WINDOWS
 	if( DecompressionType == DTYPE_Native )
 	{
-		ResourceSize += RawPCMDataSize; 
+		ResourceSize += GetSampleDataSize(); 
 	}
 	else
 	{
@@ -811,9 +811,9 @@ INT USoundNodeWave::GetResourceSize( void )
 		}
 	}
 #elif ANDROID || NGP
-	if( RawPCMDataSize != 0 )
+	if( GetSampleDataSize() != 0 )
 	{
-		ResourceSize += RawPCMDataSize;
+		ResourceSize += GetSampleDataSize();
 	}
 	else
 	{
@@ -838,7 +838,7 @@ INT USoundNodeWave::GetResourceSize( UE3::EPlatformType Platform )
 	{
 		if( DecompressionType == DTYPE_Native )
 		{
-			ResourceSize += RawPCMDataSize; 
+			ResourceSize += GetSampleDataSize(); 
 		}
 		else
 		{
@@ -853,6 +853,7 @@ INT USoundNodeWave::GetResourceSize( UE3::EPlatformType Platform )
 	{
 		ResourceSize += CompressedXbox360Data.GetBulkDataSize();
 	}
+#if !UE3_RETAIL_TD
 	else if( ( Platform & UE3::PLATFORM_WiiU ) != 0 )
 	{
 		ResourceSize += CompressedWiiUData.GetBulkDataSize();
@@ -865,6 +866,7 @@ INT USoundNodeWave::GetResourceSize( UE3::EPlatformType Platform )
 	{
 		ResourceSize += CompressedFlashData.GetBulkDataSize();
 	}
+#endif
 
 	return ResourceSize;
 }
@@ -956,6 +958,9 @@ FString USoundNodeWave::GetDetailedDescription( INT InIndex )
 	case 6:
 		Description = FString::Printf( TEXT( "%.2f Kb PS3" ), CompressedPS3Data.GetBulkDataSize() / 1024.0f );
 		break;
+#if UE3_RETAIL_TD
+	case 7:
+#else
 	case 7:
 		Description = FString::Printf( TEXT( "%.2f Kb ADPCM" ), CompressedWiiUData.GetBulkDataSize() / 1024.0f );
 		break;
@@ -966,6 +971,7 @@ FString USoundNodeWave::GetDetailedDescription( INT InIndex )
 		Description = FString::Printf( TEXT( "%.2f Kb MP3" ), CompressedFlashData.GetBulkDataSize() / 1024.0f );
 		break;
 	case 10:
+#endif
 		if( Subtitles.Num() > 0 )
 		{
 			Description = FString::Printf( TEXT( "\"%s\"" ), *Subtitles( 0 ).Text );
@@ -988,6 +994,12 @@ void USoundNodeWave::Serialize( FArchive& Ar )
 	CompressedPCData.Serialize( Ar, this );
 	CompressedXbox360Data.Serialize( Ar, this );
 	CompressedPS3Data.Serialize( Ar, this );
+#if UE3_RETAIL_TD
+	if (Ar.Ver() < VER_RETAIL_PS3_SOUND_FORMAT)
+	{
+		CompressedPS3Data.RemoveBulkData();
+	}
+#else
 	if( Ar.Ver() >= VER_WIIU_COMPRESSED_SOUNDS )
 	{
 		CompressedWiiUData.Serialize( Ar, this );
@@ -1038,6 +1050,7 @@ void USoundNodeWave::Serialize( FArchive& Ar )
 			RawData.RemoveBulkData();
 		}
 	}
+#endif
 }
 
 /**
@@ -1050,6 +1063,11 @@ void USoundNodeWave::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripL
 {
 	Super::StripData(PlatformsToKeep, bStripLargeEditorData); 
 
+#if UE3_RETAIL_TD
+	RawData.RemoveBulkData();
+	ChannelOffsets.Empty();
+	ChannelSizes.Empty();
+#else
 #if WITH_EDITORONLY_DATA
 	// some platforms use the raw data, so only toss the data
 	// if we aren't keeping those platforms, unless bStripLargeEditorData is passed in,
@@ -1096,6 +1114,7 @@ void USoundNodeWave::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripL
 		ChannelSizes.Empty();
 	}
 #endif // WITH_EDITORONLY_DATA
+#endif
 }
 
 /** 
@@ -1109,9 +1128,11 @@ void appSoundNodeRemoveBulkData()
 		SoundNodeWave->CompressedPS3Data.RemoveBulkData();
 		SoundNodeWave->CompressedPCData.RemoveBulkData();
 		SoundNodeWave->CompressedXbox360Data.RemoveBulkData();
+#if !UE3_RETAIL_TD
 		SoundNodeWave->CompressedWiiUData.RemoveBulkData();
 		SoundNodeWave->CompressedIPhoneData.RemoveBulkData();
 		SoundNodeWave->CompressedFlashData.RemoveBulkData();
+#endif
 	}
 }
 
@@ -1121,6 +1142,7 @@ void appSoundNodeRemoveBulkData()
  * This function is being called after all objects referenced by this object have been serialized.
  */
 extern INT Localization_GetLanguageExtensionIndex( const TCHAR* Ext );
+#if !UE3_RETAIL_TD
 /** 
  *	For now, we will assume *all* subtitles get packed w/ the same languages.
  *	So on the first load, we will find the correct loc'd subtitle and set this 
@@ -1129,10 +1151,13 @@ extern INT Localization_GetLanguageExtensionIndex( const TCHAR* Ext );
 static INT GLanguageExtensionIndex = -1;
 static INT GINTLanguageIndex = -1;
 
+#endif
+
 void USoundNodeWave::PostLoad( void )
 {
 	Super::PostLoad();
 
+#if !UE3_RETAIL_TD
 	// Only the cooked version will have the LocalizedSubtitles array filled in...
 	if( LocalizedSubtitles.Num() > 0 )
 	{
@@ -1200,6 +1225,8 @@ void USoundNodeWave::PostLoad( void )
 		}
 	}
 
+#endif
+
 	// We don't precache default objects and we don't precache in the Editor as the latter will
 	// most likely cause us to run out of memory.
 	if( !GIsEditor && !IsTemplate( RF_ClassDefaultObject ) && GEngine && GEngine->Client )
@@ -1220,13 +1247,17 @@ void USoundNodeWave::PostLoad( void )
 		// remove bulk data if no AudioDevice is used and no sounds were initialized
 		else if( GIsGame )
 		{
+#if !UE3_RETAIL_TD
 			RawData.RemoveBulkData();
+#endif
 			CompressedPS3Data.RemoveBulkData();
 			CompressedPCData.RemoveBulkData();
 			CompressedXbox360Data.RemoveBulkData();
+#if !UE3_RETAIL_TD
 			CompressedWiiUData.RemoveBulkData();
 			CompressedIPhoneData.RemoveBulkData();
 			CompressedFlashData.RemoveBulkData();
+#endif
 		}
 	}
 
@@ -1270,6 +1301,9 @@ void USoundNodeWave::RemoveAudioResource( void )
  */
 UBOOL USoundNodeWave::IsLocalizedResource( void )
 {
+#if UE3_RETAIL_TD
+	return Super::IsLocalizedResource() || Subtitles.Num() > 0 || bAlwaysLocalise;
+#else
 	FString FullPathName;
 	UBOOL bIsLocalised = FALSE;
 
@@ -1297,6 +1331,7 @@ UBOOL USoundNodeWave::IsLocalizedResource( void )
 	}
 
 	return( Super::IsLocalizedResource() || Subtitles.Num() > 0 || bIsLocalised );
+#endif
 }
 
 /** 
@@ -1357,9 +1392,11 @@ void USoundNodeWave::PostEditChangeProperty(FPropertyChangedEvent& PropertyChang
 		CompressedPCData.RemoveBulkData();
 		CompressedXbox360Data.RemoveBulkData();
 		CompressedPS3Data.RemoveBulkData();
+#if !UE3_RETAIL_TD
 		CompressedWiiUData.RemoveBulkData();
 		CompressedIPhoneData.RemoveBulkData();
 		CompressedFlashData.RemoveBulkData();
+#endif
 
 		NumChannels = 0;
 
@@ -1446,7 +1483,11 @@ FWaveInstance* USoundNodeWave::HandleStart( UAudioComponent* AudioComponent, QWO
 
 	// Add in the subtitle if they exist
 	const UBOOL bInterceptSubtitles = OBJ_DELEGATE_IS_SET( AudioComponent, OnQueueSubtitles );
+#if UE3_RETAIL_TD
+	if ((!AudioComponent->bSuppressSubtitles && !bSuppressSubtitles) || bInterceptSubtitles)
+#else
 	if( !AudioComponent->bSuppressSubtitles || bInterceptSubtitles )
+#endif
 	{
 		// Subtitles are hashed based on the associated sound (wave instance).
 		if( Subtitles.Num() > 0 )
@@ -1459,7 +1500,11 @@ FWaveInstance* USoundNodeWave::HandleStart( UAudioComponent* AudioComponent, QWO
 			else
 			{
 				// otherwise, pass them on to the subtitle manager for display
+#if UE3_RETAIL_TD
+				FSubtitleManager::GetSubtitleManager()->QueueSubtitles((PTRINT)WaveInstance, AudioComponent->SubtitlePriority, bManualWordWrap, FALSE, Duration, Subtitles);
+#else
 				FSubtitleManager::GetSubtitleManager()->QueueSubtitles( ( PTRINT )WaveInstance, AudioComponent->SubtitlePriority, bManualWordWrap, bSingleLine, Duration, Subtitles );
+#endif
 			}
 		}
 	}
@@ -1570,8 +1615,29 @@ FString USoundNodeWave::GetUniqueString( void )
 	return( Unique );
 }
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(USoundNode) == 0x4c);
+static_assert(sizeof(USoundNodeWave) == 0x18c);
+static_assert(offsetof(USoundNodeWave, CompressionQuality) == 0x4c);
+static_assert(offsetof(USoundNodeWave, SpokenText) == 0x58);
+static_assert(offsetof(USoundNodeWave, SampleDataSize) == 0x78);
+static_assert(offsetof(USoundNodeWave, ChannelOffsets) == 0x7c);
+static_assert(offsetof(USoundNodeWave, ChannelSizes) == 0x88);
+static_assert(offsetof(USoundNodeWave, RawData) == 0x94);
+static_assert(offsetof(USoundNodeWave, RawPCMData) == 0xc4);
+static_assert(offsetof(USoundNodeWave, VorbisDecompressor) == 0xc8);
+static_assert(offsetof(USoundNodeWave, PCMData) == 0xcc);
+static_assert(offsetof(USoundNodeWave, CompressedPCData) == 0xd8);
+static_assert(offsetof(USoundNodeWave, CompressedXbox360Data) == 0x108);
+static_assert(offsetof(USoundNodeWave, CompressedPS3Data) == 0x138);
+static_assert(offsetof(USoundNodeWave, ResourceData) == 0x170);
+static_assert(offsetof(USoundNodeWave, Subtitles) == 0x174);
+static_assert(offsetof(USoundNodeWave, Comment) == 0x180);
+#endif
+
 IMPLEMENT_CLASS( USoundNodeWave );
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	USoundNodeWaveStreaming implementation.
 -----------------------------------------------------------------------------*/
@@ -1630,6 +1696,8 @@ FString USoundNodeWaveStreaming::GetUniqueString( void )
 }
 
 IMPLEMENT_CLASS( USoundNodeWaveStreaming );
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundNodeAttenuation implementation.

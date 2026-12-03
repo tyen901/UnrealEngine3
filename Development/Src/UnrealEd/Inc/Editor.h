@@ -1974,22 +1974,7 @@ public:
 	BYTE*		DecompressedPS3;
 };
 
-/**
- * Cooks SoundNodeWave to a specific platform
- *
- * @param	SoundNodeWave			Wave file to cook
- * @param	SoundCooker				Platform specific cooker object to cook with
- * @param	DestinationData			Destination bulk data
- */
-UBOOL CookSoundNodeWave( USoundNodeWave* SoundNodeWave, class FConsoleSoundCooker* SoundCooker, FByteBulkData& DestinationData );
-
-/**
- * Cooks SoundNodeWave to all available platforms
- *
- * @param	SoundNodeWave			Wave file to cook
- * @param	Platform				Platform to cook for, PLATFORM_Unknown for all platforms
- */
-UBOOL CookSoundNodeWave( USoundNodeWave* SoundNodeWave, UE3::EPlatformType Platform = UE3::PLATFORM_Unknown );
+#include "UnAudioCompress.h"
 
 /**
  * Compresses SoundNodeWave for all available platforms, and then decompresses to PCM 

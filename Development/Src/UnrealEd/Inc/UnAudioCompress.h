@@ -6,6 +6,8 @@
 #ifndef __UNAUDIOCOMPRESS_H__
 #define __UNAUDIOCOMPRESS_H__
 
+#include "UnConsoleTools.h"
+
 /**
  * PC (ogg vorbis) sound cooker interface.
  */
@@ -78,6 +80,23 @@ private:
  * Singleton to return the cooking class for PC sounds
  */
 FPCSoundCooker* GetPCSoundCooker( void );
+
+/**
+ * Cooks SoundNodeWave to a specific platform
+ *
+ * @param	SoundNodeWave			Wave file to cook
+ * @param	SoundCooker				Platform specific cooker object to cook with
+ * @param	DestinationData			Destination bulk data
+ */
+UBOOL CookSoundNodeWave( USoundNodeWave* SoundNodeWave, class FConsoleSoundCooker* SoundCooker, FByteBulkData& DestinationData );
+
+/**
+ * Cooks SoundNodeWave to all available platforms
+ *
+ * @param	SoundNodeWave			Wave file to cook
+ * @param	Platform				Platform to cook for, PLATFORM_Unknown for all platforms
+ */
+UBOOL CookSoundNodeWave( USoundNodeWave* SoundNodeWave, UE3::EPlatformType Platform = UE3::PLATFORM_Unknown );
 
 // end
 #endif

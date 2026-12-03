@@ -1232,8 +1232,8 @@ FALSoundBuffer* FALSoundBuffer::Init( USoundNodeWave* Wave, UALAudioDevice* Audi
 				Wave->NumChannels = QualityInfo.NumChannels;
 				Wave->Duration = QualityInfo.Duration;
 
-				Wave->RawPCMDataSize = QualityInfo.SampleDataSize;
-				Wave->RawPCMData = ( BYTE* )appMalloc( Wave->RawPCMDataSize );
+				Wave->GetSampleDataSize() = QualityInfo.SampleDataSize;
+				Wave->RawPCMData = ( BYTE* )appMalloc( Wave->GetSampleDataSize() );
 
 				// Decompress all the sample data into preallocated memory
 				OggInfo.ExpandFile( Wave->RawPCMData, &QualityInfo );
@@ -1252,8 +1252,8 @@ FALSoundBuffer* FALSoundBuffer::Init( USoundNodeWave* Wave, UALAudioDevice* Audi
 		if (Wave->RawPCMData)
 		{
 			// upload it
-			Buffer->BufferSize = Wave->RawPCMDataSize;
-			alBufferData( Buffer->BufferIds[0], Buffer->InternalFormat, Wave->RawPCMData, Wave->RawPCMDataSize, Buffer->SampleRate );
+			Buffer->BufferSize = Wave->GetSampleDataSize();
+			alBufferData( Buffer->BufferIds[0], Buffer->InternalFormat, Wave->RawPCMData, Wave->GetSampleDataSize(), Buffer->SampleRate );
 
 			// Free up the data if necessary
 			if( Wave->bDynamicResource )

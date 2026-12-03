@@ -276,7 +276,7 @@ void UAudioDevice::GetSoundClassInfo( TMap<FName, FAudioClassInfo>& AudioClassIn
 		{
 		case DTYPE_Native:
 		case DTYPE_Preview:
-			AudioClassInfo->SizeResident += SoundNodeWave->RawPCMDataSize;
+			AudioClassInfo->SizeResident += SoundNodeWave->GetSampleDataSize();
 			AudioClassInfo->NumResident++;
 			break;
 
@@ -552,6 +552,7 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return( TRUE );
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand( &Cmd, TEXT( "ListSoundVariety" ) ) )
 	{
 		UBOOL bAutoCutVariety = FALSE;
@@ -699,6 +700,7 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		return( TRUE );
 	}
+#endif
 	else if( ParseCommand( &Cmd, TEXT( "SoundTemplateInfo" ) ) )
 	{
 		ListSoundTemplateInfo( Ar );

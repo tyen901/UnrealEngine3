@@ -52,7 +52,7 @@ void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
 	using namespace UE3::Audio;
 	const FTCHARToUTF8 Text(*Wave->SpokenText);
 	const FSpeechPCMTarget Target{
-		Wave->RawPCMData, Wave->RawPCMDataSize,
+		Wave->RawPCMData, Wave->GetSampleDataSize(),
 		Wave->NumChannels, Wave->SampleRate, Wave->Duration
 	};
 	if (CreatePCMData(Text, GetSpeechVoice(static_cast<ETTSSpeaker>(Wave->TTSSpeaker)), Target,

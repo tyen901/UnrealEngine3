@@ -69,6 +69,7 @@ enum EUnrealEngineObjectVersion
 	// - Add core mesh 3d offset and scale
 	VER_FRACTURE_CORE_SCALE_OFFSET						= 521,
 	// - Retail static mesh source and sections omit fragment data in this version.
+	VER_RETAIL_PS3_SOUND_FORMAT						= 522,
 	VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS				= 522,
 	VER_RETAIL_SUMMARY_WITHOUT_ADDITIONAL_COOK_PACKAGES	= 522,
 	// - Moved particle SpawnRate and Burst info into their own module.

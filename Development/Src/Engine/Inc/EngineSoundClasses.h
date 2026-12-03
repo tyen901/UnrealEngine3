@@ -53,10 +53,22 @@ enum EDecompressionType
     DTYPE_Preview           =2,
     DTYPE_Native            =3,
     DTYPE_RealTime          =4,
+#if UE3_RETAIL_TD
+    DTYPE_MAX               =5,
+#else
     DTYPE_Procedural        =5,
     DTYPE_Xenon             =6,
     DTYPE_MAX               =7,
+#endif
 };
+#if UE3_RETAIL_TD
+#define FOREACH_ENUM_EDECOMPRESSIONTYPE(op) \
+    op(DTYPE_Setup) \
+    op(DTYPE_Invalid) \
+    op(DTYPE_Preview) \
+    op(DTYPE_Native) \
+    op(DTYPE_RealTime)
+#else
 #define FOREACH_ENUM_EDECOMPRESSIONTYPE(op) \
     op(DTYPE_Setup) \
     op(DTYPE_Invalid) \
@@ -64,7 +76,8 @@ enum EDecompressionType
     op(DTYPE_Native) \
     op(DTYPE_RealTime) \
     op(DTYPE_Procedural) \
-    op(DTYPE_Xenon) 
+    op(DTYPE_Xenon)
+#endif 
 
 #endif // !INCLUDED_ENGINE_SOUND_ENUMS
 #endif // !NO_ENUMS
@@ -576,6 +589,41 @@ class USoundNodeWave : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeWave
+#if UE3_RETAIL_TD
+    INT CompressionQuality;
+    BITFIELD bForceRealTimeDecompression:1;
+    BITFIELD bDynamicResource:1;
+    BITFIELD bOneTimeUse:1;
+    BITFIELD bUseTTS:1;
+    BITFIELD bAlwaysLocalise:1;
+    BITFIELD bSuppressSubtitles:1;
+    BITFIELD bMature:1;
+    BITFIELD bManualWordWrap:1;
+    BITFIELD bUseVolatileMemory:1;
+    BYTE TTSSpeaker;
+    BYTE DecompressionType;
+    FStringNoInit SpokenText;
+    FLOAT Volume;
+    FLOAT Pitch;
+    FLOAT Duration;
+    INT NumChannels;
+    INT SampleRate;
+    INT SampleDataSize;
+    TArrayNoInit<INT> ChannelOffsets;
+    TArrayNoInit<INT> ChannelSizes;
+    FByteBulkData RawData;
+    BYTE* RawPCMData;
+    FAsyncVorbisDecompress* VorbisDecompressor;
+    TArrayNoInit<BYTE> PCMData;
+    FByteBulkData CompressedPCData;
+    FByteBulkData CompressedXbox360Data;
+    FByteBulkData CompressedPS3Data;
+    INT ResourceID;
+    INT ResourceSize;
+    BYTE* ResourceData;
+    TArrayNoInit<struct FSubtitleCue> Subtitles;
+    FStringNoInit Comment;
+#else
     INT CompressionQuality;
     BITFIELD bForceRealTimeDecompression:1;
     BITFIELD bLoopingSound:1;
@@ -621,8 +669,19 @@ public:
     FStringNoInit SourceFilePath;
     FStringNoInit SourceFileTimestamp;
 #endif // WITH_EDITORONLY_DATA
+#endif
     //## END PROPS SoundNodeWave
 
+    INT& GetSampleDataSize()
+    {
+#if UE3_RETAIL_TD
+        return SampleDataSize;
+#else
+        return RawPCMDataSize;
+#endif
+    }
+
+#if !UE3_RETAIL_TD
     void eventGeneratePCMData(TArray<BYTE>& Buffer,INT SamplesNeeded)
     {
         SoundNodeWave_eventGeneratePCMData_Parms Parms(EC_EventParm);
@@ -631,10 +690,12 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GeneratePCMData),&Parms);
         Buffer=Parms.Buffer;
     }
+#endif
     DECLARE_CLASS(USoundNodeWave,USoundNode,0,Engine)
     #include "USoundNodeWave.h"
 };
 
+#if !UE3_RETAIL_TD
 struct SoundNodeWaveStreaming_eventAvailableAudioBytes_Parms
 {
     INT ReturnValue;
@@ -730,6 +791,8 @@ public:
     DECLARE_CLASS(USoundNodeWaveStreaming,USoundNodeWave,0,Engine)
     #include "USoundNodeWaveStreaming.h"
 };
+
+#endif
 
 class USoundNodeWaveParam : public USoundNode
 {

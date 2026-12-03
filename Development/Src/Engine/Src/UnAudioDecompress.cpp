@@ -223,8 +223,8 @@ void FAsyncVorbisDecompressWorker::DoWork( void )
 		Wave->NumChannels = QualityInfo.NumChannels;
 		Wave->Duration = QualityInfo.Duration;
 
-		Wave->RawPCMDataSize = QualityInfo.SampleDataSize;
-		Wave->RawPCMData = ( BYTE* )appMalloc( Wave->RawPCMDataSize );
+		Wave->GetSampleDataSize() = QualityInfo.SampleDataSize;
+		Wave->RawPCMData = ( BYTE* )appMalloc( Wave->GetSampleDataSize() );
 
 		// Decompress all the sample data into preallocated memory
 		OggInfo.ExpandFile( Wave->RawPCMData, &QualityInfo );
