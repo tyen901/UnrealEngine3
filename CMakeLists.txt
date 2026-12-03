@@ -306,6 +306,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         "${stock_ue3}/Editor/Src/Editor.cpp"
         "${stock_ue3}/Editor/Src/EditorNames.cpp"
+        "${stock_ue3}/Editor/Src/UnEdComponents.cpp"
+        "${stock_ue3}/Editor/Src/PlayLevel.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorEngine.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorObjectPropagation.cpp"
         "${stock_ue3}/Editor/Src/EditorViewportInput.cpp"

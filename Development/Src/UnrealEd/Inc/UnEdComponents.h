@@ -55,6 +55,10 @@ public:
 };
 
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../../Editor/Inc/UnEdComponents.h"
+#else
+
 /*------------------------------------------------------------------------------
     UEditorComponent
 	@todo: This class is probably deprecated now, but will be removed later.
@@ -107,6 +111,8 @@ class UEdModeComponent : public UEditorComponent
 
 	virtual void Draw(const FSceneView* View,FPrimitiveDrawInterface* PDI);
 };
+
+#endif
 
 namespace EditorActorSelectionDefs
 {

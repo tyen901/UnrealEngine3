@@ -2620,6 +2620,9 @@ static inline void FTexCoordsToVectors(const FVector& V0, const FVector& UV0,
 	Misc.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../../Editor/Inc/EditorPlayer.h"
+#else
 class UEditorPlayer : public ULocalPlayer
 {
 	DECLARE_CLASS_INTRINSIC(UEditorPlayer,ULocalPlayer,0,UnrealEd);
@@ -2628,5 +2631,6 @@ class UEditorPlayer : public ULocalPlayer
 	virtual UBOOL Exec(const TCHAR* Cmd,FOutputDevice& Ar);
 };
 
+#endif
 
 #endif // __EDITOR_H__

@@ -1,3 +1,277 @@
+#if UE3_RETAIL_NATIVE_LOOKUP
+
+#include "../../UnrealEd/Inc/Editor.h"
+#include "../../UnrealEd/Inc/RetailEditorModes.h"
+#include "EnginePhysicsClasses.h"
+
+IMPLEMENT_CLASS(UEditorComponent);
+IMPLEMENT_CLASS(UEdModeComponent);
+
+static_assert(sizeof(UEditorComponent) == 0x1e0);
+static_assert(sizeof(UEdModeComponent) == 0x1e0);
+static_assert(offsetof(UEditorComponent, GridColorHi) == 0x1c0);
+static_assert(offsetof(UEditorComponent, GridColorLo) == 0x1c4);
+static_assert(offsetof(UEditorComponent, PerspectiveGridSize) == 0x1c8);
+static_assert(offsetof(UEditorComponent, PivotColor) == 0x1cc);
+static_assert(offsetof(UEditorComponent, PivotSize) == 0x1d0);
+static_assert(offsetof(UEditorComponent, BaseBoxColor) == 0x1d4);
+
+void UEditorComponent::StaticConstructor()
+{
+}
+
+void UEditorComponent::Draw(const FSceneView* View, FPrimitiveDrawInterface* PDI)
+{
+	if (PDI->IsHitTesting())
+	{
+		return;
+	}
+
+	if (bDrawBaseInfo)
+	{
+		DrawBaseInfo(PDI);
+	}
+
+	if (bDrawPivot && GEditor->GetSelectedActors()->CountSelections<AActor>() > 0)
+	{
+		DrawPivot(View, PDI);
+	}
+
+	if ((View->Family->ShowFlags & SHOW_Grid) && bDrawGrid)
+	{
+		DrawGrid(View, PDI);
+	}
+}
+
+void UEditorComponent::DrawBaseInfo(FPrimitiveDrawInterface* PDI)
+{
+	for (FSelectionIterator It(*GEditor->GetSelectedActors()); It; ++It)
+	{
+		AActor* Actor = static_cast<AActor*>(*It);
+		AActor* Base = Actor->Base;
+		if (!Base || Base->IsA(AWorldInfo::StaticClass()))
+		{
+			continue;
+		}
+
+		FBox BaseBox(0);
+		if (Actor->BaseBoneName != NAME_None)
+		{
+			USkeletalMeshComponent* Mesh = Actor->BaseSkelComponent;
+			if (!Mesh || Mesh->GetOwner() != Base)
+			{
+				Mesh = Cast<USkeletalMeshComponent>(Base->CollisionComponent);
+			}
+
+			APawn* Pawn = Cast<APawn>(Base);
+			if (!Mesh && Pawn)
+			{
+				Mesh = Pawn->Mesh;
+			}
+
+			if (Mesh)
+			{
+				const INT BoneIndex = Mesh->MatchRefBone(Actor->BaseBoneName);
+				if (BoneIndex != INDEX_NONE)
+				{
+					FMatrix BoneTM = Mesh->GetBoneMatrix(BoneIndex);
+					BoneTM.RemoveScaling();
+
+					if (Mesh->PhysicsAsset)
+					{
+						const INT BodyIndex = Mesh->PhysicsAsset->FindBodyIndex(Actor->BaseBoneName);
+						if (BodyIndex != INDEX_NONE)
+						{
+							BaseBox = Mesh->PhysicsAsset->BodySetup(BodyIndex)->AggGeom.CalcAABB(
+								BoneTM, Base->DrawScale * Base->DrawScale3D);
+						}
+					}
+
+					if (!BaseBox.IsValid)
+					{
+						const FVector BoneOrigin = BoneTM.GetOrigin();
+						const FVector Margin(10.0f);
+						BaseBox = FBox(BoneOrigin - Margin, BoneOrigin + Margin);
+					}
+				}
+			}
+		}
+
+		if (!BaseBox.IsValid)
+		{
+			BaseBox = Base->GetComponentsBoundingBox(TRUE);
+		}
+		if (!BaseBox.IsValid)
+		{
+			BaseBox = FBox(Base->Location, Base->Location);
+		}
+
+		DrawWireBox(PDI, BaseBox, BaseBoxColor, SDPG_World);
+		PDI->DrawLine(Actor->Location, BaseBox.GetCenter(), BaseBoxColor, SDPG_World);
+		break;
+	}
+}
+
+void UEditorComponent::DrawPivot(const FSceneView* View, FPrimitiveDrawInterface* PDI)
+{
+	const FMatrix CameraToWorld = View->ViewMatrix.Inverse();
+	const FVector Pivot = UE3::RetailUnrealEd::GEditorModeTools().SnappedLocation;
+	const FLOAT Zoom = Min(View->ProjectionMatrix.M[0][0], View->ProjectionMatrix.M[1][1]);
+	const FLOAT Radius = View->Project(Pivot).W * (PivotSize / Zoom);
+	const FVector CamX = CameraToWorld.TransformNormal(FVector(1, 0, 0)) * Radius;
+	const FVector CamY = CameraToWorld.TransformNormal(FVector(0, 1, 0)) * Radius;
+
+	PDI->DrawLine(Pivot - CamX, Pivot + CamX, PivotColor, SDPG_Foreground);
+	PDI->DrawLine(Pivot - CamY, Pivot + CamY, PivotColor, SDPG_Foreground);
+}
+
+void UEditorComponent::DrawGrid(const FSceneView* View, FPrimitiveDrawInterface* PDI)
+{
+	const BYTE DPG = DepthPriorityGroup;
+	const UBOOL bPerspective = View->ProjectionMatrix.M[3][3] < 1.0f;
+	const UBOOL bOrthoXY = !bPerspective && Abs(View->ViewMatrix.M[2][2]) > 0.0f;
+	const UBOOL bOrthoXZ = !bPerspective && Abs(View->ViewMatrix.M[1][2]) > 0.0f;
+	const UBOOL bOrthoYZ = !bPerspective && Abs(View->ViewMatrix.M[0][2]) > 0.0f;
+
+	if (bPerspective)
+	{
+		const INT NumLines = 63;
+		const INT OriginLine = (NumLines - 1) / 2;
+		const FLOAT HalfExtent = PerspectiveGridSize / 4.0f;
+		const DOUBLE GridStep = 2.0 / (NumLines - 1);
+		for (INT Line = 0; Line < NumLines; ++Line)
+		{
+			if (bDrawColoredOrigin && Line == OriginLine)
+			{
+				continue;
+			}
+			const FLOAT Coord = HalfExtent * (GridStep * Line - 1.0);
+			const FColor& Color = Line == OriginLine ? GridColorHi : GridColorLo;
+			PDI->DrawLine(FVector(Coord, HalfExtent, 0), FVector(Coord, -HalfExtent, 0), Color, DPG);
+			PDI->DrawLine(FVector(HalfExtent, Coord, 0), FVector(-HalfExtent, Coord, 0), Color, DPG);
+		}
+	}
+	else
+	{
+		for (INT AlphaCase = 0; AlphaCase <= 1; ++AlphaCase)
+		{
+			const INT GridSize = appTrunc(GEditor->Constraints.GetGridSize());
+			if (bOrthoXY)
+			{
+				DrawGridSection(GridSize, 1, 0, AlphaCase, View, PDI);
+				DrawGridSection(GridSize, 0, 1, AlphaCase, View, PDI);
+			}
+			else if (bOrthoXZ)
+			{
+				DrawGridSection(GridSize, 2, 0, AlphaCase, View, PDI);
+				DrawGridSection(GridSize, 0, 2, AlphaCase, View, PDI);
+			}
+			else if (bOrthoYZ)
+			{
+				DrawGridSection(GridSize, 2, 1, AlphaCase, View, PDI);
+				DrawGridSection(GridSize, 1, 2, AlphaCase, View, PDI);
+			}
+		}
+	}
+
+	if (bDrawColoredOrigin)
+	{
+		const FLOAT Extent = HALF_WORLD_MAX1;
+		const FVector Origin(0);
+		PDI->DrawLine(FVector(0, 0, Extent), Origin, FColor(64, 64, 255), DPG);
+		PDI->DrawLine(Origin, FVector(0, 0, -Extent), FColor(32, 32, 128), DPG);
+		PDI->DrawLine(FVector(0, Extent, 0), Origin, FColor(64, 255, 64), DPG);
+		PDI->DrawLine(Origin, FVector(0, -Extent, 0), FColor(32, 128, 32), DPG);
+		PDI->DrawLine(FVector(Extent, 0, 0), Origin, FColor(255, 64, 64), DPG);
+		PDI->DrawLine(Origin, FVector(-Extent, 0, 0), FColor(128, 32, 32), DPG);
+	}
+
+	if ((bOrthoXZ || bOrthoYZ) && bDrawKillZ)
+	{
+		const FLOAT KillZ = GWorld->GetWorldInfo()->KillZ;
+		PDI->DrawLine(FVector(-HALF_WORLD_MAX, 0, KillZ), FVector(HALF_WORLD_MAX, 0, KillZ),
+			FColor(255, 0, 0), SDPG_Foreground);
+		PDI->DrawLine(FVector(0, -HALF_WORLD_MAX, KillZ), FVector(0, HALF_WORLD_MAX, KillZ),
+			FColor(255, 0, 0), SDPG_Foreground);
+	}
+
+	if (bDrawWorldBox)
+	{
+		DrawWireBox(PDI, FBox(FVector(-HALF_WORLD_MAX1), FVector(HALF_WORLD_MAX1)), GEngine->C_WorldBox, DPG);
+	}
+}
+
+void UEditorComponent::DrawGridSection(INT GridSize, INT LineAxis, INT OffsetAxis, INT AlphaCase,
+	const FSceneView* View, FPrimitiveDrawInterface* PDI)
+{
+	if (!GridSize)
+	{
+		return;
+	}
+
+	const FMatrix InvViewProj = View->ProjectionMatrix.Inverse() * View->ViewMatrix.Inverse();
+	INT First = appTrunc(InvViewProj.TransformFVector(FVector(-1, -1, 0.5f)).Component(OffsetAxis) / GridSize);
+	INT End = appTrunc(InvViewProj.TransformFVector(FVector(1, 1, 0.5f)).Component(OffsetAxis) / GridSize);
+	if (First > End)
+	{
+		Exchange(First, End);
+	}
+
+	const FLOAT SizeX = View->SizeX;
+	const FLOAT Zoom = (1.0f / View->ProjectionMatrix.M[0][0]) * 2.0f / SizeX;
+	const INT Distance = appTrunc(SizeX * Zoom / GridSize);
+	const FLOAT Threshold = SizeX / 4.0f;
+	INT StepBits = 0;
+	FLOAT Alpha = 1.0f;
+	if (Distance + Distance >= Threshold)
+	{
+		while ((Distance >> StepBits) >= Threshold)
+		{
+			++StepBits;
+		}
+		Alpha = 2.0f - 2.0f * Distance / ((1 << StepBits) * Threshold);
+	}
+
+	const INT FirstLine = Max<INT>(First - 1, -HALF_WORLD_MAX / GridSize) >> StepBits;
+	const INT EndLine = Min<INT>(End + 1, HALF_WORLD_MAX / GridSize) >> StepBits;
+	const FLinearColor Background = FColor(View->BackgroundColor).ReinterpretAsLinear();
+	const FLinearColor Grid(0.5f, 0.5f, 0.5f, 0.0f);
+	FVector A(0);
+	FVector B(0);
+	A.Component(LineAxis) = HALF_WORLD_MAX1;
+	B.Component(LineAxis) = -HALF_WORLD_MAX1;
+	for (INT Line = FirstLine; Line < EndLine; ++Line)
+	{
+		if ((Line & 1) == AlphaCase)
+		{
+			continue;
+		}
+		const INT Index = Line << StepBits;
+		A.Component(OffsetAxis) = B.Component(OffsetAxis) = Index * GridSize;
+		FLinearColor Color = Background + (Grid - Background) * ((Index & 7) ? 0.5f : 1.0f);
+		if (Line & 1)
+		{
+			Color = Background + (Color - Background) * Alpha;
+		}
+		PDI->DrawLine(A, B, FLinearColor(Color.Quantize()), SDPG_UnrealEdBackground);
+	}
+}
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassEditorComponent()
+{
+	return UEditorComponent::StaticClass();
+}
+
+UClass* StaticClassEdModeComponent()
+{
+	return UEdModeComponent::StaticClass();
+}
+}
+
+#else
+
 
 #include "EditorPrivate.h"
 #include "UnTerrain.h"
@@ -381,3 +655,5 @@ void UEdModeComponent::Render(const struct FSceneContext& Context,struct FPrimit
 /*-----------------------------------------------------------------------------
 	The End.
 -----------------------------------------------------------------------------*/
+
+#endif

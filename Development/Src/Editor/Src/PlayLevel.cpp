@@ -6,6 +6,37 @@
 		* Created by Andrew Scheidecker
 =============================================================================*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+
+#include "../../UnrealEd/Inc/Editor.h"
+
+IMPLEMENT_CLASS(UEditorPlayer);
+
+static_assert(sizeof(UEditorPlayer) == 0x62c);
+
+UBOOL UEditorPlayer::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	if (ParseCommand(&Cmd, TEXT("CloseEditorViewport")) ||
+		ParseCommand(&Cmd, TEXT("Exit")) ||
+		ParseCommand(&Cmd, TEXT("Quit")))
+	{
+		ViewportClient->CloseRequested(ViewportClient->Viewport);
+		return TRUE;
+	}
+
+	return Super::Exec(Cmd, Ar) ? TRUE : FALSE;
+}
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassEditorPlayer()
+{
+	return UEditorPlayer::StaticClass();
+}
+}
+
+#else
+
 #include "EditorPrivate.h"
 
 UBOOL UEditorPlayer::Exec(const TCHAR* Cmd,FOutputDevice& Ar)
@@ -133,3 +164,5 @@ void UEditorEngine::PlayMap(FVector* StartLocation)
 		LocalPlayer->Viewport->CaptureMouseInput(1);
 	}
 }
+
+#endif
