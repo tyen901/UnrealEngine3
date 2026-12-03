@@ -11,13 +11,24 @@
 /** Vertex declaration for the light function fullscreen 2D quad. */
 TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
-IMPLEMENT_SHADER_TYPE(,VisualizeTexturePixelShader,TEXT("FilterPixelShader"),TEXT("VisualizeTexturePS"),SF_Pixel,0,0); \
-IMPLEMENT_SHADER_TYPE(,FDownsampleScene,TEXT("FilterPixelShader"),TEXT("DownsampleScene"),SF_Pixel,0,0); \
+#if !UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_SHADER_TYPE(,VisualizeTexturePixelShader,TEXT("FilterPixelShader"),TEXT("VisualizeTexturePS"),SF_Pixel,0,0);
+IMPLEMENT_SHADER_TYPE(,FDownsampleScene,TEXT("FilterPixelShader"),TEXT("DownsampleScene"),SF_Pixel,0,0);
+#else
+static_assert(sizeof(FFilterVertex) == 0x20);
+static_assert(offsetof(FFilterVertex, UV) == 0x10);
+#endif
 
 /** A macro to declaring a filter shader type for a specific number of samples. */
+#if UE3_RETAIL_NATIVE_LOOKUP
+#define IMPLEMENT_FILTER_SHADER_TYPE(NumSamples) \
+	IMPLEMENT_SHADER_TYPE(template<>,TFilterPixelShader<NumSamples>,TEXT("FilterPixelShader"),TEXT("Main"),SF_Pixel,502,40); \
+	IMPLEMENT_SHADER_TYPE(template<>,TFilterVertexShader<NumSamples>,TEXT("FilterVertexShader"),TEXT("Main"),SF_Vertex,502,40);
+#else
 #define IMPLEMENT_FILTER_SHADER_TYPE(NumSamples) \
 	IMPLEMENT_SHADER_TYPE(template<>,TFilterPixelShader<NumSamples>,TEXT("FilterPixelShader"),TEXT("Main"),SF_Pixel,0,0); \
 	IMPLEMENT_SHADER_TYPE(template<>,TFilterVertexShader<NumSamples>,TEXT("FilterVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
 /*
  * The filter shader types for 1-MAX_FILTER_SAMPLES samples.
@@ -49,6 +60,26 @@ IMPLEMENT_FILTER_SHADER_TYPE(16);
 * @param SampleMaskMin default means no clamping, can be used to avoid leaking
 * @param SampleMaskMax default means no clamping, can be used to avoid leaking
 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+static void SetFilterShaders(
+	FSamplerStateRHIParamRef SamplerStateRHI,
+	FTextureRHIParamRef TextureRHI,
+	const FVector2D* SampleOffsets,
+	const FLinearColor* SampleWeights,
+	UINT NumSamples)
+{
+#define SET_FILTER_SHADER_TYPE(Count) \
+	case Count: \
+	{ \
+		TShaderMapRef<TFilterVertexShader<Count> > VertexShader(GetGlobalShaderMap()); \
+		TShaderMapRef<TFilterPixelShader<Count> > PixelShader(GetGlobalShaderMap()); \
+		VertexShader->SetParameters(SampleOffsets); \
+		PixelShader->SetParameters(SamplerStateRHI, TextureRHI, SampleWeights); \
+		static FGlobalBoundShaderState BoundShaderState; \
+		SetGlobalBoundShaderState(BoundShaderState, GFilterVertexDeclaration.VertexDeclarationRHI, *VertexShader, *PixelShader, sizeof(FFilterVertex)); \
+		break; \
+	}
+#else
 void SetFilterShaders(
 	FSamplerStateRHIParamRef SamplerStateRHI,
 	FTextureRHIParamRef TextureRHI,
@@ -110,6 +141,7 @@ void SetFilterShaders(
 		RHIReduceTextureCachePenalty(PixelShader->GetPixelShader()); \
 		break; \
 	};
+#endif
 
 	// Set the appropriate filter shader for the given number of samples.
 	switch(NumSamples)
@@ -205,6 +237,7 @@ void DrawDenormalizedQuad(
 	RHIDrawIndexedPrimitiveUP(PT_TriangleList,0,4,2,Indices,sizeof(Indices[0]),Vertices,sizeof(Vertices[0]));
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 //
 void DrawDownsampledTexture(
 	const FSurfaceRHIRef &Dest,
@@ -352,6 +385,7 @@ void DrawDownsampledTexture(
 	// Resolve the filter color surface 
 	RHICopyToResolveTarget(Dest, FALSE, FResolveParams(ResolveRect,CubeFace_PosX,DestTexture));
 }
+#endif
 
 //
 void DrawTexture(
@@ -378,6 +412,7 @@ void DrawTexture(
 	);
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Sets shader parameter values */
 void VisualizeTexturePixelShader::SetParameters(FTextureRHIParamRef TextureRHI, FLOAT RGBMul, FLOAT AMul, FLOAT Add, FLOAT FracScale, UBOOL SaturateInsteadOfFrac)
 {
@@ -816,3 +851,65 @@ void SetupSceneColorGaussianBlurStep(FVector2D Direction, FLOAT KernelRadius, UB
 		NumSamples
 		);
 }
+
+#else
+
+static UINT ComputeGaussianFilterSamples(
+	FLOAT KernelRadius,
+	const FVector2D& Direction,
+	FVector2D (&Offsets)[MAX_FILTER_SAMPLES],
+	FLinearColor (&Weights)[MAX_FILTER_SAMPLES])
+{
+	const FLOAT Variance = KernelRadius >= DELTA ? Min<FLOAT>(KernelRadius, MAX_FILTER_SAMPLES - 1) : DELTA;
+	const INT Radius = Min<INT>(appCeil(Variance), MAX_FILTER_SAMPLES - 1);
+	const FLOAT Normalizer = appSqrt(Variance) * appSqrt(2.0f * PI);
+	const FLOAT InvNormalizer = 1.0f / Normalizer;
+	const FLOAT TwiceVariance = 2.0f * Variance;
+
+	UINT NumSamples = 0;
+	FLOAT WeightSum = 0.0f;
+	for (INT Index = -Radius; Index <= Radius; Index += 2)
+	{
+		const FLOAT Weight0 = appExp(-Square(FLOAT(Index)) / TwiceVariance) / Normalizer;
+		const FLOAT Weight1 = appExp(-Square(FLOAT(Index + 1)) / TwiceVariance) * InvNormalizer;
+		const FLOAT Weight = Weight0 + Weight1;
+		Offsets[NumSamples] = Direction * (FLOAT(Index) + Weight1 / Weight);
+		Weights[NumSamples++] = FLinearColor::White * Weight;
+		WeightSum += Weight;
+	}
+
+	const FLOAT InvWeightSum = 1.0f / WeightSum;
+	for (UINT Index = 0; Index < NumSamples; ++Index)
+	{
+		Weights[Index] = Weights[Index] * InvWeightSum;
+	}
+	return NumSamples;
+}
+
+static void ApplyGaussianBlurStep(UINT SizeX, UINT SizeY, FLOAT Radius, const FVector2D& Direction)
+{
+	FVector2D Offsets[MAX_FILTER_SAMPLES];
+	FLinearColor Weights[MAX_FILTER_SAMPLES];
+	const UINT NumSamples = ComputeGaussianFilterSamples(Radius, Direction, Offsets, Weights);
+	const FSceneRenderTargetIndex FilterColor = SRTI_FilterColor0;
+
+	GSceneRenderTargets.BeginRenderingFilter(FilterColor);
+	SetFilterShaders(TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
+		GSceneRenderTargets.GetFilterColorTexture(FilterColor), Offsets, Weights, NumSamples);
+
+	const UINT BufferSizeX = GSceneRenderTargets.GetFilterBufferSizeX();
+	const UINT BufferSizeY = GSceneRenderTargets.GetFilterBufferSizeY();
+	DrawDenormalizedQuad(1, 1, SizeX, SizeY, 1, 1, SizeX, SizeY, BufferSizeX, BufferSizeY, BufferSizeX, BufferSizeY);
+	GSceneRenderTargets.FinishRenderingFilter(FilterColor);
+}
+
+void GaussianBlurFilterBuffer(UINT SizeX, UINT SizeY, FLOAT KernelRadius)
+{
+	const UINT DownsampleFactor = GSceneRenderTargets.GetFilterDownsampleFactor();
+	const FLOAT DownsampledRadius = Min<FLOAT>(KernelRadius / DownsampleFactor, MAX_FILTER_SAMPLES);
+	const FLOAT Radius = DownsampledRadius * (SizeX * DownsampleFactor * (1.0f / 1280.0f));
+
+	ApplyGaussianBlurStep(SizeX, SizeY, Radius, FVector2D(1.0f / GSceneRenderTargets.GetFilterBufferSizeX(), 0.0f));
+	ApplyGaussianBlurStep(SizeX, SizeY, Radius, FVector2D(0.0f, 1.0f / GSceneRenderTargets.GetFilterBufferSizeY()));
+}
+#endif

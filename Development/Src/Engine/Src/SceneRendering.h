@@ -1392,7 +1392,9 @@ private:
 	/**
 	 * Render texture content to screen, for debugging purpose, activated by console command "VisualizeTexture"
 	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	void VisualizeSceneTexture();
+#endif
 
 	/**
 	 * Processes debug options at the end of a render frame.

@@ -36,7 +36,9 @@ public:
 	{
 		FilterTextureParameter.Bind(Initializer.ParameterMap,TEXT("FilterTexture"),TRUE);
 		SampleWeightsParameter.Bind(Initializer.ParameterMap,TEXT("SampleWeights"),TRUE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		SampleMaskRectParameter.Bind(Initializer.ParameterMap,TEXT("SampleMaskRect"),TRUE);
+#endif
 	}
 
 	/** Serializer */
@@ -45,6 +47,7 @@ public:
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		Ar << FilterTextureParameter;
 		Ar << SampleWeightsParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Ar << SampleMaskRectParameter;
 
 		if(NumSamples <= 4)
@@ -62,10 +65,18 @@ public:
 			FilterTextureParameter.SetBaseIndex( 0, TRUE );
 		}
 #endif
+#endif
 
 		return bShaderHasOutdatedParameters;
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void SetParameters(FSamplerStateRHIParamRef SamplerStateRHI, FTextureRHIParamRef TextureRHI, const FLinearColor* SampleWeights)
+	{
+		SetTextureParameterDirectly(GetPixelShader(), FilterTextureParameter, SamplerStateRHI, TextureRHI);
+		SetPixelShaderValues(GetPixelShader(), SampleWeightsParameter, SampleWeights, NumSamples);
+	}
+#else
 	/** Sets shader parameter values */
 	void SetParameters(FSamplerStateRHIParamRef SamplerStateRHI,FTextureRHIParamRef TextureRHI,const FLinearColor* SampleWeights, FVector2D SampleMaskMin, FVector2D SampleMaskMax)
 	{
@@ -75,13 +86,17 @@ public:
 		SetPixelShaderValues(GetPixelShader(),SampleWeightsParameter,SampleWeights,NumSamples);
 		SetPixelShaderValues(GetPixelShader(),SampleMaskRectParameter,&SampleMaskRect,1);
 	}
+#endif
 
 protected:
 	FShaderResourceParameter FilterTextureParameter;
 	FShaderParameter SampleWeightsParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FShaderParameter SampleMaskRectParameter;
+#endif
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** A pixel shader which filters a texture and puts the depth channel in alpha channel */
 class FDownsampleScene : public FGlobalShader
 {
@@ -193,6 +208,7 @@ protected:
 	FShaderResourceParameter VisualizeTextureParameter;
 	FShaderParameter VisualizeParamParameter;
 };
+#endif
 
 /** A vertex shader which filters a texture. */
 template<UINT NumSamples>
@@ -230,6 +246,7 @@ public:
 		UBOOL bShaderHasOutdatedParameters = FShader::Serialize(Ar);
 		Ar << SampleOffsetsParameter;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if(NumSamples <= 4)
 		{
 			SampleOffsetsParameter.SetShaderParamName(TEXT("SampleOffsets4"));
@@ -238,6 +255,7 @@ public:
 		{
 			SampleOffsetsParameter.SetShaderParamName(TEXT("SampleOffsets16"));
 		}
+#endif
 
 		return bShaderHasOutdatedParameters;
 	}
@@ -255,6 +273,13 @@ public:
 				PackedSampleOffsets[SampleIndex / 2].W = SampleOffsets[SampleIndex + 1].X;
 				PackedSampleOffsets[SampleIndex / 2].Z = SampleOffsets[SampleIndex + 1].Y;
 			}
+#if UE3_RETAIL_NATIVE_LOOKUP
+			else
+			{
+				PackedSampleOffsets[SampleIndex / 2].W = 1.0f;
+				PackedSampleOffsets[SampleIndex / 2].Z = 0.0f;
+			}
+#endif
 		}
 		SetVertexShaderValues(GetVertexShader(),SampleOffsetsParameter,PackedSampleOffsets,NumSampleChunks);
 	}
@@ -320,6 +345,7 @@ extern void DrawDenormalizedQuad(
 	FLOAT ClipSpaceQuadZ = 0.0f
 	);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Downsamples a texture to a given surface.
  * @param View !=0 means we want the depth in the alpha channel
@@ -339,6 +365,7 @@ extern void DrawDownsampledTexture(
 	const UINT DownsampleFactor = 2,
 	UBOOL bBilinearOptimization = FALSE,
 	UBOOL bFillDestination = FALSE);
+#endif
 
 /**
  * Renders the given texture to a specific rectangle on the backbuffer.
@@ -355,6 +382,7 @@ void DrawTexture(
 	FIntPoint DstScreenSize = FIntPoint(1, 1),
 	FIntPoint SrcTextureSize = FIntPoint(1, 1));
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Renders the given texture to the backbuffer or HDR scene buffer, good for debugging purpose
  * @param Tex00 left top corner in the input, 0..1 range
@@ -407,6 +435,11 @@ extern void CombineFilterBuffer(
 	 FSceneRenderTargetIndex FilterColorIndexQuarterRes = SRTI_None, FLOAT QuarterResScale = 0.0f);
 
 extern void SetupSceneColorGaussianBlurStep(FVector2D Direction,FLOAT KernelRadius, UBOOL bRenderingToLDR);
+#endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void GaussianBlurFilterBuffer(UINT SizeX, UINT SizeY, FLOAT KernelRadius);
+#endif
 
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 

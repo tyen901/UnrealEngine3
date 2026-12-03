@@ -4224,7 +4224,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("DrawGFx = %d"), GDrawGFx);
 		return TRUE;
 	}
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
 	else if (ParseCommand(&Cmd, TEXT("VisualizeTexture")) || ParseCommand(&Cmd, TEXT("Vis")))
 	{
 		extern INT GVisualizeTexture;

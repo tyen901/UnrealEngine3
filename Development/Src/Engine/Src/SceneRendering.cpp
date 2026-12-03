@@ -61,6 +61,7 @@ FLOAT WireframeCullThreshold = 5.0f;
 extern FLightMap2D* GDebugSelectedLightmap;
 extern UPrimitiveComponent* GDebugSelectedComponent;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // 0=off, >0=texture id, changed by "VisualizeTexture" console command, useful for debugging
 INT GVisualizeTexture = 0;
 //
@@ -72,6 +73,7 @@ INT GVisualizeTextureInputMapping = 0;
 
 // bit 1: if 1, saturation mode, if 0, frac mode
 INT GVisualizeTextureFlags = 0;
+#endif
 
 /** the FLOAT table {-1.0f,1.0f} **/
 FLOAT GNegativeOneOneTable[2] = {-1.0f,1.0f};
@@ -2594,6 +2596,7 @@ static void AddPostprocessWarningLine(const FViewInfo& View, UINT& InOutY, const
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Render texture content to screen, for debugging purpose, activated by console command "VisualizeTexture"
  */
@@ -2728,6 +2731,8 @@ void FSceneRenderer::VisualizeSceneTexture()
 	}
 }
 
+#endif
+
 /** 
 * Finishes the view family rendering.
 *
@@ -2820,7 +2825,9 @@ void FSceneRenderer::ProcessAndRenderDebugOptions()
 {
 #if !FINAL_RELEASE
 	// render texture content to screen, for debugging purpose, activated by console command "VisualizeTexture"
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	VisualizeSceneTexture();
+#endif
 
 	// show frozen state on screen
 	{
