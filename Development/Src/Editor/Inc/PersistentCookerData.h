@@ -6,6 +6,8 @@
 
 #include "../../UnrealEd/Inc/CookedBulkDataInfo.h"
 
+class FCookerTextureFileCache;
+
 #pragma pack(push,4)
 class UPersistentCookerData : public UObject
 {
@@ -19,6 +21,10 @@ class UPersistentCookerData : public UObject
 	const FCookedBulkDataInfo* GetBulkDataInfo(UObject* Object, const TCHAR* BulkDataName) const;
 	void GatherCookedBulkDataInfos(UObject* Outer);
 	void ClearCookedBulkDataInfos();
+	void MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
+		INT JobIndex, INT FileIndex, FCookerTextureFileCache& TextureCache);
+	void Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
+		const FString& OtherCookedDirectory);
 
 	void SetFileTime(const TCHAR* Filename, DOUBLE FileTime);
 	const DOUBLE* FindFileTime(const TCHAR* Filename) const;

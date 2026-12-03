@@ -4,6 +4,8 @@
 
 #include "EnginePrivate.h"
 #include "EngineTextureClasses.h"
+#include "ScopedPointer.h"
+#include "../Inc/CookerTextureFileCache.h"
 #include "../Inc/PersistentCookerData.h"
 
 UPersistentCookerData* UPersistentCookerData::CreateInstance(const TCHAR* Filename, UBOOL bCreateIfNotFoundOnDisk)
@@ -76,6 +78,65 @@ void UPersistentCookerData::GatherCookedBulkDataInfos(UObject* Outer)
 void UPersistentCookerData::ClearCookedBulkDataInfos()
 {
 	CookedBulkDataInfoMap.Empty();
+}
+
+void UPersistentCookerData::MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
+	INT JobIndex, INT FileIndex, FCookerTextureFileCache& TextureCache)
+{
+	UPackage* JobPackage = CreatePackage(NULL, *FString::Printf(TEXT("PersistentCooker_%d_%d"), JobIndex, FileIndex));
+	if (UPackage* Package = LoadPackage(JobPackage, Filename, LOAD_NoWarn))
+	{
+		UPersistentCookerData* Other = FindObject<UPersistentCookerData>(Package, TEXT("PersistentCookerData"));
+		Merge(*Other, TextureCache, ChildCookedDirectory);
+	}
+}
+
+void UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
+	const FString& OtherCookedDirectory)
+{
+	for (TMap<FString, FCookedBulkDataInfo>::TIterator It(Other.CookedBulkDataInfoMap); It; ++It)
+	{
+		if (CookedBulkDataInfoMap.Find(It.Key()))
+		{
+			continue;
+		}
+
+		FCookedBulkDataInfo& Info = It.Value();
+		if (Info.TextureFileCacheName != NAME_None)
+		{
+			FArchive* Destination = TextureCache.GetArchive(Info.TextureFileCacheName);
+			const FString SourceFilename = FCookerTextureFileCache::GetFilename(OtherCookedDirectory, Info.TextureFileCacheName);
+			TScopedPointer<FArchive> Source(GFileManager->CreateFileReader(*SourceFilename));
+			Source->Seek(Info.SavedBulkDataOffsetInFile);
+
+			const INT Size = Align(Info.SavedBulkDataSizeOnDisk, DVD_ECC_BLOCK_SIZE);
+			TArray<BYTE> Payload;
+			Payload.Add(Size);
+			Source->Serialize(Payload.GetData(), Size);
+
+			Info.SavedBulkDataOffsetInFile = Destination->Tell();
+			Destination->Serialize(Payload.GetData(), Size);
+			Source.Reset();
+		}
+		CookedBulkDataInfoMap.Set(It.Key(), Info);
+	}
+
+	for (TMap<FString, DOUBLE>::TIterator It(Other.FilenameToTimeMap); It; ++It)
+	{
+		if (!FilenameToTimeMap.Find(It.Key()))
+		{
+			FilenameToTimeMap.Set(It.Key(), It.Value());
+		}
+	}
+	for (TMap<FString, INT>::TIterator It(Other.FilenameToCookedVersion); It; ++It)
+	{
+		if (!FilenameToCookedVersion.Find(It.Key()))
+		{
+			FilenameToCookedVersion.Set(It.Key(), It.Value());
+		}
+	}
+	TextureFileCacheWaste += Other.TextureFileCacheWaste;
+	CookTimestamp = Max(CookTimestamp, Other.CookTimestamp);
 }
 
 void UPersistentCookerData::SetFileTime(const TCHAR* Filename, DOUBLE FileTime)
