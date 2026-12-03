@@ -691,6 +691,10 @@ public:
 	/** The gamma value of the display device. */
 	FLOAT		DisplayGamma;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FLOAT		Contrast;
+#endif
+
 	/** The time (in seconds) before the initial IE_Repeat event is generated for a button that is held down */
 	FLOAT		InitialButtonRepeatDelay;
 

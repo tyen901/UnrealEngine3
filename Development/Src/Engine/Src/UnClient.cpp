@@ -1433,6 +1433,9 @@ void UClient::InitializeIntrinsicPropertyValues()
 {
 	InitialButtonRepeatDelay = 0.2f;
 	ButtonRepeatDelay = 0.1f;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Contrast = 1.0f;
+#endif
 }
 /**
  * Exec handler used to parse console commands.
@@ -1491,3 +1494,18 @@ void FInputLatencyTimer::GameThreadTick()
 
 FInputLatencyTimer GInputLatencyTimer( 2.0f );
 
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UClient) == 0x54);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UClient, DisplayGamma) == 0x44);
+static_assert(offsetof(UClient, Contrast) == 0x48);
+static_assert(offsetof(UClient, InitialButtonRepeatDelay) == 0x4c);
+static_assert(offsetof(UClient, ButtonRepeatDelay) == 0x50);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+#endif
