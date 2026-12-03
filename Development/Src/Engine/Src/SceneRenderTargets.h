@@ -394,6 +394,20 @@ public:
 #if UE3_RETAIL_NATIVE_LOOKUP
 	static UBOOL SupportsBicubicLightMapFiltering();
 	const FTexture2DRHIRef& GetBicubicLightMapTexture() const { return BicubicLightMapTexture; }
+
+	enum { ToneMappingCurveEntries = 16, ToneMappingHistoryCount = 2, ToneMappingReadbackCount = 4, ToneMappingReductionCount = 5 };
+	const FTexture2DRHIRef& GetToneMappingCurveTexture(UINT Slot, UINT Layer) const { return ToneMappingCurves[Slot][Layer]; }
+	UINT GetToneMappingCurveSlot() const { return ToneMappingCurveSlot; }
+	void AdvanceToneMappingCurves() { ToneMappingCurveSlot = (ToneMappingCurveSlot + 1) % ToneMappingHistoryCount; }
+	const FTexture2DRHIRef& GetToneMappingCPUHistoryTexture(UINT Slot) const { return ToneMappingCPUHistory[Slot]; }
+	const FTexture2DRHIRef& GetToneMappingHistoryTexture(UINT Slot) const { return ToneMappingHistory[Slot].Texture; }
+	const FSurfaceRHIRef& GetToneMappingHistorySurface(UINT Slot) const { return ToneMappingHistory[Slot].Surface; }
+	const FTexture2DRHIRef& GetToneMappingReadbackTexture(UINT Slot) const { return ToneMappingReadback[Slot].Texture; }
+	const FSurfaceRHIRef& GetToneMappingReadbackSurface(UINT Slot) const { return ToneMappingReadback[Slot].Surface; }
+	const FTexture2DRHIRef& GetToneMappingReductionTexture(UINT Stage) const { return ToneMappingReduction[Stage].Texture; }
+	const FSurfaceRHIRef& GetToneMappingReductionSurface(UINT Stage) const { return ToneMappingReduction[Stage].Surface; }
+	UBOOL NeedsToneMappingExposureReset() const { return bResetToneMappingExposure; }
+	void ClearToneMappingExposureReset() { bResetToneMappingExposure = FALSE; }
 #endif
 
 	// Texture Accessors -----------
@@ -760,6 +774,8 @@ private:
 #if UE3_RETAIL_NATIVE_LOOKUP
 	void InitBicubicLightMapTexture();
 	FTexture2DRHIRef BicubicLightMapTexture;
+	void InitToneMappingTargets();
+	void ReleaseToneMappingTargets();
 #endif
 	/** static array of all the scene render targets */
 	FSceneRenderTargetItem RenderTargets[MAX_SCENE_RENDERTARGETS];
@@ -799,6 +815,15 @@ private:
 	// are replaced by the capture surfaces.
 	FSceneRenderTargetItem BackupSceneColor;
 	FSceneRenderTargetItem BackupSceneDepthZ;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FTexture2DRHIRef ToneMappingCurves[ToneMappingHistoryCount][2];
+	UINT ToneMappingCurveSlot;
+	FTexture2DRHIRef ToneMappingCPUHistory[ToneMappingHistoryCount];
+	FSceneRenderTargetItem ToneMappingHistory[ToneMappingHistoryCount];
+	FSceneRenderTargetItem ToneMappingReadback[ToneMappingReadbackCount];
+	FSceneRenderTargetItem ToneMappingReduction[ToneMappingReductionCount];
+	UBOOL bResetToneMappingExposure;
+#endif
 };
 
 /** The global render targets used for scene rendering. */

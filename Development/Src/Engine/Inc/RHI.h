@@ -117,6 +117,10 @@ extern INT GCurrentColorExpBias;
 /** TRUE if we are running with the NULL RHI */
 extern UBOOL GUsingNullRHI;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern UBOOL GUseToneMappingCPUReadback;
+#endif
+
 /** TRUE if we are running with the ES2 RHI */
 extern UBOOL GUsingES2RHI;
 
@@ -383,6 +387,10 @@ enum ERangeCompressionMode
 	RCM_MinMaxNorm,
 	// minimum .. maximum (each channel independent)
 	RCM_MinMax,
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// Copy the A16B16G16R16 surface's native words, without quantization or gamma conversion.
+	RCM_RawRGBA16,
+#endif
 };
 
 /** Bitfield types of render buffers, used by RHIDiscardRenderBuffer(). */

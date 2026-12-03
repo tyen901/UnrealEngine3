@@ -1601,6 +1601,86 @@ void FSceneRenderTargets::InitBicubicLightMapTexture()
 	}
 	RHIUnlockTexture2D(BicubicLightMapTexture,0,FALSE);
 }
+
+void FSceneRenderTargets::InitToneMappingTargets()
+{
+	constexpr EPixelFormat ExposureFormat = PF_A16B16G16R16;
+	auto AllocateTarget = [](FSceneRenderTargetItem& Target, UINT Dimension, const TCHAR* Name)
+	{
+		Target.Texture = RHICreateTexture2D(Dimension, Dimension, ExposureFormat, 1, TexCreate_ResolveTargetable, NULL);
+		Target.Surface = RHICreateTargetableSurface(Dimension, Dimension, ExposureFormat, Target.Texture,
+			TargetSurfCreate_Dedicated, Name);
+	};
+
+	static const TCHAR* const HistoryNames[] = { TEXT("ToneMapingBuffer1"), TEXT("ToneMapingBuffer2") };
+	static const TCHAR* const ReadbackNames[] = {
+		TEXT("ToneMapingExposureBuffer0"), TEXT("ToneMapingExposureBuffer1"),
+		TEXT("ToneMapingExposureBuffer2"), TEXT("ToneMapingExposureBuffer3")
+	};
+	static const TCHAR* const ReductionNames[] = {
+		TEXT("DownSampleBuffer512"), TEXT("DownSampleBuffer128"), TEXT("DownSampleBuffer32"),
+		TEXT("DownSampleBuffer8"), TEXT("DownSampleBuffer2")
+	};
+
+	for (UINT Slot = 0; Slot < ToneMappingHistoryCount; ++Slot)
+	{
+		AllocateTarget(ToneMappingHistory[Slot], 1, HistoryNames[Slot]);
+		if (GUseToneMappingCPUReadback)
+		{
+			FTexture2DRHIRef& CPUHistory = ToneMappingCPUHistory[Slot];
+			CPUHistory = RHICreateTexture2D(1, 1, ExposureFormat, 1, TexCreate_Dynamic | TexCreate_NoMipTail, NULL);
+			UINT Stride;
+			WORD* Channels = static_cast<WORD*>(RHILockTexture2D(CPUHistory, 0, TRUE, Stride, FALSE));
+			for (UINT Channel = 0; Channel < 4; ++Channel)
+				Channels[Channel] = 0x3fff;
+			RHIUnlockTexture2D(CPUHistory, 0, FALSE);
+		}
+		for (UINT Layer = 0; Layer < ARRAY_COUNT(ToneMappingCurves[Slot]); ++Layer)
+		{
+			FTexture2DRHIRef& Curve = ToneMappingCurves[Slot][Layer];
+			Curve = RHICreateTexture2D(ToneMappingCurveEntries, 1, PF_A32B32G32R32F, 1, TexCreate_Dynamic, NULL);
+			UINT Stride;
+			FLinearColor* Entries = static_cast<FLinearColor*>(RHILockTexture2D(Curve, 0, TRUE, Stride, FALSE));
+			for (UINT Entry = 0; Entry < ToneMappingCurveEntries; ++Entry)
+			{
+				Entries[Entry] = FLinearColor(1.f, 0.f, Layer == 0 ? 1.f : 0.f, 0.f);
+			}
+			RHIUnlockTexture2D(Curve, 0, FALSE);
+		}
+	}
+
+	for (UINT Slot = 0; Slot < ToneMappingReadbackCount; ++Slot)
+		AllocateTarget(ToneMappingReadback[Slot], 1, ReadbackNames[Slot]);
+
+	for (UINT Stage = 0, Dimension = 512; Stage < ToneMappingReductionCount; ++Stage, Dimension /= 4)
+		AllocateTarget(ToneMappingReduction[Stage], Dimension, ReductionNames[Stage]);
+
+	ToneMappingCurveSlot = 0;
+	bResetToneMappingExposure = TRUE;
+}
+
+void FSceneRenderTargets::ReleaseToneMappingTargets()
+{
+	auto ReleaseTargets = [](FSceneRenderTargetItem* Targets, UINT Count)
+	{
+		for (UINT Index = 0; Index < Count; ++Index)
+		{
+			Targets[Index].Surface.SafeRelease();
+			Targets[Index].Texture.SafeRelease();
+		}
+	};
+	ReleaseTargets(ToneMappingHistory, ToneMappingHistoryCount);
+	ReleaseTargets(ToneMappingReadback, ToneMappingReadbackCount);
+	ReleaseTargets(ToneMappingReduction, ToneMappingReductionCount);
+	for (UINT Slot = 0; Slot < ToneMappingHistoryCount; ++Slot)
+	{
+		ToneMappingCPUHistory[Slot].SafeRelease();
+		for (FTexture2DRHIRef& Curve : ToneMappingCurves[Slot])
+			Curve.SafeRelease();
+	}
+	ToneMappingCurveSlot = 0;
+	bResetToneMappingExposure = TRUE;
+}
 #endif
 
 void FSceneRenderTargets::InitDynamicRHI()
@@ -1622,6 +1702,8 @@ void FSceneRenderTargets::InitDynamicRHI()
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 		InitBicubicLightMapTexture();
+		if (!GUsingNullRHI)
+			InitToneMappingTargets();
 #endif
 
 		const DWORD MultiSampleFlag = TargetSurfCreate_Multisample;
@@ -2557,6 +2639,7 @@ void FSceneRenderTargets::ReleaseDynamicRHI()
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	BicubicLightMapTexture.SafeRelease();
+	ReleaseToneMappingTargets();
 #endif
 
 	PrevPerBoneMotionBlur.ReleaseResources();

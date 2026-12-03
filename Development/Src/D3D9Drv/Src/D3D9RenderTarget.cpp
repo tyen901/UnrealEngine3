@@ -522,6 +522,13 @@ void FD3D9DynamicRHI::ReadSurfaceData(FSurfaceRHIParamRef SurfaceRHI,UINT MinX,U
 
 	check(sizeof(FD3DFloat16)==sizeof(WORD));
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (InFlags.GetCompressionMode() == RCM_RawRGBA16 && SurfaceDesc.Format != D3DFMT_A16B16G16R16)
+	{
+		appErrorf(TEXT("Raw RGBA16 readback requires an A16B16G16R16 surface."));
+	}
+#endif
+
 	// Allocate the output buffer.
 	OutData.Empty(SizeX * SizeY * sizeof(FColor));
 
@@ -572,6 +579,19 @@ void FD3D9DynamicRHI::ReadSurfaceData(FSurfaceRHIParamRef SurfaceRHI,UINT MinX,U
 	}
 	
 	VERIFYD3D9RESULT(DestSurface->LockRect(&LockedRect,&Rect,D3DLOCK_READONLY));
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (InFlags.GetCompressionMode() == RCM_RawRGBA16)
+	{
+		const UINT RowBytes = SizeX * 4 * sizeof(WORD);
+		OutData.Add(SizeY * RowBytes);
+		const BYTE* Source = static_cast<const BYTE*>(LockedRect.pBits);
+		for (UINT Row = 0; Row < SizeY; ++Row)
+			appMemcpy(OutData.GetData() + Row * RowBytes, Source + Row * LockedRect.Pitch, RowBytes);
+		VERIFYD3D9RESULT(DestSurface->UnlockRect());
+		return;
+	}
+#endif
 
 	// [4] as we have 4 texture channels
 	FLOAT MinValue[4] = { 0.0f, 0.0f, 0.0f, 0.0f };

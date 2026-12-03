@@ -61,7 +61,7 @@ IMPLEMENT_FILTER_SHADER_TYPE(16);
 * @param SampleMaskMax default means no clamping, can be used to avoid leaking
 */
 #if UE3_RETAIL_NATIVE_LOOKUP
-static void SetFilterShaders(
+void SetFilterShaders(
 	FSamplerStateRHIParamRef SamplerStateRHI,
 	FTextureRHIParamRef TextureRHI,
 	const FVector2D* SampleOffsets,

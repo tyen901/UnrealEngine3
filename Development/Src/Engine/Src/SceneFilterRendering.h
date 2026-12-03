@@ -345,6 +345,11 @@ extern void DrawDenormalizedQuad(
 	FLOAT ClipSpaceQuadZ = 0.0f
 	);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void SetFilterShaders(FSamplerStateRHIParamRef SamplerStateRHI, FTextureRHIParamRef TextureRHI,
+	const FVector2D* SampleOffsets, const FLinearColor* SampleWeights, UINT NumSamples);
+#endif
+
 #if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Downsamples a texture to a given surface.
