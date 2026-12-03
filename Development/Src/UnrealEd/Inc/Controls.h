@@ -120,8 +120,12 @@ private:
 class WxStatusBar : public wxStatusBar
 {
 public:
+#if UE3_RETAIL_TD
+	WxStatusBar() = default;
+#else
 	WxStatusBar();
 	WxStatusBar( wxWindow* parent, wxWindowID id );
+#endif
 
 	/** 
 	 * Sets the provided string to the status bar field at index 'i'
@@ -141,6 +145,7 @@ public:
 	/** Update the position and size of the status bar */
 	virtual void RefreshPositionAndSize() = 0;
 
+#if !UE3_RETAIL_TD
 	// Standard StatusBar Specific Functions.
 
 	/**
@@ -153,6 +158,7 @@ public:
 	{
 		// Intentionally left empty.
 	}
+#endif
 
 };
 

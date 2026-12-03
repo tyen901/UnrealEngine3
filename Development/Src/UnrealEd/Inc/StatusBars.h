@@ -10,6 +10,56 @@ enum EStatusBar
 	SB_Max,
 };
 
+#if UE3_RETAIL_TD
+class WxStatusBarStandard : public WxStatusBar
+{
+public:
+	WxStatusBarStandard();
+	void SetUp() override;
+	void UpdateUI() override;
+	void RefreshPositionAndSize() override;
+	void AddToExecCombo(const FString& Command);
+
+private:
+	wxComboBox* ExecCombo;
+	wxBitmap DragGridB, RotationGridB;
+	wxCheckBox* DragGridCB;
+	wxCheckBox* RotationGridCB;
+	wxCheckBox* ScaleGridCB;
+	wxCheckBox* AutoSaveCB;
+	wxStaticBitmap* DragGridSB;
+	wxStaticBitmap* RotationGridSB;
+	wxStaticText* DragGridST;
+	wxStaticText* RotationGridST;
+	wxStaticText* ScaleGridST;
+	wxStaticText* ActorNameST;
+	WxMenuButton* DragGridMB;
+	WxMenuButton* RotationGridMB;
+	WxMenuButton* ScaleGridMB;
+	WxMenuButton* AutoSaveMB;
+	class WxScaleTextCtrl* ScaleControls[4];
+	INT DragTextWidth, RotationTextWidth, ScaleTextWidth;
+	WxBitmap AutosaveEnabled, AutosaveDisabled, AutosaveSoon;
+	wxStaticBitmap* AutoSaveSB;
+
+	void SetStatusText(const wxString& Text, INT Field) override;
+	void OnSize(wxSizeEvent& Event);
+	void OnDragGridToggleClick(wxCommandEvent& Event);
+	void OnRotationGridToggleClick(wxCommandEvent& Event);
+	void OnScaleGridToggleClick(wxCommandEvent& Event);
+	void OnAutosaveToggleClick(wxCommandEvent& Event);
+	void OnDrawScale(wxCommandEvent& Event);
+	void OnDrawScaleX(wxCommandEvent& Event);
+	void OnDrawScaleY(wxCommandEvent& Event);
+	void OnDrawScaleZ(wxCommandEvent& Event);
+	void OnExecComboEnter(wxCommandEvent& Event);
+	void OnExecComboSelChange(wxCommandEvent& Event);
+	void OnUpdateUI(wxUpdateUIEvent& Event);
+	void UpdateActorText();
+
+	DECLARE_EVENT_TABLE()
+};
+#else
 ///////////////////////////////////////////////////////////////////////////////
 
 /**
@@ -155,3 +205,5 @@ private:
 	DECLARE_EVENT_TABLE()
 };
 
+
+#endif

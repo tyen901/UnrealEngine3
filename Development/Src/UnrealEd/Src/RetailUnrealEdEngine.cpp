@@ -2,6 +2,7 @@
 #include "EngineAnimClasses.h"
 #include "EngineMaterialClasses.h"
 #include "RetailUnrealEdEngine.h"
+#include "RetailEditorModes.h"
 
 static_assert(sizeof(FClassMoveInfo) == 0x28);
 static_assert(sizeof(UUnrealEdEngine) == 0x5cc);
@@ -22,6 +23,7 @@ static_assert(offsetof(UUnrealEdEngine, ClassRelocationInfo) == 0x5c0);
 namespace
 {
 USelection* GBSelection;
+constexpr FLOAT SecondsPerMinute = 60.0f;
 }
 
 USelection* GetGBSelection()
@@ -104,4 +106,26 @@ UBrowserManager* UUnrealEdEngine::GetBrowserManager()
 		}
 	}
 	return BrowserManager;
+}
+
+UBOOL UUnrealEdEngine::CanAutosave() const
+{
+	return AutoSave && !GIsSlowTask &&
+		UE3::RetailUnrealEd::GEditorModeTools().GetCurrentModeID() != UE3::RetailUnrealEd::EM_InterpEdit &&
+		!PlayWorld;
+}
+
+UBOOL UUnrealEdEngine::AutoSaveSoon() const
+{
+	if (!CanAutosave())
+	{
+		return FALSE;
+	}
+	const FLOAT MinutesLeft = AutosaveTimeMinutes - AutosaveCount / SecondsPerMinute;
+	return MinutesLeft < 1.0f && MinutesLeft > 0.0f;
+}
+
+INT UUnrealEdEngine::GetTimeTillAutosave() const
+{
+	return CanAutosave() ? appTrunc(SecondsPerMinute * (AutosaveTimeMinutes - AutosaveCount / SecondsPerMinute)) : INDEX_NONE;
 }

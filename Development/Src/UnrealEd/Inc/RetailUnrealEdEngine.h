@@ -42,6 +42,10 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
 	virtual UBOOL SaveDirtyPackages(UBOOL bSaveMapPackages, UBOOL bSaveAllWithoutPrompt);
 
+	UBOOL CanAutosave() const;
+	UBOOL AutoSaveSoon() const;
+	INT GetTimeTillAutosave() const;
+
 	UThumbnailManager* GetThumbnailManager();
 	UBrowserManager* GetBrowserManager();
 };

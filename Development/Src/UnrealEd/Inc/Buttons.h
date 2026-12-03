@@ -37,6 +37,24 @@ public:
 	Displays a menu below the button when clicked.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_TD
+class WxMenuButton : public wxBitmapButton
+{
+public:
+	WxMenuButton();
+	WxMenuButton(wxWindow* Parent, wxWindowID Id, WxBitmap* Bitmap, wxMenu* Popup,
+		const wxPoint& Position = wxDefaultPosition, const wxSize& Size = wxDefaultSize);
+
+	void Create(wxWindow* Parent, wxWindowID Id, WxBitmap* Bitmap, wxMenu* Popup,
+		const wxPoint& Position = wxDefaultPosition, const wxSize& Size = wxDefaultSize);
+
+private:
+	wxMenu* Menu;
+	void OnClick(wxCommandEvent& Event);
+
+	DECLARE_EVENT_TABLE()
+};
+#else
 class WxMenuButton : public WxBitmapButton
 {
 public:
@@ -51,6 +69,8 @@ public:
 
 	DECLARE_EVENT_TABLE()
 };
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxBitmapStateButton.
