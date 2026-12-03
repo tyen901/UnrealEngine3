@@ -525,6 +525,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnActorTimers.cpp"
         "${stock_ue3}/Engine/Src/UnActorComponent.cpp"
         "${stock_ue3}/Engine/Src/UnAudio.cpp"
+        "${stock_ue3}/Engine/Src/UnAudioSoundGroups.cpp"
         "${stock_ue3}/Engine/Src/UnAudioDecompress.cpp"
         "${stock_ue3}/Engine/Src/UnAudioEffect.cpp"
         "${stock_ue3}/Engine/Src/ReverbVolume.cpp"

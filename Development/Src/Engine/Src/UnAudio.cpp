@@ -71,7 +71,11 @@ IMPLEMENT_COMPARE_POINTER( FWaveInstance, UnAudio, { return ( B->PlayPriority - 
 
 void UAudioDevice::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if UE3_RETAIL_TD
+	InitSoundGroups();
+#else
 	InitSoundClasses();
+#endif
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
@@ -94,7 +98,11 @@ UBOOL UAudioDevice::Init( void )
 	Listeners.AddZeroed( 1 );
 
 	// Parses sound classes.
+#if UE3_RETAIL_TD
+	InitSoundGroups();
+#else
 	InitSoundClasses();
+#endif
 
 	// Iterate over all already loaded sounds and precache them. This relies on Super::Init in derived classes to be called last.
 	if( !GIsEditor )
@@ -142,6 +150,9 @@ void UAudioDevice::ResetInterpolation( void )
 	ExteriorVolumeInterp = 0.0f;
 	ExteriorLPFInterp = 0.0f;
 
+#if UE3_RETAIL_TD
+	InitSoundGroups();
+#else
 	// Reset sound class properties to defaults
 	for( TMap<FName, USoundClass*>::TIterator It( SoundClasses ); It; ++It )
 	{
@@ -153,6 +164,7 @@ void UAudioDevice::ResetInterpolation( void )
 
 	BaseSoundModeName = NAME_Default;
 	CurrentMode = NULL;
+#endif
 
 	// reset audio effects
 	if( Effects )
@@ -220,7 +232,7 @@ void UAudioDevice::GetSoundClassInfo( TMap<FName, FAudioClassInfo>& AudioClassIn
 		for( INT WaveIndex = 0; WaveIndex < Waves.Num(); ++WaveIndex )
 		{
 			// Presume one class per sound node wave
-			SoundNodeWaveClasses.Set( Waves( WaveIndex ), SoundCue->SoundClass );
+			SoundNodeWaveClasses.Set( Waves( WaveIndex ), SoundCue->GetSoundGroupName() );
 		}
 	}
 
@@ -458,6 +470,7 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		ListSoundClasses( Ar );
 		return( TRUE );
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand( &Cmd, TEXT( "ListSoundClassVolumes" ) ) )
 	{
 		Ar.Logf(TEXT("SoundClass Volumes: (Volume, Pitch)"));
@@ -490,6 +503,8 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		return( TRUE );
 	}
+#endif
+
 	else if( ParseCommand( &Cmd, TEXT( "ListAudioComponents" ) ) )
 	{
 		INT Count = 0;
@@ -764,11 +779,20 @@ UBOOL UAudioDevice::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT( "SetSoundMode" ) ) )
 	{
-		// Ar.Logf( TEXT( "Setting sound mode '%s'" ), Cmd );
+#if UE3_RETAIL_TD
+		if (Effects)
+		{
+			const INT Mode = Clamp(appAtoi(Cmd), static_cast<INT>(SOUNDMODE_NORMAL), static_cast<INT>(SOUNDMODE_MAX));
+			const FLOAT ConsoleModeFadeTime = 0.1f;
+			SetSoundMode(static_cast<ESoundMode>(Mode), ConsoleModeFadeTime);
+		}
+#else
 		FName NewMode = FName( Cmd );
 		SetSoundMode( NewMode );
+#endif
 		return( TRUE );
 	}
+
 #if UE3_RETAIL_TD
 	else if( ParseCommand( &Cmd, TEXT( "TestLowPassFilter" ) ) )
 	{
@@ -903,6 +927,7 @@ void UAudioDevice::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 	Super::AddReferencedObjects( ObjectArray );
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Add a newly created sound class
  */
@@ -1286,6 +1311,7 @@ void UAudioDevice::GetCurrentSoundClassState( void )
 		}
 	}
 }
+#endif
 
 /**
  * Works out the interp value between source and end
@@ -1346,11 +1372,13 @@ void UAudioDevice::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
 
+#if !UE3_RETAIL_TD
 	if( Ar.IsObjectReferenceCollector() )
 	{
 		Ar << SoundClasses;
 		Ar << SoundModes;
 	}
+#endif
 
 	if( Ar.IsCountingMemory() )
 	{
@@ -1358,11 +1386,18 @@ void UAudioDevice::Serialize( FArchive& Ar )
 		FreeSources.CountBytes( Ar );
 		WaveInstanceSourceMap.CountBytes( Ar );
 		Ar.CountBytes( sizeof( FWaveInstance ) * WaveInstanceSourceMap.Num(), sizeof( FWaveInstance ) * WaveInstanceSourceMap.Num() );
+#if UE3_RETAIL_TD
+		NameToSoundGroupIndexMap.CountBytes(Ar);
+		SourceSoundGroups.CountBytes(Ar);
+		CurrentSoundGroups.CountBytes(Ar);
+		DestinationSoundGroups.CountBytes(Ar);
+#else
 		SourceSoundClasses.CountBytes( Ar );
 		CurrentSoundClasses.CountBytes( Ar );
 		DestinationSoundClasses.CountBytes( Ar );
 		SoundClasses.CountBytes( Ar );
 		SoundModes.CountBytes( Ar );
+#endif
 	}
 }
 
@@ -1423,6 +1458,7 @@ void UAudioDevice::SetListener( INT ViewportIndex, INT MaxViewportIndex, const F
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /**
  * Set up the sound EQ effect
  */
@@ -1431,12 +1467,10 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
 	USoundMode* NewMode = SoundModes.FindRef( NewSoundMode );
 	if( NewMode )
 	{
-#if !UE3_RETAIL_TD
 		if( Effects )
 		{
 			Effects->SetModeSettings( NewMode );
 		}
-#endif
 
 		// Modify the sound class volumes for this mode (handled separately to EQ as it doesn't require audio effects to work)
 		return( ApplySoundMode( NewMode ) );
@@ -1445,6 +1479,7 @@ UBOOL UAudioDevice::SetSoundMode( FName NewSoundMode )
 	debugfSuppressed( NAME_DevAudio, TEXT( "SetSoundMode(): Could not find SoundMode: %s" ), *NewSoundMode.ToString() );
 	return( FALSE );
 }
+#endif
 
 #if UE3_RETAIL_TD
 void UAudioDevice::SetReverbSettings(const FReverbSettings& ReverbSettings)
@@ -1751,11 +1786,12 @@ void UAudioDevice::Update( UBOOL bGameTicking )
 		Effects->Update();
 	}
 
-	// Gets the current state of the sound classes accounting for sound mode
+#if UE3_RETAIL_TD
+	UpdateSoundGroupState();
+#else
 	GetCurrentSoundClassState();
-
-	// Gets the current state of the interior settings
 	GetCurrentInteriorSettings();
+#endif
 
 	// Kill any sources that have finished
 	for( INT SourceIndex = 0; SourceIndex < Sources.Num(); SourceIndex++ )
@@ -1837,6 +1873,7 @@ void UAudioDevice::RemoveComponent( UAudioComponent* AudioComponent )
 	AudioComponents.RemoveItem( AudioComponent );
 }
 
+#if !UE3_RETAIL_TD
 void UAudioDevice::SetClassVolume( FName ClassName, FLOAT Volume )
 {
 	// Set the volume in the original sound class
@@ -1853,6 +1890,7 @@ void UAudioDevice::SetClassVolume( FName ClassName, FLOAT Volume )
 		debugfSuppressed( NAME_DevAudio, TEXT( "Couldn't find specified sound class (%s) in UAudioDevice::SetClassVolume!" ), *ClassName.ToString() );
 	}
 }
+#endif
 
 UBOOL UAudioDevice::LocationIsAudible( FVector Location, FLOAT MaxDistance )
 {
@@ -2004,6 +2042,7 @@ void UAudioDevice::Flush( FSceneInterface* SceneToFlush )
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Script access to GetSoundClass()
  */
@@ -2052,6 +2091,7 @@ FSoundClassProperties* UAudioDevice::GetCurrentSoundClass( FName SoundClassName 
 	FSoundClassProperties* SoundClassProperties = CurrentSoundClasses.Find( SoundClassName );
 	return( SoundClassProperties );
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundClass implementation.
@@ -3003,6 +3043,22 @@ FVector UAudioComponent::FindClosestLocation( const TArray<struct FListener>& In
 	return ClosestLocation;
 }
 
+#if UE3_RETAIL_TD
+void UAudioComponent::ApplySoundGroup(const FSoundGroupProperties& Properties)
+{
+	CurrentVolumeMultiplier *= Properties.Volume * GGlobalAudioMultiplier;
+	CurrentPitchMultiplier *= Properties.Pitch;
+	CurrentHighFrequencyGainMultiplier *= Properties.LowPass;
+	CurrentVoiceCenterChannelVolume = Properties.VoiceCenterChannelVolume;
+	CurrentRadioFilterVolume = Properties.VoiceRadioVolume * CurrentVolumeMultiplier;
+	bEQFilterApplied = Properties.bApplyEffects;
+	bAlwaysPlay = Properties.bAlwaysPlay;
+	bIsUISound |= Properties.bIsUISound;
+	bIsMusic |= Properties.bIsMusic;
+	bReverb = !Properties.bNoReverb;
+}
+#endif
+
 void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWaveInstance*> &InWaveInstances, const TArray<FListener>& InListeners, FLOAT DeltaTime )
 {
 	check( AudioDevice );
@@ -3068,6 +3124,17 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 	CurrentPitchMultiplier = PitchMultiplier * SoundCue->PitchMultiplier;
 	CurrentHighFrequencyGainMultiplier = HighFrequencyGainMultiplier;
 
+#if UE3_RETAIL_TD
+	if (const FSoundGroupProperties* Properties = AudioDevice->GetCurrentSoundGroup(SoundCue->SoundGroup))
+	{
+		if (Properties->MaxUpdateDistance != 0.0f
+			&& (ClosestLocation - ClosestListener->Location).SizeSquared() > Square(Properties->MaxUpdateDistance))
+		{
+			return;
+		}
+		ApplySoundGroup(*Properties);
+	}
+#else
 	// Set multipliers to allow propagation of sound class properties to wave instances.
 	FSoundClassProperties* SoundClassProperties = AudioDevice->GetCurrentSoundClass( SoundCue->SoundClass );
 	if( SoundClassProperties )
@@ -3091,6 +3158,7 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 		bReverb = SoundClassProperties->bReverb;						// A class with reverb applied may have children with no reverb
 		bCenterChannelOnly = SoundClassProperties->bCenterChannelOnly;	// A class with bCenterChannelOnly applied may have children without this property
 	}
+#endif
 
 #if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
@@ -3703,7 +3771,7 @@ void AAmbientSoundSimple::Serialize( FArchive& Ar )
 	if(NULL != SoundCueInstance)
 	{
 		// Force sound class to fix up serialisation errors
-		SoundCueInstance->SoundClass = FName( TEXT( "Ambient" ) );
+		SoundCueInstance->GetSoundGroupName() = FName( TEXT( "Ambient" ) );
 	}
 }
 
@@ -4649,7 +4717,7 @@ void USimpleSplineAudioComponent::HandleSoundSlot( UAudioDevice* AudioDevice, TA
 	// LOCATION DEPENDENT
 #if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
-	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
+	if( SoundCue->GetSoundGroupName() == FName( TEXT( "Ambient" ) ) )
 		{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 		}
@@ -4714,6 +4782,12 @@ void USimpleSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice
 	CurrentPitchMultiplier = PitchMultiplier * SoundCue->PitchMultiplier;
 	CurrentHighFrequencyGainMultiplier = HighFrequencyGainMultiplier;
 
+#if UE3_RETAIL_TD
+	if (const FSoundGroupProperties* Properties = AudioDevice->GetCurrentSoundGroup(SoundCue->SoundGroup))
+	{
+		ApplySoundGroup(*Properties);
+	}
+#else
 	// Set multipliers to allow propagation of sound class properties to wave instances.
 	FSoundClassProperties* SoundClassProperties = AudioDevice->GetCurrentSoundClass( SoundCue->SoundClass );
 	if( SoundClassProperties )
@@ -4737,6 +4811,7 @@ void USimpleSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice
 		bReverb = SoundClassProperties->bReverb;						// A class with reverb applied may have children with no reverb
 		bCenterChannelOnly = SoundClassProperties->bCenterChannelOnly;	// A class with bCenterChannelOnly applied may have children without this property
 	}
+#endif
 
 	bFinished = TRUE;
 	for( INT SlotIdx = 0; ( FadeOutStopTime == -1 || ( PlaybackTime <= FadeOutStopTime ) ) && ( SlotIdx < SoundSlots.Num() ) ; ++SlotIdx )
@@ -5135,6 +5210,12 @@ void UMultiCueSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevi
 		CurrentPitchMultiplier = PitchMultiplier * SoundCue->PitchMultiplier;
 		CurrentHighFrequencyGainMultiplier = HighFrequencyGainMultiplier;
 
+#if UE3_RETAIL_TD
+		if (const FSoundGroupProperties* Properties = AudioDevice->GetCurrentSoundGroup(SoundCue->SoundGroup))
+		{
+			ApplySoundGroup(*Properties);
+		}
+#else
 		// Set multipliers to allow propagation of sound class properties to wave instances.
 		FSoundClassProperties* SoundClassProperties = AudioDevice->GetCurrentSoundClass( SoundCue->SoundClass );
 		if( SoundClassProperties )
@@ -5158,10 +5239,11 @@ void UMultiCueSplineAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevi
 			bReverb = SoundClassProperties->bReverb;						// A class with reverb applied may have children with no reverb
 			bCenterChannelOnly = SoundClassProperties->bCenterChannelOnly;	// A class with bCenterChannelOnly applied may have children without this property
 		}
+#endif
 
 		// Additional inside/outside processing for ambient sounds
 #if !UE3_RETAIL_TD
-		if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
+		if( SoundCue->GetSoundGroupName() == FName( TEXT( "Ambient" ) ) )
 		{
 			HandleInteriorVolumes( AudioDevice, WorldInfo, TRUE, GetPointForDistanceEval() );
 		}
@@ -5247,7 +5329,7 @@ void USimpleSplineNonLoopAudioComponent::HandleSoundSlot( UAudioDevice* AudioDev
 #if !UE3_RETAIL_TD
 	// Additional inside/outside processing for ambient sounds
 
-	if( SoundCue->SoundClass == FName( TEXT( "Ambient" ) ) )
+	if( SoundCue->GetSoundGroupName() == FName( TEXT( "Ambient" ) ) )
 	{
 		HandleInteriorVolumes( AudioDevice, GWorld->GetWorldInfo(), TRUE, GetPointForDistanceEval() );
 	}

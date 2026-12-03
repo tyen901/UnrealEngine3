@@ -70,6 +70,12 @@ protected:
 	 */
 	void ListSoundClasses( FOutputDevice& Ar );
 
+#if UE3_RETAIL_TD
+	void InitSoundGroups();
+	void ParseSoundGroups();
+	void RecurseIntoSoundGroups(FSoundGroup& Parent);
+	void UpdateSoundGroupState();
+#else
 	/**
 	 * Parses the sound classes and propagates multiplicative properties down the tree.
 	 */
@@ -99,6 +105,8 @@ protected:
 	 * @param InSoundClassName	The name of the sound class to apply the adjuster to.  Also applies to all children of this class
 	 */
 	void RecursiveApplyAdjuster( const struct FSoundClassAdjuster& InAdjuster, const class FName& InSoundClassName );
+
+#endif
 
 	/**
 	 * Works out the interp value between source and end
@@ -151,6 +159,7 @@ protected:
 	/** Internal */
 	void SortWaveInstances( INT MaxChannels );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Internal helper function used by ParseSoundClasses to traverse the tree.
 	 *
@@ -158,6 +167,8 @@ protected:
 	 * @param ParentProperties		Propagated properties of parent node
 	 */
 	void RecurseIntoSoundClasses( class USoundClass* CurrentClass, FSoundClassProperties* ParentProperties );
+
+#endif
 
 public:
 	/**
@@ -250,6 +261,11 @@ public:
 	 */
 	EDebugState GetMixDebugState( void );
 
+#if UE3_RETAIL_TD
+	void SetSoundMode(ESoundMode NewMode, FLOAT FadeTime);
+	UBOOL IsSoundGroupDescendant(const FName& SoundGroup, const FName& ParentGroup) const;
+	const FSoundGroupProperties* GetCurrentSoundGroup(FName SoundGroup) const;
+#else
 	/**
 	 * Set up the sound class hierarchy
 	 */
@@ -260,11 +276,14 @@ public:
 	 */
 	void InitSoundModes( void );
 
+#endif
+
 	/** 
 	 * Gets a summary of loaded sound collated by class
 	 */
 	void GetSoundClassInfo( TMap<FName, FAudioClassInfo>& AudioClassInfos );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Returns the base sound class tree 
 	 *
@@ -281,6 +300,8 @@ public:
 	 */
 	FSoundClassProperties* GetCurrentSoundClass( FName SoundClassName );
 
+#endif
+
 	/**
 	 * Updates sound class volumes
 	 */
@@ -291,6 +312,7 @@ public:
 	 */
 	UBOOL LocationIsAudible( FVector Location, FLOAT MaxDistance );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Gets the name of a sound class given a MenuID
 	 */
@@ -315,6 +337,8 @@ public:
 	 * Removes a sound mode
 	 */
 	void RemoveMode( USoundMode* SoundMode );
+
+#endif
 
 	/**
 	 * Creates a soundcue and PCM data for a the text in SpokenText

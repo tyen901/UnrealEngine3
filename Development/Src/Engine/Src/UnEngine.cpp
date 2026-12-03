@@ -7018,7 +7018,7 @@ INT DrawSoundCues(FViewport* Viewport, FCanvas* Canvas, INT X, INT& Y)
 					if (AudioComponent && AudioComponent->SoundCue &&
 						(AudioComponent->CurrentVolume*AudioComponent->CurrentVolumeMultiplier) > 0) 
 					{
-						const FString TheString = FString::Printf(TEXT("%4i. %s %s"), ActiveSoundCues, *AudioComponent->SoundCue->GetPathName(), *AudioComponent->SoundCue->SoundClass.GetNameString() );
+						const FString TheString = FString::Printf(TEXT("%4i. %s %s"), ActiveSoundCues, *AudioComponent->SoundCue->GetPathName(), *AudioComponent->SoundCue->GetSoundGroupName().GetNameString() );
 						DrawShadowedString(Canvas, X, Y, *TheString, GEngine->SmallFont, FColor(255, 255, 255));
 						Y += 12;
 
@@ -7134,8 +7134,9 @@ INT DrawSounds(FViewport* Viewport, FCanvas* Canvas, INT X, INT& Y)
 				{
 					const FString PathName = AudioComponent->SoundCue->GetPathName();
 					const FLOAT Distance = (ListenerPosition-AudioComponent->ComponentLocation).Size();
-					const FString ClassName = *AudioComponent->SoundCue->SoundClass.GetNameString();
+					const FString ClassName = *AudioComponent->SoundCue->GetSoundGroupName().GetNameString();
 
+#if !UE3_RETAIL_TD
 					if( bDebug )
 					{
 						if( AudioComponent->SoundCue->bDebug )
@@ -7144,6 +7145,7 @@ INT DrawSounds(FViewport* Viewport, FCanvas* Canvas, INT X, INT& Y)
 						}
 					}
 					else
+#endif
 					{
 						SoundCueInfos.Set( AudioComponent, new FSoundCueInfo( PathName, Distance, ClassName, AudioComponent ) );
 					}
@@ -7238,6 +7240,7 @@ INT DrawSounds(FViewport* Viewport, FCanvas* Canvas, INT X, INT& Y)
 			DrawShadowedString( Canvas, X, Y, *FString::Printf( TEXT("Total sound cues: %i, sound waves: %i"), CueIndex, TotalSoundWavesNum ), GEngine->SmallFont, FColor(0, 255, 0) );
 			Y += 12;
 
+#if !UE3_RETAIL_TD
 			// Draw sound cue's sphere.
 			if( bDebug && GWorld && GWorld->GetWorldInfo() )
 			{
@@ -7262,6 +7265,7 @@ INT DrawSounds(FViewport* Viewport, FCanvas* Canvas, INT X, INT& Y)
  					}
 				}
 			}
+#endif
 
 			for( TMapSounds::TConstIterator It(SoundCueInfos); It; ++It )
 			{

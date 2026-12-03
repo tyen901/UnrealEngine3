@@ -62,14 +62,6 @@ enum EDebugState
     op(DEBUGSTATE_TestLFEBleed) \
     op(DEBUGSTATE_DisableLPF) \
     op(DEBUGSTATE_DisableRadio) 
-enum ESoundClassName
-{
-    Master                  =0,
-    ESoundClassName_MAX     =1,
-};
-#define FOREACH_ENUM_ESOUNDCLASSNAME(op) \
-    op(Master) 
-
 enum ESoundMode
 {
     SOUNDMODE_NORMAL = 0,
@@ -193,6 +185,65 @@ struct FListener
     }
 };
 
+struct FModeSettings
+{
+    BYTE Mode;
+    FLOAT FadeTime;
+};
+
+struct FSoundGroupProperties
+{
+    FLOAT Volume;
+    FLOAT Pitch;
+    FLOAT LowPass;
+    FLOAT MaxUpdateDistance;
+    FLOAT VoiceCenterChannelVolume;
+    FLOAT VoiceRadioVolume;
+    BITFIELD bApplyEffects:1;
+    BITFIELD bAlwaysPlay:1;
+    BITFIELD bUberAlwaysPlay:1;
+    BITFIELD bIsUISound:1;
+    BITFIELD bIsMusic:1;
+    BITFIELD bNoReverb:1;
+};
+
+struct FSoundGroup
+{
+    FSoundGroupProperties Properties;
+    FName GroupName;
+    TArrayNoInit<FName> ChildGroupNames;
+};
+
+struct FSoundGroupAdjuster
+{
+    FName GroupName;
+    FLOAT VolumeAdjuster;
+    FLOAT PitchAdjuster;
+    FLOAT LowPassAdjuster;
+};
+
+struct FSoundGroupEffect
+{
+    TArrayNoInit<FSoundGroupAdjuster> GroupEffect;
+};
+
+struct FMixGroupInfo
+{
+    FName GroupName;
+    FLOAT Volume;
+    FLOAT Pitch;
+    FLOAT LowPass;
+    BITFIELD SloMo:1;
+};
+
+#if UE3_RETAIL_TD && _WINDOWS
+static_assert(sizeof(FModeSettings) == 0x08, "Unexpected retail mode settings layout");
+static_assert(sizeof(FSoundGroupProperties) == 0x1c, "Unexpected retail sound group properties layout");
+static_assert(sizeof(FSoundGroup) == 0x30, "Unexpected retail sound group layout");
+static_assert(sizeof(FSoundGroupAdjuster) == 0x14, "Unexpected retail sound group adjuster layout");
+static_assert(sizeof(FSoundGroupEffect) == 0x0c, "Unexpected retail sound group effect layout");
+#endif
+
 struct FAudioClassInfo
 {
     INT NumResident;
@@ -226,6 +277,22 @@ public:
     TMap< FWaveInstance*, FSoundSource* > WaveInstanceSourceMap;
     TArrayNoInit<struct FListener> Listeners;
     QWORD CurrentTick;
+    TMap<FName, INT> NameToSoundGroupIndexMap;
+    TArrayNoInit<FSoundGroup> SourceSoundGroups;
+    TArrayNoInit<FSoundGroup> CurrentSoundGroups;
+    TArrayNoInit<FSoundGroup> DestinationSoundGroups;
+    TArrayNoInit<FSoundGroup> SoundGroups;
+    TArrayNoInit<FSoundGroupEffect> SoundGroupEffects;
+    TArrayNoInit<FMixGroupInfo> MixGroups;
+    class FAudioEffectsManager* Effects;
+    BYTE CurrentMode;
+    DOUBLE SoundModeStartTime;
+    DOUBLE SoundModeEndTime;
+    class FTextToSpeech* TextToSpeech;
+    FLOAT TransientMasterVolume;
+    //## END PROPS AudioDevice
+    class FAudioMixGroupManager* MixGroupManager;
+    UBOOL bMute;
     BITFIELD bSoundSpawningEnabled:1;
     INT CommonAudioPoolSize;
     FLOAT LowPassFilterResonance;
@@ -235,18 +302,6 @@ public:
     class USoundNodeWave* ChirpOutSoundNodeWave;
     FPointer CommonAudioPool;
     INT CommonAudioPoolFreeBytes;
-    TMap< FName, class USoundClass* > SoundClasses;
-    TMap< FName, struct FSoundClassProperties > SourceSoundClasses;
-    TMap< FName, struct FSoundClassProperties > CurrentSoundClasses;
-    TMap< FName, struct FSoundClassProperties > DestinationSoundClasses;
-    TMap< FName, class USoundMode* > SoundModes;
-    class FAudioEffectsManager* Effects;
-    FName BaseSoundModeName;
-    class USoundMode* CurrentMode;
-    DOUBLE SoundModeStartTime;
-    DOUBLE SoundModeFadeInStartTime;
-    DOUBLE SoundModeFadeInEndTime;
-    DOUBLE SoundModeEndTime;
     INT ListenerVolumeIndex;
     FInteriorSettings ListenerInteriorSettings;
     DOUBLE InteriorStartTime;
@@ -259,26 +314,9 @@ public:
     FLOAT ExteriorVolumeInterp;
     FLOAT ExteriorLPFInterp;
     class UAudioComponent* TestAudioComponent;
-    class FTextToSpeech* TextToSpeech;
     BYTE DebugState;
-    FLOAT TransientMasterVolume;
     FLOAT LastUpdateTime;
-    //## END PROPS AudioDevice
 
-    UBOOL SetSoundMode(FName NewMode);
-    class USoundClass* FindSoundClass(FName SoundClassName);
-    DECLARE_FUNCTION(execSetSoundMode)
-    {
-        P_GET_NAME(NewMode);
-        P_FINISH;
-        *(UBOOL*)Result=this->SetSoundMode(NewMode);
-    }
-    DECLARE_FUNCTION(execFindSoundClass)
-    {
-        P_GET_NAME(SoundClassName);
-        P_FINISH;
-        *(class USoundClass**)Result=this->FindSoundClass(SoundClassName);
-    }
     DECLARE_CLASS(UAudioDevice,USubsystem,0|CLASS_Transient|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
@@ -376,9 +414,6 @@ public:
 #endif // !INCLUDED_ENGINE_AUDIODEVICE_CLASSES
 #endif // !NAMES_ONLY
 
-AUTOGENERATE_FUNCTION(UAudioDevice,-1,execFindSoundClass);
-AUTOGENERATE_FUNCTION(UAudioDevice,-1,execSetSoundMode);
-
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
 #endif
@@ -389,26 +424,16 @@ AUTOGENERATE_FUNCTION(UAudioDevice,-1,execSetSoundMode);
 
 #define AUTO_INITIALIZE_REGISTRANTS_ENGINE_AUDIODEVICE \
 	UAudioDevice::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("AudioDevice"), GEngineUAudioDeviceNatives); \
 	USoundClass::StaticClass(); \
 	USoundMode::StaticClass(); \
 
 #endif // ENGINE_AUDIODEVICE_NATIVE_DEFS
 
-#ifdef NATIVES_ONLY
-FNativeFunctionLookup GEngineUAudioDeviceNatives[] = 
-{ 
-	MAP_NATIVE(UAudioDevice, execFindSoundClass)
-	MAP_NATIVE(UAudioDevice, execSetSoundMode)
-	{NULL, NULL}
-};
-
-#endif // NATIVES_ONLY
 #endif // STATIC_LINKING_MOJO
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(UAudioDevice,AudioDevice,MaxChannels)
-VERIFY_CLASS_OFFSET_NODIE(UAudioDevice,AudioDevice,LastUpdateTime)
+VERIFY_CLASS_OFFSET_NODIE(UAudioDevice,AudioDevice,TransientMasterVolume)
 VERIFY_CLASS_SIZE_NODIE(UAudioDevice)
 VERIFY_CLASS_OFFSET_NODIE(USoundClass,SoundClass,Properties)
 VERIFY_CLASS_OFFSET_NODIE(USoundClass,SoundClass,EditorData)

@@ -24,6 +24,25 @@ protected:
 
 public:
 
+	FName& GetSoundGroupName()
+	{
+#if UE3_RETAIL_TD
+		return SoundGroup;
+#else
+		return SoundClass;
+#endif
+	}
+
+	const FName& GetSoundGroupName() const
+	{
+#if UE3_RETAIL_TD
+		return SoundGroup;
+#else
+		return SoundClass;
+#endif
+	}
+
+
 	/** 
 	* Populate the enum using the serialised fname
 	*/

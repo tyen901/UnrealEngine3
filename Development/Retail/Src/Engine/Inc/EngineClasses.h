@@ -20894,10 +20894,7 @@ class USoundCue : public UObject
 {
 public:
     //## BEGIN PROPS SoundCue
-    FName SoundClass;
-    BYTE SoundClassName;
-    SCRIPT_ALIGN;
-    BITFIELD bDebug:1;
+    FName SoundGroup;
     class USoundNode* FirstNode;
     TMap< USoundNode*,FSoundNodeEditorData > EditorData;
     FLOAT MaxAudibleDistance;
@@ -20909,7 +20906,6 @@ public:
     FStringNoInit FaceFXAnimName;
     INT MaxConcurrentPlayCount;
     INT CurrentPlayCount;
-    FName SoundGroup_DEPRECATED;
     //## END PROPS SoundCue
 
     FLOAT GetCueDuration();
@@ -23716,8 +23712,7 @@ VERIFY_CLASS_OFFSET_NODIE(UShadowMap2D,ShadowMap2D,LightGuid)
 VERIFY_CLASS_OFFSET_NODIE(UShadowMap2D,ShadowMap2D,Component)
 VERIFY_CLASS_OFFSET_NODIE(UShadowMap2D,ShadowMap2D,InstanceIndex)
 VERIFY_CLASS_SIZE_NODIE(UShadowMap2D)
-VERIFY_CLASS_OFFSET_NODIE(USoundCue,SoundCue,SoundClass)
-VERIFY_CLASS_OFFSET_NODIE(USoundCue,SoundCue,SoundGroup_DEPRECATED)
+VERIFY_CLASS_OFFSET_NODIE(USoundCue,SoundCue,SoundGroup)
 VERIFY_CLASS_SIZE_NODIE(USoundCue)
 VERIFY_CLASS_OFFSET_NODIE(USpeechRecognition,SpeechRecognition,Language)
 VERIFY_CLASS_OFFSET_NODIE(USpeechRecognition,SpeechRecognition,FnxVoiceData)

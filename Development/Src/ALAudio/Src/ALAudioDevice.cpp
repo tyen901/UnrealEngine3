@@ -802,7 +802,11 @@ void FALSoundSource::Update( void )
 		return;
 	}
 
+#if UE3_RETAIL_TD
+	FLOAT Volume = AudioDevice->bMute ? 0.0f : WaveInstance->Volume * WaveInstance->VolumeMultiplier;
+#else
 	FLOAT Volume = WaveInstance->Volume * WaveInstance->VolumeMultiplier;
+#endif
 	if (Buffer->NumChannels == 2)
 	{
 		constexpr FLOAT StereoFoldDownGain = 1.25f;
