@@ -115,6 +115,7 @@ public:
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;
 	DECLARE_FUNCTION(execIsSceneActive);
 
+	UUIDataStore* FindDataStore(FName DataStoreTag, ULocalPlayer* OwnerPlayer = NULL);
 	USceneDataStore* GetSceneDataStore();
 	UUIScene* GetParentScene(UBOOL bRestrictToSameOwner) const;
 	DECLARE_FUNCTION(execGetSceneDataStore);

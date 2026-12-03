@@ -180,6 +180,37 @@ private:
 
 public:
 
+	virtual UBOOL ProcessChunk(const TCHAR*& InputText, UBOOL bSystemMarkupOnly)
+	{
+		const UBOOL bSystemMarkup = *InputText == SYSTEM_MARKUP_BEGIN_CHAR;
+		if (!bSystemMarkup && bSystemMarkupOnly)
+		{
+			return FALSE;
+		}
+
+		const TCHAR* End = FindCharacterPos(InputText, bSystemMarkup ? SYSTEM_MARKUP_END_CHAR : MARKUP_END_CHAR);
+		if (!End)
+		{
+			return FALSE;
+		}
+
+		ChunkValue = FString(static_cast<INT>(End - InputText + 1), InputText);
+		const TCHAR* Content = *ChunkValue + 1;
+		const TCHAR* Separator = FindCharacterPos(Content, TCHAR(':'));
+		if (Separator)
+		{
+			DataStoreTag = FString(static_cast<INT>(Separator - Content), Content);
+			DataStoreProperty = FString(ChunkValue.Len() - static_cast<INT>(Separator - *ChunkValue) - 2, Separator + 1);
+		}
+		else
+		{
+			DataStoreTag = FString(ChunkValue.Len() - 2, Content);
+			DataStoreProperty.Empty();
+		}
+		InputText = End + 1;
+		return TRUE;
+	}
+
 	/**
 	 * Returns whether this chunk contains UI datastore markup.
 	 */

@@ -957,6 +957,16 @@ void UUIScene::execIsSceneActive(FFrame& Stack, RESULT_DECL)
 	*static_cast<UBOOL*>(Result) = IsSceneActive(bTopmostScene);
 }
 
+UUIDataStore* UUIScene::FindDataStore(FName DataStoreTag, ULocalPlayer* OwnerPlayer)
+{
+	if (DataStoreTag == NAME_SceneData)
+	{
+		return GetSceneDataStore();
+	}
+	UDataStoreClient* Client = UUIInteraction::GetDataStoreClient();
+	return Client ? Client->FindDataStore(DataStoreTag, OwnerPlayer ? OwnerPlayer : PlayerOwner) : NULL;
+}
+
 USceneDataStore* UUIScene::GetSceneDataStore()
 {
 	if (!SceneData)

@@ -100,6 +100,9 @@ struct FUIDataStoreBinding
 	FName DataStoreName;
 	FName DataStoreField;
 	UUIDataStore* ResolvedDataStore;
+
+	UBOOL ResolveMarkup(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber);
+	UBOOL ClearDataBinding();
 };
 
 struct FUIAnimSeqRef
@@ -168,6 +171,17 @@ public:
 	virtual UBOOL AddDockingNodes(TArray<FUIDockingNode>& Stack);
 	virtual UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
 	virtual void ResolveFacePosition(EUIWidgetFace Face);
+	enum
+	{
+		FIRST_DEFAULT_DATABINDING_INDEX = 100,
+		TOOLTIP_BINDING_INDEX = FIRST_DEFAULT_DATABINDING_INDEX,
+		CONTEXTMENU_BINDING_INDEX
+	};
+
+	void SetDefaultDataStoreBinding(const FString& MarkupText, INT BindingIndex);
+	FString GetDefaultDataStoreBinding(INT BindingIndex) const;
+	UBOOL RefreshDefaultDataStoreBinding(INT BindingIndex);
+	void GetDefaultBoundDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
 	void UpdateRenderBoundsVertices(UBOOL bRecurse);
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;

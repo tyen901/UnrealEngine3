@@ -6,6 +6,7 @@
 #include "UISkin.h"
 #include "UIState.h"
 #include "UIStyle.h"
+#include "UnUIMarkupResolver.h"
 #include "UIStyleResolver.h"
 
 #if UE3_RETAIL_TD
@@ -315,6 +316,106 @@ void ResolveDockingFace(UUIObject& Widget, EUIWidgetFace Face);
 void UUIObject::ResolveFacePosition(EUIWidgetFace Face)
 {
 	UE3::RetailEngine::ResolveDockingFace(*this, Face);
+}
+
+UBOOL FUIDataStoreBinding::ResolveMarkup(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber)
+{
+	if (ResolvedDataStore && Subscriber.GetInterface())
+	{
+		ResolvedDataStore->eventSubscriberDetached(Subscriber);
+	}
+	Subscriber = InSubscriber;
+
+	UUIScreenObject* Widget = Cast<UUIScreenObject>(Subscriber.GetObject());
+	if (!Subscriber.GetInterface() || !Widget || !MarkupString.Len())
+	{
+		return FALSE;
+	}
+	FUIStringParser Parser;
+	Parser.ScanString(MarkupString);
+	const TIndirectArray<FTextChunk>& Chunks = *Parser.GetTextChunks();
+	FString StoreName, FieldName;
+	if (Chunks.Num() != 1 || !Chunks(0).GetDataStoreMarkup(StoreName, FieldName))
+	{
+		return FALSE;
+	}
+
+	UUIScene* Scene = Widget->GetScene();
+	ResolvedDataStore = Scene ? Scene->FindDataStore(FName(*StoreName)) : NULL;
+	if (!ResolvedDataStore)
+	{
+		return FALSE;
+	}
+	DataStoreName = FName(*StoreName);
+	DataStoreField = FName(*FieldName);
+	ResolvedDataStore->eventSubscriberAttached(Subscriber);
+	return TRUE;
+}
+
+UBOOL FUIDataStoreBinding::ClearDataBinding()
+{
+	const UBOOL bWasBound = Subscriber.GetInterface() != NULL || ResolvedDataStore != NULL;
+	if (ResolvedDataStore && Subscriber.GetInterface())
+	{
+		ResolvedDataStore->eventSubscriberDetached(Subscriber);
+	}
+	ResolvedDataStore = NULL;
+	return bWasBound;
+}
+
+void UUIObject::SetDefaultDataStoreBinding(const FString& MarkupText, INT BindingIndex)
+{
+	FUIDataStoreBinding* Binding = BindingIndex == TOOLTIP_BINDING_INDEX ? &ToolTip
+		: (BindingIndex == CONTEXTMENU_BINDING_INDEX ? &ContextMenuData : NULL);
+	if (Binding && Binding->MarkupString != MarkupText)
+	{
+		Modify(FALSE);
+		Binding->MarkupString = MarkupText;
+		RefreshDefaultDataStoreBinding(BindingIndex);
+	}
+}
+
+FString UUIObject::GetDefaultDataStoreBinding(INT BindingIndex) const
+{
+	if (BindingIndex == TOOLTIP_BINDING_INDEX)
+	{
+		return ToolTip.MarkupString;
+	}
+	return BindingIndex == CONTEXTMENU_BINDING_INDEX ? FString(ContextMenuData.MarkupString) : FString();
+}
+
+UBOOL UUIObject::RefreshDefaultDataStoreBinding(INT BindingIndex)
+{
+	if (IsA(UUIPrefab::StaticClass()) || IsAPrefabArchetype())
+	{
+		return FALSE;
+	}
+	IUIDataStoreSubscriber* Interface = static_cast<IUIDataStoreSubscriber*>(
+		GetInterfaceAddress(UUIDataStoreSubscriber::StaticClass()));
+	if (!Interface)
+	{
+		return FALSE;
+	}
+	TScriptInterface<IUIDataStoreSubscriber> Subscriber;
+	Subscriber.SetObject(this);
+	Subscriber.SetInterface(Interface);
+	if (BindingIndex == TOOLTIP_BINDING_INDEX)
+	{
+		return ToolTip.ResolveMarkup(Subscriber);
+	}
+	return BindingIndex == CONTEXTMENU_BINDING_INDEX && ContextMenuData.ResolveMarkup(Subscriber);
+}
+
+void UUIObject::GetDefaultBoundDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const
+{
+	if (ToolTip.ResolvedDataStore)
+	{
+		OutBoundDataStores.AddUniqueItem(ToolTip.ResolvedDataStore);
+	}
+	if (ContextMenuData.ResolvedDataStore)
+	{
+		OutBoundDataStores.AddUniqueItem(ContextMenuData.ResolvedDataStore);
+	}
 }
 
 void UUIObject::InitializeWidgetID()
