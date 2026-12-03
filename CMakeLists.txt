@@ -296,6 +296,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/ShaderManager.cpp"
+        "${stock_ue3}/Engine/Src/ShaderCache.cpp"
+        "${stock_ue3}/Engine/Src/GlobalShader.cpp"
         "${stock_ue3}/Engine/Src/FullScreenMovie.cpp"
         "${stock_ue3}/Engine/Src/SubtitleStorage.cpp"
         "${stock_ue3}/Engine/Src/TextureMovie.cpp"

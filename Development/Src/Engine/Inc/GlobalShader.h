@@ -447,6 +447,10 @@ extern void VerifyGlobalShaders(EShaderPlatform Platform=GRHIShaderPlatform);
  */
 extern TShaderMap<FGlobalShaderType>* GetGlobalShaderMap(EShaderPlatform Platform=GRHIShaderPlatform);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern void LoadRetailGlobalShaderMap(EShaderPlatform Platform, FArchive& Ar);
+#endif
+
 /**
  * Forces a recompile of the global shaders.
  */

@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "ShaderCache.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailShaderArchive.h"
+#endif
 
 IMPLEMENT_CLASS(UShaderCache);
 
@@ -655,7 +658,20 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 
 	if(Ar.Ver() < VER_GLOBAL_SHADER_FILE)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		using namespace UE3::RetailShaderArchive;
+		BYTE PlatformId = 0;
+		Ar << PlatformId;
+		const EShaderPlatform DecodedPlatform = Decode(PlatformId, Platforms, SP_NumPlatforms);
+		if (DecodedPlatform == SP_NumPlatforms)
+		{
+			appErrorf(TEXT("Invalid retail shader cache platform %u"), UINT(PlatformId));
+			return;
+		}
+		Platform = DecodedPlatform;
+#else
 		Ar << Platform;
+#endif
 		TMap<FShaderType*, DWORD> Dummy;
 		Ar << Dummy;
 		TMap<FVertexFactoryType*, DWORD> Dummy2;
@@ -829,9 +845,13 @@ void UShaderCache::Load(FArchive& Ar, UBOOL bIsAlwaysLoaded)
 
 	if(Ar.Ver() < VER_GLOBAL_SHADER_FILE)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		LoadRetailGlobalShaderMap((EShaderPlatform)Platform, Ar);
+#else
 		// Ignore legacy global shader maps saved in package shader caches.
 		TShaderMap<FGlobalShaderType>* NewGlobalShaderMap = new TShaderMap<FGlobalShaderType>();
 		NewGlobalShaderMap->Serialize(Ar);
+#endif
 	}
 
 	// Log which types were skipped/flushed because their source files have changed
@@ -984,7 +1004,11 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 				// Skip loading the local shader cache if it was built with an old version.
 				const INT MaxVersionDifference = 10;
 				// Skip loading the local shader cache if the version # is less than a given threshold
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const INT MinShaderCacheVersion = 500;
+#else
 				const INT MinShaderCacheVersion = VER_PARTICLE_LOD_DISTANCE_FIXUP;
+#endif
 				if( Linker && 
 					((GEngineVersion - Linker->Summary.EngineVersion) > MaxVersionDifference ||
 					Linker->Ver() < MinShaderCacheVersion) )
@@ -1068,6 +1092,9 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 	{
 		GShaderCaches[SC_Local][Platform] = GShaderCaches[SC_Reference][Platform];
 	}
+#if UE3_RETAIL_NATIVE_LOOKUP
+	VerifyGlobalShaders(GRHIShaderPlatform);
+#endif
 #endif
 }
 
@@ -1356,9 +1383,10 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 			}
 			else
 			{
-				// Get the current hash of the shader's source files
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				const FSHAHash& CurrentHash = ShaderType->GetSourceHash();
-				
+#endif
+
 				FShader* Shader = ShaderType->FindShaderById(ShaderId);
 				if (Shader)
 				{
@@ -1366,6 +1394,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 					Ar.Seek(SkipOffset);
 					NumRedundantShaders++;
 				}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				else if (ShouldReloadChangedShaders() && SavedHash != CurrentHash)
 				{
 					// If the shader has changed since it was last compiled, skip it.
@@ -1373,6 +1402,7 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 					NumLegacyShaders++;
 					OutdatedShaderTypes.AddUniqueItem(FString(ShaderType->GetName()));
 				}
+#endif
 				else if ((Ar.Ver() < ShaderType->GetMinPackageVersion()) || (Ar.LicenseeVer() < ShaderType->GetMinLicenseePackageVersion()))
 				{
 					// If the shader type's serialization is compatible with the version the shader was saved in, skip it.
@@ -1391,13 +1421,14 @@ void SerializeShaders(const TMap<FGuid,FShader*>& InShaders, FArchive& Ar)
 						Ar << Serializations;
 					}
 
-					// Wrap Ar with an archive that can detect serialization mismatches
+#if UE3_RETAIL_NATIVE_LOOKUP
+					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(Ar);
+#else
 					FShaderLoadArchive LoadArchive(Ar, Serializations, bSerializeAutomaticVersioningData);
+					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(LoadArchive) || LoadArchive.HadSerializationMismatch();
+#endif
 
-					// Deserialize the shader into the new instance.
-					const UBOOL bShaderHasOutdatedParameters = Shader->Serialize(LoadArchive);
-
-					if (LoadArchive.HadSerializationMismatch() || bShaderHasOutdatedParameters)
+					if (bShaderHasOutdatedParameters)
 					{
 						// Remove all references to the shader and delete it since it has outdated parameters.
 						ShaderType->DeregisterShader(Shader);

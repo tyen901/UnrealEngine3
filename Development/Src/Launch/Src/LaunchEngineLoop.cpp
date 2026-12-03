@@ -3468,8 +3468,10 @@ INT FEngineLoop::Init()
 	VerifyShaderSourceFiles();
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Load the global shaders.
 	GetGlobalShaderMap();
+#endif
 
 #if XBOX || PS3 || IPHONE // The movie playing can only create the special startup movie viewport on XBOX and PS3.
 	if (GFullScreenMovie && !GIsEditor)

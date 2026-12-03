@@ -11,6 +11,22 @@
 /** The global shader map. */
 TShaderMap<FGlobalShaderType>* GGlobalShaderMap[SP_NumPlatforms];
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void LoadRetailGlobalShaderMap(EShaderPlatform Platform, FArchive& Ar)
+{
+	TShaderMap<FGlobalShaderType>* Map = new TShaderMap<FGlobalShaderType>();
+	Map->Serialize(Ar);
+	if (!Ar.IsError() && !GGlobalShaderMap[Platform])
+	{
+		GGlobalShaderMap[Platform] = Map;
+	}
+	else
+	{
+		delete Map;
+	}
+}
+#endif
+
 IMPLEMENT_SHADER_TYPE(,FNULLPixelShader,TEXT("NULLPixelShader"),TEXT("Main"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FOneColorVertexShader,TEXT("OneColorShader"),TEXT("MainVertexShader"),SF_Vertex,0,0);
 IMPLEMENT_SHADER_TYPE(,FOneColorPixelShader,TEXT("OneColorShader"),TEXT("MainPixelShader"),SF_Pixel,0,0);
@@ -28,7 +44,9 @@ void FGlobalShaderType::BeginCompileShader(EShaderPlatform Platform)
 	// Construct the shader environment.
 	FShaderCompilerEnvironment Environment;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	warnf(NAME_DevShadersDetailed, TEXT("	%s"), GetName());
+#endif
 
 	// Enqueue the shader to be compiled
 	FShaderType::BeginCompileShader(0, NULL, Platform, Environment);
@@ -160,6 +178,11 @@ void VerifyGlobalShaders(EShaderPlatform Platform)
 	check(IsInGameThread());
 	check(!(appGetPlatformType() & UE3::PLATFORM_WindowsServer));
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// A cache request for another platform can enter verification before this platform has loaded.
+	UShaderCache* const LocalShaderCache = GetLocalShaderCache(Platform);
+#endif
+
 	warnf(NAME_DevShaders, TEXT("Verifying Global Shaders for %s"), ShaderPlatformToText(Platform));
 
 	UBOOL bGlobalShaderCacheNeedToBeSaved = FALSE;
@@ -243,10 +266,14 @@ void VerifyGlobalShaders(EShaderPlatform Platform)
 #if !CONSOLE
 	if(bGlobalShaderCacheNeedToBeSaved)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		LocalShaderCache->MarkDirty();
+#else
 		// Save the global shader cache corresponding to this platform.
 		FArchive* GlobalShaderFile = GFileManager->CreateFileWriter(*GetGlobalShaderCacheFilename(Platform));
 		SerializeGlobalShaders(Platform,*GlobalShaderFile);
 		delete GlobalShaderFile;
+#endif
 	}
 #endif
 }
@@ -261,6 +288,7 @@ TShaderMap<FGlobalShaderType>* GetGlobalShaderMap(EShaderPlatform Platform)
 
 		GGlobalShaderMap[Platform] = new TShaderMap<FGlobalShaderType>();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Try to load the global shader map for this platform.
 		FArchive* GlobalShaderFile = GFileManager->CreateFileReader(*GetGlobalShaderCacheFilename(Platform));
 		if(GlobalShaderFile)
@@ -275,6 +303,7 @@ TShaderMap<FGlobalShaderType>* GetGlobalShaderMap(EShaderPlatform Platform)
 
 		// If any shaders weren't loaded, compile them now.
 		VerifyGlobalShaders(Platform);
+#endif
 	}
 	return GGlobalShaderMap[Platform];
 }
