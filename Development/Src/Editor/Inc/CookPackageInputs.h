@@ -27,6 +27,7 @@ struct FCookPackageInputs
 
 	FCookScriptPackages TargetScripts;
 	FCookScriptPackages AllScripts;
+	TArray<FString> StartupPackages;
 	TArray<FString> SeekFreeAlwaysCook;
 	TArray<FString> NeverCompress;
 	TArray<FString> SourceFiles;

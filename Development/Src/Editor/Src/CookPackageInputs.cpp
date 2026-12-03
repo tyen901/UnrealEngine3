@@ -74,6 +74,7 @@ FCookPackageInputs::FCookPackageInputs(const FCookPackagesOptions& Options, cons
 	: TargetScripts(Options.Platform == PLATFORM_Windows)
 	, AllScripts(TRUE)
 {
+	appGetAllPotentialStartupPackageNames(StartupPackages, PlatformEngineConfigFilename);
 	GetConfiguredCookPackages(SeekFreeAlwaysCook, TEXT("Engine.PackagesToAlwaysCook"),
 		TEXT("SeekFreePackage"), PlatformEngineConfigFilename);
 	GetConfiguredCookPackages(NeverCompress, TEXT("Engine.PackagesToNeverCompress"),

@@ -1431,6 +1431,10 @@ void appGetScriptPackageNames(TArray<FString>& PackageNames, UINT ScriptTypes, c
  */
 void appGetAllPotentialStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename=NULL, UBOOL bIsCreatingHashes=FALSE);
 
+#if defined(UE3_RETAIL_TD)
+const TArray<FString>& appGetRetailCookedLanguageExtensions();
+#endif
+
 /**
 * Generate a list of shader source files that engine needs to load
 *

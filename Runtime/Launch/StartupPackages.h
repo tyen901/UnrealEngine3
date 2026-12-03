@@ -14,7 +14,7 @@ using AppendTitlePackages = void (*)(PackageNames& Names, bool IncludeEditor);
 
 void AppendEngineScriptPackages(PackageNames& Names, bool IncludeEditor);
 PackageNames GetNativeStartupPackageNames(bool SeekFree, AppendTitlePackages AppendNativeTitlePackages,
-                                          const PackageExists& Exists);
+                                          const PackageExists& Exists, bool ForceLocalized = false);
 std::u16string_view GetCombinedStartupPackageName(bool IsEditor, bool IsCommandlet);
 
 namespace GameStartup

@@ -939,8 +939,39 @@ static void AppendConfiguredStartupPackageNames(TArray<FString>& PackageNames, c
 	}
 }
 
+#if defined(UE3_RETAIL_TD)
+static void AppendRetailNativeStartupPackageNames(TArray<FString>& PackageNames, UBOOL bForceLocalized)
+{
+	const auto Names = UE3::Launch::GetNativeStartupPackageNames(
+		GUseSeekFreeLoading != FALSE, UE3::Launch::GameStartup::AppendNativeScriptPackages,
+		[](std::u16string_view Name)
+		{
+			const std::wstring NativeName(Name.begin(), Name.end());
+			FString Filename;
+			return GPackageFileCache->FindPackageFile(NativeName.c_str(), NULL, Filename) != FALSE;
+		}, bForceLocalized != FALSE);
+	for (const auto& Name : Names)
+	{
+		const std::wstring NativeName(Name.begin(), Name.end());
+		PackageNames.AddItem(FString(NativeName.c_str()));
+	}
+}
+#endif
+
 void GetNonNativeStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename=NULL, UBOOL bIsCreatingHashes=FALSE)
 {
+#if defined(UE3_RETAIL_TD)
+	const auto StartupPackage = UE3::Launch::GetCombinedStartupPackageName(GIsEditor != FALSE, GIsUCC != FALSE);
+	if (!StartupPackage.empty())
+	{
+		const std::wstring NativeName(StartupPackage.begin(), StartupPackage.end());
+		PackageNames.AddItem(FString(NativeName.c_str()));
+	}
+	else
+	{
+		AppendConfiguredStartupPackageNames(PackageNames, EngineConfigFilename);
+	}
+#else
 	if (bIsCreatingHashes || (!GIsUCC && !GIsEditor && GUseSeekFreeLoading))
 	{
 		PackageNames.AddItem(FString(TEXT("Startup_LOC")));
@@ -950,6 +981,7 @@ void GetNonNativeStartupPackageNames(TArray<FString>& PackageNames, const TCHAR*
 	{
 		AppendConfiguredStartupPackageNames(PackageNames, EngineConfigFilename);
 	}
+#endif
 }
 
 /**
@@ -1018,11 +1050,18 @@ FString GetStartupMap(const TCHAR* CommandLine)
 	// convert commandline to a URL
 	TCHAR Parm[4096]=TEXT("");
 	const TCHAR* Tmp = CommandLine ? CommandLine : TEXT("");
+#if defined(UE3_RETAIL_TD)
+	if (!ParseToken(Tmp, Parm, ARRAY_COUNT(Parm), 0) || Parm[0] == '-')
+	{
+		appStrcpy(Parm, *FURL::DefaultLocalMap);
+	}
+#else
 	/*** CHAIR CHANGE for IB2, Always load into the default map, which will then load into the specified map */
 	if (!GIsEditor || !ParseToken(Tmp, Parm, ARRAY_COUNT(Parm), 0) || Parm[0] == '-')
 	{
 		appStrcpy(Parm, *(FURL::DefaultLocalMap + FURL::DefaultLocalOptions));
 	}
+#endif
 	FURL URL(&DefaultURL, Parm, TRAVEL_Partial);
 
 	// strip off extension of the map if there is one
@@ -1049,30 +1088,8 @@ void LoadStartupPackages()
 	TArray<FString> NativeScriptPackages;
 	TArray<FString> NonNativeStartupPackages;
 #if defined(UE3_RETAIL_TD)
-	const auto RetailNativePackages = UE3::Launch::GetNativeStartupPackageNames(
-		GUseSeekFreeLoading != FALSE, UE3::Launch::GameStartup::AppendNativeScriptPackages,
-		[](std::u16string_view Name)
-		{
-			const std::wstring NativeName(Name.begin(), Name.end());
-			FString Filename;
-			return GPackageFileCache->FindPackageFile(NativeName.c_str(), NULL, Filename) != FALSE;
-		});
-	for (const auto& Name : RetailNativePackages)
-	{
-		const std::wstring NativeName(Name.begin(), Name.end());
-		NativeScriptPackages.AddItem(FString(NativeName.c_str()));
-	}
-
-	const auto StartupPackage = UE3::Launch::GetCombinedStartupPackageName(GIsEditor != FALSE, GIsUCC != FALSE);
-	if (!StartupPackage.empty())
-	{
-		const std::wstring NativeName(StartupPackage.begin(), StartupPackage.end());
-		NonNativeStartupPackages.AddItem(FString(NativeName.c_str()));
-	}
-	else
-	{
-		AppendConfiguredStartupPackageNames(NonNativeStartupPackages, GEngineIni);
-	}
+	AppendRetailNativeStartupPackageNames(NativeScriptPackages, FALSE);
+	GetNonNativeStartupPackageNames(NonNativeStartupPackages);
 #else
 	appGetScriptPackageNames(NativeScriptPackages, SPT_Native | (!GUseSeekFreeLoading ? SPT_Editor : SPT_SeekfreeLoc));
 	if (!ParseParam(appCmdLine(), TEXT("NoLoadStartupPackages")))
@@ -1137,6 +1154,27 @@ void LoadStartupPackages()
 	debugf(NAME_Init,TEXT("Finished loading startup packages in %.2f seconds"), appSeconds() - StartTime);
 }
 
+#if defined(UE3_RETAIL_TD)
+const TArray<FString>& appGetRetailCookedLanguageExtensions()
+{
+	static const TArray<FString> Languages = []()
+	{
+		const TCHAR* Extensions[] = {
+			TEXT("int"), TEXT("jpn"), TEXT("deu"), TEXT("fra"), TEXT("esm"),
+			TEXT("esn"), TEXT("ita"), TEXT("kor"), TEXT("rus"), TEXT("pol"),
+			TEXT("por"), TEXT("cze"), TEXT("hun"), TEXT("chs"), TEXT("cht")
+		};
+		TArray<FString> Result;
+		for (const TCHAR* Extension : Extensions)
+		{
+			Result.AddItem(Extension);
+		}
+		return Result;
+	}();
+	return Languages;
+}
+#endif
+
 /**
  * Get a list of all packages that may be needed at startup, and could be
  * loaded async in the background when doing seek free loading
@@ -1146,6 +1184,22 @@ void LoadStartupPackages()
  */
 void appGetAllPotentialStartupPackageNames(TArray<FString>& PackageNames, const TCHAR* EngineConfigFilename, UBOOL bIsCreatingHashes)
 {
+#if defined(UE3_RETAIL_TD)
+	AppendRetailNativeStartupPackageNames(PackageNames, TRUE);
+	GetNonNativeStartupPackageNames(PackageNames, EngineConfigFilename);
+	PackageNames.AddItem(GetStartupMap(NULL));
+
+	const TArray<FString>& Languages = appGetRetailCookedLanguageExtensions();
+	const INT NumPackages = PackageNames.Num();
+	for (INT PackageIndex = 0; PackageIndex < NumPackages; ++PackageIndex)
+	{
+		const FString LocalizedBase = PackageNames(PackageIndex) + TEXT("_");
+		for (INT LanguageIndex = 0; LanguageIndex < Languages.Num(); ++LanguageIndex)
+		{
+			PackageNames.AddItem(LocalizedBase + Languages(LanguageIndex));
+		}
+	}
+#else
 	// native script packages
 	appGetScriptPackageNames(PackageNames, SPT_Native | (!GUseSeekFreeLoading ? SPT_Editor : 0) | SPT_SeekfreeLoc);
 	// startup packages from .ini
@@ -1180,6 +1234,7 @@ void appGetAllPotentialStartupPackageNames(TArray<FString>& PackageNames, const 
 			}
 		}
 	}
+#endif
 }
 
 /**

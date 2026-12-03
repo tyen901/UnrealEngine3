@@ -12,12 +12,12 @@ void AppendEngineScriptPackages(PackageNames& Names, bool IncludeEditor)
 }
 
 PackageNames GetNativeStartupPackageNames(bool SeekFree, AppendTitlePackages AppendNativeTitlePackages,
-                                          const PackageExists& Exists)
+                                          const PackageExists& Exists, bool ForceLocalized)
 {
     PackageNames Script;
     AppendEngineScriptPackages(Script, !SeekFree);
     AppendNativeTitlePackages(Script, !SeekFree);
-    if (!SeekFree)
+    if (!SeekFree && !ForceLocalized)
         return Script;
 
     PackageNames Names;
@@ -25,7 +25,7 @@ PackageNames GetNativeStartupPackageNames(bool SeekFree, AppendTitlePackages App
     for (auto& Name : Script)
     {
         auto Localized = Name + u"_LOC";
-        if (Exists(Localized))
+        if (!SeekFree || Exists(Localized))
             Names.push_back(std::move(Localized));
         Names.push_back(std::move(Name));
     }
