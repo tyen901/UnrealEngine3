@@ -7,6 +7,26 @@
 #include "EngineUserInterfaceClasses.h"
 #include "UIStyleData.h"
 
+#if UE3_RETAIL_TD
+struct FRenderParameters
+{
+	FLOAT DrawX;
+	FLOAT DrawY;
+	FLOAT DrawXL;
+	FLOAT DrawYL;
+	FVector2D Scaling;
+	UFont* DrawFont;
+	BYTE TextAlignment[2];
+	FVector2D ImageExtent;
+	FTextureCoordinates DrawCoords;
+	FVector2D SpacingAdjust;
+	FLOAT ViewportHeight;
+	BITFIELD bForcePixelAlignment:1;
+	BITFIELD bForceRenderColor:1;
+	FLinearColor ForcedColor;
+};
+#endif
+
 struct FUICombinedStyleData
 {
 	FLinearColor TextColor;
@@ -38,6 +58,10 @@ public:
 
 	void SetImageStyle(UUIStyle_Image* NewImageStyle);
 	UBOOL HasValidStyleData() const;
+#if UE3_RETAIL_TD
+	virtual void GetSurfaceSize(FLOAT& OutWidth, FLOAT& OutHeight) const;
+	virtual void Render_Texture(FCanvas* Canvas, const FRenderParameters& Parameters);
+#endif
 
 	UBOOL IsAPrefabArchetype(UObject** OwnerPrefab=NULL) const override;
 	UBOOL IsInPrefabInstance() const override;
