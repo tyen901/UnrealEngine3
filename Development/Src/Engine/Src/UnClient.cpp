@@ -1229,44 +1229,6 @@ void FViewport::UpdateViewportRHI(UBOOL bDestroyed,UINT NewSizeX,UINT NewSizeY,U
 }
 
 /**
- * Calculates the view inside the viewport when the aspect ratio is locked.
- * Used for creating cinematic bars.
- * @param Aspect [in] ratio to lock to
- * @param CurrentX [in][out] coordinates of aspect locked view
- * @param CurrentY [in][out]
- * @param CurrentSizeX [in][out] size of aspect locked view
- * @param CurrentSizeY [in][out]
- */
-void FViewport::CalculateViewExtents( FLOAT AspectRatio, INT& CurrentX, INT& CurrentY, UINT& CurrentSizeX, UINT& CurrentSizeY )
-{
-	// the viewport's SizeX/SizeY may not always match the GetDesiredAspectRatio(), so adjust the requested AspectRatio to compensate
-	FLOAT AdjustedAspectRatio = AspectRatio / (GetDesiredAspectRatio() / ((FLOAT)GetSizeX() / (FLOAT)GetSizeY()));
-
-	// If desired, enforce a particular aspect ratio for the render of the scene. 
-	// Results in black bars at top/bottom etc.
-	FLOAT AspectRatioDifference = AdjustedAspectRatio - ( ( FLOAT ) CurrentSizeX ) / ( ( FLOAT )CurrentSizeY );
-
-	if( ::Abs( AspectRatioDifference ) > 0.01f )
-	{
-		// If desired aspect ratio is bigger than current - we need black bars on top and bottom.
-		if( AspectRatioDifference > 0.0f )
-		{
-			// Calculate desired Y size.
-			INT NewSizeY = appRound( ( ( FLOAT )CurrentSizeX ) / AdjustedAspectRatio );
-			CurrentY = appRound( 0.5f * ( ( FLOAT )( CurrentSizeY - NewSizeY ) ) );
-			CurrentSizeY = NewSizeY;
-		}
-		// Otherwise - will place bars on the sides.
-		else
-		{
-			INT NewSizeX = appRound( ( ( FLOAT )CurrentSizeY ) * AdjustedAspectRatio );
-			CurrentX = appRound( 0.5f * ( ( FLOAT )( CurrentSizeX - NewSizeX ) ) );
-			CurrentSizeX = NewSizeX;
-		}
-	}
-}
-
-/**
  *	Sets a viewport client if one wasn't provided at construction time.
  *	@param InViewportClient	- The viewport client to set.
  **/

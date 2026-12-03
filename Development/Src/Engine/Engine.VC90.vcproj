@@ -323,6 +323,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnViewportGeometry.cpp"
+				>
+			</File>
+			<File
 				RelativePath=".\Src\UnCodecs.cpp"
 				>
 			</File>

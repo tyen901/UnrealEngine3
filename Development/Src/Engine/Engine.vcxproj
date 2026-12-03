@@ -218,6 +218,7 @@
     <ClCompile Include="Src\UnCar.cpp" />
     <ClCompile Include="Src\UnCDKey.cpp" />
     <ClCompile Include="Src\UnClient.cpp" />
+    <ClCompile Include="Src\UnViewportGeometry.cpp" />
     <ClCompile Include="Src\UnCodecs.cpp" />
     <ClCompile Include="Src\UnCollision.cpp" />
     <ClCompile Include="Src\UnConsoleSupportContainer.cpp" />

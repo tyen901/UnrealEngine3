@@ -357,6 +357,7 @@
 		901AFBE912E83C7E00ADC945 /* UnCDKey.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6712D4BECB00B26C6F /* UnCDKey.cpp */; };
 		901AFBEA12E83C7E00ADC945 /* UnChan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6812D4BECB00B26C6F /* UnChan.cpp */; };
 		901AFBEB12E83C7E00ADC945 /* UnClient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6912D4BECB00B26C6F /* UnClient.cpp */; };
+		7B6DA7CDBD554AF093122FC0 /* UnViewportGeometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C15DE70EDE1F48BF871F7B31 /* UnViewportGeometry.cpp */; };
 		901AFBEC12E83C7E00ADC945 /* UnCodecs.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6A12D4BECB00B26C6F /* UnCodecs.cpp */; };
 		901AFBED12E83C7E00ADC945 /* UnCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6B12D4BECB00B26C6F /* UnCollision.cpp */; };
 		901AFBEE12E83C7E00ADC945 /* UnConn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6C12D4BECB00B26C6F /* UnConn.cpp */; };
@@ -1303,6 +1304,7 @@
 		90F305F712D4BECC00B26C6F /* UnCDKey.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6712D4BECB00B26C6F /* UnCDKey.cpp */; };
 		90F305F812D4BECC00B26C6F /* UnChan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6812D4BECB00B26C6F /* UnChan.cpp */; };
 		90F305F912D4BECC00B26C6F /* UnClient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6912D4BECB00B26C6F /* UnClient.cpp */; };
+		48BE54525C364CA09D84D195 /* UnViewportGeometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C15DE70EDE1F48BF871F7B31 /* UnViewportGeometry.cpp */; };
 		90F305FA12D4BECC00B26C6F /* UnCodecs.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6A12D4BECB00B26C6F /* UnCodecs.cpp */; };
 		90F305FB12D4BECC00B26C6F /* UnCollision.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6B12D4BECB00B26C6F /* UnCollision.cpp */; };
 		90F305FC12D4BECC00B26C6F /* UnConn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 90F3FF6C12D4BECB00B26C6F /* UnConn.cpp */; };
@@ -2725,6 +2727,7 @@
 		90F3FF6712D4BECB00B26C6F /* UnCDKey.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnCDKey.cpp; sourceTree = "<group>"; };
 		90F3FF6812D4BECB00B26C6F /* UnChan.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnChan.cpp; sourceTree = "<group>"; };
 		90F3FF6912D4BECB00B26C6F /* UnClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnClient.cpp; sourceTree = "<group>"; };
+		C15DE70EDE1F48BF871F7B31 /* UnViewportGeometry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnViewportGeometry.cpp; sourceTree = "<group>"; };
 		90F3FF6A12D4BECB00B26C6F /* UnCodecs.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnCodecs.cpp; sourceTree = "<group>"; };
 		90F3FF6B12D4BECB00B26C6F /* UnCollision.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnCollision.cpp; sourceTree = "<group>"; };
 		90F3FF6C12D4BECB00B26C6F /* UnConn.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UnConn.cpp; sourceTree = "<group>"; };
@@ -4535,6 +4538,7 @@
 				90F3FF6712D4BECB00B26C6F /* UnCDKey.cpp */,
 				90F3FF6812D4BECB00B26C6F /* UnChan.cpp */,
 				90F3FF6912D4BECB00B26C6F /* UnClient.cpp */,
+				C15DE70EDE1F48BF871F7B31 /* UnViewportGeometry.cpp */,
 				90F3FF6A12D4BECB00B26C6F /* UnCodecs.cpp */,
 				90F3FF6B12D4BECB00B26C6F /* UnCollision.cpp */,
 				90F3FF6C12D4BECB00B26C6F /* UnConn.cpp */,
@@ -5090,6 +5094,7 @@
 				90F305F712D4BECC00B26C6F /* UnCDKey.cpp in Sources */,
 				90F305F812D4BECC00B26C6F /* UnChan.cpp in Sources */,
 				90F305F912D4BECC00B26C6F /* UnClient.cpp in Sources */,
+				48BE54525C364CA09D84D195 /* UnViewportGeometry.cpp in Sources */,
 				90F305FA12D4BECC00B26C6F /* UnCodecs.cpp in Sources */,
 				90F305FB12D4BECC00B26C6F /* UnCollision.cpp in Sources */,
 				90F305FC12D4BECC00B26C6F /* UnConn.cpp in Sources */,
@@ -5820,6 +5825,7 @@
 				901AFBE912E83C7E00ADC945 /* UnCDKey.cpp in Sources */,
 				901AFBEA12E83C7E00ADC945 /* UnChan.cpp in Sources */,
 				901AFBEB12E83C7E00ADC945 /* UnClient.cpp in Sources */,
+				7B6DA7CDBD554AF093122FC0 /* UnViewportGeometry.cpp in Sources */,
 				901AFBEC12E83C7E00ADC945 /* UnCodecs.cpp in Sources */,
 				901AFBED12E83C7E00ADC945 /* UnCollision.cpp in Sources */,
 				901AFBEE12E83C7E00ADC945 /* UnConn.cpp in Sources */,

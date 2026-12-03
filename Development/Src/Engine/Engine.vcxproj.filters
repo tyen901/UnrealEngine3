@@ -885,6 +885,9 @@
     <ClCompile Include="Src\UnClient.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnViewportGeometry.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnCodecs.cpp">
       <Filter>Src</Filter>
     </ClCompile>
