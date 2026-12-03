@@ -17,6 +17,7 @@ public:
 
 	UUIStyle_Data* GetStyleForState(UObject* StateObject) const;
 	UUIStyle_Data* GetStyleForStateByClass(UClass* StateClass) const;
+	UUIStyle_Data* eventGetDefaultStyle();
 	UUIStyle_Data* AddNewStyleData(UObject* StateObject, UUIStyle_Data* Template=NULL);
 	UBOOL IsDirty(UObject* StateObject=NULL) const;
 
@@ -53,6 +54,10 @@ struct FStyleDataReference
 	UUIStyle* SourceStyle;
 	UObject* SourceState;
 	UUIStyle_Data* CustomStyleData;
+
+	UUIStyle_Data* GetStyleData() const;
+	UBOOL IsDirty() const;
+	UBOOL Matches(const FStyleDataReference& Other) const;
 };
 
 class UUIStyle_Combo : public UUIStyle_Data

@@ -118,6 +118,11 @@ class UUIDataProvider : public UUIRoot
 {
 public:
     //## BEGIN PROPS UIDataProvider
+#if UE3_RETAIL_TD
+    BYTE WriteAccessType;
+    TArrayNoInit<FScriptDelegate> ProviderChangedNotifies;
+    FScriptDelegate __OnDataProviderPropertyChange__Delegate;
+#endif
     //## END PROPS UIDataProvider
 
     DECLARE_ABSTRACT_CLASS(UUIDataProvider,UUIRoot,0|CLASS_Transient|CLASS_Config,Engine)

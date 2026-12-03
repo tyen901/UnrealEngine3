@@ -146,6 +146,13 @@ UUIStyle_Data* UUIStyle::GetStyleForStateByClass(UClass* StateClass) const
 	return Parent ? Parent->GetStyleForStateByClass(StateClass) : NULL;
 }
 
+UUIStyle_Data* UUIStyle::eventGetDefaultStyle()
+{
+	UUIStyle_Data* Result = NULL;
+	ProcessEvent(FindFunctionChecked(ENGINE_GetDefaultStyle), &Result);
+	return Result;
+}
+
 UUIStyle_Data* UUIStyle::AddNewStyleData(UObject* StateObject,UUIStyle_Data* Template)
 {
 	UObject* State = GetStateTemplate(StateObject);
