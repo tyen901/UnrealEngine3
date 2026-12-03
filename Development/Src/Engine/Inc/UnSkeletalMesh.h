@@ -1420,7 +1420,9 @@ protected:
 	virtual void BeginPlay();
 	virtual void Tick(FLOAT DeltaTime);
 
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#endif
 
 	/**
 	 * Called by the editor to query whether a property of this object is allowed to be modified.
@@ -1431,7 +1433,9 @@ protected:
 	 *
 	 * @return	TRUE if the property can be modified in the editor, otherwise FALSE
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual UBOOL CanEditChange( const UProperty* InProperty ) const;
+#endif
 
 	/**
 	 * Called to finish destroying the object.  After UObject::FinishDestroy is called, the object's memory should no longer be accessed.
