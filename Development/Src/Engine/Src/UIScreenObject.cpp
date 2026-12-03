@@ -20,7 +20,11 @@ static_assert(offsetof(UUIScreenObject, __OnPreRenderCallBack__Delegate) == 0x15
 
 IMPLEMENT_CLASS(UUIScreenObject)
 
-UUIScene* UUIScreenObject::GetScene() const
+const UUIScene* UUIScreenObject::GetScene() const
+{
+	return NULL;
+}
+UUIScene* UUIScreenObject::GetScene()
 {
 	return NULL;
 }

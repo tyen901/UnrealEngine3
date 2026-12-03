@@ -72,7 +72,8 @@ public:
 	FScriptDelegate __NotifyVisibilityChanged__Delegate;
 	FScriptDelegate __OnPreRenderCallBack__Delegate;
 
-	virtual UUIScene* GetScene() const;
+	virtual const UUIScene* GetScene() const;
+	virtual UUIScene* GetScene();
 
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 };

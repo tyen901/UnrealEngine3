@@ -1,0 +1,82 @@
+#pragma once
+
+#if UE3_RETAIL_TD
+#include "UIScreenObject.h"
+
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class ULocalPlayer;
+class UUILayerBase;
+class UUISceneClient;
+class UUIContextMenu;
+class UUIToolTip;
+class USceneDataStore;
+class UTexture2D;
+
+struct FUIDockingNode
+{
+	UUIObject* Widget;
+	BYTE Face;
+};
+
+class UUIScene : public UUIScreenObject
+{
+public:
+	FName SceneTag;
+	UUISceneClient* SceneClient;
+	USceneDataStore* SceneData;
+	ULocalPlayer* PlayerOwner;
+	UUIToolTip* ActiveToolTip;
+	UUIToolTip* StandardToolTip;
+	UClass* DefaultToolTipClass;
+	UUIContextMenu* ActiveContextMenu;
+	UUIContextMenu* StandardContextMenu;
+	UClass* DefaultContextMenuClass;
+	TArrayNoInit<FUIDockingNode> DockingStack;
+	TArrayNoInit<UUIObject*> RenderStack;
+	TMap<FName, TArray<UUIScreenObject*>> InputSubscriptions;
+	INT LastPlayerIndex;
+	BITFIELD bUpdateDockingStack:1;
+	BITFIELD bUpdateScenePositions:1;
+	BITFIELD bUpdateNavigationLinks:1;
+	BITFIELD bUpdatePrimitiveUsage:1;
+	BITFIELD bRefreshWidgetStyles:1;
+	BITFIELD bRefreshStringFormatting:1;
+	BITFIELD bIssuedPreRenderCallback:1;
+	BITFIELD bResolvingScenePositions:1;
+	BITFIELD bUsesPrimitives:1;
+	BITFIELD bDisplayCursor:1;
+	BITFIELD bRenderParentScenes:1;
+	BITFIELD bAlwaysRenderScene:1;
+	BITFIELD bPauseGameWhileActive:1;
+	BITFIELD bExemptFromAutoClose:1;
+	BITFIELD bCloseOnLevelChange:1;
+	BITFIELD bSaveSceneValuesOnClose:1;
+	BITFIELD bEnableScenePostProcessing:1;
+	BITFIELD bEnableSceneDepthTesting:1;
+	BITFIELD bRequiresNetwork:1;
+	BITFIELD bRequiresOnlineService:1;
+	BITFIELD bMenuLevelRestoresScene:1;
+	BITFIELD bFlushPlayerInput:1;
+	BITFIELD bDisableWorldRendering:1;
+	UTexture2D* ScenePreview;
+	BYTE SceneInputMode;
+	BYTE SceneRenderMode;
+	FVector2D CurrentViewportSize;
+	FName SceneOpenedCue;
+	FName SceneClosedCue;
+	UUILayerBase* SceneLayerRoot;
+	FScriptDelegate __GetSceneInputMode__Delegate;
+	FScriptDelegate __OnSceneActivated__Delegate;
+	FScriptDelegate __OnSceneDeactivated__Delegate;
+	FScriptDelegate __OnTopSceneChanged__Delegate;
+	FScriptDelegate __ShouldModulateBackgroundAlpha__Delegate;
+
+	const UUIScene* GetScene() const override;
+	UUIScene* GetScene() override;
+
+	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
+};
+#endif
