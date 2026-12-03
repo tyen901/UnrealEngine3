@@ -537,6 +537,7 @@ static bool IsLargeCameraMovement(FSceneView& View, const FMatrix& PrevViewMatri
 		Distance.SizeSquared() > CameraTranslationThreshold * CameraTranslationThreshold;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Wrapper for performing occlusion queries on a CompactPrimitiveSceneInfo object
  *
@@ -623,6 +624,8 @@ public:
 	}
 };
 
+#endif
+
 /**
  * Performs culling for one primitive, and returns what views it was drawn in
  *
@@ -633,6 +636,57 @@ public:
  *
  * @return The views that we want to render the children primitives in
  */
+#if UE3_RETAIL_TD
+void FSceneRenderer::ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo)
+{
+	UBOOL bNeedsPreRenderView = FALSE;
+	DWORD ViewVisibilityMap = 0;
+	STAT(NumProcessedPrimitives++);
+	const FBoxSphereBounds& Bounds = CompactPrimitiveSceneInfo.Bounds;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		FViewInfo& View = Views(ViewIndex);
+		if (View.HiddenPrimitives.Find(CompactPrimitiveSceneInfo.Component))
+		{
+			continue;
+		}
+		FLOAT DistanceSquared = 0.0f;
+		if (View.ViewOrigin.W > 0.0f)
+		{
+			DistanceSquared = (Bounds.Origin - View.ViewOrigin).SizeSquared();
+			if (DistanceSquared * Square(View.LODDistanceFactor) > CompactPrimitiveSceneInfo.MaxDrawDistanceSquared)
+			{
+				STAT(NumMaxDrawDroppedPrimitives++);
+				continue;
+			}
+			if (View.ViewActor && (Bounds.Origin - View.ViewActor->Location).SizeSquared() * Square(View.LODDistanceFactor)
+				> MaxViewDistanceSquaredOverride)
+			{
+				STAT(NumMaxDrawDroppedPrimitives++);
+				continue;
+			}
+		}
+		if (!View.ViewFrustum.IntersectSphere(Bounds.Origin, Bounds.SphereRadius))
+		{
+			STAT(NumCulledPrimitives++);
+			continue;
+		}
+		FSceneViewState* ViewState = static_cast<FSceneViewState*>(View.State);
+		UBOOL bDefinitelyUnoccluded = TRUE;
+		if (!(ViewFamily.ShowFlags & SHOW_Wireframe) && ViewState
+			&& ViewState->UpdatePrimitiveOcclusion(CompactPrimitiveSceneInfo, View, ViewFamily.CurrentRealTime, bDefinitelyUnoccluded))
+		{
+			STAT(NumOccludedPrimitives++);
+			continue;
+		}
+		bNeedsPreRenderView |= ProcessVisible(ViewIndex, ViewVisibilityMap, CompactPrimitiveSceneInfo, DistanceSquared, bDefinitelyUnoccluded);
+	}
+	if (bNeedsPreRenderView)
+	{
+		CompactPrimitiveSceneInfo.Proxy->PreRenderView(&ViewFamily, ViewVisibilityMap, FrameNumber);
+	}
+}
+#else
 BYTE FSceneRenderer::ProcessPrimitiveCullingInner(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo, BYTE ValidViews, BYTE FullyInViews, INT Depth )
 {
 	UBOOL bNeedsPreRenderView = FALSE;
@@ -972,6 +1026,8 @@ void FSceneRenderer::ProcessPrimitiveCulling(const FPrimitiveSceneInfoCompact** 
 
 
 
+#endif
+
 /**
  * Updates screen door fading for a primitive.  Called during the primitive culling phase.
  *
@@ -1168,6 +1224,12 @@ void FSceneRenderer::PerformViewFrustumCulling()
 	STAT(NumMaxDrawDroppedPrimitives = 0);
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_PerformViewFrustumCullingTime, !bIsSceneCapture);
 
+#if UE3_RETAIL_TD
+	for (TSparseArray<FPrimitiveSceneInfo*>::TConstIterator PrimitiveIt(Scene->Primitives); PrimitiveIt; ++PrimitiveIt)
+	{
+		ProcessPrimitiveVisibility(Scene->PrimitiveOctree.GetElementById((*PrimitiveIt)->OctreeId));
+	}
+#else
 	// do we want min distance checks enabled? (they can make LOD parenting difficult if enabled)
 #if !CONSOLE
 	bPerformMinDistanceChecks = (ViewFamily.ShowFlags & SHOW_LOD) == SHOW_LOD;
@@ -1304,6 +1366,8 @@ void FSceneRenderer::PerformViewFrustumCulling()
 		}
 
 	}
+
+#endif
 
 	if (!bIsSceneCapture)
 	{
@@ -1572,6 +1636,7 @@ void FSceneRenderer::InitViews()
 		}
 #endif
 
+#if !UE3_RETAIL_TD
 		if (ViewState)
 		{	
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_DecompressPrecomputedOcclusion, !bIsSceneCapture);
@@ -1581,6 +1646,7 @@ void FSceneRenderer::InitViews()
 		{
 			View.PrecomputedVisibilityData = NULL;
 		}
+#endif
 	}
 
     PerformViewFrustumCulling();
@@ -1709,6 +1775,7 @@ void FSceneRenderer::ClearView()
 	}
 }
 
+#if !UE3_RETAIL_TD
 // These have been tweaked based on Gears of War scenes with lots of foliage.  
 // Be sure to re-tweak these based on your game's scenes, as they are an easy way to save GPU time on Xbox 360.
 INT GBasePassMaskedPixelGPRs = 80;
@@ -1818,6 +1885,8 @@ UBOOL FSceneRenderer::RenderDPGBasePassStaticDataDefault(UINT DPGIndex, FViewInf
 	return bDirty;
 }
 
+#endif
+
 /**
 * Renders the basepass for the static data of a given DPG and View.
 *
@@ -1831,6 +1900,15 @@ UBOOL FSceneRenderer::RenderDPGBasePassStaticData(UINT DPGIndex, FViewInfo& View
 
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_StaticDrawListDrawTime, !bIsSceneCapture);
 
+#if UE3_RETAIL_TD
+	FDepthPriorityGroup& DPG = Scene->DPGs[DPGIndex];
+	const FDepthPriorityGroup::EBasePassDrawListType DrawType = FDepthPriorityGroup::EBasePass_Default;
+	bDirty |= DPG.BasePassNoLightMapDrawList[DrawType].DrawVisible(View, View.StaticMeshVisibilityMap);
+	bDirty |= DPG.BasePassDirectionalVertexLightMapDrawList[DrawType].DrawVisible(View, View.StaticMeshVisibilityMap);
+	bDirty |= DPG.BasePassSimpleVertexLightMapDrawList[DrawType].DrawVisible(View, View.StaticMeshVisibilityMap);
+	bDirty |= DPG.BasePassDirectionalLightMapTextureDrawList[DrawType].DrawVisible(View, View.StaticMeshVisibilityMap);
+	bDirty |= DPG.BasePassSimpleLightMapTextureDrawList[DrawType].DrawVisible(View, View.StaticMeshVisibilityMap);
+#else
 	// When using a depth-only pass, the default opaque geometry's depths are already
 	// in the depth buffer at this point, so rendering masked next will already cull
 	// as efficiently as it can, while also increasing the ZCull efficiency when
@@ -1848,8 +1926,9 @@ UBOOL FSceneRenderer::RenderDPGBasePassStaticData(UINT DPGIndex, FViewInfo& View
 		bDirty |= RenderDPGBasePassStaticDataDefault(DPGIndex, View);
 		bDirty |= RenderDPGBasePassStaticDataMasked(DPGIndex, View);
 	}
+#endif
 
-    return bDirty;
+	return bDirty;
 }
 
 /**
@@ -1920,9 +1999,11 @@ UBOOL FSceneRenderer::RenderDPGBasePassDynamicPrimitives( UINT DPGIndex, FViewIn
 					// only draw opaque and masked primitives if wireframe is disabled
 					(PrimitiveViewRelevance.bOpaqueRelevance || ViewFamily.ShowFlags & SHOW_Wireframe) )
 				{
+#if !UE3_RETAIL_TD
 					// don't draw shadow casters, if requested
 					const UBOOL bCastAvoidableMobileModShadows = PrimitiveSceneInfo->bCastDynamicShadow && PrimitiveSceneInfo->bNoModSelfShadow;
 					if ( DrawFlags == BasePassDynamic_All || bDrawShadowCasters == bCastAvoidableMobileModShadows )
+#endif
 					{
 						Drawer.SetPrimitive(PrimitiveSceneInfo);
 						PrimitiveSceneInfo->Proxy->DrawDynamicElements(
@@ -1932,10 +2013,12 @@ UBOOL FSceneRenderer::RenderDPGBasePassDynamicPrimitives( UINT DPGIndex, FViewIn
 							0					
 							);
 					}
+#if !UE3_RETAIL_TD
 					else
 					{
 						OutNumIgnoredPrimitives++;
 					}
+#endif
 				}
 			}
 			bDirty |= Drawer.IsDirty(); 
@@ -2050,17 +2133,31 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		const UBOOL bWorldDpg = (DPGIndex == SDPG_World);
 		const UBOOL bIsWireframe = (ViewFamily.ShowFlags & SHOW_Wireframe) != 0;
 
+#if !UE3_RETAIL_TD
 		// Find the dominant shadow casting light, if one exists
 		bDominantShadowsActive = AreDominantShadowsActive(DPGIndex);
 
 		// Render the whole scene dominant shadow depths before anything else is in EDRAM or HiZ for Xbox 360, since we want the highest resolution possible
 		RenderWholeSceneDominantShadowDepth(DPGIndex);
 
+#endif
+
 		// Draw the scene pre-pass, populating the scene depth buffer and HiZ
 		RenderPrePass(DPGIndex, bIsOcclusionTesting, -1);
 
+#if UE3_RETAIL_TD
+		if (bIsOcclusionTesting)
+		{
+			BeginOcclusionTests();
+		}
+		if (bWorldDpg && GSystemSettings.bAllowMotionBlur)
+		{
+			RenderVelocities(DPGIndex);
+		}
+#else
 		// Render dominant light shadows using the depths from the prepass, so they can be looked up in the basepass
 		RenderDominantLightShadowsForBasePass(DPGIndex);
+#endif
 
 		UBOOL bBasePassDirtiedColor = FALSE;
 
@@ -2076,12 +2173,14 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		// Begin rendering to scene color
 		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default, TRUE, FALSE);
 
+#if !UE3_RETAIL_TD
 		if(IsPCPlatform(GRHIShaderPlatform))
 		{
 			// For platforms that store depth in scene color alpha, we render the soft masked
 			// materials here, additionally we write to the z buffer.
 			bSceneColorDirty |= RenderSoftMaskedDepth(DPGIndex);
 		}
+#endif
 
 		if ( (ViewFamily.ShowFlags & SHOW_TextureDensity) && AllowDebugViewmodes() )
 		{
@@ -2097,7 +2196,7 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		}
 		else
 		{
-			// Draw the base pass pass for all visible primitives in this DPG.
+			// Draw the base pass for all visible primitives in this DPG.
 			bBasePassDirtiedColor |= RenderBasePass(DPGIndex);
 		}
 
@@ -2107,8 +2206,10 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		// For SM3 platforms that store depth in scene color alpha, this resolve is needed so shadow passes can read the scene depth.
 		GSceneRenderTargets.FinishRenderingSceneColor(bSceneColorDirty||bWorldDpg, FResolveRect(0, 0, FamilySizeX, FamilySizeY));
 
+#if !UE3_RETAIL_TD
 		// Resolve the GBuffers used for deferred rendering
 		GSceneRenderTargets.ResolveGBufferSurfaces(FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+#endif
 
 		// Scenecolor has been resolved now.
 		bSceneColorDirty = FALSE;
@@ -2238,6 +2339,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 		}
 
+#if !UE3_RETAIL_TD
 		if(!GOnePassDominantLight)
 		{
 			// This is one of the two possible positions we want to render all SoftMasked
@@ -2261,13 +2363,17 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			BeginOcclusionTests();
 		}
 
+#endif
+
 		if(ViewFamily.ShowFlags & SHOW_Lighting)
 		{
+#if !UE3_RETAIL_TD
 			// Render image reflections
 			bSceneColorDirty |= RenderImageReflections(DPGIndex);
 
 			// Render subsurface scattering.
 			bSceneColorDirty |= RenderSubsurfaceScattering(DPGIndex);
+#endif
 
 			// Render post process effects that affect lighting only
 			bSceneColorDirty |= RenderPostProcessEffects(DPGIndex, TRUE);
@@ -2310,6 +2416,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 				}
 			}
 
+#if !UE3_RETAIL_TD
 			if (!(ViewFamily.ShowFlags & SHOW_Wireframe))
 			{
 				// Radial blur pass (only for non-velocity blur items)
@@ -2319,8 +2426,10 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 					GSceneRenderTargets.FinishRenderingSceneColor( TRUE, FResolveRect(0, 0, FamilySizeX, FamilySizeY) );
 				}
 			}		
+#endif
 		}
 
+#if !UE3_RETAIL_TD
 		if (bIsWorldDpg)
 		{
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_PostProcessDrawTime, !bIsSceneCapture);
@@ -2336,12 +2445,14 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			RenderVelocities(DPGIndex);
 		}
 
+#endif
 		// post process effects pass for scene DPGs
 		RenderPostProcessEffects(DPGIndex);
 	}
 	else
 	{
 		// GUsingMobileRHI
+#if !UE3_RETAIL_TD
 		// scaled down version for mobile rendering
 
 		if( ViewFamily.ShowFlags & SHOW_Decals )
@@ -2394,6 +2505,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			SCOPE_CYCLE_COUNTER(STAT_PostProcessDrawTime);
 			RenderLightShafts();
 		}
+#endif
 	}
 }
 
@@ -2796,8 +2908,10 @@ void FSceneRenderer::Render()
 		// Find the visible primitives.
 		InitViews();
 
+#if !UE3_RETAIL_TD
 		// Update the stereo texture.
 		RHIUpdateStereoFixTexture(GSceneRenderTargets.GetStereoFixTexture());
+#endif
 
 		const UBOOL bIsWireframe = (ViewFamily.ShowFlags & SHOW_Wireframe) != 0;
 
@@ -3129,6 +3243,13 @@ UBOOL FSceneRenderer::RenderPrePassInner(UINT DPGIndex,UBOOL bIsOcclusionTesting
 	// Draw a depth pass to avoid overdraw in the other passes.
 	if(bUseDepthOnlyPass)
 	{
+#if UE3_RETAIL_TD
+		for (TConstSetBitIterator<SceneRenderingBitArrayAllocator> VisibleMesh(View.StaticMeshVisibilityMap); VisibleMesh; ++VisibleMesh)
+		{
+			const INT MeshId = VisibleMesh.GetIndex();
+			View.StaticMeshOccluderMap(MeshId) = Scene->StaticMeshes(MeshId)->PrimitiveSceneInfo->bUseAsOccluder;
+		}
+#endif
 		// Draw foreground occluders in the world DPG to maximize ZCull efficiency during the world BasePass
 		if( bWorldDpg )
 		{
@@ -3173,6 +3294,29 @@ UBOOL FSceneRenderer::RenderDPGPrePass(UINT DPGIndex, FViewInfo& View)
 		bDirty |= Scene->DPGs[DPGIndex].DepthDrawList.DrawVisible(View,View.StaticMeshOccluderMap);
 	}
 
+#if UE3_RETAIL_TD
+	bDirty |= Scene->DPGs[DPGIndex].MaskedDepthDrawList.DrawVisible(View, View.StaticMeshOccluderMap);
+
+	TDynamicPrimitiveDrawer<FDepthDrawingPolicyFactory> Drawer(
+		&View, DPGIndex, FDepthDrawingPolicyFactory::ContextType(DDM_AllOccluders), TRUE);
+	for (INT PrimitiveIndex = 0; PrimitiveIndex < View.VisibleDynamicPrimitives.Num(); ++PrimitiveIndex)
+	{
+		const FPrimitiveSceneInfo* Primitive = View.VisibleDynamicPrimitives(PrimitiveIndex);
+		const FPrimitiveViewRelevance& Relevance = View.PrimitiveViewRelevanceMap(Primitive->Id);
+		if ((Primitive->Component->bOwnerNoSeeWithShadow && Primitive->Proxy->IsOwnedBy(View.ViewActor))
+			|| FVelocityDrawingPolicy::HasVelocity(View, Primitive))
+		{
+			continue;
+		}
+		if (Relevance.GetDPG(DPGIndex) && Primitive->bUseAsOccluder
+			&& (Relevance.bOpaqueRelevance || (ViewFamily.ShowFlags & SHOW_Wireframe)))
+		{
+			Drawer.SetPrimitive(Primitive);
+			Primitive->Proxy->DrawDynamicElements(&Drawer, &View, DPGIndex);
+		}
+	}
+	bDirty |= Drawer.IsDirty();
+#else
 	if( !GUsingMobileRHI )
 	{
 		// Only render masked materials if scene depth needs to be up to date after the prepass
@@ -3230,6 +3374,7 @@ UBOOL FSceneRenderer::RenderDPGPrePass(UINT DPGIndex, FViewInfo& View)
 		}
 		bDirty |= Drawer.IsDirty();
 	}
+#endif
 	return bDirty;
 }
 
@@ -3286,12 +3431,14 @@ UBOOL FSceneRenderer::RenderBasePass(UINT DPGIndex)
 	// restore color write mask
 	RHISetColorWriteMask(CW_RGBA);
 
+#if !UE3_RETAIL_TD
 	if(GOnePassDominantLight)
 	{
 		// This is one of the two possible positions we want to render all SoftMasked
 		// objects (Ambient+Sun, no other lights). The light attenuation texture is setup for the sun.
 		bDirty |= RenderSoftMaskedBase(DPGIndex);
 	}
+#endif
 
 	return bDirty;
 }
@@ -3398,6 +3545,7 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 	return bSceneColorDirty;
 }
 
+#if !UE3_RETAIL_TD
 /** A simple pixel shader used on PC to read scene depth from scene color alpha and write it to a downsized depth buffer. */
 class FDownsampleSceneDepthPixelShader : public FShader
 {
@@ -3508,6 +3656,8 @@ void FSceneRenderer::UpdateDownsampledDepthSurface()
 	RHISetColorWriteEnable(TRUE);
 #endif
 }
+
+#endif
 
 /**
 * Clears the scene color depth (stored in alpha channel) to max depth
@@ -3657,6 +3807,27 @@ UBOOL FSceneRenderer::ProcessVisible(
 	// Mark this entry in View.PrimitiveViewRelevanceMap as having been cached for this frame
 	ViewRelevance.bInitializedThisFrame = TRUE;
 
+#if UE3_RETAIL_TD
+	if (ViewRelevance.bStaticRelevance)
+	{
+		const FLOAT LODDistanceSquared = DistanceSquared * Square(View.LODDistanceFactor);
+		const FLOAT RadiusSquared = Square(CompactPrimitiveSceneInfo.Bounds.SphereRadius);
+		const TIndirectArray<FStaticMesh>& Meshes = CompactPrimitiveSceneInfo.PrimitiveSceneInfo->StaticMeshes;
+		for (INT MeshIndex = 0; MeshIndex < Meshes.Num(); ++MeshIndex)
+		{
+			const FStaticMesh& Mesh = Meshes(MeshIndex);
+			if (LODDistanceSquared >= Mesh.MinDrawDistanceSquared && LODDistanceSquared < Mesh.MaxDrawDistanceSquared)
+			{
+				View.StaticMeshVisibilityMap(Mesh.Id) = TRUE;
+				++View.NumVisibleStaticMeshElements;
+				if (Mesh.CastShadow && RadiusSquared > GMinScreenRadiusForShadowDepthSquared * LODDistanceSquared)
+				{
+					View.StaticMeshShadowDepthMap(Mesh.Id) = TRUE;
+				}
+			}
+		}
+	}
+#else
 	const UBOOL bShouldUpdateLODFading = GAllowScreenDoorFade && View.State != NULL && View.ViewOrigin.W > 0.0f;
 	if(ViewRelevance.bStaticRelevance)
 	{
@@ -3829,6 +4000,8 @@ UBOOL FSceneRenderer::ProcessVisible(
 		}
 #endif
 	}
+
+#endif
 
 	if(ViewRelevance.bDynamicRelevance)
 	{
@@ -4609,6 +4782,9 @@ BeginRenderingViewFamily
 static void RenderViewFamily_RenderThread( FSceneRenderer* SceneRenderer )
 {
     FMemMark MemStackMark(GRenderingThreadMemStack);
+#if UE3_RETAIL_TD
+	SceneRenderer->FrameNumber = ++GFrameNumberRenderThread;
+#endif
 
     {
 		SCOPE_CYCLE_COUNTER(STAT_TotalSceneRenderingTime);
@@ -4750,10 +4926,15 @@ void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily
 		UWorld* const World = Scene->GetWorld();
 		if(World)
 		{
-			if (Scene->NumUncachedStaticLightingInteractions && !World->GetWorldInfo()->bForceNoPrecomputedLighting)
+			if (Scene->NumUncachedStaticLightingInteractions
+#if !UE3_RETAIL_TD
+				&& !World->GetWorldInfo()->bForceNoPrecomputedLighting
+#endif
+				)
 			{
 				World->GetWorldInfo()->SetMapNeedsLightingFullyRebuilt(TRUE);
 			}
+#if !UE3_RETAIL_TD
 			World->GetWorldInfo()->bMapHasMultipleDominantLightsAffectingOnePrimitive = Scene->NumMultipleDominantLightInteractions > 0;
 
 			AWorldInfo* WorldInfo = World->GetWorldInfo();
@@ -4812,7 +4993,9 @@ void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily
 					}
 				}
 			}
+#endif
 		}
+#if !UE3_RETAIL_TD
 		else if( GUsingMobileRHI || WITH_EDITOR)
 		{
 			UBOOL bUsedMobileGamma = TRUE;
@@ -4832,6 +5015,7 @@ void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily
 
 			});
 		}
+#endif
 
 #if GEMINI_TODO
 		// We need to pass the scene's hit proxies through to the hit proxy consumer!
@@ -4844,12 +5028,14 @@ void BeginRenderingViewFamily(FCanvas* Canvas,const FSceneViewFamily* ViewFamily
 		// This is the only spot we change GFrameNumber, other places can only read.
 		++GFrameNumber;
 
+#if !UE3_RETAIL_TD
 		//increment on the render thread as well
 		ENQUEUE_UNIQUE_RENDER_COMMAND(
 			FIncrementFrameNumberRenderThread,
 		{
 			++GFrameNumberRenderThread;
 		});
+#endif
 
 		// Construct the scene renderer.  This copies the view family attributes into its own structures.
 		FSceneRenderer* SceneRenderer = ::new FSceneRenderer(ViewFamily, Canvas->GetHitProxyConsumer(), Canvas->GetFullTransform());
@@ -4970,6 +5156,7 @@ UBOOL FActorVisibilitySet::DebugVerifyHash(const AActor* VisibleActor)
  * @param bSceneColorIsDirty - TRUE if the current scene color needs a resolve
  * @return TRUE if anything was rendered
  */
+#if !UE3_RETAIL_TD
 UBOOL FSceneRenderer::RenderRadialBlur(UINT DPGIndex, UBOOL bSceneColorIsDirty)
 {
 	UBOOL bDirty = FALSE;
@@ -5032,6 +5219,7 @@ UBOOL FSceneRenderer::RenderRadialBlur(UINT DPGIndex, UBOOL bSceneColorIsDirty)
 
 	return bDirty;
 }
+#endif
 
 
 /** Helper function to capture scene renderers and properly protect the post process proxies that are held by the game thread and should not be deleted */

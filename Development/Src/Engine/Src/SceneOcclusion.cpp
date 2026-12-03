@@ -28,7 +28,9 @@ FOcclusionRandomStream GOcclusionRandomStream;
 /**
 * A vertex shader for rendering a texture on a simple element.
 */
+#if !UE3_RETAIL_TD
 template<UINT VerticesPerPrimitive>
+#endif
 class FOcclusionQueryVertexShader : public FGlobalShader
 {
 	DECLARE_SHADER_TYPE(FOcclusionQueryVertexShader,Global);
@@ -41,11 +43,13 @@ public:
 	}
 	FOcclusionQueryVertexShader() {}
 
+#if !UE3_RETAIL_TD
 	static void ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
 	{
 		FVertexFactory::ModifyCompilationEnvironment(Platform, OutEnvironment);
 		OutEnvironment.Definitions.Set(TEXT("VERTICES_PER_PRIMITIVE_INSTANCE"),*FString::Printf(TEXT("%u"),VerticesPerPrimitive));
 	}
+#endif
 
 	virtual UBOOL Serialize(FArchive& Ar)
 	{
@@ -58,10 +62,24 @@ public:
 	}
 };
 
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT RetailOcclusionShaderMinPackageVersion = 502;
+constexpr INT RetailOcclusionShaderMinLicenseeVersion = 40;
+}
+FGlobalShaderType FOcclusionQueryVertexShader::StaticType(
+	TEXT("FOcclusionQueryVertexShader"), TEXT("OcclusionQueryVertexShader"), TEXT("Main"), SF_Vertex,
+	RetailOcclusionShaderMinPackageVersion, RetailOcclusionShaderMinLicenseeVersion,
+	FOcclusionQueryVertexShader::ConstructSerializedInstance, FOcclusionQueryVertexShader::ConstructCompiledInstance,
+	FOcclusionQueryVertexShader::ModifyCompilationEnvironment, FOcclusionQueryVertexShader::ShouldCache);
+#else
 // default, non-instanced shader implementation
 IMPLEMENT_SHADER_TYPE(template<>,FOcclusionQueryVertexShader<0>,TEXT("OcclusionQueryVertexShader"),TEXT("Main"),SF_Vertex,0,0);
 // cube instances shader implementation
 IMPLEMENT_SHADER_TYPE(template<>,FOcclusionQueryVertexShader<NUM_CUBE_VERTICES>,TEXT("OcclusionQueryVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+
+#endif
 
 /**
 * The occlusion query position-only vertex declaration resource type.
@@ -505,6 +523,89 @@ UBOOL FSceneViewState::IsShadowOccluded(const UPrimitiveComponent* Primitive, co
 	}
 }
 
+#if UE3_RETAIL_TD
+UBOOL FSceneViewState::UpdatePrimitiveOcclusion(
+	const FPrimitiveSceneInfoCompact& Primitive,
+	FViewInfo& View,
+	FLOAT CurrentRealTime,
+	UBOOL& bOutPrimitiveIsDefinitelyUnoccluded)
+{
+	const UINT DPG = Primitive.bHasViewDependentDPG
+		? Primitive.Proxy->GetDepthPriorityGroup(&View) : Primitive.StaticDepthPriorityGroup;
+	const UBOOL bOccludable = DPG == SDPG_World || Primitive.Component->bForceOcclusionTest;
+	FPrimitiveOcclusionHistory* History = PrimitiveOcclusionHistorySet.Find(Primitive.Component);
+	UBOOL bOccluded = FALSE;
+	UBOOL bDefinite = FALSE;
+
+	if (!History)
+	{
+		History = &PrimitiveOcclusionHistorySet(PrimitiveOcclusionHistorySet.Add(FPrimitiveOcclusionHistory(Primitive.Component)));
+		bDefinite = !bOccludable;
+	}
+	else
+	{
+		if (View.bIgnoreExistingQueries)
+		{
+			bDefinite = View.bDisableQuerySubmissions;
+		}
+		else if (bOccludable)
+		{
+			if (IsValidRef(History->PendingOcclusionQuery))
+			{
+				DWORD NumPixels;
+				if (RHIGetOcclusionQueryResult(History->PendingOcclusionQuery, NumPixels, TRUE))
+				{
+					bOccluded = NumPixels == 0;
+					bDefinite = TRUE;
+					History->LastPixelsPercentage = NumPixels / (View.SizeX * View.SizeY);
+				}
+			}
+			else
+			{
+				bOccluded = CurrentRealTime > History->LastVisibleTime + GEngine->PrimitiveProbablyVisibleTime;
+				History->LastPixelsPercentage = bOccluded ? 0.0f : 1.0f;
+			}
+		}
+		else
+		{
+			bDefinite = TRUE;
+		}
+		OcclusionQueryPool.ReleaseQuery(History->PendingOcclusionQuery);
+	}
+	History->LastConsideredTime = CurrentRealTime;
+
+	if (!View.bDisableQuerySubmissions && bOccludable)
+	{
+		const FVector Extent = Primitive.Bounds.BoxExtent * OCCLUSION_SLOP + FVector(OCCLUSION_SLOP);
+		const FLOAT Radius = Primitive.Bounds.SphereRadius * OCCLUSION_SLOP + OCCLUSION_SLOP;
+		const FVector& Origin = Primitive.Bounds.Origin;
+		const UBOOL bCanQuery = View.bHasNearClippingPlane
+			? View.NearClippingPlane.PlaneDot(Origin) < -FBoxPushOut(View.NearClippingPlane, Extent)
+			: Radius < HALF_WORLD_MAX;
+		if (!bCanQuery)
+		{
+			bOccluded = FALSE;
+			bDefinite = TRUE;
+		}
+		else if (Primitive.bAllowApproximateOcclusion && bOccluded)
+		{
+			History->PendingOcclusionQuery = View.GroupedOcclusionQueries.BatchPrimitive(Origin, Extent);
+		}
+		else if (!Primitive.bAllowApproximateOcclusion || !bDefinite || ShouldRequeryUnoccludedPrimitive())
+		{
+			History->PendingOcclusionQuery = View.IndividualOcclusionQueries.BatchPrimitive(Origin, Extent);
+		}
+	}
+
+	bOutPrimitiveIsDefinitelyUnoccluded = bDefinite && !bOccluded;
+	if (bOutPrimitiveIsDefinitelyUnoccluded)
+	{
+		History->LastVisibleTime = CurrentRealTime;
+	}
+	return bOccluded;
+}
+#endif
+
 /**
  *	Retrieves the percentage of the views render target the primitive touched last time it was rendered.
  *
@@ -647,6 +748,7 @@ FOcclusionQueryRHIParamRef FOcclusionQueryBatcher::BatchPrimitive(const FVector&
 void FSceneRenderer::BeginOcclusionTests()
 {
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_BeginOcclusionTestsTime, !bIsSceneCapture);
+#if !UE3_RETAIL_TD
 	const UBOOL bUseDownsampledDepth = IsValidRef(GSceneRenderTargets.GetSmallDepthSurface()) && GSceneRenderTargets.UseDownsizedOcclusionQueries();
 	if (bUseDownsampledDepth)
 	{
@@ -660,6 +762,7 @@ void FSceneRenderer::BeginOcclusionTests()
 #endif
 	}
 	else
+#endif
 	{
 		// Use the full resolution depth buffer
 		GSceneRenderTargets.BeginRenderingSceneColor();
@@ -674,6 +777,7 @@ void FSceneRenderer::BeginOcclusionTests()
 		RHISetViewParameters(View);
 		RHISetMobileHeightFogParams(View.HeightFogParams);
 
+#if !UE3_RETAIL_TD
 		if (bUseDownsampledDepth)
 		{
 			const UINT DownsampledX = appTrunc(View.RenderTargetX / GSceneRenderTargets.GetSmallColorDepthDownsampleFactor());
@@ -685,6 +789,7 @@ void FSceneRenderer::BeginOcclusionTests()
 			RHISetViewport(DownsampledX, DownsampledY, 0.0f, DownsampledX + DownsampledSizeX, DownsampledY + DownsampledSizeY, 1.0f);
 		}
 		else
+#endif
 		{
 			RHISetViewport(View.RenderTargetX,View.RenderTargetY,0.0f,View.RenderTargetX + View.RenderTargetSizeX,View.RenderTargetY + View.RenderTargetSizeY,1.0f);
 		}
@@ -697,7 +802,11 @@ void FSceneRenderer::BeginOcclusionTests()
 				SCOPED_DRAW_EVENT(EventShadowQueries)(DEC_SCENE_ITEMS,TEXT("ShadowFrustumQueries"));
 
 				// Lookup the vertex shader.
+#if UE3_RETAIL_TD
+				TShaderMapRef<FOcclusionQueryVertexShader> VertexShader(GetGlobalShaderMap());
+#else
 				TShaderMapRef<FOcclusionQueryVertexShader<0> > VertexShader(GetGlobalShaderMap());
+#endif
 
 				// Issue this frame's occlusion queries (occlusion queries from last frame may still be in flight)
 				typedef TMap<FSceneViewState::FProjectedShadowKey, FOcclusionQueryRHIRef> TShadowOcclusionQueryMap;
@@ -857,9 +966,11 @@ void FSceneRenderer::BeginOcclusionTests()
 	    }
     }
 
+#if !UE3_RETAIL_TD
 	if (bUseDownsampledDepth)
 	{
 		// Restore default render target
 		GSceneRenderTargets.BeginRenderingSceneColor();
 	}
+#endif
 }

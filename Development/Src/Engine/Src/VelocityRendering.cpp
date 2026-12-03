@@ -807,6 +807,13 @@ void FSceneRenderer::RenderVelocities(UINT DPGIndex)
 			const FRasterizerStateInitializerRHI RasterState = { FM_Solid,CM_CW, DepthBias, 0.0f, TRUE };
 			RHISetRasterizerStateImmediate( RasterState);
 
+#if UE3_RETAIL_TD
+			for (TConstSetBitIterator<SceneRenderingBitArrayAllocator> VisibleMesh(View.StaticMeshVisibilityMap); VisibleMesh; ++VisibleMesh)
+			{
+				const INT MeshId = VisibleMesh.GetIndex();
+				View.StaticMeshVelocityMap(MeshId) = !Scene->StaticMeshes(MeshId)->PrimitiveSceneInfo->bStaticShadowing;
+			}
+#endif
 			// Draw velocities for movable static meshes.
 			bWroteVelocities |= Scene->DPGs[DPGIndex].VelocityDrawList.DrawVisible(View,View.StaticMeshVelocityMap);
 

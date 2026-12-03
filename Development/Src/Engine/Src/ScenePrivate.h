@@ -70,7 +70,7 @@ enum { SDPG_MAX_SceneRender = SDPG_PostProcess };
 /** Twice the above, used to approximate the full computation **/
 #define OCCLUSION_SLOP2 (2.2f)
 
-#if WITH_SLI
+#if WITH_SLI && !UE3_RETAIL_TD
 /** Holds information about a single primitive's occlusion. */
 class FPrimitiveOcclusionHistory
 {
@@ -162,16 +162,20 @@ public:
 	 */
 	FLOAT LastPixelsPercentage;
 
+#if !UE3_RETAIL_TD
 	/** whether or not this primitive was grouped the last time it was queried */
 	UBOOL bGroupedQuery;
+#endif
 
 	/** Initialization constructor. */
 	FORCEINLINE FPrimitiveOcclusionHistory(const UPrimitiveComponent* InPrimitive = NULL):
 		Primitive(InPrimitive),
 		LastVisibleTime(0.0f),
 		LastConsideredTime(0.0f),
-		LastPixelsPercentage(0.0f),
-		bGroupedQuery(FALSE)
+		LastPixelsPercentage(0.0f)
+#if !UE3_RETAIL_TD
+		, bGroupedQuery(FALSE)
+#endif
 	{
 	}
 	template<class TOcclusionQueryPool> // here we use a template just to allow this to be inlined without sorting out the header order
@@ -515,6 +519,13 @@ public:
 	}
 #endif
 
+#if UE3_RETAIL_TD
+	UBOOL UpdatePrimitiveOcclusion(
+		const FPrimitiveSceneInfoCompact& Primitive,
+		FViewInfo& View,
+		FLOAT CurrentRealTime,
+		UBOOL& bOutPrimitiveIsDefinitelyUnoccluded);
+#else
 	/**
 	 * Checks whether a primitive is occluded this frame.  Also updates the occlusion history for the primitive.
 	 * @param Primitive - The primitive to perform the occlusion query for; this is a template parameter which should have the following interface:
@@ -767,6 +778,7 @@ public:
 
 		return bIsOccluded;
 	}
+#endif
 
 	/**
 	 * Checks whether a shadow is occluded this frame.

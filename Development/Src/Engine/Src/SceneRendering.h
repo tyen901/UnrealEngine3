@@ -1281,7 +1281,11 @@ private:
 	 *
 	 * @return The views that we want to render the children primitives in
 	 */
+#if UE3_RETAIL_TD
+	void ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo);
+#else
 	BYTE ProcessPrimitiveCullingInner(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo, BYTE ValidViews, BYTE FullyInViews, INT Depth);
+#endif
 
 	/**
 	 * Updates screen door fading for a primitive.  Called during the primitive culling phase.

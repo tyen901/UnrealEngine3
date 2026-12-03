@@ -99,7 +99,7 @@ void appInitShowFlags()
 	SHOW_ViewMode_Mask = SHOW_ViewMode_Mask_Part1 | SHOW_ViewMode_Mask_Part2;
 }
 
-#if WITH_SLI
+#if WITH_SLI && !UE3_RETAIL_TD
 void FPrimitiveOcclusionHistory::ReleaseQueries(FOcclusionQueryPool& Pool)
 {
 	for (INT QueryIndex = 0; QueryIndex < NumBufferedFrames; QueryIndex++)
