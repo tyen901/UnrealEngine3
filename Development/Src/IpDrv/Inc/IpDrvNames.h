@@ -21,28 +21,12 @@
 #endif
 
 
-#if defined(UE3_RETAIL_IPDRV_STARTUP_NAMES)
-AUTOGENERATE_NAME(GetPlayerNicknameFromIndex)
-AUTOGENERATE_NAME(GetPlayerUniqueNetIdFromIndex)
-AUTOGENERATE_NAME(OnArbitrationRegistrationComplete)
-AUTOGENERATE_NAME(OnCancelFindOnlineGamesComplete)
-AUTOGENERATE_NAME(OnCreateOnlineGameComplete)
-AUTOGENERATE_NAME(OnDestroyOnlineGameComplete)
-AUTOGENERATE_NAME(OnEndOnlineGameComplete)
-AUTOGENERATE_NAME(OnFindOnlineGamesComplete)
-AUTOGENERATE_NAME(OnGameInviteAccepted)
-AUTOGENERATE_NAME(OnJoinOnlineGameComplete)
-AUTOGENERATE_NAME(OnRegisterPlayerComplete)
-AUTOGENERATE_NAME(OnStartOnlineGameComplete)
-AUTOGENERATE_NAME(OnUnregisterPlayerComplete)
-#else
 AUTOGENERATE_NAME(Accepted)
 AUTOGENERATE_NAME(Closed)
 AUTOGENERATE_NAME(DestroyBeacon)
 AUTOGENERATE_NAME(FinishedAsyncUncompression)
 AUTOGENERATE_NAME(GetMatchTypeForPlaylistId)
 AUTOGENERATE_NAME(GetPlayerNicknameFromIndex)
-AUTOGENERATE_NAME(GetPlayerUniqueNetIdFromIndex)
 AUTOGENERATE_NAME(Init)
 AUTOGENERATE_NAME(OnAllPendingPlayersConnected)
 AUTOGENERATE_NAME(OnArbitrationRegistrationComplete)
@@ -116,7 +100,6 @@ AUTOGENERATE_NAME(SendPlaylistPopulationUpdate)
 AUTOGENERATE_NAME(SendText)
 AUTOGENERATE_NAME(UnregisterParty)
 AUTOGENERATE_NAME(UnregisterPartyMembers)
-#endif
 
 #ifdef DEFINED_NAME_MACRO
 #undef DEFINED_NAME_MACRO

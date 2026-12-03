@@ -16,13 +16,9 @@
 -----------------------------------------------------------------------------*/
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-#define NAMES_ONLY
 #define AUTOGENERATE_NAME(Name) FName IPDRV_##Name;
-#define UE3_RETAIL_IPDRV_STARTUP_NAMES
-#include "IpDrvNames.h"
-#undef UE3_RETAIL_IPDRV_STARTUP_NAMES
+#include "IpDrvRetailNames.inl"
 #undef AUTOGENERATE_NAME
-#undef NAMES_ONLY
 #else
 #define STATIC_LINKING_MOJO 1
 
@@ -122,13 +118,9 @@ void AutoInitializeRegistrantsIpDrv(INT& Lookup)
 
 void AutoGenerateNamesIpDrv()
 {
-#define NAMES_ONLY
 #define AUTOGENERATE_NAME(Name) IPDRV_##Name = FName(TEXT(#Name));
-#define UE3_RETAIL_IPDRV_STARTUP_NAMES
-#include "IpDrvNames.h"
-#undef UE3_RETAIL_IPDRV_STARTUP_NAMES
+#include "IpDrvRetailNames.inl"
 #undef AUTOGENERATE_NAME
-#undef NAMES_ONLY
 }
 
 #else

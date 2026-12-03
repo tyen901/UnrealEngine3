@@ -7,9 +7,11 @@
 #if WITH_UE3_NETWORKING
 
 IMPLEMENT_CLASS(UOnlineGameInterfaceImpl);
+#if UE3_RETAIL_NATIVE_LOOKUP
 
 static_assert(sizeof(UOnlineGameInterfaceImpl) == 328);
 static_assert(sizeof(FSessionInfo) == 20);
+#endif
 
 /**
  * Ticks this object to update any async tasks
@@ -419,11 +421,16 @@ UBOOL UOnlineGameInterfaceImpl::CancelFindOnlineGames(void)
  * until the OnCreateOnlineGameComplete delegate is called.
  *
  * @param HostingPlayerNum the index of the player hosting the match
+ * @param SessionName the name of the session being created
  * @param NewGameSettings the settings to use for the new game session
  *
  * @return true if successful creating the session, false otherwsie
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum, UOnlineGameSettings* NewGameSettings)
+#else
+UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum,FName SessionName,UOnlineGameSettings* NewGameSettings)
+#endif
 {
 	check(OwningSubsystem && "Was this object created and initialized properly?");
 	DWORD Return = E_FAIL;
@@ -462,7 +469,11 @@ UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum, UOnlineG
 			// Update the game state if successful
 			if (Return == S_OK || Return == ERROR_IO_PENDING)
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
 				CurrentGameState = OGS_Pending;
+#else
+				GameSettings->GameState = OGS_Pending;
+#endif
 			}
 		}
 		else
@@ -477,7 +488,11 @@ UBOOL UOnlineGameInterfaceImpl::CreateOnlineGame(BYTE HostingPlayerNum, UOnlineG
 
 	if (Return != ERROR_IO_PENDING)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
 		FAsyncTaskDelegateResults Params(Return);
+#else
+		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+#endif
 		TriggerOnlineDelegates(this,CreateOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -505,7 +520,11 @@ DWORD UOnlineGameInterfaceImpl::CreateLanGame(BYTE HostingPlayerNum)
 
 		if (Return == S_OK)
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
 			CurrentGameState = OGS_Pending;
+#else
+			GameSettings->GameState = OGS_Pending;
+#endif
 		}
 	}
 
@@ -529,10 +548,15 @@ DWORD UOnlineGameInterfaceImpl::CreateLanGame(BYTE HostingPlayerNum)
  * NOTE: online game de-registration is an async process and does not complete
  * until the OnDestroyOnlineGameComplete delegate is called.
  *
+ * @param SessionName the name of the session being destroyed
  *
  * @return true if successful destroying the session, false otherwsie
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame()
+#else
+UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame(FName SessionName)
+#endif
 {
 	DWORD Return = E_FAIL;
 	// Don't shut down if it isn't valid
@@ -553,9 +577,17 @@ UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame()
 		}
 
 		// Update the game state if successful
+#if UE3_RETAIL_NATIVE_LOOKUP
 		if (Return == S_OK || Return == ERROR_IO_PENDING)
+#else
+		if (GameSettings != NULL && (Return == S_OK || Return == ERROR_IO_PENDING))
+#endif
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
 			CurrentGameState = OGS_NoSession;
+#else
+			GameSettings->GameState = OGS_NoSession;
+#endif
 		}
 	}
 	else
@@ -566,7 +598,11 @@ UBOOL UOnlineGameInterfaceImpl::DestroyOnlineGame()
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Fire the delegate off immediately
+#if UE3_RETAIL_NATIVE_LOOKUP
 		FAsyncTaskDelegateResults Params(Return);
+#else
+		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+#endif
 		TriggerOnlineDelegates(this,DestroyOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -773,11 +809,16 @@ UBOOL UOnlineGameInterfaceImpl::FreeSearchResults(UOnlineGameSearch* Search)
  * Joins the game specified
  *
  * @param PlayerNum the index of the player searching for a match
+ * @param SessionName the name of the session being joined
  * @param DesiredGame the desired game to join
  *
  * @return true if the call completed successfully, false otherwise
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGameSearchResult& DesiredGame)
+#else
+UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum,FName SessionName,const FOnlineGameSearchResult& DesiredGame)
+#endif
 {
 	DWORD Return = E_FAIL;
 	// Don't join a session if already in one or hosting one
@@ -786,12 +827,22 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGame
 		// Make the selected game our current game settings
 		GameSettings = DesiredGame.GameSettings;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		if (GameSettings != NULL)
+#endif
 		{
 			Return = S_OK;
 
 			// Create an empty session and fill it based upon game type
+#if UE3_RETAIL_NATIVE_LOOKUP
 			SessionInfo = new FSessionInfo(E_NoInit);
 			appMemcpy(static_cast<void*>(SessionInfo),DesiredGame.PlatformData,sizeof(FSessionInfo));
+#else
+			SessionInfo = CreateSessionInfo();
+			// Copy the session info over
+			// @note: clang warns about overwriting the vtable here, the (void*) cast allows it
+			appMemcpy((void*)SessionInfo,DesiredGame.PlatformData,GetSessionInfoSize());
+#endif
 			// The session info is created/filled differently depending on type
 			if (GameSettings->bIsLanMatch == FALSE)
 			{
@@ -801,7 +852,11 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGame
 			{
 				// Register all local talkers for voice
 				RegisterLocalTalkers();
+#if UE3_RETAIL_NATIVE_LOOKUP
 				FAsyncTaskDelegateResults Params(S_OK);
+#else
+				FAsyncTaskDelegateResultsNamedSession Params(SessionName,S_OK);
+#endif
 				TriggerOnlineDelegates(this,JoinOnlineGameCompleteDelegates,&Params);
 			}
 
@@ -809,7 +864,11 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGame
 			if (Return == S_OK || Return == ERROR_IO_PENDING)
 			{
 				// Set the state so that StartOnlineGame() can work
+#if UE3_RETAIL_NATIVE_LOOKUP
 				CurrentGameState = OGS_Pending;
+#else
+				GameSettings->GameState = OGS_Pending;
+#endif
 			}
 		}
 
@@ -825,7 +884,11 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGame
 
 	if (Return != ERROR_IO_PENDING)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
 		FAsyncTaskDelegateResults Params(Return);
+#else
+		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+#endif
 		TriggerOnlineDelegates(this,JoinOnlineGameCompleteDelegates,&Params);
 	}
 	debugf(NAME_DevOnline, TEXT("JoinOnlineGame  Return:0x%08X"), Return);
@@ -835,10 +898,15 @@ UBOOL UOnlineGameInterfaceImpl::JoinOnlineGame(BYTE PlayerNum, const FOnlineGame
 /**
  * Marks an online game as in progress (as opposed to being in lobby)
  *
+ * @param SessionName the name of the session that is being started
  *
  * @return true if the call succeeds, false otherwise
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
+#else
+UBOOL UOnlineGameInterfaceImpl::StartOnlineGame(FName SessionName)
+#endif
 {
 	DWORD Return = E_FAIL;
 	if (GameSettings != NULL && SessionInfo != NULL)
@@ -847,13 +915,21 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
 		if (GameSettings->bIsLanMatch == FALSE)
 		{
 			// Can't start a match multiple times
+#if UE3_RETAIL_NATIVE_LOOKUP
 			if (CurrentGameState == OGS_Pending || CurrentGameState == OGS_Ended)
+#else
+			if (GameSettings->GameState == OGS_Pending || GameSettings->GameState == OGS_Ended)
+#endif
 			{
 				Return = StartInternetGame();
 			}
 			else
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
 				debugf(NAME_Error, TEXT("Can't start an online game in state %i"), CurrentGameState);
+#else
+				debugf(NAME_Error, TEXT("Can't start an online game in state %i"), GameSettings->GameState);
+#endif
 			}
 		}
 		else
@@ -869,7 +945,11 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
 		// Update the game state if successful
 		if (Return == S_OK || Return == ERROR_IO_PENDING)
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
 			CurrentGameState = OGS_InProgress;
+#else
+			GameSettings->GameState = OGS_InProgress;
+#endif
 		}
 	}
 	else
@@ -880,7 +960,11 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Indicate that the start completed
+#if UE3_RETAIL_NATIVE_LOOKUP
 		FAsyncTaskDelegateResults Params(Return);
+#else
+		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+#endif
 		TriggerOnlineDelegates(this,StartOnlineGameCompleteDelegates,&Params);
 	}
 	return Return == S_OK || Return == ERROR_IO_PENDING;
@@ -889,10 +973,15 @@ UBOOL UOnlineGameInterfaceImpl::StartOnlineGame()
 /**
  * Marks an online game as having been ended
  *
+ * @param SessionName the name of the session being ended
  *
  * @return true if the call succeeds, false otherwise
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::EndOnlineGame()
+#else
+UBOOL UOnlineGameInterfaceImpl::EndOnlineGame(FName SessionName)
+#endif
 {
 	DWORD Return = E_FAIL;
 	if (GameSettings != NULL && SessionInfo != NULL)
@@ -901,25 +990,46 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame()
 		if (GameSettings->bIsLanMatch == FALSE)
 		{
 			// Can't end a match that isn't in progress
+#if UE3_RETAIL_NATIVE_LOOKUP
 			if (CurrentGameState == OGS_InProgress)
+#else
+			if (GameSettings->GameState == OGS_InProgress)
+#endif
 			{
 				Return = EndInternetGame();
 			}
 			else
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
 				debugf(NAME_DevOnline, TEXT("Can't end an online game in state %i"), CurrentGameState);
+#else
+				debugf(NAME_DevOnline, TEXT("Can't end an online game in state %i"), GameSettings->GameState);
+#endif
 			}
 		}
 		else
 		{
 			Return = S_OK;
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			// If the session should be advertised and the lan beacon was destroyed, recreate
+			if (GameSettings->bShouldAdvertise &&
+				LanBeacon == NULL)
+			{
+				// Recreate the beacon
+				Return = StartLanBeacon();
+			}
+#endif
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
 		if (Return == ERROR_IO_PENDING)
 		{
 			CurrentGameState = OGS_Ending;
 			return TRUE;
 		}
+#else
+		GameSettings->GameState = (Return == ERROR_IO_PENDING ? OGS_Ending : OGS_Ended);
+#endif
 	}
 	else
 	{
@@ -930,10 +1040,16 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame()
 	if (Return != ERROR_IO_PENDING)
 	{
 		// Just trigger the delegate as having failed
+#if UE3_RETAIL_NATIVE_LOOKUP
 		FAsyncTaskDelegateResults Params(Return);
+#else
+		FAsyncTaskDelegateResultsNamedSession Params(SessionName,Return);
+#endif
 		TriggerOnlineDelegates(this,EndOnlineGameCompleteDelegates,&Params);
 	}
+#if UE3_RETAIL_NATIVE_LOOKUP
 	CurrentGameState = OGS_Ended;
+#endif
 	return Return == S_OK || Return == ERROR_IO_PENDING;
 }
 
@@ -941,11 +1057,16 @@ UBOOL UOnlineGameInterfaceImpl::EndOnlineGame()
  * Returns the platform specific connection information for joining the match.
  * Call this function from the delegate of join completion
  *
+ * @param SessionName the name of the session that is being resolved
  * @param ConnectInfo the out var containing the platform specific connection information
  *
  * @return true if the call was successful, false otherwise
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FString& ConnectInfo)
+#else
+UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FName SessionName,FString& ConnectInfo)
+#endif
 {
 	UBOOL bOk = FALSE;
 	if (SessionInfo != NULL)
@@ -961,5 +1082,113 @@ UBOOL UOnlineGameInterfaceImpl::GetResolvedConnectString(FString& ConnectInfo)
 	return bOk;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+/**
+ * Serializes the platform specific data into the provided buffer for the specified search result
+ *
+ * @param DesiredGame the game to copy the platform specific data for
+ * @param PlatformSpecificInfo the buffer to fill with the platform specific information
+ *
+ * @return true if successful serializing the data, false otherwise
+ */
+UBOOL UOnlineGameInterfaceImpl::ReadPlatformSpecificSessionInfo(const FOnlineGameSearchResult& DesiredGame,BYTE* PlatformSpecificInfo)
+{
+	DWORD Return = E_FAIL;
+	if (DesiredGame.GameSettings && DesiredGame.PlatformData)
+	{
+		if (DesiredGame.GameSettings->bIsLanMatch == FALSE)
+		{
+			Return = ReadPlatformSpecificInternetSessionInfo(DesiredGame,PlatformSpecificInfo);
+		}
+		else
+		{
+			FNboSerializeToBuffer Buffer(80);
+			FSessionInfo* SessionInfo = (FSessionInfo*)DesiredGame.PlatformData;
+			// Write the connection data
+			Buffer << SessionInfo->HostAddr;
+			if (Buffer.GetByteCount() <= 80)
+			{
+				// Copy the built up data
+				appMemcpy(PlatformSpecificInfo,Buffer.GetRawBuffer(0),Buffer.GetByteCount());
+				Return = S_OK;
+			}
+			else
+			{
+				debugf(NAME_DevOnline,
+					TEXT("Platform data is larger (%d) than the supplied buffer (80)"),
+					Buffer.GetByteCount());
+			}
+		}
+	}
+	return Return == S_OK;
+}
+
+/**
+ * Creates a search result out of the platform specific data and adds that to the specified search object
+ *
+ * @param SearchingPlayerNum the index of the player searching for a match
+ * @param SearchSettings the desired search to bind the session to
+ * @param PlatformSpecificInfo the platform specific information to convert to a server object
+ *
+ * @return true if successful searching for sessions, false otherwise
+ */
+UBOOL UOnlineGameInterfaceImpl::BindPlatformSpecificSessionToSearch(BYTE SearchingPlayerNum,UOnlineGameSearch* SearchSettings,BYTE* PlatformSpecificInfo)
+{
+	DWORD Return = E_FAIL;
+	// Verify that we have valid search settings
+	if (SearchSettings != NULL)
+	{
+		// Don't start another while in progress or multiple entries for the
+		// same server will show up in the server list
+		if ((GameSearch && GameSearch->bIsSearchInProgress == FALSE) ||
+			GameSearch == NULL)
+		{
+			// Free up previous results, if present
+			if (SearchSettings->Results.Num())
+			{
+				FreeSearchResults(SearchSettings);
+			}
+			GameSearch = SearchSettings;
+			// Check for master server or lan query
+			if (SearchSettings->bIsLanQuery == FALSE)
+			{
+				Return = BindPlatformSpecificSessionToInternetSearch(SearchingPlayerNum,SearchSettings,PlatformSpecificInfo);
+			}
+			else
+			{
+				// Create an object that we'll copy the data to
+				UOnlineGameSettings* NewServer = ConstructObject<UOnlineGameSettings>(
+					GameSearch->GameSettingsClass);
+				if (NewServer != NULL)
+				{
+					// Add space in the search results array
+					INT NewSearch = GameSearch->Results.Add();
+					FOnlineGameSearchResult& Result = GameSearch->Results(NewSearch);
+					// Link the settings to this result
+					Result.GameSettings = NewServer;
+					// Allocate and read the session data
+					FSessionInfo* SessInfo = new FSessionInfo(E_NoInit);
+					// Read the serialized data from the buffer
+					FNboSerializeFromBuffer Buffer(PlatformSpecificInfo,64);
+					// Read the connection data
+					Buffer >> SessInfo->HostAddr;
+					// Store this in the results
+					Result.PlatformData = SessInfo;
+					Return = S_OK;
+				}
+			}
+		}
+		else
+		{
+			debugf(NAME_DevOnline,TEXT("Ignoring game bind to search request while a search is pending"));
+		}
+	}
+	else
+	{
+		debugf(NAME_Error,TEXT("Can't bind to a search that is null"));
+	}
+	return Return == S_OK;
+}
+#endif
 
 #endif	//#if WITH_UE3_NETWORKING

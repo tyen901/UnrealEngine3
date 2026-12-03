@@ -196,7 +196,14 @@ class FUncompressAsyncWorker;
 #include "VoiceInterface.h"
 // Common code shared across all platforms for the online subsystem
 #include "OnlineSubsystemUtilities.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#define AUTOGENERATE_NAME(Name) extern FName IPDRV_##Name;
+#include "IpDrvRetailNames.inl"
+#undef AUTOGENERATE_NAME
+#include "../../../Retail/Src/IpDrv/Inc/IpDrvClasses.h"
+#else
 #include "IpDrvClasses.h"
+#endif
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 #include "IpDrvUIPrivateClasses.h"
