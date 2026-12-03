@@ -485,6 +485,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UIDynamicFieldCollections.cpp"
         "${stock_ue3}/Engine/Src/UIDynamicFieldProviderNative.cpp"
         "${stock_ue3}/Engine/Src/UIComponent.cpp"
+        "${stock_ue3}/Engine/Src/SceneDataStore.cpp"
         "${stock_ue3}/Engine/Src/UIScene.cpp"
         "${stock_ue3}/Engine/Src/UnIn.cpp"
         "${stock_ue3}/Engine/Src/UnEngineNames.cpp"

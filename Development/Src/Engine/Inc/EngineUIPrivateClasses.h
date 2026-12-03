@@ -165,6 +165,52 @@ public:
     DECLARE_ABSTRACT_CLASS(UUIListElementProvider,UInterface,CLASS_Interface,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIListElementProvider)
 };
+struct FUIProviderFieldValue;
+struct FUIListItem;
+
+struct FUIListSortingParameters
+{
+	INT PrimaryIndex;
+	INT SecondaryIndex;
+	BITFIELD bReversePrimarySorting:1;
+	BITFIELD bReverseSecondarySorting:1;
+	BITFIELD bCaseSensitive:1;
+	BITFIELD bIntSortPrimary:1;
+	BITFIELD bIntSortSecondary:1;
+	BITFIELD bFloatSortPrimary:1;
+	BITFIELD bFloatSortSecondary:1;
+};
+
+class IUIListElementCellProvider
+{
+protected:
+	virtual ~IUIListElementCellProvider() {}
+
+public:
+	typedef UUIListElementCellProvider UClassType;
+	virtual UObject* GetUObjectInterfaceUIListElementCellProvider() = 0;
+	virtual void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) = 0;
+	virtual UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) = 0;
+	virtual UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+		FUIProviderFieldValue& OutValue, INT ArrayIndex = INDEX_NONE) = 0;
+};
+
+class IUIListElementProvider
+{
+protected:
+	virtual ~IUIListElementProvider() {}
+
+public:
+	typedef UUIListElementProvider UClassType;
+	virtual UObject* GetUObjectInterfaceUIListElementProvider() = 0;
+	virtual TArray<FName> GetElementProviderTags() = 0;
+	virtual INT GetElementCount(FName FieldName) = 0;
+	virtual UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) = 0;
+	virtual UBOOL SortListElements(FName FieldName, TArray<FUIListItem>& Items, const FUIListSortingParameters& Params);
+	virtual UBOOL IsElementEnabled(FName FieldName, INT CollectionIndex);
+	virtual TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) = 0;
+	virtual TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) = 0;
+};
 #endif
 
 class UUIDataProvider : public UUIRoot
@@ -182,6 +228,9 @@ public:
 	virtual UBOOL GetFieldValueFromScript(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
 	virtual UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
 	virtual UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
+	virtual void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields);
+	virtual UUIDataProvider* GetDefaultDataProvider();
+	static UBOOL ParseNextDataTag(FString& FieldReference, FString& OutTag);
 	DECLARE_FUNCTION(execGetFieldValueFromScript);
 #endif
 
@@ -593,6 +642,10 @@ public:
 	 *							associated with a particular player; NULL if this is a global data store.
 	 */
 	virtual void OnUnregister( class ULocalPlayer* PlayerOwner );
+
+#if UE3_RETAIL_TD
+	virtual TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName);
+#endif
 
 	/**
 	 * Retrieves the tag used for referencing this data store.  Normally corresponds to Tag, but may be different for some special

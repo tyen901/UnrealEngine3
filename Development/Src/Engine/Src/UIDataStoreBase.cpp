@@ -60,6 +60,38 @@ UBOOL UUIDataProvider::SetFieldValue(const FString& FieldName, const FUIProvider
 	return Params.ReturnValue;
 }
 
+void UUIDataProvider::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	static const FName FunctionName(TEXT("GetSupportedScriptFields"));
+	TArray<FUIDataProviderField> Params = OutFields;
+	ProcessEvent(FindFunctionChecked(FunctionName), &Params);
+	OutFields = Params;
+}
+
+UUIDataProvider* UUIDataProvider::GetDefaultDataProvider()
+{
+	return this;
+}
+
+UBOOL UUIDataProvider::ParseNextDataTag(FString& FieldReference, FString& OutTag)
+{
+	INT Separator = FieldReference.InStr(TEXT(":"));
+	if (Separator == INDEX_NONE)
+	{
+		Separator = FieldReference.InStr(TEXT("."));
+	}
+	if (Separator == INDEX_NONE)
+	{
+		OutTag = FieldReference;
+		FieldReference.Empty();
+		return FALSE;
+	}
+
+	OutTag = FieldReference.Left(Separator);
+	FieldReference = FieldReference.Mid(Separator + 1);
+	return TRUE;
+}
+
 DECLARE_FUNCTION(UUIDataProvider::execGetFieldValueFromScript)
 {
 	P_GET_STR(FieldName);
@@ -67,6 +99,11 @@ DECLARE_FUNCTION(UUIDataProvider::execGetFieldValueFromScript)
 	P_GET_INT_OPTX(ArrayIndex,INDEX_NONE);
 	P_FINISH;
 	*(UBOOL*)Result = GetFieldValueFromScript(FieldName, FieldValue, ArrayIndex);
+}
+
+TScriptInterface<IUIListElementProvider> UUIDataStore::ResolveListElementProvider(const FString&)
+{
+	return TScriptInterface<IUIListElementProvider>();
 }
 
 void UUIDataStore::OnCommit()

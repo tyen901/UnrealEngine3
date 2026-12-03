@@ -3,6 +3,8 @@ class UIRoot extends Object
 	hidecategories(Object, UIRoot)
 	abstract;
 
+const SCENE_DATASTORE_TAG='SceneData';
+
 enum EMaterialAdjustmentType
 {
 	ADJUST_None,

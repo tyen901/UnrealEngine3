@@ -2,6 +2,7 @@
 #include "UIScene.h"
 #include "EngineUIPrivateClasses.h"
 
+#include "SceneDataStore.h"
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIDockingNode) == 0x08);
 static_assert(sizeof(FInputEventSubscription) == 0x14);
@@ -47,6 +48,46 @@ void UUIScene::execIsSceneActive(FFrame& Stack, RESULT_DECL)
 	P_GET_UBOOL_OPTX(bTopmostScene, FALSE);
 	P_FINISH;
 	*static_cast<UBOOL*>(Result) = IsSceneActive(bTopmostScene);
+}
+
+USceneDataStore* UUIScene::GetSceneDataStore()
+{
+	if (!SceneData)
+	{
+		SceneData = ConstructObject<USceneDataStore>(USceneDataStore::StaticClass(), this);
+	}
+	return SceneData;
+}
+
+DECLARE_FUNCTION(UUIScene::execGetSceneDataStore)
+{
+	P_FINISH;
+	*static_cast<USceneDataStore**>(Result) = GetSceneDataStore();
+}
+
+UUIScene* UUIScene::GetParentScene(UBOOL bRestrictToSameOwner) const
+{
+	const UGameUISceneClient* GameClient = Cast<UGameUISceneClient>(SceneClient);
+	if (!GameClient)
+	{
+		return NULL;
+	}
+
+	const TArray<UUIScene*>& Scenes = GameClient->ActiveScenes;
+	INT Index = Scenes.FindItemIndex(const_cast<UUIScene*>(this));
+	if (Index == INDEX_NONE)
+	{
+		Index = Scenes.Num();
+	}
+	for (--Index; Index >= 0; --Index)
+	{
+		UUIScene* ParentScene = Scenes(Index);
+		if (ParentScene && (!bRestrictToSameOwner || ParentScene->PlayerOwner == PlayerOwner))
+		{
+			return ParentScene;
+		}
+	}
+	return NULL;
 }
 
 UBOOL UUIScene::SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex)

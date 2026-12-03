@@ -10,6 +10,20 @@ static_assert(sizeof(UUIListElementProvider) == 0x3c);
 static_assert(sizeof(IUIDataStoreSubscriber) == 0x4);
 static_assert(sizeof(IUIDataStorePublisher) == 0x4);
 
+static_assert(sizeof(IUIListElementCellProvider) == 0x4);
+static_assert(sizeof(IUIListElementProvider) == 0x4);
+static_assert(sizeof(FUIListSortingParameters) == 0x0c);
+
+UBOOL IUIListElementProvider::SortListElements(FName, TArray<FUIListItem>&, const FUIListSortingParameters&)
+{
+	return FALSE;
+}
+
+UBOOL IUIListElementProvider::IsElementEnabled(FName, INT)
+{
+	return TRUE;
+}
+
 IMPLEMENT_CLASS(UUIDataStoreSubscriber)
 IMPLEMENT_CLASS(UUIDataStorePublisher)
 IMPLEMENT_CLASS(UUIListElementCellProvider)

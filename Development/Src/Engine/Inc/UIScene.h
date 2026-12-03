@@ -85,6 +85,10 @@ public:
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;
 	DECLARE_FUNCTION(execIsSceneActive);
 
+	USceneDataStore* GetSceneDataStore();
+	UUIScene* GetParentScene(UBOOL bRestrictToSameOwner) const;
+	DECLARE_FUNCTION(execGetSceneDataStore);
+
 	UBOOL SubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	UBOOL UnsubscribeInputEvent(FName KeyName, UUIScreenObject* Subscriber, INT PlayerIndex);
 	FInputEventSubscription* FindInputEventSubscription(FName KeyName, INT PlayerIndex);

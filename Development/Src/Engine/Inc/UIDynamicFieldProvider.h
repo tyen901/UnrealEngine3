@@ -40,7 +40,7 @@ public:
 	virtual UBOOL GetCollectionValue(FName FieldName, INT ValueIndex, FString& OutValue, UBOOL bPersistent, FName CellTag);
 	virtual INT FindCollectionValueIndex(FName FieldName, const FString& ValueToFind, UBOOL bPersistent, FName CellTag);
 	virtual UBOOL AddField(FName FieldName, BYTE FieldType, UBOOL bPersistent, INT* OutInsertPosition = NULL);
-	void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields);
+	void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
 	UBOOL GetField(FName FieldName, FUIProviderScriptFieldValue& OutField);
 	UBOOL SetField(FName FieldName, const FUIProviderScriptFieldValue& FieldValue, UBOOL bChangeExistingOnly);
 	UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
