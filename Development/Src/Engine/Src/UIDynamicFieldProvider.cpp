@@ -2,6 +2,9 @@
 #include "UIDynamicFieldProvider.h"
 
 #if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UUIDynamicFieldProvider)
+
+static_assert(sizeof(FUIDataProviderField) == 0x18);
 static_assert(sizeof(UUIDynamicFieldProvider) == 0xe8);
 static_assert(offsetof(UUIDynamicFieldProvider, PersistentDataFields) == 0x58);
 static_assert(offsetof(UUIDynamicFieldProvider, RuntimeDataFields) == 0x64);
@@ -37,6 +40,65 @@ INT UUIDynamicFieldProvider::FindFieldIndex(FName FieldName, UBOOL bSearchPersis
 		}
 	}
 	return INDEX_NONE;
+}
+
+UBOOL UUIDynamicFieldProvider::AddField(FName FieldName, BYTE FieldType, UBOOL bPersistent, INT* OutInsertPosition)
+{
+	if (FieldName == NAME_None)
+	{
+		return FALSE;
+	}
+
+	UBOOL bAdded = FALSE;
+	for (;; bPersistent = FALSE)
+	{
+		if (FindFieldIndex(FieldName, bPersistent) == INDEX_NONE)
+		{
+			TArray<FUIProviderScriptFieldValue>& Fields = GetDataFields(bPersistent);
+			FUIProviderScriptFieldValue Field{};
+			Field.PropertyTag = FieldName;
+			Field.PropertyType = FieldType;
+			Fields.AddItem(Field);
+			if (OutInsertPosition)
+			{
+				*OutInsertPosition = Fields.Num();
+			}
+			bAdded = TRUE;
+		}
+		if (!bPersistent)
+		{
+			return bAdded;
+		}
+	}
+}
+
+void UUIDynamicFieldProvider::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	const TArray<FUIProviderScriptFieldValue>& Fields = GetDataFields();
+	for (INT Index = 0; Index < Fields.Num(); ++Index)
+	{
+		const FUIProviderScriptFieldValue& Value = Fields(Index);
+		OutFields.AddItem(FUIDataProviderField{Value.PropertyTag, Value.PropertyType, {}});
+	}
+}
+
+UBOOL UUIDynamicFieldProvider::GetField(FName FieldName, FUIProviderScriptFieldValue& OutField)
+{
+	FUIProviderFieldValue Value{};
+	const UBOOL bFound = GetFieldValue(FieldName.ToString(), Value, INDEX_NONE);
+	OutField = Value;
+	return bFound;
+}
+
+UBOOL UUIDynamicFieldProvider::SetField(FName FieldName, const FUIProviderScriptFieldValue& FieldValue, UBOOL bChangeExistingOnly)
+{
+	if (!bChangeExistingOnly)
+	{
+		AddField(FieldName, DATATYPE_Property, FALSE);
+	}
+	FUIProviderFieldValue Value{};
+	static_cast<FUIProviderScriptFieldValue&>(Value) = FieldValue;
+	return SetFieldValue(FieldName.ToString(), Value, INDEX_NONE);
 }
 
 UBOOL UUIDynamicFieldProvider::RemoveField(FName FieldName)
