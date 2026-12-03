@@ -272,7 +272,25 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
     include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/UnrealEd/ShaderReflection.cmake")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/WindowsGraphicsHeaders.cmake")
+    FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
+    set(retail_d3d9_runtime
+        "${stock_ue3}/D3D9Drv/Src/D3D9Commands.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Device.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Drv.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9IndexBuffer.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Query.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9RenderTarget.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Shaders.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9State.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Texture.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Util.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9VertexBuffer.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9VertexDeclaration.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9Viewport.cpp"
+    )
     add_library(UE3RetailRuntime OBJECT
+        "${stock_ue3}/Core/Src/Color.cpp"
         "${stock_ue3}/Core/Src/UExporter.cpp"
         "${stock_ue3}/Core/Src/UnBits.cpp"
         "${stock_ue3}/Core/Src/UnCoreNet.cpp"
@@ -292,6 +310,18 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Launch/Src/Launch.cpp"
         "${stock_ue3}/Launch/Src/LaunchEngineLoop.cpp"
         "${stock_ue3}/Launch/Src/LaunchMisc.cpp"
+        "${stock_ue3}/Engine/Src/BatchedElements.cpp"
+        "${stock_ue3}/Engine/Src/BoundShaderStateCache.cpp"
+        "${stock_ue3}/Engine/Src/ChartCreation.cpp"
+        "${stock_ue3}/Engine/Src/DynamicRHI.cpp"
+        "${stock_ue3}/Engine/Src/NullRHI.cpp"
+        "${stock_ue3}/Engine/Src/NvApiWindows.cpp"
+        "${stock_ue3}/Engine/Src/RHI.cpp"
+        "${stock_ue3}/Engine/Src/SceneRenderTargets.cpp"
+        "${stock_ue3}/Engine/Src/ScreenRendering.cpp"
+        "${stock_ue3}/Engine/Src/ue3stereo.cpp"
+        "${stock_ue3}/Engine/Src/UnRenderUtils.cpp"
+        ${retail_d3d9_runtime}
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/ShaderCompiler.cpp"
@@ -300,6 +330,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/GlobalShader.cpp"
         "${stock_ue3}/Engine/Src/FullScreenMovie.cpp"
         "${stock_ue3}/Engine/Src/SubtitleStorage.cpp"
+        "${stock_ue3}/Engine/Src/SystemSettings.cpp"
         "${stock_ue3}/Engine/Src/TextureMovie.cpp"
         "${stock_ue3}/Engine/Src/TextureRenderTarget.cpp"
         "${stock_ue3}/Engine/Src/UnCodecs.cpp"
@@ -325,6 +356,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnCamera.cpp"
         "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp"
         "${stock_ue3}/Engine/Src/UnChan.cpp"
+        "${stock_ue3}/Engine/Src/UnCheckpoint.cpp"
         "${stock_ue3}/Engine/Src/UnConsoleSupportContainer.cpp"
         "${stock_ue3}/Engine/Src/UnController.cpp"
         "${stock_ue3}/Engine/Src/UnEngine.cpp"
@@ -343,10 +375,14 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp"
         "${stock_ue3}/Engine/Src/UnModelResources.cpp"
         "${stock_ue3}/Engine/Src/UnModelRender.cpp"
+        "${stock_ue3}/Engine/Src/UnNavigationPoint.cpp"
         "${stock_ue3}/Engine/Src/UnOctree.cpp"
         "${stock_ue3}/Engine/Src/UnOctreeQueries.cpp"
+        "${stock_ue3}/Engine/Src/UnPath.cpp"
         "${stock_ue3}/Engine/Src/UnPNG.cpp"
         "${stock_ue3}/Engine/Src/UnPrefabOwnership.cpp"
+        "${stock_ue3}/Engine/Src/UnReach.cpp"
+        "${stock_ue3}/Engine/Src/UnRoute.cpp"
         "${stock_ue3}/Engine/Src/UnScript.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceAction.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceOp.cpp"
@@ -405,6 +441,13 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/OnlineSubsystemPC/Src/VoiceInterfacePC.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/Engine/Inc" "${stock_ue3}/OnlineSubsystemPC/Inc")
     set_property(SOURCE
+        ${retail_d3d9_runtime}
+        "${stock_ue3}/Engine/Src/NvApiWindows.cpp"
+        "${stock_ue3}/Engine/Src/SceneRenderTargets.cpp"
+        "${stock_ue3}/Engine/Src/ue3stereo.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES
+            "${stock_ue3}/D3D9Drv/Inc" "${editor_nvapi_SOURCE_DIR}" "${editordxmath_SOURCE_DIR}/Inc")
+    set_property(SOURCE
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderBytecode.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/D3D9Drv/Inc" "${CMAKE_BINARY_DIR}/include")
@@ -455,7 +498,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
         EditorShaderReflection
-        advapi32 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
+        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
     )
     target_link_libraries(UE3RetailRuntime INTERFACE $<TARGET_OBJECTS:RetailCoreCompression>)
     add_library(UE3::RetailRuntime ALIAS UE3RetailRuntime)

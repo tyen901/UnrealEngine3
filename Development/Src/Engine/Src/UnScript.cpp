@@ -15,6 +15,9 @@ Description:
 #include "EngineMaterialClasses.h"
 #include "OpCode.h"
 #include "NetworkProfiler.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 #include "DynamicLightEnvironmentComponent.h"
 
 extern FParticleDataManager	GParticleDataManager;
@@ -3217,6 +3220,59 @@ void AActor::ProcessDemoRecFunction( UFunction* Function, void* Parms, FFrame* S
 	GameInfo
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AGameInfo) == 0x33c);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(AGameInfo, PauseGameSpeed) == 0x1cc);
+static_assert(offsetof(AGameInfo, FearCostFallOff) == 0x290);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
+UBOOL AGameInfo::IsTdPaused()
+{
+	return WorldInfo->TimeDilation == PauseGameSpeed;
+}
+
+UBOOL AGameInfo::IsPhysXEnhanced() const
+{
+	return GSystemSettings.bPhysXEnhanced;
+}
+
+namespace
+{
+const Native* FindGameInfoNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Callback;
+	} Table[] = {
+		{ TEXT("intAGameInfoexecIsPhysXEnhanced"), static_cast<Native>(&AGameInfo::execIsPhysXEnhanced) },
+		{ TEXT("intAGameInfoexecSwapPlayerControllers"), static_cast<Native>(&AGameInfo::execSwapPlayerControllers) },
+		{ TEXT("intAGameInfoexecIsTdPaused"), static_cast<Native>(&AGameInfo::execIsTdPaused) },
+		{ TEXT("intAGameInfoexecGetNetworkNumber"), static_cast<Native>(&AGameInfo::execGetNetworkNumber) },
+		{ TEXT("intAGameInfoexecDoNavFearCostFallOff"), static_cast<Native>(&AGameInfo::execDoNavFearCostFallOff) }
+	};
+	for (const auto& Entry : Table)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+			return &Entry.Callback;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailGameInfoRegistrant(INT& Lookup)
+{
+	AGameInfo::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindGameInfoNative);
+}
+
+#else
 FString AGameInfo::StaticGetRemappedGameClassName(FString const& GameClassName)
 {
 	// look to see if this should be remapped from a shortname to full class name
@@ -3380,6 +3436,8 @@ UBOOL AGameInfo::GetMapCommonPackageName(const FString& InFilename,FString& OutC
 	return FALSE;
 }
 
+#endif
+
 /** Update navigation point fear cost fall off. */
 void AGameInfo::DoNavFearCostFallOff()
 {
@@ -3435,10 +3493,16 @@ void AGameInfo::SwapPlayerControllers(APlayerController* OldPC, APlayerControlle
 	{
 		// move the Player to the new PC
 		UPlayer* Player = OldPC->Player;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		NewPC->SetPlayer(Player);
+		NewPC->NetPlayerIndex = OldPC->NetPlayerIndex;
+		NewPC->RemoteRole = OldPC->RemoteRole;
+#else
 		NewPC->NetPlayerIndex = OldPC->NetPlayerIndex; //@warning: critical that this is first as SetPlayer() may trigger RPCs
 		NewPC->SetPlayer(Player);
 		NewPC->RemoteRole = OldPC->RemoteRole;
 		NewPC->BestNextHostPeers = OldPC->BestNextHostPeers;
+#endif
 		// send destroy event to old PC immediately if it's local
 		if (Cast<ULocalPlayer>(Player))
 		{
@@ -3453,10 +3517,12 @@ void AGameInfo::SwapPlayerControllers(APlayerController* OldPC, APlayerControlle
 			// by modifying UActorChannel::ReceivedBunch() to account for PendingSwapConnection when it is setting bNetOwner
 		}
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else
 	{
 		debugf(NAME_Warning, TEXT("SwapPlayerControllers(): Invalid OldPC, invalid NewPC, or OldPC has no Player!"));
 	}
+#endif
 }
 
 /**
@@ -3523,6 +3589,7 @@ void AGameInfo::ForceClearUnpauseDelegates( AActor* PauseActor )
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Turns standby detection on/off
  *
@@ -3561,6 +3628,8 @@ void AGameInfo::SetBandwidthLimit(FLOAT AsyncIOBandwidthLimit)
 {
 	GSys->AsyncIOBandwidthLimit = AsyncIOBandwidthLimit;
 }
+
+#endif
 
 /**
  * If called from within PreLogin, pauses the login process for the currently connecting client (usually to delay login for authentication)

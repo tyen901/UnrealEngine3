@@ -338,7 +338,11 @@ static UBOOL GenerateConstrainedPath( APawn *Pawn, ANavigationPoint *Start )
 #endif
 			// if it is a valid connection that the pawn can walk
 			UReachSpec *Spec = CurrentNode->PathList(PathIdx);
-			if( Spec == NULL || Spec->bDisabled || *Spec->End == NULL || Spec->End->ActorIsPendingKill() || !Spec->supports(iRadius,iHeight,moveFlags,iMaxFallSpeed) )
+			if (Spec == NULL ||
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Spec->bDisabled ||
+#endif
+			*Spec->End == NULL || Spec->End->ActorIsPendingKill() || !Spec->supports(iRadius,iHeight,moveFlags,iMaxFallSpeed) )
 			{
 				continue;
 			}
@@ -571,7 +575,11 @@ static UBOOL AStarBestPathTo(APawn *Pawn, ANavigationPoint *Start, ANavigationPo
 		{
 			// if it is a valid connection that the pawn can walk
 			UReachSpec *Spec = CurrentNode->PathList(PathIdx);
-			if (Spec == NULL || Spec->bDisabled || *Spec->End == NULL || Spec->End->ActorIsPendingKill() || !Spec->supports(iRadius,iHeight,moveFlags,iMaxFallSpeed))
+			if (Spec == NULL ||
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+				Spec->bDisabled ||
+#endif
+				*Spec->End == NULL || Spec->End->ActorIsPendingKill() || !Spec->supports(iRadius,iHeight,moveFlags,iMaxFallSpeed))
 			{
 				continue;
 			}
@@ -828,7 +836,9 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 				*Spec->End != NULL && 
 				!Spec->End.Nav()->bSpecialMove &&	// Don't do for special move paths, it breaks special movement code
 				!Spec->End.Nav()->bDestinationOnly && 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				!Spec->bDisabled &&
+#endif
 				Spec->supports(Radius, Height, MoveFlags, iMaxFallSpeed))
 			{
 				FLOAT StartDistSquared = (Spec->Start->Location - TestLocation).SizeSquared();
@@ -947,7 +957,9 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 						Spec->Start != NULL && 
 						*Spec->End != NULL &&
 						!Spec->End.Nav()->bSpecialMove &&	// Don't do for special move paths, it breaks special movement code
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 						!Spec->bDisabled &&
+#endif
 						Spec->supports( Radius, Height, MoveFlags, iMaxFallSpeed ) )
 					{
 						// make sure we're between the path's endpoints
@@ -1632,7 +1644,11 @@ ANavigationPoint* APawn::BestPathTo(NodeEvaluator NodeEval, ANavigationPoint *st
 			}
 
 			// If path hasn't already been visited and it supports the pawn
-			if ( spec && !spec->bDisabled && *spec->End != NULL && !spec->End.Nav()->bAlreadyVisited && spec->supports(iRadius, iHeight, moveFlags, iMaxFallSpeed) )
+			if (spec &&
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+				!spec->bDisabled &&
+#endif
+				*spec->End != NULL && !spec->End.Nav()->bAlreadyVisited && spec->supports(iRadius, iHeight, moveFlags, iMaxFallSpeed) )
 			{
 				//debug
 				DEBUGPATHONLY(DrawDebugLine(currentnode->Location,spec->End->Location,0,64,0,TRUE);)

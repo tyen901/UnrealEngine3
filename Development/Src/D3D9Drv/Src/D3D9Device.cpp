@@ -137,10 +137,14 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 	{
 		if ( (DeviceCaps.PixelShaderVersion & 0xff00) < 0x0300 )
 		{
+#if UE3_RETAIL_TD
+			GRHIShaderPlatform = SP_PCD3D_SM2;
+#else
 			appErrorf(
 				NAME_FriendlyError,
 				TEXT("This game requires at least Shader Model 3.0")
 				);
+#endif
 		}
 
 		// Flag each of the vertex element types supported based on cap bits
@@ -153,14 +157,24 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 		GMaxWholeSceneDominantShadowDepthBufferSize = Min<INT>(Min<INT>(DeviceCaps.MaxTextureWidth, DeviceCaps.MaxTextureHeight), 4096);
 	}
 
+#if UE3_RETAIL_TD
+	if (ParseParam(appCmdLine(), TEXT("FORCESHADERMODEL2")) || ParseParam(appCmdLine(), TEXT("SM2")))
+	{
+		GRHIShaderPlatform = SP_PCD3D_SM2;
+		GSupportsFPFiltering = FALSE;
+	}
+#endif
+
 	// Read the current display mode.
 	D3DDISPLAYMODE CurrentDisplayMode;
 	VERIFYD3D9RESULT(Direct3D->GetAdapterDisplayMode(AdapterIndex,&CurrentDisplayMode));
 
 	// Determine whether alpha blending with a floating point framebuffer is supported.
-	if (!GIsBuildMachine
-		&& GSystemSettings.bAllowFloatingPointRenderTargets 
-		&& FAILED(Direct3D->CheckDeviceFormat(
+	if (
+#if !UE3_RETAIL_TD
+		!GIsBuildMachine &&
+#endif
+		GSystemSettings.bAllowFloatingPointRenderTargets && FAILED(Direct3D->CheckDeviceFormat(
 			AdapterIndex,
 			DeviceType,
 			CurrentDisplayMode.Format,
@@ -169,11 +183,15 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 			D3DFMT_A16B16G16R16F
 		)))
 	{
+#if UE3_RETAIL_TD
+		GRHIShaderPlatform = SP_PCD3D_SM2;
+#else
 		appMsgf(
 			AMT_OK,
 			*LocalizeError(TEXT("Error_FloatingPointBlendingRequired"), TEXT("Launch"))
 			);
 		appRequestExit(TRUE);
+#endif
 	}
 
 	if ( GSystemSettings.bAllowFloatingPointRenderTargets && FAILED(
@@ -189,11 +207,20 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 		GPixelFormats[ PF_A32B32G32R32F	].Supported = FALSE;
 	}
 
+#if UE3_RETAIL_TD
+	const TCHAR* CmdLine = appCmdLine();
+	if (GIsCooking || ParseCommand(&CmdLine, TEXT("CookPackages")) || ParseCommand(&CmdLine, TEXT("PrecompileShaders")))
+	{
+		GRHIShaderPlatform = SP_PCD3D_SM3;
+	}
+#else
 	if (ParseParam(appCmdLine(),TEXT("FORCESHADERMODEL3")) || ParseParam(appCmdLine(),TEXT("SM3"))
 		)
 	{
 		GRHIShaderPlatform = SP_PCD3D_SM3;
 	}
+
+#endif
 
 	// Initialize the platform pixel format map.
 	GPixelFormats[ PF_Unknown		].PlatformFormat	= D3DFMT_UNKNOWN;

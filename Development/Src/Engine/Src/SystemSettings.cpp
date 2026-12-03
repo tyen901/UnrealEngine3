@@ -38,6 +38,9 @@ FVSSGenericFloat VSSShadowTexels( 0.5f, 2.5f );
 
 FSystemSetting FSystemSettings::SystemSettings[] =
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	{ SST_BOOL, SSI_PREFERENCE, TEXT("PhysXEnhanced"), &GSystemSettings.bPhysXEnhanced, &SimpleBool, TEXT("Use enhanced PhysX effects.") },
+#endif
 	/** Whether to allow static decals.	*/
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "StaticDecals" ), &GSystemSettings.bAllowStaticDecals, &SimpleBool, TEXT( "Whether to allow static decals." ) },
 	/** Whether to allow dynamic decals. */
@@ -547,29 +550,29 @@ FString FSystemSettings::GetLODGroupString( TextureGroup TextureGroupID, const T
 	const INT MinLODSize = 1 << Group.MinLODMipCount;
 	const INT MaxLODSize = 1 << Group.MaxLODMipCount;
 
-	FName MinMagFilter = NAME_Aniso;
-	FName MipFilter = NAME_Linear;
+	const TCHAR* MinMagFilter = TEXT("Aniso");
+	const TCHAR* MipFilter = TEXT("Linear");
 	switch(Group.Filter)
 	{
 		case SF_Point:
-			MinMagFilter = NAME_Point;
-			MipFilter = NAME_Point;
+			MinMagFilter = TEXT("Point");
+			MipFilter = TEXT("Point");
 			break;
 		case SF_Bilinear:
-			MinMagFilter = NAME_Linear;
-			MipFilter = NAME_Point;
+			MinMagFilter = TEXT("Linear");
+			MipFilter = TEXT("Point");
 			break;
 		case SF_Trilinear:
-			MinMagFilter = NAME_Linear;
-			MipFilter = NAME_Linear;
+			MinMagFilter = TEXT("Linear");
+			MipFilter = TEXT("Linear");
 			break;
 		case SF_AnisotropicPoint:
-			MinMagFilter = NAME_Aniso;
-			MipFilter = NAME_Point;
+			MinMagFilter = TEXT("Aniso");
+			MipFilter = TEXT("Point");
 			break;
 		case SF_AnisotropicLinear:
-			MinMagFilter = NAME_Aniso;
-			MipFilter = NAME_Linear;
+			MinMagFilter = TEXT("Aniso");
+			MipFilter = TEXT("Linear");
 			break;
 	}
 
@@ -580,7 +583,7 @@ FString FSystemSettings::GetLODGroupString( TextureGroup TextureGroupID, const T
 	}
 
 	return FString::Printf( TEXT( "(MinLODSize=%i,MaxLODSize=%i,LODBias=%i,MinMagFilter=%s,MipFilter=%s%s,MipGenSettings=%s)" ),
-		MinLODSize, MaxLODSize, Group.LODBias, *MinMagFilter.GetNameString(), *MipFilter.GetNameString(), *NumStreamedMipsText, UTexture::GetMipGenSettingsString( Group.MipGenSettings ) );
+		MinLODSize, MaxLODSize, Group.LODBias, MinMagFilter, MipFilter, *NumStreamedMipsText, UTexture::GetMipGenSettingsString( Group.MipGenSettings ) );
 }
 
 /**

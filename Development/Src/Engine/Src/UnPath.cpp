@@ -1303,7 +1303,11 @@ AScout* FPathBuilder::GetScout()
 			NewScout->SetZone( 1,1 );
 			NewScout->PhysicsVolume = GWorld->GetWorldInfo()->GetDefaultPhysicsVolume();
 			NewScout->SetVolumes();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			NewScout->bHiddenEd = TRUE;
+#else
 			NewScout->bHiddenEdTemporary = TRUE;
+#endif
 			NewScout->SetPrototype();
 
 		}

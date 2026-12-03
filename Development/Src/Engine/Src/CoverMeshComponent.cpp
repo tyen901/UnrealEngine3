@@ -65,7 +65,11 @@ public:
 					for (INT Idx = 0; Idx < Nav->PathList.Num(); Idx++)
 					{
 						UReachSpec* Reach = Nav->PathList(Idx);
-						if( Reach != NULL && !Reach->bDisabled )
+						if (Reach != NULL
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+							&& !Reach->bDisabled
+#endif
+							)
 						{
 							Reach->AddToDebugRenderProxy(this);
 						}

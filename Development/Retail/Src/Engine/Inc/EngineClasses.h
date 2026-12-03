@@ -9337,8 +9337,8 @@ public:
     BITFIELD bCanCutCorners:1;
     BITFIELD bCheckForObstructions:1;
     BITFIELD bSkipPrune:1;
-    BITFIELD bDisabled:1;
     TArrayNoInit<class UClass*> PruneSpecList;
+    FName ForcedPathSizeName;
     class AActor* BlockedBy;
     //## END PROPS ReachSpec
 
@@ -9558,16 +9558,17 @@ public:
     BITFIELD bBuildLongPaths:1;
     BITFIELD bBlockedForVehicles:1;
     BITFIELD bPreferredVehiclePath:1;
+    BITFIELD bIsSkippable:1;
+    BITFIELD bNeedsVelocityToTrigger:1;
+    BITFIELD bIsSpecialMove:1;
+    BITFIELD bCanBePlayerNavigationPoint:1;
     BITFIELD bHasCrossLevelPaths:1;
-    BITFIELD bShouldSaveForCheckpoint:1;
     SCRIPT_ALIGN;
     struct FNavigationOctreeObject NavOctreeObject;
     TArrayNoInit<class UReachSpec*> PathList;
-#if WITH_EDITORONLY_DATA
     TArrayNoInit<struct FActorReference> EditorProscribedPaths;
     TArrayNoInit<struct FActorReference> EditorForcedPaths;
-#endif // WITH_EDITORONLY_DATA
-    TArrayNoInit<struct FActorReference> Volumes;
+    TArrayNoInit<class AVolume*> VolumeList;
     INT visitedWeight;
     INT bestPathWeight;
     class ANavigationPoint* nextNavigationPoint;
@@ -9578,11 +9579,13 @@ public:
     INT ExtraCost;
     INT TransientCost;
     INT FearCost;
-    TArrayNoInit<struct FDebugNavCost> CostArray;
+    TMap<FString, INT> CostArray;
     class ADroppedPickup* InventoryCache;
     FLOAT InventoryDist;
     FLOAT LastDetourWeight;
     class UCylinderComponent* CylinderComponent;
+    class AObjective* NearestObjective;
+    FLOAT ObjectiveDistance;
     FCylinder MaxPathSize;
     FGuid NavGuid;
     class USpriteComponent* GoodSprite;
@@ -9590,6 +9593,14 @@ public:
     INT NetworkID;
     class APawn* AnchoredPawn;
     FLOAT LastAnchoredPawnTime;
+    FStringNoInit Abbrev;
+    FLOAT IgnoreAsTaserSpotTimeStamp;
+    TArrayNoInit<ANavigationPoint*> CanSeeMePoints;
+    TArrayNoInit<ANavigationPoint*> VisiblePoints;
+    INT Visibility;
+    INT Exposure;
+    INT UsageCount;
+    TArrayNoInit<class AController*> Users;
     //## END PROPS NavigationPoint
 
     virtual void GetBoundingCylinder(FLOAT& CollisionRadius,FLOAT& CollisionHeight) const;
@@ -9634,6 +9645,59 @@ public:
         P_GET_OBJECT(ANavigationPoint,Nav);
         P_FINISH;
         *(UBOOL*)Result=this->IsOnDifferentNetwork(Nav);
+    }
+    INT Usage() const;
+    void Occupy(AController* NewUser);
+    void Unoccupy(AController* OldUser);
+    UBOOL SeenFrom(ANavigationPoint* Other) const;
+    UBOOL CanSee(ANavigationPoint* Other);
+    virtual UBOOL HasVisibilityTo(FVector Offset, ANavigationPoint* Other, FVector OtherOffset);
+    virtual UBOOL CanBeSeenFrom(FVector Offset, ANavigationPoint* Other, FVector OtherOffset);
+
+    DECLARE_FUNCTION(execUsage)
+    {
+        P_FINISH;
+        *(INT*)Result = Usage();
+    }
+    DECLARE_FUNCTION(execOccupy)
+    {
+        P_GET_OBJECT(AController, NewUser);
+        P_FINISH;
+        Occupy(NewUser);
+    }
+    DECLARE_FUNCTION(execUnoccupy)
+    {
+        P_GET_OBJECT(AController, OldUser);
+        P_FINISH;
+        Unoccupy(OldUser);
+    }
+    DECLARE_FUNCTION(execSeenFrom)
+    {
+        P_GET_OBJECT(ANavigationPoint, Other);
+        P_FINISH;
+        *(UBOOL*)Result = SeenFrom(Other);
+    }
+    DECLARE_FUNCTION(execCanSee)
+    {
+        P_GET_OBJECT(ANavigationPoint, Other);
+        P_FINISH;
+        *(UBOOL*)Result = CanSee(Other);
+    }
+    DECLARE_FUNCTION(execHasVisibilityTo)
+    {
+        P_GET_STRUCT(FVector, Offset);
+        P_GET_OBJECT(ANavigationPoint, Other);
+        P_GET_STRUCT(FVector, OtherOffset);
+        P_FINISH;
+        *(UBOOL*)Result = HasVisibilityTo(Offset, Other, OtherOffset);
+    }
+    DECLARE_FUNCTION(execCanBeSeenFrom)
+    {
+        P_GET_STRUCT(FVector, Offset);
+        P_GET_OBJECT(ANavigationPoint, Other);
+        P_GET_STRUCT(FVector, OtherOffset);
+        P_FINISH;
+        *(UBOOL*)Result = CanBeSeenFrom(Offset, Other, OtherOffset);
     }
     FString eventGetDebugAbbrev()
     {
@@ -9780,6 +9844,26 @@ public:
 	 * @param	bAllowComponentOverride		Whether to allow component to override marking the setting
 	 */
 	virtual void MarkComponentsAsPendingKill(UBOOL bAllowComponentOverride = FALSE);
+};
+
+class URequestedTextureResources : public UObject
+{
+public:
+    FStringNoInit Filename;
+    TMap<FString, INT> TextureResourceInformation;
+
+    DECLARE_CLASS(URequestedTextureResources,UObject,0,Engine)
+    virtual void Serialize(FArchive& Ar);
+};
+
+class ACheckpoint : public ANavigationPoint
+{
+public:
+    URequestedTextureResources* CheckpointTextureResources;
+
+    DECLARE_ABSTRACT_CLASS(ACheckpoint,ANavigationPoint,0,Engine)
+    virtual void Serialize(FArchive& Ar);
+    virtual FString* GetCheckpointName() { return NULL; }
 };
 
 class UEditorLinkSelectionInterface : public UInterface
@@ -11642,6 +11726,8 @@ class AGameInfo : public AInfo
 {
 public:
     //## BEGIN PROPS GameInfo
+    BITFIELD TdPaused:1;
+    BITFIELD bEnableLOI:1;
     BITFIELD bRestartLevel:1;
     BITFIELD bPauseable:1;
     BITFIELD bTeamGame:1;
@@ -11651,6 +11737,7 @@ public:
     BITFIELD bWaitingToStartMatch:1;
     BITFIELD bChangeLevels:1;
     BITFIELD bAlreadyChanged:1;
+    BITFIELD bLoggingGame:1;
     BITFIELD bAdminCanPause:1;
     BITFIELD bGameRestarted:1;
     BITFIELD bLevelChange:1;
@@ -11661,14 +11748,28 @@ public:
     BITFIELD bIsEndGameHandshakeComplete:1;
     BITFIELD bHasEndGameHandshakeBegun:1;
     BITFIELD bFixedPlayerStart:1;
+    BITFIELD bAutomatedPerfTesting:1;
+    BITFIELD bAutoContinueToNextRound:1;
+    BITFIELD bUsingAutomatedTestingMapList:1;
+    BITFIELD bAutomatedTestingWithOpen:1;
+    BITFIELD bDoingAFlyThrough:1;
+    BITFIELD bCheckingForFragmentation:1;
+    BITFIELD bCheckingForMemLeaks:1;
+    BITFIELD bDoingMemStartupStats:1;
     BITFIELD bDoFearCostFallOff:1;
     BITFIELD bUseSeamlessTravel:1;
     BITFIELD bHasNetworkError:1;
     BITFIELD bRequiresPushToTalk:1;
-    BITFIELD bIsStandbyCheckingEnabled:1;
-    BITFIELD bIsStandbyCheckingOn:1;
-    BITFIELD bHasStandbyCheatTriggered:1;
-    FStringNoInit CauseEventCommand;
+    FLOAT SavedGameSpeed;
+    FLOAT PauseGameSpeed;
+    INT AutomatedPerfRemainingTime;
+    INT AutomatedTestingMapIndex;
+    TArrayNoInit<FString> AutomatedMapTestingList;
+    INT NumAutomatedMapTestingCycles;
+    INT NumberOfMatchesPlayed;
+    INT NumMapListCyclesDone;
+    FStringNoInit AutomatedTestingExecCommandToRunAtStartMatch;
+    FStringNoInit AutomatedTestingTransitionMap;
     FStringNoInit BugLocString;
     FStringNoInit BugRotString;
     TArrayNoInit<class APlayerController*> PendingArbitrationPCs;
@@ -11678,8 +11779,8 @@ public:
     INT GoreLevel;
     FLOAT GameSpeed;
     class UClass* DefaultPawnClass;
+    class UClass* ScoreBoardType;
     class UClass* HUDType;
-    class UClass* SecondaryHUDType;
     INT MaxSpectators;
     INT MaxSpectatorsAllowed;
     INT NumSpectators;
@@ -11700,16 +11801,15 @@ public:
     class AMutator* BaseMutator;
     class UClass* AccessControlClass;
     class AAccessControl* AccessControl;
+    class AGameRules* GameRulesModifiers;
     class UClass* BroadcastHandlerClass;
     class ABroadcastHandler* BroadcastHandler;
-    class UClass* AutoTestManagerClass;
-    class AAutoTestManager* MyAutoTestManager;
     class UClass* PlayerControllerClass;
     class UClass* PlayerReplicationInfoClass;
+    FStringNoInit DialogueManagerClass;
+    class ADialogueManager* DialogueManager;
     class UClass* GameReplicationInfoClass;
     class AGameReplicationInfo* GameReplicationInfo;
-    class ACrowdPopulationManagerBase* PopulationManager;
-    class UClass* PopulationManagerClass;
     FLOAT MaxIdleTime;
     FLOAT MaxTimeMargin;
     FLOAT TimeMarginSlack;
@@ -11718,61 +11818,35 @@ public:
     TArrayNoInit<FScriptDelegate> Pausers;
     class UOnlineSubsystem* OnlineSub;
     TScriptInterface<class IInterface> GameInterface;
+    class UOnlineGameSettings* GameSettings;
     class UClass* OnlineStatsWriteClass;
-    INT LeaderboardId;
-    INT ArbitratedLeaderboardId;
     class ACoverReplicator* CoverReplicatorBase;
     class UClass* OnlineGameSettingsClass;
     FStringNoInit ServerOptions;
-    INT AdjustedNetSpeed;
-    FLOAT LastNetSpeedUpdateTime;
-    INT TotalNetBandwidth;
-    INT MinDynamicBandwidth;
-    INT MaxDynamicBandwidth;
-    FLOAT StandbyRxCheatTime;
-    FLOAT StandbyTxCheatTime;
-    INT BadPingThreshold;
-    FLOAT PercentMissingForRxStandby;
-    FLOAT PercentMissingForTxStandby;
-    FLOAT PercentForBadPing;
-    FLOAT JoinInProgressStandbyWaitTime;
-    class UMaterial* StreamingPauseIcon;
-    TArrayNoInit<struct FGameClassShortName> GameInfoClassAliases;
-    FStringNoInit DefaultGameType;
-    TArrayNoInit<struct FGameTypePrefix> DefaultMapPrefixes;
-    TArrayNoInit<struct FGameTypePrefix> CustomMapPrefixes;
-    INT AnimTreePoolSize;
     FScriptDelegate __CanUnpause__Delegate;
     //## END PROPS GameInfo
 
-    virtual UBOOL GetSupportedGameTypes(const FString& InFilename,struct FGameTypePrefix& OutGameType,UBOOL bCheckExt=FALSE) const;
-    virtual UBOOL GetMapCommonPackageName(const FString& InFilename,FString& OutCommonPackageName) const;
     UBOOL ShouldStartInCinematicMode(INT& OutHidePlayer,INT& OutHideHud,INT& OutDisableMovement,INT& OutDisableTurning,INT& OutDisableInput);
     void DoNavFearCostFallOff();
     virtual FString GetNetworkNumber();
+    virtual UBOOL IsTdPaused();
+    UBOOL IsPhysXEnhanced() const;
+    DECLARE_FUNCTION(execIsTdPaused)
+    {
+        P_FINISH;
+        *static_cast<UBOOL*>(Result) = IsTdPaused();
+    }
+    DECLARE_FUNCTION(execIsPhysXEnhanced)
+    {
+        P_FINISH;
+        *static_cast<UBOOL*>(Result) = IsPhysXEnhanced();
+    }
     void ForceClearUnpauseDelegates(class AActor* PauseActor);
     class UPlayer* PauseLogin();
     void ResumeLogin(class UPlayer* InPlayer);
     void RejectLogin(class UPlayer* InPlayer,const FString& Error);
     INT GetNextPlayerID();
     void SwapPlayerControllers(class APlayerController* OldPC,class APlayerController* NewPC);
-    virtual void SetBandwidthLimit(FLOAT AsyncIOBandwidthLimit);
-    virtual void EnableStandbyCheatDetection(UBOOL bIsEnabled);
-    DECLARE_FUNCTION(execGetSupportedGameTypes)
-    {
-        P_GET_STR_REF(InFilename);
-        P_GET_STRUCT_INIT_REF(struct FGameTypePrefix,OutGameType);
-        P_GET_UBOOL_OPTX(bCheckExt,FALSE);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetSupportedGameTypes(InFilename,OutGameType,bCheckExt);
-    }
-    DECLARE_FUNCTION(execGetMapCommonPackageName)
-    {
-        P_GET_STR_REF(InFilename);
-        P_GET_STR_REF(OutCommonPackageName);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetMapCommonPackageName(InFilename,OutCommonPackageName);
-    }
     DECLARE_FUNCTION(execShouldStartInCinematicMode)
     {
         P_GET_INT_REF(OutHidePlayer);
@@ -11828,18 +11902,6 @@ public:
         P_GET_OBJECT(APlayerController,NewPC);
         P_FINISH;
         this->SwapPlayerControllers(OldPC,NewPC);
-    }
-    DECLARE_FUNCTION(execSetBandwidthLimit)
-    {
-        P_GET_FLOAT(AsyncIOBandwidthLimit);
-        P_FINISH;
-        this->SetBandwidthLimit(AsyncIOBandwidthLimit);
-    }
-    DECLARE_FUNCTION(execEnableStandbyCheatDetection)
-    {
-        P_GET_UBOOL(bIsEnabled);
-        P_FINISH;
-        this->EnableStandbyCheatDetection(bIsEnabled);
     }
     void eventOnEngineHasLoaded()
     {
@@ -12033,8 +12095,7 @@ public:
 	{
 	}
 
-	/** Allows for game classname remapping and/or aliasing (e.g. for shorthand names) */
-	static FString StaticGetRemappedGameClassName(FString const& GameClassName);
+
 };
 
 class AMutator : public AInfo
@@ -21586,8 +21647,6 @@ AUTOGENERATE_FUNCTION(ACoverGroup,-1,execEnableGroup);
 AUTOGENERATE_FUNCTION(AFileWriter,-1,execLogf);
 AUTOGENERATE_FUNCTION(AFileWriter,-1,execCloseFile);
 AUTOGENERATE_FUNCTION(AFileWriter,-1,execOpenFile);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execEnableStandbyCheatDetection);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execSetBandwidthLimit);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execSwapPlayerControllers);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNextPlayerID);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execRejectLogin);
@@ -21597,8 +21656,6 @@ AUTOGENERATE_FUNCTION(AGameInfo,-1,execForceClearUnpauseDelegates);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNetworkNumber);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execDoNavFearCostFallOff);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execShouldStartInCinematicMode);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetMapCommonPackageName);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetSupportedGameTypes);
 AUTOGENERATE_FUNCTION(ARoute,-1,execMoveOntoRoutePath);
 AUTOGENERATE_FUNCTION(ARoute,-1,execResolveRouteIndex);
 AUTOGENERATE_FUNCTION(AWeapon,-1,execGetPhysicalFireStartLoc);
@@ -22557,8 +22614,6 @@ FNativeFunctionLookup GEngineAFileWriterNatives[] =
 
 FNativeFunctionLookup GEngineAGameInfoNatives[] = 
 { 
-	MAP_NATIVE(AGameInfo, execEnableStandbyCheatDetection)
-	MAP_NATIVE(AGameInfo, execSetBandwidthLimit)
 	MAP_NATIVE(AGameInfo, execSwapPlayerControllers)
 	MAP_NATIVE(AGameInfo, execGetNextPlayerID)
 	MAP_NATIVE(AGameInfo, execRejectLogin)
@@ -22568,8 +22623,6 @@ FNativeFunctionLookup GEngineAGameInfoNatives[] =
 	MAP_NATIVE(AGameInfo, execGetNetworkNumber)
 	MAP_NATIVE(AGameInfo, execDoNavFearCostFallOff)
 	MAP_NATIVE(AGameInfo, execShouldStartInCinematicMode)
-	MAP_NATIVE(AGameInfo, execGetMapCommonPackageName)
-	MAP_NATIVE(AGameInfo, execGetSupportedGameTypes)
 	{NULL, NULL}
 };
 
@@ -23319,7 +23372,7 @@ VERIFY_CLASS_OFFSET_NODIE(AFileWriter,FileWriter,ArchivePtr)
 VERIFY_CLASS_OFFSET_NODIE(AFileWriter,FileWriter,FileType)
 VERIFY_CLASS_SIZE_NODIE(AFileWriter)
 VERIFY_CLASS_SIZE_NODIE(AFileLog)
-VERIFY_CLASS_OFFSET_NODIE(AGameInfo,GameInfo,CauseEventCommand)
+VERIFY_CLASS_OFFSET_NODIE(AGameInfo,GameInfo,SavedGameSpeed)
 VERIFY_CLASS_OFFSET_NODIE(AGameInfo,GameInfo,__CanUnpause__Delegate)
 VERIFY_CLASS_SIZE_NODIE(AGameInfo)
 VERIFY_CLASS_OFFSET_NODIE(AMutator,Mutator,NextMutator)

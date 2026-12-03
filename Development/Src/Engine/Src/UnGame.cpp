@@ -1812,8 +1812,10 @@ FString GetGametypeContentPackageStr(const FURL& URL)
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// allow for remapping
 	GameTypeClassName = AGameInfo::StaticGetRemappedGameClassName(GameTypeClassName);
+#endif
 
 	// parse game class from full path
 	INT FoundIdx = GameTypeClassName.InStr(TEXT("."),TRUE);
@@ -1873,6 +1875,7 @@ void LoadGametypeContent_Helper(UEngine* GameEngine, const FString& ContentStr,
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void LoadGametypeCommonContent(UEngine* GameEngine, const FURL& URL)
 {
 	AGameInfo* GameInfoDefaultObject = NULL;
@@ -1893,6 +1896,8 @@ void LoadGametypeCommonContent(UEngine* GameEngine, const FURL& URL)
 		}
 	}
 }
+
+#endif
 
 /**
 * Async load the game content standalone seekfree packages for the current game 

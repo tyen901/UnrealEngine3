@@ -9,6 +9,106 @@
 #include "EnginePrivate.h"
 #include "UnPath.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+static_assert(sizeof(ANavigationPoint) == 0x314);
+static_assert(offsetof(ANavigationPoint, NavOctreeObject) == 0x1c8);
+static_assert(offsetof(ANavigationPoint, PathList) == 0x1fc);
+static_assert(offsetof(ANavigationPoint, CostArray) == 0x254);
+static_assert(offsetof(ANavigationPoint, CylinderComponent) == 0x29c);
+static_assert(offsetof(ANavigationPoint, MaxPathSize) == 0x2a8);
+static_assert(offsetof(ANavigationPoint, CanSeeMePoints) == 0x2e4);
+static_assert(offsetof(ANavigationPoint, UsageCount) == 0x304);
+static_assert(offsetof(ANavigationPoint, Users) == 0x308);
+
+namespace
+{
+	const Native* FindNavigationPointNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			Native Function;
+		};
+		static const FEntry Entries[] =
+		{
+			{ TEXT("intANavigationPointexecGetAllNavInRadius"), static_cast<Native>(&ANavigationPoint::execGetAllNavInRadius) },
+			{ TEXT("intANavigationPointexecCanTeleport"), static_cast<Native>(&ANavigationPoint::execCanTeleport) },
+			{ TEXT("intANavigationPointexecGetReachSpecTo"), static_cast<Native>(&ANavigationPoint::execGetReachSpecTo) },
+			{ TEXT("intANavigationPointexecGetBoundingCylinder"), static_cast<Native>(&ANavigationPoint::execGetBoundingCylinder) },
+			{ TEXT("intANavigationPointexecCanSee"), static_cast<Native>(&ANavigationPoint::execCanSee) },
+			{ TEXT("intANavigationPointexecSeenFrom"), static_cast<Native>(&ANavigationPoint::execSeenFrom) },
+			{ TEXT("intANavigationPointexecCanBeSeenFrom"), static_cast<Native>(&ANavigationPoint::execCanBeSeenFrom) },
+			{ TEXT("intANavigationPointexecHasVisibilityTo"), static_cast<Native>(&ANavigationPoint::execHasVisibilityTo) },
+			{ TEXT("intANavigationPointexecUnoccupy"), static_cast<Native>(&ANavigationPoint::execUnoccupy) },
+			{ TEXT("intANavigationPointexecOccupy"), static_cast<Native>(&ANavigationPoint::execOccupy) },
+			{ TEXT("intANavigationPointexecUsage"), static_cast<Native>(&ANavigationPoint::execUsage) },
+		};
+		for (const FEntry& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailNavigationPointRegistrant(INT& Lookup)
+{
+	ANavigationPoint::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindNavigationPointNative);
+}
+
+INT ANavigationPoint::Usage() const
+{
+	return UsageCount;
+}
+
+void ANavigationPoint::Occupy(AController* NewUser)
+{
+	if (!Users.ContainsItem(NewUser))
+	{
+		++UsageCount;
+		Users.AddItem(NewUser);
+	}
+}
+
+void ANavigationPoint::Unoccupy(AController* OldUser)
+{
+	if (UsageCount > 0)
+	{
+		--UsageCount;
+		Users.RemoveItem(OldUser);
+	}
+}
+
+UBOOL ANavigationPoint::SeenFrom(ANavigationPoint* Other) const
+{
+	return CanSeeMePoints.ContainsItem(Other);
+}
+
+UBOOL ANavigationPoint::CanSee(ANavigationPoint* Other)
+{
+	return Other->CanSeeMePoints.ContainsItem(this);
+}
+
+UBOOL ANavigationPoint::HasVisibilityTo(FVector Offset, ANavigationPoint* Other, FVector OtherOffset)
+{
+	return Other->CanBeSeenFrom(OtherOffset, this, Offset);
+}
+
+UBOOL ANavigationPoint::CanBeSeenFrom(FVector Offset, ANavigationPoint* Other, FVector OtherOffset)
+{
+	FCheckResult Hit(1.f);
+	const DWORD TraceFlags = TRACE_World | TRACE_StopAtAnyHit | TRACE_ComplexCollision | TRACE_Accurate;
+	return GWorld->SingleLineCheck(Hit, NULL, Location + Offset, Other->Location + OtherOffset, TraceFlags)
+		|| Hit.Actor == this;
+}
+#endif
+
 #if WITH_EDITOR
 void ANavigationPoint::SetNetworkID(INT InNetworkID)
 {
@@ -194,6 +294,7 @@ void ANavigationPoint::ClearCrossLevelReferences()
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	for( INT VolIdx = 0; VolIdx < Volumes.Num(); VolIdx++ )
 	{
 		FActorReference& VolRef = Volumes(VolIdx);
@@ -209,6 +310,7 @@ void ANavigationPoint::ClearCrossLevelReferences()
 			VolRef.Guid = *VolRef->GetGuid();
 		}
 	}
+#endif
 }
 
 void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRemovingLevel)
@@ -232,6 +334,7 @@ void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, U
 				}
 			}
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		for( INT VolIdx = 0; VolIdx < Volumes.Num(); VolIdx++ )
 		{
 			FActorReference& VolRef = Volumes(VolIdx);
@@ -244,6 +347,7 @@ void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, U
 				}
 			}
 		}
+#endif
 
 #if WITH_EDITORONLY_DATA
 		// handle the forced/proscribed lists as well
@@ -371,7 +475,9 @@ void ANavigationPoint::GetBoundingCylinder(FLOAT& CollisionRadius, FLOAT& Collis
 
 void ANavigationPoint::SetVolumes(const TArray<class AVolume*>& Volumes)
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	PhysicsVolume = WorldInfo->GetDefaultPhysicsVolume();
+#endif
 	Super::SetVolumes( Volumes );
 
 	if ( PhysicsVolume )
@@ -380,7 +486,9 @@ void ANavigationPoint::SetVolumes(const TArray<class AVolume*>& Volumes)
 
 void ANavigationPoint::SetVolumes()
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	PhysicsVolume = WorldInfo->GetDefaultPhysicsVolume();
+#endif
 	Super::SetVolumes();
 
 	if ( PhysicsVolume )
@@ -487,7 +595,9 @@ UReachSpec* ANavigationPoint::GetReachSpecTo( ANavigationPoint *Nav, UClass* Spe
 		UReachSpec* Spec = PathList(i);
 		if(  Spec && 
 			 (SpecClass == NULL || SpecClass == Spec->GetClass()) &&
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			 (!Spec->bDisabled || SpecClass != NULL) &&
+#endif
 			 Spec->End == Nav )
 		{
 			return Spec;
@@ -1500,11 +1610,14 @@ void ANavigationPoint::UpdateMaxPathSize()
 	for (INT i = 0; i < PathList.Num(); i++)
 	{
 		UReachSpec* Spec = PathList(i);
-		if( !Spec->bDisabled )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (Spec->bDisabled)
 		{
-			MaxPathSize.Radius = ::Max<FLOAT>(MaxPathSize.Radius, PathList(i)->CollisionRadius);
-			MaxPathSize.Height = ::Max<FLOAT>(MaxPathSize.Height, PathList(i)->CollisionHeight);
+			continue;
 		}
+#endif
+		MaxPathSize.Radius = ::Max<FLOAT>(MaxPathSize.Radius, Spec->CollisionRadius);
+		MaxPathSize.Height = ::Max<FLOAT>(MaxPathSize.Height, Spec->CollisionHeight);
 	}
 }
 
@@ -1921,8 +2034,13 @@ ANavigationPoint* APickupFactory::SpecifyEndAnchor(APawn* RouteFinder)
  */
 UBOOL ANavigationPoint::IsUsableAnchorFor(APawn* P)
 {
-	return ( !bBlocked && (!bFlyingPreferred || P->bCanFly) && (!bBlockedForVehicles || !P->IsA(AVehicle::StaticClass())) &&
-		MaxPathSize.Radius >= P->CylinderComponent->CollisionRadius && MaxPathSize.Height >= P->CylinderComponent->CollisionHeight && P->IsValidAnchor(this) );
+	const UBOOL bCanUsePath = !bBlocked && (!bFlyingPreferred || P->bCanFly) && (!bBlockedForVehicles || !P->IsA(AVehicle::StaticClass()));
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return bCanUsePath;
+#else
+	return bCanUsePath && MaxPathSize.Radius >= P->CylinderComponent->CollisionRadius &&
+		MaxPathSize.Height >= P->CylinderComponent->CollisionHeight && P->IsValidAnchor(this);
+#endif
 }
 
 void AVolumePathNode::InitForPathFinding()

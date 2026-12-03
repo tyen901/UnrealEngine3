@@ -230,6 +230,9 @@ public:
 	UBOOL	bAllowSpeedTreeLeaves;
 	/** Whether to allow rendering of SpeedTree fronds.					*/
 	UBOOL	bAllowSpeedTreeFronds;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL bPhysXEnhanced;
+#endif
 	/** Whether to allow static decals.									*/
 	UBOOL	bAllowStaticDecals;
 	/** Whether to allow dynamic decals.								*/

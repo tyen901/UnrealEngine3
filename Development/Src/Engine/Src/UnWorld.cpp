@@ -3065,7 +3065,11 @@ void UWorld::SetGameInfo(const FURL& InURL)
 		// If there is a GameType parameter allow it to override the default game type
 		if ( GameParam[0] )
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const FString GameClassName(GameParam);
+#else
 			FString const GameClassName = AGameInfo::StaticGetRemappedGameClassName(FString(GameParam));
+#endif
 
 			// if the gamename was specified, we can use it to fully load the pergame PreLoadClass packages
 			if (GameEngine)
@@ -3241,6 +3245,20 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
 	AGameInfo* GameInfo = GetGameInfo();
 	if ( GameInfo != NULL )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (GameInfo->bCheckingForMemLeaks)
+		{
+			const FString& Transition = GameInfo->bUsingAutomatedTestingMapList &&
+				GameInfo->AutomatedTestingTransitionMap.Len() > 0
+				? GameInfo->AutomatedTestingTransitionMap : FURL::DefaultTransitionMap;
+			if (GetFullName().InStr(Transition) != INDEX_NONE)
+				Info->DoMemoryTracking();
+		}
+		if (GameInfo->bUsingAutomatedTestingMapList)
+		{
+			GameInfo->ProcessEvent(GameInfo->FindFunctionChecked(ENGINE_StartAutomatedMapTestTimer), NULL);
+		}
+#else
 		// Check URL for synthetic bandwidth restriction
 		const TCHAR* Value = InURL.GetOption(TEXT("BandwidthLimit="), NULL);
 		if (Value != NULL)
@@ -3264,6 +3282,7 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
 				}
 			}
 		}
+#endif
 	}
 }
 
@@ -6283,8 +6302,10 @@ void FSeamlessTravelHandler::Tick()
 
 			NewWorldInfo->NetMode = GWorld->GetNetMode();
 			NewWorldInfo->Game = OldWorldInfo->Game;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// Copy the standby cheat status
 			UBOOL bHasStandbyCheatTriggered = (OldWorldInfo->Game) ? OldWorldInfo->Game->bHasStandbyCheatTriggered : FALSE;
+#endif
 			if (!bSwitchedToDefaultMap)
 			{
 				NewWorldInfo->GRI = OldWorldInfo->GRI;
@@ -6343,11 +6364,13 @@ void FSeamlessTravelHandler::Tick()
 			if (bSwitchedToDefaultMap && GWorld->GetNetMode() != NM_Client)
 			{
 				GWorld->SetGameInfo(PendingTravelURL);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				// Copy cheat flags if the game info is present
 				if (NewWorldInfo->Game != NULL)
 				{
 					NewWorldInfo->Game->bHasStandbyCheatTriggered = bHasStandbyCheatTriggered;
 				}
+#endif
 			}
 
 			if (GameEngine != NULL)
@@ -6822,7 +6845,9 @@ void AWorldInfo::ToggleHostMigration(UBOOL bEnabled)
 -----------------------------------------------------------------------------*/
 
 IMPLEMENT_CLASS(ULevelStreaming);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(ULevelStreamingAlwaysLoaded);
+#endif
 IMPLEMENT_CLASS(ULevelStreamingKismet);
 IMPLEMENT_CLASS(ULevelStreamingDistance);
 IMPLEMENT_CLASS(ULevelStreamingPersistent);
@@ -6994,6 +7019,7 @@ UBOOL ULevelStreamingDistance::ShouldBeLoaded( const FVector& ViewLocation )
  * @param ViewLocation	Location of the viewer
  * @return TRUE if level should be loaded/ streamed in, FALSE otherwise
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL ULevelStreamingAlwaysLoaded::ShouldBeLoaded( const FVector& ViewLocation )
 {
 	if( GWorld != NULL )
@@ -7007,6 +7033,8 @@ UBOOL ULevelStreamingAlwaysLoaded::ShouldBeLoaded( const FVector& ViewLocation )
 
 	return TRUE;
 }
+
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UWorld::DumpCoverStats()

@@ -8,7 +8,7 @@
 #include "EngineParticleClasses.h"
 #include "ChartCreation.h"
 
-#if UE3_GENERIC_EDITOR
+#if UE3_GENERIC_EDITOR || UE3_RETAIL_TD
 #include <DirectXMath.h>
 #else
 #include <xnamath.h>
@@ -440,7 +440,7 @@ void FD3D9DynamicRHI::SetVertexShaderFloatArray(FVertexShaderRHIParamRef VertexS
 	// trivial. Another con to be aware of is that the use of more shader constants contributes to "constant
 	// waterfalling"...a potential performance problem that can not be predicted, but rather must be measured.
 
-#if UE3_GENERIC_EDITOR
+#if UE3_GENERIC_EDITOR || UE3_RETAIL_TD
 	using namespace DirectX;
 #endif
 

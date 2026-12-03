@@ -1925,7 +1925,11 @@ APylon* UNavigationHandle::BuildFromPylonAToPylonB(APylon* A, APylon* B)
 		{
 			// if it is a valid connection that the pawn can walk
 			UReachSpec *Spec = CurrentNode->PathList(PathIdx);
-			if (Spec == NULL || Spec->bDisabled || *Spec->End == NULL || Spec->End->ActorIsPendingKill())
+			if (Spec == NULL ||
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+					Spec->bDisabled ||
+#endif
+					*Spec->End == NULL || Spec->End->ActorIsPendingKill())
 			{
 				continue;
 			}
@@ -6335,7 +6339,11 @@ UBOOL GetPylonsToCheck(UNavigationHandle* Handle, const FVector& Mid, const FVec
 			{
 				// if it is a valid connection that the pawn can walk
 				UReachSpec *Spec = AnchorPylon->PathList(PathIdx);
-				if (Spec == NULL || Spec->bDisabled || *Spec->End == NULL || Spec->End->ActorIsPendingKill())
+				if (Spec == NULL ||
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+					Spec->bDisabled ||
+#endif
+					*Spec->End == NULL || Spec->End->ActorIsPendingKill())
 				{
 					continue;
 				}

@@ -1,14 +1,10 @@
-include(FetchContent)
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(DIRECTX_ARCH x86)
 endif()
 set(BUILD_TOOLS OFF)
 set(BUILD_SHARED_LIBS OFF)
 
-FetchContent_Declare(EditorDXMath
-    URL https://codeload.github.com/microsoft/DirectXMath/tar.gz/refs/tags/jun2026
-    URL_HASH SHA256=cb46002679b16a25fd11d0a2a13f6a7c7bf9c51bf04258fb5485e5b839da8474
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR Inc)
+include("${CMAKE_CURRENT_LIST_DIR}/../../WindowsGraphicsHeaders.cmake")
 FetchContent_Declare(EditorDXMesh
     URL https://codeload.github.com/microsoft/DirectXMesh/tar.gz/refs/tags/may2026
     URL_HASH SHA256=f2fe15dbf59ea0b612a76b95e9cd3aa8542e42e67901c84fe23b88de09deca05

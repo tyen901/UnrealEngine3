@@ -6,11 +6,7 @@ endif()
 add_subdirectory(../wxWidgets wxWidgets)
 add_subdirectory(../flite flite)
 add_subdirectory(../EasyHook EasyHook)
-include(FetchContent)
-FetchContent_Declare(editor_nvapi
-    URL https://codeload.github.com/NVIDIA/nvapi/tar.gz/51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e
-    URL_HASH SHA256=8231f0c4ddd2473e34d891bc4a627f02cb7d01a43c5e69ed8670c85e00a89cdc
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+include("${CMAKE_CURRENT_LIST_DIR}/../WindowsGraphicsHeaders.cmake")
 FetchContent_Declare(Ogg
     URL https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz
     URL_HASH SHA256=c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705

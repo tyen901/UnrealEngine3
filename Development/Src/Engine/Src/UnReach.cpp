@@ -8,9 +8,45 @@
 #include "EnginePrivate.h"
 #include "UnPath.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+static_assert(sizeof(UReachSpec) == 0x98);
+static_assert(offsetof(UReachSpec, Start) == 0x50);
+static_assert(offsetof(UReachSpec, End) == 0x54);
+static_assert(offsetof(UReachSpec, CollisionRadius) == 0x68);
+static_assert(offsetof(UReachSpec, CollisionHeight) == 0x6c);
+static_assert(offsetof(UReachSpec, reachFlags) == 0x70);
+static_assert(offsetof(UReachSpec, ForcedPathSizeName) == 0x8c);
+static_assert(offsetof(UReachSpec, BlockedBy) == 0x94);
+
+namespace
+{
+	const Native* FindReachSpecNative(const TCHAR* Name)
+	{
+		if (appStrcmp(Name, TEXT("intUReachSpecexecCostFor")) == 0)
+		{
+			static const Native CostFor = static_cast<Native>(&UReachSpec::execCostFor);
+			return &CostFor;
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailReachSpecRegistrant(INT& Lookup)
+{
+	UReachSpec::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindReachSpecNative);
+}
+#endif
+
 FString UReachSpec::PrintDebugInfo()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return FString::Printf(TEXT("%s\t\t\t%s\tto\t%s\t\tH: %d\tR: %d"), *GetName(), *Start->GetName(), *End->GetName(), CollisionHeight, CollisionRadius);
+#else
 	return FString::Printf(TEXT("%s\t\t\t%s\tto\t%s\t\tH: %d\tR: %d\tDisabled: %d"), *GetName(), *Start->GetName(), *End->GetName(), CollisionHeight, CollisionRadius, bDisabled );
+#endif
 }
 
 INT APawn::calcMoveFlags()
@@ -24,7 +60,14 @@ INT APawn::calcMoveFlags()
 /** returns whether this path is currently blocked and unusable to the given pawn */
 UBOOL UReachSpec::IsBlockedFor(APawn* P)
 {
-	if( End.Nav() == NULL || End.Nav()->bBlocked || (End.Nav()->bBlockedForVehicles && P->bPathfindsAsVehicle) )
+	ANavigationPoint* const EndPoint = End.Nav();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (EndPoint == NULL)
+	{
+		return TRUE;
+	}
+#endif
+	if (EndPoint->bBlocked || (EndPoint->bBlockedForVehicles && P->bPathfindsAsVehicle))
 	{
 		return TRUE;
 	}
@@ -36,17 +79,21 @@ UBOOL UReachSpec::IsBlockedFor(APawn* P)
 
 		if (BlockedBy != P)
 		{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if(P->Controller != NULL && P->Controller->ShouldIgnoreNavigationBlockingFor(BlockedBy))
 			{
 				return FALSE;
 			}
-			else if(BlockedBy->bBlocksNavigation)
+#endif
+			if(BlockedBy->bBlocksNavigation)
 			{				
-				// if this returns false just bail, don't NULL out the BlockedBy ptr (in case it's still a valid block for some other pawn)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+				// This blocker can still apply to another pawn.
 				if( !P->IsBlockedBy(BlockedBy,NULL) )
 				{
 					return FALSE;
 				}
+#endif
 
 				// offset the trace by the Pawn's MaxStepHeight so that objects the Pawn could walk over are not detected
 				FLOAT StepAdjustment = P->MaxStepHeight * 0.5f;
@@ -98,7 +145,11 @@ INT UReachSpec::CostFor(APawn *P)
 {
 	INT Cost = 0;
 
-	if (End.Nav() == NULL || IsBlockedFor(P) || (End.Nav()->bMayCausePain && End->PhysicsVolume && End->PhysicsVolume->WillHurt(P)))
+	if (
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		End.Nav() == NULL ||
+#endif
+		IsBlockedFor(P) || (End.Nav()->bMayCausePain && End->PhysicsVolume && End->PhysicsVolume->WillHurt(P)))
 	{
 		return UCONST_BLOCKEDPATHCOST;
 	}
@@ -118,6 +169,7 @@ INT UReachSpec::CostFor(APawn *P)
 	{
 		Cost = appTrunc(Cost * P->NonPreferredVehiclePathMultiplier);
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (P->Controller->InUseNodeCostMultiplier > 0.f)
 	{
 		// Scale cost if there is someone sitting on the end of this spec
@@ -147,6 +199,7 @@ INT UReachSpec::CostFor(APawn *P)
 			}
 		}
 	}
+#endif
 
 	return Cost;
 }
@@ -746,7 +799,12 @@ FVector UReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigationPoint
 		return Scout->GetSize(FName(TEXT("Vehicle"),FNAME_Find));
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Scout->GetSize(appStricmp(GGameName, TEXT("War")) == 0
+		? ForcedPathSizeName : FName(TEXT("Common"), FNAME_Find));
+#else
 	return Scout->GetDefaultForcedPathSize(this);
+#endif
 }
 
 FVector UMantleReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigationPoint* End, AScout* Scout )

@@ -41,6 +41,16 @@ void RHIInit( UBOOL bIsEditor )
 		// Use the null RHI explicitly.
 		GDynamicRHI = NullCreateRHI();
 		GUsingNullRHI = TRUE;
+#elif UE3_RETAIL_TD && _WINDOWS
+		if (ParseParam(appCmdLine(), TEXT("nullrhi")) || GIsUCC)
+		{
+			GUsingNullRHI = TRUE;
+			GDynamicRHI = NullCreateRHI();
+		}
+		else
+		{
+			GDynamicRHI = D3D9CreateRHI();
+		}
 #else
 		const TCHAR* CmdLine = appCmdLine();
 		FString Token = ParseToken(CmdLine, FALSE);
