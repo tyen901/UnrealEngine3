@@ -65,6 +65,11 @@ public:
 	/** Matrix that transforms world-space positions to decal texture coordinates. */
 	FMatrix WorldTexCoordMtx;
 
+#if UE3_RETAIL_TD
+	FMatrix DecalLocalToWorld;
+	FMatrix DecalWorldToLocal;
+#endif
+
 	/** Name of the bone that was hit. */
 	FName HitBone;
 	/** Index of the hit bone. */
@@ -211,9 +216,21 @@ public:
 	FPackedNormal	TangentX;
 	FPackedNormal	TangentZ;
 
+#if UE3_RETAIL_TD
+	FVector2D		ProjectedTexCoord;
+#endif
+
 	/** Decal vertex light map coordinated.  Added in engine version VER_DECAL_ADDED_DECAL_VERTEX_LIGHTMAP_COORD. */
 	FVector2D		LightMapCoordinate;
+
+#if UE3_RETAIL_TD
+	FVector2D		NormalTransform[2];
+#endif
 };
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(FDecalVertex) == 0x34, "Retail decal vertex stream");
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -313,18 +330,26 @@ public:
 	FDecalRenderData(
 		FLightCacheInterface* InLCI=NULL, 
 		UBOOL bInUsesVertexResources=TRUE, 
-		UBOOL bInUsesIndexResources=TRUE, 
-		const FVertexFactory* InReceiverVertexFactory=NULL
+		UBOOL bInUsesIndexResources=TRUE
+#if !UE3_RETAIL_TD
+		, const FVertexFactory* InReceiverVertexFactory=NULL
+#endif
 		)
 		:	DecalVertexBuffer( this )
+#if !UE3_RETAIL_TD
 		,	DecalVertexFactory( NULL )
 		,	ReceiverVertexFactory( InReceiverVertexFactory )
+#endif
 		,	NumTriangles( 0 )
 		,	NumVerticesInitialized( 0 )
 		,	NumIndicesInitialized( 0 )
 		,	Data( 0 )
 		,	LCI( InLCI )
-		,	bUsesVertexResources( InReceiverVertexFactory ? FALSE : bInUsesVertexResources )
+		,	bUsesVertexResources(
+#if !UE3_RETAIL_TD
+			InReceiverVertexFactory ? FALSE :
+#endif
+			bInUsesVertexResources )
 		,	bUsesIndexResources( bInUsesIndexResources )
 		,	DecalBlendRange(-1.f,1.f)
 		,	InstanceIndex( INDEX_NONE )
@@ -379,9 +404,13 @@ public:
 	/** Vertex buffer. */
 	FDecalVertexBuffer				DecalVertexBuffer;
 
+#if UE3_RETAIL_TD
+	FLocalVertexFactory VertexFactory;
+#else
 	/** Decal vertex factory. */
 	FDecalVertexFactoryBase*		DecalVertexFactory;
 	const FVertexFactory*			ReceiverVertexFactory;
+#endif
 
 	/** New index buffer used in Gemini. */
 	FRawIndexBuffer					IndexBuffer;

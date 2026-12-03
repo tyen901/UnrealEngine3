@@ -1421,6 +1421,10 @@ void UDecalComponent::CaptureDecalState(FDecalState* DecalState) const
 	DecalState->HitNormal = HitNormal;
 	DecalState->HitTangent = HitTangent;
 	DecalState->HitBinormal = HitBinormal;
+#if UE3_RETAIL_TD
+	DecalState->DecalLocalToWorld = FMatrix(-HitNormal, HitTangent, HitBinormal, HitLocation);
+	DecalState->DecalWorldToLocal = DecalState->DecalLocalToWorld.Inverse();
+#endif
 	DecalState->OffsetX = OffsetX;
 	DecalState->OffsetY = OffsetY;
 

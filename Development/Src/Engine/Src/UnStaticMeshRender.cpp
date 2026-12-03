@@ -156,7 +156,7 @@ void FStaticMeshSceneProxy::DrawDecalElements(
 		FMeshBatch Mesh;
 		FMeshBatchElement& Element = Mesh.Elements(0);
 		Element.IndexBuffer = Data.bUsesIndexResources ? &Data.IndexBuffer : NULL;
-		Mesh.VertexFactory = Data.DecalVertexFactory->CastToFVertexFactory();
+		Mesh.VertexFactory = &Data.VertexFactory;
 		Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
 		Mesh.LCI = Data.LCI;
 		Element.LocalToWorld = LocalToWorld;

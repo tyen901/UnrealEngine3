@@ -43,6 +43,11 @@ void GetDrawDecalFilters(const UBOOL bSurfaceOpaqueRelevance, const UBOOL bSurfa
  */
 FArchive& operator<<(FArchive& Ar, FDecalVertex& DecalVertex)
 {
+#if UE3_RETAIL_TD
+	return Ar << DecalVertex.Position << DecalVertex.TangentX << DecalVertex.TangentZ
+		<< DecalVertex.ProjectedTexCoord << DecalVertex.LightMapCoordinate
+		<< DecalVertex.NormalTransform[0] << DecalVertex.NormalTransform[1];
+#else
 	Ar << DecalVertex.Position;
 	if( Ar.Ver() < VER_DECAL_VERTEX_FACTORY_VER1 )
 	{
@@ -72,6 +77,7 @@ FArchive& operator<<(FArchive& Ar, FDecalVertex& DecalVertex)
 		Ar << LegacyNormalTransform[1];
 	}
 	return Ar;
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -183,8 +189,10 @@ FDecalRenderData::~FDecalRenderData()
 	// ReleaseResources_RenderingThread() will assert we're in the rendering thread.
 	ReleaseResources_RenderingThread();
 
+#if !UE3_RETAIL_TD
 	delete DecalVertexFactory;
 	DecalVertexFactory = NULL;
+#endif
 
 	// Delete receiver resource structs.  These will assert if any resources are still initialized.
 	for ( INT Index = 0 ; Index < ReceiverResources.Num() ; ++Index )
@@ -203,6 +211,30 @@ void FDecalRenderData::InitResources_GameThread()
 	check(IsInGameThread()); 
 	if( NumTriangles > 0 )
 	{
+#if UE3_RETAIL_TD
+		if (bUsesVertexResources)
+		{
+			NumVerticesInitialized = Vertices.Num();
+			INC_DWORD_STAT_BY(STAT_DecalVertexMemory, NumVerticesInitialized * sizeof(FDecalVertex));
+			BeginInitResource(&DecalVertexBuffer);
+			ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
+				InitDecalVertexFactory,
+				FLocalVertexFactory*, VertexFactory, &VertexFactory,
+				FDecalVertexBuffer*, VertexBuffer, &DecalVertexBuffer,
+				{
+					FLocalVertexFactory::DataType Data;
+					Data.PositionComponent = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, Position, VET_Float3);
+					Data.TangentBasisComponents[0] = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, TangentX, VET_PackedNormal);
+					Data.TangentBasisComponents[1] = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, TangentZ, VET_PackedNormal);
+					Data.TextureCoordinates.AddItem(STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, ProjectedTexCoord, VET_Float2));
+					Data.TextureCoordinates.AddItem(STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, NormalTransform[0], VET_Float2));
+					Data.TextureCoordinates.AddItem(STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, NormalTransform[1], VET_Float2));
+					Data.ShadowMapCoordinateComponent = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(VertexBuffer, FDecalVertex, LightMapCoordinate, VET_Float2);
+					VertexFactory->SetData(Data);
+				});
+			BeginInitResource(&VertexFactory);
+		}
+#else
 		if( ReceiverVertexFactory )
 		{
 			check(!DecalVertexFactory);
@@ -245,6 +277,7 @@ void FDecalRenderData::InitResources_GameThread()
 				});
 			BeginInitResource( DecalVertexFactory->CastToFVertexFactory() );
 		}
+#endif
 		if ( bUsesIndexResources )
 		{
 			NumIndicesInitialized = IndexBuffer.Indices.Num();
@@ -254,6 +287,7 @@ void FDecalRenderData::InitResources_GameThread()
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	if (IsValidRef(LightMap1D))
 	{
 		LightMap1D->InitResources();
@@ -278,6 +312,7 @@ void FDecalRenderData::InitResources_GameThread()
 			DecalRenderData->IndexBuffer.Indices.Empty();
 		});
 	}
+#endif
 }
 
 /**
@@ -291,6 +326,9 @@ void FDecalRenderData::ReleaseResources_RenderingThread()
 	{
 		if( bUsesVertexResources )
 		{
+#if UE3_RETAIL_TD
+			VertexFactory.ReleaseResource();
+#endif
 			DecalVertexBuffer.ReleaseResource();			
 		}
 		if( bUsesIndexResources )
@@ -298,10 +336,12 @@ void FDecalRenderData::ReleaseResources_RenderingThread()
 			IndexBuffer.ReleaseResource();
 		}
 	}
+#if !UE3_RETAIL_TD
 	if( DecalVertexFactory )
 	{
 		DecalVertexFactory->CastToFVertexFactory()->ReleaseResource();				
 	}
+#endif
 	// Release any receiver-specific resources.
 	for ( INT Index = 0 ; Index < ReceiverResources.Num() ; ++Index )
 	{
@@ -639,6 +679,7 @@ DWORD FDecalState::GetMemoryFootprint()
 * Updates DecalStaticMesh and also adds it to the list of DecalSTaticMeshes in FScene
 * @param PrimitiveSceneInfo - primitive info for the receiving mesh
 */
+#if !UE3_RETAIL_TD
 void FDecalInteraction::CreateDecalStaticMesh(FPrimitiveSceneInfo* PrimitiveSceneInfo)
 {
 	check(IsInRenderingThread());
@@ -721,3 +762,4 @@ void FDecalInteraction::CreateDecalStaticMesh(FPrimitiveSceneInfo* PrimitiveScen
 		}
 	}
 }
+#endif

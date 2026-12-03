@@ -169,6 +169,8 @@ public:
 	 * @param	bTranslucentReceiverPass	TRUE during the decal pass for translucent receivers, FALSE for opaque receivers.
 	 */
 #if UE3_RETAIL_TD
+	virtual void DrawLitDecalElements(FPrimitiveDrawInterface* PDI, const FSceneView* View,
+		UINT DPGIndex, UBOOL bKeepLightScissor) {}
 	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
 		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver) {}
 #endif

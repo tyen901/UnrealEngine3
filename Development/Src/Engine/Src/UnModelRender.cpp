@@ -296,6 +296,115 @@ public:
 		return ModelHitProxy;
 	}
 
+#if UE3_RETAIL_TD
+	void DrawDecalSurface(FPrimitiveDrawInterface* PDI, const FDecalInteraction& Decal,
+		UINT DPGIndex, FLightCacheInterface* LCI, FLOAT DepthBias)
+	{
+		const FDecalState& State = Decal.DecalState;
+		const FDecalRenderData& Data = *Decal.RenderData;
+		FMeshBatch Mesh;
+		FMeshBatchElement& Element = Mesh.Elements(0);
+		Element.IndexBuffer = &Data.IndexBuffer;
+		Mesh.VertexFactory = &Data.VertexFactory;
+		Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
+		Mesh.LCI = LCI;
+		Element.LocalToWorld = State.DecalLocalToWorld;
+		Element.WorldToLocal = State.DecalWorldToLocal;
+		Element.FirstIndex = 0;
+		Element.NumPrimitives = Data.NumTriangles;
+		Element.MinVertexIndex = 0;
+		Element.MaxVertexIndex = Data.Vertices.Num() - 1;
+		Mesh.CastShadow = FALSE;
+		Mesh.DepthBias = DepthBias;
+		Mesh.SlopeScaleDepthBias = State.SlopeScaleDepthBias;
+		Mesh.Type = PT_TriangleList;
+		Mesh.DepthPriorityGroup = DPGIndex;
+		Mesh.bIsDecal = TRUE;
+
+		const FLinearColor WireColor(0.5f, 1.0f, 0.5f);
+		const INT NumPasses = DrawRichMesh(PDI, Mesh, WireColor, LevelColor, PropertyColor, PrimitiveSceneInfo, FALSE);
+		INC_DWORD_STAT_BY(STAT_DecalTriangles, Mesh.GetNumPrimitives() * NumPasses);
+		INC_DWORD_STAT(STAT_DecalDrawCalls);
+	}
+
+	virtual void DrawLitDecalElements(FPrimitiveDrawInterface* PDI, const FSceneView* View,
+		UINT DPGIndex, UBOOL bKeepLightScissor)
+	{
+		FMemMark Mark(GRenderingThreadMemStack);
+		TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
+		for (INT Index = 0; Index < Decals.Num(); ++Index)
+		{
+			FDecalInteraction* Decal = Decals(Index);
+			if (Decal->DecalState.DepthPriorityGroup == DPGIndex && Decal->DecalState.MaterialViewRelevance.bLit)
+			{
+				DrawDecals.AddItem(Decal);
+			}
+		}
+		Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,UnModelRender)>(DrawDecals.GetData(), DrawDecals.Num());
+		for (INT Index = 0; Index < DrawDecals.Num(); ++Index)
+		{
+			const FDecalInteraction& Decal = *DrawDecals(Index);
+			const FDecalState& State = Decal.DecalState;
+			FVector2D RectMin, RectMax;
+			if (State.QuadToClippedScreenSpaceAABB(View, RectMin, RectMax))
+			{
+				if (!bKeepLightScissor)
+				{
+					RHISetScissorRect(TRUE, appTrunc(RectMin.X), appTrunc(RectMin.Y), appTrunc(RectMax.X), appTrunc(RectMax.Y));
+				}
+				const INT ElementIndex = Decal.RenderData->Data;
+				DrawDecalSurface(PDI, Decal, DPGIndex, Elements.IsValidIndex(ElementIndex) ? &Elements(ElementIndex) : NULL, State.DepthBias);
+			}
+		}
+		if (!bKeepLightScissor)
+		{
+			RHISetScissorRect(FALSE, 0, 0, 0, 0);
+		}
+		Mark.Pop();
+	}
+
+	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver)
+	{
+		if (MaterialViewRelevance.bTranslucency != bTranslucentReceiver || !GetViewRelevance(View).GetDPG(DPGIndex))
+		{
+			return;
+		}
+
+		FMemMark Mark(GRenderingThreadMemStack);
+		TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
+		for (INT Index = 0; Index < Decals.Num(); ++Index)
+		{
+			FDecalInteraction* Decal = Decals(Index);
+			if (Decal->DecalState.DepthPriorityGroup == DPGIndex && !Decal->DecalState.MaterialViewRelevance.bLit)
+			{
+				DrawDecals.AddItem(Decal);
+			}
+		}
+		Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,UnModelRender)>(DrawDecals.GetData(), DrawDecals.Num());
+		for (INT Index = 0; Index < DrawDecals.Num(); ++Index)
+		{
+			const FDecalInteraction& Decal = *DrawDecals(Index);
+			const FDecalState& State = Decal.DecalState;
+			FVector2D RectMin, RectMax;
+			if (State.QuadToClippedScreenSpaceAABB(View, RectMin, RectMax))
+			{
+				RHISetScissorRect(TRUE, appTrunc(RectMin.X), appTrunc(RectMin.Y), appTrunc(RectMax.X), appTrunc(RectMax.Y));
+				if (State.MaterialViewRelevance.bTranslucency)
+				{
+					DrawDecalSurface(TranslucencyPDI, Decal, DPGIndex, Decal.RenderData->LCI, 0.0f);
+				}
+				else
+				{
+					RHISetBlendState(TStaticBlendState<>::GetRHI());
+					DrawDecalSurface(BasePassPDI, Decal, DPGIndex, Decal.RenderData->LCI, 0.0f);
+				}
+			}
+		}
+		RHISetScissorRect(FALSE, 0, 0, 0, 0);
+		Mark.Pop();
+	}
+#else
 	/**
 	* Draws the primitive's dynamic decal elements.  This is called from the rendering thread for each frame of each view.
 	* The dynamic elements will only be rendered if GetViewRelevance declares dynamic relevance.
@@ -323,7 +432,6 @@ public:
 
 		checkSlow( View->Family->ShowFlags & SHOW_Decals );
 
-#if !UE3_RETAIL_TD
 #if !FINAL_RELEASE
 		UBOOL bRichView = IsRichView(View);
 #else
@@ -331,19 +439,13 @@ public:
 #endif
 		// only render decals that haven't been added to a static batch
 		INT StartDecalType = !bRichView ? DYNAMIC_DECALS : STATIC_DECALS;
-#endif
 
 		// Compute the set of decals in this DPG.
 		FMemMark MemStackMark(GRenderingThreadMemStack);
 		TArray<FDecalInteraction*,TMemStackAllocator<GRenderingThreadMemStack> > DPGDecals;
-#if UE3_RETAIL_TD
-		{
-			const TArray<FDecalInteraction*>& ReceiverDecals = Decals;
-#else
 		for (INT DecalType = StartDecalType; DecalType < NUM_DECAL_TYPES; ++ DecalType)
 		{
 			const TArray<FDecalInteraction*>& ReceiverDecals = Decals[DecalType];
-#endif
 			for ( INT DecalIndex = 0 ; DecalIndex < ReceiverDecals.Num() ; ++DecalIndex )
 			{
 				FDecalInteraction* Interaction = ReceiverDecals(DecalIndex);
@@ -548,6 +650,7 @@ public:
 		FDecalInteraction* NewInteraction = new FDecalInteraction(DecalInteraction);
 		FPrimitiveSceneProxy::AddDecalInteraction_Internal_RenderingThread( NewInteraction, DecalType );
 	}
+#endif
 
 	/** 
 	* Draw the scene proxy as a dynamic element
@@ -1012,6 +1115,9 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 	// Temporaries. Moved out of loop to avoid reallocations for Poly case and costly recomputation.
 	FDecalPoly Poly;
 	const FDecalLocalSpaceInfoClip DecalInfo( Decal, LocalToWorld, LocalToWorld.Inverse() );
+#if UE3_RETAIL_TD
+	const FMatrix ModelToDecal = LocalToWorld * Decal->DecalWorldToLocal;
+#endif
 
 	// Iterate over all potential nodes.
 	for( INT HitNodeIndexIndex=0; HitNodeIndexIndex<Decal->HitNodeIndices.Num(); HitNodeIndexIndex++ )
@@ -1029,7 +1135,11 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 
 		// Don't attach to invisible or portal surfaces.
 		const FBspSurf& Surf = Model->Surfs( Node.iSurf );
-		if ( (Surf.PolyFlags & PF_Portal) || (Surf.PolyFlags & PF_Invisible) || Node.NumVertices <= 0)
+		if ( (Surf.PolyFlags & (PF_Portal | PF_Invisible))
+#if !UE3_RETAIL_TD
+			|| Node.NumVertices <= 0
+#endif
+			)
 		{
 			continue;
 		}
@@ -1037,7 +1147,11 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 		INT ComponentElementIndex = Node.ComponentElementIndex;
 
 		// BSP built before the addition of ComponentElementIndex needs some fixups.
+#if UE3_RETAIL_TD
+		if( ComponentElementIndex == INDEX_NONE )
+#else
 		if( !Elements.IsValidIndex(ComponentElementIndex) )
+#endif
 		{
 			for( INT ElementIndex=0; ElementIndex<Elements.Num(); ElementIndex++ )
 			{
@@ -1048,7 +1162,9 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 				}
 			}
 		}
+#if !UE3_RETAIL_TD
 		check( ComponentElementIndex != INDEX_NONE );
+#endif
 	
 		// Don't perform software clipping for dynamic decals or when requested.
 		const UBOOL bNoClip = Decal->bNoClip; //!Decal->DecalComponent->bStaticDecal || Decal->bNoClip;
@@ -1098,11 +1214,20 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 				checkSlow( Poly.Vertices.Num() == Poly.ShadowTexCoords.Num() );
 				for ( INT i = 0 ; i < Poly.Vertices.Num() ; ++i )
 				{
+#if UE3_RETAIL_TD
+					FDecalVertex& Vertex = *new(DecalRenderData->Vertices) FDecalVertex(
+						ModelToDecal.TransformFVector(Poly.Vertices(i)), DecalPackedTangentX,
+						DecalPackedTangentZ, Poly.ShadowTexCoords(i));
+					DecalInfo.ComputeTextureCoordinates(Poly.Vertices(i), Vertex.ProjectedTexCoord);
+					Vertex.NormalTransform[0] = FVector2D(1.0f, 0.0f);
+					Vertex.NormalTransform[1] = FVector2D(0.0f, 1.0f);
+#else
 					// Store the decal vertex.
 					new(DecalRenderData->Vertices) FDecalVertex(Poly.Vertices(i),
 																DecalPackedTangentX,
 																DecalPackedTangentZ,
 																Poly.ShadowTexCoords( i ));
+#endif
 				}
 
 				// Triangulate the polygon and add indices to the index buffer				
@@ -1120,8 +1245,10 @@ void UModelComponent::GenerateDecalRenderData(FDecalState* Decal, TArray< FDecal
 	if( DecalRenderData )
 	{
 		DecalRenderData->NumTriangles = DecalRenderData->GetNumIndices()/3;
+#if !UE3_RETAIL_TD
 		// set the blending interval - clamp to 
 		DecalRenderData->DecalBlendRange = Decal->DecalComponent->CalcDecalDotProductBlendRange();
+#endif
 
 		OutDecalRenderDatas.AddItem( DecalRenderData );
 	}
