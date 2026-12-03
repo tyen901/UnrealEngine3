@@ -362,7 +362,11 @@ void FViewInfo::InitDynamicResources()
 FSceneRenderer
 -----------------------------------------------------------------------------*/
 
-FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture)
+FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture
+#if UE3_RETAIL_TD
+	, UBOOL bInIsReflectionCapture
+#endif
+	)
 :	Scene(InViewFamily->Scene ? InViewFamily->Scene->GetRenderScene() : NULL)
 ,	ViewFamily(*InViewFamily)
 ,	CanvasTransform(InCanvasTransform)
@@ -371,6 +375,9 @@ FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyCon
 ,	bDominantShadowsActive(FALSE)
 ,	bHasInheritDominantShadowMaterials(FALSE)
 ,	bIsSceneCapture(bInIsSceneCapture)
+#if UE3_RETAIL_TD
+,	bIsReflectionCapture(bInIsReflectionCapture)
+#endif
 ,	PreviousFrameTime(0)
 {
 	// Copy the individual views.
@@ -2843,7 +2850,7 @@ void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 		{
 			SCOPED_CONDITIONAL_DRAW_EVENT(EventView,Views.Num() > 1)(DEC_SCENE_ITEMS,TEXT("View%d"),ViewIndex);
 
-#if WITH_ES2_RHI
+#if WITH_ES2_RHI && !UE3_RETAIL_TD
 			// On mobile, we want to ignore scaling in the determination of whether or not to early out of FinishRenderViewTarget
 			FinishRenderViewTarget(&Views(ViewIndex), TRUE);
 #else

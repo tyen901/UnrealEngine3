@@ -425,18 +425,21 @@ public:
 	const FTexture2DRHIRef& GetSceneColorRawTexture() const { return RenderTargets[SceneColorRaw].Texture; }
 
 	/** Returns the current effective scene color texture, taking into account which texture scene color was last resolved into. */
-	const FTexture2DRHIRef& GetEffectiveSceneColorTexture() const 
-	{ 
-#if XBOX
-		if (bSceneColorTextureIsRaw)
-		{
-			return RenderTargets[SceneColorRaw].Texture; 
-		}
-		else
+	const FTexture2DRHIRef& GetEffectiveSceneColorTexture(
+#if UE3_RETAIL_TD
+		UBOOL bUseLDRSceneColor = FALSE
 #endif
-		{
-			return RenderTargets[SceneColor].Texture; 
-		}
+		) const
+	{
+#if XBOX || UE3_RETAIL_TD
+		if (bSceneColorTextureIsRaw)
+			return GetSceneColorRawTexture();
+#endif
+#if UE3_RETAIL_TD
+		if (bUseLDRSceneColor)
+			return GetSceneColorLDRTexture();
+#endif
+		return GetSceneColorTexture();
 	}
 
 	const FTexture2DRHIRef& GetScaleformTempTexture() const { return RenderTargets[ScaleformTemp].Texture; }

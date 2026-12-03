@@ -1482,6 +1482,9 @@ void FSceneCaptureProbeReflect::CaptureScene( FSceneRenderer* MainSceneRenderer 
 			NULL,
 			MainSceneRenderer->CanvasTransform,
 			TRUE
+#if UE3_RETAIL_TD
+			, TRUE
+#endif
 			);
 		CaptureSceneRenderer->MaxViewDistanceSquaredOverride = (MaxViewDistanceOverrideSq > 0.0f) ? MaxViewDistanceOverrideSq : MAX_FLT;
 		CaptureSceneRenderer->bUseDepthOnlyPass = !bSkipRenderingDepthPrepass;

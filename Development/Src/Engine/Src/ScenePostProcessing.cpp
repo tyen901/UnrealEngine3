@@ -29,7 +29,7 @@ UBOOL FGammaCorrectionPixelShader::Serialize(FArchive& Ar)
 	return bShaderHasOutdatedParameters;
 }
 
-IMPLEMENT_SHADER_TYPE(,FGammaCorrectionPixelShader,TEXT("GammaCorrectionPixelShader"),TEXT("Main"),SF_Pixel,VER_CONTENT_RESAVE_AUGUST_2007_QA_BUILD,0);
+
 
 /** Initialization constructor. */
 FGammaCorrectionVertexShader::FGammaCorrectionVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
@@ -37,12 +37,92 @@ FGammaCorrectionVertexShader::FGammaCorrectionVertexShader(const ShaderMetaType:
 {
 }
 
+#if UE3_RETAIL_TD
+namespace
+{
+constexpr INT GammaCorrectionMinVersion = 502;
+constexpr INT GammaCorrectionMinLicenseeVersion = 40;
+}
+
+IMPLEMENT_SHADER_TYPE(,FGammaCorrectionPixelShader,TEXT("GammaCorrectionPixelShader"),TEXT("Main"),SF_Pixel,GammaCorrectionMinVersion,GammaCorrectionMinLicenseeVersion);
+IMPLEMENT_SHADER_TYPE(,FGammaCorrectionVertexShader,TEXT("GammaCorrectionVertexShader"),TEXT("Main"),SF_Vertex,GammaCorrectionMinVersion,GammaCorrectionMinLicenseeVersion);
+#else
+IMPLEMENT_SHADER_TYPE(,FGammaCorrectionPixelShader,TEXT("GammaCorrectionPixelShader"),TEXT("Main"),SF_Pixel,VER_CONTENT_RESAVE_AUGUST_2007_QA_BUILD,0);
 IMPLEMENT_SHADER_TYPE(,FGammaCorrectionVertexShader,TEXT("GammaCorrectionVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
 
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
 FGlobalBoundShaderState FSceneRenderer::PostProcessBoundShaderState;
+
+#if UE3_RETAIL_TD
+void FSceneRenderer::FinishRenderViewTarget(const FViewInfo* View)
+{
+	const UBOOL bNeedsUpscale = GSystemSettings.NeedsUpscale();
+	if ((View->bUseLDRSceneColor && !bNeedsUpscale) || !View->Family->bResolveScene)
+		return;
+
+	if (View->Family->ShowFlags & SHOW_ShaderComplexity)
+	{
+		RenderShaderComplexity(View);
+		return;
+	}
+
+	const FRenderTarget* Target = ViewFamily.RenderTarget;
+	RHISetRenderTarget(Target->GetRenderTargetSurface(), FSurfaceRHIRef());
+	if (ViewFamily.bDeferClear)
+	{
+		RHIClear(TRUE, FLinearColor::Black, FALSE, 0.f, FALSE, 0);
+		ViewFamily.bDeferClear = FALSE;
+	}
+	RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+	RHISetBlendState(TStaticBlendState<>::GetRHI());
+	RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+
+	TShaderMap<FGlobalShaderType>* GlobalShaderMap = GetGlobalShaderMap();
+	TShaderMapRef<FGammaCorrectionVertexShader> VertexShader(GlobalShaderMap);
+	TShaderMapRef<FGammaCorrectionPixelShader> PixelShader(GlobalShaderMap);
+	SetGlobalBoundShaderState(PostProcessBoundShaderState, GFilterVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, *PixelShader, sizeof(FFilterVertex));
+
+	const FLOAT InverseGamma = (bNeedsUpscale && View->bUseLDRSceneColor)
+		? 1.f : 1.f / Target->GetDisplayGamma();
+	SetPixelShaderValue(PixelShader->GetPixelShader(), PixelShader->InverseGammaParameter, InverseGamma);
+	SetPixelShaderValue(PixelShader->GetPixelShader(), PixelShader->ColorScaleParameter, View->ColorScale);
+	SetPixelShaderValue(PixelShader->GetPixelShader(), PixelShader->OverlayColorParameter, View->OverlayColor);
+
+	const UINT TargetSizeX = Target->GetSizeX();
+	const UINT TargetSizeY = Target->GetSizeY();
+	const UINT BufferSizeX = GSceneRenderTargets.GetBufferSizeX();
+	const UINT BufferSizeY = GSceneRenderTargets.GetBufferSizeY();
+	FSamplerStateRHIParamRef Sampler = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+
+	if (bNeedsUpscale && !bIsReflectionCapture)
+	{
+		INT X, Y;
+		UINT SizeX, SizeY;
+		GSystemSettings.UnScaleScreenCoords(X, Y, SizeX, SizeY, View->X, View->Y, View->SizeX, View->SizeY);
+		RHISetViewport(0, 0, 0.f, TargetSizeX, TargetSizeY, 1.f);
+
+		if (View->bUseLDRSceneColor || GSupportsFPFiltering || GRHIShaderPlatform == SP_PCD3D_SM2)
+			Sampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+		SetTextureParameterDirectly(PixelShader->GetPixelShader(), PixelShader->SceneTextureParameter,
+			Sampler, GSceneRenderTargets.GetEffectiveSceneColorTexture(View->bUseLDRSceneColor));
+		DrawDenormalizedQuad(X, Y, SizeX, SizeY,
+			View->RenderTargetX, View->RenderTargetY, View->RenderTargetSizeX, View->RenderTargetSizeY,
+			TargetSizeX, TargetSizeY, BufferSizeX, BufferSizeY);
+	}
+	else
+	{
+		SetTextureParameterDirectly(PixelShader->GetPixelShader(), PixelShader->SceneTextureParameter,
+			Sampler, GSceneRenderTargets.GetEffectiveSceneColorTexture());
+		DrawDenormalizedQuad(View->X, View->Y, View->SizeX, View->SizeY,
+			View->RenderTargetX, View->RenderTargetY, View->RenderTargetSizeX, View->RenderTargetSizeY,
+			TargetSizeX, TargetSizeY, BufferSizeX, BufferSizeY);
+	}
+}
+#else
 
 /**
 * Finish rendering a view, writing the contents to ViewFamily.RenderTarget.
@@ -204,3 +284,5 @@ void FSceneRenderer::FinishRenderViewTarget(const FViewInfo* View, UBOOL bIgnore
 			);
 	}
 }
+
+#endif

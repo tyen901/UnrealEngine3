@@ -798,7 +798,11 @@ public:
 	UINT FrameNumber;
 
 	/** Initialization constructor. */
-	FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture=FALSE);
+	FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture=FALSE
+#if UE3_RETAIL_TD
+		, UBOOL bInIsReflectionCapture=FALSE
+#endif
+	);
 
 	/** Destructor, stringifying stats if stats gathering was enabled. */
 	~FSceneRenderer();
@@ -889,6 +893,9 @@ private:
 
 	/** TRUE if the scene renderer is used for rendering a scene capture. */
 	UBOOL bIsSceneCapture;
+#if UE3_RETAIL_TD
+	UBOOL bIsReflectionCapture;
+#endif
 
 	/** The world time of the previous frame. */
 	FLOAT PreviousFrameTime;
@@ -1199,7 +1206,11 @@ private:
 	 * @param View - The view to process.
 	 * @param bIgnoreScaling - if true, this will not consider scaling when deciding to early out
 	*/
+#if UE3_RETAIL_TD
+	void FinishRenderViewTarget(const FViewInfo* View);
+#else
 	void FinishRenderViewTarget(const FViewInfo* View, UBOOL bIgnoreScaling = FALSE);
+#endif
 	/** bound shader state for full-screen gamma correction pass */
 	static FGlobalBoundShaderState PostProcessBoundShaderState;
 
