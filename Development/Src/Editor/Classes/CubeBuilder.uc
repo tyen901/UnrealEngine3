@@ -2,7 +2,8 @@
 // CubeBuilder: Builds a 3D cube brush.
 //=============================================================================
 class CubeBuilder
-	extends BrushBuilder;
+	extends BrushBuilder
+	native;
 
 var() float X, Y, Z;
 var() float WallThickness;
