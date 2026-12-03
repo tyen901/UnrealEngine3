@@ -270,6 +270,178 @@ void UGameUISceneClient::RenderDebugInfo(FCanvas* Canvas)
 	}
 }
 
+UBOOL UGameUISceneClient::DebugInputKey(FName Key, EInputEvent Event)
+{
+	const UBOOL bControl = RenderViewport && IsCtrlDown(RenderViewport);
+	if (!bInteractiveMode && !bControl)
+	{
+		return FALSE;
+	}
+
+	UUIScene* Scene = NULL;
+	for (INT Index = ActiveScenes.Num() - 1; Index >= 0; --Index)
+	{
+		if (!bSelectVisibleTargetsOnly || !ActiveScenes(Index)->bHidden)
+		{
+			Scene = ActiveScenes(Index);
+			break;
+		}
+	}
+	if (!Scene)
+	{
+		return FALSE;
+	}
+
+	const UBOOL bReleased = Event == IE_Released;
+	const UBOOL bTab = Key == KEY_Tab;
+	if (bTab || Key == KEY_LeftMouseButton || Key == KEY_XboxTypeS_RightShoulder)
+	{
+		if (!bReleased)
+		{
+			return TRUE;
+		}
+		const TArray<UUIObject*> Candidates = Scene->GetChildren(TRUE, NULL);
+		if (!DebugTarget)
+		{
+			DebugTarget = Scene;
+		}
+		else if (DebugTarget == Scene)
+		{
+			DebugTarget = Candidates.Num() ? Candidates(0) : NULL;
+		}
+		else
+		{
+			const INT Previous = Candidates.FindItemIndex(Cast<UUIObject>(DebugTarget));
+			const INT Step = bTab && RenderViewport && IsShiftDown(RenderViewport) ? -1 : 1;
+			UUIObject* Selected = NULL;
+			if (Previous != INDEX_NONE)
+			{
+				const FVector2D Cursor(MousePosition.X, MousePosition.Y);
+				for (INT Index = Previous + Step; Candidates.IsValidIndex(Index); Index += Step)
+				{
+					UUIObject* Candidate = Candidates(Index);
+					if (bSelectVisibleTargetsOnly)
+					{
+						UUIScreenObject* Ancestor = Candidate;
+						while (Ancestor && !Ancestor->bHidden)
+						{
+							Ancestor = Ancestor->GetParent();
+						}
+						if (Ancestor)
+						{
+							continue;
+						}
+					}
+					if (bTab || Candidate->ContainsPoint(Cursor))
+					{
+						Selected = Candidate;
+						break;
+					}
+				}
+			}
+			DebugTarget = Selected;
+		}
+		return TRUE;
+	}
+
+	if (Key == KEY_MouseScrollDown || Key == KEY_MouseScrollUp || Key == KEY_U)
+	{
+		if (bReleased)
+		{
+			if (Key == KEY_MouseScrollDown)
+			{
+				DebugTarget = DebugTarget ? DebugTarget->GetParent() : NULL;
+			}
+			else if (Key == KEY_MouseScrollUp)
+			{
+				if (!DebugTarget)
+				{
+					DebugTarget = Scene;
+				}
+				else if (UUIObject* Child = DebugTarget->GetFocusedControl(FALSE, 0))
+				{
+					DebugTarget = Child;
+				}
+			}
+			else if (DebugTarget)
+			{
+				UObject::StaticExec(*FString::Printf(TEXT("OBJ DUMP %s"), *DebugTarget->GetPathName()), *GLog);
+			}
+		}
+		return TRUE;
+	}
+
+	const UBOOL bLeft = Key == KEY_Left || Key == KEY_XboxTypeS_DPad_Left;
+	const UBOOL bRight = Key == KEY_Right || Key == KEY_XboxTypeS_DPad_Right;
+	const UBOOL bUp = Key == KEY_Up || Key == KEY_XboxTypeS_DPad_Up;
+	const UBOOL bDown = Key == KEY_Down || Key == KEY_XboxTypeS_DPad_Down;
+	if (bLeft || bRight || bUp || bDown || Key == KEY_Add || Key == KEY_Subtract ||
+		Key == KEY_Multiply || Key == KEY_Divide)
+	{
+		if (bReleased && DebugTarget)
+		{
+			const FLOAT FineStep = 1.f;
+			const FLOAT CoarseStep = 10.f;
+			const FLOAT Step = RenderViewport && IsAltDown(RenderViewport) ? CoarseStep : FineStep;
+			if (bLeft || bRight || bUp || bDown)
+			{
+				const UBOOL bHorizontal = bLeft || bRight;
+				const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
+				const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+				const FLOAT Delta = bLeft || bUp ? -Step : Step;
+				const FLOAT NewNear = DebugTarget->GetPositionInViewport(Near) + Delta;
+				const FLOAT NewFar = DebugTarget->GetPositionInViewport(Far) + Delta;
+				DebugTarget->SetPositionFromScale(Near, NewNear, EVALPOS_PixelViewport);
+				DebugTarget->SetPositionFromScale(Far, NewFar, EVALPOS_PixelViewport);
+			}
+			else
+			{
+				const EUIWidgetFace Face = Key == KEY_Add || Key == KEY_Subtract ? UIFACE_Bottom : UIFACE_Right;
+				const FLOAT Delta = Key == KEY_Subtract || Key == KEY_Divide ? -Step : Step;
+				DebugTarget->SetPositionFromScale(Face, DebugTarget->GetPositionInViewport(Face) + Delta,
+					EVALPOS_PixelViewport);
+			}
+		}
+		return TRUE;
+	}
+
+	if (Key == KEY_D && (!bControl || !IsAltDown(RenderViewport)))
+	{
+		return FALSE;
+	}
+
+	UBOOL bConsume = TRUE;
+	if (Key == KEY_A)      { bRenderActiveControlInfo ^= bReleased; }
+	else if (Key == KEY_C) { bShowMousePos ^= bReleased; }
+	else if (Key == KEY_D)
+	{
+		bRenderDebugInfo ^= bReleased;
+		if (bReleased && !bRenderDebugInfo)
+		{
+			DebugTarget = NULL;
+		}
+	}
+	else if (Key == KEY_F) { bRenderFocusedControlInfo ^= bReleased; }
+	else if (Key == KEY_I) { bInteractiveMode ^= bReleased; }
+	else if (Key == KEY_M) { bShowCurrentState ^= bReleased; bConsume = FALSE; }
+	else if (Key == KEY_P) { bDisplayFullPaths ^= bReleased; }
+	else if (Key == KEY_R) { bShowRenderBounds ^= bReleased; bConsume = FALSE; }
+	else if (Key == KEY_S) { bRenderDebugInfoAtTop ^= bReleased; }
+	else if (Key == KEY_T) { bRenderTargetControlInfo ^= bReleased; }
+	else if (Key == KEY_V) { bSelectVisibleTargetsOnly ^= bReleased; bConsume = FALSE; }
+	else if (Key == KEY_W) { bShowWidgetPath ^= bReleased; bConsume = FALSE; }
+	else
+	{
+		return FALSE;
+	}
+
+	if (bReleased)
+	{
+		SaveConfig();
+	}
+	return bConsume;
+}
+
 void UUISceneClient::RenderScene(FCanvas* Canvas, UUIScene* Scene)
 {
 	Scene->Render_Scene(Canvas);

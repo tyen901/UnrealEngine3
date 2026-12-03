@@ -312,29 +312,51 @@ FLOAT FUIScreenValue_Extent::GetValue(UUIScreenObject* Owner, EUIExtentEvalType 
 	return Result;
 }
 
-void UUIObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale)
+void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
+	UBOOL bIgnoreViewportOrigin)
 {
 	const EPositionEvalType DestinationScale = Position.ScaleType[Face];
-	if (InputScale != DestinationScale)
+	if (InputScale != EVALPOS_None && InputScale != DestinationScale)
 	{
-		const FPositionBasis Input = GetPositionBasis(*this, Face, InputScale, FALSE, FALSE);
-		const FPositionBasis Destination = GetPositionBasis(*this, Face, DestinationScale, FALSE, FALSE);
-		NewValue = (NewValue * Input.Scale + Input.Origin - Destination.Origin) / Destination.Scale;
+		if (InputScale != EVALPOS_PixelViewport)
+		{
+			const FPositionBasis Input = GetPositionBasis(*this, Face, InputScale, FALSE, FALSE);
+			NewValue = NewValue * Input.Scale + Input.Origin;
+		}
+		if (DestinationScale != EVALPOS_PixelViewport)
+		{
+			const FPositionBasis Destination = GetPositionBasis(*this, Face, DestinationScale, FALSE, FALSE);
+			NewValue = (NewValue - Destination.Origin) / Destination.Scale;
+		}
 	}
+	else if (InputScale == EVALPOS_PixelViewport && !bIgnoreViewportOrigin)
+	{
+		UUIScene* Scene = GetScene();
+		FVector2D Offset;
+		if (Scene && Scene->SceneClient && Scene->SceneClient->GetViewportOffset(Scene, Offset))
+		{
+			NewValue -= GetAxis(Offset, IsHorizontal(Face));
+		}
+	}
+
 	const FLOAT PositionChangeTolerance = 1.0e-5f;
 	const UBOOL bChanged = Abs(Position.Value[Face] - NewValue) > PositionChangeTolerance;
+	if (bChanged)
+	{
+		InvalidatePosition(Face);
+	}
+	Position.SetValue(Face, NewValue, EVALPOS_None);
 	if (bChanged)
 	{
 		if (UUIScene* Scene = GetScene())
 		{
 			Scene->RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
 		}
-		InvalidatePosition(Face);
-	}
-	Position.Value[Face] = NewValue;
-	if (bChanged)
-	{
-		RebuildKeyboardNavigation();
+		if (__NotifyPositionChanged__Delegate.IsCallable(this))
+		{
+			UUIScreenObject* Sender = this;
+			ProcessDelegate(ENGINE_NotifyPositionChanged, &__NotifyPositionChanged__Delegate, &Sender);
+		}
 	}
 }
 

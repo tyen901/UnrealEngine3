@@ -195,7 +195,6 @@ protected:
 
 private:
 	void InitializeWidgetID();
-	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale);
 	void UpdateWidgetRenderTransform();
 };
 

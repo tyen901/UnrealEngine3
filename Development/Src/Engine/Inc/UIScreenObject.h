@@ -125,6 +125,8 @@ public:
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
 	FLOAT GetPositionInViewport(EUIWidgetFace Face);
 	FLOAT GetPositionInScene(EUIWidgetFace Face);
+	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
+		UBOOL bIgnoreViewportOrigin = FALSE);
 	FLOAT GetViewportHeight() const;
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
