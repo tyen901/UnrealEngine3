@@ -11,6 +11,23 @@
 
 #include "UIDataStoreGameResource.inl"
 
+void UUIDataStore_GameResource::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	OutFields.Empty();
+	for (INT Index = 0; Index < ElementProviderTypes.Num(); ++Index)
+	{
+		const FName Tag = ElementProviderTypes(Index).ProviderTag;
+		TArray<UUIResourceDataProvider*> Providers;
+		ListElementProviders.MultiFind(Tag, Providers);
+		FUIDataProviderField& Field = *new (OutFields) FUIDataProviderField;
+		Field.FieldTag = Tag;
+		Field.FieldType = DATATYPE_ProviderCollection;
+		for (INT ProviderIndex = 0; ProviderIndex < Providers.Num(); ++ProviderIndex)
+			Field.FieldProviders.AddItem(Providers(ProviderIndex));
+	}
+	Super::GetSupportedDataFields(OutFields);
+}
+
 TArray<FName> UUIDataStore_GameResource::GetElementProviderTags()
 {
 	TArray<FName> Tags;

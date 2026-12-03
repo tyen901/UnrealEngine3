@@ -787,6 +787,7 @@ public:
 
 #if UE3_RETAIL_TD
     UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
     TArray<FName> GetElementProviderTags() override;
     INT GetElementCount(FName FieldName) override;
     UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
