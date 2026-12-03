@@ -84,12 +84,11 @@ void UUISkin::Initialize()
 	SoundCueMap.Empty();
 	StyleGroupMap.Empty();
 	CollectSkinMaps(StyleLookupTable, StyleNameMap, SoundCueMap, StyleGroupMap);
-	StyleLookupTable.ValueSort<FCompareStyleDisplayNames>();
-	StyleNameMap.ValueSort<FCompareStyleDisplayNames>();
+	SortStyleMaps();
 
-	for (TMap<FName,FUISkinCursor>::TConstIterator It(CursorMap); It; ++It)
+	for (TMap<FName,FUIMouseCursor>::TConstIterator It(CursorMap); It; ++It)
 	{
-		const FUISkinCursor& Cursor = It.Value();
+		const FUIMouseCursor& Cursor = It.Value();
 		if (Cursor.Cursor)
 		{
 			if (UUIStyle* Style = FindStyle(Cursor.CursorStyle))
@@ -103,6 +102,53 @@ void UUISkin::Initialize()
 	{
 		Styles(Index)->ResolveExternalReferences(this);
 	}
+}
+
+void UUISkin::SortStyleMaps()
+{
+	StyleLookupTable.ValueSort<FCompareStyleDisplayNames>();
+	StyleNameMap.ValueSort<FCompareStyleDisplayNames>();
+}
+
+UBOOL UUISkin::AddStyle(UUIStyle* Style)
+{
+	if (Styles.FindItemIndex(Style) != INDEX_NONE || !Style->StyleID.IsValid())
+	{
+		return FALSE;
+	}
+
+	Modify(TRUE);
+	Styles.AddItem(Style);
+	StyleLookupTable.Set(Style->StyleID, Style);
+	StyleNameMap.Set(Style->StyleTag, Style);
+	SortStyleMaps();
+	return TRUE;
+}
+
+UBOOL UUISkin::AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor)
+{
+	if (CursorName == NAME_None || !Cursor.Cursor || Cursor.CursorStyle == NAME_None)
+	{
+		return FALSE;
+	}
+
+	UUIStyle* StyleByTag = FindStyle(Cursor.CursorStyle);
+	if (!StyleByTag || !StyleByTag->StyleID.IsValid())
+	{
+		return FALSE;
+	}
+
+	if (!Cursor.Cursor->HasValidStyleData())
+	{
+		UUIStyle* Style = FindStyle(StyleByTag->StyleID);
+		UUIStyle_Data* Data = Style->GetStyleForStateByClass(UE3::RetailEngine::StaticClassUIState_Enabled());
+		Cursor.Cursor->SetImageStyle(Cast<UUIStyle_Image>(Data));
+	}
+
+	Modify(TRUE);
+	Cursor.Cursor->SetFlags(RF_Public|RF_Transactional);
+	CursorMap.Set(CursorName, Cursor);
+	return TRUE;
 }
 
 void UUISkin::GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const
@@ -121,7 +167,7 @@ UUITexture* UUISkin::GetCursorResource(FName CursorName) const
 {
 	if (CursorName != NAME_None)
 	{
-		if (const FUISkinCursor* Cursor = CursorMap.Find(CursorName))
+		if (const FUIMouseCursor* Cursor = CursorMap.Find(CursorName))
 		{
 			return Cursor->Cursor;
 		}
@@ -141,7 +187,7 @@ static_assert(sizeof(UUIDataStore) == 0x78);
 static_assert(sizeof(TMap<FGuid,UUIStyle*>) == 0x3c);
 static_assert(sizeof(TMap<FName,UUIStyle*>) == 0x3c);
 static_assert(sizeof(TLookupMap<FString>) == 0x48);
-static_assert(sizeof(TMap<FName,FUISkinCursor>) == 0x3c);
+static_assert(sizeof(TMap<FName,FUIMouseCursor>) == 0x3c);
 static_assert(sizeof(TMap<FName,USoundCue*>) == 0x3c);
 static_assert(sizeof(UUISkin) == 0x1d4);
 
@@ -312,7 +358,7 @@ UBOOL UUISkin::RemoveUISoundCue(FName CueName)
 	return bRemoved;
 }
 
-FArchive& operator<<(FArchive& Ar, FUISkinCursor& Cursor)
+FArchive& operator<<(FArchive& Ar, FUIMouseCursor& Cursor)
 {
 	return Ar << Cursor.CursorStyle << Cursor.Cursor;
 }
@@ -334,7 +380,7 @@ void UUISkin::Serialize(FArchive& Ar)
 void UUISkin::AddReferencedObjects(TArray<UObject*>& Objects)
 {
 	Super::AddReferencedObjects(Objects);
-	for (TMap<FName,FUISkinCursor>::TConstIterator It(CursorMap); It; ++It)
+	for (TMap<FName,FUIMouseCursor>::TConstIterator It(CursorMap); It; ++It)
 	{
 		AddReferencedObject(Objects, It.Value().Cursor);
 	}
@@ -344,9 +390,9 @@ UBOOL UUISkin::GetNativePropertyValues(TMap<FString,FString>& Values, DWORD Expo
 {
 	TMap<FString,FString> CursorValues;
 	INT LongestName = 0;
-	for (TMap<FName,FUISkinCursor>::TConstIterator It(CursorMap); It; ++It)
+	for (TMap<FName,FUIMouseCursor>::TConstIterator It(CursorMap); It; ++It)
 	{
-		const FUISkinCursor& Cursor = It.Value();
+		const FUIMouseCursor& Cursor = It.Value();
 		const FString CursorName = It.Key().ToString();
 		const FString CursorPath = Cursor.Cursor
 			? FString::Printf(TEXT("%s'%s'"), *Cursor.Cursor->GetClass()->GetName(), *Cursor.Cursor->GetPathName())

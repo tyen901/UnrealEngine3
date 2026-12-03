@@ -20,13 +20,13 @@ struct FUISoundCue
 	USoundCue* SoundToPlay;
 };
 
-struct FUISkinCursor
+struct FUIMouseCursor
 {
 	FName CursorStyle;
 	UUITexture* Cursor;
 };
 
-FArchive& operator<<(FArchive& Ar, FUISkinCursor& Cursor);
+FArchive& operator<<(FArchive& Ar, FUIMouseCursor& Cursor);
 
 class UUISkin : public UUIDataStore
 {
@@ -34,6 +34,8 @@ public:
 	UUIStyle* FindStyle(const FGuid& StyleID) const;
 	UUIStyle* FindStyle(FName StyleTag) const;
 	void Initialize();
+	virtual UBOOL AddStyle(UUIStyle* Style);
+	UBOOL AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor);
 	void GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const;
 	UUITexture* GetCursorResource(FName CursorName) const;
 	void GetStyleGroups(TArray<FString>& OutGroups, UBOOL bIncludeInheritedGroups) const;
@@ -77,6 +79,7 @@ protected:
 		TLookupMap<FString>& OutStyleGroups) const;
 
 private:
+	void SortStyleMaps();
 	void GetSkinHierarchy(TArray<UUISkin*>& OutSkins);
 	void UpdateStyleGroupReferences(const FString& OldName, const FString& NewName);
 
@@ -86,6 +89,6 @@ private:
 	TMap<FGuid,UUIStyle*> StyleLookupTable;
 	TMap<FName,UUIStyle*> StyleNameMap;
 	TLookupMap<FString> StyleGroupMap;
-	TMap<FName,FUISkinCursor> CursorMap;
+	TMap<FName,FUIMouseCursor> CursorMap;
 	TMap<FName,USoundCue*> SoundCueMap;
 };

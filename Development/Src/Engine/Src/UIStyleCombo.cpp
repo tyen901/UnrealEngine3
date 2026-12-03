@@ -8,20 +8,10 @@
 
 namespace
 {
-UUIStyle* FindOwningStyle(const UObject* Object)
-{
-	UObject* Outer = Object->GetOuter();
-	if (UUIStyle* Style = Cast<UUIStyle>(Outer))
-	{
-		return Style;
-	}
-	return Cast<UUIStyle>(Outer->GetOuter());
-}
-
 UBOOL HasEnabledCustomData(const FStyleDataReference& Reference)
 {
 	return Reference.CustomStyleData
-		&& FindOwningStyle(Reference.CustomStyleData) == Reference.OwnerStyle
+		&& Reference.CustomStyleData->GetOwnerStyle() == Reference.OwnerStyle
 		&& Reference.CustomStyleData->bEnabled;
 }
 
@@ -95,7 +85,7 @@ void UUIStyle_Combo::PostLoad()
 
 void UUIStyle_Combo::Created(UUIState* State)
 {
-	UUISkin* Skin = CastChecked<UUISkin>(FindOwningStyle(this)->GetOuter());
+	UUISkin* Skin = CastChecked<UUISkin>(GetOwnerStyle()->GetOuter());
 	SetDefaultStyle(TextStyle, *Skin, TEXT("DefaultTextStyle"), reinterpret_cast<UObject*>(State));
 	SetDefaultStyle(ImageStyle, *Skin, TEXT("DefaultImageStyle"), reinterpret_cast<UObject*>(State));
 	ResolveExternalReferences(Skin);
@@ -146,7 +136,7 @@ UBOOL UUIStyle_Combo::ReferencesStyle(const UUIStyle* Style) const
 {
 	UUIStyle_Data* Image = ImageStyle.GetStyleData();
 	UUIStyle_Data* Text = TextStyle.GetStyleData();
-	return Image && Text && (FindOwningStyle(Image) == Style || FindOwningStyle(Text) == Style);
+	return Image && Text && (Image->GetOwnerStyle() == Style || Text->GetOwnerStyle() == Style);
 }
 
 IMPLEMENT_CLASS(UUIStyle_Combo)

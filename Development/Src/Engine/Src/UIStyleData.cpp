@@ -4,7 +4,7 @@
 
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
-#include "UIStyleData.h"
+#include "UIStyle.h"
 
 UBOOL FUIImageAdjustmentData::operator==(const FUIImageAdjustmentData& Other) const
 {
@@ -17,6 +17,16 @@ UBOOL FUIImageAdjustmentData::operator==(const FUIImageAdjustmentData& Other) co
 		}
 	}
 	return AdjustmentType == Other.AdjustmentType && Alignment == Other.Alignment;
+}
+
+UUIStyle* UUIStyle_Data::GetOwnerStyle() const
+{
+	UObject* Outer = GetOuter();
+	if (UUIStyle* Style = Cast<UUIStyle>(Outer))
+	{
+		return Style;
+	}
+	return Cast<UUIStyle>(Outer->GetOuter());
 }
 
 UBOOL UUIStyle_Data::IsDirty() const

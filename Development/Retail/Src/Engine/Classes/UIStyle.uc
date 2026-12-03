@@ -10,8 +10,8 @@ var const string StyleGroupName;
 var const class<UIStyle_Data> StyleDataClass;
 var const transient native map{UUIState*,UUIStyle_Data*} StateDataMap;
 
-native function UIStyle_Data GetStyleForState(UIState StateObject);
-native function UIStyle_Data GetStyleForStateByClass(class<UIState> StateClass);
+native final function UIStyle_Data GetStyleForState(UIState StateObject);
+native final function UIStyle_Data GetStyleForStateByClass(class<UIState> StateClass);
 
 event UIStyle_Data GetDefaultStyle()
 {

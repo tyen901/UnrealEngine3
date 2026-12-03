@@ -62,6 +62,8 @@ public:
 	BITFIELD bEnabled:1;
 	BITFIELD bDirty:1;
 
+	UUIStyle* GetOwnerStyle() const;
+
 	virtual void Created(UUIState* State) {}
 	virtual void ResolveExternalReferences(UUISkin* Skin) {}
 	virtual void ValidateStyleData() {}

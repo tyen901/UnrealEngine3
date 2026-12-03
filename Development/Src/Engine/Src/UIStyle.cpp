@@ -44,12 +44,8 @@ void RebaseStyleData(UUIStyle_Data* Data,UUIStyle_Data* NewArchetype)
 template<class T>
 void RepairCustomStyleData(UUIStyle* Style,UUIStyle_Combo* Combo,FStyleDataReference& Ref,const FStyleDataReference& ParentRef)
 {
-	UObject* Subobject = Ref.CustomStyleData;
-	UUIStyle* ExistingOwner = Subobject ? Cast<UUIStyle>(Subobject->GetOuter()) : NULL;
-	if (Subobject && !ExistingOwner)
-	{
-		ExistingOwner = Cast<UUIStyle>(Subobject->GetOuter()->GetOuter());
-	}
+	UUIStyle_Data* Subobject = Ref.CustomStyleData;
+	UUIStyle* ExistingOwner = Subobject ? Subobject->GetOwnerStyle() : NULL;
 
 	T* ParentData = Cast<T>(ParentRef.CustomStyleData);
 	if (!Subobject || ExistingOwner != Ref.OwnerStyle)

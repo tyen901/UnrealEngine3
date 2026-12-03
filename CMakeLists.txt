@@ -309,6 +309,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/PersistentCookerData.cpp"
         "${stock_ue3}/Editor/Src/ScriptExporters.cpp"
         "${stock_ue3}/Editor/Src/UConformCommandlet.cpp"
+        "${stock_ue3}/Editor/Src/UCreateDefaultStyleCommandlet.cpp"
         "${stock_ue3}/Editor/Src/AssetCreationFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedContentCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/AnalyzeCookedPackagesCommandlet.cpp"
