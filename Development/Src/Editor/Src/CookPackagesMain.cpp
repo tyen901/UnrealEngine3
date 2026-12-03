@@ -435,6 +435,7 @@ void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Option
 	{
 		ShaderCache = new(&Package, TEXT("SeekFreeShaderCache"), RF_Standalone) UShaderCache(Options.ShaderPlatform);
 	}
+	Assets.PrepareCubemapFaces(Package);
 	for (FObjectIterator It; It; ++It)
 	{
 		UObject& Object = **It;

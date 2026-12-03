@@ -43,6 +43,7 @@ public:
 		  BrushCollisionBytes(0)
 	{}
 
+	void PrepareCubemapFaces(UPackage& Package) const;
 	void CookObject(UPackage& Package, UObject* Object, UBOOL bSeekFree);
 	void PrepareForSaving(UPackage& Package, UObject& Object, UBOOL bSeekFree,
 		UBOOL bTextureOnly, UShaderCache* ShaderCache);

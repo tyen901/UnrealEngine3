@@ -27,6 +27,34 @@ UBOOL IsConsoleCook(EPlatformType Platform)
 
 }
 
+void FCookPackageAssets::PrepareCubemapFaces(UPackage& Package) const
+{
+	for (TObjectIterator<UTextureCube> It; It; ++It)
+	{
+		UTextureCube& Cube = **It;
+		if (!Cube.bIsCubemapValid)
+		{
+			for (INT FaceIndex = CubeFace_PosX; FaceIndex < CubeFace_MAX; ++FaceIndex)
+			{
+				Cube.SetFace(FaceIndex, NULL);
+			}
+		}
+		else if (Cube.IsIn(&Package) || Cube.HasAnyFlags(RF_ForceTagExp))
+		{
+			for (INT FaceIndex = CubeFace_PosX; FaceIndex < CubeFace_MAX; ++FaceIndex)
+			{
+				UTexture2D* Face = Cube.GetFace(FaceIndex);
+				if (Face && Face->GetOuter() != &Cube)
+				{
+					const FString Name = FString::Printf(TEXT("CubemapFace%i"), FaceIndex);
+					Cube.SetFace(FaceIndex, static_cast<UTexture2D*>(
+						UObject::StaticDuplicateObject(Face, Face, &Cube, *Name)));
+				}
+			}
+		}
+	}
+}
+
 void FCookPackageAssets::CookObject(UPackage& Package, UObject* Object, UBOOL bSeekFree)
 {
 	if (!Object || Object->HasAnyFlags(RF_Cooked))
