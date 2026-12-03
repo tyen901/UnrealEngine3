@@ -3601,6 +3601,7 @@ void AHUD::Draw2DLine(INT X1,INT Y1,INT X2,INT Y2,FColor LineColor)
 	DrawLine2D(Canvas->Canvas, FVector2D(X1, Y1), FVector2D(X2, Y2), LineColor);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /* DrawActorOverlays()
 draw overlays for actors that were rendered this tick
 */
@@ -3623,6 +3624,10 @@ void AHUD::DrawActorOverlays(FVector ViewPoint, FRotator ViewRotation)
 		}
 	}
 }
+#else
+static_assert(sizeof(AHUD) == 0x444);
+static_assert(offsetof(AHUD, Canvas) == 0x414);
+#endif
 /** Flush persistent lines */
 void AActor::FlushPersistentDebugLines() const
 {

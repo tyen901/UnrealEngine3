@@ -6753,6 +6753,7 @@ struct Canvas_eventReset_Parms
     {
     }
 };
+#pragma pack(push,4)
 class UCanvas : public UObject
 {
 public:
@@ -6764,7 +6765,6 @@ public:
     FLOAT ClipY;
     FLOAT CurX;
     FLOAT CurY;
-    FLOAT CurZ;
     FLOAT CurYL;
     FColor DrawColor;
     BITFIELD bCenter:1;
@@ -6780,7 +6780,7 @@ public:
     void DrawRotatedTile(class UTexture* Tex,FRotator Rotation,FLOAT XL,FLOAT YL,FLOAT U,FLOAT V,FLOAT UL,FLOAT VL,FLOAT AnchorX=0.500000,FLOAT AnchorY=0.500000);
     void DrawRotatedMaterialTile(class UMaterialInterface* Mat,FRotator Rotation,FLOAT XL,FLOAT YL,FLOAT U=0.000000,FLOAT V=0.000000,FLOAT UL=0.000000,FLOAT VL=0.000000,FLOAT AnchorX=0.500000,FLOAT AnchorY=0.500000);
     void DrawTris(class UTexture* Tex,const TArray<struct FCanvasUVTri>& Triangles,FColor InColor);
-    void SetPos(FLOAT PosX,FLOAT PosY,FLOAT PosZ=0.000000);
+    void SetPos(FLOAT PosX,FLOAT PosY);
     void DrawBlendedTile(class UTexture* Tex,FLOAT XL,FLOAT YL,FLOAT U,FLOAT V,FLOAT UL,FLOAT VL,BYTE Blend);
     void SetDrawColor(BYTE R,BYTE G,BYTE B,BYTE A=255);
     void DrawTextureLine(FVector StartPoint,FVector EndPoint,FLOAT Perc,FLOAT Width,FColor LineColor,class UTexture* LineTexture,FLOAT U,FLOAT V,FLOAT UL,FLOAT VL);
@@ -6839,9 +6839,8 @@ public:
     {
         P_GET_FLOAT(PosX);
         P_GET_FLOAT(PosY);
-        P_GET_FLOAT_OPTX(PosZ,0.000000);
         P_FINISH;
-        this->SetPos(PosX,PosY,PosZ);
+        this->SetPos(PosX,PosY);
     }
     DECLARE_FUNCTION(execPushMaskRegion);
     DECLARE_FUNCTION(execPopMaskRegion);
@@ -6962,6 +6961,8 @@ public:
 	static void WrapString( FTextSizingParameters& Parameters, FLOAT CurX, const TCHAR* pText, TArray<struct FWrappedStringElement>& out_Lines, const TCHAR* EOL = NULL, INT MaxLines = MAXINT);
 };
 
+#pragma pack(pop)
+
 struct FConsoleMessage
 {
     FStringNoInit Text;
@@ -7041,19 +7042,18 @@ public:
     FColor GreenColor;
     FColor RedColor;
     class APlayerController* PlayerOwner;
-    BITFIELD bLostFocusPaused:1;
+    class AHUD* HudOwner;
+    class APlayerReplicationInfo* ViewedInfo;
+    FLOAT ProgressFadeTime;
+    FColor MOTDColor;
+    class AScoreBoard* ScoreBoard;
+    BITFIELD LostFocusPaused:1;
     BITFIELD bShowHUD:1;
     BITFIELD bShowScores:1;
     BITFIELD bShowDebugInfo:1;
     BITFIELD bShowBadConnectionAlert:1;
-    BITFIELD bShowDirectorInfoDebug:1;
-    BITFIELD bShowDirectorInfoHUD:1;
     BITFIELD bMessageBeep:1;
-    BITFIELD bRenderFullScreen:1;
-    BITFIELD bScaleCanvasForCinematicMode:1;
-    BITFIELD bShowOverlays:1;
     FLOAT HudCanvasScale;
-    TArrayNoInit<class AActor*> PostRenderedActors;
     TArrayNoInit<struct FConsoleMessage> ConsoleMessages;
     FColor ConsoleColor;
     INT ConsoleMessageCount;
@@ -7073,12 +7073,10 @@ public:
     FLOAT RatioX;
     FLOAT RatioY;
     TArrayNoInit<FName> DebugDisplay;
-    TArrayNoInit<struct FKismetDrawTextInfo> KismetTextInfo;
     //## END PROPS HUD
 
     void Draw3DLine(FVector Start,FVector End,FColor LineColor);
     void Draw2DLine(INT X1,INT Y1,INT X2,INT Y2,FColor LineColor);
-    virtual void DrawActorOverlays(FVector ViewPoint,FRotator ViewRotation);
     DECLARE_FUNCTION(execDraw3DLine)
     {
         P_GET_STRUCT(FVector,Start);
@@ -7096,13 +7094,6 @@ public:
         P_GET_STRUCT(FColor,LineColor);
         P_FINISH;
         this->Draw2DLine(X1,Y1,X2,Y2,LineColor);
-    }
-    DECLARE_FUNCTION(execDrawActorOverlays)
-    {
-        P_GET_STRUCT(FVector,ViewPoint);
-        P_GET_STRUCT(FRotator,ViewRotation);
-        P_FINISH;
-        this->DrawActorOverlays(ViewPoint,ViewRotation);
     }
     void eventOnLostFocusPause(UBOOL bEnable)
     {
@@ -21542,7 +21533,6 @@ AUTOGENERATE_FUNCTION(AEmitterPool,-1,execFreeStaticMeshComponents);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execReturnToPool);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execClearPoolComponents);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execOnParticleSystemFinished);
-AUTOGENERATE_FUNCTION(AHUD,-1,execDrawActorOverlays);
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw2DLine);
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw3DLine);
 AUTOGENERATE_FUNCTION(AAutoTestManager,-1,execDoMemoryTracking);
@@ -22479,7 +22469,6 @@ FNativeFunctionLookup GEngineAEmitterPoolNatives[] =
 
 FNativeFunctionLookup GEngineAHUDNatives[] = 
 { 
-	MAP_NATIVE(AHUD, execDrawActorOverlays)
 	MAP_NATIVE(AHUD, execDraw2DLine)
 	MAP_NATIVE(AHUD, execDraw3DLine)
 	{NULL, NULL}
