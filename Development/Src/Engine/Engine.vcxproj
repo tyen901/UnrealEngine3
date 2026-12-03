@@ -366,6 +366,7 @@
     <ClCompile Include="Src\UnIn.cpp" />
     <ClCompile Include="Src\UnInteraction.cpp" />
     <ClCompile Include="Src\InputInteraction.cpp" />
+    <ClCompile Include="Src\UIDataStoreBase.cpp" />
     <ClCompile Include="Src\UnUIDataStores.cpp" />
     <ClCompile Include="Src\UnUIObjects.cpp" />
     <ClCompile Include="Src\UnUIStrings.cpp" />

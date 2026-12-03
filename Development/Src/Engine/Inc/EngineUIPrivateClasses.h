@@ -114,6 +114,25 @@ public:
     NO_DEFAULT_CONSTRUCTOR(IUIDataStorePublisher)
 };
 
+#if UE3_RETAIL_TD
+struct FUIStringNode;
+
+struct FUIProviderScriptFieldValue
+{
+	FName PropertyTag;
+	BYTE PropertyType = 0;
+	FString StringValue;
+	USurface* ImageValue = NULL;
+	TArray<INT> ArrayValue;
+	FUIRangeData RangeValue{EC_EventParm};
+};
+
+struct FUIProviderFieldValue : FUIProviderScriptFieldValue
+{
+	FUIStringNode* CustomStringNode = NULL;
+};
+#endif
+
 class UUIDataProvider : public UUIRoot
 {
 public:
@@ -125,7 +144,17 @@ public:
 #endif
     //## END PROPS UIDataProvider
 
+#if UE3_RETAIL_TD
+	virtual UBOOL GetFieldValueFromScript(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
+	virtual UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex=INDEX_NONE);
+	DECLARE_FUNCTION(execGetFieldValueFromScript);
+#endif
+
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataProvider,UUIRoot,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataProvider,UUIRoot,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider)
 };
 
@@ -492,7 +521,16 @@ public:
         Parms.ArrayIndex=ArrayIndex;
         ProcessDelegate(ENGINE_OnDataStoreValueUpdated,&__OnDataStoreValueUpdated__Delegate,&Parms);
     }
+#if UE3_RETAIL_TD
+	virtual void OnCommit();
+	DECLARE_FUNCTION(execOnCommit);
+#endif
+
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataStore,UUIDataProvider,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataStore,UUIDataProvider,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
 	/**
 	 * Allows each data store the chance to load any dependent classes
 	 */

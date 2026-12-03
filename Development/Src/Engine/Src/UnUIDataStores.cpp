@@ -12,8 +12,6 @@
 #include "EngineUIPrivateClasses.h"
 
 IMPLEMENT_CLASS(UDataStoreClient);
-IMPLEMENT_CLASS(UUIDataProvider);
-	IMPLEMENT_CLASS(UUIDataStore);
 		IMPLEMENT_CLASS(UUIDataStore_GameResource);
 		IMPLEMENT_CLASS(UUIDataStore_DynamicResource);
 		IMPLEMENT_CLASS(UUIDataStore_Settings);
@@ -341,40 +339,6 @@ INT UDataStoreClient::FindPlayerDataStoreIndex( ULocalPlayer* PlayerOwner ) cons
 	}
 
 	return Result;
-}
-
-
-/* ==========================================================================================================
-	UUIDataStore
-========================================================================================================== */
-/**
- * Hook for performing any initialization required for this data store
- */
-void UUIDataStore::InitializeDataStore()
-{
-	// nothing
-}
-
-/**
- * Called when this data store is added to the data store manager's list of active data stores.
- *
- * @param	PlayerOwner		the player that will be associated with this DataStore.  Only relevant if this data store is
- *							associated with a particular player; NULL if this is a global data store.
- */
-void UUIDataStore::OnRegister( ULocalPlayer* PlayerOwner )
-{
-	eventRegistered(PlayerOwner);
-}
-
-/**
- * Called when this data store is removed from the data store manager's list of active data stores.
- *
- * @param	PlayerOwner		the player that will be associated with this DataStore.  Only relevant if this data store is
- *							associated with a particular player; NULL if this is a global data store.
- */
-void UUIDataStore::OnUnregister( ULocalPlayer* PlayerOwner )
-{
-	eventUnregistered(PlayerOwner);
 }
 
 

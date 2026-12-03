@@ -1302,6 +1302,9 @@
     <ClCompile Include="Src\UnInteraction.cpp">
       <Filter>Src\UserInterface</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UIDataStoreBase.cpp">
+      <Filter>Src\UserInterface</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnUIDataStores.cpp">
       <Filter>Src\UserInterface</Filter>
     </ClCompile>

@@ -1,0 +1,89 @@
+/*=============================================================================
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+#include "EngineUserInterfaceClasses.h"
+#include "EngineUIPrivateClasses.h"
+
+IMPLEMENT_CLASS(UUIDataProvider)
+IMPLEMENT_CLASS(UUIDataStore)
+
+void UUIDataStore::InitializeDataStore()
+{
+}
+
+void UUIDataStore::OnRegister(ULocalPlayer* PlayerOwner)
+{
+	eventRegistered(PlayerOwner);
+}
+
+void UUIDataStore::OnUnregister(ULocalPlayer* PlayerOwner)
+{
+	eventUnregistered(PlayerOwner);
+}
+
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+
+UBOOL UUIDataProvider::GetFieldValueFromScript(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	return GetFieldValue(FieldName, FieldValue, ArrayIndex);
+}
+
+UBOOL UUIDataProvider::GetFieldValue(const FString&, FUIProviderFieldValue&, INT)
+{
+	return FALSE;
+}
+
+DECLARE_FUNCTION(UUIDataProvider::execGetFieldValueFromScript)
+{
+	P_GET_STR(FieldName);
+	P_GET_STRUCT_REF(FUIProviderFieldValue,FieldValue);
+	P_GET_INT_OPTX(ArrayIndex,INDEX_NONE);
+	P_FINISH;
+	*(UBOOL*)Result = GetFieldValueFromScript(FieldName, FieldValue, ArrayIndex);
+}
+
+void UUIDataStore::OnCommit()
+{
+}
+
+DECLARE_FUNCTION(UUIDataStore::execOnCommit)
+{
+	P_FINISH;
+	OnCommit();
+}
+
+namespace
+{
+const Native* FindUIDataProviderNative(const TCHAR* Name)
+{
+	static const Native Function = static_cast<Native>(&UUIDataProvider::execGetFieldValueFromScript);
+	return appStrcmp(Name, TEXT("intUUIDataProviderexecGetFieldValueFromScript")) == 0 ? &Function : NULL;
+}
+
+const Native* FindUIDataStoreNative(const TCHAR* Name)
+{
+	static const Native Function = static_cast<Native>(&UUIDataStore::execOnCommit);
+	return appStrcmp(Name, TEXT("intUUIDataStoreexecOnCommit")) == 0 ? &Function : NULL;
+}
+}
+
+static_assert(sizeof(FUIProviderScriptFieldValue) == 0x3c);
+static_assert(sizeof(FUIProviderFieldValue) == 0x40);
+static_assert(sizeof(UUIDataProvider) == 0x58);
+static_assert(sizeof(UUIDataStore) == 0x78);
+
+void InitializeRetailUIDataProviderRegistrant(INT& Lookup)
+{
+	UUIDataProvider::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIDataProviderNative);
+}
+
+void InitializeRetailUIDataStoreRegistrant(INT& Lookup)
+{
+	UUIDataStore::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIDataStoreNative);
+}
+#endif
