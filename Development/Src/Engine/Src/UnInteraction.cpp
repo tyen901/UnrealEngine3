@@ -11,11 +11,6 @@
 IMPLEMENT_CLASS(UConsole);
 IMPLEMENT_CLASS(UUIInteraction);
 
-// Initialize all of the UI event keys.
-#define DEFINE_UIKEY(Name) FName UIKEY_##Name;
-	#include "UnUIKeys.h"
-#undef DEFINE_UIKEY
-
 #if STATS
 extern FStatGroupFactory GroupFactory_STATGROUP_UI;
 #endif
@@ -322,6 +317,7 @@ UUIInteraction::UUIInteraction()
 /**
  * Called when UIInteraction is added to the GameViewportClient's Interactions array
  */
+#if !UE3_RETAIL_TD
 void UUIInteraction::Init()
 {
 	Super::Init();
@@ -350,6 +346,7 @@ void UUIInteraction::Init()
 	SceneClient->DataStoreManager = DataStoreManager;
 	SceneClient->InitializeClient();
 }
+#endif
 
 /**
  * Cleans up all objects created by this UIInteraction, including unrooting objects and unreferencing any other objects.
@@ -702,6 +699,7 @@ UBOOL UUIInteraction::InputChar(INT ControllerId,TCHAR Character)
 /**
  * Initializes the axis button-press/release emulation map.
  */
+#if !UE3_RETAIL_TD
 void UUIInteraction::InitializeAxisInputEmulations()
 {
 	const TArray<FUIAxisEmulationDefinition>& EmulationDefinitions = ConfiguredAxisEmulationDefinitions;
@@ -713,6 +711,7 @@ void UUIInteraction::InitializeAxisInputEmulations()
 		AxisEmulationDefinitions.Set(Definition.AxisInputKey, Definition);
 	}
 }
+#endif
 
 /**
  * Initializes all of the UI Input Key FNames.

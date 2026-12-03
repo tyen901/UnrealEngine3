@@ -1936,6 +1936,8 @@ public:
 	 * @param	SceneViewport	the viewport that was resized
 	 */
 #if UE3_RETAIL_TD
+	void InitializeClient(class UUISkin* InitialSkin) override;
+	void NotifyActiveSkinChanged() override;
 	void SetRenderViewport(FViewport* SceneViewport) override;
 	void Render(FCanvas* Canvas) override;
 	void GetScenesToRender(TArray<UUIScene*>& OutScenes) const;

@@ -1686,7 +1686,15 @@ public:
 	/**
 	 * Performs any initialization for the UISceneClient.
 	 */
+#if UE3_RETAIL_TD
+	virtual void InitializeClient(class UUISkin* InitialSkin);
+	virtual UBOOL ChangeActiveSkin(class UUISkin* NewActiveSkin);
+	virtual void NotifyActiveSkinChanged()
+		PURE_VIRTUAL(UUISceneClient::NotifyActiveSkinChanged, );
+	DECLARE_FUNCTION(execChangeActiveSkin);
+#else
 	virtual void InitializeClient( );
+#endif
 
 	/**
 	 * Assigns the viewport that scenes will use for rendering.

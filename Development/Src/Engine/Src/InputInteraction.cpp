@@ -5,10 +5,14 @@
 #include "UIScreenObject.h"
 #include "UIState.h"
 #if UE3_RETAIL_TD
+#include "EngineMaterialClasses.h"
 #include "UIObject.h"
 #include "UIScene.h"
 #include "UISkin.h"
 #endif
+
+#define DEFINE_UIKEY(Name) FName UIKEY_##Name;
+#include "UnUIKeys.h"
 
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
@@ -47,6 +51,58 @@ static_assert(offsetof(UUIInteraction, AxisEmulationDefinitions) == 0x118);
 static_assert(offsetof(UUIInteraction, AxisInputEmulation) == 0x154);
 static_assert(offsetof(UUIInteraction, CanvasScene) == 0x1a4);
 
+void UUIInteraction::Init()
+{
+	Super::Init();
+
+	if (bFocusedStateRules)
+	{
+		UUIState_Focused* Focused = UUIState_Focused::StaticClass()->GetDefaultObject<UUIState_Focused>();
+		UUIState_Active* Active = UUIState_Active::StaticClass()->GetDefaultObject<UUIState_Active>();
+		Exchange(Focused->StackPriority, Active->StackPriority);
+	}
+
+#define DEFINE_KEY(Name, SupportedEvent) if (SupportedEvent == SIE_MouseButton) { SupportedDoubleClickKeys.AddItem(KEY_##Name); }
+#include "UnKeys.h"
+#undef DEFINE_KEY
+
+#define DEFINE_UIKEY(Name) UIKEY_##Name = FName(TEXT(#Name));
+#include "UnUIKeys.h"
+
+	InitializeUIInputAliasNames();
+	InitializeAxisInputEmulations();
+	InitializeGlobalDataStore();
+
+	SceneClient = ConstructObject<UGameUISceneClient>(SceneClientClass, this, NAME_None, RF_Transient);
+	SceneClient->DataStoreManager = DataStoreManager;
+
+	UUISkin* Skin = UISkinName.Len()
+		? LoadObject<UUISkin>(NULL, *UISkinName, NULL, LOAD_None, NULL)
+		: NULL;
+	if (!Skin)
+	{
+		Skin = LoadObject<UUISkin>(NULL, TEXT("DefaultUISkin.DefaultSkin"), NULL, LOAD_None, NULL);
+	}
+	SceneClient->InitializeClient(Skin);
+
+	if (FCanvasScene* PreviousScene = GetUIPrimitiveScene())
+	{
+		PreviousScene->Release();
+	}
+	CanvasScene = new FCanvasScene();
+}
+
+void UUIInteraction::InitializeAxisInputEmulations()
+{
+	const UUIInputConfiguration* Defaults = UUIInputConfiguration::StaticClass()->GetDefaultObject<UUIInputConfiguration>();
+	AxisEmulationDefinitions.Empty();
+	for (INT Index = 0; Index < Defaults->AxisEmulationDefinitions.Num(); ++Index)
+	{
+		const FUIAxisEmulationDefinition& Definition = Defaults->AxisEmulationDefinitions(Index);
+		AxisEmulationDefinitions.Set(Definition.AxisInputKey, Definition);
+	}
+}
+
 void UUIInteraction::InitializeGlobalDataStore()
 {
 	if (!DataStoreManager)
@@ -84,6 +140,69 @@ static_assert(offsetof(UUIScreenObject, Opacity) == 0xb0);
 static_assert(NAME_Transient == 107);
 static_assert(offsetof(UUIScene, CurrentViewportSize) == 0x1f0);
 static_assert(offsetof(UUISceneClient, InvCanvasToScreen) == 0xb0);
+
+void UUISceneClient::InitializeClient(UUISkin* InitialSkin)
+{
+	if (!OpacityParameter)
+	{
+		OpacityParameter = ConstructObject<UMaterialInstanceConstant>(
+			UMaterialInstanceConstant::StaticClass(), GetTransientPackage());
+		OpacityParameter->ScalarParameterValues.Empty(1);
+		const INT Index = OpacityParameter->ScalarParameterValues.AddZeroed();
+		FScalarParameterValue& Parameter = OpacityParameter->ScalarParameterValues(Index);
+		Parameter.ParameterName = OpacityParameterName;
+		Parameter.ParameterValue = 1.f;
+	}
+
+	if (!UIScenePostProcess)
+	{
+		UIScenePostProcess = GEngine->DefaultUIScenePostProcess;
+	}
+	UUISceneClient::ChangeActiveSkin(InitialSkin);
+}
+
+UBOOL UUISceneClient::ChangeActiveSkin(UUISkin* NewActiveSkin)
+{
+	if (NewActiveSkin && !GIsRequestingExit)
+	{
+		ActiveSkin = NewActiveSkin;
+		NotifyActiveSkinChanged();
+	}
+	return FALSE;
+}
+
+void UUISceneClient::execChangeActiveSkin(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUISkin, NewActiveSkin);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ChangeActiveSkin(NewActiveSkin);
+}
+
+void UGameUISceneClient::InitializeClient(UUISkin* InitialSkin)
+{
+	Super::InitializeClient(InitialSkin);
+	GCallbackEvent->Register(CALLBACK_ViewportResized, this);
+}
+
+void UGameUISceneClient::NotifyActiveSkinChanged()
+{
+	if (UUIDataStore* OldSkin = DataStoreManager->FindDataStore(FName(TEXT("Styles")), NULL))
+	{
+		DataStoreManager->UnregisterDataStore(OldSkin);
+	}
+	if (DataStoreManager->RegisterDataStore(ActiveSkin, NULL))
+	{
+		ActiveSkin->Initialize();
+		for (INT Index = 0; Index < ActiveScenes.Num(); ++Index)
+		{
+			UUIScene* Scene = ActiveScenes(Index);
+			if (Scene && Scene->IsInitialized())
+			{
+				Scene->NotifyActiveSkinChanged();
+			}
+		}
+	}
+}
 
 void UUISceneClient::SetRenderViewport(FViewport* SceneViewport)
 {

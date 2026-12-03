@@ -62,6 +62,7 @@ UBOOL UUISceneClient::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 /**
  * Performs any initialization for the UISceneClient.
  */
+#if !UE3_RETAIL_TD
 void UUISceneClient::InitializeClient()
 {
 	// use the default post process chain for UI scenes
@@ -72,6 +73,7 @@ void UUISceneClient::InitializeClient()
 
 	eventInitializeSceneClient();
 }
+#endif
 
 /**
  * Assigns the viewport that scenes will use for rendering.

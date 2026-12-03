@@ -578,6 +578,18 @@ UBOOL UUIScreenObject::AcceptsPlayerInput(INT PlayerIndex) const
 		(PlayerInputMask & (1u << PlayerIndex)) != 0;
 }
 
+void UUIScreenObject::NotifyActiveSkinChanged()
+{
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->NotifyActiveSkinChanged();
+	}
+	if (__NotifyActiveSkinChanged__Delegate.IsCallable(this))
+	{
+		ProcessDelegate(ENGINE_NotifyActiveSkinChanged, &__NotifyActiveSkinChanged__Delegate, NULL);
+	}
+}
+
 UBOOL UUIScreenObject::ProcessInputChar(INT PlayerIndex, TCHAR)
 {
 	UUIEvent_ProcessInput* Processor = EventProvider ? EventProvider->InputProcessor : NULL;
