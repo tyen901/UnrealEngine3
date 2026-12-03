@@ -138,20 +138,6 @@ void appHandleIOFailure( const TCHAR* Filename )
 }
 
 /**
- * Platform specific function for adding a named event that can be viewed in PIX
- */
-void appBeginNamedEvent(const FColor& Color,const TCHAR* Text)
-{
-}
-
-/**
- * Platform specific function for closing a named event that can be viewed in PIX
- */
-void appEndNamedEvent()
-{
-}
-
-/**
  * Rebuild the commandline if needed
  *
  * @param NewCommandLine The commandline to fill out

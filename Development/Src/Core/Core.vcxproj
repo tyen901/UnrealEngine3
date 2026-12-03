@@ -120,6 +120,7 @@
     <ClCompile Include="..\..\..\..\..\Runtime\Platform\Windows\WindowsStructuredException.cpp" />
     <ClCompile Include="Src\UnVcWin32.cpp" />
     <ClCompile Include="Src\UnVcWin32Format.cpp" />
+    <ClCompile Include="Src\UnVcWin32NamedEvents.cpp" />
     <ClCompile Include="Src\UnVcWin32Paths.cpp" />
     <ClCompile Include="Src\UnVcWin32Time.cpp" />
     <ClCompile Include="Src\WindowsNameText.cpp" />
