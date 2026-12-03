@@ -31,6 +31,9 @@ class UBrowserManager : public UObject
 
 	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
 
+	UBOOL IsCanonicalBrowser(INT PaneID) const;
+	INT GetBrowserCount() const { return BrowserPanes.Num(); }
+
 	WxBrowser* GetBrowserPane(const TCHAR* FriendlyName, UBOOL bCanonicalOnly = TRUE);
 	virtual void Initialize();
 	void SaveState();
@@ -39,6 +42,10 @@ class UBrowserManager : public UObject
 private:
 	WxDockingContainer* GetDockingContainer();
 	TArray<WxFloatingFrame*>& GetFloatingWindows();
+	void CreateBrowserPanes(wxWindow* Parent, TArray<WxBrowser*>& CreatedPanes);
+	void AttachDocked(WxBrowser* Browser);
+	void AttachFrame(WxBrowser* Browser);
+	void ShowWindow(INT PaneID, UBOOL bShow);
 	void DestroyBrowserPanes();
 };
 

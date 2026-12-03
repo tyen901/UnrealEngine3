@@ -2,8 +2,13 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Core.h"
+#else
 #include "UnrealEd.h"
 #include "ResourceIDs.h"
+#endif
 #include "TrackableWindow.h"
 
 TArray<FTrackableEntry> WxTrackableWindowBase::TrackableWindows;
@@ -78,6 +83,9 @@ void WxTrackableWindowBase::HandleCtrlTab(wxWindow* Parent, UBOOL bIsShiftDown)
 			SelectedWindow->OnSelected();
 		}
 
+#if UE3_RETAIL_TD
+		delete WindowDialog;
+#endif
 		WindowDialog = NULL;
 	}
 	else
@@ -249,8 +257,18 @@ const INT WxCtrlTabDialog::CENTER_SPACE_SIZE = 40;
 /** The padding to the height of each trackable window entry. */
 const INT WxCtrlTabDialog::ENTRY_HEIGHT_PAD = 4;
 
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr LONG CtrlTabDialogStyle = wxSIMPLE_BORDER | wxFRAME_NO_TASKBAR;
+static_assert(CtrlTabDialogStyle == 0x02000002);
+#else
+constexpr LONG CtrlTabDialogStyle = wxSIMPLE_BORDER | wxFRAME_NO_TASKBAR | wxWANTS_CHARS;
+#endif
+}
+
 WxCtrlTabDialog::WxCtrlTabDialog(wxWindow *Parent, UBOOL bIsShiftDown)
-	: wxDialog(Parent, -1, TEXT(""), wxPoint(100, 100), wxSize(1, 1), wxSIMPLE_BORDER | wxFRAME_NO_TASKBAR | wxWANTS_CHARS), bHasBeenSized(FALSE), CurrentlySelectedIndex(0)
+	: wxDialog(Parent, -1, TEXT(""), wxPoint(100, 100), wxSize(1, 1), CtrlTabDialogStyle), bHasBeenSized(FALSE), CurrentlySelectedIndex(0)
 {
 	WxTrackableWindowBase::GetTrackableWindows(TrackableWindows);
 

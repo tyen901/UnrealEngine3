@@ -670,7 +670,11 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameSetup.cpp"
+            "${stock_ue3}/UnrealEd/Src/MRUList.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
+            "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
+            "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp")
         add_library(RetailColladaFactory STATIC
             "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"

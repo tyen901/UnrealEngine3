@@ -201,6 +201,9 @@
     <ClCompile Include="Src\Docking.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\WxBrowser.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\DockingParent.cpp">
       <Filter>Src</Filter>
     </ClCompile>

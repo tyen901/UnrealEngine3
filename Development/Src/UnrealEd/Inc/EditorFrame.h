@@ -288,6 +288,10 @@ public:
 
 	void OnSize( wxSizeEvent& InEvent );
 	void OnMove( wxMoveEvent& InEvent );
+#if UE3_RETAIL_TD
+	void OnActivate(wxActivateEvent& Event);
+	void OnHotkey(wxKeyEvent& Event);
+#endif
 	void OnSplitterChanging( wxSplitterEvent& InEvent );
 	void OnSplitterDblClk( wxSplitterEvent& InEvent );
 

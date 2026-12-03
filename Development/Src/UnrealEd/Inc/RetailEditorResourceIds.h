@@ -4,6 +4,9 @@ namespace UE3::RetailUnrealEd
 {
 enum EResourceId
 {
+	IDM_MRU_START = 0x178c,
+	IDM_MRU_END = 0x1794,
+
 	IDM_DRAG_GRID_1 = 6111,
 	IDM_DRAG_GRID_2,
 	IDM_DRAG_GRID_4,
@@ -39,6 +42,16 @@ enum EResourceId
 	IDM_AUTOSAVE_005,
 
 	IDW_VIEWPORT_CONTAINER = 0x1865,
-	ID_SPLITTERWINDOW = 0x1fd6
+	ID_SPLITTERWINDOW = 0x1fd6,
+
+	ID_NOTEBOOK_DOCK = 0x45c3,
+	IDM_DockWindow,
+	IDM_FloatWindow,
+	IDM_CloneBrowser,
+	IDM_RemoveBrowser,
+	IDM_RefreshBrowser,
+
+	ID_HOTKEY_CTRLTAB = 0x5ec4,
+	ID_HOTKEY_CTRLSHIFTTAB
 };
 }

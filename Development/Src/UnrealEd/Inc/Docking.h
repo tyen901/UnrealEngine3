@@ -75,7 +75,9 @@ typedef void (wxEvtHandler::*WxDockEventFunction)(WxDockEvent&);
  */
 class WxFloatingFrame : public wxFrame
 {
+#if !UE3_RETAIL_TD
 	DECLARE_DYNAMIC_CLASS(WxFloatingFrame)
+#endif
 
 public:
 	WxFloatingFrame(){ };
@@ -85,10 +87,12 @@ public:
 	void OnSize( wxSizeEvent& In );
 
 	// Retrieve whether the floating frame is in a closed state. I.e. Hidden!
+#if !UE3_RETAIL_TD
 	virtual UBOOL IsClosed()
 	{
 		return bClosed;
 	}
+#endif
 
 	////////////////////////////////
 	// Child window -- the window this floating frame contains.
@@ -109,9 +113,14 @@ protected:
 	WxBrowser* ChildWindow;
 
 	void OnClose( wxCloseEvent& In );
-	void OnShow( wxShowEvent& In );
-	void OnIconize( wxIconizeEvent& In );
+#if UE3_RETAIL_TD
+	void OnActivate(wxActivateEvent& Event);
+	void OnHotkey(wxKeyEvent& Event);
+#else
+	void OnShow(wxShowEvent& In);
+	void OnIconize(wxIconizeEvent& In);
 	UBOOL bClosed;
+#endif
 
 private:
 	///////////////////////////////////
@@ -370,7 +379,11 @@ public:
 	 *
 	 * @param bInInitiallyHidden True if the window should be hidden if we have no saved state
 	 */
-	virtual void LoadWindowState( const UBOOL bInInitiallyHidden );
+#if UE3_RETAIL_TD
+	virtual void LoadWindowState();
+#else
+	virtual void LoadWindowState(const UBOOL bInInitiallyHidden);
+#endif
 
 	/**
 	 * Saves the window state for this dockable window
@@ -442,7 +455,9 @@ private:
  */
 class WxDockingContainer : public WxFloatingFrame
 {
+#if !UE3_RETAIL_TD
 	DECLARE_DYNAMIC_CLASS(WxDockingContainer)
+#endif
 
 public:
 	WxDockingContainer(){ };
@@ -450,7 +465,9 @@ public:
 	~WxDockingContainer();
 
 	void OnSize( wxSizeEvent& In );
+#if !UE3_RETAIL_TD
 	void OnActivate(wxActivateEvent& Event);
+#endif
 
 	///////////////////////////////////
 	// wxNotebook control.  Returned pointers are always valid.
@@ -478,7 +495,9 @@ private:
 	 *
 	 *  @param In	The switch event
 	 */
-	void OnPageAboutToChange( wxNotebookEvent& In);
+#if !UE3_RETAIL_TD
+	void OnPageAboutToChange(wxNotebookEvent& In);
+#endif
 	void OnPageChanged(	wxNotebookEvent& In );
 	void OnCommand( wxCommandEvent& In );
 
@@ -504,7 +523,9 @@ private:
 	void UI_CloneWindow(wxUpdateUIEvent& Event);
 
 	/** The number of docked items */
+#if !UE3_RETAIL_TD
 	INT NumberDockedTabs;
+#endif
 
 	DECLARE_EVENT_TABLE();
 };

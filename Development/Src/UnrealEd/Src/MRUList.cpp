@@ -2,7 +2,13 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Editor.h"
+#include "MRUList.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "FConfigCacheIni.h"
 
 FMRUList::FMRUList(const FString& InINISection, wxMenu* InMenu, INT StartMenuID, INT EndMenuID)
@@ -124,7 +130,11 @@ void FMRUList::UpdateMenu()
 	{
 		const FFilename Item = Items(x);
 		const FString Text( FString::Printf( TEXT("&%d %s"), x+1, *Item ) );
+#if UE3_RETAIL_TD
+		const FString Help(FString::Printf(LocalizeSecure(LocalizeUnrealEd("OpenTheFile_F"), *Item.GetCleanFilename())));
+#else
 		const FString Help( FString::Printf( LocalizeSecure(LocalizeUnrealEd("OpenTheFile_F"), *Item.GetBaseFilename()) ) );
+#endif
 		const INT ID = MRU_MENU_START_ID + x;
 		Menu->Append( ID, *Text, *Help );
 	}

@@ -69,8 +69,6 @@ const FString GetEditorResourcesDir()
 	return FString( appBaseDir() ) * appEngineDir() * FString( TEXT("EditorResources") PATH_SEPARATOR );
 }
 
-DEFINE_EVENT_TYPE(wxEVT_DOCKINGCHANGE)
-
 #define STATIC_LINKING_MOJO 1
 
 // Register things.

@@ -7,6 +7,10 @@
 #ifndef __MRULIST_H__
 #define __MRULIST_H__
 
+#if UE3_RETAIL_TD
+#include "RetailEditorResourceIds.h"
+#endif
+
 /**
  * An MRU list of files.
  */
@@ -14,7 +18,8 @@ class FMRUList
 {
 public:
 #if UE3_RETAIL_TD
-	FMRUList(const FString& InINISection, wxMenu* InMenu, INT StartMenuID, INT EndMenuID);
+	FMRUList(const FString& InINISection, wxMenu* InMenu,
+		INT StartMenuID = UE3::RetailUnrealEd::IDM_MRU_START, INT EndMenuID = UE3::RetailUnrealEd::IDM_MRU_END);
 #else
 	FMRUList(const FString& InINISection, wxMenu* InMenu, INT StartMenuID = IDM_MRU_START, INT EndMenuID = IDM_MRU_END);
 #endif

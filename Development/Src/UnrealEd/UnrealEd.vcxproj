@@ -76,6 +76,7 @@
     <ClCompile Include="Src\DlgSimplifyLOD.cpp" />
     <ClCompile Include="Src\DMC.cpp" />
     <ClCompile Include="Src\Docking.cpp" />
+    <ClCompile Include="Src\WxBrowser.cpp" />
     <ClCompile Include="Src\DockingParent.cpp" />
     <ClCompile Include="Src\DragTool_BoxSelect.cpp" />
     <ClCompile Include="Src\DragTool_FrustumSelect.cpp" />
