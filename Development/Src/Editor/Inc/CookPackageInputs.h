@@ -51,5 +51,7 @@ struct FCookPackageFiles
 	FFilename DestinationFilename;
 };
 
+void GetConfiguredCookPackages(TArray<FString>& Names, const TCHAR* SectionName,
+	const TCHAR* Key, const TCHAR* PlatformEngineConfigFilename);
 FFilename GetCookedStartupFilename(const FCookPackagesOptions& Options, const TCHAR* Language);
 }

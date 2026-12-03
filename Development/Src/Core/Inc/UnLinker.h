@@ -669,6 +669,18 @@ public:
 		return (FileVersion & 0xffff); 
 	}
 
+	UBOOL HasAdditionalPackagesToCookField() const
+	{
+		const INT Version = GetFileVersion();
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (Version == VER_RETAIL_SUMMARY_WITHOUT_ADDITIONAL_COOK_PACKAGES)
+		{
+			return FALSE;
+		}
+#endif
+		return Version >= VER_ADDITIONAL_COOK_PACKAGE_SUMMARY;
+	}
+
 	INT GetFileVersionLicensee() const
 	{
 		return ((FileVersion >> 16) & 0xffff);

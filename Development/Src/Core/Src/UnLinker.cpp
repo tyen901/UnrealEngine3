@@ -454,17 +454,12 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		Ar << Sum.CompressedChunks;
 		Ar << Sum.PackageSource;
 
-		const INT FileVersion = Sum.GetFileVersion();
-		if (FileVersion >= VER_ADDITIONAL_COOK_PACKAGE_SUMMARY
-#if UE3_RETAIL_NATIVE_LOOKUP
-			&& FileVersion != 522
-#endif
-		)
+		if (Sum.HasAdditionalPackagesToCookField())
 		{
 			Ar << Sum.AdditionalPackagesToCook;
 		}
 #if !UE3_RETAIL_NATIVE_LOOKUP
-		if (FileVersion >= VER_TEXTURE_PREALLOCATION)
+		if (Sum.GetFileVersion() >= VER_TEXTURE_PREALLOCATION)
 		{
 			Ar << Sum.TextureAllocations;
 		}

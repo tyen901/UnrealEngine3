@@ -15,6 +15,9 @@ struct FCookPackageInputs;
 
 struct FCookPackageSelection
 {
+	void InitializeStandardCook(const FCookPackagesOptions& Options,
+		const TArray<FString>& Tokens, const TCHAR* PlatformEngineConfigFilename);
+
 	TMap<FString,INT> Dependencies;
 	TArray<FString> TokenMaps;
 	TArray<FString> TokenScripts;

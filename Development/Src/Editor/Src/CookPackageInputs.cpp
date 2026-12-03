@@ -27,23 +27,6 @@ void AppendNames(TArray<FString>& Destination, void (*Append)(Launch::PackageNam
 	}
 }
 
-void GetConfiguredCookPackages(TArray<FString>& Names, const TCHAR* SectionName,
-	const TCHAR* Key, const TCHAR* PlatformEngineConfigFilename)
-{
-	FConfigSection* Section = GConfig->GetSectionPrivate(SectionName, FALSE, TRUE, PlatformEngineConfigFilename);
-	if (Section)
-	{
-		for (FConfigSectionMap::TIterator It(*Section); It; ++It)
-		{
-			FString Filename;
-			if (It.Key() == Key && GPackageFileCache->FindPackageFile(*It.Value(), NULL, Filename))
-			{
-				Names.AddItem(It.Value().ToUpper());
-			}
-		}
-	}
-}
-
 FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FFilename& SourceFilename)
 {
 	if (GIsCookingForDemo)
@@ -61,6 +44,23 @@ FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FF
 	const INT TopLevelSeparator = Relative.InStr(TEXT("\\"));
 	return Options.CookedOutputDirectory + Relative.Right(Relative.Len() - TopLevelSeparator);
 }
+}
+
+void GetConfiguredCookPackages(TArray<FString>& Names, const TCHAR* SectionName,
+	const TCHAR* Key, const TCHAR* PlatformEngineConfigFilename)
+{
+	FConfigSection* Section = GConfig->GetSectionPrivate(SectionName, FALSE, TRUE, PlatformEngineConfigFilename);
+	if (Section)
+	{
+		for (FConfigSectionMap::TIterator It(*Section); It; ++It)
+		{
+			FString Filename;
+			if (It.Key() == Key && GPackageFileCache->FindPackageFile(*It.Value(), NULL, Filename))
+			{
+				Names.AddItem(It.Value().ToUpper());
+			}
+		}
+	}
 }
 
 FCookScriptPackages::FCookScriptPackages(UBOOL bIncludeEditor)
