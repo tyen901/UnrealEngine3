@@ -844,6 +844,7 @@ public:
 				if(PrimitiveSceneInfo)
 				{
 					UpperSkyLightColor = PrimitiveSceneInfo->UpperSkyLightColor;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					if (GIsEditor 
 						&& LightMapPolicyType::bAllowPreviewSkyLight 
 						&& PrimitiveSceneInfo->bAcceptsLights 
@@ -852,6 +853,7 @@ public:
 						// Add the scene's preview sky color for primitives that should be lightmapped but are using FNoLightMapPolicy
 						UpperSkyLightColor += PrimitiveSceneInfo->GetPreviewSkyLightColor();
 					}
+#endif
 					LowerSkyLightColor = PrimitiveSceneInfo->LowerSkyLightColor;
 				}
 				PixelShader->SetSkyColor(UpperSkyLightColor,LowerSkyLightColor);
@@ -1031,6 +1033,7 @@ public:
 		return (ESceneDepthPriorityGroup)Parameters.PrimitiveSceneInfo->Proxy->GetDepthPriorityGroup((const FSceneView*)&View);
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL ShouldReceiveDominantShadows(const FProcessBasePassMeshParameters& Parameters) const
 	{
 		return Parameters.PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows 
@@ -1051,6 +1054,8 @@ public:
 		return GSceneRenderTargets.bResolvedTranslucencyDominantLightAttenuationTexture 
 			&& Parameters.Material->TranslucencyInheritDominantShadowsFromOpaque();
 	}
+
+#endif
 
 	const FLightSceneInfo* GetTranslucencyMergedDynamicLightInfo() const
 	{
@@ -1134,7 +1139,9 @@ void ProcessBasePassMesh(
 	// Check for a cached light-map.
 	const UBOOL bIsLitMaterial = Parameters.LightingModel != MLM_Unlit;
 	const FLightMapInteraction LightMapInteraction = (Parameters.Mesh.LCI && bIsLitMaterial) ? Parameters.Mesh.LCI->GetLightMapInteraction() : FLightMapInteraction();
+	const UBOOL bAllowDirectionalLightMaps = GSystemSettings.bAllowDirectionalLightMaps && LightMapInteraction.AllowsDirectionalLightmaps();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bShouldRenderDominantLight = FALSE;
 	FLightInteraction DominantLightInteraction = FLightInteraction::Uncached();
 	// If we're doing a one pass dominant dynamic light, check if this primitive has a dominant light associated with it
@@ -1152,8 +1159,6 @@ void ProcessBasePassMesh(
 	}
 	const ELightInteractionType DominantLightInteractionType = DominantLightInteraction.GetType();
 
-	// force simple lightmaps based on system settings
-	const UBOOL bAllowDirectionalLightMaps = GSystemSettings.bAllowDirectionalLightMaps && LightMapInteraction.AllowsDirectionalLightmaps();
 	const UBOOL bReceiveDynamicShadows = Parameters.PrimitiveSceneInfo ? 
 		Action.ShouldReceiveDominantShadows(Parameters) : 
 		FALSE;
@@ -1238,6 +1243,7 @@ void ProcessBasePassMesh(
 	}
 #endif
 	else
+#endif
 	{
 		// Define a macro to handle a specific case of light-map type.
 		#define HANDLE_LIGHTMAP_TYPE(LightMapInteractionType,DirectionalLightMapPolicyType,SimpleLightMapPolicyType,LightMapPolicyParameters,LightMapElementData) \
@@ -1257,6 +1263,9 @@ void ProcessBasePassMesh(
 			HANDLE_LIGHTMAP_TYPE(LMIT_Vertex,FDirectionalVertexLightMapPolicy,FSimpleVertexLightMapPolicy,(),LightMapInteraction);
 			HANDLE_LIGHTMAP_TYPE(LMIT_Texture,FDirectionalLightMapTexturePolicy,FSimpleLightMapTexturePolicy,(),LightMapInteraction);
 			default:
+#if UE3_RETAIL_NATIVE_LOOKUP
+				ProcessBasePassMesh_LightMapped<ProcessActionType,FNoLightMapPolicy>(Parameters,Action,FNoLightMapPolicy(),FNoLightMapPolicy::ElementDataType());
+#else
 				{
 					// Check if we should use a directional light in the base pass
 					if (bIsLitMaterial 
@@ -1333,6 +1342,7 @@ void ProcessBasePassMesh(
 					}
 				}
 				break;
+#endif
 		};
 	}
 
