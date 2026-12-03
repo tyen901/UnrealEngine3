@@ -1798,11 +1798,20 @@ const TCHAR* GetSceneDPGName( ESceneDepthPriorityGroup DPG )
 /** 
 * Clears a view. 
 */
+#if UE3_RETAIL_TD
+void FSceneRenderer::ClearView(UBOOL bUseSceneColorScratch)
+#else
 void FSceneRenderer::ClearView()
+#endif
 {
 	SCOPED_DRAW_EVENT( EventClear )( DEC_SCENE_ITEMS, TEXT( "ClearView" ) );
 
-	GSceneRenderTargets.BeginRenderingSceneColor();
+#if UE3_RETAIL_TD
+	if (bUseSceneColorScratch)
+		GSceneRenderTargets.BeginRenderingSceneColorScratch();
+	else
+#endif
+		GSceneRenderTargets.BeginRenderingSceneColor();
 
 	// Clear the entire viewport to make sure no post process filters in any data from an invalid region
 	RHISetViewport( 0, 0, 0.0f, ViewFamily.RenderTarget->GetSizeX(), ViewFamily.RenderTarget->GetSizeY(), 1.0f);
@@ -1815,7 +1824,12 @@ void FSceneRenderer::ClearView()
 	if( GIsEditor || bIsSceneCapture )
 	{
 		// Clear each viewport to its own background color
-		GSceneRenderTargets.BeginRenderingSceneColor();
+#if UE3_RETAIL_TD
+		if (bUseSceneColorScratch)
+			GSceneRenderTargets.BeginRenderingSceneColorScratch();
+		else
+#endif
+			GSceneRenderTargets.BeginRenderingSceneColor();
 		for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 		{
 			SCOPED_CONDITIONAL_DRAW_EVENT(EventView,Views.Num() > 1)(DEC_SCENE_ITEMS,TEXT("ClearView%d"),ViewIndex);
@@ -2235,6 +2249,18 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		UBOOL bBasePassDirtiedColor = FALSE;
 #endif
 
+#if UE3_RETAIL_TD
+		const UBOOL bUseSceneColorScratch = bWorldDpg && GRHIShaderPlatform == SP_PCD3D_SM2;
+		if (bRequiresClear || (bUseSceneColorScratch && GIsEditor))
+		{
+			ClearView(bUseSceneColorScratch);
+			bRequiresClear = FALSE;
+		}
+		if (bUseSceneColorScratch)
+			GSceneRenderTargets.BeginRenderingSceneColorScratch();
+		else
+			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default, TRUE, FALSE);
+#else
 		// Clear scene color buffer if necessary.
 		if ( bRequiresClear )
 		{
@@ -2246,6 +2272,7 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 
 		// Begin rendering to scene color
 		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default, TRUE, FALSE);
+#endif
 
 #if !UE3_RETAIL_TD
 		if(IsPCPlatform(GRHIShaderPlatform))
@@ -2277,8 +2304,17 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		bSceneColorDirty |= bBasePassDirtiedColor;
 
 #if !XBOX
-		// For SM3 platforms that store depth in scene color alpha, this resolve is needed so shadow passes can read the scene depth.
-		GSceneRenderTargets.FinishRenderingSceneColor(bSceneColorDirty||bWorldDpg, FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+#if UE3_RETAIL_TD
+		if (bUseSceneColorScratch)
+		{
+			RenderLDRExtract();
+		}
+		else
+#endif
+		{
+			// For SM3 platforms that store depth in scene color alpha, this resolve is needed so shadow passes can read the scene depth.
+			GSceneRenderTargets.FinishRenderingSceneColor(bSceneColorDirty||bWorldDpg, FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+		}
 
 #if !UE3_RETAIL_TD
 		// Resolve the GBuffers used for deferred rendering

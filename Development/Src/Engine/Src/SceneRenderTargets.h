@@ -134,6 +134,10 @@ enum ESceneRenderTargetTypes
 	// The depth buffer to use when rendering to offscreen render targets (only necessary on devices that don't allow re-use of the main depth buffer)
 	OffscreenDepthBuffer,
 
+#if UE3_RETAIL_TD
+	SceneColorScratch,
+#endif
+
 	// --- insert new items before this line ---
 
 	// Max scene RTs available
@@ -250,6 +254,11 @@ public:
 	 * @param bKeepChanges - if TRUE then the SceneColorSurface is resolved to the SceneColorTexture
 	 */
 	void FinishRenderingSceneColor(UBOOL bKeepChanges = TRUE, const FResolveRect& ResolveRect = FResolveRect());
+#if UE3_RETAIL_TD
+	void BeginRenderingSceneColorScratch();
+	void ResolveSceneColorScratch(const FResolveRect& Rect);
+	const FTexture2DRHIRef& GetSceneColorScratchTexture() const { return RenderTargets[SceneColorScratch].Texture; }
+#endif
 
     /**
      * Resolve a previously rendered scene color surface.

@@ -804,7 +804,11 @@ public:
 	~FSceneRenderer();
 
     /** Clears a view */
+#if UE3_RETAIL_TD
+    void ClearView(UBOOL bUseSceneColorScratch);
+#else
     void ClearView();
+#endif
 
     /** Renders the basepass for the static data of a given DPG and View. */
     UBOOL RenderDPGBasePassStaticData(UINT DPGIndex, FViewInfo& View);
@@ -1115,6 +1119,9 @@ private:
 	 * @return				TRUE if anything was drawn.
 	 */
 	UBOOL RenderTranslucency(UINT DPGIndex);
+#if UE3_RETAIL_TD
+	void RenderLDRExtract();
+#endif
 
 	/** 
 	* Renders any depths for pixels touched by lit translucent objects, for correct fog and DoF.

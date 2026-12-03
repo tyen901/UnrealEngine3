@@ -8,6 +8,75 @@
 
 #if UE3_RETAIL_TD
 
+#include "SceneFilterRendering.h"
+
+class FLDRExtractPixelShader : public FGlobalShader
+{
+	DECLARE_SHADER_TYPE(FLDRExtractPixelShader, Global);
+
+public:
+	FLDRExtractPixelShader() {}
+	FLDRExtractPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FGlobalShader(Initializer)
+	{
+		SceneTextures.BindRetail(Initializer.ParameterMap);
+		SceneColorScratch.Bind(Initializer.ParameterMap, TEXT("SceneColorScratchTexture"), TRUE);
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform Platform) { return Platform == SP_PCD3D_SM2; }
+
+	UBOOL Serialize(FArchive& Ar) override
+	{
+		const UBOOL bOutdated = FGlobalShader::Serialize(Ar);
+		SceneTextures.SerializeRetail(Ar);
+		Ar << SceneColorScratch;
+		return bOutdated;
+	}
+
+	void SetScratchTexture(const FTexture2DRHIRef& Texture)
+	{
+		SetTextureParameterDirectly(GetPixelShader(), SceneColorScratch,
+			TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp>::GetRHI(), Texture);
+	}
+
+private:
+	FSceneTextureShaderParameters SceneTextures;
+	FShaderResourceParameter SceneColorScratch;
+};
+
+IMPLEMENT_SHADER_TYPE(, FLDRExtractVertexShader, TEXT("LDRExtractVertexShader"), TEXT("Main"), SF_Vertex, 502, 40);
+IMPLEMENT_SHADER_TYPE(, FLDRExtractPixelShader, TEXT("LDRExtractPixelShader"), TEXT("Main"), SF_Pixel, 502, 40);
+
+void FSceneRenderer::RenderLDRExtract()
+{
+	GSceneRenderTargets.ResolveSceneColorScratch(FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+	GSceneRenderTargets.BeginRenderingSceneColor();
+	TShaderMapRef<FLDRExtractVertexShader> VertexShader(GetGlobalShaderMap());
+	TShaderMapRef<FLDRExtractPixelShader> PixelShader(GetGlobalShaderMap());
+	static FGlobalBoundShaderState State;
+	SetGlobalBoundShaderState(State, GFilterVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, *PixelShader, sizeof(FFilterVertex));
+	PixelShader->SetScratchTexture(GSceneRenderTargets.GetSceneColorScratchTexture());
+
+	RHISetBlendState(TStaticBlendState<>::GetRHI());
+	RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+	RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+
+	const UINT Width = GSceneRenderTargets.GetBufferSizeX();
+	const UINT Height = GSceneRenderTargets.GetBufferSizeY();
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		RHISetViewParameters(View);
+		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
+			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
+		DrawDenormalizedQuad(View.RenderTargetX, View.RenderTargetY, View.RenderTargetSizeX, View.RenderTargetSizeY,
+			0.f, 0.f, View.RenderTargetSizeX, View.RenderTargetSizeY,
+			View.RenderTargetSizeX, View.RenderTargetSizeY, Width, Height);
+	}
+	GSceneRenderTargets.FinishRenderingSceneColor();
+}
+
 UBOOL FTranslucencyDrawingPolicyFactory::DrawStaticMesh(
 	const FViewInfo& View, ContextType DrawingContext, const FStaticMesh& Mesh, UBOOL bPreFog,
 	const FPrimitiveSceneInfo* PrimitiveSceneInfo, FHitProxyId HitProxyId)

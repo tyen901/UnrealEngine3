@@ -699,6 +699,19 @@ void FSceneRenderTargets::BeginRenderingSceneColor( DWORD RenderTargetUsage /*= 
 	#endif
 } 
 
+#if UE3_RETAIL_TD
+void FSceneRenderTargets::BeginRenderingSceneColorScratch()
+{
+	RHISetRenderTarget(RenderTargets[SceneColorScratch].Surface, GetSceneDepthSurface());
+}
+
+void FSceneRenderTargets::ResolveSceneColorScratch(const FResolveRect& Rect)
+{
+	const FSceneRenderTargetItem& Scratch = RenderTargets[SceneColorScratch];
+	RHICopyToResolveTarget(Scratch.Surface, TRUE, FResolveParams(Rect, CubeFace_PosX, Scratch.Texture));
+}
+#endif
+
 /**
 * Called when finished rendering to the scene color surface
 * @param bKeepChanges - if TRUE then the SceneColorSurface is resolved to the SceneColorTexture
@@ -1758,6 +1771,17 @@ void FSceneRenderTargets::InitDynamicRHI()
 			// Potentially allocate an alpha channel in the scene color texture to store the resolved scene depth.
 			SceneColorBufferFormat = GSupportsDepthTextures ? PF_FloatRGB : PF_FloatRGBA;
 		}
+
+#if UE3_RETAIL_TD
+		if (GRHIShaderPlatform == SP_PCD3D_SM2)
+		{
+			FSceneRenderTargetItem& Scratch = RenderTargets[SceneColorScratch];
+			Scratch.Texture = RHICreateTexture2D(BufferSizeX, BufferSizeY, PF_FloatRGBA, 1, TexCreate_ResolveTargetable, NULL);
+			Scratch.Surface = RHICreateTargetableSurface(BufferSizeX, BufferSizeY, PF_FloatRGBA,
+				Scratch.Texture, MultiSampleFlag, TEXT("SceneColorScratch"));
+			SceneColorBufferFormat = PF_A8R8G8B8;
+		}
+#endif
 
 		//@todo - implement for PS3
 #if !PS3 && !USE_NULL_RHI
@@ -2833,6 +2857,9 @@ UBOOL FSceneRenderTargets::IsRenderTargetADepthTexture(ESceneRenderTargetTypes I
 		case ScaleformTemp:
 		case MLAAEdgeMask:
 		case MLAAEdgeCount:
+#if UE3_RETAIL_TD
+		case SceneColorScratch:
+#endif
 		case CapturedSceneColor:
 			// this is a color one
 			break;
@@ -2912,6 +2939,9 @@ FString FSceneRenderTargets::GetRenderTargetInfo(ESceneRenderTargetTypes EnumInd
 			case MLAAEdgeMask:
 			case MLAAEdgeCount:
 			case CapturedSceneColor:
+#if UE3_RETAIL_TD
+			case SceneColorScratch:
+#endif
 			case OffscreenDepthBuffer:
 				OutExtent = FIntPoint(BufferSizeX, BufferSizeY);
 				break;
@@ -3102,6 +3132,9 @@ FString FSceneRenderTargets::GetRenderTargetName(ESceneRenderTargetTypes RTEnum)
 		RTENUMNAME(MLAAEdgeCount)
 		RTENUMNAME(CapturedSceneColor)
 		RTENUMNAME(OffscreenDepthBuffer)
+#if UE3_RETAIL_TD
+		RTENUMNAME(SceneColorScratch)
+#endif
 		default: RenderTargetName = FString::Printf(TEXT("%08X"),(INT)RTEnum);
 	}
 #undef RTENUMNAME
@@ -3213,11 +3246,24 @@ void FSceneTextureShaderParameters::SetRetail(
 			TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
 			GSceneRenderTargets.GetFilterColorTexture(SRTI_FilterColor0));
 	}
-	if (SceneDepthTextureParameter.IsBound() && GSupportsDepthTextures && IsValidRef(GSceneRenderTargets.GetSceneDepthTexture()))
+	if (SceneDepthTextureParameter.IsBound())
 	{
-		SetTextureParameterDirectly(PixelShaderRHI, SceneDepthTextureParameter,
-			TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
-			GSceneRenderTargets.GetSceneDepthTexture());
+		const FTexture2DRHIRef* DepthTexture = NULL;
+		if (GSupportsDepthTextures && IsValidRef(GSceneRenderTargets.GetSceneDepthTexture()))
+		{
+			DepthTexture = &GSceneRenderTargets.GetSceneDepthTexture();
+		}
+#if UE3_RETAIL_TD
+		else if (GRHIShaderPlatform == SP_PCD3D_SM2 && IsValidRef(GSceneRenderTargets.GetSceneColorScratchTexture()))
+		{
+			DepthTexture = &GSceneRenderTargets.GetSceneColorScratchTexture();
+		}
+#endif
+		if (DepthTexture)
+		{
+			SetTextureParameterDirectly(PixelShaderRHI, SceneDepthTextureParameter,
+				TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp>::GetRHI(), *DepthTexture);
+		}
 	}
 	RHISetViewPixelParameters(View, PixelShaderRHI, &SceneDepthCalcParameter, &ScreenPositionScaleBiasParameter, NULL);
 }
