@@ -2069,6 +2069,7 @@ void AEmitterPool::ReturnToPool(UParticleSystemComponent* PSC)
 		PSC->DetachFromAny();
 		OBJ_SET_DELEGATE(PSC, OnSystemFinished, NULL, NAME_None);
 
+#if !UE3_RETAIL_TD
 		PSC->LightEnvironmentSharedInstigator = NULL;
 
 		if (PSC->LightEnvironment)
@@ -2085,6 +2086,7 @@ void AEmitterPool::ReturnToPool(UParticleSystemComponent* PSC)
 			PSC->LightEnvironment = NULL;
 		}
 
+#endif
 		PoolComponents.AddItem(PSC);
 	}
 }
