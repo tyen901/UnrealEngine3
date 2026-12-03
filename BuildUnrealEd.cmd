@@ -54,6 +54,8 @@ if errorlevel 1 exit /b 1
 set "ue3.bAllowManagedCode=True"
 "%ue3dev%\Intermediate\UnrealBuildTool\Release\UnrealBuildTool.exe" UnrealEd Win32 Release %*
 if errorlevel 1 exit /b 1
+copy /y "%ue3dev%\Src\Launch\Resources\UnrealEd.exe.config" "%ue3dev%\..\Binaries\Win32\" >nul
+if errorlevel 1 exit /b 1
 for /f "usebackq delims=" %%d in ("%UE3_EDITOR_DEPS%\dlls.txt") do (
     copy /y "%%~fd" "%ue3dev%\..\Binaries\Win32\" >nul
     if errorlevel 1 exit /b 1
