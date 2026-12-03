@@ -10,6 +10,15 @@
 	UParticleModule implementation.
 -----------------------------------------------------------------------------*/
 IMPLEMENT_CLASS(UParticleModule);
+IMPLEMENT_CLASS(UParticleModuleTypeDataBase);
+
+/*-----------------------------------------------------------------------------
+	UParticleModuleTypeDataBase implementation.
+-----------------------------------------------------------------------------*/
+FParticleEmitterInstance* UParticleModuleTypeDataBase::CreateInstance(UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent)
+{
+	return NULL;
+}
 
 #if !UE3_RETAIL_TD
 void UParticleModule::PostLoad()
@@ -824,6 +833,7 @@ UBOOL UParticleModule::SetRandomSeedEntry(INT InIndex, INT InRandomSeed)
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UParticleModule) == 0x54);
+static_assert(sizeof(UParticleModuleTypeDataBase) == 0x54);
 static_assert(offsetof(UParticleModule, ModuleEditorColor) == 0x40);
 static_assert(offsetof(UParticleModule, LODValidity) == 0x44);
 static_assert(offsetof(UParticleModule, IdenticalIgnoreProperties) == 0x48);
@@ -833,6 +843,11 @@ namespace UE3::RetailEngine
 UClass* StaticClassParticleModule()
 {
 	return UParticleModule::StaticClass();
+}
+
+UClass* StaticClassParticleModuleTypeDataBase()
+{
+	return UParticleModuleTypeDataBase::StaticClass();
 }
 }
 #endif

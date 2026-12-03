@@ -6475,7 +6475,9 @@ public:
     BITFIELD RenderDirectLine:1;
     BITFIELD RenderLines:1;
     BITFIELD RenderTessellation:1;
+#if !UE3_RETAIL_TD
     INT UpVectorStepSize;
+#endif
     FName BranchParentName;
     struct FRawDistributionFloat Distance;
     struct FRawDistributionFloat TaperFactor;

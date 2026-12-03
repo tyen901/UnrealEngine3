@@ -636,8 +636,10 @@ void UParticleModuleTypeDataBeam2::PostEditChangeProperty(FPropertyChangedEvent&
 			InterpolationPoints = Clamp<INT>(InterpolationPoints, 0, FDynamicBeam2EmitterData::MaxInterpolationPoints);
 		}
 
+#if !UE3_RETAIL_TD
 		// For now, we are restricting this setting to 0 (all points) or 1 (the start point)
 		UpVectorStepSize = Clamp<INT>(UpVectorStepSize, 0, 1);
+#endif
 	}
 
 	UParticleSystem* PartSys = CastChecked<UParticleSystem>(GetOuter());
@@ -2027,3 +2029,24 @@ UBOOL UParticleModuleBeamTarget::ResolveTargetData(FParticleBeam2EmitterInstance
 
 	return bResult;
 }
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleBeamBase) == 0x54);
+static_assert(sizeof(UParticleModuleBeamModifier) == 0xbc);
+static_assert(sizeof(UParticleModuleBeamNoise) == 0x100);
+static_assert(sizeof(UParticleModuleBeamSource) == 0xb8);
+static_assert(sizeof(UParticleModuleBeamTarget) == 0xbc);
+static_assert(sizeof(UParticleModuleTypeDataBeam2) == 0xd0);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_BEAM_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_BEAM_MODULE(ParticleModuleBeamBase)
+UE3_RETAIL_BEAM_MODULE(ParticleModuleBeamModifier)
+UE3_RETAIL_BEAM_MODULE(ParticleModuleBeamNoise)
+UE3_RETAIL_BEAM_MODULE(ParticleModuleBeamSource)
+UE3_RETAIL_BEAM_MODULE(ParticleModuleBeamTarget)
+UE3_RETAIL_BEAM_MODULE(ParticleModuleTypeDataBeam2)
+#undef UE3_RETAIL_BEAM_MODULE
+}
+#endif

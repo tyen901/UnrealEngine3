@@ -495,6 +495,7 @@ void UParticleModuleTypeDataTrail2::GetDataPointerOffsets(FParticleEmitterInstan
 	TaperValuesOffset = -1;
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleTypeDataRibbon implementation.
 -----------------------------------------------------------------------------*/
@@ -570,3 +571,23 @@ FParticleEmitterInstance* UParticleModuleTypeDataAnimTrail::CreateInstance(UPart
 	Instance->InitParameters(InEmitterParent, InComponent);
 	return Instance;
 }
+#endif
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UParticleModuleTrailBase) == 0x54);
+static_assert(sizeof(UParticleModuleTrailSource) == 0x90);
+static_assert(sizeof(UParticleModuleTrailSpawn) == 0x5c);
+static_assert(sizeof(UParticleModuleTrailTaper) == 0x74);
+static_assert(sizeof(UParticleModuleTypeDataTrail2) == 0x74);
+
+namespace UE3::RetailEngine
+{
+#define UE3_RETAIL_TRAIL_MODULE(Name) UClass* StaticClass##Name() { return U##Name::StaticClass(); }
+UE3_RETAIL_TRAIL_MODULE(ParticleModuleTrailBase)
+UE3_RETAIL_TRAIL_MODULE(ParticleModuleTrailSource)
+UE3_RETAIL_TRAIL_MODULE(ParticleModuleTrailSpawn)
+UE3_RETAIL_TRAIL_MODULE(ParticleModuleTrailTaper)
+UE3_RETAIL_TRAIL_MODULE(ParticleModuleTypeDataTrail2)
+#undef UE3_RETAIL_TRAIL_MODULE
+}
+#endif

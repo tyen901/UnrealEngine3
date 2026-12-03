@@ -20,11 +20,8 @@ IMPLEMENT_CLASS(UParticleModuleOrientationBase);
 IMPLEMENT_CLASS(UParticleModuleRotationBase);
 IMPLEMENT_CLASS(UParticleModuleRotationRateBase);
 IMPLEMENT_CLASS(UParticleModuleSubUVBase);
-IMPLEMENT_CLASS(UParticleModuleTypeDataBase);
 IMPLEMENT_CLASS(UParticleModuleUberBase);
 
-IMPLEMENT_CLASS(UDistributionFloatParticleParameter);
-IMPLEMENT_CLASS(UDistributionVectorParticleParameter);
 
 /*-----------------------------------------------------------------------------
 	Helper functions.
@@ -1692,14 +1689,6 @@ void UParticleModuleAccelerationOverLifetime::Update(FParticleEmitterInstance* O
 		Particle.BaseVelocity	+= Accel * DeltaTime;
 		END_UPDATE_LOOP;
 	}
-}
-
-/*-----------------------------------------------------------------------------
-	UParticleModuleTypeDataBase implementation.
------------------------------------------------------------------------------*/
-FParticleEmitterInstance* UParticleModuleTypeDataBase::CreateInstance(UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent)
-{
-	return NULL;
 }
 
 /*-----------------------------------------------------------------------------
@@ -4925,56 +4914,6 @@ void UParticleModuleAttractorPoint::Render3DPreview(FParticleEmitterInstance* Ow
 		}
 	}
 #endif	//#if WITH_EDITOR
-}
-
-/*-----------------------------------------------------------------------------
-	Parameter-based distributions
------------------------------------------------------------------------------*/
-
-UBOOL UDistributionFloatParticleParameter::GetParamValue(UObject* Data, FName ParamName, FLOAT& OutFloat)
-{
-	UBOOL bFoundParam = false;
-
-	UParticleSystemComponent* ParticleComp = Cast<UParticleSystemComponent>(Data);
-	if(ParticleComp)
-	{
-		bFoundParam = ParticleComp->GetFloatParameter(ParameterName, OutFloat);
-	}
-
-	return bFoundParam;
-}
-
-UBOOL UDistributionVectorParticleParameter::GetParamValue(UObject* Data, FName ParamName, FVector& OutVector)
-{
-	UBOOL bFoundParam = false;
-
-	UParticleSystemComponent* ParticleComp = Cast<UParticleSystemComponent>(Data);
-	if(ParticleComp)
-	{
-		bFoundParam = ParticleComp->GetVectorParameter(ParameterName, OutVector);
-
-		// If we failed to get a Vector parameter with the given name, see if we can get a Color parameter or Float parameter
-		if(!bFoundParam)
-		{
-			FColor OutColor;
-			bFoundParam = ParticleComp->GetColorParameter(ParameterName, OutColor);
-			if(bFoundParam)
-			{
-				OutVector = FVector(OutColor.R/255.0f, OutColor.G/255.0f, OutColor.B/255.0f);
-			}
-			else
-			{
-				FLOAT OutFloat;
-				bFoundParam = ParticleComp->GetFloatParameter(ParameterName, OutFloat);
-				if(bFoundParam)
-				{
-					OutVector = FVector(OutFloat);
-				}
-			}
-		}
-	}
-
-	return bFoundParam;
 }
 
 /**
