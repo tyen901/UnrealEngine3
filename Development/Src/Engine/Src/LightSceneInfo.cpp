@@ -460,12 +460,14 @@ UBOOL FLightSceneInfoCompact::AffectsPrimitive(const FPrimitiveSceneInfoCompact&
 		return FALSE; 
 	}
 
+#if !UE3_RETAIL_TD
 	// If the primitive has an OverrideLightComponent specified, only that light can affect it
 	if (PrimitiveSceneInfo->OverrideLightComponent && PrimitiveSceneInfo->OverrideLightComponent != LightSceneInfo->LightComponent
 		|| !PrimitiveSceneInfo->OverrideLightComponent && LightSceneInfo->bExplicitlyAssignedLight)
 	{
 		return FALSE;
 	}
+#endif
 
 	return TRUE;
 }
