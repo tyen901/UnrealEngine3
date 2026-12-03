@@ -2592,6 +2592,10 @@ public:
     {
         ProcessEvent(FindFunctionChecked(ENGINE_InitInputSystem),NULL);
     }
+    void eventInitUniquePlayerId()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_InitUniquePlayerId),NULL);
+    }
     void eventKickWarning()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_KickWarning),NULL);

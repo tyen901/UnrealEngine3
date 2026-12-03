@@ -1765,6 +1765,12 @@ void APlayerController::SetPlayer( UPlayer* InPlayer )
 		eventInitInputSystem();
 	}
 
+#if defined(UE3_RETAIL_TD)
+	if (GWorld->GetNetMode() != NM_Client)
+	{
+		eventInitUniquePlayerId();
+	}
+#endif
 	eventSpawnPlayerCamera();
 
 	// notify script that we've been assigned a valid player
