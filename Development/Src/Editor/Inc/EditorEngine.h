@@ -100,6 +100,8 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	INT EndTransaction();
 	void CancelTransaction(INT Index);
 
+	void SetObjectPropagationDestination(INT Destination);
+
 	USelection* GetSelectedActors() const;
 	USelection* GetSelectedObjects() const;
 };
