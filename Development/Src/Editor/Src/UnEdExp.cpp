@@ -8,37 +8,6 @@
 #include "EngineSequenceClassesProfile.h"
 
 /*------------------------------------------------------------------------------
-	UTextBufferExporterTXT implementation.
-------------------------------------------------------------------------------*/
-
-void UTextBufferExporterTXT::StaticConstructor()
-{
-	SupportedClass = UTextBuffer::StaticClass();
-	bText = 1;
-	new(FormatExtension)FString(TEXT("TXT"));
-	new(FormatDescription)FString(TEXT("Text file"));
-
-}
-UBOOL UTextBufferExporterTXT::ExportText( UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn )
-{
-	UTextBuffer* TextBuffer = CastChecked<UTextBuffer>( Object );
-	FString Str( TextBuffer->Text );
-
-	TCHAR* Start = const_cast<TCHAR*>(*Str);
-	TCHAR* End   = Start + Str.Len();
-	while( Start<End && (Start[0]=='\r' || Start[0]=='\n' || Start[0]==' ') )
-		Start++;
-	while( End>Start && (End [-1]=='\r' || End [-1]=='\n' || End [-1]==' ') )
-		End--;
-	*End = 0;
-
-	Ar.Log( Start );
-
-	return 1;
-}
-IMPLEMENT_CLASS(UTextBufferExporterTXT);
-
-/*------------------------------------------------------------------------------
 	USoundExporterWAV implementation.
 ------------------------------------------------------------------------------*/
 
@@ -58,53 +27,6 @@ UBOOL USoundExporterWAV::ExportBinary( UObject* Object, const TCHAR* Type, FArch
 	return 1;
 }
 IMPLEMENT_CLASS(USoundExporterWAV);
-
-/*------------------------------------------------------------------------------
-	UClassExporterUC implementation.
-------------------------------------------------------------------------------*/
-
-void UClassExporterUC::StaticConstructor()
-{
-	SupportedClass = UClass::StaticClass();
-	bText = 1;
-	new(FormatExtension)FString(TEXT("UC"));
-	new(FormatDescription)FString(TEXT("UnrealScript"));
-
-}
-UBOOL UClassExporterUC::ExportText( UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn )
-{
-	UClass* Class = CastChecked<UClass>( Object );
-
-	// Export script text.
-	check(Class->Defaults.Num());
-	check(Class->ScriptText);
-	UExporter::ExportToOutputDevice( Class->ScriptText, NULL, Ar, TEXT("txt"), TextIndent );
-
-	// Export cpptext.
-	if( Class->CppText )
-	{
-		Ar.Log( TEXT("\r\n\r\ncpptext\r\n{\r\n") );
-		Ar.Log( *Class->CppText->Text );
-		Ar.Log( TEXT("\r\n}\r\n") );
-	}
-
-	// Export default properties that differ from parent's.
-	Ar.Log( TEXT("\r\n\r\ndefaultproperties\r\n{\r\n") );
-	ExportProperties
-	(
-		Ar,
-		Class,
-		&Class->Defaults(0),
-		TextIndent+4,
-		Class->GetSuperClass(),
-		Class->GetSuperClass() ? &Class->GetSuperClass()->Defaults(0) : NULL,
-		Class
-	);
-	Ar.Log( TEXT("}\r\n") );
-
-	return 1;
-}
-IMPLEMENT_CLASS(UClassExporterUC);
 
 /*------------------------------------------------------------------------------
 	UObjectExporterT3D implementation.

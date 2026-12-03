@@ -321,25 +321,13 @@ class USequenceFactory : public UFactory
 	Exporters.
 -----------------------------------------------------------------------------*/
 
-class UTextBufferExporterTXT : public UExporter
-{
-	DECLARE_CLASS(UTextBufferExporterTXT,UExporter,0,Editor)
-	void StaticConstructor();
-	UBOOL ExportText( UObject* Object, const TCHAR* Type, FOutputDevice& Out, FFeedbackContext* Warn );
-};
+#include "ScriptExporters.h"
 
 class USoundExporterWAV : public UExporter
 {
 	DECLARE_CLASS(USoundExporterWAV,UExporter,0,Editor)
 	void StaticConstructor();
 	UBOOL ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn );
-};
-
-class UClassExporterUC : public UExporter
-{
-	DECLARE_CLASS(UClassExporterUC,UExporter,0,Editor)
-	void StaticConstructor();
-	UBOOL ExportText( UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn );
 };
 
 class UObjectExporterT3D : public UExporter

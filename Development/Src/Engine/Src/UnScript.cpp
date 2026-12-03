@@ -3624,30 +3624,70 @@ void AActor::DrawDebugPoint(FVector Position, FLOAT Size, FLinearColor PointColo
 	}
 }
 
-/** Draw a debug box */
+namespace
+{
+template <typename TEmitLine>
+void EmitDebugBox(const FVector& Center,const FVector& Box,TEmitLine EmitLine)
+{
+	EmitLine(Center + FVector( Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X, -Box.Y, Box.Z));
+	EmitLine(Center + FVector( Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X, -Box.Y, Box.Z));
+	EmitLine(Center + FVector(-Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X,  Box.Y, Box.Z));
+	EmitLine(Center + FVector(-Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X,  Box.Y, Box.Z));
+	EmitLine(Center + FVector( Box.X,  Box.Y, -Box.Z), Center + FVector( Box.X, -Box.Y, -Box.Z));
+	EmitLine(Center + FVector( Box.X, -Box.Y, -Box.Z), Center + FVector(-Box.X, -Box.Y, -Box.Z));
+	EmitLine(Center + FVector(-Box.X, -Box.Y, -Box.Z), Center + FVector(-Box.X,  Box.Y, -Box.Z));
+	EmitLine(Center + FVector(-Box.X,  Box.Y, -Box.Z), Center + FVector( Box.X,  Box.Y, -Box.Z));
+	EmitLine(Center + FVector( Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X,  Box.Y, -Box.Z));
+	EmitLine(Center + FVector( Box.X, -Box.Y,  Box.Z), Center + FVector( Box.X, -Box.Y, -Box.Z));
+	EmitLine(Center + FVector(-Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X, -Box.Y, -Box.Z));
+	EmitLine(Center + FVector(-Box.X,  Box.Y,  Box.Z), Center + FVector(-Box.X,  Box.Y, -Box.Z));
+}
+}
+
 void AActor::DrawDebugBox(FVector Center, FVector Box, BYTE R, BYTE G, BYTE B, UBOOL bPersistentLines) const
 {
-	// no debug line drawing on dedicated server
 	if (GWorld->GetNetMode() != NM_DedicatedServer)
 	{
 		ULineBatchComponent* LineBatcher = bPersistentLines ? GWorld->PersistentLineBatcher : GWorld->LineBatcher;
-
-		LineBatcher->DrawLine(Center + FVector( Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X, -Box.Y, Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector( Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X, -Box.Y, Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X,  Box.Y, Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X,  Box.Y, Box.Z), FColor(R, G, B), SDPG_World);
-
-		LineBatcher->DrawLine(Center + FVector( Box.X,  Box.Y, -Box.Z), Center + FVector( Box.X, -Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector( Box.X, -Box.Y, -Box.Z), Center + FVector(-Box.X, -Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X, -Box.Y, -Box.Z), Center + FVector(-Box.X,  Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X,  Box.Y, -Box.Z), Center + FVector( Box.X,  Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-
-		LineBatcher->DrawLine(Center + FVector( Box.X,  Box.Y,  Box.Z), Center + FVector( Box.X,  Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector( Box.X, -Box.Y,  Box.Z), Center + FVector( Box.X, -Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X, -Box.Y,  Box.Z), Center + FVector(-Box.X, -Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
-		LineBatcher->DrawLine(Center + FVector(-Box.X,  Box.Y,  Box.Z), Center + FVector(-Box.X,  Box.Y, -Box.Z), FColor(R, G, B), SDPG_World);
+		const FColor Color(R, G, B);
+		EmitDebugBox(Center, Box, [&](const FVector& Start,const FVector& End)
+		{
+			LineBatcher->DrawLine(Start, End, Color, SDPG_World);
+		});
 	}
 }
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+ULineBatchComponent* TimedDebugBatcher(FLOAT TimeToLive)
+{
+	return TimeToLive != 0.f ? GWorld->PersistentLineBatcher : GWorld->LineBatcher;
+}
+
+FLOAT DebugLifeTime(const ULineBatchComponent& Batcher,FLOAT TimeToLive)
+{
+	return TimeToLive > 0.f ? TimeToLive : Batcher.DefaultLifeTime;
+}
+}
+
+void AActor::DrawDebugLineTime(FVector LineStart,FVector LineEnd,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const
+{
+	ULineBatchComponent& Batcher = *TimedDebugBatcher(TimeToLive);
+	Batcher.DrawLineWithLifeTime(LineStart,LineEnd,FColor(R,G,B),SDPG_World,0.f,DebugLifeTime(Batcher,TimeToLive));
+}
+
+void AActor::DrawDebugBoxTime(FVector Center,FVector Extent,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const
+{
+	ULineBatchComponent& Batcher = *TimedDebugBatcher(TimeToLive);
+	const FColor Color(R,G,B);
+	const FLOAT LifeTime = DebugLifeTime(Batcher,TimeToLive);
+	EmitDebugBox(Center,Extent,[&](const FVector& Start,const FVector& End)
+	{
+		Batcher.DrawLineWithLifeTime(Start,End,Color,SDPG_World,0.f,LifeTime);
+	});
+}
+#endif
 
 /** Draw a debug wire star */
 void AActor::DrawDebugStar(FVector Position,FLOAT Size,BYTE R,BYTE G,BYTE B,UBOOL bPersistentLines) const
@@ -3683,60 +3723,71 @@ void AActor::DrawDebugCoordinateSystem(FVector AxisLoc, FRotator AxisRot, FLOAT 
 }
 
 
-/** Draw a debug sphere */
-void AActor::DrawDebugSphere(FVector Center, FLOAT Radius, INT Segments, BYTE R, BYTE G, BYTE B, UBOOL bPersistentLines) const
+namespace
 {
-	// no debug line drawing on dedicated server
+void EmitDebugSphere(ULineBatchComponent& Batcher,FVector Center,FLOAT Radius,INT Segments,const FColor& Color,FLOAT LifeTime)
+{
+	// Need at least 4 segments
+	Segments = Max(Segments, 4);
+
+	FVector Vertex1, Vertex2, Vertex3, Vertex4;
+	const INT AngleInc = 65536 / Segments;
+	INT NumSegmentsY = Segments, Latitude = AngleInc;
+	INT NumSegmentsX, Longitude;
+	FLOAT SinY1 = 0.0f, CosY1 = 1.0f, SinY2, CosY2;
+	FLOAT SinX, CosX;
+
+	TArray<ULineBatchComponent::FLine> Lines;
+	Lines.Empty(NumSegmentsY * Segments * 2);
+	while( NumSegmentsY-- )
+	{
+		SinY2 = GMath.SinTab(Latitude);
+		CosY2 = GMath.CosTab(Latitude);
+
+		Vertex1 = FVector(SinY1, 0.0f, CosY1) * Radius + Center;
+		Vertex3 = FVector(SinY2, 0.0f, CosY2) * Radius + Center;
+		Longitude = AngleInc;
+
+		NumSegmentsX = Segments;
+		while( NumSegmentsX-- )
+		{
+			SinX = GMath.SinTab(Longitude);
+			CosX = GMath.CosTab(Longitude);
+
+			Vertex2 = FVector((CosX * SinY1), (SinX * SinY1), CosY1) * Radius + Center;
+			Vertex4 = FVector((CosX * SinY2), (SinX * SinY2), CosY2) * Radius + Center;
+
+			Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex2, Color, LifeTime, 0.0f, SDPG_World));
+			Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex3, Color, LifeTime, 0.0f, SDPG_World));
+
+			Vertex1 = Vertex2;
+			Vertex3 = Vertex4;
+			Longitude += AngleInc;
+		}
+		SinY1 = SinY2;
+		CosY1 = CosY2;
+		Latitude += AngleInc;
+	}
+	Batcher.DrawLines(Lines);
+}
+}
+
+void AActor::DrawDebugSphere(FVector Center,FLOAT Radius,INT Segments,BYTE R,BYTE G,BYTE B,UBOOL bPersistentLines) const
+{
 	if (GWorld->GetNetMode() != NM_DedicatedServer)
 	{
-		// Need at least 4 segments
-		Segments = Max(Segments, 4);
-
-		FVector Vertex1, Vertex2, Vertex3, Vertex4;
-		const INT AngleInc = 65536 / Segments;
-		INT NumSegmentsY = Segments, Latitude = AngleInc;
-		INT NumSegmentsX, Longitude;
-		FLOAT SinY1 = 0.0f, CosY1 = 1.0f, SinY2, CosY2;
-		FLOAT SinX, CosX;
-		const FColor Color = FColor(R, G, B);
-
-		ULineBatchComponent* LineBatcher = bPersistentLines ? GWorld->PersistentLineBatcher : GWorld->LineBatcher;
-
-		TArray<ULineBatchComponent::FLine> Lines;
-		Lines.Empty(NumSegmentsY * Segments * 2);
-		while( NumSegmentsY-- )
-		{
-			SinY2 = GMath.SinTab(Latitude);
-			CosY2 = GMath.CosTab(Latitude);
-
-			Vertex1 = FVector(SinY1, 0.0f, CosY1) * Radius + Center;
-			Vertex3 = FVector(SinY2, 0.0f, CosY2) * Radius + Center;
-			Longitude = AngleInc;
-
-			NumSegmentsX = Segments;
-			while( NumSegmentsX-- )
-			{
-				SinX = GMath.SinTab(Longitude);
-				CosX = GMath.CosTab(Longitude);
-
-				Vertex2 = FVector((CosX * SinY1), (SinX * SinY1), CosY1) * Radius + Center;
-				Vertex4 = FVector((CosX * SinY2), (SinX * SinY2), CosY2) * Radius + Center;
-
-				Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex2, Color, LineBatcher->DefaultLifeTime, 0.0f, SDPG_World));
-				Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex3, Color, LineBatcher->DefaultLifeTime, 0.0f, SDPG_World));
-
-				Vertex1 = Vertex2;
-				Vertex3 = Vertex4;
-				Longitude += AngleInc;
-			}
-			SinY1 = SinY2;
-			CosY1 = CosY2;
-			Latitude += AngleInc;
-		}
-		LineBatcher->DrawLines(Lines);
+		ULineBatchComponent& Batcher = *(bPersistentLines ? GWorld->PersistentLineBatcher : GWorld->LineBatcher);
+		EmitDebugSphere(Batcher,Center,Radius,Segments,FColor(R,G,B),Batcher.DefaultLifeTime);
 	}
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void AActor::DrawDebugSphereTime(FVector Center,FLOAT Radius,INT Segments,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const
+{
+	ULineBatchComponent& Batcher = *(TimeToLive > 0.f ? GWorld->PersistentLineBatcher : GWorld->LineBatcher);
+	EmitDebugSphere(Batcher,Center,Radius,Segments,FColor(R,G,B),DebugLifeTime(Batcher,TimeToLive));
+}
+#endif
 
 /** Draw a debug cylinder */
 void AActor::DrawDebugCylinder(FVector Start, FVector End, FLOAT Radius, INT Segments, BYTE R, BYTE G, BYTE B, UBOOL bPersistentLines) const
@@ -3790,6 +3841,69 @@ void AActor::DrawDebugCylinder(FVector Start, FVector End, FLOAT Radius, INT Seg
 	}
 }
 
+namespace
+{
+FVector DebugConeDirection(FLOAT Theta,FLOAT SinHalfX,FLOAT SinHalfY)
+{
+	const FLOAT SinSqX = SinHalfX * SinHalfX;
+	const FLOAT SinSqY = SinHalfY * SinHalfY;
+	const FLOAT Phi = appAtan2(appSin(Theta)*SinHalfY,appCos(Theta)*SinHalfX);
+	const FLOAT SinPhi = appSin(Phi);
+	const FLOAT CosPhi = appCos(Phi);
+	const FLOAT SinSqPhi = SinPhi * SinPhi;
+	const FLOAT CosSqPhi = CosPhi * CosPhi;
+	const FLOAT RadiusSq = SinSqX * SinSqY / (SinSqX * SinSqPhi + SinSqY * CosSqPhi);
+	const FLOAT Radius = appSqrt(RadiusSq);
+	const FLOAT Height = appSqrt(1.f - RadiusSq);
+	return FVector(1.f - 2.f * RadiusSq,2.f * Height * (Radius * CosPhi),2.f * Height * (Radius * SinPhi));
+}
+}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void AActor::DrawDebugArc(FVector Origin,FVector Up,FVector Forward,FLOAT Size,INT Degrees,INT ArcDegreesResolution,BYTE R,BYTE G,BYTE B,UBOOL bUseDistanceMarker,UBOOL bPersistentLines) const
+{
+	if (Degrees == 0)
+	{
+		Degrees = 1;
+		ArcDegreesResolution = 1;
+	}
+	ArcDegreesResolution = Max(ArcDegreesResolution,1);
+	const INT PointCount = Max(Abs(Degrees + ArcDegreesResolution) / ArcDegreesResolution,1);
+	// The script parameter named Degrees is in rotator units.
+	constexpr FLOAT RotatorUnitsPerTurn = 65536.f;
+	constexpr FLOAT RadiansPerUnit = 2.f * PI / RotatorUnitsPerTurn;
+	constexpr FLOAT ArcHalfAngle = 0.125f;
+	constexpr FLOAT DistanceMarkerScale = 1.1f;
+	const FLOAT SinHalfAngle = appSin(ArcHalfAngle);
+	const FLOAT AngleRadians = Degrees * RadiansPerUnit;
+	const FLOAT StepRadians = ArcDegreesResolution * RadiansPerUnit;
+	const FLOAT InverseSampleCount = 1.f / (AngleRadians / StepRadians);
+	const FLOAT LastRadians = Abs(Degrees) * RadiansPerUnit;
+
+	Up = Up.SafeNormal();
+	Forward = Forward.SafeNormal();
+	const FVector Side = Degrees > 0 ? Up ^ Forward : Forward ^ Up;
+	const FMatrix ToWorld = FScaleMatrix(FVector(Size)) * FMatrix(Up,Forward,Side,Origin);
+	ULineBatchComponent& Batcher = *(bPersistentLines ? GWorld->PersistentLineBatcher : GWorld->LineBatcher);
+	const FColor Color(R,G,B);
+	FVector Previous = Origin;
+	for (INT Index = 0; Index < PointCount; ++Index)
+	{
+		const FLOAT Theta = Index == PointCount-1 ? LastRadians : Index * InverseSampleCount * AngleRadians;
+		FVector Local = DebugConeDirection(Theta,SinHalfAngle,SinHalfAngle);
+		Local.X = 0.f;
+		const FVector Point = ToWorld.TransformFVector(Local);
+		if (bUseDistanceMarker)
+		{
+			Batcher.DrawLine(Origin,ToWorld.TransformFVector(Local * DistanceMarkerScale),Color,SDPG_World);
+		}
+		Batcher.DrawLine(Point,Previous,Color,SDPG_World);
+		Previous = Point;
+	}
+	Batcher.DrawLine(Origin,Previous,Color,SDPG_World);
+}
+#endif
+
 void AActor::DrawDebugCone(FVector Origin, FVector Direction, FLOAT Length, FLOAT AngleWidth, FLOAT AngleHeight, INT NumSides, FColor DrawColor, UBOOL bPersistentLines) const
 {
 	// no debug line drawing on dedicated server
@@ -3804,33 +3918,11 @@ void AActor::DrawDebugCone(FVector Origin, FVector Direction, FLOAT Length, FLOA
 		const FLOAT SinX_2 = appSin(0.5f * Angle1);
 		const FLOAT SinY_2 = appSin(0.5f * Angle2);
 
-		const FLOAT SinSqX_2 = SinX_2 * SinX_2;
-		const FLOAT SinSqY_2 = SinY_2 * SinY_2;
-
-		const FLOAT TanX_2 = appTan(0.5f * Angle1);
-		const FLOAT TanY_2 = appTan(0.5f * Angle2);
-
 		TArray<FVector> ConeVerts(NumSides);
-
-		for(INT i = 0; i < NumSides; i++)
+		for (INT Index = 0; Index < NumSides; ++Index)
 		{
-			const FLOAT Fraction	= (FLOAT)i/(FLOAT)(NumSides);
-			const FLOAT Thi			= 2.f * PI * Fraction;
-			const FLOAT Phi			= appAtan2(appSin(Thi)*SinY_2, appCos(Thi)*SinX_2);
-			const FLOAT SinPhi		= appSin(Phi);
-			const FLOAT CosPhi		= appCos(Phi);
-			const FLOAT SinSqPhi	= SinPhi*SinPhi;
-			const FLOAT CosSqPhi	= CosPhi*CosPhi;
-
-			const FLOAT RSq			= SinSqX_2*SinSqY_2 / (SinSqX_2*SinSqPhi + SinSqY_2*CosSqPhi);
-			const FLOAT R			= appSqrt(RSq);
-			const FLOAT Sqr			= appSqrt(1-RSq);
-			const FLOAT Alpha		= R*CosPhi;
-			const FLOAT Beta		= R*SinPhi;
-
-			ConeVerts(i).X = (1 - 2*RSq);
-			ConeVerts(i).Y = 2 * Sqr * Alpha;
-			ConeVerts(i).Z = 2 * Sqr * Beta;
+			const FLOAT Fraction = (FLOAT)Index / (FLOAT)NumSides;
+			ConeVerts(Index) = DebugConeDirection(2.f * PI * Fraction,SinX_2,SinY_2);
 		}
 
 		// Calculate transform for cone.

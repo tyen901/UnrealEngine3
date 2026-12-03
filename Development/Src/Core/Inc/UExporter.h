@@ -58,6 +58,9 @@ class UExporter : public UObject
 	UClass*						SupportedClass;
 	TArray<FString> 			FormatExtension;
 	TArray<FString> 			FormatDescription;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FString						ExportFilename;
+#endif
 	/** Index into FormatExtension/FormatDescription of the preferred export format. */
 	INT							PreferredFormatIndex;
 	INT							TextIndent;
@@ -91,8 +94,10 @@ class UExporter : public UObject
 		FFeedbackContext* Warn;
 		DWORD PortFlags;
 	};
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void ExportPackageObject(FExportPackageParams& ExpPackageParams) {};
 	virtual void ExportPackageInners(FExportPackageParams& ExpPackageParams) {};
+#endif
 
 	virtual UBOOL ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex = 0, DWORD PortFlags=0 ) { return( FALSE );}
 

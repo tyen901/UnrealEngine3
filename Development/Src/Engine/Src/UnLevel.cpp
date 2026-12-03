@@ -2476,7 +2476,12 @@ class FLineBatcherSceneProxy : public FPrimitiveSceneProxy
 
 void ULineBatchComponent::DrawLine(const FVector& Start,const FVector& End,const FLinearColor& Color,BYTE DepthPriority,const FLOAT Thickness)
 {
-	new(BatchedLines) FLine(Start,End,Color,DefaultLifeTime,Thickness,DepthPriority);
+	DrawLineWithLifeTime(Start,End,Color,DepthPriority,Thickness,DefaultLifeTime);
+}
+
+void ULineBatchComponent::DrawLineWithLifeTime(const FVector& Start,const FVector& End,const FLinearColor& Color,BYTE DepthPriority,FLOAT Thickness,FLOAT LifeTime)
+{
+	new(BatchedLines) FLine(Start,End,Color,LifeTime,Thickness,DepthPriority);
 	// LineBatcher and PersistentLineBatcher components will be updated at the end of UWorld::Tick
 	bNeedsReattach = TRUE;
 }

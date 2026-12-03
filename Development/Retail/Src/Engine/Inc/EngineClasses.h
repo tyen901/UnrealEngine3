@@ -2688,6 +2688,12 @@ public:
     void DrawDebugCone(FVector Origin,FVector Direction,FLOAT Length,FLOAT AngleWidth,FLOAT AngleHeight,INT NumSides,FColor DrawColor,UBOOL bPersistentLines=FALSE) const;
     void DrawDebugString(FVector TextLocation,const FString& Text,class AActor* TestBaseActor=NULL,FColor TextColor=FColor(EC_EventParm),FLOAT Duration=-1.000000) const;
     void DrawDebugFrustrum(const FMatrix& FrustumToWorld,BYTE R,BYTE G,BYTE B,UBOOL bPersistentLines=FALSE) const;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    void DrawDebugLineTime(FVector LineStart,FVector LineEnd,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
+    void DrawDebugBoxTime(FVector Center,FVector Extent,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
+    void DrawDebugSphereTime(FVector Center,FLOAT Radius,INT Segments,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
+    void DrawDebugArc(FVector Origin,FVector Up,FVector Forward,FLOAT Size,INT Degrees,INT ArcDegreesResolution,BYTE R,BYTE G,BYTE B,UBOOL bUseDistanceMarker,UBOOL bPersistentLines) const;
+#endif
     void FlushDebugStrings() const;
     void ChartData(const FString& DataName,FLOAT DataValue);
     void SetHidden(UBOOL bNewHidden);
@@ -2939,6 +2945,58 @@ public:
         P_FINISH;
         this->FlushPersistentDebugLines();
     }
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    DECLARE_FUNCTION(execDrawDebugLineTime)
+    {
+        P_GET_STRUCT(FVector,LineStart);
+        P_GET_STRUCT(FVector,LineEnd);
+        P_GET_BYTE(R);
+        P_GET_BYTE(G);
+        P_GET_BYTE(B);
+        P_GET_FLOAT_OPTX(TimeToLive,0.f);
+        P_FINISH;
+        this->DrawDebugLineTime(LineStart,LineEnd,R,G,B,TimeToLive);
+    }
+    DECLARE_FUNCTION(execDrawDebugBoxTime)
+    {
+        P_GET_STRUCT(FVector,Center);
+        P_GET_STRUCT(FVector,Extent);
+        P_GET_BYTE(R);
+        P_GET_BYTE(G);
+        P_GET_BYTE(B);
+        P_GET_FLOAT_OPTX(TimeToLive,0.f);
+        P_FINISH;
+        this->DrawDebugBoxTime(Center,Extent,R,G,B,TimeToLive);
+    }
+    DECLARE_FUNCTION(execDrawDebugSphereTime)
+    {
+        P_GET_STRUCT(FVector,Center);
+        P_GET_FLOAT(Radius);
+        P_GET_INT(Segments);
+        P_GET_BYTE(R);
+        P_GET_BYTE(G);
+        P_GET_BYTE(B);
+        P_GET_FLOAT_OPTX(TimeToLive,0.f);
+        P_FINISH;
+        this->DrawDebugSphereTime(Center,Radius,Segments,R,G,B,TimeToLive);
+    }
+    DECLARE_FUNCTION(execDrawDebugArc)
+    {
+        P_GET_STRUCT(FVector,Origin);
+        P_GET_STRUCT(FVector,Up);
+        P_GET_STRUCT(FVector,Forward);
+        P_GET_FLOAT(Size);
+        P_GET_INT(Degrees);
+        P_GET_INT(ArcDegreesResolution);
+        P_GET_BYTE(R);
+        P_GET_BYTE(G);
+        P_GET_BYTE(B);
+        P_GET_UBOOL_OPTX(bUseDistanceMarker,FALSE);
+        P_GET_UBOOL_OPTX(bPersistentLines,FALSE);
+        P_FINISH;
+        this->DrawDebugArc(Origin,Up,Forward,Size,Degrees,ArcDegreesResolution,R,G,B,bUseDistanceMarker,bPersistentLines);
+    }
+#endif
     DECLARE_FUNCTION(execDrawDebugLine)
     {
         P_GET_STRUCT(FVector,LineStart);
@@ -21550,13 +21608,25 @@ AUTOGENERATE_FUNCTION(AActor,-1,execChartData);
 AUTOGENERATE_FUNCTION(AActor,-1,execFlushDebugStrings);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugFrustrum);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugString);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugArc);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCone);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCylinder);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugSphereTime);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugSphere);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCoordinateSystem);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugStar);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugBoxTime);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugBox);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugPoint);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugLineTime);
+#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugLine);
 AUTOGENERATE_FUNCTION(AActor,-1,execFlushPersistentDebugLines);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetBasedPosition);

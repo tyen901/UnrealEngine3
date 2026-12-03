@@ -235,6 +235,8 @@ class ULineBatchComponent : public UPrimitiveComponent, public FPrimitiveDrawInt
 		DefaultLifeTime(0.f)
 	{}
 
+	void DrawLineWithLifeTime(const FVector& Start,const FVector& End,const FLinearColor& Color,BYTE DepthPriority,FLOAT Thickness,FLOAT LifeTime);
+
 	/** Provide many lines to draw - faster than calling DrawLine many times. */
 	void DrawLines(const TArray<FLine>& InLines);
 

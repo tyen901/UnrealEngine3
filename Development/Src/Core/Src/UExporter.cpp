@@ -35,6 +35,12 @@ void UExporter::Serialize( FArchive& Ar )
 }
 IMPLEMENT_CLASS(UExporter);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(UExporter) == 0x70);
+static_assert(offsetof(UExporter, ExportFilename) == 0x58);
+static_assert(offsetof(UExporter, PreferredFormatIndex) == 0x64);
+#endif
+
 /*----------------------------------------------------------------------------
 	Object exporting.
 ----------------------------------------------------------------------------*/
@@ -178,6 +184,12 @@ INT UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCHAR
 
 			// try to find an exporter with it
 			Exporter = FindExporter( Object, *Extension );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if (Exporter)
+			{
+				Exporter->ExportFilename = Filename;
+			}
+#endif
 
 			// skip past the dot in case we look again
 			SearchStart = DotLocation + 1;
