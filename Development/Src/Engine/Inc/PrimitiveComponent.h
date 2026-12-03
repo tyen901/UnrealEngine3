@@ -1359,7 +1359,9 @@ public:
 			if( PointCheck(*Hit, OtherBoxCenter, OtherBoxExtent, OtherTraceFlags) == 0 )
 			{
 				Hit->Component = Other;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				Hit->SourceComponent = this;
+#endif
 				return TRUE;
 			}
 		}
@@ -1374,7 +1376,9 @@ public:
 			if( Other->PointCheck(*Hit, MyBoxCenter, MyBoxExtent, MyTraceFlags) == 0 )
 			{
 				Hit->Component = Other;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				Hit->SourceComponent = this;
+#endif
 				return TRUE;
 			}
 		}

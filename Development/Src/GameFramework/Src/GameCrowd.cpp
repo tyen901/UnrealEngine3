@@ -1479,7 +1479,11 @@ void AGameCrowdBehaviorPoint::TickSpecial( FLOAT DeltaTime )
 					}
 
 					NewTouching.AddItem(Test->Actor);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					BeginTouch(Test->Actor, Test->Component, HitLocation, NormalDir);
+#else
 					BeginTouch( Test->Actor, Test->Component, HitLocation, NormalDir, Test->SourceComponent );
+#endif
 				}
 			}						
 		}

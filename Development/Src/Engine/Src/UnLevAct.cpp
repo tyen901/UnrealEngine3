@@ -1356,7 +1356,11 @@ UBOOL UWorld::MoveActor
 			if ( (!bIgnoreBases || !Actor->IsBasedOn(Test->Actor)) &&
 				(!Actor->IsBlockedBy(Test->Actor,Test->Component)) && Actor != Test->Actor)
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				Actor->BeginTouch(Test->Actor, Test->Component, Test->Location, Test->Normal);
+#else
 				Actor->BeginTouch(Test->Actor, Test->Component, Test->Location, Test->Normal, Test->SourceComponent);
+#endif
 			}
 		}
 	}

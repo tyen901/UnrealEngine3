@@ -1610,6 +1610,9 @@ UBOOL FKBoxElem::LineCheck(FCheckResult& Result, const FMatrix& Matrix, FLOAT Sc
 				// This will cause the next movement to be away from the surface (hopefully out of the 'danger region')
 				FVector CheckDir = (LocalEnd - LocalStart).SafeNormal();
 				Result.Normal = (Check.CloseFeatureNormal.SafeNormal() - (0.05f * CheckDir)).SafeNormal();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Result.bCloseAndParallel = TRUE;
+#endif
 
 				// Say we hit.
 				return FALSE;
@@ -2352,6 +2355,9 @@ UBOOL FKConvexElem::LineCheck(FCheckResult& Result, const FMatrix& WorldToBox,  
 			// This will cause the next movement to be away from the surface (hopefully out of the 'danger region')
 			FVector CheckDir = (LocalEnd - LocalStart).SafeNormal();
 			Result.Normal = (Check.CloseFeatureNormal.SafeNormal() - (0.05f * CheckDir)).SafeNormal();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Result.bCloseAndParallel = TRUE;
+#endif
 
 			// Say we hit.
 			return FALSE;

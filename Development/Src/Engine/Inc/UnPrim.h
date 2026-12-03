@@ -46,13 +46,18 @@ struct FCheckResult : public FIteratorActorList
 	UMaterialInterface*			Material;	// Material of the item which was hit.
 	class UPhysicalMaterial*	PhysMaterial; // Physical material that was hit
 	class UPrimitiveComponent*	Component;	// PrimitiveComponent that the check hit.
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	class UPrimitiveComponent*  SourceComponent;// PrimitiveComponent of testing actor which collided with 'Component' (above)
+#endif
 	FName						BoneName;	// Name of bone we hit (for skeletal meshes).
 	class ULevel*				Level;		// Level that was hit in case of BSPLineCheck
 	INT							LevelIndex; // Index of the level that was hit in the case of BSP checks.
 
 	/** This line check started penetrating the primitive. */
 	UBOOL						bStartPenetrating;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL bCloseAndParallel;
+#endif
 
 	// Functions.
 	FCheckResult()
@@ -63,11 +68,16 @@ struct FCheckResult : public FIteratorActorList
 	, Material	(NULL)
 	, PhysMaterial( NULL)
 	, Component	(NULL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	, SourceComponent (NULL)
+#endif
 	, BoneName	(NAME_None)
 	, Level		(NULL)
 	, LevelIndex	(INDEX_NONE)
 	, bStartPenetrating	(FALSE)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	, bCloseAndParallel(FALSE)
+#endif
 	{}
 
 
@@ -80,11 +90,16 @@ struct FCheckResult : public FIteratorActorList
 	,	Material	(NULL)
 	,   PhysMaterial( NULL)
 	,	Component	(NULL)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	,	SourceComponent (NULL)
+#endif
 	,	BoneName	(NAME_None)
 	,	Level		(NULL)
 	,	LevelIndex	(INDEX_NONE)
 	,	bStartPenetrating	(FALSE)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	, bCloseAndParallel(FALSE)
+#endif
 	{}
 
 

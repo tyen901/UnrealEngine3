@@ -6630,7 +6630,11 @@ void APawn::physNavMeshWalking(FLOAT deltaTime)
 		if ( (!IsBasedOn(Hit.Actor)) &&
 			(!IsBlockedBy(Hit.Actor,Hit.Component)) && this != Hit.Actor)
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			BeginTouch(Hit.Actor, Hit.Component, Hit.Location, Hit.Normal);
+#else
 			BeginTouch(Hit.Actor, Hit.Component, Hit.Location, Hit.Normal, Hit.SourceComponent);
+#endif
 		}
 	}
 

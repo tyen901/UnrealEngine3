@@ -1134,7 +1134,11 @@ void AApexDestructibleActor::physRigidBody(FLOAT DeltaTime)
 			AVolume* volume = Cast<AVolume>(Link->Actor);
 			if ( volume )
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				this->BeginTouch(Link->Actor,Link->Component,Link->Location,Link->Normal);
+#else
 				this->BeginTouch(Link->Actor,Link->Component,Link->Location,Link->Normal,Link->SourceComponent);
+#endif
 				Link->Actor->Touching.Empty();
 			}
 		}

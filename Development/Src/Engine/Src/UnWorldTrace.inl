@@ -11,6 +11,15 @@ DECLARE_CYCLE_STAT(TEXT("Check Actors"),		STAT_Col_Actors,		STATGROUP_Collision)
 DECLARE_CYCLE_STAT(TEXT("Check Sort"),			STAT_Col_Sort,			STATGROUP_Collision);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(FCheckResult) == 0x4c);
+static_assert(offsetof(FCheckResult, Time) == 0x20);
+static_assert(offsetof(FCheckResult, Component) == 0x30);
+static_assert(offsetof(FCheckResult, BoneName) == 0x34);
+static_assert(offsetof(FCheckResult, Level) == 0x3c);
+static_assert(offsetof(FCheckResult, LevelIndex) == 0x40);
+static_assert(offsetof(FCheckResult, bStartPenetrating) == 0x44);
+static_assert(offsetof(FCheckResult, bCloseAndParallel) == 0x48);
+
 static UPhysicalMaterial* ResolveLineHitPhysicalMaterial(const FCheckResult& Hit)
 {
 	if (Hit.Component && Hit.Component->PhysMaterialOverride)
