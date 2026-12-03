@@ -153,6 +153,21 @@ UUIStyle_Data* UUIStyle::eventGetDefaultStyle()
 	return Result;
 }
 
+FString UUIStyle::GetDisplayName() const
+{
+	const UUIStyle* Parent = Cast<UUIStyle>(GetArchetype());
+	return Parent && StyleName != Parent->StyleName ? FString(StyleName) : StyleTag.ToString();
+}
+
+void UUIStyle::ResolveExternalReferences(UUISkin* Skin)
+{
+	for (TMap<UObject*,UUIStyle_Data*>::TConstIterator It(StateDataMap); It; ++It)
+	{
+		It.Value()->ResolveExternalReferences(Skin);
+		It.Value()->ValidateStyleData();
+	}
+}
+
 UUIStyle_Data* UUIStyle::AddNewStyleData(UObject* StateObject,UUIStyle_Data* Template)
 {
 	UObject* State = GetStateTemplate(StateObject);

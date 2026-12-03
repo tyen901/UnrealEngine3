@@ -31,16 +31,20 @@ struct FTextAutoScaleValue
 	SCRIPT_ALIGN;
 };
 
-struct FUIScreenValue_AutoSizeRegion
+struct FUIScreenValue_Position
 {
 	FLOAT Value[2];
-	BYTE EvalType[2];
+	BYTE ScaleType[2];
 	SCRIPT_ALIGN;
+};
+
+struct FScreenPositionRange : FUIScreenValue_Position
+{
 };
 
 struct FUIImageAdjustmentData
 {
-	FUIScreenValue_AutoSizeRegion ProtectedRegion;
+	FScreenPositionRange ProtectedRegion;
 	BYTE AdjustmentType;
 	BYTE Alignment;
 	SCRIPT_ALIGN;

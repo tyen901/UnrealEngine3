@@ -31,10 +31,18 @@ class UUISkin : public UUIDataStore
 public:
 	UUIStyle* FindStyle(const FGuid& StyleID) const;
 	UUIStyle* FindStyle(FName StyleTag) const;
+	void Initialize();
+	void GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const;
+	UUITexture* GetCursorResource(FName CursorName) const;
 
 	DECLARE_CLASS(UUISkin,UUIDataStore,CLASS_HasInstancedProps,Engine)
 	NO_DEFAULT_CONSTRUCTOR(UUISkin)
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
+
+protected:
+	virtual void CollectSkinMaps(TMap<FGuid,UUIStyle*>& OutStylesByID,
+		TMap<FName,UUIStyle*>& OutStylesByTag, TMap<FName,USoundCue*>& OutSoundCues,
+		TLookupMap<FString>& OutStyleGroups) const;
 
 private:
 	TArrayNoInit<UUIStyle*> Styles;

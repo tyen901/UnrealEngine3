@@ -18,6 +18,8 @@ public:
 	UUIStyle_Data* GetStyleForState(UObject* StateObject) const;
 	UUIStyle_Data* GetStyleForStateByClass(UClass* StateClass) const;
 	UUIStyle_Data* eventGetDefaultStyle();
+	FString GetDisplayName() const;
+	void ResolveExternalReferences(UUISkin* Skin);
 	UUIStyle_Data* AddNewStyleData(UObject* StateObject, UUIStyle_Data* Template=NULL);
 	UBOOL IsDirty(UObject* StateObject=NULL) const;
 

@@ -11,7 +11,7 @@ UBOOL FUIImageAdjustmentData::operator==(const FUIImageAdjustmentData& Other) co
 	for (INT Index = 0; Index < ARRAY_COUNT(ProtectedRegion.Value); ++Index)
 	{
 		if (ProtectedRegion.Value[Index] != Other.ProtectedRegion.Value[Index]
-			|| ProtectedRegion.EvalType[Index] != Other.ProtectedRegion.EvalType[Index])
+			|| ProtectedRegion.ScaleType[Index] != Other.ProtectedRegion.ScaleType[Index])
 		{
 			return FALSE;
 		}
@@ -85,7 +85,8 @@ IMPLEMENT_CLASS(UUIStyle_Text)
 
 static_assert(sizeof(FUITextAttributes) == 0x4);
 static_assert(sizeof(FTextAutoScaleValue) == 0x8);
-static_assert(sizeof(FUIScreenValue_AutoSizeRegion) == 0xc);
+static_assert(sizeof(FUIScreenValue_Position) == 0xc);
+static_assert(sizeof(FScreenPositionRange) == 0xc);
 static_assert(sizeof(FUIImageAdjustmentData) == 0x10);
 static_assert(sizeof(UUIStyle_Data) == 0x64);
 static_assert(sizeof(UUIStyle_Image) == 0x98);
