@@ -87,6 +87,14 @@ static_assert(offsetof(UUIInteraction, AxisEmulationDefinitions) == 0x118);
 static_assert(offsetof(UUIInteraction, AxisInputEmulation) == 0x154);
 static_assert(offsetof(UUIInteraction, CanvasScene) == 0x1a4);
 
+IMPLEMENT_CLASS(UUIInteraction);
+
+UUIInteraction::UUIInteraction()
+	: bIsUIPrimitiveSceneInitialized(FALSE)
+	, CanvasScene(NULL)
+{
+}
+
 void UUIInteraction::Init()
 {
 	Super::Init();
@@ -996,6 +1004,34 @@ void UInteraction::Init()
 
 namespace
 {
+	const Native* FindUIInteractionNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			Native Function;
+		};
+		static const FEntry Entries[] =
+		{
+			{ TEXT("intUUIInteractionexecCreateScene"), static_cast<Native>(&UUIInteraction::execCreateScene) },
+			{ TEXT("intUUIInteractionexecCreateTransientWidget"), static_cast<Native>(&UUIInteraction::execCreateTransientWidget) },
+			{ TEXT("intUUIInteractionexecPlayUISound"), static_cast<Native>(&UUIInteraction::execPlayUISound) },
+			{ TEXT("intUUIInteractionexecIsMenuLevel"), static_cast<Native>(&UUIInteraction::execIsMenuLevel) },
+			{ TEXT("intUUIInteractionexecGetDataStoreClient"), static_cast<Native>(&UUIInteraction::execGetDataStoreClient) },
+			{ TEXT("intUUIInteractionexecGetPlayerControllerId"), static_cast<Native>(&UUIInteraction::execGetPlayerControllerId) },
+			{ TEXT("intUUIInteractionexecGetPlayerIndex"), static_cast<Native>(&UUIInteraction::execGetPlayerIndex) },
+			{ TEXT("intUUIInteractionexecGetPlayerCount"), static_cast<Native>(&UUIInteraction::execGetPlayerCount) },
+		};
+		for (const FEntry& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+
 	const Native* FindUIRootNative(const TCHAR* Name)
 	{
 		if (appStrcmp(Name, TEXT("intUUIRootexecGetSceneClient")) == 0)
@@ -1020,6 +1056,12 @@ namespace
 		}
 		return nullptr;
 	}
+}
+
+void InitializeRetailUIInteractionRegistrant(INT& Lookup)
+{
+	UUIInteraction::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIInteractionNative);
 }
 
 void InitializeRetailUIRootRegistrant(INT& Lookup)

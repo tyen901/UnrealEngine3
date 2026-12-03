@@ -8,7 +8,9 @@
 #include "EngineUIPrivateClasses.h"
 #include "UnUIKeys.h"
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIInteraction);
+#endif
 
 #if STATS
 extern FStatGroupFactory GroupFactory_STATGROUP_UI;
@@ -309,9 +311,11 @@ void UUIInteraction::InitializeGlobalDataStore()
 /**
  * Constructor
  */
+#if !UE3_RETAIL_TD
 UUIInteraction::UUIInteraction()
 {
 }
+#endif
 
 /**
  * Called when UIInteraction is added to the GameViewportClient's Interactions array
