@@ -12,6 +12,7 @@ using PackageExists = std::function<bool(std::u16string_view)>;
 
 using AppendTitlePackages = void (*)(PackageNames& Names, bool IncludeEditor);
 
+void AppendEngineScriptPackages(PackageNames& Names, bool IncludeEditor);
 PackageNames GetNativeStartupPackageNames(bool SeekFree, AppendTitlePackages AppendNativeTitlePackages,
                                           const PackageExists& Exists);
 std::u16string_view GetCombinedStartupPackageName(bool IsEditor, bool IsCommandlet);
@@ -19,5 +20,6 @@ std::u16string_view GetCombinedStartupPackageName(bool IsEditor, bool IsCommandl
 namespace GameStartup
 {
     void AppendNativeScriptPackages(PackageNames& Names, bool IncludeEditor);
+    void AppendScriptPackages(PackageNames& Names, bool IncludeEditor);
 }
 }

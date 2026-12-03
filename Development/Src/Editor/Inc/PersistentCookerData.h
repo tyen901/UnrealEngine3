@@ -27,7 +27,7 @@ class UPersistentCookerData : public UObject
 		const FString& OtherCookedDirectory);
 
 	void SetFileTime(const TCHAR* Filename, DOUBLE FileTime);
-	const DOUBLE* FindFileTime(const TCHAR* Filename) const;
+	DOUBLE GetFileTime(const TCHAR* Filename) const;
 	void SetFileCookedVersion(const TCHAR* Filename, INT CookedVersion);
 	INT GetFileCookedVersion(const TCHAR* Filename) const;
 

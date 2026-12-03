@@ -144,9 +144,10 @@ void UPersistentCookerData::SetFileTime(const TCHAR* Filename, DOUBLE FileTime)
 	FilenameToTimeMap.Set(Filename, FileTime);
 }
 
-const DOUBLE* UPersistentCookerData::FindFileTime(const TCHAR* Filename) const
+DOUBLE UPersistentCookerData::GetFileTime(const TCHAR* Filename) const
 {
-	return FilenameToTimeMap.Find(Filename);
+	const DOUBLE* Time = FilenameToTimeMap.Find(Filename);
+	return Time ? *Time : GFileManager->GetFileTimestamp(Filename);
 }
 
 void UPersistentCookerData::SetFileCookedVersion(const TCHAR* Filename, INT CookedVersion)

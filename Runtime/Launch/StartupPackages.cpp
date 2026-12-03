@@ -3,13 +3,19 @@
 
 namespace UE3::Launch
 {
+void AppendEngineScriptPackages(PackageNames& Names, bool IncludeEditor)
+{
+    Names.insert(Names.end(), {u"Core", u"Engine", u"GameFramework"});
+    if (IncludeEditor)
+        Names.insert(Names.end(), {u"Editor", u"UnrealEd"});
+    Names.emplace_back(u"IpDrv");
+}
+
 PackageNames GetNativeStartupPackageNames(bool SeekFree, AppendTitlePackages AppendNativeTitlePackages,
                                           const PackageExists& Exists)
 {
-    PackageNames Script{u"Core", u"Engine", u"GameFramework"};
-    if (!SeekFree)
-        Script.insert(Script.end(), {u"Editor", u"UnrealEd"});
-    Script.emplace_back(u"IpDrv");
+    PackageNames Script;
+    AppendEngineScriptPackages(Script, !SeekFree);
     AppendNativeTitlePackages(Script, !SeekFree);
     if (!SeekFree)
         return Script;

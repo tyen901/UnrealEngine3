@@ -170,7 +170,7 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FSt
 		UserModName = TEXT("UserMod");
 	}
 
-	CookedOutputDirectory = appGameDir() * GetCookedDirectory();
+	CookedOutputDirectory = (appGameDir() + GetCookedDirectory()) + PATH_SEPARATOR;
 	if (!GFileManager->MakeDirectory(*CookedOutputDirectory, TRUE))
 	{
 		warnf(TEXT("Couldn't create %s"), *CookedOutputDirectory);
@@ -184,7 +184,7 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::Initialize(const FSt
 			return EInitialization::GeneratedJobs;
 		}
 		const FString JobDirectory = (appGameDir() + TEXT("Jobs-") + GetPlatformName()) * JobName;
-		CookedOutputDirectory = JobDirectory * GetCookedDirectory();
+		CookedOutputDirectory = (JobDirectory * GetCookedDirectory()) + PATH_SEPARATOR;
 	}
 
 	return EInitialization::Ready;
