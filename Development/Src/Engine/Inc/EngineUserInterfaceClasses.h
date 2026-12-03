@@ -1607,17 +1607,25 @@ public:
     virtual void RequestPrimitiveReinitialization(class UUIScene* Scene)
         PURE_VIRTUAL(UUISceneClient::RequestPrimitiveReinitialization, );
 #endif
-    FMatrix GetCanvasToScreen() const;
 #if UE3_RETAIL_TD
+    FMatrix GetCanvasToScreen(class UUIObject* Widget = NULL) const;
+    FMatrix GetInverseCanvasToScreen(class UUIObject* Widget = NULL) const;
+    virtual void UpdateCanvasToScreen() PURE_VIRTUAL(UUISceneClient::UpdateCanvasToScreen, );
     virtual UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;
-#endif
+    DECLARE_FUNCTION(execGetCanvasToScreen);
+    DECLARE_FUNCTION(execGetInverseCanvasToScreen);
+    DECLARE_FUNCTION(execUpdateCanvasToScreen);
+#else
+    FMatrix GetCanvasToScreen() const;
     FMatrix GetInverseCanvasToScreen() const;
+#endif
     DECLARE_FUNCTION(execIsUIActive)
     {
         P_GET_INT_OPTX(Flags,SCENEFILTER_Any);
         P_FINISH;
         *(UBOOL*)Result=this->IsUIActive(Flags);
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execGetCanvasToScreen)
     {
         P_FINISH;
@@ -1628,6 +1636,7 @@ public:
         P_FINISH;
         *(FMatrix*)Result=this->GetInverseCanvasToScreen();
     }
+#endif
     void eventInitializeSceneClient()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_InitializeSceneClient),NULL);

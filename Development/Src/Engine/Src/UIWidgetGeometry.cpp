@@ -201,6 +201,12 @@ FMatrix UUIObject::GetLocalRenderTransform()
 		* Rotation.TransformMatrix * FTranslationMatrix(FVector(Left, Top, 0.f));
 }
 
+FMatrix UUIObject::GetRenderTransform()
+{
+	const FMatrix LocalTransform = GetLocalRenderTransform();
+	return Owner ? LocalTransform * Owner->GetRenderTransform() : LocalTransform;
+}
+
 FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 {
 	return GetViewportPositionPixels(*this, Face, FALSE);

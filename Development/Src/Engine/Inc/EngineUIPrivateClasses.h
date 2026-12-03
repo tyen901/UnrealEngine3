@@ -1943,7 +1943,7 @@ public:
 	UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const override;
 	UBOOL GetViewportSize(const class UUIScene* Scene, FVector2D& OutSize) const override;
 	void Send(ECallbackEventType InType, FViewport* InViewport, UINT InMessage) override;
-	virtual void UpdateCanvasToScreen();
+	void UpdateCanvasToScreen() override;
 #else
 	virtual void NotifyViewportResized( FViewport* SceneViewport );
 #endif

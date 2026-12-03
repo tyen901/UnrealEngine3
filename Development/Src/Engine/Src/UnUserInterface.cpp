@@ -100,6 +100,7 @@ void UUISceneClient::SetRenderViewport( FViewport* SceneViewport )
  *
  * @return	a matrix which can be used to project 2D pixel coordines into 3D screen coordinates.
  */
+#if !UE3_RETAIL_TD
 FMatrix UUISceneClient::GetCanvasToScreen() const
 {
 	return CanvasToScreen;
@@ -117,6 +118,7 @@ FMatrix UUISceneClient::GetInverseCanvasToScreen() const
 {
  	return InvCanvasToScreen;
 }
+#endif
 
 /* ==========================================================================================================
 	UGameUISceneClient

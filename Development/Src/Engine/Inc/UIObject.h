@@ -157,6 +157,7 @@ public:
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
 	FMatrix GetLocalRenderTransform();
+	FMatrix GetRenderTransform();
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;

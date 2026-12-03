@@ -5,6 +5,7 @@
 #include "UIScreenObject.h"
 #include "UIState.h"
 #if UE3_RETAIL_TD
+#include "UIObject.h"
 #include "UIScene.h"
 #include "UISkin.h"
 #endif
@@ -128,6 +129,36 @@ UBOOL UGameUISceneClient::GetViewportSize(const UUIScene* Scene, FVector2D& OutS
 		OutSize.Y *= Scene->PlayerOwner->Size.Y;
 	}
 	return bHasSize;
+}
+
+FMatrix UUISceneClient::GetCanvasToScreen(UUIObject* Widget) const
+{
+	return Widget ? Widget->GetRenderTransform() * CanvasToScreen : CanvasToScreen;
+}
+
+FMatrix UUISceneClient::GetInverseCanvasToScreen(UUIObject* Widget) const
+{
+	return Widget ? GetCanvasToScreen(Widget).Inverse() : InvCanvasToScreen;
+}
+
+void UUISceneClient::execGetCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT_OPTX(UUIObject, Widget, NULL);
+	P_FINISH;
+	*static_cast<FMatrix*>(Result) = GetCanvasToScreen(Widget);
+}
+
+void UUISceneClient::execGetInverseCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT_OPTX(UUIObject, Widget, NULL);
+	P_FINISH;
+	*static_cast<FMatrix*>(Result) = GetInverseCanvasToScreen(Widget);
+}
+
+void UUISceneClient::execUpdateCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	UpdateCanvasToScreen();
 }
 
 void UGameUISceneClient::UpdateCanvasToScreen()
