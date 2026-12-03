@@ -119,6 +119,7 @@
     <ClCompile Include="Src\UnThreadingWindows.cpp" />
     <ClCompile Include="..\..\..\Runtime\Platform\Windows\WindowsStructuredException.cpp" />
     <ClCompile Include="Src\UnVcWin32.cpp" />
+    <ClCompile Include="Src\UnVcWin32Compatibility.cpp" />
     <ClCompile Include="Src\UnVcWin32Format.cpp" />
     <ClCompile Include="Src\UnVcWin32NamedEvents.cpp" />
     <ClCompile Include="Src\UnVcWin32Paths.cpp" />

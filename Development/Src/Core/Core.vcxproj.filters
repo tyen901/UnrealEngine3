@@ -219,6 +219,9 @@
     <ClCompile Include="Src\UnVcWin32.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnVcWin32Compatibility.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnVcWin32Format.cpp">
       <Filter>Src</Filter>
     </ClCompile>

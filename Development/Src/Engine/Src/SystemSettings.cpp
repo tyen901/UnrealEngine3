@@ -37,62 +37,66 @@ FVSSGenericFloat VSSScreenPercentage( 0.6f, 1.0f );
 FVSSGenericFloat VSSShadowTexels( 0.5f, 2.5f );
 
 #if UE3_RETAIL_TD
-#define RETAIL_SETTING(Type, Get, Intent, Name, Field, Default, Update, Help) \
+static constexpr UBOOL RetailGPUSettings = TRUE;
+static constexpr UBOOL RetailCompositeSettings = FALSE;
+
+#define RETAIL_SETTING(Type, Get, Intent, Name, Field, Default, Group, Update, Help) \
 	{ SST_##Type, SSI_##Intent, TEXT(#Name), &GSystemSettings.Field, Update, TEXT(Help), FALSE, \
 		[](FSystemSettings& Settings, const TCHAR* Section, const TCHAR* Key, const TCHAR* Ini) \
 		{ GConfig->Get(Section, Key, Settings.Field, Ini); }, \
-		[](FSystemSettings& Settings) { Settings.Field = Default; } }
+		[](FSystemSettings& Settings) { Settings.Field = Default; }, Group, \
+		[](FSystemSettings& Dest, const FSystemSettings& Source) { Dest.Field = Source.Field; } }
 
 FSystemSetting FSystemSettings::SystemSettings[] =
 {
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, StaticDecals, bAllowStaticDecals, TRUE, &SimpleBool, "Whether to allow static decals."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicDecals, bAllowDynamicDecals, TRUE, &SimpleBool, "Whether to allow dynamic decals."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, DynamicLights, bAllowDynamicLights, TRUE, &SimpleBool, "Whether to allow dynamic lights."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicShadows, bAllowDynamicShadows, TRUE, &SimpleBool, "Whether to allow dynamic shadows."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LightEnvironmentShadows, bAllowLightEnvironmentShadows, TRUE, &SimpleBool, "Whether to allow dynamic light environments to cast shadows."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, CompositeDynamicLights, bUseCompositeDynamicLights, FALSE, &SimpleBool, "Whether to composte dynamic lights into light environments."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, DirectionalLightmaps, bAllowDirectionalLightMaps, TRUE, &SimpleBool, "Whether to allow directional lightmaps, which use the material's normal and specular."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, MotionBlur, bAllowMotionBlur, FALSE, &SimpleBool, "Whether to allow motion blur."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DepthOfField, bAllowDepthOfField, TRUE, &SimpleBool, "Whether to allow depth of field."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, AmbientOcclusion, bAllowAmbientOcclusion, TRUE, &SimpleBool, "Whether to allow ambient occlusion."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Bloom, bAllowBloom, TRUE, &SimpleBool, "Whether to allow bloom."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, QualityBloom, bAllowQualityBloom, TRUE, &SimpleBool, "Gather depth of field and bloom with full-resolution samples."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Distortion, bAllowDistortion, TRUE, &SimpleBool, "Whether to allow distortion."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DropParticleDistortion, bAllowParticleDistortionDropping, FALSE, &SimpleBool, "Whether to allow dropping distortion on particles based on WorldInfo::bDropDetail."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeLeaves, bAllowSpeedTreeLeaves, TRUE, &SimpleBool, "Whether to allow rendering of SpeedTree leaves."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeFronds, bAllowSpeedTreeFronds, TRUE, &SimpleBool, "Whether to allow rendering of SpeedTree fronds."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, OnlyStreamInTextures, bOnlyStreamInTextures, FALSE, &SimpleBool, "If enabled, texture will only be streamed in, not out."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LensFlares, bAllowLensFlares, TRUE, &SimpleBool, "Whether to allow rendering of LensFlares."),
-	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FogVolumes, bAllowFogVolumes, TRUE, &SimpleBool, "Whether to allow fog volumes."),
-	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FloatingPointRenderTargets, bAllowFloatingPointRenderTargets, TRUE, &SimpleBool, "Whether to allow floating point render targets to be used."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Trilinear, bTrilinear, FALSE, &SimpleBool, "Use trilinear texture sampling."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, OneFrameThreadLag, bAllowOneFrameThreadLag, TRUE, &SimpleBool, "Whether to allow the rendering thread to lag one frame behind the game thread."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, UseVsync, bUseVSync, FALSE, &SimpleBool, "Whether to use VSync or not."),
-	RETAIL_SETTING(BOOL, GetBool, DEBUG, UpscaleScreenPercentage, bUpscaleScreenPercentage, TRUE, &SimpleBool, "Whether to upscale the screen to take up the full front buffer."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Fullscreen, bFullscreen, FALSE, &SimpleBool, "Fullscreen."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, AllowD3D10, bAllowD3D10, FALSE, &SimpleBool, "Allow the Direct3D 10 renderer."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, EnableHighPolyChars, bEnableHighPolyChars, FALSE, &SimpleBool, "Use higher-detail character models."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, PhysXEnhanced, bPhysXEnhanced, FALSE, &SimpleBool, "Use enhanced PhysX effects."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdMotionBlur, bAllowTdMotionBlur, FALSE, &SimpleBool, "Whether to allow title motion blur."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdSunHaze, bAllowTdSunHaze, FALSE, &SimpleBool, "Enable sun haze."),
-	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdTonemapping, bAllowTdTonemapping, FALSE, &SimpleBool, "Enable the game tone mapping pass."),
-	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, TdBicubicFiltering, bTdBicubicFiltering, FALSE, &SimpleBool, "Use bicubic filtering for static mesh lightmaps."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, StaticDecals, bAllowStaticDecals, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow static decals."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicDecals, bAllowDynamicDecals, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow dynamic decals."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, DynamicLights, bAllowDynamicLights, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow dynamic lights."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DynamicShadows, bAllowDynamicShadows, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow dynamic shadows."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LightEnvironmentShadows, bAllowLightEnvironmentShadows, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow dynamic light environments to cast shadows."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, CompositeDynamicLights, bUseCompositeDynamicLights, FALSE, RetailCompositeSettings, &SimpleBool, "Whether to composte dynamic lights into light environments."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, DirectionalLightmaps, bAllowDirectionalLightMaps, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow directional lightmaps, which use the material's normal and specular."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, MotionBlur, bAllowMotionBlur, FALSE, RetailCompositeSettings, &SimpleBool, "Whether to allow motion blur."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DepthOfField, bAllowDepthOfField, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow depth of field."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, AmbientOcclusion, bAllowAmbientOcclusion, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow ambient occlusion."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Bloom, bAllowBloom, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow bloom."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, QualityBloom, bAllowQualityBloom, TRUE, RetailCompositeSettings, &SimpleBool, "Gather depth of field and bloom with full-resolution samples."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, Distortion, bAllowDistortion, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow distortion."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, DropParticleDistortion, bAllowParticleDistortionDropping, FALSE, RetailCompositeSettings, &SimpleBool, "Whether to allow dropping distortion on particles based on WorldInfo::bDropDetail."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeLeaves, bAllowSpeedTreeLeaves, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow rendering of SpeedTree leaves."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, SpeedTreeFronds, bAllowSpeedTreeFronds, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow rendering of SpeedTree fronds."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, OnlyStreamInTextures, bOnlyStreamInTextures, FALSE, RetailGPUSettings, &SimpleBool, "If enabled, texture will only be streamed in, not out."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, LensFlares, bAllowLensFlares, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow rendering of LensFlares."),
+	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FogVolumes, bAllowFogVolumes, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow fog volumes."),
+	RETAIL_SETTING(BOOL, GetBool, UNKNOWN, FloatingPointRenderTargets, bAllowFloatingPointRenderTargets, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow floating point render targets to be used."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Trilinear, bTrilinear, FALSE, RetailGPUSettings, &SimpleBool, "Use trilinear texture sampling."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, OneFrameThreadLag, bAllowOneFrameThreadLag, TRUE, RetailCompositeSettings, &SimpleBool, "Whether to allow the rendering thread to lag one frame behind the game thread."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, UseVsync, bUseVSync, FALSE, RetailGPUSettings, &SimpleBool, "Whether to use VSync or not."),
+	RETAIL_SETTING(BOOL, GetBool, DEBUG, UpscaleScreenPercentage, bUpscaleScreenPercentage, TRUE, RetailGPUSettings, &SimpleBool, "Whether to upscale the screen to take up the full front buffer."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, Fullscreen, bFullscreen, FALSE, RetailGPUSettings, &SimpleBool, "Fullscreen."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, AllowD3D10, bAllowD3D10, FALSE, RetailCompositeSettings, &SimpleBool, "Allow the Direct3D 10 renderer."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, EnableHighPolyChars, bEnableHighPolyChars, FALSE, RetailCompositeSettings, &SimpleBool, "Use higher-detail character models."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, PhysXEnhanced, bPhysXEnhanced, FALSE, RetailGPUSettings, &SimpleBool, "Use enhanced PhysX effects."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdMotionBlur, bAllowTdMotionBlur, FALSE, RetailCompositeSettings, &SimpleBool, "Whether to allow title motion blur."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdSunHaze, bAllowTdSunHaze, FALSE, RetailCompositeSettings, &SimpleBool, "Enable sun haze."),
+	RETAIL_SETTING(BOOL, GetBool, SCALABILITY, TdTonemapping, bAllowTdTonemapping, FALSE, RetailCompositeSettings, &SimpleBool, "Enable the game tone mapping pass."),
+	RETAIL_SETTING(BOOL, GetBool, PREFERENCE, TdBicubicFiltering, bTdBicubicFiltering, FALSE, RetailGPUSettings, &SimpleBool, "Use bicubic filtering for static mesh lightmaps."),
 
-	RETAIL_SETTING(INT, GetInt, SCALABILITY, SkeletalMeshLODBias, SkeletalMeshLODBias, 0, &VSSSkeletalMeshLODBias, "LOD bias for skeletal meshes."),
-	RETAIL_SETTING(INT, GetInt, DEBUG, ParticleLODBias, ParticleLODBias, 0, NULL, "LOD bias for particle systems."),
-	RETAIL_SETTING(INT, GetInt, SCALABILITY, DetailMode, DetailMode, DM_High, &VSSDetailMode, "Current detail mode; determines whether components of actors should be updated/ ticked."),
-	RETAIL_SETTING(INT, GetInt, UNKNOWN, ShadowFilterQualityBias, ShadowFilterQualityBias, 0, NULL, "Quality bias for projected shadow buffer filtering. Higher values use better quality filtering."),
-	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxAnisotropy, MaxAnisotropy, 4, &VSSMaxAnisotropy, "Maximum level of anisotropy used."),
-	RETAIL_SETTING(INT, GetInt, DEBUG, MaxMultisamples, MaxMultiSamples, 1, &VSSMaxMultiSamples, "The maximum number of MSAA samples to use."),
-	RETAIL_SETTING(INT, GetInt, SCALABILITY, MinShadowResolution, MinShadowResolution, 32, NULL, "min dimensions (in texels) allowed for rendering shadow subject depths."),
-	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxShadowResolution, MaxShadowResolution, 512, &VSSMaxShadowResolution, "max square dimensions (in texels) allowed for rendering shadow subject depths."),
-	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResX, ResX, 1280, &VSSResX, "Screen X resolution."),
-	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResY, ResY, 720, &VSSResY, "Screen Y resolution."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, SkeletalMeshLODBias, SkeletalMeshLODBias, 0, RetailCompositeSettings, &VSSSkeletalMeshLODBias, "LOD bias for skeletal meshes."),
+	RETAIL_SETTING(INT, GetInt, DEBUG, ParticleLODBias, ParticleLODBias, 0, RetailCompositeSettings, NULL, "LOD bias for particle systems."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, DetailMode, DetailMode, DM_High, RetailCompositeSettings, &VSSDetailMode, "Current detail mode; determines whether components of actors should be updated/ ticked."),
+	RETAIL_SETTING(INT, GetInt, UNKNOWN, ShadowFilterQualityBias, ShadowFilterQualityBias, 0, RetailCompositeSettings, NULL, "Quality bias for projected shadow buffer filtering. Higher values use better quality filtering."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxAnisotropy, MaxAnisotropy, 4, RetailGPUSettings, &VSSMaxAnisotropy, "Maximum level of anisotropy used."),
+	RETAIL_SETTING(INT, GetInt, DEBUG, MaxMultisamples, MaxMultiSamples, 1, RetailGPUSettings, &VSSMaxMultiSamples, "The maximum number of MSAA samples to use."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MinShadowResolution, MinShadowResolution, 32, RetailCompositeSettings, NULL, "min dimensions (in texels) allowed for rendering shadow subject depths."),
+	RETAIL_SETTING(INT, GetInt, SCALABILITY, MaxShadowResolution, MaxShadowResolution, 512, RetailCompositeSettings, &VSSMaxShadowResolution, "max square dimensions (in texels) allowed for rendering shadow subject depths."),
+	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResX, ResX, 1280, RetailGPUSettings, &VSSResX, "Screen X resolution."),
+	RETAIL_SETTING(INT, GetInt, PREFERENCE, ResY, ResY, 720, RetailGPUSettings, &VSSResY, "Screen Y resolution."),
 
-	RETAIL_SETTING(FLOAT, GetFloat, DEBUG, ScreenPercentage, ScreenPercentage, 100.f, &VSSScreenPercentage, "Percentage of screen main view should take up."),
-	RETAIL_SETTING(FLOAT, GetFloat, UNKNOWN, SceneCaptureStreamingMultiplier, SceneCaptureStreamingMultiplier, 1.f, NULL, "Scene capture streaming texture update distance scalar."),
-	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, FoliageDrawRadiusMultiplier, FoliageDrawRadiusMultiplier, 1.f, NULL, "Scale foliage draw radii."),
-	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, ShadowTexelsPerPixel, ShadowTexelsPerPixel, 2.f, &VSSShadowTexels, "The ratio of subject pixels to shadow texels."),
+	RETAIL_SETTING(FLOAT, GetFloat, DEBUG, ScreenPercentage, ScreenPercentage, 100.f, RetailGPUSettings, &VSSScreenPercentage, "Percentage of screen main view should take up."),
+	RETAIL_SETTING(FLOAT, GetFloat, UNKNOWN, SceneCaptureStreamingMultiplier, SceneCaptureStreamingMultiplier, 1.f, RetailGPUSettings, NULL, "Scene capture streaming texture update distance scalar."),
+	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, FoliageDrawRadiusMultiplier, FoliageDrawRadiusMultiplier, 1.f, RetailGPUSettings, NULL, "Scale foliage draw radii."),
+	RETAIL_SETTING(FLOAT, GetFloat, SCALABILITY, ShadowTexelsPerPixel, ShadowTexelsPerPixel, 2.f, RetailCompositeSettings, &VSSShadowTexels, "The ratio of subject pixels to shadow texels."),
 };
 #undef RETAIL_SETTING
 
@@ -102,6 +106,31 @@ const FSystemSettings& FSystemSettings::GetCompatibilityPreset(INT Level) const
 {
 	check(Level >= 1 && Level <= CompatibilityPresetCount);
 	return CompatibilityPresets[Level - 1];
+}
+
+void FSystemSettings::ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBOOL bWriteToIni)
+{
+	const FCompatibilityLevelInfo Clamped = Level.ClampToValidRange();
+	const FSystemSettings& Composite = GetCompatibilityPreset(Clamped.CompositeLevel);
+	const FSystemSettings& GPU = GetCompatibilityPreset(Clamped.GPULevel);
+	FSystemSettings OldSettings = *this;
+	if (GEngine)
+	{
+		FlushRenderingCommands();
+	}
+	for (const FSystemSetting& Setting : SystemSettings)
+	{
+		Setting.CopySetting(*this, Setting.bFromGPUProfile ? GPU : Composite);
+	}
+	TextureLODSettings = GPU.TextureLODSettings;
+	if (GEngine)
+	{
+		ApplySettings(OldSettings);
+	}
+	if (bWriteToIni)
+	{
+		SaveToIni();
+	}
 }
 
 static const TCHAR* GetRetailSystemSettingsSection(UBOOL bEditor)

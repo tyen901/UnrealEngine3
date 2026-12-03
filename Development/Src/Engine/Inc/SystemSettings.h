@@ -201,6 +201,8 @@ public:
 #if UE3_RETAIL_TD
 	void (*ReadSetting)(FSystemSettings&, const TCHAR*, const TCHAR*, const TCHAR*);
 	void (*SetDefault)(FSystemSettings&);
+	UBOOL bFromGPUProfile;
+	void (*CopySetting)(FSystemSettings&, const FSystemSettings&);
 #endif
  };
 
@@ -780,8 +782,9 @@ public:
 	static FSystemSetting SystemSettings[];
 #if UE3_RETAIL_TD
 	static constexpr INT CompatibilityPresetCount = 5;
-	const FSystemSettings& GetCompatibilityPreset(INT Level) const;
+	void ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBOOL bWriteToIni);
 private:
+	const FSystemSettings& GetCompatibilityPreset(INT Level) const;
 	static FSystemSettings CompatibilityPresets[CompatibilityPresetCount];
 #endif
 };

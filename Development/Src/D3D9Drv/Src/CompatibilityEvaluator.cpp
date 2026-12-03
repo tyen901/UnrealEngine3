@@ -17,9 +17,13 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 UBOOL SetCompatibilityLevelWindows( FCompatibilityLevelInfo Level, UBOOL bWriteToIni )
 {
+#if UE3_RETAIL_TD
+	GSystemSettings.ApplyCompatibilityLevel(Level, bWriteToIni);
+#endif
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Determine the default compatibility level for the machine.
  */
@@ -31,5 +35,6 @@ FCompatibilityLevelInfo GetCompatibilityLevelWindows()
 
 	return FCompatibilityLevelInfo(CompositeCompatLevel, CPUCompatLevel, GPUCompatLevel);
 }
+#endif
 
 #endif

@@ -105,6 +105,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${ue3_core}/Src/UnStats.cpp"
         "${ue3_core}/Src/UnStatsNotifyProvidersBase.cpp"
         "${ue3_core}/Src/UnStatsNotifyProviders.cpp"
+        "${ue3_core}/Src/UnVcWin32Compatibility.cpp"
         "${ue3_core}/Src/UnVcWin32Format.cpp"
         "${ue3_core}/Src/UnVcWin32NamedEvents.cpp"
         "${ue3_core}/Src/UnVcWin32Paths.cpp"
@@ -279,6 +280,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
     set(retail_d3d9_runtime
+        "${stock_ue3}/D3D9Drv/Src/CompatibilityEvaluator.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Commands.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Device.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Drv.cpp"

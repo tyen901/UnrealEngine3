@@ -2391,6 +2391,32 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// see if we are running a remote desktop session
 	UBOOL bRunningRemoteDesktop = GetSystemMetrics(SM_REMOTESESSION);
 
+#if UE3_RETAIL_TD
+	const FCompatibilityLevelInfo DetectedLevel = appGetCompatibilityLevel();
+	if (!bRunningRemoteDesktop && !bHasEditorToken)
+	{
+		const TCHAR* Section = TEXT("AppCompat");
+		const TCHAR* CompositeKey = TEXT("CompatLevelComposite");
+		const TCHAR* CPUKey = TEXT("CompatLevelCPU");
+		const TCHAR* GPUKey = TEXT("CompatLevelGPU");
+		INT PreviousComposite, PreviousCPU, PreviousGPU;
+		const UBOOL bHaveComposite = GConfig->GetInt(Section, CompositeKey, PreviousComposite, GEngineIni);
+		const UBOOL bHaveCPU = GConfig->GetInt(Section, CPUKey, PreviousCPU, GEngineIni);
+		const UBOOL bHaveGPU = GConfig->GetInt(Section, GPUKey, PreviousGPU, GEngineIni);
+		INT OverrideLevel;
+		if (Parse(appCmdLine(), TEXT("CompatScale="), OverrideLevel))
+		{
+			appSetCompatibilityLevel(FCompatibilityLevelInfo(OverrideLevel, OverrideLevel, OverrideLevel), FALSE);
+		}
+		else if (!(bHaveComposite && bHaveCPU && bHaveGPU) && appSetCompatibilityLevel(DetectedLevel, TRUE))
+		{
+			GConfig->SetInt(Section, CompositeKey, DetectedLevel.CompositeLevel, GEngineIni);
+			GConfig->SetInt(Section, CPUKey, DetectedLevel.CPULevel, GEngineIni);
+			GConfig->SetInt(Section, GPUKey, DetectedLevel.GPULevel, GEngineIni);
+			GConfig->Flush(FALSE, GEngineIni);
+		}
+	}
+#else
 	// set compatibility setting the first time the game is run
 	// Don't set the CompatLevel if we're running remote desktop or in the editor.
 	if ( !bRunningRemoteDesktop && !bHasEditorToken && !GIsUCCMake )
@@ -2402,6 +2428,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 
 		appSetCompatibilityLevel( MachineCompatLevel, TRUE );
 	}
+#endif
 #endif // _WINDOWS && !DEDICATED_SERVER
 
 	// Initialize the RHI.
