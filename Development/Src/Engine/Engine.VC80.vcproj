@@ -677,6 +677,10 @@
 					>
 				</File>
 				<File
+					RelativePath="Src\UnPhysShapeDrawing.cpp"
+					>
+				</File>
+				<File
 					RelativePath="Src\UnPhysLevel.cpp"
 					>
 				</File>

@@ -350,6 +350,7 @@
     <ClCompile Include="Src\UnPhysConstraint.cpp" />
     <ClCompile Include="Src\UnPhysConstraintFrames.cpp" />
     <ClCompile Include="Src\UnPhysDrawing.cpp" />
+    <ClCompile Include="Src\UnPhysShapeDrawing.cpp" />
     <ClCompile Include="Src\UnPhysLevel.cpp" />
     <ClCompile Include="Src\UnPhysScene4.cpp" />
     <ClCompile Include="Src\FliteSpeech.cpp" />

@@ -1257,6 +1257,9 @@
     <ClCompile Include="Src\UnPhysDrawing.cpp">
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnPhysShapeDrawing.cpp">
+      <Filter>Src\PhysicsEngine</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnPhysLevel.cpp">
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
