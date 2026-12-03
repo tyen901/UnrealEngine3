@@ -1109,9 +1109,6 @@ public:
 	 * Initialize the LOD's render resources.
 	 * @param Parent Parent mesh
 	 */
-#if UE3_RETAIL_TD
-	static UBOOL ShouldKeepShadowVolumeData();
-#endif
 	void InitResources(class UStaticMesh* Parent);
 
 	/** Releases the LOD's render resources. */

@@ -1212,7 +1212,7 @@ FLOAT UStaticMesh::GetStreamingTextureFactor(INT RequestedUVIndex)
 
 void UStaticMesh::StripShadowVolumeData()
 {
-	if (FStaticMeshRenderData::ShouldKeepShadowVolumeData())
+	if (ShouldUseShadowVolumes())
 	{
 		return;
 	}

@@ -27,9 +27,6 @@ extern UBOOL GUseTextureStreaming;
 
 /** Whether screen door fade effects are used in game */
 extern UBOOL GAllowScreenDoorFade;
-#if UE3_RETAIL_TD
-extern UBOOL GAllowShadowVolumes;
-#endif
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 void LoadShadowVolumeConfig(const TCHAR* IniFilename);

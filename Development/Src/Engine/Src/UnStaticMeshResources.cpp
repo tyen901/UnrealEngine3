@@ -1390,12 +1390,6 @@ void FStaticMeshRenderData::SetupVertexFactory( FLocalVertexFactory& InOutVertex
 }
 
 #if UE3_RETAIL_TD
-UBOOL FStaticMeshRenderData::ShouldKeepShadowVolumeData()
-{
-	const UBOOL bConsoleTarget = (GCookingTarget & (UE3::PLATFORM_Xbox360 | UE3::PLATFORM_PS3)) != 0;
-	return (GIsEditor && !bConsoleTarget) || (GAllowShadowVolumes && (GIsGame || bConsoleTarget));
-}
-
 void FStaticMeshRenderData::InitResources(UStaticMesh* Parent)
 {
 	BeginInitResource(&IndexBuffer);
@@ -1406,7 +1400,7 @@ void FStaticMeshRenderData::InitResources(UStaticMesh* Parent)
 	BeginInitResource(&VertexBuffer);
 	BeginInitResource(&PositionVertexBuffer);
 
-	const UBOOL bUseShadowVolumeResources = ShouldKeepShadowVolumeData();
+	const UBOOL bUseShadowVolumeResources = ShouldUseShadowVolumes();
 	if (bUseShadowVolumeResources)
 	{
 		BeginInitResource(&ShadowExtrusionVertexBuffer);

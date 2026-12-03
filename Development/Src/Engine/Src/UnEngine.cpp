@@ -445,9 +445,6 @@ UBOOL GUseTextureStreaming = TRUE;
 
 /** Whether screen door fade effects are used in game */
 UBOOL		GAllowScreenDoorFade = FALSE;
-#if UE3_RETAIL_TD
-UBOOL		GAllowShadowVolumes = TRUE;
-#endif
 
 /** Cache for property window queries*/
 FPropertyWindowDataCache* GPropertyWindowDataCache = NULL;
