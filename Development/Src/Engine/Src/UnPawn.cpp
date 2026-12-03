@@ -126,6 +126,18 @@ IMPLEMENT_CLASS(APawn);
 IMPLEMENT_CLASS(AMatineePawn);
 #endif
 
+void APawn::InitRBPhys()
+{
+	Super::InitRBPhys();
+	SetPushesRigidBodies(bPushesRigidBodies);
+}
+
+void APawn::TermRBPhys(FRBPhysScene* Scene)
+{
+	Super::TermRBPhys(Scene);
+	SetPushesRigidBodies(false);
+}
+
 void APawn::PostBeginPlay()
 {
 	Super::PostBeginPlay();

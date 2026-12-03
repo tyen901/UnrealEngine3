@@ -814,18 +814,6 @@ void APawn::ProcessPushNotify(const FRigidBodyCollisionInfo& PushedInfo, const T
 	}
 }
 
-void APawn::InitRBPhys()
-{
-	Super::InitRBPhys();
-	SetPushesRigidBodies(bPushesRigidBodies);
-}
-
-void APawn::TermRBPhys(FRBPhysScene* Scene)
-{
-	Super::TermRBPhys(Scene);
-	SetPushesRigidBodies(false);
-}
-
 UBOOL APawn::InitRagdoll()
 {
 	if (bDeleteMe)
