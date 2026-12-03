@@ -4194,8 +4194,9 @@ UBOOL FSceneRenderer::ProcessVisible(
 			for (INT Index = 0; Index < CompactPrimitiveSceneInfo.Proxy->Decals[DecalType].Num(); ++Index)
 			{
 				FDecalInteraction* Interaction = CompactPrimitiveSceneInfo.Proxy->Decals[DecalType](Index);
+				const FVector Distance = Interaction->Decal->Bounds.Origin - View.ViewOrigin;
 				Interaction->bViewCulled = !Interaction->Decal->bNeverCull &&
-					(Interaction->Decal->Location - View.ViewOrigin).SizeSquared() >= Square(DecalCullDistance);
+					Square(Distance.X) + Square(Distance.Z) + Square(Distance.Y) >= Square(DecalCullDistance);
 			}
 		}
 
