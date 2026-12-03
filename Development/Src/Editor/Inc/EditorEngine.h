@@ -77,6 +77,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	void StaticConstructor();
 
 	void InitEditor();
+	void InitBuilderBrush();
 	void FinishDestroy() override;
 	void Serialize(FArchive& Ar) override;
 	void Init() override;

@@ -1,5 +1,6 @@
 #include "../../UnrealEd/Inc/Editor.h"
 #include "BSPOps.h"
+#include "../Inc/CubeBuilder.h"
 #include "../../UnrealEd/Inc/UnEdTran.h"
 #include "EditorTransactions.inl"
 
@@ -48,6 +49,19 @@ void UEditorEngine::InitEditor()
 	TempModel = new UModel(NULL, TRUE);
 	FBSPOps::GFastRebuild = FALSE;
 	Bootstrapping = FALSE;
+}
+
+void UEditorEngine::InitBuilderBrush()
+{
+	const UBOOL bWasDirty = GWorld->CurrentLevel->GetOutermost()->IsDirty();
+	UE3::RetailEditor::UCubeBuilder* Builder = ConstructObject<UE3::RetailEditor::UCubeBuilder>(
+		UE3::RetailEditor::UCubeBuilder::StaticClass());
+	const FLOAT DefaultCubeSize = 256.0f;
+	Builder->X = DefaultCubeSize;
+	Builder->Y = DefaultCubeSize;
+	Builder->Z = DefaultCubeSize;
+	Builder->eventBuild();
+	GWorld->CurrentLevel->MarkPackageDirty(bWasDirty);
 }
 
 void UEditorEngine::SetClientTravel(const TCHAR* NextURL, ETravelType TravelType)
