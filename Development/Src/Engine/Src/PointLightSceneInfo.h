@@ -93,6 +93,17 @@ public:
 	/** multiplied by the radius of object's bounding sphere, default - 1.1*/
 	FLOAT ShadowRadiusMultiplier;
 
+#if UE3_RETAIL_TD
+	explicit FPointLightSceneInfoBase(const UPointLightComponent* Component)
+		: FLightSceneInfo(Component)
+		, Radius(GWorld->GetWorldInfo()->PointLightRadiusGlobalModifyer * Component->Radius)
+		, InvRadius(1.0f / Radius)
+		, FalloffExponent(Component->FalloffExponent)
+		, ShadowFalloffExponent(Component->ShadowFalloffExponent)
+		, ShadowRadiusMultiplier(Component->ShadowRadiusMultiplier)
+	{
+	}
+#else
 	/** A scale that's applied to the light's shadow falloff distance. */
 	FLOAT ShadowFalloffScale;
 
@@ -117,6 +128,8 @@ public:
 	* the light's radius changes.
 	*/
 	void UpdateRadius_GameThread(UPointLightComponent* Component);
+
+#endif
 
 	// FLightSceneInfo interface.
 
@@ -299,6 +312,7 @@ public:
 		}
 	}
 
+#if !UE3_RETAIL_TD
 private:
 
 	/** Updates the light scene info's radius from the component. */
@@ -309,6 +323,8 @@ private:
 		ShadowFalloffScale = 1.0f / Max(DELTA,1.0f - ComponentMinShadowFalloffRadius / ComponentRadius);
 		ShadowFalloffBias = -ComponentMinShadowFalloffRadius / (ComponentRadius - ComponentMinShadowFalloffRadius);
 	}
+#endif
+
 };
 
 /**

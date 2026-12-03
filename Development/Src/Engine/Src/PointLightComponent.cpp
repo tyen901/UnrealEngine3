@@ -9,7 +9,40 @@
 #include "PointLightSceneInfo.h"
 
 IMPLEMENT_CLASS(UPointLightComponent);
+#if UE3_RETAIL_TD
+#if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(UPointLightComponent) == 0x200);
+static_assert(offsetof(UPointLightComponent, ShadowRadiusMultiplier) == 0x184);
+static_assert(offsetof(UPointLightComponent, PointLightRadius) == 0x188);
+static_assert(offsetof(UPointLightComponent, BakerCutOffRadius) == 0x190);
+static_assert(offsetof(UPointLightComponent, Photons) == 0x194);
+static_assert(offsetof(UPointLightComponent, PhotonIntensity) == 0x198);
+static_assert(offsetof(UPointLightComponent, Radius) == 0x19c);
+static_assert(offsetof(UPointLightComponent, FalloffExponent) == 0x1a0);
+static_assert(offsetof(UPointLightComponent, ShadowFalloffExponent) == 0x1a4);
+static_assert(offsetof(UPointLightComponent, CachedParentToWorld) == 0x1b0);
+static_assert(offsetof(UPointLightComponent, Translation) == 0x1f0);
+static_assert(offsetof(UPointLightComponent, PreviewLightRadius) == 0x1fc);
+static_assert(offsetof(AWorldInfo, PointLightRadiusGlobalModifyer) == 0xc88);
+#endif
+
+namespace
+{
+const Native* FindPointLightComponentNative(const TCHAR* Name)
+{
+	static const Native SetTranslation = static_cast<Native>(&UPointLightComponent::execSetTranslation);
+	return appStrcmp(Name, TEXT("intUPointLightComponentexecSetTranslation")) == 0 ? &SetTranslation : NULL;
+}
+}
+
+void InitializeRetailPointLightComponentRegistrant(INT& Lookup)
+{
+	UPointLightComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPointLightComponentNative);
+}
+#else
 IMPLEMENT_CLASS(UDominantPointLightComponent);
+#endif
 
 /**
  * The point light policy for TMeshLightingDrawingPolicy.
@@ -50,6 +83,13 @@ public:
 		{
 			LightColorAndFalloffExponentParameter.Bind(ParameterMap,TEXT("LightColorAndFalloffExponent"),TRUE);
 		}
+#if UE3_RETAIL_TD
+		void SetLight(FShader* PixelShader, const SceneInfoType* Light, const FSceneView* View) const
+		{
+			SetPixelShaderValue(PixelShader->GetPixelShader(), LightColorAndFalloffExponentParameter,
+				FVector4(Light->Color.R, Light->Color.G, Light->Color.B, Light->FalloffExponent));
+		}
+#else
 		void SetLight(FShader* PixelShader,const TPointLightSceneInfo<FPointLightPolicy>* Light,const FSceneView* View) const {}
 		void SetLightMesh(FShader* PixelShader,const FPrimitiveSceneInfo* PrimitiveSceneInfo,const SceneInfoType* Light,UBOOL bApplyLightFunctionDisabledBrightness) const
 		{
@@ -69,6 +109,7 @@ public:
 					)
 				);
 		}
+#endif
 		void Serialize(FArchive& Ar)
 		{
 			Ar << LightColorAndFalloffExponentParameter;
@@ -80,6 +121,7 @@ public:
 		FShaderParameter LightColorAndFalloffExponentParameter;
 	};
 
+#if !UE3_RETAIL_TD
 	/**
 	* Modulated shadow shader params associated with this light policy
 	*/
@@ -108,6 +150,7 @@ public:
 		FShaderParameter FalloffParameters;
 	};
 
+#endif
 	static UBOOL ShouldCacheStaticLightingShaders()
 	{
 		return TRUE;
@@ -128,12 +171,17 @@ void FPointLightPolicy::VertexParametersType::SetLight(ShaderRHIParamRef Shader,
 		Shader,
 		LightPositionAndInvRadiusParameter,
 		FVector4(
+#if UE3_RETAIL_TD
+			Light->GetOrigin(),
+#else
 			Light->GetOrigin() + View->PreViewTranslation,
+#endif
 			Light->InvRadius
 			)
 		);
 }
 
+#if !UE3_RETAIL_TD
 void FPointLightPolicy::ModShadowPixelParamsType::SetModShadowLight(FShader* PixelShader,const TPointLightSceneInfo<FPointLightPolicy>* Light,const FSceneView* View) const
 {
 	// set world light position and falloff rate
@@ -156,8 +204,10 @@ void FPointLightPolicy::ModShadowPixelParamsType::SetModShadowLight(FShader* Pix
 		);
 }
 
+#endif
 IMPLEMENT_LIGHT_SHADER_TYPE(FPointLightPolicy,TEXT("PointLightVertexShader"),TEXT("PointLightPixelShader"),VER_TRANSLUCENT_PRESHADOWS,0);
 
+#if !UE3_RETAIL_TD
 void FPointLightSceneInfoBase::UpdateRadius_GameThread(UPointLightComponent* Component)
 {
 	ENQUEUE_UNIQUE_RENDER_COMMAND_THREEPARAMETER(
@@ -170,6 +220,7 @@ void FPointLightSceneInfoBase::UpdateRadius_GameThread(UPointLightComponent* Com
 	});
 }
 
+#endif
 FLinearColor FPointLightSceneInfoBase::GetDirectIntensity(const FVector& Point) const
 {
 	FLOAT RadialAttenuation = appPow( Max(1.0f - ((GetOrigin() - Point) / Radius).SizeSquared(),0.0f), FalloffExponent );
@@ -180,6 +231,7 @@ class FPointLightSceneInfo : public TPointLightSceneInfo<FPointLightPolicy>
 {
 public:
 
+#if !UE3_RETAIL_TD
 	/** Plane used for planar shadows on mobile.  */
 	FPlane ShadowPlane;
 
@@ -188,6 +240,7 @@ public:
 		return ShadowPlane; 
 	}
 
+#endif
 	/** Accesses parameters needed for rendering the light. */
 	virtual void GetParameters(FVector4& LightPositionAndInvRadius, FVector4& LightColorAndFalloffExponent, FVector& LightDirection, FVector2D& SpotAngles) const
 	{
@@ -215,6 +268,7 @@ public:
 		AttachPrimitiveShared(Interaction);
 	}
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Sets up a projected shadow initializer for shadows from the entire scene.
 	 * @return True if the whole-scene projected shadow should be used.
@@ -313,9 +367,12 @@ public:
 		return bAnyTransformsCreated;
 	}
 
+#endif
 	FPointLightSceneInfo(const UPointLightComponent* Component) :
-		TPointLightSceneInfo<FPointLightPolicy>(Component),
-		ShadowPlane(Component->ShadowPlane)
+		TPointLightSceneInfo<FPointLightPolicy>(Component)
+#if !UE3_RETAIL_TD
+		, ShadowPlane(Component->ShadowPlane)
+#endif
 	{}
 };
 
@@ -374,6 +431,7 @@ void UPointLightComponent::UpdatePreviewLightRadius()
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** Update the PreviewLightSourceRadius */
 void UPointLightComponent::UpdatePreviewLightSourceRadius()
 {
@@ -391,16 +449,22 @@ void UPointLightComponent::UpdatePreviewLightSourceRadius()
 	}
 }
 
+#endif
 //
 void UPointLightComponent::Attach()
 {
 	// Call SetTransformedToWorld before ULightComponent::Attach, so the FLightSceneInfo is constructed with the right transform.
 	SetTransformedToWorld();
 
+#if UE3_RETAIL_TD
+	Super::Attach();
+	UpdatePreviewLightRadius();
+#else
 	UpdatePreviewLightRadius();
 	UpdatePreviewLightSourceRadius();
 
 	Super::Attach();
+#endif
 }
 
 //
@@ -408,12 +472,14 @@ void UPointLightComponent::UpdateTransform()
 {
 	SetTransformedToWorld();
 
+#if !UE3_RETAIL_TD
 	// Update the scene info's cached radius-dependent data.
 	if(SceneInfo)
 	{
 		((FPointLightSceneInfoBase*)SceneInfo)->UpdateRadius_GameThread(this);
 	}
 
+#endif
 	Super::UpdateTransform();
 
 	UpdatePreviewLightRadius();
@@ -449,8 +515,20 @@ FLinearColor UPointLightComponent::GetDirectIntensity(const FVector& Point) cons
 //
 void UPointLightComponent::SetTranslation(FVector NewTranslation)
 {
+#if UE3_RETAIL_TD
+	FComponentReattachContext Reattach(this);
+	Translation = NewTranslation;
+#else
 	Translation = NewTranslation;
 	BeginDeferredUpdateTransform();
+#endif
+}
+
+void UPointLightComponent::execSetTranslation(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT(FVector, NewTranslation);
+	P_FINISH;
+	SetTranslation(NewTranslation);
 }
 
 /**
@@ -462,11 +540,13 @@ void UPointLightComponent::PostEditChangeProperty(FPropertyChangedEvent& Propert
 {
 	// Make sure exponent is > 0.
 	FalloffExponent = Max( (FLOAT) KINDA_SMALL_NUMBER, FalloffExponent );
+#if !UE3_RETAIL_TD
 	LightmassSettings.LightSourceRadius = Max(LightmassSettings.LightSourceRadius, 0.0f);
 	LightmassSettings.IndirectLightingScale = Max(LightmassSettings.IndirectLightingScale, 0.0f);
 	LightmassSettings.IndirectLightingSaturation = Max(LightmassSettings.IndirectLightingSaturation, 0.0f);
 	LightmassSettings.ShadowExponent = Clamp(LightmassSettings.ShadowExponent, .5f, 8.0f);
 
+#endif
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
@@ -490,6 +570,7 @@ void UPointLightComponent::PostLoad()
 	}
 }
 
+#if !UE3_RETAIL_TD
 ELightComponentType UDominantPointLightComponent::GetLightType() const
 {
 	return LightType_DominantPoint;
@@ -567,3 +648,4 @@ void FDirectionalLightLightMapPolicy::SetMesh(
 		}
 	}
 }
+#endif

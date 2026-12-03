@@ -528,6 +528,20 @@ class UPointLightComponent : public ULightComponent
 {
 public:
     //## BEGIN PROPS PointLightComponent
+#if UE3_RETAIL_TD
+    FLOAT ShadowRadiusMultiplier;
+    FLOAT PointLightRadius;
+    BITFIELD bUseBakerCutOffRadius:1;
+    FLOAT BakerCutOffRadius;
+    INT Photons;
+    INT PhotonIntensity;
+    FLOAT Radius;
+    FLOAT FalloffExponent;
+    FLOAT ShadowFalloffExponent;
+    FMatrix CachedParentToWorld;
+    FVector Translation;
+    class UDrawLightRadiusComponent* PreviewLightRadius;
+#else
     FLOAT ShadowRadiusMultiplier;
     FLOAT Radius;
     FLOAT FalloffExponent;
@@ -539,15 +553,11 @@ public:
     class UDrawLightRadiusComponent* PreviewLightRadius;
     struct FLightmassPointLightSettings LightmassSettings;
     class UDrawLightRadiusComponent* PreviewLightSourceRadius;
+#endif
     //## END PROPS PointLightComponent
 
     void SetTranslation(FVector NewTranslation);
-    DECLARE_FUNCTION(execSetTranslation)
-    {
-        P_GET_STRUCT(FVector,NewTranslation);
-        P_FINISH;
-        this->SetTranslation(NewTranslation);
-    }
+    DECLARE_FUNCTION(execSetTranslation);
     DECLARE_CLASS(UPointLightComponent,ULightComponent,0,Engine)
 protected:
 	/**
@@ -581,8 +591,10 @@ public:
 
 	virtual void PostLoad();
 
+#if !UE3_RETAIL_TD
 	/** Update the PreviewLightSourceRadius */
 	virtual void UpdatePreviewLightSourceRadius();
+#endif
 };
 
 class UDominantPointLightComponent : public UPointLightComponent
@@ -607,14 +619,23 @@ class USpotLightComponent : public UPointLightComponent
 {
 public:
     //## BEGIN PROPS SpotLightComponent
+#if UE3_RETAIL_TD
+    FLOAT InnerConeAngle;
+    FLOAT OuterConeAngle;
+    class UDrawLightConeComponent* PreviewInnerCone;
+    class UDrawLightConeComponent* PreviewOuterCone;
+    FLOAT SpotLightPenumbraAngle;
+#else
     FLOAT InnerConeAngle;
     FLOAT OuterConeAngle;
     FLOAT LightShaftConeAngle;
     class UDrawLightConeComponent* PreviewInnerCone;
     class UDrawLightConeComponent* PreviewOuterCone;
     FRotator Rotation;
+#endif
     //## END PROPS SpotLightComponent
 
+#if !UE3_RETAIL_TD
     void SetRotation(FRotator NewRotation);
     DECLARE_FUNCTION(execSetRotation)
     {
@@ -622,6 +643,7 @@ public:
         P_FINISH;
         this->SetRotation(NewRotation);
     }
+#endif
     DECLARE_CLASS(USpotLightComponent,UPointLightComponent,0,Engine)
 	// UActorComponent interface.
 	virtual void Attach();
@@ -633,8 +655,10 @@ public:
 	virtual ELightComponentType GetLightType() const;
 	virtual void PostLoad();
 
+#if !UE3_RETAIL_TD
 	// update the LocalToWorld matrix
 	virtual void SetTransformedToWorld();
+#endif
 };
 
 class UDominantSpotLightComponent : public USpotLightComponent
@@ -959,7 +983,9 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(UPointLightComponent,-1,execSetTranslation);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(USpotLightComponent,-1,execSetRotation);
+#endif
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execIsEnabled);
 AUTOGENERATE_FUNCTION(ULightEnvironmentComponent,-1,execSetEnabled);
 AUTOGENERATE_FUNCTION(UDynamicLightEnvironmentComponent,-1,execResetEnvironment);
