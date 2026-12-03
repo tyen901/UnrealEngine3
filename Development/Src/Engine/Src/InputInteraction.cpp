@@ -247,6 +247,75 @@ void UUISceneClient::execChangeActiveSkin(FFrame& Stack, RESULT_DECL)
 	*static_cast<UBOOL*>(Result) = ChangeActiveSkin(NewActiveSkin);
 }
 
+UBOOL UGameUISceneClient::ShouldEnableAxisEmulation() const
+{
+	return TRUE;
+}
+
+void UGameUISceneClient::UpdateInputProcessingStatus()
+{
+	UBOOL bAxisInput[UCONST_MAX_SUPPORTED_GAMEPADS] = {};
+	UBOOL bProcessSceneInput = FALSE;
+	UBOOL bFlushPlayerInput = ActiveScenes.Num() > 0;
+	const UBOOL bEnableAxis = ShouldEnableAxisEmulation();
+	for (INT SceneIndex = 0; SceneIndex < ActiveScenes.Num(); ++SceneIndex)
+	{
+		UUIScene* Scene = ActiveScenes(SceneIndex);
+		if (Scene->GetSceneInputMode() != INPUTMODE_None)
+		{
+			bProcessSceneInput = TRUE;
+			for (INT PlayerIndex = 0; PlayerIndex < ARRAY_COUNT(bAxisInput); ++PlayerIndex)
+			{
+				if (!bAxisInput[PlayerIndex] && Scene->AcceptsPlayerInput(PlayerIndex))
+				{
+					bAxisInput[PlayerIndex] = bEnableAxis;
+				}
+			}
+		}
+		bFlushPlayerInput = bFlushPlayerInput && Scene->bFlushPlayerInput;
+	}
+
+	UUIInteraction* Controller = GetOuterUUIInteraction();
+	for (INT PlayerIndex = 0; PlayerIndex < ARRAY_COUNT(bAxisInput); ++PlayerIndex)
+	{
+		Controller->AxisInputEmulation[PlayerIndex].EnableAxisEmulation(bAxisInput[PlayerIndex]);
+	}
+	const UBOOL bWasProcessing = Controller->bProcessInput;
+	Controller->bProcessInput = bProcessSceneInput;
+	if (bFlushPlayerInput && bProcessSceneInput && !bWasProcessing)
+	{
+		FlushPlayerInput();
+	}
+}
+
+void UGameUISceneClient::FlushPlayerInput()
+{
+	for (INT Index = 0; Index < GEngine->GamePlayers.Num(); ++Index)
+	{
+		ULocalPlayer* Player = GEngine->GamePlayers(Index);
+		if (Player && Player->Actor && Player->Actor->PlayerInput)
+		{
+			TArray<FName>* Keys = InitialPressedKeys.Find(Player->ControllerId);
+			if (!Keys)
+			{
+				Keys = &InitialPressedKeys.Set(Player->ControllerId, TArray<FName>());
+			}
+			UPlayerInput* PlayerInput = Player->Actor->PlayerInput;
+			for (INT KeyIndex = 0; KeyIndex < PlayerInput->PressedKeys.Num(); ++KeyIndex)
+			{
+				Keys->AddUniqueItem(PlayerInput->PressedKeys(KeyIndex));
+			}
+			PlayerInput->ResetInput();
+		}
+	}
+}
+
+void UGameUISceneClient::UpdatePausedState()
+{
+	UBOOL bDesiredPauseState = IsUIActive(SCENEFILTER_PausersOnly) != FALSE;
+	ProcessEvent(FindFunctionChecked(ENGINE_ConditionalPause), &bDesiredPauseState);
+}
+
 void UGameUISceneClient::InitializeClient(UUISkin* InitialSkin)
 {
 	Super::InitializeClient(InitialSkin);

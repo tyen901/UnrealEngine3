@@ -83,6 +83,7 @@ public:
 	void PreInitialize() override;
 	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
+	void TickSequence(FLOAT DeltaTime);
 	UBOOL InputChar(INT ControllerId, TCHAR Character);
 	virtual UBOOL ShouldModulateBackgroundAlpha(FLOAT& AlphaModulationPercent);
 	virtual void Render_Scene(FCanvas* Canvas);

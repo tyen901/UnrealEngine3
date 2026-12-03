@@ -171,6 +171,7 @@ UBOOL UGameUISceneClient::ShouldSimulateDoubleClick() const
 }
 
 
+#if !UE3_RETAIL_TD
 /**
  * Determines whether the any active scenes process axis input.
  *
@@ -264,8 +265,7 @@ void UGameUISceneClient::FlushPlayerInput()
 		}
 	}
 }
-
-
+#endif
 
 /**
  * Called once a frame to update the UI's state.

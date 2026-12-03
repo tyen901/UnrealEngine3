@@ -657,7 +657,12 @@ public:
 	 */
 	virtual void Tick(FLOAT DeltaTime)
 	{
-		eventTick(DeltaTime);
+#if UE3_RETAIL_TD
+		if (IsProbing(NAME_Tick))
+#endif
+		{
+			eventTick(DeltaTime);
+		}
 	}
 
 	/**

@@ -1989,8 +1989,10 @@ public:
 	void NotifyActiveSkinChanged() override;
 	UBOOL ChangeMouseCursor(FName CursorName) override;
 	void SetMousePosition(INT NewMouseX, INT NewMouseY) override;
-	void UpdateMousePosition();
-	void UpdateCursorRenderStatus();
+	virtual void UpdateMousePosition();
+	virtual void UpdateCursorRenderStatus();
+	virtual UBOOL ShouldEnableAxisEmulation() const;
+	virtual void UpdatePausedState();
 	void RequestCursorRenderUpdate();
 	void RequestPausedUpdate();
 	DECLARE_FUNCTION(execRequestCursorRenderUpdate);
@@ -2127,7 +2129,9 @@ public:
 	 * @param	PlayerIndex		the index of the player that owns the scene that was just added or removed, or 0 if the scene didn't have
 	 *							a player owner.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void UpdatePausedState( INT PlayerIndex );
+#endif
 };
 
 #undef DECLARE_CLASS

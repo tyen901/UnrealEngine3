@@ -3,6 +3,8 @@
 #include "UIObject.h"
 #include "UITexture.h"
 #include "EngineUIPrivateClasses.h"
+#include "UISequence.h"
+#include "UIComponent.h"
 
 #include "SceneDataStore.h"
 #if UE3_RETAIL_TD
@@ -184,6 +186,14 @@ BYTE UUIScene::GetSceneInputMode()
 	return InputMode;
 }
 
+
+void UUIScene::TickSequence(FLOAT DeltaTime)
+{
+	if (GIsGame && EventProvider && EventProvider->EventContainer)
+	{
+		EventProvider->EventContainer->UpdateOp(DeltaTime);
+	}
+}
 
 UBOOL UUIScene::ResolveInputPlayer(INT ControllerId, EScreenInputMode& OutInputMode, INT& OutPlayerIndex)
 {
