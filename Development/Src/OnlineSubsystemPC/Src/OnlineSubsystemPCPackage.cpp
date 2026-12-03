@@ -10,7 +10,7 @@
 
 #define NAMES_ONLY
 #define AUTOGENERATE_NAME(Name) FName ONLINESUBSYSTEMPC_##Name;
-#include "OnlineSubsystemPCNames.h"
+#include "OnlineSubsystemPCNamesProfile.h"
 #undef AUTOGENERATE_NAME
 #undef NAMES_ONLY
 
@@ -74,7 +74,7 @@ void AutoGenerateNamesOnlineSubsystemPC()
 {
 #define NAMES_ONLY
 #define AUTOGENERATE_NAME(Name) ONLINESUBSYSTEMPC_##Name = FName(TEXT(#Name));
-#include "OnlineSubsystemPCNames.h"
+#include "OnlineSubsystemPCNamesProfile.h"
 #undef AUTOGENERATE_NAME
 #undef NAMES_ONLY
 }

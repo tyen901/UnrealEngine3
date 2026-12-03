@@ -72,6 +72,10 @@ public:
 
 #endif
 
+#if UE3_RETAIL_TD
+#include "../../../Retail/Src/OnlineSubsystemPC/Inc/OnlineSubsystemPCClasses.h"
+#else
 #include "OnlineSubsystemPCClasses.h"
+#endif
 
 #endif	//#if WITH_UE3_NETWORKING

@@ -37,6 +37,20 @@
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
+struct OnlineSubsystemPC_eventOnReadAchievementsComplete_Parms
+{
+    INT TitleId;
+    OnlineSubsystemPC_eventOnReadAchievementsComplete_Parms(EEventParm)
+    {
+    }
+};
+struct OnlineSubsystemPC_eventOnUnlockAchievementComplete_Parms
+{
+    UBOOL bWasSuccessful;
+    OnlineSubsystemPC_eventOnUnlockAchievementComplete_Parms(EEventParm)
+    {
+    }
+};
 struct OnlineSubsystemPC_eventOnFriendMessageReceived_Parms
 {
     BYTE LocalUserNum;
@@ -76,6 +90,30 @@ struct OnlineSubsystemPC_eventOnAddFriendByNameComplete_Parms
 {
     UBOOL bWasSuccessful;
     OnlineSubsystemPC_eventOnAddFriendByNameComplete_Parms(EEventParm)
+    {
+    }
+};
+struct OnlineSubsystemPC_eventOnReadPlayerStorageComplete_Parms
+{
+    BYTE LocalUserNum;
+    UBOOL bWasSuccessful;
+    OnlineSubsystemPC_eventOnReadPlayerStorageComplete_Parms(EEventParm)
+    {
+    }
+};
+struct OnlineSubsystemPC_eventOnReadPlayerStorageForNetIdComplete_Parms
+{
+    struct FUniqueNetId NetId;
+    UBOOL bWasSuccessful;
+    OnlineSubsystemPC_eventOnReadPlayerStorageForNetIdComplete_Parms(EEventParm)
+    {
+    }
+};
+struct OnlineSubsystemPC_eventOnWritePlayerStorageComplete_Parms
+{
+    BYTE LocalUserNum;
+    UBOOL bWasSuccessful;
+    OnlineSubsystemPC_eventOnWritePlayerStorageComplete_Parms(EEventParm)
     {
     }
 };
@@ -156,6 +194,14 @@ struct OnlineSubsystemPC_eventOnReadFriendsComplete_Parms
     {
     }
 };
+struct OnlineSubsystemPC_eventOnLoginStatusChange_Parms
+{
+    BYTE NewStatus;
+    struct FUniqueNetId NewId;
+    OnlineSubsystemPC_eventOnLoginStatusChange_Parms(EEventParm)
+    {
+    }
+};
 struct OnlineSubsystemPC_eventOnWriteProfileSettingsComplete_Parms
 {
     BYTE LocalUserNum;
@@ -193,11 +239,19 @@ struct OnlineSubsystemPC_eventOnFriendsChange_Parms
     {
     }
 };
-struct OnlineSubsystemPC_eventOnPlayerTalking_Parms
+struct OnlineSubsystemPC_eventOnPlayerTalkingStateChange_Parms
 {
     struct FUniqueNetId Player;
     UBOOL bIsTalking;
-    OnlineSubsystemPC_eventOnPlayerTalking_Parms(EEventParm)
+    OnlineSubsystemPC_eventOnPlayerTalkingStateChange_Parms(EEventParm)
+    {
+    }
+};
+struct OnlineSubsystemPC_eventOnReadTitleFileComplete_Parms
+{
+    UBOOL bWasSuccessful;
+    FString Filename;
+    OnlineSubsystemPC_eventOnReadTitleFileComplete_Parms(EEventParm)
     {
     }
 };
@@ -239,12 +293,14 @@ public:
     FScriptDelegate __OnLoginChange__Delegate;
     FScriptDelegate __OnLoginCancelled__Delegate;
     FScriptDelegate __OnMutingChange__Delegate;
-    FScriptDelegate __OnPlayerTalking__Delegate;
+    FScriptDelegate __OnReadTitleFileComplete__Delegate;
+    FScriptDelegate __OnPlayerTalkingStateChange__Delegate;
     FScriptDelegate __OnFriendsChange__Delegate;
     FScriptDelegate __OnLoginFailed__Delegate;
     FScriptDelegate __OnLogoutCompleted__Delegate;
     FScriptDelegate __OnReadProfileSettingsComplete__Delegate;
     FScriptDelegate __OnWriteProfileSettingsComplete__Delegate;
+    FScriptDelegate __OnLoginStatusChange__Delegate;
     FScriptDelegate __OnReadFriendsComplete__Delegate;
     FScriptDelegate __OnRecognitionComplete__Delegate;
     FScriptDelegate __OnReadOnlineStatsComplete__Delegate;
@@ -256,11 +312,16 @@ public:
     FScriptDelegate __OnConnectionStatusChange__Delegate;
     FScriptDelegate __OnStorageDeviceChange__Delegate;
     FScriptDelegate __OnKeyboardInputComplete__Delegate;
+    FScriptDelegate __OnWritePlayerStorageComplete__Delegate;
+    FScriptDelegate __OnReadPlayerStorageForNetIdComplete__Delegate;
+    FScriptDelegate __OnReadPlayerStorageComplete__Delegate;
     FScriptDelegate __OnAddFriendByNameComplete__Delegate;
     FScriptDelegate __OnFriendInviteReceived__Delegate;
     FScriptDelegate __OnReceivedGameInvite__Delegate;
     FScriptDelegate __OnJoinFriendGameComplete__Delegate;
     FScriptDelegate __OnFriendMessageReceived__Delegate;
+    FScriptDelegate __OnUnlockAchievementComplete__Delegate;
+    FScriptDelegate __OnReadAchievementsComplete__Delegate;
     //## END PROPS OnlineSubsystemPC
 
     virtual UBOOL Init();
@@ -279,6 +340,18 @@ public:
         P_GET_OBJECT(UOnlineProfileSettings,ProfileSettings);
         P_FINISH;
         *(UBOOL*)Result=this->WriteProfileSettings(LocalUserNum,ProfileSettings);
+    }
+    void delegateOnReadAchievementsComplete(INT TitleId)
+    {
+        OnlineSubsystemPC_eventOnReadAchievementsComplete_Parms Parms(EC_EventParm);
+        Parms.TitleId=TitleId;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnReadAchievementsComplete,&__OnReadAchievementsComplete__Delegate,&Parms);
+    }
+    void delegateOnUnlockAchievementComplete(UBOOL bWasSuccessful)
+    {
+        OnlineSubsystemPC_eventOnUnlockAchievementComplete_Parms Parms(EC_EventParm);
+        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnUnlockAchievementComplete,&__OnUnlockAchievementComplete__Delegate,&Parms);
     }
     void delegateOnFriendMessageReceived(BYTE LocalUserNum,struct FUniqueNetId SendingPlayer,const FString& SendingNick,const FString& Message)
     {
@@ -316,6 +389,27 @@ public:
         OnlineSubsystemPC_eventOnAddFriendByNameComplete_Parms Parms(EC_EventParm);
         Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
         ProcessDelegate(ONLINESUBSYSTEMPC_OnAddFriendByNameComplete,&__OnAddFriendByNameComplete__Delegate,&Parms);
+    }
+    void delegateOnReadPlayerStorageComplete(BYTE LocalUserNum,UBOOL bWasSuccessful)
+    {
+        OnlineSubsystemPC_eventOnReadPlayerStorageComplete_Parms Parms(EC_EventParm);
+        Parms.LocalUserNum=LocalUserNum;
+        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnReadPlayerStorageComplete,&__OnReadPlayerStorageComplete__Delegate,&Parms);
+    }
+    void delegateOnReadPlayerStorageForNetIdComplete(struct FUniqueNetId NetId,UBOOL bWasSuccessful)
+    {
+        OnlineSubsystemPC_eventOnReadPlayerStorageForNetIdComplete_Parms Parms(EC_EventParm);
+        Parms.NetId=NetId;
+        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnReadPlayerStorageForNetIdComplete,&__OnReadPlayerStorageForNetIdComplete__Delegate,&Parms);
+    }
+    void delegateOnWritePlayerStorageComplete(BYTE LocalUserNum,UBOOL bWasSuccessful)
+    {
+        OnlineSubsystemPC_eventOnWritePlayerStorageComplete_Parms Parms(EC_EventParm);
+        Parms.LocalUserNum=LocalUserNum;
+        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnWritePlayerStorageComplete,&__OnWritePlayerStorageComplete__Delegate,&Parms);
     }
     void delegateOnKeyboardInputComplete(UBOOL bWasSuccessful)
     {
@@ -381,6 +475,13 @@ public:
         Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
         ProcessDelegate(ONLINESUBSYSTEMPC_OnReadFriendsComplete,&__OnReadFriendsComplete__Delegate,&Parms);
     }
+    void delegateOnLoginStatusChange(BYTE NewStatus,struct FUniqueNetId NewId)
+    {
+        OnlineSubsystemPC_eventOnLoginStatusChange_Parms Parms(EC_EventParm);
+        Parms.NewStatus=NewStatus;
+        Parms.NewId=NewId;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnLoginStatusChange,&__OnLoginStatusChange__Delegate,&Parms);
+    }
     void delegateOnWriteProfileSettingsComplete(BYTE LocalUserNum,UBOOL bWasSuccessful)
     {
         OnlineSubsystemPC_eventOnWriteProfileSettingsComplete_Parms Parms(EC_EventParm);
@@ -412,12 +513,19 @@ public:
     {
         ProcessDelegate(ONLINESUBSYSTEMPC_OnFriendsChange,&__OnFriendsChange__Delegate,NULL);
     }
-    void delegateOnPlayerTalking(struct FUniqueNetId Player,UBOOL bIsTalking)
+    void delegateOnPlayerTalkingStateChange(struct FUniqueNetId Player,UBOOL bIsTalking)
     {
-        OnlineSubsystemPC_eventOnPlayerTalking_Parms Parms(EC_EventParm);
+        OnlineSubsystemPC_eventOnPlayerTalkingStateChange_Parms Parms(EC_EventParm);
         Parms.Player=Player;
         Parms.bIsTalking=bIsTalking ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(ONLINESUBSYSTEMPC_OnPlayerTalking,&__OnPlayerTalking__Delegate,&Parms);
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnPlayerTalkingStateChange,&__OnPlayerTalkingStateChange__Delegate,&Parms);
+    }
+    void delegateOnReadTitleFileComplete(UBOOL bWasSuccessful,const FString& Filename)
+    {
+        OnlineSubsystemPC_eventOnReadTitleFileComplete_Parms Parms(EC_EventParm);
+        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
+        Parms.Filename=Filename;
+        ProcessDelegate(ONLINESUBSYSTEMPC_OnReadTitleFileComplete,&__OnReadTitleFileComplete__Delegate,&Parms);
     }
     void delegateOnMutingChange()
     {

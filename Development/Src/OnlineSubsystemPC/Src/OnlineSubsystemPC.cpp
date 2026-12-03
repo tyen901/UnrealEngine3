@@ -41,6 +41,19 @@ UBOOL UOnlineSubsystemPC::Init(void)
 	{
 		debugf(NAME_DevOnline,TEXT("Failed to create the voice interface"));
 	}
+#if !UE3_RETAIL_TD
+	// Use web requests for downloading title files
+	UOnlineTitleFileDownloadWeb* TitleFileObject = ConstructObject<UOnlineTitleFileDownloadWeb>(UOnlineTitleFileDownloadWeb::StaticClass(),this);
+	TitleFileObject->eventInit();
+	eventSetTitleFileInterface(TitleFileObject);
+	// Add interface for caching downloaded files to disk
+	UTitleFileDownloadCache* TitleFileCacheObject = ConstructObject<UTitleFileDownloadCache>(UTitleFileDownloadCache::StaticClass(),this);
+	eventSetTitleFileCacheInterface(TitleFileCacheObject);
+	// Use web requests for downloading user files
+	UMcpUserCloudFileDownload* UserCloudFileDownload = ConstructObject<UMcpUserCloudFileDownload>(UMcpUserCloudFileDownload::StaticClass(),this);
+	UserCloudFileDownload->eventInit();
+	eventSetUserCloudInterface(UserCloudFileDownload);
+#endif
 	// Handle a missing profile data directory specification
 	if (ProfileDataDirectory.Len() == 0)
 	{
