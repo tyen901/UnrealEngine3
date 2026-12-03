@@ -14,6 +14,132 @@
 #if UE3_RETAIL_TD
 #include "ShadowVolumeRendering.h"
 
+void UStaticMeshComponent::GenerateDecalRenderData(FDecalState* Decal, TArray<FDecalRenderData*>& OutDecalRenderDatas) const
+{
+	OutDecalRenderDatas.Reset();
+	if (!Decal->bProjectOnStaticMeshes)
+	{
+		return;
+	}
+
+	typedef TkDOPFrustumQuery<FStaticMeshCollisionDataProvider, WORD, UStaticMesh::kDOPTreeType> FDecalFrustumQuery;
+	const FStaticMeshCollisionDataProvider MeshData(this, LocalToWorld, LocalToWorld.Determinant());
+	TArray<FDecalFrustumQuery::FTriangleRun> Runs;
+	FDecalFrustumQuery Query(Decal->Planes.GetData(), Decal->Planes.Num(), Runs, MeshData);
+	const UStaticMesh::kDOPTreeType& Tree = StaticMesh->kDOPTree;
+	if (!Tree.FrustumQuery(Query))
+	{
+		return;
+	}
+
+	const FDecalLocalSpaceInfoClip DecalInfo(Decal, LocalToWorld, LocalToWorld.Inverse());
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(0);
+	INT LightMapWidth = 0;
+	INT LightMapHeight = 0;
+	if (Decal->MaterialViewRelevance.bLit)
+	{
+		GetLightMapResolution(LightMapWidth, LightMapHeight);
+	}
+	const UBOOL bHasLightMap = Decal->MaterialViewRelevance.bLit && LODData.Num() && LODData(0).LightMap;
+	const INT LightMapUV = StaticMesh->LightMapCoordinateIndex;
+	const UBOOL bTextureLighting = bHasLightMap && LightMapWidth > 0 && LightMapHeight > 0 &&
+		LightMapUV >= 0 && static_cast<UINT>(LightMapUV) < LOD.VertexBuffer.GetNumTexCoords();
+	const UBOOL bVertexLighting = bHasLightMap && !bTextureLighting;
+	const UBOOL bClip = !bVertexLighting && !Decal->bNoClip;
+	const UBOOL bUseIndexBuffer = bClip || bVertexLighting;
+	Decal->SampleRemapping.Empty();
+
+	TArray<WORD> VertexIndices;
+	VertexIndices.Reserve(Query.ReturnNumTris * 3);
+	for (INT RunIndex = 0; RunIndex < Runs.Num(); ++RunIndex)
+	{
+		const FDecalFrustumQuery::FTriangleRun& Run = Runs(RunIndex);
+		const INT End = Run.FirstTriangle + Run.NumTriangles;
+		for (INT Index = Run.FirstTriangle; Index < End; ++Index)
+		{
+			const FkDOPCollisionTriangle<WORD>& Triangle = Tree.Triangles(Index);
+			const FVector& V1 = MeshData.GetVertex(Triangle.v1);
+			const FVector& V2 = MeshData.GetVertex(Triangle.v2);
+			const FVector& V3 = MeshData.GetVertex(Triangle.v3);
+			FVector FaceNormal = (V2 - V1) ^ (V3 - V1);
+			if (FaceNormal.Normalize(KINDA_SMALL_NUMBER))
+			{
+				const FLOAT Dot = DecalInfo.LocalLookVector | FaceNormal;
+				const FLOAT BackfaceAngle = Decal->DecalComponent->BackfaceAngle;
+				if ((Decal->bFlipBackfaceDirection ? -Dot : Dot) > BackfaceAngle ||
+					(Decal->bProjectOnBackfaces && Abs(Dot) > BackfaceAngle))
+				{
+					VertexIndices.AddItem(Triangle.v1);
+					VertexIndices.AddItem(Triangle.v2);
+					VertexIndices.AddItem(Triangle.v3);
+				}
+			}
+		}
+	}
+	if (!VertexIndices.Num())
+	{
+		return;
+	}
+
+	FDecalRenderData* Data = new FDecalRenderData(NULL, TRUE, bUseIndexBuffer);
+	Data->Vertices.Reserve(VertexIndices.Num());
+	if (bUseIndexBuffer)
+	{
+		Data->IndexBuffer.Indices.Reserve(VertexIndices.Num());
+	}
+
+	FDecalPoly Poly;
+	for (INT TriangleIndex = 0; TriangleIndex < VertexIndices.Num(); TriangleIndex += 3)
+	{
+		Poly.Init();
+		for (INT Corner = 0; Corner < 3; ++Corner)
+		{
+			const WORD VertexIndex = VertexIndices(TriangleIndex + Corner);
+			Poly.Vertices.AddItem(MeshData.GetVertex(VertexIndex));
+			Poly.Indices.AddItem(VertexIndex);
+			Poly.ShadowTexCoords.AddItem(bTextureLighting ? MeshData.GetVertexUV(VertexIndex, LightMapUV) : FVector2D(0.f, 0.f));
+		}
+		if (bClip && !Poly.ClipAgainstConvex(DecalInfo.Convex))
+		{
+			continue;
+		}
+		if (bVertexLighting)
+		{
+			Decal->SampleRemapping.Append(Poly.Indices);
+		}
+
+		const INT FirstVertex = Data->Vertices.Num();
+		for (INT Corner = 0; Corner < Poly.Vertices.Num(); ++Corner)
+		{
+			const INT VertexIndex = Poly.Indices(Corner);
+			const FPackedNormal& PackedX = LOD.VertexBuffer.VertexTangentX(VertexIndex);
+			const FPackedNormal& PackedZ = LOD.VertexBuffer.VertexTangentZ(VertexIndex);
+			FDecalVertex& Vertex = *new(Data->Vertices) FDecalVertex(Poly.Vertices(Corner), PackedX, PackedZ, Poly.ShadowTexCoords(Corner));
+			DecalInfo.ComputeTextureCoordinates(Vertex.Position, Vertex.ProjectedTexCoord);
+
+			const FVector TangentX(PackedX);
+			const FVector TangentZ(PackedZ);
+			const FVector TangentY = LOD.VertexBuffer.VertexTangentY(VertexIndex);
+			const FVector ProjectedBinormal = DecalInfo.LocalBinormal - TangentZ * (TangentZ | DecalInfo.LocalBinormal);
+			const FVector ProjectedTangent = TangentZ ^ ProjectedBinormal;
+			Vertex.NormalTransform[0] = FVector2D(ProjectedTangent | TangentX, -ProjectedBinormal | TangentX);
+			Vertex.NormalTransform[1] = FVector2D(ProjectedTangent | TangentY, -ProjectedBinormal | TangentY);
+		}
+		if (bUseIndexBuffer)
+		{
+			for (INT FanIndex = 1; FanIndex + 1 < Poly.Vertices.Num(); ++FanIndex)
+			{
+				Data->AddIndex(FirstVertex);
+				Data->AddIndex(FirstVertex + FanIndex);
+				Data->AddIndex(FirstVertex + FanIndex + 1);
+			}
+		}
+	}
+
+	Data->NumTriangles = (bUseIndexBuffer ? Data->GetNumIndices() : VertexIndices.Num()) / 3;
+	OutDecalRenderDatas.AddItem(Data);
+}
+
 FStaticMeshSceneProxy::FLODInfo::FLODInfo(const UStaticMeshComponent* InComponent,INT InLODIndex)
 	: Component(InComponent)
 	, LODIndex(InLODIndex)
