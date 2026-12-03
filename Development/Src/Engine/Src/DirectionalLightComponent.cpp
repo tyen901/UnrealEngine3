@@ -11,6 +11,9 @@ IMPLEMENT_CLASS(UDirectionalLightComponent);
 #if UE3_RETAIL_TD
 #if defined(_WIN32) && !defined(_WIN64)
 static_assert(sizeof(UDirectionalLightComponent) == 0x1a0);
+static_assert(offsetof(UDirectionalLightComponent, SoftShadowAngle) == 0x184);
+static_assert(offsetof(UDirectionalLightComponent, Photons) == 0x188);
+static_assert(offsetof(UDirectionalLightComponent, PhotonIntensity) == 0x18c);
 static_assert(offsetof(UDirectionalLightComponent, TraceDistance) == 0x190);
 #endif
 namespace UE3::RetailEngine

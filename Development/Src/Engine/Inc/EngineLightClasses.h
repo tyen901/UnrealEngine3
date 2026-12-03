@@ -461,10 +461,10 @@ class UDirectionalLightComponent : public ULightComponent
 public:
     //## BEGIN PROPS DirectionalLightComponent
 #if UE3_RETAIL_TD
-    alignas(16) FLOAT TraceDistance;
-    FLOAT PhotonIntensity;
-    INT Photons;
     FLOAT SoftShadowAngle;
+    INT Photons;
+    FLOAT PhotonIntensity;
+    FLOAT TraceDistance;
 #else
     FLOAT TraceDistance;
     FLOAT WholeSceneDynamicShadowRadius;
