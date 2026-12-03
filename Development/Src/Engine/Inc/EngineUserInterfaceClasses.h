@@ -488,38 +488,15 @@ public:
     UBOOL RegisterDataStore(class UUIDataStore* DataStore,class ULocalPlayer* PlayerOwner=NULL);
     UBOOL UnregisterDataStore(class UUIDataStore* DataStore);
     INT FindPlayerDataStoreIndex(class ULocalPlayer* PlayerOwner) const;
-    DECLARE_FUNCTION(execFindDataStore)
-    {
-        P_GET_NAME(DataStoreTag);
-        P_GET_OBJECT_OPTX(ULocalPlayer,PlayerOwner,NULL);
-        P_FINISH;
-        *(class UUIDataStore**)Result=this->FindDataStore(DataStoreTag,PlayerOwner);
-    }
-    DECLARE_FUNCTION(execCreateDataStore)
-    {
-        P_GET_OBJECT(UClass,DataStoreClass);
-        P_FINISH;
-        *(class UUIDataStore**)Result=this->CreateDataStore(DataStoreClass);
-    }
-    DECLARE_FUNCTION(execRegisterDataStore)
-    {
-        P_GET_OBJECT(UUIDataStore,DataStore);
-        P_GET_OBJECT_OPTX(ULocalPlayer,PlayerOwner,NULL);
-        P_FINISH;
-        *(UBOOL*)Result=this->RegisterDataStore(DataStore,PlayerOwner);
-    }
-    DECLARE_FUNCTION(execUnregisterDataStore)
-    {
-        P_GET_OBJECT(UUIDataStore,DataStore);
-        P_FINISH;
-        *(UBOOL*)Result=this->UnregisterDataStore(DataStore);
-    }
-    DECLARE_FUNCTION(execFindPlayerDataStoreIndex)
-    {
-        P_GET_OBJECT(ULocalPlayer,PlayerOwner);
-        P_FINISH;
-        *(INT*)Result=this->FindPlayerDataStoreIndex(PlayerOwner);
-    }
+#if UE3_RETAIL_TD
+    void GetAvailableDataStores(class UUIScene* CurrentScene, TArray<class UUIDataStore*>& OutDataStores);
+    DECLARE_FUNCTION(execGetAvailableDataStores);
+#endif
+    DECLARE_FUNCTION(execFindDataStore);
+    DECLARE_FUNCTION(execCreateDataStore);
+    DECLARE_FUNCTION(execRegisterDataStore);
+    DECLARE_FUNCTION(execUnregisterDataStore);
+    DECLARE_FUNCTION(execFindPlayerDataStoreIndex);
     void eventNotifyGameSessionEnded()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_NotifyGameSessionEnded),NULL);

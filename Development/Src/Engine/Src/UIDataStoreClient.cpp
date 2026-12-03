@@ -2,6 +2,12 @@
 #include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 
+#if UE3_RETAIL_TD
+#include "SceneDataStore.h"
+#include "UIScene.h"
+#include "UnCoreNative.h"
+#endif
+
 IMPLEMENT_CLASS(UDataStoreClient)
 
 /**
@@ -262,3 +268,110 @@ UBOOL UDataStoreClient::UnregisterDataStore( UUIDataStore* DataStore )
 
 	return bResult;
 }
+
+DECLARE_FUNCTION(UDataStoreClient::execFindDataStore)
+{
+	P_GET_NAME(DataStoreTag);
+	P_GET_OBJECT_OPTX(ULocalPlayer,PlayerOwner,NULL);
+	P_FINISH;
+	*(class UUIDataStore**)Result=this->FindDataStore(DataStoreTag,PlayerOwner);
+}
+DECLARE_FUNCTION(UDataStoreClient::execCreateDataStore)
+{
+	P_GET_OBJECT(UClass,DataStoreClass);
+	P_FINISH;
+	*(class UUIDataStore**)Result=this->CreateDataStore(DataStoreClass);
+}
+DECLARE_FUNCTION(UDataStoreClient::execRegisterDataStore)
+{
+	P_GET_OBJECT(UUIDataStore,DataStore);
+	P_GET_OBJECT_OPTX(ULocalPlayer,PlayerOwner,NULL);
+	P_FINISH;
+	*(UBOOL*)Result=this->RegisterDataStore(DataStore,PlayerOwner);
+}
+DECLARE_FUNCTION(UDataStoreClient::execUnregisterDataStore)
+{
+	P_GET_OBJECT(UUIDataStore,DataStore);
+	P_FINISH;
+	*(UBOOL*)Result=this->UnregisterDataStore(DataStore);
+}
+DECLARE_FUNCTION(UDataStoreClient::execFindPlayerDataStoreIndex)
+{
+	P_GET_OBJECT(ULocalPlayer,PlayerOwner);
+	P_FINISH;
+	*(INT*)Result=this->FindPlayerDataStoreIndex(PlayerOwner);
+}
+
+#if UE3_RETAIL_TD
+void UDataStoreClient::GetAvailableDataStores(UUIScene* CurrentScene, TArray<UUIDataStore*>& OutDataStores)
+{
+	OutDataStores.Empty();
+	for (INT Index = 0; Index < GlobalDataStores.Num(); ++Index)
+	{
+		if (UUIDataStore* Store = GlobalDataStores(Index))
+		{
+			OutDataStores.AddItem(Store);
+		}
+	}
+	if (CurrentScene)
+	{
+		if (CurrentScene->PlayerOwner)
+		{
+			const TArray<UUIDataStore*>& Stores = PlayerDataStores(FindPlayerDataStoreIndex(CurrentScene->PlayerOwner)).DataStores;
+			for (INT Index = 0; Index < Stores.Num(); ++Index)
+			{
+				if (UUIDataStore* Store = Stores(Index))
+				{
+					OutDataStores.AddItem(Store);
+				}
+			}
+		}
+		if (USceneDataStore* SceneStore = CurrentScene->GetSceneDataStore())
+		{
+			OutDataStores.AddItem(SceneStore);
+		}
+	}
+}
+
+DECLARE_FUNCTION(UDataStoreClient::execGetAvailableDataStores)
+{
+	P_GET_OBJECT(UUIScene, CurrentScene);
+	P_GET_TARRAY_REF(UUIDataStore*, OutDataStores);
+	P_FINISH;
+	GetAvailableDataStores(CurrentScene, OutDataStores);
+}
+
+namespace
+{
+const Native* FindDataStoreClientNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUDataStoreClientexecFindPlayerDataStoreIndex"), static_cast<Native>(&UDataStoreClient::execFindPlayerDataStoreIndex) },
+		{ TEXT("intUDataStoreClientexecGetAvailableDataStores"), static_cast<Native>(&UDataStoreClient::execGetAvailableDataStores) },
+		{ TEXT("intUDataStoreClientexecUnregisterDataStore"), static_cast<Native>(&UDataStoreClient::execUnregisterDataStore) },
+		{ TEXT("intUDataStoreClientexecRegisterDataStore"), static_cast<Native>(&UDataStoreClient::execRegisterDataStore) },
+		{ TEXT("intUDataStoreClientexecCreateDataStore"), static_cast<Native>(&UDataStoreClient::execCreateDataStore) },
+		{ TEXT("intUDataStoreClientexecFindDataStore"), static_cast<Native>(&UDataStoreClient::execFindDataStore) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailDataStoreClientRegistrant(INT& Lookup)
+{
+	UDataStoreClient::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindDataStoreClientNative);
+}
+#endif
