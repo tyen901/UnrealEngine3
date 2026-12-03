@@ -145,6 +145,39 @@ public:
 		return TRUE;
 	}
 
+#if UE3_RETAIL_TD
+	virtual UBOOL GetProjectedShadowInitializer(const FSphere& Subject, FProjectedShadowInitializer& OutInitializer) const
+	{
+		FVector LightPosition = LightToWorld.GetOrigin();
+		FVector LightVector = Subject.Center - LightPosition;
+		FLOAT LightDistance = LightVector.Size();
+		FLOAT SilhouetteRadius = 0.0f;
+		if (LightDistance > Subject.W)
+		{
+			SilhouetteRadius = Subject.W * appInvSqrt((LightDistance - Subject.W) * (LightDistance + Subject.W));
+		}
+
+		const FLOAT AdjustedDistance = Subject.W * ShadowRadiusMultiplier;
+		if (LightDistance <= AdjustedDistance)
+		{
+			LightVector = LightVector.SafeNormal() * Subject.W * ShadowRadiusMultiplier;
+			LightPosition = Subject.Center - LightVector;
+			LightDistance = AdjustedDistance;
+			SilhouetteRadius = 1.0f;
+		}
+		else
+		{
+			SilhouetteRadius = Min(SilhouetteRadius, 1.0f);
+		}
+
+		OutInitializer.CalcObjectShadowTransforms(
+			FTranslationMatrix(-LightPosition) *
+				FInverseRotationMatrix((LightVector / LightDistance).Rotation()) *
+				FScaleMatrix(FVector(1.0f, 1.0f / SilhouetteRadius, 1.0f / SilhouetteRadius)),
+			FVector(1, 0, 0), Subject, FVector4(0, 0, 1, 0), 0.1f, Radius, FALSE);
+		return TRUE;
+	}
+#else
 	virtual UBOOL GetProjectedShadowInitializer(const FBoxSphereBounds& SubjectBounds,FProjectedShadowInitializer& OutInitializer) const
 	{
 		// For point lights, use a perspective projection looking at the primitive from the light position.
@@ -193,6 +226,7 @@ public:
 			FALSE
 			);
 	}
+#endif
 
 	virtual void SetDepthBounds(const FSceneView* View) const
 	{

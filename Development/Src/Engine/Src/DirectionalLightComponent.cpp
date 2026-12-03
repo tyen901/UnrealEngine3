@@ -210,6 +210,18 @@ public:
 		}
 	}
 
+#if UE3_RETAIL_TD
+	virtual UBOOL GetProjectedShadowInitializer(const FSphere& Subject, FProjectedShadowInitializer& OutInitializer) const
+	{
+		const FVector Direction(WorldToLight.M[0][2], WorldToLight.M[1][2], WorldToLight.M[2][2]);
+		OutInitializer.CalcObjectShadowTransforms(
+			FTranslationMatrix(-Subject.Center) *
+				FInverseRotationMatrix(Direction.SafeNormal().Rotation()) *
+				FScaleMatrix(FVector(1.0f, 1.0f / Subject.W, 1.0f / Subject.W)),
+			FVector(1, 0, 0), Subject, FVector4(0, 0, 0, 1), -HALF_WORLD_MAX, HALF_WORLD_MAX, TRUE);
+		return TRUE;
+	}
+#else
 	// FLightSceneInfo interface.
 	virtual UBOOL GetProjectedShadowInitializer(const FBoxSphereBounds& SubjectBounds,FProjectedShadowInitializer& OutInitializer) const
 	{
@@ -226,6 +238,7 @@ public:
 			TRUE
 			);
 	}
+#endif
 
 	virtual void BeginSceneEditor() 
 	{

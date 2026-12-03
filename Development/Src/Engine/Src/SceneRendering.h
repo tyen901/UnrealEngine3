@@ -547,6 +547,10 @@ public:
 	/** Set of distortion prims for this view - one for each DPG */
 	FDistortionPrimSet DistortionPrimSet[SDPG_MAX_SceneRender];
 	
+#if UE3_RETAIL_TD
+	TBitArray<SceneRenderingBitArrayAllocator> ProjectedShadowVisibilityMap;
+#endif
+
 	/** A map from light ID to a boolean visibility value. */
 	TArray<FVisibleLightViewInfo,SceneRenderingAllocator> VisibleLightInfos;
 
@@ -771,6 +775,9 @@ public:
 
 	/** Information about the visible lights. */
 	TArray<FVisibleLightInfo,SceneRenderingAllocator> VisibleLightInfos;
+#if UE3_RETAIL_TD
+	TIndirectArray<FProjectedShadowInfo> ProjectedShadows;
+#endif
 
 	/** Planar reflection shadows used by image reflections to handle shadows of dynamic objects. */
 	TArray<FReflectionPlanarShadowInfo,SceneRenderingAllocator> PlanarReflectionShadows;
@@ -944,6 +951,10 @@ private:
 	 * @param OutPreShadows - If the primitive has a preshadow, CreateProjectedShadow adds it to OutPreShadows.
 	 * @return new FProjectedShadowInfo if one was created
 	 */
+#if UE3_RETAIL_TD
+	FProjectedShadowInfo* CreateProjectedShadow(FLightPrimitiveInteraction& Interaction,
+		TArray<FProjectedShadowInfo*, SceneRenderingAllocator>& PreShadows);
+#else
 	FProjectedShadowInfo* CreateProjectedShadow(
 		FLightPrimitiveInteraction* Interaction,
 		TArray<FProjectedShadowInfo*,SceneRenderingAllocator>& OutPreShadows,
@@ -1007,6 +1018,8 @@ private:
 		);
 
 	/** Calculates projected shadow visibility. */
+#endif
+
 	void InitProjectedShadowVisibility();
 
 	/** Finds the visible dynamic shadows for each view. */

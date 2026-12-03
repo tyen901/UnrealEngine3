@@ -961,6 +961,9 @@ struct FPrimitiveViewRelevance
 	BITFIELD bForegroundDPG : 1;
 	/** The primitive has one or more UnrealEd DPG elements. */
 	BITFIELD bUnrealEdForegroundDPG : 1;
+#if UE3_RETAIL_TD
+	BITFIELD bPostProcessDPG : 1;
+#endif
 
 	/** The primitive has one or more opaque or masked elements. */
 	BITFIELD bOpaqueRelevance : 1;
@@ -1019,6 +1022,9 @@ struct FPrimitiveViewRelevance
 		bWorldDPG(FALSE),
 		bForegroundDPG(FALSE),
 		bUnrealEdForegroundDPG(FALSE),
+#if UE3_RETAIL_TD
+		bPostProcessDPG(FALSE),
+#endif
 		bOpaqueRelevance(TRUE),
 		bMaskedRelevance(FALSE),
 		bTranslucentRelevance(FALSE),
@@ -1091,6 +1097,9 @@ struct FPrimitiveViewRelevance
 		case SDPG_World:				bWorldDPG = bValue; break;
 		case SDPG_Foreground:			bForegroundDPG = bValue; break;
 		case SDPG_UnrealEdForeground:	bUnrealEdForegroundDPG = bValue; break;
+#if UE3_RETAIL_TD
+		case SDPG_PostProcess:			bPostProcessDPG = bValue; break;
+#endif
 		}
 	}
 
@@ -1103,6 +1112,9 @@ struct FPrimitiveViewRelevance
 		case SDPG_World:				return bWorldDPG;
 		case SDPG_Foreground:			return bForegroundDPG;
 		case SDPG_UnrealEdForeground:	return bUnrealEdForegroundDPG;
+#if UE3_RETAIL_TD
+		case SDPG_PostProcess:			return bPostProcessDPG;
+#endif
 		default:						return FALSE;
 		}
 	}

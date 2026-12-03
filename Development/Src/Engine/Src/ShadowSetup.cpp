@@ -5,9 +5,403 @@
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+#if UE3_RETAIL_TD
+#include "DynamicPrimitiveDrawing.inl"
+#endif
 #if WITH_REALD
 	#include "RealD/RealD.h"
 #endif
+
+/** A transform that remaps depth and potentially projects onto some plane. */
+struct FShadowProjectionMatrix: FMatrix
+{
+	FShadowProjectionMatrix(FLOAT MinZ,FLOAT MaxZ,const FVector4& WAxis):
+		FMatrix(
+			FPlane(1,	0,	0,													WAxis.X),
+			FPlane(0,	1,	0,													WAxis.Y),
+			FPlane(0,	0,	(WAxis.Z * MaxZ + WAxis.W) / (MaxZ - MinZ),			WAxis.Z),
+			FPlane(0,	0,	-MinZ * (WAxis.Z * MaxZ + WAxis.W) / (MaxZ - MinZ),	WAxis.W)
+			)
+	{}
+};
+
+#if UE3_RETAIL_TD
+
+void FProjectedShadowInitializer::CalcObjectShadowTransforms(
+	const FMatrix& WorldToLight,
+	const FVector& FaceDirection,
+	const FSphere& Subject,
+	const FVector4& WAxis,
+	FLOAT MinLightW,
+	FLOAT MaxLightW,
+	UBOOL bInDirectionalLight)
+{
+	FVector XAxis, YAxis;
+	FaceDirection.FindBestAxisVectors(XAxis, YAxis);
+	const FMatrix WorldToFace = WorldToLight *
+		FBasisVectorMatrix(-XAxis, YAxis, FaceDirection.SafeNormal(), FVector(0, 0, 0));
+
+	const FLOAT MaxSubjectZ = WorldToFace.TransformFVector(Subject.Center).Z + Subject.W;
+	const FLOAT MinSubjectZ = Max(MaxSubjectZ - Subject.W * 2.0f, MinLightW);
+	PreSubjectMatrix = WorldToFace * FShadowProjectionMatrix(MinLightW, MaxSubjectZ, WAxis);
+	SubjectMatrix = WorldToFace * FShadowProjectionMatrix(MinSubjectZ, MaxSubjectZ, WAxis);
+	PostSubjectMatrix = WorldToFace * FShadowProjectionMatrix(MinSubjectZ, MaxLightW, WAxis);
+	MaxSubjectDepth = SubjectMatrix.TransformFVector(
+		Subject.Center + WorldToLight.Inverse().TransformNormal(FaceDirection) * Subject.W).Z;
+	bDirectionalLight = bInDirectionalLight;
+}
+
+FProjectedShadowInfo::FProjectedShadowInfo(
+	FLightSceneInfo* Light,
+	const FPrimitiveSceneInfo* Parent,
+	const FProjectedShadowInitializer& Initializer,
+	UBOOL bInPreShadow,
+	UINT Resolution,
+	FLOAT InFadeAlpha)
+	: LightSceneInfo(Light)
+	, LightSceneInfoCompact(Light)
+	, ParentSceneInfo(Parent)
+	, ParentInteraction(NULL)
+	, DependentView(NULL)
+	, ShadowId(INDEX_NONE)
+	, PreShadowTranslation(0, 0, 0)
+	, SubjectAndReceiverMatrix(Initializer.SubjectMatrix)
+	, ReceiverMatrix(bInPreShadow ? Initializer.SubjectMatrix : Initializer.PostSubjectMatrix)
+	, InvReceiverMatrix(ReceiverMatrix.Inverse())
+	, MaxSubjectDepth(Initializer.MaxSubjectDepth)
+	, ResolutionX(Resolution)
+	, ResolutionY(Resolution)
+	, SplitIndex(INDEX_NONE)
+	, bAllocated(FALSE)
+	, bRendered(FALSE)
+	, bAllocatedInPreshadowCache(FALSE)
+	, bDepthsCached(FALSE)
+	, bDirectionalLight(Initializer.bDirectionalLight)
+	, bFullSceneShadow(FALSE)
+	, bPreShadow(bInPreShadow)
+	, bForegroundCastingOnWorld(FALSE)
+	, bSelfShadowOnly(FALSE)
+	, DepthMatrix(bInPreShadow ? Initializer.PreSubjectMatrix : Initializer.SubjectMatrix)
+	, FadeAlpha(InFadeAlpha)
+{
+	GetViewFrustumBounds(SubjectAndReceiverFrustum, DepthMatrix, TRUE);
+	GetViewFrustumBounds(ReceiverFrustum, ReceiverMatrix, TRUE);
+}
+
+void FProjectedShadowInfo::AddSubjectPrimitive(const FPrimitiveSceneInfo* Primitive)
+{
+	if (Primitive->StaticMeshes.Num() == 0)
+	{
+		SubjectPrimitives.AddItem(Primitive);
+	}
+	else
+	{
+		for (INT MeshIndex = 0; MeshIndex < Primitive->StaticMeshes.Num(); ++MeshIndex)
+		{
+			const FStaticMesh& Mesh = Primitive->StaticMeshes(MeshIndex);
+			if (Mesh.CastShadow)
+			{
+				StaticShadowSubjects.AddItem(&Mesh);
+			}
+		}
+	}
+}
+
+UBOOL FProjectedShadowInfo::HasSubjectPrims() const
+{
+	if (SubjectPrimitives.Num() != 0)
+	{
+		return TRUE;
+	}
+	for (INT MeshIndex = 0; MeshIndex < StaticShadowSubjects.Num(); ++MeshIndex)
+	{
+		if (StaticShadowSubjects(MeshIndex)->GetNumPrimitives() != 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void FProjectedShadowInfo::GetReceiverFrustumVertices(FVector* Vertices) const
+{
+	for (UINT Z = 0; Z < 2; ++Z)
+	{
+		for (UINT Y = 0; Y < 2; ++Y)
+		{
+			for (UINT X = 0; X < 2; ++X)
+			{
+				const FVector4 World = InvReceiverMatrix.TransformFVector4(
+					FVector4(X ? -1.0f : 1.0f, Y ? -1.0f : 1.0f, FLOAT(Z), 1.0f));
+				Vertices[GetCubeVertexIndex(X, Y, Z)] = FVector(World) / World.W;
+			}
+		}
+	}
+}
+
+void FProjectedShadowInfo::RenderFrustumWireframe(FPrimitiveDrawInterface* PDI) const
+{
+	const INT PrimitiveId = SubjectPrimitives.Num() ? SubjectPrimitives(0)->Id : 0;
+	const BYTE Hue = ((PrimitiveId + LightSceneInfo->Id) * 31) & 255;
+	DrawFrustumWireframe(PDI, InvReceiverMatrix, FColor(FLinearColor::FGetHSV(Hue, 0, 255)), SDPG_UnrealEdForeground);
+}
+
+static UBOOL HasProjectedShadowViewRelevance(const FPrimitiveSceneInfo& Primitive, const FViewInfo& View)
+{
+	const FPrimitiveViewRelevance Relevance = Primitive.Proxy->GetViewRelevance(&View);
+	return Relevance.bStaticRelevance || Relevance.bDynamicRelevance || Relevance.bShadowRelevance;
+}
+
+static UBOOL IsProjectedShadowOccluded(const FPrimitiveSceneInfo& Subject, const FLightSceneInfo& Light, const FViewInfo& View)
+{
+	const FSceneViewState* ViewState = static_cast<const FSceneViewState*>(View.State);
+	return !View.bIgnoreExistingQueries && ViewState && ViewState->IsShadowOccluded(Subject.Component, Light.LightComponent);
+}
+
+FProjectedShadowInfo* FSceneRenderer::CreateProjectedShadow(FLightPrimitiveInteraction& Interaction,
+	TArray<FProjectedShadowInfo*, SceneRenderingAllocator>& PreShadows)
+{
+	const FPrimitiveSceneInfo* const Primitive = Interaction.GetPrimitiveSceneInfo();
+	if (!Interaction.CastsProjectedShadow() || Primitive->ShadowParent)
+	{
+		return NULL;
+	}
+
+	FLightSceneInfo* const Light = Interaction.GetLight();
+	UBOOL bShadowIsViewRelevant = FALSE;
+	UBOOL bShadowIsVisible = FALSE;
+	UBOOL bSubjectIsVisible = FALSE;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		const UBOOL bRelevant = HasProjectedShadowViewRelevance(*Primitive, View);
+		bShadowIsViewRelevant |= bRelevant;
+		bShadowIsVisible |= bRelevant && !IsProjectedShadowOccluded(*Primitive, *Light, View);
+		bSubjectIsVisible |= View.PrimitiveVisibilityMap(Primitive->Id);
+	}
+	if (!bShadowIsVisible && !bShadowIsViewRelevant)
+	{
+		return NULL;
+	}
+
+	const FShadowGroupSceneInfo* Group = Scene->ShadowGroups.Find(Primitive->Component);
+	FBoxSphereBounds Bounds = Primitive->Bounds;
+	if (Group)
+	{
+		for (INT ChildIndex = 0; ChildIndex < Group->Primitives.Num(); ++ChildIndex)
+		{
+			Bounds = Bounds + Group->Primitives(ChildIndex)->Bounds;
+		}
+	}
+
+	FProjectedShadowInitializer Initializer;
+	if (!Light->GetProjectedShadowInitializer(Bounds.GetSphere(), Initializer))
+	{
+		return NULL;
+	}
+
+	const UINT MinResolution = Light->MinShadowResolution > 0 ? Light->MinShadowResolution : GSystemSettings.MinShadowResolution;
+	const UINT MaxResolution = Light->MaxShadowResolution > 0 ? Light->MaxShadowResolution : GSystemSettings.MaxShadowResolution;
+	const UINT AtlasSize = GSceneRenderTargets.GetShadowDepthTextureResolution(FALSE).X;
+	const UINT MaxTileResolution = Min(MaxResolution, AtlasSize) - 2 * SHADOW_BORDER;
+	const UINT MinTileResolution = Min(MinResolution, AtlasSize - 2 * SHADOW_BORDER);
+	UINT Resolution = 0;
+	const FLOAT FadeTime = Light->ModShadowFadeoutTime;
+	FLOAT TimeSinceVisible = FadeTime;
+	FLOAT TimeSinceVisibilityChanged = FadeTime;
+
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		const FLOAT ScreenScale = 0.5f * Max(
+			View.SizeX * View.ProjectionMatrix.M[0][0], View.SizeY * View.ProjectionMatrix.M[1][1]);
+		const FLOAT ScreenRadius = ScreenScale / Max(View.WorldToScreen(Bounds.Origin).W, 1.0f) * Bounds.SphereRadius;
+		const UINT RequestedResolution = appTrunc(ScreenRadius * GSystemSettings.ShadowTexelsPerPixel);
+		Resolution = Max(Resolution, Min(Max(RequestedResolution, MinTileResolution), MaxTileResolution));
+		TimeSinceVisible = Min(TimeSinceVisible, View.Family->CurrentWorldTime - Primitive->LastRenderTime);
+		TimeSinceVisibilityChanged = Min(TimeSinceVisibilityChanged, View.Family->CurrentWorldTime - Primitive->LastVisibilityChangeTime);
+	}
+
+	const DOUBLE MinShadowOpacity = 0.0001;
+	FLOAT TimeFade = 1.0f;
+	if (FadeTime > MinShadowOpacity)
+	{
+		const FLOAT FadeExponent = Max(0.01f, Light->ModShadowFadeoutExponent);
+		if (bSubjectIsVisible)
+		{
+			const FLOAT FadeIn = appPow(TimeSinceVisibilityChanged / FadeTime, 1.0f / FadeExponent);
+			const FLOAT Start = Interaction.ModShadowStartFadeInPercent;
+			TimeFade = Clamp(FadeIn * (1.0f - Start) + Start, 0.0f, 1.0f);
+			Interaction.ModShadowStartFadeOutPercent = TimeFade;
+		}
+		else
+		{
+			const FLOAT FadeOut = appPow(TimeSinceVisible / FadeTime, FadeExponent);
+			const FLOAT Start = Interaction.ModShadowStartFadeOutPercent;
+			TimeFade = Clamp(Start - Start * FadeOut, 0.0f, 1.0f);
+			Interaction.ModShadowStartFadeInPercent = TimeFade;
+		}
+	}
+	const FLOAT ResolutionFraction = (FLOAT)(Resolution - MinResolution) / Max(1u, MaxResolution - MinResolution);
+	const FLOAT FadeAlpha = TimeFade * appPow(ResolutionFraction, GEngine->ModShadowFadeDistanceExponent);
+	if (FadeAlpha <= MinShadowOpacity)
+	{
+		return NULL;
+	}
+
+	FProjectedShadowInfo* const Shadow = new(ProjectedShadows) FProjectedShadowInfo(Light, Primitive, Initializer, FALSE, Resolution, FadeAlpha);
+	FProjectedShadowInfo* const PreShadow = bSubjectIsVisible
+		? new(ProjectedShadows) FProjectedShadowInfo(Light, Primitive, Initializer, TRUE, Resolution / 2, FadeAlpha)
+		: NULL;
+	if (PreShadow)
+	{
+		PreShadows.AddItem(PreShadow);
+	}
+	if (Group)
+	{
+		for (INT ChildIndex = 0; ChildIndex < Group->Primitives.Num(); ++ChildIndex)
+		{
+			const FPrimitiveSceneInfo* const Child = Group->Primitives(ChildIndex);
+			Shadow->AddSubjectPrimitive(Child);
+			if (PreShadow)
+			{
+				PreShadow->ReceiverPrimitives.AddItem(Child);
+			}
+		}
+	}
+	Shadow->AddSubjectPrimitive(Primitive);
+	if (PreShadow)
+	{
+		PreShadow->ReceiverPrimitives.AddItem(Primitive);
+	}
+	return Shadow;
+}
+
+void FSceneRenderer::InitDynamicShadows()
+{
+	for (TSparseArray<FLightSceneInfoCompact>::TConstIterator LightIt(Scene->Lights); LightIt; ++LightIt)
+	{
+		if (!LightIt->bCastDynamicShadow || !LightIt->bProjectedShadows)
+		{
+			continue;
+		}
+
+		FLightSceneInfo* const Light = LightIt->LightSceneInfo;
+		UBOOL bVisible = FALSE;
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			bVisible |= Views(ViewIndex).VisibleLightInfos(Light->Id).bInViewFrustum;
+		}
+		if (!bVisible)
+		{
+			continue;
+		}
+
+		TArray<FProjectedShadowInfo*, SceneRenderingAllocator> LightShadows;
+		TArray<FProjectedShadowInfo*, SceneRenderingAllocator> PreShadows;
+		for (FLightPrimitiveInteraction* Interaction = Light->DynamicPrimitiveList; Interaction; Interaction = Interaction->GetNextPrimitive())
+		{
+			if (FProjectedShadowInfo* Shadow = CreateProjectedShadow(*Interaction, PreShadows))
+			{
+				LightShadows.AddItem(Shadow);
+			}
+		}
+
+		for (const FLightPrimitiveInteraction* Interaction = Light->StaticPrimitiveList; Interaction; Interaction = Interaction->GetNextPrimitive())
+		{
+			const FPrimitiveSceneInfo* const Caster = Interaction->GetPrimitiveSceneInfo();
+			if (!Caster->bCastDynamicShadow)
+			{
+				continue;
+			}
+			for (INT Index = 0; Index < PreShadows.Num(); ++Index)
+			{
+				FProjectedShadowInfo* const Shadow = PreShadows(Index);
+				if (Shadow->SubjectAndReceiverFrustum.IntersectBox(Caster->Bounds.Origin, Caster->Bounds.BoxExtent))
+				{
+					Shadow->AddSubjectPrimitive(Caster);
+				}
+			}
+		}
+
+		if (Light->UsesSeparateModulatedShadowReceivers())
+		{
+			for (const FModulatedShadowInteraction* Interaction = Light->ModulatedShadowReceivers; Interaction; Interaction = Interaction->GetNextReceiver())
+			{
+				const FPrimitiveSceneInfo* const Receiver = Interaction->GetPrimitiveSceneInfo();
+				UBOOL bVisibleReceiver = FALSE;
+				for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+				{
+					bVisibleReceiver |= Views(ViewIndex).PrimitiveVisibilityMap(Receiver->Id);
+				}
+				if (bVisibleReceiver)
+				{
+					for (INT Index = 0; Index < LightShadows.Num(); ++Index)
+					{
+						FProjectedShadowInfo* const Shadow = LightShadows(Index);
+						if (Shadow->ReceiverFrustum.IntersectBox(Receiver->Bounds.Origin, Receiver->Bounds.BoxExtent))
+						{
+							Shadow->ModulatedReceiverPrimitives.AddItem(Receiver);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (INT Index = ProjectedShadows.Num() - 1; Index >= 0; --Index)
+	{
+		if (!ProjectedShadows(Index).HasSubjectPrims())
+		{
+			ProjectedShadows.Remove(Index);
+		}
+	}
+	InitProjectedShadowVisibility();
+}
+
+void FSceneRenderer::InitProjectedShadowVisibility()
+{
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		FViewInfo& View = Views(ViewIndex);
+		View.ProjectedShadowVisibilityMap.Init(FALSE, ProjectedShadows.Num());
+		for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
+		{
+			const FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
+			const UBOOL bVisible = HasProjectedShadowViewRelevance(*Shadow.ParentSceneInfo, View) &&
+				!IsProjectedShadowOccluded(*Shadow.ParentSceneInfo, *Shadow.LightSceneInfo, View);
+			View.ProjectedShadowVisibilityMap(Index) = bVisible;
+			if (bVisible && !Shadow.bPreShadow && (ViewFamily.ShowFlags & SHOW_ShadowFrustums))
+			{
+				FViewElementPDI PDI(&View, NULL);
+				Shadow.RenderFrustumWireframe(&PDI);
+			}
+		}
+	}
+}
+
+UBOOL FSceneRenderer::CheckForProjectedShadows(const FLightSceneInfo* Light, UINT DPGIndex) const
+{
+	for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
+	{
+		const FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
+		if (Shadow.LightSceneInfo != Light)
+		{
+			continue;
+		}
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			const FViewInfo& View = Views(ViewIndex);
+			if (Shadow.ParentSceneInfo->Proxy->GetViewRelevance(&View).GetDPG(DPGIndex) && View.ProjectedShadowVisibilityMap(Index))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+#else
 
 /**
  * Whether preshadows can be cached as an optimization.  
@@ -241,19 +635,6 @@ static UBOOL GetBestShadowTransform(const FVector& ZAxis,const FBoundingBoxVerte
 		return FALSE;
 	}
 }
-
-/** A transform the remaps depth and potentially projects onto some plane. */
-struct FShadowProjectionMatrix: FMatrix
-{
-	FShadowProjectionMatrix(FLOAT MinZ,FLOAT MaxZ,const FVector4& WAxis):
-		FMatrix(
-			FPlane(1,	0,	0,													WAxis.X),
-			FPlane(0,	1,	0,													WAxis.Y),
-			FPlane(0,	0,	(WAxis.Z * MaxZ + WAxis.W) / (MaxZ - MinZ),			WAxis.Z),
-			FPlane(0,	0,	-MinZ * (WAxis.Z * MaxZ + WAxis.W) / (MaxZ - MinZ),	WAxis.W)
-			)
-	{}
-};
 
 UBOOL FProjectedShadowInitializer::CalcObjectShadowTransforms(
 	const FVector& InPreShadowTranslation,
@@ -2097,3 +2478,5 @@ void FSceneRenderer::InitDynamicShadows()
 	// Gather the primitives used to draw the pre-shadows and modulate-better shadows.
 	GatherShadowPrimitives(PreShadows,ForwardObjectShadows,ViewDependentWholeSceneShadows);
 }
+
+#endif

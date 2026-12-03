@@ -176,6 +176,22 @@ public:
 class FProjectedShadowInitializer
 {
 public:
+#if UE3_RETAIL_TD
+	FMatrix PreSubjectMatrix;
+	FMatrix SubjectMatrix;
+	FMatrix PostSubjectMatrix;
+	FLOAT MaxSubjectDepth;
+	BITFIELD bDirectionalLight : 1;
+
+	void CalcObjectShadowTransforms(
+		const FMatrix& WorldToLight,
+		const FVector& FaceDirection,
+		const FSphere& Subject,
+		const FVector4& WAxis,
+		FLOAT MinLightW,
+		FLOAT MaxLightW,
+		UBOOL bInDirectionalLight);
+#else
 
 	/** A translation that is applied to world-space before transforming by one of the shadow matrices. */
 	FVector PreShadowTranslation;
@@ -223,6 +239,7 @@ public:
 		UBOOL bInOnePassPointLight,
 		INT InSplitIndex
 		);
+#endif
 };
 
 /** A single static mesh element for shadow depth rendering. */
@@ -266,6 +283,9 @@ public:
 	friend class FShadowProjectionVertexShader;
 	friend class FShadowProjectionPixelShader;
 	friend class FShadowDepthDrawingPolicyFactory;
+#if UE3_RETAIL_TD
+	friend class FSceneRenderer;
+#endif
 
 	typedef TArray<const FPrimitiveSceneInfo*,SceneRenderingAllocator> PrimitiveArrayType;
 
@@ -378,6 +398,23 @@ private:
 
 public:
 
+#if UE3_RETAIL_TD
+	FProjectedShadowInfo(
+		FLightSceneInfo* Light,
+		const FPrimitiveSceneInfo* Parent,
+		const FProjectedShadowInitializer& Initializer,
+		UBOOL bInPreShadow,
+		UINT Resolution,
+		FLOAT FadeAlpha);
+
+	FMatrix DepthMatrix;
+	FLOAT FadeAlpha;
+	PrimitiveArrayType ModulatedReceiverPrimitives;
+	TArray<const FStaticMesh*, SceneRenderingAllocator> StaticShadowSubjects;
+
+	void AddSubjectPrimitive(const FPrimitiveSceneInfo* Primitive);
+	void GetReceiverFrustumVertices(FVector* Vertices) const;
+#else
 	/** Initialization constructor for an individual primitive shadow. */
 	FProjectedShadowInfo(
 		FLightSceneInfo* InLightSceneInfo,
@@ -400,6 +437,8 @@ public:
 		UINT InResolutionY,
 		const TArray<FLOAT, TInlineAllocator<2> >& InFadeAlphas
 		);
+
+#endif
 
 	/**
 	 * Renders the shadow subject depth.

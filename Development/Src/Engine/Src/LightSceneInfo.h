@@ -472,7 +472,11 @@ public:
 	 * @param OutInitializer - Upon successful return, contains the initialization parameters for the shadow.
 	 * @return True if a projected shadow should be cast by this subject-light pair.
 	 */
+#if UE3_RETAIL_TD
+	virtual UBOOL GetProjectedShadowInitializer(const FSphere& SubjectBounds, class FProjectedShadowInitializer& OutInitializer) const
+#else
 	virtual UBOOL GetProjectedShadowInitializer(const FBoxSphereBounds& SubjectBounds,class FProjectedShadowInitializer& OutInitializer) const
+#endif
 	{
 		return FALSE;
 	}

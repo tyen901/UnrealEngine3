@@ -363,13 +363,21 @@ public:
 
         FORCEINLINE UBOOL operator == (const FProjectedShadowKey &Other) const
         {
-            return (Primitive == Other.Primitive && Light == Other.Light && SplitIndex == Other.SplitIndex);
+            return Primitive == Other.Primitive && Light == Other.Light
+#if !UE3_RETAIL_TD
+				&& SplitIndex == Other.SplitIndex
+#endif
+				;
         }
 
-        FProjectedShadowKey(const UPrimitiveComponent* InPrimitive, const ULightComponent* InLight, INT InSplitIndex):
-            Primitive(InPrimitive),
-            Light(InLight),
-			SplitIndex(InSplitIndex)
+        FProjectedShadowKey(const UPrimitiveComponent* InPrimitive, const ULightComponent* InLight
+#if !UE3_RETAIL_TD
+			, INT InSplitIndex
+#endif
+			) : Primitive(InPrimitive), Light(InLight)
+#if !UE3_RETAIL_TD
+			, SplitIndex(InSplitIndex)
+#endif
         {
 		}
 
@@ -381,7 +389,9 @@ public:
 	private:
 		const UPrimitiveComponent* Primitive;
         const ULightComponent* Light;
+#if !UE3_RETAIL_TD
 		INT SplitIndex;
+#endif
     };
 
     class FPrimitiveComponentKey
@@ -787,7 +797,11 @@ public:
 	 * @param Primitive - The shadow subject.
 	 * @param Light - The shadow source.
 	 */
+	#if UE3_RETAIL_TD
+	UBOOL IsShadowOccluded(const UPrimitiveComponent* Primitive, const ULightComponent* Light) const;
+#else
 	UBOOL IsShadowOccluded(const UPrimitiveComponent* Primitive, const ULightComponent* Light, INT SplitIndex) const;
+#endif
 
 	/**
 	 *	Retrieves the percentage of the views render target the primitive touched last time it was rendered.

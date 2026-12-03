@@ -499,6 +499,15 @@ void FSceneViewState::TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTi
 	}
 }
 
+#if UE3_RETAIL_TD
+UBOOL FSceneViewState::IsShadowOccluded(const UPrimitiveComponent* Primitive, const ULightComponent* Light) const
+{
+	const FProjectedShadowKey Key(Primitive, Light);
+	const FOcclusionQueryRHIRef* Query = ShadowOcclusionQueryMap.Find(Key);
+	DWORD NumPixels = 0;
+	return Query && RHIGetOcclusionQueryResult(*Query, NumPixels, TRUE) && NumPixels == 0;
+}
+#else
 UBOOL FSceneViewState::IsShadowOccluded(const UPrimitiveComponent* Primitive, const ULightComponent* Light, INT SplitIndex) const
 {
 	// Find the shadow's occlusion query from the previous frame.
@@ -522,6 +531,7 @@ UBOOL FSceneViewState::IsShadowOccluded(const UPrimitiveComponent* Primitive, co
 		return FALSE;
 	}
 }
+#endif
 
 #if UE3_RETAIL_TD
 UBOOL FSceneViewState::UpdatePrimitiveOcclusion(
@@ -834,6 +844,31 @@ void FSceneRenderer::BeginOcclusionTests()
 				}
 				ShadowOcclusionQueryMap.Reset();
 
+#if UE3_RETAIL_TD
+				for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
+				{
+					const FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
+					if (Shadow.bPreShadow || Shadow.ReceiverFrustum.IntersectSphere(
+						FVector(View.ViewOrigin), View.NearClippingDistance * appSqrt(3.0f)))
+					{
+						continue;
+					}
+
+					const FOcclusionQueryRHIRef Query = ViewState->OcclusionQueryPool.AllocateQuery();
+					RHIBeginOcclusionQuery(Query);
+					void* Vertices;
+					void* Indices;
+					RHIBeginDrawIndexedPrimitiveUP(PT_TriangleList, 12, 8, sizeof(FVector),
+						Vertices, 0, NUM_CUBE_VERTICES, sizeof(WORD), Indices);
+					Shadow.GetReceiverFrustumVertices(static_cast<FVector*>(Vertices));
+					appMemcpy(Indices, GCubeIndices, sizeof(GCubeIndices));
+					RHIEndDrawIndexedPrimitiveUP();
+					RHIEndOcclusionQuery(Query);
+
+					const FSceneViewState::FProjectedShadowKey Key(Shadow.ParentSceneInfo->Component, Shadow.LightSceneInfo->LightComponent);
+					ShadowOcclusionQueryMap.Set(Key, Query);
+				}
+#else
 				for(TSparseArray<FLightSceneInfoCompact>::TConstIterator LightIt(Scene->Lights);LightIt;++LightIt)
 				{
 					const FVisibleLightInfo& VisibleLightInfo = VisibleLightInfos(LightIt.GetIndex());
@@ -941,6 +976,7 @@ void FSceneRenderer::BeginOcclusionTests()
 						}
 					}
 				}
+#endif
 			}
     
 		    // Don't do primitive occlusion if we have a view parent or are frozen.
