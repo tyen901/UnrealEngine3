@@ -1307,6 +1307,11 @@ public:
     void Render(class FCanvas* Canvas);
     virtual UBOOL HasUIPrimitives() const;
     virtual class FCanvasScene* GetUIPrimitiveScene() const;
+
+private:
+    void ReleaseCanvasScene();
+
+public:
 #else
     class UUIManager* UIManager;
     class UClass* UIManagerClass;

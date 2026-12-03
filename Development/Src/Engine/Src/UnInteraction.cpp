@@ -352,6 +352,7 @@ void UUIInteraction::Init()
  * Cleans up all objects created by this UIInteraction, including unrooting objects and unreferencing any other objects.
  * Called when the UI system is being closed down (such as when exiting PIE).
  */
+#if !UE3_RETAIL_TD
 void UUIInteraction::TearDownUI()
 {
 	// remove any helper objects that we've added to the root set so they can be GC'd once unreferenced
@@ -371,10 +372,12 @@ void UUIInteraction::TearDownUI()
 	// finally, remove ourselves from the root set
 	RemoveFromRoot();
 }
+#endif
 
 /**
  * Called to finish destroying the object.
  */
+#if !UE3_RETAIL_TD
 void UUIInteraction::FinishDestroy()
 {
 	if ( GCallbackEvent != NULL )
@@ -383,6 +386,7 @@ void UUIInteraction::FinishDestroy()
 	}
 	Super::FinishDestroy();
 }
+#endif
 
 
 /* === FCallbackEventDevice interface === */

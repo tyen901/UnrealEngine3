@@ -92,6 +92,40 @@ void UUIInteraction::Init()
 	CanvasScene = new FCanvasScene();
 }
 
+void UUIInteraction::ReleaseCanvasScene()
+{
+	if (FCanvasScene* OwnedScene = GetUIPrimitiveScene())
+	{
+		OwnedScene->ClearComponents();
+		OwnedScene->Release();
+		CanvasScene = NULL;
+	}
+}
+
+void UUIInteraction::TearDownUI()
+{
+	if (DataStoreManager)
+	{
+		DataStoreManager->RemoveFromRoot();
+	}
+	DataStoreManager = NULL;
+
+	if (GCallbackEvent && SceneClient)
+	{
+		GCallbackEvent->Unregister(CALLBACK_ViewportResized, SceneClient);
+	}
+	SceneClient = NULL;
+
+	ReleaseCanvasScene();
+	RemoveFromRoot();
+}
+
+void UUIInteraction::FinishDestroy()
+{
+	ReleaseCanvasScene();
+	Super::FinishDestroy();
+}
+
 void UUIInteraction::InitializeAxisInputEmulations()
 {
 	const UUIInputConfiguration* Defaults = UUIInputConfiguration::StaticClass()->GetDefaultObject<UUIInputConfiguration>();
