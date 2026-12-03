@@ -122,6 +122,44 @@ public:
 /** 
 * Set of sorted translucent scene prims  
 */
+#if UE3_RETAIL_TD
+class FTranslucentPrimSet
+{
+public:
+	void AddScenePrimitive(FPrimitiveSceneInfo* PrimitiveSceneInfo, const class FViewInfo& View, UBOOL bUsesSceneColor);
+	void SortPrimitives();
+	UBOOL Draw(const class FViewInfo& View, UINT DPGIndex, UBOOL bUsesSceneColor) const;
+
+	INT NumPrims() const { return SortedPrims.Num() + SceneColorPrims.Num(); }
+	INT NumSceneColorPrims() const { return SceneColorPrims.Num(); }
+
+private:
+	struct FSortedPrim
+	{
+		FPrimitiveSceneInfo* PrimitiveSceneInfo;
+		INT SortPriority;
+		FLOAT SortKey;
+
+		FSortedPrim(FPrimitiveSceneInfo* InPrimitiveSceneInfo, INT InSortPriority, FLOAT InSortKey)
+		: PrimitiveSceneInfo(InPrimitiveSceneInfo)
+		, SortPriority(InSortPriority)
+		, SortKey(InSortKey)
+		{}
+	};
+
+	IMPLEMENT_COMPARE_CONSTREF(FSortedPrim,TranslucentRender,
+	{
+		if (A.SortPriority == B.SortPriority)
+		{
+			return A.SortKey <= B.SortKey ? 1 : -1;
+		}
+		return A.SortPriority > B.SortPriority ? 1 : -1;
+	})
+
+	TArray<FSortedPrim,SceneRenderingAllocator> SortedPrims;
+	TArray<FSortedPrim,SceneRenderingAllocator> SceneColorPrims;
+};
+#else
 class FTranslucentPrimSet
 {
 public:
@@ -350,6 +388,7 @@ private:
 	/** list of lit translucent primitives that need a post-render depth pass sorted back to front*/
 	TArray<FDepthSortedPrim,SceneRenderingAllocator> SoftMaskedSortedPrims;
 };
+#endif
 
 /** MotionBlur parameters */
 struct FMotionBlurParams
@@ -1226,7 +1265,9 @@ private:
 	void SaveVisibilityState();
 
 	/** Helper used to compute the minimual screen bounds of all translucent primitives which require scene color */
+#if !UE3_RETAIL_TD
 	UBOOL ComputeTranslucencyResolveRectangle(INT DPGIndex, FIntRect& PixelRect);
+#endif
 
 	/** Helper used to compute the Squared Screen Sized threshold used to determine if a primitive should render to depth */
 	FLOAT GetScreenThresholdSq() const;

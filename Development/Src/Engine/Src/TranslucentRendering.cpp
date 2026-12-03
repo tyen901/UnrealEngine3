@@ -5,6 +5,155 @@
 
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
+
+#if UE3_RETAIL_TD
+
+UBOOL FTranslucencyDrawingPolicyFactory::DrawStaticMesh(
+	const FViewInfo& View, ContextType DrawingContext, const FStaticMesh& Mesh, UBOOL bPreFog,
+	const FPrimitiveSceneInfo* PrimitiveSceneInfo, FHitProxyId HitProxyId)
+{
+	const UBOOL bSeparateBackface = Mesh.MaterialRenderProxy->GetMaterial()->RequiresTwoSidedBackfacePass();
+	UBOOL bDirty = DrawDynamicMesh(View, DrawingContext, Mesh, FALSE, bPreFog, PrimitiveSceneInfo, HitProxyId);
+	if (bSeparateBackface)
+	{
+		bDirty |= DrawDynamicMesh(View, DrawingContext, Mesh, TRUE, bPreFog, PrimitiveSceneInfo, HitProxyId);
+	}
+	return bDirty;
+}
+
+void FTranslucentPrimSet::AddScenePrimitive(FPrimitiveSceneInfo* Primitive, const FViewInfo& View, UBOOL bUsesSceneColor)
+{
+	const FBoxSphereBounds& Bounds = Primitive->Bounds;
+	FLOAT SortKey = View.ViewMatrix.TransformFVector(Bounds.Origin).Z;
+	const TMap<const UPrimitiveComponent*, FFogVolumeDensitySceneInfo*>& FogVolumes = Primitive->Scene->FogVolumes;
+	if (FogVolumes.Find(Primitive->Component))
+	{
+		SortKey += 0.7f * Bounds.SphereRadius;
+	}
+	else
+	{
+		Primitive->FogVolumeSceneInfo = NULL;
+		FLOAT LargestRadius = 0.0f;
+		for (TMap<const UPrimitiveComponent*, FFogVolumeDensitySceneInfo*>::TConstIterator It(FogVolumes); It; ++It)
+		{
+			const UPrimitiveComponent* FogComponent = It.Key();
+			if (FogComponent)
+			{
+				const FBoxSphereBounds& FogBounds = FogComponent->Bounds;
+				if (FogBounds.SphereRadius > LargestRadius &&
+					(FogBounds.Origin - Bounds.Origin).SizeSquared() <
+						Square(FogBounds.SphereRadius) + Square(Bounds.SphereRadius))
+				{
+					LargestRadius = FogBounds.SphereRadius;
+					Primitive->FogVolumeSceneInfo = It.Value();
+				}
+			}
+		}
+	}
+
+	TArray<FSortedPrim,SceneRenderingAllocator>& Prims = bUsesSceneColor ? SceneColorPrims : SortedPrims;
+	new(Prims) FSortedPrim(Primitive, Primitive->TranslucencySortPriority, SortKey);
+}
+
+void FTranslucentPrimSet::SortPrimitives()
+{
+	Sort<USE_COMPARE_CONSTREF(FSortedPrim,TranslucentRender)>(SortedPrims.GetData(), SortedPrims.Num());
+}
+
+UBOOL FTranslucentPrimSet::Draw(const FViewInfo& View, UINT DPGIndex, UBOOL bUsesSceneColor) const
+{
+	const TArray<FSortedPrim,SceneRenderingAllocator>& Prims = bUsesSceneColor ? SceneColorPrims : SortedPrims;
+	if (!Prims.Num())
+	{
+		return FALSE;
+	}
+
+	const FTranslucencyDrawingPolicyFactory::ContextType Context;
+	TDynamicPrimitiveDrawer<FTranslucencyDrawingPolicyFactory> Drawer(&View, DPGIndex, Context, FALSE);
+	UBOOL bDirty = FALSE;
+	for (INT Index = 0; Index < Prims.Num(); ++Index)
+	{
+		FPrimitiveSceneInfo* Primitive = Prims(Index).PrimitiveSceneInfo;
+		if (!View.PrimitiveVisibilityMap(Primitive->Id) ||
+			(Primitive->Component->bOwnerNoSeeWithShadow && Primitive->Proxy->IsOwnedBy(View.ViewActor)))
+		{
+			continue;
+		}
+
+		const FPrimitiveViewRelevance& Relevance = View.PrimitiveViewRelevanceMap(Primitive->Id);
+		if (Relevance.bDynamicRelevance)
+		{
+			Drawer.SetPrimitive(Primitive);
+			Primitive->Proxy->DrawDynamicElements(&Drawer, &View, DPGIndex);
+		}
+		if (Relevance.bStaticRelevance)
+		{
+			for (INT MeshIndex = 0; MeshIndex < Primitive->StaticMeshes.Num(); ++MeshIndex)
+			{
+				const FStaticMesh& Mesh = Primitive->StaticMeshes(MeshIndex);
+				if (Mesh.IsTranslucent())
+				{
+					bDirty |= FTranslucencyDrawingPolicyFactory::DrawStaticMesh(
+						View, Context, Mesh, FALSE, Primitive, Mesh.HitProxyId);
+				}
+			}
+		}
+	}
+
+	return bDirty || Drawer.IsDirty();
+}
+
+UBOOL FSceneRenderer::RenderTranslucency(UINT DPGIndex)
+{
+	UBOOL bHasTranslucency = FALSE;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		if (View.TranslucentPrimSet[DPGIndex].NumPrims() ||
+			(View.bHasTranslucentViewMeshElements & (1 << DPGIndex)))
+		{
+			bHasTranslucency = TRUE;
+			break;
+		}
+	}
+	if (!bHasTranslucency)
+	{
+		return FALSE;
+	}
+
+	GSceneRenderTargets.BeginRenderingSceneColor();
+	RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
+	ResetFogVolumeIndex();
+
+	UBOOL bDirty = FALSE;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		const FTranslucentPrimSet& Prims = View.TranslucentPrimSet[DPGIndex];
+		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+		RHISetViewParameters(View);
+
+		bDirty |= DrawViewElements<FTranslucencyDrawingPolicyFactory>(
+			View, FTranslucencyDrawingPolicyFactory::ContextType(), DPGIndex, FALSE);
+		bDirty |= Prims.Draw(View, DPGIndex, FALSE);
+		if (Prims.NumSceneColorPrims())
+		{
+			if (bDirty)
+			{
+				GSceneRenderTargets.ResolveSceneColor(FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+				GSceneRenderTargets.BeginRenderingSceneColor();
+				RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+					View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+				RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
+			}
+			bDirty |= Prims.Draw(View, DPGIndex, TRUE);
+		}
+	}
+	return bDirty;
+}
+
+#else
 #include "SceneFilterRendering.h"
 #include "ScreenRendering.h"
 
@@ -15,140 +164,6 @@ UBOOL GRenderMinimalTranslucency = TRUE;
 
 FLOAT GDownsampledTransluencyDistanceThreshold = 0.0f;
 
-#if 0
-/** The parameters used to draw a translucent mesh. */
-class FDrawTranslucentMeshAction
-{
-public:
-
-	const FViewInfo& View;
-	const FProjectedShadowInfo* TranslucentPreShadowInfo;
-	const FLightSceneInfo* MergedDynamicLight;
-	const FSHVectorRGB& CompositedDynamicLighting;
-	UBOOL bUseCompositedTranslucentLighting;
-	UBOOL bBackFace;
-	UBOOL bDrawLitTranslucencyUnlit;
-	UBOOL bRenderingToLowResTranslucencyBuffer;
-	UBOOL bRenderingToDoFBlurBuffer;
-	FHitProxyId HitProxyId;
-
-	/** Initialization constructor. */
-	FDrawTranslucentMeshAction(
-		const FViewInfo& InView,
-		const FProjectedShadowInfo* InTranslucentPreShadowInfo,
-		const FLightSceneInfo* InMergedDynamicLight,
-		const FSHVectorRGB& InCompositedDynamicLighting,
-		UBOOL bInUseCompositedTranslucentLighting,
-		UBOOL bInBackFace,
-		FHitProxyId InHitProxyId,
-		UBOOL bInDrawLitTranslucencyUnlit,
-		UBOOL bInIsRenderingToLowResTranslucencyBuffer,
-		UBOOL bInIsRenderingToDoFBlurBuffer
-		):
-		View(InView),
-		TranslucentPreShadowInfo(InTranslucentPreShadowInfo),
-		MergedDynamicLight(InMergedDynamicLight),
-		CompositedDynamicLighting(InCompositedDynamicLighting),
-		bUseCompositedTranslucentLighting(bInUseCompositedTranslucentLighting),
-		bBackFace(bInBackFace),
-		bDrawLitTranslucencyUnlit(bInDrawLitTranslucencyUnlit),
-		bRenderingToLowResTranslucencyBuffer(bInIsRenderingToLowResTranslucencyBuffer),
-		bRenderingToDoFBlurBuffer(bInIsRenderingToDoFBlurBuffer),
-		HitProxyId(InHitProxyId)
-	{}
-
-	ESceneDepthPriorityGroup GetDPG(const FProcessBasePassMeshParameters& Parameters) const
-	{
-		return (ESceneDepthPriorityGroup)Parameters.PrimitiveSceneInfo->Proxy->GetDepthPriorityGroup(&View);
-	}
-
-	UBOOL ShouldReceiveDominantShadows(const FProcessBasePassMeshParameters& Parameters) const
-	{
-		return Parameters.PrimitiveSceneInfo->bAcceptsDynamicDominantLightShadows 
-			// Only receive shadows if this translucent mesh has a preshadow
-			// Or the mesh is not allowed to receive dynamic shadows and it should be completely shadowed.
-			&& (TranslucentPreShadowInfo != NULL || !Parameters.PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && Parameters.PrimitiveSceneInfo->bTranslucencyShadowed)
-			|| UseTranslucencyLightAttenuation(Parameters);
-	}
-
-	UBOOL ShouldOverrideDynamicShadowsOnTranslucency(const FProcessBasePassMeshParameters& Parameters) const
-	{
-		// Only override if the mesh is not allowed to receive dynamic shadows and it should be completely shadowed
-		return Parameters.PrimitiveSceneInfo && !Parameters.PrimitiveSceneInfo->bAllowDynamicShadowsOnTranslucency && Parameters.PrimitiveSceneInfo->bTranslucencyShadowed;
-	}
-
-	UBOOL UseTranslucencyLightAttenuation(const FProcessBasePassMeshParameters& Parameters) const
-	{
-		return GSceneRenderTargets.bResolvedTranslucencyDominantLightAttenuationTexture 
-			&& Parameters.Material->TranslucencyInheritDominantShadowsFromOpaque();
-	}
-
-	const FLightSceneInfo* GetTranslucencyMergedDynamicLightInfo() const
-	{
-		return MergedDynamicLight;
-	}
-
-	const FSHVectorRGB* GetTranslucencyCompositedDynamicLighting() const 
-	{ 
-		return bUseCompositedTranslucentLighting ? &CompositedDynamicLighting : NULL; 
-	}
-
-	const FProjectedShadowInfo* GetTranslucentPreShadow() const 
-	{ 
-		return TranslucentPreShadowInfo; 
-	}
-
-	/** Draws the translucent mesh with a specific light-map type, and fog volume type */
-	template<typename LightMapPolicyType,typename FogDensityPolicyType>
-	void Process(
-		const FProcessBasePassMeshParameters& Parameters,
-		const LightMapPolicyType& LightMapPolicy,
-		const typename LightMapPolicyType::ElementDataType& LightMapElementData,
-		const typename FogDensityPolicyType::ElementDataType& FogDensityElementData
-		) const
-	{
-		const UBOOL bIsLitMaterial = Parameters.LightingModel != MLM_Unlit;
-		const UBOOL bUsePreviewSkyLight = GIsEditor && LightMapPolicyType::bAllowPreviewSkyLight && Parameters.PrimitiveSceneInfo && Parameters.PrimitiveSceneInfo->bStaticShadowing;
-		//Disable fog for objects that are in the foreground DPG (like the aiming players hair)
-		//An alternate solution is to apply fog a 2nd time selectively in the foreground DPG, but at the cost of performance
-		const UBOOL bAllowFog = Parameters.bAllowFog && (Parameters.Mesh.DepthPriorityGroup <= SDPG_World);
-
-		TBasePassDrawingPolicy<LightMapPolicyType,FogDensityPolicyType> DrawingPolicy(
-			Parameters.Mesh.VertexFactory,
-			Parameters.Mesh.MaterialRenderProxy,
-			*Parameters.Material,
-			LightMapPolicy,
-			Parameters.BlendMode,
-			Parameters.PrimitiveSceneInfo && (Parameters.PrimitiveSceneInfo->HasDynamicSkyLighting() || bUsePreviewSkyLight) && bIsLitMaterial,
-			(View.Family->ShowFlags & SHOW_ShaderComplexity) != 0,
-			bDrawLitTranslucencyUnlit,
-			bRenderingToLowResTranslucencyBuffer,
-			bRenderingToDoFBlurBuffer,
-			View.Family->bWriteOpacityToAlpha,
-			bAllowFog
-			);
-		DrawingPolicy.DrawShared(
-			&View,
-			DrawingPolicy.CreateBoundShaderState(Parameters.Mesh.GetDynamicVertexStride())
-			);
-		for (INT BatchElementIndex=0;BatchElementIndex<Parameters.Mesh.Elements.Num();BatchElementIndex++)
-		{
-			DrawingPolicy.SetMeshRenderState(
-				View,
-				Parameters.PrimitiveSceneInfo,
-				Parameters.Mesh,
-				BatchElementIndex,
-				bBackFace,
-				typename TBasePassDrawingPolicy<LightMapPolicyType,FogDensityPolicyType>::ElementDataType(
-				LightMapElementData,
-				FogDensityElementData
-				)
-				);
-			DrawingPolicy.DrawMesh(Parameters.Mesh, BatchElementIndex);
-		}
-	}
-};
-#endif
 
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
@@ -227,229 +242,6 @@ static void CompositeLowResolutionTranslucency( const FViewInfo& View )
 
 UBOOL DWNewMerge = TRUE;
 
-#if 0
-/**
- * Render a dynamic mesh using a translucent draw policy
- * @return TRUE if the mesh rendered
- */
-UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
-	const FViewInfo& View,
-	ContextType DrawingContext,
-	const FMeshBatch& Mesh,
-	UBOOL bBackFace,
-	UBOOL bPreFog,
-	const FPrimitiveSceneInfo* PrimitiveSceneInfo,
-	FHitProxyId HitProxyId
-	)
-{
-	UBOOL bDirty = FALSE;
-
-	// Determine the mesh's material and blend mode.
-	const FMaterial* Material = Mesh.MaterialRenderProxy->GetMaterial();
-	const EBlendMode BlendMode = Material->GetBlendMode();
-	const EMaterialLightingModel LightingModel = Material->GetLightingModel();
-
-	// Only render translucent materials.
-	if(IsTranslucentBlendMode(BlendMode) || BlendMode == BLEND_SoftMasked)
-	{
-		// Handle the fog volume case.
-		if (Material->IsUsedWithFogVolumes())
-		{
-			// Fog volumes use a blend mode that can't be handled with the downsampled translucency buffer
-			TransitionToFullResolutionTranslucency(View, DrawingContext.bRenderingToLowResTranslucencyBuffer);
-			bDirty = RenderFogVolume( &View, Mesh, bBackFace, bPreFog, PrimitiveSceneInfo, HitProxyId );
-		}
-		else
-		{
-#if PS3
-			//@todo - support for PS3
-			if (FALSE)
-#else
-			if( GSystemSettings.bAllowDownsampledTranslucency && !View.Family->bWriteOpacityToAlpha )
-#endif
-			{
-				// BLEND_Modulate can't be supported with the current translucency buffer format, 
-				// Which only has one float for multiplying with scene color during the composite, but BLEND_Modulate needs three.
-				if( DrawingContext.bAllowDownsampling
-					&& BlendMode != BLEND_Modulate
-					&& BlendMode != BLEND_ModulateAndAdd
-					&& IsValidRef(GSceneRenderTargets.GetTranslucencyBufferSurface()))
-				{
-					// Downsampled decals are currently not supported.
-					checkSlow(!Mesh.IsDecal());
-					// Downsampled FTileRenderer rendering is currently not supported, 
-					// Which is the only use of FTranslucencyDrawingPolicyFactory that passes in a NULL PrimitiveSceneInfo.
-					checkSlow(PrimitiveSceneInfo);
-					// One layer distortion can't be downsampled since blending is done manually in the shader.
-					checkSlow(!View.PrimitiveViewRelevanceMap(PrimitiveSceneInfo->Id).bOneLayerDistortionRelevance);
-
-					// Switch to low resolution translucent rendering if this is the first
-					if( !DrawingContext.bRenderingToLowResTranslucencyBuffer )
-					{
-						GSceneRenderTargets.BeginRenderingTranslucency(View, TRUE, TRUE);
-						DrawingContext.bRenderingToLowResTranslucencyBuffer = TRUE;
-					}
-				}
-				else
-				{
-					// Switch to full resolution rendering at the first need
-					TransitionToFullResolutionTranslucency(View, DrawingContext.bRenderingToLowResTranslucencyBuffer);
-				}
-			}
-
-
-			const UBOOL bDisableDepthTesting = Material->NeedsDepthTestDisabled();
-			// Allow the material to turn off depth testing if desired
-			if (bDisableDepthTesting)
-			{
-				// No depth tests or depth writes
-				RHISetDepthState( TStaticDepthState<FALSE,CF_Always>::GetRHI() );
-			}
-			const UBOOL bOneLayerDistortion = Material->UsesOneLayerDistortion();
-			// Disable alpha writes with one layer distortion as the material will be using an opaque blend mode
-			if (bOneLayerDistortion)
-			{
-				RHISetColorWriteMask(CW_RGB);
-			}
-
-			const UBOOL bRenderLit = LightingModel != MLM_Unlit && (View.Family->ShowFlags & SHOW_Lighting) != 0;
-			// The light that will be applied as a directional light in the base pass
-			const FLightSceneInfo* MergedDynamicLight = NULL;
-			// Composition of all other lights influences to be applied in the base pass
-			FSHVectorRGB CompositedDynamicLighting;
-			// Use approximate one pass lighting if the primitive requires it
-			// One pass lighting is useful for translucency since multi pass lighting does not blend in the correct order
-			const UBOOL bUseCompositedTranslucentLighting = PrimitiveSceneInfo && PrimitiveSceneInfo->bUseOnePassLightingOnTranslucency && bRenderLit;
-			if (bUseCompositedTranslucentLighting)
-			{
-				check(!DrawingContext.TranslucentPreShadowInfo || DrawingContext.TranslucentPreShadowInfo->LightSceneInfo == PrimitiveSceneInfo->BrightestDominantLightSceneInfo);
-				if (PrimitiveSceneInfo->BrightestDominantLightSceneInfo)
-				{
-					// Always use the affecting dominant light if there is one
-					MergedDynamicLight = PrimitiveSceneInfo->BrightestDominantLightSceneInfo;
-				}
-				else
-				{
-					// Find the brightest primary light to be applied as a directional light
-					for (const FLightPrimitiveInteraction* Interaction = PrimitiveSceneInfo->LightList; Interaction; Interaction = Interaction->GetNextLight())
-					{
-						const FLightSceneInfo* Light = Interaction->GetLight();
-
-						if (!Light->LightEnvironment
-							&& Light->Color.GetMax() > 0.0f 
-							// Don't use a sky or SH light as the merged light, since the merged light will be applied as a directional light
-							&& Light->LightType != LightType_Sky
-							&& Light->LightType != LightType_SphericalHarmonic
-							// Use the primary shadow casting light in cinematic setups
-							// Rim lights will have bSelfShadowOnly = TRUE
-							//@todo - what to do when both lights have bSelfShadowOnly = TRUE as an optimization?
-							&& !Light->bSelfShadowOnly)
-						{
-							MergedDynamicLight = Light;
-						}
-					}
-				}
-
-				for (const FLightPrimitiveInteraction* Interaction = PrimitiveSceneInfo->LightList; Interaction; Interaction = Interaction->GetNextLight())
-				{
-					const FLightSceneInfo* Light = Interaction->GetLight();
-
-					// Skip lights that have compositing disabled (muzzle flashes)
-					if (Light != MergedDynamicLight && Light->bAllowCompositingIntoDLE)
-					{
-						// Composite all other lights into an SH environment as an approximation of their influence
-						Light->CompositeInfluence(PrimitiveSceneInfo->Bounds.Origin, CompositedDynamicLighting);
-					}
-				}
-			}
-
-			ProcessBasePassMesh(
-				FProcessBasePassMeshParameters(
-					Mesh,
-					Material,
-					PrimitiveSceneInfo, 
-					!bPreFog
-					),
-				FDrawTranslucentMeshAction(
-					View,
-					DrawingContext.TranslucentPreShadowInfo,
-					MergedDynamicLight,
-					CompositedDynamicLighting,
-					bUseCompositedTranslucentLighting,
-					bBackFace,
-					HitProxyId,
-					!bRenderLit,
-					DrawingContext.bRenderingToLowResTranslucencyBuffer,
-					DrawingContext.bRenderingToDoFBlurBuffer
-					)
-				);
-			bDirty = TRUE;
-
-			// Render multi pass lighting if the primitive does not use approximate one pass lighting
-			if (PrimitiveSceneInfo && !PrimitiveSceneInfo->bUseOnePassLightingOnTranslucency && bRenderLit)
-			{
-				if ((View.Family->ShowFlags & SHOW_ShaderComplexity) != 0)
-				{
-					// Accumulate complexity
-					RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
-				}
-				else
-				{
-					// Render lights
-					switch(BlendMode)
-					{
-					case BLEND_AlphaComposite:
-					case BLEND_Translucent:
-						// Base bass blended the framebuffer with 1-Alpha, so for extra passes we don't modulate the framebuffer, just source.
-						RHISetBlendState(TStaticBlendState<BO_Add,BF_SourceAlpha,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
-						break;
-					default:
-						// Add to the existing scene color, preserve destination alpha.
-						RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
-						break;
-					}
-				}
-
-				for( const FLightPrimitiveInteraction* Interaction = PrimitiveSceneInfo->LightList; Interaction; Interaction = Interaction->GetNextLight() )
-				{
-					if( Interaction->NeedsLightRenderingPass() )
-					{
-						// Disable writing to the blur render target before we render any lights
-						if( DrawingContext.bRenderingToDoFBlurBuffer )
-						{
-							GSceneRenderTargets.FinishRenderingDoFBlurBuffer();
-							DrawingContext.bRenderingToDoFBlurBuffer = FALSE;
-						}
-
-						const FLightSceneInfo* Light = Interaction->GetLight();
-						const FProjectedShadowInfo* EffectiveTranslucentPreShadowInfo = 
-							DrawingContext.TranslucentPreShadowInfo && DrawingContext.TranslucentPreShadowInfo->LightSceneInfo == Light ?
-							DrawingContext.TranslucentPreShadowInfo : 
-							NULL;
-						const UBOOL bUseTranslucencyLightAttenuation = 
-							Light->LightType == LightType_DominantDirectional
-							// Can only read from the translucency light attenuation buffer if it has been resolved to
-							&& GSceneRenderTargets.bResolvedTranslucencyDominantLightAttenuationTexture
-							&& Material->TranslucencyInheritDominantShadowsFromOpaque();
-						Light->DrawTranslucentMesh(View,Mesh,bBackFace,bPreFog,bUseTranslucencyLightAttenuation,PrimitiveSceneInfo,EffectiveTranslucentPreShadowInfo,HitProxyId);
-					}
-				}
-			}
-
-			if (bDisableDepthTesting)
-			{
-				// Restore translucency default depth state (depth tests, no depth writes)
-				RHISetDepthState( TStaticDepthState<FALSE,CF_LessEqual>::GetRHI() );
-			}
-			if (bOneLayerDistortion)
-			{
-				RHISetColorWriteMask(CW_RGBA);
-			}
-		}
-	}
-	return bDirty;
-}
-#endif
 
 /**
  * Render a static mesh using a translucent draw policy
@@ -1558,3 +1350,5 @@ UBOOL FSceneRenderer::RenderSoftMaskedBase(UINT DPGIndex)
 
 	return bDirty;
 }
+
+#endif

@@ -36,6 +36,9 @@ class FTranslucencyDrawingPolicyFactory
 {
 public:
 	enum { bAllowSimpleElements = TRUE };
+#if UE3_RETAIL_TD
+	struct ContextType {};
+#else
 	struct ContextType 
 	{
 		ContextType(
@@ -58,6 +61,7 @@ public:
 		// The projected preshadow that translucency should receive, if any
 		const FProjectedShadowInfo*& TranslucentPreShadowInfo;
 	};
+#endif
 
 	/**
 	* Render a dynamic mesh using a translucent draw policy 

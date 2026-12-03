@@ -989,13 +989,19 @@ class FDrawTranslucentMeshAction
 {
 public:
 
+#if UE3_RETAIL_TD
 	const FViewInfo& View;
-#if !UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL bBackFace;
+
+	FDrawTranslucentMeshAction(const FViewInfo& InView, UBOOL bInBackFace)
+	: View(InView), bBackFace(bInBackFace)
+	{}
+#else
+	const FViewInfo& View;
 	const FProjectedShadowInfo* TranslucentPreShadowInfo;
 	const FLightSceneInfo* MergedDynamicLight;
 	const FSHVectorRGB& CompositedDynamicLighting;
 	UBOOL bUseCompositedTranslucentLighting;
-#endif
 	UBOOL bBackFace;
 	UBOOL bDrawLitTranslucencyUnlit;
 	UBOOL bRenderingToLowResTranslucencyBuffer;
@@ -1005,12 +1011,10 @@ public:
 	/** Initialization constructor. */
 	FDrawTranslucentMeshAction(
 		const FViewInfo& InView,
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		const FProjectedShadowInfo* InTranslucentPreShadowInfo,
 		const FLightSceneInfo* InMergedDynamicLight,
 		const FSHVectorRGB& InCompositedDynamicLighting,
 		UBOOL bInUseCompositedTranslucentLighting,
-#endif
 		UBOOL bInBackFace,
 		FHitProxyId InHitProxyId,
 		UBOOL bInDrawLitTranslucencyUnlit,
@@ -1018,12 +1022,10 @@ public:
 		UBOOL bInIsRenderingToDoFBlurBuffer
 		):
 	View(InView),
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		TranslucentPreShadowInfo(InTranslucentPreShadowInfo),
 		MergedDynamicLight(InMergedDynamicLight),
 		CompositedDynamicLighting(InCompositedDynamicLighting),
 		bUseCompositedTranslucentLighting(bInUseCompositedTranslucentLighting),
-#endif
 		bBackFace(bInBackFace),
 		bDrawLitTranslucencyUnlit(bInDrawLitTranslucencyUnlit),
 		bRenderingToLowResTranslucencyBuffer(bInIsRenderingToLowResTranslucencyBuffer),
@@ -1058,6 +1060,8 @@ public:
 			&& Parameters.Material->TranslucencyInheritDominantShadowsFromOpaque();
 	}
 
+#endif
+
 	const FLightSceneInfo* GetTranslucencyMergedDynamicLightInfo() const
 	{
 		return MergedDynamicLight;
@@ -1073,9 +1077,9 @@ public:
 		return TranslucentPreShadowInfo; 
 	}
 
+	/** Draws the translucent mesh with a specific light-map type, and fog volume type */
 #endif
 
-	/** Draws the translucent mesh with a specific light-map type, and fog volume type */
 	template<typename LightMapPolicyType,typename FogDensityPolicyType>
 	void Process(
 		const FProcessBasePassMeshParameters& Parameters,

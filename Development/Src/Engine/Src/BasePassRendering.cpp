@@ -39,15 +39,14 @@ void FDrawTranslucentMeshAction::Process(
 			 ) const
 {
 	const UBOOL bIsLitMaterial = Parameters.LightingModel != MLM_Unlit;
-#if UE3_RETAIL_NATIVE_LOOKUP
-	const UBOOL bEnableSkyLight = Parameters.PrimitiveSceneInfo && Parameters.PrimitiveSceneInfo->HasDynamicSkyLighting() && bIsLitMaterial;
+#if UE3_RETAIL_TD
+	const UBOOL bRenderLit = bIsLitMaterial && (View.Family->ShowFlags & SHOW_Lighting) != 0;
 #else
 	const UBOOL bUsePreviewSkyLight = GIsEditor && LightMapPolicyType::bAllowPreviewSkyLight && Parameters.PrimitiveSceneInfo && Parameters.PrimitiveSceneInfo->bStaticShadowing;
-	const UBOOL bEnableSkyLight = Parameters.PrimitiveSceneInfo && (Parameters.PrimitiveSceneInfo->HasDynamicSkyLighting() || bUsePreviewSkyLight) && bIsLitMaterial;
-#endif
 	//Disable fog for objects that are in the foreground DPG (like the aiming players hair)
 	//An alternate solution is to apply fog a 2nd time selectively in the foreground DPG, but at the cost of performance
 	const UBOOL bAllowFog = Parameters.bAllowFog && (Parameters.Mesh.DepthPriorityGroup <= SDPG_World);
+#endif
 
 	TBasePassDrawingPolicy<LightMapPolicyType,FogDensityPolicyType> DrawingPolicy(
 		Parameters.Mesh.VertexFactory,
@@ -55,16 +54,24 @@ void FDrawTranslucentMeshAction::Process(
 		*Parameters.Material,
 		LightMapPolicy,
 		Parameters.BlendMode,
-		bEnableSkyLight,
-#if UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_TD
+		bRenderLit && Parameters.PrimitiveSceneInfo && Parameters.PrimitiveSceneInfo->HasDynamicSkyLighting(),
+		FALSE, // Dynamic meshes do not use bicubic baked lighting.
 		FALSE,
-#endif
+		!bRenderLit,
+		FALSE,
+		FALSE,
+		FALSE,
+		Parameters.bAllowFog
+#else
+		Parameters.PrimitiveSceneInfo && (Parameters.PrimitiveSceneInfo->HasDynamicSkyLighting() || bUsePreviewSkyLight) && bIsLitMaterial,
 		(View.Family->ShowFlags & SHOW_ShaderComplexity) != 0,
 		bDrawLitTranslucencyUnlit,
 		bRenderingToLowResTranslucencyBuffer,
 		bRenderingToDoFBlurBuffer,
 		View.Family->bWriteOpacityToAlpha,
 		bAllowFog
+#endif
 		);
 	DrawingPolicy.DrawShared(
 		&View,
@@ -87,7 +94,9 @@ void FDrawTranslucentMeshAction::Process(
 	}
 }
 
+#if !UE3_RETAIL_TD
 extern void TransitionToFullResolutionTranslucency(const FViewInfo& View, UBOOL& bRenderingToLowResTranslucencyBuffer);
+#endif
 
 /**
  * Render a dynamic mesh using a translucent draw policy
@@ -103,6 +112,40 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 	FHitProxyId HitProxyId
 	)
 {
+#if UE3_RETAIL_TD
+	const FMaterial* Material = Mesh.MaterialRenderProxy->GetMaterial();
+	const EBlendMode BlendMode = Material->GetBlendMode();
+	if (!IsTranslucentBlendMode(BlendMode))
+	{
+		return FALSE;
+	}
+	if (Material->IsUsedWithFogVolumes())
+	{
+		return RenderFogVolume(&View, Mesh, bBackFace, bPreFog, PrimitiveSceneInfo, HitProxyId);
+	}
+
+	const UBOOL bDecal = Material->IsDecalMaterial();
+	if ((bPreFog && !bDecal) || (!bPreFog && bDecal && BlendMode == BLEND_Modulate))
+	{
+		return FALSE;
+	}
+
+	const UBOOL bDisableDepthTesting = Material->NeedsDepthTestDisabled();
+	if (bDisableDepthTesting)
+	{
+		RHISetDepthState(TStaticDepthState<FALSE,CF_Always>::GetRHI());
+	}
+
+	ProcessBasePassMesh(
+		FProcessBasePassMeshParameters(Mesh, Material, PrimitiveSceneInfo, !bPreFog),
+		FDrawTranslucentMeshAction(View, bBackFace));
+
+	if (bDisableDepthTesting)
+	{
+		RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
+	}
+	return TRUE;
+#else
 	UBOOL bDirty = FALSE;
 
 	// Determine the mesh's material and blend mode.
@@ -174,7 +217,6 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 			}
 
 			const UBOOL bRenderLit = LightingModel != MLM_Unlit && (View.Family->ShowFlags & SHOW_Lighting) != 0;
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			// The light that will be applied as a directional light in the base pass
 			const FLightSceneInfo* MergedDynamicLight = NULL;
 			// Composition of all other lights influences to be applied in the base pass
@@ -225,7 +267,6 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 					}
 				}
 
-#endif
 			ProcessBasePassMesh(
 				FProcessBasePassMeshParameters(
 					Mesh,
@@ -235,12 +276,10 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 					),
 				FDrawTranslucentMeshAction(
 					View,
-#if !UE3_RETAIL_NATIVE_LOOKUP
 					DrawingContext.TranslucentPreShadowInfo,
 					MergedDynamicLight,
 					CompositedDynamicLighting,
 					bUseCompositedTranslucentLighting,
-#endif
 					bBackFace,
 					HitProxyId,
 					!bRenderLit,
@@ -250,11 +289,8 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 				);
 			bDirty = TRUE;
 
-			if (PrimitiveSceneInfo && bRenderLit
-#if !UE3_RETAIL_NATIVE_LOOKUP
-				&& !PrimitiveSceneInfo->bUseOnePassLightingOnTranslucency
-#endif
-				)
+			// Render multi pass lighting if the primitive does not use approximate one pass lighting
+			if (PrimitiveSceneInfo && !PrimitiveSceneInfo->bUseOnePassLightingOnTranslucency && bRenderLit)
 			{
 				if ((View.Family->ShowFlags & SHOW_ShaderComplexity) != 0)
 				{
@@ -294,15 +330,11 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 							DrawingContext.TranslucentPreShadowInfo && DrawingContext.TranslucentPreShadowInfo->LightSceneInfo == Light ?
 							DrawingContext.TranslucentPreShadowInfo : 
 							NULL;
-#if UE3_RETAIL_NATIVE_LOOKUP
-						const UBOOL bUseTranslucencyLightAttenuation = FALSE;
-#else
-						const UBOOL bUseTranslucencyLightAttenuation =
+						const UBOOL bUseTranslucencyLightAttenuation = 
 							Light->LightType == LightType_DominantDirectional
 							// Can only read from the translucency light attenuation buffer if it has been resolved to
 							&& GSceneRenderTargets.bResolvedTranslucencyDominantLightAttenuationTexture
 							&& Material->TranslucencyInheritDominantShadowsFromOpaque();
-#endif
 						Light->DrawTranslucentMesh(View,Mesh,bBackFace,bPreFog,bUseTranslucencyLightAttenuation,PrimitiveSceneInfo,EffectiveTranslucentPreShadowInfo,HitProxyId);
 					}
 				}
@@ -320,6 +352,7 @@ UBOOL FTranslucencyDrawingPolicyFactory::DrawDynamicMesh(
 		}
 	}
 	return bDirty;
+#endif
 }
 #endif
 
