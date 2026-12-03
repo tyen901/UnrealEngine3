@@ -534,6 +534,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnSkeletalComponentCollision.cpp"
+				>
+			</File>
+			<File
 				RelativePath=".\Src\UnSkeletalRender.cpp"
 				>
 				<FileConfiguration

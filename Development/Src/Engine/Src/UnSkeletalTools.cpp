@@ -2471,24 +2471,6 @@ NxClothMesh* USkeletalMesh::GetClothMeshForScale(FLOAT InScale)
 }
 #endif
 
-/** Reset the store of cooked cloth meshes. Need to make sure you are not actually using any when you call this. */
-void USkeletalMesh::ClearClothMeshCache()
-{
-#if WITH_NOVODEX && !NX_DISABLE_CLOTH
-	for (INT i = 0; i < ClothMesh.Num(); i++)
-	{
-		NxClothMesh* CM = (NxClothMesh*)ClothMesh(i);
-		check(CM);
-		GNovodexPendingKillClothMesh.AddItem(CM);
-	}
-	ClothMesh.Empty();
-	ClothMeshScale.Empty();
-
-	ClothTornTriMap.Empty();
-
-#endif // WITH_NOVODEX
-}
-
 ////// SKELETAL MESH THUMBNAIL SUPPORT ////////
 
 /** 

@@ -298,6 +298,7 @@
     <ClCompile Include="Src\UnSkeletalMesh.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshArchive.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshCollision.cpp" />
+    <ClCompile Include="Src\UnSkeletalComponentCollision.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshMerge.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshSorting.cpp" />
     <ClCompile Include="Src\UnSkeletalRender.cpp" />
@@ -559,6 +560,7 @@
     <ClInclude Include="Src\UnSkeletalRenderCPUSkin.h" />
     <ClInclude Include="Src\UnSkeletalRenderGPUSkin.h" />
     <ClInclude Include="Src\UnNovodexSupport.h" />
+    <ClInclude Include="Src\UnNovodexCloth.h" />
     <ClInclude Include="Src\UnSoftBodySupport.h" />
     <ClInclude Include="Src\AmbientOcclusionRendering.h" />
     <ClInclude Include="Src\BasePassRendering.h" />

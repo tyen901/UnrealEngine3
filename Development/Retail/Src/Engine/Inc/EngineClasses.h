@@ -21428,11 +21428,6 @@ public:
 	virtual FLOAT GetSurfaceWidth() const PURE_VIRTUAL(USurface::GetSurfaceWidth,return 0;);
 	virtual FLOAT GetSurfaceHeight() const PURE_VIRTUAL(USurface::GetSurfaceHeight,return 0;);
 
-	/**
-	 * @return Width/height this surface was before cooking or other modifications
-	 */
-	virtual FLOAT GetOriginalSurfaceWidth() const { return GetSurfaceWidth(); }
-	virtual FLOAT GetOriginalSurfaceHeight() const { return GetSurfaceHeight(); }
 };
 
 class UTranslationContext : public UObject

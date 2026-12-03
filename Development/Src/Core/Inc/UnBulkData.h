@@ -101,6 +101,10 @@ struct FUntypedBulkData
 		return NULL; 
 	}
 
+#if UE3_RETAIL_TD
+	virtual UBOOL ShouldFreeOnEmpty() const;
+#endif
+
 	/**
 	 * Copies the source array into this one after detaching from archive.
 	 *
@@ -216,7 +220,9 @@ struct FUntypedBulkData
 	 *
 	 * @return TRUE if bulk data should free allocated memory
 	 */
+#if !UE3_RETAIL_TD
 	UBOOL ShouldFreeOnEmpty() const;
+#endif
 
 #if WITH_SUBSTANCE_AIR
 	void* GetBulkData()
@@ -461,9 +467,11 @@ private:
 	/** Archive associated with bulk data for serialization																*/
 	FArchive*			AttachedAr;
 
+#if !UE3_RETAIL_TD
 protected:
 	/** TRUE when data has been allocated internally by the bulk data and does not come from a preallocated resource	*/
 	UBOOL				bShouldFreeOnEmpty;
+#endif
 };
 
 
@@ -509,6 +517,12 @@ struct FTextureMipBulkData : public FByteBulkData
 	* @return pointer to resource memory or NULL
 	*/
 	virtual void* GetBulkDataResourceMemory(UObject* Owner,INT Idx);
+#if UE3_RETAIL_TD
+	virtual UBOOL ShouldFreeOnEmpty() const { return bShouldFreeOnEmpty; }
+
+private:
+	UBOOL bShouldFreeOnEmpty = TRUE;
+#endif
 };
 
 

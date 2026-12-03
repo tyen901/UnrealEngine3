@@ -8,6 +8,7 @@
 #include "UnSkeletalMeshSorting.h"
 #include "TessellationRendering.h"
 #include "EngineMeshClasses.h"
+#include "UnNovodexCloth.h"
 
 IMPLEMENT_CLASS(USkeletalMesh);
 
@@ -64,6 +65,9 @@ static_assert(offsetof(USkeletalMesh,Materials) == 0x58);
 static_assert(offsetof(USkeletalMesh,RefSkeleton) == 0x7c);
 static_assert(offsetof(USkeletalMesh,LODModels) == 0xc8);
 static_assert(offsetof(USkeletalMesh,PerPolyBoneKDOPs) == 0x120);
+static_assert(offsetof(USkeletalMesh,ClothMesh) == 0x144);
+static_assert(offsetof(USkeletalMesh,ClothMeshScale) == 0x150);
+static_assert(offsetof(USkeletalMesh,ClothTornTriMap) == 0x208);
 static_assert(offsetof(USkeletalMesh,SkelMeshGUID) == 0x254);
 static_assert(offsetof(USkeletalMesh,NumUVSets) == 0x264);
 #endif
@@ -1956,6 +1960,26 @@ void USkeletalMesh::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 	}
 #endif
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+/** Reset the store of cooked cloth meshes. Need to make sure you are not actually using any when you call this. */
+void USkeletalMesh::ClearClothMeshCache()
+{
+#if WITH_NOVODEX && !NX_DISABLE_CLOTH
+	for (INT i = 0; i < ClothMesh.Num(); i++)
+	{
+		NxClothMesh* Mesh = static_cast<NxClothMesh*>(ClothMesh(i));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		check(Mesh);
+#endif
+		GNovodexPendingKillClothMesh.AddItem(Mesh);
+	}
+	ClothMesh.Empty();
+	ClothMeshScale.Empty();
+
+	ClothTornTriMap.Empty();
+
+#endif // WITH_NOVODEX
 }
 
 void USkeletalMesh::FinishDestroy()

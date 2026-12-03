@@ -4,6 +4,13 @@
 
 #include "CorePrivate.h"
 
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FUntypedBulkData) == 0x30, "Retail bulk data");
+static_assert(sizeof(FByteBulkData) == 0x30, "Retail byte bulk data");
+static_assert(sizeof(FTextureMipBulkData) == 0x34, "Retail texture mip bulk data");
+#endif
+
+
 /*-----------------------------------------------------------------------------
 	Constructors and operators
 -----------------------------------------------------------------------------*/
@@ -65,7 +72,7 @@ FUntypedBulkData::FUntypedBulkData( const FUntypedBulkData& Other )
 	// Prepare bulk data pointer. Can't call any functions that would call virtual GetElementSize on "this" as
 	// we're in the constructor of the base class and would hence call a pure virtual.
 	ElementCount	= Other.ElementCount;
-	check(bShouldFreeOnEmpty);
+	check(ShouldFreeOnEmpty());
 	BulkData		= appRealloc( BulkData, Other.GetBulkDataSize() );
 
 	// Copy data over.
@@ -82,8 +89,9 @@ FUntypedBulkData::FUntypedBulkData( const FUntypedBulkData& Other )
 FUntypedBulkData::~FUntypedBulkData()
 {
 	check( LockStatus == LOCKSTATUS_Unlocked );
-	// Free memory.
-	if( bShouldFreeOnEmpty )
+#if !UE3_RETAIL_TD
+	if( ShouldFreeOnEmpty() )
+#endif
 	{
 		appFree( BulkData );
 	}
@@ -357,7 +365,7 @@ void FUntypedBulkData::GetCopy( void** Dest, UBOOL bDiscardInternalCopy )
 			// single use bulk data.
 			if( bDiscardInternalCopy && (AttachedAr || (BulkDataFlags & BULKDATA_SingleUse)) )
 			{
-				if( bShouldFreeOnEmpty )
+				if( ShouldFreeOnEmpty() )
 				{
 					appFree( BulkData );
 				}
@@ -455,7 +463,7 @@ void* FUntypedBulkData::Realloc( INT InElementCount )
 	check( LockStatus == LOCKSTATUS_ReadWriteLock );
 	// Progate element count and reallocate data based on new size.
 	ElementCount	= InElementCount;
-	check(bShouldFreeOnEmpty);
+	check(ShouldFreeOnEmpty());
 	BulkData		= appRealloc( BulkData, GetBulkDataSize() );
 	return BulkData;
 }
@@ -471,7 +479,7 @@ void FUntypedBulkData::Unlock()
 	// if required later on. Also free if we're guaranteed to only to access the data once.
 	if( AttachedAr || (BulkDataFlags & BULKDATA_SingleUse) )
 	{
-		if( bShouldFreeOnEmpty )
+		if( ShouldFreeOnEmpty() )
 		{
 			appFree( BulkData );
 		}
@@ -554,7 +562,11 @@ void FUntypedBulkData::ClearBulkDataFlags( DWORD BulkDataFlagsToClear )
  */
 UBOOL FUntypedBulkData::ShouldFreeOnEmpty() const
 {
+#if UE3_RETAIL_TD
+	return TRUE;
+#else
 	return bShouldFreeOnEmpty;
+#endif
 }
 
 
@@ -585,7 +597,7 @@ void FUntypedBulkData::Serialize(FArchive& Ar, UObject* Owner, INT Idx)
 		if(Ar.IsLoading())
 		{
 			// Allocate bulk data.
-			check(bShouldFreeOnEmpty);
+			check(ShouldFreeOnEmpty());
 			BulkData = appRealloc( BulkData, GetBulkDataSize() );
 
 			// Deserialize bulk data.
@@ -879,7 +891,9 @@ void FUntypedBulkData::InitializeMemberVariables()
 	BulkData					= NULL;
 	LockStatus					= LOCKSTATUS_Unlocked;
 	AttachedAr					= NULL;
+#if !UE3_RETAIL_TD
 	bShouldFreeOnEmpty			= TRUE;
+#endif
 }
 
 /**

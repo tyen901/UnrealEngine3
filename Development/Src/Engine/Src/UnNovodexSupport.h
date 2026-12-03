@@ -292,11 +292,7 @@ extern TArray<class UserForceFieldShapeGroup* >		GNovodexPendingKillForceFieldSh
  */
 extern TArray<NxCloth*>			GNovodexPendingKillCloths;
 
-/** 
-*	Array of NxClothMesh objects which are awaiting cleaning up.
-*	This needs to be deferred, as you can't destroy them until all uses of the mesh have been destroyed, and GC guarantees no order.
-*/
-extern TArray<NxClothMesh*>		GNovodexPendingKillClothMesh;
+#include "UnNovodexCloth.h"
 #endif // !NX_DISABLE_CLOTH
 #if !NX_DISABLE_SOFTBODY
 /** 
