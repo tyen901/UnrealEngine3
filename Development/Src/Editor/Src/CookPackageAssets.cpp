@@ -1,0 +1,400 @@
+/*=============================================================================
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+#include "EngineLightClasses.h"
+#include "EngineParticleClasses.h"
+#include "EngineSoundClasses.h"
+#include "EngineTextureClasses.h"
+#include "ShaderCache.h"
+#include "UnCodecs.h"
+#include "UnTerrain.h"
+#include "../Inc/CookPackageAssets.h"
+#include "../Inc/CookPackagesOptions.h"
+#include "../Inc/CookerTextureFileCache.h"
+#include "../Inc/PersistentCookerData.h"
+
+namespace UE3::RetailEditor
+{
+namespace
+{
+UBOOL IsConsoleCook(EPlatformType Platform)
+{
+	return Platform == PLATFORM_Xbox360 || Platform == PLATFORM_PS3;
+}
+
+}
+
+void FCookPackageAssets::CookObject(UPackage& Package, UObject* Object, UBOOL bSeekFree)
+{
+	if (!Object || Object->HasAnyFlags(RF_Cooked))
+	{
+		return;
+	}
+
+	if (!Object->HasAnyFlags(RF_ClassDefaultObject))
+	{
+		if (UBrushComponent* Brush = Cast<UBrushComponent>(Object))
+		{
+			AActor* Owner = Brush->GetOwner();
+			if (!Brush->IsTemplate() && Owner && Owner->IsVolumeBrush())
+			{
+				Brush->BuildSimpleBrushCollision();
+				Brush->BuildPhysBrushData();
+				for (INT HullIndex = 0; HullIndex < Brush->CachedPhysBrushData.CachedConvexElements.Num(); ++HullIndex)
+				{
+					BrushCollisionBytes += Brush->CachedPhysBrushData.CachedConvexElements(HullIndex).ConvexElementData.Num();
+				}
+			}
+		}
+
+		if (UTexture2D* Texture = Cast<UTexture2D>(Object))
+		{
+			CookTexture(Package, *Texture, bSeekFree);
+		}
+		else if (UTextureMovie* Movie = Cast<UTextureMovie>(Object))
+		{
+			CookMovieTexture(*Movie);
+		}
+		else if (USoundNodeWave* Wave = Cast<USoundNodeWave>(Object))
+		{
+			CookSoundNodeWave(*Wave);
+		}
+		else if (UParticleSystem* Particles = Cast<UParticleSystem>(Object))
+		{
+			CookParticleSystem(*Particles);
+		}
+		else if (!Cast<USkeletalMesh>(Object))
+		{
+			if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
+			{
+				CookStaticMesh(*Mesh);
+			}
+			else if (UClass* Class = Cast<UClass>(Object); Class && IsConsoleCook(Options.Platform))
+			{
+				if (Class == AStaticMeshCollectionActor::StaticClass() || Class == AStaticLightCollectionActor::StaticClass())
+				{
+					Class->ClassFlags |= CLASS_Placeable;
+				}
+			}
+			else if (UStaticMeshComponent* Component = Cast<UStaticMeshComponent>(Object))
+			{
+				CookStaticMeshComponent(*Component);
+			}
+		}
+	}
+
+	Object->StripData(Options.Platform);
+	Object->SetFlags(RF_Cooked);
+}
+
+void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBOOL bSeekFree) const
+{
+	if (Texture.IsTemplate(RF_ClassDefaultObject))
+	{
+		return;
+	}
+	if (Texture.LODGroup == TEXTUREGROUP_UI && Texture.Mips.Num() > 1)
+	{
+		Texture.Mips.Remove(1, Texture.Mips.Num() - 1);
+	}
+
+	INT FirstMip = Clamp(LODSettings.CalculateLODBias(&Texture), 0, Texture.Mips.Num() - 1);
+	if (IsConsoleCook(Options.Platform))
+	{
+		CookConsoleTexture(Texture, FirstMip, bSeekFree);
+		return;
+	}
+
+	if ((bSeekFree && Texture.IsIn(&Package)) || Texture.GetOuter()->IsA(UTextureCube::StaticClass()))
+	{
+		Texture.NeverStream = TRUE;
+	}
+	FirstMip = Min(FirstMip, Texture.MipTailBaseIdx);
+	for (INT Index = FirstMip; Index < Texture.Mips.Num(); ++Index)
+	{
+		if (!bSeekFree || Texture.NeverStream || Index >= Texture.Mips.Num() - GMinTextureResidentMipCount
+			|| Index >= Texture.MipTailBaseIdx)
+		{
+			FTextureMipBulkData& Bulk = Texture.Mips(Index).Data;
+			Bulk.Lock(LOCK_READ_WRITE);
+			Bulk.Unlock();
+		}
+	}
+}
+
+void FCookPackageAssets::CookMovieTexture(UTextureMovie& Texture) const
+{
+	if (Texture.IsTemplate(RF_ClassDefaultObject) || !IsConsoleCook(Options.Platform))
+	{
+		return;
+	}
+
+	void* Bytes = Texture.Data.Lock(LOCK_READ_WRITE);
+	const INT Size = Texture.Data.GetBulkDataSize();
+	const ANSICHAR Signature[] = { 'B', 'I', 'K' };
+	const UBOOL bBink = Texture.DecoderClass == UCodecMovieBink::StaticClass()
+		&& (Size < ARRAY_COUNT(Signature) || !appMemcmp(Bytes, Signature, ARRAY_COUNT(Signature)));
+	if (bBink)
+	{
+		DWORD* Words = static_cast<DWORD*>(Bytes);
+		for (INT Index = 0; Index < Size / sizeof(DWORD); ++Index)
+		{
+			Words[Index] = BYTESWAP_ORDER32(Words[Index]);
+		}
+	}
+	Texture.Data.Unlock();
+	if (!bBink)
+	{
+		Texture.Data.RemoveBulkData();
+	}
+}
+
+void FCookPackageAssets::PrepareForSaving(UPackage& Package, UObject& Object, UBOOL bSeekFree,
+	UBOOL bTextureOnly, UShaderCache* ShaderCache)
+{
+	if (UTexture2D* Texture = Cast<UTexture2D>(&Object); Texture && !Texture->HasAnyFlags(RF_ClassDefaultObject))
+	{
+		PrepareTextureForSaving(Package, *Texture, bSeekFree, bTextureOnly);
+	}
+
+	if (ATerrain* Terrain = Cast<ATerrain>(&Object))
+	{
+		CompileTerrainShaders(*Terrain, ShaderCache);
+	}
+	if (UMaterial* Material = Cast<UMaterial>(&Object))
+	{
+		CompileMaterialShaders(*Material, ShaderCache);
+	}
+	if (UMaterialInstance* Instance = Cast<UMaterialInstance>(&Object))
+	{
+		CompileMaterialInstanceShaders(*Instance, ShaderCache);
+	}
+
+	if (IsConsoleCook(GCookingTarget))
+	{
+		if (UMaterialExpression* Expression = Cast<UMaterialExpression>(&Object);
+			Expression && !Expression->IsTemplate() && !Expression->bIsParameterExpression)
+		{
+			Expression->SetFlags(RF_NotForClient | RF_NotForServer | RF_NotForEdit);
+		}
+		if (UStaticMeshComponent* Component = Cast<UStaticMeshComponent>(&Object);
+			Component && Component->DetailMode > DetailMode)
+		{
+			Component->StaticMesh = NULL;
+		}
+	}
+}
+
+void FCookPackageAssets::PrepareTextureForSaving(UPackage& Package, UTexture2D& Texture,
+	UBOOL bSeekFree, UBOOL bTextureOnly)
+{
+	const INT MipCount = Texture.Mips.Num();
+	const INT FirstMip = Min(Clamp(LODSettings.CalculateLODBias(&Texture), 0, MipCount - 1),
+		Texture.MipTailBaseIdx);
+	const INT FirstResidentMip = MipCount - GMinTextureResidentMipCount;
+	const UBOOL bStreamedLightmap = bEnableLightMapStreaming && Texture.LODGroup == TEXTUREGROUP_LightAndShadowMap;
+
+	if ((bSeekFree && Texture.IsIn(&Package) && !bStreamedLightmap)
+		|| Texture.GetOuter()->IsA(UTextureCube::StaticClass()))
+	{
+		Texture.NeverStream = TRUE;
+	}
+
+	const ECompressionFlags Compression = Options.Platform == PLATFORM_PS3 ? COMPRESS_ZLIB : COMPRESS_LZO;
+	UBOOL bExternalMips = FALSE;
+	for (INT Index = MipCount - 1; Index >= 0; --Index)
+	{
+		FTextureMipBulkData& Bulk = Texture.Mips(Index).Data;
+		const UBOOL bSeparate = bSeekFree && !Texture.NeverStream && Index < FirstResidentMip
+			&& Index < Texture.MipTailBaseIdx;
+		const UBOOL bSkipTextureOnlyMip = bUseTextureFileCache && bTextureOnly
+			&& (Texture.NeverStream || Index >= FirstResidentMip);
+		if (Index < FirstMip || Index > Texture.MipTailBaseIdx || bSkipTextureOnlyMip)
+		{
+			Bulk.StoreInSeparateFile(TRUE, BULKDATA_Unused, 0, INDEX_NONE, INDEX_NONE);
+		}
+		else if (bSeparate)
+		{
+			const FString MipName = FString::Printf(TEXT("MipLevel_%i"), Index);
+			const FCookedBulkDataInfo* Info = CookerData.GetBulkDataInfo(&Texture, *MipName);
+			bExternalMips = TRUE;
+			if (bStreamedLightmap)
+			{
+				Texture.TextureFileCacheName = GetTextureCacheName(Texture);
+				Bulk.StoreCompressedOnDisk(Compression);
+				StoreTextureMip(Texture, Index, Info, TRUE);
+				const FCookedBulkDataInfo Saved = {
+					Bulk.GetSavedBulkDataFlags() & ~BULKDATA_StoreInSeparateFile,
+					Bulk.GetSavedElementCount(),
+					Bulk.GetSavedBulkDataOffsetInFile(),
+					Bulk.GetSavedBulkDataSizeOnDisk(),
+					Texture.TextureFileCacheName
+				};
+				CookerData.SetBulkDataInfo(&Texture, *MipName, Saved);
+			}
+			else if (Info)
+			{
+				Bulk.StoreInSeparateFile(TRUE, Info->SavedBulkDataFlags, Info->SavedElementCount,
+					Info->SavedBulkDataOffsetInFile, Info->SavedBulkDataSizeOnDisk);
+			}
+		}
+		else
+		{
+			Bulk.StoreInSeparateFile(FALSE);
+		}
+		Bulk.StoreCompressedOnDisk(bSeekFree && !bSeparate ? COMPRESS_None : Compression);
+	}
+	if (bSeekFree && bStreamedLightmap && Texture.IsIn(&Package) && !bExternalMips)
+	{
+		Texture.NeverStream = TRUE;
+	}
+	Texture.TextureFileCacheName = bUseTextureFileCache && !Texture.NeverStream
+		? GetTextureCacheName(Texture) : NAME_None;
+}
+
+FName FCookPackageAssets::GetTextureCacheName(UTexture2D& Texture) const
+{
+	FString BaseName;
+	switch (Texture.LODGroup)
+	{
+	case TEXTUREGROUP_Character:
+	case TEXTUREGROUP_CharacterNormalMap:
+	case TEXTUREGROUP_CharacterSpecular:
+		BaseName = TEXT("CharTextures");
+		break;
+	case TEXTUREGROUP_LightAndShadowMap:
+		if (bEnableLightMapStreaming)
+		{
+			BaseName = Texture.GetOutermost()->GetName();
+			const INT Separator = BaseName.InStr(TEXT("_"));
+			if (Separator > 0)
+			{
+				BaseName = BaseName.Left(Separator);
+			}
+			break;
+		}
+		// Fall through to the shared texture cache when light maps do not stream.
+		[[fallthrough]];
+	default:
+		BaseName = TEXT("Textures");
+		break;
+	}
+
+	UBOOL bInShippingCache = FALSE;
+	if (ShippingCookerData)
+	{
+		const INT RetainedMipCount = 12;
+		for (INT Index = 0; Index < RetainedMipCount && !bInShippingCache; ++Index)
+		{
+			bInShippingCache = ShippingCookerData->GetBulkDataInfo(&Texture, *FString::Printf(TEXT("MipLevel_%i"), Index)) != NULL;
+		}
+	}
+	if (!bInShippingCache && Options.bCookUserMod && Options.Platform == PLATFORM_PS3 && Options.UserModName.Len())
+	{
+		BaseName += TEXT("_");
+		BaseName += Options.UserModName;
+	}
+	return FName(*BaseName);
+}
+
+void FCookPackageAssets::StoreTextureMip(UTexture2D& Texture, INT MipIndex, const FCookedBulkDataInfo* Previous,
+	UBOOL bStoreInSeparateFile)
+{
+	FArchive* Archive = TextureCache.GetArchive(Texture.TextureFileCacheName);
+	check(Archive);
+
+	const UBOOL bByteSwap = IsConsoleCook(Options.Platform);
+	FTextureMipBulkData& Bulk = Texture.Mips(MipIndex).Data;
+	TArray<BYTE> Payload;
+	FMemoryWriter Writer(Payload, TRUE);
+	Writer.SetByteSwapping(bByteSwap);
+	Bulk.SetBulkDataFlags(BULKDATA_StoreOnlyPayload);
+	Bulk.Serialize(Writer, &Texture, INDEX_NONE);
+	check(!Writer.IsError());
+
+	if (Previous)
+	{
+		const INT OldSpan = Align(Previous->SavedBulkDataSizeOnDisk, DVD_ECC_BLOCK_SIZE);
+		if (OldSpan >= Align(Payload.Num(), DVD_ECC_BLOCK_SIZE))
+		{
+			Archive->Seek(Previous->SavedBulkDataOffsetInFile);
+		}
+		else
+		{
+			CookerData.AddTextureFileCacheWaste(OldSpan);
+		}
+	}
+
+	Bulk.StoreInSeparateFile(bStoreInSeparateFile, Bulk.GetSavedBulkDataFlags() & ~BULKDATA_StoreOnlyPayload,
+		Bulk.GetElementCount(), Archive->Tell(), Payload.Num());
+	Archive->Serialize(Payload.GetData(), Payload.Num());
+	const INT End = Archive->Tell();
+	const INT Padding = Align(End, DVD_ECC_BLOCK_SIZE) - End;
+	if (Padding)
+	{
+		static BYTE Zero[DVD_ECC_BLOCK_SIZE] = {};
+		Archive->Serialize(Zero, Padding);
+	}
+	Archive->Seek(Archive->TotalSize());
+	Bulk.ClearBulkDataFlags(BULKDATA_StoreOnlyPayload);
+	check(!Archive->IsError());
+}
+
+UBOOL FCookPackageAssets::WriteTextureOnlyExports(UPackage& Package)
+{
+	UBOOL bWrotePayload = FALSE;
+	for (TObjectIterator<UTexture2D> It; It; ++It)
+	{
+		UTexture2D& Texture = **It;
+		if (Texture.HasAnyFlags(RF_ClassDefaultObject) || !Texture.IsIn(&Package))
+		{
+			continue;
+		}
+
+		for (INT MipIndex = 0; MipIndex < Texture.Mips.Num(); ++MipIndex)
+		{
+			if (!Texture.Mips(MipIndex).Data.IsStoredInSeparateFile())
+			{
+				const FString MipName = FString::Printf(TEXT("MipLevel_%i"), MipIndex);
+				StoreTextureMip(Texture, MipIndex, CookerData.GetBulkDataInfo(&Texture, *MipName), FALSE);
+				bWrotePayload = TRUE;
+			}
+		}
+	}
+	return bWrotePayload;
+}
+
+void FCookPackageAssets::CompileMaterialShaders(UMaterial& Material, UShaderCache* ShaderCache) const
+{
+	if (!ShaderCache || Material.HasAnyFlags(RF_ClassDefaultObject) || SavedStartupObjects.Contains(&Material))
+	{
+		return;
+	}
+	const EMaterialShaderQuality ResourceSlot = RetailMaterialResourceSlot(Options.ShaderPlatform);
+	FMaterialResource* Resource = Material.GetMaterialResource(ResourceSlot);
+	FStaticParameterSet StaticParameters(Resource->GetId());
+	TRefCountPtr<FMaterialShaderMap> ShaderMap;
+	if (Resource->Compile(&StaticParameters, Options.ShaderPlatform, ResourceSlot, ShaderMap, FALSE, FALSE))
+	{
+		ShaderCache->AddMaterialShaderMap(ShaderMap);
+	}
+}
+
+void FCookPackageAssets::CompileMaterialInstanceShaders(UMaterialInstance& Instance, UShaderCache* ShaderCache) const
+{
+	if (!ShaderCache || Instance.HasAnyFlags(RF_ClassDefaultObject) || !Instance.bHasStaticPermutationResource
+		|| SavedStartupObjects.Contains(&Instance))
+	{
+		return;
+	}
+	Instance.CacheResourceShaders(Options.ShaderPlatform, FALSE, FALSE, FALSE);
+	FMaterialResource* Resource = Instance.GetMaterialResource(RetailMaterialResourceSlot(Options.ShaderPlatform));
+	TRefCountPtr<FMaterialShaderMap> ShaderMap = Resource->GetShaderMap();
+	if (ShaderMap)
+	{
+		ShaderCache->AddMaterialShaderMap(ShaderMap);
+	}
+}
+}

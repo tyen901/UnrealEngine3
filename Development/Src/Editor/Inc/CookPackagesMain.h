@@ -28,10 +28,12 @@ enum class ECookPackageOpen
 enum class ECookPackageWrite
 {
 	Skipped,
-	TextureFileCachePayloads,
+	PayloadsSaved,
 	Saved,
 	Failed,
 };
+
+class FCookPackageAssets;
 
 struct FOpenCookPackage
 {
@@ -60,8 +62,11 @@ struct FCookPackagesMain
 	ECookPackageOpen OpenNextStandardPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 		INT& PackageIndex, FOpenCookPackage& Result);
 	void TagPackageExports(const FOpenCookPackage& Work) const;
+	void PreparePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+		FCookPackageAssets& Assets) const;
 	ECookPackageWrite WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
-		ULinkerLoad* Conform, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
+		ULinkerLoad* Conform, FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
+		FCookerTextureFileCache& TextureCache) const;
 
 	FCookPackagePlan Plan;
 	TArray<FString> MultiplayerSoundCues;
@@ -71,6 +76,7 @@ struct FCookPackagesMain
 	UObjectReferencer* StartupReferencer;
 	UBOOL bSerializeStartupPackagesFromMemory;
 	UBOOL bUseTextureFileCache;
+	UBOOL bEnableLightMapStreaming;
 	UBOOL bCookingPS3UserMod;
 	INT FirstPackageToProcess;
 };

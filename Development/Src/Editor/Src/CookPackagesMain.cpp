@@ -7,6 +7,7 @@
 #include "EngineTextureClasses.h"
 #include "ShaderCache.h"
 #include "UnNet.h"
+#include "../Inc/CookPackageAssets.h"
 #include "../Inc/CookPackageInputs.h"
 #include "../Inc/CookPackageIO.h"
 #include "../Inc/CookPackagesMain.h"
@@ -157,6 +158,7 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	, StartupReferencer(NULL)
 	, bSerializeStartupPackagesFromMemory(FALSE)
 	, bUseTextureFileCache(FALSE)
+	, bEnableLightMapStreaming(FALSE)
 	, bCookingPS3UserMod(FALSE)
 	, FirstPackageToProcess(0)
 {
@@ -174,6 +176,7 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	}
 	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("UseTextureFileCache"),
 		bUseTextureFileCache, PlatformEngineConfigFilename);
+	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("EnableLightMapStreaming"), bEnableLightMapStreaming, GEngineIni);
 	if (Options.bIniFilesOnly || Options.bMergeJobs)
 	{
 		return;
@@ -383,19 +386,37 @@ void FCookPackagesMain::TagPackageExports(const FOpenCookPackage& Work) const
 	}
 }
 
+void FCookPackagesMain::PreparePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
+	FCookPackageAssets& Assets) const
+{
+	UPackage& Package = *Work.Package;
+	UShaderCache* ShaderCache = NULL;
+	if (Options.Platform != PLATFORM_Windows && Package.GetFName() != NAME_None)
+	{
+		ShaderCache = new(&Package, TEXT("SeekFreeShaderCache"), RF_Standalone) UShaderCache(Options.ShaderPlatform);
+	}
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject& Object = **It;
+		if (!(Object.IsIn(&Package) || Object.HasAnyFlags(RF_ForceTagExp))
+			|| (Work.bStripEverythingButTextures && !Object.IsA(UTexture2D::StaticClass())))
+		{
+			continue;
+		}
+		Assets.CookObject(Package, &Object, Work.bSeekFree);
+		Assets.PrepareForSaving(Package, Object, Work.bSeekFree, Work.bStripEverythingButTextures, ShaderCache);
+	}
+}
+
 ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
-	ULinkerLoad* Conform, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
+	ULinkerLoad* Conform, FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
+	FCookerTextureFileCache& TextureCache) const
 {
 	UPackage& Package = *Work.Package;
 	if (Options.bSkipSavingMaps && Work.World)
 	{
 		Package.PackageFlags = Work.InitialPackageFlags;
 		return ECookPackageWrite::Skipped;
-	}
-
-	if (Work.bStripEverythingButTextures && bUseTextureFileCache)
-	{
-		return ECookPackageWrite::TextureFileCachePayloads;
 	}
 
 	const TCHAR* Filename = *Work.DestinationFilename;
@@ -417,7 +438,14 @@ ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOpti
 	const UBOOL bByteSwap = Options.Platform == PLATFORM_Xbox360 || Options.Platform == PLATFORM_PS3;
 	const FTextureOnlyCookExports TextureOnly(Work, bByteSwap);
 	ECookPackageWrite Result = ECookPackageWrite::Skipped;
-	if (!Work.bStripEverythingButTextures || TextureOnly.bContainsTextures)
+	if (Work.bStripEverythingButTextures && bUseTextureFileCache)
+	{
+		if (Assets.WriteTextureOnlyExports(Package))
+		{
+			Result = ECookPackageWrite::PayloadsSaved;
+		}
+	}
+	else if (!Work.bStripEverythingButTextures || TextureOnly.bContainsTextures)
 	{
 		UObject* SaveRoot = Work.ExportRoot ? static_cast<UObject*>(Work.ExportRoot) : Work.World;
 		CookerData.SetFileCookedVersion(Filename, GPackageFileCookedContentVersion);

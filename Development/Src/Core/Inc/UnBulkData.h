@@ -5,6 +5,10 @@
 #ifndef _UNBULKDATA_H
 #define _UNBULKDATA_H
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor { class FCookPackageAssets; }
+#endif
+
 /**
  * Flags serialized with the bulk data.
  */
@@ -65,6 +69,9 @@ struct FUntypedBulkData
 	friend class ULinkerLoad;
 	friend class UPersistentCookerData;
 	friend class UCookPackagesCommandlet;
+#if UE3_RETAIL_TD
+	friend class UE3::RetailEditor::FCookPackageAssets;
+#endif
 
 	/*-----------------------------------------------------------------------------
 		Constructors and operators
