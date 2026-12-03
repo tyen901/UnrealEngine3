@@ -282,6 +282,10 @@
 				>
 			</File>
 			<File
+				RelativePath="Src\UnAnimNodeSlot.cpp"
+				>
+			</File>
+			<File
 				RelativePath="Src\UnAnimTree.cpp"
 				>
 			</File>

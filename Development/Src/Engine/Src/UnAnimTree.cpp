@@ -5631,6 +5631,7 @@ INT UAnimNodeSlot::FindBestChildToPlayAnim(FName AnimToPlay, UBOOL bOverride)
 	return BestIndex;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Play a custom animation.
  * Supports many features, including blending in and out.
@@ -5751,7 +5752,7 @@ FLOAT UAnimNodeSlot::PlayCustomAnim(FName AnimName, FLOAT Rate, FLOAT BlendInTim
 
 	return 0.f;
 }
-
+#endif
 
 /**
  * Play a custom animation. 
@@ -5814,6 +5815,7 @@ FName UAnimNodeSlot::GetPlayedAnimation()
 }
 
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** 
  * Stop playing a custom animation. 
  * Used for blending out of a looping custom animation.
@@ -5842,6 +5844,7 @@ void UAnimNodeSlot::StopCustomAnim(FLOAT BlendOutTime)
 		SetActiveChild(0, BlendOutTime);
 	}
 }
+#endif
 
 /**
  * Removes nodes from the AnimAlwaysTickArray so bPauseAnims will work 
@@ -5896,6 +5899,7 @@ void UAnimNodeSlot::SetCustomAnim(FName AnimName)
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** 
  * Set bCauseActorAnimEnd flag to receive AnimEnd() notification.
  */
@@ -5913,23 +5917,9 @@ void UAnimNodeSlot::SetActorAnimEndNotification(UBOOL bNewStatus)
 		}
 	}
 }
+#endif
 
-/** 
- * Returns AnimNodeSequence currently selected for playing animations.
- * Note that calling PlayCustomAnim *may* change which node plays the animation.
- * (Depending on the blend in time, and how many nodes are available, to provide smooth transitions.
- */
-UAnimNodeSequence* UAnimNodeSlot::GetCustomAnimNodeSeq()
-{
-	if( CustomChildIndex > 0 )
-	{
-		return Cast<UAnimNodeSequence>(Children(CustomChildIndex).Anim);
-	}
-
-	return NULL;
-}
-
-
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Set custom animation root bone options.
  */
@@ -5942,6 +5932,7 @@ void UAnimNodeSlot::SetRootBoneAxisOption(BYTE AxisX, BYTE AxisY, BYTE AxisZ)
 		SeqNode->SetRootBoneAxisOption(AxisX, AxisY, AxisZ);
 	}
 }
+#endif
 
 /**
  * Set custom animation root bone options.
@@ -6298,6 +6289,7 @@ void UAnimNodeSlot::FlushReleasedSequenceNodes(const USkeletalMeshComponent * Sk
 	GAnimSlotNodeSequencePool.FlushReleasedSlots(SkelComp);
 #endif 
 }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * The the child to blend up to full Weight (1.0)
  * 
@@ -6423,6 +6415,7 @@ void UAnimNodeSlot::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& Desi
 
 	Super::GetBoneAtoms(Atoms, DesiredBones, RootMotionDelta, bHasRootMotion, CurveKeys);
 }
+#endif
 
 /** Called when we add a child to this node. We reset the TargetWeight array when this happens. */
 void UAnimNodeSlot::OnAddChild(INT ChildNum)

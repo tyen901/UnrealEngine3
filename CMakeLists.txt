@@ -538,6 +538,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSkeletalComponent.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponentCollision.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponentPose.cpp"
+        "${stock_ue3}/Engine/Src/UnAnimNodeSlot.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMesh.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshArchive.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshBuild.cpp"

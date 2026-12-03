@@ -846,6 +846,9 @@
     <ClCompile Include="Src\UnAnimPlay.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnAnimNodeSlot.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnAnimTree.cpp">
       <Filter>Src</Filter>
     </ClCompile>
