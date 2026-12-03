@@ -8,6 +8,40 @@ IMPLEMENT_CLASS(UInteraction);
 static_assert(sizeof(UUIRoot) == 0x3c);
 #endif
 
+UClass* UUIRoot::GetUIControllerClass()
+{
+	UClass* GameViewportClass = GEngine->GameViewportClientClass;
+#if !UE3_RETAIL_TD
+	check(GameViewportClass);
+#endif
+	UGameViewportClient* DefaultGameViewport = GameViewportClass->GetDefaultObject<UGameViewportClient>();
+	if (!DefaultGameViewport)
+	{
+		DefaultGameViewport = UGameViewportClient::StaticClass()->GetDefaultObject<UGameViewportClient>();
+	}
+#if !UE3_RETAIL_TD
+	check(DefaultGameViewport);
+#endif
+	return DefaultGameViewport->UIControllerClass;
+}
+
+UUIInteraction* UUIRoot::GetDefaultUIController()
+{
+	UClass* UIControllerClass = GetUIControllerClass();
+#if !UE3_RETAIL_TD
+	check(UIControllerClass);
+#endif
+	UUIInteraction* Controller = UIControllerClass->GetDefaultObject<UUIInteraction>();
+	if (!Controller)
+	{
+		Controller = UUIInteraction::StaticClass()->GetDefaultObject<UUIInteraction>();
+	}
+#if !UE3_RETAIL_TD
+	check(Controller);
+#endif
+	return Controller;
+}
+
 UUIInteraction* UUIRoot::GetCurrentUIController()
 {
 	return GEngine && GEngine->GameViewport ? GEngine->GameViewport->UIController : NULL;

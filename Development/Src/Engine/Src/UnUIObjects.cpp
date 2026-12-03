@@ -67,48 +67,6 @@ FString UUIRoot::GetInputPlatformTypeText( BYTE PlatformType )
 }
 
 /**
- * Returns the UIController class set for this game.
- *
- * @return	a pointer to a UIInteraction class which is set as the value for GameViewportClient.UIControllerClass.
- */
-UClass* UUIRoot::GetUIControllerClass()
-{
-	UClass* GameViewportClass = GEngine->GameViewportClientClass;
-	check(GameViewportClass);
-
-	// first, find the GameViewportClient class configured for this game
-	UGameViewportClient* DefaultGameViewport = GameViewportClass->GetDefaultObject<UGameViewportClient>();
-	if ( DefaultGameViewport == NULL )
-	{
-		// if the configured GameViewportClient class couldn't be loaded, fallback to the base class
-		DefaultGameViewport = UGameViewportClient::StaticClass()->GetDefaultObject<UGameViewportClient>();
-	}
-	check(DefaultGameViewport);
-
-	// now get the UIInteraction class from the configured GameViewportClient
-	return DefaultGameViewport->UIControllerClass;
-}
-
-/**
- * Returns the default object for the UIController class set for this game.
- *
- * @return	a pointer to the CDO for UIInteraction class configured for this game.
- */
-UUIInteraction* UUIRoot::GetDefaultUIController()
-{
-	UClass* UIControllerClass = GetUIControllerClass();
-	check(UIControllerClass);
-
-	UUIInteraction* DefaultUIController = UIControllerClass->GetDefaultObject<UUIInteraction>();
-	if ( DefaultUIController == NULL )
-	{
-		DefaultUIController = UUIInteraction::StaticClass()->GetDefaultObject<UUIInteraction>();
-	}
-	check(DefaultUIController);
-
-	return DefaultUIController;
-}
-/**
  * Returns the game's scene client.
  *
  * @return 	a pointer to the UGameUISceneClient instance currently managing the scenes for the UI System.
