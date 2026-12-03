@@ -240,6 +240,7 @@
     <ClCompile Include="Src\UnMeshEd.cpp" />
     <ClCompile Include="Src\UnObjectTools.cpp" />
     <ClCompile Include="Src\UnPackageTools.cpp" />
+    <ClCompile Include="Src\UnAnalyzeContent.cpp" />
     <ClCompile Include="Src\UnPackageUtilities.cpp" />
     <ClCompile Include="Src\UnParams.cpp" />
     <ClCompile Include="Src\UnPrecompileShadersCommandlet.cpp" />

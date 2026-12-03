@@ -281,6 +281,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         "${stock_ue3}/Editor/Src/Editor.cpp"
         "${stock_ue3}/Editor/Src/EditorNames.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"
         "${stock_ue3}/Launch/Src/Launch.cpp"
