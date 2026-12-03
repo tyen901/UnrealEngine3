@@ -46,6 +46,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\AnalyzeCookedContentCommandlet.cpp" />
+    <ClCompile Include="Src\AnalyzeCookedPackagesCommandlet.cpp" />
     <ClCompile Include="Src\AnalyzeReferencedContent.cpp" />
     <ClCompile Include="Src\ApexEditorWidgets.cpp" />
     <ClCompile Include="Src\AssetSelection.cpp" />
@@ -395,6 +396,7 @@
     <ClInclude Include="Inc\EditorBuildUtils.h" />
     <ClInclude Include="Inc\EditorClasses.h" />
     <ClInclude Include="Inc\EditorClassHierarchy.h" />
+    <ClInclude Include="Inc\AnalyzeCookedContentCommandlet.h" />
     <ClInclude Include="Inc\EditorCommandlets.h" />
     <ClInclude Include="Inc\EditorFrame.h" />
     <ClInclude Include="Inc\EditorImageClasses.h" />

@@ -1,7 +1,14 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../Inc/AnalyzeScriptCommandlet.h"
+
+static_assert(sizeof(UAnalyzeScriptCommandlet) == 0x7c);
+#else
 #include "UnrealEd.h"
+#endif
 
 UFunction* UAnalyzeScriptCommandlet::FindSuperFunction(UFunction *evilFunc)
 {
@@ -44,7 +51,9 @@ UFunction* UAnalyzeScriptCommandlet::FindSuperFunction(UFunction *evilFunc)
 
 INT UAnalyzeScriptCommandlet::Main(const FString& Parms)
 {
+#if !UE3_RETAIL_TD
 	debugf(TEXT("Analyzing functions..."));
+#endif
 	// iterate through all functions
 	TArray<UFunction*>	unrefFuncs;
 	for (TObjectIterator<UFunction> funcIt; funcIt != NULL; ++funcIt)
@@ -92,8 +101,10 @@ INT UAnalyzeScriptCommandlet::Main(const FString& Parms)
 			removeCnt++;
 		}
 	}
+#if !UE3_RETAIL_TD
 	debugf(TEXT("Removed %d functions"),
 			removeCnt);
+#endif
 	// remove all functions that are only declared, not defined, except for native
 	// and filter native replicated funcs
 	INT filterCnt = 0;
@@ -109,9 +120,13 @@ INT UAnalyzeScriptCommandlet::Main(const FString& Parms)
 			filterCnt++;
 		}
 	}
+#if !UE3_RETAIL_TD
 	debugf(TEXT("Filtered %d functions"),
 			filterCnt);
+#endif
+#if !UE3_RETAIL_TD
 	debugf(TEXT("Sorting by class..."));
+#endif
 	// build a map of funcs per class
 	TMap<UClass*,TArray<UFunction*> > funcClassMap;
 	for (INT idx = 0; idx < unrefFuncs.Num(); idx++)
@@ -143,10 +158,13 @@ INT UAnalyzeScriptCommandlet::Main(const FString& Parms)
 		}
 		else
 		{
+#if !UE3_RETAIL_TD
 			debugf(TEXT("Invalid outer for function %s"),
 					*func->GetName());
+#endif
 		}
 	}
+#if !UE3_RETAIL_TD
 	// and dump them
 	for (TMap<UClass*,TArray<UFunction*> >::TIterator It(funcClassMap); It; ++It)
 	{
@@ -162,8 +180,19 @@ INT UAnalyzeScriptCommandlet::Main(const FString& Parms)
 		debugf(TEXT(""));
 	}
 	debugf(TEXT("All done"));
+#endif
 	GIsRequestingExit = 1;
 	return 0;
 }
 		
 IMPLEMENT_CLASS(UAnalyzeScriptCommandlet);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassAnalyzeScriptCommandlet()
+{
+	return UAnalyzeScriptCommandlet::StaticClass();
+}
+}
+#endif

@@ -5,11 +5,23 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../Inc/AnalyzeCookedContentCommandlet.h"
+static_assert(sizeof(UAnalyzeCookedContentCommandlet) == 0x94);
+static const FString GCookedFolder(TEXT("CookedXenon"));
+#else
 #include "UnrealEd.h"
+static const FString GCookedFolder(TEXT("CookedPC"));
+#endif
 
-const FString GCookedFolder(TEXT("CookedPC"));
+#if UE3_RETAIL_TD
+#define ANALYZE_COOKED_LOG(...) ((void)0)
+#else
+#define ANALYZE_COOKED_LOG(...) warnf(__VA_ARGS__)
+#endif
 
-TLookupMap<FString> NameIndexMap;
+static TLookupMap<FString> NameIndexMap;
 
 IMPLEMENT_CLASS(UAnalyzeCookedContentCommandlet);
 
@@ -41,7 +53,7 @@ INT UAnalyzeCookedContentCommandlet::Main(const FString& Params)
 	FResourceStatReporter* Reporter = CreateReporter(Params);
 	if ( Reporter == NULL )
 	{
-		warnf(NAME_Error, TEXT("Invalid report type specified!"));
+		ANALYZE_COOKED_LOG(NAME_Error, TEXT("Invalid report type specified!"));
 		return 1;
 	}
 
@@ -111,7 +123,7 @@ void UAnalyzeCookedContentCommandlet::AssembleResourceStats()
 		INT FileSize = GFileManager->FileSize( *PackageName );
 		if( FileSize <= 0 )
 		{
-			warnf(NAME_Console, TEXT("Skipping %s because it is %i bytes..."), *PackageName, FileSize);
+			ANALYZE_COOKED_LOG(NAME_Console, TEXT("Skipping %s because it is %i bytes..."), *PackageName, FileSize);
 			continue;
 		}
 
@@ -126,7 +138,7 @@ void UAnalyzeCookedContentCommandlet::AssembleResourceStats()
 			}
 		}
 
-		warnf(NAME_Console, TEXT("Loading %s..."), *PackageName);
+		ANALYZE_COOKED_LOG(NAME_Console, TEXT("Loading %s..."), *PackageName);
 
 		UObject::BeginLoad();
 		ULinkerLoad* Linker = UObject::GetPackageLinker( NULL, *PackageName, LOAD_NoVerify, NULL, NULL );
@@ -161,7 +173,7 @@ void UAnalyzeCookedContentCommandlet::AssembleResourceStats()
 			}
 			else
 			{
-				warnf(NAME_Warning, TEXT("Package '%s' not marked with PKG_Cooked flag!"), *Linker->LinkerRoot->GetName());
+				ANALYZE_COOKED_LOG(NAME_Warning, TEXT("Package '%s' not marked with PKG_Cooked flag!"), *Linker->LinkerRoot->GetName());
 			}
 		}
 
@@ -253,21 +265,25 @@ UBOOL FResourceStatReporter_TotalMemoryPerAsset::CreateReport( const TArray<FPac
 	}
 
 	// sort the list of resource sizes
-	Sort<USE_COMPARE_CONSTREF(FResourceDiskSize,TotalMemoryPerAsset)>( &SortedClassSizeTotals(0), SortedClassSizeTotals.Num() );
+	Sort<USE_COMPARE_CONSTREF(FResourceDiskSize,TotalMemoryPerAsset)>( SortedClassSizeTotals.GetTypedData(), SortedClassSizeTotals.Num() );
 
 	INT IndexIndent = appItoa(SortedClassSizeTotals.Num()).Len();
 
+#if UE3_RETAIL_TD
+	ParseParam(appCmdLine(), TEXT("FULL"));
+#else
 	// now print out the results
-	warnf(NAME_Console, TEXT("%*s   Total Size"), IndexIndent + ClassNameIndent + 2, *ResourceNameHeader);
+	ANALYZE_COOKED_LOG(NAME_Console, TEXT("%*s   Total Size"), IndexIndent + ClassNameIndent + 2, *ResourceNameHeader);
 	const INT MaxDesiredResults = ParseParam(appCmdLine(), TEXT("FULL")) ? SortedClassSizeTotals.Num() : 100;
-	for ( INT ClassIndex = 0; ClassIndex < MaxDesiredResults; ClassIndex++ )
+	for ( INT ClassIndex = 0; ClassIndex < Min(MaxDesiredResults, SortedClassSizeTotals.Num()); ClassIndex++ )
 	{
 		FResourceDiskSize& ClassSize = SortedClassSizeTotals(ClassIndex);
 
-		warnf(NAME_Console, TEXT("%*i) %*s:  %lli %s"), IndexIndent, ClassIndex, ClassNameIndent, *ClassSize.ClassName, 
+		ANALYZE_COOKED_LOG(NAME_Console, TEXT("%*i) %*s:  %lli %s"), IndexIndent, ClassIndex, ClassNameIndent, *ClassSize.ClassName, 
 			ClassSize.TotalSize > 1024 ? (QWORD)((DOUBLE)ClassSize.TotalSize / 1024.f) : ClassSize.TotalSize,
 			ClassSize.TotalSize > 1024 ? TEXT("KB") : TEXT("bytes"));
 	}
+#endif
 
 	return SortedClassSizeTotals.Num() > 0;
 }
@@ -368,7 +384,7 @@ IMPLEMENT_COMPARE_CONSTREF(FDuplicatedResource,AssetDuplication_LargestCumulativ
  */
 UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackageResourceStat>& ResourceStats )
 {
-	warnf(NAME_Console, TEXT("\r\nPreparing duplicate asset report for %i resources"), NameIndexMap.Num());
+	ANALYZE_COOKED_LOG(NAME_Console, TEXT("\r\nPreparing duplicate asset report for %i resources"), NameIndexMap.Num());
 
 	// this map tracks the number (and names) of packages containing each unique resource
 	TMultiMap<INT,FName> ResourceContainerMap;
@@ -392,12 +408,12 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 	TMap<INT,FDuplicatedResource> DuplicatedResources;
 
 	// get the list of unique names (well, name indexes)
-	warnf(NAME_Console, TEXT("Collating results..."));
+	ANALYZE_COOKED_LOG(NAME_Console, TEXT("Collating results..."));
 	for ( INT ObjectNameIndex = 0; ObjectNameIndex < NameIndexMap.Num(); ObjectNameIndex++ )
 	{
 		if ( (ObjectNameIndex % 100000) == 0 )
 		{
-			warnf(NAME_Console, TEXT("Processed %i of %i unique resources."), ObjectNameIndex, NameIndexMap.Num());
+			ANALYZE_COOKED_LOG(NAME_Console, TEXT("Processed %i of %i unique resources."), ObjectNameIndex, NameIndexMap.Num());
 		}
 		TArray<FName> ContainerPackages;
 		ResourceContainerMap.MultiFind(ObjectNameIndex, ContainerPackages);
@@ -437,7 +453,7 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 	// print out the report of largest single asset
 	DuplicatedResources.ValueSort<COMPARE_CONSTREF_CLASS(FDuplicatedResource,AssetDuplication_LargestCumulativeAsset)>();
 
-	warnf(NAME_Console, TEXT("Summary:"));
+	ANALYZE_COOKED_LOG(NAME_Console, TEXT("Summary:"));
 	INT ResultCount = 0;
 	const INT MaxDesiredResults = ParseParam(appCmdLine(), TEXT("FULL")) ? DuplicatedResources.Num() : 100;
 	for ( TMap<INT,FDuplicatedResource>::TIterator It(DuplicatedResources); It && ResultCount++ < MaxDesiredResults; ++It )
@@ -447,7 +463,7 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 		INT MaxResourceSize = DuplicateResource.ResourceMaxSize > 1024 ? (INT)((DOUBLE)DuplicateResource.ResourceMaxSize / 1024.f) : DuplicateResource.ResourceMaxSize;
 		QWORD CumulativeTotal = DuplicateResource.ResourceCumulativeSize > 1024 ? (QWORD)((DOUBLE)DuplicateResource.ResourceCumulativeSize / 1024.f) : DuplicateResource.ResourceCumulativeSize;
 
-		warnf(NAME_Console, TEXT("Min/Max/Total: %i%s / %i%s / %lli%s across %i packages for %s"), 
+		ANALYZE_COOKED_LOG(NAME_Console, TEXT("Min/Max/Total: %i%s / %i%s / %lli%s across %i packages for %s"), 
 			MinResourceSize, DuplicateResource.ResourceMinSize > 1024 ? TEXT("KB") : TEXT("bytes"),
 			MaxResourceSize, DuplicateResource.ResourceMaxSize > 1024 ? TEXT("KB") : TEXT("bytes"),
 			CumulativeTotal, DuplicateResource.ResourceCumulativeSize > 1024 ? TEXT("KB") : TEXT("bytes"),
@@ -458,18 +474,18 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 	// print out the report for large cumulative asset
 	DuplicatedResources.ValueSort<COMPARE_CONSTREF_CLASS(FDuplicatedResource,AssetDuplication_LargestCumulativeAsset)>();
 
-	warnf(NAME_Console, TEXT("\r\nDetails:"));
+	ANALYZE_COOKED_LOG(NAME_Console, TEXT("\r\nDetails:"));
 	ResultCount = 0;
 	for ( TMap<INT,FDuplicatedResource>::TIterator It(DuplicatedResources); It && ResultCount++ < MaxDesiredResults; ++It )
 	{
 		FDuplicatedResource& DuplicateResource = It.Value();
 		if ( ResultCount > 1 )
 		{
-			warnf(NAME_Console, TEXT(""));
+			ANALYZE_COOKED_LOG(NAME_Console, TEXT(""));
 		}
 
 		QWORD CumulativeTotal = DuplicateResource.ResourceCumulativeSize;
-		warnf(NAME_Console, TEXT("%s %lli%s (total in %i packages)"), *DuplicateResource.GetResourceFullName(),
+		ANALYZE_COOKED_LOG(NAME_Console, TEXT("%s %lli%s (total in %i packages)"), *DuplicateResource.GetResourceFullName(),
 			CumulativeTotal > 1024 ? (QWORD)((DOUBLE)CumulativeTotal / 1024.f) : CumulativeTotal,
 			CumulativeTotal > 1024 ? TEXT("KB") : TEXT("bytes"),
 			DuplicateResource.ResourceContainers.Num());
@@ -477,7 +493,7 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 		// iterate backwards since this array is populated using MultiFind, which returns results in reverse order.
 		for ( INT ContainerIndex = DuplicateResource.ResourceContainers.Num() - 1; ContainerIndex >= 0; ContainerIndex-- )
 		{
-			warnf(NAME_Console, TEXT("    %s"), *DuplicateResource.ResourceContainers(ContainerIndex).ToString());
+			ANALYZE_COOKED_LOG(NAME_Console, TEXT("    %s"), *DuplicateResource.ResourceContainers(ContainerIndex).ToString());
 		}
 	}
 
@@ -485,8 +501,14 @@ UBOOL FResourceStatReporter_AssetDuplication::CreateReport( const TArray<FPackag
 }
 
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassAnalyzeCookedContentCommandlet()
+{
+	return UAnalyzeCookedContentCommandlet::StaticClass();
+}
+}
+#endif
 
-// EOF
-
-
-
+#undef ANALYZE_COOKED_LOG
