@@ -19,12 +19,12 @@ namespace UE3::RetailEditor
 {
 namespace
 {
-UBOOL HasLocalizedExports(UPackage& Package)
+UBOOL HasLocalizedExports(const UPackage* Package)
 {
 	for (FObjectIterator It; It; ++It)
 	{
 		UObject* Object = *It;
-		if (Object->IsLocalizedResource() && (Object->IsIn(&Package) || Object->HasAnyFlags(RF_ForceTagExp))
+		if (Object->IsLocalizedResource() && (Object->IsIn(Package) || Object->HasAnyFlags(RF_ForceTagExp))
 			&& !Object->HasAnyFlags(RF_MarkedByCooker))
 		{
 			return TRUE;
@@ -33,12 +33,12 @@ UBOOL HasLocalizedExports(UPackage& Package)
 	return FALSE;
 }
 
-UBOOL HasSourceExportsForLanguage(UPackage& Package, const TCHAR* Language)
+UBOOL HasSourceExportsForLanguage(const UPackage* Package, const TCHAR* Language)
 {
 	for (FObjectIterator It; It; ++It)
 	{
 		UObject* Object = *It;
-		if (!Object->IsLocalizedResource() || !(Object->IsIn(&Package) || Object->HasAnyFlags(RF_ForceTagExp))
+		if (!Object->IsLocalizedResource() || !(Object->IsIn(Package) || Object->HasAnyFlags(RF_ForceTagExp))
 			|| Object->HasAnyFlags(RF_MarkedByCooker))
 		{
 			continue;
@@ -56,6 +56,21 @@ UBOOL HasSourceExportsForLanguage(UPackage& Package, const TCHAR* Language)
 		}
 	}
 	return FALSE;
+}
+
+const TCHAR* CookedPackageExtension(const FCookPackagesOptions& Options)
+{
+	return Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx");
+}
+
+FOpenCookPackage CreateAuxiliaryCookerPackage(const TCHAR* Name, const FFilename& Destination, DWORD CompressionFlags)
+{
+	FOpenCookPackage Work;
+	Work.Package = UObject::CreatePackage(NULL, Name);
+	Work.Package->PackageFlags |= PKG_Cooked | PKG_DisallowLazyLoading | PKG_RequireImportsAlreadyLoaded
+		| PKG_ServerSideOnly | CompressionFlags;
+	Work.DestinationFilename = Destination;
+	return Work;
 }
 
 class FTextureOnlyCookExports
@@ -140,7 +155,7 @@ private:
 	const TArray<FString>& AllowedPackages;
 };
 
-void GetMultiplayerSoundObjects(const TArray<FString>& CueNames, TArray<FString>& ObjectNames)
+TArray<USoundCue*> LoadMultiplayerSoundCues(const TArray<FString>& CueNames)
 {
 	TArray<USoundCue*> Cues;
 	for (INT CueIndex = 0; CueIndex < CueNames.Num(); ++CueIndex)
@@ -157,6 +172,12 @@ void GetMultiplayerSoundObjects(const TArray<FString>& CueNames, TArray<FString>
 		}
 	}
 
+	return Cues;
+}
+
+void GetMultiplayerSoundObjects(const TArray<FString>& CueNames, TArray<FString>& ObjectNames)
+{
+	const TArray<USoundCue*> Cues = LoadMultiplayerSoundCues(CueNames);
 	TArray<FString> SoundPackages;
 	const FConfigSection* Section = GConfig->GetSectionPrivate(TEXT("Cooker.MPSoundCuePackages"), FALSE, TRUE, GEditorIni);
 	if (Section)
@@ -255,16 +276,44 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	FirstPackageToProcess = Options.bSkipNotRequiredPackages ? Plan.FirstRequiredPackage : 0;
 }
 
+UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache)
+{
+	check(!Options.bCookUserMod);
+	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
+	{
+		CollectCookerGarbage();
+		SaveLocalShaderCaches();
+		if (PackageIndex == Plan.FirstMultiplayerMapPackage &&
+			!CookMultiplayerSounds(Options, Assets, CookerData, TextureCache))
+		{
+			return FALSE;
+		}
+
+		FOpenCookPackage Work;
+		switch (OpenNextStandardPackage(Options, GuidCache, Assets, PackageIndex, Work))
+		{
+		case ECookPackageOpen::Cook:
+			TagPackageExports(Work);
+			PreparePackageExports(Options, Work, Assets);
+			if (WritePackageExports(Options, Work, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
+			{
+				return FALSE;
+			}
+			break;
+		case ECookPackageOpen::Skip:
+		case ECookPackageOpen::LoadOnly:
+			break;
+		case ECookPackageOpen::Failed:
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesOptions& Options,
 	UGuidCache& GuidCache, FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result)
 {
-	check(!Options.bCookUserMod);
-	PackageIndex = Max(PackageIndex, FirstPackageToProcess);
-	if (PackageIndex >= Plan.Packages.Num())
-	{
-		return ECookPackageOpen::Finished;
-	}
-
 	const INT FirstIndex = PackageIndex;
 	const FPackageToCook& First = Plan.Packages(PackageIndex);
 	Result = FOpenCookPackage();
@@ -281,19 +330,12 @@ ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesO
 	Result.bSeparateMultiplayerMap = Plan.FirstMultiplayerMapPackage != INDEX_NONE
 		&& FirstIndex >= Plan.FirstMultiplayerMapPackage;
 
-	CollectCookerGarbage();
-	SaveLocalShaderCaches();
-
-	if (FirstIndex == Plan.FirstMultiplayerMapPackage)
-	{
-		return ECookPackageOpen::MultiplayerResources;
-	}
 	if (First.bStartup)
 	{
 		Result.Package = StartupPackage;
 		Result.ExportRoot = StartupReferencer;
 		Result.DestinationFilename = Options.CookedOutputDirectory + StartupPackage->GetName()
-			+ (Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx"));
+			+ CookedPackageExtension(Options);
 
 		const FString LanguageSuffix = FString(TEXT("_")) + UObject::GetLanguage();
 		for (; PackageIndex < Plan.Packages.Num() && Plan.Packages(PackageIndex).bStartup; ++PackageIndex)
@@ -394,6 +436,99 @@ ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesO
 	return ECookPackageOpen::Cook;
 }
 
+UBOOL FCookPackagesMain::CookMultiplayerSounds(const FCookPackagesOptions& Options, FCookPackageAssets& Assets,
+	UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
+{
+	if (!MultiplayerSoundCues.Num())
+	{
+		return TRUE;
+	}
+
+	for (FObjectIterator It; It; ++It)
+	{
+		It->SetFlags(RF_MarkedByCooker);
+	}
+	LoadMultiplayerSoundCues(MultiplayerSoundCues);
+
+	for (FObjectIterator It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (!Object->HasAnyFlags(RF_MarkedByCooker | RF_Transient) && !Object->IsIn(UObject::GetTransientPackage()))
+		{
+			for (UObject* Export = Object; Export; Export = Export->GetOuter())
+			{
+				Export->SetFlags(RF_ForceTagExp);
+			}
+		}
+	}
+
+	const TCHAR* PackageName = TEXT("MPSounds");
+	const TCHAR* ReferencerName = TEXT("MPSoundsObjRef");
+	const TCHAR* Extension = CookedPackageExtension(Options);
+	const FFilename Destination = Options.CookedOutputDirectory + PackageName + Extension;
+	FOpenCookPackage Work = CreateAuxiliaryCookerPackage(PackageName, Destination, PKG_StoreCompressed);
+	for (FObjectIterator It; It; ++It)
+	{
+		if (It->HasAnyFlags(RF_ForceTagExp))
+		{
+			Assets.CookObject(*Work.Package, *It, TRUE);
+			Assets.PrepareForSaving(*Work.Package, **It, TRUE, FALSE, NULL);
+		}
+	}
+
+	const TCHAR* Language = UObject::GetLanguage();
+	if (HasLocalizedExports(NULL) && (appStricmp(Language, TEXT("INT")) == 0
+		|| HasSourceExportsForLanguage(NULL, Language)))
+	{
+		const FFilename LocalizedName = FFilename(FString(PackageName) + LOCALIZED_SEEKFREE_SUFFIX).GetLocalizedFilename();
+		FOpenCookPackage Localized = CreateAuxiliaryCookerPackage(*LocalizedName,
+			Options.CookedOutputDirectory + LocalizedName + Extension, PKG_StoreCompressed);
+		const FName LocalizedReferencerName(*(FString(ReferencerName) + TEXT("_") + Language));
+		Localized.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
+			Localized.Package, LocalizedReferencerName, RF_Cooked);
+
+		for (FObjectIterator It; It; ++It)
+		{
+			if (It->IsLocalizedResource() && It->HasAnyFlags(RF_ForceTagExp))
+			{
+				Localized.ExportRoot->ReferencedObjects.AddItem(*It);
+			}
+		}
+
+		if (WritePreparedPackage(Options, Localized, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
+		{
+			return FALSE;
+		}
+		for (INT Index = 0; Index < Localized.ExportRoot->ReferencedObjects.Num(); ++Index)
+		{
+			UObject* Object = Localized.ExportRoot->ReferencedObjects(Index);
+			Object->ClearFlags(RF_ForceTagExp);
+			Object->SetFlags(RF_MarkedByCooker);
+		}
+	}
+
+	Work.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(), Work.Package,
+		FName(ReferencerName), RF_Cooked);
+	for (FObjectIterator It; It; ++It)
+	{
+		if (It->HasAnyFlags(RF_ForceTagExp))
+		{
+			Work.ExportRoot->ReferencedObjects.AddItem(*It);
+		}
+	}
+
+	if (WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache) == ECookPackageWrite::Failed)
+	{
+		return FALSE;
+	}
+	for (FObjectIterator It; It; ++It)
+	{
+		It->ClearFlags(RF_ForceTagExp);
+		It->SetFlags(RF_MarkedByCooker);
+	}
+	return TRUE;
+}
+
 void FCookPackagesMain::TagPackageExports(const FOpenCookPackage& Work) const
 {
 	UPackage& Package = *Work.Package;
@@ -456,30 +591,23 @@ ECookPackageWrite FCookPackagesMain::WriteLocalizedExports(const FCookPackagesOp
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const
 {
 	const UBOOL bIsGameScript = Work.bNativeScript && Work.SourcePackageIndex == Plan.FirstGameScriptPackage;
-	if (!Work.bSeekFree || (Work.bNativeScript && !bIsGameScript) || !HasLocalizedExports(*Work.Package))
+	if (!Work.bSeekFree || (Work.bNativeScript && !bIsGameScript) || !HasLocalizedExports(Work.Package))
 	{
 		return ECookPackageWrite::Skipped;
 	}
 
 	const TCHAR* Language = UObject::GetLanguage();
-	if (appStricmp(Language, TEXT("INT")) != 0 && !HasSourceExportsForLanguage(*Work.Package, Language))
+	if (appStricmp(Language, TEXT("INT")) != 0 && !HasSourceExportsForLanguage(Work.Package, Language))
 	{
 		return ECookPackageWrite::Skipped;
 	}
 
 	const FFilename LocalizedName = FFilename(Work.DestinationFilename.GetBaseFilename() + LOCALIZED_SEEKFREE_SUFFIX)
 		.GetLocalizedFilename();
-	FOpenCookPackage Localized;
-	Localized.Package = UObject::CreatePackage(NULL, *LocalizedName);
-	Localized.InitialPackageFlags = Localized.Package->PackageFlags;
-	Localized.Package->PackageFlags |= PKG_Cooked | PKG_DisallowLazyLoading | PKG_RequireImportsAlreadyLoaded
-		| PKG_ServerSideOnly;
-	if (!Work.bNeverCompress)
-	{
-		Localized.Package->PackageFlags |= Work.bFullyCompressed ? PKG_StoreFullyCompressed : PKG_StoreCompressed;
-	}
-	Localized.DestinationFilename = Work.DestinationFilename.GetPath()
-		* (LocalizedName + (Options.Platform == PLATFORM_Windows ? TEXT(".upk") : TEXT(".xxx")));
+	const DWORD CompressionFlags = Work.bNeverCompress ? 0
+		: (Work.bFullyCompressed ? PKG_StoreFullyCompressed : PKG_StoreCompressed);
+	FOpenCookPackage Localized = CreateAuxiliaryCookerPackage(*LocalizedName,
+		Work.DestinationFilename.GetPath() * (LocalizedName + CookedPackageExtension(Options)), CompressionFlags);
 	Localized.ExportRoot = ConstructObject<UObjectReferencer>(UObjectReferencer::StaticClass(),
 		Localized.Package, NAME_None, RF_Cooked);
 
@@ -522,6 +650,7 @@ ECookPackageWrite FCookPackagesMain::WritePackageExports(const FCookPackagesOpti
 
 	CookerData.SetFileTime(*Work.DestinationFilename, GFileManager->GetFileTimestamp(*Work.SourceFilename));
 	const ECookPackageWrite Result = WritePreparedPackage(Options, Work, Assets, CookerData, TextureCache);
+	Work.Package->PackageFlags = Work.InitialPackageFlags;
 	if (Work.bStartup && Result != ECookPackageWrite::Failed)
 	{
 		Assets.MarkStartupObjects();
@@ -564,7 +693,6 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 		const FCookerConformSource Conform = LoadCookerConformSource(Work.DestinationFilename, SaveRoot);
 		if (Conform.bAbort)
 		{
-			Package.PackageFlags = Work.InitialPackageFlags;
 			return ECookPackageWrite::Failed;
 		}
 		CookerData.SetFileCookedVersion(Filename, GPackageFileCookedContentVersion);
@@ -580,7 +708,6 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	{
 		Assets.FinishSeekFreeExports(Work.bNativeScript || Work.bStartup, Work.ShaderCache);
 	}
-	Package.PackageFlags = Work.InitialPackageFlags;
 	return Result;
 }
 }

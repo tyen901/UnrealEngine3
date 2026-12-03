@@ -17,8 +17,6 @@ namespace UE3::RetailEditor
 {
 enum class ECookPackageOpen
 {
-	Finished,
-	MultiplayerResources,
 	Skip,
 	LoadOnly,
 	Cook,
@@ -61,8 +59,14 @@ struct FCookPackagesMain
 		const TArray<FString>& StandardCookTokens, const TCHAR* PlatformEngineConfigFilename,
 		UPersistentCookerData& CookerData);
 
+	UBOOL CookStandardPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+		FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache);
+
+private:
 	ECookPackageOpen OpenNextStandardPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 		FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result);
+	UBOOL CookMultiplayerSounds(const FCookPackagesOptions& Options, FCookPackageAssets& Assets,
+		UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
 	void TagPackageExports(const FOpenCookPackage& Work) const;
 	void PreparePackageExports(const FCookPackagesOptions& Options, FOpenCookPackage& Work,
 		FCookPackageAssets& Assets) const;
@@ -70,7 +74,6 @@ struct FCookPackagesMain
 		FCookPackageAssets& Assets, UPersistentCookerData& CookerData,
 		FCookerTextureFileCache& TextureCache) const;
 
-private:
 	ECookPackageWrite WriteLocalizedExports(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
 		FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;
 	ECookPackageWrite WritePreparedPackage(const FCookPackagesOptions& Options, const FOpenCookPackage& Work,
