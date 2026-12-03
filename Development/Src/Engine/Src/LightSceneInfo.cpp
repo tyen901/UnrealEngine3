@@ -15,7 +15,11 @@ void FLightSceneInfoCompact::Init(FLightSceneInfo* InLightSceneInfo)
 		InLightSceneInfo->GetOrigin(),
 		InLightSceneInfo->GetRadius() > 0.0f ?
 			InLightSceneInfo->GetRadius() :
+#if UE3_RETAIL_TD
+			appSqrt(3.0f * Square((FLOAT)HALF_WORLD_MAX))
+#else
 			FLT_MAX
+#endif
 		);
 	appMemcpy(&BoundingSphereVector,&BoundingSphere,sizeof(BoundingSphereVector));
 	Color = InLightSceneInfo->Color;
@@ -58,19 +62,27 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 #endif
 	, Id(INDEX_NONE)
 	, bProjectedShadows(Component->HasProjectedShadowing())
+#if UE3_RETAIL_TD
+	, bStaticLighting(Component->HasStaticShadowing())
+#else
 	, bStaticLighting(Component->HasStaticLighting())
+#endif
 	, bStaticShadowing(Component->HasStaticShadowing())
 	, bCastDynamicShadow(Component->CastShadows && Component->CastDynamicShadows)
 	, bCastCompositeShadow(Component->bCastCompositeShadow)
 	, bCastStaticShadow(Component->CastShadows && Component->CastStaticShadows)
+#if !UE3_RETAIL_TD
 	, bNonModulatedSelfShadowing(Component->bNonModulatedSelfShadowing)
 	, bSelfShadowOnly(Component->bSelfShadowOnly)
 	, bAllowPreShadow(Component->bAllowPreShadow)
+#endif
 	, bOwnerSelected(Component->IsOwnerSelected())
+#if !UE3_RETAIL_TD
 	, bPrecomputedLightingIsValid(Component->bPrecomputedLightingIsValid)
 	, bExplicitlyAssignedLight(Component->bExplicitlyAssignedLight)
 	, bAllowCompositingIntoDLE(Component->bAllowCompositingIntoDLE)
 	, bRenderLightShafts(Component->bRenderLightShafts)
+#endif
 	, LightEnvironment(Component->LightEnvironment)
 	, LightType(Component->GetLightType())
 	, LightShadowMode(Component->LightShadowMode)
@@ -78,14 +90,24 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	, ShadowFilterQuality(Component->ShadowFilterQuality)
 	, MinShadowResolution(Component->MinShadowResolution)
 	, MaxShadowResolution(Component->MaxShadowResolution)
+#if !UE3_RETAIL_TD
 	, ShadowFadeResolution(Component->ShadowFadeResolution)
+#endif
 	, NumUnbuiltInteractions(0)
 	, LevelName(Component->GetOutermost()->GetFName())
+#if UE3_RETAIL_TD
+	, bOnlyAffectSameAndSpecifiedLevels(Component->bOnlyAffectSameAndSpecifiedLevels)
+	, bUseVolumes(Component->bUseVolumes)
+	, OtherLevelsToAffect(Component->OtherLevelsToAffect)
+	, InclusionConvexVolumes(Component->InclusionConvexVolumes)
+	, ExclusionConvexVolumes(Component->ExclusionConvexVolumes)
+#endif
 	, ModShadowColor(Component->ModShadowColor)
 	, ModShadowFadeoutTime(Component->ModShadowFadeoutTime)
 	, ModShadowFadeoutExponent(Component->ModShadowFadeoutExponent)
 	, DistanceFieldShadowMapPenumbraSize(0.01f)
 	, DistanceFieldShadowMapShadowExponent(1.0f)
+#if !UE3_RETAIL_TD
 	, OcclusionDepthRange(Component->OcclusionDepthRange)
 	, BloomScale(Component->BloomScale)
 	, BloomThreshold(Component->BloomThreshold)
@@ -93,6 +115,7 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	, BloomTint(Component->BloomTint)
 	, RadialBlurPercent(Component->RadialBlurPercent)
 	, OcclusionMaskDarkness(Component->OcclusionMaskDarkness)
+#endif
 	, LightComponentName(Component->GetOwner() ? Component->GetOwner()->GetFName() : Component->GetFName())
 	, Scene(Component->GetScene()->GetRenderScene())
 {
@@ -114,13 +137,17 @@ FLightSceneInfo::FLightSceneInfo(const ULightComponent* Component)
 	if ( Component->Function && Component->Function->SourceMaterial && Component->Function->SourceMaterial->GetMaterial()->bUsedAsLightFunction )
 	{
 		LightFunctionScale = Component->Function->Scale;
+#if !UE3_RETAIL_TD
 		LightFunctionDisabledBrightness = Component->Function->DisabledBrightness;
+#endif
 		LightFunction = Component->Function->SourceMaterial->GetRenderProxy(FALSE);
 	}
 	else
 	{
 		LightFunctionScale = FVector(1,1,1);
+#if !UE3_RETAIL_TD
 		LightFunctionDisabledBrightness = 1.0f;
+#endif
 		LightFunction = NULL;
 	}
 }
@@ -395,6 +422,71 @@ UBOOL FLightSceneInfoCompact::AffectsModShadowPrimitive(const FPrimitiveSceneInf
 * @param CompactPrimitiveSceneInfo - The primitive to test.
 * @return True if the light affects the primitive.
 */
+#if UE3_RETAIL_TD
+UBOOL FLightSceneInfoCompact::AffectsPrimitive(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo, UBOOL bCompareBoundsAndChannels) const
+{
+	if (bCompareBoundsAndChannels && AreSpheresNotIntersecting(
+		BoundingSphereVector,
+		VectorReplicate(BoundingSphereVector, 3),
+		VectorLoadFloat3(&CompactPrimitiveSceneInfo.Bounds.Origin),
+		VectorLoadFloat1(&CompactPrimitiveSceneInfo.Bounds.SphereRadius)))
+	{
+		return FALSE;
+	}
+
+	if (!CompactPrimitiveSceneInfo.bAcceptsLights)
+	{
+		return FALSE;
+	}
+
+	const FPrimitiveSceneInfo* PrimitiveSceneInfo = CompactPrimitiveSceneInfo.PrimitiveSceneInfo;
+	PREFETCH(PrimitiveSceneInfo);
+	PREFETCH(LightSceneInfo);
+
+	const ULightEnvironmentComponent* PrimitiveLightEnvironment = CompactPrimitiveSceneInfo.LightEnvironment;
+	if (!LightEnvironment && !bStaticShadowing && !GSystemSettings.bUseCompositeDynamicLights)
+	{
+		PrimitiveLightEnvironment = NULL;
+	}
+	if (PrimitiveLightEnvironment != LightEnvironment ||
+		(bCompareBoundsAndChannels && !LightingChannels.OverlapsWith(CompactPrimitiveSceneInfo.LightingChannels)) ||
+		!LightSceneInfo->AffectsBounds(CompactPrimitiveSceneInfo.Bounds) ||
+		(!PrimitiveSceneInfo->bAcceptsDynamicLights && !bStaticShadowing))
+	{
+		return FALSE;
+	}
+
+	const FName PrimitiveLevel = PrimitiveSceneInfo->LevelName;
+	if (PrimitiveLevel != LightSceneInfo->LevelName &&
+		((PrimitiveSceneInfo->bOnlyAcceptStaticLightingFromSameLevel && bStaticShadowing) ||
+		 (LightSceneInfo->bOnlyAffectSameAndSpecifiedLevels && !LightSceneInfo->OtherLevelsToAffect.ContainsItem(PrimitiveLevel))))
+	{
+		return FALSE;
+	}
+
+	if (LightSceneInfo->bUseVolumes)
+	{
+		const FBoxSphereBounds& Bounds = PrimitiveSceneInfo->Bounds;
+		for (INT VolumeIndex = 0; VolumeIndex < LightSceneInfo->ExclusionConvexVolumes.Num(); ++VolumeIndex)
+		{
+			if (LightSceneInfo->ExclusionConvexVolumes(VolumeIndex).IntersectBox(Bounds.Origin, Bounds.BoxExtent))
+			{
+				return FALSE;
+			}
+		}
+		const TArray<FConvexVolume>& Inclusion = LightSceneInfo->InclusionConvexVolumes;
+		for (INT VolumeIndex = 0; VolumeIndex < Inclusion.Num(); ++VolumeIndex)
+		{
+			if (Inclusion(VolumeIndex).IntersectBox(Bounds.Origin, Bounds.BoxExtent))
+			{
+				return TRUE;
+			}
+		}
+		return Inclusion.Num() == 0;
+	}
+	return TRUE;
+}
+#else
 UBOOL FLightSceneInfoCompact::AffectsPrimitive(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo) const
 {
 	// Check if the light's bounds intersect the primitive's bounds.
@@ -460,17 +552,16 @@ UBOOL FLightSceneInfoCompact::AffectsPrimitive(const FPrimitiveSceneInfoCompact&
 		return FALSE; 
 	}
 
-#if !UE3_RETAIL_TD
 	// If the primitive has an OverrideLightComponent specified, only that light can affect it
 	if (PrimitiveSceneInfo->OverrideLightComponent && PrimitiveSceneInfo->OverrideLightComponent != LightSceneInfo->LightComponent
 		|| !PrimitiveSceneInfo->OverrideLightComponent && LightSceneInfo->bExplicitlyAssignedLight)
 	{
 		return FALSE;
 	}
-#endif
 
 	return TRUE;
 }
+#endif
 
 /** Sets the bReceiveDynamicShadowsParameter parameter only. */
 void FForwardShadowingShaderParameters::SetReceiveShadows(FShader* PixelShader, UBOOL bReceiveDynamicShadows) const

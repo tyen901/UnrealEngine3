@@ -918,13 +918,24 @@ public:
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
 };
 
+#if UE3_RETAIL_TD
+class ALightVolume : public AVolume
+{
+public:
+    DECLARE_CLASS(ALightVolume,AVolume,0,Engine)
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+};
+#endif
+
 class ULightFunction : public UObject
 {
 public:
     //## BEGIN PROPS LightFunction
     class UMaterialInterface* SourceMaterial;
     FVector Scale;
+#if !UE3_RETAIL_TD
     FLOAT DisabledBrightness;
+#endif
     //## END PROPS LightFunction
 
     DECLARE_CLASS(ULightFunction,UObject,0,Engine)

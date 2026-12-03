@@ -99,7 +99,11 @@ public:
 	 * @param CompactPrimitiveSceneInfo - The primitive to test.
 	 * @return True if the light affects the primitive.
 	 */
+#if UE3_RETAIL_TD
+	UBOOL AffectsPrimitive(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo, UBOOL bCompareBoundsAndChannels = TRUE) const;
+#else
 	UBOOL AffectsPrimitive(const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo) const;
+#endif
 
 	/**
 	* Tests whether this light's modulated shadow affects the given primitive by doing a bounds check.
@@ -166,7 +170,9 @@ public:
 
 	/** Light function parameters. */
 	FVector	LightFunctionScale;
+#if !UE3_RETAIL_TD
 	FLOAT LightFunctionDisabledBrightness;
+#endif
 	const FMaterialRenderProxy* LightFunction;
 	/** Bound shader state for this light's light function. This is mutable because it is cached on first use, possibly when const */
 	mutable FBoundShaderStateRHIRef LightFunctionBoundShaderState; 
@@ -190,28 +196,42 @@ public:
 	const BITFIELD bCastStaticShadow : 1;
 
 	/** If enabled and the light casts modulated shadows, this will cause self-shadowing of shadows rendered from this light to use normal shadow blending. */
+#if !UE3_RETAIL_TD
 	const BITFIELD bNonModulatedSelfShadowing : 1;
+#endif
 
 	/** Causes shadows from this light to only self shadow. */
+#if !UE3_RETAIL_TD
 	const BITFIELD bSelfShadowOnly : 1;
+#endif
 
 	/** Whether to allow preshadows (the static environment casting dynamic shadows on dynamic objects) from this light. */
+#if !UE3_RETAIL_TD
 	const BITFIELD bAllowPreShadow : 1;
+#endif
 
 	/** Whether the light's owner is selected in the editor. */
 	BITFIELD bOwnerSelected : 1;
 
 	/** True if the light is built. */
+#if !UE3_RETAIL_TD
 	BITFIELD bPrecomputedLightingIsValid : 1;
+#endif
 
 	/** Whether this light is being used as the OverrideLightComponent on a primitive and shouldn't affect any other primitives. */
+#if !UE3_RETAIL_TD
 	BITFIELD bExplicitlyAssignedLight : 1;
+#endif
 
 	/** Whether this light can be combined into the DLE normally.  Overridden to false in the case of muzzle flashes to prevent SH artifacts */
+#if !UE3_RETAIL_TD
 	BITFIELD bAllowCompositingIntoDLE : 1;
+#endif
 
 	/** Whether to render light shafts from this light. */
+#if !UE3_RETAIL_TD
 	BITFIELD bRenderLightShafts : 1;
+#endif
 
 	/** The light environment which the light is in. */
 	const ULightEnvironmentComponent* LightEnvironment;
@@ -249,13 +269,22 @@ public:
 	 * Once the shadow resolution reaches MinShadowResolution it will be faded out completely.
 	 * A value of 0 defaults to ShadowFadeResolution in SystemSettings.
 	 */
+#if !UE3_RETAIL_TD
 	const INT ShadowFadeResolution;
+#endif
 
 	/** Number of dynamic interactions with statically lit primitives. */
 	INT NumUnbuiltInteractions;
 
 	/** The name of the level the light is in. */
 	FName LevelName;
+#if UE3_RETAIL_TD
+	const UBOOL bOnlyAffectSameAndSpecifiedLevels;
+	const UBOOL bUseVolumes;
+	const TArray<FName> OtherLevelsToAffect;
+	const TArray<FConvexVolume> InclusionConvexVolumes;
+	const TArray<FConvexVolume> ExclusionConvexVolumes;
+#endif
 
 	/** Shadow color for modulating entire scene */
 	FLinearColor ModShadowColor;
@@ -272,6 +301,7 @@ public:
 	/** Shadow falloff exponent for distance field shadow mapped lights. */
 	FLOAT DistanceFieldShadowMapShadowExponent;
 
+#if !UE3_RETAIL_TD
 	/** Everything closer to the camera than this distance will occlude light shafts. */
 	FLOAT OcclusionDepthRange;
 
@@ -296,6 +326,7 @@ public:
 
 	/** Controls how dark the occlusion masking is, a value of .5 would mean that an occlusion of 0 only darkens underlying color by half. */
 	FLOAT OcclusionMaskDarkness;
+#endif
 
 	FName LightComponentName;
 	FName GetLightName() const { return LightComponentName; }
@@ -383,8 +414,12 @@ protected:
 
 	inline BYTE GetEffectiveShadowFilterQuality(UBOOL bRenderingBeforeLight) const
 	{
+#if UE3_RETAIL_TD
+		return ShadowFilterQuality;
+#else
 		// Bias the shadow quality down for the modulated part of a shadow whose self shadowing is using normal shadow blending
 		return bNonModulatedSelfShadowing && !bRenderingBeforeLight ? Max(ShadowFilterQuality - 1, 0) : ShadowFilterQuality;
+#endif
 	}
 
 public:

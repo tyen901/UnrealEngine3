@@ -238,6 +238,9 @@ FPrimitiveSceneInfo::FPrimitiveSceneInfo(UPrimitiveComponent* InComponent,FPrimi
 		TRUE),
 	bAcceptsLights(InComponent->bAcceptsLights),
 	bAcceptsDynamicLights(InComponent->bAcceptsDynamicLights),
+#if UE3_RETAIL_TD
+	bOnlyAcceptStaticLightingFromSameLevel((InComponent->GetOutermost()->PackageFlags & PKG_OnlyAffectSameLevelStaticLighting) != 0),
+#endif
 #if !UE3_RETAIL_TD
 	bUseOnePassLightingOnTranslucency(InComponent->bUseOnePassLightingOnTranslucency && !InComponent->HasStaticShadowing()),
 #endif

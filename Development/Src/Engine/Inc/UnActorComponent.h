@@ -271,7 +271,9 @@ enum ELightShadowMode
 	LightShadow_Normal=0,
 	/** Shadows rendered as a fullscreen pass by modulating entire scene by a shadow factor. */
 	LightShadow_Modulate,
+#if !UE3_RETAIL_TD
 	/** Deprecated */
+#endif
 	LightShadow_ModulateBetter
 };
 
@@ -476,6 +478,45 @@ public:
 	FColor					LightColor;
 	class ULightFunction*	Function;
 	
+#if UE3_RETAIL_TD
+	BITFIELD bEnabled : 1;
+	BITFIELD CastShadows : 1;
+	BITFIELD CastStaticShadows : 1;
+	BITFIELD CastDynamicShadows : 1;
+	BITFIELD bCastCompositeShadow : 1;
+	BITFIELD RequireDynamicShadows : 1;
+	BITFIELD bForceDynamicLight : 1;
+	BITFIELD UseDirectLightMap : 1;
+	BITFIELD bHasLightEverBeenBuiltIntoLightMap : 1;
+	BITFIELD bOnlyAffectSameAndSpecifiedLevels : 1;
+	BITFIELD bCanAffectDynamicPrimitivesOutsideDynamicChannel : 1;
+
+	class ULightEnvironmentComponent* LightEnvironment;
+	TArrayNoInit<FName> OtherLevelsToAffect;
+	FLightingChannelContainer LightingChannels;
+	BITFIELD bUseVolumes : 1;
+	TArrayNoInit<class ALightVolume*> InclusionVolumes;
+	TArrayNoInit<class ALightVolume*> ExclusionVolumes;
+	TArray<FConvexVolume> InclusionConvexVolumes;
+	TArray<FConvexVolume> ExclusionConvexVolumes;
+	BYTE LightAffectsClassification;
+	BYTE LightShadowMode;
+	FLinearColor ModShadowColor;
+	FLOAT ModShadowFadeoutTime;
+	FLOAT ModShadowFadeoutExponent;
+
+private:
+	INT LightListIndex;
+
+public:
+	BYTE ShadowProjectionTechnique;
+	BYTE ShadowFilterQuality;
+	INT MinShadowResolution;
+	INT MaxShadowResolution;
+
+	UBOOL AffectsLevel(const UPackage* PrimitivePackage) const;
+	void UpdateLightVolumes();
+#else
 	BITFIELD bEnabled : 1;
 
 	/** True if the light can be blocked by shadow casting primitives. */
@@ -626,6 +667,7 @@ public:
 
 	/** Scales the contribution of the reflection specular highlight. */
 	FLOAT ReflectionSpecularBrightness;
+#endif
 
 	/**
 	 * Creates a proxy to represent the light to the scene manager in the rendering thread.
@@ -738,7 +780,9 @@ public:
 	DECLARE_FUNCTION(execGetOrigin);
 	DECLARE_FUNCTION(execGetDirection);
 	DECLARE_FUNCTION(execUpdateColorAndBrightness);
+#if !UE3_RETAIL_TD
 	DECLARE_FUNCTION(execUpdateLightShaftParameters);
+#endif
 
 	// UObject interface
 	virtual void Serialize(FArchive& Ar);

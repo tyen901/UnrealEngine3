@@ -1168,9 +1168,11 @@ void FScene::AddLight(ULightComponent* Light)
 {
 	// Whether the light has entirely precomputed lighting and therefore doesn't need to be added to the world.
 	UBOOL bHasEntirelyPrecomputedLighting = FALSE;	
-	if( Light->UseDirectLightMap && Light->HasStaticLighting() 
-		// Have to attach lights with light shafts even if they are fully lightmapped
-		&& !Light->bRenderLightShafts )
+	if( Light->UseDirectLightMap && Light->HasStaticLighting()
+#if !UE3_RETAIL_TD
+		&& !Light->bRenderLightShafts
+#endif
+		)
 	{
 		if( !Light->bCanAffectDynamicPrimitivesOutsideDynamicChannel )
 		{

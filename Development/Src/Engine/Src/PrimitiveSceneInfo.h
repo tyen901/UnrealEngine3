@@ -248,6 +248,9 @@ public:
 
 	/** True if the primitive should be affected by dynamic lights. */
 	BITFIELD bAcceptsDynamicLights : 1;
+#if UE3_RETAIL_TD
+	BITFIELD bOnlyAcceptStaticLightingFromSameLevel : 1;
+#endif
 
 #if !UE3_RETAIL_TD
 	/** 

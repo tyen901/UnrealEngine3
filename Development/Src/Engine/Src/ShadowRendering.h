@@ -983,6 +983,7 @@ public:
 		OutEnvironment.Definitions.Set(TEXT("PER_FRAGMENT"),UniformPCFPolicy::bPerFragment ? TEXT("1") : TEXT("0"));
 	}
 
+#if !UE3_RETAIL_TD
 	virtual void SetLightChannelParameter(const FProjectedShadowInfo* ShadowInfo)
 	{
 		// Using the G buffer's lighting channels to implement self shadowing modes
@@ -999,6 +1000,7 @@ public:
 			SetPixelShaderValue(GetPixelShader(), LightingChannelMaskParameter, Mask);
 		}
 	}
+#endif
 
 	/**
 	 * Sets the pixel shader's parameters
@@ -1015,7 +1017,9 @@ public:
 
 		const FIntPoint ShadowBufferResolution = ShadowInfo->GetShadowBufferResolution(FALSE);
 
+#if !UE3_RETAIL_TD
 		SetLightChannelParameter(ShadowInfo);
+#endif
 
 #if WITH_REALD
 		SetPixelShaderValue(GetPixelShader(),ShadowFadeFractionParameter, ShadowInfo->FadeAlphas(0));
@@ -1174,6 +1178,7 @@ public:
         LightTypePolicy::ModShadowPixelParamsType::ModifyCompilationEnvironment(Platform, OutEnvironment);	
 	}
 
+#if !UE3_RETAIL_TD
 	virtual void SetLightChannelParameter(const FProjectedShadowInfo* ShadowInfo)
 	{
 		// Using the G buffer's lighting channels to implement self shadowing modes
@@ -1192,6 +1197,7 @@ public:
 			SetPixelShaderValue(FShader::GetPixelShader(), TShadowProjectionPixelShader<UniformPCFPolicy>::LightingChannelMaskParameter, Mask);
 		}
 	}
+#endif
 
 	/**
 	 * Sets the pixel shader's parameters

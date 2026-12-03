@@ -65,6 +65,9 @@ enum EPackageFlags
 	PKG_ContainsScript				= 0x00200000,	// Package is allowed to contain UClasses and unrealscript
 	PKG_ContainsDebugInfo			= 0x00400000,	// Package contains debug info (for UDebugger)
 	PKG_RequireImportsAlreadyLoaded	= 0x00800000,	// Package requires all its imports to already have been loaded
+#if UE3_RETAIL_TD
+	PKG_OnlyAffectSameLevelStaticLighting = 0x01000000,
+#endif
 	PKG_StoreCompressed				= 0x02000000,	// Package is being stored compressed, requires archive support for compression
 	PKG_StoreFullyCompressed		= 0x04000000,	// Package is serialized normally, and then fully compressed after (must be decompressed before LoadPackage is called)
 	PKG_ContainsFaceFXData			= 0x10000000,	// Package contains FaceFX assets and/or animsets
