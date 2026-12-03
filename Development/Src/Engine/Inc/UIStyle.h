@@ -6,7 +6,7 @@
 
 #include "UIStyleData.h"
 
-class UUIStyle : public UObject
+class UUIStyle : public UUIRoot
 {
 public:
 	FGuid StyleID;
@@ -41,7 +41,7 @@ public:
 		*(UUIStyle_Data**)Result = GetStyleForStateByClass(StateClass);
 	}
 
-	DECLARE_CLASS(UUIStyle,UObject,0,Engine)
+	DECLARE_CLASS(UUIStyle,UUIRoot,0,Engine)
 	NO_DEFAULT_CONSTRUCTOR(UUIStyle)
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
 

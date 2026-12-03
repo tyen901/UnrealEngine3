@@ -1,4 +1,4 @@
-class UIStyle_Data extends Object
+class UIStyle_Data extends UIRoot
 	native(UserInterface)
 	abstract;
 

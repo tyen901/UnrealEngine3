@@ -1,10 +1,11 @@
-class UIStyle extends Object
+class UIStyle extends UIRoot
 	native(UserInterface)
-	localized;
+	localized
+	perobjectconfig;
 
-var Guid StyleID;
+var STYLE_ID StyleID;
 var name StyleTag;
-var() const localized string StyleName;
+var(UIStyle) const localized string StyleName;
 var const string StyleGroupName;
 var const class<UIStyle_Data> StyleDataClass;
 var const transient native map{UUIState*,UUIStyle_Data*} StateDataMap;
@@ -15,4 +16,9 @@ native function UIStyle_Data GetStyleForStateByClass(class<UIState> StateClass);
 event UIStyle_Data GetDefaultStyle()
 {
 	return GetStyleForStateByClass(class'UIState_Enabled');
+}
+
+defaultproperties
+{
+	StyleName="Default Style"
 }

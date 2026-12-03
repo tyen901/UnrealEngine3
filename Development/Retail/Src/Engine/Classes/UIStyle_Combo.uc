@@ -4,7 +4,7 @@ class UIStyle_Combo extends UIStyle_Data
 struct StyleDataReference
 {
 	var UIStyle OwnerStyle;
-	var Guid SourceStyleID;
+	var STYLE_ID SourceStyleID;
 	var transient UIStyle SourceStyle;
 	var UIState SourceState;
 	var UIStyle_Data CustomStyleData;

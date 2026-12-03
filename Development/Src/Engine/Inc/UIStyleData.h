@@ -5,6 +5,7 @@
 #pragma once
 
 #if UE3_RETAIL_TD
+#include "EngineUserInterfaceClasses.h"
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
@@ -52,7 +53,7 @@ struct FUIImageAdjustmentData
 	UBOOL operator==(const FUIImageAdjustmentData& Other) const;
 };
 
-class UUIStyle_Data : public UObject
+class UUIStyle_Data : public UUIRoot
 {
 public:
 	FStringNoInit UIEditorControlClass;
@@ -69,7 +70,7 @@ public:
 	virtual UBOOL MatchesStyleData(UUIStyle_Data* Other) const;
 	virtual UBOOL ReferencesStyle(const UUIStyle* Style) const { return FALSE; }
 
-	DECLARE_ABSTRACT_CLASS(UUIStyle_Data,UObject,0,Engine)
+	DECLARE_ABSTRACT_CLASS(UUIStyle_Data,UUIRoot,0,Engine)
 	NO_DEFAULT_CONSTRUCTOR(UUIStyle_Data)
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
 };
