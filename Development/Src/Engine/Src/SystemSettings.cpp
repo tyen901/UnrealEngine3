@@ -78,6 +78,7 @@ FSystemSetting FSystemSettings::SystemSettings[] =
 	{ SST_BOOL, SSI_SCALABILITY, TEXT("QualityBloom"), &GSystemSettings.bAllowQualityBloom, &SimpleBool, TEXT("Gather depth of field and bloom with full-resolution samples.") },
 	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdSunHaze"), &GSystemSettings.bAllowTdSunHaze, &SimpleBool, TEXT("Enable sun haze.") },
 	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdTonemapping"), &GSystemSettings.bAllowTdTonemapping, &SimpleBool, TEXT("Enable the game tone mapping pass.") },
+	{ SST_BOOL, SSI_SCALABILITY, TEXT("TdMotionBlur"), &GSystemSettings.bAllowTdMotionBlur, &SimpleBool, TEXT("Whether to allow title motion blur.") },
 #endif
 	/** Whether to allow light shafts. */
 	{ SST_BOOL, SSI_SCALABILITY, TEXT( "bAllowLightShafts" ), &GSystemSettings.bAllowLightShafts, &SimpleBool, TEXT( "Whether to allow light shafts." ) },

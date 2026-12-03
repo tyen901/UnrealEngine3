@@ -264,6 +264,7 @@ public:
 	UBOOL bAllowQualityBloom;
 	UBOOL bAllowTdSunHaze;
 	UBOOL bAllowTdTonemapping;
+	UBOOL bAllowTdMotionBlur;
 #endif
 	/** Whether to allow light shafts.									*/
 	UBOOL   bAllowLightShafts;
