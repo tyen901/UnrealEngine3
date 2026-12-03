@@ -12,6 +12,7 @@
 #include "ScenePrivate.h"
 
 #if UE3_RETAIL_TD
+#include "ShadowVolumeRendering.h"
 
 FStaticMeshSceneProxy::FLODInfo::FLODInfo(const UStaticMeshComponent* InComponent,INT InLODIndex)
 	: Component(InComponent)
@@ -95,6 +96,7 @@ FStaticMeshSceneProxy::FStaticMeshSceneProxy(const UStaticMeshComponent* Compone
 	, bUseSelectedMaterial(Component->ShouldRenderSelected())
 	, MaterialViewRelevance(Component->GetMaterialViewRelevance())
 	, WireframeColor(Component->WireframeColor)
+	, ShadowVolumeLOD(INDEX_NONE)
 {
 	LODs.Empty(StaticMesh->LODModels.Num());
 	for (INT LODIndex = 0; LODIndex < StaticMesh->LODModels.Num(); ++LODIndex)
@@ -190,6 +192,77 @@ void FStaticMeshSceneProxy::DrawDecalElements(
 	}
 	RHISetScissorRect(FALSE, 0, 0, 0, 0);
 	Mark.Pop();
+}
+
+INT FStaticMeshSceneProxy::GetLOD(FLOAT Distance) const
+{
+	if (ForcedLodModel > 0)
+	{
+		return ForcedLodModel - 1;
+	}
+
+	const INT NumLODs = StaticMesh->LODModels.Num();
+	const FLOAT LODsPerUnit = static_cast<FLOAT>(NumLODs) / (StaticMesh->LODMaxRange * StaticMesh->LODDistanceRatio);
+	return Clamp(appTrunc(LODsPerUnit * Distance), 0, NumLODs - 1);
+}
+
+void FStaticMeshSceneProxy::DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+	const FLightSceneInfo& Light, UINT DPGIndex)
+{
+	if (!GetViewRelevance(&View).GetDPG(DPGIndex) || IsCollisionView(&View))
+	{
+		return;
+	}
+
+	const INT LODIndex = GetLOD((FVector(View.ViewOrigin) - PrimitiveSceneInfo->Bounds.Origin).Size());
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(LODIndex);
+	const FCachedShadowVolume* Volume = ShadowVolumeCache.Volumes.Find(&Light);
+	if (Volume && ShadowVolumeLOD != LODIndex)
+	{
+		DiscardShadowVolume(Light);
+		ShadowVolumeLOD = LODIndex;
+		Volume = NULL;
+	}
+
+	if (!Volume)
+	{
+		const INT NumTriangleIndices = LOD.IndexBuffer.Indices.Num();
+		ShadowVolumeCache.InitResource();
+		FCachedShadowVolume& NewVolume = ShadowVolumeCache.Volumes.Set(&Light, FCachedShadowVolume());
+		if (NumTriangleIndices)
+		{
+			const FVector4 LocalLightPosition = LocalToWorld.Inverse().TransformFVector4(Light.GetPosition());
+			TArray<FLOAT> PlaneDots;
+			PlaneDots.Add(NumTriangleIndices / 3);
+			CalcStaticShadowVolumePlaneDots(PlaneDots.GetTypedData(), LOD.IndexBuffer.Indices.GetTypedData(), NumTriangleIndices,
+				LocalLightPosition, &LOD.PositionVertexBuffer.VertexPosition(0), LOD.PositionVertexBuffer.GetStride());
+			TArray<WORD> VolumeIndices;
+			BuildShadowVolumeIndices(VolumeIndices, LOD.IndexBuffer.Indices.GetTypedData(), NumTriangleIndices,
+				LOD.Edges, LOD.NumVertices, PlaneDots.GetTypedData());
+			NewVolume.NumTriangles = VolumeIndices.Num() / 3;
+			if (NewVolume.NumTriangles)
+			{
+				NewVolume.IndexBuffer = CreateShadowVolumeIndexBuffer(VolumeIndices);
+			}
+		}
+		Volume = &NewVolume;
+	}
+
+	if (Volume->NumTriangles)
+	{
+		DrawInterface.DrawVolume(LOD.ShadowVertexFactory, Volume->IndexBuffer,
+			LocalToWorld, LOD.NumVertices * 2 - 1, Volume->NumTriangles);
+	}
+}
+
+void FStaticMeshSceneProxy::DiscardShadowVolume(const FLightSceneInfo& Light)
+{
+	ShadowVolumeCache.Volumes.Remove(&Light);
+}
+
+void FStaticMeshSceneProxy::OnDetachLight(const FLightSceneInfo* Light)
+{
+	DiscardShadowVolume(*Light);
 }
 
 FPrimitiveSceneProxy* UStaticMeshComponent::CreateSceneProxy()
