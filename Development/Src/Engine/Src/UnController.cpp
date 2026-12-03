@@ -1988,13 +1988,14 @@ AActor* APlayerController::GetViewTarget()
 /** Set the player controller to treat NewTarget as its new view target. */
 void APlayerController::SetViewTarget(class AActor* NewViewTarget, struct FViewTargetTransitionParams TransitionParams)
 {
-	// if we're being controlled by a director track, update it with the new viewtarget 
-	// so it returns to the proper viewtarget when it finishes.
+#if !UE3_RETAIL_TD
+	// If a director track is active, restore this target when it finishes.
 	UInterpTrackInstDirector* const Director = GetControllingDirector();
 	if (Director)
 	{
 		Director->OldViewTarget = NewViewTarget;
 	}
+#endif
 
 	// Player camera overrides player controller implementation
 	if( PlayerCamera )
@@ -2039,6 +2040,7 @@ void APlayerController::SetViewTarget(class AActor* NewViewTarget, struct FViewT
 
 
 
+#if !UE3_RETAIL_TD
 /**
  * Sets the Matinee director track instance that's currently possessing this player controller
  *
@@ -2058,6 +2060,7 @@ UInterpTrackInstDirector* APlayerController::GetControllingDirector()
 {
 	return ControllingDirTrackInst;
 }
+#endif
 
 
 #define DEBUG_LOS 0
@@ -2996,6 +2999,7 @@ UBOOL APlayerController::IsShowingSubtitles()
 	return GEngine->bSubtitlesEnabled;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Determine if this player has a peer connection for the given net id
  *
@@ -3018,7 +3022,6 @@ UBOOL APlayerController::HasPeerConnection(const struct FUniqueNetId& PeerNetId)
 	return FALSE;
 }
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Delay and then travel as the new host to the given URL
  *

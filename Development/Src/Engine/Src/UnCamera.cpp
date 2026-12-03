@@ -338,7 +338,9 @@ void ACamera::ApplyCameraModifiers(FLOAT DeltaTime, FTPOV& OutPOV)
 			// evaluate the animation at the new time
 			AnimInst->AdvanceAnim(DeltaTime, FALSE);
 
+#if !UE3_RETAIL_TD
 			if (!PCOwner->bBlockCameraAnimsFromOverridingPostProcess)
+#endif
 			{
 				// store PP settings in the inst for later application
 				AnimInst->LastPPSettings = AnimCameraActor->CamOverridePostProcess;

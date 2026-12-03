@@ -393,6 +393,7 @@ UBOOL FRenderTarget::ReadFloat16Pixels(FFloat16Color* OutImageData,ECubeFace Cub
 	for (INT Y = 0; Y < ImageHeight; Y++)
 	{
 		FFloat16Color* SourceData = ((FFloat16Color*)&SurfaceData(0)) + Y * ImageWidth;
+#if !UE3_RETAIL_TD
 		for (INT X = 0; X < ImageWidth; X++)
 		{
 			OutImageColors[ Y * ImageWidth + X ] = SourceData[X];
@@ -976,6 +977,7 @@ void FViewport::Draw( UBOOL bShouldPresent /*= TRUE */)
 				Player->Actor->bCameraCut = FALSE;
 			}
 		}
+#endif
 
 		// countdown the present delay, and then stop the movie at the end
 		// this doesn't need to be on rendering thread as long as we have a long enough delay (2 or 3 frames), because

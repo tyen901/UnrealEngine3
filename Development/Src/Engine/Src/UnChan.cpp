@@ -2322,9 +2322,11 @@ void UVoiceChannel::ReceivedBunch(FInBunch& Bunch)
 void UVoiceChannel::Tick(void)
 {
 #if WITH_UE3_NETWORKING
+#if !UE3_RETAIL_TD
 	// If the handshaking hasn't completed throw away all voice data
 	if (Connection->Actor &&
 		Connection->Actor->bHasVoiceHandshakeCompleted)
+#endif
 	{
 		// Try to append each packet in turn
 		for (INT Index = 0; Index < VoicePackets.Num(); Index++)

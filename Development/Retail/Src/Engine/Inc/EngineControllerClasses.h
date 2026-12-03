@@ -1087,7 +1087,6 @@ struct FInputMatchRequest
     TArrayNoInit<struct FInputEntry> Inputs;
     class AActor* MatchActor;
     FName MatchFuncName;
-    FScriptDelegate MatchDelegate;
     FName FailedFuncName;
     FName RequestName;
     INT MatchIdx;
@@ -1110,11 +1109,6 @@ struct FDebugTextInfo
     FLOAT TimeRemaining;
     FLOAT Duration;
     FColor TextColor;
-    BITFIELD bAbsoluteLocation:1;
-    BITFIELD bKeepAttachedToActor:1;
-    SCRIPT_ALIGN;
-    FVector OrigActorLocation;
-    class UFont* Font;
 
     /** Constructors */
     FDebugTextInfo() {}
@@ -1734,6 +1728,11 @@ public:
     class UPlayer* Player;
     class ACamera* PlayerCamera;
     class UClass* CameraClass;
+    class ADebugCameraController* DebugCameraControllerRef;
+    class UClass* DebugCameraControllerClass;
+    class UClass* PlayerOwnerDataStoreClass;
+    class UPlayerOwnerDataStore* CurrentPlayerData;
+    class UUIDataStore_PlayerSettings* CurrentPlayerSettings;
     BITFIELD bFrozen:1;
     BITFIELD bPressedJump:1;
     BITFIELD bDoubleJump:1;
@@ -1746,26 +1745,20 @@ public:
     BITFIELD bPendingDestroy:1;
     BITFIELD bWasSpeedHack:1;
     BITFIELD bWasSaturated:1;
+    BITFIELD bDynamicNetSpeed:1;
     BITFIELD bAimingHelp:1;
-    BITFIELD bCameraCut:1;
-    BITFIELD bClientSimulatingViewTarget:1;
-    BITFIELD bHasVoiceHandshakeCompleted:1;
     BITFIELD bCinematicMode:1;
-    BITFIELD bInteractiveMode:1;
     BITFIELD bCinemaDisableInputMove:1;
     BITFIELD bCinemaDisableInputLook:1;
-    BITFIELD bIgnoreNetworkMessages:1;
-    BITFIELD bShowKismetDrawText:1;
     BITFIELD bReplicateAllPawns:1;
     BITFIELD bIsUsingStreamingVolumes:1;
     BITFIELD bIsExternalUIOpen:1;
     BITFIELD bIsControllerConnected:1;
     BITFIELD bCheckSoundOcclusion:1;
-    BITFIELD bDebugCameraAnims:1;
-    BITFIELD bBlockCameraAnimsFromOverridingPostProcess:1;
     BITFIELD bLogHearSoundOverflow:1;
     BITFIELD bCheckRelevancyThroughPortals:1;
-    BITFIELD bDebugClientAdjustPosition:1;
+    BITFIELD bReceivedUniqueId:1;
+    BITFIELD bCanSeeLOI:1;
     FLOAT MaxResponseTime;
     FLOAT WaitDelay;
     class APawn* AcknowledgedPawn;
@@ -1777,7 +1770,6 @@ public:
     BYTE NetPlayerIndex;
     class AActor* ViewTarget;
     class APlayerReplicationInfo* RealViewTarget;
-    class UInterpTrackInstDirector* ControllingDirTrackInst;
     FLOAT FOVAngle;
     FLOAT DesiredFOV;
     FLOAT DefaultFOV;
@@ -1786,7 +1778,6 @@ public:
     FLOAT TargetEyeHeight;
     FRotator BlendedTargetViewRotation;
     class AHUD* myHUD;
-    class AHUD* mySecondaryHUD;
     class UClass* SavedMoveClass;
     class USavedMove* SavedMoves;
     class USavedMove* FreeMoves;
@@ -1800,11 +1791,19 @@ public:
     FLOAT MaxTimeMargin;
     FLOAT LastActiveTime;
     INT ClientCap;
-    FLOAT DynamicPingThreshold_DEPRECATED;
+    FLOAT DynamicPingThreshold;
     FLOAT LastPingUpdate;
+    FLOAT OldPing;
     FLOAT LastSpeedHackLog;
     struct FClientAdjustment PendingAdjustment;
+    FStringNoInit ProgressMessage[2];
+    FLOAT ProgressTimeOut;
+    FStringNoInit QuickSaveString;
+    FStringNoInit NoPauseMessage;
+    FStringNoInit ViewingFrom;
+    FStringNoInit OwnCamera;
     INT GroundPitch;
+    FVector OldFloor;
     class UCheatManager* CheatManager;
     class UClass* CheatClass;
     class UPlayerInput* PlayerInput;
@@ -1817,14 +1816,10 @@ public:
     TArrayNoInit<struct FUniqueNetId> VoiceMuteList;
     TArrayNoInit<struct FUniqueNetId> GameplayVoiceMuteList;
     TArrayNoInit<struct FUniqueNetId> VoicePacketFilter;
-    TArrayNoInit<struct FConnectedPeerInfo> ConnectedPeers;
-    TArrayNoInit<struct FUniqueNetId> BestNextHostPeers;
-    class UOnlineGameSearch* MigratedSearchToJoin;
     class UOnlineSubsystem* OnlineSub;
     TScriptInterface<class IInterface> VoiceInterface;
     class UUIDataStore_OnlinePlayerData* OnlinePlayerData;
     FLOAT InteractDistance;
-    FName DelayedJoinSessionName;
     TArrayNoInit<struct FInputMatchRequest> InputRequests;
     FLOAT LastBroadcastTime;
     FStringNoInit LastBroadcastString[4];
@@ -1838,10 +1833,7 @@ public:
     TArrayNoInit<class UAudioComponent*> HearSoundActiveComponents;
     TArrayNoInit<class UAudioComponent*> HearSoundPoolComponents;
     TArrayNoInit<class AActor*> HiddenActors;
-    FLOAT LastSpectatorStateSynchTime;
-    FScriptDelegate __OnMissingPeersUnregistered__Delegate;
     FScriptDelegate __CanUnpause__Delegate;
-    FScriptDelegate __InputMatchDelegate__Delegate;
     //## END PROPS PlayerController
 
     void SetNetSpeed(INT NewSpeed);
@@ -1887,7 +1879,6 @@ public:
     virtual void SetShowSubtitles(UBOOL bValue);
     virtual UBOOL IsShowingSubtitles();
     void ClientAddTextureStreamingLoc(FVector InLoc,FLOAT Duration,UBOOL bOverrideLocation);
-    virtual UBOOL HasPeerConnection(const struct FUniqueNetId& PeerNetId) const;
     virtual void LogOutBugItGoToLogFile(const FString& InScreenShotDesc,const FString& InGoString,const FString& InLocString);
     virtual void LogOutBugItAIGoToLogFile(const FString& InScreenShotDesc,const FString& InGoString,const FString& InLocString);
     DECLARE_FUNCTION(execSetNetSpeed)
@@ -2133,12 +2124,6 @@ public:
         P_FINISH;
         this->ClientAddTextureStreamingLoc(InLoc,Duration,bOverrideLocation);
     }
-    DECLARE_FUNCTION(execHasPeerConnection)
-    {
-        P_GET_STRUCT_REF(struct FUniqueNetId,PeerNetId);
-        P_FINISH;
-        *(UBOOL*)Result=this->HasPeerConnection(PeerNetId);
-    }
     DECLARE_FUNCTION(execLogOutBugItGoToLogFile)
     {
         P_GET_STR(InScreenShotDesc);
@@ -2224,10 +2209,6 @@ public:
         Parms.Space=Space;
         Parms.CustomPlaySpace=CustomPlaySpace;
         ProcessEvent(FindFunctionChecked(ENGINE_ClientPlayCameraAnim),&Parms);
-    }
-    void delegateInputMatchDelegate()
-    {
-        ProcessDelegate(ENGINE_InputMatchDelegate,&__InputMatchDelegate__Delegate,NULL);
     }
     UBOOL eventGetAchievementProgression(INT AchievementId,FLOAT& CurrentValue,FLOAT& MaxValue)
     {
@@ -2623,14 +2604,6 @@ public:
         appMemcpy(Parms.PlatformSpecificInfo,PlatformSpecificInfo,sizeof(Parms.PlatformSpecificInfo));
         ProcessEvent(FindFunctionChecked(ENGINE_PeerReceivedMigratedSession),&Parms);
     }
-    void delegateOnMissingPeersUnregistered(FName SessionName,struct FUniqueNetId PlayerID,UBOOL bWasSuccessful)
-    {
-        PlayerController_eventOnMissingPeersUnregistered_Parms Parms(EC_EventParm);
-        Parms.SessionName=SessionName;
-        Parms.PlayerID=PlayerID;
-        Parms.bWasSuccessful=bWasSuccessful ? FIRST_BITFIELD : FALSE;
-        ProcessDelegate(ENGINE_OnMissingPeersUnregistered,&__OnMissingPeersUnregistered__Delegate,&Parms);
-    }
     UBOOL eventMigrateNewHost()
     {
         PlayerController_eventMigrateNewHost_Parms Parms(EC_EventParm);
@@ -2729,17 +2702,6 @@ public:
 	virtual void UpdateHiddenComponents(const FVector& ViewLocation,TSet<UPrimitiveComponent*>& HiddenComponents) {}
 	virtual void HearNoise(AActor* NoiseMaker, FLOAT Loudness, FName NoiseType);
 
-	/**
-	 * Sets the Matinee director track instance that's currently possessing this player controller
-	 *
-	 * @param   NewControllingDirector    The director track instance that's now controlling this player controller (or NULL for none)
-	 */
-	void SetControllingDirector( UInterpTrackInstDirector* NewControllingDirector );
-
-	/**
-	 * Returns the Matinee director track that's currently possessing this player controller, or NULL for none
-	 */
-	UInterpTrackInstDirector* GetControllingDirector();
 
 };
 
@@ -2787,7 +2749,6 @@ AUTOGENERATE_FUNCTION(AController,-1,execIsLocalController);
 AUTOGENERATE_FUNCTION(AController,-1,execIsLocalPlayerController);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execLogOutBugItAIGoToLogFile);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execLogOutBugItGoToLogFile);
-AUTOGENERATE_FUNCTION(APlayerController,-1,execHasPeerConnection);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execClientAddTextureStreamingLoc);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsShowingSubtitles);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetShowSubtitles);
@@ -2893,7 +2854,6 @@ FNativeFunctionLookup GEngineAPlayerControllerNatives[] =
 { 
 	MAP_NATIVE(APlayerController, execLogOutBugItAIGoToLogFile)
 	MAP_NATIVE(APlayerController, execLogOutBugItGoToLogFile)
-	MAP_NATIVE(APlayerController, execHasPeerConnection)
 	MAP_NATIVE(APlayerController, execClientAddTextureStreamingLoc)
 	MAP_NATIVE(APlayerController, execIsShowingSubtitles)
 	MAP_NATIVE(APlayerController, execSetShowSubtitles)

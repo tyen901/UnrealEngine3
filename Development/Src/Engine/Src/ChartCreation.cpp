@@ -160,6 +160,7 @@ void UEngine::TickFPSChart( FLOAT DeltaSeconds )
 	}
 	LastTime = CurrentTime;
 
+#if !UE3_RETAIL_TD
 	if (GEngine->GamePlayers.Num())
 	{
 		ULocalPlayer* Player = GEngine->GamePlayers(0);
@@ -178,6 +179,8 @@ void UEngine::TickFPSChart( FLOAT DeltaSeconds )
 			return;
 		}
 	}
+
+#endif
 
 	// now gather some stats on what this frame was bound by (game, render, gpu)
 	extern DWORD GGameThreadTime;
