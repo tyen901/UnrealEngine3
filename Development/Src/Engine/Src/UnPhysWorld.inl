@@ -274,12 +274,3 @@ void AWorldInfo::ClearObjectPools()
 	GWorld->AnimTreePool.Empty();
 }
 
-void AWorldInfo::SetLevelRBGravity(FVector NewGrav)
-{
-#if UE3_GENERIC_EDITOR || WITH_NOVODEX
-	if(GWorld->RBPhysScene)
-	{
-		GWorld->RBPhysScene->SetGravity(NewGrav);
-	}
-#endif // WITH_NOVODEX
-}

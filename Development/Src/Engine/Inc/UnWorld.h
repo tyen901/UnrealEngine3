@@ -847,7 +847,9 @@ public:
 	 * @param MessageType type of the message bunch
 	 * @param Bunch bunch containing the data for the message type read from the connection
 	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch);
+#endif
 
 	/**
 	 * Welcomes a player to the server, after passing PreLogin

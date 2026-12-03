@@ -477,7 +477,9 @@ UBOOL GShowMemorySummaryStats = FALSE;
 /** Whether to show the level stats */
 static UBOOL GShowLevelStats = FALSE;
 /** Whether to show overhead view of streaming volumes */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 UBOOL GShowLevelStatusMap = FALSE;
+#endif
 /** Whether to show the CPU thread and GPU frame times */
 UBOOL GShowUnitTimes = FALSE;
 /** Whether to show the CPU thread and GPU max frame times */
@@ -3948,12 +3950,14 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GShowLevelStats ^= TRUE;
 			return TRUE;
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Check for Level status map
 		else if (ParseCommand(&Temp,TEXT("LEVELMAP")))
 		{
 			GShowLevelStatusMap ^= TRUE;
 			return TRUE;
 		}
+#endif
 		// Check for idle times.
 		else if (ParseCommand(&Temp,TEXT("UNIT")))
 		{
@@ -5701,6 +5705,7 @@ UPostProcessChain* UEngine::GetDefaultPostProcessChain()
 	return DefaultPostProcess; 
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Returns the post process chain to be used with the world. 
  */
@@ -5727,6 +5732,7 @@ UPostProcessChain* UEngine::GetWorldPostProcessChain()
 
 	return PostProcessChain;
 }
+#endif
 
 /**
  * Queue up view "slave" locations to the streaming system. These locations will be added properly at the next call to AddViewInformation,
@@ -6396,6 +6402,7 @@ FColor GetColorForLevelStatus(INT Status)
 	return Color;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** Transforms a location in 3D space into 'map space', in 2D */
 static FVector2D TransformLocationToMap(FVector2D TopLeftPos, FVector2D BottomRightPos, FVector2D MapOrigin, const FVector2D& MapSize, FVector Loc)
 {
@@ -6707,6 +6714,8 @@ void DrawLevelStatusMap(FCanvas* Canvas, const FVector2D& MapOrigin, const FVect
 		}
 	}
 }
+
+#endif
 
 /**
  *	Render the level stats
@@ -8091,8 +8100,10 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 #endif
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Draw top-down streaming level map
 	DrawLevelStatusMap( Canvas, FVector2D(512,128), FVector2D(512,512), ViewLocation, ViewRotation );
+#endif
 
 	// Render the stat chart.
 	if(GStatChart)
@@ -8328,6 +8339,7 @@ IMPLEMENT_CLASS(ALightmassCharacterIndirectDetailVolume);
 IMPLEMENT_CLASS(ULightmappedSurfaceCollection);
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /*-----------------------------------------------------------------------------
 	AMassiveLODOverrideVolume
 -----------------------------------------------------------------------------*/
@@ -8364,6 +8376,7 @@ void AMassiveLODOverrideVolume::UpdateComponentsInternal( UBOOL bCollisionUpdate
 		WorldVolumes.AddUniqueItem(this);
 	}
 }
+#endif
 
 IMPLEMENT_CLASS(UHttpBaseInterface);
 IMPLEMENT_CLASS(UHttpRequestInterface);

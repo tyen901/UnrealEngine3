@@ -76,41 +76,11 @@ void AActor::AutonomousPhysics(FLOAT DeltaSeconds)
 //======================================================================================
 // Gravity Accessors
 
-/**
- * Returns the Z component of the current world gravity and initializes it to the default
- * gravity if called for the first time.
- *
- * @return Z component of current world gravity.
- */
-FLOAT AWorldInfo::GetGravityZ()
-{
-	if ( WorldGravityZ == 0.f )
-	{
-		// initialize
-		if ( GlobalGravityZ != 0.f )
-			WorldGravityZ = GlobalGravityZ;
-		else
-			WorldGravityZ = DefaultGravityZ;
-	}
-	return WorldGravityZ;
-}
-
 /** returns terminal velocity (max speed while falling) for this actor.  Unless overridden, it returns the TerminalVelocity of the PhysicsVolume in which this actor is located.
 */
 FLOAT AActor::GetTerminalVelocity()
 {
 	return PhysicsVolume ? PhysicsVolume->TerminalVelocity : ((APhysicsVolume *)(APhysicsVolume::StaticClass()->GetDefaultActor()))->TerminalVelocity;
-}
-
-/**
- * Returns the Z component of the current world gravity and initializes it to the default
- * gravity if called for the first time.
- *
- * @return Z component of current world gravity.
- */
-FLOAT AWorldInfo::GetRBGravityZ()
-{
-	return GetGravityZ() * RBPhysicsGravityScaling;
 }
 
 FLOAT APhysicsVolume::GetGravityZ()

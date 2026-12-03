@@ -1866,6 +1866,34 @@ public:
 	TArray<FStaticTerrainLayerWeightParameter> TerrainLayerWeightParameters;
 #endif
 
+#if UE3_RETAIL_TD
+	const FStaticSwitchParameter* FindSwitchParameter(FName Name) const
+	{
+		for (INT Index = 0; Index < StaticSwitchParameters.Num(); ++Index)
+		{
+			const FStaticSwitchParameter& Parameter = StaticSwitchParameters(Index);
+			if (Parameter.ParameterName == Name)
+			{
+				return &Parameter;
+			}
+		}
+		return NULL;
+	}
+
+	const FStaticComponentMaskParameter* FindComponentMaskParameter(FName Name) const
+	{
+		for (INT Index = 0; Index < StaticComponentMaskParameters.Num(); ++Index)
+		{
+			const FStaticComponentMaskParameter& Parameter = StaticComponentMaskParameters(Index);
+			if (Parameter.ParameterName == Name)
+			{
+				return &Parameter;
+			}
+		}
+		return NULL;
+	}
+#endif
+
 	FStaticParameterSet() :
 		BaseMaterialId(0, 0, 0, 0)
 	{

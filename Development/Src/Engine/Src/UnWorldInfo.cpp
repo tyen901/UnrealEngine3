@@ -1,0 +1,250 @@
+/*=============================================================================
+	UnWorldInfo.cpp: WorldInfo lifecycle and native registration.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+
+void AWorldInfo::SetZone( UBOOL bTest, UBOOL bForceRefresh )
+{
+}
+
+void AWorldInfo::SetVolumes(const TArray<AVolume*>& Volumes)
+{
+}
+
+void AWorldInfo::SetVolumes()
+{
+}
+
+FLOAT AWorldInfo::GetGravityZ()
+{
+	if ( WorldGravityZ == 0.f )
+	{
+		// initialize
+		if ( GlobalGravityZ != 0.f )
+			WorldGravityZ = GlobalGravityZ;
+		else
+			WorldGravityZ = DefaultGravityZ;
+	}
+	return WorldGravityZ;
+}
+
+FLOAT AWorldInfo::GetRBGravityZ()
+{
+	return GetGravityZ() * RBPhysicsGravityScaling;
+}
+
+void AWorldInfo::ForceGarbageCollection( UBOOL bForcePurge/*=FALSE*/ )
+{
+	GWorld->TimeSinceLastPendingKillPurge = 1.f + GEngine->TimeBetweenPurgingPendingKillObjects;
+	GWorld->FullPurgeTriggered = GWorld->FullPurgeTriggered || bForcePurge;
+}
+
+void AWorldInfo::VerifyNavList()
+{
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UWorld::VerifyNavList( *FString::Printf(TEXT("From script...")) );
+#endif
+}
+
+void AWorldInfo::SetLevelRBGravity(FVector NewGrav)
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) || UE3_GENERIC_EDITOR || WITH_NOVODEX
+	if(GWorld->RBPhysScene)
+	{
+		GWorld->RBPhysScene->SetGravity(NewGrav);
+	}
+#endif
+}
+
+void AWorldInfo::LoadSecondaryLevels()
+{
+	check(GIsEditor);
+	if (GIsUCC || GIsAsyncLoading)
+	{
+		return;
+	}
+
+	for (INT LevelIndex = 0; LevelIndex < StreamingLevels.Num(); ++LevelIndex)
+	{
+		ULevelStreaming* StreamingLevel = StreamingLevels(LevelIndex);
+		UPackage* LevelPackage = StreamingLevel
+			? UObject::LoadPackage(NULL, *StreamingLevel->PackageName.ToString(), LOAD_None)
+			: NULL;
+		if (LevelPackage)
+		{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if ((LevelPackage->PackageFlags & PKG_PlayInEditor) &&
+				!(GetOutermost()->PackageFlags & PKG_PlayInEditor))
+			{
+				appErrorf(*LocalizeUnrealEd("CannotOpenPIEMapsForEditing"));
+			}
+#endif
+			UWorld* LoadedWorld = FindObjectChecked<UWorld>(LevelPackage, TEXT("TheWorld"));
+			check(LoadedWorld->GetLinker());
+			LoadedWorld->GetLinker()->Preload(LoadedWorld);
+			check(LoadedWorld->PersistentLevel);
+			StreamingLevel->LoadedLevel = LoadedWorld->PersistentLevel;
+		}
+		else
+		{
+			StreamingLevels.Remove(LevelIndex--);
+			MarkPackageDirty();
+		}
+	}
+}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void AWorldInfo::PostLoad()
+{
+	Super::PostLoad();
+	bBlockActors = TRUE;
+	DefaultPostProcessSettings.Scene_Desaturation =
+		Clamp(DefaultPostProcessSettings.Scene_Desaturation, -1.f, 1.f);
+}
+
+void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	if (GIsEditor)
+	{
+		GWorld->FlushLevelStreaming();
+		for (INT LevelIndex = 0; LevelIndex < StreamingLevels.Num(); ++LevelIndex)
+		{
+			ULevelStreaming* Level = StreamingLevels(LevelIndex);
+			if (Level && Level->LoadedLevel && Level->bIsVisible)
+			{
+				GWorld->RemoveFromWorld(Level);
+			}
+		}
+		GWorld->FlushLevelStreaming();
+		if (GCallbackEvent)
+		{
+			GCallbackEvent->Send(CALLBACK_WorldChange);
+		}
+	}
+	DefaultPostProcessSettings.Scene_Desaturation =
+		Clamp(DefaultPostProcessSettings.Scene_Desaturation, -1.f, 1.f);
+	PackedLightAndShadowMapTextureSize =
+		Clamp<UINT>(appRoundUpToPowerOfTwo(PackedLightAndShadowMapTextureSize), 512, 4096);
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void FTdPostProcessModifier::Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result) const
+{
+	Result.Bloom_Scale = Base.Bloom_Scale + Bloom_Scale;
+	Result.DOF_FalloffExponent = Base.DOF_FalloffExponent + DOF_FalloffExponent;
+	Result.DOF_BlurKernelSize = Base.DOF_BlurKernelSize + DOF_BlurKernelSize;
+	Result.DOF_MaxNearBlurAmount = Base.DOF_MaxNearBlurAmount + DOF_MaxNearBlurAmount;
+	Result.DOF_MaxFarBlurAmount = Base.DOF_MaxFarBlurAmount + DOF_MaxFarBlurAmount;
+	Result.DOF_FocusInnerRadius = Base.DOF_FocusInnerRadius + DOF_FocusInnerRadius;
+	Result.DOF_FocusDistance = Base.DOF_FocusDistance + DOF_FocusDistance;
+	Result.DOF_AutofocusMaxDistance = Base.DOF_AutofocusMaxDistance + DOF_AutofocusMaxDistance;
+	Result.DOF_AutofocusSpeed = Base.DOF_AutofocusSpeed + DOF_AutofocusSpeed;
+	Result.MotionBlur_MaxVelocity = Base.MotionBlur_MaxVelocity + MotionBlur_MaxVelocity;
+	Result.MotionBlur_Amount = Base.MotionBlur_Amount + MotionBlur_Amount;
+	Result.MotionBlur_CameraRotationThreshold = Base.MotionBlur_CameraRotationThreshold + MotionBlur_CameraRotationThreshold;
+	Result.MotionBlur_CameraTranslationThreshold = Base.MotionBlur_CameraTranslationThreshold + MotionBlur_CameraTranslationThreshold;
+	Result.Scene_Desaturation = Base.Scene_Desaturation + Scene_Desaturation;
+	Result.Scene_HighLights = Base.Scene_HighLights + Scene_HighLights;
+	Result.Scene_MidTones = Base.Scene_MidTones + Scene_MidTones;
+	Result.Scene_Shadows = Base.Scene_Shadows + Scene_Shadows;
+	Result.HazeColor = Base.HazeColor + HazeColor;
+	Result.HazeAngleCurve = Base.HazeAngleCurve + HazeAngleCurve;
+	Result.HazeAngleStart = Base.HazeAngleStart + HazeAngleStart;
+	Result.HazeDistanceCurve = Base.HazeDistanceCurve + HazeDistanceCurve;
+	Result.HazeDistanceDivider = Base.HazeDistanceDivider + HazeDistanceDivider;
+	Result.HazeAngleClampHigh = Base.HazeAngleClampHigh + HazeAngleClampHigh;
+	Result.HazeTotalClampCloseHigh = Base.HazeTotalClampCloseHigh + HazeTotalClampCloseHigh;
+	Result.HazeTotalClampFarHigh = Base.HazeTotalClampFarHigh + HazeTotalClampFarHigh;
+	Result.HazeTotalClampFarDistance = Base.HazeTotalClampFarDistance + HazeTotalClampFarDistance;
+	Result.HazeMultiplier = Base.HazeMultiplier + HazeMultiplier;
+	Result.HazeTotalClampLow = Base.HazeTotalClampLow + HazeTotalClampLow;
+	Result.Scene_ExposureManual = Base.Scene_ExposureManual + Scene_ExposureManual;
+	Result.Scene_ExposureSpeedUp = Base.Scene_ExposureSpeedUp + Scene_ExposureSpeedUp;
+	Result.Scene_ExposureSpeedDown = Base.Scene_ExposureSpeedDown + Scene_ExposureSpeedDown;
+	Result.Scene_ExposureHigh = Base.Scene_ExposureHigh + Scene_ExposureHigh;
+	Result.Scene_ExposureLow = Base.Scene_ExposureLow + Scene_ExposureLow;
+	Result.TdMotionBlurAmount = Base.TdMotionBlurAmount + TdMotionBlurAmount;
+	Result.TdMotionBlurStartPlayerSpeed = Base.TdMotionBlurStartPlayerSpeed + TdMotionBlurStartPlayerSpeed;
+
+	for (INT Index = 0; Index < ARRAY_COUNT(Curves.Ms); ++Index)
+	{
+		Result.Curves.Ms[Index] = Curves.Ms[Index] + Base.Curves.Ms[Index] - FVector(1.f, 1.f, 1.f);
+		Result.Curves.Bs[Index] = Curves.Bs[Index] + Base.Curves.Bs[Index];
+	}
+}
+
+FPostProcessSettings AWorldInfo::GetModifiedPostProcessSettings()
+{
+	// The script getter returns the fields written by the modifier, not the volume sample.
+	FPostProcessSettings Settings{};
+	Settings.DOF_ModulateBlurColor = FColor(0u);
+	Settings.DOF_FocusPosition = FVector(0.f);
+	Settings.HazeSunLocation = FVector(0.f);
+	Settings.TdMotionBlurForcedDirection = FVector(0.f);
+	DefaultPostProcessSettingsModifierPC.Apply(DefaultPostProcessSettings, Settings);
+	return Settings;
+}
+
+namespace
+{
+const Native* FindWorldInfoNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+#define WORLD_INFO_NATIVE(Function) { TEXT("intAWorldInfoexec" #Function), static_cast<Native>(&AWorldInfo::exec##Function) },
+		WORLD_INFO_NATIVE(DoMemoryTracking)
+		WORLD_INFO_NATIVE(IsPlayingDemo)
+		WORLD_INFO_NATIVE(IsRecordingDemo)
+		WORLD_INFO_NATIVE(GetDetailMode)
+		WORLD_INFO_NATIVE(GetMapName)
+		WORLD_INFO_NATIVE(SetMapInfo)
+		WORLD_INFO_NATIVE(GetMapInfo)
+		WORLD_INFO_NATIVE(SetSeamlessTravelMidpointPause)
+		WORLD_INFO_NATIVE(IsInSeamlessTravel)
+		WORLD_INFO_NATIVE(SeamlessTravel)
+		WORLD_INFO_NATIVE(CommitMapChange)
+		WORLD_INFO_NATIVE(IsMapChangeReady)
+		WORLD_INFO_NATIVE(IsPreparingMapChange)
+		WORLD_INFO_NATIVE(PrepareMapChange)
+		WORLD_INFO_NATIVE(NotifyMatchStarted)
+		WORLD_INFO_NATIVE(AllPawns)
+		WORLD_INFO_NATIVE(AllControllers)
+		WORLD_INFO_NATIVE(NavigationPointCheck)
+		WORLD_INFO_NATIVE(RadiusNavigationPoints)
+		WORLD_INFO_NATIVE(AllNavigationPoints)
+		WORLD_INFO_NATIVE(GetAddressURL)
+		WORLD_INFO_NATIVE(VerifyNavList)
+		WORLD_INFO_NATIVE(ForceGarbageCollection)
+		WORLD_INFO_NATIVE(IsPlayInEditor)
+		WORLD_INFO_NATIVE(IsConsoleBuild)
+		WORLD_INFO_NATIVE(IsDemoBuild)
+		WORLD_INFO_NATIVE(GetLocalURL)
+		WORLD_INFO_NATIVE(SetLevelRBGravity)
+		WORLD_INFO_NATIVE(GetGameSequence)
+		WORLD_INFO_NATIVE(GetGravityZ)
+		WORLD_INFO_NATIVE(GetModifiedPostProcessSettings)
+#undef WORLD_INFO_NATIVE
+	};
+
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailWorldInfoRegistrant(INT& Lookup)
+{
+	AWorldInfo::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindWorldInfoNative);
+}
+#endif

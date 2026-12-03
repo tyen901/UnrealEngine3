@@ -525,6 +525,7 @@ UBOOL UWorld::PreSaveRoot(const TCHAR* Filename, TArray<FString>& AdditionalPack
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// construct the list of objects referenced by Actors that will be destroyed on the client because they have bStatic and bNoDelete == FALSE
 	WorldInfo->ClientDestroyedActorContent.Reset();
 	for (INT i = 0; i < PersistentLevel->Actors.Num(); i++)
@@ -579,6 +580,7 @@ UBOOL UWorld::PreSaveRoot(const TCHAR* Filename, TArray<FString>& AdditionalPack
 			}
 		}
 	}
+#endif
 
 	// Update components and keep track off whether we need to clean them up afterwards.
 	UBOOL bCleanupIsRequired = PersistentLevel->bAreComponentsCurrentlyAttached == FALSE;
@@ -3060,7 +3062,11 @@ void UWorld::SetGameInfo(const FURL& InURL)
 		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
 
 		// Get the GameInfo class. Start by using the default game type.  It may be overridden by settings below
-		UClass* GameClass=Info->DefaultGameType;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UClass* GameClass = NULL;
+#else
+		UClass* GameClass = Info->DefaultGameType;
+#endif
 
 		// If there is a GameType parameter allow it to override the default game type
 		if ( GameParam[0] )
@@ -3089,7 +3095,7 @@ void UWorld::SetGameInfo(const FURL& InURL)
 		{
 			GameClass = AGameInfo::StaticClass();
 		}
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 		else if ( Info->IsPlayInEditor() && Info->GameTypeForPIE )
 		{
 			GameClass = Info->GameTypeForPIE;
@@ -3293,6 +3299,9 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
  **/
 void AWorldInfo::DoMemoryTracking()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	GEngine->Exec(TEXT("MemLeakCheck"));
+#else
 #if ENABLE_MEM_TAGGING
 		debugf(TEXT("**** MemTagUpdate ****"));
 		GEngine->Exec(TEXT("MEMTAG_UPDATE"));
@@ -3301,6 +3310,7 @@ void AWorldInfo::DoMemoryTracking()
 		// we always want to dump out the data
 		debugf(TEXT("**** MemLeakCheck ****"));
 		GEngine->Exec( TEXT("MemLeakCheck") );
+#endif
 }
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -3682,7 +3692,9 @@ void UWorld::ResetNavList()
 	// tada!
 	GetWorldInfo()->NavigationPointList = NULL;
 	GetWorldInfo()->CoverList = NULL;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	GetWorldInfo()->PylonList = NULL;
+#endif
 }
 
 AActor* UWorld::FindActorByGuid(FGuid &Guid, UClass* InClass)
@@ -4250,6 +4262,7 @@ void UWorld::NotifyAcceptedPeerConnection( class UNetConnection* Connection )
  * @param MessageType type of the message bunch
  * @param Bunch bunch containing the data for the message type read from the connection
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UWorld::NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch)
 {
 	check(Connection != NULL && Connection->Driver->bIsPeer);
@@ -4499,6 +4512,7 @@ void UWorld::NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageTy
 			debugf(NAME_DevNet, TEXT("UWorld --- Unknown/unexpected peer control message type=%d"),MessageType);
 	};
 }
+#endif
 
 /**
  * Welcomes a player to the server, after passing PreLogin
@@ -6591,6 +6605,7 @@ void AWorldInfo::SetMapInfo(UMapInfo* NewMapInfo)
 	CurrentWorldInfo->MyMapInfo = NewMapInfo;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Sets the volume scale for music only (excludes sound effects). For Mobile, these are
  * mp3 files, for PC/Console these are any AudioComponents where "bIsMusic" is true.
@@ -6761,6 +6776,7 @@ void AWorldInfo::execIsMenuLevel( FFrame& Stack, RESULT_DECL )
 
 	*(UBOOL*)Result = GWorld? GWorld->GetWorldInfo()->IsMenuLevel() : FALSE;
 }
+#endif
 
 /** @return Allows non-actor derived classes to get access to the world info easily */
 AWorldInfo* AWorldInfo::GetWorldInfo(void)
@@ -6822,6 +6838,7 @@ UBOOL AWorldInfo::BeginHostMigration()
 }
 
 #endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** 
  * Update the current host migration progress
  * 
@@ -6847,6 +6864,7 @@ void AWorldInfo::ToggleHostMigration(UBOOL bEnabled)
 
 	PeerHostMigration.bHostMigrationEnabled = bEnabled;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	ULevelStreaming* implementation.
@@ -6896,6 +6914,7 @@ UBOOL ULevelStreaming::ShouldBeVisible( const FVector& ViewLocation )
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** Get a bounding box around the streaming volumes associated with this LevelStreaming object */
 FBox ULevelStreaming::GetStreamingVolumeBounds()
 {
@@ -6931,6 +6950,7 @@ FBox ULevelStreaming::GetStreamingVolumeBounds()
 
 	return Bounds;
 }
+#endif
 
 void ULevelStreaming::PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent)
 {
@@ -6945,6 +6965,7 @@ void ULevelStreaming::PostEditChangeChainProperty(FPropertyChangedChainEvent& Pr
 				GWorld->UpdateLevelStreaming();
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			else if( PropertyName == TEXT( "DrawColor" ) )
 			{
 				// Make sure the level's DrawColor change is applied immediately by reattaching the
@@ -6965,6 +6986,7 @@ void ULevelStreaming::PostEditChangeChainProperty(FPropertyChangedChainEvent& Pr
 					}
 				}
 			}
+#endif
 		}
 	}
 
@@ -7017,6 +7039,7 @@ UBOOL ULevelStreamingDistance::ShouldBeLoaded( const FVector& ViewLocation )
 
 
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Returns whether this level should be present in memory which in turn tells the 
  * streaming code to stream it in. Please note that a change in value from FALSE 
@@ -7041,6 +7064,7 @@ UBOOL ULevelStreamingAlwaysLoaded::ShouldBeLoaded( const FVector& ViewLocation )
 
 	return TRUE;
 }
+#endif
 
 #endif
 
@@ -7162,6 +7186,7 @@ void UWorld::DumpCoverStats()
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL AWorldInfo::RegisterAttractor(AWorldAttractor* Attractor)
 {
 	if(!Attractor->HasAnyFlags(RF_ClassDefaultObject))
@@ -7202,3 +7227,4 @@ AWorldAttractorIter AWorldInfo::GetAttractorIter()
 {
 	return AWorldAttractorIter(WorldAttractors);
 }
+#endif

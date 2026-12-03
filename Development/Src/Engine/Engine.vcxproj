@@ -125,6 +125,7 @@
     <ClCompile Include="Src\LUTBlender.cpp" />
     <ClCompile Include="Src\MallocProfilerEx.cpp" />
     <ClCompile Include="Src\Material.cpp" />
+    <ClCompile Include="Src\MaterialExpressionCore.cpp" />
     <ClCompile Include="Src\MaterialExpressions.cpp" />
     <ClCompile Include="Src\MaterialInstance.cpp" />
     <ClCompile Include="Src\MaterialInstanceConstant.cpp" />
@@ -198,6 +199,9 @@
     <ClCompile Include="Src\UnActorComponent.cpp" />
     <ClCompile Include="Src\UnActorFactory.cpp" />
     <ClCompile Include="Src\UnAnimLifecycle.cpp" />
+    <ClCompile Include="Src\UnAnimPose.cpp" />
+    <ClCompile Include="Src\UnAnimSequence.cpp" />
+    <ClCompile Include="Src\UnAnimSet.cpp" />
     <ClCompile Include="Src\UnAnimPlay.cpp" />
     <ClCompile Include="Src\UnAnimTree.cpp" />
     <ClCompile Include="Src\UnAnimTreeDraw.cpp" />
@@ -314,6 +318,7 @@
     <ClCompile Include="Src\UnURL.cpp" />
     <ClCompile Include="Src\UnVehicle.cpp" />
     <ClCompile Include="Src\UnWorld.cpp" />
+    <ClCompile Include="Src\UnWorldInfo.cpp" />
     <ClCompile Include="Src\VertexFactory.cpp" />
     <ClCompile Include="Src\UnNovodexLibs.cpp" />
     <ClCompile Include="Src\UnNovodexSupport.cpp" />

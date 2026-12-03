@@ -18,6 +18,9 @@ struct FRawAnimSequenceTrack
 	TArray<FVector> PosKeys;
 	/** Rotation keys. */
 	TArray<FQuat> RotKeys;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	TArray<FLOAT> KeyTimes;
+#endif
 
 	// Serializer.
 	friend FArchive& operator<<( FArchive& Ar, FRawAnimSequenceTrack& T )
@@ -25,12 +28,16 @@ struct FRawAnimSequenceTrack
 		T.PosKeys.BulkSerialize(Ar);
 		T.RotKeys.BulkSerialize(Ar);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Ar << T.KeyTimes;
+#else
 		// Support for legacy content.
 		if( Ar.IsLoading() && Ar.Ver() < VER_RAW_ANIMDATA_REDUX )
 		{
 			TArray<FLOAT> KeyTimes;
 			KeyTimes.BulkSerialize(Ar);
 		}
+#endif
 
 		return Ar;
 	}

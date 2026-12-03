@@ -666,6 +666,29 @@ class UAnimSequence : public UObject
 {
 public:
     //## BEGIN PROPS AnimSequence
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FName SequenceName;
+    TArrayNoInit<FAnimNotifyEvent> Notifies;
+    FLOAT SequenceLength;
+    INT NumFrames;
+    FLOAT RateScale;
+    BITFIELD bNoLoopingInterpolation:1;
+    BITFIELD bIgnoreInitialRootOffset:1;
+    BITFIELD bUsesHiMem:1;
+    TArrayNoInit<FRawAnimSequenceTrack> RawAnimData;
+    TArrayNoInit<FTranslationTrack> TranslationData;
+    TArrayNoInit<FRotationTrack> RotationData;
+    class UAnimationCompressionAlgorithm* CompressionScheme;
+    BYTE TranslationCompressionFormat;
+    BYTE RotationCompressionFormat;
+    SCRIPT_ALIGN;
+    TArrayNoInit<INT> CompressedTrackOffsets;
+    TArrayNoInit<BYTE> CompressedByteStream;
+    const INT* CompressedOffsetPtr;
+    const BYTE* CompressedStreamPtr;
+    INT CompressedStreamSize;
+    INT LapsMirror;
+#else
     FName SequenceName;
     TArrayNoInit<struct FAnimNotifyEvent> Notifies;
     TArrayNoInit<class UAnimMetaData*> MetaData;
@@ -707,8 +730,10 @@ public:
     INT CompressCommandletVersion;
 #endif // WITH_EDITORONLY_DATA
     FLOAT UseScore;
+#endif
     //## END PROPS AnimSequence
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual FLOAT GetNotifyTimeByClass(class UClass* NotifyClass,FLOAT PlayRate=1.000000,FLOAT StartPosition=-1.000000,class UAnimNotify** out_Notify=NULL,FLOAT* out_Duration=NULL);
     DECLARE_FUNCTION(execGetNotifyTimeByClass)
     {
@@ -720,6 +745,7 @@ public:
         P_FINISH;
         *(FLOAT*)Result=this->GetNotifyTimeByClass(NotifyClass,PlayRate,StartPosition,pout_Notify ? &out_Notify : NULL,pout_Duration ? &out_Duration : NULL);
     }
+#endif
     DECLARE_CLASS(UAnimSequence,UObject,0,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
@@ -1967,7 +1993,7 @@ public:
     class USkeletalMeshComponent* SkelComponent;
     TArrayNoInit<class UAnimNodeBlendBase*> ParentNodes;
     FName NodeName;
-    TArrayNoInit<FBoneAtom> CachedBoneAtoms;
+    TArrayNoInit<FAnimNodeBoneAtom> CachedBoneAtoms;
     FAnimNodeBoneAtom CachedRootMotionDelta;
     INT bCachedHasRootMotion;
     BITFIELD bRelevant:1;
@@ -2311,7 +2337,7 @@ public:
 	virtual void BuildParentNodesArray();
 	virtual void BuildTickArray(TArray<UAnimNode*>& OutTickArray);
 
-	FORCEINLINE FLOAT	GetBlendWeight(FLOAT ChildWeight);
+	FLOAT	GetBlendWeight(FLOAT ChildWeight);
 	FORCEINLINE void	SetBlendTypeWeights();
 	virtual void GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
 	virtual void GetChildBoneAtoms( INT ChildIdx, FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys );
@@ -2365,7 +2391,9 @@ public:
 	 * 
 	 * @return	Number of new addition to OutCurveKeys
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual INT BlendCurveWeights(const FArrayCurveKeyArray& InChildrenCurveKeys, FCurveKeyArray& OutCurveKeys);
+#endif
 
 protected:
 	/** 
@@ -2940,7 +2968,9 @@ public:
 	 *	This is to avoid keeping cached result on memory once it ticks. 
 	 *	It will release cache result if this returns FALSE
 	 **/
-	virtual UBOOL ShouldKeepCachedResult();	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual UBOOL ShouldKeepCachedResult();
+#endif	
 
 	/** AnimSets have been updated, update all animations */
 	virtual void AnimSetsUpdated();
@@ -3021,7 +3051,7 @@ public:
 #endif
 
 	/** Update animation usage **/
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void UpdateAnimationUsage( FLOAT DeltaSeconds );
 #endif	//#if !FINAL_RELEASE
 
@@ -4847,7 +4877,13 @@ public:
 
 struct FAnimSetMeshLinkup
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FGuid SkelMeshLinkupGUID;
+#endif
     TArrayNoInit<INT> BoneToTrackTable;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    TArrayNoInit<BYTE> BoneUseAnimTranslation;
+#endif
 
 		/** Reset this linkup and re-create between the provided skeletal mesh and anim set. */
 		void BuildLinkup(USkeletalMesh* InSkelMesh, UAnimSet* InAnimSet);
@@ -4861,6 +4897,11 @@ public:
     BITFIELD bAnimRotationOnly:1;
     TArrayNoInit<FName> TrackBoneNames;
     TArrayNoInit<class UAnimSequence*> Sequences;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    TArrayNoInit<FAnimSetMeshLinkup> LinkupCache;
+    TArrayNoInit<FName> UseTranslationBoneNames;
+    FName PreviewSkelMeshName;
+#else
     TMap< FName,INT > SequenceCache;
     TArrayNoInit<struct FAnimSetMeshLinkup> LinkupCache;
     TMap< FName,INT > SkelMesh2LinkupCache;
@@ -4870,13 +4911,16 @@ public:
     TArrayNoInit<FName> ForceMeshTranslationBoneNames;
     FName PreviewSkelMeshName;
     FName BestRatioSkelMeshName;
+#endif
     //## END PROPS AnimSet
 
     DECLARE_CLASS(UAnimSet,UObject,0,Engine)
 	// UObject interface
 	virtual void PreSave();
 	virtual void PostLoad();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void BeginDestroy();
+#endif
 	
 	// UAnimSet interface
 	/**
@@ -5107,7 +5151,9 @@ AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execCanLookAtPoint);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execSetLookAtAlpha);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execInterpolateTargetLocation);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execSetTargetLocation);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimSequence,-1,execGetNotifyTimeByClass);
+#endif
 AUTOGENERATE_FUNCTION(UMorphTargetSet,-1,execFindMorphTarget);
 
 #ifndef NAMES_ONLY
@@ -5442,7 +5488,9 @@ FNativeFunctionLookup GEngineUSkelControlLookAtNatives[] =
 
 FNativeFunctionLookup GEngineUAnimSequenceNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimSequence, execGetNotifyTimeByClass)
+#endif
 	{NULL, NULL}
 };
 

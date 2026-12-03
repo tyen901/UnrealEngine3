@@ -222,6 +222,28 @@ struct FApexModuleDestructibleSettings
     }
 };
 
+struct FPhysXTiming
+{
+    BITFIELD bFixedTimeStep:1;
+    FLOAT TimeStep;
+    INT MaxSubSteps;
+
+    FPhysXTiming() {}
+    FPhysXTiming(EEventParm) { appMemzero(this, sizeof(FPhysXTiming)); }
+};
+
+struct FPhysXSceneTimings
+{
+    struct FPhysXTiming PrimarySceneTiming;
+    struct FPhysXTiming CompartmentTimingRigidBody;
+    struct FPhysXTiming CompartmentTimingFluid;
+    struct FPhysXTiming CompartmentTimingCloth;
+    struct FPhysXTiming CompartmentTimingSoftBody;
+
+    FPhysXSceneTimings() {}
+    FPhysXSceneTimings(EEventParm) { appMemzero(this, sizeof(FPhysXSceneTimings)); }
+};
+
 struct FPhysXEmitterVerticalProperties
 {
     BITFIELD bDisableLod:1;
@@ -377,96 +399,68 @@ class AWorldInfo : public AZoneInfo
 {
 public:
     //## BEGIN PROPS WorldInfo
-    struct FPostProcessSettings DefaultPostProcessSettings;
-    class UPostProcessChain* WorldPostProcessChain;
-    BITFIELD bPersistPostProcessToNextLevel:1;
-    BITFIELD bFogEnabled:1;
-    BITFIELD bBumpOffsetEnabled:1;
-    BITFIELD bUseGammaCorrection:1;
+    BITFIELD UsePhotonMap:1;
+    BITFIELD UseIBL:1;
+    BITFIELD bReloadScriptLevels:1;
+    BITFIELD bReloadScriptLevelsDone:1;
+    BITFIELD bRemoveRebuildLighting:1;
+    BITFIELD bEnableUIPostProcessing:1;
     BITFIELD bMapNeedsLightingFullyRebuilt:1;
-    BITFIELD bMapHasMultipleDominantLightsAffectingOnePrimitive:1;
     BITFIELD bMapHasPathingErrors:1;
     BITFIELD bRequestedBlockOnAsyncLoading:1;
     BITFIELD bBegunPlay:1;
     BITFIELD bPlayersOnly:1;
-    BITFIELD bPlayersOnlyPending:1;
-    BITFIELD bSuspendAI:1;
     BITFIELD bDropDetail:1;
     BITFIELD bAggressiveLOD:1;
     BITFIELD bStartup:1;
     BITFIELD bPathsRebuilt:1;
     BITFIELD bHasPathNodes:1;
-    BITFIELD bIsMenuLevel:1;
-    BITFIELD bDebugPauseExecution:1;
-    BITFIELD bDebugStepExecution:1;
     BITFIELD bUseConsoleInput:1;
-    BITFIELD bMinimizeBSPSections:1;
     BITFIELD bNoDefaultInventoryForPlayer:1;
     BITFIELD bNoPathWarnings:1;
-    BITFIELD bNoMobileMapWarnings:1;
     BITFIELD bHighPriorityLoading:1;
     BITFIELD bHighPriorityLoadingLocal:1;
-    BITFIELD bUseProcBuildingRulesetOverride:1;
-    BITFIELD bInteractiveMode:1;
+    BITFIELD bPrimarySceneHW:1;
     BITFIELD bSupportDoubleBufferedPhysics:1;
-    BITFIELD bPhysicsIgnoreDeltaTime:1;
-private:
-    BITFIELD bEnableChanceOfPhysicsChunkOverride:1;
-    BITFIELD bLimitExplosionChunkSize:1;
-    BITFIELD bLimitDamageChunkSize:1;
-public:
-    BITFIELD bPrecomputeVisibility:1;
-    BITFIELD bPlaceCellsOnSurfaces:1;
-    BITFIELD bAllowTemporalAA:1;
-    BITFIELD bUseGlobalIllumination:1;
-    BITFIELD bForceNoPrecomputedLighting:1;
-    BITFIELD bHaveActiveCrowd:1;
-    BITFIELD bAllowHostMigration:1;
-    BITFIELD bGameplayFramePause:1;
+    FVector SkyColor;
+    FStringNoInit IBLFileName;
+    FLOAT IBLIntensity;
+    FVector2D CameraResolution;
+    FPostProcessSettings DefaultPostProcessSettings;
+    FTdPostProcessModifier DefaultPostProcessSettingsModifierXbox360;
+    FTdPostProcessModifier DefaultPostProcessSettingsModifierPS3;
+    FTdPostProcessModifier DefaultPostProcessSettingsModifierPC;
     FLOAT SquintModeKernelSize;
     class APostProcessVolume* HighestPriorityPostProcessVolume;
-    struct FReverbSettings DefaultReverbSettings;
-    FInteriorSettings DefaultAmbientZoneSettings;
-    FLOAT FogStart;
-    FLOAT FogEnd;
-    FColor FogColor;
-    FLOAT BumpEnd;
+    FReverbSettings DefaultReverbSettings;
     class AReverbVolume* HighestPriorityReverbVolume;
-    TArrayNoInit<class AMassiveLODOverrideVolume*> MassiveLODOverrideVolumes;
     TArrayNoInit<class APortalVolume*> PortalVolumes;
-    TArrayNoInit<class AEnvironmentVolume*> EnvironmentVolumes;
     TArrayNoInit<class ULevelStreaming*> StreamingLevels;
-    DOUBLE LastTimeUnbuiltLightingWasEncountered;
-#if WITH_EDITORONLY_DATA
     class UBookMark* BookMarks[10];
-    class UKismetBookMark* KismetBookMarks[10];
     TArrayNoInit<class UClipPadEntry*> ClipPadEntries;
-#endif // WITH_EDITORONLY_DATA
     FLOAT TimeDilation;
     FLOAT DemoPlayTimeDilation;
     FLOAT TimeSeconds;
     FLOAT RealTimeSeconds;
     FLOAT AudioTimeSeconds;
     FLOAT DeltaSeconds;
+    FLOAT TdTimeDilation;
+    FLOAT SavedDeltaSeconds;
     FLOAT PauseDelay;
     FLOAT RealTimeToUnPause;
     class APlayerReplicationInfo* Pauser;
-#if WITH_EDITORONLY_DATA
-    FStringNoInit VisibleGroups_DEPRECATED;
-    FStringNoInit VisibleLayers;
-#endif // WITH_EDITORONLY_DATA
+    FStringNoInit VisibleGroups;
+    FStringNoInit SelectedGroups;
     class UTexture2D* DefaultTexture;
     class UTexture2D* WireframeTexture;
     class UTexture2D* WhiteSquareTexture;
     class UTexture2D* LargeVertex;
     class UTexture2D* BSPVertex;
+    class UTextureCube* CubeMapOverride;
+    FLOAT PointLightRadiusGlobalModifyer;
     TArrayNoInit<FString> DeferredExecs;
     class AGameReplicationInfo* GRI;
     BYTE NetMode;
-    BYTE NextTravelType;
-    BYTE VisibilityAggressiveness;
-    BYTE PreferredLightmapType;
-    BYTE LevelLightingQuality;
     FStringNoInit ComputerName;
     FStringNoInit EngineVersion;
     FStringNoInit MinNetVersion;
@@ -480,25 +474,17 @@ public:
     class AController* ControllerList;
     class APawn* PawnList;
     class ACoverLink* CoverList;
-    class APylon* PylonList;
     FLOAT MoveRepSize;
     TArrayNoInit<struct FNetViewer> ReplicationViewers;
     FStringNoInit NextURL;
     FLOAT NextSwitchCountdown;
     INT PackedLightAndShadowMapTextureSize;
     FVector DefaultColorScale;
-    class UClass* DefaultGameType;
     TArrayNoInit<class UClass*> GameTypesSupportedOnThisMap;
-#if WITH_EDITORONLY_DATA
-    class UClass* GameTypeForPIE;
-#endif // WITH_EDITORONLY_DATA
-    TArrayNoInit<class UObject*> ClientDestroyedActorContent;
     TArrayNoInit<FName> PreparingLevelNames;
-    FName CommittedPersistentLevelName;
-    class UObjectReferencer* PersistentMapForcedObjects;
-    class UAudioComponent* MusicComp;
-    struct FMusicTrackStruct CurrentMusicTrack;
-    struct FMusicTrackStruct ReplicatedMusicTrack;
+    TArrayNoInit<FName> CommittedLevelNames;
+    class USeqAct_CrossFadeMusicTracks* LastMusicAction;
+    FMusicTrackStruct LastMusicTrack;
     FStringNoInit Title;
     FStringNoInit Author;
 protected:
@@ -508,66 +494,22 @@ public:
     class AEmitterPool* MyEmitterPool;
     FStringNoInit DecalManagerClassPath;
     class ADecalManager* MyDecalManager;
-    FStringNoInit FractureManagerClassPath;
-    class AFractureManager* MyFractureManager;
-    FStringNoInit ParticleEventManagerClassPath;
-    class AParticleEventManager* MyParticleEventManager;
-    class UProcBuildingRuleset* ProcBuildingRulesetOverride;
-    INT SkelMeshCompTickTagCount;
     FLOAT MaxPhysicsDeltaTime;
-    INT MaxPhysicsSubsteps;
-    struct FPhysXSceneProperties PhysicsProperties;
+    FPhysXSceneTimings PhysicsTimings;
     TArrayNoInit<struct FCompartmentRunList> CompartmentRunFrames;
-    FLOAT DefaultSkinWidth;
-    FLOAT ApexLODResourceBudget;
-    FLOAT ApexDestructionLODResourceValue;
-    FLOAT ApexClothingLODResourceValue;
-    struct FApexModuleDestructibleSettings DestructibleSettings;
     class UPhysicsLODVerticalEmitter* EmitterVertical;
-    struct FPhysXVerticalProperties VerticalProperties;
-    TArrayNoInit<class AWorldAttractor*> WorldAttractors;
-private:
-    FLOAT ChanceOfPhysicsChunkOverride;
-    FLOAT MaxExplosionChunkSize;
-    FLOAT MaxDamageChunkSize;
-    FLOAT FractureExplosionVelScale;
-    INT MaxNumFacturedChunksToSpawnInAFrame;
-public:
-    INT NumFacturedChunksSpawnedThisFrame;
-    FLOAT FracturedMeshWeaponDamage;
-    INT VisibilityCellSize;
-    FLOAT CharacterLitIndirectBrightness;
-    FLOAT CharacterLitIndirectContrastFactor;
-    FLOAT CharacterShadowedIndirectBrightness;
-    FLOAT CharacterShadowedIndirectContrastFactor;
-    FLOAT CharacterLightingContrastFactor;
-    class UTexture2D* ImageReflectionEnvironmentTexture;
-    FLinearColor ImageReflectionEnvironmentColor;
-    FLOAT ImageReflectionEnvironmentRotation;
-#if WITH_EDITORONLY_DATA
-    INT MaxTrianglesPerLeaf;
-    class UDEPRECATED_LightmassLevelSettings* LMLevelSettings_DEPRECATED;
-    TMap< FGuid, class ULandscapeInfo* > LandscapeInfoMap;
-#endif // WITH_EDITORONLY_DATA
-    struct FLightmassWorldInfoSettings LightmassSettings;
-    TMap< UClass*, FNavMeshPathConstraintCacheDatum > NavMeshPathConstraintCache;
-    TMap< UClass*, FNavMeshPathGoalEvaluatorCacheDatum > NavMeshPathGoalEvaluatorCache;
-    class ACrowdPopulationManagerBase* PopulationManager;
-    struct FHostMigrationState PeerHostMigration;
-    FLOAT HostMigrationTimeout;
-    class APhysicsVolume* FirstPhysicsVolume;
+    FPhysXVerticalProperties VerticalProperties;
     //## END PROPS WorldInfo
 
-    virtual void ReleaseCachedConstraintsAndEvaluators();
-    virtual class UNavMeshPathConstraint* GetNavMeshPathConstraintFromCache(class UClass* ConstraintClass,class UNavigationHandle* Requestor);
-    virtual class UNavMeshPathGoalEvaluator* GetNavMeshPathGoalEvaluatorFromCache(class UClass* GoalEvalClass,class UNavigationHandle* Requestor);
+    void ReleaseCachedConstraintsAndEvaluators();
+    class UNavMeshPathConstraint* GetNavMeshPathConstraintFromCache(class UClass* ConstraintClass,class UNavigationHandle* Requestor);
+    class UNavMeshPathGoalEvaluator* GetNavMeshPathGoalEvaluatorFromCache(class UClass* GoalEvalClass,class UNavigationHandle* Requestor);
     void SetMusicVolume(FLOAT VolumeMultiplier);
     void UpdateMusicTrack(struct FMusicTrackStruct NewMusicTrack);
     virtual FLOAT GetGravityZ();
     class USequence* GetGameSequence() const;
     TArray<class USequence*> GetAllRootSequences() const;
     void SetLevelRBGravity(FVector NewGrav);
-    virtual FString GetLocalURL() const;
     UBOOL IsDemoBuild() const;
     UBOOL IsConsoleBuild(BYTE ConsoleType=0) const;
     UBOOL IsWithGFx() const;
@@ -576,7 +518,6 @@ public:
     UBOOL IsPlayInMobilePreview() const;
     void ForceGarbageCollection(UBOOL bFullPurge=FALSE);
     void VerifyNavList();
-    virtual FString GetAddressURL() const;
     void NotifyMatchStarted(UBOOL bShouldActivateLevelStartupEvents=TRUE,UBOOL bShouldActivateLevelBeginningEvents=TRUE,UBOOL bShouldActivateLevelLoadedEvents=FALSE);
     void PrepareMapChange(const TArray<FName>& LevelNames);
     UBOOL IsPreparingMapChange();
@@ -598,56 +539,23 @@ public:
     UBOOL IsPlayingDemo();
     void GetDemoFrameInfo(INT* CurrentFrame=NULL,INT* TotalFrames=NULL);
     UBOOL GetDemoRewindPoints(TArray<INT>& OutRewindPoints);
-    void DoMemoryTracking();
     struct FWorldFractureSettings GetWorldFractureSettings() const;
     class AWorldInfo* GetWorldInfo();
     class AEnvironmentVolume* FindEnvironmentVolume(FVector TestLocation);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual UBOOL BeginHostMigration();
 #endif
-    virtual void ToggleHostMigration(UBOOL bEnabled);
+    void ToggleHostMigration(UBOOL bEnabled);
     void ClearObjectPools();
-    DECLARE_FUNCTION(execReleaseCachedConstraintsAndEvaluators)
+    DECLARE_FUNCTION(execGetModifiedPostProcessSettings)
     {
         P_FINISH;
-        this->ReleaseCachedConstraintsAndEvaluators();
-    }
-    DECLARE_FUNCTION(execGetNavMeshPathConstraintFromCache)
-    {
-        P_GET_OBJECT(UClass,ConstraintClass);
-        P_GET_OBJECT(UNavigationHandle,Requestor);
-        P_FINISH;
-        *(class UNavMeshPathConstraint**)Result=this->GetNavMeshPathConstraintFromCache(ConstraintClass,Requestor);
-    }
-    DECLARE_FUNCTION(execGetNavMeshPathGoalEvaluatorFromCache)
-    {
-        P_GET_OBJECT(UClass,GoalEvalClass);
-        P_GET_OBJECT(UNavigationHandle,Requestor);
-        P_FINISH;
-        *(class UNavMeshPathGoalEvaluator**)Result=this->GetNavMeshPathGoalEvaluatorFromCache(GoalEvalClass,Requestor);
-    }
-    DECLARE_FUNCTION(execIsMenuLevel);
-    DECLARE_FUNCTION(execSetMusicVolume)
-    {
-        P_GET_FLOAT(VolumeMultiplier);
-        P_FINISH;
-        this->SetMusicVolume(VolumeMultiplier);
-    }
-    DECLARE_FUNCTION(execUpdateMusicTrack)
-    {
-        P_GET_STRUCT_INIT(struct FMusicTrackStruct,NewMusicTrack);
-        P_FINISH;
-        this->UpdateMusicTrack(NewMusicTrack);
+        *static_cast<FPostProcessSettings*>(Result) = GetModifiedPostProcessSettings();
     }
     DECLARE_FUNCTION(execGetGameSequence)
     {
         P_FINISH;
         *(class USequence**)Result=this->GetGameSequence();
-    }
-    DECLARE_FUNCTION(execGetAllRootSequences)
-    {
-        P_FINISH;
-        *(TArray<class USequence*>*)Result=this->GetAllRootSequences();
     }
     DECLARE_FUNCTION(execSetLevelRBGravity)
     {
@@ -671,25 +579,10 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsConsoleBuild(ConsoleType);
     }
-    DECLARE_FUNCTION(execIsWithGFx)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsWithGFx();
-    }
     DECLARE_FUNCTION(execIsPlayInEditor)
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsPlayInEditor();
-    }
-    DECLARE_FUNCTION(execIsPlayInPreview)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsPlayInPreview();
-    }
-    DECLARE_FUNCTION(execIsPlayInMobilePreview)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsPlayInMobilePreview();
     }
     DECLARE_FUNCTION(execForceGarbageCollection)
     {
@@ -712,7 +605,6 @@ public:
     DECLARE_FUNCTION(execNavigationPointCheck);
     DECLARE_FUNCTION(execAllControllers);
     DECLARE_FUNCTION(execAllPawns);
-    DECLARE_FUNCTION(execAllClientConnections);
     DECLARE_FUNCTION(execNotifyMatchStarted)
     {
         P_GET_UBOOL_OPTX(bShouldActivateLevelStartupEvents,TRUE);
@@ -736,11 +628,6 @@ public:
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsMapChangeReady();
-    }
-    DECLARE_FUNCTION(execCancelPendingMapChange)
-    {
-        P_FINISH;
-        this->CancelPendingMapChange();
     }
     DECLARE_FUNCTION(execCommitMapChange)
     {
@@ -805,57 +692,10 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsPlayingDemo();
     }
-    DECLARE_FUNCTION(execGetDemoFrameInfo)
-    {
-        P_GET_INT_OPTX_REF(CurrentFrame,0);
-        P_GET_INT_OPTX_REF(TotalFrames,0);
-        P_FINISH;
-        this->GetDemoFrameInfo(pCurrentFrame ? &CurrentFrame : NULL,pTotalFrames ? &TotalFrames : NULL);
-    }
-    DECLARE_FUNCTION(execGetDemoRewindPoints)
-    {
-        P_GET_TARRAY_REF(INT,OutRewindPoints);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetDemoRewindPoints(OutRewindPoints);
-    }
     DECLARE_FUNCTION(execDoMemoryTracking)
     {
         P_FINISH;
         this->DoMemoryTracking();
-    }
-    DECLARE_FUNCTION(execGetWorldFractureSettings)
-    {
-        P_FINISH;
-        *(struct FWorldFractureSettings*)Result=this->GetWorldFractureSettings();
-    }
-    DECLARE_FUNCTION(execGetWorldInfo)
-    {
-        P_FINISH;
-        *(class AWorldInfo**)Result=this->GetWorldInfo();
-    }
-    DECLARE_FUNCTION(execFindEnvironmentVolume)
-    {
-        P_GET_STRUCT(FVector,TestLocation);
-        P_FINISH;
-        *(class AEnvironmentVolume**)Result=this->FindEnvironmentVolume(TestLocation);
-    }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execBeginHostMigration)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->BeginHostMigration();
-    }
-#endif
-    DECLARE_FUNCTION(execToggleHostMigration)
-    {
-        P_GET_UBOOL(bEnabled);
-        P_FINISH;
-        this->ToggleHostMigration(bEnabled);
-    }
-    DECLARE_FUNCTION(execClearObjectPools)
-    {
-        P_FINISH;
-        this->ClearObjectPools();
     }
     void eventNotifyHostMigrationStateChanged(BYTE NewState,BYTE OldState)
     {
@@ -890,7 +730,6 @@ public:
 	 * @param PropertyThatChanged the property that was modified
 	 */
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-	virtual void Serialize(FArchive& Ar);
 	virtual void PostLoad();
 
 	/**
@@ -899,9 +738,6 @@ public:
 	 * Should only be called against GWorld::PersistentLevel's WorldInfo.
 	 */
 	void LoadSecondaryLevels();
-
-	/** Utility for returning the ULevelStreaming object for a particular sub-level, specified by package name */
-	ULevelStreaming* GetLevelStreamingForPackageName(FName PackageName);
 
 	// AActor interface.
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
@@ -977,11 +813,6 @@ public:
 	*/
 	UBOOL IsMenuLevel( FString MapName=TEXT("") );
 
-	/**
-	 * overidden to track references of pooled path constraints
-	 */
-	virtual void AddReferencedObjects( TArray<UObject*>& ObjectArray );
-
 	/** 
      * Update the current host migration progress
 	 * 
@@ -989,23 +820,22 @@ public:
 	 */
 	void UpdateHostMigrationState(EHostMigrationProgress NewState);
 
-	/**
-	 *  Registers an attractor and returns TRUE if it was added successfully.
-	 */
-	UBOOL RegisterAttractor(AWorldAttractor* Attractor);
 
-	/**
-	 *  Unregisters an attractor and returns TRUE if it was already registered and removed.
-	 */
-	UBOOL UnregisterAttractor(AWorldAttractor* Attractor);
-
-	typedef TIndexedContainerIterator< TArray<AWorldAttractor*> > AWorldAttractorIter;
-
-	/**
-	 *  Gets a non-const iterator for the list of attractors.
-	 */
-	AWorldAttractorIter GetAttractorIter();
+	virtual FPostProcessSettings GetModifiedPostProcessSettings();
+	virtual FString GetLocalURL() const;
+	virtual FString GetAddressURL() const;
+	virtual void DoMemoryTracking();
 };
+
+static_assert(sizeof(AZoneInfo) == 0x1d0);
+static_assert(sizeof(FReverbSettings) == 0xc);
+static_assert(sizeof(FMusicTrackStruct) == 0x24);
+static_assert(sizeof(FPhysXSceneTimings) == 0x3c);
+static_assert(sizeof(AWorldInfo) == 0xe0c);
+static_assert(offsetof(AWorldInfo, DefaultPostProcessSettings) == 0x1f8);
+static_assert(offsetof(AWorldInfo, DefaultPostProcessSettingsModifierXbox360) == 0x4b4);
+static_assert(offsetof(AWorldInfo, CubeMapOverride) == 0xc84);
+static_assert(offsetof(AWorldInfo, MoveRepSize) == 0xcec);
 
 struct DownloadableContentEnumerator_eventOnFindDLCComplete_Parms
 {
@@ -1441,7 +1271,6 @@ public:
     UBOOL IsRealDStereoEnabled();
     class UEngine* GetEngine();
     class UPostProcessChain* GetDefaultPostProcessChain();
-    class UPostProcessChain* GetWorldPostProcessChain();
     void AddTextureStreamingSlaveLoc(FVector InLoc,FLOAT BoostFactor,UBOOL bOverrideLocation,FLOAT OverrideDuration);
     UBOOL BasicSaveObject(class UObject* Obj,const FString& PathName,UBOOL bIsSaveGame,INT Version,UBOOL bEncrypt=FALSE);
     UBOOL BasicLoadObject(class UObject* Obj,const FString& PathName,UBOOL bIsSaveGame,INT Version);
@@ -2081,17 +1910,7 @@ public:
 #endif // !INCLUDED_ENGINE_GAMEENGINE_CLASSES
 #endif // !NAMES_ONLY
 
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execClearObjectPools);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execToggleHostMigration);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execBeginHostMigration);
-#endif
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execFindEnvironmentVolume);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetWorldInfo);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetWorldFractureSettings);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execDoMemoryTracking);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetDemoRewindPoints);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetDemoFrameInfo);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsPlayingDemo);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsRecordingDemo);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetDetailMode);
@@ -2102,12 +1921,10 @@ AUTOGENERATE_FUNCTION(AWorldInfo,-1,execSetSeamlessTravelMidpointPause);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsInSeamlessTravel);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execSeamlessTravel);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execCommitMapChange);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execCancelPendingMapChange);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsMapChangeReady);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsPreparingMapChange);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execPrepareMapChange);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execNotifyMatchStarted);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execAllClientConnections);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execAllPawns);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execAllControllers);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execNavigationPointCheck);
@@ -2116,23 +1933,14 @@ AUTOGENERATE_FUNCTION(AWorldInfo,-1,execAllNavigationPoints);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetAddressURL);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execVerifyNavList);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execForceGarbageCollection);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsPlayInMobilePreview);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsPlayInPreview);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsPlayInEditor);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsWithGFx);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsConsoleBuild);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsDemoBuild);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetLocalURL);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execSetLevelRBGravity);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetAllRootSequences);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetGameSequence);
 AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetGravityZ);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execUpdateMusicTrack);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execSetMusicVolume);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execIsMenuLevel);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetNavMeshPathGoalEvaluatorFromCache);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetNavMeshPathConstraintFromCache);
-AUTOGENERATE_FUNCTION(AWorldInfo,-1,execReleaseCachedConstraintsAndEvaluators);
+AUTOGENERATE_FUNCTION(AWorldInfo,-1,execGetModifiedPostProcessSettings);
 AUTOGENERATE_FUNCTION(UDownloadableContentEnumerator,-1,execTriggerFindDLCDelegates);
 AUTOGENERATE_FUNCTION(UDownloadableContentEnumerator,-1,execInstallDLC);
 AUTOGENERATE_FUNCTION(UDownloadableContentEnumerator,-1,execDeleteDLC);
@@ -2188,17 +1996,7 @@ AUTOGENERATE_FUNCTION(UGameEngine,-1,execGetOnlineSubsystem);
 #ifdef NATIVES_ONLY
 FNativeFunctionLookup GEngineAWorldInfoNatives[] = 
 { 
-	MAP_NATIVE(AWorldInfo, execClearObjectPools)
-	MAP_NATIVE(AWorldInfo, execToggleHostMigration)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AWorldInfo, execBeginHostMigration)
-#endif
-	MAP_NATIVE(AWorldInfo, execFindEnvironmentVolume)
-	MAP_NATIVE(AWorldInfo, execGetWorldInfo)
-	MAP_NATIVE(AWorldInfo, execGetWorldFractureSettings)
 	MAP_NATIVE(AWorldInfo, execDoMemoryTracking)
-	MAP_NATIVE(AWorldInfo, execGetDemoRewindPoints)
-	MAP_NATIVE(AWorldInfo, execGetDemoFrameInfo)
 	MAP_NATIVE(AWorldInfo, execIsPlayingDemo)
 	MAP_NATIVE(AWorldInfo, execIsRecordingDemo)
 	MAP_NATIVE(AWorldInfo, execGetDetailMode)
@@ -2209,12 +2007,10 @@ FNativeFunctionLookup GEngineAWorldInfoNatives[] =
 	MAP_NATIVE(AWorldInfo, execIsInSeamlessTravel)
 	MAP_NATIVE(AWorldInfo, execSeamlessTravel)
 	MAP_NATIVE(AWorldInfo, execCommitMapChange)
-	MAP_NATIVE(AWorldInfo, execCancelPendingMapChange)
 	MAP_NATIVE(AWorldInfo, execIsMapChangeReady)
 	MAP_NATIVE(AWorldInfo, execIsPreparingMapChange)
 	MAP_NATIVE(AWorldInfo, execPrepareMapChange)
 	MAP_NATIVE(AWorldInfo, execNotifyMatchStarted)
-	MAP_NATIVE(AWorldInfo, execAllClientConnections)
 	MAP_NATIVE(AWorldInfo, execAllPawns)
 	MAP_NATIVE(AWorldInfo, execAllControllers)
 	MAP_NATIVE(AWorldInfo, execNavigationPointCheck)
@@ -2223,23 +2019,14 @@ FNativeFunctionLookup GEngineAWorldInfoNatives[] =
 	MAP_NATIVE(AWorldInfo, execGetAddressURL)
 	MAP_NATIVE(AWorldInfo, execVerifyNavList)
 	MAP_NATIVE(AWorldInfo, execForceGarbageCollection)
-	MAP_NATIVE(AWorldInfo, execIsPlayInMobilePreview)
-	MAP_NATIVE(AWorldInfo, execIsPlayInPreview)
 	MAP_NATIVE(AWorldInfo, execIsPlayInEditor)
-	MAP_NATIVE(AWorldInfo, execIsWithGFx)
 	MAP_NATIVE(AWorldInfo, execIsConsoleBuild)
 	MAP_NATIVE(AWorldInfo, execIsDemoBuild)
 	MAP_NATIVE(AWorldInfo, execGetLocalURL)
 	MAP_NATIVE(AWorldInfo, execSetLevelRBGravity)
-	MAP_NATIVE(AWorldInfo, execGetAllRootSequences)
 	MAP_NATIVE(AWorldInfo, execGetGameSequence)
 	MAP_NATIVE(AWorldInfo, execGetGravityZ)
-	MAP_NATIVE(AWorldInfo, execUpdateMusicTrack)
-	MAP_NATIVE(AWorldInfo, execSetMusicVolume)
-	MAP_NATIVE(AWorldInfo, execIsMenuLevel)
-	MAP_NATIVE(AWorldInfo, execGetNavMeshPathGoalEvaluatorFromCache)
-	MAP_NATIVE(AWorldInfo, execGetNavMeshPathConstraintFromCache)
-	MAP_NATIVE(AWorldInfo, execReleaseCachedConstraintsAndEvaluators)
+	MAP_NATIVE(AWorldInfo, execGetModifiedPostProcessSettings)
 	{NULL, NULL}
 };
 
@@ -2297,7 +2084,6 @@ FNativeFunctionLookup GEngineUGameEngineNatives[] =
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(AWorldInfo,WorldInfo,DefaultPostProcessSettings)
-VERIFY_CLASS_OFFSET_NODIE(AWorldInfo,WorldInfo,FirstPhysicsVolume)
 VERIFY_CLASS_SIZE_NODIE(AWorldInfo)
 VERIFY_CLASS_OFFSET_NODIE(UDownloadableContentEnumerator,DownloadableContentEnumerator,DLCBundles)
 VERIFY_CLASS_OFFSET_NODIE(UDownloadableContentEnumerator,DownloadableContentEnumerator,__OnFindDLCComplete__Delegate)

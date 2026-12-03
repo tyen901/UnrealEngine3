@@ -4168,8 +4168,12 @@ class USkeletalMesh : public UObject
 	/** A fence which is used to keep track of the rendering thread releasing the static mesh resources. */
 	FRenderCommandFence				ReleaseResourcesFence;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FGuid							SkelMeshGUID;
+#else
 	/** Runtime UID for this SkeletalMeshm, used when linking meshes to AnimSets. */
 	QWORD							SkelMeshRUID;
+#endif
 
 	/** When enabled the material in the APEX clothing asset will override the skeletal mesh material. */
 	BITFIELD						bUseClothingAssetMaterial : 1;

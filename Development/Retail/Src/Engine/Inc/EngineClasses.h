@@ -5394,18 +5394,6 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_PhysicsChangedFor),&Parms);
     }
     DECLARE_CLASS(APhysicsVolume,AVolume,0|CLASS_NativeReplication,Engine)
-	virtual void Spawned();
-
-	virtual void PostLoad();
-
-	virtual void BeginDestroy();
-
-	virtual void Serialize(FArchive& Ar);
-
-	void Register();
-
-	void Unregister();
-
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 	void SetZone( UBOOL bTest, UBOOL bForceRefresh );
 	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags);
@@ -5805,6 +5793,49 @@ struct FPostProcessSettings
     FCurveInfo Curves;
 };
 
+struct FTdPostProcessModifier
+{
+    FLOAT Bloom_Scale;
+    FLOAT DOF_FalloffExponent;
+    FLOAT DOF_BlurKernelSize;
+    FLOAT DOF_MaxNearBlurAmount;
+    FLOAT DOF_MaxFarBlurAmount;
+    FLOAT DOF_FocusInnerRadius;
+    FLOAT DOF_FocusDistance;
+    FLOAT DOF_AutofocusMaxDistance;
+    FLOAT DOF_AutofocusSpeed;
+    FLOAT MotionBlur_MaxVelocity;
+    FLOAT MotionBlur_Amount;
+    FLOAT MotionBlur_CameraRotationThreshold;
+    FLOAT MotionBlur_CameraTranslationThreshold;
+    FLOAT Scene_Desaturation;
+    FVector Scene_HighLights;
+    FVector Scene_MidTones;
+    FVector Scene_Shadows;
+    FVector HazeColor;
+    FLOAT HazeAngleCurve;
+    FLOAT HazeAngleStart;
+    FLOAT HazeDistanceCurve;
+    FLOAT HazeDistanceDivider;
+    FLOAT HazeAngleClampHigh;
+    FLOAT HazeTotalClampCloseHigh;
+    FLOAT HazeTotalClampFarHigh;
+    FLOAT HazeTotalClampFarDistance;
+    FLOAT HazeMultiplier;
+    FLOAT HazeTotalClampLow;
+    FLOAT Scene_ExposureManual;
+    FLOAT Scene_ExposureSpeedUp;
+    FLOAT Scene_ExposureSpeedDown;
+    FLOAT Scene_ExposureHigh;
+    FLOAT Scene_ExposureLow;
+    FLOAT TdMotionBlurAmount;
+    FLOAT TdMotionBlurStartPlayerSpeed;
+    FCurveInfo Curves;
+
+    void Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result) const;
+};
+
+static_assert(sizeof(FTdPostProcessModifier) == 0x25c);
 static_assert(sizeof(FCurveInfo) == 0x1b0);
 static_assert(sizeof(FPostProcessSettings) == 0x2bc);
 #pragma pack(pop)
@@ -6163,8 +6194,10 @@ public:
 
 struct FReverbSettings
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bApplyReverb:1;
     SCRIPT_ALIGN;
+#endif
     BYTE ReverbType;
     FLOAT Volume;
     FLOAT FadeTime;
@@ -18329,7 +18362,6 @@ public:
     FName PackageName;
     class ULevel* LoadedLevel;
     FVector Offset;
-    FMatrix LevelTransform;
     FVector OldOffset;
     BITFIELD bIsVisible:1;
     BITFIELD bHasLoadRequestPending:1;
@@ -18341,18 +18373,12 @@ public:
     BITFIELD bShouldBeLoaded:1;
     BITFIELD bShouldBeVisible:1;
     BITFIELD bShouldBlockOnLoad:1;
-    BITFIELD bDrawOnLevelStatusMap:1;
     BITFIELD bIsRequestingUnloadAndRemoval:1;
     SCRIPT_ALIGN;
     FColor DrawColor;
     TArrayNoInit<class ALevelStreamingVolume*> EditorStreamingVolumes;
     FLOAT MinTimeBetweenVolumeUnloadRequests;
     FLOAT LastVolumeUnloadRequestTime;
-#if WITH_EDITORONLY_DATA
-    TArrayNoInit<FString> Keywords;
-#endif // WITH_EDITORONLY_DATA
-    class ALevelGridVolume* EditorGridVolume;
-    INT GridPosition[3];
     //## END PROPS LevelStreaming
 
     DECLARE_ABSTRACT_CLASS(ULevelStreaming,UObject,0,Engine)
@@ -18377,33 +18403,8 @@ public:
 	 */
 	virtual UBOOL ShouldBeVisible( const FVector& ViewLocation );
 
-	/** Get a bounding box around the streaming volumes associated with this LevelStreaming object */
-	FBox GetStreamingVolumeBounds();
-
 	// UObject interface.
 	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent);
-};
-
-class ULevelStreamingAlwaysLoaded : public ULevelStreaming
-{
-public:
-    //## BEGIN PROPS LevelStreamingAlwaysLoaded
-    BITFIELD bIsProceduralBuildingLODLevel:1;
-    SCRIPT_ALIGN;
-    //## END PROPS LevelStreamingAlwaysLoaded
-
-    DECLARE_CLASS(ULevelStreamingAlwaysLoaded,ULevelStreaming,0,Engine)
-	/**
-	* Returns whether this level should be present in memory which in turn tells the 
-	* streaming code to stream it in. Please note that a change in value from FALSE 
-	* to TRUE only tells the streaming code that it needs to START streaming it in 
-	* so the code needs to return TRUE an appropriate amount of time before it is 
-	* needed.
-	*
-	* @param ViewLocation	Location of the viewer
-	* @return TRUE
-	*/
-	virtual UBOOL ShouldBeLoaded( const FVector& ViewLocation );
 };
 
 class ULevelStreamingDistance : public ULevelStreaming
@@ -18492,6 +18493,19 @@ public:
 	}
 };
 
+static_assert(sizeof(ULevelStreaming) == 0x7c);
+static_assert(offsetof(ULevelStreaming, PackageName) == 0x3c);
+static_assert(offsetof(ULevelStreaming, LoadedLevel) == 0x44);
+static_assert(offsetof(ULevelStreaming, Offset) == 0x48);
+static_assert(offsetof(ULevelStreaming, OldOffset) == 0x54);
+static_assert(offsetof(ULevelStreaming, DrawColor) == 0x64);
+static_assert(offsetof(ULevelStreaming, EditorStreamingVolumes) == 0x68);
+static_assert(sizeof(ULevelStreamingDistance) == 0x8c);
+static_assert(offsetof(ULevelStreamingDistance, Origin) == 0x7c);
+static_assert(sizeof(ULevelStreamingKismet) == 0x7c);
+static_assert(sizeof(ULevelStreamingPersistent) == 0x7c);
+
+
 class ULightmappedSurfaceCollection : public UObject
 {
 public:
@@ -18550,23 +18564,28 @@ public:
 #endif
 };
 
-struct FMusicTrackStruct
+struct FMusicTrackParamStruct
 {
-    class USoundCue* TheSoundCue;
-    BITFIELD bAutoPlay:1;
-    BITFIELD bPersistentAcrossLevels:1;
     FLOAT FadeInTime;
     FLOAT FadeInVolumeLevel;
+    FLOAT DelayBetweenOldAndNewTrack;
     FLOAT FadeOutTime;
     FLOAT FadeOutVolumeLevel;
-    FStringNoInit MP3Filename;
 
-    /** Constructors */
+    FMusicTrackParamStruct() {}
+    FMusicTrackParamStruct(EEventParm) { appMemzero(this, sizeof(FMusicTrackParamStruct)); }
+};
+
+struct FMusicTrackStruct
+{
+    struct FMusicTrackParamStruct Params;
+    FName TrackType;
+    class USoundCue* TheSoundCue;
+    BITFIELD bAutoPlay:1;
+    SCRIPT_ALIGN;
+
     FMusicTrackStruct() {}
-    FMusicTrackStruct(EEventParm)
-    {
-        appMemzero(this, sizeof(FMusicTrackStruct));
-    }
+    FMusicTrackStruct(EEventParm) { appMemzero(this, sizeof(FMusicTrackStruct)); }
 };
 
 class UMusicTrackDataStructures : public UObject
@@ -22354,7 +22373,6 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UDemoPlayPendingLevel::StaticClass(); \
 	UNetPendingLevel::StaticClass(); \
 	ULevelStreaming::StaticClass(); \
-	ULevelStreamingAlwaysLoaded::StaticClass(); \
 	ULevelStreamingDistance::StaticClass(); \
 	ULevelStreamingKismet::StaticClass(); \
 	ULevelStreamingPersistent::StaticClass(); \
@@ -23919,9 +23937,7 @@ VERIFY_CLASS_OFFSET_NODIE(UKMeshProps,KMeshProps,COMNudge)
 VERIFY_CLASS_OFFSET_NODIE(UKMeshProps,KMeshProps,AggGeom)
 VERIFY_CLASS_SIZE_NODIE(UKMeshProps)
 VERIFY_CLASS_OFFSET_NODIE(ULevelStreaming,LevelStreaming,PackageName)
-VERIFY_CLASS_OFFSET_NODIE(ULevelStreaming,LevelStreaming,GridPosition)
 VERIFY_CLASS_SIZE_NODIE(ULevelStreaming)
-VERIFY_CLASS_SIZE_NODIE(ULevelStreamingAlwaysLoaded)
 VERIFY_CLASS_OFFSET_NODIE(ULevelStreamingDistance,LevelStreamingDistance,Origin)
 VERIFY_CLASS_OFFSET_NODIE(ULevelStreamingDistance,LevelStreamingDistance,MaxDistance)
 VERIFY_CLASS_SIZE_NODIE(ULevelStreamingDistance)

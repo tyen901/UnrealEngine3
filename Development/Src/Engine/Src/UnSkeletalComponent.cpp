@@ -1449,6 +1449,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 
     // Adjust this based on LOD, distance, etc
     SkipRateForTickAnimNodesAndGetBoneAtoms = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Do not perform distance based optimizations during cinematics. Art team is responsible for performance.
 	if( WorldInfo && !WorldInfo->bInteractiveMode && bUseTickOptimization )
 	{
@@ -1547,6 +1548,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 		}
 	}
 #endif // !FINAL_RELEASE
+#endif
 
 	INT EffectiveSkipRateForTickAnimNodesAndGetBoneAtoms = SkipRateForTickAnimNodesAndGetBoneAtoms;
 	// Leave this at one for the existing tweakable optimizations, LowUpdateFrameRate and AnimationLODFrameRate

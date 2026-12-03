@@ -583,10 +583,12 @@ UBOOL UMaterialInterface::GetParameterDesc(FName ParamaterName,FString& OutDesc)
 {
 	return FALSE;
 }
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInterface::GetGroupName(FName ParamaterName,FName& OutDesc)
 {
 	return FALSE;
 }
+#endif
 
 /** 
  * Returns True if this material has a valid physical material mask setup.

@@ -3001,10 +3001,13 @@ UBOOL UGameEngine::CommitMapChange()
 		}
 
 		// we are no longer preparing this change
-		GWorld->GetWorldInfo()->PreparingLevelNames.Empty();
+		AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+		WorldInfo->PreparingLevelNames.Empty();
+#if UE3_RETAIL_NATIVE_LOOKUP
+		WorldInfo->CommittedLevelNames = LevelsToLoadForPendingMapChange;
+#endif
 
 		// Iterate over level collection, marking them to be forcefully unloaded.
-		AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
 		for( INT LevelIndex=0; LevelIndex<WorldInfo->StreamingLevels.Num(); LevelIndex++ )
 		{
 			ULevelStreaming* StreamingLevel	= WorldInfo->StreamingLevels(LevelIndex);
@@ -3022,7 +3025,9 @@ UBOOL UGameEngine::CommitMapChange()
 		ULevel*	FakePersistentLevel		= NULL;
 		// copy to WorldInfo to keep track of the last map change we performed (primarily for servers so clients that join in progress can be notified)
 		// we don't need to remember secondary levels as the join code iterates over all streaming levels and updates them
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		GWorld->GetWorldInfo()->CommittedPersistentLevelName = FakePersistentLevelName;
+#endif
 
 		// Find level package in loaded levels array.
 		for( INT LevelIndex=0; LevelIndex<LoadedLevelsForPendingMapChange.Num(); LevelIndex++ )
@@ -3510,6 +3515,9 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 				GWorld->GetGameInfo()->eventGameEnding(); 
 			}
 			FString Error;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Browse(FURL(&LastURL, *GWorld->GetWorldInfo()->NextURL, TRAVEL_Relative), Error);
+#else
 			UBOOL Success = Browse( FURL(&LastURL,*GWorld->GetWorldInfo()->NextURL,(ETravelType)GWorld->GetWorldInfo()->NextTravelType), Error );
 			// if we failed and GWorld has been cleared out, there is no way to go on
 			if (!Success)
@@ -3524,6 +3532,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 					debugf(*Error);
 				}
 			}
+#endif
 			GWorld->GetWorldInfo()->NextURL = TEXT("");
 			return;
 		}
@@ -3802,7 +3811,11 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	if( Client && Client->GetAudioDevice() )
 	{
 		// allow gameplay frame pauses not cut out the audio
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Client->GetAudioDevice()->Update(!GWorld->IsPaused());
+#else
 		Client->GetAudioDevice()->Update( !GWorld->IsPaused() || (GWorld->GetWorldInfo() && GWorld->GetWorldInfo()->bGameplayFramePause) );
+#endif
 	}
 
 #if !UE3_RETAIL_NATIVE_LOOKUP

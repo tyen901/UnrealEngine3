@@ -1500,15 +1500,8 @@ void APawn::SetZone( UBOOL bTest, UBOOL bForceRefresh )
 	checkSlow(PhysicsVolume);
 }
 
-void AWorldInfo::SetZone( UBOOL bTest, UBOOL bForceRefresh )
-{
-}
-
 // init actor volumes
 void AVolume::SetVolumes(const TArray<AVolume*>& Volumes)
-{
-}
-void AWorldInfo::SetVolumes(const TArray<AVolume*>& Volumes)
 {
 }
 void AActor::SetVolumes(const TArray<AVolume*>& Volumes)
@@ -1980,6 +1973,7 @@ void AWorldInfo::Serialize(FArchive& Ar)
 /**
 * Called after this instance has been serialized.
 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void AWorldInfo::PostLoad()
 {
 	Super::PostLoad();
@@ -2069,65 +2063,9 @@ void AWorldInfo::PostLoad()
 	}
 #endif // WITH_EDITORONLY_DATA
 }
+#endif
 
-/**
- * Called after GWorld has been set. Used to load, but not associate, all
- * levels in the world in the Editor and at least create linkers in the game.
- * Should only be called against GWorld::PersistentLevel's WorldInfo.
- */
-void AWorldInfo::LoadSecondaryLevels()
-{
-	check( GIsEditor );
-
-	// streamingServer
-	// Only load secondary levels in the Editor, and not for commandlets.
-	if( !GIsUCC
-	// Don't do any work for world info actors that are part of secondary levels being streamed in! 
-	&&	!GIsAsyncLoading )
-	{
-		for( INT LevelIndex=0; LevelIndex<StreamingLevels.Num(); LevelIndex++ )
-		{
-			UBOOL bLoadedLevelPackage = FALSE;
-			ULevelStreaming* const StreamingLevel = StreamingLevels(LevelIndex);
-			if( StreamingLevel )
-			{
-				// Load the package and find the world object.
-				UPackage* const LevelPackage = UObject::LoadPackage( NULL, *StreamingLevel->PackageName.ToString(), LOAD_None );
-				if( LevelPackage )
-				{
-					// Figure out whether main world is a PIE package.
-					const UBOOL bIsMainWorldAPIEPackage = (GetOutermost()->PackageFlags & PKG_PlayInEditor) ? TRUE : FALSE;
-					// Worlds can only refer to PIE packages if they ar a PIE package themselves.
-					if( (LevelPackage->PackageFlags & PKG_PlayInEditor) && !bIsMainWorldAPIEPackage )
-					{
-						appErrorf( *LocalizeUnrealEd("CannotOpenPIEMapsForEditing") );
-					}
-
-					bLoadedLevelPackage = TRUE;
-
-					// Find the world object in the loaded package.
-					UWorld* const LoadedWorld	= FindObjectChecked<UWorld>( LevelPackage, TEXT("TheWorld") );
-
-					// LoadedWorld won't be serialized as there's a BeginLoad on the stack so we manually serialize it here.
-					check( LoadedWorld->GetLinker() );
-					LoadedWorld->GetLinker()->Preload( LoadedWorld );
-
-					// Keep reference to prevent garbage collection.
-					check( LoadedWorld->PersistentLevel );
-					StreamingLevel->LoadedLevel	= LoadedWorld->PersistentLevel;
-				}
-			}
-
-			// Remove this level object if the file couldn't be found.
-			if ( !bLoadedLevelPackage )
-			{		
-				StreamingLevels.Remove( LevelIndex-- );
-				MarkPackageDirty();
-			}
-		}
-	}
-}
-
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** Utility for returning the ULevelStreaming object for a particular sub-level, specified by package name */
 ULevelStreaming* AWorldInfo::GetLevelStreamingForPackageName(FName InPackageName)
 {
@@ -2146,12 +2084,14 @@ ULevelStreaming* AWorldInfo::GetLevelStreamingForPackageName(FName InPackageName
 	// failed to find one
 	return NULL;
 }
+#endif
 
 /**
  * Called when a property on this object has been modified externally
  *
  * @param PropertyThatChanged the property that was modified
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
@@ -2256,10 +2196,7 @@ void AWorldInfo::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 	
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
-
-void AWorldInfo::SetVolumes()
-{
-}
+#endif
 
 APhysicsVolume* AWorldInfo::GetDefaultPhysicsVolume()
 {

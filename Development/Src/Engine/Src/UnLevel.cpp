@@ -102,7 +102,9 @@ void ULevel::Serialize(Core::FMemoryReader& Reader)
 #include "EngineAnimClasses.h"
 #include "UnOctree.h"
 #include "UnTerrain.h"
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #include "ScenePrivate.h"
+#endif
 #include "PrecomputedLightVolume.h"
 #include "LevelUtils.h"
 
@@ -1127,6 +1129,7 @@ void ULevel::UpdateModelComponents()
 					FModelComponentKey Key;
 					Key.ZoneIndex		= Model->NumZones ? Node.iZone[1 - BackFace] : INDEX_NONE;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					if (GWorld->GetWorldInfo()->bMinimizeBSPSections)
 					{
 						Key.X				= 0;
@@ -1134,6 +1137,7 @@ void ULevel::UpdateModelComponents()
 						Key.Z				= 0;
 					}
 					else
+#endif
 					{
 						Key.X				= appFloor(NodeBounds.GetCenter().X / MODEL_GRID_SIZE_XY);
 						Key.Y				= appFloor(NodeBounds.GetCenter().Y / MODEL_GRID_SIZE_XY);
@@ -2388,7 +2392,11 @@ void ULevel::GetMaterialRefs(FMaterialReferenceList& ReferenceInfo, UBOOL bFindP
 	}
 	else if (GIsEditor && !GIsGame)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UPostProcessChain* WorldPostProcessChain = GEngine->GetDefaultPostProcessChain();
+#else
 		UPostProcessChain* WorldPostProcessChain = GEngine->GetWorldPostProcessChain();
+#endif
 		if (WorldPostProcessChain)
 		{
 			for (INT EffectIdx = 0; EffectIdx < WorldPostProcessChain->Effects.Num(); ++EffectIdx)

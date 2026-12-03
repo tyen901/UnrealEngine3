@@ -3555,16 +3555,3 @@ void UWorld::PerformGarbageCollection()
 	}
 }
 
-void AWorldInfo::ForceGarbageCollection( UBOOL bForcePurge/*=FALSE*/ )
-{
-	GWorld->TimeSinceLastPendingKillPurge = 1.f + GEngine->TimeBetweenPurgingPendingKillObjects;
-	GWorld->FullPurgeTriggered = GWorld->FullPurgeTriggered || bForcePurge;
-}
-
-void AWorldInfo::VerifyNavList()
-{
-#if !FINAL_RELEASE
-	UWorld::VerifyNavList( *FString::Printf(TEXT("From script...")) );
-#endif
-}
-

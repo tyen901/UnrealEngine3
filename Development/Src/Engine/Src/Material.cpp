@@ -704,7 +704,11 @@ void UMaterial::GetAllStaticSwitchParameterNames(TArray<FName> &OutParameterName
 {
 	OutParameterNames.Empty();
 	OutParameterIds.Empty();
+#if UE3_RETAIL_TD
+	GetAllParameterNames<UMaterialExpressionStaticSwitchParameter>(OutParameterNames, OutParameterIds);
+#else
 	GetAllParameterNames<UMaterialExpressionStaticBoolParameter>(OutParameterNames, OutParameterIds);
+#endif
 }
 
 void UMaterial::GetAllStaticComponentMaskParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
@@ -754,6 +758,7 @@ UMaterial* UMaterial::GetMaterial()
 * @param OutDesc		    Group name to be filled
 * @return				    True if successful	 
 */
+#if !UE3_RETAIL_TD
 UBOOL UMaterial::GetGroupName(FName ParameterName, FName& OutDesc)
 {
 	UBOOL bSuccess = FALSE;
@@ -796,6 +801,7 @@ UBOOL UMaterial::GetGroupName(FName ParameterName, FName& OutDesc)
 	}
 	return bSuccess;
 }
+#endif
 // Get the Description of a Parameter by Parameter Name
 UBOOL UMaterial::GetParameterDesc(FName ParameterName, FString& OutDesc)
 {
@@ -925,8 +931,11 @@ UBOOL UMaterial::GetStaticSwitchParameterValue(FName ParameterName,UBOOL &OutVal
 	UBOOL bSuccess = FALSE;
 	for(INT ExpressionIndex = 0;ExpressionIndex < Expressions.Num();ExpressionIndex++)
 	{
-		UMaterialExpressionStaticBoolParameter* StaticSwitchParameter =
-			Cast<UMaterialExpressionStaticBoolParameter>(Expressions(ExpressionIndex));
+#if UE3_RETAIL_TD
+		auto* StaticSwitchParameter = Cast<UMaterialExpressionStaticSwitchParameter>(Expressions(ExpressionIndex));
+#else
+		auto* StaticSwitchParameter = Cast<UMaterialExpressionStaticBoolParameter>(Expressions(ExpressionIndex));
+#endif
 
 		if(StaticSwitchParameter && StaticSwitchParameter->ParameterName == ParameterName)
 		{
@@ -1119,6 +1128,27 @@ UBOOL UMaterial::CompileStaticPermutation(
  */
 void UMaterial::SetStaticParameterOverrides(const FStaticParameterSet* Permutation)
 {
+#if UE3_RETAIL_TD
+	check(IsInGameThread());
+	for (INT Index = 0; Index < Expressions.Num(); ++Index)
+	{
+		UMaterialExpression* Expression = Expressions(Index);
+		if (auto* Switch = Cast<UMaterialExpressionStaticSwitchParameter>(Expression))
+		{
+			if (const FStaticSwitchParameter* Parameter = Permutation->FindSwitchParameter(Switch->ParameterName))
+			{
+				Switch->InstanceOverride = Parameter;
+			}
+		}
+		else if (auto* Mask = Cast<UMaterialExpressionStaticComponentMaskParameter>(Expression))
+		{
+			if (const FStaticComponentMaskParameter* Parameter = Permutation->FindComponentMaskParameter(Mask->ParameterName))
+			{
+				Mask->InstanceOverride = Parameter;
+			}
+		}
+	}
+#else
 	check(IsInGameThread());
 
 	// Let each expression set the override if necessary
@@ -1129,6 +1159,7 @@ void UMaterial::SetStaticParameterOverrides(const FStaticParameterSet* Permutati
 			Expressions(ExpressionIndex)->SetStaticParameterOverrides(Permutation);
 		}
 	}
+#endif
 }
 
 /**
@@ -1137,6 +1168,20 @@ void UMaterial::SetStaticParameterOverrides(const FStaticParameterSet* Permutati
  */
 void UMaterial::ClearStaticParameterOverrides()
 {
+#if UE3_RETAIL_TD
+	for (INT Index = 0; Index < Expressions.Num(); ++Index)
+	{
+		UMaterialExpression* Expression = Expressions(Index);
+		if (auto* Switch = Cast<UMaterialExpressionStaticSwitchParameter>(Expression))
+		{
+			Switch->InstanceOverride = NULL;
+		}
+		else if (auto* Mask = Cast<UMaterialExpressionStaticComponentMaskParameter>(Expression))
+		{
+			Mask->InstanceOverride = NULL;
+		}
+	}
+#else
 	// Let each expression clear its override
 	for(INT ExpressionIndex = 0;ExpressionIndex < Expressions.Num();ExpressionIndex++)
 	{
@@ -1145,6 +1190,7 @@ void UMaterial::ClearStaticParameterOverrides()
 			Expressions(ExpressionIndex)->ClearStaticParameterOverrides();
 		}
 	}
+#endif
 }
 
 /** Helper functions for text output of properties... */
@@ -2146,13 +2192,15 @@ UBOOL UMaterial::CopyExpressionParameters(UMaterialExpression* Source, UMaterial
 		DestVec->Modify();
 		DestVec->DefaultValue = SourceVec->DefaultValue;
 	}
-	else if(Source->IsA(UMaterialExpressionStaticBoolParameter::StaticClass()))
+#if UE3_RETAIL_TD
+	else if (auto* SourceSwitch = Cast<UMaterialExpressionStaticSwitchParameter>(Source))
+#else
+	else if (auto* SourceSwitch = Cast<UMaterialExpressionStaticBoolParameter>(Source))
+#endif
 	{
-		UMaterialExpressionStaticBoolParameter *SourceVec = (UMaterialExpressionStaticBoolParameter*)Source;
-		UMaterialExpressionStaticBoolParameter *DestVec = (UMaterialExpressionStaticBoolParameter*)Destination;
-
-		DestVec->Modify();
-		DestVec->DefaultValue = SourceVec->DefaultValue;
+		auto* DestSwitch = static_cast<decltype(SourceSwitch)>(Destination);
+		DestSwitch->Modify();
+		DestSwitch->DefaultValue = SourceSwitch->DefaultValue;
 	}
 	else if(Source->IsA(UMaterialExpressionStaticComponentMaskParameter::StaticClass()))
 	{
@@ -2745,6 +2793,10 @@ UBOOL UMaterial::RecursiveGetExpressionChain(UMaterialExpression* InExpression, 
 						UMaterialExpressionStaticSwitchParameter* StaticSwitchExp = Cast<UMaterialExpressionStaticSwitchParameter>(InExpression);
 						if (StaticSwitchExp != NULL)
 						{
+#if UE3_RETAIL_TD
+							const FStaticSwitchParameter* Parameter = InStaticParameterSet->FindSwitchParameter(StaticSwitchExp->ParameterName);
+							bProcessInput = InnerInput == &StaticSwitchExp->GetEffectiveInput(Parameter);
+#else
 							UBOOL bUseInputA = StaticSwitchExp->DefaultValue;
 							FName StaticSwitchExpName = StaticSwitchExp->ParameterName;
 							for (INT CheckIdx = 0; CheckIdx < InStaticParameterSet->StaticSwitchParameters.Num(); CheckIdx++)
@@ -2775,6 +2827,7 @@ UBOOL UMaterial::RecursiveGetExpressionChain(UMaterialExpression* InExpression, 
 									bProcessInput = FALSE;
 								}
 							}
+#endif
 						}
 					}
 
@@ -2800,6 +2853,7 @@ UBOOL UMaterial::RecursiveGetExpressionChain(UMaterialExpression* InExpression, 
 *	@param	InOutExpressionsToProcess	Array of expressions we still need to process.
 *
 */
+#if !UE3_RETAIL_TD
 void UMaterial::RecursiveUpdateRealtimePreview( UMaterialExpression* InExpression, TArray<UMaterialExpression*>& InOutExpressionsToProcess )
 {
 	// remove ourselves from the list to process
@@ -2852,3 +2906,4 @@ void UMaterial::RecursiveUpdateRealtimePreview( UMaterialExpression* InExpressio
 		InExpression->bNeedToUpdatePreview = TRUE;
 	}
 }
+#endif

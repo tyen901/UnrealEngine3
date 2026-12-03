@@ -1417,6 +1417,24 @@ void UMaterialInstance::ReleaseStaticPermutations()
 */
 UBOOL UMaterialInstance::GetStaticSwitchParameterValue(FName ParameterName, UBOOL &OutValue,FGuid &OutExpressionGuid)
 {
+#if UE3_RETAIL_TD
+	if (ReentrantFlag)
+	{
+		return FALSE;
+	}
+	if (const FStaticSwitchParameter* Parameter = StaticParameters[MSQ_HIGH]->FindSwitchParameter(ParameterName))
+	{
+		OutValue = Parameter->Value;
+		OutExpressionGuid = Parameter->ExpressionGUID;
+		return TRUE;
+	}
+	if (Parent)
+	{
+		FMICReentranceGuard Guard(this);
+		return Parent->GetStaticSwitchParameterValue(ParameterName, OutValue, OutExpressionGuid);
+	}
+	return FALSE;
+#else
 	if(ReentrantFlag)
 	{
 		return FALSE;
@@ -1448,6 +1466,7 @@ UBOOL UMaterialInstance::GetStaticSwitchParameterValue(FName ParameterName, UBOO
 	{
 		return FALSE;
 	}
+#endif
 }
 
 /**
@@ -1460,6 +1479,27 @@ UBOOL UMaterialInstance::GetStaticSwitchParameterValue(FName ParameterName, UBOO
 */
 UBOOL UMaterialInstance::GetStaticComponentMaskParameterValue(FName ParameterName, UBOOL &OutR, UBOOL &OutG, UBOOL &OutB, UBOOL &OutA, FGuid &OutExpressionGuid)
 {
+#if UE3_RETAIL_TD
+	if (ReentrantFlag)
+	{
+		return FALSE;
+	}
+	if (const FStaticComponentMaskParameter* Parameter = StaticParameters[MSQ_HIGH]->FindComponentMaskParameter(ParameterName))
+	{
+		OutR = Parameter->R;
+		OutG = Parameter->G;
+		OutB = Parameter->B;
+		OutA = Parameter->A;
+		OutExpressionGuid = Parameter->ExpressionGUID;
+		return TRUE;
+	}
+	if (Parent)
+	{
+		FMICReentranceGuard Guard(this);
+		return Parent->GetStaticComponentMaskParameterValue(ParameterName, OutR, OutG, OutB, OutA, OutExpressionGuid);
+	}
+	return FALSE;
+#else
 	if(ReentrantFlag)
 	{
 		return FALSE;
@@ -1502,6 +1542,7 @@ UBOOL UMaterialInstance::GetStaticComponentMaskParameterValue(FName ParameterNam
 	{
 		return FALSE;
 	}
+#endif
 }
 
 

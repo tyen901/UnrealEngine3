@@ -741,7 +741,11 @@ void UMaterialInstanceConstant::UpdateParameterNames()
 			for (INT QualityIndex = 0; QualityIndex < MSQ_MAX; QualityIndex++)
 			{
 				// Static switch parameters
+#if UE3_RETAIL_TD
+				bDirty = UpdateParameterSet<FStaticSwitchParameter, UMaterialExpressionStaticSwitchParameter>(StaticParameters[QualityIndex]->StaticSwitchParameters, ParentMaterial) || bDirty;
+#else
 				bDirty = UpdateParameterSet<FStaticSwitchParameter, UMaterialExpressionStaticBoolParameter>(StaticParameters[QualityIndex]->StaticSwitchParameters, ParentMaterial) || bDirty;
+#endif
 
 				// Static component mask parameters
 				bDirty = UpdateParameterSet<FStaticComponentMaskParameter, UMaterialExpressionStaticComponentMaskParameter>(StaticParameters[QualityIndex]->StaticComponentMaskParameters, ParentMaterial) || bDirty;

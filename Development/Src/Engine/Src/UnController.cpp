@@ -2964,6 +2964,7 @@ UBOOL APlayerController::HasPeerConnection(const struct FUniqueNetId& PeerNetId)
 	return FALSE;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Delay and then travel as the new host to the given URL
  *
@@ -2982,7 +2983,6 @@ void APlayerController::PeerTravelAsHost(FLOAT TravelCountdownTimer,const FStrin
 	}
 }
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Notify client peer to travel to the new host. RPC sent through peer net driver.
  *

@@ -410,7 +410,7 @@ void UAnimNodeSequence::TickAnim(FLOAT DeltaSeconds)
 #endif
 }
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeSequence::UpdateAnimationUsage( FLOAT DeltaSeconds )
 {
 	extern UBOOL GShouldTraceAnimationUsage;

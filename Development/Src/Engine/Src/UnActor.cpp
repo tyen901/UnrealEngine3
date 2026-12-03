@@ -703,6 +703,7 @@ INT* APlayerController::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* 
 	return Ptr;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void APhysicsVolume::Spawned()
 {
 	Super::Spawned();
@@ -786,6 +787,7 @@ void APhysicsVolume::Unregister()
 
 	NextPhysicsVolume = NULL;
 }
+#endif
 
 INT* APhysicsVolume::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
@@ -808,8 +810,9 @@ INT* APhysicsVolume::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Ret
 	return Ptr;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 static inline UBOOL NEQ(FMusicTrackStruct& A,FMusicTrackStruct& B,UPackageMap* Map,UActorChannel* Channel) {return (A.TheSoundCue != B.TheSoundCue) || (A.MP3Filename != B.MP3Filename);}
-
+#endif
 
 INT* AWorldInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
@@ -824,6 +827,7 @@ INT* AWorldInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire,
 		DOREP(WorldInfo,TimeDilation);
 		DOREP(WorldInfo,WorldGravityZ);
 		DOREP(WorldInfo,bHighPriorityLoading);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// bias towards doing nothing instead of sending NULL if the music can't be serialized, so the client keeps using the old track
 		if (ReplicatedMusicTrack.TheSoundCue == NULL || Map->SupportsObject(ReplicatedMusicTrack.TheSoundCue))
 		{
@@ -833,6 +837,8 @@ INT* AWorldInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire,
 		{
 			Channel->bActorMustStayDirty = TRUE;
 		}
+#endif
+
 	}
 
 	return Ptr;
@@ -4909,6 +4915,7 @@ UBOOL AActor::WillOverlap(FVector PosA,FVector VelA,FVector PosB,FVector VelB,FL
 	return FALSE;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Returns the Environment Volume at TestLocation which has the highest LocationPriority number */
 AEnvironmentVolume* AWorldInfo::FindEnvironmentVolume(FVector TestLocation)
 {
@@ -4923,6 +4930,7 @@ AEnvironmentVolume* AWorldInfo::FindEnvironmentVolume(FVector TestLocation)
 
 	return NULL;
 }
+#endif
 
 void ATargetPoint::IncrementSpawnRef()
 {

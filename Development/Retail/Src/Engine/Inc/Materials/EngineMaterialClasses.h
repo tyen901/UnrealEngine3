@@ -219,31 +219,16 @@ class UMaterialExpression : public UObject
 {
 public:
     //## BEGIN PROPS MaterialExpression
-    INT EditorX_DEPRECATED;
-    INT EditorY_DEPRECATED;
-#if WITH_EDITORONLY_DATA
-    INT MaterialExpressionEditorX;
-    INT MaterialExpressionEditorY;
-#endif // WITH_EDITORONLY_DATA
+    INT EditorX;
+    INT EditorY;
     BITFIELD bRealtimePreview:1;
-    BITFIELD bNeedToUpdatePreview:1;
     BITFIELD bIsParameterExpression:1;
-    BITFIELD bShowOutputNameOnPin:1;
-    BITFIELD bHidePreviewWindow:1;
-    BITFIELD bShowInputs:1;
-    BITFIELD bShowOutputs:1;
-    BITFIELD bUsedByStaticParameterSet:1;
-    class UMaterial* Material;
-    class UMaterialFunction* Function;
+    class UMaterialExpressionCompound* Compound;
     FStringNoInit Desc;
-    FColor BorderColor;
-    TArrayNoInit<FName> MenuCategories;
-    TArrayNoInit<FExpressionOutput> Outputs;
     //## END PROPS MaterialExpression
 
     DECLARE_ABSTRACT_CLASS(UMaterialExpression,UObject,0,Engine)
 	// UObject interface.
-	virtual void PostLoad();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
 	// UMaterialExpression interface.
@@ -257,7 +242,7 @@ public:
 
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex) { return INDEX_NONE; }
 	virtual INT CompilePreview(FMaterialCompiler* Compiler, INT OutputIndex) { return Compile(Compiler, OutputIndex); }
-	virtual TArray<FExpressionOutput>& GetOutputs();
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual const TArray<FExpressionInput*> GetInputs();
 	virtual FExpressionInput* GetInput(INT InputIndex);
 	virtual FString GetInputName(INT InputIndex) const;
@@ -268,9 +253,6 @@ public:
 	virtual UBOOL UsesRightGutter() const;
 	virtual FString GetCaption() const;
 
-	/** Gets a tooltip for the specified connector. */
-	virtual void GetConnectorToolTip(INT InputIndex, INT OutputIndex, TArray<FString>& OutToolTip);
-
 	/** Gets a tooltip for the expression itself. */
 	virtual void GetExpressionToolTip(TArray<FString>& OutToolTip) {}
 
@@ -278,25 +260,10 @@ public:
 
 	virtual INT CompilerError(FMaterialCompiler* Compiler, const TCHAR* pcMessage);
 
-	virtual void Serialize(FArchive& Ar);
-
 	/**
 	 * @return TRUE if the expression preview needs realtime update
      */
 	virtual UBOOL NeedsRealtimePreview() { return FALSE; }
-
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
-
-	/** Called before applying a transaction to the object.  Default implementation simply calls PreEditChange. */
-	virtual void PreEditUndo();
-
-	/** Called after applying a transaction to the object.  Default implementation simply calls PostEditChange. */
-	virtual void PostEditUndo();
 
 #if WITH_EDITOR
 	/**
@@ -319,12 +286,6 @@ public:
 	 */
 	virtual void ClearStaticParameterOverrides() {}
 
-	/**
-	 * Copies the SrcExpressions into the specified material.  Preserves internal references.
-	 * New material expressions are created within the specified material.
-	 */
-	static void CopyMaterialExpressions(const TArray<class UMaterialExpression*>& SrcExpressions, const TArray<class UMaterialExpressionComment*>& SrcExpressionComments, 
-		class UMaterial* Material, class UMaterialFunction* Function, TArray<class UMaterialExpression*>& OutNewExpressions, TArray<class UMaterialExpression*>& OutNewComments);
 };
 
 class UMaterialExpressionAbs : public UMaterialExpression
@@ -1952,7 +1913,6 @@ public:
     //## BEGIN PROPS MaterialExpressionParameter
     FName ParameterName;
     FGuid ExpressionGUID;
-    FName Group;
     //## END PROPS MaterialExpressionParameter
 
     DECLARE_CLASS(UMaterialExpressionParameter,UMaterialExpression,0,Engine)
@@ -1972,12 +1932,6 @@ public:
 	/** Tries to generate a GUID. */
 	virtual void PostEditImport();
 
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
 
 	/**
 	 * Called to get list of parameter names for static parameter sets
@@ -1997,51 +1951,23 @@ public:
 	virtual FString GetCaption() const;
 };
 
-class UMaterialExpressionStaticBoolParameter : public UMaterialExpressionParameter
-{
-public:
-    //## BEGIN PROPS MaterialExpressionStaticBoolParameter
-    BITFIELD DefaultValue:1;
-    BITFIELD ExtendedCaptionDisplay:1;
-    SCRIPT_ALIGN;
-    const FStaticSwitchParameter* InstanceOverride;
-    //## END PROPS MaterialExpressionStaticBoolParameter
-
-    DECLARE_CLASS(UMaterialExpressionStaticBoolParameter,UMaterialExpressionParameter,0,Engine)
-	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
-	virtual INT CompilePreview(FMaterialCompiler* Compiler, INT OutputIndex);
-	virtual FString GetCaption() const;
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
-	virtual void ClearStaticParameterOverrides();
-};
-
-class UMaterialExpressionStaticSwitchParameter : public UMaterialExpressionStaticBoolParameter
+class UMaterialExpressionStaticSwitchParameter : public UMaterialExpressionParameter
 {
 public:
     //## BEGIN PROPS MaterialExpressionStaticSwitchParameter
+    BITFIELD DefaultValue:1;
+    BITFIELD ExtendedCaptionDisplay:1;
     FExpressionInput A;
     FExpressionInput B;
+    const FStaticSwitchParameter* InstanceOverride;
     //## END PROPS MaterialExpressionStaticSwitchParameter
 
-    DECLARE_CLASS(UMaterialExpressionStaticSwitchParameter,UMaterialExpressionStaticBoolParameter,0,Engine)
-	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
-	virtual FString GetCaption() const;
-	virtual FString GetInputName(INT InputIndex) const;
+    DECLARE_CLASS(UMaterialExpressionStaticSwitchParameter,UMaterialExpressionParameter,0,Engine)
+    virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+    virtual FString GetCaption() const;
+    virtual void SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression = NULL);
 
-	/**
-	 * Replaces references to the passed in expression with references to a different expression or NULL.
-	 * @param	OldExpression		Expression to find reference to.
-	 * @param	NewExpression		Expression to replace reference with.
-	 */
-	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
-
-#if WITH_EDITOR
-	/**
-	 *	Called by the CleanupMaterials function, this will clear the inputs of the expression.
-	 *	This only needs to be implemented by expressions that have bUsedByStaticParameterSet set to TRUE.
-	 */
-	virtual void ClearInputExpressions();
-#endif
+    FExpressionInput& GetEffectiveInput(const FStaticSwitchParameter* Parameter);
 };
 
 class UMaterialExpressionStaticComponentMaskParameter : public UMaterialExpressionParameter
@@ -2053,7 +1979,6 @@ public:
     BITFIELD DefaultG:1;
     BITFIELD DefaultB:1;
     BITFIELD DefaultA:1;
-    SCRIPT_ALIGN;
     const FStaticComponentMaskParameter* InstanceOverride;
     //## END PROPS MaterialExpressionStaticComponentMaskParameter
 
@@ -2068,16 +1993,6 @@ public:
 	 */
 	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
 
-#if WITH_EDITOR
-	/**
-	 *	Called by the CleanupMaterials function, this will clear the inputs of the expression.
-	 *	This only needs to be implemented by expressions that have bUsedByStaticParameterSet set to TRUE.
-	 */
-	virtual void ClearInputExpressions();
-#endif
-
-	virtual void SetStaticParameterOverrides(const FStaticParameterSet* Permutation);
-	virtual void ClearStaticParameterOverrides();
 };
 
 class UMaterialExpressionVectorParameter : public UMaterialExpressionParameter
@@ -2089,6 +2004,7 @@ public:
 
     DECLARE_CLASS(UMaterialExpressionVectorParameter,UMaterialExpressionParameter,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 
@@ -3158,7 +3074,7 @@ public:
     virtual UBOOL GetVectorCurveParameterValue(FName ParameterName,FInterpCurveVector& OutValue);
     virtual UBOOL GetLinearColorParameterValue(FName ParameterName,FLinearColor& OutValue);
     virtual UBOOL GetLinearColorCurveParameterValue(FName ParameterName,FInterpCurveLinearColor& OutValue);
-    virtual UBOOL GetGroupName(FName ParameterName,FName& GroupName);
+
     virtual void SetForceMipLevelsToBeResident(UBOOL OverrideForceMiplevelsToBeResident,UBOOL bForceMiplevelsToBeResidentValue,FLOAT ForceDuration,INT CinematicTextureGroups=0);
     DECLARE_FUNCTION(execGetMaterial);
     DECLARE_FUNCTION(execGetPhysicalMaterial);
@@ -3225,13 +3141,6 @@ public:
         P_GET_STRUCT_INIT_REF(FInterpCurveLinearColor,OutValue);
         P_FINISH;
         *(UBOOL*)Result=this->GetLinearColorCurveParameterValue(ParameterName,OutValue);
-    }
-    DECLARE_FUNCTION(execGetGroupName)
-    {
-        P_GET_NAME(ParameterName);
-        P_GET_NAME_REF(GroupName);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetGroupName(ParameterName,GroupName);
     }
     DECLARE_FUNCTION(execSetForceMipLevelsToBeResident)
     {
@@ -3737,7 +3646,7 @@ public:
 	* @param OutDesc		    Group name to be filled
 	* @return				    True if successful	 
 	*/
-	virtual UBOOL GetGroupName(FName ParameterName, FName& OutDesc);
+
 	/**
 	 * Gets the value of the given static switch parameter
 	 *
@@ -4078,7 +3987,6 @@ protected:
 	*	@param	InOutExpressionsToProcess	Array of expressions we still need to process.
 	*
 	*/
-	void RecursiveUpdateRealtimePreview(UMaterialExpression* InExpression, TArray<UMaterialExpression*>& InOutExpressionsToProcess);
 
 
 	friend class FLightmassMaterialProxy;
@@ -4787,7 +4695,6 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(UMaterialInterface,-1,execSetForceMipLevelsToBeResident);
-AUTOGENERATE_FUNCTION(UMaterialInterface,-1,execGetGroupName);
 AUTOGENERATE_FUNCTION(UMaterialInterface,-1,execGetLinearColorCurveParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInterface,-1,execGetLinearColorParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInterface,-1,execGetVectorCurveParameterValue);
@@ -4907,7 +4814,6 @@ AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetParent);
 	UMaterialExpressionPanner::StaticClass(); \
 	UMaterialExpressionParameter::StaticClass(); \
 	UMaterialExpressionScalarParameter::StaticClass(); \
-	UMaterialExpressionStaticBoolParameter::StaticClass(); \
 	UMaterialExpressionStaticSwitchParameter::StaticClass(); \
 	UMaterialExpressionStaticComponentMaskParameter::StaticClass(); \
 	UMaterialExpressionVectorParameter::StaticClass(); \
@@ -4978,7 +4884,6 @@ AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetParent);
 FNativeFunctionLookup GEngineUMaterialInterfaceNatives[] = 
 { 
 	MAP_NATIVE(UMaterialInterface, execSetForceMipLevelsToBeResident)
-	MAP_NATIVE(UMaterialInterface, execGetGroupName)
 	MAP_NATIVE(UMaterialInterface, execGetLinearColorCurveParameterValue)
 	MAP_NATIVE(UMaterialInterface, execGetLinearColorParameterValue)
 	MAP_NATIVE(UMaterialInterface, execGetVectorCurveParameterValue)
@@ -5193,8 +5098,6 @@ VERIFY_CLASS_OFFSET_NODIE(UMaterialExpressionParameter,MaterialExpressionParamet
 VERIFY_CLASS_SIZE_NODIE(UMaterialExpressionParameter)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialExpressionScalarParameter,MaterialExpressionScalarParameter,DefaultValue)
 VERIFY_CLASS_SIZE_NODIE(UMaterialExpressionScalarParameter)
-VERIFY_CLASS_OFFSET_NODIE(UMaterialExpressionStaticBoolParameter,MaterialExpressionStaticBoolParameter,InstanceOverride)
-VERIFY_CLASS_SIZE_NODIE(UMaterialExpressionStaticBoolParameter)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialExpressionStaticSwitchParameter,MaterialExpressionStaticSwitchParameter,A)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialExpressionStaticSwitchParameter,MaterialExpressionStaticSwitchParameter,B)
 VERIFY_CLASS_SIZE_NODIE(UMaterialExpressionStaticSwitchParameter)

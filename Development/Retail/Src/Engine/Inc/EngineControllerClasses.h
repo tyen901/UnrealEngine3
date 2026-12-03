@@ -1858,7 +1858,6 @@ public:
     UBOOL CheckSpeedHack(FLOAT DeltaTime);
     INT FindStairRotation(FLOAT DeltaTime);
     virtual void CleanUpAudioComponents();
-    virtual void PeerTravelAsHost(FLOAT TravelCountdownTimer,const FString& URL);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void TellPeerToTravel(struct FUniqueNetId ToPeerNetId);
     virtual void TellPeerToTravelToSession(struct FUniqueNetId ToPeerNetId,FName SessionName,class UClass* SearchClass,BYTE* PlatformSpecificInfo,INT PlatformSpecificInfoSize);
@@ -1982,13 +1981,6 @@ public:
     {
         P_FINISH;
         this->CleanUpAudioComponents();
-    }
-    DECLARE_FUNCTION(execPeerTravelAsHost)
-    {
-        P_GET_FLOAT(TravelCountdownTimer);
-        P_GET_STR(URL);
-        P_FINISH;
-        this->PeerTravelAsHost(TravelCountdownTimer,URL);
     }
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execTellPeerToTravel)
@@ -2821,7 +2813,6 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execIsControllerTiltActive);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravelToSession);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravel);
 #endif
-AUTOGENERATE_FUNCTION(APlayerController,-1,execPeerTravelAsHost);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCleanUpAudioComponents);
 AUTOGENERATE_FUNCTION(APlayerController,524,execFindStairRotation);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCheckSpeedHack);
@@ -2928,7 +2919,6 @@ FNativeFunctionLookup GEngineAPlayerControllerNatives[] =
 	MAP_NATIVE(APlayerController, execTellPeerToTravelToSession)
 	MAP_NATIVE(APlayerController, execTellPeerToTravel)
 #endif
-	MAP_NATIVE(APlayerController, execPeerTravelAsHost)
 	MAP_NATIVE(APlayerController, execCleanUpAudioComponents)
 	MAP_NATIVE(APlayerController, execFindStairRotation)
 	MAP_NATIVE(APlayerController, execCheckSpeedHack)

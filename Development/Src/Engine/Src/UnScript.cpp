@@ -150,6 +150,7 @@ UBOOL AWorldInfo::IsDemoBuild() const
  */
 UBOOL AWorldInfo::IsConsoleBuild(BYTE ConsoleType) const
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// look for some overrides
 	static UBOOL bForceIPhone = ParseParam(appCmdLine(), TEXT("fakeiphone"));
 	static UBOOL bForceAndroid = ParseParam(appCmdLine(), TEXT("fakeandroid"));
@@ -161,6 +162,8 @@ UBOOL AWorldInfo::IsConsoleBuild(BYTE ConsoleType) const
 	{
 		return TRUE;
 	}
+
+#endif
 
 #if CONSOLE
 	switch (ConsoleType)
@@ -539,6 +542,7 @@ void AWorldInfo::execAllPawns(FFrame& Stack, RESULT_DECL)
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Returns all NetConnections in the NetDriver ClientConnections list, along with their IP and Port
  * NOTE: Serverside only
@@ -591,6 +595,7 @@ void AWorldInfo::execAllClientConnections(FFrame& Stack, RESULT_DECL)
 		SKIP_ITERATOR;
 	}
 }
+#endif
 
 ////////////////////////////////
 // Latent function initiators //
