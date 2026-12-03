@@ -50,7 +50,11 @@ public:
 	FScreenPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer):
 		FShader(Initializer)
 	{
+#if UE3_RETAIL_TD
+		TextureParameter.Bind(Initializer.ParameterMap,TEXT("Texture"));
+#else
 		TextureParameter.Bind(Initializer.ParameterMap,TEXT("InTexture"));
+#endif
 	}
 	FScreenPixelShader() {}
 

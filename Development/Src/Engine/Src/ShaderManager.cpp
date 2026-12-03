@@ -508,7 +508,7 @@ const FSHAHash& FShaderType::GetSourceHash() const
 void FShaderType::BeginCompileShader(UINT Id, FVertexFactoryType* VFType, EShaderPlatform Platform, const FShaderCompilerEnvironment& InEnvironment)
 {
 #if UE3_RETAIL_NATIVE_LOOKUP
-	if (GetMaterialShaderType() || GetMeshMaterialShaderType())
+	if (GetGlobalShaderType() || GetMaterialShaderType() || GetMeshMaterialShaderType())
 	{
 		UShaderCache::RecordShaderTypeCRC(Platform,this,UE3::RetailShaderArchive::GetShaderFileCRC(GetShaderFilename()));
 	}

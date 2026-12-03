@@ -11,8 +11,13 @@
 TGlobalResource<FScreenVertexDeclaration> GScreenVertexDeclaration;
 
 // Shader implementations.
+#if UE3_RETAIL_TD
+IMPLEMENT_SHADER_TYPE(,FScreenPixelShader,TEXT("ScreenPixelShader"),TEXT("Main"),SF_Pixel,502,40);
+IMPLEMENT_SHADER_TYPE(,FScreenVertexShader,TEXT("ScreenVertexShader"),TEXT("Main"),SF_Vertex,502,40);
+#else
 IMPLEMENT_SHADER_TYPE(,FScreenPixelShader,TEXT("ScreenPixelShader"),TEXT("Main"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FScreenVertexShader,TEXT("ScreenVertexShader"),TEXT("Main"),SF_Vertex,0,0);
+#endif
 
 FGlobalBoundShaderState ScreenBoundShaderState;
 

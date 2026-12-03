@@ -1820,6 +1820,7 @@ void SaveLocalShaderCaches()
 
 FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShaderPlatform Platform)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bUseCookedPath = GUseSeekFreeLoading;
 #if CONSOLE
 	bUseCookedPath = TRUE;
@@ -1839,6 +1840,7 @@ FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShade
 			);
 	}
 	else
+#endif
 	{
 		// find the first entry in the Paths array that contains the GameDir (so we don't find an ..\Engine path)
 		for (INT PathIndex = 0; PathIndex < GSys->Paths.Num(); PathIndex++)
@@ -1859,7 +1861,9 @@ FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShade
 			}
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		checkf(FALSE, TEXT("When making the ShaderCache filename, failed to find a GSys->Path containing %s"), *appGameDir());
+#endif
 		return TEXT("");
 	}
 }
