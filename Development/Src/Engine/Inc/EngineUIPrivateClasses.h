@@ -775,12 +775,24 @@ struct FGameResourceDataProvider
 };
 
 class UUIDataStore_GameResource : public UUIDataStore
+#if UE3_RETAIL_TD
+    , public IUIListElementProvider
+#endif
 {
 public:
     //## BEGIN PROPS UIDataStore_GameResource
     TArrayNoInit<struct FGameResourceDataProvider> ElementProviderTypes;
     TMultiMap<FName,class UUIResourceDataProvider*> ListElementProviders;
     //## END PROPS UIDataStore_GameResource
+
+#if UE3_RETAIL_TD
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+#endif
 
     INT FindProviderTypeIndex(FName ProviderTag) const;
     UBOOL GetResourceProviders(FName ProviderTag,TArray<class UUIResourceDataProvider*>& out_Providers) const;
