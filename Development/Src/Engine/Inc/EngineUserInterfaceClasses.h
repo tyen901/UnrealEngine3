@@ -1775,8 +1775,10 @@ AUTOGENERATE_FUNCTION(UConsole,-1,execUpdateCompleteIndices);
 AUTOGENERATE_FUNCTION(UConsole,-1,execBuildRuntimeAutoCompleteList);
 AUTOGENERATE_FUNCTION(UInput,-1,execGetBind);
 AUTOGENERATE_FUNCTION(UInput,-1,execResetInput);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UPlayerInput,-1,execInitInputSystem);
 AUTOGENERATE_FUNCTION(UPlayerInput,-1,execCancelMobileInput);
+#endif
 AUTOGENERATE_FUNCTION(UUIInteraction,-1,execGetDataStoreClient);
 AUTOGENERATE_FUNCTION(UUIInteraction,-1,execGetPlayerControllerId);
 AUTOGENERATE_FUNCTION(UUIInteraction,-1,execGetPlayerIndex);
@@ -1856,12 +1858,14 @@ FNativeFunctionLookup GEngineUInputNatives[] =
 	{NULL, NULL}
 };
 
+#if !UE3_RETAIL_TD
 FNativeFunctionLookup GEngineUPlayerInputNatives[] = 
 { 
 	MAP_NATIVE(UPlayerInput, execInitInputSystem)
 	MAP_NATIVE(UPlayerInput, execCancelMobileInput)
 	{NULL, NULL}
 };
+#endif
 
 FNativeFunctionLookup GEngineUUIInteractionNatives[] = 
 { 
