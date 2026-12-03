@@ -18,6 +18,8 @@ public:
 
 	UUIScreenObject* GetOwner();
 	virtual void PostLoad() override;
+	virtual UBOOL AddNestedSequence(USequence* Sequence);
+	virtual UBOOL RemoveNestedSequence(USequence* Sequence);
 	UObject* GetUObjectInterfaceUIEventContainer() override { return this; }
 	void GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass) override;
 	UBOOL AddSequenceObject(USequenceObject* NewObject, UBOOL bRecurse = FALSE) override;

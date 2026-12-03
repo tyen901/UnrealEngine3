@@ -6,12 +6,46 @@
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
+static_assert(offsetof(UUISequence, NestedSequences) == 0xe0);
+
 IMPLEMENT_CLASS(UUISequence)
 IMPLEMENT_CLASS(UUIStateSequence)
 
 UUIScreenObject* UUISequence::GetOwner()
 {
 	return GetTypedOuter<UUIScreenObject>();
+}
+
+UBOOL UUISequence::AddNestedSequence(USequence* Sequence)
+{
+	if (!Sequence)
+	{
+		return FALSE;
+	}
+	if (!NestedSequences.ContainsItem(Sequence))
+	{
+		Modify(TRUE);
+		if (!AddSequenceObject(Sequence, FALSE))
+		{
+			return FALSE;
+		}
+		NestedSequences.AddItem(Sequence);
+	}
+	return TRUE;
+}
+
+UBOOL UUISequence::RemoveNestedSequence(USequence* Sequence)
+{
+	const INT Index = Sequence ? NestedSequences.FindItemIndex(Sequence) : INDEX_NONE;
+	if (Index == INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	NestedSequences.Remove(Index);
+	RemoveObject(Sequence);
+	return TRUE;
 }
 
 void UUISequence::FindUIEvents(UClass* EventClass, TArray<UUIEvent*>& OutEvents) const

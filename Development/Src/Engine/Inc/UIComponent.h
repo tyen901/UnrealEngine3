@@ -11,6 +11,7 @@
 class UUIEvent;
 class UUIEvent_ProcessInput;
 class UUISequence;
+class UUIStateSequence;
 
 struct FDefaultEventSpecification
 {
@@ -33,6 +34,8 @@ public:
 	UUIEvent_ProcessInput* InputProcessor;
 	TArrayNoInit<FName> DisabledEventAliases;
 
+	virtual UBOOL RegisterSequence(UUIStateSequence* Sequence);
+	virtual UBOOL UnregisterSequence(UUIStateSequence* Sequence);
 	void RegisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);
 	void UnregisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);
 	DECLARE_FUNCTION(execRegisterInputEvents);

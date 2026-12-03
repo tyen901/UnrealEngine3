@@ -3,6 +3,7 @@
 #include "UIEvent.h"
 #include "UIScene.h"
 #include "UIState.h"
+#include "UISequence.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIComponent) == 0x48);
@@ -11,6 +12,16 @@ static_assert(offsetof(UUIComp_Event, EventContainer) == 0x54);
 
 IMPLEMENT_CLASS(UUIComponent)
 IMPLEMENT_CLASS(UUIComp_Event)
+
+UBOOL UUIComp_Event::RegisterSequence(UUIStateSequence* Sequence)
+{
+	return Sequence ? EventContainer->AddNestedSequence(Sequence) : GIsGame;
+}
+
+UBOOL UUIComp_Event::UnregisterSequence(UUIStateSequence* Sequence)
+{
+	return Sequence ? EventContainer->RemoveNestedSequence(Sequence) : GIsGame;
+}
 
 void UUIComp_Event::RegisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex)
 {
