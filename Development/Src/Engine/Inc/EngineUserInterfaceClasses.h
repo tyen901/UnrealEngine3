@@ -1335,6 +1335,8 @@ public:
     UUIInputConfiguration* GetInputConfiguration();
     UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex = 0);
     DECLARE_FUNCTION(execPlayUISound);
+    static UBOOL IsMenuLevel(FString MapName = TEXT(""));
+    DECLARE_FUNCTION(execIsMenuLevel);
     void Render(class FCanvas* Canvas);
     virtual UBOOL HasUIPrimitives() const;
     virtual class FCanvasScene* GetUIPrimitiveScene() const;

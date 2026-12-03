@@ -615,6 +615,23 @@ UUIInputConfiguration* UUIInteraction::GetInputConfiguration()
 	return UIInputConfig;
 }
 
+UBOOL UUIInteraction::IsMenuLevel(FString MapName)
+{
+	if (MapName.Len() == 0)
+	{
+		const UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
+		MapName = GameEngine ? GameEngine->LastURL.Map : FURL::DefaultLocalMap;
+	}
+	return appStricmp(*FFilename(MapName).GetBaseFilename(), *FFilename(FURL::DefaultLocalMap).GetBaseFilename()) == 0;
+}
+
+void UUIInteraction::execIsMenuLevel(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR_OPTX(MapName, TEXT(""));
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsMenuLevel(MapName);
+}
+
 UBOOL UUIInteraction::PlayUISound(FName SoundCueName, INT PlayerIndex)
 {
 	if (!SceneClient || !SceneClient->ActiveSkin)
