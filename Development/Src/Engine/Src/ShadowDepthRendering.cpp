@@ -136,6 +136,110 @@ IMPLEMENT_RETAIL_SHADOW_DEPTH_SHADER(FShadowDepthPixelShader, "ShadowDepthPixelS
 
 #undef IMPLEMENT_RETAIL_SHADOW_DEPTH_SHADER
 
+namespace
+{
+UBOOL IsShadowPassMaterial(const FMaterial* Material)
+{
+	return Material && !IsTranslucentBlendMode(Material->GetBlendMode()) && Material->GetLightingModel() != MLM_Unlit;
+}
+}
+
+class FModShadowMeshVertexShader : public FMeshMaterialVertexShader
+{
+	DECLARE_SHADER_TYPE(FModShadowMeshVertexShader, MeshMaterial);
+
+public:
+	FModShadowMeshVertexShader() {}
+	FModShadowMeshVertexShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FMeshMaterialVertexShader(Initializer)
+	{
+		LightPosition.Bind(Initializer.ParameterMap, TEXT("LightPosition"));
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform Platform, const FMaterial* Material, const FVertexFactoryType* FactoryType)
+	{
+		return IsShadowPassMaterial(Material);
+	}
+
+	UBOOL Serialize(FArchive& Ar) override
+	{
+		UBOOL bOutdated = FShader::Serialize(Ar);
+		bOutdated |= Ar << VertexFactoryParameters;
+		Ar << LightPosition;
+		return bOutdated;
+	}
+
+	void SetParameters(const FVertexFactory* Factory, const FSceneView& View)
+	{
+		VertexFactoryParameters.Set(this, Factory, View);
+	}
+
+	void SetMesh(const FSceneView& View, const FMeshBatch& Mesh, INT ElementIndex, const FLightSceneInfo& Light)
+	{
+		FVector Position(Light.GetPosition());
+		if (Light.LightType == LightType_Directional)
+		{
+			// The shader takes a position for both local and directional lights.
+			Position = Mesh.Elements(ElementIndex).LocalToWorld.GetOrigin() - 10000.0f * Light.GetDirection().SafeNormal();
+		}
+		SetVertexShaderValue(GetVertexShader(), LightPosition, FVector4(Position, 1.0f));
+		VertexFactoryParameters.SetMesh(this, Mesh, ElementIndex, View);
+	}
+
+private:
+	FShaderParameter LightPosition;
+};
+
+class FModShadowMeshPixelShader : public FShader
+{
+	DECLARE_SHADER_TYPE(FModShadowMeshPixelShader, MeshMaterial);
+
+public:
+	FModShadowMeshPixelShader() {}
+	FModShadowMeshPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FShader(Initializer)
+	{
+		MaterialParameters.BindRetail(Initializer.ParameterMap);
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform Platform, const FMaterial* Material, const FVertexFactoryType* FactoryType)
+	{
+		return IsShadowPassMaterial(Material);
+	}
+
+	UBOOL Serialize(FArchive& Ar) override
+	{
+		const UBOOL bOutdated = FShader::Serialize(Ar);
+		Ar << MaterialParameters;
+		return bOutdated;
+	}
+
+	void SetParameters(const FMaterialRenderProxy* Material, const FSceneView& View)
+	{
+		const FMaterialRenderContext Context(Material, *Material->GetMaterial(), View.Family->CurrentWorldTime, View.Family->CurrentRealTime, &View);
+		MaterialParameters.Set(this, Context);
+	}
+
+	void SetMesh(const FSceneView& View, const FPrimitiveSceneInfo* Primitive, const FMeshBatch& Mesh, INT ElementIndex)
+	{
+		MaterialParameters.SetMesh(this, Primitive, Mesh, ElementIndex, View, FALSE);
+	}
+
+private:
+	FMaterialPixelShaderParameters MaterialParameters;
+};
+
+#define IMPLEMENT_RETAIL_MOD_SHADOW_MESH_SHADER(ShaderClass, Source, Frequency) \
+	ShaderClass::ShaderMetaType ShaderClass::StaticType( \
+		TEXT(#ShaderClass), TEXT(Source), TEXT("Main"), Frequency, 529, 40, \
+		ShaderClass::ConstructSerializedInstance, ShaderClass::ConstructCompiledInstance, \
+		ShaderClass::ModifyCompilationEnvironment, ShaderClass::ShouldCache);
+
+IMPLEMENT_RETAIL_MOD_SHADOW_MESH_SHADER(FModShadowMeshVertexShader, "ModShadowMeshAttenuationVS", SF_Vertex);
+IMPLEMENT_RETAIL_MOD_SHADOW_MESH_SHADER(FModShadowMeshPixelShader, "ModShadowMeshAttenuationPS", SF_Pixel);
+
+#undef IMPLEMENT_RETAIL_MOD_SHADOW_MESH_SHADER
+
 class FShadowDepthDrawingPolicy : public FMeshDrawingPolicy
 {
 public:
@@ -185,12 +289,7 @@ struct FRetailShadowDepthDrawingPolicyFactory
 
 	static UBOOL IsMaterialIgnored(const FMaterialRenderProxy* Material)
 	{
-		if (!Material)
-		{
-			return TRUE;
-		}
-		const FMaterial* Resource = Material->GetMaterial();
-		return !Resource || IsTranslucentBlendMode(Resource->GetBlendMode()) || Resource->GetLightingModel() == MLM_Unlit;
+		return !Material || !IsShadowPassMaterial(Material->GetMaterial());
 	}
 
 	static UBOOL DrawDynamicMesh(const FSceneView& View, ContextType Shadow, const FMeshBatch& Mesh,
@@ -253,10 +352,78 @@ void FProjectedShadowInfo::RenderDepth(const FSceneRenderer& SceneRenderer, BYTE
 	}
 }
 
-UBOOL FProjectedShadowInfo::DrawReceiverMask(const FViewInfo& View, BYTE DPGIndex, const PrimitiveArrayType& Primitives) const
+class FModShadowMeshDrawingPolicy : public FMeshDrawingPolicy
+{
+public:
+	FModShadowMeshDrawingPolicy(const FVertexFactory* Factory, const FMaterialRenderProxy* Material)
+		: FMeshDrawingPolicy(Factory, Material, *Material->GetMaterial())
+		, VertexShader(MaterialResource->GetShader<FModShadowMeshVertexShader>(Factory->GetType()))
+		, PixelShader(MaterialResource->GetShader<FModShadowMeshPixelShader>(Factory->GetType()))
+	{}
+
+	void DrawShared(const FSceneView& View, DWORD DynamicStride)
+	{
+		FVertexDeclarationRHIRef VertexDeclaration;
+		DWORD StreamStrides[MaxVertexElementCount];
+		GetVertexDeclarationInfo(VertexDeclaration, StreamStrides);
+		if (DynamicStride)
+		{
+			StreamStrides[0] = DynamicStride;
+		}
+		const FBoundShaderStateRHIRef BoundShaderState = RHICreateBoundShaderState(VertexDeclaration, StreamStrides,
+			VertexShader->GetVertexShader(), PixelShader->GetPixelShader(), EGST_None);
+		VertexShader->SetParameters(VertexFactory, View);
+		PixelShader->SetParameters(MaterialRenderProxy, View);
+		FMeshDrawingPolicy::DrawShared(&View);
+		RHISetBoundShaderState(BoundShaderState);
+	}
+
+	void DrawElements(const FSceneView& View, const FPrimitiveSceneInfo* Primitive, const FMeshBatch& Mesh, const FLightSceneInfo& Light)
+	{
+		for (INT ElementIndex = 0; ElementIndex < Mesh.Elements.Num(); ++ElementIndex)
+		{
+			VertexShader->SetMesh(View, Mesh, ElementIndex, Light);
+			PixelShader->SetMesh(View, Primitive, Mesh, ElementIndex);
+			SetMeshRenderState(View, Primitive, Mesh, ElementIndex, FALSE, ElementDataType());
+			DrawMesh(Mesh, ElementIndex);
+		}
+	}
+
+private:
+	FModShadowMeshVertexShader* VertexShader;
+	FModShadowMeshPixelShader* PixelShader;
+};
+
+struct FRetailModShadowMeshDrawingPolicyFactory
+{
+	typedef const FLightSceneInfo* ContextType;
+	enum { bAllowSimpleElements = FALSE };
+
+	static UBOOL IsMaterialIgnored(const FMaterialRenderProxy* Material)
+	{
+		return !Material || !IsShadowPassMaterial(Material->GetMaterial());
+	}
+
+	static UBOOL DrawDynamicMesh(const FSceneView& View, ContextType Light, const FMeshBatch& Mesh,
+		UBOOL bBackFace, UBOOL bPreFog, const FPrimitiveSceneInfo* Primitive, FHitProxyId HitProxyId)
+	{
+		if (bBackFace || IsMaterialIgnored(Mesh.MaterialRenderProxy))
+		{
+			return FALSE;
+		}
+
+		// The receiver stencil must use the receiver's own tangent normal and emissive.
+		FModShadowMeshDrawingPolicy Policy(Mesh.VertexFactory, Mesh.MaterialRenderProxy);
+		Policy.DrawShared(View, Mesh.GetDynamicVertexStride());
+		Policy.DrawElements(View, Primitive, Mesh, *Light);
+		return TRUE;
+	}
+};
+
+UBOOL FProjectedShadowInfo::DrawModulatedReceiverMask(const FViewInfo& View, BYTE DPGIndex, const PrimitiveArrayType& Primitives) const
 {
 	UBOOL bDirty = FALSE;
-	TDynamicPrimitiveDrawer<FRetailShadowDepthDrawingPolicyFactory> Drawer(&View, DPGIndex, this, TRUE);
+	TDynamicPrimitiveDrawer<FRetailModShadowMeshDrawingPolicyFactory> Drawer(&View, DPGIndex, LightSceneInfo, TRUE);
 	for (INT Index = 0; Index < Primitives.Num(); ++Index)
 	{
 		const FPrimitiveSceneInfo* Primitive = Primitives(Index);
@@ -270,8 +437,8 @@ UBOOL FProjectedShadowInfo::DrawReceiverMask(const FViewInfo& View, BYTE DPGInde
 		{
 			for (INT MeshIndex = 0; MeshIndex < Primitive->StaticMeshes.Num(); ++MeshIndex)
 			{
-				bDirty |= FRetailShadowDepthDrawingPolicyFactory::DrawDynamicMesh(
-					View, this, Primitive->StaticMeshes(MeshIndex), FALSE, TRUE, Primitive, FHitProxyId());
+				bDirty |= FRetailModShadowMeshDrawingPolicyFactory::DrawDynamicMesh(
+					View, LightSceneInfo, Primitive->StaticMeshes(MeshIndex), FALSE, TRUE, Primitive, FHitProxyId());
 			}
 		}
 	}

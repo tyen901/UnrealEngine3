@@ -457,7 +457,7 @@ public:
 	 */
 #if UE3_RETAIL_TD
 	void RenderProjection(const FViewInfo& View, BYTE DepthPriorityGroup) const;
-	UBOOL DrawReceiverMask(const FViewInfo& View, BYTE DepthPriorityGroup, const PrimitiveArrayType& Primitives) const;
+	UBOOL DrawModulatedReceiverMask(const FViewInfo& View, BYTE DepthPriorityGroup, const PrimitiveArrayType& Primitives) const;
 #else
 	void RenderProjection(INT ViewIndex, const class FViewInfo* View, BYTE DepthPriorityGroup, UBOOL bRenderingBeforeLight) const;
 #endif

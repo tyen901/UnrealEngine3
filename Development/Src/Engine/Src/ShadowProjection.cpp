@@ -559,7 +559,7 @@ void FProjectedShadowInfo::RenderProjection(const FViewInfo& View, BYTE DPGIndex
 		if (bBetterModulation)
 		{
 			RHISetBlendState(TStaticBlendState<BO_Add, BF_One, BF_Zero, BO_Add, BF_Zero, BF_One, CF_LessEqual, 0>::GetRHI());
-			DrawReceiverMask(View, DPGIndex, ReceiverPrimitives);
+			DrawModulatedReceiverMask(View, DPGIndex, ReceiverPrimitives);
 		}
 		else
 		{
@@ -587,7 +587,7 @@ void FProjectedShadowInfo::RenderProjection(const FViewInfo& View, BYTE DPGIndex
 			RHISetBlendState(TStaticBlendState<BO_Add, BF_One, BF_Zero, BO_Add, BF_Zero, BF_One, CF_Greater, 0>::GetRHI());
 			RHISetStencilState(TStaticStencilState<TRUE, CF_NotEqual, SO_Keep, SO_Keep, SO_Replace,
 				FALSE, CF_Always, SO_Keep, SO_Keep, SO_Keep, 0xff, 0xff, 2>::GetRHI());
-			DrawReceiverMask(View, DPGIndex, ModulatedReceiverPrimitives);
+			DrawModulatedReceiverMask(View, DPGIndex, ModulatedReceiverPrimitives);
 		}
 	}
 
