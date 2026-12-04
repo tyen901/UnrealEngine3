@@ -16,26 +16,7 @@
 	#define DEBUGPHYSONLY(x)
 #endif
 
-/** Internal. */
-FVector CalcAngularVelocity(FRotator const& OldRot, FRotator const& NewRot, FLOAT DeltaTime)
-{
-	FVector RetAngVel(0.f);
-
-	if (OldRot != NewRot)
-	{
-		FLOAT const InvDeltaTime = 1.f / DeltaTime;
-		FQuat const DeltaQRot = (NewRot - OldRot).Quaternion();
-		
-		FVector Axis; 
-		FLOAT Angle;
-		DeltaQRot.ToAxisAndAngle(Axis, Angle);
-
-		RetAngVel = Axis * Angle * InvDeltaTime;
-		check(!RetAngVel.ContainsNaN());
-	}
-
-	return RetAngVel;
-}
+FVector CalcAngularVelocity(FRotator const& OldRot, FRotator const& NewRot, FLOAT DeltaTime);
 
 
 void AActor::execSetPhysics( FFrame& Stack, RESULT_DECL )

@@ -438,6 +438,83 @@ UBOOL AActor::FindInterpMoveTrack(UInterpTrackMove** OutMoveTrack, UInterpTrackI
 	return false;
 }
 
+/** Internal. */
+FVector CalcAngularVelocity(FRotator const& OldRot, FRotator const& NewRot, FLOAT DeltaTime)
+{
+	FVector RetAngVel(0.f);
+
+	if (OldRot != NewRot)
+	{
+		FLOAT const InvDeltaTime = 1.f / DeltaTime;
+		FQuat const DeltaQRot = (NewRot - OldRot).Quaternion();
+		
+		FVector Axis; 
+		FLOAT Angle;
+		DeltaQRot.ToAxisAndAngle(Axis, Angle);
+
+		RetAngVel = Axis * Angle * InvDeltaTime;
+		check(!RetAngVel.ContainsNaN());
+	}
+
+	return RetAngVel;
+}
+
+#if UE3_RETAIL_TD
+UBOOL AActor::MoveWithInterpMoveTrack(UInterpTrackMove* MoveTrack, UInterpTrackInstMove* MoveInst, FLOAT CurInterpTime, FLOAT DeltaTime)
+{
+    FVector NewLocation = Location;
+    FRotator NewRotation = Rotation;
+    MoveTrack->GetLocationAtTime(MoveInst, MoveTrack->IsDisabled() ? 0.f : CurInterpTime, NewLocation, NewRotation);
+
+    const FVector OldLocation = Location;
+    const FRotator OldRotation = Rotation;
+    constexpr DOUBLE MovementEpsilon = 0.0001;
+    constexpr FLOAT MaxRootMotionTrackStep = 200.f;
+
+    APawn* Pawn = GetAPawn();
+    USkeletalMeshComponent* Mesh = Pawn ? Pawn->Mesh : NULL;
+    if (Mesh && Mesh->RootMotionMode == RMM_Velocity && Mesh->PreviousRMM != RMM_Ignore)
+    {
+        const FVector TrackDelta = NewLocation - Location;
+        const FLOAT TrackDistance = TrackDelta.Size();
+        if (TrackDistance > MovementEpsilon && TrackDistance < MaxRootMotionTrackStep)
+        {
+            const FLOAT RootMotionDistance = Mesh->RootMotionDelta.GetTranslation().Size();
+            NewLocation = Location + TrackDelta.SafeNormal() * Min(TrackDistance, RootMotionDistance);
+            Mesh->RootMotionDelta.SetTranslation(FVector(0.f));
+        }
+    }
+
+    if (DeltaTime > MovementEpsilon)
+    {
+        Velocity = (NewLocation - Location) / DeltaTime;
+        AngularVelocity = CalcAngularVelocity(OldRotation, NewRotation, DeltaTime);
+    }
+    else
+    {
+        Velocity = FVector(0.f);
+        AngularVelocity = FVector(0.f);
+    }
+
+    FCheckResult Hit(1.f);
+    GWorld->MoveActor(this, NewLocation - Location, NewRotation, 0, Hit);
+    Velocity = (Location - OldLocation) / DeltaTime;
+    const UBOOL bMoved = OldRotation != Rotation || OldLocation != Location;
+
+    if (Base)
+    {
+        const INT BoneIndex = BaseSkelComponent ? BaseSkelComponent->MatchRefBone(BaseBoneName) : INDEX_NONE;
+        const FMatrix BaseTransform = BoneIndex != INDEX_NONE
+            ? BaseSkelComponent->GetBoneMatrix(BoneIndex)
+            : FRotationTranslationMatrix(Base->Rotation, Base->Location);
+        const FMatrix RelativeTransform = FRotationTranslationMatrix(Rotation, Location) * BaseTransform.InverseSafe();
+        RelativeLocation = RelativeTransform.GetOrigin();
+        RelativeRotation = RelativeTransform.Rotator();
+    }
+    return bMoved;
+}
+#endif
+
 void AActor::physInterpolating(FLOAT DeltaTime)
 {
 	UInterpTrackMove* MoveTrack;
