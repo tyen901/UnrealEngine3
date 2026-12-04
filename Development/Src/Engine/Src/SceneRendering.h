@@ -469,7 +469,7 @@ class FActorVisibilitySet : public FActorVisibilityHistoryInterface
 {
 public:
 
-#if USE_ACTOR_VISIBILITY_HISTORY
+#if UE3_RETAIL_TD || USE_ACTOR_VISIBILITY_HISTORY
 	/**
 	 * Adds an actor to the visibility set.  Ensures that duplicates are not added.
 	 * @param VisibleActor - The actor which is visible.
@@ -485,13 +485,19 @@ public:
 		return VisibleActors.Find(TestActor) != NULL;
 	}
 
+#if USE_ACTOR_VISIBILITY_HISTORY
 	//@todo debug -
 	UBOOL DebugVerifyHash(const AActor* VisibleActor);
+#endif
 
 private:
 
 	// The set of visible actors.
+#if UE3_RETAIL_TD
+	TSet<const AActor*> VisibleActors;
+#else
 	TSet<const AActor*,DefaultKeyFuncs<const AActor*>,TInlineSetAllocator<4096> > VisibleActors;
+#endif
 #endif	
 };
 
@@ -629,8 +635,10 @@ public:
 	FOcclusionQueryBatcher IndividualOcclusionQueries;
 	FOcclusionQueryBatcher GroupedOcclusionQueries;
 
+#if !UE3_RETAIL_TD
 	/** The actor visibility set for this view. */
 	FActorVisibilitySet* ActorVisibilitySet;
+#endif
 
 	/** Used by occlusion for percent unoccluded calculations. */
 	FLOAT OneOverNumPossiblePixels;
@@ -869,8 +877,10 @@ public:
         INT ViewIndex,
         DWORD& ViewVisibilityMap,
         const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo,
-        FLOAT DistanceSquared,
-        UBOOL bIsDefinitelyUnoccluded
+        FLOAT DistanceSquared
+#if !UE3_RETAIL_TD
+        , UBOOL bIsDefinitelyUnoccluded
+#endif
         );
 
 	/** Renders shadow depths for lit translucency. */

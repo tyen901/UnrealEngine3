@@ -537,8 +537,7 @@ UBOOL FSceneViewState::IsShadowOccluded(const UPrimitiveComponent* Primitive, co
 UBOOL FSceneViewState::UpdatePrimitiveOcclusion(
 	const FPrimitiveSceneInfoCompact& Primitive,
 	FViewInfo& View,
-	FLOAT CurrentRealTime,
-	UBOOL& bOutPrimitiveIsDefinitelyUnoccluded)
+	FLOAT CurrentRealTime)
 {
 	const UINT DPG = Primitive.bHasViewDependentDPG
 		? Primitive.Proxy->GetDepthPriorityGroup(&View) : Primitive.StaticDepthPriorityGroup;
@@ -607,12 +606,17 @@ UBOOL FSceneViewState::UpdatePrimitiveOcclusion(
 		}
 	}
 
-	bOutPrimitiveIsDefinitelyUnoccluded = bDefinite && !bOccluded;
-	if (bOutPrimitiveIsDefinitelyUnoccluded)
+	if (bDefinite && !bOccluded)
 	{
 		History->LastVisibleTime = CurrentRealTime;
 	}
 	return bOccluded;
+}
+
+UBOOL FSceneViewState::IsPrimitiveDefinitelyUnoccluded(const UPrimitiveComponent* Primitive, FLOAT CurrentRealTime) const
+{
+	const FPrimitiveOcclusionHistory* History = PrimitiveOcclusionHistorySet.Find(Primitive);
+	return History && !(CurrentRealTime > History->LastVisibleTime);
 }
 #endif
 

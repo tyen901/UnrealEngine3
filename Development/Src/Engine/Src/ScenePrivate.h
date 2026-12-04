@@ -540,8 +540,8 @@ public:
 	UBOOL UpdatePrimitiveOcclusion(
 		const FPrimitiveSceneInfoCompact& Primitive,
 		FViewInfo& View,
-		FLOAT CurrentRealTime,
-		UBOOL& bOutPrimitiveIsDefinitelyUnoccluded);
+		FLOAT CurrentRealTime);
+	UBOOL IsPrimitiveDefinitelyUnoccluded(const UPrimitiveComponent* Primitive, FLOAT CurrentRealTime) const;
 #else
 	/**
 	 * Checks whether a primitive is occluded this frame.  Also updates the occlusion history for the primitive.

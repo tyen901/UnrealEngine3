@@ -282,7 +282,7 @@ UBOOL FSynchronizedActorVisibilityHistory::GetActorVisibility(const AActor* Acto
 
 void FSynchronizedActorVisibilityHistory::SetStates(FActorVisibilityHistoryInterface* NewStates)
 {
-#if USE_ACTOR_VISIBILITY_HISTORY
+#if UE3_RETAIL_TD || USE_ACTOR_VISIBILITY_HISTORY
 	FScopeLock Lock(CriticalSection);
 	delete States;
 	States = NewStates;

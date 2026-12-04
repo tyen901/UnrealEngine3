@@ -183,7 +183,9 @@ FViewInfo::FViewInfo(
 	,	PrecomputedVisibilityData(NULL)
 	,	IndividualOcclusionQueries((FSceneViewState*)InState,1)
 	,	GroupedOcclusionQueries((FSceneViewState*)InState,FOcclusionQueryBatcher::OccludedPrimitiveQueryBatchSize)
+#if !UE3_RETAIL_TD
 	,	ActorVisibilitySet(NULL)
+#endif
 {
 	Init();
 }
@@ -223,7 +225,9 @@ FViewInfo::FViewInfo(const FSceneView* InView)
 	,	PrecomputedVisibilityData(NULL)
 	,	IndividualOcclusionQueries((FSceneViewState*)InView->State,1)
 	,	GroupedOcclusionQueries((FSceneViewState*)InView->State,FOcclusionQueryBatcher::OccludedPrimitiveQueryBatchSize)
+#if !UE3_RETAIL_TD
 	,	ActorVisibilitySet(NULL)
+#endif
 {
 	Init();
 
@@ -731,14 +735,13 @@ void FSceneRenderer::ProcessPrimitiveVisibility(const FPrimitiveSceneInfoCompact
 			continue;
 		}
 		FSceneViewState* ViewState = static_cast<FSceneViewState*>(View.State);
-		UBOOL bDefinitelyUnoccluded = TRUE;
 		if (!(ViewFamily.ShowFlags & SHOW_Wireframe) && ViewState
-			&& ViewState->UpdatePrimitiveOcclusion(CompactPrimitiveSceneInfo, View, ViewFamily.CurrentRealTime, bDefinitelyUnoccluded))
+			&& ViewState->UpdatePrimitiveOcclusion(CompactPrimitiveSceneInfo, View, ViewFamily.CurrentRealTime))
 		{
 			STAT(NumOccludedPrimitives++);
 			continue;
 		}
-		bNeedsPreRenderView |= ProcessVisible(ViewIndex, ViewVisibilityMap, CompactPrimitiveSceneInfo, DistanceSquared, bDefinitelyUnoccluded);
+		bNeedsPreRenderView |= ProcessVisible(ViewIndex, ViewVisibilityMap, CompactPrimitiveSceneInfo, DistanceSquared);
 	}
 	if (bNeedsPreRenderView)
 	{
@@ -1684,6 +1687,7 @@ void FSceneRenderer::InitViews()
 		View.PrimitiveViewRelevanceMap.Empty(Scene->Primitives.GetMaxIndex());
 		View.PrimitiveViewRelevanceMap.AddZeroed(Scene->Primitives.GetMaxIndex());
 		
+#if !UE3_RETAIL_TD
 		// If this is the visibility-parent of other views, reset its ParentPrimitives list.
 		FSceneViewState* ViewState = (FSceneViewState*)View.State;
 		const UBOOL bIsParent = ViewState && ViewState->IsViewParent();
@@ -1700,7 +1704,6 @@ void FSceneRenderer::InitViews()
 		}
 #endif
 
-#if !UE3_RETAIL_TD
 		if (ViewState)
 		{	
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_DecompressPrecomputedOcclusion, !bIsSceneCapture);
@@ -3913,7 +3916,59 @@ void FSceneRenderer::RenderSceneCaptures()
 /** Updates the game-thread actor and primitive visibility states. */
 void FSceneRenderer::SaveVisibilityState()
 {
-#if USE_ACTOR_VISIBILITY_HISTORY
+#if UE3_RETAIL_TD
+	const FLOAT WorldTime = ViewFamily.CurrentWorldTime;
+	const FLOAT RealTime = ViewFamily.CurrentRealTime;
+	const FLOAT PreviousVisibilityCutoff = WorldTime - ViewFamily.DeltaWorldTime - DELTA;
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		const FViewInfo& View = Views(ViewIndex);
+		FSceneViewState* ViewState = static_cast<FSceneViewState*>(View.State);
+		const UBOOL bIsParent = ViewState && ViewState->IsViewParent();
+		if (bIsParent)
+		{
+			ViewState->ParentPrimitives.Empty();
+		}
+
+		FActorVisibilitySet* const ActorVisibilitySet = View.ActorVisibilityHistory ? new FActorVisibilitySet : NULL;
+		for (TConstSetBitIterator<SceneRenderingBitArrayAllocator> VisiblePrimitive(View.PrimitiveVisibilityMap); VisiblePrimitive; ++VisiblePrimitive)
+		{
+			FPrimitiveSceneInfo* Primitive = Scene->Primitives(VisiblePrimitive.GetIndex());
+			if (Primitive->LastRenderTime < PreviousVisibilityCutoff)
+			{
+				Primitive->LastVisibilityChangeTime = WorldTime;
+			}
+			Primitive->LastRenderTime = WorldTime;
+
+			if (ViewState && !ViewState->IsPrimitiveDefinitelyUnoccluded(Primitive->Component, RealTime))
+			{
+				continue;
+			}
+
+			Primitive->Component->LastRenderTime = WorldTime;
+			if (Primitive->Owner)
+			{
+				if (ActorVisibilitySet)
+				{
+					ActorVisibilitySet->AddActor(Primitive->Owner);
+				}
+				Primitive->Owner->LastRenderTime = WorldTime;
+			}
+			if (Primitive->LightEnvironment)
+			{
+				Primitive->LightEnvironment->LastRenderTime = WorldTime;
+			}
+			if (bIsParent)
+			{
+				ViewState->ParentPrimitives.Add(Primitive->Component);
+			}
+		}
+		if (View.ActorVisibilityHistory)
+		{
+			View.ActorVisibilityHistory->SetStates(ActorVisibilitySet);
+		}
+	}
+#elif USE_ACTOR_VISIBILITY_HISTORY
 	// Update LastRenderTime for the primitives which were visible.
 	for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 	{
@@ -3947,8 +4002,10 @@ UBOOL FSceneRenderer::ProcessVisible(
     INT ViewIndex, 
     DWORD& ViewVisibilityMap,
     const FPrimitiveSceneInfoCompact& CompactPrimitiveSceneInfo,
-    FLOAT DistanceSquared,
-    UBOOL bIsDefinitelyUnoccluded
+    FLOAT DistanceSquared
+#if !UE3_RETAIL_TD
+    , UBOOL bIsDefinitelyUnoccluded
+#endif
     )
 {
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_ProcessVisibleTime, !bIsSceneCapture);
@@ -4555,6 +4612,7 @@ UBOOL FSceneRenderer::ProcessVisible(
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// If the primitive's last render time is older than last frame, consider it newly visible and update its visibility change time
 		if (PrimitiveSceneInfo->LastRenderTime < ViewFamily.CurrentWorldTime - ViewFamily.DeltaWorldTime - DELTA)
 		{
@@ -4592,13 +4650,6 @@ UBOOL FSceneRenderer::ProcessVisible(
 				PrimitiveSceneInfo->Owner->LastRenderTime = ViewFamily.CurrentWorldTime;
 			}
 
-#if UE3_RETAIL_TD
-			if (PrimitiveSceneInfo->LightEnvironment)
-			{
-				PrimitiveSceneInfo->LightEnvironment->LastRenderTime = ViewFamily.CurrentWorldTime;
-			}
-#endif
-
 			// Store the primitive for parent occlusion rendering.
 			if ( ViewState && ViewState->IsViewParent() )
 			{
@@ -4616,17 +4667,6 @@ UBOOL FSceneRenderer::ProcessVisible(
 			// update last render time for decals rendered on this receiver primitive
 			if( PrimitiveSceneInfo->Proxy )
 			{
-#if UE3_RETAIL_TD
-				const TArray<FDecalInteraction*>& Decals = PrimitiveSceneInfo->Proxy->Decals;
-				for (INT DecalIndex = 0; DecalIndex < Decals.Num(); ++DecalIndex)
-				{
-					FDecalInteraction* Interaction = Decals(DecalIndex);
-					if (Interaction && Interaction->Decal)
-					{
-						Interaction->Decal->LastRenderTime = ViewFamily.CurrentWorldTime;
-					}
-				}
-#else
 				for (INT DecalType = 0; DecalType < FPrimitiveSceneProxy::NUM_DECAL_TYPES; ++DecalType)
 				{
 					for( INT DecalIdx=0; DecalIdx < PrimitiveSceneInfo->Proxy->Decals[DecalType].Num(); DecalIdx++ )
@@ -4639,9 +4679,9 @@ UBOOL FSceneRenderer::ProcessVisible(
 						}
 					}
 				}
-#endif
 			}
 		}
+#endif
 		#if !FINAL_RELEASE
 			// if we are freezing the scene, then remember the primitive was rendered
 			if (ViewState && ViewState->bIsFreezing)
