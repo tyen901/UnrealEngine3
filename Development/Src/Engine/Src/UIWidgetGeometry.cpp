@@ -182,6 +182,49 @@ static_assert(sizeof(FUIScreenValue_Extent) == 8);
 static_assert(offsetof(FUIScreenValue_Extent, ScaleType) == 4);
 static_assert(offsetof(FUIScreenValue_Extent, Orientation) == 5);
 
+FMatrix UUIObject::GetRotationMatrix(UBOOL bIncludeParentRotations) const
+{
+	return bIncludeParentRotations && Owner
+		? Owner->GetRotationMatrix(TRUE) * Rotation.TransformMatrix : Rotation.TransformMatrix;
+}
+
+FMatrix UUIRoot::GetPrimitiveTransform(UUIObject* Widget, UBOOL bIncludeAnchorPosition,
+	UBOOL /*bIncludeRotation*/, UBOOL /*bIncludeScale*/)
+{
+	if (!Widget)
+	{
+		return FMatrix::Identity;
+	}
+
+	// Retail's transform always includes cached rotation and root scale; only the anchor flag branches.
+	FMatrix Transform = FTranslationMatrix(Widget->RenderOffset)
+		* FTranslationMatrix(FVector(0.f, 0.f, Widget->ZDepth)) * Widget->GetRotationMatrix(FALSE);
+	if (bIncludeAnchorPosition)
+	{
+		Transform = Transform * FTranslationMatrix(Widget->GetAnchorPosition(TRUE, FALSE));
+	}
+
+	FMatrix RootPlacement = FMatrix::Identity;
+	if (!Widget->Owner)
+	{
+		if (const UUIScene* Scene = Widget->GetScene())
+		{
+			if (const UUISceneClient* Client = Scene->SceneClient)
+			{
+				const FLOAT Scale = Client->GetViewportScale(Scene);
+				FVector2D RenderOffset(0.f, 0.f);
+				Client->GetViewportRenderOffset(Scene, RenderOffset);
+				RootPlacement = FScaleMatrix(Scale)
+					* FTranslationMatrix(FVector(RenderOffset.X, RenderOffset.Y, 0.f));
+			}
+		}
+	}
+	const FLOAT Left = GetLocalPosition(*Widget, UIFACE_Left);
+	const FLOAT Top = GetLocalPosition(*Widget, UIFACE_Top);
+	return Transform * (FTranslationMatrix(FVector(Left, Top, 0.f))
+		* GetPrimitiveTransform(Widget->Owner, bIncludeAnchorPosition, TRUE, TRUE) * RootPlacement);
+}
+
 void FUIScreenValue_Bounds::SetValue(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType NewScale)
 {
 	Value[Face] = NewValue;
@@ -520,6 +563,21 @@ UBOOL UUIObject::SetAutoSizedExtent(EUIOrientation Orientation, FLOAT Extent)
 	return bChanged;
 }
 
+FLOAT UUIScreenObject::GetPositionInOwner(EUIWidgetFace Face)
+{
+	return GetLocalPosition(*this, Face);
+}
+
+void UUIScreenObject::SetPositionScaleType(EUIWidgetFace Face, EPositionEvalType Scale)
+{
+	if (Position.ScaleType[Face] != Scale)
+	{
+		const FLOAT ExistingPosition = GetPositionPixels(*this, Face, FALSE);
+		Position.ScaleType[Face] = Scale;
+		Position.SetValue(Face, ConvertToAuthoredPosition(*this, Face, ExistingPosition, EVALPOS_PixelViewport, TRUE), Scale);
+	}
+}
+
 void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
 	UBOOL bIgnoreViewportOrigin)
 {
@@ -583,19 +641,35 @@ FVector UUIObject::GetAnchorPosition(UBOOL bRelativeToWidget, UBOOL bPixelSpace)
 	default:
 		break;
 	}
-	if (!bRelativeToWidget)
+	if (bRelativeToWidget && !bPixelSpace)
 	{
-		Anchor.X += GetPositionInViewport(UIFACE_Left);
-		Anchor.Y += GetPositionInViewport(UIFACE_Top);
+		return Anchor;
 	}
+	FVector2D ViewportOrigin(0.f, 0.f);
+	if (const UUIScene* Scene = GetScene())
+	{
+		if (const UUISceneClient* Client = Scene->SceneClient)
+		{
+			if (!Client->GetViewportOffset(Scene, ViewportOrigin))
+			{
+				ViewportOrigin = FVector2D(0.f, 0.f);
+			}
+		}
+	}
+	const FLOAT Left = GetPositionInScene(UIFACE_Left) + ViewportOrigin.X;
+	const FLOAT Top = GetPositionInScene(UIFACE_Top) + ViewportOrigin.Y;
+	const FVector Origin(Left, Top, 0.f);
+	const FVector AbsoluteAnchor = Origin + Anchor;
 	if (!bPixelSpace)
 	{
-		const FLOAT Width = GetPixelExtent(*this, TRUE, FALSE);
-		const FLOAT Height = GetPixelExtent(*this, FALSE, FALSE);
-		Anchor.X = Width != 0.f ? Anchor.X / Width : 0.f;
-		Anchor.Y = Height != 0.f ? Anchor.Y / Height : 0.f;
+		return AbsoluteAnchor;
 	}
-	return Anchor;
+	if (!bRelativeToWidget)
+	{
+		return Project(AbsoluteAnchor);
+	}
+	const FVector ProjectedOrigin = Project(Origin);
+	return Project(AbsoluteAnchor) - ProjectedOrigin;
 }
 
 void UUIObject::SetAnchorPosition(const FVector& NewAnchor, EPositionEvalType InputScale)
@@ -636,7 +710,7 @@ void UUIObject::GetPositionExtents(FLOAT& MinX, FLOAT& MaxX, FLOAT& MinY, FLOAT&
 
 void UUIObject::UpdateWidgetRenderTransform()
 {
-	const FVector Anchor = GetAnchorPosition(TRUE, TRUE);
+	const FVector Anchor = GetAnchorPosition(TRUE, FALSE);
 	Rotation.TransformMatrix = FTranslationMatrix(FVector(-Anchor.X, -Anchor.Y, Rotation.AnchorPosition.ZDepth))
 		* FRotationMatrix(Rotation.Rotation) * FTranslationMatrix(Anchor);
 	RebuildKeyboardNavigation();

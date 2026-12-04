@@ -125,6 +125,8 @@ public:
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
 	FLOAT GetPositionInViewport(EUIWidgetFace Face);
 	FLOAT GetPositionInScene(EUIWidgetFace Face);
+	FLOAT GetPositionInOwner(EUIWidgetFace Face);
+	void SetPositionScaleType(EUIWidgetFace Face, EPositionEvalType Scale);
 	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
 		UBOOL bIgnoreViewportOrigin = FALSE);
 	FVector Project(const FVector& CanvasPosition);

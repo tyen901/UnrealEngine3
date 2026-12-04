@@ -1201,6 +1201,17 @@ void UUIRoot::execGetCursorSize(FFrame& Stack, RESULT_DECL)
 	*static_cast<UBOOL*>(Result) = Client && Client->GetCursorSize(CursorXL, CursorYL);
 }
 
+void UUIRoot::execGetPrimitiveTransform(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, Widget);
+	P_GET_UBOOL_OPTX(bIncludeAnchorPosition, FALSE);
+	P_GET_UBOOL_OPTX(bIncludeRotation, TRUE);
+	P_GET_UBOOL_OPTX(bIncludeScale, TRUE);
+	P_FINISH;
+	*static_cast<FMatrix*>(Result) = GetPrimitiveTransform(Widget, bIncludeAnchorPosition,
+		bIncludeRotation, bIncludeScale);
+}
+
 void UUIRoot::execSetMouseCaptureOverride(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_UBOOL(bCaptureMouse);
@@ -1464,6 +1475,7 @@ namespace
 		static const struct { const TCHAR* Name; Native Function; } Entries[] = {
 			{ TEXT("intUUIRootexecGetDataStoreFieldValue"), static_cast<Native>(&UUIRoot::execGetDataStoreFieldValue) },
 			{ TEXT("intUUIRootexecSetDataStoreFieldValue"), static_cast<Native>(&UUIRoot::execSetDataStoreFieldValue) },
+			{ TEXT("intUUIRootexecGetPrimitiveTransform"), static_cast<Native>(&UUIRoot::execGetPrimitiveTransform) },
 			{ TEXT("intUUIRootexecSetMouseCaptureOverride"), static_cast<Native>(&UUIRoot::execSetMouseCaptureOverride) },
 			{ TEXT("intUUIRootexecGetCursorSize"), static_cast<Native>(&UUIRoot::execGetCursorSize) },
 			{ TEXT("intUUIRootexecGetCursorPosition"), static_cast<Native>(&UUIRoot::execGetCursorPosition) },

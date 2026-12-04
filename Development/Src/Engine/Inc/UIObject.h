@@ -168,6 +168,7 @@ public:
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
 	FMatrix GetLocalRenderTransform();
 	FMatrix GetRenderTransform();
+	FMatrix GetRotationMatrix(UBOOL bIncludeParentRotations) const;
 	FVector PixelToWidget(const FVector2D& PixelPosition);
 	virtual UBOOL ContainsPoint(const FVector2D& PixelPosition);
 	UUIToolTip* GetToolTip();

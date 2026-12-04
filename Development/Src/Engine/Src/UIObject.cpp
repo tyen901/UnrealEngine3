@@ -966,7 +966,7 @@ void UUIObject::execUpdateRotationMatrix(FFrame& Stack, RESULT_DECL)
 void UUIObject::execGetAnchorPosition(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_UBOOL_OPTX(bRelative, FALSE);
-	P_GET_UBOOL_OPTX(bPixelSpace, TRUE);
+	P_GET_UBOOL_OPTX(bPixelSpace, FALSE);
 	P_FINISH;
 	*static_cast<FVector*>(Result) = GetAnchorPosition(bRelative, bPixelSpace);
 }
@@ -982,15 +982,7 @@ void UUIObject::execGetRotationMatrix(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_UBOOL_OPTX(bParents, FALSE);
 	P_FINISH;
-	FMatrix Matrix = Rotation.TransformMatrix;
-	if (bParents)
-	{
-		for (const UUIObject* Parent = Owner; Parent; Parent = Parent->Owner)
-		{
-			Matrix = Matrix * Parent->Rotation.TransformMatrix;
-		}
-	}
-	*static_cast<FMatrix*>(Result) = Matrix;
+	*static_cast<FMatrix*>(Result) = GetRotationMatrix(bParents);
 }
 
 void UUIObject::execNotifyValueChanged(FFrame& Stack, RESULT_DECL)

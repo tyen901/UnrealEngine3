@@ -498,6 +498,9 @@ public:
 	DECLARE_FUNCTION(execGetCursorPosition);
 	DECLARE_FUNCTION(execGetCursorSize);
 	DECLARE_FUNCTION(execSetMouseCaptureOverride);
+	static FMatrix GetPrimitiveTransform(class UUIObject* Widget, UBOOL bIncludeAnchorPosition,
+		UBOOL bIncludeRotation, UBOOL bIncludeScale);
+	DECLARE_FUNCTION(execGetPrimitiveTransform);
 	DECLARE_FUNCTION(execSetDataStoreFieldValue);
 	DECLARE_FUNCTION(execGetDataStoreFieldValue);
 #endif
