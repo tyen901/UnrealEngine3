@@ -3754,26 +3754,13 @@ void UObject::InitializeProperties( UObject* SourceObject/*=NULL*/, FObjectInsta
 	check( SourceObject||Class==UObject::StaticClass() );
 	checkSlow(Class==UObject::StaticClass()||IsA(SourceObject->Class));
 
-	UClass* SourceClass = SourceObject ? SourceObject->GetClass() : NULL;
-
-#if 0
-	INT Size = GetClass()->GetPropertiesSize();
-	INT DefaultsCount = SourceClass ? SourceClass->GetPropertiesSize() : 0;
-
-	// since this is not a new UObject, it's likely that it already has existing values
-	// for all of its UProperties.  We must destroy these existing values in a safe way.
-	// Failure to do this can result in memory leaks in FScriptArrays.
-	ExitProperties( (BYTE*)this, GetClass() );
-
-	InitProperties( (BYTE*)this, Size, SourceClass, (BYTE*)SourceObject, DefaultsCount, this, this, InstanceGraph );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UObject* SubobjectRoot = this;
 #else
-
-	// Recreate this object based on the new archetype - using StaticConstructObject rather than manually tearing down and re-initializing
-	// the properties for this object ensures that any cleanup required when an object is reinitialized from defaults occurs properly
-	// for example, when re-initializing UPrimitiveComponents, the component must notify the rendering thread that its data structures are
-	// going to be re-initialized
-	StaticConstructObject( GetClass(), GetOuter(), GetFName(), GetFlags(), SourceObject, GError, HasAnyFlags(RF_ClassDefaultObject) ? NULL : this, InstanceGraph );
+	UObject* SubobjectRoot = HasAnyFlags(RF_ClassDefaultObject) ? NULL : this;
 #endif
+	StaticConstructObject(GetClass(), GetOuter(), GetFName(), GetFlags(),
+		SourceObject, GError, SubobjectRoot, InstanceGraph);
 }
 
 /**
