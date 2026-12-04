@@ -144,7 +144,7 @@ static inline UBOOL NEQ(const FString& A,const FString& B,UPackageMap* Map,UActo
 static inline UBOOL NEQ(const struct FVehicleState& A,const struct FVehicleState& B,UPackageMap* Map,UActorChannel* Channel) {return 1;}
 static inline UBOOL NEQ(const struct FRigidBodyState& A,const struct FRigidBodyState& B,UPackageMap* Map,UActorChannel* Channel)
 {
-	return ((A.Position - B.Position).SizeSquared() > 0.4f || (A.Quaternion - B.Quaternion).SizeSquared() > 0.001f || A.bNewData != B.bNewData);
+	return ((A.Position - B.Position).SizeSquared() > 0.4f || (A.GetQuaternion() - B.GetQuaternion()).SizeSquared() > 0.001f || A.bNewData != B.bNewData);
 }
 
 static inline UBOOL NEQ(FUniqueNetId& A,FUniqueNetId& B,UPackageMap* Map,UActorChannel* Channel)

@@ -504,16 +504,50 @@ struct FRigidBodyState
 	FRigidBodyState(INT)
 	{
 		Position = LinVel = AngVel = FVector(0,0,0);
-		Quaternion = FQuat::Identity;
+		SetQuaternion(FQuat::Identity);
 		bNewData = 0;
 	}
 
+	FQuat GetQuaternion() const
+	{
+#if UE3_RETAIL_TD
+		return FQuat(Quaternion.X, Quaternion.Y, Quaternion.Z, Quaternion.W);
+#else
+		return Quaternion;
+#endif
+	}
+
+	void SetQuaternion(const FQuat& Value)
+	{
+#if UE3_RETAIL_TD
+		Quaternion = { Value.X, Value.Y, Value.Z, Value.W };
+#else
+		Quaternion = Value;
+#endif
+	}
+
 	FVector		Position;
+#if UE3_RETAIL_TD
+	// Script stores these four scalars at +0x0c, not at SIMD alignment.
+	struct FQuaternion
+	{
+		FLOAT X, Y, Z, W;
+	} Quaternion;
+#else
 	FQuat		Quaternion;
+#endif
 	FVector		LinVel; // UCONST_RBSTATE_LINVELSCALE times actual (precision reasons)
 	FVector		AngVel; // UCONST_RBSTATE_ANGVELSCALE times actual (precision reasons)
 	BYTE		bNewData;
 };
+
+#if UE3_RETAIL_TD && _WINDOWS && !PLATFORM_64BITS
+static_assert(alignof(FQuat) == 16);
+static_assert(alignof(FRigidBodyState) == 4 && sizeof(FRigidBodyState) == 0x38);
+static_assert(offsetof(FRigidBodyState, Position) == 0x00 && offsetof(FRigidBodyState, Quaternion) == 0x0c);
+static_assert(offsetof(FRigidBodyState, LinVel) == 0x1c && offsetof(FRigidBodyState, AngVel) == 0x28);
+static_assert(offsetof(FRigidBodyState, bNewData) == 0x34);
+#endif
 
 
 // ---------------------------------------------

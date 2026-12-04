@@ -339,6 +339,12 @@ struct FVehicleState
     }
 };
 
+#if UE3_RETAIL_TD && _WINDOWS && !PLATFORM_64BITS
+static_assert(alignof(FVehicleState) == 4 && sizeof(FVehicleState) == 0x44);
+static_assert(offsetof(FVehicleState, RBState) == 0x00 && offsetof(FVehicleState, ServerBrake) == 0x38);
+static_assert(offsetof(FVehicleState, ServerView) == 0x40);
+#endif
+
 struct SVehicle_eventSuspensionHeavyShift_Parms
 {
     FLOAT Delta;

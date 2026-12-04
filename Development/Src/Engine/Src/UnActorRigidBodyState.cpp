@@ -43,7 +43,8 @@ void AActor::ApplyNewRBState(const FRigidBodyState& NewState, FLOAT* AngErrorAcc
 		return;
 	}
 
-	const FLOAT QuaternionSizeSquared = NewState.Quaternion.SizeSquared();
+	const FQuat Quaternion = NewState.GetQuaternion();
+	const FLOAT QuaternionSizeSquared = Quaternion.SizeSquared();
 	if (QuaternionSizeSquared < KINDA_SMALL_NUMBER)
 	{
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -55,7 +56,7 @@ void AActor::ApplyNewRBState(const FRigidBodyState& NewState, FLOAT* AngErrorAcc
 	{
 #if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf(NAME_Warning, TEXT("Quaternion (%f %f %f %f) with non-unit magnitude detected. (%s)"),
-			NewState.Quaternion.X, NewState.Quaternion.Y, NewState.Quaternion.Z, NewState.Quaternion.W, *GetName());
+			Quaternion.X, Quaternion.Y, Quaternion.Z, Quaternion.W, *GetName());
 #endif
 		return;
 	}
@@ -89,7 +90,7 @@ void AActor::ApplyNewRBState(const FRigidBodyState& NewState, FLOAT* AngErrorAcc
 	const NxVec3 OldPosition = Body->getGlobalPosition();
 	const NxVec3 TargetPosition = U2NPosition(NewState.Position);
 	const NxQuat OldOrientation = Body->getGlobalOrientationQuat();
-	const NxQuat TargetOrientation = U2NQuaternion(NewState.Quaternion);
+	const NxQuat TargetOrientation = U2NQuaternion(Quaternion);
 	const NxVec3 OldLinearVelocity = Body->getLinearVelocity();
 	const NxVec3 TargetLinearVelocity = U2NPosition(NewState.LinVel / UCONST_RBSTATE_LINVELSCALE);
 	Body->getAngularVelocity();
@@ -157,7 +158,7 @@ UBOOL AActor::GetCurrentRBState(FRigidBodyState& OutState)
 	}
 
 	OutState.Position = N2UPosition(Body->getGlobalPosition());
-	OutState.Quaternion = N2UQuaternion(Body->getGlobalOrientationQuat());
+	OutState.SetQuaternion(N2UQuaternion(Body->getGlobalOrientationQuat()));
 	OutState.LinVel = N2UPosition(Body->getLinearVelocity() * UCONST_RBSTATE_LINVELSCALE);
 	OutState.AngVel = N2UVectorCopy(Body->getAngularVelocity() * UCONST_RBSTATE_ANGVELSCALE);
 	OutState.bNewData = Body->isSleeping() ? UCONST_RB_Sleeping : UCONST_RB_None;

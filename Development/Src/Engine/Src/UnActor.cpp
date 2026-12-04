@@ -794,7 +794,7 @@ INT* ASVehicle::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, 
 		const FRigidBodyState& PreviousState = reinterpret_cast<const ASVehicle*>(Recent)->VState.RBState;
 		if (Controller != NULL
 			|| (VState.RBState.Position - PreviousState.Position).SizeSquared() > 0.4f
-			|| (VState.RBState.Quaternion - PreviousState.Quaternion).SizeSquared() > 0.001f)
+			|| (VState.RBState.GetQuaternion() - PreviousState.GetQuaternion()).SizeSquared() > 0.001f)
 		{
 			DOREP(SVehicle,VState);
 		}
@@ -1355,7 +1355,7 @@ INT* AKActor::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT
 #if UE3_RETAIL_NATIVE_LOOKUP
 	const FRigidBodyState& Previous = reinterpret_cast<const AKActor*>(Recent)->RBState;
 	if ((RBState.Position - Previous.Position).SizeSquared() > 0.4f
-		|| (RBState.Quaternion - Previous.Quaternion).SizeSquared() > 0.001f)
+		|| (RBState.GetQuaternion() - Previous.GetQuaternion()).SizeSquared() > 0.001f)
 	{
 		static UProperty* StateProperty = GetReplicatedProperty(StaticClass(), AKActor::StaticClass(), TEXT("RBState"));
 		*Ptr++ = StateProperty->RepIndex;
