@@ -16,7 +16,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT UE
     ue3_find_retail_physx()
 endif()
 option(UE3_BUILD_RETAIL_COLLADA_IMPORT "Build the retail COLLADA mesh import backends" OFF)
-option(UE3_BUILD_RETAIL_COLLADA_FACTORY "Build the native Win32 COLLADA factory and source-built wx dependency" OFF)
+option(UE3_BUILD_RETAIL_COLLADA_FACTORY "Build the native Win32 COLLADA factory" ${UE3_BUILD_RETAIL_RUNTIME})
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(runtime "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
