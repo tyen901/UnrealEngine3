@@ -1114,6 +1114,21 @@ void InitializeRetailGameReplicationInfoRegistrant(INT& Lookup)
 	RegisterRetailNativeLookupProvider(Lookup, FindGameReplicationInfoNative);
 }
 
+namespace
+{
+const Native* FindTeamInfoNative(const TCHAR* Name)
+{
+	static const Native GetTeamNum = static_cast<Native>(&ATeamInfo::execGetTeamNum);
+	return appStrcmp(Name, TEXT("intATeamInfoexecGetTeamNum")) == 0 ? &GetTeamNum : NULL;
+}
+}
+
+void InitializeRetailTeamInfoRegistrant(INT& Lookup)
+{
+	ATeamInfo::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTeamInfoNative);
+}
+
 INT* AGameReplicationInfo::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel)
 {
 	Ptr = Super::GetOptimizedRepList(Recent, Retire, Ptr, Map, Channel);

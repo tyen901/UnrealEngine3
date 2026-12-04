@@ -234,6 +234,9 @@ public:
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 };
 
+static_assert(sizeof(ATeamInfo) == 0x1dc);
+static_assert(offsetof(ATeamInfo, TeamIndex) == 0x1d4);
+
 #undef DECLARE_CLASS
 #undef DECLARE_CASTED_CLASS
 #undef DECLARE_ABSTRACT_CLASS
