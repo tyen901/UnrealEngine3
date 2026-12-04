@@ -5318,6 +5318,62 @@ FMatrix USkeletalMeshComponent::GetTransformMatrix()
 	return FScaleMatrix(ScaleVector)*FQuatRotationTranslationMatrix(Rotation, Translation);
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(offsetof(USkeletalMeshComponent,AnimSets) == 0x274);
+static_assert(offsetof(USkeletalMeshComponent,TemporarySavedAnimSets) == 0x280);
+#endif
+
+void USkeletalMeshComponent::SaveAnimSets()
+{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (bValidTemporarySavedAnimSets == TRUE)
+	{
+		RestoreSavedAnimSets();
+	}
+#endif
+
+	if (TemporarySavedAnimSets.Num() == 0)
+	{
+		TemporarySavedAnimSets.Empty();
+		TemporarySavedAnimSets = AnimSets;
+	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bValidTemporarySavedAnimSets = TRUE;
+#endif
+}
+
+void USkeletalMeshComponent::RestoreSavedAnimSets()
+{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (bValidTemporarySavedAnimSets != TRUE)
+	{
+		return;
+	}
+#endif
+
+	AnimSets.Empty();
+	if (TemporarySavedAnimSets.Num() > 0)
+	{
+		AnimSets = TemporarySavedAnimSets;
+		TemporarySavedAnimSets.Empty();
+	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	bValidTemporarySavedAnimSets = FALSE;
+#endif
+}
+
+void USkeletalMeshComponent::execSaveAnimSets(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	SaveAnimSets();
+}
+
+void USkeletalMeshComponent::execRestoreSavedAnimSets(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	RestoreSavedAnimSets();
+}
+
 void USkeletalMeshComponent::execSetSkeletalMesh( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_OBJECT(USkeletalMesh, NewMesh);
