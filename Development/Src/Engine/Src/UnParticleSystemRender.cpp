@@ -2204,7 +2204,7 @@ void FDynamicMeshEmitterData::PreRenderView(FParticleSystemSceneProxy*, const FS
 				new (MaterialResources) FMeshEmitterMaterialInstanceResource;
 			}
 			const UMaterialInterface* Override = Materials.IsValidIndex(Index) ? Materials(Index) : NULL;
-			const FMaterialRenderProxy* Parent = Override ? Override->GetRenderProxy(bSelected) : NULL;
+			FMaterialRenderProxy* Parent = Override ? Override->GetRenderProxy(bSelected) : NULL;
 			if (!Parent && MeshLOD.Elements(Index).Material)
 			{
 				Parent = MeshLOD.Elements(Index).Material->GetRenderProxy(bSelected);
@@ -7462,6 +7462,8 @@ INT FDynamicTrail2EmitterData::FillVertexData(struct FAsyncBufferFillData& Data)
 	return TrianglesToRender;
 }
 
+// Ribbon and AnimTrail use the later two-UV vertex stream.
+#if !UE3_RETAIL_TD
 //
 //	FDynamicTrailsEmitterData
 //
@@ -8810,6 +8812,8 @@ INT FDynamicAnimTrailEmitterData::FillVertexData(struct FAsyncBufferFillData& Da
 
 	return TrianglesToRender;
 }
+
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 //	ParticleSystemSceneProxy

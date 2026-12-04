@@ -791,6 +791,7 @@ void FParticleBeam2EmitterInstance::KillParticles()
 {
 	if (ActiveParticles > 0)
 	{
+#if !UE3_RETAIL_TD
 		UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 		check(LODLevel);
 		FParticleEventInstancePayload* EventPayload = NULL;
@@ -802,6 +803,7 @@ void FParticleBeam2EmitterInstance::KillParticles()
 				EventPayload = NULL;
 			}
 		}
+#endif
 
 		// Loop over the active particles... If their RelativeTime is > 1.0f (indicating they are dead),
 		// move them to the 'end' of the active particle list.
@@ -812,10 +814,12 @@ void FParticleBeam2EmitterInstance::KillParticles()
 			FBaseParticle& Particle		= *((FBaseParticle*) ParticleBase);
 			if (Particle.RelativeTime > 1.0f)
 			{
+#if !UE3_RETAIL_TD
 				if (EventPayload)
 				{
 					LODLevel->EventGenerator->HandleParticleKilled(this, EventPayload, &Particle);
 				}
+#endif
 				ParticleIndices[i]	= ParticleIndices[ActiveParticles-1];
 				ParticleIndices[ActiveParticles-1]	= CurrentIndex;
 				ActiveParticles--;
