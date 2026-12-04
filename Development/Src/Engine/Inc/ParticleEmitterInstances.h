@@ -40,6 +40,7 @@ class UParticleModuleSpawnPerUnit;
 class UParticleModuleOrientationAxisLock;
 
 class UParticleLODLevel;
+class UParticleModuleRequired;
 
 class FParticleSystemSceneProxy;
 class FParticleDynamicData;
@@ -259,6 +260,11 @@ public:
 	 *	@return	FLOAT				The EmitterDelay
 	 */
 	virtual FLOAT Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticleLODLevel* CurrentLODLevel);
+#if UE3_RETAIL_TD
+	FLOAT AdvanceEmitterTime(FLOAT DeltaTime, const UParticleModuleRequired& Required, UBOOL bRefreshDurationOnLoop);
+	static void TakeModuleFromGenericDispatch(UParticleLODLevel& LOD, UParticleModule* Module);
+#endif
+
 	/**
 	 *	Tick sub-function that handles spawning of particles
 	 *
@@ -1031,12 +1037,14 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 	UParticleModuleBeamModifier*	BeamModule_TargetModifier;
 	INT								BeamModule_TargetModifier_Offset;
 
+#if !UE3_RETAIL_TD
 	TArray<UParticleModuleTypeDataBeam2*>	LOD_BeamTypeData;
 	TArray<UParticleModuleBeamSource*>		LOD_BeamModule_Source;
 	TArray<UParticleModuleBeamTarget*>		LOD_BeamModule_Target;
 	TArray<UParticleModuleBeamNoise*>		LOD_BeamModule_Noise;
 	TArray<UParticleModuleBeamModifier*>	LOD_BeamModule_SourceModifier;
 	TArray<UParticleModuleBeamModifier*>	LOD_BeamModule_TargetModifier;
+#endif
 
 	UBOOL							FirstEmission;
 	INT								LastEmittedParticleIndex;
@@ -1122,7 +1130,9 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 	 *	@param	InLODIndex			The index of the LOD to set as current
 	 *	@param	bInFullyProcess		If TRUE, process burst lists, etc.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void SetCurrentLODIndex(INT InLODIndex, UBOOL bInFullyProcess);
+#endif
 
 	virtual void UpdateBoundingBox(FLOAT DeltaTime);
 	virtual UINT RequiredBytes();
@@ -1130,7 +1140,9 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 	virtual void PreSpawn(FBaseParticle* Particle);
 	virtual void KillParticles();
 	void SetupBeamModules();
+#if !UE3_RETAIL_TD
 	void SetupBeamModifierModules();
+#endif
 	/**
 	 *	Setup the offsets to the BeamModifier modules...
 	 *	This must be done after the base Init call as that inserts modules into the offset map.

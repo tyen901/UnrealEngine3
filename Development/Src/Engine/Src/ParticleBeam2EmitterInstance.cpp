@@ -10,6 +10,12 @@
 
 IMPLEMENT_PARTICLEEMITTERINSTANCE_TYPE(FParticleBeam2EmitterInstance);
 
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FParticleBeam2EmitterInstance) == 0x218);
+static_assert(offsetof(FParticleBeam2EmitterInstance, FirstEmission) == 0x158);
+static_assert(offsetof(FParticleBeam2EmitterInstance, VertexCount) == 0x204);
+#endif
+
 /** Beam particle stat objects */
 DECLARE_STATS_GROUP(TEXT("BeamParticles"),STATGROUP_BeamParticles);
 
@@ -306,7 +312,9 @@ void FParticleBeam2EmitterInstance::Init()
 {
 	// Setup the modules prior to initializing...
 	SetupBeamModules();
+#if !UE3_RETAIL_TD
 	SetupBeamModifierModules();
+#endif
 	FParticleEmitterInstance::Init();
 	SetupBeamModifierModulesOffsets();
 }
@@ -322,17 +330,26 @@ void FParticleBeam2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawnin
 	SCOPE_CYCLE_COUNTER(STAT_BeamTickTime);
 	if (Component)
 	{
+#if UE3_RETAIL_TD
+		UParticleLODLevel* LODLevel = SpriteTemplate->GetLODLevel(0);
+		const FLOAT EmitterDelay = AdvanceEmitterTime(DeltaTime, *LODLevel->RequiredModule, FALSE);
+#else
 		UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 		check(LODLevel);	// TTP #33141
 
 		// Handle EmitterTime setup, looping, etc.
 		FLOAT EmitterDelay = Tick_EmitterTimeSetup(DeltaTime, LODLevel);
+#endif
 
 		// Kill before the spawn... Otherwise, we can get 'flashing'
 		KillParticles();
 
 		// If not suppressing spawning...
+#if UE3_RETAIL_TD
+		if (!bSuppressSpawning && EmitterTime >= 0.0f)
+#else
 		if (!bHaltSpawning && !bSuppressSpawning && (EmitterTime >= 0.0f))
+#endif
 		{
 			if ((LODLevel->RequiredModule->EmitterLoops == 0) || 
 				(LoopCount < LODLevel->RequiredModule->EmitterLoops) ||
@@ -379,8 +396,10 @@ void FParticleBeam2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawnin
 		// Reset particle data
 		ResetParticleParameters(DeltaTime, STAT_BeamParticlesUpdated);
 
+#if !UE3_RETAIL_TD
 		// Not really necessary as beams do not LOD at the moment, but for consistency...
 		CurrentMaterial = LODLevel->RequiredModule->Material;
+#endif
 
 		Tick_ModulePreUpdate(DeltaTime, LODLevel);
 		Tick_ModuleUpdate(DeltaTime, LODLevel);
@@ -402,7 +421,11 @@ void FParticleBeam2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawnin
 		TickCount++;
 
 		// 'Reset' the emitter time so that the delay functions correctly
+#if UE3_RETAIL_TD
+		EmitterTime += EmitterDelay;
+#else
 		EmitterTime += CurrentDelay;
+#endif
 	}
 	INC_DWORD_STAT(STAT_BeamParticlesUpdateCalls);
 }
@@ -456,6 +479,7 @@ void FParticleBeam2EmitterInstance::Tick_ModulePostUpdate(FLOAT DeltaTime, UPart
  *	@param	InLODIndex			The index of the LOD to set as current
  *	@param	bInFullyProcess		If TRUE, process burst lists, etc.
  */
+#if !UE3_RETAIL_TD
 void FParticleBeam2EmitterInstance::SetCurrentLODIndex(INT InLODIndex, UBOOL bInFullyProcess)
 {
 	UBOOL bDifferent = (InLODIndex != CurrentLODLevelIndex);
@@ -469,6 +493,7 @@ void FParticleBeam2EmitterInstance::SetCurrentLODIndex(INT InLODIndex, UBOOL bIn
 	BeamModule_SourceModifier = LOD_BeamModule_SourceModifier(CurrentLODLevelIndex);
 	BeamModule_TargetModifier= LOD_BeamModule_TargetModifier(CurrentLODLevelIndex);
 }
+#endif
 
 /**
  *	Update the bounding box for the emitter
@@ -480,10 +505,15 @@ void FParticleBeam2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 	SCOPE_CYCLE_COUNTER(STAT_ParticleUpdateBounds);
 	if (Component)
 	{
+#if !UE3_RETAIL_TD
 		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) && (Component->bSkipBoundsUpdate == FALSE) &&
 			(Component->Template != NULL) && (Component->Template->bUseFixedRelativeBoundingBox == FALSE));
+#endif
 		FLOAT MaxSizeScale	= 1.0f;
+
+#if !UE3_RETAIL_TD
 		if (bUpdateBox)
+#endif
 		{
 			ParticleBoundingBox.Init();
 
@@ -538,7 +568,10 @@ void FParticleBeam2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 			Particle->Location	+= DeltaTime * Particle->Velocity;
 			Particle->Rotation	+= DeltaTime * Particle->RotationRate;
 			FVector Size = Particle->Size * Scale;
+
+#if !UE3_RETAIL_TD
 			if (bUpdateBox)
+#endif
 			{
 				ParticleBoundingBox += Particle->Location;
 				ParticleBoundingBox += Particle->Location + NoiseMin;
@@ -555,7 +588,10 @@ void FParticleBeam2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 			Particle->Rotation	 = appFmod(Particle->Rotation, 2.f*(FLOAT)PI);
 			MaxSizeScale		 = Max(MaxSizeScale, Size.GetAbsMax()); //@todo particles: this does a whole lot of compares that can be avoided using SSE/ Altivec.
 		}
+
+#if !UE3_RETAIL_TD
 		if (bUpdateBox)
+#endif
 		{
 			ParticleBoundingBox = ParticleBoundingBox.ExpandBy(MaxSizeScale);
 		}
@@ -795,6 +831,34 @@ void FParticleBeam2EmitterInstance::KillParticles()
  */
 void FParticleBeam2EmitterInstance::SetupBeamModules()
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel& LOD = *SpriteTemplate->GetLODLevel(0);
+	for (INT Index = 0; Index < LOD.Modules.Num(); ++Index)
+	{
+		UParticleModule* Module = LOD.Modules(Index);
+		if (!Module || Module->GetModuleType() != EPMT_Beam)
+		{
+			continue;
+		}
+		if (UParticleModuleBeamSource* Source = Cast<UParticleModuleBeamSource>(Module))
+		{
+			BeamModule_Source = Source;
+		}
+		else if (UParticleModuleBeamTarget* Target = Cast<UParticleModuleBeamTarget>(Module))
+		{
+			BeamModule_Target = Target;
+		}
+		else if (UParticleModuleBeamNoise* Noise = Cast<UParticleModuleBeamNoise>(Module))
+		{
+			BeamModule_Noise = Noise;
+		}
+		else
+		{
+			continue;
+		}
+		TakeModuleFromGenericDispatch(LOD, Module);
+	}
+#else
 	// Beams are a special case... 
 	// We don't want standard Spawn/Update calls occurring on Beam-type modules.
 	INT LODCount = SpriteTemplate->LODLevels.Num();
@@ -901,11 +965,13 @@ void FParticleBeam2EmitterInstance::SetupBeamModules()
 			}
 		}
 	}
+#endif
 }
 
 /**
 *	Setup the beam modifer module pointers
 */
+#if !UE3_RETAIL_TD
 void FParticleBeam2EmitterInstance::SetupBeamModifierModules()
 {
 	// Beams are a special case... 
@@ -983,6 +1049,7 @@ void FParticleBeam2EmitterInstance::SetupBeamModifierModules()
 		}
 	}
 }
+#endif
 
 /**
  *	Setup the offsets to the BeamModifier modules...
@@ -990,6 +1057,40 @@ void FParticleBeam2EmitterInstance::SetupBeamModifierModules()
  */
 void FParticleBeam2EmitterInstance::SetupBeamModifierModulesOffsets()
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel& LOD = *SpriteTemplate->GetLODLevel(0);
+	for (INT Index = 0; Index < LOD.Modules.Num(); ++Index)
+	{
+		UParticleModuleBeamModifier* Modifier = Cast<UParticleModuleBeamModifier>(LOD.Modules(Index));
+		if (!Modifier || Modifier->GetModuleType() != EPMT_Beam
+			|| !(Modifier->PositionOptions.bModify || Modifier->TangentOptions.bModify || Modifier->StrengthOptions.bModify))
+		{
+			continue;
+		}
+		const UINT* Offset = ModuleOffsetMap.Find(Modifier);
+		if (Modifier->ModifierType == PEB2MT_Source)
+		{
+			BeamModule_SourceModifier = Modifier;
+			if (Offset)
+			{
+				BeamModule_SourceModifier_Offset = *Offset;
+			}
+		}
+		else if (Modifier->ModifierType == PEB2MT_Target)
+		{
+			BeamModule_TargetModifier = Modifier;
+			if (Offset)
+			{
+				BeamModule_TargetModifier_Offset = *Offset;
+			}
+		}
+		else
+		{
+			continue;
+		}
+		TakeModuleFromGenericDispatch(LOD, Modifier);
+	}
+#else
 	// Beams are a special case... 
 	// We don't want standard Spawn/Update calls occuring on Beam-type modules.
 	INT LODCount = SpriteTemplate->LODLevels.Num();
@@ -1013,6 +1114,7 @@ void FParticleBeam2EmitterInstance::SetupBeamModifierModulesOffsets()
 			BeamModule_TargetModifier_Offset = (INT)(*Offset);
 		}
 	}
+#endif
 }
 
 /**
@@ -1367,6 +1469,9 @@ INT FParticleBeam2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSiz
 		// Take dynamic data into account as well
 		ResSize = sizeof(FDynamicBeam2EmitterData);
 		ResSize += MaxActiveParticleDataSize;		// Copy of the particle data on the render thread
+#if UE3_RETAIL_TD
+		ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertex);
+#else
 		if (DynamicParameterDataOffset == 0)
 		{
 			ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertex);	// The vertex data array
@@ -1375,6 +1480,7 @@ INT FParticleBeam2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSiz
 		{
 			ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertexDynamicParameter);
 		}
+#endif
 	}
 	return ResSize;
 }

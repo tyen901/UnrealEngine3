@@ -27,13 +27,21 @@ DECLARE_CYCLE_STAT(TEXT("Trail FillIndex Time"),STAT_TrailFillIndexTime,STATGROU
 DECLARE_CYCLE_STAT(TEXT("Trail Render Time"),STAT_TrailRenderingTime,STATGROUP_Particles);
 DECLARE_CYCLE_STAT(TEXT("Trail Tick Time"),STAT_TrailTickTime,STATGROUP_Particles);
 
+#if !UE3_RETAIL_TD
 DECLARE_CYCLE_STAT(TEXT("AnimTrail Notify Time"),STAT_AnimTrailNotifyTime,STATGROUP_Particles);
+#endif
 
 #define MAX_TRAIL_INDICES	65535
 /*-----------------------------------------------------------------------------
 	ParticleTrail2EmitterInstance.
 -----------------------------------------------------------------------------*/
 IMPLEMENT_PARTICLEEMITTERINSTANCE_TYPE(FParticleTrail2EmitterInstance);
+
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FParticleTrail2EmitterInstance) == 0x1f4);
+static_assert(offsetof(FParticleTrail2EmitterInstance, VertexCount) == 0x168);
+static_assert(offsetof(FParticleTrail2EmitterInstance, SourceOffsets) == 0x1e0);
+#endif
 
 /**
  *	Structure for trail emitter instances
@@ -190,7 +198,11 @@ void FParticleTrail2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawni
 		check(LODLevel);
 
 		// Handle EmitterTime setup, looping, etc.
+#if UE3_RETAIL_TD
+		const FLOAT EmitterDelay = AdvanceEmitterTime(DeltaTime, *LODLevel->RequiredModule, FALSE);
+#else
 		FLOAT EmitterDelay = Tick_EmitterTimeSetup(DeltaTime, LODLevel);
+#endif
 
 		// Update the source data (position, etc.)
 		UpdateSourceData(DeltaTime);
@@ -242,7 +254,11 @@ void FParticleTrail2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawni
 		}
 
 		// If not suppressing spawning...
+#if UE3_RETAIL_TD
+		if (!bSuppressSpawning)
+#else
 		if (!bHaltSpawning && !bSuppressSpawning)
+#endif
 		{
 			if ((LODLevel->RequiredModule->EmitterLoops == 0) || 
 				(LoopCount < LODLevel->RequiredModule->EmitterLoops) ||
@@ -392,7 +408,11 @@ void FParticleTrail2EmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawni
 		TickCount++;
 
 		// 'Reset' the emitter time so that the delay functions correctly
+#if UE3_RETAIL_TD
+		EmitterTime += EmitterDelay;
+#else
 		EmitterTime += CurrentDelay;
+#endif
 	}
 	INC_DWORD_STAT(STAT_TrailParticlesTickCalls);
 }
@@ -407,6 +427,14 @@ void FParticleTrail2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 	SCOPE_CYCLE_COUNTER(STAT_ParticleUpdateBounds);
 	if (Component)
 	{
+#if UE3_RETAIL_TD
+		UParticleLODLevel* LODLevel = SpriteTemplate->GetLODLevel(0);
+		ParticleBoundingBox.Init();
+		if (!LODLevel->RequiredModule->bUseLocalSpace)
+		{
+			ParticleBoundingBox += Component->LocalToWorld.GetOrigin();
+		}
+#else
 		UBOOL bUpdateBox = ((Component->bWarmingUp == FALSE) && (Component->bSkipBoundsUpdate == FALSE) &&
 			(Component->Template != NULL) && (Component->Template->bUseFixedRelativeBoundingBox == FALSE));
 		// Handle local space usage
@@ -428,6 +456,7 @@ void FParticleTrail2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 			}
 		}
 		ParticleBoundingBox.IsValid = TRUE;
+#endif
 
 		// Take scale into account
 		FVector Scale = FVector(1.0f, 1.0f, 1.0f);
@@ -456,7 +485,10 @@ void FParticleTrail2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 				Particle->Rotation += DeltaTime * Particle->RotationRate;
 				CONSOLE_PREFETCH(ParticleData + (ParticleIndices[i+1] * ParticleStride));
 				CONSOLE_PREFETCH_NEXT_CACHE_LINE(ParticleData + (ParticleIndices[i+1] * ParticleStride));
+
+#if !UE3_RETAIL_TD
 				if (bUpdateBox)
+#endif
 				{
 					FVector TempMin = Particle->Location - Size;
 					FVector TempMax = Particle->Location + Size;
@@ -477,7 +509,10 @@ void FParticleTrail2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 				// Do angular integrator, and wrap result to within +/- 2 PI
 				Particle->Rotation	 = appFmod(Particle->Rotation, 2.f*(FLOAT)PI);
 			}
+
+#if !UE3_RETAIL_TD
 			if (bUpdateBox)
+#endif
 			{
 				ParticleBoundingBox += MinPos;
 				ParticleBoundingBox += MaxPos;
@@ -485,7 +520,9 @@ void FParticleTrail2EmitterInstance::UpdateBoundingBox(FLOAT DeltaTime)
 		}
 
 		// Transform bounding box into world space if the emitter uses a local space coordinate system.
+#if !UE3_RETAIL_TD
 		if (bUpdateBox)
+#endif
 		{
 			if (LODLevel->RequiredModule->bUseLocalSpace) 
 			{
@@ -936,6 +973,47 @@ void FParticleTrail2EmitterInstance::KillParticles()
  */
 void FParticleTrail2EmitterInstance::SetupTrailModules()
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel& LOD = *SpriteTemplate->GetLODLevel(0);
+	for (INT Index = 0; Index < LOD.Modules.Num(); ++Index)
+	{
+		UParticleModule* Module = LOD.Modules(Index);
+		if (!Module || Module->GetModuleType() != EPMT_Trail)
+		{
+			continue;
+		}
+		const UINT* Offset = ModuleOffsetMap.Find(Module);
+		if (UParticleModuleTrailSource* Source = Cast<UParticleModuleTrailSource>(Module))
+		{
+			TrailModule_Source = Source;
+			if (Offset)
+			{
+				TrailModule_Source_Offset = *Offset;
+			}
+		}
+		else if (UParticleModuleTrailSpawn* Spawn = Cast<UParticleModuleTrailSpawn>(Module))
+		{
+			TrailModule_Spawn = Spawn;
+			if (Offset)
+			{
+				TrailModule_Spawn_Offset = *Offset;
+			}
+		}
+		else if (UParticleModuleTrailTaper* Taper = Cast<UParticleModuleTrailTaper>(Module))
+		{
+			TrailModule_Taper = Taper;
+			if (Offset)
+			{
+				TrailModule_Taper_Offset = *Offset;
+			}
+		}
+		else
+		{
+			continue;
+		}
+		TakeModuleFromGenericDispatch(LOD, Module);
+	}
+#else
 	// Trails are a special case... 
 	// We don't want standard Spawn/Update calls occuring on Trail-type modules.
 	UParticleLODLevel* LODLevel = SpriteTemplate->GetLODLevel(0);
@@ -1014,6 +1092,7 @@ void FParticleTrail2EmitterInstance::SetupTrailModules()
 			}
 		}
 	}
+#endif
 }
 
 /**
@@ -1423,6 +1502,9 @@ INT FParticleTrail2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSi
 		ResSize = sizeof(FDynamicTrail2EmitterData);
 		ResSize += MaxActiveParticleDataSize;								// Copy of the particle data on the render thread
 		ResSize += MaxActiveParticleIndexSize;								// Copy of the particle indices on the render thread
+#if UE3_RETAIL_TD
+		ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertex);
+#else
 		if (DynamicParameterDataOffset == 0)
 		{
 			ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertex);	// The vertex data array
@@ -1431,6 +1513,7 @@ INT FParticleTrail2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSi
 		{
 			ResSize += MaxActiveParticles * sizeof(FParticleBeamTrailVertexDynamicParameter);
 		}
+#endif
 	}
 	return ResSize;
 }
@@ -1623,6 +1706,7 @@ UBOOL FParticleTrail2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataB
 #endif
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	FParticleTrailsEmitterInstance_Base.
 -----------------------------------------------------------------------------*/
@@ -5639,3 +5723,4 @@ void FParticleAnimTrailEmitterInstance::TrailsNotify_UpdateData(const UAnimNotif
 		}
 	}
 }
+#endif

@@ -665,6 +665,14 @@ void FParticleEmitterInstance::Tick(FLOAT DeltaTime, UBOOL bSuppressSpawning)
  */
 FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticleLODLevel* CurrentLODLevel)
 {
+#if UE3_RETAIL_TD
+	return AdvanceEmitterTime(DeltaTime, *CurrentLODLevel->RequiredModule, TRUE);
+}
+
+FLOAT FParticleEmitterInstance::AdvanceEmitterTime(FLOAT DeltaTime, const UParticleModuleRequired& Required,
+	UBOOL bRefreshDurationOnLoop)
+{
+#endif
 	// Make sure we don't try and do any interpolation on the first frame we are attached (OldLocation is not valid in this circumstance)
 	if (Component->bJustAttached)
 	{
@@ -681,7 +689,6 @@ FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticle
 	SecondsSinceCreation += DeltaTime;
 
 #if UE3_RETAIL_TD
-	const UParticleModuleRequired* Required = CurrentLODLevel->RequiredModule;
 	EmitterTime = SecondsSinceCreation;
 	if (EmitterDuration > KINDA_SMALL_NUMBER)
 	{
@@ -692,13 +699,26 @@ FLOAT FParticleEmitterInstance::Tick_EmitterTimeSetup(FLOAT DeltaTime, UParticle
 	{
 		++LoopCount;
 		ResetBurstList();
-		if (Required->bDurationRecalcEachLoop)
+		if (bRefreshDurationOnLoop)
 		{
-			SetupEmitterDuration();
+			if (Required.bDurationRecalcEachLoop)
+			{
+				SetupEmitterDuration();
+			}
+		}
+		else if (LoopCount == 1 && Required.bDelayFirstLoopOnly
+			&& (Required.EmitterLoops == 0 || Required.EmitterLoops > 1))
+		{
+			for (INT Index = 0; Index < SpriteTemplate->LODLevels.Num(); ++Index)
+			{
+				const UParticleLODLevel* LOD = SpriteTemplate->LODLevels(Index);
+				EmitterDurations(LOD->Level) -= LOD->RequiredModule->EmitterDelay;
+			}
+			EmitterDuration = EmitterDurations(CurrentLODLevelIndex);
 		}
 	}
 
-	const FLOAT EmitterDelay = (Required->bDelayFirstLoopOnly && LoopCount > 0) ? 0.0f : Required->EmitterDelay;
+	const FLOAT EmitterDelay = (Required.bDelayFirstLoopOnly && LoopCount > 0) ? 0.0f : Required.EmitterDelay;
 	EmitterTime -= EmitterDelay;
 	return EmitterDelay;
 #else
@@ -824,6 +844,22 @@ FLOAT FParticleEmitterInstance::Tick_SpawnParticles(FLOAT DeltaTime, UParticleLO
 	
 	return SpawnFraction;
 }
+
+#if UE3_RETAIL_TD
+void FParticleEmitterInstance::TakeModuleFromGenericDispatch(UParticleLODLevel& LOD, UParticleModule* Module)
+{
+	const INT UpdateIndex = LOD.UpdateModules.FindItemIndex(Module);
+	if (UpdateIndex != INDEX_NONE)
+	{
+		LOD.UpdateModules.Remove(UpdateIndex);
+	}
+	const INT SpawnIndex = LOD.SpawnModules.FindItemIndex(Module);
+	if (SpawnIndex != INDEX_NONE)
+	{
+		LOD.SpawnModules.Remove(SpawnIndex);
+	}
+}
+#endif
 
 /**
  *	Tick sub-function that handles module pre updates
