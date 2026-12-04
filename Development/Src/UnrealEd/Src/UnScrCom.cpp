@@ -1186,7 +1186,7 @@ void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	const INT MaxExpressionSize = 0x0fff;
 	const INT Size = ExpressionToken.GetSize();
-	const VariableSizeType EncodedSize = static_cast<VariableSizeType>(Size & MaxExpressionSize);
+	VariableSizeType EncodedSize = static_cast<VariableSizeType>(Size & MaxExpressionSize);
 	if (EncodedSize != Size)
 	{
 		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxExpressionSize);
