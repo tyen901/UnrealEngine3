@@ -13,6 +13,8 @@
 #include "UnCoreNative.h"
 
 static_assert(sizeof(UPrimitiveComponent) == 0x1c0);
+static_assert(sizeof(UMeshComponent) == 0x1d0);
+static_assert(offsetof(UMeshComponent, Materials) == 0x1bc);
 static_assert(sizeof(UCylinderComponent) == 0x1d0);
 static_assert(sizeof(UDrawSphereComponent) == 0x1d0);
 static_assert(offsetof(UDrawSphereComponent, SphereRadius) == 0x1c4);
@@ -2030,28 +2032,39 @@ UMaterialInterface* UMeshComponent::GetMaterial(INT ElementIndex) const
 
 void UMeshComponent::SetMaterial(INT ElementIndex,UMaterialInterface* Material)
 {
-	if (ElementIndex >= 0 && (Materials.Num() <= ElementIndex || Materials(ElementIndex) != Material))
+#if !UE3_RETAIL_TD
+	if (ElementIndex < 0)
 	{
-		if (Materials.Num() <= ElementIndex)
-		{
-			Materials.AddZeroed(ElementIndex + 1 - Materials.Num());
-		}
-		Materials(ElementIndex) = Material;
-
-		// If the new material has a physical material, be sure to update the meshes body instance
-#if WITH_NOVODEX
-		if( Material )
-		{
-			UPhysicalMaterial* NewPhysicsMat = Material->GetPhysicalMaterial();
-			URB_BodyInstance* BodyInstance = GetRootBodyInstance();
-			if( NewPhysicsMat && BodyInstance )
-			{
-				BodyInstance->UpdatePhysMaterialOverride();
-			}
-		}
-#endif
-		BeginDeferredReattach();
+		return;
 	}
+#endif
+
+	if (ElementIndex < Materials.Num())
+	{
+		if (Materials(ElementIndex) == Material)
+		{
+			return;
+		}
+	}
+	else
+	{
+		Materials.AddZeroed(ElementIndex + 1 - Materials.Num());
+	}
+	Materials(ElementIndex) = Material;
+
+#if !UE3_RETAIL_TD && WITH_NOVODEX
+	if (Material)
+	{
+		UPhysicalMaterial* NewPhysicsMat = Material->GetPhysicalMaterial();
+		URB_BodyInstance* BodyInstance = GetRootBodyInstance();
+		if (NewPhysicsMat && BodyInstance)
+		{
+			BodyInstance->UpdatePhysMaterialOverride();
+		}
+	}
+#endif
+
+	BeginDeferredReattach();
 }
 
 FMaterialViewRelevance UMeshComponent::GetMaterialViewRelevance() const
@@ -2129,7 +2142,11 @@ void UMeshComponent::execSetMaterial(FFrame& Stack,RESULT_DECL)
 	P_GET_INT(SkinIndex);
 	P_GET_OBJECT(UMaterialInterface,Material);
 	P_FINISH;
+#if UE3_RETAIL_TD
+	UMeshComponent::SetMaterial(SkinIndex,Material);
+#else
 	SetMaterial(SkinIndex,Material);
+#endif
 }
 
 IMPLEMENT_FUNCTION(UMeshComponent,INDEX_NONE,execSetMaterial);
@@ -2141,6 +2158,39 @@ void UMeshComponent::execGetNumElements(FFrame& Stack,RESULT_DECL)
 }
 
 IMPLEMENT_FUNCTION(UMeshComponent,INDEX_NONE,execGetNumElements);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindMeshComponentNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUMeshComponentexecGetNumElements"), static_cast<Native>(&UMeshComponent::execGetNumElements) },
+		{ TEXT("intUMeshComponentexecSetMaterial"), static_cast<Native>(&UMeshComponent::execSetMaterial) },
+		{ TEXT("intUMeshComponentexecGetMaterial"), static_cast<Native>(&UMeshComponent::execGetMaterial) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailMeshComponentRegistrant(INT& Lookup)
+{
+	UMeshComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMeshComponentNative);
+}
+#endif
 
 void UMeshComponent::execPrestreamTextures(FFrame& Stack, RESULT_DECL)
 {
