@@ -1,3 +1,9 @@
 [submodule "ThirdParty/PhysX"]
     path = ThirdParty/PhysX
     url = https://github.com/tyen901/physx-sdk2.8.0-win.git
+[submodule "ThirdParty/SourceRepos/wxWidgets"]
+    path = ThirdParty/SourceRepos/wxWidgets
+    url = https://github.com/tyen901/wxWidgets.git
+[submodule "ThirdParty/SourceRepos/FCollada"]
+    path = ThirdParty/SourceRepos/FCollada
+    url = https://github.com/tyen901/fcollada.git
