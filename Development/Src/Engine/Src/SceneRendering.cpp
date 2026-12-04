@@ -505,6 +505,9 @@ FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyCon
 	bHasRequestedToggleFreeze = const_cast<FRenderTarget*>(InViewFamily->RenderTarget)->HasToggleFreezeCommand();
 
 
+#if UE3_RETAIL_TD
+	bUseDepthOnlyPass = GSystemSettings.bAllowDirectionalLightMaps;
+#else
 #if USE_GXM_RHI
 	// No need on the tiled device
 	// @todo ngp clean: Should we make this a GRHIUseDepthPass variable or something, for all platforms?
@@ -530,6 +533,7 @@ FSceneRenderer::FSceneRenderer(const FSceneViewFamily* InViewFamily,FHitProxyCon
 			&& (!ShouldUseDeferredShading() || (ViewFamily.ShowFlags & SHOW_ShaderComplexity)) ;
 #endif
 	}
+#endif
 #endif
 
 #if !UE3_RETAIL_TD
@@ -1793,6 +1797,10 @@ const TCHAR* GetSceneDPGName( ESceneDepthPriorityGroup DPG )
 		return TEXT("UnrealEd Background");
 	case SDPG_World:
 		return TEXT("World");
+#if UE3_RETAIL_TD
+	case SDPG_Intermediate:
+		return TEXT("Intermediate");
+#endif
 	case SDPG_Foreground:
 		return TEXT("Foreground");
 	case SDPG_UnrealEdForeground:
@@ -2238,18 +2246,14 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 #endif
 
 		// Draw the scene pre-pass, populating the scene depth buffer and HiZ
-		RenderPrePass(DPGIndex, bIsOcclusionTesting, -1);
-
 #if UE3_RETAIL_TD
-		if (bIsOcclusionTesting)
-		{
-			BeginOcclusionTests();
-		}
+		RenderPrePass(DPGIndex, bIsOcclusionTesting);
 		if (bWorldDpg && GSystemSettings.bAllowMotionBlur)
 		{
 			RenderVelocities(DPGIndex);
 		}
 #else
+		RenderPrePass(DPGIndex, bIsOcclusionTesting, -1);
 		// Render dominant light shadows using the depths from the prepass, so they can be looked up in the basepass
 		RenderDominantLightShadowsForBasePass(DPGIndex);
 #endif
@@ -2344,6 +2348,12 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 			// only resolve depth values from world dpg
 			GSceneRenderTargets.ResolveSceneDepthTexture();
 		}
+#if UE3_RETAIL_TD
+		if (bIsOcclusionTesting)
+		{
+			BeginOcclusionTests();
+		}
+#endif
 	}
 	else
 	{
@@ -3106,6 +3116,9 @@ void FSceneRenderer::Render()
 		UBOOL bSceneColorDirty = TRUE;
 		for(UINT DPGIndex = 0;DPGIndex < SDPG_MAX_SceneRender;DPGIndex++)
 		{
+#if UE3_RETAIL_TD
+			const UBOOL bIsOcclusionTesting = DPGIndex == SDPG_World && !GIgnoreAllOcclusionQueries && !bIsWireframe;
+#else
 			// force using occ queries for wireframe if rendering is parented or frozen in the first view
 			check(Views.Num());        
     		UBOOL bIsOcclusionAllowed = (DPGIndex == SDPG_World) && !GIgnoreAllOcclusionQueries;
@@ -3117,6 +3130,7 @@ void FSceneRenderer::Render()
 			const UBOOL bHasViewParent = Views(0).State && ((FSceneViewState*)Views(0).State)->HasViewParent();
 #endif
     		const UBOOL bIsOcclusionTesting = bIsOcclusionAllowed && (!bIsWireframe || bIsViewFrozen || bHasViewParent);
+#endif
 
 			// Skip Editor-only DPGs for game rendering.
 			if( GIsGame && (DPGIndex == SDPG_UnrealEdBackground || DPGIndex == SDPG_UnrealEdForeground) )
@@ -3190,7 +3204,7 @@ void FSceneRenderer::Render()
 			SCOPED_DRAW_EVENT(EventDPG)(DEC_SCENE_ITEMS,TEXT("DPG %s"), GetSceneDPGName( DPGs[DPGIndex] ));
 			UBOOL bIsWorldDPG = (DPGs[DPGIndex] == SDPG_World);
 
-#if WITH_ES2_RHI
+#if WITH_ES2_RHI && !UE3_RETAIL_TD
 			extern UBOOL GMobilePrepass;
 			if ( bUseDepthOnlyPass && bIsWorldDPG )
 			{
@@ -3391,6 +3405,57 @@ void FSceneRenderer::RenderPostProcessOnly()
 	}
 }
 
+#if UE3_RETAIL_TD
+/** Renders the scene's prepass and occlusion queries. */
+UBOOL FSceneRenderer::RenderPrePass(UINT DPGIndex, UBOOL bIsOcclusionTesting)
+{
+	SCOPED_DRAW_EVENT(EventPrePass)(DEC_SCENE_ITEMS,TEXT("PrePass"));
+	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_DepthDrawTime, !bIsSceneCapture);
+
+	UBOOL bDirty = FALSE;
+	GSceneRenderTargets.BeginRenderingPrePass();
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		SCOPED_CONDITIONAL_DRAW_EVENT(EventView, Views.Num() > 1)(DEC_SCENE_ITEMS,TEXT("View%d"), ViewIndex);
+		FViewInfo& View = Views(ViewIndex);
+		RHISetViewParameters(View);
+
+		if ((GIsEditor && DPGIndex != SDPG_Intermediate) || bIsOcclusionTesting
+			|| DPGIndex == SDPG_World || DPGIndex == SDPG_Foreground)
+		{
+			RHIClear(FALSE, FLinearColor::Black, TRUE, 1.0f, TRUE, 0);
+		}
+
+		RHISetBlendState(TStaticBlendState<>::GetRHI());
+		RHISetDepthState(TStaticDepthState<TRUE, CF_LessEqual>::GetRHI());
+
+		if (bIsOcclusionTesting && bUseDepthOnlyPass)
+		{
+			for (TSparseArray<FStaticMesh*>::TConstSubsetIterator<SceneRenderingBitArrayAllocator>
+				VisibleMesh(Scene->StaticMeshes, View.StaticMeshVisibilityMap); VisibleMesh; ++VisibleMesh)
+			{
+				if ((*VisibleMesh)->PrimitiveSceneInfo->bUseAsOccluder)
+				{
+					View.StaticMeshOccluderMap(VisibleMesh.GetIndex()) = TRUE;
+				}
+			}
+
+			const INT MaxX = View.RenderTargetX + View.RenderTargetSizeX;
+			const INT MaxY = View.RenderTargetY + View.RenderTargetSizeY;
+			if (DPGIndex == SDPG_World)
+			{
+				RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f, MaxX, MaxY, 0.0001f);
+				bDirty |= RenderDPGPrePass(SDPG_Foreground, View);
+			}
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f, MaxX, MaxY, 1.0f);
+			bDirty |= RenderDPGPrePass(DPGIndex, View);
+			SubmitOcclusionTests(View);
+		}
+	}
+	GSceneRenderTargets.FinishRenderingPrePass();
+	return bDirty;
+}
+#else
 /** Renders the scene's prepass and occlusion queries */
 UBOOL FSceneRenderer::RenderPrePass(UINT DPGIndex, UBOOL bIsOcclusionTesting, INT ViewIndex)
 {
@@ -3446,13 +3511,6 @@ UBOOL FSceneRenderer::RenderPrePassInner(UINT DPGIndex,UBOOL bIsOcclusionTesting
 	// Draw a depth pass to avoid overdraw in the other passes.
 	if(bUseDepthOnlyPass)
 	{
-#if UE3_RETAIL_TD
-		for (TConstSetBitIterator<SceneRenderingBitArrayAllocator> VisibleMesh(View.StaticMeshVisibilityMap); VisibleMesh; ++VisibleMesh)
-		{
-			const INT MeshId = VisibleMesh.GetIndex();
-			View.StaticMeshOccluderMap(MeshId) = Scene->StaticMeshes(MeshId)->PrimitiveSceneInfo->bUseAsOccluder;
-		}
-#endif
 		// Draw foreground occluders in the world DPG to maximize ZCull efficiency during the world BasePass
 		if( bWorldDpg )
 		{
@@ -3477,6 +3535,7 @@ UBOOL FSceneRenderer::RenderPrePassInner(UINT DPGIndex,UBOOL bIsOcclusionTesting
 	}
 	return bDirty;
 }
+#endif
 
 /**
  * Renders the prepass for the given DPG and View.

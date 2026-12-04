@@ -33,11 +33,7 @@ class FScene;
 
 /** max DPG for scene rendering */
 enum { SDPG_MAX_SceneRender = SDPG_PostProcess };
-#if UE3_RETAIL_TD
-enum { LightSceneDPGCount = SDPG_MAX };
-#else
 enum { LightSceneDPGCount = SDPG_MAX_SceneRender };
-#endif
 
 // Dependencies.
 #include "StaticBoundShaderState.h"
@@ -526,7 +522,11 @@ public:
 	 *							visible and unoccluded since this time will be discarded.
 	 * @param MinQueryTime - The pending occlusion queries older than this will be discarded.
 	 */
+#if UE3_RETAIL_TD
+	void TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime);
+#else
 	void TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime,INT FrameNumber);
+#endif
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	static UBOOL ShouldRequeryUnoccludedPrimitive()

@@ -1065,6 +1065,10 @@ private:
 	/** Initialized the fog constants for each view. */
 	void InitFogConstants();
 
+#if UE3_RETAIL_TD
+	/** Draws and queries occluders for every view of the given scene group. */
+	UBOOL RenderPrePass(UINT DPGIndex, UBOOL bIsOcclusionTesting);
+#else
 	/**
 	 * Renders the scene's prepass and occlusion queries.
 	 * If motion blur is enabled, it will also render velocities for dynamic primitives to the velocity buffer and
@@ -1081,6 +1085,7 @@ private:
 	 * Used by RenderPrePass
 	 */
 	UBOOL RenderPrePassInner(UINT DPGIndex,UBOOL bIsOcclusionTesting,UINT ViewIndex);
+#endif
 
 	/**
 	 * Renders the prepass for the given DPG and View.
@@ -1113,6 +1118,9 @@ private:
 	* Issues occlusion tests if a depth pass was not rendered.
 	*/
 	void BeginOcclusionTests();
+#if UE3_RETAIL_TD
+	void SubmitOcclusionTests(FViewInfo& View);
+#endif
 
 	/** Renders deferred image reflections. */
 	UBOOL RenderImageReflections(UINT DPGIndex);

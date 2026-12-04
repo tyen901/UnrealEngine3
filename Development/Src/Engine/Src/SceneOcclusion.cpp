@@ -474,11 +474,17 @@ BYTE* FSceneViewState::GetPrecomputedVisibilityData(FViewInfo& View, const FScen
 	return PrecomputedVisibilityData;
 }
 
+#if UE3_RETAIL_TD
+void FSceneViewState::TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime)
+#else
 void FSceneViewState::TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime,INT FrameNumber)
+#endif
 {
+#if !UE3_RETAIL_TD
 	// Only trim every few frames, since stale entries won't cause problems
 	if (FrameNumber % 6 == 0)
 	{
+#endif
 		for(TSet<FPrimitiveOcclusionHistory,FPrimitiveOcclusionHistoryKeyFuncs>::TIterator PrimitiveIt(PrimitiveOcclusionHistorySet);
 			PrimitiveIt;
 			++PrimitiveIt
@@ -496,7 +502,9 @@ void FSceneViewState::TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTi
 				PrimitiveIt.RemoveCurrent();
 			}
 		}
+#if !UE3_RETAIL_TD
 	}
+#endif
 }
 
 #if UE3_RETAIL_TD
@@ -759,10 +767,88 @@ FOcclusionQueryRHIParamRef FOcclusionQueryBatcher::BatchPrimitive(const FVector&
 	return CurrentBatchOcclusionQuery;
 }
 
+#if UE3_RETAIL_TD
+void FSceneRenderer::BeginOcclusionTests()
+{
+	if (bUseDepthOnlyPass)
+	{
+		return;
+	}
+
+	// Without a prepass the completed base pass already owns the depth target.
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		FViewInfo& View = Views(ViewIndex);
+		RHISetViewParameters(View);
+		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+		SubmitOcclusionTests(View);
+	}
+}
+
+void FSceneRenderer::SubmitOcclusionTests(FViewInfo& View)
+{
+	FSceneViewState* ViewState = static_cast<FSceneViewState*>(View.State);
+	if (!ViewState || View.bDisableQuerySubmissions)
+	{
+		return;
+	}
+
+	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_BeginOcclusionTestsTime, !bIsSceneCapture);
+	SCOPED_DRAW_EVENT(EventBeginOcclude)(DEC_SCENE_ITEMS,TEXT("BeginOcclusionTests"));
+	TShaderMapRef<FOcclusionQueryVertexShader> VertexShader(GetGlobalShaderMap());
+	ViewState->TrimOcclusionHistory(
+		ViewFamily.CurrentRealTime - GEngine->PrimitiveProbablyVisibleTime, ViewFamily.CurrentRealTime);
+
+	RHISetDepthState(TStaticDepthState<FALSE, CF_LessEqual>::GetRHI());
+	RHISetColorWriteEnable(FALSE);
+	RHISetRasterizerState(
+		View.bReverseCulling ? TStaticRasterizerState<FM_Solid, CM_CCW>::GetRHI() : TStaticRasterizerState<FM_Solid, CM_CW>::GetRHI());
+	RHISetBlendState(TStaticBlendState<>::GetRHI());
+	SetGlobalBoundShaderState(OcclusionTestBoundShaderState,
+		GOcclusionQueryPosOnlyVertexDeclaration.VertexDeclarationRHI, *VertexShader, NULL, sizeof(FVector));
+
+	typedef TMap<FSceneViewState::FProjectedShadowKey, FOcclusionQueryRHIRef> TShadowOcclusionQueryMap;
+	TShadowOcclusionQueryMap& ShadowQueries = ViewState->ShadowOcclusionQueryMap;
+	for (TShadowOcclusionQueryMap::TIterator It(ShadowQueries); It; ++It)
+	{
+		ViewState->OcclusionQueryPool.ReleaseQuery(It.Value());
+	}
+	ShadowQueries.Reset();
+
+	for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
+	{
+		const FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
+		if (Shadow.bPreShadow || Shadow.ReceiverFrustum.IntersectSphere(
+			FVector(View.ViewOrigin), View.NearClippingDistance * appSqrt(3.0f)))
+		{
+			continue;
+		}
+
+		const FOcclusionQueryRHIRef Query = ViewState->OcclusionQueryPool.AllocateQuery();
+		RHIBeginOcclusionQuery(Query);
+		void* Vertices;
+		void* Indices;
+		RHIBeginDrawIndexedPrimitiveUP(PT_TriangleList, 12, 8, sizeof(FVector),
+			Vertices, 0, NUM_CUBE_VERTICES, sizeof(WORD), Indices);
+		Shadow.GetReceiverFrustumVertices(static_cast<FVector*>(Vertices));
+		appMemcpy(Indices, GCubeIndices, sizeof(GCubeIndices));
+
+		const FSceneViewState::FProjectedShadowKey Key(Shadow.ParentSceneInfo->Component, Shadow.LightSceneInfo->LightComponent);
+		ShadowQueries.Set(Key, Query);
+		RHIEndDrawIndexedPrimitiveUP();
+		RHIEndOcclusionQuery(Query);
+	}
+
+	View.IndividualOcclusionQueries.Flush();
+	View.GroupedOcclusionQueries.Flush();
+	RHISetColorWriteEnable(TRUE);
+	RHIKickCommandBuffer();
+}
+#else
 void FSceneRenderer::BeginOcclusionTests()
 {
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_BeginOcclusionTestsTime, !bIsSceneCapture);
-#if !UE3_RETAIL_TD
 	const UBOOL bUseDownsampledDepth = IsValidRef(GSceneRenderTargets.GetSmallDepthSurface()) && GSceneRenderTargets.UseDownsizedOcclusionQueries();
 	if (bUseDownsampledDepth)
 	{
@@ -776,7 +862,6 @@ void FSceneRenderer::BeginOcclusionTests()
 #endif
 	}
 	else
-#endif
 	{
 		// Use the full resolution depth buffer
 		GSceneRenderTargets.BeginRenderingSceneColor();
@@ -791,7 +876,6 @@ void FSceneRenderer::BeginOcclusionTests()
 		RHISetViewParameters(View);
 		RHISetMobileHeightFogParams(View.HeightFogParams);
 
-#if !UE3_RETAIL_TD
 		if (bUseDownsampledDepth)
 		{
 			const UINT DownsampledX = appTrunc(View.RenderTargetX / GSceneRenderTargets.GetSmallColorDepthDownsampleFactor());
@@ -803,7 +887,6 @@ void FSceneRenderer::BeginOcclusionTests()
 			RHISetViewport(DownsampledX, DownsampledY, 0.0f, DownsampledX + DownsampledSizeX, DownsampledY + DownsampledSizeY, 1.0f);
 		}
 		else
-#endif
 		{
 			RHISetViewport(View.RenderTargetX,View.RenderTargetY,0.0f,View.RenderTargetX + View.RenderTargetSizeX,View.RenderTargetY + View.RenderTargetSizeY,1.0f);
 		}
@@ -816,11 +899,7 @@ void FSceneRenderer::BeginOcclusionTests()
 				SCOPED_DRAW_EVENT(EventShadowQueries)(DEC_SCENE_ITEMS,TEXT("ShadowFrustumQueries"));
 
 				// Lookup the vertex shader.
-#if UE3_RETAIL_TD
-				TShaderMapRef<FOcclusionQueryVertexShader> VertexShader(GetGlobalShaderMap());
-#else
 				TShaderMapRef<FOcclusionQueryVertexShader<0> > VertexShader(GetGlobalShaderMap());
-#endif
 
 				// Issue this frame's occlusion queries (occlusion queries from last frame may still be in flight)
 				typedef TMap<FSceneViewState::FProjectedShadowKey, FOcclusionQueryRHIRef> TShadowOcclusionQueryMap;
@@ -848,31 +927,6 @@ void FSceneRenderer::BeginOcclusionTests()
 				}
 				ShadowOcclusionQueryMap.Reset();
 
-#if UE3_RETAIL_TD
-				for (INT Index = 0; Index < ProjectedShadows.Num(); ++Index)
-				{
-					const FProjectedShadowInfo& Shadow = ProjectedShadows(Index);
-					if (Shadow.bPreShadow || Shadow.ReceiverFrustum.IntersectSphere(
-						FVector(View.ViewOrigin), View.NearClippingDistance * appSqrt(3.0f)))
-					{
-						continue;
-					}
-
-					const FOcclusionQueryRHIRef Query = ViewState->OcclusionQueryPool.AllocateQuery();
-					RHIBeginOcclusionQuery(Query);
-					void* Vertices;
-					void* Indices;
-					RHIBeginDrawIndexedPrimitiveUP(PT_TriangleList, 12, 8, sizeof(FVector),
-						Vertices, 0, NUM_CUBE_VERTICES, sizeof(WORD), Indices);
-					Shadow.GetReceiverFrustumVertices(static_cast<FVector*>(Vertices));
-					appMemcpy(Indices, GCubeIndices, sizeof(GCubeIndices));
-					RHIEndDrawIndexedPrimitiveUP();
-					RHIEndOcclusionQuery(Query);
-
-					const FSceneViewState::FProjectedShadowKey Key(Shadow.ParentSceneInfo->Component, Shadow.LightSceneInfo->LightComponent);
-					ShadowOcclusionQueryMap.Set(Key, Query);
-				}
-#else
 				for(TSparseArray<FLightSceneInfoCompact>::TConstIterator LightIt(Scene->Lights);LightIt;++LightIt)
 				{
 					const FVisibleLightInfo& VisibleLightInfo = VisibleLightInfos(LightIt.GetIndex());
@@ -980,7 +1034,6 @@ void FSceneRenderer::BeginOcclusionTests()
 						}
 					}
 				}
-#endif
 			}
     
 		    // Don't do primitive occlusion if we have a view parent or are frozen.
@@ -1006,11 +1059,10 @@ void FSceneRenderer::BeginOcclusionTests()
 	    }
     }
 
-#if !UE3_RETAIL_TD
 	if (bUseDownsampledDepth)
 	{
 		// Restore default render target
 		GSceneRenderTargets.BeginRenderingSceneColor();
 	}
-#endif
 }
+#endif

@@ -29,6 +29,25 @@ enum EDetailMode
     op(DM_Low) \
     op(DM_Medium) \
     op(DM_High) 
+#if UE3_RETAIL_TD
+enum ESceneDepthPriorityGroup
+{
+    SDPG_UnrealEdBackground =0,
+    SDPG_World              =1,
+    SDPG_Intermediate       =2,
+    SDPG_Foreground         =3,
+    SDPG_UnrealEdForeground =4,
+    SDPG_PostProcess        =5,
+    SDPG_MAX                =6,
+};
+#define FOREACH_ENUM_ESCENEDEPTHPRIORITYGROUP(op) \
+    op(SDPG_UnrealEdBackground) \
+    op(SDPG_World) \
+    op(SDPG_Intermediate) \
+    op(SDPG_Foreground) \
+    op(SDPG_UnrealEdForeground) \
+    op(SDPG_PostProcess)
+#else
 enum ESceneDepthPriorityGroup
 {
     SDPG_UnrealEdBackground =0,
@@ -44,6 +63,7 @@ enum ESceneDepthPriorityGroup
     op(SDPG_Foreground) \
     op(SDPG_UnrealEdForeground) \
     op(SDPG_PostProcess) 
+#endif
 
 #endif // !INCLUDED_ENGINE_SCENE_ENUMS
 #endif // !NO_ENUMS

@@ -947,9 +947,14 @@ void FSceneRenderTargets::BeginRenderingPrePass()
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("BeginRenderingPrePass"));
 
+#if UE3_RETAIL_TD
+	// Bind the full-size attenuation surface, not the HDR scene color target.
+	RHISetRenderTarget(GetLightAttenuationSurface(), GetSceneDepthSurface());
+#else
 	// Set the scene depth surface and a DUMMY buffer as color buffer
 	// (as long as it's the same dimension as the depth buffer),
 	RHISetRenderTarget( GetSceneColorSurface(), GetSceneDepthSurface());
+#endif
 
 	// Disable color writes since we only want z depths
 	RHISetColorWriteEnable(FALSE);

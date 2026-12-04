@@ -1051,6 +1051,9 @@ struct FPrimitiveViewRelevance
 	BITFIELD bUnrealEdBackgroundDPG : 1;
 	/** The primitive has one or more world DPG elements. */
 	BITFIELD bWorldDPG : 1;
+#if UE3_RETAIL_TD
+	BITFIELD bIntermediateDPG : 1;
+#endif
 	/** The primitive has one or more foreground DPG elements. */
 	BITFIELD bForegroundDPG : 1;
 	/** The primitive has one or more UnrealEd DPG elements. */
@@ -1114,6 +1117,9 @@ struct FPrimitiveViewRelevance
 #endif
 		bUnrealEdBackgroundDPG(FALSE),
 		bWorldDPG(FALSE),
+#if UE3_RETAIL_TD
+		bIntermediateDPG(FALSE),
+#endif
 		bForegroundDPG(FALSE),
 		bUnrealEdForegroundDPG(FALSE),
 #if UE3_RETAIL_TD
@@ -1152,6 +1158,10 @@ struct FPrimitiveViewRelevance
 #endif
 		bUnrealEdBackgroundDPG |= B.bUnrealEdBackgroundDPG != 0;
 		bWorldDPG |= B.bWorldDPG != 0;
+#if UE3_RETAIL_TD
+		bIntermediateDPG |= B.bIntermediateDPG != 0;
+		bPostProcessDPG |= B.bPostProcessDPG != 0;
+#endif
 		bForegroundDPG |= B.bForegroundDPG != 0;
 		bUnrealEdForegroundDPG |= B.bUnrealEdForegroundDPG != 0;
 		bOpaqueRelevance |= B.bOpaqueRelevance != 0;
@@ -1189,6 +1199,9 @@ struct FPrimitiveViewRelevance
 		{
 		case SDPG_UnrealEdBackground:	bUnrealEdBackgroundDPG = bValue; break;
 		case SDPG_World:				bWorldDPG = bValue; break;
+#if UE3_RETAIL_TD
+		case SDPG_Intermediate:			bIntermediateDPG = bValue; break;
+#endif
 		case SDPG_Foreground:			bForegroundDPG = bValue; break;
 		case SDPG_UnrealEdForeground:	bUnrealEdForegroundDPG = bValue; break;
 #if UE3_RETAIL_TD
@@ -1204,6 +1217,9 @@ struct FPrimitiveViewRelevance
 		{
 		case SDPG_UnrealEdBackground:	return bUnrealEdBackgroundDPG;
 		case SDPG_World:				return bWorldDPG;
+#if UE3_RETAIL_TD
+		case SDPG_Intermediate:			return bIntermediateDPG;
+#endif
 		case SDPG_Foreground:			return bForegroundDPG;
 		case SDPG_UnrealEdForeground:	return bUnrealEdForegroundDPG;
 #if UE3_RETAIL_TD
