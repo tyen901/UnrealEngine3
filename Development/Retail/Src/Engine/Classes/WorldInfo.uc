@@ -384,19 +384,15 @@ final native function bool IsRecordingDemo();
 final native function bool IsPlayingDemo();
 native virtual function DoMemoryTracking();
 
-`define NeutralWorldPostProcessModifier (Curves=(\
-	Ms[0]=(X=1,Y=1,Z=1),Ms[1]=(X=1,Y=1,Z=1),Ms[2]=(X=1,Y=1,Z=1),Ms[3]=(X=1,Y=1,Z=1),\
-	Ms[4]=(X=1,Y=1,Z=1),Ms[5]=(X=1,Y=1,Z=1),Ms[6]=(X=1,Y=1,Z=1),Ms[7]=(X=1,Y=1,Z=1),\
-	Ms[8]=(X=1,Y=1,Z=1),Ms[9]=(X=1,Y=1,Z=1),Ms[10]=(X=1,Y=1,Z=1),Ms[11]=(X=1,Y=1,Z=1),\
-	Ms[12]=(X=1,Y=1,Z=1),Ms[13]=(X=1,Y=1,Z=1),Ms[14]=(X=1,Y=1,Z=1),Ms[15]=(X=1,Y=1,Z=1)))
+`include(Engine\Classes\PostProcessDefaults.uci)
 
 defaultproperties
 {
 	IBLIntensity=1
 	CameraResolution=(X=320,Y=240)
-	DefaultPostProcessSettingsModifierXbox360=`NeutralWorldPostProcessModifier
-	DefaultPostProcessSettingsModifierPS3=`NeutralWorldPostProcessModifier
-	DefaultPostProcessSettingsModifierPC=`NeutralWorldPostProcessModifier
+	DefaultPostProcessSettingsModifierXbox360=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
+	DefaultPostProcessSettingsModifierPS3=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
+	DefaultPostProcessSettingsModifierPC=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
 	SquintModeKernelSize=128
 	TimeDilation=1
 	DemoPlayTimeDilation=1

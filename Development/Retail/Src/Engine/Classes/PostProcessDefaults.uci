@@ -1,0 +1,5 @@
+`define RETAIL_NEUTRAL_POST_PROCESS_MODIFIER (Curves=(\
+	Ms[0]=(X=1,Y=1,Z=1),Ms[1]=(X=1,Y=1,Z=1),Ms[2]=(X=1,Y=1,Z=1),Ms[3]=(X=1,Y=1,Z=1),\
+	Ms[4]=(X=1,Y=1,Z=1),Ms[5]=(X=1,Y=1,Z=1),Ms[6]=(X=1,Y=1,Z=1),Ms[7]=(X=1,Y=1,Z=1),\
+	Ms[8]=(X=1,Y=1,Z=1),Ms[9]=(X=1,Y=1,Z=1),Ms[10]=(X=1,Y=1,Z=1),Ms[11]=(X=1,Y=1,Z=1),\
+	Ms[12]=(X=1,Y=1,Z=1),Ms[13]=(X=1,Y=1,Z=1),Ms[14]=(X=1,Y=1,Z=1),Ms[15]=(X=1,Y=1,Z=1)))
