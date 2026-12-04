@@ -3035,14 +3035,22 @@ void UWorld::AddLevelNavList( ULevel *Level, UBOOL bDebugNavList )
 {
 	if (Level != NULL && Level->NavListStart != NULL && Level->NavListEnd != NULL)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (GIsGame)
+#else
 		// don't add if we're in the editor
 		//if (GIsGame) // MT-> DO add if we're in editor :D
+#endif
 		{
 			// for each nav in the level nav list
 			for (ANavigationPoint *Nav = Level->NavListStart; Nav != NULL; Nav = Nav->nextNavigationPoint)
 			{
 				// add the nav to the octree
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Nav->ANavigationPoint::AddToNavigationOctree();
+#else
 				Nav->AddToNavigationOctree();
+#endif
 			}
 		}
 		AWorldInfo *Info = GetWorldInfo();
@@ -3192,6 +3200,35 @@ void UWorld::ResetNavList()
 #endif
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+AActor* UWorld::FindActorByGuid(const FGuid& Guid)
+{
+	for (INT LevelIndex = 0; LevelIndex < Levels.Num(); ++LevelIndex)
+	{
+		for (ANavigationPoint* Nav = Levels(LevelIndex)->NavListStart; Nav != NULL; Nav = Nav->nextNavigationPoint)
+		{
+			if (Nav->NavGuid == Guid)
+			{
+				return Nav;
+			}
+		}
+	}
+
+	// Editor paths may not have been built yet.
+	if (GIsEditor)
+	{
+		for (FActorIterator It; It; ++It)
+		{
+			ANavigationPoint* Nav = Cast<ANavigationPoint>(*It);
+			if (Nav != NULL && Nav->NavGuid == Guid)
+			{
+				return Nav;
+			}
+		}
+	}
+	return NULL;
+}
+#else
 AActor* UWorld::FindActorByGuid(FGuid &Guid, UClass* InClass)
 {
 	AActor *Result = NULL;
@@ -3233,6 +3270,7 @@ AActor* UWorld::FindActorByGuid(FGuid &Guid, UClass* InClass)
 	}
 	return Result;
 }
+#endif
 
 /**
  * Inserts the passed in controller at the front of the linked list of controllers.

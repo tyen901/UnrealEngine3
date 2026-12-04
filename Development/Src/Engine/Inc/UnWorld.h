@@ -412,7 +412,11 @@ public:
 	/**
 	 * Searches for a navigation point by guid.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AActor* FindActorByGuid(const FGuid& Guid);
+#else
 	AActor* FindActorByGuid(FGuid &Guid, UClass* InClass = NULL);
+#endif
 
 	/**
 	 * Inserts the passed in controller at the front of the linked list of controllers.

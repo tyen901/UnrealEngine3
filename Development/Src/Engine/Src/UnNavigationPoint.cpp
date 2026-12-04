@@ -349,9 +349,11 @@ void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, U
 		}
 #endif
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 		// handle the forced/proscribed lists as well
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (GIsEditor)
+#endif
 		{
 			for (INT PathIdx = 0; PathIdx < EditorForcedPaths.Num(); PathIdx++)
 			{
@@ -372,7 +374,7 @@ void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, U
 				}
 			}
 		}
-#endif // WITH_EDITORONLY_DATA
+#endif // WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 	}
 }
 
@@ -519,7 +521,17 @@ UBOOL ANavigationPoint::CanReach(ANavigationPoint *Dest, FLOAT Dist, UBOOL bUseF
 	{
 		if ( !PathList(i)->IsProscribed() && (bAllowFlying || !(PathList(i)->reachFlags & R_FLY)))
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			UReachSpec* const Spec = PathList(i);
+			if (Spec->End.Actor == NULL)
+			{
+				Spec->End.Actor = GWorld->FindActorByGuid(Spec->End.Guid);
+			}
+			if (Spec->Distance > KINDA_SMALL_NUMBER && Spec->End.Actor != NULL &&
+				Spec->End.Nav()->CanReach(Dest, Dist - Spec->Distance, FALSE, bAllowFlying))
+#else
 			if (PathList(i)->Distance > KINDA_SMALL_NUMBER && ~PathList(i)->End != NULL && PathList(i)->End.Nav()->CanReach(Dest, Dist - PathList(i)->Distance, FALSE, bAllowFlying))
+#endif
 			{
 				bCanReach = TRUE;
 				return TRUE;
@@ -632,9 +644,15 @@ void ANavigationPoint::PostEditMove( UBOOL bFinished )
 		if( Reach )
 		{
 			ANavigationPoint* Nav = (ANavigationPoint*)(~Reach->End);
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (Nav != NULL)
+#else
 			if( Nav && Nav->WorldInfo )
+#endif
 			{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				// Only force update Nav Points that have already been added to the world
+#endif
 				Nav->ForceUpdateComponents(FALSE,FALSE);
 			}
 		}
@@ -642,6 +660,9 @@ void ANavigationPoint::PostEditMove( UBOOL bFinished )
 
 	if( bFinished )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		GWorld->GetWorldInfo()->bPathsRebuilt = FALSE;
+#else
 		// AddToWorld() will call this during the game if streaming level offset is specified,
 		// but that case obviously doesn't require a path rebuild
 		if (!GIsAssociatingLevel)
@@ -652,6 +673,7 @@ void ANavigationPoint::PostEditMove( UBOOL bFinished )
 			}
 			GWorld->GetWorldInfo()->bPathsRebuilt = FALSE;
 		}
+#endif
 		bPathsChanged = TRUE;
 
 		// Validate collision
