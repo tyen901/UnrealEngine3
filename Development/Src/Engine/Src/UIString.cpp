@@ -203,6 +203,36 @@ FUIStringNode* UUIString::CreateStringNode(const FString& Source, const FUIProvi
 	return Node;
 }
 
+void FUIStringNodeModifier::PushFont(UFont* Font)
+{
+	if (Font && !FontStack.ContainsItem(Font))
+	{
+		FontStack.AddItem(Font);
+		CurrentStyle.DrawFont = Font;
+	}
+}
+
+void FUIStringNodeModifier::PopFont()
+{
+	if (!FontStack.Num())
+	{
+		return;
+	}
+
+	UFont* RemovedFont = FontStack.Pop();
+	if (CurrentStyle.DrawFont == RemovedFont)
+	{
+		if (FontStack.Num())
+		{
+			CurrentStyle.DrawFont = FontStack.Last();
+		}
+		else
+		{
+			CurrentStyle = BaseStyle;
+		}
+	}
+}
+
 UBOOL UUIString::ParseString(const FString& InValue, UBOOL bIgnoreMarkup,
 	TArray<FUIStringNode*>& OutNodes, FUIStringNodeModifier& Modifier)
 {

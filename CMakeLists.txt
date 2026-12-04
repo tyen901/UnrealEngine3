@@ -527,6 +527,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
         "${stock_ue3}/Engine/Src/UnContentStreaming.cpp"
         "${stock_ue3}/Engine/Src/UIDataStoreBase.cpp"
+        "${stock_ue3}/Engine/Src/UIResourceDataStores.cpp"
         "${stock_ue3}/Engine/Src/CurrentGameDataStore.cpp"
         "${stock_ue3}/Engine/Src/UIDataStoreGameResource.cpp"
         "${stock_ue3}/Engine/Src/UIResourceDataProvider.cpp"

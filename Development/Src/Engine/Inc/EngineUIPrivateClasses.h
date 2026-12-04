@@ -241,6 +241,7 @@ public:
 	virtual UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue);
 	virtual UBOOL SetDataStoreValue(const FString& FieldReference, const FUIProviderFieldValue& Value);
 	virtual UBOOL ApplyStringStyle(const FString& Field, FUIStringNodeModifier& Modifier);
+	virtual FString GenerateFillerData(const FString& Field);
 	virtual UBOOL ParseDataStoreReference(const FString& FieldReference,
 		UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex);
 	static UBOOL ParseNextDataTag(FString& FieldReference, FString& OutTag);
@@ -946,7 +947,15 @@ public:
     //## BEGIN PROPS UIDataStore_Fonts
     //## END PROPS UIDataStore_Fonts
 
+#if UE3_RETAIL_TD
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue) override;
+    UBOOL ApplyStringStyle(const FString& Field, FUIStringNodeModifier& Modifier) override;
+
+    DECLARE_CLASS(UUIDataStore_Fonts,UUIDataStore,CLASS_Transient,Engine)
+#else
     DECLARE_CLASS(UUIDataStore_Fonts,UUIDataStore,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_Fonts)
 };
 

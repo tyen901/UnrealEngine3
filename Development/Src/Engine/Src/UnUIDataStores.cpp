@@ -21,7 +21,9 @@
 #if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_GameState);
 #endif
+#if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_Fonts);
+#endif
 		IMPLEMENT_CLASS(UUIDataStore_Remote);
 		IMPLEMENT_CLASS(UUIDataStore_StringAliasMap);
 		IMPLEMENT_CLASS(UUIDataStore_StringBase);

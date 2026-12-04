@@ -82,12 +82,19 @@ struct FUIStringNode_Image : FUIStringNode
 struct FUIStringNodeModifier
 {
 	FUIStringNodeModifier(const FUICombinedStyleData& InStyle, UUIState* InState)
-		: CurrentStyle(InStyle), CurrentState(InState)
+		: CurrentStyle(InStyle), CurrentState(InState), BaseStyle(InStyle)
 	{
 	}
 
+	void PushFont(UFont* Font);
+	void PopFont();
+
 	FUICombinedStyleData CurrentStyle;
 	UUIState* CurrentState;
+
+private:
+	FUICombinedStyleData BaseStyle;
+	TArray<UFont*> FontStack;
 };
 
 class UUIString : public UUIRoot

@@ -170,6 +170,19 @@ UBOOL UUIDataProvider::ApplyStringStyle(const FString&, FUIStringNodeModifier&)
 	return FALSE;
 }
 
+FString UUIDataProvider::GenerateFillerData(const FString& Field)
+{
+	struct FGenerateFillerDataParameters
+	{
+		FString DataTag;
+		FString ReturnValue;
+	};
+	static const FName FunctionName(TEXT("GenerateFillerData"));
+	FGenerateFillerDataParameters Parameters{Field, FString()};
+	ProcessEvent(FindFunctionChecked(FunctionName), &Parameters);
+	return Parameters.ReturnValue;
+}
+
 namespace
 {
 INT ConsumeDataStoreArrayIndex(FString& Tag)
