@@ -6,7 +6,6 @@ IMPLEMENT_CLASS(UInventoryDataProvider)
 IMPLEMENT_CLASS(UWeaponDataProvider)
 IMPLEMENT_CLASS(UCurrentWeaponDataProvider)
 IMPLEMENT_CLASS(UPowerupDataProvider)
-IMPLEMENT_CLASS(UPlayerDataProvider)
 IMPLEMENT_CLASS(UPlayerOwnerDataProvider)
 IMPLEMENT_CLASS(UPlayerOwnerDataStore)
 
@@ -14,7 +13,6 @@ static_assert(sizeof(UInventoryDataProvider) == 0x6c);
 static_assert(sizeof(UWeaponDataProvider) == 0x6c);
 static_assert(sizeof(UCurrentWeaponDataProvider) == 0x6c);
 static_assert(sizeof(UPowerupDataProvider) == 0x6c);
-static_assert(sizeof(UPlayerDataProvider) == 0x6c);
 static_assert(sizeof(UPlayerOwnerDataProvider) == 0x70);
 static_assert(offsetof(UPlayerOwnerDataProvider, PlayerData) == 0x6c);
 static_assert(sizeof(FPlayerDataProviderTypes) == 0x10);
@@ -96,7 +94,6 @@ UClass* StaticClassInventoryDataProvider() { return UInventoryDataProvider::Stat
 UClass* StaticClassWeaponDataProvider() { return UWeaponDataProvider::StaticClass(); }
 UClass* StaticClassCurrentWeaponDataProvider() { return UCurrentWeaponDataProvider::StaticClass(); }
 UClass* StaticClassPowerupDataProvider() { return UPowerupDataProvider::StaticClass(); }
-UClass* StaticClassPlayerDataProvider() { return UPlayerDataProvider::StaticClass(); }
 UClass* StaticClassPlayerOwnerDataProvider() { return UPlayerOwnerDataProvider::StaticClass(); }
 UClass* StaticClassPlayerOwnerDataStore() { return UPlayerOwnerDataStore::StaticClass(); }
 }

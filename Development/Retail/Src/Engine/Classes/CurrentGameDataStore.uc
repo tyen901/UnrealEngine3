@@ -18,10 +18,7 @@ final function CreateGameDataProvider(GameReplicationInfo GRI)
 	if (GRI != None)
 	{
 		GameData=new ProviderTypes.GameDataProviderClass;
-		if (!GameData.BindProviderInstance(GRI))
-		{
-			GameData=None;
-		}
+		GameData.BindProviderInstance(GRI);
 	}
 }
 
@@ -53,8 +50,10 @@ final function RemovePlayerDataProvider(PlayerReplicationInfo PRI)
 		ExistingIndex=FindPlayerDataProviderIndex(PRI);
 		if (ExistingIndex != INDEX_NONE)
 		{
-			PlayerData[ExistingIndex].CleanupDataProvider();
-			PlayerData.Remove(ExistingIndex,1);
+			if (PlayerData[ExistingIndex].CleanupDataProvider())
+			{
+				PlayerData.Remove(ExistingIndex, 1);
+			}
 		}
 	}
 }
@@ -87,8 +86,10 @@ final function RemoveTeamDataProvider(TeamInfo TI)
 		ExistingIndex=FindTeamDataProviderIndex(TI);
 		if (ExistingIndex != INDEX_NONE)
 		{
-			TeamData[ExistingIndex].CleanupDataProvider();
-			TeamData.Remove(ExistingIndex,1);
+			if (TeamData[ExistingIndex].CleanupDataProvider())
+			{
+				TeamData.Remove(ExistingIndex, 1);
+			}
 		}
 	}
 }

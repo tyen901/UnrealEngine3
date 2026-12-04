@@ -10,6 +10,28 @@
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
+class AGameReplicationInfo;
+
+class UGameInfoDataProvider : public UUIDynamicDataProvider
+{
+public:
+	AGameReplicationInfo* GameDataSource;
+
+	DECLARE_CLASS(UGameInfoDataProvider, UUIDynamicDataProvider, CLASS_Transient, Engine)
+};
+
+class UPlayerDataProvider : public UUIDynamicDataProvider
+{
+public:
+	DECLARE_CLASS(UPlayerDataProvider, UUIDynamicDataProvider, CLASS_Transient, Engine)
+};
+
+class UTeamDataProvider : public UUIDynamicDataProvider
+{
+public:
+	DECLARE_CLASS(UTeamDataProvider, UUIDynamicDataProvider, CLASS_Transient, Engine)
+};
+
 struct FGameDataProviderTypes
 {
 	UClass* GameDataProviderClass;
@@ -20,11 +42,10 @@ struct FGameDataProviderTypes
 class UCurrentGameDataStore : public UUIDataStore_GameState
 {
 public:
-	// The script properties constrain each field to its respective provider class.
 	FGameDataProviderTypes ProviderTypes;
-	UUIDataProvider* GameData;
-	TArrayNoInit<UUIDataProvider*> PlayerData;
-	TArrayNoInit<UUIDataProvider*> TeamData;
+	UGameInfoDataProvider* GameData;
+	TArrayNoInit<UPlayerDataProvider*> PlayerData;
+	TArrayNoInit<UTeamDataProvider*> TeamData;
 
 	UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
 	void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;

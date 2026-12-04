@@ -1,8 +1,7 @@
 #pragma once
 
 #if UE3_RETAIL_TD
-#include "EngineUserInterfaceClasses.h"
-#include "EngineUIPrivateClasses.h"
+#include "CurrentGameDataStore.h"
 
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -30,12 +29,6 @@ class UPowerupDataProvider : public UInventoryDataProvider
 {
 public:
 	DECLARE_CLASS(UPowerupDataProvider, UInventoryDataProvider, CLASS_Transient, Engine)
-};
-
-class UPlayerDataProvider : public UUIDynamicDataProvider
-{
-public:
-	DECLARE_CLASS(UPlayerDataProvider, UUIDynamicDataProvider, CLASS_Transient, Engine)
 };
 
 class UPlayerOwnerDataProvider : public UPlayerDataProvider
