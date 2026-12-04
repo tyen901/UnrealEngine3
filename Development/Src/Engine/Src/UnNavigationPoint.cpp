@@ -380,6 +380,7 @@ void ANavigationPoint::GetActorReferences(TArray<FActorReference*> &ActorRefs, U
 
 void ANavigationPoint::PostScriptDestroyed()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::PostScriptDestroyed();
 
 	UReachSpec* OutSpec = NULL;
@@ -408,9 +409,14 @@ void ANavigationPoint::PostScriptDestroyed()
 			}
 		}
 	}
+#endif
 
 	GetLevel()->RemoveFromNavList( this, TRUE );
+#if UE3_RETAIL_NATIVE_LOOKUP
+	ANavigationPoint::RemoveFromNavigationOctree();
+#else
 	RemoveFromNavigationOctree();
+#endif
 }
 
 /**

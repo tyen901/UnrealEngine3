@@ -12495,9 +12495,6 @@ public:
 	 */
 	void Initialize(AController* InUser, ANavigationPoint* Point1, ANavigationPoint* Point2, UReachSpec* SpecTemplate);
 	void InitHelper( ANavigationPoint* Start, ANavigationPoint* End, INT NewHeight, INT NewRadius, UReachSpec* SpecTemplate );
-
-	virtual void PostScriptDestroyed();
-
 	virtual void TickSpecial(FLOAT DeltaSeconds);
 };
 

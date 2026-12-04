@@ -8,6 +8,10 @@
 #include "EngineAIClasses.h"
 
 IMPLEMENT_CLASS(ADynamicAnchor);
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(ADynamicAnchor) == 0x318);
+static_assert(offsetof(ADynamicAnchor, CurrentUser) == 0x314);
+#endif
 
 // path constraints
 IMPLEMENT_CLASS(UPathConstraint);
@@ -2058,6 +2062,9 @@ void ADynamicAnchor::Initialize(AController* InUser, ANavigationPoint* Point1, A
 	checkSlow(InUser != NULL && InUser->Pawn != NULL && Point1 != NULL && Point2 != NULL && SpecTemplate != NULL);
 
 	CurrentUser = InUser;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	NetworkID = Point1->NetworkID;
+#endif
 	INT NewRadius = appTrunc(InUser->Pawn->CylinderComponent->CollisionRadius);
 	INT NewHeight = appTrunc(InUser->Pawn->CylinderComponent->CollisionHeight);
 	
@@ -2074,6 +2081,9 @@ void ADynamicAnchor::Initialize(AController* InUser, ANavigationPoint* Point1, A
 	SetCollisionSize( Max<FLOAT>(Point1->CylinderComponent->CollisionRadius, Point2->CylinderComponent->CollisionRadius),
 						Max<FLOAT>(Point1->CylinderComponent->CollisionHeight, Point2->CylinderComponent->CollisionHeight) );
 	// add ourselves to the navigation octree so any other Pawns that need an Anchor here can find us instead of creating another
+#if UE3_RETAIL_NATIVE_LOOKUP
+	ANavigationPoint::AddToNavigationOctree();
+#else
 	AddToNavigationOctree();
 
 	// Get base so we can move with pawn if atop an interp actor
@@ -2091,6 +2101,7 @@ void ADynamicAnchor::Initialize(AController* InUser, ANavigationPoint* Point1, A
 		GWorld->SingleLineCheck( Hit, InUser->Pawn, Location - FVector(0,0, 4.f * CylinderComponent->CollisionHeight), Location, TRACE_AllBlocking, CollisionSlice );
 		SetBase(Hit.Actor, Hit.Normal);
 	}
+#endif
 }
 
 void ADynamicAnchor::InitHelper( ANavigationPoint* Start, ANavigationPoint* End, INT NewHeight, INT NewRadius, UReachSpec* SpecTemplate )
@@ -2105,7 +2116,11 @@ void ADynamicAnchor::InitHelper( ANavigationPoint* Start, ANavigationPoint* End,
 
 	NewSpec->Start	  = Start;
 	NewSpec->End	  = End;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	NewSpec->End.Guid = End->NavGuid;
+#else
 	NewSpec->End.Guid = *End->GetGuid();
+#endif
 	NewSpec->Distance = appTrunc((NewSpec->End->Location - NewSpec->Start->Location).Size());
 	NewSpec->bAddToNavigationOctree = FALSE; // unnecessary, since encompassed by ConnectTo
 	NewSpec->bCanCutCorners			= FALSE;
@@ -2116,6 +2131,7 @@ void ADynamicAnchor::InitHelper( ANavigationPoint* Start, ANavigationPoint* End,
 	NewSpec->Start->PathList.AddItem(NewSpec);
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ADynamicAnchor::PostScriptDestroyed()
 {
 	// For each reach spec we have
@@ -2138,6 +2154,7 @@ void ADynamicAnchor::PostScriptDestroyed()
 
 	Super::PostScriptDestroyed();
 }
+#endif
 
 void ADynamicAnchor::TickSpecial(FLOAT DeltaSeconds)
 {
