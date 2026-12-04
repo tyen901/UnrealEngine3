@@ -1422,7 +1422,7 @@ protected:
 	{
 		FLOAT Friction;
 		UBOOL bApplyZoneVelocityUnconditionally;
-		UBOOL bUseStepSupport;
+		UBOOL bUseTitleGroundSupport;
 	};
 	virtual FWalkingFrameInputs GetWalkingFrameInputs() const;
 	virtual void UpdateWalkingSupport(const FCheckResult& Hit);
@@ -1432,7 +1432,7 @@ protected:
 	virtual INT* GetFallingSweepDepth();
 	virtual UBOOL ShouldRetryFallingLanding(const FVector& Delta, const FCheckResult& Hit);
 	virtual void ResolveFallingCeiling(FCheckResult& Hit);
-	virtual void MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit);
+	virtual UBOOL MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit);
 
 public:
 #endif

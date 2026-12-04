@@ -84,9 +84,10 @@ void APawn::ResolveFallingCeiling(FCheckResult&)
 {
 }
 
-void APawn::MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit)
+UBOOL APawn::MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit)
 {
 	GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+	return Hit.Time < 1.0f;
 }
 #endif
 
@@ -305,7 +306,7 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 
 		FLOAT FloorDist;
 #if UE3_RETAIL_NATIVE_LOOKUP
-		if (NewBase && Walking.bUseStepSupport)
+		if (NewBase && Walking.bUseTitleGroundSupport)
 		{
 			Hit.Time = 0.1f;
 			FloorDist = MAXFLOORDIST;
@@ -348,7 +349,12 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 			// slight fudge to angle away from the slope, to help prevent getting caught due to
 			// precision errors.  helps climbing vertical walls.
 			static const FLOAT NormalFudge=0.1f;
-			Slide += Hit.Normal * NormalFudge;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (!Walking.bUseTitleGroundSupport)
+#endif
+			{
+				Slide += Hit.Normal * NormalFudge;
+			}
 
 			GWorld->MoveActor(this, Slide, Rotation, 0, Hit);
 			if ( (Hit.Actor != Base) && (Physics == PHYS_Walking) )
@@ -385,15 +391,27 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 				const FVector RealNorm = Hit.Normal;
 				AActor* RealHitActor = Hit.Actor;
 
-				GWorld->MoveActor(this, FVector(0.0f,0.0f,0.5f*(MINFLOORDIST+MAXFLOORDIST) - FloorDist), Rotation, 0, Hit);
-				if ( Hit.Time == 1.f )
+				const FLOAT Correction = 0.5f * (MINFLOORDIST + MAXFLOORDIST) - FloorDist;
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const FLOAT HeightChange = Walking.bUseTitleGroundSupport ? Min(0.0f, Correction) : Correction;
+#else
+				const FLOAT HeightChange = Correction;
+#endif
+				GWorld->MoveActor(this, FVector(0.0f, 0.0f, HeightChange), Rotation, 0, Hit);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				if (Walking.bUseTitleGroundSupport || Hit.Time == 1.0f)
+#else
+				if (Hit.Time == 1.0f)
+#endif
 				{
 					Hit.Time = 0.f;
 					Hit.Normal = RealNorm;
 					Hit.Actor = RealHitActor;
 				}
 				if (Hit.Actor != Base && Physics == PHYS_Walking
-#if !UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_NATIVE_LOOKUP
+					&& (!Walking.bUseTitleGroundSupport || Hit.Actor)
+#else
 					&& IsBlockedBy(Hit.Actor, Hit.Component)
 #endif
 					)
@@ -422,7 +440,13 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 			return;
 		}
 
-		if( !bMustJump && Hit.Time<1.f && Hit.Normal.Z>=WalkableFloorZ )
+		if (
+#if UE3_RETAIL_NATIVE_LOOKUP
+			(Walking.bUseTitleGroundSupport || !bMustJump) &&
+#else
+			!bMustJump &&
+#endif
+			Hit.Time < 1.0f && Hit.Normal.Z >= WalkableFloorZ)
 		{
 			// standing on walkable surface...
 
@@ -798,11 +822,12 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 					if( (Delta | Adjusted) >= 0.f )
 					{
 #if UE3_RETAIL_NATIVE_LOOKUP
-						MoveAlongFallingSurface(Delta, Hit);
+						const UBOOL bHitSecondWall = MoveAlongFallingSurface(Delta, Hit);
 #else
 						GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+						const UBOOL bHitSecondWall = Hit.Time < 1.0f;
 #endif
-						if (Hit.Time < 1.f) //hit second wall
+						if (bHitSecondWall)
 						{
 							if ( Hit.Normal.Z >= WalkableFloorZ )
 							{
@@ -844,15 +869,10 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 						}
 					}
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-					if (!PlayerSweepDepth)
-#endif
-					{
-						// Generic pawns rebase only XY on actual motion after the deflection.
-						const FLOAT OldVelZ = OldVelocity.Z;
-						OldVelocity = (Location - OldLocation) / timeTick;
-						OldVelocity.Z = OldVelZ;
-					}
+					// Rebase XY only after obstruction response; preserve the initial vertical speed.
+					const FLOAT OldVelZ = OldVelocity.Z;
+					OldVelocity = (Location - OldLocation) / timeTick;
+					OldVelocity.Z = OldVelZ;
 				}
 			}
 #if UE3_RETAIL_NATIVE_LOOKUP
