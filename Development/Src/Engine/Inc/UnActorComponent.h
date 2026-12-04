@@ -1310,6 +1310,9 @@ class UAudioComponent : public UActorComponent
 	void SetSoundCue( USoundCue* NewSoundCue );
 	virtual void Play( void );
 	virtual void Stop( void );
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void ApplySoundGroup(const struct FSoundGroupProperties& Properties);
+#endif
 	virtual void UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWaveInstance*> &WaveInstances, const TArray<struct FListener>& InListeners, FLOAT DeltaTime );
 	
 	/** 
@@ -1474,6 +1477,7 @@ private:
 	AActor* Owner;
 
 public:
+
 	FComponentReattachContext(UActorComponent* InComponent)
 		: Scene(NULL)
 		, Owner(NULL)

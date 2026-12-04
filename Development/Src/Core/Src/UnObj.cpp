@@ -4357,6 +4357,10 @@ void UObject::StaticExit()
 	UObject Tick.
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+UBOOL GHighPriorityPackageLoading = FALSE;
+#endif
+
 /**
  * Static UObject tick function, used to verify certain key assumptions and to tick the async loading code.
  *
@@ -4370,7 +4374,11 @@ void UObject::StaticTick( FLOAT DeltaTime )
 	check(GObjBeginLoadCount==0);
 
 	// Spend a bit of time (pre)loading packages - currently 5 ms.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	ProcessAsyncLoading(!GHighPriorityPackageLoading, 0.005f);
+#else
 	ProcessAsyncLoading( TRUE, 0.005f );
+#endif
 
 	// Check natives.
 	extern int GNativeDuplicate;

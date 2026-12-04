@@ -102,7 +102,7 @@ FString USoundCue::GetDesc( void )
 
 	// Display group
 	Description += TEXT( " [" );
-	Description += *SoundClass.ToString();
+	Description += *GetSoundGroupName().ToString();
 	Description += TEXT( "]" );
 
 	return Description;
@@ -117,7 +117,7 @@ FString USoundCue::GetDetailedDescription( INT InIndex )
 	switch( InIndex )
 	{
 	case 0:
-		Description = *SoundClass.ToString();
+		Description = *GetSoundGroupName().ToString();
 		break;
 	case 3:
 		if( GetCueDuration() < INDEFINITELY_LOOPING_DURATION )
@@ -211,10 +211,12 @@ void USoundCue::Serialize( FArchive& Ar )
 		EditorData.Empty();
 	}
 
+#if !UE3_RETAIL_TD
 	if( Ar.Ver() < VER_DEPRECATE_SOUND_RANGES )
 	{
 		SoundClass = SoundGroup_DEPRECATED;
 	}
+#endif
 }
 
 /**
@@ -240,10 +242,13 @@ void USoundCue::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeE
 */
 void USoundCue::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if !UE3_RETAIL_TD
 	Fixup();
+#endif
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
+#if !UE3_RETAIL_TD
 /** 
 * Populate the enum using the serialised fname
 */
@@ -264,6 +269,7 @@ void USoundCue::Fixup( void )
 		}
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundNode implementation.

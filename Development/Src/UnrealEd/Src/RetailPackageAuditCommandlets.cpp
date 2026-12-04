@@ -66,7 +66,7 @@ INT UFindSoundCuesWithMissingGroupsCommandlet::Main(const FString& Params)
 {
     return ScanPackageObjects<USoundCue>(Params, [](const USoundCue& Cue)
     {
-        if (Cue.SoundClass == NAME_None)
+        if (Cue.SoundGroup == NAME_None)
         {
             warnf(NAME_Log, TEXT("%s"), *Cue.GetPathName());
         }

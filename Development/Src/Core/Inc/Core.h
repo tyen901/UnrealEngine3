@@ -1820,6 +1820,9 @@ extern INT						GSavingCompressionChunkSize;
 extern QWORD					GNumTimingCodeCalls;
 /** Whether we are using the seekfree/ cooked loading codepath.						*/
 extern UBOOL					GUseSeekFreeLoading;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+extern UBOOL GHighPriorityPackageLoading;
+#endif
 
 #if WITH_SUBSTANCE_AIR
 extern UBOOL					GUseSubstanceInstallTimeCache;

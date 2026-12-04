@@ -16,6 +16,7 @@ struct FUIStringNode
 	virtual ~FUIStringNode();
 	virtual const TCHAR* GetText(UBOOL bProcessed) const;
 	virtual void ApplyStyle(const FUICombinedStyleData& Style);
+	virtual void CalculateExtent(FLOAT LineHeight, FLOAT ViewportHeight);
 	virtual void AddReferencedObjects(FArchive& Ar);
 	virtual void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const;
 	virtual UBOOL IsText() const { return FALSE; }
@@ -40,6 +41,7 @@ struct FUIStringNode_Text : FUIStringNode
 	const TCHAR* GetText(UBOOL bProcessed) const override;
 	UBOOL IsText() const override { return TRUE; }
 	void ApplyStyle(const FUICombinedStyleData& Style) override;
+	void CalculateExtent(FLOAT LineHeight, FLOAT ViewportHeight) override;
 	void AddReferencedObjects(FArchive& Ar) override;
 	const FUICombinedStyleData* GetTextStyle() const override { return &NodeStyleParameters; }
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const override;
@@ -53,6 +55,11 @@ struct FUIStringNode_NestedMarkupParent : FUIStringNode
 
 struct FUIStringNode_FormattedNodeParent : FUIStringNode_Text
 {
+	explicit FUIStringNode_FormattedNodeParent(const FUIStringNode_Text& Source)
+		: FUIStringNode_Text(Source)
+	{
+		Extent = FVector2D(0.f, 0.f);
+	}
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const override;
 	UBOOL IsFormattedNodeParent() const override { return TRUE; }
 };
@@ -65,6 +72,7 @@ struct FUIStringNode_Image : FUIStringNode
 	UUITexture* Image;
 
 	void ApplyStyle(const FUICombinedStyleData& Style) override;
+	void CalculateExtent(FLOAT LineHeight, FLOAT ViewportHeight) override;
 	void AddReferencedObjects(FArchive& Ar) override;
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const override;
 };
@@ -94,6 +102,9 @@ public:
 	UBOOL SetStringStyle(const FUICombinedStyleData& Style);
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const;
 	void GetResolvedDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
+	FLOAT GetDominantLineHeight(FLOAT ViewportHeight) const;
+	void ResetFormatting();
+	void FormatString(FRenderParameters& Parameters, UBOOL bIgnoreMarkup);
 	void GetAutoScaleValue(const FVector2D& Bounds, const FVector2D& StringSize, FVector2D& OutScale) const;
 	UBOOL ContainsMarkup() const;
 	DECLARE_FUNCTION(execSetValue);

@@ -2146,7 +2146,9 @@ class USeqAct_Interp : public USeqAct_Latent
 public:
     //## BEGIN PROPS SeqAct_Interp
     TMap< AActor*,FSavedTransform > SavedActorTransforms;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     TMap< AActor*,BYTE > SavedActorVisibilities;
+#endif
     FLOAT PlayRate;
     FLOAT Position;
     FLOAT ForceStartPosition;
@@ -2160,22 +2162,28 @@ public:
     BITFIELD bReversePlayback:1;
     BITFIELD bInterpForPathBuilding:1;
     BITFIELD bForceStartPos:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bDisableRadioFilter:1;
+#endif
     BITFIELD bClientSideOnly:1;
     BITFIELD bSkipUpdateIfNotVisible:1;
     BITFIELD bIsSkippable:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bShouldShowGore:1;
+#endif
     TArrayNoInit<class ACoverLink*> LinkedCover;
     class UInterpData* InterpData;
     TArrayNoInit<class UInterpGroupInst*> GroupInst;
     class UClass* ReplicatedActorClass;
     class AMatineeActor* ReplicatedActor;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     INT PreferredSplitScreenNum;
     TArrayNoInit<struct FCameraCutInfo> CameraCuts;
     FLOAT TerminationTime;
     struct FRenderingPerformanceOverrides RenderingOverrides;
     BYTE ConstantCameraAnim;
     FLOAT ConstantCameraAnimRate;
+#endif
     //## END PROPS SeqAct_Interp
 
     void SetPosition(FLOAT NewPosition,UBOOL bJump=FALSE);
@@ -2199,7 +2207,7 @@ public:
         P_FINISH;
         this->AddPlayerToDirectorTracks(PC);
     }
-    DECLARE_CLASS(USeqAct_Interp,USeqAct_Latent,0|CLASS_Config,Engine)
+    DECLARE_CLASS(USeqAct_Interp,USeqAct_Latent,0,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
 	// UObject interface.
@@ -2226,7 +2234,11 @@ public:
 	 * Begin playback of this sequence. Only called in game.
 	 * Will then advance Position by (PlayRate * Deltatime) each time the SeqAct_Interp is ticked.
 	 */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void Play();
+#else
 	void Play(UBOOL OnlyAIGroup=FALSE);
+#endif
 
 	/** Similar to play, but the playback will go backwards until the beginning of the sequence is reached. */
 	void Reverse();
@@ -2244,7 +2256,11 @@ public:
 	virtual void StepInterp(FLOAT DeltaTime, UBOOL bPreview=FALSE);
 
 	/** Move interpolation to new position and iterate over each track updating any properties. */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE);
+#else
 	virtual void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE, UBOOL OnlyAIGroup=FALSE);
+#endif
 
 	/**
 	 *	Updates the streaming system with the camera locations for the upcoming camera cuts, so
@@ -2253,7 +2269,9 @@ public:
 	 *	@param	CurrentTime		Current time within the matinee, in seconds
 	 *	@param	bPreview		If we are previewing sequence (ie. viewing in editor without gameplay running)
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void UpdateStreamingForCameraCuts(FLOAT CurrentTime, UBOOL bPreview=FALSE);
+#endif
 
 	/** For each InterGroup/Actor combination, create a InterpGroupInst, assign Actor and initialise each track. */
 	void InitInterp();
@@ -2313,10 +2331,14 @@ public:
 	void RestoreActorTransforms();
 
 	/** Saves whether or not this actor is hidden so we can restore it later */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void SaveActorVisibility( AActor* Actor );
+#endif
 
 	/** Applies the saved visibility state for all saved actors */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void RestoreActorVisibilities();
+#endif
 
 	/**
 	 * Stores the current scrub position, restores all saved actor transforms,
@@ -2326,10 +2348,14 @@ public:
 	void RecaptureActorState();
 
 	/** Disables the radio filter effect if "Disable Radio Filter" is checked. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void DisableRadioFilterIfNeeded();
+#endif
 
 	/** Enables the radio filter */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void EnableRadioFilter();
+#endif
 
 	/** called when the level that contains this sequence object is being removed/unloaded */
 	virtual void CleanUp();
@@ -2348,7 +2374,9 @@ public:
 	 *
 	 * @return TRUE if this Matinee sequence is compatible with the specified player
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL IsMatineeCompatibleWithPlayer( APlayerController* InPC ) const;
+#endif
 
 	/**
 	 * Activates the output for the named event.
@@ -2356,7 +2384,9 @@ public:
 	virtual void NotifyEventTriggered(class UInterpTrackEvent const* EventTrack, INT EventIdx);
 
 	/** Scans the matinee for camera cuts and sets up the CameraCut array. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void SetupCameraCuts();
+#endif
 
 	/** Copies the values from all VariableLinks to the member variable [of this sequence op] associated with that VariableLink */
 	virtual void PublishLinkedVariableValues();
@@ -4772,17 +4802,21 @@ public:
 #endif // WITH_EDITORONLY_DATA
     FLOAT EdSectionStart;
     FLOAT EdSectionEnd;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bShouldBakeAndPrune:1;
     TArrayNoInit<struct FAnimSetBakeAndPruneStatus> BakeAndPruneStatus;
     class UInterpGroupDirector* CachedDirectorGroup;
+#endif
     //## END PROPS InterpData
 
     DECLARE_CLASS(UInterpData,USequenceVariable,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// UObject interface
 	/**
 	 * This function is being called after all objects referenced by this object have been serialized.
 	 */
 	virtual void PostLoad(void);
+#endif
 
 	// SequenceVariable interface
 	virtual FString GetValueStr();
@@ -4795,7 +4829,7 @@ public:
 	class UInterpGroupDirector* FindDirectorGroup();
 	void GetAllEventNames(TArray<FName>& OutEventNames);
 
-#if WITH_EDITOR
+#if WITH_EDITOR && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void UpdateBakeAndPruneStatus();
 #endif
 };

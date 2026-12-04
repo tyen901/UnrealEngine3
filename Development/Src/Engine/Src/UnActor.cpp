@@ -1003,14 +1003,15 @@ INT* AMatineeActor::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retir
 		DOREP(MatineeActor,bPaused);
 		DOREP(MatineeActor,PlayRate);
 		DOREP(MatineeActor,Position);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		DOREPARRAY(MatineeActor, AIGroupNames);
 		DOREPARRAY(MatineeActor, AIGroupPawns);
-
 		// If we couldn't replicate a property, make sure we try again right away
 		if (Channel->bActorMustStayDirty)
 		{
 			bForceNetUpdate = TRUE;
 		}
+#endif
 	}	
 
 	return Ptr;
@@ -1456,6 +1457,7 @@ void APawn::SmoothCorrection(const FVector& OldLocation)
 		}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 FLOAT AMatineeActor::GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth)
 {
 	FLOAT Result = Super::GetNetPriority(ViewPos, ViewDir, Viewer, InChannel, Time, bLowBandwidth);
@@ -1469,17 +1471,24 @@ FLOAT AMatineeActor::GetNetPriority(const FVector& ViewPos, const FVector& ViewD
 	return Result;
 }
 
+#endif
+
 void AMatineeActor::PreNetReceive()
 {
 	Super::PreNetReceive();
 
 	SavedInterpAction = InterpAction;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	SavedbIsPlaying = bIsPlaying;
+	SavedPosition = Position;
+#else
 
  	if (InterpAction != NULL)
  	{
  		SavedbIsPlaying = bIsPlaying;
  		SavedPosition = InterpAction->Position;
  	}
+#endif
 }
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -1539,19 +1548,23 @@ void AMatineeActor::PostNetReceive()
 		// start up interpolation, if necessary
 		if (!SavedbIsPlaying && (bIsPlaying || Position != SavedPosition))
 		{	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// will initialize, set this flag to be FALSE, so that it can initialize it
 			AllAIGroupsInitialized = FALSE;		
 			// clear all flags
 			appMemzero(AIGroupInitStage, sizeof(INT)*UCONST_MAX_AIGROUP_NUMBER);
 
+#endif
 			InterpAction->InitInterp();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// re-initialize AIGroup Actors for clients
 			if (ClientInitializeAIGroupActors())
 			{
 				AllAIGroupsInitialized = TRUE;
 			}
 
+#endif
 			// if we're playing forward, call Play() to process any special properties on InterpAction that may affect the meaning of 'Position' (bNoResetOnRewind, etc)
 			if (!bReversePlayback)
 			{
@@ -1566,8 +1579,12 @@ void AMatineeActor::PostNetReceive()
 			for (INT i = 0; i < ObjectVars.Num(); i++)
 			{
 				AActor* Actor = Cast<AActor>(*(ObjectVars(i)));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				UInterpGroupInst * GrInst = InterpAction->FindGroupInst(Actor);
 				if (Actor != NULL && !Actor->bDeleteMe && GrInst != NULL) //@see: USeqAct_Interp::Activated()
+#else
+				if (Actor != NULL && !Actor->bDeleteMe)
+#endif
 				{
 					Actor->LatentActions.AddItem(InterpAction);
 					InterpAction->LatentActors.AddItem(Actor);
@@ -1577,11 +1594,16 @@ void AMatineeActor::PostNetReceive()
 						// if actor has already been ticked, reupdate physics with updated position from track.
 						// Fixes Matinee viewing through a camera at old position for 1 frame.
 						Actor->performPhysics(1.f);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Actor->eventInterpolationStarted(InterpAction);
+#else
 						Actor->eventInterpolationStarted(InterpAction, GrInst);
+#endif
 					}
 				}
 			}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			// go through all pawn in the list and initialize
 			for ( INT I=0; I<UCONST_MAX_AIGROUP_NUMBER; ++I )
 			{
@@ -1612,8 +1634,10 @@ void AMatineeActor::PostNetReceive()
 					}
 				}
 			}
+#endif
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// if it's playing, but AI group isn't initialized yet
 		// then try initialize
 		if ( bIsPlaying && AllAIGroupsInitialized == FALSE )
@@ -1667,6 +1691,7 @@ void AMatineeActor::PostNetReceive()
 				}
 			}
 		}
+#endif
 		// if we received a different current position
 		if (Position != SavedPosition)
 		{
@@ -1686,12 +1711,14 @@ void AMatineeActor::PostNetReceive()
 				}
 			}
 #endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (bIsPlaying && SavedPosition != -1 && Abs(Position - SavedPosition) < ClientSidePositionErrorTolerance)
 			{
 				// The error value between us and the server is too small to change gameplay, but will cause visual pops
 				Position = SavedPosition;
 			}
 			else
+#endif
 			{
 				// set to position replicated from server
 				InterpAction->UpdateInterp(Position, false, false);
@@ -1701,7 +1728,11 @@ void AMatineeActor::PostNetReceive()
 					AActor *InterpActor = InterpAction->LatentActors(i);
 					if (InterpActor != NULL && !InterpActor->IsPendingKill() && InterpActor->Physics == PHYS_Interpolating)
 					{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						InterpActor->physInterpolating(0.0f);
+#else
 						InterpAction->LatentActors(i)->physInterpolating(InterpActor->WorldInfo->DeltaSeconds);
+#endif
 					}
 				}
 			}
@@ -1710,9 +1741,11 @@ void AMatineeActor::PostNetReceive()
 		if ((SavedbIsPlaying || Position != SavedPosition) && !bIsPlaying)
 		{
 			InterpAction->TermInterp();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			AllAIGroupsInitialized = FALSE;
 			// clear all flags
 			appMemzero(AIGroupInitStage, sizeof(INT)*UCONST_MAX_AIGROUP_NUMBER);
+#endif
 			// find affected actors and remove InterpAction from their LatentActions list
 			while (InterpAction->LatentActors.Num() > 0)
 			{

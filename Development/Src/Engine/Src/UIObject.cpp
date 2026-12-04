@@ -423,6 +423,41 @@ void UUIObject::GetDefaultBoundDataStores(TArray<UUIDataStore*>& OutBoundDataSto
 	}
 }
 
+void UUIObject::GetDataStoreBindings(TArray<FUIDataStoreBinding*>& OutBindings, FName PropertyName)
+{
+	const UScriptStruct* BindingStruct = FindObject<UScriptStruct>(UUIRoot::StaticClass(), TEXT("UIDataStoreBinding"));
+	if (!BindingStruct)
+	{
+		return;
+	}
+	for (UProperty* Property = GetClass()->PropertyLink; Property; Property = Property->PropertyLinkNext)
+	{
+		if (PropertyName != NAME_None && Property->GetFName() != PropertyName)
+		{
+			continue;
+		}
+		UArrayProperty* ArrayProperty = Cast<UArrayProperty>(Property);
+		UStructProperty* BindingProperty = Cast<UStructProperty>(ArrayProperty ? ArrayProperty->Inner : Property);
+		if (!BindingProperty || !BindingProperty->Struct->IsChildOf(BindingStruct))
+		{
+			continue;
+		}
+
+		BYTE* Value = reinterpret_cast<BYTE*>(this) + Property->Offset;
+		INT Count = Property->ArrayDim;
+		if (ArrayProperty)
+		{
+			FScriptArray& Array = *reinterpret_cast<FScriptArray*>(Value);
+			Value = static_cast<BYTE*>(Array.GetData());
+			Count = Array.Num();
+		}
+		for (INT Index = 0; Index < Count; ++Index)
+		{
+			OutBindings.AddItem(reinterpret_cast<FUIDataStoreBinding*>(Value + Index * BindingProperty->ElementSize));
+		}
+	}
+}
+
 void UUIObject::InitializeWidgetID()
 {
 	if (!WidgetID.IsValid() && !IsTemplate())

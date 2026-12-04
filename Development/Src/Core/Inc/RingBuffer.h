@@ -61,6 +61,11 @@ public:
 	 */
 	UBOOL BeginRead(void*& OutReadPointer,UINT& OutReadSize);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// A producer can inspect pending work without advancing the consumer's read cursor.
+	UBOOL HasPendingData() const;
+#endif
+
 	/**
 	 * Frees the first ReadSize bytes available for reading via BeginRead to the writing thread.
 	 * @param ReadSize - The number of bytes to free.

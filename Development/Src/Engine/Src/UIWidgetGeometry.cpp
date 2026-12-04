@@ -242,19 +242,48 @@ FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 	return GetViewportPositionPixels(*this, Face, FALSE);
 }
 
-FLOAT UUIScreenObject::GetViewportHeight() const
+namespace
 {
-	const UUIScene* Scene = GetScene();
+FVector2D GetSceneViewportExtent(const UUIScreenObject& Widget)
+{
+	const UUIScene* Scene = Widget.GetScene();
 	if (Scene && Scene->SceneClient && Scene->SceneClient->IsSceneInitialized(Scene))
 	{
-		return Scene->CurrentViewportSize.Y;
+		return Scene->CurrentViewportSize;
 	}
 	UGameViewportClient* ViewportClient = GEngine->GameViewport;
 	if (ViewportClient && ViewportClient->Viewport)
 	{
-		return static_cast<FLOAT>(ViewportClient->Viewport->GetSizeY());
+		return FVector2D(static_cast<FLOAT>(ViewportClient->Viewport->GetSizeX()),
+			static_cast<FLOAT>(ViewportClient->Viewport->GetSizeY()));
 	}
-	return 768.f;
+	return FVector2D(1024.f, 768.f);
+}
+}
+
+FLOAT UUIScreenObject::GetViewportHeight() const
+{
+	return GetSceneViewportExtent(*this).Y;
+}
+
+FLOAT UUIScreenObject::GetViewportWidth() const
+{
+	return GetSceneViewportExtent(*this).X;
+}
+
+FLOAT UUIScreenObject::GetResolutionScale(UFont* Font) const
+{
+	const UUIScene* Scene = HasAnyFlags(RF_ClassDefaultObject) ? NULL : GetScene();
+	const FVector2D BaseResolution(1024.f, 768.f);
+	const FVector2D Size = Scene && Scene->SceneClient ? Scene->CurrentViewportSize : BaseResolution;
+	FVector2D AuthoredSize = BaseResolution;
+	if (Font)
+	{
+		constexpr FLOAT AuthoredAspect = 1.333333f;
+		AuthoredSize.Y = Font->GetAuthoredViewportHeight(Size.Y);
+		AuthoredSize.X = AuthoredSize.Y * AuthoredAspect;
+	}
+	return Min(Size.X / AuthoredSize.X, Size.Y / AuthoredSize.Y);
 }
 
 FLOAT UUIScreenObject::GetPositionInScene(EUIWidgetFace Face)
@@ -312,32 +341,77 @@ FLOAT FUIScreenValue_Extent::GetValue(UUIScreenObject* Owner, EUIExtentEvalType 
 	return Result;
 }
 
-void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
-	UBOOL bIgnoreViewportOrigin)
+namespace
 {
-	const EPositionEvalType DestinationScale = Position.ScaleType[Face];
+FLOAT ConvertToAuthoredPosition(UUIScreenObject& Widget, EUIWidgetFace Face, FLOAT NewValue,
+	EPositionEvalType InputScale, UBOOL bIgnoreViewportOrigin)
+{
+	const EPositionEvalType DestinationScale = Widget.Position.ScaleType[Face];
 	if (InputScale != EVALPOS_None && InputScale != DestinationScale)
 	{
 		if (InputScale != EVALPOS_PixelViewport)
 		{
-			const FPositionBasis Input = GetPositionBasis(*this, Face, InputScale, FALSE, FALSE);
+			const FPositionBasis Input = GetPositionBasis(Widget, Face, InputScale, FALSE, FALSE);
 			NewValue = NewValue * Input.Scale + Input.Origin;
 		}
 		if (DestinationScale != EVALPOS_PixelViewport)
 		{
-			const FPositionBasis Destination = GetPositionBasis(*this, Face, DestinationScale, FALSE, FALSE);
+			const FPositionBasis Destination = GetPositionBasis(Widget, Face, DestinationScale, FALSE, FALSE);
 			NewValue = (NewValue - Destination.Origin) / Destination.Scale;
 		}
 	}
 	else if (InputScale == EVALPOS_PixelViewport && !bIgnoreViewportOrigin)
 	{
-		UUIScene* Scene = GetScene();
+		UUIScene* Scene = Widget.GetScene();
 		FVector2D Offset;
 		if (Scene && Scene->SceneClient && Scene->SceneClient->GetViewportOffset(Scene, Offset))
 		{
 			NewValue -= GetAxis(Offset, IsHorizontal(Face));
 		}
 	}
+
+	return NewValue;
+}
+}
+
+void UUIScreenObject::NotifyPositionChanged()
+{
+	if (__NotifyPositionChanged__Delegate.IsCallable(this))
+	{
+		UUIScreenObject* Sender = this;
+		ProcessDelegate(ENGINE_NotifyPositionChanged, &__NotifyPositionChanged__Delegate, &Sender);
+	}
+}
+
+UBOOL UUIObject::SetAutoSizedExtent(EUIOrientation Orientation, FLOAT Extent)
+{
+	const UBOOL bHorizontal = Orientation == UIORIENT_Horizontal;
+	const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
+	const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
+	const UBOOL bFarDocked = DockTargets.TargetFace[Far] < UIFACE_MAX;
+	if (bFarDocked && DockTargets.TargetFace[Near] < UIFACE_MAX)
+	{
+		return FALSE;
+	}
+
+	const EUIWidgetFace Face = bFarDocked ? Near : Far;
+	const FLOAT RenderPosition = bFarDocked ? RenderBounds[Far] - Extent : RenderBounds[Near] + Extent;
+	const EPositionEvalType InputScale = bFarDocked ? EVALPOS_PixelViewport : EVALPOS_PixelOwner;
+	const FLOAT InputValue = bFarDocked ? RenderPosition : Extent;
+	constexpr FLOAT PositionChangeTolerance = 1.0e-5f;
+	const UBOOL bChanged = Abs(Position.Value[Face] - InputValue) > PositionChangeTolerance;
+	const FLOAT NewValue = ConvertToAuthoredPosition(*this, Face, InputValue, InputScale, TRUE);
+	Position.SetValue(Face, NewValue, EVALPOS_None);
+	RenderBounds[Face] = RenderPosition;
+	Position.bInvalidated[Face] = FALSE;
+	DockTargets.bResolved[Face] = TRUE;
+	return bChanged;
+}
+
+void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
+	UBOOL bIgnoreViewportOrigin)
+{
+	NewValue = ConvertToAuthoredPosition(*this, Face, NewValue, InputScale, bIgnoreViewportOrigin);
 
 	const FLOAT PositionChangeTolerance = 1.0e-5f;
 	const UBOOL bChanged = Abs(Position.Value[Face] - NewValue) > PositionChangeTolerance;
@@ -352,11 +426,7 @@ void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, E
 		{
 			Scene->RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
 		}
-		if (__NotifyPositionChanged__Delegate.IsCallable(this))
-		{
-			UUIScreenObject* Sender = this;
-			ProcessDelegate(ENGINE_NotifyPositionChanged, &__NotifyPositionChanged__Delegate, &Sender);
-		}
+		NotifyPositionChanged();
 	}
 }
 

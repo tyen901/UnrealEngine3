@@ -5,15 +5,98 @@
 class AudioDevice extends Subsystem
 	config( engine )
 	native( AudioDevice )
-	dependson( SoundClass )
 	transient;
 
-/** 
- * Filled out with entries from DefaultEngine.ini
- */
-enum ESoundClassName
+enum ESoundMode
 {
-	Master
+	SOUNDMODE_NORMAL,
+	SOUNDMODE_INGAME_CUTSCENES,
+	SOUNDMODE_INGAME_VO,
+	SOUNDMODE_REACTION_TIME,
+	SOUNDMODE_PAUSE,
+	SOUNDMODE_ALL_OFF,
+	SOUNDMODE_FALLING_TO_DEATH,
+	SOUNDMODE_CUSTOM_TRACK_INGAME_CUTSCENES,
+	SOUNDMODE_DEATH_BY_FALLING,
+	SOUNDMODE_GENERIC_DEATH,
+	SOUNDMODE_END_CREDIT,
+};
+
+struct native ModeSettings
+{
+	var ESoundMode Mode;
+	var float FadeTime;
+	structdefaultproperties
+	{
+		Mode=SOUNDMODE_NORMAL
+		FadeTime=0.1
+	}
+};
+
+struct native SoundGroupProperties
+{
+	var() float Volume;
+	var() float Pitch;
+	var() float LowPass;
+	var() float MaxUpdateDistance;
+	var() float VoiceCenterChannelVolume;
+	var() float VoiceRadioVolume;
+	var() bool bApplyEffects;
+	var() bool bAlwaysPlay;
+	var() bool bUberAlwaysPlay;
+	var() bool bIsUISound;
+	var() bool bIsMusic;
+	var() bool bNoReverb;
+	structdefaultproperties
+	{
+		Volume=1
+		Pitch=1
+		LowPass=1
+	}
+};
+
+struct native SoundGroup
+{
+	var() SoundGroupProperties Properties;
+	var() name GroupName;
+	var() array<name> ChildGroupNames;
+};
+
+struct native SoundGroupAdjuster
+{
+	var name GroupName;
+	var float VolumeAdjuster;
+	var float PitchAdjuster;
+	var float LowPassAdjuster;
+	structdefaultproperties
+	{
+		GroupName=Master
+		VolumeAdjuster=1
+		PitchAdjuster=1
+		LowPassAdjuster=1
+	}
+};
+
+struct native SoundGroupEffect
+{
+	var array<SoundGroupAdjuster> GroupEffect;
+};
+
+struct native MixGroupInfo
+{
+	var() name GroupName;
+	var() float Volume;
+	var() float Pitch;
+	var() float LowPass;
+	var() bool SloMo;
+	structdefaultproperties
+	{
+		GroupName=Default
+		Volume=1
+		Pitch=1
+		LowPass=1
+		SloMo=true
+	}
 };
 
 /** 
@@ -94,87 +177,21 @@ var		native const	Map{FWaveInstance*, FSoundSource*}	WaveInstanceSourceMap;
 var		native const	array<Listener>					Listeners;
 var		native const	QWORD							CurrentTick;
 
-/** The amount of memory to reserve for always resident sounds */
-var		config const	int								CommonAudioPoolSize;
-/** Low pass filter OneOverQ value */
-var		config const	float							LowPassFilterResonance;
-
-/** Sound node wave to use for the radio chirp in sound */
-var		config const	string							ChirpInSoundNodeWaveName;
-var			   const	SoundNodeWave					ChirpInSoundNodeWave;
-/** Sound node wave to use for the radio chirp out sound */
-var		config const	string							ChirpOutSoundNodeWaveName;
-var			   const	SoundNodeWave					ChirpOutSoundNodeWave;
-
-/** Pointer to permanent memory allocation stack. */
-var		native const	pointer							CommonAudioPool;
-/** Available size in permanent memory stack */
-var		native const	int								CommonAudioPoolFreeBytes;
-
-/** Map of available sound classes */
-var()					Map{FName, class USoundClass*}	SoundClasses;
-
-/** Source, current and destination properties of all sound classes */
-var						Map{FName, struct FSoundClassProperties}	SourceSoundClasses;
-var						Map{FName, struct FSoundClassProperties}	CurrentSoundClasses;
-var						Map{FName, struct FSoundClassProperties}	DestinationSoundClasses;
-
-/** Map of available sound modes */
-var		native const	Map{FName, class USoundMode*}	SoundModes;
-
-/** Interface to audio effects processing */
-var		native const	pointer							Effects{class FAudioEffectsManager};
-
-var		native const	name							BaseSoundModeName;
-var		native const	SoundMode						CurrentMode;
-var		native const	double							SoundModeStartTime;
-var		native const	double							SoundModeFadeInStartTime;
-var		native const	double							SoundModeFadeInEndTime;
-var		native const	double							SoundModeEndTime;
-
-/** The index of the volume the listener resides in */
-var		native const	int								ListenerVolumeIndex;
-var		native const	InteriorSettings				ListenerInteriorSettings;
-
-/** The times of interior volumes fading in and out */
-var		native const	double							InteriorStartTime;
-var		native const	double							InteriorEndTime;
-var		native const	double							ExteriorEndTime;
-var		native const	double							InteriorLPFEndTime;
-var		native const	double							ExteriorLPFEndTime;
-
-var		native const	float							InteriorVolumeInterp;
-var		native const	float							InteriorLPFInterp;
-var		native const	float							ExteriorVolumeInterp;
-var		native const	float							ExteriorLPFInterp;
-
-/** An AudioComponent to play test sounds on */
-var			   const	AudioComponent					TestAudioComponent;
-
-/** Interface to text to speech processor */
-var		native const	pointer							TextToSpeech{class FTextToSpeech};
-
-/** The debug state of the audio device */
-var		native const	EDebugState						DebugState;
-
-/** transient master volume multiplier that can be modified at runtime without affecting user settings automatically reset to 1.0 on level change */
-var		transient		float							TransientMasterVolume;
-
-/** Timestamp of the last update */
-var     transient       float                           LastUpdateTime;
-
-/** flag to stop audio component spawning, used on map change */
-var     transient		bool							bSoundSpawningEnabled;
-
-/**
- * Sets a new sound mode and applies it to all appropriate sound classes
- */
-native final function bool SetSoundMode( name NewMode );
-
-/** Find SoundClass given a Name */
-native final function SoundClass FindSoundClass( Name SoundClassName );
+var native const Map{FName, INT} NameToSoundGroupIndexMap;
+var native const array<SoundGroup> SourceSoundGroups;
+var native const array<SoundGroup> CurrentSoundGroups;
+var native const array<SoundGroup> DestinationSoundGroups;
+var() config array<SoundGroup> SoundGroups;
+var() config array<SoundGroupEffect> SoundGroupEffects;
+var() config array<MixGroupInfo> MixGroups;
+var native const pointer Effects{class FAudioEffectsManager};
+var native const ESoundMode CurrentMode;
+var native const double SoundModeStartTime;
+var native const double SoundModeEndTime;
+var native const pointer TextToSpeech{class FTextToSpeech};
+var transient float TransientMasterVolume;
 
 defaultproperties
 {
-	TransientMasterVolume=1.0
+	TransientMasterVolume=1
 }

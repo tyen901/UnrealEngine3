@@ -1,6 +1,6 @@
 #include "RetailEditorFrame.h"
 #include "BusyCursor.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "RetailUnrealEdEngine.h"
 #include "ScopedTransaction.h"
 #include "UnAudio.h"

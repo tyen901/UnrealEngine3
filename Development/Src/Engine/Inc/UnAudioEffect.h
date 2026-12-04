@@ -118,7 +118,11 @@ public:
 	/** 
 	 * Engine hook to handle setting and fading in of EQ effects and group ducking
 	 */
+#if UE3_RETAIL_TD
+	void SetModeSettings( ESoundMode Mode, FLOAT FadeTime );
+#else
 	void SetModeSettings( USoundMode* Mode );
+#endif
 
 	/** 
 	 * Calls the platform specific code to set the parameters that define reverb
@@ -208,7 +212,11 @@ protected:
 	FAudioReverbEffect		CurrentReverbEffect;
 	FAudioReverbEffect		DestinationReverbEffect;
 
+#if UE3_RETAIL_TD
+	ESoundMode				CurrentMode;
+#else
 	USoundMode*				CurrentMode;
+#endif
 
 	FAudioEQEffect			SourceEQEffect;
 	FAudioEQEffect			CurrentEQEffect;

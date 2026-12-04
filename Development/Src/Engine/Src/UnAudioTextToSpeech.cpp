@@ -78,7 +78,7 @@ USoundCue* UAudioDevice::CreateTTSSoundCue( const FString& SpokenText, ETTSSpeak
 			SoundNodeWaveTTS->TTSSpeaker = Speaker;
 			SoundNodeWaveTTS->SpokenText = SpokenText;
 
-			SoundCueTTS->SoundClass = FName(TEXT("VoiceChat"));
+			SoundCueTTS->GetSoundGroupName() = FName(TEXT("VoiceChat"));
 			// Link the attenuation node to root.
 			SoundCueTTS->FirstNode = SoundNodeWaveTTS;
 
