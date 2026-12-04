@@ -215,6 +215,17 @@ IMPLEMENT_CLASS(UInterpTrackMorphWeight);
 IMPLEMENT_CLASS(UInterpTrackInstMorphWeight);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UInterpTrackInstEvent) == 0x40);
+static_assert(sizeof(UInterpTrackInstFade) == 0x3c);
+static_assert(sizeof(UInterpTrackInstSlomo) == 0x40);
+static_assert(sizeof(UInterpTrackInstSound) == 0x44);
+static_assert(sizeof(UInterpTrackInstColorScale) == 0x3c);
+static_assert(sizeof(UInterpTrackEvent) == 0x68);
+static_assert(sizeof(UInterpTrackDirector) == 0x64);
+static_assert(sizeof(UInterpTrackFade) == 0x70);
+static_assert(sizeof(UInterpTrackSlomo) == 0x6c);
+static_assert(sizeof(UInterpTrackSound) == 0x7c);
+static_assert(sizeof(UInterpTrackColorScale) == 0x6c);
 namespace UE3::RetailEngine
 {
 UClass* StaticClassInterpGroup() { return UInterpGroup::StaticClass(); }
@@ -222,6 +233,17 @@ UClass* StaticClassInterpGroupDirector() { return UInterpGroupDirector::StaticCl
 UClass* StaticClassInterpGroupInst() { return UInterpGroupInst::StaticClass(); }
 UClass* StaticClassInterpGroupInstDirector() { return UInterpGroupInstDirector::StaticClass(); }
 UClass* StaticClassInterpTrackInstDirector() { return UInterpTrackInstDirector::StaticClass(); }
+UClass* StaticClassInterpTrackInstEvent() { return UInterpTrackInstEvent::StaticClass(); }
+UClass* StaticClassInterpTrackInstFade() { return UInterpTrackInstFade::StaticClass(); }
+UClass* StaticClassInterpTrackInstSlomo() { return UInterpTrackInstSlomo::StaticClass(); }
+UClass* StaticClassInterpTrackInstSound() { return UInterpTrackInstSound::StaticClass(); }
+UClass* StaticClassInterpTrackInstColorScale() { return UInterpTrackInstColorScale::StaticClass(); }
+UClass* StaticClassInterpTrackEvent() { return UInterpTrackEvent::StaticClass(); }
+UClass* StaticClassInterpTrackDirector() { return UInterpTrackDirector::StaticClass(); }
+UClass* StaticClassInterpTrackFade() { return UInterpTrackFade::StaticClass(); }
+UClass* StaticClassInterpTrackSlomo() { return UInterpTrackSlomo::StaticClass(); }
+UClass* StaticClassInterpTrackSound() { return UInterpTrackSound::StaticClass(); }
+UClass* StaticClassInterpTrackColorScale() { return UInterpTrackColorScale::StaticClass(); }
 UClass* StaticClassInterpTrackInst() { return UInterpTrackInst::StaticClass(); }
 UClass* StaticClassInterpTrackAnimControl() { return UInterpTrackAnimControl::StaticClass(); }
 UClass* StaticClassInterpTrackInstAnimControl() { return UInterpTrackInstAnimControl::StaticClass(); }
