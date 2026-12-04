@@ -21,6 +21,9 @@
 #if UE3_RETAIL_NATIVE_LOOKUP
 static_assert(sizeof(AController) == 0x2cc);
 static_assert(offsetof(AController, Pawn) == 0x1c0);
+static_assert(offsetof(AController, PlayerReplicationInfo) == 0x1c4);
+static_assert(offsetof(AController, PlayerNum) == 0x1c8);
+static_assert(offsetof(AController, NextController) == 0x1cc);
 static_assert(offsetof(AController, MoveTarget) == 0x1e0);
 static_assert(offsetof(AController, Destination) == 0x1e4);
 static_assert(offsetof(AController, Focus) == 0x1fc);
@@ -42,14 +45,63 @@ static_assert(offsetof(APlayerController, HearSoundPoolComponents) == 0x504);
 
 namespace
 {
+	struct FRetailControllerNative
+	{
+		const TCHAR* Name;
+		Native Function;
+	};
+
+	template <SIZE_T Count>
+	const Native* FindControllerNative(const TCHAR* Name, const FRetailControllerNative (&Entries)[Count])
+	{
+		for (const FRetailControllerNative& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+
+	const Native* FindBaseControllerNative(const TCHAR* Name)
+	{
+		static const FRetailControllerNative Entries[] =
+		{
+			{ TEXT("intAControllerexecStopLatentExecution"), static_cast<Native>(&AController::execStopLatentExecution) },
+			{ TEXT("intAControllerexecInLatentExecution"), static_cast<Native>(&AController::execInLatentExecution) },
+			{ TEXT("intAControllerexecEndClimbLadder"), static_cast<Native>(&AController::execEndClimbLadder) },
+			{ TEXT("intAControllerexecWaitForLanding"), static_cast<Native>(&AController::execWaitForLanding) },
+			{ TEXT("intAControllerexecPickWallAdjust"), static_cast<Native>(&AController::execPickWallAdjust) },
+			{ TEXT("intAControllerexecActorReachable"), static_cast<Native>(&AController::execActorReachable) },
+			{ TEXT("intAControllerexecPointReachable"), static_cast<Native>(&AController::execPointReachable) },
+			{ TEXT("intAControllerexecFindPathToIntercept"), static_cast<Native>(&AController::execFindPathToIntercept) },
+			{ TEXT("intAControllerexecFindRandomDest"), static_cast<Native>(&AController::execFindRandomDest) },
+			{ TEXT("intAControllerexecFindPathTowardNearest"), static_cast<Native>(&AController::execFindPathTowardNearest) },
+			{ TEXT("intAControllerexecFindPathToward"), static_cast<Native>(&AController::execFindPathToward) },
+			{ TEXT("intAControllerexecFindPathTo"), static_cast<Native>(&AController::execFindPathTo) },
+			{ TEXT("intAControllerexecFinishRotation"), static_cast<Native>(&AController::execFinishRotation) },
+			{ TEXT("intAControllerexecMoveToward"), static_cast<Native>(&AController::execMoveToward) },
+			{ TEXT("intAControllerexecMoveTo"), static_cast<Native>(&AController::execMoveTo) },
+			{ TEXT("intAControllerexecPickTarget"), static_cast<Native>(&AController::execPickTarget) },
+			{ TEXT("intAControllerexecCanSeeByPoints"), static_cast<Native>(&AController::execCanSeeByPoints) },
+			{ TEXT("intAControllerexecCanSee"), static_cast<Native>(&AController::execCanSee) },
+			{ TEXT("intAControllerexecLineOfSightTo"), static_cast<Native>(&AController::execLineOfSightTo) },
+			{ TEXT("intAControllerexecGetTeamNum"), static_cast<Native>(&AActor::execGetTeamNum) },
+			{ TEXT("intAControllerexecBeyondFogDistance"), static_cast<Native>(&AController::execBeyondFogDistance) },
+			{ TEXT("intAControllerexecRouteCache_RemoveIndex"), static_cast<Native>(&AController::execRouteCache_RemoveIndex) },
+			{ TEXT("intAControllerexecRouteCache_RemoveItem"), static_cast<Native>(&AController::execRouteCache_RemoveItem) },
+			{ TEXT("intAControllerexecRouteCache_InsertItem"), static_cast<Native>(&AController::execRouteCache_InsertItem) },
+			{ TEXT("intAControllerexecRouteCache_AddItem"), static_cast<Native>(&AController::execRouteCache_AddItem) },
+			{ TEXT("intAControllerexecRouteCache_Empty"), static_cast<Native>(&AController::execRouteCache_Empty) },
+			{ TEXT("intAControllerexecIsLocalPlayerController"), static_cast<Native>(&AController::execIsLocalPlayerController) },
+		};
+		return FindControllerNative(Name, Entries);
+	}
+
 	const Native* FindPlayerControllerNative(const TCHAR* Name)
 	{
-		struct FEntry
-		{
-			const TCHAR* Name;
-			Native Function;
-		};
-		static const FEntry Entries[] =
+		static const FRetailControllerNative Entries[] =
 		{
 			{ TEXT("intAPlayerControllerexecIsShowingSubtitles"), static_cast<Native>(&APlayerController::execIsShowingSubtitles) },
 			{ TEXT("intAPlayerControllerexecSetShowSubtitles"), static_cast<Native>(&APlayerController::execSetShowSubtitles) },
@@ -89,15 +141,14 @@ namespace
 			{ TEXT("intAPlayerControllerexecGetPlayerNetworkAddress"), static_cast<Native>(&APlayerController::execGetPlayerNetworkAddress) },
 			{ TEXT("intAPlayerControllerexecSetNetSpeed"), static_cast<Native>(&APlayerController::execSetNetSpeed) },
 		};
-		for (const FEntry& Entry : Entries)
-		{
-			if (appStrcmp(Entry.Name, Name) == 0)
-			{
-				return &Entry.Function;
-			}
-		}
-		return NULL;
+		return FindControllerNative(Name, Entries);
 	}
+}
+
+void InitializeRetailControllerRegistrant(INT& Lookup)
+{
+	AController::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindBaseControllerNative);
 }
 
 void InitializeRetailPlayerControllerRegistrant(INT& Lookup)
@@ -258,6 +309,7 @@ void AController::Spawned()
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Called when a Controller is garbage collected. Fixes up WorldInfo's ControllerList appropriately */
 void AController::BeginDestroy()
 {
@@ -285,6 +337,7 @@ void AController::BeginDestroy()
 	NextController = NULL;
 	Super::BeginDestroy();
 }
+#endif
 
 /** returns whether this controller is a local controller.
 * @RETURN true always for non-playercontroller
@@ -1289,13 +1342,20 @@ void AController::execMoveTo(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_VECTOR(dest);
 	P_GET_ACTOR_OPTX(viewfocus, NULL);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_UBOOL_OPTX(bShouldWalk, Pawn != NULL ? Pawn->eventGetIsWalkingFlagSet() : FALSE);
+	P_FINISH;
+	MoveTo(dest, viewfocus, bShouldWalk);
+#else
 	P_GET_FLOAT_OPTX(DesiredOffset,0.f);
 	P_GET_UBOOL_OPTX(bShouldWalk, (Pawn != NULL) ? Pawn->bIsWalking : 0);
 	P_FINISH;
 
 	MoveTo(dest,viewfocus,DesiredOffset,bShouldWalk);
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * execMoveToDirectNonPathPos
  * - should be used when moving directly to a goal location (e.g. not following a path)
@@ -1308,38 +1368,57 @@ void AController::execMoveToDirectNonPathPos(FFrame& Stack, RESULT_DECL)
 	P_GET_UBOOL_OPTX(bShouldWalk, (Pawn != NULL) ? Pawn->bIsWalking : 0);
 	P_FINISH;
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if(NavigationHandle != NULL)
 	{
 		NavigationHandle->SetFinalDestination(dest);
 	}
-#endif
 
 	MoveTo(dest,viewfocus,DesiredOffset,bShouldWalk);
 }
+#endif
 
 /** 
   * Controller sets pawns acceleration to move toward the specified destination dest.
   * Note that setting bPreciseDestination (Controller property) will result in more exactly reaching the destination position, by fine tuning the pawn velocity in APawn::CalcVelocity().
   */
+#if UE3_RETAIL_NATIVE_LOOKUP
+void AController::MoveTo(const FVector& dest, AActor* viewfocus, UBOOL bShouldWalk)
+#else
 void AController::MoveTo(const FVector& dest, AActor* viewfocus, FLOAT DesiredOffset, UBOOL bShouldWalk)
+#endif
 {
 	if ( !Pawn )
 		return;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if ( bShouldWalk != Pawn->eventGetIsWalkingFlagSet() )
+#else
 	if ( bShouldWalk != Pawn->bIsWalking )
+#endif
 		Pawn->eventSetWalking(bShouldWalk);
 	FVector MoveDir = dest - Pawn->Location;
 
 	MoveTarget = NULL;
 	Pawn->bReducedSpeed = FALSE;
 	Pawn->DesiredSpeed = Pawn->MaxDesiredSpeed;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Pawn->DestinationOffset = 0.f;
+#else
 	Pawn->DestinationOffset = DesiredOffset;
+#endif
 	Pawn->NextPathRadius = 0.f;
 	Focus = viewfocus;
-	Pawn->setMoveTimer(MoveDir); 
+	Pawn->setMoveTimer(MoveDir);
 	GetStateFrame()->LatentAction = AI_PollMoveTo;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Destination = dest;
+	if (!Focus && !bIgnoreMovementFocus)
+	{
+		FocalPoint = Destination;
+	}
+	bAdjusting = FALSE;
+#else
 	UBOOL bBasedDest = FALSE;
 	FCheckResult Hit;
 	if( !GWorld->SingleLineCheck( Hit, Pawn, dest + FVector(0,0,-100), dest, TRACE_World ) )
@@ -1355,12 +1434,19 @@ void AController::MoveTo(const FVector& dest, AActor* viewfocus, FLOAT DesiredOf
 	{
 		SetFocalPoint( GetDestinationPosition(), bBasedDest );
 	}
+#endif
 	CurrentPath = NULL;
 	NextRoutePath = NULL;
 	Pawn->ClearSerpentine();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bAdvancedTactics = FALSE;
+	AdjustLoc = Destination;
+	Pawn->moveToward(Destination, NULL);
+#else
 	SetAdjustLocation( GetDestinationPosition(), FALSE );
 	bAdvancedTactics = FALSE;
 	Pawn->moveToward(GetDestinationPosition(), NULL);
+#endif
 }
 
 void AController::execPollMoveTo( FFrame& Stack, RESULT_DECL )
@@ -1467,7 +1553,11 @@ void AController::execMoveToward(FFrame& Stack, RESULT_DECL)
 	P_GET_ACTOR_OPTX(viewfocus, NULL);
 	P_GET_FLOAT_OPTX(DesiredOffset, 0.f);
 	P_GET_UBOOL_OPTX(bStrafe, FALSE);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_UBOOL_OPTX(bShouldWalk, Pawn != NULL ? Pawn->eventGetIsWalkingFlagSet() : FALSE);
+#else
 	P_GET_UBOOL_OPTX(bShouldWalk, (Pawn != NULL) ? Pawn->bIsWalking : 0);
+#endif
 	P_FINISH;
 
 	MoveToward(goal,viewfocus,DesiredOffset,bStrafe,bShouldWalk);
@@ -1481,7 +1571,11 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 		return;
 	}
 
-	if( bShouldWalk != Pawn->bIsWalking )
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if ( bShouldWalk != Pawn->eventGetIsWalkingFlagSet() )
+#else
+	if ( bShouldWalk != Pawn->bIsWalking )
+#endif
 	{
 		Pawn->eventSetWalking( bShouldWalk );
 	}
@@ -2750,7 +2844,9 @@ void AController::PostBeginPlay()
 
 void AController::PostScriptDestroyed()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::PostScriptDestroyed();
+#endif
 	GWorld->RemoveController( this );
 }
 
@@ -3319,6 +3415,10 @@ UBOOL APlayerController::IsMouseAvailable() const
 */
 BYTE AController::GetTeamNum()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return PlayerReplicationInfo != NULL && PlayerReplicationInfo->Team != NULL
+		? PlayerReplicationInfo->Team->TeamIndex : MAXBYTE;
+#else
 	if (PlayerReplicationInfo != NULL)
 	{
 		return (PlayerReplicationInfo->Team != NULL) ? PlayerReplicationInfo->Team->TeamIndex : 255;
@@ -3327,6 +3427,7 @@ BYTE AController::GetTeamNum()
 	{
 		return eventScriptGetTeamNum();
 	}
+#endif
 }
 
 BYTE ATeamInfo::GetTeamNum()

@@ -3726,7 +3726,9 @@ void UWorld::RemoveController( AController* Controller )
 			Next = Next->NextController;
 		}
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Controller->NextController = NULL;
+#endif
 }
 
 /**

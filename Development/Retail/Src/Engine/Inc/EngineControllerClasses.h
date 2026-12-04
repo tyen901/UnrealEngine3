@@ -546,7 +546,6 @@ public:
         *(class APawn**)Result=this->PickTarget(TargetClass,bestAim,bestDist,FireDir,projStart,MaxRange);
     }
     DECLARE_FUNCTION(execMoveTo);
-    DECLARE_FUNCTION(execMoveToDirectNonPathPos);
     DECLARE_FUNCTION(execMoveToward);
     DECLARE_FUNCTION(execFinishRotation)
     {
@@ -857,7 +856,6 @@ public:
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 	UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
 	virtual void Spawned();
-	virtual void BeginDestroy();
 
 	virtual UBOOL IsPlayerOwned()
 	{
@@ -1001,8 +999,7 @@ public:
 	/** Called each from while the Matinee action is running, to set the animation weights for the actor. */
 	virtual void SetAnimWeights( const TArray<struct FAnimSlotInfo>& SlotInfos );
 
-	/** base function called to kick off moveto latent action (called from execMoveTo and execMoveToDirectNonPathPos) */
-	virtual void MoveTo(const FVector& Dest, AActor* ViewFocus, FLOAT DesiredOffset, UBOOL bShouldWalk);
+	void MoveTo(const FVector& Dest, AActor* ViewFocus, UBOOL bShouldWalk);
 
 	/** base function called to kick off movetoward latent action (called from execMoveToward) */
 	virtual void MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffset, UBOOL bStrafe, UBOOL bShouldWalk);
@@ -2731,7 +2728,6 @@ AUTOGENERATE_FUNCTION(AController,517,execFindPathToward);
 AUTOGENERATE_FUNCTION(AController,518,execFindPathTo);
 AUTOGENERATE_FUNCTION(AController,508,execFinishRotation);
 AUTOGENERATE_FUNCTION(AController,502,execMoveToward);
-AUTOGENERATE_FUNCTION(AController,-1,execMoveToDirectNonPathPos);
 AUTOGENERATE_FUNCTION(AController,500,execMoveTo);
 AUTOGENERATE_FUNCTION(AController,531,execPickTarget);
 AUTOGENERATE_FUNCTION(AController,537,execCanSeeByPoints);
@@ -2833,7 +2829,6 @@ FNativeFunctionLookup GEngineAControllerNatives[] =
 	MAP_NATIVE(AController, execFindPathTo)
 	MAP_NATIVE(AController, execFinishRotation)
 	MAP_NATIVE(AController, execMoveToward)
-	MAP_NATIVE(AController, execMoveToDirectNonPathPos)
 	MAP_NATIVE(AController, execMoveTo)
 	MAP_NATIVE(AController, execPickTarget)
 	MAP_NATIVE(AController, execCanSeeByPoints)

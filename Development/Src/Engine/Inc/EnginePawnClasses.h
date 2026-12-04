@@ -231,6 +231,12 @@ struct Pawn_eventGetViewRotation_Parms
     {
     }
 };
+#if UE3_RETAIL_NATIVE_LOOKUP
+struct Pawn_eventGetIsWalkingFlagSet_Parms
+{
+    UBOOL ReturnValue;
+};
+#endif
 struct Pawn_eventSetWalking_Parms
 {
     UBOOL bNewIsWalking;
@@ -1184,6 +1190,14 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetViewRotation),&Parms);
         return Parms.ReturnValue;
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    UBOOL eventGetIsWalkingFlagSet()
+    {
+        Pawn_eventGetIsWalkingFlagSet_Parms Parms = { FALSE };
+        ProcessEvent(FindFunctionChecked(ENGINE_GetIsWalkingFlagSet),&Parms);
+        return Parms.ReturnValue;
+    }
+#endif
     void eventSetWalking(UBOOL bNewIsWalking)
     {
         Pawn_eventSetWalking_Parms Parms(EC_EventParm);
