@@ -25,6 +25,17 @@ void UUIDataStore::OnUnregister(ULocalPlayer* PlayerOwner)
 
 #if UE3_RETAIL_TD
 #include "UnCoreNative.h"
+#include "UIString.h"
+
+IMPLEMENT_CLASS(UUIDataStore_Images)
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIDataStore_Images()
+{
+	return UUIDataStore_Images::StaticClass();
+}
+}
 
 UBOOL UUIDataProvider::GetFieldValueFromScript(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex)
 {
@@ -216,6 +227,66 @@ static_assert(sizeof(FUIProviderScriptFieldValue) == 0x3c);
 static_assert(sizeof(FUIProviderFieldValue) == 0x40);
 static_assert(sizeof(UUIDataProvider) == 0x58);
 static_assert(sizeof(UUIDataStore) == 0x78);
+
+static_assert(sizeof(UUIDataStore_Images) == 0x78);
+
+UBOOL UUIDataStore_Images::GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue)
+{
+	// Image references are object paths, not nested fields in a data provider.
+	return GetFieldValue(FieldReference, OutValue, INDEX_NONE);
+}
+
+UBOOL UUIDataStore_Images::GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT)
+{
+	if (FieldName.IsEmpty())
+	{
+		return FALSE;
+	}
+
+	FString ImagePath;
+	FString Sizing;
+	if (!FieldName.Split(TEXT(";"), &ImagePath, &Sizing))
+	{
+		ImagePath = FieldName;
+	}
+
+	FLOAT Width = 0.f;
+	FLOAT Height = 0.f;
+	if (!Sizing.IsEmpty())
+	{
+		Parse(*FieldName, TEXT("XL="), Width);
+		Parse(*FieldName, TEXT("YL="), Height);
+	}
+
+	USurface* Surface = LoadObject<USurface>(NULL, *ImagePath, NULL, LOAD_None, NULL);
+	UUITexture* Image = NULL;
+	if (Surface)
+	{
+		Image = ConstructObject<UUITexture>(UUITexture::StaticClass(), UObject::GetTransientPackage(),
+			NAME_None, RF_Transient);
+	}
+	else
+	{
+		Image = FindObject<UUITexture>(ANY_PACKAGE, *ImagePath);
+		Surface = Image ? Image->ImageTexture : NULL;
+	}
+	if (!Surface)
+	{
+		return FALSE;
+	}
+
+	FUIStringNode_Image* Node = new FUIStringNode_Image(ImagePath);
+	Image->ImageTexture = Surface;
+	Node->Image = Image;
+	Node->ForcedExtent = FVector2D(Width, Height);
+	Node->AtlasCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
+
+	FieldValue.PropertyTag = Surface->GetFName();
+	FieldValue.PropertyType = DATATYPE_Property;
+	FieldValue.ImageValue = Surface;
+	FieldValue.CustomStringNode = Node;
+	return TRUE;
+}
 
 void InitializeRetailUIDataProviderRegistrant(INT& Lookup)
 {

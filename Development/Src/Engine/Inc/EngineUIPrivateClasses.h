@@ -833,6 +833,18 @@ public:
 	virtual FName GetDataStoreID() const { return Tag; }
 };
 
+#if UE3_RETAIL_TD
+class UUIDataStore_Images : public UUIDataStore
+{
+public:
+	UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue,
+		INT ArrayIndex = INDEX_NONE) override;
+	UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue) override;
+
+	DECLARE_CLASS(UUIDataStore_Images, UUIDataStore, CLASS_Transient, Engine)
+};
+#endif
+
 struct FDynamicResourceProviderDefinition
 {
     FName ProviderTag;
