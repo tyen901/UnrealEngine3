@@ -5,10 +5,75 @@
 
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(UFont);
 IMPLEMENT_CLASS(UFontImportOptions);
 IMPLEMENT_CLASS(UMultiFont);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(FFontCharacter) == 0x18);
+static_assert(sizeof(FFontKerningPair) == 0x8);
+static_assert(sizeof(FFontImportOptionsData) == 0x8c);
+static_assert(sizeof(UFontImportOptions) == 0xc8);
+static_assert(sizeof(UFont) == 0x150);
+static_assert(offsetof(UFont, CharRemap) == 0x54);
+static_assert(offsetof(UFont, IsRemapped) == 0x90);
+static_assert(offsetof(UFont, ImportOptions) == 0x98);
+static_assert(offsetof(UFont, NumCharacters) == 0x124);
+static_assert(offsetof(UFont, KerningPairs) == 0x134);
+static_assert(offsetof(UFont, KerningPairPageStarts) == 0x140);
+static_assert(sizeof(UMultiFont) == 0x15c);
+static_assert(offsetof(UMultiFont, ResolutionTestTable) == 0x150);
+
+namespace
+{
+	const INT VER_RETAIL_LICENSEE_FONT_KERNING_PAIRS = 24;
+
+	const Native* FindFontNative(const TCHAR* Name)
+	{
+		static const struct
+		{
+			const TCHAR* Name;
+			Native Callback;
+		} Table[] =
+		{
+			{ TEXT("intUFontexecGetMaxCharHeight"), static_cast<Native>(&UFont::execGetMaxCharHeight) },
+			{ TEXT("intUFontexecGetAuthoredViewportHeight"), static_cast<Native>(&UFont::execGetAuthoredViewportHeight) },
+			{ TEXT("intUFontexecGetScalingFactor"), static_cast<Native>(&UFont::execGetScalingFactor) },
+			{ TEXT("intUFontexecGetResolutionPageIndex"), static_cast<Native>(&UFont::execGetResolutionPageIndex) }
+		};
+		for (const auto& Entry : Table)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Callback;
+			}
+		}
+		return NULL;
+	}
+
+	const Native* FindMultiFontNative(const TCHAR* Name)
+	{
+		static const Native Callback = static_cast<Native>(&UMultiFont::execGetResolutionTestTableIndex);
+		return appStrcmp(Name, TEXT("intUMultiFontexecGetResolutionTestTableIndex")) == 0 ? &Callback : NULL;
+	}
+}
+
+void InitializeRetailFontRegistrant(INT& Lookup)
+{
+	UFont::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindFontNative);
+}
+
+void InitializeRetailMultiFontRegistrant(INT& Lookup)
+{
+	UMultiFont::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMultiFontNative);
+}
+#endif
 
 
 /**
@@ -31,6 +96,18 @@ void UFont::Serialize( FArchive& Ar )
 	{
 		Ar << IsRemapped;
 	}
+
+#if UE3_RETAIL_TD
+	if (Ar.IsLoading() && Ar.LicenseeVer() < VER_RETAIL_LICENSEE_FONT_KERNING_PAIRS)
+	{
+		KerningPairs.Empty();
+		KerningPairPageStarts.Empty();
+	}
+	else
+	{
+		Ar << KerningPairs << KerningPairPageStarts;
+	}
+#endif
 }
 
 /**
@@ -43,6 +120,9 @@ void UFont::PostLoad()
 
 	// Cache the character count and the maximum character height for this font
 	CacheCharacterCountAndMaxCharHeight();
+#if UE3_RETAIL_TD
+	CacheHasKerningPairs();
+#endif
 
 
 	for( INT TextureIndex = 0 ; TextureIndex < Textures.Num() ; ++TextureIndex )
@@ -80,6 +160,47 @@ void UFont::CacheCharacterCountAndMaxCharHeight()
 }
 
 
+#if UE3_RETAIL_TD
+void UFont::CacheHasKerningPairs()
+{
+	bHasKerningPairs = KerningPairs.Num() > 0;
+}
+
+FLOAT UFont::GetKerningPairAmount(INT ResolutionPageIndex, TCHAR First, TCHAR Second) const
+{
+	if (!bHasKerningPairs)
+	{
+		return 0.0f;
+	}
+
+	const INT Page = ResolutionPageIndex / NumCharacters;
+	INT FirstPair = KerningPairPageStarts(Page);
+	INT LastPair = KerningPairPageStarts(Page + 1) - 1;
+	const DWORD Pair = (DWORD(ToUnicode(First)) << 16) | DWORD(ToUnicode(Second));
+	while (FirstPair <= LastPair)
+	{
+		const INT Middle = FirstPair + (LastPair - FirstPair) / 2;
+		const FFontKerningPair& Entry = KerningPairs(Middle);
+		// The retail search branches on the signed result of the 32-bit subtraction.
+		const DWORD Difference = Pair - DWORD(Entry.Pair);
+		if (Difference == 0)
+		{
+			return Entry.Amount;
+		}
+		if (Difference & 0x80000000u)
+		{
+			LastPair = Middle - 1;
+		}
+		else
+		{
+			FirstPair = Middle + 1;
+		}
+	}
+	return 0.0f;
+}
+#endif
+
+
 UBOOL UFont::IsLocalizedResource()
 {
 	//@todo: maybe this should be a flag?
@@ -108,7 +229,11 @@ INT UFont::GetResolutionPageIndex(FLOAT HeightTest) const
  */
 FLOAT UFont::GetScalingFactor(FLOAT HeightTest) const
 {
+#if UE3_RETAIL_TD
+	return 1.0f;
+#else
 	return ScalingFactor;
+#endif
 }
 
 /**
@@ -137,6 +262,7 @@ FLOAT UFont::GetMaxCharHeight() const
 }
 
 
+#if !UE3_RETAIL_TD
 /**
  * Determines the height and width for the passed in string.
  */
@@ -145,7 +271,7 @@ void UFont::GetStringHeightAndWidth( const FString& InString, INT& Height, INT& 
 	Height = GetStringHeightSize( *InString );
 	Width = GetStringSize( *InString );
 }
-
+#endif
 
 /**
  * Returns the size of the object/ resource for display to artists/ LDs in the Editor.
@@ -154,23 +280,22 @@ void UFont::GetStringHeightAndWidth( const FString& InString, INT& Height, INT& 
  */
 INT UFont::GetResourceSize()
 {
+#if !UE3_RETAIL_TD
 	if (GExclusiveResourceSizeMode)
 	{
 		return 0;
 	}
-	else
+#endif
+	FArchiveCountMem CountBytesSize(this);
+	INT ResourceSize = CountBytesSize.GetNum();
+	for (INT TextureIndex = 0; TextureIndex < Textures.Num(); ++TextureIndex)
 	{
-		FArchiveCountMem CountBytesSize( this );
-		INT ResourceSize = CountBytesSize.GetNum();
-		for( INT TextureIndex = 0 ; TextureIndex < Textures.Num() ; ++TextureIndex )
+		if (UTexture2D* Texture = Textures(TextureIndex))
 		{
-			if ( Textures(TextureIndex) )
-			{
-				ResourceSize += Textures(TextureIndex)->GetResourceSize();
-			}
+			ResourceSize += Texture->GetResourceSize();
 		}
-		return ResourceSize;
 	}
+	return ResourceSize;
 }
 
 /**
@@ -197,6 +322,9 @@ void UMultiFont::PostLoad()
 
 	// Also, we'll need to cache the character count and maximum character height for each multi-font
 	CacheCharacterCountAndMaxCharHeight();
+#if UE3_RETAIL_TD
+	CacheHasKerningPairs();
+#endif
 }
 
 
@@ -207,7 +335,11 @@ void UMultiFont::PostLoad()
 void UMultiFont::CacheCharacterCountAndMaxCharHeight()
 {
 	// Cache character count for multi-font
+#if UE3_RETAIL_TD
+	NumCharacters = ResolutionTestTable.Num() > 0 ? Characters.Num() / ResolutionTestTable.Num() : 0;
+#else
 	NumCharacters = Characters.Num() / ResolutionTestTable.Num();
+#endif
 
 	// Cache maximum character height for each multi-font
 	MaxCharHeight.Reset();
@@ -237,6 +369,23 @@ void UMultiFont::CacheCharacterCountAndMaxCharHeight()
  */
 INT UMultiFont::GetResolutionTestTableIndex(FLOAT HeightTest) const
 {
+#if UE3_RETAIL_TD
+	INT BestIndex = 0;
+	// Prefer a page at least this tall; preserve the first page on ties or when
+	// none of its siblings qualifies.
+	const DOUBLE MinimumHeight = DOUBLE(HeightTest) - 0.0001;
+	for (INT Page = 1; Page < ResolutionTestTable.Num(); ++Page)
+	{
+		const FLOAT Candidate = ResolutionTestTable(Page);
+		const FLOAT Best = ResolutionTestTable(BestIndex);
+		if (Candidate > MinimumHeight &&
+			(Best < MinimumHeight || Abs(DOUBLE(Candidate) - HeightTest) < Abs(DOUBLE(Best) - HeightTest)))
+		{
+			BestIndex = Page;
+		}
+	}
+	return BestIndex;
+#else
 	int RTTIndex = 0;
 	for (INT i=1;i< ResolutionTestTable.Num(); i++)
 	{
@@ -246,6 +395,7 @@ INT UMultiFont::GetResolutionTestTableIndex(FLOAT HeightTest) const
 		}
 	}
 	return RTTIndex;
+#endif
 }
 
 /**
@@ -290,7 +440,11 @@ FLOAT UMultiFont::GetScalingFactor(FLOAT HeightTest) const
 	INT RTTIndex = GetResolutionTestTableIndex(HeightTest);
 	if (RTTIndex < ResolutionTestTable.Num() )
 	{
+#if UE3_RETAIL_TD
+		return HeightTest / ResolutionTestTable(RTTIndex);
+#else
 		return ((HeightTest / ResolutionTestTable(RTTIndex)) * ScalingFactor);
+#endif
 	}
 
 	return Super::GetScalingFactor(HeightTest);

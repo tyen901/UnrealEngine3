@@ -6931,7 +6931,7 @@ public:
 	void DrawMaterialTile(UMaterialInterface* Tex, FLOAT X, FLOAT Y, FLOAT Z, FLOAT XL, FLOAT YL, FLOAT U, FLOAT V, FLOAT UL, FLOAT VL);
 	static void ClippedStrLen(UFont* Font, FLOAT ScaleX, FLOAT ScaleY, INT& XL, INT& YL, const TCHAR* Text);
 	void VARARGS WrappedStrLenf(UFont* Font, FLOAT ScaleX, FLOAT ScaleY, INT& XL, INT& YL, const TCHAR* Fmt, ...);
-	INT WrappedPrint(UBOOL Draw, INT& XL, INT& YL, UFont* Font, FLOAT ScaleX, FLOAT ScaleY, UBOOL Center, const TCHAR* Text, const FFontRenderInfo& RenderInfo = FFontRenderInfo(EC_EventParm));
+	void WrappedPrint(UBOOL Draw, INT& XL, INT& YL, UFont* Font, FLOAT ScaleX, FLOAT ScaleY, UBOOL Center, const TCHAR* Text);
 	void DrawText(const FString& Text);
 	void DrawTileStretched(UTexture* Tex, FLOAT Left, FLOAT Top, FLOAT Depth, FLOAT AWidth, FLOAT AHeight, FLOAT U, FLOAT V, FLOAT UL, FLOAT VL, FLinearColor DrawColor,UBOOL bStretchHorizontally=1,UBOOL bStretchVertically=1,FLOAT ScalingFactor=1.0);
 	void DrawTimer(UTexture* Tex, FLOAT StartTime, FLOAT TotalTime, FLOAT X, FLOAT Y, FLOAT Z, FLOAT XL, FLOAT YL, FLOAT U, FLOAT V, FLOAT UL, FLOAT VL, const FLinearColor& Color,EBlendMode BlendMode=BLEND_Translucent);
@@ -16233,7 +16233,6 @@ struct FFontImportOptionsData
     BITFIELD bEnableBold:1;
     BITFIELD bEnableItalic:1;
     BITFIELD bEnableUnderline:1;
-    BITFIELD bAlphaOnly:1;
     SCRIPT_ALIGN;
     BYTE CharacterSet;
     FStringNoInit Chars;
@@ -16241,7 +16240,6 @@ struct FFontImportOptionsData
     FStringNoInit CharsFilePath;
     FStringNoInit CharsFileWildcard;
     BITFIELD bCreatePrintableOnly:1;
-    BITFIELD bIncludeASCIIRange:1;
     SCRIPT_ALIGN;
     FLinearColor ForegroundColor;
     BITFIELD bEnableDropShadow:1;
@@ -16255,9 +16253,7 @@ struct FFontImportOptionsData
     INT ExtendBoxLeft;
     BITFIELD bEnableLegacyMode:1;
     INT Kerning;
-    BITFIELD bUseDistanceFieldAlpha:1;
-    INT DistanceFieldScaleFactor;
-    FLOAT DistanceFieldScanRadiusScale;
+    BITFIELD bImportKerningPairs:1;
 
     /** Constructors */
     FFontImportOptionsData() {}
@@ -16308,6 +16304,17 @@ struct FFontCharacter
 	
 };
 
+struct FFontKerningPair
+{
+    INT Pair;
+    FLOAT Amount;
+
+    friend FArchive& operator<<(FArchive& Ar, FFontKerningPair& KerningPair)
+    {
+        return Ar << KerningPair.Pair << KerningPair.Amount;
+    }
+};
+
 class UFont : public UObject
 {
 public:
@@ -16316,22 +16323,19 @@ public:
     TArrayNoInit<class UTexture2D*> Textures;
     TMap< WORD,WORD > CharRemap;
     INT IsRemapped;
-    FLOAT EmScale;
-    FLOAT Ascent;
-    FLOAT Descent;
-    FLOAT Leading;
     INT Kerning;
     struct FFontImportOptionsData ImportOptions;
     INT NumCharacters;
     TArrayNoInit<INT> MaxCharHeight;
-    FLOAT ScalingFactor;
+    TArrayNoInit<FFontKerningPair> KerningPairs;
+    TArrayNoInit<INT> KerningPairPageStarts;
+    BITFIELD bHasKerningPairs:1;
     //## END PROPS Font
 
     virtual INT GetResolutionPageIndex(FLOAT HeightTest) const;
     virtual FLOAT GetScalingFactor(FLOAT HeightTest) const;
     virtual FLOAT GetAuthoredViewportHeight(FLOAT ViewportHeight) const;
     virtual FLOAT GetMaxCharHeight() const;
-    virtual void GetStringHeightAndWidth(const FString& InString,INT& Height,INT& Width) const;
     DECLARE_FUNCTION(execGetResolutionPageIndex)
     {
         P_GET_FLOAT(HeightTest);
@@ -16354,14 +16358,6 @@ public:
     {
         P_FINISH;
         *(FLOAT*)Result=this->GetMaxCharHeight();
-    }
-    DECLARE_FUNCTION(execGetStringHeightAndWidth)
-    {
-        P_GET_STR_REF(InString);
-        P_GET_INT_REF(Height);
-        P_GET_INT_REF(Width);
-        P_FINISH;
-        this->GetStringHeightAndWidth(InString,Height,Width);
     }
     DECLARE_CLASS(UFont,UObject,0,Engine)
 	/**
@@ -16493,25 +16489,8 @@ public:
     
 	virtual UBOOL IsLocalizedResource();
 
-	/**
-	 *	Set the scaling factor
-	 *
-	 *	@param	InScalingFactor		The scaling factor to set
-	 */
-	virtual void SetFontScalingFactor(FLOAT InScalingFactor)
-	{
-		ScalingFactor = InScalingFactor;
-	}
-
-	/**
-	 *	Get the scaling factor
-	 *
-	 *	@return	FLOAT		The scaling factor currently set
-	 */
-	virtual FLOAT GetFontScalingFactor()
-	{
-		return ScalingFactor;
-	}
+    virtual void CacheHasKerningPairs();
+    FLOAT GetKerningPairAmount(INT ResolutionPageIndex, TCHAR First, TCHAR Second) const;
 };
 
 class UMultiFont : public UFont

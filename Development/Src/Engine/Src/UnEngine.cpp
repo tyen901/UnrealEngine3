@@ -6842,6 +6842,9 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 
 		// now do drawing to the screen
 
+#if UE3_RETAIL_TD
+		const INT FontSize = 12;
+#else
 		// Render unloaded levels in red, loaded ones in yellow and visible ones in green. Blue signifies that a level is unloaded but
 		// hasn't been garbage collected yet.
 		FLOAT SavedFontScale = GEngine->SmallFont->GetFontScalingFactor();
@@ -6849,6 +6852,7 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 		INT FontSize = (INT)(12.0f * FontScale);
  		GEngine->SmallFont->SetFontScalingFactor(FontScale);
 
+#endif
 		DrawShadowedString(Canvas, X, Y, TEXT("Level streaming"), GEngine->SmallFont, FLinearColor::White );
 		Y+=FontSize;
 
@@ -6923,7 +6927,9 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 			Y+=FontSize;
 		}
 
+#if !UE3_RETAIL_TD
 		GEngine->SmallFont->SetFontScalingFactor(SavedFontScale);
+#endif
 	}
 
 	return Max( MaxY, Y);
@@ -7575,6 +7581,7 @@ static UBOOL ShowStableFrameTime()
  *	@param Y		Suggested Y coordinate for where to start drawing
  *	@return			Y coordinate of the next line after this output
  */
+#if !UE3_RETAIL_TD
 INT DrawUnitTimes( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 {
 	/** How many cycles the renderthread used (excluding idle time). It's set once per frame in FViewport::Draw. */
@@ -7845,6 +7852,7 @@ INT DrawUnitTimes( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 
 	return Y;
 }
+#endif
 
 #if UE3_RETAIL_TD
 static INT DrawRetailFrameTime(FViewport* Viewport, FCanvas* Canvas, INT Y)
@@ -7894,13 +7902,11 @@ static void DrawRetailUnitTimes(FCanvas* Canvas, INT X, INT Y)
 
 	UFont* Font = GEngine->SmallFont;
 	const INT RowHeight = appTrunc(Font->GetMaxCharHeight() * 1.1f);
-	INT LabelHeight, LabelWidth;
-	Font->GetStringHeightAndWidth(TEXT("Frame: "), LabelHeight, LabelWidth);
+	const INT LabelWidth = Font->GetStringSize(TEXT("Frame: "));
 	INT ValueX = X + LabelWidth;
 	if (GShowUnitTimes & RUS_Aligned)
 	{
-		INT ValueHeight, ValueWidth;
-		Font->GetStringHeightAndWidth(TEXT(" 000.00 ms "), ValueHeight, ValueWidth);
+		const INT ValueWidth = Font->GetStringSize(TEXT(" 000.00 ms "));
 		X = X - LabelWidth - ValueWidth;
 		ValueX = X + LabelWidth;
 	}
@@ -8226,8 +8232,10 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 			Y = DrawMemorySummaryStats( Viewport, Canvas, X, Y );
 		}
 
+#if !UE3_RETAIL_TD
 		// Render CPU thread and GPU frame times.
 		Y = DrawUnitTimes( Viewport, Canvas, X, Y );
+#endif
 
 		// Render the Hitches.
 		if( GShowHitches )

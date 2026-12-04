@@ -2132,6 +2132,13 @@ INT DrawString(
     return DrawStringZ(Canvas, StartX, StartY, 1.0f, Text, Font, Color, XScale, YScale, HorizSpacingAdjust, ForcedViewportHeight, BlendMode, DoDraw, XShadowOffset, YShadowOffset, RenderInfo);
 }
 
+#if UE3_RETAIL_TD
+static FLOAT RetailCanvasFontHeight(FLOAT ViewportHeight)
+{
+	return ViewportHeight * 0.56249994f;
+}
+#endif
+
 static INT DrawStringDepth(
 	FCanvas* Canvas,
 	FLOAT StartX,
@@ -2159,9 +2166,9 @@ static INT DrawStringDepth(
 	}
 
 	// Get the scaling and resolution information from the font.
-#if UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_TD
 	const FLOAT FontResolutionTest = (ForcedViewportHeight && *ForcedViewportHeight != 0)
-		? *ForcedViewportHeight : FLOAT(Canvas->GetRenderTarget()->GetSizeY()) * 0.56249994f;
+		? *ForcedViewportHeight : RetailCanvasFontHeight(Canvas->GetRenderTarget()->GetSizeY());
 #else
 	const FLOAT FontResolutionTest = (ForcedViewportHeight && *ForcedViewportHeight != 0) ? *ForcedViewportHeight : Canvas->GetRenderTarget()->GetSizeY();
 #endif
@@ -2274,6 +2281,9 @@ static INT DrawStringDepth(
 					// if we have another non-whitespace character to render, add the font's kerning.
 					if ( Text[i+1] && !appIsWhitespace(Text[i+1]) )
 					{
+#if UE3_RETAIL_TD
+						SizeX += Font->GetKerningPairAmount(PageIndex, Text[i], Text[i+1]) * XScale;
+#endif
 						SizeX += CharIncrement;
 					}
 
@@ -2304,6 +2314,9 @@ static INT DrawStringDepth(
 					// if we have another non-whitespace character to render, add the font's kerning.
 					if ( Text[i+1] && !appIsWhitespace(Text[i+1]) )
 					{
+#if UE3_RETAIL_TD
+						SizeX += Font->GetKerningPairAmount(PageIndex, Text[i], Text[i+1]) * XScale;
+#endif
 						SizeX += CharIncrement;
 					}
 
@@ -2532,13 +2545,15 @@ void UCanvas::CanvasStringSize( FTextSizingParameters& Parameters, const TCHAR* 
 		const TCHAR* pCurrentPos = pText;
 
 		// Get the scaling and resolution information from the font.
-		FLOAT FontResolutionTest = GEngine != NULL && GEngine->GameViewport && GEngine->GameViewport->Viewport != NULL
-			? GEngine->GameViewport->Viewport->GetSizeY() : 768.f;
+		const FViewport* Viewport = GEngine != NULL && GEngine->GameViewport ? GEngine->GameViewport->Viewport : NULL;
 #if UE3_RETAIL_TD
+		FLOAT FontResolutionTest = Viewport ? RetailCanvasFontHeight(Viewport->GetSizeY()) : 768.f;
 		if (Parameters.ViewportHeight > 0.f)
 		{
 			FontResolutionTest = Parameters.ViewportHeight;
 		}
+#else
+		const FLOAT FontResolutionTest = Viewport ? Viewport->GetSizeY() : 768.f;
 #endif
 		const INT PageIndex = Parameters.DrawFont->GetResolutionPageIndex(FontResolutionTest);
 		const FLOAT FontScale = Parameters.DrawFont->GetScalingFactor(FontResolutionTest);
@@ -2590,6 +2605,9 @@ void UCanvas::CanvasStringSize( FTextSizingParameters& Parameters, const TCHAR* 
 				if ( *pCurrentPos || !bStripTrailingCharSpace )
 				{
 					CharWidth += CharIncrement;
+#if UE3_RETAIL_TD
+					CharWidth += Parameters.DrawFont->GetKerningPairAmount(PageIndex, Ch, *pCurrentPos) * ScaleX;
+#endif
 				}
 			}
 
@@ -2809,6 +2827,9 @@ void UCanvas::WrapString( FTextSizingParameters& Parameters, FLOAT CurX, const T
 				if ( pText[CharIndex+1] && !appIsWhitespace(pText[CharIndex+1]) )
 				{
 					ChW += CharIncrement;
+#if UE3_RETAIL_TD
+					ChW += Parameters.DrawFont->GetKerningPairAmount(PageIndex, pText[CharIndex], pText[CharIndex+1]) * ScaleX;
+#endif
 				}
 
 				TestXL += ChW;
@@ -3242,6 +3263,92 @@ void VARARGS UCanvas::WrappedStrLenf( UFont* Font, FLOAT ScaleX, FLOAT ScaleY, I
 // Compute size and optionally print text with word wrap.
 //!!For the next generation, redesign to ignore CurX,CurY.
 //
+#if UE3_RETAIL_TD
+void UCanvas::WrappedPrint(UBOOL Draw, INT& out_XL, INT& out_YL, UFont* Font, FLOAT ScaleX,
+	FLOAT ScaleY, UBOOL Center, const TCHAR* Text)
+{
+	if (ClipX < 0.0f || ClipY < 0.0f)
+	{
+		return;
+	}
+	if (!Font)
+	{
+		debugf(NAME_Warning, TEXT("UCanvas::WrappedPrint() called with a NULL Font!"));
+		return;
+	}
+
+	const FLOAT Height = RetailCanvasFontHeight(Canvas->GetRenderTarget()->GetSizeY());
+	const INT PageIndex = Font->GetResolutionPageIndex(Height);
+	const FLOAT FontScale = Font->GetScalingFactor(Height);
+	const FLOAT GlyphScaleX = ScaleX * FontScale;
+	const FLOAT GlyphScaleY = ScaleY * FontScale;
+	FLOAT MaxLineWidth = 0.0f;
+	FLOAT TotalHeight = 0.0f;
+
+	while (*Text)
+	{
+		FLOAT CursorX = CurX;
+		FLOAT LineHeight = 0.0f;
+		FLOAT BreakX = 0.0f;
+		FLOAT BreakHeight = 0.0f;
+		INT BreakLength = 0;
+		UBOOL bFoundWordBoundary = FALSE;
+		for (INT Length = 0; Text[Length] && Text[Length] != TEXT('\n'); ++Length)
+		{
+			FLOAT Width, GlyphHeight;
+			Font->GetCharSize(Text[Length], Width, GlyphHeight, PageIndex);
+			CursorX += Width * GlyphScaleX;
+			LineHeight = Max(LineHeight, GlyphHeight * GlyphScaleY);
+
+			const TCHAR Next = Text[Length + 1];
+			if (!appIsWhitespace(Next))
+			{
+				// Line fitting includes the lookahead adjustment even at end-of-text.
+				CursorX += Font->Kerning * GlyphScaleX;
+				CursorX += Font->GetKerningPairAmount(PageIndex, Text[Length], Next) * GlyphScaleX;
+			}
+			if (CursorX > ClipX)
+			{
+				break;
+			}
+
+			const UBOOL bBoundary = Next == TEXT(' ') || Next == TEXT('\n') || Next == 0;
+			if (bBoundary || !bFoundWordBoundary)
+			{
+				BreakLength = Length + 1;
+				BreakX = CursorX;
+				BreakHeight = LineHeight;
+				bFoundWordBoundary = bBoundary;
+			}
+		}
+		if (BreakLength == 0)
+		{
+			break;
+		}
+
+		if (Draw && CurY < ClipY && CurY + BreakHeight > 0.0f)
+		{
+			const FString Line(BreakLength, Text);
+			const FLOAT X = Center ? CurX + (ClipX - BreakX) * 0.5f : CurX;
+			DrawString(Canvas, OrgX + X, OrgY + CurY, *Line, Font, DrawColor, ScaleX, ScaleY);
+		}
+
+		MaxLineWidth = Max(MaxLineWidth, BreakX);
+		TotalHeight += BreakHeight;
+		CurY += BreakHeight;
+		CurX = 0.0f;
+
+		Text += BreakLength;
+		while (*Text == TEXT(' ') || *Text == TEXT('\n'))
+		{
+			++Text;
+		}
+	}
+
+	out_XL = appTrunc(MaxLineWidth);
+	out_YL = appTrunc(TotalHeight);
+}
+#else
 INT UCanvas::WrappedPrint(UBOOL Draw, INT& out_XL, INT& out_YL, UFont* Font, FLOAT ScaleX, FLOAT ScaleY, UBOOL Center, const TCHAR* Text, const FFontRenderInfo& RenderInfo) 
 {
 	if (ClipX < 0 || ClipY < 0)
@@ -3291,6 +3398,7 @@ INT UCanvas::WrappedPrint(UBOOL Draw, INT& out_XL, INT& out_YL, UFont* Font, FLO
 	return WrappedStrings.Num();
 }
 
+#endif
 
 /*-----------------------------------------------------------------------------
 	UCanvas natives.
