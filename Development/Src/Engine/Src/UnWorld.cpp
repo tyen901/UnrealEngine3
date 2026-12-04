@@ -2998,7 +2998,6 @@ void UWorld::SetGameInfo(const FURL& InURL)
 		// Init the game info.
 		FString Options(TEXT(""));
 		TCHAR GameParam[256]=TEXT("");
-		FString	Error=TEXT("");
 		for( INT i=0; i<InURL.Op.Num(); i++ )
 		{
 			Options += TEXT("?");
@@ -3033,6 +3032,14 @@ void UWorld::SetGameInfo(const FURL& InURL)
 			GameClass = StaticLoadClass( AGameInfo::StaticClass(), NULL, *GameClassName, NULL, LOAD_None, NULL);
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (!GameClass && FFilename(InURL.Map).GetBaseFilename() == FFilename(FURL::DefaultLocalMap).GetBaseFilename())
+		{
+			GameClass = StaticLoadClass(AGameInfo::StaticClass(), NULL,
+				TEXT("game-ini:Engine.GameInfo.DefaultBootGame"), NULL, LOAD_None, NULL);
+		}
+#endif
+
 		if ( !GameClass )
 		{
 			GameClass = StaticLoadClass( AGameInfo::StaticClass(), NULL, (GEngine->Client != NULL && !InURL.HasOption(TEXT("Listen"))) ? TEXT("game-ini:Engine.GameInfo.DefaultGame") : TEXT("game-ini:Engine.GameInfo.DefaultServerGame"), NULL, LOAD_None, NULL);
@@ -3050,9 +3057,12 @@ void UWorld::SetGameInfo(const FURL& InURL)
 #endif // WITH_EDITORONLY_DATA
 		else
 		{
-			// Remove any directory path from the map for the purpose of setting the game type
-			FFilename MapName = InURL.Map;
-			GameClass = Cast<AGameInfo>(GameClass->GetDefaultActor())->eventSetGameType(MapName.GetBaseFilename(), Options, *InURL.Portal);
+			AGameInfo* const GameDefaults = Cast<AGameInfo>(GameClass->GetDefaultActor());
+#if UE3_RETAIL_NATIVE_LOOKUP
+			GameClass = GameDefaults->eventSetGameType(InURL.Map, Options, InURL.Portal);
+#else
+			GameClass = GameDefaults->eventSetGameType(FFilename(InURL.Map).GetBaseFilename(), Options, InURL.Portal);
+#endif
 		}
 
 		// no matter how the game was specified, we can use it to load the PostLoadClass packages
@@ -3062,10 +3072,13 @@ void UWorld::SetGameInfo(const FURL& InURL)
 			GameEngine->LoadPackagesFully(FULLYLOAD_Game_PostLoadClass, TEXT("LoadForAllGameTypes"));
 		}
 
-		// Spawn the GameInfo.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf( NAME_Log, TEXT("Game class is '%s'"), *GameClass->GetName() );
+#endif
 		Info->Game = (AGameInfo*)SpawnActor( GameClass );
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		check(Info->Game!=NULL);
+#endif
 	}
 }
 
