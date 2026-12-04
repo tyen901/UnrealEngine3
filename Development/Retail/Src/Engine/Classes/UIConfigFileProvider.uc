@@ -4,4 +4,4 @@ class UIConfigFileProvider extends UIConfigProvider
 	hidecategories(Object,UIRoot);
 
 var transient array<UIConfigSectionProvider> Sections;
-var const transient string ConfigFileName;
+var noexport transient string ConfigFileName;
