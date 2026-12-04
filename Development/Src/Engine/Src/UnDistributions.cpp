@@ -4,19 +4,24 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "DistributionRandom.h"
 
 IMPLEMENT_CLASS(UDistributionFloatConstant);
 IMPLEMENT_CLASS(UDistributionFloatConstantCurve);
 IMPLEMENT_CLASS(UDistributionFloatUniform);
 IMPLEMENT_CLASS(UDistributionFloatUniformCurve);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UDistributionFloatUniformRange);
+#endif
 IMPLEMENT_CLASS(UDistributionFloatParameterBase);
 
 IMPLEMENT_CLASS(UDistributionVectorConstant);
 IMPLEMENT_CLASS(UDistributionVectorConstantCurve);
 IMPLEMENT_CLASS(UDistributionVectorUniform);
 IMPLEMENT_CLASS(UDistributionVectorUniformCurve);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UDistributionVectorUniformRange);
+#endif
 IMPLEMENT_CLASS(UDistributionVectorParameterBase);
 
 /*-----------------------------------------------------------------------------
@@ -308,6 +313,7 @@ void UDistributionFloatConstantCurve::SetTangents(INT SubIndex, INT KeyIndex, FL
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UDistributionFloatConstantCurve::UsingLegacyInterpMethod() const
 {
@@ -325,6 +331,7 @@ void UDistributionFloatConstantCurve::UpgradeInterpMethod()
 		bIsDirty = TRUE;
 	}
 }
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -332,18 +339,19 @@ void UDistributionFloatConstantCurve::UpgradeInterpMethod()
 -----------------------------------------------------------------------------*/
 void UDistributionFloatUniform::PostLoad()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GetLinker() && (GetLinker()->Ver() < VER_UNIFORM_DISTRIBUTION_BAKING_UPDATE))
 	{
 		bIsDirty = TRUE;
 		MarkPackageDirty();
 	}
-
+#endif
 	Super::PostLoad();
 }
 
 FLOAT UDistributionFloatUniform::GetValue( FLOAT F, UObject* Data, class FRandomStream* InRandomStream )
 {
-	return Max + (Min - Max) * DIST_GET_RANDOM_VALUE(InRandomStream);
+	return Max + (Min - Max) * GetDistributionRandomFraction(InRandomStream);
 }
 
 #if !CONSOLE
@@ -352,11 +360,13 @@ FLOAT UDistributionFloatUniform::GetValue( FLOAT F, UObject* Data, class FRandom
  */
 ERawDistributionOperation UDistributionFloatUniform::GetOperation()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (Min == Max)
 	{
 		// This may as well be a constant - don't bother doing the appSRand scaling on it.
 		return RDO_None;
 	}
+#endif
 	return RDO_Random;
 }
 	
@@ -547,19 +557,20 @@ void UDistributionFloatUniform::SetTangents(INT SubIndex, INT KeyIndex, FLOAT Ar
 -----------------------------------------------------------------------------*/
 void UDistributionFloatUniformCurve::PostLoad()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GetLinker() && (GetLinker()->Ver() < VER_UNIFORM_DISTRIBUTION_BAKING_UPDATE))
 	{
 		bIsDirty = TRUE;
 		MarkPackageDirty();
 	}
-
+#endif
 	Super::PostLoad();
 }
 
 FLOAT UDistributionFloatUniformCurve::GetValue(FLOAT F, UObject* Data, class FRandomStream* InRandomStream)
 {
 	FVector2D Val = ConstantCurve.Eval(F, FVector2D(0.f, 0.f));
-	return Val.X + (Val.Y - Val.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
+	return Val.X + (Val.Y - Val.X) * GetDistributionRandomFraction(InRandomStream);
 }
 
 #if !CONSOLE
@@ -568,6 +579,7 @@ FLOAT UDistributionFloatUniformCurve::GetValue(FLOAT F, UObject* Data, class FRa
  */
 ERawDistributionOperation UDistributionFloatUniformCurve::GetOperation()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (ConstantCurve.Points.Num() == 1)
 	{
 		// Only a single point - so see if Min == Max
@@ -578,6 +590,7 @@ ERawDistributionOperation UDistributionFloatUniformCurve::GetOperation()
 			return RDO_None;
 		}
 	}
+#endif
 	return RDO_Random;
 }
 
@@ -845,6 +858,7 @@ void UDistributionFloatUniformCurve::SetTangents(INT SubIndex, INT KeyIndex, FLO
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UDistributionFloatUniformCurve::UsingLegacyInterpMethod() const
 {
@@ -862,10 +876,12 @@ void UDistributionFloatUniformCurve::UpgradeInterpMethod()
 		bIsDirty = TRUE;
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UDistributionFloatUniformRange implementation.
 -----------------------------------------------------------------------------*/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UDistributionFloatUniformRange::PostLoad()
 {
 	Super::PostLoad();
@@ -880,12 +896,12 @@ void UDistributionFloatUniformRange::PostEditChangeProperty(FPropertyChangedEven
 
 FLOAT UDistributionFloatUniformRange::GetValue(FLOAT F, UObject* Data, class FRandomStream* InRandomStream)
 {
-	INT MaxOrMinValue = appRound(DIST_GET_RANDOM_VALUE(InRandomStream));
+	INT MaxOrMinValue = appRound(GetDistributionRandomFraction(InRandomStream));
 	if (MaxOrMinValue == 0)
 	{
-		return (MaxHigh + ((MaxLow - MaxHigh) * DIST_GET_RANDOM_VALUE(InRandomStream)));
+		return (MaxHigh + ((MaxLow - MaxHigh) * GetDistributionRandomFraction(InRandomStream)));
 	}
-	return (MinHigh  + ((MinLow - MinHigh) * DIST_GET_RANDOM_VALUE(InRandomStream)));
+	return (MinHigh  + ((MinLow - MinHigh) * GetDistributionRandomFraction(InRandomStream)));
 }
 
 #if !CONSOLE
@@ -1117,6 +1133,8 @@ void UDistributionFloatUniformRange::SetTangents(INT SubIndex, INT KeyIndex, FLO
 	check(SubIndex >= 0 && SubIndex <= 3);
 	check( KeyIndex == 0 );
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UDistributionVectorConstant implementation.
@@ -1747,6 +1765,7 @@ void UDistributionVectorConstantCurve::GetRange(FVector& OutMin, FVector& OutMax
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UDistributionVectorConstantCurve::UsingLegacyInterpMethod() const
 {
@@ -1764,6 +1783,7 @@ void UDistributionVectorConstantCurve::UpgradeInterpMethod()
 		bIsDirty = TRUE;
 	}
 }
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -1771,6 +1791,7 @@ void UDistributionVectorConstantCurve::UpgradeInterpMethod()
 -----------------------------------------------------------------------------*/
 void UDistributionVectorUniform::PostLoad()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GetLinker() && (GetLinker()->Ver() < VER_UNIFORM_DISTRIBUTION_BAKING_UPDATE))
 	{
 		bIsDirty = TRUE;
@@ -1784,7 +1805,7 @@ void UDistributionVectorUniform::PostLoad()
 			bIsDirty = TRUE;
 		}
 	}
-
+#endif
 	Super::PostLoad();
 }
 
@@ -1806,7 +1827,7 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 	{
 		if (Extreme == 0)
 		{
-			if (DIST_GET_RANDOM_VALUE(InRandomStream) > 0.5f)
+			if (GetDistributionRandomFraction(InRandomStream) > 0.5f)
 			{
 				bMin = FALSE;
 			}
@@ -1835,8 +1856,8 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 		}
 		else
 		{
-			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-			fZ = LocalMax.Z + (LocalMin.Z - LocalMax.Z) * DIST_GET_RANDOM_VALUE(InRandomStream);
+			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * GetDistributionRandomFraction(InRandomStream);
+			fZ = LocalMax.Z + (LocalMin.Z - LocalMax.Z) * GetDistributionRandomFraction(InRandomStream);
 		}
 		fY = fX;
 		break;
@@ -1856,8 +1877,8 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 		}
 		else
 		{
-			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * DIST_GET_RANDOM_VALUE(InRandomStream);
+			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * GetDistributionRandomFraction(InRandomStream);
+			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * GetDistributionRandomFraction(InRandomStream);
 		}
 		fZ = fX;
 		break;
@@ -1877,8 +1898,8 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 		}
 		else
 		{
-			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * DIST_GET_RANDOM_VALUE(InRandomStream);
+			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * GetDistributionRandomFraction(InRandomStream);
+			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * GetDistributionRandomFraction(InRandomStream);
 		}
 		fZ = fY;
 		break;
@@ -1896,7 +1917,7 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 		}
 		else
 		{
-			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
+			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * GetDistributionRandomFraction(InRandomStream);
 		}
 		fY = fX;
 		fZ = fX;
@@ -1920,9 +1941,9 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
 		}
 		else
 		{
-			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * DIST_GET_RANDOM_VALUE(InRandomStream);
-			fZ = LocalMax.Z + (LocalMin.Z - LocalMax.Z) * DIST_GET_RANDOM_VALUE(InRandomStream);
+			fX = LocalMax.X + (LocalMin.X - LocalMax.X) * GetDistributionRandomFraction(InRandomStream);
+			fY = LocalMax.Y + (LocalMin.Y - LocalMax.Y) * GetDistributionRandomFraction(InRandomStream);
+			fZ = LocalMax.Z + (LocalMin.Z - LocalMax.Z) * GetDistributionRandomFraction(InRandomStream);
 		}
 		break;
 	}
@@ -1937,12 +1958,14 @@ FVector UDistributionVectorUniform::GetValue(FLOAT F, UObject* Data, INT Extreme
  */
 ERawDistributionOperation UDistributionVectorUniform::GetOperation()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (Min == Max)
 	{
 		// This may as well be a constant - don't bother doing the appSRand scaling on it.
 		return RDO_None;
 	}
 	// override the operation to use
+#endif
 	return bUseExtremes ? RDO_Extreme : RDO_Random;
 }
 
@@ -2370,6 +2393,7 @@ void UDistributionVectorUniform::GetRange(FVector& OutMin, FVector& OutMax)
 //
 void UDistributionVectorUniformCurve::PostLoad()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GetLinker() && (GetLinker()->Ver() < VER_UNIFORM_DISTRIBUTION_BAKING_UPDATE))
 	{
 		bIsDirty = TRUE;
@@ -2383,7 +2407,7 @@ void UDistributionVectorUniformCurve::PostLoad()
 			bIsDirty = TRUE;
 		}
 	}
-
+#endif
 	Super::PostLoad();
 }
 
@@ -2396,7 +2420,7 @@ FVector UDistributionVectorUniformCurve::GetValue(FLOAT F, UObject* Data, INT Ex
 	{
 		if (Extreme == 0)
 		{
-			if (DIST_GET_RANDOM_VALUE(InRandomStream) > 0.5f)
+			if (GetDistributionRandomFraction(InRandomStream) > 0.5f)
 			{
 				bMin = FALSE;
 			}
@@ -2414,10 +2438,20 @@ FVector UDistributionVectorUniformCurve::GetValue(FLOAT F, UObject* Data, INT Ex
 	}
 	else
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FLOAT RandZ = GetDistributionRandomFraction(InRandomStream);
+		const FLOAT RandY = GetDistributionRandomFraction(InRandomStream);
+		const FLOAT RandX = GetDistributionRandomFraction(InRandomStream);
 		return FVector(
-			Val.v1.X + (Val.v2.X - Val.v1.X) * DIST_GET_RANDOM_VALUE(InRandomStream),
-			Val.v1.Y + (Val.v2.Y - Val.v1.Y) * DIST_GET_RANDOM_VALUE(InRandomStream),
-			Val.v1.Z + (Val.v2.Z - Val.v1.Z) * DIST_GET_RANDOM_VALUE(InRandomStream));
+			Val.v1.X + (Val.v2.X - Val.v1.X) * RandX,
+			Val.v1.Y + (Val.v2.Y - Val.v1.Y) * RandY,
+			Val.v1.Z + (Val.v2.Z - Val.v1.Z) * RandZ);
+#else
+		return FVector(
+			Val.v1.X + (Val.v2.X - Val.v1.X) * GetDistributionRandomFraction(InRandomStream),
+			Val.v1.Y + (Val.v2.Y - Val.v1.Y) * GetDistributionRandomFraction(InRandomStream),
+			Val.v1.Z + (Val.v2.Z - Val.v1.Z) * GetDistributionRandomFraction(InRandomStream));
+#endif
 	}
 }
 
@@ -2428,6 +2462,7 @@ FVector UDistributionVectorUniformCurve::GetValue(FLOAT F, UObject* Data, INT Ex
  */
 ERawDistributionOperation UDistributionVectorUniformCurve::GetOperation()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (ConstantCurve.Points.Num() == 1)
 	{
 		// Only a single point - so see if Min == Max
@@ -2438,6 +2473,7 @@ ERawDistributionOperation UDistributionVectorUniformCurve::GetOperation()
 			return RDO_None;
 		}
 	}
+#endif
 	return bUseExtremes ? RDO_Extreme : RDO_Random;
 }
 
@@ -2903,6 +2939,7 @@ void UDistributionVectorUniformCurve::SetTangents(INT SubIndex, INT KeyIndex, FL
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UDistributionVectorUniformCurve::UsingLegacyInterpMethod() const
 {
@@ -2920,6 +2957,7 @@ void UDistributionVectorUniformCurve::UpgradeInterpMethod()
 		bIsDirty = TRUE;
 	}
 }
+#endif
 
 
 void UDistributionVectorUniformCurve::LockAndMirror(FTwoVectors& Val)
@@ -2998,6 +3036,7 @@ void UDistributionVectorUniformCurve::GetRange(FVector& OutMin, FVector& OutMax)
 //
 //	UDistributionVectorUniformRange
 //
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UDistributionVectorUniformRange::PostLoad()
 {
 	Super::PostLoad();
@@ -3016,19 +3055,19 @@ FVector	UDistributionVectorUniformRange::GetValue(FLOAT F, UObject* Data, INT La
 	FLOAT fY;
 	FLOAT fZ;
 
-	INT MaxOrMin = appRound(DIST_GET_RANDOM_VALUE(InRandomStream));
+	INT MaxOrMin = appRound(GetDistributionRandomFraction(InRandomStream));
 
 	if (MaxOrMin == 0)
 	{
-		fX = MaxHigh.X + (MaxLow.X - MaxHigh.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-		fY = MaxHigh.Y + (MaxLow.Y - MaxHigh.Y) * DIST_GET_RANDOM_VALUE(InRandomStream);
-		fZ = MaxHigh.Z + (MaxLow.Z - MaxHigh.Z) * DIST_GET_RANDOM_VALUE(InRandomStream);
+		fX = MaxHigh.X + (MaxLow.X - MaxHigh.X) * GetDistributionRandomFraction(InRandomStream);
+		fY = MaxHigh.Y + (MaxLow.Y - MaxHigh.Y) * GetDistributionRandomFraction(InRandomStream);
+		fZ = MaxHigh.Z + (MaxLow.Z - MaxHigh.Z) * GetDistributionRandomFraction(InRandomStream);
 	}
 	else
 	{
-		fX = MinHigh.X + (MinLow.X - MinHigh.X) * DIST_GET_RANDOM_VALUE(InRandomStream);
-		fY = MinHigh.Y + (MinLow.Y - MinHigh.Y) * DIST_GET_RANDOM_VALUE(InRandomStream);
-		fZ = MinHigh.Z + (MinLow.Z - MinHigh.Z) * DIST_GET_RANDOM_VALUE(InRandomStream);
+		fX = MinHigh.X + (MinLow.X - MinHigh.X) * GetDistributionRandomFraction(InRandomStream);
+		fY = MinHigh.Y + (MinLow.Y - MinHigh.Y) * GetDistributionRandomFraction(InRandomStream);
+		fZ = MinHigh.Z + (MinLow.Z - MinHigh.Z) * GetDistributionRandomFraction(InRandomStream);
 	}
 
 	return FVector(fX, fY, fZ);
@@ -3298,13 +3337,19 @@ void UDistributionVectorUniformRange::GetRange(FVector& OutMin, FVector& OutMax)
 	if (MinLow.Z > OutMax.Z)		OutMax.Z = MinLow.Z;
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	UDistributionFloatParameterBase implementation
 -----------------------------------------------------------------------------*/
 void UDistributionFloatParameterBase::GetOutRange(float &MinOut,float &MaxOut)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Super::GetOutRange(MinOut, MaxOut);
+#else
 	MinOut = MinOutput;
 	MaxOut = MaxOutput;
+#endif
 }
 
 //
@@ -3342,6 +3387,9 @@ FLOAT UDistributionFloatParameterBase::GetValue( FLOAT F, UObject* Data, class F
 
 void UDistributionVectorParameterBase::GetOutRange(float &MinOut,float &MaxOut)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Super::GetOutRange(MinOut, MaxOut);
+#else
 	FVector LocalMax = MaxOutput;
 	FVector LocalMin = MinInput;
 
@@ -3375,6 +3423,7 @@ void UDistributionVectorParameterBase::GetOutRange(float &MinOut,float &MaxOut)
 
 	MinOut = LocalMin2.GetMin();
 	MaxOut = LocalMax2.GetMax();
+#endif
 }
 
 FVector UDistributionVectorParameterBase::GetValue( FLOAT F, UObject* Data, INT Extreme, class FRandomStream* InRandomStream )
@@ -3442,3 +3491,69 @@ FVector UDistributionVectorParameterBase::GetValue( FLOAT F, UObject* Data, INT 
 	return Output;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UDistributionFloatConstant) == 0x54);
+static_assert(sizeof(UDistributionFloatConstantCurve) == 0x60);
+static_assert(sizeof(UDistributionFloatParameterBase) == 0x70);
+static_assert(sizeof(UDistributionFloatUniform) == 0x58);
+static_assert(sizeof(UDistributionFloatUniformCurve) == 0x60);
+static_assert(sizeof(UDistributionVectorConstant) == 0x64);
+static_assert(sizeof(UDistributionVectorConstantCurve) == 0x68);
+static_assert(sizeof(UDistributionVectorParameterBase) == 0xa0);
+static_assert(sizeof(UDistributionVectorUniform) == 0x70);
+static_assert(sizeof(UDistributionVectorUniformCurve) == 0x6c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassDistributionFloatConstant()
+{
+	return UDistributionFloatConstant::StaticClass();
+}
+
+UClass* StaticClassDistributionFloatConstantCurve()
+{
+	return UDistributionFloatConstantCurve::StaticClass();
+}
+
+UClass* StaticClassDistributionFloatParameterBase()
+{
+	return UDistributionFloatParameterBase::StaticClass();
+}
+
+UClass* StaticClassDistributionFloatUniform()
+{
+	return UDistributionFloatUniform::StaticClass();
+}
+
+UClass* StaticClassDistributionFloatUniformCurve()
+{
+	return UDistributionFloatUniformCurve::StaticClass();
+}
+
+UClass* StaticClassDistributionVectorConstant()
+{
+	return UDistributionVectorConstant::StaticClass();
+}
+
+UClass* StaticClassDistributionVectorConstantCurve()
+{
+	return UDistributionVectorConstantCurve::StaticClass();
+}
+
+UClass* StaticClassDistributionVectorParameterBase()
+{
+	return UDistributionVectorParameterBase::StaticClass();
+}
+
+UClass* StaticClassDistributionVectorUniform()
+{
+	return UDistributionVectorUniform::StaticClass();
+}
+
+UClass* StaticClassDistributionVectorUniformCurve()
+{
+	return UDistributionVectorUniformCurve::StaticClass();
+}
+
+}
+#endif

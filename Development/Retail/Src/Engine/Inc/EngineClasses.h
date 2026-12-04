@@ -15432,11 +15432,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 };
 
 class UDistributionFloatUniform : public UDistributionFloat
@@ -15579,11 +15581,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 };
 
 class UDistributionFloatUniformRange : public UDistributionFloat
@@ -15805,11 +15809,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 
 	// DistributionVector interface
 	virtual	void	GetRange(FVector& OutMin, FVector& OutMax);
@@ -16027,11 +16033,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 	
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 
 	virtual void	LockAndMirror(FTwoVectors& Val);
 

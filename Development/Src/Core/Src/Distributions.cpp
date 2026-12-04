@@ -4,9 +4,18 @@
 =============================================================================*/
 
 #include "CorePrivate.h"
+#include "DistributionRandom.h"
 
 IMPLEMENT_CLASS(UDistributionFloat);
 IMPLEMENT_CLASS(UDistributionVector);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UDistributionFloat) == 0x50);
+static_assert(sizeof(UDistributionVector) == 0x50);
+static_assert(sizeof(FRawDistribution) == 0x18);
+static_assert(offsetof(FRawDistributionFloat, Distribution) == 0x18);
+static_assert(offsetof(FRawDistributionVector, Distribution) == 0x18);
+#endif
 
 DWORD GDistributionType = 1;
 #define GLookupTableMaxFrames 100
@@ -29,9 +38,11 @@ void FRawDistribution::GetValue1(FLOAT Time, FLOAT* Value, INT Extreme, class FR
 	case RDO_Random:
 		GetValue1Random(Time,Value,InRandomStream);
 		break;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	case RDO_RandomRange:
 		GetValue1RandomRange(Time,Value,InRandomStream);
 		break;
+#endif
 	default: // compiler complains
 		checkSlow(0);
 		*Value = 0.0f;
@@ -52,9 +63,11 @@ void FRawDistribution::GetValue3(FLOAT Time, FLOAT* Value, INT Extreme, class FR
 	case RDO_Random:
 		GetValue3Random(Time,Value,InRandomStream);
 		break;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	case RDO_RandomRange:
 		GetValue3RandomRange(Time,Value,InRandomStream);
 		break;
+#endif
 	default: // compiler complains
 		checkSlow(0);
 		*Value = 0.0f;
@@ -68,8 +81,13 @@ void FRawDistribution::GetValue1Extreme(FLOAT Time, FLOAT* InValue, INT Extreme,
 	const LOOKUPVALUE* Entry1;
 	const LOOKUPVALUE* Entry2;
 	FLOAT LerpAlpha = 0.0f;
-	FLOAT RandValue = DIST_GET_RANDOM_VALUE(InRandomStream);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GetEntry(Time, Entry1, Entry2, LerpAlpha);
+	const FLOAT RandValue = Extreme == 0 ? GetDistributionRandomFraction(InRandomStream) : 0.0f;
+#else
+	FLOAT RandValue = GetDistributionRandomFraction(InRandomStream);
 	GetEntry( Time, Entry1, Entry2, LerpAlpha );
+#endif
 	const LOOKUPVALUE* RESTRICT NewEntry1 = Entry1;
 	const LOOKUPVALUE* RESTRICT NewEntry2 = Entry2;
 	INT InitialElement = ((Extreme > 0) || ((Extreme == 0) && (RandValue > 0.5f)));
@@ -82,8 +100,13 @@ void FRawDistribution::GetValue3Extreme(FLOAT Time, FLOAT* InValue, INT Extreme,
 	const LOOKUPVALUE* Entry1;
 	const LOOKUPVALUE* Entry2;
 	FLOAT LerpAlpha = 0.0f;
-	FLOAT RandValue = DIST_GET_RANDOM_VALUE(InRandomStream);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GetEntry(Time, Entry1, Entry2, LerpAlpha);
+	const FLOAT RandValue = Extreme == 0 ? GetDistributionRandomFraction(InRandomStream) : 0.0f;
+#else
+	FLOAT RandValue = GetDistributionRandomFraction(InRandomStream);
 	GetEntry( Time, Entry1, Entry2, LerpAlpha );
+#endif
 	const LOOKUPVALUE* RESTRICT NewEntry1 = Entry1;
 	const LOOKUPVALUE* RESTRICT NewEntry2 = Entry2;
 	INT InitialElement = ((Extreme > 0) || ((Extreme == 0) && (RandValue > 0.5f)));
@@ -102,7 +125,7 @@ void FRawDistribution::GetValue1Random(FLOAT Time, FLOAT* InValue, class FRandom
 	const LOOKUPVALUE* Entry1;
 	const LOOKUPVALUE* Entry2;
 	FLOAT LerpAlpha = 0.0f;
-	FLOAT RandValue = DIST_GET_RANDOM_VALUE(InRandomStream);
+	FLOAT RandValue = GetDistributionRandomFraction(InRandomStream);
 	GetEntry( Time, Entry1, Entry2, LerpAlpha );
 	const LOOKUPVALUE* RESTRICT NewEntry1 = Entry1;
 	const LOOKUPVALUE* RESTRICT NewEntry2 = Entry2;
@@ -114,14 +137,26 @@ void FRawDistribution::GetValue1Random(FLOAT Time, FLOAT* InValue, class FRandom
 
 void FRawDistribution::GetValue3Random(FLOAT Time, FLOAT* InValue, class FRandomStream* InRandomStream)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const LOOKUPVALUE* Entry1;
+	const LOOKUPVALUE* Entry2;
+	FLOAT Alpha = 0.0f;
+	GetEntry(Time, Entry1, Entry2, Alpha);
+	for (INT Axis = 0; Axis < 3; ++Axis)
+	{
+		const FLOAT Min = Lerp(Entry1[Axis], Entry2[Axis], Alpha);
+		const FLOAT Max = Lerp(Entry1[Axis + 3], Entry2[Axis + 3], Alpha);
+		InValue[Axis] = Min + (Max - Min) * GetDistributionRandomFraction(InRandomStream);
+	}
+#else
 	FLOAT* RESTRICT Value = InValue;
 	const LOOKUPVALUE* Entry1;
 	const LOOKUPVALUE* Entry2;
 	FLOAT LerpAlpha = 0.0f;
 	FVector RandValues(
-		DIST_GET_RANDOM_VALUE(InRandomStream),
-		DIST_GET_RANDOM_VALUE(InRandomStream),
-		DIST_GET_RANDOM_VALUE(InRandomStream)
+		GetDistributionRandomFraction(InRandomStream),
+		GetDistributionRandomFraction(InRandomStream),
+		GetDistributionRandomFraction(InRandomStream)
 		);
 	GetEntry( Time, Entry1, Entry2, LerpAlpha );
 	const LOOKUPVALUE* RESTRICT NewEntry1 = Entry1;
@@ -263,8 +298,10 @@ void FRawDistribution::GetValue3Random(FLOAT Time, FLOAT* InValue, class FRandom
 		}
 
 	}
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void FRawDistribution::GetValue1RandomRange(FLOAT Time, FLOAT* InValue, class FRandomStream* InRandomStream)
 {
 	//@todo. Implement this when baking of UniformRange is supported
@@ -274,6 +311,8 @@ void FRawDistribution::GetValue3RandomRange(FLOAT Time, FLOAT* InValue, class FR
 {
 	//@todo. Implement this when baking of UniformRange is supported
 }
+
+#endif
 
 /**
  * Calcuate the float or vector value at the given time 
@@ -745,10 +784,12 @@ void FRawDistributionVector::Initialize()
 	Op = Distribution->GetOperation();
 	LookupTableNumElements = (Op == RDO_None) ? 1 : 2;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Type = 0;
 	DIST_SET_LOCKFLAG_0(Distribution->GetLockFlags(0), Type);
 	DIST_SET_LOCKFLAG_1(Distribution->GetLockFlags(1), Type);
 	DIST_SET_UNIFORMCURVE(Distribution->IsUniformCurve(), Type);
+#endif
 
 	// store our min/max as the first 2 values in the table
 	// note that there is only one element per entry here
@@ -811,7 +852,11 @@ FVector FRawDistributionVector::GetValue(FLOAT F, UObject* Data, INT Extreme, cl
 	check(LookupTable.Num());
 
 	FVector Value;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FRawDistribution::GetValue3(F, &Value.X, 0, InRandomStream);
+#else
 	FRawDistribution::GetValue3(F, &Value.X, Extreme, InRandomStream);
+#endif
 	return Value;
 }
 
