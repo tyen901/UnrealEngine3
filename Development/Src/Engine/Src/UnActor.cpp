@@ -17,6 +17,9 @@
 #include "UnStatChart.h"
 #include "BSPOps.h"
 #include "EngineAnimClasses.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+#endif
 
 /**
  * PERF_ISSUE_FINDER
@@ -954,12 +957,111 @@ INT* AReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* R
 	return Ptr;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(APlayerReplicationInfo) == 0x258);
+static_assert(offsetof(APlayerReplicationInfo, Score) == 0x1c0);
+static_assert(offsetof(APlayerReplicationInfo, PlayerAlias) == 0x1e0);
+static_assert(offsetof(APlayerReplicationInfo, Team) == 0x1fc);
+static_assert(offsetof(APlayerReplicationInfo, ExactPing) == 0x238);
+static_assert(offsetof(APlayerReplicationInfo, UniqueId) == 0x248);
+
+namespace
+{
+const Native* FindPlayerReplicationInfoNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intAPlayerReplicationInfoexecGetTeamNum"), static_cast<Native>(&APlayerReplicationInfo::execGetTeamNum) },
+		{ TEXT("intAPlayerReplicationInfoexecUpdatePing"), static_cast<Native>(&APlayerReplicationInfo::execUpdatePing) },
+		{ TEXT("intAPlayerReplicationInfoexecGetPlayerAlias"), static_cast<Native>(&APlayerReplicationInfo::execGetPlayerAlias) },
+		{ TEXT("intAPlayerReplicationInfoexecAreUniqueNetIdsEqual"), static_cast<Native>(&APlayerReplicationInfo::execAreUniqueNetIdsEqual) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailPlayerReplicationInfoRegistrant(INT& Lookup)
+{
+	APlayerReplicationInfo::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPlayerReplicationInfoNative);
+}
+
+FString APlayerReplicationInfo::GetPlayerAlias()
+{
+	return PlayerAlias.Len() != 0 ? PlayerAlias : PlayerName;
+}
+
+UBOOL APlayerReplicationInfo::AreUniqueNetIdsEqual(APlayerReplicationInfo* OtherPRI) const
+{
+	return OtherPRI != NULL && UniqueId == OtherPRI->UniqueId;
+}
+
+void APlayerReplicationInfo::execGetPlayerAlias(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FString*>(Result) = GetPlayerAlias();
+}
+
+void APlayerReplicationInfo::execAreUniqueNetIdsEqual(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(APlayerReplicationInfo, OtherPRI);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = AreUniqueNetIdsEqual(OtherPRI);
+}
+#endif
+
 INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	checkSlow(StaticClass()->ClassFlags & CLASS_NativeReplication);
 
 	Ptr = Super::GetOptimizedRepList(Recent,Retire,Ptr,Map,Channel);
 	
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Role == ROLE_Authority && bNetDirty)
+	{
+		DOREP(PlayerReplicationInfo,Score);
+		DOREP(PlayerReplicationInfo,Deaths);
+		DOREP(PlayerReplicationInfo,bHasFlag);
+		if (!bNetOwner)
+		{
+			DOREP(PlayerReplicationInfo,Ping);
+			DOREP(PlayerReplicationInfo,PacketLoss);
+		}
+		DOREP(PlayerReplicationInfo,PlayerLocationHint);
+		DOREP(PlayerReplicationInfo,PlayerName);
+		DOREP(PlayerReplicationInfo,PlayerAlias);
+		DOREP(PlayerReplicationInfo,Team);
+		DOREP(PlayerReplicationInfo,TeamId);
+		DOREP(PlayerReplicationInfo,bAdmin);
+		DOREP(PlayerReplicationInfo,bIsFemale);
+		DOREP(PlayerReplicationInfo,bIsSpectator);
+		DOREP(PlayerReplicationInfo,bOnlySpectator);
+		DOREP(PlayerReplicationInfo,bWaitingPlayer);
+		DOREP(PlayerReplicationInfo,bReadyToPlay);
+		DOREP(PlayerReplicationInfo,bOutOfLives);
+		DOREP(PlayerReplicationInfo,bControllerVibrationAllowed);
+		DOREP(PlayerReplicationInfo,StartTime);
+		DOREP(PlayerReplicationInfo,UniqueId);
+		if (bNetInitial)
+		{
+			DOREP(PlayerReplicationInfo,PlayerId);
+			DOREP(PlayerReplicationInfo,bBot);
+			DOREP(PlayerReplicationInfo,StartTime);
+			DOREP(PlayerReplicationInfo,bIsInactive);
+		}
+	}
+#else
 	if (bNetDirty)
 	{
 		DOREP(PlayerReplicationInfo,Score);
@@ -989,6 +1091,7 @@ INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirem
 			DOREP(PlayerReplicationInfo,bIsInactive);
 		}
 	}
+#endif
 
 	return Ptr;
 }

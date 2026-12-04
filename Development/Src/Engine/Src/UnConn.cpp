@@ -1370,6 +1370,7 @@ void UNetConnection::Tick()
 				FLOAT ModifiedLag = BestLag + 1.2f * PktLoss;
 				Actor->myHUD->bShowBadConnectionAlert = !InternalAck && ((ModifiedLag>0.8 || CurrentNetSpeed * (1 - PktLoss)<2000) && ActorChannels.FindRef(Actor) || Driver->InPackets < 2); 
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (Actor->PlayerReplicationInfo != NULL)
 			{
 				// Track Ping and PktLoss
@@ -1416,6 +1417,7 @@ void UNetConnection::Tick()
 					Actor->PlayerReplicationInfo->StatMaxOutBPS = OutBPS;
 				}
 			}
+#endif
 		}
 
 		// Init counters.

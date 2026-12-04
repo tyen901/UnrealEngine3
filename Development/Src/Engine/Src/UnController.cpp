@@ -2920,7 +2920,7 @@ USoundCue* APlayerController::CreateTTSSoundCue( const FString& SpokenText, clas
 {
 	//@see USeqAct_Speak::InitSpeakSoundCue
 	USoundCue* SoundCueTTS = NULL;
-#if WITH_TTS
+#if WITH_TTS && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if( GEngine && GEngine->Client )
 	{
 		UAudioDevice* AudioDevice = GEngine->Client->GetAudioDevice();

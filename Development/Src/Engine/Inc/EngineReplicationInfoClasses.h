@@ -132,6 +132,43 @@ class APlayerReplicationInfo : public AReplicationInfo
 {
 public:
     //## BEGIN PROPS PlayerReplicationInfo
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT Score;
+    FLOAT Deaths;
+    BYTE Ping;
+    BYTE PacketLoss;
+    AActor* PlayerLocationHint;
+    INT NumLives;
+    FStringNoInit PlayerName;
+    FStringNoInit PlayerAlias;
+    FStringNoInit OldName;
+    INT PlayerId;
+    class ATeamInfo* Team;
+    INT TeamId;
+    BITFIELD bAdmin:1;
+    BITFIELD bIsFemale:1;
+    BITFIELD bIsSpectator:1;
+    BITFIELD bOnlySpectator:1;
+    BITFIELD bWaitingPlayer:1;
+    BITFIELD bReadyToPlay:1;
+    BITFIELD bOutOfLives:1;
+    BITFIELD bBot:1;
+    BITFIELD bHasFlag:1;
+    BITFIELD bHasBeenWelcomed:1;
+    BITFIELD bIsInactive:1;
+    BITFIELD bFromPreviousLevel:1;
+    BITFIELD bControllerVibrationAllowed:1;
+    INT StartTime;
+    FStringNoInit StringDead;
+    FStringNoInit StringSpectating;
+    FStringNoInit StringUnknown;
+    INT Kills;
+    UClass* GameMessageClass;
+    FLOAT ExactPing;
+    FStringNoInit SavedNetworkAddress;
+    FUniqueNetId UniqueId;
+    FAutomatedTestingDatum AutomatedTestingData;
+#else
     FLOAT Score;
     INT Deaths;
     BYTE Ping;
@@ -173,10 +210,17 @@ public:
     INT StatMaxOutBPS;
     INT StatAvgOutBPS;
     class UTexture2D* Avatar;
+#endif
     //## END PROPS PlayerReplicationInfo
 
     void UpdatePing(FLOAT TimeStamp);
     virtual BYTE GetTeamNum();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    virtual FString GetPlayerAlias();
+    UBOOL AreUniqueNetIdsEqual(APlayerReplicationInfo* OtherPRI) const;
+    DECLARE_FUNCTION(execGetPlayerAlias);
+    DECLARE_FUNCTION(execAreUniqueNetIdsEqual);
+#endif
     DECLARE_FUNCTION(execUpdatePing)
     {
         P_GET_FLOAT(TimeStamp);
