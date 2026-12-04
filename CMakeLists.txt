@@ -613,6 +613,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UIComponent.cpp"
         "${stock_ue3}/Engine/Src/UICompDrawImage.cpp"
         "${stock_ue3}/Engine/Src/UIImage.cpp"
+        "${stock_ue3}/Engine/Src/UIPanel.cpp"
         "${stock_ue3}/Engine/Src/UIButton.cpp"
         "${stock_ue3}/Engine/Src/UITabControl.cpp"
         "${stock_ue3}/Engine/Src/ScopedObjectStateChange.cpp"

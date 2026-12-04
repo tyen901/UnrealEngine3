@@ -135,6 +135,7 @@ protected:
 		UUISkin* ActiveSkin = NULL, UBOOL bClearExistingValue = FALSE);
 
 private:
+	friend class UUIPanel;
 	void ApplyImageStyle(UUIStyle_Image* Style);
 	void RefreshImageStyle();
 };
