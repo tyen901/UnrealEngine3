@@ -16,18 +16,14 @@ namespace SubstanceAir
 #include "SubstanceAirTextureClasses.h"
 #endif // WITH_SUBSTANCE_AIR
 
-IMPLEMENT_CLASS(UMaterialExpressionTextureSample);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
-IMPLEMENT_CLASS(UMaterialExpressionTextureCoordinate);
 IMPLEMENT_CLASS(UMaterialExpressionDotProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
 IMPLEMENT_CLASS(UMaterialExpressionClamp);
-IMPLEMENT_CLASS(UMaterialExpressionTime);
 IMPLEMENT_CLASS(UMaterialExpressionCameraVector);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionReflectionVector);
-IMPLEMENT_CLASS(UMaterialExpressionPanner);
 IMPLEMENT_CLASS(UMaterialExpressionRotator);
 IMPLEMENT_CLASS(UMaterialExpressionSine);
 IMPLEMENT_CLASS(UMaterialExpressionCosine);
@@ -77,12 +73,10 @@ IMPLEMENT_CLASS(UMaterialExpressionPower);
 IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
 IMPLEMENT_CLASS(UMaterialExpressionIf);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
-IMPLEMENT_CLASS(UMaterialExpressionOneMinus);
 IMPLEMENT_CLASS(UMaterialExpressionSceneTexture);
 IMPLEMENT_CLASS(UMaterialExpressionSceneDepth);
 IMPLEMENT_CLASS(UMaterialExpressionTransform);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
-IMPLEMENT_CLASS(UMaterialExpressionComment);
 IMPLEMENT_CLASS(UMaterialExpressionFresnel);
 IMPLEMENT_CLASS(UMaterialExpressionFontSample);
 IMPLEMENT_CLASS(UMaterialExpressionFontSampleParameter);
@@ -411,9 +405,6 @@ FString UMaterialExpressionTextureSample::GetInputName(INT InputIndex) const
 	return TEXT("");
 }
 
-//
-//	UMaterialExpressionTextureSample::Compile
-//
 INT UMaterialExpressionTextureSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (Texture || TextureObject.Expression)
@@ -484,31 +475,6 @@ INT UMaterialExpressionTextureSample::Compile(FMaterialCompiler* Compiler, INT O
 			return Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
 		}
 	}
-}
-
-INT UMaterialExpressionTextureSample::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-/**
- * Replaces references to the passed in expression with references to a different expression or NULL.
- * @param	OldExpression		Expression to find reference to.
- * @param	NewExpression		Expression to replace reference with.
- */
-void UMaterialExpressionTextureSample::SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression)
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinates, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionTextureSample::GetCaption
-//
-
-FString UMaterialExpressionTextureSample::GetCaption() const
-{
-	return TEXT("Texture Sample");
 }
 
 /**
@@ -1377,34 +1343,6 @@ void UMaterialExpressionClamp::SwapReferenceTo( UMaterialExpression* OldExpressi
 }
 
 //
-//	UMaterialExpressionTextureCoordinate::Compile
-//
-
-INT UMaterialExpressionTextureCoordinate::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// Depending on whether we have U and V scale values that differ, we can perform a multiply by either
-	// a scalar or a float2.  These tiling values are baked right into the shader node, so they're always
-	// known at compile time.
-	if( Abs( UTiling - VTiling ) > SMALL_NUMBER )
-	{
-		return Compiler->Mul(Compiler->TextureCoordinate(CoordinateIndex, UnMirrorU, UnMirrorV),Compiler->Constant2(UTiling, VTiling));
-	}
-	else
-	{
-		return Compiler->Mul(Compiler->TextureCoordinate(CoordinateIndex, UnMirrorU, UnMirrorV),Compiler->Constant(UTiling));
-	}
-}
-
-//
-//	UMaterialExpressionTextureCoordinate::GetCaption
-//
-
-FString UMaterialExpressionTextureCoordinate::GetCaption() const
-{
-	return TEXT("TexCoord");
-}
-
-//
 //	UMaterialExpressionDotProduct::Compile
 //
 
@@ -1487,24 +1425,6 @@ void UMaterialExpressionCrossProduct::SwapReferenceTo( UMaterialExpression* OldE
 }
 
 //
-//	UMaterialExpressionTime::Compile
-//
-
-INT UMaterialExpressionTime::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return bIgnorePause ? Compiler->RealTime() : Compiler->GameTime();
-}
-
-//
-//	UMaterialExpressionTime::GetCaption
-//
-
-FString UMaterialExpressionTime::GetCaption() const
-{
-	return TEXT("Time");
-}
-
-//
 //	UMaterialExpressionCameraVector::Compile
 //
 
@@ -1556,40 +1476,6 @@ INT UMaterialExpressionReflectionVector::Compile(FMaterialCompiler* Compiler, IN
 FString UMaterialExpressionReflectionVector::GetCaption() const
 {
 	return TEXT("Reflection Vector");
-}
-
-//
-//	UMaterialExpressionPanner::Compile
-//
-
-INT UMaterialExpressionPanner::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT Arg1 = Compiler->PeriodicHint(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(SpeedX)));
-	INT Arg2 = Compiler->PeriodicHint(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(SpeedY)));
-	INT Arg3 = Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
-	return Compiler->Add(
-			Compiler->AppendVector(
-				Arg1,
-				Arg2
-				),
-			Arg3
-			);
-}
-
-void UMaterialExpressionPanner::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinate, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Time, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionPanner::GetCaption
-//
-
-FString UMaterialExpressionPanner::GetCaption() const
-{
-	return TEXT("Panner");
 }
 
 //
@@ -3053,26 +2939,6 @@ FString UMaterialExpressionOcclusionPercentage::GetCaption() const
 	return TEXT("OcclusionPercentage");
 }	
 
-INT UMaterialExpressionOneMinus::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing 1-x input"));
-	}
-	return Compiler->Sub(Compiler->Constant(1.0f),Input.Compile(Compiler));
-}
-
-FString UMaterialExpressionOneMinus::GetCaption() const
-{
-	return TEXT("1-x");
-}
-
-void UMaterialExpressionOneMinus::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
 /**
  * Creates the new shader code chunk needed for the Abs expression
  *
@@ -3275,18 +3141,6 @@ void UMaterialExpressionTransformPosition::SwapReferenceTo( UMaterialExpression*
 {
 	Super::SwapReferenceTo( OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionComment
-///////////////////////////////////////////////////////////////////////////////
-
-/**
- * Text description of this expression.
- */
-FString UMaterialExpressionComment::GetCaption() const
-{
-	return TEXT("Comment");
 }
 
 /**

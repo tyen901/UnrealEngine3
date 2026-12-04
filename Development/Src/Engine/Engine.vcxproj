@@ -131,6 +131,7 @@
     <ClCompile Include="Src\Material.cpp" />
     <ClCompile Include="Src\MaterialExpressionCore.cpp" />
     <ClCompile Include="Src\MaterialExpressionMath.cpp" />
+    <ClCompile Include="Src\MaterialExpressionSampling.cpp" />
     <ClCompile Include="Src\MaterialExpressions.cpp" />
     <ClCompile Include="Src\MaterialInstance.cpp" />
     <ClCompile Include="Src\MaterialInstanceConstant.cpp" />

@@ -471,13 +471,21 @@ public:
 	 * Text description of this expression.
 	 */
 	virtual FString GetCaption() const;
+};
 
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
+class UMaterialExpressionCompound : public UMaterialExpression
+{
+public:
+    //## BEGIN PROPS MaterialExpressionCompound
+    TArrayNoInit<class UMaterialExpression*> MaterialExpressions;
+    FStringNoInit Caption;
+    BITFIELD bExpanded:1;
+    SCRIPT_ALIGN;
+    //## END PROPS MaterialExpressionCompound
+
+    DECLARE_CLASS(UMaterialExpressionCompound,UMaterialExpression,0,Engine)
+	virtual void SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression = NULL);
+	virtual FString GetCaption() const;
 };
 
 class UMaterialExpressionComponentMask : public UMaterialExpression
@@ -1900,11 +1908,6 @@ public:
 	 * @param	NewExpression		Expression to replace reference with.
 	 */
 	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
-
-	/**
-	 * @return TRUE if the expression preview needs realtime update
-     */
-	virtual UBOOL NeedsRealtimePreview() { return Time.Expression==NULL && (SpeedX != 0.f || SpeedY != 0.f); }
 };
 
 class UMaterialExpressionParameter : public UMaterialExpression
@@ -2488,14 +2491,13 @@ class UMaterialExpressionTextureCoordinate : public UMaterialExpression
 public:
     //## BEGIN PROPS MaterialExpressionTextureCoordinate
     INT CoordinateIndex;
+    FLOAT Tiling_DEPRECATED;
     FLOAT UTiling;
     FLOAT VTiling;
-    BITFIELD UnMirrorU:1;
-    BITFIELD UnMirrorV:1;
-    SCRIPT_ALIGN;
     //## END PROPS MaterialExpressionTextureCoordinate
 
     DECLARE_CLASS(UMaterialExpressionTextureCoordinate,UMaterialExpression,0,Engine)
+	virtual void Serialize(FArchive& Ar);
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
 	virtual FString GetCaption() const;
 };
@@ -2519,39 +2521,15 @@ public:
     //## BEGIN PROPS MaterialExpressionTextureSample
     class UTexture* Texture;
     FExpressionInput Coordinates;
-    FExpressionInput TextureObject;
     //## END PROPS MaterialExpressionTextureSample
 
     DECLARE_CLASS(UMaterialExpressionTextureSample,UMaterialExpression,0,Engine)
-	UBOOL CanEditChange(const UProperty* InProperty) const;
-
-	virtual const TArray<FExpressionInput*> GetInputs();
-	virtual FExpressionInput* GetInput(INT InputIndex);
-	virtual FString GetInputName(INT InputIndex) const;
+	virtual void SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression = NULL);
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual INT GetWidth() const;
 	virtual FString GetCaption() const;
 	virtual INT GetLabelPadding() { return 8; }
-	
-	/**
-	 * Updates the material's cached reference to the resource for a given texture.
-	 * @param Texture - The UTexture which has a new FTexture.
-	 */
-	void UpdateTextureResource(class UTexture* Texture);
-
-	/**
-	 * Replaces references to the passed in expression with references to a different expression or NULL.
-	 * @param	OldExpression		Expression to find reference to.
-	 * @param	NewExpression		Expression to replace reference with.
-	 */
-	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
-
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
 };
 
 class UMaterialExpressionDepthBiasBlend : public UMaterialExpressionTextureSample
@@ -2878,11 +2856,6 @@ public:
     DECLARE_CLASS(UMaterialExpressionTime,UMaterialExpression,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
 	virtual FString GetCaption() const;
-
-	/**
-	 * @return TRUE if the expression preview needs realtime update
-     */
-	virtual UBOOL NeedsRealtimePreview() { return TRUE; }
 };
 
 class UMaterialExpressionTransform : public UMaterialExpression
@@ -4726,6 +4699,7 @@ AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetParent);
 	UMaterialExpressionClamp::StaticClass(); \
 	UMaterialExpressionComment::StaticClass(); \
 	UMaterialExpressionComponentMask::StaticClass(); \
+	UMaterialExpressionCompound::StaticClass(); \
 	UMaterialExpressionConstant::StaticClass(); \
 	UMaterialExpressionConstant2Vector::StaticClass(); \
 	UMaterialExpressionConstant3Vector::StaticClass(); \
