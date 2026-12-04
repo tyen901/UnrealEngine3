@@ -863,7 +863,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc")
-    set(RETAIL_FFMPEG_ROOT "" CACHE PATH "Install prefix for the pinned Win32 FFmpeg shared build")
+    set(RETAIL_FFMPEG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/FFmpeg/Win32"
+        CACHE PATH "Install prefix for Win32 FFmpeg")
     find_path(retail_ffmpeg_headers NAMES libavformat/avformat.h
         PATHS "${RETAIL_FFMPEG_ROOT}/include" NO_DEFAULT_PATH NO_CACHE REQUIRED)
     foreach(ffmpeg_spec IN ITEMS avformat:61 avcodec:61 avutil:59 swresample:5)
