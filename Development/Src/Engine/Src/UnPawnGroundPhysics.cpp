@@ -5,10 +5,45 @@
 
 #include "EnginePrivate.h"
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-FLOAT APawn::GetWalkingFriction() const
+namespace
 {
-	return PhysicsVolume->GroundFriction;
+UBOOL ConsumeFallingRootMotion(APawn& Pawn, FLOAT DeltaTime)
+{
+	USkeletalMeshComponent* Mesh = Pawn.Mesh;
+	if (!Mesh || Mesh->PreviousRMM == RMM_Ignore || Pawn.bForceRegularVelocity)
+	{
+		return FALSE;
+	}
+
+	const BYTE Mode = Mesh->RootMotionMode;
+	if (Mode != RMM_Velocity && Mode != RMM_Accel)
+	{
+		return FALSE;
+	}
+	if (Pawn.bForceRMVelocity)
+	{
+		Pawn.Velocity = Pawn.RMVelocity;
+		return TRUE;
+	}
+
+	if (Mode == RMM_Accel)
+	{
+		const FVector Translation = Mesh->RootMotionDelta.GetTranslation();
+		const FLOAT InverseTime = 1.0f / DeltaTime;
+		Pawn.Velocity.X = Translation.X * InverseTime;
+		Pawn.Velocity.Y = Translation.Y * InverseTime;
+		Pawn.Acceleration = FVector::ZeroVector;
+		Pawn.RMVelocity = Pawn.Velocity;
+	}
+	Mesh->RootMotionDelta.SetTranslation(FVector::ZeroVector);
+	return TRUE;
+}
+}
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+APawn::FWalkingFrameInputs APawn::GetWalkingFrameInputs() const
+{
+	return {PhysicsVolume->GroundFriction, FALSE, FALSE};
 }
 
 void APawn::UpdateWalkingSupport(const FCheckResult& Hit)
@@ -76,7 +111,8 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 	Acceleration.Z = 0.f;
 	FVector AccelDir = Acceleration.IsZero() ? Acceleration : Acceleration.SafeNormal();
 #if UE3_RETAIL_NATIVE_LOOKUP
-	CalcVelocity(AccelDir, deltaTime, GroundSpeed, GetWalkingFriction(), 0, 1, 0);
+	const FWalkingFrameInputs Walking = GetWalkingFrameInputs();
+	CalcVelocity(AccelDir, deltaTime, GroundSpeed, Walking.Friction, 0, 1, 0);
 #else
 	CalcVelocity(AccelDir, deltaTime, GroundSpeed, PhysicsVolume->GroundFriction, 0, 1, 0);
 #endif
@@ -86,7 +122,11 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 	// cause the zone velocity to have too much of an effect at fast frame rates
 	// @todo actually clamp this ^^
 	FVector DesiredMove = Velocity;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if ( Walking.bApplyZoneVelocityUnconditionally || PhysicsVolume->bVelocityAffectsWalking )
+#else
 	if ( PhysicsVolume->bVelocityAffectsWalking )
+#endif
 	{
 		DesiredMove += PhysicsVolume->GetZoneVelocityForActor(this) * 25.f * deltaTime;
 	}
@@ -264,6 +304,14 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 		}
 
 		FLOAT FloorDist;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (NewBase && Walking.bUseStepSupport)
+		{
+			Hit.Time = 0.1f;
+			FloorDist = MAXFLOORDIST;
+		}
+		else
+#endif
 		if (!NewBase && bZeroDelta && Base && Base->bWorldGeometry &&
 			RelativeLocation == Location - Base->Location && !bForceFloorCheck)
 		{
@@ -399,6 +447,7 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 #if UE3_RETAIL_NATIVE_LOOKUP
 			if (!bMustJump && bCanJump && !bCheckedFall && Controller && Controller->IsProbing(NAME_MayFall))
 			{
+				bCheckedFall = TRUE;
 				Controller->eventMayFall();
 			}
 #else
@@ -423,7 +472,11 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 #if !UE3_RETAIL_NATIVE_LOOKUP
 				bRejectMove ||
 #endif
-				(!bJustTeleported && !bMustJump && (!bCanJump || bCannotWalkOffLedge)))
+				(!bJustTeleported && !bMustJump
+#if UE3_RETAIL_NATIVE_LOOKUP
+					&& !bCheckedFall
+#endif
+					&& (!bCanJump || bCannotWalkOffLedge)))
 			{
 				// this pawn shouldn't fall, so undo its move
 				Velocity = FVector(0.f,0.f,0.f);
@@ -551,42 +604,7 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 		Controller->PreAirSteering(deltaTime);
 	}
 
-	// Is the Pawn using root motion?
-	const UBOOL bDoRootMotionVelocity	= (Mesh && Mesh->RootMotionMode == RMM_Velocity && Mesh->PreviousRMM != RMM_Ignore && !bForceRegularVelocity);
-	const UBOOL bDoRootMotionAccel		= (Mesh && Mesh->RootMotionMode == RMM_Accel && Mesh->PreviousRMM != RMM_Ignore && !bForceRegularVelocity);
-	const UBOOL	bDoRootMotion			= (bDoRootMotionVelocity ||  bDoRootMotionAccel);
-
-	// If doing root motion, get root motion velocity.
-	if( bDoRootMotion )
-	{
-		// bForceRMVelocity is set when replaying moves that used root motion derived velocity on a client in a network game
-		// the velocity can't be derived again, since the animation state isn't saved.
-		if( bForceRMVelocity )
-		{
-			Velocity = RMVelocity;
-		}
-		else
-		{
-			const FVector CurrentVelocity		= Velocity;
-			const FVector RootMotionTranslation	= bDoRootMotion ? Mesh->RootMotionDelta.GetTranslation() : FVector::ZeroVector;
-
-			// check to see if acceleration is being driven by animation
-			if( bDoRootMotionAccel )
-			{
-				// When falling, only have root motion take over X and Y, not Z.
-				Velocity		= RootMotionTranslation / deltaTime;
-				Velocity.Z		= CurrentVelocity.Z;
-
-				// Do not allow any sort of AirControl when doing root motion accel.
-				Acceleration	= FVector(0.f);
-				RMVelocity		= Velocity;
-
-			}
-
-			// We've used root motion, clear the accumulator.
-			Mesh->RootMotionDelta.SetTranslation(FVector::ZeroVector);
-		}
-	}
+	const UBOOL bDoRootMotion = ConsumeFallingRootMotion(*this, deltaTime);
 
 	FVector RealAcceleration = Acceleration;
 	FCheckResult Hit(1.f);
@@ -826,12 +844,15 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 						}
 					}
 
-					// Calculate average velocity based on actual movement after considering collisions
-					FLOAT OldVelZ = OldVelocity.Z;
-					OldVelocity = (Location - OldLocation)/timeTick;
-
-					// Use average velocity for XY movement (no acceleration except for air control in those axes), but want actual velocity in Z axis
-					OldVelocity.Z = OldVelZ;
+#if UE3_RETAIL_NATIVE_LOOKUP
+					if (!PlayerSweepDepth)
+#endif
+					{
+						// Generic pawns rebase only XY on actual motion after the deflection.
+						const FLOAT OldVelZ = OldVelocity.Z;
+						OldVelocity = (Location - OldLocation) / timeTick;
+						OldVelocity.Z = OldVelZ;
+					}
 				}
 			}
 #if UE3_RETAIL_NATIVE_LOOKUP

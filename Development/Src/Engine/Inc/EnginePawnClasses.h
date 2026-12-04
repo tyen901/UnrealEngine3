@@ -1418,7 +1418,13 @@ public:
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 protected:
-	virtual FLOAT GetWalkingFriction() const;
+	struct FWalkingFrameInputs
+	{
+		FLOAT Friction;
+		UBOOL bApplyZoneVelocityUnconditionally;
+		UBOOL bUseStepSupport;
+	};
+	virtual FWalkingFrameInputs GetWalkingFrameInputs() const;
 	virtual void UpdateWalkingSupport(const FCheckResult& Hit);
 	virtual void ProcessPrimaryLanding(const FCheckResult& Hit, FLOAT RemainingTime, INT Iterations);
 	virtual void EnterFallingFromWalking(FLOAT FloorDistance);
