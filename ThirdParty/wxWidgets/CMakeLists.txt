@@ -1,6 +1,6 @@
 find_program(EDITOR_NMAKE nmake REQUIRED)
 
-set(wx_source "${CMAKE_CURRENT_SOURCE_DIR}/../../SourceRepos/wxWidgets")
+set(wx_source "${CMAKE_CURRENT_SOURCE_DIR}/Source")
 if(NOT EXISTS "${wx_source}/build/msw/makefile.vc")
     message(FATAL_ERROR "Run git submodule update --init --recursive to prepare wxWidgets.")
 endif()
