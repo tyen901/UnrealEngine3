@@ -1065,8 +1065,10 @@ INT APathNode::AddMyMarker(AActor *S)
 FVector ALadderVolume::FindCenter()
 {
 	FVector Center(0.f,0.f,0.f);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(BrushComponent);
 	check(Brush);
+#endif
 	for(INT PolygonIndex = 0;PolygonIndex < Brush->Polys->Element.Num();PolygonIndex++)
 	{
 		FPoly&	Poly = Brush->Polys->Element(PolygonIndex);
@@ -1082,7 +1084,9 @@ FVector ALadderVolume::FindCenter()
 
 INT ALadderVolume::AddMyMarker(AActor *S)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(BrushComponent);
+#endif
 
 	if ( !bAutoPath || !Brush )
 		return 0;
@@ -1103,13 +1107,17 @@ INT ALadderVolume::AddMyMarker(AActor *S)
 	if ( Hit.Time == 1.f )
 		return 0;
 	FVector Position = Hit.Location + DefaultLadder->CylinderComponent->CollisionHeight * ClimbDir;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AActor* const MarkerOwner = NULL;
+#else
+	AActor* const MarkerOwner = this;
+#endif
 
 	// place Ladder at bottom of volume
-	GWorld->SpawnActor(pathClass, NAME_None, Position, FRotator(0,0,0), NULL, FALSE, FALSE, this);
+	GWorld->SpawnActor(pathClass, NAME_None, Position, FRotator(0,0,0), NULL, FALSE, FALSE, MarkerOwner);
 
-	// place Ladder at top of volume + 0.5 * CollisionHeight of Ladder
 	Position = FindTop(Center + 500.f * ClimbDir);
-	GWorld->SpawnActor(pathClass, NAME_None, Position - 5.f * ClimbDir, FRotator(0,0,0), NULL, FALSE, FALSE, this);
+	GWorld->SpawnActor(pathClass, NAME_None, Position - 5.f * ClimbDir, FRotator(0,0,0), NULL, FALSE, FALSE, MarkerOwner);
 	return 2;
 }
 
@@ -1121,13 +1129,16 @@ FVector ALadderVolume::FindTop(FVector V)
 
 	// trace back to brush edge from this outside point
 	FCheckResult Hit(1.f);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(BrushComponent);
+#endif
 	BrushComponent->LineCheck( Hit, V - 10000.f * ClimbDir, V, FVector(0.f,0.f,0.f), 0 );
 	return Hit.Location;
 
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Called when a property value from a member struct or array has been changed in the editor.
  */
@@ -1149,6 +1160,7 @@ void ALadderVolume::PostEditChangeChainProperty(FPropertyChangedChainEvent& Prop
 	FPropertyChangedEvent PropertyEvent(PropertyChangedEvent.PropertyChain.GetActiveNode()->GetValue());
 	Super::PostEditChangeProperty( PropertyEvent );
 }
+#endif
 
 //------------------------------------------------------------------------------------------------
 //Private methods

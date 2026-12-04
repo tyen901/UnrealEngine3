@@ -567,6 +567,7 @@ void ATrigger::CheckForErrors()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ATriggerVolume::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -577,5 +578,6 @@ void ATriggerVolume::CheckForErrors()
 		GWarn->MapCheck_Add(MCTYPE_WARNING, this, TEXT("TriggerVolume is not referenced by anything, should be deleted."), TEXT( "UsingExternalObject" ) );
 	}
 }
+#endif
 #endif
 

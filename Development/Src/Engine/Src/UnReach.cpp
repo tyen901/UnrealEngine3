@@ -241,7 +241,11 @@ Values >= BLOCKEDPATHCOST indicate this path is blocked to the pawn
 */
 INT ULadderReachSpec::CostFor(APawn *P)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if ( !P->bCanClimbLadders )
+#else
 	if( !P->bCanClimbLadders && !(P->Physics == PHYS_Flying || P->Physics == PHYS_RigidBody) )
+#endif
 	{
 		return UCONST_BLOCKEDPATHCOST;
 	}

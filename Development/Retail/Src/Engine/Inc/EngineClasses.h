@@ -4917,7 +4917,7 @@ class ABlockingVolume : public AVolume
 {
 public:
     //## BEGIN PROPS BlockingVolume
-    BITFIELD bBlockCamera:1;
+    BITFIELD bClampFluid:1;
     SCRIPT_ALIGN;
     //## END PROPS BlockingVolume
 
@@ -4929,8 +4929,6 @@ class ADynamicBlockingVolume : public ABlockingVolume
 {
 public:
     //## BEGIN PROPS DynamicBlockingVolume
-    BITFIELD bEnabled:1;
-    SCRIPT_ALIGN;
     //## END PROPS DynamicBlockingVolume
 
     DECLARE_CLASS(ADynamicBlockingVolume,ABlockingVolume,0,Engine)
@@ -4949,6 +4947,9 @@ public:
 	 * @param TraceFlags - misc flags describing the trace
 	 */
 };
+
+static_assert(sizeof(ABlockingVolume) == 0x200);
+static_assert(sizeof(ADynamicBlockingVolume) == 0x200);
 
 struct FCullDistanceSizePair
 {
@@ -5427,7 +5428,6 @@ public:
     BITFIELD bAutoPath:1;
     BITFIELD bAllowLadderStrafing:1;
     class APawn* PendingClimber;
-    class UArrowComponent* WallDirArrow;
     //## END PROPS LadderVolume
 
     DECLARE_CLASS(ALadderVolume,APhysicsVolume,0,Engine)
@@ -5437,8 +5437,11 @@ public:
 	FVector FindCenter();
 	virtual INT AddMyMarker(AActor *S);
 #endif
-	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent);
 };
+
+static_assert(sizeof(ALadderVolume) == 0x268);
+static_assert(offsetof(ALadderVolume, ClimbDir) == 0x250);
+static_assert(offsetof(ALadderVolume, PendingClimber) == 0x264);
 
 class APortalVolume : public AVolume
 {
@@ -6218,10 +6221,9 @@ public:
     //## END PROPS TriggerVolume
 
     DECLARE_CLASS(ATriggerVolume,AVolume,0,Engine)
-#if WITH_EDITOR
-	virtual void CheckForErrors();
-#endif
 };
+
+static_assert(sizeof(ATriggerVolume) == 0x1fc);
 
 struct DroppedPickup_eventSetPickupParticles_Parms
 {
@@ -15012,25 +15014,41 @@ class UDamageType : public UObject
 {
 public:
     //## BEGIN PROPS DamageType
+    FStringNoInit DeathString;
+    FStringNoInit FemaleSuicide;
+    FStringNoInit MaleSuicide;
     BITFIELD bArmorStops:1;
+    BITFIELD bAlwaysGibs:1;
+    BITFIELD bNeverGibs:1;
+    BITFIELD bLocationalHit:1;
+    BITFIELD bCausesBlood:1;
+    BITFIELD bCausesBloodSplatterDecals:1;
+    BITFIELD bKUseOwnDeathVel:1;
     BITFIELD bCausedByWorld:1;
     BITFIELD bExtraMomentumZ:1;
     BITFIELD bCausesFracture:1;
+    BITFIELD bIgnoreDriverDamageMult:1;
+    BITFIELD bDontHurtInstigator:1;
+    BITFIELD bKRadialImpulse:1;
     BITFIELD bRadialDamageVelChange:1;
+    FLOAT GibModifier;
     FLOAT KDamageImpulse;
     FLOAT KDeathVel;
     FLOAT KDeathUpKick;
+    FLOAT KImpulseRadius;
     FLOAT RadialDamageImpulse;
     FLOAT VehicleDamageScaling;
     FLOAT VehicleMomentumScaling;
     class UForceFeedbackWaveform* DamagedFFWaveform;
     class UForceFeedbackWaveform* KilledFFWaveform;
-    FLOAT FracturedMeshDamage;
     //## END PROPS DamageType
 
     DECLARE_ABSTRACT_CLASS(UDamageType,UObject,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UDamageType)
 };
+
+static_assert(sizeof(UDamageType) == 0x8c);
+static_assert(offsetof(UDamageType, KDamageImpulse) == 0x68);
 
 class UKillZDamageType : public UDamageType
 {
@@ -23067,7 +23085,7 @@ VERIFY_CLASS_SIZE_NODIE(ADefaultPhysicsVolume)
 VERIFY_CLASS_OFFSET_NODIE(AGravityVolume,GravityVolume,GravityZ)
 VERIFY_CLASS_SIZE_NODIE(AGravityVolume)
 VERIFY_CLASS_OFFSET_NODIE(ALadderVolume,LadderVolume,WallDir)
-VERIFY_CLASS_OFFSET_NODIE(ALadderVolume,LadderVolume,WallDirArrow)
+VERIFY_CLASS_OFFSET_NODIE(ALadderVolume,LadderVolume,PendingClimber)
 VERIFY_CLASS_SIZE_NODIE(ALadderVolume)
 VERIFY_CLASS_OFFSET_NODIE(APortalVolume,PortalVolume,Portals)
 VERIFY_CLASS_SIZE_NODIE(APortalVolume)
@@ -23493,7 +23511,7 @@ VERIFY_CLASS_OFFSET_NODIE(UCurveEdPresetCurve,CurveEdPresetCurve,Points)
 VERIFY_CLASS_SIZE_NODIE(UCurveEdPresetCurve)
 VERIFY_CLASS_SIZE_NODIE(UCustomPropertyItemHandler)
 VERIFY_CLASS_OFFSET_NODIE(UDamageType,DamageType,KDamageImpulse)
-VERIFY_CLASS_OFFSET_NODIE(UDamageType,DamageType,FracturedMeshDamage)
+VERIFY_CLASS_OFFSET_NODIE(UDamageType,DamageType,KImpulseRadius)
 VERIFY_CLASS_SIZE_NODIE(UDamageType)
 VERIFY_CLASS_SIZE_NODIE(UKillZDamageType)
 VERIFY_CLASS_OFFSET_NODIE(UDistributionFloatConstant,DistributionFloatConstant,Constant)
