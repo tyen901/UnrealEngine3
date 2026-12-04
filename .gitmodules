@@ -1,6 +1,6 @@
 [submodule "wxWidgets"]
-    path = ThirdParty/wxWidgets/Source
+    path = Development/External/wxWidgets/Source
     url = https://github.com/tyen901/wxWidgets.git
 [submodule "FCollada"]
-    path = ThirdParty/FCollada/Source
+    path = Development/External/FCollada/Source
     url = https://github.com/tyen901/fcollada.git
