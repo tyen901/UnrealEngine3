@@ -436,8 +436,10 @@
 			SerializeExpr( iCode, Ar ); // Array property expression
 			XFER(CodeSkipSizeType);		// Number of bytes to skip if NULL context encountered
 			SerializeExpr( iCode, Ar ); // Search item
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
-			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+			HANDLE_OPTIONAL_DEBUG_INFO;
+#endif
 			break;
 		}
 		case EX_DynArrayFindStruct:
@@ -446,8 +448,10 @@
 			XFER(CodeSkipSizeType);		// Number of bytes to skip if NULL context encountered
 			SerializeExpr( iCode, Ar );	// Property name
 			SerializeExpr( iCode, Ar ); // Search item
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
-			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+			HANDLE_OPTIONAL_DEBUG_INFO;
+#endif
 			break;
 		}
 		case EX_DynArraySort:
@@ -620,7 +624,9 @@
 		case EX_DelegateProperty:
 		{
 			XFER_FUNC_NAME;				// Name of function we're assigning to the delegate.
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			XFER_PROP_POINTER;			// delegate property corresponding to the function we're assigning (if any)
+#endif
 			break;
 		}
 		case EX_InstanceDelegate:

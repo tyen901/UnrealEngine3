@@ -1053,7 +1053,9 @@ void UObject::execDynArrayFind( FFrame& Stack, RESULT_DECL )
 		BYTE *SearchItem = (BYTE*)appAlloca(InnerProp->ElementSize);
 		appMemzero(SearchItem,InnerProp->ElementSize);
 		Stack.Step(Stack.Object,SearchItem);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		P_FINISH;
+#endif
 		// for bools, we need to convert the SearchItem to match the property's BitMask so Identical() works as expected
 		if (Cast<UBoolProperty>(InnerProp) && *(BITFIELD*)SearchItem != 0)
 		{
@@ -1133,7 +1135,9 @@ void UObject::execDynArrayFindStruct( FFrame& Stack, RESULT_DECL )
 		BYTE *SearchItem = (BYTE*)appAlloca(SearchProp->ElementSize * SearchProp->ArrayDim);
 		appMemzero(SearchItem, SearchProp->ElementSize * SearchProp->ArrayDim);
 		Stack.Step(Stack.Object,SearchItem);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		P_FINISH;
+#endif
 		// for bools, we need to convert the SearchItem to match the property's BitMask so Identical() works as expected
 		if (Cast<UBoolProperty>(SearchProp) && *(BITFIELD*)SearchItem != 0)
 		{
@@ -1924,6 +1928,7 @@ IMPLEMENT_FUNCTION( UObject, EX_DelegateFunction, execDelegateFunction );
 void UObject::execDelegateProperty( FFrame& Stack, RESULT_DECL )
 {
 	FName FunctionName = Stack.ReadName();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UDelegateProperty* DelegateProp = (UDelegateProperty*)Stack.ReadObject();
 	checkSlow(DelegateProp == NULL || DelegateProp->IsA(UDelegateProperty::StaticClass()));
 
@@ -1935,6 +1940,7 @@ void UObject::execDelegateProperty( FFrame& Stack, RESULT_DECL )
 		*(FScriptDelegate*)Result = *(FScriptDelegate*)((BYTE*)this + DelegateProp->Offset);
 	}
 	else
+#endif
 	{
 		((FScriptDelegate*)Result)->FunctionName = FunctionName;
 		((FScriptDelegate*)Result)->Object = (FunctionName == NAME_None) ? NULL : this;

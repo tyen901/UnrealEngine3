@@ -3708,7 +3708,9 @@ UBOOL FScriptCompiler::CompileFieldExpr
 				// was created by the script compiler] must be in the same class as the function
 				DelegateProp = Cast<UDelegateProperty>(FindField(CastChecked<UStruct>(Field->GetOuter()), *FString::Printf(TEXT("__%s__Delegate"), *Field->GetName()), TRUE, UField::StaticClass(), NULL));
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			Writer << DelegateProp;
+#endif
 
 			if( SkipoverSizePos )
 			{
@@ -4384,8 +4386,10 @@ UBOOL FScriptCompiler::CompileExpr
 			// Assigning None to delegate
 			Writer << EX_DelegateProperty;
 			Writer << Token.TokenName;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			UProperty* EmptyProp = NULL;
 			Writer << EmptyProp;
+#endif
 			Token.Type = CPT_Delegate;
 		}
 		else if( Token.TokenType == TOKEN_Const )
@@ -5112,8 +5116,10 @@ UBOOL FScriptCompiler::CompileExpr
 					}
 					RequireSymbol( TEXT(")"), TEXT("'find(...)'") );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 
 					// now that the parameter expression has been compiled, we can go back and insert the correct value for the number of bytes to skip-over 
 					// when the array is accessed through a NULL context
