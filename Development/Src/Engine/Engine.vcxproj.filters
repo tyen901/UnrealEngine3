@@ -981,6 +981,9 @@
     <ClCompile Include="Src\UnLevel.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnLevelStreamingVolumes.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnLevTic.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1237,6 +1240,9 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnWorld.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnWorldTick.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\VertexFactory.cpp">

@@ -252,6 +252,7 @@
     <ClCompile Include="Src\WorldActors.cpp" />
     <ClCompile Include="Src\UnWorldPlayerSpawn.cpp" />
     <ClCompile Include="Src\UnLevel.cpp" />
+    <ClCompile Include="Src\UnLevelStreamingVolumes.cpp" />
     <ClCompile Include="Src\UnLevTic.cpp" />
     <ClCompile Include="Src\UnLight.cpp" />
     <ClCompile Include="Src\UnLightMap.cpp" />
@@ -342,6 +343,7 @@
     <ClCompile Include="Src\UnURL.cpp" />
     <ClCompile Include="Src\UnVehicle.cpp" />
     <ClCompile Include="Src\UnWorld.cpp" />
+    <ClCompile Include="Src\UnWorldTick.cpp" />
     <ClCompile Include="Src\UnWorldInfo.cpp" />
     <ClCompile Include="Src\UnVolume.cpp" />
     <ClCompile Include="Src\VertexFactory.cpp" />
