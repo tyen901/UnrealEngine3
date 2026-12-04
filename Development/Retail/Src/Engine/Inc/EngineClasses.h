@@ -6281,17 +6281,15 @@ class ADynamicSMActor : public AActor
 public:
     //## BEGIN PROPS DynamicSMActor
     class UStaticMeshComponent* StaticMeshComponent;
-    class UDynamicLightEnvironmentComponent* LightEnvironment;
+    class ULightEnvironmentComponent* LightEnvironment;
     class UStaticMesh* ReplicatedMesh;
-    class UMaterialInterface* ReplicatedMaterial0;
-    class UMaterialInterface* ReplicatedMaterial1;
-    BITFIELD bForceStaticDecals:1;
-    BITFIELD bPawnCanBaseOn:1;
-    BITFIELD bSafeBaseIfAsleep:1;
-    SCRIPT_ALIGN;
+    class UMaterialInterface* ReplicatedMaterial;
     FVector ReplicatedMeshTranslation;
     FRotator ReplicatedMeshRotation;
     FVector ReplicatedMeshScale3D;
+    BITFIELD bPawnCanBaseOn:1;
+    BITFIELD bSafeBaseIfAsleep:1;
+    SCRIPT_ALIGN;
     //## END PROPS DynamicSMActor
 
     DECLARE_ABSTRACT_CLASS(ADynamicSMActor,AActor,0,Engine)
@@ -6304,6 +6302,8 @@ public:
 #endif
 
 protected:
+    UBOOL ShouldTraceMover(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags);
+
 #if USE_GAMEPLAY_PROFILER
     /** 
      * This function actually does the work for the GetProfilerAssetObject and is virtual.  
@@ -6322,15 +6322,14 @@ class AInterpActor : public ADynamicSMActor
 {
 public:
     //## BEGIN PROPS InterpActor
-    BITFIELD bShouldSaveForCheckpoint:1;
+    class ANavigationPoint* MyMarker;
     BITFIELD bMonitorMover:1;
     BITFIELD bMonitorZVelocity:1;
     BITFIELD bDestroyProjectilesOnEncroach:1;
     BITFIELD bContinueOnEncroachPhysicsObject:1;
     BITFIELD bStopOnEncroach:1;
-    BITFIELD bShouldShadowParentAllAttachedActors:1;
-    BITFIELD bIsLift:1;
-    class ANavigationPoint* MyMarker;
+    BITFIELD bIsStickyWhenAimedAt:1;
+    BITFIELD LOIUse2DDistance:1;
     FLOAT MaxZVelocity;
     FLOAT StayOpenTime;
     class USoundCue* OpenSound;
@@ -6340,12 +6339,17 @@ public:
     class USoundCue* ClosingAmbientSound;
     class USoundCue* ClosedSound;
     class UAudioComponent* AmbientSoundComponent;
+    FLOAT LOILookAtDelay;
+    FLOAT LOIProximityDelay;
+    FLOAT LOIMinDuration;
+    FLOAT LOIDistance;
+    TArrayNoInit<FName> LOIGroups;
+    class UTdLOIAddOnObject* TdLOIAddOn;
     //## END PROPS InterpActor
 
     DECLARE_CLASS(AInterpActor,ADynamicSMActor,0,Engine)
 	UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor *SourceActor, DWORD TraceFlags);
 	virtual void TickSpecial(FLOAT DeltaSeconds);
-	virtual FLOAT GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth);
 
 	/**
 	 * Function that gets called from within Map_Check to allow this actor to check itself

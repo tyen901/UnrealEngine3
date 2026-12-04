@@ -1,11 +1,14 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
+#include "EngineInterpolationClasses.h"
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceEvent) == 0xf4);
+static_assert(sizeof(USeqEvent_Mover) == 0xf8);
+static_assert(STRUCT_OFFSET(USeqEvent_Mover, StayOpenTime) == 0xf4);
 static_assert(sizeof(USeqEvent_Destroyed) == 0xf4);
 static_assert(sizeof(USeqEvent_GetInventory) == 0xf4);
 static_assert(sizeof(USeqEvent_LevelBeginning) == 0xf4);
@@ -20,6 +23,7 @@ static_assert(sizeof(USeqAct_ActivateRemoteEvent) == 0xec);
 #endif
 
 IMPLEMENT_CLASS(USequenceEvent);
+IMPLEMENT_CLASS(USeqEvent_Mover);
 IMPLEMENT_CLASS(USeqEvent_Destroyed);
 IMPLEMENT_CLASS(USeqEvent_Used);
 IMPLEMENT_CLASS(USeqEvent_LevelBeginning);
@@ -30,9 +34,15 @@ IMPLEMENT_CLASS(USeqEvent_RemoteEvent);
 IMPLEMENT_CLASS(USeqAct_ActivateRemoteEvent);
 
 #include "UnSequenceInventory.inl"
+#include "UnSequenceMover.inl"
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqEvent_Mover()
+{
+	return USeqEvent_Mover::StaticClass();
+}
+
 UClass* StaticClassSeqEvent_Used()
 {
 	return USeqEvent_Used::StaticClass();

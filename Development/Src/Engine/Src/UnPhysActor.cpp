@@ -20,8 +20,10 @@
 static FLOAT AxisSpringScale = 100.0f;
 #endif // WITH_NOVODEX
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
+#endif
 IMPLEMENT_CLASS(AKAsset);
 IMPLEMENT_CLASS(ARB_Thruster);
 IMPLEMENT_CLASS(ARB_LineImpulseActor);
@@ -706,6 +708,7 @@ UBOOL APawn::TermRagdoll()
 
 ///////////////// KACTOR /////////////////
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void AKActor::TickSpecial(FLOAT DeltaSeconds)
 {
 	Super::TickSpecial(DeltaSeconds);
@@ -1127,6 +1130,8 @@ void AKActorSpawnable::TickSpecial( FLOAT DeltaTime )
 		}
 	}
 }
+
+#endif
 
 ///////////////// KASSET /////////////////
 

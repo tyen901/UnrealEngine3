@@ -1328,6 +1328,22 @@ INT* AKActor::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT
 
 	Ptr = Super::GetOptimizedRepList(Recent, Retire, Ptr, Map, Channel);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FRigidBodyState& Previous = reinterpret_cast<const AKActor*>(Recent)->RBState;
+	if ((RBState.Position - Previous.Position).SizeSquared() > 0.4f
+		|| (RBState.Quaternion - Previous.Quaternion).SizeSquared() > 0.001f)
+	{
+		static UProperty* StateProperty = GetReplicatedProperty(StaticClass(), AKActor::StaticClass(), TEXT("RBState"));
+		*Ptr++ = StateProperty->RepIndex;
+	}
+	if (bNetInitial)
+	{
+		DOREP(KActor,bWakeOnLevelStart);
+		DOREP(KActor,DrawScaleX);
+		DOREP(KActor,DrawScaleY);
+		DOREP(KActor,DrawScaleZ);
+	}
+#else
 	if (bNeedsRBStateReplication)
 	{
 		DOREP(KActor,RBState);
@@ -1337,6 +1353,8 @@ INT* AKActor::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT
 		DOREP(KActor,bWakeOnLevelStart);
 		DOREP(KActor,ReplicatedDrawScale3D);
 	}
+
+#endif
 
 	return Ptr;
 }
@@ -4289,8 +4307,28 @@ UBOOL AActor::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DW
 	return FALSE;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static constexpr DWORD RetailTraceIgnoreForAI = 0x80000;
+
+UBOOL ADynamicSMActor::ShouldTraceMover(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags)
+{
+	if ((bIgnoreForAITraces && (TraceFlags & RetailTraceIgnoreForAI)) || !(TraceFlags & TRACE_Movers))
+	{
+		return FALSE;
+	}
+	if (TraceFlags & TRACE_OnlyProjActor)
+	{
+		return bProjTarget || (bBlockActors && Primitive->BlockActors);
+	}
+	return !(TraceFlags & TRACE_Blocking) || (SourceActor && SourceActor->IsBlockedBy(this, Primitive));
+}
+#endif
+
 UBOOL AInterpActor::ShouldTrace(UPrimitiveComponent *Primitive,AActor *SourceActor, DWORD TraceFlags)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return ShouldTraceMover(Primitive, SourceActor, TraceFlags);
+#else
 	if( TraceFlags & TRACE_Movers ) 
 	{
 		if( TraceFlags & TRACE_OnlyProjActor )
@@ -4303,6 +4341,7 @@ UBOOL AInterpActor::ShouldTrace(UPrimitiveComponent *Primitive,AActor *SourceAct
 		}
 	}
 	return FALSE;
+#endif
 }
 
 UBOOL ATrigger_PawnsOnly::ShouldTrace(UPrimitiveComponent *Primitive,AActor *SourceActor, DWORD TraceFlags)
@@ -4448,6 +4487,7 @@ void AInterpActor::CheckForErrors()
 	}
 	
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Warn the user that the actor is attached to a node which doesn't exist in all LOD of the skeletal mesh
 	if( StaticMeshComponent && BaseSkelComponent )
 	{
@@ -4501,11 +4541,8 @@ void AInterpActor::CheckForErrors()
 		}
 	}
 
-}
 #endif
-
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-static constexpr DWORD RetailTraceIgnoreForAI = 0x80000;
+}
 #endif
 
 UBOOL AVolume::ShouldTrace(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags)

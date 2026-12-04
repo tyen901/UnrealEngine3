@@ -20,6 +20,7 @@
 #include "AVIWriter.h"
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "UnCoreNative.h"
+#include "UnLOI.h"
 #endif
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -683,6 +684,12 @@ void AMatineeActor::TickSpecial(FLOAT DeltaTime)
 void AInterpActor::TickSpecial(FLOAT DeltaSeconds)
 {
 	Super::TickSpecial(DeltaSeconds);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bLOIObject && TdLOIAddOn)
+	{
+		TdLOIAddOn->CachedLocation = Location;
+	}
+#endif
 
 	// handle AI notifications
 	if (bMonitorMover)
@@ -12317,6 +12324,7 @@ Increase net priority for interpactor on which viewer is based.
 @param Time			Time since actor was last replicated
 @returns			Priority of this actor for replication
 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FLOAT AInterpActor::GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth)
 {
 	if ( Viewer && Viewer->ViewTarget && Viewer->ViewTarget->Base == this )
@@ -12328,6 +12336,7 @@ FLOAT AInterpActor::GetNetPriority(const FVector& ViewPos, const FVector& ViewDi
 		return Super::GetNetPriority(ViewPos, ViewDir, Viewer, InChannel, Time, bLowBandwidth);
 	}
 }
+#endif
 
 
 /****************************************/

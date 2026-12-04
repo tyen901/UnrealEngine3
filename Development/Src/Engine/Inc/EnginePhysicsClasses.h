@@ -86,6 +86,54 @@ enum EWheelSide
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class AKActor : public ADynamicSMActor
+{
+public:
+    //## BEGIN PROPS KActor
+    BITFIELD bDamageAppliesImpulse:1;
+    BITFIELD bWakeOnLevelStart:1;
+    BITFIELD bCurrentSlide:1;
+    BITFIELD bSlideActive:1;
+    BITFIELD LOIUse2DDistance:1;
+    class UParticleSystemComponent* ImpactEffectComponent;
+    class UAudioComponent* ImpactSoundComponent;
+    class UAudioComponent* ImpactSoundComponent2;
+    FLOAT LastImpactTime;
+    class UParticleSystemComponent* SlideEffectComponent;
+    class UAudioComponent* SlideSoundComponent;
+    FLOAT LastSlideTime;
+    FRigidBodyState RBState;
+    FLOAT AngErrorAccumulator;
+    FLOAT DrawScaleX;
+    FLOAT DrawScaleY;
+    FLOAT DrawScaleZ;
+    FVector InitialLocation;
+    FRotator InitialRotation;
+    FLOAT LOILookAtDelay;
+    FLOAT LOIProximityDelay;
+    FLOAT LOIMinDuration;
+    FLOAT LOIDistance;
+    TArrayNoInit<FName> LOIGroups;
+    class UTdLOIAddOnObject* TdLOIAddOn;
+    //## END PROPS KActor
+
+    DECLARE_CLASS(AKActor,ADynamicSMActor,CLASS_NativeReplication,Engine)
+    UPhysicalMaterial* GetKActorPhysMaterial();
+    void ResolveRBState();
+    DECLARE_FUNCTION(execGetKActorPhysMaterial);
+    DECLARE_FUNCTION(execResolveRBState);
+    virtual void physRigidBody(FLOAT DeltaTime);
+    virtual INT* GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel);
+    virtual void TickSpecial(FLOAT DeltaSeconds);
+    virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags);
+    virtual void OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const FRigidBodyCollisionInfo& OtherInfo, const FCollisionImpactData& RigidCollisionData);
+#if WITH_EDITOR
+    virtual void CheckForErrors();
+#endif
+};
+
+#else
 struct KActor_eventApplyImpulse_Parms
 {
     FVector ImpulseDir;
@@ -168,6 +216,8 @@ public:
 	virtual void TickSpecial(FLOAT DeltaSeconds);
 };
 
+#endif
+
 class AKActorFromStatic : public AKActor
 {
 public:
@@ -200,6 +250,16 @@ public:
 	virtual UBOOL IgnoreBlockingBy( const AActor *Other ) const;
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class AKActorSpawnable : public AKActor
+{
+public:
+    DECLARE_CLASS(AKActorSpawnable,AKActor,0,Engine)
+    virtual void ResetComponents();
+    DECLARE_FUNCTION(execResetComponents);
+};
+
+#else
 struct KActorSpawnable_eventRecycleInternal_Parms
 {
     KActorSpawnable_eventRecycleInternal_Parms(EEventParm)
@@ -228,6 +288,8 @@ public:
     DECLARE_CLASS(AKActorSpawnable,AKActor,0,Engine)
 	virtual void TickSpecial(FLOAT DeltaSeconds);
 };
+
+#endif
 
 class AKAsset : public AActor
 {
