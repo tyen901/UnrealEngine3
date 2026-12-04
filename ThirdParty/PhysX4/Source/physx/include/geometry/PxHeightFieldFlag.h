@@ -142,7 +142,9 @@ struct PxHeightFieldFlag
 
 		@see PxHeightFieldDesc.flags
 		*/
-		eNO_BOUNDARY_EDGES = (1 << 0)
+		eNO_BOUNDARY_EDGES = (1 << 0),
+		eUE3_LEGACY_CONTACT = (1 << 1),
+		eUE3_LANDSCAPE_DEPTH = (1 << 2)
 	};
 };
 

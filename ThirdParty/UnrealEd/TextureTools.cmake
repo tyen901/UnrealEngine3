@@ -1,28 +1,6 @@
-include(FetchContent)
 include(CheckIncludeFiles)
-find_package(Git REQUIRED)
 
-FetchContent_Declare(editor_nvtt
-    URL https://codeload.github.com/castano/nvidia-texture-tools/tar.gz/de8f0153c0623d596644bad633150e83fb7d07ce
-    URL_HASH SHA256=385570ddcc1b4f8a00879a80d7bee8494021bd4fa1c481ff83e22c42f2c6cfba
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    SOURCE_SUBDIR cmake/ue3-library)
-# Build the memory-to-texture codec, not the upstream command-line tools or their image-file codecs.
-FetchContent_MakeAvailable(editor_nvtt)
-
-set(nvtt_patch "${CMAKE_CURRENT_LIST_DIR}/TextureToolsWin32.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nvtt_patch}")
-get_filename_component(nvtt_source_parent "${editor_nvtt_SOURCE_DIR}" DIRECTORY)
-set(nvtt_patch_command "${CMAKE_COMMAND}" -E env --unset=GIT_DIR --unset=GIT_WORK_TREE
-    "GIT_CEILING_DIRECTORIES=${nvtt_source_parent}" "${GIT_EXECUTABLE}" apply --ignore-space-change)
-execute_process(COMMAND ${nvtt_patch_command} --reverse --check "${nvtt_patch}"
-    WORKING_DIRECTORY "${editor_nvtt_SOURCE_DIR}" RESULT_VARIABLE nvtt_patch_applied
-    OUTPUT_QUIET ERROR_QUIET)
-if(NOT nvtt_patch_applied EQUAL 0)
-    execute_process(COMMAND ${nvtt_patch_command} "${nvtt_patch}"
-        WORKING_DIRECTORY "${editor_nvtt_SOURCE_DIR}" COMMAND_ERROR_IS_FATAL ANY)
-endif()
-
+set(editor_nvtt_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../NVTT/Source")
 set(nvtt "${editor_nvtt_SOURCE_DIR}/src")
 set(nvtt_config "${CMAKE_CURRENT_BINARY_DIR}/nvtt-config")
 check_include_files("signal.h" NVTT_HAVE_SIGNAL_H)

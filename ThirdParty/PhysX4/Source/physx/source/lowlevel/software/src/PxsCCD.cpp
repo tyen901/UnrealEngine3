@@ -713,7 +713,7 @@ bool PxsCCDPair::sweepAdvanceToToi(PxReal dt, bool clipTrajectoryToToi)
 #endif
 			const PxReal jImp = PxMax(-mMaxImpulse, normalResponse/impulseDivisor);
 
-			PxVec3 j(0.f);
+			PxVec3 frictionImpulse(PxZero);
 
 			//If the user requested CCD friction, calculate friction forces.
 			//Note, CCD is *linear* so friction is also linear. The net result is that CCD friction can stop bodies' lateral motion so its better to have it disabled
@@ -736,13 +736,9 @@ bool PxsCCDPair::sweepAdvanceToToi(PxReal dt, bool clipTrajectoryToToi)
 				}
 
 				//const PxVec3 fricJ = -vPerp.getNormalized() * (fricResponse/impulseDivisor);
-				const PxVec3 fricJ =  tDir * (fricResponse);
-				j = jImp * mMinToiNormal + fricJ;
+				frictionImpulse = tDir * fricResponse;
 			}
-			else
-			{
-				j = jImp * mMinToiNormal;
-			}
+			const PxVec3 j = jImp * mMinToiNormal + frictionImpulse;
 
 			verifyCCDPair(*this);
 			//If we have a negative impulse value, then we need to apply it. If not, the bodies are separating (no impulse to apply).
@@ -758,6 +754,7 @@ bool PxsCCDPair::sweepAdvanceToToi(PxReal dt, bool clipTrajectoryToToi)
 				}
 				else
 				{
+					mAppliedFrictionImpulse = frictionImpulse;
 					if (atom0)
 					{
 						//atom0->mAcceleration.linear = atom0->getLinearVelocity();  // to provide pre-"solver" velocity in contact reports
@@ -1559,6 +1556,7 @@ void PxsCCDContext::updateCCD(PxReal dt, PxBaseTask* continuation, IG::IslandSim
 					p.mFaceIndex = PXC_CONTACT_NO_FACE_INDEX;
 					p.mIsModifiable = cm->isChangeable() != 0;
 					p.mAppliedForce = 0.f;
+					p.mAppliedFrictionImpulse = PxVec3(PxZero);
 					p.mMaxImpulse = PxMin((ba0->mCore->mFlags & PxRigidBodyFlag::eENABLE_CCD_MAX_CONTACT_IMPULSE) ? ba0->mCore->maxContactImpulse : PX_MAX_F32,
 						(ba1 && ba1->mCore->mFlags & PxRigidBodyFlag::eENABLE_CCD_MAX_CONTACT_IMPULSE) ? ba1->mCore->maxContactImpulse : PX_MAX_F32);
 
@@ -1903,6 +1901,7 @@ void PxsCCDContext::postCCDAdvance(PxBaseTask* /*continuation*/)
 						//And write the force and contact count
 						PX_ASSERT(contactForces != NULL);
 						contactForces[0] = p.mAppliedForce;
+						reinterpret_cast<PxContactPatch*>(newCCDHeader + 1)->solvedFrictionImpulse = p.mAppliedFrictionImpulse;
 					}
 					else if (!ccdHeader)
 					{

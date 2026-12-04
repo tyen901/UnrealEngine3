@@ -7,6 +7,7 @@
 // RCS-ID:      $Id$
 // Copyright:   (c) Julian Smart
 // Licence:     wxWindows licence
+// Modified 2026-12-04: Faithful stock UnrealEd integration.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef _WX_APP_H_
@@ -17,6 +18,8 @@
 
 class WXDLLIMPEXP_FWD_CORE wxFrame;
 class WXDLLIMPEXP_FWD_CORE wxWindow;
+#include "wx/msw/ue3callbacks.h"
+
 class WXDLLIMPEXP_FWD_CORE wxApp;
 class WXDLLIMPEXP_FWD_CORE wxKeyEvent;
 class WXDLLIMPEXP_FWD_BASE wxLog;
@@ -30,6 +33,7 @@ class WXDLLEXPORT wxApp : public wxAppBase
 public:
     wxApp();
     virtual ~wxApp();
+    virtual void TickUnreal() {}
 
     // override base class (pure) virtuals
     virtual bool Initialize(int& argc, wxChar **argv);

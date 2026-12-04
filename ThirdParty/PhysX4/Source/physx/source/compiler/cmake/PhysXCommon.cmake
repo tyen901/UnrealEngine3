@@ -228,6 +228,11 @@ SET(PHYSXCOMMON_GU_CONTACT_SOURCE
 	${GU_SOURCE_DIR}/src/contact/GuContactSphereSphere.cpp
 	${GU_SOURCE_DIR}/src/contact/GuFeatureCode.cpp
 	${GU_SOURCE_DIR}/src/contact/GuContactMethodImpl.h
+	${GU_SOURCE_DIR}/src/contact/GuLegacyContactSphereHeightField.cpp
+	${GU_SOURCE_DIR}/src/contact/GuLegacyContactCapsuleHeightField.cpp
+	${GU_SOURCE_DIR}/src/contact/GuLegacyContactBoxHeightField.cpp
+	${GU_SOURCE_DIR}/src/contact/GuLegacyContactConvexHeightField.cpp
+	${GU_SOURCE_DIR}/src/contact/GuLegacyTraceLineCallback.h
 	${GU_SOURCE_DIR}/src/contact/GuContactPolygonPolygon.h
 	${GU_SOURCE_DIR}/src/contact/GuFeatureCode.h
 )

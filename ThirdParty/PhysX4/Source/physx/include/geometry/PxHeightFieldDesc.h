@@ -174,7 +174,9 @@ PX_INLINE bool PxHeightFieldDesc::isValid() const
 		return false;
 	if (convexEdgeThreshold < 0)
 		return false;
-	if ((flags & PxHeightFieldFlag::eNO_BOUNDARY_EDGES) != flags)
+	if (flags.isSet(PxHeightFieldFlag::eUE3_LANDSCAPE_DEPTH) && !flags.isSet(PxHeightFieldFlag::eUE3_LEGACY_CONTACT))
+		return false;
+	if ((flags & (PxHeightFieldFlag::eNO_BOUNDARY_EDGES | PxHeightFieldFlag::eUE3_LEGACY_CONTACT | PxHeightFieldFlag::eUE3_LANDSCAPE_DEPTH)) != flags)
 		return false;
 	return true;
 }

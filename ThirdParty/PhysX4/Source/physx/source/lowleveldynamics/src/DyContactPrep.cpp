@@ -815,6 +815,8 @@ PxU32 getContactManagerConstraintDesc(const PxsContactManagerOutput& cmOutput, c
 {
 	desc.writeBackLengthOver4 = cmOutput.nbContacts;
 	desc.writeBack = cmOutput.contactForces;
+	desc.contactFrictionWriteback = cmOutput.nbPatches ?
+		&reinterpret_cast<PxContactPatch*>(cmOutput.contactPatches)->solvedFrictionImpulse : NULL;
 	return cmOutput.nbContacts;// cm.getWorkUnit().axisConstraintCount;
 }
 

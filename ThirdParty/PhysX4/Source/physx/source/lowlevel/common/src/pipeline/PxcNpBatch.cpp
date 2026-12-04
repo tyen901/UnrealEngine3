@@ -179,6 +179,8 @@ static bool copyBuffers(PxsContactManagerOutput& cmOutput, Gu::Cache& cache, Pxc
 		if(forceSize)
 			PxMemZero(forceBuffer, forceSize);
 		
+		if(contactPatches && cmOutput.nbPatches)
+			reinterpret_cast<PxContactPatch*>(contactPatches)->solvedFrictionImpulse = PxVec3(PxZero);
 		cmOutput.contactPatches= contactPatches;
 		cmOutput.contactPoints = contactPoints;
 		cmOutput.contactForces = forceBuffer;

@@ -348,8 +348,20 @@ void Gu::computeBounds(PxBounds3& bounds, const PxGeometry& geometry, const PxTr
 			const PxHeightFieldGeometry& shape = static_cast<const PxHeightFieldGeometry& >(geometry);
 			const PxMeshScale scale(PxVec3(shape.rowScale, shape.heightScale, shape.columnScale), PxQuat(PxIdentity));
 			
+			const Gu::HeightField& field = *static_cast<const Gu::HeightField*>(shape.heightField);
 			if(!localSpaceBounds)
-				localSpaceBounds = &static_cast<const Gu::HeightField*>(shape.heightField)->getData().getPaddedBounds();
+				localSpaceBounds = &field.getData().getPaddedBounds();
+
+			CenterExtentsPadded finiteBounds;
+			const PxReal thickness = field.getLandscapeThickness();
+			if(thickness < 0.0f)
+			{
+				finiteBounds = *localSpaceBounds;
+				const PxReal halfDepth = thickness * 0.5f / shape.heightScale;
+				finiteBounds.mCenter.y += halfDepth;
+				finiteBounds.mExtents.y -= halfDepth;
+				localSpaceBounds = &finiteBounds;
+			}
 
 			//Compute and inflate the bounds from the pose, scale and center/extents.
 			Vec3p origin, extents;

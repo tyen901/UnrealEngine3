@@ -1,14 +1,4 @@
-include(FetchContent)
-
-FetchContent_Declare(
-    flite_source
-    URL https://codeload.github.com/festvox/flite/tar.gz/refs/tags/v2.2
-    URL_HASH SHA256=ab1555fe5adc3f99f1d4a1a0eb1596d329fd6d74f1464a0097c81f53c0cf9e5c
-    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
-)
-FetchContent_MakeAvailable(flite_source)
-
-set(flite "${flite_source_SOURCE_DIR}")
+set(flite "${CMAKE_CURRENT_LIST_DIR}/Source")
 set(flite_sources)
 foreach(part cg hrg lexicon regex speech stats synth wavesynth)
     file(GLOB part_sources "${flite}/src/${part}/*.c")

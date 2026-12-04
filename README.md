@@ -6,8 +6,7 @@ The generic Win32 editor uses UnrealBuildTool. Import
 [`UnrealEd.Win32.vsconfig`](UnrealEd.Win32.vsconfig) into Visual Studio
 2022 (17.14) or its Build Tools. It selects MSVC v143 **14.44**, C++/CLI,
 Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
-targeting pack. Servicing patches within these versions may differ. Put Git
-on PATH. [Toolchains/Env.cmd](Toolchains/Env.cmd) installs SHA-256-pinned
+targeting pack. Servicing patches within these versions may differ. [Toolchains/Env.cmd](Toolchains/Env.cmd) installs SHA-256-pinned
 CMake **3.31.9** and Ninja **1.13.1** in `Toolchains/Dependencies`.
 
 ```cmd
@@ -15,13 +14,16 @@ SetupUnrealEd.cmd
 BuildUnrealEd.cmd
 ```
 
-`SetupUnrealEd.cmd` fetches and builds the pinned third-party dependencies
-defined in `ThirdParty/UnrealEd/CMakeLists.txt`. It prepares
-`ThirdParty/UnrealEd/Dependencies` beside the recipe. Both dependency
-directories are ignored by Git. Rerun setup after dependency recipes or
-toolchain settings change. `SetupUnrealEd.cmd --preflight` checks the toolchain.
-Set `UE3_VS_ROOT` to select a particular VS 2022 installation. If you override
-`UE3_EDITOR_DEPS`, use the same path for setup and build.
+`SetupUnrealEd.cmd` builds the checked-in libraries under `ThirdParty`
+using `ThirdParty/UnrealEd/CMakeLists.txt`. It writes dependencies to the
+ignored `ThirdParty/UnrealEd/Dependencies` directory. It does not download
+or patch library sources. With the pinned CMake and Ninja tools already
+installed, editor setup and build can run offline. Rerun setup after
+dependency recipes or toolchain settings change.
+
+`SetupUnrealEd.cmd --preflight` checks the toolchain. Set `UE3_VS_ROOT` to
+select a particular VS 2022 installation. If you override `UE3_EDITOR_DEPS`,
+use the same path for setup and build.
 
 `BuildUnrealEd.cmd` uses the prepared dependencies to build and link
 `Binaries/Win32/UnrealEd.exe`. Run `BuildUnrealEd.cmd --compile-commands` to

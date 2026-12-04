@@ -736,6 +736,7 @@ void writeBackContact4_Block(const PxSolverConstraintDesc* PX_RESTRICT desc, Sol
 
 
 	Vec4V normalForce = V4Zero();
+	Vec4V frictionX = V4Zero(), frictionY = V4Zero(), frictionZ = V4Zero();
 
 
 	//We'll need this.
@@ -767,7 +768,14 @@ void writeBackContact4_Block(const PxSolverConstraintDesc* PX_RESTRICT desc, Sol
 		if(numFrictionConstr)
 			currPtr += sizeof(SolverFrictionSharedData4);
 
+		const Vec4V* frictionApplied = reinterpret_cast<const Vec4V*>(currPtr);
 		currPtr += sizeof(Vec4V)*numFrictionConstr;
+		for(PxU32 i = 0; i < numFrictionConstr; ++i)
+		{
+			frictionX = V4MulAdd(fd->normalX[i & 1], frictionApplied[i], frictionX);
+			frictionY = V4MulAdd(fd->normalY[i & 1], frictionApplied[i], frictionY);
+			frictionZ = V4MulAdd(fd->normalZ[i & 1], frictionApplied[i], frictionZ);
+		}
 
 		//SolverContactFrictionBase4* PX_RESTRICT frictions = (SolverContactFrictionBase4*)currPtr;
 		currPtr += (numFrictionConstr * frictionSize);
@@ -815,11 +823,19 @@ void writeBackContact4_Block(const PxSolverConstraintDesc* PX_RESTRICT desc, Sol
 
 	PX_ALIGN(16, PxReal nf[4]);
 	V4StoreA(normalForce, nf);
+	PX_ALIGN(16, PxReal fx[4]);
+	PX_ALIGN(16, PxReal fy[4]);
+	PX_ALIGN(16, PxReal fz[4]);
+	V4StoreA(frictionX, fx);
+	V4StoreA(frictionY, fy);
+	V4StoreA(frictionZ, fz);
 
 	Sc::ShapeInteraction** shapeInteractions = reinterpret_cast<SolverContactHeader4*>(desc[0].constraint)->shapeInteraction;
 
 	for(PxU32 a = 0; a < 4; ++a)
 	{
+		if(shapeInteractions[a] && desc[a].contactFrictionWriteback)
+			*desc[a].contactFrictionWriteback = PxVec3(fx[a], fy[a], fz[a]);
 		if(writeBackThresholds[a] && desc[a].linkIndexA == PxSolverConstraintDesc::NO_LINK && desc[a].linkIndexB == PxSolverConstraintDesc::NO_LINK &&
 			nf[a] !=0.f && (bd0[a]->reportThreshold < PX_MAX_REAL  || bd1[a]->reportThreshold < PX_MAX_REAL))
 		{

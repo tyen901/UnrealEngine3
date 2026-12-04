@@ -140,6 +140,7 @@ struct PxSolverConstraintDesc
 	PxU16						constraintLengthOver16;	//!< constraintLength/16, max constraint length is 1MB, allows PxSolverConstraintDesc to fit in 32 bytes
 	PxU8*						constraint;				//!< Pointer to the constraint rows to be solved
 	void*						writeBack;				//!< Pointer to the writeback structure results for this given constraint are to be written to
+	PX_ALIGN(16, PxVec3* contactFrictionWriteback); // CPU contact stream output.
 };
 
 struct PxSolverConstraintPrepDescBase

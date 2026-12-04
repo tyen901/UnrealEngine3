@@ -356,7 +356,8 @@ PxU32 physx::writeCompressedContact(const Gu::ContactPoint* const PX_RESTRICT co
 
 				patch->nbContacts = rootPatch.totalCount;
 
-				patch->startContactIndex = Ps::to8(currentIndex);
+				patch->solvedFrictionImpulse = PxVec3(PxZero);
+			patch->startContactIndex = Ps::to8(currentIndex);
 				patch->materialFlags = PxU8(materialFlags);
 				patch->staticFriction = staticFriction;
 				patch->dynamicFriction = dynamicFriction;
@@ -479,6 +480,7 @@ PxU32 physx::writeCompressedContact(const Gu::ContactPoint* const PX_RESTRICT co
 					PxContactPatch* PX_RESTRICT patch = patches++;
 					patch->normal = contactPoints[rootPatch.startIndex].normal;
 					patch->nbContacts = rootPatch.totalCount;
+					patch->solvedFrictionImpulse = PxVec3(PxZero);
 					patch->startContactIndex = Ps::to8(currentIndex);
 					//KS - we could probably compress this further into the header but the complexity might not be worth it
 					patch->staticFriction = staticFriction;

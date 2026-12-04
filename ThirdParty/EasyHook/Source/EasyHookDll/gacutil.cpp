@@ -25,7 +25,7 @@
 
 #include <fusion.h>
 #include <mscoree.h>
-#include <atlbase.h>
+#include <wrl/client.h>
 #include "stdafx.h"
 
 typedef HRESULT (__stdcall *CreateAsmCache)(IAssemblyCache **ppAsmCache, DWORD dwReserved);
@@ -36,7 +36,7 @@ typedef struct _INTERNAL_CONTEXT_{
 	HMODULE					hMsCorEE;
 	CreateAsmCache			CreateAssemblyCache;
 	LoadLibraryShim_PROC	LoadLibraryShim;
-	CComPtr<IAssemblyCache> Cache;
+	Microsoft::WRL::ComPtr<IAssemblyCache> Cache;
 }INTERNAL_CONTEXT, *LPINTERNAL_CONTEXT;
 
 extern "C" __declspec(dllexport) void __stdcall GacReleaseContext(LPINTERNAL_CONTEXT* RefContext){
@@ -136,7 +136,7 @@ extern "C" __declspec(dllexport) BOOL __stdcall GacUninstallAssembly(
 	InstallInfo.szIdentifier = InUniqueID;
 	InstallInfo.szNonCannonicalData = InDescription;
 
-	CComPtr<IAssemblyCache> Cache;
+	Microsoft::WRL::ComPtr<IAssemblyCache> Cache;
 
 	if (!SUCCEEDED(InContext->CreateAssemblyCache(&Cache, 0)))
 		return FALSE;

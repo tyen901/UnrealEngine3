@@ -1,0 +1,13 @@
+NVIDIA PhysX SDK 4.1
+https://github.com/NVIDIAGameWorks/PhysX/tree/a2c0428acab643e60618c681b501e86f7fd558cc
+
+Source/ retains the SDK headers and source, PxShared headers, NVIDIA CMake
+modules and the upstream SDK license. The bridge uses the Win32 CPU libraries;
+no prebuilt NVIDIA binaries or retail PhysX 2.8 files are included.
+
+The legacy heightfield contact code incorporates NVIDIA PhysX 3.4 sources:
+https://github.com/NVIDIAGameWorks/PhysX-3.4/tree/5e42a5f112351a223c19c17bb331e6c55037b8eb
+
+Copyright (c) 2008-2018 NVIDIA Corporation. All rights reserved.
+Copyright (c) 2004-2008 AGEIA Technologies, Inc. All rights reserved.
+Copyright (c) 2001-2004 NovodeX AG. All rights reserved.

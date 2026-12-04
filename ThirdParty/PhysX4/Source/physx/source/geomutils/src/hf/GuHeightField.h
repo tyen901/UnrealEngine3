@@ -132,9 +132,20 @@ public:
 	PX_FORCE_INLINE	PxHeightFieldFormat::Enum	getFormatFast()					const	{ return mData.format;				}
 	PX_FORCE_INLINE	PxU32						getFlagsFast()					const	{ return mData.flags;				}
 
+    // Landscape specifies one metre; ordinary queries remain surface-only.
+    PX_FORCE_INLINE PxReal getLandscapeThickness() const
+    {
+        return mData.flags.isSet(PxHeightFieldFlag::eUE3_LANDSCAPE_DEPTH) ? -1.0f : 0.0f;
+    }
+
+    PX_FORCE_INLINE bool isLegacyContactDeltaInsideExtent(PxReal dy, PxReal eps = 0.0f) const
+    {
+        return dy <= eps && (!mData.flags.isSet(PxHeightFieldFlag::eUE3_LANDSCAPE_DEPTH) || dy >= getLandscapeThickness());
+    }
+
 	PX_FORCE_INLINE	bool						isDeltaHeightInsideExtent(PxReal dy, PxReal eps = 0.0f) const	
 												{ 
-													const float thickness = 0.0f;
+													const float thickness = getLandscapeThickness();
 													return (thickness <= 0.0f && dy <= eps && dy >= thickness) || 
 															(thickness > 0.0f && dy > -eps && dy < thickness);
 												}

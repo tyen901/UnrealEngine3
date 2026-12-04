@@ -6,13 +6,12 @@ set(BUILD_SHARED_LIBS OFF)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../WindowsGraphicsHeaders.cmake")
 FetchContent_Declare(EditorDXMesh
-    URL https://codeload.github.com/microsoft/DirectXMesh/tar.gz/refs/tags/may2026
-    URL_HASH SHA256=f2fe15dbf59ea0b612a76b95e9cd3aa8542e42e67901c84fe23b88de09deca05
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../DirectXMesh/Source")
 FetchContent_Declare(EditorUVAtlasSource
-    URL https://codeload.github.com/microsoft/UVAtlas/tar.gz/refs/tags/oct2025
-    URL_HASH SHA256=13c2d0d1cbff2924a2aa1e24748ef10c161a6e54ac8eb0e5a3f42b8d54e471af
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../UVAtlas/Source")
+# Use the pinned headers and the Win32 SDK, not packages from a local vcpkg install.
+set(CMAKE_DISABLE_FIND_PACKAGE_directxmath ON)
+set(CMAKE_DISABLE_FIND_PACKAGE_directx-headers ON)
 FetchContent_MakeAvailable(EditorDXMath EditorDXMesh EditorUVAtlasSource)
 target_include_directories(DirectXMesh BEFORE PRIVATE "${editordxmath_SOURCE_DIR}/Inc")
 target_include_directories(UVAtlas BEFORE PRIVATE "${editordxmath_SOURCE_DIR}/Inc")

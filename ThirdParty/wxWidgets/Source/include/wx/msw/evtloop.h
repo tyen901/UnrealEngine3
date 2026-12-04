@@ -7,6 +7,7 @@
 // RCS-ID:      $Id$
 // Copyright:   (c) 2003-2004 Vadim Zeitlin <vadim@wxwindows.org>
 // Licence:     wxWindows licence
+// Modified 2026-12-04: Faithful stock UnrealEd integration.
 ///////////////////////////////////////////////////////////////////////////////
 
 #ifndef _WX_MSW_EVTLOOP_H_
@@ -18,6 +19,8 @@
 // wxEventLoop
 // ----------------------------------------------------------------------------
 
+class wxUnrealCallbacks;
+
 class WXDLLEXPORT wxEventLoop : public wxEventLoopManual
 {
 public:
@@ -26,6 +29,7 @@ public:
     // implement base class pure virtuals
     virtual bool Pending() const;
     virtual bool Dispatch();
+    int RunUnrealMainLoop(wxUnrealCallbacks& callbacks);
 
     // MSW-specific methods
     // --------------------

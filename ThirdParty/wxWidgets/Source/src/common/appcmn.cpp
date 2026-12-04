@@ -7,6 +7,7 @@
 // RCS-ID:      $Id$
 // Copyright:   (c) Vadim Zeitlin
 // Licence:     wxWindows licence
+// Modified 2026-12-04: Faithful stock UnrealEd integration.
 /////////////////////////////////////////////////////////////////////////////
 
 // ============================================================================
@@ -308,7 +309,10 @@ bool wxAppBase::OnCmdLineParsed(wxCmdLineParser& parser)
 int wxAppBase::MainLoop()
 {
     wxEventLoopTiedPtr mainLoop(&m_mainLoop, new wxEventLoop);
-
+#ifdef __WXMSW__
+    if ( wxUnrealCallbacks* callbacks = GetUnrealCallbacks() )
+        return m_mainLoop->RunUnrealMainLoop(*callbacks);
+#endif
     return m_mainLoop->Run();
 }
 

@@ -93,6 +93,94 @@ namespace Gu
 							PX_FORCE_INLINE	PxReal							getOneOverHeightScale()		const	{ return mOneOverHeightScale;	}
 							PX_FORCE_INLINE	PxReal							getOneOverColumnScale()		const	{ return mOneOverColumnScale;	}
 	
+
+		PxReal getHeightAtShapePoint2(PxU32 cell, PxReal fx, PxReal fz) const
+		{
+			return mHfGeom->heightScale*mHeightField->getHeightInternal2(cell, fx, fz);
+		}
+		PxVec3 getNormalAtShapePoint2(PxU32 cell, PxReal fx, PxReal fz) const
+		{
+			return mHeightField->getNormal_2(cell, fx, fz, mOneOverRowScale, mOneOverHeightScale, mOneOverColumnScale);
+		}
+		PxU32 getFaceIndexAtShapePointNoTest2(PxU32 cell, PxReal fx, PxReal fz) const
+		{
+			const PxU32 tri = mHeightField->getTriangleIndex2(cell, fx, fz);
+			return mHeightField->getTriangleMaterial(tri) != PxHeightFieldMaterial::eHOLE ? tri : 0xffffffff;
+		}
+		bool clipShapeNormalToVertexVoronoi(PxVec3& normal, PxU32 vertexIndex, PxU32 row, PxU32 column) const
+		{
+			//PxU32 row    = vertexIndex / getNbColumnsFast();
+			//PxU32 column = vertexIndex % getNbColumnsFast();
+//			const PxU32 row    = vertexIndex / mHeightField.getNbColumnsFast();
+//			const PxU32 column = vertexIndex % mHeightField.getNbColumnsFast();
+			PX_ASSERT(row == vertexIndex / mHeightField->getNbColumnsFast());
+			PX_ASSERT(column == vertexIndex % mHeightField->getNbColumnsFast());
+
+			//PxReal h0 = getHeight(vertexIndex);
+			const PxReal h0 = mHeightField->getHeight(vertexIndex);
+
+			bool result = false;
+
+			if(row > 0)
+			{
+				// - row
+				//PxVec3 e;
+				//e.set(-getRowScale(), getHeightScale() * (getHeight(vertexIndex - getNbColumnsFast()) - h0), 0);
+				const PxVec3 e(-mHfGeom->rowScale, mHfGeom->heightScale * (mHeightField->getHeight(vertexIndex - mHeightField->getNbColumnsFast()) - h0), 0);
+				const PxReal proj = e.dot(normal);
+				if(proj > 0)
+				{
+					normal -= e * proj / e.magnitudeSquared();
+					result = true;
+				}
+			}
+
+			//if(row < getNbRowsFast() - 1)
+			if(row < mHeightField->getNbRowsFast() - 1)
+			{
+				// + row
+				//PxVec3 e;
+				//e.set(getRowScale(), getHeightScale() * (getHeight(vertexIndex + getNbColumnsFast()) - h0), 0);
+				const PxVec3 e(mHfGeom->rowScale, mHfGeom->heightScale * (mHeightField->getHeight(vertexIndex + mHeightField->getNbColumnsFast()) - h0), 0);
+				const PxReal proj = e.dot(normal);
+				if(proj > 0)
+				{
+					normal -= e * proj / e.magnitudeSquared();
+					result = true;
+				}
+			}
+
+			if(column > 0)
+			{
+				// - column
+				//PxVec3 e;
+				//e.set(0, getHeightScale() * (getHeight(vertexIndex - 1) - h0), -getColumnScale());
+				const PxVec3 e(0, mHfGeom->heightScale * (mHeightField->getHeight(vertexIndex - 1) - h0), -mHfGeom->columnScale);
+				const PxReal proj = e.dot(normal);
+				if(proj > 0)
+				{
+					normal -= e * proj / e.magnitudeSquared();
+					result = true;
+				}
+			}
+
+			//if(column < getNbColumnsFast() - 1)
+			if(column < mHeightField->getNbColumnsFast() - 1)
+			{
+				// + column
+				//PxVec3 e;
+				//e.set(0, getHeightScale() * (getHeight(vertexIndex + 1) - h0), getColumnScale());
+				const PxVec3 e(0, mHfGeom->heightScale * (mHeightField->getHeight(vertexIndex + 1) - h0), mHfGeom->columnScale);
+				const PxReal proj = e.dot(normal);
+				if(proj > 0)
+				{
+					normal -= e * proj / e.magnitudeSquared();
+					result = true;
+				}
+			}
+
+			return result;
+		}
 		void	computeLocalBounds(PxBounds3& bounds) const;
 		PX_FORCE_INLINE bool	isCollisionVertex(PxU32 vertexIndex, PxU32 row, PxU32 column) const
 		{

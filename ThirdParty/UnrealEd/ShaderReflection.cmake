@@ -1,9 +1,4 @@
-include(FetchContent)
-FetchContent_Declare(editor_mojoshader
-    URL https://codeload.github.com/icculus/mojoshader/tar.gz/ad5dff84830c2863c841f4b1f4e3df78c705b383
-    URL_HASH SHA256=728ff9098115059c4012895b7a85065688c857fdadf9fbc04484fec8c7be3081
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR profiles)
-FetchContent_MakeAvailable(editor_mojoshader)
+set(editor_mojoshader_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../MojoShader/Source")
 
 # CTAB reflection uses MojoShader's bytecode reader; no translation backend is linked.
 add_library(EditorShaderReflection STATIC

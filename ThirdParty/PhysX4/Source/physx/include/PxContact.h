@@ -95,6 +95,8 @@ struct PxContactPatch
 	PxU8	internalFlags;											//44  //Can be a U16
 	PxU16	materialIndex0;											//46  //Can be a U16
 	PxU16	materialIndex1;											//48  //Can be a U16
+	// Total tangent impulse on the first shape, stored in the first patch.
+	PX_ALIGN(16, PxVec3 solvedFrictionImpulse);
 	
 	
 }

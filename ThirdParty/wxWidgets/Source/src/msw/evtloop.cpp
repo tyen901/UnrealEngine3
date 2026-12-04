@@ -7,6 +7,7 @@
 // RCS-ID:      $Id$
 // Copyright:   (c) 2001 Vadim Zeitlin <zeitlin@dptmaths.ens-cachan.fr>
 // License:     wxWindows licence
+// Modified 2026-12-04: Faithful stock UnrealEd integration.
 ///////////////////////////////////////////////////////////////////////////////
 
 // ============================================================================
@@ -36,6 +37,7 @@
 #include "wx/ptr_scpd.h"
 
 #include "wx/msw/private.h"
+#include "wx/msw/ue3callbacks.h"
 
 #if wxUSE_THREADS
     #include "wx/thread.h"
@@ -53,6 +55,18 @@
 // ============================================================================
 
 wxWindowMSW *wxEventLoop::ms_winCritical = NULL;
+
+static wxUnrealCallbacks* gs_unrealCallbacks;
+
+void SetUnrealCallbacks(wxUnrealCallbacks* callbacks)
+{
+    gs_unrealCallbacks = callbacks;
+}
+
+wxUnrealCallbacks* GetUnrealCallbacks()
+{
+    return gs_unrealCallbacks;
+}
 
 // ----------------------------------------------------------------------------
 // ctor/dtor
@@ -102,6 +116,9 @@ bool wxEventLoop::PreProcessMessage(WXMSG *msg)
     // children which themselves were not created by wx (i.e. wxActiveX control children)
     if ( !wndThis )
     {
+        if ( gs_unrealCallbacks && gs_unrealCallbacks->IsUnrealWindowHandle(hwnd) )
+            return false;
+
         while ( hwnd && (::GetWindowLong(hwnd, GWL_STYLE) & WS_CHILD ))
         {
             hwnd = ::GetParent(hwnd);
@@ -190,6 +207,52 @@ bool wxEventLoop::PreProcessMessage(WXMSG *msg)
 // ----------------------------------------------------------------------------
 // wxEventLoop running and exiting
 // ----------------------------------------------------------------------------
+
+// ----------------------------------------------------------------------------
+int wxEventLoop::RunUnrealMainLoop(wxUnrealCallbacks& callbacks)
+{
+    wxCHECK_MSG( !IsRunning(), -1, _T("can't reenter a message loop") );
+    wxEventLoopActivator activate(this);
+
+    for (;;)
+    {
+#if wxUSE_THREADS
+        wxMutexGuiLeaveOrEnter();
+#endif
+        OnNextIteration();
+
+        // The engine advances before idle processing. Nested modal loops use Run().
+        do
+        {
+            if ( wxTheApp )
+            {
+                wxTheApp->TickUnreal();
+                wxTheApp->ProcessIdle();
+            }
+        } while ( !Pending() && !callbacks.IsRequestingExit() && !m_shouldExit );
+
+        if ( m_shouldExit )
+        {
+            while ( Pending() )
+                Dispatch();
+            callbacks.SetRequestingExit(true);
+            return m_exitcode;
+        }
+
+        while ( Pending() )
+        {
+            if ( !Dispatch() )
+            {
+                callbacks.SetRequestingExit(true);
+                break;
+            }
+        }
+
+        OnNextIteration();
+        if ( callbacks.IsRequestingExit() )
+            return m_exitcode;
+    }
+}
 
 // ----------------------------------------------------------------------------
 // wxEventLoopManual customization

@@ -45,6 +45,7 @@ void Gu::HeightFieldUtil::computeLocalBounds(PxBounds3& bounds) const
 
 	bounds.minimum = mat33.transform(mHeightField->getData().mAABB.getMin());
 	bounds.maximum = mat33.transform(mHeightField->getData().mAABB.getMax());
+	bounds.minimum.y += mHeightField->getLandscapeThickness();
 
 	// PT: HFs will assert in Gu::intersectRayAABB2() if we don't deal with that
 	const float deltaY = GU_MIN_AABB_EXTENT*0.5f - (bounds.maximum.y - bounds.minimum.y);

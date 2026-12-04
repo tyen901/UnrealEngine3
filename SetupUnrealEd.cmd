@@ -2,11 +2,6 @@
 setlocal
 call "%~dp0Toolchains\UnrealEdEnv.cmd"
 if errorlevel 1 exit /b 1
-where.exe /q git.exe
-if errorlevel 1 (
-    echo Git must be on PATH to prepare the UnrealEd dependencies. 1>&2
-    exit /b 1
-)
 call "%~dp0Toolchains\Env.cmd" -SkipZig
 if errorlevel 1 exit /b 1
 if /i "%~1"=="--preflight" (

@@ -2727,6 +2727,8 @@ static PxU32 createFinalizeContacts_Parallel(PxSolverBodyData* solverBodyData, T
 				PxcNpWorkUnit& unit = cm->getWorkUnit();
 
 				cmOutputs[i] = &outputs.getContactManager(unit.mNpIndex);
+				desc.contactFrictionWriteback = cmOutputs[i]->nbPatches ?
+					&reinterpret_cast<PxContactPatch*>(cmOutputs[i]->contactPatches)->solvedFrictionImpulse : NULL;
 
 				PxSolverBodyData& data0 = desc.linkIndexA != 0xffff ? solverBodyData[0] : solverBodyData[desc.bodyADataIndex];
 				PxSolverBodyData& data1 = desc.linkIndexB != 0xffff ? solverBodyData[0] : solverBodyData[desc.bodyBDataIndex];

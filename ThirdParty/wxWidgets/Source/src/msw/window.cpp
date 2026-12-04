@@ -7,6 +7,7 @@
 // RCS-ID:      $Id$
 // Copyright:   (c) Julian Smart
 // Licence:     wxWindows licence
+// Modified 2026-12-04: Faithful stock UnrealEd integration.
 /////////////////////////////////////////////////////////////////////////////
 
 // ===========================================================================
@@ -78,6 +79,7 @@
 #endif
 
 #include "wx/msw/private.h"
+#include "wx/msw/ue3callbacks.h"
 
 #if wxUSE_TOOLTIPS
     #include "wx/tooltip.h"
@@ -106,7 +108,7 @@
     #include <windowsx.h>
 #endif
 
-#if !defined __WXWINCE__ && !defined NEED_PBT_H
+#if !defined __WXWINCE__ && !defined NEED_PBT_H && !defined(PBT_APMSUSPEND)
     #include <pbt.h>
 #endif
 
@@ -2585,16 +2587,8 @@ wxWindowCreationHook::~wxWindowCreationHook()
     gs_winBeingCreated = NULL;
 }
 
-// Main window proc
-LRESULT WXDLLEXPORT APIENTRY _EXPORT wxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
+static LRESULT wxDispatchWindowMessage(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    // trace all messages - useful for the debugging
-#ifdef __WXDEBUG__
-    wxLogTrace(wxTraceMessages,
-               wxT("Processing %s(hWnd=%08lx, wParam=%8lx, lParam=%8lx)"),
-               wxGetMessageName(message), (long)hWnd, (long)wParam, lParam);
-#endif // __WXDEBUG__
-
     wxWindowMSW *wnd = wxFindWinFromHandle((WXHWND) hWnd);
 
     // when we get the first message for the HWND we just created, we associate
@@ -2615,6 +2609,39 @@ LRESULT WXDLLEXPORT APIENTRY _EXPORT wxWndProc(HWND hWnd, UINT message, WPARAM w
         rc = ::DefWindowProc(hWnd, message, wParam, lParam);
 
     return rc;
+}
+
+#if defined(_MSC_VER)
+static LRESULT wxDispatchUnrealWindowMessage(wxUnrealCallbacks& callbacks, HWND hWnd,
+                                            UINT message, WPARAM wParam, LPARAM lParam)
+{
+    __try
+    {
+        return wxDispatchWindowMessage(hWnd, message, wParam, lParam);
+    }
+    __except ( callbacks.WndProcExceptionFilter(GetExceptionInformation()) )
+    {
+        callbacks.WndProcUnhandledExceptionCallback();
+        return 0;
+    }
+}
+#endif
+
+// Main window proc
+LRESULT WXDLLEXPORT APIENTRY _EXPORT wxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    // trace all messages - useful for the debugging
+#ifdef __WXDEBUG__
+    wxLogTrace(wxTraceMessages,
+               wxT("Processing %s(hWnd=%08lx, wParam=%8lx, lParam=%8lx)"),
+               wxGetMessageName(message), (long)hWnd, (long)wParam, lParam);
+#endif // __WXDEBUG__
+
+#if defined(_MSC_VER)
+    if ( wxUnrealCallbacks* callbacks = GetUnrealCallbacks() )
+        return wxDispatchUnrealWindowMessage(*callbacks, hWnd, message, wParam, lParam);
+#endif
+    return wxDispatchWindowMessage(hWnd, message, wParam, lParam);
 }
 
 WXLRESULT wxWindowMSW::MSWWindowProc(WXUINT message, WXWPARAM wParam, WXLPARAM lParam)

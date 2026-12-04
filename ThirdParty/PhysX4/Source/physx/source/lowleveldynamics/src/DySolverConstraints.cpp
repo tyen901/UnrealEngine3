@@ -476,6 +476,7 @@ void writeBackContact(const PxSolverConstraintDesc& desc, SolverContext& cache,
 {
 
 	PxReal normalForce = 0;
+	Vec3V frictionImpulse = V3Zero();
 
 	PxU8* PX_RESTRICT cPtr = desc.constraint;
 	PxReal* PX_RESTRICT vForceWriteback = reinterpret_cast<PxReal*>(desc.writeBack);
@@ -521,10 +522,18 @@ void writeBackContact(const PxSolverConstraintDesc& desc, SolverContext& cache,
 			*hdr->frictionBrokenWritebackByte = 1;
 		}
 
+		for(PxU32 i = 0; i < numFrictionConstr; ++i)
+		{
+			const SolverContactFriction& row = *reinterpret_cast<const SolverContactFriction*>(cPtr + i * frictionStride);
+			frictionImpulse = V3ScaleAdd(Vec3V_From_Vec4V(row.normalXYZ_appliedForceW), row.getAppliedForce(), frictionImpulse);
+		}
 		cPtr += frictionStride * numFrictionConstr;
 
 	}
 	PX_ASSERT(cPtr == last);
+	const SolverContactHeader* header = reinterpret_cast<const SolverContactHeader*>(desc.constraint);
+	if(header->shapeInteraction && desc.contactFrictionWriteback)
+		V3StoreU(frictionImpulse, *desc.contactFrictionWriteback);
 
 	
 
