@@ -2544,54 +2544,19 @@ struct FDynamicMeshEmitterData : public FDynamicEmitterDataBase
 		const UStaticMeshComponent& InMeshComponent, UBOOL bInSelected);
 
 	virtual UBOOL CreateRenderThreadResources(const FParticleSystemSceneProxy* Proxy);
-	virtual UBOOL ReleaseRenderThreadResources(const FParticleSystemSceneProxy* Proxy);
 	virtual INT Render(FParticleSystemSceneProxy* Proxy, FPrimitiveDrawInterface* PDI, const FSceneView* View, UINT DPGIndex);
 	virtual const FMaterialRenderProxy* GetMaterialRenderProxy(UBOOL) { return RenderMaterial; }
 	virtual void PreRenderView(FParticleSystemSceneProxy* Proxy, const FSceneViewFamily* ViewFamily, DWORD VisibilityMap, INT FrameNumber);
-
-	void InitInstancedResources(UINT NumInstances);
-	INT RenderInstanced(FParticleSystemSceneProxy* Proxy, FPrimitiveDrawInterface* PDI, UINT DPGIndex);
 
 	struct FLODInfo
 	{
 		TArray<UMaterialInterface*> Materials;
 	};
 
-	struct FParticleInstancedMeshInstance
-	{
-		FVector Location;
-		FVector XAxis;
-		FVector YAxis;
-		FVector ZAxis;
-		FLinearColor Color;
-	};
-	
-	class FParticleInstancedMeshInstanceBuffer : public FVertexBuffer
-	{
-	public:
+	class FParticleInstancedMeshInstanceBuffer;
 
-		/** Initialization constructor. */
-		FParticleInstancedMeshInstanceBuffer(const FDynamicMeshEmitterData& InRenderResources):
-			RenderResources(InRenderResources)
-		{}
-		// FRenderResource interface.
-		virtual void InitDynamicRHI();
-		virtual void ReleaseDynamicRHI()
-		{
-			VertexBufferRHI.SafeRelease();
-		}
-
-		virtual FString GetFriendlyName() const { return TEXT("Instanced Particle Mesh Instances"); }
-
-		void* CreateAndLockInstances(const UINT NumInstances);
-		void UnlockInstances();
-
-	private:
-		const FDynamicMeshEmitterData &RenderResources;
-	};
-
-	INT SubUVDataOffset;
 	INT SubUVInterpMethod;
+	INT SubUVDataOffset;
 	INT SubImages_Horizontal;
 	INT SubImages_Vertical;
 	FVector LockedAxis;

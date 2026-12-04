@@ -2062,8 +2062,8 @@ UBOOL FDynamicSubUVEmitterData::ReleaseRenderThreadResources(const FParticleSyst
 
 FDynamicMeshEmitterData::FDynamicMeshEmitterData(const UParticleModuleRequired* Required)
 	: FDynamicEmitterDataBase(Required)
-	, SubUVDataOffset(0)
 	, SubUVInterpMethod(PSUVIM_None)
+	, SubUVDataOffset(0)
 	, SubImages_Horizontal(1)
 	, SubImages_Vertical(1)
 	, LockedAxis(0.0f)
@@ -2086,10 +2086,7 @@ FDynamicMeshEmitterData::FDynamicMeshEmitterData(const UParticleModuleRequired* 
 {
 }
 
-FDynamicMeshEmitterData::~FDynamicMeshEmitterData()
-{
-	ReleaseRenderThreadResources(SceneProxy);
-}
+FDynamicMeshEmitterData::~FDynamicMeshEmitterData() = default;
 
 void FDynamicMeshEmitterData::Init(const FParticleMeshEmitterInstance& Instance, const UParticleLODLevel& LOD,
 	const UStaticMeshComponent& InMeshComponent, UBOOL bInSelected)
@@ -2152,36 +2149,8 @@ void FDynamicMeshEmitterData::Init(const FParticleMeshEmitterInstance& Instance,
 
 UBOOL FDynamicMeshEmitterData::CreateRenderThreadResources(const FParticleSystemSceneProxy* Proxy)
 {
+	// Ordinary mesh packets use the mesh LOD's factory; PhysX owns the native instanced path.
 	SceneProxy = const_cast<FParticleSystemSceneProxy*>(Proxy);
-	if (GSupportsVertexInstancing && MeshComponent && GetDrawParticleCount() > 0)
-	{
-		const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
-		UMaterialInterface* Material = MeshLOD.Elements(0).Material;
-		if (Material && Material->GetRenderProxy(FALSE)->GetMaterial()->IsUsedWithInstancedMeshParticles())
-		{
-			InstancedMaterialInterface = Material;
-			InstanceBuffer = new FParticleInstancedMeshInstanceBuffer(*this);
-			InstancedVertexFactory = new FParticleInstancedMeshVertexFactory;
-			InitInstancedResources(GetDrawParticleCount());
-		}
-	}
-	return TRUE;
-}
-
-UBOOL FDynamicMeshEmitterData::ReleaseRenderThreadResources(const FParticleSystemSceneProxy*)
-{
-	if (InstancedVertexFactory)
-	{
-		InstancedVertexFactory->ReleaseResource();
-		delete InstancedVertexFactory;
-		InstancedVertexFactory = NULL;
-	}
-	if (InstanceBuffer)
-	{
-		InstanceBuffer->ReleaseResource();
-		delete InstanceBuffer;
-		InstanceBuffer = NULL;
-	}
 	return TRUE;
 }
 
@@ -2231,8 +2200,9 @@ namespace
 		FVector RotationAxis = ViewDirection;
 		if (Alignment == PSMA_MeshFaceCameraWithSpin)
 		{
-			RotationAxis = (UpAxis ^ ViewDirection).SafeNormal();
-			if (RotationAxis.IsNearlyZero())
+			RotationAxis = UpAxis ^ ViewDirection;
+			RotationAxis.Normalize();
+			if (RotationAxis.SizeSquared() < 0.5f)
 			{
 				RotationAxis = FacingAxis;
 			}
@@ -2268,19 +2238,30 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 		}
 		return 0;
 	}
-	if (InstancedVertexFactory)
+	const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
+	const UBOOL bShowWireframe = (View->Family->ShowFlags & SHOW_Wireframe) != 0;
+	TArray<INT> VisibleElements;
+	for (INT ElementIndex = 0; ElementIndex < MeshLOD.Elements.Num(); ++ElementIndex)
 	{
-		return RenderInstanced(Proxy, PDI, DPGIndex);
+		const FMaterialRenderProxy* Parent = MaterialResources(ElementIndex).Parent;
+		if ((Parent && !PDI->IsMaterialIgnored(Parent)) || bShowWireframe)
+		{
+			VisibleElements.AddItem(ElementIndex);
+		}
+	}
+	if (!VisibleElements.Num())
+	{
+		return 0;
 	}
 
-	const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
-	const UBOOL bWireframe = AllowDebugViewmodes() && (View->Family->ShowFlags & SHOW_Wireframe) &&
-		!(View->Family->ShowFlags & SHOW_Materials) && MeshLOD.WireframeIndexBuffer.IsInitialized();
+	const UBOOL bWireframe = bShowWireframe && !(View->Family->ShowFlags & SHOW_Materials) &&
+		MeshLOD.WireframeIndexBuffer.IsInitialized();
 	FMeshBatch Mesh;
 	FMeshBatchElement& Batch = Mesh.Elements(0);
 	Mesh.VertexFactory = &MeshLOD.VertexFactory;
 	Mesh.DepthPriorityGroup = DPGIndex;
 	Mesh.CastShadow = Proxy->GetCastShadow();
+	Mesh.ReverseCulling = Proxy->GetLocalToWorldDeterminant() < 0.0f;
 	Mesh.bWireframe = bWireframe;
 	Mesh.Type = bWireframe ? PT_LineList : PT_TriangleList;
 	Batch.IndexBuffer = &MeshLOD.IndexBuffer;
@@ -2290,11 +2271,11 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 	}
 
 	INT DrawCount = 0;
-	for (INT Index = 0; Index < GetDrawParticleCount(); ++Index)
+	for (INT Index = GetDrawParticleCount() - 1; Index >= 0; --Index)
 	{
 		const BYTE* Data = ParticleData + ParticleIndices[Index] * ParticleStride;
 		const FBaseParticle& Particle = *reinterpret_cast<const FBaseParticle*>(Data);
-		if (Particle.RelativeTime >= 1.0f)
+		if (!(Particle.RelativeTime < 1.0f))
 		{
 			continue;
 		}
@@ -2308,8 +2289,9 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 				Location = ComponentToWorld.TransformFVector(Location);
 				LocalToWorld.SetIdentity();
 			}
-			FVector ToView = (View->ViewOrigin - Location).SafeNormal();
-			if (ToView.IsNearlyZero())
+			FVector ToView = View->ViewOrigin - Location;
+			ToView.Normalize();
+			if (ToView.SizeSquared() < 0.5f)
 			{
 				ToView = FVector(1.0f, 0.0f, 0.0f);
 			}
@@ -2332,13 +2314,13 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 		}
 		Batch.LocalToWorld = FScaleMatrix(Particle.Size * Scale) * FRotationMatrix(Rotation) * FTranslationMatrix(Location) * LocalToWorld;
 		Batch.WorldToLocal = Batch.LocalToWorld.InverseSafe();
-		Mesh.ReverseCulling = Batch.LocalToWorld.Determinant() < 0.0f;
 
-		for (INT ElementIndex = 0; ElementIndex < MeshLOD.Elements.Num(); ++ElementIndex)
+		for (INT VisibleIndex = 0; VisibleIndex < VisibleElements.Num(); ++VisibleIndex)
 		{
+			const INT ElementIndex = VisibleElements(VisibleIndex);
 			const FStaticMeshElement& Element = MeshLOD.Elements(ElementIndex);
 			FMeshEmitterMaterialInstanceResource& Material = MaterialResources(ElementIndex);
-			if (!Element.NumTriangles || (!bWireframe && (!Material.Parent || PDI->IsMaterialIgnored(Material.Parent))))
+			if (!Element.NumTriangles || !Material.Parent)
 			{
 				continue;
 			}
@@ -2347,7 +2329,7 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 			{
 				const FFullSubUVPayload& Payload = *reinterpret_cast<const FFullSubUVPayload*>(Data + SubUVDataOffset);
 				const FVector& Offset = Payload.ImageHVInterp_UVOffset;
-				Material.Param_TextureOffsetParameter = FLinearColor(Offset.X, Offset.Y, Offset.Z, 0.0f);
+				Material.Param_TextureOffsetParameter = FLinearColor(Offset.X, Offset.Y, 0.0f, 0.0f);
 				Material.Param_TextureScaleParameter = bScaleUV
 					? FLinearColor(1.0f / SubImages_Horizontal, 1.0f / SubImages_Vertical, 0.0f, 0.0f)
 					: FLinearColor(1.0f, 1.0f, 0.0f, 0.0f);
@@ -2357,37 +2339,14 @@ INT FDynamicMeshEmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitive
 			{
 				Mesh.MaterialRenderProxy = Proxy->GetDeselectedWireframeMatInst();
 			}
-			Batch.FirstIndex = bWireframe ? 0 : Element.FirstIndex;
-			Batch.MinVertexIndex = bWireframe ? 0 : Element.MinVertexIndex;
-			Batch.MaxVertexIndex = bWireframe ? MeshLOD.NumVertices - 1 : Element.MaxVertexIndex;
+			Batch.FirstIndex = Element.FirstIndex;
+			Batch.MinVertexIndex = Element.MinVertexIndex;
+			Batch.MaxVertexIndex = Element.MaxVertexIndex;
 			Batch.NumPrimitives = bWireframe ? MeshLOD.WireframeIndexBuffer.Indices.Num() / 2 : Element.NumTriangles;
 			DrawCount += PDI->DrawMesh(Mesh);
-			if (bWireframe)
-			{
-				break;
-			}
 		}
 	}
 	return DrawCount;
-}
-
-INT FDynamicMeshEmitterData::RenderInstanced(FParticleSystemSceneProxy*, FPrimitiveDrawInterface* PDI, UINT DPGIndex)
-{
-	const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
-	FMeshBatch Mesh;
-	FMeshBatchElement& Batch = Mesh.Elements(0);
-	Mesh.VertexFactory = InstancedVertexFactory;
-	Mesh.MaterialRenderProxy = InstancedMaterialInterface->GetRenderProxy(FALSE);
-	Mesh.DepthPriorityGroup = DPGIndex;
-	Mesh.Type = PT_TriangleList;
-	Batch.IndexBuffer = &MeshLOD.IndexBuffer;
-	Batch.LocalToWorld.SetIdentity();
-	Batch.WorldToLocal.SetIdentity();
-	Batch.FirstIndex = 0;
-	Batch.NumPrimitives = MeshLOD.IndexBuffer.Indices.Num() / 3;
-	Batch.MinVertexIndex = 0;
-	Batch.MaxVertexIndex = MeshLOD.NumVertices - 1;
-	return PDI->DrawMesh(Mesh);
 }
 
 #else
@@ -3485,16 +3444,13 @@ void FDynamicMeshEmitterData::RenderInstanced(FParticleSystemSceneProxy* Proxy, 
 /** Initialized the vertex factory for a specific number of instances. */
 #endif
 
+#if !UE3_RETAIL_TD
 void FDynamicMeshEmitterData::InitInstancedResources(UINT NumInstances)
 {
 	// Initialize the instance buffer.
 	InstanceBuffer->InitResource();
 	
-#if UE3_RETAIL_TD
-	const FStaticMeshRenderData& LODModel = MeshComponent->StaticMesh->LODModels(0);
-#else
 	const FStaticMeshRenderData& LODModel = StaticMesh->LODModels(0);
-#endif
 	FParticleInstancedMeshVertexFactory::DataType VertexFactoryData;
 	
 	VertexFactoryData.PositionComponent = FVertexStreamComponent(
@@ -3581,25 +3537,16 @@ void FDynamicMeshEmitterData::InitInstancedResources(UINT NumInstances)
 // FRenderResource interface.
 void FDynamicMeshEmitterData::FParticleInstancedMeshInstanceBuffer::InitDynamicRHI()
 {
-#if UE3_RETAIL_TD
-	const FDynamicMeshEmitterData& Source = RenderResources;
-	const INT ParticleCount = Source.GetDrawParticleCount();
-#else
 	const FDynamicMeshEmitterReplayData& Source = RenderResources.Source;
 	const INT ParticleCount = Source.ActiveParticleCount;
-#endif
 
 	FParticleInstancedMeshInstance* DestInstance =
 		(FParticleInstancedMeshInstance*)CreateAndLockInstances(ParticleCount);
 
 	for(INT i=0; i<ParticleCount; i++)
 	{
-#if UE3_RETAIL_TD
-		const BYTE* ParticleBase = Source.ParticleData + Source.ParticleIndices[i] * Source.ParticleStride;
-#else
 		const INT	CurrentIndex  = Source.ParticleIndices(i);
 		const BYTE* ParticleBase  = Source.ParticleData.GetData() + CurrentIndex * Source.ParticleStride;
-#endif
 		FBaseParticle& Particle   = *((FBaseParticle*) ParticleBase);
 
 		FScaleMatrix kScaleMat(Particle.Size * Source.Scale);
@@ -3650,6 +3597,8 @@ void FDynamicMeshEmitterData::FParticleInstancedMeshInstanceBuffer::UnlockInstan
 	// Unlock the vertex buffer.
 	RHIUnlockVertexBuffer(VertexBufferRHI);
 }
+
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 //	FDynamicBeam2EmitterData
