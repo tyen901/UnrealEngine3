@@ -7,8 +7,8 @@
 #if !_WIN64	//@todo win64
 
 #include "MinWindows.h"
-#include "Powrprof.h"
-#include "hardwareid.h"
+#include <powrprof.h>
+#include "HardwareID.h"
 
 // PCCOMPAT CHANGE -  Add lib linkage to powrprof
 #pragma comment(lib, "Powrprof.lib")

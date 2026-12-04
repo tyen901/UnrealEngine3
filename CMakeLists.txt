@@ -285,7 +285,10 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
     set(retail_d3d9_runtime
+        "${stock_ue3}/D3D9Drv/Src/BaseDevice.cpp"
         "${stock_ue3}/D3D9Drv/Src/CompatibilityEvaluator.cpp"
+        "${stock_ue3}/D3D9Drv/Src/HardwareID.cpp"
+        "${stock_ue3}/D3D9Drv/Src/VideoDevice.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Commands.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Device.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Drv.cpp"
@@ -855,7 +858,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         vorbisfile vorbisenc vorbis Ogg::ogg RetailOpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 psapi wer ws2_32 xinput1_3
+        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 powrprof psapi wer ws2_32 xinput1_3
     )
     # The mesh backends are separate from the retail editor factory registrar.
     if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)
