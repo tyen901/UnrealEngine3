@@ -70,6 +70,18 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIEvent_ValueChanged, UUIEvent, 0, Engine)
 };
 
+class UUIEvent_CheckValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_CheckValueChanged, UUIEvent_ValueChanged, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUIEvent_ComboboxValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_ComboboxValueChanged, UUIEvent_ValueChanged, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
 class UUIEvent_ListIndexChanged : public UUIEvent_ValueChanged
 {
 public:
