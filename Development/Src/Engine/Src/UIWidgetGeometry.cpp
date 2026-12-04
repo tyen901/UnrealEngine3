@@ -499,7 +499,7 @@ void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, E
 	}
 }
 
-void UUIObject::UpdateWidgetRenderTransform()
+FVector UUIObject::GetAnchorPosition(UBOOL bRelativeToWidget, UBOOL bPixelSpace)
 {
 	FVector Anchor(0.0f, 0.0f, 0.0f);
 	switch (Rotation.AnchorType)
@@ -540,6 +540,60 @@ void UUIObject::UpdateWidgetRenderTransform()
 	default:
 		break;
 	}
+	if (!bRelativeToWidget)
+	{
+		Anchor.X += GetPositionInViewport(UIFACE_Left);
+		Anchor.Y += GetPositionInViewport(UIFACE_Top);
+	}
+	if (!bPixelSpace)
+	{
+		const FLOAT Width = GetPixelExtent(*this, TRUE, FALSE);
+		const FLOAT Height = GetPixelExtent(*this, FALSE, FALSE);
+		Anchor.X = Width != 0.f ? Anchor.X / Width : 0.f;
+		Anchor.Y = Height != 0.f ? Anchor.Y / Height : 0.f;
+	}
+	return Anchor;
+}
+
+void UUIObject::SetAnchorPosition(const FVector& NewAnchor, EPositionEvalType InputScale)
+{
+	const EUIWidgetFace Axes[] = {UIFACE_Left, UIFACE_Top};
+	for (INT Axis = 0; Axis < ARRAY_COUNT(Axes); ++Axis)
+	{
+		const EPositionEvalType StoredScale = static_cast<EPositionEvalType>(Rotation.AnchorPosition.ScaleType[Axis]);
+		const FPositionBasis Input = GetPositionBasis(*this, Axes[Axis], InputScale, TRUE, FALSE);
+		const FPositionBasis Output = GetPositionBasis(*this, Axes[Axis], StoredScale, TRUE, FALSE);
+		Rotation.AnchorPosition.Value[Axis] = Output.Scale != 0.f
+			? (NewAnchor[Axis] * Input.Scale + Input.Origin - Output.Origin) / Output.Scale : 0.f;
+	}
+	Rotation.AnchorPosition.ZDepth = NewAnchor.Z;
+	UpdateWidgetRenderTransform();
+}
+
+void UUIObject::GetPositionExtents(FLOAT& MinX, FLOAT& MaxX, FLOAT& MinY, FLOAT& MaxY, UBOOL bIncludeRotation)
+{
+	MinX = GetPositionInViewport(UIFACE_Left);
+	MaxX = GetPositionInViewport(UIFACE_Right);
+	MinY = GetPositionInViewport(UIFACE_Top);
+	MaxY = GetPositionInViewport(UIFACE_Bottom);
+	if (bIncludeRotation && HasTransform(TRUE))
+	{
+		UpdateRenderBoundsVertices(FALSE);
+		MinX = MaxX = RenderBoundsVertices[0].X;
+		MinY = MaxY = RenderBoundsVertices[0].Y;
+		for (INT Index = 1; Index < ARRAY_COUNT(RenderBoundsVertices); ++Index)
+		{
+			MinX = Min(MinX, RenderBoundsVertices[Index].X);
+			MaxX = Max(MaxX, RenderBoundsVertices[Index].X);
+			MinY = Min(MinY, RenderBoundsVertices[Index].Y);
+			MaxY = Max(MaxY, RenderBoundsVertices[Index].Y);
+		}
+	}
+}
+
+void UUIObject::UpdateWidgetRenderTransform()
+{
+	const FVector Anchor = GetAnchorPosition(TRUE, TRUE);
 	Rotation.TransformMatrix = FTranslationMatrix(FVector(-Anchor.X, -Anchor.Y, Rotation.AnchorPosition.ZDepth))
 		* FRotationMatrix(Rotation.Rotation) * FTranslationMatrix(Anchor);
 	RebuildKeyboardNavigation();

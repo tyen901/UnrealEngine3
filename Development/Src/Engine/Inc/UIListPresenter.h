@@ -2,7 +2,7 @@
 
 #if UE3_RETAIL_TD
 #include "UIComponent.h"
-#include "UIList.h"
+#include "UIContextMenu.h"
 
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -11,6 +11,7 @@
 class IUIListElementCellProvider;
 class UUIListString;
 class UUITexture;
+struct FRenderParameters;
 
 enum EUIListElementState
 {
@@ -87,6 +88,10 @@ public:
 
 	void ResetSortColumns(UBOOL bResort = TRUE);
 	UBOOL ResortItems(UBOOL bCaseSensitive = FALSE);
+	UBOOL SortByColumn(INT ColumnIndex, UBOOL bSecondary, UBOOL bCaseSensitive);
+	DECLARE_FUNCTION(execResortItems);
+	DECLARE_FUNCTION(execSortItems);
+	DECLARE_FUNCTION(execResetSortColumns);
 
 	DECLARE_CLASS(UUIComp_ListElementSorter, UUIComp_ListComponentBase, 0, Engine)
 };
@@ -106,11 +111,22 @@ public:
 	FTextureCoordinates ListItemOverlayCoordinates[4];
 
 	UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
-	void FormatAfterResolvingFace(EUIWidgetFace Face);
+	virtual void Render_List(FCanvas* Canvas);
+	virtual void Render_ListItem(FCanvas* Canvas, INT ItemIndex, FRenderParameters& Parameters);
+	void RefreshListFormatting();
+	void UpdateVisibleElementCount(const FVector2D& ClientRegion);
 	UBOOL ShouldDisplayColumnHeaders() const;
+	TScriptInterface<IUIListElementCellProvider> GetCellSchemaProvider() const;
+	DECLARE_FUNCTION(execFindElementIndex);
+	DECLARE_FUNCTION(execGetCellSchemaProvider);
+	DECLARE_FUNCTION(execShouldAdjustListBounds);
+	DECLARE_FUNCTION(execShouldRenderColumnHeaders);
+	DECLARE_FUNCTION(execEnableColumnHeaderRendering);
 	virtual INT InsertElement(INT InsertionIndex, INT Element);
 	virtual INT RemoveElement(INT ItemIndex);
 	virtual void RefreshElementSchema();
+	void RefreshSchemaFromTags(const TMap<FName, FString>& Tags);
+	void ClearElementSchema();
 	virtual void ReapplyFormatting();
 	UBOOL SetElementState(INT ItemIndex, EUIListElementState State);
 	void GetBoundDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
@@ -120,5 +136,19 @@ public:
 	UBOOL EditorSetPropertyValue(UProperty* InProperty, const UPropertyValue& PropertyValue, INT ArrayIndex) override;
 
 	DECLARE_CLASS(UUIComp_ListPresenter, UUIComp_ListComponentBase, CLASS_HasInstancedProps, Engine)
+};
+
+class UUIComp_ListPresenterCascade : public UUIComp_ListPresenter
+{
+public:
+	DECLARE_CLASS(UUIComp_ListPresenterCascade, UUIComp_ListPresenter, CLASS_HasInstancedProps, Engine)
+};
+
+class UUIComp_ContextMenuListPresenter : public UUIComp_ListPresenterCascade
+{
+public:
+	void RefreshElementSchema() override;
+	DECLARE_CLASS(UUIComp_ContextMenuListPresenter, UUIComp_ListPresenterCascade, CLASS_HasInstancedProps, Engine)
+	DECLARE_WITHIN(UUIContextMenu)
 };
 #endif

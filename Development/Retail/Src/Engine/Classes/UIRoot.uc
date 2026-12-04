@@ -474,6 +474,14 @@ struct native UIImageAdjustmentData
 	}
 };
 
+enum EUIListElementState
+{
+	ELEMENT_Normal,
+	ELEMENT_Active,
+	ELEMENT_Selected,
+	ELEMENT_UnderCursor
+};
+
 struct native TextureCoordinates
 {
 	var() float U, V, UL, VL;

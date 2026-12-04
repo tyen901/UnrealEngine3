@@ -1,0 +1,2 @@
+interface CustomPropertyItemHandler
+	native(UIPrivate);

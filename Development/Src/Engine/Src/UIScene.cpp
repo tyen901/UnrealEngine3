@@ -534,6 +534,28 @@ void UUIScene::Render_Scene(FCanvas* Canvas)
 	Canvas->AlphaModulate = CanvasAlpha;
 }
 
+void UUIScene::RenderSceneOverlays(FCanvas* Canvas)
+{
+	if (ActiveContextMenu && !ActiveContextMenu->bHidden)
+	{
+		if (ActiveContextMenu->bResolvePosition)
+		{
+			ActiveContextMenu->ResolveContextMenuPosition();
+		}
+		RenderStack.AddItem(ActiveContextMenu);
+		Render_Child(Canvas, *ActiveContextMenu);
+	}
+	if (ActiveToolTip && !ActiveToolTip->bHidden)
+	{
+		if (ActiveToolTip->bPendingPositionUpdate || ActiveToolTip->bFollowCursor)
+		{
+			ActiveToolTip->UpdateToolTipPosition();
+		}
+		ActiveToolTip->ResolveOverlayPosition();
+		Render_Child(Canvas, *ActiveToolTip);
+	}
+}
+
 void UUIScene::PreInitialize()
 {
 	ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);

@@ -31,6 +31,14 @@ enum ECellAutoSizeMode : BYTE
 	CELLAUTOSIZE_MAX
 };
 
+enum EListWrapBehavior : BYTE
+{
+	LISTWRAP_None,
+	LISTWRAP_Smooth,
+	LISTWRAP_Jump,
+	LISTWRAP_MAX
+};
+
 enum ECellLinkType : BYTE
 {
 	LINKED_None,
@@ -93,7 +101,8 @@ public:
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face) override;
-	void ResolveFacePosition(EUIWidgetFace Face) override;
+	void RefreshSceneFormatting() override;
+	void Render_Widget(FCanvas* Canvas) override;
 	virtual TScriptInterface<IUIListElementProvider> ResolveListElementProvider();
 	virtual UBOOL RefreshListData(UBOOL bResolveDataProvider);
 	virtual UBOOL PopulateListFromProvider();
@@ -117,12 +126,49 @@ public:
 	virtual INT FindItemUnderCursor(UBOOL bRequireVisibleItem);
 	virtual void ReapplyFormatting();
 	virtual void OnElementsSorted();
+	virtual void SubmitSelection(INT PlayerIndex);
+	UBOOL ProcessInputKey(const FSubscribedInputEventParameters& EventParms) override;
 	UBOOL ShouldDisplayDataBindings() const;
 	UBOOL IsElementAutoSizingEnabled() const;
 	UBOOL IsElementEnabled(INT ElementIndex);
 	UBOOL CanSelectElement(INT ElementIndex);
+	void SetActiveCursorUpdate(UBOOL bEnable) override;
+	UBOOL ClearCellBinding();
+	FString GetElementValue(INT ElementIndex, INT CellIndex) const;
+	DECLARE_FUNCTION(execScrollVertical);
+	DECLARE_FUNCTION(execRemoveElement);
+	DECLARE_FUNCTION(execGetItemCount);
+	DECLARE_FUNCTION(execGetMaxVisibleElementCount);
+	DECLARE_FUNCTION(execGetMaxNumVisibleRows);
+	DECLARE_FUNCTION(execGetMaxNumVisibleColumns);
+	DECLARE_FUNCTION(execGetTotalRowCount);
+	DECLARE_FUNCTION(execGetTotalColumnCount);
+	DECLARE_FUNCTION(execSetColumnCount);
+	DECLARE_FUNCTION(execSetRowCount);
+	DECLARE_FUNCTION(execGetColumnWidth);
+	DECLARE_FUNCTION(execGetRowHeight);
+	DECLARE_FUNCTION(execGetClientRegion);
+	DECLARE_FUNCTION(execCalculateIndexFromCursorLocation);
+	DECLARE_FUNCTION(execGetResizeColumn);
+	DECLARE_FUNCTION(execGetSelectedItems);
+	DECLARE_FUNCTION(execGetCurrentItem);
+	DECLARE_FUNCTION(execGetElementValue);
+	DECLARE_FUNCTION(execFindItemIndex);
+	DECLARE_FUNCTION(execSetIndex);
+	DECLARE_FUNCTION(execSetTopIndex);
 	DECLARE_FUNCTION(execIsElementEnabled);
 	DECLARE_FUNCTION(execCanSelectElement);
+	DECLARE_FUNCTION(execSetHotTracking);
+	DECLARE_FUNCTION(execIsHotTrackingEnabled);
+	DECLARE_FUNCTION(execSetDataStoreBinding);
+	DECLARE_FUNCTION(execGetDataStoreBinding);
+	DECLARE_FUNCTION(execRefreshSubscriberValue);
+	DECLARE_FUNCTION(execNotifyDataStoreValueUpdated);
+	DECLARE_FUNCTION(execGetBoundDataStores);
+	DECLARE_FUNCTION(execClearBoundDataStores);
+	DECLARE_FUNCTION(execIsElementAutoSizingEnabled);
+	DECLARE_FUNCTION(execSaveSubscriberValue);
+	DECLARE_FUNCTION(execClearCellBinding);
 
 	UObject* GetUObjectInterfaceUIDataStoreSubscriber() override;
 	void SetDataStoreBinding(const FString& MarkupText, INT BindingIndex = INDEX_NONE) override;
@@ -134,6 +180,14 @@ public:
 	void ClearBoundDataStores() override;
 	UBOOL SaveSubscriberValue(TArray<UUIDataStore*>& OutBoundDataStores, INT BindingIndex = INDEX_NONE) override;
 
+protected:
+	UBOOL BeginSubmitSelection(INT PlayerIndex);
+	UBOOL IsInputInside(const FSubscribedInputEventParameters& EventParms);
+	UBOOL MoveSelection(UBOOL bForward, UBOOL bPage, UBOOL bHorizontal);
+	INT GetResizeColumn(const FCellHitDetectionInfo* ClickedCell);
+	UBOOL CallListClickDelegate(FName Name, FScriptDelegate& Delegate, INT PlayerIndex);
+
+public:
 	DECLARE_CLASS(UUIList, UUIObject, CLASS_Placeable | CLASS_HasComponents | CLASS_HasInstancedProps, Engine)
 };
 

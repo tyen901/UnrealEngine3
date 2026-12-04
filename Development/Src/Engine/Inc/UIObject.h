@@ -11,6 +11,7 @@ class IUIDataStoreSubscriber;
 class IUIStyleResolver;
 struct FUIDockingNode;
 class UUIAnimationSeq;
+class UUIContextMenu;
 class UUIDataStore;
 class UUIStyle;
 class UUISkin;
@@ -170,6 +171,31 @@ public:
 	FVector PixelToWidget(const FVector2D& PixelPosition);
 	virtual UBOOL ContainsPoint(const FVector2D& PixelPosition);
 	UUIToolTip* GetToolTip();
+	UUIContextMenu* FindContextMenu(INT PlayerIndex);
+	UBOOL ProcessInputKey(const FSubscribedInputEventParameters& EventParms) override;
+	static UBOOL IsMouseButton(FName Key);
+	virtual void SetActiveCursorUpdate(UBOOL bEnable);
+	void SetPrivateBehavior(INT Behavior, UBOOL bValue, UBOOL bRecurse);
+	UBOOL SetNavigationTarget(EUIWidgetFace Face, UUIObject* Target);
+	UBOOL SetForcedNavigationTarget(EUIWidgetFace Face, UUIObject* Target, UBOOL bNullOverride);
+	UBOOL IsDockedTo(const UUIScreenObject* Target, EUIWidgetFace SourceFace, EUIWidgetFace TargetFace) const;
+	UBOOL HasTransform(UBOOL bIncludeParentTransforms) const;
+	FVector GetAnchorPosition(UBOOL bRelativeToWidget, UBOOL bPixelSpace);
+	void SetAnchorPosition(const FVector& Position, EPositionEvalType InputScale);
+	void GetPositionExtents(FLOAT& MinX, FLOAT& MaxX, FLOAT& MinY, FLOAT& MaxY, UBOOL bIncludeRotation);
+	void RotateWidget(const FRotator& NewRotation, UBOOL bAccumulateRotation);
+	virtual void AnimSetOpacity(FLOAT NewOpacity);
+	virtual void AnimSetVisibility(UBOOL bVisible);
+	virtual void AnimSetColor(FLinearColor Color);
+	virtual void AnimSetPosition(FVector NewPosition);
+	virtual void AnimSetRelPosition(FVector NewPosition, FVector InitialPosition);
+	virtual void AnimSetRotation(FRotator NewRotation);
+	virtual void AnimSetScale(FLOAT NewScale);
+	virtual void AnimSetLeft(FLOAT Value);
+	virtual void AnimSetTop(FLOAT Value);
+	virtual void AnimSetRight(FLOAT Value);
+	virtual void AnimSetBottom(FLOAT Value);
+
 	virtual void MouseMoved(const FVector2D& PixelPosition) {}
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
@@ -217,6 +243,53 @@ public:
 	virtual void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName,
 		INT StyleIndex, UBOOL bChanged);
 
+	DECLARE_FUNCTION(execSetDefaultDataBinding);
+	DECLARE_FUNCTION(execGetDefaultDataBinding);
+	DECLARE_FUNCTION(execResolveDefaultDataBinding);
+	DECLARE_FUNCTION(execGetDefaultDataStores);
+	DECLARE_FUNCTION(execClearDefaultDataBinding);
+	DECLARE_FUNCTION(execGenerateSceneDataStoreMarkup);
+	DECLARE_FUNCTION(execGetToolTipValue);
+	DECLARE_FUNCTION(execHasTransform);
+	DECLARE_FUNCTION(execSetAnchorPosition);
+	DECLARE_FUNCTION(execRotateWidget);
+	DECLARE_FUNCTION(execUpdateRotationMatrix);
+	DECLARE_FUNCTION(execGetAnchorPosition);
+	DECLARE_FUNCTION(execGenerateTransformMatrix);
+	DECLARE_FUNCTION(execGetRotationMatrix);
+	DECLARE_FUNCTION(execNotifyValueChanged);
+	DECLARE_FUNCTION(execIsContainedBy);
+	DECLARE_FUNCTION(execSetDockTarget);
+	DECLARE_FUNCTION(execSetDockPadding);
+	DECLARE_FUNCTION(execSetDockParameters);
+	DECLARE_FUNCTION(execIsDockedTo);
+	DECLARE_FUNCTION(execSetNavigationTarget);
+	DECLARE_FUNCTION(execSetForcedNavigationTarget);
+	DECLARE_FUNCTION(execCanAcceptFocus);
+	DECLARE_FUNCTION(execIsPrivateBehaviorSet);
+	DECLARE_FUNCTION(execSetPrivateBehavior);
+	DECLARE_FUNCTION(execSetActiveCursorUpdate);
+	DECLARE_FUNCTION(execNeedsActiveCursorUpdates);
+	DECLARE_FUNCTION(execGetPositionExtents);
+	DECLARE_FUNCTION(execGetPositionExtent);
+	DECLARE_FUNCTION(execAddStyleSubscriber);
+	DECLARE_FUNCTION(execRemoveStyleSubscriber);
+	DECLARE_FUNCTION(execFindStyleSubscriberIndex);
+	DECLARE_FUNCTION(execFindStyleSubscriberIndexById);
+	DECLARE_FUNCTION(execSetWidgetStyleByName);
+	DECLARE_FUNCTION(execTickAnim);
+	DECLARE_FUNCTION(execAnimSetOpacity);
+	DECLARE_FUNCTION(execAnimSetVisibility);
+	DECLARE_FUNCTION(execAnimSetColor);
+	DECLARE_FUNCTION(execAnimSetPosition);
+	DECLARE_FUNCTION(execAnimSetRelPosition);
+	DECLARE_FUNCTION(execAnimSetRotation);
+	DECLARE_FUNCTION(execAnimSetScale);
+	DECLARE_FUNCTION(execAnimSetLeft);
+	DECLARE_FUNCTION(execAnimSetTop);
+	DECLARE_FUNCTION(execAnimSetRight);
+	DECLARE_FUNCTION(execAnimSetBottom);
+
 	DECLARE_ABSTRACT_CLASS(UUIObject, UUIScreenObject, 0, Engine)
 
 protected:
@@ -226,6 +299,7 @@ protected:
 private:
 	void InitializeWidgetID();
 	void UpdateWidgetRenderTransform();
+	UBOOL TickAnimation(FLOAT DeltaTime, FUIAnimSeqRef& Ref);
 };
 
 class UUIPrefab : public UUIObject

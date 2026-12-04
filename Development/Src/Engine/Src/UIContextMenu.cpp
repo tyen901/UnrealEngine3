@@ -207,6 +207,39 @@ void UUIContextMenu::execClose(FFrame& Stack, RESULT_DECL)
 	*static_cast<UBOOL*>(Result) = Close(PlayerIndex);
 }
 
+void UUIContextMenu::SubmitSelection(INT PlayerIndex)
+{
+	if (!BeginSubmitSelection(PlayerIndex))
+	{
+		return;
+	}
+
+	if (InvokingWidget && InvokingWidget->__OnContextMenuItemSelected__Delegate.IsCallable(InvokingWidget))
+	{
+		struct
+		{
+			UUIContextMenu* ContextMenu;
+			INT PlayerIndex;
+			INT ItemIndex;
+		} Params = { this, PlayerIndex, Index };
+		InvokingWidget->ProcessDelegate(ENGINE_OnContextMenuItemSelected,
+			&InvokingWidget->__OnContextMenuItemSelected__Delegate, &Params);
+	}
+	Close(PlayerIndex);
+}
+
+UBOOL UUIContextMenu::ProcessInputKey(const FSubscribedInputEventParameters& EventParms)
+{
+	static const FName HideContextMenu(TEXT("HideContextMenu"));
+	if (EventParms.InputAliasName == HideContextMenu && EventParms.EventType == IE_Released
+		&& IsInputInside(EventParms))
+	{
+		Close(EventParms.PlayerIndex);
+		return TRUE;
+	}
+	return Super::ProcessInputKey(EventParms);
+}
+
 UBOOL UUIContextMenu::LoseFocus(UUIObject* Child, INT PlayerIndex)
 {
 	const UBOOL bLostFocus = Super::LoseFocus(Child, PlayerIndex);

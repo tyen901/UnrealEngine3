@@ -28,6 +28,9 @@ IMPLEMENT_CLASS(UUIEvent_ValueChanged)
 IMPLEMENT_CLASS(UUIEvent_ListIndexChanged)
 IMPLEMENT_CLASS(UUIEvent_State)
 IMPLEMENT_CLASS(UUIEvent_Scene)
+IMPLEMENT_CLASS(UUIEvent_SubmitData)
+IMPLEMENT_CLASS(UUIEvent_SubmitListData)
+static_assert(offsetof(UUIEvent_SubmitListData, SelectedItem) == 0x118);
 static_assert(sizeof(UUIEvent_ValueChanged) == 0x118);
 static_assert(sizeof(UUIEvent_ListIndexChanged) == 0x120);
 static_assert(offsetof(UUIEvent_ListIndexChanged, PreviousIndex) == 0x118);
@@ -89,6 +92,9 @@ void UUIEvent_State::InitializeLinkedVariableValues()
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIEvent_SubmitData() { return UUIEvent_SubmitData::StaticClass(); }
+UClass* StaticClassUIEvent_SubmitListData() { return UUIEvent_SubmitListData::StaticClass(); }
+
 UClass* StaticClassUIEvent_TabControl()
 {
 	return UUIEvent_TabControl::StaticClass();

@@ -79,6 +79,19 @@ public:
 	DECLARE_CLASS(UUIEvent_ListIndexChanged, UUIEvent_ValueChanged, 0, Engine)
 };
 
+class UUIEvent_SubmitData : public UUIEvent
+{
+public:
+	DECLARE_ABSTRACT_CLASS(UUIEvent_SubmitData, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUIEvent_SubmitListData : public UUIEvent_SubmitData
+{
+public:
+	INT SelectedItem;
+	DECLARE_CLASS(UUIEvent_SubmitListData, UUIEvent_SubmitData, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
 class UUIEvent_Scene : public UUIEvent
 {
 public:

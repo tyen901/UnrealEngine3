@@ -103,11 +103,7 @@ UBOOL UUIButton::ProcessInputKey(const FSubscribedInputEventParameters& EventPar
 			return TRUE;
 		}
 
-		static const FName LeftMouse(TEXT("LeftMouseButton"));
-		static const FName MiddleMouse(TEXT("MiddleMouseButton"));
-		static const FName RightMouse(TEXT("RightMouseButton"));
-		const UBOOL bMouseButton = EventParms.InputKeyName == LeftMouse || EventParms.InputKeyName == MiddleMouse
-			|| EventParms.InputKeyName == RightMouse;
+		const UBOOL bMouseButton = IsMouseButton(EventParms.InputKeyName);
 		FVector2D Cursor(0.f, 0.f);
 		if (!bMouseButton || !GetCursorPosition(Cursor, GetScene()) || ContainsPoint(Cursor))
 		{

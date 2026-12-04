@@ -4,6 +4,8 @@
 #include "UIEvent.h"
 #include "UIScrollbar.h"
 #include "UIScene.h"
+#include "UIState.h"
+#include "UnCoreNative.h"
 #include "UIString.h"
 
 #if UE3_RETAIL_TD
@@ -44,12 +46,19 @@ UBOOL UUIList::AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face)
 	return CellDataComponent ? CellDataComponent->AddDockingNode(Stack, Face) : Super::AddDockingNode(Stack, Face);
 }
 
-void UUIList::ResolveFacePosition(EUIWidgetFace Face)
+void UUIList::RefreshSceneFormatting()
 {
-	Super::ResolveFacePosition(Face);
+	if (CellDataComponent && CellDataComponent->bReapplyFormatting)
+	{
+		CellDataComponent->RefreshListFormatting();
+	}
+}
+
+void UUIList::Render_Widget(FCanvas* Canvas)
+{
 	if (CellDataComponent)
 	{
-		CellDataComponent->FormatAfterResolvingFace(Face);
+		CellDataComponent->Render_List(Canvas);
 	}
 }
 
@@ -89,6 +98,317 @@ UBOOL UUIList::PopulateListFromProvider()
 	}
 	InsertElements(Elements, INDEX_NONE, FALSE);
 	return TRUE;
+}
+
+UBOOL UUIList::IsInputInside(const FSubscribedInputEventParameters& EventParms)
+{
+	FVector2D Cursor(0.f, 0.f);
+	return !IsMouseButton(EventParms.InputKeyName)
+		|| !GetCursorPosition(Cursor, GetScene()) || ContainsPoint(Cursor);
+}
+
+UBOOL UUIList::BeginSubmitSelection(INT PlayerIndex)
+{
+	if (!GIsGame || GetMaxVisibleElementCount() <= 0 || !Items.IsValidIndex(Index))
+	{
+		return FALSE;
+	}
+
+	if (__OnSubmitSelection__Delegate.IsCallable(this))
+	{
+		struct { UUIList* Sender; INT PlayerIndex; } Params = { this, PlayerIndex };
+		ProcessDelegate(ENGINE_OnSubmitSelection, &__OnSubmitSelection__Delegate, &Params);
+	}
+	if (IsElementEnabled(Index))
+	{
+		return TRUE;
+	}
+	if (UUIInteraction* Controller = GetCurrentUIController())
+	{
+		Controller->PlayUISound(SubmitDataFailedCue, PlayerIndex);
+	}
+	return FALSE;
+}
+
+void UUIList::SubmitSelection(INT PlayerIndex)
+{
+	if (!BeginSubmitSelection(PlayerIndex))
+	{
+		return;
+	}
+	if (UUIInteraction* Controller = GetCurrentUIController())
+	{
+		Controller->PlayUISound(SubmitDataSuccessCue, PlayerIndex);
+	}
+	TArray<UUIEvent*> Events;
+	ActivateEventByClass(PlayerIndex, UUIEvent_SubmitListData::StaticClass(), this, FALSE, NULL, &Events);
+	const INT SelectedItem = Items.IsValidIndex(Index) ? Items(Index) : INDEX_NONE;
+	for (INT EventIndex = 0; EventIndex < Events.Num(); ++EventIndex)
+	{
+		UUIEvent_SubmitListData* Event = CastChecked<UUIEvent_SubmitListData>(Events(EventIndex));
+		Event->SelectedItem = SelectedItem;
+		Event->PopulateLinkedVariableValues();
+	}
+}
+
+INT UUIList::GetResizeColumn(const FCellHitDetectionInfo* ClickedCell)
+{
+	FCellHitDetectionInfo MouseCell;
+	if (!ClickedCell)
+	{
+		FVector2D Cursor(0.f, 0.f);
+		if (!GetCursorPosition(Cursor, GetScene())
+			|| !CalculateCellHit(FIntPoint(appTrunc(Cursor.X), appTrunc(Cursor.Y)), MouseCell))
+		{
+			return INDEX_NONE;
+		}
+		ClickedCell = &MouseCell;
+	}
+	const INT ResizeIndex = ClickedCell->ResizeColumn;
+	return ClickedCell->HitRow == INDEX_NONE
+		&& (ResizeIndex == INDEX_NONE || ResizeIndex == GetColumnCount() - 1 || ColumnAutoSizeMode != CELLAUTOSIZE_None)
+		? INDEX_NONE : ResizeIndex;
+}
+
+UBOOL UUIList::MoveSelection(UBOOL bForward, UBOOL bPage, UBOOL bHorizontal)
+{
+	const INT ItemsPerLine = bHorizontal
+		? (CellLinkType == LINKED_Rows ? MaxVisibleItems : GetColumnCount())
+		: (CellLinkType == LINKED_Columns ? MaxVisibleItems : (CellLinkType == LINKED_None ? RowCount : GetRowCount()));
+	const INT StepMagnitude = bPage ? GetMaxVisibleElementCount() : 1;
+	const INT Count = GetItemCount();
+	if (ItemsPerLine <= 0 || StepMagnitude <= 0 || Count < 2)
+	{
+		return FALSE;
+	}
+	const ECellLinkType AlignedCells = bHorizontal ? LINKED_Rows : LINKED_Columns;
+	if (CellLinkType == AlignedCells)
+	{
+		if (!bHorizontal)
+		{
+			SetTopIndex(TopIndex + GetColumnCount() * (bForward ? 1 : -1), TRUE);
+		}
+		return TRUE;
+	}
+
+	INT From = Index;
+	INT Step = bForward ? StepMagnitude : -StepMagnitude;
+	for (;;)
+	{
+		const UBOOL bAtBoundary = (CellLinkType == LINKED_None
+			|| CellLinkType == (bHorizontal ? LINKED_Rows : LINKED_Columns))
+			? From == (bForward ? Count - 1 : 0)
+			: From % ItemsPerLine == (bForward ? ItemsPerLine - 1 : 0);
+		INT Candidate = Clamp(From + Step, 0, Count - 1);
+		if (bAtBoundary)
+		{
+			if (WrapType == LISTWRAP_None || WrapType == LISTWRAP_MAX)
+			{
+				return FALSE;
+			}
+			Candidate = ((bForward ? INDEX_NONE : Count) + Step) % Count;
+		}
+		if (Candidate == Index || !Items.IsValidIndex(Candidate))
+		{
+			return FALSE;
+		}
+		if (bAllowDisabledItemSelection || IsElementEnabled(Candidate))
+		{
+			SetIndex(Candidate, TRUE, FALSE);
+			return TRUE;
+		}
+		From = Candidate;
+		Step = bForward ? 1 : -1;
+	}
+}
+
+UBOOL UUIList::CallListClickDelegate(FName Name, FScriptDelegate& Delegate, INT PlayerIndex)
+{
+	if (!Delegate.IsCallable(this))
+	{
+		return FALSE;
+	}
+	const UBOOL bReturnsValue = Name == ENGINE_OnClicked;
+	struct { UUIScreenObject* Sender; INT PlayerIndex; UBOOL ReturnValue; } Params = { this, PlayerIndex, FALSE };
+	ProcessDelegate(Name, &Delegate, &Params);
+	return bReturnsValue && Params.ReturnValue;
+}
+
+UBOOL UUIList::ProcessInputKey(const FSubscribedInputEventParameters& EventParms)
+{
+	static const FName Clicked(TEXT("Clicked"));
+	static const FName SubmitListSelection(TEXT("SubmitListSelection"));
+	static const FName MoveUp(TEXT("MoveSelectionUp"));
+	static const FName MoveDown(TEXT("MoveSelectionDown"));
+	static const FName MoveLeft(TEXT("MoveSelectionLeft"));
+	static const FName MoveRight(TEXT("MoveSelectionRight"));
+	static const FName SelectFirst(TEXT("SelectFirstElement"));
+	static const FName SelectLast(TEXT("SelectLastElement"));
+	static const FName SelectAll(TEXT("SelectAllItems"));
+	static const FName PageUp(TEXT("PageUp"));
+	static const FName PageDown(TEXT("PageDown"));
+	const FName Alias = EventParms.InputAliasName;
+	const INT PlayerIndex = EventParms.PlayerIndex;
+	const EInputEvent Event = static_cast<EInputEvent>(EventParms.EventType);
+	const auto PlayCue = [this, PlayerIndex](FName Cue)
+	{
+		if (UUIInteraction* Controller = GetCurrentUIController())
+		{
+			Controller->PlayUISound(Cue, PlayerIndex);
+		}
+	};
+
+	if (Alias == SubmitListSelection)
+	{
+		if (Event == IE_Released && IsInputInside(EventParms))
+		{
+			SubmitSelection(PlayerIndex);
+		}
+		return TRUE;
+	}
+	if (Alias == Clicked)
+	{
+		UClass* PressedState = UUIState_Pressed::StaticClass();
+		switch (Event)
+		{
+		case IE_Pressed:
+		case IE_DoubleClick:
+		{
+			bSortingList = FALSE;
+			CallListClickDelegate(ENGINE_OnPressed, __OnPressed__Delegate, PlayerIndex);
+			if (Event == IE_DoubleClick)
+			{
+				CallListClickDelegate(ENGINE_OnDoubleClick, __OnDoubleClick__Delegate, PlayerIndex);
+			}
+			ActivateStateByClass(PressedState, PlayerIndex);
+			if (CellDataComponent && CellDataComponent->ShouldDisplayColumnHeaders())
+			{
+				FVector2D Cursor(0.f, 0.f);
+				FCellHitDetectionInfo Hit;
+				if (SortComponent && GetCursorPosition(Cursor, GetScene()) &&
+					CalculateCellHit(FIntPoint(appTrunc(Cursor.X), appTrunc(Cursor.Y)), Hit))
+				{
+					ResizeColumn = GetResizeColumn(&Hit);
+					if (ResizeColumn == INDEX_NONE && Hit.HitRow == INDEX_NONE
+						&& CellDataComponent->ElementSchema.Cells.IsValidIndex(Hit.HitColumn))
+					{
+						bSortingList = TRUE;
+						if (SortComponent->SortByColumn(Hit.HitColumn, EventParms.bShiftPressed, EventParms.bAltPressed))
+						{
+							ReapplyFormatting();
+						}
+					}
+				}
+				else
+				{
+					ResizeColumn = GetResizeColumn(NULL);
+				}
+			}
+			if (Event == IE_DoubleClick)
+			{
+				ActivateEventByClass(PlayerIndex, UUIEvent_OnDoubleClick::StaticClass(), this, FALSE, NULL, NULL);
+				if (ResizeColumn == INDEX_NONE && !bSortingList && !bSingleClickSubmission)
+				{
+					SubmitSelection(PlayerIndex);
+				}
+			}
+			return TRUE;
+		}
+		case IE_Repeat:
+			if (!bSortingList && ResizeColumn == INDEX_NONE)
+			{
+				CallListClickDelegate(ENGINE_OnPressRepeat, __OnPressRepeat__Delegate, PlayerIndex);
+			}
+			return TRUE;
+		case IE_Released:
+			CallListClickDelegate(ENGINE_OnPressRelease, __OnPressRelease__Delegate, PlayerIndex);
+			if (HasActiveStateOfClass(PressedState, PlayerIndex, NULL))
+			{
+				if (!bSortingList && ResizeColumn == INDEX_NONE)
+				{
+					if (!IsInputInside(EventParms))
+					{
+						NavigateFocus(NULL, UIFACE_Left, PlayerIndex);
+						PlayCue(NavigateLeftCue);
+					}
+					else
+					{
+						if (!CallListClickDelegate(ENGINE_OnClicked, __OnClicked__Delegate, PlayerIndex))
+						{
+							const INT Item = FindItemUnderCursor(TRUE);
+							if (Item != INDEX_NONE)
+							{
+								SetIndex(Item, TRUE, FALSE);
+							}
+							ActivateEventByClass(PlayerIndex, UUIEvent_OnClick::StaticClass(), this, FALSE, NULL, NULL);
+						}
+						if (bSingleClickSubmission)
+						{
+							SubmitSelection(PlayerIndex);
+						}
+					}
+				}
+				bSortingList = FALSE;
+				ResizeColumn = INDEX_NONE;
+				DeactivateStateByClass(PressedState, PlayerIndex);
+			}
+			return TRUE;
+		default:
+			break;
+		}
+	}
+	const UBOOL bPrevious = Alias == MoveUp || Alias == MoveLeft || Alias == PageUp;
+	const UBOOL bNext = Alias == MoveDown || Alias == MoveRight || Alias == PageDown;
+	if (bPrevious || bNext || Alias == SelectFirst || Alias == SelectLast || Alias == SelectAll)
+	{
+		if (Event != IE_Pressed && Event != IE_Repeat)
+		{
+			return TRUE;
+		}
+		const INT Previous = Index;
+		if (Alias == SelectAll)
+		{
+			if (bEnableMultiSelect)
+			{
+				for (INT ItemIndex = 0; ItemIndex < GetItemCount(); ++ItemIndex)
+				{
+					SelectItem(ItemIndex, TRUE);
+				}
+			}
+			return TRUE;
+		}
+		if (Alias == SelectFirst || Alias == SelectLast)
+		{
+			const INT Endpoint = Alias == SelectFirst ? 0 : GetItemCount() - 1;
+			const UBOOL bCloserToEndpoint = Alias == SelectFirst ? Previous > Endpoint : Previous < Endpoint;
+			if (GetItemCount() >= 2 && bCloserToEndpoint)
+			{
+				SetIndex(Endpoint, TRUE, FALSE);
+				PlayCue(Alias == SelectFirst ? DecrementIndexCue : IncrementIndexCue);
+			}
+			return TRUE;
+		}
+		const UBOOL bHorizontal = Alias == MoveLeft || Alias == MoveRight;
+		const UBOOL bPage = Alias == PageUp || Alias == PageDown;
+		if (MoveSelection(bNext, bPage, bHorizontal) && Index != Previous)
+		{
+			PlayCue(bNext ? IncrementIndexCue : DecrementIndexCue);
+		}
+		else if (Alias == MoveRight || Alias == MoveUp || Alias == PageUp)
+		{
+			const EUIWidgetFace Face = Alias == MoveRight ? UIFACE_Right
+				: UIFACE_Top;
+			NavigateFocus(NULL, Face, PlayerIndex);
+			PlayCue(Alias == MoveRight ? NavigateRightCue : NavigateUpCue);
+		}
+		if ((Alias == MoveLeft && CellLinkType == LINKED_Columns) ||
+			(Alias == MoveDown && CellLinkType == LINKED_Rows))
+		{
+			return Super::ProcessInputKey(EventParms);
+		}
+		return TRUE;
+	}
+	return Super::ProcessInputKey(EventParms);
 }
 
 void UUIList::ReapplyFormatting()
@@ -346,7 +666,7 @@ FLOAT UUIList::GetRowHeight(INT RowIndex, UBOOL bHeader, UBOOL bIgnoreFormattedE
 	FLOAT Height = 0.f;
 	FLOAT TextPadding = 0.f;
 	UBOOL bIncludePadding = FALSE;
-	if (RowAutoSizeMode == CELLAUTOSIZE_Uniform)
+	if (RowAutoSizeMode == CELLAUTOSIZE_Uniform && !bHeader)
 	{
 		const INT Count = GetRowCount();
 		if (Count > 0)
@@ -881,5 +1201,359 @@ void UUIList::ClearBoundDataStores()
 	{
 		BoundDataStores(Index)->eventSubscriberDetached(Subscriber);
 	}
+}
+void UUIList::SetActiveCursorUpdate(UBOOL bEnable)
+{
+	Super::SetActiveCursorUpdate(bEnable);
+	bUpdateItemUnderCursor = bEnable;
+	if (!bEnable && CellDataComponent)
+	{
+		const INT ItemIndex = FindItemUnderCursor(TRUE);
+		if (Items.IsValidIndex(ItemIndex))
+		{
+			CellDataComponent->SetElementState(ItemIndex, SelectedItems.ContainsItem(Items(ItemIndex))
+				? ELEMENT_Selected : (ItemIndex == Index ? ELEMENT_Active : ELEMENT_Normal));
+		}
+	}
+}
+
+UBOOL UUIList::ClearCellBinding()
+{
+	if (!CellDataComponent || !CellDataComponent->ElementSchema.Cells.Num())
+	{
+		return FALSE;
+	}
+	CellDataComponent->ClearElementSchema();
+	RefreshListData(FALSE);
+	return TRUE;
+}
+
+FString UUIList::GetElementValue(INT ElementIndex, INT CellIndex) const
+{
+	if (CellDataComponent && CellDataComponent->ListItems.IsValidIndex(ElementIndex))
+	{
+		const TArray<FUIListElementCell>& Cells = CellDataComponent->ListItems(ElementIndex).Cells;
+		const INT Column = CellIndex == INDEX_NONE ? 0 : CellIndex;
+		if (Cells.IsValidIndex(Column) && Cells(Column).ValueString)
+		{
+			return Cells(Column).ValueString->GetValue(TRUE);
+		}
+	}
+	return FString();
+}
+
+void UUIList::execScrollVertical(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScrollbar, Sender);
+	P_GET_FLOAT(PositionChange);
+	P_GET_UBOOL_OPTX(bMaxed, FALSE);
+	P_FINISH;
+	UBOOL bResult = FALSE;
+	if (Sender)
+	{
+		const INT VisibleRows = CellLinkType == LINKED_Columns ? MaxVisibleItems
+			: (CellLinkType == LINKED_Rows ? GetRowCount() : RowCount);
+		const INT Top = bMaxed ? (PositionChange < 0.f ? 0 : GetItemCount() - VisibleRows)
+			: TopIndex + appRound(PositionChange);
+		if (Top != INDEX_NONE)
+		{
+			bResult = SetTopIndex(Top, TRUE);
+			if (bResult)
+			{
+				ReapplyFormatting();
+			}
+		}
+	}
+	*static_cast<UBOOL*>(Result) = bResult;
+}
+
+void UUIList::execRemoveElement(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Element);
+	P_FINISH;
+	*static_cast<INT*>(Result) = RemoveElement(Element);
+}
+
+void UUIList::execGetItemCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetItemCount();
+}
+
+void UUIList::execGetMaxVisibleElementCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetMaxVisibleElementCount();
+}
+
+void UUIList::execGetMaxNumVisibleRows(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = CellLinkType == LINKED_Columns ? MaxVisibleItems
+		: (CellLinkType == LINKED_Rows ? GetRowCount() : RowCount);
+}
+
+void UUIList::execGetMaxNumVisibleColumns(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetColumnCount();
+}
+
+void UUIList::execGetTotalRowCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = CellLinkType == LINKED_None ? RowCount : GetRowCount();
+}
+
+void UUIList::execGetTotalColumnCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = CellLinkType == LINKED_Rows ? GetItemCount() : GetColumnCount();
+}
+
+void UUIList::execSetColumnCount(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Count);
+	P_FINISH;
+	ColumnCount = Count;
+	ReapplyFormatting();
+}
+
+void UUIList::execSetRowCount(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Count);
+	P_FINISH;
+	RowCount = Count;
+	ReapplyFormatting();
+}
+
+void UUIList::execGetColumnWidth(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(Column, INDEX_NONE);
+	P_GET_UBOOL_OPTX(bHeader, FALSE);
+	P_GET_UBOOL_OPTX(bIgnoreFormattedExtent, FALSE);
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetColumnWidth(Column, bHeader, bIgnoreFormattedExtent);
+}
+
+void UUIList::execGetRowHeight(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(Row, INDEX_NONE);
+	P_GET_UBOOL_OPTX(bHeader, FALSE);
+	P_GET_UBOOL_OPTX(bIgnoreFormattedExtent, FALSE);
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetRowHeight(Row, bHeader, bIgnoreFormattedExtent);
+}
+
+void UUIList::execGetClientRegion(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FVector2D*>(Result) = GetAvailableListBounds();
+}
+
+void UUIList::execCalculateIndexFromCursorLocation(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bRequireValid, TRUE);
+	P_FINISH;
+	*static_cast<INT*>(Result) = FindItemUnderCursor(bRequireValid);
+}
+
+void UUIList::execGetResizeColumn(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_OPTX_REF(FCellHitDetectionInfo, ClickedCell, FCellHitDetectionInfo());
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetResizeColumn(pClickedCell);
+}
+
+void UUIList::execGetSelectedItems(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<TArray<INT>*>(Result) = SelectedItems;
+}
+
+void UUIList::execGetCurrentItem(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = Items.IsValidIndex(Index) ? Items(Index) : INDEX_NONE;
+}
+
+void UUIList::execGetElementValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ElementIndex);
+	P_GET_INT_OPTX(CellIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<FString*>(Result) = GetElementValue(ElementIndex, CellIndex);
+}
+
+void UUIList::execFindItemIndex(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(ItemValue);
+	P_GET_INT_OPTX(CellIndex, INDEX_NONE);
+	P_FINISH;
+	INT Found = INDEX_NONE;
+	for (INT ItemIndex = 0; ItemIndex < GetItemCount(); ++ItemIndex)
+	{
+		const FString Value = GetElementValue(ItemIndex, CellIndex);
+		if (Value.Len() && appStricmp(*Value, *ItemValue) == 0)
+		{
+			Found = ItemIndex;
+			break;
+		}
+	}
+	*static_cast<INT*>(Result) = Found;
+}
+
+void UUIList::execSetIndex(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Index);
+	P_GET_UBOOL_OPTX(bClamp, FALSE);
+	P_GET_UBOOL_OPTX(bSkip, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetIndex(Index, bClamp, bSkip);
+}
+
+void UUIList::execSetTopIndex(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(Index);
+	P_GET_UBOOL_OPTX(bClamp, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetTopIndex(Index, bClamp);
+}
+
+void UUIList::execSetHotTracking(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL(bEnable);
+	P_FINISH;
+	SetActiveCursorUpdate(bEnable);
+}
+
+void UUIList::execIsHotTrackingEnabled(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = bUpdateItemUnderCursor;
+}
+
+void UUIList::execSetDataStoreBinding(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(MarkupText);
+	P_GET_INT_OPTX(BindingIndex, INDEX_NONE);
+	P_FINISH;
+	SetDataStoreBinding(MarkupText, BindingIndex);
+}
+
+void UUIList::execGetDataStoreBinding(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(BindingIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<FString*>(Result) = GetDataStoreBinding(BindingIndex);
+}
+
+void UUIList::execRefreshSubscriberValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(BindingIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = RefreshSubscriberValue(BindingIndex);
+}
+
+void UUIList::execNotifyDataStoreValueUpdated(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIDataStore, Store);
+	P_GET_UBOOL(bValuesInvalidated);
+	P_GET_NAME(PropertyTag);
+	P_GET_OBJECT(UUIDataProvider, Provider);
+	P_GET_INT(ArrayIndex);
+	P_FINISH;
+	NotifyDataStoreValueUpdated(Store, bValuesInvalidated, PropertyTag, Provider, ArrayIndex);
+}
+
+void UUIList::execGetBoundDataStores(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY_REF(UUIDataStore*, Stores);
+	P_FINISH;
+	GetBoundDataStores(Stores);
+}
+
+void UUIList::execClearBoundDataStores(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	ClearBoundDataStores();
+}
+
+void UUIList::execIsElementAutoSizingEnabled(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsElementAutoSizingEnabled();
+}
+
+void UUIList::execSaveSubscriberValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY_REF(UUIDataStore*, Stores);
+	P_GET_INT_OPTX(BindingIndex, INDEX_NONE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SaveSubscriberValue(Stores, BindingIndex);
+}
+
+void UUIList::execClearCellBinding(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ClearCellBinding();
+}
+
+namespace
+{
+const Native* FindUIListNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Function; } Entries[] = {
+		{ TEXT("intUUIListexecClearCellBinding"), static_cast<Native>(&UUIList::execClearCellBinding) },
+		{ TEXT("intUUIListexecSaveSubscriberValue"), static_cast<Native>(&UUIList::execSaveSubscriberValue) },
+		{ TEXT("intUUIListexecIsElementAutoSizingEnabled"), static_cast<Native>(&UUIList::execIsElementAutoSizingEnabled) },
+		{ TEXT("intUUIListexecClearBoundDataStores"), static_cast<Native>(&UUIList::execClearBoundDataStores) },
+		{ TEXT("intUUIListexecGetBoundDataStores"), static_cast<Native>(&UUIList::execGetBoundDataStores) },
+		{ TEXT("intUUIListexecNotifyDataStoreValueUpdated"), static_cast<Native>(&UUIList::execNotifyDataStoreValueUpdated) },
+		{ TEXT("intUUIListexecRefreshSubscriberValue"), static_cast<Native>(&UUIList::execRefreshSubscriberValue) },
+		{ TEXT("intUUIListexecGetDataStoreBinding"), static_cast<Native>(&UUIList::execGetDataStoreBinding) },
+		{ TEXT("intUUIListexecSetDataStoreBinding"), static_cast<Native>(&UUIList::execSetDataStoreBinding) },
+		{ TEXT("intUUIListexecIsHotTrackingEnabled"), static_cast<Native>(&UUIList::execIsHotTrackingEnabled) },
+		{ TEXT("intUUIListexecSetHotTracking"), static_cast<Native>(&UUIList::execSetHotTracking) },
+		{ TEXT("intUUIListexecCanSelectElement"), static_cast<Native>(&UUIList::execCanSelectElement) },
+		{ TEXT("intUUIListexecIsElementEnabled"), static_cast<Native>(&UUIList::execIsElementEnabled) },
+		{ TEXT("intUUIListexecSetTopIndex"), static_cast<Native>(&UUIList::execSetTopIndex) },
+		{ TEXT("intUUIListexecSetIndex"), static_cast<Native>(&UUIList::execSetIndex) },
+		{ TEXT("intUUIListexecFindItemIndex"), static_cast<Native>(&UUIList::execFindItemIndex) },
+		{ TEXT("intUUIListexecGetElementValue"), static_cast<Native>(&UUIList::execGetElementValue) },
+		{ TEXT("intUUIListexecGetCurrentItem"), static_cast<Native>(&UUIList::execGetCurrentItem) },
+		{ TEXT("intUUIListexecGetSelectedItems"), static_cast<Native>(&UUIList::execGetSelectedItems) },
+		{ TEXT("intUUIListexecGetResizeColumn"), static_cast<Native>(&UUIList::execGetResizeColumn) },
+		{ TEXT("intUUIListexecCalculateIndexFromCursorLocation"), static_cast<Native>(&UUIList::execCalculateIndexFromCursorLocation) },
+		{ TEXT("intUUIListexecGetClientRegion"), static_cast<Native>(&UUIList::execGetClientRegion) },
+		{ TEXT("intUUIListexecGetRowHeight"), static_cast<Native>(&UUIList::execGetRowHeight) },
+		{ TEXT("intUUIListexecGetColumnWidth"), static_cast<Native>(&UUIList::execGetColumnWidth) },
+		{ TEXT("intUUIListexecSetRowCount"), static_cast<Native>(&UUIList::execSetRowCount) },
+		{ TEXT("intUUIListexecSetColumnCount"), static_cast<Native>(&UUIList::execSetColumnCount) },
+		{ TEXT("intUUIListexecGetTotalColumnCount"), static_cast<Native>(&UUIList::execGetTotalColumnCount) },
+		{ TEXT("intUUIListexecGetTotalRowCount"), static_cast<Native>(&UUIList::execGetTotalRowCount) },
+		{ TEXT("intUUIListexecGetMaxNumVisibleColumns"), static_cast<Native>(&UUIList::execGetMaxNumVisibleColumns) },
+		{ TEXT("intUUIListexecGetMaxNumVisibleRows"), static_cast<Native>(&UUIList::execGetMaxNumVisibleRows) },
+		{ TEXT("intUUIListexecGetMaxVisibleElementCount"), static_cast<Native>(&UUIList::execGetMaxVisibleElementCount) },
+		{ TEXT("intUUIListexecGetItemCount"), static_cast<Native>(&UUIList::execGetItemCount) },
+		{ TEXT("intUUIListexecRemoveElement"), static_cast<Native>(&UUIList::execRemoveElement) },
+		{ TEXT("intUUIListexecScrollVertical"), static_cast<Native>(&UUIList::execScrollVertical) },
+	};
+	static_assert(ARRAY_COUNT(Entries) == 34);
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUIListRegistrant(INT& Lookup)
+{
+	UUIList::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIListNative);
 }
 #endif

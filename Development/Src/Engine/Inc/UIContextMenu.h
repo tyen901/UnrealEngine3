@@ -30,6 +30,8 @@ public:
 	UBOOL Open(INT PlayerIndex);
 	UBOOL Close(INT PlayerIndex);
 	virtual void ResolveContextMenuPosition();
+	void SubmitSelection(INT PlayerIndex) override;
+	UBOOL ProcessInputKey(const FSubscribedInputEventParameters& EventParms) override;
 	DECLARE_FUNCTION(execIsActiveContextMenu);
 	DECLARE_FUNCTION(execClose);
 	DECLARE_FUNCTION(execOpen);
