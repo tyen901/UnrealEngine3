@@ -21514,6 +21514,8 @@ AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execCanTeleport);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execIsUsableAnchorFor);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetReachSpecTo);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetBoundingCylinder);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+// Retail CoverLink binds its complete named roster in UnCover.cpp.
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetLocationDescription);
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execAddCoverSlot);
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSwatTurnTarget);
@@ -21537,6 +21539,7 @@ AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotLocation);
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execUnPackFireLinkInteractionInfo);
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execPackFireLinkInteractionInfo);
 AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetFireLinkTargetCoverInfo);
+#endif
 AUTOGENERATE_FUNCTION(APortalMarker,-1,execCanTeleport);
 AUTOGENERATE_FUNCTION(APylon,-1,execCanReachPylon);
 AUTOGENERATE_FUNCTION(APylon,-1,execFlushDynamicEdges);
@@ -21601,7 +21604,9 @@ AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execDeserializeObject);
 AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execSerializeObject);
 AUTOGENERATE_FUNCTION(UFaceFXAsset,-1,execUnmountFaceFXAnimSet);
 AUTOGENERATE_FUNCTION(UFaceFXAsset,-1,execMountFaceFXAnimSet);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UFont,-1,execGetStringHeightAndWidth);
+#endif
 AUTOGENERATE_FUNCTION(UFont,-1,execGetMaxCharHeight);
 AUTOGENERATE_FUNCTION(UFont,-1,execGetAuthoredViewportHeight);
 AUTOGENERATE_FUNCTION(UFont,-1,execGetScalingFactor);
@@ -21740,9 +21745,11 @@ AUTOGENERATE_FUNCTION(UOnlinePlayerStorage,-1,execGetProfileSettingName);
 AUTOGENERATE_FUNCTION(UOnlinePlayerStorage,-1,execGetProfileSettingId);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execAppendVersionToReadIds);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execSetToDefaults);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultFloat);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultInt);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultId);
+#endif
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewName);
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewId);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execDecrementIntStat);
@@ -21846,6 +21853,8 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 #ifndef ENGINE_NATIVE_DEFS
 #define ENGINE_NATIVE_DEFS
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+// UnEngine's retail startup uses UnEngineRetailRegistrants.inl.
 #define AUTO_INITIALIZE_REGISTRANTS_ENGINE \
 	AActor::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("Actor"), GEngineAActorNatives); \
@@ -22124,7 +22133,6 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UOnlineStats::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("OnlineStats"), GEngineUOnlineStatsNatives); \
 	UOnlineStatsRead::StaticClass(); \
-
 	UOnlineStatsWrite::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("OnlineStatsWrite"), GEngineUOnlineStatsWriteNatives); \
 	UOnlineSubsystem::StaticClass(); \
@@ -22202,7 +22210,8 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UUIManager::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("UIManager"), GEngineUUIManagerNatives); \
 	UWaveFormBase::StaticClass(); \
-	UWorld::StaticClass(); \
+	UWorld::StaticClass();
+#endif
 
 #endif // ENGINE_NATIVE_DEFS
 
@@ -22481,6 +22490,7 @@ FNativeFunctionLookup GEngineANavigationPointNatives[] =
 	{NULL, NULL}
 };
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 FNativeFunctionLookup GEngineACoverLinkNatives[] = 
 { 
 	MAP_NATIVE(ACoverLink, execGetLocationDescription)
@@ -22508,6 +22518,7 @@ FNativeFunctionLookup GEngineACoverLinkNatives[] =
 	MAP_NATIVE(ACoverLink, execGetFireLinkTargetCoverInfo)
 	{NULL, NULL}
 };
+#endif
 
 FNativeFunctionLookup GEngineAPortalMarkerNatives[] = 
 { 
@@ -22690,7 +22701,9 @@ FNativeFunctionLookup GEngineUFaceFXAssetNatives[] =
 
 FNativeFunctionLookup GEngineUFontNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UFont, execGetStringHeightAndWidth)
+#endif
 	MAP_NATIVE(UFont, execGetMaxCharHeight)
 	MAP_NATIVE(UFont, execGetAuthoredViewportHeight)
 	MAP_NATIVE(UFont, execGetScalingFactor)
@@ -22899,9 +22912,11 @@ FNativeFunctionLookup GEngineUOnlineProfileSettingsNatives[] =
 { 
 	MAP_NATIVE(UOnlineProfileSettings, execAppendVersionToReadIds)
 	MAP_NATIVE(UOnlineProfileSettings, execSetToDefaults)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultFloat)
 	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultInt)
 	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultId)
+#endif
 	{NULL, NULL}
 };
 

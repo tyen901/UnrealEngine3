@@ -5594,7 +5594,9 @@ AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execReplayAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execStopAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execPlayAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execSetAnim);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimNodeSequenceBlendByAim,-1,execCheckAnimsUpToDate);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execUpdateMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execRemoveMorphTarget);
@@ -5920,7 +5922,9 @@ FNativeFunctionLookup GEngineUAnimNodeSequenceNatives[] =
 
 FNativeFunctionLookup GEngineUAnimNodeSequenceBlendByAimNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimNodeSequenceBlendByAim, execCheckAnimsUpToDate)
+#endif
 	{NULL, NULL}
 };
 
