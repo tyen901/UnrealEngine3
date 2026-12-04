@@ -6,6 +6,17 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 
+namespace
+{
+void ReplaceExpressionInput(FExpressionInput& Input, UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
+{
+	if (Input.Expression == OldExpression)
+	{
+		Input.Expression = NewExpression;
+	}
+}
+}
+
 IMPLEMENT_CLASS(UMaterialExpressionVertexColor);
 IMPLEMENT_CLASS(UMaterialExpressionPower);
 IMPLEMENT_CLASS(UMaterialExpressionClamp);
@@ -93,8 +104,8 @@ FString UMaterialExpressionPower::GetCaption() const
 void UMaterialExpressionPower::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Base, OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Exponent, OldExpression, NewExpression);
+	ReplaceExpressionInput(Base, OldExpression, NewExpression);
+	ReplaceExpressionInput(Exponent, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionClamp::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -147,9 +158,9 @@ FString UMaterialExpressionClamp::GetCaption() const
 void UMaterialExpressionClamp::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Min, OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Max, OldExpression, NewExpression);
+	ReplaceExpressionInput(Input, OldExpression, NewExpression);
+	ReplaceExpressionInput(Min, OldExpression, NewExpression);
+	ReplaceExpressionInput(Max, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionDesaturation::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -180,8 +191,8 @@ INT UMaterialExpressionDesaturation::Compile(FMaterialCompiler* Compiler, INT Ou
 void UMaterialExpressionDesaturation::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Percent, OldExpression, NewExpression);
+	ReplaceExpressionInput(Input, OldExpression, NewExpression);
+	ReplaceExpressionInput(Percent, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionDotProduct::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -213,8 +224,8 @@ FString UMaterialExpressionDotProduct::GetCaption() const
 void UMaterialExpressionDotProduct::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression);
+	ReplaceExpressionInput(A, OldExpression, NewExpression);
+	ReplaceExpressionInput(B, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionCameraVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -240,7 +251,7 @@ INT UMaterialExpressionNormalize::Compile(FMaterialCompiler* Compiler, INT Outpu
 void UMaterialExpressionNormalize::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( VectorInput, OldExpression, NewExpression);
+	ReplaceExpressionInput(VectorInput, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionFresnel::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -269,7 +280,7 @@ INT UMaterialExpressionFresnel::Compile(FMaterialCompiler* Compiler, INT OutputI
 void UMaterialExpressionFresnel::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Normal, OldExpression, NewExpression);
+	ReplaceExpressionInput(Normal, OldExpression, NewExpression);
 }
 
 INT UMaterialExpressionTransform::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -305,7 +316,7 @@ FString UMaterialExpressionTransform::GetCaption() const
 void UMaterialExpressionTransform::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
 {
 	Super::SwapReferenceTo(OldExpression, NewExpression);
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression);
+	ReplaceExpressionInput(Input, OldExpression, NewExpression);
 }
 
 #if UE3_RETAIL_TD

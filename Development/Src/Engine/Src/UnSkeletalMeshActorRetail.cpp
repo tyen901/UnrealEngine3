@@ -3,6 +3,8 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "EngineAnimClasses.h"
+#include "EngineSequenceClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "UnFaceFXSupport.h"
 #include "UnLOI.h"
@@ -11,15 +13,15 @@ IMPLEMENT_CLASS(ASkeletalMeshActor);
 IMPLEMENT_CLASS(ASkeletalMeshActorMAT);
 
 static_assert(sizeof(ASkeletalMeshActor) == 0x1f4);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, SkeletalMeshComponent) == 0x1c0);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, LightEnvironment) == 0x1c4);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, FacialAudioComp) == 0x1c8);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, ReplicatedMesh) == 0x1cc);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, LOILookAtDelay) == 0x1d0);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, LOIGroups) == 0x1e4);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActor, TdLOIAddOn) == 0x1f0);
+static_assert(offsetof(ASkeletalMeshActor, SkeletalMeshComponent) == 0x1c0);
+static_assert(offsetof(ASkeletalMeshActor, LightEnvironment) == 0x1c4);
+static_assert(offsetof(ASkeletalMeshActor, FacialAudioComp) == 0x1c8);
+static_assert(offsetof(ASkeletalMeshActor, ReplicatedMesh) == 0x1cc);
+static_assert(offsetof(ASkeletalMeshActor, LOILookAtDelay) == 0x1d0);
+static_assert(offsetof(ASkeletalMeshActor, LOIGroups) == 0x1e4);
+static_assert(offsetof(ASkeletalMeshActor, TdLOIAddOn) == 0x1f0);
 static_assert(sizeof(ASkeletalMeshActorMAT) == 0x200);
-static_assert(STRUCT_OFFSET(ASkeletalMeshActorMAT, SlotNodes) == 0x1f4);
+static_assert(offsetof(ASkeletalMeshActorMAT, SlotNodes) == 0x1f4);
 
 void ASkeletalMeshActor::TickSpecial(FLOAT DeltaSeconds)
 {

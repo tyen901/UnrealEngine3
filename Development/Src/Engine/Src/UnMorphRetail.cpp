@@ -17,22 +17,22 @@ IMPLEMENT_CLASS(UMorphTargetSet);
 IMPLEMENT_CLASS(UMorphWeightSequence);
 
 static_assert(sizeof(UMorphNodeBase) == 0x60);
-static_assert(STRUCT_OFFSET(UMorphNodeBase, NodeName) == 0x3c);
-static_assert(STRUCT_OFFSET(UMorphNodeBase, SkelComponent) == 0x48);
+static_assert(offsetof(UMorphNodeBase, NodeName) == 0x3c);
+static_assert(offsetof(UMorphNodeBase, SkelComponent) == 0x48);
 static_assert(sizeof(UMorphNodePose) == 0x70);
-static_assert(STRUCT_OFFSET(UMorphNodePose, Target) == 0x60);
-static_assert(STRUCT_OFFSET(UMorphNodePose, MorphName) == 0x64);
+static_assert(offsetof(UMorphNodePose, Target) == 0x60);
+static_assert(offsetof(UMorphNodePose, MorphName) == 0x64);
 static_assert(sizeof(FMorphNodeConn) == 0x18);
 static_assert(sizeof(UMorphNodeWeightBase) == 0x6c);
-static_assert(STRUCT_OFFSET(UMorphNodeWeightBase, NodeConns) == 0x60);
+static_assert(offsetof(UMorphNodeWeightBase, NodeConns) == 0x60);
 static_assert(sizeof(UMorphNodeWeight) == 0x70);
-static_assert(STRUCT_OFFSET(UMorphNodeWeight, NodeWeight) == 0x6c);
+static_assert(offsetof(UMorphNodeWeight, NodeWeight) == 0x6c);
 static_assert(sizeof(UMorphTarget) == 0x48);
 static_assert(sizeof(FMorphTargetVertex) == 0x14);
-static_assert(STRUCT_OFFSET(FMorphTargetVertex, SourceIdx) == 0x10);
+static_assert(offsetof(FMorphTargetVertex, SourceIdx) == 0x10);
 static_assert(sizeof(FMorphTargetLODModel) == 0x10);
 static_assert(sizeof(UMorphTargetSet) == 0x4c);
-static_assert(STRUCT_OFFSET(UMorphTargetSet, Targets) == 0x3c);
+static_assert(offsetof(UMorphTargetSet, Targets) == 0x3c);
 static_assert(sizeof(UMorphWeightSequence) == 0x3c);
 
 void UMorphNodeBase::InitMorphNode(USkeletalMeshComponent* InSkelComp)

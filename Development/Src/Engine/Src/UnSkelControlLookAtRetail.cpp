@@ -1,7 +1,6 @@
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
 #include "UnCoreNative.h"
-#include "UnRenderUtils.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 
