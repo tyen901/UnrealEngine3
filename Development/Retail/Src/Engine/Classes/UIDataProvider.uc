@@ -26,7 +26,7 @@ var array<delegate<OnDataProviderPropertyChange> > ProviderChangedNotifies;
 
 delegate OnDataProviderPropertyChange(UIDataProvider SourceProvider, name PropTag);
 
-event NotifyPropertyChanged(name PropTag)
+event NotifyPropertyChanged(optional name PropTag)
 {
 	local int Index;
 	local delegate<OnDataProviderPropertyChange> Subscriber;

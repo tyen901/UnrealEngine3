@@ -8253,6 +8253,36 @@ struct FFriendsQuery
     }
 };
 
+#if UE3_RETAIL_TD
+#pragma pack(push, 4)
+struct FOnlineFriend
+{
+    FUniqueNetId UniqueId;
+    FStringNoInit NickName;
+    FStringNoInit PresenceInfo;
+    BITFIELD bIsOnline : 1;
+    BITFIELD bIsPlaying : 1;
+    BITFIELD bIsPlayingThisGame : 1;
+    BITFIELD bIsJoinable : 1;
+    BITFIELD bHasVoiceSupport : 1;
+    SCRIPT_ALIGN;
+};
+
+struct FOnlinePlayer
+{
+    FUniqueNetId UniqueId;
+    FStringNoInit NickName;
+    FStringNoInit PresenceInfo;
+    BITFIELD bIsOnline : 1;
+    BITFIELD bIsPlaying : 1;
+    BITFIELD bIsPlayingThisGame : 1;
+    BITFIELD bIsJoinable : 1;
+    BITFIELD bHasVoiceSupport : 1;
+    SCRIPT_ALIGN;
+};
+
+#pragma pack(pop)
+#else
 struct FOnlineFriend
 {
     struct FUniqueNetId UniqueId;
@@ -8326,6 +8356,8 @@ struct FOnlineFriend
 		}
 	
 };
+
+#endif
 
 struct FOnlineContent
 {
@@ -8458,6 +8490,9 @@ struct FRemoteTalker
     }
 };
 
+#if UE3_RETAIL_TD
+#pragma pack(push, 4)
+#endif
 struct FOnlineFriendMessage
 {
     struct FUniqueNetId SendingPlayerId;
@@ -8475,6 +8510,9 @@ struct FOnlineFriendMessage
         appMemzero(this, sizeof(FOnlineFriendMessage));
     }
 };
+#if UE3_RETAIL_TD
+#pragma pack(pop)
+#endif
 
 struct FNamedInterface
 {

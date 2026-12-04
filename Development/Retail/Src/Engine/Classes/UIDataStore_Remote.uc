@@ -1,9 +1,9 @@
 class UIDataStore_Remote extends UIDataStore
-	native
-	transient
-	abstract;
+	native(UIPrivate)
+	abstract
+	transient;
 
 defaultproperties
 {
-	Tag=RemoteData
+	Tag='RemoteData'
 }

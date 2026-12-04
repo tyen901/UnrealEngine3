@@ -84,6 +84,12 @@ public:
 
 	/** Constructors */
 	FUIRangeData() {}
+
+#if UE3_RETAIL_TD
+	FUIRangeData(FLOAT InValue, FLOAT InMin, FLOAT InMax, FLOAT InNudge, UBOOL bInIntRange)
+		: CurrentValue(InValue), MinValue(InMin), MaxValue(InMax), NudgeValue(InNudge), bIntRange(bInIntRange != FALSE)
+	{}
+#endif
 	FUIRangeData(EEventParm)
 	: CurrentValue(0.f), MinValue(0.f), MaxValue(0.f), NudgeValue(0.f), bIntRange(FALSE)
 	{}

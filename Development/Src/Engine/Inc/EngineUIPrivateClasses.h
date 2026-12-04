@@ -289,7 +289,11 @@ public:
         Parms.InPlayer=InPlayer;
         ProcessEvent(FindFunctionChecked(ENGINE_OnRegister),&Parms);
     }
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataProvider_OnlinePlayerDataBase,UUIDataProvider,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataProvider_OnlinePlayerDataBase,UUIDataProvider,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
 	/**
 	 * Provides the data provider with the player they were just bound to
 	 *
@@ -309,6 +313,96 @@ public:
 	}
 };
 
+#if UE3_RETAIL_TD
+class UUIDataProvider_OnlineFriendMessages : public UUIDataProvider_OnlinePlayerDataBase, public IUIListElementCellProvider
+{
+public:
+    TArrayNoInit<FOnlineFriendMessage> Messages;
+    FStringNoInit SendingPlayerNameCol;
+    FStringNoInit bIsFriendInviteCol;
+    FStringNoInit bWasAcceptedCol;
+    FStringNoInit bWasDeniedCol;
+    FStringNoInit MessageCol;
+    FStringNoInit LastInviteFrom;
+
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex) override;
+
+    DECLARE_CLASS(UUIDataProvider_OnlineFriendMessages,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineFriendMessages)
+};
+
+class UUIDataProvider_OnlineFriends : public UUIDataProvider_OnlinePlayerDataBase, public IUIListElementCellProvider
+{
+public:
+    TArrayNoInit<FOnlineFriend> FriendsList;
+    FStringNoInit NickNameCol;
+    FStringNoInit PresenceInfoCol;
+    FStringNoInit bIsOnlineCol;
+    FStringNoInit bIsPlayingCol;
+    FStringNoInit bIsPlayingThisGameCol;
+    FStringNoInit bIsJoinableCol;
+    FStringNoInit bHasVoiceSupportCol;
+
+    void eventRefreshFriendsList() { ProcessEvent(FindFunctionChecked(ENGINE_RefreshFriendsList), NULL); }
+
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex) override;
+
+    DECLARE_CLASS(UUIDataProvider_OnlineFriends,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineFriends)
+};
+
+class UUIDataProvider_OnlinePlayers : public UUIDataProvider_OnlinePlayerDataBase, public IUIListElementCellProvider
+{
+public:
+    TArrayNoInit<FOnlinePlayer> PlayersList;
+    FStringNoInit NickNameCol;
+    FStringNoInit PresenceInfoCol;
+    FStringNoInit bIsOnlineCol;
+    FStringNoInit bIsPlayingCol;
+    FStringNoInit bIsPlayingThisGameCol;
+    FStringNoInit bIsJoinableCol;
+    FStringNoInit bHasVoiceSupportCol;
+
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex) override;
+
+    DECLARE_CLASS(UUIDataProvider_OnlinePlayers,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlinePlayers)
+};
+
+class UUIDataProvider_OnlineClanMates : public UUIDataProvider_OnlinePlayerDataBase, public IUIListElementCellProvider
+{
+public:
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex) override;
+
+    DECLARE_CLASS(UUIDataProvider_OnlineClanMates,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineClanMates)
+};
+
+#else
 class UUIDataProvider_OnlineFriendMessages : public UUIDataProvider_OnlinePlayerDataBase
 {
 public:
@@ -360,6 +454,8 @@ public:
     DECLARE_CLASS(UUIDataProvider_OnlineFriends,UUIDataProvider_OnlinePlayerDataBase,0|CLASS_Transient|CLASS_Config,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineFriends)
 };
+
+#endif
 
 struct UIDataProvider_OnlinePartyChatList_eventRefreshMembersList_Parms
 {
@@ -423,6 +519,13 @@ public:
 };
 
 #if UE3_RETAIL_TD
+struct FProfileSettingsArrayProvider
+{
+    INT ProfileSettingsId;
+    FName ProfileSettingsName;
+    class UUIDataProvider_OnlineProfileSettingsArray* Provider;
+};
+
 class UUIDataProvider_OnlineProfileSettings : public UUIDataProvider_OnlinePlayerDataBase
 {
 public:
@@ -430,10 +533,50 @@ public:
     FName ProviderName;
     BITFIELD bWasErrorLastRead : 1;
     SCRIPT_ALIGN;
-    TArrayNoInit<class UUIDataProvider_OnlineProfileSettingsArray*> ProfileSettingsArrayProvider;
+    TArrayNoInit<FProfileSettingsArrayProvider> ProfileSettingsArrayProviders;
 
-    DECLARE_CLASS(UUIDataProvider_OnlineProfileSettings,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient|CLASS_Config,Engine)
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    virtual void BindProfile(UOnlineProfileSettings* InProfile);
+    virtual TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName);
+
+    DECLARE_CLASS(UUIDataProvider_OnlineProfileSettings,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineProfileSettings)
+};
+
+class UUIDataProvider_OnlineProfileSettingsArray : public UUIDataProvider, public IUIListElementProvider, public IUIListElementCellProvider
+{
+public:
+    UOnlineProfileSettings* ProfileSettings;
+    INT ProfileSettingId;
+    FName ProfileSettingsName;
+    FStringNoInit ColumnHeaderText;
+    TArrayNoInit<FName> Values;
+
+    void BindProfileSetting(UOnlineProfileSettings* Profile, const FSettingsPropertyPropertyMetaData& Mapping);
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName);
+
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex) override;
+
+    DECLARE_CLASS(UUIDataProvider_OnlineProfileSettingsArray,UUIDataProvider,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineProfileSettingsArray)
+
+private:
+    UBOOL MatchesTag(const FString& FieldName) const;
 };
 #else
 class UUIDataProvider_OnlineProfileSettings : public UUIDataProvider_OnlinePlayerStorage
@@ -1316,7 +1459,6 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetCachedPlayerStorage),&Parms);
         return Parms.ReturnValue;
     }
-#endif
     class UOnlineProfileSettings* eventGetCachedPlayerProfile(INT ControllerId)
     {
         UIDataStore_OnlinePlayerData_eventGetCachedPlayerProfile_Parms Parms(EC_EventParm);
@@ -1325,6 +1467,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetCachedPlayerProfile),&Parms);
         return Parms.ReturnValue;
     }
+#endif
     void eventOnUnregister()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_OnUnregister),NULL);
@@ -1335,7 +1478,15 @@ public:
         Parms.InPlayer=InPlayer;
         ProcessEvent(FindFunctionChecked(ENGINE_OnRegister),&Parms);
     }
+#if UE3_RETAIL_TD
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName) override;
+    DECLARE_CLASS(UUIDataStore_OnlinePlayerData,UUIDataStore_Remote,CLASS_Transient|CLASS_Config,Engine)
+    static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
+#else
     DECLARE_CLASS(UUIDataStore_OnlinePlayerData,UUIDataStore_Remote,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
 /* === UIDataStore interface === */
 
 	/**
