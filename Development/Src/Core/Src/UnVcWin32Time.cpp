@@ -43,4 +43,19 @@ DOUBLE appInitTiming()
 
 DOUBLE GStartTime = appInitTiming();
 
+void appUtcTime( INT& Year, INT& Month, INT& DayOfWeek, INT& Day, INT& Hour, INT& Min, INT& Sec, INT& MSec )
+{
+	SYSTEMTIME st;
+	GetSystemTime( &st );
+
+	Year		= st.wYear;
+	Month		= st.wMonth;
+	DayOfWeek	= st.wDayOfWeek;
+	Day			= st.wDay;
+	Hour		= st.wHour;
+	Min			= st.wMinute;
+	Sec			= st.wSecond;
+	MSec		= st.wMilliseconds;
+}
+
 #endif

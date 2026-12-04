@@ -718,24 +718,6 @@ void appSecondsToLocalTime( time_t Time, INT& Year, INT& Month, INT& DayOfWeek, 
 	Sec			= TimeStruct.tm_sec;
 }
 
-//
-// Return the UTC time.
-//
-void appUtcTime( INT& Year, INT& Month, INT& DayOfWeek, INT& Day, INT& Hour, INT& Min, INT& Sec, INT& MSec )
-{
-	SYSTEMTIME st;
-	GetSystemTime( &st );
-
-	Year		= st.wYear;
-	Month		= st.wMonth;
-	DayOfWeek	= st.wDayOfWeek;
-	Day			= st.wDay;
-	Hour		= st.wHour;
-	Min			= st.wMinute;
-	Sec			= st.wSecond;
-	MSec		= st.wMilliseconds;
-}
-
 /*-----------------------------------------------------------------------------
 	Link functions.
 -----------------------------------------------------------------------------*/
@@ -1029,20 +1011,6 @@ void appCleanFileCache()
 }
 
 /*-----------------------------------------------------------------------------
-	Guids.
------------------------------------------------------------------------------*/
-
-//
-// Create a new globally unique identifier.
-//
-FGuid appCreateGuid()
-{
-	FGuid Result(0,0,0,0);
-	verify( CoCreateGuid( (GUID*)&Result )==S_OK );
-	return Result;
-}
-
-/*-----------------------------------------------------------------------------
 	Command line.
 -----------------------------------------------------------------------------*/
 
@@ -1102,23 +1070,6 @@ const TCHAR* appExecutableName()
 		}
 	}
 	return Result;
-}
-
-/**
- * Retrieve a environment variable from the system
- *
- * @param VariableName The name of the variable (ie "Path")
- * @param Result The string to copy the value of the variable into
- * @param ResultLength The size of the Result string
- */
-void appGetEnvironmentVariable(const TCHAR* VariableName, TCHAR* Result, INT ResultLength)
-{
-	DWORD Error = GetEnvironmentVariable(VariableName, Result, ResultLength);
-	if (Error <= 0)
-	{
-		// on error, just return an empty string
-		*Result = 0;
-	}
 }
 
 /*-----------------------------------------------------------------------------

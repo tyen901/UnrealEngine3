@@ -6,6 +6,7 @@
 #include "CorePrivate.h"
 
 #if _WINDOWS && !CONSOLE
+#include <objbase.h>
 
 extern "C"
 {
@@ -135,6 +136,23 @@ void appFreeDllHandle(void* DllHandle)
 void* appGetDllExport(void* DllHandle, const TCHAR* ProcName)
 {
 	return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(DllHandle), TCHAR_TO_ANSI(ProcName)));
+}
+
+void appGetEnvironmentVariable(const TCHAR* VariableName, TCHAR* Result, INT ResultLength)
+{
+	DWORD Error = GetEnvironmentVariable(VariableName, Result, ResultLength);
+	if (Error <= 0)
+	{
+		// on error, just return an empty string
+		*Result = 0;
+	}
+}
+
+FGuid appCreateGuid()
+{
+	FGuid Result(0,0,0,0);
+	verify( CoCreateGuid( (GUID*)&Result )==S_OK );
+	return Result;
 }
 
 #endif
