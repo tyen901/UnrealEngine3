@@ -33,6 +33,9 @@ public:
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Render_Widget(FCanvas* Canvas) override;
+	void ResolveFacePosition(EUIWidgetFace Face) override;
+	UBOOL ProcessInputKey(const FSubscribedInputEventParameters& Event) override;
+	UBOOL ProcessInputAxis(const FSubscribedInputEventParameters& Event) override;
 	UBOOL ProcessInputChar(INT PlayerIndex, TCHAR Character) override;
 	void NotifyValueChanged(INT PlayerIndex, INT NotifyFlags = 0) override;
 	void SetValue(const FString& NewText, INT PlayerIndex, UBOOL bSkipNotification);
@@ -48,8 +51,17 @@ public:
 	void ClearBoundDataStores() override;
 	UBOOL SaveSubscriberValue(TArray<UUIDataStore*>& OutBoundDataStores, INT BindingIndex) override;
 
+	INT CalculateCaretPositionFromCursorLocation(INT PlayerIndex);
+	DECLARE_FUNCTION(execCalculateCaretPositionFromCursorLocation);
 	DECLARE_FUNCTION(execSetValue);
 	DECLARE_FUNCTION(execGetValue);
+	DECLARE_FUNCTION(execSetDataStoreBinding);
+	DECLARE_FUNCTION(execGetDataStoreBinding);
+	DECLARE_FUNCTION(execRefreshSubscriberValue);
+	DECLARE_FUNCTION(execNotifyDataStoreValueUpdated);
+	DECLARE_FUNCTION(execGetBoundDataStores);
+	DECLARE_FUNCTION(execClearBoundDataStores);
+	DECLARE_FUNCTION(execSaveSubscriberValue);
 	DECLARE_CLASS(UUIEditBox, UUIObject, 0, Engine)
 	NO_DEFAULT_CONSTRUCTOR(UUIEditBox)
 
@@ -58,6 +70,9 @@ protected:
 	virtual UBOOL IsCharacterAllowed(TCHAR Character) const;
 
 private:
+	UBOOL ProcessEditKey(const FSubscribedInputEventParameters& Event);
 	FString GetBoundText() const;
+	INT FindWordBoundary(INT Position, UBOOL bForward) const;
+	void SubmitText(INT PlayerIndex);
 };
 #endif

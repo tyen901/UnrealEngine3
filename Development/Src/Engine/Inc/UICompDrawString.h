@@ -157,11 +157,15 @@ public:
 	DECLARE_CLASS(UUIComp_DrawString, UUIComp_DrawComponents, 0, Engine)
 	DECLARE_WITHIN(UUIObject)
 
-private:
-	void RefreshStringStyle();
-	virtual UBOOL GetFormattingRegion(EUIWidgetFace ResolvedFace, FRenderParameters& OutParameters);
-	virtual void UpdateOwnerBounds(const FRenderParameters& Parameters);
+protected:
+	virtual void RenderFormattedString(FCanvas* Canvas, FRenderParameters& Parameters);
 	UBOOL GetFinalStringStyle(FUICombinedStyleData& OutStyle);
+	void RefreshStringStyle();
+
+	virtual UBOOL GetFormattingRegion(EUIWidgetFace ResolvedFace, FRenderParameters& OutParameters);
+
+private:
+	virtual void UpdateOwnerBounds(const FRenderParameters& Parameters);
 	virtual UUIStyle_Combo* GetAppliedStringStyle(UUIState* CurrentState, UUISkin* Skin, UBOOL bClearExistingValue);
 	void ApplyStyleOverrides(FUICombinedStyleData& Style) const;
 };
@@ -180,7 +184,14 @@ public:
 
 	FString GetValue(UBOOL bReturnUserText) const override;
 	void SetValue(const FString& Value) override;
-	void RenderComponent(FCanvas* Canvas);
+	void Serialize(FArchive& Ar) override;
+	void FinishDestroy() override;
+	void RenderFormattedString(FCanvas* Canvas, FRenderParameters& Parameters) override;
+	INT GetCaretPositionFromLocalX(FLOAT LocalX);
+	FVector2D GetDisplayedTextSize(const FString& Text, const FRenderParameters& Parameters,
+		UBOOL bStripTrailingSpace) const;
+	FString GetDisplayText() const;
+	void UpdateVisibleCharacters(FRenderParameters& Parameters);
 	void InitializeComponent(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber) override;
 	void RequestFormatting(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles) override;
 
@@ -209,7 +220,8 @@ public:
 	DECLARE_WITHIN(UUIEditBox)
 
 private:
-	FString GetDisplayText() const;
+	void ReleaseCaretNode();
+	UBOOL BuildCaretDescription(FString& Description);
 	void RefreshUserText(const FString& Text);
 };
 #endif

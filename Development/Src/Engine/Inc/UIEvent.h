@@ -85,6 +85,21 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIEvent_SubmitData, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
 };
 
+class UUIEvent_SubmitTextData : public UUIEvent_SubmitData
+{
+public:
+	FStringNoInit Value;
+	BITFIELD bClearValue:1;
+
+	DECLARE_CLASS(UUIEvent_SubmitTextData, UUIEvent_SubmitData, 0, Engine)
+};
+
+class UUIEvent_TextValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_TextValueChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
 class UUIEvent_SubmitListData : public UUIEvent_SubmitData
 {
 public:

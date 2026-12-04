@@ -9,6 +9,7 @@
 
 class UUIDataStore;
 class UUIState;
+class UUIEditBox;
 struct FUIProviderFieldValue;
 
 struct FUIStringNode
@@ -106,7 +107,8 @@ public:
 	void GetResolvedDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
 	FLOAT GetDominantLineHeight(FLOAT ViewportHeight) const;
 	void ResetFormatting();
-	void FormatString(FRenderParameters& Parameters, UBOOL bIgnoreMarkup);
+	virtual void FormatString(FRenderParameters& Parameters, UBOOL bIgnoreMarkup);
+	static FUIStringNode* CreateStringNode(const FString& Source, const FUIProviderFieldValue& Value);
 	void GetAutoScaleValue(const FVector2D& Bounds, const FVector2D& StringSize, FVector2D& OutScale) const;
 	UBOOL ContainsMarkup() const;
 	DECLARE_FUNCTION(execSetValue);
@@ -123,6 +125,16 @@ private:
 	UBOOL ParseString(const FString& InValue, UBOOL bIgnoreMarkup,
 		TArray<FUIStringNode*>& OutNodes, FUIStringNodeModifier& Modifier);
 	void ApplyStyleToNodes();
+};
+
+class UUIEditboxString : public UUIString
+{
+public:
+	UBOOL SetValue(const FString& Value, UBOOL bIgnoreMarkup) override;
+	void FormatString(FRenderParameters& Parameters, UBOOL bIgnoreMarkup) override;
+
+	DECLARE_CLASS(UUIEditboxString, UUIString, CLASS_Transient, Engine)
+	DECLARE_WITHIN(UUIEditBox)
 };
 
 class UUIListString : public UUIString

@@ -363,6 +363,11 @@ void UUIComp_DrawString::RenderString(FCanvas* Canvas)
 	AlignTextAxis(static_cast<EUIAlignment>(Parameters.TextAlignment[UIORIENT_Vertical]),
 		Top, Height, TopPadding, BottomPadding, Owner->RenderBounds[UIFACE_Bottom],
 		ValueString->StringExtent.Y, Parameters.DrawY, Parameters.DrawYL);
+	RenderFormattedString(Canvas, Parameters);
+}
+
+void UUIComp_DrawString::RenderFormattedString(FCanvas* Canvas, FRenderParameters& Parameters)
+{
 	ValueString->Render(Canvas, Parameters);
 }
 

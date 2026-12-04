@@ -1295,6 +1295,11 @@ struct HUIHitProxy : HObject
 
 void UUIScreenObject::Render_Children(FCanvas* Canvas)
 {
+	RenderChildren(Canvas, FALSE);
+}
+
+void UUIScreenObject::RenderChildren(FCanvas* Canvas, UBOOL bCullTransparentChildren)
+{
 	UUIScene* Scene = GetScene();
 	const FLOAT CanvasAlpha = Canvas->AlphaModulate;
 	TArray<UUIObject*> ChildrenToRender(Children);
@@ -1312,7 +1317,8 @@ void UUIScreenObject::Render_Children(FCanvas* Canvas)
 	for (INT Index = 0; Index < ChildrenToRender.Num(); ++Index)
 	{
 		UUIObject* Child = ChildrenToRender(Index);
-		if (Child->bHidden)
+		if (Child->bHidden ||
+			(bCullTransparentChildren && !(Child->Opacity > static_cast<FLOAT>(KINDA_SMALL_NUMBER))))
 		{
 			continue;
 		}

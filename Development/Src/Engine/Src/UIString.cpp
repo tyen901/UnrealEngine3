@@ -171,9 +171,7 @@ UUIDataStore* UUIString::FindDataStore(const FString& Tag) const
 	return NULL;
 }
 
-namespace
-{
-FUIStringNode* MakeStringNode(const FString& Source, const FUIProviderFieldValue& Value)
+FUIStringNode* UUIString::CreateStringNode(const FString& Source, const FUIProviderFieldValue& Value)
 {
 	if (Value.CustomStringNode)
 	{
@@ -203,7 +201,6 @@ FUIStringNode* MakeStringNode(const FString& Source, const FUIProviderFieldValue
 	FUIStringNode_Text* Node = new FUIStringNode_Text(Source);
 	Node->RenderedText = Value.StringValue;
 	return Node;
-}
 }
 
 UBOOL UUIString::ParseString(const FString& InValue, UBOOL bIgnoreMarkup,
@@ -244,7 +241,7 @@ UBOOL UUIString::ParseString(const FString& InValue, UBOOL bIgnoreMarkup,
 			Value.StringValue = Chunk.ChunkValue;
 		}
 
-		FUIStringNode* Node = MakeStringNode(Chunk.ChunkValue, Value);
+		FUIStringNode* Node = CreateStringNode(Chunk.ChunkValue, Value);
 		if (!Node)
 		{
 			continue;
@@ -301,7 +298,7 @@ UBOOL UUIString::SetValue(const FString& Value, UBOOL bIgnoreMarkup)
 
 void UUIString::SetValueFromProvider(const FString& Source, const FUIProviderFieldValue& Value)
 {
-	if (FUIStringNode* Node = MakeStringNode(Source, Value))
+	if (FUIStringNode* Node = CreateStringNode(Source, Value))
 	{
 		ClearNodes();
 		Nodes.AddItem(Node);

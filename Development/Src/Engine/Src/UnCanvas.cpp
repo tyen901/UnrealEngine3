@@ -2622,7 +2622,7 @@ void UCanvas::CanvasStringSize( FTextSizingParameters& Parameters, const TCHAR* 
 
 #if UE3_RETAIL_TD
 void ClipUIString(FTextSizingParameters& Parameters, const FString& Text, UBOOL bFromRight,
-	UBOOL bEllipsis, FWrappedStringElement& OutLine)
+	UBOOL bEllipsis, FWrappedStringElement& OutLine, UBOOL bRoundToNearestGlyph)
 {
 	if (!Text.Len() || !Parameters.DrawFont)
 	{
@@ -2663,7 +2663,8 @@ void ClipUIString(FTextSizingParameters& Parameters, const FString& Text, UBOOL 
 				AddedWidth += Kerning;
 			}
 		}
-		if (Width + AddedWidth > ClipWidth)
+		if (Width + AddedWidth > ClipWidth
+			&& (!bRoundToNearestGlyph || Width + AddedWidth * 0.5f >= ClipWidth + 0.0001))
 		{
 			break;
 		}

@@ -228,6 +228,7 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
 protected:
+	void RenderChildren(FCanvas* Canvas, UBOOL bCullTransparentChildren);
 	virtual UBOOL GainFocus(UUIObject* Child, INT PlayerIndex);
 	virtual UBOOL LoseFocus(UUIObject* Child, INT PlayerIndex);
 	virtual void NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild);
