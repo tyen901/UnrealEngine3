@@ -24,10 +24,15 @@ public:
 	 */
 	static UBOOL ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return Material->IsDecalMaterial() && FLocalVertexFactory::ShouldCache(Platform, Material, ShaderType);
+#else
 		return (Material->IsUsedWithDecals() || Material->IsDecalMaterial() || (AllowDebugViewmodes(Platform) && Material->IsSpecialEngineMaterial())) 
 			&& FLocalVertexFactory::ShouldCache( Platform, Material, ShaderType );
+#endif
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	* Modify compile environment to enable the decal codepath
 	* @param OutEnvironment - shader compile environment to modify
@@ -39,11 +44,16 @@ public:
 		OutEnvironment.Definitions.Set(TEXT("WORLD_COORDS"),TEXT("1"));
 		OutEnvironment.Definitions.Set(TEXT("DECAL_FACTORY"),TEXT("1"));
 	}
+#endif
 
-	/** Must match the value of the DECAL_FACTORY define */
+	/** Marks shaders that project decal coordinates in this factory. */
 	virtual UBOOL IsDecalFactory() const { return TRUE; }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	static UBOOL SupportsTessellationShaders() { return FALSE; }
+#else
 	static UBOOL SupportsTessellationShaders() { return TRUE; }
+#endif
 
 	static FVertexFactoryShaderParameters* ConstructShaderParameters(EShaderFrequency ShaderFrequency);
 };

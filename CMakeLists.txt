@@ -418,6 +418,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/FogVolumeDensityComponents.cpp"
         "${stock_ue3}/Engine/Src/FogVolumeRendering.cpp"
         "${stock_ue3}/Engine/Src/LocalVertexFactory.cpp"
+        "${stock_ue3}/Engine/Src/LocalDecalVertexFactory.cpp"
         "${stock_ue3}/Engine/Src/LocalShadowVertexFactory.cpp"
         "${stock_ue3}/Engine/Src/RawIndexBuffer.cpp"
         "${stock_ue3}/../External/nvTriStrip/Src/NvTriStrip.cpp"

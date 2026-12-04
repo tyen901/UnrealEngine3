@@ -29,7 +29,9 @@ public:
 
 protected:
 	FShaderParameter LocalToWorldParameter;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FShaderParameter LocalToWorldRotDeterminantFlipParameter;
+#endif
 	FShaderParameter WorldToLocalParameter;
 };
 

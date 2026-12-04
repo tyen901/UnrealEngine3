@@ -20,12 +20,9 @@ void FLocalVertexFactoryShaderParameters::Bind(const FShaderParameterMap& Parame
 void FLocalVertexFactoryShaderParameters::Serialize(FArchive& Ar)
 {
 	Ar << LocalToWorldParameter;
-#if UE3_RETAIL_NATIVE_LOOKUP
-	if (Ar.Ver() >= VER_GLOBAL_SHADER_FILE)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	Ar << LocalToWorldRotDeterminantFlipParameter;
 #endif
-	{
-		Ar << LocalToWorldRotDeterminantFlipParameter;
-	}
 	Ar << WorldToLocalParameter;
 	
 	// set parameter names for platforms that need them
