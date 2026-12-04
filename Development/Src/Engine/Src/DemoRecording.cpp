@@ -16,7 +16,11 @@ Revision history:
 
 UDemoRecConnection::UDemoRecConnection()
 {
+#if UE3_RETAIL_TD
+	MaxPacket   = 512;
+#else
 	MaxPacket   = PACKETSIZE;
+#endif
 	InternalAck = 1;
 }
 
@@ -108,6 +112,64 @@ UBOOL UDemoRecDriver::InitBase( UBOOL Connect, FNetworkNotify* InNotify, const F
 
 	return TRUE;
 }
+
+#if UE3_RETAIL_TD
+void UDemoRecDriver::CloseDemoArchive()
+{
+	delete FileAr;
+	FileAr = NULL;
+}
+
+UBOOL UDemoRecDriver::InitMemoryPlayback(FNetworkNotify* InNotify, const FURL& URL, TArray<BYTE>& Data, FString& Error)
+{
+	if (!UNetDriver::InitConnect(InNotify, URL, Error) || !InitBase(TRUE, InNotify, URL, Error))
+		return FALSE;
+
+	ServerConnection = ConstructObject<UDemoRecConnection>(UDemoRecConnection::StaticClass());
+	ServerConnection->InitConnection(this, USOCK_Pending, URL);
+	FileAr = new FMemoryReader(Data, TRUE);
+	PlaybackStartTime = appSeconds();
+	LastFrameTime = appSeconds();
+	return TRUE;
+}
+
+UBOOL UDemoRecDriver::InitMemoryRecording(FNetworkNotify* InNotify, FURL& URL, TArray<BYTE>& Data, FString& Error)
+{
+	if (!UNetDriver::InitListen(InNotify, URL, Error) || !InitBase(FALSE, InNotify, URL, Error))
+		return FALSE;
+
+	UDemoRecConnection* Connection = ConstructObject<UDemoRecConnection>(UDemoRecConnection::StaticClass());
+	Connection->InitConnection(this, USOCK_Open, URL);
+	Connection->InitOut();
+	Data.Empty();
+	FileAr = new FMemoryWriter(Data, TRUE);
+	ClientConnections.AddItem(Connection);
+	ComputeMemoryDemoPackageMap(MasterMap);
+
+	UControlChannel* Control = static_cast<UControlChannel*>(Connection->CreateChannel(CHTYPE_Control, TRUE, 0));
+	Control->SendControlText(FString::Printf(TEXT("HELLO P=%i REVISION=0 MINVER=%i VER=%i"),
+		INT(appGetPlatformType()), GEngineMinNetVersion, GEngineVersion));
+	Connection->FlushNet();
+	Connection->PackageMap->Copy(MasterMap);
+	Connection->ClientWorldPackageName = FName(TEXT("<uninitialized>"));
+	const FString LevelName = GWorld->PersistentLevel->GetOutermost()->GetName();
+	Control->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s"), *LevelName));
+	Connection->FlushNet();
+	Connection->State = USOCK_Open;
+	return TRUE;
+}
+
+void UDemoRecDriver::ComputeMemoryDemoPackageMap(UPackageMap* Map)
+{
+	Map->AddNetPackages();
+	for (INT Index = 0; Index < Map->List.Num(); ++Index)
+	{
+		FPackageInfo& Package = Map->List(Index);
+		Package.RemoteGeneration = Package.LocalGeneration;
+	}
+	Map->Compute();
+}
+#endif
 
 UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, const FURL& ConnectURL, FString& Error )
 {
@@ -288,13 +350,18 @@ void UDemoRecDriver::NotifyNetPackageAdded(UPackage* Package)
 void UDemoRecDriver::StaticConstructor()
 {
 	new(GetClass(),TEXT("DemoSpectatorClass"), RF_Public)UStrProperty(CPP_PROPERTY(DemoSpectatorClass), TEXT("Client"), CPF_Config);
+#if !UE3_RETAIL_TD
 	new(GetClass(),TEXT("MaxRewindPoints"), RF_Public)UIntProperty(CPP_PROPERTY(MaxRewindPoints), TEXT("Rewind"), CPF_Config);
 	new(GetClass(),TEXT("RewindPointInterval"), RF_Public)UFloatProperty(CPP_PROPERTY(RewindPointInterval), TEXT("Rewind"), CPF_Config);
 	new(GetClass(),TEXT("NumRecentRewindPoints"), RF_Public)UIntProperty(CPP_PROPERTY(NumRecentRewindPoints), TEXT("Rewind"), CPF_Config);
+#endif
 }
 
 void UDemoRecDriver::LowLevelDestroy()
 {
+#if UE3_RETAIL_TD
+	CloseDemoArchive();
+#else
 	debugf( TEXT("Closing down demo driver.") );
 
 	// Shut down file.
@@ -303,6 +370,7 @@ void UDemoRecDriver::LowLevelDestroy()
 		delete FileAr;
 		FileAr = NULL;
 	}
+#endif
 }
 
 UBOOL UDemoRecDriver::UpdateDemoTime( FLOAT* DeltaTime, FLOAT TimeDilation )
@@ -489,7 +557,21 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				break;
 			}
 			*FileAr << PacketBytes;
+#if UE3_RETAIL_TD
+			if (FileAr->IsError() || PacketBytes > ARRAY_COUNT(Data))
+			{
+				DemoPlaybackEnded();
+				return;
+			}
+#endif
 
+#if UE3_RETAIL_TD
+			if (PacketBytes > sizeof(Data))
+			{
+				DemoPlaybackEnded();
+				return;
+			}
+#endif
 			if( PacketBytes )
 			{
 				// Read data from file.
@@ -1319,3 +1401,125 @@ UNetDriver* UDemoPlayPendingLevel::GetDriver()
 
 IMPLEMENT_CLASS(UDemoPlayPendingLevel);
 
+#if UE3_RETAIL_TD
+static void DemoReplicateActor(AActor* Actor, UNetConnection* Connection, UBOOL IsNetClient)
+{
+	// All replicatable actors are assumed to be relevant for demo recording.
+	if
+		(	Actor
+		&&	((IsNetClient && Actor->bTearOff) || Actor->RemoteRole != ROLE_None || (IsNetClient && Actor->Role != ROLE_None && Actor->Role != ROLE_Authority) || Actor->bForceDemoRelevant)
+		&&  (!Actor->bNetTemporary || !Connection->SentTemporaries.ContainsItem(Actor))
+		&& (Actor == Connection->Actor || Actor->GetAPlayerController() == NULL)
+		)
+	{
+		// Create a new channel for this actor.
+		UActorChannel* Channel = Connection->ActorChannels.FindRef( Actor );
+		if( !Channel && Connection->PackageMap->SupportsObject(Actor->GetClass()) &&
+			Connection->PackageMap->SupportsObject((Actor->IsStatic() || Actor->bNoDelete) ? Actor : Actor->GetArchetype()) &&
+			((!Actor->IsStatic() && !Actor->bNoDelete) || Connection->ClientHasInitializedLevelFor(Actor)) )
+		{
+			// create a channel if possible
+			Channel = (UActorChannel*)Connection->CreateChannel( CHTYPE_Actor, 1 );
+			if (Channel != NULL)
+			{
+				Channel->SetChannelActor( Actor );
+			}
+		}
+		if( Channel )
+		{
+			// Send it out!
+			check(!Channel->Closing);
+			if( Channel->IsNetReady(0) )
+			{
+				Actor->bDemoRecording = 1;
+#if CLIENT_DEMO
+				Actor->bClientDemoRecording = IsNetClient;
+#endif
+				UBOOL TornOff = 0;
+				if(IsNetClient)
+				{
+					if( Actor->bTearOff && Actor->Role==ROLE_Authority && Actor->RemoteRole==ROLE_None )
+					{
+						TornOff = 1;
+						Actor->RemoteRole = ROLE_SimulatedProxy;
+					}
+					else
+						Exchange(Actor->RemoteRole, Actor->Role);
+				}
+				Channel->ReplicateActor();
+				if(IsNetClient)
+				{
+					if( TornOff )
+						Actor->RemoteRole = ROLE_None;
+					else
+						Exchange(Actor->RemoteRole, Actor->Role);
+				}
+				Actor->bDemoRecording = 0;
+#if CLIENT_DEMO
+				Actor->bClientDemoRecording = 0;
+#endif
+			}
+		}
+	}
+}
+
+INT UWorld::TickDemoRecord( FLOAT DeltaSeconds )
+{
+	UNetConnection* Connection = DemoRecDriver->ClientConnections(0);
+
+	// if we're not also running "real" networking, we need to mark demorec channels dirty here
+	if (NetDriver == NULL)
+	{
+		AActor* WorldInfoActor = GetWorldInfo();
+		if( WorldInfoActor && WorldInfoActor->bNetDirty )
+		{
+			Connection->SetActorDirty(WorldInfoActor);
+			WorldInfoActor->bNetDirty = 0;
+		}
+
+		for( FNetRelevantActorIterator It; It; ++It )
+		{
+			AActor* Actor = *It;
+			if( Actor && Actor->bNetDirty )
+			{
+				if (Actor->RemoteRole != ROLE_None || Actor->bForceDemoRelevant)
+				{
+					Connection->SetActorDirty(Actor);
+				}
+				Actor->bNetDirty = 0;
+			}
+		}
+	}
+
+	UBOOL IsNetClient = (GetNetMode() == NM_Client);
+	DemoReplicateActor(GetWorldInfo(), Connection, IsNetClient);
+	for (FNetRelevantActorIterator It; It; ++It)
+	{
+		DemoReplicateActor(*It, Connection, IsNetClient);
+	}
+	return 1;
+}
+
+INT UWorld::TickDemoPlayback( FLOAT DeltaSeconds )
+{
+	if (GEngine->TransitionType==TT_Connecting && DemoRecDriver->ServerConnection->State != USOCK_Pending)
+	{
+		GEngine->TransitionType = TT_None;
+		GEngine->SetProgress( PMT_Clear, TEXT(""),  TEXT("") );
+	} 
+	if( DemoRecDriver->ServerConnection->State==USOCK_Closed && DemoRecDriver->PlayCount==0 )
+	{
+		// Demo stopped playing
+		GEngine->SetClientTravel( TEXT("?closed"), TRAVEL_Absolute );
+	}
+
+	// @todo demo: Somewhere handle playback with rendering disabled for timedemo?
+	return 1;
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassDemoRecConnection() { return UDemoRecConnection::StaticClass(); }
+UClass* StaticClassDemoRecDriver() { return UDemoRecDriver::StaticClass(); }
+}
+#endif

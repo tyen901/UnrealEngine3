@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_TD
+#include "DemoRecording.h"
+#endif
 #include "UnIpDrv.h"
 #include "UnNet.h"
 
@@ -644,6 +647,19 @@ UBOOL UControlChannel::CheckEndianess(FInBunch& Bunch)
 void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 {
 	check(!Closing);
+#if UE3_RETAIL_TD
+	if (const auto* Demo = Cast<UDemoRecDriver>(Connection->Driver); Demo && Demo->GetDemoVersion() != INDEX_NONE)
+	{
+		// The memory demo's notify consumes text HELLO/WELCOME without changing connection state.
+		while (!Bunch.AtEnd() && !Bunch.IsError())
+		{
+			FString Text;
+			Bunch << Text;
+		}
+		return;
+	}
+#endif
+
 	// If this is a new client connection inspect the raw packet for endianess
 	if (bNeedsEndianInspection && !CheckEndianess(Bunch))
 	{
@@ -1323,9 +1339,26 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			return;
 		}
 
-		// Read class.
-		UObject* Object;
-		Bunch << Object;
+		// Read the spawn identity before the initial transform.
+		UObject* Object = NULL;
+#if UE3_RETAIL_TD
+		const auto* Demo = Cast<UDemoRecDriver>(Connection->Driver);
+		if (UClass* Class = Demo ? Demo->GetDemoPlaybackActorClass() : NULL)
+		{
+			INT Version = INDEX_NONE;
+			Bunch << Version;
+			if (Bunch.IsError() || !Demo->IsSupportedDemoVersion(Version))
+			{
+				Broken = TRUE;
+				return;
+			}
+			Object = Class->GetDefaultObject();
+		}
+		else
+#endif
+		{
+			Bunch << Object;
+		}
 		AActor* InActor = Cast<AActor>( Object );
 		if (InActor == NULL)
 		{
@@ -1733,7 +1766,18 @@ void UActorChannel::ReplicateActor()
 
 			// serialize it
 			UObject* Archetype = Actor->GetArchetype();
-			Bunch << Archetype;
+#if UE3_RETAIL_TD
+			const auto* Demo = Cast<UDemoRecDriver>(Connection->Driver);
+			if (Demo && Demo->GetDemoPlaybackActorClass())
+			{
+				INT Version = Demo->GetDemoVersion();
+				Bunch << Version;
+			}
+			else
+#endif
+			{
+				Bunch << Archetype;
+			}
 			SerializeCompressedInitial( Bunch, Actor->Location, Actor->Rotation, Actor->bNetInitialRotation, this );
 
 			// serialize PlayerIndex as part of the initial bunch for PlayerControllers so they can be matched to the correct clientside viewport

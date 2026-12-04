@@ -187,6 +187,13 @@ void UNetConnection::InitConnection(UNetDriver* InDriver, EConnectionState InSta
 	}
 
 	// Create package map.
+#if UE3_RETAIL_TD
+	if (InDriver->IsDemoDriver())
+	{
+		PackageMap = new(this)UPackageMapLevel(this);
+	}
+	else
+#endif
 	if( GUseSeekFreePackageMap )
 	{
 		PackageMap = new(this)UPackageMapSeekFree(this);

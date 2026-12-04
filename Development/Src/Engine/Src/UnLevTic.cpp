@@ -1488,6 +1488,7 @@ void UWorld::TickNetServer( FLOAT DeltaSeconds )
 Demo Recording tick.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 static void DemoReplicateActor(AActor* Actor, UNetConnection* Connection, UBOOL IsNetClient)
 {
 	// All replicatable actors are assumed to be relevant for demo recording.
@@ -1602,6 +1603,8 @@ INT UWorld::TickDemoPlayback( FLOAT DeltaSeconds )
 	// @todo demo: Somewhere handle playback with rendering disabled for timedemo?
 	return 1;
 }
+
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**

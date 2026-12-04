@@ -141,11 +141,28 @@ class UDemoRecDriver : public UNetDriver
 	virtual UBOOL Exec( const TCHAR* Cmd, FOutputDevice& Ar );
 
 	// UDemoRecDriver functions.
+#if UE3_RETAIL_TD
+	UBOOL InitMemoryPlayback(FNetworkNotify* InNotify, const FURL& URL, TArray<BYTE>& Data, FString& Error);
+	UBOOL InitMemoryRecording(FNetworkNotify* InNotify, FURL& URL, TArray<BYTE>& Data, FString& Error);
+	void CloseDemoArchive();
+	void ComputeMemoryDemoPackageMap(UPackageMap* Map);
+	virtual UClass* GetDemoPlaybackActorClass() const { return NULL; }
+	virtual UBOOL IsSupportedDemoVersion(INT Version) const { return FALSE; }
+	virtual INT GetDemoVersion() const { return INDEX_NONE; }
+#endif
 	UBOOL InitBase( UBOOL Connect, FNetworkNotify* InNotify, const FURL& ConnectURL, FString& Error );
 	void SpawnDemoRecSpectator( UNetConnection* Connection );
+#if UE3_RETAIL_TD
+	virtual UBOOL UpdateDemoTime( FLOAT* DeltaTime, FLOAT TimeDilation );
+#else
 	UBOOL UpdateDemoTime( FLOAT* DeltaTime, FLOAT TimeDilation );
+#endif
 	/** called when demo playback finishes, either because we reached the end of the file or because the demo spectator was destroyed */
+#if UE3_RETAIL_TD
+	virtual void DemoPlaybackEnded();
+#else
 	void DemoPlaybackEnded();
+#endif
 	/** @return whether the demo rec driver will allow timesteps in between recorded frames */
 	UBOOL ShouldInterpolate()
 	{
