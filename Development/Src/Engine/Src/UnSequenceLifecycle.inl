@@ -1,5 +1,11 @@
 // Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
+void USequenceOp::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	UpdateDynamicLinks();
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
 /**
  * Adds all the variables Linked to the external variable to the given variable
  * Link, recursing as necessary for multiply Linked external variables.

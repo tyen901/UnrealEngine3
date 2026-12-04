@@ -1109,12 +1109,6 @@ void USequenceOp::ConvertObjectInternal(USequenceObject* NewSeqObj, INT LinkIdx)
 	}
 }
 
-void USequenceOp::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	UpdateDynamicLinks();
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-
 /**
  * Handles updating this sequence op when the ObjClassVersion doesn't match the ObjInstanceVersion, indicating that the op's
  * default values have been changed.

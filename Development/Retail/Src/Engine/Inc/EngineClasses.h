@@ -12536,6 +12536,18 @@ public:
     DECLARE_CLASS(AClipMarker,AKeypoint,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AClipMarker)
 };
+
+class AJuicePerformancePoint : public AKeypoint
+{
+public:
+    //## BEGIN PROPS JuicePerformancePoint
+    FStringNoInit PointName;
+    TArrayNoInit<ULevelStreaming*> StreamingLevels;
+    //## END PROPS JuicePerformancePoint
+
+    DECLARE_CLASS(AJuicePerformancePoint,AKeypoint,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(AJuicePerformancePoint)
+};
 #endif
 
 class ATargetPoint : public AKeypoint
