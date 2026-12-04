@@ -7,7 +7,17 @@
 #include "EngineParticleClasses.h"
 #include "StaticBoundShaderState.h"
 #include "ChartCreation.h"
-#include <xnamath.h>
+#include <DirectXMath.h>
+
+using DirectX::XMFLOAT4;
+using DirectX::XMFLOAT4A;
+using DirectX::XMVECTOR;
+using DirectX::XMLoadFloat4;
+using DirectX::XMLoadFloat4A;
+using DirectX::XMVectorGetXPtr;
+using DirectX::XMVectorGetYPtr;
+using DirectX::XMVectorGetZPtr;
+using DirectX::XMVectorGetWPtr;
 
 /** Vertex declaration for just one FVector4 position. */
 class FVector4VertexDeclaration : public FRenderResource

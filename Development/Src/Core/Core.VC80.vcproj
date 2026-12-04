@@ -250,7 +250,7 @@
 				</FileConfiguration>
 			</File>
 			<File
-				RelativePath="Src\CorePrivate.h"
+				RelativePath="Inc\CorePrivate.h"
 				>
 			</File>
 			<File

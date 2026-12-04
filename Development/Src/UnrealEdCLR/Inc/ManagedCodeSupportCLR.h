@@ -20,6 +20,26 @@ using namespace System::Collections;
 using namespace System::Collections::Specialized;
 using namespace System::Collections::Generic;
 
+// Explicitly bind the interface accessors without replacing CLR event dispatch.
+#define DECLARE_NOTIFY_INTERFACE_EVENT(EventHandlerType, EventArgsType, EventName) \
+private: \
+	event EventHandlerType^ EventName##Handlers; \
+public: \
+	event EventHandlerType^ EventName \
+	{ \
+		virtual void add(EventHandlerType^ Handler) override \
+		{ \
+			EventName##Handlers += Handler; \
+		} \
+		virtual void remove(EventHandlerType^ Handler) override \
+		{ \
+			EventName##Handlers -= Handler; \
+		} \
+		void raise(System::Object^ Sender, EventArgsType^ Args) \
+		{ \
+			EventName##Handlers(Sender, Args); \
+		} \
+	}
 
 /**
  * MNativePointer
@@ -136,8 +156,8 @@ template<class ElementWrapperType, class ElementType>
 ref class MEnumerableTArrayWrapper : System::Collections::IEnumerable, INotifyCollectionChanged, INotifyPropertyChanged
 {
 public:
-	virtual event NotifyCollectionChangedEventHandler^ CollectionChanged;
-	virtual event PropertyChangedEventHandler^ PropertyChanged;
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::Collections::Specialized::NotifyCollectionChangedEventHandler, System::Collections::Specialized::NotifyCollectionChangedEventArgs, CollectionChanged);
+	DECLARE_NOTIFY_INTERFACE_EVENT(System::ComponentModel::PropertyChangedEventHandler, System::ComponentModel::PropertyChangedEventArgs, PropertyChanged);
 	
 
 	MEnumerableTArrayWrapper(TArray<ElementType>* InArrayPtr)

@@ -623,6 +623,7 @@ namespace UnrealBuildTool
 			// Create an action that invokes the linker.
 			Action LinkAction = new Action();
 			LinkAction.bIsLinker = true;
+			LinkAction.PrerequisiteItems.AddRange(LinkEnvironment.PrerequisiteFiles);
 			LinkAction.WorkingDirectory = Path.GetFullPath(".");
 			LinkAction.CommandPath = GetVCToolPath(LinkEnvironment.TargetPlatform, LinkEnvironment.TargetConfiguration, "link");
             
@@ -747,8 +748,8 @@ namespace UnrealBuildTool
 				BuildProjectAction.CommandArguments = " /target:rebuild /property:Configuration=Release";
 			}
 
-			// Be less verbose
-//			BuildProjectAction.CommandArguments += " /nologo /verbosity:minimal";
+			if (ModernVCToolBin != null)
+				BuildProjectAction.CommandArguments += " /nologo /verbosity:minimal /p:TargetFrameworkVersion=v4.8 /p:TargetFrameworkProfile=";
 
 			// Add project
 			BuildProjectAction.CommandArguments += String.Format(" \"{0}\"", ProjectFileItem.AbsolutePath);
@@ -768,6 +769,17 @@ namespace UnrealBuildTool
 		{	
 			// Initialize environment variables required for spawned tools.
 			InitializeEnvironmentVariables( Platform );
+
+			if (ModernVCToolBin != null)
+			{
+				string Directory = ToolName.Equals("rc", StringComparison.OrdinalIgnoreCase)
+					? Path.Combine(Environment.GetEnvironmentVariable("WindowsSdkVerBinPath"), "x86")
+					: ModernVCToolBin;
+				string Tool = Path.Combine(Directory, ToolName + ".exe");
+				if (!File.Exists(Tool))
+					throw new BuildException("Missing developer environment tool: {0}", Tool);
+				return Tool;
+			}
 
 			// Out variable that is going to contain fully qualified path to executable upon return.
 			string VCToolPath = "";
@@ -844,6 +856,12 @@ namespace UnrealBuildTool
 			// Initialize environment variables required for spawned tools.
 			InitializeEnvironmentVariables(Platform);
 
+			if (ModernVCToolBin != null && ToolName == "MSBuild")
+			{
+				string MSBuild = Path.Combine(Environment.GetEnvironmentVariable("VSINSTALLDIR"), @"MSBuild\Current\Bin\MSBuild.exe");
+				if (File.Exists(MSBuild))
+					return MSBuild;
+			}
 			string FrameworkDirectory = Environment.GetEnvironmentVariable("FrameworkDir");
 			string FrameworkVersion = Environment.GetEnvironmentVariable("FrameworkVersion");
 			if (FrameworkDirectory == null || FrameworkVersion == null)
@@ -863,6 +881,7 @@ namespace UnrealBuildTool
 
 		/** Installation folder of the Windows SDK, e.g. C:\Program Files\Microsoft SDKs\Windows\v6.0A\ */
 		static string WindowsSDKDir = "";
+		static string ModernVCToolBin;
 
 		/**
 		 * Initializes environment variables required by toolchain. Different for 32 and 64 bit.
@@ -871,6 +890,15 @@ namespace UnrealBuildTool
 		{
 			if( !bAreEnvironmentVariablesAlreadyInitialized )
 			{
+				string Tools = Environment.GetEnvironmentVariable("VCToolsInstallDir");
+				if (Platform == CPPTargetPlatform.Win32 && !string.IsNullOrEmpty(Tools) &&
+					Environment.GetEnvironmentVariable("VSCMD_ARG_TGT_ARCH") == "x86")
+				{
+					string Host = Environment.GetEnvironmentVariable("VSCMD_ARG_HOST_ARCH");
+					ModernVCToolBin = Path.Combine(Tools, "bin", "Host" + Host, "x86");
+					bAreEnvironmentVariablesAlreadyInitialized = true;
+					return;
+				}
 				string VCVarsBatchFile = "";
 
 				// Grab path to Visual Studio binaries from the system environment

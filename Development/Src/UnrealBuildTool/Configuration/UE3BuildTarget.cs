@@ -354,6 +354,9 @@ namespace UnrealBuildTool
 				switch (Arguments[ArgumentIndex].ToUpperInvariant())
 				{
 					// Game names:
+					case "UNREALED":
+						Game = new UE3BuildUnrealEd();
+						break;
 					case "EXAMPLEGAME":
 						Game = new UE3BuildExampleGame();
 						break;
@@ -644,7 +647,8 @@ namespace UnrealBuildTool
 			}
 
 			// Compile and link with PhysX.
-			SetUpPhysXEnvironment();
+			if (!(Game is UE3BuildUnrealEd))
+				SetUpPhysXEnvironment();
 
 			// Get any game specific global environment settings
 			Game.GetGameSpecificGlobalEnvironment(GlobalCPPEnvironment, Platform);

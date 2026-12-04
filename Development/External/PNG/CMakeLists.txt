@@ -1,0 +1,18 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
+ue3_declare_pinned_sources()
+
+set(ZLIB_BUILD_TESTING OFF)
+set(ZLIB_BUILD_SHARED OFF)
+set(ZLIB_BUILD_STATIC ON)
+set(ZLIB_INSTALL OFF)
+FetchContent_MakeAvailable(ZLIB)
+add_library(ZLIB::ZLIB ALIAS zlibstatic)
+FetchContent_GetProperties(ZLIB SOURCE_DIR zlib_headers BINARY_DIR zlib_generated_headers)
+set(ZLIB_INCLUDE_DIRS "${zlib_generated_headers};${zlib_headers}")
+
+set(PNG_SHARED OFF)
+set(PNG_STATIC ON)
+set(PNG_TESTS OFF)
+set(PNG_TOOLS OFF)
+set(SKIP_INSTALL_ALL ON)
+FetchContent_MakeAvailable(UE3PNGSource)

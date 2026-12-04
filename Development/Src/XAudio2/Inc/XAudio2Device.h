@@ -10,7 +10,7 @@
 	XAudio2 system headers
 ------------------------------------------------------------------------------------*/
 #include <xaudio2.h>
-#include <X3Daudio.h>
+#include <x3daudio.h>
 
 /*------------------------------------------------------------------------------------
 	Dependencies, helpers & forward declarations.
@@ -62,6 +62,7 @@ enum ChannelOutputs
 #define SPEAKER_6POINT1          ( SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT | SPEAKER_BACK_CENTER )
 
 class UXAudio2Device;
+class FXAudio2EffectsManager;
 
 enum ESoundFormat
 {
@@ -83,6 +84,7 @@ struct FPCMBufferInfo
 	UINT32						PCMDataSize;
 };
 
+#if XBOX
 struct FXMA2BufferInfo
 {
 	/** Format of the source XMA2 data */
@@ -109,6 +111,8 @@ struct FXWMABufferInfo
 	UINT32						XWMASeekDataSize;
 };
 
+#endif
+
 /**
  * XAudio2 implementation of FSoundBuffer, containing the wave data and format information.
  */
@@ -129,6 +133,7 @@ public:
 	 */
 	~FXAudio2SoundBuffer( void );
 
+#if XBOX
 	/** 
 	 * Set up this buffer to contain and play XMA2 data
 	 */
@@ -138,6 +143,8 @@ public:
 	 * Set up this buffer to contain and play XWMA data
 	 */
 	void InitXWMA( USoundNodeWave* Wave, struct FXMAInfo* XMAInfo );
+
+#endif
 
 	/** 
 	 * Setup a WAVEFORMATEX structure
@@ -158,10 +165,12 @@ public:
 	 */
 	UBOOL ReadCompressedData( BYTE* Destination, UBOOL bLooping );
 
+#if XBOX
 	/** 
 	 * Handle Xenon specific bulk data
 	 */
 	static FXAudio2SoundBuffer* InitXenon( UXAudio2Device* XAudio2Device, USoundNodeWave* Wave );
+#endif
 
 	/**
 	 * Static function used to create an OpenAL buffer and dynamically upload decompressed ogg vorbis data to.
@@ -224,8 +233,10 @@ public:
 	union
 	{
 		FPCMBufferInfo			PCM;		
+#if XBOX
 		FXMA2BufferInfo			XMA2;			// Xenon only
 		FXWMABufferInfo			XWMA;			// Xenon only
+#endif
 	};
 
 	/** Wrapper to handle the decompression of vorbis code */
@@ -365,6 +376,7 @@ public:
 	 */
 	void SubmitPCMRTBuffers( void );
 
+#if XBOX
 	/** 
 	 * Submit the relevant audio buffers to the system, accounting for looping modes
 	 */
@@ -374,6 +386,7 @@ public:
 	 * Submit the relevant audio buffers to the system
 	 */
 	void SubmitXWMABuffers( void );
+#endif
 
 	/**
 	 * Calculates the volume for each channel
@@ -431,8 +444,10 @@ protected:
 	INT							CurrentBuffer;
 	/** A pair of sound buffers to allow notification when a sound loops. */
 	XAUDIO2_BUFFER				XAudio2Buffers[2];
+#if XBOX
 	/** Additional buffer info for XWMA sounds */
 	XAUDIO2_BUFFER_WMA			XAudio2BufferXWMA[1];
+#endif
 	/** Set when we wish to let the buffers play themselves out */
 	UBOOL						bBuffersToFlush;
 	/** Set to TRUE when the loop end callback is hit */
@@ -581,12 +596,13 @@ protected:
 	/** Next resource ID value used for registering USoundNodeWave objects */
 	INT									NextResourceID;
 
+
 	/** Variables required for the early init */
 	static INT							NumSpeakers;
 	static IXAudio2*					XAudio2;
 	static IXAudio2MasteringVoice*		MasteringVoice;
 	static const FLOAT*					OutputMixMatrix;
-	static XAUDIO2_DEVICE_DETAILS		DeviceDetails;
+	static WAVEFORMATEXTENSIBLE		OutputFormat;
 
 	friend class FXAudio2SoundBuffer;
 	friend class FXAudio2SoundSource;

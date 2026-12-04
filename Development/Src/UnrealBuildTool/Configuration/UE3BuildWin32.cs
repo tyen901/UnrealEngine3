@@ -16,7 +16,7 @@ namespace UnrealBuildTool
 		{
 			PrivateAssemblyInfo NewPrivateAssembly = new PrivateAssemblyInfo();
 			NewPrivateAssembly.FileItem = FileItem.GetItemByPath(Dir + Name);
-			NewPrivateAssembly.bShouldCopyToOutputDirectory = false;
+			NewPrivateAssembly.bShouldCopyToOutputDirectory = Game is UE3BuildUnrealEd;
 			NewPrivateAssembly.DestinationSubDirectory = SubDir;
 			GlobalCPPEnvironment.PrivateAssemblyDependencies.Add(NewPrivateAssembly);
 		}
@@ -25,8 +25,8 @@ namespace UnrealBuildTool
         {            
             GlobalCPPEnvironment.Definitions.Add("_WINDOWS=1");
 			GlobalCPPEnvironment.Definitions.Add("WIN32=1");
-			GlobalCPPEnvironment.Definitions.Add("_WIN32_WINNT=0x0502");
-			GlobalCPPEnvironment.Definitions.Add("WINVER=0x0502");
+			GlobalCPPEnvironment.Definitions.Add("_WIN32_WINNT=" + (Game is UE3BuildUnrealEd ? "0x0A00" : "0x0502"));
+			GlobalCPPEnvironment.Definitions.Add("WINVER=" + (Game is UE3BuildUnrealEd ? "0x0A00" : "0x0502"));
 
 			// If compiling as a dll, set the relevant defines
 			if( BuildConfiguration.bCompileAsdll )
@@ -79,41 +79,49 @@ namespace UnrealBuildTool
             SetUpDedicatedServerEnvironment();
 
 			// Compile and link with libPNG
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libpng-1.2.8");
+			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libPNG");
 			GlobalCPPEnvironment.Definitions.Add("PNG_NO_FLOATING_POINT_SUPPORTED=1");
 			
             // Compile and link with JPEG decoding libs
             GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libJPG");
             GlobalCPPEnvironment.Definitions.Add("WITH_JPEG=1");
 			
-			// Compile and link with DirectShow
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/DirectShow/DirectShow");
-            FinalLinkEnvironment.LibraryPaths.Add("../External/DirectShow/Lib");
-			if (Platform == UnrealTargetPlatform.Win64)
+			if (Game is UE3BuildUnrealEd)
 			{
-				if ( Configuration == UnrealTargetConfiguration.Debug )
-				{
-                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowDEBUGx64.lib");
-				}
-				else
-				{
-                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowx64.lib");
-				}
+				FinalLinkEnvironment.AdditionalLibraries.Add("strmiids.lib");
 			}
 			else
 			{
-				if ( Configuration == UnrealTargetConfiguration.Debug )
+				// Compile and link with DirectShow
+	            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/DirectShow/DirectShow");
+	            FinalLinkEnvironment.LibraryPaths.Add("../External/DirectShow/Lib");
+				if (Platform == UnrealTargetPlatform.Win64)
 				{
-                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowDEBUG.lib");
+					if ( Configuration == UnrealTargetConfiguration.Debug )
+					{
+	                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowDEBUGx64.lib");
+					}
+					else
+					{
+	                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowx64.lib");
+					}
 				}
 				else
 				{
-                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShow.lib");
+					if ( Configuration == UnrealTargetConfiguration.Debug )
+					{
+	                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShowDEBUG.lib");
+					}
+					else
+					{
+	                    FinalLinkEnvironment.AdditionalLibraries.Add("DirectShow.lib");
+					}
 				}
 			}
-			
+
             // Compile and link with NVAPI
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvapi");
+            if (!(Game is UE3BuildUnrealEd))
+                GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvapi");
 
             // Compile and link with PN-AEN library
             GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvtesslib/inc");
@@ -128,7 +136,8 @@ namespace UnrealBuildTool
  			}
 			else
  			{
- 				FinalLinkEnvironment.AdditionalLibraries.Add( "lzopro.lib" );
+				if (!(Game is UE3BuildUnrealEd))
+					FinalLinkEnvironment.AdditionalLibraries.Add( "lzopro.lib" );
  			}
 
 			// Compile and link with zlib.
@@ -140,7 +149,8 @@ namespace UnrealBuildTool
 			}
 			else
 			{
-				FinalLinkEnvironment.AdditionalLibraries.Add( "zlib.lib" );
+				if (!(Game is UE3BuildUnrealEd))
+					FinalLinkEnvironment.AdditionalLibraries.Add( "zlib.lib" );
 			}
 
             // Compile and link with wxWidgets.
@@ -173,7 +183,11 @@ namespace UnrealBuildTool
 			// Add the library used for the delayed loading of DLLs.
 			FinalLinkEnvironment.AdditionalLibraries.Add( "delayimp.lib" );
 
-            if (UE3BuildConfiguration.bCompileFBX)
+            if (Game is UE3BuildUnrealEd)
+            {
+                GlobalCPPEnvironment.Definitions.Add("WITH_FBX=1");
+            }
+            else if (UE3BuildConfiguration.bCompileFBX)
             {
                 // Compile and link with FBX.
                 GlobalCPPEnvironment.Definitions.Add("WITH_FBX=1");
@@ -212,15 +226,10 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.LibraryPaths.Add( "../External/EasyHook/" );
 			}
 
-			// Compile and link with DirectX.
-			GlobalCPPEnvironment.SystemIncludePaths.Add( "$(DXSDK_DIR)/include" );
-			if( Platform == UnrealTargetPlatform.Win64 )
+			if (!(Game is UE3BuildUnrealEd))
 			{
-				FinalLinkEnvironment.LibraryPaths.Add( "$(DXSDK_DIR)/Lib/x64" );
-			}
-			else
-			{
-				FinalLinkEnvironment.LibraryPaths.Add( "$(DXSDK_DIR)/Lib/x86" );
+				GlobalCPPEnvironment.SystemIncludePaths.Add("$(DXSDK_DIR)/include");
+				FinalLinkEnvironment.LibraryPaths.Add(Platform == UnrealTargetPlatform.Win64 ? "$(DXSDK_DIR)/Lib/x64" : "$(DXSDK_DIR)/Lib/x86");
 			}
 
 			// Link against DirectX
@@ -240,19 +249,14 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.DelayLoadDLLs.Add( "dxgi.dll" );
 			}
 
-			// Link against D3DX
-			if( !UE3BuildConfiguration.bCompileLeanAndMeanUE3 )
+			if (!UE3BuildConfiguration.bCompileLeanAndMeanUE3)
 			{
 				FinalLinkEnvironment.AdditionalLibraries.Add("d3dcompiler.lib");
-				if (Configuration == UnrealTargetConfiguration.Debug)
+				if (!(Game is UE3BuildUnrealEd))
 				{
-					FinalLinkEnvironment.AdditionalLibraries.Add("d3dx9d.lib");
-                    FinalLinkEnvironment.AdditionalLibraries.Add("d3dx11d.lib");
-				}
-				else
-				{
-					FinalLinkEnvironment.AdditionalLibraries.Add("d3dx9.lib");
-                    FinalLinkEnvironment.AdditionalLibraries.Add("d3dx11.lib");
+					string DebugSuffix = Configuration == UnrealTargetConfiguration.Debug ? "d" : "";
+					FinalLinkEnvironment.AdditionalLibraries.Add("d3dx9" + DebugSuffix + ".lib");
+					FinalLinkEnvironment.AdditionalLibraries.Add("d3dx11" + DebugSuffix + ".lib");
 				}
 			}
 
@@ -275,47 +279,59 @@ namespace UnrealBuildTool
 				}
 			}
 
-			// Required for 3D spatialisation in XAudio2
-            FinalLinkEnvironment.AdditionalLibraries.Add( "X3DAudio.lib" );
-            FinalLinkEnvironment.AdditionalLibraries.Add( "xapobase.lib" );
-            FinalLinkEnvironment.AdditionalLibraries.Add( "XAPOFX.lib" );
+			FinalLinkEnvironment.AdditionalLibraries.Add("xapobase.lib");
+			if (Game is UE3BuildUnrealEd)
+			{
+				FinalLinkEnvironment.AdditionalLibraries.Add("xaudio2.lib");
+			}
+			else
+			{
+				FinalLinkEnvironment.AdditionalLibraries.Add("X3DAudio.lib");
+				FinalLinkEnvironment.AdditionalLibraries.Add("XAPOFX.lib");
+			}
 
             if (!IsBuildingDedicatedServer() && !UE3BuildConfiguration.bCompileLeanAndMeanUE3)
 			{
-				// Compile and link with NVIDIA Texture Tools.
-				GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvTextureTools-2.0.6/src/src");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/nvTextureTools-2.0.6/lib");
-				if( Platform == UnrealTargetPlatform.Win64 )
+				if (!(Game is UE3BuildUnrealEd))
 				{
-					FinalLinkEnvironment.AdditionalLibraries.Add( "nvtt_64.lib" );
-				}
-				else
-				{
-					FinalLinkEnvironment.AdditionalLibraries.Add( "nvtt.lib" );
+					// Compile and link with NVIDIA Texture Tools.
+					GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvTextureTools-2.0.6/src/src");
+					FinalLinkEnvironment.LibraryPaths.Add("../External/nvTextureTools-2.0.6/lib");
+					if( Platform == UnrealTargetPlatform.Win64 )
+					{
+						FinalLinkEnvironment.AdditionalLibraries.Add( "nvtt_64.lib" );
+					}
+					else
+					{
+						FinalLinkEnvironment.AdditionalLibraries.Add( "nvtt.lib" );
+					}
 				}
 
-				// Compile and link with NVIDIA triangle strip generator.
-				FinalLinkEnvironment.LibraryPaths.Add("../External/nvTriStrip/Lib");
-				if (Configuration == UnrealTargetConfiguration.Debug)
+				// The stock editor links its source-built stripifier through the dependency manifest.
+				if (!(Game is UE3BuildUnrealEd))
 				{
-					if( Platform == UnrealTargetPlatform.Win64 )
+					FinalLinkEnvironment.LibraryPaths.Add("../External/nvTriStrip/Lib");
+					if (Configuration == UnrealTargetConfiguration.Debug)
 					{
-						FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStripD_64.lib" );
+						if( Platform == UnrealTargetPlatform.Win64 )
+						{
+							FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStripD_64.lib" );
+						}
+						else
+						{
+							FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStripD.lib" );
+						}
 					}
 					else
 					{
-						FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStripD.lib" );
-					}
-				}
-				else
-				{
-					if( Platform == UnrealTargetPlatform.Win64 )
-					{
-						FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStrip_64.lib" );
-					}
-					else
-					{
-						FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStrip.lib" );
+						if( Platform == UnrealTargetPlatform.Win64 )
+						{
+							FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStrip_64.lib" );
+						}
+						else
+						{
+							FinalLinkEnvironment.AdditionalLibraries.Add( "nvTriStrip.lib" );
+						}
 					}
 				}
 			}
@@ -415,28 +431,31 @@ namespace UnrealBuildTool
             // Compile and link with kissFFT
             if (!IsBuildingDedicatedServer() && !UE3BuildConfiguration.bCompileLeanAndMeanUE3)
             {
-                GlobalCPPEnvironment.SystemIncludePaths.Add("../External/kiss_fft129");
-                FinalLinkEnvironment.AdditionalLibraries.Add("KissFFT.lib");
-                if (Platform == UnrealTargetPlatform.Win64)
+                if (!(Game is UE3BuildUnrealEd))
                 {
-                    if (Configuration == UnrealTargetConfiguration.Debug)
+                    GlobalCPPEnvironment.SystemIncludePaths.Add("../External/kiss_fft129");
+                    FinalLinkEnvironment.AdditionalLibraries.Add("KissFFT.lib");
+                    if (Platform == UnrealTargetPlatform.Win64)
                     {
-                        FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/x64/Debug");
+                        if (Configuration == UnrealTargetConfiguration.Debug)
+                        {
+                            FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/x64/Debug");
+                        }
+                        else
+                        {
+                            FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/x64/Release");
+                        }
                     }
                     else
                     {
-                        FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/x64/Release");
-                    }
-                }
-                else
-                {
-                    if (Configuration == UnrealTargetConfiguration.Debug)
-                    {
-                        FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/Win32/Debug");
-                    }
-                    else
-                    {
-                        FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/Win32/Release");
+                        if (Configuration == UnrealTargetConfiguration.Debug)
+                        {
+                            FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/Win32/Debug");
+                        }
+                        else
+                        {
+                            FinalLinkEnvironment.LibraryPaths.Add("../External/kiss_fft129/lib/Win32/Release");
+                        }
                     }
                 }
                 GlobalCPPEnvironment.Definitions.Add("WITH_KISSFFT=1");
@@ -462,27 +481,33 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.LibraryPaths.Add( "../External/libvorbis-1.3.2/win32/VS2010/libvorbis/Win32/Release" );
 				FinalLinkEnvironment.LibraryPaths.Add( "../External/libvorbis-1.3.2/win32/VS2010/libvorbisfile/Win32/Release" );
 				FinalLinkEnvironment.LibraryPaths.Add( "../External/libogg-1.2.2/win32/VS2010/Win32/Release" );
-				FinalLinkEnvironment.AdditionalLibraries.Add("libvorbis.lib");
-				FinalLinkEnvironment.AdditionalLibraries.Add("libvorbisfile.lib");
-				FinalLinkEnvironment.AdditionalLibraries.Add("libogg.lib");
+				if (!(Game is UE3BuildUnrealEd))
+				{
+					FinalLinkEnvironment.AdditionalLibraries.Add("libvorbis.lib");
+					FinalLinkEnvironment.AdditionalLibraries.Add("libvorbisfile.lib");
+					FinalLinkEnvironment.AdditionalLibraries.Add("libogg.lib");
+				}
 			}
 
             if (Platform == UnrealTargetPlatform.Win64)
             {
                 FinalLinkEnvironment.AdditionalLibraries.Add("nvapi64.lib");
             }
-            else
+            else if (!(Game is UE3BuildUnrealEd))
             {
                 FinalLinkEnvironment.AdditionalLibraries.Add("nvapi.lib");
             }
 
-            if (Configuration == UnrealTargetConfiguration.Debug)
+            if (!(Game is UE3BuildUnrealEd))
             {
-                FinalLinkEnvironment.AdditionalLibraries.Add("nvtessd.lib");
-            }
-            else
-            {
-                FinalLinkEnvironment.AdditionalLibraries.Add("nvtess.lib");
+                if (Configuration == UnrealTargetConfiguration.Debug)
+                {
+                    FinalLinkEnvironment.AdditionalLibraries.Add("nvtessd.lib");
+                }
+                else
+                {
+                    FinalLinkEnvironment.AdditionalLibraries.Add("nvtess.lib");
+                }
             }
 
 			// Compile and link with Win32 API libraries.
@@ -654,7 +679,6 @@ namespace UnrealBuildTool
 			SetUpTriovizEnvironment();
             SetUpSimplygonEnvironment();
 
-			FinalLinkEnvironment.LibraryPaths.Add("../External/DECtalk464/lib/Win32");
 			if( Platform == UnrealTargetPlatform.Win64 )
 			{
 				FinalLinkEnvironment.LibraryPaths.Add( "../External/FaceFX/FxSDK/lib/x64/vs10/" );
@@ -684,6 +708,7 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/TetraMaker/lib/win32/");
 				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/APEX/lib/vc10win32-PhysX_2.8.4/");
 			}
+			FinalLinkEnvironment.LibraryPaths.Add("../External/libPNG/lib/");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/nvDXT/Lib/");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/ConvexDecomposition/Lib/");
 			if (Configuration == UnrealTargetConfiguration.Debug)
@@ -708,18 +733,22 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.AdditionalArguments += " /ignore:4078";
 			}
 
-			FinalLinkEnvironment.LibraryPaths.Add("../External/nvapi/");
+			if (!(Game is UE3BuildUnrealEd))
+				FinalLinkEnvironment.LibraryPaths.Add("../External/nvapi/");
 
-            if (Platform == UnrealTargetPlatform.Win64)
+            if (!(Game is UE3BuildUnrealEd))
             {
-                FinalLinkEnvironment.LibraryPaths.Add("../External/nvtesslib/lib/x64/");
-            }
-            else
-            {
-                FinalLinkEnvironment.LibraryPaths.Add("../External/nvtesslib/lib/Win32/");
+                if (Platform == UnrealTargetPlatform.Win64)
+                {
+                    FinalLinkEnvironment.LibraryPaths.Add("../External/nvtesslib/lib/x64/");
+                }
+                else
+                {
+                    FinalLinkEnvironment.LibraryPaths.Add("../External/nvtesslib/lib/Win32/");
+                }
             }
 
-			if( Platform == UnrealTargetPlatform.Win32 )
+			if (Platform == UnrealTargetPlatform.Win32 && File.Exists("../External/OpenAutomateSDK-1.0-7/inc/OpenAutomate.h"))
 			{
 				GlobalCPPEnvironment.Definitions.Add( "WITH_OPEN_AUTOMATE=1" );
 			}
@@ -747,7 +776,7 @@ namespace UnrealBuildTool
 					// Pass the 4.0 reference assembly path as the assembly search path.
 					GlobalCPPEnvironment.SystemDotNetAssemblyPaths.Add(
 						Environment.GetFolderPath( Environment.SpecialFolder.ProgramFilesX86 ) +
-						"/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0" );
+						"/Reference Assemblies/Microsoft/Framework/.NETFramework/" + (Game is UE3BuildUnrealEd ? "v4.8" : "v4.0") );
 
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.Data.dll" );
@@ -755,6 +784,7 @@ namespace UnrealBuildTool
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.Xml.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.Management.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.Windows.Forms.dll" );
+					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "System.Xaml.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "PresentationCore.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "PresentationFramework.dll" );
 					GlobalCPPEnvironment.FrameworkAssemblyDependencies.Add( "WindowsBase.dll" );
@@ -802,6 +832,12 @@ namespace UnrealBuildTool
 
         void SetupWxWindowsEnvironment()
         {
+            if (Game is UE3BuildUnrealEd)
+            {
+                GlobalCPPEnvironment.Definitions.Add("WXUSINGDLL");
+                GlobalCPPEnvironment.Definitions.Add("wxUSE_NO_MANIFEST");
+                return;
+            }
             // Compile and link with wxWidgets.
             GlobalCPPEnvironment.IncludePaths.Add("../External/wxWidgets/include");
             GlobalCPPEnvironment.IncludePaths.Add("../External/wxWidgets/lib/vc_dll");

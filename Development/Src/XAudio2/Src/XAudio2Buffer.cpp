@@ -12,7 +12,7 @@
 
 #include "Engine.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 
 #include "UnConsoleTools.h"
 #include "UnAudioDecompress.h"
@@ -20,6 +20,7 @@
 #include "XAudio2Device.h"
 #include "XAudio2Effects.h"
 
+#if XBOX
 /**
  * Helper structure to access information in raw XMA data.
  */
@@ -68,6 +69,7 @@ struct FXMAInfo
 	DWORD				SeekTableSize;
 };
 
+#endif
 /*------------------------------------------------------------------------------------
 	FXAudio2SoundBuffer.
 ------------------------------------------------------------------------------------*/
@@ -89,6 +91,7 @@ FXAudio2SoundBuffer::FXAudio2SoundBuffer( UAudioDevice* InAudioDevice, ESoundFor
 	PCM.PCMData = NULL;
 	PCM.PCMDataSize = 0;
 
+#if XBOX
 	XMA2.XMA2Data = NULL;
 	XMA2.XMA2DataSize = 0;
 
@@ -96,6 +99,7 @@ FXAudio2SoundBuffer::FXAudio2SoundBuffer( UAudioDevice* InAudioDevice, ESoundFor
 	XWMA.XWMADataSize = 0;
 	XWMA.XWMASeekData = NULL;
 	XWMA.XWMASeekDataSize = 0;
+#endif
 }
 
 /**
@@ -140,6 +144,7 @@ FXAudio2SoundBuffer::~FXAudio2SoundBuffer( void )
 			// Buffers are freed as part of the ~FSoundSource
 			break;
 
+#if XBOX
 		case SoundFormat_XMA2:
 			if( XMA2.XMA2Data )
 			{
@@ -161,6 +166,7 @@ FXAudio2SoundBuffer::~FXAudio2SoundBuffer( void )
 				appFree( ( void* )XWMA.XWMASeekData );
 			}
 			break;
+#endif
 		}
 	}
 }
@@ -188,6 +194,7 @@ INT FXAudio2SoundBuffer::GetSize( void )
 		TotalSize = (DecompressionState ? DecompressionState->SrcBufferDataSize : 0) + ( MONO_PCM_BUFFER_SIZE * 2 * NumChannels );
 		break;
 
+#if XBOX
 	case SoundFormat_XMA2:
 		TotalSize = XMA2.XMA2DataSize;
 		break;
@@ -195,6 +202,7 @@ INT FXAudio2SoundBuffer::GetSize( void )
 	case SoundFormat_XWMA:
 		TotalSize = XWMA.XWMADataSize + XWMA.XWMASeekDataSize;
 		break;
+#endif
 	}
 
 	return( TotalSize );
@@ -228,6 +236,7 @@ void FXAudio2SoundBuffer::InitWaveFormatEx( WORD Format, USoundNodeWave* Wave, U
 	PCM.PCMFormat.nAvgBytesPerSec = NumChannels * sizeof( SWORD ) * Wave->SampleRate;
 }
 
+#if XBOX
 /** 
  * Set up this buffer to contain and play XMA2 data
  */
@@ -324,6 +333,7 @@ FXAudio2SoundBuffer* FXAudio2SoundBuffer::InitXenon( UXAudio2Device* XAudio2Devi
 	return( Buffer );
 }
 
+#endif
 /**
  * Decompresses a chunk of compressed audio to the destination memory
  *

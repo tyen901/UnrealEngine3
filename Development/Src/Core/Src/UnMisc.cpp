@@ -6123,7 +6123,7 @@ FIOSystem* FIOManager::GetIOSystem( DWORD IOSystemTag )
 /** Base compression method to use. Fixed on console but cooker needs to change this depending on target. */
 ECompressionFlags GBaseCompressionMethod = COMPRESS_Default;
 
-#include "../../../External/zlib/Inc/zlib.h"
+#include <zlib.h>
 
 /**
  * Thread-safe abstract compression routine. Compresses memory from uncompressed buffer and writes it to compressed

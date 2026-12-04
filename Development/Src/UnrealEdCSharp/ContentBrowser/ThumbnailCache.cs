@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 using System;
@@ -316,7 +316,7 @@ namespace UnrealEdCSharp.ContentBrowser
 													FlowDirection.LeftToRight,
 													typeface,
 													FontSize,
-													Brushes.Black);
+													Brushes.Black, 1.0);
 
 			FT.MaxTextWidth = BitmapWidth;
 			FT.MaxTextHeight = BitmapHeight;

@@ -41,7 +41,7 @@
     <NMakeIncludeSearchPath Condition="'$(Configuration)|$(Platform)'=='BuiltWithUnrealBuildTool|Win32'">$(ProjectDir)Inc;$(NMakeIncludeSearchPath)</NMakeIncludeSearchPath>
     <NMakeForcedIncludes Condition="'$(Configuration)|$(Platform)'=='BuiltWithUnrealBuildTool|Win32'">$(NMakeForcedIncludes)</NMakeForcedIncludes>
     <NMakeAssemblySearchPath Condition="'$(Configuration)|$(Platform)'=='BuiltWithUnrealBuildTool|Win32'">$(VSInstallDir)..\Reference Assemblies\Microsoft\Framework\v3.0;$(VSInstallDir)..\Reference Assemblies\Microsoft\Framework\v3.5;..\..\..\..\UnrealEngine3\Binaries\Editor\Release;$(NMakeAssemblySearchPath)</NMakeAssemblySearchPath>
-    <NMakeForcedUsingAssemblies Condition="'$(Configuration)|$(Platform)'=='BuiltWithUnrealBuildTool|Win32'">PresentationCore.dll;PresentationFramework.dll;PresentationFramework.Classic.dll;UnrealEdCSharp.dll;$(NMakeForcedUsingAssemblies)</NMakeForcedUsingAssemblies>
+    <NMakeForcedUsingAssemblies Condition="'$(Configuration)|$(Platform)'=='BuiltWithUnrealBuildTool|Win32'">System.Xaml.dll;PresentationCore.dll;PresentationFramework.dll;PresentationFramework.Classic.dll;UnrealEdCSharp.dll;$(NMakeForcedUsingAssemblies)</NMakeForcedUsingAssemblies>
   </PropertyGroup>
   <ItemDefinitionGroup>
   </ItemDefinitionGroup>

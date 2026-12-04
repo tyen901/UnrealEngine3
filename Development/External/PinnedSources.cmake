@@ -10,6 +10,21 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3OpenALSource openal-soft-1.23.1.tar.gz
         "https://codeload.github.com/kcat/openal-soft/tar.gz/d3875f333fb6abe2f39d82caca329414871ae53b"
         395f7f3906455594e8d15df7f017d85d7f521d261c52a7756d85d6867182be51)
+    cmake_language(CALL "${callback}" ZLIB zlib-1.4.tar.gz
+        "https://zlib.net/fossils/zlib-1.4.tar.gz"
+        02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 OVERRIDE_FIND_PACKAGE)
+    cmake_language(CALL "${callback}" UE3PNGSource libpng-1.6.59.tar.gz
+        "https://codeload.github.com/pnggroup/libpng/tar.gz/refs/tags/v1.6.59"
+        2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5)
+    cmake_language(CALL "${callback}" UE3DirectXMathSource directxmath-jun2026.tar.gz
+        "https://codeload.github.com/microsoft/DirectXMath/tar.gz/refs/tags/jun2026"
+        cb46002679b16a25fd11d0a2a13f6a7c7bf9c51bf04258fb5485e5b839da8474 SOURCE_SUBDIR Inc)
+    cmake_language(CALL "${callback}" UE3NVAPISource nvapi-51e5aae.tar.gz
+        "https://codeload.github.com/NVIDIA/nvapi/tar.gz/51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e"
+        8231f0c4ddd2473e34d891bc4a627f02cb7d01a43c5e69ed8670c85e00a89cdc)
+    cmake_language(CALL "${callback}" UE3TinyXMLSource tinyxml-2.6.2.tar.gz
+        "https://deb.debian.org/debian/pool/main/t/tinyxml/tinyxml_2.6.2.orig.tar.gz"
+        15bdfdcec58a7da30adc87ac2b078e4417dbe5392f3afb719f9ba6d062645593)
     cmake_language(CALL "${callback}" UE3MojoShaderSource mojoshader-ad5dff8.tar.gz
         "https://codeload.github.com/icculus/mojoshader/tar.gz/ad5dff84830c2863c841f4b1f4e3df78c705b383"
         728ff9098115059c4012895b7a85065688c857fdadf9fbc04484fec8c7be3081 SOURCE_SUBDIR profiles)

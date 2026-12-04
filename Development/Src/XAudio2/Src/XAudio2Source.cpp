@@ -12,7 +12,7 @@
 
 #include "Engine.h"
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClasses.h"
+#include "EngineAudioDeviceClassesProfile.h"
 #include "UnAudioDecompress.h"
 #include "UnAudioEffect.h"
 #include "XAudio2Device.h"
@@ -66,7 +66,9 @@ FXAudio2SoundSource::FXAudio2SoundSource( UAudioDevice* InAudioDevice, FAudioEff
 	Destinations[DEST_RADIO].pOutputVoice = NULL;
 
 	appMemzero( XAudio2Buffers, sizeof( XAudio2Buffers ) );
+#if XBOX
 	appMemzero( XAudio2BufferXWMA, sizeof( XAudio2BufferXWMA ) );
+#endif
 }
 
 /**
@@ -210,6 +212,7 @@ void FXAudio2SoundSource::SubmitPCMRTBuffers( void )
 		Source->SubmitSourceBuffer( XAudio2Buffers + 1 ) );
 }
 
+#if XBOX
 /** 
  * Submit the relevant audio buffers to the system, accounting for looping modes
  */
@@ -283,6 +286,7 @@ void FXAudio2SoundSource::SubmitXWMABuffers( void )
 	}
 }
 
+#endif
 /**
  * Create a new source voice
  */
@@ -315,12 +319,16 @@ UBOOL FXAudio2SoundSource::CreateSource( void )
 
 	const XAUDIO2_VOICE_SENDS SourceSendList =
 	{
-		NumSends, Destinations
+		static_cast<UINT32>(NumSends), Destinations
 	};
 
-	// Mark the source as music if it is a member of the music group and allow low, band and high pass filters
-	UINT32 Flags = ( WaveInstance->bIsMusic ? XAUDIO2_VOICE_MUSIC : 0 );
-	Flags |= XAUDIO2_VOICE_USEFILTER;
+	UINT32 Flags = XAUDIO2_VOICE_USEFILTER;
+#if XBOX
+	if ( WaveInstance->bIsMusic )
+	{
+		Flags |= XAUDIO2_VOICE_MUSIC;
+	}
+#endif
 
 	// All sound formats start with the WAVEFORMATEX structure (PCM, XMA2, XWMA)
 	if( !AudioDevice->ValidateAPICall( TEXT( "CreateSourceVoice (source)" ), 
@@ -351,7 +359,8 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 		WaveInstance = InWaveInstance;
 
 		// Set whether to apply reverb
-		SetReverbApplied( Effects->ReverbEffectVoice != NULL );
+		bReverbApplied = Effects->ReverbEffectVoice && WaveInstance->bReverb
+			&& (WaveInstance->bUseSpatialization || Buffer->NumChannels == 1);
 
 		// Create a new source
 		if( !CreateSource() )
@@ -371,6 +380,7 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 			SubmitPCMRTBuffers();
 			break;
 
+#if XBOX
 		case SoundFormat_XMA2:
 			SubmitXMA2Buffers();
 			break;
@@ -378,6 +388,7 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 		case SoundFormat_XWMA:
 			SubmitXWMABuffers();
 			break;
+#endif
 		}
 
 		// Updates the source which e.g. sets the pitch and volume.
@@ -396,6 +407,10 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
  */
 void FXAudio2SoundSource::GetChannelVolumes( FLOAT ChannelVolumes[CHANNELOUT_COUNT], FLOAT AttenuatedVolume )
 {
+	const EDebugState MixDebugState = AudioDevice->GetMixDebugState();
+	const FLOAT StereoBleed = MixDebugState == DEBUGSTATE_TestStereoBleed ? 1.0f : WaveInstance->StereoBleed;
+	const FLOAT LFEBleed = MixDebugState == DEBUGSTATE_TestLFEBleed ? 1.0f : WaveInstance->LFEBleed;
+
 	if( GVolumeMultiplier == 0.0f )
 	{
 		for( INT i = 0; i < SPEAKER_COUNT; i++ )
@@ -553,7 +568,7 @@ void FXAudio2SoundSource::GetChannelVolumes( FLOAT ChannelVolumes[CHANNELOUT_COU
 	};
 
 	// Apply any debug settings
-	switch( AudioDevice->GetMixDebugState() )
+	switch( MixDebugState )
 	{
 	case DEBUGSTATE_IsolateReverb:
 		for( INT i = 0; i < SPEAKER_COUNT; i++ )
@@ -835,12 +850,6 @@ void FXAudio2SoundSource::Update( void )
 	const FLOAT Pitch = Clamp<FLOAT>( WaveInstance->Pitch, MIN_PITCH, MAX_PITCH );
 	AudioDevice->ValidateAPICall( TEXT( "SetFrequencyRatio" ), 
 		Source->SetFrequencyRatio( Pitch ) );
-
-	// Set whether to bleed to the rear speakers
-	SetStereoBleed();
-
-	// Set the amount to bleed to the LFE speaker
-	SetLFEBleed();
 
 	// Set the HighFrequencyGain value (aka low pass filter setting)
 	SetHighFrequencyGain();
