@@ -569,7 +569,8 @@ public:
 	friend inline FNboSerializeToBuffer& operator<<(FNboSerializeToBuffer& Ar,const FUniqueNetId& Id)
 	{
 		check(sizeof(FUniqueNetId) == sizeof(QWORD));
-		Ar << (QWORD&)Id;
+		const QWORD Uid = Id.Uid;
+		Ar << Uid;
 		return Ar;
 	}
 
@@ -913,7 +914,13 @@ public:
 	friend inline FNboSerializeFromBuffer& operator>>(FNboSerializeFromBuffer& Ar,FUniqueNetId& Id)
 	{
 		checkSlow(sizeof(FUniqueNetId) == sizeof(QWORD));
-		Ar >> (QWORD&)Id;
+		const INT StartOffset = Ar.CurrentOffset;
+		QWORD Uid;
+		Ar >> Uid;
+		if (Ar.CurrentOffset != StartOffset)
+		{
+			Id.Uid = Uid;
+		}
 		return Ar;
 	}
 

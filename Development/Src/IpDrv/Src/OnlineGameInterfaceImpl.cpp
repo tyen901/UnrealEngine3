@@ -273,7 +273,7 @@ void UOnlineGameInterfaceImpl::ReadGameSettingsFromPacket(FNboSerializeFromBuffe
 	// Read the owning player name
 	Packet >> InGameSettings->OwningPlayerName;
 #if DEBUG_LAN_BEACON
-	QWORD Uid = (QWORD&)InGameSettings->OwningPlayerId.Uid;
+	const QWORD Uid = InGameSettings->OwningPlayerId.Uid;
 	debugf(NAME_DevOnline,TEXT("%s 0x%016I64X"),*InGameSettings->OwningPlayerName,Uid);
 #endif
 	// Now read the contexts and properties from the settings class

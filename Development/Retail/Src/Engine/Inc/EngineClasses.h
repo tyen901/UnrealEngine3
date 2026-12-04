@@ -8160,6 +8160,8 @@ public:
 	virtual void FinishDestroy(void);
 };
 
+// The retail Uid byte array has the reflected struct's four-byte alignment.
+#pragma pack(push, 4)
 struct FUniqueNetId
 {
     QWORD Uid;
@@ -8283,11 +8285,14 @@ struct FUniqueNetId
 		/** serialization interface */
 		friend FArchive& operator<<(FArchive& Ar, FUniqueNetId& Id)
 		{
-			Ar << Id.Uid;
+			Ar.ByteOrderSerialize(&Id.Uid, sizeof(Id.Uid));
 			return Ar;
 		}
 	
 };
+
+#pragma pack(pop)
+static_assert(sizeof(FUniqueNetId) == 8 && alignof(FUniqueNetId) == 4);
 
 struct FFriendsQuery
 {
