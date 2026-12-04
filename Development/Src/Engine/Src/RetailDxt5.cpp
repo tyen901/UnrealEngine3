@@ -33,7 +33,7 @@ struct FAlphaRampProjection
 };
 
 FAlphaRampProjection ProjectAlphaRamp(INT Count, INT LastLevel, DOUBLE Mean,
-	DOUBLE MeanIndex, DOUBLE IndexVariance, DOUBLE Covariance)
+	DOUBLE MeanIndex, DOUBLE IndexVariance, DOUBLE Covariance, DOUBLE Maximum = 1.0)
 {
 	const DOUBLE A = -MeanIndex;
 	const DOUBLE B = LastLevel - MeanIndex;
@@ -44,9 +44,9 @@ FAlphaRampProjection ProjectAlphaRamp(INT Count, INT LastLevel, DOUBLE Mean,
 	const DOUBLE AOffset = A * Covariance;
 	const DOUBLE BOffset = B * Covariance;
 	const DOUBLE AMin = -Mean * IndexVariance - AOffset;
-	const DOUBLE AMax = (1.0 - Mean) * IndexVariance - AOffset;
+	const DOUBLE AMax = (Maximum - Mean) * IndexVariance - AOffset;
 	const DOUBLE BMin = (-Mean * IndexVariance - BOffset) * AV;
-	const DOUBLE BMax = ((1.0 - Mean) * IndexVariance - BOffset) * AV;
+	const DOUBLE BMax = ((Maximum - Mean) * IndexVariance - BOffset) * AV;
 	const DOUBLE BProjection = Clamp(Clamp(0.0, AMin, AMax) * ABV, BMin, BMax);
 	const DOUBLE AProjection = Clamp(BProjection * ABV, AMin * Product, AMax * Product);
 	const DOUBLE BScaled = BProjection * BV;
@@ -286,12 +286,6 @@ void EncodeAlphaBlock(const FLOAT (&Alpha)[BlockTexelCount], BYTE* Dest)
 		Dest[ByteIndex + 2] = BYTE(Selectors >> (8 * ByteIndex));
 	}
 }
-}
-
-namespace UE3::RetailTextureCompression
-{
-	// The partition search fits another pair of 565 endpoints from the same float texels.
-	void FitPartitionedColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], WORD (&Endpoints)[2]);
 }
 
 namespace
@@ -545,6 +539,663 @@ DOUBLE ColorRampError(const FLinearColor (&Pixels)[BlockTexelCount], const WORD 
 	return Error;
 }
 
+struct FPartitionColor
+{
+	DOUBLE Channels[3] = {};
+
+	DOUBLE& operator[](INT Channel) { return Channels[Channel]; }
+	DOUBLE operator[](INT Channel) const { return Channels[Channel]; }
+
+	FPartitionColor operator-(const FPartitionColor& Other) const
+	{
+		return {{ Channels[0] - Other[0], Channels[1] - Other[1], Channels[2] - Other[2] }};
+	}
+
+	FPartitionColor operator*(DOUBLE Scale) const
+	{
+		return {{ Channels[0] * Scale, Channels[1] * Scale, Channels[2] * Scale }};
+	}
+
+	FPartitionColor& operator+=(const FPartitionColor& Other)
+	{
+		for (INT Channel = 0; Channel < 3; ++Channel)
+		{
+			Channels[Channel] += Other[Channel];
+		}
+		return *this;
+	}
+
+	DOUBLE Dot(const FPartitionColor& Other) const
+	{
+		return Channels[2] * Other[2] + Channels[1] * Other[1] + Channels[0] * Other[0];
+	}
+
+	UBOOL operator==(const FPartitionColor& Other) const
+	{
+		return Channels[0] == Other[0] && Channels[1] == Other[1] && Channels[2] == Other[2];
+	}
+};
+
+constexpr FPartitionColor PartitionWeights = {{ RedWeight, GreenWeight, BlueWeight }};
+constexpr INT ChannelBits[3] = { 5, 6, 5 };
+
+FPartitionColor GetWeightedColor(const FLinearColor& Pixel)
+{
+	return {{ Pixel.R * PartitionWeights[0], Pixel.G * PartitionWeights[1], Pixel.B * PartitionWeights[2] }};
+}
+
+struct FPartitionSamples
+{
+	FPartitionColor Colors[BlockTexelCount];
+	FPartitionColor CenteredSums[BlockTexelCount];
+	FPartitionColor Mean;
+	DOUBLE Frequencies[BlockTexelCount] = {};
+	INT Count = 0;
+
+	explicit FPartitionSamples(const FLinearColor (&Pixels)[BlockTexelCount])
+	{
+		for (const FLinearColor& Pixel : Pixels)
+		{
+			const FPartitionColor Color = GetWeightedColor(Pixel);
+			Mean += Color;
+			INT Index = 0;
+			while (Index < Count && !(Colors[Index] == Color))
+			{
+				++Index;
+			}
+			if (Index == Count)
+			{
+				Colors[Count++] = Color;
+			}
+			Frequencies[Index] += 1.0;
+		}
+
+		constexpr DOUBLE PerTexel = 1.0 / BlockTexelCount;
+		Mean = Mean * PerTexel;
+		for (INT Index = 0; Index < Count; ++Index)
+		{
+			Frequencies[Index] *= PerTexel;
+			CenteredSums[Index] = (Colors[Index] - Mean) * Frequencies[Index];
+		}
+	}
+};
+
+struct FPartitionEnds
+{
+	FPartitionColor Low;
+	FPartitionColor High;
+	FPartitionColor Axis;
+	DOUBLE Score = 0.0;
+};
+
+struct FPartitionProjection
+{
+	INT Order[BlockTexelCount] = {};
+
+	FPartitionProjection() = default;
+
+	FPartitionProjection(const FPartitionSamples& Samples, const FPartitionColor& Axis, UBOOL bReverseTies)
+	{
+		DOUBLE Projections[BlockTexelCount];
+		UBOOL bAvailable[BlockTexelCount];
+		for (INT Index = 0; Index < Samples.Count; ++Index)
+		{
+			Projections[Index] = Samples.Colors[Index].Dot(Axis);
+			bAvailable[Index] = TRUE;
+		}
+		for (INT Index = 0; Index < Samples.Count; ++Index)
+		{
+			INT Best = INDEX_NONE;
+			for (INT Candidate = 0; Candidate < Samples.Count; ++Candidate)
+			{
+				if (bAvailable[Candidate] && (Best == INDEX_NONE ||
+					Projections[Candidate] < Projections[Best] ||
+					(bReverseTies && Projections[Candidate] == Projections[Best])))
+				{
+					Best = Candidate;
+				}
+			}
+			Order[Index] = Best;
+			bAvailable[Best] = FALSE;
+		}
+	}
+
+	UBOOL Matches(const FPartitionProjection& Other, INT Count) const
+	{
+		UBOOL bEqual = TRUE;
+		UBOOL bReverse = TRUE;
+		for (INT Index = 0; Index < Count; ++Index)
+		{
+			bEqual &= Order[Index] == Other.Order[Index];
+			bReverse &= Order[Index] == Other.Order[Count - 1 - Index];
+		}
+		return bEqual || bReverse;
+	}
+};
+
+FPartitionColor FindPartitionAxis(const FLinearColor (&Pixels)[BlockTexelCount], const FPartitionColor& Mean)
+{
+	struct FScatter
+	{
+		DOUBLE Matrix[3][3] = {};
+		FScatter Squared() const
+		{
+			FScatter Result;
+			for (INT Row = 0; Row < 3; ++Row)
+			{
+				for (INT Column = Row; Column < 3; ++Column)
+				{
+					const DOUBLE Product = Matrix[Row][0] * Matrix[0][Column]
+						+ Matrix[Row][1] * Matrix[1][Column] + Matrix[Row][2] * Matrix[2][Column];
+					Result.Matrix[Row][Column] = Result.Matrix[Column][Row] = Product;
+				}
+			}
+			return Result;
+		}
+	};
+
+	FScatter Scatter;
+	for (const FLinearColor& Pixel : Pixels)
+	{
+		const FPartitionColor Centered = GetWeightedColor(Pixel) - Mean;
+		for (INT Row = 0; Row < 3; ++Row)
+		{
+			for (INT Column = Row; Column < 3; ++Column)
+			{
+				Scatter.Matrix[Row][Column] += Centered[Row] * Centered[Column];
+				Scatter.Matrix[Column][Row] = Scatter.Matrix[Row][Column];
+			}
+		}
+	}
+
+	FScatter Penultimate;
+	constexpr INT NormalizationPasses = 3;
+	constexpr INT SquaresPerPass = 8;
+	for (INT Pass = 0; Pass < NormalizationPasses; ++Pass)
+	{
+		const DOUBLE Trace = Scatter.Matrix[0][0] + Scatter.Matrix[1][1] + Scatter.Matrix[2][2];
+		const DOUBLE Scale = 3.5 / Trace;
+		for (INT Row = 0; Row < 3; ++Row)
+		{
+			for (INT Column = Row; Column < 3; ++Column)
+			{
+				Scatter.Matrix[Row][Column] *= Scale;
+				Scatter.Matrix[Column][Row] = Scatter.Matrix[Row][Column];
+			}
+		}
+		for (INT SquareIndex = 0; SquareIndex < SquaresPerPass - 1; ++SquareIndex)
+		{
+			Scatter = Scatter.Squared();
+		}
+		Penultimate = Scatter;
+		Scatter = Scatter.Squared();
+	}
+
+	INT Axis = 0;
+	for (INT Candidate = 1; Candidate < 3; ++Candidate)
+	{
+		if (Scatter.Matrix[Candidate][Candidate] >= Scatter.Matrix[Axis][Axis])
+		{
+			Axis = Candidate;
+		}
+	}
+	const DOUBLE Scale = 1.0 / std::sqrt(Scatter.Matrix[Axis][Axis]);
+	return {{ Penultimate.Matrix[Axis][0] * Scale, Penultimate.Matrix[Axis][1] * Scale,
+		Penultimate.Matrix[Axis][2] * Scale }};
+}
+
+FPartitionColor FindLongestColorAxis(const FPartitionSamples& Samples)
+{
+	FPartitionColor Axis;
+	DOUBLE Longest = 0.0;
+	for (INT A = 0; A < Samples.Count; ++A)
+	{
+		for (INT B = A + 1; B < Samples.Count; ++B)
+		{
+			const FPartitionColor Difference = Samples.Colors[A] - Samples.Colors[B];
+			const DOUBLE LengthSquared = Difference.Dot(Difference);
+			if (LengthSquared > Longest)
+			{
+				Axis = Difference;
+				Longest = LengthSquared;
+			}
+		}
+	}
+	return Axis * (1.0 / std::sqrt(Longest));
+}
+
+FPartitionEnds FitOrderedColorGroups(const FPartitionSamples& Samples,
+	const FPartitionProjection& Projection, UBOOL bConstrainEndpoints)
+{
+	FPartitionColor PrefixColors[BlockTexelCount + 1];
+	DOUBLE PrefixWeights[BlockTexelCount + 1] = {};
+	for (INT Index = 0; Index < Samples.Count; ++Index)
+	{
+		const INT Entry = Projection.Order[Index];
+		PrefixColors[Index + 1] = PrefixColors[Index];
+		PrefixColors[Index + 1] += Samples.CenteredSums[Entry];
+		PrefixWeights[Index + 1] = PrefixWeights[Index] + Samples.Frequencies[Entry];
+	}
+
+	FPartitionEnds Best;
+	DOUBLE BestNumerator = 0.0;
+	DOUBLE BestDenominator = 1.0;
+	for (INT First = Samples.Count; First > 0; --First)
+	{
+		for (INT Second = Samples.Count; Second >= First; --Second)
+		{
+			for (INT Third = Samples.Count; Third >= Second; --Third)
+			{
+				const DOUBLE W0 = PrefixWeights[First];
+				const DOUBLE W1 = PrefixWeights[Second] - W0;
+				const DOUBLE W2 = PrefixWeights[Third] - PrefixWeights[Second];
+				const DOUBLE W3 = 1.0 - PrefixWeights[Third];
+				const DOUBLE MeanIndex = W1 + 2.0 * W2 + 3.0 * W3;
+				const DOUBLE Variance = W1 + 4.0 * W2 + 9.0 * W3 - MeanIndex * MeanIndex;
+				if (Variance == 0.0)
+				{
+					continue;
+				}
+
+				const INT LastLevel = 1 + (Second < Samples.Count) + (Third < Samples.Count);
+				FPartitionColor Axis = (PrefixColors[Second] - PrefixColors[First]);
+				Axis += (PrefixColors[Third] - PrefixColors[Second]) * 2.0;
+				Axis += (PrefixColors[Samples.Count] - PrefixColors[Third]) * 3.0;
+				const DOUBLE Numerator = -Axis.Dot(Axis);
+				DOUBLE Denominator = Variance;
+				DOUBLE BoundedScore = 0.0;
+				FPartitionEnds Candidate;
+				Candidate.Axis = Axis;
+				for (INT Channel = 0; Channel < 3; ++Channel)
+				{
+					if (bConstrainEndpoints)
+					{
+						const FAlphaRampProjection Fit = ProjectAlphaRamp(1, LastLevel,
+							Samples.Mean[Channel], MeanIndex, Variance, Axis[Channel], PartitionWeights[Channel]);
+						Candidate.Low[Channel] = Fit.Low + Samples.Mean[Channel];
+						Candidate.High[Channel] = Fit.High + Samples.Mean[Channel];
+						BoundedScore += Fit.Residual / Fit.ResidualScale;
+					}
+					else
+					{
+						Candidate.Low[Channel] = Samples.Mean[Channel] - MeanIndex * Axis[Channel] / Variance;
+						Candidate.High[Channel] = Samples.Mean[Channel]
+							+ (LastLevel - MeanIndex) * Axis[Channel] / Variance;
+					}
+				}
+				const DOUBLE ScoreNumerator = bConstrainEndpoints ? BoundedScore : Numerator;
+				if (bConstrainEndpoints)
+				{
+					Denominator = 1.0;
+				}
+				if (ScoreNumerator * BestDenominator <= BestNumerator * Denominator)
+				{
+					BestNumerator = ScoreNumerator;
+					BestDenominator = Denominator;
+					Candidate.Score = BestNumerator / BestDenominator;
+					Best = Candidate;
+				}
+			}
+		}
+	}
+	return Best;
+}
+
+INT ExpandEndpointComponent(INT Component, INT Bits)
+{
+	const INT Shift = 8 - Bits;
+	return (Component << Shift) | (Component >> (Bits - Shift));
+}
+
+void FindByteEndpointNeighbors(DOUBLE Value, INT Bits, INT (&Choices)[2])
+{
+	const INT Maximum = (1 << Bits) - 1;
+	const INT Shift = 8 - Bits;
+	INT Below = Clamp(INT(std::floor(Value)), 0, 255) >> Shift;
+	if (Below && ExpandEndpointComponent(Below, Bits) > Value)
+	{
+		--Below;
+	}
+	Choices[0] = Below;
+	Choices[1] = Min(Below + 1, Maximum);
+}
+
+void QuantizePartition(const FPartitionSamples& Samples, const FPartitionEnds& Ends, WORD (&Packed)[2])
+{
+	INT Choices[3][2][2];
+	for (INT Channel = 0; Channel < 3; ++Channel)
+	{
+		FindByteEndpointNeighbors(Ends.Low[Channel] * 255.0 / PartitionWeights[Channel],
+			ChannelBits[Channel], Choices[Channel][0]);
+		FindByteEndpointNeighbors(Ends.High[Channel] * 255.0 / PartitionWeights[Channel],
+			ChannelBits[Channel], Choices[Channel][1]);
+	}
+
+	// Each channel supplies the four lower/upper endpoint pairs. The native
+	// unrolled scoreboard walks red first, then green, then blue.
+	constexpr INT EndpointPairsPerChannel = 4;
+	DOUBLE BestError = DBL_MAX;
+	for (INT Candidate = 0; Candidate < EndpointPairsPerChannel * EndpointPairsPerChannel * EndpointPairsPerChannel;
+		++Candidate)
+	{
+		INT Quantized[2][3];
+		FPartitionColor Ramp[ColorIndexCount];
+		for (INT Channel = 0; Channel < 3; ++Channel)
+		{
+			const INT Pair = (Candidate >> (2 * Channel)) & (EndpointPairsPerChannel - 1);
+			const INT A = Choices[Channel][0][Pair >> 1];
+			const INT B = Choices[Channel][1][Pair & 1];
+			Quantized[0][Channel] = A;
+			Quantized[1][Channel] = B;
+			const INT ByteA = ExpandEndpointComponent(A, ChannelBits[Channel]);
+			const INT ByteB = ExpandEndpointComponent(B, ChannelBits[Channel]);
+			const DOUBLE Scale = PartitionWeights[Channel] / 255.0;
+			Ramp[0][Channel] = ByteA * Scale;
+			Ramp[1][Channel] = ByteB * Scale;
+			Ramp[2][Channel] = ((2 * ByteA + ByteB + 1) / 3) * Scale;
+			Ramp[3][Channel] = ((ByteA + 2 * ByteB + 1) / 3) * Scale;
+		}
+
+		DOUBLE Error = 0.0;
+		for (INT Index = 0; Index < Samples.Count; ++Index)
+		{
+			DOUBLE Best = DBL_MAX;
+			for (const FPartitionColor& Color : Ramp)
+			{
+				const FPartitionColor Delta = Samples.Colors[Index] - Color;
+				Best = Min(Best, Delta.Dot(Delta));
+			}
+			Error += Best * Samples.Frequencies[Index];
+		}
+		if (Error < BestError)
+		{
+			BestError = Error;
+			Packed[0] = Pack565(Quantized[0][0], Quantized[0][1], Quantized[0][2]);
+			Packed[1] = Pack565(Quantized[1][0], Quantized[1][1], Quantized[1][2]);
+		}
+	}
+}
+
+struct FSolidDimEndpoints
+{
+	BYTE A;
+	BYTE B;
+	UBOOL bValid;
+};
+
+constexpr INT ColorByteCount = 256;
+
+// Native four-color fit for a solid neutral gray, indexed by 8-bit intensity.
+constexpr WORD GrayColorEndpoints[ColorByteCount][2] =
+{
+	{ 0x0000, 0x0000 }, { 0x0000, 0x0020 }, { 0x0000, 0x0841 }, { 0x0000, 0x0841 },
+	{ 0x0000, 0x1062 }, { 0x0000, 0x0841 }, { 0x0000, 0x10a2 }, { 0x0000, 0x0841 },
+	{ 0x0000, 0x0841 }, { 0x0000, 0x18e3 }, { 0x0000, 0x1082 }, { 0x0000, 0x2104 },
+	{ 0x0000, 0x2124 }, { 0x0000, 0x2945 }, { 0x0000, 0x2965 }, { 0x0000, 0x1082 },
+	{ 0x0000, 0x1082 }, { 0x0000, 0x31a6 }, { 0x0801, 0x18e3 }, { 0x0000, 0x39c7 },
+	{ 0x0000, 0x39e7 }, { 0x0801, 0x3206 }, { 0x0020, 0x2104 }, { 0x0000, 0x4228 },
+	{ 0x0000, 0x18c3 }, { 0x0000, 0x4a69 }, { 0x0000, 0x2945 }, { 0x0000, 0x528a },
+	{ 0x0000, 0x52aa }, { 0x1002, 0x3ac7 }, { 0x0080, 0x59eb }, { 0x0000, 0x5aeb },
+	{ 0x0000, 0x3186 }, { 0x0000, 0x632c }, { 0x00c0, 0x61cc }, { 0x0000, 0x6b4d },
+	{ 0x0000, 0x6b6d }, { 0x0000, 0x39c7 }, { 0x0020, 0x39c7 }, { 0x0000, 0x73ae },
+	{ 0x0801, 0x39e7 }, { 0x0000, 0x7bef }, { 0x0120, 0x79cf }, { 0x0801, 0x740e },
+	{ 0x0000, 0x8430 }, { 0x0040, 0x83d0 }, { 0x0000, 0x8c51 }, { 0x0000, 0x8c71 },
+	{ 0x0000, 0x3186 }, { 0x0060, 0x93f2 }, { 0x0000, 0x94b2 }, { 0x1002, 0x7ccf },
+	{ 0x0000, 0x9cf3 }, { 0x00a0, 0x9bd3 }, { 0x0000, 0x528a }, { 0x0000, 0xa534 },
+	{ 0x0000, 0x39c7 }, { 0x00c0, 0xabf5 }, { 0x0000, 0xad75 }, { 0x0000, 0x5acb },
+	{ 0x0000, 0xb5b6 }, { 0x0100, 0xb3d6 }, { 0x0801, 0x5aeb }, { 0x0000, 0xbdf7 },
+	{ 0x0020, 0xbdd7 }, { 0x0801, 0xb616 }, { 0x0000, 0xc638 }, { 0x0000, 0x632c },
+	{ 0x0040, 0xcdf9 }, { 0x0000, 0xce79 }, { 0x0000, 0x6b4d }, { 0x0000, 0xd6ba },
+	{ 0x0000, 0x6b6d }, { 0x1002, 0xbed7 }, { 0x0000, 0xdefb }, { 0x0000, 0x738e },
+	{ 0x0020, 0x738e }, { 0x0000, 0xe73c }, { 0x0000, 0xe75c }, { 0x0000, 0xef7d },
+	{ 0x00e0, 0xeddd }, { 0x0000, 0x528a }, { 0x0000, 0xf7be }, { 0x0000, 0x7bef },
+	{ 0x0821, 0x7bef }, { 0x0000, 0xffff }, { 0x0020, 0xffdf }, { 0x0821, 0xf7fe },
+	{ 0x0020, 0x8410 }, { 0x0000, 0x5acb }, { 0x0821, 0x8430 }, { 0x0861, 0xffdf },
+	{ 0x0000, 0x8c51 }, { 0x0020, 0x8c51 }, { 0x0000, 0x8c71 }, { 0x1082, 0xffff },
+	{ 0x0821, 0x8c71 }, { 0x0000, 0x9492 }, { 0x0020, 0x9492 }, { 0x20c4, 0xe7dc },
+	{ 0x0801, 0x94b2 }, { 0x0821, 0x94b2 }, { 0x0801, 0x94d2 }, { 0x01e0, 0x9bf3 },
+	{ 0x0020, 0x9cd3 }, { 0x0000, 0x9cf3 }, { 0x0821, 0x9cf3 }, { 0x2124, 0xffdf },
+	{ 0x1002, 0x9d13 }, { 0x1022, 0x9d13 }, { 0x0000, 0xa534 }, { 0x0200, 0xa434 },
+	{ 0x0821, 0xa534 }, { 0x0801, 0xa554 }, { 0x0020, 0xad55 }, { 0x0220, 0xac55 },
+	{ 0x0000, 0xad75 }, { 0x2825, 0x9d73 }, { 0x0801, 0xad95 }, { 0x0200, 0xb496 },
+	{ 0x0020, 0xb596 }, { 0x2004, 0xa5b4 }, { 0x0821, 0xb5b6 }, { 0x0a21, 0xb4b6 },
+	{ 0x0801, 0xb5d6 }, { 0x0020, 0xbdd7 }, { 0x0000, 0xbdf7 }, { 0x0200, 0xbcf7 },
+	{ 0x0821, 0xbdf7 }, { 0x2845, 0xadf5 }, { 0x1002, 0xbe17 }, { 0x1022, 0xbe17 },
+	{ 0x0000, 0xc638 }, { 0x00a0, 0xc5f8 }, { 0x0821, 0xc638 }, { 0x0801, 0xc658 },
+	{ 0x0020, 0xce59 }, { 0x0100, 0xcdf9 }, { 0x0000, 0xce79 }, { 0x2825, 0xbe77 },
+	{ 0x0801, 0xce99 }, { 0x0160, 0xd5fa }, { 0x0020, 0xd69a }, { 0x2004, 0xc6b8 },
+	{ 0x0821, 0xd6ba }, { 0x09c1, 0xd5fa }, { 0x0801, 0xd6da }, { 0x0020, 0xdedb },
+	{ 0x0000, 0xdefb }, { 0x0220, 0xddfb }, { 0x0821, 0xdefb }, { 0x2805, 0xcf19 },
+	{ 0x1022, 0xdf1b }, { 0x1222, 0xde1b }, { 0x0000, 0xe73c }, { 0x0020, 0xe73c },
+	{ 0x0801, 0xe75c }, { 0x0a01, 0xe65c }, { 0x0020, 0xef5d }, { 0x0000, 0xef7d },
+	{ 0x0020, 0xef7d }, { 0x2a25, 0xde7b }, { 0x0801, 0xef9d }, { 0x0020, 0xf79e },
+	{ 0x0000, 0xf7be }, { 0x2204, 0xe6bc }, { 0x0000, 0xa534 }, { 0x0801, 0xf7de },
+	{ 0x0821, 0xf7de }, { 0x0220, 0xfedf }, { 0x0000, 0xffff }, { 0x0020, 0xffff },
+	{ 0x0841, 0xffff }, { 0x2a05, 0xef1d }, { 0x0000, 0xad75 }, { 0x1082, 0xffff },
+	{ 0x40a8, 0xe7fc }, { 0x1a23, 0xff3f }, { 0x18c3, 0xffff }, { 0x18e3, 0xffff },
+	{ 0x2104, 0xffff }, { 0x2204, 0xff7f }, { 0x0000, 0xb5b6 }, { 0x2945, 0xffff },
+	{ 0x4969, 0xeffd }, { 0x3226, 0xff9f }, { 0x3186, 0xffff }, { 0x61ac, 0xe7fc },
+	{ 0x39c7, 0xffff }, { 0x3a07, 0xffdf }, { 0x0000, 0xbdf7 }, { 0x4208, 0xffff },
+	{ 0x4408, 0xfeff }, { 0x4228, 0xffff }, { 0x4a49, 0xffff }, { 0x6a6d, 0xeffd },
+	{ 0x542a, 0xff1f }, { 0x528a, 0xffff }, { 0x82b0, 0xe7fc }, { 0x0000, 0xc638 },
+	{ 0x5c0b, 0xff5f }, { 0x5aeb, 0xffff }, { 0x630c, 0xffff }, { 0x632c, 0xffff },
+	{ 0x642c, 0xff7f }, { 0x6b4d, 0xffff }, { 0x8b71, 0xeffd }, { 0x0000, 0xce79 },
+	{ 0x740e, 0xffbf }, { 0xa3b4, 0xe7fc }, { 0x7bcf, 0xffff }, { 0x7bef, 0xffff },
+	{ 0x7c2f, 0xffdf }, { 0x8410, 0xffff }, { 0x8430, 0xffff }, { 0x0000, 0xd6ba },
+	{ 0x8c51, 0xffff }, { 0xac75, 0xeffd }, { 0x9492, 0xffff }, { 0x9612, 0xff3f },
+	{ 0xc4b8, 0xe7fc }, { 0x9cd3, 0xffff }, { 0x9cf3, 0xffff }, { 0x0000, 0xdefb },
+	{ 0xa514, 0xffff }, { 0xa534, 0xffff }, { 0xa554, 0xffff }, { 0xae15, 0xff9f },
+	{ 0xcd79, 0xeffd }, { 0xb596, 0xffff }, { 0xb5b6, 0xffff }, { 0x0000, 0xe73c },
+	{ 0xbdd7, 0xffff }, { 0xbdf7, 0xffff }, { 0xbdf7, 0xffff }, { 0xc618, 0xffff },
+	{ 0xc638, 0xffff }, { 0xc658, 0xffff }, { 0xce59, 0xffff }, { 0x0000, 0xef7d },
+	{ 0xd69a, 0xffff }, { 0xd6ba, 0xffff }, { 0xd6ba, 0xffff }, { 0xdedb, 0xffff },
+	{ 0xdefb, 0xffff }, { 0xdf1b, 0xffff }, { 0x0000, 0xf7be }, { 0x0000, 0xf7be },
+	{ 0xe75c, 0xffff }, { 0xef7d, 0xffff }, { 0xef7d, 0xffff }, { 0xf79e, 0xffff },
+	{ 0xf7be, 0xffff }, { 0xf7de, 0xffff }, { 0x0000, 0xffff }, { 0x0000, 0xffff },
+};
+
+
+template<INT Bits>
+struct FSolidDimTable
+{
+	FSolidDimEndpoints Pair[3][ColorByteCount] = {};
+
+	FSolidDimTable()
+	{
+		constexpr INT Shift = 8 - Bits;
+		constexpr INT Maximum = (1 << Bits) - 1;
+		for (INT A = Maximum; A >= 0; --A)
+		{
+			const INT ByteA = ExpandEndpointComponent(A, Bits);
+			for (INT B = Maximum; B >= 0; --B)
+			{
+				const INT ByteB = ExpandEndpointComponent(B, Bits);
+				const INT Values[] = { ByteA, (ByteA + ByteB) / 2, (ByteA + 2 * ByteB + 1) / 3 };
+				for (INT Mode = 0; Mode < ARRAY_COUNT(Values); ++Mode)
+				{
+					FSolidDimEndpoints& Entry = Pair[Mode][Values[Mode]];
+					if (!Entry.bValid || Abs(ByteB - ByteA) < Abs((Entry.B << Shift) - (Entry.A << Shift)))
+					{
+						Entry.A = BYTE(A);
+						Entry.B = BYTE(B);
+						Entry.bValid = TRUE;
+					}
+				}
+			}
+		}
+	}
+};
+
+void FitSolidColor(const FLinearColor& Color, WORD (&Endpoints)[2])
+{
+	const FPartitionColor Unweighted = {{ Color.R, Color.G, Color.B }};
+	const INT RoundedRed = INT(Unweighted[0] * 255.0 + 0.5);
+	const INT RoundedGreen = INT(Unweighted[1] * 255.0 + 0.5);
+	const INT RoundedBlue = INT(Unweighted[2] * 255.0 + 0.5);
+	if (RoundedRed == RoundedGreen && RoundedGreen == RoundedBlue)
+	{
+		Endpoints[0] = GrayColorEndpoints[RoundedRed][0];
+		Endpoints[1] = GrayColorEndpoints[RoundedRed][1];
+		return;
+	}
+
+	static const FSolidDimTable<5> Table5;
+	static const FSolidDimTable<6> Table6;
+	constexpr INT ForcedColorModes[] = { 0, 2 };
+	DOUBLE BestError = DBL_MAX;
+	for (const INT Mode : ForcedColorModes)
+	{
+		INT A[3];
+		INT B[3];
+		DOUBLE Error = 0.0;
+		for (INT Channel = 0; Channel < 3; ++Channel)
+		{
+			const FSolidDimEndpoints* Table = Channel == 1 ? Table6.Pair[Mode] : Table5.Pair[Mode];
+			const DOUBLE Desired = Unweighted[Channel] * 255.0;
+			const INT Rounded = Clamp(INT(std::floor(Desired + 0.5)), 0, 255);
+			INT Selected = Rounded;
+			DOUBLE ChannelError = DBL_MAX;
+			for (INT Direction = 1; Direction >= -1; Direction -= 2)
+			{
+				INT Candidate = Rounded;
+				if (!Table[Candidate].bValid || (Desired - Rounded) * Direction > 0.0)
+				{
+					Candidate = Clamp(Candidate + Direction, 0, 255);
+					while (!Table[Candidate].bValid)
+					{
+						Candidate += Direction;
+					}
+				}
+				const DOUBLE Difference = (Candidate - Desired) * PartitionWeights[Channel];
+				const DOUBLE CandidateError = Difference * Difference;
+				if (CandidateError < ChannelError || (CandidateError == ChannelError && (Rounded & 1) == 0))
+				{
+					Selected = Candidate;
+					ChannelError = CandidateError;
+				}
+			}
+			A[Channel] = Table[Selected].A;
+			B[Channel] = Table[Selected].B;
+			Error += ChannelError;
+		}
+
+		if (Error < BestError)
+		{
+			BestError = Error;
+			Endpoints[0] = Pack565(A[0], A[1], A[2]);
+			Endpoints[1] = Pack565(B[0], B[1], B[2]);
+		}
+	}
+}
+
+struct FPartitionHistory
+{
+	static constexpr INT MaxOrders = 16;
+	FPartitionProjection Orders[MaxOrders];
+	INT Next = 0;
+	INT Count = 0;
+
+	UBOOL FindNew(const FPartitionSamples& Samples, const FPartitionColor& Axis, FPartitionProjection& Order)
+	{
+		for (INT TieOrder = 0; TieOrder < 2; ++TieOrder)
+		{
+			Order = FPartitionProjection(Samples, Axis, TieOrder != 0);
+			UBOOL bSeen = FALSE;
+			for (INT Index = 0; Index < Count; ++Index)
+			{
+				if (Order.Matches(Orders[Index], Samples.Count))
+				{
+					bSeen = TRUE;
+					break;
+				}
+			}
+			if (!bSeen)
+			{
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void Remember(const FPartitionProjection& Order)
+	{
+		Orders[Next] = Order;
+		Next = (Next + 1) % MaxOrders;
+		Count = Min(Count + 1, MaxOrders);
+	}
+};
+
+FPartitionEnds FollowPartitionAxis(const FPartitionSamples& Samples, FPartitionHistory& History,
+	FPartitionProjection& Order, INT Remaining, UBOOL bConstrainEndpoints)
+{
+	FPartitionEnds Endpoints;
+	for (;;)
+	{
+		History.Remember(Order);
+		Endpoints = FitOrderedColorGroups(Samples, Order, bConstrainEndpoints);
+		if (Remaining-- == 0 || !History.FindNew(Samples, Endpoints.Axis, Order))
+		{
+			return Endpoints;
+		}
+	}
+}
+
+UBOOL ExceedsColorBounds(const FPartitionEnds& Endpoints)
+{
+	for (INT Channel = 0; Channel < 3; ++Channel)
+	{
+		if (Endpoints.Low[Channel] < 0.0 || Endpoints.High[Channel] < 0.0
+			|| Endpoints.Low[Channel] > PartitionWeights[Channel]
+			|| Endpoints.High[Channel] > PartitionWeights[Channel])
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void FitPartitionedColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], WORD (&Packed)[2])
+{
+	const FPartitionSamples Samples(Pixels);
+	if (Samples.Count == 1)
+	{
+		FitSolidColor(Pixels[0], Packed);
+		return;
+	}
+	if (Samples.Count == 2)
+	{
+		FPartitionEnds Pair;
+		Pair.Low = Samples.Colors[0];
+		Pair.High = Samples.Colors[1];
+		QuantizePartition(Samples, Pair, Packed);
+		return;
+	}
+
+	FPartitionHistory History;
+	constexpr INT UnconstrainedBudget = 16;
+	constexpr INT ConstrainedBudget = 8;
+	FPartitionProjection Principal(Samples, FindPartitionAxis(Pixels, Samples.Mean), FALSE);
+	FPartitionEnds Winner = FollowPartitionAxis(Samples, History, Principal, UnconstrainedBudget, FALSE);
+	FPartitionProjection WinningOrder = Principal;
+	FPartitionProjection Diameter;
+	if (History.FindNew(Samples, FindLongestColorAxis(Samples), Diameter))
+	{
+		const FPartitionEnds Candidate = FollowPartitionAxis(Samples, History, Diameter, UnconstrainedBudget - 1, FALSE);
+		if (Candidate.Score <= Winner.Score)
+		{
+			Winner = Candidate;
+			WinningOrder = Diameter;
+		}
+	}
+	if (ExceedsColorBounds(Winner))
+	{
+		History = FPartitionHistory();
+		Winner = FollowPartitionAxis(Samples, History, WinningOrder, ConstrainedBudget, TRUE);
+	}
+
+	QuantizePartition(Samples, Winner, Packed);
+}
+
 void EncodeColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], BYTE* Dest)
 {
 	WORD Endpoints[2];
@@ -554,7 +1205,7 @@ void EncodeColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], BYTE* Dest)
 
 	WORD PartitionEndpoints[2];
 	DWORD PartitionSelectors;
-	UE3::RetailTextureCompression::FitPartitionedColorBlock(Pixels, PartitionEndpoints);
+	FitPartitionedColorBlock(Pixels, PartitionEndpoints);
 	const DOUBLE PartitionError = ColorRampError(Pixels, PartitionEndpoints, PartitionSelectors);
 	if (PartitionError <= PrincipalError)
 	{
