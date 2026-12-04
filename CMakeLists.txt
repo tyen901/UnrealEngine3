@@ -917,7 +917,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
 
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(ThirdParty/UnrealEd/WxWidgets RetailWxWidgets)
+        add_subdirectory(ThirdParty/Packages/WxWidgets UE3WxWidgets)
         add_library(RetailUnrealEdDesktop STATIC
             "${stock_ue3}/Engine/Src/SplashScreen.cpp"
             "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
@@ -968,11 +968,11 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             target_compile_options(${retail_editor_target} PRIVATE
                 $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
         endforeach()
-        target_link_libraries(RetailUnrealEdDesktop PUBLIC RetailWxWidgets)
+        target_link_libraries(RetailUnrealEdDesktop PUBLIC UE3::WxWidgets)
         target_link_libraries(RetailColladaFactory PRIVATE
             RetailColladaStaticMesh RetailColladaSkeletalMesh RetailUnrealEdDesktop)
         target_link_libraries(UE3RetailRuntime INTERFACE RetailColladaFactory)
-        get_target_property(retail_wx_runtime_dlls RetailWxWidgets RETAIL_RUNTIME_DLLS)
+        get_target_property(retail_wx_runtime_dlls UE3::WxWidgets UE3_RUNTIME_DLLS)
         set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_wx_runtime_dlls})
         add_library(UE3::RetailColladaFactory ALIAS RetailColladaFactory)
     endif()
