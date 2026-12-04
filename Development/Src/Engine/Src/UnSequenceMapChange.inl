@@ -8,13 +8,7 @@ UBOOL USeqAct_WaitForLevelsVisible::CheckLevelsVisible()
 {
 	for (INT Index = 0; Index < LevelNames.Num(); ++Index)
 	{
-#if UE3_RETAIL_NATIVE_LOOKUP
-		const FName LevelName = GIsPlayInEditorWorld
-			? FName(*(FString(PLAYWORLD_PACKAGE_PREFIX) + LevelNames(Index).ToString()))
-			: LevelNames(Index);
-#else
 		const FName LevelName = MakeSafeLevelName(LevelNames(Index));
-#endif
 		if (LevelName == NAME_None)
 			continue;
 

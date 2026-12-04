@@ -1020,11 +1020,6 @@ void USequenceObject::ScriptLog(const FString &LogText, UBOOL bWarning)
 	}
 }
 
-/* Script hook to GWorld, since the Sequence may need it e.g. to spawn actors */
-AWorldInfo* USequenceObject::GetWorldInfo()
-{
-	return GWorld ? GWorld->GetWorldInfo() : NULL;
-}
 
 /**
  * Called once this Object is exported to a package, used to clean

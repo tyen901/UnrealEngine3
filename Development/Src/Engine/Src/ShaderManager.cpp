@@ -66,6 +66,38 @@ UINT GetCompressedShaderChunkSizeTarget(EShaderPlatform Platform)
 	return 0;
 }
 
+#if UE3_RETAIL_TD
+namespace
+{
+	FCriticalSection ShaderResidenceLock;
+	TArray<FShader*> ResidentShaders;
+	UBOOL GInitializeShadersOnDemand = FALSE;
+	UBOOL GDeferStreamedLevelShaders = FALSE;
+}
+
+void LoadRetailShaderInitializationSettings()
+{
+	FScopeLock Lock(&ShaderResidenceLock);
+	GConfig->GetBool(TEXT("Engine.ISVHacks"), TEXT("bInitializeShadersOnDemand"), GInitializeShadersOnDemand, GEngineIni);
+}
+
+void SetStreamedLevelShaderInitializationDeferred(UBOOL bDeferred)
+{
+	FScopeLock Lock(&ShaderResidenceLock);
+	if (GDeferStreamedLevelShaders)
+	{
+		GInitializeShadersOnDemand = bDeferred;
+	}
+}
+
+UBOOL ToggleStreamedLevelShaderDeferral()
+{
+	FScopeLock Lock(&ShaderResidenceLock);
+	GDeferStreamedLevelShaders = !GDeferStreamedLevelShaders;
+	return GDeferStreamedLevelShaders;
+}
+#endif
+
 /** 
 * When enabled, shaders will be initialized individually when needed for rendering, 
 * instead of all the shaders in a material shader map getting initialized when the material is loaded.
@@ -74,6 +106,10 @@ UINT GetCompressedShaderChunkSizeTarget(EShaderPlatform Platform)
 */
 static UBOOL ShouldInitShadersOnDemand()
 {
+#if UE3_RETAIL_TD
+	FScopeLock Lock(&ShaderResidenceLock);
+	return GInitializeShadersOnDemand;
+#else
 	static UBOOL bInitShadersOnDemand = FALSE;
 	static UBOOL bInitialized = FALSE;
 	#if !CONSOLE
@@ -85,15 +121,8 @@ static UBOOL ShouldInitShadersOnDemand()
 		}
 	#endif
 	return bInitShadersOnDemand;
-}
-
-#if UE3_RETAIL_TD
-namespace
-{
-	FCriticalSection ShaderResidenceLock;
-	TArray<FShader*> ResidentShaders;
-}
 #endif
+}
 
 /** The shader file cache, used to minimize shader file reads */
 TMap<FFilename, FString> GShaderFileCache;
@@ -1089,7 +1118,7 @@ void FShader::BeginInit()
 	UBOOL bNeedsInit;
 	{
 		FScopeLock Lock(&ShaderResidenceLock);
-		bNeedsInit = ++NumResourceInitRefs == 1 && !ShouldInitShadersOnDemand();
+		bNeedsInit = ++NumResourceInitRefs == 1 && !GInitializeShadersOnDemand;
 		if (bNeedsInit)
 		{
 			++NumResourceInitRefs;

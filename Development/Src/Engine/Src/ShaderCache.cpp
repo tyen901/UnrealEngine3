@@ -1089,6 +1089,9 @@ void UShaderCache::Save(FArchive& Ar)
 static void LoadShaderCaches( EShaderPlatform Platform )
 {
 #if !MOBILE
+#if UE3_RETAIL_TD
+	LoadRetailShaderInitializationSettings();
+#endif
 	// If we're building the reference shader cache, only load the reference shader cache.
 	const UBOOL bLoadOnlyReferenceShaderCache = ParseParam(appCmdLine(), TEXT("refcache"));
 	

@@ -19,7 +19,7 @@ FName MakeSafeLevelName( const FName& InLevelName )
 	{
 		SafeLevelName = *FString::Printf(PLAYWORLD_PACKAGE_PREFIX TEXT("%s"), *InLevelName.ToString() );
 	}
-#if !FINAL_RELEASE		// Don't bother checking for Play on Console packages in final release builds
+#if !UE3_RETAIL_NATIVE_LOOKUP && !FINAL_RELEASE
 	else if( !GIsEditor && ensure( !GIsRoutingPostLoad ) )		// Can't call GetOutermost during loading as Package outer isn't set at that time
 	{
 		// Are we running a "play on console" map package?
@@ -63,11 +63,13 @@ static ULevelStreaming* FindAndCacheLevelStreamingObject( ULevelStreaming*& Leve
 	{
 		const FName SearchName = MakeSafeLevelName( LevelName );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #if !CONSOLE
 		// look for Play on PC package name
 		FName SearchNamePC = *FString::Printf(PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX CONSOLESUPPORT_NAME_PC TEXT("%s"),*LevelName.ToString());
 #else
 		FName SearchNamePC = NAME_None;
+#endif
 #endif
 
 		// Iterate over all streaming level objects in world info to find one with matching name.
@@ -75,8 +77,13 @@ static ULevelStreaming* FindAndCacheLevelStreamingObject( ULevelStreaming*& Leve
 		for( INT LevelIndex=0; LevelIndex<WorldInfo->StreamingLevels.Num(); LevelIndex++ )
 		{
 			ULevelStreaming* CurrentStreamingObject = WorldInfo->StreamingLevels(LevelIndex);
-			if( CurrentStreamingObject
-			&&	(CurrentStreamingObject->PackageName == SearchName || CurrentStreamingObject->PackageName == SearchNamePC) )
+			if (!CurrentStreamingObject)
+				continue;
+			if (CurrentStreamingObject->PackageName == SearchName
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				|| CurrentStreamingObject->PackageName == SearchNamePC
+#endif
+			)
 			{
 				LevelStreamingObject = CurrentStreamingObject;
 				break;
@@ -85,6 +92,30 @@ static ULevelStreaming* FindAndCacheLevelStreamingObject( ULevelStreaming*& Leve
 	}
 	return LevelStreamingObject;
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static UBOOL ResolveEditedStreamingLevel(ULevelStreaming*& Level, FName LevelName)
+{
+	if (Level && LevelName != NAME_None && Level->PackageName != LevelName)
+	{
+		Level = NULL;
+	}
+	return FindAndCacheLevelStreamingObject(Level, LevelName) != NULL;
+}
+
+static void NotifyStreamingStatus(ULevelStreaming* Level)
+{
+	for (AController* Controller = GWorld->GetWorldInfo()->ControllerList;
+		Controller; Controller = Controller->NextController)
+	{
+		if (APlayerController* Player = Cast<APlayerController>(Controller))
+		{
+			Player->eventLevelStreamingStatusChanged(Level, Level->bShouldBeLoaded,
+				Level->bShouldBeVisible, Level->bShouldBlockOnLoad);
+		}
+	}
+}
+#endif
 
 /**
  * Handles "Activated" for single ULevelStreaming object.
@@ -98,7 +129,9 @@ void USeqAct_LevelStreamingBase::ActivateLevel( ULevelStreaming* LevelStreamingO
 		// Loading.
 		if( InputLinks(0).bHasImpulse )
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			debugfSuppressed( NAME_DevStreaming, TEXT("Streaming in level %s (%s)..."),*LevelStreamingObject->GetName(),*LevelStreamingObject->PackageName.ToString());
+#endif
 			LevelStreamingObject->bShouldBeLoaded		= TRUE;
 			LevelStreamingObject->bShouldBeVisible		|= bMakeVisibleAfterLoad;
 			LevelStreamingObject->bShouldBlockOnLoad	= bShouldBlockOnLoad;
@@ -106,10 +139,15 @@ void USeqAct_LevelStreamingBase::ActivateLevel( ULevelStreaming* LevelStreamingO
 		// Unloading.
 		else if( InputLinks(1).bHasImpulse )
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			debugfSuppressed( NAME_DevStreaming, TEXT("Streaming out level %s (%s)..."),*LevelStreamingObject->GetName(),*LevelStreamingObject->PackageName.ToString());
+#endif
 			LevelStreamingObject->bShouldBeLoaded		= FALSE;
 			LevelStreamingObject->bShouldBeVisible		= FALSE;
 		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		NotifyStreamingStatus(LevelStreamingObject);
+#else
 		// notify players of the change
 		for (AController *Controller = GWorld->GetWorldInfo()->ControllerList; Controller != NULL; Controller = Controller->NextController)
 		{
@@ -131,11 +169,14 @@ void USeqAct_LevelStreamingBase::ActivateLevel( ULevelStreaming* LevelStreamingO
 					LevelStreamingObject->bShouldBlockOnLoad );
 			}
 		}
+#endif
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else
 	{
 		KISMET_WARN(TEXT("Failed to find streaming level object associated with '%s'"),*GetFullName());
 	}
+#endif
 }
 
 /**
@@ -185,6 +226,9 @@ void USeqAct_LevelStreaming::Activated()
 
 void USeqAct_LevelStreaming::UpdateStatus()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bStatusIsOk = ResolveEditedStreamingLevel(Level, LevelName);
+#else
 	// if both are set and the name does not match
 	if (Level != NULL && LevelName != NAME_None && Level->PackageName != LevelName)
 	{
@@ -196,6 +240,7 @@ void USeqAct_LevelStreaming::UpdateStatus()
 	//   create a cross-level object reference in the editor, so we only cache to a temporary
 	ULevelStreaming* FoundStreamingLevel = Level;
 	bStatusIsOk = FindAndCacheLevelStreamingObject(FoundStreamingLevel,LevelName) != NULL;
+#endif
 }
 
 void USeqAct_LevelStreaming::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
@@ -287,6 +332,14 @@ void USeqAct_MultiLevelStreaming::Activated()
 
 void USeqAct_MultiLevelStreaming::UpdateStatus()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bStatusIsOk = TRUE;
+	for (INT Index = 0; bStatusIsOk && Index < Levels.Num(); ++Index)
+	{
+		FLevelStreamingNameCombo& Entry = Levels(Index);
+		bStatusIsOk = ResolveEditedStreamingLevel(Entry.Level, Entry.LevelName);
+	}
+#else
 	bStatusIsOk = TRUE;
 	for( INT LevelIndex=0; LevelIndex < Levels.Num() && bStatusIsOk; LevelIndex++ )
 	{
@@ -303,6 +356,7 @@ void USeqAct_MultiLevelStreaming::UpdateStatus()
 		ULevelStreaming* FoundStreamingLevel = Combo.Level;
 		bStatusIsOk = bStatusIsOk && (FindAndCacheLevelStreamingObject( FoundStreamingLevel, Combo.LevelName ) != NULL);
 	}
+#endif
 }
 
 void USeqAct_MultiLevelStreaming::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
@@ -337,7 +391,9 @@ UBOOL USeqAct_MultiLevelStreaming::UpdateOp(FLOAT DeltaTime)
 
 void USeqAct_LevelVisibility::Activated()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
+#endif
 
 	ULevelStreaming* LevelStreamingObject = FindAndCacheLevelStreamingObject( Level, LevelName );
 
@@ -346,7 +402,9 @@ void USeqAct_LevelVisibility::Activated()
 		// Make visible.
 		if( InputLinks(0).bHasImpulse )
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			debugfSuppressed( NAME_DevStreaming, TEXT("Making level %s (%s) visible."), *LevelStreamingObject->GetName(), *LevelStreamingObject->PackageName.ToString() );
+#endif
 			LevelStreamingObject->bShouldBeVisible	= TRUE;
 			// We also need to make sure that the level gets loaded.
 			LevelStreamingObject->bShouldBeLoaded	= TRUE;
@@ -354,10 +412,15 @@ void USeqAct_LevelVisibility::Activated()
 		// Hide.
 		else if( InputLinks(1).bHasImpulse )
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			debugfSuppressed( NAME_DevStreaming, TEXT("Hiding level %s (%s)."), *LevelStreamingObject->GetName(), *LevelStreamingObject->PackageName.ToString() );
+#endif
 			LevelStreamingObject->bShouldBeVisible	= FALSE;
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		NotifyStreamingStatus(LevelStreamingObject);
+#else
 		// Notify players of the change.
 		for( AController* Controller=GWorld->GetWorldInfo()->ControllerList; Controller!=NULL; Controller=Controller->NextController )
 		{
@@ -380,15 +443,21 @@ void USeqAct_LevelVisibility::Activated()
 					LevelStreamingObject->bShouldBlockOnLoad);
 			}
 		}
+#endif
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else
 	{
 		KISMET_WARN(TEXT("Failed to find streaming level object, LevelName: '%s'"),*LevelName.ToString());
 	}
+#endif
 }
 
 void USeqAct_LevelVisibility::UpdateStatus()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bStatusIsOk = ResolveEditedStreamingLevel(Level, LevelName);
+#else
 	// if both are set and the name does not match
 	if (Level != NULL && LevelName != NAME_None && Level->PackageName != LevelName)
 	{
@@ -400,6 +469,7 @@ void USeqAct_LevelVisibility::UpdateStatus()
 	//   create a cross-level object reference in the editor, so we only cache to a temporary
 	ULevelStreaming* FoundStreamingLevel = Level;
 	bStatusIsOk = FindAndCacheLevelStreamingObject(FoundStreamingLevel,LevelName) != NULL;
+#endif
 }
 
 void USeqAct_LevelVisibility::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)

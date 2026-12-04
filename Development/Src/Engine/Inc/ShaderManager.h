@@ -9,6 +9,12 @@
 // Forward declarations.
 class FShaderType;
 
+#if UE3_RETAIL_TD
+void LoadRetailShaderInitializationSettings();
+void SetStreamedLevelShaderInitializationDeferred(UBOOL bDeferred);
+UBOOL ToggleStreamedLevelShaderDeferral();
+#endif
+
 /** The minimum package version which stores valid compiled shaders.  This can be used to force a recompile of all shaders. */
 #define VER_MIN_SHADER	VER_INVALIDATE_SHADERCACHE5
 

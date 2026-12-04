@@ -1,5 +1,11 @@
 // Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
+/* Script hook to GWorld, since the Sequence may need it e.g. to spawn actors */
+AWorldInfo* USequenceObject::GetWorldInfo()
+{
+	return GWorld ? GWorld->GetWorldInfo() : NULL;
+}
+
 void USequenceOp::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UpdateDynamicLinks();
