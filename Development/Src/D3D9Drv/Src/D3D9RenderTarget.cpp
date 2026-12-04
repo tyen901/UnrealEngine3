@@ -24,6 +24,49 @@
 void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, UBOOL bKeepOriginalSurface, const FResolveParams& ResolveParams)
 {
 	DYNAMIC_CAST_D3D9RESOURCE(Surface,SourceSurface);
+#if UE3_RETAIL_TD
+	D3DSURFACE_DESC SourceDesc;
+	VERIFYD3D9RESULT((*SourceSurface)->GetDesc(&SourceDesc));
+
+	const FTexture2DRHIParamRef ResolveTargetRHI = ResolveParams.ResolveTarget;
+	DYNAMIC_CAST_D3D9RESOURCE(Texture2D,ResolveTarget);
+	FD3D9Texture2D* TargetTexture = ResolveTarget ? ResolveTarget : SourceSurface->ResolveTargetTexture2D.GetReference();
+	const UBOOL bCube = !TargetTexture && SourceSurface->ResolveTargetTextureCube;
+	if (!bCube && (!TargetTexture || TargetTexture == SourceSurface->Texture2D.GetReference()))
+	{
+		return;
+	}
+
+	TRefCountPtr<IDirect3DSurface9> Destination;
+	if (bCube)
+	{
+		VERIFYD3D9RESULT((*SourceSurface->ResolveTargetTextureCube)->GetCubeMapSurface(
+			GetD3D9CubeFace(ResolveParams.CubeFace), 0, Destination.GetInitReference()));
+	}
+	else
+	{
+		VERIFYD3D9RESULT((*TargetTexture)->GetSurfaceLevel(0, Destination.GetInitReference()));
+		if (Destination.GetReference() == SourceSurface->GetReference())
+		{
+			return;
+		}
+
+		if (ResolveParams.ExchangeTarget && SourceDesc.MultiSampleType <= D3DMULTISAMPLE_NONMASKABLE &&
+			SourceSurface->Texture2D && !SourceSurface->ResolveTargetTextureCube &&
+			TargetTexture == SourceSurface->ResolveTargetTexture2D.GetReference())
+		{
+			Exchange(SourceSurface->Texture2D, SourceSurface->ResolveTargetTexture2D);
+			static_cast<TRefCountPtr<IDirect3DSurface9>&>(*SourceSurface) = Destination;
+			*ResolveParams.ExchangeTarget = SourceSurface->ResolveTargetTexture2D.GetReference();
+			return;
+		}
+	}
+
+	const FResolveRect& Bounds = ResolveParams.Rect;
+	const RECT Rect = { Bounds.X1, Bounds.Y1, Bounds.X2, Bounds.Y2 };
+	const RECT* ResolveRect = Bounds.X1 >= 0 && Bounds.Y1 >= 0 && Bounds.X2 >= 0 && Bounds.Y2 >= 0 ? &Rect : NULL;
+	Direct3DDevice->StretchRect(*SourceSurface, ResolveRect, Destination, ResolveRect, D3DTEXF_NONE);
+#else
 	FD3D9Texture2D* ResolveTargetParameter = (FD3D9Texture2D*)ResolveParams.ResolveTarget;
 	TRefCountPtr<FD3D9Texture2D> ResolveTarget2D = ResolveParams.ResolveTarget ? ResolveTargetParameter : SourceSurface->ResolveTargetTexture2D.GetReference();
 
@@ -151,6 +194,7 @@ void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, 
 			BatchedElements.Draw(FMatrix::Identity,DestinationDesc.Width,DestinationDesc.Height,FALSE);
 		}
 	}
+#endif
 }
 
 void FD3D9DynamicRHI::CopyFromResolveTargetFast(FSurfaceRHIParamRef DestSurface)
@@ -169,9 +213,11 @@ void FD3D9DynamicRHI::CopyFromResolveTargetRectFast(FSurfaceRHIParamRef DestSurf
 
 void FD3D9DynamicRHI::CopyFromResolveTarget(FSurfaceRHIParamRef DestSurface)
 {
+#if !UE3_RETAIL_TD
 	// these need to be referenced in order for the FScreenVertexShader/FScreenPixelShader types to not be compiled out on PC
 	TShaderMapRef<FScreenVertexShader> ScreenVertexShader(GetGlobalShaderMap());
 	TShaderMapRef<FScreenPixelShader> ScreenPixelShader(GetGlobalShaderMap());
+#endif
 }
 
 /**

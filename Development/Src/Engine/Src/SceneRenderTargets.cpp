@@ -700,6 +700,36 @@ void FSceneRenderTargets::BeginRenderingSceneColor( DWORD RenderTargetUsage /*= 
 } 
 
 #if UE3_RETAIL_TD
+void FSceneRenderTargets::ResolveRetailSceneColor(ESceneRenderTargetTypes Index, const FResolveRect& Rect, UBOOL bKeepOriginalSurface)
+{
+	FSceneRenderTargetItem& Target = RenderTargets[Index];
+	FResolveParams Params(Rect);
+	if (bFinalPostProcess || !bKeepOriginalSurface)
+	{
+		Params.ExchangeTarget = &Target.Texture;
+	}
+	RHICopyToResolveTarget(Target.Surface, bKeepOriginalSurface, Params);
+
+	if (Index == SceneColor)
+	{
+		RenderTargets[SceneColorRaw].Texture = Target.Texture;
+	}
+}
+
+void FSceneRenderTargets::BeginFinalPostProcess()
+{
+	bFinalPostProcess = TRUE;
+	if (!(RenderTargets[SceneColorUI].Texture == RenderTargets[SceneColor].Texture))
+	{
+		ResolveRetailSceneColor(SceneColorUI, FResolveRect(), FALSE);
+	}
+}
+
+void FSceneRenderTargets::EndFinalPostProcess()
+{
+	bFinalPostProcess = FALSE;
+}
+
 void FSceneRenderTargets::BeginRenderingSceneColorScratch()
 {
 	RHISetRenderTarget(RenderTargets[SceneColorScratch].Surface, GetSceneDepthSurface());
@@ -722,7 +752,11 @@ void FSceneRenderTargets::FinishRenderingSceneColor(UBOOL bKeepChanges, const FR
 
 	if(bKeepChanges)
 	{
+#if UE3_RETAIL_TD
+		ResolveSceneColor(ResolveRect);
+#else
 		ResolveSceneColor();
+#endif
 	}
 
 	#if !CONSOLE
@@ -778,8 +812,12 @@ void FSceneRenderTargets::FinishRenderingSceneColorLDR(UBOOL bKeepChanges,const 
 
 	if(bKeepChanges)
 	{
+#if UE3_RETAIL_TD
+		ResolveRetailSceneColor(GetSceneColorTarget(TRUE), ResolveRect, TRUE);
+#else
 		// Resolve the scene color surface to the scene color texture.
 		RHICopyToResolveTarget(GetSceneColorLDRSurface(), TRUE, FResolveParams(ResolveRect,CubeFace_PosX,GetSceneColorLDRTexture()));
+#endif
 	}
 }
 
@@ -796,7 +834,11 @@ void FSceneRenderTargets::ResolveSceneColor(const FResolveRect& ResolveRect /*= 
 	SaveSceneColorRaw(FALSE, ResolveRect);
 	bSceneColorTextureIsRaw = TRUE;
 #else
+#if UE3_RETAIL_TD
+	ResolveRetailSceneColor(GetSceneColorTarget(FALSE), ResolveRect, bKeepOriginalSurface);
+#else
 	RHICopyToResolveTarget(GetSceneColorSurface(), bKeepOriginalSurface, FResolveParams(ResolveRect));
+#endif
 	bSceneColorTextureIsRaw = FALSE;
 #endif
 }
@@ -1908,7 +1950,12 @@ void FSceneRenderTargets::InitDynamicRHI()
 		RenderTargets[SceneColorFixedPoint].Surface = NULL;
 #endif
 
-		// make sure our flag noting the scene color texture is use is setup
+#if UE3_RETAIL_TD
+		RenderTargets[SceneColorUI].Texture = RenderTargets[SceneColor].Texture;
+		RenderTargets[SceneColorUI].Surface = RHICreateTargetableSurface(
+			BufferSizeX, BufferSizeY, PF_FloatRGBA, RenderTargets[SceneColorUI].Texture,
+			TargetSurfCreate_Dedicated, TEXT("DefaultColorUI"));
+#endif
 		bSceneColorTextureIsRaw = FALSE;
 
 #if XBOX && !USE_NULL_RHI//USE_SHARED_RENDERTARGETS
@@ -2938,6 +2985,7 @@ UBOOL FSceneRenderTargets::IsRenderTargetADepthTexture(ESceneRenderTargetTypes I
 		case MLAAEdgeCount:
 #if UE3_RETAIL_TD
 		case SceneColorScratch:
+		case SceneColorUI:
 #endif
 		case CapturedSceneColor:
 			// this is a color one
@@ -3020,6 +3068,7 @@ FString FSceneRenderTargets::GetRenderTargetInfo(ESceneRenderTargetTypes EnumInd
 			case CapturedSceneColor:
 #if UE3_RETAIL_TD
 			case SceneColorScratch:
+			case SceneColorUI:
 #endif
 			case OffscreenDepthBuffer:
 				OutExtent = FIntPoint(BufferSizeX, BufferSizeY);
@@ -3213,6 +3262,7 @@ FString FSceneRenderTargets::GetRenderTargetName(ESceneRenderTargetTypes RTEnum)
 		RTENUMNAME(OffscreenDepthBuffer)
 #if UE3_RETAIL_TD
 		RTENUMNAME(SceneColorScratch)
+		RTENUMNAME(SceneColorUI)
 #endif
 		default: RenderTargetName = FString::Printf(TEXT("%08X"),(INT)RTEnum);
 	}

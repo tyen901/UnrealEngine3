@@ -7,6 +7,9 @@
 
 #include "EngineParticleClasses.h"
 #include "ChartCreation.h"
+#if UE3_RETAIL_TD
+#include "../../Engine/Src/SceneRenderTargets.h"
+#endif
 
 #if UE3_GENERIC_EDITOR || UE3_RETAIL_TD
 #include <DirectXMath.h>
@@ -670,6 +673,12 @@ void FD3D9DynamicRHI::SetMRTBlendState(FBlendStateRHIParamRef NewStateRHI, UINT 
 void FD3D9DynamicRHI::SetRenderTarget(FSurfaceRHIParamRef NewRenderTargetRHI, FSurfaceRHIParamRef NewDepthStencilTargetRHI)
 {
 	DYNAMIC_CAST_D3D9RESOURCE(Surface,NewRenderTarget);
+#if UE3_RETAIL_TD
+	if (GSceneRenderTargets.IsRenderingFinalPostProcess())
+	{
+		NewDepthStencilTargetRHI = NULL;
+	}
+#endif
 	DYNAMIC_CAST_D3D9RESOURCE(Surface,NewDepthStencilTarget);
 
 	// Reset all texture references, to ensure a reference to this render target doesn't remain set.

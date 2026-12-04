@@ -1073,6 +1073,11 @@ struct FResolveParams
 	/** Texture to resolve to. If NULL, it will resolve to the texture associated with the rendertarget. */
 	FTexture2DRHIParamRef ResolveTarget;
 
+#if UE3_RETAIL_TD
+	// Supplied by the target owner when the draw and resolve textures can be exchanged.
+	FTexture2DRHIRef* ExchangeTarget;
+#endif
+
 #if XBOX
 	/** Texture to resolve to. If NULL, it will resolve to the texture associated with the rendertarget. */
 	FTexture2DArrayRHIParamRef ArrayTarget;
@@ -1081,6 +1086,9 @@ struct FResolveParams
 		:	CubeFace((ECubeFace)InSlice)
 		,	Rect(InRect)
 		,	ResolveTarget(0)
+#if UE3_RETAIL_TD
+		,	ExchangeTarget(NULL)
+#endif
 		,	ArrayTarget(InTarget)
 	{}
 #endif // XBOX
@@ -1090,6 +1098,9 @@ struct FResolveParams
 		:	CubeFace(InCubeFace)
 		,	Rect(InRect)
 		,	ResolveTarget(InResolveTarget)
+#if UE3_RETAIL_TD
+		,	ExchangeTarget(NULL)
+#endif
 #if XBOX
 		,	ArrayTarget(0)
 #endif // XBOX

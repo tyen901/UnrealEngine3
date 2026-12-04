@@ -136,6 +136,7 @@ enum ESceneRenderTargetTypes
 
 #if UE3_RETAIL_TD
 	SceneColorScratch,
+	SceneColorUI,
 #endif
 
 	// --- insert new items before this line ---
@@ -249,6 +250,11 @@ public:
 	 * @param bLightingPass - Whether the pass about to be rendered is an additive lighting pass
 	 */
 	void BeginRenderingSceneColor( DWORD RenderTargetUsage = RTUsage_Default, UBOOL bGBufferPass = FALSE, UBOOL bLightingPass = FALSE );
+#if UE3_RETAIL_TD
+	void BeginFinalPostProcess();
+	void EndFinalPostProcess();
+	UBOOL IsRenderingFinalPostProcess() const { return bFinalPostProcess; }
+#endif
 	/**
 	 * Called when finished rendering to the scene color surface
 	 * @param bKeepChanges - if TRUE then the SceneColorSurface is resolved to the SceneColorTexture
@@ -439,6 +445,10 @@ public:
 #endif
 		) const
 	{
+#if UE3_RETAIL_TD
+		if (bFinalPostProcess)
+			return GetSceneColorTexture();
+#endif
 #if XBOX || UE3_RETAIL_TD
 		if (bSceneColorTextureIsRaw)
 			return GetSceneColorRawTexture();
@@ -451,8 +461,8 @@ public:
 	}
 
 	const FTexture2DRHIRef& GetScaleformTempTexture() const { return RenderTargets[ScaleformTemp].Texture; }
-	const FTexture2DRHIRef& GetSceneColorTexture() const { return RenderTargets[SceneColor].Texture; }
-	const FTexture2DRHIRef& GetSceneColorLDRTexture() const { return RenderTargets[LightAttenuation0].Texture; }
+	const FTexture2DRHIRef& GetSceneColorTexture() const { return RenderTargets[GetSceneColorTarget(FALSE)].Texture; }
+	const FTexture2DRHIRef& GetSceneColorLDRTexture() const { return RenderTargets[GetSceneColorTarget(TRUE)].Texture; }
 	const FTextureRHIRef& GetLUTBlendTexture() const;
 	const FTexture2DRHIRef& GetSceneDepthTexture() const { return RenderTargets[SceneDepthZ].Texture; }
     const FTexture2DRHIRef& GetStereoFixTexture() const { return RenderTargets[StereoFix].Texture; } 
@@ -574,8 +584,8 @@ public:
 
 	const FSurfaceRHIRef& GetFilterColorSurface(FSceneRenderTargetIndex FilterColorIndex) const;
 	const FSurfaceRHIRef& GetSceneColorRawSurface() const						{ return RenderTargets[SceneColorRaw].Surface; }
-	const FSurfaceRHIRef& GetSceneColorSurface() const							{ return RenderTargets[SceneColor].Surface; }
-	const FSurfaceRHIRef& GetSceneColorLDRSurface() const						{ return RenderTargets[LightAttenuation0].Surface; }
+	const FSurfaceRHIRef& GetSceneColorSurface() const { return RenderTargets[GetSceneColorTarget(FALSE)].Surface; }
+	const FSurfaceRHIRef& GetSceneColorLDRSurface() const { return RenderTargets[GetSceneColorTarget(TRUE)].Surface; }
 	const FSurfaceRHIRef& GetSceneDepthSurface() const							{ return RenderTargets[SceneDepthZ].Surface; }
 	const FSurfaceRHIRef& GetSmallDepthSurface() const							{ return RenderTargets[SmallDepthZ].Surface; }
 	const FSurfaceRHIRef& GetReflectionSmallDepthSurface() const				{ return RenderTargets[ReflectionSmallDepthZ].Surface; }
@@ -696,6 +706,21 @@ public:
 	/** TRUE if the shared surface memory used for SceneColor and SceneColorRaw contains the raw format. */
 	UBOOL bSceneColorTextureIsRaw;
 
+private:
+	ESceneRenderTargetTypes GetSceneColorTarget(UBOOL bLDR) const
+	{
+#if UE3_RETAIL_TD
+		if (bFinalPostProcess)
+			return SceneColorUI;
+#endif
+		return bLDR ? LightAttenuation0 : SceneColor;
+	}
+#if UE3_RETAIL_TD
+	UBOOL bFinalPostProcess;
+	void ResolveRetailSceneColor(ESceneRenderTargetTypes Index, const FResolveRect& Rect, UBOOL bKeepOriginalSurface);
+#endif
+public:
+
 	/** TRUE if TranslucencyDominantLightAttenuationTexture has been populated with meaningful results. */
 	UBOOL bResolvedTranslucencyDominantLightAttenuationTexture;
 
@@ -706,6 +731,9 @@ protected:
 	FSceneRenderTargets(): 
 		bAOHistoryNeedsCleared(FALSE),
 		bSceneColorTextureIsRaw(FALSE),
+#if UE3_RETAIL_TD
+		bFinalPostProcess(FALSE),
+#endif
 		bResolvedTranslucencyDominantLightAttenuationTexture(FALSE),
 		BufferSizeX(0), 
 		BufferSizeY(0), 

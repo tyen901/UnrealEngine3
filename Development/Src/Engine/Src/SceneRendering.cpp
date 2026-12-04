@@ -2382,7 +2382,9 @@ void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 			bSceneColorDirty |= RenderModulatedShadows(DPGIndex);
 		}
 
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+		bSceneColorDirty |= RenderPostProcessEffects(DPGIndex, TRUE);
+#else
 		{
 			SCOPED_DRAW_EVENT(EventUnshadowedLights)(DEC_SCENE_ITEMS,TEXT("UnshadowedLights"));
 			// Render the scene lights that aren't affected by modulated shadows.
@@ -2508,19 +2510,19 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 #endif
 
+#if !UE3_RETAIL_TD
 		if(ViewFamily.ShowFlags & SHOW_Lighting)
 		{
-#if !UE3_RETAIL_TD
 			// Render image reflections
 			bSceneColorDirty |= RenderImageReflections(DPGIndex);
 
 			// Render subsurface scattering.
 			bSceneColorDirty |= RenderSubsurfaceScattering(DPGIndex);
-#endif
 
 			// Render post process effects that affect lighting only
 			bSceneColorDirty |= RenderPostProcessEffects(DPGIndex, TRUE);
 		}
+#endif
 
 		if(ShouldRenderFog(ViewFamily.ShowFlags))
 		{
@@ -2530,8 +2532,16 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 		if(bRenderUnlitTranslucency)
 		{
+#if UE3_RETAIL_TD
+			if (RenderDistortion(DPGIndex))
+			{
+				RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
+				bSceneColorDirty = TRUE;
+			}
+#else
 			// Distortion pass
 			bSceneColorDirty |= RenderDistortion(DPGIndex);
+#endif
 		}
 
 		// Only resolve here if scene color is dirty and we don't need to resolve at the end of each DPG
@@ -2846,6 +2856,9 @@ void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 		GSceneRenderTargets.ResolveSceneColor(FResolveRect(0, 0, FamilySizeX, FamilySizeY));
 	}
 
+#if UE3_RETAIL_TD
+	GSceneRenderTargets.BeginFinalPostProcess();
+#endif
 	// post process effects pass for post process DPGs
 	RenderPostProcessEffects(SDPG_PostProcess);
 	
@@ -2885,6 +2898,9 @@ void FSceneRenderer::RenderFinish(UBOOL bDeferPrePostProcessResolve)
 
 	// Save the actor and primitive visibility states for the game thread.
 	SaveVisibilityState();
+#if UE3_RETAIL_TD
+	GSceneRenderTargets.EndFinalPostProcess();
+#endif
 	
 #if WITH_REALD
 	UBOOL bDoStereo = FALSE;
