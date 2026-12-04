@@ -10,6 +10,9 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3OpenALSource openal-soft-1.23.1.tar.gz
         "https://codeload.github.com/kcat/openal-soft/tar.gz/d3875f333fb6abe2f39d82caca329414871ae53b"
         395f7f3906455594e8d15df7f017d85d7f521d261c52a7756d85d6867182be51)
+    cmake_language(CALL "${callback}" UE3MojoShaderSource mojoshader-ad5dff8.tar.gz
+        "https://codeload.github.com/icculus/mojoshader/tar.gz/ad5dff84830c2863c841f4b1f4e3df78c705b383"
+        728ff9098115059c4012895b7a85065688c857fdadf9fbc04484fec8c7be3081 SOURCE_SUBDIR profiles)
     cmake_language(CALL "${callback}" UE3LibXml2Source libxml2-2.15.4.tar.xz
         "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz"
         98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821)
@@ -18,7 +21,7 @@ endfunction()
 function(ue3_use_cached_source name archive url sha256)
     set(path "${UE3_DEPENDENCIES_DIR}/source/${archive}")
     if(NOT EXISTS "${path}")
-        message(FATAL_ERROR "Missing ${archive}. Run Build.cmd setup before configuring.")
+        message(FATAL_ERROR "Missing ${archive}. Run dependency setup before configuring.")
     endif()
     FetchContent_Declare(${name} URL "${path}" URL_HASH "SHA256=${sha256}"
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE ${ARGN})

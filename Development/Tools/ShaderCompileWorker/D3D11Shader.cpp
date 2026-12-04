@@ -4,16 +4,14 @@
 
 #include "ShaderCompileWorker.h"
 #include <d3d11.h>
-#include <d3dx11.h>
-#include <d3d11Shader.h>
-#include "D3Dcompiler.h"
+#include <d3d11shader.h>
+#include <d3dcompiler.h>
 
 const BYTE D3D11ShaderCompileWorkerInputVersion = 0;
 const BYTE D3D11ShaderCompileWorkerOutputVersion = 0;
-const UINT REQUIRED_D3DX11_SDK_VERSION = 43;
 
 /**
- * An implementation of the D3DX include interface to access a FShaderCompilerEnvironment.
+ * An HLSL include resolver to access a FShaderCompilerEnvironment.
  */
 class FD3D11IncludeEnvironment : public ID3DInclude
 {
@@ -30,7 +28,7 @@ public:
 			{
 				bFoundInclude = true;
 				const UINT DataLength = (UINT)Includes[IncludeIndex].IncludeFile.size();
-				CHAR* OutData = new CHAR[DataLength];
+				BYTE* OutData = new BYTE[DataLength];
 				memcpy(OutData, Includes[IncludeIndex].IncludeFile.c_str(), DataLength);
 				*Data = OutData;
 				*Bytes = DataLength;
@@ -50,12 +48,12 @@ public:
 			}
 		}
 
-		return bFoundInclude ? S_OK : S_FALSE;
+		return bFoundInclude ? S_OK : HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
 	}
 
 	STDMETHOD(Close)(LPCVOID Data)
 	{
-		delete [] Data;
+		delete [] static_cast<const BYTE*>(Data);
 		return S_OK;
 	}
 
@@ -68,51 +66,9 @@ private:
 	string IncludePath;
 };
 
-/**
- * This wraps D3DX11CompileFromMemory in a __try __except block to catch occasional crashes in the function.
- */
-static HRESULT D3D11SafeCompileShader(
-	LPCSTR SourceFileName,
-	LPCSTR pSrcData,
-	UINT srcDataLen,
-	const D3D_SHADER_MACRO* Defines,
-	ID3DInclude* pInclude,
-	LPCSTR pFunctionName,
-	LPCSTR pProfile,
-	DWORD Flags,
-	ID3DBlob** ppShader,
-	ID3DBlob** ppErrorMsgs
-	)
-{
-	__try
-	{
-		return D3DX11CompileFromMemory(
-			pSrcData,
-			srcDataLen,
-			SourceFileName,
-			Defines,
-			pInclude,
-			pFunctionName,
-			pProfile,
-			Flags,
-			0,
-			NULL,
-			ppShader,
-			ppErrorMsgs,
-			NULL
-			);
-	}
-	__except(EXCEPTION_EXECUTE_HANDLER)
-	{
-		ERRORF(TEXT("D3DXCompileShader threw an exception"));
-		return E_FAIL;
-	}
-}
-
 bool D3D11CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT& Offset, vector<BYTE>& OutputData)
 {
 	CHECKF(InputVersion == D3D11ShaderCompileWorkerInputVersion, TEXT("Wrong job version for D3D11 shader"));
-	CHECKF(D3DX11_SDK_VERSION == REQUIRED_D3DX11_SDK_VERSION, TEXT("Compiled with wrong DX SDK, June 2010 DX SDK required"));
 
 	string SourceFileName;
 	ParseAnsiString(WorkerInput, Offset, SourceFileName);
@@ -166,15 +122,16 @@ bool D3D11CompileShader(BYTE InputVersion, const vector<BYTE>& WorkerInput, UINT
 	ID3DBlob* ShaderByteCode = NULL;
 	ID3DBlob* Errors = NULL;
 
-	HRESULT hr = D3D11SafeCompileShader(
-		SourceFileName.c_str(),
+	HRESULT hr = D3DCompile(
 		SourceFile.c_str(),
-		(UINT)SourceFile.size(),
+		SourceFile.size(),
+		SourceFileName.c_str(),
 		&Macros.front(),
 		&IncludeEnvironment,
 		FunctionName.c_str(),
 		ShaderProfile.c_str(),
 		CompileFlags,
+		0,
 		&ShaderByteCode,
 		&Errors
 		);
