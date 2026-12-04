@@ -7,7 +7,11 @@
 #include "EngineAnimClasses.h"
 #include "UnAnimTree.h"
 
+IMPLEMENT_CLASS(UAnimTree);
+
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
 static_assert(sizeof(UAnimTree) == 0x17c);
 static_assert(offsetof(UAnimTree,PriorityList) == 0xe4);
 static_assert(offsetof(UAnimTree,SkelControlLists) == 0xfc);
@@ -112,6 +116,127 @@ void AdvanceGroupNode(UAnimNodeSequence& Node,FLOAT GroupDelta,FLOAT DeltaSecond
 		Node.AdvanceBy(MoveDelta,DeltaSeconds,&Node == Group.NotifyMaster);
 	}
 }
+}
+
+namespace
+{
+const Native* FindRetailAnimTreeNative(const TCHAR* Name)
+{
+	struct FEntry
+	{
+		const TCHAR* Name;
+		Native Callback;
+	};
+	static const FEntry Entries[] = {
+#define RETAIL_ANIM_TREE_NATIVE(Function) {TEXT("intUAnimTree" #Function), static_cast<Native>(&UAnimTree::Function)}
+		RETAIL_ANIM_TREE_NATIVE(execGetGroupIndex),
+		RETAIL_ANIM_TREE_NATIVE(execSetGroupRateScale),
+		RETAIL_ANIM_TREE_NATIVE(execGetGroupRelativePosition),
+		RETAIL_ANIM_TREE_NATIVE(execForceGroupRelativePosition),
+		RETAIL_ANIM_TREE_NATIVE(execGetGroupNotifyMaster),
+		RETAIL_ANIM_TREE_NATIVE(execGetGroupSynchMaster),
+		RETAIL_ANIM_TREE_NATIVE(execSetAnimGroupForNode),
+		RETAIL_ANIM_TREE_NATIVE(execFindMorphNode),
+		RETAIL_ANIM_TREE_NATIVE(execFindSkelControl),
+#undef RETAIL_ANIM_TREE_NATIVE
+	};
+	for (const FEntry& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailAnimTreeRegistrant(INT& Lookup)
+{
+	UAnimTree::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRetailAnimTreeNative);
+}
+
+UBOOL UAnimTree::SetAnimGroupForNode(UAnimNodeSequence* SeqNode, FName GroupName, UBOOL bCreateIfNotFound)
+{
+	if (!SeqNode)
+	{
+		return FALSE;
+	}
+	if (SeqNode->SynchGroupName == GroupName)
+	{
+		return TRUE;
+	}
+
+	const INT PreviousGroupIndex = GetGroupIndex(SeqNode->SynchGroupName);
+	if (PreviousGroupIndex != INDEX_NONE)
+	{
+		FAnimGroup& Previous = AnimGroups(PreviousGroupIndex);
+		SeqNode->SynchGroupName = NAME_None;
+		Previous.SeqNodes.RemoveItem(SeqNode);
+		const UBOOL bRemovesSynchMaster = Previous.SynchMaster == SeqNode;
+		const UBOOL bRemovesNotifyMaster = Previous.NotifyMaster == SeqNode;
+		if (bRemovesSynchMaster)
+		{
+			Previous.SynchMaster = NULL;
+		}
+		if (bRemovesNotifyMaster)
+		{
+			Previous.NotifyMaster = NULL;
+		}
+		if (bRemovesSynchMaster || bRemovesNotifyMaster)
+		{
+			UpdateGroupMasters(Previous);
+		}
+	}
+
+	if (GroupName != NAME_None)
+	{
+		INT GroupIndex = GetGroupIndex(GroupName);
+		if (GroupIndex == INDEX_NONE && bCreateIfNotFound)
+		{
+			GroupIndex = AnimGroups.AddZeroed();
+			AnimGroups(GroupIndex).GroupName = GroupName;
+			AnimGroups(GroupIndex).RateScale = 1.f;
+		}
+		if (GroupIndex != INDEX_NONE)
+		{
+			SeqNode->SynchGroupName = GroupName;
+			AnimGroups(GroupIndex).SeqNodes.AddUniqueItem(SeqNode);
+			if (SeqNode->AnimSeq && SeqNode->bSynchronize)
+			{
+				SeqNode->SetPosition(SeqNode->FindGroupPosition(GetGroupRelativePosition(GroupName)), FALSE);
+			}
+		}
+	}
+
+	return SeqNode->SynchGroupName == GroupName;
+}
+
+void UAnimTree::ForceGroupRelativePosition(FName GroupName, FLOAT RelativePosition)
+{
+	for (INT GroupIndex = 0; GroupIndex < AnimGroups.Num(); ++GroupIndex)
+	{
+		FAnimGroup& Group = AnimGroups(GroupIndex);
+		if (Group.GroupName == GroupName)
+		{
+			for (INT NodeIndex = 0; NodeIndex < Group.SeqNodes.Num(); ++NodeIndex)
+			{
+				UAnimNodeSequence* Node = Group.SeqNodes(NodeIndex);
+				if (Node && Node->AnimSeq && Node->bSynchronize)
+				{
+					Node->SetPosition(Node->FindGroupPosition(RelativePosition), FALSE);
+				}
+			}
+			return;
+		}
+	}
+}
+
+FLOAT UAnimTree::GetGroupRelativePosition(FName GroupName)
+{
+	const UAnimNodeSequence* Master = GetGroupSynchMaster(GroupName);
+	return Master ? Master->GetGroupRelativePosition() : 0.f;
 }
 
 void UAnimTree::InitAnim(USkeletalMeshComponent* MeshComp,UAnimNodeBlendBase* Parent)
@@ -783,3 +908,51 @@ UAnimTree* UAnimTree::CopyAnimTree(UObject* NewTreeOuter, UBOOL bAcceptPooled)
 	return NewTree;
 }
 #endif
+
+
+UAnimNodeSequence* UAnimTree::GetGroupSynchMaster(FName GroupName)
+{
+	INT const GroupIndex = GetGroupIndex(GroupName);
+	if( GroupIndex != INDEX_NONE )
+	{
+		return AnimGroups(GroupIndex).SynchMaster;
+	}
+
+	return NULL;
+}
+
+UAnimNodeSequence* UAnimTree::GetGroupNotifyMaster(FName GroupName)
+{
+	INT const GroupIndex = GetGroupIndex(GroupName);
+	if( GroupIndex != INDEX_NONE )
+	{
+		return AnimGroups(GroupIndex).NotifyMaster;
+	}
+
+	return NULL;
+}
+
+void UAnimTree::SetGroupRateScale(FName GroupName, FLOAT NewRateScale)
+{
+	INT const GroupIndex = GetGroupIndex(GroupName);
+	if( GroupIndex != INDEX_NONE )
+	{
+		AnimGroups(GroupIndex).RateScale = NewRateScale;
+	}
+}
+
+INT UAnimTree::GetGroupIndex(FName GroupName)
+{
+	if( GroupName != NAME_None )
+	{
+		for(INT GroupIdx=0; GroupIdx<AnimGroups.Num(); GroupIdx++ )
+		{
+			if( AnimGroups(GroupIdx).GroupName == GroupName )
+			{
+				return GroupIdx;
+			}
+		}
+	}
+
+	return INDEX_NONE;
+}

@@ -3167,6 +3167,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("Total Size:%d(%0.2f KB, %0.2f MB)"), TotalSize, TotalSize/1024.f, TotalSize/1024.f/1024.f);
 		return TRUE;
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else if(ParseCommand(&Cmd,TEXT("LISTANIMTREES")))
 	{
 		bAlphaSort = ParseParam( Cmd, TEXT("ALPHASORT") );
@@ -3196,6 +3197,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("Total Size:%d(%0.2f KB)"), TotalSize, TotalSize/1024.f);
 		return TRUE;
 	}
+#endif
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	else if(ParseCommand(&Cmd,TEXT("LISTPARTICLESYSTEMS")))
 	{

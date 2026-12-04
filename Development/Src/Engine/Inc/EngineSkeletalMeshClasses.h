@@ -46,13 +46,15 @@ public:
     FVector RelativeLocation;
     FRotator RelativeRotation;
     FVector RelativeScale;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || defined(UE3_RETAIL_NATIVE_LOOKUP)
     class USkeletalMesh* PreviewSkelMesh;
 #endif // WITH_EDITORONLY_DATA
     class USkeletalMeshComponent* PreviewSkelComp;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || defined(UE3_RETAIL_NATIVE_LOOKUP)
     class UStaticMesh* PreviewStaticMesh;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     class UParticleSystem* PreviewParticleSystem;
+#endif
 #endif // WITH_EDITORONLY_DATA
     //## END PROPS SkeletalMeshSocket
 

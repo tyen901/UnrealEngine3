@@ -27,7 +27,6 @@ using namespace OC3Ent;
 using namespace Face;
 #endif
 
-IMPLEMENT_CLASS(USkeletalMeshSocket);
 IMPLEMENT_CLASS(ASkeletalMeshActor);
 IMPLEMENT_CLASS(ASkeletalMeshCinematicActor);
 IMPLEMENT_CLASS(ASkeletalMeshActorMAT);
@@ -861,29 +860,6 @@ void USkeletalMesh::DebugVerifySkeletalMeshLOD()
  * @param bStripLargeEditorData If TRUE, data used in the editor, but large enough to bloat download sizes, will be removed
  */
 /** 
- *	Find a socket object in this SkeletalMesh by name. 
- *	Entering NAME_None will return NULL. If there are multiple sockets with the same name, will return the first one.
- */
-USkeletalMeshSocket* USkeletalMesh::FindSocket(FName InSocketName)
-{
-	if(InSocketName == NAME_None)
-	{
-		return NULL;
-	}
-
-	for(INT i=0; i<Sockets.Num(); i++)
-	{
-		USkeletalMeshSocket* Socket = Sockets(i);
-		if(Socket && Socket->SocketName == InSocketName)
-		{
-			return Socket;
-		}
-	}
-
-	return NULL;
-}
-
-/** 
 * GetRefPoseMatrix 
 */
 void USkeletalMesh::InitClothingLod()
@@ -980,78 +956,6 @@ void USkeletalMesh::InitClothingLod()
 	ClothingAssets.AddZeroed();
 #endif
 }
-/*-----------------------------------------------------------------------------
-USkeletalMeshSocket
------------------------------------------------------------------------------*/
-
-/** 
-* Utility that returns the current matrix for this socket. Returns false if socket was not valid (bone not found etc) 
-*/
-UBOOL USkeletalMeshSocket::GetSocketMatrix(FMatrix& OutMatrix, class USkeletalMeshComponent* SkelComp) const
-{
-	INT BoneIndex = SkelComp->MatchRefBone(BoneName);
-	if(BoneIndex != INDEX_NONE)
-	{
-		FMatrix BoneMatrix = SkelComp->GetBoneMatrix(BoneIndex);
-		FRotationTranslationMatrix RelSocketMatrix( RelativeRotation, RelativeLocation );
-		OutMatrix = RelSocketMatrix * BoneMatrix;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-/** 
-*	Utility that returns the current matrix for this socket with an offset. Returns false if socket was not valid (bone not found etc) 
- *	
- *	@param	OutMatrix		The resulting socket matrix
- *	@param	SkelComp		The skeletal mesh component that the socket comes from
- *	@param	InOffset		The additional offset to apply to the socket location
- *	@param	InRotation		The additional rotation to apply to the socket rotation
- *
- *	@return	UBOOL			TRUE if successful, FALSE if not
- */
-UBOOL USkeletalMeshSocket::GetSocketMatrixWithOffset(FMatrix& OutMatrix, class USkeletalMeshComponent* SkelComp, const FVector& InOffset, const FRotator& InRotation) const
-{
-	INT BoneIndex = SkelComp->MatchRefBone(BoneName);
-	if(BoneIndex != INDEX_NONE)
-	{
-		FMatrix BoneMatrix = SkelComp->GetBoneMatrix(BoneIndex);
-		FRotationTranslationMatrix RelSocketMatrix(RelativeRotation, RelativeLocation);
-		FRotationTranslationMatrix RelOffsetMatrix(InRotation, InOffset);
-		OutMatrix = RelOffsetMatrix * RelSocketMatrix * BoneMatrix;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-/** 
- *	Utility that returns the current position of this socket with an offset. Returns false if socket was not valid (bone not found etc)
- *	
- *	@param	OutPosition		The resulting position
- *	@param	SkelComp		The skeletal mesh component that the socket comes from
- *	@param	InOffset		The additional offset to apply to the socket location
- *	@param	InRotation		The additional rotation to apply to the socket rotation
- *
- *	@return	UBOOL			TRUE if successful, FALSE if not
- */
-UBOOL USkeletalMeshSocket::GetSocketPositionWithOffset(FVector& OutPosition, class USkeletalMeshComponent* SkelComp, const FVector& InOffset, const FRotator& InRotation) const
-{
-	INT BoneIndex = SkelComp->MatchRefBone(BoneName);
-	if(BoneIndex != INDEX_NONE)
-	{
-		FMatrix BoneMatrix = SkelComp->GetBoneMatrix(BoneIndex);
-		FRotationTranslationMatrix RelSocketMatrix(RelativeRotation, RelativeLocation);
-		FRotationTranslationMatrix RelOffsetMatrix(InRotation, InOffset);
-		FMatrix SocketMatrix = RelOffsetMatrix * RelSocketMatrix * BoneMatrix;
-		OutPosition = SocketMatrix.GetOrigin();
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
 /*-----------------------------------------------------------------------------
 	ASkeletalMeshActor
 -----------------------------------------------------------------------------*/

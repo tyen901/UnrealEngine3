@@ -2028,7 +2028,9 @@ public:
     class UAnimNode* FindAnimNode(FName InNodeName);
     virtual void PlayAnim(UBOOL bLoop=FALSE,FLOAT Rate=1.000000,FLOAT StartTime=0.000000);
     virtual void StopAnim();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void ReplayAnim();
+#endif
     DECLARE_FUNCTION(execFindAnimNode)
     {
         P_GET_NAME(InNodeName);
@@ -2048,11 +2050,13 @@ public:
         P_FINISH;
         this->StopAnim();
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execReplayAnim)
     {
         P_FINISH;
         this->ReplayAnim();
     }
+#endif
     void eventOnCeaseRelevant()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_OnCeaseRelevant),NULL);
@@ -2078,7 +2082,9 @@ public:
 	/** Deferred Initialization, called only when the node is relevant in the tree. */
 	virtual void DeferredInitAnim() {}
 	/** Call DeferredInitAnim() if the node required it. Recurses through the Tree. Increase UAnimNode::CurrentSeachTag before calling. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void CallDeferredInitAnim();
+#endif
 
 	/** AnimSets have been updated, update all animations */
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -2096,7 +2102,9 @@ public:
 	/** 
 	 *  Called when we need to reset our values to the source. This is called on a node that already has all pointers set up correctly
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void ResetAnimNodeToSource(UAnimNode *SourceNode);
+#endif
 
 	/**
 	 *	Update this node, then call TickAnim on all children.
@@ -2127,7 +2135,9 @@ public:
 	/** Return an array with all UAnimNodeSequence childs, including this node. */
 	void GetAnimSeqNodes(TArray<UAnimNodeSequence*>& Nodes, FName InSynchGroupName=NAME_None);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void BuildParentNodesArray();
+#endif
 	/** Used for building array of AnimNodes in 'tick' order - that is, all parents of a node are added to array before it. */
 	virtual void BuildTickArray(TArray<UAnimNode*>& OutTickArray) {}
 
@@ -2181,8 +2191,10 @@ public:
 	virtual void SetPosition( FLOAT NewTime, UBOOL bFireNotifies ) {}
 
 	/** Override these functions to disable loading of editor only nodes */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual UBOOL NeedsLoadForClient() const;
 	virtual UBOOL NeedsLoadForServer() const;
+#endif
 
 	/// ANIMTREE EDITOR
 
@@ -2306,10 +2318,14 @@ public:
 
     virtual void PlayAnim(UBOOL bLoop=FALSE,FLOAT Rate=1.000000,FLOAT StartTime=0.000000);
     virtual void StopAnim();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void ReplayAnim();
+#endif
     DECLARE_ABSTRACT_CLASS(UAnimNodeBlendBase,UAnimNode,0,Engine)
 	/** Call DeferredInitAnim() if the node required it. Recurses through the Tree. Increase UAnimNode::CurrentSeachTag before calling. */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void CallDeferredInitAnim();
+#endif
 
 	// UAnimNode interface
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -2318,7 +2334,9 @@ public:
 #endif
 	virtual	void TickAnim(FLOAT DeltaSeconds);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void BuildParentNodesArray();
+#endif
 	virtual void BuildTickArray(TArray<UAnimNode*>& OutTickArray);
 
 	FLOAT	GetBlendWeight(FLOAT ChildWeight);
@@ -2845,7 +2863,9 @@ public:
 #endif
     virtual void PlayAnim(UBOOL bLoop=FALSE,FLOAT InRate=1.000000,FLOAT StartTime=0.000000);
     virtual void StopAnim();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void ReplayAnim();
+#endif
     virtual void SetPosition(FLOAT NewTime,UBOOL bFireNotifies);
     virtual FLOAT GetNormalizedPosition() const;
     virtual FLOAT FindGroupRelativePosition(FLOAT GroupRelativePosition) const;
@@ -2943,7 +2963,9 @@ public:
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void DeferredInitAnim();
 #endif
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void ResetAnimNodeToSource(UAnimNode *SourceNode);
+#endif
     virtual UBOOL GetCachedResults(FBoneAtomArray& OutAtoms, FBoneAtom& OutRootMotionDelta, INT& bOutHasRootMotion, FCurveKeyArray& OutCurveKeys, INT NumDesiredBones);
     virtual UBOOL ShouldSaveCachedResults();
 	void ConditionalClearCachedData();
@@ -3143,7 +3165,9 @@ public:
 
 	// AnimNode interface
 	virtual void InitAnim( USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void ResetAnimNodeToSource(UAnimNode *SourceNode);
+#endif
 	virtual	void TickAnim(FLOAT DeltaSeconds);
 
 	// AnimTree editor interface
@@ -3823,14 +3847,18 @@ public:
 
     class USkelControlBase* FindSkelControl(FName InControlName);
     class UMorphNodeBase* FindMorphNode(FName InNodeName);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void SetUseSavedPose(UBOOL bUseSaved);
+#endif
     UBOOL SetAnimGroupForNode(class UAnimNodeSequence* SeqNode,FName GroupName,UBOOL bCreateIfNotFound=FALSE);
     class UAnimNodeSequence* GetGroupSynchMaster(FName GroupName);
     class UAnimNodeSequence* GetGroupNotifyMaster(FName GroupName);
     void ForceGroupRelativePosition(FName GroupName,FLOAT RelativePosition);
     FLOAT GetGroupRelativePosition(FName GroupName);
     void SetGroupRateScale(FName GroupName,FLOAT NewRateScale);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT GetGroupRateScale(FName GroupName);
+#endif
     INT GetGroupIndex(FName GroupName);
     DECLARE_FUNCTION(execFindSkelControl)
     {
@@ -3844,12 +3872,14 @@ public:
         P_FINISH;
         *(class UMorphNodeBase**)Result=this->FindMorphNode(InNodeName);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetUseSavedPose)
     {
         P_GET_UBOOL(bUseSaved);
         P_FINISH;
         this->SetUseSavedPose(bUseSaved);
     }
+#endif
     DECLARE_FUNCTION(execSetAnimGroupForNode)
     {
         P_GET_OBJECT(UAnimNodeSequence,SeqNode);
@@ -3890,12 +3920,14 @@ public:
         P_FINISH;
         this->SetGroupRateScale(GroupName,NewRateScale);
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execGetGroupRateScale)
     {
         P_GET_NAME(GroupName);
         P_FINISH;
         *(FLOAT*)Result=this->GetGroupRateScale(GroupName);
     }
+#endif
     DECLARE_FUNCTION(execGetGroupIndex)
     {
         P_GET_NAME(GroupName);
@@ -3903,12 +3935,16 @@ public:
         *(INT*)Result=this->GetGroupIndex(GroupName);
     }
     DECLARE_CLASS(UAnimTree,UAnimNodeBlendBase,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void    PostLoad();
 	virtual void	PostAnimNodeInstance(UAnimNode* SourceNode, TMap<UAnimNode*,UAnimNode*>& SrcToDestNodeMap);
 	virtual void    ResetAnimNodeToSource(UAnimNode *SourceNode);
+#endif
 
 	virtual void	InitAnim(USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void	GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
+#endif
 
 	/** Optimisation way to see if this is a UAnimTree */
 	virtual UAnimTree* GetAnimTree() { return this; }
@@ -3975,7 +4011,9 @@ public:
 	 *  Custom Serialize function
 	 *  This function will save some information we can use in InitAnimTree
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void Serialize( FArchive& Ar );
+#endif
 };
 
 struct FAnimInfo
@@ -5165,11 +5203,15 @@ AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetSkelControlScale);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetMorphWeight);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetAnimWeights);
 AUTOGENERATE_FUNCTION(UAnimNotify_Trails,-1,execGetNumSteps);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimNode,-1,execReplayAnim);
+#endif
 AUTOGENERATE_FUNCTION(UAnimNode,-1,execStopAnim);
 AUTOGENERATE_FUNCTION(UAnimNode,-1,execPlayAnim);
 AUTOGENERATE_FUNCTION(UAnimNode,-1,execFindAnimNode);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimNodeBlendBase,-1,execReplayAnim);
+#endif
 AUTOGENERATE_FUNCTION(UAnimNodeBlendBase,-1,execStopAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeBlendBase,-1,execPlayAnim);
 AUTOGENERATE_FUNCTION(UAnimNode_MultiBlendPerBone,-1,execSetMaskWeight);
@@ -5205,14 +5247,18 @@ AUTOGENERATE_FUNCTION(UAnimNodeSynch,-1,execGetMasterNodeOfGroup);
 AUTOGENERATE_FUNCTION(UAnimNodeSynch,-1,execRemoveNodeFromGroup);
 AUTOGENERATE_FUNCTION(UAnimNodeSynch,-1,execAddNodeToGroup);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execGetGroupIndex);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execGetGroupRateScale);
+#endif
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execSetGroupRateScale);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execGetGroupRelativePosition);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execForceGroupRelativePosition);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execGetGroupNotifyMaster);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execGetGroupSynchMaster);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execSetAnimGroupForNode);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execSetUseSavedPose);
+#endif
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execFindMorphNode);
 AUTOGENERATE_FUNCTION(UAnimTree,-1,execFindSkelControl);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execSetRootBoneRotationOption);
@@ -5225,7 +5271,9 @@ AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execFindGroupPosition);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execFindGroupRelativePosition);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execGetNormalizedPosition);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execSetPosition);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execReplayAnim);
+#endif
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execStopAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execPlayAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execSetAnim);
@@ -5399,7 +5447,9 @@ FNativeFunctionLookup GEngineUAnimNotify_TrailsNatives[] =
 
 FNativeFunctionLookup GEngineUAnimNodeNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimNode, execReplayAnim)
+#endif
 	MAP_NATIVE(UAnimNode, execStopAnim)
 	MAP_NATIVE(UAnimNode, execPlayAnim)
 	MAP_NATIVE(UAnimNode, execFindAnimNode)
@@ -5408,7 +5458,9 @@ FNativeFunctionLookup GEngineUAnimNodeNatives[] =
 
 FNativeFunctionLookup GEngineUAnimNodeBlendBaseNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimNodeBlendBase, execReplayAnim)
+#endif
 	MAP_NATIVE(UAnimNodeBlendBase, execStopAnim)
 	MAP_NATIVE(UAnimNodeBlendBase, execPlayAnim)
 	{NULL, NULL}
@@ -5504,14 +5556,18 @@ FNativeFunctionLookup GEngineUAnimNodeSynchNatives[] =
 FNativeFunctionLookup GEngineUAnimTreeNatives[] = 
 { 
 	MAP_NATIVE(UAnimTree, execGetGroupIndex)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimTree, execGetGroupRateScale)
+#endif
 	MAP_NATIVE(UAnimTree, execSetGroupRateScale)
 	MAP_NATIVE(UAnimTree, execGetGroupRelativePosition)
 	MAP_NATIVE(UAnimTree, execForceGroupRelativePosition)
 	MAP_NATIVE(UAnimTree, execGetGroupNotifyMaster)
 	MAP_NATIVE(UAnimTree, execGetGroupSynchMaster)
 	MAP_NATIVE(UAnimTree, execSetAnimGroupForNode)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimTree, execSetUseSavedPose)
+#endif
 	MAP_NATIVE(UAnimTree, execFindMorphNode)
 	MAP_NATIVE(UAnimTree, execFindSkelControl)
 	{NULL, NULL}
@@ -5529,7 +5585,9 @@ FNativeFunctionLookup GEngineUAnimNodeSequenceNatives[] =
 	MAP_NATIVE(UAnimNodeSequence, execFindGroupRelativePosition)
 	MAP_NATIVE(UAnimNodeSequence, execGetNormalizedPosition)
 	MAP_NATIVE(UAnimNodeSequence, execSetPosition)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(UAnimNodeSequence, execReplayAnim)
+#endif
 	MAP_NATIVE(UAnimNodeSequence, execStopAnim)
 	MAP_NATIVE(UAnimNodeSequence, execPlayAnim)
 	MAP_NATIVE(UAnimNodeSequence, execSetAnim)

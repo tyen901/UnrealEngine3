@@ -1134,6 +1134,9 @@
     <ClCompile Include="Src\UnSkeletalMeshSceneProxy.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnSkeletalMeshSocket.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnSkeletalMeshArchive.cpp">
       <Filter>Src</Filter>
     </ClCompile>

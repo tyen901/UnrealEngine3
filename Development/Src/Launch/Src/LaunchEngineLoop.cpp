@@ -2176,8 +2176,10 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	GShouldTraceFaceFX = ParseParam ( CmdLine, TEXT("DEBUGFACEFX") );
 #endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	extern UBOOL GShouldTraceAnimationUsage;
 	GShouldTraceAnimationUsage = ParseParam( CmdLine, TEXT("TRACEANIMUSAGE") );
+#endif
 
 #if XBOX
 	appInit( CmdLine, &::Log, NULL       , &Error, &GameWarn, &FileManager, new FCallbackEventObserver(), new FCallbackQueryDevice(), FConfigCacheIni::Factory );

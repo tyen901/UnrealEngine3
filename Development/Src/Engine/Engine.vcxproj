@@ -310,6 +310,7 @@
     <ClCompile Include="Src\UnSkeletalMesh.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshSceneProxy.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshArchive.cpp" />
+    <ClCompile Include="Src\UnSkeletalMeshSocket.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshCollision.cpp" />
     <ClCompile Include="Src\UnSkeletalComponentCollision.cpp" />
     <ClCompile Include="Src\UnSkeletalMeshMerge.cpp" />

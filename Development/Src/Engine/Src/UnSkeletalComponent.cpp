@@ -132,6 +132,128 @@ void DestroyFaceFXInstance(USkeletalMeshComponent& Component)
 
 IMPLEMENT_CLASS(USkeletalMeshComponent);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
+namespace
+{
+const Native* FindRetailSkeletalMeshComponentNative(const TCHAR* Name)
+{
+	struct FEntry
+	{
+		const TCHAR* Name;
+		Native Callback;
+	};
+	static const FEntry Entries[] = {
+#define RETAIL_SKELETAL_COMPONENT_NATIVE(Function) 	{TEXT("intUSkeletalMeshComponent" #Function), static_cast<Native>(&USkeletalMeshComponent::Function)}
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetFaceFXRegisterEx),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetFaceFXRegister),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetFaceFXRegister),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execDeclareFaceFXRegister),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execIsPlayingFaceFXAnim),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execStopFaceFXAnim),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execPlayFaceFXAnim),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBonesWithinRadius),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execUpdateAnimations),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execForceSkelUpdate),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execUpdateRBBonesFromSpaceBases),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetHasPhysicsAssetInstance),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindBodyInstanceNamed),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindConstraintBoneName),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindConstraintIndex),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execInitSkelControls),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execUpdateParentBoneMap),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetParentAnimComponent),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetAnimTreeTemplate),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindClosestBone),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execTransformFromBoneSpace),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execTransformToBoneSpace),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBoneAxis),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBoneNames),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetParentBone),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBoneMatrix),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execMatchRefBone),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBoneLocation),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetBoneQuaternion),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindMorphNode),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindSkelControl),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAllAnimNodes),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindAnimNode),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindMorphTarget),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execRestoreSavedAnimSets),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSaveAnimSets),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindAnimSequence),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothValidBounds),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execEnableClothValidBounds),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAttachClothToCollidingShapes),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothVelocity),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothPosition),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothSleep),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothThickness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothTearFactor),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothStretchingStiffness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothSolverIterations),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothSleepLinearVelocity),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothPressure),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothFriction),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothFlags),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothDampingCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothCollisionResponseCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothBendingStiffness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothAttachmentTearFactor),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothAttachmentResponseCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothThickness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothTearFactor),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothStretchingStiffness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothSolverIterations),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothSleepLinearVelocity),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothPressure),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothFriction),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothFlags),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothDampingCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothCollisionResponseCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothBendingStiffness),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothAttachmentTearFactor),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetClothAttachmentResponseCoefficient),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAddImpulseAtClothPos),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execResetClothVertsToRefPose),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetAttachClothVertsToBaseBody),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothExternalForce),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execUpdateClothParams),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetClothFrozen),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetEnableClothSimulation),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetForceRefPose),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetPhysicsAsset),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execSetSkeletalMesh),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAttachedComponents),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execIsComponentAttached),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execFindComponentAttachedToBone),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetSocketByName),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execGetSocketWorldLocationAndRotation),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAttachComponentToSocket),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execDetachComponent),
+		RETAIL_SKELETAL_COMPONENT_NATIVE(execAttachComponent),
+#undef RETAIL_SKELETAL_COMPONENT_NATIVE
+	};
+	for (const FEntry& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailSkeletalMeshComponentRegistrant(INT& Lookup)
+{
+	USkeletalMeshComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRetailSkeletalMeshComponentNative);
+}
+#endif
+
+
 /** Whether to show drop rates for skeletal mesh components using colored glow. */
 UBOOL GVisualizeSkeletalMeshTickOptimization = FALSE;
 
@@ -4817,6 +4939,21 @@ UMorphNodeBase* USkeletalMeshComponent::FindMorphNode(FName InNodeName)
  *	@param OutRotation (out) if not NULL, the rotator pointed to is set to the world space rotation of the socket
  *	@return whether or not the socket was found
  */
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+UBOOL USkeletalMeshComponent::GetSocketWorldLocationAndRotation(FName InSocketName, FVector& OutLocation, FRotator& OutRotation)
+{
+	USkeletalMeshSocket* Socket = SkeletalMesh ? SkeletalMesh->FindSocket(InSocketName) : NULL;
+	FMatrix SocketMatrix;
+	if (!Socket || !Socket->GetSocketMatrix(SocketMatrix, this))
+	{
+		return FALSE;
+	}
+
+	OutLocation = SocketMatrix.GetOrigin();
+	OutRotation = SocketMatrix.Rotator();
+	return TRUE;
+}
+#else
 UBOOL USkeletalMeshComponent::GetSocketWorldLocationAndRotation(FName InSocketName, FVector& OutLocation, FRotator* OutRotation, INT Space)
 {
 	if( SkeletalMesh )
@@ -4873,6 +5010,7 @@ UBOOL USkeletalMeshComponent::GetSocketWorldLocationAndRotation(FName InSocketNa
 
 	return false;
 }
+#endif
 
 
 /**
@@ -4976,11 +5114,18 @@ void USkeletalMeshComponent::execGetSocketWorldLocationAndRotation(FFrame& Stack
 {
 	P_GET_NAME(InSocketName);
 	P_GET_VECTOR_REF(OutLocation);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	P_GET_ROTATOR_REF(OutRotation);
+	P_FINISH;
+
+	*(UBOOL*)Result = GetSocketWorldLocationAndRotation(InSocketName, OutLocation, OutRotation);
+#else
 	P_GET_ROTATOR_REF(OutRotation); // optional
 	P_GET_INT_OPTX(Space, 0);
 	P_FINISH;
 
 	*(UBOOL*)Result = GetSocketWorldLocationAndRotation(InSocketName, OutLocation, pOutRotation, Space);
+#endif
 }
 IMPLEMENT_FUNCTION(USkeletalMeshComponent,INDEX_NONE,execGetSocketWorldLocationAndRotation);
 

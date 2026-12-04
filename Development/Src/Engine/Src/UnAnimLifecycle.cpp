@@ -939,10 +939,12 @@ void UAnimNodeSequence::PlayAnim(UBOOL bInLoop, FLOAT InRate, FLOAT StartTime)
 #endif
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeSequence::ReplayAnim()
 {
 	PlayAnim(bLooping, Rate, 0.f);
 }
+#endif
 
 void UAnimNodeSequence::StopAnim()
 {
@@ -1396,6 +1398,27 @@ void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
 	}
 }
 #endif
+
+void UAnimNode::GetAnimSeqNodes(TArray<UAnimNodeSequence*>& Nodes, FName InSynchGroupName)
+{
+	TArray<UAnimNode*> AllNodes;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	AllNodes.Reserve(64);
+	GetNodes(AllNodes, TRUE);
+#else
+	GetNodes(AllNodes);
+#endif
+
+	Nodes.Reserve(AllNodes.Num());
+	for (INT i = 0; i < AllNodes.Num(); i++)
+	{
+		UAnimNodeSequence* SeqNode = Cast<UAnimNodeSequence>(AllNodes(i));
+		if (SeqNode != NULL && (InSynchGroupName == NAME_None || InSynchGroupName == SeqNode->SynchGroupName))
+		{
+			Nodes.AddItem(SeqNode);
+		}
+	}
+}
 
 void UAnimNode::GetNodesInternal(TArray<UAnimNode*>& Nodes)
 {

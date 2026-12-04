@@ -7,6 +7,8 @@
 #include "EngineAnimClasses.h"
 #include "AnimationEncodingFormat.h"
 
+const FBoneAtom FBoneAtom::Identity(FQuat(0.f,0.f,0.f,1.f), FVector(0.f, 0.f, 0.f), 1.f);
+
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 namespace
 {

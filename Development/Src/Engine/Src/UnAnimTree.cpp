@@ -28,7 +28,6 @@ IMPLEMENT_CLASS(UAnimNodeScalePlayRate);
 IMPLEMENT_CLASS(UAnimNodeScaleRateBySpeed);
 IMPLEMENT_CLASS(UAnimNodePlayCustomAnim);
 IMPLEMENT_CLASS(UAnimNodeSlot);
-IMPLEMENT_CLASS(UAnimTree);
 IMPLEMENT_CLASS(UAnimNodeAdditiveBlending);
 IMPLEMENT_CLASS(UAnimNodeBlendByProperty);
 
@@ -729,9 +728,6 @@ static void CheckAtomOutput(FBoneAtomArray& Output, UAnimNode* Node)
 //////////// FBoneAtom ////////////////
 ///////////////////////////////////////
 
-// BoneAtom identity
-const FBoneAtom FBoneAtom::Identity(FQuat(0.f,0.f,0.f,1.f), FVector(0.f, 0.f, 0.f), 1.f);
-
 /**
 * Does a debugf of the contents of this BoneAtom.
 */
@@ -799,23 +795,6 @@ void UAnimNode::GetNodesByClass(TArray<UAnimNode*>& Nodes, UClass* BaseClass)
 	}
 }
 #endif
-
-/** Return an array with all UAnimNodeSequence childs, including this node. */
-void UAnimNode::GetAnimSeqNodes(TArray<UAnimNodeSequence*>& Nodes, FName InSynchGroupName)
-{
-	TArray<UAnimNode*> AllNodes;
-	GetNodes(AllNodes);
-
-	Nodes.Reserve(AllNodes.Num());
-	for (INT i = 0; i < AllNodes.Num(); i++)
-	{
-		UAnimNodeSequence* SeqNode = Cast<UAnimNodeSequence>(AllNodes(i));
-		if (SeqNode != NULL && (InSynchGroupName == NAME_None || InSynchGroupName == SeqNode->SynchGroupName))
-		{
-			Nodes.AddItem(SeqNode);
-		}
-	}
-}
 
 /** Returns TRUE if this node is a child of given Node */
 UBOOL UAnimNode::IsChildOf(UAnimNode* Node)
@@ -2348,6 +2327,7 @@ void UAnimNodeMirror::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& De
 //////////// UAnimTree ////////////////
 ///////////////////////////////////////
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimTree::PostLoad()
 {
 	Super::PostLoad();
@@ -2473,6 +2453,8 @@ void UAnimTree::PostAnimNodeInstance(UAnimNode* SourceNode, TMap<UAnimNode*,UAni
 	// let our instance know if our Template had its ParentNodeArray already built, so we can skip that.
 	bParentNodeArrayBuilt = SrcAnimTree->bParentNodeArrayBuilt;
 }
+
+#endif
 
 /** Utility function, to check if a node is relevant for synchronization group. */
 static inline UBOOL IsAnimNodeRelevantForSynchGroup(const UAnimNodeSequence* SeqNode)
@@ -2691,6 +2673,7 @@ void UAnimTree::UpdateAnimNodeSeqGroups(FLOAT DeltaSeconds)
  */
 #endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimTree::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
@@ -2811,38 +2794,10 @@ FLOAT UAnimTree::GetGroupRelativePosition(FName GroupName)
 }
 
 /** Returns the master node driving synchronization for this group. */
-UAnimNodeSequence* UAnimTree::GetGroupSynchMaster(FName GroupName)
-{
-	INT const GroupIndex = GetGroupIndex(GroupName);
-	if( GroupIndex != INDEX_NONE )
-	{
-		return AnimGroups(GroupIndex).SynchMaster;
-	}
-
-	return NULL;
-}
 
 /** Returns the master node driving notifications for this group. */
-UAnimNodeSequence* UAnimTree::GetGroupNotifyMaster(FName GroupName)
-{
-	INT const GroupIndex = GetGroupIndex(GroupName);
-	if( GroupIndex != INDEX_NONE )
-	{
-		return AnimGroups(GroupIndex).NotifyMaster;
-	}
-
-	return NULL;
-}
 
 /** Adjust the Rate Scale of a group */
-void UAnimTree::SetGroupRateScale(FName GroupName, FLOAT NewRateScale)
-{
-	INT const GroupIndex = GetGroupIndex(GroupName);
-	if( GroupIndex != INDEX_NONE )
-	{
-		AnimGroups(GroupIndex).RateScale = NewRateScale;
-	}
-}
 
 /** Get the Rate Scale of a group */
 FLOAT UAnimTree::GetGroupRateScale(FName GroupName)
@@ -2860,21 +2815,6 @@ FLOAT UAnimTree::GetGroupRateScale(FName GroupName)
  * Returns the index in the AnimGroups list of a given GroupName.
  * If group cannot be found, then INDEX_NONE will be returned.
  */
-INT UAnimTree::GetGroupIndex(FName GroupName)
-{
-	if( GroupName != NAME_None )
-	{
-		for(INT GroupIdx=0; GroupIdx<AnimGroups.Num(); GroupIdx++ )
-		{
-			if( AnimGroups(GroupIdx).GroupName == GroupName )
-			{
-				return GroupIdx;
-			}
-		}
-	}
-
-	return INDEX_NONE;
-}
 
 /** Used to return saved pose if desired.  */
 void UAnimTree::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys)
@@ -2963,6 +2903,8 @@ void UAnimTree::SetUseSavedPose(UBOOL bSavePose)
 		bUseSavedPose = FALSE;
 	}
 }
+
+#endif
 
 INT UAnimTree::GetPoolSize(void)
 {

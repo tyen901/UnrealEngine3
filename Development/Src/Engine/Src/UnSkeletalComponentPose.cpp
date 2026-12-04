@@ -1037,7 +1037,7 @@ FBoneAtom USkeletalMeshComponent::CalcComponentToFrameMatrix(INT BoneIndex, BYTE
 				FBoneAtom BaseTargetComponentToFrame;
 
 				// Check if the socket exists and grab the world location if possible
-				if( BaseSkelMesh->SkeletalMesh->FindSocket(OtherBoneName) == NULL || BaseSkelMesh->GetSocketWorldLocationAndRotation(OtherBoneName, BaseLocalTargetLocation, &BaseLocalTargetRotation) == FALSE )
+				if( BaseSkelMesh->SkeletalMesh->FindSocket(OtherBoneName) == NULL || BaseSkelMesh->GetSocketWorldLocationAndRotation(OtherBoneName, BaseLocalTargetLocation, BaseLocalTargetRotation) == FALSE )
 				{
 					// No socket, try to get the bone transform
 					INT const BoneIndex = BaseSkelMesh->MatchRefBone(OtherBoneName);

@@ -1237,7 +1237,11 @@ class USkeletalMeshComponent : public UMeshComponent
 	void AttachComponent(UActorComponent* Component,FName BoneName,FVector RelativeLocation = FVector(0,0,0),FRotator RelativeRotation = FRotator(0,0,0),FVector RelativeScale = FVector(1,1,1));
 	void DetachComponent(UActorComponent* Component);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	UBOOL GetSocketWorldLocationAndRotation(FName InSocketName, FVector& OutLocation, FRotator& OutRotation);
+#else
 	UBOOL GetSocketWorldLocationAndRotation(FName InSocketName, FVector& OutLocation, FRotator* OutRotation, INT Space=0);
+#endif
 	void AttachComponentToSocket(UActorComponent* Component,FName SocketName);
 
 	/**
@@ -1752,6 +1756,9 @@ public:
 	DECLARE_FUNCTION(execToggleInstanceVertexWeights);
 	DECLARE_FUNCTION(execSetHasPhysicsAssetInstance);
 	DECLARE_FUNCTION(execUpdateRBBonesFromSpaceBases);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	DECLARE_FUNCTION(execAddImpulseAtClothPos);
+#endif
 	DECLARE_FUNCTION(execPlayFaceFXAnim);
 	DECLARE_FUNCTION(execStopFaceFXAnim);
 	DECLARE_FUNCTION(execIsPlayingFaceFXAnim);
