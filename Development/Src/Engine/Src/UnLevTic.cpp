@@ -422,6 +422,9 @@ UBOOL AController::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 
 	if( Role==ROLE_Authority && TickType==LEVELTICK_All )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		TickPlayerVisibility(DeltaSeconds);
+#else
 		if( SightCounter < 0.0f )
 		{
 			if( IsProbing(NAME_EnemyNotVisible) )
@@ -441,6 +444,7 @@ UBOOL AController::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 		{
 			ShowSelf();
 		}
+#endif
 	}
 
 	if ( Pawn != NULL )
@@ -449,6 +453,26 @@ UBOOL AController::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 	}
 	return TRUE;
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void AController::TickPlayerVisibility(FLOAT DeltaSeconds)
+{
+	if (SightCounter < 0.f)
+	{
+		if (IsProbing(NAME_EnemyNotVisible))
+		{
+			CheckEnemyVisible();
+		}
+		SightCounter += 0.5f * SightCounterInterval * appSRand();
+		SightCounter += 0.75f * SightCounterInterval;
+	}
+	SightCounter -= DeltaSeconds;
+	if (Pawn != NULL && !Pawn->bHidden && !Pawn->bAmbientCreature)
+	{
+		ShowSelf();
+	}
+}
+#endif
 
 /** called on the server to force a physics update for a remotely controlled player that hasn't been sending timely updates */
 void APlayerController::ForcePositionUpdate()

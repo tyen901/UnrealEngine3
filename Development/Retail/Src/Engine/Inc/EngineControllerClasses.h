@@ -875,6 +875,9 @@ public:
 	virtual DWORD SeePawn(APawn *Other, UBOOL bMaySkipChecks = TRUE);
 	virtual DWORD LineOfSightTo(const AActor* Other, INT bUseLOSFlag=0, const FVector* chkLocation = NULL, UBOOL bTryAlternateTargetLoc = FALSE);
 	void CheckEnemyVisible();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void TickPlayerVisibility(FLOAT DeltaSeconds);
+#endif
 	virtual void HearNoise(AActor* NoiseMaker, FLOAT Loudness, FName NoiseType);
 
 	AActor* HandleSpecial(AActor *bestPath);
