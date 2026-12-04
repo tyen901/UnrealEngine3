@@ -2062,6 +2062,12 @@ public:
 #if UE3_RETAIL_TD
     virtual UBOOL CanSupportProperty(const UProperty* Property) const;
     UBOOL eventGetCustomPropertyValue(FUIProviderScriptFieldValue& PropertyValue, INT ArrayIndex);
+
+protected:
+    static void CollectDataBindingProperties(const UClass* SourceClass, TArray<UProperty*>& OutProperties);
+    static void AppendDataBindingFields(TArray<UProperty*>& Properties, TArray<FUIDataProviderField>& OutFields);
+
+public:
     DECLARE_ABSTRACT_CLASS(UUIPropertyDataProvider,UUIDataProvider,CLASS_Transient,Engine)
 #else
     UBOOL delegateCanSupportComplexPropertyType(class UProperty* UnsupportedProperty)
@@ -2086,6 +2092,10 @@ public:
 
     UBOOL BindProviderInstance(UObject* DataSourceInstance);
     UBOOL UnbindProviderInstance();
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    FString GenerateFillerData(const FString& Field) override;
     DECLARE_FUNCTION(execBindProviderInstance);
     DECLARE_FUNCTION(execUnbindProviderInstance);
     DECLARE_ABSTRACT_CLASS(UUIDynamicDataProvider,UUIPropertyDataProvider,CLASS_Transient,Engine)

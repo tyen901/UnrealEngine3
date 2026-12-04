@@ -67,28 +67,6 @@ void GetSettingsProviderFields(const TArray<UClass*>& Classes,
 		}
 	}
 }
-
-void AccumulateDataBoundProperties(UClass* SourceClass, TArray<UProperty*>& OutProperties)
-{
-	if (SourceClass != NULL)
-	{
-		for (UProperty* Property = SourceClass->PropertyLink; Property; Property = Property->PropertyLinkNext)
-		{
-			if (Property->HasAnyPropertyFlags(CPF_DataBinding))
-			{
-				OutProperties.AddUniqueItem(Property);
-			}
-		}
-	}
-}
-
-struct FSettingsPropertyNameOrder
-{
-	static INT Compare(const UProperty* A, const UProperty* B)
-	{
-		return appStricmp(*A->GetName(), *B->GetName());
-	}
-};
 }
 
 void UUIDataStore_SessionSettings::InitializeDataStore()
@@ -217,7 +195,7 @@ void USessionSettingsProvider::GetSupportedDataFields(TArray<FUIDataProviderFiel
 	TArray<UProperty*> SeenProperties;
 	if (GIsGame)
 	{
-		AccumulateDataBoundProperties(ProviderClient ? ProviderClient : ProviderClientMetaClass, SeenProperties);
+		CollectDataBindingProperties(ProviderClient ? ProviderClient : ProviderClientMetaClass, SeenProperties);
 	}
 	else if (GIsEditor)
 	{
@@ -226,19 +204,12 @@ void USessionSettingsProvider::GetSupportedDataFields(TArray<FUIDataProviderFiel
 			UClass* ClientClass = *Candidate;
 			if (CanUseProviderClientClass(ClientClass) && IsValidDataSourceClass(ClientClass))
 			{
-				AccumulateDataBoundProperties(ClientClass, SeenProperties);
+				CollectDataBindingProperties(ClientClass, SeenProperties);
 			}
 		}
 	}
 
-	if (SeenProperties.Num() > 1)
-	{
-		Sort<UProperty*, FSettingsPropertyNameOrder>(SeenProperties.GetData(), SeenProperties.Num());
-	}
-	for (INT Index = 0; Index < SeenProperties.Num(); ++Index)
-	{
-		OutFields.AddItem(FUIDataProviderField{SeenProperties(Index)->GetFName(), DATATYPE_Property, {}});
-	}
+	AppendDataBindingFields(SeenProperties, OutFields);
 }
 
 DECLARE_FUNCTION(USessionSettingsProvider::execBindProviderClient)

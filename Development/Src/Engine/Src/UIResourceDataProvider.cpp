@@ -58,6 +58,62 @@ UBOOL HasScriptFieldValue(const FUIProviderScriptFieldValue& Value)
 }
 }
 
+namespace
+{
+struct FDataBindingPropertyOrder
+{
+	static INT Compare(const UProperty* A, const UProperty* B)
+	{
+		return appStricmp(*A->GetName(), *B->GetName());
+	}
+};
+
+UProperty* FindBoundProperty(const UObject* Source, const FString& Field)
+{
+	const FName Tag(*Field, FNAME_Find);
+	return Source != NULL && Tag != NAME_None ? FindField<UProperty>(Source->GetClass(), Tag) : NULL;
+}
+
+UBOOL IsSurfaceProperty(UProperty* Property)
+{
+	const UObjectProperty* ObjectProperty = Cast<UObjectProperty>(Property);
+	return ObjectProperty != NULL && ObjectProperty->PropertyClass->IsChildOf(USurface::StaticClass());
+}
+
+BYTE* GetBoundPropertyData(UObject* Source, const UProperty* Property, INT ArrayIndex)
+{
+	BYTE* Data = reinterpret_cast<BYTE*>(Source) + Property->Offset;
+	return ArrayIndex == INDEX_NONE ? Data : Data + ArrayIndex * Property->ElementSize;
+}
+}
+
+void UUIPropertyDataProvider::CollectDataBindingProperties(const UClass* SourceClass, TArray<UProperty*>& OutProperties)
+{
+	if (SourceClass != NULL)
+	{
+		for (UProperty* Property = SourceClass->PropertyLink; Property; Property = Property->PropertyLinkNext)
+		{
+			if (Property->HasAnyPropertyFlags(CPF_DataBinding))
+			{
+				OutProperties.AddUniqueItem(Property);
+			}
+		}
+	}
+}
+
+void UUIPropertyDataProvider::AppendDataBindingFields(TArray<UProperty*>& Properties,
+	TArray<FUIDataProviderField>& OutFields)
+{
+	if (Properties.Num() > 1)
+	{
+		Sort<UProperty*, FDataBindingPropertyOrder>(Properties.GetData(), Properties.Num());
+	}
+	for (INT Index = 0; Index < Properties.Num(); ++Index)
+	{
+		OutFields.AddItem(FUIDataProviderField{Properties(Index)->GetFName(), DATATYPE_Property, {}});
+	}
+}
+
 UBOOL UUIPropertyDataProvider::CanSupportProperty(const UProperty* Property) const
 {
 	return Property && ComplexPropertyTypes.FindItemIndex(Property->GetClass()) == INDEX_NONE;
@@ -76,6 +132,131 @@ UBOOL UUIPropertyDataProvider::eventGetCustomPropertyValue(FUIProviderScriptFiel
 	ProcessEvent(FindFunctionChecked(ENGINE_GetCustomPropertyValue), &Params);
 	PropertyValue = Params.PropertyValue;
 	return Params.ReturnValue;
+}
+
+UBOOL UUIDynamicDataProvider::GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	UProperty* Property = FindBoundProperty(DataSource, FieldName);
+	if (Property == NULL)
+	{
+		return FALSE;
+	}
+	if (!CanSupportProperty(Property))
+	{
+		FUIProviderScriptFieldValue Value;
+		Value.PropertyTag = Property->GetFName();
+		Value.PropertyType = DATATYPE_MAX;
+		if (!eventGetCustomPropertyValue(Value, ArrayIndex))
+		{
+			return FALSE;
+		}
+		if (Value.PropertyType == DATATYPE_MAX)
+		{
+			Value.PropertyType = DATATYPE_Property;
+		}
+		static_cast<FUIProviderScriptFieldValue&>(FieldValue) = Value;
+		FieldValue.CustomStringNode = NULL;
+		return HasScriptFieldValue(Value);
+	}
+
+	const BYTE* Data = GetBoundPropertyData(DataSource, Property, ArrayIndex);
+	FieldValue.PropertyTag = FName(*FieldName);
+	FieldValue.PropertyType = DATATYPE_Property;
+	if (IsSurfaceProperty(Property))
+	{
+		FieldValue.ImageValue = *reinterpret_cast<USurface* const*>(Data);
+	}
+	else if (IsUIRangeProperty(Cast<UStructProperty>(Property)))
+	{
+		FieldValue.PropertyType = DATATYPE_RangeProperty;
+		FieldValue.RangeValue = *reinterpret_cast<const FUIRangeData*>(Data);
+	}
+	else
+	{
+		FString Text;
+		const INT PortFlags = Property->HasAnyPropertyFlags(CPF_Edit) ? PPF_Localized : 0;
+		Property->ExportTextItem(Text, Data, NULL, this, PortFlags);
+		FieldValue.StringValue = Text;
+	}
+	return TRUE;
+}
+
+UBOOL UUIDynamicDataProvider::SetFieldValue(const FString& FieldName,
+	const FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	if (DataSource == NULL || !HasScriptFieldValue(FieldValue))
+	{
+		return FALSE;
+	}
+	UProperty* Property = FindBoundProperty(DataSource, FieldName);
+	if (Property == NULL || !CanSupportProperty(Property))
+	{
+		return FALSE;
+	}
+
+	BYTE* Data = GetBoundPropertyData(DataSource, Property, ArrayIndex);
+	if (IsSurfaceProperty(Property))
+	{
+		*reinterpret_cast<USurface**>(Data) = FieldValue.ImageValue;
+	}
+	else if (IsUIRangeProperty(Cast<UStructProperty>(Property)))
+	{
+		*reinterpret_cast<FUIRangeData*>(Data) = FieldValue.RangeValue;
+	}
+	else
+	{
+		Property->ImportText(*FieldValue.StringValue, Data, PPF_Localized, this);
+	}
+	return TRUE;
+}
+
+void UUIDynamicDataProvider::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	TArray<UProperty*> SeenProperties;
+	if (DataSource != NULL)
+	{
+		CollectDataBindingProperties(DataSource->GetClass(), SeenProperties);
+	}
+	else if (GIsEditor && DataClass != NULL)
+	{
+		struct FValidationParameters
+		{
+			UClass* DataSourceClass;
+			UBOOL ReturnValue;
+		};
+		static const FName EventName(TEXT("IsValidDataSourceClass"));
+		for (TObjectIterator<UClass> Candidate; Candidate; ++Candidate)
+		{
+			if (Candidate->IsChildOf(DataClass))
+			{
+				FValidationParameters Params{*Candidate, FALSE};
+				ProcessEvent(FindFunctionChecked(EventName), &Params);
+				if (Params.ReturnValue)
+				{
+					CollectDataBindingProperties(*Candidate, SeenProperties);
+				}
+			}
+		}
+	}
+	AppendDataBindingFields(SeenProperties, OutFields);
+}
+
+FString UUIDynamicDataProvider::GenerateFillerData(const FString& Field)
+{
+	UProperty* Property = FindBoundProperty(DataSource, Field);
+	if (Property == NULL)
+	{
+		return FString();
+	}
+	if (!CanSupportProperty(Property))
+	{
+		return Super::GenerateFillerData(Field);
+	}
+	if (IsSurfaceProperty(Property))
+	{
+		return TEXT("{IMAGE}");
+	}
+	return FString::Printf(TEXT("An example %s value"), *Property->GetName());
 }
 
 UBOOL UUIResourceDataProvider::GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT)
