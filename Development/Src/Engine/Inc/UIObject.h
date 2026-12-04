@@ -176,6 +176,7 @@ public:
 	virtual void TickAnimations(FLOAT DeltaTime);
 	virtual void NotifyValueChanged(INT PlayerIndex, INT NotifyFlags = 0);
 	virtual UBOOL SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace);
+	FLOAT GetDockPaddingPixels(EUIWidgetFace SourceFace);
 	virtual UBOOL SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,
 		UBOOL bModifyPaddingScaleType);
 	UBOOL SetDockParameters(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace,

@@ -121,12 +121,6 @@ FLOAT GetDockPaddingScale(UUIObject& Widget, EUIWidgetFace Face, EUIDockPaddingE
 	return Space ? GetPixelExtent(*Space, bHorizontal, TRUE) : 1.f;
 }
 
-FLOAT GetDockPaddingPixels(UUIObject& Widget, EUIWidgetFace Face)
-{
-	const FUIScreenValue_DockPadding& Padding = Widget.DockTargets.DockPadding;
-	return Padding.PaddingValue[Face] * GetDockPaddingScale(Widget, Face, Padding.PaddingScaleType[Face]);
-}
-
 FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition)
 {
 	if (UUIObject* Object = Cast<UUIObject>(&Widget))
@@ -146,7 +140,7 @@ FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgno
 			if (Target)
 			{
 				const FLOAT TargetPosition = GetViewportPositionPixels(*Target, static_cast<EUIWidgetFace>(Dock.TargetFace[Face]), FALSE);
-				return TargetPosition + (bIgnorePadding ? 0.0f : GetDockPaddingPixels(*Object, Face));
+				return TargetPosition + (bIgnorePadding ? 0.0f : Object->GetDockPaddingPixels(Face));
 			}
 		}
 	}
@@ -409,6 +403,14 @@ UBOOL UUIObject::SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target
 		RequestSceneUpdate(TRUE, TRUE, FALSE, FALSE);
 	}
 	return TRUE;
+}
+
+FLOAT UUIObject::GetDockPaddingPixels(EUIWidgetFace SourceFace)
+{
+	const FUIScreenValue_DockPadding& Padding = DockTargets.DockPadding;
+	const FLOAT Scale = DockTargets.OwnerWidget
+		? GetDockPaddingScale(*DockTargets.OwnerWidget, SourceFace, Padding.PaddingScaleType[SourceFace]) : 1.f;
+	return Padding.PaddingValue[SourceFace] * Scale;
 }
 
 UBOOL UUIObject::SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,
@@ -720,7 +722,7 @@ void ResolveDockingFace(UUIObject& Widget, EUIWidgetFace Face)
 			NewPosition = GetViewportPositionPixels(*Target, TargetFace, FALSE);
 			if (IsHorizontal(TargetFace) == bHorizontal)
 			{
-				NewPosition += GetDockPaddingPixels(Widget, Face);
+				NewPosition += Widget.GetDockPaddingPixels(Face);
 			}
 
 			FVector2D ViewportOffset(0.f, 0.f);

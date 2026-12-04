@@ -203,15 +203,7 @@ DECLARE_FUNCTION(UUIComp_DrawString::execSetWrapMode)
 {
 	P_GET_BYTE(NewClipMode);
 	P_FINISH;
-	if (NewClipMode < CLIP_MAX)
-	{
-		if (!TextStyleCustomization.bOverrideClipMode || TextStyleCustomization.ClipMode != NewClipMode)
-		{
-			TextStyleCustomization.ClipMode = NewClipMode;
-			TextStyleCustomization.bOverrideClipMode = TRUE;
-			RefreshStringStyle();
-		}
-	}
+	SetWrapMode(static_cast<ETextClipMode>(NewClipMode));
 }
 
 DECLARE_FUNCTION(UUIComp_DrawString::execSetClipAlignment)

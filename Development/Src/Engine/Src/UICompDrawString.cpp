@@ -512,5 +512,39 @@ void UUIComp_DrawString::SetAlignment(EUIOrientation Orientation, EUIAlignment A
 		}
 	}
 }
+void UUIComp_DrawString::SetWrapMode(ETextClipMode NewClipMode)
+{
+	if (NewClipMode < CLIP_MAX &&
+		(!TextStyleCustomization.bOverrideClipMode || TextStyleCustomization.ClipMode != NewClipMode))
+	{
+		TextStyleCustomization.ClipMode = NewClipMode;
+		TextStyleCustomization.bOverrideClipMode = TRUE;
+		RefreshStringStyle();
+	}
+}
+
+void UUIComp_DrawString::eventEnableAutoSizing(EUIOrientation Orientation, UBOOL bShouldEnable)
+{
+	struct
+	{
+		BYTE Orientation;
+		UBOOL bShouldEnable;
+	} Parms = { Orientation, bShouldEnable };
+	ProcessEvent(FindFunctionChecked(ENGINE_EnableAutoSizing), &Parms);
+}
+
+void UUIComp_DrawString::eventSetAutoSizePadding(EUIOrientation Orientation, FLOAT NearValue, FLOAT FarValue,
+	EUIExtentEvalType NearScaleType, EUIExtentEvalType FarScaleType)
+{
+	struct
+	{
+		BYTE Orientation;
+		FLOAT NearValue;
+		FLOAT FarValue;
+		BYTE NearScaleType;
+		BYTE FarScaleType;
+	} Parms = { Orientation, NearValue, FarValue, NearScaleType, FarScaleType };
+	ProcessEvent(FindFunctionChecked(ENGINE_SetAutoSizePadding), &Parms);
+}
 #include "UICompDrawStringNative.inl"
 #endif

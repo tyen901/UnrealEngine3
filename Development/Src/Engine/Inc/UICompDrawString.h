@@ -11,6 +11,7 @@
 #undef ENABLE_DECLARECLASS_MACRO
 
 class UUIStyle_Combo;
+class UUIEditBox;
 struct FUICombinedStyleData;
 
 struct FUIScreenValue_AutoSizeRegion
@@ -58,6 +59,24 @@ struct FUITextStyleOverride : FUIStyleOverride
 	BITFIELD bOverrideSpacingAdjust:1;
 };
 
+struct FUIStringCaretParameters
+{
+	BITFIELD bDisplayCaret:1;
+	BYTE CaretType;
+	FLOAT CaretWidth;
+	FName CaretStyle;
+	INT CaretPosition;
+	UMaterialInterface* CaretMaterial;
+};
+
+struct FUIStringSelectionRegion
+{
+	INT SelectionStartCharIndex;
+	INT SelectionEndCharIndex;
+
+	UBOOL IsValid(INT TextLength) const;
+};
+
 class UUIComp_DrawString : public UUIComp_DrawComponents, public IUIStyleResolver
 {
 public:
@@ -87,6 +106,10 @@ public:
 	virtual void InitializeComponent(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber);
 	virtual void GetResolvedDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
 	void SetAlignment(EUIOrientation Orientation, EUIAlignment Alignment);
+	void SetWrapMode(ETextClipMode NewClipMode);
+	void eventEnableAutoSizing(EUIOrientation Orientation, UBOOL bShouldEnable = TRUE);
+	void eventSetAutoSizePadding(EUIOrientation Orientation, FLOAT NearValue, FLOAT FarValue,
+		EUIExtentEvalType NearScaleType, EUIExtentEvalType FarScaleType);
 	void RenderString(FCanvas* Canvas);
 	virtual void RequestFormatting(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
 
@@ -141,5 +164,52 @@ private:
 	UBOOL GetFinalStringStyle(FUICombinedStyleData& OutStyle);
 	virtual UUIStyle_Combo* GetAppliedStringStyle(UUIState* CurrentState, UUISkin* Skin, UBOOL bClearExistingValue);
 	void ApplyStyleOverrides(FUICombinedStyleData& Style) const;
+};
+class UUIComp_DrawStringEditbox : public UUIComp_DrawString
+{
+public:
+	FStringNoInit UserText;
+	FUIStringCaretParameters StringCaret;
+	FUIStringSelectionRegion SelectionRegion;
+	FLinearColor SelectionTextColor;
+	FLinearColor SelectionBackgroundColor;
+	FUIStringNode_Image* CaretNode;
+	INT FirstCharacterPosition;
+	BITFIELD bRecalculateFirstCharacter:1;
+	FLOAT CaretOffset;
+
+	FString GetValue(UBOOL bReturnUserText) const override;
+	void SetValue(const FString& Value) override;
+	void RenderComponent(FCanvas* Canvas);
+	void InitializeComponent(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber) override;
+	void RequestFormatting(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles) override;
+
+	UBOOL SetUserText(const FString& NewValue);
+	INT GetUserTextLength() const;
+	UBOOL SetCaretPosition(INT NewPosition, UBOOL bSelectText);
+	UBOOL SetSelectionRange(INT StartIndex, INT EndIndex);
+	UBOOL SetSelectionStart(INT StartIndex);
+	UBOOL SetSelectionEnd(INT EndIndex);
+	UBOOL ClearSelection();
+	UBOOL GetSelectionRange(INT& OutStartIndex, INT& OutEndIndex) const;
+	FString GetSelectedText() const;
+
+	DECLARE_FUNCTION(execSetUserText);
+	DECLARE_FUNCTION(execGetUserTextLength);
+	DECLARE_FUNCTION(execSetSelectionRange);
+	DECLARE_FUNCTION(execSetSelectionStart);
+	DECLARE_FUNCTION(execSetSelectionEnd);
+	DECLARE_FUNCTION(execClearSelection);
+	DECLARE_FUNCTION(execGetSelectionRange);
+	DECLARE_FUNCTION(execGetSelectedText);
+
+	DECLARE_CLASS(UUIComp_DrawStringEditbox, UUIComp_DrawString, CLASS_Config, Engine)
+	static const TCHAR* StaticConfigName() { return TEXT("UI"); }
+	NO_DEFAULT_CONSTRUCTOR(UUIComp_DrawStringEditbox)
+	DECLARE_WITHIN(UUIEditBox)
+
+private:
+	FString GetDisplayText() const;
+	void RefreshUserText(const FString& Text);
 };
 #endif
