@@ -12789,7 +12789,6 @@ public:
     BITFIELD bPickupHidden:1;
     BITFIELD bPredictRespawns:1;
     BITFIELD bIsSuperItem:1;
-    BITFIELD bRespawnPaused:1;
     class UClass* InventoryType;
     FLOAT RespawnEffectTime;
     FLOAT MaxDesireability;

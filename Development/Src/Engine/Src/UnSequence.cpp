@@ -106,7 +106,6 @@ IMPLEMENT_CLASS(USeqEvent_AnimNotify);
 IMPLEMENT_CLASS(USeqEvent_Console);
 IMPLEMENT_CLASS(USeqEvent_ConstraintBroken);
 IMPLEMENT_CLASS(USeqEvent_Destroyed);
-IMPLEMENT_CLASS(USeqEvent_GetInventory);
 IMPLEMENT_CLASS(USeqEvent_LevelLoaded);
 IMPLEMENT_CLASS(UDEPRECATED_SeqEvent_LevelStartup);
 IMPLEMENT_CLASS(UDEPRECATED_SeqEvent_LevelBeginning);
@@ -8900,31 +8899,9 @@ UBOOL USeqEvent_ProjectileLanded::CheckActivate(AActor *InOriginator, AActor *In
 	return bResult;
 }
 
-UBOOL USeqEvent_GetInventory::CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest, TArray<INT>* ActivateIndices, UBOOL bPushTop)
-{
-	UBOOL bResult = Super::CheckActivate(InOriginator, InInstigator, bTest, ActivateIndices, bPushTop);
-
-	if( bResult && bEnabled && !bTest )
-	{
-		AInventory* Inv = Cast<AInventory>(InInstigator);
-		if( Inv )
-		{
-			// see if any victim variables are attached
-			TArray<UObject**> InvVars;
-			GetObjectVars(InvVars,TEXT("Inventory"));
-			for (INT Idx = 0; Idx < InvVars.Num(); Idx++)
-			{
-				*(InvVars(Idx)) = Inv;
-			}
-		}
-		else
-		{
-			bResult = 0;
-		}
-	}
-
-	return bResult;
-}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceInventory.inl"
+#endif
 
 void USeqEvent_LevelLoaded::UpdateObject()
 {

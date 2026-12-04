@@ -97,6 +97,8 @@ static_assert(offsetof(AInventory, InvManager) == 0x1c4);
 static_assert(offsetof(AInventory, InventorySlot) == 0x1d8);
 static_assert(sizeof(AInventoryManager) == 0x1dc);
 static_assert(offsetof(AInventoryManager, InventoryChain) == 0x1c0);
+static_assert(sizeof(ADroppedPickup) == 0x1d0);
+static_assert(sizeof(APickupFactory) == 0x330);
 #endif
 IMPLEMENT_CLASS(AInventory);
 IMPLEMENT_CLASS(AInventoryManager);
@@ -110,6 +112,62 @@ IMPLEMENT_CLASS(AReplicationInfo);
 IMPLEMENT_CLASS(APlayerReplicationInfo);
 IMPLEMENT_CLASS(AGameReplicationInfo);
 IMPLEMENT_CLASS(ADroppedPickup);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailEngine
+{
+UClass* StaticClassInventory()
+{
+	return AInventory::StaticClass();
+}
+
+UClass* StaticClassPickupFactory()
+{
+	return APickupFactory::StaticClass();
+}
+}
+
+namespace
+{
+const Native* FindDroppedPickupNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intADroppedPickupexecRemoveFromNavigation")) == 0)
+	{
+		static const Native Remove = static_cast<Native>(&ADroppedPickup::execRemoveFromNavigation);
+		return &Remove;
+	}
+	if (appStrcmp(Name, TEXT("intADroppedPickupexecAddToNavigation")) == 0)
+	{
+		static const Native Add = static_cast<Native>(&ADroppedPickup::execAddToNavigation);
+		return &Add;
+	}
+	return NULL;
+}
+
+const Native* FindInventoryManagerNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intAInventoryManagerexecInventoryActors")) == 0)
+	{
+		static const Native InventoryActors = static_cast<Native>(&AInventoryManager::execInventoryActors);
+		return &InventoryActors;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailDroppedPickupRegistrant(INT& Lookup)
+{
+	ADroppedPickup::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindDroppedPickupNative);
+}
+
+void InitializeRetailInventoryManagerRegistrant(INT& Lookup)
+{
+	AInventoryManager::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindInventoryManagerNative);
+}
+#endif
+
 IMPLEMENT_CLASS(AController);
 IMPLEMENT_CLASS(AAIController);
 IMPLEMENT_CLASS(APlayerController);
