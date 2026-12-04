@@ -2513,15 +2513,22 @@ public:
     //## BEGIN PROPS SeqAct_PlaySound
     class USoundCue* PlaySound;
     FLOAT ExtraDelay;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bDelayReached:1;
     BITFIELD bSuppressSubtitles:1;
     BITFIELD bStopped:1;
+#endif
     FLOAT SoundDuration;
     FLOAT FadeInTime;
     FLOAT FadeOutTime;
     FLOAT VolumeMultiplier;
     FLOAT PitchMultiplier;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bSuppressSubtitles:1;
+    BITFIELD bStopped:1;
+#else
     FLOAT BeforeEndTime;
+#endif
     //## END PROPS SeqAct_PlaySound
 
     DECLARE_CLASS(USeqAct_PlaySound,USeqAct_Latent,0,Engine)
@@ -2530,13 +2537,31 @@ public:
 	void DeActivated();
 	/** stops the sound on all targets */
 	void Stop();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void CleanUp();
 	void ActivateSound();
+#endif
 
 #if WITH_EDITOR
 	void DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size);
 #endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+protected:
+	static void BuildSoundTargets(const TArray<UObject**>& LinkedObjects, TArray<UObject*>& SoundTargets);
+	void StopSoundOnTargets(const TArray<UObject*>& SoundTargets, UBOOL bHasTargets);
+	void BeginSoundDuration();
+	void PlaySoundOnTargets(const TArray<UObject*>& SoundTargets, UBOOL bHasTargets);
+#endif
 };
+
+#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_PlaySound) == 0x10c);
+static_assert(offsetof(USeqAct_PlaySound, PlaySound) == 0xec);
+static_assert(offsetof(USeqAct_PlaySound, SoundDuration) == 0xf4);
+static_assert(offsetof(USeqAct_PlaySound, FadeOutTime) == 0xfc);
+static_assert(offsetof(USeqAct_PlaySound, PitchMultiplier) == 0x104);
+#endif
 
 class USeqAct_PrepareMapChange : public USeqAct_Latent
 {

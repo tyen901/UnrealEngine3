@@ -7974,6 +7974,39 @@ void USeqCond_IsAlive::Activated()
 /**
  * Returns the first wave node in the given sound node.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+static FLOAT FindLongestWaveDuration(USoundNode* RootNode)
+{
+	FLOAT Duration = 0.0f;
+	TArray<USoundNode*> Nodes;
+	Nodes.AddItem(RootNode);
+	while (Nodes.Num() > 0)
+	{
+		USoundNode* Node = Nodes.Pop();
+		if (Node)
+		{
+			if (USoundNodeWave* Wave = Cast<USoundNodeWave>(Node))
+			{
+				if (Wave->Duration > Duration)
+				{
+					Duration = Wave->Duration;
+				}
+			}
+			for (INT Index = 0; Index < Node->ChildNodes.Num(); ++Index)
+			{
+				Nodes.AddItem(Node->ChildNodes(Index));
+			}
+		}
+	}
+	return Duration;
+}
+
+void USeqAct_PlaySound::BeginSoundDuration()
+{
+	SoundDuration = (FindLongestWaveDuration(PlaySound->FirstNode) + ExtraDelay) * GWorld->GetWorldInfo()->TimeDilation;
+	InputLinks(0).bHasImpulse = FALSE;
+}
+#else
 static USoundNodeWave* FindFirstWaveNode(USoundNode *rootNode)
 {
 	USoundNodeWave* waveNode = NULL;
@@ -7994,8 +8027,9 @@ static USoundNodeWave* FindFirstWaveNode(USoundNode *rootNode)
 	}
 	return waveNode;
 }
+#endif
 
-static void BuildSoundTargets(TArray<UObject**> const& ObjVars, TArray<UObject*> &Targets)
+static void CollectSoundTargets(const TArray<UObject**>& ObjVars, TArray<UObject*>& Targets)
 {
 	for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
 	{
@@ -8012,6 +8046,54 @@ static void BuildSoundTargets(TArray<UObject**> const& ObjVars, TArray<UObject*>
 	}
 }
 
+static void StopSoundTargets(const TArray<UObject*>& Targets, UBOOL bHasTargets,
+	USoundCue* PlaySound, FLOAT FadeOutTime)
+{
+	if (!bHasTargets)
+	{
+		// stop the sound cue on each player
+		for (AController* C = GWorld->GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
+		{
+			APlayerController* PC = C->GetAPlayerController();
+			if (PC != NULL)
+			{
+				PC->eventKismet_ClientStopSound(PlaySound, PC, FadeOutTime);
+			}
+		}
+	}
+	else
+	{
+		// stop the sound cue on all targets specified
+		for (INT VarIdx = 0; VarIdx < Targets.Num(); VarIdx++)
+		{
+			AActor *Target = Cast<AActor>(Targets(VarIdx));
+			if (Target != NULL)
+			{
+				for (AController* C = GWorld->GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
+				{
+					APlayerController* PC = C->GetAPlayerController();
+					if (PC != NULL)
+					{
+						PC->eventKismet_ClientStopSound(PlaySound, Target, FadeOutTime);
+					}
+				}
+			}
+		}
+	}
+}
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void USeqAct_PlaySound::BuildSoundTargets(const TArray<UObject**>& LinkedObjects, TArray<UObject*>& SoundTargets)
+{
+	CollectSoundTargets(LinkedObjects, SoundTargets);
+}
+
+void USeqAct_PlaySound::StopSoundOnTargets(const TArray<UObject*>& SoundTargets, UBOOL bHasTargets)
+{
+	StopSoundTargets(SoundTargets, bHasTargets, PlaySound, FadeOutTime);
+}
+#endif
+
 /* epic ===============================================
 * ::Activated
 *
@@ -8021,6 +8103,27 @@ static void BuildSoundTargets(TArray<UObject**> const& ObjVars, TArray<UObject*>
 */
 void USeqAct_PlaySound::Activated()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bStopped = FALSE;
+	if (PlaySound)
+	{
+		TArray<UObject**> LinkedObjects;
+		TArray<UObject*> SoundTargets;
+		GetObjectVars(LinkedObjects, TEXT("Target"));
+		BuildSoundTargets(LinkedObjects, SoundTargets);
+		const UBOOL bHasTargets = LinkedObjects.Num() != 0;
+
+		if (InputLinks(0).bHasImpulse)
+		{
+			PlaySoundOnTargets(SoundTargets, bHasTargets);
+			BeginSoundDuration();
+		}
+		else if (InputLinks(1).bHasImpulse)
+		{
+			StopSoundOnTargets(SoundTargets, bHasTargets);
+		}
+	}
+#else
 	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
 
 	bStopped = FALSE;
@@ -8056,6 +8159,8 @@ void USeqAct_PlaySound::Activated()
 			Stop();
 		}
 	}
+#endif
+
 	// activate the base output
 	OutputLinks(0).ActivateOutputLink();
 }
@@ -8066,42 +8171,14 @@ void USeqAct_PlaySound::Stop()
 	TArray<UObject**> ObjVars;
 	TArray<UObject*> Targets;
 	GetObjectVars(ObjVars,TEXT("Target"));
-	BuildSoundTargets(ObjVars,Targets);
-	if (ObjVars.Num() == 0)
-	{
-		// stop the sound cue on each player
-		for (AController* C = GWorld->GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
-		{
-			APlayerController* PC = C->GetAPlayerController();
-			if (PC != NULL)
-			{
-				PC->eventKismet_ClientStopSound(PlaySound, PC, FadeOutTime);
-			}
-		}
-	}
-	else
-	{
-		// stop the sound cue on all targets specified
-		for (INT VarIdx = 0; VarIdx < Targets.Num(); VarIdx++)
-		{
-			AActor *Target = Cast<AActor>(Targets(VarIdx));
-			if (Target != NULL)
-			{
-				for (AController* C = GWorld->GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
-				{
-					APlayerController* PC = C->GetAPlayerController();
-					if (PC != NULL)
-					{
-						PC->eventKismet_ClientStopSound(PlaySound, Target, FadeOutTime);
-					}
-				}
-			}
-		}
-	}
+	CollectSoundTargets(ObjVars, Targets);
+	StopSoundTargets(Targets, ObjVars.Num() != 0, PlaySound, FadeOutTime);
 	SoundDuration = 0.f;
 	InputLinks(1).bHasImpulse = FALSE;
 	bStopped = TRUE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	bDelayReached = FALSE;
+#endif
 }
 
 UBOOL USeqAct_PlaySound::UpdateOp(FLOAT DeltaTime)
@@ -8119,6 +8196,7 @@ UBOOL USeqAct_PlaySound::UpdateOp(FLOAT DeltaTime)
 	{
 		SoundDuration -= DeltaTime;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// check to see if we have a delayed sound to play
 		USoundNodeWave* Wave = FindFirstWaveNode(PlaySound->FirstNode);
 		if (Wave && !bStopped && !appIsNearlyZero(ExtraDelay) && !bDelayReached)
@@ -8134,6 +8212,7 @@ UBOOL USeqAct_PlaySound::UpdateOp(FLOAT DeltaTime)
 		{
 			OutputLinks(3).ActivateOutputLink();
 		}
+#endif
 	}
 	// no more duration, sound finished
 	return (SoundDuration <= 0.f);
@@ -8149,13 +8228,20 @@ void USeqAct_PlaySound::DeActivated()
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void USeqAct_PlaySound::PlaySoundOnTargets(const TArray<UObject*>& Targets, UBOOL bHasTargets)
+{
+#else
 void USeqAct_PlaySound::ActivateSound()
 {
 	TArray<UObject**> ObjVars;
 	TArray<UObject*> Targets;
 	GetObjectVars(ObjVars,TEXT("Target"));
-	BuildSoundTargets(ObjVars,Targets);
-	if (ObjVars.Num() == 0)
+	CollectSoundTargets(ObjVars, Targets);
+	const UBOOL bHasTargets = ObjVars.Num() != 0;
+#endif
+
+	if (!bHasTargets)
 	{
 		// play the sound cue on each player
 		for (AController* C = GWorld->GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
@@ -8191,6 +8277,7 @@ void USeqAct_PlaySound::ActivateSound()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_PlaySound::CleanUp()
 {
 	Super::CleanUp();
@@ -8200,6 +8287,7 @@ void USeqAct_PlaySound::CleanUp()
 		Stop();
 	}
 }
+#endif
 
 void USeqAct_ApplySoundNode::Activated()
 {

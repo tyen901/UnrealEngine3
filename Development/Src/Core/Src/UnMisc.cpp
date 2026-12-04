@@ -2955,52 +2955,51 @@ FString Localize( const TCHAR* Section, const TCHAR* Key, const TCHAR* Package, 
 	}
 
 	FString Result;
-	UBOOL	bFoundMatch = FALSE;
-
-	// We allow various .inis to contribute multiple paths for localization files.
-	for( INT PathIndex=GSys->LocalizationPaths.Num()-1; PathIndex>=0; PathIndex-- )
+	const auto FindLocalizedValue = [&](const TCHAR* Language) -> UBOOL
 	{
-		// Try specified language first
-		FFilename FilenameLang	= FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("%s") PATH_SEPARATOR TEXT("%s.%s"), *GSys->LocalizationPaths(PathIndex), LangExt	  , Package, LangExt	 );
-		if ( GConfig->GetString( Section, Key, Result, *FilenameLang ) )
+#if UE3_RETAIL_NATIVE_LOOKUP
+		// Retail uses the first matching configured root.
+		for (INT PathIndex = 0; PathIndex < GSys->LocalizationPaths.Num(); ++PathIndex)
+#else
+		for (INT PathIndex = GSys->LocalizationPaths.Num() - 1; PathIndex >= 0; --PathIndex)
+#endif
 		{
-			// found it in the localized language file
-			bFoundMatch = TRUE;
-			break;
-		}
-	}
-
-	if ( !bFoundMatch && appStricmp(LangExt, TEXT("INT")) )
-	{
-		// if we haven't found it yet, fall back to default (int) and see if it exists there.
-		for( INT PathIndex=GSys->LocalizationPaths.Num()-1; PathIndex>=0; PathIndex-- )
-		{
-			FFilename FilenameInt	= FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("%s") PATH_SEPARATOR TEXT("%s.%s"), *GSys->LocalizationPaths(PathIndex), TEXT("INT"), Package, TEXT("INT") );
-			if ( GConfig->GetString( Section, Key, Result, *FilenameInt ) )
+			const FFilename Filename = FString::Printf(
+				TEXT("%s") PATH_SEPARATOR TEXT("%s") PATH_SEPARATOR TEXT("%s.%s"),
+				*GSys->LocalizationPaths(PathIndex), Language, Package, Language);
+			if (GConfig->GetString(Section, Key, Result, *Filename))
 			{
-				bFoundMatch = TRUE;
-				break;
+				return TRUE;
 			}
 		}
+		return FALSE;
+	};
 
-		if ( bFoundMatch )
+	const UBOOL bFoundMatch = FindLocalizedValue(LangExt);
+	UBOOL bShowMissingText = !bFoundMatch && !bOptional;
+	if (!bFoundMatch && appStricmp(LangExt, TEXT("INT")))
+	{
+		if (FindLocalizedValue(TEXT("INT")))
 		{
-			static UBOOL bShowMissingLoc = ParseParam(appCmdLine(), TEXT("SHOWMISSINGLOC"));
-			if ( bShowMissingLoc )
-			{
-				// the value was not found in the loc file for the current language, but was found in the english files
-				// if we want to see the location for missing localized text, return the error string instead of the english text
-				bFoundMatch = FALSE;
-				bOptional = FALSE;
-			}
+			// Show a diagnostic in place of a successful fallback only when requested.
+			static const UBOOL bShowMissingLoc = ParseParam(appCmdLine(), TEXT("SHOWMISSINGLOC"));
+			bShowMissingText = bShowMissingLoc;
 		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		else
+		{
+			// A failed INT fallback is empty; a direct required INT miss is not.
+			bShowMissingText = FALSE;
+		}
+#endif
 	}
 
-	// Complain about missing localization for non optional queries.
-	if( !bFoundMatch && !bOptional )
+	if (bShowMissingText)
 	{
-		warnf( NAME_LocalizationWarning, TEXT("No localization: %s.%s.%s (%s)"), Package, Section, Key, LangExt );
-		Result = FString::Printf( TEXT("?%s?%s.%s.%s?"), LangExt, Package, Section, Key );
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		warnf(NAME_LocalizationWarning, TEXT("No localization: %s.%s.%s (%s)"), Package, Section, Key, LangExt);
+#endif
+		Result = FString::Printf(TEXT("?%s?%s.%s.%s?"), LangExt, Package, Section, Key);
 	}
 
 	// if we have any \n's in the text file, replace them with real line feeds
