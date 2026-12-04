@@ -19,8 +19,6 @@ namespace SubstanceAir
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
-IMPLEMENT_CLASS(UMaterialExpressionRotator);
-IMPLEMENT_CLASS(UMaterialExpressionSine);
 IMPLEMENT_CLASS(UMaterialExpressionCosine);
 IMPLEMENT_CLASS(UMaterialExpressionBumpOffset);
 IMPLEMENT_CLASS(UMaterialExpressionFloor);
@@ -33,9 +31,7 @@ IMPLEMENT_CLASS(UMaterialExpressionStaticBoolParameter);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBool);
 IMPLEMENT_CLASS(UMaterialExpressionStaticSwitch);
 IMPLEMENT_CLASS(UMaterialExpressionQualitySwitch);
-IMPLEMENT_CLASS(UMaterialExpressionParticleSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionParticleMacroUV);
-IMPLEMENT_CLASS(UMaterialExpressionMeshSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionMeshSubUVBlend);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObjectParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObject);
@@ -54,8 +50,6 @@ IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLightVector);
 IMPLEMENT_CLASS(UMaterialExpressionDestColor);
-IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
-IMPLEMENT_CLASS(UMaterialExpressionIf);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
 IMPLEMENT_CLASS(UMaterialExpressionFontSample);
@@ -1178,93 +1172,6 @@ FString UMaterialExpressionCameraWorldPosition::GetCaption() const
 }
 
 //
-//	UMaterialExpressionRotator::Compile
-//
-
-INT UMaterialExpressionRotator::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT	Cosine = Compiler->Cosine(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(Speed))),
-		Sine = Compiler->Sine(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(Speed))),
-		RowX = Compiler->AppendVector(Cosine,Compiler->Mul(Compiler->Constant(-1.0f),Sine)),
-		RowY = Compiler->AppendVector(Sine,Cosine),
-		Origin = Compiler->Constant2(CenterX,CenterY),
-		BaseCoordinate = Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
-
-	const INT Arg1 = Compiler->Dot(RowX,Compiler->Sub(Compiler->ComponentMask(BaseCoordinate,1,1,0,0),Origin));
-	const INT Arg2 = Compiler->Dot(RowY,Compiler->Sub(Compiler->ComponentMask(BaseCoordinate,1,1,0,0),Origin));
-
-	if(Compiler->GetType(BaseCoordinate) == MCT_Float3)
-		return Compiler->AppendVector(
-				Compiler->Add(
-					Compiler->AppendVector(
-						Arg1,
-						Arg2
-						),
-					Origin
-					),
-				Compiler->ComponentMask(BaseCoordinate,0,0,1,0)
-				);
-	else
-	{
-		const INT ArgOne = Compiler->Dot(RowX,Compiler->Sub(BaseCoordinate,Origin));
-		const INT ArgTwo = Compiler->Dot(RowY,Compiler->Sub(BaseCoordinate,Origin));
-
-		return Compiler->Add(
-				Compiler->AppendVector(
-					ArgOne,
-					ArgTwo
-					),
-				Origin
-				);
-	}
-}
-
-void UMaterialExpressionRotator::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinate, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Time, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionRotator::GetCaption
-//
-
-FString UMaterialExpressionRotator::GetCaption() const
-{
-	return TEXT("Rotator");
-}
-
-//
-//	UMaterialExpressionSine::Compile
-//
-
-INT UMaterialExpressionSine::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Sine input"));
-	}
-
-	return Compiler->Sine(Period > 0.0f ? Compiler->Mul(Input.Compile(Compiler),Compiler->Constant(2.0f * (FLOAT)PI / Period)) : Input.Compile(Compiler));
-}
-
-void UMaterialExpressionSine::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionSine::GetCaption
-//
-
-FString UMaterialExpressionSine::GetCaption() const
-{
-	return TEXT("Sine");
-}
-
-//
 //	UMaterialExpressionCosine::Compile
 //
 
@@ -1883,6 +1790,7 @@ UBOOL UMaterialExpressionDynamicParameter::MatchesSearchQuery( const TCHAR* Sear
 //
 //	MaterialExpressionParticleSubUV
 //
+#if !UE3_RETAIL_TD
 INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (Texture)
@@ -1918,16 +1826,7 @@ INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT O
 		return Compiler->Errorf(TEXT("Missing ParticleSubUV input texture"));
 	}
 }
-
-INT UMaterialExpressionParticleSubUV::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-FString UMaterialExpressionParticleSubUV::GetCaption() const
-{
-	return TEXT("Particle SubUV");
-}
+#endif
 
 //
 //	MaterialExpressionParticleMacroUV
@@ -1945,6 +1844,7 @@ FString UMaterialExpressionParticleMacroUV::GetCaption() const
 //
 //	UMaterialExpressionMeshSubUV
 //
+#if !UE3_RETAIL_TD
 INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (Texture)
@@ -1989,16 +1889,7 @@ INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT Outpu
 		return Compiler->Errorf(TEXT("%s missing texture"), *GetCaption());
 	}
 }
-
-INT UMaterialExpressionMeshSubUV::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-FString UMaterialExpressionMeshSubUV::GetCaption() const
-{
-	return TEXT("Mesh SubUV");
-}
+#endif
 
 //
 //	UMaterialExpressionMeshSubUVBlend
@@ -2283,84 +2174,6 @@ INT UMaterialExpressionLightVector::Compile(FMaterialCompiler* Compiler, INT Out
 FString UMaterialExpressionLightVector::GetCaption() const
 {
 	return TEXT("Light Vector");
-}
-
-INT UMaterialExpressionSquareRoot::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing square root input"));
-	}
-	return Compiler->SquareRoot(Input.Compile(Compiler));
-}
-
-FString UMaterialExpressionSquareRoot::GetCaption() const
-{
-	return TEXT("Sqrt");
-}
-
-void UMaterialExpressionSquareRoot::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-INT UMaterialExpressionIf::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing If A input"));
-	}
-	if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing If B input"));
-	}
-	if(!AGreaterThanB.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing If AGreaterThanB input"));
-	}
-	if(!AEqualsB.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing If AEqualsB input"));
-	}
-	if(!ALessThanB.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing If ALessThanB input"));
-	}
-
-	INT CompiledA = A.Compile(Compiler);
-	INT CompiledB = B.Compile(Compiler);
-
-	if(Compiler->GetType(CompiledA) != MCT_Float)
-	{
-		return Compiler->Errorf(TEXT("If input A must be of type float."));
-	}
-
-	if(Compiler->GetType(CompiledB) != MCT_Float)
-	{
-		return Compiler->Errorf(TEXT("If input B must be of type float."));
-	}
-
-	INT Arg3 = AGreaterThanB.Compile(Compiler);
-	INT Arg4 = AEqualsB.Compile(Compiler);
-	INT Arg5 = ALessThanB.Compile(Compiler);
-
-	return Compiler->If(CompiledA,CompiledB,Arg3, Arg4, Arg5);
-}
-
-FString UMaterialExpressionIf::GetCaption() const
-{
-	return TEXT("If");
-}
-
-void UMaterialExpressionIf::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( AGreaterThanB, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( AEqualsB, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( ALessThanB, OldExpression, NewExpression );
 }
 
 /**

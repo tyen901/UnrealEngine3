@@ -102,8 +102,13 @@ void UDecalComponent::ResetToDefaults()
 	UDecalComponent* Defaults = GetArchetype<UDecalComponent>();
 	for (UProperty* Property = GetClass()->PropertyLink; Property; Property = Property->PropertyLinkNext)
 	{
-		if (!(Property->PropertyFlags & (CPF_Native | CPF_DuplicateTransient | CPF_Component)) &&
-			Property->GetOwnerClass()->IsChildOf(UActorComponent::StaticClass()))
+		if (Property->PropertyFlags & (CPF_Native | CPF_DuplicateTransient | CPF_Component))
+		{
+			continue;
+		}
+
+		const UClass* OwnerClass = Property->GetOwnerClass();
+		if (OwnerClass && OwnerClass->IsChildOf(UActorComponent::StaticClass()))
 		{
 			Property->CopyCompleteValue(reinterpret_cast<BYTE*>(this) + Property->Offset,
 				reinterpret_cast<BYTE*>(Defaults) + Property->Offset, NULL, this);

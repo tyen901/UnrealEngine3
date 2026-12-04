@@ -12,11 +12,11 @@ IMPLEMENT_CLASS(ADecalActor);
 static_assert(sizeof(ADecalActor) == 0x1c4);
 static_assert(offsetof(ADecalActor, Decal) == 0x1c0);
 
-void ADecalActor::PostLoad()
+void ADecalActor::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Decal->Location = Location;
 	Decal->Orientation = Rotation;
-	Super::PostLoad();
+	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
 void ADecalActor::PostEditMove(UBOOL bFinished)

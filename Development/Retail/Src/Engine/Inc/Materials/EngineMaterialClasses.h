@@ -2145,10 +2145,6 @@ public:
 	 */
 	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
 
-	/**
-	 * @return TRUE if the expression preview needs realtime update
-     */
-	virtual UBOOL NeedsRealtimePreview() { return Time.Expression==NULL && Speed != 0.f; }
 };
 
 class UMaterialExpressionSceneDepth : public UMaterialExpression

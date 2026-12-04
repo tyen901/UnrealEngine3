@@ -23,6 +23,9 @@ IMPLEMENT_CLASS(UMaterialExpressionTime);
 IMPLEMENT_CLASS(UMaterialExpressionPanner);
 IMPLEMENT_CLASS(UMaterialExpressionOneMinus);
 IMPLEMENT_CLASS(UMaterialExpressionComment);
+IMPLEMENT_CLASS(UMaterialExpressionRotator);
+IMPLEMENT_CLASS(UMaterialExpressionParticleSubUV);
+IMPLEMENT_CLASS(UMaterialExpressionMeshSubUV);
 
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UMaterialExpressionCompound);
@@ -41,6 +44,14 @@ static_assert(__builtin_offsetof(UMaterialExpressionTextureCoordinate, UTiling) 
 static_assert(__builtin_offsetof(UMaterialExpressionTextureCoordinate, VTiling) == 0x64);
 static_assert(sizeof(UMaterialExpressionTime) == 0x5c);
 static_assert(sizeof(UMaterialExpressionPanner) == 0x98);
+static_assert(sizeof(UMaterialExpressionParticleSubUV) == 0x78);
+static_assert(sizeof(UMaterialExpressionMeshSubUV) == 0x78);
+static_assert(sizeof(UMaterialExpressionRotator) == 0x9c);
+static_assert(__builtin_offsetof(UMaterialExpressionRotator, Coordinate) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionRotator, Time) == 0x74);
+static_assert(__builtin_offsetof(UMaterialExpressionRotator, CenterX) == 0x90);
+static_assert(__builtin_offsetof(UMaterialExpressionRotator, CenterY) == 0x94);
+static_assert(__builtin_offsetof(UMaterialExpressionRotator, Speed) == 0x98);
 static_assert(__builtin_offsetof(UMaterialExpressionPanner, Coordinate) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionPanner, Time) == 0x74);
 static_assert(__builtin_offsetof(UMaterialExpressionPanner, SpeedX) == 0x90);
@@ -90,6 +101,27 @@ void UMaterialExpressionCompound::SwapReferenceTo(UMaterialExpression* OldExpres
 #endif
 
 #if UE3_RETAIL_TD
+namespace
+{
+INT CompileRetailTextureRange(FMaterialCompiler* Compiler, const UTexture* Texture)
+{
+	const FLOAT* Min = Texture->UnpackMin;
+	const FLOAT* Max = Texture->UnpackMax;
+	return Compiler->Constant4(Max[0] - Min[0], Max[1] - Min[1], Max[2] - Min[2], Max[3] - Min[3]);
+}
+
+INT CompileRetailTextureMinimum(FMaterialCompiler* Compiler, const UTexture* Texture)
+{
+	const FLOAT* Min = Texture->UnpackMin;
+	return Compiler->Constant4(Min[0], Min[1], Min[2], Min[3]);
+}
+
+INT ApplyRetailTextureUnpack(FMaterialCompiler* Compiler, INT Sample, INT Range, INT Minimum)
+{
+	return Compiler->Add(Compiler->Mul(Sample, Range), Minimum);
+}
+}
+
 INT UMaterialExpressionTextureSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (!Texture)
@@ -108,11 +140,9 @@ INT UMaterialExpressionTextureSample::CompileTexture(FMaterialCompiler* Compiler
 		? Coordinates.Compile(Compiler)
 		: Compiler->TextureCoordinate(0, FALSE, FALSE);
 	const INT SampleIndex = Compiler->TextureSample(TextureIndex, CoordinateIndex);
-	const FLOAT* Min = Texture->UnpackMin;
-	const FLOAT* Max = Texture->UnpackMax;
-	const INT RangeIndex = Compiler->Constant4(Max[0] - Min[0], Max[1] - Min[1], Max[2] - Min[2], Max[3] - Min[3]);
-	const INT MinIndex = Compiler->Constant4(Min[0], Min[1], Min[2], Min[3]);
-	return Compiler->Add(Compiler->Mul(SampleIndex, RangeIndex), MinIndex);
+	const INT RangeIndex = CompileRetailTextureRange(Compiler, Texture);
+	const INT MinIndex = CompileRetailTextureMinimum(Compiler, Texture);
+	return ApplyRetailTextureUnpack(Compiler, SampleIndex, RangeIndex, MinIndex);
 }
 #endif
 
@@ -379,3 +409,152 @@ const TCHAR* UMaterialExpressionTextureSampleParameter2D::GetRequirements()
 {
     return TEXT("Requires Texture2D");
 }
+
+INT UMaterialExpressionRotator::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+#if UE3_RETAIL_TD
+	const INT CosineTime = Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime();
+	const INT CosineSpeed = Compiler->Constant(Speed);
+	const INT Cosine = Compiler->Cosine(Compiler->Mul(CosineTime, CosineSpeed));
+	const INT SineTime = Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime();
+	const INT SineSpeed = Compiler->Constant(Speed);
+	const INT Sine = Compiler->Sine(Compiler->Mul(SineTime, SineSpeed));
+	const INT RowX = Compiler->AppendVector(Cosine, Compiler->Mul(Compiler->Constant(-1.0f), Sine));
+	const INT RowY = Compiler->AppendVector(Sine, Cosine);
+	const INT Origin = Compiler->Constant2(CenterX, CenterY);
+	const INT UV = Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+
+	// The original graph emits the masked XY operations before checking the input width.
+	const INT MaskedX = Compiler->Dot(RowX,
+		Compiler->Sub(Compiler->ComponentMask(UV, TRUE, TRUE, FALSE, FALSE), Origin));
+	const INT MaskedY = Compiler->Dot(RowY,
+		Compiler->Sub(Compiler->ComponentMask(UV, TRUE, TRUE, FALSE, FALSE), Origin));
+	if (Compiler->GetType(UV) == MCT_Float3)
+	{
+		const INT Z = Compiler->ComponentMask(UV, FALSE, FALSE, TRUE, FALSE);
+		const INT XY = Compiler->Add(Compiler->AppendVector(MaskedX, MaskedY), Origin);
+		return Compiler->AppendVector(XY, Z);
+	}
+
+	const INT X = Compiler->Dot(RowX, Compiler->Sub(UV, Origin));
+	const INT Y = Compiler->Dot(RowY, Compiler->Sub(UV, Origin));
+	return Compiler->Add(Compiler->AppendVector(X, Y), Origin);
+#else
+	INT	Cosine = Compiler->Cosine(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(Speed))),
+		Sine = Compiler->Sine(Compiler->Mul(Time.Expression ? Time.Compile(Compiler) : Compiler->GameTime(),Compiler->Constant(Speed))),
+		RowX = Compiler->AppendVector(Cosine,Compiler->Mul(Compiler->Constant(-1.0f),Sine)),
+		RowY = Compiler->AppendVector(Sine,Cosine),
+		Origin = Compiler->Constant2(CenterX,CenterY),
+		BaseCoordinate = Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+
+	const INT Arg1 = Compiler->Dot(RowX,Compiler->Sub(Compiler->ComponentMask(BaseCoordinate,1,1,0,0),Origin));
+	const INT Arg2 = Compiler->Dot(RowY,Compiler->Sub(Compiler->ComponentMask(BaseCoordinate,1,1,0,0),Origin));
+
+	if(Compiler->GetType(BaseCoordinate) == MCT_Float3)
+		return Compiler->AppendVector(
+				Compiler->Add(
+					Compiler->AppendVector(
+						Arg1,
+						Arg2
+						),
+					Origin
+					),
+				Compiler->ComponentMask(BaseCoordinate,0,0,1,0)
+				);
+	else
+	{
+		const INT ArgOne = Compiler->Dot(RowX,Compiler->Sub(BaseCoordinate,Origin));
+		const INT ArgTwo = Compiler->Dot(RowY,Compiler->Sub(BaseCoordinate,Origin));
+
+		return Compiler->Add(
+				Compiler->AppendVector(
+					ArgOne,
+					ArgTwo
+					),
+				Origin
+				);
+	}
+#endif
+}
+
+FString UMaterialExpressionRotator::GetCaption() const
+{
+	return TEXT("Rotator");
+}
+
+void UMaterialExpressionRotator::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	if (Coordinate.Expression == OldExpression)
+	{
+		Coordinate.Expression = NewExpression;
+	}
+	if (Time.Expression == OldExpression)
+	{
+		Time.Expression = NewExpression;
+	}
+}
+
+INT UMaterialExpressionParticleSubUV::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionParticleSubUV::GetCaption() const
+{
+	return TEXT("Particle SubUV");
+}
+
+INT UMaterialExpressionMeshSubUV::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionMeshSubUV::GetCaption() const
+{
+	return TEXT("Mesh SubUV");
+}
+
+#if UE3_RETAIL_TD
+INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture)
+	{
+		return Compiler->Errorf(TEXT("Missing ParticleSubUV input texture"));
+	}
+
+	const INT TextureA = Compiler->Texture(Texture);
+	const INT TextureB = Compiler->Texture(Texture);
+	const INT Alpha = Compiler->ComponentMask(Compiler->TextureCoordinate(2, FALSE, FALSE), TRUE, FALSE, FALSE, FALSE);
+
+	const INT MinimumB = CompileRetailTextureMinimum(Compiler, Texture);
+	const INT RangeB = CompileRetailTextureRange(Compiler, Texture);
+	const INT SampleB = Compiler->TextureSample(TextureB, Compiler->TextureCoordinate(1, FALSE, FALSE));
+	const INT ColorB = ApplyRetailTextureUnpack(Compiler, SampleB, RangeB, MinimumB);
+
+	const INT MinimumA = CompileRetailTextureMinimum(Compiler, Texture);
+	const INT RangeA = CompileRetailTextureRange(Compiler, Texture);
+	const INT SampleA = Compiler->TextureSample(TextureA, Compiler->TextureCoordinate(0, FALSE, FALSE));
+	const INT ColorA = ApplyRetailTextureUnpack(Compiler, SampleA, RangeA, MinimumA);
+	return Compiler->Lerp(ColorA, ColorB, Alpha);
+}
+
+INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture)
+	{
+		return Compiler->Errorf(TEXT("%s missing texture"), *GetCaption());
+	}
+
+	const INT TextureIndex = Compiler->Texture(Texture);
+	const INT UV = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+	const INT Minimum = CompileRetailTextureMinimum(Compiler, Texture);
+	const INT Range = CompileRetailTextureRange(Compiler, Texture);
+	const INT Offset = Compiler->ComponentMask(
+		Compiler->VectorParameter(NAME_TextureOffsetParameter, FLinearColor::Black), TRUE, TRUE, FALSE, FALSE);
+	const INT Scale = Compiler->ComponentMask(
+		Compiler->VectorParameter(NAME_TextureScaleParameter, FLinearColor::White), TRUE, TRUE, FALSE, FALSE);
+	const INT Sample = Compiler->TextureSample(TextureIndex, Compiler->Add(Compiler->Mul(UV, Scale), Offset));
+	return ApplyRetailTextureUnpack(Compiler, Sample, Range, Minimum);
+}
+#endif

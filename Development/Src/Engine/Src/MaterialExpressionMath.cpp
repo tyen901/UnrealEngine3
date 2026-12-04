@@ -18,9 +18,23 @@ IMPLEMENT_CLASS(UMaterialExpressionDivide);
 IMPLEMENT_CLASS(UMaterialExpressionLinearInterpolate);
 IMPLEMENT_CLASS(UMaterialExpressionMultiply);
 IMPLEMENT_CLASS(UMaterialExpressionSubtract);
+IMPLEMENT_CLASS(UMaterialExpressionSine);
+IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
+IMPLEMENT_CLASS(UMaterialExpressionIf);
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UMaterialExpressionAdd) == 0x90);
+static_assert(sizeof(UMaterialExpressionSine) == 0x78);
+static_assert(__builtin_offsetof(UMaterialExpressionSine, Input) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionSine, Period) == 0x74);
+static_assert(sizeof(UMaterialExpressionSquareRoot) == 0x74);
+static_assert(__builtin_offsetof(UMaterialExpressionSquareRoot, Input) == 0x58);
+static_assert(sizeof(UMaterialExpressionIf) == 0xe4);
+static_assert(__builtin_offsetof(UMaterialExpressionIf, A) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionIf, B) == 0x74);
+static_assert(__builtin_offsetof(UMaterialExpressionIf, AGreaterThanB) == 0x90);
+static_assert(__builtin_offsetof(UMaterialExpressionIf, AEqualsB) == 0xac);
+static_assert(__builtin_offsetof(UMaterialExpressionIf, ALessThanB) == 0xc8);
 static_assert(__builtin_offsetof(UMaterialExpressionAdd, A) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionAdd, B) == 0x74);
 static_assert(sizeof(UMaterialExpressionAppendVector) == 0x90);
@@ -343,4 +357,103 @@ void UMaterialExpressionSubtract::SwapReferenceTo(UMaterialExpression* OldExpres
 	Super::SwapReferenceTo(OldExpression, NewExpression);
 	SwapExpressionReference(A, OldExpression, NewExpression);
 	SwapExpressionReference(B, OldExpression, NewExpression);
+}
+
+INT UMaterialExpressionSine::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Sine input"));
+	}
+
+	return Compiler->Sine(Period > 0.0f ? Compiler->Mul(Input.Compile(Compiler),Compiler->Constant(2.0f * (FLOAT)PI / Period)) : Input.Compile(Compiler));
+}
+
+FString UMaterialExpressionSine::GetCaption() const
+{
+	return TEXT("Sine");
+}
+
+void UMaterialExpressionSine::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+INT UMaterialExpressionSquareRoot::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing square root input"));
+	}
+	return Compiler->SquareRoot(Input.Compile(Compiler));
+}
+
+FString UMaterialExpressionSquareRoot::GetCaption() const
+{
+	return TEXT("Sqrt");
+}
+
+void UMaterialExpressionSquareRoot::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+INT UMaterialExpressionIf::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!A.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing If A input"));
+	}
+	if(!B.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing If B input"));
+	}
+	if(!AGreaterThanB.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing If AGreaterThanB input"));
+	}
+	if(!AEqualsB.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing If AEqualsB input"));
+	}
+	if(!ALessThanB.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing If ALessThanB input"));
+	}
+
+	INT CompiledA = A.Compile(Compiler);
+	INT CompiledB = B.Compile(Compiler);
+
+	if(Compiler->GetType(CompiledA) != MCT_Float)
+	{
+		return Compiler->Errorf(TEXT("If input A must be of type float."));
+	}
+
+	if(Compiler->GetType(CompiledB) != MCT_Float)
+	{
+		return Compiler->Errorf(TEXT("If input B must be of type float."));
+	}
+
+	INT Arg3 = AGreaterThanB.Compile(Compiler);
+	INT Arg4 = AEqualsB.Compile(Compiler);
+	INT Arg5 = ALessThanB.Compile(Compiler);
+
+	return Compiler->If(CompiledA,CompiledB,Arg3, Arg4, Arg5);
+}
+
+FString UMaterialExpressionIf::GetCaption() const
+{
+	return TEXT("If");
+}
+
+void UMaterialExpressionIf::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( A, OldExpression, NewExpression );
+	SwapExpressionReference( B, OldExpression, NewExpression );
+	SwapExpressionReference( AGreaterThanB, OldExpression, NewExpression );
+	SwapExpressionReference( AEqualsB, OldExpression, NewExpression );
+	SwapExpressionReference( ALessThanB, OldExpression, NewExpression );
 }

@@ -67,7 +67,7 @@ public:
 
     DECLARE_CLASS(ADecalActor,AActor,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(ADecalActor)
-    virtual void PostLoad();
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
     virtual void PostEditMove(UBOOL bFinished);
 #if WITH_EDITOR
     virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);

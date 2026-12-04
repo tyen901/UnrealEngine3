@@ -473,6 +473,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/DepthRendering.cpp"
         "${stock_ue3}/Engine/Src/DistortionRendering.cpp"
         "${stock_ue3}/Engine/Src/DecalActor.cpp"
+        "${stock_ue3}/Engine/Src/DecalManager.cpp"
         "${stock_ue3}/Engine/Src/DecalRendering.cpp"
         "${stock_ue3}/Engine/Src/DecalRenderData.cpp"
         "${stock_ue3}/Engine/Src/DecalComponentState.cpp"
