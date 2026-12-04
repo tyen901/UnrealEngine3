@@ -455,6 +455,7 @@ class UNetConnection : public UPlayer
 	 */
 	UBOOL ShouldReplicateVoicePacketFrom(const FUniqueNetId& Sender);
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Determine if a voice packet should be replicated from the local sender to a peer connection as identified by a net id.
 	 *
@@ -463,6 +464,7 @@ class UNetConnection : public UPlayer
 	 * @return true if it should be sent on this connection, false otherwise
 	 */
 	UBOOL ShouldReplicateVoicePacketToPeer(const FUniqueNetId& DestPlayer);
+#endif
 
 	/**
 	 * @return Finds the voice channel for this connection or NULL if none

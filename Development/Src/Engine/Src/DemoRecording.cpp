@@ -9,6 +9,7 @@ Revision history:
 #include "EnginePrivate.h"
 #include "DemoRecording.h"
 #define PACKETSIZE 512
+static constexpr INT DemoConnectionSpeed = 1000000;
 
 /*-----------------------------------------------------------------------------
 	UDemoRecConnection.
@@ -120,7 +121,7 @@ UBOOL UDemoRecDriver::InitMemoryPlayback(FNetworkNotify* InNotify, const FURL& U
 		return FALSE;
 
 	ServerConnection = ConstructObject<UDemoRecConnection>(UDemoRecConnection::StaticClass());
-	ServerConnection->InitConnection(this, USOCK_Pending, URL);
+	ServerConnection->InitConnection(this, USOCK_Pending, URL, DemoConnectionSpeed);
 	FileAr = new FMemoryReader(Data, TRUE);
 	PlaybackStartTime = appSeconds();
 	LastFrameTime = appSeconds();
@@ -133,7 +134,7 @@ UBOOL UDemoRecDriver::InitMemoryRecording(FNetworkNotify* InNotify, FURL& URL, T
 		return FALSE;
 
 	UDemoRecConnection* Connection = ConstructObject<UDemoRecConnection>(UDemoRecConnection::StaticClass());
-	Connection->InitConnection(this, USOCK_Open, URL);
+	Connection->InitConnection(this, USOCK_Open, URL, DemoConnectionSpeed);
 	Connection->InitOut();
 	Data.Empty();
 	FileAr = new FMemoryWriter(Data, TRUE);
@@ -182,7 +183,7 @@ UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, const FURL& Connect
 
 	// Playback, local machine is a client, and the demo stream acts "as if" it's the server.
 	ServerConnection = ConstructObject<UNetConnection>(UDemoRecConnection::StaticClass());
-	ServerConnection->InitConnection(this, USOCK_Pending, ConnectURL, 1000000);
+	ServerConnection->InitConnection(this, USOCK_Pending, ConnectURL, DemoConnectionSpeed);
 
 	// open the pre-recorded demo file
 	FileAr = GFileManager->CreateFileReader(*DemoFilename);
@@ -267,7 +268,7 @@ UBOOL UDemoRecDriver::InitListen( FNetworkNotify* InNotify, FURL& ConnectURL, FS
 
 	// Recording, local machine is server, demo stream acts "as if" it's a client.
 	UDemoRecConnection* Connection = ConstructObject<UDemoRecConnection>(UDemoRecConnection::StaticClass());
-	Connection->InitConnection(this, USOCK_Open, ConnectURL, 1000000);
+	Connection->InitConnection(this, USOCK_Open, ConnectURL, DemoConnectionSpeed);
 	Connection->InitOut();
 
 	FileAr = GFileManager->CreateFileWriter( *DemoFilename );

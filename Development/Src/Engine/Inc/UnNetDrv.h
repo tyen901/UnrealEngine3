@@ -224,12 +224,15 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	 * @param Error resulting error string from connection attempt
 	 */
 	virtual UBOOL InitPeer( FNetworkNotify* InNotify, const FURL& ConnectURL, FUniqueNetId RemotePlayerId, FUniqueNetId LocalPlayerId, FString& Error );
+#if !UE3_RETAIL_TD
 	/**
 	 * Update peer connections. Associate each connection with the net owner.
 	 *
 	 * @param NetOwner player controller (can be NULL) for the current client
 	 */
 	virtual void UpdatePeerConnections(APlayerController* NetOwner);
+#endif
+
 	virtual void TickFlush();
 	virtual void TickDispatch( FLOAT DeltaTime );
 	virtual UBOOL Exec( const TCHAR* Cmd, FOutputDevice& Ar=*GLog );
@@ -263,6 +266,7 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	 */
 	virtual void ReplicateVoicePacket(FVoicePacket* VoicePacket,UNetConnection* CameFromConn);
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Determine if local voice pakcets should be replicated to server.
 	 * If there are peer connections that can handle the data then no need to replicate to host.
@@ -270,6 +274,7 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	 * @return TRUE if voice data should be replicated on the server connection
 	 */
 	virtual UBOOL ShouldSendVoicePacketsToServer();
+#endif
 
 	/**
 	 * Mark all local voice packets as being processed.

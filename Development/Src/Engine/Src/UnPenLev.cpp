@@ -836,6 +836,7 @@ void UNetPendingLevel::Tick( FLOAT DeltaTime )
 	NetDriver->TickDispatch( DeltaTime );
 	NetDriver->TickFlush();	
 	
+#if !UE3_RETAIL_TD
 	// Update peer network driver
 	if (PeerNetDriver != NULL)
 	{
@@ -844,6 +845,7 @@ void UNetPendingLevel::Tick( FLOAT DeltaTime )
 		PeerNetDriver->UpdatePeerConnections(NetOwner);
 		PeerNetDriver->TickFlush();
 	}
+#endif
 
 	// All net drivers have had a chance to process local voice data
 	UNetDriver::ClearLocalVoicePackets();

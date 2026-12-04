@@ -660,6 +660,7 @@ UBOOL UNetDriver::InitPeer( FNetworkNotify* InNotify, const FURL& ConnectURL, FU
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Update peer connections. Associate each connection with the net owner.
  *
@@ -744,6 +745,7 @@ void UNetDriver::UpdatePeerConnections(APlayerController* NetOwner)
 		}
 	}
 }
+#endif
 
 void UNetDriver::TickDispatch( FLOAT DeltaTime )
 {
@@ -1164,11 +1166,14 @@ void UNetDriver::ProcessLocalServerPackets(void)
 			ReplicateVoicePacket(VoicePacket,NULL);
 			// Relase our copy of the packet
 			VoicePacket->DecRef();
-			// once all local voice packets are processed then call ClearLocalVoicePackets()
+#if UE3_RETAIL_TD
+			LocalPacket.Length = 0;
+#endif
 		}
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Determine if local voice pakcets should be replicated to server.
  * If there are peer connections that can handle the data then no need to replicate to host.
@@ -1211,16 +1216,19 @@ UBOOL UNetDriver::ShouldSendVoicePacketsToServer()
 		return TRUE;
 	}
 }
+#endif
 
 /**
  * Process any local talker packets that need to be sent to the server
  */
 void UNetDriver::ProcessLocalClientPackets(void)
 {
+#if !UE3_RETAIL_TD
 	//@todo peer - verify that voice packets are only replicated to server when needed
 	// should occur if server is a player host and is not muted for this local sender
 	// should occur if server is a player or dedicated host and there is a missing peer connection that is not muted for this player
 	// note that ded server has no player so no need to send to it unless above condition
+#endif
 
 	UVoiceChannel* VoiceChannel = ServerConnection->GetVoiceChannel();
 	// Process all of the local packets
@@ -1231,8 +1239,12 @@ void UNetDriver::ProcessLocalClientPackets(void)
 		if (LocalPacket.Length > 0)
 		{
 			// If there is a voice channel to the server, submit the packets
+#if UE3_RETAIL_TD
+			if (VoiceChannel != NULL)
+#else
 			if (VoiceChannel != NULL &&
 				ShouldSendVoicePacketsToServer())
+#endif
 			{
 				// Create a new ref counted packet that is a copy of this local packet
 				FVoicePacket* VoicePacket = new FVoicePacket(LocalPacket,1);
@@ -1241,7 +1253,9 @@ void UNetDriver::ProcessLocalClientPackets(void)
 				// Relase our copy of the packet
 				VoicePacket->DecRef();
 			}
-			// once all local voice packets are processed then call ClearLocalVoicePackets()
+#if UE3_RETAIL_TD
+			LocalPacket.Length = 0;
+#endif
 		}
 	}
 }
@@ -1262,12 +1276,16 @@ void UNetDriver::ReplicateVoicePacket(FVoicePacket* VoicePacket,UNetConnection* 
 		// Skip the originating connection
 		if (CameFromConn != Conn)
 		{
+#if UE3_RETAIL_TD
+			if (Conn->ShouldReplicateVoicePacketFrom(VoicePacket->Sender))
+#else
 			// If server then determine if it should replicate the voice packet from another sender to this connection
 			const UBOOL bReplicateAsServer = !bIsPeer && Conn->ShouldReplicateVoicePacketFrom(VoicePacket->Sender);
 			// If client peer then determine if it should send the voice packet to another client peer
 			const UBOOL bReplicateAsPeer = (bIsPeer && AllowPeerVoice) && Conn->ShouldReplicateVoicePacketToPeer(Conn->PlayerId);
 			
 			if (bReplicateAsServer || bReplicateAsPeer)
+#endif
 			{
 				UVoiceChannel* VoiceChannel = Conn->GetVoiceChannel();
 				if (VoiceChannel != NULL)

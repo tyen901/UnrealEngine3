@@ -6,6 +6,9 @@
 #include "EnginePrivate.h"
 #include "UnNet.h"
 #include "NetworkProfiler.h"
+#if UE3_RETAIL_TD
+#include "DemoRecording.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	UNetConnection implementation.
@@ -188,7 +191,7 @@ void UNetConnection::InitConnection(UNetDriver* InDriver, EConnectionState InSta
 
 	// Create package map.
 #if UE3_RETAIL_TD
-	if (InDriver->IsDemoDriver())
+	if (InDriver->IsA(UDemoRecDriver::StaticClass()))
 	{
 		PackageMap = new(this)UPackageMapLevel(this);
 	}
@@ -241,6 +244,7 @@ void UNetConnection::Close()
 			debugf(NAME_NetComeGo, TEXT("Close %s %s %s %s"), *Driver->GetDescription(), *GetName(), *LowLevelGetRemoteAddress(TRUE),
 				appTimestamp());
 
+#if !UE3_RETAIL_TD
 			extern void appAuthConnectionClose(UNetConnection* Connection);
 
 #if WITH_STEAMWORKS_SOCKETS
@@ -261,6 +265,7 @@ void UNetConnection::Close()
 					}
 				}
 			}
+#endif
 		}
 
 		if (Channels[0] != NULL)
@@ -576,7 +581,9 @@ void UNetConnection::ReceivedRawPacket( void* InData, INT Count )
 	BYTE* Data = (BYTE*)InData;
 
 	// Handle an incoming raw packet from the driver.
+#if !UE3_RETAIL_TD
 	debugfSuppressed( NAME_DevNetTrafficDetail, TEXT("%6.3f: Received %i"), appSeconds() - GStartTime, Count );
+#endif
 	INT PacketBytes = Count + PacketOverhead;
 	InBytes += PacketBytes;
 	Driver->InBytes += PacketBytes;
@@ -893,7 +900,9 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 			}
 
 			// Forward the ack to the channel.
+#if !UE3_RETAIL_TD
 			debugfSuppressed( NAME_DevNetTrafficDetail, TEXT("   Received ack %i (%.1f)"), AckPacketId, (Reader.GetPosBits()-StartPos)/8.f );
+#endif
 			for( INT i=OpenChannels.Num()-1; i>=0; i-- )
 			{
 				UChannel* Channel = OpenChannels(i);
@@ -1688,6 +1697,20 @@ void UNetConnection::UpdatePacketSimulationSettings(void)
  */
 UBOOL UNetConnection::ShouldReplicateVoicePacketFrom(const FUniqueNetId& Sender)
 {
+#if UE3_RETAIL_TD
+	if (!Actor)
+		return TRUE;
+	// The retail relay uses the mute match as the gate for querying child connections.
+	if (Actor->IsPlayerMuted(Sender))
+	{
+		for (INT Index = 0; Index < Children.Num(); ++Index)
+		{
+			if (Children(Index)->ShouldReplicateVoicePacketFrom(Sender))
+				return TRUE;
+		}
+	}
+	return FALSE;
+#else
 	if (Actor &&
 		// Has the handshaking of the mute list completed?
 		Actor->bHasVoiceHandshakeCompleted)
@@ -1714,8 +1737,10 @@ UBOOL UNetConnection::ShouldReplicateVoicePacketFrom(const FUniqueNetId& Sender)
 	}
 	// Not able to handle voice yet
 	return FALSE;
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Determine if a voice packet should be replicated from the local sender to a peer connection as identified by a net id.
  *
@@ -1754,6 +1779,7 @@ UBOOL UNetConnection::ShouldReplicateVoicePacketToPeer(const FUniqueNetId& DestP
 	// Not able to handle voice yet
 	return FALSE;
 }
+#endif
 
 /**
  * @return Finds the voice channel for this connection or NULL if none
