@@ -1284,7 +1284,7 @@ UChannel* UNetConnection::CreateChannel( EChannelType ChType, UBOOL bOpenedLocal
 		// Fail to create if the channel array is full
 		if( ChIndex==MAX_CHANNELS )
 		{
-			warnf(NAME_Warning,TEXT("WARNING! Failed to create network channel for actor.  Out of channels!! (%i max)."),MAX_CHANNELS);
+			warnf(NAME_Warning,TEXT("WARNING! Failed to create network channel for actor.  Out of channels!! (%i max)."),static_cast<INT>(MAX_CHANNELS));
 			return NULL;
 		}
 	}
