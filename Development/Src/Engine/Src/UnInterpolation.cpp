@@ -438,6 +438,39 @@ UBOOL AActor::FindInterpMoveTrack(UInterpTrackMove** OutMoveTrack, UInterpTrackI
 	return false;
 }
 
+void AActor::physInterpolating(FLOAT DeltaTime)
+{
+	UInterpTrackMove* MoveTrack;
+	UInterpTrackInstMove* MoveInst;
+	USeqAct_Interp* Sequence;
+
+	UBOOL bMovingNow = FALSE;
+	if (FindInterpMoveTrack(&MoveTrack, &MoveInst, &Sequence))
+	{
+		bMovingNow = MoveWithInterpMoveTrack(MoveTrack, MoveInst, Sequence->Position, DeltaTime);
+	}
+	else
+	{
+		Velocity = FVector(0.0f);
+	}
+
+	if (bIsMoving && !bMovingNow)
+	{
+		ForceUpdateComponents(FALSE);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		for (INT Index = 0; Index < Attached.Num(); ++Index)
+		{
+			AActor* AttachedActor = Attached(Index);
+			if (AttachedActor && (AttachedActor->Physics == PHYS_Interpolating || AttachedActor->Physics == PHYS_None))
+			{
+				AttachedActor->ForceUpdateComponents(FALSE);
+			}
+		}
+#endif
+	}
+	bIsMoving = bMovingNow;
+}
+
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 INT AMatineeActor::GetGroupActor(FName GroupName)
 {
