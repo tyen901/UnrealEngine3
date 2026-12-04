@@ -90,6 +90,14 @@ IMPLEMENT_CLASS(ATargetPoint);
 #if UE3_RETAIL_NATIVE_LOOKUP
 static_assert(sizeof(ATargetPoint) == sizeof(AKeypoint));
 #endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AInventory) == 0x210);
+static_assert(offsetof(AInventory, Inventory) == 0x1c0);
+static_assert(offsetof(AInventory, InvManager) == 0x1c4);
+static_assert(offsetof(AInventory, InventorySlot) == 0x1d8);
+static_assert(sizeof(AInventoryManager) == 0x1dc);
+static_assert(offsetof(AInventoryManager, InventoryChain) == 0x1c0);
+#endif
 IMPLEMENT_CLASS(AInventory);
 IMPLEMENT_CLASS(AInventoryManager);
 IMPLEMENT_CLASS(APickupFactory);
@@ -1052,6 +1060,9 @@ INT* AInventory::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire,
 	{
 		DOREP(Inventory,InvManager);
 		DOREP(Inventory,Inventory);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		DOREP(Inventory,InventorySlot);
+#endif
 	}
 
 	return Ptr;

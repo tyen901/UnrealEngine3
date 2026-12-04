@@ -1597,22 +1597,33 @@ void AInventoryManager::execInventoryActors( FFrame& Stack, RESULT_DECL )
 	AInventory	*InvItem;
 	InvItem = InventoryChain;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	constexpr INT MaxNonmatchingItems = 100;
+#endif
 	INT InventoryCount = 0;
 	PRE_ITERATOR;
 		// Fetch next actor in the iteration.
 		OutActor = NULL;
 		while ( InvItem )
 		{	
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// limit inventory checked, since temporary loops in linked list may sometimes be created on network clients while link pointers are being replicated
 			InventoryCount++;
 			if ( InventoryCount > 100 )
 				break;
+#endif
 			if ( InvItem->IsA(BaseClass) )
 			{
 				OutActor	= InvItem;
 				InvItem		= InvItem->Inventory; // Jump to next InvItem in case OutActor is removed from inventory, for next iteration
 				break;
 			}
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (++InventoryCount > MaxNonmatchingItems)
+			{
+				break;
+			}
+#endif
 			InvItem	= InvItem->Inventory;
 		}
 		if( OutActor == NULL )
