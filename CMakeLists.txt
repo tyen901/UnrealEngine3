@@ -684,6 +684,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSequenceObjectList.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceEvent.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceObjectVariables.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceMusic.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceVariables.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceStreaming.cpp"
         "${stock_ue3}/Engine/Src/UnSkelControlBase.cpp"
