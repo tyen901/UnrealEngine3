@@ -2,6 +2,8 @@ include(FetchContent)
 
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+set(BUILD_SHARED_LIBS OFF)
+set(BUILD_TESTING OFF)
 set(LIBTYPE SHARED)
 set(ALSOFT_BUILD_ROUTER OFF)
 set(ALSOFT_EAX ON)
@@ -19,12 +21,12 @@ FetchContent_Declare(retail_openal
 FetchContent_Declare(Ogg
     URL "${CMAKE_CURRENT_LIST_DIR}/Source/libogg-1.3.5.tar.xz"
     URL_HASH SHA256=c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_Declare(Vorbis
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE OVERRIDE_FIND_PACKAGE)
+FetchContent_Declare(retail_vorbis
     URL "${CMAKE_CURRENT_LIST_DIR}/Source/libvorbis-1.3.7.tar.xz"
     URL_HASH SHA256=b33cc4934322bcbf6efcbacf49e3ca01aadbea4114ec9589d1b1e9d20f72954b
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(retail_openal Ogg Vorbis)
+FetchContent_MakeAvailable(retail_openal Ogg retail_vorbis)
 
 add_library(RetailOpenALHeaders INTERFACE)
 target_include_directories(RetailOpenALHeaders SYSTEM INTERFACE "${retail_openal_SOURCE_DIR}/include")
