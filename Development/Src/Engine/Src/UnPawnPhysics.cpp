@@ -1312,6 +1312,235 @@ void APawn::stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVec
 	}
 }
 
+/* Swimming uses gravity - but scaled by (1.f - buoyancy)
+This is used only by pawns
+*/
+FLOAT APawn::Swim(FVector Delta, FCheckResult &Hit)
+{
+	FVector Start = Location;
+	FLOAT airTime = 0.f;
+	GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+
+	if ( !PhysicsVolume->bWaterVolume ) //then left water
+	{
+		FVector End = findWaterLine(Start, Location);
+		if (End != Location)
+		{
+			airTime = (End - Location).Size()/Delta.Size();
+			if ( ((Location - Start) | (End - Location)) > 0.f )
+				airTime = 0.f;
+			GWorld->MoveActor(this, End - Location, Rotation, 0, Hit);
+		}
+	}
+	return airTime;
+}
+
+void APawn::physSwimming(FLOAT deltaTime, INT Iterations)
+{
+	FLOAT NetBuoyancy = 0.f;
+	FLOAT NetFluidFriction  = 0.f;
+	GetNetBuoyancy(NetBuoyancy, NetFluidFriction);
+	if ( (Velocity.Z > FASTWALKSPEED) && (Buoyancy != 0.f) )
+	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Velocity.Z = (Velocity.Z / Buoyancy) * NetBuoyancy;
+#else
+		Velocity.Z = Velocity.Z * NetBuoyancy / Buoyancy;
+#endif
+	}
+
+	Iterations++;
+	FVector OldLocation = Location;
+	bJustTeleported = 0;
+	FVector AccelDir;
+	if ( Acceleration.IsZero() )
+		AccelDir = Acceleration;
+	else
+		AccelDir = Acceleration.SafeNormal();
+	CalcVelocity(AccelDir, deltaTime, WaterSpeed, 0.5f * PhysicsVolume->FluidFriction, 1, 0, 1);
+	FVector Adjusted = (Velocity + PhysicsVolume->GetZoneVelocityForActor(this) * 25 * deltaTime) * deltaTime;
+	FCheckResult Hit(1.f);
+	FLOAT remainingTime = deltaTime * Swim(Adjusted, Hit);
+
+	//may have left water - if so, script might have set new physics mode
+	if ( Physics != PHYS_Swimming )
+	{
+		startNewPhysics(remainingTime, Iterations);
+		return;
+	}
+
+	if (Hit.Time < 1.f)
+	{
+		Floor = Hit.Normal;
+		FLOAT stepZ = Location.Z;
+		FVector RealVelocity = Velocity;
+		Velocity.Z = 1.f;	// HACK: since will be moving up, in case pawn leaves the water
+		stepUp(-1.f*Hit.Normal, Adjusted.SafeNormal(), Adjusted * (1.f - Hit.Time), Hit);
+		//may have left water - if so, script might have set new physics mode
+		if ( Physics != PHYS_Swimming )
+		{
+			startNewPhysics(remainingTime, Iterations);
+			return;
+		}
+		Velocity = RealVelocity;
+		OldLocation.Z = Location.Z + (OldLocation.Z - stepZ);
+	}
+	else
+		Floor = FVector(0.f,0.f,1.f);
+
+	if (!bJustTeleported && (remainingTime < deltaTime))
+	{
+		const UBOOL bWaterJump = !PhysicsVolume->bWaterVolume;
+		const FLOAT PreviousZ = Velocity.Z;
+		Velocity = (Location - OldLocation) / (deltaTime - remainingTime);
+		if (bWaterJump)
+		{
+			Velocity.Z = PreviousZ;
+		}
+	}
+
+	if ( !PhysicsVolume->bWaterVolume )
+	{
+		if (Physics == PHYS_Swimming)
+			setPhysics(PHYS_Falling); //in case script didn't change it (w/ zone change)
+		if ((Velocity.Z < 160.f) && (Velocity.Z > 0)) //allow for falling out of water
+			Velocity.Z = 40.f + Velocity.Size2D() * 0.4; //smooth bobbing
+	}
+
+	//may have left water - if so, script might have set new physics mode
+	if ( Physics != PHYS_Swimming )
+		startNewPhysics(remainingTime, Iterations);
+}
+
+/*
+Move only in ClimbDir or -1 * ClimbDir, but also push into LookDir.
+If leave ladder volume, then step pawn up onto ledge.
+If hit ground, then change to walking
+*/
+void APawn::physLadder(FLOAT deltaTime, INT Iterations)
+{
+	Iterations++;
+	FLOAT remainingTime = deltaTime;
+	ALadderVolume *OldLadder = OnLadder;
+	Velocity = FVector(0.f,0.f,0.f);
+
+	const auto GetLadderExitPhysics = [this]() -> BYTE
+	{
+		if (PhysicsVolume->bWaterVolume)
+		{
+			return PHYS_Swimming;
+		}
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return PHYS_Walking;
+#else
+		return WalkingPhysics;
+#endif
+	};
+
+	if ( OnLadder && Controller && !Acceleration.IsZero() )
+	{
+		FCheckResult Hit(1.f);
+		UBOOL bClimbUp = ((Acceleration | (OnLadder->ClimbDir + OnLadder->LookDir)) > 0.f);
+		// First, push into ladder
+		if ( !OnLadder->bNoPhysicalLadder && bClimbUp )
+		{
+			Velocity = OnLadder->LookDir * GroundSpeed;
+			GWorld->MoveActor(this, OnLadder->LookDir * remainingTime * GroundSpeed, Rotation, 0, Hit);
+			remainingTime = remainingTime * (1.f - Hit.Time);
+			if ( !OnLadder )
+			{
+				setPhysics(GetLadderExitPhysics());
+				startNewPhysics(remainingTime, Iterations);
+				return;
+			}
+			if ( remainingTime == 0.f )
+				return;
+		}
+		FVector AccelDir = Acceleration.SafeNormal();
+		Velocity = FVector(0.f,0.f,0.f);
+
+		// set up or down movement velocity
+		if (!OnLadder->bAllowLadderStrafing || Abs(AccelDir | OnLadder->ClimbDir) > 0.1f)
+		{
+			Velocity = OnLadder->ClimbDir * LadderSpeed;
+		}
+		if ( !bClimbUp )
+			Velocity *= -1.f;
+
+		// support moving sideways on ladder
+		if ( OnLadder->bAllowLadderStrafing )
+		{
+			FVector LeftDir = OnLadder->LookDir ^ OnLadder->ClimbDir;
+			LeftDir = LeftDir.SafeNormal();
+			Velocity += (LeftDir | AccelDir) * LeftDir * LadderSpeed;
+		}
+
+		FVector MoveDir = Velocity * remainingTime;
+
+		// move along ladder
+		GWorld->MoveActor(this, MoveDir, Rotation, 0, Hit);
+		remainingTime = remainingTime * (1.f - Hit.Time);
+
+		if ( !OnLadder )
+		{
+			//Moved out of ladder, try to step onto ledge
+			if ( MoveDir.Z * GetGravityZ() > 0.f )
+			{
+				setPhysics(PHYS_Falling);
+				return;
+			}
+			FVector Out = MoveDir.SafeNormal();
+			Out *= 1.1f * CylinderComponent->CollisionHeight;
+			GWorld->MoveActor(this, Out, Rotation, 0, Hit);
+			GWorld->MoveActor(this, 0.5f * OldLadder->LookDir * CylinderComponent->CollisionRadius, Rotation, 0, Hit);
+			GWorld->MoveActor(this, -1.f * (Out + MoveDir), Rotation, 0, Hit);
+			GWorld->MoveActor(this, (-0.5f * CylinderComponent->CollisionRadius + LADDEROUTPUSH) * OldLadder->LookDir , Rotation, 0, Hit);
+			Velocity = FVector(0,0,0);
+			setPhysics(GetLadderExitPhysics());
+			startNewPhysics(remainingTime, Iterations);
+			return;
+		}
+		else if ( (Hit.Time < 1.f) && Hit.Actor->bWorldGeometry )
+		{
+			// hit ground
+			FVector OldLocation = Location;
+			MoveDir = OnLadder->LookDir * GroundSpeed * remainingTime;
+			if ( !bClimbUp )
+				MoveDir *= -1.f;
+
+			// try to move along ground
+			GWorld->MoveActor(this, MoveDir, Rotation, 0, Hit);
+			if ( Hit.Time < 1.f )
+			{
+				FVector GravDir = FVector(0,0,-1);
+				FVector DesiredDir = MoveDir.SafeNormal();
+				stepUp(GravDir, DesiredDir, MoveDir, Hit);
+				if ( OnLadder && (Physics != PHYS_Ladder) )
+					setPhysics(PHYS_Ladder);
+			}
+			Velocity = (Location - OldLocation)/remainingTime;
+		}
+		else if ( !OnLadder->bNoPhysicalLadder && !bClimbUp )
+		{
+			FVector ClimbDir = OnLadder->ClimbDir;
+			FVector PushDir = OnLadder->LookDir;
+			GWorld->MoveActor(this, -1.f * ClimbDir * MaxStepHeight, Rotation, 0, Hit);
+			FLOAT Dist = Hit.Time * MaxStepHeight;
+			if ( Hit.Time == 1.f )
+				GWorld->MoveActor(this, PushDir * deltaTime * GroundSpeed, Rotation, 0, Hit);
+			GWorld->MoveActor(this, ClimbDir * Dist, Rotation, 0, Hit);
+			if ( !OnLadder )
+			{
+				setPhysics(GetLadderExitPhysics());
+			}
+		}
+	}
+
+	if ( !Controller )
+		setPhysics(PHYS_Falling);
+
+}
+
 void APawn::startSwimming(FVector OldLocation, FVector OldVelocity, FLOAT timeTick, FLOAT remainingTime, INT Iterations)
 {
 	if ( !bJustTeleported )

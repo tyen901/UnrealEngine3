@@ -200,6 +200,7 @@
     <ClCompile Include="Src\ue3stereo.cpp" />
     <ClCompile Include="Src\UnActor.cpp" />
     <ClCompile Include="Src\UnActorLifecycle.cpp" />
+    <ClCompile Include="Src\UnActorPhysics.cpp" />
     <ClCompile Include="Src\UnActorTimers.cpp" />
     <ClCompile Include="Src\UnActorComponent.cpp" />
     <ClCompile Include="Src\UnActorFactory.cpp" />

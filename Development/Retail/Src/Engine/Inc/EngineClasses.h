@@ -4397,7 +4397,11 @@ public:
 	virtual void physWalking(FLOAT deltaTime, INT Iterations);
 	virtual void physNavMeshWalking(FLOAT deltaTime){}
 	virtual void physCustom(FLOAT deltaTime, INT Iterations) {};
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void physicsRotation(FLOAT DeltaTime);
+#else
 	virtual void physicsRotation(FLOAT deltaTime, FVector OldVelocity);
+#endif
 	inline void TwoWallAdjust(const FVector &DesiredDir, FVector &Delta, const FVector &HitNormal, const FVector &OldHitNormal, FLOAT HitTime)
 	{
 		if ((OldHitNormal | HitNormal) <= 0.f) //90 or less corner, so use cross product for dir
