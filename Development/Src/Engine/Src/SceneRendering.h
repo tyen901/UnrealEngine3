@@ -1127,8 +1127,10 @@ private:
 	void SubmitOcclusionTests(FViewInfo& View);
 #endif
 
+#if !UE3_RETAIL_TD
 	/** Renders deferred image reflections. */
 	UBOOL RenderImageReflections(UINT DPGIndex);
+#endif
 
 	/** Renders light shafts. */
 	UBOOL RenderLightShafts();

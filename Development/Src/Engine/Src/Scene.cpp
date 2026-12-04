@@ -994,8 +994,10 @@ SIZE_T FScene::GetSizeBytes() const
 		+ ExponentialFogs.GetAllocatedSize()
 		+ WindSources.GetAllocatedSize()
 		+ FogVolumes.GetAllocatedSize()
+#if !UE3_RETAIL_TD
 		+ ImageReflections.GetAllocatedSize()
 		+ ImageReflectionShadowPlanes.GetAllocatedSize()
+#endif
 		+ LightEnvironments.GetAllocatedSize()
 		+ ShadowGroups.GetAllocatedSize()
 		+ RadialBlurInfos.GetAllocatedSize()
@@ -1736,6 +1738,7 @@ void FScene::RemoveFogVolume(const UPrimitiveComponent* MeshComponent)
 	});
 }
 
+#if !UE3_RETAIL_TD
 /** Adds an image based reflection component to the scene. */
 void FScene::AddImageReflection(const UActorComponent* Component, UTexture2D* InReflectionTexture, FLOAT ReflectionScale, const FLinearColor& InReflectionColor, UBOOL bInTwoSided, UBOOL bEnabled)
 {
@@ -1896,6 +1899,7 @@ void FScene::EndPreventIRReallocation()
 		Scene->ImageReflectionTextureArray.EndPreventReallocation();
 	});
 }
+#endif
 
 /**
  * Retrieves the lights interacting with the passed in primitive and adds them to the out array.

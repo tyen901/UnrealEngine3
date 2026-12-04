@@ -1655,6 +1655,7 @@ public:
 	 * @param VolumeComponent - fog primitive to remove
 	 */
 	virtual void RemoveFogVolume(const UPrimitiveComponent* MeshComponent) = 0;
+#if !UE3_RETAIL_TD
 	/** Adds an image based reflection component to the scene. */
 	virtual void AddImageReflection(const UActorComponent* Component, UTexture2D* InReflectionTexture, FLOAT ReflectionScale, const FLinearColor& InReflectionColor, UBOOL bInTwoSided, UBOOL bEnabled) {}
 	/** Updates an image based reflection's transform. */
@@ -1673,6 +1674,8 @@ public:
 	virtual void BeginPreventIRReallocation() {}
 	/** Restores the scene's default state where it will reallocate the image reflection texture array as needed. */
 	virtual void EndPreventIRReallocation() {}
+#endif
+
 	/**
 	 * Adds a wind source component to the scene.
 	 * @param WindComponent - The component to add.

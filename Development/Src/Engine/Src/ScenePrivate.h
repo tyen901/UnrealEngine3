@@ -1072,6 +1072,7 @@ public:
 	/** Maps a primitive component to the fog volume density information associated with it. */
 	TMap<const UPrimitiveComponent*, FFogVolumeDensitySceneInfo*> FogVolumes;
 
+#if !UE3_RETAIL_TD
 	/** Image based reflections in the scene. */
 	TMap<const UActorComponent*, FImageReflectionSceneInfo*> ImageReflections;
 
@@ -1089,6 +1090,7 @@ public:
 
 	/** Angle to rotate the environment around the Z axis, in degrees. */
 	FLOAT EnvironmentRotation;
+#endif
 
 	/** The light environments in the scene. */
 	TMap<const ULightEnvironmentComponent*,FLightEnvironmentSceneInfo> LightEnvironments;
@@ -1148,10 +1150,14 @@ public:
 
 	/** Default constructor. */
 	FScene()
+#if !UE3_RETAIL_TD
 	:	ImageReflectionEnvironmentTexture(NULL)
 	,	EnvironmentColor(FVector(1,1,1))
 	,	EnvironmentRotation(0)
 	,	PrecomputedVisibilityHandler(NULL)
+#else
+	:	PrecomputedVisibilityHandler(NULL)
+#endif
 	,	PreshadowCacheLayout(0, 0, 0, 0, FALSE, FALSE)
 #if !UE3_RETAIL_TD
 	,	LightOctree(FVector(0,0,0),HALF_WORLD_MAX)
@@ -1167,7 +1173,9 @@ public:
 	~FScene()
 	{
 		PrecomputedDistanceFieldVolumeTexture.ReleaseResource();
+#if !UE3_RETAIL_TD
 		ImageReflectionTextureArray.ReleaseResource();
+#endif
 	}
 
 	// FSceneInterface interface.
@@ -1220,6 +1228,7 @@ public:
 	 */
 	virtual void RemoveFogVolume(const UPrimitiveComponent* VolumeComponent);
 
+#if !UE3_RETAIL_TD
 	/** Adds an image based reflection component to the scene. */
 	virtual void AddImageReflection(const UActorComponent* Component, UTexture2D* InReflectionTexture, FLOAT ReflectionScale, const FLinearColor& InReflectionColor, UBOOL bInTwoSided, UBOOL bEnabled);
 
@@ -1246,6 +1255,7 @@ public:
 
 	/** Restores the scene's default state where it will reallocate the image reflection texture array as needed. */
 	virtual void EndPreventIRReallocation();
+#endif
 
 	/**
 	 * Retrieves the lights interacting with the passed in primitive and adds them to the out array.

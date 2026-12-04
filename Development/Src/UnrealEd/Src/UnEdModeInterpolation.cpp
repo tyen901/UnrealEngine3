@@ -68,12 +68,15 @@ void FEdModeInterpEdit::Enter()
 	bGroupingActiveSaved = GEditor->bGroupingActive;
 	GEditor->bGroupingActive = FALSE;
 
+#if !UE3_RETAIL_TD
 	if (GWorld->Scene)
 	{
 		// Prevent excessive image reflection reallocation while scrubbing, which happens because Matinee likes to full reattach actors it is referencing often
 		// We do this here so that we catch all paths that start interp edit mode
 		GWorld->Scene->BeginPreventIRReallocation();
 	}
+#endif
+
 }
 
 void FEdModeInterpEdit::Exit()
@@ -92,10 +95,12 @@ void FEdModeInterpEdit::Exit()
 
 	InterpEd = NULL;
 
+#if !UE3_RETAIL_TD
 	if (GWorld->Scene)
 	{
 		GWorld->Scene->EndPreventIRReallocation();
 	}
+#endif
 
 	// Grouping is always disabled while in InterpEdit Mode, re-enable the saved value on exit
 	GEditor->bGroupingActive = bGroupingActiveSaved;
