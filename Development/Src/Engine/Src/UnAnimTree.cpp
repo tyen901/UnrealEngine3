@@ -26,7 +26,6 @@ IMPLEMENT_CLASS(UAnimNodeAimOffset);
 IMPLEMENT_CLASS(UAnimNodeScalePlayRate);
 IMPLEMENT_CLASS(UAnimNodeScaleRateBySpeed);
 IMPLEMENT_CLASS(UAnimNodePlayCustomAnim);
-IMPLEMENT_CLASS(UAnimNodeSlot);
 IMPLEMENT_CLASS(UAnimNodeAdditiveBlending);
 IMPLEMENT_CLASS(UAnimNodeBlendByProperty);
 

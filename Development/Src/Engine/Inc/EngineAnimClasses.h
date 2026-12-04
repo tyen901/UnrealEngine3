@@ -3466,7 +3466,18 @@ public:
 #else
     FLOAT PlayCustomAnim(FName AnimName,FLOAT Rate,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=FALSE,FLOAT StartTime=0,FLOAT EndTime=0);
 #endif
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    void PlayCustomAnimByDuration(FName AnimName,FLOAT Duration,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=TRUE);
+    void AddToSynchGroup(FName GroupName);
+    DECLARE_FUNCTION(execAddToSynchGroup)
+    {
+        P_GET_NAME(GroupName);
+        P_FINISH;
+        this->AddToSynchGroup(GroupName);
+    }
+#else
     UBOOL PlayCustomAnimByDuration(FName AnimName,FLOAT Duration,FLOAT BlendInTime=0,FLOAT BlendOutTime=0,UBOOL bLooping=FALSE,UBOOL bOverride=TRUE);
+#endif
     FName GetPlayedAnimation();
     void StopCustomAnim(FLOAT BlendOutTime);
     void SetAllowPauseAnims(UBOOL bSet);
@@ -3503,7 +3514,11 @@ public:
         P_GET_UBOOL_OPTX(bLooping,FALSE);
         P_GET_UBOOL_OPTX(bOverride,TRUE);
         P_FINISH;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+        this->PlayCustomAnimByDuration(AnimName,Duration,BlendInTime,BlendOutTime,bLooping,bOverride);
+#else
         *(UBOOL*)Result=this->PlayCustomAnimByDuration(AnimName,Duration,BlendInTime,BlendOutTime,bLooping,bOverride);
+#endif
     }
     DECLARE_FUNCTION(execGetPlayedAnimation)
     {
@@ -3578,15 +3593,19 @@ public:
 
 	// AnimNode interface
 	virtual	void	TickAnim(FLOAT DeltaSeconds);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void	GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
+#endif
 
 	// AnimNodeBlendBase interface
 	virtual void	OnAddChild(INT ChildNum);
 	virtual void	OnRemoveChild(INT ChildNum);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** A child Anim has been modified */
 	virtual void    OnChildAnimChange(INT ChildNum);
 	/** Child AnimNodeSequence hit end of animation */
 	virtual void    OnChildAnimEnd(UAnimNodeSequence* Child, FLOAT PlayedTime, FLOAT ExcessTime);
+#endif
 
 	virtual INT		GetNumSliders() const { return 0; }
 
@@ -3600,10 +3619,12 @@ public:
 	void	SetActiveChild(INT ChildIndex, FLOAT BlendTime);
 	void	UpdateWeightsForAdditiveAnimations();
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Called after (copy/)pasted - reset values or re-link if needed**/
-	virtual void OnPaste();		
+	virtual void OnPaste();
 
 	virtual void SelectedActiveSequence( UAnimNodeSequence* Seq ) {}
+#endif
 
 	/** Utility functions to ease off Casting */
 	virtual class UAnimNodeSlot* GetAnimNodeSlot() { return this; }
@@ -3632,6 +3653,7 @@ public:
 	 */
 	static void PrintSlotNodeSequencePool();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 protected:
 	/** 
 	 * Update Child Weight : Make sure childIndex isn't OOB
@@ -3640,6 +3662,7 @@ protected:
 
 	/** Make sure child exists **/
 	void EnsureChildExists(INT ChildIndex, UBOOL bClaimOnly=FALSE);
+#endif
 };
 
 struct FSynchGroup
