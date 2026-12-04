@@ -204,7 +204,9 @@ IMPLEMENT_CLASS(USeqAct_StreamInTextures);
 #endif
 IMPLEMENT_CLASS(USeqAct_Switch);
 IMPLEMENT_CLASS(USeqAct_Timer);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Toggle);
+#endif
 IMPLEMENT_CLASS(USeqAct_Trace);
 IMPLEMENT_CLASS(USeqAct_AddInt);
 IMPLEMENT_CLASS(USeqAct_SubtractInt);
@@ -4604,6 +4606,7 @@ void USeqAct_Gate::PostLoad()
 //==========================
 // USeqAct_Toggle interface
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_Toggle::PostLoad()
 {
 	Super::PostLoad();
@@ -4620,80 +4623,9 @@ void USeqAct_Toggle::PostLoad()
 	}
 #endif
 }
-
-/**
- * Overriden to handle bools/events, and then forwards to the
- * normal action calling for attached actors.
- */
-void USeqAct_Toggle::Activated()
-{
-	// for each Object variable associated with this action
-	TArray<UBOOL*> boolVars;
-	GetBoolVars(boolVars,TEXT("Bool"));
-	for (INT VarIdx = 0; VarIdx < boolVars.Num(); VarIdx++)
-	{
-		UBOOL *boolValue = boolVars(VarIdx);
-		if (boolValue != NULL)
-		{
-			// determine the new value for the variable
-			if (InputLinks(0).bHasImpulse)
-			{
-				*boolValue = TRUE;
-			}
-			else
-			if (InputLinks(1).bHasImpulse)
-			{
-				*boolValue = FALSE;
-			}
-			else
-			if (InputLinks(2).bHasImpulse)
-			{
-				*boolValue = !(*boolValue);
-			}
-		}
-	}
-	// get a list of Events
-	for (INT Idx = 0; Idx < EventLinks(0).LinkedEvents.Num(); Idx++)
-	{
-		USequenceEvent *Event = EventLinks(0).LinkedEvents(Idx);
-		KISMET_LOG(TEXT("---> Event %s at %d"),Event!=NULL?*Event->GetName():TEXT("NULL"),Idx);
-		if (Event != NULL)
-		{
-			if (InputLinks(0).bHasImpulse)
-			{
-				KISMET_LOG(TEXT("----> enabled"));
-				Event->bEnabled = TRUE;
-			}
-			else
-			if (InputLinks(1).bHasImpulse)
-			{
-				KISMET_LOG(TEXT("----> disabled"));
-				Event->bEnabled = FALSE;
-			}
-			else
-			if (InputLinks(2).bHasImpulse)
-			{
-				Event->bEnabled = !(Event->bEnabled);
-				KISMET_LOG(TEXT("----> toggled, status? %s"),Event->bEnabled?TEXT("Enabled"):TEXT("Disabled"));
-			}
-#if !UE3_RETAIL_NATIVE_LOOKUP
-			// relay the toggle to any duplicate events
-			for (INT EvtIdx = 0; EvtIdx < Event->DuplicateEvts.Num(); EvtIdx++)
-			{
-				USequenceEvent *DupEvt = Event->DuplicateEvts(EvtIdx);
-				if (DupEvt != NULL)
-				{
-					DupEvt->bEnabled = Event->bEnabled;
-					DupEvt->eventToggled();
-				}
-			}
 #endif
-			Event->eventToggled();
-		}
-	}
-	// perform normal action activation
-	Super::Activated();
-}
+
+#include "UnSequenceToggle.inl"
 
 //==========================
 // USequenceVariable

@@ -4,6 +4,20 @@
 IMPLEMENT_CLASS(USequenceAction);
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(USeqAct_Toggle);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSeqAct_Toggle()
+{
+	return USeqAct_Toggle::StaticClass();
+}
+}
+
+#include "UnSequenceToggle.inl"
+#endif
+
 namespace
 {
 FName GetHandlerName(USequenceAction& Action)

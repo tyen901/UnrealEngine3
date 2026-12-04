@@ -3605,7 +3605,6 @@ public:
     //## END PROPS SeqAct_Toggle
 
     DECLARE_CLASS(USeqAct_Toggle,USequenceAction,0,Engine)
-	virtual void PostLoad();
 	virtual void Activated();
 };
 
