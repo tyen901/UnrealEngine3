@@ -1181,6 +1181,20 @@ void FScriptCompiler::EmitFieldPlaceholderFixup( TArray<BYTE>& NodeScript, INT F
 	appMemcpy( &NodeScript(FieldPos), &ScriptProperty, sizeof(ScriptPointerType) );
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void FScriptCompiler::EmitRetailExpressionSize( const FToken& ExpressionToken, const TCHAR* Tag )
+{
+	const INT MaxExpressionSize = 0x0fff;
+	const INT Size = ExpressionToken.GetSize();
+	const VariableSizeType EncodedSize = static_cast<VariableSizeType>(Size & MaxExpressionSize);
+	if (EncodedSize != Size)
+	{
+		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxExpressionSize);
+	}
+	Writer << EncodedSize;
+}
+#endif
+
 void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
 {
 	BYTE NullPropertyType = CPT_None;
@@ -4821,8 +4835,10 @@ UBOOL FScriptCompiler::CompileExpr
 					RequireSymbol( TEXT("("), TEXT("'add(...)'") );
 					CompileExpr( FPropertyBase(CPT_Int,CPRT_SimpleReference), TEXT("'add(...)'") );
 					RequireSymbol( TEXT(")"), TEXT("'add(...)'") );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 					if ( TokenList )
 					{
 						(*TokenList) += Token;
@@ -4857,8 +4873,10 @@ UBOOL FScriptCompiler::CompileExpr
 					CompileExpr(FPropertyBase(ArrayProp->Inner, CPRT_AssignmentReference), TEXT("additem(...)"));
 					RequireSymbol( TEXT(")"), TEXT("'additem(...)'") );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 
 					// now that the parameter expression has been compiled, we can go back and insert the correct value for the number of bytes to skip-over 
 					// when the array is accessed through a NULL context
@@ -4906,8 +4924,10 @@ UBOOL FScriptCompiler::CompileExpr
 					RequireSymbol( TEXT(","), TEXT("'insert(...)'") );
 					CompileExpr( FPropertyBase(CPT_Int,CPRT_SimpleReference), TEXT("'insert(...)'") );
 					RequireSymbol( TEXT(")"), TEXT("'insert(...)'") );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 					if ( TokenList )
 					{
 						(*TokenList) += Token;
@@ -4944,8 +4964,10 @@ UBOOL FScriptCompiler::CompileExpr
 					CompileExpr( FPropertyBase(ArrayProp->Inner,CPRT_SimpleReference), TEXT("InsertItem(InsertIndex,NewValue): NewValue") );
 					RequireSymbol( TEXT(")"), TEXT("'insertitem(...)'") );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 
 					// now that the parameter expression has been compiled, we can go back and insert the correct value for the number of bytes to skip-over 
 					// when the array is accessed through a NULL context
@@ -4991,8 +5013,10 @@ UBOOL FScriptCompiler::CompileExpr
 					RequireSymbol( TEXT(","), TEXT("'remove(...)'") );
 					CompileExpr( FPropertyBase(CPT_Int,CPRT_SimpleReference), TEXT("'remove(...)'") );
 					RequireSymbol( TEXT(")"), TEXT("'remove(...)'") );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 					if (TokenList != NULL)
 					{
 						(*TokenList) += Token;
@@ -5027,8 +5051,10 @@ UBOOL FScriptCompiler::CompileExpr
 					CompileExpr( FPropertyBase(ArrayProp->Inner,CPRT_SimpleReference), TEXT("removeitem(...)") );
 					RequireSymbol( TEXT(")"), TEXT("'removeitem(...)'") );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					Writer << EX_EndFunctionParms;
 					EmitDebugInfo(DI_EFPOper);
+#endif
 
 					// now that the parameter expression has been compiled, we can go back and insert the correct value for the number of bytes to skip-over 
 					// when the array is accessed through a NULL context
@@ -5046,10 +5072,14 @@ UBOOL FScriptCompiler::CompileExpr
 					{
 						(*TokenList) += Token;
 					}
-					// return index result
 					GotAffector = 1;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					Token = FToken(FPropertyBase(CPT_None));
+					AffectorReturnProperty = NULL;
+#else
 					Token = FToken(FPropertyBase(CPT_Int));
 					Token.ArrayDim = 1;
+#endif
 					break;
 				}
 				else if ( MatchIdentifier(NAME_Find) )
@@ -11397,7 +11427,11 @@ void FScriptCompiler::CompileCommand( FToken& Token, UBOOL& NeedSemicolon )
 		RequireSymbol(TEXT(")"), TEXT("'switch expression'"));
 		FScriptLocation NextExpression;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		EmitRetailExpressionSize( TopNest->SwitchType, TEXT("'Switch'") );
+#else
 		EmitProperty( TopNest->SwitchType, TEXT("'Switch'") );
+#endif
 		MoveCompiledCode(StartOfExpression, NextExpression);
 		TopNest->SwitchType.PropertyFlags &= ~(CPF_OutParm);
 

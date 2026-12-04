@@ -734,6 +734,9 @@ private:
 	void			EmitFieldPlaceholderFixup( TArray<BYTE>& NodeScript, INT FixupLocation, UField** Property );
 public:
 	void			EmitProperty( FToken& ExpressionToken, const TCHAR* Tag );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void			EmitRetailExpressionSize( const FToken& ExpressionToken, const TCHAR* Tag );
+#endif
 	void			EmitLet( const FPropertyBase& Type, const TCHAR* Tag );
 
 	/**

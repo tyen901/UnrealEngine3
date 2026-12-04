@@ -397,8 +397,10 @@
 		{
 			SerializeExpr( iCode, Ar ); // Base expression
 			SerializeExpr( iCode, Ar );	// Count
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
 			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+#endif
 			break;
 		}
 		case EX_DynArrayInsert:
@@ -407,8 +409,10 @@
 			SerializeExpr( iCode, Ar ); // Base expression
 			SerializeExpr( iCode, Ar ); // Index
 			SerializeExpr( iCode, Ar ); // Count
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
 			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+#endif
 			break;
  		}
 		case EX_DynArrayAddItem:
@@ -417,8 +421,10 @@
 			SerializeExpr( iCode, Ar ); // Array property expression
 			XFER(CodeSkipSizeType);		// Number of bytes to skip if NULL context encountered
 			SerializeExpr( iCode, Ar ); // Item
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
 			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+#endif
 			break;
 		}
 		case EX_DynArrayInsertItem:
@@ -427,8 +433,10 @@
 			XFER(CodeSkipSizeType);		// Number of bytes to skip if NULL context encountered
 			SerializeExpr( iCode, Ar ); // Index
 			SerializeExpr( iCode, Ar );	// Item
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			SerializeExpr( iCode, Ar); // EX_EndFunctionParms
 			HANDLE_OPTIONAL_DEBUG_INFO;									// DEBUGGER
+#endif
 			break;
 		}
 		case EX_DynArrayFind:
@@ -552,8 +560,12 @@
 		}
 		case EX_Switch:
 		{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			XFER(VariableSizeType);
+#else
 			XFER_PROP_POINTER;			// Size of property value, in case null context is encountered.
 			XFER(BYTE);					// Property type, in case the r-value is a non-property such as dynamic array length
+#endif
 			SerializeExpr( iCode, Ar ); // Switch expr.
 			break;
 		}

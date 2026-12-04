@@ -750,7 +750,9 @@ void UObject::execDynArrayInsert( FFrame& Stack, RESULT_DECL )
 
 	P_GET_INT(Index);
 	P_GET_INT(Count);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	P_FINISH;
+#endif
 	if (Array && Count)
 	{
 		checkSlow(ArrayProperty);
@@ -789,7 +791,9 @@ void UObject::execDynArrayAdd( FFrame& Stack, RESULT_DECL )
 	FScriptArray* Array=(FScriptArray*)GPropAddr;
 
 	P_GET_INT(Count);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	P_FINISH;
+#endif
 	if (Array && Count)
 	{
 		checkSlow(ArrayProperty);
@@ -840,7 +844,9 @@ void UObject::execDynArrayAddItem( FFrame& Stack, RESULT_DECL )
 		appMemzero(Item,InnerProp->ElementSize);
 		Stack.Step(Stack.Object,Item);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		P_FINISH;
+#endif
 
 		// add it to the array
 		INT Index = Array->AddZeroed(1,InnerProp->ElementSize);
@@ -896,7 +902,9 @@ void UObject::execDynArrayInsertItem( FFrame& Stack, RESULT_DECL )
 
 		//debugf(TEXT("insert item: %s"),**(*(FString**)Item));
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		P_FINISH;
+#endif
 
 		// add it to the array
 		if (Index < 0 || Index > Array->Num())
@@ -935,7 +943,9 @@ void UObject::execDynArrayRemoveItem( FFrame& Stack, RESULT_DECL )
 	UArrayProperty* ArrayProp = Cast<UArrayProperty>(GProperty);
 	FScriptArray* Array=(FScriptArray*)GPropAddr;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	INT RemovedIdx = -1;
+#endif
 	// if GPropAddr is NULL, we weren't able to read a valid property address from the stream, which should mean that we evaluted a NULL
 	// context expression (accessed none)
 	if ( GPropAddr != NULL )
@@ -951,7 +961,9 @@ void UObject::execDynArrayRemoveItem( FFrame& Stack, RESULT_DECL )
 		appMemzero(Item,InnerProp->ElementSize);
 		Stack.Step(Stack.Object,Item);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		P_FINISH;
+#endif
 		
 		for (INT Idx = 0; Idx < Array->Num(); Idx++)
 		{
@@ -959,7 +971,9 @@ void UObject::execDynArrayRemoveItem( FFrame& Stack, RESULT_DECL )
 			if (InnerProp->Identical(Item,CheckItem))
 			{
 				// remove the entry
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				RemovedIdx = Idx;
+#endif
 				InnerProp->DestroyValue((BYTE*)Array->GetData() + (InnerProp->ElementSize * Idx));
 				Array->Remove(Idx--,1,InnerProp->ElementSize);
 			}
@@ -976,7 +990,9 @@ void UObject::execDynArrayRemoveItem( FFrame& Stack, RESULT_DECL )
 		Stack.Code += NumBytesToSkip;
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	*(INT*)Result = RemovedIdx;
+#endif
 }
 IMPLEMENT_FUNCTION( UObject, EX_DynArrayRemoveItem, execDynArrayRemoveItem );
 
@@ -990,7 +1006,9 @@ void UObject::execDynArrayRemove( FFrame& Stack, RESULT_DECL )
 
 	P_GET_INT(Index);
 	P_GET_INT(Count);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	P_FINISH;
+#endif
 	if (Array && Count)
 	{
 		checkSlow(ArrayProperty);
@@ -1497,18 +1515,25 @@ IMPLEMENT_FUNCTION( UObject, EX_Stop, execStop );
 void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 {
 	// Get switch size.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const VariableSizeType SwitchSize = Stack.ReadWord();
+	const UBOOL bIsString = SwitchSize == 0;
+#else
 	UField* ExpressionField = NULL;
-	VariableSizeType bSize = Stack.ReadVariableSize(&ExpressionField);
-	if ( bSize == 0 )
+	VariableSizeType SwitchSize = Stack.ReadVariableSize(&ExpressionField);
+	if ( SwitchSize == 0 )
 	{
 		if ( Cast<UIntProperty>(ExpressionField) != NULL )
 		{
 			// DynamicArray.Length
-			bSize = sizeof(INT);
+			SwitchSize = sizeof(INT);
 		}
 
 		// add additional handling required for non-property expressions here
 	}
+
+	const UBOOL bIsString = Cast<UStrProperty>(ExpressionField) != NULL;
+#endif
 
 	// Get switch expression.
 	MS_ALIGN(4) BYTE SwitchBuffer[1024] GCC_ALIGN(4);
@@ -1516,8 +1541,6 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 	appMemzero( Buffer,       sizeof(FString) );
 	appMemzero( SwitchBuffer, sizeof(FString) );
 	Stack.Step( Stack.Object, SwitchBuffer );
-
-	UStrProperty* StringProp = Cast<UStrProperty>(ExpressionField);
 
 	// Check each case clause till we find a match.
 	for( ; ; )
@@ -1537,7 +1560,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 		Stack.Step( Stack.Object, Buffer );
 
 		// Compare.
-		if( StringProp == NULL ? (appMemcmp(SwitchBuffer,Buffer,bSize)==0) : (*(FString*)SwitchBuffer==*(FString*)Buffer) )
+		if( !bIsString ? (appMemcmp(SwitchBuffer,Buffer,SwitchSize)==0) : (*(FString*)SwitchBuffer==*(FString*)Buffer) )
 		{
 			break;
 		}
@@ -1545,7 +1568,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 		// Jump to next handler.
 		Stack.Code = &Stack.Node->Script(wNext);
 	}
-	if( StringProp != NULL )
+	if( bIsString )
 	{
 		(*(FString*)SwitchBuffer).~FString();
 		(*(FString*)Buffer      ).~FString();
