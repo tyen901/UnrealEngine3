@@ -128,9 +128,9 @@ enum EPhysics
     PHYS_Ladder             =9,
     PHYS_RigidBody          =10,
     PHYS_SoftBody           =11,
-    PHYS_NavMeshWalking     =12,
-    PHYS_Unused             =13,
-    PHYS_Custom             =14,
+    PHYS_WallRunning        =12,
+    PHYS_WallClimbing       =13,
+    PHYS_Unused             =14,
     PHYS_MAX                =15,
 };
 #define FOREACH_ENUM_EPHYSICS(op) \
@@ -146,9 +146,9 @@ enum EPhysics
     op(PHYS_Ladder) \
     op(PHYS_RigidBody) \
     op(PHYS_SoftBody) \
-    op(PHYS_NavMeshWalking) \
-    op(PHYS_Unused) \
-    op(PHYS_Custom) 
+    op(PHYS_WallRunning) \
+    op(PHYS_WallClimbing) \
+    op(PHYS_Unused) 
 enum ECsgOper
 {
     CSG_Active              =0,

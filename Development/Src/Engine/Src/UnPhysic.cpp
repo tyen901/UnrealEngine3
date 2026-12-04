@@ -100,13 +100,15 @@ void AActor::execMoveSmooth( FFrame& Stack, RESULT_DECL )
 
 UBOOL AActor::moveSmooth(FVector const& Delta)
 {
-	// MT-> HACKERY!  we have collision with actors disable din navmeshwalking for speed, so do the same on clients
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	// Stock navmesh walking applies replicated displacement directly.
 	if( Physics == PHYS_NavMeshWalking )
 	{
 		Location += Delta;
 		return FALSE;
 	}
 	else
+#endif
 	{
 		FCheckResult Hit(1.f);
 		UBOOL didHit = GWorld->MoveActor( this, Delta, Rotation, 0, Hit );
@@ -209,7 +211,11 @@ void AActor::setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV)
 
 	if( (Physics == PHYS_Walking) || (Physics == PHYS_None) || (Physics == PHYS_Rotating) || (Physics == PHYS_Spider) )
 	{	
-		if( NewFloor == NULL || NewFloor->IgnoreBlockingBy(this) )
+		if( NewFloor == NULL
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+			|| NewFloor->IgnoreBlockingBy(this)
+#endif
+			)
 		{
 			FindBase();
 		}
@@ -219,7 +225,11 @@ void AActor::setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV)
 		}
 	}
 	// if the new physics doesn't support a Base, remove it
-	else if (Base != NULL && Physics != PHYS_Interpolating)
+	else if (Base != NULL
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		&& Physics != PHYS_Interpolating
+#endif
+		)
 	{
 		SetBase(NULL);
 	}
@@ -276,7 +286,9 @@ void AActor::performPhysics(FLOAT DeltaSeconds)
 		case PHYS_RigidBody: physRigidBody(DeltaSeconds); break;
 		case PHYS_SoftBody: physSoftBody(DeltaSeconds); break;
 		case PHYS_Interpolating: physInterpolating(DeltaSeconds); break;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		case PHYS_Custom: physCustom(DeltaSeconds, 0); break;
+#endif
 		default:
 			debugf(NAME_Warning, TEXT("%s has unsupported physics mode %d"), *GetName(), INT(Physics));
 			setPhysics(PHYS_None);
