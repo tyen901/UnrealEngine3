@@ -150,7 +150,12 @@ class UNetConnection : public UPlayer
 	// Constants.
 	enum{ MAX_PROTOCOL_VERSION = 1     };	// Maximum protocol version supported.
 	enum{ MIN_PROTOCOL_VERSION = 1     };	// Minimum protocol version supported.
-	enum{ MAX_CHANNELS         = MAX_NET_CHANNELS  };	// Maximum channels.
+#if UE3_RETAIL_TD
+	// The table size is also the exclusive wire bound for channel indices.
+	enum { MAX_CHANNELS = 1023 };
+#else
+	enum { MAX_CHANNELS = MAX_NET_CHANNELS };
+#endif
 
 	// Connection information.
 	UNetDriver*			Driver;					// Owning driver.

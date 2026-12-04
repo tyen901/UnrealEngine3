@@ -16,11 +16,7 @@ Revision history:
 
 UDemoRecConnection::UDemoRecConnection()
 {
-#if UE3_RETAIL_TD
-	MaxPacket   = 512;
-#else
 	MaxPacket   = PACKETSIZE;
-#endif
 	InternalAck = 1;
 }
 
@@ -70,16 +66,14 @@ INT UDemoRecConnection::IsNetReady( UBOOL Saturate )
 
 void UDemoRecConnection::FlushNet(UBOOL bIgnoreSimulation)
 {
-	// in playback, there is no data to send except
-	// channel closing if an error occurs.
 	if (GetDriver()->ServerConnection != NULL)
 	{
+#if !UE3_RETAIL_TD
 		InitOut();
+#endif
+		return;
 	}
-	else
-	{
-		Super::FlushNet(bIgnoreSimulation);
-	}
+	Super::FlushNet(bIgnoreSimulation);
 }
 
 void UDemoRecConnection::HandleClientPlayer( APlayerController* PC )
@@ -151,11 +145,13 @@ UBOOL UDemoRecDriver::InitMemoryRecording(FNetworkNotify* InNotify, FURL& URL, T
 		INT(appGetPlatformType()), GEngineMinNetVersion, GEngineVersion));
 	Connection->FlushNet();
 	Connection->PackageMap->Copy(MasterMap);
-	Connection->ClientWorldPackageName = FName(TEXT("<uninitialized>"));
+	UPackage* WorldPackage = GWorld->GetOutermost();
+	Connection->ClientWorldPackageName = WorldPackage->GetIndex() == INDEX_NONE
+		? FName(TEXT("<uninitialized>")) : WorldPackage->GetFName();
 	const FString LevelName = GWorld->PersistentLevel->GetOutermost()->GetName();
 	Control->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s"), *LevelName));
 	Connection->FlushNet();
-	Connection->State = USOCK_Open;
+	Connection->bWelcomed = TRUE;
 	return TRUE;
 }
 
@@ -533,7 +529,11 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 
 	if( ServerConnection && (ServerConnection->State==USOCK_Pending || ServerConnection->State==USOCK_Open) )
 	{	
+#if UE3_RETAIL_TD
+		BYTE Data[PACKETSIZE];
+#else
 		BYTE Data[PACKETSIZE + 8];
+#endif
 		// Read data from the demo file
 		DWORD PacketBytes;
 		INT PlayedThisTick = 0;
@@ -565,13 +565,6 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 			}
 #endif
 
-#if UE3_RETAIL_TD
-			if (PacketBytes > sizeof(Data))
-			{
-				DemoPlaybackEnded();
-				return;
-			}
-#endif
 			if( PacketBytes )
 			{
 				// Read data from file.
@@ -597,13 +590,14 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				return;
 			}
 
-			// Only play one packet per tick on demo playback, until we're 
-			// fully connected.  This is like the handshake for net play.
-			if(ServerConnection->State == USOCK_Pending)
+#if !UE3_RETAIL_TD
+			// Later stock demos wait for one handshake packet per driver tick.
+			if (ServerConnection->State == USOCK_Pending)
 			{
 				FrameNum = ServerFrameNum;
 				break;
 			}
+#endif
 		}
 	}
 }
