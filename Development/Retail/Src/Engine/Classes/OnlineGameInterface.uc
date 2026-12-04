@@ -1,0 +1,105 @@
+interface OnlineGameInterface;
+
+function bool CreateOnlineGame(byte HostingPlayerNum, OnlineGameSettings NewGameSettings);
+
+delegate OnCreateOnlineGameComplete(bool bWasSuccessful);
+
+function AddCreateOnlineGameCompleteDelegate(delegate<OnCreateOnlineGameComplete> CreateOnlineGameCompleteDelegate);
+
+function ClearCreateOnlineGameCompleteDelegate(delegate<OnCreateOnlineGameComplete> CreateOnlineGameCompleteDelegate);
+
+function bool UpdateOnlineGame(OnlineGameSettings UpdatedGameSettings);
+
+function OnlineGameSettings GetGameSettings();
+
+function bool DestroyOnlineGame();
+
+delegate OnDestroyOnlineGameComplete(bool bWasSuccessful);
+
+function AddDestroyOnlineGameCompleteDelegate(delegate<OnDestroyOnlineGameComplete> DestroyOnlineGameCompleteDelegate);
+
+function ClearDestroyOnlineGameCompleteDelegate(delegate<OnDestroyOnlineGameComplete> DestroyOnlineGameCompleteDelegate);
+
+function bool FindOnlineGames(byte SearchingPlayerNum, OnlineGameSearch SearchSettings);
+
+delegate OnFindOnlineGamesComplete(bool bWasSuccessful);
+
+function AddFindOnlineGamesCompleteDelegate(delegate<OnFindOnlineGamesComplete> FindOnlineGamesCompleteDelegate);
+
+function ClearFindOnlineGamesCompleteDelegate(delegate<OnFindOnlineGamesComplete> FindOnlineGamesCompleteDelegate);
+
+function bool CancelFindOnlineGames();
+
+delegate OnCancelFindOnlineGamesComplete(bool bWasSuccessful);
+
+function AddCancelFindOnlineGamesCompleteDelegate(delegate<OnCancelFindOnlineGamesComplete> CancelFindOnlineGamesCompleteDelegate);
+
+function ClearCancelFindOnlineGamesCompleteDelegate(delegate<OnCancelFindOnlineGamesComplete> CancelFindOnlineGamesCompleteDelegate);
+
+function OnlineGameSearch GetGameSearch();
+
+function bool FreeSearchResults(optional OnlineGameSearch Search);
+
+function bool JoinOnlineGame(byte PlayerNum, const out OnlineGameSearch.OnlineGameSearchResult DesiredGame);
+
+delegate OnJoinOnlineGameComplete(bool bWasSuccessful);
+
+function AddJoinOnlineGameCompleteDelegate(delegate<OnJoinOnlineGameComplete> JoinOnlineGameCompleteDelegate);
+
+function ClearJoinOnlineGameCompleteDelegate(delegate<OnJoinOnlineGameComplete> JoinOnlineGameCompleteDelegate);
+
+function bool GetResolvedConnectString(out string ConnectInfo);
+
+function bool RegisterPlayer(OnlineSubsystem.UniqueNetId PlayerId, bool bWasInvited);
+
+delegate OnRegisterPlayerComplete(bool bWasSuccessful);
+
+function AddRegisterPlayerCompleteDelegate(delegate<OnRegisterPlayerComplete> RegisterPlayerCompleteDelegate);
+
+function ClearRegisterPlayerCompleteDelegate(delegate<OnRegisterPlayerComplete> RegisterPlayerCompleteDelegate);
+
+function bool UnregisterPlayer(OnlineSubsystem.UniqueNetId PlayerId);
+
+delegate OnUnregisterPlayerComplete(bool bWasSuccessful);
+
+function AddUnregisterPlayerCompleteDelegate(delegate<OnUnregisterPlayerComplete> UnregisterPlayerCompleteDelegate);
+
+function ClearUnregisterPlayerCompleteDelegate(delegate<OnUnregisterPlayerComplete> UnregisterPlayerCompleteDelegate);
+
+function bool StartOnlineGame();
+
+delegate OnStartOnlineGameComplete(bool bWasSuccessful);
+
+function AddStartOnlineGameCompleteDelegate(delegate<OnStartOnlineGameComplete> StartOnlineGameCompleteDelegate);
+
+function ClearStartOnlineGameCompleteDelegate(delegate<OnStartOnlineGameComplete> StartOnlineGameCompleteDelegate);
+
+function bool EndOnlineGame();
+
+delegate OnEndOnlineGameComplete(bool bWasSuccessful);
+
+function AddEndOnlineGameCompleteDelegate(delegate<OnEndOnlineGameComplete> EndOnlineGameCompleteDelegate);
+
+function ClearEndOnlineGameCompleteDelegate(delegate<OnEndOnlineGameComplete> EndOnlineGameCompleteDelegate);
+
+function OnlineSubsystem.EOnlineGameState GetOnlineGameState();
+
+function bool RegisterForArbitration();
+
+delegate OnArbitrationRegistrationComplete(bool bWasSuccessful);
+
+function AddArbitrationRegistrationCompleteDelegate(delegate<OnArbitrationRegistrationComplete> ArbitrationRegistrationCompleteDelegate);
+
+function ClearArbitrationRegistrationCompleteDelegate(delegate<OnArbitrationRegistrationComplete> ArbitrationRegistrationCompleteDelegate);
+
+function array<OnlineSubsystem.OnlineArbitrationRegistrant> GetArbitratedPlayers();
+
+function AddGameInviteAcceptedDelegate(byte LocalUserNum, delegate<OnGameInviteAccepted> GameInviteAcceptedDelegate);
+
+function ClearGameInviteAcceptedDelegate(byte LocalUserNum, delegate<OnGameInviteAccepted> GameInviteAcceptedDelegate);
+
+delegate OnGameInviteAccepted(OnlineGameSettings GameInviteSettings);
+
+function bool AcceptGameInvite(byte LocalUserNum);
+
+function bool RecalculateSkillRating(const out array<OnlineSubsystem.UniqueNetId> Players);
