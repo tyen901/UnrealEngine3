@@ -108,14 +108,12 @@ enum EMaterialVectorCoordTransform
     TRANSFORM_World         =0,
     TRANSFORM_View          =1,
     TRANSFORM_Local         =2,
-    TRANSFORM_Tangent       =3,
-    TRANSFORM_MAX           =4,
+    TRANSFORM_MAX           =3,
 };
 #define FOREACH_ENUM_EMATERIALVECTORCOORDTRANSFORM(op) \
     op(TRANSFORM_World) \
     op(TRANSFORM_View) \
-    op(TRANSFORM_Local) \
-    op(TRANSFORM_Tangent) 
+    op(TRANSFORM_Local) 
 enum EMaterialVectorCoordTransformSource
 {
     TRANSFORMSOURCE_World   =0,
@@ -2530,6 +2528,9 @@ public:
 	virtual INT GetWidth() const;
 	virtual FString GetCaption() const;
 	virtual INT GetLabelPadding() { return 8; }
+
+protected:
+	INT CompileTexture(FMaterialCompiler* Compiler, INT TextureIndex);
 };
 
 class UMaterialExpressionDepthBiasBlend : public UMaterialExpressionTextureSample
@@ -2625,7 +2626,6 @@ public:
     //## BEGIN PROPS MaterialExpressionTextureSampleParameter
     FName ParameterName;
     FGuid ExpressionGUID;
-    FName Group;
     //## END PROPS MaterialExpressionTextureSampleParameter
 
     DECLARE_ABSTRACT_CLASS(UMaterialExpressionTextureSampleParameter,UMaterialExpressionTextureSample,0,Engine)
@@ -2634,11 +2634,6 @@ public:
 
 	virtual UBOOL TextureIsValid( UTexture* InTexture );
 	virtual const TCHAR* GetRequirements();
-	
-	/**
-	 *	Sets the default texture if none is set
-	 */
-	virtual void SetDefaultTexture();
 
 	/** 
 	 * Generates a GUID for this expression if one doesn't already exist. 
@@ -2656,12 +2651,6 @@ public:
 	/** Tries to generate a GUID. */
 	virtual void PostEditImport();
 
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
 
 	/**
 	 * Called to get list of parameter names for static parameter sets
@@ -2694,10 +2683,6 @@ public:
 	virtual UBOOL TextureIsValid( UTexture* InTexture );
 	virtual const TCHAR* GetRequirements();
 	
-	/**
-	 *	Sets the default texture if none is set
-	 */
-	virtual void SetDefaultTexture();
 };
 
 class UMaterialExpressionAntialiasedTextureMask : public UMaterialExpressionTextureSampleParameter2D
@@ -2863,7 +2848,6 @@ class UMaterialExpressionTransform : public UMaterialExpression
 public:
     //## BEGIN PROPS MaterialExpressionTransform
     FExpressionInput Input;
-    BYTE TransformSourceType;
     BYTE TransformType;
     SCRIPT_ALIGN;
     //## END PROPS MaterialExpressionTransform
@@ -2921,6 +2905,7 @@ public:
 
     DECLARE_CLASS(UMaterialExpressionVertexColor,UMaterialExpression,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 

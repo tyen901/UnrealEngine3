@@ -1267,7 +1267,11 @@ void DebugPrintCrossLevelRefInfo( UWorld* World )
  */
 void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (Level->HasPathNodes())
+#else
 	if (Level->HasPathNodes() || Level->CrossLevelActors.Num() > 0)
+#endif
 	{
 		// tell controllers to clear any cross level path refs they have
 		for (AController *Controller = GetFirstController(); Controller != NULL; Controller = Controller->NextController)
@@ -1288,11 +1292,13 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 		{
 			ULevel *ChkLevel = Levels(LevelIdx);
 		
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			//intra level refs need no fixing up
 			if( ChkLevel == Level && bIsRemovingLevel )
 			{
 				continue;
 			}
+#endif
 			for (INT Idx = 0; Idx < ChkLevel->CrossLevelActors.Num(); Idx++)
 			{
 				AActor *Actor = ChkLevel->CrossLevelActors(Idx);
@@ -1345,11 +1351,30 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 		}
 		else
 		{
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			if( ActorRefs.Num() > 0 )
+#if UE3_RETAIL_NATIVE_LOOKUP
+			for (ANavigationPoint* Nav = GetFirstNavigationPoint(); Nav && ActorRefs.Num() != 0; Nav = Nav->nextNavigationPoint)
+			{
+				if (!Nav->NavGuid.IsValid())
+				{
+					continue;
+				}
+
+				for (INT Index = 0; Index < ActorRefs.Num(); )
+				{
+					FActorReference* Ref = ActorRefs(Index);
+					if (Ref->Guid == Nav->NavGuid)
+					{
+						Ref->Actor = Nav;
+						ActorRefs.Remove(Index);
+					}
+					else
+					{
+						++Index;
+					}
+				}
+			}
 #else
 			if( ActorRefs.Num() > 0 || Level->CrossLevelCoverGuidRefs.Num() > 0 )
-#endif
 			{
 #if !FINAL_RELEASE
 				DOUBLE StartTime = appSeconds();
@@ -1411,12 +1436,11 @@ void UWorld::FixupCrossLevelRefs( UBOOL bIsRemovingLevel, ULevel* Level )
 				}
 #endif
 			}
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			FNavMeshWorld::PostCrossLevelRefsFixup(Level);
 #endif
 		}
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
 		if (GIsGame && !bIsRemovingLevel)
 		{
 			// check to see if show paths/cover is enabled
@@ -2098,8 +2122,10 @@ void UWorld::RemoveFromWorld( ULevelStreaming* StreamingLevel )
 
 	if( CurrentLevelPendingVisibility == NULL )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Keep track of timing.
 		DOUBLE StartTime = appSeconds();	
+#endif
 
 		if( GIsGame )
 		{
@@ -2130,8 +2156,11 @@ void UWorld::RemoveFromWorld( ULevelStreaming* StreamingLevel )
 				AActor* Actor = Level->Actors(ActorIdx);
 				if (Actor != NULL)
 				{
+#if UE3_RETAIL_NATIVE_LOOKUP
+					Actor->TermRBPhys(NULL);
+					Actor->bScriptInitialized = FALSE;
+#else
 					Actor->OnRemoveFromWorld();
-#if !UE3_RETAIL_NATIVE_LOOKUP
 					// notify both net drivers about the actor destruction
 					for (INT NetDriverIndex = 0; NetDriverIndex < 2; NetDriverIndex++)
 					{
@@ -2166,11 +2195,13 @@ void UWorld::RemoveFromWorld( ULevelStreaming* StreamingLevel )
 				{
 					RemovePawn(Pawn);
 				}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				else
 				{
 					// otherwise force floor check in case the floor was streamed out from under it
 					Pawn->bForceFloorCheck = TRUE;
 				}
+#endif
 			}
 		}
 
@@ -2191,7 +2222,9 @@ void UWorld::RemoveFromWorld( ULevelStreaming* StreamingLevel )
 		}
 
 		StreamingLevel->bIsVisible = FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugfSuppressed( NAME_DevStreaming, TEXT("UWorld::RemoveFromWorld for %s took %5.2f ms"), *Level->GetOutermost()->GetName(), (appSeconds()-StartTime) * 1000.0 );
+#endif
 	}
 }
 

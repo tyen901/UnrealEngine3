@@ -6,7 +6,18 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 
+#if WITH_SUBSTANCE_AIR && !UE3_RETAIL_TD
+namespace SubstanceAir
+{
+	struct FOutputInstance;
+	struct FGraphInstance;
+}
+#include "SubstanceAirTextureClasses.h"
+#endif
+
 IMPLEMENT_CLASS(UMaterialExpressionTextureSample);
+IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter2D);
+IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureCoordinate);
 IMPLEMENT_CLASS(UMaterialExpressionTime);
 IMPLEMENT_CLASS(UMaterialExpressionPanner);
@@ -16,6 +27,10 @@ IMPLEMENT_CLASS(UMaterialExpressionComment);
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UMaterialExpressionCompound);
 
+static_assert(sizeof(UMaterialExpressionTextureSampleParameter) == 0x90);
+static_assert(__builtin_offsetof(UMaterialExpressionTextureSampleParameter, ParameterName) == 0x78);
+static_assert(__builtin_offsetof(UMaterialExpressionTextureSampleParameter, ExpressionGUID) == 0x80);
+static_assert(sizeof(UMaterialExpressionTextureSampleParameter2D) == 0x90);
 static_assert(sizeof(UMaterialExpressionTextureSample) == 0x78);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSample, Texture) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSample, Coordinates) == 0x5c);
@@ -84,7 +99,11 @@ INT UMaterialExpressionTextureSample::Compile(FMaterialCompiler* Compiler, INT O
 			: Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
 	}
 
-	const INT TextureIndex = Compiler->Texture(Texture);
+	return CompileTexture(Compiler, Compiler->Texture(Texture));
+}
+
+INT UMaterialExpressionTextureSample::CompileTexture(FMaterialCompiler* Compiler, INT TextureIndex)
+{
 	const INT CoordinateIndex = Coordinates.Expression
 		? Coordinates.Compile(Compiler)
 		: Compiler->TextureCoordinate(0, FALSE, FALSE);
@@ -231,4 +250,132 @@ void UMaterialExpressionOneMinus::SwapReferenceTo( UMaterialExpression* OldExpre
 FString UMaterialExpressionComment::GetCaption() const
 {
 	return TEXT("Comment");
+}
+
+
+#if UE3_RETAIL_TD
+INT UMaterialExpressionTextureSampleParameter::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture || !TextureIsValid(Texture))
+	{
+		return CompilerError(Compiler, GetRequirements());
+	}
+	if (ParameterName.GetIndex() <= NAME_None || !ParameterName.IsValid())
+	{
+		return Super::Compile(Compiler, OutputIndex);
+	}
+	return CompileTexture(Compiler, Compiler->TextureParameter(ParameterName, Texture));
+}
+#endif
+
+FString UMaterialExpressionTextureSampleParameter::GetCaption() const
+{
+#if UE3_RETAIL_TD
+	return FString::Printf( TEXT("Parm '%s'"), *ParmeterName.ToString() );
+#else
+	return FString::Printf( TEXT("Param '%s'"), *ParameterName.ToString() );
+#endif
+}
+
+UBOOL UMaterialExpressionTextureSampleParameter::TextureIsValid( UTexture* /*InTexture*/ )
+{
+    return FALSE;
+}
+
+const TCHAR* UMaterialExpressionTextureSampleParameter::GetRequirements()
+{
+    return TEXT("Invalid texture type");
+}
+
+void UMaterialExpressionTextureSampleParameter::ConditionallyGenerateGUID(UBOOL bForceGeneration)
+{
+	// If we are in the editor, and we don't have a valid GUID yet, generate one.
+	if(GIsEditor && !GIsGame)
+	{
+		if(bForceGeneration || ExpressionGUID.IsValid()==FALSE)
+		{
+			ExpressionGUID = appCreateGuid();
+			MarkPackageDirty();
+		}
+	}
+}
+
+void UMaterialExpressionTextureSampleParameter::PostLoad()
+{
+	Super::PostLoad();
+
+	ConditionallyGenerateGUID(FALSE);
+}
+
+void UMaterialExpressionTextureSampleParameter::PostDuplicate()
+{
+#if !UE3_RETAIL_TD
+	Super::PostDuplicate();
+#endif
+
+	// We do not force a guid regen here because this function is used when the Material Editor makes a copy of a material to edit.
+	// If we forced a GUID regen, it would cause all of the guids for a material to change everytime a material was edited.
+	ConditionallyGenerateGUID(FALSE);
+}
+
+void UMaterialExpressionTextureSampleParameter::PostEditImport()
+{
+#if !UE3_RETAIL_TD
+	Super::PostEditImport();
+#endif
+
+	ConditionallyGenerateGUID(TRUE);
+}
+
+void UMaterialExpressionTextureSampleParameter::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
+{
+	INT CurrentSize = OutParameterNames.Num();
+	OutParameterNames.AddUniqueItem(ParameterName);
+
+	if(CurrentSize != OutParameterNames.Num())
+	{
+		OutParameterIds.AddItem(ExpressionGUID);
+	}
+}
+
+FString UMaterialExpressionTextureSampleParameter2D::GetCaption() const
+{
+#if UE3_RETAIL_TD
+	return FString::Printf( TEXT("Parm2D '%s'"), *ParameterName.ToString() );
+#else
+	return FString::Printf( TEXT("Param2D '%s'"), *ParameterName.ToString() );
+#endif
+}
+
+UBOOL UMaterialExpressionTextureSampleParameter2D::TextureIsValid( UTexture* InTexture )
+{
+#if UE3_RETAIL_TD
+	return InTexture && (InTexture->GetClass() == UTexture2D::StaticClass()
+		|| InTexture->IsA(UTextureRenderTarget2D::StaticClass()));
+#else
+	UBOOL Result=FALSE;
+	if (InTexture)
+    {
+        if( InTexture->GetClass() == UTexture2D::StaticClass() )
+		{
+			Result = TRUE;
+		}
+#if WITH_SUBSTANCE_AIR
+		if( InTexture->GetClass() == USubstanceAirTexture2D::StaticClass() )
+		{
+			Result = TRUE;
+		}
+#endif //WITH_SUBSTANCE_AIR
+		if( InTexture->IsA(UTextureRenderTarget2D::StaticClass()) )
+		{
+			Result = TRUE;
+		}
+	}
+    return Result;
+#endif
+}
+
+const TCHAR* UMaterialExpressionTextureSampleParameter2D::GetRequirements()
+{
+    return TEXT("Requires Texture2D");
 }

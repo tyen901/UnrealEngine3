@@ -130,6 +130,7 @@
     <ClCompile Include="Src\MallocProfilerEx.cpp" />
     <ClCompile Include="Src\Material.cpp" />
     <ClCompile Include="Src\MaterialExpressionCore.cpp" />
+    <ClCompile Include="Src\MaterialExpressionLighting.cpp" />
     <ClCompile Include="Src\MaterialExpressionMath.cpp" />
     <ClCompile Include="Src\MaterialExpressionSampling.cpp" />
     <ClCompile Include="Src\MaterialExpressions.cpp" />

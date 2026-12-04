@@ -758,7 +758,11 @@ void ULevel::SortActorList()
 	for (INT ActorIndex = StartIndex; ActorIndex < Actors.Num(); ActorIndex++)
 	{
 		AActor* Actor = Actors(ActorIndex);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (Actor != NULL && !Actor->bDeleteMe && Actor->IsStatic() && !Actor->bAlwaysRelevant)
+#else
 		if (Actor != NULL && !Actor->bDeleteMe && Actor->IsStatic() && Actor->RemoteRole == ROLE_None)
+#endif
 		{
 			NewActors.AddItem(Actor);
 		}
@@ -769,7 +773,11 @@ void ULevel::SortActorList()
 	for (INT ActorIndex = StartIndex; ActorIndex < Actors.Num(); ActorIndex++)
 	{
 		AActor* Actor = Actors(ActorIndex);		
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (Actor != NULL && !Actor->bDeleteMe && Actor->IsStatic() && Actor->bAlwaysRelevant)
+#else
 		if (Actor != NULL && !Actor->bDeleteMe && Actor->IsStatic() && Actor->RemoteRole > ROLE_None)
+#endif
 		{
 			NewActors.AddItem(Actor);
 		}
@@ -1029,6 +1037,16 @@ void ULevel::ClearComponents()
 		}
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	for (TMap<UTexture2D*, TArray<FStreamableTextureInstance> >::TConstIterator It(TextureToInstancesMap); It; ++It)
+	{
+		UTexture2D* Texture = It.Key();
+		if (Texture && Texture->Resource)
+		{
+			Texture->Resource->LastRenderTime = 0.0;
+		}
+	}
+#else
 	// clear global motion blur state info
 	if (GEngine != NULL && 
 		GEngine->GameViewport != NULL &&
@@ -1036,6 +1054,7 @@ void ULevel::ClearComponents()
 	{
 		GEngine->GameViewport->Viewport->SetClearMotionBlurInfoGameThread(TRUE);
 	}
+#endif
 }
 
 /**
@@ -1084,6 +1103,12 @@ void ULevel::UpdateComponents()
  */
 void ULevel::IncrementalUpdateComponents( INT NumComponentsToUpdate )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (NumComponentsToUpdate == 0)
+	{
+		NumComponentsToUpdate = Actors.Num();
+	}
+#else
 	// A value of 0 means that we want to update all components.
 	UBOOL bForceUpdateAllActors = FALSE;
 	if( NumComponentsToUpdate == 0 )
@@ -1096,6 +1121,7 @@ void ULevel::IncrementalUpdateComponents( INT NumComponentsToUpdate )
 	{
 		checkMsg(!GIsEditor && GIsGame,TEXT("Cannot call IncrementalUpdateComponents with non 0 argument in the Editor/ commandlets."));
 	}
+#endif
 
 	// Do BSP on the first pass.
 	if( CurrentActorIndexForUpdateComponents == 0 )
@@ -1103,6 +1129,23 @@ void ULevel::IncrementalUpdateComponents( INT NumComponentsToUpdate )
 		UpdateModelComponents();
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const INT Count = Min(NumComponentsToUpdate, Actors.Num() - CurrentActorIndexForUpdateComponents);
+	for (INT Index = 0; Index < Count; ++Index)
+	{
+		AActor* Actor = Actors(CurrentActorIndexForUpdateComponents++);
+		if (Actor)
+		{
+			Actor->ClearComponents();
+			Actor->ConditionalUpdateComponents(FALSE);
+			if (Actor->IsStatic())
+			{
+				Actor->Components.Shrink();
+				Actor->AllComponents.Shrink();
+			}
+		}
+	}
+#else
 	// Do as many Actor's as we were told, with the exception of 'collection' actors. They contain a variable number of 
 	// components that can take more time than we are anticipating at a higher level. Unless we do a force full update we
 	// only do up to the first collection and only one collection at a time.
@@ -1160,17 +1203,21 @@ void ULevel::IncrementalUpdateComponents( INT NumComponentsToUpdate )
 		}
 	}
 
+#endif
+
 	// See whether we are done.
 	if( CurrentActorIndexForUpdateComponents == Actors.Num() )
 	{
 		CurrentActorIndexForUpdateComponents	= 0;
 		bAreComponentsCurrentlyAttached			= TRUE;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Only the game can use incremental update functionality.
 	else
 	{
 		check(!GIsEditor && GIsGame);
 	}
+#endif
 }
 
 

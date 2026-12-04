@@ -6003,6 +6003,37 @@ protected:
 	*/
 	virtual INT TransformVector(BYTE SourceCoordType,BYTE DestCoordType,INT A)
 	{
+#if UE3_RETAIL_TD
+		// Retail Transform inputs are in tangent space; only the destination is authored.
+		(void)SourceCoordType;
+		if (A == INDEX_NONE)
+		{
+			return INDEX_NONE;
+		}
+		const EMaterialValueType InputType = GetParameterType(A);
+		if (GetNumComponents(InputType) < 3)
+		{
+			return Errorf(TEXT("input must be a vector (%s: %s)"), GetParameterCode(A), DescribeType(InputType));
+		}
+
+		const TCHAR* Format = TEXT("");
+		switch (DestCoordType)
+		{
+		case TRANSFORM_World:
+			Material->UsingTransforms |= UsedCoord_World;
+			Format = TEXT("MulMatrix(LocalToWorldMatrix, mul(Parameters.TangentBasisInverse,%s))");
+			break;
+		case TRANSFORM_View:
+			Material->UsingTransforms |= UsedCoord_View;
+			Format = TEXT("MulMatrix(WorldToViewMatrix,MulMatrix(LocalToWorldMatrix,mul(Parameters.TangentBasisInverse,%s)))");
+			break;
+		case TRANSFORM_Local:
+			Material->UsingTransforms |= UsedCoord_Local;
+			Format = TEXT("mul(Parameters.TangentBasisInverse,%s)");
+			break;
+		}
+		return AddCodeChunk(MCT_Float3, 0, GetTextureDependencyLength(A), Format, *CoerceParameter(A, MCT_Float3));
+#else
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Vertex)
 		{
 			return NonPixelShaderExpressionError();
@@ -6163,6 +6194,7 @@ protected:
 			}
 		}
 		return Result; 
+#endif
 	}
 
 	/**

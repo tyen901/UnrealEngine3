@@ -18,10 +18,7 @@ namespace SubstanceAir
 
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
-IMPLEMENT_CLASS(UMaterialExpressionDotProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
-IMPLEMENT_CLASS(UMaterialExpressionClamp);
-IMPLEMENT_CLASS(UMaterialExpressionCameraVector);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionReflectionVector);
 IMPLEMENT_CLASS(UMaterialExpressionRotator);
@@ -36,21 +33,16 @@ IMPLEMENT_CLASS(UMaterialExpressionAbs);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasBlend);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedAlpha);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedBlend);
-IMPLEMENT_CLASS(UMaterialExpressionDesaturation);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBoolParameter);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBool);
 IMPLEMENT_CLASS(UMaterialExpressionStaticSwitch);
 IMPLEMENT_CLASS(UMaterialExpressionQualitySwitch);
-IMPLEMENT_CLASS(UMaterialExpressionNormalize);
-IMPLEMENT_CLASS(UMaterialExpressionVertexColor);
 IMPLEMENT_CLASS(UMaterialExpressionParticleSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionParticleMacroUV);
 IMPLEMENT_CLASS(UMaterialExpressionMeshSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionMeshSubUVBlend);
-IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObjectParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObject);
-IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter2D);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterCube);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMovie);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMeshSubUV);
@@ -69,15 +61,12 @@ IMPLEMENT_CLASS(UMaterialExpressionScreenPosition);
 IMPLEMENT_CLASS(UMaterialExpressionPixelDepth);
 IMPLEMENT_CLASS(UMaterialExpressionDestColor);
 IMPLEMENT_CLASS(UMaterialExpressionDestDepth);
-IMPLEMENT_CLASS(UMaterialExpressionPower);
 IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
 IMPLEMENT_CLASS(UMaterialExpressionIf);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
 IMPLEMENT_CLASS(UMaterialExpressionSceneTexture);
 IMPLEMENT_CLASS(UMaterialExpressionSceneDepth);
-IMPLEMENT_CLASS(UMaterialExpressionTransform);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
-IMPLEMENT_CLASS(UMaterialExpressionFresnel);
 IMPLEMENT_CLASS(UMaterialExpressionFontSample);
 IMPLEMENT_CLASS(UMaterialExpressionFontSampleParameter);
 IMPLEMENT_CLASS(UMaterialExpressionWorldPosition);
@@ -529,21 +518,6 @@ INT UMaterialExpressionTextureSampleParameter::Compile(FMaterialCompiler* Compil
 #endif
 }
 
-FString UMaterialExpressionTextureSampleParameter::GetCaption() const
-{
-	return FString::Printf( TEXT("Param '%s'"), *ParameterName.ToString() ); 
-}
-
-UBOOL UMaterialExpressionTextureSampleParameter::TextureIsValid( UTexture* /*InTexture*/ )
-{
-    return FALSE;
-}
-
-const TCHAR* UMaterialExpressionTextureSampleParameter::GetRequirements()
-{
-    return TEXT("Invalid texture type");
-}
-
 /**
  *	Sets the default texture if none is set
  */
@@ -557,56 +531,9 @@ void UMaterialExpressionTextureSampleParameter::SetDefaultTexture()
  *
  * @param bForceGeneration	Whether we should generate a GUID even if it is already valid.
  */
-void UMaterialExpressionTextureSampleParameter::ConditionallyGenerateGUID(UBOOL bForceGeneration)
-{
-	// If we are in the editor, and we don't have a valid GUID yet, generate one.
-	if(GIsEditor && !GIsGame)
-	{
-		if(bForceGeneration || ExpressionGUID.IsValid()==FALSE)
-		{
-			ExpressionGUID = appCreateGuid();
-			MarkPackageDirty();
-		}
-	}
-}
-
 /** Tries to generate a GUID. */
-void UMaterialExpressionTextureSampleParameter::PostLoad()
-{
-	Super::PostLoad();
-
-	ConditionallyGenerateGUID(FALSE);
-}
-
 /** Tries to generate a GUID. */
-void UMaterialExpressionTextureSampleParameter::PostDuplicate()
-{
-	Super::PostDuplicate();
-
-	// We do not force a guid regen here because this function is used when the Material Editor makes a copy of a material to edit.
-	// If we forced a GUID regen, it would cause all of the guids for a material to change everytime a material was edited.
-	ConditionallyGenerateGUID(FALSE);
-}
-
 /** Tries to generate a GUID. */
-void UMaterialExpressionTextureSampleParameter::PostEditImport()
-{
-	Super::PostEditImport();
-
-	ConditionallyGenerateGUID(TRUE);
-}
-
-void UMaterialExpressionTextureSampleParameter::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
-{
-	INT CurrentSize = OutParameterNames.Num();
-	OutParameterNames.AddUniqueItem(ParameterName);
-
-	if(CurrentSize != OutParameterNames.Num())
-	{
-		OutParameterIds.AddItem(ExpressionGUID);
-	}
-}
-
 //
 //  UMaterialExpressionTextureObjectParameter
 //
@@ -682,39 +609,6 @@ INT UMaterialExpressionTextureObject::CompilePreview(FMaterialCompiler* Compiler
 //
 //  UMaterialExpressionTextureSampleParameter2D
 //
-FString UMaterialExpressionTextureSampleParameter2D::GetCaption() const
-{
-	return FString::Printf( TEXT("Param2D '%s'"), *ParameterName.ToString() ); 
-}
-
-UBOOL UMaterialExpressionTextureSampleParameter2D::TextureIsValid( UTexture* InTexture )
-{
-	UBOOL Result=FALSE;
-	if (InTexture)		
-    {
-        if( InTexture->GetClass() == UTexture2D::StaticClass() ) 
-		{
-			Result = TRUE;
-		}
-#if WITH_SUBSTANCE_AIR
-		if( InTexture->GetClass() == USubstanceAirTexture2D::StaticClass() ) 
-		{
-			Result = TRUE;
-		}
-#endif //WITH_SUBSTANCE_AIR
-		if( InTexture->IsA(UTextureRenderTarget2D::StaticClass()) )	
-		{
-			Result = TRUE;
-		}
-	}
-    return Result;
-}
-
-const TCHAR* UMaterialExpressionTextureSampleParameter2D::GetRequirements()
-{
-    return TEXT("Requires Texture2D");
-}
-
 /**
  *	Sets the default texture if none is set
  */
@@ -1280,110 +1174,6 @@ FString UMaterialExpressionDestDepth::GetCaption() const
 }
 
 //
-//	UMaterialExpressionClamp::Compile
-//
-
-INT UMaterialExpressionClamp::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Clamp input"));
-	}
-	else
-	{
-		if(!Min.Expression && !Max.Expression)
-			return Input.Compile(Compiler);
-		else if(!Min.Expression)
-		{
-			INT Arg1 = Input.Compile(Compiler);
-			INT Arg2 = Max.Compile(Compiler);
-			return Compiler->Min(
-				Arg1,
-				Arg2
-				);
-		}
-		else if(!Max.Expression)
-		{
-			INT Arg1 = Input.Compile(Compiler);
-			INT Arg2 = Min.Compile(Compiler);
-			return Compiler->Max(
-				Arg1,
-				Arg2
-				);
-		}
-		else
-		{
-			INT Arg1 = Input.Compile(Compiler);
-			INT Arg2 = Min.Compile(Compiler);
-			INT Arg3 = Max.Compile(Compiler);
-			return Compiler->Clamp(
-				Arg1,
-				Arg2,
-				Arg3
-				);
-		}
-	}
-}
-
-//
-//	UMaterialExpressionClamp::GetCaption
-//
-
-FString UMaterialExpressionClamp::GetCaption() const
-{
-	return TEXT("Clamp");
-}
-
-void UMaterialExpressionClamp::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Min, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Max, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionDotProduct::Compile
-//
-
-INT UMaterialExpressionDotProduct::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing DotProduct input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing DotProduct input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Dot(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionDotProduct::GetCaption
-//
-
-FString UMaterialExpressionDotProduct::GetCaption() const
-{
-	return TEXT("Dot");
-}
-
-void UMaterialExpressionDotProduct::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-}
-
-//
 //	UMaterialExpressionCrossProduct::Compile
 //
 
@@ -1422,24 +1212,6 @@ void UMaterialExpressionCrossProduct::SwapReferenceTo( UMaterialExpression* OldE
 	Super::SwapReferenceTo( OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionCameraVector::Compile
-//
-
-INT UMaterialExpressionCameraVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->CameraVector();
-}
-
-//
-//	UMaterialExpressionCameraVector::GetCaption
-//
-
-FString UMaterialExpressionCameraVector::GetCaption() const
-{
-	return TEXT("Camera Vector");
 }
 
 //
@@ -2039,31 +1811,6 @@ void UMaterialExpressionDepthBiasedBlend::SwapReferenceTo(UMaterialExpression* O
 }
 
 //
-//	UMaterialExpressionDesaturation::Compile
-//
-
-INT UMaterialExpressionDesaturation::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-		return Compiler->Errorf(TEXT("Missing Desaturation input"));
-
-	INT	Color = Compiler->ForceCast(Input.Compile(Compiler), MCT_Float3,TRUE,TRUE),
-		Grey = Compiler->Dot(Color,Compiler->Constant3(LuminanceFactors.R,LuminanceFactors.G,LuminanceFactors.B));
-
-	if(Percent.Expression)
-		return Compiler->Lerp(Color,Grey,Percent.Compile(Compiler));
-	else
-		return Grey;
-}
-
-void UMaterialExpressionDesaturation::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Percent, OldExpression, NewExpression );
-}
-
-//
 //	UMaterialExpressionParameter
 //
 
@@ -2254,33 +2001,7 @@ void UMaterialExpressionQualitySwitch::SwapReferenceTo( UMaterialExpression* Old
 //	UMaterialExpressionNormalize
 //
 
-INT UMaterialExpressionNormalize::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!VectorInput.Expression)
-		return Compiler->Errorf(TEXT("Missing Normalize input"));
-
-	INT	V = VectorInput.Compile(Compiler);
-
-	return Compiler->Div(V,Compiler->SquareRoot(Compiler->Dot(V,V)));
-}
-
-void UMaterialExpressionNormalize::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( VectorInput, OldExpression, NewExpression );
-}
-
 //
-INT UMaterialExpressionVertexColor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->VertexColor();
-}
-
-FString UMaterialExpressionVertexColor::GetCaption() const
-{
-	return TEXT("Vertex Color");
-}
-
 //
 //	MaterialExpressionEmittterParameter
 //
@@ -2827,37 +2548,6 @@ FString UMaterialExpressionPixelDepth::GetCaption() const
 }
 
 //
-INT UMaterialExpressionPower::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Base.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Power Base input"));
-	}
-	if(!Exponent.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Power Exponent input"));
-	}
-
-	INT Arg1 = Base.Compile(Compiler);
-	INT Arg2 = Exponent.Compile(Compiler);
-	return Compiler->Power(
-		Arg1,
-		Arg2
-		);
-}
-
-FString UMaterialExpressionPower::GetCaption() const
-{
-	return TEXT("Power");
-}
-
-void UMaterialExpressionPower::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Base, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Exponent, OldExpression, NewExpression );
-}
-
 INT UMaterialExpressionIf::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if(!A.Expression)
@@ -3070,38 +2760,9 @@ FString UMaterialExpressionSceneDepth::GetCaption() const
 * @param	Compiler - Material compiler that knows how to handle this expression
 * @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
 */	
-INT UMaterialExpressionTransform::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT Result=INDEX_NONE;
-
-	if( !Input.Expression )
-	{
-		Result = Compiler->Errorf(TEXT("Missing Transform input vector"));
-	}
-	else
-	{
-		INT VecInputIdx = Input.Compile(Compiler);
-		Result = Compiler->TransformVector( TransformSourceType, TransformType, VecInputIdx );
-	}
-
-	return Result;
-}
-
 /**
 * Text description of this expression
 */
-FString UMaterialExpressionTransform::GetCaption() const
-{
-	return TEXT("Vector Transform");
-}
-
-void UMaterialExpressionTransform::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionTransformPosition
 ///////////////////////////////////////////////////////////////////////////////
@@ -3158,32 +2819,11 @@ UBOOL UMaterialExpressionComment::MatchesSearchQuery( const TCHAR* SearchQuery )
 	return Super::MatchesSearchQuery(SearchQuery);
 }
 
-void UMaterialExpressionFresnel::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Normal, OldExpression, NewExpression );
-}
-
 /**
  * Spits out the proper shader code for the approximate Fresnel term
  *
  * @param Compiler the compiler compiling this expression
  */
-INT UMaterialExpressionFresnel::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// pow(1 - max(0,Normal dot Camera),Exponent)
-	//
-	// Force the Normal input to a 3-component for GLSL since CameraVector is a float3 and it won't like the 
-	// implicit float3-->float1 conversion. We do not replicate the value when forcing it as DX HLSL will do 
-	// the implicit float3-->float1 conversion. 
-	INT NormalArg = Normal.Expression ? Compiler->ForceCast(Normal.Compile(Compiler), MCT_Float3, TRUE, TRUE) : Compiler->Constant3(0.f,0.f,1.f);
-	INT DotArg = Compiler->Dot(NormalArg,Compiler->CameraVector());
-	INT MaxArg = Compiler->Max(Compiler->Constant(0.f),DotArg);
-	INT MinusArg = Compiler->Sub(Compiler->Constant(1.f),MaxArg);
-	INT PowArg = Compiler->Power(MinusArg,Compiler->Constant(Exponent));
-	return PowArg;
-}
-
 /*-----------------------------------------------------------------------------
 UMaterialExpressionFontSample
 -----------------------------------------------------------------------------*/
