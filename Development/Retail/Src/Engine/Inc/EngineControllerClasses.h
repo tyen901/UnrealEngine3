@@ -1393,7 +1393,6 @@ struct PlayerController_eventClientStopForceFeedbackWaveform_Parms
 struct PlayerController_eventClientPlayForceFeedbackWaveform_Parms
 {
     class UForceFeedbackWaveform* FFWaveform;
-    class AActor* FFWaveformInstigator;
     PlayerController_eventClientPlayForceFeedbackWaveform_Parms(EEventParm)
     {
     }
@@ -2391,11 +2390,10 @@ public:
         Parms.FFWaveform=FFWaveform;
         ProcessEvent(FindFunctionChecked(ENGINE_ClientStopForceFeedbackWaveform),&Parms);
     }
-    void eventClientPlayForceFeedbackWaveform(class UForceFeedbackWaveform* FFWaveform,class AActor* FFWaveformInstigator=NULL)
+    void eventClientPlayForceFeedbackWaveform(class UForceFeedbackWaveform* FFWaveform)
     {
         PlayerController_eventClientPlayForceFeedbackWaveform_Parms Parms(EC_EventParm);
         Parms.FFWaveform=FFWaveform;
-        Parms.FFWaveformInstigator=FFWaveformInstigator;
         ProcessEvent(FindFunctionChecked(ENGINE_ClientPlayForceFeedbackWaveform),&Parms);
     }
     void eventPlayRumble(const class UAnimNotify_Rumble* TheAnimNotify)
