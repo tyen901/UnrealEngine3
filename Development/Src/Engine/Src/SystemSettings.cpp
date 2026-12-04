@@ -45,7 +45,9 @@ static constexpr UBOOL RetailCompositeSettings = FALSE;
 		[](FSystemSettings& Settings, const TCHAR* Section, const TCHAR* Key, const TCHAR* Ini) \
 		{ GConfig->Get(Section, Key, Settings.Field, Ini); }, \
 		[](FSystemSettings& Settings) { Settings.Field = Default; }, Group, \
-		[](FSystemSettings& Dest, const FSystemSettings& Source) { Dest.Field = Source.Field; } }
+		[](FSystemSettings& Dest, const FSystemSettings& Source) { Dest.Field = Source.Field; }, \
+		[](const FSystemSettings& A, const FSystemSettings& B) -> UBOOL \
+		{ return appMemcmp(&A.Field, &B.Field, sizeof(A.Field)) == 0; } }
 
 FSystemSetting FSystemSettings::SystemSettings[] =
 {
@@ -136,6 +138,164 @@ void FSystemSettings::ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBO
 static const TCHAR* GetRetailSystemSettingsSection(UBOOL bEditor)
 {
 	return bEditor ? TEXT("SystemSettingsEditor") : TEXT("SystemSettings");
+}
+
+namespace
+{
+UBOOL EqualRetailTextureLODs(const FExposedTextureLODSettings& Left, const FExposedTextureLODSettings& Right)
+{
+	for (INT Index = 0; Index < TEXTUREGROUP_MAX; ++Index)
+	{
+		const auto& A = Left.GetTextureLODGroup(Index);
+		const auto& B = Right.GetTextureLODGroup(Index);
+		if (A.MinLODMipCount != B.MinLODMipCount || A.MaxLODMipCount != B.MaxLODMipCount || A.LODBias != B.LODBias)
+		{
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+void CopyRetailTextureLODs(FExposedTextureLODSettings& Dest, const FExposedTextureLODSettings& Source)
+{
+	for (INT Index = 0; Index < TEXTUREGROUP_MAX; ++Index)
+	{
+		auto& A = Dest.GetTextureLODGroup(Index);
+		const auto& B = Source.GetTextureLODGroup(Index);
+		A.MinLODMipCount = B.MinLODMipCount;
+		A.MaxLODMipCount = B.MaxLODMipCount;
+		A.LODBias = B.LODBias;
+	}
+}
+
+UBOOL EqualRetailSettingsGroup(const FSystemSettings& Left, const FSystemSettings& Right, UBOOL bGPUGroup)
+{
+	if (bGPUGroup && !EqualRetailTextureLODs(Left.TextureLODSettings, Right.TextureLODSettings))
+	{
+		return FALSE;
+	}
+	for (const FSystemSetting& Setting : FSystemSettings::SystemSettings)
+	{
+		if (Setting.bFromGPUProfile != bGPUGroup)
+		{
+			continue;
+		}
+		// The direct screen and input-independent preferences are outside both native preset blocks.
+		const void* Field = Setting.SettingAddress;
+		if (Field == &GSystemSettings.bUseVSync || Field == &GSystemSettings.bFullscreen
+			|| Field == &GSystemSettings.ScreenPercentage || Field == &GSystemSettings.bUpscaleScreenPercentage
+			|| Field == &GSystemSettings.ResX || Field == &GSystemSettings.ResY
+			|| Field == &GSystemSettings.MaxMultiSamples || Field == &GSystemSettings.bPhysXEnhanced)
+		{
+			continue;
+		}
+		if (!Setting.EqualSetting(Left, Right))
+		{
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+}
+
+static_assert(sizeof(FRetailVideoSettings) == 0x28);
+
+FRetailVideoSettings FSystemSettings::GetRetailVideoSettings(UBOOL bReadFromIni) const
+{
+	FSystemSettings Saved;
+	if (bReadFromIni)
+	{
+		Saved.LoadFromIni(GetRetailSystemSettingsSection(bIsEditor), GEngineIni);
+	}
+	const FSystemSettings& Settings = bReadFromIni ? Saved : *this;
+	FRetailVideoSettings Video
+	{
+		0, 0, Settings.bUseVSync, Settings.MaxMultiSamples, Settings.bFullscreen,
+		static_cast<INT>(Settings.ScreenPercentage), Settings.bUpscaleScreenPercentage,
+		Settings.ResX, Settings.ResY, Settings.bPhysXEnhanced
+	};
+	for (INT Level = CompatibilityPresetCount; Level >= 1 && (!Video.TextureDetail || !Video.WorldDetail); --Level)
+	{
+		const FSystemSettings& Preset = GetCompatibilityPreset(Level);
+		if (!Video.TextureDetail && EqualRetailSettingsGroup(Preset, Settings, RetailGPUSettings))
+		{
+			Video.TextureDetail = Level;
+		}
+		if (!Video.WorldDetail && EqualRetailSettingsGroup(Preset, Settings, RetailCompositeSettings))
+		{
+			Video.WorldDetail = Level;
+		}
+	}
+	return Video;
+}
+
+void FSystemSettings::ApplyRetailVideoSettings(const FRetailVideoSettings& Video, UBOOL bWriteToIni)
+{
+	FSystemSettings Next;
+	for (const FSystemSetting& Setting : SystemSettings)
+	{
+		const INT Bucket = Setting.bFromGPUProfile ? Video.TextureDetail : Video.WorldDetail;
+		if (Bucket != 0)
+		{
+			Setting.CopySetting(Next, GetCompatibilityPreset(Bucket));
+		}
+	}
+	if (Video.TextureDetail != 0)
+	{
+		CopyRetailTextureLODs(Next.TextureLODSettings, GetCompatibilityPreset(Video.TextureDetail).TextureLODSettings);
+	}
+	Next.bUseVSync = Video.bUseVSync;
+	Next.MaxMultiSamples = Video.MaxMultiSamples;
+	Next.bFullscreen = Video.bFullscreen;
+	Next.ScreenPercentage = static_cast<FLOAT>(Video.ScreenPercentage);
+	Next.bUpscaleScreenPercentage = Video.bUpscaleScreenPercentage;
+	Next.ResX = Video.ResX;
+	Next.ResY = Video.ResY;
+	Next.bPhysXEnhanced = Video.bPhysXEnhanced;
+
+	const UBOOL bEngineReady = GEngine != NULL;
+	const FExposedTextureLODSettings PreviousLODs = TextureLODSettings;
+	if (bEngineReady)
+	{
+		FlushRenderingCommands();
+		LoadFromIni(GetRetailSystemSettingsSection(bIsEditor), GEngineIni);
+	}
+	const UBOOL bChangeTextureQuality = !EqualRetailSettingsGroup(Next, *this, RetailGPUSettings);
+	const UBOOL bResize = Next.ResX != ResX || Next.ResY != ResY || Next.bFullscreen != bFullscreen;
+	const UBOOL bChangedDirectionalLightmaps = Next.bAllowDirectionalLightMaps != bAllowDirectionalLightMaps;
+	const UBOOL bOldDirectionalLightmaps = bAllowDirectionalLightMaps;
+	const UBOOL bReattachComponents = Next.bAllowSpeedTreeLeaves != bAllowSpeedTreeLeaves;
+
+	for (const FSystemSetting& Setting : SystemSettings)
+	{
+		Setting.CopySetting(*this, Next);
+	}
+	CopyRetailTextureLODs(TextureLODSettings, Next.TextureLODSettings);
+	const UBOOL bAppliedTextureQuality = !bEngineReady || !bChangeTextureQuality || UpdateTextureStreaming();
+	if (bEngineReady && bResize && GEngine->GameViewport && GEngine->GameViewport->ViewportFrame)
+	{
+		GEngine->GameViewport->ViewportFrame->Resize(ResX, ResY, bFullscreen);
+	}
+	if (bWriteToIni && !bIsEditor)
+	{
+		SaveToIni();
+	}
+
+	if (bEngineReady)
+	{
+		if (bChangedDirectionalLightmaps)
+		{
+			bAllowDirectionalLightMaps = bOldDirectionalLightmaps;
+		}
+		if (!bAppliedTextureQuality)
+		{
+			CopyRetailTextureLODs(TextureLODSettings, PreviousLODs);
+		}
+		if (bReattachComponents)
+		{
+			FGlobalComponentReattachContext Reattach;
+		}
+	}
 }
 #else
 FSystemSetting FSystemSettings::SystemSettings[] =

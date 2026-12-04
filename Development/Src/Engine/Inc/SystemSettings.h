@@ -203,6 +203,7 @@ public:
 	void (*SetDefault)(FSystemSettings&);
 	UBOOL bFromGPUProfile;
 	void (*CopySetting)(FSystemSettings&, const FSystemSettings&);
+	UBOOL (*EqualSetting)(const FSystemSettings&, const FSystemSettings&);
 #endif
  };
 
@@ -228,6 +229,22 @@ public:
 /**
  * Struct that holds the actual data for the system settings.
  */
+#if UE3_RETAIL_TD
+struct FRetailVideoSettings
+{
+	INT TextureDetail;
+	INT WorldDetail;
+	UBOOL bUseVSync;
+	INT MaxMultiSamples;
+	UBOOL bFullscreen;
+	INT ScreenPercentage;
+	UBOOL bUpscaleScreenPercentage;
+	INT ResX;
+	INT ResY;
+	UBOOL bPhysXEnhanced;
+};
+#endif
+
 class FSystemSettings : public FExec
 {
 public:
@@ -783,6 +800,8 @@ public:
 #if UE3_RETAIL_TD
 	static constexpr INT CompatibilityPresetCount = 5;
 	void ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBOOL bWriteToIni);
+	FRetailVideoSettings GetRetailVideoSettings(UBOOL bReadFromIni) const;
+	void ApplyRetailVideoSettings(const FRetailVideoSettings& Video, UBOOL bWriteToIni);
 private:
 	const FSystemSettings& GetCompatibilityPreset(INT Level) const;
 	static FSystemSettings CompatibilityPresets[CompatibilityPresetCount];
