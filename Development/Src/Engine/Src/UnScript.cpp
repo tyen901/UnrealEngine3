@@ -7,6 +7,7 @@ Description:
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "DebugDrawGeometry.h"
 #include "EngineAudioDeviceClassesProfile.h"
 #include "UnNet.h"
 #include "UnPhysicalMaterial.h"
@@ -3865,47 +3866,13 @@ namespace
 {
 void EmitDebugSphere(ULineBatchComponent& Batcher,FVector Center,FLOAT Radius,INT Segments,const FColor& Color,FLOAT LifeTime)
 {
-	// Need at least 4 segments
-	Segments = Max(Segments, 4);
-
-	FVector Vertex1, Vertex2, Vertex3, Vertex4;
-	const INT AngleInc = 65536 / Segments;
-	INT NumSegmentsY = Segments, Latitude = AngleInc;
-	INT NumSegmentsX, Longitude;
-	FLOAT SinY1 = 0.0f, CosY1 = 1.0f, SinY2, CosY2;
-	FLOAT SinX, CosX;
-
 	TArray<ULineBatchComponent::FLine> Lines;
-	Lines.Empty(NumSegmentsY * Segments * 2);
-	while( NumSegmentsY-- )
+	const INT SegmentCount = Max(Segments, 4);
+	Lines.Empty(SegmentCount * SegmentCount * 2);
+	UE3::DebugGeometry::EmitSphereEdges(Center, Radius, SegmentCount, [&](const FVector& Start, const FVector& End)
 	{
-		SinY2 = GMath.SinTab(Latitude);
-		CosY2 = GMath.CosTab(Latitude);
-
-		Vertex1 = FVector(SinY1, 0.0f, CosY1) * Radius + Center;
-		Vertex3 = FVector(SinY2, 0.0f, CosY2) * Radius + Center;
-		Longitude = AngleInc;
-
-		NumSegmentsX = Segments;
-		while( NumSegmentsX-- )
-		{
-			SinX = GMath.SinTab(Longitude);
-			CosX = GMath.CosTab(Longitude);
-
-			Vertex2 = FVector((CosX * SinY1), (SinX * SinY1), CosY1) * Radius + Center;
-			Vertex4 = FVector((CosX * SinY2), (SinX * SinY2), CosY2) * Radius + Center;
-
-			Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex2, Color, LifeTime, 0.0f, SDPG_World));
-			Lines.AddItem(ULineBatchComponent::FLine(Vertex1, Vertex3, Color, LifeTime, 0.0f, SDPG_World));
-
-			Vertex1 = Vertex2;
-			Vertex3 = Vertex4;
-			Longitude += AngleInc;
-		}
-		SinY1 = SinY2;
-		CosY1 = CosY2;
-		Latitude += AngleInc;
-	}
+		Lines.AddItem(ULineBatchComponent::FLine(Start, End, Color, LifeTime, 0.0f, SDPG_World));
+	});
 	Batcher.DrawLines(Lines);
 }
 }
