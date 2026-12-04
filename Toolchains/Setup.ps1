@@ -9,7 +9,7 @@ if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -and $env:PROCESSOR_ARCHITEW6432 -ne
     throw "The pinned Win32 toolchain requires an x86-64 Windows host."
 }
 
-$Root = Join-Path $PSScriptRoot '..\scratch\toolchain'
+$Root = Join-Path $PSScriptRoot 'Dependencies'
 $Tools = @(
     @{
         Name = 'cmake'

@@ -1,45 +1,26 @@
 @echo off
 setlocal
-call "%~dp0Toolchains\Env.cmd" -SkipZig
+if /i "%~1"=="--preflight" (
+    call "%~dp0SetupUnrealEd.cmd" --preflight
+    exit /b
+)
+call "%~dp0Toolchains\UnrealEdEnv.cmd"
 if errorlevel 1 exit /b 1
-set "ue3dev=%~dp0Development"
-if not defined UE3_VS_ROOT (
-    for /f "usebackq delims=" %%i in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Toolchains\FindVisualStudio.ps1"`) do set "UE3_VS_ROOT=%%i"
-)
-if not defined UE3_VS_ROOT (
-    echo No Visual Studio 2022 installation with MSVC 14.44 x86 and C++/CLI was found. Import UnrealEd.Win32.vsconfig or set UE3_VS_ROOT. 1>&2
-    exit /b 1
-)
-if not exist "%UE3_VS_ROOT%\Common7\Tools\VsDevCmd.bat" (
-    echo Missing Visual Studio 2022 developer tools under "%UE3_VS_ROOT%". 1>&2
-    exit /b 1
-)
-call "%UE3_VS_ROOT%\Common7\Tools\VsDevCmd.bat" -arch=x86 -host_arch=x64 -vcvars_ver=14.44 -winsdk=10.0.26100.0 -no_logo
-if errorlevel 1 exit /b 1
-for %%t in (git cmake ninja cl link nmake msbuild rc mc) do (
-    where.exe /q %%t.exe
-    if errorlevel 1 (
-        echo Missing %%t.exe. See the Windows prerequisites in README.md. 1>&2
+for %%f in (includes.txt libraries.txt dlls.txt) do (
+    if not exist "%UE3_EDITOR_DEPS%\%%f" (
+        echo UnrealEd dependencies are incomplete in "%UE3_EDITOR_DEPS%". Run SetupUnrealEd.cmd first. 1>&2
         exit /b 1
     )
 )
-if not exist "%ProgramFiles(x86)%\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Xaml.dll" (
-    echo Missing the .NET Framework 4.8 targeting pack. See README.md. 1>&2
-    exit /b 1
+for %%f in (libraries.txt dlls.txt) do (
+    for /f "usebackq delims=" %%d in ("%UE3_EDITOR_DEPS%\%%f") do (
+        if not exist "%%~d" (
+            echo Missing UnrealEd dependency "%%~d". Run SetupUnrealEd.cmd first. 1>&2
+            exit /b 1
+        )
+    )
 )
-if not defined UE3_EDITOR_DEPS set "UE3_EDITOR_DEPS=%~dp0scratch\ubt-win32-deps"
-for %%i in ("%UE3_EDITOR_DEPS%") do set "UE3_EDITOR_DEPS=%%~fi"
-if /i "%~1"=="--preflight" (
-    echo Visual Studio: "%UE3_VS_ROOT%"
-    echo MSVC: %VCToolsVersion%
-    echo Windows SDK: %WindowsSDKVersion%
-    echo Editor dependencies: "%UE3_EDITOR_DEPS%"
-    exit /b 0
-)
-cmake -S "%~dp0ThirdParty\UnrealEd" -B "%UE3_EDITOR_DEPS%" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=%UE3_TOOLCHAIN%\ninja\ninja.exe"
-if errorlevel 1 exit /b 1
-cmake --build "%UE3_EDITOR_DEPS%" --target UnrealEdDependencies --parallel 6
-if errorlevel 1 exit /b 1
+set "ue3dev=%~dp0Development"
 msbuild "%ue3dev%\Tools\ShaderCompileWorker\ShaderCompileWorker.vcxproj" /nologo /v:minimal /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:VCToolsVersion=%VCToolsVersion% /p:WindowsTargetPlatformVersion=10.0.26100.0
 if errorlevel 1 exit /b 1
 if not exist "%UE3_EDITOR_DEPS%\resources" mkdir "%UE3_EDITOR_DEPS%\resources"

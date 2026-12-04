@@ -7,20 +7,25 @@ The generic Win32 editor uses UnrealBuildTool. Import
 2022 (17.14) or its Build Tools. It selects MSVC v143 **14.44**, C++/CLI,
 Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
 targeting pack. Servicing patches within these versions may differ. Put Git
-on PATH. The build script uses [Toolchains/Env.cmd](Toolchains/Env.cmd)
-to download SHA-256-pinned CMake **3.31.9** and Ninja **1.13.1** into the
-engine’s ignored scratch directory.
+on PATH. [Toolchains/Env.cmd](Toolchains/Env.cmd) installs SHA-256-pinned
+CMake **3.31.9** and Ninja **1.13.1** in `Toolchains/Dependencies`.
 
-Run `BuildUnrealEd.cmd --preflight` to check the installation without a
-build, then `BuildUnrealEd.cmd` to build dependencies and link
-`Binaries/Win32/UnrealEd.exe`. The editor dependency recipes pin and fetch
-their sources; no consumer project or legacy UE3 SDK is required. Set
-`UE3_VS_ROOT` to select a particular VS 2022 installation or
-`UE3_EDITOR_DEPS` to put intermediate dependencies outside this checkout.
-Reuse that directory only with the same checkout and toolchain.
+```cmd
+SetupUnrealEd.cmd
+BuildUnrealEd.cmd
+```
 
-Run `BuildUnrealEd.cmd --compile-commands` to prepare the editor dependencies
-and export the Win32 C and C++ compiler commands to
+`SetupUnrealEd.cmd` fetches and builds the pinned third-party dependencies
+defined in `ThirdParty/UnrealEd/CMakeLists.txt`. It prepares
+`ThirdParty/UnrealEd/Dependencies` beside the recipe. Both dependency
+directories are ignored by Git. Rerun setup after dependency recipes or
+toolchain settings change. `SetupUnrealEd.cmd --preflight` checks the toolchain.
+Set `UE3_VS_ROOT` to select a particular VS 2022 installation. If you override
+`UE3_EDITOR_DEPS`, use the same path for setup and build.
+
+`BuildUnrealEd.cmd` uses the prepared dependencies to build and link
+`Binaries/Win32/UnrealEd.exe`. Run `BuildUnrealEd.cmd --compile-commands` to
+export the Win32 C and C++ compiler commands to
 `scratch/unrealed-intellisense/compile_commands.json` without compiling or linking UnrealEd.
 
 For the host engine libraries:
