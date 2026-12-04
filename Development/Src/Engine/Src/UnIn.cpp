@@ -159,6 +159,16 @@ FString UInput::GetBind(const FName& Key)
 /** Returns the Name of a bind using the bind's Command as the key */
 FString UInput::GetBindNameFromCommand(const FString& KeyCommand, INT* StartBindIndex) const
 {
+#if UE3_RETAIL_TD
+	if (StartBindIndex && *StartBindIndex == INDEX_NONE)
+		*StartBindIndex = Bindings.Num() - 1;
+	return FindBindNameFromCommand(Bindings, KeyCommand, StartBindIndex);
+}
+
+FString UInput::FindBindNameFromCommand(const TArray<FKeyBind>& Bindings,
+	const FString& KeyCommand, INT* StartBindIndex)
+{
+#endif
 	FString NameResult;
 	FString SearchStr=KeyCommand;
 
@@ -167,7 +177,11 @@ FString UInput::GetBindNameFromCommand(const FString& KeyCommand, INT* StartBind
 	SearchStr.TrimTrailing();
 
 	// init the BindIndex based on whether one was passed in and whether it has a valid index assigned to it
-	INT BindIndex = (!StartBindIndex || *StartBindIndex==-1) ? Bindings.Num()-1 : *StartBindIndex;
+	#if UE3_RETAIL_TD
+	INT BindIndex = StartBindIndex ? *StartBindIndex : Bindings.Num() - 1;
+#else
+	INT BindIndex = (!StartBindIndex || *StartBindIndex == INDEX_NONE) ? Bindings.Num() - 1 : *StartBindIndex;
+#endif
 
 	// sanity check
 	if ( BindIndex > -1 && BindIndex < Bindings.Num() )

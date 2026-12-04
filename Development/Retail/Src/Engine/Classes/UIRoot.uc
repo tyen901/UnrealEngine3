@@ -170,6 +170,20 @@ struct native UIStyleReference
 	var const transient UIStyle ResolvedStyle;
 };
 
+struct native UIScreenValue
+{
+	var() float Value;
+	var() EPositionEvalType ScaleType;
+	var() EUIOrientation Orientation;
+
+	structdefaultproperties
+	{
+		Value=0.0
+		ScaleType=EVALPOS_PixelViewport
+		Orientation=UIORIENT_Horizontal
+	}
+};
+
 struct native UIScreenValue_Position
 {
 	var() float Value[2];

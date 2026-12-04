@@ -8,8 +8,10 @@
 #include "UnCoreNative.h"
 
 IMPLEMENT_CLASS(UUIAction);
+IMPLEMENT_CLASS(UUIAction_GetValue);
 
 static_assert(sizeof(UUIAction) == 0xe4);
+static_assert(sizeof(UUIAction_GetValue) == sizeof(UUIAction));
 static_assert(offsetof(UUIAction, Targets) == 0xd0);
 static_assert(offsetof(UUIAction, GamepadID) == 0xdc);
 
@@ -56,6 +58,14 @@ void UUIAction::execGetOwnerScene(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
 	*static_cast<UUIScene**>(Result) = GetOwnerScene();
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIAction_GetValue()
+{
+	return UUIAction_GetValue::StaticClass();
+}
 }
 
 void InitializeRetailUIActionRegistrant(INT& Lookup)

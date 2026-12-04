@@ -1027,6 +1027,10 @@ public:
 	 *   -- If you don't where to start your search from (as the list will search backwards), set the StartBindIndex to -1 before passing it in
 	 */
 	FString GetBindNameFromCommand(const FString& KeyCommand, INT* StartBindIndex = NULL ) const;
+#if UE3_RETAIL_TD
+	static FString FindBindNameFromCommand(const TArray<FKeyBind>& Bindings,
+		const FString& KeyCommand, INT* StartBindIndex);
+#endif
 	void ExecInputCommands(const TCHAR* Cmd,class FOutputDevice& Ar);
 	virtual void UpdateAxisValue( FLOAT* Axis, FLOAT Delta );
 

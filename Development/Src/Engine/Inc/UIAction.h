@@ -26,4 +26,10 @@ public:
 
 	DECLARE_ABSTRACT_CLASS(UUIAction, USequenceAction, 0, Engine)
 };
+
+class UUIAction_GetValue : public UUIAction
+{
+public:
+	DECLARE_ABSTRACT_CLASS(UUIAction_GetValue, UUIAction, 0, Engine)
+};
 #endif
