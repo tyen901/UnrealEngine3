@@ -1525,6 +1525,13 @@ DECLARE_CYCLE_STAT(TEXT("UpdateLevelStreaming Time"),STAT_UpdateLevelStreamingTi
  *
  * @return TRUE if time limit has been exceeded, FALSE otherwise
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+static UBOOL IsTimeLimitExceeded(const TCHAR*, DOUBLE StartTime, ULevel*)
+{
+	constexpr DOUBLE AssociationBudgetMs = 5.0;
+	return !GIsEditor && (appSeconds() - StartTime) * 1000.0 > AssociationBudgetMs;
+}
+#else
 static UBOOL IsTimeLimitExceeded( const TCHAR* CurrentTask, DOUBLE StartTime, ULevel* Level )
 {
 	UBOOL bIsTimeLimitExceed = FALSE;
@@ -1550,6 +1557,7 @@ static UBOOL IsTimeLimitExceeded( const TCHAR* CurrentTask, DOUBLE StartTime, UL
 	}
 	return bIsTimeLimitExceed;
 }
+#endif
 
 extern UBOOL GPrecacheNextFrame;
 
@@ -1674,6 +1682,7 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 
 		AWorldInfo*	WorldInfo	= GetWorldInfo();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// update texture streaming data to account for the move
 		if (bMoveActors)
 		{
@@ -1686,7 +1695,6 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 				}
 			}
 		}
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else if (bTransformActors)
 		{
 			for (TMap< UTexture2D*, TArray<FStreamableTextureInstance> >::TIterator It(Level->TextureToInstancesMap); It; ++It)
@@ -1707,6 +1715,15 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 			AActor* Actor = Level->Actors(ActorIndex);
 			if( Actor )
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				if (bMoveActors)
+				{
+					Actor->Location += RelativeOffset;
+					Actor->PostEditMove(TRUE);
+				}
+				Actor->WorldInfo = WorldInfo;
+				Actor->SetZone(FALSE, TRUE);
+#else
 				// Associate with persistent world info actor and update zoning.
 				Actor->WorldInfo = WorldInfo;
 
@@ -1717,7 +1734,6 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 					Actor->PostEditMove( TRUE );
 					Actor->SetZone( 0, 1 );
 				}
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				else if( bTransformActors )
 				{
 					Actor->Location = StreamingLevel->LevelTransform.TransformFVector(Actor->Location);
@@ -1727,11 +1743,11 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 					Actor->SetZone( 0, 1 );
 
 				}
-#endif
 				else
 				{
 					Actor->PhysicsVolume = WorldInfo->GetDefaultPhysicsVolume();
 				}
+#endif
 
 				// Clear any events for Kismet as well
 				if( GIsGame )
@@ -1818,11 +1834,15 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 		{
 			SCOPE_TIME_TO_VAR(&BeginPlayTime);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			AWorldInfo* Info = GetWorldInfo();
 			Info->bStartup = 1;
+#endif
 			Level->RouteBeginPlay();
 			Level->bAlreadyRoutedActorBeginPlay = TRUE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			Info->bStartup = 0;
+#endif
 
 			bExecuteNextStep = !IsTimeLimitExceeded( TEXT("routing BeginPlay on actors"), StartTime, Level );
 		}
@@ -1842,15 +1862,48 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 		{
 			SCOPE_TIME_TO_VAR(&SequenceBeginPlayTime);
 
-			// find the parent persistent level to add this as the parent 
 			USequence* RootSequence = PersistentLevel->GetGameSequence();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			if (RootSequence == NULL)
 			{
 				GWorld->SetGameSequence(ConstructObject<USequence>(USequence::StaticClass(), GWorld->CurrentLevel, TEXT("Main_Sequence"), RF_Transactional), PersistentLevel);
 				RootSequence = PersistentLevel->GetGameSequence();
 			}
+#endif
 			if( RootSequence )
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const FName PackageName = Level->GetOutermost()->GetFName();
+				const TArray<ULevelStreaming*>& WorldLevels = GetWorldInfo()->StreamingLevels;
+				UBOOL bFoundParent = FALSE;
+				for (INT Index = 0; !bFoundParent && Index < WorldLevels.Num(); ++Index)
+				{
+					ULevel* ParentLevel = WorldLevels(Index)->LoadedLevel;
+					if (!ParentLevel || ParentLevel == Level)
+					{
+						continue;
+					}
+
+					AWorldInfo* ParentWorldInfo = static_cast<AWorldInfo*>(ParentLevel->Actors(0));
+					if (!ParentWorldInfo)
+					{
+						continue;
+					}
+
+					const TArray<ULevelStreaming*>& Children = ParentWorldInfo->StreamingLevels;
+					for (INT ChildIndex = 0; !bFoundParent && ChildIndex < Children.Num(); ++ChildIndex)
+					{
+						if (Children(ChildIndex)->PackageName == PackageName)
+						{
+							if (USequence* ParentSequence = ParentLevel->GetGameSequence())
+							{
+								RootSequence = ParentSequence;
+								bFoundParent = TRUE;
+							}
+						}
+					}
+				}
+#else
 				// at runtime, we could have multiple FakePersistentLevels and one of them could be the
 				// parent sequence for this loaded object.
 				// Instead of this level hierarchy:
@@ -1904,10 +1957,13 @@ void UWorld::AddToWorld( ULevelStreaming* StreamingLevel )
 					}
 				}
 				check(RootSequence != NULL);
+#endif
 				for( INT SequenceIndex=0; SequenceIndex<Level->GameSequences.Num(); SequenceIndex++ )
 				{
 					USequence* Sequence = Level->GameSequences(SequenceIndex);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					checkf(Sequence != RootSequence, TEXT("Sublevel is streaming in its parent"));
+#endif
 					if( Sequence )
 					{
 						// Add the game sequences to the persistent level's root sequence.
