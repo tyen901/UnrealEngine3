@@ -84,6 +84,9 @@ IMPLEMENT_CLASS(ATeleporter);
 IMPLEMENT_CLASS(APlayerStart);
 IMPLEMENT_CLASS(AKeypoint);
 IMPLEMENT_CLASS(ATargetPoint);
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(ATargetPoint) == sizeof(AKeypoint));
+#endif
 IMPLEMENT_CLASS(AInventory);
 IMPLEMENT_CLASS(AInventoryManager);
 IMPLEMENT_CLASS(APickupFactory);
@@ -5000,6 +5003,7 @@ AEnvironmentVolume* AWorldInfo::FindEnvironmentVolume(FVector TestLocation)
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ATargetPoint::IncrementSpawnRef()
 {
 #if WITH_EDITORONLY_DATA
@@ -5023,6 +5027,7 @@ void ATargetPoint::DecrementSpawnRef()
 		SpriteComp->SetSprite(((ATargetPoint*)(ATargetPoint::StaticClass()->GetDefaultObject()))->SpriteComp->Sprite);
 	}
 }
+#endif
 
 UBOOL AActor::ShouldBeHiddenBySHOW_NavigationNodes()
 {

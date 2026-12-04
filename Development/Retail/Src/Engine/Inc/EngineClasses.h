@@ -12565,17 +12565,21 @@ class ATargetPoint : public AKeypoint
 {
 public:
     //## BEGIN PROPS TargetPoint
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if WITH_EDITORONLY_DATA
     class UTexture2D* SpawnSpriteTexture;
 #endif // WITH_EDITORONLY_DATA
     INT SpawnRefCount;
+#endif
     //## END PROPS TargetPoint
 
     DECLARE_CLASS(ATargetPoint,AKeypoint,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Increment the number of spawning systems referencing this target point */
 	void IncrementSpawnRef();
 	/** Decrement the number of spawning systems referencing this target point */
 	void DecrementSpawnRef();
+#endif
 };
 
 class AMaterialInstanceActor : public AActor
@@ -23180,12 +23184,14 @@ VERIFY_CLASS_SIZE_NODIE(AInventoryManager)
 VERIFY_CLASS_OFFSET_NODIE(AKeypoint,Keypoint,SpriteComp)
 #endif
 VERIFY_CLASS_SIZE_NODIE(AKeypoint)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if WITH_EDITORONLY_DATA
 VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnSpriteTexture)
 #else
 VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnRefCount)
 #endif
 VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnRefCount)
+#endif
 VERIFY_CLASS_SIZE_NODIE(ATargetPoint)
 VERIFY_CLASS_OFFSET_NODIE(AMaterialInstanceActor,MaterialInstanceActor,MatInst)
 VERIFY_CLASS_SIZE_NODIE(AMaterialInstanceActor)
