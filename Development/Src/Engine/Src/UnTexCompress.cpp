@@ -229,9 +229,6 @@ namespace
 #if UE3_RETAIL_TD
 namespace UE3::RetailTextureCompression
 {
-	/** Native float-input DXT5 block encoder. The byte-input cook path has different preparation. */
-	void EncodeLinearDxt5Mip(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Encoded);
-
 	void EncodeCompatibilityTexture(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Output)
 	{
 		const INT LinearSize = CalculateImageBytes(Align(SizeX, DxtBlockSize), Align(SizeY, DxtBlockSize), 0, PF_DXT5);

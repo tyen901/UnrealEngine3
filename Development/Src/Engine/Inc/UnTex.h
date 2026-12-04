@@ -51,6 +51,9 @@ namespace UE3::RetailTextureCompression
 #if UE3_RETAIL_TD
 	/** Writes a single linear-DXT5 surface into a DDS stream for the Windows compatibility assessment. */
 	void EncodeCompatibilityTexture(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Output);
+
+	/** Writes the block-aligned, float-input mip without a DDS wrapper. */
+	void EncodeLinearDxt5Mip(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Encoded);
 #endif
 }
 #endif
