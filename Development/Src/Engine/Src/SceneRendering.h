@@ -826,11 +826,7 @@ public:
 	~FSceneRenderer();
 
     /** Clears a view */
-#if UE3_RETAIL_TD
-    void ClearView(UBOOL bUseSceneColorScratch);
-#else
     void ClearView();
-#endif
 
     /** Renders the basepass for the static data of a given DPG and View. */
     UBOOL RenderDPGBasePassStaticData(UINT DPGIndex, FViewInfo& View);
@@ -843,19 +839,22 @@ public:
     /** Renders the basepass for a given DPG and View. */
     UBOOL RenderDPGBasePass(UINT DPGIndex, FViewInfo& View);
 
+#if UE3_RETAIL_TD
+	/** Draws and resolves the base pass, returning whether the base pass wrote color. */
+	UBOOL RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL bIsOcclusionTesting);
+
+	/** Composites decals, fog, distortion, translucency and postprocess in this group. */
+	void RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve,
+		UBOOL bBasePassDirtiedColor, UBOOL bSceneColorDirty);
+#else
 	/** Begins the rendering for a given DPG.  */
     UBOOL RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
-#if UE3_RETAIL_TD
-	, UBOOL& bBasePassDirtiedColor
-#endif
 	);
 
 	/** Ends the rendering for a given DPG. */
     void RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
-#if UE3_RETAIL_TD
-	, UBOOL bBasePassDirtiedColor
-#endif
 	);
+#endif
 
 	/** Finishes the view family rendering. */
     void RenderFinish (UBOOL bDeferPrePostProcessResolve);
@@ -920,6 +919,11 @@ private:
 	/** The world time of the previous frame. */
 	FLOAT PreviousFrameTime;
 
+#if UE3_RETAIL_TD
+	/** Draws the lighting phase, returning whether it wrote color after the base pass. */
+	UBOOL RenderDPGLights(UINT DPGIndex, UBOOL bBasePassDirtiedColor);
+	void RenderIntermediateReceiverDepth();
+#else
 	/** 
 	 * Renders lights and shadows for a given DPG.
 	 *
@@ -927,8 +931,6 @@ private:
 	 * @param bSceneColorDirty - TRUE if the scene color is left dirty
 	 */
 	void RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty);
-#if UE3_RETAIL_TD
-	void RenderIntermediateReceiverDepth();
 #endif
 
 #if WITH_MOBILE_RHI

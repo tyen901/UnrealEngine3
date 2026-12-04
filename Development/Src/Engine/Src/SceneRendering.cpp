@@ -1816,18 +1816,30 @@ const TCHAR* GetSceneDPGName( ESceneDepthPriorityGroup DPG )
 * Clears a view. 
 */
 #if UE3_RETAIL_TD
-void FSceneRenderer::ClearView(UBOOL bUseSceneColorScratch)
+void FSceneRenderer::ClearView()
+{
+	SCOPED_DRAW_EVENT(EventClear)(DEC_SCENE_ITEMS, TEXT("ClearView"));
+
+	// The active DPG has already selected its color surface, including SM2 scratch.
+	RHISetViewport(0, 0, 0.0f, ViewFamily.RenderTarget->GetSizeX(), ViewFamily.RenderTarget->GetSizeY(), 1.0f);
+	RHIClear(TRUE, FLinearColor::Black, FALSE, 0.0f, FALSE, 0);
+	if (GIsEditor)
+	{
+		for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+		{
+			const FViewInfo& View = Views(ViewIndex);
+			RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+				View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+			RHIClear(TRUE, View.BackgroundColor, FALSE, 0.0f, FALSE, 0);
+		}
+		ClearSceneColorDepth();
+	}
+}
 #else
 void FSceneRenderer::ClearView()
-#endif
 {
 	SCOPED_DRAW_EVENT( EventClear )( DEC_SCENE_ITEMS, TEXT( "ClearView" ) );
 
-#if UE3_RETAIL_TD
-	if (bUseSceneColorScratch)
-		GSceneRenderTargets.BeginRenderingSceneColorScratch();
-	else
-#endif
 		GSceneRenderTargets.BeginRenderingSceneColor();
 
 	// Clear the entire viewport to make sure no post process filters in any data from an invalid region
@@ -1841,11 +1853,6 @@ void FSceneRenderer::ClearView()
 	if( GIsEditor || bIsSceneCapture )
 	{
 		// Clear each viewport to its own background color
-#if UE3_RETAIL_TD
-		if (bUseSceneColorScratch)
-			GSceneRenderTargets.BeginRenderingSceneColorScratch();
-		else
-#endif
 			GSceneRenderTargets.BeginRenderingSceneColor();
 		for(INT ViewIndex = 0;ViewIndex < Views.Num();ViewIndex++)
 		{
@@ -1868,6 +1875,7 @@ void FSceneRenderer::ClearView()
 		}
 	}
 }
+#endif
 
 #if !UE3_RETAIL_TD
 // These have been tweaked based on Gears of War scenes with lots of foliage.  
@@ -2222,58 +2230,76 @@ UBOOL FSceneRenderer::RenderDPGBasePass(UINT DPGIndex, FViewInfo& View)
 * @param bIsOcclusionTesting - TRUE if occlusion testing is allowed for this rendering pass
 * @return TRUE if rendering for this DPG should be skipped
 */
-UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
 #if UE3_RETAIL_TD
-	, UBOOL& bBasePassDirtiedColor
-#endif
+UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL bIsOcclusionTesting)
+{
+	const UBOOL bWorldDpg = DPGIndex == SDPG_World;
+	const UBOOL bSM2 = GRHIShaderPlatform == SP_PCD3D_SM2;
+	const UBOOL bUseSceneColorScratch = bWorldDpg && bSM2;
+
+	RenderPrePass(DPGIndex, bIsOcclusionTesting);
+	if (bWorldDpg && GetRetailRenderSettings().bAllowMotionBlur)
+	{
+		RenderVelocities(DPGIndex);
+	}
+
+	if (bUseSceneColorScratch)
+	{
+		GSceneRenderTargets.BeginRenderingSceneColorScratch();
+	}
+	else
+	{
+		GSceneRenderTargets.BeginRenderingSceneColor();
+	}
+	if (bRequiresClear || (bUseSceneColorScratch && GIsEditor))
+	{
+		ClearView();
+		bRequiresClear = FALSE;
+	}
+
+	const UBOOL bBasePassDirtiedColor = !(ViewFamily.ShowFlags & SHOW_TextureDensity) && RenderBasePass(DPGIndex);
+	if (bUseSceneColorScratch)
+	{
+		RenderLDRExtract();
+	}
+	if (!bSM2)
+	{
+		GSceneRenderTargets.FinishRenderingSceneColor(
+			bBasePassDirtiedColor || bWorldDpg, FResolveRect(0, 0, FamilySizeX, FamilySizeY));
+	}
+	if (bWorldDpg)
+	{
+		GSceneRenderTargets.ResolveSceneDepthTexture();
+	}
+	if (bIsOcclusionTesting)
+	{
+		BeginOcclusionTests();
+	}
+	return bBasePassDirtiedColor;
+}
+#else
+UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
 	)
 {
-#if UE3_RETAIL_TD
-	bBasePassDirtiedColor = FALSE;
-#endif
 	if( !GUsingMobileRHI )
 	{
 		const UBOOL bWorldDpg = (DPGIndex == SDPG_World);
 		const UBOOL bIsWireframe = (ViewFamily.ShowFlags & SHOW_Wireframe) != 0;
 
-#if !UE3_RETAIL_TD
 		// Find the dominant shadow casting light, if one exists
 		bDominantShadowsActive = AreDominantShadowsActive(DPGIndex);
 
 		// Render the whole scene dominant shadow depths before anything else is in EDRAM or HiZ for Xbox 360, since we want the highest resolution possible
 		RenderWholeSceneDominantShadowDepth(DPGIndex);
 
-#endif
 
 		// Draw the scene pre-pass, populating the scene depth buffer and HiZ
-#if UE3_RETAIL_TD
-		RenderPrePass(DPGIndex, bIsOcclusionTesting);
-		if (bWorldDpg && GetRetailRenderSettings().bAllowMotionBlur)
-		{
-			RenderVelocities(DPGIndex);
-		}
-#else
 		RenderPrePass(DPGIndex, bIsOcclusionTesting, -1);
 		// Render dominant light shadows using the depths from the prepass, so they can be looked up in the basepass
 		RenderDominantLightShadowsForBasePass(DPGIndex);
-#endif
 
-#if !UE3_RETAIL_TD
 		UBOOL bBasePassDirtiedColor = FALSE;
-#endif
 
-#if UE3_RETAIL_TD
-		const UBOOL bUseSceneColorScratch = bWorldDpg && GRHIShaderPlatform == SP_PCD3D_SM2;
-		if (bRequiresClear || (bUseSceneColorScratch && GIsEditor))
-		{
-			ClearView(bUseSceneColorScratch);
-			bRequiresClear = FALSE;
-		}
-		if (bUseSceneColorScratch)
-			GSceneRenderTargets.BeginRenderingSceneColorScratch();
-		else
-			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default, TRUE, FALSE);
-#else
 		// Clear scene color buffer if necessary.
 		if ( bRequiresClear )
 		{
@@ -2285,20 +2311,14 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 
 		// Begin rendering to scene color
 		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default, TRUE, FALSE);
-#endif
 
-#if !UE3_RETAIL_TD
 		if(IsPCPlatform(GRHIShaderPlatform))
 		{
 			// For platforms that store depth in scene color alpha, we render the soft masked
 			// materials here, additionally we write to the z buffer.
 			bSceneColorDirty |= RenderSoftMaskedDepth(DPGIndex);
 		}
-#endif
 
-#if UE3_RETAIL_TD
-		if (!(ViewFamily.ShowFlags & SHOW_TextureDensity))
-#else
 		if ( (ViewFamily.ShowFlags & SHOW_TextureDensity) && AllowDebugViewmodes() )
 		{
 			// Override the base pass with the texture density pass if the viewmode is enabled.
@@ -2312,7 +2332,6 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 			bBasePassDirtiedColor |= RenderLightMapDensities(DPGIndex);
 		}
 		else
-#endif
 		{
 			// Draw the base pass for all visible primitives in this DPG.
 			bBasePassDirtiedColor |= RenderBasePass(DPGIndex);
@@ -2321,22 +2340,13 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		bSceneColorDirty |= bBasePassDirtiedColor;
 
 #if !XBOX
-#if UE3_RETAIL_TD
-		if (bUseSceneColorScratch)
-		{
-			RenderLDRExtract();
-		}
-		else
-#endif
 		{
 			// For SM3 platforms that store depth in scene color alpha, this resolve is needed so shadow passes can read the scene depth.
 			GSceneRenderTargets.FinishRenderingSceneColor(bSceneColorDirty||bWorldDpg, FResolveRect(0, 0, FamilySizeX, FamilySizeY));
 		}
 
-#if !UE3_RETAIL_TD
 		// Resolve the GBuffers used for deferred rendering
 		GSceneRenderTargets.ResolveGBufferSurfaces(FResolveRect(0, 0, FamilySizeX, FamilySizeY));
-#endif
 
 		// Scenecolor has been resolved now.
 		bSceneColorDirty = FALSE;
@@ -2348,12 +2358,6 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 			// only resolve depth values from world dpg
 			GSceneRenderTargets.ResolveSceneDepthTexture();
 		}
-#if UE3_RETAIL_TD
-		if (bIsOcclusionTesting)
-		{
-			BeginOcclusionTests();
-		}
-#endif
 	}
 	else
 	{
@@ -2365,6 +2369,7 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 	
     return TRUE;
 }
+#endif
 
 #if UE3_RETAIL_TD
 void FSceneRenderer::RenderIntermediateReceiverDepth()
@@ -2404,23 +2409,35 @@ void FSceneRenderer::RenderIntermediateReceiverDepth()
  * @param DPGIndex - current depth priority group index
  * @param bSceneColorDirty - TRUE if the scene color is left dirty
  */
+#if UE3_RETAIL_TD
+UBOOL FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL bBasePassDirtiedColor)
+{
+	if (!(ViewFamily.ShowFlags & SHOW_Lighting))
+	{
+		return FALSE;
+	}
+
+	UBOOL bSceneColorDirty = RenderLights(DPGIndex, bBasePassDirtiedColor);
+	if (DPGIndex == SDPG_Intermediate)
+	{
+		RenderIntermediateReceiverDepth();
+	}
+	if (!(ViewFamily.ShowFlags & SHOW_ShaderComplexity) && ViewFamily.ShouldDrawShadows())
+	{
+		bSceneColorDirty |= RenderModulatedShadows(DPGIndex);
+	}
+	return bSceneColorDirty | RenderPostProcessEffects(DPGIndex, TRUE);
+}
+#else
 void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 {
 	if (ViewFamily.ShowFlags & SHOW_Lighting)
 	{
-#if UE3_RETAIL_TD
-		bSceneColorDirty |= RenderLights(DPGIndex, bSceneColorDirty);
-		if (DPGIndex == SDPG_Intermediate)
-		{
-			RenderIntermediateReceiverDepth();
-		}
-#else
 		{
 			SCOPED_DRAW_EVENT(EventShadowedLights)(DEC_SCENE_ITEMS,TEXT("ShadowedLights"));
 			// Render the scene lights that are affected by modulated shadows.
 			bSceneColorDirty |= RenderLights(DPGIndex,TRUE,bSceneColorDirty);
 		}
-#endif
 
 		if( !(ViewFamily.ShowFlags & SHOW_ShaderComplexity) 
 		&& ViewFamily.ShouldDrawShadows())
@@ -2429,17 +2446,14 @@ void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 			bSceneColorDirty |= RenderModulatedShadows(DPGIndex);
 		}
 
-#if UE3_RETAIL_TD
-		bSceneColorDirty |= RenderPostProcessEffects(DPGIndex, TRUE);
-#else
 		{
 			SCOPED_DRAW_EVENT(EventUnshadowedLights)(DEC_SCENE_ITEMS,TEXT("UnshadowedLights"));
 			// Render the scene lights that aren't affected by modulated shadows.
 			bSceneColorDirty |= RenderLights(DPGIndex,FALSE,bSceneColorDirty);
 		}
-#endif
 	}
 }
+#endif
 
 #if WITH_MOBILE_RHI
 /** 
@@ -2476,10 +2490,50 @@ UBOOL FSceneRenderer::ApplyMobileDPGLights( UINT DPGIndex )
 * @param bDeferPrePostProcessResolve - TRUE if the pre post process resolve is deferred
 * @param bSceneColorDirty - TRUE if the scene color is left dirty
 */
-void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
 #if UE3_RETAIL_TD
-	, UBOOL bBasePassDirtiedColor
-#endif
+void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve,
+	UBOOL bBasePassDirtiedColor, UBOOL bSceneColorDirty)
+{
+	const FResolveRect FamilyRect(0, 0, FamilySizeX, FamilySizeY);
+	const UBOOL bDrawDecals = (ViewFamily.ShowFlags & SHOW_Decals) != 0;
+	const UBOOL bDrawTranslucency = (ViewFamily.ShowFlags & SHOW_UnlitTranslucency) != 0;
+
+	if ((bBasePassDirtiedColor || bSceneColorDirty) && bDrawDecals)
+	{
+		GSceneRenderTargets.BeginRenderingSceneColor();
+		bSceneColorDirty |= RenderDecals(DPGIndex, FALSE, TRUE);
+		GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+	}
+	if (ShouldRenderFog(ViewFamily.ShowFlags))
+	{
+		bSceneColorDirty |= RenderFog(DPGIndex);
+	}
+	if (bDrawTranslucency && RenderDistortion(DPGIndex))
+	{
+		RHIClear(FALSE, FLinearColor::Black, FALSE, 0.0f, TRUE, 0);
+		bSceneColorDirty = TRUE;
+	}
+	if (bSceneColorDirty && !bDeferPrePostProcessResolve)
+	{
+		GSceneRenderTargets.ResolveSceneColor(FamilyRect);
+	}
+
+	if (bDrawTranslucency && RenderTranslucency(DPGIndex))
+	{
+		if (bDrawDecals)
+		{
+			RenderDecals(DPGIndex, TRUE, FALSE);
+		}
+		if (!bDeferPrePostProcessResolve)
+		{
+			GSceneRenderTargets.FinishRenderingSceneColor(TRUE, FamilyRect);
+		}
+	}
+
+	RenderPostProcessEffects(DPGIndex);
+}
+#else
+void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResolve, UBOOL& bSceneColorDirty, UBOOL bIsOcclusionTesting
 	)
 {
 	UBOOL bRenderUnlitTranslucency = (ViewFamily.ShowFlags & SHOW_UnlitTranslucency) != 0;
@@ -2489,26 +2543,16 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 		bRenderUnlitTranslucency = FALSE;
 	}
 
-#if !UE3_RETAIL_TD
 	// unless we want to visualize SSAO
 	if(ViewFamily.ShowFlags & SHOW_VisualizeSSAO)
 	{
 		bRenderUnlitTranslucency = FALSE;
 	}
-#endif
 
 	UBOOL bIsWorldDpg = (DPGIndex == SDPG_World);
 
 	if( !GUsingMobileRHI )
 	{
-#if UE3_RETAIL_TD
-		if ((bBasePassDirtiedColor || bSceneColorDirty) && (ViewFamily.ShowFlags & SHOW_Decals))
-		{
-			GSceneRenderTargets.BeginRenderingSceneColor();
-			bSceneColorDirty |= RenderDecals(DPGIndex, FALSE, TRUE);
-			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
-		}
-#else
 		if( ViewFamily.ShowFlags & SHOW_Decals )
 		{
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_UnlitDecalDrawTime, !bIsSceneCapture);
@@ -2529,9 +2573,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 		}
-#endif
 
-#if !UE3_RETAIL_TD
 		if(!GOnePassDominantLight)
 		{
 			// This is one of the two possible positions we want to render all SoftMasked
@@ -2555,9 +2597,7 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			BeginOcclusionTests();
 		}
 
-#endif
 
-#if !UE3_RETAIL_TD
 		if(ViewFamily.ShowFlags & SHOW_Lighting)
 		{
 			// Render image reflections
@@ -2569,7 +2609,6 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			// Render post process effects that affect lighting only
 			bSceneColorDirty |= RenderPostProcessEffects(DPGIndex, TRUE);
 		}
-#endif
 
 		if(ShouldRenderFog(ViewFamily.ShowFlags))
 		{
@@ -2579,16 +2618,8 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 
 		if(bRenderUnlitTranslucency)
 		{
-#if UE3_RETAIL_TD
-			if (RenderDistortion(DPGIndex))
-			{
-				RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
-				bSceneColorDirty = TRUE;
-			}
-#else
 			// Distortion pass
 			bSceneColorDirty |= RenderDistortion(DPGIndex);
-#endif
 		}
 
 		// Only resolve here if scene color is dirty and we don't need to resolve at the end of each DPG
@@ -2608,12 +2639,6 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			// If any translucent elements were drawn, render post-fog decals for translucent receivers.
 			if( bTranslucencyDirtiedColor )
 			{
-#if UE3_RETAIL_TD
-				if (ViewFamily.ShowFlags & SHOW_Decals)
-				{
-					RenderDecals(DPGIndex, TRUE, FALSE);
-				}
-#endif
 				// Only need to resolve if a PP effect might need to read from scene color at the end of the DPG.
 				if ( !bDeferPrePostProcessResolve )
 				{
@@ -2622,7 +2647,6 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 				}
 			}
 
-#if !UE3_RETAIL_TD
 			if (!(ViewFamily.ShowFlags & SHOW_Wireframe))
 			{
 				// Radial blur pass (only for non-velocity blur items)
@@ -2632,10 +2656,8 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 					GSceneRenderTargets.FinishRenderingSceneColor( TRUE, FResolveRect(0, 0, FamilySizeX, FamilySizeY) );
 				}
 			}		
-#endif
 		}
 
-#if !UE3_RETAIL_TD
 		if (bIsWorldDpg)
 		{
 			SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_PostProcessDrawTime, !bIsSceneCapture);
@@ -2651,15 +2673,12 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			RenderVelocities(DPGIndex);
 		}
 
-#endif
 		// post process effects pass for scene DPGs
 		RenderPostProcessEffects(DPGIndex);
 	}
-#if !UE3_RETAIL_TD
 	else
 	{
 		// GUsingMobileRHI
-#if !UE3_RETAIL_TD
 		// scaled down version for mobile rendering
 
 		if( ViewFamily.ShowFlags & SHOW_Decals )
@@ -2712,10 +2731,9 @@ void FSceneRenderer::RenderDPGEnd(UINT DPGIndex, UBOOL bDeferPrePostProcessResol
 			SCOPE_CYCLE_COUNTER(STAT_PostProcessDrawTime);
 			RenderLightShafts();
 		}
-#endif
 	}
-#endif
 }
+#endif
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
 /** Add one line to the postprocessing warnings printed on the screen. */
@@ -3123,6 +3141,38 @@ void FSceneRenderer::ProcessAndRenderDebugOptions()
 /** 
 * Renders the view family. 
 */
+#if UE3_RETAIL_TD
+void FSceneRenderer::Render()
+{
+	GSceneRenderTargets.Allocate(ViewFamily.RenderTarget->GetSizeX(), ViewFamily.RenderTarget->GetSizeY());
+	GSceneRenderTargets.BeginFrame();
+	InitViews();
+
+	const UBOOL bIsWireframe = (ViewFamily.ShowFlags & SHOW_Wireframe) != 0;
+	UBOOL bRequiresClear = ViewFamily.bClearScene || bIsWireframe;
+	const UBOOL bDeferPrePostProcessResolve = DeferPrePostProcessResolve();
+
+	for (UINT DPGIndex = 0; DPGIndex < SDPG_MAX_SceneRender; ++DPGIndex)
+	{
+		if (GIsGame && (DPGIndex == SDPG_UnrealEdBackground || DPGIndex == SDPG_UnrealEdForeground))
+		{
+			continue;
+		}
+
+		SCOPED_DRAW_EVENT(EventDPG)(DEC_SCENE_ITEMS, TEXT("DPG %s"), GetSceneDPGName((ESceneDepthPriorityGroup)DPGIndex));
+		const UBOOL bIsOcclusionTesting = DPGIndex == SDPG_World && !GIgnoreAllOcclusionQueries && !bIsWireframe;
+		const UBOOL bBasePassDirtiedColor = RenderDPGBegin(DPGIndex, bRequiresClear, bIsOcclusionTesting);
+		const UBOOL bSceneColorDirty = RenderDPGLights(DPGIndex, bBasePassDirtiedColor);
+		RenderDPGEnd(DPGIndex, bDeferPrePostProcessResolve, bBasePassDirtiedColor, bSceneColorDirty);
+	}
+
+	RenderFinish(bDeferPrePostProcessResolve);
+	if (Scene)
+	{
+		Scene->ClearMotionBlurInfo();
+	}
+}
+#else
 static FName GNameSceneRender( TEXT("SceneRender"), FNAME_Add );
 void FSceneRenderer::Render()
 {
@@ -3135,10 +3185,8 @@ void FSceneRenderer::Render()
 		// Find the visible primitives.
 		InitViews();
 
-#if !UE3_RETAIL_TD
 		// Update the stereo texture.
 		RHIUpdateStereoFixTexture(GSceneRenderTargets.GetStereoFixTexture());
-#endif
 
 		const UBOOL bIsWireframe = (ViewFamily.ShowFlags & SHOW_Wireframe) != 0;
 
@@ -3152,9 +3200,6 @@ void FSceneRenderer::Render()
 		UBOOL bSceneColorDirty = TRUE;
 		for(UINT DPGIndex = 0;DPGIndex < SDPG_MAX_SceneRender;DPGIndex++)
 		{
-#if UE3_RETAIL_TD
-			const UBOOL bIsOcclusionTesting = DPGIndex == SDPG_World && !GIgnoreAllOcclusionQueries && !bIsWireframe;
-#else
 			// force using occ queries for wireframe if rendering is parented or frozen in the first view
 			check(Views.Num());        
     		UBOOL bIsOcclusionAllowed = (DPGIndex == SDPG_World) && !GIgnoreAllOcclusionQueries;
@@ -3166,7 +3211,6 @@ void FSceneRenderer::Render()
 			const UBOOL bHasViewParent = Views(0).State && ((FSceneViewState*)Views(0).State)->HasViewParent();
 #endif
     		const UBOOL bIsOcclusionTesting = bIsOcclusionAllowed && (!bIsWireframe || bIsViewFrozen || bHasViewParent);
-#endif
 
 			// Skip Editor-only DPGs for game rendering.
 			if( GIsGame && (DPGIndex == SDPG_UnrealEdBackground || DPGIndex == SDPG_UnrealEdForeground) )
@@ -3176,20 +3220,11 @@ void FSceneRenderer::Render()
 
 			SCOPED_DRAW_EVENT(EventDPG)(DEC_SCENE_ITEMS,TEXT("DPG %s"),GetSceneDPGName((ESceneDepthPriorityGroup)DPGIndex));
 
-#if UE3_RETAIL_TD
-			UBOOL bBasePassDirtiedColor;
-#endif
 			if (RenderDPGBegin(DPGIndex, bRequiresClear, bSceneColorDirty, bIsOcclusionTesting
-#if UE3_RETAIL_TD
-				, bBasePassDirtiedColor
-#endif
 				))
 			{
 				RenderDPGLights(DPGIndex, bSceneColorDirty);
 				RenderDPGEnd(DPGIndex, bDeferPrePostProcessResolve, bSceneColorDirty, bIsOcclusionTesting
-#if UE3_RETAIL_TD
-					, bBasePassDirtiedColor
-#endif
 					);
 			}
 		}
@@ -3240,7 +3275,7 @@ void FSceneRenderer::Render()
 			SCOPED_DRAW_EVENT(EventDPG)(DEC_SCENE_ITEMS,TEXT("DPG %s"), GetSceneDPGName( DPGs[DPGIndex] ));
 			UBOOL bIsWorldDPG = (DPGs[DPGIndex] == SDPG_World);
 
-#if WITH_ES2_RHI && !UE3_RETAIL_TD
+#if WITH_ES2_RHI
 			extern UBOOL GMobilePrepass;
 			if ( bUseDepthOnlyPass && bIsWorldDPG )
 			{
@@ -3258,20 +3293,11 @@ void FSceneRenderer::Render()
 			}
 #endif
 			const UBOOL bIsOcclusionTesting = bIsWorldDPG && !GIgnoreAllOcclusionQueries;
-#if UE3_RETAIL_TD
-			UBOOL bBasePassDirtiedColor;
-#endif
 			const UBOOL bShouldRenderDPG = RenderDPGBegin(DPGs[DPGIndex], bIrrelevantRequiresClear, bIrrelevantSceneColorDirty, bIsOcclusionTesting
-#if UE3_RETAIL_TD
-				, bBasePassDirtiedColor
-#endif
 				);
 			if ( bShouldRenderDPG )
 			{
 				RenderDPGEnd(DPGs[DPGIndex], bIrrelevantPostProcessResolveSwitch, bIrrelevantSceneColorDirty, bIsOcclusionTesting
-#if UE3_RETAIL_TD
-					, bBasePassDirtiedColor
-#endif
 					);
 			}
 		}
@@ -3333,13 +3359,8 @@ void FSceneRenderer::Render()
 
 #endif	// WITH_MOBILE_RHI
 	}
-#if UE3_RETAIL_TD
-	if (Scene)
-	{
-		Scene->ClearMotionBlurInfo();
-	}
-#endif
 }
+#endif
 
 /**
  * Draws the previously captured scene color
@@ -3967,6 +3988,32 @@ void FSceneRenderer::UpdateDownsampledDepthSurface()
 * Clears the scene color depth (stored in alpha channel) to max depth
 * This is needed for depth bias blend materials to show up correctly
 */
+#if UE3_RETAIL_TD
+void FSceneRenderer::ClearSceneColorDepth()
+{
+	if (GRHIShaderPlatform == SP_PCD3D_SM2)
+	{
+		return;
+	}
+
+	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS, TEXT("Clear Depth"));
+	const FLinearColor ClearDepthColor(0.0f, 0.0f, 0.0f, 65530.0f);
+	FBatchedElements BatchedElements;
+	const INT V00 = BatchedElements.AddVertex(FVector4(-1, -1, 0, 1), FVector2D(0, 0), ClearDepthColor, FHitProxyId());
+	const INT V01 = BatchedElements.AddVertex(FVector4(-1, 1, 0, 1), FVector2D(0, 1), ClearDepthColor, FHitProxyId());
+	const INT V10 = BatchedElements.AddVertex(FVector4(1, -1, 0, 1), FVector2D(1, 0), ClearDepthColor, FHitProxyId());
+	const INT V11 = BatchedElements.AddVertex(FVector4(1, 1, 0, 1), FVector2D(1, 1), ClearDepthColor, FHitProxyId());
+
+	RHISetBlendState(TStaticBlendState<>::GetRHI());
+	RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
+	RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+	RHISetColorWriteMask(CW_ALPHA);
+	BatchedElements.AddTriangle(V00, V01, V11, GWhiteTexture, BLEND_Opaque);
+	BatchedElements.AddTriangle(V00, V11, V10, GWhiteTexture, BLEND_Opaque);
+	BatchedElements.Draw(FMatrix::Identity, ViewFamily.RenderTarget->GetSizeX(), ViewFamily.RenderTarget->GetSizeY(), FALSE);
+	RHISetColorWriteMask(CW_RGBA);
+}
+#else
 void FSceneRenderer::ClearSceneColorDepth()
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("Clear Depth"));
@@ -4006,6 +4053,7 @@ void FSceneRenderer::ClearSceneColorDepth()
 		RHISetColorWriteMask(CW_RGBA);
 	}
 }
+#endif
 
 
 /** 

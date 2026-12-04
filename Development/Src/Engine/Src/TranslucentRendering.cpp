@@ -74,7 +74,6 @@ void FSceneRenderer::RenderLDRExtract()
 			0.f, 0.f, View.RenderTargetSizeX, View.RenderTargetSizeY,
 			View.RenderTargetSizeX, View.RenderTargetSizeY, Width, Height);
 	}
-	GSceneRenderTargets.FinishRenderingSceneColor();
 }
 
 UBOOL FTranslucencyDrawingPolicyFactory::DrawStaticMesh(
