@@ -1952,6 +1952,7 @@ struct Actor_eventPlayActorFaceFXAnim_Parms
     {
     }
 };
+#if !UE3_RETAIL_NATIVE_LOOKUP
 struct Actor_eventFinishAnimControl_Parms
 {
     class UInterpGroup* InInterpGroup;
@@ -1959,6 +1960,7 @@ struct Actor_eventFinishAnimControl_Parms
     {
     }
 };
+#endif
 struct Actor_eventSetAnimPosition_Parms
 {
     FName SlotName;
@@ -1967,14 +1969,20 @@ struct Actor_eventSetAnimPosition_Parms
     FLOAT InPosition;
     UBOOL bFireNotifies;
     UBOOL bLooping;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     UBOOL bEnableRootMotion;
+#endif
     Actor_eventSetAnimPosition_Parms(EEventParm)
     {
     }
 };
 struct Actor_eventBeginAnimControl_Parms
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+    TArray<class UAnimSet*> InAnimSets;
+#else
     class UInterpGroup* InInterpGroup;
+#endif
     Actor_eventBeginAnimControl_Parms(EEventParm)
     {
     }
@@ -3697,13 +3705,25 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_PlayActorFaceFXAnim),&Parms);
         return Parms.ReturnValue;
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    void eventFinishAnimControl()
+    {
+        ProcessEvent(FindFunctionChecked(ENGINE_FinishAnimControl), NULL);
+    }
+#else
     void eventFinishAnimControl(class UInterpGroup* InInterpGroup)
     {
         Actor_eventFinishAnimControl_Parms Parms(EC_EventParm);
         Parms.InInterpGroup=InInterpGroup;
         ProcessEvent(FindFunctionChecked(ENGINE_FinishAnimControl),&Parms);
     }
-    void eventSetAnimPosition(FName SlotName,INT ChannelIndex,FName InAnimSeqName,FLOAT InPosition,UBOOL bFireNotifies,UBOOL bLooping,UBOOL bEnableRootMotion)
+#endif
+    void eventSetAnimPosition(FName SlotName,INT ChannelIndex,FName InAnimSeqName,FLOAT InPosition,
+        UBOOL bFireNotifies,UBOOL bLooping
+#if !UE3_RETAIL_NATIVE_LOOKUP
+        ,UBOOL bEnableRootMotion
+#endif
+        )
     {
         Actor_eventSetAnimPosition_Parms Parms(EC_EventParm);
         Parms.SlotName=SlotName;
@@ -3712,13 +3732,32 @@ public:
         Parms.InPosition=InPosition;
         Parms.bFireNotifies=bFireNotifies ? FIRST_BITFIELD : FALSE;
         Parms.bLooping=bLooping ? FIRST_BITFIELD : FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
         Parms.bEnableRootMotion=bEnableRootMotion ? FIRST_BITFIELD : FALSE;
+#endif
         ProcessEvent(FindFunctionChecked(ENGINE_SetAnimPosition),&Parms);
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    void eventSetAnimWeights(const TArray<FAnimSlotInfo>& SlotInfos)
+    {
+        struct
+        {
+            TArray<FAnimSlotInfo> SlotInfos;
+        } Parms = { SlotInfos };
+        ProcessEvent(FindFunctionChecked(FName(TEXT("SetAnimWeights"))), &Parms);
+    }
+
+    void eventBeginAnimControl(const TArray<class UAnimSet*>& InAnimSets)
+#else
     void eventBeginAnimControl(class UInterpGroup* InInterpGroup)
+#endif
     {
         Actor_eventBeginAnimControl_Parms Parms(EC_EventParm);
+#if UE3_RETAIL_NATIVE_LOOKUP
+        Parms.InAnimSets=InAnimSets;
+#else
         Parms.InInterpGroup=InInterpGroup;
+#endif
         ProcessEvent(FindFunctionChecked(ENGINE_BeginAnimControl),&Parms);
     }
     void eventOnAnimPlay(class UAnimNodeSequence* SeqNode)

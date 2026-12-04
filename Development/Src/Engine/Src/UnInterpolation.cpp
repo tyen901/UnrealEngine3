@@ -3187,14 +3187,17 @@ UBOOL UInterpGroup::HasMoveTrack() const
 	return bHasMoveTrack;
 }
 
-/**
- * We keep this around here as otherwise we are constantly allocating/deallocating the FAnimSlotInfos that Matinee is using
- * NOTE:  We probably need to clear this out every N calls
- **/
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(FAnimSlotInfo) == 0x14);
+static_assert(sizeof(Actor_eventBeginAnimControl_Parms) == 0x0c);
+static_assert(sizeof(Actor_eventSetAnimPosition_Parms) == 0x20);
+#else
 namespace
 {
+	// Later UE3 reuses the per-frame storage.
 	TArray<FAnimSlotInfo> UpdateAnimWeightsSlotInfos;
 }
+#endif
 
 /** Iterate over AnimControl tracks in this Group, build the anim blend info structures, and pass to the Actor via (Preview)SetAnimWeights. */
 void UInterpGroup::UpdateAnimWeights(FLOAT NewPosition, class UInterpGroupInst* GrInst, UBOOL bPreview, UBOOL bJump)
@@ -3206,6 +3209,24 @@ void UInterpGroup::UpdateAnimWeights(FLOAT NewPosition, class UInterpGroupInst* 
 		return;
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TArray<FAnimSlotInfo> SlotInfos;
+	for (INT TrackIndex = 0; TrackIndex < InterpTracks.Num(); ++TrackIndex)
+	{
+		if (UInterpTrackAnimControl* AnimTrack = Cast<UInterpTrackAnimControl>(InterpTracks(TrackIndex)))
+		{
+			AddSlotInfo(SlotInfos, AnimTrack->SlotName, AnimTrack->GetWeightForTime(NewPosition));
+		}
+	}
+	if (bPreview)
+	{
+		Actor->PreviewSetAnimWeights(SlotInfos);
+	}
+	else
+	{
+		Actor->eventSetAnimWeights(SlotInfos);
+	}
+#else
 	FLOAT TotalSlotNodeAnimWeight = 0.f;
 	UBOOL UsingSlotNode = FALSE;
 	FName SlotNodeNameUsed;
@@ -3253,6 +3274,7 @@ void UInterpGroup::UpdateAnimWeights(FLOAT NewPosition, class UInterpGroupInst* 
 	}
 
 	UpdateAnimWeightsSlotInfos.Reset();
+#endif
 }
 
 /** Ensure this group name is unique within this InterpData (its Outer). */
@@ -3549,12 +3571,14 @@ void UInterpGroupInst::InitGroupInst(UInterpGroup* InGroup, AActor* InGroupActor
 {
 	check(InGroup);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// If this group has already been initialized, terminate it before reinitializing it
 	// This can happen in networked games with placed pawns referenced by an InterpGroupAI
 	if( TrackInst.Num() )
 	{
 		TermGroupInst(TRUE);
 	}
+#endif
 
 	Group = InGroup;
 	GroupActor = InGroupActor;
@@ -3572,7 +3596,20 @@ void UInterpGroupInst::InitGroupInst(UInterpGroup* InGroup, AActor* InGroupActor
 		TrInst->InitTrackInst( Track );
 	}
 
-	// If we have an anim control track, do startup for that.
+	// Retail sends the group's authored AnimSets to the script event, not the group object.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (GroupActor != NULL && Group->HasAnimControlTrack())
+	{
+		if (GIsEditor && !GWorld->HasBegunPlay())
+		{
+			GroupActor->PreviewBeginAnimControl(Group);
+		}
+		else
+		{
+			GroupActor->eventBeginAnimControl(Group->GroupAnimSets);
+		}
+	}
+#else
 	UBOOL bHasAnimTrack = Group->HasAnimControlTrack();
 	if (GroupActor != NULL && !GroupActor->IsPendingKill())
 	{
@@ -3588,6 +3625,7 @@ void UInterpGroupInst::InitGroupInst(UInterpGroup* InGroup, AActor* InGroupActor
 			GroupActor->eventBeginAnimControl( Group );
 		}
 	}
+#endif
 }
 
 /** 
@@ -3596,6 +3634,7 @@ void UInterpGroupInst::InitGroupInst(UInterpGroup* InGroup, AActor* InGroupActor
  */
 void UInterpGroupInst::TermGroupInst(UBOOL bDeleteTrackInst)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// If we have an anim control track, do startup for that.
 	UBOOL bHasAnimTrack = Group->HasAnimControlTrack();
 	if (GroupActor != NULL && !GroupActor->IsPendingKill())
@@ -3618,6 +3657,7 @@ void UInterpGroupInst::TermGroupInst(UBOOL bDeleteTrackInst)
 			GroupActor->eventFinishAnimControl(Group);
 		}
 	}
+#endif
 
 	for(INT i=0; i<TrackInst.Num(); i++)
 	{
@@ -3627,7 +3667,20 @@ void UInterpGroupInst::TermGroupInst(UBOOL bDeleteTrackInst)
 	}
 	TrackInst.Empty();
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	// Retire track instances before the actor's FinishAnimControl callback.
+	if (GroupActor != NULL && !GroupActor->IsPendingKill())
+	{
+		if (GIsEditor && !GWorld->HasBegunPlay())
+		{
+			GroupActor->PreviewFinishAnimControl(Group);
+		}
+		else if (Group->HasAnimControlTrack())
+		{
+			GroupActor->eventFinishAnimControl();
+		}
+	}
+#else
 	// Revert the cache any of the TrackInst's may have allocated
 	FreePPS();
 #endif
@@ -9319,6 +9372,14 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 	// Calculate this channels index within the named slot.
 	INT ChannelIndex = CalcChannelIndex();
+	const auto SendAnimPosition = [&](FName AnimSeqName, FLOAT AnimPosition, UBOOL bFireNotifies, UBOOL bLooping)
+	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Actor->eventSetAnimPosition(SlotName, ChannelIndex, AnimSeqName, AnimPosition, bFireNotifies, bLooping);
+#else
+		Actor->eventSetAnimPosition(SlotName, ChannelIndex, AnimSeqName, AnimPosition, bFireNotifies, bLooping, bEnableRootMotion);
+#endif
+	};
 
 	// Don't do complicated stuff for notifies if playing backwards, or not moving at all.
 	if(AnimSeqs.Num() == 0 || NewPosition <= AnimInst->LastUpdatePosition || bJump)
@@ -9330,7 +9391,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 		if( NewAnimSeqName != NAME_None )
 		{
-			Actor->eventSetAnimPosition(SlotName, ChannelIndex, NewAnimSeqName, NewAnimPosition, FALSE, bNewLooping, bEnableRootMotion);
+			SendAnimPosition(NewAnimSeqName, NewAnimPosition, FALSE, bNewLooping);
 		}
 	}
 	// Playing forwards - need to do painful notify stuff.
@@ -9362,7 +9423,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 				if( SeqKey.AnimSeqName != NAME_None )
 				{
-					Actor->eventSetAnimPosition(SlotName, ChannelIndex, SeqKey.AnimSeqName, Position, FALSE, SeqKey.bLooping, bEnableRootMotion);
+					SendAnimPosition(SeqKey.AnimSeqName, Position, FALSE, SeqKey.bLooping);
 				}
 			}
 			// If we are within an anim.
@@ -9407,8 +9468,8 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 							for(INT i=0; i<NumLoopsToJump; i++)
 							{
-								Actor->eventSetAnimPosition(SlotName, ChannelIndex, CurrentAnimName, SeqEnd + KINDA_SMALL_NUMBER, TRUE, TRUE, bEnableRootMotion);
-								Actor->eventSetAnimPosition(SlotName, ChannelIndex, CurrentAnimName, CurrentStartOffset, FALSE, TRUE, bEnableRootMotion);
+								SendAnimPosition(CurrentAnimName, SeqEnd + KINDA_SMALL_NUMBER, TRUE, TRUE);
+								SendAnimPosition(CurrentAnimName, CurrentStartOffset, FALSE, TRUE);
 							}
 						}
 
@@ -9422,7 +9483,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 						if( CurrentAnimName != NAME_None )
 						{
-							Actor->eventSetAnimPosition(SlotName, ChannelIndex, CurrentAnimName, AnimPos, !bSkipAnimNotifiers, TRUE, bEnableRootMotion);
+							SendAnimPosition(CurrentAnimName, AnimPos, !bSkipAnimNotifiers, TRUE);
 						}
 					}
 					// If we failed to find the sequence, just use simpler method.
@@ -9430,7 +9491,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 					{
 						if( CurrentAnimName != NAME_None )
 						{
-							Actor->eventSetAnimPosition(SlotName, ChannelIndex, CurrentAnimName, ((ToTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset, !bSkipAnimNotifiers, TRUE, bEnableRootMotion);
+							SendAnimPosition(CurrentAnimName, ((ToTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset, !bSkipAnimNotifiers, TRUE);
 						}
 					}
 				}
@@ -9453,7 +9514,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 					{
 						// if Current Animation Position == StartOffset, that means we clear all PreviousTime and new Time, 
 						// jump there - bFireNotifier == FALSE will clear PreviousTime and CurrentTime to match
-						Actor->eventSetAnimPosition(SlotName, ChannelIndex, CurrentAnimName, AnimPos, (AnimPos != CurrentStartOffset)?!bSkipAnimNotifiers:FALSE , FALSE, bEnableRootMotion);
+						SendAnimPosition(CurrentAnimName, AnimPos, (AnimPos != CurrentStartOffset)?!bSkipAnimNotifiers:FALSE , FALSE);
 					}
 				}
 
@@ -9471,7 +9532,7 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 					if( SeqKey.AnimSeqName != NAME_None )
 					{
-						Actor->eventSetAnimPosition(SlotName, ChannelIndex, SeqKey.AnimSeqName, Position, FALSE, SeqKey.bLooping, bEnableRootMotion);
+						SendAnimPosition(SeqKey.AnimSeqName, Position, FALSE, SeqKey.bLooping);
 					}
 				}
 			}
