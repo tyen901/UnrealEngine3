@@ -846,10 +846,8 @@ class UObjectProperty : public UProperty
 
 	// UObjectProperty interface.
 private:
-	/**
-	 * Worker for CopySingleValue/CopyCompleteValue
-	 */
-	void InstanceValue( BYTE* DestAddress, BYTE* SrcAddress, UObject* SubobjectRoot, UObject* DestOwnerObject, FObjectInstancingGraph* InstanceGraph ) const;
+	UBOOL ShouldInstanceValue(const UObject* DestOwnerObject, const FObjectInstancingGraph* InstanceGraph) const;
+	void CopyObjectValue(BYTE* DestAddress, BYTE* SrcAddress, UObject* SubobjectRoot, UObject* DestOwnerObject, FObjectInstancingGraph* InstanceGraph, UBOOL bInstance) const;
 
 public:
 

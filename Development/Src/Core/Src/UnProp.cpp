@@ -1721,32 +1721,23 @@ void UObjectProperty::InstanceSubobjects( void* Value, void* DefaultValue, UObje
 	}
 }
 
-/**
- * Worker for CopySingleValue/CopyCompleteValue
- */
-void UObjectProperty::InstanceValue( BYTE* DestAddress, BYTE* SrcAddress, UObject* SubobjectRoot, UObject* DestOwnerObject, FObjectInstancingGraph* InstanceGraph ) const
+UBOOL UObjectProperty::ShouldInstanceValue(const UObject* DestOwnerObject, const FObjectInstancingGraph* InstanceGraph) const
 {
-	// Don't instance subobjects if they are not marked as requiring deep copying.
-	if(	(PropertyFlags & CPF_NeedCtorLink) 
-	// Or if there is no owner object
-	&&	DestOwnerObject 
-	// Or if we explicitly disable subobject instancing
-	&&	!(GUglyHackFlags & HACK_DisableSubobjectInstancing)
-	// Or if the caller doesn't want us to instance subobjects
-	&& (InstanceGraph == NULL || InstanceGraph->IsObjectInstancingEnabled()) )
+	return (PropertyFlags & CPF_NeedCtorLink) && DestOwnerObject &&
+		!(GUglyHackFlags & HACK_DisableSubobjectInstancing) &&
+		(!InstanceGraph || InstanceGraph->IsObjectInstancingEnabled());
+}
+
+void UObjectProperty::CopyObjectValue(BYTE* DestAddress, BYTE* SrcAddress, UObject* SubobjectRoot, UObject* DestOwnerObject, FObjectInstancingGraph* InstanceGraph, UBOOL bInstance) const
+{
+	if (bInstance)
 	{
 		UObject* SrcObject = *((UObject**)SrcAddress);
-		UObject* CurrentValue = *((UObject**)DestAddress);
 		if( SrcObject )
 		{
 			UClass* Cls = SrcObject->GetClass();
 
-			// If we have a DestOwnerObject, get some object flags from it.
-			EObjectFlags NewObjFlags = 0;
-			if(DestOwnerObject)
-			{
-				NewObjFlags = DestOwnerObject->GetMaskedFlags(RF_PropagateToSubObjects);
-			}
+			const EObjectFlags NewObjFlags = DestOwnerObject->GetMaskedFlags(RF_PropagateToSubObjects);
 			
 			UBOOL bIsCreatingArchetype = ((NewObjFlags & RF_ArchetypeObject) != 0 && !SrcObject->IsTemplate());
 			UBOOL bIsUpdatingArchetype = (GUglyHackFlags&HACK_UpdateArchetypeFromInstance) != 0;
@@ -1757,42 +1748,27 @@ void UObjectProperty::InstanceValue( BYTE* DestAddress, BYTE* SrcAddress, UObjec
 				bIsUpdatingArchetype = bIsUpdatingArchetype && InstanceGraph->IsUpdatingArchetype();
 			}
 
-			// determine what the new object name should be; normally, we are creating a new object, so use NAME_None
 			FName NewObjName = NAME_None;
-
-			// if we are updating an archetype, SrcObject will be an object instance placed in a map
-			// so we don't want SrcObject to be set as the ObjectArchetype for the object we're creating here.  
 			UObject* FinalObjectArchetype = NULL;
 
 			if ( bIsCreatingArchetype == TRUE )
 			{
-				CurrentValue = SrcObject->GetArchetype();
-
-				// if we are creating or updating an archetype from an instance, CurrentValue will always be zero, since we just re-initailized 
-				// the archetype object against the instance.  The call to InitProperties memzeros the value of this property prior
-				// to calling CopyCompleteValue.  In this case, the object previously assigned to this property's value is SrcObject's archetype.
-				// If the value is already a CDO, however, then just use it as the template
-				if ( bIsUpdatingArchetype == TRUE && !CurrentValue->IsTemplate(RF_ClassDefaultObject))
+				UObject* SourceArchetype = SrcObject->GetArchetype();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if (bIsUpdatingArchetype)
+#else
+				if (bIsUpdatingArchetype && !SourceArchetype->IsTemplate(RF_ClassDefaultObject))
+#endif
 				{
-					// when updating an archetype object, we want to reconstruct the existing object so
-					// we need to use the same name and outer as the object currently assigned as the value for
-					// this object property
-					NewObjName = CurrentValue->GetFName();
-
-					// when updating an archetype, CurrentValue points to the object we're about to replace in-memory; remember the
-					// ObjectArchetype of the object currently assigned to this object property; after we've created the new object, we'll
-					// restore its ObjectArchetype pointer to this value
-					FinalObjectArchetype = CurrentValue->GetArchetype();
-
-					// quick sanity check - if we are creating/updating an archetype, the current value of this property is already an archetype, and its Outer should be the
-					// same object that we're creating objects for
-					check(DestOwnerObject == CurrentValue->GetOuter());
+					NewObjName = SourceArchetype->GetFName();
+					FinalObjectArchetype = SourceArchetype->GetArchetype();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+					check(DestOwnerObject == SourceArchetype->GetOuter());
+#endif
 				}
 				else
 				{
-					// when creating a new archetype, SrcObject was linked to some other template (like a CDO or template subobject); that object will be the
-					// object archetype for the new archetype we're creating
-					FinalObjectArchetype = CurrentValue;
+					FinalObjectArchetype = SourceArchetype;
 				}
 			}
 			else if ( DestOwnerObject->IsTemplate() )
@@ -1805,20 +1781,22 @@ void UObjectProperty::InstanceValue( BYTE* DestAddress, BYTE* SrcAddress, UObjec
 				}
 			}
 
-			CurrentValue = *((UObject**)DestAddress) = StaticConstructObject( Cls, DestOwnerObject, NewObjName, NewObjFlags, SrcObject, GError, SubobjectRoot, InstanceGraph ); 
+			UObject* NewValue = StaticConstructObject(Cls, DestOwnerObject, NewObjName, NewObjFlags, SrcObject, GError, SubobjectRoot, InstanceGraph);
+			*reinterpret_cast<UObject**>(DestAddress) = NewValue;
 
-			// If we making an archetype and NOT using another archetype as our template (i.e. duplicating an archetype, or creating an archetype of an archetype)
-			// it's archetype is currently the instance we used for creating the archetype, so change it to the previously determined archetype
-			if( bIsCreatingArchetype )
+			if (bIsCreatingArchetype)
 			{
-				check(CurrentValue);
+				check(NewValue);
+				NewValue->SetArchetype(FinalObjectArchetype);
 
-				CurrentValue->SetArchetype( FinalObjectArchetype );
-
-				UComponent* InstancedComponent = Cast<UComponent>(CurrentValue);
+				UComponent* InstancedComponent = Cast<UComponent>(NewValue);
 				if ( InstancedComponent != NULL )
 				{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					UComponent* SourceComponent = static_cast<UComponent*>(FinalObjectArchetype);
+#else
 					UComponent* SourceComponent = CastChecked<UComponent>(FinalObjectArchetype);
+#endif
 
 					// we're here if a component was assigned to a non-component instanced object property.  in this case, we'll want to
 					// do something similar to the code in GetInstancedComponent - restore the TemplateName and TemplateOwnerClass
@@ -1840,13 +1818,23 @@ void UObjectProperty::InstanceValue( BYTE* DestAddress, BYTE* SrcAddress, UObjec
 
 void UObjectProperty::CopySingleValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
-	InstanceValue((BYTE*)Dest, (BYTE*)Src, SubobjectRoot, DestOwnerObject, InstanceGraph);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	*static_cast<UObject**>(Dest) = *static_cast<UObject**>(Src);
+#else
+	CopyObjectValue((BYTE*)Dest, (BYTE*)Src, SubobjectRoot, DestOwnerObject, InstanceGraph, ShouldInstanceValue(DestOwnerObject, InstanceGraph));
+#endif
 }
 void UObjectProperty::CopyCompleteValue( void* Dest, void* Src, UObject* SubobjectRoot/*=NULL*/, UObject* DestOwnerObject/*=NULL*/, FObjectInstancingGraph* InstanceGraph/*=NULL*/ ) const
 {
-	for ( INT ArrayIdx = 0; ArrayIdx < ArrayDim; ArrayIdx++ )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const UBOOL bInstance = ShouldInstanceValue(DestOwnerObject, InstanceGraph);
+#endif
+	for (INT Index = 0; Index < ArrayDim; ++Index)
 	{
-		InstanceValue((BYTE*)Dest + ElementSize * ArrayIdx, (BYTE*)Src + ElementSize * ArrayIdx, SubobjectRoot, DestOwnerObject, InstanceGraph);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const UBOOL bInstance = ShouldInstanceValue(DestOwnerObject, InstanceGraph);
+#endif
+		CopyObjectValue((BYTE*)Dest + ElementSize * Index, (BYTE*)Src + ElementSize * Index, SubobjectRoot, DestOwnerObject, InstanceGraph, bInstance);
 	}
 }
 UBOOL UObjectProperty::Identical( const void* A, const void* B, DWORD PortFlags ) const
