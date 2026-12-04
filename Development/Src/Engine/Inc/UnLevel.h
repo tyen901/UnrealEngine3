@@ -961,6 +961,11 @@ class ULevel : public ULevelBase
 	 */
 	static void BuildStreamingData(UWorld* World, ULevel* TargetLevel=NULL, UTexture2D* TargetTexture=NULL);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	/** Rebuild the original per-level cooked distance and forced texture maps. */
+	void RebuildTextureStreamingData(UTexture2D* TargetTexture = NULL);
+#endif
+
 	/**
 	 * Triggers a call to BuildStreamingData(GWorld,NULL,NULL) within a few seconds.
 	 */

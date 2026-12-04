@@ -352,6 +352,46 @@ void UModelComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveI
 				const FLOAT WorldUnitsPerBspTexel = Max( Model->Vectors(Surf.vTextureU).Size(), Model->Vectors(Surf.vTextureV).Size() );
 				const FLOAT TexelFactor = BspTexelsPerNormalizedTexel / WorldUnitsPerBspTexel;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if (IsRetailLightMapStreamingEnabled())
+				{
+					for (INT NodeIndex = 0; NodeIndex < SurfaceNodes.Num(); ++NodeIndex)
+					{
+						const INT ModelNodeIndex = SurfaceNodes(NodeIndex);
+						if (!Model->Nodes.IsValidIndex(ModelNodeIndex))
+						{
+							continue;
+						}
+
+						const INT ElementIndex = Model->Nodes(ModelNodeIndex).ComponentElementIndex;
+						if (!Elements.IsValidIndex(ElementIndex) || !Elements(ElementIndex).LightMap)
+						{
+							continue;
+						}
+						FLightMap2D* LightMap = Elements(ElementIndex).LightMap->GetLightMap2D();
+						if (!LightMap)
+						{
+							continue;
+						}
+
+						const FVector2D& UVScale = LightMap->GetCoordinateScale();
+						const FLOAT MinUVScale = Min(UVScale.X, UVScale.Y);
+						const FLOAT LightMapTexelFactor = (TexelFactor / (MinUVScale > 0.f ? MinUVScale : 1.f)) * 0.5f;
+						for (UINT BasisIndex = 0; BasisIndex < NUM_DIRECTIONAL_LIGHTMAP_COEF; ++BasisIndex)
+						{
+							UTexture2D* Texture = LightMap->GetTexture(BasisIndex);
+							if (Texture)
+							{
+								FStreamingTexturePrimitiveInfo& Info = *new(OutStreamingTextures) FStreamingTexturePrimitiveInfo;
+								Info.Texture = Texture;
+								Info.Bounds = SurfaceBoundingSphere;
+								Info.TexelFactor = LightMapTexelFactor;
+							}
+						}
+					}
+				}
+#endif
+
 				// Determine the material applied to the surface.
 				UMaterialInterface* Material = Surf.Material;
 				if(!Material)

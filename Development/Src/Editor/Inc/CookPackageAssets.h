@@ -32,11 +32,11 @@ class FCookPackageAssets
 {
 public:
 	FCookPackageAssets(const FCookPackagesOptions& InOptions, const FTextureLODSettings& InLODSettings,
-		INT InDetailMode, UBOOL bInUseTextureFileCache, UBOOL bInEnableLightMapStreaming,
+		INT InDetailMode, UBOOL bInUseTextureFileCache,
 		UPersistentCookerData& InCookerData, FCookerTextureFileCache& InTextureCache,
 		const UPersistentCookerData* InShippingCookerData)
 		: Options(InOptions), LODSettings(InLODSettings), DetailMode(InDetailMode),
-		  bUseTextureFileCache(bInUseTextureFileCache), bEnableLightMapStreaming(bInEnableLightMapStreaming),
+		  bUseTextureFileCache(bInUseTextureFileCache),
 		  CookerData(InCookerData), TextureCache(InTextureCache), ShippingCookerData(InShippingCookerData),
 		  BrushCollisionBytes(0)
 	{}
@@ -72,7 +72,6 @@ private:
 	const FTextureLODSettings& LODSettings;
 	const INT DetailMode;
 	const UBOOL bUseTextureFileCache;
-	const UBOOL bEnableLightMapStreaming;
 	TSet<UObject*> HandledShaderMaterials;
 	UPersistentCookerData& CookerData;
 	FCookerTextureFileCache& TextureCache;

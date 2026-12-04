@@ -896,6 +896,13 @@ void ULevel::PreSave()
 
 		ValidateLightGUIDs();
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!(Package->PackageFlags & PKG_Cooked))
+		{
+			RebuildTextureStreamingData();
+		}
+#endif
+
 		// Build bsp-trimesh data for physics engine
 		BuildPhysBSPData();
 
@@ -960,6 +967,7 @@ void ULevel::PreSave()
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Fixup crosslevel cover refs/guids
 		ClearCrossLevelCoverReferences();
 
@@ -968,6 +976,7 @@ void ULevel::PreSave()
 		{
 			BuildStreamingData(NULL, this);
 		}
+#endif
 	}
 #endif // WITH_EDITORONLY_DATA
 }
@@ -1637,6 +1646,94 @@ void ULevel::CommitModelSurfaces()
 	}
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void ULevel::RebuildTextureStreamingData(UTexture2D* TargetTexture)
+{
+	TextureToInstancesMap.Empty();
+	ForceStreamTextures.Empty();
+
+	for (TObjectIterator<UPrimitiveComponent> It; It; ++It)
+	{
+		const UPrimitiveComponent* Primitive = *It;
+		if (!Primitive->IsAttached() || !Primitive->IsIn(this))
+		{
+			continue;
+		}
+
+		const AActor* Owner = Primitive->GetOwner();
+		const UBOOL bStreamNonWorldTextures = !Owner || Owner->IsStatic()
+			|| (Owner->bNoDelete && Owner->IsA(AKActor::StaticClass()))
+			|| (Primitive->IsA(UStaticMeshComponent::StaticClass()) && Owner->bConsiderAllStaticMeshComponentsForStreaming);
+
+		TArray<FStreamingTexturePrimitiveInfo> Textures;
+		Primitive->GetStreamingTextureInfo(Textures);
+		if (!Primitive->IsA(USkeletalMeshComponent::StaticClass()))
+		{
+			for (INT Index = 0; Index < Textures.Num(); ++Index)
+			{
+				const FStreamingTexturePrimitiveInfo& Info = Textures(Index);
+				UTexture2D* Texture = Cast<UTexture2D>(Info.Texture);
+				if (!Texture || (TargetTexture && TargetTexture != Texture)
+					|| (!bStreamNonWorldTextures && Texture->LODGroup != TEXTUREGROUP_World
+						&& Texture->LODGroup != TEXTUREGROUP_WorldNormalMap && Texture->LODGroup != TEXTUREGROUP_WorldSpecular))
+				{
+					continue;
+				}
+
+				const UBOOL bIsLightMap = Texture->IsA(ULightMapTexture2D::StaticClass());
+				if ((bIsLightMap && !IsRetailLightMapStreamingEnabled())
+					|| Texture->IsA(UShadowMapTexture2D::StaticClass()))
+				{
+					continue;
+				}
+
+				TArray<FStreamableTextureInstance>* Instances = TextureToInstancesMap.Find(Texture);
+				if (!Instances)
+				{
+					Instances = &TextureToInstancesMap.Set(Texture, TArray<FStreamableTextureInstance>());
+				}
+				FStreamableTextureInstance& Instance = *new(*Instances) FStreamableTextureInstance;
+				Instance.BoundingSphere = Info.Bounds;
+				Instance.TexelFactor = Info.TexelFactor;
+			}
+		}
+
+		if (Primitive->bForceMipStreaming)
+		{
+			for (INT Index = 0; Index < Textures.Num(); ++Index)
+			{
+				if (UTexture2D* Texture = Cast<UTexture2D>(Textures(Index).Texture))
+				{
+					ForceStreamTextures.Set(Texture, TRUE);
+				}
+			}
+		}
+	}
+}
+
+void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel, UTexture2D* TargetTexture)
+{
+	if (TargetLevel)
+	{
+		TargetLevel->RebuildTextureStreamingData(TargetTexture);
+	}
+	else if (World)
+	{
+		for (INT Index = 0; Index < World->Levels.Num(); ++Index)
+		{
+			World->Levels(Index)->RebuildTextureStreamingData(TargetTexture);
+		}
+	}
+	else
+	{
+		for (TObjectIterator<ULevel> It; It; ++It)
+		{
+			It->RebuildTextureStreamingData(TargetTexture);
+		}
+	}
+}
+
+#else
 IMPLEMENT_COMPARE_CONSTREF( FStreamableTextureInstance, BuildStreamingData, { return (A.TexelFactor - B.TexelFactor) >= 0.0f ? 1 : -1 ; } )
 
 /**
@@ -1958,6 +2055,8 @@ void ULevel::BuildStreamingData(UWorld* World, ULevel* TargetLevel/*=NULL*/, UTe
 	appErrorf(TEXT("ULevel::BuildStreamingData should not be called on a console"));
 #endif
 }
+
+#endif
 
 /**
  * Triggers a call to BuildStreamingData(GWorld,NULL,NULL) within a few seconds.

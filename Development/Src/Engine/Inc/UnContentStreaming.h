@@ -652,6 +652,11 @@ protected:
 	Texture streaming helper structs.
 -----------------------------------------------------------------------------*/
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void LoadRetailTextureStreamingConfig(const TCHAR* IniFilename);
+UBOOL IsRetailLightMapStreamingEnabled();
+#endif
+
 /**
  * Structure containing all information needed for determining the screen space
  * size of an object/ texture instance.

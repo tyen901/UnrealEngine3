@@ -89,7 +89,6 @@ public:
 	UObjectReferencer* StartupReferencer;
 	UBOOL bSerializeStartupPackagesFromMemory;
 	UBOOL bUseTextureFileCache;
-	UBOOL bEnableLightMapStreaming;
 	UBOOL bCookingPS3UserMod;
 	INT FirstPackageToProcess;
 };

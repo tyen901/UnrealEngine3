@@ -2359,6 +2359,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// Initialize global engine settings.
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	LoadShadowVolumeConfig(GEngineIni);
+	LoadRetailTextureStreamingConfig(GEngineIni);
 #endif
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("bUseTextureStreaming"), GUseTextureStreaming, GEngineIni );
 	GConfig->GetBool( TEXT("Engine.Engine"), TEXT("AllowScreenDoorFade"), GAllowScreenDoorFade, GEngineIni );

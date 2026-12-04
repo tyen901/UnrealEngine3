@@ -9,6 +9,24 @@
 
 FStreamingManagerCollection* GStreamingManager;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+UBOOL GEnableLightMapStreaming = FALSE;
+}
+
+void LoadRetailTextureStreamingConfig(const TCHAR* IniFilename)
+{
+	GEnableLightMapStreaming = FALSE;
+	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("EnableLightMapStreaming"), GEnableLightMapStreaming, IniFilename);
+}
+
+UBOOL IsRetailLightMapStreamingEnabled()
+{
+	return GEnableLightMapStreaming;
+}
+#endif
+
 /**
  * Helper function to flush resource streaming from within Core project.
  */

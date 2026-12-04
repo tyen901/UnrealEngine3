@@ -258,7 +258,6 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	, StartupReferencer(NULL)
 	, bSerializeStartupPackagesFromMemory(FALSE)
 	, bUseTextureFileCache(FALSE)
-	, bEnableLightMapStreaming(FALSE)
 	, bCookingPS3UserMod(FALSE)
 	, FirstPackageToProcess(0)
 {
@@ -276,7 +275,6 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	}
 	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("UseTextureFileCache"),
 		bUseTextureFileCache, PlatformEngineConfigFilename);
-	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("EnableLightMapStreaming"), bEnableLightMapStreaming, GEngineIni);
 	if (Options.bIniFilesOnly || Options.bMergeJobs)
 	{
 		return;

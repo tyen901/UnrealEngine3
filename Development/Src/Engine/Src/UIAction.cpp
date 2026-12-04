@@ -18,7 +18,7 @@ static_assert(offsetof(UUIAction, GamepadID) == 0xdc);
 
 UUIScreenObject* UUIAction::GetOwner()
 {
-	UUISequence* UISequence = Cast<UUISequence>(ParentSequence);
+	UUISequence* UISequence = Cast<UUISequence>(GetOuter());
 	return UISequence ? UISequence->GetOwner() : NULL;
 }
 

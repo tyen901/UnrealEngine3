@@ -358,6 +358,65 @@ void UStaticMeshComponent::UpdateBounds()
 	}
 }
 
+void UStaticMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveInfo>& OutStreamingTextures) const
+{
+	if (bIgnoreInstanceForTextureStreaming)
+	{
+		return;
+	}
+
+	const INT LightMapUVIndex = Clamp<INT>(StaticMesh->LightMapCoordinateIndex, 0, 3);
+	const FLOAT MaxAxisScale = LocalToWorld.GetMaximumAxisScale();
+	const FLOAT TexelFactor = StaticMesh->GetStreamingTextureFactor(LightMapUVIndex == 0 ? 1 : 0) * MaxAxisScale;
+	const FSphere Sphere = Bounds.GetSphere();
+	const FStaticMeshRenderData& LOD = StaticMesh->LODModels(0);
+	for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+	{
+		UMaterialInterface* Material = GetMaterial(LOD.Elements(ElementIndex).MaterialIndex);
+		if (!Material)
+		{
+			Material = GEngine->DefaultMaterial;
+		}
+
+		TArray<UTexture*> Textures;
+		Material->GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE);
+		for (INT Index = 0; Index < Textures.Num(); ++Index)
+		{
+			FStreamingTexturePrimitiveInfo& Info = *new(OutStreamingTextures) FStreamingTexturePrimitiveInfo;
+			Info.Texture = Textures(Index);
+			Info.Bounds = Sphere;
+			Info.TexelFactor = TexelFactor;
+		}
+	}
+
+	const FLOAT WorldLightMapFactor = StaticMesh->GetStreamingTextureFactor(LightMapUVIndex) * MaxAxisScale;
+	if (IsRetailLightMapStreamingEnabled())
+	{
+		for (INT LODIndex = 0; LODIndex < LODData.Num(); ++LODIndex)
+		{
+			FLightMap* LightMap = LODData(LODIndex).LightMap.GetReference();
+			FLightMap2D* LightMap2D = LightMap ? LightMap->GetLightMap2D() : NULL;
+			if (!LightMap2D)
+			{
+				continue;
+			}
+			const FVector2D& UVScale = LightMap2D->GetCoordinateScale();
+			const FLOAT MinUVScale = Min(UVScale.X, UVScale.Y);
+			const FLOAT LightMapTexelFactor = (WorldLightMapFactor / (MinUVScale > 0.f ? MinUVScale : 1.f)) * 0.25f;
+			for (UINT BasisIndex = 0; BasisIndex < NUM_DIRECTIONAL_LIGHTMAP_COEF; ++BasisIndex)
+			{
+				if (UTexture2D* Texture = LightMap2D->GetTexture(BasisIndex))
+				{
+					FStreamingTexturePrimitiveInfo& Info = *new(OutStreamingTextures) FStreamingTexturePrimitiveInfo;
+					Info.Texture = Texture;
+					Info.Bounds = Sphere;
+					Info.TexelFactor = LightMapTexelFactor;
+				}
+			}
+		}
+	}
+}
+
 FKCachedConvexData* UStaticMeshComponent::GetCachedPhysConvexData(const FVector& InScale3D)
 {
 #if WITH_NOVODEX

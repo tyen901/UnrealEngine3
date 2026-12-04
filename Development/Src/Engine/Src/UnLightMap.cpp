@@ -1851,13 +1851,21 @@ FLightMap2D::FLightMap2D(const TArray<FGuid>& InLightGuids)
 
 const UTexture2D* FLightMap2D::GetTexture(UINT BasisIndex) const
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	check(BasisIndex < NUM_STORED_LIGHTMAP_COEF);
+#else
 	check(IsValid(BasisIndex));
+#endif
 	return Textures[BasisIndex];
 }
 
 UTexture2D* FLightMap2D::GetTexture(UINT BasisIndex)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	check(BasisIndex < NUM_STORED_LIGHTMAP_COEF);
+#else
 	check(IsValid(BasisIndex));
+#endif
 	return Textures[BasisIndex];
 }
 

@@ -285,7 +285,7 @@ void FCookPackageAssets::PrepareTextureForSaving(UPackage& Package, UTexture2D& 
 	const INT FirstMip = Min(Clamp(LODSettings.CalculateLODBias(&Texture), 0, MipCount - 1),
 		Texture.MipTailBaseIdx);
 	const INT FirstResidentMip = MipCount - GMinTextureResidentMipCount;
-	const UBOOL bStreamedLightmap = bEnableLightMapStreaming && Texture.LODGroup == TEXTUREGROUP_LightAndShadowMap;
+	const UBOOL bStreamedLightmap = IsRetailLightMapStreamingEnabled() && Texture.LODGroup == TEXTUREGROUP_LightAndShadowMap;
 
 	if ((bSeekFree && Texture.IsIn(&Package) && !bStreamedLightmap)
 		|| Texture.GetOuter()->IsA(UTextureCube::StaticClass()))
@@ -356,7 +356,7 @@ FName FCookPackageAssets::GetTextureCacheName(UTexture2D& Texture) const
 		BaseName = TEXT("CharTextures");
 		break;
 	case TEXTUREGROUP_LightAndShadowMap:
-		if (bEnableLightMapStreaming)
+		if (IsRetailLightMapStreamingEnabled())
 		{
 			BaseName = Texture.GetOutermost()->GetName();
 			const INT Separator = BaseName.InStr(TEXT("_"));
