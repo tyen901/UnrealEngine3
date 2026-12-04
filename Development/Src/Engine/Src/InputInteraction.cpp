@@ -1204,6 +1204,25 @@ INT UUIInteraction::GetPlayerIndex( INT GamepadIndex )
 }
 
 /**
+ * Returns the index [into the Engine.GamePlayers array] for the player specified.
+ *
+ * @param	Player	the player to search for
+ *
+ * @return	the index of the player specified, or INDEX_NONE if the player is not in the game's list of active players.
+ */
+INT UUIInteraction::GetPlayerIndex( ULocalPlayer* Player )
+{
+	INT Result = INDEX_NONE;
+
+	if ( Player != NULL && GEngine != NULL )
+	{
+		Result = GEngine->GamePlayers.FindItemIndex(Player);
+	}
+
+	return Result;
+}
+
+/**
  * Retrieves the ControllerId for the player specified.
  *
  * @param	PlayerIndex		the index [into the Engine.GamePlayers array] for the player to retrieve the ControllerId for
