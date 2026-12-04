@@ -512,7 +512,7 @@ FColorEndpoints FitPrincipalAxisColorBlock(const FDxtBlock& Block, EColorRamp Ra
 	for (INT Channel = 0; Channel < 3; ++Channel)
 	{
 		ClipEndpointPair(Low, High, 0.0f, Channel, FALSE);
-		ClipEndpointPair(Low, High, Weight.Component(Channel), Channel, TRUE);
+		ClipEndpointPair(Low, High, Weight[Channel], Channel, TRUE);
 	}
 
 	INT LowRed, HighRed, LowGreen, HighGreen, LowBlue, HighBlue;
