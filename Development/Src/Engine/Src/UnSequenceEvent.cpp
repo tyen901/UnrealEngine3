@@ -18,6 +18,10 @@ static_assert(sizeof(USeqEvent_SequenceActivated) == 0x100);
 static_assert(sizeof(FQueuedActivationInfo) == 0x18);
 static_assert(sizeof(USeqEvent_RemoteEvent) == 0x100);
 static_assert(sizeof(USeqEvent_Used) == 0x10c);
+static_assert(sizeof(USeqEvent_Touch) == 0x11c);
+static_assert(offsetof(USeqEvent_Touch, ClassProximityTypes) == 0xf4);
+static_assert(offsetof(USeqEvent_Touch, IgnoredClassProximityTypes) == 0x100);
+static_assert(offsetof(USeqEvent_Touch, TouchedList) == 0x110);
 static_assert(offsetof(USeqEvent_Used, InteractDistance) == 0xf8);
 static_assert(sizeof(USeqAct_ActivateRemoteEvent) == 0xec);
 #endif
@@ -26,6 +30,7 @@ IMPLEMENT_CLASS(USequenceEvent);
 IMPLEMENT_CLASS(USeqEvent_Mover);
 IMPLEMENT_CLASS(USeqEvent_Destroyed);
 IMPLEMENT_CLASS(USeqEvent_Used);
+IMPLEMENT_CLASS(USeqEvent_Touch);
 IMPLEMENT_CLASS(USeqEvent_LevelBeginning);
 IMPLEMENT_CLASS(USeqEvent_LevelLoaded);
 IMPLEMENT_CLASS(USeqEvent_LevelStartup);
@@ -106,6 +111,149 @@ void InitializeRetailSequenceEventRegistrant(INT& Lookup)
 {
 	USequenceEvent::StaticClass();
 	RegisterRetailNativeLookupProvider(Lookup, FindSequenceEventNative);
+}
+
+namespace
+{
+const Native* FindSeqEventTouchNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intUSeqEvent_TouchexecCheckUnTouchActivate")) == 0)
+	{
+		static const Native Untouch = static_cast<Native>(&USeqEvent_Touch::execCheckUnTouchActivate);
+		return &Untouch;
+	}
+	if (appStrcmp(Name, TEXT("intUSeqEvent_TouchexecCheckTouchActivate")) == 0)
+	{
+		static const Native Touch = static_cast<Native>(&USeqEvent_Touch::execCheckTouchActivate);
+		return &Touch;
+	}
+	return NULL;
+}
+
+AActor* GetTouchInstigator(AActor* Instigator)
+{
+	if (AProjectile* Projectile = Cast<AProjectile>(Instigator))
+	{
+		if (Projectile->Instigator != NULL)
+		{
+			return Projectile->Instigator;
+		}
+	}
+	return Instigator;
+}
+}
+
+void InitializeRetailSeqEvent_TouchRegistrant(INT& Lookup)
+{
+	USeqEvent_Touch::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSeqEventTouchNative);
+}
+
+UBOOL USeqEvent_Touch::CheckActivate(AActor* InOriginator, AActor* InInstigator, UBOOL,
+	TArray<INT>* ActivateIndices, UBOOL bPushTop)
+{
+	if (!bEnabled || InInstigator == NULL)
+	{
+		return FALSE;
+	}
+
+	for (INT Index = 0; Index < IgnoredClassProximityTypes.Num(); ++Index)
+	{
+		if (InInstigator->IsA(IgnoredClassProximityTypes(Index)))
+		{
+			return FALSE;
+		}
+	}
+	if (ClassProximityTypes.Num() != 0)
+	{
+		UBOOL bMatched = FALSE;
+		for (INT Index = 0; Index < ClassProximityTypes.Num() && !bMatched; ++Index)
+		{
+			bMatched = InInstigator->IsA(ClassProximityTypes(Index));
+		}
+		if (!bMatched)
+		{
+			return FALSE;
+		}
+	}
+	return Super::CheckActivate(InOriginator, InInstigator, TRUE, ActivateIndices, bPushTop);
+}
+
+UBOOL USeqEvent_Touch::CheckTouchActivate(AActor* InOriginator, AActor* InInstigator, UBOOL bTest)
+{
+	if (bUseInstigator)
+	{
+		InInstigator = GetTouchInstigator(InInstigator);
+	}
+	if (!bAllowDeadPawns && InInstigator != NULL)
+	{
+		APawn* Pawn = InInstigator->GetAPawn();
+		if (Pawn != NULL && Pawn->Health <= 0)
+		{
+			return FALSE;
+		}
+	}
+	if (!CheckActivate(InOriginator, InInstigator, bTest) ||
+		(bForceOverlapping && !InInstigator->IsOverlapping(InOriginator)))
+	{
+		return FALSE;
+	}
+	if (!bTest)
+	{
+		TArray<INT> Outputs;
+		Outputs.AddItem(0);
+		ActivateEvent(InOriginator, InInstigator, &Outputs, FALSE, FALSE);
+		TouchedList.AddItem(InInstigator);
+	}
+	return TRUE;
+}
+
+UBOOL USeqEvent_Touch::CheckUnTouchActivate(AActor* InOriginator, AActor* InInstigator, UBOOL bTest)
+{
+	if (bUseInstigator)
+	{
+		InInstigator = GetTouchInstigator(InInstigator);
+	}
+	INT TouchIndex = INDEX_NONE;
+	if (!TouchedList.FindItem(InInstigator, TouchIndex))
+	{
+		return FALSE;
+	}
+
+	const FLOAT SavedActivationTime = ActivationTime;
+	const UBOOL bSavedPlayerOnly = bPlayerOnly;
+	ActivationTime = 0.f;
+	bPlayerOnly = FALSE;
+	const UBOOL bAccepted = CheckActivate(InOriginator, InInstigator, bTest);
+	bPlayerOnly = bSavedPlayerOnly;
+	ActivationTime = SavedActivationTime;
+
+	if (bAccepted && !bTest)
+	{
+		TArray<INT> Outputs;
+		Outputs.AddItem(1);
+		ActivateEvent(InOriginator, InInstigator, &Outputs, FALSE, FALSE);
+		TouchedList.Remove(TouchIndex, 1);
+	}
+	return bAccepted;
+}
+
+void USeqEvent_Touch::execCheckTouchActivate(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_ACTOR(InOriginator);
+	P_GET_ACTOR(InInstigator);
+	P_GET_UBOOL_OPTX(bTest, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = CheckTouchActivate(InOriginator, InInstigator, bTest);
+}
+
+void USeqEvent_Touch::execCheckUnTouchActivate(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_ACTOR(InOriginator);
+	P_GET_ACTOR(InInstigator);
+	P_GET_UBOOL_OPTX(bTest, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = CheckUnTouchActivate(InOriginator, InInstigator, bTest);
 }
 
 void USeqEvent_SequenceActivated::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)

@@ -4644,8 +4644,6 @@ protected:
 	// hide the default implementation to force use of CheckTouchActivate/CheckUnTouchActivate
 	virtual UBOOL CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest=FALSE, TArray<INT>* ActivateIndices = NULL, UBOOL bPushTop = FALSE);
 
-	virtual void DoTouchActivation(AActor *InOriginator, AActor *InInstigator);
-	virtual void DoUnTouchActivation(AActor *InOriginator, AActor *InInstigator, INT TouchIdx);
 };
 
 class USeqEvent_TouchInput : public USequenceEvent

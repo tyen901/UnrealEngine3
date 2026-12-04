@@ -131,7 +131,9 @@ IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Touch);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Used);
 #endif
@@ -4267,6 +4269,7 @@ void USequenceEvent::execCheckActivate(FFrame &Stack, RESULT_DECL)
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 //==========================
 // USeqEvent_Touch interface
 
@@ -4447,6 +4450,7 @@ UBOOL USeqEvent_Touch::CheckUnTouchActivate(AActor *InOriginator, AActor *InInst
 	
 	return bActivated;
 }
+#endif
 
 //==========================
 // USequenceAction interface
