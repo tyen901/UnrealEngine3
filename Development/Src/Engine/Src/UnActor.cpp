@@ -120,6 +120,7 @@ static_assert(sizeof(AInventory) == 0x210);
 static_assert(offsetof(AInventory, Inventory) == 0x1c0);
 static_assert(offsetof(AInventory, InvManager) == 0x1c4);
 static_assert(offsetof(AInventory, InventorySlot) == 0x1d8);
+static_assert(sizeof(AWeapon) == 0x2bc);
 static_assert(sizeof(AInventoryManager) == 0x1dc);
 static_assert(offsetof(AInventoryManager, InventoryChain) == 0x1c0);
 static_assert(sizeof(ADroppedPickup) == 0x1d0);
@@ -141,6 +142,11 @@ IMPLEMENT_CLASS(ADroppedPickup);
 #if UE3_RETAIL_NATIVE_LOOKUP
 namespace UE3::RetailEngine
 {
+UClass* StaticClassWeapon()
+{
+	return AWeapon::StaticClass();
+}
+
 UClass* StaticClassInventory()
 {
 	return AInventory::StaticClass();
@@ -4985,6 +4991,7 @@ BYTE AActor::MovingWhichWay( FLOAT& Amount )
 void AActor::SetHUDLocation(FVector NewHUDLocation)
 {}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FVector AWeapon::GetPhysicalFireStartLoc(FVector AimDir)
 {
 	FLOAT MuzzleDist;
@@ -5020,6 +5027,7 @@ FVector AWeapon::GetPhysicalFireStartLoc(FVector AimDir)
 	}
 	return MuzzleLoc;
 }
+#endif
 
 /**
  *	Calls PrestreamTextures() for all the actor's meshcomponents.

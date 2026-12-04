@@ -12340,41 +12340,10 @@ public:
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 };
 
-struct Weapon_eventGetPhysicalFireStartLoc_Parms
-{
-    FVector AimDir;
-    FVector ReturnValue;
-    Weapon_eventGetPhysicalFireStartLoc_Parms(EEventParm)
-    {
-    }
-};
 struct Weapon_eventGetMuzzleLoc_Parms
 {
     FVector ReturnValue;
     Weapon_eventGetMuzzleLoc_Parms(EEventParm)
-    {
-    }
-};
-struct Weapon_eventGetTraceRange_Parms
-{
-    FLOAT ReturnValue;
-    Weapon_eventGetTraceRange_Parms(EEventParm)
-    {
-    }
-};
-struct Weapon_eventStopWeaponAnimation_Parms
-{
-    Weapon_eventStopWeaponAnimation_Parms(EEventParm)
-    {
-    }
-};
-struct Weapon_eventPlayWeaponAnimation_Parms
-{
-    FName Sequence;
-    FLOAT fDesiredDuration;
-    UBOOL bLoop;
-    class USkeletalMeshComponent* SkelMesh;
-    Weapon_eventPlayWeaponAnimation_Parms(EEventParm)
     {
     }
 };
@@ -12417,47 +12386,12 @@ public:
     FLOAT CachedMaxRange;
     //## END PROPS Weapon
 
-    virtual FVector GetPhysicalFireStartLoc(FVector AimDir=FVector(EC_EventParm));
-    DECLARE_FUNCTION(execGetPhysicalFireStartLoc)
-    {
-        P_GET_STRUCT_OPTX(FVector,AimDir,FVector(EC_EventParm));
-        P_FINISH;
-        *(FVector*)Result=this->GetPhysicalFireStartLoc(AimDir);
-    }
-    FVector eventGetPhysicalFireStartLoc(FVector AimDir=FVector(EC_EventParm))
-    {
-        Weapon_eventGetPhysicalFireStartLoc_Parms Parms(EC_EventParm);
-        appMemzero(&Parms.ReturnValue,sizeof(Parms.ReturnValue));
-        Parms.AimDir=AimDir;
-        ProcessEvent(FindFunctionChecked(ENGINE_GetPhysicalFireStartLoc),&Parms);
-        return Parms.ReturnValue;
-    }
     FVector eventGetMuzzleLoc()
     {
         Weapon_eventGetMuzzleLoc_Parms Parms(EC_EventParm);
         appMemzero(&Parms.ReturnValue,sizeof(Parms.ReturnValue));
         ProcessEvent(FindFunctionChecked(ENGINE_GetMuzzleLoc),&Parms);
         return Parms.ReturnValue;
-    }
-    FLOAT eventGetTraceRange()
-    {
-        Weapon_eventGetTraceRange_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=0;
-        ProcessEvent(FindFunctionChecked(ENGINE_GetTraceRange),&Parms);
-        return Parms.ReturnValue;
-    }
-    void eventStopWeaponAnimation()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_StopWeaponAnimation),NULL);
-    }
-    void eventPlayWeaponAnimation(FName Sequence,FLOAT fDesiredDuration,UBOOL bLoop=FALSE,class USkeletalMeshComponent* SkelMesh=NULL)
-    {
-        Weapon_eventPlayWeaponAnimation_Parms Parms(EC_EventParm);
-        Parms.Sequence=Sequence;
-        Parms.fDesiredDuration=fDesiredDuration;
-        Parms.bLoop=bLoop ? FIRST_BITFIELD : FALSE;
-        Parms.SkelMesh=SkelMesh;
-        ProcessEvent(FindFunctionChecked(ENGINE_PlayWeaponAnimation),&Parms);
     }
     UBOOL eventIsFiring()
     {
@@ -21406,7 +21340,6 @@ AUTOGENERATE_FUNCTION(AGameInfo,-1,execDoNavFearCostFallOff);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execShouldStartInCinematicMode);
 AUTOGENERATE_FUNCTION(ARoute,-1,execMoveOntoRoutePath);
 AUTOGENERATE_FUNCTION(ARoute,-1,execResolveRouteIndex);
-AUTOGENERATE_FUNCTION(AWeapon,-1,execGetPhysicalFireStartLoc);
 AUTOGENERATE_FUNCTION(AInventoryManager,-1,execInventoryActors);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AMatineeActor,-1,execAddAIGroupActor);
@@ -22368,7 +22301,6 @@ FNativeFunctionLookup GEngineARouteNatives[] =
 
 FNativeFunctionLookup GEngineAWeaponNatives[] = 
 { 
-	MAP_NATIVE(AWeapon, execGetPhysicalFireStartLoc)
 	{NULL, NULL}
 };
 
