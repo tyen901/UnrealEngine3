@@ -691,6 +691,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnRoute.cpp"
         "${stock_ue3}/Engine/Src/UnScript.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceAction.cpp"
+        "${stock_ue3}/Engine/Src/UnSequenceConditions.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceActorFactory.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceOp.cpp"
         "${stock_ue3}/Engine/Src/UnActorFactory.cpp"

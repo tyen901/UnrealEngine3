@@ -3644,12 +3644,10 @@ class USeqCond_CompareBool : public USequenceCondition
 {
 public:
     //## BEGIN PROPS SeqCond_CompareBool
-    BITFIELD bResult:1;
-    SCRIPT_ALIGN;
     //## END PROPS SeqCond_CompareBool
 
     DECLARE_CLASS(USeqCond_CompareBool,USequenceCondition,0,Engine)
-	void Activated();
+	void Activated() override;
 };
 
 class USeqCond_CompareFloat : public USequenceCondition
@@ -3661,30 +3659,7 @@ public:
     //## END PROPS SeqCond_CompareFloat
 
     DECLARE_CLASS(USeqCond_CompareFloat,USequenceCondition,0,Engine)
-	void Activated()
-	{
-		// compare the values and set appropriate output impulse
-		if (ValueA <= ValueB)
-		{
-			OutputLinks(0).bHasImpulse = TRUE;
-		}
-		if (ValueA > ValueB)
-		{
-			OutputLinks(1).bHasImpulse = TRUE;
-		}
-		if (ValueA == ValueB)
-		{
-			OutputLinks(2).bHasImpulse = TRUE;
-		}
-		if (ValueA < ValueB)
-		{
-			OutputLinks(3).bHasImpulse = TRUE;
-		}
-		if (ValueA >= ValueB)
-		{
-			OutputLinks(4).bHasImpulse = TRUE;
-		}
-	}
+	void Activated() override;
 };
 
 class USeqCond_CompareInt : public USequenceCondition
@@ -3696,30 +3671,7 @@ public:
     //## END PROPS SeqCond_CompareInt
 
     DECLARE_CLASS(USeqCond_CompareInt,USequenceCondition,0,Engine)
-	void Activated()
-	{
-		// compare the values and set appropriate output impulse
-		if (ValueA <= ValueB)
-		{
-			OutputLinks(0).bHasImpulse = TRUE;
-		}
-		if (ValueA > ValueB)
-		{
-			OutputLinks(1).bHasImpulse = TRUE;
-		}
-		if (ValueA == ValueB)
-		{
-			OutputLinks(2).bHasImpulse = TRUE;
-		}
-		if (ValueA < ValueB)
-		{
-			OutputLinks(3).bHasImpulse = TRUE;
-		}
-		if (ValueA >= ValueB)
-		{
-			OutputLinks(4).bHasImpulse = TRUE;
-		}
-	}
+	void Activated() override;
 };
 
 class USeqCond_CompareObject : public USequenceCondition
@@ -3729,7 +3681,7 @@ public:
     //## END PROPS SeqCond_CompareObject
 
     DECLARE_CLASS(USeqCond_CompareObject,USequenceCondition,0,Engine)
-	void Activated();
+	void Activated() override;
 };
 
 class USeqCond_GetServerType : public USequenceCondition
@@ -3739,7 +3691,7 @@ public:
     //## END PROPS SeqCond_GetServerType
 
     DECLARE_CLASS(USeqCond_GetServerType,USequenceCondition,0,Engine)
-	virtual void Activated();
+	void Activated() override;
 };
 
 class USeqCond_Increment : public USequenceCondition
@@ -3752,32 +3704,7 @@ public:
     //## END PROPS SeqCond_Increment
 
     DECLARE_CLASS(USeqCond_Increment,USequenceCondition,0,Engine)
-	void Activated()
-	{
-		// first increment the value
-		ValueA += IncrementAmount;
-		// compare the values and set appropriate output impulse
-		if (ValueA <= ValueB)
-		{
-			OutputLinks(0).bHasImpulse = TRUE;
-		}
-		if (ValueA > ValueB)
-		{
-			OutputLinks(1).bHasImpulse = TRUE;
-		}
-		if (ValueA == ValueB)
-		{
-			OutputLinks(2).bHasImpulse = TRUE;
-		}
-		if (ValueA < ValueB)
-		{
-			OutputLinks(3).bHasImpulse = TRUE;
-		}
-		if (ValueA >= ValueB)
-		{
-			OutputLinks(4).bHasImpulse = TRUE;
-		}
-	}
+	void Activated() override;
 };
 
 class USeqCond_IncrementFloat : public USequenceCondition
@@ -3790,32 +3717,7 @@ public:
     //## END PROPS SeqCond_IncrementFloat
 
     DECLARE_CLASS(USeqCond_IncrementFloat,USequenceCondition,0,Engine)
-	void Activated()
-	{
-		// first increment the value
-		ValueA += IncrementAmount;
-		// compare the values and set appropriate output impulse
-		if (ValueA <= ValueB)
-		{
-			OutputLinks(0).bHasImpulse = TRUE;
-		}
-		if (ValueA > ValueB)
-		{
-			OutputLinks(1).bHasImpulse = TRUE;
-		}
-		if (ValueA == ValueB)
-		{
-			OutputLinks(2).bHasImpulse = TRUE;
-		}
-		if (ValueA < ValueB)
-		{
-			OutputLinks(3).bHasImpulse = TRUE;
-		}
-		if (ValueA >= ValueB)
-		{
-			OutputLinks(4).bHasImpulse = TRUE;
-		}
-	}
+	void Activated() override;
 };
 
 class USeqCond_IsAlive : public USequenceCondition
@@ -3928,7 +3830,7 @@ public:
     //## END PROPS SeqCond_IsSameTeam
 
     DECLARE_CLASS(USeqCond_IsSameTeam,USequenceCondition,0,Engine)
-	virtual void Activated();
+	void Activated() override;
 };
 
 class USeqCond_MatureLanguage : public USequenceCondition
