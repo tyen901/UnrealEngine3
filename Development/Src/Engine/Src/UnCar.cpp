@@ -122,3 +122,15 @@ void USVehicleSimCar::UpdateHandbrake(ASVehicle* Vehicle)
 	if ( !Vehicle->bHoldingDownHandbrake )
 		Vehicle->bOutputHandbrake = (Vehicle->Rise > 0.f);
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(USVehicleSimCar) == 0xc4);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSVehicleSimCar()
+{
+	return USVehicleSimCar::StaticClass();
+}
+}
+#endif

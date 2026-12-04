@@ -764,6 +764,18 @@ INT* ASVehicle::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, 
 
 	Ptr = Super::GetOptimizedRepList(Recent,Retire,Ptr,Map,Channel);
 	
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (Physics == PHYS_RigidBody)
+	{
+		const FRigidBodyState& PreviousState = reinterpret_cast<const ASVehicle*>(Recent)->VState.RBState;
+		if (Controller != NULL
+			|| (VState.RBState.Position - PreviousState.Position).SizeSquared() > 0.4f
+			|| (VState.RBState.Quaternion - PreviousState.Quaternion).SizeSquared() > 0.001f)
+		{
+			DOREP(SVehicle,VState);
+		}
+	}
+#else
 	if (Physics == PHYS_RigidBody && (Controller != NULL || NEQ(VState.RBState, ((ASVehicle*)Recent)->VState.RBState, Map, Channel)))
 	{
 		DOREP(SVehicle,VState);
@@ -773,6 +785,7 @@ INT* ASVehicle::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, 
 	{
 		DOREP(SVehicle,MaxSpeed);
 	}
+#endif
 
 	return Ptr;
 }

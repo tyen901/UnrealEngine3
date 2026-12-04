@@ -351,7 +351,11 @@ public:
     virtual void AddTorque(FVector Torque);
     virtual UBOOL IsSleeping();
     void SetWheelCollision(INT WheelNum,UBOOL bCollision);
+#if UE3_RETAIL_NATIVE_LOOKUP
+    virtual void InitVehicleRagdoll(class USkeletalMesh* RagdollMesh,class UPhysicsAsset* RagdollPhysAsset,FVector ActorMove);
+#else
     virtual void InitVehicleRagdoll(class USkeletalMesh* RagdollMesh,class UPhysicsAsset* RagdollPhysAsset,FVector ActorMove,UBOOL bClearAnimTree);
+#endif
     virtual UBOOL HasWheelsOnGround();
     DECLARE_FUNCTION(execAddForce)
     {
@@ -388,9 +392,14 @@ public:
         P_GET_OBJECT(USkeletalMesh,RagdollMesh);
         P_GET_OBJECT(UPhysicsAsset,RagdollPhysAsset);
         P_GET_STRUCT(FVector,ActorMove);
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_FINISH;
+        this->InitVehicleRagdoll(RagdollMesh,RagdollPhysAsset,ActorMove);
+#else
         P_GET_UBOOL(bClearAnimTree);
         P_FINISH;
         this->InitVehicleRagdoll(RagdollMesh,RagdollPhysAsset,ActorMove,bClearAnimTree);
+#endif
     }
     DECLARE_FUNCTION(execHasWheelsOnGround)
     {

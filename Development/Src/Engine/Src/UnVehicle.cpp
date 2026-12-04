@@ -5,6 +5,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 #include "EnginePhysicsClasses.h"
 #include "UnPath.h"
 #include "EngineAIClasses.h"
@@ -212,6 +215,7 @@ UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
 			if ( AdjustFlight(ZDiff, bFlyingDown,Distance,GoalActor) )
 						return true;
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else if ( bDuckObstacles )
 		{
 			if ( WorldInfo->TimeSeconds - AIMoveCheckTime > 0.2f )
@@ -234,6 +238,7 @@ UBOOL AVehicle::moveToward(const FVector &Dest, AActor *GoalActor )
 				 Rise = 0.f;
 			}
 		}
+#endif
 		else if ( !bScriptedRise )
 			Rise = 0.f;	
 		else if ( WorldInfo->TimeSeconds - AIMoveCheckTime > 0.2f )
@@ -752,3 +757,24 @@ UBOOL AVehicle::IsRelevancyOwnerFor(AActor* ReplicatedActor, AActor* ActorOwner,
 {
 	return ( (ActorOwner == this) || ((Driver == ActorOwner) && (Driver != NULL)) );
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AVehicle) == 0x438);
+static_assert(offsetof(AVehicle, Driver) == 0x3c4);
+static_assert(offsetof(AVehicle, TargetLocationAdjustment) == 0x3f4);
+
+namespace
+{
+const Native* FindVehicleNative(const TCHAR* Name)
+{
+	static const Native GetTargetLocation = static_cast<Native>(&AVehicle::execGetTargetLocation);
+	return appStrcmp(Name, TEXT("intAVehicleexecGetTargetLocation")) == 0 ? &GetTargetLocation : NULL;
+}
+}
+
+void InitializeRetailVehicleRegistrant(INT& Lookup)
+{
+	AVehicle::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindVehicleNative);
+}
+#endif

@@ -1849,7 +1849,9 @@ public:
     BITFIELD bFollowLookDir:1;
     BITFIELD bHasHandbrake:1;
     BITFIELD bScriptedRise:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bDuckObstacles:1;
+#endif
     BITFIELD bAvoidReversing:1;
     BITFIELD bRetryPathfindingWithDriver:1;
     BITFIELD bIgnoreStallZ:1;

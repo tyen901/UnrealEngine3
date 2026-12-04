@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 #include "EnginePhysicsClasses.h"
 #include "EngineAnimClasses.h"
 #include "EngineParticleClasses.h"
@@ -1034,7 +1037,9 @@ void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
 
 #if WITH_NOVODEX
 	NxWheelShape* WheelShape = Wheels(WheelNum)->GetNxWheelShape();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(WheelShape);
+#endif
 	WheelShape->setFlag(NX_SF_DISABLE_COLLISION, !bCollision);
 #endif
 }
@@ -1043,6 +1048,39 @@ void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
  *	Utility for switching the vehicle from a single body to an articulated ragdoll-like one given a new mesh and physics asset. 
  *	ActorMove is an extra translation applied to Actor during the transition, which can be useful to avoid ragdoll mesh penetrating into the ground.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+void ASVehicle::InitVehicleRagdoll(USkeletalMesh* RagdollMesh, UPhysicsAsset* RagdollPhysAsset, FVector ActorMove)
+{
+	if (bDeleteMe || !RagdollMesh || !RagdollPhysAsset)
+	{
+		return;
+	}
+
+	const FVector OldRootPosition = Mesh->SkeletalMesh
+		? Mesh->SkeletalMesh->RefSkeleton(0).BonePos.Position
+		: FVector(0, 0, 0);
+	const FVector NewRootPosition = RagdollMesh->RefSkeleton(0).BonePos.Position;
+	const FVector Delta = Mesh->LocalToWorld.TransformNormal(NewRootPosition - OldRootPosition) + ActorMove;
+
+	Mesh->TermComponentRBPhys(NULL);
+	Mesh->SetAnimTreeTemplate(NULL);
+	Mesh->SetSkeletalMesh(RagdollMesh, FALSE);
+	Mesh->SetPhysicsAsset(RagdollPhysAsset, FALSE);
+	Mesh->bUseSingleBodyPhysics = FALSE;
+	Mesh->PhysicsWeight = 1.0f;
+	Mesh->bIgnoreControllers = TRUE;
+	Mesh->bForceDiscardRootMotion = FALSE;
+	Mesh->bHasPhysicsAssetInstance = TRUE;
+
+	FCheckResult Hit;
+	GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+	if (Mesh->IsAttached())
+	{
+		Mesh->InitComponentRBPhys(FALSE);
+	}
+	Mesh->WakeRigidBody();
+}
+#else
 void ASVehicle::InitVehicleRagdoll(USkeletalMesh* RagdollMesh, UPhysicsAsset* RagdollPhysAsset, FVector ActorMove, UBOOL bClearAnimTree)
 {
 	if(bDeleteMe)
@@ -1115,6 +1153,7 @@ void ASVehicle::InitVehicleRagdoll(USkeletalMesh* RagdollMesh, UPhysicsAsset* Ra
 	// Set velocity
 	Mesh->SetRBLinearVelocity(SetVel, FALSE);
 }
+#endif
 
 /**
   *  Used by some vehicles to limit their maximum velocity
@@ -1133,3 +1172,46 @@ void ASVehicle::SetWheelEffectParams(USVehicleWheel* VW, FLOAT SlipVel)
 	VW->WheelParticleComp->SetFloatParameter(VW->SlipParticleParamName, SlipVel);
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(ASVehicle) == 0x548);
+static_assert(offsetof(ASVehicle, Wheels) == 0x43c);
+static_assert(offsetof(ASVehicle, VState) == 0x4fc);
+static_assert(sizeof(USVehicleSimBase) == 0x90);
+static_assert(sizeof(USVehicleWheel) == 0x114);
+
+namespace
+{
+const Native* FindSVehicleNative(const TCHAR* Name)
+{
+	static const Native HasWheelsOnGround = static_cast<Native>(&ASVehicle::execHasWheelsOnGround);
+	static const Native InitVehicleRagdoll = static_cast<Native>(&ASVehicle::execInitVehicleRagdoll);
+	static const Native SetWheelCollision = static_cast<Native>(&ASVehicle::execSetWheelCollision);
+	if (appStrcmp(Name, TEXT("intASVehicleexecHasWheelsOnGround")) == 0)
+		return &HasWheelsOnGround;
+	if (appStrcmp(Name, TEXT("intASVehicleexecInitVehicleRagdoll")) == 0)
+		return &InitVehicleRagdoll;
+	if (appStrcmp(Name, TEXT("intASVehicleexecSetWheelCollision")) == 0)
+		return &SetWheelCollision;
+	return NULL;
+}
+}
+
+void InitializeRetailSVehicleRegistrant(INT& Lookup)
+{
+	ASVehicle::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSVehicleNative);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSVehicleSimBase()
+{
+	return USVehicleSimBase::StaticClass();
+}
+
+UClass* StaticClassSVehicleWheel()
+{
+	return USVehicleWheel::StaticClass();
+}
+}
+#endif
