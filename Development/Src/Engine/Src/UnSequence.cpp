@@ -130,7 +130,9 @@ IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 #endif
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Touch);
 #endif

@@ -2041,6 +2041,7 @@ FString USeqEvent_SequenceActivated::GetDisplayTitle() const
 	return Title;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // Display the current damage accumulated by TakeDamage events.
 void USeqEvent_TakeDamage::GetRealtimeComments(TArray<FString> &OutComments)
 {
@@ -2051,6 +2052,8 @@ void USeqEvent_TakeDamage::GetRealtimeComments(TArray<FString> &OutComments)
 
 	Super::GetRealtimeComments(OutComments);
 }
+
+#endif
 
 #if WITH_EDITOR
 FString USeqAct_Gate::GetAutoComment() const

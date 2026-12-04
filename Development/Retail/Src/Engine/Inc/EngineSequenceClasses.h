@@ -4503,26 +4503,6 @@ public:
 	UBOOL CheckActivateSimple();
 };
 
-class USeqEvent_TakeDamage : public USequenceEvent
-{
-public:
-    //## BEGIN PROPS SeqEvent_TakeDamage
-    FLOAT MinDamageAmount;
-    FLOAT DamageThreshold;
-    TArrayNoInit<class UClass*> DamageTypes;
-    TArrayNoInit<class UClass*> IgnoreDamageTypes;
-    FLOAT CurrentDamage;
-    BITFIELD bResetDamageOnToggle:1;
-    SCRIPT_ALIGN;
-    //## END PROPS SeqEvent_TakeDamage
-
-    DECLARE_CLASS(USeqEvent_TakeDamage,USequenceEvent,0,Engine)
-#if WITH_EDITOR
-	// Gives op a chance to add realtime debugging information (when enabled)
-	virtual void GetRealtimeComments(TArray<FString> &OutComments);
-#endif
-};
-
 class USeqEvent_Touch : public USequenceEvent
 {
 public:
@@ -5464,7 +5444,6 @@ AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 	USeqEvent_RigidBodyCollision::StaticClass(); \
 	USeqEvent_SeeDeath::StaticClass(); \
 	USeqEvent_SequenceActivated::StaticClass(); \
-	USeqEvent_TakeDamage::StaticClass(); \
 	USeqEvent_Touch::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("SeqEvent_Touch"), GEngineUSeqEvent_TouchNatives); \
 	USeqEvent_TouchInput::StaticClass(); \
@@ -5894,9 +5873,6 @@ VERIFY_CLASS_SIZE_NODIE(USeqEvent_RigidBodyCollision)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_SeeDeath)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_SequenceActivated,SeqEvent_SequenceActivated,InputLabel)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_SequenceActivated)
-VERIFY_CLASS_OFFSET_NODIE(USeqEvent_TakeDamage,SeqEvent_TakeDamage,MinDamageAmount)
-VERIFY_CLASS_OFFSET_NODIE(USeqEvent_TakeDamage,SeqEvent_TakeDamage,CurrentDamage)
-VERIFY_CLASS_SIZE_NODIE(USeqEvent_TakeDamage)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_Touch,SeqEvent_Touch,ClassProximityTypes)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_Touch,SeqEvent_Touch,TouchedList)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_Touch)
