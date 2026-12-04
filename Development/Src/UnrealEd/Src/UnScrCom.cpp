@@ -12789,11 +12789,16 @@ UBOOL FScriptCompiler::CompileScript
 			{
 				if (It->StateFlags & STATE_Auto)
 				{
+#if !UE3_RETAIL_TD
 					if (bFoundAuto && It->GetOuter() == Class)
 					{
 						ScriptErrorf(SCEL_Restricted, TEXT("Multiple auto states defined"));
 					}
+#endif
 					bFoundAuto = 1;
+#if UE3_RETAIL_TD
+					break;
+#endif
 				}
 			}
 			if (!bFoundAuto)
