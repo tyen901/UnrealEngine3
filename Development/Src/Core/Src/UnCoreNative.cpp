@@ -1320,6 +1320,8 @@ UComponent* UComponent::ResolveSourceDefaultObject()
 
 	UComponent* Result = GetOuter()->GetArchetype()->FindComponent(ComponentName,TRUE);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+
 	// this can probably go away
 	UComponent* ComponentPtr = NULL;
 	if ( TemplateOwnerClass != NULL )
@@ -1342,98 +1344,95 @@ UComponent* UComponent::ResolveSourceDefaultObject()
 			);
 	}
 
+#endif
 	return Result;
 }
 
-/**
- * Copies the SourceDefaultObject onto our own memory to propagate any modified defaults
- *
- * @param Ar	The archive used to serialize the pointer to the subobject template
- */
 void UComponent::PreSerialize(FArchive& Ar)
 {
-	// load or save the pointer to the template (via class and name of sub object)
-	//@fixme components - this should no longer be necessary
 	Ar << TemplateOwnerClass;
-
-	// serialize the TemplateName if this component is a subobject of a class default object
-	// or this isn't a persistent array or we're duplicating an object
-	if ( IsTemplate(RF_ClassDefaultObject) || !Ar.IsPersistent() || (Ar.GetPortFlags() & PPF_Duplicate) != 0 )
+	if (IsTemplate(RF_ClassDefaultObject) || !Ar.IsPersistent() || (Ar.GetPortFlags() & PPF_Duplicate))
 	{
 		Ar << TemplateName;
 	}
 
-	// if we are loading, we need to copy the template onto us
-	// SourceDefaultActorClass is NULL if this is the templated object, or if the components
-	// was created in the level package (ie created via en EditInlineNew operation in the prop
-	// broswer). In either case, there is no need to copy defaults.
-
-	//@fixme components - figure out if this is still needed for anything
-	// RF_ZombieComponent is definitely not needed anymore, since components are no longer late-bound to their templates
-	// all components now have a direct reference to their template
-	if ( Ar.IsLoading() && Ar.IsPersistent() && (Ar.GetPortFlags() & PPF_Duplicate) == 0 )
+	if (!Ar.IsLoading() || !Ar.IsPersistent() || (Ar.GetPortFlags() & PPF_Duplicate))
 	{
-		if ( TemplateOwnerClass == NULL )
+		return;
+	}
+
+	if (!TemplateOwnerClass)
+	{
+		if (TemplateName == NAME_None && IsTemplate())
 		{
-			// this check is intended to fix components of actors contained within prefabs which have somehow lost their archetype pointers...
-			if ( TemplateName == NAME_None && IsTemplate() )
+			if (UComponent* SourceDefaultObject = ResolveSourceDefaultObject())
 			{
-				UObject* SourceDefaultObject = ResolveSourceDefaultObject();
-				if ( SourceDefaultObject != NULL )
+				Ar.Preload(SourceDefaultObject);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+				debugf(TEXT("%s: Restoring archetype reference to '%s'"), *GetFullName(), *SourceDefaultObject->GetPathName());
+#endif
+				SetArchetype(SourceDefaultObject, TRUE);
+				if (TemplateName != NAME_None)
 				{
-					// make sure the source object is fully serialized
-					Ar.Preload(SourceDefaultObject);
-
-					debugf(TEXT("%s: Restoring archetype reference to '%s'"), *GetFullName(), *SourceDefaultObject->GetPathName());
-					SetArchetype(SourceDefaultObject, TRUE);
-
-					if ( TemplateName != NAME_None )
-					{
-						MarkPackageDirty(TRUE);
-					}
+					MarkPackageDirty(TRUE);
 				}
 			}
 		}
-		else
+		return;
+	}
+
+	UObject* LoadArchetype = GetArchetype();
+	if (LoadArchetype != GetClass()->GetDefaultObject())
+	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!GetArchetype()->GetClass()->HasAnyClassFlags(CLASS_NativeOnly))
+#endif
 		{
-			if ( GetArchetype() == GetClass()->GetDefaultObject() )
-			{
-				// first make sure that the template is fully serialized
-				Ar.Preload(TemplateOwnerClass); // does this guarantee it's subojects are loaded?
-
-				// hunt down the subobject pointed to by the class/name loaded above
-				UObject* SourceDefaultObject = ResolveSourceDefaultObject();
-
-				if (SourceDefaultObject == NULL)
-				{
-					// if we're compiling and TemplateOwnerClass is contained in the package being compiled (and we're not in the same package), this is a harmless error
-					if ( !GIsUCCMake || ((TemplateOwnerClass->GetOuterUPackage()->PackageFlags&PKG_Compiling) == 0 && TemplateOwnerClass->GetOuterUPackage() != GetOutermost()) )
-					{
-						warnf( NAME_Warning, TEXT("%s Could not find source default object (%s:%s). Possibly deleted?"), *GetFullName(), *TemplateOwnerClass->GetName(), *TemplateName.ToString());
-					}
-					// mark those object to be destroyed after loading is complete (to not break serialization)
-					SetFlags(RF_ZombieComponent);
-					return;
-				}
-
-				if ( SourceDefaultObject != GetArchetype() )
-				{
-					// make sure the source object is fully serialized
-					Ar.Preload(SourceDefaultObject);
-
-					// if our source object changed classes on us, we can't do anything
-					if (GetClass() != SourceDefaultObject->GetClass())
-					{
-						debugf(TEXT("The source default object (%s) isn't the same class as the instance (%s)"), *SourceDefaultObject->GetFullName(), *GetFullName());
-						return;
-					}
-
-					MarkPackageDirty();
-					SetArchetype(SourceDefaultObject, TRUE);
-				}
-			}
+			return;
 		}
 	}
+
+	Ar.Preload(TemplateOwnerClass);
+	UComponent* SourceDefaultObject = ResolveSourceDefaultObject();
+	if (!SourceDefaultObject)
+	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!GIsUCCMake || ((TemplateOwnerClass->GetOuterUPackage()->PackageFlags & PKG_Compiling) == 0 &&
+			TemplateOwnerClass->GetOuterUPackage() != GetOutermost()))
+		{
+			warnf(NAME_Warning, TEXT("%s Could not find source default object (%s:%s). Possibly deleted?"),
+				*GetFullName(), *TemplateOwnerClass->GetName(), *TemplateName.ToString());
+		}
+#endif
+		SetFlags(RF_ZombieComponent);
+		return;
+	}
+	if (SourceDefaultObject == GetArchetype())
+	{
+		return;
+	}
+
+	Ar.Preload(SourceDefaultObject);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const UBOOL bNativeOnlyArchetype = GetArchetype()->GetClass()->HasAnyClassFlags(CLASS_NativeOnly);
+	if (GetClass() != SourceDefaultObject->GetClass() && !bNativeOnlyArchetype)
+	{
+		return;
+	}
+	if (bNativeOnlyArchetype)
+	{
+		MarkPackageDirty(TRUE);
+	}
+#else
+	if (GetClass() != SourceDefaultObject->GetClass())
+	{
+		debugf(TEXT("The source default object (%s) isn't the same class as the instance (%s)"),
+			*SourceDefaultObject->GetFullName(), *GetFullName());
+		return;
+	}
+#endif
+	MarkPackageDirty(TRUE);
+	SetArchetype(SourceDefaultObject, TRUE);
 }
 
 /**
@@ -2057,6 +2056,12 @@ void FObjectInstancingGraph::RetrieveComponents( UObject* SearchOuter, TArray<UC
 }
 
 IMPLEMENT_CLASS(UComponent);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP) && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UComponent) == 0x48);
+static_assert(offsetof(UComponent, TemplateOwnerClass) == 0x3c);
+static_assert(offsetof(UComponent, TemplateName) == 0x40);
+#endif
 IMPLEMENT_CLASS(USubsystem);
 IMPLEMENT_CLASS(UInterface);
 

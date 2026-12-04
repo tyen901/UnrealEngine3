@@ -281,7 +281,11 @@ struct FPixelFormatInfo
 	EPixelFormat	UnrealFormat;
 };
 
-extern FPixelFormatInfo GPixelFormats[PF_MAX];		// Maps members of EPixelFormat to a FPixelFormatInfo describing the format.
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern FPixelFormatInfo GPixelFormats[PF_RuntimeCount];
+#else
+extern FPixelFormatInfo GPixelFormats[PF_MAX];
+#endif
 
 extern void ValidatePixelFormats();
 

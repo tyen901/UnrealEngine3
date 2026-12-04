@@ -197,15 +197,18 @@ enum EPixelFormat
     PF_A2B10G10R10          =19,
     PF_A16B16G16R16         =20,
     PF_D24                  =21,
-    PF_R16F                 =22,
-    PF_R16F_FILTER          =23,
-    PF_BC5                  =24,
-    PF_V8U8                 =25,
-    PF_A1                   =26,
-    PF_FloatR11G11B10       =27,
-    PF_A4R4G4B4             =28,
-    PF_R5G6B5               =29,
-    PF_MAX                  =30,
+    PF_NULL                 =22,
+    PF_MAX                  =23,
+    // The retained renderer's private formats are not cooked enum values.
+    PF_R16F,
+    PF_R16F_FILTER,
+    PF_BC5,
+    PF_V8U8,
+    PF_A1,
+    PF_FloatR11G11B10,
+    PF_A4R4G4B4,
+    PF_R5G6B5,
+    PF_RuntimeCount,
 };
 #define FOREACH_ENUM_EPIXELFORMAT(op) \
     op(PF_Unknown) \
@@ -230,14 +233,7 @@ enum EPixelFormat
     op(PF_A2B10G10R10) \
     op(PF_A16B16G16R16) \
     op(PF_D24) \
-    op(PF_R16F) \
-    op(PF_R16F_FILTER) \
-    op(PF_BC5) \
-    op(PF_V8U8) \
-    op(PF_A1) \
-    op(PF_FloatR11G11B10) \
-    op(PF_A4R4G4B4) \
-    op(PF_R5G6B5) 
+    op(PF_NULL)
 enum TextureCompressionSettings
 {
     TC_Default              =0,

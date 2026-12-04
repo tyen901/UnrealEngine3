@@ -247,6 +247,15 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 	GPixelFormats[ PF_BC5			].PlatformFormat	= (D3DFORMAT)(MAKEFOURCC('A','T','I','2'));
 	GPixelFormats[ PF_A1			].PlatformFormat	= D3DFMT_A1; // Not supported for rendering.
 
+#if UE3_RETAIL_TD
+	const D3DFORMAT NullFormat = static_cast<D3DFORMAT>(MAKEFOURCC('N', 'U', 'L', 'L'));
+	const UBOOL bHasNullSurface = SUCCEEDED(Direct3D->CheckDeviceFormat(
+		AdapterIndex, DeviceType, CurrentDisplayMode.Format, D3DUSAGE_RENDERTARGET,
+		D3DRTYPE_SURFACE, NullFormat));
+	GPixelFormats[PF_NULL].PlatformFormat = bHasNullSurface ? NullFormat : D3DFMT_R32F;
+	GPixelFormats[PF_NULL].BlockBytes = bHasNullSurface ? 0 : 4;
+#endif
+
 	FrameSyncEvent.InitResource();
 	GPUFrameTiming.InitResource();
 }

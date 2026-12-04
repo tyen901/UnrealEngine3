@@ -81,7 +81,11 @@ FArchive& operator<<(FArchive& Ar,FPackedNormal& N)
 
 // NOTE: If you add a new basic texture format (ie a format that could be cooked - currently PF_A32B32G32R32F through
 // PF_UYVY) you MUST also update XeTools.cpp and PS3Tools.cpp to match up!
-FPixelFormatInfo	GPixelFormats[PF_MAX] =
+#if UE3_RETAIL_NATIVE_LOOKUP
+FPixelFormatInfo GPixelFormats[PF_RuntimeCount] =
+#else
+FPixelFormatInfo GPixelFormats[PF_MAX] =
+#endif
 {
 	// Name						BlockSizeX	BlockSizeY	BlockSizeZ	BlockBytes	NumComponents	PlatformFormat	Flags			Supported		UnrealFormat
 
@@ -107,6 +111,10 @@ FPixelFormatInfo	GPixelFormats[PF_MAX] =
 	{ TEXT("A2B10G10R10"),      1,          1,          1,          4,          4,              0,              0,              1,				PF_A2B10G10R10		},
 	{ TEXT("A16B16G16R16"),		1,			1,			1,			8,			4,				0,				0,				1,				PF_A16B16G16R16		},
 	{ TEXT("D24"),				1,			1,			1,			4,			1,				0,				0,				1,				PF_D24				},
+#if UE3_RETAIL_NATIVE_LOOKUP
+	{ TEXT("NULL"),             1, 1, 1, 0, 1, 0, 0, 1, PF_NULL },
+	{ TEXT("unknown"),          0, 0, 0, 0, 0, 0, 0, 0, PF_MAX },
+#endif
 	{ TEXT("PF_R16F"),			1,			1,			1,			2,			1,				0,				0,				1,				PF_R16F				},
 	{ TEXT("PF_R16F_FILTER"),	1,			1,			1,			2,			1,				0,				0,				1,				PF_R16F_FILTER		},
 	{ TEXT("BC5"),				4,			4,			1,			16,			2,				0,				0,				1,				PF_BC5				},
