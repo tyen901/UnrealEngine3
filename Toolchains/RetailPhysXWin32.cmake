@@ -1,34 +1,30 @@
 # The retail SDK exposes C++ interfaces built with the Microsoft x86 ABI.
 function(ue3_find_retail_physx)
-    set(RETAIL_PHYSX_SDK_ROOT "" CACHE PATH "Root of the 2.8.0 developer SDK containing SDKs/")
-    set(RETAIL_PHYSX_EXTENSIONS_INCLUDE "" CACHE PATH "Directory containing NxExtensions.h and NxExtensionQuickLoad.h")
-    set(RETAIL_PHYSX_NXD_INCLUDE "" CACHE PATH "Directory containing NxdScene.h")
-    set(RETAIL_PHYSX_NXD_LIBRARY "" CACHE FILEPATH "Win32 libnxdoublebuffered_release.lib")
+    set(physx "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../ThirdParty/PhysX")
+    if(NOT EXISTS "${physx}/FC7-ORIGIN.json")
+        message(FATAL_ERROR "Initialize the engine's pinned FC7 PhysX SDK with git submodule update --init --recursive")
+    endif()
     set(RETAIL_PHYSX_RUNTIME_DIR "" CACHE PATH "Directory containing the local retail middleware DLLs")
 
-    set(missing)
-    set(sdk "${RETAIL_PHYSX_SDK_ROOT}/SDKs")
+    set(sdk "${physx}/SDKs")
     set(loader "${sdk}/lib/Win32/PhysXLoader.lib")
-    foreach(spec IN ITEMS
-            "RETAIL_PHYSX_SDK_ROOT|${sdk}/Foundation/include/NxVersionNumber.h"
-            "RETAIL_PHYSX_SDK_ROOT|${sdk}/Foundation/include/NxFoundation.h"
-            "RETAIL_PHYSX_SDK_ROOT|${sdk}/Physics/include/NxPhysics.h"
-            "RETAIL_PHYSX_SDK_ROOT|${sdk}/Cooking/include/NxCooking.h"
-            "RETAIL_PHYSX_SDK_ROOT|${sdk}/PhysXLoader/include/PhysXLoader.h"
-            "RETAIL_PHYSX_SDK_ROOT|${loader}"
-            "RETAIL_PHYSX_EXTENSIONS_INCLUDE|${RETAIL_PHYSX_EXTENSIONS_INCLUDE}/NxExtensions.h"
-            "RETAIL_PHYSX_EXTENSIONS_INCLUDE|${RETAIL_PHYSX_EXTENSIONS_INCLUDE}/NxExtensionQuickLoad.h"
-            "RETAIL_PHYSX_NXD_INCLUDE|${RETAIL_PHYSX_NXD_INCLUDE}/NxdScene.h"
-            "RETAIL_PHYSX_NXD_LIBRARY|${RETAIL_PHYSX_NXD_LIBRARY}")
-        string(REGEX MATCH "^[^|]+" setting "${spec}")
-        string(REGEX REPLACE "^[^|]+[|]" "" path "${spec}")
-        if(NOT ${setting} OR NOT EXISTS "${path}" OR IS_DIRECTORY "${path}")
-            if(path)
-                get_filename_component(name "${path}" NAME)
-            else()
-                set(name "libnxdoublebuffered_release.lib")
-            endif()
-            list(APPEND missing "${setting}: ${name}")
+    set(extensions_include "${sdk}/PhysXExtensions/include")
+    set(nxd_include "${physx}/Nxd/include")
+    set(nxd_library "${physx}/Nxd/lib/win32/libnxdoublebuffered_release.lib")
+    set(missing)
+    foreach(path IN ITEMS
+            "${sdk}/Foundation/include/NxVersionNumber.h"
+            "${sdk}/Foundation/include/NxFoundation.h"
+            "${sdk}/Physics/include/NxPhysics.h"
+            "${sdk}/Cooking/include/NxCooking.h"
+            "${sdk}/PhysXLoader/include/PhysXLoader.h"
+            "${loader}"
+            "${extensions_include}/NxExtensions.h"
+            "${extensions_include}/NxExtensionQuickLoad.h"
+            "${nxd_include}/NxdScene.h"
+            "${nxd_library}")
+        if(NOT EXISTS "${path}" OR IS_DIRECTORY "${path}")
+            list(APPEND missing "${path}")
         endif()
     endforeach()
 
@@ -58,8 +54,9 @@ function(ue3_find_retail_physx)
     set(retail_physx_includes
         "${sdk}/Foundation/include" "${sdk}/Physics/include"
         "${sdk}/Cooking/include" "${sdk}/PhysXLoader/include"
-        "${RETAIL_PHYSX_EXTENSIONS_INCLUDE}" "${RETAIL_PHYSX_NXD_INCLUDE}" PARENT_SCOPE)
+        "${extensions_include}" "${nxd_include}" PARENT_SCOPE)
     set(retail_physx_loader "${loader}" PARENT_SCOPE)
+    set(retail_physx_nxd_library "${nxd_library}" PARENT_SCOPE)
     set(retail_physx_runtime_dlls "${runtime_dlls}" PARENT_SCOPE)
 endfunction()
 
@@ -78,7 +75,7 @@ function(ue3_link_retail_physx target)
     target_include_directories(${target} SYSTEM PUBLIC ${retail_physx_includes})
     target_compile_definitions(${target} PUBLIC WITH_NOVODEX=1 UE3_RETAIL_EXPLICIT_PHYSX_LINK=1)
     target_link_libraries(${target} PUBLIC "${retail_physx_loader}" RetailPhysXExtensions
-        "${RETAIL_PHYSX_NXD_LIBRARY}" delayimp)
+        "${retail_physx_nxd_library}" delayimp)
     target_link_options(${target} INTERFACE /DELAYLOAD:PhysXLoader.dll)
     set_property(TARGET ${target} APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_physx_runtime_dlls})
 endfunction()
