@@ -8514,6 +8514,21 @@ struct FOnlineFriendMessage
 #pragma pack(pop)
 #endif
 
+#if UE3_RETAIL_TD
+struct FOnlineFileLockerFileInfo
+{
+    FStringNoInit Filename;
+    FStringNoInit Description;
+    INT Meta;
+};
+
+struct FOnlineFileLockerFile
+{
+    TArrayNoInit<BYTE> Bytes;
+    FOnlineFileLockerFileInfo Info;
+};
+#endif
+
 struct FNamedInterface
 {
     FName InterfaceName;
