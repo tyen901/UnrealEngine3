@@ -3546,13 +3546,9 @@ public:
 
 	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View);
 
-	/**
-	 *	Helper function for determining the LOD distance for a given view.
-	 *
-	 *	@param	View			The view of interest.
-	 *	@param	FrameNumber		The frame number being rendered.
-	 */
+#if !UE3_RETAIL_TD
 	void ProcessPreRenderView(const FSceneView* View, INT FrameNumber);
+#endif
 
 	/**
 	 *	Called during FSceneRenderer::InitViews for view processing on scene proxies before rendering them
@@ -3593,7 +3589,11 @@ public:
 		return( AdditionalSize ); 
 	}
 
+#if UE3_RETAIL_TD
+	void DetermineLODDistance(const FSceneView* View);
+#else
 	void DetermineLODDistance(const FSceneView* View, INT FrameNumber);
+#endif
 
 	/** Object position in post projection space. */
 #if !UE3_RETAIL_TD
@@ -3651,7 +3651,9 @@ protected:
 	UBOOL LODHasNearClippingPlane;
 	FPlane LODNearClippingPlane;
 
+#if !UE3_RETAIL_TD
 	INT LastFramePreRendered;
+#endif
 
 	friend struct FDynamicSpriteEmitterDataBase;
 };

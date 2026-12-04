@@ -2193,22 +2193,26 @@ void FDynamicMeshEmitterData::PreRenderView(FParticleSystemSceneProxy*, const FS
 	{
 		return;
 	}
+	if (EmitterRenderMode == ERM_Normal)
+	{
+		const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
+		const TArray<UMaterialInterface*>& Materials = LODInfo(0).Materials;
+		for (INT Index = 0; Index < MeshLOD.Elements.Num(); ++Index)
+		{
+			if (!MaterialResources.IsValidIndex(Index))
+			{
+				new (MaterialResources) FMeshEmitterMaterialInstanceResource;
+			}
+			const UMaterialInterface* Override = Materials.IsValidIndex(Index) ? Materials(Index) : NULL;
+			const FMaterialRenderProxy* Parent = Override ? Override->GetRenderProxy(bSelected) : NULL;
+			if (!Parent && MeshLOD.Elements(Index).Material)
+			{
+				Parent = MeshLOD.Elements(Index).Material->GetRenderProxy(bSelected);
+			}
+			MaterialResources(Index).Parent = Parent;
+		}
+	}
 	LastFramePreRendered = FrameNumber;
-	if (EmitterRenderMode != ERM_Normal)
-	{
-		return;
-	}
-	const FStaticMeshRenderData& MeshLOD = MeshComponent->StaticMesh->LODModels(0);
-	TArray<UMaterialInterface*>& Materials = LODInfo(0).Materials;
-	while (MaterialResources.Num() < MeshLOD.Elements.Num())
-	{
-		new (MaterialResources) FMeshEmitterMaterialInstanceResource;
-	}
-	for (INT Index = 0; Index < MeshLOD.Elements.Num(); ++Index)
-	{
-		UMaterialInterface* Material = Materials(Index) ? Materials(Index) : MeshLOD.Elements(Index).Material;
-		MaterialResources(Index).Parent = Material ? Material->GetRenderProxy(!GIsGame && bSelected) : NULL;
-	}
 }
 
 namespace
@@ -8681,7 +8685,9 @@ FPrimitiveSceneProxy(Component, Component->Template ? Component->Template->GetFN
 	, PendingLODDistance(0.0f)
 	, LODOrigin(0.0f, 0.0f, 0.0f)
 	, LODHasNearClippingPlane(FALSE)
+#if !UE3_RETAIL_TD
 	, LastFramePreRendered(-1)
+#endif
 {
 #if STATS
 	LastStatCaptureTime = GCurrentTime;
@@ -8701,6 +8707,9 @@ static UBOOL ShouldShowParticles(const FSceneView* View)
 	check(View);
 	check(View->Family);
 
+#if UE3_RETAIL_TD
+	return (View->Family->ShowFlags & SHOW_Particles) != 0;
+#else
 	UBOOL bRet = (View->Family->ShowFlags & SHOW_Particles) != 0;
 
 	if(!TEST_PROFILEEXSTATE(0x800, View->Family->CurrentRealTime))
@@ -8709,6 +8718,7 @@ static UBOOL ShouldShowParticles(const FSceneView* View)
 	}
 
 	return bRet;
+#endif
 }
 
 // FPrimitiveSceneProxy interface.
@@ -8756,7 +8766,11 @@ void FParticleSystemSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI
 				for (INT Index = 0; Index < DynamicData->DynamicEmitterDataArray.Num(); Index++)
 				{
 					FDynamicEmitterDataBase* Data =	DynamicData->DynamicEmitterDataArray(Index);
+#if UE3_RETAIL_TD
+					if (Data == NULL)
+#else
 					if ((Data == NULL) || (Data->bValid != TRUE))
+#endif
 					{
 						continue;
 					}
@@ -8774,10 +8788,25 @@ void FParticleSystemSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI
 					}
 				}
 			}
+#if UE3_RETAIL_TD
+			DetermineLODDistance(View);
+#endif
 		}
 
 		INC_DWORD_STAT_BY(STAT_ParticleDrawCalls, NumDraws);
 
+#if UE3_RETAIL_TD
+		if (DPGIndex == SDPG_UnrealEdForeground && (View->Family->ShowFlags & SHOW_Bounds)
+			&& (GIsGame || !Owner || Owner->IsSelected()))
+		{
+			const FBoxSphereBounds& Bounds = PrimitiveSceneInfo->Bounds;
+			const FVector X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
+			DrawWireBox(PDI, Bounds.GetBox(), FColor(72, 72, 255), SDPG_UnrealEdForeground);
+			DrawCircle(PDI, Bounds.Origin, X, Y, FColor(255, 255, 0), Bounds.SphereRadius, 32, SDPG_UnrealEdForeground);
+			DrawCircle(PDI, Bounds.Origin, X, Z, FColor(255, 255, 0), Bounds.SphereRadius, 32, SDPG_UnrealEdForeground);
+			DrawCircle(PDI, Bounds.Origin, Y, Z, FColor(255, 255, 0), Bounds.SphereRadius, 32, SDPG_UnrealEdForeground);
+		}
+#else
 		if (ShouldShowParticles(View))
 		{
 			RenderBounds(PDI, DPGIndex, View->Family->ShowFlags, PrimitiveSceneInfo->Bounds, !Owner || Owner->IsSelected());
@@ -8786,6 +8815,7 @@ void FParticleSystemSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI
 				RenderBounds(PDI, DPGIndex, View->Family->ShowFlags, GetCustomOcclusionBounds(), !Owner || Owner->IsSelected());
 			}
 		}
+#endif
 
 #if STATS
 
@@ -9016,6 +9046,18 @@ void FParticleSystemSceneProxy::UpdateViewRelevance_RenderThread(FMaterialViewRe
 	MaterialViewRelevance = NewViewRelevance;
 }
 
+#if UE3_RETAIL_TD
+void FParticleSystemSceneProxy::DetermineLODDistance(const FSceneView* View)
+{
+	if (LODMethod == PARTICLESYSTEMLODMETHOD_Automatic)
+	{
+		PendingLODDistance = (LocalToWorld.GetOrigin() - View->ViewOrigin).Size() * View->LODDistanceFactor;
+		LODOrigin = View->ViewOrigin;
+		LODHasNearClippingPlane = View->bHasNearClippingPlane;
+		LODNearClippingPlane = View->NearClippingPlane;
+	}
+}
+#else
 void FParticleSystemSceneProxy::DetermineLODDistance(const FSceneView* View, INT FrameNumber)
 {
 	INT	LODIndex = -1;
@@ -9048,6 +9090,7 @@ void FParticleSystemSceneProxy::DetermineLODDistance(const FSceneView* View, INT
 		}
 	}
 }
+#endif
 
 #if !UE3_RETAIL_TD
 /** Object position in post projection space. */
@@ -9194,7 +9237,6 @@ void FParticleSystemSceneProxy::GetAxisLockValues(BYTE LockAxisFlag, UBOOL bUseL
 FPrimitiveViewRelevance FParticleSystemSceneProxy::GetViewRelevance(const FSceneView* View)
 {
 	FPrimitiveViewRelevance Result;
-	const EShowFlags ShowFlags = View->Family->ShowFlags;
 	if (IsShown(View) && ShouldShowParticles(View))
 	{
 		Result.bDynamicRelevance = TRUE;
@@ -9204,29 +9246,23 @@ FPrimitiveViewRelevance FParticleSystemSceneProxy::GetViewRelevance(const FScene
 		{
 			MaterialViewRelevance.SetPrimitiveViewRelevance(Result);
 		}
+#if !UE3_RETAIL_TD
 		SetRelevanceForShowBounds(View->Family->ShowFlags, Result);
+#endif
 		if (View->Family->ShowFlags & SHOW_Bounds)
 		{
+#if UE3_RETAIL_TD
+			Result.SetDPG(SDPG_UnrealEdForeground, TRUE);
+#endif
 			Result.bOpaqueRelevance = TRUE;
 		}
-		// see if any of the emitters use dynamic vertex data
-		if (DynamicData != NULL)
+#if !UE3_RETAIL_TD
+		if (DynamicData == NULL)
 		{
-			for (INT Index = 0; Index < DynamicData->DynamicEmitterDataArray.Num(); Index++)
-			{
-				FDynamicEmitterDataBase* Data =	DynamicData->DynamicEmitterDataArray(Index);
-				if (Data == NULL)
-				{
-					continue;
-				}
-			}
-		}
-		else
-		{
-			// In order to get the LOD distances to update,
-			// we need to force a call to DrawDynamicElements...
+			// Keep the stock draw callback eligible while its first packet is pending.
 			Result.bOpaqueRelevance = TRUE;
 		}
+#endif
 	}
 
 	if (IsShadowCast(View))
@@ -9237,6 +9273,7 @@ FPrimitiveViewRelevance FParticleSystemSceneProxy::GetViewRelevance(const FScene
 	return Result;
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Helper function for calculating the tessellation for a given view.
  *
@@ -9257,9 +9294,6 @@ void FParticleSystemSceneProxy::ProcessPreRenderView(const FSceneView* View, INT
 		if (View->ParentViewIndex == -1)
 		{
 			// Iterate over all the Views in the ParentViewFamily
-#if UE3_RETAIL_TD
-			FSceneView TempView(*View);
-#else
 			FSceneView TempView(
 				View->Family,
 				View->State,
@@ -9285,7 +9319,6 @@ void FParticleSystemSceneProxy::ProcessPreRenderView(const FSceneView* View, INT
 				FRenderingPerformanceOverrides(E_ForceInit),
 				View->LODDistanceFactor
 				);
-#endif
 			for (INT ViewIdx = 0; ViewIdx < View->ParentViewFamily->Views.Num(); ViewIdx++)
 			{
 				TempView.ParentViewIndex = ViewIdx;
@@ -9295,18 +9328,15 @@ void FParticleSystemSceneProxy::ProcessPreRenderView(const FSceneView* View, INT
 		}
 	}
 
-#if UE3_RETAIL_TD
-	DetermineLODDistance(LocalView, FrameNumber);
-#else
 	if ((GIsEditor == TRUE) || (GbEnableGameThreadLODCalculation == FALSE))
 	{
-	if (DynamicData && DynamicData->bNeedsLODDistanceUpdate)
-	{
-		DetermineLODDistance(LocalView, FrameNumber);
+		if (DynamicData && DynamicData->bNeedsLODDistanceUpdate)
+		{
+			DetermineLODDistance(LocalView, FrameNumber);
+		}
 	}
 }
 #endif
-}
 
 /**
  *	Called during FSceneRenderer::InitViews for view processing on scene proxies before rendering them
@@ -9318,10 +9348,12 @@ void FParticleSystemSceneProxy::ProcessPreRenderView(const FSceneView* View, INT
  */
 void FParticleSystemSceneProxy::PreRenderView(const FSceneViewFamily* ViewFamily, const DWORD VisibilityMap, INT FrameNumber)
 {
+#if !UE3_RETAIL_TD
 	for (INT ViewIndex = 0; ViewIndex < ViewFamily->Views.Num(); ViewIndex++)
 	{
 		ProcessPreRenderView(ViewFamily->Views(ViewIndex), FrameNumber);
 	}
+#endif
 
 	if (DynamicData != NULL)
 	{
@@ -9410,6 +9442,14 @@ void FParticleSystemOcclusionSceneProxy::DrawDynamicElements(FPrimitiveDrawInter
 
 FPrimitiveSceneProxy* UParticleSystemComponent::CreateSceneProxy()
 {
+#if UE3_RETAIL_TD
+	if (!bIsActive)
+	{
+		return NULL;
+	}
+	CacheViewRelevanceFlags(NULL);
+	return ::new FParticleSystemSceneProxy(this);
+#else
 	FParticleSystemSceneProxy* NewProxy = NULL;
 
 	//@fixme EmitterInstances.Num() check should be here to avoid proxies for dead emitters but there are some edge cases where it happens for emitters that have just activated...
@@ -9420,9 +9460,6 @@ FPrimitiveSceneProxy* UParticleSystemComponent::CreateSceneProxy()
 			CacheViewRelevanceFlags(NULL);
 		}
 
-#if UE3_RETAIL_TD
-		NewProxy = ::new FParticleSystemSceneProxy(this);
-#else
 		if (Template->OcclusionBoundsMethod == EPSOBM_None)
 		{
 			NewProxy = ::new FParticleSystemSceneProxy(this);
@@ -9432,12 +9469,12 @@ FPrimitiveSceneProxy* UParticleSystemComponent::CreateSceneProxy()
 			Template->CustomOcclusionBounds.IsValid = TRUE;
 			NewProxy = ::new FParticleSystemOcclusionSceneProxy(this);
 		}
-#endif
 		check (NewProxy);
 	}
 	
 	// 
 	return NewProxy;
+#endif
 }
 
 #if !UE3_RETAIL_TD
