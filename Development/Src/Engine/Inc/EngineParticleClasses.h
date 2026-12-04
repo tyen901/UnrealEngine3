@@ -3288,16 +3288,20 @@ public:
     BITFIELD bPawnsDoNotDecrementCount:1;
     BITFIELD bOnlyVerticalNormalsDecrementCount:1;
     BITFIELD bDropDetail:1;
+#if !UE3_RETAIL_TD
     BITFIELD bCollideOnlyIfVisible:1;
     BITFIELD bCollideWithWorld:1;
     BITFIELD bCollideWithWorldAttractors:1;
+#endif
     SCRIPT_ALIGN;
     struct FRawDistributionFloat ParticleMass;
     FLOAT DirScalar;
     FLOAT VerticalFudgeFactor;
     struct FRawDistributionFloat DelayAmount;
+#if !UE3_RETAIL_TD
     FLOAT MaxCollisionDistance;
     TArrayNoInit<struct FParticleAttractorCollisionAction> ParticleAttractorCollisionActions;
+#endif
     //## END PROPS ParticleModuleCollision
 
     DECLARE_CLASS(UParticleModuleCollision,UParticleModuleCollisionBase,0,Engine)
@@ -3305,6 +3309,7 @@ public:
 	virtual void	Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
 	virtual UINT	RequiredBytes(FParticleEmitterInstance* Owner = NULL);
 
+#if !UE3_RETAIL_TD
 	/**
 	 *	Returns the number of bytes the module requires in the emitters 'per-instance' data block.
 	 *	
@@ -3322,6 +3327,8 @@ public:
 	 */
 	virtual UINT PrepPerInstanceBlock(FParticleEmitterInstance* Owner, void* InstData);
 
+#endif
+
 	/**
 	 *	Called when the module is created, this function allows for setting values that make
 	 *	sense for the type of emitter they are being used in.
@@ -3332,6 +3339,9 @@ public:
 	
 	virtual UBOOL GenerateLODModuleValues(UParticleModule* SourceModule, FLOAT Percentage, UParticleLODLevel* LODLevel);
 
+#if UE3_RETAIL_TD
+	virtual void NotifyCollision(FCheckResult& Hit);
+#else
 	/**
 	 *	Perform the desired collision check for this module.
 	 *	
@@ -3370,6 +3380,7 @@ public:
 	 *  @return TRUE if there was a collision.
 	 */
 	UBOOL WorldAttractorCheck(FCheckResult& Hit, const FVector& ParticlePosition, TArray<AWorldAttractor*>& Attractors);
+#endif
 };
 
 class UParticleModuleCollisionActor : public UParticleModuleCollision
@@ -7828,7 +7839,9 @@ VERIFY_CLASS_OFFSET_NODIE(UParticleModuleCameraOffset,ParticleModuleCameraOffset
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleCameraOffset)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleCollisionBase)
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleCollision,ParticleModuleCollision,DampingFactor)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleCollision,ParticleModuleCollision,ParticleAttractorCollisionActions)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleCollision)
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleCollisionActor,ParticleModuleCollisionActor,ActorsToCollideWith)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleCollisionActor)

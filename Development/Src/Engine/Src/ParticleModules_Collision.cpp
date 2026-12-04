@@ -27,6 +27,156 @@ UINT UParticleModuleCollision::RequiredBytes(FParticleEmitterInstance* Owner)
 	return sizeof(FParticleCollisionPayload);
 }
 
+#if UE3_RETAIL_TD
+void UParticleModuleCollision::Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime)
+{
+	SCOPE_CYCLE_COUNTER(STAT_ParticleCollisionTime);
+	SPAWN_INIT;
+	PARTICLE_ELEMENT(FParticleCollisionPayload, CollisionPayload);
+	CollisionPayload.UsedDampingFactor = DampingFactor.GetValue(Owner->EmitterTime, Owner->Component);
+	CollisionPayload.UsedDampingFactorRotation = DampingFactorRotation.GetValue(Owner->EmitterTime, Owner->Component);
+	CollisionPayload.UsedCollisions = appTrunc(MaxCollisions.GetValue(Owner->EmitterTime, Owner->Component));
+	CollisionPayload.Delay = DelayAmount.GetValue(Owner->EmitterTime, Owner->Component);
+	if (CollisionPayload.Delay > SpawnTime)
+	{
+		Particle.Flags |= STATE_Particle_DelayCollisions;
+	}
+}
+
+void UParticleModuleCollision::Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime)
+{
+	SCOPE_CYCLE_COUNTER(STAT_ParticleCollisionTime);
+	if (bDropDetail && GWorld && GWorld->GetWorldInfo() && GWorld->GetWorldInfo()->bDropDetail)
+	{
+		return;
+	}
+
+	UParticleSystemComponent* Component = Owner->Component;
+	AActor* Actor = Component->GetOwner();
+	if (!Actor && GIsGame)
+	{
+		return;
+	}
+	const UParticleLODLevel* LOD = Owner->SpriteTemplate->GetCurrentLODLevel(Owner);
+	FParticleMeshEmitterInstance* MeshEmitter = CastEmitterInstance<FParticleMeshEmitterInstance>(Owner);
+	FVector ParentScale = Component->Scale * Component->Scale3D;
+	if (Actor && !Component->AbsoluteScale)
+	{
+		ParentScale *= Actor->DrawScale * Actor->DrawScale3D;
+	}
+
+	BEGIN_UPDATE_LOOP;
+	{
+		if (Particle.Flags & STATE_Particle_IgnoreCollisions)
+		{
+			CONTINUE_UPDATE_LOOP;
+		}
+		PARTICLE_ELEMENT(FParticleCollisionPayload, CollisionPayload);
+		if (Particle.Flags & STATE_Particle_DelayCollisions)
+		{
+			if (CollisionPayload.Delay > Particle.RelativeTime)
+			{
+				CONTINUE_UPDATE_LOOP;
+			}
+			Particle.Flags &= ~STATE_Particle_DelayCollisions;
+		}
+
+		const UBOOL bLocalSpace = LOD->RequiredModule->bUseLocalSpace;
+		FVector Start = Particle.OldLocation;
+		FVector Predicted = Particle.Location + Particle.Velocity * DeltaTime;
+		if (bLocalSpace)
+		{
+			Start = Component->LocalToWorld.TransformFVector(Start);
+			Predicted = Component->LocalToWorld.TransformFVector(Predicted);
+		}
+
+		const FVector Displacement = Predicted - Start;
+		const FVector Direction = Displacement.SafeNormal();
+		const FVector CollisionSize = ParentScale * Particle.Size.Size();
+		const FVector End = Predicted + Direction * CollisionSize / DirScalar;
+		FCheckResult Hit(0.0f);
+		if (Component->SingleLineCheck(Hit, Actor, End, Start, TRACE_ProjTargets | TRACE_AllBlocking, FVector(0.0f)))
+		{
+			CONTINUE_UPDATE_LOOP;
+		}
+
+		NotifyCollision(Hit);
+		const UBOOL bCountHit =
+			(!bPawnsDoNotDecrementCount || !Cast<APawn>(Hit.Actor)) &&
+			(!bOnlyVerticalNormalsDecrementCount || Hit.Normal.IsNearlyZero() ||
+			 !(Abs(Hit.Normal.Z) + VerticalFudgeFactor < 1.0f));
+
+		// Retail finishes an already exhausted particle on its next hit.
+		if (CollisionPayload.UsedCollisions <= 0)
+		{
+			switch (CollisionCompletionOption)
+			{
+			case EPCC_Kill:
+				KILL_CURRENT_PARTICLE;
+				break;
+			case EPCC_Freeze:
+				Particle.Flags |= STATE_Particle_Freeze;
+				break;
+			case EPCC_HaltCollisions:
+				Particle.Flags |= STATE_Particle_IgnoreCollisions;
+				break;
+			case EPCC_FreezeTranslation:
+				Particle.Flags |= STATE_Particle_FreezeTranslation;
+				break;
+			case EPCC_FreezeRotation:
+				Particle.Flags |= STATE_Particle_FreezeRotation;
+				break;
+			case EPCC_FreezeMovement:
+				Particle.Flags |= STATE_Particle_FreezeTranslation | STATE_Particle_FreezeRotation;
+				break;
+			}
+			CONTINUE_UPDATE_LOOP;
+		}
+
+		const FVector OldVelocity = bLocalSpace
+			? Component->LocalToWorld.TransformNormal(Particle.Velocity) : Particle.Velocity;
+		FVector BaseVelocity = bLocalSpace
+			? Component->LocalToWorld.TransformNormal(Particle.BaseVelocity) : Particle.BaseVelocity;
+		BaseVelocity = BaseVelocity.MirrorByVector(Hit.Normal) * CollisionPayload.UsedDampingFactor;
+		Particle.BaseVelocity = bLocalSpace
+			? Component->LocalToWorld.Inverse().TransformNormal(BaseVelocity) : BaseVelocity;
+		Particle.BaseRotationRate *= CollisionPayload.UsedDampingFactorRotation.X;
+		if (MeshEmitter && MeshEmitter->MeshRotationActive)
+		{
+			FMeshRotationPayloadData& MeshRotation =
+				*reinterpret_cast<FMeshRotationPayloadData*>(reinterpret_cast<BYTE*>(&Particle) + MeshEmitter->MeshRotationOffset);
+			MeshRotation.RotationRateBase *= CollisionPayload.UsedDampingFactorRotation;
+		}
+
+		const FVector Bounce = Direction.MirrorByVector(Hit.Normal) * Displacement.Size() * CollisionPayload.UsedDampingFactor;
+		Particle.Velocity = FVector(0.0f);
+		if (bLocalSpace)
+		{
+			Particle.Location = Component->LocalToWorld.Inverse().TransformFVector(Predicted + Bounce * (1.0f - Hit.Time));
+		}
+		else
+		{
+			Particle.Location += Bounce * (1.0f - Hit.Time);
+		}
+
+		if (bApplyPhysics && Hit.Component)
+		{
+			const FVector Impulse = (OldVelocity - Bounce) * ParticleMass.GetValue(Particle.RelativeTime, Component);
+			Hit.Component->UPrimitiveComponent::AddImpulse(Impulse, Hit.Location, Hit.BoneName, FALSE);
+		}
+		if (bCountHit)
+		{
+			--CollisionPayload.UsedCollisions;
+		}
+	}
+	END_UPDATE_LOOP;
+}
+
+void UParticleModuleCollision::NotifyCollision(FCheckResult&)
+{
+	// Steam's generic hook returns immediately; TdGame overrides it for collision sounds.
+}
+#else
 /**
  *	Returns the number of bytes the module requires in the emitters 'per-instance' data block.
  *	
@@ -511,6 +661,8 @@ void UParticleModuleCollision::Update(FParticleEmitterInstance* Owner, INT Offse
 	END_UPDATE_LOOP;
 }
 
+#endif
+
 /**
  *	Called when the module is created, this function allows for setting values that make
  *	sense for the type of emitter they are being used in.
@@ -535,6 +687,7 @@ UBOOL UParticleModuleCollision::GenerateLODModuleValues(UParticleModule* SourceM
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Perform the desired collision check for this module.
  *	
@@ -818,3 +971,37 @@ UBOOL UParticleModuleCollision::HandleParticleCollision(FParticleEmitterInstance
 
 	return bChangedParticle;
 }
+#endif
+
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FParticleCollisionPayload) == 0x20);
+static_assert(sizeof(UParticleModuleCollisionBase) == 0x54);
+static_assert(sizeof(UParticleModuleCollision) == 0xf0);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UParticleModuleCollision, DampingFactor) == 0x54);
+static_assert(offsetof(UParticleModuleCollision, MaxCollisions) == 0x8c);
+static_assert(offsetof(UParticleModuleCollision, CollisionCompletionOption) == 0xa8);
+static_assert(offsetof(UParticleModuleCollision, ParticleMass) == 0xb0);
+static_assert(offsetof(UParticleModuleCollision, DelayAmount) == 0xd4);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+#endif
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace UE3::RetailEngine
+{
+UClass* StaticClassParticleModuleCollisionBase()
+{
+	return UParticleModuleCollisionBase::StaticClass();
+}
+
+UClass* StaticClassParticleModuleCollision()
+{
+	return UParticleModuleCollision::StaticClass();
+}
+}
+#endif

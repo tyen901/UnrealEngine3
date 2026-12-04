@@ -463,6 +463,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ParticleModuleTypeDataMesh.cpp"
         "${stock_ue3}/Engine/Src/ParticleParameterDistributions.cpp"
         "${stock_ue3}/Engine/Src/UnDistributions.cpp"
+        "${stock_ue3}/Engine/Src/ParticleModules_Collision.cpp"
         "${stock_ue3}/Engine/Src/ParticleModules_Color.cpp"
         "${stock_ue3}/Engine/Src/ParticleModules_Kinematics.cpp"
         "${stock_ue3}/Engine/Src/ParticleModules_Location.cpp"
