@@ -1415,6 +1415,15 @@ public:
 	virtual void physNavMeshWalking(FLOAT deltaTime);
 #endif
 	virtual void physFalling(FLOAT deltaTime, INT Iterations);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+protected:
+	virtual FLOAT GetWalkingFriction() const;
+	virtual void UpdateWalkingSupport(const FCheckResult& Hit);
+	virtual void ProcessPrimaryLanding(const FCheckResult& Hit, FLOAT RemainingTime, INT Iterations);
+
+public:
+#endif
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void physFlying(FLOAT deltaTime, INT Iterations);
 	void physSwimming(FLOAT deltaTime, INT Iterations);

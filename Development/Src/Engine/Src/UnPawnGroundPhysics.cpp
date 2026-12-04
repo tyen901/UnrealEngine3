@@ -5,6 +5,23 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+FLOAT APawn::GetWalkingFriction() const
+{
+	return PhysicsVolume->GroundFriction;
+}
+
+void APawn::UpdateWalkingSupport(const FCheckResult& Hit)
+{
+	Floor = Hit.Normal;
+}
+
+void APawn::ProcessPrimaryLanding(const FCheckResult& Hit, FLOAT RemainingTime, INT Iterations)
+{
+	processLanded(Hit.Normal, Hit.Actor, RemainingTime, Iterations);
+}
+#endif
+
 void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 {
 	if( !Controller && !bRunPhysicsWithNoController )
@@ -25,7 +42,11 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 	Velocity.Z = 0.f;
 	Acceleration.Z = 0.f;
 	FVector AccelDir = Acceleration.IsZero() ? Acceleration : Acceleration.SafeNormal();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	CalcVelocity(AccelDir, deltaTime, GroundSpeed, GetWalkingFriction(), 0, 1, 0);
+#else
 	CalcVelocity(AccelDir, deltaTime, GroundSpeed, PhysicsVolume->GroundFriction, 0, 1, 0);
+#endif
 
 	// Add effect of velocity zone
 	// Rather than constant velocity, hacked to make sure that velocity being clamped when walking doesn't
@@ -232,7 +253,11 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 			FloorDist = Hit.Time * (MaxStepHeight + MAXSTEPHEIGHTFUDGE);
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UpdateWalkingSupport(Hit);
+#else
 		Floor = Hit.Normal;
+#endif
 
 		if ( (Hit.Normal.Z < WalkableFloorZ) && !Delta.IsNearlyZero() && ((Delta | Hit.Normal) < 0) )
 		{
@@ -647,7 +672,11 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 				remainingTime += timeTick * (1.f - Hit.Time);
 				if (!bJustTeleported && (Hit.Time > 0.1f) && (Hit.Time * timeTick > 0.003f) )
 					Velocity = (Location - OldLocation)/(timeTick * Hit.Time);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				ProcessPrimaryLanding(Hit, remainingTime, Iterations);
+#else
 				processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+#endif
 				return;
 			}
 			else
