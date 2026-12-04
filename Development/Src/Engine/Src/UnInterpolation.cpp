@@ -29,7 +29,10 @@
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 static_assert(sizeof(USeqAct_Interp) == 0x15c);
 static_assert(sizeof(UInterpData) == 0xc8);
+static_assert(sizeof(UInterpGroup) == 0x68);
+static_assert(sizeof(UInterpGroupDirector) == 0x68);
 static_assert(sizeof(UInterpGroupInst) == 0x50);
+static_assert(sizeof(UInterpGroupInstDirector) == 0x50);
 static_assert(offsetof(UInterpGroupInst, Group) == 0x3c);
 static_assert(offsetof(UInterpGroupInst, TrackInst) == 0x44);
 static_assert(sizeof(UInterpTrackInstDirector) == 0x40);
@@ -214,6 +217,11 @@ IMPLEMENT_CLASS(UInterpTrackInstMorphWeight);
 #if UE3_RETAIL_NATIVE_LOOKUP
 namespace UE3::RetailEngine
 {
+UClass* StaticClassInterpGroup() { return UInterpGroup::StaticClass(); }
+UClass* StaticClassInterpGroupDirector() { return UInterpGroupDirector::StaticClass(); }
+UClass* StaticClassInterpGroupInst() { return UInterpGroupInst::StaticClass(); }
+UClass* StaticClassInterpGroupInstDirector() { return UInterpGroupInstDirector::StaticClass(); }
+UClass* StaticClassInterpTrackInstDirector() { return UInterpTrackInstDirector::StaticClass(); }
 UClass* StaticClassInterpTrackInst() { return UInterpTrackInst::StaticClass(); }
 UClass* StaticClassInterpTrackAnimControl() { return UInterpTrackAnimControl::StaticClass(); }
 UClass* StaticClassInterpTrackInstAnimControl() { return UInterpTrackInstAnimControl::StaticClass(); }
