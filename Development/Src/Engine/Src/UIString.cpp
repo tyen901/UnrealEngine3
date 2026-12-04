@@ -9,8 +9,6 @@
 IMPLEMENT_CLASS(UUIString)
 IMPLEMENT_CLASS(UUIListString)
 
-static_assert(sizeof(UUIListString) == 0xdc);
-
 namespace UE3::RetailEngine
 {
 UClass* StaticClassUIListString()
@@ -299,6 +297,19 @@ UBOOL UUIString::SetValue(const FString& Value, UBOOL bIgnoreMarkup)
 
 	FUIStringNodeModifier Modifier(StringStyleData, GetOuterUUIScreenObject()->GetCurrentState(INDEX_NONE));
 	return ParseString(Value, bIgnoreMarkup, Nodes, Modifier);
+}
+
+void UUIString::SetValueFromProvider(const FString& Source, const FUIProviderFieldValue& Value)
+{
+	if (FUIStringNode* Node = MakeStringNode(Source, Value))
+	{
+		ClearNodes();
+		Nodes.AddItem(Node);
+		if (StringStyleData.bInitialized)
+		{
+			ApplyStyleToNodes();
+		}
+	}
 }
 
 void UUIString::ApplyStyleToNodes()

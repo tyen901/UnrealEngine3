@@ -4,6 +4,7 @@
 #include "UIState.h"
 #include "UIStyle.h"
 #include "Sorting.h"
+#include "UnUIMarkupResolver.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(UUIComp_ListComponentBase) == 0x48);
@@ -31,6 +32,50 @@ void FUIListElementCellTemplate::InitializeHeader(UUIList* InOwnerList)
 {
 	OwnerList = InOwnerList;
 	EnsureValueString();
+}
+
+void FUIListElementCellTemplate::BindCell(const FUIListItemDataBinding& Binding, FUIListElementCell& Cell)
+{
+	for (INT State = 0; State < ELEMENT_MAX; ++State)
+	{
+		Cell.CellStyle[State] = CellStyle[State];
+	}
+
+	FUIProviderFieldValue Value;
+	UBOOL bParseMarkup = FALSE;
+	if (Binding.DataSourceProvider && Cell.ValueString && CellDataField != NAME_None)
+	{
+		UBOOL bHasValue;
+		if (Cell.OwnerList->ShouldDisplayDataBindings())
+		{
+			Value.PropertyTag = CellDataField;
+			Value.PropertyType = DATATYPE_Property;
+			Value.StringValue = CellDataField.ToString();
+			bHasValue = TRUE;
+		}
+		else
+		{
+			bHasValue = Binding.DataSourceProvider->GetCellFieldValue(
+				Binding.DataSourceTag, CellDataField, Binding.DataSourceIndex, Value, INDEX_NONE);
+		}
+		if (bHasValue)
+		{
+			bParseMarkup = Value.StringValue.Len() && FUIStringParser::StringContainsMarkup(Value.StringValue, FALSE);
+			if (!bParseMarkup)
+			{
+				Cell.ValueString->SetValueFromProvider(CellDataField.ToString(), Value);
+			}
+		}
+	}
+
+	if (const FUIListItem* Item = Cell.GetOwnerItem())
+	{
+		Cell.SetElementState(static_cast<EUIListElementState>(Item->ElementState));
+	}
+	if (bParseMarkup)
+	{
+		Cell.ValueString->SetValue(Value.StringValue, FALSE);
+	}
 }
 
 void FUIListElementCell::EnsureValueString()
@@ -82,12 +127,12 @@ void FUIListElementCell::SetElementState(EUIListElementState State)
 			}
 		}
 	}
-	if (UUIStyle_Text* TextStyle = Style ? Cast<UUIStyle_Text>(Style->GetStyleForState(WidgetState)) : NULL)
+	if (UUIStyle_Combo* CellStyle = Style ? Cast<UUIStyle_Combo>(Style->GetStyleForState(WidgetState)) : NULL)
 	{
 		if (ValueString)
 		{
 			FUICombinedStyleData CombinedStyle(ValueString->StringStyleData);
-			CombinedStyle.Initialize(TextStyle, FALSE);
+			CombinedStyle.Initialize(CellStyle, FALSE);
 			ValueString->SetStringStyle(CombinedStyle);
 		}
 	}

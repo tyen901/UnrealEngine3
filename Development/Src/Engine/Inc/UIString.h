@@ -9,6 +9,7 @@
 
 class UUIDataStore;
 class UUIState;
+struct FUIProviderFieldValue;
 
 struct FUIStringNode
 {
@@ -98,6 +99,7 @@ public:
 	void Serialize(FArchive& Ar) override;
 	void FinishDestroy() override;
 	virtual UBOOL SetValue(const FString& Value, UBOOL bIgnoreMarkup);
+	void SetValueFromProvider(const FString& Source, const FUIProviderFieldValue& Value);
 	FString GetValue(UBOOL bProcessed) const;
 	UBOOL SetStringStyle(const FUICombinedStyleData& Style);
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const;
