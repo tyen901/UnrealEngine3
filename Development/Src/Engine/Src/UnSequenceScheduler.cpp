@@ -15,6 +15,41 @@ static_assert(sizeof(USequence) == 0x114);
 static_assert(sizeof(FActivateOp) == 0x10);
 #endif
 
+IMPLEMENT_CLASS(USequenceObject);
+
+namespace
+{
+const Native* FindSequenceObjectNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intUSequenceObjectexecGetWorldInfo")) == 0)
+	{
+		static const Native GetWorldInfo = static_cast<Native>(&USequenceObject::execGetWorldInfo);
+		return &GetWorldInfo;
+	}
+	if (appStrcmp(Name, TEXT("intUSequenceObjectexecScriptLog")) == 0)
+	{
+		static const Native ScriptLog = static_cast<Native>(&USequenceObject::execScriptLog);
+		return &ScriptLog;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailSequenceObjectRegistrant(INT& Lookup)
+{
+	USequenceObject::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSequenceObjectNative);
+}
+
+// The Steam release thunk consumes both arguments but its logging body returns.
+void USequenceObject::ScriptLog(const FString&, UBOOL)
+{
+}
+
+void USequenceObject::OnExport()
+{
+}
+
 namespace
 {
 const INT MaxActiveSequenceSteps = 999;

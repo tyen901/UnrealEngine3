@@ -6,6 +6,12 @@ AWorldInfo* USequenceObject::GetWorldInfo()
 	return GWorld ? GWorld->GetWorldInfo() : NULL;
 }
 
+UBOOL USequenceObject::IsPendingKill() const
+{
+	// check to see if the parentsequence is pending kill as well as this object
+	return (Super::IsPendingKill() || (ParentSequence != NULL && ParentSequence->IsPendingKill()));
+}
+
 void USequenceOp::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	UpdateDynamicLinks();

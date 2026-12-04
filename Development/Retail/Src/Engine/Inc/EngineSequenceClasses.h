@@ -759,21 +759,8 @@ public:
         this->GetLinkedObjects(out_Objects,ObjectType,bRecurse);
     }
     DECLARE_FUNCTION(execGetObjectVars);
-    DECLARE_FUNCTION(execGetInterpDataVars);
     DECLARE_FUNCTION(execGetBoolVars);
     DECLARE_FUNCTION(execLinkedVariables);
-    DECLARE_FUNCTION(execActivateOutputLink)
-    {
-        P_GET_INT(OutputIdx);
-        P_FINISH;
-        *(UBOOL*)Result=this->ActivateOutputLink(OutputIdx);
-    }
-    DECLARE_FUNCTION(execActivateNamedOutputLink)
-    {
-        P_GET_STR(LinkDesc);
-        P_FINISH;
-        *(UBOOL*)Result=this->ActivateNamedOutputLink(LinkDesc);
-    }
     DECLARE_FUNCTION(execPopulateLinkedVariableValues)
     {
         P_FINISH;
@@ -783,18 +770,6 @@ public:
     {
         P_FINISH;
         this->PublishLinkedVariableValues();
-    }
-    DECLARE_FUNCTION(execForceActivateInput)
-    {
-        P_GET_INT(InputIdx);
-        P_FINISH;
-        this->ForceActivateInput(InputIdx);
-    }
-    DECLARE_FUNCTION(execForceActivateOutput)
-    {
-        P_GET_INT(OutputIdx);
-        P_FINISH;
-        this->ForceActivateOutput(OutputIdx);
     }
     void eventVersionUpdated(INT OldVersion,INT NewVersion)
     {
@@ -5407,15 +5382,10 @@ public:
 
 AUTOGENERATE_FUNCTION(USequenceObject,-1,execGetWorldInfo);
 AUTOGENERATE_FUNCTION(USequenceObject,-1,execScriptLog);
-AUTOGENERATE_FUNCTION(USequenceOp,-1,execForceActivateOutput);
-AUTOGENERATE_FUNCTION(USequenceOp,-1,execForceActivateInput);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execPublishLinkedVariableValues);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execPopulateLinkedVariableValues);
-AUTOGENERATE_FUNCTION(USequenceOp,-1,execActivateNamedOutputLink);
-AUTOGENERATE_FUNCTION(USequenceOp,-1,execActivateOutputLink);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execLinkedVariables);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetBoolVars);
-AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetInterpDataVars);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetObjectVars);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetLinkedObjects);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execHasLinkedOps);
@@ -5621,15 +5591,10 @@ FNativeFunctionLookup GEngineUSequenceObjectNatives[] =
 
 FNativeFunctionLookup GEngineUSequenceOpNatives[] = 
 { 
-	MAP_NATIVE(USequenceOp, execForceActivateOutput)
-	MAP_NATIVE(USequenceOp, execForceActivateInput)
 	MAP_NATIVE(USequenceOp, execPublishLinkedVariableValues)
 	MAP_NATIVE(USequenceOp, execPopulateLinkedVariableValues)
-	MAP_NATIVE(USequenceOp, execActivateNamedOutputLink)
-	MAP_NATIVE(USequenceOp, execActivateOutputLink)
 	MAP_NATIVE(USequenceOp, execLinkedVariables)
 	MAP_NATIVE(USequenceOp, execGetBoolVars)
-	MAP_NATIVE(USequenceOp, execGetInterpDataVars)
 	MAP_NATIVE(USequenceOp, execGetObjectVars)
 	MAP_NATIVE(USequenceOp, execGetLinkedObjects)
 	MAP_NATIVE(USequenceOp, execHasLinkedOps)

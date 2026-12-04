@@ -12,6 +12,55 @@ static_assert(sizeof(USequenceAction) == 0xdc);
 static_assert(sizeof(USeqAct_PlayFaceFXAnim) == 0xf8);
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+
+#include "UnCoreNative.h"
+#include "UnSequenceQueries.inl"
+
+IMPLEMENT_CLASS(USequenceOp);
+
+namespace
+{
+const Native* FindSequenceOpNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUSequenceOpexecPublishLinkedVariableValues"), static_cast<Native>(&USequenceOp::execPublishLinkedVariableValues) },
+		{ TEXT("intUSequenceOpexecPopulateLinkedVariableValues"), static_cast<Native>(&USequenceOp::execPopulateLinkedVariableValues) },
+		{ TEXT("intUSequenceOpexecLinkedVariables"), static_cast<Native>(&USequenceOp::execLinkedVariables) },
+		{ TEXT("intUSequenceOpexecGetBoolVars"), static_cast<Native>(&USequenceOp::execGetBoolVars) },
+		{ TEXT("intUSequenceOpexecGetObjectVars"), static_cast<Native>(&USequenceOp::execGetObjectVars) },
+		{ TEXT("intUSequenceOpexecGetLinkedObjects"), static_cast<Native>(&USequenceOp::execGetLinkedObjects) },
+		{ TEXT("intUSequenceOpexecHasLinkedOps"), static_cast<Native>(&USequenceOp::execHasLinkedOps) },
+	};
+	for (INT Index = 0; Index < ARRAY_COUNT(Entries); ++Index)
+	{
+		if (appStrcmp(Name, Entries[Index].Name) == 0)
+		{
+			return &Entries[Index].Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailSequenceOpRegistrant(INT& Lookup)
+{
+	USequenceOp::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSequenceOpNative);
+}
+
+void USequenceOp::PostLoad()
+{
+	Super::PostLoad();
+}
+
+#endif
+
 namespace
 {
 USequenceVariable* FirstLinkedVariable(const FSeqVarLink& Link)

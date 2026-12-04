@@ -45,8 +45,10 @@ IMPLEMENT_CLASS(USequenceEvent);
 #endif
 IMPLEMENT_CLASS(USequenceFrame);
 IMPLEMENT_CLASS(USequenceFrameWrapped);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceObject);
 IMPLEMENT_CLASS(USequenceOp);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceVariable);
 #endif
@@ -932,11 +934,7 @@ UBOOL FSeqOpOutputInputLink::operator!=( const FSeqOpOutputInputLink& Other ) co
 //==========================
 // USequenceOp interface
 
-UBOOL USequenceObject::IsPendingKill() const
-{
-	// check to see if the parentsequence is pending kill as well as this object
-	return (Super::IsPendingKill() || (ParentSequence != NULL && ParentSequence->IsPendingKill()));
-}
+#include "UnSequenceQueries.inl"
 
 void USequenceObject::CleanUp()
 {
@@ -1017,6 +1015,7 @@ void USequenceObject::LoadInstancesFromPropagationArchive( TArray<UObject*>& Aff
  * Looks for the outer Sequence and redirects output to it's log
  * file.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceObject::ScriptLog(const FString &LogText, UBOOL bWarning)
 {
 	if (!bWarning)
@@ -1028,15 +1027,18 @@ void USequenceObject::ScriptLog(const FString &LogText, UBOOL bWarning)
 		KISMET_WARN(*LogText);
 	}
 }
+#endif
 
 
 /**
  * Called once this Object is exported to a package, used to clean
  * up any actor refs, etc.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceObject::OnExport()
 {
 }
+#endif
 
 /** Construct full path name of this Sequence Object, by traversing up through parent Sequences until we get to the root Sequence. */
 FString USequenceObject::GetSeqObjFullName()
@@ -1612,39 +1614,7 @@ void USequenceOp::GetInterpDataVars(TArray<UInterpData*> &outIData, const TCHAR 
 	}
 }
 
-void USequenceOp::execGetObjectVars(FFrame &Stack,RESULT_DECL)
-{
-	P_GET_TARRAY_REF(UObject*,outObjVars);
-	P_GET_STR_OPTX(inDesc,TEXT(""));
-	P_FINISH;
-	TArray<UObject**> ObjVars;
-	GetObjectVars(ObjVars,inDesc != TEXT("") ? *inDesc : NULL);
-	if (ObjVars.Num() > 0)
-	{
-		for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
-		{
-			outObjVars.AddItem( *ObjVars(Idx) );
-		}
-	}
-}
-
-void USequenceOp::execGetBoolVars(FFrame &Stack,RESULT_DECL)
-{
-	P_GET_TARRAY_REF(BYTE,outBoolVars);
-	P_GET_STR_OPTX(inDesc,TEXT(""));
-	P_FINISH;
-	TArray<UBOOL*> BoolVars;
-	
-	GetBoolVars(BoolVars,inDesc != TEXT("") ? *inDesc : NULL);
-	if( BoolVars.Num() > 0 )
-	{
-		for( INT Idx = 0; Idx < BoolVars.Num(); Idx++ )
-		{
-			outBoolVars.AddItem( *BoolVars(Idx) ? 1 : 0 );
-		}
-	}
-}
-
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::execGetInterpDataVars(FFrame &Stack,RESULT_DECL)
 {
 	P_GET_TARRAY_REF(UInterpData*,outIData);
@@ -1655,59 +1625,7 @@ void USequenceOp::execGetInterpDataVars(FFrame &Stack,RESULT_DECL)
 	GetInterpDataVars(IDataVars,inDesc != TEXT("") ? *inDesc : NULL);
 	outIData = IDataVars;
 }
-
-void USequenceOp::execLinkedVariables(FFrame& Stack, RESULT_DECL)
-{
-	P_GET_OBJECT(UClass, VarClass);
-	P_GET_OBJECT_REF(USequenceVariable, OutVariable);
-	P_GET_STR_OPTX(InDesc, TEXT(""));
-	P_FINISH;
-
-	if (VarClass == NULL)
-	{
-		Stack.Logf(NAME_ScriptWarning, TEXT("VarClass of None passed into SequenceOp::LinkedVariables()"));
-		SKIP_ITERATOR;
-	}
-	else
-	{
-		INT LinkIndex = 0;
-		INT VariableIndex = 0;
-		
-		PRE_ITERATOR;
-			// get the next SequenceVariable in the iteration
-			OutVariable = NULL;
-			while (LinkIndex < VariableLinks.Num() && OutVariable == NULL)
-			{
-				if (VariableLinks(LinkIndex).LinkDesc == InDesc || InDesc == TEXT(""))
-				{
-					while (VariableIndex < VariableLinks(LinkIndex).LinkedVariables.Num() && OutVariable == NULL)
-					{
-						USequenceVariable* TestVar = VariableLinks(LinkIndex).LinkedVariables(VariableIndex);
-						if (TestVar != NULL && TestVar->IsA(VarClass))
-						{
-							OutVariable = TestVar;
-						}
-						VariableIndex++;
-					}
-					if (OutVariable == NULL)
-					{
-						LinkIndex++;
-						VariableIndex = 0;
-					}
-				}
-				else
-				{
-					LinkIndex++;
-				}
-			}
-			if (OutVariable == NULL)
-			{
-				EXIT_ITERATOR;
-				break;
-			}
-		POST_ITERATOR;
-	}
-}
+#endif
 
 /**
  *	Activates an output link by index 
@@ -1747,77 +1665,6 @@ UBOOL USequenceOp::ActivateNamedOutputLink( const FString& LinkDesc )
 }
 
 /**
- * Determines whether this sequence op is linked to any other sequence ops through its variable, output, event or (optionally)
- * its input links.
- *
- * @param	bConsiderInputLinks		specify TRUE to check this sequence ops InputLinks array for linked ops as well
- *
- * @return	TRUE if this sequence op is linked to at least one other sequence op.
- */
-UBOOL USequenceOp::HasLinkedOps( UBOOL bConsiderInputLinks/*=FALSE*/ ) const
-{
-	UBOOL bResult = FALSE;
-
-	// check all OutputLinks
-	for ( INT LinkIndex = 0; !bResult && LinkIndex < OutputLinks.Num(); LinkIndex++ )
-	{
-		const FSeqOpOutputLink& OutputLink = OutputLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < OutputLink.Links.Num(); OpIndex++ )
-		{
-			if ( OutputLink.Links(OpIndex).LinkedOp != NULL )
-			{
-				bResult = TRUE;
-				break;
-			}
-		}
-	}
-
-	// check VariableLinks
-	for ( INT LinkIndex = 0; !bResult && LinkIndex < VariableLinks.Num(); LinkIndex++ )
-	{
-		const FSeqVarLink& VarLink = VariableLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < VarLink.LinkedVariables.Num(); OpIndex++ )
-		{
-			if ( VarLink.LinkedVariables(OpIndex) != NULL )
-			{
-				bResult = TRUE;
-				break;
-			}
-		}
-	}
-
-	// check the EventLinks
-	for ( INT LinkIndex = 0; !bResult && LinkIndex < EventLinks.Num(); LinkIndex++ )
-	{
-		const FSeqEventLink& EventLink = EventLinks(LinkIndex);
-		for ( INT OpIndex = 0; OpIndex < EventLink.LinkedEvents.Num(); OpIndex++ )
-		{
-			if ( EventLink.LinkedEvents(OpIndex) != NULL )
-			{
-				bResult = TRUE;
-				break;
-			}
-		}
-	}
-
-	// check InputLinks, if desired
-	if ( !bResult && bConsiderInputLinks )
-	{
-		for ( INT LinkIndex = 0; LinkIndex < InputLinks.Num(); LinkIndex++ )
-		{
-			const FSeqOpInputLink& InputLink = InputLinks(LinkIndex);
-			if ( InputLink.LinkedOp != NULL )
-			{
-				bResult = TRUE;
-				break;
-			}
-		}
-	}
-
-	return bResult;
-}
-
-/**
  * Notification that an input link on this sequence op has been given impulse by another op.  Propagates the value of
  * PlayerIndex from the ActivatorOp to this one.
  *
@@ -1846,6 +1693,7 @@ void USequenceOp::OnReceivedImpulse( USequenceOp* ActivatorOp, INT InputLinkInde
 
 
 /** Called after the object is loaded. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USequenceOp::PostLoad()
 {
 	// Call parent implementation
@@ -1974,6 +1822,7 @@ void USequenceOp::PostLoad()
 	}
 #endif
 }
+#endif
 
 
 
