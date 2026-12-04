@@ -6,6 +6,7 @@
 #include "UnCoreNative.h"
 
 #include "UnSequenceHierarchy.inl"
+#include "UnSequenceSubgraph.inl"
 #include "UnSequenceLifecycle.inl"
 #include "UnSequenceLatent.inl"
 #include "UnSequenceLogging.inl"

@@ -6,9 +6,15 @@ IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Toggle);
+IMPLEMENT_CLASS(USeqAct_FinishSequence);
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqAct_FinishSequence()
+{
+	return USeqAct_FinishSequence::StaticClass();
+}
+
 UClass* StaticClassSeqAct_Toggle()
 {
 	return USeqAct_Toggle::StaticClass();
@@ -16,6 +22,61 @@ UClass* StaticClassSeqAct_Toggle()
 }
 
 #include "UnSequenceToggle.inl"
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_FinishSequence) == 0xe8);
+static_assert(offsetof(USeqAct_FinishSequence, OutputLabel) == 0xdc);
+#endif
+
+void USeqAct_FinishSequence::Activated()
+{
+	USequence* Sequence = ParentSequence;
+	if (Sequence == NULL)
+	{
+		return;
+	}
+
+	for (INT OutputIndex = 0; OutputIndex < Sequence->OutputLinks.Num(); ++OutputIndex)
+	{
+		FSeqOpOutputLink& Output = Sequence->OutputLinks(OutputIndex);
+		if (Output.LinkedOp != this || Output.bDisabled || (Output.bDisabledPIE && GIsEditor))
+		{
+			continue;
+		}
+
+		for (INT LinkIndex = 0; LinkIndex < Output.Links.Num(); ++LinkIndex)
+		{
+			const FSeqOpOutputInputLink& Link = Output.Links(LinkIndex);
+			USequenceOp* Destination = Link.LinkedOp;
+			if (Destination != NULL && Destination->InputLinks.IsValidIndex(Link.InputLinkIdx) &&
+				Destination->InputLinks(Link.InputLinkIdx).ActivateInputLink())
+			{
+				Sequence->ParentSequence->QueueSequenceOp(Destination, TRUE);
+				Destination->DisplayObjectComment();
+			}
+		}
+		break;
+	}
+}
+
+void USeqAct_FinishSequence::OnCreated()
+{
+	ObjInstanceVersion = ObjClassVersion;
+	if (USequence* Sequence = Cast<USequence>(GetOuter()))
+	{
+		Sequence->UpdateConnectors();
+	}
+}
+
+void USeqAct_FinishSequence::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	if (USequence* Sequence = Cast<USequence>(GetOuter()))
+	{
+		Sequence->UpdateConnectors();
+	}
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
 #endif
 
 namespace
