@@ -3450,13 +3450,6 @@ UBOOL FScriptCompiler::GetVarType
 			Flags      |= CPF_Localized | CPF_Const;
 			IsVariable  = 1;
 		}
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-		else if( Specifier.Matches(NAME_DataBinding) )
-		{
-			Flags      |= CPF_DataBinding;
-			IsVariable  = 1;
-		}
-#endif
 		else if( Specifier.Matches(NAME_Travel) )
 		{
 			Flags      |= CPF_Travel;
