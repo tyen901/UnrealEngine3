@@ -198,6 +198,7 @@ void UOnlineStatsWrite::DecrementIntStat(INT StatId,INT DecBy)
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Searches the stat rows for the player and then finds the stat value from the specified column within that row
  *
@@ -463,3 +464,93 @@ INT UOnlineStatsRead::GetRankForPlayer(FUniqueNetId PlayerId)
 	}
 	return 0;
 }
+#endif
+
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(UOnlineStats) == 0x54);
+static_assert(offsetof(UOnlineStats, IdToStatKeyMappings) == 0x48);
+static_assert(sizeof(UOnlineStatsRead) == 0xb4);
+static_assert(offsetof(UOnlineStatsRead, ColumnIds) == 0x5c);
+static_assert(offsetof(UOnlineStatsRead, Rows) == 0x6c);
+static_assert(offsetof(UOnlineStatsRead, ColumnTypes) == 0x98);
+static_assert(sizeof(UOnlineStatsWrite) == 0x98);
+static_assert(offsetof(UOnlineStatsWrite, PeriodFlags) == 0x88);
+static_assert(sizeof(FSettingsData) == 0xc);
+static_assert(sizeof(FOnlineStatsColumn) == 0x10);
+static_assert(sizeof(FOnlineStatsRow) == 0x2c);
+static_assert(offsetof(FOnlineStatsRow, Rank) == 0x8);
+static_assert(offsetof(FOnlineStatsRow, Columns) == 0x20);
+
+UClass* StaticClassOnlineStatsRead() { return UOnlineStatsRead::StaticClass(); }
+
+void RegisterOnlineStatsNativeLookup(INT& Lookup)
+{
+	RegisterRetailNativeLookupProvider(Lookup, [](const TCHAR* Name) -> const Native*
+	{
+		static const struct
+		{
+			const TCHAR* Name;
+			Native Function;
+		} Entries[] =
+		{
+			{ TEXT("intUOnlineStatsexecGetViewName"), static_cast<Native>(&UOnlineStats::execGetViewName) },
+			{ TEXT("intUOnlineStatsexecGetViewId"), static_cast<Native>(&UOnlineStats::execGetViewId) },
+		};
+		for (const auto& Entry : Entries)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	});
+}
+
+void RegisterOnlineStatsWriteNativeLookup(INT& Lookup)
+{
+	RegisterRetailNativeLookupProvider(Lookup, [](const TCHAR* Name) -> const Native*
+	{
+		static const struct
+		{
+			const TCHAR* Name;
+			Native Function;
+		} Entries[] =
+		{
+			{ TEXT("intUOnlineStatsWriteexecDecrementIntStat"), static_cast<Native>(&UOnlineStatsWrite::execDecrementIntStat) },
+			{ TEXT("intUOnlineStatsWriteexecDecrementFloatStat"), static_cast<Native>(&UOnlineStatsWrite::execDecrementFloatStat) },
+			{ TEXT("intUOnlineStatsWriteexecIncrementIntStat"), static_cast<Native>(&UOnlineStatsWrite::execIncrementIntStat) },
+			{ TEXT("intUOnlineStatsWriteexecIncrementFloatStat"), static_cast<Native>(&UOnlineStatsWrite::execIncrementFloatStat) },
+			{ TEXT("intUOnlineStatsWriteexecSetIntStat"), static_cast<Native>(&UOnlineStatsWrite::execSetIntStat) },
+			{ TEXT("intUOnlineStatsWriteexecSetFloatStat"), static_cast<Native>(&UOnlineStatsWrite::execSetFloatStat) },
+			{ TEXT("intUOnlineStatsWriteexecGetStatName"), static_cast<Native>(&UOnlineStatsWrite::execGetStatName) },
+			{ TEXT("intUOnlineStatsWriteexecGetStatId"), static_cast<Native>(&UOnlineStatsWrite::execGetStatId) },
+		};
+		for (const auto& Entry : Entries)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	});
+}
+}
+
+void InitializeRetailOnlineStatsRegistrant(INT& Lookup)
+{
+	UOnlineStats::StaticClass();
+	UE3::RetailEngine::RegisterOnlineStatsNativeLookup(Lookup);
+}
+
+void InitializeRetailOnlineStatsWriteRegistrant(INT& Lookup)
+{
+	UOnlineStatsWrite::StaticClass();
+	UE3::RetailEngine::RegisterOnlineStatsWriteNativeLookup(Lookup);
+}
+#endif

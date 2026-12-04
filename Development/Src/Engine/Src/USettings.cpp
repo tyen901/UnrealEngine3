@@ -1801,3 +1801,92 @@ void USettings::FinishDestroy(void)
 	Super::FinishDestroy();
 }
 
+
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(USettings) == 0x6c);
+
+void RegisterSettingsNativeLookup(INT& Lookup)
+{
+	RegisterRetailNativeLookupProvider(Lookup, [](const TCHAR* Name) -> const Native*
+	{
+		static const struct
+		{
+			const TCHAR* Name;
+			Native Function;
+		} Entries[] =
+		{
+			{ TEXT("intUSettingsexecUpdateFromURL"), static_cast<Native>(&USettings::execUpdateFromURL) },
+			{ TEXT("intUSettingsexecBuildURL"), static_cast<Native>(&USettings::execBuildURL) },
+			{ TEXT("intUSettingsexecAppendContextsToURL"), static_cast<Native>(&USettings::execAppendContextsToURL) },
+			{ TEXT("intUSettingsexecAppendPropertiesToURL"), static_cast<Native>(&USettings::execAppendPropertiesToURL) },
+			{ TEXT("intUSettingsexecAppendDataBindingsToURL"), static_cast<Native>(&USettings::execAppendDataBindingsToURL) },
+			{ TEXT("intUSettingsexecGetQoSAdvertisedStringSettings"), static_cast<Native>(&USettings::execGetQoSAdvertisedStringSettings) },
+			{ TEXT("intUSettingsexecGetQoSAdvertisedProperties"), static_cast<Native>(&USettings::execGetQoSAdvertisedProperties) },
+			{ TEXT("intUSettingsexecGetRangedPropertyValue"), static_cast<Native>(&USettings::execGetRangedPropertyValue) },
+			{ TEXT("intUSettingsexecSetRangedPropertyValue"), static_cast<Native>(&USettings::execSetRangedPropertyValue) },
+			{ TEXT("intUSettingsexecGetPropertyRange"), static_cast<Native>(&USettings::execGetPropertyRange) },
+			{ TEXT("intUSettingsexecGetPropertyMappingType"), static_cast<Native>(&USettings::execGetPropertyMappingType) },
+			{ TEXT("intUSettingsexecHasStringSetting"), static_cast<Native>(&USettings::execHasStringSetting) },
+			{ TEXT("intUSettingsexecHasProperty"), static_cast<Native>(&USettings::execHasProperty) },
+			{ TEXT("intUSettingsexecUpdateProperties"), static_cast<Native>(&USettings::execUpdateProperties) },
+			{ TEXT("intUSettingsexecUpdateStringSettings"), static_cast<Native>(&USettings::execUpdateStringSettings) },
+			{ TEXT("intUSettingsexecGetPropertyType"), static_cast<Native>(&USettings::execGetPropertyType) },
+			{ TEXT("intUSettingsexecGetStringProperty"), static_cast<Native>(&USettings::execGetStringProperty) },
+			{ TEXT("intUSettingsexecSetStringProperty"), static_cast<Native>(&USettings::execSetStringProperty) },
+			{ TEXT("intUSettingsexecGetIntProperty"), static_cast<Native>(&USettings::execGetIntProperty) },
+			{ TEXT("intUSettingsexecSetIntProperty"), static_cast<Native>(&USettings::execSetIntProperty) },
+			{ TEXT("intUSettingsexecGetFloatProperty"), static_cast<Native>(&USettings::execGetFloatProperty) },
+			{ TEXT("intUSettingsexecSetFloatProperty"), static_cast<Native>(&USettings::execSetFloatProperty) },
+			{ TEXT("intUSettingsexecSetPropertyFromStringByName"), static_cast<Native>(&USettings::execSetPropertyFromStringByName) },
+			{ TEXT("intUSettingsexecGetPropertyAsStringByName"), static_cast<Native>(&USettings::execGetPropertyAsStringByName) },
+			{ TEXT("intUSettingsexecGetPropertyAsString"), static_cast<Native>(&USettings::execGetPropertyAsString) },
+			{ TEXT("intUSettingsexecGetPropertyColumnHeader"), static_cast<Native>(&USettings::execGetPropertyColumnHeader) },
+			{ TEXT("intUSettingsexecGetPropertyName"), static_cast<Native>(&USettings::execGetPropertyName) },
+			{ TEXT("intUSettingsexecGetPropertyId"), static_cast<Native>(&USettings::execGetPropertyId) },
+			{ TEXT("intUSettingsexecSetStringSettingValueFromStringByName"), static_cast<Native>(&USettings::execSetStringSettingValueFromStringByName) },
+			{ TEXT("intUSettingsexecGetStringSettingValueNameByName"), static_cast<Native>(&USettings::execGetStringSettingValueNameByName) },
+			{ TEXT("intUSettingsexecGetStringSettingValueName"), static_cast<Native>(&USettings::execGetStringSettingValueName) },
+			{ TEXT("intUSettingsexecIsWildcardStringSetting"), static_cast<Native>(&USettings::execIsWildcardStringSetting) },
+			{ TEXT("intUSettingsexecGetStringSettingColumnHeader"), static_cast<Native>(&USettings::execGetStringSettingColumnHeader) },
+			{ TEXT("intUSettingsexecGetStringSettingName"), static_cast<Native>(&USettings::execGetStringSettingName) },
+			{ TEXT("intUSettingsexecGetStringSettingId"), static_cast<Native>(&USettings::execGetStringSettingId) },
+			{ TEXT("intUSettingsexecGetStringSettingValueByName"), static_cast<Native>(&USettings::execGetStringSettingValueByName) },
+			{ TEXT("intUSettingsexecSetStringSettingValueByName"), static_cast<Native>(&USettings::execSetStringSettingValueByName) },
+			{ TEXT("intUSettingsexecGetStringSettingValueNames"), static_cast<Native>(&USettings::execGetStringSettingValueNames) },
+			{ TEXT("intUSettingsexecGetStringSettingValue"), static_cast<Native>(&USettings::execGetStringSettingValue) },
+			{ TEXT("intUSettingsexecSetStringSettingValue"), static_cast<Native>(&USettings::execSetStringSettingValue) },
+			{ TEXT("intUSettingsexecGetSettingsDataDateTime"), static_cast<Native>(&USettings::execGetSettingsDataDateTime) },
+			{ TEXT("intUSettingsexecGetSettingsDataBlob"), static_cast<Native>(&USettings::execGetSettingsDataBlob) },
+			{ TEXT("intUSettingsexecGetSettingsDataInt"), static_cast<Native>(&USettings::execGetSettingsDataInt) },
+			{ TEXT("intUSettingsexecGetSettingsDataFloat"), static_cast<Native>(&USettings::execGetSettingsDataFloat) },
+			{ TEXT("intUSettingsexecGetSettingsDataString"), static_cast<Native>(&USettings::execGetSettingsDataString) },
+			{ TEXT("intUSettingsexecEmptySettingsData"), static_cast<Native>(&USettings::execEmptySettingsData) },
+			{ TEXT("intUSettingsexecSetSettingsData"), static_cast<Native>(&USettings::execSetSettingsData) },
+			{ TEXT("intUSettingsexecSetSettingsDataBlob"), static_cast<Native>(&USettings::execSetSettingsDataBlob) },
+			{ TEXT("intUSettingsexecSetSettingsDataDateTime"), static_cast<Native>(&USettings::execSetSettingsDataDateTime) },
+			{ TEXT("intUSettingsexecSetSettingsDataInt"), static_cast<Native>(&USettings::execSetSettingsDataInt) },
+			{ TEXT("intUSettingsexecSetSettingsDataFloat"), static_cast<Native>(&USettings::execSetSettingsDataFloat) },
+			{ TEXT("intUSettingsexecSetSettingsDataString"), static_cast<Native>(&USettings::execSetSettingsDataString) },
+		};
+		for (const auto& Entry : Entries)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	});
+}
+}
+
+void InitializeRetailSettingsRegistrant(INT& Lookup)
+{
+	USettings::StaticClass();
+	UE3::RetailEngine::RegisterSettingsNativeLookup(Lookup);
+}
+#endif

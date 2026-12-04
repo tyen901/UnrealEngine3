@@ -483,6 +483,7 @@ public:
 	UBOOL BindPropertySetting(UOnlinePlayerStorage* NewStorage,INT PropertyId);
 };
 
+#if !UE3_RETAIL_TD
 class UUIDataProvider_SettingsArray : public UUIDataProvider
 {
 public:
@@ -516,6 +517,8 @@ public:
 	 */
 	UBOOL BindPropertySetting(USettings* NewSettings,INT PropertyId);
 };
+#endif
+
 
 struct UIDataStore_eventRefreshSubscribers_Parms
 {
@@ -996,7 +999,11 @@ public:
     //## BEGIN PROPS UIDataStore_Remote
     //## END PROPS UIDataStore_Remote
 
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_Remote,UUIDataStore,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataStore_Remote,UUIDataStore,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_Remote)
 };
 
@@ -1352,6 +1359,45 @@ struct UIDataStore_OnlineStats_eventInit_Parms
     {
     }
 };
+#if UE3_RETAIL_TD
+class UUIDataStore_OnlineStats : public UUIDataStore_Remote, public IUIListElementProvider, public IUIListElementCellProvider
+{
+public:
+    TArrayNoInit<UClass*> StatsReadClasses;
+    FName StatsReadName;
+    FPlayerNickMetaData PlayerNickData;
+    FRankMetaData RankNameMetaData;
+    FName TotalRowsName;
+    TArrayNoInit<UOnlineStatsRead*> StatsReadObjects;
+    UOnlineStatsRead* StatsRead;
+    BYTE CurrentReadType;
+    FScriptInterface StatsInterface;
+    FScriptInterface PlayerInterface;
+
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName) override;
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex = INDEX_NONE) override;
+    virtual void SortResultsByRank();
+    DECLARE_FUNCTION(execSortResultsByRank);
+
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_OnlineStats,UUIDataStore_Remote,CLASS_Transient,Engine)
+
+protected:
+    void InitializeDataStore() override;
+    void GetReadObjectCellTags(const UOnlineStatsRead& ReadObject, TMap<FName, FString>& OutTags) const;
+};
+#else
 class UUIDataStore_OnlineStats : public UUIDataStore_Remote
 {
 public:
@@ -1417,6 +1463,8 @@ public:
 
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_Settings)
 };
+
+#endif
 
 struct FGameSettingsCfg
 {
@@ -1777,6 +1825,77 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UUIPropertyDataProvider)
 };
 
+#if UE3_RETAIL_TD
+class UUIDynamicDataProvider : public UUIPropertyDataProvider
+{
+public:
+    UClass* DataClass;
+    UObject* DataSource;
+
+    UBOOL BindProviderInstance(UObject* DataSourceInstance);
+    UBOOL UnbindProviderInstance();
+    DECLARE_FUNCTION(execBindProviderInstance);
+    DECLARE_FUNCTION(execUnbindProviderInstance);
+    DECLARE_ABSTRACT_CLASS(UUIDynamicDataProvider,UUIPropertyDataProvider,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDynamicDataProvider)
+};
+
+class UUIDataProvider_SettingsArray : public UUIDataProvider, public IUIListElementProvider, public IUIListElementCellProvider
+{
+public:
+    USettings* Settings;
+    INT SettingsId;
+    FName SettingsName;
+    FStringNoInit ColumnHeaderText;
+    TArrayNoInit<FIdToStringMapping> Values;
+
+    UBOOL MatchesSettingTag(const FString& FieldName) const;
+    UBOOL BindStringSetting(USettings* NewSettings, INT NewSettingsId);
+    UBOOL BindPropertySetting(USettings* NewSettings, INT PropertyId);
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex = INDEX_NONE) override;
+    DECLARE_CLASS(UUIDataProvider_SettingsArray,UUIDataProvider,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_SettingsArray)
+};
+
+struct FSettingsArrayProvider
+{
+    INT SettingsId;
+    FName SettingsName;
+    UUIDataProvider_SettingsArray* Provider;
+};
+
+class UUIDataProvider_Settings : public UUIDynamicDataProvider
+{
+public:
+    USettings* Settings;
+    TArrayNoInit<FSettingsArrayProvider> SettingsArrayProviders;
+    BITFIELD bIsAListRow:1;
+
+    UBOOL BindSettings(USettings* NewSettings, UBOOL bListRow);
+    virtual TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName);
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    DECLARE_CLASS(UUIDataProvider_Settings,UUIDynamicDataProvider,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_Settings)
+
+private:
+    UUIDataProvider_SettingsArray* FindSettingArray(FName FieldName) const;
+};
+#else
 class UUIDataProvider_Settings : public UUIPropertyDataProvider
 {
 public:
@@ -1789,6 +1908,8 @@ public:
     DECLARE_CLASS(UUIDataProvider_Settings,UUIPropertyDataProvider,0|CLASS_Transient|CLASS_Config,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_Settings)
 };
+#endif
+
 
 struct UIResourceDataProvider_eventInitializeProvider_Parms
 {

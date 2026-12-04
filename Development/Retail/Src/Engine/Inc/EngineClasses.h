@@ -7649,6 +7649,19 @@ public:
     virtual void AppendContextsToURL(FString& URL);
     virtual void BuildURL(FString& URL);
     virtual void UpdateFromURL(const FString& URL,class AGameInfo* Game);
+    DECLARE_FUNCTION(execSetSettingsDataString)
+    {
+        P_GET_STRUCT_REF(FSettingsData,Data);
+        P_GET_STR(InString);
+        P_FINISH;
+        Data.SetData(InString);
+    }
+    DECLARE_FUNCTION(execGetSettingsDataString)
+    {
+        P_GET_STRUCT_REF(FSettingsData,Data);
+        P_FINISH;
+        Data.GetData(*(FString*)Result);
+    }
     DECLARE_FUNCTION(execSetSettingsDataFloat)
     {
         P_GET_STRUCT_REF(struct FSettingsData,Data);
@@ -19020,11 +19033,29 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UOnlineProfileSettings)
 };
 
+struct FStatPeriodFlags
+{
+    BITFIELD bIndefinite:1;
+    BITFIELD bDaily:1;
+    BITFIELD bWeekly:1;
+    BITFIELD bBiweekly:1;
+    BITFIELD bMonthly:1;
+    BITFIELD bQuarterly:1;
+    BITFIELD bYearly:1;
+};
+
+struct FIdToStatKeyMapping
+{
+    INT StatId;
+    FStringNoInit StatKey;
+};
+
 class UOnlineStats : public UObject
 {
 public:
     //## BEGIN PROPS OnlineStats
     TArrayNoInit<struct FStringIdToStringMapping> ViewIdMappings;
+    TArrayNoInit<FIdToStatKeyMapping> IdToStatKeyMappings;
     //## END PROPS OnlineStats
 
     virtual UBOOL GetViewId(FName ViewName,INT& ViewId);
@@ -19088,98 +19119,22 @@ struct FColumnMetaData
     }
 };
 
-struct OnlineStatsRead_eventOnReadComplete_Parms
-{
-    OnlineStatsRead_eventOnReadComplete_Parms(EEventParm)
-    {
-    }
-};
 class UOnlineStatsRead : public UOnlineStats
 {
 public:
-    //## BEGIN PROPS OnlineStatsRead
     INT ViewId;
     INT SortColumnId;
     TArrayNoInit<INT> ColumnIds;
     INT TotalRowsInView;
-    TArrayNoInit<struct FOnlineStatsRow> Rows;
-    TArrayNoInit<struct FColumnMetaData> ColumnMappings;
+    TArrayNoInit<FOnlineStatsRow> Rows;
+    TArrayNoInit<FColumnMetaData> ColumnMappings;
     FStringNoInit ViewName;
-    INT TitleId;
-    //## END PROPS OnlineStatsRead
+    FStatPeriodFlags PeriodFlags;
+    INT PeriodPast;
+    TArrayNoInit<BYTE> ColumnTypes;
+    BITFIELD SortAscending:1;
+    FScriptDelegate __OnStatsReadComplete__Delegate;
 
-    virtual UBOOL GetIntStatValueForPlayer(struct FUniqueNetId PlayerID,INT StatColumnNo,INT& StatValue);
-    virtual UBOOL SetIntStatValueForPlayer(struct FUniqueNetId PlayerID,INT StatColumnNo,INT StatValue);
-    virtual UBOOL GetFloatStatValueForPlayer(struct FUniqueNetId PlayerID,INT StatColumnNo,FLOAT& StatValue);
-    virtual UBOOL SetFloatStatValueForPlayer(struct FUniqueNetId PlayerID,INT StatColumnNo,FLOAT StatValue);
-    virtual UBOOL GetStatValueForPlayerAsString(struct FUniqueNetId PlayerID,INT StatColumnNo,FString& StatValue);
-    virtual UBOOL IsStatZero(struct FUniqueNetId PlayerID,INT StatColumnNo);
-    virtual void AddPlayer(const FString& PlayerName,struct FUniqueNetId PlayerID);
-    virtual INT GetRankForPlayer(struct FUniqueNetId PlayerID);
-    DECLARE_FUNCTION(execGetIntStatValueForPlayer)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_GET_INT_REF(StatValue);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetIntStatValueForPlayer(PlayerID,StatColumnNo,StatValue);
-    }
-    DECLARE_FUNCTION(execSetIntStatValueForPlayer)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_GET_INT(StatValue);
-        P_FINISH;
-        *(UBOOL*)Result=this->SetIntStatValueForPlayer(PlayerID,StatColumnNo,StatValue);
-    }
-    DECLARE_FUNCTION(execGetFloatStatValueForPlayer)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_GET_FLOAT_REF(StatValue);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetFloatStatValueForPlayer(PlayerID,StatColumnNo,StatValue);
-    }
-    DECLARE_FUNCTION(execSetFloatStatValueForPlayer)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_GET_FLOAT(StatValue);
-        P_FINISH;
-        *(UBOOL*)Result=this->SetFloatStatValueForPlayer(PlayerID,StatColumnNo,StatValue);
-    }
-    DECLARE_FUNCTION(execGetStatValueForPlayerAsString)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_GET_STR_REF(StatValue);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetStatValueForPlayerAsString(PlayerID,StatColumnNo,StatValue);
-    }
-    DECLARE_FUNCTION(execIsStatZero)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_GET_INT(StatColumnNo);
-        P_FINISH;
-        *(UBOOL*)Result=this->IsStatZero(PlayerID,StatColumnNo);
-    }
-    DECLARE_FUNCTION(execAddPlayer)
-    {
-        P_GET_STR(PlayerName);
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_FINISH;
-        this->AddPlayer(PlayerName,PlayerID);
-    }
-    DECLARE_FUNCTION(execGetRankForPlayer)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_FINISH;
-        *(INT*)Result=this->GetRankForPlayer(PlayerID);
-    }
-    void eventOnReadComplete()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_OnReadComplete),NULL);
-    }
     DECLARE_ABSTRACT_CLASS(UOnlineStatsRead,UOnlineStats,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UOnlineStatsRead)
 };
@@ -19199,6 +19154,7 @@ public:
     TArrayNoInit<INT> ViewIds;
     TArrayNoInit<INT> ArbitratedViewIds;
     INT RatingId;
+    FStatPeriodFlags PeriodFlags;
     FScriptDelegate __OnStatsWriteComplete__Delegate;
     //## END PROPS OnlineStatsWrite
 
@@ -21340,14 +21296,6 @@ AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultInt)
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultId);
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewName);
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewId);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execGetRankForPlayer);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execAddPlayer);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execIsStatZero);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execGetStatValueForPlayerAsString);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execSetFloatStatValueForPlayer);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execGetFloatStatValueForPlayer);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execSetIntStatValueForPlayer);
-AUTOGENERATE_FUNCTION(UOnlineStatsRead,-1,execGetIntStatValueForPlayer);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execDecrementIntStat);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execDecrementFloatStat);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execIncrementIntStat);
@@ -21422,6 +21370,7 @@ AUTOGENERATE_FUNCTION(USettings,-1,execSetStringSettingValue);
 AUTOGENERATE_FUNCTION(USettings,-1,execGetSettingsDataDateTime);
 AUTOGENERATE_FUNCTION(USettings,-1,execGetSettingsDataBlob);
 AUTOGENERATE_FUNCTION(USettings,-1,execGetSettingsDataInt);
+AUTOGENERATE_FUNCTION(USettings,-1,execGetSettingsDataString);
 AUTOGENERATE_FUNCTION(USettings,-1,execGetSettingsDataFloat);
 AUTOGENERATE_FUNCTION(USettings,-1,execEmptySettingsData);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsData);
@@ -21429,6 +21378,7 @@ AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataBlob);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataDateTime);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataInt);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataFloat);
+AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataString);
 AUTOGENERATE_FUNCTION(UOnlineGameSearch,-1,execSortSearchResults);
 AUTOGENERATE_FUNCTION(USoundCue,-1,execGetCueDuration);
 AUTOGENERATE_FUNCTION(USurface,-1,execGetSurfaceHeight);
@@ -21729,7 +21679,7 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UOnlineStats::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("OnlineStats"), GEngineUOnlineStatsNatives); \
 	UOnlineStatsRead::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineStatsRead"), GEngineUOnlineStatsReadNatives); \
+
 	UOnlineStatsWrite::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("OnlineStatsWrite"), GEngineUOnlineStatsWriteNatives); \
 	UOnlineSubsystem::StaticClass(); \
@@ -22520,18 +22470,6 @@ FNativeFunctionLookup GEngineUOnlineStatsNatives[] =
 	{NULL, NULL}
 };
 
-FNativeFunctionLookup GEngineUOnlineStatsReadNatives[] = 
-{ 
-	MAP_NATIVE(UOnlineStatsRead, execGetRankForPlayer)
-	MAP_NATIVE(UOnlineStatsRead, execAddPlayer)
-	MAP_NATIVE(UOnlineStatsRead, execIsStatZero)
-	MAP_NATIVE(UOnlineStatsRead, execGetStatValueForPlayerAsString)
-	MAP_NATIVE(UOnlineStatsRead, execSetFloatStatValueForPlayer)
-	MAP_NATIVE(UOnlineStatsRead, execGetFloatStatValueForPlayer)
-	MAP_NATIVE(UOnlineStatsRead, execSetIntStatValueForPlayer)
-	MAP_NATIVE(UOnlineStatsRead, execGetIntStatValueForPlayer)
-	{NULL, NULL}
-};
 
 FNativeFunctionLookup GEngineUOnlineStatsWriteNatives[] = 
 { 
@@ -22647,6 +22585,7 @@ FNativeFunctionLookup GEngineUSettingsNatives[] =
 	MAP_NATIVE(USettings, execGetSettingsDataDateTime)
 	MAP_NATIVE(USettings, execGetSettingsDataBlob)
 	MAP_NATIVE(USettings, execGetSettingsDataInt)
+	MAP_NATIVE(USettings, execGetSettingsDataString)
 	MAP_NATIVE(USettings, execGetSettingsDataFloat)
 	MAP_NATIVE(USettings, execEmptySettingsData)
 	MAP_NATIVE(USettings, execSetSettingsData)
@@ -22654,6 +22593,7 @@ FNativeFunctionLookup GEngineUSettingsNatives[] =
 	MAP_NATIVE(USettings, execSetSettingsDataDateTime)
 	MAP_NATIVE(USettings, execSetSettingsDataInt)
 	MAP_NATIVE(USettings, execSetSettingsDataFloat)
+	MAP_NATIVE(USettings, execSetSettingsDataString)
 	{NULL, NULL}
 };
 
