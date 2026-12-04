@@ -1588,6 +1588,9 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 		Pawn->eventSetWalking( bShouldWalk );
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FVector GoalDelta = goal->Location - Pawn->Location;
+#endif
 	Pawn->bReducedSpeed = false;
 	Pawn->DesiredSpeed = Pawn->MaxDesiredSpeed;
 
@@ -1597,7 +1600,6 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 	{
 		Focus = viewfocus ? viewfocus : goal;
 	}
-	const UBOOL bAllowAdvancedTactics = TRUE;
 #else
 	MoveTarget = goal;
 	Focus = viewfocus ? viewfocus : goal;
@@ -1627,16 +1629,31 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 	}
 	else
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Pawn->setMoveTimer(GoalDelta);
+#else
 		FVector Move = goal->GetDestination( this ) - Pawn->Location;
 		Pawn->setMoveTimer(Move);
+#endif
 	}
 
 	SetDestinationPosition( MoveTarget->GetDestination( this ), (Pawn->Base == MoveTarget->Base) );
 	GetStateFrame()->LatentAction = AI_PollMoveToward;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bAdjusting = FALSE;
+	AdjustLoc = GetDestinationPosition();
+#else
 	SetAdjustLocation( GetDestinationPosition(), FALSE );
+#endif
 	Pawn->ClearSerpentine();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	bAdvancedTactics = bStrafe && ((PlayerReplicationInfo && PlayerReplicationInfo->bHasFlag) ||
+		bForceStrafe || GWorld->GetNetMode() != NM_Standalone ||
+		GWorld->GetTimeSeconds() - Pawn->LastRenderTime < 5.f || bSoaking);
+#else
 	bAdvancedTactics = bStrafe && bAllowAdvancedTactics && ( bForceStrafe || (GWorld->GetNetMode() != NM_Standalone) || (GWorld->GetTimeSeconds() - Pawn->LastRenderTime < 5.f) || bSoaking );
+#endif
 	bUsingPathLanes = FALSE;
 	LaneOffset = 0.f;
 
@@ -1645,7 +1662,9 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 	// based on the reachspec
 	ANavigationPoint *NavGoal = Cast<ANavigationPoint>(MoveTarget);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	FLOAT NewDestinationOffset = 0.f;
+#endif
 	CurrentPath = NULL;
 	NextRoutePath = NULL;
 	if ( NavGoal )
@@ -1683,7 +1702,11 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 				{
 					// Otherwise, reset destination in case move prep has changed MoveTarget
 					SetDestinationPosition( MoveTarget->GetDestination( this ) );
+#if UE3_RETAIL_NATIVE_LOOKUP
+					AdjustLoc = GetDestinationPosition();
+#else
 					SetAdjustLocation( GetDestinationPosition(), FALSE );
+#endif
 				}
 
 				FVector Dest = GetDestinationPosition();
@@ -1707,11 +1730,17 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 							}
 							if ( !StartFPN->CylinderComponent->LineCheck(Hit,Dest, Start,FVector(0.f,0.f,0.f),0) )
 							{
+#if UE3_RETAIL_NATIVE_LOOKUP
+								bAdjusting = TRUE;
+								AdjustLoc = Hit.Location;
+#else
 								SetAdjustLocation( Hit.Location, TRUE );
+#endif
 							}
 						}
 					}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					// if other AI pawns are using this path, use path lanes
 					if(ShouldUsePathLanes())
 					{
@@ -1773,7 +1802,7 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 							}
 						}
 					}// if ShouldUsePathLanes
-
+#endif
 				}
 			}
 		}
@@ -1790,13 +1819,22 @@ void AController::MoveToward(AActor* goal, AActor* viewfocus, FLOAT DesiredOffse
 			}
 			if( NavGoal != RouteGoal )
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				// Retail advances the stream here but uses only the requested offset.
+				appFrand();
+#else
 				NewDestinationOffset = (0.7f + 0.3f * appFrand()) * 
 											::Max(0.f, Pawn->NextPathRadius - Pawn->CylinderComponent->CollisionRadius);
+#endif
 			}
 		}
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Pawn->DestinationOffset = DesiredOffset;
+#else
 	Pawn->DestinationOffset = (DesiredOffset == 0.f) ? NewDestinationOffset : DesiredOffset;
+#endif
 	Pawn->NextPathRadius = 0.f;
 
 	if( !bPreparingMove )

@@ -20292,7 +20292,6 @@ public:
 	virtual INT defineFor( class ANavigationPoint *begin, class ANavigationPoint * dest, class APawn * Scout );
 	virtual INT CostFor(APawn* P);
 	virtual UBOOL CanBeSkipped( APawn* P );
-	virtual UBOOL PrepareForMove(AController * C);
 };
 
 class USwatTurnReachSpec : public UForcedReachSpec

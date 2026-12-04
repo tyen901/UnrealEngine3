@@ -157,50 +157,48 @@ class APlayerReplicationInfo : public AReplicationInfo
 public:
     //## BEGIN PROPS PlayerReplicationInfo
     FLOAT Score;
-    INT Deaths;
+    FLOAT Deaths;
     BYTE Ping;
-    BYTE TTSSpeaker;
+    BYTE PacketLoss;
+    AActor* PlayerLocationHint;
     INT NumLives;
     FStringNoInit PlayerName;
+    FStringNoInit PlayerAlias;
     FStringNoInit OldName;
-    INT PlayerID;
+    INT PlayerId;
     class ATeamInfo* Team;
+    INT TeamId;
     BITFIELD bAdmin:1;
+    BITFIELD bIsFemale:1;
     BITFIELD bIsSpectator:1;
     BITFIELD bOnlySpectator:1;
     BITFIELD bWaitingPlayer:1;
     BITFIELD bReadyToPlay:1;
     BITFIELD bOutOfLives:1;
     BITFIELD bBot:1;
+    BITFIELD bHasFlag:1;
     BITFIELD bHasBeenWelcomed:1;
     BITFIELD bIsInactive:1;
     BITFIELD bFromPreviousLevel:1;
+    BITFIELD bControllerVibrationAllowed:1;
     INT StartTime;
+    FStringNoInit StringDead;
     FStringNoInit StringSpectating;
     FStringNoInit StringUnknown;
     INT Kills;
-    class UClass* GameMessageClass;
+    UClass* GameMessageClass;
     FLOAT ExactPing;
     FStringNoInit SavedNetworkAddress;
-    struct FUniqueNetId UniqueId;
-    FName SessionName;
-    struct FAutomatedTestingDatum AutomatedTestingData;
-    INT StatConnectionCounts;
-    INT StatPingTotals;
-    INT StatPingMin;
-    INT StatPingMax;
-    INT StatPKLTotal;
-    INT StatPKLMin;
-    INT StatPKLMax;
-    INT StatMaxInBPS;
-    INT StatAvgInBPS;
-    INT StatMaxOutBPS;
-    INT StatAvgOutBPS;
-    class UTexture2D* Avatar;
+    FUniqueNetId UniqueId;
+    FAutomatedTestingDatum AutomatedTestingData;
     //## END PROPS PlayerReplicationInfo
 
     void UpdatePing(FLOAT TimeStamp);
     virtual BYTE GetTeamNum();
+    virtual FString GetPlayerAlias();
+    UBOOL AreUniqueNetIdsEqual(APlayerReplicationInfo* OtherPRI) const;
+    DECLARE_FUNCTION(execGetPlayerAlias);
+    DECLARE_FUNCTION(execAreUniqueNetIdsEqual);
     DECLARE_FUNCTION(execUpdatePing)
     {
         P_GET_FLOAT(TimeStamp);
@@ -217,6 +215,9 @@ public:
 	// AActor interface.
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
 };
+
+static_assert(offsetof(APlayerReplicationInfo, TeamId) == 0x200);
+static_assert(offsetof(APlayerReplicationInfo, StartTime) == 0x208);
 
 class ATeamInfo : public AReplicationInfo
 {

@@ -19,6 +19,11 @@ static_assert(offsetof(UReachSpec, CollisionHeight) == 0x6c);
 static_assert(offsetof(UReachSpec, reachFlags) == 0x70);
 static_assert(offsetof(UReachSpec, ForcedPathSizeName) == 0x8c);
 static_assert(offsetof(UReachSpec, BlockedBy) == 0x94);
+static_assert(sizeof(UForcedReachSpec) == 0x98);
+static_assert(sizeof(USlotToSlotReachSpec) == 0x9c);
+static_assert(sizeof(USwatTurnReachSpec) == 0x9c);
+static_assert(offsetof(USlotToSlotReachSpec, SpecDirection) == 0x98);
+static_assert(offsetof(USwatTurnReachSpec, SpecDirection) == 0x98);
 
 namespace
 {
@@ -297,6 +302,7 @@ UBOOL USlotToSlotReachSpec::CanBeSkipped( APawn* P )
 	return TRUE;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** overridden to not try and do any workaround stuff since this is a fixed slot-to-slot spec.. if there's something in our way, just bail */
 UBOOL USlotToSlotReachSpec::PrepareForMove(AController* C)
 {
@@ -332,6 +338,7 @@ UBOOL USlotToSlotReachSpec::PrepareForMove(AController* C)
 
 	return bResult;
 }
+#endif
 
 INT UMantleReachSpec::CostFor(APawn* P)
 {
@@ -492,7 +499,13 @@ UBOOL UReachSpec::PrepareForMove(AController* C)
 													FVector(CollisionRadius, CollisionRadius, CollisionHeight - StepAdjustment), TRACE_Pawns | TRACE_Others | TRACE_Blocking, C->Pawn );
 		for (FCheckResult* CheckHit = Hits; CheckHit != NULL && !bResult; CheckHit = CheckHit->GetNext())
 		{
-			if ( CheckHit->Actor != NULL && !CheckHit->Actor->IsStatic() && !C->ShouldIgnoreNavigationBlockingFor(CheckHit->Actor) && CheckHit->Actor != Start && CheckHit->Actor != End &&
+			if ( CheckHit->Actor != NULL &&
+#if UE3_RETAIL_NATIVE_LOOKUP
+				CheckHit->Actor->bBlocksNavigation &&
+#else
+				!CheckHit->Actor->IsStatic() && !C->ShouldIgnoreNavigationBlockingFor(CheckHit->Actor) &&
+#endif
+				CheckHit->Actor != Start && CheckHit->Actor != End &&
 				(Dir | (CheckHit->Actor->Location - Start->Location).SafeNormal()) > KINDA_SMALL_NUMBER )
 			{
 				ANavigationPoint* WorkaroundEnd = End.Nav();
@@ -508,8 +521,12 @@ UBOOL UReachSpec::PrepareForMove(AController* C)
 					{
 						if (!C->eventHandlePathObstruction(CheckHit->Actor))
 						{
+#if UE3_RETAIL_NATIVE_LOOKUP
+							C->MoveTimer = -1.f;
+#else
 							debugfSuppressed(NAME_DevPath, TEXT("AI goal %s obstructed by bBlocksNavigation Actor %s"), *End->GetName(), *CheckHit->Actor->GetName());
 							C->FailMove();
+#endif
 							BlockedBy = CheckHit->Actor;
 						}
 						bResult = TRUE;
@@ -576,7 +593,11 @@ UBOOL UReachSpec::PrepareForMove(AController* C)
 						// we failed to find a way around
 						if (!C->eventHandlePathObstruction(CheckHit->Actor))
 						{
+#if UE3_RETAIL_NATIVE_LOOKUP
+							C->MoveTimer = -1.f;
+#else
 							C->FailMove();
+#endif
 							BlockedBy = CheckHit->Actor;
 						}
 						bResult = TRUE;
