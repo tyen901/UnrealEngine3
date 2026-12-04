@@ -47,6 +47,20 @@ extern "C" int test_main(int argc, char ** argp)
 
 #if _WINDOWS
 #include "WindowsStructuredException.h"
+#if UE3_RETAIL_TD
+#include "WindowsProcess.h"
+
+namespace
+{
+UBOOL GRetailRelaunchOnExit = FALSE;
+}
+
+void UE3::Platform::RequestRetailRelaunch()
+{
+	GIsRequestingExit = TRUE;
+	GRetailRelaunchOnExit = TRUE;
+}
+#endif
 
 extern TCHAR MiniDumpFilenameW[1024];
 extern INT CreateMiniDump( LPEXCEPTION_POINTERS ExceptionInfo );
@@ -549,6 +563,13 @@ INT WINAPI WinMain( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, INT n
 #if !SHIPPING_PC_GAME && !CONSOLE
 	// Release the named mutex again now that we are done.
 	ReleaseNamedMutex();
+#endif
+
+#if UE3_RETAIL_TD
+	if (GRetailRelaunchOnExit)
+	{
+		UE3::Platform::RestartWindowsProcess(UE3::Launch::MakeRestartCommandLine(::GetCommandLineW()));
+	}
 #endif
 
 	// pause if we should

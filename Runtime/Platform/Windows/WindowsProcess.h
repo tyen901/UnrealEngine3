@@ -7,6 +7,12 @@ struct _EXCEPTION_POINTERS;
 
 namespace UE3::Platform
 {
+void RestartWindowsProcess(std::wstring_view CommandLine);
+
+#if UE3_RETAIL_TD
+void RequestRetailRelaunch();
+#endif
+
 struct WindowsCrashDumpPaths
 {
     std::wstring Unicode;

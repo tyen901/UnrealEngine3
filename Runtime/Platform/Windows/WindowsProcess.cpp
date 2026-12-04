@@ -151,7 +151,7 @@ void WindowsProcessHost::ReleaseInstance() noexcept
     }
 }
 
-void WindowsProcessHost::RestartWithCommandLine(std::wstring_view CommandLine)
+void RestartWindowsProcess(std::wstring_view CommandLine)
 {
     STARTUPINFOW Startup;
     PROCESS_INFORMATION Child;
@@ -162,6 +162,11 @@ void WindowsProcessHost::RestartWithCommandLine(std::wstring_view CommandLine)
         ::CloseHandle(Child.hThread);
         ::CloseHandle(Child.hProcess);
     }
+}
+
+void WindowsProcessHost::RestartWithCommandLine(std::wstring_view CommandLine)
+{
+    RestartWindowsProcess(CommandLine);
 }
 
 void WindowsProcessHost::PauseBeforeExit()
