@@ -3392,9 +3392,11 @@ public:
     FLOAT BlendDownPerc;
     TArrayNoInit<FLOAT> Constraints;
     BITFIELD bUseAcceleration:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT BlendUpDelay;
     FLOAT BlendDownDelay;
     FLOAT BlendDelayRemaining;
+#endif
     //## END PROPS AnimNodeBlendBySpeed
 
     DECLARE_CLASS(UAnimNodeBlendBySpeed,UAnimNodeBlendList,0,Engine)

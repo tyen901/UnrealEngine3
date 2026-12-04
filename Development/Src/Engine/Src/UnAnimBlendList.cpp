@@ -5,8 +5,13 @@
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UAnimNodeBlendList);
+IMPLEMENT_CLASS(UAnimNodeBlendBySpeed);
 
 static_assert(sizeof(UAnimNodeBlendList) == 0xe4);
+static_assert(sizeof(UAnimNodeBlendBySpeed) == 0x108);
+static_assert(offsetof(UAnimNodeBlendBySpeed, Speed) == 0xe4);
+static_assert(offsetof(UAnimNodeBlendBySpeed, LastChannel) == 0xe8);
+static_assert(offsetof(UAnimNodeBlendBySpeed, Constraints) == 0xf8);
 static_assert(offsetof(UAnimNodeBlendList, TargetWeight) == 0xcc);
 static_assert(offsetof(UAnimNodeBlendList, BlendTimeToGo) == 0xd8);
 static_assert(offsetof(UAnimNodeBlendList, ActiveChildIndex) == 0xdc);
@@ -110,5 +115,67 @@ void UAnimNodeBlendList::OnRemoveChild(INT)
 {
 	RenameChildConnectors();
 	ResetTargetWeights();
+}
+
+void UAnimNodeBlendBySpeed::OnBecomeRelevant()
+{
+	Super::OnBecomeRelevant();
+	LastChannel = INDEX_NONE;
+}
+
+void UAnimNodeBlendBySpeed::TickAnim(FLOAT DeltaSeconds)
+{
+	const INT NumChannels = Children.Num();
+	if (NumChannels >= 2 && Constraints.Num() >= NumChannels)
+	{
+		Speed = CalcSpeed();
+		INT Channel = 0;
+		while (Channel < NumChannels - 1 && Speed > Constraints(Channel))
+		{
+			++Channel;
+		}
+
+		if (Channel > 0)
+		{
+			const FLOAT LowerBound = Constraints(Channel - 1);
+			const FLOAT Ratio = (Speed - LowerBound) / (Constraints(Channel) - LowerBound);
+			if (Ratio <= BlendDownPerc)
+			{
+				--Channel;
+			}
+		}
+		if (Channel != LastChannel)
+		{
+			SetActiveChild(Channel, Channel < LastChannel ? BlendDownTime : BlendUpTime);
+			LastChannel = Channel;
+		}
+	}
+	Super::TickAnim(DeltaSeconds);
+}
+
+FLOAT UAnimNodeBlendBySpeed::CalcSpeed()
+{
+	const AActor* Owner = SkelComponent ? SkelComponent->GetOwner() : NULL;
+	if (!Owner)
+	{
+		return Speed;
+	}
+	return bUseAcceleration ? Owner->Acceleration.Size() : Owner->Velocity.Size();
+}
+
+FLOAT UAnimNodeBlendBySpeed::GetSliderPosition(INT, INT)
+{
+	// The retail editor reports the ratio in this direction.
+	return (Constraints.Last() * 1.1f) / Speed;
+}
+
+void UAnimNodeBlendBySpeed::HandleSliderMove(INT, INT, FLOAT NewSliderValue)
+{
+	Speed = (Constraints.Last() * NewSliderValue) * 1.1f;
+}
+
+FString UAnimNodeBlendBySpeed::GetSliderDrawValue(INT)
+{
+	return FString::Printf(TEXT("%3.2f"), Speed);
 }
 #endif

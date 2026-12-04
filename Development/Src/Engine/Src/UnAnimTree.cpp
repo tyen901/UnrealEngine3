@@ -20,7 +20,9 @@ IMPLEMENT_CLASS(UAnimNodeRandom);
 IMPLEMENT_CLASS(UAnimNodeBlendDirectional);
 IMPLEMENT_CLASS(UAnimNodeBlendByPosture);
 IMPLEMENT_CLASS(UAnimNodeBlendByPhysics);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UAnimNodeBlendBySpeed);
+#endif
 IMPLEMENT_CLASS(UAnimNodeBlendByBase);
 IMPLEMENT_CLASS(UAnimNodeMirror);
 IMPLEMENT_CLASS(UAnimNodeBlendMultiBone);
@@ -2132,6 +2134,7 @@ void UAnimNodeBlendByPosture::TickAnim(FLOAT DeltaSeconds)
 /**
  * Resets the last channel on becoming active.	
  */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeBlendBySpeed::OnBecomeRelevant()
 {
 	Super::OnBecomeRelevant();
@@ -2249,6 +2252,8 @@ FLOAT UAnimNodeBlendBySpeed::CalcSpeed()
 		return Speed;
 	}
 }
+#endif
+
 
 ///////////////////////////////////////
 ////////// UAnimNodeMirror ////////////

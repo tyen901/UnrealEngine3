@@ -450,6 +450,7 @@ FString UAnimNodeBlend::GetSliderDrawValue(INT SliderIndex)
 	AnimNodeBlendBySpeed
 -----------------------------------------------------------------------------*/
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 FLOAT UAnimNodeBlendBySpeed::GetSliderPosition(INT SliderIndex, INT ValueIndex)
 {
 	check(0 == SliderIndex && 0 == ValueIndex);
@@ -469,6 +470,7 @@ FString UAnimNodeBlendBySpeed::GetSliderDrawValue(INT SliderIndex)
 	check(0 == SliderIndex);
 	return FString::Printf( TEXT("%3.2f"), Speed );
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UAnimNodeBlendDirectional
