@@ -1,11 +1,10 @@
 #pragma once
 
 class WxModeBar;
+class UEdModeComponent;
 
 namespace UE3::RetailUnrealEd
 {
-class FEdMode;
-
 enum EEditorMode
 {
 	EM_None,
@@ -15,6 +14,38 @@ enum EEditorMode
 	EM_InterpEdit,
 	EM_Texture,
 	EM_CoverEdit
+};
+
+class FModeTool;
+class FToolSettings
+{
+public:
+	virtual ~FToolSettings() = default;
+};
+
+class FEdMode : public FSerializableObject
+{
+public:
+	FEdMode(EEditorMode InID, const TCHAR* InDescription);
+	~FEdMode() override;
+	EEditorMode GetID() const { return ID; }
+
+	virtual void Enter();
+	virtual void Exit();
+	void Serialize(FArchive& Ar) override;
+
+	FToolSettings* Settings;
+	FString Description;
+	void* BitmapOn;
+	void* BitmapOff;
+	UEdModeComponent* Component;
+	WxModeBar* ModeBar;
+	EAxis CurrentWidgetAxis;
+	TArray<FModeTool*> Tools;
+	FModeTool* CurrentTool;
+
+private:
+	EEditorMode ID;
 };
 
 class FEditorModeTools : public FCallbackEventDevice
@@ -28,7 +59,10 @@ public:
 	void Init();
 	void SetModeBar(EEditorMode Mode, WxModeBar* ModeBar);
 	void AddInterpEditMode();
+	void AddGeometryMode();
 	EEditorMode GetCurrentModeID() const;
+	FEdMode* GetCurrentMode() const { return CurrentMode; }
+	FEdMode* FindMode(EEditorMode Mode) const;
 	void SetCurrentMode(EEditorMode Mode);
 	void SaveConfig();
 

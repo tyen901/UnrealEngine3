@@ -1,5 +1,5 @@
 #include "Editor.h"
-#include "RetailEditorModes.h"
+#include "../Inc/RetailEditorModes.h"
 
 namespace UE3::RetailUnrealEd
 {
@@ -24,12 +24,33 @@ FEditorModeTools::FEditorModeTools()
 FEditorModeTools::~FEditorModeTools()
 {
 	GCallbackEvent->UnregisterAll(this);
+	for (INT Index = 0; Index < Modes.Num(); ++Index)
+	{
+		delete Modes(Index);
+	}
 }
 
 FEditorModeTools& GEditorModeTools()
 {
 	static FEditorModeTools* Modes = new FEditorModeTools;
 	return *Modes;
+}
+
+FEdMode* FEditorModeTools::FindMode(EEditorMode Mode) const
+{
+	for (INT Index = 0; Index < Modes.Num(); ++Index)
+	{
+		if (Modes(Index)->GetID() == Mode)
+		{
+			return Modes(Index);
+		}
+	}
+	return NULL;
+}
+
+EEditorMode FEditorModeTools::GetCurrentModeID() const
+{
+	return CurrentMode ? CurrentMode->GetID() : EM_None;
 }
 
 void FEditorModeTools::SaveConfig()

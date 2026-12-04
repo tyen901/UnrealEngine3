@@ -10,6 +10,8 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+namespace UE3::RetailUnrealEd { class FEdMode; }
+
 class UEditorComponent : public UPrimitiveComponent
 {
 	DECLARE_CLASS_NOEXPORT(UEditorComponent, UPrimitiveComponent, 0, Editor)
@@ -43,6 +45,7 @@ private:
 class UEdModeComponent : public UEditorComponent
 {
 	DECLARE_CLASS_NOEXPORT(UEdModeComponent, UEditorComponent, 0, Editor)
+	friend class UE3::RetailUnrealEd::FEdMode;
 };
 
 #else

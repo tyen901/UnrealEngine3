@@ -12543,12 +12543,23 @@ class AKeypoint : public AActor
 {
 public:
     //## BEGIN PROPS Keypoint
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     class USpriteComponent* SpriteComp;
+#endif
     //## END PROPS Keypoint
 
     DECLARE_ABSTRACT_CLASS(AKeypoint,AActor,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AKeypoint)
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+class AClipMarker : public AKeypoint
+{
+public:
+    DECLARE_CLASS(AClipMarker,AKeypoint,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(AClipMarker)
+};
+#endif
 
 class ATargetPoint : public AKeypoint
 {
@@ -23165,7 +23176,9 @@ VERIFY_CLASS_SIZE_NODIE(AWeapon)
 VERIFY_CLASS_OFFSET_NODIE(AInventoryManager,InventoryManager,InventoryChain)
 VERIFY_CLASS_OFFSET_NODIE(AInventoryManager,InventoryManager,PendingFire)
 VERIFY_CLASS_SIZE_NODIE(AInventoryManager)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 VERIFY_CLASS_OFFSET_NODIE(AKeypoint,Keypoint,SpriteComp)
+#endif
 VERIFY_CLASS_SIZE_NODIE(AKeypoint)
 #if WITH_EDITORONLY_DATA
 VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnSpriteTexture)

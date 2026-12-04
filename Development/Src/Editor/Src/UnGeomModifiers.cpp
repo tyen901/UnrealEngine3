@@ -1,8 +1,15 @@
+#include "EnginePrivate.h"
+#include "../../UnrealEd/Inc/Editor.h"
+#include "../../UnrealEd/Inc/UnEdTran.h"
+#include "BSPOps.h"
+#include "../Inc/RetailGeometryMode.h"
 
-#include "EditorPrivate.h"
+namespace UE3::RetailUnrealEd
+{
 
 IMPLEMENT_CLASS(UGeomModifier)
 IMPLEMENT_CLASS(UGeomModifier_Edit)
+IMPLEMENT_CLASS(UGeomModifier_Clip)
 IMPLEMENT_CLASS(UGeomModifier_Extrude)
 IMPLEMENT_CLASS(UGeomModifier_Lathe)
 IMPLEMENT_CLASS(UGeomModifier_Delete)
@@ -17,14 +24,41 @@ IMPLEMENT_CLASS(UGeomModifier_Weld)
 	UGeomModifier
 ------------------------------------------------------------------------------*/
 
-UBOOL UGeomModifier::InputDelta(FEditorLevelViewportClient* InViewportClient,FChildViewport* InViewport,FVector& InDrag,FRotator& InRot,FVector& InScale)
+UBOOL UGeomModifier::InputKey(FEditorLevelViewportClient*, FViewport*, FName, EInputEvent)
 {
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	FModeTool_GeometryModify* tool = (FModeTool_GeometryModify*)mode->GetCurrentTool();
+	return FALSE;
+}
 
-	if( !bInitialized )
+UBOOL UGeomModifier::Supports(INT)
+{
+	return TRUE;
+}
+
+void UGeomModifier::Initialize()
+{
+}
+
+UBOOL UGeomModifier::OnApply()
+{
+	return FALSE;
+}
+
+UBOOL UGeomModifier::Apply()
+{
+	if (!GetActiveGeometryMode())
 	{
-		if( !((FGeometryToolSettings*)mode->GetSettings())->bAffectWidgetOnly )
+		return FALSE;
+	}
+	return OnApply();
+}
+
+UBOOL UGeomModifier::InputDelta(FEditorLevelViewportClient* InViewportClient,FViewport* InViewport,FVector& InDrag,FRotator& InRot,FVector& InScale)
+{
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+
+	if( mode && !bInitialized )
+	{
+		if( !mode->GetSettings()->bAffectWidgetOnly )
 		{
 			Initialize();
 		}
@@ -34,9 +68,9 @@ UBOOL UGeomModifier::InputDelta(FEditorLevelViewportClient* InViewportClient,FCh
 	return 0;
 }
 
-void UGeomModifier::GeomError( FString InMsg )
+void UGeomModifier::GeomError(const FString& Message) const
 {
-	appMsgf( 0, *FString::Printf( TEXT("Modifier (%s) : %s"), *GetModifierDescription(), *InMsg ) );
+	appMsgf(AMT_OK, *FString::Printf(TEXT("Modifier (%s) : %s"), *GetModifierDescription(), *Message));
 }
 
 UBOOL UGeomModifier::StartModify()
@@ -48,14 +82,14 @@ UBOOL UGeomModifier::StartModify()
 
 UBOOL UGeomModifier::EndModify()
 {
-	GCallback->Send( CALLBACK_RedrawAllViewports );
+	GCallbackEvent->Send( CALLBACK_RedrawAllViewports );
 
 	return 1;
 }
 
 void UGeomModifier::StartTrans()
 {
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
+	FEdModeGeometry* mode = GetActiveGeometryMode();
 
 	// Record the current selection list into the selected brushes so that inf
 
@@ -78,7 +112,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Vertex;
 				gs->Index = v;
 				gs->SelectionIndex = gv->GetSelectionIndex();
-				gs->SelStrength = gv->SelStrength;
+
 			}
 		}
 		for( INT e = 0 ; e < go->EdgePool.Num() ; ++e )
@@ -90,7 +124,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Edge;
 				gs->Index = e;
 				gs->SelectionIndex = ge->GetSelectionIndex();
-				gs->SelStrength = ge->SelStrength;
+
 			}
 		}
 		for( INT p = 0 ; p < go->PolyPool.Num() ; ++p )
@@ -102,7 +136,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Poly;
 				gs->Index = p;
 				gs->SelectionIndex = gp->GetSelectionIndex();
-				gs->SelStrength = gp->SelStrength;
+
 			}
 		}
 	}
@@ -136,16 +170,15 @@ void UGeomModifier::EndTrans()
 	UGeomModifier_Edit
 ------------------------------------------------------------------------------*/
 
-UBOOL UGeomModifier_Edit::InputDelta(FEditorLevelViewportClient* InViewportClient,FChildViewport* InViewport,FVector& InDrag,FRotator& InRot,FVector& InScale)
+UBOOL UGeomModifier_Edit::InputDelta(FEditorLevelViewportClient* InViewportClient,FViewport* InViewport,FVector& InDrag,FRotator& InRot,FVector& InScale)
 {
 	if( UGeomModifier::InputDelta( InViewportClient, InViewport, InDrag, InRot, InScale ) )
 	{
 		return 1;
 	}
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	FModeTool_GeometryModify* tool = (FModeTool_GeometryModify*)mode->GetCurrentTool();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	TArray<FGeomVertex*> VertexList;
 
@@ -253,34 +286,35 @@ void UGeomModifier_Extrude::Initialize()
 {
 	UGeomModifier::Initialize();
 
-	Apply( GEditor->Constraints.GetGridSize(), 1 );
+	Extrude(GEditor->Constraints.GetGridSize(), 1);
 }
 
-void UGeomModifier_Extrude::Apply()
+UBOOL UGeomModifier_Extrude::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
+	FEdModeGeometry* mode = GetActiveGeometryMode();
 
 	// When applying via the keyboard, we force the local coordinate system.
 
-	ECoordSystem SaveCS = GEditorModeTools.CoordSystem;
-	GEditorModeTools.CoordSystem = COORD_Local;
+	ECoordSystem SaveCS = GEditorModeTools().CoordSystem;
+	GEditorModeTools().CoordSystem = COORD_Local;
 
-	mode->ModifierWindow->PropertyWindow->FinalizeValues();
-	Apply( Length, Segments );
+	
+	Extrude(Length, Segments);
 
-	GEditorModeTools.CoordSystem = SaveCS;
+	GEditorModeTools().CoordSystem = SaveCS;
 
 	EndModify();
 
 	EndTrans();
+	return TRUE;
 }
 
-void UGeomModifier_Extrude::Apply( int InLength, int InSegments )
+void UGeomModifier_Extrude::Extrude(INT InLength, INT InSegments)
 {
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	// Force user input to be valid
 
@@ -312,13 +346,13 @@ void UGeomModifier_Extrude::Apply( int InLength, int InSegments )
 							Selections.AddItem( p );
 							FPoly OldPoly = *gp->GetActualPoly();
 
-							FVector Normal = mode->GetWidgetNormalFromCurrentAxis( gp );
+							FVector Normal = gp->Normal;
 
 							// Move the existing poly along the normal by InLength units.
 
-							for( INT v = 0 ; v < gp->GetActualPoly()->NumVertices ; ++v )
+							for( INT v = 0 ; v < gp->GetActualPoly()->Vertices.Num() ; ++v )
 							{
-								FVector* vtx = &gp->GetActualPoly()->Vertex[v];
+								FVector* vtx = &gp->GetActualPoly()->Vertices(v);
 
 								*vtx += Normal * InLength;
 							}
@@ -327,21 +361,21 @@ void UGeomModifier_Extrude::Apply( int InLength, int InSegments )
 
 							// Create new polygons to connect the existing one back to the brush
 
-							for( INT v = 0 ; v < OldPoly.NumVertices ; ++v )
+							for( INT v = 0 ; v < OldPoly.Vertices.Num() ; ++v )
 							{
 								// Create new polygons from the edges of the old one
 
-								FVector v0 = OldPoly.Vertex[v],
-									v1 = OldPoly.Vertex[ v+1 == OldPoly.NumVertices ? 0 : v+1 ];
+								FVector v0 = OldPoly.Vertices(v),
+									v1 = OldPoly.Vertices( v+1 == OldPoly.Vertices.Num() ? 0 : v+1 );
 
 								FPoly* NewPoly = new( gp->GetParentObject()->GetActualBrush()->Brush->Polys->Element )FPoly();
 
 								NewPoly->Init();
-								NewPoly->Vertex[0] = v0;
-								NewPoly->Vertex[1] = v1;
-								NewPoly->Vertex[2] = v1 + (Normal * InLength);
-								NewPoly->Vertex[3] = v0 + (Normal * InLength);
-								NewPoly->NumVertices = 4;
+								NewPoly->Vertices.AddItem(v0);
+								NewPoly->Vertices.AddItem(v1);
+								NewPoly->Vertices.AddItem(v1 + (Normal * InLength));
+								NewPoly->Vertices.AddItem(v0 + (Normal * InLength));
+
 
 								NewPoly->Normal = FVector(0,0,0);
 								NewPoly->Base = v0;
@@ -387,34 +421,35 @@ void UGeomModifier_Lathe::Initialize()
 {
 	UGeomModifier::Initialize();
 
-	Apply( TotalSegments, Segments, (EAxis)Axis );
+	Lathe(TotalSegments, Segments, static_cast<EAxis>(Axis));
 }
 
-void UGeomModifier_Lathe::Apply()
+UBOOL UGeomModifier_Lathe::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
+	FEdModeGeometry* mode = GetActiveGeometryMode();
 
 	// When applying via the keyboard, we force the local coordinate system.
 
-	ECoordSystem SaveCS = GEditorModeTools.CoordSystem;
-	GEditorModeTools.CoordSystem = COORD_Local;
+	ECoordSystem SaveCS = GEditorModeTools().CoordSystem;
+	GEditorModeTools().CoordSystem = COORD_Local;
 
-	mode->ModifierWindow->PropertyWindow->FinalizeValues();
-	Apply( TotalSegments, Segments, (EAxis)Axis );
+	
+	Lathe(TotalSegments, Segments, static_cast<EAxis>(Axis));
 
-	GEditorModeTools.CoordSystem = SaveCS;
+	GEditorModeTools().CoordSystem = SaveCS;
 
 	EndModify();
 
 	EndTrans();
+	return TRUE;
 }
 
-void UGeomModifier_Lathe::Apply( int InTotalSegments, int InSegments, EAxis InAxis )
+void UGeomModifier_Lathe::Lathe(INT InTotalSegments, INT InSegments, EAxis InAxis)
 {
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	// Force user input to be valid
 
@@ -468,13 +503,13 @@ void UGeomModifier_Lathe::Apply( int InTotalSegments, int InSegments, EAxis InAx
 									break;
 							}
 
-							for( INT v = 0 ; v < OldPoly.NumVertices ; ++v )
+							for( INT v = 0 ; v < OldPoly.Vertices.Num() ; ++v )
 							{
-								FVector Wk = go->GetActualBrush()->LocalToWorld().TransformFVector( OldPoly.Vertex[v] );
+								FVector Wk = go->GetActualBrush()->LocalToWorld().TransformFVector( OldPoly.Vertices(v) );
 
-								Wk -= GEditorModeTools.SnappedLocation;
+								Wk -= GEditorModeTools().SnappedLocation;
 								Wk = matrix.TransformFVector( Wk );
-								Wk += GEditorModeTools.SnappedLocation;
+								Wk += GEditorModeTools().SnappedLocation;
 
 								Wk = go->GetActualBrush()->WorldToLocal().TransformFVector( Wk );
 
@@ -486,22 +521,21 @@ void UGeomModifier_Lathe::Apply( int InTotalSegments, int InSegments, EAxis InAx
 
 						for( INT s = 0 ; s < InSegments ; ++s )
 						{
-							for( INT v = 0 ; v < OldPoly.NumVertices ; ++v )
+							for( INT v = 0 ; v < OldPoly.Vertices.Num() ; ++v )
 							{
 								FPoly* NewPoly = new( go->GetActualBrush()->Brush->Polys->Element )FPoly();
 								NewPoly->Init();
 
-								INT idx0 = (s * OldPoly.NumVertices) + v;
-								INT idx1 = (s * OldPoly.NumVertices) + ((v+1 < OldPoly.NumVertices) ? v+1 : 0);
-								INT idx2 = idx1 + OldPoly.NumVertices;
-								INT idx3 = idx0 + OldPoly.NumVertices;
+								INT idx0 = (s * OldPoly.Vertices.Num()) + v;
+								INT idx1 = (s * OldPoly.Vertices.Num()) + ((v+1 < OldPoly.Vertices.Num()) ? v+1 : 0);
+								INT idx2 = idx1 + OldPoly.Vertices.Num();
+								INT idx3 = idx0 + OldPoly.Vertices.Num();
 
-								NewPoly->Vertex[0] = Vertices( idx0 );
-								NewPoly->Vertex[1] = Vertices( idx1 );
-								NewPoly->Vertex[2] = Vertices( idx2 );
-								NewPoly->Vertex[3] = Vertices( idx3 );
+								NewPoly->Vertices.AddItem(Vertices( idx0 ));
+								NewPoly->Vertices.AddItem(Vertices( idx1 ));
+								NewPoly->Vertices.AddItem(Vertices( idx2 ));
+								NewPoly->Vertices.AddItem(Vertices( idx3 ));
 
-								NewPoly->NumVertices = 4;
 
 							}
 						}
@@ -513,12 +547,11 @@ void UGeomModifier_Lathe::Apply( int InTotalSegments, int InSegments, EAxis InAx
 							FPoly* NewPoly = new( go->GetActualBrush()->Brush->Polys->Element )FPoly();
 							NewPoly->Init();
 
-							for( INT v = 0 ; v < OldPoly.NumVertices ; ++v )
+							for( INT v = 0 ; v < OldPoly.Vertices.Num() ; ++v )
 							{
-								NewPoly->Vertex[v] = Vertices( Vertices.Num() - OldPoly.NumVertices + v );
+								NewPoly->Vertices.AddItem(Vertices(Vertices.Num() - OldPoly.Vertices.Num() + v));
 							}
 
-							NewPoly->NumVertices = OldPoly.NumVertices;
 
 							NewPoly->Normal = FVector(0,0,0);
 							NewPoly->Base = Vertices(0);
@@ -568,12 +601,12 @@ UBOOL UGeomModifier_Delete::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Delete::Apply()
+UBOOL UGeomModifier_Delete::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	for( INT o = 0 ; o < mode->GeomObjects.Num() ; ++o )
 	{
@@ -629,6 +662,7 @@ void UGeomModifier_Delete::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -646,12 +680,12 @@ UBOOL UGeomModifier_Create::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Create::Apply()
+UBOOL UGeomModifier_Create::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -687,10 +721,9 @@ void UGeomModifier_Create::Apply()
 					{
 						FGeomVertex* gv = Verts(x);
 
-						NewPoly->Vertex[x] = *gv;
+						NewPoly->Vertices.AddItem(*gv);
 					}
 
-					NewPoly->NumVertices = Verts.Num();
 
 					NewPoly->Normal = FVector(0,0,0);
 					NewPoly->Base = *Verts(0);
@@ -706,6 +739,7 @@ void UGeomModifier_Create::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -723,12 +757,12 @@ UBOOL UGeomModifier_Flip::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Flip::Apply()
+UBOOL UGeomModifier_Flip::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -758,6 +792,7 @@ void UGeomModifier_Flip::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -776,12 +811,12 @@ UBOOL UGeomModifier_Split::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Split::Apply()
+UBOOL UGeomModifier_Split::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -927,28 +962,18 @@ void UGeomModifier_Split::Apply()
 
 							// Give the polygon a new set of vertices which includes the new vertex from the middle of the split edge.
 
-							Poly->NumVertices = 0;
+							Poly->Vertices.Empty();
 
 							for( INT i = 0 ; i < gp->EdgeIndices.Num() ; ++i )
 							{
 								FGeomEdge* ge = &go->EdgePool( gp->EdgeIndices(i) );
 
-								Poly->Vertex[ Poly->NumVertices ] = go->VertexPool( ge->VertexIndices[0] );
-								Poly->NumVertices++;
+								Poly->Vertices.AddItem(go->VertexPool( ge->VertexIndices[0] ));
 
 								if( ge->IsSame( &Edges(s) ) )
 								{
-									Poly->Vertex[ Poly->NumVertices ] = ge->Mid;
-									Poly->NumVertices++;
+									Poly->Vertices.AddItem(ge->Mid);
 								}
-							}
-
-							// If there are too many vertices, split the polygon in half.
-
-							if( Poly->NumVertices >= FPoly::VERTEX_THRESHOLD )
-							{
-								FPoly* NewPoly = new( PolyToSplit->GetParentObject()->GetActualBrush()->Brush->Polys->Element )FPoly();
-								Poly->SplitInHalf( NewPoly );
 							}
 
 							Poly->Fix();
@@ -1004,6 +1029,7 @@ void UGeomModifier_Split::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -1021,12 +1047,12 @@ UBOOL UGeomModifier_Triangulate::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Triangulate::Apply()
+UBOOL UGeomModifier_Triangulate::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -1067,7 +1093,9 @@ void UGeomModifier_Triangulate::Apply()
 
 				for( INT p = 0 ; p < PolyList.Num() ; ++p )
 				{
-					PolyList(p).Triangulate( go->GetActualBrush() );
+					TArray<FPoly> Triangles;
+					PolyList(p).Triangulate(go->GetActualBrush(), Triangles);
+					go->GetActualBrush()->Brush->Polys->Element.Append(Triangles);
 				}
 			}
 		}
@@ -1079,6 +1107,7 @@ void UGeomModifier_Triangulate::Apply()
 	EndTrans();	
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -1096,12 +1125,12 @@ UBOOL UGeomModifier_Turn::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Turn::Apply()
+UBOOL UGeomModifier_Turn::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -1125,11 +1154,11 @@ void UGeomModifier_Turn::Apply()
 						FGeomPoly* gp = &go->PolyPool( ge->ParentPolyIndices(p) );
 						FPoly* Poly = gp->GetActualPoly();
 
-						if( Poly->NumVertices != 3 )
+						if( Poly->Vertices.Num() != 3 )
 						{
 							GeomError( TEXT("The polygons on each side of the edge you want to turn must be triangles." ) );
 							EndTrans();
-							return;
+							return FALSE;
 						}
 					}
 				}
@@ -1168,17 +1197,17 @@ void UGeomModifier_Turn::Apply()
 							idx2 = 1;
 						}
 
-						Quad.AddItem( Poly->Vertex[idx0] );
-						Quad.AddItem( Poly->Vertex[idx2] );
-						Quad.AddItem( Poly->Vertex[idx1] );
+						Quad.AddItem( Poly->Vertices(idx0) );
+						Quad.AddItem( Poly->Vertices(idx2) );
+						Quad.AddItem( Poly->Vertices(idx1) );
 
 						gp = &go->PolyPool( ge->ParentPolyIndices(1) );
 						Poly = gp->GetActualPoly();
 						FPoly SavePoly1 = *Poly;
 
-						for( INT v = 0 ; v < Poly->NumVertices ; ++v )
+						for( INT v = 0 ; v < Poly->Vertices.Num() ; ++v )
 						{
-							Quad.AddUniqueItem( Poly->Vertex[v] );
+							Quad.AddUniqueItem( Poly->Vertices(v) );
 						}
 
 						// Create new polygons
@@ -1188,10 +1217,10 @@ void UGeomModifier_Turn::Apply()
 						NewPoly = new( gp->GetParentObject()->GetActualBrush()->Brush->Polys->Element )FPoly();
 
 						NewPoly->Init();
-						NewPoly->Vertex[0] = Quad(2);
-						NewPoly->Vertex[1] = Quad(1);
-						NewPoly->Vertex[2] = Quad(3);
-						NewPoly->NumVertices = 3;
+						NewPoly->Vertices.AddItem(Quad(2));
+						NewPoly->Vertices.AddItem(Quad(1));
+						NewPoly->Vertices.AddItem(Quad(3));
+
 
 						NewPoly->Base = SavePoly0.Base;
 						NewPoly->Material = SavePoly0.Material;
@@ -1204,10 +1233,10 @@ void UGeomModifier_Turn::Apply()
 						NewPoly = new( gp->GetParentObject()->GetActualBrush()->Brush->Polys->Element )FPoly();
 
 						NewPoly->Init();
-						NewPoly->Vertex[0] = Quad(3);
-						NewPoly->Vertex[1] = Quad(1);
-						NewPoly->Vertex[2] = Quad(0);
-						NewPoly->NumVertices = 3;
+						NewPoly->Vertices.AddItem(Quad(3));
+						NewPoly->Vertices.AddItem(Quad(1));
+						NewPoly->Vertices.AddItem(Quad(0));
+
 
 						NewPoly->Base = SavePoly1.Base;
 						NewPoly->Material = SavePoly1.Material;
@@ -1249,6 +1278,7 @@ void UGeomModifier_Turn::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
@@ -1266,12 +1296,12 @@ UBOOL UGeomModifier_Weld::Supports( int InSelType )
 	return 0;
 }
 
-void UGeomModifier_Weld::Apply()
+UBOOL UGeomModifier_Weld::OnApply()
 {
 	StartTrans();
 
-	FEdModeGeometry* mode = (FEdModeGeometry*)GEditorModeTools.GetCurrentMode();
-	EGeometrySelectionType seltype = ((FGeometryToolSettings*)mode->GetSettings())->SelectionType;
+	FEdModeGeometry* mode = GetActiveGeometryMode();
+	EGeometrySelectionType seltype = mode->GetSettings()->SelectionType;
 
 	switch( seltype )
 	{
@@ -1314,8 +1344,43 @@ void UGeomModifier_Weld::Apply()
 	EndTrans();
 
 	EndModify();
+	return TRUE;
 }
 
 /*------------------------------------------------------------------------------
 	The End.
 ------------------------------------------------------------------------------*/
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UGeomModifier) == 0x4c);
+static_assert(sizeof(UGeomModifier_Edit) == 0x4c);
+static_assert(sizeof(UGeomModifier_Clip) == 0x50);
+static_assert(sizeof(UGeomModifier_Extrude) == 0x54);
+static_assert(sizeof(UGeomModifier_Lathe) == 0x58);
+static_assert(sizeof(UGeomModifier_Create) == 0x4c);
+static_assert(sizeof(UGeomModifier_Delete) == 0x4c);
+static_assert(sizeof(UGeomModifier_Flip) == 0x4c);
+static_assert(sizeof(UGeomModifier_Split) == 0x4c);
+static_assert(sizeof(UGeomModifier_Triangulate) == 0x4c);
+static_assert(sizeof(UGeomModifier_Turn) == 0x4c);
+static_assert(sizeof(UGeomModifier_Weld) == 0x4c);
+
+}
+
+namespace UE3::RetailEditor
+{
+using namespace UE3::RetailUnrealEd;
+UClass* StaticClassGeomModifier() { return UGeomModifier::StaticClass(); }
+UClass* StaticClassGeomModifier_Clip() { return UGeomModifier_Clip::StaticClass(); }
+UClass* StaticClassGeomModifier_Create() { return UGeomModifier_Create::StaticClass(); }
+UClass* StaticClassGeomModifier_Delete() { return UGeomModifier_Delete::StaticClass(); }
+UClass* StaticClassGeomModifier_Edit() { return UGeomModifier_Edit::StaticClass(); }
+UClass* StaticClassGeomModifier_Extrude() { return UGeomModifier_Extrude::StaticClass(); }
+UClass* StaticClassGeomModifier_Flip() { return UGeomModifier_Flip::StaticClass(); }
+UClass* StaticClassGeomModifier_Lathe() { return UGeomModifier_Lathe::StaticClass(); }
+UClass* StaticClassGeomModifier_Split() { return UGeomModifier_Split::StaticClass(); }
+UClass* StaticClassGeomModifier_Triangulate() { return UGeomModifier_Triangulate::StaticClass(); }
+UClass* StaticClassGeomModifier_Turn() { return UGeomModifier_Turn::StaticClass(); }
+UClass* StaticClassGeomModifier_Weld() { return UGeomModifier_Weld::StaticClass(); }
+}
+#endif

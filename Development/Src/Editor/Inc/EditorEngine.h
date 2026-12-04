@@ -91,6 +91,12 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	virtual void EndPlayMap();
 	void RestoreRealtimeViewports();
 
+	void bspBuildFPolys(UModel* Model, UBOOL SurfLinks, INT NodeIndex);
+	void bspCleanup(UModel* Model);
+	INT bspNodeToFPoly(UModel* Model, INT NodeIndex, FPoly* Polygon);
+	INT bspBrushCSG(ABrush* Brush, UModel* Model, DWORD PolyFlags, ECsgOper CSGOper,
+		UBOOL bBuildBounds, UBOOL bMergePolys, UBOOL bReplaceNULLMaterialRefs, UBOOL bShowProgressBar=TRUE);
+	INT polyFindMaster(UModel* Model, INT SurfaceIndex, FPoly& Polygon);
 	virtual void bspMergeCoplanars(UModel* Model, UBOOL RemapLinks, UBOOL MergeDisparateTextures);
 	virtual UBOOL MakeScripts(UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting,
 		UBOOL MakeSubclasses, UPackage* LimitOuter = NULL, UBOOL bParseOnly = FALSE);

@@ -7,7 +7,16 @@
 		* Created by Warren Marshall
 =============================================================================*/
 
-class FPoly;
+#pragma once
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailUnrealEd
+{
+class FGeomObject;
+class FGeomPoly;
+class FGeomEdge;
+class FGeomVertex;
+#endif
 
 /*-----------------------------------------------------------------------------
 	Classes for storing and editing geometry.
@@ -216,7 +225,11 @@ public:
 	virtual FVector GetMidPoint();
 
 	/** Index to the ABrush actor this object represents. */
+	#if UE3_RETAIL_TD
+	ABrush* ActualBrush;
+#else
 	INT ActualBrushIndex;
+#endif
 	ABrush* GetActualBrush();
 
 	/**
@@ -273,10 +286,15 @@ private:
 	INT LastSelectionIndex;
 };
 
+#if UE3_RETAIL_TD
+}
+#endif
+
 /*-----------------------------------------------------------------------------
 	Hit proxies for geometry editing.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 struct HGeomPolyProxy : public HHitProxy
 {
 	DECLARE_HIT_PROXY(HGeomPolyProxy,HHitProxy);
@@ -370,3 +388,5 @@ public:
 /*------------------------------------------------------------------------------
 	The End.
 ------------------------------------------------------------------------------*/
+
+#endif

@@ -3,7 +3,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "BSPOps.h"
 
 /*---------------------------------------------------------------------------------------
@@ -893,6 +898,19 @@ void BspFilterFPoly( BSP_FILTER_FUNC FilterFunc, UModel *Model, FPoly *EdPoly )
 // Convert a Bsp node to an EdPoly.  Returns number of vertices in Bsp
 // node.
 //
+#if UE3_RETAIL_TD
+INT UEditorEngine::polyFindMaster(UModel* Model, INT SurfaceIndex, FPoly& Polygon)
+{
+	const FBspSurf& Surface = Model->Surfs(SurfaceIndex);
+	if (!Surface.Actor || !Surface.Actor->Brush->Polys->Element.Num())
+	{
+		return FALSE;
+	}
+	Polygon = Surface.Actor->Brush->Polys->Element(Surface.iBrushPoly);
+	return TRUE;
+}
+#endif
+
 int UEditorEngine::bspNodeToFPoly
 (
 	UModel	*Model,
@@ -927,7 +945,9 @@ int UEditorEngine::bspNodeToFPoly
 	EdPoly->ShadowMapScale = Poly.ShadowMapScale;
 	EdPoly->LightingChannels = Poly.LightingChannels.Bitfield;
 
- 	EdPoly->LightmassSettings = Model->LightmassSettings(Poly.iLightmassIndex);
+#if !UE3_RETAIL_TD
+	EdPoly->LightmassSettings = Model->LightmassSettings(Poly.iLightmassIndex);
+#endif
 
 	EdPoly->Vertices.Empty();
 
@@ -1317,6 +1337,7 @@ int UEditorEngine::bspBrushCSG
 	return 1 + FBSPOps::GErrors;
 }
 
+#if !UE3_RETAIL_TD
 /*---------------------------------------------------------------------------------------
    Functions for maintaining linked geometry lists.
 ---------------------------------------------------------------------------------------*/
@@ -1842,3 +1863,5 @@ void UEditorEngine::bspOptGeom( UModel *Model )
 
 	FBSPOps::bspRefresh(Model,0);
 }
+
+#endif
