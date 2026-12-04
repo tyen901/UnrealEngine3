@@ -510,6 +510,7 @@ void UEditorEngine::SplineSelectAllNodes()
 	NoteSelectionChange();
 }
 
+#if !UE3_RETAIL_TD
 /**
   HandleProxy for spline curve editing in AmbientSoundSpline actor. Used by FEdModeAmbientSoundSpline.
 */
@@ -1056,3 +1057,4 @@ UBOOL FEdModeAmbientSoundSpline::AllowWidgetMove()
 		return TRUE;	
 	}
 }
+#endif

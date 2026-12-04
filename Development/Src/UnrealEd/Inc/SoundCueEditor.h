@@ -152,6 +152,7 @@ public:
 	 */
 	static void BatchProcessClusterSounds( const TArray< UPackage*>& SelectedPackages, UBOOL bIncludeAttenuationNode );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Sets up all sound cues in the given packages to play a radio chirp if possible. 
 	 * All sound cues must have an attenuation node and wave nodes to be eligible. 
@@ -167,6 +168,7 @@ public:
 	 * @param	SelectedObjects	The list of sound cues to add radio chirps to
 	 */
 	static void BatchProcessInsertRadioChirp( const TArray< UObject*>& SelectedObjects );
+#endif
 
 	/**
 	 * Sets up all passed in sound cues to have a mature and non-mature version if possible

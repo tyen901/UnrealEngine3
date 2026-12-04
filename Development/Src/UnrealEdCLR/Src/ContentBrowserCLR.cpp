@@ -4557,6 +4557,7 @@ protected:
 					LastExportPath = CLRTools::ToString(ExportPath);
 				}
 				break;
+#if !UE3_RETAIL_TD
 			case IDMN_ObjectContext_InsertRadioChirp:
 				{
 					TArray< UObject* > SelectedObjects;
@@ -4566,6 +4567,7 @@ protected:
 					WxSoundCueEditor::BatchProcessInsertRadioChirp( SelectedObjects );
 				}
 				break;
+#endif
 			case IDMN_ObjectContext_InsertMatureDialog:
 				{
 					TArray< UObject* > SelectedObjects;
@@ -4603,6 +4605,7 @@ protected:
 				}
 				break;
 
+#if !UE3_RETAIL_TD
 			case IDMN_PackageContext_InsertRadioChirp:
 				{
 					// Get selected packages (including selected groups)
@@ -4616,6 +4619,7 @@ protected:
 					GCallbackEvent->Send( FCallbackEventParameters(NULL, CALLBACK_RefreshContentBrowser, CBR_UpdateAssetList) );
 				}
 				break;
+#endif
 
             case IDMN_ObjectContext_FilterSelectedObjectTypes:
                 {
@@ -4782,7 +4786,9 @@ protected:
 			if( ( CommandID >= IDMN_ObjectContext_SoundCue_SoundClasses_START && CommandID < IDMN_ObjectContext_SoundCue_SoundClasses_END ) 
 				|| CommandID == IDMN_PackageContext_ClusterSounds 
 				|| CommandID == IDMN_PackageContext_ClusterSoundsWithAttenuation
+#if !UE3_RETAIL_TD
 				|| CommandID == IDMN_PackageContext_InsertRadioChirp
+#endif
 				|| CommandID == IDMN_PackageContext_BatchProcess )
 			{
 				// always allow batch process commands in the package list context menu
@@ -5357,10 +5363,12 @@ void MContentBrowserControl::QueryPackageTreeContextMenuItems( TArray<FObjectSup
 	// Add the cluster commands
 	FObjectSupportedCommandType ClusterCommand( IDMN_PackageContext_ClusterSounds,  LocalizeUnrealEd( "PackageContext_ClusterSounds" ), TRUE, BatchIndex );
 	FObjectSupportedCommandType ClusterAttCommand( IDMN_PackageContext_ClusterSoundsWithAttenuation, LocalizeUnrealEd( "PackageContext_ClusterSoundsWithAtt" ), TRUE, BatchIndex );
-	FObjectSupportedCommandType InsertChirpCommand( IDMN_PackageContext_InsertRadioChirp, LocalizeUnrealEd( "PackageContext_InsertRadioChirp" ), TRUE, BatchIndex );
 	OutSupportedCommands.AddItem ( ClusterCommand );
 	OutSupportedCommands.AddItem ( ClusterAttCommand );
+#if !UE3_RETAIL_TD
+	FObjectSupportedCommandType InsertChirpCommand( IDMN_PackageContext_InsertRadioChirp, LocalizeUnrealEd( "PackageContext_InsertRadioChirp" ), TRUE, BatchIndex );
 	OutSupportedCommands.AddItem ( InsertChirpCommand );
+#endif
 
 }
 /**

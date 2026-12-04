@@ -4578,8 +4578,9 @@ void UGenericBrowserType_Sounds::QuerySupportedCommands( USelection* InObjects, 
 		GEditor->CreateSoundClassMenuForContentBrowser( OutCommands );
 
 #if !UDK
-		// Gears cue fixup hacks
+#if !UE3_RETAIL_TD
 		OutCommands.AddItem( FObjectSupportedCommandType( IDMN_ObjectContext_InsertRadioChirp, LocalizeUnrealEd( "PackageContext_InsertRadioChirp" ) ) );
+#endif
 
 		OutCommands.AddItem( FObjectSupportedCommandType( IDMN_ObjectContext_InsertMatureDialog, LocalizeUnrealEd( "ObjectContext_InsertMatureDialog" ) ) );
 #endif
@@ -4732,8 +4733,12 @@ void UGenericBrowserType_Sounds::Play( USoundNode* InSound )
 			AudioComponent->Location = FVector( 0.0f, 0.0f, 0.0f );
 			AudioComponent->bIsUISound = TRUE;
 			AudioComponent->bAllowSpatialization = FALSE;
+#if UE3_RETAIL_TD
+			AudioComponent->bNoReverb = TRUE;
+#else
 			AudioComponent->bReverb = FALSE;
 			AudioComponent->bCenterChannelOnly = FALSE;
+#endif
 
 			AudioComponent->Play();	
 		}
@@ -4758,8 +4763,12 @@ void UGenericBrowserType_Sounds::Play( USoundCue* InSound )
 			AudioComponent->Location = FVector( 0.0f, 0.0f, 0.0f );
 			AudioComponent->bIsUISound = TRUE;
 			AudioComponent->bAllowSpatialization	= FALSE;
+#if UE3_RETAIL_TD
+			AudioComponent->bNoReverb = TRUE;
+#else
 			AudioComponent->bReverb = FALSE;
 			AudioComponent->bCenterChannelOnly = FALSE;
+#endif
 
 			AudioComponent->Play();	
 		}

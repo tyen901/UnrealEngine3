@@ -1063,7 +1063,11 @@ struct FAudioComponentSavedState
 	FLOAT									CurrentPitch;
 	FLOAT									CurrentHighFrequencyGain;
 	UBOOL									CurrentUseSpatialization;
+#if UE3_RETAIL_TD
+	UBOOL CurrentUseSeamlessLooping;
+#else
 	UBOOL									CurrentNotifyOnLoop;
+#endif
 
 	void Set( UAudioComponent* AudioComponent );
 	void Restore( UAudioComponent* AudioComponent );
@@ -1129,6 +1133,83 @@ class UAudioComponent : public UActorComponent
 {
 	DECLARE_CLASS_NOEXPORT(UAudioComponent,UActorComponent,0,Engine);
 
+#if UE3_RETAIL_TD
+	class USoundCue* SoundCue;
+	USoundNode* CueFirstNode;
+	TArray<FAudioComponentParam> InstanceParameters;
+
+	BITFIELD bUseOwnerLocation:1;
+	BITFIELD bAutoPlay:1;
+	BITFIELD bAutoDestroy:1;
+	BITFIELD bStopWhenOwnerDestroyed:1;
+	BITFIELD bShouldRemainActiveIfDropped:1;
+	BITFIELD bWasOccluded:1;
+	BITFIELD bSuppressSubtitles:1;
+	BITFIELD bWasPlaying:1;
+	BITFIELD bApplyEffects:1;
+	BITFIELD bAlwaysPlay:1;
+	BITFIELD bUberAlwaysPlay:1;
+	BITFIELD bAllowSpatialization:1;
+	BITFIELD bIsUISound:1;
+	BITFIELD bIsMusic:1;
+	BITFIELD bNoReverb:1;
+	BITFIELD bFinished:1;
+	BITFIELD bIgnoreForFlushing:1;
+	BITFIELD bJustStarted:1;
+	SCRIPT_ALIGN;
+
+	TArray<FWaveInstance*> WaveInstances;
+	TArray<BYTE> SoundNodeData;
+	TMap<USoundNode*,UINT> SoundNodeOffsetMap;
+	TMultiMap<USoundNode*,FWaveInstance*> SoundNodeResetWaveMap;
+	const struct FListener* Listener;
+	FLOAT PlaybackTime;
+	class APortalVolume* PortalVolume;
+	FVector Location;
+	FVector ComponentLocation;
+	FVector LocationOffset;
+	BITFIELD bDebugOffset:1;
+	SCRIPT_ALIGN;
+
+	FLOAT SubtitlePriority;
+	FLOAT FadeInStartTime;
+	FLOAT FadeInStopTime;
+	FLOAT FadeInTargetVolume;
+	FLOAT FadeOutStartTime;
+	FLOAT FadeOutStopTime;
+	FLOAT FadeOutTargetVolume;
+	FLOAT AdjustVolumeStartTime;
+	FLOAT AdjustVolumeStopTime;
+	FLOAT AdjustVolumeTargetVolume;
+	FLOAT CurrAdjustVolumeTargetVolume;
+
+	USoundNode* CurrentNotifyBufferFinishedHook;
+	FVector CurrentLocation;
+	FLOAT CurrentVolume;
+	FLOAT CurrentPitch;
+	FLOAT CurrentHighFrequencyGain;
+	UBOOL CurrentUseSpatialization;
+	UBOOL CurrentUseSeamlessLooping;
+	FLOAT CurrentVolumeMultiplier;
+	FLOAT CurrentPitchMultiplier;
+	FLOAT CurrentVoiceCenterChannelVolume;
+	FLOAT CurrentVoiceRadioVolume;
+	FLOAT VolumeMultiplier;
+	FLOAT PitchMultiplier;
+	FLOAT CurrentHighFrequencyGainMultiplier;
+	FLOAT LowPassMultiplier;
+	FLOAT AdjustLowPassStartTime;
+	FLOAT AdjustLowPassStopTime;
+	FLOAT AdjustLowPassTargetLevel;
+	FLOAT CurrAdjustLowPassLevel;
+	FLOAT OcclusionVolumeDuckLevel;
+	FLOAT OcclusionFilterDuckLevel;
+	FLOAT OcclusionFadeTime;
+	FLOAT OcclusionCheckInterval;
+	FLOAT LastOcclusionCheckTime;
+	class UDrawSoundRadiusComponent* PreviewSoundRadius;
+	FScriptDelegate __OnAudioFinished__Delegate;
+#else
 	// Variables.
 	class USoundCue*						SoundCue;
 	USoundNode*								CueFirstNode;
@@ -1269,6 +1350,7 @@ class UAudioComponent : public UActorComponent
 
 	FScriptDelegate __OnAudioFinished__Delegate;
 	FScriptDelegate __OnQueueSubtitles__Delegate;
+#endif
 
 	// UObject interface.
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
@@ -1331,11 +1413,13 @@ class UAudioComponent : public UActorComponent
 	/** Returns TRUE if this component is currently playing a SoundCue. */
 	UBOOL IsPlaying( void );
 
+#if !UE3_RETAIL_TD
 	/** @return TRUE if this component is currently fading in. */
 	UBOOL IsFadingIn();
 
 	/** @return TRUE if this component is currently fading out. */
 	UBOOL IsFadingOut();
+#endif
 
 	/**
  	 * This is called in place of "play".  So you will say AudioComponent->FadeIn().
@@ -1376,6 +1460,9 @@ class UAudioComponent : public UActorComponent
  	 * This will allow one to adjust the volume of an AudioComponent on the fly
 	 **/
 	void AdjustVolume( FLOAT AdjustVolumeDuration, FLOAT AdjustVolumeLevel );
+#if UE3_RETAIL_TD
+	void AdjustLowPassFiltering(FLOAT Duration, FLOAT Level);
+#endif
 
 	/** if OcclusionCheckInterval > 0.0, checks if the sound has become (un)occluded during playback
 	 * and calls eventOcclusionChanged() if so
@@ -1389,7 +1476,9 @@ class UAudioComponent : public UActorComponent
 	 * Apply the interior settings to the ambient sound as appropriate
 	 * TrueSpeakerPosition is needed for Spline actors, because the InteriorVolume should not use the Virtual Speaker Position, for regular sounds it is just CurrentLocation 
 	 */
+	#if !UE3_RETAIL_TD
 	void HandleInteriorVolumes( UAudioDevice* AudioDevice, class AWorldInfo* WorldInfo, UBOOL AlwaysRecalculate, const FVector& TrueSpeakerPosition );
+#endif
 
 	void SetFloatParameter(FName InName, FLOAT InFloat);
 	void SetWaveParameter(FName InName, USoundNodeWave* InWave);
@@ -1407,16 +1496,23 @@ class UAudioComponent : public UActorComponent
 	void ResetToDefaults();
 
 	DECLARE_FUNCTION(execPlay);
-    DECLARE_FUNCTION(execPause);
+#if !UE3_RETAIL_TD
+	DECLARE_FUNCTION(execPause);
+#endif
 	DECLARE_FUNCTION(execStop);
 	DECLARE_FUNCTION(execIsPlaying);
+#if !UE3_RETAIL_TD
 	DECLARE_FUNCTION(execIsFadingIn);
 	DECLARE_FUNCTION(execIsFadingOut);
+#endif
 	DECLARE_FUNCTION(execSetFloatParameter);
 	DECLARE_FUNCTION(execSetWaveParameter);
 	DECLARE_FUNCTION(execFadeIn);
 	DECLARE_FUNCTION(execFadeOut);
 	DECLARE_FUNCTION(execAdjustVolume);
+#if UE3_RETAIL_TD
+	DECLARE_FUNCTION(execAdjustLowPassFiltering);
+#endif
 	DECLARE_FUNCTION(execResetToDefaults)
 	{
 		P_FINISH;
@@ -1430,6 +1526,7 @@ class UAudioComponent : public UActorComponent
 		ProcessDelegate(FName(TEXT("OnAudioFinished")), &__OnAudioFinished__Delegate, &Parms);
 	}
 
+#if !UE3_RETAIL_TD
 	void delegateOnQueueSubtitles(TArray<FSubtitleCue> Subtitles, FLOAT CueDuration)
 	{
 		AudioComponent_eventOnQueueSubtitles_Parms Parms(EC_EventParm);
@@ -1437,6 +1534,7 @@ class UAudioComponent : public UActorComponent
 		Parms.CueDuration = CueDuration;
 		ProcessDelegate(FName(TEXT("OnQueueSubtitles")), &__OnQueueSubtitles__Delegate, &Parms);
 	}
+#endif
 
 	void eventOcclusionChanged(UBOOL bNowOccluded)
 	{
@@ -1452,6 +1550,10 @@ protected:
 	FLOAT FadeMultiplierHelper( FLOAT FadeStartTime, FLOAT FadeStopTime, FLOAT FadeTargetValue ) const;
 
 	FLOAT GetAdjustVolumeOnFlyMultiplier();
+#if UE3_RETAIL_TD
+	FLOAT GetAdjustLowPassMultiplier();
+	void ResetFadeSchedules();
+#endif
 };
 
 /**

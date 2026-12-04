@@ -51,7 +51,9 @@ public:
 	/** 
 	 * Check whether to apply the radio filter
 	 */
+#if !UE3_RETAIL_TD
 	UBOOL ApplyRadioFilter( UAudioDevice* AudioDevice, UAudioComponent* AudioComponent );
+#endif
 
 	/** 
 	 * Returns whether the sound is looping indefinitely or not.

@@ -5427,9 +5427,15 @@ void WxKismet::OnContextPlaySoundsOrMusicTrack( wxCommandEvent& In )
 				AudioComp->FadeIn( SeqPlaySound->FadeInTime, 1.0f );
 				AudioComp->bAllowSpatialization = FALSE;
 				// Mark as a preview component so the distance calculations can be ignored
+#if !UE3_RETAIL_TD
 				AudioComp->bPreviewComponent = TRUE;
+#endif
+#if UE3_RETAIL_TD
+				AudioComp->bNoReverb = TRUE;
+#else
 				AudioComp->bReverb = FALSE;
 				AudioComp->bCenterChannelOnly = FALSE;
+#endif
 			}
 		}
 		// Starts playing a music track from the selected "Play Music Track" node. If there is a playing music track, engine will fade out the old music track.

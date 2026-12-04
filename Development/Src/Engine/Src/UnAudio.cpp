@@ -9,6 +9,9 @@
 #include "UnAudioEffect.h"
 #include "UnSubtitleManager.h"
 #include "EngineSplineClasses.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS( UAudioDevice );
 IMPLEMENT_CLASS( USoundClass );
@@ -20,6 +23,7 @@ IMPLEMENT_CLASS( AAmbientSoundNonLoop );
 IMPLEMENT_CLASS( AAmbientSoundSimpleToggleable );
 IMPLEMENT_CLASS( AAmbientSoundNonLoopingToggleable );
 IMPLEMENT_CLASS( UDrawSoundRadiusComponent );
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS( AAmbientSoundSimpleSpline );
 IMPLEMENT_CLASS( AAmbientSoundSpline );
 IMPLEMENT_CLASS( USplineAudioComponent );
@@ -27,6 +31,8 @@ IMPLEMENT_CLASS( USimpleSplineAudioComponent );
 IMPLEMENT_CLASS( AAmbientSoundSplineMultiCue );
 IMPLEMENT_CLASS( UMultiCueSplineAudioComponent );
 IMPLEMENT_CLASS( USimpleSplineNonLoopAudioComponent );
+
+#endif
 
 /** Audio stats */
 DECLARE_STATS_GROUP( TEXT( "Audio" ), STATGROUP_Audio );
@@ -2447,7 +2453,11 @@ void FAudioComponentSavedState::Set( UAudioComponent* AudioComponent )
 	CurrentPitch = AudioComponent->CurrentPitch;
 	CurrentHighFrequencyGain = AudioComponent->CurrentHighFrequencyGain;
 	CurrentUseSpatialization = AudioComponent->CurrentUseSpatialization;
+#if UE3_RETAIL_TD
+	CurrentUseSeamlessLooping = AudioComponent->CurrentUseSeamlessLooping;
+#else
 	CurrentNotifyOnLoop = AudioComponent->CurrentNotifyOnLoop;
+#endif
 }
 
 void FAudioComponentSavedState::Restore( UAudioComponent* AudioComponent )
@@ -2458,7 +2468,11 @@ void FAudioComponentSavedState::Restore( UAudioComponent* AudioComponent )
 	AudioComponent->CurrentPitch = CurrentPitch;
 	AudioComponent->CurrentHighFrequencyGain = CurrentHighFrequencyGain;
 	AudioComponent->CurrentUseSpatialization = CurrentUseSpatialization;
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = CurrentUseSeamlessLooping;
+#else
 	AudioComponent->CurrentNotifyOnLoop = CurrentNotifyOnLoop;
+#endif
 }
 
 void FAudioComponentSavedState::Reset( UAudioComponent* AudioComponent )
@@ -2469,7 +2483,11 @@ void FAudioComponentSavedState::Reset( UAudioComponent* AudioComponent )
 	AudioComponent->CurrentHighFrequencyGain = 1.0f;
 	AudioComponent->CurrentUseSpatialization = 0;
 	AudioComponent->CurrentLocation = AudioComponent->bUseOwnerLocation ? AudioComponent->ComponentLocation : AudioComponent->Location;
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -2602,7 +2620,9 @@ void UAudioComponent::Cleanup( void )
 
 		// Reset flags
 		bWasOccluded = FALSE;
+#if !UE3_RETAIL_TD
 		bIsUISound = FALSE;
+#endif
 
 		// Force re-initialization on next play.
 		SoundNodeData.Empty();
@@ -2618,6 +2638,9 @@ void UAudioComponent::Cleanup( void )
 	LastOcclusionCheckTime = 0.0f;
 	OcclusionCheckInterval = 0.0f;
 
+#if UE3_RETAIL_TD
+	ResetFadeSchedules();
+#else
 	// Reset fade in variables
 	FadeInStartTime = 0.0f;
 	FadeInStopTime = -1.0f;
@@ -2642,7 +2665,18 @@ void UAudioComponent::Cleanup( void )
 
 	bApplyRadioFilter = FALSE;
 	bRadioFilterSelected = FALSE;
+#endif
 }
+
+#if UE3_RETAIL_TD
+void UAudioComponent::ResetFadeSchedules()
+{
+	FadeInStartTime = FadeOutStartTime = AdjustVolumeStartTime = AdjustLowPassStartTime = 0.0f;
+	FadeInStopTime = FadeOutStopTime = AdjustVolumeStopTime = AdjustLowPassStopTime = -1.0f;
+	FadeInTargetVolume = FadeOutTargetVolume = AdjustVolumeTargetVolume = CurrAdjustVolumeTargetVolume = 1.0f;
+	AdjustLowPassTargetLevel = 1.0f;
+}
+#endif
 
 void UAudioComponent::SetParentToWorld( const FMatrix& ParentToWorld )
 {
@@ -2707,6 +2741,7 @@ void UAudioComponent::Play( void )
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// stop any fadeins or fadeouts
 		FadeInStartTime = 0.0f;
 		FadeInStopTime = -1.0f;
@@ -2715,6 +2750,7 @@ void UAudioComponent::Play( void )
 		FadeOutStartTime = 0.0f;
 		FadeOutStopTime = -1.0f;
 		FadeOutTargetVolume = 1.0f;
+#endif
 	}
 	// Increase the cue's current play count if we're starting up.
 	else if( SoundCue )
@@ -2725,9 +2761,13 @@ void UAudioComponent::Play( void )
 	PlaybackTime = 0.0f;
 	bFinished = FALSE;
 	bWasPlaying = TRUE;
+#if UE3_RETAIL_TD
+	bJustStarted = TRUE;
+#else
 	bApplyRadioFilter = FALSE;
 	bRadioFilterSelected = FALSE;
 	LastOwner = Owner;
+#endif
 
 	// Adds component from the audio device's component list.
 	if( AudioDevice )
@@ -2742,6 +2782,9 @@ void UAudioComponent::Play( void )
 void UAudioComponent::Stop( void )
 {
 
+#if UE3_RETAIL_TD
+	const UBOOL bHadCue = CueFirstNode && SoundCue;
+#endif
 	// Decrease the cue's current play count on the first call to Stop.
 	if( CueFirstNode && SoundCue )
 	{
@@ -2761,7 +2804,11 @@ void UAudioComponent::Stop( void )
 	// playback from the beginning.
 	Cleanup();
 
+#if UE3_RETAIL_TD
+	if ((bHadCue || bOldWasPlaying) && GWorld && DELEGATE_IS_SET(OnAudioFinished))
+#else
 	if( bOldWasPlaying && GWorld != NULL && DELEGATE_IS_SET( OnAudioFinished ) )
+#endif
 	{
 		INC_DWORD_STAT( STAT_AudioFinishedDelegatesCalled );
 		SCOPE_CYCLE_COUNTER( STAT_AudioFinishedDelegates );
@@ -2771,12 +2818,19 @@ void UAudioComponent::Stop( void )
 	// Auto destruction is handled via marking object for deletion.
 	if( bAutoDestroy )
 	{
+#if UE3_RETAIL_TD
+		if (Owner)
+		{
+			DetachFromAny();
+		}
+#else
 		// If no owner, or not detached from owner, remove from the last owners component array
 		if( LastOwner )
 		{
 			LastOwner->DetachComponent( this );
 			LastOwner = NULL;
 		}
+#endif
 
 		// Mark object for deletion and reference removal.
 		MarkPendingKill();
@@ -2816,19 +2870,25 @@ void UAudioComponent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
-void UAudioComponent::CheckOcclusion( const FVector& ListenerLocation )
+void UAudioComponent::CheckOcclusion(const FVector& ListenerLocation)
 {
-	// @optimization: dont do this if listener and current locations haven't changed much?
-	// also, should this use getaudiotimeseconds?
-	if( OcclusionCheckInterval > 0.0f && GWorld->GetTimeSeconds() - LastOcclusionCheckTime > OcclusionCheckInterval && SoundCue->MaxAudibleDistance != WORLD_MAX )
+	if (OcclusionCheckInterval > 0.0f
+		&& GWorld->GetTimeSeconds() - LastOcclusionCheckTime > OcclusionCheckInterval
+		&& SoundCue->MaxAudibleDistance != WORLD_MAX)
 	{
 		LastOcclusionCheckTime = GWorld->GetTimeSeconds();
-		FCheckResult Hit( 1.0f );
-		UBOOL bNowOccluded = !GWorld->SingleLineCheck( Hit, GetOwner(), ListenerLocation, GetPointForDistanceEval(), TRACE_World | TRACE_StopAtAnyHit );
-		if( bNowOccluded != bWasOccluded )
+		FCheckResult Hit(1.0f);
+#if UE3_RETAIL_TD
+		const FVector& SourceLocation = CurrentLocation;
+#else
+		const FVector SourceLocation = GetPointForDistanceEval();
+#endif
+		const UBOOL bNowOccluded = !GWorld->SingleLineCheck(
+			Hit, GetOwner(), ListenerLocation, SourceLocation, TRACE_World | TRACE_StopAtAnyHit);
+		if (bNowOccluded != bWasOccluded)
 		{
 			bWasOccluded = bNowOccluded;
-			eventOcclusionChanged( bNowOccluded );
+			eventOcclusionChanged(bNowOccluded);
 		}
 	}
 }
@@ -2907,6 +2967,7 @@ FLOAT UAudioComponent::GetDuration( )
 	return (SoundCue != NULL) ? SoundCue->GetCueDuration() : 0.0f; 
 }
 
+#if !UE3_RETAIL_TD
 FVector USplineAudioComponent::FindVirtualSpeakerPosition(const TArray< FInterpCurveVector::FPointOnSpline >& Points, FVector Listener, FLOAT Radius, INT * ClosestPointIndex)
 {
 	if(NULL != ClosestPointIndex)
@@ -3009,6 +3070,8 @@ UBOOL USplineAudioComponent::SetSplineData(const FInterpCurveVector& SplineData,
 	return TRUE;
 }
 
+#endif
+
 FVector UAudioComponent::GetPointForDistanceEval()
 {
 	return CurrentLocation;
@@ -3046,16 +3109,17 @@ FVector UAudioComponent::FindClosestLocation( const TArray<struct FListener>& In
 #if UE3_RETAIL_TD
 void UAudioComponent::ApplySoundGroup(const FSoundGroupProperties& Properties)
 {
-	CurrentVolumeMultiplier *= Properties.Volume * GGlobalAudioMultiplier;
+	CurrentVolumeMultiplier = CurrentVolumeMultiplier * GGlobalAudioMultiplier * Properties.Volume;
 	CurrentPitchMultiplier *= Properties.Pitch;
 	CurrentHighFrequencyGainMultiplier *= Properties.LowPass;
 	CurrentVoiceCenterChannelVolume = Properties.VoiceCenterChannelVolume;
-	CurrentRadioFilterVolume = Properties.VoiceRadioVolume * CurrentVolumeMultiplier;
-	bEQFilterApplied = Properties.bApplyEffects;
+	CurrentVoiceRadioVolume = Properties.VoiceRadioVolume * CurrentVolumeMultiplier;
+	bApplyEffects = Properties.bApplyEffects;
 	bAlwaysPlay = Properties.bAlwaysPlay;
+	bUberAlwaysPlay = Properties.bUberAlwaysPlay;
 	bIsUISound |= Properties.bIsUISound;
 	bIsMusic |= Properties.bIsMusic;
-	bReverb = !Properties.bNoReverb;
+	bNoReverb = Properties.bNoReverb;
 }
 #endif
 
@@ -3069,14 +3133,28 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 		return;
 	}
 
-	//@todo audio: Need to handle pausing and not getting out of sync by using the mixer's time.
-	//@todo audio: Fading in and out is also dependent on the DeltaTime
-	PlaybackTime += DeltaTime;
+#if UE3_RETAIL_TD
+	if (bJustStarted)
+	{
+		bJustStarted = FALSE;
+	}
+	else
+#endif
+	{
+		PlaybackTime += DeltaTime;
+	}
 
 	// Reset temporary variables used for node traversal.
 	FAudioComponentSavedState::Reset( this );
 
+#if UE3_RETAIL_TD
+	if (LocationOffset != FVector::ZeroVector)
+	{
+		CurrentLocation += Owner ? FRotationMatrix(Owner->Rotation).TransformNormal(LocationOffset) : LocationOffset;
+	}
+#else
 	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+#endif
 
 	// splitscreen support:
 	// we always pass the 'primary' listener (viewport 0) to the sound nodes and the underlying audio system
@@ -3105,26 +3183,31 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 	{
 		// get the world space delta between the sound source and the viewer
 		FVector Delta = CurrentLocation - ClosestListener->Location;
+#if UE3_RETAIL_TD
+		const FVector LocalDelta = FRotationMatrix(ClosestListener->Front.Rotation()).TransformNormal(Delta);
+		CurrentLocation = FInverseRotationMatrix(Listener->Front.Rotation()).TransformNormal(LocalDelta) + Listener->Location;
+#else
 		// transform Delta to the viewer's local space
 		FVector ViewActorLocal = FInverseRotationMatrix( ClosestListener->Front.Rotation() ).TransformFVector( Delta );
 		// transform again to a world space delta to the 'real' listener
 		FVector ListenerWorld = FRotationMatrix( Listener->Front.Rotation() ).TransformFVector( ViewActorLocal );
 		// add 'real' listener's location to get the final position to use
 		CurrentLocation = ListenerWorld + Listener->Location;
+#endif
 	}
 
+#if !UE3_RETAIL_TD
 	// for vel-based effects like doppler
 	CurrentVelocity = (CurrentLocation - LastLocation) / DeltaTime;
-
-	// Default values.
-	// It's all Multiplicative!  So now people are all modifying the multiplier values via various means
-	// (even after the Sound has started playing, and this line takes them all into account and gives us
-	// final value that is correct
-	CurrentVolumeMultiplier = VolumeMultiplier * SoundCue->VolumeMultiplier * GetFadeInMultiplier() * GetFadeOutMultiplier() * GetAdjustVolumeOnFlyMultiplier() * AudioDevice->TransientMasterVolume;
-	CurrentPitchMultiplier = PitchMultiplier * SoundCue->PitchMultiplier;
-	CurrentHighFrequencyGainMultiplier = HighFrequencyGainMultiplier;
+#endif
 
 #if UE3_RETAIL_TD
+	const FLOAT FadeInMultiplier = GetFadeInMultiplier();
+	const FLOAT AdjustVolumeMultiplier = GetAdjustVolumeOnFlyMultiplier();
+	CurrentVolumeMultiplier = GetFadeOutMultiplier() * AdjustVolumeMultiplier * SoundCue->VolumeMultiplier
+		* AudioDevice->TransientMasterVolume * VolumeMultiplier * FadeInMultiplier;
+	CurrentPitchMultiplier = SoundCue->PitchMultiplier * PitchMultiplier;
+	CurrentHighFrequencyGainMultiplier = GetAdjustLowPassMultiplier() * LowPassMultiplier;
 	if (const FSoundGroupProperties* Properties = AudioDevice->GetCurrentSoundGroup(SoundCue->SoundGroup))
 	{
 		if (Properties->MaxUpdateDistance != 0.0f
@@ -3135,6 +3218,13 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 		ApplySoundGroup(*Properties);
 	}
 #else
+	// Default values.
+	// It's all Multiplicative!  So now people are all modifying the multiplier values via various means
+	// (even after the Sound has started playing, and this line takes them all into account and gives us
+	// final value that is correct
+	CurrentVolumeMultiplier = VolumeMultiplier * SoundCue->VolumeMultiplier * GetFadeInMultiplier() * GetFadeOutMultiplier() * GetAdjustVolumeOnFlyMultiplier() * AudioDevice->TransientMasterVolume;
+	CurrentPitchMultiplier = PitchMultiplier * SoundCue->PitchMultiplier;
+	CurrentHighFrequencyGainMultiplier = HighFrequencyGainMultiplier;
 	// Set multipliers to allow propagation of sound class properties to wave instances.
 	FSoundClassProperties* SoundClassProperties = AudioDevice->GetCurrentSoundClass( SoundCue->SoundClass );
 	if( SoundClassProperties )
@@ -3182,7 +3272,9 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 		Stop();
 	}
 
+#if !UE3_RETAIL_TD
 	LastLocation = CurrentLocation;
+#endif
 }
 
 /** stops the audio (if playing), detaches the component, and resets the component's properties to the values of its template */
@@ -3330,6 +3422,25 @@ UBOOL UAudioComponent::GetWaveParameter( FName InName, USoundNodeWave*& OutWave 
  **/
 void UAudioComponent::FadeIn( FLOAT FadeInDuration, FLOAT FadeVolumeLevel )
 {
+#if UE3_RETAIL_TD
+	if (PlaybackTime > 0.0f)
+	{
+		ResetFadeSchedules();
+		if (!bFinished)
+		{
+			AdjustVolume(FadeInDuration, FadeVolumeLevel);
+			return;
+		}
+		PlaybackTime = 0.0f;
+	}
+	if (FadeInDuration >= 0.0f)
+	{
+		FadeInStartTime = 0.0f;
+		FadeInStopTime = FadeInDuration;
+		FadeInTargetVolume = FadeVolumeLevel;
+	}
+	Play();
+#else
 	if(PlaybackTime >= FadeOutStopTime)
 	{
 		if( FadeInDuration >= 0.0f )
@@ -3362,6 +3473,7 @@ void UAudioComponent::FadeIn( FLOAT FadeInDuration, FLOAT FadeVolumeLevel )
 		// no need to Play() here, since it's already playing
 	}
 
+#endif
 }
 
 /**
@@ -3381,6 +3493,18 @@ void UAudioComponent::FadeIn( FLOAT FadeInDuration, FLOAT FadeVolumeLevel )
  **/
 void UAudioComponent::FadeOut( FLOAT FadeOutDuration, FLOAT FadeVolumeLevel )
 {
+#if UE3_RETAIL_TD
+	if (FadeOutDuration > 0.0f)
+	{
+		FadeOutStartTime = PlaybackTime;
+		FadeOutStopTime = PlaybackTime + FadeOutDuration;
+		FadeOutTargetVolume = FadeVolumeLevel;
+	}
+	else
+	{
+		Stop();
+	}
+#else
 	if(PlaybackTime >= FadeInStopTime)
 	{
 		if( FadeOutDuration >= 0.0f )
@@ -3414,8 +3538,10 @@ void UAudioComponent::FadeOut( FLOAT FadeOutDuration, FLOAT FadeVolumeLevel )
 		FadeInStopTime = -1.0f;
 		FadeInTargetVolume = 1.0f;
 	}
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /** @return TRUE if this component is currently fading in. */
 UBOOL UAudioComponent::IsFadingIn()
 {
@@ -3438,6 +3564,8 @@ UBOOL UAudioComponent::IsFadingOut()
 	return FALSE;
 }
 
+#endif
+
 /**
  * This will allow one to adjust the volume of an AudioComponent on the fly
  **/
@@ -3457,10 +3585,13 @@ FLOAT UAudioComponent::FadeMultiplierHelper( FLOAT FadeStartTime, FLOAT FadeStop
 	// we calculate the total amount of the duration used up and then use that percentage of the TargetVol
 	const FLOAT PercentOfVolumeToUse = ( PlaybackTime - FadeStartTime ) / ( FadeStopTime - FadeStartTime );
 
+#if UE3_RETAIL_TD
+	const FLOAT Value = PercentOfVolumeToUse * FadeTargetValue;
+	return Value >= 0.0f ? Min(Value, 1.0f) : 0.0f;
+#else
 	// If the clamp fires, the source data is incorrect.
-	FLOAT Retval = Clamp<FLOAT>( PercentOfVolumeToUse * FadeTargetValue, 0.0f, 1.0f );
-
-	return Retval;
+	return Clamp<FLOAT>( PercentOfVolumeToUse * FadeTargetValue, 0.0f, 1.0f );
+#endif
 }
 
 FLOAT UAudioComponent::GetFadeInMultiplier( void ) const
@@ -3516,6 +3647,12 @@ FLOAT UAudioComponent::GetAdjustVolumeOnFlyMultiplier( void )
 	// keep stepping towards our target until we hit our stop time
 	if( PlaybackTime <= AdjustVolumeStopTime )
 	{
+#if UE3_RETAIL_TD
+		if (AdjustVolumeTargetVolume == CurrAdjustVolumeTargetVolume)
+		{
+			return Retval;
+		}
+#endif
 		// deal with people wanting to crescendo fade out!
 		FLOAT VolAmt = 1.0f;
 		if( AdjustVolumeTargetVolume < CurrAdjustVolumeTargetVolume )
@@ -3544,6 +3681,40 @@ FLOAT UAudioComponent::GetAdjustVolumeOnFlyMultiplier( void )
 	return( Retval );
 }
 
+#if UE3_RETAIL_TD
+void UAudioComponent::AdjustLowPassFiltering(FLOAT Duration, FLOAT Level)
+{
+	if (Duration >= 0.0f && Level != CurrAdjustLowPassLevel)
+	{
+		AdjustLowPassStartTime = PlaybackTime;
+		AdjustLowPassStopTime = PlaybackTime + Duration;
+		AdjustLowPassTargetLevel = Level;
+	}
+}
+
+FLOAT UAudioComponent::GetAdjustLowPassMultiplier()
+{
+	if (PlaybackTime <= AdjustLowPassStopTime)
+	{
+		const FLOAT Difference = AdjustLowPassTargetLevel - CurrAdjustLowPassLevel;
+		if (Difference > 0.0f)
+		{
+			CurrAdjustLowPassLevel += FadeMultiplierHelper(AdjustLowPassStartTime, AdjustLowPassStopTime, Difference);
+		}
+		else
+		{
+			CurrAdjustLowPassLevel -= FadeMultiplierHelper(AdjustLowPassStartTime, AdjustLowPassStopTime, -Difference);
+		}
+		AdjustLowPassStartTime = PlaybackTime;
+	}
+	else if (PlaybackTime > AdjustLowPassStopTime)
+	{
+		CurrAdjustLowPassLevel = AdjustLowPassTargetLevel;
+	}
+	return CurrAdjustLowPassLevel;
+}
+#endif
+
 //
 // Script interface
 //
@@ -3569,6 +3740,7 @@ void UAudioComponent::execIsPlaying( FFrame& Stack, RESULT_DECL )
 }
 IMPLEMENT_FUNCTION( UAudioComponent, INDEX_NONE, execIsPlaying );
 
+#if !UE3_RETAIL_TD
 void UAudioComponent::execIsFadingIn( FFrame& Stack, RESULT_DECL )
 {
 	P_FINISH;
@@ -3582,6 +3754,8 @@ void UAudioComponent::execIsFadingOut( FFrame& Stack, RESULT_DECL )
 	*( UBOOL* )Result = IsFadingOut();
 }
 IMPLEMENT_FUNCTION( UAudioComponent, INDEX_NONE, execIsFadingOut );
+
+#endif
 
 void UAudioComponent::execSetFloatParameter( FFrame& Stack, RESULT_DECL )
 {
@@ -3632,6 +3806,81 @@ void UAudioComponent::execAdjustVolume( FFrame& Stack, RESULT_DECL )
 	AdjustVolume( AdjustVolumeDuration, AdjustVolumeLevel );
 }
 IMPLEMENT_FUNCTION( UAudioComponent, INDEX_NONE, execAdjustVolume );
+
+#if UE3_RETAIL_TD
+void UAudioComponent::execAdjustLowPassFiltering(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_FLOAT(Duration);
+	P_GET_FLOAT(Level);
+	P_FINISH;
+	AdjustLowPassFiltering(Duration, Level);
+}
+IMPLEMENT_FUNCTION(UAudioComponent, INDEX_NONE, execAdjustLowPassFiltering);
+#endif
+
+#if UE3_RETAIL_TD && defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if PLATFORM_32BITS
+static_assert(sizeof(UAudioComponent) == 0x1d8);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UAudioComponent, SoundCue) == 0x58);
+static_assert(offsetof(UAudioComponent, SoundNodeOffsetMap) == 0x88);
+static_assert(offsetof(UAudioComponent, SoundNodeResetWaveMap) == 0xc4);
+static_assert(offsetof(UAudioComponent, PlaybackTime) == 0x104);
+static_assert(offsetof(UAudioComponent, LocationOffset) == 0x124);
+static_assert(offsetof(UAudioComponent, CurrentLocation) == 0x164);
+static_assert(offsetof(UAudioComponent, CurrentVolumeMultiplier) == 0x184);
+static_assert(offsetof(UAudioComponent, LowPassMultiplier) == 0x1a0);
+static_assert(offsetof(UAudioComponent, CurrAdjustLowPassLevel) == 0x1b0);
+static_assert(offsetof(UAudioComponent, LastOcclusionCheckTime) == 0x1c4);
+static_assert(offsetof(UAudioComponent, __OnAudioFinished__Delegate) == 0x1cc);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+#endif
+
+namespace
+{
+	const FNativeFunction* FindAudioComponentNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			FNativeFunction Callback;
+		};
+#define AUDIO_COMPONENT_NATIVE(Function) { TEXT("intUAudioComponentexec" #Function), (FNativeFunction)&UAudioComponent::exec##Function }
+		static const FEntry Table[] = {
+			AUDIO_COMPONENT_NATIVE(ResetToDefaults),
+			AUDIO_COMPONENT_NATIVE(SetWaveParameter),
+			AUDIO_COMPONENT_NATIVE(SetFloatParameter),
+			AUDIO_COMPONENT_NATIVE(AdjustLowPassFiltering),
+			AUDIO_COMPONENT_NATIVE(AdjustVolume),
+			AUDIO_COMPONENT_NATIVE(FadeOut),
+			AUDIO_COMPONENT_NATIVE(FadeIn),
+			AUDIO_COMPONENT_NATIVE(IsPlaying),
+			AUDIO_COMPONENT_NATIVE(Stop),
+			AUDIO_COMPONENT_NATIVE(Play),
+		};
+#undef AUDIO_COMPONENT_NATIVE
+		for (const FEntry& Entry : Table)
+		{
+			if (appStrcmp(Name, Entry.Name) == 0)
+			{
+				return &Entry.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailAudioComponentRegistrant(INT& Lookup)
+{
+	UAudioComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindAudioComponentNative);
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	AAmbientSound implementation.
@@ -4369,6 +4618,7 @@ void UDrawSoundRadiusComponent::UpdateBounds( void )
 	Bounds = FBoxSphereBounds( FVector( 0, 0, 0 ), FVector( SphereRadius ), SphereRadius ).TransformBy( LocalToWorld );
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	AAmbientSoundSpline implementation.
 -----------------------------------------------------------------------------*/
@@ -5475,3 +5725,4 @@ void USplineAudioComponent::PostEditChangeProperty(FPropertyChangedEvent& Proper
 
 	UActorComponent::PostEditChangeProperty(PropertyChangedEvent);
 }
+#endif

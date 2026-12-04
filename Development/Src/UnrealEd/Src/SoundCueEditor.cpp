@@ -914,8 +914,12 @@ void WxSoundCueEditor::OnContextPlaySoundNode( wxCommandEvent& In )
 		AudioComponent->Location = FVector( 0.0f, 0.0f, 0.0f );
 		AudioComponent->bIsUISound = TRUE;
 		AudioComponent->bAllowSpatialization = FALSE;
+#if UE3_RETAIL_TD
+		AudioComponent->bNoReverb = TRUE;
+#else
 		AudioComponent->bReverb = FALSE;
 		AudioComponent->bCenterChannelOnly = FALSE;
+#endif
 
 		AudioComponent->Play();	
 	}
@@ -945,8 +949,12 @@ void WxSoundCueEditor::OnContextPlaySoundCue( wxCommandEvent& In )
 		AudioComponent->Location = FVector( 0.0f, 0.0f, 0.0f );
 		AudioComponent->bIsUISound = TRUE;
 		AudioComponent->bAllowSpatialization = FALSE;
+#if UE3_RETAIL_TD
+		AudioComponent->bNoReverb = TRUE;
+#else
 		AudioComponent->bReverb = FALSE;
 		AudioComponent->bCenterChannelOnly = FALSE;
+#endif
 
 		AudioComponent->Play();	
 	}
@@ -1366,6 +1374,7 @@ struct FBatchProcessMatureNodeHelper
 	TArray<USoundNodeWave*> AllWavesInCue;
 };
 
+#if !UE3_RETAIL_TD
 /**
  * @return	TRUE if the given sound cue can have a concatenator radio node inserted; FALSE, otherwise.
  */
@@ -1550,6 +1559,7 @@ void WxSoundCueEditor::BatchProcessInsertRadioChirp( const TArray< UObject*>& Se
 	}
 
 }
+#endif
 
 USoundNodeWave* FindNonMatureSoundNodeWave( const FString& NonMatureWaveName, TArray<FString>& AllSoundNodeWaves )
 {

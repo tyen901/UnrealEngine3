@@ -394,6 +394,7 @@ FLOAT USoundNode::GetDuration( void )
 	return MaxDuration;
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Check whether to apply the radio filter
  */
@@ -412,6 +413,7 @@ UBOOL USoundNode::ApplyRadioFilter( UAudioDevice* AudioDevice, UAudioComponent* 
 
 	return( AudioComponent->bApplyRadioFilter );
 }
+#endif
 
 /**
  * Called when a property value from a member struct or array has been changed in the editor.
@@ -539,7 +541,11 @@ IMPLEMENT_CLASS( USoundNode );
 void USoundNodeMixer::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
 {
 	// A mixer cannot use seamless looping as it waits for the longest one to finish before it "finishes".
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 	for( INT ChildNodeIndex = 0; ChildNodeIndex < ChildNodes.Num(); ChildNodeIndex++ )
 	{
@@ -658,7 +664,11 @@ FLOAT USoundNodeDistanceCrossFade::MaxAudibleDistance( FLOAT CurrentMaxDistance 
 void USoundNodeDistanceCrossFade::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
 {
 	// A "mixer type" cannot use seamless looping as it waits for the longest path to finish before it "finishes".
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 	for( INT ChildNodeIndex = 0; ChildNodeIndex < ChildNodes.Num(); ChildNodeIndex++ )
 	{
@@ -682,12 +692,15 @@ void USoundNodeDistanceCrossFade::ParseNodes( UAudioDevice* AudioDevice, USoundN
 			FLOAT VolumeToSet = 1.0f;
 			//debugf( TEXT("  USoundNodeDistanceCrossFade.  Distance: %f ChildNodeIndex: %d CurrLoc: %s  ListenerLoc: %s"), Distance, ChildNodeIndex, *AudioComponent->CurrentLocation.ToString(), *AudioComponent->Listener->Location.ToString() );
 
+#if !UE3_RETAIL_TD
 			// Ignore distance calculations for preview components as they are undefined
 			if( AudioComponent->bPreviewComponent )
 			{
 				VolumeToSet = CrossFadeInput( ChildNodeIndex ).Volume;
 			}
-			else if( ( Distance >= FadeInDistanceMin ) && ( Distance <= FadeInDistanceMax ) )
+			else
+#endif
+			if( ( Distance >= FadeInDistanceMin ) && ( Distance <= FadeInDistanceMax ) )
 			{
 				VolumeToSet = CrossFadeInput( ChildNodeIndex ).Volume * ( 0.0f + ( Distance - FadeInDistanceMin ) / ( FadeInDistanceMax - FadeInDistanceMin ) );
 				//debugf( TEXT("     FadeIn.  Distance: %f,  VolumeToSet: %f"), Distance, VolumeToSet );
@@ -1487,13 +1500,16 @@ FWaveInstance* USoundNodeWave::HandleStart( UAudioComponent* AudioComponent, QWO
 	WaveInstance->ParentGUID = ParentGUID;
 	AudioComponent->WaveInstances.AddItem( WaveInstance );
 
+#if UE3_RETAIL_TD
+	if (!AudioComponent->bSuppressSubtitles && !bSuppressSubtitles)
+	{
+		FSubtitleManager::GetSubtitleManager()->QueueSubtitles(
+			(PTRINT)WaveInstance, AudioComponent->SubtitlePriority, bManualWordWrap, FALSE, Duration, Subtitles);
+	}
+#else
 	// Add in the subtitle if they exist
 	const UBOOL bInterceptSubtitles = OBJ_DELEGATE_IS_SET( AudioComponent, OnQueueSubtitles );
-#if UE3_RETAIL_TD
-	if ((!AudioComponent->bSuppressSubtitles && !bSuppressSubtitles) || bInterceptSubtitles)
-#else
 	if( !AudioComponent->bSuppressSubtitles || bInterceptSubtitles )
-#endif
 	{
 		// Subtitles are hashed based on the associated sound (wave instance).
 		if( Subtitles.Num() > 0 )
@@ -1506,14 +1522,11 @@ FWaveInstance* USoundNodeWave::HandleStart( UAudioComponent* AudioComponent, QWO
 			else
 			{
 				// otherwise, pass them on to the subtitle manager for display
-#if UE3_RETAIL_TD
-				FSubtitleManager::GetSubtitleManager()->QueueSubtitles((PTRINT)WaveInstance, AudioComponent->SubtitlePriority, bManualWordWrap, FALSE, Duration, Subtitles);
-#else
 				FSubtitleManager::GetSubtitleManager()->QueueSubtitles( ( PTRINT )WaveInstance, AudioComponent->SubtitlePriority, bManualWordWrap, bSingleLine, Duration, Subtitles );
-#endif
 			}
 		}
 	}
+#endif
 
 	return( WaveInstance );
 }
@@ -1542,18 +1555,32 @@ void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, 
 	// Create a new WaveInstance if this SoundNodeWave doesn't already have one associated with it.
 	if( WaveInstance == NULL )
 	{
+#if !UE3_RETAIL_TD
 		if( !AudioComponent->bRadioFilterSelected )
 		{
 			ApplyRadioFilter( AudioDevice, AudioComponent );
 			AudioComponent->bRadioFilterSelected = TRUE;
 		}
-
+#endif
 		WaveInstance = HandleStart( AudioComponent, ParentGUID );
 	}
 
 	// Check for finished paths.
 	if( !WaveInstance->bIsFinished )
 	{
+#if UE3_RETAIL_TD
+		WaveInstance->Volume = AudioComponent->CurrentVolumeMultiplier * AudioComponent->CurrentVolume;
+		WaveInstance->PlayPriority = AudioComponent->CurrentVolume + (AudioComponent->bAlwaysPlay ? 1.0f : 0.0f);
+		WaveInstance->Pitch = AudioComponent->CurrentPitch * AudioComponent->CurrentPitchMultiplier;
+		WaveInstance->HighFrequencyGain = AudioComponent->CurrentHighFrequencyGain * AudioComponent->CurrentHighFrequencyGainMultiplier;
+		WaveInstance->VoiceCenterChannelVolume = AudioComponent->CurrentVoiceCenterChannelVolume;
+		WaveInstance->RadioFilterVolume = AudioComponent->CurrentVoiceRadioVolume;
+		WaveInstance->bEQFilterApplied = AudioComponent->bApplyEffects;
+		WaveInstance->bAlwaysPlay = AudioComponent->bAlwaysPlay;
+		WaveInstance->bIsUISound = AudioComponent->bIsUISound;
+		WaveInstance->bIsMusic = AudioComponent->bIsMusic;
+		WaveInstance->bReverb = !AudioComponent->bNoReverb;
+#else
 		// Propagate properties and add WaveInstance to outgoing array of FWaveInstances.
 		WaveInstance->Volume = AudioComponent->CurrentVolume;
 		WaveInstance->VolumeMultiplier = AudioComponent->CurrentVolumeMultiplier;
@@ -1575,6 +1602,7 @@ void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, 
 		WaveInstance->bIsMusic = AudioComponent->bIsMusic;
 		WaveInstance->bReverb = AudioComponent->bReverb;
 		WaveInstance->bCenterChannelOnly = AudioComponent->bCenterChannelOnly;
+#endif
 
 		WaveInstance->Location = AudioComponent->CurrentLocation;
 		WaveInstance->bIsStarted = TRUE;
@@ -1584,13 +1612,21 @@ void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, 
 		WaveInstance->NotifyBufferFinishedHook = AudioComponent->CurrentNotifyBufferFinishedHook;
 
 		WaveInstance->LoopingMode = LOOP_Never;
+#if UE3_RETAIL_TD
+		if (AudioComponent->CurrentUseSeamlessLooping)
+#else
 		if( AudioComponent->CurrentNotifyOnLoop )
+#endif
 		{
 			WaveInstance->LoopingMode = LOOP_WithNotification;
 		}
 
 		// Don't add wave instances that are not going to be played at this point.
+#if UE3_RETAIL_TD
+		if (AudioComponent->bUberAlwaysPlay || WaveInstance->Volume > KINDA_SMALL_NUMBER)
+#else
 		if( WaveInstance->PlayPriority > KINDA_SMALL_NUMBER )
+#endif
 		{
 			WaveInstances.AddItem( WaveInstance );
 		}
@@ -1598,11 +1634,13 @@ void USoundNodeWave::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, 
 		// We're still alive.
 		AudioComponent->bFinished = FALSE;
 
+#if !UE3_RETAIL_TD
 		// Sanity check
 		if( NumChannels > 2 && WaveInstance->bUseSpatialization )
 		{
 			debugf( NAME_Warning, TEXT( "Spatialisation on stereo and multichannel sounds is not supported (%s)" ), *GetName() );
 		}
+#endif
 	}
 }
 
@@ -1765,7 +1803,9 @@ void USoundNodeAttenuation::ParseNodes( UAudioDevice* AudioDevice, USoundNode* P
 		}
 
 		AudioComponent->CurrentUseSpatialization |= bSpatialize;
+#if !UE3_RETAIL_TD
 		AudioComponent->OmniRadius = OmniRadius;
+#endif
 	}
 	else
 	{
@@ -1840,7 +1880,11 @@ void USoundNodeLooping::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Paren
 	if( bLoopIndefinitely || UsedLoopCount > LOOP_FINISHED )
 	{
 		AudioComponent->CurrentNotifyBufferFinishedHook = this;
+#if UE3_RETAIL_TD
+		AudioComponent->CurrentUseSeamlessLooping = TRUE;
+#else
 		AudioComponent->CurrentNotifyOnLoop = TRUE;
+#endif
 	}
 	
 	Super::ParseNodes( AudioDevice, Parent, ChildIndex, AudioComponent, WaveInstances );
@@ -2607,7 +2651,11 @@ void USoundNodeRandom::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent
 	DECLARE_SOUNDNODE_ELEMENT( INT, NodeIndex );
 
 	// A random sound node cannot use seamless looping as it might switch to another wave the next iteration.
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 	if( bRandomizeWithoutReplacement == TRUE )
 	{
@@ -2753,6 +2801,7 @@ FString USoundNodeRandom::GetUniqueString( void )
 
 IMPLEMENT_CLASS( USoundNodeRandom );
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
          USoundNodeDelay implementation.
 -----------------------------------------------------------------------------*/
@@ -2787,7 +2836,11 @@ void USoundNodeDelay::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent,
 	DECLARE_SOUNDNODE_ELEMENT( FLOAT, StartOfDelay );
 
 	// A delay node cannot use seamless looping as it introduces a delay.
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 	// Check to see if this is the first time through.
 	if( *RequiresInitialization )
@@ -2846,6 +2899,7 @@ FString USoundNodeDelay::GetUniqueString( void )
 
 IMPLEMENT_CLASS( USoundNodeDelay );
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
          USoundNodeConcatenator implementation.
 -----------------------------------------------------------------------------*/
@@ -2953,7 +3007,11 @@ void USoundNodeConcatenator::ParseNodes( UAudioDevice* AudioDevice, USoundNode* 
 	if( NodeIndex < ChildNodes.Num() )
 	{
 		// A concatenator cannot use seamless looping as it will switch to another wave once the current one is finished.
+#if UE3_RETAIL_TD
+		AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 		AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 		// Don't set notification hook for the last entry so hooks higher up the chain get called.
 		if( NodeIndex < ChildNodes.Num() - 1 )
@@ -3196,6 +3254,7 @@ FString USoundNodeConcatenatorRadio::GetUniqueString( void )
 }
 
 IMPLEMENT_CLASS( USoundNodeConcatenatorRadio );
+#endif
 
 /*-----------------------------------------------------------------------------
        USoundNodeMature implementation.
@@ -3309,7 +3368,11 @@ void USoundNodeMature::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent
 	DECLARE_SOUNDNODE_ELEMENT( INT, NodeIndex );
 
 	// A random sound node cannot use seamless looping as it might switch to another wave the next iteration.
+#if UE3_RETAIL_TD
+	AudioComponent->CurrentUseSeamlessLooping = FALSE;
+#else
 	AudioComponent->CurrentNotifyOnLoop = FALSE;
+#endif
 
 	// Pick a random child node and save the index.
 	if( *RequiresInitialization )
@@ -3676,6 +3739,7 @@ DWORD GetTypeHash( const class USoundNodeWave* A )
 
 // end
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
          USoundNodeAttenuationAndGain implementation.
 -----------------------------------------------------------------------------*/
@@ -3759,6 +3823,93 @@ FString USoundNodeAttenuationAndGain::GetUniqueString( )
 }
 
 IMPLEMENT_CLASS( USoundNodeAttenuationAndGain );
+#endif
+
+#if !UE3_RETAIL_TD
+/*-----------------------------------------------------------------------------
+         USoundNodeAttenuationAndGain implementation.
+-----------------------------------------------------------------------------*/
+
+void USoundNodeAttenuationAndGain::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, class UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
+{
+	if( AudioComponent->bAllowSpatialization )
+	{
+		// Calculate distance from source to listener
+		const FLOAT Distance = EvalDistance((ESoundDistanceCalc)DistanceType, AudioComponent);
+
+		// Attenuate the volume based on the model
+		if( bAttenuate )
+		{
+			if(Distance <= RadiusMin)
+			{
+				AudioComponent->CurrentVolume *= MinimalVolume;
+			}
+			else if(Distance < RadiusPeak)
+			{
+				const FLOAT ReverseDistance = RadiusPeak - Distance;
+				const FLOAT ReverseRadiusMax = RadiusPeak - RadiusMin;
+				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * AttenuationEval(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
+			}
+			else if(Distance < RadiusMax)
+			{
+				AudioComponent->CurrentVolume *= AttenuationEval(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
+			}
+			else
+			{
+				AudioComponent->CurrentVolume = 0;
+			}
+		}
+
+		// Attenuate with the low pass filter if necessary
+		if( bAttenuateWithLPF )
+		{
+			if( Distance <= LPFRadiusMin )
+			{
+				AudioComponent->CurrentHighFrequencyGain = LPFMinimal;
+			}
+			else if( Distance < LPFRadiusPeak )
+			{
+				AudioComponent->CurrentHighFrequencyGain = LPFMinimal + (1.0f - LPFMinimal) * ( ( Distance - LPFRadiusMin ) / ( LPFRadiusPeak - LPFRadiusMin ) );
+			}
+			else if( Distance < LPFRadiusMax )
+			{
+				AudioComponent->CurrentHighFrequencyGain = 1.0f - ((Distance - LPFRadiusPeak)/(LPFRadiusMax - LPFRadiusPeak));
+			}
+		}
+
+		AudioComponent->CurrentUseSpatialization |= bSpatialize;
+		AudioComponent->OmniRadius = OmniRadius;
+	}
+	else
+	{
+		AudioComponent->CurrentUseSpatialization = FALSE;
+	}
+
+	Super::ParseNodes( AudioDevice, Parent, ChildIndex, AudioComponent, WaveInstances );
+}
+
+FString USoundNodeAttenuationAndGain::GetUniqueString( )
+{
+	FString Unique = TEXT( "Attenuation and Gain" );
+
+	if( bAttenuate )
+	{
+		Unique += FString::Printf( TEXT( " Vol %g %g %g %g" ), MinimalVolume, RadiusMin, RadiusPeak, RadiusMax );
+	}
+	if( bAttenuateWithLPF )
+	{
+		Unique += FString::Printf( TEXT( " Lpf %g %g %g %g" ), LPFMinimal, LPFRadiusMin, LPFRadiusPeak, LPFRadiusMax );
+	}
+	
+	Unique += bSpatialize ? TEXT( " Spat" ) : TEXT( "" );
+	Unique += FString::Printf( TEXT( " %d %d %d %g" ), GainDistanceAlgorithm, AttenuateDistanceAlgorithm, DistanceType, dBAttenuationAtMax );
+
+	Unique += TEXT( "/" );
+	return( Unique );
+}
+
+IMPLEMENT_CLASS( USoundNodeAttenuationAndGain );
+#endif
 
 /*-----------------------------------------------------------------------------
          UForcedLoopSoundNode implementation.
@@ -3841,4 +3992,5 @@ FString USoundNodeDoppler::GetUniqueString( void )
 	Unique += TEXT( "/" );
 	return( Unique );
 }
+#endif
 

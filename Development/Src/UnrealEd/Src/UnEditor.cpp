@@ -1362,7 +1362,9 @@ UAudioComponent* UEditorEngine::GetPreviewAudioComponent( USoundCue* SoundCue, U
 
 		check( PreviewAudioComponent );
 		// Mark as a preview component so the distance calculations can be ignored
+#if !UE3_RETAIL_TD
 		PreviewAudioComponent->bPreviewComponent = TRUE;
+#endif
 
 		if( SoundNode != NULL )
 		{

@@ -292,8 +292,12 @@ void WxDlgSoundNodeWaveOptions::PlayPreviewSound( void )
 		AudioComponent->Location = FVector( 0.0f, 0.0f, 0.0f );
 		AudioComponent->bIsUISound = TRUE;
 		AudioComponent->bAllowSpatialization = FALSE;
+#if UE3_RETAIL_TD
+		AudioComponent->bNoReverb = TRUE;
+#else
 		AudioComponent->bReverb = FALSE;
 		AudioComponent->bCenterChannelOnly = FALSE;
+#endif
 
 		AudioComponent->Play();	
 	}

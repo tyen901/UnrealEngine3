@@ -2982,7 +2982,9 @@ void FEditorModeTools::Init()
 	Modes.AddItem( new FEdModeInterpEdit() );
 	Modes.AddItem( new FEdModeLandscape() );
 	Modes.AddItem( new FEdModeFoliage() );
+#if !UE3_RETAIL_TD
 	Modes.AddItem( new FEdModeAmbientSoundSpline() );
+#endif
 
 	// Set which modes can run together
 	
@@ -3161,6 +3163,7 @@ void FEditorModeTools::Send(ECallbackEventType InType,UObject* InObject)
 				ActivateMode(EM_Spline);			
 			}
 
+#if !UE3_RETAIL_TD
 				// mode for editing actors inherited from AAmbientSoundSpline
 			if(IsModeActive(EM_AmbientSoundSpline))
 			{
@@ -3185,6 +3188,7 @@ void FEditorModeTools::Send(ECallbackEventType InType,UObject* InObject)
 			{
 				ActivateMode(EM_AmbientSoundSpline);		
 			}
+#endif
 		}
 	}
 }
