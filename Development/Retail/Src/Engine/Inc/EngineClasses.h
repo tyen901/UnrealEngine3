@@ -1558,15 +1558,15 @@ struct FImpactInfo
     FVector HitLocation;
     FVector HitNormal;
     FVector RayDir;
-    FVector StartTrace;
     struct FTraceHitInfo HitInfo;
+    FLOAT TracedDistance;
 
 		FImpactInfo()
 		: HitActor(NULL)
 		, HitLocation(0,0,0)
 		, HitNormal(0,0,0)
 		, RayDir(0,0,0)
-		, StartTrace(0,0,0)
+		, TracedDistance(0.0f)
 		{}
 
 		FImpactInfo(EEventParm)
