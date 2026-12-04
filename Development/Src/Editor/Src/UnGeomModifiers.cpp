@@ -91,8 +91,6 @@ void UGeomModifier::StartTrans()
 {
 	FEdModeGeometry* mode = GetActiveGeometryMode();
 
-	// Record the current selection list into the selected brushes so that inf
-
 	for( INT o = 0 ; o < mode->GeomObjects.Num() ; ++o )
 	{
 		FGeomObject* go = &mode->GeomObjects(o);
@@ -112,7 +110,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Vertex;
 				gs->Index = v;
 				gs->SelectionIndex = gv->GetSelectionIndex();
-
+				gs->SelStrength = gv->SelStrength;
 			}
 		}
 		for( INT e = 0 ; e < go->EdgePool.Num() ; ++e )
@@ -124,7 +122,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Edge;
 				gs->Index = e;
 				gs->SelectionIndex = ge->GetSelectionIndex();
-
+				gs->SelStrength = ge->SelStrength;
 			}
 		}
 		for( INT p = 0 ; p < go->PolyPool.Num() ; ++p )
@@ -136,7 +134,7 @@ void UGeomModifier::StartTrans()
 				gs->Type = GST_Poly;
 				gs->Index = p;
 				gs->SelectionIndex = gp->GetSelectionIndex();
-
+				gs->SelStrength = gp->SelStrength;
 			}
 		}
 	}

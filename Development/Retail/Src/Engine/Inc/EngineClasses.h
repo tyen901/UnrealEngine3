@@ -4769,9 +4769,10 @@ struct FGeomSelection
     INT Type;
     INT Index;
     INT SelectionIndex;
+    FLOAT SelStrength;
     friend FArchive& operator<<(FArchive& Ar,FGeomSelection& MyGeomSelection)
     {
-        return Ar << MyGeomSelection.Type << MyGeomSelection.Index << MyGeomSelection.SelectionIndex;
+        return Ar << MyGeomSelection.Type << MyGeomSelection.Index << MyGeomSelection.SelectionIndex << MyGeomSelection.SelStrength;
     }
 
     /** Constructors */
@@ -4781,6 +4782,8 @@ struct FGeomSelection
         appMemzero(this, sizeof(FGeomSelection));
     }
 };
+static_assert(sizeof(FGeomSelection) == 0x10);
+static_assert(offsetof(FGeomSelection, SelStrength) == 0xc);
 
 class ABrush : public AActor
 {
