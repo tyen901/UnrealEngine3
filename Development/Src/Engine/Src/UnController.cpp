@@ -29,6 +29,84 @@ static_assert(offsetof(AController, LaneOffset) == 0x2b4);
 static_assert(sizeof(AAIController) == 0x2e4);
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(APlayerController) == 0x528);
+static_assert(offsetof(APlayerController, Player) == 0x2cc);
+static_assert(offsetof(APlayerController, PlayerCamera) == 0x2d0);
+static_assert(offsetof(APlayerController, ViewTarget) == 0x304);
+static_assert(offsetof(APlayerController, RealViewTarget) == 0x308);
+static_assert(offsetof(APlayerController, HearSoundActiveComponents) == 0x4f8);
+static_assert(offsetof(APlayerController, HearSoundPoolComponents) == 0x504);
+
+namespace
+{
+	const Native* FindPlayerControllerNative(const TCHAR* Name)
+	{
+		struct FEntry
+		{
+			const TCHAR* Name;
+			Native Function;
+		};
+		static const FEntry Entries[] =
+		{
+			{ TEXT("intAPlayerControllerexecIsShowingSubtitles"), static_cast<Native>(&APlayerController::execIsShowingSubtitles) },
+			{ TEXT("intAPlayerControllerexecSetShowSubtitles"), static_cast<Native>(&APlayerController::execSetShowSubtitles) },
+			{ TEXT("intAPlayerControllerexecGetPlayerControllerFromNetId"), static_cast<Native>(&APlayerController::execGetPlayerControllerFromNetId) },
+			{ TEXT("intAPlayerControllerexecIsPlayerMuted"), static_cast<Native>(&APlayerController::execIsPlayerMuted) },
+			{ TEXT("intAPlayerControllerexecClientFlushLevelStreaming"), static_cast<Native>(&APlayerController::execClientFlushLevelStreaming) },
+			{ TEXT("intAPlayerControllerexecServerUpdateLevelVisibility"), static_cast<Native>(&APlayerController::execServerUpdateLevelVisibility) },
+			{ TEXT("intAPlayerControllerexecClientUpdateLevelStreamingStatus"), static_cast<Native>(&APlayerController::execClientUpdateLevelStreamingStatus) },
+			{ TEXT("intAPlayerControllerexecGetViewTarget"), static_cast<Native>(&APlayerController::execGetViewTarget) },
+			{ TEXT("intAPlayerControllerexecSetViewTarget"), static_cast<Native>(&APlayerController::execSetViewTarget) },
+			{ TEXT("intAPlayerControllerexecIsLocalPlayerController"), static_cast<Native>(&AController::execIsLocalPlayerController) },
+			{ TEXT("intAPlayerControllerexecHasClientLoadedCurrentWorld"), static_cast<Native>(&APlayerController::execHasClientLoadedCurrentWorld) },
+			{ TEXT("intAPlayerControllerexecServerNotifyLoadedWorld"), static_cast<Native>(&APlayerController::execServerNotifyLoadedWorld) },
+			{ TEXT("intAPlayerControllerexecGetPooledAudioComponent"), static_cast<Native>(&APlayerController::execGetPooledAudioComponent) },
+			{ TEXT("intAPlayerControllerexecHearSoundFinished"), static_cast<Native>(&APlayerController::execHearSoundFinished) },
+			{ TEXT("intAPlayerControllerexecIsMouseAvailable"), static_cast<Native>(&APlayerController::execIsMouseAvailable) },
+			{ TEXT("intAPlayerControllerexecIsKeyboardAvailable"), static_cast<Native>(&APlayerController::execIsKeyboardAvailable) },
+			{ TEXT("intAPlayerControllerexecSetUseTiltForwardAndBack"), static_cast<Native>(&APlayerController::execSetUseTiltForwardAndBack) },
+			{ TEXT("intAPlayerControllerexecSetOnlyUseControllerTiltInput"), static_cast<Native>(&APlayerController::execSetOnlyUseControllerTiltInput) },
+			{ TEXT("intAPlayerControllerexecSetControllerTiltActive"), static_cast<Native>(&APlayerController::execSetControllerTiltActive) },
+			{ TEXT("intAPlayerControllerexecSetControllerTiltDesiredIfAvailable"), static_cast<Native>(&APlayerController::execSetControllerTiltDesiredIfAvailable) },
+			{ TEXT("intAPlayerControllerexecIsControllerTiltActive"), static_cast<Native>(&APlayerController::execIsControllerTiltActive) },
+			{ TEXT("intAPlayerControllerexecCleanUpAudioComponents"), static_cast<Native>(&APlayerController::execCleanUpAudioComponents) },
+			{ TEXT("intAPlayerControllerexecFindStairRotation"), static_cast<Native>(&APlayerController::execFindStairRotation) },
+			{ TEXT("intAPlayerControllerexecCheckSpeedHack"), static_cast<Native>(&APlayerController::execCheckSpeedHack) },
+			{ TEXT("intAPlayerControllerexecServerProcessConvolve"), static_cast<Native>(&APlayerController::execServerProcessConvolve) },
+			{ TEXT("intAPlayerControllerexecClientConvolve"), static_cast<Native>(&APlayerController::execClientConvolve) },
+			{ TEXT("intAPlayerControllerexecSetAudioGroupVolume"), static_cast<Native>(&APlayerController::execSetAudioGroupVolume) },
+			{ TEXT("intAPlayerControllerexecSetAllowMatureLanguage"), static_cast<Native>(&APlayerController::execSetAllowMatureLanguage) },
+			{ TEXT("intAPlayerControllerexecPasteFromClipboard"), static_cast<Native>(&APlayerController::execPasteFromClipboard) },
+			{ TEXT("intAPlayerControllerexecCopyToClipboard"), static_cast<Native>(&APlayerController::execCopyToClipboard) },
+			{ TEXT("intAPlayerControllerexecGetDefaultURL"), static_cast<Native>(&APlayerController::execGetDefaultURL) },
+			{ TEXT("intAPlayerControllerexecUpdateURL"), static_cast<Native>(&APlayerController::execUpdateURL) },
+			{ TEXT("intAPlayerControllerexecClientTravel"), static_cast<Native>(&APlayerController::execClientTravel) },
+			{ TEXT("intAPlayerControllerexecConsoleCommand"), static_cast<Native>(&AActor::execConsoleCommand) },
+			{ TEXT("intAPlayerControllerexecGetServerNetworkAddress"), static_cast<Native>(&APlayerController::execGetServerNetworkAddress) },
+			{ TEXT("intAPlayerControllerexecGetPlayerNetworkAddress"), static_cast<Native>(&APlayerController::execGetPlayerNetworkAddress) },
+			{ TEXT("intAPlayerControllerexecSetNetSpeed"), static_cast<Native>(&APlayerController::execSetNetSpeed) },
+		};
+		for (const FEntry& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailPlayerControllerRegistrant(INT& Lookup)
+{
+	APlayerController::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPlayerControllerNative);
+}
+#endif
+
 IMPLEMENT_CLASS(UCheatManager);
 
 /** GetNetPriority()
@@ -1930,7 +2008,11 @@ void APlayerController::UpdateViewTarget(AActor* NewViewTarget)
 	if ( OldViewTarget )
 		OldViewTarget->eventEndViewTarget(this);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (!IsLocalPlayerController() && GWorld->GetNetMode() != NM_Client)
+#else
 	if (!bPendingDelete && !IsLocalPlayerController() && WorldInfo->NetMode != NM_Client)
+#endif
 	{
 		// inform remote client via rpc
 		eventClientSetViewTarget(ViewTarget);

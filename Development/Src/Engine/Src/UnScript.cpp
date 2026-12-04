@@ -1869,6 +1869,18 @@ UBOOL APlayerController::HearSound( USoundCue* InSoundCue, AActor* SoundPlayer, 
 	return FALSE;
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void APlayerController::HearSoundFinished(UAudioComponent* AudioComponent)
+{
+	HearSoundActiveComponents.RemoveItem(AudioComponent);
+	if (!AudioComponent->IsPendingKill())
+	{
+		AudioComponent->ResetToDefaults();
+		HearSoundPoolComponents.AddItem(AudioComponent);
+	}
+}
+#endif
+
 /** get an audio component from the HearSound pool
  * creates a new component if the pool is empty and MaxConcurrentHearSounds has not been exceeded
  * the component is initialized with the values passed in, ready to call Play() on
@@ -1884,6 +1896,7 @@ UAudioComponent* APlayerController::GetPooledAudioComponent(USoundCue* ASound, A
 {
 	UAudioComponent* Result = NULL;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// here we need to check against the MaxConcurrentPlayCount of the SoundCue.
 	// if we don't do that then we will incorrectly allocate an AC that will never get Play() called on it. @see UAudioComponent::Play(
 	// This will cause that AC to never get HearSoundFinished Delegate called on it.  So it will stick around around in the
@@ -1895,6 +1908,7 @@ UAudioComponent* APlayerController::GetPooledAudioComponent(USoundCue* ASound, A
 		debugf( NAME_DevAudio, TEXT( "GetPooledAudioComponent: MaxConcurrentPlayCount AudioComponent : '%s' with Sound Cue: '%s' Max: %d   Curr: %d " ), *GetFullName(), ASound ? *ASound->GetName() : TEXT( "NULL" ), ASound->MaxConcurrentPlayCount, ASound->CurrentPlayCount );
 		return NULL;
 	}
+#endif
 
 	// try to grab one from the pool
 	while (HearSoundPoolComponents.Num() > 0)
@@ -1930,6 +1944,7 @@ UAudioComponent* APlayerController::GetPooledAudioComponent(USoundCue* ASound, A
 
 		if (MaxConcurrentHearSounds > 0 && HearSoundActiveComponents.Num() >= MaxConcurrentHearSounds)
 		{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (bLogHearSoundOverflow)
 			{
 				debugf(NAME_Warning, TEXT("Exceeded max concurrent active HearSound() sounds! Sound list:"));
@@ -1939,6 +1954,7 @@ UAudioComponent* APlayerController::GetPooledAudioComponent(USoundCue* ASound, A
 					debugf( TEXT("%s  Vol: %f  IsPlaying: %d "), *AC->SoundCue->GetPathName(), AC->CurrentVolume, AC->IsPlaying() );
 				}
 			}
+#endif
 			// overwrite oldest sound
 			Result = HearSoundActiveComponents(0);
 			OBJ_SET_DELEGATE(Result, OnAudioFinished, NULL, NAME_None); // so HearSoundFinished() doesn't get called and mess with the arrays

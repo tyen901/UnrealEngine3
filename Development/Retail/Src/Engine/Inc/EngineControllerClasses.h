@@ -1850,6 +1850,7 @@ public:
     virtual void SetUseTiltForwardAndBack(UBOOL bActive);
     virtual UBOOL IsKeyboardAvailable() const;
     virtual UBOOL IsMouseAvailable() const;
+    void HearSoundFinished(class UAudioComponent* AudioComponent);
     virtual class UAudioComponent* GetPooledAudioComponent(class USoundCue* ASound,class AActor* SourceActor,UBOOL bStopWhenOwnerDestroyed,UBOOL bUseLocation=FALSE,FVector SourceLocation=FVector(EC_EventParm));
     virtual class USoundCue* CreateTTSSoundCue(const FString& StrToSpeak,class APlayerReplicationInfo* PRI);
     void ServerNotifyLoadedWorld(FName WorldPackageName);
@@ -2019,6 +2020,12 @@ public:
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsMouseAvailable();
+    }
+    DECLARE_FUNCTION(execHearSoundFinished)
+    {
+        P_GET_OBJECT(UAudioComponent,AudioComponent);
+        P_FINISH;
+        this->HearSoundFinished(AudioComponent);
     }
     DECLARE_FUNCTION(execGetPooledAudioComponent)
     {
@@ -2764,6 +2771,7 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execHasClientLoadedCurrentWorld);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execServerNotifyLoadedWorld);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCreateTTSSoundCue);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execGetPooledAudioComponent);
+AUTOGENERATE_FUNCTION(APlayerController,-1,execHearSoundFinished);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsMouseAvailable);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsKeyboardAvailable);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetUseTiltForwardAndBack);
