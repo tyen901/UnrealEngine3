@@ -11,6 +11,10 @@
 
 IMPLEMENT_CLASS(UTextureRenderTargetCube);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UTextureRenderTargetCube) == 0xc4);
+#endif
+
 /** 
  * Initialize the settings needed to create a render target texture
  * and create its resource
@@ -19,14 +23,17 @@ IMPLEMENT_CLASS(UTextureRenderTargetCube);
  */
 void UTextureRenderTargetCube::Init(UINT InSizeX, EPixelFormat InFormat)
 {
+#if !UE3_RETAIL_TD
 	check(InSizeX > 0);
 	check(!(InSizeX % GPixelFormats[InFormat].BlockSizeX));
 	check(FTextureRenderTargetResource::IsSupportedFormat(InFormat));
+#endif
 
 	// set required size/format
 	SizeX		= InSizeX;
 	Format		= InFormat;
 
+#if !UE3_RETAIL_TD
 	// override for platforms that don't support PF_G8 as render target
 	if (GIsGame &&
 		!GSupportsRenderTargetFormat_PF_G8 &&
@@ -34,14 +41,12 @@ void UTextureRenderTargetCube::Init(UINT InSizeX, EPixelFormat InFormat)
 	{
 		Format = PF_A8R8G8B8;					
 	}
+#endif
 
 	// Recreate the texture's resource.
 	UpdateResource();
 }
 
-/**
- * Serialize properties (used for backwards compatibility with main branch)
- */
 void UTextureRenderTargetCube::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
@@ -115,6 +120,8 @@ void UTextureRenderTargetCube::PostLoad()
 {
 	Super::PostLoad();
 
+#if !UE3_RETAIL_TD
+
 	// override for platforms that don't support PF_G8 as render target
 	if (GIsGame &&
 		!GSupportsRenderTargetFormat_PF_G8 &&
@@ -126,6 +133,7 @@ void UTextureRenderTargetCube::PostLoad()
 #if CONSOLE
 	// clamp the render target size in order to avoid reallocating the scene render targets
 	SizeX = Min<INT>(SizeX,Min<INT>(GScreenWidth,GScreenHeight));
+#endif
 #endif
 }
 
@@ -155,6 +163,7 @@ FString UTextureRenderTargetCube::GetDetailedDescription( INT InIndex )
 	return( Description );
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Convert from ECubeFace to text string
  * @param Face - ECubeFace type to convert
@@ -288,6 +297,7 @@ UTextureCube* UTextureRenderTargetCube::ConstructTextureCube(
 #endif
 	return Result;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	FTextureRenderTargetCubeResource
@@ -313,6 +323,8 @@ void FTextureRenderTargetCubeResource::InitDynamicRHI()
 {
 	if( Owner->SizeX > 0 )
 	{
+		DWORD TexCreateFlags = TexCreate_ResolveTargetable | (Owner->bRenderOnce ? TexCreate_WriteOnce : 0);
+#if !UE3_RETAIL_TD
 		UBOOL bSRGB=TRUE;
 		// if render target gamma used was 1.0 then disable SRGB for the static texture
 		if( Abs(GetDisplayGamma() - 1.0f) < KINDA_SMALL_NUMBER )
@@ -320,13 +332,15 @@ void FTextureRenderTargetCubeResource::InitDynamicRHI()
 			bSRGB = FALSE;
 		}
 
+		TexCreateFlags |= bSRGB ? TexCreate_SRGB : 0;
+#endif
+
 		// Create the RHI texture. Only one mip is used and the texture is targetable for resolve.
-		DWORD TexCreateFlags = bSRGB ? TexCreate_SRGB : 0;
 		TextureCubeRHI = RHICreateTextureCube(
 			Owner->SizeX,
 			Owner->Format, 
 			1, 
-			TexCreate_ResolveTargetable | TexCreateFlags | (Owner->bRenderOnce ? TexCreate_WriteOnce : 0),
+			TexCreateFlags,
 			NULL
 			);
 		TextureRHI = (FTextureRHIRef&)TextureCubeRHI;
@@ -361,7 +375,11 @@ void FTextureRenderTargetCubeResource::InitDynamicRHI()
 	// Create the sampler state RHI resource.
 	FSamplerStateInitializerRHI SamplerStateInitializer
 	(
+#if UE3_RETAIL_TD
+		Owner->Filter == TF_Linear ? SF_Trilinear : SF_Point,
+#else
 		GSystemSettings.TextureLODSettings.GetSamplerFilter( Owner ),
+#endif
 		AM_Clamp,
 		AM_Clamp,
 		AM_Clamp

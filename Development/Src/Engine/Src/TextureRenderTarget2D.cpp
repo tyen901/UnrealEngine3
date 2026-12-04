@@ -11,6 +11,10 @@
 
 IMPLEMENT_CLASS(UTextureRenderTarget2D);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UTextureRenderTarget2D) == 0xd8);
+#endif
+
 /**
  * Create a new 2D render target texture resource
  * @return newly created FTextureRenderTarget2DResource
@@ -30,9 +34,6 @@ EMaterialValueType UTextureRenderTarget2D::GetMaterialType()
 	return MCT_Texture2D;
 }
 
-/**
- * Serialize properties (used for backwards compatibility with main branch)
- */
 void UTextureRenderTarget2D::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
@@ -68,18 +69,25 @@ INT UTextureRenderTarget2D::GetResourceSize()
  * @param	InSizeY - height of the texture
  * @param	InFormat - format of the texture
  */
+#if UE3_RETAIL_TD
+void UTextureRenderTarget2D::Init(UINT InSizeX, UINT InSizeY, EPixelFormat InFormat)
+#else
 void UTextureRenderTarget2D::Init( UINT InSizeX, UINT InSizeY, EPixelFormat InFormat, UBOOL bInForceLinearGamma )
+#endif
 {
+#if !UE3_RETAIL_TD
 	check(InSizeX > 0 && InSizeY > 0);
 	check(!(InSizeX % GPixelFormats[InFormat].BlockSizeX));
 	check(!(InSizeY % GPixelFormats[InFormat].BlockSizeY));
 	check(FTextureRenderTargetResource::IsSupportedFormat(InFormat));
+#endif
 
 	// set required size/format
 	SizeX		= InSizeX;
 	SizeY		= InSizeY;
 	Format		= InFormat;
 
+#if !UE3_RETAIL_TD
 	// override for platforms that don't support PF_G8 as render target
 	if (GIsGame &&
 		!GSupportsRenderTargetFormat_PF_G8 &&
@@ -89,6 +97,7 @@ void UTextureRenderTarget2D::Init( UINT InSizeX, UINT InSizeY, EPixelFormat InFo
 	}
 
 	bForceLinearGamma = bInForceLinearGamma;
+#endif
 
 	// Recreate the texture's resource.
 	UpdateResource();
@@ -100,12 +109,30 @@ void UTextureRenderTarget2D::execCreate(FFrame& Stack, RESULT_DECL)
 	P_GET_INT(InSizeX);
 	P_GET_INT(InSizeY);
 	P_GET_BYTE_OPTX(InFormat, PF_A8R8G8B8);
-	/** Initial optional parameter is the default color value of the TextureRenderTarget2D */
+#if UE3_RETAIL_TD
+	P_GET_STRUCT_OPTX(FLinearColor, InClearColor, FLinearColor(0.f, 0.f, 0.f, 0.f));
+#else
 	P_GET_STRUCT_OPTX(FLinearColor, InClearColor, GetClass()->GetDefaultObject<UTextureRenderTarget2D>()->ClearColor);
+#endif
 	P_GET_UBOOL_OPTX(bOnlyRenderOnce,FALSE);
 	P_FINISH;
 
 	EPixelFormat DesiredFormat = EPixelFormat(InFormat);
+#if UE3_RETAIL_TD
+	UTextureRenderTarget2D* NewTexture = NULL;
+	if (InSizeX > 0 && InSizeY > 0 && FTextureRenderTargetResource::IsSupportedFormat(DesiredFormat))
+	{
+		NewTexture = CastChecked<UTextureRenderTarget2D>(StaticConstructObject(
+			UTextureRenderTarget2D::StaticClass(), GetTransientPackage(), NAME_None, RF_Transient));
+		if (InClearColor != FLinearColor(0.f, 0.f, 0.f, 0.f))
+		{
+			NewTexture->ClearColor = InClearColor;
+		}
+		NewTexture->bRenderOnce = bOnlyRenderOnce;
+		NewTexture->Init(appRoundUpToPowerOfTwo(InSizeX), appRoundUpToPowerOfTwo(InSizeY), DesiredFormat);
+	}
+	*(UTextureRenderTarget2D**)Result = NewTexture;
+#else
 	if (InSizeX > 0 && InSizeY > 0 && FTextureRenderTargetResource::IsSupportedFormat(DesiredFormat))
 	{
 		UTextureRenderTarget2D* NewTexture = Cast<UTextureRenderTarget2D>(StaticConstructObject(GetClass(), GetTransientPackage(), NAME_None, RF_Transient));
@@ -122,7 +149,25 @@ void UTextureRenderTarget2D::execCreate(FFrame& Stack, RESULT_DECL)
 		debugf(NAME_Warning, TEXT("Invalid parameters specified for TextureRenderTarget2D::Create()"));
 		*(UTextureRenderTarget2D**)Result = NULL;
 	}
+#endif
 }
+
+#if UE3_RETAIL_TD
+namespace
+{
+	const Native* FindTextureRenderTarget2DNative(const TCHAR* Name)
+	{
+		static const Native Create = static_cast<Native>(&UTextureRenderTarget2D::execCreate);
+		return appStrcmp(Name, TEXT("intUTextureRenderTarget2DexecCreate")) == 0 ? &Create : NULL;
+	}
+}
+
+void InitializeRetailTextureRenderTarget2DRegistrant(INT& Lookup)
+{
+	UTextureRenderTarget2D::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTextureRenderTarget2DNative);
+}
+#endif
 
 /** 
  * Called when any property in this object is modified in UnrealEd
@@ -149,7 +194,7 @@ void UTextureRenderTarget2D::PostEditChangeProperty(FPropertyChangedEvent& Prope
 */
 void UTextureRenderTarget2D::PostLoad()
 {
-#if CONSOLE
+#if CONSOLE && !UE3_RETAIL_TD
 	// Clamp the render target size in order to avoid reallocating the scene render targets,
 	// before the FTextureRenderTarget2DResource() is created in Super::PostLoad().
 	SizeX = Min<INT>(SizeX,GScreenWidth);
@@ -158,6 +203,7 @@ void UTextureRenderTarget2D::PostLoad()
 
 	Super::PostLoad();
 
+#if !UE3_RETAIL_TD
 	// override for platforms that don't support PF_G8 as render target
 	if (GIsGame &&
 		!GSupportsRenderTargetFormat_PF_G8 &&
@@ -165,6 +211,7 @@ void UTextureRenderTarget2D::PostLoad()
 	{
 		Format = PF_A8R8G8B8;					
 	}
+#endif
 }
 
 /** 
@@ -194,6 +241,7 @@ FString UTextureRenderTarget2D::GetDetailedDescription( INT InIndex )
 	return( Description );
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Utility for creating a new UTexture2D from a TextureRenderTarget2D
  * TextureRenderTarget2D must be square and a power of two size.
@@ -306,6 +354,7 @@ UTexture2D* UTextureRenderTarget2D::ConstructTexture2D(UObject* Outer, const FSt
 #endif
 	return Result;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	FTextureRenderTarget2DResource
@@ -314,11 +363,14 @@ UTexture2D* UTextureRenderTarget2D::ConstructTexture2D(UObject* Outer, const FSt
 FTextureRenderTarget2DResource::FTextureRenderTarget2DResource(const class UTextureRenderTarget2D* InOwner)
 	:	Owner(InOwner)
 	,	ClearColor(InOwner->ClearColor)
+#if !UE3_RETAIL_TD
 	,	TargetSizeX(Owner->SizeX)
 	,	TargetSizeY(Owner->SizeY)
+#endif
 {
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Clamp size of the render target resource to max values
  *
@@ -338,6 +390,7 @@ void FTextureRenderTarget2DResource::ClampSize(INT MaxSizeX,INT MaxSizeY)
 		UpdateRHI();
 	}	
 }
+#endif
 
 /**
  * Initializes the RHI render target resources used by this resource.
@@ -346,8 +399,14 @@ void FTextureRenderTarget2DResource::ClampSize(INT MaxSizeX,INT MaxSizeY)
  */
 void FTextureRenderTarget2DResource::InitDynamicRHI()
 {
+#if UE3_RETAIL_TD
+	const INT TargetSizeX = Owner->SizeX;
+	const INT TargetSizeY = Owner->SizeY;
+#endif
 	if( TargetSizeX > 0 && TargetSizeY > 0 )
 	{
+		DWORD TexCreateFlags = TexCreate_ResolveTargetable | (Owner->bRenderOnce ? TexCreate_WriteOnce : 0);
+#if !UE3_RETAIL_TD
 		UBOOL bSRGB=TRUE;
 		// if render target gamma used was 1.0 then disable SRGB for the static texture
 		if( Abs(GetDisplayGamma() - 1.0f) < KINDA_SMALL_NUMBER )
@@ -355,14 +414,16 @@ void FTextureRenderTarget2DResource::InitDynamicRHI()
 			bSRGB = FALSE;
 		}
 
+		TexCreateFlags |= bSRGB ? TexCreate_SRGB : 0;
+#endif
+
 		// Create the RHI texture. Only one mip is used and the texture is targetable for resolve.
-		DWORD TexCreateFlags = bSRGB ? TexCreate_SRGB : 0;
 		Texture2DRHI = RHICreateTexture2D(
 			TargetSizeX, 
 			TargetSizeY, 
 			Owner->Format, 
 			1,
-			TexCreate_ResolveTargetable | TexCreateFlags | (Owner->bRenderOnce ? TexCreate_WriteOnce : 0),
+			TexCreateFlags,
 			NULL
 			);
 		TextureRHI = (FTextureRHIRef&)Texture2DRHI;
@@ -392,7 +453,11 @@ void FTextureRenderTarget2DResource::InitDynamicRHI()
 	// Create the sampler state RHI resource.
 	FSamplerStateInitializerRHI SamplerStateInitializer
 	(
+#if UE3_RETAIL_TD
+		Owner->Filter == TF_Linear ? SF_Trilinear : SF_Point,
+#else
 		GSystemSettings.TextureLODSettings.GetSamplerFilter( Owner ),
+#endif
 		Owner->AddressX == TA_Wrap ? AM_Wrap : (Owner->AddressX == TA_Clamp ? AM_Clamp : AM_Mirror),
 		Owner->AddressY == TA_Wrap ? AM_Wrap : (Owner->AddressY == TA_Clamp ? AM_Clamp : AM_Mirror),
 		AM_Wrap
@@ -422,9 +487,12 @@ void FTextureRenderTarget2DResource::ReleaseDynamicRHI()
  */
 void FTextureRenderTarget2DResource::UpdateResource()
 {	
- 	// clear the target surface to green
  	RHISetRenderTarget(RenderTargetSurfaceRHI,FSurfaceRHIRef());
+#if UE3_RETAIL_TD
+	RHISetViewport(0, 0, 0.0f, Owner->SizeX, Owner->SizeY, 1.0f);
+#else
  	RHISetViewport(0,0,0.0f,TargetSizeX,TargetSizeY,1.0f);
+#endif
  	RHIClear(TRUE,ClearColor,FALSE,0.f,FALSE,0);
  
  	// copy surface to the texture for use
@@ -436,7 +504,11 @@ void FTextureRenderTarget2DResource::UpdateResource()
  */
 UINT FTextureRenderTarget2DResource::GetSizeX() const
 { 
-	return TargetSizeX; 
+#if UE3_RETAIL_TD
+	return Owner->SizeX;
+#else
+	return TargetSizeX;
+#endif
 }
 
 /** 
@@ -444,9 +516,14 @@ UINT FTextureRenderTarget2DResource::GetSizeX() const
  */
 UINT FTextureRenderTarget2DResource::GetSizeY() const
 { 
-	return TargetSizeY; 
+#if UE3_RETAIL_TD
+	return Owner->SizeY;
+#else
+	return TargetSizeY;
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /** 
 * Render target resource should be sampled in linear color space
 *
@@ -565,3 +642,4 @@ void UScriptedTexture::Render(UCanvas* C)
 		delegateRender(C);
 	}
 }
+#endif

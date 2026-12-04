@@ -478,7 +478,9 @@ public:
 	{
 		return NULL;
 	}
+#if !UE3_RETAIL_TD
 	virtual void ClampSize(INT SizeX,INT SizeY) {}
+#endif
 
 	// FRenderTarget interface.
 	virtual UINT GetSizeX() const = 0;
@@ -526,7 +528,9 @@ public:
 	 * @param MaxSizeX max allowed width
 	 * @param MaxSizeY max allowed height
 	 */
+#if !UE3_RETAIL_TD
 	virtual void ClampSize(INT SizeX,INT SizeY);
+#endif
 	
 	// FRenderResource interface.
 
@@ -563,7 +567,9 @@ public:
 	 *
 	 * @return display gamma expected for rendering to this render target 
 	 */
+#if !UE3_RETAIL_TD
 	virtual FLOAT GetDisplayGamma() const;
+#endif
 
 	/** 
 	 * @return TextureRHI for rendering 
@@ -577,7 +583,9 @@ private:
     FTexture2DRHIRef Texture2DRHI;
 	/** the color the texture is cleared to */
 	FLinearColor ClearColor;
+#if !UE3_RETAIL_TD
 	INT TargetSizeX,TargetSizeY;
+#endif
 };
 
 /**

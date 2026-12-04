@@ -11,6 +11,10 @@ UTextureRenderTarget
 
 IMPLEMENT_CLASS(UTextureRenderTarget);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UTextureRenderTarget) == 0xbc);
+#endif
+
 /**
  * Render thread: Access the render target resource for this texture target object
  * @return pointer to resource or NULL if not initialized
@@ -72,6 +76,9 @@ EMaterialValueType UTextureRenderTarget::GetMaterialType()
  */
 UBOOL FTextureRenderTargetResource::IsSupportedFormat( EPixelFormat Format )
 {
+#if UE3_RETAIL_TD
+	return Format == PF_A8R8G8B8;
+#else
 	switch( Format )
 	{
 	case PF_A8R8G8B8:
@@ -82,6 +89,7 @@ UBOOL FTextureRenderTargetResource::IsSupportedFormat( EPixelFormat Format )
 	default:
 		return FALSE;
 	}
+#endif
 }
 
 /** 
@@ -91,7 +99,11 @@ UBOOL FTextureRenderTargetResource::IsSupportedFormat( EPixelFormat Format )
 */
 FLOAT FTextureRenderTargetResource::GetDisplayGamma() const
 {
-	return 2.2f;  
+#if UE3_RETAIL_TD
+	return 1.0f;
+#else
+	return 2.2f;
+#endif
 }
 
 /*-----------------------------------------------------------------------------

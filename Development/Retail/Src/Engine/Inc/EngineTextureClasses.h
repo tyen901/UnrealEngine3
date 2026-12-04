@@ -1494,7 +1494,6 @@ public:
     BITFIELD bUpdateImmediate:1;
     BITFIELD bNeedsTwoCopies:1;
     BITFIELD bRenderOnce:1;
-    FLOAT TargetGamma;
     //## END PROPS TextureRenderTarget
 
     DECLARE_ABSTRACT_CLASS(UTextureRenderTarget,UTexture,0,Engine)
@@ -1543,8 +1542,6 @@ public:
     BYTE AddressY;
     SCRIPT_ALIGN;
     FLinearColor ClearColor;
-    BITFIELD bForceLinearGamma:1;
-    SCRIPT_ALIGN;
     //## END PROPS TextureRenderTarget2D
 
     DECLARE_FUNCTION(execCreate);
@@ -1555,22 +1552,8 @@ public:
 	 * @param	InSizeX - width of the texture
 	 * @param	InSizeY - height of the texture
 	 * @param	InFormat - format of the texture
-	 * @param	bInForceLinearGame - forces render target to use linear gamma space
 	 */
-	void Init(UINT InSizeX, UINT InSizeY, EPixelFormat InFormat, UBOOL bInForceLinearGamma=FALSE);
-
-	/**
-	 * Utility for creating a new UTexture2D from a TextureRenderTarget2D
-	 * TextureRenderTarget2D must be square and a power of two size.
-	 * @param Outer - Outer to use when constructing the new Texture2D.
-	 * @param NewTexName - Name of new UTexture2D object.
-	 * @param ObjectFlags - Flags to apply to the new Texture2D object
-	 * @param Flags - Various control flags for operation (see EConstructTextureFlags)
-	 * @param AlphaOverride - If specified, the values here will become the alpha values in the resulting texture
-	 * @param bSaveSourceArt - If true, source art will be saved.
-	 * @return New UTexture2D object.
-	 */
-	UTexture2D* ConstructTexture2D(UObject* Outer, const FString& NewTexName, EObjectFlags ObjectFlags, DWORD Flags=CTF_Default, TArray<BYTE>* AlphaOverride=NULL, UBOOL bSaveSourceArt=FALSE);
+	void Init(UINT InSizeX, UINT InSizeY, EPixelFormat InFormat);
 
 	// USurface interface
 
@@ -1636,44 +1619,6 @@ public:
 	INT GetResourceSize();
 };
 
-struct ScriptedTexture_eventRender_Parms
-{
-    class UCanvas* C;
-    ScriptedTexture_eventRender_Parms(EEventParm)
-    {
-    }
-};
-class UScriptedTexture : public UTextureRenderTarget2D
-{
-public:
-    //## BEGIN PROPS ScriptedTexture
-    BITFIELD bNeedsUpdate:1;
-    BITFIELD bSkipNextClear:1;
-    FScriptDelegate __Render__Delegate;
-    //## END PROPS ScriptedTexture
-
-    void delegateRender(class UCanvas* C)
-    {
-        ScriptedTexture_eventRender_Parms Parms(EC_EventParm);
-        Parms.C=C;
-        ProcessDelegate(ENGINE_Render,&__Render__Delegate,&Parms);
-    }
-    DECLARE_CLASS(UScriptedTexture,UTextureRenderTarget2D,0,Engine)
-	/** global list of scripted textures that should be updated */
-	static TArray<UScriptedTexture*> GScriptedTextures;
-
-	UScriptedTexture();
-	virtual void BeginDestroy();
-
-	virtual void UpdateResource();
-	/** calls Render() (after setting up Canvas, etc) if the scripted texture needs an update */
-	void CheckUpdate();
-
-protected:
-	/** native rendering hook. Default implementation just calls script delegate. */
-	virtual void Render(UCanvas* C);
-};
-
 class UTextureRenderTargetCube : public UTextureRenderTarget
 {
 public:
@@ -1691,17 +1636,6 @@ public:
 	* @param	InFormat - format of the texture
 	*/
 	void Init(UINT InSizeX, EPixelFormat InFormat);
-
-	/**
-	*	Utility for creating a new UTextureCube from a TextureRenderTargetCube.
-	*	TextureRenderTargetCube must be square and a power of two size.
-	*	@param	Outer			Outer to use when constructing the new TextureCube.
-	*	@param	NewTexName		Name of new UTextureCube object.
-	*	@param	Flags			Various control flags for operation (see EObjectFlags)
-	*	@param	bSaveSourceArt	If true, source art will be saved.
-	*	@return					New UTextureCube object.
-	*/
-	class UTextureCube* ConstructTextureCube(UObject* Outer, const FString& NewTexName, EObjectFlags InFlags, UBOOL bSaveSourceArt=FALSE);
 
 	// USurface interface
 
@@ -1813,7 +1747,6 @@ AUTOGENERATE_FUNCTION(UTextureRenderTarget2D,-1,execCreate);
 	UTextureRenderTarget::StaticClass(); \
 	UTextureRenderTarget2D::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("TextureRenderTarget2D"), GEngineUTextureRenderTarget2DNatives); \
-	UScriptedTexture::StaticClass(); \
 	UTextureRenderTargetCube::StaticClass(); \
 
 #endif // ENGINE_TEXTURE_NATIVE_DEFS
@@ -1884,13 +1817,10 @@ VERIFY_CLASS_SIZE_NODIE(UTextureCube)
 VERIFY_CLASS_OFFSET_NODIE(UTextureMovie,TextureMovie,SizeX)
 VERIFY_CLASS_OFFSET_NODIE(UTextureMovie,TextureMovie,ReleaseCodecFence)
 VERIFY_CLASS_SIZE_NODIE(UTextureMovie)
-VERIFY_CLASS_OFFSET_NODIE(UTextureRenderTarget,TextureRenderTarget,TargetGamma)
 VERIFY_CLASS_SIZE_NODIE(UTextureRenderTarget)
 VERIFY_CLASS_OFFSET_NODIE(UTextureRenderTarget2D,TextureRenderTarget2D,SizeX)
 VERIFY_CLASS_OFFSET_NODIE(UTextureRenderTarget2D,TextureRenderTarget2D,ClearColor)
 VERIFY_CLASS_SIZE_NODIE(UTextureRenderTarget2D)
-VERIFY_CLASS_OFFSET_NODIE(UScriptedTexture,ScriptedTexture,__Render__Delegate)
-VERIFY_CLASS_SIZE_NODIE(UScriptedTexture)
 VERIFY_CLASS_OFFSET_NODIE(UTextureRenderTargetCube,TextureRenderTargetCube,SizeX)
 VERIFY_CLASS_OFFSET_NODIE(UTextureRenderTargetCube,TextureRenderTargetCube,Format)
 VERIFY_CLASS_SIZE_NODIE(UTextureRenderTargetCube)
