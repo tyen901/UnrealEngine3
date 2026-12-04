@@ -83,6 +83,31 @@ static_assert(sizeof(FPathSizeInfo) == 0x18);
 #endif
 IMPLEMENT_CLASS(AScout);
 IMPLEMENT_CLASS(AProjectile);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AProjectile) == 0x1fc);
+static_assert(offsetof(AProjectile, InstigatorController) == 0x1ec);
+
+namespace
+{
+const Native* FindProjectileNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intAProjectileexecGetTeamNum")) == 0)
+	{
+		static const Native GetTeamNum = static_cast<Native>(&AActor::execGetTeamNum);
+		return &GetTeamNum;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailProjectileRegistrant(INT& Lookup)
+{
+	AProjectile::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindProjectileNative);
+}
+#endif
+
 IMPLEMENT_CLASS(ATeleporter);
 IMPLEMENT_CLASS(APlayerStart);
 IMPLEMENT_CLASS(AKeypoint);

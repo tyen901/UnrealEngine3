@@ -12975,7 +12975,7 @@ public:
     BITFIELD bBlockedByInstigator:1;
     BITFIELD bBegunPlay:1;
     BITFIELD bRotationFollowsVelocity:1;
-    BITFIELD bIgnoreFoliageTouch:1;
+    BITFIELD bNotBlockedByShield:1;
     class AActor* ZeroCollider;
     class UPrimitiveComponent* ZeroColliderComponent;
     FLOAT Damage;
@@ -12990,14 +12990,7 @@ public:
     class UCylinderComponent* CylinderComponent;
     //## END PROPS Projectile
 
-    virtual void Init(FVector Direction);
     virtual BYTE GetTeamNum();
-    DECLARE_FUNCTION(execInit)
-    {
-        P_GET_STRUCT(FVector,Direction);
-        P_FINISH;
-        this->Init(Direction);
-    }
     DECLARE_ABSTRACT_CLASS(AProjectile,AActor,0,Engine)
 	void BoundProjectileVelocity();
 	virtual UBOOL ShrinkCollision(AActor *HitActor, UPrimitiveComponent* HitComponent, const FVector &StartLocation);
@@ -21456,7 +21449,6 @@ AUTOGENERATE_FUNCTION(ADynamicPylon,-1,execFlushDynamicEdges);
 AUTOGENERATE_FUNCTION(ADynamicPylon,-1,execRebuildDynamicEdges);
 AUTOGENERATE_FUNCTION(ATeleporter,-1,execCanTeleport);
 AUTOGENERATE_FUNCTION(AProjectile,-1,execGetTeamNum);
-AUTOGENERATE_FUNCTION(AProjectile,-1,execInit);
 AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execCreatePortalTexture);
 AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execTransformHitLocation);
 AUTOGENERATE_FUNCTION(APortalTeleporter,-1,execTransformVectorDir);
@@ -22464,7 +22456,6 @@ FNativeFunctionLookup GEngineATeleporterNatives[] =
 FNativeFunctionLookup GEngineAProjectileNatives[] = 
 { 
 	MAP_NATIVE(AProjectile, execGetTeamNum)
-	MAP_NATIVE(AProjectile, execInit)
 	{NULL, NULL}
 };
 

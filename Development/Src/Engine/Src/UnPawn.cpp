@@ -4091,6 +4091,7 @@ UBOOL APawn::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  *	Initializes the projectile with the given direction.
  *
@@ -4101,6 +4102,8 @@ void AProjectile::Init(FVector Direction)
 	SetRotation(Direction.Rotation());
 	Velocity = Speed * Direction;
 }
+
+#endif
 
 /**
  * Queries the PRI and returns our current team index.
