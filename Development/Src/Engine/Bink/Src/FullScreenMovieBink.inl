@@ -2284,7 +2284,11 @@ void FFullScreenMovieBink::GameThreadAddOverlay( UFont* Font, const FString& Tex
 
 // constants
 const INT BINK_MAX_VOLUME = 32768;
+#if UE3_RETAIL_NATIVE_LOOKUP
+const FLOAT DEFAULT_VOLUME = 1.0f;
+#else
 const FLOAT DEFAULT_VOLUME = 0.8f;
+#endif
 
 /**
  * Constructor
@@ -2332,15 +2336,20 @@ void FBinkMovieAudio::UpdateVolumeLevels()
 		UAudioDevice* AudioDevice = GEngine->Client ? GEngine->Client->GetAudioDevice() : NULL;
 		if( AudioDevice )
 		{
-			FSoundClassProperties* MovieEffects = AudioDevice->GetCurrentSoundClass( TEXT( "MovieEffects" ) );
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const FSoundGroupProperties* MovieEffects = AudioDevice->GetCurrentSoundGroup( TEXT( "MovieEffects" ) );
+			const FSoundGroupProperties* MovieVoice = AudioDevice->GetCurrentSoundGroup( TEXT( "MovieVoice" ) );
+#else
+			const FSoundClassProperties* MovieEffects = AudioDevice->GetCurrentSoundClass( TEXT( "MovieEffects" ) );
+			const FSoundClassProperties* MovieVoice = AudioDevice->GetCurrentSoundClass( TEXT( "MovieVoice" ) );
+#endif
 			if( MovieEffects )
 			{
-				FoleyVolume = MovieEffects->Volume * ( 1.0f / 0.8f );
+				FoleyVolume = MovieEffects->Volume * ( 1.0f / DEFAULT_VOLUME );
 			}
-			FSoundClassProperties* MovieVoice = AudioDevice->GetCurrentSoundClass( TEXT( "MovieVoice" ) );
 			if( MovieVoice )
 			{
-				VoiceVolume = MovieVoice->Volume * ( 1.0f / 0.8f );
+				VoiceVolume = MovieVoice->Volume * ( 1.0f / DEFAULT_VOLUME );
 			}
 		}
 	}
