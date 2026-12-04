@@ -117,7 +117,9 @@ IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_RemoteEvent);
 #endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
+#endif
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)

@@ -4471,7 +4471,7 @@ public:
 	virtual void PostInitRigidBody(NxActor* nActor, NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp) {}
 	virtual void PreTermRigidBody(NxActor* nActor) {}
 #endif
-#if UE3_GENERIC_EDITOR || WITH_NOVODEX
+#if UE3_RETAIL_NATIVE_LOOKUP || UE3_GENERIC_EDITOR || WITH_NOVODEX
 	virtual void SyncActorToRBPhysics();
 #endif
 #if WITH_NOVODEX

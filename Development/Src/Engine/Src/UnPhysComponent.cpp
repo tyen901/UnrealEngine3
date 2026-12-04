@@ -543,10 +543,12 @@ void UPrimitiveComponent::execSetRBDominanceGroup(FFrame& Stack, RESULT_DECL)
 }
 IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execSetRBDominanceGroup);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 URB_BodyInstance* UPrimitiveComponent::GetRootBodyInstance()
 {
 	return (BodyInstance != NULL && BodyInstance->IsValidBodyInstance()) ? BodyInstance : NULL;
 }
+#endif
 
 void UPrimitiveComponent::execGetRootBodyInstance(FFrame& Stack, RESULT_DECL)
 {
@@ -1838,6 +1840,7 @@ void USkeletalMeshComponent::SetRBDominanceGroup(BYTE InDomGroup)
 	RBDominanceGroup = InDomGroup;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 URB_BodyInstance* USkeletalMeshComponent::GetRootBodyInstance()
 {
 	if (bUseSingleBodyPhysics)
@@ -1854,6 +1857,7 @@ URB_BodyInstance* USkeletalMeshComponent::GetRootBodyInstance()
 		return NULL;
 	}
 }
+#endif
 
 void USkeletalMeshComponent::SetRBLinearVelocity(const FVector& NewVel, UBOOL bAddToCurrent)
 {

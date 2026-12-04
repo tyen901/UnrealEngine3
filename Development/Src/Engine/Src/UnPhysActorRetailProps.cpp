@@ -3,6 +3,7 @@
 #include "EngineParticleClasses.h"
 #include "UnCoreNative.h"
 #include "UnLOI.h"
+#include "UnActorRigidBodyContact.h"
 
 IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
@@ -104,25 +105,11 @@ void AKActor::OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const 
 {
 	Super::OnRigidBodyCollision(MyInfo, OtherInfo, RigidCollisionData);
 	const FRigidBodyContactInfo& Contact = RigidCollisionData.ContactInfos(0);
-	auto GetMotion = [](const FRigidBodyCollisionInfo& Info, FVector& Velocity, FVector& AngularVelocity)
-	{
-		if (URB_BodyInstance* Instance = Info.Component ? Info.Component->GetRootBodyInstance() : NULL)
-		{
-			if (!Instance->PreviousVelocity.IsZero())
-			{
-				Velocity = Instance->PreviousVelocity;
-			}
-			AngularVelocity = Instance->GetUnrealWorldAngularVelocity();
-		}
-	};
-	FVector Velocity0 = Contact.ContactVelocity[0];
-	FVector Velocity1 = Contact.ContactVelocity[1];
-	FVector AngularVelocity0(0.0f);
-	FVector AngularVelocity1(0.0f);
-	GetMotion(MyInfo, Velocity0, AngularVelocity0);
-	GetMotion(OtherInfo, Velocity1, AngularVelocity1);
-
-	const FVector RelativeVelocity = Velocity1 - Velocity0;
+	const FRetailRigidBodyContactMotion First = ReadRetailRigidBodyContactMotion(MyInfo, Contact.ContactVelocity[0]);
+	const FVector AngularVelocity0 = First.Body ? First.Body->GetUnrealWorldAngularVelocity() : FVector(0.0f);
+	const FRetailRigidBodyContactMotion Second = ReadRetailRigidBodyContactMotion(OtherInfo, Contact.ContactVelocity[1]);
+	const FVector AngularVelocity1 = Second.Body ? Second.Body->GetUnrealWorldAngularVelocity() : FVector(0.0f);
+	const FVector RelativeVelocity = Second.Velocity - First.Velocity;
 	const FLOAT NormalVelocity = RelativeVelocity | Contact.ContactNormal;
 	const FLOAT SlideVelocity = (RelativeVelocity - Contact.ContactNormal * NormalVelocity).Size();
 	const FLOAT ImpactVelocity = Max(Abs(NormalVelocity), (AngularVelocity1 - AngularVelocity0).Size() * 70.0f);
