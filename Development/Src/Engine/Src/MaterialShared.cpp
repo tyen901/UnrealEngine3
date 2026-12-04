@@ -1616,8 +1616,6 @@ UBOOL FMaterial::InitShaderMap(EShaderPlatform Platform, EMaterialShaderQuality 
 /** Initializes the material's shader map. */
 UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPlatform Platform, EMaterialShaderQuality Quality)
 {
-	UBOOL bSucceeded = FALSE;
-
 	if(!Id.IsValid())
 	{
 		// If the material doesn't have a valid ID, create a new one.
@@ -1642,6 +1640,21 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	}
 	// Find the material's cached shader map.
 	ShaderMap = FMaterialShaderMap::FindId(*StaticParameters, Platform);
+#if UE3_RETAIL_TD
+	if (bValidCompilationOutput && ShaderMap && ShaderMap->IsComplete(this, TRUE))
+	{
+		ShaderMap->BeginInit();
+		return TRUE;
+	}
+
+	const UBOOL bSucceeded = Compile(StaticParameters, Platform, Quality, ShaderMap, FALSE);
+	if (!bSucceeded)
+	{
+		ShaderMap = NULL;
+	}
+	return bSucceeded;
+#else
+	UBOOL bSucceeded = FALSE;
 	UBOOL bRequiredRecompile = FALSE;
 	if(!bValidCompilationOutput || !ShaderMap || !ShaderMap->IsComplete(this, TRUE))
 	{
@@ -1698,12 +1711,6 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 	}
 	else
 	{
-#if UE3_RETAIL_TD
-		FUniformExpressionSet Expressions;
-		Expressions.PixelExpressions = PixelUniformExpressions;
-		Expressions.UniformCubeTextureExpressions = UniformCubeTextureExpressions;
-		check(ShaderMap->IsUniformExpressionSetValid(Expressions));
-#else
 		check(ShaderMap->IsUniformExpressionSetValid());
 		if (LegacyUniformExpressions && ShaderMap->GetUniformExpressionSet().IsEmpty())
 		{
@@ -1711,7 +1718,6 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 			ShaderMap->SetUniformExpressions(*LegacyUniformExpressions);
 		}
 
-#endif
 		// Only initialize the shaders if no recompile was required or if we are not deferring shader compiling
 		if (!bRequiredRecompile || !DeferFinishCompiling() && !GShaderCompilingThreadManager->IsDeferringCompilation())
 		{
@@ -1720,6 +1726,7 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 		bSucceeded = TRUE;
 	}
 	return bSucceeded;
+#endif
 }
 
 /** Flushes this material's shader map from the shader cache if it exists. */
