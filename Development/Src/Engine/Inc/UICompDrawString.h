@@ -166,6 +166,8 @@ protected:
 
 private:
 	virtual void UpdateOwnerBounds(const FRenderParameters& Parameters);
+
+protected:
 	virtual UUIStyle_Combo* GetAppliedStringStyle(UUIState* CurrentState, UUISkin* Skin, UBOOL bClearExistingValue);
 	void ApplyStyleOverrides(FUICombinedStyleData& Style) const;
 };
