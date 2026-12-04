@@ -435,7 +435,7 @@ void UAnimNodeSequence::AdvanceBy(FLOAT MoveDelta, FLOAT DeltaSeconds, UBOOL bFi
 	ConditionalClearCachedData();
 
 	const UBOOL bCanFireNotify = (SynchGroupName != NAME_None && bRelevant) || NodeTotalWeight >= NotifyWeightThreshold;
-	if (bFireNotifies && !bNoNotifies && bCanFireNotify)
+	if (bFireNotifies && Abs(MoveDelta) > 0.f && !bNoNotifies && bCanFireNotify)
 	{
 		if (MoveDelta < 0.f)
 		{
@@ -698,7 +698,18 @@ void UAnimNodeSequence::IssueNotifies(FLOAT DeltaTime)
 		}
 	}
 
-	// Backup SeqNode, in case it gets changed during a notify, so we can process them all.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	// A seek with no following marker must not change an outer dispatch's guard.
+	if (NextNotifyIndex == INDEX_NONE)
+	{
+		return;
+	}
+	const DOUBLE NotifyTimeThreshold = SMALL_NUMBER;
+#else
+	const DOUBLE NotifyTimeThreshold = 0.0;
+#endif
+
+	// Keep walking the original clip if a callback refreshes the node.
 	UAnimSequence* AnimSeqNotify = AnimSeq;
 
 	// Set flag to show we are firing notifies.
@@ -737,6 +748,7 @@ void UAnimNodeSequence::IssueNotifies(FLOAT DeltaTime)
 
 #endif
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// If there is no potential next notify, do nothing.
 	// This can only happen if there are no notifies (and we would have returned at start) or the anim is not looping.
 	if(NextNotifyIndex == INDEX_NONE)
@@ -745,12 +757,13 @@ void UAnimNodeSequence::IssueNotifies(FLOAT DeltaTime)
 		check(!bLooping);
 		return;
 	}
+#endif
 
 	// Wind current time to first notify.
 	TimeToGo -= TimeToNextNotify;
 
 	// Then keep walking forwards until we run out of time.
-	while( TimeToGo > 0.0f )
+	while (TimeToGo > NotifyTimeThreshold)
 	{
 		//debugf( TEXT("NOTIFY: %d %s %f"), NextNotifyIndex, *(AnimSeqNotify->Notifies(NextNotifyIndex).Comment.ToString()), TimeToGo );
 
