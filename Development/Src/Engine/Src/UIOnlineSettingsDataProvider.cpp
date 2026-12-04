@@ -275,8 +275,65 @@ UBOOL UUIDataProvider_Settings::SetFieldValue(const FString& FieldName,
 	return Super::SetFieldValue(FieldName, FieldValue, ArrayIndex);
 }
 
+IMPLEMENT_CLASS(UUIDataStore_Settings);
+IMPLEMENT_CLASS(UUIDataStore_OnlineGameSettings);
+
+static_assert(sizeof(UUIDataStore_Settings) == 0x78);
+static_assert(sizeof(FGameSettingsCfg) == 0x14);
+static_assert(sizeof(UUIDataStore_OnlineGameSettings) == 0x88);
+static_assert(offsetof(UUIDataStore_OnlineGameSettings, GameSettingsCfgList) == 0x78);
+static_assert(offsetof(UUIDataStore_OnlineGameSettings, SelectedIndex) == 0x84);
+
+void UUIDataStore_OnlineGameSettings::InitializeDataStore()
+{
+	for (INT Index = 0; Index < GameSettingsCfgList.Num(); ++Index)
+	{
+		FGameSettingsCfg& Cfg = GameSettingsCfgList(Index);
+		Cfg.GameSettings = ConstructObject<UOnlineGameSettings>(Cfg.GameSettingsClass);
+		if (Cfg.GameSettings)
+		{
+			Cfg.Provider = ConstructObject<UUIDataProvider_Settings>(UUIDataProvider_Settings::StaticClass());
+			if (Cfg.Provider)
+				Cfg.Provider->BindSettings(Cfg.GameSettings, FALSE);
+		}
+	}
+}
+
+UBOOL UUIDataStore_OnlineGameSettings::GetFieldValue(const FString& FieldName,
+	FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	UUIDataProvider_Settings* Provider = GameSettingsCfgList(SelectedIndex).Provider;
+	return Provider && Provider->GetFieldValue(FieldName, FieldValue, ArrayIndex);
+}
+
+UBOOL UUIDataStore_OnlineGameSettings::SetFieldValue(const FString& FieldName,
+	const FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	UUIDataProvider_Settings* Provider = GameSettingsCfgList(SelectedIndex).Provider;
+	return Provider && Provider->SetFieldValue(FieldName, FieldValue, ArrayIndex);
+}
+
+void UUIDataStore_OnlineGameSettings::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	OutFields.Empty();
+	UUIDataProvider_Settings* Provider = GameSettingsCfgList(SelectedIndex).Provider;
+	if (Provider)
+		Provider->GetSupportedDataFields(OutFields);
+}
+
+TScriptInterface<IUIListElementProvider> UUIDataStore_OnlineGameSettings::ResolveListElementProvider(
+	const FString& PropertyName)
+{
+	UUIDataProvider_Settings* Provider = GameSettingsCfgList(SelectedIndex).Provider;
+	return Provider
+		? Provider->ResolveListElementProvider(PropertyName)
+		: TScriptInterface<IUIListElementProvider>();
+}
+
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIDataStore_Settings() { return UUIDataStore_Settings::StaticClass(); }
+UClass* StaticClassUIDataStore_OnlineGameSettings() { return UUIDataStore_OnlineGameSettings::StaticClass(); }
 UClass* StaticClassUIDataProvider_Settings() { return UUIDataProvider_Settings::StaticClass(); }
 UClass* StaticClassUIDataProvider_SettingsArray() { return UUIDataProvider_SettingsArray::StaticClass(); }
 }

@@ -15,7 +15,9 @@
 		IMPLEMENT_CLASS(UUIDataStore_GameResource);
 #endif
 		IMPLEMENT_CLASS(UUIDataStore_DynamicResource);
+#if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_Settings);
+#endif
 #if !UE3_RETAIL_TD
 		IMPLEMENT_CLASS(UUIDataStore_GameState);
 #endif
@@ -907,6 +909,7 @@ INT UUIDataStore_StringAliasMap::GetStringWithFieldName( const FString& FieldNam
 	UUIDataStore_OnlineGameSettings
 ========================================================================================================== */
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIDataStore_OnlineGameSettings);
 
 /**
@@ -945,6 +948,8 @@ void UUIDataStore_OnlineGameSettings::InitializeDataStore(void)
 		}
 	}
 }
+
+#endif
 
 /* ==========================================================================================================
 	UUIDataProvider_Settings

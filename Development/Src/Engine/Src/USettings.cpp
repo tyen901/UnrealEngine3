@@ -5,6 +5,20 @@
 #include "EnginePrivate.h"
 
 IMPLEMENT_CLASS(USettings);
+#if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UOnlineGameSettings);
+
+static_assert(sizeof(UOnlineGameSettings) == 0xa8);
+static_assert(offsetof(UOnlineGameSettings, MaxSearchResults) == 0x84);
+static_assert(offsetof(UOnlineGameSettings, OwningPlayerName) == 0x8c);
+static_assert(offsetof(UOnlineGameSettings, OwningPlayerId) == 0x98);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassOnlineGameSettings() { return UOnlineGameSettings::StaticClass(); }
+}
+#endif
+
 
 /**
  * Copy constructor. Copies the other into this object

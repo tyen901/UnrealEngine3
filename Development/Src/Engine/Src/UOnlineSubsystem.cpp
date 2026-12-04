@@ -11,7 +11,9 @@ FLOAT FOnlineAsyncTask::DefaultMinCompletionTime = 0.0f;
 #endif
 
 IMPLEMENT_CLASS(UOnlineSubsystem);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UOnlineGameSettings);
+#endif
 IMPLEMENT_CLASS(UOnlineGameSearch);
 IMPLEMENT_CLASS(UOnlineMatchmakingStats);
 IMPLEMENT_CLASS(UOnlineAuthInterface);

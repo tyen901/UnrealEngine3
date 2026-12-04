@@ -1669,19 +1669,19 @@ protected:
 	virtual void InitializeDataStore(void);
 };
 
+#endif
+
 class UUIDataStore_Settings : public UUIDataStore
 {
 public:
-    //## BEGIN PROPS UIDataStore_Settings
-    //## END PROPS UIDataStore_Settings
-
-    DECLARE_ABSTRACT_CLASS(UUIDataStore_Settings,UUIDataStore,0|CLASS_Transient|CLASS_Config,Engine)
-    static const TCHAR* StaticConfigName() {return TEXT("Game");}
-
+#if UE3_RETAIL_TD
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_Settings,UUIDataStore,CLASS_Transient,Engine)
+#else
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_Settings,UUIDataStore,CLASS_Transient | CLASS_Config,Engine)
+    static const TCHAR* StaticConfigName() { return TEXT("Game"); }
+#endif
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_Settings)
 };
-
-#endif
 
 struct FGameSettingsCfg
 {
@@ -1751,7 +1751,9 @@ class UUIDataStore_OnlineGameSettings : public UUIDataStore_Settings
 public:
     //## BEGIN PROPS UIDataStore_OnlineGameSettings
     TArrayNoInit<struct FGameSettingsCfg> GameSettingsCfgList;
+#if !UE3_RETAIL_TD
     class UClass* SettingsProviderClass;
+#endif
     INT SelectedIndex;
     //## END PROPS UIDataStore_OnlineGameSettings
 
@@ -1797,7 +1799,15 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_CreateGame),&Parms);
         return Parms.ReturnValue;
     }
+#if UE3_RETAIL_TD
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName) override;
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_OnlineGameSettings,UUIDataStore_Settings,CLASS_Transient,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(UUIDataStore_OnlineGameSettings,UUIDataStore_Settings,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
 private:
 	/**
 	 * Loads and creates an instance of the registered provider objects for each

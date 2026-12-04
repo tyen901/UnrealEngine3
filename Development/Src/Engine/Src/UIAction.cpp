@@ -2,6 +2,7 @@
 
 #if UE3_RETAIL_TD
 #include "UIAction.h"
+#include "EngineUIPrivateClasses.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
 #include "UIScene.h"
@@ -60,8 +61,40 @@ void UUIAction::execGetOwnerScene(FFrame& Stack, RESULT_DECL)
 	*static_cast<UUIScene**>(Result) = GetOwnerScene();
 }
 
+class UUIAction_CreateOnlineGame : public UUIAction
+{
+public:
+	FName DataStoreName;
+	FStringNoInit MapName;
+
+	void Activated() override;
+	DECLARE_CLASS(UUIAction_CreateOnlineGame, UUIAction, 0, Engine)
+	NO_DEFAULT_CONSTRUCTOR(UUIAction_CreateOnlineGame)
+};
+
+IMPLEMENT_CLASS(UUIAction_CreateOnlineGame);
+static_assert(sizeof(UUIAction_CreateOnlineGame) == 0xf8);
+static_assert(offsetof(UUIAction_CreateOnlineGame, DataStoreName) == 0xe4);
+static_assert(offsetof(UUIAction_CreateOnlineGame, MapName) == 0xec);
+
+void UUIAction_CreateOnlineGame::Activated()
+{
+	UBOOL bSubmitted = FALSE;
+	if (UDataStoreClient* Client = UUIInteraction::GetDataStoreClient())
+	{
+		if (UUIDataStore_OnlineGameSettings* Store =
+			Cast<UUIDataStore_OnlineGameSettings>(Client->FindDataStore(DataStoreName)))
+		{
+			bSubmitted = Store->eventCreateGame(static_cast<BYTE>(UUIInteraction::GetPlayerControllerId(PlayerIndex)));
+		}
+	}
+	ActivateOutputLink(bSubmitted == TRUE ? 1 : 0);
+}
+
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIAction_CreateOnlineGame() { return UUIAction_CreateOnlineGame::StaticClass(); }
+
 UClass* StaticClassUIAction_GetValue()
 {
 	return UUIAction_GetValue::StaticClass();

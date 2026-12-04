@@ -20898,27 +20898,24 @@ public:
     INT NumPrivateConnections;
     INT NumOpenPublicConnections;
     INT NumOpenPrivateConnections;
-    QWORD ServerNonce;
-    BITFIELD bShouldAdvertise:1;
-    BITFIELD bIsLanMatch:1;
-    BITFIELD bUsesStats:1;
-    BITFIELD bAllowJoinInProgress:1;
-    BITFIELD bAllowInvites:1;
-    BITFIELD bUsesPresence:1;
-    BITFIELD bAllowJoinViaPresence:1;
-    BITFIELD bAllowJoinViaPresenceFriendsOnly:1;
-    BITFIELD bUsesArbitration:1;
-    BITFIELD bAntiCheatProtected:1;
-    BITFIELD bWasFromInvite:1;
-    BITFIELD bIsDedicated:1;
-    BITFIELD bHasSkillUpdateInProgress:1;
-    BITFIELD bShouldShrinkArbitratedSessions:1;
+    BYTE ServerNonce[8];
+    INT MaxSearchResults;
+    BITFIELD bShouldAdvertise : 1;
+    BITFIELD bIsLanMatch : 1;
+    BITFIELD bUsesStats : 1;
+    BITFIELD bAllowJoinInProgress : 1;
+    BITFIELD bAllowInvites : 1;
+    BITFIELD bUsesPresence : 1;
+    BITFIELD bAllowJoinViaPresence : 1;
+    BITFIELD bUsesArbitration : 1;
+    BITFIELD bWasFromInvite : 1;
+    BITFIELD bIsDedicated : 1;
+    BITFIELD bIsListPlay : 1;
+    BITFIELD bIsGoldOnlyListPlay : 1;
     FStringNoInit OwningPlayerName;
-    struct FUniqueNetId OwningPlayerId;
+    FUniqueNetId OwningPlayerId;
     INT PingInMs;
-    FLOAT MatchQuality;
-    BYTE GameState;
-    INT BuildUniqueId;
+    FLOAT AverageSkillRating;
     //## END PROPS OnlineGameSettings
 
     DECLARE_CLASS(UOnlineGameSettings,USettings,0,Engine)
