@@ -22,7 +22,9 @@ IMPLEMENT_CLASS(UAnimNodeBlendBySpeed);
 IMPLEMENT_CLASS(UAnimNodeBlendByBase);
 IMPLEMENT_CLASS(UAnimNodeMirror);
 IMPLEMENT_CLASS(UAnimNodeBlendMultiBone);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UAnimNodeAimOffset);
+#endif
 IMPLEMENT_CLASS(UAnimNodeScalePlayRate);
 IMPLEMENT_CLASS(UAnimNodeScaleRateBySpeed);
 IMPLEMENT_CLASS(UAnimNodePlayCustomAnim);
@@ -3249,6 +3251,7 @@ void UAnimNodeBlendMultiBone::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<B
 }
 
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /************************************************************************************
  * UAnimNodeAimOffset
  ***********************************************************************************/
@@ -4367,6 +4370,8 @@ void UAnimNodeAimOffset::SetActiveProfileByIndex(INT ProfileIndex)
 	// We need to recalculate the bone indices modified by the new profile.
 	UpdateListOfRequiredBones();
 }
+
+#endif
 
 /************************************************************************************
  * UAnimNodeRandom

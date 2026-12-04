@@ -1083,7 +1083,9 @@ void WxAnimAimOffsetEditor::OnNewProfile( wxCommandEvent& In )
 		EditInfo->EditNode->SetActiveProfileByIndex(NewProfileIndex);
 
 		// Reset precalc data
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		EditInfo->EditNode->AimCpntIndexLUT.Empty();
+#endif
 		EditInfo->EditNode->UpdateListOfRequiredBones();
 
 		UpdateProfileCombo();

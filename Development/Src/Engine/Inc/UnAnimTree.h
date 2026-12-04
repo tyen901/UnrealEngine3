@@ -213,6 +213,16 @@ template <> struct TIsPODType<FBoneAtom> { enum { Value = true }; };
 
 inline FLOAT UnWindNormalizedAimAngle(FLOAT Angle)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	while (Angle > 2.f)
+	{
+		Angle -= 4.f;
+	}
+	while (Angle < -2.f)
+	{
+		Angle += 4.f;
+	}
+#else
 	appFmod(Angle, 4.f);
 	
 	if (Angle > 2.f)
@@ -224,6 +234,7 @@ inline FLOAT UnWindNormalizedAimAngle(FLOAT Angle)
 		Angle += 4.f;
 	}
 
+#endif
 	return Angle;
 }
 

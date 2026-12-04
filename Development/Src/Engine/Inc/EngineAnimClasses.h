@@ -2548,7 +2548,20 @@ public:
 
 struct FAimTransform
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FLOAT Quaternion[4];
+
+    FQuat GetRotation() const { return FQuat(Quaternion[0], Quaternion[1], Quaternion[2], Quaternion[3]); }
+    void SetRotation(const FQuat& Rotation)
+    {
+        Quaternion[0] = Rotation.X;
+        Quaternion[1] = Rotation.Y;
+        Quaternion[2] = Rotation.Z;
+        Quaternion[3] = Rotation.W;
+    }
+#else
     FQuat Quaternion;
+#endif
     FVector Translation;
 
     /** Constructors */
@@ -2612,12 +2625,18 @@ public:
     FVector2D AngleOffset;
     BITFIELD bForceAimDir:1;
     BITFIELD bBakeFromAnimations:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bPassThroughWhenNotRendered:1;
     BITFIELD bSynchronizeNodesInEditor:1;
+#endif
     INT PassThroughAtOrAboveLOD;
     BYTE ForcedAimDir;
     TArrayNoInit<BYTE> RequiredBones;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    TArrayNoInit<INT> BoneToAimCpnt;
+#else
     TArrayNoInit<BYTE> AimCpntIndexLUT;
+#endif
     class UAnimNodeAimOffset* TemplateNode;
     TArrayNoInit<struct FAimOffsetProfile> Profiles;
     INT CurrentProfileIndex;
@@ -2640,8 +2659,12 @@ public:
     DECLARE_CLASS(UAnimNodeAimOffset,UAnimNodeBlendBase,0,Engine)
 	// UObject interface
 	virtual void		PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBase* Parent);
+#else
 	/** Deferred Initialization, called only when the node is relevant in the tree. */
 	virtual void        DeferredInitAnim();
+#endif
 
 	/** Used to save pointer to AimOffset node in package, to avoid duplicating profile data. */
 	virtual void		PostAnimNodeInstance(UAnimNode* SourceNode, TMap<UAnimNode*,UAnimNode*>& SrcToDestNodeMap);
@@ -2692,7 +2715,9 @@ public:
 	virtual ESliderType GetSliderType(INT InIndex) const { return ST_2D; }
 	virtual FLOAT		GetSliderPosition(INT SliderIndex, INT ValueIndex);
 	virtual void		HandleSliderMove(INT SliderIndex, INT ValueIndex, FLOAT NewSliderValue);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void		SynchronizeNodesInEditor();
+#endif
 	virtual FString		GetSliderDrawValue(INT SliderIndex);
 
 	/** Utility functions to ease off Casting */

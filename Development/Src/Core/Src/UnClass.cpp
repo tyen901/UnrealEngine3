@@ -311,10 +311,13 @@ LinkStart:
 		}
 
 		if( GetFName() == NAME_Matrix
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		||	GetFName() == NAME_Plane
 		||	GetFName() == FName(TEXT("SHVector"))
 		||	GetFName() == FName(TEXT("Vector4"))
-		||	GetFName() == NAME_Quat)
+		||	GetFName() == NAME_Quat
+#endif
+		)
 		{
 // @todo wiiu: This is horrible. Is there no way for GHS to align a type without getting this??
 //		error #1982-D: target stack alignment is insufficient to guarantee alignment of variable
