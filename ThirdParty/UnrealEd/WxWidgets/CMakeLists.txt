@@ -1,7 +1,7 @@
 include(ExternalProject)
 
-if(NOT CMAKE_HOST_UNIX OR NOT RETAIL_ZIG_EXECUTABLE)
-    message(FATAL_ERROR "Source-built retail wxWidgets requires a Unix build host and the Zig Win32 toolchain")
+if(NOT RETAIL_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "Source-built retail wxWidgets requires the Zig Win32 toolchain")
 endif()
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
 
@@ -16,7 +16,25 @@ set(wx_builder "${CMAKE_CURRENT_SOURCE_DIR}/BuildWin32.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wx_patch}" "${wx_builder}")
 file(SHA256 "${wx_patch}" wx_patch_hash)
 file(SHA256 "${wx_builder}" wx_builder_hash)
-string(SHA256 wx_build_id "${wx_patch_hash}:${wx_builder_hash}")
+set(wx_backend_options)
+if(CMAKE_HOST_WIN32)
+    find_package(Git REQUIRED)
+    if(CMAKE_GENERATOR MATCHES "^Ninja")
+        set(wx_ninja "${CMAKE_MAKE_PROGRAM}")
+    else()
+        find_program(wx_ninja NAMES ninja REQUIRED)
+    endif()
+    set(wx_native "${CMAKE_CURRENT_SOURCE_DIR}/NativeWin32.py")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wx_native}")
+    file(SHA256 "${wx_native}" wx_native_hash)
+    string(SHA256 wx_build_id "${wx_patch_hash}:${wx_builder_hash}:${wx_native_hash}")
+    set(wx_builder "${wx_native}")
+    list(APPEND wx_backend_options --ninja "${wx_ninja}" --git "${GIT_EXECUTABLE}")
+elseif(CMAKE_HOST_UNIX)
+    string(SHA256 wx_build_id "${wx_patch_hash}:${wx_builder_hash}")
+else()
+    message(FATAL_ERROR "Source-built retail wxWidgets requires a Windows or Unix build host")
+endif()
 string(SUBSTRING "${wx_build_id}" 0 12 wx_build_id)
 set(wx_workspace "${CMAKE_CURRENT_BINARY_DIR}/${wx_build_id}")
 set(wx_lib "${wx_workspace}/build/lib")
@@ -41,8 +59,8 @@ ExternalProject_Add(RetailWxWidgetsSource
     URL_HASH SHA256=47cc799469c00fd86408a3805416385a4acb749107ef3d228533d17222d15ec7
     DOWNLOAD_NO_EXTRACT TRUE
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND "${Python3_EXECUTABLE}" "${wx_builder}"
-        "<DOWNLOADED_FILE>" "${wx_workspace}" --zig "${RETAIL_ZIG_EXECUTABLE}"
+    BUILD_COMMAND "${Python3_EXECUTABLE}" -B "${wx_builder}"
+        "<DOWNLOADED_FILE>" "${wx_workspace}" --zig "${RETAIL_ZIG_EXECUTABLE}" ${wx_backend_options}
     BUILD_BYPRODUCTS ${wx_import_libraries} ${wx_runtime_dlls}
     INSTALL_COMMAND "")
 
