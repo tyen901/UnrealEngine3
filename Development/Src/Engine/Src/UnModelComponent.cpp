@@ -7,6 +7,11 @@
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 static_assert(sizeof(UModelComponent) == 0x1f0);
+static_assert(sizeof(FModelElement) == 0x60);
+static_assert(offsetof(FModelElement, Nodes) == 0x08);
+static_assert(offsetof(FModelElement, LightMap) == 0x20);
+static_assert(offsetof(FModelElement, IndexBuffer) == 0x30);
+static_assert(offsetof(FModelElement, BoundingBox) == 0x44);
 #endif
 
 IMPLEMENT_CLASS(UModelComponent);
@@ -85,6 +90,9 @@ void UModelComponent::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 
 void UModelComponent::CommitSurfaces()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FComponentReattachContext ReattachContext(this);
+#endif
 	TArray<INT> InvalidElements;
 
     // Find nodes that are from surfaces which have been invalidated.
@@ -379,7 +387,9 @@ void UModelComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveI
 UBOOL UModelComponent::GenerateElements(UBOOL bBuildRenderData)
 {
 	Elements.Empty();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (GIsEditor == FALSE)
+#endif
 	{
 		TMap<UMaterialInterface*,FModelElement*> MaterialToElementMap;
 
@@ -401,6 +411,7 @@ UBOOL UModelComponent::GenerateElements(UBOOL bBuildRenderData)
 			Element->Nodes.AddItem(Nodes(NodeIndex));
 		}
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else
 	{
 		typedef TMap<UMaterialInterface*,FModelElement*> TMaterialElementMap;
@@ -461,6 +472,8 @@ UBOOL UModelComponent::GenerateElements(UBOOL bBuildRenderData)
 			Element->Nodes.AddItem(Nodes(NodeIndex));
 		}
 	}
+
+#endif
 
 	if (bBuildRenderData == TRUE)
 	{

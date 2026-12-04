@@ -1310,11 +1310,13 @@ void ULevel::UpdateModelComponents()
 					ComponentNodes->AddUniqueItem(NodeIndex);
 				}
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			else
 			{
 				// Put it in component 0 until a rebuild occurs.
  				Node.ComponentIndex = 0;
 			}
+#endif
 		}
 
 		// Create a UModelComponent for each grid cell's node list.
@@ -1349,6 +1351,7 @@ void ULevel::UpdateModelComponents()
 			}
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Clear old cached data in case we don't regenerate it below, e.g. after removing all BSP from a level.
 		Model->NumIncompleteNodeGroups = 0;
 		Model->CachedMappings.Empty();
@@ -1466,6 +1469,7 @@ void ULevel::UpdateModelComponents()
 			UModelComponent* ModelComp = ModelComponents(UpdateCompIdx);
 			ModelComp->GenerateElements(TRUE);
 		}
+#endif
 	}
 	else
 	{
@@ -1478,6 +1482,21 @@ void ULevel::UpdateModelComponents()
 		}
 	}
 
+	const auto AttachModelComponents = [this]()
+	{
+		for (INT ComponentIndex = 0; ComponentIndex < ModelComponents.Num(); ++ComponentIndex)
+		{
+			if (UModelComponent* Component = ModelComponents(ComponentIndex))
+			{
+				Component->ConditionalAttach(GWorld->Scene, NULL, FMatrix::Identity);
+			}
+		}
+	};
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	AttachModelComponents();
+#endif
+
 	// Initialize the model's index buffers.
 	for(TMap<UMaterialInterface*,TScopedPointer<FRawIndexBuffer16or32> >::TIterator IndexBufferIt(Model->MaterialIndexBuffers);
 		IndexBufferIt;
@@ -1486,14 +1505,9 @@ void ULevel::UpdateModelComponents()
 		BeginInitResource(IndexBufferIt.Value());
 	}
 
-	// Update model components.
-	for(INT ComponentIndex = 0;ComponentIndex < ModelComponents.Num();ComponentIndex++)
-	{
-		if(ModelComponents(ComponentIndex))
-		{
-			ModelComponents(ComponentIndex)->ConditionalAttach(GWorld->Scene,NULL,FMatrix::Identity);
-		}
-	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	AttachModelComponents();
+#endif
 }
 
 
@@ -1577,6 +1591,7 @@ void ULevel::CommitModelSurfaces()
 {
 	if(Model->InvalidSurfaces)
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Detach the model components
 		TIndirectArray<FPrimitiveSceneAttachmentContext> ComponentContexts;
 		for(INT ComponentIndex = 0;ComponentIndex < ModelComponents.Num();ComponentIndex++)
@@ -1587,6 +1602,7 @@ void ULevel::CommitModelSurfaces()
 				new(ComponentContexts) FPrimitiveSceneAttachmentContext(Component);
 			}
 		}
+#endif
 
 		// Begin releasing the model's resources.
 		Model->BeginReleaseResources();
@@ -1618,7 +1634,6 @@ void ULevel::CommitModelSurfaces()
 			BeginInitResource(IndexBufferIt.Value());
 		}
 
-		// After this line, the elements in the ComponentContexts array will be destructed, causing components to reattach.
 	}
 }
 
