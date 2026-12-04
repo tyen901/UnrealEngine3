@@ -4,15 +4,30 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "EngineMeshClasses.h"
 #include "EngineFoliageClasses.h"
-
 #include "UnTextureLayout.h"
+#endif
 
 IMPLEMENT_CLASS(UShadowMap2D);
 IMPLEMENT_CLASS(UShadowMap1D);
 
+FLightInteraction UShadowMap2D::GetInteraction() const
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	static_assert(sizeof(UShadowMap2D) == 0x60);
+	static_assert(offsetof(UShadowMap2D, Texture) == 0x3c);
+	static_assert(offsetof(UShadowMap2D, CoordinateScale) == 0x40);
+	static_assert(offsetof(UShadowMap2D, CoordinateBias) == 0x48);
+	static_assert(offsetof(UShadowMap2D, LightGuid) == 0x50);
+	return FLightInteraction::ShadowMap2D(GetTexture(), GetCoordinateScale(), GetCoordinateBias(), TRUE);
+#else
+	return FLightInteraction::ShadowMap2D(GetTexture(), GetCoordinateScale(), GetCoordinateBias(), IsShadowFactorTexture());
+#endif
+}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if !CONSOLE
 	// NOTE: We're only counting the top-level mip-map for the following variables.
 	/** Total number of texels allocated for all shadowmap textures. */
@@ -568,13 +583,9 @@ void UShadowMap2D::EncodeTextures( UBOOL bLightingSuccessful )
 			// Shadow factor textures benefit from being stored in gamma space, since they need more precision near 0 to avoid banding in the darks.
 			// Signed distance field textures get stored in linear space, since they need more precision near .5.
 			Texture->SRGB			= PendingTexture.bShadowFactorData ? TRUE : FALSE;
-#if UE3_RETAIL_NATIVE_LOOKUP
-			Texture->LODGroup		= TEXTUREGROUP_LightAndShadowMap;
-#else
 			Texture->LODGroup		= TEXTUREGROUP_Shadowmap;
 			Texture->ShadowmapFlags	= PendingTexture.ShadowmapFlags;
 			Texture->GenerateTextureFileCacheGUID(TRUE);
-#endif
 
 			if (PendingTexture.bShadowFactorData)
 			{
@@ -1080,6 +1091,7 @@ void UShadowMap2D::EncodeSingleTexture(FShadowMapPendingTexture& PendingTexture,
 }
 
 #endif //_MSC_VER && !CONSOLE && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
+#endif // !UE3_RETAIL_NATIVE_LOOKUP
 
 UShadowMap1D::UShadowMap1D(const FGuid& InLightGuid,const FShadowMapData1D& Data):
 	LightGuid(InLightGuid)
@@ -1099,6 +1111,12 @@ UShadowMap1D::UShadowMap1D(const FGuid& InLightGuid,const FShadowMapData1D& Data
 
 void UShadowMap1D::Serialize(FArchive& Ar)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	static_assert(sizeof(UShadowMap1D) == 0x7c);
+	static_assert(offsetof(UShadowMap1D, Samples) == 0x54);
+	static_assert(offsetof(UShadowMap1D, LightGuid) == 0x68);
+	static_assert(offsetof(UShadowMap1D, ReleaseFence) == 0x78);
+#endif
 	Super::Serialize(Ar);
 	Ar << Samples;
 	Ar << LightGuid;
@@ -1111,7 +1129,9 @@ void UShadowMap1D::PostLoad()
 	{
 		// Initialize the vertex buffer.
 		BeginInitResource(this);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		INC_DWORD_STAT_BY(STAT_VertexLightingAndShadowingMemory, Samples.GetResourceDataSize());
+#endif
 	}
 }
 
@@ -1125,14 +1145,20 @@ void UShadowMap1D::BeginDestroy()
 #endif
 	{
 		BeginReleaseResource(this);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		DEC_DWORD_STAT_BY(STAT_VertexLightingAndShadowingMemory, Samples.GetResourceDataSize());
+#endif
 		ReleaseFence.BeginFence();
 	}
 }
 
 UBOOL UShadowMap1D::IsReadyForFinishDestroy()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return ReleaseFence.GetNumPendingFences() == 0;
+#else
 	return Super::IsReadyForFinishDestroy() && ReleaseFence.GetNumPendingFences() == 0;
+#endif
 }
 
 void UShadowMap1D::InitRHI()

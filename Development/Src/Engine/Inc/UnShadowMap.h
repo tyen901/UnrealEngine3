@@ -483,6 +483,8 @@ public:
 	const FVector2D& GetCoordinateBias() const { check(IsValid()); return CoordinateBias; }
 	const FGuid& GetLightGuid() const { return LightGuid; }
 	UBOOL IsValid() const { return Texture != NULL; }
+	FLightInteraction GetInteraction() const;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL IsShadowFactorTexture() const { return bIsShadowFactorTexture; }
 
 	/**
@@ -496,12 +498,14 @@ public:
 	 * @param	InstanceIndex - For instanced static mesh shadow maps, which instance in the component this shadow map is for
 	 */
 	UShadowMap2D( UObject* Primitive, const FShadowMapData2D& RawData,const FGuid& InLightGuid,UMaterialInterface* Material,const FBoxSphereBounds& Bounds, ELightMapPaddingType InPaddingType, EShadowMapFlags InShadowmapFlags, INT InInstanceIndex = 0 );
+#endif
 
 	/**
 	 * Minimal initialization constructor.
 	 */
 	UShadowMap2D() {}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/**
 	 * Executes all pending shadow-map encoding requests.
 	 * @param	bLightingSuccessful	Whether the lighting build was successful or not.
@@ -532,6 +536,7 @@ public:
 	{
 		return bUpdateStatus;
 	}
+#endif
 private:
 
 	/** The texture which contains the shadow-map data. */
@@ -546,6 +551,7 @@ private:
 	/** The GUID of the light which this shadow-map is for. */
 	FGuid LightGuid;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Indicates whether the texture contains shadow factors (0 for shadowed, 1 for unshadowed) or signed distance field values. */
 	UBOOL bIsShadowFactorTexture;
 
@@ -557,6 +563,7 @@ private:
 
 	/** If TRUE, update the status when encoding light maps */
 	static UBOOL bUpdateStatus;
+#endif
 };
 
 /**

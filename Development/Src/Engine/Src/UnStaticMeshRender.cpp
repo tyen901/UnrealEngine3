@@ -200,7 +200,7 @@ FLightInteraction FStaticMeshSceneProxy::FLODInfo::GetInteraction(const FLightSc
 				const UShadowMap2D* Shadow = InstanceData->ShadowMaps(Index);
 				if (Shadow && Shadow->IsValid() && Shadow->GetLightGuid() == Light->LightGuid)
 				{
-					return FLightInteraction::ShadowMap2D(Shadow->GetTexture(), Shadow->GetCoordinateScale(), Shadow->GetCoordinateBias(), TRUE);
+					return Shadow->GetInteraction();
 				}
 			}
 		}

@@ -4209,8 +4209,10 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
 	virtual void InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBase* Parent);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Deferred Initialization, called only when the node is relevant in the tree. */
 	virtual void DeferredInitAnim();
+#endif
 	/** AnimSets have been updated, update all animations */
 	virtual void AnimSetsUpdated();
 
@@ -4223,6 +4225,7 @@ public:
 	/** Extract animations and do the blend. */
 	virtual void GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Update animation usage **/
 	virtual void UpdateAnimationUsage( FLOAT DeltaSeconds );
 
@@ -4239,6 +4242,7 @@ public:
 	 * @return	Number of new addition to OutCurveKeys
 	 */
 	virtual INT BlendCurveWeights(const FArrayCurveKeyArray& InChildrenCurveKeys, FCurveKeyArray& OutCurveKeys);
+#endif
 };
 
 class UAnimNodeSequenceBlendByAim : public UAnimNodeSequenceBlendBase
@@ -4246,7 +4250,9 @@ class UAnimNodeSequenceBlendByAim : public UAnimNodeSequenceBlendBase
 public:
     //## BEGIN PROPS AnimNodeSequenceBlendByAim
     FVector2D Aim;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FVector2D PreviousAim;
+#endif
     FVector2D HorizontalRange;
     FVector2D VerticalRange;
     FVector2D AngleOffset;
@@ -4261,12 +4267,14 @@ public:
     FName AnimName_RD;
     //## END PROPS AnimNodeSequenceBlendByAim
 
-    void CheckAnimsUpToDate();
+    void CheckAnimsUpToDate() override;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execCheckAnimsUpToDate)
     {
         P_FINISH;
         this->CheckAnimsUpToDate();
     }
+#endif
     DECLARE_CLASS(UAnimNodeSequenceBlendByAim,UAnimNodeSequenceBlendBase,0,Engine)
 	/** Override this function in a subclass, and return normalized Aim from Pawn. */
 	virtual FVector2D GetAim();

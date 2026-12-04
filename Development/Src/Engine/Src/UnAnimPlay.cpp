@@ -5,10 +5,271 @@
 
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "AnimationEncodingFormat.h"
+#endif
 
 IMPLEMENT_CLASS(UAnimNodeSequenceBlendBase);
 IMPLEMENT_CLASS(UAnimNodeSequenceBlendByAim);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+
+static_assert(sizeof(FAnimInfo) == 0x10);
+static_assert(sizeof(FAnimBlendInfo) == 0x1c);
+static_assert(offsetof(FAnimBlendInfo, AnimInfo) == 0x08);
+static_assert(offsetof(FAnimBlendInfo, Weight) == 0x18);
+static_assert(offsetof(UAnimNodeSequenceBlendBase, Anims) == 0x140);
+static_assert(offsetof(UAnimNodeSequenceBlendByAim, Aim) == 0x14c);
+static_assert(offsetof(UAnimNodeSequenceBlendByAim, AnimName_LU) == 0x16c);
+static_assert(offsetof(UAnimNodeSequenceBlendByAim, AnimName_RD) == 0x1ac);
+
+void UAnimNodeSequenceBlendBase::InitAnim(USkeletalMeshComponent* MeshComp, UAnimNodeBlendBase* Parent)
+{
+	Super::InitAnim(MeshComp, Parent);
+	CheckAnimsUpToDate();
+}
+
+void UAnimNodeSequenceBlendBase::AnimSetsUpdated()
+{
+	Super::AnimSetsUpdated();
+	CheckAnimsUpToDate();
+}
+
+void UAnimNodeSequenceBlendBase::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	CheckAnimsUpToDate();
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void UAnimNodeSequenceBlendBase::SetAnimInfo(FName SequenceName, FAnimInfo& Info)
+{
+	if (SequenceName != NAME_None && SkelComponent && SkelComponent->SkeletalMesh)
+	{
+		if (UAnimSequence* Sequence = SkelComponent->FindAnimSequence(SequenceName))
+		{
+			Info.AnimSeqName = SequenceName;
+			Info.AnimSeq = Sequence;
+			Info.AnimLinkupIndex = Sequence->GetAnimSet()->GetMeshLinkupIndex(SkelComponent->SkeletalMesh);
+			return;
+		}
+	}
+
+	Info.AnimSeqName = NAME_None;
+	Info.AnimSeq = NULL;
+	Info.AnimLinkupIndex = INDEX_NONE;
+}
+
+void UAnimNodeSequenceBlendBase::CheckAnimsUpToDate()
+{
+	UBOOL bPlaybackSequenceFound = FALSE;
+	for (INT Index = 0; Index < Anims.Num(); ++Index)
+	{
+		FAnimBlendInfo& Blend = Anims(Index);
+		SetAnimInfo(Blend.AnimName, Blend.AnimInfo);
+		if (!bPlaybackSequenceFound && Blend.AnimInfo.AnimSeq)
+		{
+			SetAnim(Blend.AnimName);
+			bPlaybackSequenceFound = AnimSeq != NULL;
+		}
+	}
+}
+
+void UAnimNodeSequenceBlendBase::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys)
+{
+	if (GetCachedResults(Atoms, RootMotionDelta, bHasRootMotion, CurveKeys, DesiredBones.Num()))
+	{
+		return;
+	}
+
+	INT LastIndex = INDEX_NONE;
+	for (INT Index = 0; Index < Anims.Num(); ++Index)
+	{
+		FAnimBlendInfo& Blend = Anims(Index);
+		if (Blend.Weight > ZERO_ANIMWEIGHT_THRESH)
+		{
+			if (Blend.Weight >= 1.f - ZERO_ANIMWEIGHT_THRESH)
+			{
+				GetAnimationPose(Blend.AnimInfo.AnimSeq, Blend.AnimInfo.AnimLinkupIndex,
+					Atoms, DesiredBones, RootMotionDelta, bHasRootMotion, CurveKeys);
+				SaveCachedResults(Atoms, RootMotionDelta, bHasRootMotion, CurveKeys, DesiredBones.Num());
+				return;
+			}
+			LastIndex = Index;
+		}
+	}
+
+	FBoneAtomArray ChildAtoms;
+	if (LastIndex != INDEX_NONE)
+	{
+		ChildAtoms.Add(SkelComponent->SkeletalMesh->RefSkeleton.Num());
+	}
+	UBOOL bFirstPose = TRUE;
+	for (INT Index = 0; Index <= LastIndex; ++Index)
+	{
+		FAnimBlendInfo& Blend = Anims(Index);
+		if (!(Blend.Weight > ZERO_ANIMWEIGHT_THRESH))
+		{
+			continue;
+		}
+
+		FBoneAtom ChildRootMotion;
+		GetAnimationPose(Blend.AnimInfo.AnimSeq, Blend.AnimInfo.AnimLinkupIndex,
+			ChildAtoms, DesiredBones, ChildRootMotion, bHasRootMotion, CurveKeys);
+
+		// The sequence owner returns root availability per sample, not the blend-base root-weight sum.
+		const ScalarRegister Weight(Blend.Weight);
+		if (bHasRootMotion)
+		{
+			if (bFirstPose)
+			{
+				RootMotionDelta = ChildRootMotion * Weight;
+			}
+			else
+			{
+				RootMotionDelta.AccumulateWithShortestRotation(ChildRootMotion, Weight);
+			}
+			if (Index == LastIndex)
+			{
+				RootMotionDelta.NormalizeRotation();
+			}
+		}
+
+		for (INT DesiredIndex = 0; DesiredIndex < DesiredBones.Num(); ++DesiredIndex)
+		{
+			const INT Bone = DesiredBones(DesiredIndex);
+			if (bFirstPose)
+			{
+				Atoms(Bone) = ChildAtoms(Bone) * Weight;
+			}
+			else
+			{
+				Atoms(Bone).AccumulateWithShortestRotation(ChildAtoms(Bone), Weight);
+			}
+			if (Index == LastIndex)
+			{
+				Atoms(Bone).NormalizeRotation();
+			}
+		}
+		bFirstPose = FALSE;
+	}
+
+	SaveCachedResults(Atoms, RootMotionDelta, bHasRootMotion, CurveKeys, DesiredBones.Num());
+}
+
+namespace
+{
+enum ERetailAimClip
+{
+	Aim_LU, Aim_LC, Aim_LD, Aim_CU, Aim_CC, Aim_CD, Aim_RU, Aim_RC, Aim_RD, AimClipCount
+};
+
+FLOAT ResolveRetailSequenceAimAxis(FLOAT Value, FLOAT Offset, const FVector2D& Range)
+{
+	if ((!GIsEditor || GIsGame) && Offset != 0.f)
+	{
+		Value -= Offset;
+		while (Value >= 2.f)
+		{
+			Value -= 4.f;
+		}
+		while (Value < -2.f)
+		{
+			Value += 4.f;
+		}
+	}
+	if (Value < 0.f && Range.X != 0.f)
+	{
+		Value /= Abs(Range.X);
+	}
+	if (Value > 0.f && Range.Y != 0.f)
+	{
+		Value /= Range.Y;
+	}
+	if (Value < -1.f)
+	{
+		return -1.f;
+	}
+	if (Value > 1.f)
+	{
+		return 1.f;
+	}
+	return Value;
+}
+}
+
+void UAnimNodeSequenceBlendByAim::CheckAnimsUpToDate()
+{
+	check(Anims.Num() == AimClipCount);
+	const FName ClipNames[AimClipCount] = {
+		AnimName_LU, AnimName_LC, AnimName_LD, AnimName_CU, AnimName_CC,
+		AnimName_CD, AnimName_RU, AnimName_RC, AnimName_RD
+	};
+	for (INT Index = 0; Index < AimClipCount; ++Index)
+	{
+		Anims(Index).AnimName = ClipNames[Index];
+	}
+	Super::CheckAnimsUpToDate();
+}
+
+FVector2D UAnimNodeSequenceBlendByAim::GetAim()
+{
+	return Aim;
+}
+
+void UAnimNodeSequenceBlendByAim::TickAnim(FLOAT DeltaSeconds)
+{
+	if (bRelevant)
+	{
+		const FVector2D Input = GetAim();
+		FLOAT X = ResolveRetailSequenceAimAxis(Input.X, AngleOffset.X, HorizontalRange);
+		FLOAT Y = ResolveRetailSequenceAimAxis(Input.Y, AngleOffset.Y, VerticalRange);
+		if ((X < 0.f || X >= 0.f) && (Y < 0.f || Y >= 0.f))
+		{
+			const UBOOL bLeft = X < 0.f;
+			const UBOOL bDown = Y < 0.f;
+			const INT X0 = bLeft ? Aim_LU : Aim_CU;
+			const INT X1 = bLeft ? Aim_CU : Aim_RU;
+			const INT Y0 = bDown ? 2 : 1;
+			const INT Y1 = Y0 - 1;
+			X += bLeft ? 1.f : 0.f;
+			Y += bDown ? 1.f : 0.f;
+
+			for (INT Index = 0; Index < AimClipCount; ++Index)
+			{
+				Anims(Index).Weight = 0.f;
+			}
+			Anims(X0 + Y0).Weight = BiLerp(1.f, 0.f, 0.f, 0.f, X, Y);
+			Anims(X1 + Y0).Weight = BiLerp(0.f, 1.f, 0.f, 0.f, X, Y);
+			Anims(X0 + Y1).Weight = BiLerp(0.f, 0.f, 1.f, 0.f, X, Y);
+			Anims(X1 + Y1).Weight = BiLerp(0.f, 0.f, 0.f, 1.f, X, Y);
+		}
+	}
+	Super::TickAnim(DeltaSeconds);
+}
+
+FLOAT UAnimNodeSequenceBlendByAim::GetSliderPosition(INT SliderIndex, INT ValueIndex)
+{
+	return 0.5f + (ValueIndex == 0 ? Aim.X * 0.5f : Aim.Y * -0.5f);
+}
+
+void UAnimNodeSequenceBlendByAim::HandleSliderMove(INT SliderIndex, INT ValueIndex, FLOAT NewSliderValue)
+{
+	if (ValueIndex == 0)
+	{
+		Aim.X = (NewSliderValue - 0.5f) * 2.f;
+	}
+	else
+	{
+		Aim.Y = (NewSliderValue - 0.5f) * -2.f;
+	}
+}
+
+FString UAnimNodeSequenceBlendByAim::GetSliderDrawValue(INT SliderIndex)
+{
+	return FString::Printf(TEXT("%0.2f,%0.2f"), Aim.X, Aim.Y);
+}
+
+#else
 
 
 /**
@@ -846,3 +1107,5 @@ FString UAnimNodeSequenceBlendByAim::GetSliderDrawValue(INT SliderIndex)
 	check(SliderIndex == 0);
 	return FString::Printf(TEXT("%0.2f,%0.2f"), Aim.X, Aim.Y);
 }
+
+#endif

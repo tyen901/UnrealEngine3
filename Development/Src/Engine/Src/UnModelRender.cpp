@@ -1113,33 +1113,37 @@ private:
 		{
 			if( LightSceneInfo->bStaticShadowing )
 			{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if (LightMap)
+				{
+					return FLightInteraction::LightMap();
+				}
+#endif
 				if( ModelElement.IrrelevantLights.ContainsItem( LightSceneInfo->LightGuid ) )
 				{
 					return FLightInteraction::Irrelevant();
 				}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				if( LightMap && LightMap->ContainsLight( LightSceneInfo->LightmapGuid ) )
 				{
 					return FLightInteraction::LightMap();
 				}
+#endif
 
 				for( INT LightIndex=0; LightIndex<ModelElement.ShadowMaps.Num(); LightIndex++ )
 				{
 					UShadowMap2D* ShadowMap = ModelElement.ShadowMaps(LightIndex);
 					if( ShadowMap && ShadowMap->IsValid() && ShadowMap->GetLightGuid() == LightSceneInfo->LightGuid )
 					{
-#if MOBILE || ( !CONSOLE && !FINAL_RELEASE )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP) && (MOBILE || (!CONSOLE && !FINAL_RELEASE))
 						// On mobile platforms, shadow map lights are baked into simple lightmaps
 						if( GUsingMobileRHI || GEmulateMobileRendering )
 						{
 							return FLightInteraction::LightMap();
 						}
 #endif
-						return	FLightInteraction::ShadowMap2D(
-									ShadowMap->GetTexture(),
-									ShadowMap->GetCoordinateScale(),
-									ShadowMap->GetCoordinateBias(),
-									ShadowMap->IsShadowFactorTexture());
+						return ShadowMap->GetInteraction();
 					}
 				}
 			}
