@@ -299,3 +299,116 @@ void UWorld::RemoveActor(AActor* Actor, UBOOL bShouldModifyLevel)
 
 	check(bSuccessfulRemoval);
 }
+
+void AActor::SetZone( UBOOL bTest, UBOOL bForceRefresh )
+{
+	if( bDeleteMe )
+	{
+		return;
+	}
+
+	// update physics volume
+	APhysicsVolume *NewVolume = GWorld->GetWorldInfo()->GetPhysicsVolume(Location,this,bCollideActors && !bTest && !bForceRefresh);
+	if( !bTest )
+	{
+		if( NewVolume != PhysicsVolume )
+		{
+			if( PhysicsVolume )
+			{
+				PhysicsVolume->eventActorLeavingVolume(this);
+				eventPhysicsVolumeChange(NewVolume);
+			}
+			PhysicsVolume = NewVolume;
+			PhysicsVolume->eventActorEnteredVolume(this);
+		}
+	}
+	else
+	{
+		PhysicsVolume = NewVolume;
+	}
+}
+
+void APawn::SetZone( UBOOL bTest, UBOOL bForceRefresh )
+{
+	if( bDeleteMe )
+	{
+		return;
+	}
+
+	// update physics volume
+	APhysicsVolume *NewVolume = GWorld->GetWorldInfo()->GetPhysicsVolume(Location,this,bCollideActors && !bTest && !bForceRefresh);
+	APhysicsVolume *NewHeadVolume = GWorld->GetWorldInfo()->GetPhysicsVolume(Location + FVector(0,0,BaseEyeHeight),this,bCollideActors && !bTest && !bForceRefresh);
+	if ( NewVolume != PhysicsVolume )
+	{
+		if ( !bTest )
+		{
+			if ( PhysicsVolume )
+			{
+				PhysicsVolume->eventPawnLeavingVolume(this);
+				eventPhysicsVolumeChange(NewVolume);
+			}
+			if ( Controller )
+				Controller->eventNotifyPhysicsVolumeChange( NewVolume );
+		}
+		PhysicsVolume = NewVolume;
+		if ( !bTest )
+			PhysicsVolume->eventPawnEnteredVolume(this);
+	}
+	if ( NewHeadVolume != HeadVolume )
+	{
+		if ( !bTest && (!Controller || !Controller->eventNotifyHeadVolumeChange(NewHeadVolume)) )
+		{
+			eventHeadVolumeChange(NewHeadVolume);
+		}
+		HeadVolume = NewHeadVolume;
+	}
+	checkSlow(PhysicsVolume);
+}
+
+namespace
+{
+void ApplyInitialVolume(AActor& Actor, AVolume* Volume)
+{
+	if (!Volume || Volume->bBlockActors)
+	{
+		return;
+	}
+
+	APhysicsVolume* PhysicsVolume = Cast<APhysicsVolume>(Volume);
+	if (!((Actor.bCollideActors && Volume->bCollideActors) || PhysicsVolume || Volume->bProcessAllActors)
+		|| !Volume->Encompasses(Actor.Location))
+	{
+		return;
+	}
+
+	if (Actor.bCollideActors && Volume->bCollideActors)
+	{
+		Volume->Touching.AddItem(&Actor);
+		Actor.Touching.AddItem(Volume);
+	}
+	if (PhysicsVolume && PhysicsVolume->Priority > Actor.PhysicsVolume->Priority)
+	{
+		Actor.PhysicsVolume = PhysicsVolume;
+	}
+	if (Volume->bProcessAllActors)
+	{
+		Volume->eventProcessActorSetVolume(&Actor);
+	}
+}
+}
+
+void AActor::SetVolumes(const TArray<AVolume*>& Volumes)
+{
+	for (INT Index = 0; Index < Volumes.Num(); ++Index)
+	{
+		ApplyInitialVolume(*this, Volumes(Index));
+	}
+}
+
+void AActor::SetVolumes()
+{
+	for (FActorIterator It; It; ++It)
+	{
+		ApplyInitialVolume(*this, (*It)->GetAVolume());
+	}
+}

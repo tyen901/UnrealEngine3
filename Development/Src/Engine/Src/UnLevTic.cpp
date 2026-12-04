@@ -1996,16 +1996,6 @@ INT UWorld::TickDemoPlayback( FLOAT DeltaSeconds )
 /*-----------------------------------------------------------------------------
 	Main level timer tick handler.
 -----------------------------------------------------------------------------*/
-UBOOL UWorld::IsPaused()
-{
-	// pause if specifically set or if we're waiting for the end of the tick to perform streaming level loads (so actors don't fall through the world in the meantime, etc)
-	AWorldInfo* Info = GetWorldInfo();
-	return ( (Info->Pauser != NULL && Info->TimeSeconds >= Info->PauseDelay) ||
-				(Info->bRequestedBlockOnAsyncLoading && Info->NetMode == NM_Client) ||
-				(GEngine->IsA(UGameEngine::StaticClass()) && ((UGameEngine*)GEngine)->bShouldCommitPendingMapChange) ||
-				(GIsPlayInEditorWorld && Info->bDebugPauseExecution && !Info->bDebugStepExecution) );
-}
-
 /**
  * Ticks a set of deferred components
  *

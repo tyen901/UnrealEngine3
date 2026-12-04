@@ -3804,6 +3804,21 @@ UBOOL UWorld::HasBegunPlayAndNotAssociatingLevel() const
 	return HasBegunPlay() && !GIsAssociatingLevel;
 }
 
+UBOOL UWorld::IsPaused()
+{
+	AWorldInfo* Info = GetWorldInfo();
+#if UE3_RETAIL_TD
+	return (Info->Pauser != NULL && GetTimeSeconds() >= Info->PauseDelay)
+		|| Info->bRequestedBlockOnAsyncLoading
+		|| (GEngine->IsA(UGameEngine::StaticClass()) && ((UGameEngine*)GEngine)->bShouldCommitPendingMapChange);
+#else
+	return ( (Info->Pauser != NULL && Info->TimeSeconds >= Info->PauseDelay) ||
+				(Info->bRequestedBlockOnAsyncLoading && Info->NetMode == NM_Client) ||
+				(GEngine->IsA(UGameEngine::StaticClass()) && ((UGameEngine*)GEngine)->bShouldCommitPendingMapChange) ||
+				(GIsPlayInEditorWorld && Info->bDebugPauseExecution && !Info->bDebugStepExecution) );
+#endif
+}
+
 /**
  * Returns time in seconds since world was brought up for play, IS stopped when game pauses, IS dilated/clamped
  *
