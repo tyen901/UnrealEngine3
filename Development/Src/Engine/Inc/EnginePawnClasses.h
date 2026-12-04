@@ -1426,7 +1426,9 @@ public:
 	virtual FVector NewFallVelocity(FVector OldVelocity, FVector OldAcceleration, FLOAT timeTick);
 	void stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit);
 	virtual FLOAT MaxSpeedModifier();
-	virtual FLOAT GetMaxAccel( FLOAT SpeedModifier = 1.f );
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	virtual FLOAT GetMaxAccel(FLOAT SpeedModifier = 1.f);
+#endif
 	virtual FVector CalculateSlopeSlide(const FVector& Adjusted, const FCheckResult& Hit);
 	virtual UBOOL IgnoreBlockingBy(const AActor* Other) const;
 	virtual void PushedBy(AActor* Other);
@@ -1521,7 +1523,11 @@ public:
 #endif
 
 protected:
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void ApplyVelocityBraking(FLOAT DeltaTime, FLOAT Friction);
+#else
 	virtual void ApplyVelocityBraking(FLOAT DeltaTime, FLOAT Friction);
+#endif
 	virtual void CalcVelocity(FVector &AccelDir, FLOAT DeltaTime, FLOAT MaxSpeed, FLOAT Friction, INT bFluid, INT bBrake, INT bBuoyant);
 
 private:

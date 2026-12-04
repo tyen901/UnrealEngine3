@@ -1,9 +1,13 @@
 /*=============================================================================
-	UnPawnPhysics.cpp: Pawn frame, physics dispatch, and water boundary.
+	UnPawnPhysics.cpp: Pawn frame, movement response and physics dispatch.
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "EnginePrivate.h"
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+FVector CalcAngularVelocity(const FRotator& OldRotation, const FRotator& NewRotation, FLOAT DeltaTime);
+#endif
 
 DECLARE_CYCLE_STAT(TEXT("Pawn Physics Time"),STAT_PawnPhysics,STATGROUP_Game);
 
@@ -325,4 +329,542 @@ void APawn::TickSpecial( FLOAT DeltaSeconds )
 		eventTickSpecial(DeltaSeconds);
 	}
 #endif
+}
+
+int AActor::fixedTurn(int current, int desired, int deltaRate)
+{
+	if (deltaRate == 0)
+		return (current & 65535);
+
+	int result = current & 65535;
+	current = result;
+	desired = desired & 65535;
+
+	if (current > desired)
+	{
+		if (current - desired < 32768)
+			result -= Min((current - desired), Abs(deltaRate));
+		else
+			result += Min((desired + 65536 - current), Abs(deltaRate));
+	}
+	else
+	{
+		if (desired - current < 32768)
+			result += Min((desired - current), Abs(deltaRate));
+		else
+			result -= Min((current + 65536 - desired), Abs(deltaRate));
+	}
+	return (result & 65535);
+}
+
+FRotator AActor::FindSlopeRotation(const FVector& FloorNormal, const FRotator& NewRotation)
+{
+	if ( (FloorNormal.Z < 0.99f) && !FloorNormal.IsNearlyZero() )
+	{
+		FRotator OutRotation = NewRotation;
+		FRotator TempRot = NewRotation;
+		// allow yawing, but pitch and roll fixed based on wall
+		TempRot.Pitch = 0;
+		
+		FVector YawDir = TempRot.Vector();
+		FVector PitchDir = YawDir - FloorNormal * (YawDir | FloorNormal);
+		TempRot = PitchDir.Rotation();
+		OutRotation.Pitch = TempRot.Pitch;
+
+				FVector RollDir = PitchDir ^ FloorNormal;
+		TempRot = RollDir.Rotation();
+		OutRotation.Roll = TempRot.Pitch;
+		
+		return OutRotation;
+	}
+	else
+	{
+		return FRotator(0, NewRotation.Yaw, 0);
+	}
+}
+
+void APawn::physicsRotation(FLOAT deltaTime, FVector OldVelocity)
+{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	CheckDesiredRotation();
+#endif
+
+	if (Controller == NULL
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		|| deltaTime <= 0.0f
+#endif
+		)
+	{
+		return;
+	}
+
+	// always call SetRotationRate() as it may change our DesiredRotation
+	FRotator deltaRot = Controller->SetRotationRate(deltaTime);
+	if( !bCrawler && (Rotation == DesiredRotation) && !IsHumanControlled() )
+		return;
+
+	// Accumulate a desired new rotation.
+	FRotator NewRotation = Rotation;	
+
+	if( (Physics == PHYS_Ladder) && OnLadder )
+	{
+		// must face ladder
+		NewRotation = OnLadder->WallDir;
+	}
+	else
+	{
+		//YAW
+		if( DesiredRotation.Yaw != NewRotation.Yaw )
+		{
+			NewRotation.Yaw = fixedTurn(NewRotation.Yaw, DesiredRotation.Yaw, deltaRot.Yaw);
+		}
+
+		// PITCH
+		if( !bRollToDesired && (Physics == PHYS_Walking || Physics == PHYS_Falling
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			|| Physics == PHYS_NavMeshWalking
+#endif
+			) )
+		{
+			DesiredRotation.Pitch = 0;
+		}
+		if (DesiredRotation.Pitch != NewRotation.Pitch
+#if UE3_RETAIL_NATIVE_LOOKUP
+			&& !(bCrawler && Physics == PHYS_Walking)
+#endif
+			)
+		{
+			NewRotation.Pitch = fixedTurn(NewRotation.Pitch, DesiredRotation.Pitch, deltaRot.Pitch);
+		}
+	}
+
+	// ROLL
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (bRollToDesired)
+	{
+		if (DesiredRotation.Roll != NewRotation.Roll)
+		{
+			NewRotation.Roll = fixedTurn(NewRotation.Roll, DesiredRotation.Roll, deltaRot.Roll);
+		}
+	}
+	else if (bCrawler)
+	{
+		if (Physics == PHYS_Walking)
+		{
+			NewRotation = FindSlopeRotation(Floor, NewRotation);
+		}
+		else
+		{
+			NewRotation.Pitch = fixedTurn(NewRotation.Pitch, 0, deltaRot.Pitch);
+			NewRotation.Roll = fixedTurn(NewRotation.Roll, 0, deltaRot.Roll);
+		}
+	}
+	else
+	{
+		NewRotation.Roll = 0;
+	}
+#else
+	if( bRollToDesired || bCrawler )
+	{
+		if( DesiredRotation.Roll != NewRotation.Roll )
+		{
+			NewRotation.Roll = fixedTurn(NewRotation.Roll, DesiredRotation.Roll, deltaRot.Roll);
+		}
+	}
+	else
+	{
+		NewRotation.Roll = 0;
+	}
+
+	AngularVelocity = CalcAngularVelocity( Rotation, NewRotation, deltaTime );
+#endif
+
+	// Set the new rotation.
+	// fixedTurn() returns denormalized results so we must convert Rotation to prevent negative values in Rotation from causing unnecessary MoveActor() calls
+	if( NewRotation != Rotation.GetDenormalized() )
+	{
+		FCheckResult Hit(1.f);
+		GWorld->MoveActor( this, FVector(0,0,0), NewRotation, 0, Hit );
+	}
+}
+
+FLOAT APawn::MaxSpeedModifier()
+{
+	FLOAT Result = 1.f;
+
+	if( !IsHumanControlled() )
+	{
+		Result *= DesiredSpeed;
+	}
+
+	if( bIsCrouched )
+	{
+		Result *= CrouchedPct;
+	}
+	else if( bIsWalking )
+	{
+		Result *= WalkingPct;
+	}
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	Result *= MovementSpeedModifier;
+#endif
+
+	return Result;
+}
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+FLOAT APawn::GetMaxAccel( FLOAT SpeedModifier )
+{
+	return (AccelRate * SpeedModifier);
+}
+#endif
+
+void APawn::ApplyVelocityBraking(FLOAT DeltaTime, FLOAT Friction)
+{
+	const	FVector OldVel = Velocity;
+			FVector SumVel = FVector(0);
+
+	// subdivide braking to get reasonably consistent results at lower frame rates
+	// (important for packet loss situations w/ networking)
+			FLOAT RemainingTime = DeltaTime;
+	const	FLOAT TimeStep		= 0.03f;
+
+	while( RemainingTime > 0.f )
+	{
+		const FLOAT dt = ((RemainingTime > TimeStep) ? TimeStep : RemainingTime);
+		RemainingTime -= dt;
+
+		// don't drift to a stop, brake
+		Velocity = Velocity - (2.f * Velocity) * dt * Friction; 
+		if( (Velocity | OldVel) > 0.f )
+		{
+			SumVel += dt * Velocity/DeltaTime;
+		}
+	}
+
+	Velocity = SumVel;
+
+	// brake to a stop, not backwards
+	if( ((OldVel | Velocity) < 0.f)	|| (Velocity.SizeSquared() < SLOWVELOCITYSQUARED) )
+	{
+		Velocity = FVector(0.f);
+	}
+}
+
+void APawn::CalcVelocity(FVector &AccelDir, FLOAT DeltaTime, FLOAT MaxSpeed, FLOAT Friction, INT bFluid, INT bBrake, INT bBuoyant)
+{
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AngularVelocity = FVector::ZeroVector;
+#endif
+	// bForceRMVelocity is set when replaying moves that used root motion derived velocity on a client in a network game
+	// the velocity can't be derived again, since the animation state isn't saved.
+	if ( bForceRMVelocity )
+	{
+		Velocity = RMVelocity;
+		return;
+	}
+
+	/** 
+	 * In order to be able to do Root Motion Mode velocity, Animations must have been processed once.
+	 * Both supported root-motion modes consume the accumulated translation once.
+	 */
+	const UBOOL bDoRootMotion = Mesh && Mesh->PreviousRMM != RMM_Ignore && !bForceRegularVelocity;
+	const UBOOL bDoRootMotionVelocity = bDoRootMotion && Mesh->RootMotionMode == RMM_Velocity;
+	const UBOOL bDoRootMotionAccel = bDoRootMotion && Mesh->RootMotionMode == RMM_Accel;
+	const UBOOL bConsumeRootMotion = bDoRootMotionVelocity || bDoRootMotionAccel;
+
+	/** 
+	 * Root Motion Magnitude.
+	 */
+	const FVector	RootMotionTranslation	= bConsumeRootMotion ? Mesh->RootMotionDelta.GetTranslation() : FVector::ZeroVector;
+	const FLOAT		RootMotionMag			= bConsumeRootMotion ? (RootMotionTranslation.Size() / DeltaTime) : 0.f;
+
+	// if we're using root motion, then clear accumulated root motion
+	// See USkeletalMeshComponent::UpdateSkelPose() for details.
+	if (bConsumeRootMotion)
+	{
+		Mesh->RootMotionDelta.SetTranslation(FVector::ZeroVector);
+	}
+
+	// Scale MaxSpeed and AccelRate.
+	const FLOAT SpeedModifier = MaxSpeedModifier();
+
+	/** 
+	 * When using root motion mode velocity, use that to limit the max acceleration allowed.
+	 * This helps the Pawn catch up quicker with RootMotion Velocity when it is very irregular.
+	 * Otherwise when it drops really low, it takes a while for the velocity to catch with a much higher value.
+	 * We don't want to force the velocity to match root motion, since we want to keep code control on movement.
+	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT MovementMaxAccel = AccelRate * SpeedModifier;
+	const FLOAT MaxAccel = bDoRootMotionAccel ? RootMotionMag / DeltaTime :
+		(bDoRootMotionVelocity ? Max(MovementMaxAccel, RootMotionMag / DeltaTime) : MovementMaxAccel);
+#else
+	const FLOAT MaxAccel = bDoRootMotionAccel ? (RootMotionMag / DeltaTime) :
+		(bDoRootMotionVelocity ? Max(GetMaxAccel(SpeedModifier), RootMotionMag / DeltaTime) : GetMaxAccel(SpeedModifier));
+#endif
+
+	// Adjust MaxSpeed by Root Motion or SpeedModifier.
+	MaxSpeed = bConsumeRootMotion ? RootMotionMag : MaxSpeed * SpeedModifier;
+
+	// Drive velocity by destination
+	// This doesn't work with Root Motion Accel
+	if( !bDoRootMotionAccel && Controller && Controller->bPreciseDestination )
+	{
+		// check to see if we've reached the destination
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FVector Dest = Controller->Destination;
+#else
+		const FVector Dest = Controller->GetDestinationPosition();
+#endif
+		if( ReachedDestination(Location, Dest, NULL) )
+		{
+			Controller->bPreciseDestination = FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			Controller->eventReachedPreciseDestination();
+#endif
+
+			// clear velocity/accel, otherwise it's possible to continue drifting
+			Velocity		= FVector(0.f);
+			Acceleration	= FVector(0.f);
+		}
+		else
+		if( bForceMaxAccel )
+		{
+			const FVector Dir = (Dest - Location).SafeNormal();
+			Acceleration = Dir * MaxAccel;
+			Velocity	 = Dir * MaxSpeed;
+		}
+		else
+		{
+			// otherwise calculate velocity towards the destination
+			Velocity = (Dest - Location) / DeltaTime;
+		}
+		RMVelocity = Velocity;
+	}
+	else
+	{
+		// check to see if acceleration is being driven by animation
+		if( bDoRootMotionAccel )
+		{
+			Velocity		= RootMotionTranslation / DeltaTime;
+			AccelDir		= Velocity.SafeNormal();
+			Acceleration	= Velocity / DeltaTime;
+			RMVelocity		= Velocity;
+
+			return;
+		}
+
+		// Force acceleration at full speed.
+		// In condideration order for direction: Acceleration, then Velocity, then Pawn's rotation.
+		if( bForceMaxAccel )
+		{
+			if( !Acceleration.IsNearlyZero() )
+			{
+				Acceleration	= AccelDir * MaxAccel;
+			}
+			else if( !Velocity.IsNearlyZero() )
+			{
+				Acceleration	= Velocity.SafeNormal() * MaxAccel;
+				AccelDir		= Acceleration.SafeNormal();
+			}
+			else
+			{
+				Acceleration	= Rotation.Vector() * MaxAccel;
+				AccelDir		= Acceleration.SafeNormal();
+			}
+		}
+		// If doing root motion velocity, make sure Acceleration is high enough to match root motion velocity
+		// Only adjust acceleration if it is non zero (this means player wants to stop to a break).
+		else if( bDoRootMotionVelocity && !Acceleration.IsNearlyZero() )
+		{
+			Acceleration = AccelDir * MaxAccel;
+		}
+
+
+		if( bBrake && Acceleration.IsZero() )
+		{
+			ApplyVelocityBraking(DeltaTime,Friction);
+		}
+		else
+		{
+			if( Acceleration.SizeSquared() > MaxAccel * MaxAccel )
+			{
+				Acceleration = Acceleration.SafeNormal() * MaxAccel;
+			}
+			const FLOAT VelSize = Velocity.Size();
+			Velocity = Velocity - (Velocity - AccelDir * VelSize) * DeltaTime * Friction;
+		}
+
+		Velocity = Velocity * (1 - bFluid * Friction * DeltaTime) + Acceleration * DeltaTime;
+
+		if( bBuoyant )
+		{
+			Velocity.Z += GetGravityZ() * DeltaTime * (1.f - Buoyancy);
+		}
+	}
+
+	// Make sure velocity does not exceed MaxSpeed
+	if( Velocity.SizeSquared() > MaxSpeed * MaxSpeed )
+	{
+		Velocity = Velocity.SafeNormal() * MaxSpeed;
+	}
+
+	RMVelocity	= Velocity;
+
+}
+
+void APawn::processLanded(FVector const& HitNormal, AActor *HitActor, FLOAT remainingTime, INT Iterations)
+{
+	// We want to make sure that this is a valid landing spot, and not a very small protrusion (like a BSP cut)
+	// To do this, we trace down with a slightly smaller box.  If it doesn't hit a floor, we bounce this pawn off of this protrusion
+	FCheckResult Hit(1.f);
+	FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT LandingTraceInset = 8.f;
+#else
+	const FLOAT LandingTraceInset = 2.f * LedgeCheckThreshold;
+#endif
+	GWorld->SingleLineCheck(Hit, this, ColLocation - FVector(0.f, 0.f, 0.2f * CylinderComponent->CollisionHeight + LandingTraceInset),
+		ColLocation, TRACE_AllBlocking|TRACE_StopAtAnyHit, 0.9f * GetCylinderExtent());
+
+	if( Hit.Time == 1.f ) //Not a valid landing
+	{
+		FVector Adjusted = Location;
+		if (GWorld->FindSpot(1.1f * GetCylinderExtent(), Adjusted, bCollideComplex
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			, this
+#endif
+			) && Adjusted != Location)
+		{
+			GWorld->FarMoveActor(this, Adjusted, 0, 0);
+			const FLOAT RecoverySpeed = 0.2f * GroundSpeed;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Velocity.X += RecoverySpeed * (static_cast<FLOAT>(appRand()) / RAND_MAX - 0.5f);
+			Velocity.Y += RecoverySpeed * (static_cast<FLOAT>(appRand()) / RAND_MAX - 0.5f);
+#else
+			Velocity.X += RecoverySpeed * (appFrand() - 0.5f);
+			Velocity.Y += RecoverySpeed * (appFrand() - 0.5f);
+#endif
+			++FailedLandingCount;
+			if (FailedLandingCount > 300)
+			{
+				eventTakeDamage(1000, Controller, Location, FVector(0.f, 0.f, 0.f), UDamageType::StaticClass());
+			}
+			else if (FailedLandingCount >= 150 && FailedLandingCount % 50 == 0)
+			{
+				Velocity.Z = Max<FLOAT>(JumpZ, 1.f);
+			}
+			return;
+		}
+	}
+	
+	FailedLandingCount = 0;
+
+	Floor = HitNormal;
+	if( !Controller || !Controller->eventNotifyLanded(HitNormal, HitActor) )
+	{
+		eventLanded(HitNormal, HitActor);
+	}
+
+	if( Physics == PHYS_Falling )
+	{
+		SetPostLandedPhysics(HitActor, HitNormal);
+	}
+	
+	if( Physics == PHYS_Walking )
+	{
+		Acceleration = Acceleration.SafeNormal();
+	}
+	
+	startNewPhysics(remainingTime, Iterations);
+
+	if( Controller && Controller->bNotifyPostLanded )
+	{
+		Controller->eventNotifyPostLanded();
+	}
+}
+
+void APawn::SetPostLandedPhysics(AActor *HitActor, FVector HitNormal)
+{
+	if( Health > 0 )
+	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		setPhysics(PHYS_Walking, HitActor, HitNormal);
+#else
+		setPhysics(WalkingPhysics, HitActor, HitNormal);
+#endif
+	}
+	else
+	{
+		setPhysics(PHYS_None, HitActor, HitNormal);
+	}
+}
+
+FVector APawn::NewFallVelocity(FVector OldVelocity, FVector OldAcceleration, FLOAT timeTick)
+{
+	FLOAT NetBuoyancy = 0.f;
+	FLOAT NetFluidFriction = 0.f;
+	GetNetBuoyancy(NetBuoyancy, NetFluidFriction);
+
+	FVector NewVelocity = OldVelocity * (1 - NetFluidFriction * timeTick)
+			+ OldAcceleration * (1.f - NetBuoyancy) * timeTick;
+
+	return NewVelocity;
+}
+
+FVector APawn::CalculateSlopeSlide(const FVector& Adjusted, const FCheckResult& Hit)
+{
+	const FVector NormalComponent = Hit.Normal * (Adjusted | Hit.Normal);
+	const FLOAT RemainingTime = 1.f - Hit.Time;
+	FVector Slide = (Adjusted - NormalComponent) * RemainingTime;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT MinWallNormalZ = 0.087f;
+	const FLOAT WallDeflection = 0.01f;
+	if (Abs(Hit.Normal.Z) < MinWallNormalZ)
+	{
+		Slide -= NormalComponent.SafeNormal() * (Adjusted.Size() * WallDeflection);
+	}
+#endif
+	if (Slide.Z > 0.f)
+	{
+		Slide.Z = Min(Slide.Z, Adjusted.Z * RemainingTime);
+	}
+	return Slide;
+}
+
+void APawn::GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction)
+{
+	APhysicsVolume *WaterVolume = NULL;
+	FLOAT depth = 0.f;
+
+	if ( PhysicsVolume->bWaterVolume )
+	{
+		FLOAT CollisionHeight, CollisionRadius;
+		GetBoundingCylinder(CollisionRadius, CollisionHeight);
+
+		WaterVolume = PhysicsVolume;
+		if ( (CollisionHeight == 0.f) || (Buoyancy == 0.f) )
+			depth = 1.f;
+		else
+		{
+			FCheckResult Hit(1.f);
+		    if ( PhysicsVolume->CollisionComponent )
+			    PhysicsVolume->CollisionComponent->LineCheck(Hit,
+									    Location - FVector(0.f,0.f,CollisionHeight),
+									    Location + FVector(0.f,0.f,CollisionHeight),
+									    FVector(0.f,0.f,0.f),
+									    0);
+		    if ( Hit.Time == 1.f )
+			    depth = 1.f;
+		    else
+			    depth = (1.f - Hit.Time);
+		}
+	}
+	if ( WaterVolume )
+	{
+		NetBuoyancy = Buoyancy * depth;
+		NetFluidFriction = WaterVolume->FluidFriction * depth;
+	}
 }
