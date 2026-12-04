@@ -806,6 +806,12 @@ static FORCEINLINE UBOOL NavPointWithinStepHeight( APawn* Pawn, const FVector& T
 */
 ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocation, UBOOL bStartPoint, UBOOL bOnlyCheckVisible, FLOAT& Dist)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Controller == NULL)
+	{
+		return NULL;
+	}
+#endif
 	INT Radius = appTrunc(CylinderComponent->CollisionRadius);
 	INT Height = appTrunc(CylinderComponent->CollisionHeight);
 	INT iMaxFallSpeed = appTrunc(GetAIMaxFallSpeed());
