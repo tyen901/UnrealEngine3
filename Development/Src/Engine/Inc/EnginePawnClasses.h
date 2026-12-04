@@ -1408,8 +1408,12 @@ public:
 #endif
 	virtual void startNewPhysics(FLOAT deltaTime, INT Iterations);
 	virtual void GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc);
+#else
 	virtual void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc);
 	virtual UBOOL ShouldCatchAir(const FVector& OldFloor, const FVector& Floor);
+#endif
 	void startSwimming(FVector OldLocation, FVector OldVelocity, FLOAT timeTick, FLOAT remainingTime, INT Iterations);
 	virtual void physicsRotation(FLOAT deltaTime, FVector OldVelocity);
 	void processLanded(FVector const& HitNormal, AActor *HitActor, FLOAT remainingTime, INT Iterations);

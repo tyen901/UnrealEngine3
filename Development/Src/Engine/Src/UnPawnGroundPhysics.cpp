@@ -1,0 +1,736 @@
+/*=============================================================================
+	UnPawnGroundPhysics.cpp: Walking and falling movement.
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+
+void APawn::physWalking(FLOAT deltaTime, INT Iterations)
+{
+	if( !Controller && !bRunPhysicsWithNoController )
+	{
+		Acceleration	= FVector(0.f);
+		Velocity		= FVector(0.f);
+		return;
+	}
+
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
+	if(CollisionComponent != NULL && CollisionComponent->IsA(UCylinderComponent::StaticClass()) && !CollisionComponent->Translation.IsNearlyZero())
+	{
+		warnf(TEXT("WARNING! %s has a cylinder colllision component (%s) which has a non-zero translation (%s)!! This is not supported and will probably result in broken movement for this pawn."),*GetName(),*CollisionComponent->GetName(),*CollisionComponent->Translation.ToString());
+	}
+#endif
+
+	//bound acceleration
+	Velocity.Z = 0.f;
+	Acceleration.Z = 0.f;
+	FVector AccelDir = Acceleration.IsZero() ? Acceleration : Acceleration.SafeNormal();
+	CalcVelocity(AccelDir, deltaTime, GroundSpeed, PhysicsVolume->GroundFriction, 0, 1, 0);
+
+	// Add effect of velocity zone
+	// Rather than constant velocity, hacked to make sure that velocity being clamped when walking doesn't
+	// cause the zone velocity to have too much of an effect at fast frame rates
+	// @todo actually clamp this ^^
+	FVector DesiredMove = Velocity;
+	if ( PhysicsVolume->bVelocityAffectsWalking )
+	{
+		DesiredMove += PhysicsVolume->GetZoneVelocityForActor(this) * 25.f * deltaTime;
+	}
+	DesiredMove.Z = 0.f;
+
+	//Perform the move
+	const FVector GravDir = FVector(0.f,0.f,-1.f);
+	const FVector Down = GravDir * (MaxStepHeight + MAXSTEPHEIGHTFUDGE);
+	FCheckResult Hit(1.f);
+	const FVector OldLocation = Location;
+	const FVector OldFloor = Floor;
+	AActor* OldBase = Base;
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	const FVector OldBaseLocation = Base ? Base->Location : FVector::ZeroVector;
+	const UBOOL bWasPartiallyOverLedge = bPartiallyOverLedge;
+	bPartiallyOverLedge = FALSE;
+	UBOOL bRejectMove = FALSE;
+#endif
+	bJustTeleported = FALSE;
+	INT bCheckedFall = FALSE;
+	INT bMustJump = FALSE;
+	FLOAT remainingTime = deltaTime;
+
+	while ( (remainingTime > 0.f) && (Iterations < 8) && (Controller || bRunPhysicsWithNoController) )
+	{
+		Iterations++;
+		// subdivide moves to be no longer than 0.05 seconds
+		const FLOAT timeTick = (remainingTime > 0.05f) ? Min(0.05f, remainingTime * 0.5f) : remainingTime;
+		remainingTime -= timeTick;
+		FVector Delta = timeTick * DesiredMove;
+		FVector subLoc = Location;
+		AActor *NewBase = NULL;
+		const UBOOL bZeroDelta = Delta.IsNearlyZero();
+
+		if ( bZeroDelta )
+		{
+			remainingTime = 0.f;
+		}
+		else
+		{
+			// if AI controlled or walking player, avoid falls
+			const UBOOL bCheckLedges = Controller ? Controller->WantsLedgeCheck() : FALSE;
+			if( bCheckLedges )
+			{
+				Delta = CheckForLedges(AccelDir, Delta, GravDir, bCheckedFall, bMustJump);
+				if (Controller->MoveTimer == -1.f
+#if !UE3_RETAIL_NATIVE_LOOKUP
+					|| Delta.IsZero()
+#endif
+					)
+				{
+					remainingTime = 0.f;
+				}
+			}
+
+			// try to move forward
+			if ( (Floor.Z < 0.98f) && ((Floor | Delta) < 0.f) )
+			{
+				Hit.Time = 0.f;
+				Hit.Normal = Floor;
+			}
+			else
+			{
+				GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+			}
+
+			if ( Hit.Time < 1.f )
+			{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				// Handle pawn bumping into mesh that can become dynamic
+				if ( Hit.Actor && Hit.Actor->bWorldGeometry && (Base != Hit.Actor) )
+				{
+					UStaticMeshComponent *HitStaticMesh = Cast<UStaticMeshComponent>(Hit.Component);
+					if ( HitStaticMesh && HitStaticMesh->CanBecomeDynamic() )
+					{
+						AKActorFromStatic* NewKActor = Cast<AKActorFromStatic>(AKActorFromStatic::StaticClass()->GetDefaultActor())->MakeDynamic(HitStaticMesh);
+						if ( NewKActor )
+						{
+							FVector HitDir =  Hit.Location - Location;
+							HitDir.Z = ::Max(HitDir.Z, 0.f);
+							NewKActor->eventApplyImpulse(HitDir, GroundSpeed,  Hit.Location);
+							Hit.Actor = NewKActor;
+						}
+					}
+				}
+
+				if (!Hit.Actor || Hit.Actor->bCanStepUpOn || Base == Hit.Actor)
+#endif
+				{
+					// hit a barrier, try to step up
+					const FLOAT DesiredDist = Delta.Size();
+					const FVector DesiredDir = Delta/DesiredDist;
+					stepUp(GravDir, DesiredDir, Delta * (1.f - Hit.Time), Hit);
+					if ( Physics == PHYS_Falling ) // pawn decided to jump up
+					{
+						const FLOAT ActualDist = (Location - subLoc).Size2D();
+						remainingTime += timeTick * (1 - Min(1.f,ActualDist/DesiredDist));
+						eventFalling();
+						if ( Physics == PHYS_Flying )
+						{
+							Velocity = FVector(0.f,0.f,AirSpeed);
+							Acceleration = FVector(0.f,0.f,AccelRate);
+						}
+						startNewPhysics(remainingTime,Iterations);
+						return;
+					}
+
+					// see if I already found a floor
+					if ( Hit.Time < 1.f )
+					{
+						NewBase = Hit.Actor;
+					}
+				}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				else if (Hit.Actor && !Hit.Actor->bCanStepUpOn)
+				{
+					const FLOAT DesiredDist = Delta.Size();
+					const FVector DesiredDir = Delta/DesiredDist;
+
+					// notify script that pawn ran into a wall
+					processHitWall(Hit);
+					if ( Physics == PHYS_Falling )
+					{
+						// pawn decided to jump up
+						const FLOAT ActualDist = (Location - subLoc).Size2D();
+						remainingTime += timeTick * (1 - Min(1.f,ActualDist/DesiredDist));
+						eventFalling();
+						if ( Physics == PHYS_Flying )
+						{
+							Velocity = FVector(0.f,0.f,AirSpeed);
+							Acceleration = FVector(0.f,0.f,AccelRate);
+						}
+						startNewPhysics(remainingTime,Iterations);
+						return;
+					}
+
+					// adjust along wall
+					Hit.Normal.Z = 0.f;	// treat barrier as vertical;
+					Hit.Normal = Hit.Normal.SafeNormal();
+					const FVector OldHitNormal = Hit.Normal;
+					FVector NewDelta = (Delta - Hit.Normal * (Delta | Hit.Normal)) * (1.f - Hit.Time);
+					if( (NewDelta | Delta) >= 0.f && !NewDelta.IsNearlyZero() )
+					{
+						GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
+						if (Hit.Time < 1.f)
+						{
+							processHitWall(Hit);
+							if ( Physics == PHYS_Falling )
+								return;
+							TwoWallAdjust(DesiredDir, NewDelta, Hit.Normal, OldHitNormal, Hit.Time);
+							GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
+						}
+					}
+				}
+#endif
+			}
+			if ( Physics == PHYS_Swimming ) //just entered water
+			{
+				startSwimming(OldLocation, Velocity, timeTick, remainingTime, Iterations);
+				return;
+			}
+		}
+
+		const auto CurrentWorld = [&]()
+		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			return GWorld->GetWorldInfo();
+#else
+			return WorldInfo;
+#endif
+		};
+		if (Base && !Base->bCollideActors && Base != CurrentWorld())
+		{
+			bForceFloorCheck = TRUE;
+		}
+
+		FLOAT FloorDist;
+		if (!NewBase && bZeroDelta && Base && Base->bWorldGeometry &&
+			RelativeLocation == Location - Base->Location && !bForceFloorCheck)
+		{
+			Hit.Actor = Base;
+			Hit.Normal = Floor;
+			Hit.Time = 0.1f;
+			FloorDist = MAXFLOORDIST;
+		}
+		else
+		{
+			bForceFloorCheck = FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
+			const DWORD TraceFlags = TRACE_AllBlocking;
+#else
+			const FVector ColLocation = CollisionComponent ? CollisionComponent->Bounds.Origin : Location;
+			const DWORD TraceFlags = TRACE_AllBlocking | (bMoveIgnoresDestruction ? TRACE_MoveIgnoresDestruction : 0);
+#endif
+			GWorld->SingleLineCheck(Hit, this, ColLocation + Down, ColLocation, TraceFlags, GetCylinderExtent());
+			FloorDist = Hit.Time * (MaxStepHeight + MAXSTEPHEIGHTFUDGE);
+		}
+
+		Floor = Hit.Normal;
+
+		if ( (Hit.Normal.Z < WalkableFloorZ) && !Delta.IsNearlyZero() && ((Delta | Hit.Normal) < 0) )
+		{
+			// slide down slope
+			FVector Slide = Hit.Normal * (FVector(0.f,0.f,MaxStepHeight) | Hit.Normal) - FVector(0.f,0.f,MaxStepHeight);
+
+			// slight fudge to angle away from the slope, to help prevent getting caught due to
+			// precision errors.  helps climbing vertical walls.
+			static const FLOAT NormalFudge=0.1f;
+			Slide += Hit.Normal * NormalFudge;
+
+			GWorld->MoveActor(this, Slide, Rotation, 0, Hit);
+			if ( (Hit.Actor != Base) && (Physics == PHYS_Walking) )
+			{
+				SetBase(Hit.Actor, Hit.Normal);
+			}
+			Floor = Hit.Normal;
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			if ( NewBase && (Floor.Z < WalkableFloorZ) && Hit.Time < 1.f )
+			{
+				// If we're here, stepup put us an unwalkable surface and we could't resolve it with a slide.
+				// Reject the movement outright.  This tends to happen when pressing into skewed corners.
+				bRejectMove = TRUE;
+			}
+#endif
+		}
+		else if (Hit.Time < 1.f && (Hit.Actor != Base || FloorDist > MAXFLOORDIST)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			&& !Hit.bStartPenetrating
+#endif
+			)
+		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			if ( ShouldCatchAir(OldFloor, Floor) )
+			{
+				StartFalling(Iterations, remainingTime, timeTick, Delta, subLoc);
+				return;
+			}
+			else
+#endif
+			{
+				// move down to correct position
+				const FVector RealNorm = Hit.Normal;
+				AActor* RealHitActor = Hit.Actor;
+
+				GWorld->MoveActor(this, FVector(0.0f,0.0f,0.5f*(MINFLOORDIST+MAXFLOORDIST) - FloorDist), Rotation, 0, Hit);
+				if ( Hit.Time == 1.f )
+				{
+					Hit.Time = 0.f;
+					Hit.Normal = RealNorm;
+					Hit.Actor = RealHitActor;
+				}
+				if (Hit.Actor != Base && Physics == PHYS_Walking
+#if !UE3_RETAIL_NATIVE_LOOKUP
+					&& IsBlockedBy(Hit.Actor, Hit.Component)
+#endif
+					)
+				{
+					SetBase(Hit.Actor, Hit.Normal);
+				}
+			}
+		}
+		else if (FloorDist < MINFLOORDIST
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			&& !Hit.bStartPenetrating
+#endif
+			)
+		{
+			// move up to correct position (average of MAXFLOORDIST and MINFLOORDIST above floor)
+			const FVector RealNorm = Hit.Normal;
+			GWorld->MoveActor(this, FVector(0.f,0.f,0.5f*(MINFLOORDIST+MAXFLOORDIST) - FloorDist), Rotation, 0, Hit);
+			Hit.Time = 0.f;
+			Hit.Normal = RealNorm;
+		}
+
+		// check if just entered water
+		if ( Physics == PHYS_Swimming )
+		{
+			startSwimming(OldLocation, Velocity, timeTick, remainingTime, Iterations);
+			return;
+		}
+
+		if( !bMustJump && Hit.Time<1.f && Hit.Normal.Z>=WalkableFloorZ )
+		{
+			// standing on walkable surface...
+
+			if( (Hit.Normal.Z < 0.99f) && ((Hit.Normal.Z * PhysicsVolume->GroundFriction) < 3.3f) )
+			{
+				// slide down slope, depending on friction and gravity
+				const FVector Slide(0.f, 0.f, (deltaTime * GetGravityZ()/(2.f * ::Max(0.5f, PhysicsVolume->GroundFriction))) * deltaTime);
+				Delta = Slide - Hit.Normal * (Slide | Hit.Normal);
+				if( (Delta | Slide) >= 0.f )
+				{
+					GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+				}
+				if ( Physics == PHYS_Swimming ) //just entered water
+				{
+					startSwimming(OldLocation, Velocity, timeTick, remainingTime, Iterations);
+					return;
+				}
+			}
+		}
+		else
+		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (!bMustJump && bCanJump && !bCheckedFall && Controller && Controller->IsProbing(NAME_MayFall))
+			{
+				Controller->eventMayFall();
+			}
+#else
+			if (!bMustJump && !bCheckedFall && Controller && Controller->IsProbing(NAME_MayFall))
+			{
+				bCanJump = TRUE;
+				bCheckedFall = TRUE;
+				Controller->eventMayFall(Hit.Time < 1.f, Hit.Normal);
+			}
+#endif
+			if (!bMustJump && !bCanJump && (!OldBase || (!OldBase->bCollideActors && OldBase != CurrentWorld())))
+			{
+				bMustJump = TRUE;
+			}
+
+			const UBOOL bCannotWalkOffLedge = !bCanWalkOffLedges && (bIsWalking || bIsCrouched)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				&& !bZeroDelta
+#endif
+				;
+			if (
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				bRejectMove ||
+#endif
+				(!bJustTeleported && !bMustJump && (!bCanJump || bCannotWalkOffLedge)))
+			{
+				// this pawn shouldn't fall, so undo its move
+				Velocity = FVector(0.f,0.f,0.f);
+				Acceleration = FVector(0.f,0.f,0.f);
+				GWorld->FarMoveActor(this, OldLocation, FALSE, FALSE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				bJustTeleported = FALSE;
+#endif
+				if (OldBase && (OldBase->IsStatic() || OldBase->bWorldGeometry || !OldBase->bMovable
+#if !UE3_RETAIL_NATIVE_LOOKUP
+					|| (OldBase->IsEncroacher() && OldBase->Location == OldBaseLocation)
+#endif
+					))
+				{
+					SetBase(OldBase,OldFloor);
+				}
+				if ( Controller )
+				{
+#if UE3_RETAIL_NATIVE_LOOKUP
+					Controller->MoveTimer = -1.f;
+#else
+					Controller->FailMove();
+#endif
+				}
+				return;
+			}
+			else
+			{
+				StartFalling(Iterations, remainingTime, timeTick, Delta, subLoc);
+				return;
+			}
+		}
+	}
+
+	// Allow touch events and such to change physics state and velocity
+	if( Physics == PHYS_Walking )
+	{
+		// Make velocity reflect actual move
+		if (!bJustTeleported
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			&& !bWasPartiallyOverLedge
+#endif
+			)
+		{
+			Velocity = (Location - OldLocation) / deltaTime;
+		}
+		Velocity.Z = 0.f;
+	}
+
+	if( Controller )
+	{
+		Controller->PostPhysWalking( deltaTime );
+	}
+}
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+UBOOL APawn::ShouldCatchAir(const FVector& OldFloor, const FVector& Floor)
+{
+	return FALSE;
+}
+#endif
+
+void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc)
+{
+	// go into falling physics even though we found a floor
+	const FLOAT DesiredDist = Delta.Size();
+	const FLOAT ActualDist = (Location - subLoc).Size2D();
+	if (DesiredDist == 0.f)
+	{
+		remainingTime = 0.f;
+	}
+	else
+	{
+		remainingTime += timeTick * (1.f - Min(1.f,ActualDist/DesiredDist));
+	}
+	Velocity.Z = 0.f;
+	eventFalling();
+	if (Physics == PHYS_Walking)
+	{
+		if ( !GIsEditor )
+		{
+			setPhysics(PHYS_Falling); //default behavior if script didn't change physics
+		}
+		else
+		{
+			// This is to catch cases where the first frame of PIE is executed, and the
+			// level is not yet visible. In those cases, the player will fall out of the
+			// world... So, don't set PHYS_Falling straight away.
+			if ( GWorld->HasBegunPlay() && (GWorld->GetTimeSeconds() >= 1.f) )
+			{
+				setPhysics(PHYS_Falling); //default behavior if script didn't change physics
+			}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			else
+			{
+				bForceFloorCheck = TRUE;
+			}
+#endif
+		}
+	}
+	startNewPhysics(remainingTime,Iterations);
+}
+
+void APawn::physFalling(FLOAT deltaTime, INT Iterations)
+{
+	//bound acceleration, falling object has minimal ability to impact acceleration
+	FLOAT BoundSpeed = 0; //Bound final 2d portion of velocity to this if non-zero
+
+	if( Controller )
+	{
+		Controller->PreAirSteering(deltaTime);
+	}
+
+	// Is the Pawn using root motion?
+	const UBOOL bDoRootMotionVelocity	= (Mesh && Mesh->RootMotionMode == RMM_Velocity && Mesh->PreviousRMM != RMM_Ignore && !bForceRegularVelocity);
+	const UBOOL bDoRootMotionAccel		= (Mesh && Mesh->RootMotionMode == RMM_Accel && Mesh->PreviousRMM != RMM_Ignore && !bForceRegularVelocity);
+	const UBOOL	bDoRootMotion			= (bDoRootMotionVelocity ||  bDoRootMotionAccel);
+
+	// If doing root motion, get root motion velocity.
+	if( bDoRootMotion )
+	{
+		// bForceRMVelocity is set when replaying moves that used root motion derived velocity on a client in a network game
+		// the velocity can't be derived again, since the animation state isn't saved.
+		if( bForceRMVelocity )
+		{
+			Velocity = RMVelocity;
+		}
+		else
+		{
+			const FVector CurrentVelocity		= Velocity;
+			const FVector RootMotionTranslation	= bDoRootMotion ? Mesh->RootMotionDelta.GetTranslation() : FVector::ZeroVector;
+
+			// check to see if acceleration is being driven by animation
+			if( bDoRootMotionAccel )
+			{
+				// When falling, only have root motion take over X and Y, not Z.
+				Velocity		= RootMotionTranslation / deltaTime;
+				Velocity.Z		= CurrentVelocity.Z;
+
+				// Do not allow any sort of AirControl when doing root motion accel.
+				Acceleration	= FVector(0.f);
+				RMVelocity		= Velocity;
+
+			}
+
+			// We've used root motion, clear the accumulator.
+			Mesh->RootMotionDelta.SetTranslation(FVector::ZeroVector);
+		}
+	}
+
+	FVector RealAcceleration = Acceleration;
+	FCheckResult Hit(1.f);
+
+	// test for slope to avoid using air control to climb walls
+	FLOAT TickAirControl = AirControl;
+	Acceleration.Z = 0.f;
+	if( !bDoRootMotion && TickAirControl > 0.05f )
+	{
+		FVector TestWalk = ( TickAirControl * AccelRate * Acceleration.SafeNormal() + Velocity ) * deltaTime;
+		TestWalk.Z = 0.f;
+		if(!TestWalk.IsZero())
+		{
+			FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
+			GWorld->SingleLineCheck( Hit, this, ColLocation + TestWalk, ColLocation, TRACE_World|TRACE_StopAtAnyHit, FVector( CylinderComponent->CollisionRadius, CylinderComponent->CollisionRadius, CylinderComponent->CollisionHeight ) );
+			if( Hit.Actor )
+			{
+				TickAirControl = 0.f;
+			}
+		}
+	}
+
+	if (!bDoRootMotion
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		&& bLimitFallAccel
+#endif
+		)
+	{
+		// Boost maxAccel to increase player's control when falling
+		FLOAT	maxAccel		= AccelRate * TickAirControl;
+		FVector Velocity2D		= Velocity;
+				Velocity2D.Z	= 0.f;
+		FLOAT	speed2d			= Velocity2D.Size2D();
+
+		if( (speed2d < 10.f) && (TickAirControl > 0.f) ) //allow initial burst
+		{
+			maxAccel = maxAccel + (10.f - speed2d)/deltaTime;
+		}
+		else if( speed2d >= GroundSpeed )
+		{
+			if( TickAirControl <= 0.05f )
+			{
+				maxAccel = 1.f;
+			}
+			else
+			{
+				BoundSpeed = speed2d;
+			}
+		}
+
+		if( Acceleration.SizeSquared() > maxAccel * maxAccel )
+		{
+			Acceleration = Acceleration.SafeNormal();
+			Acceleration *= maxAccel;
+		}
+	}
+
+	if( Controller )
+	{
+		Controller->PostAirSteering(deltaTime);
+	}
+
+	FLOAT remainingTime = deltaTime;
+	FLOAT timeTick = 0.1f;
+	FVector OldLocation = Location;
+
+	while( (remainingTime > 0.f) && (Iterations < 8) )
+	{
+		Iterations++;
+
+		if( remainingTime > 0.05f )
+		{
+			timeTick = Min(0.05f, remainingTime * 0.5f);
+		}
+		else
+		{
+			timeTick = remainingTime;
+		}
+
+		remainingTime -= timeTick;
+		OldLocation = Location;
+		bJustTeleported = 0;
+
+		FVector OldVelocity = Velocity;
+		Velocity = NewFallVelocity(OldVelocity, Acceleration + FVector(0.f,0.f,GetGravityZ()),timeTick);
+		if( Controller && Controller->bNotifyApex && (Velocity.Z <= 0.f) )
+		{
+			// Just passed jump apex since now going down, so notify controller that this happened
+			// Set bJustTeleported to TRUE so we don't stomp on any velocity changes made by game script
+			bJustTeleported = TRUE;
+			Controller->bNotifyApex = FALSE;
+			Controller->NotifyJumpApex();
+		}
+
+		if( !bDoRootMotion && BoundSpeed != 0 )
+		{
+			// using air control, so make sure not exceeding acceptable speed
+			FVector Vel2D = Velocity;
+			Vel2D.Z = 0;
+			if( Vel2D.SizeSquared() > BoundSpeed * BoundSpeed )
+			{
+				Vel2D = Vel2D.SafeNormal();
+				Vel2D = Vel2D * BoundSpeed;
+				Vel2D.Z = Velocity.Z;
+				Velocity = Vel2D;
+			}
+		}
+		FVector Adjusted = (Velocity + PhysicsVolume->GetZoneVelocityForActor(this)) * timeTick;
+
+		GWorld->MoveActor(this, Adjusted, Rotation, MOVE_TraceHitMaterial, Hit);
+		if( bDeleteMe )
+		{
+			return;
+		}
+		else if ( Physics == PHYS_Swimming ) //just entered water
+		{
+			remainingTime = remainingTime + timeTick * (1.f - Hit.Time);
+			startSwimming(OldLocation, OldVelocity, timeTick, remainingTime, Iterations);
+			return;
+		}
+		else if ( Hit.Time < 1.f )
+		{
+			if ( Hit.Actor && Hit.Actor->GetAPawn() && (Adjusted.Z > 0.f) && (Hit.Time == 0.f) && (Hit.Normal.Z == 1.f) )
+			{
+				// used to address pawns getting stuck on each other due to precision issues when Z component of location is far from the origin
+				eventStuckOnPawn(Hit.Actor->GetAPawn());
+			}
+			if (Hit.Normal.Z >= WalkableFloorZ)
+			{
+				remainingTime += timeTick * (1.f - Hit.Time);
+				if (!bJustTeleported && (Hit.Time > 0.1f) && (Hit.Time * timeTick > 0.003f) )
+					Velocity = (Location - OldLocation)/(timeTick * Hit.Time);
+				processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+				return;
+			}
+			else
+			{
+				if( !RealAcceleration.IsZero() || !Controller || !Controller->AirControlFromWall(timeTick, RealAcceleration) )
+				{
+					processHitWall(Hit, timeTick);
+
+					// If we've changed physics mode, abort.
+					if( bDeleteMe || Physics != PHYS_Falling )
+					{
+						return;
+					}
+				}
+				FVector OldHitNormal = Hit.Normal;
+				FVector Delta = CalculateSlopeSlide(Adjusted, Hit);
+
+				if( (Delta | Adjusted) >= 0.f )
+				{
+					GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+					if (Hit.Time < 1.f) //hit second wall
+					{
+						if ( Hit.Normal.Z >= WalkableFloorZ )
+						{
+							remainingTime = 0.f;
+							processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+							return;
+						}
+
+						processHitWall(Hit, timeTick);
+
+						// If we've changed physics mode, abort.
+						if( bDeleteMe || Physics != PHYS_Falling )
+						{
+							return;
+						}
+
+						FVector DesiredDir = Adjusted.SafeNormal();
+						TwoWallAdjust(DesiredDir, Delta, Hit.Normal, OldHitNormal, Hit.Time);
+
+						// bDitch=TRUE means that pawn is straddling two slopes, neither of which he can stand on
+						UBOOL bDitch = ( (OldHitNormal.Z > 0.f) && (Hit.Normal.Z > 0.f) && (Delta.Z == 0.f) && ((Hit.Normal | OldHitNormal) < 0.f) );
+						GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+						if ( bDitch || (Hit.Normal.Z >= WalkableFloorZ) )
+						{
+							remainingTime = 0.f;
+							processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+							return;
+						}
+					}
+				}
+
+				// Calculate average velocity based on actual movement after considering collisions
+				FLOAT OldVelZ = OldVelocity.Z;
+				OldVelocity = (Location - OldLocation)/timeTick;
+
+				// Use average velocity for XY movement (no acceleration except for air control in those axes), but want actual velocity in Z axis
+				OldVelocity.Z = OldVelZ;
+			}
+		}
+
+		if (!bDoRootMotion && !bJustTeleported && Physics != PHYS_None)
+		{
+			// refine the velocity by figuring out the average actual velocity over the tick, and then the final velocity.
+			// This particularly corrects for situations where level geometry affected the fall.
+			Velocity = (Location - OldLocation)/timeTick; //actual average velocity
+			if( (Velocity.Z < OldVelocity.Z) || (OldVelocity.Z >= 0.f) )
+			{
+				Velocity = 2.f * Velocity - OldVelocity; //end velocity has 2* accel of avg
+			}
+
+			if( Velocity.SizeSquared() > Square(GetTerminalVelocity()) )
+			{
+				Velocity = Velocity.SafeNormal();
+				Velocity *= GetTerminalVelocity();
+			}
+		}
+	}
+
+	if( Controller )
+	{
+		Controller->PostPhysFalling(deltaTime);
+	}
+
+	Acceleration = RealAcceleration;
+}
