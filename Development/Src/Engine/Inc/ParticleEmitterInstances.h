@@ -43,6 +43,8 @@ class UParticleLODLevel;
 
 class FParticleSystemSceneProxy;
 class FParticleDynamicData;
+struct FDynamicBeam2EmitterReplayData;
+struct FDynamicTrail2EmitterReplayData;
 struct FDynamicBeam2EmitterData;
 struct FDynamicTrail2EmitterData;
 
@@ -1143,6 +1145,7 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 	 */
 	virtual FDynamicEmitterDataBase* GetDynamicData(UBOOL bSelected);
 
+#if !UE3_RETAIL_TD
 	/**
 	 *	Updates the dynamic data for the instance
 	 *
@@ -1157,6 +1160,7 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 	 *	@return	The replay data, or NULL on failure
 	 */
 	virtual FDynamicEmitterReplayDataBase* GetReplayData();
+#endif
 
 	/**
 	 *	Retrieve the allocated size of this instance.
@@ -1177,14 +1181,11 @@ struct FParticleBeam2EmitterInstance : public FParticleEmitterInstance
 
 protected:
 
-	/**
-	 * Captures dynamic replay data for this particle system.
-	 *
-	 * @param	OutData		[Out] Data will be copied here
-	 *
-	 * @return Returns TRUE if successful
-	 */
+#if UE3_RETAIL_TD
+	void FillRenderData(FDynamicBeam2EmitterReplayData& Data, const UParticleLODLevel& LOD);
+#else
 	virtual UBOOL FillReplayData( FDynamicEmitterReplayDataBase& OutData );
+#endif
 
 };
 
@@ -1268,6 +1269,7 @@ struct FParticleTrail2EmitterInstance : public FParticleEmitterInstance
 	 */
 	virtual FDynamicEmitterDataBase* GetDynamicData(UBOOL bSelected);
 
+#if !UE3_RETAIL_TD
 	/**
 	 *	Updates the dynamic data for the instance
 	 *
@@ -1282,6 +1284,7 @@ struct FParticleTrail2EmitterInstance : public FParticleEmitterInstance
 	 *	@return	The replay data, or NULL on failure
 	 */
 	virtual FDynamicEmitterReplayDataBase* GetReplayData();
+#endif
 
 	/**
 	 *	Retrieve the allocated size of this instance.
@@ -1302,14 +1305,11 @@ struct FParticleTrail2EmitterInstance : public FParticleEmitterInstance
 
 protected:
 
-	/**
-	 * Captures dynamic replay data for this particle system.
-	 *
-	 * @param	OutData		[Out] Data will be copied here
-	 *
-	 * @return Returns TRUE if successful
-	 */
+#if UE3_RETAIL_TD
+	void FillRenderData(FDynamicTrail2EmitterReplayData& Data, const UParticleLODLevel& LOD);
+#else
 	virtual UBOOL FillReplayData( FDynamicEmitterReplayDataBase& OutData );
+#endif
 
 };
 

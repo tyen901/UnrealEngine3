@@ -1606,6 +1606,11 @@ struct FDynamicSpriteEmitterReplayDataBase
 	UMaterialInterface*			MaterialInterface;
 
 
+#if UE3_RETAIL_TD
+	void CaptureBeamTrailParticles(const FParticleEmitterInstance& Instance,
+		const UParticleModuleRequired& Required, EDynamicEmitterType Type);
+#endif
+
 	/** Constructor */
 	FDynamicSpriteEmitterReplayDataBase()
 		: ScreenAlignment(0)

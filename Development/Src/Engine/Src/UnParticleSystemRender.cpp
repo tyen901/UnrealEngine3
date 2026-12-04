@@ -3659,6 +3659,49 @@ void FDynamicMeshEmitterData::FParticleInstancedMeshInstanceBuffer::UnlockInstan
 
 
 #if UE3_RETAIL_TD
+void FDynamicSpriteEmitterReplayDataBase::CaptureBeamTrailParticles(
+	const FParticleEmitterInstance& Instance, const UParticleModuleRequired& Required, EDynamicEmitterType Type)
+{
+	eEmitterType = Type;
+	ActiveParticleCount = Instance.ActiveParticles;
+	ParticleStride = Instance.ParticleStride;
+	ScreenAlignment = Required.ScreenAlignment;
+	EmitterRenderMode = Required.EmitterRenderMode;
+	SortMode = Instance.bRequiresSorting ? PSORTMODE_ViewProjDepth : PSORTMODE_None;
+	bUseLocalSpace = FALSE;
+	bLockAxis = FALSE;
+	Scale = FVector(1.0f);
+	if (const UParticleSystemComponent* Component = Instance.Component)
+	{
+		Scale *= Component->Scale * Component->Scale3D;
+		const AActor* Owner = Component->GetOwner();
+		if (Owner && !Component->AbsoluteScale)
+		{
+			Scale *= Owner->DrawScale * Owner->DrawScale3D;
+		}
+	}
+
+	if (Type == DET_Beam2)
+	{
+		ParticleData.Add(ActiveParticleCount * ParticleStride);
+		for (INT Index = 0; Index < ActiveParticleCount; ++Index)
+		{
+			appMemcpy(ParticleData.GetData() + Index * ParticleStride,
+				Instance.ParticleData + Instance.ParticleIndices[Index] * ParticleStride, ParticleStride);
+		}
+	}
+	else
+	{
+		check(Type == DET_Trail2);
+		// Trail links refer to physical particle slots.
+		const INT SlotCount = Instance.MaxActiveParticles;
+		ParticleData.Add(SlotCount * ParticleStride);
+		ParticleIndices.Add(SlotCount);
+		appMemcpy(ParticleData.GetData(), Instance.ParticleData, SlotCount * ParticleStride);
+		appMemcpy(ParticleIndices.GetData(), Instance.ParticleIndices, SlotCount * sizeof(WORD));
+	}
+}
+
 static UBOOL UseGameViewportBeamTrailPrefill()
 {
 	return GEngine && GEngine->GameViewport && GEngine->GameViewport->GetCurrentSplitscreenType() == eSST_NONE;
@@ -3694,11 +3737,13 @@ void FDynamicBeam2EmitterData::Init( UBOOL bInSelected )
 {
 	bSelected = bInSelected;
 
+#if !UE3_RETAIL_TD
 	check(Source.ActiveParticleCount < (MaxBeams));	// TTP #33330 - Max of 2048 beams from a single emitter
 	check(Source.ParticleStride < 
 		((MaxInterpolationPoints + 2) * (sizeof(FVector) + sizeof(FLOAT))) + 
 		(MaxNoiseFrequency * (sizeof(FVector) + sizeof(FVector) + sizeof(FLOAT) + sizeof(FLOAT)))
 		);	// TTP #33330 - Max of 10k per beam (includes interpolation points, noise, etc.)
+#endif
 
 #if UE3_RETAIL_TD
 	MaterialResource[0] = MaterialResource[1] = Source.MaterialInterface->GetRenderProxy(bSelected);
@@ -6611,8 +6656,10 @@ void FDynamicTrail2EmitterData::Init( UBOOL bInSelected )
 {
 	bSelected = bInSelected;
 
+#if !UE3_RETAIL_TD
 	check(Source.ActiveParticleCount < (16 * 1024));	// TTP #33330
 	check(Source.ParticleStride < (2 * 1024));	// TTP #33330
+#endif
 
 #if UE3_RETAIL_TD
 	MaterialResource[0] = MaterialResource[1] = Source.MaterialInterface->GetRenderProxy(bSelected);

@@ -1276,6 +1276,24 @@ void FParticleTrail2EmitterInstance::DetermineVertexAndTriangleCount()
  */
 FDynamicEmitterDataBase* FParticleTrail2EmitterInstance::GetDynamicData(UBOOL bSelected)
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel* LOD = SpriteTemplate ? SpriteTemplate->GetLODLevel(0) : NULL;
+	if (!LOD || !LOD->bEnabled)
+	{
+		return NULL;
+	}
+	DetermineVertexAndTriangleCount();
+	if (ActiveParticles <= 0 || TriangleCount <= 0)
+	{
+		return NULL;
+	}
+
+	FDynamicTrail2EmitterData* Data = new FDynamicTrail2EmitterData(LOD->RequiredModule);
+	Data->bClipSourceSegement = TrailTypeData->bClipSourceSegement;
+	FillRenderData(Data->Source, *LOD);
+	Data->Init(bSelected);
+	return Data;
+#else
 	UParticleLODLevel* LODLevel = SpriteTemplate->GetLODLevel(0);
 	if (IsDynamicDataRequired(LODLevel) == FALSE)
 	{
@@ -1304,6 +1322,7 @@ FDynamicEmitterDataBase* FParticleTrail2EmitterInstance::GetDynamicData(UBOOL bS
 	NewEmitterData->Init( bSelected );
 
 	return NewEmitterData;
+#endif
 }
 
 /**
@@ -1312,6 +1331,7 @@ FDynamicEmitterDataBase* FParticleTrail2EmitterInstance::GetDynamicData(UBOOL bS
  *	@param	DynamicData		The dynamic data to fill in
  *	@param	bSelected		TRUE if the particle system component is selected
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleTrail2EmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* DynamicData, UBOOL bSelected)
 {
 	if (ActiveParticles <= 0)
@@ -1363,6 +1383,8 @@ FDynamicEmitterReplayDataBase* FParticleTrail2EmitterInstance::GetReplayData()
 
 	return NewEmitterReplayData;
 }
+
+#endif
 
 /**
  *	Retrieve the allocated size of this instance.
@@ -1420,8 +1442,22 @@ INT FParticleTrail2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSi
  *
  * @return Returns TRUE if successful
  */
+#if UE3_RETAIL_TD
+void FParticleTrail2EmitterInstance::FillRenderData(FDynamicTrail2EmitterReplayData& Data, const UParticleLODLevel& LOD)
+#else
 UBOOL FParticleTrail2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& OutData )
+#endif
 {
+#if UE3_RETAIL_TD
+	FDynamicTrail2EmitterReplayData* NewReplayData = &Data;
+	UMaterialInterface* Material = LOD.RequiredModule->Material;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_BeamTrails))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	NewReplayData->MaterialInterface = Material;
+	NewReplayData->CaptureBeamTrailParticles(*this, *LOD.RequiredModule, DET_Trail2);
+#else
 	if (ActiveParticles <= 0)
 	{
 		return FALSE;
@@ -1505,6 +1541,7 @@ UBOOL FParticleTrail2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataB
 
 	NewReplayData->MaterialInterface = MaterialInst;
 
+#endif
 	// We never want local space for trails
 	NewReplayData->bUseLocalSpace = FALSE;
 
@@ -1581,7 +1618,9 @@ UBOOL FParticleTrail2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataB
 		NewReplayData->SourceOffsets.AddItem(SourceOffsets(Index));
 	}
 
+#if !UE3_RETAIL_TD
 	return TRUE;
+#endif
 }
 
 /*-----------------------------------------------------------------------------

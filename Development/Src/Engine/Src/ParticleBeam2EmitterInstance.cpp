@@ -1175,6 +1175,22 @@ void FParticleBeam2EmitterInstance::DetermineVertexAndTriangleCount()
  */
 FDynamicEmitterDataBase* FParticleBeam2EmitterInstance::GetDynamicData(UBOOL bSelected)
 {
+#if UE3_RETAIL_TD
+	UParticleLODLevel* LOD = SpriteTemplate ? SpriteTemplate->GetLODLevel(0) : NULL;
+	if (!LOD || !LOD->bEnabled)
+	{
+		return NULL;
+	}
+	if (ActiveParticles <= 0)
+	{
+		return NULL;
+	}
+
+	FDynamicBeam2EmitterData* Data = new FDynamicBeam2EmitterData(LOD->RequiredModule);
+	FillRenderData(Data->Source, *LOD);
+	Data->Init(bSelected);
+	return Data;
+#else
 	UParticleLODLevel* LODLevel = SpriteTemplate->GetCurrentLODLevel(this);
 	if (IsDynamicDataRequired(LODLevel) == FALSE)
 	{
@@ -1229,6 +1245,7 @@ FDynamicEmitterDataBase* FParticleBeam2EmitterInstance::GetDynamicData(UBOOL bSe
 	NewEmitterData->Init( bSelected );
 
 	return NewEmitterData;
+#endif
 }
 
 /**
@@ -1237,6 +1254,7 @@ FDynamicEmitterDataBase* FParticleBeam2EmitterInstance::GetDynamicData(UBOOL bSe
  *	@param	DynamicData		The dynamic data to fill in
  *	@param	bSelected		TRUE if the particle system component is selected
  */
+#if !UE3_RETAIL_TD
 UBOOL FParticleBeam2EmitterInstance::UpdateDynamicData(FDynamicEmitterDataBase* DynamicData, UBOOL bSelected)
 {
 	if (ActiveParticles <= 0)
@@ -1311,6 +1329,8 @@ FDynamicEmitterReplayDataBase* FParticleBeam2EmitterInstance::GetReplayData()
 	return NewEmitterReplayData;
 }
 
+#endif
+
 /**
  *	Retrieve the allocated size of this instance.
  *
@@ -1366,8 +1386,21 @@ INT FParticleBeam2EmitterInstance::GetResourceSize(UBOOL bInExclusiveResourceSiz
  *
  * @return Returns TRUE if successful
  */
+#if UE3_RETAIL_TD
+void FParticleBeam2EmitterInstance::FillRenderData(FDynamicBeam2EmitterReplayData& Data, const UParticleLODLevel& LOD)
+#else
 UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBase& OutData )
+#endif
 {
+#if UE3_RETAIL_TD
+	FDynamicBeam2EmitterReplayData* NewReplayData = &Data;
+	UMaterialInterface* Material = LOD.RequiredModule->Material;
+	if (!Material || !Material->CheckMaterialUsage(MATUSAGE_BeamTrails))
+	{
+		Material = GEngine->DefaultMaterial;
+	}
+	NewReplayData->MaterialInterface = Material;
+#else
 	if (ActiveParticles <= 0)
 	{
 		return FALSE;
@@ -1399,6 +1432,7 @@ UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBa
 
 	NewReplayData->MaterialInterface = MaterialInst;
 
+#endif
 	// We never want local space for beams
 	NewReplayData->bUseLocalSpace = FALSE;
 
@@ -1407,7 +1441,9 @@ UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBa
 
 	DetermineVertexAndTriangleCount();
 
+#if !UE3_RETAIL_TD
 	NewReplayData->UpVectorStepSize = BeamTypeData->UpVectorStepSize;
+#endif
 	NewReplayData->TrianglesPerSheet.Empty(BeamTrianglesPerSheet.Num());
 	NewReplayData->TrianglesPerSheet.AddZeroed(BeamTrianglesPerSheet.Num());
 	for (INT BeamIndex = 0; BeamIndex < BeamTrianglesPerSheet.Num(); BeamIndex++)
@@ -1611,6 +1647,9 @@ UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBa
 
 	//@todo. SORTING IS A DIFFERENT ISSUE NOW! 
 	//		 GParticleView isn't going to be valid anymore?
+#if UE3_RETAIL_TD
+	NewReplayData->CaptureBeamTrailParticles(*this, *LOD.RequiredModule, DET_Beam2);
+#else
 	BYTE* PData = NewReplayData->ParticleData.GetData();
 	for (INT i = 0; i < NewReplayData->ActiveParticleCount; i++)
 	{
@@ -1618,6 +1657,7 @@ UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBa
 		appMemcpy(PData, &Particle, ParticleStride);
 		PData += ParticleStride;
 	}
+#endif
 
 	// Set the debug rendering flags...
 	NewReplayData->bRenderGeometry = BeamTypeData->RenderGeometry;
@@ -1626,5 +1666,7 @@ UBOOL FParticleBeam2EmitterInstance::FillReplayData( FDynamicEmitterReplayDataBa
 	NewReplayData->bRenderTessellation = BeamTypeData->RenderTessellation;
 
 
+#if !UE3_RETAIL_TD
 	return TRUE;
+#endif
 }
