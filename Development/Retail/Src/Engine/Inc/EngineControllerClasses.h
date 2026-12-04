@@ -2359,6 +2359,11 @@ public:
         Parms.bNewShouldBlockOnLoad=bNewShouldBlockOnLoad ? FIRST_BITFIELD : FALSE;
         ProcessEvent(FindFunctionChecked(ENGINE_LevelStreamingStatusChanged),&Parms);
     }
+    void eventOnLoadLevels(UBOOL bUnload)
+    {
+        UBOOL Parms = bUnload ? FIRST_BITFIELD : FALSE;
+        ProcessEvent(FindFunctionChecked(ENGINE_OnLoadLevels),&Parms);
+    }
     void eventClientForceGarbageCollection()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_ClientForceGarbageCollection),NULL);

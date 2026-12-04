@@ -2470,12 +2470,14 @@ public:
     TArrayNoInit<struct FLevelStreamingNameCombo> Levels;
     BITFIELD bUnloadAllOtherLevels:1;
     BITFIELD bStatusIsOk:1;
+    BITFIELD bUnloading:1;
     SCRIPT_ALIGN;
     //## END PROPS SeqAct_MultiLevelStreaming
 
     DECLARE_CLASS(USeqAct_MultiLevelStreaming,USeqAct_LevelStreamingBase,0,Engine)
 	void Activated();
 	UBOOL UpdateOp(FLOAT DeltaTime);
+	virtual UBOOL UpdateLevel(ULevelStreaming* LevelStreamingObject);
 	virtual void UpdateStatus();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 

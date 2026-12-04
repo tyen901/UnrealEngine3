@@ -20,6 +20,9 @@
 #include "PrecomputedLightVolume.h"
 #include "UnOctreeQueries.h"
 #include "UnPhysicalMaterial.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "ShaderManager.h"
+#endif
 
 #if WITH_APEX
 #include "UnNovodexSupport.h"
@@ -2924,6 +2927,13 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return 1;
 	}
+#if UE3_RETAIL_NATIVE_LOOKUP
+	else if (ParseCommand(&Cmd, TEXT("defershaders")))
+	{
+		Ar.Logf(TEXT("deferring shaders: %d"), ToggleStreamedLevelShaderDeferral());
+		return TRUE;
+	}
+#endif
 	else if ( ParseCommand( &Cmd, TEXT("HIDELOGDETAILEDSTATS") ) )
 	{
 		extern UBOOL GLogDetailedDumpStats;

@@ -280,7 +280,27 @@ USequenceObject* USeqAct_LevelStreaming::ConvertObject()
 
 void USeqAct_MultiLevelStreaming::Activated()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const auto NotifyPlayers = [](UBOOL bUnload)
+	{
+		for (AController* Controller = GWorld->GetWorldInfo()->ControllerList;
+			Controller; Controller = Controller->NextController)
+		{
+			if (APlayerController* Player = Controller->GetAPlayerController())
+			{
+				Player->eventOnLoadLevels(bUnload);
+			}
+		}
+	};
+
+	if (InputLinks(1).bHasImpulse)
+	{
+		bUnloading = TRUE;
+		NotifyPlayers(TRUE);
+	}
+#else
 	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
+#endif
 
 	for( INT LevelIndex=0; LevelIndex < Levels.Num(); LevelIndex++ )
 	{
@@ -310,6 +330,9 @@ void USeqAct_MultiLevelStreaming::Activated()
 				{
 					StreamingLevel->bShouldBeLoaded = FALSE;
 					StreamingLevel->bShouldBeVisible = FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+					bUnloading = TRUE;
+#else
 					// notify players of change
 					for (AController* Controller = GWorld->GetWorldInfo()->ControllerList; Controller != NULL; Controller = Controller->NextController)
 					{
@@ -323,10 +346,17 @@ void USeqAct_MultiLevelStreaming::Activated()
 																				StreamingLevel->bShouldBeVisible, StreamingLevel->bShouldBlockOnLoad );
 						}
 					}
+#endif
 				}
 			}
 		}
 	}
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (InputLinks(0).bHasImpulse)
+	{
+		NotifyPlayers(FALSE);
+	}
+#endif
 }
 
 
@@ -370,10 +400,66 @@ void USeqAct_MultiLevelStreaming::PostEditChangeProperty(FPropertyChangedEvent& 
 }
 
 
-/**
- * Called from parent sequence via ExecuteActiveOps, return
- * TRUE to indicate this action has completed.
- */
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL USeqAct_MultiLevelStreaming::UpdateLevel(ULevelStreaming* LevelStreamingObject)
+{
+	if (!LevelStreamingObject)
+	{
+		return TRUE;
+	}
+
+	if (bUnloading && (!LevelStreamingObject->LoadedLevel || LevelStreamingObject->bHasUnloadRequestPending))
+	{
+		UPackage* LevelPackage = Cast<UPackage>(StaticFindObjectFast(
+			UPackage::StaticClass(), NULL, LevelStreamingObject->PackageName));
+		if (LevelPackage && Cast<UWorld>(StaticFindObjectFast(UWorld::StaticClass(), LevelPackage, NAME_TheWorld)))
+		{
+			return FALSE;
+		}
+	}
+	return Super::UpdateLevel(LevelStreamingObject);
+}
+
+UBOOL USeqAct_MultiLevelStreaming::UpdateOp(FLOAT)
+{
+	static INT UnloadFramesRemaining;
+	constexpr INT UnloadSettleFrames = 5;
+
+	const UBOOL bWaitingForUnload = bUnloading;
+	if (bWaitingForUnload && UnloadFramesRemaining != 0)
+	{
+		return --UnloadFramesRemaining == 0;
+	}
+
+	UBOOL bFinished = TRUE;
+	for (INT Index = 0; Index < Levels.Num(); ++Index)
+	{
+		if (!UpdateLevel(Levels(Index).Level))
+		{
+			bFinished = FALSE;
+			break;
+		}
+	}
+
+	if (bWaitingForUnload)
+	{
+		if (bFinished)
+		{
+			GetWorldInfo()->ForceGarbageCollection(FALSE);
+			UnloadFramesRemaining = UnloadSettleFrames;
+			SetStreamedLevelShaderInitializationDeferred(TRUE);
+		}
+		return FALSE;
+	}
+
+	if (bFinished)
+	{
+		SetStreamedLevelShaderInitializationDeferred(FALSE);
+	}
+	const UBOOL bDeferredRenderCommands = HasDeferredRenderCommands();
+	return bFinished && !bDeferredRenderCommands;
+}
+#else
 UBOOL USeqAct_MultiLevelStreaming::UpdateOp(FLOAT DeltaTime)
 {
 	UBOOL bIsOperationFinished = TRUE;
@@ -388,6 +474,8 @@ UBOOL USeqAct_MultiLevelStreaming::UpdateOp(FLOAT DeltaTime)
 	}
 	return bIsOperationFinished;
 }
+
+#endif
 
 void USeqAct_LevelVisibility::Activated()
 {

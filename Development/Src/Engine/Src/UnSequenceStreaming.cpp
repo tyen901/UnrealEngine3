@@ -3,11 +3,17 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+#include "RenderingThread.h"
+#include "ShaderManager.h"
+
 #include "UnSequenceStreaming.inl"
 #include "UnSequenceMapChange.inl"
 
 #if defined(_WIN32) && !defined(_WIN64)
 static_assert(sizeof(USeqAct_Latent) == 0xec);
+static_assert(sizeof(FLevelStreamingNameCombo) == 0x0c);
+static_assert(sizeof(USeqAct_MultiLevelStreaming) == 0x100);
+static_assert(offsetof(USeqAct_MultiLevelStreaming, Levels) == 0xf0);
 static_assert(sizeof(USeqAct_PrepareMapChange) == 0x104);
 static_assert(sizeof(USeqAct_WaitForLevelsVisible) == 0xfc);
 #endif
