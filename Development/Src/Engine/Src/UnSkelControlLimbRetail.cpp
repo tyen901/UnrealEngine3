@@ -182,9 +182,81 @@ void USkelControlLimb::DrawSkelControl3D(const FSceneView* View, FPrimitiveDrawI
 		3.f, FColor(255, 128, 128), SDPG_Foreground);
 }
 
+void USkelControlLimb::AlignFootToGround(FMatrix& Foot, const FMatrix& ComponentToWorld,
+	const FVector& HitNormal, const FRotator& FootOffsetRotation, BYTE UpAxis, UBOOL bInvertUpAxis,
+	FLOAT MaxAdjustmentDegrees)
+{
+	const FMatrix Reference = FRotationMatrix(FootOffsetRotation) * Foot;
+	const FVector CurrentUp = FVector(Reference.TransformNormal(GetAxisDirVector(UpAxis, bInvertUpAxis))).SafeNormal();
+	const FVector GroundUp = ComponentToWorld.InverseTransformNormal(HitNormal).SafeNormal();
+	const FQuat Adjustment = FQuatFindBetween(CurrentUp, GroundUp);
+	FVector Axis;
+	FLOAT Angle;
+	Adjustment.ToAxisAndAngle(Axis, Angle);
+	const FLOAT MaxAngle = MaxAdjustmentDegrees * (PI / 180.f);
+	const FQuat ClampedRotation(Axis, Clamp(Angle, -MaxAngle, MaxAngle));
+
+	const FVector Location = Foot.GetOrigin();
+	Foot.SetOrigin(FVector(0.f));
+	Foot = Foot * FQuatRotationTranslationMatrix(ClampedRotation, FVector(0.f));
+	Foot.SetOrigin(Location);
+}
+
+IMPLEMENT_CLASS(USkelControlFootPlacement)
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USkelControlFootPlacement) == 0xe8);
+static_assert(offsetof(USkelControlFootPlacement, FootOffset) == 0xc4);
+static_assert(offsetof(USkelControlFootPlacement, MaxDownAdjustment) == 0xe0);
+#endif
+
+void USkelControlFootPlacement::CalculateNewBoneTransforms(INT BoneIndex, USkeletalMeshComponent* SkelComp,
+	TArray<FSkelControlTransform>& OutBoneTransforms)
+{
+	const TArray<FMeshBone>& Skeleton = SkelComp->SkeletalMesh->RefSkeleton;
+	const INT LowerIndex = Skeleton(BoneIndex).ParentIndex;
+	const INT UpperIndex = Skeleton(LowerIndex).ParentIndex;
+	const FMatrix& ComponentToWorld = SkelComp->LocalToWorld;
+	const FVector Root(ComponentToWorld.TransformFVector(SkelComp->SpaceBases(UpperIndex).GetOrigin()));
+	const FVector Foot(ComponentToWorld.TransformFVector(SkelComp->SpaceBases(BoneIndex).GetOrigin()));
+	const FVector LegDirection = (Foot - Root).SafeNormal();
+
+	// The older trace backs away from a hit; extend the check but reject the excess reach.
+	const FLOAT MaxTraceAdjustment = FootOffset + MaxDownAdjustment;
+	const FVector TraceEnd = Foot + LegDirection * (MaxTraceAdjustment + 100.f);
+	FVector HitLocation, HitNormal;
+	UBOOL bHit = SkelComp->LegLineCheck(Root, TraceEnd, HitLocation, HitNormal);
+	FLOAT Adjustment = MaxDownAdjustment;
+	if (bHit)
+	{
+		const FLOAT Distance = (HitLocation - Foot) | LegDirection;
+		bHit = Distance <= MaxTraceAdjustment;
+		if (bHit)
+		{
+			Adjustment = Clamp(Distance - FootOffset, -MaxUpAdjustment, MaxDownAdjustment);
+		}
+	}
+	if (bOnlyEnableForUpAdjustment && (!bHit || Adjustment >= 0.f))
+	{
+		return;
+	}
+
+	EffectorLocation = Foot + LegDirection * Adjustment;
+	EffectorLocationSpace = BCS_WorldSpace;
+	Super::CalculateNewBoneTransforms(BoneIndex, SkelComp, OutBoneTransforms);
+	FMatrix& FootTransform = OutBoneTransforms(2);
+	const FVector FootLocation((FootTransform * ComponentToWorld).GetOrigin());
+	if (bOrientFootToGround && bHit && (FootLocation - EffectorLocation).Size() < 1.f && !HitNormal.IsZero())
+	{
+		AlignFootToGround(FootTransform, ComponentToWorld, HitNormal, FootRotOffset, FootUpAxis,
+			bInvertFootUpAxis, MaxFootOrientAdjust);
+	}
+}
+
 namespace UE3::RetailEngine
 {
 UClass* StaticClassSkelControlLimb() { return USkelControlLimb::StaticClass(); }
+UClass* StaticClassSkelControlFootPlacement() { return USkelControlFootPlacement::StaticClass(); }
 }
 
 #endif

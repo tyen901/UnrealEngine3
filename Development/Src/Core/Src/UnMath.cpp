@@ -2138,6 +2138,14 @@ FRotator RInterpTo( const FRotator& Current, const FRotator& Target, FLOAT& Delt
 		return Current;
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (!bConstantInterpSpeed)
+	{
+		const FRotator DeltaMove = (Target - Current).GetNormalized() * Clamp<FLOAT>(DeltaTime * InterpSpeed, 0.f, 1.f);
+		return (Current + DeltaMove).GetNormalized();
+	}
+#endif
+
 	// If no interp speed, jump to target value
 	if( InterpSpeed <= 0.f )
 	{

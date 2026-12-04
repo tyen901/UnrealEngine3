@@ -5024,6 +5024,12 @@ public:
 	virtual FSkelControlTransform GetWidgetTM(INT WidgetIndex, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 	virtual void HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 	virtual void DrawSkelControl3D(const FSceneView* View, FPrimitiveDrawInterface* PDI, USkeletalMeshComponent* SkelComp, INT BoneIndex);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+protected:
+	static void AlignFootToGround(FMatrix& Foot, const FMatrix& ComponentToWorld, const FVector& HitNormal,
+		const FRotator& FootOffsetRotation, BYTE UpAxis, UBOOL bInvertUpAxis, FLOAT MaxAdjustmentDegrees);
+#endif
 };
 
 class USkelControlFootPlacement : public USkelControlLimb
