@@ -605,6 +605,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPath.cpp"
         "${stock_ue3}/Engine/Src/UnPawn.cpp"
         "${stock_ue3}/Engine/Src/UnPawnPhysics.cpp"
+        "${stock_ue3}/Engine/Src/UnPawnGroundPhysics.cpp"
         "${stock_ue3}/Engine/Src/UnPNG.cpp"
         "${stock_ue3}/Engine/Src/UnPostProcess.cpp"
         "${stock_ue3}/Engine/Src/RetailPhysXAvailability.cpp"

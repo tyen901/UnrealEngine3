@@ -4411,12 +4411,7 @@ public:
 			Delta = (Delta - HitNormal * (Delta | HitNormal)) * (1.f - HitTime);
 			if ((Delta | DesiredDir) <= 0.f)
 				Delta = FVector(0.f,0.f,0.f);
-			else if ( Abs((HitNormal | OldHitNormal) - 1.f) < KINDA_SMALL_NUMBER )
-			{
-				// we hit the same wall again even after adjusting to move along it the first time
-				// nudge away from it (this can happen due to precision issues)
-				Delta += HitNormal * 0.1f;
-			}
+
 		}
 	}
 	UBOOL moveSmooth(FVector const& Delta);
