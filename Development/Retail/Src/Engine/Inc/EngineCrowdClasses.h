@@ -2,6 +2,7 @@
 
 #include "EngineSequenceClassesProfile.h"
 
+class UAnimNodeBlend;
 class USeqAct_CrowdSpawner;
 
 class ACrowdAttractor : public AActor

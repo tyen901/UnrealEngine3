@@ -46,6 +46,47 @@ const TCHAR* appBaseDir()
 }
 
 
+namespace
+{
+FString GetDefaultShaderDirectory()
+{
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FString NativeBinariesDir = (appRootDir() * TEXT("Binaries")) + PATH_SEPARATOR;
+	if (appStricmp(appBaseDir(), *NativeBinariesDir) == 0)
+	{
+		// The retail PC executable lived directly in Binaries, not Binaries/Win32.
+		return TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR TEXT("Shaders");
+	}
+#endif
+	return appEngineDir() + TEXT("Shaders");
+}
+
+TCHAR* GetShaderDirectoryStorage()
+{
+	struct FShaderDirectory
+	{
+		TCHAR Path[1024];
+
+		FShaderDirectory()
+		{
+			appStrncpy(Path, *GetDefaultShaderDirectory(), ARRAY_COUNT(Path));
+		}
+	};
+	static FShaderDirectory Directory;
+	return Directory.Path;
+}
+}
+
+const TCHAR* appShaderDir()
+{
+	return GetShaderDirectoryStorage();
+}
+
+void appSetShaderDir(const TCHAR* Directory)
+{
+	appStrncpy(GetShaderDirectoryStorage(), Directory, 1024);
+}
+
 // The save archive uses the same filtered account name on each request.
 const TCHAR* appUserName()
 {
