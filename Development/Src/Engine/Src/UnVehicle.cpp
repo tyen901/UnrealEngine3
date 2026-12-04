@@ -547,10 +547,12 @@ void AVehicle::rotateToward(FVector FocalPoint)
 	if ( (Throttle == 0.f) || (Velocity.SizeSquared() > 10000.f) )
 		ThrottleTime = WorldInfo->TimeSeconds;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Do not allow this if DesiredRotation is set by somebody else outside
 	if ( IsDesiredRotationInUse() )
 		return;
-		
+#endif
+
 	FVector Direction = FocalPoint - Location - FVector(0,0,BaseEyeHeight);
 
 	if ( bFollowLookDir )

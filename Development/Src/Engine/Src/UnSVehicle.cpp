@@ -11,9 +11,9 @@
 #include "EngineAnimClasses.h"
 #include "EngineParticleClasses.h"
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 #include "UnNovodexSupport.h"
-#endif // WITH_NOVODEX
+#endif
 
 IMPLEMENT_CLASS(ASVehicle);
 IMPLEMENT_CLASS(USVehicleWheel);
@@ -29,7 +29,7 @@ UBOOL USVehicleWheel::WantsParticleComponent()
 }
 
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 
 void USVehicleSimBase::SetNxWheelShapeTireForceFunctions(NxWheelShape* WheelShape, USVehicleWheel* VW, FLOAT LongGripScale, FLOAT LatGripScale)
 {
@@ -309,15 +309,6 @@ void ASVehicle::ModifyNxActorDesc(NxActorDesc& ActorDesc,UPrimitiveComponent* Pr
 	}	
 }
 
-void ASVehicle::OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const FRigidBodyCollisionInfo& OtherInfo, const FCollisionImpactData& RigidCollisionData)
-{
-	Super::OnRigidBodyCollision(MyInfo, OtherInfo, RigidCollisionData);
-
-	//debugf(TEXT("CHASSIS COLLISION: %s"), *GetName());
-
-	bChassisTouchingGround = TRUE;
-}
-
 void ASVehicle::PostInitRigidBody(NxActor* nActor, NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp)
 {
 	// If this isn't the vehicle mesh itself don't re-init.
@@ -434,6 +425,15 @@ void ASVehicle::PreTermRigidBody(NxActor* nActor)
 	}
 }
 
+#endif
+
+#if WITH_NOVODEX
+void ASVehicle::OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const FRigidBodyCollisionInfo& OtherInfo, const FCollisionImpactData& RigidCollisionData)
+{
+	Super::OnRigidBodyCollision(MyInfo, OtherInfo, RigidCollisionData);
+	bChassisTouchingGround = TRUE;
+}
+
 /**
  *	Shut down physics engine information for this vehicle.
  *	If Scene is NULL, it will always shut down physics. If an RBPhysScene is passed in, it will only shut down physics it the constraint is in that scene.
@@ -530,6 +530,13 @@ void ASVehicle::physRigidBody(FLOAT DeltaTime)
 	}
 
 #if WITH_NOVODEX
+	UpdateWheelPhysics(DeltaTime);
+#endif
+}
+
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+void ASVehicle::UpdateWheelPhysics(FLOAT DeltaTime)
+{
 	// Get Novodex rigid body.
 	NxActor* nActor = Mesh->GetNxActor();
 	if(!nActor)
@@ -889,8 +896,8 @@ void ASVehicle::physRigidBody(FLOAT DeltaTime)
 		nLinVel.setMagnitude(nMaxSpeed);
 		setLinearVelocity(nActor,nLinVel);
 	}
-#endif // WITH_NOVODEX
 }
+#endif
 
 
 void ASVehicle::VehiclePackRBState()
@@ -915,37 +922,44 @@ void ASVehicle::VehicleUnpackRBState()
 /** Do sync of wheel params when we edit the sim stuff with EditActor. */
 void ASVehicle::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-	// Do nothing in the editor - no physics running that needs to be updated.
-	if( GWorld->HasBegunPlay() && !IsTemplate())
-	{
 #if WITH_NOVODEX
-		// Update Novodex wheel properties.
-		if(SimObj)
-		{
-			for(INT i=0; i<Wheels.Num(); i++)
-			{
-				USVehicleWheel* vw = Wheels(i);
-				check(vw);
-				NxWheelShape* WheelShape = vw->GetNxWheelShape();
-				check(WheelShape);
-
-				SimObj->SetNxWheelShapeParams(WheelShape, vw);
-			}
-		}
-
-		// Update center-of-mass
-		NxActor* nActor = CollisionComponent->GetNxActor();
-		if(nActor)
-		{
-			FVector TotalScale = DrawScale * CollisionComponent->Scale * CollisionComponent->Scale3D * DrawScale3D;
-			nActor->setCMassOffsetLocalPosition( U2NPosition(COMOffset * TotalScale.X) );
-		}
-#endif
+	if (GWorld->HasBegunPlay() && !IsTemplate())
+	{
+		UpdateWheelPhysicsParams();
 	}
+#endif
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+void ASVehicle::UpdateWheelPhysicsParams()
+{
+	// Update Novodex wheel properties.
+	if(SimObj)
+	{
+		for(INT i=0; i<Wheels.Num(); i++)
+		{
+			USVehicleWheel* vw = Wheels(i);
+			check(vw);
+			NxWheelShape* WheelShape = vw->GetNxWheelShape();
+			check(WheelShape);
+
+			SimObj->SetNxWheelShapeParams(WheelShape, vw);
+		}
+	}
+
+	// Update center-of-mass
+	NxActor* nActor = CollisionComponent->GetNxActor();
+	if(nActor)
+	{
+		FVector TotalScale = DrawScale * CollisionComponent->Scale * CollisionComponent->Scale3D * DrawScale3D;
+		nActor->setCMassOffsetLocalPosition( U2NPosition(COMOffset * TotalScale.X) );
+	}
+}
+#endif
+
+#if !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 void ASVehicle::AddForce(FVector Force)
 {
 #if WITH_NOVODEX
@@ -1016,6 +1030,7 @@ UBOOL ASVehicle::IsSleeping()
 
 	return Retval;
 }
+#endif
 
 /** HasWheelsOnGround()
 returns true if any of vehicles wheels are currently in contact with the ground (wheel has bWheelOnGround==true)
@@ -1030,6 +1045,7 @@ UBOOL ASVehicle::HasWheelsOnGround()
 	return false; 
 }
 
+#if !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
 {
 	if ( WheelNum >= Wheels.Num() )
@@ -1043,6 +1059,7 @@ void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
 	WheelShape->setFlag(NX_SF_DISABLE_COLLISION, !bCollision);
 #endif
 }
+#endif
 
 /** 
  *	Utility for switching the vehicle from a single body to an articulated ragdoll-like one given a new mesh and physics asset. 

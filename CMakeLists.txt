@@ -819,6 +819,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         set_property(SOURCE
             "${stock_ue3}/Engine/Src/RetailPhysXAvailability.cpp"
             "${stock_ue3}/Engine/Src/PhysicalMaterial.cpp"
+            "${stock_ue3}/Engine/Src/UnSVehicle.cpp"
+            "${stock_ue3}/Engine/Src/UnTank.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS UE3_RETAIL_PHYSX_UNAVAILABLE=1)
         set_property(SOURCE
             "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"

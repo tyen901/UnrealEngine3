@@ -510,6 +510,12 @@ public:
 
 	/** Set any params on wheel particle effect */
 	virtual void SetWheelEffectParams(USVehicleWheel* VW, FLOAT SlipVel);
+
+#if WITH_NOVODEX
+private:
+	void UpdateWheelPhysics(FLOAT DeltaTime);
+	void UpdateWheelPhysicsParams();
+#endif
 };
 
 class ARB_ConstraintActor : public ARigidBodyBase

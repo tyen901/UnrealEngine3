@@ -6,9 +6,9 @@
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
 
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 #include "UnNovodexSupport.h"
-#endif // WITH_NOVODEX
+#endif
 
 IMPLEMENT_CLASS(USVehicleSimTank);
 
@@ -91,6 +91,7 @@ void USVehicleSimTank::UpdateVehicle(ASVehicle* Vehicle, FLOAT DeltaTime)
 	
 #endif // WITH_NOVODEX
 }
+#if !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 void USVehicleSimTank::ApplyWheels(FLOAT InLeftTrackVel, FLOAT InRightTrackVel, ASVehicle* Vehicle)
 {
 #if WITH_NOVODEX
@@ -136,6 +137,7 @@ void USVehicleSimTank::ApplyWheels(FLOAT InLeftTrackVel, FLOAT InRightTrackVel, 
 	}
 #endif
 }
+#endif
 
 void USVehicleSimTank::ProcessCarInput(ASVehicle* Vehicle)
 {
