@@ -1265,6 +1265,24 @@ void FStaticMeshRenderData::Serialize( FArchive& Ar, UObject* Owner, INT Idx )
 #endif
 }
 
+static void SetStaticMeshVertexFactoryColor(FLocalVertexFactory::DataType& Data, FStaticMeshRenderData& RenderData, FColorVertexBuffer* OverrideColorVertexBuffer)
+{
+#if UE3_RETAIL_TD
+	// The retail static mesh vertex stores color inline with the tangent and UV data.
+	Data.ColorComponent = FVertexStreamComponent(
+		&RenderData.VertexBuffer,
+		STRUCT_OFFSET(FStaticMeshFullVertex,Color),
+		RenderData.VertexBuffer.GetStride(),
+		VET_Color);
+#else
+	FColorVertexBuffer* ColorVertexBuffer = OverrideColorVertexBuffer ? OverrideColorVertexBuffer : &RenderData.ColorVertexBuffer;
+	if( ColorVertexBuffer->GetNumVertices() > 0 )
+	{
+		Data.ColorComponent = FVertexStreamComponent(ColorVertexBuffer, 0, ColorVertexBuffer->GetStride(), VET_Color);
+	}
+#endif
+}
+
 /**
  * Configures a vertex factory for rendering this static mesh
  *
@@ -1314,31 +1332,7 @@ void FStaticMeshRenderData::SetupVertexFactory( FLocalVertexFactory& InOutVertex
 				VET_PackedNormal
 				);
 
-#if UE3_RETAIL_TD
-			Data.ColorComponent = FVertexStreamComponent(
-				&Params.RenderData->VertexBuffer,
-				STRUCT_OFFSET(FStaticMeshFullVertex,Color),
-				Params.RenderData->VertexBuffer.GetStride(),
-				VET_Color);
-#else
-			// Use the "override" color vertex buffer if one was supplied.  Otherwise, the color vertex stream
-			// associated with the static mesh is used.
-			FColorVertexBuffer* ColorVertexBuffer = &Params.RenderData->ColorVertexBuffer;
-			if( Params.OverrideColorVertexBuffer != NULL )
-			{
-				ColorVertexBuffer = Params.OverrideColorVertexBuffer;
-			}
-			if( ColorVertexBuffer->GetNumVertices() > 0 )
-			{
-				Data.ColorComponent = FVertexStreamComponent(
-					ColorVertexBuffer,
-					0,	// Struct offset to color
-					ColorVertexBuffer->GetStride(),
-					VET_Color
-					);
-			}
-
-#endif
+			SetStaticMeshVertexFactoryColor(Data, *Params.RenderData, Params.OverrideColorVertexBuffer);
 
 			Data.TextureCoordinates.Empty();
 

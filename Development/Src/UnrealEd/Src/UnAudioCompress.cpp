@@ -5,16 +5,16 @@
 
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
-#include "EngineSoundClasses.h"
-#include "UnConsoleSupportContainer.h"
-#include <mmreg.h>
 #else
 #include "UnrealEd.h"
 #endif
 
+#include "EngineSoundClasses.h"
+#include "UnConsoleSupportContainer.h"
 #include "UnConsoleTools.h"
 #include "UnAudioDecompress.h"
 #include "../Inc/UnAudioCompress.h"
+#include <mmreg.h>
 
 // Vorbis encoded sound is about 15% better quality than XMA - adjust the quality setting to get consistent cross platform sound quality
 #define VORBIS_QUALITY_MODIFIER		-15

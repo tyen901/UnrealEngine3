@@ -12,6 +12,9 @@
 #include "EngineFoliageClasses.h"
 
 #include "TessellationRendering.h"
+#if UE3_GENERIC_EDITOR
+#include "../PhysX4/UE3PhysX4.h"
+#endif
 
 IMPLEMENT_CLASS(AStaticMeshActorBase);
 IMPLEMENT_CLASS(AStaticMeshActor);

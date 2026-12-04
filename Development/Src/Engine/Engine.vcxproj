@@ -76,6 +76,10 @@
     <ClCompile Include="Src\DebugRenderSceneProxy.cpp" />
     <ClCompile Include="Src\DecalActor.cpp" />
     <ClCompile Include="Src\DecalComponent.cpp" />
+    <ClCompile Include="Src\DecalComponentAttachment.cpp" />
+    <ClCompile Include="Src\DecalComponentLifecycle.cpp" />
+    <ClCompile Include="Src\DecalComponentQuery.cpp" />
+    <ClCompile Include="Src\DecalComponentState.cpp" />
     <ClCompile Include="Src\DecalManager.cpp" />
     <ClCompile Include="Src\DecalMaterial.cpp" />
     <ClCompile Include="Src\DecalRenderData.cpp" />
@@ -263,6 +267,7 @@
     <ClCompile Include="Src\UnModel.cpp" />
     <ClCompile Include="Src\UnModelResources.cpp" />
     <ClCompile Include="Src\UnModelFastLineCheck.cpp" />
+    <ClCompile Include="Src\UnModelDecalQueries.cpp" />
     <ClCompile Include="Src\UnModelQueries.cpp" />
     <ClCompile Include="Src\UnModelComponent.cpp" />
     <ClCompile Include="Src\UnModelLight.cpp" />

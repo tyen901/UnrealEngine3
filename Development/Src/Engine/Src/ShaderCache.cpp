@@ -518,7 +518,7 @@ void UShaderCache::FinishDestroy()
 	Super::FinishDestroy();
 }
 
-IMPLEMENT_COMPARE_CONSTREF(FStaticParameterSet,SortMaterialsByStaticParamSet,
+static INT CompareMaterialStaticParameterSets(const FStaticParameterSet& A, const FStaticParameterSet& B)
 {
 	for ( INT i = 0; i < 4; i++ )
 	{
@@ -626,6 +626,11 @@ IMPLEMENT_COMPARE_CONSTREF(FStaticParameterSet,SortMaterialsByStaticParamSet,
 #endif
 
 	return 0;
+}
+
+IMPLEMENT_COMPARE_CONSTREF(FStaticParameterSet,SortMaterialsByStaticParamSet,
+{
+	return CompareMaterialStaticParameterSets(A, B);
 })
 
 /**
