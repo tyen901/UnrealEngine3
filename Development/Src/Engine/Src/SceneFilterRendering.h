@@ -448,6 +448,11 @@ void GaussianBlurFilterBuffer(UINT SizeX, UINT SizeY, FLOAT KernelRadius);
 
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
+#if UE3_RETAIL_TD
+void BindRetailFourTapGatherVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, UINT Width, UINT Height);
+void BindRetailDOFBlendVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, const FVector4& ScaleBias);
+#endif
+
 
 
 

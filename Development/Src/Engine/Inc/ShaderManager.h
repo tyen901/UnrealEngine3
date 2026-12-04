@@ -1528,6 +1528,9 @@ public:
 	};
 	void SetRetail(const FSceneView* View, FShader* PixelShader,
 		ERetailSceneColorFilter SceneColorFilter = ERetailSceneColorFilter::Point) const;
+#if UE3_RETAIL_TD
+	void SetRetailUISceneColor(FShader* PixelShader) const;
+#endif
 #endif
 
 	void SetSceneColorTextureOnly(FShader* PixelShader) const;

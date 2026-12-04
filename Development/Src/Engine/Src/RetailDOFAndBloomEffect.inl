@@ -179,8 +179,13 @@ public:
 
 	void Set(UINT BufferSizeX, UINT BufferSizeY)
 	{
-		SetVertexShaderValue(GetVertexShader(), SceneCoordinateScaleBias, FVector4(
+		SetScaleBias(FVector4(
 			0.5f, -0.5f, 0.5f + GPixelCenterOffset / BufferSizeY, 0.5f + GPixelCenterOffset / BufferSizeX));
+	}
+
+	void SetScaleBias(const FVector4& ScaleBias)
+	{
+		SetVertexShaderValue(GetVertexShader(), SceneCoordinateScaleBias, ScaleBias);
 	}
 
 private:
@@ -286,6 +291,22 @@ private:
 	FLOAT BlurKernelSize;
 	FLOAT BloomScale;
 };
+}
+
+void BindRetailFourTapGatherVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, UINT Width, UINT Height)
+{
+	TShaderMapRef<TDOFAndBloomGatherVertexShader<NumFPFilterSamples> > VertexShader(GetGlobalShaderMap());
+	SetGlobalBoundShaderState(State, GFilterVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, PixelShader, sizeof(FFilterVertex));
+	VertexShader->Set(Width, Height);
+}
+
+void BindRetailDOFBlendVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, const FVector4& ScaleBias)
+{
+	TShaderMapRef<FDOFAndBloomBlendVertexShader> VertexShader(GetGlobalShaderMap());
+	SetGlobalBoundShaderState(State, GFilterVertexDeclaration.VertexDeclarationRHI,
+		*VertexShader, PixelShader, sizeof(FFilterVertex));
+	VertexShader->SetScaleBias(ScaleBias);
 }
 
 FPostProcessSceneProxy* UDOFAndBloomEffect::CreateSceneProxy(const FPostProcessSettings* WorldSettings)

@@ -254,6 +254,9 @@ public:
 #if UE3_RETAIL_TD
 	void BeginFinalPostProcess();
 	void EndFinalPostProcess();
+	const FTexture2DRHIRef& GetSceneColorUITexture() const { return RenderTargets[SceneColorUI].Texture; }
+	void BeginRenderingSceneColorUI(UBOOL bRestoreSurface = FALSE);
+	void FinishRenderingSceneColorUI();
 	UBOOL IsRenderingFinalPostProcess() const { return bFinalPostProcess; }
 #endif
 	/**

@@ -730,6 +730,21 @@ void FSceneRenderTargets::EndFinalPostProcess()
 	bFinalPostProcess = FALSE;
 }
 
+void FSceneRenderTargets::BeginRenderingSceneColorUI(UBOOL bRestoreSurface)
+{
+	const FSurfaceRHIRef& ColorSurface = RenderTargets[SceneColorUI].Surface;
+	if (bRestoreSurface)
+	{
+		RHICopyFromResolveTarget(ColorSurface);
+	}
+	RHISetRenderTarget(ColorSurface, GetSceneDepthSurface());
+}
+
+void FSceneRenderTargets::FinishRenderingSceneColorUI()
+{
+	ResolveRetailSceneColor(SceneColorUI, FResolveRect(), TRUE);
+}
+
 void FSceneRenderTargets::BeginRenderingSceneColorScratch()
 {
 	RHISetRenderTarget(RenderTargets[SceneColorScratch].Surface, GetSceneDepthSurface());
@@ -3371,6 +3386,15 @@ FArchive& FSceneTextureShaderParameters::SerializeRetail(FArchive& Ar)
 		<< SceneDepthCalcParameter << ScreenPositionScaleBiasParameter
 		<< SceneDownsampled8Parameter;
 }
+
+#if UE3_RETAIL_TD
+void FSceneTextureShaderParameters::SetRetailUISceneColor(FShader* PixelShader) const
+{
+	SetTextureParameterDirectly(PixelShader->GetPixelShader(), SceneColorTextureParameter,
+		TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
+		GSceneRenderTargets.GetSceneColorUITexture());
+}
+#endif
 
 void FSceneTextureShaderParameters::SetRetail(
 	const FSceneView* View,
