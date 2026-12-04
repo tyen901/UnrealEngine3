@@ -626,6 +626,11 @@ struct FStreamingTexturePrimitiveInfo
 //	UPrimitiveComponent
 //
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+// Match the script class packing while preserving explicit SIMD alignment.
+#pragma pack(push, 4)
+#endif
+
 class UPrimitiveComponent : public UActorComponent
 {
 	DECLARE_ABSTRACT_CLASS_NOEXPORT(UPrimitiveComponent,UActorComponent,0,Engine);
@@ -2145,3 +2150,7 @@ class UDrawQuadComponent : public UPrimitiveComponent
 	virtual void Render(const FSceneView* View,class FPrimitiveDrawInterface* PDI);
 	virtual void UpdateBounds();
 };
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#pragma pack(pop)
+#endif
