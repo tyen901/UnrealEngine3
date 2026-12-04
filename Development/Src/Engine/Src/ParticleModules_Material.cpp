@@ -143,6 +143,7 @@ void UParticleModuleMaterialByParameter::PostEditChangeProperty(FPropertyChanged
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Auto-populates the Emitter actors Instance list.
  */
@@ -188,4 +189,40 @@ void UParticleModuleMaterialByParameter::GetParticleSysParamsUtilized(TArray<FSt
 			(DefaultMaterials.Num() < ParamIndex) ? *(DefaultMaterials(ParamIndex)->GetPathName()) : TEXT("None")));
 	}
 }
+#endif
 
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(UParticleModuleMaterialBase) == 0x54);
+static_assert(sizeof(UParticleModuleMaterialByParameter) == 0x6c);
+static_assert(sizeof(UParticleModuleMeshMaterial) == 0x60);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UParticleModuleMaterialByParameter, MaterialParameters) == 0x54);
+static_assert(offsetof(UParticleModuleMaterialByParameter, DefaultMaterials) == 0x60);
+static_assert(offsetof(UParticleModuleMeshMaterial, MeshMaterials) == 0x54);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+#endif
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace UE3::RetailEngine
+{
+UClass* StaticClassParticleModuleMaterialBase()
+{
+	return UParticleModuleMaterialBase::StaticClass();
+}
+
+UClass* StaticClassParticleModuleMaterialByParameter()
+{
+	return UParticleModuleMaterialByParameter::StaticClass();
+}
+
+UClass* StaticClassParticleModuleMeshMaterial()
+{
+	return UParticleModuleMeshMaterial::StaticClass();
+}
+}
+#endif

@@ -2136,19 +2136,17 @@ void FDynamicMeshEmitterData::Init(const FParticleMeshEmitterInstance& Instance,
 	{
 		UMaterialInterface* Material = Instance.CurrentMaterials.IsValidIndex(Index)
 			? Instance.CurrentMaterials(Index) : NULL;
-		if (!Material && Instance.MeshTypeData->bOverrideMaterial)
-		{
-			Material = Required.Material;
-		}
 		if (!Material && MeshComponent->Materials.IsValidIndex(Index))
 		{
+			// Emitter initialization has already applied Required's override to this component.
 			Material = MeshComponent->Materials(Index);
 		}
-		Materials.AddItem(Material);
-		if (Material)
+		if (!Material)
 		{
-			Instance.Component->SMMaterialInterfaces.AddUniqueItem(Material);
+			Material = GEngine->DefaultMaterial;
 		}
+		Instance.Component->SMMaterialInterfaces.AddUniqueItem(Material);
+		Materials.AddItem(Material);
 	}
 }
 

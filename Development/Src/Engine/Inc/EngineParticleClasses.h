@@ -4854,6 +4854,7 @@ public:
 
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
+#if !UE3_RETAIL_TD
 	/**
 	 *	Auto-populates the Emitter actors Instance list.
 	 */
@@ -4865,6 +4866,7 @@ public:
 	 *	@param	ParticleSysParamList	The list of FParticleSysParams to add to
 	 */
 	virtual void GetParticleSysParamsUtilized(TArray<FString>& ParticleSysParamList);
+#endif
 };
 
 class UParticleModuleMeshMaterial : public UParticleModuleMaterialBase
