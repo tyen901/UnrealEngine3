@@ -6632,7 +6632,11 @@ public:
         *(class UParticleSystemComponent**)Result=this->SpawnEmitterCustomLifetime(EmitterTemplate,bSkipAutoActivate);
     }
 #endif
+#if UE3_RETAIL_TD
+    DECLARE_CLASS(AEmitterPool,AActor,CLASS_Config,Engine)
+#else
     DECLARE_CLASS(AEmitterPool,AActor,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
 	virtual void TickSpecial(FLOAT DeltaTime);

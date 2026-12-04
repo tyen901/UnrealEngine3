@@ -77,6 +77,25 @@ enum ParticleReplayState
     op(PRS_Disabled) \
     op(PRS_Capturing) \
     op(PRS_Replaying) 
+#if UE3_RETAIL_TD
+enum EParticleSysParamType
+{
+    PSPT_None               =0,
+    PSPT_Scalar             =1,
+    PSPT_Vector             =2,
+    PSPT_Color              =3,
+    PSPT_Actor              =4,
+    PSPT_Material           =5,
+    PSPT_MAX                =6,
+};
+#define FOREACH_ENUM_EPARTICLESYSPARAMTYPE(op) \
+    op(PSPT_None) \
+    op(PSPT_Scalar) \
+    op(PSPT_Vector) \
+    op(PSPT_Color) \
+    op(PSPT_Actor) \
+    op(PSPT_Material)
+#else
 enum EParticleSysParamType
 {
     PSPT_None               =0,
@@ -98,6 +117,7 @@ enum EParticleSysParamType
     op(PSPT_Color) \
     op(PSPT_Actor) \
     op(PSPT_Material) 
+#endif
 enum EEmitterRenderMode
 {
     ERM_Normal              =0,
@@ -1013,9 +1033,13 @@ struct FParticleSysParam
     FName Name;
     BYTE ParamType;
     FLOAT Scalar;
+#if !UE3_RETAIL_TD
     FLOAT Scalar_Low;
+#endif
     FVector Vector;
+#if !UE3_RETAIL_TD
     FVector Vector_Low;
+#endif
     FColor Color;
     class AActor* Actor;
     class UMaterialInterface* Material;
@@ -1027,6 +1051,16 @@ struct FParticleSysParam
         appMemzero(this, sizeof(FParticleSysParam));
     }
 };
+
+#if UE3_RETAIL_TD && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(FParticleSysParam) == 0x28);
+static_assert(offsetof(FParticleSysParam, ParamType) == 0x8);
+static_assert(offsetof(FParticleSysParam, Scalar) == 0xc);
+static_assert(offsetof(FParticleSysParam, Vector) == 0x10);
+static_assert(offsetof(FParticleSysParam, Color) == 0x1c);
+static_assert(offsetof(FParticleSysParam, Actor) == 0x20);
+static_assert(offsetof(FParticleSysParam, Material) == 0x24);
+#endif
 
 struct FParticleEventData
 {
@@ -1259,9 +1293,13 @@ public:
     INT GetLODLevel();
     INT GetEditorLODLevel();
     void SetFloatParameter(FName ParameterName,FLOAT Param);
+#if !UE3_RETAIL_TD
     void SetFloatRandParameter(FName ParameterName,FLOAT Param,FLOAT ParamLow);
+#endif
     void SetVectorParameter(FName ParameterName,FVector Param);
+#if !UE3_RETAIL_TD
     void SetVectorRandParameter(FName ParameterName,const FVector& Param,const FVector& ParamLow);
+#endif
     void SetColorParameter(FName ParameterName,FColor Param);
     void SetActorParameter(FName ParameterName,class AActor* Param);
     void SetMaterialParameter(FName ParameterName,class UMaterialInterface* Param);
@@ -1476,6 +1514,7 @@ public:
         P_FINISH;
         this->SetFloatParameter(ParameterName,Param);
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetFloatRandParameter)
     {
         P_GET_NAME(ParameterName);
@@ -1484,6 +1523,7 @@ public:
         P_FINISH;
         this->SetFloatRandParameter(ParameterName,Param,ParamLow);
     }
+#endif
     DECLARE_FUNCTION(execSetVectorParameter)
     {
         P_GET_NAME(ParameterName);
@@ -1491,6 +1531,7 @@ public:
         P_FINISH;
         this->SetVectorParameter(ParameterName,Param);
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execSetVectorRandParameter)
     {
         P_GET_NAME(ParameterName);
@@ -1499,6 +1540,7 @@ public:
         P_FINISH;
         this->SetVectorRandParameter(ParameterName,Param,ParamLow);
     }
+#endif
     DECLARE_FUNCTION(execSetColorParameter)
     {
         P_GET_NAME(ParameterName);
@@ -7418,9 +7460,13 @@ AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execGetFloatParameter);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetMaterialParameter);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetActorParameter);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetColorParameter);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetVectorRandParameter);
+#endif
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetVectorParameter);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetFloatRandParameter);
+#endif
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execSetFloatParameter);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execGetEditorLODLevel);
 AUTOGENERATE_FUNCTION(UParticleSystemComponent,-1,execGetLODLevel);
@@ -7645,9 +7691,13 @@ FNativeFunctionLookup GEngineUParticleSystemComponentNatives[] =
 	MAP_NATIVE(UParticleSystemComponent, execSetMaterialParameter)
 	MAP_NATIVE(UParticleSystemComponent, execSetActorParameter)
 	MAP_NATIVE(UParticleSystemComponent, execSetColorParameter)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UParticleSystemComponent, execSetVectorRandParameter)
+#endif
 	MAP_NATIVE(UParticleSystemComponent, execSetVectorParameter)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UParticleSystemComponent, execSetFloatRandParameter)
+#endif
 	MAP_NATIVE(UParticleSystemComponent, execSetFloatParameter)
 	MAP_NATIVE(UParticleSystemComponent, execGetEditorLODLevel)
 	MAP_NATIVE(UParticleSystemComponent, execGetLODLevel)

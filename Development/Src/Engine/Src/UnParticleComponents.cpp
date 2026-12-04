@@ -3171,7 +3171,11 @@ void UParticleSystemComponent::PostEditChangeChainProperty(FPropertyChangedChain
 							if (InstIdx < ColorArray->Num())
 							{
 								FParticleSysParam& PSysParam = InstanceParameters(InstIdx);
-								if ((PSysParam.ParamType == PSPT_Vector) || (PSysParam.ParamType == PSPT_VectorRand))
+								if (PSysParam.ParamType == PSPT_Vector
+#if !UE3_RETAIL_TD
+									|| PSysParam.ParamType == PSPT_VectorRand
+#endif
+								)
 								{
 									//@HACK. See if the colors have been changed
 									if ((InstIdx < GPsysParamColors.Num()) && 
@@ -5218,6 +5222,7 @@ void UParticleSystemComponent::SetFloatParameter(FName Name, FLOAT Param)
 	InstanceParameters(NewParamIndex).Scalar = Param;
 }
 
+#if !UE3_RETAIL_TD
 /** 
  *	Set a named random float instance parameter on this ParticleSystemComponent. 
  *	Updates the parameter if it already exists, or creates a new entry if not. 
@@ -5248,6 +5253,7 @@ void UParticleSystemComponent::SetFloatRandParameter(FName ParameterName,FLOAT P
 	InstanceParameters(NewParamIndex).Scalar = Param;
 	InstanceParameters(NewParamIndex).Scalar_Low = ParamLow;
 }
+#endif
 
 /** 
  *	Set a named vector instance parameter on this ParticleSystemComponent. 
@@ -5278,6 +5284,7 @@ void UParticleSystemComponent::SetVectorParameter(FName Name, FVector Param)
 	InstanceParameters(NewParamIndex).Vector = Param;
 }
 
+#if !UE3_RETAIL_TD
 /** 
  *	Set a named random vector instance parameter on this ParticleSystemComponent. 
  *	Updates the parameter if it already exists, or creates a new entry if not. 
@@ -5308,6 +5315,7 @@ void UParticleSystemComponent::SetVectorRandParameter(FName ParameterName,const 
 	InstanceParameters(NewParamIndex).Vector = Param;
 	InstanceParameters(NewParamIndex).Vector_Low = ParamLow;
 }
+#endif
 
 /** 
  *	Set a named color instance parameter on this ParticleSystemComponent. 
@@ -5425,11 +5433,13 @@ UBOOL UParticleSystemComponent::GetFloatParameter(const FName InName,FLOAT& OutF
 				OutFloat = Param.Scalar;
 				return TRUE;
 			}
+#if !UE3_RETAIL_TD
 			else if (Param.ParamType == PSPT_ScalarRand)
 			{
 				OutFloat = Param.Scalar + (Param.Scalar_Low - Param.Scalar) * appSRand();
 				return TRUE;
 			}
+#endif
 		}
 	}
 
@@ -5463,12 +5473,14 @@ UBOOL UParticleSystemComponent::GetVectorParameter(const FName InName,FVector& O
 				OutVector = Param.Vector;
 				return TRUE;
 			}
+#if !UE3_RETAIL_TD
 			else if (Param.ParamType == PSPT_VectorRand)
 			{
 				FVector RandValue(appSRand(), appSRand(), appSRand());
 				OutVector = Param.Vector + (Param.Vector_Low - Param.Vector) * RandValue;
 				return TRUE;
 			}
+#endif
 		}
 	}
 
