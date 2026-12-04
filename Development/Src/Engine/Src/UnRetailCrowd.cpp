@@ -1,7 +1,7 @@
 #include "EnginePrivate.h"
 #include "EngineCrowdClassesProfile.h"
+#include "EngineAnimClasses.h"
 #include "EngineCameraClassesProfile.h"
-#include "RenderingThread.h"
 #include "UnCoreNative.h"
 #include "UnNet.h"
 #include "UnPath.h"

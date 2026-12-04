@@ -17,6 +17,10 @@ IMPLEMENT_CLASS(UMusicTrackDataStructures);
 #include "UnLinkedObjDrawUtils.h"
 #endif
 
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
 namespace
 {
 UBOOL SupportsMusicBankProperty(UProperty* Property)

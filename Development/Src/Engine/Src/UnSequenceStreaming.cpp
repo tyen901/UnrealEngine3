@@ -3,7 +3,6 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
-#include "RenderingThread.h"
 #include "ShaderManager.h"
 
 #include "UnSequenceStreaming.inl"

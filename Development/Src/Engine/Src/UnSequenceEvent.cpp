@@ -4,11 +4,14 @@
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+#if WITH_EDITORONLY_DATA
+#include "UnLinkedObjDrawUtils.h"
+#endif
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceEvent) == 0xf4);
 static_assert(sizeof(USeqEvent_Mover) == 0xf8);
-static_assert(STRUCT_OFFSET(USeqEvent_Mover, StayOpenTime) == 0xf4);
+static_assert(offsetof(USeqEvent_Mover, StayOpenTime) == 0xf4);
 static_assert(sizeof(USeqEvent_Destroyed) == 0xf4);
 static_assert(sizeof(USeqEvent_GetInventory) == 0xf4);
 static_assert(sizeof(USeqEvent_LevelBeginning) == 0xf4);
