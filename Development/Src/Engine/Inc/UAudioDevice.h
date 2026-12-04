@@ -263,6 +263,7 @@ public:
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	void SetSoundMode(ESoundMode NewMode, FLOAT FadeTime);
+	void FadeSoundGroups(ESoundMode Mode, FLOAT FadeTime);
 	UBOOL IsSoundGroupDescendant(const FName& SoundGroup, const FName& ParentGroup) const;
 	const FSoundGroupProperties* GetCurrentSoundGroup(FName SoundGroup) const;
 #else

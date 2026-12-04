@@ -98,12 +98,17 @@ void UAudioDevice::SetSoundMode(ESoundMode NewMode, FLOAT FadeTime)
 
 	if (CurrentMode != NewMode)
 	{
-		SoundModeStartTime = appSeconds();
-		SourceSoundGroups = CurrentSoundGroups;
-		SoundModeEndTime = SoundModeStartTime + FadeTime;
-		CurrentMode = NewMode;
-		ParseSoundGroups();
+		FadeSoundGroups(NewMode, FadeTime);
 	}
+}
+
+void UAudioDevice::FadeSoundGroups(ESoundMode Mode, FLOAT FadeTime)
+{
+	SoundModeStartTime = appSeconds();
+	SourceSoundGroups = CurrentSoundGroups;
+	SoundModeEndTime = SoundModeStartTime + FadeTime;
+	CurrentMode = Mode;
+	ParseSoundGroups();
 }
 
 void UAudioDevice::UpdateSoundGroupState()
