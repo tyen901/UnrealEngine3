@@ -3148,6 +3148,7 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
 	// Init level gameplay info.
 	if( !HasBegunPlay() )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// allow any post-ship patching
 		if (GGamePatchHelper != NULL)
 		{
@@ -3162,6 +3163,7 @@ void UWorld::BeginPlay(const FURL& InURL, UBOOL bResetTime)
 
 		// Lock the level.
 		debugf( NAME_Log, TEXT("Bringing %s up for play (%i) at %s"), *GetFullName(), appRound(GEngine->GetMaxTickRate(0,FALSE)), *appSystemTimeString() );
+#endif
 		GetWorldInfo()->GetDefaultPhysicsVolume()->bNoDelete = true;
 
 		// Initialize all actors and start execution.

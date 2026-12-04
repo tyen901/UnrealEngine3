@@ -2004,8 +2004,12 @@ void ULevel::InitializeActors(UBOOL bForDynamicActorsOnly)
 
 			if( !Actor->ActorIsPendingKill() )
 			{
-				Actor->LastRenderTime	= -FLT_MAX;
-				Actor->PhysicsVolume	= DefaultPhysicsVolume;
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Actor->LastRenderTime = 0.f;
+#else
+				Actor->LastRenderTime = -FLT_MAX;
+#endif
+				Actor->PhysicsVolume = DefaultPhysicsVolume;
 				Actor->Touching.Empty();
 				// don't reinitialize actors that have already been initialized (happens for actors that persist through a seamless level change)
 				if (!Actor->bScriptInitialized || Actor->GetStateFrame() == NULL)
@@ -2040,14 +2044,21 @@ void ULevel::RouteBeginPlay(UBOOL bForDynamicActorsOnly)
 		AActor* Actor = Actors(ActorIndex);
 		if( Actor && ( !bForDynamicActorsOnly || !Actor->IsStatic() ) )
 		{
-			if( !Actor->bScriptInitialized && (!Actor->IsStatic() || Actor->bRouteBeginPlayEvenIfStatic) )
+			UBOOL bRoutesPreBeginPlay = !Actor->IsStatic() || Actor->bRouteBeginPlayEvenIfStatic;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			bRoutesPreBeginPlay = bRoutesPreBeginPlay || Actor->bLOIObject || Actor->bPhysXMutatable;
+#endif
+			if (!Actor->bScriptInitialized && bRoutesPreBeginPlay)
 			{
 				Actor->PreBeginPlay();
 			}
 
-			// Only collect non-blocking volumes
 			AVolume* Volume = Actor->GetAVolume();
-			if( Volume && !Volume->bBlockActors )
+			if (Volume
+#if !UE3_RETAIL_NATIVE_LOOKUP
+				&& !Volume->bBlockActors
+#endif
+			)
 			{
 				LevelVolumes.AddItem(Volume);
 			}

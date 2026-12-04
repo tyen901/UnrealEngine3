@@ -369,7 +369,11 @@ namespace
 {
 void ApplyInitialVolume(AActor& Actor, AVolume* Volume)
 {
-	if (!Volume || Volume->bBlockActors)
+	if (!Volume
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		|| Volume->bBlockActors
+#endif
+	)
 	{
 		return;
 	}
