@@ -1743,28 +1743,20 @@ void FMaterialShaderMap::ProcessCompilationResults(
 
 			if(VertexFactoryType->IsUsedWithMaterials())
 			{
-				FMeshMaterialShaderMap* MeshShaderMap = NULL;
-
-				// look for existing map for this vertex factory type
-				INT MeshShaderMapIndex = INDEX_NONE;
-				for (INT ShaderMapIndex = 0; ShaderMapIndex < MeshShaderMaps.Num(); ShaderMapIndex++)
+				for (INT ShaderMapIndex = 0; ShaderMapIndex < MeshShaderMaps.Num(); ++ShaderMapIndex)
 				{
-					if (MeshShaderMaps(ShaderMapIndex).GetVertexFactoryType() == VertexFactoryType)
+					FMeshMaterialShaderMap& MeshShaderMap = MeshShaderMaps(ShaderMapIndex);
+					if (MeshShaderMap.GetVertexFactoryType() == VertexFactoryType)
 					{
-						MeshShaderMap = &MeshShaderMaps(ShaderMapIndex);
-						MeshShaderMapIndex = ShaderMapIndex;
+						MeshShaderMap.FinishCompile(CompilingId, UniformExpressionSet, InCompilationResults);
+						// Retail completeness requires a map even when a factory selects no shaders.
+#if !UE3_RETAIL_TD
+						if (MeshShaderMap.GetNumShaders() == 0)
+						{
+							MeshShaderMaps.Remove(ShaderMapIndex);
+						}
+#endif
 						break;
-					}
-				}
-				if (MeshShaderMap)
-				{
-					// Create new shaders from the compiled jobs and cache them in this shader map.
-					MeshShaderMap->FinishCompile(CompilingId, UniformExpressionSet, InCompilationResults);
-
-					if (MeshShaderMap->GetNumShaders() == 0)
-					{
-						// If the mesh material shader map is complete and empty, discard it.
-						MeshShaderMaps.Remove(MeshShaderMapIndex);
 					}
 				}
 			}
@@ -1823,7 +1815,12 @@ UBOOL FMaterialShaderMap::IsComplete(const FMaterial* Material, UBOOL bSilent) c
 		{
 			// Find the shaders for this vertex factory type.
 			const FMeshMaterialShaderMap* MeshShaderMap = GetMeshShaderMap(VertexFactoryType);
-			if(!FMeshMaterialShaderMap::IsComplete(MeshShaderMap,Platform,Material,VertexFactoryType,bSilent))
+			const UBOOL bMeshMapComplete =
+#if UE3_RETAIL_TD
+				MeshShaderMap &&
+#endif
+				FMeshMaterialShaderMap::IsComplete(MeshShaderMap, Platform, Material, VertexFactoryType, bSilent);
+			if (!bMeshMapComplete)
 			{
 				if (!MeshShaderMap && !bSilent)
 				{
