@@ -543,6 +543,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/USettings.cpp"
         "${stock_ue3}/Engine/Src/UnActor.cpp"
         "${stock_ue3}/Engine/Src/UnActorLifecycle.cpp"
+        "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"
         "${stock_ue3}/Engine/Src/UnLOI.cpp"
         "${stock_ue3}/Engine/Src/UnActorNative.cpp"
         "${stock_ue3}/Engine/Src/UnActorTimers.cpp"
@@ -750,6 +751,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         message(WARNING "Retail Win32 bring-up: PhysX SDK initialization, simulation, and physics cooking are unavailable")
         set_property(SOURCE "${stock_ue3}/Engine/Src/RetailPhysXAvailability.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS UE3_RETAIL_PHYSX_UNAVAILABLE=1)
+        set_property(SOURCE "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"
+            APPEND PROPERTY COMPILE_DEFINITIONS WITH_NOVODEX=0)
     endif()
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

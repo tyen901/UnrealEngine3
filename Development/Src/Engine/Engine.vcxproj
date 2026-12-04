@@ -352,6 +352,7 @@
     <ClCompile Include="Src\UnNovodexLibs.cpp" />
     <ClCompile Include="Src\UnNovodexSupport.cpp" />
     <ClCompile Include="Src\UnPhysActor.cpp" />
+    <ClCompile Include="Src\UnActorRigidBodyState.cpp" />
     <ClCompile Include="Src\UnPhysAnim.cpp" />
     <ClCompile Include="Src\UnPhysAsset.cpp" />
     <ClCompile Include="Src\UnPhysAssetTools.cpp" />

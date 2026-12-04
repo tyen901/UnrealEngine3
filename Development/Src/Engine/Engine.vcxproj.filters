@@ -1263,6 +1263,9 @@
     <ClCompile Include="Src\UnPhysActor.cpp">
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnActorRigidBodyState.cpp">
+      <Filter>Src\PhysicsEngine</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnPhysAnim.cpp">
       <Filter>Src\PhysicsEngine</Filter>
     </ClCompile>
