@@ -1216,8 +1216,10 @@ void InitGameRBPhys()
 #if WITH_NOVODEX
 
 #if _WINDOWS && !XBOX
+#if !defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
 	UBOOL bDisablePhysXHardware;
 	verify( GConfig->GetBool(	TEXT("Engine.Engine"),	TEXT("bDisablePhysXHardwareSupport"	), bDisablePhysXHardware,		GEngineIni ) );
+#endif
 	HMODULE PhysXLoader = NULL;
 
 	// Load local PhysXLoader dll
@@ -1262,6 +1264,37 @@ void InitGameRBPhys()
 	}
 #endif  // WITH_PHYSX_COOKING
 
+#if defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
+	// The retail 2.8.0 loader receives a descriptor with two words after the public SDK prefix.
+	struct
+	{
+		NxPhysicsSDKDesc Sdk;
+		NxU32 GpuHeapSize;
+		NxU32 MeshCacheSize;
+	} RetailDesc;
+	static_assert(sizeof(NxPhysicsSDKDesc) == 0x14 && sizeof(RetailDesc) == 0x1c,
+		"Unexpected retail PhysX SDK descriptor layout");
+	NxPhysicsSDKDesc& PhysXDesc = RetailDesc.Sdk;
+	PhysXDesc.flags = 0x80000000;
+	RetailDesc.GpuHeapSize = 0;
+	RetailDesc.MeshCacheSize = 0xffffffff;
+	if (GSystemSettings.bPhysXEnhanced)
+	{
+		RetailDesc.GpuHeapSize = 128;
+		INT GpuHeapSize = -1;
+		INT MeshCacheSize = -1;
+		GConfig->GetInt(TEXT("Engine.Engine"), TEXT("PhysXGpuHeapSize"), GpuHeapSize, GEngineIni);
+		GConfig->GetInt(TEXT("Engine.Engine"), TEXT("PhysXMeshCacheSize"), MeshCacheSize, GEngineIni);
+		if (GpuHeapSize >= 0)
+		{
+			RetailDesc.GpuHeapSize = GpuHeapSize;
+		}
+		if (MeshCacheSize >= 0)
+		{
+			RetailDesc.MeshCacheSize = MeshCacheSize;
+		}
+	}
+#else
 	// Optimize PhysX GPU memory usage
 	NxPhysicsSDKDesc PhysXDesc;
 
@@ -1298,6 +1331,7 @@ void InitGameRBPhys()
 	}
 	check(PhysXDesc.isValid());
 #endif // _WINDOWS
+#endif // UE3_RETAIL_EXPLICIT_PHYSX_LINK
 
 #if USE_QUICKLOAD_CONVEX
 	GNovodeXQuickLoad = static_cast<NxExtensionQuickLoad *>(NxCreateExtension(NX_EXT_QUICK_LOAD));

@@ -58,6 +58,10 @@ using namespace std;
 #include "NxStream.h"
 #include "NxPhysics.h"
 #include "NxCooking.h"
+#if defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
+#include "PhysXLoader.h"
+static_assert(NX_PHYSICS_SDK_VERSION == 0x02080000, "Retail requires the PhysX 2.8.0 SDK");
+#endif
 #include "NxSceneQuery.h"
 #include "NxExtensions.h"
 #include "NxExtensionQuickLoad.h"

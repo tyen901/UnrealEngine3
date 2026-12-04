@@ -8,6 +8,13 @@ option(UE3_RETAIL_PHYSX_UNAVAILABLE "Build without the PhysX SDK startup and shu
 if(UE3_RETAIL_PHYSX_UNAVAILABLE AND NOT (UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4))
     message(FATAL_ERROR "UE3_RETAIL_PHYSX_UNAVAILABLE requires the Win32 retail runtime")
 endif()
+if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT UE3_RETAIL_PHYSX_UNAVAILABLE)
+    if(NOT MSVC OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
+        message(FATAL_ERROR "Retail PhysX requires a Microsoft x86 C++ ABI toolchain (MSVC or clang-cl Win32). Use UE3_RETAIL_PHYSX_UNAVAILABLE=ON only for non-physics bring-up.")
+    endif()
+    include(Toolchains/RetailPhysXWin32.cmake)
+    ue3_find_retail_physx()
+endif()
 option(UE3_BUILD_RETAIL_COLLADA_IMPORT "Build the retail COLLADA mesh import backends" OFF)
 option(UE3_BUILD_RETAIL_COLLADA_FACTORY "Build the native Win32 COLLADA factory and source-built wx dependency" OFF)
 
@@ -830,6 +837,16 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"
             "${stock_ue3}/Engine/Src/UnActorRigidBodyLifecycle.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS WITH_NOVODEX=0)
+    else()
+        target_sources(UE3RetailRuntime PRIVATE
+            "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
+            "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
+            "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"
+            "${stock_ue3}/Engine/Src/UnPhysAsset.cpp"
+            "${stock_ue3}/Engine/Src/UnPhysComponent.cpp"
+            "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
+            "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
+        ue3_link_retail_physx(UE3RetailRuntime)
     endif()
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

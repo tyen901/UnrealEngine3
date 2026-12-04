@@ -13,6 +13,7 @@
 
 #include "UnNovodexSupport.h"
 
+#if !defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
 #if defined(XBOX)
 
 #if (defined _DEBUG) && (defined USE_DEBUG_NOVODEX)
@@ -106,6 +107,7 @@
 	#pragma comment(lib, "DelayImp.lib")
 
 #endif	//#if defined(XBOX)
+#endif // !UE3_RETAIL_EXPLICIT_PHYSX_LINK
 
 NxPhysicsSDK*			GNovodexSDK = NULL;
 NxExtensionQuickLoad *	GNovodeXQuickLoad = NULL;

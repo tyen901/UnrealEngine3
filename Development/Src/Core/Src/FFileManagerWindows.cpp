@@ -150,6 +150,13 @@ void FArchiveFileReaderWindows::Serialize( void* V, INT Length )
 
 
 
+void appOnFailSHAVerification(const TCHAR* FailedPathname, UBOOL bFailedDueToMissingHash)
+{
+	appErrorf(TEXT("SHA Verification failed for '%s'. Reason: %s"),
+		FailedPathname ? FailedPathname : TEXT("Unknown file"),
+		bFailedDueToMissingHash ? TEXT("Missing hash") : TEXT("Bad hash"));
+}
+
 /*-----------------------------------------------------------------------------
 	FArchiveFileWriterWindows implementation
 -----------------------------------------------------------------------------*/

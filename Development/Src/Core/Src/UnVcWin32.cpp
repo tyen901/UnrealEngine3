@@ -1736,31 +1736,6 @@ void InitSHAHashes()
 }
 
 
-/**
- * Callback that is called if the asynchronous SHA verification fails
- * This will be called from a pooled thread.
- *
- * @param FailedPathname Pathname of file that failed to verify
- * @param bFailedDueToMissingHash TRUE if the reason for the failure was that the hash was missing, and that was set as being an error condition
- */
-
-/* *** NEVER CHECK THE BELOW IN SET TO 1!!! *** */
-#define DISABLE_AUTHENTICATION_FOR_DEV 0
-/* *** NEVER CHECK THE ABOVE IN SET TO 1!!! *** */
-
-void appOnFailSHAVerification(const TCHAR* FailedPathname, UBOOL bFailedDueToMissingHash)
-{
-#if !DISABLE_AUTHENTICATION_FOR_DEV
-	appErrorf(TEXT("SHA Verification failed for '%s'. Reason: %s"), 
-		FailedPathname ? FailedPathname : TEXT("Unknown file"),
-		bFailedDueToMissingHash ? TEXT("Missing hash") : TEXT("Bad hash"));
-#else
-	debugfSuppressed(NAME_DevSHA, TEXT("SHA Verification failed for '%s'. Reason: %s"), 
-		FailedPathname ? FailedPathname : TEXT("Unknown file"),
-		bFailedDueToMissingHash ? TEXT("Missing hash") : TEXT("Bad hash"));
-#endif
-}
-
 /*----------------------------------------------------------------------------
 	Misc functions.
 ----------------------------------------------------------------------------*/
