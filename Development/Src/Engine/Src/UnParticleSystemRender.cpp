@@ -3658,6 +3658,37 @@ void FDynamicMeshEmitterData::FParticleInstancedMeshInstanceBuffer::UnlockInstan
 ///////////////////////////////////////////////////////////////////////////////
 
 
+#if UE3_RETAIL_TD
+static UBOOL UseGameViewportBeamTrailPrefill()
+{
+	return GEngine && GEngine->GameViewport && GEngine->GameViewport->GetCurrentSplitscreenType() == eSST_NONE;
+}
+
+static const FSceneView* FindFirstVisibleBeamTrailView(const FSceneViewFamily* ViewFamily, DWORD VisibilityMap)
+{
+	for (INT Index = 0; Index < ViewFamily->Views.Num() && Index < sizeof(VisibilityMap) * 8; ++Index)
+	{
+		if (VisibilityMap & (DWORD(1) << Index))
+		{
+			return ViewFamily->Views(Index);
+		}
+	}
+	return NULL;
+}
+
+static void FillBeamTrailBuffers(FDynamicSpriteEmitterDataBase& Data, FParticleBeamTrailVertexFactory& Factory,
+	const FSceneView* View, INT VertexCount, BYTE ScreenAlignment)
+{
+	Factory.SetScreenAlignment(ScreenAlignment);
+	Factory.SetLockAxesFlag(EPAL_NONE);
+	Data.BuildViewFillData(0, View, VertexCount, sizeof(FParticleBeamTrailVertex));
+	FAsyncBufferFillData& Buffer = Data.AsyncBufferFillTasks(0);
+	Buffer.OutTriangleCount = 0;
+	Buffer.OutDegenerateTriangleCount = 0;
+	Data.DoBufferFill(Buffer);
+}
+#endif
+
 /** Initialize this emitter's dynamic rendering data, called after source data has been filled in */
 void FDynamicBeam2EmitterData::Init( UBOOL bInSelected )
 {
@@ -3669,8 +3700,12 @@ void FDynamicBeam2EmitterData::Init( UBOOL bInSelected )
 		(MaxNoiseFrequency * (sizeof(FVector) + sizeof(FVector) + sizeof(FLOAT) + sizeof(FLOAT)))
 		);	// TTP #33330 - Max of 10k per beam (includes interpolation points, noise, etc.)
 
+#if UE3_RETAIL_TD
+	MaterialResource[0] = MaterialResource[1] = Source.MaterialInterface->GetRenderProxy(bSelected);
+#else
 	MaterialResource[0] = Source.MaterialInterface->GetRenderProxy(FALSE);
 	MaterialResource[1] = GIsEditor ? Source.MaterialInterface->GetRenderProxy(TRUE) : MaterialResource[0];
+#endif
 
 	bUsesDynamicParameter = FALSE;
 //	if (Source.MaterialInterface->GetMaterialResource() != NULL)
@@ -3765,7 +3800,19 @@ INT FDynamicBeam2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitiv
 		return 0;
 	}
 
+#if UE3_RETAIL_TD
+	if (GIsEditor || !UseGameViewportBeamTrailPrefill())
+	{
+		FillBeamTrailBuffers(*this, *VertexFactory, View, Source.VertexCount, Source.ScreenAlignment);
+	}
+	if (!AsyncBufferFillTasks.Num())
+	{
+		return 0;
+	}
+	const FAsyncBufferFillData& Data = AsyncBufferFillTasks(0);
+#else
 	const FAsyncBufferFillData& Data = EnsureFillCompletion(View);
+#endif
 
 	INT NumDraws = 0;
 	if (Data.OutTriangleCount > 0)
@@ -3811,13 +3858,21 @@ INT FDynamicBeam2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitiv
 			Mesh.bUseDownsampledTranslucency = ShouldRenderDownsampled(View, Proxy->GetBounds());
 #endif
 
+#if UE3_RETAIL_TD
+			if ((View->Family->ShowFlags & SHOW_Wireframe) && !(View->Family->ShowFlags & SHOW_Materials))
+#else
 			if (AllowDebugViewmodes() && (View->Family->ShowFlags & SHOW_Wireframe) && !(View->Family->ShowFlags & SHOW_Materials))
+#endif
 			{
 				Mesh.MaterialRenderProxy	= Proxy->GetDeselectedWireframeMatInst();
 			}
 			else
 			{
+#if UE3_RETAIL_TD
+				Mesh.MaterialRenderProxy = MaterialResource[0];
+#else
 				Mesh.MaterialRenderProxy	= MaterialResource[GIsEditor && (View->Family->ShowFlags & SHOW_Selection) ? bSelected : 0];
+#endif
 			}
 			Mesh.Type = PT_TriangleStrip;
 #if FLASH
@@ -3863,6 +3918,19 @@ INT FDynamicBeam2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimitiv
  */
 void FDynamicBeam2EmitterData::PreRenderView(FParticleSystemSceneProxy* Proxy, const FSceneViewFamily* ViewFamily, const DWORD VisibilityMap, INT FrameNumber)
 {
+#if UE3_RETAIL_TD
+	if (GIsEditor || !UseGameViewportBeamTrailPrefill() || LastFramePreRendered == FrameNumber)
+	{
+		return;
+	}
+
+	if (const FSceneView* View = FindFirstVisibleBeamTrailView(ViewFamily, VisibilityMap))
+	{
+		SceneProxy = Proxy;
+		FillBeamTrailBuffers(*this, *VertexFactory, View, Source.VertexCount, Source.ScreenAlignment);
+		LastFramePreRendered = FrameNumber;
+	}
+#else
 	if (bValid == FALSE)
 	{
 		return;
@@ -3883,7 +3951,8 @@ void FDynamicBeam2EmitterData::PreRenderView(FParticleSystemSceneProxy* Proxy, c
 			// Set the frame tracker
 			LastFramePreRendered = FrameNumber;
 		}
-	}
+#endif
+}
 
 void FDynamicBeam2EmitterData::RenderDirectLine(FParticleSystemSceneProxy* Proxy, FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex)
 {
@@ -6545,8 +6614,12 @@ void FDynamicTrail2EmitterData::Init( UBOOL bInSelected )
 	check(Source.ActiveParticleCount < (16 * 1024));	// TTP #33330
 	check(Source.ParticleStride < (2 * 1024));	// TTP #33330
 
+#if UE3_RETAIL_TD
+	MaterialResource[0] = MaterialResource[1] = Source.MaterialInterface->GetRenderProxy(bSelected);
+#else
 	MaterialResource[0] = Source.MaterialInterface->GetRenderProxy(FALSE);
 	MaterialResource[1] = GIsEditor ? Source.MaterialInterface->GetRenderProxy(TRUE) : MaterialResource[0];
+#endif
 	bUsesDynamicParameter = FALSE;
 //	if( Source.MaterialInterface->GetMaterialResource() != NULL )
 //	{
@@ -6625,7 +6698,19 @@ INT FDynamicTrail2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimiti
 		return 0;
 	}
 
+#if UE3_RETAIL_TD
+	if (!UseGameViewportBeamTrailPrefill())
+	{
+		FillBeamTrailBuffers(*this, *VertexFactory, View, Source.VertexCount, Source.ScreenAlignment);
+	}
+	if (!AsyncBufferFillTasks.Num())
+	{
+		return 0;
+	}
+	const FAsyncBufferFillData& Data = AsyncBufferFillTasks(0);
+#else
 	const FAsyncBufferFillData& Data = EnsureFillCompletion(View);
+#endif
 
 	if (Data.OutTriangleCount == 0)
 		{
@@ -6665,14 +6750,22 @@ INT FDynamicTrail2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimiti
 	Mesh.bUseDownsampledTranslucency = ShouldRenderDownsampled(View, Proxy->GetBounds());
 #endif
 
+#if UE3_RETAIL_TD
+	if ((View->Family->ShowFlags & SHOW_Wireframe) && !(View->Family->ShowFlags & SHOW_Materials))
+#else
 	if (AllowDebugViewmodes() && (View->Family->ShowFlags & SHOW_Wireframe) && !(View->Family->ShowFlags & SHOW_Materials))
+#endif
 	{
 		Mesh.MaterialRenderProxy = Proxy->GetDeselectedWireframeMatInst();
 	}
 	else
 	{
+#if UE3_RETAIL_TD
+		Mesh.MaterialRenderProxy = MaterialResource[0];
+#else
 		check(Data.OutTriangleCount == Source.PrimitiveCount);
 		Mesh.MaterialRenderProxy = MaterialResource[GIsEditor && (View->Family->ShowFlags & SHOW_Selection) ? bSelected : 0];
+#endif
 	}
 	Mesh.Type = PT_TriangleStrip;
 
@@ -6701,6 +6794,19 @@ INT FDynamicTrail2EmitterData::Render(FParticleSystemSceneProxy* Proxy, FPrimiti
  */
 void FDynamicTrail2EmitterData::PreRenderView(FParticleSystemSceneProxy* Proxy, const FSceneViewFamily* ViewFamily, const DWORD VisibilityMap, INT FrameNumber)
 {
+#if UE3_RETAIL_TD
+	if (!UseGameViewportBeamTrailPrefill() || LastFramePreRendered >= FrameNumber)
+	{
+		return;
+	}
+
+	if (const FSceneView* View = FindFirstVisibleBeamTrailView(ViewFamily, VisibilityMap))
+	{
+		SceneProxy = Proxy;
+		FillBeamTrailBuffers(*this, *VertexFactory, View, Source.VertexCount, Source.ScreenAlignment);
+		LastFramePreRendered = FrameNumber;
+	}
+#else
 	if (bValid == FALSE)
 	{
 		return;
@@ -6718,7 +6824,8 @@ void FDynamicTrail2EmitterData::PreRenderView(FParticleSystemSceneProxy* Proxy, 
 			// Set the frame tracker
 			LastFramePreRendered = FrameNumber;
 		}
-	}
+#endif
+}
 
 void FDynamicTrail2EmitterData::RenderDebug(FPrimitiveDrawInterface* PDI, const FSceneView* View, UINT DPGIndex, UBOOL bCrosses)
 {

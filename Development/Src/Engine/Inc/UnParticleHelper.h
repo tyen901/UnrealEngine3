@@ -393,6 +393,7 @@ struct FParticlePointSpriteVertex
 //	FParticleBeamTrailVertex
 struct FParticleBeamTrailVertex : public FParticleSpriteVertex
 {
+#if !UE3_RETAIL_TD
 #if PARTICLES_USE_INDEXED_SPRITES
 	/** The UV values of the particle					*/
 	FLOAT			Tex_U;
@@ -401,7 +402,12 @@ struct FParticleBeamTrailVertex : public FParticleSpriteVertex
 	/** The second UV set for the particle				*/
 	FLOAT			Tex_U2;
 	FLOAT			Tex_V2;
+#endif
 };
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(FParticleBeamTrailVertex) == 0x40);
+#endif
 
 //	FParticleBeamTrailVertexDynamicParameter
 struct FParticleBeamTrailVertexDynamicParameter : public FParticleBeamTrailVertex
