@@ -6,6 +6,8 @@
 #ifndef _UNAUDIO_H_
 #define _UNAUDIO_H_
 
+FLOAT EvaluateSoundAttenuation(BYTE DistanceModel, FLOAT Distance, FLOAT MinRadius, FLOAT MaxRadius, FLOAT dBAttenuationAtMax);
+
 /** 
  * Maximum number of channels that can be set using the ini setting
  */

@@ -13854,7 +13854,9 @@ public:
 	/**
 	* Attach a new portal capture component
 	*/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void Attach();
+#endif
 
 	// SceneCaptureComponent interface
 
@@ -13870,6 +13872,11 @@ public:
     //## BEGIN PROPS SceneCaptureReflectComponent
     class UTextureRenderTarget2D* TextureTarget;
     FLOAT ScaleFOV;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    FLOAT FarCullingDistance;
+    BITFIELD bLiteReflection:1;
+    SCRIPT_ALIGN;
+#endif
     //## END PROPS SceneCaptureReflectComponent
 
     DECLARE_CLASS(USceneCaptureReflectComponent,USceneCaptureComponent,0,Engine)
@@ -13880,7 +13887,9 @@ public:
 	/**
 	* Attach a new reflect capture component
 	*/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void Attach();
+#endif
 
 	// SceneCaptureComponent interface
 

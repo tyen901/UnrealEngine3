@@ -7,6 +7,7 @@
 #include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
 #include "UnAudioEffect.h"
+#include "UnAudioMixGroups.h"
 #include "UnSubtitleManager.h"
 #include "EngineSplineClasses.h"
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -134,6 +135,11 @@ UBOOL UAudioDevice::Init( void )
 	{
 		ChirpOutSoundNodeWave = LoadObject<USoundNodeWave>( NULL, *ChirpOutSoundNodeWaveName, NULL, LOAD_None, NULL );
 	}
+
+#if UE3_RETAIL_TD
+	MixGroupManager = new FAudioMixGroupManager;
+	MixGroupManager->Init(MixGroups);
+#endif
 
 	debugf( NAME_Init, TEXT( "%s initialized." ), *GetClass()->GetName() );
 
@@ -1420,6 +1426,10 @@ void UAudioDevice::FinishDestroy( void )
 	}
 #endif
 
+#if UE3_RETAIL_TD
+	delete MixGroupManager;
+#endif
+
 	Super::FinishDestroy();
 }
 
@@ -1819,6 +1829,17 @@ void UAudioDevice::Update( UBOOL bGameTicking )
 
 	// Start and/or update any sources that have a high enough priority to play
 	StartSources( WaveInstances, FirstActiveIndex, bGameTicking );
+
+#if UE3_RETAIL_TD
+	static DOUBLE LastMixGroupUpdate = 0.0;
+	const DOUBLE MixGroupUpdateTime = appSeconds();
+	const FLOAT MixGroupDeltaTime = static_cast<FLOAT>(MixGroupUpdateTime - LastMixGroupUpdate);
+	LastMixGroupUpdate = MixGroupUpdateTime;
+	if (MixGroupManager)
+	{
+		MixGroupManager->Update(MixGroupDeltaTime);
+	}
+#endif
 
 	INC_DWORD_STAT_BY( STAT_WaveInstances, WaveInstances.Num() );
 	INC_DWORD_STAT_BY( STAT_AudioSources, MaxChannels - FreeSources.Num() );

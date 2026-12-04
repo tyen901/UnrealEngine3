@@ -434,7 +434,7 @@ void USoundNode::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
  *
  * @return Attenuation value (between 0.0 and 1.0)
  */
-static FLOAT AttenuationEval(const BYTE DistanceModel, const FLOAT Distance, const FLOAT UsedMinRadius, const FLOAT UsedMaxRadius, const FLOAT dBAttenuationAtMax)
+FLOAT EvaluateSoundAttenuation(const BYTE DistanceModel, const FLOAT Distance, const FLOAT UsedMinRadius, const FLOAT UsedMaxRadius, const FLOAT dBAttenuationAtMax)
 {
 	FLOAT Constant;
 
@@ -501,7 +501,7 @@ static FLOAT AttenuationEval(const BYTE DistanceModel, const FLOAT Distance, con
  */
 void USoundNode::CalculateAttenuatedVolume( UAudioComponent* AudioComponent, const BYTE DistanceModel, const FLOAT Distance, const FLOAT UsedMinRadius, const FLOAT UsedMaxRadius, const FLOAT dBAttenuationAtMax )
 {
-	AudioComponent->CurrentVolume *= AttenuationEval(DistanceModel, Distance, UsedMinRadius, UsedMaxRadius, dBAttenuationAtMax);
+	AudioComponent->CurrentVolume *= EvaluateSoundAttenuation(DistanceModel, Distance, UsedMinRadius, UsedMaxRadius, dBAttenuationAtMax);
 }
 
 /**
@@ -3762,11 +3762,11 @@ void USoundNodeAttenuationAndGain::ParseNodes( UAudioDevice* AudioDevice, USound
 			{
 				const FLOAT ReverseDistance = RadiusPeak - Distance;
 				const FLOAT ReverseRadiusMax = RadiusPeak - RadiusMin;
-				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * AttenuationEval(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
+				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * EvaluateSoundAttenuation(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
 			}
 			else if(Distance < RadiusMax)
 			{
-				AudioComponent->CurrentVolume *= AttenuationEval(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
+				AudioComponent->CurrentVolume *= EvaluateSoundAttenuation(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
 			}
 			else
 			{
@@ -3848,11 +3848,11 @@ void USoundNodeAttenuationAndGain::ParseNodes( UAudioDevice* AudioDevice, USound
 			{
 				const FLOAT ReverseDistance = RadiusPeak - Distance;
 				const FLOAT ReverseRadiusMax = RadiusPeak - RadiusMin;
-				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * AttenuationEval(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
+				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * EvaluateSoundAttenuation(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
 			}
 			else if(Distance < RadiusMax)
 			{
-				AudioComponent->CurrentVolume *= AttenuationEval(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
+				AudioComponent->CurrentVolume *= EvaluateSoundAttenuation(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
 			}
 			else
 			{
