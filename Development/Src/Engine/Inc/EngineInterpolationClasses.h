@@ -303,7 +303,9 @@ public:
     class UInterpGroup* Group;
     class AActor* GroupActor;
     TArrayNoInit<class UInterpTrackInst*> TrackInst;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FPostProcessSettings* CachedCamOverridePostProcess;
+#endif
     //## END PROPS InterpGroupInst
 
     DECLARE_CLASS(UInterpGroupInst,UObject,0,Engine)
@@ -342,6 +344,7 @@ public:
 	/** Force any actors attached to this group's actor to update their position using their relative location/rotation. */
 	void UpdateAttachedActors();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Caches or Restores the PPS at the Start/End of the matinee sequence */
 	UBOOL HasPPS( void );
 	void CreatePPS( void );
@@ -349,6 +352,7 @@ public:
 	void RestorePPS( FPostProcessSettings& PPSettings );
 	void DestroyPPS( void );
 	void FreePPS( void );
+#endif
 };
 
 class UInterpGroupInstAI : public UInterpGroupInst
@@ -599,7 +603,9 @@ class UInterpTrackDirector : public UInterpTrack
 public:
     //## BEGIN PROPS InterpTrackDirector
     TArrayNoInit<struct FDirectorTrackCut> CutTrack;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bSimulateCameraCutsOnClients:1;
+#endif
     SCRIPT_ALIGN;
     //## END PROPS InterpTrackDirector
 
@@ -1286,7 +1292,9 @@ public:
 	 *
 	 * @param bCopy	If subtracks are being added as a result of a copy
 	 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void CreateSubTracks( UBOOL bCopy );
+#endif
 
 	/**
 	 * Splits this movment track in to seperate tracks for translation and rotation
@@ -2121,7 +2129,9 @@ class UInterpTrackInstDirector : public UInterpTrackInst
 public:
     //## BEGIN PROPS InterpTrackInstDirector
     class AActor* OldViewTarget;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     struct FRenderingPerformanceOverrides OldRenderingOverrides;
+#endif
     //## END PROPS InterpTrackInstDirector
 
     DECLARE_CLASS(UInterpTrackInstDirector,UInterpTrackInst,0,Engine)
