@@ -2,7 +2,7 @@
 
 #if UE3_RETAIL_TD
 
-#include "UIObject.h"
+#include "UIButton.h"
 #include "UIStyleData.h"
 #include "UIScreenValueExtent.h"
 
@@ -11,17 +11,6 @@
 #undef ENABLE_DECLARECLASS_MACRO
 
 class UUIComp_DrawImage;
-
-class UUIButton : public UUIObject
-{
-public:
-	UUIComp_DrawImage* BackgroundImageComponent;
-	FName ClickedCue;
-
-	void InitializeWidgetComponents() override;
-
-	DECLARE_CLASS(UUIButton, UUIObject, 0, Engine)
-};
 
 class UUIScrollbarButton : public UUIButton
 {
