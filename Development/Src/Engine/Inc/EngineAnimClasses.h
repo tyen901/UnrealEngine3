@@ -3114,6 +3114,10 @@ public:
 	// AnimNodeSequence interface
 	void GetAnimationPose(UAnimSequence* InAnimSeq, INT& InAnimLinkupIndex, FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void ExtractRootMotion(UAnimSequence* InAnimSeq, const INT& TrackIndex, FBoneAtom& CurrentFrameAtom,
+		FBoneAtom& DeltaMotionAtom, INT& bHasRootMotion) const;
+#else
 	// Extract root motion for animation using a specified start and end time
 	void ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* InAnimSeq, const INT &TrackIndex, FBoneAtom& RootBoneAtom, FBoneAtom& RootBoneAtomDeltaMotion, INT& bHasRootMotion, FLOAT StartTime, FLOAT EndTime) const;
 
@@ -3124,6 +3128,7 @@ public:
 	{
 		ExtractRootMotionUsingSpecifiedTimespan(InAnimSeq, TrackIndex, RootBoneAtom, RootBoneAtomDeltaMotion, bHasRootMotion, PreviousTime, CurrentTime); 
 	}
+#endif
 
 	/** Advance animation time. Take care of issuing notifies, looping and so on */
 	#if defined(UE3_RETAIL_NATIVE_LOOKUP)

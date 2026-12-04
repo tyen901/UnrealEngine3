@@ -1274,18 +1274,23 @@ void UAnimNodeSequence::GetAnimationPose(UAnimSequence* InAnimSeq, INT& InAnimLi
 #endif
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UAnimNodeSequence::ExtractRootMotion(UAnimSequence* InAnimSeq, const INT& TrackIndex,
+	FBoneAtom& CurrentFrameAtom, FBoneAtom& DeltaMotionAtom, INT& bHasRootMotion) const
+{
+	FLOAT StartTime = PreviousTime;
+	FLOAT EndTime = CurrentTime;
+#else
 void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* InAnimSeq, const INT &TrackIndex, FBoneAtom& CurrentFrameAtom, FBoneAtom& DeltaMotionAtom, INT& bHasRootMotion, FLOAT StartTime, FLOAT EndTime) const
 {
+#endif
 	// SkeletalMesh has a transformation that is applied between the component and the actor, 
 	// instead of being between mesh and component. 
 	// So we have to take that into account when doing operations happening in component space (such as per Axis masking/locking).
 	const FMatrix MeshToCompTM = FRotationMatrix(SkelComponent->SkeletalMesh->RotOrigin);
-	// Inverse transform, from component space to mesh space.
-	const FMatrix CompToMeshTM = MeshToCompTM.Inverse();
 
 	// Get the exact translation of the root bone on the first frame of the animation
 	FBoneAtom FirstFrameAtom;
-	// technically you don't need to get curve keys here, so giving dummy variable 
 	InAnimSeq->GetBoneAtom(FirstFrameAtom, TrackIndex, 0.f, FALSE, SkelComponent->bUseRawData);
 
 	// Do we need to extract root motion?
@@ -1310,7 +1315,11 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 			if( bPlaying && InAnimSeq )
 			{
 				// See how much time would have passed on this frame
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				const FLOAT DeltaTime = GWorld->GetDeltaSeconds() * SkelComponent->GlobalAnimRateScale * Rate * InAnimSeq->RateScale;
+#else
 				const FLOAT DeltaTime = Rate * InAnimSeq->RateScale * SkelComponent->GlobalAnimRateScale * GWorld->GetDeltaSeconds();
+#endif
 
 				// If we can push back FromTime, then do so.
 				if( StartTime > DeltaTime )
@@ -1340,7 +1349,17 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 		// If time has passed, compute root delta movement
 		if( StartTime != EndTime )
 		{
-			UBOOL bReversePlaying = ((Rate * InAnimSeq->RateScale * SkelComponent->GlobalAnimRateScale) < 0.f);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			// Steam sequence sampling detects the seam from node times, regardless of rate sign.
+			const UBOOL bForwardWrap = StartTime > EndTime;
+			const UBOOL bReverseWrap = FALSE;
+			const UBOOL bSampleLastFrame = bForwardWrap;
+#else
+			const UBOOL bReversePlaying = (Rate * InAnimSeq->RateScale * SkelComponent->GlobalAnimRateScale) < 0.f;
+			const UBOOL bForwardWrap = bLooping && !bReversePlaying && StartTime > EndTime;
+			const UBOOL bReverseWrap = bLooping && bReversePlaying && StartTime < EndTime;
+			const UBOOL bSampleLastFrame = bLooping;
+#endif
 
 			// Get Root Bone Position of start of movement
 			FBoneAtom StartAtom;
@@ -1364,12 +1383,9 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 				EndAtom = CurrentFrameAtom;
 			}
 
-			// Get position on last frame if we extract translation and/or rotation
-			// if looping, we need last frame
 			FBoneAtom LastFrameAtom;
-			if( bLooping && (bExtractRootTranslation || bExtractRootRotation) )
+			if (bSampleLastFrame)
 			{
-				// Get the exact root position of the root bone on the last frame of the animation
 				InAnimSeq->GetBoneAtom(LastFrameAtom, TrackIndex, InAnimSeq->SequenceLength, FALSE, SkelComponent->bUseRawData);
 			}
 
@@ -1379,31 +1395,18 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 			// If extracting root translation, filter out any axis
 			if( bExtractRootTranslation )
 			{
-				// Handle case if animation looped
-				if( bLooping )
+				if (bForwardWrap)
 				{
-					// if not backward, and start time > end time, looped
-					if (!bReversePlaying && StartTime > EndTime)
-					{
-						// Handle proper translation wrapping. We don't want the mesh to translate back to origin. So split that in 2 moves.
-						DeltaMotionAtom.SetTranslation((LastFrameAtom.GetTranslation() - StartAtom.GetTranslation()) + (EndAtom.GetTranslation() - FirstFrameAtom.GetTranslation()));
-					}
-					// it's backward, and starttime is smaller than end time, looped
-					else if (bReversePlaying && StartTime < EndTime)
-					{
-						// Handle proper translation wrapping. We don't want the mesh to translate back to origin. So split that in 2 moves.
-						DeltaMotionAtom.SetTranslation((EndAtom.GetTranslation() - LastFrameAtom.GetTranslation()) + (FirstFrameAtom.GetTranslation() - StartAtom.GetTranslation()));
-
-					}
-					else
-					{
-						// Delta motion of the root bone in mesh space
-						DeltaMotionAtom.SetTranslation(EndAtom.GetTranslation() - StartAtom.GetTranslation());
-					}
+					DeltaMotionAtom.SetTranslation((LastFrameAtom.GetTranslation() - StartAtom.GetTranslation()) +
+						(EndAtom.GetTranslation() - FirstFrameAtom.GetTranslation()));
+				}
+				else if (bReverseWrap)
+				{
+					DeltaMotionAtom.SetTranslation((EndAtom.GetTranslation() - LastFrameAtom.GetTranslation()) +
+						(FirstFrameAtom.GetTranslation() - StartAtom.GetTranslation()));
 				}
 				else
 				{
-					// Delta motion of the root bone in mesh space
 					DeltaMotionAtom.SetTranslation(EndAtom.GetTranslation() - StartAtom.GetTranslation());
 				}
 
@@ -1444,30 +1447,18 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 			// If extracting root translation, filter out any axis
 			if( bExtractRootRotation )
 			{
-				// Delta rotation
-				// Handle case if animation looped
-				if( bLooping )
+				if (bForwardWrap)
 				{
-					if ( !bReversePlaying && StartTime > EndTime )
-					{
-						// Handle proper Rotation wrapping. We don't want the mesh to rotate back to origin. So split that in 2 turns.
-						DeltaMotionAtom.SetRotation((LastFrameAtom.GetRotation() * (-StartAtom.GetRotation())) * (EndAtom.GetRotation() * (-FirstFrameAtom.GetRotation())));
-					}
-					// it's backward, and starttime is smaller than end time, looped
-					else if (bReversePlaying && StartTime < EndTime)
-					{
-						// Handle proper Rotation wrapping. We don't want the mesh to rotate back to origin. So split that in 2 turns.
-						DeltaMotionAtom.SetRotation((LastFrameAtom.GetRotation() * (-EndAtom.GetRotation())) * (StartAtom.GetRotation() * (-FirstFrameAtom.GetRotation())));
-					}
-					else
-					{
-						// Delta motion of the root bone in mesh space
-						DeltaMotionAtom.SetRotation(EndAtom.GetRotation() * (-StartAtom.GetRotation()));
-					}
+					DeltaMotionAtom.SetRotation((LastFrameAtom.GetRotation() * (-StartAtom.GetRotation())) *
+						(EndAtom.GetRotation() * (-FirstFrameAtom.GetRotation())));
+				}
+				else if (bReverseWrap)
+				{
+					DeltaMotionAtom.SetRotation((LastFrameAtom.GetRotation() * (-EndAtom.GetRotation())) *
+						(StartAtom.GetRotation() * (-FirstFrameAtom.GetRotation())));
 				}
 				else
 				{
-					// Delta motion of the root bone in mesh space
 					DeltaMotionAtom.SetRotation(EndAtom.GetRotation() * (-StartAtom.GetRotation()));
 				}
 				DeltaMotionAtom.NormalizeRotation();
