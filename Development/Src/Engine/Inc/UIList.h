@@ -14,6 +14,14 @@ class UUIComp_ListElementSorter;
 class UUIComp_ListPresenter;
 class UUIScrollbar;
 
+struct FCellHitDetectionInfo
+{
+	INT HitColumn;
+	INT HitRow;
+	INT ResizeColumn;
+	INT ResizeRow;
+};
+
 enum ECellAutoSizeMode : BYTE
 {
 	CELLAUTOSIZE_None,
@@ -100,6 +108,12 @@ public:
 	virtual UBOOL SetTopIndex(INT NewTopIndex, UBOOL bClampValue);
 	virtual void NotifyIndexChanged(INT PreviousIndex, INT PlayerIndex);
 	void SelectItem(INT ItemIndex, UBOOL bSelect);
+	INT GetColumnCount() const;
+	INT GetRowCount() const;
+	FVector2D GetAvailableListBounds();
+	FLOAT GetColumnWidth(INT ColumnIndex, UBOOL bForceAutoSize, UBOOL bIgnoreFormattedExtent);
+	virtual FLOAT GetRowHeight(INT RowIndex, UBOOL bHeader, UBOOL bIgnoreFormattedExtent);
+	virtual UBOOL CalculateCellHit(const FIntPoint& Cursor, FCellHitDetectionInfo& Hit);
 	virtual INT FindItemUnderCursor(UBOOL bRequireVisibleItem);
 	virtual void ReapplyFormatting();
 	virtual void OnElementsSorted();

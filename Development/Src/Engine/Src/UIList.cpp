@@ -4,6 +4,7 @@
 #include "UIEvent.h"
 #include "UIScrollbar.h"
 #include "UIScene.h"
+#include "UIString.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIScreenValue_Extent) == 0x8);
@@ -16,7 +17,6 @@ static_assert(offsetof(UUIList, SelectedItems) == 0x608);
 static_assert(offsetof(UUIList, CellDataComponent) == 0x618);
 
 IMPLEMENT_CLASS(UUIList)
-
 
 UObject* UUIList::GetUObjectInterfaceUIDataStoreSubscriber()
 {
@@ -241,6 +241,268 @@ INT UUIList::GetItemCount() const
 INT UUIList::GetMaxVisibleElementCount() const
 {
 	return MaxVisibleItems;
+}
+
+INT UUIList::GetColumnCount() const
+{
+	switch (CellLinkType)
+	{
+	case LINKED_None: return ColumnCount;
+	case LINKED_Rows: return MaxVisibleItems;
+	case LINKED_Columns: return CellDataComponent ? CellDataComponent->ElementSchema.Cells.Num() : ColumnCount;
+	default: return 0;
+	}
+}
+
+INT UUIList::GetRowCount() const
+{
+	switch (CellLinkType)
+	{
+	case LINKED_None: return ColumnCount > 0 ? appCeil(static_cast<FLOAT>(GetItemCount()) / ColumnCount) : 0;
+	case LINKED_Rows: return CellDataComponent ? CellDataComponent->ElementSchema.Cells.Num() : RowCount;
+	case LINKED_Columns: return GetItemCount();
+	default: return 0;
+	}
+}
+
+FVector2D UUIList::GetAvailableListBounds()
+{
+	FVector2D Bounds(GetBounds(UIORIENT_Horizontal, EVALPOS_PixelViewport, FALSE),
+		GetBounds(UIORIENT_Vertical, EVALPOS_PixelViewport, FALSE));
+	if (VerticalScrollbar && !VerticalScrollbar->bHidden)
+	{
+		Bounds.X -= VerticalScrollbar->BarWidth.GetValue(VerticalScrollbar);
+	}
+	if (CellDataComponent && CellDataComponent->ShouldDisplayColumnHeaders()
+		&& CellDataComponent->ElementSchema.Cells.Num())
+	{
+		Bounds.Y -= GetRowHeight(INDEX_NONE, TRUE, FALSE) + HeaderElementSpacing.GetValue(this);
+	}
+	return Bounds;
+}
+
+namespace
+{
+template <class Visitor>
+void VisitSizedListCells(const UUIComp_ListPresenter& Presenter, INT ItemIndex, Visitor&& Visit)
+{
+	if (Presenter.ListItems.IsValidIndex(ItemIndex))
+	{
+		const TArray<FUIListElementCell>& Cells = Presenter.ListItems(ItemIndex).Cells;
+		for (INT Index = 0; Index < Cells.Num(); ++Index)
+		{
+			Visit(Cells(Index));
+		}
+	}
+	else
+	{
+		const TArray<FUIListElementCellTemplate>& Cells = Presenter.ElementSchema.Cells;
+		for (INT Index = 0; Index < Cells.Num(); ++Index)
+		{
+			Visit(Cells(Index));
+		}
+	}
+}
+}
+
+FLOAT UUIList::GetColumnWidth(INT ColumnIndex, UBOOL bForceAutoSize, UBOOL bIgnoreFormattedExtent)
+{
+	FLOAT Width = 0.f;
+	if (ColumnAutoSizeMode == CELLAUTOSIZE_Uniform)
+	{
+		const INT Count = CellLinkType == LINKED_Rows ? GetItemCount() : GetColumnCount();
+		if (Count > 0)
+		{
+			Width = GetAvailableListBounds().X / Count;
+		}
+	}
+	else if (CellDataComponent)
+	{
+		if ((IsElementAutoSizingEnabled() || bForceAutoSize) && CellLinkType == LINKED_Rows)
+		{
+			const FLOAT ViewportHeight = GetViewportHeight();
+			VisitSizedListCells(*CellDataComponent, ColumnIndex, [&](const FUIListElementCell& Cell)
+			{
+				const UUIListString& String = *Cell.ValueString;
+				const FLOAT Extent = String.StringExtent.X;
+				Width = Max(Width, Extent != 0.f && !bIgnoreFormattedExtent
+					? Extent : String.GetDominantLineHeight(ViewportHeight));
+			});
+		}
+		else if (CellLinkType == LINKED_Columns && CellDataComponent->ElementSchema.Cells.IsValidIndex(ColumnIndex))
+		{
+			Width = CellDataComponent->ElementSchema.Cells(ColumnIndex).CellSize.GetValue(this);
+		}
+	}
+	if (Width == 0.f)
+	{
+		Width = ColumnWidth.GetValue(this);
+	}
+	return ColumnAutoSizeMode == CELLAUTOSIZE_Uniform ? Width : Max(Width, MinColumnSize.GetValue(this));
+}
+
+FLOAT UUIList::GetRowHeight(INT RowIndex, UBOOL bHeader, UBOOL bIgnoreFormattedExtent)
+{
+	FLOAT Height = 0.f;
+	FLOAT TextPadding = 0.f;
+	UBOOL bIncludePadding = FALSE;
+	if (RowAutoSizeMode == CELLAUTOSIZE_Uniform)
+	{
+		const INT Count = GetRowCount();
+		if (Count > 0)
+		{
+			Height = GetAvailableListBounds().Y / Count;
+		}
+	}
+	else if (CellDataComponent)
+	{
+		if (CellLinkType == LINKED_Rows && CellDataComponent->ElementSchema.Cells.IsValidIndex(RowIndex))
+		{
+			Height = CellDataComponent->ElementSchema.Cells(RowIndex).CellSize.GetValue(this);
+		}
+		else if (CellLinkType != LINKED_Rows && (IsElementAutoSizingEnabled() || bHeader))
+		{
+			constexpr FLOAT ReferenceHeight = 768.f;
+			constexpr FLOAT ReferenceAspectHeightPerWidth = 0.56249994f;
+			const FLOAT TargetHeight = GetViewportWidth() * ReferenceAspectHeightPerWidth;
+			VisitSizedListCells(*CellDataComponent, RowIndex, [&](const FUIListElementCell& Cell)
+			{
+				if (const UUIListString* String = Cell.ValueString)
+				{
+					const FUICombinedStyleData& Style = String->StringStyleData;
+					FLOAT Extent = String->StringExtent.Y;
+					if (Extent == 0.f || bIgnoreFormattedExtent)
+					{
+						Extent = String->GetDominantLineHeight(TargetHeight);
+						switch (Style.TextAutoScaling.AutoScaleMode)
+						{
+						case UIAUTOSCALE_ResolutionBased:
+							Extent *= TargetHeight * (1.f / ReferenceHeight);
+							break;
+						case UIAUTOSCALE_None:
+							Extent *= Style.TextScale.Y;
+							break;
+						}
+					}
+					Height = Max(Height, Extent);
+					TextPadding = Max(TextPadding, 2.f * Style.TextPadding[UIORIENT_Vertical]);
+				}
+			});
+			bIncludePadding = TRUE;
+		}
+	}
+	if (Height == 0.f)
+	{
+		Height = RowHeight.GetValue(this);
+		bIncludePadding = TRUE;
+	}
+	return bIncludePadding ? Height + TextPadding
+		+ (bHeader ? HeaderCellPadding : CellPadding).GetValue(this) : Height;
+}
+
+UBOOL UUIList::CalculateCellHit(const FIntPoint& Cursor, FCellHitDetectionInfo& Hit)
+{
+	const FVector2D PixelPosition(static_cast<FLOAT>(Cursor.X), static_cast<FLOAT>(Cursor.Y));
+	if (!ContainsPoint(PixelPosition))
+	{
+		return FALSE;
+	}
+
+	const FVector Local = PixelToWidget(PixelPosition);
+	const FLOAT Spacing = CellSpacing.GetValue(this);
+	constexpr FLOAT ResizeHandleTolerance = 5.f;
+	Hit = { INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE };
+
+	FLOAT Right = RenderBounds[UIFACE_Left];
+	UBOOL bSearchedColumnResize = FALSE;
+	const INT NumColumns = GetColumnCount();
+	for (INT Column = 0; Column < NumColumns && (Hit.HitColumn == INDEX_NONE || !bSearchedColumnResize); ++Column)
+	{
+		Right += GetColumnWidth(Column, FALSE, FALSE);
+		if (Hit.HitColumn == INDEX_NONE && Right >= Local.X)
+		{
+			Hit.HitColumn = Column;
+		}
+		if (!bSearchedColumnResize)
+		{
+			if (Abs(Right - Local.X) <= ResizeHandleTolerance)
+			{
+				Hit.ResizeColumn = Column;
+				bSearchedColumnResize = TRUE;
+			}
+			else
+			{
+				bSearchedColumnResize = Right > Local.X;
+			}
+		}
+		if (CellLinkType != LINKED_Columns)
+		{
+			Right += Spacing;
+		}
+	}
+
+	FLOAT Bottom = RenderBounds[UIFACE_Top];
+	UBOOL bSearchedRowResize = FALSE;
+	if (CellDataComponent && CellDataComponent->ShouldDisplayColumnHeaders())
+	{
+		Bottom += GetRowHeight(INDEX_NONE, TRUE, FALSE);
+		if (Bottom >= Local.Y)
+		{
+			return TRUE;
+		}
+		Bottom += HeaderElementSpacing.GetValue(this);
+	}
+	const INT NumRows = CellLinkType == LINKED_Columns ? MaxVisibleItems : GetRowCount();
+	const INT VisibleRows = CellLinkType == LINKED_None ? RowCount : NumRows;
+	for (INT Row = 0; Row < VisibleRows && (Hit.HitRow == INDEX_NONE || !bSearchedRowResize); ++Row)
+	{
+		Bottom += GetRowHeight(Row, FALSE, FALSE);
+		if (Hit.HitRow == INDEX_NONE && Bottom >= Local.Y)
+		{
+			Hit.HitRow = Row;
+		}
+		if (!bSearchedRowResize)
+		{
+			if (Abs(Bottom - Local.Y) <= ResizeHandleTolerance)
+			{
+				Hit.ResizeRow = Row;
+				bSearchedRowResize = TRUE;
+			}
+			else
+			{
+				bSearchedRowResize = Bottom > Local.Y;
+			}
+		}
+		if (CellLinkType != LINKED_Rows)
+		{
+			Bottom += Spacing;
+		}
+	}
+	return TRUE;
+}
+
+INT UUIList::FindItemUnderCursor(UBOOL bRequireVisibleItem)
+{
+	INT Result = INDEX_NONE;
+	if (GetItemCount() > 0)
+	{
+		const UGameUISceneClient* Client = GetSceneClient();
+		FCellHitDetectionInfo Hit;
+		if (Client && CalculateCellHit(Client->MousePosition, Hit) && Hit.HitRow != INDEX_NONE)
+		{
+			switch (CellLinkType)
+			{
+			case LINKED_None: Result = TopIndex + Hit.HitRow * GetColumnCount() + Hit.HitColumn; break;
+			case LINKED_Rows: Result = TopIndex + Hit.HitColumn; break;
+			case LINKED_Columns: Result = TopIndex + Hit.HitRow; break;
+			}
+			if (bRequireVisibleItem && !Items.IsValidIndex(Result))
+			{
+				Result = INDEX_NONE;
+			}
+		}
+	}
+	return Result;
 }
 
 UBOOL UUIList::SetTopIndex(INT NewTopIndex, UBOOL bClampValue)

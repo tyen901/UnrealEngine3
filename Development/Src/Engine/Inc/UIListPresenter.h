@@ -107,6 +107,7 @@ public:
 
 	UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
 	void FormatAfterResolvingFace(EUIWidgetFace Face);
+	UBOOL ShouldDisplayColumnHeaders() const;
 	virtual INT InsertElement(INT InsertionIndex, INT Element);
 	virtual INT RemoveElement(INT ItemIndex);
 	virtual void RefreshElementSchema();

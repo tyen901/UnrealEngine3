@@ -316,6 +316,11 @@ UBOOL UUIComp_ListElementSorter::ResortItems(UBOOL bCaseSensitive)
 	return TRUE;
 }
 
+UBOOL UUIComp_ListPresenter::ShouldDisplayColumnHeaders() const
+{
+	return bDisplayColumnHeaders && GetOuterUUIList()->CellLinkType == LINKED_Columns;
+}
+
 UBOOL UUIComp_ListPresenter::AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face)
 {
 	return GetOuterUUIList()->UUIObject::AddDockingNode(Stack, Face);
