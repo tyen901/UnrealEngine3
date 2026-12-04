@@ -267,16 +267,29 @@ inline FString FFrame::GetStackTrace() const
 inline FStateFrame::FStateFrame(UObject* InObject)
 :	FFrame		( InObject )
 ,	StateNode	( InObject->GetClass() )
-,	ProbeMask	( ~(DWORD)0 )
+,	ProbeMask	( ~FProbeMask(0) )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 ,	bContinuedState(FALSE)
 ,	LocalVarsOwner(NULL)
+#endif
 {}
+
+inline FStateFrame::FProbeMask FStateFrame::MakeProbeMask(const UState& State, const UClass& OwnerClass)
+{
+	const FProbeMask Mask = State.ProbeMask | OwnerClass.ProbeMask;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Mask & State.IgnoreMask;
+#else
+	return Mask;
+#endif
+}
 
 inline FString FStateFrame::Describe()
 {
 	return Node ? Node->GetFullName() : TEXT("None");
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Allocate space for all state local variables.
  *
@@ -327,3 +340,4 @@ inline void FStateFrame::ClearLocalVars()
 		appMemzero(Locals, LocalVarSize);
 	}
 }
+#endif

@@ -1,207 +1,156 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
- *
- * This file contains the native portions of the help commandlet
  */
 
 #include "CorePrivate.h"
 
-/**
- * Builds a human readable name from the commandlets name
- *
- * @param Commandlet the commandlet to mangle the name of
- */
 static FString GetCommandletName(UCommandlet* Commandlet)
 {
-	// Don't print out the default portion of the name
-	static INT SkipLen = appStrlen(TEXT("Default__"));
-	FString Name(*Commandlet->GetName() + SkipLen);
-	// Strip off everything past the friendly name
-	INT Index = Name.InStr(TEXT("Commandlet"));
-	if (Index != -1)
+	const INT PrefixLength = appStrlen(TEXT("Default__"));
+	FString Name(*Commandlet->GetName() + PrefixLength);
+	const INT SuffixIndex = Name.InStr(TEXT("Commandlet"));
+	if (SuffixIndex != INDEX_NONE)
 	{
-		Name = Name.Left(Index);
+		Name = Name.Left(SuffixIndex);
 	}
-	// Get the code package this commandlet is contained in
-	UObject* Outer = Commandlet->GetOutermost();
-	// Build Package.Commandlet as the name
-	FString FullName = Outer->GetName();
-	FullName += TEXT(".");
-	FullName += Name;
-	return FullName;
+	FString QualifiedName = Commandlet->GetOutermost()->GetName();
+	QualifiedName += TEXT(".");
+	QualifiedName += Name;
+	return QualifiedName;
 }
 
-/**
- * Trys to load the UClass for the commandlet that was requested
- *
- * @param CommandletName the name of the commandlet to load
- */
-static UClass* LoadCommandlet(const TCHAR* CommandletName)
+static UClass* FindCommandletClass(const TCHAR* Name)
 {
-	// Try to find the UClass for the commandlet (works for all but script classes)
-	UClass* Class = FindObject<UClass>(ANY_PACKAGE,CommandletName,FALSE);
+	UClass* Class = FindObject<UClass>(ANY_PACKAGE, Name, FALSE);
+	return Class && Class->IsChildOf(UCommandlet::StaticClass()) ? Class : NULL;
+}
 
-	// Don't accept classes that are not commandlets...
-	if (!Class->IsChildOf(UCommandlet::StaticClass()))
+static UClass* FindCommandletByName(const TCHAR* Name)
+{
+	UClass* Class = FindCommandletClass(Name);
+	const FString FullName = FString(Name) + TEXT("Commandlet");
+	if (!Class)
 	{
-		Class = NULL;
-	}
-
-	// Name mangle by appending Commandlet
-	FString AppendedName(CommandletName);
-	AppendedName += TEXT("Commandlet");
-	if (Class == NULL)
-	{
-		Class = FindObject<UClass>(ANY_PACKAGE,*AppendedName,FALSE);
-		// Don't accept classes that are not commandlets...
-		if (!Class->IsChildOf(UCommandlet::StaticClass()))
+		Class = FindCommandletClass(*FullName);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!Class)
 		{
-			Class = NULL;
+			warnf(TEXT("Failed to load commandlet %s"), Name);
 		}
-	}
-	// Let the user know that the commandlet wasn't found
-	if (Class == NULL)
-	{
-		warnf(TEXT("Failed to load commandlet %s"),CommandletName);
+#endif
 	}
 	return Class;
 }
 
-/**
- * Loads all of the UClass-es used by code so we can search for commandlets
- */
-static void LoadAllClasses(void)
+static void LoadCommandletPackages()
 {
-	TArray<FString> ScriptPackageNames;
-	FConfigSection* Sec = GConfig->GetSectionPrivate( TEXT("UnrealEd.EditorEngine"), 0, 1, GEngineIni );
-	if (Sec != NULL)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const TCHAR* EditorEngineSection = TEXT("Editor.EditorEngine");
+#else
+	const TCHAR* EditorEngineSection = TEXT("UnrealEd.EditorEngine");
+#endif
+	FConfigSection* Section = GConfig->GetSectionPrivate(EditorEngineSection, FALSE, TRUE, GEngineIni);
+	if (Section)
 	{
-		// Get the list of all code packages
-		Sec->MultiFind( FName(TEXT("EditPackages")), ScriptPackageNames );
-		// Iterate through loading each package
-		for (INT Index = 0; Index < ScriptPackageNames.Num(); Index++)
+		TArray<FString> PackageNames;
+		Section->MultiFind(FName(TEXT("EditPackages")), PackageNames);
+		for (INT Index = 0; Index < PackageNames.Num(); ++Index)
 		{
-			// Loading without LOAD_Verify should load all objects
-			UPackage* Package = UObject::LoadPackage(NULL,*ScriptPackageNames(Index),LOAD_NoWarn | LOAD_Quiet);
-			if (Package == NULL)
+			UPackage* Package = UObject::LoadPackage(NULL, *PackageNames(Index), LOAD_NoWarn | LOAD_Quiet);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			(void)Package;
+#else
+			if (!Package)
 			{
-				warnf(TEXT("Error loading package %s"),*ScriptPackageNames(Index));
+				warnf(TEXT("Error loading package %s"), *PackageNames(Index));
 			}
+#endif
 		}
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else
 	{
 		warnf(TEXT("Error finding the code packages"));
 	}
+#endif
 }
 
-/**
- * Loads all of the code packages completely (for script classes). Then iterates
- * through the UClass-es finding all commandlets and dumping information on them
- */
-static void ListAllCommandlets(void)
+static void ListAllCommandlets()
 {
-	warnf(TEXT("%-40s    %s"),TEXT("Commandlet"),TEXT("Description"));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	warnf(TEXT("%-40s    %s"), TEXT("Commandlet"), TEXT("Description"));
 	warnf(TEXT("--------------------------------------------------------------------------------"));
-	// Now iterate through all UClass-es looking for commandlets
+#endif
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
-		UCommandlet* DefObject = Cast<UCommandlet>(It->GetDefaultObject());
-		if (DefObject != NULL)
+		UCommandlet* Commandlet = Cast<UCommandlet>(It->GetDefaultObject());
+		if (Commandlet && !It->HasAnyClassFlags(CLASS_Abstract))
 		{
-			// Ignore commandlets that can't be created
-			if (It->HasAnyClassFlags(CLASS_Abstract) == FALSE)
-			{
-				const FString& Name = GetCommandletName(DefObject);
-				warnf(TEXT("%-40s - %s"),*Name,*DefObject->HelpDescription);
-			}
+			const FString Name = GetCommandletName(Commandlet);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			(void)Name;
+#else
+			warnf(TEXT("%-40s - %s"), *Name, *Commandlet->HelpDescription);
+#endif
 		}
 	}
 }
 
-/**
- * Displays the extended help information for the commandlet
- *
- * @param Commandlet the commandlet to dump info for
- */
-static void DumpCommandletInfo(UCommandlet* Commandlet)
+static void ShowCommandletHelp(UCommandlet* Commandlet)
 {
-	warnf(TEXT("Name:\t\t%s"),*GetCommandletName(Commandlet));
-	warnf(TEXT("Description:\t%s"),*Commandlet->HelpDescription);
-	warnf(TEXT("Usage:\t\t%s"),*Commandlet->HelpUsage);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	warnf(TEXT("Name:\t\t%s"), *GetCommandletName(Commandlet));
+	warnf(TEXT("Description:\t%s"), *Commandlet->HelpDescription);
+	warnf(TEXT("Usage:\t\t%s"), *Commandlet->HelpUsage);
 	warnf(TEXT("Options:"));
-	// Iterate through the options
-	for (INT Index = 0; Index < Commandlet->HelpParamNames.Num(); Index++)
+	for (INT Index = 0; Index < Commandlet->HelpParamNames.Num(); ++Index)
 	{
-		warnf(TEXT("\t%-20s - %s"),*Commandlet->HelpParamNames(Index),
+		warnf(TEXT("\t%-20s - %s"), *Commandlet->HelpParamNames(Index),
 			Commandlet->HelpParamDescriptions.IsValidIndex(Index) ? *Commandlet->HelpParamDescriptions(Index) : TEXT(""));
 	}
-	// Ask if they want to see the webhelp
-	if (Commandlet->HelpWebLink.Len() > 0)
+#endif
+	if (Commandlet->HelpWebLink.Len() > 0 &&
+		appMsgf(AMT_YesNo, TEXT("This commandlet has help information online. Do you wish to view it?")))
 	{
-		if (appMsgf(AMT_YesNo,TEXT("This commandlet has help information online. Do you wish to view it?")))
-		{
-			// Open a browser to the site specified in the default properties
-			appLaunchURL(*Commandlet->HelpWebLink);
-		}
+		appLaunchURL(*Commandlet->HelpWebLink);
 	}
 }
 
-/**
- * Looks at the parameters and displays help based upon those parameters
- *
- * @param CmdLine the string containing the parameters for the commandlet
- */
 INT UHelpCommandlet::Main(const FString& CmdLine)
 {
 	TArray<FString> Params;
-	TArray<FString> Ignored;
-	// Parse the command line into an array of strings
-	ParseCommandLine(*CmdLine,Params,Ignored);
-	// Validate the number of params passed in
-	if (Params.Num() >= 1)
+	TArray<FString> Switches;
+	ParseCommandLine(*CmdLine, Params, Switches);
+	if (!Params.Num())
 	{
-		// Load everything up so we can find both native and script classes
-		LoadAllClasses();
-		warnf(TEXT(""));
-		// Check for either "list" or "commandletname"
-		if (Params.Num() == 1)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		warnf(TEXT("\r\nUsage:\r\n\r\n%s"), *HelpUsage);
+#endif
+		return 0;
+	}
+
+	LoadCommandletPackages();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	warnf(TEXT(""));
+#endif
+	if (Params.Num() == 1)
+	{
+		if (appStricmp(TEXT("list"), *Params(0)) == 0)
 		{
-			// Check for listing all commandlets
-			if (appStricmp(TEXT("list"),*Params(0)) == 0)
-			{
-				ListAllCommandlets();
-			}
-			else
-			{
-				// Try to load the commandlet so we can get the help info
-				UClass* TheClass = LoadCommandlet(*Params(0));
-				if (TheClass != NULL)
-				{
-					DumpCommandletInfo(TheClass->GetDefaultObject<UCommandlet>());
-				}
-			}
+			ListAllCommandlets();
 		}
-		// Must be the webhelp option
-		else
+		else if (UClass* Class = FindCommandletByName(*Params(0)))
 		{
-			// Try to load the commandlet so we can get the URL info
-			UClass* TheClass = LoadCommandlet(*Params(1));
-			if (TheClass != NULL)
-			{
-				// Get the default object so we can look at its props
-				UCommandlet* DefObject = TheClass->GetDefaultObject<UCommandlet>();
-				if (DefObject->HelpWebLink.Len() > 0)
-				{
-					// Open a browser to the site specified in the default properties
-					appLaunchURL(*DefObject->HelpWebLink);
-				}
-			}
+			ShowCommandletHelp(Class->GetDefaultObject<UCommandlet>());
 		}
 	}
-	else
+	else if (UClass* Class = FindCommandletByName(*Params(1)))
 	{
-		warnf(TEXT("\r\nUsage:\r\n\r\n%s"),*HelpUsage);
+		UCommandlet* Commandlet = Class->GetDefaultObject<UCommandlet>();
+		if (Commandlet->HelpWebLink.Len() > 0)
+		{
+			appLaunchURL(*Commandlet->HelpWebLink);
+		}
 	}
 	return 0;
 }

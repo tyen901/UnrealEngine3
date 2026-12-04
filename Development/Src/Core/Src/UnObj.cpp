@@ -1702,6 +1702,9 @@ void UObject::Serialize( FArchive& Ar )
 				StateFrame = new FStateFrame( this );
 			}
 			Ar << StateFrame->Node << StateFrame->StateNode;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Ar << StateFrame->ProbeMask << StateFrame->LatentAction;
+#else
 			if (Ar.Ver() < VER_REDUCED_PROBEMASK_REMOVED_IGNOREMASK)
 			{
 				QWORD ProbeMask = 0;
@@ -1723,6 +1726,7 @@ void UObject::Serialize( FArchive& Ar )
 			{
 				Ar << StateFrame->LatentAction;
 			}
+#endif
 			Ar << StateFrame->StateStack;
 			if( StateFrame->Node )
 			{

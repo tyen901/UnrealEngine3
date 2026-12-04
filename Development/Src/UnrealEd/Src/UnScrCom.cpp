@@ -6462,6 +6462,9 @@ void FScriptCompiler::PushNest( ENestType NestType, FName ThisName, UStruct* InN
 					if ( !bReparsingClass )
 					{
 						Class->ProbeMask		= 0;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Class->IgnoreMask		= ~FStateFrame::FProbeMask(0);
+#endif
 						Class->LabelTableOffset = MAXWORD;
 					}
 				}
@@ -6476,6 +6479,9 @@ void FScriptCompiler::PushNest( ENestType NestType, FName ThisName, UStruct* InN
 						UState* State;
 						TopNest->Node = TopNode = State = new(PrevTopNode ? (UObject*)PrevTopNode : (UObject*)Class, ThisName, RF_Public)UState( NULL );
 						State->ProbeMask		= 0;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						State->IgnoreMask		= ~FStateFrame::FProbeMask(0);
+#endif
 						State->LabelTableOffset = MAXWORD;
 					}
 				}
@@ -10862,6 +10868,13 @@ void FScriptCompiler::CompileIgnoreDeclaration( FToken& Token, UBOOL& NeedSemiCo
 		{
 			ScriptErrorf(SCEL_Fatal,  TEXT("'Ignores': Missing probe function name") );
 		}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (const FStateFrame::FProbeMask Probe = FStateFrame::ProbeBit(IgnoreFunction.TokenName))
+		{
+			CastChecked<UState>(TopNode)->IgnoreMask &= ~Probe;
+		}
+		else
+#endif
 		if (IgnoredNames.ContainsItem(IgnoreFunction.TokenName))
 		{
 			ScriptErrorf(SCEL_Restricted, TEXT("'Ignores': Function '%s' specified multiple times"), IgnoreFunction.Identifier);
@@ -12033,12 +12046,13 @@ void FScriptCompiler::PostParse( UStruct* Node )
 	{
 		for( TFieldIterator<UFunction> Function(ThisState); Function; ++Function )
 		{
-			if
-			(	(Function->GetFName().GetIndex() >= NAME_PROBEMIN)
-			&&	(Function->GetFName().GetIndex() <  NAME_PROBEMAX)
-			&&  ((Function->FunctionFlags & FUNC_Defined) || (Function->FunctionFlags & FUNC_Native)) )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if (Function->FunctionFlags & FUNC_Defined)
+#else
+			if (Function->FunctionFlags & (FUNC_Defined | FUNC_Native))
+#endif
 			{
-				ThisState->ProbeMask |= (DWORD)1 << (Function->GetFName().GetIndex() - NAME_PROBEMIN);
+				ThisState->ProbeMask |= FStateFrame::ProbeBit(Function->GetFName());
 			}
 		}
 	}

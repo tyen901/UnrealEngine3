@@ -284,16 +284,20 @@ EGotoState UObject::GotoState( FName NewState, UBOOL bForceEvents, UBOOL bKeepSt
 	// clear the previous latent action if any
 	StateFrame->LatentAction = 0;
 	// set the new state
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (StateFrame->StateNode != StateNode)
 	{
 		StateFrame->ClearLocalVars();
 	}
+#endif
 	StateFrame->Node = StateNode;
 	StateFrame->StateNode = StateNode;
 	StateFrame->Code = NULL;
+	StateFrame->ProbeMask = FStateFrame::MakeProbeMask(*StateNode, *GetClass());
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	StateFrame->bContinuedState = FALSE;
-	StateFrame->ProbeMask = (StateNode->ProbeMask | GetClass()->ProbeMask);
 	StateFrame->InitLocalVars(GetClass());
+#endif
 	// Send BeginState notification.
 	if (bForceEvents ||
 		(NewState!=NAME_None &&
@@ -5268,19 +5272,33 @@ void UObject::PushState(FName NewState, FName NewLabel)
 				}
 			}
 			bAlreadyInStack = bAlreadyInStack || (StateNode == StateFrame->StateNode);
-			if (bAlreadyInStack)
-			{
-				debugf(NAME_ScriptWarning, TEXT("Attempt to push state %s that is already on the state stack"), *StateNode->GetName());
-			}
-			else
+			if (!bAlreadyInStack)
 			{
 				// notify the current state
 				eventPausedState();
 
-#if !FINAL_RELEASE
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 				if (GDebugger != NULL)
 				{
-					// manually pop the debugger stack node for this state...we'll restore it later
+					if (StateFrame->LatentAction && StateFrame->Code)
+					{
+						UDebugger* const Debugger = GDebugger;
+						GDebugger = NULL;
+						while (*StateFrame->Code == EX_DebugInfo ||
+							(*StateFrame->Code == EX_Nothing && StateFrame->Code[1] == EX_DebugInfo))
+						{
+							StateFrame->Step(this, NULL);
+						}
+						GDebugger = Debugger;
+					}
+					else
+					{
+						GDebugger->DebugInfo(this, StateFrame, DI_PrevStackState, 0, 0);
+					}
+				}
+#elif !FINAL_RELEASE
+				if (GDebugger != NULL)
+				{
 					GDebugger->DebugInfo(this, StateFrame, DI_PrevStackState, 0, 0);
 				}
 #endif
@@ -5295,25 +5313,31 @@ void UObject::PushState(FName NewState, FName NewLabel)
 				StateFrame->StateNode = StateNode;
 				StateFrame->Node = StateNode;
 				StateFrame->Code = NULL;
-				StateFrame->ProbeMask = (StateNode->ProbeMask | GetClass()->ProbeMask);
+				StateFrame->ProbeMask = FStateFrame::MakeProbeMask(*StateNode, *GetClass());
 				StateFrame->LatentAction = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				StateFrame->bContinuedState = FALSE;
-				//@note: since we disallow multiple copies of the same state on the stack, by simply not clearing the local var space
-				//		(which currently allocates for all possible states all the time) we can trivially support handling of
-				//		the entire stack's local variables
 				StateFrame->InitLocalVars(GetClass());
+#endif
 				// and send pushed event
 				eventPushedState();
 				// and jump to label if specified
 				GotoLabel(NewLabel != NAME_None ? NewLabel : NAME_Begin);
 			}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+			else
+			{
+				debugf(NAME_ScriptWarning, TEXT("Attempt to push state %s that is already on the state stack"), *StateNode->GetName());
+			}
+#endif
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else
 		{
 			debugf(NAME_Warning,TEXT("Failed to find state %s"), *NewState.ToString());
 		}
+#endif
 	}
-
 }
 
 void UObject::execPushState(FFrame &Stack, RESULT_DECL)
@@ -5355,9 +5379,14 @@ void UObject::PopState(FFrame& Stack, UBOOL bPopAll)
 					problem has to do with where I'm pushing a new stacknode for the state node
 					that we're returning to...but it doesn't seem worth fixing, at this time.
 				*/
-					GDebugger->DebugInfo( this, StateFrame, DI_PrevStackState, 0, 0 );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					GDebugger->DebugInfo(this, &Stack, DI_PrevStackState, 0, 0);
+#else
+					GDebugger->DebugInfo(this, StateFrame, DI_PrevStackState, 0, 0);
+#endif
 				}
-				
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				// destruct local values from the exited state
 				// so that if it gets pushed again it starts with zeroed properties
 				if (StateFrame->Locals != NULL && (StateFrame->StateNode->StateFlags & STATE_HasLocals))
@@ -5374,6 +5403,7 @@ void UObject::PopState(FFrame& Stack, UBOOL bPopAll)
 					}
 					appMemzero(StateFrame->Locals + StartingOffset, StateFrame->StateNode->PropertiesSize);
 				}
+#endif
 
 				// grab the new desired state
 				INT Index = StateFrame->StateStack.Num() - 1;
@@ -5386,20 +5416,29 @@ void UObject::PopState(FFrame& Stack, UBOOL bPopAll)
 				StateFrame->StateNode = StateNode;
 				StateFrame->Node = Node;
 				StateFrame->Code = Code;
-				StateFrame->ProbeMask = (StateNode->ProbeMask | GetClass()->ProbeMask);
+				StateFrame->ProbeMask = FStateFrame::MakeProbeMask(*StateNode, *GetClass());
 				StateFrame->LatentAction = 0;
-				StateFrame->bContinuedState = TRUE;
 				PopCnt++;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				if (GDebugger != NULL)
+				{
+					GDebugger->DebugInfo(this, &Stack, DI_NewStackState, 0, 0);
+				}
+#else
+				StateFrame->bContinuedState = TRUE;
+#endif
 
 				// send continue event
 				eventContinuedState();
 			}
 		}
 	}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else
 	{
 		debugf(NAME_Warning, TEXT("%s called PopState() w/o a valid state stack!"), *GetName());
 	}
+#endif
 }
 
 void UObject::execPopState(FFrame &Stack, RESULT_DECL)
@@ -5415,6 +5454,7 @@ IMPLEMENT_FUNCTION(UObject, -1, execPopState);
 void UObject::execDumpStateStack(FFrame &Stack,RESULT_DECL)
 {
 	P_FINISH;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if ( StateFrame != NULL )
 	{
 		debugf(TEXT("%s current state: %s"),*GetName(),*StateFrame->StateNode->GetName());
@@ -5426,16 +5466,17 @@ void UObject::execDumpStateStack(FFrame &Stack,RESULT_DECL)
 			}
 		}
 	}
+#endif
 }
 IMPLEMENT_FUNCTION(UObject,-1,execDumpStateStack);
 
 void UObject::execEnable( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_NAME(N);
-	if( N.GetIndex()>=NAME_PROBEMIN && N.GetIndex()<NAME_PROBEMAX && StateFrame )
+	const FStateFrame::FProbeMask Probe = FStateFrame::ProbeBit(N);
+	if (Probe && StateFrame)
 	{
-		DWORD BaseProbeMask = (GetStateFrame()->StateNode->ProbeMask | GetClass()->ProbeMask);
-		GetStateFrame()->ProbeMask |= (BaseProbeMask & ((DWORD)1<<(N.GetIndex()-NAME_PROBEMIN)));
+		StateFrame->ProbeMask |= Probe & FStateFrame::MakeProbeMask(*StateFrame->StateNode, *GetClass());
 	}
 	else
 	{
@@ -5450,9 +5491,10 @@ void UObject::execDisable( FFrame& Stack, RESULT_DECL )
 	P_GET_NAME(N);
 	P_FINISH;
 
-	if( N.GetIndex()>=NAME_PROBEMIN && N.GetIndex()<NAME_PROBEMAX && StateFrame )
+	const FStateFrame::FProbeMask Probe = FStateFrame::ProbeBit(N);
+	if (Probe && StateFrame)
 	{
-		GetStateFrame()->ProbeMask &= ~((DWORD)1<<(N.GetIndex()-NAME_PROBEMIN));
+		StateFrame->ProbeMask &= ~Probe;
 	}
 	else
 	{
@@ -5625,7 +5667,9 @@ IMPLEMENT_FUNCTION(UObject,-1,execGetFuncName);
 void UObject::execScriptTrace(FFrame &Stack, RESULT_DECL)
 {
 	P_FINISH;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	debugf(NAME_ScriptLog, TEXT("%s"), *Stack.GetStackTrace() );
+#endif
 }
 IMPLEMENT_FUNCTION(UObject,-1,execScriptTrace);
 

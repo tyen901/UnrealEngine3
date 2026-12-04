@@ -2023,7 +2023,7 @@ void FNativeClassHeaderGenerator::ExportCallbackFunctions( const TArray<UFunctio
 			continue;
 		}
 
-		const UBOOL ProbeOptimization = (Function->GetFName().GetIndex()>=NAME_PROBEMIN && Function->GetFName().GetIndex()<NAME_PROBEMAX);
+		const UBOOL ProbeOptimization = FStateFrame::ProbeBit(Function->GetFName()) != 0;
 
 		// cache the TCHAR* for a few strings we'll use a lot here
 		const FString FunctionName = Function->GetName();

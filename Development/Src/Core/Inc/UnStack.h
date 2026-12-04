@@ -344,17 +344,38 @@ struct FStateFrame : public FFrame
 	/** Current state node */
 	UState* StateNode;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	typedef QWORD FProbeMask;
+	typedef DWORD FLatentAction;
+#else
+	typedef DWORD FProbeMask;
+	typedef WORD FLatentAction;
+#endif
+
+	static FProbeMask ProbeBit(FName Name)
+	{
+		const INT Index = Name.GetIndex();
+		const INT End = NAME_PROBEMIN + sizeof(FProbeMask) * 8;
+		return Index >= NAME_PROBEMIN && Index < End
+			? FProbeMask(1) << (Index - NAME_PROBEMIN)
+			: FProbeMask(0);
+	}
+
+	static FProbeMask MakeProbeMask(const UState& State, const UClass& OwnerClass);
+
 	/** Mask for all functions the current state is probing */
-	DWORD ProbeMask;
+	FProbeMask ProbeMask;
 
 	/** Current latent action, 0 for no active latent */
-	WORD     LatentAction;
+	FLatentAction LatentAction;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** set during the time between when a state is continued (via a higher state being popped via PopState) 
 	 * until the object's state code is next executed
 	 * used to update the script debugger's view of the script stack
 	 */
 	BYTE bContinuedState;
+#endif
 
 	/** Contains information needed for returning to a previous state */
 	struct FPushedState
@@ -376,14 +397,21 @@ struct FStateFrame : public FFrame
 	/** List of the currently pushed states */
 	TArray<FPushedState> StateStack;
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** UClass from which LocalVars was created (needed for safe destruction) */
 	UClass* LocalVarsOwner;
+#endif
 
-	// copy constructor needs to avoid copying state locals, since that would result in double freeing constructed variables
-	//@warning: assumes the StateFrame on UObject is never created via this constructor (currently only used in ProcessState() for state transition safety)
+	// An execution copy does not own the live frame's local variables.
 	FStateFrame(const FStateFrame& Other)
-		: FFrame(Other), StateNode(Other.StateNode), ProbeMask(Other.ProbeMask), LatentAction(Other.LatentAction), bContinuedState(Other.bContinuedState),
-			StateStack(Other.StateStack), LocalVarsOwner(NULL)
+		: FFrame(Other), StateNode(Other.StateNode), ProbeMask(Other.ProbeMask), LatentAction(Other.LatentAction)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		, bContinuedState(Other.bContinuedState)
+#endif
+		, StateStack(Other.StateStack)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		, LocalVarsOwner(NULL)
+#endif
 	{
 		Locals = NULL;
 	}
@@ -393,13 +421,20 @@ struct FStateFrame : public FFrame
 		StateNode = Other.StateNode;
 		ProbeMask = Other.ProbeMask;
 		LatentAction = Other.LatentAction;
-		bContinuedState = Other.bContinuedState;
 		StateStack = Other.StateStack;
 		Locals = NULL;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		bContinuedState = Other.bContinuedState;
 		LocalVarsOwner = NULL;
+#endif
 		return *this;
 	}
 
+	// Functions.
+	FStateFrame(UObject* InObject);
+	FString Describe();
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual ~FStateFrame()
 	{
 		if (Locals != NULL)
@@ -411,9 +446,6 @@ struct FStateFrame : public FFrame
 		}
 	}
 
-	// Functions.
-	FStateFrame(UObject* InObject);
-	FString Describe();
 	/**
 	 * Allocate space for all state local variables.
 	 *
@@ -422,6 +454,7 @@ struct FStateFrame : public FFrame
 	void InitLocalVars(UClass* InClass);
 	/** safely destructs and clears all state local variables */
 	void ClearLocalVars();
+#endif
 };
 
 /*-----------------------------------------------------------------------------

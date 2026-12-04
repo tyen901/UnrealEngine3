@@ -1938,10 +1938,8 @@ inline UBOOL UObject::RootPackageHasAllFlags( DWORD CheckFlagMask ) const
 //
 inline UBOOL UObject::IsProbing( FName ProbeName )
 {
-	return	(ProbeName.GetIndex() <  NAME_PROBEMIN)
-	||		(ProbeName.GetIndex() >= NAME_PROBEMAX)
-	||		(!StateFrame)
-	||		(StateFrame->ProbeMask & ((DWORD)1 << (ProbeName.GetIndex() - NAME_PROBEMIN)));
+	const FStateFrame::FProbeMask Probe = FStateFrame::ProbeBit(ProbeName);
+	return !Probe || !StateFrame || (StateFrame->ProbeMask & Probe) != 0;
 }
 
 /*-----------------------------------------------------------------------------
