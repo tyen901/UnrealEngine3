@@ -734,6 +734,12 @@ ANavigationPoint* FSortedPathList::FindEndAnchor(APawn *Searcher, AActor *GoalAc
 
 UBOOL APawn::ValidAnchor()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (Anchor == NULL)
+	{
+		return FALSE;
+	}
+#else
 	// if bforcekeepanchor is on and the anchor is NULL, something bad happened..
 	checkSlow(!bForceKeepAnchor || Anchor != NULL);
 
@@ -744,8 +750,7 @@ UBOOL APawn::ValidAnchor()
 #endif
 		bForceKeepAnchor = FALSE;
 	}
-
-	
+#endif
 
 	if( bForceKeepAnchor || 
 		(Anchor && !Anchor->bBlocked 
@@ -781,6 +786,7 @@ static FORCEINLINE UBOOL HasReachSpecForAnchoring(ANavigationPoint* Start, ANavi
 	return (Spec != NULL && Spec->bAddToNavigationOctree);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /** utility for FindAnchor() that will verify that the nav point is within maxstepheigt to TestLocation */
 static FORCEINLINE UBOOL NavPointWithinStepHeight( APawn* Pawn, const FVector& TestLocation, ANavigationPoint* NavCandidate)
 {
@@ -799,6 +805,7 @@ static FORCEINLINE UBOOL NavPointWithinStepHeight( APawn* Pawn, const FVector& T
 
 	return Abs<FLOAT>(NavGroundPos.Z-TestGroundPos.Z) < Pawn->MaxStepHeight;
 }
+#endif
 
 /** finds the closest NavigationPoint within MAXPATHDIST that is usable by this pawn and directly reachable to/from TestLocation
 * @param TestActor the Actor to find an anchor for
@@ -810,12 +817,6 @@ static FORCEINLINE UBOOL NavPointWithinStepHeight( APawn* Pawn, const FVector& T
 */
 ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocation, UBOOL bStartPoint, UBOOL bOnlyCheckVisible, FLOAT& Dist)
 {
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	if (Controller == NULL)
-	{
-		return NULL;
-	}
-#endif
 	INT Radius = appTrunc(CylinderComponent->CollisionRadius);
 	INT Height = appTrunc(CylinderComponent->CollisionHeight);
 	INT iMaxFallSpeed = appTrunc(GetAIMaxFallSpeed());
@@ -830,10 +831,17 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 	for (INT i = 0; i < Objects.Num(); i++)
 	{
 		ANavigationPoint* Nav = Objects(i)->GetOwner<ANavigationPoint>();
-		if (Nav != NULL 
-			&& Nav->IsUsableAnchorFor(this) 
+		if (
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			Velocity.Size2D() <= 310.f &&
+#endif
+			Nav != NULL
+			&& Nav->IsUsableAnchorFor(this)
 			&& (bStartPoint ? !Nav->bDestinationOnly : (!Nav->bSourceOnly && !Nav->bMakeSourceOnly))
-			&& NavPointWithinStepHeight(this,TestLocation,Nav))
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+			&& NavPointWithinStepHeight(this,TestLocation,Nav)
+#endif
+			)
 		{
 			Dist = 0.f;
 			return Nav;
@@ -853,9 +861,21 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 			{
 				FLOAT StartDistSquared = (Spec->Start->Location - TestLocation).SizeSquared();
 				FLOAT EndDistSquared = (Spec->End->Location - TestLocation).SizeSquared();
-				// choose closer endpoint
-				if (StartDistSquared < EndDistSquared && Spec->Start->IsUsableAnchorFor(this) && HasReachSpecForAnchoring(Spec->End.Nav(), Spec->Start)) // only consider Start if there's a reverse ReachSpec
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				const FLOAT MaxEndpointHeightDifference = 60.f;
+				const UBOOL bStartWithinHeight = Abs(Spec->Start->Location.Z - TestLocation.Z) < MaxEndpointHeightDifference;
+				const UBOOL bEndWithinHeight = Abs(Spec->End->Location.Z - TestLocation.Z) < MaxEndpointHeightDifference;
+#endif
+				// Only consider Start if there is a reverse ReachSpec.
+				if (
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					bStartWithinHeight &&
+#endif
+					StartDistSquared < EndDistSquared && Spec->Start->IsUsableAnchorFor(this) && HasReachSpecForAnchoring(Spec->End.Nav(), Spec->Start))
 				{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					if (StartDistSquared < BestReachSpecPointDistSquared)
+#else
 					// if it's within stepheight, don't do a full test.. otherwise check reachability
 					UBOOL bReachable = NavPointWithinStepHeight(this,TestLocation,Spec->Start);
 					FVector RealLoc = Location;
@@ -867,6 +887,7 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 					}
 
 					if (bReachable && StartDistSquared < BestReachSpecPointDistSquared)
+#endif
 					{
 						if (bStartPoint && Spec->Start->PathList.Num() == 0)
 						{
@@ -884,8 +905,13 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 						}
 					}
 				}
-				else if (EndDistSquared < BestReachSpecPointDistSquared && Spec->End.Nav()->IsUsableAnchorFor(this))
+				else if (
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					bEndWithinHeight &&
+#endif
+					EndDistSquared < BestReachSpecPointDistSquared && Spec->End.Nav()->IsUsableAnchorFor(this))
 				{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					// if it's within stepheight, don't do a full test.. otherwise check reachability
 					UBOOL bReachable = NavPointWithinStepHeight(this,TestLocation,Spec->End.Nav());
 					FVector RealLoc = Location;
@@ -897,6 +923,7 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 					}
 
 					if (bReachable)
+#endif
 					{
 						if (bStartPoint && Spec->End.Nav()->PathList.Num() == 0)
 						{
@@ -932,7 +959,12 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 	for (INT i = 0; i < Objects.Num(); i++)
 	{
 		ANavigationPoint* Nav = Objects(i)->GetOwner<ANavigationPoint>();
-		if (Nav != NULL && Nav->IsUsableAnchorFor(this) && (bStartPoint ? !Nav->bDestinationOnly : (!Nav->bSourceOnly && !Nav->bMakeSourceOnly)))
+		if (Nav != NULL && Nav->IsUsableAnchorFor(this)
+			&& (bStartPoint ? !Nav->bDestinationOnly : (!Nav->bSourceOnly && !Nav->bMakeSourceOnly
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				&& !Nav->IsA(ACoverSlotMarker::StaticClass())
+#endif
+				)))
 		{
 			TestPoints.AddPath(Nav, appTrunc((TestLocation - Nav->Location).SizeSquared()));
 		}
@@ -981,9 +1013,10 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 							// see if it's reachable
 							if (pointReachable(ClosestPoint, 0))
 							{
-								// If looking for a start anchor...
-								// create a dynamic anchor that we can move from to one of the reachspec ends
+								// Create a dynamic anchor on the reachable point of the spec.
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 								if( bStartPoint )
+#endif
 								{
 									// we need StaticLoadClass() here to verify that the native class's defaults have been loaded, since it probably isn't referenced anywhere
 									StaticLoadClass(ADynamicAnchor::StaticClass(), NULL, TEXT("Engine.DynamicAnchor"), NULL, LOAD_None, NULL);
@@ -994,6 +1027,7 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 										Result = DynamicAnchor;
 									}
 								}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 								// Otherwise, we can't use a dynamic anchor because they only have paths going away from them
 								// and there is no way to pathfind to them
 								else
@@ -1004,6 +1038,7 @@ ANavigationPoint* APawn::FindAnchor(AActor* TestActor, const FVector& TestLocati
 
 									Result = (StartDist < EndDist) ? Spec->Start : Spec->End.Nav();
 								}
+#endif
 							}
 							else
 							{
@@ -1155,24 +1190,31 @@ FLOAT APawn::findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator No
 			Controller->RouteCache_Empty();
 
 			INT PassedAnchor = 0;
-			if ( ReachedDestination(Location, Anchor->Location, goal) )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			if (Velocity.Size() <= 350.f)
 			{
-				PassedAnchor = 1;
-				if ( !goal )
+#endif
+				if ( ReachedDestination(Location, Anchor->Location, goal) )
 				{
-					return 0.f;
-				}
-			}
-			else
-			{
-				// if on route (through or past anchor), keep going
-				FVector GoalAnchor = GoalLocation - Anchor->Location;
-				GoalAnchor = GoalAnchor.SafeNormal();
-				FVector ThisAnchor = Location - Anchor->Location;
-				ThisAnchor = ThisAnchor.SafeNormal();
-				if ( (ThisAnchor | GoalAnchor) > 0.9 )
 					PassedAnchor = 1;
+					if ( !goal )
+					{
+						return 0.f;
+					}
+				}
+				else
+				{
+					// if on route (through or past anchor), keep going
+					FVector GoalAnchor = GoalLocation - Anchor->Location;
+					GoalAnchor = GoalAnchor.SafeNormal();
+					FVector ThisAnchor = Location - Anchor->Location;
+					ThisAnchor = ThisAnchor.SafeNormal();
+					if ( (ThisAnchor | GoalAnchor) > 0.9 )
+						PassedAnchor = 1;
+				}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 			}
+#endif
 
 			if ( PassedAnchor )
 			{
@@ -1971,7 +2013,11 @@ void AController::SetRouteCache(ANavigationPoint *EndPath, FLOAT StartDist, FLOA
 				{
 					for (ANavigationPoint* NextPath = EndPath->nextOrdered; NextPath != NULL && !bAlreadyOnPath; NextPath = NextPath->nextOrdered)
 					{
-						if (Spec->End == NextPath || (Spec->Start == NextPath && Spec->End.Nav() != NULL && Spec->End.Nav()->GetReachSpecTo(Spec->Start) != NULL))
+						if (Spec->End == NextPath
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+							|| (Spec->Start == NextPath && Spec->End.Nav() != NULL && Spec->End.Nav()->GetReachSpecTo(Spec->Start) != NULL)
+#endif
+							)
 						{
 							bAlreadyOnPath = true;
 							EndPath = NextPath;

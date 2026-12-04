@@ -684,7 +684,11 @@ public:
 #else
     virtual FVector AdjustDestination(class AActor* GoalActor,FVector Dest=FVector(EC_EventParm));
 #endif
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    virtual UBOOL ValidAnchor();
+#else
     UBOOL ValidAnchor();
+#endif
     virtual UBOOL SuggestJumpVelocity(FVector& JumpVelocity,FVector Destination,FVector Start,UBOOL bRequireFallLanding=FALSE);
     virtual FLOAT GetFallDuration();
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -1373,7 +1377,11 @@ public:
 
 	// Path finding
 	UBOOL GeneratePath();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual FLOAT findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator NodeEval, FLOAT BestWeight, UBOOL bWeightDetours, INT MaxPathLength = 0, UBOOL bReturnPartial = FALSE, INT SoftMaxNodes = 200);
+#else
 	FLOAT findPathToward(AActor *goal, FVector GoalLocation, NodeEvaluator NodeEval, FLOAT BestWeight, UBOOL bWeightDetours, INT MaxPathLength = 0, UBOOL bReturnPartial = FALSE, INT SoftMaxNodes = 200);
+#endif
 	ANavigationPoint* BestPathTo(NodeEvaluator NodeEval, ANavigationPoint *start, FLOAT *Weight, UBOOL bWeightDetours, INT MaxPathLength = 0, INT SoftMaxNodes = 200);
 	virtual ANavigationPoint* CheckDetour(ANavigationPoint* BestDest, ANavigationPoint* Start, UBOOL bWeightDetours);
 	virtual INT calcMoveFlags();

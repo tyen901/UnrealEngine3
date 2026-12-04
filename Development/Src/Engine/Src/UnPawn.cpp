@@ -465,7 +465,9 @@ ANavigationPoint* APawn::GetBestAnchor( AActor* TestActor, FVector TestLocation,
 	}
 	else
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		debugf(NAME_Warning, TEXT("GetBestAnchor(): No Controller! (%s)"),*GetName());
+#endif
 		return NULL;
 	}
 }

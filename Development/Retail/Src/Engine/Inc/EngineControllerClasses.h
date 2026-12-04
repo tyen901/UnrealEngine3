@@ -885,7 +885,7 @@ public:
 	virtual UReachSpec* PrepareForMove( ANavigationPoint *NavGoal, UReachSpec* Path );
 	UReachSpec* GetNextRoutePath( ANavigationPoint *NavGoal );
 	virtual void AdjustFromWall(FVector HitNormal, AActor* HitActor);
-	void SetRouteCache( ANavigationPoint *EndPath, FLOAT StartDist, FLOAT EndDist );
+	virtual void SetRouteCache( ANavigationPoint *EndPath, FLOAT StartDist, FLOAT EndDist );
 	AActor* FindPath(const FVector& Point, AActor* Goal, UBOOL bWeightDetours, INT MaxPathLength, UBOOL bReturnPartial);
 	/** given the passed in goal for pathfinding, set bTransientEndPoint on all NavigationPoints that are acceptable
 	 * destinations on the path network
@@ -908,7 +908,7 @@ public:
 	{
 		return FALSE;
 	}
-	AActor* SetPath(INT bInitialPath=1);
+	virtual AActor* SetPath(INT bInitialPath=1);
 	virtual UBOOL WantsLedgeCheck();
 	virtual UBOOL StopAtLedge();
 	virtual void PrePollMove()
