@@ -158,6 +158,17 @@ UClass* StaticClassSavedMove()
 	return USavedMove::StaticClass();
 }
 
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(AMutator) == 0x1d4);
+static_assert(offsetof(AMutator, NextMutator) == 0x1c0);
+static_assert(offsetof(AMutator, GroupNames) == 0x1c4);
+#endif
+
+UClass* StaticClassMutator()
+{
+	return AMutator::StaticClass();
+}
+
 UClass* StaticClassWeapon()
 {
 	return AWeapon::StaticClass();
