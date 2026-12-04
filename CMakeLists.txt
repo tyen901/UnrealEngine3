@@ -288,7 +288,7 @@ add_library(UE3::Engine ALIAS RetailEngine)
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/UnrealEd/ShaderReflection.cmake")
+    add_subdirectory(ThirdParty/MojoShader)
     include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
     set(retail_d3d9_runtime
@@ -857,7 +857,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp" "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp" "${stock_ue3}/Engine/Src/UnModelRender.cpp" "${stock_ue3}/Engine/Src/UnLOI.cpp"
             APPEND PROPERTY COMPILE_OPTIONS /fp:strict)
     endif()
-    add_subdirectory(ThirdParty/RetailAudio)
+    add_subdirectory(ThirdParty/Ogg)
+    add_subdirectory(ThirdParty/Vorbis)
+    add_subdirectory(ThirdParty/OpenAL)
     add_dependencies(UE3RetailRuntime OpenAL)
     set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "$<TARGET_FILE:OpenAL>")
     set_property(SOURCE
@@ -865,37 +867,28 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc")
-    set(retail_ffmpeg_root "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/FFmpeg/Win32")
-    find_path(retail_ffmpeg_headers NAMES libavformat/avformat.h
-        PATHS "${retail_ffmpeg_root}/include" NO_DEFAULT_PATH NO_CACHE REQUIRED)
-    foreach(ffmpeg_spec IN ITEMS avformat:61 avcodec:61 avutil:59 swresample:5)
-        string(REPLACE ":" ";" ffmpeg_parts "${ffmpeg_spec}")
-        list(GET ffmpeg_parts 0 ffmpeg_lib)
-        list(GET ffmpeg_parts 1 ffmpeg_version)
-        set(ffmpeg_dll "${retail_ffmpeg_root}/bin/${ffmpeg_lib}-${ffmpeg_version}.dll")
-        if(NOT EXISTS "${ffmpeg_dll}")
-            message(FATAL_ERROR "Missing pinned Win32 FFmpeg runtime: ${ffmpeg_dll}")
-        endif()
-        find_library(retail_ffmpeg_implib NAMES "${ffmpeg_lib}"
-            PATHS "${retail_ffmpeg_root}/lib" NO_DEFAULT_PATH NO_CACHE REQUIRED)
-        add_library(RetailFFmpeg::${ffmpeg_lib} SHARED IMPORTED)
-        set_target_properties(RetailFFmpeg::${ffmpeg_lib} PROPERTIES
-            IMPORTED_LOCATION "${ffmpeg_dll}"
-            IMPORTED_IMPLIB "${retail_ffmpeg_implib}"
-            INTERFACE_INCLUDE_DIRECTORIES "${retail_ffmpeg_headers}")
-        unset(retail_ffmpeg_implib)
-        set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "${ffmpeg_dll}")
-    endforeach()
+    add_subdirectory(ThirdParty/FFmpeg)
+    set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${ue3_ffmpeg_runtime_dlls})
     target_link_libraries(UE3RetailRuntime PUBLIC
-        RetailFFmpeg::avformat RetailFFmpeg::avcodec RetailFFmpeg::avutil RetailFFmpeg::swresample dsound
-        vorbisfile vorbisenc vorbis Ogg::ogg RetailOpenALHeaders
+        UE3::avformat UE3::avcodec UE3::avutil UE3::swresample dsound
+        vorbisfile vorbisenc vorbis Ogg::ogg UE3OpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
         advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 powrprof psapi wer ws2_32 xinput1_3
     )
     # The mesh backends are separate from the retail editor factory registrar.
     if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(ThirdParty/UnrealEd/FCollada RetailFCollada EXCLUDE_FROM_ALL)
+        add_subdirectory(ThirdParty/FCollada EXCLUDE_FROM_ALL)
+        set(collada_editor "${stock_ue3}/UnrealEd")
+        add_library(RetailColladaGeometry STATIC
+            "${collada_editor}/Src/UnColladaMeshDocument.cpp"
+            "${collada_editor}/Src/UnColladaStaticGeometry.cpp"
+            "${collada_editor}/Src/UnColladaSmoothing.cpp"
+            "${collada_editor}/Src/UnColladaSkeletalGeometry.cpp")
+        target_include_directories(RetailColladaGeometry PUBLIC "${collada_editor}/Inc")
+        target_compile_features(RetailColladaGeometry PRIVATE cxx_std_17)
+        target_compile_definitions(RetailColladaGeometry PRIVATE NOMINMAX)
+        target_link_libraries(RetailColladaGeometry PRIVATE UE3::FCollada)
         add_library(RetailColladaSkeletalMesh STATIC
             "${stock_ue3}/UnrealEd/Src/UnColladaSkeletalMesh.cpp"
             "${stock_ue3}/UnrealEd/Src/UnSkeletalMeshImport.cpp"
@@ -917,7 +910,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
 
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(ThirdParty/Packages/WxWidgets UE3WxWidgets)
+        add_subdirectory(ThirdParty/wxWidgets)
         add_library(RetailUnrealEdDesktop STATIC
             "${stock_ue3}/Engine/Src/SplashScreen.cpp"
             "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
