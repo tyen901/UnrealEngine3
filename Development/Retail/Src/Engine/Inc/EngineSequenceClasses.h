@@ -2257,7 +2257,7 @@ public:
 
 	/** Move interpolation to new position and iterate over each track updating any properties. */
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	virtual void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE);
+	void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE);
 #else
 	virtual void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE, UBOOL OnlyAIGroup=FALSE);
 #endif

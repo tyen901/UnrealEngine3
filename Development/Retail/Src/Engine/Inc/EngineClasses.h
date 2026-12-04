@@ -1874,7 +1874,9 @@ struct Actor_eventInterpolationFinished_Parms
 struct Actor_eventInterpolationStarted_Parms
 {
     class USeqAct_Interp* InterpAction;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     class UInterpGroupInst* GroupInst;
+#endif
     Actor_eventInterpolationStarted_Parms(EEventParm)
     {
     }
@@ -3613,11 +3615,17 @@ public:
         Parms.InterpAction=InterpAction;
         ProcessEvent(FindFunctionChecked(ENGINE_InterpolationFinished),&Parms);
     }
-    void eventInterpolationStarted(class USeqAct_Interp* InterpAction,class UInterpGroupInst* GroupInst)
+    void eventInterpolationStarted(class USeqAct_Interp* InterpAction
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+        , class UInterpGroupInst* GroupInst
+#endif
+    )
     {
         Actor_eventInterpolationStarted_Parms Parms(EC_EventParm);
         Parms.InterpAction=InterpAction;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
         Parms.GroupInst=GroupInst;
+#endif
         ProcessEvent(FindFunctionChecked(ENGINE_InterpolationStarted),&Parms);
     }
     void eventSpawnedByKismet()
@@ -12586,15 +12594,20 @@ public:
     BITFIELD bIsPlaying:1;
     BITFIELD bReversePlayback:1;
     BITFIELD bPaused:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD AllAIGroupsInitialized:1;
+#endif
     FLOAT PlayRate;
     FLOAT Position;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FName AIGroupNames[10];
     class APawn* AIGroupPawns[10];
     INT AIGroupInitStage[10];
     FLOAT ClientSidePositionErrorTolerance;
+#endif
     //## END PROPS MatineeActor
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void AddAIGroupActor(class UInterpGroupInstAI* AIGroupInst);
     DECLARE_FUNCTION(execAddAIGroupActor)
     {
@@ -12602,19 +12615,24 @@ public:
         P_FINISH;
         this->AddAIGroupActor(AIGroupInst);
     }
+#endif
     void eventUpdate()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_Update),NULL);
     }
     DECLARE_CLASS(AMatineeActor,AActor,0|CLASS_NativeReplication,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual FLOAT GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth);
+#endif
 	virtual INT* GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel);
 	virtual void TickSpecial(FLOAT DeltaTime);
 	virtual void PreNetReceive();
 	virtual void PostNetReceive();
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// returns group index
 	INT GetGroupActor(FName GroupName);
 	UBOOL ClientInitializeAIGroupActors();
+#endif
 };
 
 class ADoorMarker : public ANavigationPoint
@@ -21432,7 +21450,9 @@ AUTOGENERATE_FUNCTION(ARoute,-1,execMoveOntoRoutePath);
 AUTOGENERATE_FUNCTION(ARoute,-1,execResolveRouteIndex);
 AUTOGENERATE_FUNCTION(AWeapon,-1,execGetPhysicalFireStartLoc);
 AUTOGENERATE_FUNCTION(AInventoryManager,-1,execInventoryActors);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AMatineeActor,-1,execAddAIGroupActor);
+#endif
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execIsOnDifferentNetwork);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetAllNavInRadius);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execCanTeleport);
@@ -22403,7 +22423,9 @@ FNativeFunctionLookup GEngineAInventoryManagerNatives[] =
 
 FNativeFunctionLookup GEngineAMatineeActorNatives[] = 
 { 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(AMatineeActor, execAddAIGroupActor)
+#endif
 	{NULL, NULL}
 };
 
@@ -23147,7 +23169,9 @@ VERIFY_CLASS_SIZE_NODIE(ATargetPoint)
 VERIFY_CLASS_OFFSET_NODIE(AMaterialInstanceActor,MaterialInstanceActor,MatInst)
 VERIFY_CLASS_SIZE_NODIE(AMaterialInstanceActor)
 VERIFY_CLASS_OFFSET_NODIE(AMatineeActor,MatineeActor,InterpAction)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 VERIFY_CLASS_OFFSET_NODIE(AMatineeActor,MatineeActor,ClientSidePositionErrorTolerance)
+#endif
 VERIFY_CLASS_SIZE_NODIE(AMatineeActor)
 VERIFY_CLASS_OFFSET_NODIE(ANavigationPoint,NavigationPoint,NavOctreeObject)
 VERIFY_CLASS_OFFSET_NODIE(ANavigationPoint,NavigationPoint,LastAnchoredPawnTime)

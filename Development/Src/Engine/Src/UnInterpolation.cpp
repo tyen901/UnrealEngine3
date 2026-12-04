@@ -42,6 +42,21 @@ using namespace Face;
 
 IMPLEMENT_CLASS(AInterpActor);
 IMPLEMENT_CLASS(AMatineeActor);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(AMatineeActor) == 0x1d0);
+static_assert(offsetof(AMatineeActor, InterpAction) == 0x1c0);
+static_assert(offsetof(AMatineeActor, PlayRate) == 0x1c8);
+static_assert(offsetof(AMatineeActor, Position) == 0x1cc);
+static_assert(sizeof(Actor_eventInterpolationStarted_Parms) == 0x4);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassMatineeActor()
+{
+	return AMatineeActor::StaticClass();
+}
+}
+#endif
 
 IMPLEMENT_CLASS(USeqAct_Interp);
 
@@ -423,6 +438,7 @@ UBOOL AActor::FindInterpMoveTrack(UInterpTrackMove** OutMoveTrack, UInterpTrackI
 	return false;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 INT AMatineeActor::GetGroupActor(FName GroupName)
 {
 	if ( GroupName!=NAME_None )
@@ -539,6 +555,8 @@ void AMatineeActor::AddAIGroupActor(UInterpGroupInstAI * AIGroupInst)
 		}
 	}
 }
+
+#endif
 
 void AMatineeActor::TickSpecial(FLOAT DeltaTime)
 {
@@ -1385,7 +1403,11 @@ void USeqAct_Interp::Activated()
 						{
 							Actor->performPhysics(1.f);
 						}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						Actor->eventInterpolationStarted(this);
+#else
 						Actor->eventInterpolationStarted(this, GrInst);
+#endif
 					}
 					else
 					{
