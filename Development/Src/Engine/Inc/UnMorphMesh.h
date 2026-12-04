@@ -52,11 +52,18 @@ struct FMorphTargetVertex
 	FPackedNormal	TangentZDelta;
 
 	/** index of source vertex to apply deltas to */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	WORD			SourceIdx;
+#else
 	DWORD			SourceIdx;
+#endif
 
 	/** pipe operator */
 	friend FArchive& operator<<( FArchive& Ar, FMorphTargetVertex& V )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Ar << V.PositionDelta << V.TangentZDelta << V.SourceIdx;
+#else
 		if (Ar.IsLoading() && (Ar.Ver() < VER_DWORD_SKELETAL_MESH_INDICES))
 		{
 			WORD Idx;
@@ -67,6 +74,7 @@ struct FMorphTargetVertex
 		{
 			Ar << V.PositionDelta << V.TangentZDelta << V.SourceIdx;
 		}
+#endif
 		return Ar;
 	}
 };
@@ -99,9 +107,11 @@ class UMorphTarget : public UObject
 	/** array of morph model mesh data for each LOD */
 	TArray<FMorphTargetLODModel> MorphLODModels;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Material Parameter control **/
 	INT							MaterialSlotId;
 	FName						ScalarParameterName;
+#endif
 
 	// Object interface.
 	void Serialize( FArchive& Ar );
@@ -113,7 +123,9 @@ class UMorphTarget : public UObject
 	 * @param PlatformsToKeep Platforms for which to keep platform-specific data
 	 * @param bStripLargeEditorData If TRUE, data used in the editor, but large enough to bloat download sizes, will be removed
 	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeEditorData);
+#endif
 	
 	// creation routines - not used at runtime
 	void CreateMorphMeshStreams( const FMorphMeshRawSource& BaseSource, const FMorphMeshRawSource& TargetSource, INT LODIndex );

@@ -224,6 +224,77 @@ enum ESplineControlRotMode
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ASkeletalMeshActor : public AActor
+{
+public:
+	//## BEGIN PROPS SkeletalMeshActor
+	class USkeletalMeshComponent* SkeletalMeshComponent;
+	class ULightEnvironmentComponent* LightEnvironment;
+	class UAudioComponent* FacialAudioComp;
+	class USkeletalMesh* ReplicatedMesh;
+	FLOAT LOILookAtDelay;
+	FLOAT LOIProximityDelay;
+	FLOAT LOIMinDuration;
+	FLOAT LOIDistance;
+	BITFIELD LOIUse2DDistance:1;
+	TArrayNoInit<FName> LOIGroups;
+	class UTdLOIAddOnObject* TdLOIAddOn;
+	//## END PROPS SkeletalMeshActor
+
+	DECLARE_CLASS(ASkeletalMeshActor,AActor,0,Engine)
+
+	virtual void TickSpecial(FLOAT DeltaSeconds);
+	virtual void PreviewBeginAnimControl(class UInterpGroup* InInterpGroup);
+	virtual void PreviewSetAnimPosition(FName SlotName, INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bLooping, UBOOL bFireNotifies, UBOOL bEnableRootMotion, FLOAT DeltaTime);
+	virtual void PreviewFinishAnimControl(class UInterpGroup* InInterpGroup);
+	virtual void PreviewUpdateFaceFX(UBOOL bForceAnim, const FString& GroupName, const FString& SeqName, FLOAT InPosition);
+	virtual void PreviewActorPlayFaceFX(const FString& GroupName, const FString& SeqName, class USoundCue* InSoundCue);
+	virtual void PreviewActorStopFaceFX();
+	virtual UAudioComponent* PreviewGetFaceFXAudioComponent();
+	virtual class UFaceFXAsset* PreviewGetActorFaceFXAsset();
+#if WITH_EDITOR
+	virtual void CheckForErrors();
+#endif
+
+protected:
+	void RefreshPreviewPose();
+};
+
+class ASkeletalMeshActorMAT : public ASkeletalMeshActor
+{
+public:
+	//## BEGIN PROPS SkeletalMeshActorMAT
+	TArrayNoInit<class UAnimNodeSlot*> SlotNodes;
+	//## END PROPS SkeletalMeshActorMAT
+
+	DECLARE_CLASS(ASkeletalMeshActorMAT,ASkeletalMeshActor,0,Engine)
+
+	virtual void GetAnimControlSlotDesc(TArray<struct FAnimSlotDesc>& OutSlotDescs);
+	virtual void PreviewBeginAnimControl(class UInterpGroup* InInterpGroup);
+	virtual void PreviewSetAnimPosition(FName SlotName, INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bLooping, UBOOL bFireNotifies, UBOOL bEnableRootMotion, FLOAT DeltaTime);
+	virtual void PreviewSetAnimWeights(TArray<FAnimSlotInfo>& SlotInfos);
+	virtual void PreviewFinishAnimControl(class UInterpGroup* InInterpGroup);
+	virtual void PreviewSetMorphWeight(FName MorphNodeName, FLOAT MorphWeight);
+	virtual void PreviewSetSkelControlScale(FName SkelControlName, FLOAT Scale);
+
+	DECLARE_FUNCTION(execMAT_BeginAnimControl);
+	DECLARE_FUNCTION(execMAT_SetAnimPosition);
+	DECLARE_FUNCTION(execMAT_SetAnimWeights);
+	DECLARE_FUNCTION(execMAT_FinishAnimControl);
+	DECLARE_FUNCTION(execMAT_SetMorphWeight);
+	DECLARE_FUNCTION(execMAT_SetSkelControlScale);
+
+private:
+	void MAT_BeginAnimControl(const TArray<class UAnimSet*>& InAnimSets);
+	void MAT_SetAnimPosition(FName SlotName, INT ChannelIndex, FName InAnimSeqName, FLOAT InPosition, UBOOL bFireNotifies, UBOOL bLooping);
+	void MAT_SetAnimWeights(const TArray<FAnimSlotInfo>& SlotInfos);
+	void MAT_FinishAnimControl();
+	void MAT_SetMorphWeight(FName MorphNodeName, FLOAT MorphWeight);
+	void MAT_SetSkelControlScale(FName SkelControlName, FLOAT Scale);
+};
+#else
+
 struct FSkelMeshActorControlTarget
 {
     FName ControlName;
@@ -479,6 +550,7 @@ public:
 	/** Called each from while the Matinee action is running, to set the animation weights for the actor. */
 	virtual void SetAnimWeights( const TArray<struct FAnimSlotInfo>& SlotInfos );
 };
+#endif
 
 struct FActorToLookAt
 {
@@ -4245,6 +4317,103 @@ public:
 #endif
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class UMorphNodeBase : public UObject
+{
+public:
+	//## BEGIN PROPS MorphNodeBase
+	FName NodeName;
+	BITFIELD bDrawSlider:1;
+	class USkeletalMeshComponent* SkelComponent;
+	INT NodePosX;
+	INT NodePosY;
+	INT DrawWidth;
+	INT DrawHeight;
+	INT OutDrawY;
+	//## END PROPS MorphNodeBase
+
+	DECLARE_ABSTRACT_CLASS(UMorphNodeBase,UObject,0,Engine)
+	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs) {}
+	virtual void InitMorphNode(USkeletalMeshComponent* InSkelComp);
+	virtual void GetNodes(TArray<UMorphNodeBase*>& OutNodes);
+#if WITH_EDITOR
+	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes) {}
+	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
+	virtual FLOAT GetSliderPosition() { return 0.f; }
+	virtual void HandleSliderMove(FLOAT NewSliderValue) {}
+#endif
+};
+
+class UMorphNodePose : public UMorphNodeBase
+{
+public:
+	//## BEGIN PROPS MorphNodePose
+	class UMorphTarget* Target;
+	FName MorphName;
+	FLOAT Weight;
+	//## END PROPS MorphNodePose
+
+	DECLARE_CLASS(UMorphNodePose,UMorphNodeBase,0,Engine)
+
+	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs);
+	virtual void InitMorphNode(USkeletalMeshComponent* InSkelComp);
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if WITH_EDITOR
+	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes);
+#endif
+	void SetMorphTarget(FName MorphTargetName);
+	DECLARE_FUNCTION(execSetMorphTarget)
+	{
+		P_GET_NAME(MorphTargetName);
+		P_FINISH;
+		SetMorphTarget(MorphTargetName);
+	}
+};
+
+struct FMorphNodeConn
+{
+	TArrayNoInit<class UMorphNodeBase*> ChildNodes;
+	FName ConnName;
+	INT DrawY;
+};
+
+class UMorphNodeWeightBase : public UMorphNodeBase
+{
+public:
+	//## BEGIN PROPS MorphNodeWeightBase
+	TArrayNoInit<FMorphNodeConn> NodeConns;
+	//## END PROPS MorphNodeWeightBase
+
+	DECLARE_ABSTRACT_CLASS(UMorphNodeWeightBase,UMorphNodeBase,0,Engine)
+	virtual void GetNodes(TArray<UMorphNodeBase*>& OutNodes);
+#if WITH_EDITOR
+	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes);
+	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
+#endif
+};
+
+class UMorphNodeWeight : public UMorphNodeWeightBase
+{
+public:
+	//## BEGIN PROPS MorphNodeWeight
+	FLOAT NodeWeight;
+	//## END PROPS MorphNodeWeight
+
+	DECLARE_CLASS(UMorphNodeWeight,UMorphNodeWeightBase,0,Engine)
+	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs);
+	virtual void SetNodeWeight(FLOAT NewWeight);
+#if WITH_EDITOR
+	virtual FLOAT GetSliderPosition();
+	virtual void HandleSliderMove(FLOAT NewSliderValue);
+#endif
+	DECLARE_FUNCTION(execSetNodeWeight)
+	{
+		P_GET_FLOAT(NewWeight);
+		P_FINISH;
+		SetNodeWeight(NewWeight);
+	}
+};
+#else
 class UMorphNodeBase : public UAnimObject
 {
 public:
@@ -4530,6 +4699,7 @@ public:
 	void DrawDebugCoordSystem(FPrimitiveDrawInterface* PDI, FColor Color, const FBoneAtom& LocalBoneAtom, const FBoneAtom& ParentBoneTransform);
 	FQuat GetAlignedQuat(INT BoneIndex);
 };
+#endif
 
 struct SkelControlBase_eventTickSkelControl_Parms
 {
@@ -5222,7 +5392,9 @@ public:
     //## BEGIN PROPS MorphTargetSet
     TArrayNoInit<class UMorphTarget*> Targets;
     class USkeletalMesh* BaseSkelMesh;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit< TArray<DWORD> > RawWedgePointIndices;
+#endif
     //## END PROPS MorphTargetSet
 
     class UMorphTarget* FindMorphTarget(FName MorphTargetName);
@@ -5250,6 +5422,7 @@ public:
 	* 
 	* @return TRUE if so. FALSE otherwise. 
 	*/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL IsValidBaseMesh();
 
 	/** 
@@ -5270,6 +5443,7 @@ public:
 
 	/** Serialize **/
 	virtual void Serialize(FArchive& Ar);
+#endif
 };
 
 class UMorphWeightSequence : public UObject
@@ -5292,6 +5466,14 @@ public:
 #endif // !INCLUDED_ENGINE_ANIM_CLASSES
 #endif // !NAMES_ONLY
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetSkelControlScale);
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetMorphWeight);
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_FinishAnimControl);
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetAnimWeights);
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetAnimPosition);
+AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_BeginAnimControl);
+#else
 AUTOGENERATE_FUNCTION(ASkeletalMeshActor,-1,execMAT_FinishAnimControl);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActor,-1,execMAT_BeginAnimControl);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActor,-1,execUpdateAnimSetList);
@@ -5300,6 +5482,7 @@ AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetSkelControlStrength);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetSkelControlScale);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetMorphWeight);
 AUTOGENERATE_FUNCTION(ASkeletalMeshActorMAT,-1,execMAT_SetAnimWeights);
+#endif
 AUTOGENERATE_FUNCTION(UAnimNotify_Trails,-1,execGetNumSteps);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimNode,-1,execReplayAnim);
@@ -5376,9 +5559,11 @@ AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execStopAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execPlayAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequence,-1,execSetAnim);
 AUTOGENERATE_FUNCTION(UAnimNodeSequenceBlendByAim,-1,execCheckAnimsUpToDate);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execUpdateMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execRemoveMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeMultiPose,-1,execAddMorphTarget);
+#endif
 AUTOGENERATE_FUNCTION(UMorphNodePose,-1,execSetMorphTarget);
 AUTOGENERATE_FUNCTION(UMorphNodeWeight,-1,execSetNodeWeight);
 #if !UE3_RETAIL_TD
@@ -5521,6 +5706,7 @@ AUTOGENERATE_FUNCTION(UMorphTargetSet,-1,execFindMorphTarget);
 #endif // ENGINE_ANIM_NATIVE_DEFS
 
 #ifdef NATIVES_ONLY
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FNativeFunctionLookup GEngineASkeletalMeshActorNatives[] = 
 { 
 	MAP_NATIVE(ASkeletalMeshActor, execMAT_FinishAnimControl)
@@ -5538,6 +5724,8 @@ FNativeFunctionLookup GEngineASkeletalMeshActorMATNatives[] =
 	MAP_NATIVE(ASkeletalMeshActorMAT, execMAT_SetAnimWeights)
 	{NULL, NULL}
 };
+
+#endif
 
 FNativeFunctionLookup GEngineUAnimNotify_TrailsNatives[] = 
 { 
@@ -5700,6 +5888,7 @@ FNativeFunctionLookup GEngineUAnimNodeSequenceBlendByAimNatives[] =
 	{NULL, NULL}
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FNativeFunctionLookup GEngineUMorphNodeMultiPoseNatives[] = 
 { 
 	MAP_NATIVE(UMorphNodeMultiPose, execUpdateMorphTarget)
@@ -5707,6 +5896,7 @@ FNativeFunctionLookup GEngineUMorphNodeMultiPoseNatives[] =
 	MAP_NATIVE(UMorphNodeMultiPose, execAddMorphTarget)
 	{NULL, NULL}
 };
+#endif
 
 FNativeFunctionLookup GEngineUMorphNodePoseNatives[] = 
 { 
@@ -5760,6 +5950,7 @@ FNativeFunctionLookup GEngineUMorphTargetSetNatives[] =
 
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActor,SkeletalMeshActor,SkeletalMeshComponent)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActor,SkeletalMeshActor,SavedCurrentTime)
 VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshActor)
 VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActorBasedOnExtremeContent,SkeletalMeshActorBasedOnExtremeContent,ExtremeContent)
@@ -5767,6 +5958,10 @@ VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActorBasedOnExtremeContent,SkeletalMeshAc
 VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshActorBasedOnExtremeContent)
 VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshActorSpawnable)
 VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshCinematicActor)
+#else
+VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActor,SkeletalMeshActor,TdLOIAddOn)
+VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshActor)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(ASkeletalMeshActorMAT,SkeletalMeshActorMAT,SlotNodes)
 VERIFY_CLASS_SIZE_NODIE(ASkeletalMeshActorMAT)
 VERIFY_CLASS_OFFSET_NODIE(UHeadTrackingComponent,HeadTrackingComponent,TrackControllerName)
@@ -5929,9 +6124,15 @@ VERIFY_CLASS_OFFSET_NODIE(UAnimNodeFrame,AnimNodeFrame,FillColor)
 VERIFY_CLASS_SIZE_NODIE(UAnimNodeFrame)
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeBase,MorphNodeBase,NodeName)
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeBase)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeMultiPose,MorphNodeMultiPose,Targets)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeMultiPose,MorphNodeMultiPose,Weights)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeMultiPose)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodePose,MorphNodePose,Target)
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodePose,MorphNodePose,Weight)
 VERIFY_CLASS_SIZE_NODIE(UMorphNodePose)
@@ -5939,12 +6140,24 @@ VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeightBase,MorphNodeWeightBase,NodeConns)
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeWeightBase)
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeight,MorphNodeWeight,NodeWeight)
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeWeight)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeightByBoneAngle,MorphNodeWeightByBoneAngle,Angle)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeightByBoneAngle,MorphNodeWeightByBoneAngle,WeightArray)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeWeightByBoneAngle)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeightByBoneRotation,MorphNodeWeightByBoneRotation,Angle)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphNodeWeightByBoneRotation,MorphNodeWeightByBoneRotation,MaterialInstanceConstant)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_SIZE_NODIE(UMorphNodeWeightByBoneRotation)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(USkelControlBase,SkelControlBase,ControlName)
 VERIFY_CLASS_OFFSET_NODIE(USkelControlBase,SkelControlBase,ControlPosY_DEPRECATED)
 VERIFY_CLASS_SIZE_NODIE(USkelControlBase)
@@ -5991,7 +6204,9 @@ VERIFY_CLASS_OFFSET_NODIE(UMorphTarget,MorphTarget,MaterialSlotId)
 VERIFY_CLASS_OFFSET_NODIE(UMorphTarget,MorphTarget,ScalarParameterName)
 VERIFY_CLASS_SIZE_NODIE(UMorphTarget)
 VERIFY_CLASS_OFFSET_NODIE(UMorphTargetSet,MorphTargetSet,Targets)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UMorphTargetSet,MorphTargetSet,RawWedgePointIndices)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UMorphTargetSet)
 VERIFY_CLASS_SIZE_NODIE(UMorphWeightSequence)
 #endif // VERIFY_CLASS_SIZES

@@ -3713,7 +3713,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // !FINAL_RELEASE
-#if !FINAL_RELEASE
+#if !UE3_RETAIL_NATIVE_LOOKUP && !FINAL_RELEASE
 	else if (ParseCommand(&Cmd,TEXT("MERGEMESH")))
 	{
 		FString CmdCopy = Cmd;

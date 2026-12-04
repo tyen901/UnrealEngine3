@@ -15,6 +15,7 @@ void UMorphTarget::Serialize( FArchive& Ar )
 	Ar << MorphLODModels;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Used by various commandlets to purge editor only and platform-specific data from various objects
  * 
@@ -35,6 +36,8 @@ void UMorphTarget::StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLar
 #endif // WITH_EDITORONLY_DATA
 }
 
+#endif
+
 /**
 * called when object is loaded
 */
@@ -45,6 +48,10 @@ void UMorphTarget::PostLoad()
 
 INT UMorphTarget::GetResourceSize()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FArchiveCountMem CountBytes(this);
+	return CountBytes.GetNum();
+#else
 	INT Retval = 0;
 
 	if (!GExclusiveResourceSizeMode)
@@ -54,4 +61,5 @@ INT UMorphTarget::GetResourceSize()
 	}
 
 	return Retval;
+#endif
 }

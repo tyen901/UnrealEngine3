@@ -22,6 +22,7 @@
 #if UE3_RETAIL_OPEN_FACEFX
 #include "UnRetailFaceFX.h"
 #include "../FaceFX/RetailFaceFXPlayer.h"
+#include <utility>
 
 namespace
 {
@@ -35,6 +36,7 @@ using UE3::FaceFX::FPlayer;
 struct FComponentFaceFX
 {
 	const USkeletalMesh* Mesh = NULL;
+	const FActor* Actor = NULL;
 	FPlayer Player;
 	DOUBLE StartTime = 0.0;
 	FLOAT SampleTime = 0.f;
@@ -86,6 +88,32 @@ void DestroyFaceFXInstance(USkeletalMeshComponent& Component)
 	Component.StopFaceFXAnim();
 	delete static_cast<FComponentFaceFX*>(Component.FaceFXActorInstance);
 	Component.FaceFXActorInstance = NULL;
+}
+
+FComponentFaceFX* PrepareFaceFXInstance(USkeletalMeshComponent& Component)
+{
+	USkeletalMesh* Mesh = Component.SkeletalMesh;
+	const FActor* Actor = Mesh != NULL && Mesh->FaceFXAsset != NULL
+		? UE3::FaceFX::GetRetailActor(*Mesh->FaceFXAsset) : NULL;
+	FComponentFaceFX* State = static_cast<FComponentFaceFX*>(Component.FaceFXActorInstance);
+	if (State != NULL && (State->Mesh != Mesh || State->Actor != Actor))
+	{
+		DestroyFaceFXInstance(Component);
+		State = NULL;
+	}
+	if (State == NULL && Actor != NULL)
+	{
+		State = new FComponentFaceFX;
+		State->Mesh = Mesh;
+		State->Actor = Actor;
+		for (const UE3::FaceFX::FBone& Bone : Actor->Bones)
+		{
+			const FName Name(ANSI_TO_TCHAR(Bone.Name.c_str()), FNAME_Find, TRUE);
+			State->BoneIndices.AddItem(Name == NAME_None ? INDEX_NONE : Mesh->MatchRefBone(Name));
+		}
+		Component.FaceFXActorInstance = State;
+	}
+	return State;
 }
 }
 #endif
@@ -418,26 +446,7 @@ void USkeletalMeshComponent::Attach()
 	}
 
 #if UE3_RETAIL_OPEN_FACEFX
-	UFaceFXAsset* const Asset = SkeletalMesh ? SkeletalMesh->FaceFXAsset : NULL;
-	if (Asset)
-	{
-		const FActor* const Actor = UE3::FaceFX::GetRetailActor(*Asset);
-		FComponentFaceFX* State = static_cast<FComponentFaceFX*>(FaceFXActorInstance);
-		if (!State)
-		{
-			State = new FComponentFaceFX;
-			FaceFXActorInstance = State;
-		}
-		else if (State->Player.GetActor() && State->Player.GetActor() != Actor)
-		{
-			StopFaceFXAnim();
-		}
-		State->Mesh = SkeletalMesh;
-	}
-	else if (FaceFXActorInstance)
-	{
-		DestroyFaceFXInstance(*this);
-	}
+	PrepareFaceFXInstance(*this);
 #elif WITH_FACEFX_SDK
 	if (SkeletalMesh && SkeletalMesh->FaceFXAsset)
 	{
@@ -2062,6 +2071,68 @@ void USkeletalMeshComponent::BuildComposeSkeletonPasses()
 }
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL USkeletalMeshComponent::SeekFaceFXPreview(const FString& GroupName, const FString& SeqName, FLOAT InPosition)
+{
+#if UE3_RETAIL_OPEN_FACEFX
+	FComponentFaceFX* State = static_cast<FComponentFaceFX*>(FaceFXActorInstance);
+	if (State == NULL || SkeletalMesh == NULL || SkeletalMesh->FaceFXAsset == NULL)
+	{
+		return FALSE;
+	}
+	UFaceFXAsset& Asset = *SkeletalMesh->FaceFXAsset;
+	const FActor* Actor = State->Actor;
+	UFaceFXAnimSet* MountedSet = NULL;
+	const FAnim* Anim = FindFaceFXAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*SeqName), MountedSet);
+	if (Anim == NULL)
+	{
+		return FALSE;
+	}
+
+	if (State->Player.GetAnimation() != Anim)
+	{
+		FPlayer Preview;
+		UE3::FaceFX::FPlaybackError Error;
+		if (!Preview.Play(*Actor, *Anim, Error))
+		{
+			warnf(TEXT("FaceFX preview %s.%s: %s %s (%d)"), *GroupName, *SeqName,
+				ANSI_TO_TCHAR(Error.Reason), ANSI_TO_TCHAR(Error.Name.c_str()), Error.Type);
+			return FALSE;
+		}
+		State->Player = std::move(Preview);
+	}
+	State->SampleTime = State->Player.GetAnimStart() + InPosition;
+	return TRUE;
+#elif WITH_FACEFX_SDK
+	if (FaceFXActorInstance == NULL)
+	{
+		return FALSE;
+	}
+	FxActor* Actor = FaceFXActorInstance->GetActor();
+	if (Actor == NULL)
+	{
+		return FALSE;
+	}
+	const FxSize GroupIndex = Actor->FindAnimGroup(TCHAR_TO_ANSI(*GroupName));
+	if (GroupIndex == FxInvalidIndex)
+	{
+		return FALSE;
+	}
+	FxAnimGroup& Group = Actor->GetAnimGroup(GroupIndex);
+	const FxSize SeqIndex = Group.FindAnim(TCHAR_TO_ANSI(*SeqName));
+	if (SeqIndex == FxInvalidIndex)
+	{
+		return FALSE;
+	}
+	const FLOAT StartOffset = Group.GetAnim(SeqIndex).GetStartTime();
+	FaceFXActorInstance->ForceTick(TCHAR_TO_ANSI(*SeqName), TCHAR_TO_ANSI(*GroupName), StartOffset + InPosition);
+	return TRUE;
+#else
+	return FALSE;
+#endif
+}
+#endif
+
 /** Performs per-frame FaceFX processing. */
 void USkeletalMeshComponent::UpdateFaceFX( TArray<FBoneAtom>& LocalTransforms, UBOOL bTickFaceFX )
 {
@@ -2434,11 +2505,12 @@ UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, c
 	}
 	StopFaceFXAnim();
 	UFaceFXAsset& Asset = *SkeletalMesh->FaceFXAsset;
-	const FActor* Actor = UE3::FaceFX::GetRetailActor(Asset);
-	if (!Actor)
+	FComponentFaceFX* Instance = PrepareFaceFXInstance(*this);
+	if (!Instance)
 	{
 		return FALSE;
 	}
+	const FActor* Actor = Instance->Actor;
 	if (FaceFXAnimSetRef)
 	{
 		Asset.MountFaceFXAnimSet(FaceFXAnimSetRef);
@@ -2450,11 +2522,7 @@ UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, c
 		warnf(TEXT("FaceFX %s has no sequence %s.%s"), *Asset.GetPathName(), *GroupName, *AnimName);
 		return FALSE;
 	}
-	if (!FaceFXActorInstance)
-	{
-		FaceFXActorInstance = new FComponentFaceFX;
-	}
-	FComponentFaceFX& State = *static_cast<FComponentFaceFX*>(FaceFXActorInstance);
+	FComponentFaceFX& State = *Instance;
 	UE3::FaceFX::FPlaybackError Error;
 	if (!State.Player.Play(*Actor, *Anim, Error))
 	{
@@ -2462,16 +2530,9 @@ UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, c
 			ANSI_TO_TCHAR(Error.Reason), ANSI_TO_TCHAR(Error.Name.c_str()), Error.Type);
 		return FALSE;
 	}
-	State.Mesh = SkeletalMesh;
 	State.SampleTime = State.Player.GetAnimStart();
 	State.bStartedAudio = FALSE;
 	State.bStartedClock = FALSE;
-	State.BoneIndices.Empty();
-	for (const UE3::FaceFX::FBone& Bone : Actor->Bones)
-	{
-		const FName Name(ANSI_TO_TCHAR(Bone.Name.c_str()), FNAME_Find, TRUE);
-		State.BoneIndices.AddItem(Name == NAME_None ? INDEX_NONE : SkeletalMesh->MatchRefBone(Name));
-	}
 	if (Owner)
 	{
 		CachedFaceFXAudioComp = GIsEditor && !GWorld->HasBegunPlay()
@@ -4788,6 +4849,7 @@ void USkeletalMeshComponent::InitMorphTargets()
 * @param MorphTarget kelComponent - SkelComponent to update material for
 * @param Weight - Weight of Scalar Parameter
 */
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void USkeletalMeshComponent::UpdateMorphTargetMaterial(const UMorphTarget* MorphTarget, const FLOAT Weight)
 {
 	if (MorphTarget->ScalarParameterName!=NAME_None)
@@ -4826,7 +4888,6 @@ void USkeletalMeshComponent::UpdateMorphTargetMaterial(const UMorphTarget* Morph
 		}
 	}
 }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void USkeletalMeshComponent::UpdateHasValidBodies()
 {
 	// First clear out old data

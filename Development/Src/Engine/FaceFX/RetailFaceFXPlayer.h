@@ -18,6 +18,7 @@ public:
 	void Stop();
 	bool IsPlaying() const { return Anim != nullptr; }
 	const FActor* GetActor() const { return Actor; }
+	const FAnim* GetAnimation() const { return Anim; }
 	float GetAnimStart() const { return AnimStart; }
 	float GetAnimEnd() const { return AnimEnd; }
 	void Sample(float Time);

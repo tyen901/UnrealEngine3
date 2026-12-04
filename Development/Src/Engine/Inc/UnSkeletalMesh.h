@@ -1077,6 +1077,9 @@ class USkeletalMeshComponent : public UMeshComponent
 
 	// FaceFX functions.
 	void	UpdateFaceFX( TArray<FBoneAtom>& LocalTransforms, UBOOL bTickFaceFX );
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL SeekFaceFXPreview(const FString& GroupName, const FString& SeqName, FLOAT InPosition);
+#endif
 	UBOOL	PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, const FString& AnimName, const FString& GroupName,class USoundCue* SoundCueToPlay);
 	void	StopFaceFXAnim( void );
 	UBOOL	IsPlayingFaceFXAnim();
@@ -1217,7 +1220,9 @@ class USkeletalMeshComponent : public UMeshComponent
 	*	Initialize MorphSets look up table : MorphTargetIndexMap
 	*/
 	void InitMorphTargets();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	void UpdateMorphTargetMaterial(const UMorphTarget* MorphTarget, const FLOAT Weight);
+#endif
 
 	/** 
 	* Add Curve Keys to ActiveMorph Sets 
