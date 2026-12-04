@@ -96,6 +96,7 @@ public:
 		const union UPropertyValue& PropertyValue, INT ArrayIndex = INDEX_NONE) override;
 
 	virtual void RenderComponent(FCanvas* Canvas, FRenderParameters Parameters);
+	void RenderWidgetImage(UUIObject& Widget, FCanvas* Canvas);
 	USurface* GetImage() const;
 	void SetImage(USurface* NewImage);
 	void SetCoordinates(const FTextureCoordinates& NewCoordinates);

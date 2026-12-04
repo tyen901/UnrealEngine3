@@ -94,16 +94,14 @@ UUIObject* GetDockTarget(const FUIDockingSet& Dock, EUIWidgetFace Face)
 	return Dock.TargetWidget[Face] != Dock.OwnerWidget ? Dock.TargetWidget[Face] : NULL;
 }
 
-FLOAT GetDockPaddingPixels(UUIObject& Widget, EUIWidgetFace Face)
+FLOAT GetDockPaddingScale(UUIObject& Widget, EUIWidgetFace Face, EUIDockPaddingEvalType Type)
 {
-	const FUIDockingSet& Dock = Widget.DockTargets;
-	const FUIScreenValue_DockPadding& Padding = Dock.DockPadding;
 	const UBOOL bHorizontal = IsHorizontal(Face);
 	UUIScreenObject* Space = NULL;
-	switch (Padding.PaddingScaleType[Face])
+	switch (Type)
 	{
 	case UIPADDINGEVAL_PercentTarget:
-		Space = GetDockTarget(Dock, Face);
+		Space = GetDockTarget(Widget.DockTargets, Face);
 		if (!Space)
 		{
 			Space = Widget.GetScene();
@@ -116,11 +114,17 @@ FLOAT GetDockPaddingPixels(UUIObject& Widget, EUIWidgetFace Face)
 		Space = Widget.GetScene();
 		break;
 	case UIPADDINGEVAL_PercentViewport:
-		return Padding.PaddingValue[Face] * GetAxis(GetCachedSceneSize(Widget.GetScene()), bHorizontal);
+		return GetAxis(GetCachedSceneSize(Widget.GetScene()), bHorizontal);
 	default:
 		break;
 	}
-	return Space ? Padding.PaddingValue[Face] * GetPixelExtent(*Space, bHorizontal, TRUE) : Padding.PaddingValue[Face];
+	return Space ? GetPixelExtent(*Space, bHorizontal, TRUE) : 1.f;
+}
+
+FLOAT GetDockPaddingPixels(UUIObject& Widget, EUIWidgetFace Face)
+{
+	const FUIScreenValue_DockPadding& Padding = Widget.DockTargets.DockPadding;
+	return Padding.PaddingValue[Face] * GetDockPaddingScale(Widget, Face, Padding.PaddingScaleType[Face]);
 }
 
 FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition)
@@ -381,6 +385,69 @@ void UUIScreenObject::NotifyPositionChanged()
 		UUIScreenObject* Sender = this;
 		ProcessDelegate(ENGINE_NotifyPositionChanged, &__NotifyPositionChanged__Delegate, &Sender);
 	}
+}
+
+UBOOL UUIObject::SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace)
+{
+	if (SourceFace >= UIFACE_MAX || Target == this)
+	{
+		return FALSE;
+	}
+
+	UUIObject* TargetWidget = Target ? Cast<UUIObject>(Target) : NULL;
+	if (TargetWidget && TargetFace < UIFACE_MAX && TargetWidget->DockTargets.TargetWidget[TargetFace] == this
+		&& TargetWidget->DockTargets.TargetFace[TargetFace] == SourceFace)
+	{
+		return FALSE;
+	}
+	UUIObject* StoredTarget = Target && !TargetWidget ? DockTargets.OwnerWidget : TargetWidget;
+	if (DockTargets.TargetWidget[SourceFace] != StoredTarget || DockTargets.TargetFace[SourceFace] != TargetFace)
+	{
+		Modify(FALSE);
+		DockTargets.TargetWidget[SourceFace] = StoredTarget;
+		DockTargets.TargetFace[SourceFace] = TargetFace;
+		RequestSceneUpdate(TRUE, TRUE, FALSE, FALSE);
+	}
+	return TRUE;
+}
+
+UBOOL UUIObject::SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,
+	UBOOL bModifyPaddingScaleType)
+{
+	if (SourceFace >= UIFACE_MAX || InputType >= UIPADDINGEVAL_MAX || !DockTargets.OwnerWidget)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	FUIScreenValue_DockPadding& Padding = DockTargets.DockPadding;
+	if (bModifyPaddingScaleType)
+	{
+		Padding.PaddingScaleType[SourceFace] = InputType;
+	}
+	const EUIDockPaddingEvalType StoredType = Padding.PaddingScaleType[SourceFace];
+	if (StoredType != InputType)
+	{
+		Value *= GetDockPaddingScale(*this, SourceFace, InputType);
+		if (StoredType != UIPADDINGEVAL_Pixels)
+		{
+			Value /= GetDockPaddingScale(*this, SourceFace, StoredType);
+		}
+	}
+	if (Padding.PaddingValue[SourceFace] != Value)
+	{
+		RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+	}
+	Padding.PaddingValue[SourceFace] = Value;
+	RequestSceneUpdate(TRUE, TRUE, FALSE, FALSE);
+	return TRUE;
+}
+
+UBOOL UUIObject::SetDockParameters(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace,
+	FLOAT Padding, EUIDockPaddingEvalType InputType, UBOOL bModifyPaddingScaleType)
+{
+	return SetDockTarget(SourceFace, Target, TargetFace)
+		&& SetDockPadding(SourceFace, Padding, InputType, bModifyPaddingScaleType);
 }
 
 UBOOL UUIObject::SetAutoSizedExtent(EUIOrientation Orientation, FLOAT Extent)

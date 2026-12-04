@@ -1,6 +1,7 @@
 #include "EnginePrivate.h"
 #include "EngineUserInterfaceClasses.h"
 #include "UIEvent.h"
+#include "UITabControl.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
 #include "UIState.h"
@@ -19,6 +20,9 @@ static_assert(sizeof(UUIEvent_ProcessInput) == 0x154);
 static_assert(offsetof(UUIEvent_ProcessInput, ActionMap) == 0x118);
 
 IMPLEMENT_CLASS(UUIEvent)
+IMPLEMENT_CLASS(UUIEvent_OnClick)
+IMPLEMENT_CLASS(UUIEvent_OnDoubleClick)
+IMPLEMENT_CLASS(UUIEvent_TabControl)
 IMPLEMENT_CLASS(UUIEvent_ProcessInput)
 IMPLEMENT_CLASS(UUIEvent_ValueChanged)
 IMPLEMENT_CLASS(UUIEvent_ListIndexChanged)
@@ -35,6 +39,35 @@ static_assert(sizeof(UUIEvent_State) == 0x118);
 static_assert(sizeof(UUIEvent_Scene) == 0x118);
 static_assert(sizeof(UUIEvent_OnEnterState) == 0x118);
 static_assert(sizeof(UUIEvent_OnLeaveState) == 0x118);
+
+static_assert(sizeof(UUIEvent_TabControl) == 0x11c);
+static_assert(offsetof(UUIEvent_TabControl, OwnerTabControl) == 0x118);
+
+void UUIEvent_TabControl::InitializeLinkedVariableValues()
+{
+	Super::InitializeLinkedVariableValues();
+	UUITabPage* Page = Cast<UUITabPage>(EventActivator);
+	if (!Page)
+	{
+		if (UUITabButton* Button = Cast<UUITabButton>(EventActivator))
+		{
+			Page = Button->TabPage;
+		}
+	}
+	if (Page)
+	{
+		TArray<UObject**> Variables;
+		GetObjectVars(Variables, TEXT("Tab Page"));
+		for (INT Index = 0; Index < Variables.Num(); ++Index)
+		{
+			*Variables(Index) = Page;
+		}
+		if (UUITabControl* Owner = Page->GetOwnerTabControl())
+		{
+			OwnerTabControl = Owner;
+		}
+	}
+}
 
 void UUIEvent_State::InitializeLinkedVariableValues()
 {
@@ -56,6 +89,11 @@ void UUIEvent_State::InitializeLinkedVariableValues()
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIEvent_TabControl()
+{
+	return UUIEvent_TabControl::StaticClass();
+}
+
 UClass* StaticClassUIEvent_ValueChanged()
 {
 	return UUIEvent_ValueChanged::StaticClass();
@@ -64,6 +102,16 @@ UClass* StaticClassUIEvent_ValueChanged()
 UClass* StaticClassUIEvent_ListIndexChanged()
 {
 	return UUIEvent_ListIndexChanged::StaticClass();
+}
+
+UClass* StaticClassUIEvent_OnClick()
+{
+	return UUIEvent_OnClick::StaticClass();
+}
+
+UClass* StaticClassUIEvent_OnDoubleClick()
+{
+	return UUIEvent_OnDoubleClick::StaticClass();
 }
 
 UClass* StaticClassUIEvent_Scene()

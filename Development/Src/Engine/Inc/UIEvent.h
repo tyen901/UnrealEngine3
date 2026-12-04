@@ -40,6 +40,30 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
 };
 
+class UUIEvent_OnClick : public UUIEvent
+{
+public:
+	DECLARE_CLASS(UUIEvent_OnClick, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUIEvent_OnDoubleClick : public UUIEvent
+{
+public:
+	DECLARE_CLASS(UUIEvent_OnDoubleClick, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
+class UUITabControl;
+
+class UUIEvent_TabControl : public UUIEvent
+{
+public:
+	UUITabControl* OwnerTabControl;
+
+	void InitializeLinkedVariableValues() override;
+
+	DECLARE_ABSTRACT_CLASS(UUIEvent_TabControl, UUIEvent, CLASS_Placeable, Engine)
+};
+
 class UUIEvent_ValueChanged : public UUIEvent
 {
 public:

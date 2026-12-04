@@ -31,6 +31,7 @@ static_assert(offsetof(UUISequence, UIEvents) == 0x118);
 
 IMPLEMENT_CLASS(UUIEventContainer)
 IMPLEMENT_CLASS(UUIState)
+IMPLEMENT_CLASS(UUIState_TargetedTab)
 IMPLEMENT_CLASS(UUIState_Active)
 IMPLEMENT_CLASS(UUIState_Pressed)
 IMPLEMENT_CLASS(UUIState_Disabled)
@@ -477,6 +478,11 @@ UClass* StaticClassUIState_Disabled()
 UClass* StaticClassUIState_Enabled()
 {
 	return UUIState_Enabled::StaticClass();
+}
+
+UClass* StaticClassUIState_TargetedTab()
+{
+	return UUIState_TargetedTab::StaticClass();
 }
 
 UClass* StaticClassUIState_Focused()

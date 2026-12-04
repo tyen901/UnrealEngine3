@@ -175,6 +175,11 @@ public:
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
 	virtual void TickAnimations(FLOAT DeltaTime);
 	virtual void NotifyValueChanged(INT PlayerIndex, INT NotifyFlags = 0);
+	virtual UBOOL SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace);
+	virtual UBOOL SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,
+		UBOOL bModifyPaddingScaleType);
+	UBOOL SetDockParameters(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace,
+		FLOAT Padding, EUIDockPaddingEvalType InputType = UIPADDINGEVAL_Pixels, UBOOL bModifyPaddingScaleType = FALSE);
 	virtual UBOOL AddDockingNodes(TArray<FUIDockingNode>& Stack);
 	virtual UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
 	virtual void ResolveFacePosition(EUIWidgetFace Face);

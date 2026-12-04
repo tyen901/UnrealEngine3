@@ -85,4 +85,9 @@ public:
 
 	DECLARE_CLASS(UUIState_Focused, UUIState, 0, Engine)
 };
+class UUIState_TargetedTab : public UUIState
+{
+public:
+	DECLARE_CLASS(UUIState_TargetedTab, UUIState, CLASS_EditInlineNew | CLASS_HasInstancedProps, Engine)
+};
 #endif

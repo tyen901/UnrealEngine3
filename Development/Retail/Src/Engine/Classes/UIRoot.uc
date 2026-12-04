@@ -484,6 +484,55 @@ struct native TextAutoScaleValue
 	}
 };
 
+struct native UITextStyleOverride extends UIStyleOverride
+{
+	var() Font DrawFont;
+	var() UITextAttributes TextAttributes;
+	var() EUIAlignment TextAlignment[2];
+	var() ETextClipMode ClipMode;
+	var() EUIAlignment ClipAlignment;
+	var() TextAutoScaleValue AutoScaling;
+	var() float DrawScale[2], SpacingAdjust[2];
+	var bool bOverrideDrawFont, bOverrideAttributes, bOverrideAlignment;
+	var bool bOverrideClipMode, bOverrideClipAlignment, bOverrideAutoScale, bOverrideScale, bOverrideSpacingAdjust;
+
+	structdefaultproperties
+	{
+		DrawColor=(R=0,G=0,B=0,A=0)
+		Opacity=0
+		DrawScale[0]=1
+		DrawScale[1]=1
+	}
+};
+
+struct native AutoSizePadding
+{
+	var() float Value[2];
+	var() EUIExtentEvalType EvalType[2];
+};
+
+struct native AutoSizeData
+{
+	var() UIScreenValue_AutoSizeRegion Extent;
+	var() AutoSizePadding Padding;
+	var() bool bAutoSizeEnabled;
+};
+
+struct native UIRenderingSubregion
+{
+	var() UIScreenValue_Extent ClampRegionSize;
+	var() UIScreenValue_Extent ClampRegionOffset;
+	var() EUIAlignment ClampRegionAlignment;
+	var() bool bSubregionEnabled;
+
+	structdefaultproperties
+	{
+		ClampRegionSize=(Value=1,ScaleType=UIEXTENTEVAL_PercentSelf)
+		ClampRegionOffset=(ScaleType=UIEXTENTEVAL_PercentSelf)
+		ClampRegionAlignment=UIALIGN_Default
+	}
+};
+
 struct native transient UICombinedStyleData
 {
 	var init LinearColor TextColor, ImageColor;

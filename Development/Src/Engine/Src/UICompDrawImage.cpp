@@ -204,6 +204,24 @@ void UUIComp_DrawImage::SetImage(USurface* NewImage)
 	}
 }
 
+void UUIComp_DrawImage::RenderWidgetImage(UUIObject& Widget, FCanvas* Canvas)
+{
+	FRenderParameters Parameters{};
+	Parameters.DrawX = Widget.RenderBounds[UIFACE_Left];
+	Parameters.DrawY = Widget.RenderBounds[UIFACE_Top];
+	Parameters.DrawXL = Widget.RenderBounds[UIFACE_Right] - Parameters.DrawX;
+	Parameters.DrawYL = Widget.RenderBounds[UIFACE_Bottom] - Parameters.DrawY;
+	Parameters.Scaling = FVector2D(1.f, 1.f);
+	Parameters.TextAlignment[UIORIENT_Horizontal] = UIALIGN_Default;
+	Parameters.TextAlignment[UIORIENT_Vertical] = UIALIGN_Default;
+	Parameters.ImageExtent = FVector2D(0.f, 0.f);
+	Parameters.DrawCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
+	Parameters.SpacingAdjust = FVector2D(0.f, 0.f);
+	Parameters.ViewportHeight = Widget.GetViewportHeight();
+	Parameters.ForcedColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	RenderComponent(Canvas, Parameters);
+}
+
 void UUIComp_DrawImage::RenderComponent(FCanvas* Canvas, FRenderParameters Parameters)
 {
 	if (ImageRef && Canvas)

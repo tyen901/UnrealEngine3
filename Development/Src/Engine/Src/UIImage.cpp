@@ -36,19 +36,7 @@ void UUIImage::Render_Widget(FCanvas* Canvas)
 {
 	if (ImageComponent)
 	{
-		FRenderParameters Parameters{};
-		Parameters.DrawX = RenderBounds[UIFACE_Left];
-		Parameters.DrawY = RenderBounds[UIFACE_Top];
-		Parameters.DrawXL = RenderBounds[UIFACE_Right] - Parameters.DrawX;
-		Parameters.DrawYL = RenderBounds[UIFACE_Bottom] - Parameters.DrawY;
-		Parameters.Scaling = FVector2D(1.f, 1.f);
-		Parameters.TextAlignment[UIORIENT_Horizontal] = UIALIGN_Default;
-		Parameters.TextAlignment[UIORIENT_Vertical] = UIALIGN_Default;
-		Parameters.ImageExtent = FVector2D(0.f, 0.f);
-		Parameters.DrawCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
-		Parameters.SpacingAdjust = FVector2D(0.f, 0.f);
-		Parameters.ViewportHeight = GetViewportHeight();
-		ImageComponent->RenderComponent(Canvas, Parameters);
+		ImageComponent->RenderWidgetImage(*this, Canvas);
 	}
 }
 
