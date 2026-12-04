@@ -703,6 +703,9 @@ void ANavigationPoint::CleanUpPruned()
 	PathList.Shrink();
 }
 
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_NATIVE_LOOKUP
 UBOOL ANavigationPoint::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance)
 {
 	if ( (bOneWayPath && (((Nav->Location - Location) | Rotation.Vector()) <= 0))
@@ -716,6 +719,9 @@ UBOOL ANavigationPoint::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance
 	}
 }
 
+#endif
+
+#if WITH_EDITOR
 UBOOL ALadder::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance)
 {
 	// don't allow normal connection to other Ladder actors on same ladder
@@ -740,7 +746,9 @@ UBOOL ANavigationPoint::ShouldBeBased()
 void ANavigationPoint::AddForcedSpecs( AScout *Scout )
 {
 }
+#endif
 
+#if WITH_EDITOR || UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Builds a forced reachspec from this navigation point to the
  * specified navigation point.
@@ -760,7 +768,15 @@ UReachSpec* ANavigationPoint::ForcePathTo(ANavigationPoint *Nav, AScout *Scout, 
 		{
 			if( !ReachSpecClass )
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				ReachSpecClass = LoadClass<UReachSpec>(NULL, TEXT("TdGame.TdForcedReachSpec"), NULL, LOAD_None, NULL);
+				if (ReachSpecClass == NULL)
+				{
+					return NULL;
+				}
+#else
 				ReachSpecClass = UForcedReachSpec::StaticClass();
+#endif
 			}
 
 			// create the forced spec
@@ -781,6 +797,9 @@ UReachSpec* ANavigationPoint::ForcePathTo(ANavigationPoint *Nav, AScout *Scout, 
 	return NULL;
 }
 
+#endif
+
+#if WITH_EDITOR
 /**
  * If path from this NavigationPoint to Nav should be proscribed,
  * Builds a proscribed reachspec fromt his navigation point to the

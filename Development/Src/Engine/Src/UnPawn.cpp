@@ -608,6 +608,12 @@ void APawn::CheckNoiseHearing( AActor* NoiseMaker, FLOAT Loudness, FName NoiseTy
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+FVector APawn::GetCoverDestinationOffset(AActor*)
+{
+	return FVector(0.f);
+}
+#else
 FVector APawn::AdjustDestination(AActor* GoalActor, FVector Dest)
 {
 	if (GoalActor != NULL && CylinderComponent != NULL)
@@ -646,6 +652,8 @@ FVector APawn::AdjustDestination(AActor* GoalActor, FVector Dest)
 		return FVector(0.f);
 	}
 }
+
+#endif
 
 //=================================================================================
 void APawn::setMoveTimer(FVector MoveDir)

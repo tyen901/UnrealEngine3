@@ -262,6 +262,7 @@ FArchive& operator<<( FArchive& Ar, FActorReference& T )
 	return Ar;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FArchive& operator<<( FArchive& Ar, FCoverReference& T )
 {
 	Ar << ((FActorReference&)T);
@@ -276,6 +277,7 @@ FArchive& operator<<( FArchive& Ar, FCoverReference& T )
 	
 	return Ar;
 }
+#endif
 
 FBasedPosition::FBasedPosition()
 {

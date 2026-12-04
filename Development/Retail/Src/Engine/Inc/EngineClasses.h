@@ -589,12 +589,14 @@ enum ECoverType
     CT_None                 =0,
     CT_Standing             =1,
     CT_MidLevel             =2,
-    CT_MAX                  =3,
+    CT_Low                  =3,
+    CT_MAX                  =4,
 };
 #define FOREACH_ENUM_ECOVERTYPE(op) \
     op(CT_None) \
     op(CT_Standing) \
-    op(CT_MidLevel) 
+    op(CT_MidLevel) \
+    op(CT_Low)
 enum ECoverDirection
 {
     CD_Default              =0,
@@ -610,17 +612,19 @@ enum ECoverDirection
     op(CD_Up) 
 enum ECoverAction
 {
-    CA_Default              =0,
-    CA_BlindLeft            =1,
-    CA_BlindRight           =2,
-    CA_LeanLeft             =3,
-    CA_LeanRight            =4,
-    CA_PopUp                =5,
-    CA_BlindUp              =6,
-    CA_PeekLeft             =7,
-    CA_PeekRight            =8,
-    CA_PeekUp               =9,
-    CA_MAX                  =10,
+    CA_Default = 0,
+    CA_BlindLeft = 1,
+    CA_BlindRight = 2,
+    CA_LeanLeft = 3,
+    CA_LeanRight = 4,
+    CA_StepLeft = 5,
+    CA_StepRight = 6,
+    CA_PopUp = 7,
+    CA_BlindUp = 8,
+    CA_PeekLeft = 9,
+    CA_PeekRight = 10,
+    CA_PeekUp = 11,
+    CA_MAX = 12,
 };
 #define FOREACH_ENUM_ECOVERACTION(op) \
     op(CA_Default) \
@@ -628,11 +632,13 @@ enum ECoverAction
     op(CA_BlindRight) \
     op(CA_LeanLeft) \
     op(CA_LeanRight) \
+    op(CA_StepLeft) \
+    op(CA_StepRight) \
     op(CA_PopUp) \
     op(CA_BlindUp) \
     op(CA_PeekLeft) \
     op(CA_PeekRight) \
-    op(CA_PeekUp) 
+    op(CA_PeekUp)
 enum ECoverGroupFillAction
 {
     CGFA_Overwrite          =0,
@@ -1693,17 +1699,10 @@ struct FActorReference
 	
 };
 
-struct FNavReference
+struct FNavReference : public FActorReference
 {
-    class ANavigationPoint* Nav;
-    FGuid Guid;
-
-    /** Constructors */
     FNavReference() {}
-    FNavReference(EEventParm)
-    {
-        appMemzero(this, sizeof(FNavReference));
-    }
+    FNavReference(EEventParm) : FActorReference(EC_EventParm) {}
 };
 
 struct FBasedPosition
@@ -9884,7 +9883,9 @@ public:
 
 	virtual void AddForcedSpecs( AScout *Scout );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UReachSpec* ForcePathTo(ANavigationPoint *Nav, AScout *Scout = NULL, UClass* ReachSpecClass = NULL );
+#endif
 	virtual UBOOL ProscribePathTo(ANavigationPoint *Nav, AScout *Scout = NULL);
 
 	/** builds long range paths (> MAXPATHDIST) between this node and all other reachable nodes
@@ -9901,12 +9902,20 @@ public:
 	 * @param bCheckDistance whether or not we should check if Nav is close enough (MAXPATHDIST)
 	 * @return true if a ReachSpec can be built from this node to Nav, false otherwise
 	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
+#endif
 
 	virtual void OnAddToPrefab();
 
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UReachSpec* ForcePathTo(ANavigationPoint *Nav, AScout *Scout = NULL, UClass* ReachSpecClass = NULL );
+#endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
+#endif
 	virtual void InitForPathFinding() {};
 	virtual void ClearForPathFinding();
 
@@ -10751,12 +10760,12 @@ private:
 #define UCONST_COVERLINK_EdgeCheckDot 0.25f
 #define UCONST_COVERLINK_ExposureDot 0.4f
 
-struct FCoverReference : public FActorReference
+class ACoverSlotMarker;
+
+struct FCoverReference : public FNavReference
 {
     INT SlotIdx;
-
-		friend FArchive& operator<<( FArchive& Ar, FCoverReference& T );
-	
+    INT Direction;
 };
 
 struct FCoverInfo
@@ -10784,6 +10793,13 @@ struct FCoverInfo
 		}
 		FString ToString() const;
 	
+};
+
+struct FTargetInfo
+{
+    AActor* Target;
+    INT SlotIdx;
+    INT Direction;
 };
 
 struct FCovPosInfo
@@ -10822,204 +10838,70 @@ struct FFireLinkItem
 
 struct FFireLink
 {
-    TArrayNoInit<BYTE> Interactions;
-    INT PackedProperties_CoverPairRefAndDynamicInfo;
-    BITFIELD bFallbackLink:1;
-    BITFIELD bDynamicIndexInited:1;
-    SCRIPT_ALIGN;
-
-		/**
-		  *  Updated DynamicLinkInfos array if source or destination is dynamic
-		  */
-		void UpdateDynamicLinkInfoFor(ACoverLink* MyLink, ACoverLink* TestLink, INT InSlotIdx, const FVector& LastSrcLocation);
-
-		FVector GetLastTargetLocation(ACoverLink *MyLink);
-		FVector GetLastSrcLocation(ACoverLink *MyLink);
-
-		FORCEINLINE void SetFallbackLink( UBOOL bSet )
-		{
-			bFallbackLink = bSet;
-		}
-
-		FORCEINLINE UBOOL IsFallbackLink()
-		{
-			return bFallbackLink;
-		}
-
-		FORCEINLINE void SetDynamicIndexInited( UBOOL bSet )
-		{
-			bDynamicIndexInited = bSet;
-		}
-
-		FORCEINLINE UBOOL IsDynamicIndexInited()
-		{
-			return bDynamicIndexInited;
-		}
-
-		FORCEINLINE void SetCoverRefIdx( INT Val )
-		{
-			Val &= 0x0000FFFF;
-			PackedProperties_CoverPairRefAndDynamicInfo &= ~(0x0000FFFF);
-			PackedProperties_CoverPairRefAndDynamicInfo |= Val;
-		}
-		FORCEINLINE DWORD GetCoverRefIdx()
-		{
-			return (PackedProperties_CoverPairRefAndDynamicInfo & (0x0000FFFF));
-		}
-
-		FORCEINLINE void SetDynamicLinkInfoIndex( INT Val )
-		{
-			Val &= 0xFFFF0000;
-			PackedProperties_CoverPairRefAndDynamicInfo &= ~(0xFFFF0000);
-			PackedProperties_CoverPairRefAndDynamicInfo |= (Val << 16);
-		}
-		FORCEINLINE DWORD GetDynamicLinkInfoIndex()
-		{
-			return ((PackedProperties_CoverPairRefAndDynamicInfo & (0xFFFF0000)) >> 16);
-		}
-	
-};
-
-struct FDynamicLinkInfo
-{
-    FVector LastTargetLocation;
-    FVector LastSrcLocation;
-
-    /** Constructors */
-    FDynamicLinkInfo() {}
-    FDynamicLinkInfo(EEventParm)
-    {
-        appMemzero(this, sizeof(FDynamicLinkInfo));
-    }
+    FNavReference TargetMarker;
+    TArrayNoInit<FFireLinkItem> Items;
+    FVector LastMarkerLocation;
+    BITFIELD bFallbackLink : 1;
 };
 
 struct FExposedLink
 {
-    struct FCoverReference TargetActor;
-    BYTE ExposedScale;
-    SCRIPT_ALIGN;
-
-    /** Constructors */
-    FExposedLink() {}
-    FExposedLink(EEventParm)
-    {
-        appMemzero(this, sizeof(FExposedLink));
-    }
+    FNavReference TargetMarker;
+    FLOAT ExposedScale;
 };
 
-struct FSlotMoveRef
+struct FDangerLink
 {
-    struct FPolyReference Poly;
-    struct FBasedPosition Dest;
-    INT Direction;
-
-		void Clear()
-		{
-			Poly.Clear();
-			Dest.Clear();
-			Direction = 0;
-		}
-	
+    FNavReference DangerNav;
+    INT DangerCost;
 };
 
 struct FCoverSlot
 {
-    class APawn* SlotOwner;
-    FLOAT SlotValidAfterTime;
+    AController* SlotOwner;
     BYTE ForceCoverType;
     BYTE CoverType;
-    BYTE LocationDescription;
     SCRIPT_ALIGN;
     FVector LocationOffset;
+    FVector FireLeftPos;
+    FVector FireRightPos;
     FRotator RotationOffset;
     TArrayNoInit<BYTE> Actions;
-    TArrayNoInit<struct FFireLink> FireLinks;
-    TArrayNoInit<struct FFireLink> RejectedFireLinks;
-    TArrayNoInit<INT> ExposedCoverPackedProperties;
-    INT TurnTargetPackedProperties;
-    TArrayNoInit<struct FSlotMoveRef> SlipRefs;
-    TArrayNoInit<struct FCoverInfo> OverlapClaimsList;
-    BITFIELD bLeanLeft:1;
-    BITFIELD bLeanRight:1;
-    BITFIELD bForceCanPopUp:1;
-    BITFIELD bCanPopUp:1;
-    BITFIELD bCanMantle:1;
-    BITFIELD bCanClimbUp:1;
-    BITFIELD bForceCanCoverSlip_Left:1;
-    BITFIELD bForceCanCoverSlip_Right:1;
-    BITFIELD bCanCoverSlip_Left:1;
-    BITFIELD bCanCoverSlip_Right:1;
-    BITFIELD bCanSwatTurn_Left:1;
-    BITFIELD bCanSwatTurn_Right:1;
-    BITFIELD bEnabled:1;
-    BITFIELD bAllowPopup:1;
-    BITFIELD bAllowMantle:1;
-    BITFIELD bAllowCoverSlip:1;
-    BITFIELD bAllowClimbUp:1;
-    BITFIELD bAllowSwatTurn:1;
-    BITFIELD bForceNoGroundAdjust:1;
-    BITFIELD bPlayerOnly:1;
-    BITFIELD bPreferLeanOverPopup:1;
-    BITFIELD bDestructible:1;
-    BITFIELD bSelected:1;
-    BITFIELD bFailedToFindSurface:1;
-    SCRIPT_ALIGN;
+    TArrayNoInit<FFireLink> FireLinks;
+    TArrayNoInit<FFireLink> ForcedFireLinks;
+    TArrayNoInit<FCoverInfo> RejectedFireLinks;
+    TArrayNoInit<FExposedLink> ExposedFireLinks;
+    TArrayNoInit<FDangerLink> DangerLinks;
+    FCoverReference MantleTarget;
+    TArrayNoInit<FCoverReference> TurnTarget;
+    TArrayNoInit<FCoverReference> SlipTarget;
+    TArrayNoInit<FCoverReference> OverlapClaims;
+    BITFIELD bLeanLeft : 1;
+    BITFIELD bLeanRight : 1;
+    BITFIELD bCanPopUp : 1;
+    FLOAT FireLeftOffset;
+    FLOAT FireRightOffset;
+    BITFIELD bCanMantle : 1;
+    BITFIELD bCanClimbUp : 1;
+    BITFIELD bCanCoverSlip_Left : 1;
+    BITFIELD bCanCoverSlip_Right : 1;
+    BITFIELD bCanSwatTurn_Left : 1;
+    BITFIELD bCanSwatTurn_Right : 1;
+    BITFIELD bEnabled : 1;
+    BITFIELD bAllowPopup : 1;
+    BITFIELD bAllowMantle : 1;
+    BITFIELD bAllowCoverSlip : 1;
+    BITFIELD bAllowClimbUp : 1;
+    BITFIELD bAllowSwatTurn : 1;
+    BITFIELD bSelected : 1;
+    FLOAT LeanTraceDist;
+    ACoverSlotMarker* SlotMarker;
+};
 
-		FORCEINLINE void SetExposedCoverRefIdx( INT Index, INT Val )
-		{
-			Val &= 0x0000FFFF;
-			ExposedCoverPackedProperties(Index) &= ~(0x0000FFFF);
-			ExposedCoverPackedProperties(Index) |= Val;
-		}
-		FORCEINLINE DWORD GetExposedCoverRefIdx( INT Index )
-		{
-			return (ExposedCoverPackedProperties(Index) & (0x0000FFFF));
-		}
-
-		FORCEINLINE void SetExposedScale( INT Index, INT Val )
-		{
-			Val &= 0x000000FF;
-			ExposedCoverPackedProperties(Index) &= ~(0x00FF0000);
-			ExposedCoverPackedProperties(Index) |= (Val << 16);
-		}
-		FORCEINLINE BYTE GetExposedScale( INT Index )
-		{
-			return ((ExposedCoverPackedProperties(Index) & (0x00FF0000)) >> 16);
-		}
-
-		FORCEINLINE void SetLeftTurnTargetCoverRefIdx( INT Val )
-		{
-			Val &= 0x0000FFFF;
-			TurnTargetPackedProperties &= ~(0x0000FFFF);
-			TurnTargetPackedProperties |= Val;
-		}
-		FORCEINLINE DWORD GetLeftTurnTargetCoverRefIdx()
-		{
-			return (TurnTargetPackedProperties & (0x0000FFFF));
-		}
-		FORCEINLINE void SetRightTurnTargetCoverRefIdx( INT Val )
-		{
-			Val &= 0x0000FFFF;
-			TurnTargetPackedProperties &= ~(0xFFFF0000);
-			TurnTargetPackedProperties |= (Val << 16);
-		}
-		FORCEINLINE DWORD GetRightTurnTargetCoverRefIdx()
-		{
-			return ((TurnTargetPackedProperties & (0xFFFF0000)) >> 16);
-		}
-
-		FORCEINLINE FFireLink& GetFireLinkRef( INT FireLinkIdx, BYTE ArrayID = 0 )
-		{
-			if( ArrayID == FLI_RejectedFireLink )
-			{
-				return RejectedFireLinks(FireLinkIdx);
-			}
-			else
-			{
-				return FireLinks(FireLinkIdx);
-			}
-		}
-	
+struct FCoverRange
+{
+    INT Low;
+    INT High;
 };
 
 struct CoverLink_eventGetDebugString_Parms
@@ -11027,14 +10909,6 @@ struct CoverLink_eventGetDebugString_Parms
     INT SlotIdx;
     FString ReturnValue;
     CoverLink_eventGetDebugString_Parms(EEventParm)
-    {
-    }
-};
-struct CoverLink_eventSetSlotPlayerOnly_Parms
-{
-    INT SlotIdx;
-    UBOOL bInPlayerOnly;
-    CoverLink_eventSetSlotPlayerOnly_Parms(EEventParm)
     {
     }
 };
@@ -11055,7 +10929,7 @@ struct CoverLink_eventSetDisabled_Parms
 };
 struct CoverLink_eventUnClaim_Parms
 {
-    class APawn* OldClaim;
+    class AController* OldClaim;
     INT SlotIdx;
     UBOOL bUnclaimAll;
     UBOOL ReturnValue;
@@ -11065,111 +10939,120 @@ struct CoverLink_eventUnClaim_Parms
 };
 struct CoverLink_eventClaim_Parms
 {
-    class APawn* NewClaim;
+    class AController* NewClaim;
     INT SlotIdx;
     UBOOL ReturnValue;
     CoverLink_eventClaim_Parms(EEventParm)
     {
     }
 };
-struct CoverLink_eventSetInvalidUntil_Parms
-{
-    INT SlotIdx;
-    FLOAT TimeToBecomeValid;
-    CoverLink_eventSetInvalidUntil_Parms(EEventParm)
-    {
-    }
-};
+
 class ACoverLink : public ANavigationPoint
 {
 public:
-    //## BEGIN PROPS CoverLink
-    BITFIELD GLOBAL_bUseSlotMarkers:1;
-    BITFIELD bDisabled:1;
-    BITFIELD bClaimAllSlots:1;
-    BITFIELD bAutoSort:1;
-    BITFIELD bAutoAdjust:1;
-    BITFIELD bCircular:1;
-    BITFIELD bLooped:1;
-    BITFIELD bPlayerOnly:1;
-    BITFIELD bDynamicCover:1;
-    BITFIELD bFractureOnTouch:1;
-    BITFIELD bDebug_FireLinks:1;
-    BITFIELD bDebug_ExposedLinks:1;
-    BITFIELD bDebug_CoverGen:1;
-    BITFIELD bDoAutoSlotDensityFixup:1;
-    FLOAT LeanTraceDist;
-    TArrayNoInit<struct FCoverSlot> Slots;
-    TArrayNoInit<struct FDynamicLinkInfo> DynamicLinkInfos;
-    TArrayNoInit<class APawn*> Claims;
-    FLOAT InvalidateDistance;
+    TArrayNoInit<FCoverSlot> Slots;
+    TArrayNoInit<AController*> Claims;
+    BITFIELD bDisabled : 1;
+    BITFIELD bClaimAllSlots : 1;
+    BITFIELD bAutoSort : 1;
+    BITFIELD bAutoAdjust : 1;
+    BITFIELD bForceCoverActions : 1;
+    BITFIELD bCircular : 1;
+    BITFIELD bLooped : 1;
+    BITFIELD bPlayerOnly : 1;
+    BITFIELD bDynamicCover : 1;
+    BITFIELD bInvalidCover : 1;
+    BITFIELD bDebug_FireLinks : 1;
+    BITFIELD bDebug_ExposedLinks : 1;
+    BITFIELD bDebug_DangerLinks : 1;
     FLOAT MaxFireLinkDist;
     FVector CircularOrigin;
     FLOAT CircularRadius;
     FLOAT AlignDist;
-    FLOAT AutoCoverSlotInterval;
     FLOAT StandHeight;
     FLOAT MidHeight;
+    FLOAT LowHeight;
+    FCoverRange LowCover;
+    FCoverRange MediumCover;
+    INT SideOffsetTraceHeight;
+    FLOAT IvalidUntilThisTime;
+    FLOAT CornerDist;
+    FLOAT FireFromCornerDist;
     FVector StandingLeanOffset;
     FVector CrouchLeanOffset;
     FVector PopupOffset;
     FLOAT SlipDist;
     FLOAT TurnDist;
     FLOAT DangerScale;
-    class ACoverLink* NextCoverLink;
-    BYTE LocationDescription;
-    SCRIPT_ALIGN;
-    //## END PROPS CoverLink
+    ACoverLink* NextCoverLink;
 
-    virtual UBOOL GetFireLinkTargetCoverInfo(INT SlotIdx,INT FireLinkIdx,struct FCoverInfo& out_Info,BYTE ArrayID=0);
-    BYTE PackFireLinkInteractionInfo(BYTE SrcType,BYTE SrcAction,BYTE DestType,BYTE DestAction);
-    void UnPackFireLinkInteractionInfo(const BYTE PackedByte,BYTE& SrcType,BYTE& SrcAction,BYTE& DestType,BYTE& DestAction);
+#if WITH_EDITOR
+    virtual INT AddMyMarker(AActor* ScoutActor);
+    virtual void CheckForErrors();
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& Event);
+#endif
+    virtual FVector GetDestination(AController* Controller);
+    virtual void GetActorReferences(TArray<FActorReference*>& ActorRefs, UBOOL bIsRemovingLevel);
+
     FVector GetSlotLocation(INT SlotIdx,UBOOL bForceUseOffset=FALSE);
     FRotator GetSlotRotation(INT SlotIdx,UBOOL bForceUseOffset=FALSE);
     FVector GetSlotViewPoint(INT SlotIdx,BYTE Type=0,BYTE Action=0);
-    UBOOL IsExposedTo(INT SlotIdx,struct FCoverInfo ChkSlot,FLOAT& out_ExposedScale);
-    UBOOL IsValidClaim(class APawn* ChkClaim,INT SlotIdx,UBOOL bSkipTeamCheck=FALSE,UBOOL bSkipOverlapCheck=FALSE);
-    UBOOL IsValidClaimBetween(class APawn* ChkClaim,INT StartSlotIdx,INT EndSlotIdx,UBOOL bSkipTeamCheck=FALSE,UBOOL bSkipOverlapCheck=FALSE);
+    ACoverSlotMarker* GetSlotMarker(INT SlotIdx);
+    FVector GetSlotFireLocation(INT SlotIdx, BYTE Action);
+    UBOOL IsExposedTo(INT SlotIdx,FCoverInfo ChkSlot,FLOAT& out_ExposedScale);
+    UBOOL IsValidClaim(AController* ChkClaim,INT SlotIdx,UBOOL bSkipTeamCheck=FALSE,UBOOL bSkipOverlapCheck=FALSE);
     UBOOL FindSlots(FVector CheckLocation,FLOAT MaxDistance,INT& LeftSlotIdx,INT& RightSlotIdx);
     UBOOL IsEdgeSlot(INT SlotIdx,UBOOL bIgnoreLeans=FALSE);
     UBOOL IsLeftEdgeSlot(INT SlotIdx,UBOOL bIgnoreLeans);
     UBOOL IsRightEdgeSlot(INT SlotIdx,UBOOL bIgnoreLeans);
-    INT GetSlotIdxToLeft(INT SlotIdx,INT Cnt=1);
-    INT GetSlotIdxToRight(INT SlotIdx,INT Cnt=1);
+    virtual UBOOL GetFireLinkTo(INT SlotIdx,const FCoverInfo& ChkCover,BYTE ChkAction,BYTE ChkType,INT& out_FireLinkIdx,TArray<INT>& out_Items);
+    virtual UBOOL HasFireLinkTo(INT SlotIdx,const FCoverInfo& ChkCover,UBOOL bAllowFallbackLinks=FALSE);
+    virtual UBOOL IsFireLinkValid(INT SlotIdx, const FVector& LastMarkerLocation);
+    UBOOL CanFireLinkHit(const FVector& ViewPoint, const FVector& TargetLocation, UBOOL bDebugLines=FALSE);
+    UBOOL BuildFireLink(INT SlotIdx, ACoverSlotMarker* Marker, UBOOL bFill);
     void GetSlotActions(INT SlotIdx,TArray<BYTE>& Actions);
     UBOOL AutoAdjustSlot(INT SlotIdx,UBOOL bOnlyCheckLeans);
     UBOOL IsEnabled();
-    virtual UBOOL GetSwatTurnTarget(INT SlotIdx,INT Direction,struct FCoverInfo& out_Info);
-    INT AddCoverSlot(FVector SlotLocation,FRotator SlotRotation,INT SlotIdx=-1,UBOOL bForceSlotUpdate=FALSE,class AScout* Scout=NULL);
-    BYTE GetLocationDescription(INT SlotIdx);
-    DECLARE_FUNCTION(execGetFireLinkTargetCoverInfo)
+    INT AddCoverSlot(FVector SlotLocation,FRotator SlotRotation,INT SlotIdx=-1,UBOOL bForceSlotUpdate=FALSE);
+    void BuildSlotInfo(INT SlotIdx);
+    UBOOL IsOverlapSlotClaimed(AController* ChkClaim,INT SlotIdx,UBOOL bSkipTeamCheck);
+
+    DECLARE_FUNCTION(execGetSlotMarker)
     {
         P_GET_INT(SlotIdx);
-        P_GET_INT(FireLinkIdx);
-        P_GET_STRUCT_REF(struct FCoverInfo,out_Info);
-        P_GET_BYTE_OPTX(ArrayID,0);
         P_FINISH;
-        *(UBOOL*)Result=this->GetFireLinkTargetCoverInfo(SlotIdx,FireLinkIdx,out_Info,ArrayID);
+        *static_cast<ACoverSlotMarker**>(Result) = GetSlotMarker(SlotIdx);
     }
-    DECLARE_FUNCTION(execPackFireLinkInteractionInfo)
+
+    DECLARE_FUNCTION(execGetSlotFireLocation)
     {
-        P_GET_BYTE(SrcType);
-        P_GET_BYTE(SrcAction);
-        P_GET_BYTE(DestType);
-        P_GET_BYTE(DestAction);
+        P_GET_INT(SlotIdx);
+        P_GET_BYTE(Action);
         P_FINISH;
-        *(BYTE*)Result=this->PackFireLinkInteractionInfo(SrcType,SrcAction,DestType,DestAction);
+        *static_cast<FVector*>(Result) = GetSlotFireLocation(SlotIdx, Action);
     }
-    DECLARE_FUNCTION(execUnPackFireLinkInteractionInfo)
+
+    DECLARE_FUNCTION(execGetFireLinkTo)
     {
-        P_GET_BYTE(PackedByte);
-        P_GET_BYTE_REF(SrcType);
-        P_GET_BYTE_REF(SrcAction);
-        P_GET_BYTE_REF(DestType);
-        P_GET_BYTE_REF(DestAction);
+        P_GET_INT(SlotIdx);
+        P_GET_STRUCT(FCoverInfo,ChkCover);
+        P_GET_BYTE(ChkAction);
+        P_GET_BYTE(ChkType);
+        P_GET_INT_REF(out_FireLinkIdx);
+        P_GET_TARRAY_REF(INT,out_Items);
         P_FINISH;
-        this->UnPackFireLinkInteractionInfo(PackedByte,SrcType,SrcAction,DestType,DestAction);
+        *static_cast<UBOOL*>(Result) = GetFireLinkTo(SlotIdx, ChkCover, ChkAction, ChkType, out_FireLinkIdx, out_Items);
     }
+
+    DECLARE_FUNCTION(execHasFireLinkTo)
+    {
+        P_GET_INT(SlotIdx);
+        P_GET_STRUCT(FCoverInfo,ChkCover);
+        P_GET_UBOOL_OPTX(bAllowFallbackLinks,FALSE);
+        P_FINISH;
+        *static_cast<UBOOL*>(Result) = HasFireLinkTo(SlotIdx, ChkCover, bAllowFallbackLinks);
+    }
+
     DECLARE_FUNCTION(execGetSlotLocation)
     {
         P_GET_INT(SlotIdx);
@@ -11177,6 +11060,7 @@ public:
         P_FINISH;
         *(FVector*)Result=this->GetSlotLocation(SlotIdx,bForceUseOffset);
     }
+
     DECLARE_FUNCTION(execGetSlotRotation)
     {
         P_GET_INT(SlotIdx);
@@ -11184,6 +11068,7 @@ public:
         P_FINISH;
         *(FRotator*)Result=this->GetSlotRotation(SlotIdx,bForceUseOffset);
     }
+
     DECLARE_FUNCTION(execGetSlotViewPoint)
     {
         P_GET_INT(SlotIdx);
@@ -11192,6 +11077,7 @@ public:
         P_FINISH;
         *(FVector*)Result=this->GetSlotViewPoint(SlotIdx,Type,Action);
     }
+
     DECLARE_FUNCTION(execIsExposedTo)
     {
         P_GET_INT(SlotIdx);
@@ -11200,25 +11086,17 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsExposedTo(SlotIdx,ChkSlot,out_ExposedScale);
     }
+
     DECLARE_FUNCTION(execIsValidClaim)
     {
-        P_GET_OBJECT(APawn,ChkClaim);
+        P_GET_OBJECT(AController,ChkClaim);
         P_GET_INT(SlotIdx);
         P_GET_UBOOL_OPTX(bSkipTeamCheck,FALSE);
         P_GET_UBOOL_OPTX(bSkipOverlapCheck,FALSE);
         P_FINISH;
         *(UBOOL*)Result=this->IsValidClaim(ChkClaim,SlotIdx,bSkipTeamCheck,bSkipOverlapCheck);
     }
-    DECLARE_FUNCTION(execIsValidClaimBetween)
-    {
-        P_GET_OBJECT(APawn,ChkClaim);
-        P_GET_INT(StartSlotIdx);
-        P_GET_INT(EndSlotIdx);
-        P_GET_UBOOL_OPTX(bSkipTeamCheck,FALSE);
-        P_GET_UBOOL_OPTX(bSkipOverlapCheck,FALSE);
-        P_FINISH;
-        *(UBOOL*)Result=this->IsValidClaimBetween(ChkClaim,StartSlotIdx,EndSlotIdx,bSkipTeamCheck,bSkipOverlapCheck);
-    }
+
     DECLARE_FUNCTION(execFindSlots)
     {
         P_GET_STRUCT(FVector,CheckLocation);
@@ -11228,6 +11106,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->FindSlots(CheckLocation,MaxDistance,LeftSlotIdx,RightSlotIdx);
     }
+
     DECLARE_FUNCTION(execIsEdgeSlot)
     {
         P_GET_INT(SlotIdx);
@@ -11235,6 +11114,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsEdgeSlot(SlotIdx,bIgnoreLeans);
     }
+
     DECLARE_FUNCTION(execIsLeftEdgeSlot)
     {
         P_GET_INT(SlotIdx);
@@ -11242,6 +11122,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsLeftEdgeSlot(SlotIdx,bIgnoreLeans);
     }
+
     DECLARE_FUNCTION(execIsRightEdgeSlot)
     {
         P_GET_INT(SlotIdx);
@@ -11249,22 +11130,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsRightEdgeSlot(SlotIdx,bIgnoreLeans);
     }
-    DECLARE_FUNCTION(execGetSlotIdxToLeft)
-    {
-        P_GET_INT(SlotIdx);
-        P_GET_INT_OPTX(Cnt,1);
-        P_FINISH;
-        *(INT*)Result=this->GetSlotIdxToLeft(SlotIdx,Cnt);
-    }
-    DECLARE_FUNCTION(execGetSlotIdxToRight)
-    {
-        P_GET_INT(SlotIdx);
-        P_GET_INT_OPTX(Cnt,1);
-        P_FINISH;
-        *(INT*)Result=this->GetSlotIdxToRight(SlotIdx,Cnt);
-    }
-    DECLARE_FUNCTION(execGetFireLinkTo);
-    DECLARE_FUNCTION(execHasFireLinkTo);
+
     DECLARE_FUNCTION(execGetSlotActions)
     {
         P_GET_INT(SlotIdx);
@@ -11272,6 +11138,7 @@ public:
         P_FINISH;
         this->GetSlotActions(SlotIdx,Actions);
     }
+
     DECLARE_FUNCTION(execAutoAdjustSlot)
     {
         P_GET_INT(SlotIdx);
@@ -11279,35 +11146,23 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->AutoAdjustSlot(SlotIdx,bOnlyCheckLeans);
     }
+
     DECLARE_FUNCTION(execIsEnabled)
     {
         P_FINISH;
         *(UBOOL*)Result=this->IsEnabled();
     }
-    DECLARE_FUNCTION(execGetSwatTurnTarget)
-    {
-        P_GET_INT(SlotIdx);
-        P_GET_INT(Direction);
-        P_GET_STRUCT_REF(struct FCoverInfo,out_Info);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetSwatTurnTarget(SlotIdx,Direction,out_Info);
-    }
+
     DECLARE_FUNCTION(execAddCoverSlot)
     {
         P_GET_STRUCT(FVector,SlotLocation);
         P_GET_STRUCT(FRotator,SlotRotation);
         P_GET_INT_OPTX(SlotIdx,-1);
         P_GET_UBOOL_OPTX(bForceSlotUpdate,FALSE);
-        P_GET_OBJECT_OPTX(AScout,Scout,NULL);
         P_FINISH;
-        *(INT*)Result=this->AddCoverSlot(SlotLocation,SlotRotation,SlotIdx,bForceSlotUpdate,Scout);
+        *(INT*)Result=this->AddCoverSlot(SlotLocation,SlotRotation,SlotIdx,bForceSlotUpdate);
     }
-    DECLARE_FUNCTION(execGetLocationDescription)
-    {
-        P_GET_INT(SlotIdx);
-        P_FINISH;
-        *(BYTE*)Result=this->GetLocationDescription(SlotIdx);
-    }
+
     FString eventGetDebugString(INT SlotIdx)
     {
         CoverLink_eventGetDebugString_Parms Parms(EC_EventParm);
@@ -11315,13 +11170,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetDebugString),&Parms);
         return Parms.ReturnValue;
     }
-    void eventSetSlotPlayerOnly(INT SlotIdx,UBOOL bInPlayerOnly)
-    {
-        CoverLink_eventSetSlotPlayerOnly_Parms Parms(EC_EventParm);
-        Parms.SlotIdx=SlotIdx;
-        Parms.bInPlayerOnly=bInPlayerOnly ? FIRST_BITFIELD : FALSE;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetSlotPlayerOnly),&Parms);
-    }
+
     void eventSetSlotEnabled(INT SlotIdx,UBOOL bEnable)
     {
         CoverLink_eventSetSlotEnabled_Parms Parms(EC_EventParm);
@@ -11329,13 +11178,15 @@ public:
         Parms.bEnable=bEnable ? FIRST_BITFIELD : FALSE;
         ProcessEvent(FindFunctionChecked(ENGINE_SetSlotEnabled),&Parms);
     }
+
     void eventSetDisabled(UBOOL bNewDisabled)
     {
         CoverLink_eventSetDisabled_Parms Parms(EC_EventParm);
         Parms.bNewDisabled=bNewDisabled ? FIRST_BITFIELD : FALSE;
         ProcessEvent(FindFunctionChecked(ENGINE_SetDisabled),&Parms);
     }
-    UBOOL eventUnClaim(class APawn* OldClaim,INT SlotIdx,UBOOL bUnclaimAll)
+
+    UBOOL eventUnClaim(class AController* OldClaim,INT SlotIdx,UBOOL bUnclaimAll)
     {
         CoverLink_eventUnClaim_Parms Parms(EC_EventParm);
         Parms.ReturnValue=FALSE;
@@ -11345,7 +11196,8 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_UnClaim),&Parms);
         return Parms.ReturnValue;
     }
-    UBOOL eventClaim(class APawn* NewClaim,INT SlotIdx)
+
+    UBOOL eventClaim(class AController* NewClaim,INT SlotIdx)
     {
         CoverLink_eventClaim_Parms Parms(EC_EventParm);
         Parms.ReturnValue=FALSE;
@@ -11354,150 +11206,57 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_Claim),&Parms);
         return Parms.ReturnValue;
     }
-    void eventSetInvalidUntil(INT SlotIdx,FLOAT TimeToBecomeValid)
-    {
-        CoverLink_eventSetInvalidUntil_Parms Parms(EC_EventParm);
-        Parms.SlotIdx=SlotIdx;
-        Parms.TimeToBecomeValid=TimeToBecomeValid;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetInvalidUntil),&Parms);
-    }
-    DECLARE_CLASS(ACoverLink,ANavigationPoint,0|CLASS_Config,Engine)
-    static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
-	struct FFireLinkInfo
-	{
-		class ACoverLink*	Link;
-		INT					SlotIdx;
-		FCoverSlot*			Slot;
-		FVector				SlotLocation;
-		FRotator			SlotRotation;
-		FVector				X, Y, Z;
-		TArray<BYTE>		Types;
-		TArray<BYTE>		Actions;
+    DECLARE_CLASS(ACoverLink,ANavigationPoint,0,Engine)
+};
 
-		INT*				out_FireLinkIdx;
+class ACoverSlotMarker : public ANavigationPoint
+{
+public:
+    FCoverInfo OwningSlot;
 
-		FFireLinkInfo( ACoverLink* InLink, INT InSlotIdx, INT* InIdx = NULL )
-		{
-			Link			= InLink;
-			SlotIdx			= InSlotIdx;
-			Slot			= &Link->Slots(SlotIdx);
-			out_FireLinkIdx = InIdx;
-
-			if( Slot->bLeanLeft )
-			{
-				Actions.AddItem( CA_LeanLeft );
-			}
-			if( Slot->bLeanRight )
-			{
-				Actions.AddItem( CA_LeanRight );
-			}
-			if( Slot->bCanPopUp && Slot->CoverType == CT_MidLevel )
-			{
-				Actions.AddItem( CA_PopUp );
-			}
-
-			Types.AddItem( Slot->CoverType );
-			if( Slot->CoverType == CT_Standing )
-			{
-				Types.AddItem( CT_MidLevel );
-			}
-
-			SlotLocation = Link->GetSlotLocation(SlotIdx);
-			SlotRotation = Link->GetSlotRotation(SlotIdx);
-			FRotationMatrix(SlotRotation).GetAxes(X,Y,Z);
-		}
-	};
-
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-	virtual void BuildSlotInfo( INT SlotIdx, UBOOL bSeedPylon = FALSE, AScout* Scout = NULL);
-	virtual void BuildSlotInfoInternal( AScout* Scout, INT SlotIdx, UBOOL bSeedPylon = FALSE );
-
-	/**Sorts the CoverSlots
-		* @param LastSelectedSlot - the last coverslot the user has selected, the sort will update this value if passed in*/
-	void SortSlots(FCoverSlot** LastSelectedSlot = NULL);
-	void BuildFireLinks( AScout* Scout );
-	void BuildOtherLinks( AScout* Scout );
-	UBOOL GetFireActions( FFireLinkInfo& SrcInfo, ACoverLink* TestLink, INT TestSlotIdx, UBOOL bFill = TRUE );
-	UBOOL CanFireLinkHit( const FVector &ViewPt, const FVector &TargetLoc, UBOOL bDebugLines = FALSE );
-
-	UBOOL GetExposedInfo( ACoverLink* SrcLink, INT SrcSlotIdx, ACoverLink* DestLink, INT DestSlotIdx, FLOAT& out_ExposedScale );
-
-	virtual UBOOL GetFireLinkTo( INT SlotIdx, const FCoverInfo& ChkCover, BYTE ChkActin, BYTE ChkType, INT& out_FireLinkIdx, TArray<INT>& Items );
-	virtual UBOOL HasFireLinkTo( INT SlotIdx, const FCoverInfo& ChkCover, UBOOL bAllowFallbackLinks = FALSE );
-	FLOAT GetSlotHeight(INT SlotIdx);
+    virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
+    virtual UBOOL ShouldBeBased();
 #if WITH_EDITOR
-	/** Properly handles the mirroring of cover slots associated with this link */
-	virtual void EditorApplyMirror(const FVector& MirrorScale, const FVector& PivotLocation);
-
-	virtual void CheckForErrors();
-	virtual INT AddMyMarker(AActor *S);
+    virtual void addReachSpecs(AScout* Scout, UBOOL bOnlyChanged=FALSE);
 #endif
-	virtual UBOOL IsFireLinkValid( INT SlotIdx, INT FireLinkIdx, BYTE ArrayID = 0 );
-	virtual void GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRemovingLevel);
+    void BuildCoverReachSpecs(AScout* Scout);
+    virtual FVector GetSlotLocation();
+    virtual FRotator GetSlotRotation();
+    UBOOL IsValidClaim(AController* ChkClaim, UBOOL bSkipTeamCheck, UBOOL bSkipOverlapCheck);
 
-	UBOOL IsOverlapSlotClaimed( APawn *ChkClaim, INT SlotIdx, UBOOL bSkipTeamCheck );
+    DECLARE_FUNCTION(execGetSlotLocation)
+    {
+        P_FINISH;
+        *static_cast<FVector*>(Result) = GetSlotLocation();
+    }
 
-	static FCoverSlot* CoverInfoToSlotPtr( FCoverInfo& InSlot );
-	static FCoverSlot* CoverRefToSlotPtr( FCoverReference& InRef );
+    DECLARE_FUNCTION(execGetSlotRotation)
+    {
+        P_FINISH;
+        *static_cast<FRotator*>(Result) = GetSlotRotation();
+    }
 
-	UBOOL FindCoverEdges(const FVector& StartLoc, FVector AxisX, FVector AxisY, FVector AxisZ);
-	INT AddCoverSlot(FVector& SlotLocation, FRotator& SlotRotation, FCoverSlot Slot, INT SlotIdx = -1);
-	void EditorAutoSetup(FVector Direction,FVector *HitL = NULL, FVector *HitN = NULL);
-	void ClearExposedFireLinks();
+    DECLARE_FUNCTION(execIsValidClaim)
+    {
+        P_GET_OBJECT(AController,ChkClaim);
+        P_GET_UBOOL_OPTX(bSkipTeamCheck,FALSE);
+        P_GET_UBOOL_OPTX(bSkipOverlapCheck,FALSE);
+        P_FINISH;
+        *static_cast<UBOOL*>(Result) = IsValidClaim(ChkClaim, bSkipTeamCheck, bSkipOverlapCheck);
+    }
 
-	// called during navmesh generation to link this coverlink into the mesh
-	virtual UBOOL LinkCoverSlotToNavigationMesh(INT SlotIdx, class UNavigationMeshBase* Mesh=NULL);
+    DECLARE_CLASS(ACoverSlotMarker,ANavigationPoint,0,Engine)
+};
 
-	virtual INT FindCoverReference( ACoverLink* TestLink, INT TestSlotIdx, UBOOL bAddIfNotFound = TRUE );
-	virtual UBOOL GetCachedCoverInfo( INT RefIdx, FCoverInfo& out_Info );
-	void FixupLevelCoverReferences();
+class AMantleMarker : public ANavigationPoint
+{
+public:
+    FCoverInfo OwningSlot;
 
-	static FORCEINLINE void FireLinkInteraction_PackSrcType( BYTE SrcType, BYTE& PackedByte )
-	{
-		if( SrcType == CT_MidLevel ) { PackedByte |= (1<<0); }
-	}
-	static FORCEINLINE void FireLinkInteraction_PackSrcAction( BYTE SrcAction, BYTE& PackedByte )
-	{
-		PackedByte |= (SrcAction == CA_LeanLeft  ? (1<<1) :
-					   SrcAction == CA_LeanRight ? (1<<2) :
-					   SrcAction == CA_PopUp     ? (1<<3) :
-													0);
-	}
-	static FORCEINLINE void FireLinkInteraction_PackDestType( BYTE DestType, BYTE& PackedByte )
-	{
-		if( DestType == CT_MidLevel ) { PackedByte |= (1<<4); }
-	}
-	static FORCEINLINE void FireLinkInteraction_PackDestAction( BYTE DestAction, BYTE& PackedByte )
-	{
-		PackedByte |= (DestAction == CA_LeanLeft  ? (1<<5) :
-					   DestAction == CA_LeanRight ? (1<<6) :
-					   DestAction == CA_PopUp     ? (1<<7) :
-													0);
-	}
+    virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
 
-	static FORCEINLINE BYTE FireLinkInteraction_UnpackSrcType( const BYTE PackedByte )
-	{
-		return (PackedByte & (1<<0)) ? CT_MidLevel : CT_Standing;
-	}
-	static FORCEINLINE BYTE FireLinkInteraction_UnpackSrcAction( const BYTE PackedByte )
-	{
-		return (PackedByte & (1<<1)) ? CA_LeanLeft  :
-			   (PackedByte & (1<<2)) ? CA_LeanRight :
-			   (PackedByte & (1<<3)) ? CA_PopUp :
-				CA_Default;
-	}
-	static FORCEINLINE BYTE FireLinkInteraction_UnpackDestType( const BYTE PackedByte )
-	{
-		return (PackedByte & (1<<4)) ? CT_MidLevel : CT_Standing;
-	}
-	static FORCEINLINE BYTE FireLinkInteraction_UnpackDestAction( const BYTE PackedByte )
-	{
-		return (PackedByte & (1<<5)) ? CA_LeanLeft  :
-			   (PackedByte & (1<<6)) ? CA_LeanRight :
-			   (PackedByte & (1<<7)) ? CA_PopUp :
-				CA_Default;
-	}
+    DECLARE_CLASS(AMantleMarker,ANavigationPoint,0,Engine)
 };
 
 class ACoverGroup : public AInfo
@@ -20084,7 +19843,6 @@ public:
 
     DECLARE_CLASS(UCoverSlipReachSpec,UForcedReachSpec,0,Engine)
 	virtual INT CostFor(APawn* P);
-	virtual FVector GetForcedPathSize( class ANavigationPoint* Start, class ANavigationPoint* End, class AScout* Scout );
 };
 
 class UFloorToCeilingReachSpec : public UForcedReachSpec

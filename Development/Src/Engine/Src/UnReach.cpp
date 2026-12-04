@@ -373,26 +373,30 @@ INT USwatTurnReachSpec::CostFor(APawn *P)
 	return Distance + End.Nav()->Cost;
 }
 
-INT UCoverSlipReachSpec::CostFor(APawn *P)
+INT UCoverSlipReachSpec::CostFor(APawn* P)
 {
 	if (!P->bCanCoverSlip)
 	{
 		return UCONST_BLOCKEDPATHCOST;
 	}
-	else
-	{
-		return Super::CostFor(P);
-	}
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return IsBlockedFor(P) ? UCONST_BLOCKEDPATHCOST : Distance + End.Nav()->eventSpecialCost(P, this);
+#else
+	return Super::CostFor(P);
+#endif
 }
 
-FVector UCoverSlipReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigationPoint* End, AScout* Scout )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+FVector UCoverSlipReachSpec::GetForcedPathSize(ANavigationPoint* Start, ANavigationPoint* End, AScout* Scout)
 {
-	if( Scout != NULL )
+	if (Scout != NULL)
 	{
-		return Scout->GetSize(FName(TEXT("Common"),FNAME_Find));
+		return Scout->GetSize(FName(TEXT("Common"), FNAME_Find));
 	}
-	return Super::GetForcedPathSize( Start, End, Scout );
+	return Super::GetForcedPathSize(Start, End, Scout);
 }
+#endif
 
 INT UWallTransReachSpec::CostFor(APawn *P)
 {
@@ -814,9 +818,37 @@ FVector UReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigationPoint
 #endif
 }
 
-FVector UMantleReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigationPoint* End, AScout* Scout )
+FVector UMantleReachSpec::GetForcedPathSize(ANavigationPoint* Start, ANavigationPoint* End, AScout* Scout)
 {
-	return Super::GetForcedPathSize(Start,End,Scout);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	ACoverSlotMarker* Source = Cast<ACoverSlotMarker>(Start);
+	ACoverSlotMarker* Target = Cast<ACoverSlotMarker>(End);
+	if (Source != NULL && Target != NULL)
+	{
+		const FVector SourceLocation = Source->GetSlotLocation();
+		const FVector TargetLocation = Target->GetSlotLocation();
+		const FLOAT MidHeight = Source->OwningSlot.Link->MidHeight;
+		FVector Size(-1.f, -1.f, 0.f);
+		for (INT Index = Scout->PathSizes.Num() - 1; Index >= 0; --Index)
+		{
+			const FPathSizeInfo& PathSize = Scout->PathSizes(Index);
+			FCheckResult Hit;
+			if (GWorld->SingleLineCheck(Hit, Source,
+				SourceLocation + FVector(0.f, 0.f, MidHeight + PathSize.Radius), TargetLocation,
+				TRACE_World | TRACE_StopAtAnyHit | TRACE_ComplexCollision, FVector(PathSize.Radius))
+				&& !Hit.bStartPenetrating)
+			{
+				Size.X = Max(Size.X, PathSize.Radius);
+				Size.Y = Max(Size.Y, PathSize.Height);
+			}
+		}
+		if (Size.X >= 0.f)
+		{
+			return Size;
+		}
+	}
+#endif
+	return Super::GetForcedPathSize(Start, End, Scout);
 }
 
 void UMantleReachSpec::ReInitialize()

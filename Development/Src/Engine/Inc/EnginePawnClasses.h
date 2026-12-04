@@ -679,7 +679,11 @@ public:
 #endif
 
     virtual UBOOL IsAliveAndWell() const;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    virtual FVector GetCoverDestinationOffset(class AActor* GoalActor);
+#else
     virtual FVector AdjustDestination(class AActor* GoalActor,FVector Dest=FVector(EC_EventParm));
+#endif
     UBOOL ValidAnchor();
     virtual UBOOL SuggestJumpVelocity(FVector& JumpVelocity,FVector Destination,FVector Start,UBOOL bRequireFallLanding=FALSE);
     virtual FLOAT GetFallDuration();
@@ -849,6 +853,7 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsAliveAndWell();
     }
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execAdjustDestination)
     {
         P_GET_OBJECT(AActor,GoalActor);
@@ -856,6 +861,7 @@ public:
         P_FINISH;
         *(FVector*)Result=this->AdjustDestination(GoalActor,Dest);
     }
+#endif
     DECLARE_FUNCTION(execValidAnchor)
     {
         P_FINISH;
@@ -1976,7 +1982,9 @@ AUTOGENERATE_FUNCTION(APawn,-1,execIsValidEnemyTargetFor);
 AUTOGENERATE_FUNCTION(APawn,-1,execGetFallDuration);
 AUTOGENERATE_FUNCTION(APawn,-1,execSuggestJumpVelocity);
 AUTOGENERATE_FUNCTION(APawn,-1,execValidAnchor);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(APawn,-1,execAdjustDestination);
+#endif
 AUTOGENERATE_FUNCTION(APawn,-1,execIsAliveAndWell);
 AUTOGENERATE_FUNCTION(APawn,-1,execMAT_SetSkelControlStrength);
 AUTOGENERATE_FUNCTION(APawn,-1,execMAT_SetSkelControlScale);
@@ -2054,7 +2062,9 @@ FNativeFunctionLookup GEngineAPawnNatives[] =
 	MAP_NATIVE(APawn, execGetFallDuration)
 	MAP_NATIVE(APawn, execSuggestJumpVelocity)
 	MAP_NATIVE(APawn, execValidAnchor)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(APawn, execAdjustDestination)
+#endif
 	MAP_NATIVE(APawn, execIsAliveAndWell)
 	MAP_NATIVE(APawn, execMAT_SetSkelControlStrength)
 	MAP_NATIVE(APawn, execMAT_SetSkelControlScale)

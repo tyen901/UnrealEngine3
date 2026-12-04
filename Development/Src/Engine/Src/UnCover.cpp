@@ -7,6 +7,1175 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#include "UnPath.h"
+
+IMPLEMENT_CLASS(ACoverLink);
+IMPLEMENT_CLASS(ACoverSlotMarker);
+IMPLEMENT_CLASS(AMantleMarker);
+
+static_assert(sizeof(FCoverReference) == 0x1c);
+static_assert(sizeof(FFireLink) == 0x30);
+static_assert(sizeof(FExposedLink) == 0x18);
+static_assert(sizeof(FCoverSlot) == 0xd8);
+static_assert(offsetof(FCoverSlot, LocationOffset) == 0x08);
+static_assert(offsetof(FCoverSlot, OverlapClaims) == 0xb4);
+static_assert(offsetof(FCoverSlot, SlotMarker) == 0xd4);
+static_assert(sizeof(ACoverLink) == 0x3a8);
+static_assert(offsetof(ACoverLink, Slots) == 0x314);
+static_assert(offsetof(ACoverLink, Claims) == 0x320);
+static_assert(sizeof(ACoverSlotMarker) == 0x31c);
+static_assert(offsetof(ACoverSlotMarker, OwningSlot) == 0x314);
+static_assert(sizeof(AMantleMarker) == 0x31c);
+static_assert(offsetof(AMantleMarker, OwningSlot) == 0x314);
+
+namespace
+{
+	INT CoverOverlapDepth;
+
+	struct FCoverNative
+	{
+		const TCHAR* Name;
+		Native Function;
+	};
+
+	template<SIZE_T N>
+	const Native* FindCoverNative(const FCoverNative (&Entries)[N], const TCHAR* Name)
+	{
+		for (const FCoverNative& Entry : Entries)
+		{
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
+		}
+		return NULL;
+	}
+
+	const Native* FindCoverLinkNative(const TCHAR* Name)
+	{
+		static const FCoverNative Entries[] =
+		{
+			{ TEXT("intACoverLinkexecAddCoverSlot"), static_cast<Native>(&ACoverLink::execAddCoverSlot) },
+			{ TEXT("intACoverLinkexecIsEnabled"), static_cast<Native>(&ACoverLink::execIsEnabled) },
+			{ TEXT("intACoverLinkexecAutoAdjustSlot"), static_cast<Native>(&ACoverLink::execAutoAdjustSlot) },
+			{ TEXT("intACoverLinkexecGetSlotActions"), static_cast<Native>(&ACoverLink::execGetSlotActions) },
+			{ TEXT("intACoverLinkexecHasFireLinkTo"), static_cast<Native>(&ACoverLink::execHasFireLinkTo) },
+			{ TEXT("intACoverLinkexecGetFireLinkTo"), static_cast<Native>(&ACoverLink::execGetFireLinkTo) },
+			{ TEXT("intACoverLinkexecIsRightEdgeSlot"), static_cast<Native>(&ACoverLink::execIsRightEdgeSlot) },
+			{ TEXT("intACoverLinkexecIsLeftEdgeSlot"), static_cast<Native>(&ACoverLink::execIsLeftEdgeSlot) },
+			{ TEXT("intACoverLinkexecIsEdgeSlot"), static_cast<Native>(&ACoverLink::execIsEdgeSlot) },
+			{ TEXT("intACoverLinkexecFindSlots"), static_cast<Native>(&ACoverLink::execFindSlots) },
+			{ TEXT("intACoverLinkexecIsValidClaim"), static_cast<Native>(&ACoverLink::execIsValidClaim) },
+			{ TEXT("intACoverLinkexecIsExposedTo"), static_cast<Native>(&ACoverLink::execIsExposedTo) },
+			{ TEXT("intACoverLinkexecGetSlotFireLocation"), static_cast<Native>(&ACoverLink::execGetSlotFireLocation) },
+			{ TEXT("intACoverLinkexecGetSlotMarker"), static_cast<Native>(&ACoverLink::execGetSlotMarker) },
+			{ TEXT("intACoverLinkexecGetSlotViewPoint"), static_cast<Native>(&ACoverLink::execGetSlotViewPoint) },
+			{ TEXT("intACoverLinkexecGetSlotRotation"), static_cast<Native>(&ACoverLink::execGetSlotRotation) },
+			{ TEXT("intACoverLinkexecGetSlotLocation"), static_cast<Native>(&ACoverLink::execGetSlotLocation) },
+		};
+		return FindCoverNative(Entries, Name);
+	}
+
+	const Native* FindCoverSlotMarkerNative(const TCHAR* Name)
+	{
+		static const FCoverNative Entries[] =
+		{
+			{ TEXT("intACoverSlotMarkerexecIsValidClaim"), static_cast<Native>(&ACoverSlotMarker::execIsValidClaim) },
+			{ TEXT("intACoverSlotMarkerexecGetSlotRotation"), static_cast<Native>(&ACoverSlotMarker::execGetSlotRotation) },
+			{ TEXT("intACoverSlotMarkerexecGetSlotLocation"), static_cast<Native>(&ACoverSlotMarker::execGetSlotLocation) },
+		};
+		return FindCoverNative(Entries, Name);
+	}
+}
+
+void InitializeRetailCoverLinkRegistrant(INT& Lookup)
+{
+	ACoverLink::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindCoverLinkNative);
+}
+
+void InitializeRetailCoverSlotMarkerRegistrant(INT& Lookup)
+{
+	ACoverSlotMarker::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindCoverSlotMarkerNative);
+}
+
+
+#if WITH_EDITOR
+void ACoverLink::CheckForErrors()
+{
+	for (INT Index = 0; Index < Slots.Num(); ++Index)
+	{
+		if (Slots(Index).CoverType == CT_None)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this,
+				*FString::Printf(TEXT("%s Slot %d has not CoverType"), *GetName(), Index), TEXT(""));
+		}
+	}
+}
+
+void ACoverLink::PostEditChangeProperty(FPropertyChangedEvent& Event)
+{
+	Super::PostEditChangeProperty(Event);
+	if (Event.Property != NULL && Event.Property->GetFName() == FName(TEXT("ForceCoverType"), FNAME_Find))
+	{
+		for (INT Index = 0; Index < Slots.Num(); ++Index)
+		{
+			AutoAdjustSlot(Index, TRUE);
+		}
+	}
+}
+
+INT ACoverLink::AddMyMarker(AActor* ScoutActor)
+{
+	AScout* Scout = Cast<AScout>(ScoutActor);
+	INT MantleCount = 0;
+	for (INT Index = 0; Index < Slots.Num(); ++Index)
+	{
+		FCoverSlot& Slot = Slots(Index);
+		const FVector Position = GetSlotLocation(Index);
+		const FRotator Facing = GetSlotRotation(Index);
+		Slot.SlotMarker = Cast<ACoverSlotMarker>(GWorld->SpawnActor(ACoverSlotMarker::StaticClass(),
+			NAME_None, Position, Facing, NULL, TRUE, FALSE, this));
+		if (Slot.SlotMarker != NULL)
+		{
+			Slot.SlotMarker->OwningSlot = FCoverInfo(this, Index);
+		}
+		if (Slot.bAllowClimbUp && Slot.bAllowPopup)
+		{
+			FVector Spot = Position + Facing.Vector() * 64.f + FVector(0.f, 0.f, 64.f);
+			if (Scout->FindSpot(Scout->GetSize(FName(TEXT("Human"), FNAME_Find)), Spot))
+			{
+				AMantleMarker* Mantle = CastChecked<AMantleMarker>(GWorld->SpawnActor(AMantleMarker::StaticClass(),
+					NAME_None, Spot, Facing, NULL, TRUE, FALSE, this));
+				Mantle->OwningSlot = FCoverInfo(this, Index);
+				++MantleCount;
+			}
+		}
+	}
+	return Slots.Num() + MantleCount;
+}
+
+void ACoverSlotMarker::addReachSpecs(AScout* Scout, UBOOL bOnlyChanged)
+{
+	if (OwningSlot.Link != NULL && OwningSlot.Link->GetSlotMarker(OwningSlot.SlotIdx) == this)
+	{
+		OwningSlot.Link->FindBase();
+		Super::addReachSpecs(Scout, FALSE);
+	}
+	else
+	{
+		GWorld->DestroyActor(this, FALSE, TRUE);
+	}
+}
+#endif
+
+FVector ACoverLink::GetDestination(AController* Controller)
+{
+	return Controller != NULL && Controller->Pawn != NULL
+		? Location + Controller->Pawn->GetCoverDestinationOffset(this) : Location;
+}
+
+void ACoverLink::GetActorReferences(TArray<FActorReference*>& ActorRefs, UBOOL bIsRemovingLevel)
+{
+	Super::GetActorReferences(ActorRefs, bIsRemovingLevel);
+	const auto AddReferences = [&](auto& Entries, auto SelectReference)
+	{
+		for (INT Index = 0; Index < Entries.Num(); ++Index)
+		{
+			FActorReference& Ref = SelectReference(Entries(Index));
+			if ((Ref.Actor != NULL) == (bIsRemovingLevel != FALSE))
+			{
+				ActorRefs.AddItem(&Ref);
+			}
+		}
+	};
+	const auto CoverRef = [](FCoverReference& Ref) -> FActorReference& { return Ref; };
+	for (INT Index = 0; Index < Slots.Num(); ++Index)
+	{
+		FCoverSlot& Slot = Slots(Index);
+		if (Slot.MantleTarget.Guid.IsValid())
+		{
+			ActorRefs.AddItem(&Slot.MantleTarget);
+		}
+		AddReferences(Slot.TurnTarget, CoverRef);
+		AddReferences(Slot.SlipTarget, CoverRef);
+		AddReferences(Slot.FireLinks, [](FFireLink& Link) -> FActorReference& { return Link.TargetMarker; });
+		AddReferences(Slot.ExposedFireLinks, [](FExposedLink& Link) -> FActorReference& { return Link.TargetMarker; });
+		AddReferences(Slot.OverlapClaims, CoverRef);
+		AddReferences(Slot.DangerLinks, [](FDangerLink& Link) -> FActorReference& { return Link.DangerNav; });
+	}
+}
+
+UBOOL ACoverSlotMarker::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance)
+{
+	const ACoverSlotMarker* Marker = Cast<ACoverSlotMarker>(Nav);
+	if (Marker != NULL && OwningSlot.Link == Marker->OwningSlot.Link)
+	{
+		if (appStricmp(GGameName, TEXT("War")) == 0 || appStricmp(GGameName, TEXT("Td")) == 0
+			|| OwningSlot.Link->bCircular)
+		{
+			return FALSE;
+		}
+		const ACoverLink& Link = *OwningSlot.Link;
+		const INT Distance = Abs(OwningSlot.SlotIdx - Marker->OwningSlot.SlotIdx);
+		if (Distance != 1 && !(Link.bLooped &&
+			(Distance == Link.Slots.Num() - 1 || (OwningSlot.SlotIdx == 0 && Marker->OwningSlot.SlotIdx == 0))))
+		{
+			return FALSE;
+		}
+	}
+	return Super::CanConnectTo(Nav, bCheckDistance);
+}
+
+UBOOL ACoverSlotMarker::ShouldBeBased()
+{
+	return FALSE;
+}
+
+UBOOL AMantleMarker::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance)
+{
+	const ACoverSlotMarker* Marker = Cast<ACoverSlotMarker>(Nav);
+	if (Marker != NULL && Marker->OwningSlot == OwningSlot)
+	{
+		return FALSE;
+	}
+	return Super::CanConnectTo(Nav, bCheckDistance);
+}
+
+ACoverSlotMarker* ACoverLink::GetSlotMarker(INT SlotIdx)
+{
+	return Slots.IsValidIndex(SlotIdx) ? Slots(SlotIdx).SlotMarker : NULL;
+}
+
+FVector ACoverLink::GetSlotLocation(INT SlotIdx, UBOOL bForceUseOffset)
+{
+	if (!Slots.IsValidIndex(SlotIdx))
+	{
+		return Location;
+	}
+
+	const FCoverSlot& Slot = Slots(SlotIdx);
+	if (GIsGame && !bForceUseOffset && Slot.SlotMarker != NULL)
+	{
+		return Slot.SlotMarker->Location;
+	}
+	return Location + FRotationMatrix(Rotation).TransformFVector(Slot.LocationOffset);
+}
+
+FRotator ACoverLink::GetSlotRotation(INT SlotIdx, UBOOL bForceUseOffset)
+{
+	if (!Slots.IsValidIndex(SlotIdx))
+	{
+		return Rotation;
+	}
+
+	const FCoverSlot& Slot = Slots(SlotIdx);
+	if (GIsGame && !bForceUseOffset && Slot.SlotMarker != NULL)
+	{
+		return Slot.SlotMarker->Rotation;
+	}
+	return FRotator(Rotation.Quaternion() * Slot.RotationOffset.Quaternion());
+}
+
+FVector ACoverSlotMarker::GetSlotLocation()
+{
+	return OwningSlot.Link != NULL ? OwningSlot.Link->GetSlotLocation(OwningSlot.SlotIdx) : FVector(0.0f);
+}
+
+FRotator ACoverSlotMarker::GetSlotRotation()
+{
+	return OwningSlot.Link != NULL ? OwningSlot.Link->GetSlotRotation(OwningSlot.SlotIdx) : FRotator(0, 0, 0);
+}
+
+FVector ACoverLink::GetSlotFireLocation(INT SlotIdx, BYTE Action)
+{
+	const FCoverSlot& Slot = Slots(SlotIdx);
+	return Action == CA_LeanRight ? Slot.FireRightPos : Slot.FireLeftPos;
+}
+
+UBOOL ACoverLink::IsExposedTo(INT SlotIdx, FCoverInfo ChkSlot, FLOAT& out_ExposedScale)
+{
+	if (ChkSlot.Link == NULL || !ChkSlot.Link->Slots.IsValidIndex(ChkSlot.SlotIdx))
+	{
+		return FALSE;
+	}
+
+	const TArray<FExposedLink>& Links = ChkSlot.Link->Slots(ChkSlot.SlotIdx).ExposedFireLinks;
+	for (INT Index = 0; Index < Links.Num(); ++Index)
+	{
+		const FExposedLink& Link = Links(Index);
+		const ACoverSlotMarker* Marker = Cast<ACoverSlotMarker>(Link.TargetMarker.Actor);
+		if (Marker != NULL && Marker->OwningSlot.Link == this && Marker->OwningSlot.SlotIdx == SlotIdx)
+		{
+			out_ExposedScale *= Link.ExposedScale;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL ACoverLink::IsEnabled()
+{
+	if (!bDisabled)
+	{
+		for (INT Index = 0; Index < Slots.Num(); ++Index)
+		{
+			if (Slots(Index).bEnabled)
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+UBOOL ACoverLink::IsValidClaim(AController* ChkClaim, INT SlotIdx, UBOOL bSkipTeamCheck, UBOOL bSkipOverlapCheck)
+{
+	ACoverSlotMarker* Marker = Slots(SlotIdx).SlotMarker;
+	return Marker != NULL && Marker->IsValidClaim(ChkClaim, bSkipTeamCheck, bSkipOverlapCheck);
+}
+
+UBOOL ACoverLink::IsOverlapSlotClaimed(AController* ChkClaim, INT SlotIdx, UBOOL bSkipTeamCheck)
+{
+	TGuardValue<INT> OverlapDepth(CoverOverlapDepth, CoverOverlapDepth + 1);
+	const TArray<FCoverReference>& OverlapClaims = Slots(SlotIdx).OverlapClaims;
+	for (INT Index = 0; Index < OverlapClaims.Num(); ++Index)
+	{
+		const FCoverReference& Ref = OverlapClaims(Index);
+		if (ACoverLink* Link = Cast<ACoverLink>(Ref.Actor))
+		{
+			ACoverSlotMarker* Marker = Link->Slots(Ref.SlotIdx).SlotMarker;
+			if (Marker == NULL || !Marker->IsValidClaim(ChkClaim, bSkipTeamCheck, TRUE))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+UBOOL ACoverSlotMarker::IsValidClaim(AController* ChkClaim, UBOOL bSkipTeamCheck, UBOOL bSkipOverlapCheck)
+{
+	ACoverLink* Link = OwningSlot.Link;
+	if (Link == NULL || !Link->IsEnabled() || ChkClaim == NULL || !Link->Slots(OwningSlot.SlotIdx).bEnabled)
+	{
+		return CoverOverlapDepth > 0;
+	}
+
+	AController* Owner = Link->Slots(OwningSlot.SlotIdx).SlotOwner;
+	if ((Owner != NULL && Owner != ChkClaim && !Owner->bDeleteMe) || bBlocked)
+	{
+		if (ChkClaim->GetAPlayerController() == NULL || (Owner != NULL && Owner->GetAPlayerController() != NULL))
+		{
+			return FALSE;
+		}
+	}
+
+	if (ChkClaim->Pawn != NULL && !bSkipTeamCheck)
+	{
+		for (INT Index = 0; Index < Link->Claims.Num();)
+		{
+			const AController* Other = Link->Claims(Index);
+			if (Other == NULL)
+			{
+				Link->Claims.Remove(Index);
+				continue;
+			}
+			const APawn* OtherPawn = Other->Pawn;
+			if (OtherPawn != NULL && !OtherPawn->bDeleteMe
+				&& OtherPawn->PlayerReplicationInfo != NULL && ChkClaim->Pawn->PlayerReplicationInfo != NULL
+				&& OtherPawn->PlayerReplicationInfo->Team != ChkClaim->Pawn->PlayerReplicationInfo->Team)
+			{
+				return FALSE;
+			}
+			++Index;
+		}
+	}
+
+	return bSkipOverlapCheck || !Link->IsOverlapSlotClaimed(ChkClaim, OwningSlot.SlotIdx, bSkipTeamCheck);
+}
+
+UBOOL ACoverLink::IsEdgeSlot(INT SlotIdx, UBOOL bIgnoreLeans)
+{
+	return !bCircular && !bLooped && (IsLeftEdgeSlot(SlotIdx, bIgnoreLeans) || IsRightEdgeSlot(SlotIdx, bIgnoreLeans));
+}
+
+UBOOL ACoverLink::IsLeftEdgeSlot(INT SlotIdx, UBOOL bIgnoreLeans)
+{
+	return !bCircular && !bLooped
+		&& (SlotIdx == 0 || !Slots(SlotIdx - 1).bEnabled
+			|| (!bIgnoreLeans && Slots(SlotIdx - 1).CoverType > Slots(SlotIdx).CoverType));
+}
+
+UBOOL ACoverLink::IsRightEdgeSlot(INT SlotIdx, UBOOL bIgnoreLeans)
+{
+	return !bCircular && !bLooped
+		&& (SlotIdx == Slots.Num() - 1 || !Slots(SlotIdx + 1).bEnabled
+			|| (!bIgnoreLeans && Slots(SlotIdx + 1).CoverType > Slots(SlotIdx).CoverType));
+}
+
+void ACoverLink::GetSlotActions(INT SlotIdx, TArray<BYTE>& Actions)
+{
+	if (Slots.IsValidIndex(SlotIdx))
+	{
+		const FCoverSlot& Slot = Slots(SlotIdx);
+		if (Slot.bLeanRight)
+		{
+			Actions.AddItem(CA_PeekRight);
+		}
+		if (Slot.bLeanLeft)
+		{
+			Actions.AddItem(CA_PeekLeft);
+		}
+		if (Slot.CoverType == CT_MidLevel && Slot.bAllowPopup)
+		{
+			Actions.AddItem(CA_PeekUp);
+		}
+	}
+}
+
+FVector ACoverLink::GetSlotViewPoint(INT SlotIdx, BYTE Type, BYTE Action)
+{
+	if (!Slots.IsValidIndex(SlotIdx))
+	{
+		return Location;
+	}
+
+	const FCoverSlot& Slot = Slots(SlotIdx);
+	FVector Point = GetSlotLocation(SlotIdx);
+	if (Type == CT_None)
+	{
+		Type = Slot.CoverType;
+	}
+	const FVector& LeanOffset = Type == CT_Standing ? StandingLeanOffset : CrouchLeanOffset;
+	if (Action == CA_Default)
+	{
+		Point.Z += LeanOffset.Z;
+		return Point;
+	}
+
+	FVector X, Y, Z;
+	FRotationMatrix(GetSlotRotation(SlotIdx)).GetAxes(X, Y, Z);
+	switch (Action)
+	{
+	case CA_LeanLeft:
+	case CA_StepLeft:
+	case CA_BlindLeft:
+	case CA_PeekLeft:
+	{
+		const FVector Delta = X * LeanOffset.X - Y * LeanOffset.Y + Z * LeanOffset.Z;
+		return FVector(Slot.FireLeftPos.X + Delta.X, Slot.FireLeftPos.Y + Delta.Y, Point.Z + Delta.Z);
+	}
+	case CA_LeanRight:
+	case CA_StepRight:
+	case CA_BlindRight:
+	case CA_PeekRight:
+	{
+		const FVector Delta = X * LeanOffset.X + Y * LeanOffset.Y + Z * LeanOffset.Z;
+		return FVector(Slot.FireRightPos.X + Delta.X, Slot.FireRightPos.Y + Delta.Y, Point.Z + Delta.Z);
+	}
+	case CA_PopUp:
+	case CA_BlindUp:
+	case CA_PeekUp:
+		if (Type == CT_MidLevel)
+		{
+			Point += X * PopupOffset.X + Y * PopupOffset.Y + Z * PopupOffset.Z;
+		}
+		break;
+	}
+	return Point;
+}
+
+UBOOL ACoverLink::FindSlots(FVector CheckLocation, FLOAT MaxDistance, INT& LeftSlotIdx, INT& RightSlotIdx)
+{
+	LeftSlotIdx = INDEX_NONE;
+	RightSlotIdx = INDEX_NONE;
+
+	const FRotationMatrix SlotRotation(Rotation);
+	for (INT Index = 0; Index + 1 < Slots.Num(); ++Index)
+	{
+		const FCoverSlot& LeftSlot = Slots(Index);
+		const FCoverSlot& RightSlot = Slots(Index + 1);
+		FVector Left = Location + SlotRotation.TransformFVector(LeftSlot.LocationOffset);
+		FVector Right = Location + SlotRotation.TransformFVector(RightSlot.LocationOffset);
+		if (Index == 0)
+		{
+			Left += (Left - Right).SafeNormal() * AlignDist;
+		}
+		if (Index + 2 == Slots.Num())
+		{
+			Right += (Right - Left).SafeNormal() * AlignDist;
+		}
+
+		const FVector Segment = Right - Left;
+		const FVector Direction = Segment.SafeNormal();
+		const FLOAT Along = (CheckLocation - Left) | Direction;
+		const FLOAT Fraction = Along / Segment.Size();
+		if (!(Fraction < 0.5f ? LeftSlot.bEnabled : RightSlot.bEnabled))
+		{
+			continue;
+		}
+		if (((Left - CheckLocation).SafeNormal() | -Direction) > 0.0f
+			&& ((Right - CheckLocation).SafeNormal() | Direction) > 0.0f
+			&& (Left + Direction * Along - CheckLocation).Size() <= MaxDistance)
+		{
+			LeftSlotIdx = Index;
+			RightSlotIdx = Index + 1;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UBOOL ACoverLink::HasFireLinkTo(INT SlotIdx, const FCoverInfo& ChkCover, UBOOL bAllowFallbackLinks)
+{
+	const ACoverSlotMarker* Marker = ChkCover.Link->GetSlotMarker(ChkCover.SlotIdx);
+	const TArray<FFireLink>& Links = Slots(SlotIdx).FireLinks;
+	for (INT Index = 0; Index < Links.Num(); ++Index)
+	{
+		const FFireLink& Link = Links(Index);
+		if (Link.TargetMarker.Actor == Marker && (bAllowFallbackLinks || !Link.bFallbackLink))
+		{
+			return Link.Items.Num() > 0;
+		}
+	}
+	return FALSE;
+}
+
+
+namespace
+{
+	BYTE ProbeCoverHeight(ACoverLink& Link, INT SlotIdx)
+	{
+		const FCoverSlot& Slot = Link.Slots(SlotIdx);
+		const FVector Ground = Link.GetSlotLocation(SlotIdx) - FVector(0.f, 0.f, Link.GetCylinderExtent().Z);
+		const FVector Forward = (Link.Rotation + Slot.RotationOffset).Vector() * (4.f * Link.AlignDist);
+		const INT Heights[] = { Link.LowCover.Low, Link.LowCover.High, Link.MediumCover.Low, Link.MediumCover.High };
+		UBOOL Hits[ARRAY_COUNT(Heights)];
+		FCheckResult Hit;
+		for (INT Index = 0; Index < ARRAY_COUNT(Heights); ++Index)
+		{
+			const FVector Start = Ground + FVector(0.f, 0.f, FLOAT(Heights[Index]) + 1.f);
+			Hits[Index] = !GWorld->SingleLineCheck(Hit, &Link, Start + Forward, Start, TRACE_World, FVector(1.f));
+		}
+
+		if (Hits[3])
+		{
+			return CT_Standing;
+		}
+		if (Hits[2])
+		{
+			return CT_MidLevel;
+		}
+		return Hits[0] && !Hits[1] ? CT_Low : CT_None;
+	}
+
+	void AlignSlotWithWall(ACoverLink& Link, INT SlotIdx)
+	{
+		FCoverSlot& Slot = Link.Slots(SlotIdx);
+		const FRotationMatrix ActorRotation(Link.Rotation);
+		FVector SlotPosition = Link.GetSlotLocation(SlotIdx);
+		const FLOAT ScanDistance = 4.f * Link.AlignDist;
+		const FVector Start = SlotPosition - FVector(0.f, 0.f, Link.GetCylinderExtent().Z * 0.2f);
+		const FVector Facing = Link.GetSlotRotation(SlotIdx).Vector();
+		FRotator TestRotation = Link.Rotation + Slot.RotationOffset;
+		FCheckResult Hit;
+		FCheckResult BestHit;
+		FLOAT BestRating = 0.f;
+		INT Angle = 0;
+		for (INT Index = 0; Index < 128; ++Index)
+		{
+			Angle += Index * 512;
+			TestRotation.Yaw += Angle;
+			if (!GWorld->SingleLineCheck(Hit, &Link, Start + TestRotation.Vector() * ScanDistance,
+				Start, TRACE_World, FVector(1.f)))
+			{
+				FLOAT Rating = 1.f - (Hit.Location - SlotPosition).Size2D() / ScanDistance - (Hit.Normal | Facing) * 0.5f;
+				if (Cast<ABlockingVolume>(Hit.Actor) != NULL)
+				{
+					Rating *= 1.25f;
+				}
+				if (Rating > 0.f && (BestHit.Actor == NULL || BestRating < Rating))
+				{
+					BestHit = Hit;
+					BestRating = Rating;
+				}
+			}
+		}
+
+		if (BestHit.Actor != NULL)
+		{
+			FRotator Alignment = Link.Rotation + Slot.RotationOffset;
+			Alignment.Yaw = (-BestHit.Normal).Rotation().Yaw;
+			FVector Forward, Side, Up;
+			FRotationMatrix(Alignment).GetAxes(Forward, Side, Up);
+			const FVector RightStart = SlotPosition + Side * 32.f;
+			const FVector LeftStart = SlotPosition - Side * 32.f;
+			FCheckResult RightHit, LeftHit;
+			if (!GWorld->SingleLineCheck(RightHit, &Link, RightStart + Forward * ScanDistance, RightStart,
+				TRACE_World, FVector(1.f))
+				&& !GWorld->SingleLineCheck(LeftHit, &Link, LeftStart + Forward * ScanDistance, LeftStart,
+					TRACE_World, FVector(1.f)))
+			{
+				Alignment.Yaw = (-(RightHit.Normal + LeftHit.Normal)).Rotation().Yaw;
+			}
+			Slot.RotationOffset = Alignment - Link.Rotation;
+			const FVector Direction = Alignment.Vector();
+			if (!GWorld->SingleLineCheck(Hit, &Link, SlotPosition + Direction * ScanDistance, SlotPosition,
+				TRACE_World, FVector(1.f)))
+			{
+				Slot.LocationOffset = ActorRotation.InverseTransformFVectorNoScale(
+					Hit.Location - Direction * Link.AlignDist - Link.Location);
+				SlotPosition = Link.GetSlotLocation(SlotIdx);
+			}
+
+			const FLOAT HalfHeight = Link.CylinderComponent->CollisionHeight;
+			const FVector ScoutExtent(Link.AlignDist, Link.AlignDist, HalfHeight * 0.5f);
+			FVector Placement = SlotPosition + FVector(0.f, 0.f, 8.f);
+			UBOOL bFits = FALSE;
+			for (INT Attempt = 0; Attempt < 16 && !bFits; ++Attempt)
+			{
+				const FVector Original = Placement;
+				bFits = GWorld->FindSpot(ScoutExtent, Placement, FALSE);
+				if (!bFits)
+				{
+					Placement = Original - Direction * 4.f;
+				}
+			}
+
+			if (!GWorld->SingleLineCheck(Hit, &Link, Placement + Direction * ScanDistance,
+				Placement, TRACE_World, FVector(1.f)))
+			{
+				const FLOAT WallDistance = (Placement - Hit.Location).Size();
+				const FVector AdjustedSource = SlotPosition + Direction * (Link.AlignDist - WallDistance);
+				if (!GWorld->SingleLineCheck(Hit, &Link, AdjustedSource, Placement, TRACE_World, FVector(1.f)))
+				{
+					Placement = Hit.Location;
+				}
+				else
+				{
+					Placement = AdjustedSource;
+				}
+			}
+
+			const FVector Down(0.f, 0.f, ScanDistance);
+			if (!GWorld->SingleLineCheck(Hit, &Link, Placement - Down, Placement,
+				TRACE_World, FVector(Link.AlignDist, Link.AlignDist, 1.f)))
+			{
+				if (bFits && Placement.Z != Hit.Location.Z)
+				{
+					Placement.Z = Hit.Location.Z + HalfHeight;
+				}
+				else if (!GWorld->SingleLineCheck(Hit, &Link, Placement - Down, Placement, TRACE_World, FVector(1.f)))
+				{
+					Placement.Z = Hit.Location.Z + HalfHeight;
+				}
+			}
+
+			Slot.LocationOffset = ActorRotation.InverseTransformFVectorNoScale(Placement - Link.Location);
+			const FVector Positioned = Link.GetSlotLocation(SlotIdx);
+			if (!GWorld->SingleLineCheck(Hit, &Link, Positioned + Direction * ScanDistance, Positioned,
+				TRACE_World, FVector(1.f)))
+			{
+				Slot.LocationOffset = ActorRotation.InverseTransformFVectorNoScale(
+					Hit.Location - Direction * Link.AlignDist - Link.Location);
+			}
+		}
+
+		Slot.RotationOffset.Pitch = 0;
+		Slot.RotationOffset.Roll = 0;
+	}
+
+	UBOOL FindCoverCorner(ACoverLink& Link, INT SlotIdx, const FVector& Side, FVector& OutCorner)
+	{
+		const FCoverSlot& Slot = Link.Slots(SlotIdx);
+		FLOAT Height;
+		switch (Slot.CoverType)
+		{
+		case CT_Standing:
+			Height = (Link.MediumCover.Low + Link.MediumCover.High) * 0.5f;
+			break;
+		case CT_MidLevel:
+			Height = (Link.LowCover.Low + Link.LowCover.High) * 0.5f;
+			break;
+		default:
+			return FALSE;
+		}
+
+		const FVector Position = Link.GetSlotLocation(SlotIdx);
+		const FVector Start = Position + FVector(0.f, 0.f, Height - Link.GetCylinderExtent().Z);
+		const FVector Forward = (Link.Rotation + Slot.RotationOffset).Vector() * 70.f;
+		FCheckResult Hit;
+		for (INT Distance = 0; Distance < 200; ++Distance)
+		{
+			const FVector Point = Start + Side * FLOAT(Distance);
+			if (GWorld->SingleLineCheck(Hit, &Link, Point + Forward, Point, TRACE_World, FVector(0.f)))
+			{
+				OutCorner = FVector(Point.X, Point.Y, Position.Z);
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void UpdateCornerFireLocations(ACoverLink& Link, INT SlotIdx)
+	{
+		FCoverSlot& Slot = Link.Slots(SlotIdx);
+		const FVector Position = Link.GetSlotLocation(SlotIdx);
+		const FVector Left = (Link.Rotation + Slot.RotationOffset + FRotator(0, -16384, 0)).Vector();
+		for (INT Side = 0; Side < 2; ++Side)
+		{
+			if (Link.Slots.Num() > 1 && SlotIdx != (Side == 0 ? 0 : Link.Slots.Num() - 1))
+			{
+				continue;
+			}
+			const FVector Direction = Side == 0 ? Left : -Left;
+			FVector Corner;
+			FVector& FirePosition = Side == 0 ? Slot.FireLeftPos : Slot.FireRightPos;
+			FirePosition = Position;
+			if (FindCoverCorner(Link, SlotIdx, Direction, Corner))
+			{
+				FirePosition += Direction * (((Corner - Position) | Direction) - Link.FireFromCornerDist);
+			}
+		}
+		Slot.FireLeftOffset = (Slot.FireLeftPos - Position) | Left;
+		Slot.FireRightOffset = (Position - Slot.FireRightPos) | Left;
+	}
+
+	void UpdateCoverLeans(ACoverLink& Link, INT SlotIdx)
+	{
+		FCoverSlot& Slot = Link.Slots(SlotIdx);
+		Slot.bLeanLeft = Slot.bLeanRight = FALSE;
+		if (Slot.LeanTraceDist <= 0.f)
+		{
+			Slot.LeanTraceDist = 200.f;
+		}
+		if (Slot.CoverType == CT_Low)
+		{
+			return;
+		}
+
+		const FVector Start = Link.GetSlotLocation(SlotIdx)
+			+ FVector(0.f, 0.f, FLOAT(Link.SideOffsetTraceHeight) - Link.GetCylinderExtent().Z);
+		const FVector Forward = Link.GetSlotRotation(SlotIdx).Vector() * Slot.LeanTraceDist;
+		const auto HasClearance = [&](BYTE Action)
+		{
+			FCheckResult Hit;
+			const FVector View = Link.GetSlotViewPoint(SlotIdx, CT_None, Action);
+			return GWorld->SingleLineCheck(Hit, &Link, View, Start, TRACE_World, FVector(1.f))
+				&& GWorld->SingleLineCheck(Hit, &Link, View + Forward, View, TRACE_World, FVector(1.f));
+		};
+		if (Link.IsLeftEdgeSlot(SlotIdx, FALSE))
+		{
+			Slot.bLeanLeft = HasClearance(CA_LeanLeft);
+		}
+		if (Link.IsRightEdgeSlot(SlotIdx, FALSE))
+		{
+			Slot.bLeanRight = HasClearance(CA_LeanRight);
+		}
+	}
+	UBOOL CanPopUpAtSlot(ACoverLink& Link, INT SlotIdx)
+	{
+		const FCoverSlot& Slot = Link.Slots(SlotIdx);
+		if (Slot.CoverType != CT_MidLevel || !Slot.bAllowPopup)
+		{
+			return FALSE;
+		}
+
+		FCheckResult Hit;
+		const FVector Point = Link.GetSlotLocation(SlotIdx);
+		const FVector View = Link.GetSlotViewPoint(SlotIdx, CT_MidLevel, CA_PopUp);
+		const UBOOL bClearUp = GWorld->SingleLineCheck(Hit, &Link, View, Point, TRACE_World, FVector(1.f));
+		const UBOOL bClearForward = GWorld->SingleLineCheck(Hit, &Link,
+			View + Link.GetSlotRotation(SlotIdx).Vector() * 200.f, View, TRACE_World, FVector(1.f));
+		return bClearUp && bClearForward;
+	}
+
+	FLOAT SlotHeight(const ACoverLink& Link, INT SlotIdx)
+	{
+		switch (Link.Slots(SlotIdx).CoverType)
+		{
+		case CT_MidLevel: return Link.MidHeight;
+		case CT_Low: return Link.LowHeight;
+		default: return Link.StandHeight;
+		}
+	}
+
+	void GatherOverlapClaims(AScout* Scout, ACoverLink& Link, INT SlotIdx)
+	{
+		if (Scout == NULL)
+		{
+			return;
+		}
+
+		FCoverSlot& Slot = Link.Slots(SlotIdx);
+		const FVector HumanSize = Scout->GetSize(FName(TEXT("Human"), FNAME_Find));
+		const FLOAT RadiusSum = HumanSize.X * 2.f;
+		const FVector Source = Link.GetSlotLocation(SlotIdx);
+		const FLOAT SourceHeight = SlotHeight(Link, SlotIdx);
+		const FLOAT SourceTop = Source.Z + SourceHeight * 0.5f;
+		const FLOAT SourceBottom = SourceTop - SourceHeight;
+		for (ANavigationPoint* Node = GWorld->GetFirstNavigationPoint(); Node != NULL; Node = Node->nextNavigationPoint)
+		{
+			ACoverLink* Other = Cast<ACoverLink>(Node);
+			if (Other == NULL)
+			{
+				continue;
+			}
+			for (INT OtherIdx = 0; OtherIdx < Other->Slots.Num(); ++OtherIdx)
+			{
+				if (Other == &Link && OtherIdx == SlotIdx)
+				{
+					continue;
+				}
+				const FVector Point = Other->GetSlotLocation(OtherIdx);
+				const FLOAT Height = SlotHeight(*Other, OtherIdx);
+				const FLOAT Top = Point.Z + Height * 0.5f;
+				const FLOAT Bottom = Top - Height;
+				if ((Point - Source).SizeSquared2D() < Square(RadiusSum)
+					&& Bottom <= SourceTop && SourceBottom <= Top)
+				{
+					FCoverReference& Overlap = Slot.OverlapClaims(Slot.OverlapClaims.AddZeroed());
+					Overlap.Actor = Other;
+					Overlap.Guid = Other->NavGuid;
+					Overlap.SlotIdx = OtherIdx;
+				}
+			}
+		}
+	}
+
+}
+
+UBOOL ACoverLink::AutoAdjustSlot(INT SlotIdx, UBOOL bOnlyCheckLeans)
+{
+	if (GIsGame)
+	{
+		return FALSE;
+	}
+
+	FCoverSlot& Slot = Slots(SlotIdx);
+	if (!bOnlyCheckLeans)
+	{
+		const FVector Position = GetSlotLocation(SlotIdx);
+		FCheckResult Hit;
+		if (!GWorld->SingleLineCheck(Hit, this, Position - FVector(0.f, 0.f, 4.f * AlignDist),
+			Position, TRACE_World, FVector(1.f)))
+		{
+			Slot.LocationOffset = FRotationMatrix(Rotation).InverseTransformFVectorNoScale(
+				Hit.Location + FVector(0.f, 0.f, GetCylinderExtent().Z) - Location);
+			if (bAutoAdjust)
+			{
+				AlignSlotWithWall(*this, SlotIdx);
+			}
+		}
+		Slot.CoverType = Slot.ForceCoverType == CT_None ? ProbeCoverHeight(*this, SlotIdx) : Slot.ForceCoverType;
+	}
+
+	if (bForceCoverActions)
+	{
+		const FVector Position = GetSlotLocation(SlotIdx);
+		const FVector Left = (Rotation + Slot.RotationOffset + FRotator(0, -16384, 0)).Vector();
+		Slot.FireLeftPos = Position + Left * Slot.FireLeftOffset;
+		Slot.FireRightPos = Position - Left * Slot.FireRightOffset;
+	}
+	else
+	{
+		if (SlotIdx == 0 || SlotIdx == Slots.Num() - 1)
+		{
+			UpdateCornerFireLocations(*this, SlotIdx);
+		}
+		UpdateCoverLeans(*this, SlotIdx);
+	}
+	return TRUE;
+}
+
+void ACoverSlotMarker::BuildCoverReachSpecs(AScout* Scout)
+{
+	ACoverLink* Link = OwningSlot.Link;
+	if (Link == NULL || !Link->Slots.IsValidIndex(OwningSlot.SlotIdx))
+	{
+		return;
+	}
+
+	const FCoverSlot& Slot = Link->Slots(OwningSlot.SlotIdx);
+	for (INT Index = 0; Index < PathList.Num();)
+	{
+		if (Cast<UMantleReachSpec>(PathList(Index)) != NULL)
+		{
+			PathList.Remove(Index);
+		}
+		else
+		{
+			++Index;
+		}
+	}
+
+	const FCoverReference& Mantle = Slot.MantleTarget;
+	if (Mantle.SlotIdx < 0)
+	{
+		AMantleMarker* Marker = Cast<AMantleMarker>(Mantle.Actor);
+		if (Marker != NULL && !Marker->bDeleteMe)
+		{
+			ForcePathTo(Marker, Scout, UMantleReachSpec::StaticClass());
+			Marker->ForcePathTo(this, Scout, UMantleReachSpec::StaticClass());
+			Marker->ForceUpdateComponents(FALSE, FALSE);
+		}
+	}
+	else if (ACoverLink* Target = Cast<ACoverLink>(Mantle.Actor))
+	{
+		if (ACoverSlotMarker* Marker = Target->GetSlotMarker(Mantle.SlotIdx))
+		{
+			for (INT Index = 0; Index < PathList.Num();)
+			{
+				if (PathList(Index) != NULL && PathList(Index)->End.Nav() == Marker)
+				{
+					PathList.Remove(Index);
+				}
+				else
+				{
+					++Index;
+				}
+			}
+			ForcePathTo(Marker, Scout, UMantleReachSpec::StaticClass());
+		}
+	}
+
+	for (INT Index = 0; Index < Slot.SlipTarget.Num(); ++Index)
+	{
+		const FCoverReference& Slip = Slot.SlipTarget(Index);
+		if (UCoverSlipReachSpec* Spec = Cast<UCoverSlipReachSpec>(
+			ForcePathTo(Cast<ANavigationPoint>(Slip.Actor), Scout, UCoverSlipReachSpec::StaticClass())))
+		{
+			Spec->SpecDirection = Slip.Direction > 0 ? CD_Right : CD_Left;
+		}
+	}
+}
+
+void ACoverLink::BuildSlotInfo(INT SlotIdx)
+{
+	FCoverSlot& Slot = Slots(SlotIdx);
+	if (!bForceCoverActions)
+	{
+		Slot.bCanPopUp = CanPopUpAtSlot(*this, SlotIdx);
+	}
+
+	AScout* Scout = FPathBuilder::GetScout();
+	if (!GIsGame)
+	{
+		Slot.OverlapClaims.Empty();
+		GatherOverlapClaims(Scout, *this, SlotIdx);
+	}
+	if (Slot.SlotMarker != NULL && Scout != NULL)
+	{
+		Slot.SlotMarker->BuildCoverReachSpecs(Scout);
+		Slot.SlotMarker->ForceUpdateComponents(FALSE, FALSE);
+	}
+	if (GIsGame && Scout != NULL)
+	{
+		FPathBuilder::DestroyScout();
+	}
+}
+
+INT ACoverLink::AddCoverSlot(FVector SlotLocation, FRotator SlotRotation, INT SlotIdx, UBOOL bForceSlotUpdate)
+{
+	FCoverSlot NewSlot = GetArchetype<ACoverLink>()->Slots(0);
+	NewSlot.LocationOffset = FRotationMatrix(Rotation).InverseTransformFVectorNoScale(SlotLocation - Location);
+	NewSlot.RotationOffset = SlotRotation - Rotation;
+	SlotIdx = SlotIdx == INDEX_NONE ? Slots.AddItem(NewSlot) : Slots.InsertItem(NewSlot, SlotIdx);
+	if (!GIsGame)
+	{
+		AutoAdjustSlot(SlotIdx, FALSE);
+		AutoAdjustSlot(SlotIdx, TRUE);
+	}
+	if (!GIsGame || bForceSlotUpdate)
+	{
+		BuildSlotInfo(SlotIdx);
+	}
+	return SlotIdx;
+}
+
+namespace
+{
+	struct FCoverFireActions
+	{
+		TArray<BYTE> Types;
+		TArray<BYTE> Actions;
+
+		explicit FCoverFireActions(const FCoverSlot& Slot)
+		{
+			if (Slot.bLeanLeft)
+			{
+				Actions.AddItem(CA_LeanLeft);
+			}
+			if (Slot.bLeanRight)
+			{
+				Actions.AddItem(CA_LeanRight);
+			}
+			if (Slot.CoverType == CT_MidLevel && Slot.bCanPopUp)
+			{
+				Actions.AddItem(CA_PopUp);
+			}
+			Types.AddItem(Slot.CoverType);
+			if (Slot.CoverType == CT_Standing)
+			{
+				Types.AddItem(CT_MidLevel);
+			}
+		}
+	};
+
+	void AppendFireLinkMatches(const FFireLink& Link, BYTE ChkAction, BYTE ChkType, TArray<INT>& out_Items)
+	{
+		for (INT Index = 0; Index < Link.Items.Num(); ++Index)
+		{
+			const FFireLinkItem& Item = Link.Items(Index);
+			if ((ChkAction == CA_Default || Item.DestAction == ChkAction)
+				&& (ChkType == CT_None || Item.DestType == ChkType))
+			{
+				out_Items.AddItem(Index);
+			}
+		}
+	}
+}
+
+UBOOL ACoverLink::IsFireLinkValid(INT SlotIdx, const FVector& LastMarkerLocation)
+{
+	return TRUE;
+}
+
+UBOOL ACoverLink::BuildFireLink(INT SlotIdx, ACoverSlotMarker* Marker, UBOOL bFill)
+{
+	if (Marker == NULL)
+	{
+		return FALSE;
+	}
+
+	FCoverSlot& SourceSlot = Slots(SlotIdx);
+	ACoverLink* TargetLink = Marker->OwningSlot.Link;
+	const INT TargetIndex = Marker->OwningSlot.SlotIdx;
+	FCoverFireActions Source(SourceSlot);
+	FCoverFireActions Target(TargetLink->Slots(TargetIndex));
+	Target.Actions.AddItem(CA_Default);
+
+	const FVector SourcePoint = GetSlotLocation(SlotIdx);
+	const FVector TargetPoint = TargetLink->GetSlotLocation(TargetIndex);
+	const FVector ToTarget = TargetPoint - SourcePoint;
+	if (ToTarget.Size() > MaxFireLinkDist)
+	{
+		return FALSE;
+	}
+
+	TArray<FFireLinkItem> Interactions;
+	for (INT SourceTypeIdx = 0; SourceTypeIdx < Source.Types.Num(); ++SourceTypeIdx)
+	{
+		const BYTE SourceType = Source.Types(SourceTypeIdx);
+		for (INT SourceActionIdx = 0; SourceActionIdx < Source.Actions.Num(); ++SourceActionIdx)
+		{
+			const BYTE SourceAction = Source.Actions(SourceActionIdx);
+			SourceSlot.Actions.AddUniqueItem(SourceAction);
+			for (INT TargetTypeIdx = 0; TargetTypeIdx < Target.Types.Num(); ++TargetTypeIdx)
+			{
+				const BYTE TargetType = Target.Types(TargetTypeIdx);
+				for (INT TargetActionIdx = 0; TargetActionIdx < Target.Actions.Num(); ++TargetActionIdx)
+				{
+					const BYTE TargetAction = Target.Actions(TargetActionIdx);
+					if (CanFireLinkHit(GetSlotViewPoint(SlotIdx, SourceType, SourceAction),
+						TargetLink->GetSlotViewPoint(TargetIndex, TargetType, TargetAction)))
+					{
+						FFireLinkItem Item;
+						Item.SrcType = SourceType;
+						Item.SrcAction = SourceAction;
+						Item.DestType = TargetType;
+						Item.DestAction = TargetAction;
+						Interactions.AddItem(Item);
+					}
+				}
+			}
+		}
+	}
+
+	const FVector Forward = GetSlotRotation(SlotIdx).Vector();
+	const FLOAT Angle = Forward | ToTarget.SafeNormal();
+	if (Interactions.Num() == 0 || Angle < 0.45f || (Forward | ToTarget) < 128.0f)
+	{
+		return FALSE;
+	}
+
+	if (bFill)
+	{
+		FFireLink& Link = SourceSlot.FireLinks(SourceSlot.FireLinks.AddZeroed());
+		Link.TargetMarker.Actor = Marker;
+		Link.LastMarkerLocation = Marker->Location;
+		Link.bFallbackLink = Angle < 0.65f;
+		Link.Items = Interactions;
+	}
+	return TRUE;
+}
+
+UBOOL ACoverLink::GetFireLinkTo(INT SlotIdx, const FCoverInfo& ChkCover, BYTE ChkAction, BYTE ChkType,
+	INT& out_FireLinkIdx, TArray<INT>& out_Items)
+{
+	FCoverSlot& Slot = Slots(SlotIdx);
+	if (Slot.RejectedFireLinks.ContainsItem(ChkCover))
+	{
+		return FALSE;
+	}
+
+	ACoverSlotMarker* Marker = ChkCover.Link->GetSlotMarker(ChkCover.SlotIdx);
+	for (INT Index = 0; Index < Slot.FireLinks.Num(); ++Index)
+	{
+		FFireLink& Link = Slot.FireLinks(Index);
+		if (Link.TargetMarker.Actor != Marker)
+		{
+			continue;
+		}
+		if (ChkCover.Link->IsFireLinkValid(SlotIdx, Link.LastMarkerLocation))
+		{
+			out_FireLinkIdx = Index;
+			AppendFireLinkMatches(Link, ChkAction, ChkType, out_Items);
+			return out_Items.Num() > 0;
+		}
+
+		Link.LastMarkerLocation = ChkCover.Link->GetSlotLocation(ChkCover.SlotIdx);
+		Link.Items.Empty();
+		if (!BuildFireLink(SlotIdx, Marker, TRUE))
+		{
+			return FALSE;
+		}
+		Slot.FireLinks.Remove(Index);
+		out_FireLinkIdx = Slot.FireLinks.Num() - 1;
+		AppendFireLinkMatches(Slot.FireLinks(out_FireLinkIdx), ChkAction, ChkType, out_Items);
+		return TRUE;
+	}
+
+	if (!(bDynamicCover || ChkCover.Link->bDynamicCover))
+	{
+		return FALSE;
+	}
+	if (BuildFireLink(SlotIdx, Marker, TRUE))
+	{
+		out_FireLinkIdx = Slot.FireLinks.Num() - 1;
+		AppendFireLinkMatches(Slot.FireLinks(out_FireLinkIdx), ChkAction, ChkType, out_Items);
+		return TRUE;
+	}
+	if (bDynamicCover)
+	{
+		Slot.RejectedFireLinks.AddItem(Marker->OwningSlot);
+	}
+	else
+	{
+		FFireLink& Link = Slot.FireLinks(Slot.FireLinks.AddZeroed());
+		Link.TargetMarker.Actor = Marker;
+		Link.LastMarkerLocation = Marker->Location;
+	}
+	return FALSE;
+}
+
+#else
+
 #include "EngineAIClasses.h"
 #include "UnPath.h"
 
@@ -692,25 +1861,6 @@ BYTE ACoverLink::GetLocationDescription(INT SlotIdx)
 	}
 
 	return CoverDesc_None;
-}
-
-UBOOL ACoverLink::CanFireLinkHit( const FVector &ViewPt, const FVector &TargetLoc, UBOOL bDebugLines)
-{
-	//debugf(TEXT("- can fire at %s (%d)?"),*Link->GetName(),SlotIdx);
-	FCheckResult Hit(1.f);
-	FVector TraceExtent( 0.f );
-
-	GWorld->SingleLineCheck( Hit, this, TargetLoc, ViewPt, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, TraceExtent );
-	if( Hit.Actor == NULL )
-	{
-		return 1;
-	}
-
-	//debug
-	if( bDebugLines ) { DrawDebugLine( ViewPt, TargetLoc, 0, 0, 255, 1 ); }
-
-	// no luck
-	return 0;
 }
 
 UBOOL ACoverLink::GetFireLinkTargetCoverInfo( INT SlotIdx, INT FireLinkIdx, FCoverInfo &out_Info, BYTE ArrayID )
@@ -2800,4 +3950,23 @@ UBOOL ACoverLink::IsValidClaim( APawn *ChkClaim, INT SlotIdx, UBOOL bSkipTeamChe
 	}
 
 	return bResult;
+}
+
+#endif
+
+UBOOL ACoverLink::CanFireLinkHit(const FVector& ViewPoint, const FVector& TargetLocation, UBOOL bDebugLines)
+{
+	FCheckResult Hit(1.f);
+	GWorld->SingleLineCheck(Hit, this, TargetLocation, ViewPoint,
+		TRACE_World | TRACE_StopAtAnyHit | TRACE_ComplexCollision, FVector(0.f));
+	if (Hit.Actor == NULL)
+	{
+		return TRUE;
+	}
+
+	if (bDebugLines)
+	{
+		DrawDebugLine(ViewPoint, TargetLocation, 0, 0, 255, TRUE);
+	}
+	return FALSE;
 }
