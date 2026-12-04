@@ -1,3 +1,18 @@
+if(MSVC)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../wxWidgets" "${CMAKE_CURRENT_BINARY_DIR}/MSVC")
+    foreach(var IN ITEMS wx_headers wx_libraries wx_dlls)
+        string(REPLACE "\n" ";" ${var} "${${var}}")
+        list(FILTER ${var} EXCLUDE REGEX "^$")
+    endforeach()
+    add_library(RetailWxWidgets INTERFACE)
+    add_dependencies(RetailWxWidgets EditorWx)
+    target_include_directories(RetailWxWidgets SYSTEM INTERFACE ${wx_headers})
+    target_compile_definitions(RetailWxWidgets INTERFACE __WXMSW__ WXUSINGDLL)
+    target_link_libraries(RetailWxWidgets INTERFACE ${wx_libraries})
+    set_property(TARGET RetailWxWidgets PROPERTY RETAIL_RUNTIME_DLLS "${wx_dlls}")
+    return()
+endif()
+
 include(ExternalProject)
 
 if(NOT RETAIL_ZIG_EXECUTABLE)

@@ -1336,7 +1336,11 @@ void InitGameRBPhys()
 #if USE_QUICKLOAD_CONVEX
 	GNovodeXQuickLoad = static_cast<NxExtensionQuickLoad *>(NxCreateExtension(NX_EXT_QUICK_LOAD));
 	check(GNovodeXQuickLoad);
+#if defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
+	NxUserAllocator * QLAllocator = GNovodeXQuickLoad->wrapAllocator(*Allocator);
+#else
 	NxUserAllocator * QLAllocator = GNovodeXQuickLoad->wrapAllocator(*Allocator, NxExtensionQuickLoad::RemoveSDKReferencesToQLMesh);
+#endif
 	NxSDKCreateError OutError = NXCE_NO_ERROR;
 	GNovodexSDK = NxCreatePhysicsSDK(NX_PHYSICS_SDK_VERSION, QLAllocator, Stream, PhysXDesc, &OutError);
 	if(!GNovodexSDK)
@@ -1348,7 +1352,11 @@ void InitGameRBPhys()
 	#if WITH_PHYSX_COOKING
 		GNovodexCooking->NxInitCooking(&GNovodexSDK->getFoundationSDK().getAllocator(), Stream);
 	#endif
+#if defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
+	GNovodeXQuickLoad->initialize(*GNovodexSDK, GNovodexCooking);
+#else
 	GNovodeXQuickLoad->initialize(*GNovodexSDK);
+#endif
 #else
 	GNovodexSDK = NxCreatePhysicsSDK(NX_PHYSICS_SDK_VERSION, Allocator, Stream, PhysXDesc);
 	#if WITH_PHYSX_COOKING

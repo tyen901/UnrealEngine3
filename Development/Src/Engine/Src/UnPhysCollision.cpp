@@ -436,7 +436,11 @@ void MakeCachedConvexDataForAggGeom(FKCachedConvexData* OutCacheData, const TArr
 			const INT NewElementIndex = OutCacheData->CachedConvexElements.AddZeroed();
 			FNxMemoryBuffer Buffer(&(OutCacheData->CachedConvexElements(NewElementIndex).ConvexElementData));
 #if USE_QUICKLOAD_CONVEX
+#if defined(UE3_RETAIL_EXPLICIT_PHYSX_LINK)
+			UBOOL bSuccess = GNovodeXQuickLoad->cookConvexMesh(ConvexMeshDesc, Buffer);
+#else
 			UBOOL bSuccess = GNovodeXQuickLoad->cookConvexMesh(ConvexMeshDesc, Buffer, *GNovodexCooking);
+#endif
 #else
 			UBOOL bSuccess = GNovodexCooking->NxCookConvexMesh(ConvexMeshDesc, Buffer);
 #endif
