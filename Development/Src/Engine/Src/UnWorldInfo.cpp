@@ -265,18 +265,24 @@ static_assert(offsetof(AWorldInfo, DefaultReverbSettings) == 0xbd0);
 static_assert(offsetof(AWorldInfo, HighestPriorityReverbVolume) == 0xbdc);
 static_assert(offsetof(AWorldInfo, StreamingLevels) == 0xbec);
 
+AReverbVolume* AWorldInfo::GetReverbVolume(const FVector& Location) const
+{
+	for (AReverbVolume* Volume = HighestPriorityReverbVolume; Volume; Volume = Volume->NextLowerPriorityVolume)
+	{
+		if (Volume->Encompasses(Location))
+		{
+			return Volume;
+		}
+	}
+	return NULL;
+}
+
 AReverbVolume* AWorldInfo::GetReverbSettings(const FVector& ViewLocation, UBOOL bUseVolumes, FReverbSettings* OutSettings)
 {
-	if (bUseVolumes)
+	if (AReverbVolume* Volume = bUseVolumes ? GetReverbVolume(ViewLocation) : NULL)
 	{
-		for (AReverbVolume* Volume = HighestPriorityReverbVolume; Volume; Volume = Volume->NextLowerPriorityVolume)
-		{
-			if (Volume->Encompasses(ViewLocation))
-			{
-				*OutSettings = Volume->Settings;
-				return Volume;
-			}
-		}
+		*OutSettings = Volume->Settings;
+		return Volume;
 	}
 
 	const AWorldInfo* SettingsWorld = this;

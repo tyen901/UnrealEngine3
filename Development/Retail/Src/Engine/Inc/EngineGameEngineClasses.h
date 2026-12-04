@@ -766,6 +766,7 @@ public:
 
 	FLinearColor GetEnvironmentColor() const;
 
+	AReverbVolume* GetReverbVolume(const FVector& Location) const;
 	AReverbVolume* GetReverbSettings(const FVector& ViewLocation, UBOOL bUseVolumes, FReverbSettings* OutSettings);
 
 	/**
