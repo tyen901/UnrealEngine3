@@ -492,6 +492,7 @@ void APortalTeleporter::CheckForErrors()
 	}
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void ALevelStreamingVolume::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -508,6 +509,7 @@ void ALevelStreamingVolume::CheckForErrors()
 		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NoLevelsAssociatedWithStreamingVolume" ), *GetName() ) ), TEXT( "NoLevelsAssociatedWithStreamingVolume" ) );
 	}
 }
+#endif
 
 /** Utility function that indicates whether this DynamicBlockingVolume is currently blocking the player. */
 static UBOOL BlocksPlayer(ADynamicBlockingVolume* BV)

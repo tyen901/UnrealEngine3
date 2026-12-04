@@ -5216,36 +5216,12 @@ public:
     TArrayNoInit<class ULevelStreaming*> StreamingLevels;
     BITFIELD bEditorPreVisOnly:1;
     BITFIELD bDisabled:1;
-    BITFIELD bTestDistanceToVolume:1;
     SCRIPT_ALIGN;
-    BYTE StreamingUsage;
-    BYTE Usage_DEPRECATED;
-    FLOAT TestVolumeDistance;
+    BYTE Usage;
     //## END PROPS LevelStreamingVolume
 
     DECLARE_CLASS(ALevelStreamingVolume,AVolume,0,Engine)
-	// UObject interace.
-	/**
-	 * Serialize function.
-	 *
-	 * @param	Ar	Archive to serialize with.
-	 */
-	void Serialize( FArchive& Ar );
-
-	/**
-	 * Performs operations after the object is loaded. 
-	 * Used for fixing up deprecated fields. 
-	 */
-	virtual void PostLoad();
-
-	// AActor interface.
-	/**
-	 * Function that gets called from within Map_Check to allow this actor to check itself
-	 * for any potential errors and register them with map check dialog.
-	 */
-#if WITH_EDITOR
-	virtual void CheckForErrors();
-#endif
+	virtual void Serialize(FArchive& Ar);
 };
 
 class ALightmassCharacterIndirectDetailVolume : public AVolume
@@ -23054,7 +23030,7 @@ VERIFY_CLASS_OFFSET_NODIE(ALevelGridVolume,LevelGridVolume,LevelGridVolumeName)
 VERIFY_CLASS_OFFSET_NODIE(ALevelGridVolume,LevelGridVolume,CellConvexElem)
 VERIFY_CLASS_SIZE_NODIE(ALevelGridVolume)
 VERIFY_CLASS_OFFSET_NODIE(ALevelStreamingVolume,LevelStreamingVolume,StreamingLevels)
-VERIFY_CLASS_OFFSET_NODIE(ALevelStreamingVolume,LevelStreamingVolume,TestVolumeDistance)
+VERIFY_CLASS_OFFSET_NODIE(ALevelStreamingVolume,LevelStreamingVolume,Usage)
 VERIFY_CLASS_SIZE_NODIE(ALevelStreamingVolume)
 VERIFY_CLASS_SIZE_NODIE(ALightmassCharacterIndirectDetailVolume)
 VERIFY_CLASS_SIZE_NODIE(ALightmassImportanceVolume)

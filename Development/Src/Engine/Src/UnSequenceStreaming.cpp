@@ -14,6 +14,11 @@ static_assert(sizeof(USeqAct_WaitForLevelsVisible) == 0xfc);
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqAct_CommitMapChange()
+{
+	return USeqAct_CommitMapChange::StaticClass();
+}
+
 UClass* StaticClassSeqAct_PrepareMapChange()
 {
 	return USeqAct_PrepareMapChange::StaticClass();

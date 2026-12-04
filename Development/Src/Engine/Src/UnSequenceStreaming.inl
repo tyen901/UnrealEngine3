@@ -176,7 +176,9 @@ UBOOL USeqAct_LevelStreamingBase::UpdateLevel( ULevelStreaming* LevelStreamingOb
 
 void USeqAct_LevelStreaming::Activated()
 {
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	USequenceOp::Activated();
+#endif
 	ULevelStreaming* LevelStreamingObject = FindAndCacheLevelStreamingObject( Level, LevelName );
 	ActivateLevel( LevelStreamingObject );
 }

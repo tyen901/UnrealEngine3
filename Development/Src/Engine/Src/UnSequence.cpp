@@ -140,7 +140,6 @@ IMPLEMENT_CLASS(USeqAct_CameraFade);
 IMPLEMENT_CLASS(USeqAct_CameraLookAt);
 IMPLEMENT_CLASS(USeqAct_CameraShake);
 IMPLEMENT_CLASS(USeqAct_ChangeCollision);
-IMPLEMENT_CLASS(USeqAct_CommitMapChange);
 IMPLEMENT_CLASS(USeqAct_ConvertToString);
 IMPLEMENT_CLASS(USeqAct_Delay);
 IMPLEMENT_CLASS(UDEPRECATED_SeqAct_DelaySwitch);
@@ -8827,37 +8826,6 @@ void USeqAct_GetProperty::Activated()
 #include "UnSequenceStreaming.inl"
 #include "UnSequenceMapChange.inl"
 #endif
-
-/**
- * Called when this sequence action is being activated. Kicks off async background loading.
- */
-void USeqAct_CommitMapChange::Activated()
-{	
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	if (GetWorldInfo()->NetMode == NM_Client)
-	{
-		KISMET_WARN(TEXT("PrepareMapChange action only works on servers"));
-	}
-	else
-	{
-		UBOOL bFoundLocalPlayer = FALSE;
-		for (AController* C = GetWorldInfo()->ControllerList; C != NULL; C = C->NextController)
-		{
-			APlayerController* PC = C->GetAPlayerController();
-			if (PC != NULL)
-			{
-				bFoundLocalPlayer = (bFoundLocalPlayer || PC->IsLocalPlayerController());
-				PC->eventClientCommitMapChange();
-			}
-		}
-		// if there's no local player to handle the event (e.g. dedicated server), call it from here
-		if (!bFoundLocalPlayer)
-		{
-			GetWorldInfo()->CommitMapChange();
-		}
-	}
-}
 
 UBOOL USeqEvent_SeeDeath::CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest, TArray<INT>* ActivateIndices, UBOOL bPushTop)
 {

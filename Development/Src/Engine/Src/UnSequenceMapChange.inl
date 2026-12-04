@@ -1,5 +1,6 @@
 // Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
+IMPLEMENT_CLASS(USeqAct_CommitMapChange);
 IMPLEMENT_CLASS(USeqAct_PrepareMapChange);
 IMPLEMENT_CLASS(USeqAct_WaitForLevelsVisible);
 
@@ -152,4 +153,31 @@ void USeqAct_PrepareMapChange::PostEditChangeProperty(FPropertyChangedEvent& Pro
 			UpdateStatus();
 	}
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void USeqAct_CommitMapChange::Activated()
+{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	USequenceOp::Activated();
+#endif
+	AWorldInfo* WorldInfo = GetWorldInfo();
+	if (WorldInfo->NetMode == NM_Client)
+	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		KISMET_WARN(TEXT("PrepareMapChange action only works on servers"));
+#endif
+		return;
+	}
+
+	UBOOL bFoundLocalPlayer = FALSE;
+	for (AController* Controller = WorldInfo->ControllerList; Controller; Controller = Controller->NextController)
+	{
+		if (APlayerController* Player = Controller->GetAPlayerController())
+		{
+			bFoundLocalPlayer = bFoundLocalPlayer || Player->IsLocalPlayerController();
+			Player->eventClientCommitMapChange();
+		}
+	}
+	if (!bFoundLocalPlayer)
+		WorldInfo->CommitMapChange();
 }

@@ -4,6 +4,31 @@
 
 #include "EnginePrivate.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(ALevelStreamingVolume) == 0x210);
+static_assert(offsetof(ALevelStreamingVolume, StreamingLevels) == 0x1fc);
+static_assert(offsetof(ALevelStreamingVolume, Usage) == 0x20c);
+#endif
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassLevelStreamingVolume()
+{
+	return ALevelStreamingVolume::StaticClass();
+}
+}
+#endif
+
+static EStreamingVolumeUsage GetStreamingVolumeUsage(const ALevelStreamingVolume& Volume)
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return static_cast<EStreamingVolumeUsage>(Volume.Usage);
+#else
+	return static_cast<EStreamingVolumeUsage>(Volume.StreamingUsage);
+#endif
+}
+
 /**
  * Streaming settings for levels which are detrmined visible by level streaming volumes.
  */
@@ -128,7 +153,7 @@ void UWorld::ProcessLevelStreamingVolumes(FVector* OverrideViewLocation)
 				&& !StreamingVolume->bDisabled )
 				{
 					LevelStreamingObjectsWithVolumes.AddItem( LevelStreamingObject );
-					if( StreamingVolume->StreamingUsage != SVB_BlockingOnLoad )
+					if( GetStreamingVolumeUsage(*StreamingVolume) != SVB_BlockingOnLoad )
 					{
 						LevelStreamingObjectsWithVolumesOtherThanBlockingLoad.Set( LevelStreamingObject, TRUE );
 					}
@@ -216,6 +241,7 @@ void UWorld::ProcessLevelStreamingVolumes(FVector* OverrideViewLocation)
 							// Compute whether the viewpoint is inside the volume and cache the result.
 							bViewpointInVolume = StreamingVolume->Encompasses( ViewLocation );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 							// If not inside, see if we should test distance to volume
 							if(!bViewpointInVolume && StreamingVolume->bTestDistanceToVolume)
 							{
@@ -237,6 +263,7 @@ void UWorld::ProcessLevelStreamingVolumes(FVector* OverrideViewLocation)
 									}
 								}
 							}
+#endif
 
 							VolumeMap.Set( StreamingVolume, bViewpointInVolume );
 							INC_DWORD_STAT( STAT_VolumeStreamingChecks );
@@ -245,7 +272,7 @@ void UWorld::ProcessLevelStreamingVolumes(FVector* OverrideViewLocation)
 						if ( bViewpointInVolume )
 						{
 							// Copy off the streaming settings for this volume.
-							StreamingSettings |= FVisibleLevelStreamingSettings( (EStreamingVolumeUsage) StreamingVolume->StreamingUsage );
+							StreamingSettings |= FVisibleLevelStreamingSettings(GetStreamingVolumeUsage(*StreamingVolume));
 
 							// Update the streaming settings for the level.
 							// This also marks the level as "should be loaded".

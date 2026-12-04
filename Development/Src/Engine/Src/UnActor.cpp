@@ -4356,6 +4356,7 @@ void ALevelStreamingVolume::Serialize( FArchive& Ar )
 	Super::Serialize( Ar );
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
 * Performs operations after the object is loaded. 
 */
@@ -4377,6 +4378,7 @@ void ALevelStreamingVolume::PostLoad()
 		}
 	}
 }
+#endif
 
 /**
  * Called after change has occured - used to force update of contained primitives.
