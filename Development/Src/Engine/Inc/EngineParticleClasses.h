@@ -1155,7 +1155,6 @@ public:
     BYTE LODMethod;
     TArrayNoInit<FMaterialViewRelevance> CachedViewRelevanceFlags;
     FScriptDelegate __OnSystemFinished__Delegate;
-    DWORD NativeComponentTail;
 #else
     class UParticleSystem* Template;
     class UClass* LightEnvironmentClass;
@@ -1849,10 +1848,12 @@ public:
 };
 
 #if UE3_RETAIL_TD
-static_assert(sizeof(UParticleSystemComponent) == 0x240, "Retail particle system component size");
+static_assert(alignof(UParticleSystemComponent) == 0x10, "Retail particle system component alignment");
+static_assert(sizeof(UParticleSystemComponent) == 0x240, "Retail particle system component allocation size");
 static_assert(offsetof(UParticleSystemComponent, EmitterInstances) == 0x1c0, "Retail emitter lists");
 static_assert(offsetof(UParticleSystemComponent, InstanceParameters) == 0x1e8, "Retail particle parameters");
 static_assert(offsetof(UParticleSystemComponent, __OnSystemFinished__Delegate) == 0x230, "Retail finish delegate");
+static_assert(offsetof(UParticleSystemComponent, __OnSystemFinished__Delegate) + sizeof(FScriptDelegate) == 0x23c, "Retail particle component property end");
 #endif
 
 
