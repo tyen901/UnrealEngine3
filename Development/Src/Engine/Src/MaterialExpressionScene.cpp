@@ -8,6 +8,7 @@
 
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedAlpha);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedBlend);
+IMPLEMENT_CLASS(UMaterialExpressionDestColor);
 IMPLEMENT_CLASS(UMaterialExpressionDestDepth);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
 IMPLEMENT_CLASS(UMaterialExpressionPixelDepth);
@@ -26,6 +27,7 @@ static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, BiasScale)
 static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, RGB) == 0x60);
 static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, Alpha) == 0x7c);
 static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, Bias) == 0x98);
+static_assert(sizeof(UMaterialExpressionDestColor) == 0x58);
 static_assert(sizeof(UMaterialExpressionDestDepth) == 0x5c);
 static_assert(sizeof(UMaterialExpressionMeshEmitterVertexColor) == 0x58);
 static_assert(sizeof(UMaterialExpressionPixelDepth) == 0x5c);
@@ -153,6 +155,23 @@ void UMaterialExpressionDepthBiasedBlend::SwapReferenceTo(UMaterialExpression* O
 	SwapSceneInput(Alpha, OldExpression, NewExpression);
 	SwapSceneInput(RGB, OldExpression, NewExpression);
 }
+
+INT UMaterialExpressionDestColor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->DestColor();
+}
+
+FString UMaterialExpressionDestColor::GetCaption() const
+{
+	return TEXT("DestColor");
+}
+
+#if UE3_RETAIL_TD
+void UMaterialExpressionDestColor::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	AddSceneColorOutputs(OutOutputs);
+}
+#endif
 
 INT UMaterialExpressionDestDepth::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {

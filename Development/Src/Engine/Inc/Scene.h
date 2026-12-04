@@ -1237,6 +1237,52 @@ struct FPrimitiveViewRelevance
  * View relevance information about a material or set of materials.
  * This is mirrored in PrimitiveComponent.uc
  */
+#if UE3_RETAIL_TD
+class FMaterialViewRelevance
+{
+public:
+	BITFIELD bOpaque : 1;
+	BITFIELD bTranslucency : 1;
+	BITFIELD bDistortion : 1;
+	BITFIELD bLit : 1;
+	BITFIELD bUsesSceneColor : 1;
+
+	FMaterialViewRelevance()
+		: bOpaque(FALSE)
+		, bTranslucency(FALSE)
+		, bDistortion(FALSE)
+		, bLit(FALSE)
+		, bUsesSceneColor(FALSE)
+	{}
+
+	FMaterialViewRelevance& operator|=(const FMaterialViewRelevance& Other)
+	{
+		bOpaque |= Other.bOpaque;
+		bTranslucency |= Other.bTranslucency;
+		bDistortion |= Other.bDistortion;
+		bLit |= Other.bLit;
+		bUsesSceneColor |= Other.bUsesSceneColor;
+		return *this;
+	}
+
+	friend FMaterialViewRelevance operator|(const FMaterialViewRelevance& A, const FMaterialViewRelevance& B)
+	{
+		FMaterialViewRelevance Result(A);
+		Result |= B;
+		return Result;
+	}
+
+	void SetPrimitiveViewRelevance(FPrimitiveViewRelevance& Out) const
+	{
+		Out.bOpaqueRelevance = bOpaque;
+		Out.bTranslucentRelevance = bTranslucency;
+		Out.bDistortionRelevance = bDistortion;
+		Out.bLightingRelevance = bLit;
+		Out.bUsesSceneColor = bUsesSceneColor;
+	}
+};
+static_assert(sizeof(FMaterialViewRelevance) == sizeof(DWORD), "Retail material view relevance word");
+#else
 class FMaterialViewRelevance
 {
 public:
@@ -1321,6 +1367,7 @@ public:
 		OutViewRelevance.bSeparateTranslucencyRelevance = bSeparateTranslucency;
 	}
 };
+#endif
 
 /**
  *	Helper structure for storing motion blur information for a primitive

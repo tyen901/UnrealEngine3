@@ -304,8 +304,12 @@ UBOOL UMaterial::HasDistortion() const
 /** @return TRUE if the material uses the scene color texture */
 UBOOL UMaterial::UsesSceneColor() const
 {
+#if UE3_RETAIL_TD
+	return bUsesSceneColor;
+#else
 	check(MaterialResources[GetQualityLevel()]);
 	return MaterialResources[GetQualityLevel()]->GetUsesSceneColor();
+#endif
 }
 
 /**
@@ -1846,6 +1850,22 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 		}
 	}
 
+#if UE3_RETAIL_TD
+	// Pass scheduling is an authored material property, not the resource compiler's sampling flag.
+	bUsesSceneColor = FALSE;
+	for (INT Index = 0; Index < Expressions.Num(); ++Index)
+	{
+		UMaterialExpression* Expression = Expressions(Index);
+		if (Cast<UMaterialExpressionSceneTexture>(Expression) || Cast<UMaterialExpressionDestColor>(Expression))
+		{
+			bUsesSceneColor = TRUE;
+			break;
+		}
+	}
+
+	bIsMasked = BlendMode == BLEND_Masked &&
+		(OpacityMask.Expression || (OpacityMask.UseConstant && OpacityMask.Constant < 0.999f));
+#else
 	// Check if the material is masked and uses a custom opacity (that's not 1.0f).
 	bIsMasked = (
 		EBlendMode(BlendMode) == BLEND_DitheredTranslucent
@@ -1854,6 +1874,7 @@ void UMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 		(EBlendMode(BlendMode) == BLEND_Masked || EBlendMode(BlendMode) == BLEND_SoftMasked)
 	&&	(OpacityMask.Expression || (OpacityMask.UseConstant && OpacityMask.Constant<0.999f))
 	);
+#endif
 
 	UBOOL bRequiresCompilation = TRUE;
 	if( PropertyThatChanged ) 

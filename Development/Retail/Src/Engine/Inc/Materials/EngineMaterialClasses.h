@@ -868,6 +868,7 @@ public:
     DECLARE_CLASS(UMaterialExpressionDestColor,UMaterialExpression,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
 	virtual FString GetCaption() const;
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 };
 
 class UMaterialExpressionDestDepth : public UMaterialExpression

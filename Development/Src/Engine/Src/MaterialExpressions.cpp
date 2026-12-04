@@ -45,7 +45,6 @@ IMPLEMENT_CLASS(UMaterialExpressionLensFlareOcclusion);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareRadialDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
-IMPLEMENT_CLASS(UMaterialExpressionDestColor);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
 IMPLEMENT_CLASS(UMaterialExpressionFontSample);
@@ -1042,35 +1041,6 @@ INT UMaterialExpressionMeshEmitterDynamicParameter::Compile(FMaterialCompiler* C
 FString UMaterialExpressionMeshEmitterDynamicParameter::GetCaption() const
 {
 	return TEXT("MeshEmit DynParam");
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionDestColor
-///////////////////////////////////////////////////////////////////////////////
-/**
- *	Compile the expression
- *
- *	@param	Compiler	The compiler to utilize
- *
- *	@return				The index of the resulting code chunk.
- *						INDEX_NONE if error.
- */
-INT UMaterialExpressionDestColor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// resulting index to compiled code chunk
-	// add the code chunk for the scene color sample        
-	INT Result = Compiler->DestColor();
-	return Result;
-}
-
-/**
- *	Get the caption to display on this material expression
- *
- *	@return			An FString containing the display caption
- */
-FString UMaterialExpressionDestColor::GetCaption() const
-{
-	return TEXT("DestColor");
 }
 
 //	UMaterialExpressionCrossProduct::Compile

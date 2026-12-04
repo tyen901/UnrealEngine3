@@ -103,7 +103,9 @@ FMaterialViewRelevance UMaterialInterface::GetViewRelevance()
 		// Determine the material's view relevance.
 		FMaterialViewRelevance MaterialViewRelevance;
 		MaterialViewRelevance.bOpaque = !bIsTranslucent;
+#if !UE3_RETAIL_TD
 		MaterialViewRelevance.bMasked = Material->bIsMasked;
+#endif
 		MaterialViewRelevance.bTranslucency = bIsTranslucent;
 		MaterialViewRelevance.bDistortion = Material->HasDistortion();
 #if !UE3_RETAIL_TD
@@ -5548,10 +5550,12 @@ protected:
 
 	virtual INT DestColor()
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		// note: can just call
 		// SceneTextureSample(SceneTex_Lighting,INDEX_NONE);
 
