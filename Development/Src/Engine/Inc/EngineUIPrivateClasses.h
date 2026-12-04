@@ -2002,6 +2002,8 @@ public:
 	virtual void UpdateCursorRenderStatus();
 	virtual UBOOL ShouldEnableAxisEmulation() const;
 	virtual void UpdatePausedState();
+	virtual UBOOL SetActiveControl(UUIObject* NewControl);
+	DECLARE_FUNCTION(execSetActiveControl);
 	void UpdateActiveControlFromMouse();
 	void InitializePrimitivesForScenes(FSceneInterface* PrimitiveScene);
 	void PreRenderPrimitivesForScenes(FSceneInterface* PrimitiveScene);

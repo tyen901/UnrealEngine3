@@ -7,6 +7,7 @@
 #include "EngineUIPrivateClasses.h"
 #include "UISequence.h"
 #include "UIComponent.h"
+#include "UnCoreNative.h"
 
 #include "SceneDataStore.h"
 #if UE3_RETAIL_TD
@@ -504,6 +505,50 @@ BYTE UUIScene::GetSceneInputMode()
 	return InputMode;
 }
 
+
+UBOOL UGameUISceneClient::SetActiveControl(UUIObject* NewControl)
+{
+	if (ActiveControl && ActiveControl != NewControl)
+	{
+		if (UUIScene* OldScene = ActiveControl->GetScene())
+		{
+			if (UUIToolTip* OldToolTip = OldScene->ActiveToolTip)
+			{
+				OldToolTip->DeactivateToolTip();
+			}
+		}
+	}
+
+	ActiveControl = NewControl;
+	if (NewControl)
+	{
+		if (UUIInteraction* Controller = GetCurrentUIController())
+		{
+			Controller->PlayUISound(NewControl->MouseEnterCue, 0);
+		}
+
+		UBOOL bCanShowToolTips = FALSE;
+		ProcessEvent(FindFunctionChecked(ENGINE_CanShowToolTips), &bCanShowToolTips);
+		if (bCanShowToolTips)
+		{
+			if (UUIScene* Scene = ActiveControl->GetScene())
+			{
+				if (!Scene->ActiveContextMenu)
+				{
+					Scene->ActiveToolTip = ActiveControl->GetToolTip();
+				}
+			}
+		}
+	}
+	return TRUE;
+}
+
+void UGameUISceneClient::execSetActiveControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, NewControl);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetActiveControl(NewControl);
+}
 
 UUIScene* UGameUISceneClient::GetTransientScene() const
 {
@@ -1234,5 +1279,38 @@ UBOOL UGameUISceneClient::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FL
 		}
 	}
 	return FALSE;
+}
+
+namespace
+{
+const Native* FindGameSceneClientNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Function; } Entries[] = {
+		{ TEXT("intUGameUISceneClientexecSetActiveControl"), static_cast<Native>(&UGameUISceneClient::execSetActiveControl) },
+		{ TEXT("intUGameUISceneClientexecCanUnpauseInternalUI"), static_cast<Native>(&UGameUISceneClient::execCanUnpauseInternalUI) },
+		{ TEXT("intUGameUISceneClientexecRequestPausedUpdate"), static_cast<Native>(&UGameUISceneClient::execRequestPausedUpdate) },
+		{ TEXT("intUGameUISceneClientexecRequestCursorRenderUpdate"), static_cast<Native>(&UGameUISceneClient::execRequestCursorRenderUpdate) },
+		{ TEXT("intUGameUISceneClientexecRequestInputProcessingUpdate"), static_cast<Native>(&UGameUISceneClient::execRequestInputProcessingUpdate) },
+		{ TEXT("intUGameUISceneClientexecFindSceneByTag"), static_cast<Native>(&UGameUISceneClient::execFindSceneByTag) },
+		{ TEXT("intUGameUISceneClientexecCreateTransientWidget"), static_cast<Native>(&UGameUISceneClient::execCreateTransientWidget) },
+		{ TEXT("intUGameUISceneClientexecCreateScene"), static_cast<Native>(&UGameUISceneClient::execCreateScene) },
+		{ TEXT("intUGameUISceneClientexecGetTransientScene"), static_cast<Native>(&UGameUISceneClient::execGetTransientScene) },
+		{ TEXT("intUGameUISceneClientexecGetCurrentNetMode"), static_cast<Native>(&UGameUISceneClient::execGetCurrentNetMode) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailGameUISceneClientRegistrant(INT& Lookup)
+{
+	UGameUISceneClient::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindGameSceneClientNative);
 }
 #endif

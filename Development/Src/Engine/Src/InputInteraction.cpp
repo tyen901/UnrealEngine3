@@ -17,6 +17,8 @@
 
 IMPLEMENT_CLASS(UUIRoot);
 IMPLEMENT_CLASS(UInteraction);
+IMPLEMENT_CLASS(UUISceneClient);
+IMPLEMENT_CLASS(UGameUISceneClient);
 
 UBOOL UUISceneClient::UsesPostProcess() const
 {

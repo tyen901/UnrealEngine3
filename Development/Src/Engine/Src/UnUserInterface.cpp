@@ -23,9 +23,6 @@
 #include "ScaleformEngine.h"
 #endif //WITH_GFx
 
-	IMPLEMENT_CLASS(UUISceneClient);
-		IMPLEMENT_CLASS(UGameUISceneClient);
-
 IMPLEMENT_CLASS(UUISoundTheme);
 IMPLEMENT_CLASS(UUIManager);
 
