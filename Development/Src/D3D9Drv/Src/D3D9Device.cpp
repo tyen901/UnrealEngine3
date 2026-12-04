@@ -270,25 +270,18 @@ FD3D9DynamicRHI::~FD3D9DynamicRHI()
 }
 
 #if UE3_RETAIL_TD
-static void NormalizeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE DeviceType, UBOOL bWindowed)
+namespace
 {
-	const INT Requested = GSystemSettings.MaxMultiSamples;
-	INT CoverageMode;
-	if (Requested == D3D9MSAA_8x)
-	{
-		CoverageMode = D3D9CSAA_8x;
-	}
-	else if (Requested == D3D9MSAA_16x)
-	{
-		CoverageMode = D3D9CSAA_16x;
-	}
-	else
-	{
-		return;
-	}
+DWORD GRetailMultisampleModes;
+}
 
-	UINT Count, Quality;
-	GetMultisampleCountAndQuality(CoverageMode, Count, Quality);
+UBOOL IsRetailMultisampleModeSupported(ED3D9MultisampleMode Mode)
+{
+	return (GRetailMultisampleModes & (1u << Mode)) != 0;
+}
+
+static void InitializeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE DeviceType, UBOOL bWindowed)
+{
 	TArray<EPixelFormat, TInlineAllocator<4>> Formats;
 	Formats.AddItem(PF_A8R8G8B8);
 	Formats.AddItem(PF_DepthStencil);
@@ -297,17 +290,50 @@ static void NormalizeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE De
 	{
 		Formats.AddItem(PF_G16R16);
 	}
-	for (INT Index = 0; Index < Formats.Num(); ++Index)
+
+	static const ED3D9MultisampleMode Modes[] =
 	{
-		DWORD QualityLevels = 0;
-		const D3DFORMAT Format = static_cast<D3DFORMAT>(GPixelFormats[Formats(Index)].PlatformFormat);
-		if (Direct3D->CheckDeviceMultiSampleType(D3DADAPTER_DEFAULT, DeviceType, Format,
-			bWindowed, static_cast<D3DMULTISAMPLE_TYPE>(Count), &QualityLevels) != D3D_OK || QualityLevels <= Quality)
+		D3D9MSAA_2x, D3D9MSAA_4x, D3D9MSAA_8x, D3D9MSAA_16x,
+		D3D9CSAA_8x, D3D9CSAA_8xQ, D3D9CSAA_16x, D3D9CSAA_16xQ
+	};
+	GRetailMultisampleModes = 0;
+	for (ED3D9MultisampleMode Mode : Modes)
+	{
+		const UBOOL bCoverage = Mode >= D3D9CSAA_8x && Mode <= D3D9CSAA_16xQ;
+		UINT Count, Quality;
+		GetMultisampleCountAndQuality(Mode, Count, Quality);
+		UBOOL bSupported = TRUE;
+		for (INT Index = 0; Index < Formats.Num(); ++Index)
 		{
-			return;
+			DWORD QualityLevels = 0;
+			const D3DFORMAT Format = static_cast<D3DFORMAT>(GPixelFormats[Formats(Index)].PlatformFormat);
+			if (Direct3D->CheckDeviceMultiSampleType(D3DADAPTER_DEFAULT, DeviceType, Format,
+				bWindowed, static_cast<D3DMULTISAMPLE_TYPE>(Count), bCoverage ? &QualityLevels : NULL) != D3D_OK
+				|| (bCoverage && QualityLevels <= Quality))
+			{
+				bSupported = FALSE;
+				break;
+			}
+		}
+		if (bSupported)
+		{
+			GRetailMultisampleModes |= 1u << Mode;
 		}
 	}
-	GSystemSettings.SetRetailDeviceMultisampleMode(CoverageMode);
+
+	// A supported coverage mode takes the ordinary mode's label in the menu.
+	if (IsRetailMultisampleModeSupported(D3D9CSAA_8x))
+	{
+		GRetailMultisampleModes &= ~(1u << D3D9MSAA_8x);
+		if (GSystemSettings.MaxMultiSamples == D3D9MSAA_8x)
+			GSystemSettings.SetRetailDeviceMultisampleMode(D3D9CSAA_8x);
+	}
+	if (IsRetailMultisampleModeSupported(D3D9CSAA_16x))
+	{
+		GRetailMultisampleModes &= ~(1u << D3D9MSAA_16x);
+		if (GSystemSettings.MaxMultiSamples == D3D9MSAA_16x)
+			GSystemSettings.SetRetailDeviceMultisampleMode(D3D9CSAA_16x);
+	}
 }
 #endif
 
@@ -851,7 +877,7 @@ void FD3D9DynamicRHI::UpdateD3DDeviceFromViewports()
 					);
 
 #if UE3_RETAIL_TD
-				NormalizeRetailD3D9Multisampling(Direct3D, DeviceType, !NewDeviceFullscreen);
+				InitializeRetailD3D9Multisampling(Direct3D, DeviceType, !bIsFullscreenDevice);
 #endif
 
 				// Notify all initialized FRenderResources that there's a valid RHI device to create their RHI resources for now.

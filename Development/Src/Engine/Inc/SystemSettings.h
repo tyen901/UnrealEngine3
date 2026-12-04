@@ -816,6 +816,7 @@ public:
 	static constexpr INT CompatibilityPresetCount = 5;
 	void ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBOOL bWriteToIni);
 	FRetailVideoSettings GetRetailVideoSettings(UBOOL bReadFromIni) const;
+	FRetailVideoSettings GetRetailCompatibilityVideoSettings(INT Level) const;
 	void ApplyRetailVideoSettings(const FRetailVideoSettings& Video, UBOOL bWriteToIni);
 	void QueueRetailRenderSettings() const;
 	void SetRetailDeviceMultisampleMode(INT Mode);

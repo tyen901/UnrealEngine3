@@ -1260,6 +1260,50 @@ UBOOL ResolveUIRootDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, 
 }
 }
 
+UBOOL UUIRoot::GetDataStoreFieldValue(const FString& Markup, FUIProviderFieldValue& OutValue,
+	UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer)
+{
+	UUIDataProvider* Provider = NULL;
+	FString Field;
+	return ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, NULL)
+		&& Provider->GetDataStoreValue(Field, OutValue);
+}
+
+UBOOL UUIRoot::SetDataStoreFieldValue(const FString& Markup, const FUIProviderFieldValue& Value,
+	UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer)
+{
+	UUIDataProvider* Provider = NULL;
+	UUIDataStore* Store = NULL;
+	FString Field;
+	if (!ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, &Store))
+		return FALSE;
+
+	FUIProviderFieldValue TaggedValue = Value;
+	TaggedValue.PropertyTag = FName(*Field);
+	const UBOOL bWritten = Provider->SetDataStoreValue(Field, TaggedValue);
+	Store->OnCommit();
+	return bWritten;
+}
+
+UBOOL UUIRoot::SetDataStoreStringValue(const FString& Markup, const FString& Text,
+	UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer)
+{
+	FUIProviderFieldValue Value;
+	Value.StringValue = Text;
+	Value.PropertyType = DATATYPE_Property;
+	return SetDataStoreFieldValue(Markup, Value, OwnerScene, OwnerPlayer);
+}
+
+UBOOL UUIRoot::GetDataStoreStringValue(const FString& Markup, FString& OutText,
+	UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer)
+{
+	FUIProviderFieldValue Value;
+	if (!GetDataStoreFieldValue(Markup, Value, OwnerScene, OwnerPlayer))
+		return FALSE;
+	OutText = Value.StringValue;
+	return TRUE;
+}
+
 void UUIRoot::execGetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
 {
 	P_GET_STR(Markup);
@@ -1267,11 +1311,7 @@ void UUIRoot::execGetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
 	P_GET_OBJECT_OPTX(UUIScene, OwnerScene, NULL);
 	P_GET_OBJECT_OPTX(ULocalPlayer, OwnerPlayer, NULL);
 	P_FINISH;
-
-	UUIDataProvider* Provider = NULL;
-	FString Field;
-	*static_cast<UBOOL*>(Result) = ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, NULL)
-		&& Provider->GetDataStoreValue(Field, Value);
+	*static_cast<UBOOL*>(Result) = GetDataStoreFieldValue(Markup, Value, OwnerScene, OwnerPlayer);
 }
 
 void UUIRoot::execSetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
@@ -1281,19 +1321,7 @@ void UUIRoot::execSetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
 	P_GET_OBJECT_OPTX(UUIScene, OwnerScene, NULL);
 	P_GET_OBJECT_OPTX(ULocalPlayer, OwnerPlayer, NULL);
 	P_FINISH;
-
-	UUIDataProvider* Provider = NULL;
-	UUIDataStore* Store = NULL;
-	FString Field;
-	UBOOL bWritten = FALSE;
-	if (ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, &Store))
-	{
-		FUIProviderFieldValue TaggedValue = Value;
-		TaggedValue.PropertyTag = FName(*Field);
-		bWritten = Provider->SetDataStoreValue(Field, TaggedValue);
-		Store->OnCommit();
-	}
-	*static_cast<UBOOL*>(Result) = bWritten;
+	*static_cast<UBOOL*>(Result) = SetDataStoreFieldValue(Markup, Value, OwnerScene, OwnerPlayer);
 }
 
 UGameUISceneClient* UUIInteraction::GetDefaultSceneClient() const

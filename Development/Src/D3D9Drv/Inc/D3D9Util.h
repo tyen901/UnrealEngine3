@@ -3,6 +3,8 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#include "RetailDisplayCapabilities.h"
+
 /** Returns the string equivalent of the input ErrorCode. */
 extern FString GetD3D9ErrorString(HRESULT ErrorCode);
 
@@ -56,16 +58,6 @@ FORCEINLINE D3DCUBEMAP_FACES GetD3D9CubeFace(ECubeFace Face)
 		return D3DCUBEMAP_FACE_NEGATIVE_Z;
 	};
 }
-
-enum ED3D9MultisampleMode
-{
-    D3D9MSAA_8x = 8,
-    D3D9CSAA_8x = 9,
-    D3D9CSAA_8xQ = 10,
-    D3D9CSAA_16x = 11,
-    D3D9CSAA_16xQ = 12,
-    D3D9MSAA_16x = 16,
-};
 
 FORCEINLINE void GetMultisampleCountAndQuality(UINT Mode, UINT& MultiSampleCount, UINT& MultiSampleQuality)
 {

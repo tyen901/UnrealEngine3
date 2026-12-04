@@ -852,6 +852,10 @@ struct FCompatibilityLevelInfo
  */
 FCompatibilityLevelInfo appGetCompatibilityLevel();
 
+#if UE3_RETAIL_TD
+UBOOL IsRetailEnhancedPhysXSupported();
+#endif
+
 /**
  * Set compatibility level for the app.
  * 

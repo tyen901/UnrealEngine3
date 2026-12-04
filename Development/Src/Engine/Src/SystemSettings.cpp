@@ -237,6 +237,23 @@ UBOOL EqualRetailSettingsGroup(const FSystemSettings& Left, const FSystemSetting
 
 static_assert(sizeof(FRetailVideoSettings) == 0x28);
 
+FRetailVideoSettings FSystemSettings::GetRetailCompatibilityVideoSettings(INT Level) const
+{
+	const FSystemSettings& Preset = GetCompatibilityPreset(Level);
+	FRetailVideoSettings Video{};
+	Video.TextureDetail = Level;
+	Video.WorldDetail = Level;
+	Video.bUseVSync = Preset.bUseVSync;
+	Video.MaxMultiSamples = Preset.MaxMultiSamples;
+	Video.bFullscreen = Preset.bFullscreen;
+	Video.ScreenPercentage = appTrunc(Preset.ScreenPercentage);
+	Video.bUpscaleScreenPercentage = Preset.bUpscaleScreenPercentage;
+	Video.ResX = Preset.ResX;
+	Video.ResY = Preset.ResY;
+	Video.bPhysXEnhanced = Preset.bPhysXEnhanced;
+	return Video;
+}
+
 FRetailVideoSettings FSystemSettings::GetRetailVideoSettings(UBOOL bReadFromIni) const
 {
 	FSystemSettings Saved;

@@ -420,6 +420,8 @@ enum EScreenInputMode
 };
 #endif
 
+struct FUIProviderFieldValue;
+
 class UUIRoot : public UObject
 {
 public:
@@ -501,6 +503,14 @@ public:
 	static FMatrix GetPrimitiveTransform(class UUIObject* Widget, UBOOL bIncludeAnchorPosition,
 		UBOOL bIncludeRotation, UBOOL bIncludeScale);
 	DECLARE_FUNCTION(execGetPrimitiveTransform);
+	static UBOOL SetDataStoreFieldValue(const FString& Markup, const FUIProviderFieldValue& Value,
+		UUIScene* OwnerScene = NULL, ULocalPlayer* OwnerPlayer = NULL);
+	static UBOOL GetDataStoreFieldValue(const FString& Markup, FUIProviderFieldValue& OutValue,
+		UUIScene* OwnerScene = NULL, ULocalPlayer* OwnerPlayer = NULL);
+	static UBOOL SetDataStoreStringValue(const FString& Markup, const FString& Text,
+		UUIScene* OwnerScene = NULL, ULocalPlayer* OwnerPlayer = NULL);
+	static UBOOL GetDataStoreStringValue(const FString& Markup, FString& OutText,
+		UUIScene* OwnerScene = NULL, ULocalPlayer* OwnerPlayer = NULL);
 	DECLARE_FUNCTION(execSetDataStoreFieldValue);
 	DECLARE_FUNCTION(execGetDataStoreFieldValue);
 #endif
