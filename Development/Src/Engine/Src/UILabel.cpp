@@ -255,4 +255,43 @@ DECLARE_FUNCTION(UUILabel::execClearBoundDataStores)
 	ClearBoundDataStores();
 }
 
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIStringRenderer()
+{
+	return UUIStringRenderer::StaticClass();
+}
+}
+
+namespace
+{
+const Native* FindLabelNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Function; } Entries[] = {
+		{ TEXT("intUUILabelexecClearBoundDataStores"), static_cast<Native>(&UUILabel::execClearBoundDataStores) },
+		{ TEXT("intUUILabelexecGetBoundDataStores"), static_cast<Native>(&UUILabel::execGetBoundDataStores) },
+		{ TEXT("intUUILabelexecNotifyDataStoreValueUpdated"), static_cast<Native>(&UUILabel::execNotifyDataStoreValueUpdated) },
+		{ TEXT("intUUILabelexecRefreshSubscriberValue"), static_cast<Native>(&UUILabel::execRefreshSubscriberValue) },
+		{ TEXT("intUUILabelexecGetDataStoreBinding"), static_cast<Native>(&UUILabel::execGetDataStoreBinding) },
+		{ TEXT("intUUILabelexecSetDataStoreBinding"), static_cast<Native>(&UUILabel::execSetDataStoreBinding) },
+		{ TEXT("intUUILabelexecSetTextAlignment"), static_cast<Native>(&UUILabel::execSetTextAlignment) },
+		{ TEXT("intUUILabelexecSetValue"), static_cast<Native>(&UUILabel::execSetValue) },
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUILabelRegistrant(INT& Lookup)
+{
+	UUILabel::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindLabelNative);
+}
+
 #endif

@@ -1,11 +1,14 @@
 #include "EnginePrivate.h"
 #include "UICompDrawString.h"
+#include "UnCoreNative.h"
 #include "UIString.h"
 #include "UIScene.h"
 #include "UIState.h"
 #include "UIStyle.h"
 
 #if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UUIComp_DrawString)
+
 static_assert(sizeof(UUIComp_DrawString) == 0x16c);
 static_assert(offsetof(UUIComp_DrawString, SubscriberOwner) == 0x70);
 static_assert(offsetof(UUIComp_DrawString, ValueString) == 0x80);
@@ -144,6 +147,136 @@ void UUIComp_DrawString::RequestFormatting(UBOOL bDocking, UBOOL bPositions, UBO
 	}
 }
 
+FLOAT ClampAutoSizeExtent(const FAutoSizeData& AutoSize, UUIObject* Owner, EUIOrientation Orientation, FLOAT Size)
+{
+	constexpr DOUBLE ActiveConstraint = 0.0001;
+	const FUIScreenValue_Extent Minimum = { AutoSize.Extent.Value[0],
+		static_cast<EUIExtentEvalType>(AutoSize.Extent.EvalType[0]), Orientation };
+	const FUIScreenValue_Extent Maximum = { AutoSize.Extent.Value[1],
+		static_cast<EUIExtentEvalType>(AutoSize.Extent.EvalType[1]), Orientation };
+	const FLOAT MinExtent = Minimum.GetValue(Owner);
+	const FLOAT MaxExtent = Maximum.GetValue(Owner);
+	if (MinExtent > ActiveConstraint)
+	{
+		Size = Max(Size, MinExtent);
+	}
+	if (MaxExtent > ActiveConstraint)
+	{
+		Size = Min(Size, MaxExtent);
+	}
+	return Size;
+}
+
+UBOOL UUIComp_DrawString::GetFormattingRegion(EUIWidgetFace, FRenderParameters& OutParameters)
+{
+	UUIObject* Owner = GetOuterUUIObject();
+	if (!Owner->IsInitialized())
+	{
+		return FALSE;
+	}
+
+	const EUIWidgetFace Near[2] = { UIFACE_Left, UIFACE_Top };
+	const EUIWidgetFace Far[2] = { UIFACE_Right, UIFACE_Bottom };
+	UUIScene* Scene = Owner->GetScene();
+	FVector2D ViewportOrigin(0.f, 0.f);
+	FVector2D ViewportSize(Owner->GetViewportWidth(), Owner->GetViewportHeight());
+	if (Scene && Scene->SceneClient)
+	{
+		Scene->SceneClient->GetViewportOffset(Scene, ViewportOrigin);
+		Scene->SceneClient->GetViewportSize(Scene, ViewportSize);
+	}
+
+	FUICombinedStyleData Style;
+	GetFinalStringStyle(Style);
+	const FLOAT PaddingScale = Owner->GetResolutionScale(Style.DrawFont);
+	constexpr FLOAT ViewportHeightFromWidth = 0.5624999403953552f;
+	OutParameters.ViewportHeight = ViewportSize.X * ViewportHeightFromWidth;
+
+	FLOAT Origin[2];
+	FLOAT Span[2];
+	for (INT Index = 0; Index < 2; ++Index)
+	{
+		const EUIOrientation Axis = static_cast<EUIOrientation>(Index);
+		const FAutoSizeData& AutoSize = AutoSizeParameters[Axis];
+		const UBOOL bNearDocked = Owner->DockTargets.TargetFace[Near[Axis]] < UIFACE_MAX;
+		const UBOOL bFarDocked = Owner->DockTargets.TargetFace[Far[Axis]] < UIFACE_MAX;
+		const EUIWidgetFace Anchor = bFarDocked && !bNearDocked ? Far[Axis] : Near[Axis];
+		const EUIWidgetFace Other = Anchor == Near[Axis] ? Far[Axis] : Near[Axis];
+		if (!Owner->IsPositionCurrent(Anchor, Owner)
+			|| ((!AutoSize.bAutoSizeEnabled || (bNearDocked && bFarDocked)) && !Owner->IsPositionCurrent(Other, Owner)))
+		{
+			return FALSE;
+		}
+
+		Origin[Axis] = Owner->RenderBounds[Near[Axis]];
+		Span[Axis] = Owner->RenderBounds[Far[Axis]] - Origin[Axis];
+		ApplyTextSubregion(ClampRegion[Axis], Owner, Origin[Axis], Span[Axis]);
+
+		const FLOAT NearPadding = Padding[Near[Axis]] + Style.TextPadding[Axis] * PaddingScale
+			+ GetAutoSizePadding(AutoSize, Owner, Axis, 0);
+		const FLOAT FarPadding = Padding[Far[Axis]] + Style.TextPadding[Axis] * PaddingScale
+			+ GetAutoSizePadding(AutoSize, Owner, Axis, 1);
+		Origin[Axis] += NearPadding;
+		if (AutoSize.bAutoSizeEnabled)
+		{
+			if (!bNearDocked || !bFarDocked)
+			{
+				if (!bFarDocked)
+				{
+					Span[Axis] = (Axis == UIORIENT_Horizontal ? ViewportSize.X : ViewportSize.Y)
+						- Owner->RenderBounds[Near[Axis]];
+				}
+				else
+				{
+					Origin[Axis] = Axis == UIORIENT_Horizontal ? ViewportOrigin.X : ViewportOrigin.Y;
+					Span[Axis] = Owner->RenderBounds[Far[Axis]] - Origin[Axis];
+				}
+			}
+			Span[Axis] = ClampAutoSizeExtent(AutoSize, Owner, Axis, Span[Axis]);
+		}
+		Span[Axis] -= NearPadding + FarPadding;
+	}
+	OutParameters.DrawX = Origin[UIORIENT_Horizontal];
+	OutParameters.DrawY = Origin[UIORIENT_Vertical];
+	OutParameters.DrawXL = Span[UIORIENT_Horizontal];
+	OutParameters.DrawYL = OutParameters.DrawY + Span[UIORIENT_Vertical];
+	OutParameters.Scaling = ValueString->StringStyleData.TextScale;
+	OutParameters.SpacingAdjust = ValueString->StringStyleData.TextSpacingAdjust;
+	return TRUE;
+}
+
+void UUIComp_DrawString::UpdateOwnerBounds(const FRenderParameters&)
+{
+	UUIObject* Owner = GetOuterUUIObject();
+	FUICombinedStyleData Style;
+	GetFinalStringStyle(Style);
+	constexpr FLOAT ViewportPaddingScale = 0.0007324217585846782f;
+	const FLOAT PaddingScale = Owner->GetViewportWidth() * ViewportPaddingScale;
+
+	const EUIWidgetFace Near[2] = { UIFACE_Left, UIFACE_Top };
+	const EUIWidgetFace Far[2] = { UIFACE_Right, UIFACE_Bottom };
+	UBOOL bChanged = FALSE;
+	for (INT Index = UIORIENT_Vertical; Index >= UIORIENT_Horizontal; --Index)
+	{
+		const EUIOrientation Axis = static_cast<EUIOrientation>(Index);
+		const FAutoSizeData& AutoSize = AutoSizeParameters[Axis];
+		if (AutoSize.bAutoSizeEnabled)
+		{
+			const FLOAT StringExtent = Axis == UIORIENT_Horizontal ? ValueString->StringExtent.X : ValueString->StringExtent.Y;
+			const FLOAT Extent = StringExtent + Padding[Near[Axis]] + Padding[Far[Axis]]
+				+ 2.f * Style.TextPadding[Axis] * PaddingScale
+				+ GetAutoSizePadding(AutoSize, Owner, Axis, 0)
+				+ GetAutoSizePadding(AutoSize, Owner, Axis, 1);
+			bChanged |= Owner->SetAutoSizedExtent(Axis, ClampAutoSizeExtent(AutoSize, Owner, Axis, Extent));
+		}
+	}
+
+	if (bChanged)
+	{
+		Owner->NotifyPositionChanged();
+	}
+}
+
 void UUIComp_DrawString::ApplyFormatting(EUIWidgetFace ResolvedFace)
 {
 	if (!bReapplyFormatting || !ValueString)
@@ -262,7 +395,7 @@ UUIStyle_Combo* UUIComp_DrawString::GetAppliedStringStyle(UUIState* CurrentState
 
 	UBOOL bChanged;
 	UUIStyle* Style = Reference->GetResolvedStyle(bManaged ? NULL : Skin, bChanged);
-	return Cast<UUIStyle_Combo>(Style->GetStyleForState(CurrentState));
+	return Style ? Cast<UUIStyle_Combo>(Style->GetStyleForState(CurrentState)) : NULL;
 }
 
 void UUIComp_DrawString::ApplyStyleOverrides(FUICombinedStyleData& Style) const
@@ -379,4 +512,5 @@ void UUIComp_DrawString::SetAlignment(EUIOrientation Orientation, EUIAlignment A
 		}
 	}
 }
+#include "UICompDrawStringNative.inl"
 #endif

@@ -602,6 +602,161 @@ void UUIString::ResetFormatting()
 	}
 }
 
+void UUIString::FormatString(FRenderParameters& Parameters, UBOOL)
+{
+	constexpr DOUBLE FitTolerance = 0.0001;
+	const FLOAT Left = Parameters.DrawX;
+	const FLOAT Top = Parameters.DrawY;
+	const FLOAT Right = Left + Parameters.DrawXL;
+	const FLOAT Bottom = Parameters.DrawYL;
+	const FVector2D Bounds(Parameters.DrawXL, Bottom - Top);
+	const FLOAT DominantLineHeight = GetDominantLineHeight(Parameters.ViewportHeight);
+	Parameters.DrawYL = 0.f;
+	StringExtent = FVector2D(0.f, 0.f);
+	ResetFormatting();
+
+	const BYTE ClipMode = StringStyleData.TextClipMode;
+	const UBOOL bWrap = ClipMode == CLIP_Wrap;
+	const UBOOL bClip = ClipMode == CLIP_Normal || ClipMode == CLIP_Ellipsis;
+	FVector2D AutoScale(1.f, 1.f);
+	FVector2D InitialExtent(0.f, 0.f);
+	if (bWrap)
+	{
+		GetAutoScaleValue(Bounds, InitialExtent, AutoScale);
+	}
+
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		FUIStringNode& Node = *Nodes(Index);
+		if (bClip)
+		{
+			Node.Scaling = FVector2D(1.f, 1.f);
+		}
+		else if (Node.IsText())
+		{
+			Node.Scaling = Parameters.Scaling;
+		}
+		if (bWrap)
+		{
+			Node.Scaling.X *= AutoScale.X;
+			Node.Scaling.Y *= AutoScale.Y;
+		}
+		Node.CalculateExtent(DominantLineHeight, Parameters.ViewportHeight);
+		InitialExtent.X += Node.Extent.X;
+		InitialExtent.Y = Max(InitialExtent.Y, Node.Extent.Y);
+	}
+	if (!bWrap)
+	{
+		GetAutoScaleValue(Bounds, InitialExtent, AutoScale);
+	}
+
+	FLOAT CursorX = Left;
+	FLOAT CursorY = Top;
+	FLOAT LineHeight = 0.f;
+	auto PlaceNode = [&](const FUIStringNode& Node)
+	{
+		CursorX += Node.Extent.X;
+		LineHeight = Max(LineHeight, Node.Extent.Y);
+		StringExtent.X = Max(StringExtent.X, CursorX - Left);
+	};
+	auto NextLine = [&]()
+	{
+		CursorY += LineHeight;
+		CursorX = Left;
+		LineHeight = 0.f;
+	};
+	UBOOL bClipped = FALSE;
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		FUIStringNode* Node = Nodes(Index);
+		if (bClipped)
+		{
+			Node->Extent = FVector2D(0.f, 0.f);
+			continue;
+		}
+		if (!bWrap)
+		{
+			Node->Scaling.X *= AutoScale.X;
+			Node->Scaling.Y *= AutoScale.Y;
+			Node->Extent.X *= AutoScale.X;
+			Node->Extent.Y *= AutoScale.Y;
+		}
+
+		const UBOOL bOverflow = CursorX + Node->Extent.X > Right + FitTolerance;
+		if (!Node->IsText())
+		{
+			if (bWrap && bOverflow && CursorX != Left)
+			{
+				NextLine();
+				Node->bForceWrap = TRUE;
+			}
+			else if (bClip && bOverflow)
+			{
+				Node->Extent = FVector2D(0.f, 0.f);
+				bClipped = TRUE;
+				continue;
+			}
+			PlaceNode(*Node);
+			continue;
+		}
+
+		FUIStringNode_Text* TextNode = static_cast<FUIStringNode_Text*>(Node);
+		const FUICombinedStyleData& Style = TextNode->NodeStyleParameters;
+		const TCHAR LineBreak = TCHAR('\n');
+		const UBOOL bManualLineBreak = TextNode->RenderedText.InStr(TEXT("\n")) != INDEX_NONE;
+		if (!Style.DrawFont || ((!bWrap || !bManualLineBreak) && (!bOverflow || (!bWrap && !bClip))))
+		{
+			PlaceNode(*Node);
+			continue;
+		}
+
+		FTextSizingParameters Glyphs(Style.DrawFont, Node->Scaling.X, Node->Scaling.Y, Parameters.ViewportHeight);
+		Glyphs.SpacingAdjust = Style.TextSpacingAdjust;
+		TArray<FWrappedStringElement> Lines;
+		if (bWrap)
+		{
+			Glyphs.DrawX = Left;
+			Glyphs.DrawY = CursorY;
+			Glyphs.DrawXL = Right;
+			Glyphs.DrawYL = Bottom - CursorY;
+			UCanvas::WrapString(Glyphs, CursorX, *TextNode->RenderedText, Lines, &LineBreak);
+		}
+		else
+		{
+			Glyphs.DrawXL = Right - CursorX;
+			FWrappedStringElement Line(TEXT(""), 0.f, 0.f);
+			ClipUIString(Glyphs, TextNode->RenderedText, Style.TextClipAlignment == UIALIGN_Right,
+				ClipMode == CLIP_Ellipsis, Line);
+			Lines.AddItem(Line);
+			bClipped = TRUE;
+		}
+
+		FUIStringNode_FormattedNodeParent* Parent = new FUIStringNode_FormattedNodeParent(*TextNode);
+		Nodes(Index) = Parent;
+		for (INT LineIndex = 0; LineIndex < Lines.Num(); ++LineIndex)
+		{
+			const FWrappedStringElement& Line = Lines(LineIndex);
+			FUIStringNode_Text* Fragment = new FUIStringNode_Text(Line.Value);
+			Fragment->ParentNode = Parent;
+			Fragment->NodeDataStore = TextNode->NodeDataStore;
+			Fragment->NodeStyleParameters = Style;
+			Fragment->RenderedText = Line.Value;
+			Fragment->Extent = Line.LineExtent;
+			Fragment->Scaling = TextNode->Scaling;
+			Fragment->bForceWrap = LineIndex != 0;
+			if (Fragment->bForceWrap)
+			{
+				NextLine();
+			}
+			PlaceNode(*Fragment);
+			Nodes.InsertItem(Fragment, ++Index);
+		}
+		delete TextNode;
+	}
+	StringExtent.Y = CursorY + LineHeight - Top;
+	Parameters.DrawYL = StringExtent.Y;
+}
+
 void UUIString::GetAutoScaleValue(const FVector2D& Bounds, const FVector2D& StringSize, FVector2D& OutScale) const
 {
 	const FTextAutoScaleValue& AutoScale = StringStyleData.TextAutoScaling;
@@ -619,18 +774,7 @@ void UUIString::GetAutoScaleValue(const FVector2D& Bounds, const FVector2D& Stri
 		break;
 	case UIAUTOSCALE_ResolutionBased:
 	{
-		const UUIScreenObject* Owner = GetOuterUUIScreenObject();
-		const UUIScene* Scene = Owner->HasAnyFlags(RF_ClassDefaultObject) ? NULL : Owner->GetScene();
-		const FVector2D BaseResolution(1024.f, 768.f);
-		const FVector2D Size = Scene && Scene->SceneClient ? Scene->CurrentViewportSize : BaseResolution;
-		FVector2D AuthoredSize = BaseResolution;
-		if (UFont* Font = StringStyleData.DrawFont)
-		{
-			constexpr FLOAT AuthoredAspect = 1.333333f;
-			AuthoredSize.Y = Font->GetAuthoredViewportHeight(Size.Y);
-			AuthoredSize.X = AuthoredSize.Y * AuthoredAspect;
-		}
-		const FLOAT UniformScale = Min(Size.X / AuthoredSize.X, Size.Y / AuthoredSize.Y);
+		const FLOAT UniformScale = GetOuterUUIScreenObject()->GetResolutionScale(StringStyleData.DrawFont);
 		OutScale = FVector2D(UniformScale, UniformScale);
 		break;
 	}

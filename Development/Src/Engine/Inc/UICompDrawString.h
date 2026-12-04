@@ -90,6 +90,47 @@ public:
 	void RenderString(FCanvas* Canvas);
 	virtual void RequestFormatting(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
 
+	DECLARE_FUNCTION(execSetAutoSizeExtent);
+	DECLARE_FUNCTION(execNotifyResolveStyle);
+	DECLARE_FUNCTION(execSetStyleResolverTag);
+	DECLARE_FUNCTION(execGetStyleResolverTag);
+	DECLARE_FUNCTION(execGetFinalStringStyle);
+	DECLARE_FUNCTION(execGetAppliedStringStyle);
+	DECLARE_FUNCTION(execGetWrapMode);
+	DECLARE_FUNCTION(execDisableCustomSpacingAdjust);
+	DECLARE_FUNCTION(execDisableCustomScale);
+	DECLARE_FUNCTION(execDisableCustomAutoScaling);
+	DECLARE_FUNCTION(execDisableCustomClipAlignment);
+	DECLARE_FUNCTION(execDisableCustomClipMode);
+	DECLARE_FUNCTION(execDisableCustomAlignment);
+	DECLARE_FUNCTION(execDisableCustomAttributes);
+	DECLARE_FUNCTION(execDisableCustomFont);
+	DECLARE_FUNCTION(execDisableCustomPadding);
+	DECLARE_FUNCTION(execDisableCustomOpacity);
+	DECLARE_FUNCTION(execDisableCustomColor);
+	DECLARE_FUNCTION(execSetSpacingAdjust);
+	DECLARE_FUNCTION(execSetScale);
+	DECLARE_FUNCTION(execSetAutoScaling);
+	DECLARE_FUNCTION(execSetClipAlignment);
+	DECLARE_FUNCTION(execSetWrapMode);
+	DECLARE_FUNCTION(execSetAlignment);
+	DECLARE_FUNCTION(execSetAttributes);
+	DECLARE_FUNCTION(execSetFont);
+	DECLARE_FUNCTION(execSetPadding);
+	DECLARE_FUNCTION(execSetOpacity);
+	DECLARE_FUNCTION(execSetColor);
+	DECLARE_FUNCTION(execSetSubregionAlignment);
+	DECLARE_FUNCTION(execSetSubregionOffset);
+	DECLARE_FUNCTION(execSetSubregionSize);
+	DECLARE_FUNCTION(execEnableSubregion);
+	DECLARE_FUNCTION(execGetSubregionAlignment);
+	DECLARE_FUNCTION(execGetSubregionOffset);
+	DECLARE_FUNCTION(execGetSubregionSize);
+	DECLARE_FUNCTION(execIsSubregionEnabled);
+	DECLARE_FUNCTION(execRefreshValue);
+	DECLARE_FUNCTION(execGetValue);
+	DECLARE_FUNCTION(execSetValue);
+
 	DECLARE_CLASS(UUIComp_DrawString, UUIComp_DrawComponents, 0, Engine)
 	DECLARE_WITHIN(UUIObject)
 

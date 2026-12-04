@@ -55,6 +55,11 @@ struct FUIStringNode_NestedMarkupParent : FUIStringNode
 
 struct FUIStringNode_FormattedNodeParent : FUIStringNode_Text
 {
+	explicit FUIStringNode_FormattedNodeParent(const FUIStringNode_Text& Source)
+		: FUIStringNode_Text(Source)
+	{
+		Extent = FVector2D(0.f, 0.f);
+	}
 	void Render(FCanvas* Canvas, const FRenderParameters& Parameters) const override;
 	UBOOL IsFormattedNodeParent() const override { return TRUE; }
 };

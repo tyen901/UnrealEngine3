@@ -516,6 +516,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UIStyleCombo.cpp"
         "${stock_ue3}/Engine/Src/UIStyleData.cpp"
         "${stock_ue3}/Engine/Src/UITexture.cpp"
+        "${stock_ue3}/Engine/Src/UICompDrawString.cpp"
+        "${stock_ue3}/Engine/Src/UILabel.cpp"
         "${stock_ue3}/Engine/Src/UIString.cpp"
         "${stock_ue3}/Engine/Src/UITextureRender.cpp"
         "${stock_ue3}/Engine/Src/TextureCube.cpp"

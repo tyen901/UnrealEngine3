@@ -2542,6 +2542,70 @@ void UCanvas::CanvasStringSize( FTextSizingParameters& Parameters, const TCHAR* 
 }
 
 
+#if UE3_RETAIL_TD
+void ClipUIString(FTextSizingParameters& Parameters, const FString& Text, UBOOL bFromRight,
+	UBOOL bEllipsis, FWrappedStringElement& OutLine)
+{
+	if (!Text.Len() || !Parameters.DrawFont)
+	{
+		return;
+	}
+
+	const FLOAT ClipWidth = Parameters.DrawXL;
+	FTextSizingParameters Measure = Parameters;
+	UCanvas::CanvasStringSize(Measure, *Text);
+	if (Measure.DrawXL <= ClipWidth)
+	{
+		OutLine = FWrappedStringElement(*Text, Measure.DrawXL, Measure.DrawYL);
+		return;
+	}
+	const TCHAR* Ellipsis = bEllipsis ? TEXT("...") : TEXT("");
+	FTextSizingParameters EllipsisSize = Parameters;
+	UCanvas::CanvasStringSize(EllipsisSize, Ellipsis);
+
+	const FLOAT ViewportHeight = Parameters.ViewportHeight > 0.f ? Parameters.ViewportHeight
+		: (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport
+			? GEngine->GameViewport->Viewport->GetSizeY() : 768.f);
+	const INT PageIndex = Parameters.DrawFont->GetResolutionPageIndex(ViewportHeight);
+	const FLOAT Scale = Parameters.Scaling.X * Parameters.DrawFont->GetScalingFactor(ViewportHeight);
+	const FLOAT Kerning = (Parameters.DrawFont->Kerning + Parameters.SpacingAdjust.X) * Scale;
+	FLOAT Width = EllipsisSize.DrawXL;
+	INT Count = 0;
+	for (; Count < Text.Len(); ++Count)
+	{
+		const INT Index = bFromRight ? Text.Len() - Count - 1 : Count;
+		FLOAT GlyphWidth, GlyphHeight;
+		Parameters.DrawFont->GetCharSize(Text[Index], GlyphWidth, GlyphHeight, PageIndex);
+		FLOAT AddedWidth = GlyphWidth * Scale;
+		if (Count)
+		{
+			const INT AfterKerning = Index + (bFromRight ? 1 : 0);
+			if (!appIsWhitespace(Text[AfterKerning]))
+			{
+				AddedWidth += Kerning;
+			}
+		}
+		if (Width + AddedWidth > ClipWidth)
+		{
+			break;
+		}
+		Width += AddedWidth;
+	}
+
+	FString Clipped;
+	if (bFromRight)
+	{
+		Clipped = FString(Ellipsis) + Text.Right(Count);
+	}
+	else
+	{
+		Clipped = Text.Left(Count) + Ellipsis;
+	}
+	UCanvas::CanvasStringSize(Measure, *Clipped);
+	OutLine = FWrappedStringElement(*Clipped, Measure.DrawXL, Measure.DrawYL);
+}
+#endif
+
 /**
  * Parses a single string into an array of strings that will fit inside the specified bounding region.
  *

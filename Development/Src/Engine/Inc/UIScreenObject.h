@@ -129,6 +129,8 @@ public:
 		UBOOL bIgnoreViewportOrigin = FALSE);
 	FLOAT GetViewportHeight() const;
 	FLOAT GetViewportWidth() const;
+	FLOAT GetResolutionScale(UFont* Font) const;
+	void NotifyPositionChanged();
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);

@@ -184,6 +184,7 @@ public:
 	void GetDefaultBoundDataStores(TArray<UUIDataStore*>& OutBoundDataStores) const;
 	void GetDataStoreBindings(TArray<FUIDataStoreBinding*>& OutBindings, FName PropertyName = NAME_None);
 	void UpdateRenderBoundsVertices(UBOOL bRecurse);
+	UBOOL SetAutoSizedExtent(EUIOrientation Orientation, FLOAT Extent);
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Created(UUIScreenObject* CreatorContainer) override;
