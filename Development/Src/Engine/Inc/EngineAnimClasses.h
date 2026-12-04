@@ -1506,7 +1506,7 @@ class UAnimNotify : public UObject
 {
 public:
     //## BEGIN PROPS AnimNotify
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FColor NotifyColor;
 #endif // WITH_EDITORONLY_DATA
     //## END PROPS AnimNotify
@@ -1514,6 +1514,7 @@ public:
     DECLARE_ABSTRACT_CLASS(UAnimNotify,UObject,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( class UAnimNodeSequence* NodeSeq ) {}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void NotifyTick( class UAnimNodeSequence* NodeSeq, FLOAT AnimCurrentTime, FLOAT AnimTimeStep, FLOAT InTotalDuration ) {}
 	virtual void NotifyEnd( class UAnimNodeSequence* NodeSeq, FLOAT AnimCurrentTime ) {}
 
@@ -1537,6 +1538,7 @@ public:
 	 *	@param	OwnerEvent		The FAnimNotifyEvent that 'owns' this AnimNotify.
 	 */
 	virtual void AnimNotifyEventChanged(class UAnimNodeSequence* NodeSeq, FAnimNotifyEvent* OwnerEvent) {}
+#endif
 };
 
 class UAnimNotify_CameraEffect : public UAnimNotify
@@ -1586,7 +1588,9 @@ public:
     DECLARE_CLASS(UAnimNotify_Footstep,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( class UAnimNodeSequence* NodeSeq );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual FString GetEditorComment() { return (FootDown == 0) ? TEXT("Left Footstep") : TEXT("Right Footstep"); }
+#endif
 };
 
 class UAnimNotify_ForceField : public UAnimNotify
@@ -1660,18 +1664,23 @@ class UAnimNotify_Script : public UAnimNotify
 public:
     //## BEGIN PROPS AnimNotify_Script
     FName NotifyName;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FName NotifyTickName;
     FName NotifyEndName;
+#endif
     //## END PROPS AnimNotify_Script
 
     DECLARE_CLASS(UAnimNotify_Script,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( class UAnimNodeSequence* NodeSeq );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void NotifyTick( class UAnimNodeSequence* NodeSeq, FLOAT AnimCurrentTime, FLOAT AnimTimeStep, FLOAT InTotalDuration );
 	virtual void NotifyEnd( class UAnimNodeSequence* NodeSeq, FLOAT AnimCurrentTime );
 	virtual FString GetEditorComment() { return (NotifyName == NAME_None) ? TEXT("Script") : NotifyName.ToString(); }
+#endif
 };
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 struct AnimNotify_Scripted_eventNotifyEnd_Parms
 {
     class AActor* Owner;
@@ -1680,6 +1689,7 @@ struct AnimNotify_Scripted_eventNotifyEnd_Parms
     {
     }
 };
+#endif
 struct AnimNotify_Scripted_eventNotify_Parms
 {
     class AActor* Owner;
@@ -1694,6 +1704,7 @@ public:
     //## BEGIN PROPS AnimNotify_Scripted
     //## END PROPS AnimNotify_Scripted
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     void eventNotifyEnd(class AActor* Owner,class UAnimNodeSequence* AnimSeqInstigator)
     {
         AnimNotify_Scripted_eventNotifyEnd_Parms Parms(EC_EventParm);
@@ -1701,6 +1712,7 @@ public:
         Parms.AnimSeqInstigator=AnimSeqInstigator;
         ProcessEvent(FindFunctionChecked(ENGINE_NotifyEnd),&Parms);
     }
+#endif
     void eventNotify(class AActor* Owner,class UAnimNodeSequence* AnimSeqInstigator)
     {
         AnimNotify_Scripted_eventNotify_Parms Parms(EC_EventParm);
@@ -1711,7 +1723,9 @@ public:
     DECLARE_ABSTRACT_CLASS(UAnimNotify_Scripted,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( class UAnimNodeSequence* NodeSeq );
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void NotifyEnd( class UAnimNodeSequence* NodeSeq, FLOAT AnimCurrentTime );
+#endif
 };
 
 class UAnimNotify_PawnMaterialParam : public UAnimNotify_Scripted
@@ -1754,18 +1768,24 @@ public:
     //## BEGIN PROPS AnimNotify_Sound
     class USoundCue* SoundCue;
     BITFIELD bFollowActor:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bIgnoreIfActorHidden:1;
+#endif
     FName BoneName;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT PercentToPlay;
     FLOAT VolumeMultiplier;
     FLOAT PitchMultiplier;
+#endif
     //## END PROPS AnimNotify_Sound
 
     DECLARE_CLASS(UAnimNotify_Sound,UAnimNotify,0,Engine)
 	// AnimNotify interface.
 	virtual void Notify( class UAnimNodeSequence* NodeSeq );
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual FString GetEditorComment() { return TEXT("Snd"); }
+#endif
 };
 
 struct FTrailSocketSamplePoint

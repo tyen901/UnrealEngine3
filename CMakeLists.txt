@@ -548,6 +548,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnAudioNodes.cpp"
         "${stock_ue3}/Engine/Src/UnAudioTextToSpeech.cpp"
         "${stock_ue3}/Engine/Src/UnAnimLifecycle.cpp"
+        "${stock_ue3}/Engine/Src/UnAnimNotify.cpp"
         "${stock_ue3}/Engine/Src/UnAnimPose.cpp"
         "${stock_ue3}/Engine/Src/UnAnimTreeRuntime.cpp"
         "${stock_ue3}/Engine/Src/UnAnimSequence.cpp"

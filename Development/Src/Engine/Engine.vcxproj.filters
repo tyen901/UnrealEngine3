@@ -837,6 +837,9 @@
     <ClCompile Include="Src\UnAnimLifecycle.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnAnimNotify.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnAnimPose.cpp">
       <Filter>Src</Filter>
     </ClCompile>

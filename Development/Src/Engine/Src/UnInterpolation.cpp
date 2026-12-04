@@ -152,8 +152,10 @@ IMPLEMENT_CLASS(UInterpTrackInstLinearColorProp);
 IMPLEMENT_CLASS(UInterpTrackEvent);
 IMPLEMENT_CLASS(UInterpTrackInstEvent);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UInterpTrackNotify);
 IMPLEMENT_CLASS(UInterpTrackInstNotify);
+#endif
 
 IMPLEMENT_CLASS(UInterpTrackDirector);
 IMPLEMENT_CLASS(UInterpTrackInstDirector);
@@ -8154,6 +8156,7 @@ void UInterpTrackInstEvent::InitTrackInst(UInterpTrack* Track)
 	LastUpdatePosition = Seq->Position;
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /*-----------------------------------------------------------------------------
 	UInterpTrackNotify
 -----------------------------------------------------------------------------*/
@@ -8304,6 +8307,8 @@ void UInterpTrackInstNotify::InitTrackInst(UInterpTrack* Track)
 
 	LastUpdatePosition = Seq->Position;
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackDirector

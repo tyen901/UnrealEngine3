@@ -798,6 +798,7 @@ UMaterial* UInterpTrackEvent::GetTrackIcon() const
 	return (UMaterial*)StaticLoadObject( UMaterial::StaticClass(), NULL, TEXT("EditorMaterials.MatineeGroups.MAT_Groups_Event_Mat"), NULL, LOAD_None, NULL );
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /*-----------------------------------------------------------------------------
 	UInterpTrackNotify
 -----------------------------------------------------------------------------*/
@@ -843,6 +844,8 @@ UMaterial* UInterpTrackNotify::GetTrackIcon() const
 {
 	return (UMaterial*)StaticLoadObject( UMaterial::StaticClass(), NULL, TEXT("EditorMaterials.MatineeGroups.MAT_Groups_Event_Mat"), NULL, LOAD_None, NULL );
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackDirector

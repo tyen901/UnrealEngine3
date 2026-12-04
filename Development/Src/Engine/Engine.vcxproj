@@ -200,6 +200,7 @@
     <ClCompile Include="Src\UnActorComponent.cpp" />
     <ClCompile Include="Src\UnActorFactory.cpp" />
     <ClCompile Include="Src\UnAnimLifecycle.cpp" />
+    <ClCompile Include="Src\UnAnimNotify.cpp" />
     <ClCompile Include="Src\UnAnimPose.cpp" />
     <ClCompile Include="Src\UnAnimSequence.cpp" />
     <ClCompile Include="Src\UnAnimSet.cpp" />
