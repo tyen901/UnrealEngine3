@@ -9,6 +9,22 @@
 IMPLEMENT_CLASS(UForceFeedbackWaveform);
 IMPLEMENT_CLASS(UForceFeedbackManager);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(FWaveformSample) == 8);
+static_assert(sizeof(UForceFeedbackWaveform) == 0x4c);
+#endif
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassForceFeedbackWaveform()
+{
+	return UForceFeedbackWaveform::StaticClass();
+}
+}
+#endif
+
+
 void UForceFeedbackWaveform::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
