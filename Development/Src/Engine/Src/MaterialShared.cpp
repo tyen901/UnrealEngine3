@@ -2880,7 +2880,11 @@ public:
 				break;
 			case FMO_Dot: 
 				{
+#if UE3_RETAIL_TD
+					FLOAT DotProduct = ValueA.A * ValueB.A + ValueA.B * ValueB.B + ValueA.G * ValueB.G + ValueA.R * ValueB.R;
+#else
 					FLOAT DotProduct = ValueA.R * ValueB.R + ValueA.G * ValueB.G + ValueA.B * ValueB.B + ValueA.A * ValueB.A;
+#endif
 					OutValue.R = OutValue.G = OutValue.B = OutValue.A = DotProduct;
 				}
 				break;
@@ -2931,10 +2935,18 @@ public:
 		FLinearColor TempValue = FLinearColor::Black;
 		X->GetNumberValue(Context,TempValue);
 
+#if UE3_RETAIL_TD
+		// Retail subtracts the floor converted through a signed integer, so negative rates wrap forward.
+		OutValue.R = TempValue.R - appTruncFloat(floorf(TempValue.R));
+		OutValue.G = TempValue.G - appTruncFloat(floorf(TempValue.G));
+		OutValue.B = TempValue.B - appTruncFloat(floorf(TempValue.B));
+		OutValue.A = TempValue.A - appTruncFloat(floorf(TempValue.A));
+#else
 		OutValue.R = appFractional(TempValue.R);
 		OutValue.G = appFractional(TempValue.G);
 		OutValue.B = appFractional(TempValue.B);
 		OutValue.A = appFractional(TempValue.A);
+#endif
 	}
 	virtual UBOOL IsConstant() const
 	{
@@ -3135,10 +3147,23 @@ public:
 		Max->GetNumberValue(Context, ValueMax);
 		Input->GetNumberValue(Context, ValueInput);
 
+#if UE3_RETAIL_TD
+		// Apply the lower bound first, then the upper even if the bounds cross.
+		const auto ClampComponent = [](FLOAT Value, FLOAT Lower, FLOAT Upper)
+		{
+			const FLOAT LowerBounded = Value >= Lower ? Value : Lower;
+			return Upper >= LowerBounded ? LowerBounded : Upper;
+		};
+		OutValue.R = ClampComponent(ValueInput.R, ValueMin.R, ValueMax.R);
+		OutValue.G = ClampComponent(ValueInput.G, ValueMin.G, ValueMax.G);
+		OutValue.B = ClampComponent(ValueInput.B, ValueMin.B, ValueMax.B);
+		OutValue.A = ClampComponent(ValueInput.A, ValueMin.A, ValueMax.A);
+#else
 		OutValue.R = Clamp(ValueInput.R, ValueMin.R, ValueMax.R);
 		OutValue.G = Clamp(ValueInput.G, ValueMin.G, ValueMax.G);
 		OutValue.B = Clamp(ValueInput.B, ValueMin.B, ValueMax.B);
 		OutValue.A = Clamp(ValueInput.A, ValueMin.A, ValueMax.A);
+#endif
 	}
 	virtual UBOOL IsConstant() const
 	{
@@ -3367,10 +3392,17 @@ public:
 	virtual void GetNumberValue(const FMaterialRenderContext& Context,FLinearColor& OutValue) const
 	{
 		X->GetNumberValue(Context, OutValue);
+#if UE3_RETAIL_TD
+		OutValue.R = fabsf(OutValue.R);
+		OutValue.G = fabsf(OutValue.G);
+		OutValue.B = fabsf(OutValue.B);
+		OutValue.A = fabsf(OutValue.A);
+#else
 		OutValue.R = Abs<FLOAT>(OutValue.R);
 		OutValue.G = Abs<FLOAT>(OutValue.G);
 		OutValue.B = Abs<FLOAT>(OutValue.B);
 		OutValue.A = Abs<FLOAT>(OutValue.A);
+#endif
 	}
 	virtual UBOOL IsConstant() const
 	{

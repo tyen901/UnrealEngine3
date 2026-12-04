@@ -24,7 +24,6 @@ IMPLEMENT_CLASS(UMaterialExpressionFloor);
 IMPLEMENT_CLASS(UMaterialExpressionCeil);
 IMPLEMENT_CLASS(UMaterialExpressionFmod);
 IMPLEMENT_CLASS(UMaterialExpressionFrac);
-IMPLEMENT_CLASS(UMaterialExpressionAbs);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasBlend);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBoolParameter);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBool);
@@ -2107,47 +2106,6 @@ FString UMaterialExpressionOcclusionPercentage::GetCaption() const
 {
 	return TEXT("OcclusionPercentage");
 }	
-
-/**
- * Creates the new shader code chunk needed for the Abs expression
- *
- * @param	Compiler - Material compiler that knows how to handle this expression
- * @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
- */	
-INT UMaterialExpressionAbs::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
-{
-	INT Result=INDEX_NONE;
-
-	if( !Input.Expression )
-	{
-		// an input expression must exist
-		Result = Compiler->Errorf( TEXT("Missing Abs input") );
-	}
-	else
-	{
-		// evaluate the input expression first and use that as
-		// the parameter for the Abs expression
-		Result = Compiler->Abs( Input.Compile(Compiler) );
-	}
-
-	return Result;
-}
-
-/**
- * Textual description for this material expression
- *
- * @return	Caption text
- */	
-FString UMaterialExpressionAbs::GetCaption() const
-{
-	return TEXT("Abs");
-}
-
-void UMaterialExpressionAbs::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
 
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionTransform

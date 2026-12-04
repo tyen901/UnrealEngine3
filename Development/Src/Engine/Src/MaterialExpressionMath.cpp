@@ -6,6 +6,7 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 
+IMPLEMENT_CLASS(UMaterialExpressionAbs);
 IMPLEMENT_CLASS(UMaterialExpressionAdd);
 IMPLEMENT_CLASS(UMaterialExpressionAppendVector);
 IMPLEMENT_CLASS(UMaterialExpressionComponentMask);
@@ -23,6 +24,8 @@ IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
 IMPLEMENT_CLASS(UMaterialExpressionIf);
 
 #if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionAbs) == 0x74);
+static_assert(__builtin_offsetof(UMaterialExpressionAbs, Input) == 0x58);
 static_assert(sizeof(UMaterialExpressionAdd) == 0x90);
 static_assert(sizeof(UMaterialExpressionSine) == 0x78);
 static_assert(__builtin_offsetof(UMaterialExpressionSine, Input) == 0x58);
@@ -81,6 +84,49 @@ void SwapExpressionReference(FExpressionInput& Input, UMaterialExpression* OldEx
 		Input.Expression = NewExpression;
 	}
 }
+}
+
+/**
+ * Creates the new shader code chunk needed for the Abs expression
+ *
+ * @param	Compiler - Material compiler that knows how to handle this expression
+ * @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
+ */
+INT UMaterialExpressionAbs::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
+{
+	INT Result=INDEX_NONE;
+
+	if( !Input.Expression )
+	{
+		// an input expression must exist
+		Result = Compiler->Errorf( TEXT("Missing Abs input") );
+	}
+	else
+	{
+		// evaluate the input expression first and use that as
+		// the parameter for the Abs expression
+		Result = Compiler->Abs( Input.Compile(Compiler) );
+	}
+
+	return Result;
+}
+
+/**
+ * Textual description for this material expression
+ *
+ * @return	Caption text
+ */
+FString UMaterialExpressionAbs::GetCaption() const
+{
+	return TEXT("Abs");
+}
+
+void UMaterialExpressionAbs::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+#if !UE3_RETAIL_TD
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+#endif
+	SwapExpressionReference( Input, OldExpression, NewExpression );
 }
 
 INT UMaterialExpressionAdd::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
