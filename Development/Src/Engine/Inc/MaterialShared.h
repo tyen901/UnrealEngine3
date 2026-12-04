@@ -975,6 +975,7 @@ public:
 	/** Returns the textures referenced by this material. */
 #if UE3_RETAIL_TD
 	TArray<UTexture*> GetTextures() const;
+	void AppendUsedTextures(class UMaterialInterface* Material, TArray<UTexture*>& OutTextures, UBOOL bUnique) const;
 	const FShaderFrequencyUniformExpressions& GetPixelUniformExpressions() const { return PixelUniformExpressions; }
 #else
 	const TArray<UTexture*>& GetTextures() const { return UniformExpressionTextures; }

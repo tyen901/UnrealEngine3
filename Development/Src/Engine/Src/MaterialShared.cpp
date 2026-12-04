@@ -1450,6 +1450,31 @@ const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >& FMaterial::GetUn
 }
 
 #if UE3_RETAIL_TD
+void FMaterial::AppendUsedTextures(UMaterialInterface* Material, TArray<UTexture*>& OutTextures, UBOOL bUnique) const
+{
+	const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >* TextureExpressions[] =
+	{
+		&PixelUniformExpressions.Uniform2DTextureExpressions,
+		&UniformCubeTextureExpressions
+	};
+	for (const auto* Expressions : TextureExpressions)
+	{
+		for (INT Index = 0; Index < Expressions->Num(); ++Index)
+		{
+			UTexture* Texture = NULL;
+			(*Expressions)(Index)->GetGameThreadTextureValue(Material, *this, Texture, FALSE);
+			if (bUnique)
+			{
+				OutTextures.AddUniqueItem(Texture);
+			}
+			else
+			{
+				OutTextures.AddItem(Texture);
+			}
+		}
+	}
+}
+
 TArray<UTexture*> FMaterial::GetTextures() const
 {
 	TArray<UTexture*> Textures;

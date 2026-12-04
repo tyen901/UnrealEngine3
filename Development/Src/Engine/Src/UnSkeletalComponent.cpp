@@ -1737,7 +1737,11 @@ void USkeletalMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePri
 			{
 				TArray<UTexture*> Textures;
 				
+#if UE3_RETAIL_TD
+				MaterialInterface->GetUsedTextures(Textures, TRUE);
+#else
 				MaterialInterface->GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE);
+#endif
 				for(INT TextureIndex = 0; TextureIndex < Textures.Num(); TextureIndex++ )
 				{
 					FStreamingTexturePrimitiveInfo& StreamingTexture = *new(OutStreamingTextures) FStreamingTexturePrimitiveInfo;

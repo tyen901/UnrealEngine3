@@ -829,6 +829,15 @@ void UPrimitiveComponent::GetUsedTextures(TArray<UTexture*> &OutTextures, EMater
 	TArray<UMaterialInterface*> UsedMaterials;
 	GetUsedMaterials( UsedMaterials );
 
+#if UE3_RETAIL_TD
+	for (INT MatIndex = 0; MatIndex < UsedMaterials.Num(); ++MatIndex)
+	{
+		if (UMaterialInterface* Material = UsedMaterials(MatIndex))
+		{
+			Material->GetUsedTextures(OutTextures, TRUE);
+		}
+	}
+#else
 	TArray<UTexture*> UsedTextures;
 	for( INT MatIndex = 0; MatIndex < UsedMaterials.Num(); ++MatIndex )
 	{
@@ -844,6 +853,7 @@ void UPrimitiveComponent::GetUsedTextures(TArray<UTexture*> &OutTextures, EMater
 			}
 		}
 	}
+#endif
 }
 
 //

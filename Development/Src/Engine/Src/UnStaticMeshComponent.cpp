@@ -358,6 +358,7 @@ void UStaticMeshComponent::UpdateBounds()
 	}
 }
 
+#if UE3_RETAIL_TD
 void UStaticMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveInfo>& OutStreamingTextures) const
 {
 	if (bIgnoreInstanceForTextureStreaming)
@@ -379,7 +380,7 @@ void UStaticMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimi
 		}
 
 		TArray<UTexture*> Textures;
-		Material->GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE);
+		Material->GetUsedTextures(Textures, TRUE);
 		for (INT Index = 0; Index < Textures.Num(); ++Index)
 		{
 			FStreamingTexturePrimitiveInfo& Info = *new(OutStreamingTextures) FStreamingTexturePrimitiveInfo;
@@ -416,6 +417,7 @@ void UStaticMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimi
 		}
 	}
 }
+#endif
 
 FKCachedConvexData* UStaticMeshComponent::GetCachedPhysConvexData(const FVector& InScale3D)
 {

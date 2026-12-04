@@ -278,7 +278,11 @@ EMaterialShaderQuality UMaterialInstance::GetQualityLevel() const
 /**
  * Get the material which this is an instance of.
  */
+#if UE3_RETAIL_TD
+UMaterial* UMaterialInstance::GetMaterial(EMaterialShaderQuality Slot)
+#else
 UMaterial* UMaterialInstance::GetMaterial()
+#endif
 {
 	if(ReentrantFlag)
 	{
@@ -288,7 +292,11 @@ UMaterial* UMaterialInstance::GetMaterial()
 	FMICReentranceGuard	Guard(this);
 	if(Parent)
 	{
+#if UE3_RETAIL_TD
+		return Parent->GetMaterial(Slot == MSQ_UNSPECIFIED ? GetQualityLevel() : Slot);
+#else
 		return Parent->GetMaterial();
+#endif
 	}
 	else if (GEngine)
 	{
@@ -297,46 +305,36 @@ UMaterial* UMaterialInstance::GetMaterial()
 	return NULL;
 }
 
-/** Returns the textures used to render this material instance for the given platform. */
-void UMaterialInstance::GetUsedTextures(TArray<UTexture*> &OutTextures, EMaterialShaderQuality Quality, UBOOL bAllQualities, UBOOL bAllowOverride)
-{
+/** Appends the textures selected by this material instance. */
 #if UE3_RETAIL_TD
-	OutTextures.Empty();
-	const INT FirstSlot = bAllQualities ? MSQ_HIGH : (Quality == MSQ_UNSPECIFIED ? GetQualityLevel() : Quality);
-	const INT EndSlot = bAllQualities ? MSQ_MAX : FirstSlot + 1;
-	for (INT Slot = FirstSlot; Slot < EndSlot; ++Slot)
+void UMaterialInstance::GetUsedTextures(TArray<UTexture*>& OutTextures, UBOOL bUnique)
+{
+	for (INT Index = 0; Index < MSQ_MAX; ++Index)
 	{
-		const FMaterialResource* Resource = StaticPermutationResources[Slot];
-		if (!bHasStaticPermutationResource)
+		const EMaterialShaderQuality Slot = static_cast<EMaterialShaderQuality>(Index);
+		const FMaterialResource* Resource = NULL;
+		if (bHasStaticPermutationResource)
 		{
-			UMaterial* BaseMaterial = GetMaterial();
-			if (!BaseMaterial)
-			{
-				GEngine->DefaultMaterial->GetUsedTextures(OutTextures, Quality, bAllQualities, bAllowOverride);
-				return;
-			}
-			Resource = BaseMaterial->GetMaterialResource(static_cast<EMaterialShaderQuality>(Slot));
+			Resource = StaticPermutationResources[Slot];
 		}
+		else if (UMaterial* BaseMaterial = GetMaterial(Slot))
+		{
+			Resource = BaseMaterial->MaterialResources[Slot];
+		}
+		else if (GEngine && GEngine->DefaultMaterial)
+		{
+			GEngine->DefaultMaterial->GetUsedTextures(OutTextures, bUnique);
+		}
+
 		if (Resource)
 		{
-			const TArray<TRefCountPtr<FMaterialUniformExpressionTexture> >* ExpressionLists[] = {
-				&Resource->GetUniform2DTextureExpressions(), &Resource->GetUniformCubeTextureExpressions()
-			};
-			for (const auto* List : ExpressionLists)
-			{
-				for (INT Index = 0; Index < List->Num(); ++Index)
-				{
-					UTexture* Texture = NULL;
-					(*List)(Index)->GetGameThreadTextureValue(this, *Resource, Texture, bAllowOverride);
-					if (Texture)
-					{
-						OutTextures.AddUniqueItem(Texture);
-					}
-				}
-			}
+			Resource->AppendUsedTextures(this, OutTextures, bUnique);
 		}
 	}
+}
 #else
+void UMaterialInstance::GetUsedTextures(TArray<UTexture*> &OutTextures, EMaterialShaderQuality Quality, UBOOL bAllQualities, UBOOL bAllowOverride)
+{
 	OutTextures.Empty();
 
 	//Do not care if we're running dedicated server
@@ -413,8 +411,8 @@ void UMaterialInstance::GetUsedTextures(TArray<UTexture*> &OutTextures, EMateria
 			}
 		}
 	}
-#endif
 }
+#endif
 
 /**
 * Checks whether the specified texture is needed to render the material instance.
@@ -432,7 +430,11 @@ UBOOL UMaterialInstance::UsesTexture(const UTexture* CheckTexture, const UBOOL b
 
 	TArray<UTexture*> Textures;
 	
+#if UE3_RETAIL_TD
+	GetUsedTextures(Textures, TRUE);
+#else
 	GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE, bAllowOverride);
+#endif
 	for (INT i = 0; i < Textures.Num(); i++)
 	{
 		if (Textures(i) == CheckTexture)
@@ -1892,7 +1894,8 @@ void UMaterialInstance::PostLoad()
 	InitStaticPermutation();
 	if (!IsTemplate())
 	{
-		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+		ReferencedTextures.Empty();
+		GetUsedTextures(ReferencedTextures, TRUE);
 	}
 #else
 	Super::PostLoad();
@@ -1971,7 +1974,8 @@ void UMaterialInstance::PostEditChangeProperty(FPropertyChangedEvent& PropertyCh
 	InitStaticPermutation();
 	if (!IsTemplate())
 	{
-		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+		ReferencedTextures.Empty();
+		GetUsedTextures(ReferencedTextures, TRUE);
 	}
 #else
 	Super::PostEditChangeProperty(PropertyChangedEvent);

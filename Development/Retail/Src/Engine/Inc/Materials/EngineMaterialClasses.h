@@ -3118,7 +3118,7 @@ public:
 	/**
 	 * Get the material which this is an instance of.
 	 */
-	virtual class UMaterial* GetMaterial() PURE_VIRTUAL(UMaterialInterface::GetMaterial,return NULL;);
+	virtual class UMaterial* GetMaterial(EMaterialShaderQuality Slot=MSQ_UNSPECIFIED) PURE_VIRTUAL(UMaterialInterface::GetMaterial,return NULL;);
 
 
 	/**Fix up for deprecated properties*/
@@ -3148,16 +3148,8 @@ public:
 	*/
 	virtual UPhysicalMaterial* GetPhysicalMaterial() const PURE_VIRTUAL(UMaterialInterface::GetPhysicalMaterial,return NULL;);
 
-	/**
-	 * Returns the material textures used to render this primitive for the given quality level
-	 * Internally calls GetUsedMaterials() and GetUsedTextures() for each material.
-	 *
-	 * @param OutTextures	[out] The list of used textures.
-	 * @param Quality		The platform to get material textures for. If unspecified, it will get textures for current SystemSetting
-	 * @param bAllQualities	Whether to iterate for all platforms. The Platform parameter is ignored if this is set to TRUE.
-	 * @param bAllowOverride Whether you want to be given the original textures or allow override textures instead of the originals.
-	*/
-	virtual void GetUsedTextures(TArray<UTexture*> &OutTextures, const EMaterialShaderQuality Quality=MSQ_UNSPECIFIED, const UBOOL bAllQualities = FALSE, UBOOL bAllowOverride=TRUE)
+	/** Appends 2D and cube textures from both retail material resource slots. */
+	virtual void GetUsedTextures(TArray<UTexture*>& OutTextures, UBOOL bUnique=TRUE)
 		PURE_VIRTUAL(UMaterialInterface::GetUsedTextures,);
 
 	/**
@@ -3456,8 +3448,7 @@ public:
 	 */
 	virtual FMaterialResource* AllocateResource();
 
-	/** Returns the textures used to render this material for the given quality */
-	virtual void GetUsedTextures(TArray<UTexture*> &OutTextures, const EMaterialShaderQuality Quality=MSQ_UNSPECIFIED, const UBOOL bAllQualities=FALSE, UBOOL bAllowOverride=FALSE);
+	virtual void GetUsedTextures(TArray<UTexture*>& OutTextures, UBOOL bUnique=TRUE);
 
 	/**
 	* Checks whether the specified texture is needed to render the material instance.
@@ -3564,7 +3555,7 @@ public:
 	/**
 	 * Get the material which this is an instance of.
 	 */
-	virtual UMaterial* GetMaterial();
+	virtual UMaterial* GetMaterial(EMaterialShaderQuality Slot=MSQ_UNSPECIFIED);
     virtual UBOOL GetParameterDesc(FName ParameterName, FString& OutDesc);
     virtual UBOOL GetVectorParameterValue(FName ParameterName,FLinearColor& OutValue);
     virtual UBOOL GetScalarParameterValue(FName ParameterName,FLOAT& OutValue);
@@ -4037,10 +4028,9 @@ public:
 	/**
 	 * Get the material which this is an instance of.
 	 */
-	virtual UMaterial* GetMaterial();
+	virtual UMaterial* GetMaterial(EMaterialShaderQuality Slot=MSQ_UNSPECIFIED);
 
-	/** Returns the textures used to render this material for the given quality */
-	virtual void GetUsedTextures(TArray<UTexture*> &OutTextures, const EMaterialShaderQuality Quality=MSQ_UNSPECIFIED, const UBOOL bAllQualities = FALSE, UBOOL bAllowOverride=TRUE);
+	virtual void GetUsedTextures(TArray<UTexture*>& OutTextures, UBOOL bUnique=TRUE);
 
 	/**
 	* Checks whether the specified texture is needed to render the material instance.

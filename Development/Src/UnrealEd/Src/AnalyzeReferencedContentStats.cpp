@@ -104,7 +104,14 @@ Analysis::FMaterialStats& Analysis::GetMaterialStats(UMaterial* Material, UPacka
 	if (!Row.ResourceType.Len())
 	{
 		TArray<UTexture*> MaterialTextures;
+#if UE3_RETAIL_TD
+		if (const FMaterialResource* Resource = Material->GetMaterialResource(MSQ_HIGH))
+		{
+			Resource->AppendUsedTextures(Material, MaterialTextures, TRUE);
+		}
+#else
 		Material->GetUsedTextures(MaterialTextures, MSQ_HIGH);
+#endif
 		TArray<UTexture*> UniqueTextures;
 		for (INT Index = 0; Index < MaterialTextures.Num(); ++Index)
 		{

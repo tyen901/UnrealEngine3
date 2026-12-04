@@ -402,7 +402,11 @@ void UModelComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePrimitiveI
 				// Enumerate the textures used by the surface's material.
 				TArray<UTexture*> Textures;
 				
+#if UE3_RETAIL_TD
+				Material->GetUsedTextures(Textures, TRUE);
+#else
 				Material->GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE);
+#endif
 
 				// Add each texture to the output with the appropriate parameters.
 				for(INT TextureIndex = 0;TextureIndex < Textures.Num();TextureIndex++)

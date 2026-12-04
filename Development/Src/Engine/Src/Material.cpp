@@ -316,6 +316,27 @@ FMaterialResource* UMaterial::AllocateResource()
 	return new FMaterialResource(this);
 }
 
+/** Appends textures used by both retail resources, or enumerates a stock quality level. */
+#if UE3_RETAIL_TD
+void UMaterial::GetUsedTextures(TArray<UTexture*>& OutTextures, UBOOL bUnique)
+{
+	for (INT Index = 0; Index < MSQ_MAX; ++Index)
+	{
+		const EMaterialShaderQuality Slot = static_cast<EMaterialShaderQuality>(Index);
+		if (UMaterial* Material = GetMaterial(Slot))
+		{
+			if (const FMaterialResource* Resource = Material->MaterialResources[Slot])
+			{
+				Resource->AppendUsedTextures(this, OutTextures, bUnique);
+			}
+		}
+		else if (GEngine && GEngine->DefaultMaterial && GEngine->DefaultMaterial != this)
+		{
+			GEngine->DefaultMaterial->GetUsedTextures(OutTextures, TRUE);
+		}
+	}
+}
+#else
 void UMaterial::GetUsedTextures(TArray<UTexture*> &OutTextures, EMaterialShaderQuality Quality, UBOOL bAllQualities, UBOOL bAllowOverride)
 {
 	OutTextures.Empty();
@@ -347,6 +368,7 @@ void UMaterial::GetUsedTextures(TArray<UTexture*> &OutTextures, EMaterialShaderQ
 		}
 	}
 }
+#endif
 
 /**
 * Checks whether the specified texture is needed to render the material instance.
@@ -363,7 +385,11 @@ UBOOL UMaterial::UsesTexture(const UTexture* CheckTexture, const UBOOL bAllowOve
 
 	TArray<UTexture*> Textures;
 	
+#if UE3_RETAIL_TD
+	GetUsedTextures(Textures, TRUE);
+#else
 	GetUsedTextures(Textures, MSQ_UNSPECIFIED, TRUE, bAllowOverride);
+#endif
 	for (INT i = 0; i < Textures.Num(); i++)
 	{
 		if (Textures(i) == CheckTexture)
@@ -743,15 +769,22 @@ void UMaterial::GetAllTerrainLayerWeightParameterNames(TArray<FName> &OutParamet
 /**
  * Get the material which this is an instance of.
  */
+#if UE3_RETAIL_TD
+UMaterial* UMaterial::GetMaterial(EMaterialShaderQuality Slot)
+#else
 UMaterial* UMaterial::GetMaterial()
+#endif
 {
 #if UE3_RETAIL_TD
-	const EMaterialShaderQuality Slot = RetailMaterialResourceSlot(GRHIShaderPlatform);
+	if (Slot == MSQ_UNSPECIFIED)
+	{
+		Slot = RetailMaterialResourceSlot(GRHIShaderPlatform);
+	}
 	if (Slot == MSQ_LOW && FallbackMaterial)
 	{
-		return FallbackMaterial->GetMaterial();
+		return FallbackMaterial->GetMaterial(Slot);
 	}
-	const FMaterialResource* MaterialResource = MaterialResources[Slot];
+	const FMaterialResource* MaterialResource = GetMaterialResource(Slot);
 #else
 	const FMaterialResource* MaterialResource = GetMaterialResource();
 #endif
@@ -765,6 +798,7 @@ UMaterial* UMaterial::GetMaterial()
 		return GEngine ? GEngine->DefaultMaterial : NULL;
 	}
 }
+
 /**
 * Retrieves name of group from Material Expression to be used for grouping in Material Instance Editor 
 *
@@ -1644,7 +1678,7 @@ void UMaterial::PostLoad()
 	if (!IsTemplate())
 	{
 		ReferencedTextures.Empty();
-		GetUsedTextures(ReferencedTextures, MSQ_UNSPECIFIED, TRUE);
+		GetUsedTextures(ReferencedTextures, TRUE);
 	}
 #else
 
