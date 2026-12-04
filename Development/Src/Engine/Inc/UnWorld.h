@@ -529,7 +529,11 @@ public:
 	 * @param StreamingLevel	Level streaming object whose level we should add
  	 * @param RelativeOffset	Relative offset to move actors
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void AddToWorld(ULevelStreaming* StreamingLevel, const FVector& RelativeOffset);
+#else
 	void AddToWorld( ULevelStreaming* StreamingLevel );
+#endif
 
 	/** 
 	 * Dissociates the passed in level from the world. The removal is blocking.
@@ -554,7 +558,11 @@ public:
 	 * @param bOnlyFlushVisibility		Whether to only flush level visibility operations (optional)
 	 * @param ExcludeType				Exclude packages of this type from flushing
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void FlushLevelStreaming(FSceneViewFamily* ViewFamily = NULL, UBOOL bOnlyFlushVisibility = FALSE);
+#else
 	void FlushLevelStreaming( FSceneViewFamily* ViewFamily = NULL, UBOOL bOnlyFlushVisibility = FALSE, FName ExcludeType = NAME_None);
+#endif
 
 	/** @return whether there is at least one level with a pending visibility request */
 	UBOOL IsVisibilityRequestPending();
