@@ -5,7 +5,9 @@
 
 #include "EnginePrivate.h"
 #if _MSC_VER && !CONSOLE && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
+#pragma pack(push,8)
 	#include "nvtt/nvtt.h"
+#pragma pack(pop)
 #endif
 
 #include "ImageUtils.h"

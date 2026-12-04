@@ -582,7 +582,19 @@
     <ClCompile Include="Src\UnEdViewport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnFbxAnimationExport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnFbxFactory.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxFactoryDetect.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxSource.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxSceneInfo.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnFbxLightImport.cpp">
@@ -591,22 +603,64 @@
     <ClCompile Include="Src\UnFbxMainExport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="Src\UnFbxMainImport.cpp">
+    <ClCompile Include="Src\UnFbxStaticMeshExport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="Src\UnFbxMaterialImport.cpp">
+    <ClCompile Include="Src\UnFbxRigExport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxBspExport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxCameraLightExport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxMatineeExport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxAnimationSampling.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxAnimationTracks.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxMorphTargets.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxViewerMorph.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxRotationCurves.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxOpenSkeletalImport.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxSkeletalGeometry.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxSkeletalScene.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxSkeletalSource.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnFbxMatineeImport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="Src\UnFbxSkeletalMeshImport.cpp">
+    <ClCompile Include="Src\UnFbxSkeletalMeshBuild.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnFbxStaticMeshImport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="Src\UnFbxUtilsImport.cpp">
+    <ClCompile Include="Src\UnFbxStaticGeometry.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxStaticMaterials.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\UnFbxStaticReimport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnFixupRedirectsCommandlet.cpp">
@@ -955,12 +1009,6 @@
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UUnitTestCommandlet.cpp">
-      <Filter>Src</Filter>
-    </ClCompile>
-    <ClCompile Include="Src\UnFbxAnimationExport.cpp">
-      <Filter>Src</Filter>
-    </ClCompile>
-    <ClCompile Include="Src\UnFbxSkeletalMeshExport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\DlgCreateMeshProxy.cpp">
@@ -1397,10 +1445,73 @@
     <ClInclude Include="Inc\UnEdViewport.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="Inc\UnFbxAnimationSampling.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxAnimationTracks.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxAssetExport.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxBoneKeys.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxExportMaterial.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="Inc\UnFbxExporter.h">
       <Filter>Inc</Filter>
     </ClInclude>
-    <ClInclude Include="Inc\UnFbxImporter.h">
+    <ClInclude Include="Inc\UnFbxMatineeImport.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxMeshDocument.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxMorphTargets.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxRigDocument.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxRigExport.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxRotationCurves.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSceneDocument.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSkeletalAnimation.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSkeletalImport.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSkeletalMeshBuild.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSkeletalScene.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSkeletalSource.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSource.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSourceData.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxSourceTransform.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxStaticGeometry.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnFbxStaticImport.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\UnGameCookerHelper.h">

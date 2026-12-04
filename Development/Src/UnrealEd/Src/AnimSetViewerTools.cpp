@@ -5,6 +5,7 @@
 
 #include "UnrealEd.h"
 #include "EngineAnimClasses.h"
+#include "Factories.h"
 #include "AnimSetViewer.h"
 #include "PropertyWindow.h"
 #include "DlgGenericComboEntry.h"
@@ -13,13 +14,13 @@
 #include "BusyCursor.h"
 #include "AnimationUtils.h"
 #include "SkelImport.h"
-#include "Factories.h"
 #include "UnSkelRenderPublic.h"
 #include "UnMeshBuild.h"
 #include "DlgCheckBoxList.h"
 
 #if WITH_FBX
-#include "UnFbxImporter.h"
+#include "UnFbxSkeletalImport.h"
+#include "GPUSkinPublicDefs.h"
 #include "UnFbxExporter.h"
 #endif // WITH_FBX
 
@@ -1348,144 +1349,43 @@ void WxAnimSetViewer::ImportMeshLOD()
 
 			if (bIsFBX)
 			{
-				UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-				// don't import material and animation
-				UnFbx::FBXImportOptions* ImportOptions = FbxImporter->GetImportOptions();
-				ImportOptions->bImportMaterials = FALSE;
-				ImportOptions->bImportTextures = FALSE;
-				ImportOptions->bImportAnimSet = FALSE;
-
-				if ( !FbxImporter->ImportFromFile( *Filename ) )
+				const UFbxImportUI& Options = *UFbxImportUI::StaticClass()->GetDefaultObject<UFbxImportUI>();
+				UnFbx::FSkeletalLODSource Source;
+				if (!Source.Load(Filename, Options, *GWarn, FALSE, Options.bImportRigidAnimation))
 				{
-					// Log the error message and fail the import.
-					debugf(TEXT("FBX file parse failed"));
-					//Warn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
+					return;
 				}
-				else
+				if (Source.NumGroups() == 0)
 				{
-					UBOOL bUseLODs = TRUE;
-					INT MaxLODLevel = 0;
-					TArray< TArray<FbxNode*>* > MeshArray;
-					TArray<FString> LODStrings;
-					TArray<FbxNode*>* MeshObject = NULL;;
-
-					// Populate the mesh array
-					FbxImporter->FillFbxSkelMeshArrayInScene(FbxImporter->Scene->GetRootNode(), MeshArray, FALSE);
-
-					// Nothing found, error out
-					if (MeshArray.Num() == 0)
+					appMsgf(AMT_OK, *LocalizeUnrealEd("Prompt_NoMeshFound"));
+					return;
+				}
+				const UBOOL bHasSourceLODs = Source.NumSourceLODs() > 1;
+				const INT MaxLOD = bHasSourceLODs ? Source.NumSourceLODs() - 1 : SelectedSkelMesh->LODInfo.Num();
+				TArray<FString> Choices;
+				Choices.AddItem(TEXT("Base"));
+				for (INT Index = 1; Index <= MaxLOD; ++Index)
+				{
+					Choices.AddItem(FString::Printf(TEXT("%d"), Index));
+				}
+				WxDlgGenericComboEntry Dialog;
+				if (Dialog.ShowModal(TEXT("ChooseLODLevel"), TEXT("LODLevel:"), Choices, 0, TRUE) == wxID_OK)
+				{
+					const INT Index = Dialog.GetComboBox().GetSelection();
+					if (Index < 0 || Index > SelectedSkelMesh->LODInfo.Num())
 					{
-						appMsgf( AMT_OK, *LocalizeUnrealEd("Prompt_NoMeshFound") );
-						FbxImporter->ReleaseScene();
+						appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prompt_InvalidLODIndex"), Index));
 						return;
 					}
-
-					MeshObject = MeshArray(0);
-						
-					// check if there is LODGroup for this skeletal mesh
-					for (INT j = 0; j < MeshObject->Num(); j++)
+					UBOOL bImported = FALSE;
+					if (USkeletalMesh* Imported = Source.BuildTransientLOD(bHasSourceLODs ? Index : 0, Options))
 					{
-						FbxNode* Node = (*MeshObject)(j);
-						if (Node->GetNodeAttribute() && Node->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-						{
-							// get max LODgroup level
-							if (MaxLODLevel < (Node->GetChildCount() - 1))
-							{
-								MaxLODLevel = Node->GetChildCount() - 1;
-							}
-						}
+						bImported = ImportMeshLOD(Imported, Index);
+						UpdateForceLODButtons();
+						SelectedSkelMesh->MarkPackageDirty();
 					}
-
-					// No LODs found, switch to supporting a mesh array containing meshes instead of LODs
-					if (MaxLODLevel == 0)
-					{
-						bUseLODs = FALSE;
-						MaxLODLevel = SelectedSkelMesh->LODInfo.Num();
-					}
-
-					// Create LOD dropdown strings
-					LODStrings.AddZeroed(MaxLODLevel + 1);
-					LODStrings(0) = FString::Printf( TEXT("Base") );
-					for(INT i = 1; i < MaxLODLevel + 1; i++)
-					{
-						LODStrings(i) = FString::Printf(TEXT("%d"), i);
-					}
-
-					// Display the LOD selection dialog
-					WxDlgGenericComboEntry Dlg;
-					if( Dlg.ShowModal( TEXT("ChooseLODLevel"), TEXT("LODLevel:"), LODStrings, 0, TRUE ) == wxID_OK )
-					{
-						INT SelectedLOD = Dlg.GetComboBox().GetSelection();
-
-						if (SelectedLOD > SelectedSkelMesh->LODInfo.Num())
-						{
-							// Make sure they don't manage to select a bad LOD index
-							appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prompt_InvalidLODIndex"), SelectedLOD));
-						}
-						else
-						{
-							// Find the LOD node to import (if using LODs)
-							TArray<FbxNode*> SkelMeshNodeArray;
-							if (bUseLODs)
-							{
-								for (INT j = 0; j < MeshObject->Num(); j++)
-								{
-									FbxNode* Node = (*MeshObject)(j);
-									if (Node->GetNodeAttribute() && Node->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-									{
-										if (Node->GetChildCount() > SelectedLOD)
-										{
-											SkelMeshNodeArray.AddItem(Node->GetChild(SelectedLOD));
-										}
-										else // in less some LODGroups have less level, use the last level
-										{
-											SkelMeshNodeArray.AddItem(Node->GetChild(Node->GetChildCount() - 1));
-										}
-									}
-									else
-									{
-										SkelMeshNodeArray.AddItem(Node);
-									}
-								}
-							}
-
-							// Import mesh
-							USkeletalMesh* TempSkelMesh = NULL;
-							TempSkelMesh = (USkeletalMesh*)FbxImporter->ImportSkeletalMesh(UObject::GetTransientPackage(), bUseLODs? SkelMeshNodeArray: *MeshObject, NAME_None, 0, Filename.GetBaseFilename());
-
-							// Add imported mesh to existing model
-							UBOOL bImportSucceeded = FALSE;
-							if( TempSkelMesh )
-							{
-								bImportSucceeded = ImportMeshLOD(TempSkelMesh, SelectedLOD);
-
-								// Update buttons to reflect new LOD.
-								UpdateForceLODButtons();
-
-								// Mark package containing skeletal mesh as dirty.
-								SelectedSkelMesh->MarkPackageDirty();
-							}
-
-							if (bImportSucceeded)
-							{
-								// Pop up a box saying it worked.
-								appMsgf( AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportSuccessful"), SelectedLOD) );
-							}
-							else
-							{
-								// Import failed
-								appMsgf( AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportFail"), SelectedLOD) );
-							}
-						}
-					}
-				
-					// Cleanup
-					for (INT i=0; i<MeshArray.Num(); i++)
-					{
-						delete MeshArray(i);
-					}					
+					appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd(bImported ? "LODImportSuccessful" : "LODImportFail"), Index));
 				}
-				FbxImporter->ReleaseScene();
 			}
 			else
 #endif
@@ -1547,10 +1447,6 @@ void WxAnimSetViewer::ImportMeshLOD()
 		}
 	}
 }
-
-#if WITH_FBX
-extern FbxNode* GetFirstFbxMesh(FbxNode* Node, UBOOL bIsSkelMesh);
-#endif
 
 /**
 * Import a .psk file as a skeletal mesh and copy its bone influence weights 
@@ -1635,76 +1531,40 @@ void WxAnimSetViewer::ImportMeshWeights()
 					}
 					else if (bWeightMeshIsFBX)
 					{
-						FSkelMeshOptionalImportData MeshImportData;
-						USkeletalMesh* TempSkelMesh = NULL;
-
-						UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-
-						// set import options
-						UnFbx::FBXImportOptions* ImportOptions = FbxImporter->GetImportOptions();
-						ImportOptions->bImportMaterials = FALSE;
-						ImportOptions->bImportTextures = FALSE;
-						ImportOptions->bImportRigidAnim = FALSE;
-						ImportOptions->bImportAnimSet = FALSE;
-
-						if ( !FbxImporter->ImportFromFile( *WeightsMeshFilename ) )
+						const UFbxImportUI& Options = *UFbxImportUI::StaticClass()->GetDefaultObject<UFbxImportUI>();
+						UnFbx::FSkeletalLODSource WeightSource;
+						FSkelMeshOptionalImportData WeightData;
+						if (WeightSource.Load(WeightsMeshFilename, Options, *GWarn, TRUE))
 						{
-							// Log the error message and fail the import.
-							debugf(TEXT("Mesh loading"));
-							//Warn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
-						}
-						else
-						{
-							// Log the import message and import the mesh.
-							//Warn->Log( FbxImporter->GetErrorMessage() );
-
-							if (SelectedSkelMesh != NULL)
+							if (WeightSource.NumGroups() == 0)
 							{
-
+								appMsgf(AMT_OK, *LocalizeUnrealEd("Prompt_NoFbxSkelMeshFound"));
 							}
-							// import skeletal mesh alternate weights
-							FbxImporter->ImportAlterWeightSkelMesh(MeshImportData.RawMeshInfluencesData);
-		
-							// when doing full swap, within a group of chunks of the same material index, bone map entries must match if they
-							// share the same reference skeleton bone index.  At MAX_GPUSKIN_BONES, its possible to fragment in such a way
-							// that you can't accommodate all bone entries, this forces some space to do so.
-							GConfig->GetInt( TEXT("AnimSetViewer"), TEXT("AltWeightMaxBoneCountPerChunk"), MeshImportData.MaxBoneCountPerChunk, GEditorIni );
-							MeshImportData.IntendedUsage = DesiredUsage;
-
-						}
-						FbxImporter->ReleaseScene();
-
-						GWarn->BeginSlowTask( TEXT("Importing Mesh Model Weights"), TRUE);
-
-						if ( !FbxImporter->ImportFromFile( *BaseMeshFilename ) )
-						{
-							// Log the error message and fail the import.
-							debugf(TEXT("Mesh loading"));
-							//Warn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
-						}
-						else
-						{
-							// Log the import message and import the mesh.
-							//Warn->Log( FbxImporter->GetErrorMessage() );
-							TArray< TArray<FbxNode*>* > MeshArray;
-							FbxImporter->FillFbxSkelMeshArrayInScene(FbxImporter->Scene->GetRootNode(), MeshArray, TRUE);
-
-							TempSkelMesh = (USkeletalMesh*)FbxImporter->ImportSkeletalMesh(UObject::GetTransientPackage(), 
-								*MeshArray(0), NAME_None, RF_Transient, *BaseMeshFilename, NULL, &MeshImportData);
-
-							for (INT i=0; i<MeshArray.Num(); i++)
+							else
 							{
-								delete MeshArray(i);
+								if (WeightSource.NumGroups() > 1)
+								{
+									appMsgf(AMT_OK, *LocalizeUnrealEd("Prompt_FirstOneFbxMeshUsed"));
+								}
+								if (WeightSource.ReadWeightData(Options, WeightData.RawMeshInfluencesData))
+								{
+									WeightData.IntendedUsage = DesiredUsage;
+									WeightData.MaxBoneCountPerChunk = MAX_GPUSKIN_BONES;
+									GConfig->GetInt(TEXT("AnimSetViewer"), TEXT("AltWeightMaxBoneCountPerChunk"),
+										WeightData.MaxBoneCountPerChunk, GEditorIni);
+									GWarn->BeginSlowTask(TEXT("Importing Mesh Model Weights"), TRUE);
+									UnFbx::FSkeletalLODSource BaseSource;
+									if (BaseSource.Load(BaseMeshFilename, Options, *GWarn, TRUE))
+									{
+										if (USkeletalMesh* Imported = BaseSource.BuildTransientLOD(0, Options, &WeightData))
+										{
+											ImportMeshLOD(Imported, DesiredLOD);
+										}
+									}
+									GWarn->EndSlowTask();
+								}
 							}
 						}
-						FbxImporter->ReleaseScene();
-
-						if( TempSkelMesh )
-						{
-							ImportMeshLOD(TempSkelMesh,DesiredLOD);
-						}
-
-						GWarn->EndSlowTask();
 					}
 					else
 #endif //WITH_FBX
@@ -1783,378 +1643,7 @@ void WxAnimSetViewer::UpdateFloorComponent(void)
 }
 
 
-#if WITH_FBX
-extern void FillFbxSkelMeshArray(FbxNode* Node, TArray<FbxNode*>& outSkelMeshArray);
 
-void WxAnimSetViewer::ImportFbxMorphTarget(UBOOL bImportToLOD, UBOOL bUseImportName, FFilename Filename, EMorphImportError &ImportError)
-{
-	UnFbx::CFbxImporter* FbxImporter = UnFbx::CFbxImporter::GetInstance();
-
-	if ( !FbxImporter->ImportFromFile( *Filename ) )
-	{
-		// Log the error message and fail the import.
-		debugf(TEXT("Mesh loading"));
-		//Warn->Log( NAME_Error, FbxImporter->GetErrorMessage() );
-	}
-	else
-	{
-		// Log the import message and import the mesh.
-		//Warn->Log( FbxImporter->GetErrorMessage() );
-
-		// get FBX mesh nodes that match the Unreal skeletal mesh
-		TArray<FbxNode*> MorphMeshArray;
-		FbxImporter->FindFBXMeshesByBone(SelectedMorphSet->BaseSkelMesh, FALSE, MorphMeshArray);
-		
-		if ( MorphMeshArray.Num() == 0 ) // no FBX mesh found
-		{
-			ImportError = MorphImport_InvalidMeshFormat;
-		}
-		else if ( bImportToLOD && 
-				  SelectedMorphSet->Targets.Num() > 0  )
-		{
-			TArray<FbxNode*> FbxNodes;
-			INT MorphCount = 0;
-			INT LODLevels = 1;
-			INT NodeIndex;
-			// get morph count in these geometry
-			// get max FBX LOD level
-			for (NodeIndex = 0; NodeIndex < MorphMeshArray.Num(); NodeIndex++)
-			{
-				FbxNode* FbxNode = MorphMeshArray(NodeIndex);
-				FbxNodeAttribute* Attr = FbxNode->GetNodeAttribute();
-				if (Attr)
-				{
-					FbxMesh* FbxMesh = NULL;
-					if (Attr->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-					{
-						FbxMesh = FbxNode->GetChild(0)->GetMesh();
-						if (FbxNode->GetChildCount() > LODLevels)
-						{
-							LODLevels = FbxNode->GetChildCount();
-						}
-					}
-					else
-					{
-						FbxMesh = FbxNode->GetMesh();
-					}
-
-					if (FbxMesh)
-					{
-						MorphCount += FbxMesh->GetShapeCount();
-					}
-				}
-			}
-
-			if (LODLevels <=1 || MorphCount ==0)
-			{
-				return;
-			}
-
-			// create a list of morph targets to display in the dlg
-			TArray<UObject*> MorphList;
-			for( INT Idx=0; Idx < SelectedMorphSet->Targets.Num(); Idx++)
-			{
-				MorphList.AddItem(SelectedMorphSet->Targets(Idx));
-			}
-			// only allow up to same number of LODs as the base skel mesh
-			INT MaxLODIdx = SelectedMorphSet->BaseSkelMesh->LODModels.Num()-1;
-			check(MaxLODIdx >= 0);
-
-			// loop each FBX LOD level, import morph target for each LOD
-			for (INT LODIndex = 1; LODIndex <= LODLevels && LODIndex <= MaxLODIdx; LODIndex++)
-			{
-				TArray<FbxNode*> FbxNodes;
-				// construct FBX mesh nodes that compose the whole skeletal mesh
-				for (INT j = 0; j < MorphMeshArray.Num(); j++)
-				{
-					FbxNode* Node = MorphMeshArray(j);
-					if (Node->GetNodeAttribute() && Node->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-					{
-						if (Node->GetChildCount() > LODIndex)
-						{
-							FbxNodes.AddItem(Node->GetChild(LODIndex));
-						}
-						else // in less some LODGroups have less level, use the last level
-						{
-							FbxNodes.AddItem(Node->GetChild(Node->GetChildCount() - 1));
-						}
-					}
-					else
-					{
-						FbxNodes.AddItem(Node);
-					}
-				}
-
-
-				TArray<FbxShape*> FbxShapeArray;
-				FbxShapeArray.Add(FbxNodes.Num());
-				// Initialize the shape array.
-				// In the shape array, only one geometry has shape at a time. Other geometries has no shape
-				INT NodeIndex;
-				for (NodeIndex = 0; NodeIndex < FbxNodes.Num(); NodeIndex++)
-				{
-					FbxShapeArray(NodeIndex) = NULL;
-				}
-
-				// For each morph in FBX geometries, we create one morph target for the Unreal skeletal mesh
-				for (NodeIndex = 0; NodeIndex < FbxNodes.Num(); NodeIndex++)
-				{
-					// reset the shape array
-					if (NodeIndex > 0)
-					{
-						FbxShapeArray(NodeIndex-1) = NULL;
-					}
-					FbxMesh* Mesh = FbxNodes(NodeIndex)->GetMesh();
-					if (Mesh)
-					{
-						INT BlendShapeDeformerCount = Mesh->GetDeformerCount(FbxDeformer::eBLENDSHAPE);
-						for(INT BlendShapeIndex = 0; BlendShapeIndex<BlendShapeDeformerCount; ++BlendShapeIndex)
-						{
-							FbxBlendShape* BlendShape = (FbxBlendShape*)Mesh->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-
-							FString BlendShapeName = ANSI_TO_TCHAR(FbxImporter->MakeName(BlendShape->GetName()));
-
-							INT BlendShapeChannelCount = BlendShape->GetBlendShapeChannelCount();
-							for(INT ChannelIndex = 0; ChannelIndex<BlendShapeChannelCount; ++ChannelIndex)
-							{
-								FbxBlendShapeChannel* Channel = BlendShape->GetBlendShapeChannel(ChannelIndex);
-
-								if(Channel)
-								{
-									FString ChannelName = ANSI_TO_TCHAR(FbxImporter->MakeName(Channel->GetName()));
-
-									// Maya adds the name of the blendshape and an underscore to the front of the channel name, so remove it
-									if(ChannelName.StartsWith(BlendShapeName))
-									{
-										ChannelName = ChannelName.Right(ChannelName.Len() - (BlendShapeName.Len()+1));
-									}
-
-									//Find which shape should we use according to the weight.
-									INT ShapeCount = Channel->GetTargetShapeCount();
-									for(INT ShapeIndex = 0; ShapeIndex<ShapeCount; ++ShapeIndex)
-									{
-										FbxShape* Shape = Channel->GetTargetShape(ShapeIndex);
-
-										FbxShapeArray(NodeIndex) = Shape;
-
-										FString ShapeName;
-										if( ShapeCount > 1 )
-										{
-											ShapeName = ANSI_TO_TCHAR(FbxImporter->MakeName(Shape->GetName() ) );
-										}
-										else
-										{
-											// Maya concatenates the number of the shape to the end of its name, so instead use the name of the channel
-											ShapeName = ChannelName; 
-										}
-
-										// Show dialog to select morph target that import the LOD morph target to
-										WxDlgMorphLODFbxImport Dlg = WxDlgMorphLODFbxImport( this, TCHAR_TO_ANSI(*ShapeName), MorphList, LODIndex );
-
-										if (Dlg.ShowModal() == wxID_OK )
-										{
-											INT SelectedMorphIndex = Dlg.GetSelectedMorph();
-											UMorphTarget* Result = SelectedMorphSet->Targets(SelectedMorphIndex);
-
-											// now we get a shape for whole mesh, import to unreal as a morph target
-											USkeletalMesh* TmpSkeletalMesh = (USkeletalMesh*)FbxImporter->ImportSkeletalMesh( UObject::GetTransientPackage(), FbxNodes, NAME_None, 0, 
-												Filename.GetBaseFilename(), &FbxShapeArray );
-
-
-											// Reacquire the mesh.  If it was triangulated by ImportSkeletalMesh our original pointer will be invalid
-											Mesh = FbxNodes(NodeIndex)->GetMesh();
-											check( Mesh );
-
-											// Reacquire the blendshape after reacquiring the mesh
-											BlendShape = (FbxBlendShape*)Mesh->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-
-											GWarn->BeginSlowTask( TEXT("Generating Morph Model"), 1);
-
-											// convert the morph target mesh to the raw vertex data
-											FMorphMeshRawSource TargetMeshRawData( TmpSkeletalMesh );
-											FMorphMeshRawSource BaseMeshRawData(SelectedMorphSet->BaseSkelMesh, LODIndex);
-
-											// populate the vertex data for the morph target mesh using its base mesh
-											// and the newly imported mesh
-											check(Result);
-											Result->CreateMorphMeshStreams( BaseMeshRawData, TargetMeshRawData, LODIndex );
-
-											GWarn->EndSlowTask();
-										}
-									}
-								}
-							}
-						}
-					}
-				} // for NodeIndex
-			}
-		}
-		else  // import morph target for LOD 0
-		{
-			TArray<FbxNode*> FbxNodes;
-			INT MorphCount = 0;
-			INT NodeIndex;
-			// get morph count in this geometry
-			// get FBX mesh nodes in LOD 0 by expanding LOD group
-			for (NodeIndex = 0; NodeIndex < MorphMeshArray.Num(); NodeIndex++)
-			{
-				FbxNode* FbxNode = MorphMeshArray(NodeIndex);
-				FbxNodeAttribute* Attr = FbxNode->GetNodeAttribute();
-				if (Attr)
-				{
-					FbxMesh* FbxMesh = NULL;
-					if (Attr->GetAttributeType() == FbxNodeAttribute::eLODGROUP)
-					{
-						 FbxMesh = FbxNode->GetChild(0)->GetMesh();
-						 FbxNodes.AddItem(FbxNode->GetChild(0));
-					}
-					else
-					{
-						FbxMesh = FbxNode->GetMesh();
-						FbxNodes.AddItem(FbxNode);
-					}
-
-					if (FbxMesh)
-					{
-						MorphCount += FbxMesh->GetShapeCount();
-					}
-				}
-			}
-
-			if (FbxNodes.Num() > 0 && MorphCount > 0)
-			{
-				FName ShapeName;
-				TArray<FbxShape*> FbxShapeArray;
-				FbxShapeArray.Add(FbxNodes.Num());
-				// Initialize the shape array.
-				// In the shape array, only one geometry has shape at a time. Other geometries has no shape
-				INT NodeIndex;
-				for (NodeIndex = 0; NodeIndex < FbxNodes.Num(); NodeIndex++)
-				{
-					FbxShapeArray(NodeIndex) = NULL;
-				}
-
-				// For each morph in FBX geometries, we create one morph target for the Unreal skeletal mesh
-				for (NodeIndex = 0; NodeIndex < FbxNodes.Num(); NodeIndex++)
-				{
-					// reset the shape array
-					if (NodeIndex > 0)
-					{
-						FbxShapeArray(NodeIndex-1) = NULL;
-					}
-					FbxMesh* Mesh = FbxNodes(NodeIndex)->GetMesh();
-					if (Mesh)
-					{
-						INT BlendShapeDeformerCount = Mesh->GetDeformerCount(FbxDeformer::eBLENDSHAPE);
-						for(INT BlendShapeIndex = 0; BlendShapeIndex<BlendShapeDeformerCount; ++BlendShapeIndex)
-						{
-							FbxBlendShape* BlendShape = (FbxBlendShape*)Mesh->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-
-							FString BlendShapeName = ANSI_TO_TCHAR(FbxImporter->MakeName(BlendShape->GetName()));
-
-							INT BlendShapeChannelCount = BlendShape->GetBlendShapeChannelCount();
-							for(INT ChannelIndex = 0; ChannelIndex<BlendShapeChannelCount; ++ChannelIndex)
-							{
-								FbxBlendShapeChannel* Channel = BlendShape->GetBlendShapeChannel(ChannelIndex);
-
-								if(Channel)
-								{
-									//Find which shape should we use according to the weight.
-									INT ShapeCount = Channel->GetTargetShapeCount();
-
-									FString ChannelName = ANSI_TO_TCHAR(FbxImporter->MakeName(Channel->GetName()));
-
-									// Maya adds the name of the blendshape and an underscore to the front of the channel name, so remove it
-									if(ChannelName.StartsWith(BlendShapeName))
-									{
-										ChannelName = ChannelName.Right(ChannelName.Len() - (BlendShapeName.Len()+1));
-									}
-
-									for(INT ShapeIndex = 0; ShapeIndex<ShapeCount; ++ShapeIndex)
-									{
-										FbxShape* Shape = Channel->GetTargetShape(ShapeIndex);
-										FbxShapeArray(NodeIndex) = Shape;
-
-										// Maya concatenates the number of the shape to the end of its name, so instead use the name of the channel
-										FString ShapeName;
-
-										if (MorphCount == 1 && bUseImportName)
-										{
-											ShapeName = *Filename.GetBaseFilename();
-										}
-										else if( ShapeCount > 1 )
-										{
-											ShapeName = ANSI_TO_TCHAR(FbxImporter->MakeName(Shape->GetName() ) );
-										}
-										else
-										{
-											// Maya concatenates the number of the shape to the end of its name, so instead use the name of the channel
-											ShapeName = ChannelName;
-										}
-
-										UMorphTarget* ExistingTarget = SelectedMorphSet->FindMorphTarget(FName(*ShapeName));
-
-										// handle an existing target by asking the user to replace the existing one
-										if( ExistingTarget &&
-											appMsgf( AMT_YesNoCancel, *LocalizeUnrealEd("Prompt_29") )!=0 )
-										{
-											continue;
-										}
-
-										// now we get a shape for whole mesh, import to unreal as a morph target
-										USkeletalMesh* TmpSkeletalMesh = (USkeletalMesh*)FbxImporter->ImportSkeletalMesh( UObject::GetTransientPackage(), FbxNodes, NAME_None, 0, 
-											Filename.GetBaseFilename(), &FbxShapeArray );
-
-										// Reacquire the mesh.  If it was triangulated by ImportSkeletalMesh our original pointer will be invalid
-										Mesh = FbxNodes(NodeIndex)->GetMesh();
-										check( Mesh );
-
-										// Reacquire the blendshape after reaquiring the mesh
-										BlendShape = (FbxBlendShape*)Mesh->GetDeformer(BlendShapeIndex, FbxDeformer::eBLENDSHAPE);
-
-										GWarn->BeginSlowTask( TEXT("Generating Morph Model"), 1);
-
-										// convert the morph target mesh to the raw vertex data
-										FMorphMeshRawSource TargetMeshRawData( TmpSkeletalMesh );
-										FMorphMeshRawSource BaseMeshRawData(SelectedMorphSet->BaseSkelMesh, 0);
-										UMorphTarget* Result =  NULL;
-										// create the new morph target mesh
-										if( ExistingTarget)
-										{
-											Result = ExistingTarget;
-										}
-										else
-										{
-											Result = ConstructObject<UMorphTarget>( UMorphTarget::StaticClass(), SelectedMorphSet, FName(*ShapeName) );
-											// add it to the set
-											SelectedMorphSet->Targets.AddItem( Result );
-										}
-
-										// populate the vertex data for the morph target mesh using its base mesh
-										// and the newly imported mesh
-										check(Result);
-										Result->CreateMorphMeshStreams( BaseMeshRawData, TargetMeshRawData, 0 );
-
-										GWarn->EndSlowTask();
-									}
-								}
-							}
-						}
-					}
-				}
-			} // for NodeIndex
-			else
-			{
-				// log
-				GWarn->Log( NAME_Warning, "no FBX morph target found in LOD 0" );
-			}
-		}
-
-		DisplayError(ImportError, Filename);
-	}
-	FbxImporter->ReleaseScene(); 
-}
-#endif //WITH_FBX
 
 /**
 * Displays and handles dialogs necessary for importing 

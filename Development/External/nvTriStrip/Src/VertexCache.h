@@ -1,3 +1,4 @@
+#include <cstring>
   
 #ifndef VERTEX_CACHE_H
 
@@ -55,7 +56,7 @@ public:
 
 	void Clear()
 	{
-		memset(entries, -1, sizeof(int) * numEntries);
+		std::memset(entries, -1, sizeof(int) * numEntries);
 	}
 	
 	void Copy(VertexCache* inVcache) 

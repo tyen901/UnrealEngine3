@@ -33,7 +33,7 @@
 #endif
 
 #if WITH_FBX
-#include "UnFbxImporter.h"
+#include "UnFbxSource.h"
 #endif // WITH_FBX
 
 #if WITH_MANAGED_CODE
@@ -2839,18 +2839,37 @@ namespace ObjectTools
 			UFbxFactory* FbxFactory = Cast<UFbxFactory>(Factory);
 			if (FbxFactory)
 			{
-				FString FbxFilename = Filename;
 				FbxSceneInfo SceneInfo;
-				UBOOL Result = UnFbx::CFbxImporter::GetInstance()->GetSceneInfo(FbxFilename, SceneInfo);
+				UnFbx::FSourceScene Source;
+				const UBOOL bNestedTask = GIsSlowTask;
+				const TCHAR* Status = TEXT("Parse FBX file to get scene info");
+				if (bNestedTask)
+				{
+					GWarn->PushStatus();
+					GWarn->StatusUpdatef(0, 100, Status);
+				}
+				else
+				{
+					GWarn->BeginSlowTask(Status, TRUE);
+				}
+				const UBOOL Result = Source.Load(TCHAR_TO_UTF8(*Filename), UnFbx::ESceneContent::Full);
+				if (Result)
+				{
+					UnFbx::DescribeSourceScene(Source, SceneInfo);
+				}
+				if (bNestedTask)
+				{
+					GWarn->PopStatus();
+				}
+				else
+				{
+					GWarn->EndSlowTask();
+				}
 				
 				if (Result)
 				{
 					WxDlgFbxSceneInfo DlgSceneInfo(this, SceneInfo);
 					DlgSceneInfo.ShowModal();
-				}
-				else
-				{
-				
 				}
 			}
 		}
@@ -2859,12 +2878,6 @@ namespace ObjectTools
 	
 	void WxDlgImportGeneric::OnCancel(wxCommandEvent& In)
 	{
-#if WITH_FBX
-		if (Filename.GetExtension() == TEXT("FBX"))
-		{
-			UnFbx::CFbxImporter::GetInstance()->ReleaseScene();
-		}
-#endif
 		EndModal(wxID_CANCEL);
 	}
 

@@ -7742,7 +7742,7 @@ void WxTerrainEditor::ShiftSelected(UBOOL bUp)
 
 						for (INT Index = 0; Index < MaterialCount; Index++)
 						{
-							if (Layer->Setup->Materials(Index) == *Material)
+							if (Layer->Setup->Materials(Index).operator==(*Material))
 							{
 								MaterialIndex = Index;
 								break;
@@ -7789,7 +7789,7 @@ void WxTerrainEditor::ShiftSelected(UBOOL bUp)
 
 						for (INT Index = 0; Index < DecorationCount; Index++)
 						{
-							if (DecoLayer->Decorations(Index) == *Decoration)
+							if (DecoLayer->Decorations(Index).operator==(*Decoration))
 							{
 								DecorationIndex = Index;
 								break;

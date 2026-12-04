@@ -11,7 +11,7 @@ if(NOT DEFINED UE3_DEPENDENCIES_DIR)
 endif()
 
 set(external "${engine_root}/Development/External")
-foreach(dependency Ogg Vorbis wxWidgets FCollada PNG)
+foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX nvtt ufbx ufbx-write nvtesslib)
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
@@ -26,12 +26,20 @@ foreach(source tinyxml.cpp tinyxmlerror.cpp tinyxmlparser.cpp tinystr.cpp)
 endforeach()
 target_include_directories(UnrealEdTinyXML PUBLIC "${ue3tinyxmlsource_SOURCE_DIR}")
 
+add_library(UE3NvTriStrip STATIC
+    "${external}/nvTriStrip/Src/NvTriStrip.cpp"
+    "${external}/nvTriStrip/Src/NvTriStripObjects.cpp")
+target_include_directories(UE3NvTriStrip PUBLIC "${external}/nvTriStrip/Inc")
+
 add_custom_target(UnrealEdDependencies)
-add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML)
+add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess)
 get_target_property(wx_libraries UE3WxWidgets INTERFACE_LINK_LIBRARIES)
 get_target_property(wx_dlls UE3WxWidgets UE3_RUNTIME_DLLS)
+get_target_property(d3dx_libraries UE3D3DX INTERFACE_LINK_LIBRARIES)
+get_target_property(d3dx_dlls UE3D3DX UE3_RUNTIME_DLLS)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/includes.txt" CONTENT
-"$<JOIN:$<TARGET_PROPERTY:UE3WxWidgets,INTERFACE_INCLUDE_DIRECTORIES>,\n>
+"$<TARGET_PROPERTY:UE3D3DX,INTERFACE_INCLUDE_DIRECTORIES>
+$<JOIN:$<TARGET_PROPERTY:UE3WxWidgets,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3FCollada,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:LibXml2,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:vorbis,INTERFACE_INCLUDE_DIRECTORIES>,\n>
@@ -41,10 +49,16 @@ $<JOIN:$<TARGET_PROPERTY:zlibstatic,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<TARGET_PROPERTY:UE3NVAPI,INTERFACE_INCLUDE_DIRECTORIES>
 $<TARGET_PROPERTY:UnrealEdTinyXML,INTERFACE_INCLUDE_DIRECTORIES>
 ${ue3directxmathsource_SOURCE_DIR}/Inc
+${external}/libJPG
+$<TARGET_PROPERTY:UE3Nvtt,INTERFACE_INCLUDE_DIRECTORIES>
+$<TARGET_PROPERTY:UE3Ufbx,INTERFACE_INCLUDE_DIRECTORIES>
+$<TARGET_PROPERTY:UE3UfbxWrite,INTERFACE_INCLUDE_DIRECTORIES>
+$<TARGET_PROPERTY:UE3NvTess,INTERFACE_INCLUDE_DIRECTORIES>
 ${CMAKE_CURRENT_BINARY_DIR}/resources
 ")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/libraries.txt" CONTENT
-"$<JOIN:${wx_libraries},\n>
+"$<JOIN:${d3dx_libraries},\n>
+$<JOIN:${wx_libraries},\n>
 $<TARGET_FILE:UE3FCollada>
 $<TARGET_FILE:LibXml2>
 $<TARGET_FILE:vorbisfile>
@@ -55,5 +69,10 @@ $<TARGET_FILE:png_static>
 $<TARGET_FILE:zlibstatic>
 $<TARGET_FILE:UE3NVAPI>
 $<TARGET_FILE:UnrealEdTinyXML>
+$<TARGET_FILE:UE3Nvtt>
+$<TARGET_FILE:UE3NvTriStrip>
+$<TARGET_FILE:UE3Ufbx>
+$<TARGET_FILE:UE3UfbxWrite>
+$<TARGET_FILE:UE3NvTess>
 ")
-file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dlls.txt" CONTENT "$<JOIN:${wx_dlls},\n>\n")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dlls.txt" CONTENT "$<JOIN:${wx_dlls};${d3dx_dlls},\n>\n")

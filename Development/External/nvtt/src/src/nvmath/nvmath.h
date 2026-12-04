@@ -6,6 +6,7 @@
 #include <nvcore/nvcore.h>
 #include <nvcore/Debug.h>
 
+#include <cmath>
 #include <math.h>
 
 // Function linkage

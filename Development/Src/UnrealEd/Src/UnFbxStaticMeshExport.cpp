@@ -1,0 +1,210 @@
+// Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+#include "Engine.h"
+#include "ExportMeshUtils.h"
+
+#if WITH_FBX
+#include "EngineMaterialClasses.h"
+#include "UnFbxAssetExport.h"
+#include "UnFbxMeshDocument.h"
+#include "UnFbxExportMaterial.h"
+
+namespace UnFbx
+{
+FVector GetExportMaterialColor(FColorMaterialInput& Input)
+{
+	FColor Color;
+	if (UMaterialExpressionConstant* E = Cast<UMaterialExpressionConstant>(Input.Expression))
+		Color = FColor(E->R);
+	else if (UMaterialExpressionVectorParameter* E = Cast<UMaterialExpressionVectorParameter>(Input.Expression))
+		Color = E->DefaultValue;
+	else if (UMaterialExpressionConstant3Vector* E = Cast<UMaterialExpressionConstant3Vector>(Input.Expression))
+		Color = FColor((BYTE)E->R, (BYTE)E->G, (BYTE)E->B);
+	else if (UMaterialExpressionConstant4Vector* E = Cast<UMaterialExpressionConstant4Vector>(Input.Expression))
+		Color = FColor((BYTE)E->R, (BYTE)E->G, (BYTE)E->B);
+	else if (UMaterialExpressionConstant2Vector* E = Cast<UMaterialExpressionConstant2Vector>(Input.Expression))
+		Color = FColor((BYTE)E->R, (BYTE)E->G, 0);
+	else
+		Color = FColor(Input.Constant.R / 128, Input.Constant.G / 128, Input.Constant.B / 128);
+	return FVector(Color.R, Color.G, Color.B);
+}
+
+ufbxw_material FAssetDocument::Material(UMaterial* Material, const char* NumberedFallback)
+{
+	if (Material || !NumberedFallback)
+	{
+		if (const ufbxw_material* Existing = SharedMaterials.Find(Material)) return *Existing;
+	}
+	const bool Phong = Material && (Material->LightingModel == MLM_Phong ||
+		Material->LightingModel == MLM_Custom || Material->LightingModel == MLM_SHPRT);
+	const ufbxw_material Out = ufbxw_create_material(Scene, Phong ? UFBXW_MATERIAL_FBX_PHONG : UFBXW_MATERIAL_FBX_LAMBERT);
+	if (Material)
+	{
+		ufbxw_set_name(Scene, Out.id, TCHAR_TO_UTF8(*Material->GetName()));
+		ufbxw_set_vec3(Scene, Out.id, "DiffuseColor", ToWriteVector(GetExportMaterialColor(Material->DiffuseColor)));
+		ufbxw_set_vec3(Scene, Out.id, "EmissiveColor", ToWriteVector(GetExportMaterialColor(Material->EmissiveColor)));
+		ufbxw_set_real(Scene, Out.id, "TransparencyFactor", Material->Opacity.Constant);
+		if (Phong)
+		{
+			ufbxw_set_vec3(Scene, Out.id, "SpecularColor", ToWriteVector(GetExportMaterialColor(Material->SpecularColor)));
+			ufbxw_set_real(Scene, Out.id, "Shininess", Material->SpecularPower.Constant);
+		}
+	}
+	else
+	{
+		const ufbxw_vec3 DefaultDiffuse = { 0.72, 0.72, 0.72 };
+		ufbxw_set_name(Scene, Out.id, NumberedFallback ? NumberedFallback : "Fbx Default Material");
+		ufbxw_set_vec3(Scene, Out.id, "DiffuseColor", DefaultDiffuse);
+	}
+	if (Material || !NumberedFallback) SharedMaterials.Set(Material, Out);
+	return Out;
+}
+
+class FRenderMeshSource
+{
+public:
+	FAssetDocument& Document;
+	FStaticMeshRenderData& LOD;
+	const INT Faces;
+	FColorVertexBuffer& Colors;
+	const TArray<UMaterialInterface*>* MaterialOrder;
+
+	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override, const TArray<UMaterialInterface*>* Order)
+		: Document(Doc), LOD(In), Faces(FaceCount), Colors(Override ? *Override : In.ColorVertexBuffer), MaterialOrder(Order) {}
+	INT NumVertices() const { return LOD.VertexBuffer.GetNumVertices(); }
+	INT NumFaces() const { return Faces; }
+	INT NumUVs() const { return LOD.VertexBuffer.GetNumTexCoords(); }
+	INT NumSmoothingMasks() const { return LOD.RawTriangles.GetElementCount(); }
+	UBOOL HasColors() const { return Colors.GetNumVertices() != 0; }
+	ufbxw_vec3 Position(INT I) const { return ToWriteVector(LOD.PositionVertexBuffer.VertexPosition(I)); }
+	ufbxw_vec3 Normal(INT I) const { return ToWriteVector(((FVector)LOD.VertexBuffer.VertexTangentZ(I)).SafeNormal()); }
+	ufbxw_vec2 UV(INT I, INT Channel) const
+	{
+		const FVector2D V = LOD.VertexBuffer.GetVertexUV(I, Channel);
+		const ufbxw_vec2 Result = { V.X, V.Y };
+		return Result;
+	}
+	ufbxw_vec4 Color(INT I) const
+	{
+		const FLinearColor V = (UINT)I < Colors.GetNumVertices() ?
+			Colors.VertexColor(I).ReinterpretAsLinear() : FLinearColor::White;
+		const ufbxw_vec4 Result = { V.R, V.G, V.B, V.A };
+		return Result;
+	}
+	bool FillTriangles(ufbxw_scene* Scene, ufbxw_node Node, int32_t* Indices, int32_t* FaceMaterials)
+	{
+		TArray<UMaterial*> Materials;
+		if (MaterialOrder)
+		{
+			for (INT Slot = 0; Slot < MaterialOrder->Num(); ++Slot)
+			{
+				UMaterialInterface* Interface = (*MaterialOrder)(Slot);
+				ufbxw_node_set_material(Scene, Node, Slot, Document.Material(Interface ? Interface->GetMaterial() : NULL));
+			}
+		}
+		for (INT Section = 0; Section < LOD.Elements.Num(); ++Section)
+		{
+			const FStaticMeshElement& E = LOD.Elements(Section);
+			INT Slot;
+			if (MaterialOrder)
+			{
+				Slot = MaterialOrder->FindItemIndex(E.Material);
+				if (Slot == INDEX_NONE) return false;
+			}
+			else
+			{
+				UMaterial* Material = E.Material ? E.Material->GetMaterial() : NULL;
+				Slot = Materials.FindItemIndex(Material);
+				if (Slot == INDEX_NONE)
+				{
+					Slot = Materials.AddItem(Material);
+					ufbxw_node_set_material(Scene, Node, Slot, Document.Material(Material));
+				}
+			}
+			if (E.FirstIndex > (UINT)LOD.IndexBuffer.Indices.Num() ||
+				E.NumTriangles > ((UINT)LOD.IndexBuffer.Indices.Num() - E.FirstIndex) / 3) return false;
+			for (UINT Tri = 0; Tri < E.NumTriangles; ++Tri)
+			{
+				*FaceMaterials++ = Slot;
+				for (UINT Corner = 0; Corner < 3; ++Corner)
+				{
+					const INT Index = LOD.IndexBuffer.Indices(E.FirstIndex + Tri*3 + Corner);
+					if ((UINT)Index >= (UINT)NumVertices()) return false;
+					*Indices++ = Index;
+				}
+			}
+		}
+		return true;
+	}
+	void FillSmoothingMasks(int32_t* Out)
+	{
+		const FStaticMeshTriangle* Triangles = (const FStaticMeshTriangle*)LOD.RawTriangles.Lock(LOCK_READ_ONLY);
+		for (INT I = 0; I < NumSmoothingMasks(); ++I) Out[I] = (int32_t)Triangles[I].SmoothingMask;
+		LOD.RawTriangles.Unlock();
+	}
+};
+
+static bool WriteArchive(void* User, uint64_t Offset, const void* Bytes, size_t Size)
+{
+	FArchive& Ar = *(FArchive*)User;
+	if (Offset > MAXINT || Size > (uint64_t)MAXINT - Offset) return false;
+	if (Ar.Tell() != (INT)Offset) Ar.Seek((INT)Offset);
+	Ar.Serialize((void*)Bytes, (INT)Size);
+	return !Ar.IsError();
+}
+
+UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODIndex, INT UVChannel,
+	ufbxw_node ExistingNode, FColorVertexBuffer* OverrideColor, const TArray<UMaterialInterface*>* MaterialOrder)
+{
+	FStaticMeshRenderData* LOD = Mesh.GetLODForExport(LODIndex);
+	if (!LOD) return FALSE;
+	QWORD FaceCount = 0;
+	for (INT S = 0; S < LOD->Elements.Num(); ++S) FaceCount += LOD->Elements(S).NumTriangles;
+	if (FaceCount > MAXINT / 3) return FALSE;
+	FRenderMeshSource Source(Document, *LOD, (INT)FaceCount, OverrideColor, MaterialOrder);
+	if (UVChannel != INDEX_NONE && Source.NumFaces() != Source.NumSmoothingMasks())
+		appMsgf(AMT_OK, *LocalizeUnrealEd("StaticMeshEditor_LightmapExportFewerTriangles"));
+
+	return Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, NULL, NULL, ExistingNode);
+}
+
+UBOOL WriteStaticMesh(FArchive& Destination, UStaticMesh& Mesh, INT LODIndex, INT UVChannel, FFeedbackContext& Warn)
+{
+	FAssetDocument Document;
+	if (!AddStaticGeometry(Document, Mesh, LODIndex, UVChannel))
+	{
+		Warn.Logf(NAME_Error, TEXT("Could not export %s LOD %d (UV channel %d)"), *Mesh.GetName(), LODIndex, UVChannel);
+		return FALSE;
+	}
+	return SaveDocument(Document, Destination, Mesh.GetName(), Warn);
+}
+
+UBOOL SaveDocument(FMeshDocument& Document, FArchive& Destination, const FString& Name, FFeedbackContext& Warn)
+{
+	ufbxw_write_stream Stream = {};
+	Stream.write_fn = WriteArchive;
+	Stream.user = &Destination;
+	ufbxw_error Error = {};
+	if (!Document.Save(Stream, Error))
+	{
+		Warn.Logf(NAME_Error, TEXT("Could not write %s: %s"), *Name, UTF8_TO_TCHAR(Error.description));
+		return FALSE;
+	}
+	return TRUE;
+}
+}
+#endif
+
+namespace ExportMeshUtils
+{
+	UBOOL ExportSingleLightmapModelFBX (UStaticMesh* InStaticMesh, FFilename& InFilename, const INT InLODIndex)
+	{
+		check(InStaticMesh && InLODIndex >= 0 && InLODIndex < InStaticMesh->LODModels.Num());
+#if WITH_FBX
+		FBufferArchive Bytes;
+		return !UnFbx::WriteStaticMesh(Bytes, *InStaticMesh, InLODIndex, InStaticMesh->LightMapCoordinateIndex, *GWarn)
+			|| !appSaveArrayToFile(Bytes, *InFilename);
+#else
+		return TRUE;
+#endif
+	}
+}

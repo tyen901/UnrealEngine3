@@ -26,413 +26,137 @@
 * and restrictions as described herein.
 */
 
-/*=============================================================================
-	FBX importer for Unreal Engine 3.
-==============================================================================*/
-
 #include "UnrealEd.h"
-
 
 #if WITH_FBX
 
-#include "EngineAnimClasses.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineSequenceClasses.h"
 #include "UnLinkedObjDrawUtils.h"
-#include "UnFbxImporter.h"
+#include "UnFbxMatineeImport.h"
+#include "UnFbxSourceData.h"
 
-namespace UnFbx {
-
-/**
- * Retrieves whether there are any unknown camera instances within the FBX document that the camera is not in Unreal scene.
- */
-inline UBOOL _HasUnknownCameras( USeqAct_Interp* MatineeSequence, FbxNode* Node, const TCHAR* Name )
+namespace UnFbx
 {
-	FbxNodeAttribute* Attr = Node->GetNodeAttribute();
-	if (Attr && Attr->GetAttributeType() == FbxNodeAttribute::eCAMERA)
+namespace
+{
+const INT TransformChannelCount = 6;
+
+struct FCurveSpan
+{
+	DOUBLE First;
+	DOUBLE Last;
+	UBOOL bAnimated;
+
+	FCurveSpan() : First(0.0), Last(0.0), bAnimated(FALSE) {}
+
+	void Include(const ufbx_anim_curve* Curve)
 	{
-		// If we have a Matinee, try to name-match the node with a Matinee group name
-		if( MatineeSequence != NULL && MatineeSequence->InterpData != NULL )
+		if (Curve && Curve->keyframes.count > 1)
 		{
-			UInterpGroupInst* GroupInst = MatineeSequence->FindFirstGroupInstByName( FString( Name ) );
-			if( GroupInst != NULL )
-			{
-				AActor * GrActor = GroupInst->GetGroupActor();
-				// Make sure we have an actor
-				if( GrActor != NULL &&
-					GrActor->IsA( ACameraActor::StaticClass() ) )
-				{
-					// OK, we found an existing camera!
-					return FALSE;
-				}
-			}
-		}
-		
-		// Attempt to name-match the scene node for this camera with one of the actors.
-		AActor* Actor = FindObject<AActor>( ANY_PACKAGE, Name );
-		if ( Actor == NULL || Actor->bDeleteMe )
-		{
-			return TRUE;
-		}
-		else
-		{
-			// If you trigger this assertion, then you've got a name
-			// clash between the FBX file and the UE3 level.
-			check( Actor->IsA( ACameraActor::StaticClass() ) );
+			First = bAnimated ? Min(First, Curve->min_time) : Curve->min_time;
+			Last = bAnimated ? Max(Last, Curve->max_time) : Curve->max_time;
+			bAnimated = TRUE;
 		}
 	}
-	
-	return FALSE;
+};
+
+const ufbx_anim_curve* FindCurve(const ufbx_anim_layer& Layer, const ufbx_element& Element, const char* Property, INT Axis)
+{
+	const ufbx_anim_prop* Animated = ufbx_find_anim_prop(&Layer, &Element, Property);
+	return Animated ? Animated->anim_value->curves[Axis] : NULL;
 }
 
-UBOOL CFbxImporter::HasUnknownCameras( USeqAct_Interp* MatineeSequence ) const
+FCurveSpan FindPropertySpan(const ufbx_anim_stack& Stack, const ufbx_element& Element, const char* Property)
 {
-	if ( Scene == NULL )
+	FCurveSpan Span;
+	for (size_t Layer = 0; Layer < Stack.layers.count; ++Layer)
 	{
-		return FALSE;
+		Span.Include(FindCurve(*Stack.layers.data[Layer], Element, Property, 0));
 	}
-
-	// check recursively
-	FbxNode* RootNode = Scene->GetRootNode();
-	INT NodeCount = RootNode->GetChildCount();
-	for ( INT NodeIndex = 0; NodeIndex < NodeCount; ++NodeIndex )
-	{
-		FbxNode* Node = RootNode->GetChild(NodeIndex);
-		if ( _HasUnknownCameras( MatineeSequence, Node, ANSI_TO_TCHAR(Node->GetName()) ) )
-		{
-			return TRUE;
-		}
-
-		// Look through children as well
-		INT ChildNodeCount = Node->GetChildCount();
-		for( INT ChildIndex = 0; ChildIndex < ChildNodeCount; ++ChildIndex )
-		{
-			FbxNode* ChildNode = Node->GetChild(ChildIndex);
-			if( _HasUnknownCameras( MatineeSequence, ChildNode, ANSI_TO_TCHAR(ChildNode->GetName() ) ) )
-			{
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
+	return Span;
 }
 
-UBOOL CFbxImporter::IsNodeAnimated(FbxNode* Node, FbxAnimLayer* AnimLayer)
+template<typename Callback>
+void ForEachFrame(const FCurveSpan& Span, DOUBLE Rate, Callback Visit)
 {
-	if (!AnimLayer)
+	Visit(Span.First);
+	for (DOUBLE Frame = floor(Span.First * Rate) + 1.0; Frame / Rate < Span.Last; Frame += 1.0)
 	{
-		FbxAnimStack* AnimStack = Scene->GetMember(FBX_TYPE(FbxAnimStack), 0);
-		if (!AnimStack) return FALSE;
-
-		AnimLayer = AnimStack->GetMember(FBX_TYPE(FbxAnimLayer), 0);
-		if (AnimLayer == NULL) return FALSE;
-	}
-	
-	// verify that the node is animated.
-	UBOOL bIsAnimated = FALSE;
-	FbxTimeSpan AnimTimeSpan(FBXSDK_TIME_INFINITE,FBXSDK_TIME_MINUS_INFINITE);
-
-	// translation animation
-	FbxProperty TransProp = Node->LclTranslation;
-	for (INT i = 0; i < TransProp.GetSrcObjectCount(FBX_TYPE(FbxAnimCurveNode)); i++)
-	{
-		FbxAnimCurveNode* CurveNode = FbxCast<FbxAnimCurveNode>(TransProp.GetSrcObject(FbxAnimCurveNode::ClassId, i));
-		if (CurveNode && AnimLayer->IsConnectedSrcObject(CurveNode))
+		const DOUBLE Time = Frame / Rate;
+		if (Time > Span.First && (FLOAT)Time < (FLOAT)Span.Last)
 		{
-			bIsAnimated |= (UBOOL)CurveNode->GetAnimationInterval(AnimTimeSpan);
-			break;
+			Visit(Time);
 		}
 	}
-	// rotation animation
-	FbxProperty RotProp = Node->LclRotation;
-	for (INT i = 0; IsAnimated == FALSE && i < RotProp.GetSrcObjectCount(FBX_TYPE(FbxAnimCurveNode)); i++)
+	if ((FLOAT)Span.Last > (FLOAT)Span.First)
 	{
-		FbxAnimCurveNode* CurveNode = FbxCast<FbxAnimCurveNode>(RotProp.GetSrcObject(FbxAnimCurveNode::ClassId, i));
-		if (CurveNode && AnimLayer->IsConnectedSrcObject(CurveNode))
-		{
-			bIsAnimated |= (UBOOL)CurveNode->GetAnimationInterval(AnimTimeSpan);
-		}
-	}
-	
-	return bIsAnimated;
-}
-
-/** 
- * Finds a camera in the passed in node or any child nodes 
- * @return NULL if the camera is not found, a valid pointer if it is
- */
-static FbxCamera* FindCamera( FbxNode* Parent )
-{
-	FbxCamera* Camera = Parent->GetCamera();
-	if( !Camera )
-	{
-		INT NodeCount = Parent->GetChildCount();
-		for ( INT NodeIndex = 0; NodeIndex < NodeCount && !Camera; ++NodeIndex )
-		{
-			FbxNode* Child = Parent->GetChild( NodeIndex );
-			Camera = Child->GetCamera();
-		}
-	}
-
-	return Camera;
-}
-
-void CFbxImporter::ImportMatineeSequence(USeqAct_Interp* MatineeSequence)
-{
-	if (Scene == NULL || MatineeSequence == NULL) return;
-	
-	// merge animation layer at first
-	FbxAnimStack* AnimStack = Scene->GetMember(FBX_TYPE(FbxAnimStack), 0);
-	if (!AnimStack) return;
-		
-	MergeAllLayerAnimation(AnimStack, FbxTime::GetFrameRate(Scene->GetGlobalSettings().GetTimeMode()));
-
-	FbxAnimLayer* AnimLayer = AnimStack->GetMember(FBX_TYPE(FbxAnimLayer), 0);
-	if (AnimLayer == NULL) return;
-
-	// If the Matinee editor is not open, we need to initialize the sequence.
-	UBOOL InitializeMatinee = MatineeSequence->InterpData == NULL;
-	if (InitializeMatinee)
-	{
-		// Force the initialization of the sequence
-		// This sets the sequence in edition mode as well?
-		MatineeSequence->InitInterp();
-	}
-
-	UInterpData* MatineeData = MatineeSequence->InterpData;
-	FLOAT InterpLength = -1.0f;
-
-	FbxNode* RootNode = Scene->GetRootNode();
-	INT NodeCount = RootNode->GetChildCount();
-	for (INT NodeIndex = 0; NodeIndex < NodeCount; ++NodeIndex)
-	{
-		FbxNode* Node = RootNode->GetChild(NodeIndex);
-
-		AActor* Actor = NULL;
-
-		// First check to see if the scene node name matches a Matinee group name
-		UInterpGroupInst* FoundGroupInst =
-			MatineeSequence->FindFirstGroupInstByName( FString( Node->GetName() ) );
-		if( FoundGroupInst != NULL )
-		{
-			// OK, we found an actor bound to a Matinee group that matches this scene node name
-			Actor = FoundGroupInst->GetGroupActor();
-		}
-
-
-		// Attempt to name-match the scene node with one of the actors.
-		if( Actor == NULL )
-		{
-			Actor = FindObject<AActor>( ANY_PACKAGE, ANSI_TO_TCHAR(Node->GetName()) );
-		}
-
-
-		if ( Actor == NULL || Actor->bDeleteMe )
-		{
-			FbxCamera* CameraNode = FindCamera(Node);
-			if ( bCreateUnknownCameras && CameraNode != NULL )
-			{
-				Actor = GWorld->SpawnActor( ACameraActor::StaticClass(), ANSI_TO_TCHAR(CameraNode->GetName()) );
-			}
-			else
-			{
-				continue;
-			}
-		}
-
-		UInterpGroupInst* MatineeGroup = MatineeSequence->FindGroupInst(Actor);
-
-		// Before attempting to create/import a movement track: verify that the node is animated.
-		UBOOL IsAnimated = IsNodeAnimated(Node, AnimLayer);
-
-		if (IsAnimated)
-		{
-			if (MatineeGroup == NULL)
-			{
-				MatineeGroup = CreateMatineeGroup(MatineeSequence, Actor, FString(Node->GetName()));
-			}
-
-			FLOAT TimeLength = ImportMatineeActor(Node, MatineeGroup);
-			InterpLength = Max(InterpLength, TimeLength);
-		}
-
-		// Right now, cameras are the only supported import entity type.
-		if (Actor->IsA(ACameraActor::StaticClass()))
-		{
-			// there is a pivot node between the FbxNode and node attribute
-			FbxCamera* Camera = NULL;
-			if ((FbxNode*)Node->GetChild(0))
-			{
-				Camera = ((FbxNode*)Node->GetChild(0))->GetCamera();
-			}
-
-			if(NULL == Camera)
-			{
-				Camera = FindCamera(Node);
-			}
-
-			if (Camera)
-			{
-				if (MatineeGroup == NULL)
-				{
-					MatineeGroup = CreateMatineeGroup(MatineeSequence, Actor, FString(Node->GetName()));
-				}
-
-				ImportCamera((ACameraActor*) Actor, MatineeGroup, Camera);
-			}
-		}
-
-		if (MatineeGroup != NULL)
-		{
-			MatineeGroup->Modify();
-		}
-	}
-
-	MatineeData->InterpLength = (InterpLength < 0.0f) ? 5.0f : InterpLength;
-	MatineeSequence->Modify();
-
-	if (InitializeMatinee)
-	{
-		MatineeSequence->TermInterp();
+		Visit(Span.Last);
 	}
 }
 
-void CFbxImporter::ImportCamera(ACameraActor* Actor, UInterpGroupInst* MatineeGroup, FbxCamera* FbxCamera)
+EInterpCurveMode KeyMode(const ufbx_keyframe& Key)
 {
-	// Get the real camera node that stores customed camera attributes
-	// Note: there is a pivot node between the Fbx camera Node and node attribute
-	FbxNode* FbxCameraNode = FbxCamera->GetNode()->GetParent();
-	// Import the aspect ratio
-	Actor->AspectRatio = FbxCamera->FilmAspectRatio.Get(); // Assumes the FBX comes from Unreal or Maya
-	ImportAnimatedProperty(&Actor->AspectRatio, TEXT("AspectRatio"), MatineeGroup, 
-				Actor->AspectRatio, FbxCameraNode->FindProperty("UE_AspectRatio") );
-
-	// Import the FOVAngle
-	this->FbxImportCamera = FbxCamera;
-	Actor->FOVAngle = FbxCamera->ComputeFieldOfView(FbxCamera->FocalLength.Get()); // Assumes the FBX comes from Unreal or Maya
-	ImportAnimatedProperty(&Actor->FOVAngle, TEXT("FOVAngle"), MatineeGroup, FbxCamera->FocalLength.Get(),
-		FbxCamera->FocalLength, TRUE );
-	this->FbxImportCamera = NULL;
-
-	// Look for a depth-of-field or motion blur description in the FBX extra information structure.
-	if (FbxCamera->UseDepthOfField.Get())
+	switch (Key.interpolation)
 	{
-		ImportAnimatedProperty(&Actor->CamOverridePostProcess.DOF_FocusDistance, TEXT("CamOverridePostProcess.DOF_FocusDistance"), MatineeGroup,
-				FbxCamera->FocusDistance.Get(), FbxCameraNode->FindProperty("UE_DOF_FocusDistance") );
-	}
-	else if (FbxCamera->UseMotionBlur.Get())
-	{
-		ImportAnimatedProperty(&Actor->CamOverridePostProcess.MotionBlur_Amount, TEXT("CamOverridePostProcess.MotionBlur_Amount"), MatineeGroup,
-				FbxCamera->MotionBlurIntensity.Get(), FbxCameraNode->FindProperty("UE_MotionBlur_Amount") );
+	case UFBX_INTERPOLATION_CUBIC: return Key.tangent_is_broken ? CIM_CurveBreak : CIM_CurveUser;
+	case UFBX_INTERPOLATION_LINEAR: return CIM_Linear;
+	default: return CIM_Constant;
 	}
 }
 
-void CFbxImporter::ImportAnimatedProperty(FLOAT* Value, const TCHAR* ValueName, UInterpGroupInst* MatineeGroup, const FLOAT FbxValue, FbxProperty FbxProperty, UBOOL IsCameraFoV/*=FALSE*/)
+FLOAT Slope(const ufbx_tangent& Tangent)
 {
-	if (Scene == NULL || FbxProperty == NULL || Value == NULL || MatineeGroup == NULL) return;
-
-	// Retrieve the FBX animated element for this value and verify that it contains an animation curve.
-	if (!FbxProperty.IsValid() || !FbxProperty.GetFlag(FbxPropertyAttr::eAnimatable))
-	{
-		return;
-	}
-	
-	// verify the animation curve and it has valid key
-	FbxAnimCurveNode* CurveNode = FbxProperty.GetCurveNode();
-	if (!CurveNode)
-	{
-		return;
-	}
-	FbxAnimCurve* FbxCurve = CurveNode->GetCurve(0U);
-	if (!FbxCurve || FbxCurve->KeyGetCount() <= 1)
-	{
-		return;
-	}
-	
-	*Value = FbxValue;
-
-	// Look for a track for this property in the Matinee group.
-	UInterpTrackFloatProp* PropertyTrack = NULL;
-	INT TrackCount = MatineeGroup->Group->InterpTracks.Num();
-	for (INT TrackIndex = 0; TrackIndex < TrackCount; ++TrackIndex)
-	{
-		UInterpTrackFloatProp* Track = Cast<UInterpTrackFloatProp>( MatineeGroup->Group->InterpTracks(TrackIndex) );
-		if (Track != NULL && Track->PropertyName == ValueName)
-		{
-			PropertyTrack = Track;
-			PropertyTrack->FloatTrack.Reset(); // Remove all the existing keys from this track.
-			break;
-		}
-	}
-
-	// If a track for this property was not found, create one.
-	if (PropertyTrack == NULL)
-	{
-		PropertyTrack = ConstructObject<UInterpTrackFloatProp>( UInterpTrackFloatProp::StaticClass(), MatineeGroup->Group, NAME_None, RF_Transactional );
-		MatineeGroup->Group->InterpTracks.AddItem(PropertyTrack);
-		UInterpTrackInstFloatProp* PropertyTrackInst = ConstructObject<UInterpTrackInstFloatProp>( UInterpTrackInstFloatProp::StaticClass(), MatineeGroup, NAME_None, RF_Transactional );
-		MatineeGroup->TrackInst.AddItem(PropertyTrackInst);
-		PropertyTrack->PropertyName = ValueName;
-		PropertyTrack->TrackTitle = ValueName;
-		PropertyTrackInst->InitTrackInst(PropertyTrack);
-	}
-	FInterpCurveFloat& Curve = PropertyTrack->FloatTrack;
-
-
-	INT KeyCount = FbxCurve->KeyGetCount();
-	// create each key in the first path
-	// for animation curve for all property in one track, they share time and interpolation mode in animation keys
-	for (INT KeyIndex = Curve.Points.Num(); KeyIndex < KeyCount; ++KeyIndex)
-	{
-		FbxAnimCurveKey CurKey = FbxCurve->KeyGet(KeyIndex);
-
-		// Create the curve keys
-		FInterpCurvePoint<FLOAT> Key;
-		Key.InVal = CurKey.GetTime().GetSecondDouble();
-
-		Key.InterpMode = GetUnrealInterpMode(CurKey);
-
-		// Add this new key to the curve
-		Curve.Points.AddItem(Key);
-	}
-
-	// Fill in the curve keys with the correct data for this dimension.
-	for (INT KeyIndex = 0; KeyIndex < KeyCount; ++KeyIndex)
-	{
-		FbxAnimCurveKey CurKey = FbxCurve->KeyGet(KeyIndex);
-		FInterpCurvePoint<FLOAT>& UnrealKey = Curve.Points( KeyIndex );
-		
-		// Prepare the FBX values to import into the track key.
-		FLOAT OutVal = (IsCameraFoV && FbxImportCamera)? FbxImportCamera->ComputeFieldOfView(CurKey.GetValue()): CurKey.GetValue();
-
-		FLOAT ArriveTangent = 0.0f;
-		FLOAT LeaveTangent = 0.0f;
-
-		// Convert the Bezier control points, if available, into Hermite tangents
-		if( CurKey.GetInterpolation() == FbxAnimCurveDef::eInterpolationCubic )
-		{
-			FLOAT LeftTangent = FbxCurve->KeyGetLeftDerivative(KeyIndex);
-			FLOAT RightTangent = FbxCurve->KeyGetRightDerivative(KeyIndex);
-
-			if (KeyIndex > 0)
-			{
-				ArriveTangent = LeftTangent * (CurKey.GetTime().GetSecondDouble() - FbxCurve->KeyGetTime(KeyIndex-1).GetSecondDouble());
-			}
-
-			if (KeyIndex < KeyCount - 1)
-			{
-				LeaveTangent = RightTangent * (FbxCurve->KeyGetTime(KeyIndex+1).GetSecondDouble() - CurKey.GetTime().GetSecondDouble());
-			}
-		}
-
-		UnrealKey.OutVal = OutVal;
-		UnrealKey.ArriveTangent = ArriveTangent;
-		UnrealKey.LeaveTangent = LeaveTangent;
-	}
+	return Tangent.dx != 0.f ? Tangent.dy / Tangent.dx : 0.f;
 }
 
-UInterpGroupInst* CFbxImporter::CreateMatineeGroup(USeqAct_Interp* MatineeSequence, AActor* Actor, FString GroupName)
+struct FScalarKey
+{
+	FLOAT Value;
+	FLOAT Arrive;
+	FLOAT Leave;
+	EInterpCurveMode Mode;
+};
+
+FScalarKey ReadKey(const ufbx_anim_curve& Curve, size_t Index)
+{
+	const ufbx_keyframe& Source = Curve.keyframes.data[Index];
+	FScalarKey Key = { (FLOAT)Source.value, 0.f, 0.f, KeyMode(Source) };
+	if (Source.interpolation == UFBX_INTERPOLATION_CUBIC)
+	{
+		Key.Arrive = Slope(Source.left);
+		Key.Leave = Slope(Source.right);
+	}
+	return Key;
+}
+
+const ufbx_node* FindAttributeNode(const ufbx_node& Node, ufbx_element_type Type)
+{
+	if (Node.attrib_type == Type) return &Node;
+	for (size_t Child = 0; Child < Node.children.count; ++Child)
+	{
+		const ufbx_node* Candidate = Node.children.data[Child];
+		if (Candidate->attrib_type == Type) return Candidate;
+	}
+	return NULL;
+}
+
+AActor* FindMatineeActor(USeqAct_Interp& Sequence, const FString& Name)
+{
+	if (Sequence.InterpData)
+	{
+		if (UInterpGroupInst* Existing = Sequence.FindFirstGroupInstByName(Name))
+		{
+			if (AActor* Actor = Existing->GetGroupActor())
+			{
+				return Actor;
+			}
+		}
+	}
+	return FindObject<AActor>(ANY_PACKAGE, *Name);
+}
+
+UInterpGroupInst* CreateMatineeGroup(USeqAct_Interp* MatineeSequence, AActor* Actor, FString GroupName)
 {
 	// There are no groups for this actor: create the Matinee group data structure.
 	UInterpGroup* MatineeGroupData = ConstructObject<UInterpGroup>( UInterpGroup::StaticClass(), MatineeSequence->InterpData, NAME_None, RF_Transactional );
@@ -487,678 +211,412 @@ UInterpGroupInst* CFbxImporter::CreateMatineeGroup(USeqAct_Interp* MatineeSequen
 }
 
 
-/**
- * Imports a FBX scene node into a Matinee actor group.
- */
-FLOAT CFbxImporter::ImportMatineeActor(FbxNode* Node, UInterpGroupInst* MatineeGroup)
+UInterpTrackMove& ResetMovementTrack(UInterpGroupInst& Group)
 {
-	FName DefaultName(NAME_None);
-
-	if (Scene == NULL || Node == NULL || MatineeGroup == NULL) return -1.0f;
-
-	// Bake the pivots.
-	// Based in sample code in kfbxnode.h, re: Pivot Management
+	UInterpTrackMove* Track = NULL;
+	for (INT Index = 0; Index < Group.Group->InterpTracks.Num() && !Track; ++Index)
 	{
-		FbxVector4 ZeroVector(0,0,0);
-		Node->SetPivotState(FbxNode::eSOURCE_SET, FbxNode::ePIVOT_STATE_ACTIVE);
-		Node->SetPivotState(FbxNode::eDESTINATION_SET, FbxNode::ePIVOT_STATE_ACTIVE);
-
-		FbxRotationOrderEnum RotationOrder;
-		Node->GetRotationOrder(FbxNode::eSOURCE_SET , RotationOrder);
-		Node->SetRotationOrder(FbxNode::eDESTINATION_SET , RotationOrder);
-
-		// For cameras and lights (without targets) let's compensate the postrotation.
-		if (Node->GetCamera() || Node->GetLight())
-		{
-			if (!Node->GetTarget())
-			{
-				FbxVector4 RotationVector(90, 0, 0);
-				if (Node->GetCamera())    
-					RotationVector.Set(0, 90, 0);
-
-				FbxAMatrix RotationMtx;
-				RotationMtx.SetR(RotationVector);
-
-				FbxVector4 PostRotationVector = Node->GetPostRotation(FbxNode::eSOURCE_SET);
-
-				// Rotation order don't affect post rotation, so just use the default XYZ order
-				FbxAMatrix lSourceR;
-				lSourceR.SetR(PostRotationVector);
-
-				RotationMtx = lSourceR * RotationMtx;
-
-				PostRotationVector = RotationMtx.GetR();
-
-				Node->SetPostRotation(FbxNode::eSOURCE_SET, PostRotationVector);
-			}
-
-			// Point light do not need to be adjusted (since they radiate in all the directions).
-			if (Node->GetLight() && Node->GetLight()->LightType.Get() == FbxLight::ePOINT)
-			{
-				Node->SetPostRotation(FbxNode::eSOURCE_SET, FbxVector4(0,0,0,0));
-			}
-
-			// apply Pre rotations only on bones / end of chains
-			if(Node->GetNodeAttribute() && Node->GetNodeAttribute()->GetAttributeType() == FbxNodeAttribute::eSKELETON
-				|| (Node->GetMarker() && Node->GetMarker()->GetType() == FbxMarker::eFK_EFFECTOR)
-				|| (Node->GetMarker() && Node->GetMarker()->GetType() == FbxMarker::eIK_EFFECTOR))
-			{
-				Node->SetPreRotation(FbxNode::eDESTINATION_SET, Node->GetPreRotation(FbxNode::eSOURCE_SET));
-
-				// No pivots on bones
-				Node->SetRotationPivot(FbxNode::eDESTINATION_SET, ZeroVector);    
-				Node->SetScalingPivot(FbxNode::eDESTINATION_SET,  ZeroVector);    
-				Node->SetRotationOffset(FbxNode::eDESTINATION_SET,ZeroVector);    
-				Node->SetScalingOffset(FbxNode::eDESTINATION_SET, ZeroVector);
-			}
-			else
-			{
-				// any other type: no pre-rotation support but...
-				Node->SetPreRotation(FbxNode::eDESTINATION_SET, ZeroVector);
-
-				// support for rotation and scaling pivots.
-				Node->SetRotationPivot(FbxNode::eDESTINATION_SET, Node->GetRotationPivot(FbxNode::eSOURCE_SET));    
-				Node->SetScalingPivot(FbxNode::eDESTINATION_SET,  Node->GetScalingPivot(FbxNode::eSOURCE_SET));    
-				// Rotation and scaling offset are supported
-				Node->SetRotationOffset(FbxNode::eDESTINATION_SET, Node->GetRotationOffset(FbxNode::eSOURCE_SET));    
-				Node->SetScalingOffset(FbxNode::eDESTINATION_SET,  Node->GetScalingOffset(FbxNode::eSOURCE_SET));
-				//
-				// If we supported scaling pivots, we could simply do:
-				// Node->SetRotationPivot(KFbxNode::eDESTINATION_SET, ZeroVector);
-				// Node->SetScalingPivot(KFbxNode::eDESTINATION_SET, ZeroVector);
-			}
-		}
-
-		// Recursively convert the animation data according to pivot settings.
-		Node->ConvertPivotAnimationRecursive(
-			NULL,																// Use the first animation stack by default
-			FbxNode::eDESTINATION_SET,											// Convert from Source set to Destination set
-			FbxTime::GetFrameRate(Scene->GetGlobalSettings().GetTimeMode()),	// Resampling frame rate in frames per second
-			FALSE);																// Do not apply key reducing filter
+		Track = Cast<UInterpTrackMove>(Group.Group->InterpTracks(Index));
 	}
-
-
-	// Search for a Movement track in the Matinee group.
-	UInterpTrackMove* MovementTrack = NULL;
-	INT TrackCount = MatineeGroup->Group->InterpTracks.Num();
-	for (INT TrackIndex = 0; TrackIndex < TrackCount && MovementTrack == NULL; ++TrackIndex)
+	if (!Track)
 	{
-		MovementTrack = Cast<UInterpTrackMove>( MatineeGroup->Group->InterpTracks(TrackIndex) );
+		Track = ConstructObject<UInterpTrackMove>(UInterpTrackMove::StaticClass(), Group.Group, NAME_None, RF_Transactional);
+		UInterpTrackInstMove* Instance = ConstructObject<UInterpTrackInstMove>(UInterpTrackInstMove::StaticClass(), &Group, NAME_None, RF_Transactional);
+		Group.Group->InterpTracks.AddItem(Track);
+		Group.TrackInst.AddItem(Instance);
+		Instance->InitTrackInst(Track);
 	}
-
-	// Check whether the actor should be pivoted in the FBX document.
-
-	AActor* Actor = MatineeGroup->GetGroupActor();
-	check( Actor != NULL ); // would this ever be triggered?
-
-	// Find out whether the FBX node is animated.
-	// Bucket the transforms at the same time.
-	// The Matinee Movement track can take in a Translation vector
-	// and three animated Euler rotation angles.
-	FbxAnimStack* AnimStack = Scene->GetMember(FBX_TYPE(FbxAnimStack), 0);
-	if (!AnimStack) return -1.0f;
-
-	MergeAllLayerAnimation(AnimStack, FbxTime::GetFrameRate(Scene->GetGlobalSettings().GetTimeMode()));
-
-	FbxAnimLayer* AnimLayer = AnimStack->GetMember(FBX_TYPE(FbxAnimLayer), 0);
-	if (AnimLayer == NULL) return -1.0f;
-	
-	UBOOL bNodeAnimated = IsNodeAnimated(Node, AnimLayer);
-	UBOOL ForceImportSampling = FALSE;
-
-	// Add a Movement track if the node is animated and the group does not already have one.
-	if (MovementTrack == NULL && bNodeAnimated)
+	Track->Modify();
+	Track->PosTrack.Reset();
+	Track->EulerTrack.Reset();
+	Track->LookupTrack.Points.Reset();
+	for (INT Axis = 0; Axis < Track->SubTracks.Num(); ++Axis)
 	{
-		MovementTrack = ConstructObject<UInterpTrackMove>( UInterpTrackMove::StaticClass(), MatineeGroup->Group, NAME_None, RF_Transactional );
-		MatineeGroup->Group->InterpTracks.AddItem(MovementTrack);
-		UInterpTrackInstMove* MovementTrackInst = ConstructObject<UInterpTrackInstMove>( UInterpTrackInstMove::StaticClass(), MatineeGroup, NAME_None, RF_Transactional );
-		MatineeGroup->TrackInst.AddItem(MovementTrackInst);
-		MovementTrackInst->InitTrackInst(MovementTrack);
+		UInterpTrackMoveAxis& Sub = *CastChecked<UInterpTrackMoveAxis>(Track->SubTracks(Axis));
+		Sub.Modify();
+		Sub.FloatTrack.Reset();
+		Sub.LookupTrack.Points.Reset();
 	}
-
-	// List of casted subtracks in this movement track.
-	TArray< UInterpTrackMoveAxis* > SubTracks;
-
-	// Remove all the keys in the Movement track
-	if (MovementTrack != NULL)
-	{
-		MovementTrack->PosTrack.Reset();
-		MovementTrack->EulerTrack.Reset();
-		MovementTrack->LookupTrack.Points.Reset();
-
-		if( MovementTrack->SubTracks.Num() > 0 )
-		{
-			for( INT SubTrackIndex = 0; SubTrackIndex < MovementTrack->SubTracks.Num(); ++SubTrackIndex )
-			{
-				UInterpTrackMoveAxis* SubTrack = CastChecked<UInterpTrackMoveAxis>( MovementTrack->SubTracks( SubTrackIndex ) );
-				SubTrack->FloatTrack.Reset();
-				SubTrack->LookupTrack.Points.Reset();
-				SubTracks.AddItem( SubTrack );
-			}
-		}
-	}
-
-	FLOAT TimeLength = -1.0f;
-
-	// Fill in the Movement track with the FBX keys
-	if (bNodeAnimated)
-	{
-		// Check: The position and rotation tracks must have the same number of keys, the same key timings and
-		// the same segment interpolation types.
-		FbxAnimCurve *TransCurves[6], *RealCurves[6];
-		
-		TransCurves[0] = Node->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-		TransCurves[1] = Node->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-		TransCurves[2] = Node->LclTranslation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-
-		TransCurves[3] = Node->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-		TransCurves[4] = Node->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-		TransCurves[5] = Node->LclRotation.GetCurve<FbxAnimCurve>(AnimLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-		// remove empty curves
-		INT CurveIndex;
-		INT RealCurveNum = 0;
-		for (CurveIndex = 0; CurveIndex < 6; CurveIndex++)
-		{
-			if (TransCurves[CurveIndex] && TransCurves[CurveIndex]->KeyGetCount() > 1)
-			{
-				RealCurves[RealCurveNum++] = TransCurves[CurveIndex];
-			}
-		}
-		
-		UBOOL bResample = FALSE;
-		if (RealCurveNum > 1)
-		{
-			INT KeyCount = RealCurves[0]->KeyGetCount();
-			// check key count of all curves
-			for (CurveIndex = 1; CurveIndex < RealCurveNum; CurveIndex++)
-			{
-				if (KeyCount != RealCurves[CurveIndex]->KeyGetCount())
-				{
-					bResample = TRUE;
-					break;
-				}
-			}
-			// check key time for each key
-			for (INT KeyIndex = 0; !bResample && KeyIndex < KeyCount; KeyIndex++)
-			{
-				FbxTime KeyTime = RealCurves[0]->KeyGetTime(KeyIndex);
-				FbxAnimCurveDef::InterpolationType Interpolation = RealCurves[0]->KeyGetInterpolation(KeyIndex);
-				//KFbxAnimCurveDef::ETangentMode Tangent = RealCurves[0]->KeyGetTangentMode(KeyIndex);
-				
-				for (CurveIndex = 1; CurveIndex < RealCurveNum; CurveIndex++)
-				{
-					if (KeyTime != RealCurves[CurveIndex]->KeyGetTime(KeyIndex) ||
-						Interpolation != RealCurves[CurveIndex]->KeyGetInterpolation(KeyIndex) ) // ||
-						//Tangent != RealCurves[CurveIndex]->KeyGetTangentMode(KeyIndex))
-					{
-						bResample = TRUE;
-						break;
-					}
-				}
-			}
-			
-			if (bResample)
-			{
-				// Get the re-sample time span
-				FbxTime Start, Stop;
-				Start = RealCurves[0]->KeyGetTime(0);
-				Stop = RealCurves[0]->KeyGetTime(RealCurves[0]->KeyGetCount() - 1);
-				for (CurveIndex = 1; CurveIndex < RealCurveNum; CurveIndex++)
-				{
-					if (Start > RealCurves[CurveIndex]->KeyGetTime(0))
-					{
-						Start = RealCurves[CurveIndex]->KeyGetTime(0);
-					}
-					
-					if (Stop < RealCurves[CurveIndex]->KeyGetTime(RealCurves[CurveIndex]->KeyGetCount() - 1))
-					{
-						Stop = RealCurves[CurveIndex]->KeyGetTime(RealCurves[CurveIndex]->KeyGetCount() - 1);
-					}
-				}
-				
-				DOUBLE ResampleRate;
-				ResampleRate = FbxTime::GetFrameRate(Scene->GetGlobalSettings().GetTimeMode());
-				FbxTime FramePeriod;
-				FramePeriod.SetSecondDouble(1.0 / ResampleRate);
-				
-				for (CurveIndex = 0; CurveIndex < 6; CurveIndex++)
-				{
-					UBOOL bRemoveConstantKey = FALSE;
-					// for the constant animation curve, the key may be not in the resample time range,
-					// so we need to remove the constant key after resample,
-					// otherwise there must be one more key
-					if (TransCurves[CurveIndex]->KeyGetCount() == 1 && TransCurves[CurveIndex]->KeyGetTime(0) < Start)
-					{
-						bRemoveConstantKey = TRUE;
-					}
-
-					// only re-sample from Start to Stop
-					FbxAnimCurveFilterResample CurveResampler;
-					CurveResampler.SetPeriodTime(FramePeriod);
-					CurveResampler.SetStartTime(Start);
-					CurveResampler.SetStopTime(Stop);
-					CurveResampler.SetKeysOnFrame(true);
-					CurveResampler.Apply(*TransCurves[CurveIndex]);
-
-					// remove the key that is not in the resample time range
-					// the constant key always at the time 0, so it is OK to remove the first key
-					if (bRemoveConstantKey)
-					{
-						TransCurves[CurveIndex]->KeyRemove(0);
-					}
-				}
-
-			}
-			
-		}
-
-
-		FbxAMatrix Matrix		= ComputeTotalMatrix(Node);
-		FbxVector4 DefaultPos	= Node->LclTranslation.Get();
-		FbxVector4 DefaultRot	= Node->LclRotation.Get();
-
-		FbxAMatrix FbxCamToUnrealRHMtx, InvFbxCamToUnrealRHMtx;
-		FbxAMatrix UnrealRHToUnrealLH, InUnrealRHToUnrealLH;
-
-		Actor->SetLocation( FVector( -DefaultPos[1], -DefaultPos[0], DefaultPos[2] ) );
-	
-		UBOOL bIsCamera = FALSE;
-		if (!Node->GetCamera())
-		{
-			Actor->SetRotation( FRotator::MakeFromEuler( FVector( DefaultRot[0], -DefaultRot[1], -DefaultRot[2] ) ) );
-		}
-		else
-		{
-			// Note: the camera rotations contain rotations from the Fbx Camera to the converted
-			// right-hand Unreal coordinates.  So we must negate the Fbx Camera -> Unreal WorldRH, then convert
-			// the remaining rotation to left-handed coordinates
-
-			// Describing coordinate systems as <Up, Forward, Left>:
-			// Fbx Camera:					< Y, -Z, -X>
-			// Unreal Right-handed World:	< Z, -Y,  X>
-			// Unreal Left-handed World:	< Z,  X, -Y>
-
-			FbxAMatrix DefaultRotMtx;
-			DefaultRotMtx.SetR(DefaultRot);
-
-			FbxCamToUnrealRHMtx[0] = FbxVector4(-1.f,  0.f,  0.f, 0.f );
-			FbxCamToUnrealRHMtx[1] = FbxVector4( 0.f,  0.f,  1.f, 0.f );
-			FbxCamToUnrealRHMtx[2] = FbxVector4( 0.f,  1.f,  0.f, 0.f );
-			InvFbxCamToUnrealRHMtx = FbxCamToUnrealRHMtx.Inverse();
-
-			UnrealRHToUnrealLH[0] = FbxVector4( 0.f,  1.f,  0.f, 0.f );
-			UnrealRHToUnrealLH[1] = FbxVector4( 1.f,  0.f,  0.f, 0.f );
-			UnrealRHToUnrealLH[2] = FbxVector4( 0.f,  0.f,  1.f, 0.f );
-			InUnrealRHToUnrealLH = UnrealRHToUnrealLH.Inverse();
-
-			// Remove the FbxCamera's local to world rotation
-			FbxAMatrix UnrealCameraRotationMtx		= DefaultRotMtx * InvFbxCamToUnrealRHMtx;
-
-			// Convert the remaining rotation into world space
-			UnrealCameraRotationMtx					= UnrealRHToUnrealLH * UnrealCameraRotationMtx * InUnrealRHToUnrealLH;
-
-			FbxVector4 UnrealCameraRotationEuler	= UnrealCameraRotationMtx.GetR();
-
-			Actor->SetRotation( FRotator::MakeFromEuler( FVector( UnrealCameraRotationEuler[0], UnrealCameraRotationEuler[1], UnrealCameraRotationEuler[2] ) ) );
-			bIsCamera = TRUE;
-		}
-
-		if( MovementTrack->SubTracks.Num() > 0 )
-		{
-			check (bIsCamera == FALSE);
-			ImportMoveSubTrack(TransCurves[0], 0, SubTracks(0), 0, FALSE, RealCurves[0], DefaultPos[0]);
-			ImportMoveSubTrack(TransCurves[1], 1, SubTracks(1), 1, TRUE, RealCurves[0], DefaultPos[1]);
-			ImportMoveSubTrack(TransCurves[2], 2, SubTracks(2), 2, FALSE, RealCurves[0], DefaultPos[2]);
-			ImportMoveSubTrack(TransCurves[3], 3, SubTracks(3), 0, FALSE, RealCurves[0], DefaultRot[0]);
-			ImportMoveSubTrack(TransCurves[4], 4, SubTracks(4), 1, TRUE, RealCurves[0], DefaultRot[1]);
-			ImportMoveSubTrack(TransCurves[5], 5, SubTracks(5), 2, TRUE, RealCurves[0], DefaultRot[2]);
-
-			for( INT SubTrackIndex = 0; SubTrackIndex < SubTracks.Num(); ++SubTrackIndex )
-			{
-				UInterpTrackMoveAxis* SubTrack = SubTracks( SubTrackIndex );
-				// Generate empty look-up keys.
-				INT KeyIndex;
-				for ( KeyIndex = 0; KeyIndex < SubTrack->FloatTrack.Points.Num(); ++KeyIndex )
-				{
-					SubTrack->LookupTrack.AddPoint( SubTrack->FloatTrack.Points( KeyIndex).InVal, DefaultName );
-				}
-			}
-
-			FLOAT StartTime;
-			// Scale the track timing to ensure that it is large enough
-			MovementTrack->GetTimeRange( StartTime, TimeLength );
-		}
-		else
-		{
-			ImportMatineeAnimated(TransCurves[0], MovementTrack->PosTrack, 1, TRUE, RealCurves[0], DefaultPos[0]);
-			ImportMatineeAnimated(TransCurves[1], MovementTrack->PosTrack, 0, TRUE, RealCurves[0], DefaultPos[1]);
-			ImportMatineeAnimated(TransCurves[2], MovementTrack->PosTrack, 2, FALSE, RealCurves[0], DefaultPos[2]);
-
-			if (bIsCamera)
-			{
-				// Import the rotation data unmodified
-				ImportMatineeAnimated(TransCurves[3], MovementTrack->EulerTrack, 0, FALSE, RealCurves[0], DefaultRot[0]);
-				ImportMatineeAnimated(TransCurves[4], MovementTrack->EulerTrack, 1, FALSE, RealCurves[0], DefaultRot[1]);
-				ImportMatineeAnimated(TransCurves[5], MovementTrack->EulerTrack, 2, FALSE, RealCurves[0], DefaultRot[2]);
-
-				// Once the individual Euler channels are imported, then convert the rotation into Unreal coords
-				for(INT PointIndex = 0; PointIndex < MovementTrack->EulerTrack.Points.Num(); ++PointIndex)
-				{
-					FInterpCurvePoint<FVector>& CurveKey = MovementTrack->EulerTrack.Points( PointIndex );
-
-					FbxAMatrix CurveMatrix;
-					CurveMatrix.SetR( FbxVector4(CurveKey.OutVal.X, CurveKey.OutVal.Y, CurveKey.OutVal.Z) );
-
-					// Remove the FbxCamera's local to world rotation
-					FbxAMatrix UnrealCameraRotationMtx		= CurveMatrix * InvFbxCamToUnrealRHMtx;
-
-					// Convert the remaining rotation into world space
-					UnrealCameraRotationMtx					= UnrealRHToUnrealLH * UnrealCameraRotationMtx * InUnrealRHToUnrealLH;
-
-					FbxVector4 UnrealCameraRotationEuler	= UnrealCameraRotationMtx.GetR();
-					CurveKey.OutVal.X = UnrealCameraRotationEuler[0];
-					CurveKey.OutVal.Y = UnrealCameraRotationEuler[1];
-					CurveKey.OutVal.Z = UnrealCameraRotationEuler[2];
-				}
-
-				
-				// The FInterpCurve code doesn't differentiate between angles and other data, so an interpolation from 179 to -179
-				// will cause the camera to rotate all the way around through 0 degrees.  So here we make a second pass over the 
-				// Euler track to convert the angles into a more interpolation-friendly format.  
-				FLOAT CurrentAngleOffset[3] = { 0.f, 0.f, 0.f };
-				for(INT PointIndex = 1; PointIndex < MovementTrack->EulerTrack.Points.Num(); ++PointIndex)
-				{
-					const FInterpCurvePoint<FVector>& CurveKeyPrev	= MovementTrack->EulerTrack.Points( PointIndex-1 );
-					FInterpCurvePoint<FVector>& CurveKey			= MovementTrack->EulerTrack.Points( PointIndex );
-					
-					FVector PreviousOutVal	= CurveKeyPrev.OutVal;
-					FVector CurrentOutVal	= CurveKey.OutVal;
-
-					for(INT AxisIndex = 0; AxisIndex < 3; ++AxisIndex)
-					{
-						FLOAT DeltaAngle = (CurrentOutVal[AxisIndex] + CurrentAngleOffset[AxisIndex]) - PreviousOutVal[AxisIndex];
-
-						if(DeltaAngle >= 180)
-						{
-							CurrentAngleOffset[AxisIndex] -= 360;
-						}
-						else if(DeltaAngle <= -180)
-						{
-							CurrentAngleOffset[AxisIndex] += 360;
-						}
-
-						CurrentOutVal[AxisIndex] += CurrentAngleOffset[AxisIndex];
-					}
-
-					CurveKey.OutVal = CurrentOutVal;
-				}
-
-				// Recalculate the tangents using the new data
-				MovementTrack->EulerTrack.AutoSetTangents();
-			}
-			else
-			{
-				ImportMatineeAnimated(TransCurves[3], MovementTrack->EulerTrack, 0, FALSE, RealCurves[0], DefaultRot[0]);
-				ImportMatineeAnimated(TransCurves[4], MovementTrack->EulerTrack, 1, TRUE, RealCurves[0], DefaultRot[1]);
-				ImportMatineeAnimated(TransCurves[5], MovementTrack->EulerTrack, 2, TRUE, RealCurves[0], DefaultRot[2]);
-			}
-
-			// Generate empty look-up keys.
-			INT KeyIndex;
-			for ( KeyIndex = 0; KeyIndex < RealCurves[0]->KeyGetCount(); ++KeyIndex )
-			{
-				MovementTrack->LookupTrack.AddPoint( (FLOAT)RealCurves[0]->KeyGet(KeyIndex).GetTime().GetSecondDouble(), DefaultName );
-			}
-
-			// Scale the track timing to ensure that it is large enough
-			TimeLength = (FLOAT)RealCurves[0]->KeyGet(KeyIndex - 1).GetTime().GetSecondDouble();
-		}
-
-	}
-
-	// Inform the engine and UI that the tracks have been modified.
-	if (MovementTrack != NULL)
-	{
-		MovementTrack->Modify();
-	}
-	MatineeGroup->Modify();
-	
-	return TimeLength;
+	return *Track;
 }
 
-
-BYTE CFbxImporter::GetUnrealInterpMode(FbxAnimCurveKey FbxKey)
+UInterpTrackFloatProp& ResetPropertyTrack(UInterpGroupInst& Group, const TCHAR* Name)
 {
-	BYTE Mode = CIM_CurveUser;
-	// Convert the interpolation type from FBX to Unreal.
-	switch( FbxKey.GetInterpolation() )
+	for (INT Index = 0; Index < Group.Group->InterpTracks.Num(); ++Index)
 	{
-		case FbxAnimCurveDef::eInterpolationCubic:
+		UInterpTrackFloatProp* Track = Cast<UInterpTrackFloatProp>(Group.Group->InterpTracks(Index));
+		if (Track && Track->PropertyName == Name)
 		{
-			switch (FbxKey.GetTangentMode())
-			{
-				// Auto tangents will now be imported as user tangents to allow the
-				// user to modify them without inadvertently resetting other tangents
-// 				case KFbxAnimCurveDef::eTANGENT_AUTO:
-// 					if ((KFbxAnimCurveDef::eTANGENT_GENERIC_CLAMP & FbxKey.GetTangentMode(true)))
-// 					{
-// 						Mode = CIM_CurveAutoClamped;
-// 					}
-// 					else
-// 					{
-// 						Mode = CIM_CurveAuto;
-// 					}
-// 					break;
-				case FbxAnimCurveDef::eTangentBreak:
-					Mode = CIM_CurveBreak;
-					break;
-				case FbxAnimCurveDef::eTangentAuto:
-				case FbxAnimCurveDef::eTangentUser:
-				case FbxAnimCurveDef::eTangentTCB:
-					Mode = CIM_CurveUser;
-					break;
-				default:
-					break;
-			}
-			break;
+			Track->Modify();
+			Track->FloatTrack.Reset();
+			return *Track;
 		}
-
-		case FbxAnimCurveDef::eInterpolationConstant:
-			if (FbxKey.GetTangentMode() != (FbxAnimCurveDef::TangentMode)FbxAnimCurveDef::eConstantStandard)
-			{
-				// warning not support
-				;
-			}
-			Mode = CIM_Constant;
-			break;
-
-		case FbxAnimCurveDef::eInterpolationLinear:
-			Mode = CIM_Linear;
-			break;
 	}
-	return Mode;
+
+	UInterpTrackFloatProp* Track = ConstructObject<UInterpTrackFloatProp>(UInterpTrackFloatProp::StaticClass(), Group.Group, NAME_None, RF_Transactional);
+	UInterpTrackInstFloatProp* Instance = ConstructObject<UInterpTrackInstFloatProp>(UInterpTrackInstFloatProp::StaticClass(), &Group, NAME_None, RF_Transactional);
+	Group.Group->InterpTracks.AddItem(Track);
+	Group.TrackInst.AddItem(Instance);
+	Track->PropertyName = Name;
+	Track->TrackTitle = Name;
+	Instance->InitTrackInst(Track);
+	return *Track;
 }
 
-void CFbxImporter::ImportMoveSubTrack( FbxAnimCurve* FbxCurve, INT FbxDimension, UInterpTrackMoveAxis* SubTrack, INT CurveIndex, UBOOL bNegative, FbxAnimCurve* RealCurve, FLOAT DefaultVal )
+FLOAT CameraFov(const ufbx_camera& Camera, DOUBLE FocalLength)
 {
-	if (CurveIndex >= 3) return;
+	const DOUBLE ApertureInches = Camera.aperture_mode == UFBX_APERTURE_MODE_VERTICAL ?
+		Camera.film_size_inch.y : Camera.film_size_inch.x * Camera.squeeze_ratio;
+	const DOUBLE Radians = 2.0 * atan2(ApertureInches * 25.4, 2.0 * FocalLength);
+	return (FLOAT)(Radians * (180.0 / PI));
+}
 
-	FInterpCurveFloat& Curve = SubTrack->FloatTrack;
-	// the FBX curve has no valid keys, so fake the Unreal Matinee curve
-	if (FbxCurve == NULL || FbxCurve->KeyGetCount() < 2)
+void ImportAnimatedProperty(const ufbx_anim_stack& Stack, DOUBLE Rate, UInterpGroupInst& Group,
+	const TCHAR* TrackName, const ufbx_element& Element, const char* Property, const ufbx_camera* Lens = NULL)
+{
+	const FCurveSpan Span = FindPropertySpan(Stack, Element, Property);
+	if (!Span.bAnimated) return;
+
+	FInterpCurveFloat& Curve = ResetPropertyTrack(Group, TrackName).FloatTrack;
+	if (Stack.layers.count == 1)
 	{
-		INT KeyIndex;
-		for ( KeyIndex = Curve.Points.Num(); KeyIndex < RealCurve->KeyGetCount(); ++KeyIndex )
+		const ufbx_anim_curve& Source = *FindCurve(*Stack.layers.data[0], Element, Property, 0);
+		for (size_t Index = 0; Index < Source.keyframes.count; ++Index)
 		{
-			FLOAT Time = (FLOAT)RealCurve->KeyGet(KeyIndex).GetTime().GetSecondDouble();
-			// Create the curve keys
-			FInterpCurvePoint<FLOAT> Key;
-			Key.InVal = Time;
-			Key.InterpMode = GetUnrealInterpMode(RealCurve->KeyGet(KeyIndex));
-
-			Curve.Points.AddItem(Key);
-		}
-
-		for ( KeyIndex = 0; KeyIndex < RealCurve->KeyGetCount(); ++KeyIndex )
-		{
-			FInterpCurvePoint<FLOAT>& Key = Curve.Points( KeyIndex );
-			Key.OutVal = DefaultVal;
-			Key.ArriveTangent = 0;
-			Key.LeaveTangent = 0;
+			const ufbx_keyframe& SourceKey = Source.keyframes.data[Index];
+			const FScalarKey Key = ReadKey(Source, Index);
+			FInterpCurvePoint<FLOAT> Point;
+			Point.InVal = (FLOAT)SourceKey.time;
+			Point.OutVal = Lens ? CameraFov(*Lens, Key.Value) : Key.Value;
+			Point.ArriveTangent = Index > 0 ? Key.Arrive * (FLOAT)(SourceKey.time - Source.keyframes.data[Index - 1].time) : 0.f;
+			Point.LeaveTangent = Index + 1 < Source.keyframes.count ? Key.Leave * (FLOAT)(Source.keyframes.data[Index + 1].time - SourceKey.time) : 0.f;
+			Point.InterpMode = Key.Mode;
+			Curve.Points.AddItem(Point);
 		}
 	}
 	else
 	{
-		INT KeyCount = (INT) FbxCurve->KeyGetCount();
-
-		for (INT KeyIndex = Curve.Points.Num(); KeyIndex < KeyCount; ++KeyIndex)
+		ForEachFrame(Span, Rate, [&](DOUBLE Time)
 		{
-			FbxAnimCurveKey CurKey = FbxCurve->KeyGet( KeyIndex );
+			const FLOAT Value = (FLOAT)ufbx_evaluate_prop(Stack.anim, &Element, Property, Time).value_real;
+			Curve.Points.AddItem(FInterpCurvePoint<FLOAT>((FLOAT)Time, Lens ? CameraFov(*Lens, Value) : Value, 0.f, 0.f, CIM_Linear));
+		});
+	}
+}
 
-			// Create the curve keys
-			FInterpCurvePoint<FLOAT> Key;
-			Key.InVal = CurKey.GetTime().GetSecondDouble();
-
-			Key.InterpMode = GetUnrealInterpMode(CurKey);
-
-			// Add this new key to the curve
-			Curve.Points.AddItem(Key);
+void ImportCamera(const ufbx_anim_stack& Stack, DOUBLE Rate, const ufbx_node& ActorNode,
+	const ufbx_camera& Camera, ACameraActor& Actor, UInterpGroupInst& Group)
+{
+	Actor.Modify();
+	Actor.AspectRatio = (FLOAT)ufbx_find_real(&Camera.props, "FilmAspectRatio", Camera.aspect_ratio);
+	Actor.FOVAngle = CameraFov(Camera, Camera.focal_length_mm);
+	ImportAnimatedProperty(Stack, Rate, Group, TEXT("AspectRatio"), ActorNode.element, "UE_AspectRatio");
+	ImportAnimatedProperty(Stack, Rate, Group, TEXT("FOVAngle"), Camera.element, "FocalLength", &Camera);
+	if (ufbx_find_int(&Camera.props, "UseDepthOfField", 0))
+	{
+		if (FindPropertySpan(Stack, ActorNode.element, "UE_DOF_FocusDistance").bAnimated)
+		{
+			Actor.CamOverridePostProcess.DOF_FocusDistance = (FLOAT)ufbx_find_real(&Camera.props, "FocusDistance", 0.0);
+			ImportAnimatedProperty(Stack, Rate, Group, TEXT("CamOverridePostProcess.DOF_FocusDistance"), ActorNode.element, "UE_DOF_FocusDistance");
 		}
-
-		// Fill in the curve keys with the correct data for this dimension.
-		for (INT KeyIndex = 0; KeyIndex < KeyCount; ++KeyIndex)
+	}
+	else if (ufbx_find_int(&Camera.props, "UseMotionBlur", 0))
+	{
+		if (FindPropertySpan(Stack, ActorNode.element, "UE_MotionBlur_Amount").bAnimated)
 		{
-			FbxAnimCurveKey CurKey = FbxCurve->KeyGet( KeyIndex );
-			FInterpCurvePoint<FLOAT>& UnrealKey = Curve.Points( KeyIndex );
-
-			// Prepare the FBX values to import into the track key.
-			// Convert the Bezier control points, if available, into Hermite tangents
-			FLOAT OutVal = bNegative ? -CurKey.GetValue() : CurKey.GetValue();
-
-			FLOAT ArriveTangent = 0.0f;
-			FLOAT LeaveTangent = 0.0f;
-
-			if( CurKey.GetInterpolation() == FbxAnimCurveDef::eInterpolationCubic )
-			{
-				ArriveTangent = bNegative? -FbxCurve->KeyGetLeftDerivative(KeyIndex): FbxCurve->KeyGetLeftDerivative(KeyIndex);
-				LeaveTangent = bNegative? -FbxCurve->KeyGetRightDerivative(KeyIndex): FbxCurve->KeyGetRightDerivative(KeyIndex);
-			}
-
-			// Fill in the track key with the prepared values
-			UnrealKey.OutVal = OutVal;
-			UnrealKey.ArriveTangent = ArriveTangent;
-			UnrealKey.LeaveTangent = LeaveTangent;
+			Actor.CamOverridePostProcess.MotionBlur_Amount = (FLOAT)ufbx_find_real(&Camera.props, "Motion Blur Intensity", 0.0);
+			ImportAnimatedProperty(Stack, Rate, Group, TEXT("CamOverridePostProcess.MotionBlur_Amount"), ActorNode.element, "UE_MotionBlur_Amount");
 		}
 	}
 }
 
-void CFbxImporter::ImportMatineeAnimated(FbxAnimCurve* FbxCurve, FInterpCurveVector& Curve, INT CurveIndex, UBOOL bNegative, FbxAnimCurve* RealCurve, FLOAT DefaultVal)
+UBOOL IsAlignedCurve(const ufbx_anim_curve& A, const ufbx_anim_curve& B)
 {
-	if (CurveIndex >= 3) return;
-	
-	// the FBX curve has no valid keys, so fake the Unreal Matinee curve
-	if (FbxCurve == NULL || FbxCurve->KeyGetCount() < 2)
+	if (A.keyframes.count != B.keyframes.count) return FALSE;
+	for (size_t Index = 0; Index < A.keyframes.count; ++Index)
 	{
-		INT KeyIndex;
-		for ( KeyIndex = Curve.Points.Num(); KeyIndex < RealCurve->KeyGetCount(); ++KeyIndex )
+		if (A.keyframes.data[Index].time != B.keyframes.data[Index].time ||
+			A.keyframes.data[Index].interpolation != B.keyframes.data[Index].interpolation)
 		{
-			FLOAT Time = (FLOAT)RealCurve->KeyGet(KeyIndex).GetTime().GetSecondDouble();
-			// Create the curve keys
-			FInterpCurvePoint<FVector> Key;
-			Key.InVal = Time;
-			Key.InterpMode = GetUnrealInterpMode(RealCurve->KeyGet(KeyIndex));
-			
-			Curve.Points.AddItem(Key);
+			return FALSE;
 		}
-		
-		for ( KeyIndex = 0; KeyIndex < RealCurve->KeyGetCount(); ++KeyIndex )
+	}
+	return TRUE;
+}
+
+UBOOL HasPivotTransform(const ufbx_node& Node)
+{
+	const char* const Properties[] = {
+		UFBX_RotationOffset, UFBX_RotationPivot, UFBX_ScalingOffset, UFBX_ScalingPivot,
+		UFBX_PreRotation, UFBX_PostRotation
+	};
+	for (INT Index = 0; Index < ARRAY_COUNT(Properties); ++Index)
+	{
+		const ufbx_vec3 V = ufbx_find_vec3(&Node.props, Properties[Index], ufbx_zero_vec3);
+		if (V.x != 0.0 || V.y != 0.0 || V.z != 0.0) return TRUE;
+	}
+	return Node.camera || Node.light || Node.rotation_order != UFBX_ROTATION_ORDER_XYZ;
+}
+
+ufbx_vec3 CameraRotation(ufbx_quat Rotation)
+{
+	const ufbx_matrix SwapXY = { 0,1,0, 1,0,0, 0,0,1, 0,0,0 };
+	const ufbx_matrix CameraToWorld = { -1,0,0, 0,0,1, 0,1,0, 0,0,0 };
+	ufbx_transform Transform = ufbx_identity_transform;
+	Transform.rotation = Rotation;
+	const ufbx_matrix Local = ufbx_transform_to_matrix(&Transform);
+	const ufbx_matrix Camera = ufbx_matrix_mul(&Local, &CameraToWorld);
+	const ufbx_matrix Reflected = ufbx_matrix_mul(&SwapXY, &Camera);
+	const ufbx_matrix Converted = ufbx_matrix_mul(&Reflected, &SwapXY);
+	return ufbx_quat_to_euler(ufbx_matrix_to_transform(&Converted).rotation, UFBX_ROTATION_ORDER_XYZ);
+}
+
+ufbx_anim* MakeAttributeAnimation(const ufbx_scene& Scene, const ufbx_anim_stack& Stack, const ufbx_node& Node)
+{
+	if (!Node.camera && !Node.light) return NULL;
+
+	ufbx_prop_override_desc Override = {};
+	Override.element_id = Node.element_id;
+	Override.prop_name.data = UFBX_PostRotation;
+	Override.prop_name.length = sizeof(UFBX_PostRotation) - 1;
+	if (!Node.light || Node.light->type != UFBX_LIGHT_POINT)
+	{
+		if (ufbx_find_prop_element(&Node.element, "LookAtProperty", UFBX_ELEMENT_NODE)) return NULL;
+		const ufbx_vec3 Post = ufbx_find_vec3(&Node.props, UFBX_PostRotation, ufbx_zero_vec3);
+		const ufbx_vec3 Correction = { Node.light ? 90.0 : 0.0, Node.camera ? 90.0 : 0.0, 0.0 };
+		const ufbx_quat Adjusted = ufbx_quat_mul(
+			ufbx_euler_to_quat(Post, UFBX_ROTATION_ORDER_XYZ),
+			ufbx_euler_to_quat(Correction, UFBX_ROTATION_ORDER_XYZ));
+		const ufbx_vec3 Value = ufbx_quat_to_euler(Adjusted, UFBX_ROTATION_ORDER_XYZ);
+		Override.value.x = Value.x;
+		Override.value.y = Value.y;
+		Override.value.z = Value.z;
+	}
+
+	TArray<uint32_t> Layers;
+	for (size_t Layer = 0; Layer < Stack.layers.count; ++Layer)
+	{
+		Layers.AddItem(Stack.layers.data[Layer]->typed_id);
+	}
+	ufbx_anim_opts Options = {};
+	Options.layer_ids.data = &Layers(0);
+	Options.layer_ids.count = Layers.Num();
+	Options.prop_overrides.data = &Override;
+	Options.prop_overrides.count = 1;
+	return ufbx_create_anim(&Scene, &Options, NULL);
+}
+
+void GetTransform(const ufbx_scene& Scene, const ufbx_node& Node, const ufbx_anim& Animation, DOUBLE Time,
+	ufbx_vec3& Position, ufbx_vec3& Rotation)
+{
+	const ufbx_transform Local = ufbx_evaluate_transform(&Animation, &Node, Time);
+	const ufbx_matrix Matrix = ufbx_transform_to_matrix(&Local);
+	const ufbx_matrix Parent = ufbx_matrix_mul(&Scene.root_node->node_to_world, &Matrix);
+	const ufbx_transform Transform = ufbx_matrix_to_transform(&Parent);
+	Position = Transform.translation;
+	Rotation = Node.camera ? CameraRotation(Transform.rotation) :
+		ufbx_quat_to_euler(Transform.rotation, UFBX_ROTATION_ORDER_XYZ);
+}
+
+void AppendMovementKey(UInterpTrackMove& Track, FLOAT Time, EInterpCurveMode Mode, const FScalarKey (&Keys)[TransformChannelCount])
+{
+	FName LookupName(NAME_None);
+	if (Track.SubTracks.Num() > 0)
+	{
+		check(Track.SubTracks.Num() == TransformChannelCount);
+		for (INT Axis = 0; Axis < TransformChannelCount; ++Axis)
 		{
-			FInterpCurvePoint<FVector>& Key = Curve.Points( KeyIndex );
-			switch (CurveIndex)
+			UInterpTrackMoveAxis& Sub = *CastChecked<UInterpTrackMoveAxis>(Track.SubTracks(Axis));
+			Sub.FloatTrack.Points.AddItem(FInterpCurvePoint<FLOAT>(Time, Keys[Axis].Value,
+				Keys[Axis].Arrive, Keys[Axis].Leave, Keys[Axis].Mode));
+			Sub.LookupTrack.AddPoint(Time, LookupName);
+		}
+		return;
+	}
+
+	// Combined legacy position curves use a different basis from split movement axes.
+	Track.PosTrack.Points.AddItem(FInterpCurvePoint<FVector>(Time,
+		FVector(Keys[1].Value, -Keys[0].Value, Keys[2].Value),
+		FVector(Keys[1].Arrive, -Keys[0].Arrive, Keys[2].Arrive),
+		FVector(Keys[1].Leave, -Keys[0].Leave, Keys[2].Leave), Mode));
+	Track.EulerTrack.Points.AddItem(FInterpCurvePoint<FVector>(Time,
+		FVector(Keys[3].Value, Keys[4].Value, Keys[5].Value),
+		FVector(Keys[3].Arrive, Keys[4].Arrive, Keys[5].Arrive),
+		FVector(Keys[3].Leave, Keys[4].Leave, Keys[5].Leave), Mode));
+	Track.LookupTrack.AddPoint(Time, LookupName);
+}
+
+FCurveSpan FindTransformSpan(const ufbx_anim_stack& Stack, const ufbx_node& Node)
+{
+	FCurveSpan Span;
+	for (size_t Layer = 0; Layer < Stack.layers.count; ++Layer)
+	{
+		for (INT Axis = 0; Axis < 3; ++Axis)
+		{
+			Span.Include(FindCurve(*Stack.layers.data[Layer], Node.element, UFBX_Lcl_Translation, Axis));
+			Span.Include(FindCurve(*Stack.layers.data[Layer], Node.element, UFBX_Lcl_Rotation, Axis));
+		}
+	}
+	return Span;
+}
+
+FLOAT ImportMovement(const ufbx_scene& Scene, const ufbx_anim_stack& Stack, const ufbx_node& Node,
+	const FCurveSpan& Span, UInterpGroupInst& Group)
+{
+	UInterpTrackMove& Track = ResetMovementTrack(Group);
+	AActor& Actor = *Group.GetGroupActor();
+	Actor.Modify();
+	const bool bCamera = Node.camera != NULL;
+	const bool bPivot = HasPivotTransform(Node);
+	const bool bSceneAxis = Scene.metadata.root_rotation.x != 0.0 || Scene.metadata.root_rotation.y != 0.0 ||
+		Scene.metadata.root_rotation.z != 0.0;
+	ufbx_anim* AttributeAnimation = MakeAttributeAnimation(Scene, Stack, Node);
+	const ufbx_anim& Animation = AttributeAnimation ? *AttributeAnimation : *Stack.anim;
+
+	const ufbx_anim_curve* Channels[TransformChannelCount] = {};
+	const ufbx_anim_curve* Timing = NULL;
+	UBOOL bDirect = Stack.layers.count == 1 && !bPivot && !bSceneAxis;
+	for (INT Axis = 0; bDirect && Axis < TransformChannelCount; ++Axis)
+	{
+		const ufbx_anim_curve* Curve = FindCurve(*Stack.layers.data[0], Node.element,
+			Axis < 3 ? UFBX_Lcl_Translation : UFBX_Lcl_Rotation, Axis % 3);
+		Channels[Axis] = Curve;
+		if (Curve && Curve->keyframes.count > 1)
+		{
+			if (Timing && !IsAlignedCurve(*Timing, *Curve))
 			{
-			case 0:
-				Key.OutVal.X = DefaultVal;
-				Key.ArriveTangent.X = 0;
-				Key.LeaveTangent.X = 0;
-				break;
-			case 1:
-				Key.OutVal.Y = DefaultVal;
-				Key.ArriveTangent.Y = 0;
-				Key.LeaveTangent.Y = 0;
-				break;
-			case 2:
-			default:
-				Key.OutVal.Z = DefaultVal;
-				Key.ArriveTangent.Z = 0;
-				Key.LeaveTangent.Z = 0;
-				break;
+				bDirect = FALSE;
 			}
+			Timing = Timing ? Timing : Curve;
+		}
+	}
+
+	const ufbx_vec3 DefaultPos = ufbx_find_vec3(&Node.props, UFBX_Lcl_Translation, ufbx_zero_vec3);
+	const ufbx_vec3 DefaultRot = ufbx_find_vec3(&Node.props, UFBX_Lcl_Rotation, ufbx_zero_vec3);
+	if (bDirect && Timing)
+	{
+		Actor.SetLocation(FVector(-DefaultPos.y, -DefaultPos.x, DefaultPos.z));
+		Actor.SetRotation(FRotator::MakeFromEuler(FVector(DefaultRot.x, -DefaultRot.y, -DefaultRot.z)));
+		for (size_t Index = 0; Index < Timing->keyframes.count; ++Index)
+		{
+			FScalarKey Keys[TransformChannelCount] = {};
+			const EInterpCurveMode Mode = KeyMode(Timing->keyframes.data[Index]);
+			for (INT Axis = 0; Axis < TransformChannelCount; ++Axis)
+			{
+				const ufbx_anim_curve* Curve = Channels[Axis];
+				const FLOAT Sign = (Axis == 1 || Axis == 4 || Axis == 5) ? -1.f : 1.f;
+				if (Curve && Curve->keyframes.count > 1)
+				{
+					Keys[Axis] = ReadKey(*Curve, Index);
+				}
+				else
+				{
+					Keys[Axis].Mode = Mode;
+					Keys[Axis].Value = Curve && Curve->keyframes.count == 1 ? (FLOAT)Curve->keyframes.data[0].value :
+						(FLOAT)(Axis < 3 ? DefaultPos.v[Axis] : DefaultRot.v[Axis - 3]);
+				}
+				Keys[Axis].Value *= Sign;
+				Keys[Axis].Arrive *= Sign;
+				Keys[Axis].Leave *= Sign;
+			}
+			AppendMovementKey(Track, (FLOAT)Timing->keyframes.data[Index].time, Mode, Keys);
 		}
 	}
 	else
 	{
-		INT KeyCount = (INT) FbxCurve->KeyGetCount();
-		
-		for (INT KeyIndex = Curve.Points.Num(); KeyIndex < KeyCount; ++KeyIndex)
+		ufbx_vec3 Position, Rotation;
+		GetTransform(Scene, Node, Animation, Span.First, Position, Rotation);
+		Actor.SetLocation(FVector(-Position.y, -Position.x, Position.z));
+		Actor.SetRotation(FRotator::MakeFromEuler(FVector(Rotation.x,
+			bCamera ? Rotation.y : -Rotation.y, bCamera ? Rotation.z : -Rotation.z)));
+
+		FVector Previous(0.f, 0.f, 0.f);
+		UBOOL bFirst = TRUE;
+		ForEachFrame(Span, Scene.settings.frames_per_second, [&](DOUBLE Time)
 		{
-			FbxAnimCurveKey CurKey = FbxCurve->KeyGet( KeyIndex );
-
-			// Create the curve keys
-			FInterpCurvePoint<FVector> Key;
-			Key.InVal = CurKey.GetTime().GetSecondDouble();
-
-			Key.InterpMode = GetUnrealInterpMode(CurKey);
-
-			// Add this new key to the curve
-			Curve.Points.AddItem(Key);
-		}
-
-		// Fill in the curve keys with the correct data for this dimension.
-		for (INT KeyIndex = 0; KeyIndex < KeyCount; ++KeyIndex)
-		{
-			FbxAnimCurveKey CurKey = FbxCurve->KeyGet( KeyIndex );
-			FInterpCurvePoint<FVector>& UnrealKey = Curve.Points( KeyIndex );
-			
-			// Prepare the FBX values to import into the track key.
-			// Convert the Bezier control points, if available, into Hermite tangents
-			FLOAT OutVal = ( bNegative ? -CurKey.GetValue() : CurKey.GetValue() );
-
-			FLOAT ArriveTangent = 0.0f;
-			FLOAT LeaveTangent = 0.0f;
-			
-			if( CurKey.GetInterpolation() == FbxAnimCurveDef::eInterpolationCubic )
+			GetTransform(Scene, Node, Animation, Time, Position, Rotation);
+			FVector Euler(Rotation.x, bCamera ? Rotation.y : -Rotation.y, bCamera ? Rotation.z : -Rotation.z);
+			if (!bFirst)
 			{
-				ArriveTangent = bNegative? -FbxCurve->KeyGetLeftDerivative(KeyIndex): FbxCurve->KeyGetLeftDerivative(KeyIndex);
-				LeaveTangent = bNegative? -FbxCurve->KeyGetRightDerivative(KeyIndex): FbxCurve->KeyGetRightDerivative(KeyIndex);
+				for (INT Axis = 0; Axis < 3; ++Axis)
+				{
+					while (Euler[Axis] - Previous[Axis] > 180.f) Euler[Axis] -= 360.f;
+					while (Euler[Axis] - Previous[Axis] < -180.f) Euler[Axis] += 360.f;
+				}
 			}
-
-			// Fill in the track key with the prepared values
-			switch (CurveIndex)
-			{
-			case 0:
-				UnrealKey.OutVal.X = OutVal;
-				UnrealKey.ArriveTangent.X = ArriveTangent;
-				UnrealKey.LeaveTangent.X = LeaveTangent;
-				break;
-			case 1:
-				UnrealKey.OutVal.Y = OutVal;
-				UnrealKey.ArriveTangent.Y = ArriveTangent;
-				UnrealKey.LeaveTangent.Y = LeaveTangent;
-				break;
-			case 2:
-			default:
-				UnrealKey.OutVal.Z = OutVal;
-				UnrealKey.ArriveTangent.Z = ArriveTangent;
-				UnrealKey.LeaveTangent.Z = LeaveTangent;
-				break;
-			}
-		}
+			const FScalarKey Keys[TransformChannelCount] = {
+				{ (FLOAT)Position.x, 0.f, 0.f, CIM_Linear }, { (FLOAT)-Position.y, 0.f, 0.f, CIM_Linear }, { (FLOAT)Position.z, 0.f, 0.f, CIM_Linear },
+				{ Euler.X, 0.f, 0.f, CIM_Linear }, { Euler.Y, 0.f, 0.f, CIM_Linear }, { Euler.Z, 0.f, 0.f, CIM_Linear }
+			};
+			AppendMovementKey(Track, (FLOAT)Time, CIM_Linear, Keys);
+			Previous = Euler;
+			bFirst = FALSE;
+		});
 	}
+	ufbx_free_anim(AttributeAnimation);
+	return (FLOAT)Span.Last;
+}
 }
 
-} // namespace UnFBX
+UBOOL HasUnknownMatineeCameras(const ufbx_scene& Scene, USeqAct_Interp& Sequence)
+{
+	for (size_t Index = 0; Index < Scene.root_node->children.count; ++Index)
+	{
+		const ufbx_node& Node = *Scene.root_node->children.data[Index];
+		if (FindAttributeNode(Node, UFBX_ELEMENT_CAMERA))
+		{
+			const AActor* Actor = FindMatineeActor(Sequence, FString(UTF8_TO_TCHAR(Node.name.data)));
+			if (!Actor || Actor->bDeleteMe) return TRUE;
+		}
+	}
+	return FALSE;
+}
 
+void ImportMatineeSequence(const ufbx_scene& Scene, USeqAct_Interp& Sequence, UBOOL bCreateUnknownCameras)
+{
+	if (!Scene.anim_stacks.count || !Scene.anim_stacks.data[0]->layers.count) return;
+	const ufbx_anim_stack& Stack = *Scene.anim_stacks.data[0];
+	const UBOOL bInit = Sequence.InterpData == NULL;
+	if (bInit) Sequence.InitInterp();
 
-#endif	// WITH_FBX
+	FLOAT Length = -1.f;
+	for (size_t Index = 0; Index < Scene.root_node->children.count; ++Index)
+	{
+		const ufbx_node& Node = *Scene.root_node->children.data[Index];
+		const FString Name(UTF8_TO_TCHAR(Node.name.data));
+		const ufbx_node* CameraNode = FindAttributeNode(Node, UFBX_ELEMENT_CAMERA);
+		AActor* Actor = FindMatineeActor(Sequence, Name);
+		if (!Actor || Actor->bDeleteMe)
+		{
+			if (!bCreateUnknownCameras || !CameraNode) continue;
+			Actor = GWorld->SpawnActor(ACameraActor::StaticClass(), UTF8_TO_TCHAR(CameraNode->camera->name.data));
+			if (!Actor) continue;
+		}
 
+		const FCurveSpan Span = FindTransformSpan(Stack, Node);
+		ACameraActor* Camera = CameraNode ? Cast<ACameraActor>(Actor) : NULL;
+		UInterpGroupInst* Group = Sequence.FindGroupInst(Actor);
+		if (Span.bAnimated || Camera)
+		{
+			if (!Group) Group = CreateMatineeGroup(&Sequence, Actor, Name);
+			if (Span.bAnimated) Length = Max(Length, ImportMovement(Scene, Stack, Node, Span, *Group));
+			if (Camera) ImportCamera(Stack, Scene.settings.frames_per_second, Node, *CameraNode->camera, *Camera, *Group);
+		}
 
+		if (ALight* Light = Cast<ALight>(Actor))
+		{
+			const ufbx_node* LightNode = FindAttributeNode(Node, UFBX_ELEMENT_LIGHT);
+			if (LightNode && Light->LightComponent)
+			{
+				ImportMatineeLight(*LightNode->light, Node, *Light->LightComponent);
+			}
+		}
+		if (Group) Group->Modify();
+	}
+	Sequence.InterpData->InterpLength = Length < 0.f ? 5.f : Length;
+	Sequence.Modify();
+	if (bInit) Sequence.TermInterp();
+}
+}
+
+#endif

@@ -7,10 +7,6 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "EnginePrivate.h"
 #include "ExportMeshUtils.h"
 
-#if WITH_FBX
-#include "UnFbxExporter.h"
-#endif
-
 #if _WINDOWS
 #include "../../D3D9Drv/Inc/D3D9Drv.h"
 #endif
@@ -238,31 +234,6 @@ namespace ExportMeshUtils
 
 		return bAnyErrorOccured;	//no errors occured at this point
 	};
-
-	/**
-	 * Writes out a single LOD of a StaticMesh(LODIndex) for light map editing
-	 * @param InCurrentStaticMesh - The mesh to be exported
-	 * @param InFilename - The name of the file to write the data to.
-	 * @param InLODIndex - The LOD of the model we want exported
-	 * @return If any errors occured during export
-	 */
-	UBOOL ExportSingleLightmapModelFBX (UStaticMesh* InStaticMesh, FFilename& InFilename, const INT InLODIndex)
-	{
-		UBOOL bAnyErrorOccured = FALSE;
-
-		check(InStaticMesh);
-		check(InLODIndex < InStaticMesh->LODModels.Num());
-
-		INT LightMapChannelIndex = InStaticMesh->LightMapCoordinateIndex;
-#if WITH_FBX
-		UnFbx::CFbxExporter* Exporter = UnFbx::CFbxExporter::GetInstance();
-		Exporter->CreateDocument();
-		Exporter->ExportStaticMeshLightMap(InStaticMesh, InLODIndex, LightMapChannelIndex);
-		Exporter->WriteToFile(*InFilename);
-#endif
-
-		return bAnyErrorOccured;
-	}
 
 	static UBOOL ExtractLightmapUVsFromMesh( UStaticMesh* InDestStaticMesh, UStaticMesh* MeshToExtractFrom, INT InLODIndex )
 	{
