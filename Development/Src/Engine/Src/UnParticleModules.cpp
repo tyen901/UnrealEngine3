@@ -1098,6 +1098,7 @@ void UParticleModuleSubUVDirect::UpdateMesh(FParticleEmitterInstance* Owner, INT
 
 #endif
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UParticleModuleTypeDataTrail implementation.
 -----------------------------------------------------------------------------*/
@@ -1175,6 +1176,8 @@ void UParticleModuleTypeDataBeam::PostEditChangeProperty(FPropertyChangedEvent& 
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleUberBase implementation.

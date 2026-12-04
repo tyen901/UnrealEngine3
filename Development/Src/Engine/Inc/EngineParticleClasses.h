@@ -6632,16 +6632,20 @@ public:
 
     DECLARE_CLASS(UParticleModuleTypeDataBeam,UParticleModuleTypeDataBase,0,Engine)
 	virtual void	Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
+#if !UE3_RETAIL_TD
 	virtual void	PreUpdate(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
 
 	FVector			DetermineEndPointPosition(FParticleEmitterInstance* Owner, FLOAT DeltaTime);
 	FVector			DetermineParticlePosition(FParticleEmitterInstance* Owner, FBaseParticle* pkParticle, FLOAT DeltaTime);
+#endif
 
 	virtual UINT	RequiredBytes(FParticleEmitterInstance* Owner = NULL);
 
 	virtual FParticleEmitterInstance* CreateInstance(UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent);
 
+#if !UE3_RETAIL_TD
 	virtual void	PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#endif
 };
 
 class UParticleModuleTypeDataBeam2 : public UParticleModuleTypeDataBase
@@ -6853,7 +6857,9 @@ public:
     DECLARE_CLASS(UParticleModuleTypeDataTrail,UParticleModuleTypeDataBase,0,Engine)
 	virtual FParticleEmitterInstance* CreateInstance(UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent);
 
+#if !UE3_RETAIL_TD
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#endif
 };
 
 class UParticleModuleTypeDataTrail2 : public UParticleModuleTypeDataBase

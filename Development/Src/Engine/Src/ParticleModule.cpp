@@ -832,6 +832,50 @@ UBOOL UParticleModule::SetRandomSeedEntry(INT InIndex, INT InRandomSeed)
 #endif
 
 #if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UParticleModuleTypeDataBeam);
+IMPLEMENT_CLASS(UParticleModuleTypeDataTrail);
+
+FParticleEmitterInstance* UParticleModuleTypeDataBeam::CreateInstance(
+	UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent)
+{
+	SetToSensibleDefaults(InEmitterParent);
+	FParticleEmitterInstance* Instance = new FParticleBeamEmitterInstance();
+	Instance->InitParameters(InEmitterParent, InComponent, TRUE);
+	return Instance;
+}
+
+FParticleEmitterInstance* UParticleModuleTypeDataTrail::CreateInstance(
+	UParticleEmitter* InEmitterParent, UParticleSystemComponent* InComponent)
+{
+	SetToSensibleDefaults(InEmitterParent);
+	FParticleEmitterInstance* Instance = new FParticleTrailEmitterInstance();
+	Instance->InitParameters(InEmitterParent, InComponent, TRUE);
+	return Instance;
+}
+
+void UParticleModuleTypeDataBeam::Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT)
+{
+	if (EndPointMethod == PEBEPM_Distribution_Constant)
+	{
+		SPAWN_INIT;
+		PARTICLE_ELEMENT(FVector, Tangent);
+		Tangent = EndPointDirection.GetValue(Owner->EmitterTime, Owner->Component);
+	}
+}
+
+UINT UParticleModuleTypeDataBeam::RequiredBytes(FParticleEmitterInstance*)
+{
+	return EndPointMethod == PEBEPM_Distribution_Constant ? sizeof(FVector) : 0;
+}
+
+static_assert(sizeof(UParticleModuleTypeDataBeam) == 0xf0);
+static_assert(offsetof(UParticleModuleTypeDataBeam, EndPointMethod) == 0x55);
+static_assert(offsetof(UParticleModuleTypeDataBeam, EndPointDirection) == 0xcc);
+static_assert(sizeof(UParticleModuleTypeDataTrail) == 0x84);
+// The legacy instances have no additional state or dynamic packet override.
+static_assert(sizeof(FParticleBeamEmitterInstance) == sizeof(FParticleEmitterInstance));
+static_assert(sizeof(FParticleTrailEmitterInstance) == sizeof(FParticleEmitterInstance));
+
 static_assert(sizeof(UParticleModule) == 0x54);
 static_assert(sizeof(UParticleModuleTypeDataBase) == 0x54);
 static_assert(offsetof(UParticleModule, ModuleEditorColor) == 0x40);
@@ -843,6 +887,16 @@ namespace UE3::RetailEngine
 UClass* StaticClassParticleModule()
 {
 	return UParticleModule::StaticClass();
+}
+
+UClass* StaticClassParticleModuleTypeDataBeam()
+{
+	return UParticleModuleTypeDataBeam::StaticClass();
+}
+
+UClass* StaticClassParticleModuleTypeDataTrail()
+{
+	return UParticleModuleTypeDataTrail::StaticClass();
 }
 
 UClass* StaticClassParticleModuleTypeDataBase()
