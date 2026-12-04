@@ -32,6 +32,8 @@ IMPLEMENT_CLASS(UUIEvent_SubmitData)
 IMPLEMENT_CLASS(UUIEvent_SubmitListData)
 IMPLEMENT_CLASS(UUIEvent_SubmitTextData)
 IMPLEMENT_CLASS(UUIEvent_TextValueChanged)
+IMPLEMENT_CLASS(UUIEvent_SliderValueChanged)
+static_assert(sizeof(UUIEvent_SliderValueChanged) == 0x118);
 static_assert(sizeof(UUIEvent_SubmitTextData) == 0x128);
 static_assert(offsetof(UUIEvent_SubmitTextData, Value) == 0x118);
 static_assert(sizeof(UUIEvent_TextValueChanged) == 0x118);
@@ -100,6 +102,7 @@ namespace UE3::RetailEngine
 UClass* StaticClassUIEvent_SubmitData() { return UUIEvent_SubmitData::StaticClass(); }
 UClass* StaticClassUIEvent_SubmitListData() { return UUIEvent_SubmitListData::StaticClass(); }
 UClass* StaticClassUIEvent_SubmitTextData() { return UUIEvent_SubmitTextData::StaticClass(); }
+UClass* StaticClassUIEvent_SliderValueChanged() { return UUIEvent_SliderValueChanged::StaticClass(); }
 UClass* StaticClassUIEvent_TextValueChanged() { return UUIEvent_TextValueChanged::StaticClass(); }
 
 UClass* StaticClassUIEvent_TabControl()

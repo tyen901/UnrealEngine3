@@ -115,7 +115,10 @@ public:
 	/**
 	 * Returns the amount that this range should be incremented/decremented when nudging.
 	 */
-	FLOAT GetNudgeValue() const;
+	FLOAT GetNudgeValue() const
+	{
+		return NudgeValue == 0.f ? (MaxValue - MinValue) * 0.01 : NudgeValue;
+	}
 
 	/**
 	 * Sets the NudgeValue for this UIRangeData to the value specified.
@@ -142,7 +145,23 @@ public:
 	 * @return	TRUE if the value was successfully assigned.  FALSE if NewValue was outside the valid range and
 	 *			bClampInvalidValues was FALSE or MinValue <= MaxValue.
 	 */
-	UBOOL SetCurrentValue( FLOAT NewValue, UBOOL bClampInvalidValues=TRUE );
+	UBOOL SetCurrentValue(FLOAT NewValue, UBOOL bClampInvalidValues=TRUE)
+	{
+		if (bClampInvalidValues == TRUE && MaxValue > MinValue)
+		{
+			NewValue = Clamp<FLOAT>(NewValue, MinValue, MaxValue);
+		}
+		if (bIntRange == TRUE)
+		{
+			NewValue = appRound(NewValue);
+		}
+		if (NewValue >= MinValue && NewValue <= MaxValue)
+		{
+			CurrentValue = NewValue;
+			return TRUE;
+		}
+		return FALSE;
+	}
 
 };
 
@@ -1696,6 +1715,7 @@ public:
     FMatrix GetInverseCanvasToScreen(class UUIObject* Widget = NULL) const;
     virtual void UpdateCanvasToScreen() PURE_VIRTUAL(UUISceneClient::UpdateCanvasToScreen, );
     virtual UBOOL GetViewportOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;
+    virtual UBOOL GetViewportRenderOffset(const class UUIScene* Scene, FVector2D& OutOffset) const;
     virtual FLOAT GetViewportScale(const class UUIScene*) const { return 1.f; }
     DECLARE_FUNCTION(execGetCanvasToScreen);
     DECLARE_FUNCTION(execGetInverseCanvasToScreen);

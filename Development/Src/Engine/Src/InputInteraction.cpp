@@ -586,6 +586,13 @@ void UUISceneClient::SetRenderViewport(FViewport* SceneViewport)
 	Send(CALLBACK_ViewportResized, SceneViewport, 0);
 }
 
+UBOOL UUISceneClient::GetViewportRenderOffset(const UUIScene*, FVector2D& OutOffset) const
+{
+	// Rendering offset is separate from the scene's split-screen viewport origin.
+	OutOffset = FVector2D(0.f, 0.f);
+	return FALSE;
+}
+
 UBOOL UUISceneClient::GetViewportOffset(const UUIScene*, FVector2D&) const
 {
 	return FALSE;

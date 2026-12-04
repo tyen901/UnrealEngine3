@@ -538,6 +538,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UICompDrawString.cpp"
         "${stock_ue3}/Engine/Src/UICompDrawStringEditbox.cpp"
         "${stock_ue3}/Engine/Src/UIEditBox.cpp"
+        "${stock_ue3}/Engine/Src/UISlider.cpp"
         "${stock_ue3}/Engine/Src/UIEditboxString.cpp"
         "${stock_ue3}/Engine/Src/UILabel.cpp"
         "${stock_ue3}/Engine/Src/UIToolTip.cpp"

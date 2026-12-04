@@ -205,6 +205,49 @@ FMatrix UUIObject::GetRenderTransform()
 	return Owner ? LocalTransform * Owner->GetRenderTransform() : LocalTransform;
 }
 
+FVector UUIScreenObject::Project(const FVector& CanvasPosition)
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	const FMatrix Transform = Client ? Client->GetCanvasToScreen(Cast<UUIObject>(this)) : FMatrix::Identity;
+	const FVector2D Pixel = ScreenToPixel(Transform.TransformFVector4(
+		FVector4(CanvasPosition.X, CanvasPosition.Y, CanvasPosition.Z, 1.f)));
+	return FVector(Pixel.X, Pixel.Y, 0.f);
+}
+
+FVector2D UUIScreenObject::ScreenToPixel(const FVector4& ScreenPosition)
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	const FViewport* Viewport = Client ? Client->RenderViewport : NULL;
+	if (!Viewport)
+	{
+		return FVector2D(0.f, 0.f);
+	}
+
+	FVector2D Offset(0.f, 0.f);
+	Client->GetViewportRenderOffset(Scene, Offset);
+	const FLOAT InvW = 1.f / ScreenPosition.W;
+	const FLOAT InvScale = 1.f / Client->GetViewportScale(Scene);
+	return FVector2D(
+		((ScreenPosition.X * InvW + 1.f) * 0.5f * Viewport->GetSizeX() - Offset.X + GPixelCenterOffset) * InvScale,
+		((0.5f - ScreenPosition.Y * InvW * 0.5f) * Viewport->GetSizeY() - Offset.Y + GPixelCenterOffset) * InvScale);
+}
+
+void UUIScreenObject::execProject(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR_REF(CanvasPosition);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = Project(CanvasPosition);
+}
+
+void UUIScreenObject::execScreenToPixel(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector4, ScreenPosition);
+	P_FINISH;
+	*static_cast<FVector2D*>(Result) = ScreenToPixel(ScreenPosition);
+}
+
 FVector UUIObject::PixelToWidget(const FVector2D& PixelPosition)
 {
 	const UUIScene* Scene = GetScene();
@@ -631,18 +674,9 @@ void UUIObject::UpdateRenderBoundsVertices(UBOOL bRecurse)
 		if (Viewport)
 		{
 			const FMatrix Transform = Client->GetCanvasToScreen(this);
-			FVector2D Offset(0.f, 0.f);
-			Client->GetViewportOffset(Scene, Offset);
-			const FLOAT Width = static_cast<FLOAT>(Viewport->GetSizeX());
-			const FLOAT Height = static_cast<FLOAT>(Viewport->GetSizeY());
-			const FLOAT InvScale = 1.f / Client->GetViewportScale(Scene);
 			for (INT CornerIndex = 0; CornerIndex < ARRAY_COUNT(Corners); ++CornerIndex)
 			{
-				const FVector4 Clip = Transform.TransformFVector4(Corners[CornerIndex]);
-				const FLOAT InvW = 1.f / Clip.W;
-				RenderBoundsVertices[CornerIndex] = FVector2D(
-					((Clip.X * InvW + 1.f) * 0.5f * Width - Offset.X + GPixelCenterOffset) * InvScale,
-					((0.5f - Clip.Y * InvW * 0.5f) * Height - Offset.Y + GPixelCenterOffset) * InvScale);
+				RenderBoundsVertices[CornerIndex] = ScreenToPixel(Transform.TransformFVector4(Corners[CornerIndex]));
 			}
 		}
 		else

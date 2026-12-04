@@ -127,6 +127,8 @@ public:
 	FLOAT GetPositionInScene(EUIWidgetFace Face);
 	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
 		UBOOL bIgnoreViewportOrigin = FALSE);
+	FVector Project(const FVector& CanvasPosition);
+	FVector2D ScreenToPixel(const FVector4& ScreenPosition);
 	FLOAT GetViewportHeight() const;
 	FLOAT GetViewportWidth() const;
 	FLOAT GetResolutionScale(UFont* Font) const;
@@ -197,6 +199,8 @@ public:
 	UUIObject* GetLastFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
 	void OverrideLastFocusedControl(INT PlayerIndex, UUIObject* ChildToFocus);
 
+	DECLARE_FUNCTION(execProject);
+	DECLARE_FUNCTION(execScreenToPixel);
 	DECLARE_FUNCTION(execIsInitialized);
 	DECLARE_FUNCTION(execIsNeverFocused);
 	DECLARE_FUNCTION(execAcceptsPlayerInput);

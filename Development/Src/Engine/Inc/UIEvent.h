@@ -94,6 +94,12 @@ public:
 	DECLARE_CLASS(UUIEvent_SubmitTextData, UUIEvent_SubmitData, 0, Engine)
 };
 
+class UUIEvent_SliderValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_SliderValueChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
 class UUIEvent_TextValueChanged : public UUIEvent_ValueChanged
 {
 public:

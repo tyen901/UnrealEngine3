@@ -511,54 +511,6 @@ UBOOL FUIRangeData::operator!=( const FUIRangeData& Other ) const
 	return !(FUIRangeData::operator==(Other));
 }
 
-/**
- * Returns the amount that this range should be incremented/decremented when nudging.
- */
-FLOAT FUIRangeData::GetNudgeValue() const
-{
-	FLOAT Result = NudgeValue;
-
-	// if NudgeValue is 0, nudge the value by 1% of the slider's total range
-	if ( Result == 0.f )
-	{
-		Result = (MaxValue - MinValue) * 0.01;
-	}
-
-	return Result;
-}
-
-/**
- * Sets the value of this UIRange.
- *
- * @param	NewValue				the new value to assign to this UIRange.
- * @param	bClampInvalidValues		specify TRUE to automatically clamp NewValue to a valid value for this UIRange.
- *
- * @return	TRUE if the value was successfully assigned.  FALSE if NewValue was outside the valid range and
- *			bClampInvalidValues was FALSE or MinValue <= MaxValue.
- */
-UBOOL FUIRangeData::SetCurrentValue( FLOAT NewValue, UBOOL bClampInvalidValues/*=TRUE*/ )
-{
-	UBOOL bResult = FALSE;
-
-	if ( bClampInvalidValues == TRUE && MaxValue > MinValue )
-	{
-		NewValue = Clamp<FLOAT>(NewValue, MinValue, MaxValue);
-	}
-
-	if ( bIntRange == TRUE )
-	{
-		NewValue = appRound(NewValue);
-	}
-
-	if ( NewValue >= MinValue && NewValue <= MaxValue )
-	{
-		CurrentValue = NewValue;
-		bResult = TRUE;
-	}
-
-	return bResult;
-}
-
 /* ==========================================================================================================
 	FInputKeyAction
 ========================================================================================================== */
