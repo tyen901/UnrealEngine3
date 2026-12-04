@@ -147,20 +147,9 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("Shared"),STAT_PhysicsGpuMemShared,STATGROUP_Phy
 #endif // WITH_NOVODEX
 
 
-UBOOL FCollisionNotifyInfo::IsValidForNotify() const
-{
-	if(Info0.Actor && Info0.Actor->bDeleteMe)
-	{
-		return FALSE;
-	}
-
-	if(Info1.Actor && Info1.Actor->bDeleteMe)
-	{
-		return FALSE;
-	}
-
-	return TRUE;
-}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnPhysContactValidity.inl"
+#endif
 
 /** Iterate over ContactInfos array and swap order of information */
 void FCollisionImpactData::SwapContactOrders()
@@ -2597,6 +2586,7 @@ void WaitPhysCompartments(FRBPhysScene* Scene)
  *
  * @param RBPhysScene - the scene to process deferred collision events
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void DispatchRBCollisionNotifies(FRBPhysScene* RBPhysScene)
 {
 	SCOPE_CYCLE_COUNTER(STAT_PhysicsEventTime);
@@ -2633,6 +2623,7 @@ void DispatchRBCollisionNotifies(FRBPhysScene* RBPhysScene)
 	}
 	RBPhysScene->PendingPushNotifies.Empty();
 }
+#endif
 
 #if !UE3_GENERIC_EDITOR
 void FRBPhysScene::SetGravity(const FVector& NewGrav)

@@ -433,6 +433,7 @@ void APawn::UpdatePushBody()
 }
 
 /** Called when the push body 'sensor' overlaps a physics body. Allows you to add a force to that body to move it. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void APawn::ProcessPushNotify(const FRigidBodyCollisionInfo& PushedInfo, const TArray<FRigidBodyContactInfo>& ContactInfos)
 {
 	for(INT i=0; i<ContactInfos.Num(); i++)
@@ -452,6 +453,7 @@ void APawn::ProcessPushNotify(const FRigidBodyCollisionInfo& PushedInfo, const T
 		}
 	}
 }
+#endif
 
 UBOOL APawn::InitRagdoll()
 {

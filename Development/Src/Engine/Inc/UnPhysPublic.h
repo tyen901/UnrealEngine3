@@ -459,6 +459,9 @@ public:
 FRBPhysScene*		CreateRBPhysScene(const FVector& Gravity);
 void				DestroyRBPhysScene(FRBPhysScene* Scene);
 void				TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime);
+#if UE3_RETAIL_NATIVE_LOOKUP
+void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime, FLOAT TimeStep, UBOOL bFixedTimeStep);
+#endif
 #if UE3_GENERIC_EDITOR
 UE3Physics* GetEditorPhysics();
 void ForgetEditorPhysicalMaterial(UPhysicalMaterial* PhysMat);

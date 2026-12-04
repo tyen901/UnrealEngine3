@@ -100,6 +100,7 @@ void UWorld::TermWorldRBPhys()
 }
 
 /** Fire off physics engine thread. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UWorld::TickWorldRBPhys(FLOAT DeltaSeconds)
 {
 
@@ -146,6 +147,7 @@ void UWorld::WaitWorldRBPhys()
 
 #endif // WITH_NOVODEX
 }
+#endif
 
 /**
  *  Get a new BodyInstance from the pool, copying the values from the supplied BodyInstance.
