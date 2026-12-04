@@ -1,4 +1,5 @@
-include(FetchContent)
+include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
+ue3_declare_pinned_sources()
 
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
@@ -14,19 +15,7 @@ set(ALSOFT_INSTALL OFF)
 set(ALSOFT_INSTALL_CONFIG OFF)
 set(ALSOFT_INSTALL_HRTF_DATA OFF)
 set(ALSOFT_INSTALL_AMBDEC_PRESETS OFF)
-FetchContent_Declare(retail_openal
-    URL "${CMAKE_CURRENT_LIST_DIR}/Source/openal-soft-1.23.1.tar.gz"
-    URL_HASH SHA256=395f7f3906455594e8d15df7f017d85d7f521d261c52a7756d85d6867182be51
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_Declare(Ogg
-    URL "${CMAKE_CURRENT_LIST_DIR}/Source/libogg-1.3.5.tar.xz"
-    URL_HASH SHA256=c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE OVERRIDE_FIND_PACKAGE)
-FetchContent_Declare(retail_vorbis
-    URL "${CMAKE_CURRENT_LIST_DIR}/Source/libvorbis-1.3.7.tar.xz"
-    URL_HASH SHA256=b33cc4934322bcbf6efcbacf49e3ca01aadbea4114ec9589d1b1e9d20f72954b
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(retail_openal Ogg retail_vorbis)
+FetchContent_MakeAvailable(UE3OpenALSource Ogg UE3VorbisSource)
 
 add_library(RetailOpenALHeaders INTERFACE)
-target_include_directories(RetailOpenALHeaders SYSTEM INTERFACE "${retail_openal_SOURCE_DIR}/include")
+target_include_directories(RetailOpenALHeaders SYSTEM INTERFACE "${ue3openalsource_SOURCE_DIR}/include")

@@ -1,47 +1,16 @@
 # Unreal Engine 3 (10897)
 
-## Building this engine branch
+## Build
 
-The generic Win32 editor uses UnrealBuildTool. Import
-[`UnrealEd.Win32.vsconfig`](UnrealEd.Win32.vsconfig) into Visual Studio
-2022 (17.14) or its Build Tools. It selects MSVC v143 **14.44**, C++/CLI,
-Windows SDK **10.0.26100**, and the .NET Framework **4.8** SDK and
-targeting pack. Servicing patches within these versions may differ. [Toolchains/Env.cmd](Toolchains/Env.cmd) installs SHA-256-pinned
-CMake **3.31.9** and Ninja **1.13.1** in `Toolchains/Dependencies`.
+The supported build is CMake/Ninja through the
+[Mirror’s Edge Retail consumer](https://github.com/tyen901/mirrorsedge-retail).
+Its Win32 and Linux host presets share the same target graph. The Win32
+preset uses the Microsoft x86 ABI with clang-cl; UE3 owns the pinned
+toolchain and dependencies. The upstream solution and UBT are historical
+source, not a second supported build route.
 
-```cmd
-SetupUnrealEd.cmd
-BuildUnrealEd.cmd
-```
-
-`SetupUnrealEd.cmd` builds the checked-in libraries under `ThirdParty`
-using `ThirdParty/UnrealEd/CMakeLists.txt`. It writes dependencies to the
-ignored `ThirdParty/UnrealEd/Dependencies` directory. It does not download
-or patch library sources. With the pinned CMake and Ninja tools already
-installed, editor setup and build can run offline. Rerun setup after
-dependency recipes or toolchain settings change.
-
-`SetupUnrealEd.cmd --preflight` checks the toolchain. Set `UE3_VS_ROOT` to
-select a particular VS 2022 installation. If you override `UE3_EDITOR_DEPS`,
-use the same path for setup and build.
-
-`BuildUnrealEd.cmd` uses the prepared dependencies to build and link
-`Binaries/Win32/UnrealEd.exe`. Run `BuildUnrealEd.cmd --compile-commands` to
-export the Win32 C and C++ compiler commands to
-`scratch/unrealed-intellisense/compile_commands.json` without compiling or linking UnrealEd.
-
-For the host engine libraries:
-
-```sh
-cmake -S . -B scratch/host -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build scratch/host --parallel
-```
-
-A consumer can add this directory with `add_subdirectory()` and link
-`UE3::Core`, `UE3::Engine`, or finer-grained engine targets. The Win32
-retail-format object target is opt-in (`UE3_BUILD_RETAIL_RUNTIME=ON`).
-It contains engine code only; consumers provide the game startup interface
-in `Development/Src/Launch/Inc/UE3GameStartup.h`.
+Generic dependency pins and toolchain updates land on `main` and merge
+into `faithful`, which carries Mirror’s Edge integration.
 
 A list of useful references that people may need.
 
