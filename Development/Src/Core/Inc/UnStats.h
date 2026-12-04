@@ -496,27 +496,10 @@ private:
 	// So that the factory is the only thing that can create stats
 	friend struct FStatFactory;
 
-#if !__GNUC__ && !NGP
-	/**
-	 * Zeros the accumulator value and sets the next item in the list
-	 */
-	TAccumulator(const TCHAR* InCounterName,DWORD InStatId,DWORD InGroupId) :
-		FStatCommonData(InCounterName,InStatId,InGroupId),
-		Value(InitialStatValue<TYPE>()),
-		Next(NULL)
-	{
-		// Get the group for this stat
-		FStatGroup* Group = GStatManager.GetGroup(InGroupId);
-		check(Group);
-		// And add us to it
-		Group->AddToGroup(this);
-	}
-#else // gcc can't properly compile this, so defer until further in the file
 	/**
 	 * Zeros the accumulator value and sets the next item in the list
 	 */
 	TAccumulator(const TCHAR* InCounterName,DWORD InStatId,DWORD InGroupId);
-#endif
 
 
 protected:
@@ -602,25 +585,10 @@ private:
 	// So that the factory is the only thing that can create stats
 	friend struct FStatFactory;
 
-#if !__GNUC__ && !NGP
-	/**
-	 * Zeros the counter value and sets the next item in the list
-	 */
-	TCounter(const TCHAR* InCounterName,DWORD InStatId,DWORD GroupId) :
-		TAccumulator<TYPE>(InCounterName,InStatId)
-	{
-		// Get the group for this stat
-		FStatGroup* Group = GStatManager.GetGroup(GroupId);
-		check(Group);
-		// And add us to it
-		Group->AddToGroup(this);
-	}
-#else // gcc can't properly compile this, so defer until further in the file
 	/**
 	 * Zeros the value and sets the next item in the list
 	 */
 	TCounter(const TCHAR* InCounterName,DWORD InStatId,DWORD GroupId);
-#endif
 
 public:
 	/**
@@ -2230,7 +2198,6 @@ public:
 
 extern FStatManager GStatManager;
 
-#if __GNUC__ || NGP // Only gcc needs these changes because of it's strange template handling
 /**
  * Zeros the accumulator value and sets the next item in the list
  */
@@ -2260,7 +2227,6 @@ template<class TYPE> TCounter<TYPE>::TCounter(const TCHAR* InCounterName,
 	// And add us to it
 	Group->AddToGroup(this);
 }
-#endif
 
 /** Macros for updating counters/accumulators */
 #define INC_FLOAT_STAT(StatId) \
