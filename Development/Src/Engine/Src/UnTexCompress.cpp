@@ -125,8 +125,7 @@ namespace
 		}
 	}
 
-	void AppendCompressedTextureMips(UTexture2D& Texture, const FColor* Pixels, EPixelFormat TargetFormat,
-		UBOOL bNormalMap)
+	void AppendCompressedTextureMips(UTexture2D& Texture, const FColor* Pixels, EPixelFormat TargetFormat)
 	{
 		if (Texture.Mips.Num())
 		{
@@ -140,8 +139,7 @@ namespace
 		for (;;)
 		{
 			TArray<BYTE> Encoded;
-			UE3::RetailTextureCompression::EncodeDxtMip(Pixels, Width, Height, TargetFormat, Texture.SRGB,
-				bNormalMap, Encoded);
+			UE3::RetailTextureCompression::EncodeDxtMip(Pixels, Width, Height, TargetFormat, Encoded);
 			check(Encoded.Num() == CalculateImageBytes(Align(Width, DxtBlockSize), Align(Height, DxtBlockSize), 0, TargetFormat));
 
 			FTexture2DMipMap& Mip = *new(Texture.Mips) FTexture2DMipMap;
@@ -309,7 +307,6 @@ void UTexture2D::Compress()
 	}
 	else
 	{
-		const UBOOL bNormalMap = CompressionSettings == TC_Normalmap || CompressionSettings == TC_NormalmapAlpha;
 		EPixelFormat TargetFormat = PF_DXT1;
 		if (RGBE)
 		{
@@ -333,7 +330,7 @@ void UTexture2D::Compress()
 			}
 		}
 
-		AppendCompressedTextureMips(*this, Pixels, TargetFormat, bNormalMap);
+		AppendCompressedTextureMips(*this, Pixels, TargetFormat);
 	}
 
 	bHasBeenLoadedFromPersistentArchive = FALSE;

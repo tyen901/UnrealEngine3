@@ -13,7 +13,18 @@
 // 6-value ramps with exact black, white or both encoded as the fixed indices.
 namespace
 {
-constexpr INT BlockTexelCount = 16;
+constexpr INT BlockSide = 4;
+constexpr INT BlockTexelCount = BlockSide * BlockSide;
+constexpr INT ColorBlockBytes = 8;
+
+struct FDxtBlock
+{
+	FLinearColor Pixels[BlockTexelCount];
+	INT Width;
+	INT Height;
+
+	INT Num() const { return Width * Height; }
+};
 constexpr INT AlphaIndexCount = 8;
 
 struct FAlphaFit
@@ -215,7 +226,7 @@ FAlphaFit FitAlphaRamp(const DOUBLE* Samples, INT Count, INT Levels)
 	return Result;
 }
 
-void EncodeAlphaBlock(const FLOAT (&Alpha)[BlockTexelCount], BYTE* Dest)
+void EncodeAlphaBlock(const FDxtBlock& Block, BYTE* Dest)
 {
 	constexpr INT InterpolatedAlphaLevels = 6;
 	FAlphaFit Best;
@@ -225,14 +236,15 @@ void EncodeAlphaBlock(const FLOAT (&Alpha)[BlockTexelCount], BYTE* Dest)
 		const UBOOL bSkipOne = Candidate == 3 || Candidate == 4;
 		DOUBLE Samples[BlockTexelCount];
 		INT Count = 0;
-		for (FLOAT Sample : Alpha)
+		for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 		{
+			const FLOAT Sample = Block.Pixels[Texel].A;
 			if (!(bSkipZero && Sample == 0.0f) && !(bSkipOne && Sample == 1.0f))
 			{
 				Samples[Count++] = Sample;
 			}
 		}
-		if (Candidate >= 2 && Count == BlockTexelCount)
+		if (Candidate >= 2 && Count == Block.Num())
 		{
 			continue;
 		}
@@ -241,13 +253,13 @@ void EncodeAlphaBlock(const FLOAT (&Alpha)[BlockTexelCount], BYTE* Dest)
 		{
 			const FAlphaFit Source = Fit;
 			INT SampleIndex = 0;
-			for (INT Texel = 0; Texel < BlockTexelCount; ++Texel)
+			for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 			{
-				if (bSkipZero && Alpha[Texel] == 0.0f)
+				if (bSkipZero && Block.Pixels[Texel].A == 0.0f)
 				{
 					Fit.Indices[Texel] = 6;
 				}
-				else if (bSkipOne && Alpha[Texel] == 1.0f)
+				else if (bSkipOne && Block.Pixels[Texel].A == 1.0f)
 				{
 					Fit.Indices[Texel] = 7;
 				}
@@ -272,14 +284,17 @@ void EncodeAlphaBlock(const FLOAT (&Alpha)[BlockTexelCount], BYTE* Dest)
 	Dest[0] = Best.Endpoints[bSwap ? 1 : 0];
 	Dest[1] = Best.Endpoints[bSwap ? 0 : 1];
 	QWORD Selectors = 0;
-	for (INT Texel = 0; Texel < BlockTexelCount; ++Texel)
+	for (INT Y = 0; Y < Block.Height; ++Y)
 	{
-		INT Index = Best.Indices[Texel];
-		if (bSwap)
+		for (INT X = 0; X < Block.Width; ++X)
 		{
-			Index = Index <= 1 ? 1 - Index : (Index < Best.Levels ? Best.Levels + 1 - Index : Index);
+			INT Index = Best.Indices[Y * Block.Width + X];
+			if (bSwap)
+			{
+				Index = Index <= 1 ? 1 - Index : (Index < Best.Levels ? Best.Levels + 1 - Index : Index);
+			}
+			Selectors |= QWORD(Index) << (3 * (Y * BlockSide + X));
 		}
-		Selectors |= QWORD(Index) << (3 * Texel);
 	}
 	for (INT ByteIndex = 0; ByteIndex < 6; ++ByteIndex)
 	{
@@ -297,6 +312,18 @@ constexpr INT QuantizedRedMax = 31;
 constexpr INT QuantizedGreenMax = 63;
 constexpr INT QuantizedBlueMax = 31;
 constexpr INT ColorIndexCount = 4;
+
+enum class EColorRamp
+{
+	Three = 3,
+	Four = 4,
+};
+
+struct FColorEndpoints
+{
+	WORD Packed[2] = {};
+	EColorRamp Ramp = EColorRamp::Four;
+};
 constexpr DWORD OddSelectorBits = 0x55555555;
 
 WORD Pack565(INT Red, INT Green, INT Blue)
@@ -410,28 +437,41 @@ void ClipEndpointPair(FVector& Low, FVector& High, FLOAT Boundary, INT Channel, 
 	}
 }
 
-void FitPrincipalAxisColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], WORD (&Endpoints)[2])
+FColorEndpoints FitPrincipalAxisColorBlock(const FDxtBlock& Block, EColorRamp Ramp)
 {
+	FColorEndpoints Result;
+	const FLinearColor* Pixels = Block.Pixels;
 	const FVector Weight(RedWeight, GreenWeight, BlueWeight);
 	FVector Center(0, 0, 0);
 	FVector Samples[BlockTexelCount];
 	UBOOL bConstant = TRUE;
-	for (INT Texel = 0; Texel < BlockTexelCount; ++Texel)
+	for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 	{
-		const FLinearColor& Pixel = Pixels[Texel];
+		const FLinearColor& Pixel = Block.Pixels[Texel];
 		bConstant &= Pixel.R == Pixels[0].R && Pixel.G == Pixels[0].G && Pixel.B == Pixels[0].B;
 		Samples[Texel] = FVector(Pixel.R * Weight.X, Pixel.G * Weight.Y, Pixel.B * Weight.Z);
 		Center += Samples[Texel];
 	}
-	Center *= 1.0f / BlockTexelCount;
+	if (Ramp == EColorRamp::Three && !bConstant)
+	{
+		constexpr FLOAT NearSolid = 1.0f / 256.0f;
+		bConstant = TRUE;
+		for (INT Texel = 1; Texel < Block.Num(); ++Texel)
+		{
+			const FVector Difference = Samples[Texel] - Samples[Texel - 1];
+			bConstant &= Abs(Difference.X) <= NearSolid && Abs(Difference.Y) <= NearSolid
+				&& Abs(Difference.Z) <= NearSolid;
+		}
+	}
+	Center *= 1.0f / Block.Num();
 
 	FColorScatter Scatter;
 	if (!bConstant)
 	{
-		for (FVector& Sample : Samples)
+		for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 		{
-			Sample -= Center;
-			Scatter.Accumulate(Sample);
+			Samples[Texel] -= Center;
+			Scatter.Accumulate(Samples[Texel]);
 		}
 
 		constexpr INT CovarianceRefits = 9;
@@ -452,18 +492,18 @@ void FitPrincipalAxisColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], W
 	const FLOAT AxisSquared = Axis.Z * Axis.Z + Axis.Y * Axis.Y + Axis.X * Axis.X;
 	if (AxisSquared == 0.0f)
 	{
-		Endpoints[0] = Endpoints[1] = Pack565(INT(Pixels[0].R * QuantizedRedMax + 0.5f),
+		Result.Packed[0] = Result.Packed[1] = Pack565(INT(Pixels[0].R * QuantizedRedMax + 0.5f),
 			INT(Pixels[0].G * QuantizedGreenMax + 0.5f), INT(Pixels[0].B * QuantizedBlueMax + 0.5f));
-		return;
+		return Result;
 	}
 
 	constexpr FLOAT ProjectionBias = 128.0f;
 	const FLOAT InvAxisSquared = 1.0f / AxisSquared;
 	FLOAT MinProjection = FLT_MAX;
 	FLOAT MaxProjection = -FLT_MAX;
-	for (const FVector& Sample : Samples)
+	for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 	{
-		const FLOAT Projection = (Sample | Axis) * InvAxisSquared + ProjectionBias;
+		const FLOAT Projection = (Samples[Texel] | Axis) * InvAxisSquared + ProjectionBias;
 		MinProjection = Min(MinProjection, Projection);
 		MaxProjection = Max(MaxProjection, Projection);
 	}
@@ -479,10 +519,10 @@ void FitPrincipalAxisColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], W
 	QuantizeEndpointChannel(Low.X / RedWeight, High.X / RedWeight, QuantizedRedMax, LowRed, HighRed);
 	QuantizeEndpointChannel(Low.Y / GreenWeight, High.Y / GreenWeight, QuantizedGreenMax, LowGreen, HighGreen);
 	QuantizeEndpointChannel(Low.Z / BlueWeight, High.Z / BlueWeight, QuantizedBlueMax, LowBlue, HighBlue);
-	const WORD A = Pack565(LowRed, LowGreen, LowBlue);
-	const WORD B = Pack565(HighRed, HighGreen, HighBlue);
-	Endpoints[0] = Max(A, B);
-	Endpoints[1] = Min(A, B);
+	Result.Packed[0] = Pack565(LowRed, LowGreen, LowBlue);
+	Result.Packed[1] = Pack565(HighRed, HighGreen, HighBlue);
+	Result.Ramp = Ramp;
+	return Result;
 }
 
 struct FRgb8
@@ -505,19 +545,27 @@ FRgb8 InterpolateColor(const FRgb8& A, const FRgb8& B)
 	return { (2 * A.R + B.R) / 3, (2 * A.G + B.G) / 3, (2 * A.B + B.B) / 3 };
 }
 
-DOUBLE ColorRampError(const FLinearColor (&Pixels)[BlockTexelCount], const WORD (&Endpoints)[2], DWORD& Selectors)
+DOUBLE ColorRampError(const FDxtBlock& Block, const FColorEndpoints& Endpoints, DWORD& Selectors)
 {
 	FRgb8 Ramp[ColorIndexCount];
-	Ramp[0] = Expand565(Endpoints[0]);
-	Ramp[1] = Expand565(Endpoints[1]);
-	Ramp[2] = InterpolateColor(Ramp[0], Ramp[1]);
-	Ramp[3] = InterpolateColor(Ramp[1], Ramp[0]);
+	Ramp[0] = Expand565(Endpoints.Packed[0]);
+	Ramp[1] = Expand565(Endpoints.Packed[1]);
+	if (Endpoints.Ramp == EColorRamp::Three)
+	{
+		Ramp[2] = { (Ramp[0].R + Ramp[1].R) / 2, (Ramp[0].G + Ramp[1].G) / 2, (Ramp[0].B + Ramp[1].B) / 2 };
+		Ramp[3] = { 0, 0, 0 };
+	}
+	else
+	{
+		Ramp[2] = InterpolateColor(Ramp[0], Ramp[1]);
+		Ramp[3] = InterpolateColor(Ramp[1], Ramp[0]);
+	}
 
 	DOUBLE Error = 0.0;
 	Selectors = 0;
-	for (INT Texel = 0; Texel < BlockTexelCount; ++Texel)
+	for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 	{
-		const FLinearColor& Pixel = Pixels[Texel];
+		const FLinearColor& Pixel = Block.Pixels[Texel];
 		DOUBLE BestError = FLT_MAX;
 		DWORD Best = 0;
 		for (DWORD Index = 0; Index < ColorIndexCount; ++Index)
@@ -592,11 +640,11 @@ struct FPartitionSamples
 	DOUBLE Frequencies[BlockTexelCount] = {};
 	INT Count = 0;
 
-	explicit FPartitionSamples(const FLinearColor (&Pixels)[BlockTexelCount])
+	explicit FPartitionSamples(const FDxtBlock& Block)
 	{
-		for (const FLinearColor& Pixel : Pixels)
+		for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 		{
-			const FPartitionColor Color = GetWeightedColor(Pixel);
+			const FPartitionColor Color = GetWeightedColor(Block.Pixels[Texel]);
 			Mean += Color;
 			INT Index = 0;
 			while (Index < Count && !(Colors[Index] == Color))
@@ -610,7 +658,7 @@ struct FPartitionSamples
 			Frequencies[Index] += 1.0;
 		}
 
-		constexpr DOUBLE PerTexel = 1.0 / BlockTexelCount;
+		const DOUBLE PerTexel = 1.0 / Block.Num();
 		Mean = Mean * PerTexel;
 		for (INT Index = 0; Index < Count; ++Index)
 		{
@@ -626,6 +674,7 @@ struct FPartitionEnds
 	FPartitionColor High;
 	FPartitionColor Axis;
 	DOUBLE Score = 0.0;
+	INT Levels = 2;
 };
 
 struct FPartitionProjection
@@ -673,7 +722,7 @@ struct FPartitionProjection
 	}
 };
 
-FPartitionColor FindPartitionAxis(const FLinearColor (&Pixels)[BlockTexelCount], const FPartitionColor& Mean)
+FPartitionColor FindPartitionAxis(const FDxtBlock& Block, const FPartitionColor& Mean)
 {
 	struct FScatter
 	{
@@ -695,9 +744,9 @@ FPartitionColor FindPartitionAxis(const FLinearColor (&Pixels)[BlockTexelCount],
 	};
 
 	FScatter Scatter;
-	for (const FLinearColor& Pixel : Pixels)
+	for (INT Texel = 0; Texel < Block.Num(); ++Texel)
 	{
-		const FPartitionColor Centered = GetWeightedColor(Pixel) - Mean;
+		const FPartitionColor Centered = GetWeightedColor(Block.Pixels[Texel]) - Mean;
 		for (INT Row = 0; Row < 3; ++Row)
 		{
 			for (INT Column = Row; Column < 3; ++Column)
@@ -765,7 +814,7 @@ FPartitionColor FindLongestColorAxis(const FPartitionSamples& Samples)
 }
 
 FPartitionEnds FitOrderedColorGroups(const FPartitionSamples& Samples,
-	const FPartitionProjection& Projection, UBOOL bConstrainEndpoints)
+	const FPartitionProjection& Projection, EColorRamp Ramp, UBOOL bConstrainEndpoints)
 {
 	FPartitionColor PrefixColors[BlockTexelCount + 1];
 	DOUBLE PrefixWeights[BlockTexelCount + 1] = {};
@@ -784,7 +833,8 @@ FPartitionEnds FitOrderedColorGroups(const FPartitionSamples& Samples,
 	{
 		for (INT Second = Samples.Count; Second >= First; --Second)
 		{
-			for (INT Third = Samples.Count; Third >= Second; --Third)
+			const INT ThirdMinimum = Ramp == EColorRamp::Four ? Second : Samples.Count;
+			for (INT Third = Samples.Count; Third >= ThirdMinimum; --Third)
 			{
 				const DOUBLE W0 = PrefixWeights[First];
 				const DOUBLE W1 = PrefixWeights[Second] - W0;
@@ -806,6 +856,7 @@ FPartitionEnds FitOrderedColorGroups(const FPartitionSamples& Samples,
 				DOUBLE BoundedScore = 0.0;
 				FPartitionEnds Candidate;
 				Candidate.Axis = Axis;
+				Candidate.Levels = LastLevel + 1;
 				for (INT Channel = 0; Channel < 3; ++Channel)
 				{
 					if (bConstrainEndpoints)
@@ -860,8 +911,10 @@ void FindByteEndpointNeighbors(DOUBLE Value, INT Bits, INT (&Choices)[2])
 	Choices[1] = Min(Below + 1, Maximum);
 }
 
-void QuantizePartition(const FPartitionSamples& Samples, const FPartitionEnds& Ends, WORD (&Packed)[2])
+DOUBLE QuantizePartitionRamp(const FPartitionSamples& Samples, const FPartitionEnds& Ends,
+	EColorRamp RampMode, FColorEndpoints& Result)
 {
+	Result.Ramp = RampMode;
 	INT Choices[3][2][2];
 	for (INT Channel = 0; Channel < 3; ++Channel)
 	{
@@ -892,17 +945,24 @@ void QuantizePartition(const FPartitionSamples& Samples, const FPartitionEnds& E
 			const DOUBLE Scale = PartitionWeights[Channel] / 255.0;
 			Ramp[0][Channel] = ByteA * Scale;
 			Ramp[1][Channel] = ByteB * Scale;
-			Ramp[2][Channel] = ((2 * ByteA + ByteB + 1) / 3) * Scale;
-			Ramp[3][Channel] = ((ByteA + 2 * ByteB + 1) / 3) * Scale;
+			if (RampMode == EColorRamp::Four)
+			{
+				Ramp[2][Channel] = ((2 * ByteA + ByteB + 1) / 3) * Scale;
+				Ramp[3][Channel] = ((ByteA + 2 * ByteB + 1) / 3) * Scale;
+			}
+			else
+			{
+				Ramp[2][Channel] = ((ByteA + ByteB) / 2) * Scale;
+			}
 		}
 
 		DOUBLE Error = 0.0;
 		for (INT Index = 0; Index < Samples.Count; ++Index)
 		{
 			DOUBLE Best = DBL_MAX;
-			for (const FPartitionColor& Color : Ramp)
+			for (INT Level = 0; Level < INT(RampMode); ++Level)
 			{
-				const FPartitionColor Delta = Samples.Colors[Index] - Color;
+				const FPartitionColor Delta = Samples.Colors[Index] - Ramp[Level];
 				Best = Min(Best, Delta.Dot(Delta));
 			}
 			Error += Best * Samples.Frequencies[Index];
@@ -910,10 +970,38 @@ void QuantizePartition(const FPartitionSamples& Samples, const FPartitionEnds& E
 		if (Error < BestError)
 		{
 			BestError = Error;
-			Packed[0] = Pack565(Quantized[0][0], Quantized[0][1], Quantized[0][2]);
-			Packed[1] = Pack565(Quantized[1][0], Quantized[1][1], Quantized[1][2]);
+			Result.Packed[0] = Pack565(Quantized[0][0], Quantized[0][1], Quantized[0][2]);
+			Result.Packed[1] = Pack565(Quantized[1][0], Quantized[1][1], Quantized[1][2]);
 		}
 	}
+	return BestError;
+}
+
+FColorEndpoints QuantizePartition(const FPartitionSamples& Samples, const FPartitionEnds& Ends, EColorRamp Ramp)
+{
+	FColorEndpoints Best;
+	DOUBLE BestError = QuantizePartitionRamp(Samples, Ends, Ramp, Best);
+	if (Ramp == EColorRamp::Three && Ends.Levels == 2)
+	{
+		// A two-group fit may place one occupied group at the middle entry.
+		const FPartitionColor Difference = Ends.High - Ends.Low;
+		FPartitionEnds Shifted = Ends;
+		Shifted.Low = Ends.Low - Difference;
+		FColorEndpoints Candidate;
+		const DOUBLE LowError = QuantizePartitionRamp(Samples, Shifted, Ramp, Candidate);
+		if (LowError < BestError)
+		{
+			BestError = LowError;
+			Best = Candidate;
+		}
+		Shifted.Low = Ends.Low;
+		Shifted.High += Difference;
+		if (QuantizePartitionRamp(Samples, Shifted, Ramp, Candidate) < BestError)
+		{
+			Best = Candidate;
+		}
+	}
+	return Best;
 }
 
 struct FSolidDimEndpoints
@@ -995,6 +1083,79 @@ constexpr WORD GrayColorEndpoints[ColorByteCount][2] =
 };
 
 
+// The opaque BC1 table can select either ramp for a neutral gray.
+constexpr WORD OpaqueGrayColorEndpoints[ColorByteCount][2] =
+{
+	{ 0x0000, 0x0000 }, { 0x0000, 0x0020 }, { 0x0000, 0x0841 }, { 0x0000, 0x0821 },
+	{ 0x0000, 0x0841 }, { 0x0000, 0x0841 }, { 0x0000, 0x10a2 }, { 0x0000, 0x0841 },
+	{ 0x0000, 0x0841 }, { 0x0000, 0x18e3 }, { 0x0000, 0x1082 }, { 0x0000, 0x2104 },
+	{ 0x0000, 0x18c3 }, { 0x0000, 0x2945 }, { 0x0000, 0x2965 }, { 0x0000, 0x1082 },
+	{ 0x0000, 0x1082 }, { 0x0000, 0x31a6 }, { 0x0801, 0x18e3 }, { 0x0000, 0x39c7 },
+	{ 0x0000, 0x2945 }, { 0x0801, 0x3206 }, { 0x0020, 0x2104 }, { 0x0000, 0x4228 },
+	{ 0x0000, 0x18c3 }, { 0x0000, 0x4a69 }, { 0x0000, 0x2945 }, { 0x0000, 0x528a },
+	{ 0x0000, 0x39c7 }, { 0x1002, 0x3ac7 }, { 0x0080, 0x59eb }, { 0x0000, 0x5aeb },
+	{ 0x0000, 0x3186 }, { 0x0000, 0x632c }, { 0x0000, 0x4228 }, { 0x0000, 0x6b4d },
+	{ 0x1002, 0x3a47 }, { 0x0000, 0x4a49 }, { 0x0020, 0x39c7 }, { 0x0000, 0x73ae },
+	{ 0x0801, 0x39e7 }, { 0x0000, 0x7bef }, { 0x0000, 0x52aa }, { 0x0801, 0x740e },
+	{ 0x0000, 0x8430 }, { 0x0000, 0x5acb }, { 0x0000, 0x8c51 }, { 0x0000, 0x8c71 },
+	{ 0x0000, 0x3186 }, { 0x0060, 0x93f2 }, { 0x0000, 0x632c }, { 0x1002, 0x7ccf },
+	{ 0x0000, 0x9cf3 }, { 0x0000, 0x6b4d }, { 0x0000, 0x528a }, { 0x0000, 0xa534 },
+	{ 0x0000, 0x39c7 }, { 0x00c0, 0xabf5 }, { 0x0000, 0x73ae }, { 0x0000, 0x5acb },
+	{ 0x0000, 0xb5b6 }, { 0x0000, 0x7bcf }, { 0x0801, 0x5aeb }, { 0x0000, 0xbdf7 },
+	{ 0x0020, 0xbdd7 }, { 0x0801, 0x7c0f }, { 0x0000, 0xc638 }, { 0x0000, 0x632c },
+	{ 0x0040, 0xcdf9 }, { 0x1002, 0x7c4f }, { 0x0080, 0x8bf1 }, { 0x0000, 0xd6ba },
+	{ 0x0000, 0x6b6d }, { 0x1002, 0xbed7 }, { 0x0000, 0xdefb }, { 0x0000, 0x738e },
+	{ 0x0020, 0x738e }, { 0x0000, 0xe73c }, { 0x0100, 0x9bf3 }, { 0x0000, 0xef7d },
+	{ 0x00e0, 0xeddd }, { 0x0000, 0x528a }, { 0x0000, 0xf7be }, { 0x0000, 0x7bef },
+	{ 0x0821, 0x7bef }, { 0x0000, 0xffff }, { 0x0180, 0xabf5 }, { 0x0821, 0xf7fe },
+	{ 0x0020, 0x8410 }, { 0x0000, 0x5acb }, { 0x01c0, 0xb3f6 }, { 0x0000, 0xb5b6 },
+	{ 0x0000, 0x8c51 }, { 0x0020, 0x8c51 }, { 0x0000, 0xbdd7 }, { 0x1082, 0xffff },
+	{ 0x0821, 0x8c71 }, { 0x0000, 0x9492 }, { 0x0020, 0x9492 }, { 0x0000, 0xc638 },
+	{ 0x0801, 0x94b2 }, { 0x0821, 0x94b2 }, { 0x1002, 0xbe57 }, { 0x0000, 0xce79 },
+	{ 0x0020, 0x9cd3 }, { 0x0000, 0x9cf3 }, { 0x0821, 0x9cf3 }, { 0x0000, 0xd6ba },
+	{ 0x1002, 0x9d13 }, { 0x1022, 0x9d13 }, { 0x0000, 0xa534 }, { 0x0000, 0xdefb },
+	{ 0x0821, 0xa534 }, { 0x0801, 0xa554 }, { 0x0020, 0xad55 }, { 0x0000, 0xe73c },
+	{ 0x0000, 0xad75 }, { 0x2825, 0x9d73 }, { 0x0801, 0xad95 }, { 0x0000, 0xef7d },
+	{ 0x0020, 0xb596 }, { 0x2004, 0xa5b4 }, { 0x0821, 0xb5b6 }, { 0x0000, 0xf7be },
+	{ 0x0801, 0xb5d6 }, { 0x0020, 0xbdd7 }, { 0x0000, 0xbdf7 }, { 0x0000, 0xffff },
+	{ 0x0821, 0xbdf7 }, { 0x2845, 0xadf5 }, { 0x0a01, 0xfe1f }, { 0x0841, 0xffff },
+	{ 0x0000, 0xc638 }, { 0x00a0, 0xc5f8 }, { 0x0821, 0xc638 }, { 0x1082, 0xffff },
+	{ 0x2204, 0xee7d }, { 0x0100, 0xcdf9 }, { 0x0000, 0xce79 }, { 0x18c3, 0xffff },
+	{ 0x0801, 0xce99 }, { 0x0160, 0xd5fa }, { 0x0020, 0xd69a }, { 0x2004, 0xc6b8 },
+	{ 0x2204, 0xfeff }, { 0x09c1, 0xd5fa }, { 0x0801, 0xd6da }, { 0x0020, 0xdedb },
+	{ 0x0000, 0xdefb }, { 0x0220, 0xddfb }, { 0x0821, 0xdefb }, { 0x2805, 0xcf19 },
+	{ 0x3206, 0xff7f }, { 0x1222, 0xde1b }, { 0x0000, 0xe73c }, { 0x0020, 0xe73c },
+	{ 0x0801, 0xe75c }, { 0x0a01, 0xe65c }, { 0x0020, 0xef5d }, { 0x0000, 0xef7d },
+	{ 0x4208, 0xffff }, { 0x2a25, 0xde7b }, { 0x0801, 0xef9d }, { 0x0020, 0xf79e },
+	{ 0x0000, 0xf7be }, { 0x2204, 0xe6bc }, { 0x0000, 0xa534 }, { 0x0801, 0xf7de },
+	{ 0x528a, 0xffff }, { 0x628c, 0xeffd }, { 0x0000, 0xffff }, { 0x0020, 0xffff },
+	{ 0x0841, 0xffff }, { 0x2a05, 0xef1d }, { 0x0000, 0xad75 }, { 0x1082, 0xffff },
+	{ 0x40a8, 0xe7fc }, { 0x630c, 0xffff }, { 0x18c3, 0xffff }, { 0x18e3, 0xffff },
+	{ 0x2104, 0xffff }, { 0x2204, 0xff7f }, { 0x0000, 0xb5b6 }, { 0x2945, 0xffff },
+	{ 0x4969, 0xeffd }, { 0x738e, 0xffff }, { 0x3186, 0xffff }, { 0x61ac, 0xe7fc },
+	{ 0x39c7, 0xffff }, { 0x3a07, 0xffdf }, { 0x0000, 0xbdf7 }, { 0x4208, 0xffff },
+	{ 0x4408, 0xfeff }, { 0x8410, 0xffff }, { 0x4a49, 0xffff }, { 0x6a6d, 0xeffd },
+	{ 0x542a, 0xff1f }, { 0x528a, 0xffff }, { 0x82b0, 0xe7fc }, { 0x0000, 0xc638 },
+	{ 0x5c0b, 0xff5f }, { 0x9612, 0xfe7f }, { 0xa4b4, 0xeffd }, { 0x632c, 0xffff },
+	{ 0x642c, 0xff7f }, { 0x6b4d, 0xffff }, { 0x8b71, 0xeffd }, { 0x0000, 0xce79 },
+	{ 0x740e, 0xffbf }, { 0xa3b4, 0xe7fc }, { 0xa534, 0xffff }, { 0x7bef, 0xffff },
+	{ 0x7c2f, 0xffdf }, { 0x8410, 0xffff }, { 0x8430, 0xffff }, { 0x0000, 0xd6ba },
+	{ 0x8c51, 0xffff }, { 0xac75, 0xeffd }, { 0xb5b6, 0xffff }, { 0x9612, 0xff3f },
+	{ 0xc4b8, 0xe7fc }, { 0x9cd3, 0xffff }, { 0x9cf3, 0xffff }, { 0x0000, 0xdefb },
+	{ 0xa514, 0xffff }, { 0xa534, 0xffff }, { 0xc618, 0xffff }, { 0xae15, 0xff9f },
+	{ 0xcd79, 0xeffd }, { 0xb596, 0xffff }, { 0xb5b6, 0xffff }, { 0x0000, 0xe73c },
+	{ 0xbdd7, 0xffff }, { 0xbdf7, 0xffff }, { 0xd69a, 0xffff }, { 0xe6bc, 0xeffd },
+	{ 0xc638, 0xffff }, { 0xc658, 0xffff }, { 0xce59, 0xffff }, { 0x0000, 0xef7d },
+	{ 0xd69a, 0xffff }, { 0xd6ba, 0xffff }, { 0xd6ba, 0xffff }, { 0xe73c, 0xffff },
+	{ 0xdefb, 0xffff }, { 0xdf1b, 0xffff }, { 0x0000, 0xf7be }, { 0x0000, 0xf7be },
+	{ 0xe75c, 0xffff }, { 0xef7d, 0xffff }, { 0xef7d, 0xffff }, { 0xf7be, 0xffff },
+	{ 0xf7be, 0xffff }, { 0xf7de, 0xffff }, { 0x0000, 0xffff }, { 0x0000, 0xffff },
+};
+constexpr DWORD OpaqueGrayThreeColor[ColorByteCount / 32] =
+{
+	0x10101018, 0x24242434, 0x4c404062, 0x888888c8, 0x0101098c, 0x02020301, 0x04040602, 0x08080c04,
+};
+
 template<INT Bits>
 struct FSolidDimTable
 {
@@ -1026,7 +1187,7 @@ struct FSolidDimTable
 	}
 };
 
-void FitSolidColor(const FLinearColor& Color, WORD (&Endpoints)[2])
+FColorEndpoints FitSolidColor(const FLinearColor& Color, EColorRamp Ramp)
 {
 	const FPartitionColor Unweighted = {{ Color.R, Color.G, Color.B }};
 	const INT RoundedRed = INT(Unweighted[0] * 255.0 + 0.5);
@@ -1034,16 +1195,21 @@ void FitSolidColor(const FLinearColor& Color, WORD (&Endpoints)[2])
 	const INT RoundedBlue = INT(Unweighted[2] * 255.0 + 0.5);
 	if (RoundedRed == RoundedGreen && RoundedGreen == RoundedBlue)
 	{
-		Endpoints[0] = GrayColorEndpoints[RoundedRed][0];
-		Endpoints[1] = GrayColorEndpoints[RoundedRed][1];
-		return;
+		if (Ramp == EColorRamp::Four)
+		{
+			return { { GrayColorEndpoints[RoundedRed][0], GrayColorEndpoints[RoundedRed][1] }, EColorRamp::Four };
+		}
+		const DWORD ThreeColor = OpaqueGrayThreeColor[RoundedRed / 32] >> (RoundedRed % 32);
+		return { { OpaqueGrayColorEndpoints[RoundedRed][0], OpaqueGrayColorEndpoints[RoundedRed][1] },
+			ThreeColor & 1 ? EColorRamp::Three : EColorRamp::Four };
 	}
 
 	static const FSolidDimTable<5> Table5;
 	static const FSolidDimTable<6> Table6;
-	constexpr INT ForcedColorModes[] = { 0, 2 };
+	FColorEndpoints Best;
 	DOUBLE BestError = DBL_MAX;
-	for (const INT Mode : ForcedColorModes)
+	const INT SolidModes[] = { 0, Ramp == EColorRamp::Four ? 2 : 1 };
+	for (INT Mode : SolidModes)
 	{
 		INT A[3];
 		INT B[3];
@@ -1082,10 +1248,12 @@ void FitSolidColor(const FLinearColor& Color, WORD (&Endpoints)[2])
 		if (Error < BestError)
 		{
 			BestError = Error;
-			Endpoints[0] = Pack565(A[0], A[1], A[2]);
-			Endpoints[1] = Pack565(B[0], B[1], B[2]);
+			Best.Packed[0] = Pack565(A[0], A[1], A[2]);
+			Best.Packed[1] = Pack565(B[0], B[1], B[2]);
+			Best.Ramp = Ramp;
 		}
 	}
+	return Best;
 }
 
 struct FPartitionHistory
@@ -1126,13 +1294,13 @@ struct FPartitionHistory
 };
 
 FPartitionEnds FollowPartitionAxis(const FPartitionSamples& Samples, FPartitionHistory& History,
-	FPartitionProjection& Order, INT Remaining, UBOOL bConstrainEndpoints)
+	FPartitionProjection& Order, EColorRamp Ramp, INT Remaining, UBOOL bConstrainEndpoints)
 {
 	FPartitionEnds Endpoints;
 	for (;;)
 	{
 		History.Remember(Order);
-		Endpoints = FitOrderedColorGroups(Samples, Order, bConstrainEndpoints);
+		Endpoints = FitOrderedColorGroups(Samples, Order, Ramp, bConstrainEndpoints);
 		if (Remaining-- == 0 || !History.FindNew(Samples, Endpoints.Axis, Order))
 		{
 			return Endpoints;
@@ -1154,33 +1322,31 @@ UBOOL ExceedsColorBounds(const FPartitionEnds& Endpoints)
 	return FALSE;
 }
 
-void FitPartitionedColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], WORD (&Packed)[2])
+FColorEndpoints FitPartitionedColorBlock(const FDxtBlock& Block, EColorRamp Ramp)
 {
-	const FPartitionSamples Samples(Pixels);
+	const FPartitionSamples Samples(Block);
 	if (Samples.Count == 1)
 	{
-		FitSolidColor(Pixels[0], Packed);
-		return;
+		return FitSolidColor(Block.Pixels[0], Ramp);
 	}
 	if (Samples.Count == 2)
 	{
 		FPartitionEnds Pair;
 		Pair.Low = Samples.Colors[0];
 		Pair.High = Samples.Colors[1];
-		QuantizePartition(Samples, Pair, Packed);
-		return;
+		return QuantizePartition(Samples, Pair, Ramp);
 	}
 
 	FPartitionHistory History;
 	constexpr INT UnconstrainedBudget = 16;
 	constexpr INT ConstrainedBudget = 8;
-	FPartitionProjection Principal(Samples, FindPartitionAxis(Pixels, Samples.Mean), FALSE);
-	FPartitionEnds Winner = FollowPartitionAxis(Samples, History, Principal, UnconstrainedBudget, FALSE);
+	FPartitionProjection Principal(Samples, FindPartitionAxis(Block, Samples.Mean), FALSE);
+	FPartitionEnds Winner = FollowPartitionAxis(Samples, History, Principal, Ramp, UnconstrainedBudget, FALSE);
 	FPartitionProjection WinningOrder = Principal;
 	FPartitionProjection Diameter;
 	if (History.FindNew(Samples, FindLongestColorAxis(Samples), Diameter))
 	{
-		const FPartitionEnds Candidate = FollowPartitionAxis(Samples, History, Diameter, UnconstrainedBudget - 1, FALSE);
+		const FPartitionEnds Candidate = FollowPartitionAxis(Samples, History, Diameter, Ramp, UnconstrainedBudget - 1, FALSE);
 		if (Candidate.Score <= Winner.Score)
 		{
 			Winner = Candidate;
@@ -1190,82 +1356,153 @@ void FitPartitionedColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], WOR
 	if (ExceedsColorBounds(Winner))
 	{
 		History = FPartitionHistory();
-		Winner = FollowPartitionAxis(Samples, History, WinningOrder, ConstrainedBudget, TRUE);
+		Winner = FollowPartitionAxis(Samples, History, WinningOrder, Ramp, ConstrainedBudget, TRUE);
 	}
 
-	QuantizePartition(Samples, Winner, Packed);
+	return QuantizePartition(Samples, Winner, Ramp);
 }
 
-void EncodeColorBlock(const FLinearColor (&Pixels)[BlockTexelCount], BYTE* Dest)
+void EncodeColorBlock(const FDxtBlock& Block, UBOOL bForceFour, BYTE* Dest)
 {
-	WORD Endpoints[2];
-	DWORD Selectors;
-	FitPrincipalAxisColorBlock(Pixels, Endpoints);
-	const DOUBLE PrincipalError = ColorRampError(Pixels, Endpoints, Selectors);
+	const EColorRamp Ramp = bForceFour ? EColorRamp::Four : EColorRamp::Three;
+	const FColorEndpoints First = bForceFour ? FitPrincipalAxisColorBlock(Block, Ramp)
+		: FitPartitionedColorBlock(Block, Ramp);
+	DWORD FirstSelectors;
+	const DOUBLE FirstError = ColorRampError(Block, First, FirstSelectors);
+	const FColorEndpoints Second = bForceFour ? FitPartitionedColorBlock(Block, Ramp)
+		: FitPrincipalAxisColorBlock(Block, Ramp);
+	DWORD SecondSelectors;
+	const DOUBLE SecondError = ColorRampError(Block, Second, SecondSelectors);
+	const bool bUseSecond = SecondError < FirstError || (bForceFour && SecondError == FirstError);
+	FColorEndpoints Endpoints = bUseSecond ? Second : First;
+	DWORD Selectors = bUseSecond ? SecondSelectors : FirstSelectors;
 
-	WORD PartitionEndpoints[2];
-	DWORD PartitionSelectors;
-	FitPartitionedColorBlock(Pixels, PartitionEndpoints);
-	const DOUBLE PartitionError = ColorRampError(Pixels, PartitionEndpoints, PartitionSelectors);
-	if (PartitionError <= PrincipalError)
+	if (Endpoints.Packed[0] == Endpoints.Packed[1])
 	{
-		Endpoints[0] = PartitionEndpoints[0];
-		Endpoints[1] = PartitionEndpoints[1];
-		Selectors = PartitionSelectors;
-	}
-
-	if (Endpoints[0] == Endpoints[1])
-	{
-		++Endpoints[0];
+		++Endpoints.Packed[0];
 		Selectors = OddSelectorBits;
 	}
-	if (Endpoints[0] < Endpoints[1])
+	const UBOOL bThreeColor = Endpoints.Ramp == EColorRamp::Three;
+	const UBOOL bSwap = (Endpoints.Packed[0] < Endpoints.Packed[1]) != bThreeColor;
+	if (bSwap)
 	{
-		Exchange(Endpoints[0], Endpoints[1]);
-		Selectors ^= OddSelectorBits;
+		Exchange(Endpoints.Packed[0], Endpoints.Packed[1]);
 	}
 
-	Dest[0] = BYTE(Endpoints[0]);
-	Dest[1] = BYTE(Endpoints[0] >> 8);
-	Dest[2] = BYTE(Endpoints[1]);
-	Dest[3] = BYTE(Endpoints[1] >> 8);
-	for (INT ByteIndex = 0; ByteIndex < 4; ++ByteIndex)
+	Dest[0] = BYTE(Endpoints.Packed[0]);
+	Dest[1] = BYTE(Endpoints.Packed[0] >> 8);
+	Dest[2] = BYTE(Endpoints.Packed[1]);
+	Dest[3] = BYTE(Endpoints.Packed[1] >> 8);
+	// The legacy packed color selectors extend the right and bottom edge
+	// after fitting; interpolated alpha leaves those wire slots zero.
+	for (INT Y = 0; Y < BlockSide; ++Y)
 	{
-		Dest[4 + ByteIndex] = BYTE(Selectors >> (8 * ByteIndex));
+		BYTE Row = 0;
+		for (INT X = 0; X < BlockSide; ++X)
+		{
+			// These padding slots are left at index 3 by the 1x1 and 2x2 wire layouts.
+			const bool bUntouchedTail = Block.Width == Block.Height && Y >= Block.Height
+				&& Block.Width < BlockSide && X == Block.Width - 1;
+			if (bUntouchedTail)
+			{
+				Row |= BYTE(3 << (2 * X));
+				continue;
+			}
+			const INT Texel = Min(Y, Block.Height - 1) * Block.Width + Min(X, Block.Width - 1);
+			DWORD Selector = (Selectors >> (2 * Texel)) & 3;
+			if (bSwap && (!bThreeColor || Selector < 2))
+			{
+				Selector ^= 1;
+			}
+			Row |= BYTE(Selector << (2 * X));
+		}
+		Dest[4 + Y] = Row;
+	}
+}
+
+void EncodeExplicitAlphaBlock(const FDxtBlock& Block, BYTE* Dest)
+{
+	appMemzero(Dest, AlphaBlockBytes);
+	for (INT Y = 0; Y < Block.Height; ++Y)
+	{
+		for (INT X = 0; X < Block.Width; ++X)
+		{
+			constexpr INT NibbleMaximum = 15;
+			const INT Texel = Y * Block.Width + X;
+			const INT Alpha = Clamp(INT(DOUBLE(Block.Pixels[Texel].A) * NibbleMaximum + 0.5), 0, NibbleMaximum);
+			Dest[Y * (BlockSide / 2) + X / 2] |= BYTE(Alpha << (4 * (X & 1)));
+		}
+	}
+}
+
+template<class FReadPixel>
+void EncodeDxtSurface(FReadPixel ReadPixel, INT SizeX, INT SizeY, EPixelFormat Format, TArray<BYTE>& Encoded)
+{
+	const INT BlocksX = (SizeX + BlockSide - 1) / BlockSide;
+	const INT BlocksY = (SizeY + BlockSide - 1) / BlockSide;
+	const INT BlockBytes = Format == PF_DXT1 ? ColorBlockBytes : AlphaBlockBytes + ColorBlockBytes;
+	Encoded.Empty(BlocksX * BlocksY * BlockBytes);
+	Encoded.Add(BlocksX * BlocksY * BlockBytes);
+	BYTE* Dest = Encoded.GetData();
+	for (INT Y = 0; Y < SizeY; Y += BlockSide)
+	{
+		for (INT X = 0; X < SizeX; X += BlockSide)
+		{
+			FDxtBlock Block;
+			Block.Width = Min(BlockSide, SizeX - X);
+			Block.Height = Min(BlockSide, SizeY - Y);
+			for (INT Row = 0; Row < Block.Height; ++Row)
+			{
+				for (INT Column = 0; Column < Block.Width; ++Column)
+				{
+					Block.Pixels[Row * Block.Width + Column] = ReadPixel((Y + Row) * SizeX + X + Column);
+				}
+			}
+
+			if (Format == PF_DXT1)
+			{
+				EncodeColorBlock(Block, FALSE, Dest);
+			}
+			else
+			{
+				if (Format == PF_DXT3)
+				{
+					EncodeExplicitAlphaBlock(Block, Dest);
+				}
+				else
+				{
+					EncodeAlphaBlock(Block, Dest);
+				}
+				EncodeColorBlock(Block, TRUE, Dest + AlphaBlockBytes);
+			}
+			Dest += BlockBytes;
+		}
 	}
 }
 }
 
+void UE3::RetailTextureCompression::EncodeDxtMip(const FColor* Pixels, INT SizeX, INT SizeY,
+	EPixelFormat Format, TArray<BYTE>& Encoded)
+{
+	const auto IsDxtExtent = [](INT Extent)
+	{
+		return Extent == 1 || Extent == 2 || (Extent >= BlockSide && Extent % BlockSide == 0);
+	};
+	check(IsDxtExtent(SizeX) && IsDxtExtent(SizeY));
+	check(Format == PF_DXT1 || Format == PF_DXT3 || Format == PF_DXT5);
+	EncodeDxtSurface([Pixels](INT Index)
+	{
+		const FColor& Pixel = Pixels[Index];
+		constexpr FLOAT ByteMaximum = 255.0f;
+		return FLinearColor(FLOAT(Pixel.R) / ByteMaximum, FLOAT(Pixel.G) / ByteMaximum,
+			FLOAT(Pixel.B) / ByteMaximum, FLOAT(Pixel.A) / ByteMaximum);
+	}, SizeX, SizeY, Format, Encoded);
+}
 
 void UE3::RetailTextureCompression::EncodeLinearDxt5Mip(const FLinearColor* Pixels,
 	INT SizeX, INT SizeY, TArray<BYTE>& Encoded)
 {
-	constexpr INT Side = 4;
-	constexpr INT AlphaBlockBytes = 8;
-	constexpr INT BlockBytes = 16;
-	static_assert(BlockTexelCount == Side * Side);
-	check(SizeX > 0 && SizeY > 0 && SizeX % Side == 0 && SizeY % Side == 0);
-	const INT Start = Encoded.Add((SizeX / Side) * (SizeY / Side) * BlockBytes);
-	BYTE* Dest = Encoded.GetData() + Start;
-	for (INT Y = 0; Y < SizeY; Y += Side)
-	{
-		for (INT X = 0; X < SizeX; X += Side)
-		{
-			FLinearColor Block[BlockTexelCount];
-			FLOAT Alpha[BlockTexelCount];
-			for (INT Row = 0; Row < Side; ++Row)
-			{
-				for (INT Column = 0; Column < Side; ++Column)
-				{
-					const INT Index = Row * Side + Column;
-					Block[Index] = Pixels[(Y + Row) * SizeX + X + Column];
-					Alpha[Index] = Block[Index].A;
-				}
-			}
-			EncodeAlphaBlock(Alpha, Dest);
-			EncodeColorBlock(Block, Dest + AlphaBlockBytes);
-			Dest += BlockBytes;
-		}
-	}
+	check(SizeX % BlockSide == 0 && SizeY % BlockSide == 0 && SizeX > 0 && SizeY > 0);
+	EncodeDxtSurface([Pixels](INT Index) { return Pixels[Index]; }, SizeX, SizeY, PF_DXT5, Encoded);
 }
 #endif

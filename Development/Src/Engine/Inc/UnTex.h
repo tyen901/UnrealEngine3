@@ -46,7 +46,7 @@ namespace UE3::RetailTextureCompression
 {
 	/** Writes one natively encoded BC1/BC2/BC3 mip, without a DDS container. */
 	void EncodeDxtMip(const FColor* Pixels, INT SizeX, INT SizeY, EPixelFormat Format,
-		UBOOL bSRGB, UBOOL bNormalMap, TArray<BYTE>& Encoded);
+		TArray<BYTE>& Encoded);
 
 #if UE3_RETAIL_TD
 	/** Writes a single linear-DXT5 surface into a DDS stream for the Windows compatibility assessment. */

@@ -25,6 +25,10 @@
 #include "EnginePhysicsClasses.h"
 #include "UnSkeletalRenderCPUSkin.h"
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include <xmmintrin.h>
+#endif
+
 #if XBOX
 	#include "UnSkeletalRenderCPUXe.h"
 #endif
@@ -92,7 +96,9 @@ static void SetSkinVertexStreams(VertexFactoryType& Factory, FVertexBuffer& Buff
 }
 
 /** optimized skinning */
-#if DEBUG_CPU_SKINNING
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static FORCEINLINE void SkinVertices(FFinalSkinVertex* DestVertex, const FSkinningBone* ReferenceToLocal, INT LODIndex, FStaticLODModel& LOD, TArray<FActiveMorph>& ActiveMorphs);
+#elif DEBUG_CPU_SKINNING
 
 template<typename VertexType>
 static void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone* ReferenceToLocal, INT LODIndex, FStaticLODModel& LOD, TArray<FActiveMorph>& ActiveMorphs
@@ -648,24 +654,20 @@ void FSkeletalMeshObjectCPUSkin::CacheVertices(INT LODIndex, UBOOL bForce, UBOOL
 		if (DestVertex)
 		{
 			SCOPE_CYCLE_COUNTER(STAT_SkinningTime);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			SkinVertices(DestVertex, ReferenceToLocal, DynamicData->LODIndex, LOD, DynamicData->ActiveMorphs);
+#else
 			if (LOD.VertexBufferGPUSkin.GetUseFullPrecisionUVs())
 			{
 				// do actual skinning
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-				SkinVertices<TGPUSkinVertexFloat32Uvs<> >(DestVertex, ReferenceToLocal, DynamicData->LODIndex, LOD, DynamicData->ActiveMorphs);
-#else
 				SkinVertices< TGPUSkinVertexFloat32Uvs<> >( DestVertex, ReferenceToLocal, DynamicData->LODIndex, LOD, DynamicData->ActiveMorphs, MeshLODInfo.bUseInstancedVertexInfluences, MeshLOD.VertexInfluenceBuffer.Influences, MeshLODInfo.InstanceWeightUsage == IWU_FullSwap);
-#endif
 			}
 			else
 			{
 				// do actual skinning
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-				SkinVertices<TGPUSkinVertexFloat16Uvs<> >(DestVertex, ReferenceToLocal, DynamicData->LODIndex, LOD, DynamicData->ActiveMorphs);
-#else
 				SkinVertices< TGPUSkinVertexFloat16Uvs<> >( DestVertex, ReferenceToLocal, DynamicData->LODIndex, LOD, DynamicData->ActiveMorphs, MeshLODInfo.bUseInstancedVertexInfluences, MeshLOD.VertexInfluenceBuffer.Influences, MeshLODInfo.InstanceWeightUsage == IWU_FullSwap );
-#endif
 			}
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 			if (RenderColorMode!=ESCRM_None)
@@ -1598,7 +1600,61 @@ const VectorRegister		VECTOR_0001				= { 0.f, 0.f, 0.f, 1.f };
 
 
 
-#if DEBUG_CPU_SKINNING
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+struct FRetailCPUSkinVertex
+{
+	const FGPUSkinVertexBase* Source;
+	FVector Position;
+	FPackedNormal TangentX;
+	FPackedNormal TangentZ;
+};
+
+FORCEINLINE FRetailCPUSkinVertex ReadRetailCPUSkinVertex(const FSkeletalMeshVertexBuffer& Vertices,
+	INT VertexIndex, INT BaseVertexIndex, INT LODIndex, const TArray<FActiveMorph>& ActiveMorphs,
+	TArray<INT>& MorphVertexIndices, UBOOL bApplyMorphs)
+{
+	const FGPUSkinVertexBase* Source = Vertices.GetVertexPtr(VertexIndex);
+	PREFETCH_NEXT_CACHE_LINE(Source);
+	FRetailCPUSkinVertex Result = { Source, Vertices.GetVertexPosition(Source), Source->TangentX, Source->TangentZ };
+	if (!bApplyMorphs)
+	{
+		return Result;
+	}
+
+	for (INT MorphIndex = 0; MorphIndex < MorphVertexIndices.Num(); ++MorphIndex)
+	{
+		INT& Next = MorphVertexIndices(MorphIndex);
+		if (Next == INDEX_NONE)
+		{
+			continue;
+		}
+		const FActiveMorph& Active = ActiveMorphs(MorphIndex);
+		const FMorphTargetLODModel& Model = Active.Target->MorphLODModels(LODIndex);
+		if (Model.Vertices.IsValidIndex(Next) && Model.Vertices(Next).SourceIdx == BaseVertexIndex)
+		{
+			const FMorphTargetVertex& Delta = Model.Vertices(Next++);
+			Result.Position += Delta.PositionDelta * Active.Weight;
+			const FVector Normal = FVector(Result.TangentZ) + FVector(Delta.TangentZDelta) * Min(Active.Weight, 1.0f);
+			Result.TangentZ = Normal.UnsafeNormal();
+		}
+	}
+
+	// Rebuild the actual pre-skin basis and hand its sign to LocalVertexFactory.
+	const FVector Normal(Result.TangentZ);
+	FVector Tangent(Result.TangentX);
+	const FLOAT AlongNormal = (Tangent.X * Normal.X + Tangent.Z * Normal.Z) + Tangent.Y * Normal.Y;
+	Tangent -= Normal * AlongNormal;
+	Tangent.Normalize();
+	Result.TangentX = Tangent;
+	Result.TangentZ.Vector.W = GetBasisDeterminantSign(Tangent, Normal ^ Tangent, Normal) < 0.0f ? 0 : 255;
+	return Result;
+}
+}
+
+static FORCEINLINE void SkinVertices(FFinalSkinVertex* DestVertex, const FSkinningBone* ReferenceToLocal, INT LODIndex, FStaticLODModel& LOD, TArray<FActiveMorph>& ActiveMorphs)
+#elif DEBUG_CPU_SKINNING
 template<typename VertexType>
 void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone* ReferenceToLocal, INT LODIndex, FStaticLODModel& LOD, TArray<FActiveMorph>& ActiveMorphs
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -1614,8 +1670,13 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 	)
 #endif
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const DWORD StatusRegister = _mm_getcsr();
+	_mm_setcsr(StatusRegister | _MM_ROUND_TOWARD_ZERO);
+#else
 	DWORD StatusRegister = VectorGetControlRegister();
 	VectorSetControlRegister( StatusRegister | VECTOR_ROUND_TOWARD_ZERO );
+#endif
 
 	TArray<INT> MorphVertIndices;
 	UINT NumValidMorphs = GetMorphVertexIndices(ActiveMorphs,LODIndex,MorphVertIndices);
@@ -1627,9 +1688,11 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 	}
 
 	INT CurBaseVertIdx = 0;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// VertexCopy for morph. Need to allocate right struct
 	// To avoid re-allocation, create 2 statics, and assign right struct
 	VertexType  VertexCopy;
+#endif
 
 	const INT RigidInfluenceIndex = SkinningTools::GetRigidInfluenceIndex();
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -1679,7 +1742,9 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 		INC_DWORD_STAT_BY(STAT_CPUSkinVertices,Chunk.GetNumRigidVertices());
 		INC_DWORD_STAT_BY(STAT_CPUSkinVertices,Chunk.GetNumSoftVertices());
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		VertexType* SrcRigidVertex = NULL;
+#endif
 		if (Chunk.GetNumRigidVertices() > 0)
 		{
 			// Prefetch first vertex
@@ -1689,6 +1754,10 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 		for(INT VertexIndex = VertexBufferBaseIndex;VertexIndex < Chunk.GetNumRigidVertices();VertexIndex++,DestVertex++)
 		{
 			INT VertexBufferIndex = Chunk.GetRigidVertexBufferIndex() + VertexIndex;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			const FRetailCPUSkinVertex MorphedVertex = ReadRetailCPUSkinVertex(LOD.VertexBufferGPUSkin,
+				VertexBufferIndex, CurBaseVertIdx, LODIndex, ActiveMorphs, MorphVertIndices, NumValidMorphs != 0);
+#else
 			SrcRigidVertex = (VertexType*)LOD.VertexBufferGPUSkin.GetVertexPtr(VertexBufferIndex);
 			PREFETCH_NEXT_CACHE_LINE( SrcRigidVertex );	// Prefetch next vertices
 			VertexType* MorphedVertex = SrcRigidVertex;
@@ -1697,17 +1766,24 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 				MorphedVertex = &VertexCopy;
 				UpdateMorphedVertex<VertexType>( &LOD.VertexBufferGPUSkin, ActiveMorphs, *MorphedVertex, *SrcRigidVertex, CurBaseVertIdx, LODIndex, MorphVertIndices );
 			}
+#endif
 
 			VectorRegister SrcNormals[3];
 			VectorRegister DstNormals[3];
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			SrcNormals[0] = VectorLoadFloat3_W1(&MorphedVertex.Position);
+			SrcNormals[1] = Unpack3(&MorphedVertex.TangentX.Vector.Packed);
+			SrcNormals[2] = Unpack4(&MorphedVertex.TangentZ.Vector.Packed);
+#else
 			const FVector VertexPosition = LOD.VertexBufferGPUSkin.GetVertexPosition(MorphedVertex);
 			SrcNormals[0] = VectorLoadFloat3_W1( &VertexPosition );
 			SrcNormals[1] = Unpack3( &MorphedVertex->TangentX.Vector.Packed );
 			SrcNormals[2] = Unpack4( &MorphedVertex->TangentZ.Vector.Packed );
+#endif
 			VectorResetFloatRegisters(); // Need to call this to be able to use regular floating point registers again after Unpack().
 			
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			const BYTE BoneIndex = MorphedVertex->InfluenceBones[RigidInfluenceIndex];
+			const BYTE BoneIndex = MorphedVertex.Source->InfluenceBones[RigidInfluenceIndex];
 #else
 			BYTE BoneIndex;
 			if (bUseBoneInfluences)
@@ -1756,7 +1832,9 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 			CurBaseVertIdx++;
 		}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		VertexType* SrcSoftVertex = NULL;
+#endif
 		if (Chunk.GetNumSoftVertices() > 0)
 		{
 			// Prefetch first vertex
@@ -1765,6 +1843,10 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 		for(INT VertexIndex = VertexBufferBaseIndex;VertexIndex < Chunk.GetNumSoftVertices();VertexIndex++,DestVertex++)
 		{
 			const INT VertexBufferIndex = Chunk.GetSoftVertexBufferIndex() + VertexIndex;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			const FRetailCPUSkinVertex MorphedVertex = ReadRetailCPUSkinVertex(LOD.VertexBufferGPUSkin,
+				VertexBufferIndex, CurBaseVertIdx, LODIndex, ActiveMorphs, MorphVertIndices, NumValidMorphs != 0);
+#else
 			SrcSoftVertex = (VertexType*)LOD.VertexBufferGPUSkin.GetVertexPtr(VertexBufferIndex);
 			PREFETCH_NEXT_CACHE_LINE( SrcSoftVertex );	// Prefetch next vertices
 			VertexType* MorphedVertex = SrcSoftVertex;
@@ -1773,10 +1855,11 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 				MorphedVertex = &VertexCopy;
 				UpdateMorphedVertex<VertexType>( &LOD.VertexBufferGPUSkin, ActiveMorphs, *MorphedVertex, *SrcSoftVertex, CurBaseVertIdx, LODIndex, MorphVertIndices );
 			}
+#endif
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-			const BYTE* RESTRICT BoneIndices = MorphedVertex->InfluenceBones;
-			const BYTE* RESTRICT BoneWeights = MorphedVertex->InfluenceWeights;
+			const BYTE* RESTRICT BoneIndices = MorphedVertex.Source->InfluenceBones;
+			const BYTE* RESTRICT BoneWeights = MorphedVertex.Source->InfluenceWeights;
 #else
 			const BYTE* RESTRICT BoneIndices;
 			const BYTE* RESTRICT BoneWeights;
@@ -1794,10 +1877,16 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 #endif
 			static VectorRegister	SrcNormals[3];
 			VectorRegister			DstNormals[3];
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			SrcNormals[0] = VectorLoadFloat3_W1(&MorphedVertex.Position);
+			SrcNormals[1] = Unpack3(&MorphedVertex.TangentX.Vector.Packed);
+			SrcNormals[2] = Unpack4(&MorphedVertex.TangentZ.Vector.Packed);
+#else
 			const FVector VertexPosition = LOD.VertexBufferGPUSkin.GetVertexPosition(MorphedVertex);
 			SrcNormals[0] = VectorLoadFloat3_W1( &VertexPosition );
 			SrcNormals[1] = Unpack3( &MorphedVertex->TangentX.Vector.Packed );
 			SrcNormals[2] = Unpack4( &MorphedVertex->TangentZ.Vector.Packed );
+#endif
 			VectorRegister Weights = VectorMultiply( VectorLoadByte4(BoneWeights), VECTOR_INV_255 );
 			VectorResetFloatRegisters(); // Need to call this to be able to use regular floating point registers again after Unpack and VectorLoadByte4.
 
@@ -1954,13 +2043,21 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 			N_xxxx = VectorReplicate( SrcNormals[1], 0 );
 			N_yyyy = VectorReplicate( SrcNormals[1], 1 );
 			N_zzzz = VectorReplicate( SrcNormals[1], 2 );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			DstNormals[1] = VectorMultiplyAdd(N_xxxx, M00, VectorMultiplyAdd(N_yyyy, M10, VectorMultiply(N_zzzz, M20)));
+#else
 			DstNormals[1] = VectorNormalize(VectorMultiplyAdd( N_xxxx, M00, VectorMultiplyAdd( N_yyyy, M10, VectorMultiply( N_zzzz, M20 ) ) ));
+#endif
 
 			N_xxxx = VectorReplicate( SrcNormals[2], 0 );
 			N_yyyy = VectorReplicate( SrcNormals[2], 1 );
 			N_zzzz = VectorReplicate( SrcNormals[2], 2 );
 			DstNormals[2] = VectorZero();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			DstNormals[2] = VectorMultiplyAdd(N_xxxx, M00, VectorMultiplyAdd(N_yyyy, M10, VectorMultiply(N_zzzz, M20)));
+#else
 			DstNormals[2] = VectorNormalize(VectorMultiplyAdd( N_xxxx, M00, VectorMultiplyAdd( N_yyyy, M10, VectorMultiply( N_zzzz, M20 ) ) ));
+#endif
 
 
 			// carry over the W component (sign of basis determinant) 
@@ -1980,7 +2077,11 @@ FORCEINLINE void SkinVertices( FFinalSkinVertex* DestVertex, const FSkinningBone
 		}
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	_mm_setcsr(StatusRegister);
+#else
 	VectorSetControlRegister( StatusRegister );
+#endif
 }
 
 /**
