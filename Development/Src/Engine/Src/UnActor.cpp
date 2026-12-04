@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "UnNet.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 #include "EngineAIClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineSequenceClassesProfile.h"
@@ -893,6 +896,72 @@ INT* APlayerReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirem
 	return Ptr;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindGameReplicationInfoNative(const TCHAR* Name)
+{
+	static const Native OnSameTeam = static_cast<Native>(&AGameReplicationInfo::execOnSameTeam);
+	return appStrcmp(Name, TEXT("intAGameReplicationInfoexecOnSameTeam")) == 0 ? &OnSameTeam : NULL;
+}
+}
+
+void InitializeRetailGameReplicationInfoRegistrant(INT& Lookup)
+{
+	AGameReplicationInfo::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindGameReplicationInfoNative);
+}
+
+INT* AGameReplicationInfo::GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel)
+{
+	Ptr = Super::GetOptimizedRepList(Recent, Retire, Ptr, Map, Channel);
+	if (Role != ROLE_Authority || !bNetDirty)
+	{
+		return Ptr;
+	}
+
+	AGameReplicationInfo* Previous = reinterpret_cast<AGameReplicationInfo*>(Recent);
+
+#define REPLICATE_CHANGED(Field) \
+	if (NEQ(Field, Previous->Field, Map, Channel)) \
+	{ \
+		static UProperty* Property = GetReplicatedProperty(StaticClass(), StaticClass(), TEXT(#Field)); \
+		*Ptr++ = Property->RepIndex; \
+	}
+
+	REPLICATE_CHANGED(bStopCountDown);
+	REPLICATE_CHANGED(bMatchHasBegun);
+	REPLICATE_CHANGED(bMatchIsOver);
+	REPLICATE_CHANGED(Winner);
+	REPLICATE_CHANGED(MatchID);
+
+	if (bNetInitial)
+	{
+		REPLICATE_CHANGED(GameClass);
+		REPLICATE_CHANGED(RemainingTime);
+		REPLICATE_CHANGED(ElapsedTime);
+		REPLICATE_CHANGED(ServerName);
+		REPLICATE_CHANGED(ShortName);
+		REPLICATE_CHANGED(AdminName);
+		REPLICATE_CHANGED(AdminEmail);
+		REPLICATE_CHANGED(ServerRegion);
+		REPLICATE_CHANGED(MessageOfTheDay);
+		REPLICATE_CHANGED(GoalScore);
+		REPLICATE_CHANGED(TimeLimit);
+		REPLICATE_CHANGED(MaxLives);
+		REPLICATE_CHANGED(bTrackStats);
+		REPLICATE_CHANGED(bIsArbitrated);
+		Previous->RemainingMinute = RemainingMinute;
+	}
+	else
+	{
+		REPLICATE_CHANGED(RemainingMinute);
+	}
+#undef REPLICATE_CHANGED
+
+	return Ptr;
+}
+#else
 INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {
 	checkSlow(StaticClass()->ClassFlags & CLASS_NativeReplication);
@@ -925,6 +994,7 @@ INT* AGameReplicationInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetiremen
 
 	return Ptr;
 }
+#endif
 
 INT* ATeamInfo::GetOptimizedRepList( BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel )
 {

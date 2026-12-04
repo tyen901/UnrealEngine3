@@ -422,7 +422,7 @@ struct FURL;
 #include "EnginePawnClasses.h"
 #include "EngineLightClasses.h"
 #include "EngineSkeletalMeshClasses.h"
-#include "EngineReplicationInfoClasses.h"
+#include "EngineReplicationInfoClassesProfile.h"
 #include "UnLightMap.h"						// Light-maps.
 #include "UnShadowMap.h"					// Shadow-maps.
 #include "UnModel.h"						// Model class.
