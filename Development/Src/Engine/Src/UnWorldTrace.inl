@@ -20,7 +20,7 @@ static_assert(offsetof(FCheckResult, LevelIndex) == 0x40);
 static_assert(offsetof(FCheckResult, bStartPenetrating) == 0x44);
 static_assert(offsetof(FCheckResult, bCloseAndParallel) == 0x48);
 
-static UPhysicalMaterial* ResolveLineHitPhysicalMaterial(const FCheckResult& Hit)
+UPhysicalMaterial* DetermineCorrectPhysicalMaterial(const FCheckResult& Hit)
 {
 	if (Hit.Component && Hit.Component->PhysMaterialOverride)
 	{
@@ -98,11 +98,7 @@ UBOOL UWorld::SingleLineCheck
 	{
 		Hit = *FirstHit;
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-		Hit.PhysMaterial = ResolveLineHitPhysicalMaterial(Hit);
-#else
-		Hit.PhysMaterial = DetermineCorrectPhysicalMaterial( Hit );
-#endif
+		Hit.PhysMaterial = DetermineCorrectPhysicalMaterial(Hit);
 
 		Hit.Material = Hit.Material ? Hit.Material->GetMaterial() : NULL;
 	}

@@ -1502,7 +1502,7 @@ enum ESplitScreenType
 #define UCONST_ACTORMAXSTEPHEIGHT 35.0
 #define UCONST_MINFLOORZ 0.7
 #define UCONST_REP_RBLOCATION_ERROR_TOLERANCE_SQ 16.0f
-#define UCONST_TRACEFLAG_ForceController 16
+#define UCONST_TRACEFLAG_AIBlocking 16
 #define UCONST_TRACEFLAG_Blocking 8
 #define UCONST_TRACEFLAG_SkipMovers 4
 #define UCONST_TRACEFLAG_PhysicsVolumes 2
@@ -3205,7 +3205,6 @@ public:
     DECLARE_FUNCTION(execTraceComponent);
     DECLARE_FUNCTION(execPointCheckComponent);
     DECLARE_FUNCTION(execFastTrace);
-    DECLARE_FUNCTION(execTraceAllPhysicsAssetInteractions);
     DECLARE_FUNCTION(execFindSpot)
     {
         P_GET_STRUCT(FVector,BoxExtent);
@@ -21375,7 +21374,6 @@ AUTOGENERATE_FUNCTION(AActor,-1,execGetComponentsBoundingBox);
 AUTOGENERATE_FUNCTION(AActor,-1,execIsOverlapping);
 AUTOGENERATE_FUNCTION(AActor,-1,execContainsPoint);
 AUTOGENERATE_FUNCTION(AActor,-1,execFindSpot);
-AUTOGENERATE_FUNCTION(AActor,-1,execTraceAllPhysicsAssetInteractions);
 AUTOGENERATE_FUNCTION(AActor,548,execFastTrace);
 AUTOGENERATE_FUNCTION(AActor,-1,execPointCheckComponent);
 AUTOGENERATE_FUNCTION(AActor,-1,execTraceComponent);
@@ -22277,7 +22275,6 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execIsOverlapping)
 	MAP_NATIVE(AActor, execContainsPoint)
 	MAP_NATIVE(AActor, execFindSpot)
-	MAP_NATIVE(AActor, execTraceAllPhysicsAssetInteractions)
 	MAP_NATIVE(AActor, execFastTrace)
 	MAP_NATIVE(AActor, execPointCheckComponent)
 	MAP_NATIVE(AActor, execTraceComponent)

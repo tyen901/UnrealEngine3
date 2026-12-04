@@ -169,6 +169,7 @@ FRBCollisionChannelContainer::FRBCollisionChannelContainer(INT)
  * are getting it from the Environment.
  *
  **/
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UPhysicalMaterial* DetermineCorrectPhysicalMaterial( const FCheckResult& HitData )
 {
 	check(GEngine->DefaultPhysMaterial);
@@ -208,3 +209,4 @@ UPhysicalMaterial* DetermineCorrectPhysicalMaterial( const FCheckResult& HitData
 
 	return GEngine->DefaultPhysMaterial;
 }
+#endif

@@ -343,7 +343,11 @@ enum ETraceFlags
 	TRACE_ComplexCollision		= 0x20000, // Ignore simple collision on static meshes and always do per poly
 	TRACE_AllComponents			= 0x40000, // Don't discard collision results of actors that have already been tagged.  Currently adhered to only by ActorOverlapCheck.
 	TRACE_Accurate				= 0x80000, // Don't do the legacy pullback by an arbitrary amount of collision results
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TRACE_AIBlocking			= 0x100000, // Retail Actor.Trace AI-blocking query.
+#else
 	TRACE_MoveIgnoresDestruction= 0x100000, // Skip collision with dynamic rigid bodies
+#endif
 
 	// Combinations.
 	TRACE_Hash					= TRACE_Pawns	|	TRACE_Movers |	TRACE_Volumes	|	TRACE_Others			|	TRACE_Terrain	|	TRACE_LevelGeometry,

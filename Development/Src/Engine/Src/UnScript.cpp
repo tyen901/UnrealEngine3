@@ -797,6 +797,23 @@ void AActor::execSetZone(FFrame& Stack, RESULT_DECL)
 // Line tracing //
 //////////////////
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(FTraceHitInfo) == 0x1c);
+static_assert(offsetof(FTraceHitInfo, PhysMaterial) == 0x04);
+static_assert(offsetof(FTraceHitInfo, BoneName) == 0x10);
+static_assert(offsetof(FTraceHitInfo, HitComponent) == 0x18);
+#endif
+
+static void PopulateTraceHitInfo(const FCheckResult& Hit, FTraceHitInfo& HitInfo)
+{
+	HitInfo.PhysMaterial = DetermineCorrectPhysicalMaterial(Hit);
+	HitInfo.Material = Hit.Material ? Hit.Material->GetMaterial() : NULL;
+	HitInfo.Item = Hit.Item;
+	HitInfo.LevelIndex = Hit.LevelIndex;
+	HitInfo.BoneName = Hit.BoneName;
+	HitInfo.HitComponent = Hit.Component;
+}
+
 void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_VECTOR_REF(HitLocation);
@@ -838,16 +855,23 @@ void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 		TraceFlags -= TRACE_Movers;
 	}
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	if( bMoveIgnoresDestruction )
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (ExtraTraceFlags & UCONST_TRACEFLAG_AIBlocking)
+	{
+		TraceFlags |= TRACE_AIBlocking;
+	}
+#else
+	if (bMoveIgnoresDestruction)
 	{
 		TraceFlags |= TRACE_MoveIgnoresDestruction;
 	}
 #endif
- 
+
 
 	AActor* TraceActor = this;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (!(ExtraTraceFlags & UCONST_TRACEFLAG_ForceController))
+#endif
 	{
 		AController* C = GetAController();
 		if (C != NULL && C->Pawn != NULL)
@@ -866,14 +890,7 @@ void AActor::execTrace( FFrame& Stack, RESULT_DECL )
 
 	if(pHitInfo)
 	{
-		HitInfo.PhysMaterial = DetermineCorrectPhysicalMaterial(Hit);
-
-		HitInfo.Material = Hit.Material ? Hit.Material->GetMaterial() : NULL;
-
-		HitInfo.Item = Hit.Item;
-		HitInfo.LevelIndex = Hit.LevelIndex;
-		HitInfo.BoneName = Hit.BoneName;
-		HitInfo.HitComponent = Hit.Component;
+		PopulateTraceHitInfo(Hit, HitInfo);
 	}
 }
 
@@ -887,7 +904,9 @@ void AActor::execTraceComponent( FFrame& Stack, RESULT_DECL )
 	P_GET_VECTOR_OPTX(TraceStart,Location);
 	P_GET_VECTOR_OPTX(TraceExtent,FVector(0,0,0));
 	P_GET_STRUCT_OPTX_REF(FTraceHitInfo, HitInfo, FTraceHitInfo());
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	P_GET_UBOOL_OPTX(bComplexCollision,FALSE);
+#endif
 	P_FINISH;
 
 	UBOOL bNoHit = TRUE;
@@ -898,10 +917,12 @@ void AActor::execTraceComponent( FFrame& Stack, RESULT_DECL )
 	if( InComponent != NULL && InComponent->IsAttached() )
 	{
 		DWORD TraceFlags = TRACE_AllBlocking;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (bComplexCollision)
 		{
 			TraceFlags |= TRACE_ComplexCollision;
 		}
+#endif
 		bNoHit = InComponent->LineCheck(Hit, TraceEnd, TraceStart, TraceExtent, TraceFlags);
 
 		HitLocation      = Hit.Location;
@@ -909,14 +930,7 @@ void AActor::execTraceComponent( FFrame& Stack, RESULT_DECL )
 
 		if(pHitInfo)
 		{
-			HitInfo.PhysMaterial = DetermineCorrectPhysicalMaterial(Hit);
-
-			HitInfo.Material = Hit.Material ? Hit.Material->GetMaterial() : NULL;
-
-			HitInfo.Item = Hit.Item;
-			HitInfo.LevelIndex = Hit.LevelIndex;
-			HitInfo.BoneName = Hit.BoneName;
-			HitInfo.HitComponent = Hit.Component;
+			PopulateTraceHitInfo(Hit, HitInfo);
 		}
 	}
 
@@ -967,6 +981,7 @@ void AActor::execFastTrace( FFrame& Stack, RESULT_DECL )
 	*(DWORD*)Result = !Hit.Actor;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void AActor::execTraceAllPhysicsAssetInteractions( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_OBJECT( USkeletalMeshComponent, SkelMeshComp );
@@ -992,13 +1007,7 @@ void AActor::execTraceAllPhysicsAssetInteractions( FFrame& Stack, RESULT_DECL )
 			out_Hits(Idx).HitLocation = TempResult->Location;
 			out_Hits(Idx).HitNormal	  = TempResult->Normal;
 
-			out_Hits(Idx).HitInfo.PhysMaterial	= DetermineCorrectPhysicalMaterial(*TempResult);
-			out_Hits(Idx).HitInfo.Material		= TempResult->Material ? TempResult->Material->GetMaterial() : NULL;
-
-			out_Hits(Idx).HitInfo.Item			= TempResult->Item;
-			out_Hits(Idx).HitInfo.LevelIndex	= TempResult->LevelIndex;
-			out_Hits(Idx).HitInfo.BoneName		= TempResult->BoneName;
-			out_Hits(Idx).HitInfo.HitComponent	= TempResult->Component;
+			PopulateTraceHitInfo(*TempResult, out_Hits(Idx).HitInfo);
 
 			bResult = TRUE;
 		}
@@ -1009,6 +1018,7 @@ void AActor::execTraceAllPhysicsAssetInteractions( FFrame& Stack, RESULT_DECL )
 
 	*(DWORD*)Result = bResult;
 }
+#endif
 
 ///////////////////////
 // Spawn and Destroy //
@@ -1345,14 +1355,7 @@ void AActor::execTraceActors( FFrame& Stack, RESULT_DECL )
 				HitNormal   = Hit->Normal;
 				if(pHitInfo)
 				{
-					HitInfo.PhysMaterial = DetermineCorrectPhysicalMaterial(*Hit);
-			
-					HitInfo.Material = Hit->Material ? Hit->Material->GetMaterial() : NULL;
-			
-					HitInfo.Item = Hit->Item;
-					HitInfo.LevelIndex = Hit->LevelIndex;
-					HitInfo.BoneName = Hit->BoneName;
-					HitInfo.HitComponent = Hit->Component;
+					PopulateTraceHitInfo(*Hit, HitInfo);
 				}
 				Hit = Hit->GetNext();
 			}
