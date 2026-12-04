@@ -1290,9 +1290,14 @@ private:
 #if defined(__GNUC__) || NGP
 	// GCC doesn't like operator delete being private
 public:
+#elif defined(__clang__)
+protected:
 #endif
-	// Private delete function so only GC can delete objects.
+	// Keep direct deletion restricted while allowing derived deleting destructors.
 	void operator delete( void* Object, size_t Size );
+#if defined(__clang__) && !defined(__GNUC__) && !NGP
+private:
+#endif
 #endif
 
 	/**

@@ -863,20 +863,19 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc")
-    set(RETAIL_FFMPEG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/FFmpeg/Win32"
-        CACHE PATH "Install prefix for Win32 FFmpeg")
+    set(retail_ffmpeg_root "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/FFmpeg/Win32")
     find_path(retail_ffmpeg_headers NAMES libavformat/avformat.h
-        PATHS "${RETAIL_FFMPEG_ROOT}/include" NO_DEFAULT_PATH NO_CACHE REQUIRED)
+        PATHS "${retail_ffmpeg_root}/include" NO_DEFAULT_PATH NO_CACHE REQUIRED)
     foreach(ffmpeg_spec IN ITEMS avformat:61 avcodec:61 avutil:59 swresample:5)
         string(REPLACE ":" ";" ffmpeg_parts "${ffmpeg_spec}")
         list(GET ffmpeg_parts 0 ffmpeg_lib)
         list(GET ffmpeg_parts 1 ffmpeg_version)
-        set(ffmpeg_dll "${RETAIL_FFMPEG_ROOT}/bin/${ffmpeg_lib}-${ffmpeg_version}.dll")
+        set(ffmpeg_dll "${retail_ffmpeg_root}/bin/${ffmpeg_lib}-${ffmpeg_version}.dll")
         if(NOT EXISTS "${ffmpeg_dll}")
             message(FATAL_ERROR "Missing pinned Win32 FFmpeg runtime: ${ffmpeg_dll}")
         endif()
         find_library(retail_ffmpeg_implib NAMES "${ffmpeg_lib}"
-            PATHS "${RETAIL_FFMPEG_ROOT}/lib" NO_DEFAULT_PATH NO_CACHE REQUIRED)
+            PATHS "${retail_ffmpeg_root}/lib" NO_DEFAULT_PATH NO_CACHE REQUIRED)
         add_library(RetailFFmpeg::${ffmpeg_lib} SHARED IMPORTED)
         set_target_properties(RetailFFmpeg::${ffmpeg_lib} PROPERTIES
             IMPORTED_LOCATION "${ffmpeg_dll}"
