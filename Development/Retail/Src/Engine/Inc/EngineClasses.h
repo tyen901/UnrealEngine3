@@ -13239,77 +13239,30 @@ class AStaticMeshActor : public AStaticMeshActorBase
 public:
     //## BEGIN PROPS StaticMeshActor
     class UStaticMeshComponent* StaticMeshComponent;
-    BITFIELD bDisableAutoBaseOnProcBuilding:1;
-    BITFIELD bProxy:1;
-    BITFIELD bHiddenByProxy:1;
-    BITFIELD OldCastShadow:1;
-    BITFIELD OldAcceptsLights:1;
+    FLOAT LOIProximityDelay;
+    FLOAT LOILookAtDelay;
+    FLOAT LOIMinDuration;
+    FLOAT LOIDistance;
+    FVector LOIDirection;
+    FLOAT LOIAngle;
+    FVector LOIOffset;
+    BITFIELD LOIUse2DDistance:1;
+    BITFIELD bForceSlowGIForAlpha:1;
     SCRIPT_ALIGN;
-#if WITH_EDITORONLY_DATA
-    BYTE OldCollisionType;
-#endif // WITH_EDITORONLY_DATA
-    SCRIPT_ALIGN;
+    TArrayNoInit<FName> LOIGroups;
+    class UTdLOIAddOnStaticMeshActor* TdLOIAddOn;
     //## END PROPS StaticMeshActor
 
     DECLARE_CLASS(AStaticMeshActor,AStaticMeshActorBase,0,Engine)
-	/**
-	 * Function that gets called from within Map_Check to allow this actor to check itself
-	 * for any potential errors and register them with map check dialog.
-	 */
+
+    virtual void PreBeginPlay();
+    virtual void EditorApplyTranslation(const FVector& DeltaTranslation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+    virtual void EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+    virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
+
 #if WITH_EDITOR
-	virtual void CheckForErrors();
-	
-	/** tells this Actor to set its collision for the path building state
-	 * for normally colliding Actors that AI should path through (e.g. doors) or vice versa
-	 * @param bNowPathBuilding - whether we are now building paths
-	 */
-	virtual void SetCollisionForPathBuilding(UBOOL bNowPathBuilding);
-	/**
-	 * Show or hide the actors the proxy actor
-	 *
-	 * @param	bShow		If TRUE, show the actors; if FALSE, hide them
-	 * @param bIncProxyFlag If TRUE, set the flag which indicates this was hidden by the proxy
-	 */
-	void ShowProxy(const UBOOL bShow, const UBOOL bIncProxyFlag);
-
-	/**
-	 * Flag that this mesh is a proxy
-	 */
-	void SetProxy(const UBOOL Proxy);
-
-	/**
-	 * Get whether this is a proxy
-	 */
-	UBOOL IsProxy() const;
-
-	/**
-	 * Flag that this mesh is hidden because we have a proxy in it's place
-	 */
-	void SetHiddenByProxy(const UBOOL HiddenByProxy);
-
-	/**
-	 * Get whether this is a hidden because we have a proxy
-	 */
-	UBOOL IsHiddenByProxy() const;
+    virtual void CheckForErrors();
 #endif
-
-	/** Used to parent this StaticMeshComponent to a base building's low LOD. */
-
-	virtual void PostEditMove( UBOOL bFinished );
-
-protected:
-#if USE_GAMEPLAY_PROFILER
-    /** 
-     * This function actually does the work for the GetProfilerAssetObject and is virtual.  
-     * It should only be called from GetProfilerAssetObject as GetProfilerAssetObject is safe to call on NULL object pointers
-     */
-	virtual UObject* GetProfilerAssetObjectInternal() const;
-#endif
-	/** 
-	 * This function actually does the work for the GetDetailInfo and is virtual.  
-	 * It should only be called from GetDetailedInfo as GetDetailedInfo is safe to call on NULL object pointers
-	 */
-	virtual FString GetDetailedInfoInternal() const;
 };
 
 class AStaticMeshCollectionActor : public AStaticMeshActorBase
@@ -23266,9 +23219,15 @@ VERIFY_CLASS_OFFSET_NODIE(APortalTeleporter,PortalTeleporter,MyMarker)
 VERIFY_CLASS_SIZE_NODIE(APortalTeleporter)
 VERIFY_CLASS_SIZE_NODIE(AStaticMeshActorBase)
 VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,StaticMeshComponent)
-#if WITH_EDITORONLY_DATA
-VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,OldCollisionType)
-#endif
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIProximityDelay)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOILookAtDelay)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIMinDuration)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIDistance)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIDirection)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIAngle)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIOffset)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,LOIGroups)
+VERIFY_CLASS_OFFSET_NODIE(AStaticMeshActor,StaticMeshActor,TdLOIAddOn)
 VERIFY_CLASS_SIZE_NODIE(AStaticMeshActor)
 VERIFY_CLASS_OFFSET_NODIE(AStaticMeshCollectionActor,StaticMeshCollectionActor,StaticMeshComponents)
 VERIFY_CLASS_OFFSET_NODIE(AStaticMeshCollectionActor,StaticMeshCollectionActor,MaxStaticMeshComponents)

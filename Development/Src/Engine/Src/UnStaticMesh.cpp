@@ -13,9 +13,9 @@
 
 #include "TessellationRendering.h"
 
-#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AStaticMeshActorBase);
 IMPLEMENT_CLASS(AStaticMeshActor);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AStaticMeshCollectionActor);
 IMPLEMENT_CLASS(ADynamicSMActor);
 #endif
@@ -1502,6 +1502,69 @@ FString ADynamicSMActor::GetDetailedInfoInternal() const
 	return Result;  
 }
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(AStaticMeshActorBase) == 0x1c0);
+static_assert(sizeof(AStaticMeshActor) == 0x204);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, StaticMeshComponent) == 0x1c0);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIProximityDelay) == 0x1c4);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOILookAtDelay) == 0x1c8);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIMinDuration) == 0x1cc);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIDistance) == 0x1d0);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIDirection) == 0x1d4);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIAngle) == 0x1e0);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIOffset) == 0x1e4);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, LOIGroups) == 0x1f4);
+static_assert(STRUCT_OFFSET(AStaticMeshActor, TdLOIAddOn) == 0x200);
+
+void AStaticMeshActor::EditorApplyTranslation(const FVector& DeltaTranslation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
+{
+	if (!bLOIObject)
+	{
+		Super::EditorApplyTranslation(DeltaTranslation, bAltDown, bShiftDown, bCtrlDown);
+		return;
+	}
+
+	LOIOffset += DeltaTranslation;
+	GCallbackEvent->Send(CALLBACK_UpdateUI);
+}
+
+void AStaticMeshActor::EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
+{
+	if (!bLOIObject)
+	{
+		Super::EditorApplyRotation(DeltaRotation, bAltDown, bShiftDown, bCtrlDown);
+		return;
+	}
+
+	LOIDirection = DeltaRotation.Quaternion().RotateVector(LOIDirection);
+	GCallbackEvent->Send(CALLBACK_UpdateUI);
+}
+
+void AStaticMeshActor::EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)
+{
+	if (!bLOIObject)
+	{
+		Super::EditorApplyScale(DeltaScale, ScaleMatrix, PivotLocation, bAltDown, bShiftDown, bCtrlDown);
+		return;
+	}
+
+	const FLOAT LOIScaleSpeed = 200.0f;
+	const FVector Delta = DeltaScale * LOIScaleSpeed;
+	if (Delta.X != 0.0f)
+	{
+		LOIDistance += Delta.X;
+	}
+	else if (Delta.Y != 0.0f)
+	{
+		LOIDistance += Delta.Y;
+	}
+	else
+	{
+		LOIAngle += Delta.Z;
+	}
+	GCallbackEvent->Send(CALLBACK_UpdateUI);
+}
+#else
 #if USE_GAMEPLAY_PROFILER
 /** 
  * This function actually does the work for the GetProfilerAssetObject and is virtual.  
@@ -1533,7 +1596,6 @@ FString AStaticMeshActor::GetDetailedInfoInternal() const
 	return Result;  
 }
 
-#if !UE3_RETAIL_TD
 void AStaticMeshActor::SetBase(AActor *NewBase, FVector NewFloor, INT bNotifyActor, USkeletalMeshComponent* SkelComp, FName BoneName )
 {
 	Super::SetBase(NewBase, NewFloor, bNotifyActor, SkelComp, BoneName);
@@ -1566,8 +1628,6 @@ void AStaticMeshActor::SetBase(AActor *NewBase, FVector NewFloor, INT bNotifyAct
 		ForceUpdateComponents(FALSE, FALSE);
 	}
 }
-
-#endif
 
 void AStaticMeshActor::PostEditMove( UBOOL bFinished )
 {
@@ -1672,6 +1732,8 @@ UBOOL AStaticMeshActor::IsHiddenByProxy() const
 }
 
 #endif // WITH_EDITOR
+
+#endif // UE3_RETAIL_TD
 
 /**
  * Attempts to load this mesh's high res source static mesh

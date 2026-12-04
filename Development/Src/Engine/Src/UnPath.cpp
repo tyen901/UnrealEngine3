@@ -163,6 +163,7 @@ void AActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 	}
 }
 
+#if !UE3_RETAIL_TD
 void AStaticMeshActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 {
 	if( StaticMeshComponent && StaticMeshComponent->StaticMesh && StaticMeshComponent->StaticMesh->bCanBecomeDynamic )
@@ -183,6 +184,8 @@ void AStaticMeshActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 		Super::SetCollisionForPathBuilding(bNowPathBuilding);
 	}
 }
+#endif
+
 void APathBlockingVolume::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 {
 	if ( bNowPathBuilding )

@@ -14,7 +14,12 @@ void AStaticMeshActorBase::PostBeginPlay()
 }
 
 
-
+#if UE3_RETAIL_TD
+void AStaticMeshActor::PreBeginPlay()
+{
+	eventPreBeginPlay();
+}
+#endif
 
 // Allow actors to initialize themselves on the C++ side
 void AActor::PostBeginPlay()
