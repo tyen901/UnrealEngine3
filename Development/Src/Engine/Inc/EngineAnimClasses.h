@@ -4978,6 +4978,20 @@ class USkelControlLimb : public USkelControlBase
 {
 public:
     //## BEGIN PROPS SkelControlLimb
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+    FVector EffectorLocation;
+    BYTE EffectorLocationSpace;
+    BYTE JointTargetLocationSpace;
+    BYTE BoneAxis;
+    BYTE JointAxis;
+    FName EffectorSpaceBoneName;
+    FVector JointTargetLocation;
+    FName JointTargetSpaceBoneName;
+    BITFIELD bInvertBoneAxis:1;
+    BITFIELD bInvertJointAxis:1;
+    BITFIELD bMaintainEffectorRelRot:1;
+    BITFIELD bTakeRotationFromEffectorSpace:1;
+#else
     FVector EffectorLocation;
     BYTE EffectorLocationSpace;
     BYTE JointTargetLocationSpace;
@@ -4998,6 +5012,7 @@ public:
     SCRIPT_ALIGN;
     FVector2D StretchLimits;
     FName StretchRollBoneName;
+#endif
     //## END PROPS SkelControlLimb
 
     DECLARE_CLASS(USkelControlLimb,USkelControlBase,0,Engine)

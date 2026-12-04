@@ -2103,6 +2103,12 @@ FVector VClamp(FVector A, FVector Min, FVector Max)
 /** Interpolate vector from Current to Target. Scaled by distance to Target, so it has a strong start speed and ease out. */
 FVector VInterpTo( const FVector& Current, const FVector& Target, FLOAT& DeltaTime, FLOAT InterpSpeed )
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (DeltaTime == 0.f || Current == Target)
+	{
+		return Current;
+	}
+#endif
 	// If no interp speed, jump to target value
 	if( InterpSpeed <= 0.f )
 	{
