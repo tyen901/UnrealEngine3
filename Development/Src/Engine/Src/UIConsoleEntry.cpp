@@ -3,7 +3,6 @@
 #include "UIEditBox.h"
 #include "UIImage.h"
 #include "UILabel.h"
-#include "UnCanvas.h"
 
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UConsoleEntry)

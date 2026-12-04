@@ -24,7 +24,7 @@ This code taken with minimal modifications from PCCompat2007.6.29.4.
 #endif
 #define D3D_OVERLOADS 1
 #include <d3d11.h>
-#include <d3d11Shader.h>
+#include <d3d11shader.h>
 #pragma pack(pop)
 
 // PCCOMPAT CHANGE - DISABLE 4191 Unsafe type cast

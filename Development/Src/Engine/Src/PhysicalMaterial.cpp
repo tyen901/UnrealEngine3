@@ -2,7 +2,7 @@
 #include "EnginePhysicsClasses.h"
 
 #if UE3_RETAIL_TD
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 #include "UnNovodexSupport.h"
 #endif
 
@@ -26,7 +26,7 @@ static_assert(offsetof(UPhysicalMaterial, PhysicalMaterialProperty) == 0x94);
 
 void UPhysicalMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
-#if WITH_NOVODEX
+#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 	if (GWorld && GWorld->RBPhysScene)
 	{
 		FRBPhysScene* Scene = GWorld->RBPhysScene;
