@@ -897,6 +897,9 @@ public:
 	// Resource handling from the game thread
 	void BeginInit();
 	void BeginRelease();
+#if UE3_RETAIL_TD
+	static void ReleaseResidentResources();
+#endif
 
 	virtual UBOOL IsUniformExpressionSetValid(const FUniformExpressionSet& UniformExpressionSet) const { return TRUE; }
 
@@ -971,6 +974,10 @@ public:
 	friend FArchive& operator<<(FArchive& Ar,FShader*& Ref);
 
 private:
+
+#if UE3_RETAIL_TD
+	void InitResidentResource();
+#endif
 
 	FShaderKey Key;
 

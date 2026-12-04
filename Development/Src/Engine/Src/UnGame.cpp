@@ -1996,6 +1996,12 @@ static void StopLoadMapMovieIfRequested(UGameEngine& Engine, UBOOL bStartedLoadM
 //
 UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Error )
 {
+#if UE3_RETAIL_TD
+	FRenderCommandFence ShaderResidenceFence;
+	ShaderResidenceFence.BeginFence(FALSE);
+	ShaderResidenceFence.Wait();
+	FShader::ReleaseResidentResources();
+#endif
 
 	SCOPED_MEM_STATS
 

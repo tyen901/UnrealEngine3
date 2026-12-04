@@ -87,6 +87,14 @@ static UBOOL ShouldInitShadersOnDemand()
 	return bInitShadersOnDemand;
 }
 
+#if UE3_RETAIL_TD
+namespace
+{
+	FCriticalSection ShaderResidenceLock;
+	TArray<FShader*> ResidentShaders;
+}
+#endif
+
 /** The shader file cache, used to minimize shader file reads */
 TMap<FFilename, FString> GShaderFileCache;
 
@@ -576,9 +584,26 @@ FShader::~FShader()
 	DEC_DWORD_STAT_BY(STAT_ShaderCompression_NumShadersLoaded, 1);
 }
 
+#if UE3_RETAIL_TD
+void FShader::InitResidentResource()
+{
+	if (!IsInitialized())
+	{
+		{
+			FScopeLock Lock(&ShaderResidenceLock);
+			++NumResourceInitRefs;
+			ResidentShaders.AddItem(this);
+		}
+		InitResource();
+	}
+}
+#endif
+
 void FShader::InitializeVertexShader() 
 { 
-#if INIT_SHADERS_ON_DEMAND
+#if UE3_RETAIL_TD
+	InitResidentResource();
+#elif INIT_SHADERS_ON_DEMAND
 	if (!IsInitialized())
 	{
 		STAT(DOUBLE ShaderInitializationTime = 0);
@@ -607,7 +632,9 @@ void FShader::InitializeVertexShader()
 
 void FShader::InitializePixelShader() 
 { 
-#if INIT_SHADERS_ON_DEMAND
+#if UE3_RETAIL_TD
+	InitResidentResource();
+#elif INIT_SHADERS_ON_DEMAND
 	if (!IsInitialized())
 	{
 		STAT(DOUBLE ShaderInitializationTime = 0);
@@ -1047,11 +1074,33 @@ void FShader::Release()
 
 void FShader::FinishCleanup()
 {
+#if UE3_RETAIL_TD
+	{
+		FScopeLock Lock(&ShaderResidenceLock);
+		ResidentShaders.RemoveItem(this);
+	}
+#endif
 	delete this;
 }
 
 void FShader::BeginInit()
 {
+#if UE3_RETAIL_TD
+	UBOOL bNeedsInit;
+	{
+		FScopeLock Lock(&ShaderResidenceLock);
+		bNeedsInit = ++NumResourceInitRefs == 1 && !ShouldInitShadersOnDemand();
+		if (bNeedsInit)
+		{
+			++NumResourceInitRefs;
+			ResidentShaders.AddItem(this);
+		}
+	}
+	if (bNeedsInit)
+	{
+		BeginInitResource(this, FALSE);
+	}
+#else
 	NumResourceInitRefs++;
 	// Initialize the shader's resources the first time it is requested
 	// unless we are initializing on demand only, in which case the shader will be initialized 
@@ -1060,10 +1109,23 @@ void FShader::BeginInit()
 	{
 		BeginInitResource(this);
 	}
+#endif
 }
 
 void FShader::BeginRelease()
 {
+#if UE3_RETAIL_TD
+	UBOOL bNeedsRelease;
+	{
+		FScopeLock Lock(&ShaderResidenceLock);
+		bNeedsRelease = --NumResourceInitRefs == 0;
+		check(NumResourceInitRefs >= 0);
+	}
+	if (bNeedsRelease)
+	{
+		BeginReleaseResource(this);
+	}
+#else
 	// No need to ever release shader resources through this mechanism on console.  
 	// Instead, shader resources will be released when the FShader is destroyed, which happens on map transition.
 	// This allows us to throw away the game thread copy of the shader data when initializing the resource (Key.Code)
@@ -1078,7 +1140,36 @@ void FShader::BeginRelease()
 		BeginReleaseResource(this);
 	}
 #endif
+#endif
 }
+
+#if UE3_RETAIL_TD
+void FShader::ReleaseResidentResources()
+{
+	check(IsInGameThread());
+
+	TArray<FShader*> ResourcesToRelease;
+	{
+		FScopeLock Lock(&ShaderResidenceLock);
+		for (INT Index = 0; Index < ResidentShaders.Num(); ++Index)
+		{
+			FShader* Shader = ResidentShaders(Index);
+			check(Shader->NumResourceInitRefs > 0);
+			// Last-object release already queued its own resource release.
+			if (--Shader->NumResourceInitRefs == 0 && Shader->NumRefs != 0)
+			{
+				ResourcesToRelease.AddItem(Shader);
+			}
+		}
+		ResidentShaders.Empty();
+	}
+
+	for (INT Index = 0; Index < ResourcesToRelease.Num(); ++Index)
+	{
+		BeginReleaseResource(ResourcesToRelease(Index));
+	}
+}
+#endif
 
 FArchive& operator<<(FArchive& Ar,FShader*& Ref)
 {
