@@ -206,6 +206,9 @@ void UAnimSequence::SortNotifies()
 
 INT UAnimSequence::GetResourceSize()
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return GetApproxCompressedSize();
+#else
 	if (GExclusiveResourceSizeMode)
 	{
 		// Sizes below are fully covered by the count serializer used when determining Num
@@ -216,6 +219,7 @@ INT UAnimSequence::GetResourceSize()
 		const INT ResourceSize = CompressedTrackOffsets.Num() == 0 ? GetApproxRawSize() : GetApproxCompressedSize();
 		return ResourceSize;
 	}
+#endif
 }
 
 INT UAnimSequence::GetApproxRawSize() const
@@ -414,6 +418,10 @@ void UAnimSequence::PostLoad()
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	Super::PostLoad();
 	SortNotifies();
+	if (GIsGame && !GIsEditor && RawAnimData.Num() > 0 && CompressedTrackOffsets.Num() > 0)
+	{
+		RawAnimData.Empty();
+	}
 	// The cooked PC stream owns the backing storage used by the matcher.
 	CompressedOffsetPtr = CompressedTrackOffsets.GetData();
 	CompressedStreamPtr = CompressedByteStream.GetData();
@@ -724,10 +732,11 @@ void UAnimSequence::PostEditChangeProperty(FPropertyChangedEvent& PropertyChange
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	if(!IsTemplate())
+	if (!IsTemplate())
 	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FixUpBadAnimNotifiers();
-		// Make sure package is marked dirty when doing stuff like adding/removing notifies
+#endif
 		MarkPackageDirty();
 	}
 }
