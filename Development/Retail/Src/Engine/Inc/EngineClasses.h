@@ -19486,6 +19486,8 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UOnlineProfileSettings)
 };
 
+#endif
+
 struct FStatPeriodFlags
 {
     BITFIELD bIndefinite:1;
@@ -19502,8 +19504,6 @@ struct FIdToStatKeyMapping
     INT StatId;
     FStringNoInit StatKey;
 };
-
-#endif
 
 class UOnlineStats : public UObject
 {
