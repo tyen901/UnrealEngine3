@@ -149,21 +149,6 @@ void AActor::SmoothHitWall(FVector const& HitNormal, AActor *HitActor)
 //======================================================================================
 
 /** Attempts to find a base for this actor; does not modify the actor's base.  HeightBelow is the number of units below center to trace (FindBase uses 8) */
-void APawn::SmoothHitWall(FVector const& HitNormal, AActor *HitActor)
-{
-	FVector ModifiedHitNormal = HitNormal;
-	if ( Controller )
-	{
-		if ( Physics == PHYS_Walking )
-		{
-			ModifiedHitNormal.Z = 0;
-		}
-		if ( Controller->eventNotifyHitWall(ModifiedHitNormal, HitActor) )
-			return;
-	}
-	eventHitWall(ModifiedHitNormal, HitActor, NULL);
-}
-
 //======================================================================================
 /** Attempts to find a base for this actor; does not modify the actor's base.  HeightBelow is the number of units below center to trace (FindBase uses 8) */
 void AActor::SearchForBaseBelow(FLOAT HeightBelow, class AActor*& HitActor, FVector& HitNormal)
@@ -822,88 +807,6 @@ void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, co
 	startNewPhysics(remainingTime,Iterations);
 }
 
-void APawn::stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit)
-{
-	FVector Down = GravDir * (MaxStepHeight + MAXSTEPHEIGHTFUDGE);
-	UBOOL bStepDown = TRUE;
-
-	// If walking up a slope that is walkable (step up - used instead of trying to slide up)
-    FLOAT StepSideZ = -1.f * (Hit.Normal | GravDir);
-	if( (StepSideZ < MAXSTEPSIDEZ) || (Hit.Normal.Z >= WalkableFloorZ) )
-	{
-		// step up - treat as vertical wall
-		GWorld->MoveActor(this, -1.f * Down, Rotation, 0, Hit);
-		GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
-	}
-	else if ( Physics != PHYS_Walking )
-	{
-		 // slide up slope
-		FLOAT Dist = Delta.Size();
-		GWorld->MoveActor(this, Delta + FVector(0,0,Dist*Hit.Normal.Z), Rotation, 0, Hit);
-		bStepDown = FALSE;
-	}
-
-	if (Hit.Time < 1.f)
-	{
-		// Handle pawn bumping into mesh that can become dynamic
-		if ( Hit.Actor && Hit.Actor->bWorldGeometry && (Base != Hit.Actor) )
-		{
-			UStaticMeshComponent *HitStaticMesh = Cast<UStaticMeshComponent>(Hit.Component);
-			if ( HitStaticMesh && HitStaticMesh->CanBecomeDynamic() )
-			{
-				AKActorFromStatic* NewKActor = Cast<AKActorFromStatic>(AKActorFromStatic::StaticClass()->GetDefaultActor())->MakeDynamic(HitStaticMesh);
-				if ( NewKActor )
-				{
-					FVector HitDir =  Hit.Location - Location;
-					HitDir.Z = ::Max(HitDir.Z, 0.f);
-					NewKActor->eventApplyImpulse(HitDir, GroundSpeed,  Hit.Location); 
-					Hit.Actor = NewKActor;
-				}
-			}
-		}
-
-		// step up again if went far enough to consider a valid step, and step side is ~vertical, and can step onto the hit actor
-		if ( ( -1.f * (Hit.Normal | GravDir) < MAXSTEPSIDEZ) && (Hit.Time * Delta.SizeSquared() > MINSTEPSIZESQUARED) 
-			  && (!Hit.Actor || Hit.Actor->bCanStepUpOn) )
-		{
-			if ( bStepDown )
-			{
-				FCheckResult StepDownHit(1.f);
-				GWorld->MoveActor(this, Down, Rotation, 0, StepDownHit);
-			}
-			stepUp(GravDir, DesiredDir, Delta * (1 - Hit.Time), Hit);
-			return;
-		}
-
-		// notify script that pawn ran into a wall
-		processHitWall(Hit);
-		if ( Physics == PHYS_Falling )
-			return;
-
-		//adjust and try again
-		Hit.Normal.Z = 0.f;	// treat barrier as vertical;
-		Hit.Normal = Hit.Normal.SafeNormal();
-		FVector OldHitNormal = Hit.Normal;
-		FVector NewDelta = (Delta - Hit.Normal * (Delta | Hit.Normal)) * (1.f - Hit.Time);
-		if( (NewDelta | Delta) >= 0.f )
-		{
-			GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
-			if (Hit.Time < 1.f)
-			{
-				processHitWall(Hit);
-				if ( Physics == PHYS_Falling )
-					return;
-				TwoWallAdjust(DesiredDir, NewDelta, Hit.Normal, OldHitNormal, Hit.Time);
-				GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
-			}
-		}
-	}
-	if ( bStepDown )
-	{
-		GWorld->MoveActor(this, Down, Rotation, 0, Hit);
-	}
-}
-
 /* AActor::stepUp() used by MoveSmooth() to move smoothly up steps
 
 */
@@ -964,48 +867,6 @@ void AActor::stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVe
 CanCrouchWalk()
 Used by AI to determine if could continue moving forward by crouching
 */
-UBOOL APawn::CanCrouchWalk( const FVector& StartLocation, const FVector& EndLocation, AActor* HitActor )
-{
-	const FVector CrouchedOffset = FVector(0.0f,0.0f,CrouchHeight-CylinderComponent->CollisionHeight);
-
-    if( !bCanCrouch )
-        return FALSE;
-
-	DWORD TraceFlags = TRACE_World;
-	if ( HitActor && !HitActor->bWorldGeometry )
-		TraceFlags = TRACE_AllBlocking;
-
-	// quick zero extent trace from start location
-	FCheckResult Hit(1.0f);
-	GWorld->SingleLineCheck(
-		Hit,
-		this,
-		EndLocation + CrouchedOffset,
-		StartLocation + CrouchedOffset,
-		TraceFlags | TRACE_StopAtAnyHit );
-
-	if( !Hit.Actor )
-	{
-		// try slower extent trace
-		GWorld->SingleLineCheck(
-			Hit,
-			this,
-			EndLocation + CrouchedOffset,
-			StartLocation + CrouchedOffset,
-			TraceFlags,
-			FVector(CrouchRadius,CrouchRadius,CrouchHeight) );
-
-			if ( Hit.Time == 1.0f )
-			{
-				bWantsToCrouch = TRUE;
-				bTryToUncrouch = TRUE;
-				UncrouchTime = 0.5f;
-				return TRUE;
-			}
-	}
-	return FALSE;
-}
-
 /** 
  * @param Hit Describes the collision.
  * @param TimeSlice Time period for the simulation that produced this hit.  Useful for
@@ -1047,126 +908,6 @@ void AProjectile::processHitWall(FCheckResult const& Hit, FLOAT TimeSlice)
 		}
 	}
 	eventHitWall(Hit.Normal, HitActor, Hit.Component);
-}
-
-void APawn::processHitWall(FCheckResult const& WallHit, FLOAT TimeSlice)
-{
-	AActor* HitActor = WallHit.Actor;
-	if ( !HitActor )
-	{
-		return;
-	}
-
-	// Handle pawn bumping into mesh that can become dynamic
-	if ( HitActor->bWorldGeometry )
-	{
-		UStaticMeshComponent *HitStaticMesh = Cast<UStaticMeshComponent>(WallHit.Component);
-		if ( HitStaticMesh && HitStaticMesh->CanBecomeDynamic() )
-		{
-			AKActorFromStatic* NewKActor = Cast<AKActorFromStatic>(AKActorFromStatic::StaticClass()->GetDefaultActor())->MakeDynamic(HitStaticMesh);
-			if ( NewKActor )
-			{
-				FVector HitDir =  WallHit.Location - Location;
-				HitDir.Z = ::Max(HitDir.Z, 0.f);
-				NewKActor->eventApplyImpulse(HitDir, GroundSpeed,  WallHit.Location); 
-				HitActor = NewKActor;
-			}
-		}
-	}
-
-	APortalTeleporter* Portal = HitActor->GetAPortalTeleporter();
-	if (Portal != NULL && Portal->TransformActor(this))
-	{
-		return;
-	}
-
-	FVector HitNormal = WallHit.Normal;
-
-	// if we have both a controller and that controller has a pawn
-	FVector DesiredDir = (Controller && Controller->Pawn) ? Controller->DesiredDirection() : Velocity;
-	APawn* HitPawn = HitActor->GetAPawn();
-	if (HitPawn != NULL)
-	{
-		if ( !Controller || (Physics == PHYS_Falling) || !HitActor->GetAVehicle() )
-			return;
-		if ( Controller->eventNotifyHitWall(HitNormal, HitActor) )
-			return;
-		FVector Cross = DesiredDir ^ FVector(0.f,0.f,1.f);
-		FLOAT ColRadius = HitPawn->CylinderComponent 
-							? HitPawn->CylinderComponent->CollisionRadius
-							: 100.f;
-		FVector Dir = 1.2f * ColRadius * Cross.SafeNormal();
-		if ( (Cross | DesiredDir) < 0.f )
-			Dir *= -1.f;
-		if ( appFrand() < 0.3f )
-			Dir *= -2.f;
-		FVector AdjustLoc = Location + Dir;
-		FCheckResult Hit(1.0f);
-		if (!GWorld->SingleLineCheck(Hit, this, AdjustLoc, Location, TRACE_World))
-		{
-			FLOAT MyColRadius = CylinderComponent 
-								? CylinderComponent->CollisionRadius
-								: 100.f;
-			AdjustLoc = Hit.Location - (Dir.SafeNormal() * MyColRadius);
-		}
-		Controller->SetAdjustLocation( AdjustLoc, TRUE );
-		return;		
-	}
-
-	if ( !bDirectHitWall && Controller )
-	{
-		FVector Dir = DesiredDir.SafeNormal();
-		if ( Physics == PHYS_Walking )
-		{
-			HitNormal.Z = 0;
-			Dir.Z = 0;
-			HitNormal = HitNormal.SafeNormal();
-			Dir = Dir.SafeNormal();
-		}
-		if ( Controller->MinHitWall < (Dir | HitNormal) )
-		{
-			if ( Controller->bNotifyFallingHitWall && (Physics == PHYS_Falling) )
-			{
-				FVector OldVel = Velocity;
-				Controller->eventNotifyFallingHitWall(HitNormal, HitActor);
-				if ( Velocity != OldVel )
-					bJustTeleported = true;
-			}
-			return;
-		}
-		// give controller the opportunity to handle the hitwall event instead of the controlled pawn
-		if ( Controller->eventNotifyHitWall(HitNormal, HitActor) )
-			return;
-		if ( Physics != PHYS_Falling )
-		{
-			if ( (Physics == PHYS_Walking) && !IsHumanControlled() && bCanCrouch && !bIsCrouched )
-			{
-				// if not currently crouched, try moving crouched, maybe with step up
-				if ( CanCrouchWalk( Location, Location + CylinderComponent->CollisionRadius*Dir, HitActor) )
-				{
-					return;
-				}
-				FCheckResult Hit(1.f);
-				GWorld->MoveActor(this,FVector(0,0,-1.f * MaxStepHeight), Rotation, 0, Hit);
-				if ( CanCrouchWalk( Location, Location + CylinderComponent->CollisionRadius*Dir, HitActor) )
-				{
-					return;
-				}
-			}
-			if ( Controller && HitActor->bWorldGeometry && GIsGame)
-			{
-				Controller->AdjustFromWall(HitNormal, HitActor);
-			}
-		}
-		else if ( Controller && Controller->bNotifyFallingHitWall )
-		{
-			FVector OldVel = Velocity;
-			Controller->eventNotifyFallingHitWall(HitNormal, HitActor);
-			if ( Velocity != OldVel )
-				bJustTeleported = true;
-		}
-	}
-	eventHitWall(HitNormal, HitActor, WallHit.Component);
 }
 
 UBOOL AActor::ShrinkCollision(AActor *HitActor, UPrimitiveComponent* HitComponent, const FVector &StartLocation)
@@ -1669,35 +1410,6 @@ void AActor::physFalling(FLOAT deltaTime, INT Iterations)
 	Acceleration = RealAcceleration;
 }
 
-
-void APawn::startSwimming(FVector OldLocation, FVector OldVelocity, FLOAT timeTick, FLOAT remainingTime, INT Iterations)
-{
-	if ( !bJustTeleported )
-	{
-		if ( timeTick > 0.f )
-			Velocity = (Location - OldLocation)/timeTick; //actual average velocity
-		Velocity = 2.f * Velocity - OldVelocity; //end velocity has 2* accel of avg
-		if (Velocity.SizeSquared() > Square(GetTerminalVelocity()))
-		{
-			Velocity = Velocity.SafeNormal();
-			Velocity *= GetTerminalVelocity();
-		}
-	}
-	FVector End = findWaterLine(Location, OldLocation);
-	FLOAT waterTime = 0.f;
-	if (End != Location)
-	{	
-		waterTime = timeTick * (End - Location).Size()/(Location - OldLocation).Size();
-		remainingTime += waterTime;
-		FCheckResult Hit(1.f);
-		GWorld->MoveActor(this, End - Location, Rotation, 0, Hit);
-	}
-	if ((Velocity.Z > 2.f*SWIMBOBSPEED) && (Velocity.Z < 0.f)) //allow for falling out of water
-		Velocity.Z = SWIMBOBSPEED - Velocity.Size2D() * 0.7f; //smooth bobbing
-	if ( (remainingTime > 0.01f) && (Iterations < 8) )
-		physSwimming(remainingTime, Iterations);
-
-}
 
 void APawn::physFlying(FLOAT deltaTime, INT Iterations)
 {
