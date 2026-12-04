@@ -4849,13 +4849,19 @@ public:
     BITFIELD bAllowRotationZ:1;
     FLOAT TargetLocationInterpSpeed;
     FVector DesiredTargetLocation;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FVector ActorSpaceLookAtTarget;
+#endif
     FLOAT MaxAngle;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FLOAT OuterMaxAngle;
+#endif
     FLOAT DeadZoneAngle;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     FVector2D RotationAngleRangeX;
     FVector2D RotationAngleRangeY;
     FVector2D RotationAngleRangeZ;
+#endif
     FName AllowRotationOtherBoneName;
     FLOAT LookAtAlpha;
     FLOAT LookAtAlphaTarget;
@@ -4864,13 +4870,18 @@ public:
     FVector BaseLookDir;
     FVector BaseBonePos;
     FLOAT LastCalcTime;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     INT ControlBoneIndex;
+#endif
     //## END PROPS SkelControlLookAt
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual void SetTargetLocation(FVector NewTargetLocation);
     void InterpolateTargetLocation(FLOAT DeltaTime);
+#endif
     void SetLookAtAlpha(FLOAT DesiredAlpha,FLOAT DesiredBlendTime);
     UBOOL CanLookAtPoint(FVector PointLoc,UBOOL bDrawDebugInfo=FALSE,UBOOL bDebugUsePersistentLines=FALSE,UBOOL bDebugFlushLinesFirst=FALSE);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execSetTargetLocation)
     {
         P_GET_STRUCT(FVector,NewTargetLocation);
@@ -4883,6 +4894,7 @@ public:
         P_FINISH;
         this->InterpolateTargetLocation(DeltaTime);
     }
+#endif
     DECLARE_FUNCTION(execSetLookAtAlpha)
     {
         P_GET_FLOAT(DesiredAlpha);
@@ -4912,10 +4924,17 @@ public:
 	virtual void	HandleWidgetDrag(INT WidgetIndex, const FVector& DragVec);
 	virtual void	DrawSkelControl3D(const FSceneView* View, FPrimitiveDrawInterface* PDI, USkeletalMeshComponent* SkelComp, INT BoneIndex);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	virtual void SetControlTargetLocation(const FVector& InTargetLocation);
+#endif
 
 protected:
 	virtual UBOOL	ApplyLookDirectionLimits(FVector& DesiredLookDir, const FVector &CurrentLookDir, INT BoneIndex, USkeletalMeshComponent* SkelComp);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FLOAT ApplyLookDeadZone(FVector& DesiredLookDir, const FVector& CurrentLookDir);
+	void UpdateLimitLookDir(const FVector& CurrentLookDir, INT BoneIndex, USkeletalMeshComponent* SkelComp);
+	void BlendOutBeyondLimit(USkeletalMeshComponent* SkelComp);
+#endif
 
 public:
 };
@@ -5333,8 +5352,10 @@ AUTOGENERATE_FUNCTION(USkelControlBase,-1,execSetSkelControlStrength);
 AUTOGENERATE_FUNCTION(USkelControlBase,-1,execSetSkelControlActive);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execCanLookAtPoint);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execSetLookAtAlpha);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execInterpolateTargetLocation);
 AUTOGENERATE_FUNCTION(USkelControlLookAt,-1,execSetTargetLocation);
+#endif
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(UAnimSequence,-1,execGetNotifyTimeByClass);
 #endif
@@ -5677,8 +5698,10 @@ FNativeFunctionLookup GEngineUSkelControlLookAtNatives[] =
 { 
 	MAP_NATIVE(USkelControlLookAt, execCanLookAtPoint)
 	MAP_NATIVE(USkelControlLookAt, execSetLookAtAlpha)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	MAP_NATIVE(USkelControlLookAt, execInterpolateTargetLocation)
 	MAP_NATIVE(USkelControlLookAt, execSetTargetLocation)
+#endif
 	{NULL, NULL}
 };
 

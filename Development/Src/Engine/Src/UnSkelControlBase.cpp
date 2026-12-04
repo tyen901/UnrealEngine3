@@ -7,12 +7,40 @@
 #include "EngineAnimClasses.h"
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnCoreNative.h"
+
 static_assert(sizeof(USkelControlBase) == 0x94);
 static_assert(offsetof(USkelControlBase,ControlStrength) == 0x48);
 static_assert(offsetof(USkelControlBase,NextControl) == 0x84);
 #endif
 
 IMPLEMENT_CLASS(USkelControlBase)
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+const Native* FindSkelControlBaseNative(const TCHAR* Name)
+{
+	static const Native SetStrength = static_cast<Native>(&USkelControlBase::execSetSkelControlStrength);
+	static const Native SetActive = static_cast<Native>(&USkelControlBase::execSetSkelControlActive);
+	if (appStrcmp(Name, TEXT("intUSkelControlBaseexecSetSkelControlStrength")) == 0)
+	{
+		return &SetStrength;
+	}
+	if (appStrcmp(Name, TEXT("intUSkelControlBaseexecSetSkelControlActive")) == 0)
+	{
+		return &SetActive;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailSkelControlBaseRegistrant(INT& Lookup)
+{
+	USkelControlBase::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSkelControlBaseNative);
+}
+#endif
 
 /** Utility function for turning axis indicator enum into direction vector, possibly inverted. */
 FVector USkelControlBase::GetAxisDirVector(BYTE InAxis, UBOOL bInvert)

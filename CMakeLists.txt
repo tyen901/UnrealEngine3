@@ -654,6 +654,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnSequenceVariables.cpp"
         "${stock_ue3}/Engine/Src/UnSequenceStreaming.cpp"
         "${stock_ue3}/Engine/Src/UnSkelControlBase.cpp"
+        "${stock_ue3}/Engine/Src/UnSkelControlLookAtRetail.cpp"
         "${stock_ue3}/Engine/Src/UnSkelControlSingleBone.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponent.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalComponentCollision.cpp"
