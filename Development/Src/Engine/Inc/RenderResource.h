@@ -101,13 +101,21 @@ protected:
  * Sends a message to the rendering thread to initialize a resource.
  * This is called in the game thread.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern void BeginInitResource(FRenderResource* Resource, UBOOL bDeferred = FALSE);
+#else
 extern void BeginInitResource(FRenderResource* Resource);
+#endif
 
 /**
  * Sends a message to the rendering thread to update a resource.
  * This is called in the game thread.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern void BeginUpdateResourceRHI(FRenderResource* Resource, UBOOL bDeferred = FALSE);
+#else
 extern void BeginUpdateResourceRHI(FRenderResource* Resource);
+#endif
 
 /**
  * Sends a message to the rendering thread to release a resource.

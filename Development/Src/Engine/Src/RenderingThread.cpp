@@ -29,6 +29,55 @@
 DECLARE_STATS_GROUP(TEXT("RenderThread"),STATGROUP_RenderThreadProcessing);
 
 FRingBuffer GRenderCommandBuffer(RENDERING_COMMAND_BUFFER_SIZE, Max<UINT>(16,sizeof(FSkipRenderCommand)));
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+	constexpr UINT DeferredRenderCommandBufferSize = 512 * 1024;
+	constexpr UINT DeferredRenderCommandAlignment = 16;
+	constexpr INT DeferredRenderCommandBudgetMs = 2;
+	constexpr INT HighPriorityRenderCommandBudgetMs = 500;
+	FRingBuffer GDeferredRenderCommandBuffer(DeferredRenderCommandBufferSize, DeferredRenderCommandAlignment);
+	FThreadSafeCounter GDeferredRenderCommandTimeBudget(DeferredRenderCommandBudgetMs);
+}
+
+FRingBuffer& GetRenderCommandBuffer(UBOOL bDeferred)
+{
+	return bDeferred ? GDeferredRenderCommandBuffer : GRenderCommandBuffer;
+}
+
+UBOOL HasDeferredRenderCommands()
+{
+	return GDeferredRenderCommandBuffer.HasPendingData();
+}
+
+void SetDeferredRenderCommandPriority(UBOOL bHighPriority)
+{
+	GDeferredRenderCommandTimeBudget.Set(bHighPriority ? HighPriorityRenderCommandBudgetMs : DeferredRenderCommandBudgetMs);
+}
+
+void ProcessDeferredRenderCommands()
+{
+	check(IsInRenderingThread());
+
+	const DWORD StartCycles = appCycles();
+	void* ReadPointer = NULL;
+	UINT NumReadBytes = 0;
+	while (GDeferredRenderCommandBuffer.BeginRead(ReadPointer, NumReadBytes))
+	{
+		FRenderCommand* Command = static_cast<FRenderCommand*>(ReadPointer);
+		const UINT CommandSize = Command->Execute();
+		Command->~FRenderCommand();
+		GDeferredRenderCommandBuffer.FinishRead(CommandSize);
+
+		const DOUBLE ElapsedMs = (appCycles() - StartCycles) * GSecondsPerCycle * 1000.0;
+		if (ElapsedMs > GDeferredRenderCommandTimeBudget.GetValue())
+		{
+			break;
+		}
+	}
+}
+#endif
 UBOOL GIsThreadedRendering = FALSE;
 UBOOL GUseThreadedRendering = FALSE;
 FMemStack GRenderingThreadMemStack(65536, FALSE, TRUE);
@@ -516,13 +565,22 @@ UBOOL IsInGameThread()
 	return !GIsGameThreadIdInitialized || appGetCurrentThreadId() == GGameThreadId;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FRenderCommandFence::BeginFence(UBOOL bDeferred)
+#else
 void FRenderCommandFence::BeginFence()
+#endif
 {
 	appInterlockedIncrement((INT*)&NumPendingFences);
 
-	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FRingBuffer& CommandBuffer = GetRenderCommandBuffer(bDeferred);
+#else
+	FRingBuffer& CommandBuffer = GRenderCommandBuffer;
+#endif
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER_IN_BUFFER(
 		FenceCommand,
-		FRenderCommandFence*,Fence,this,
+		FRenderCommandFence*,Fence,this,CommandBuffer,
 		{
 			// Use a memory barrier to ensure that memory writes made by the rendering thread are visible to the game thread before the
 			// NumPendingFences decrement.

@@ -141,6 +141,15 @@ UBOOL FRingBuffer::BeginRead(void*& OutReadPointer,UINT& OutReadSize)
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL FRingBuffer::HasPendingData() const
+{
+	const BYTE* const Read = ReadPointer;
+	const BYTE* const Write = WritePointer;
+	return Read != Write && (Read != DataEnd || Write != Data);
+}
+#endif
+
 void FRingBuffer::FinishRead(UINT ReadSize)
 {
 	ReadPointer += Align( ReadSize, Alignment );

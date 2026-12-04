@@ -12,6 +12,11 @@ void SetRenderingTickablesDuringMapLoad(UBOOL bEnabled);
 void EnqueueMapLoadRenderingSuspension(UBOOL bSuspend);
 void BeginMovieTextureStreamingTicks();
 void EndMovieTextureStreamingTicks();
+
+FRingBuffer& GetRenderCommandBuffer(UBOOL bDeferred);
+UBOOL HasDeferredRenderCommands();
+void SetDeferredRenderCommandPriority(UBOOL bHighPriority);
+void ProcessDeferredRenderCommands();
 #endif
 
 /**
@@ -145,18 +150,18 @@ private:
 /**
  * Enqueues a rendering command with the given type and parameters.
  */
-#define ENQUEUE_RENDER_COMMAND(TypeName,Params) \
+#define ENQUEUE_RENDER_COMMAND_IN_BUFFER(TypeName,Params,Buffer) \
 	{ \
 		check(IsInGameThread()); \
 		if(GIsThreadedRendering) \
 		{ \
-			FRingBuffer::AllocationContext AllocationContext(GRenderCommandBuffer,sizeof(TypeName)); \
+			FRingBuffer::AllocationContext AllocationContext(Buffer,sizeof(TypeName)); \
 			if(AllocationContext.GetAllocatedSize() < sizeof(TypeName)) \
 			{ \
 				check(AllocationContext.GetAllocatedSize() >= sizeof(FSkipRenderCommand)); \
 				new(AllocationContext) FSkipRenderCommand(AllocationContext.GetAllocatedSize()); \
 				AllocationContext.Commit(); \
-				new(FRingBuffer::AllocationContext(GRenderCommandBuffer,sizeof(TypeName))) TypeName Params; \
+				new(FRingBuffer::AllocationContext(Buffer,sizeof(TypeName))) TypeName Params; \
 			} \
 			else \
 			{ \
@@ -169,6 +174,8 @@ private:
 			TypeName##Command.Execute(); \
 		} \
 	}
+
+#define ENQUEUE_RENDER_COMMAND(TypeName,Params) ENQUEUE_RENDER_COMMAND_IN_BUFFER(TypeName,Params,GRenderCommandBuffer)
 
 /**
  * Declares a rendering command type with 0 parameters.
@@ -192,7 +199,7 @@ private:
 /**
  * Declares a rendering command type with 1 parameters.
  */
-#define ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(TypeName,ParamType1,ParamName1,ParamValue1,Code) \
+#define ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER_IN_BUFFER(TypeName,ParamType1,ParamName1,ParamValue1,Buffer,Code) \
 	class TypeName : public FRenderCommand \
 	{ \
 	public: \
@@ -212,7 +219,10 @@ private:
 	private: \
 		ParamType1 ParamName1; \
 	}; \
-	ENQUEUE_RENDER_COMMAND(TypeName,(ParamValue1));
+	ENQUEUE_RENDER_COMMAND_IN_BUFFER(TypeName,(ParamValue1),Buffer);
+
+#define ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(TypeName,ParamType1,ParamName1,ParamValue1,Code) \
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER_IN_BUFFER(TypeName,ParamType1,ParamName1,ParamValue1,GRenderCommandBuffer,Code)
 
 /**
  * Declares a rendering command type with 2 parameters.
@@ -294,7 +304,11 @@ public:
 	 * The pending fence count is incremented to reflect the pending fence command.
 	 * Once the rendering thread has executed the fence command, it decrements the pending fence count.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void BeginFence(UBOOL bDeferred = FALSE);
+#else
 	void BeginFence();
+#endif
 
 	/**
 	 * Waits for pending fence commands to retire.

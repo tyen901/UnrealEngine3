@@ -66,21 +66,39 @@ FRenderResource::~FRenderResource()
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void BeginInitResource(FRenderResource* Resource, UBOOL bDeferred)
+#else
 void BeginInitResource(FRenderResource* Resource)
+#endif
 {
-	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FRingBuffer& CommandBuffer = GetRenderCommandBuffer(bDeferred);
+#else
+	FRingBuffer& CommandBuffer = GRenderCommandBuffer;
+#endif
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER_IN_BUFFER(
 		InitCommand,
-		FRenderResource*,Resource,Resource,
+		FRenderResource*,Resource,Resource,CommandBuffer,
 		{
 			Resource->InitResource();
 		});
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void BeginUpdateResourceRHI(FRenderResource* Resource, UBOOL bDeferred)
+#else
 void BeginUpdateResourceRHI(FRenderResource* Resource)
+#endif
 {
-	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FRingBuffer& CommandBuffer = GetRenderCommandBuffer(bDeferred);
+#else
+	FRingBuffer& CommandBuffer = GRenderCommandBuffer;
+#endif
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER_IN_BUFFER(
 		UpdateCommand,
-		FRenderResource*,Resource,Resource,
+		FRenderResource*,Resource,Resource,CommandBuffer,
 		{
 			Resource->UpdateRHI();
 		});
