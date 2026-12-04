@@ -1955,6 +1955,12 @@ void FSceneRenderTargets::InitDynamicRHI()
 		RenderTargets[SceneColorUI].Surface = RHICreateTargetableSurface(
 			BufferSizeX, BufferSizeY, PF_FloatRGBA, RenderTargets[SceneColorUI].Texture,
 			TargetSurfCreate_Dedicated, TEXT("DefaultColorUI"));
+
+		FSceneRenderTargetItem& CharacterTarget = RenderTargets[CharacterLighting];
+		CharacterTarget.Texture = RHICreateTexture2D(CharacterLightingSize, CharacterLightingSize,
+			PF_A16B16G16R16, 1, TexCreate_ResolveTargetable, NULL);
+		CharacterTarget.Surface = RHICreateTargetableSurface(CharacterLightingSize, CharacterLightingSize,
+			PF_A16B16G16R16, CharacterTarget.Texture, TargetSurfCreate_Dedicated, TEXT("CharacterLighting"));
 #endif
 		bSceneColorTextureIsRaw = FALSE;
 
@@ -2986,6 +2992,7 @@ UBOOL FSceneRenderTargets::IsRenderTargetADepthTexture(ESceneRenderTargetTypes I
 #if UE3_RETAIL_TD
 		case SceneColorScratch:
 		case SceneColorUI:
+		case CharacterLighting:
 #endif
 		case CapturedSceneColor:
 			// this is a color one
@@ -3073,6 +3080,11 @@ FString FSceneRenderTargets::GetRenderTargetInfo(ESceneRenderTargetTypes EnumInd
 			case OffscreenDepthBuffer:
 				OutExtent = FIntPoint(BufferSizeX, BufferSizeY);
 				break;
+#if UE3_RETAIL_TD
+			case CharacterLighting:
+				OutExtent = FIntPoint(CharacterLightingSize, CharacterLightingSize);
+				break;
+#endif
 
 			case TranslucencyShadowDepthZ:
 			case TranslucencyShadowDepthColor:
@@ -3263,6 +3275,7 @@ FString FSceneRenderTargets::GetRenderTargetName(ESceneRenderTargetTypes RTEnum)
 #if UE3_RETAIL_TD
 		RTENUMNAME(SceneColorScratch)
 		RTENUMNAME(SceneColorUI)
+		RTENUMNAME(CharacterLighting)
 #endif
 		default: RenderTargetName = FString::Printf(TEXT("%08X"),(INT)RTEnum);
 	}

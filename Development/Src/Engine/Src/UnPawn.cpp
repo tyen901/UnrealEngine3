@@ -91,6 +91,25 @@ UBOOL APawn::IsValidTargetFor(const AController* C)
 	return C != NULL && IsValidEnemyTargetFor(C->PlayerReplicationInfo, TRUE);
 }
 
+void APawn::Spawned()
+{
+	Super::Spawned();
+	if (GEngine->bCaptureCharacterLighting)
+	{
+		if (USceneCaptureCharacterComponent* Capture = Cast<USceneCaptureCharacterComponent>(SceneCapture))
+		{
+			Capture->TextureTarget = CreateHemiTexture();
+			Capture->RenderTarget1 = CreateHemiTexture();
+			Capture->RenderTarget2 = CreateHemiTexture();
+		}
+	}
+}
+
+void APawn::InitializeVisualComponents()
+{
+	// The retail base leaves visual setup to title pawn subclasses.
+}
+
 UTextureRenderTarget2D* APawn::CreateHemiTexture()
 {
 	UTextureRenderTarget2D* Texture = ConstructObject<UTextureRenderTarget2D>(

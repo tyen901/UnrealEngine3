@@ -689,6 +689,8 @@ public:
     virtual FLOAT GetFallDuration();
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
     virtual UBOOL IsValidTargetFor(const class AController* C);
+    virtual void Spawned() override;
+    virtual void InitializeVisualComponents();
     class UTextureRenderTarget2D* CreateHemiTexture();
     DECLARE_FUNCTION(execIsValidTargetFor)
     {

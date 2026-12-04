@@ -397,6 +397,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/ScreenRendering.cpp"
         "${stock_ue3}/Engine/Src/ue3stereo.cpp"
         "${stock_ue3}/Engine/Src/UnRenderUtils.cpp"
+        "${stock_ue3}/Engine/Src/UnSceneCapture.cpp"
         ${retail_d3d9_runtime}
         "${stock_ue3}/D3D9Drv/Src/D3D9ShaderCompiler.cpp"
         "${stock_ue3}/Engine/Src/CoverGroupRenderingComponent.cpp"

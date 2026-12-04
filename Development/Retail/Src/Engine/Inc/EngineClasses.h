@@ -13578,19 +13578,23 @@ public:
     //## END PROPS SceneCaptureComponent
 
     void SetFrameRate(FLOAT NewFrameRate);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     void SetEnabled(UBOOL bEnable);
+#endif
     DECLARE_FUNCTION(execSetFrameRate)
     {
         P_GET_FLOAT(NewFrameRate);
         P_FINISH;
         this->SetFrameRate(NewFrameRate);
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execSetEnabled)
     {
         P_GET_UBOOL(bEnable);
         P_FINISH;
         this->SetEnabled(bEnable);
     }
+#endif
     DECLARE_ABSTRACT_CLASS(USceneCaptureComponent,UActorComponent,0,Engine)
 protected:
 
@@ -13611,7 +13615,11 @@ protected:
 	*/
 	virtual void Detach( UBOOL bWillReattach = FALSE );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+    virtual void SetParentToWorld(const FMatrix& ParentToWorld) override;
+#else
 	virtual void UpdateTransform();
+#endif
 
 	/**
 	* Tick the component to handle updates
@@ -13652,6 +13660,18 @@ public:
     DECLARE_CLASS(USceneCaptureCharacterComponent,USceneCaptureComponent,0,Engine)
     DECLARE_FUNCTION(execSetCaptureParameters);
     DECLARE_FUNCTION(execSetView);
+
+    USceneCaptureCharacterComponent();
+    virtual class FSceneCaptureProbe* CreateSceneCaptureProbe() override;
+
+protected:
+    virtual void Attach() override;
+    virtual void SetParentToWorld(const FMatrix& ParentToWorld) override;
+    virtual UBOOL IsValidComponent() const override;
+
+private:
+    void ClampCaptureParameters();
+    void UpdateProjection();
 };
 #endif
 
@@ -21535,7 +21555,9 @@ AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurOpacity);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurFalloffExponent);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurScale);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetMaterial);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(USceneCaptureComponent,-1,execSetEnabled);
+#endif
 AUTOGENERATE_FUNCTION(USceneCaptureComponent,-1,execSetFrameRate);
 AUTOGENERATE_FUNCTION(USceneCapture2DComponent,-1,execSetView);
 AUTOGENERATE_FUNCTION(USceneCapture2DComponent,-1,execSetCaptureParameters);
@@ -22583,7 +22605,9 @@ FNativeFunctionLookup GEngineURadialBlurComponentNatives[] =
 
 FNativeFunctionLookup GEngineUSceneCaptureComponentNatives[] = 
 { 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(USceneCaptureComponent, execSetEnabled)
+#endif
 	MAP_NATIVE(USceneCaptureComponent, execSetFrameRate)
 	{NULL, NULL}
 };

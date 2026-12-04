@@ -137,6 +137,7 @@ enum ESceneRenderTargetTypes
 #if UE3_RETAIL_TD
 	SceneColorScratch,
 	SceneColorUI,
+	CharacterLighting,
 #endif
 
 	// --- insert new items before this line ---
@@ -264,6 +265,10 @@ public:
 	void BeginRenderingSceneColorScratch();
 	void ResolveSceneColorScratch(const FResolveRect& Rect);
 	const FTexture2DRHIRef& GetSceneColorScratchTexture() const { return RenderTargets[SceneColorScratch].Texture; }
+
+	enum { CharacterLightingSize = 16 };
+	const FTexture2DRHIRef& GetCharacterLightingTexture() const { return RenderTargets[CharacterLighting].Texture; }
+	const FSurfaceRHIRef& GetCharacterLightingSurface() const { return RenderTargets[CharacterLighting].Surface; }
 #endif
 
     /**
