@@ -514,6 +514,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/StaticBoundShaderState.cpp"
         "${stock_ue3}/Engine/Src/Material.cpp"
         "${stock_ue3}/Engine/Src/MaterialExpressionCore.cpp"
+        "${stock_ue3}/Engine/Src/MaterialExpressionMath.cpp"
         "${stock_ue3}/Engine/Src/MaterialInstance.cpp"
         "${stock_ue3}/Engine/Src/MaterialInstanceConstant.cpp"
         "${stock_ue3}/Engine/Src/MaterialShared.cpp"

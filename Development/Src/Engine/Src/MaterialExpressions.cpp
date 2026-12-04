@@ -19,21 +19,10 @@ namespace SubstanceAir
 IMPLEMENT_CLASS(UMaterialExpressionTextureSample);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
-IMPLEMENT_CLASS(UMaterialExpressionMultiply);
-IMPLEMENT_CLASS(UMaterialExpressionDivide);
-IMPLEMENT_CLASS(UMaterialExpressionSubtract);
-IMPLEMENT_CLASS(UMaterialExpressionLinearInterpolate);
-IMPLEMENT_CLASS(UMaterialExpressionAdd);
 IMPLEMENT_CLASS(UMaterialExpressionTextureCoordinate);
-IMPLEMENT_CLASS(UMaterialExpressionComponentMask);
 IMPLEMENT_CLASS(UMaterialExpressionDotProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
-IMPLEMENT_CLASS(UMaterialExpressionConstantClamp);
 IMPLEMENT_CLASS(UMaterialExpressionClamp);
-IMPLEMENT_CLASS(UMaterialExpressionConstant);
-IMPLEMENT_CLASS(UMaterialExpressionConstant2Vector);
-IMPLEMENT_CLASS(UMaterialExpressionConstant3Vector);
-IMPLEMENT_CLASS(UMaterialExpressionConstant4Vector);
 IMPLEMENT_CLASS(UMaterialExpressionTime);
 IMPLEMENT_CLASS(UMaterialExpressionCameraVector);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
@@ -43,7 +32,6 @@ IMPLEMENT_CLASS(UMaterialExpressionRotator);
 IMPLEMENT_CLASS(UMaterialExpressionSine);
 IMPLEMENT_CLASS(UMaterialExpressionCosine);
 IMPLEMENT_CLASS(UMaterialExpressionBumpOffset);
-IMPLEMENT_CLASS(UMaterialExpressionAppendVector);
 IMPLEMENT_CLASS(UMaterialExpressionFloor);
 IMPLEMENT_CLASS(UMaterialExpressionCeil);
 IMPLEMENT_CLASS(UMaterialExpressionFmod);
@@ -536,13 +524,6 @@ UBOOL UMaterialExpressionTextureSample::MatchesSearchQuery( const TCHAR* SearchQ
 	}
 
 	return Super::MatchesSearchQuery(SearchQuery);
-}
-
-void UMaterialExpressionAdd::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
 }
 
 //
@@ -1246,40 +1227,6 @@ FString UMaterialExpressionFlipBookSample::GetCaption() const
 }
 
 //
-//	UMaterialExpressionAdd::Compile
-//
-
-INT UMaterialExpressionAdd::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Add input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Add input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Add(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionAdd::GetCaption
-//
-
-FString UMaterialExpressionAdd::GetCaption() const
-{
-	return TEXT("Add");
-}
-
-//
 // UMaterialExpressionMeshEmitterDynamicParameter
 //
 INT UMaterialExpressionMeshEmitterDynamicParameter::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -1306,47 +1253,6 @@ INT UMaterialExpressionMeshEmitterVertexColor::Compile(FMaterialCompiler* Compil
 FString UMaterialExpressionMeshEmitterVertexColor::GetCaption() const
 {
 	return TEXT("MeshEmit VertColor");
-}
-
-//
-//	UMaterialExpressionMultiply::Compile
-//
-
-INT UMaterialExpressionMultiply::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Multiply input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Multiply input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Mul(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionMultiply::GetCaption
-//
-
-FString UMaterialExpressionMultiply::GetCaption() const
-{
-	return TEXT("Multiply");
-}
-
-void UMaterialExpressionMultiply::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1406,230 +1312,6 @@ FString UMaterialExpressionDestDepth::GetCaption() const
 {
 	return TEXT("DestDepth");
 }
-
-//
-//	UMaterialExpressionDivide::Compile
-//
-
-INT UMaterialExpressionDivide::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Divide input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Divide input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Div(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionDivide::GetCaption
-//
-
-FString UMaterialExpressionDivide::GetCaption() const
-{
-	return TEXT("Divide");
-}
-
-void UMaterialExpressionDivide::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionSubtract::Compile
-//
-
-INT UMaterialExpressionSubtract::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Subtract input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Subtract input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Sub(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionSubtract::GetCaption
-//
-
-FString UMaterialExpressionSubtract::GetCaption() const
-{
-	return TEXT("Subtract");
-}
-
-void UMaterialExpressionSubtract::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionLinearInterpolate::Compile
-//
-
-INT UMaterialExpressionLinearInterpolate::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing LinearInterpolate input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing LinearInterpolate input B"));
-	}
-	else if(!Alpha.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing LinearInterpolate input Alpha"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		INT Arg3 = Alpha.Compile(Compiler);
-		return Compiler->Lerp(
-			Arg1,
-			Arg2,
-			Arg3
-			);
-	}
-}
-
-//
-//	UMaterialExpressionLinearInterpolate::GetCaption
-//
-
-FString UMaterialExpressionLinearInterpolate::GetCaption() const
-{
-	return TEXT("Lerp");
-}
-
-void UMaterialExpressionLinearInterpolate::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Alpha, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionConstant::Compile
-//
-
-INT UMaterialExpressionConstant::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->Constant(R);
-}
-
-//
-//	UMaterialExpressionConstant::GetCaption
-//
-
-FString UMaterialExpressionConstant::GetCaption() const
-{
-	return FString::Printf( TEXT("%.4g"), R );
-}
-
-//
-//	UMaterialExpressionConstant2Vector::Compile
-//
-
-INT UMaterialExpressionConstant2Vector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->Constant2(R,G);
-}
-
-//
-//	UMaterialExpressionConstant2Vector::GetCaption
-//
-
-FString UMaterialExpressionConstant2Vector::GetCaption() const
-{
-	return FString::Printf( TEXT("%.3g,%.3g"), R, G );
-}
-
-//
-//	UMaterialExpressionConstant3Vector::Compile
-//
-
-INT UMaterialExpressionConstant3Vector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->Constant3(R,G,B);
-}
-
-//
-//	UMaterialExpressionConstant3Vector::GetCaption
-//
-
-FString UMaterialExpressionConstant3Vector::GetCaption() const
-{
-	return FString::Printf( TEXT("%.3g,%.3g,%.3g"), R, G, B );
-}
-
-//
-//	UMaterialExpressionConstant4Vector::Compile
-//
-
-INT UMaterialExpressionConstant4Vector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->Constant4(R,G,B,A);
-}
-
-//
-//	UMaterialExpressionConstant4Vector::GetCaption
-//
-
-FString UMaterialExpressionConstant4Vector::GetCaption() const
-{
-	return FString::Printf( TEXT("%.2g,%.2g,%.2g,%.2g"), R, G, B, A );
-}
-
-
-//
-//	UMaterialExpressionConstantClamp
-//
-
-INT UMaterialExpressionConstantClamp::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->Clamp( Input.Compile(Compiler), Compiler->Constant(this->Min), Compiler->Constant(this->Max) );
-}
-
-FString UMaterialExpressionConstantClamp::GetCaption() const
-{
-	return TEXT("Constant Clamp");
-}
-
-void UMaterialExpressionConstantClamp::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
 
 //
 //	UMaterialExpressionClamp::Compile
@@ -1803,48 +1485,6 @@ void UMaterialExpressionCrossProduct::SwapReferenceTo( UMaterialExpression* OldE
 	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
 }
-
-//
-//	UMaterialExpressionComponentMask::Compile
-//
-
-INT UMaterialExpressionComponentMask::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing ComponentMask input"));
-	}
-
-	return Compiler->ComponentMask(
-		Input.Compile(Compiler),
-		R,
-		G,
-		B,
-		A
-		);
-}
-
-//
-//	UMaterialExpressionComponentMask::GetCaption
-//
-
-FString UMaterialExpressionComponentMask::GetCaption() const
-{
-	FString Str(TEXT("Mask ("));
-	if ( R ) Str += TEXT(" R");
-	if ( G ) Str += TEXT(" G");
-	if ( B ) Str += TEXT(" B");
-	if ( A ) Str += TEXT(" A");
-	Str += TEXT(" )");
-	return Str;
-}
-
-void UMaterialExpressionComponentMask::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
 
 //
 //	UMaterialExpressionTime::Compile
@@ -2108,47 +1748,6 @@ void UMaterialExpressionBumpOffset::SwapReferenceTo( UMaterialExpression* OldExp
 	Super::SwapReferenceTo( OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( Height, OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( Coordinate, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionAppendVector::Compile
-//
-
-INT UMaterialExpressionAppendVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing AppendVector input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing AppendVector input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->AppendVector(
-			Arg1,
-			Arg2
-			);
-	}
-}
-
-//
-//	UMaterialExpressionAppendVector::GetCaption
-//
-
-FString UMaterialExpressionAppendVector::GetCaption() const
-{
-	return TEXT("Append");
-}
-
-void UMaterialExpressionAppendVector::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
 }
 
 //
