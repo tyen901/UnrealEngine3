@@ -1,0 +1,6 @@
+[submodule "ThirdParty/SourceRepos/wxWidgets"]
+    path = ThirdParty/SourceRepos/wxWidgets
+    url = https://github.com/tyen901/wxWidgets.git
+[submodule "ThirdParty/SourceRepos/FCollada"]
+    path = ThirdParty/SourceRepos/FCollada
+    url = https://github.com/tyen901/fcollada.git
