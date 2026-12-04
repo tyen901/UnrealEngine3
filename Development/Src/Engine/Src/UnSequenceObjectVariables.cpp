@@ -7,10 +7,24 @@
 static_assert(sizeof(USequenceVariable) == 0x8c);
 static_assert(sizeof(USeqVar_Object) == 0x9c);
 static_assert(sizeof(USeqVar_ObjectList) == 0xa8);
+static_assert(sizeof(USeqVar_Group) == 0xb4);
+static_assert(sizeof(USeqVar_ObjectVolume) == 0xbc);
+static_assert(sizeof(USeqVar_Player) == 0xb0);
+static_assert(offsetof(AActor, Group) == 0xbc);
+static_assert(offsetof(USeqVar_Group, GroupName) == 0x9c);
+static_assert(offsetof(USeqVar_Group, Actors) == 0xa8);
+static_assert(offsetof(USeqVar_ObjectVolume, LastUpdateTime) == 0x9c);
+static_assert(offsetof(USeqVar_ObjectVolume, ContainedObjects) == 0xa0);
+static_assert(offsetof(USeqVar_ObjectVolume, ExcludeClassList) == 0xac);
+static_assert(offsetof(USeqVar_Player, Players) == 0x9c);
+static_assert(offsetof(USeqVar_Player, PlayerIdx) == 0xac);
 #endif
 
 IMPLEMENT_CLASS(USeqVar_Object);
 IMPLEMENT_CLASS(USeqVar_ObjectList);
+IMPLEMENT_CLASS(USeqVar_Group);
+IMPLEMENT_CLASS(USeqVar_ObjectVolume);
+IMPLEMENT_CLASS(USeqVar_Player);
 
 namespace UE3::RetailEngine
 {
@@ -22,6 +36,21 @@ UClass* StaticClassSeqVar_Object()
 UClass* StaticClassSeqVar_ObjectList()
 {
 	return USeqVar_ObjectList::StaticClass();
+}
+
+UClass* StaticClassSeqVar_Group()
+{
+	return USeqVar_Group::StaticClass();
+}
+
+UClass* StaticClassSeqVar_ObjectVolume()
+{
+	return USeqVar_ObjectVolume::StaticClass();
+}
+
+UClass* StaticClassSeqVar_Player()
+{
+	return USeqVar_Player::StaticClass();
 }
 }
 
@@ -178,6 +207,109 @@ FString USeqVar_ObjectList::GetValueStr()
 		}
 	}
 	return Value;
+}
+
+FString USeqVar_Group::GetValueStr()
+{
+	return GroupName == NAME_None ? FString(TEXT("Invalid")) : GroupName.ToString();
+}
+
+UObject** USeqVar_Group::GetObjectRef(INT Index)
+{
+	if (GWorld == NULL || GroupName == NAME_None)
+	{
+		return NULL;
+	}
+	if (!bCachedList)
+	{
+		Actors.Empty();
+		bCachedList = TRUE;
+		const FString Group = GroupName.ToString();
+		for (FActorIterator It; It; ++It)
+		{
+			AActor* Actor = *It;
+			if (Actor->Group != NAME_None)
+			{
+				TArray<FString> Layers;
+				Actor->Group.ToString().ParseIntoArray(&Layers, TEXT(","), FALSE);
+				if (Layers.ContainsItem(Group))
+				{
+					Actors.AddItem(Actor);
+				}
+			}
+		}
+	}
+	return Actors.IsValidIndex(Index) ? &Actors(Index) : NULL;
+}
+
+UObject** USeqVar_ObjectVolume::GetObjectRef(INT Index)
+{
+	if (GWorld == NULL || !GWorld->HasBegunPlay())
+	{
+		return Super::GetObjectRef(Index);
+	}
+
+	if (LastUpdateTime != GWorld->GetTimeSeconds())
+	{
+		LastUpdateTime = GWorld->GetTimeSeconds();
+		ContainedObjects.Empty();
+		if (AVolume* Volume = Cast<AVolume>(ObjValue))
+		{
+			if (bCollidingOnly)
+			{
+				for (INT TouchIndex = 0; TouchIndex < Volume->Touching.Num(); ++TouchIndex)
+				{
+					AActor* Actor = Volume->Touching(TouchIndex);
+					if (Actor != NULL && !Actor->bDeleteMe && !ExcludeClassList.ContainsItem(Actor->GetClass()))
+					{
+						ContainedObjects.AddUniqueItem(Actor);
+					}
+				}
+			}
+			else
+			{
+				for (FActorIterator It; It; ++It)
+				{
+					AActor* Actor = *It;
+					if (Actor != NULL && !Actor->IsPendingKill() && Volume->Encompasses(Actor->Location)
+						&& !ExcludeClassList.ContainsItem(Actor->GetClass()))
+					{
+						ContainedObjects.AddItem(Actor);
+					}
+				}
+			}
+		}
+	}
+	return ContainedObjects.IsValidIndex(Index) ? &ContainedObjects(Index) : NULL;
+}
+
+UObject** USeqVar_Player::GetObjectRef(INT Index)
+{
+	Players.Reset();
+	if (GWorld != NULL)
+	{
+		for (AController* Controller = GWorld->GetFirstController(); Controller; Controller = Controller->NextController)
+		{
+			if (Controller->IsPlayerOwner())
+			{
+				Players.InsertItem(Controller, 0);
+			}
+		}
+	}
+
+	if (bAllPlayers)
+	{
+		return Players.IsValidIndex(Index) ? &Players(Index) : NULL;
+	}
+	if (Index != 0)
+	{
+		return NULL;
+	}
+	if (Players.IsValidIndex(PlayerIdx))
+	{
+		ObjValue = Players(PlayerIdx);
+	}
+	return &ObjValue;
 }
 
 #endif

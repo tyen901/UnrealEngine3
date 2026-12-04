@@ -5197,7 +5197,7 @@ public:
 #endif
 };
 
-class UDEPRECATED_SeqVar_Group : public USeqVar_Object
+class USeqVar_Group : public USeqVar_Object
 {
 public:
     //## BEGIN PROPS SeqVar_Group
@@ -5206,7 +5206,7 @@ public:
     TArrayNoInit<class UObject*> Actors;
     //## END PROPS SeqVar_Group
 
-    DECLARE_CLASS(UDEPRECATED_SeqVar_Group,USeqVar_Object,0|CLASS_Deprecated,Engine)
+    DECLARE_CLASS(USeqVar_Group,USeqVar_Object,0,Engine)
 	virtual FString GetValueStr();
 	virtual UObject** GetObjectRef(INT Idx);
 };
@@ -5276,14 +5276,8 @@ public:
     INT PlayerIdx;
     //## END PROPS SeqVar_Player
 
-    void UpdatePlayersList();
-    DECLARE_FUNCTION(execUpdatePlayersList)
-    {
-        P_FINISH;
-        this->UpdatePlayersList();
-    }
     DECLARE_CLASS(USeqVar_Player,USeqVar_Object,0,Engine)
-	UObject** GetObjectRef( INT Idx );
+	virtual UObject** GetObjectRef(INT Idx) override;
 
 	virtual FString GetValueStr()
 	{
@@ -5442,7 +5436,6 @@ AUTOGENERATE_FUNCTION(USequenceEvent,-1,execCheckActivate);
 #endif
 AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckUnTouchActivate);
 AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
-AUTOGENERATE_FUNCTION(USeqVar_Player,-1,execUpdatePlayersList);
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
@@ -5609,11 +5602,10 @@ AUTOGENERATE_FUNCTION(USeqVar_Player,-1,execUpdatePlayersList);
 	USeqVar_Named::StaticClass(); \
 	USeqVar_Object::StaticClass(); \
 	USeqVar_Character::StaticClass(); \
-	UDEPRECATED_SeqVar_Group::StaticClass(); \
+	USeqVar_Group::StaticClass(); \
 	USeqVar_ObjectList::StaticClass(); \
 	USeqVar_ObjectVolume::StaticClass(); \
 	USeqVar_Player::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SeqVar_Player"), GEngineUSeqVar_PlayerNatives); \
 	USeqVar_String::StaticClass(); \
 	USeqVar_Vector::StaticClass(); \
 
@@ -5693,12 +5685,6 @@ FNativeFunctionLookup GEngineUSeqEvent_TouchNatives[] =
 { 
 	MAP_NATIVE(USeqEvent_Touch, execCheckUnTouchActivate)
 	MAP_NATIVE(USeqEvent_Touch, execCheckTouchActivate)
-	{NULL, NULL}
-};
-
-FNativeFunctionLookup GEngineUSeqVar_PlayerNatives[] = 
-{ 
-	MAP_NATIVE(USeqVar_Player, execUpdatePlayersList)
 	{NULL, NULL}
 };
 
@@ -6075,9 +6061,9 @@ VERIFY_CLASS_OFFSET_NODIE(USeqVar_Object,SeqVar_Object,SupportedClasses)
 VERIFY_CLASS_SIZE_NODIE(USeqVar_Object)
 VERIFY_CLASS_OFFSET_NODIE(USeqVar_Character,SeqVar_Character,PawnClass)
 VERIFY_CLASS_SIZE_NODIE(USeqVar_Character)
-VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SeqVar_Group,SeqVar_Group,GroupName)
-VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SeqVar_Group,SeqVar_Group,Actors)
-VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SeqVar_Group)
+VERIFY_CLASS_OFFSET_NODIE(USeqVar_Group,SeqVar_Group,GroupName)
+VERIFY_CLASS_OFFSET_NODIE(USeqVar_Group,SeqVar_Group,Actors)
+VERIFY_CLASS_SIZE_NODIE(USeqVar_Group)
 VERIFY_CLASS_OFFSET_NODIE(USeqVar_ObjectList,SeqVar_ObjectList,ObjList)
 VERIFY_CLASS_SIZE_NODIE(USeqVar_ObjectList)
 VERIFY_CLASS_OFFSET_NODIE(USeqVar_ObjectVolume,SeqVar_ObjectVolume,LastUpdateTime)

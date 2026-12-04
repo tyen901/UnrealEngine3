@@ -58,7 +58,9 @@ IMPLEMENT_CLASS(USeqVar_Bool);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Float);
 #endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UDEPRECATED_SeqVar_Group);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Int);
 #endif
@@ -68,8 +70,10 @@ IMPLEMENT_CLASS(USeqVar_Object);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_ObjectList);
 #endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_ObjectVolume);
 IMPLEMENT_CLASS(USeqVar_Player);
+#endif
 IMPLEMENT_CLASS(USeqVar_RandomFloat);
 IMPLEMENT_CLASS(USeqVar_RandomInt);
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -5542,6 +5546,7 @@ void USeqVar_String::PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVar
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 //==========================
 // USeqVar_Player interface
 
@@ -5710,7 +5715,7 @@ UObject** UDEPRECATED_SeqVar_Group::GetObjectRef(INT Idx)
 	}
 	return NULL;
 }
-
+#endif
 
 //==========================
 // USeqVar_Object List
