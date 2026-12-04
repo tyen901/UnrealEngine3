@@ -23,6 +23,7 @@ IMPLEMENT_CLASS(UUIEvent_ProcessInput)
 IMPLEMENT_CLASS(UUIEvent_ValueChanged)
 IMPLEMENT_CLASS(UUIEvent_ListIndexChanged)
 IMPLEMENT_CLASS(UUIEvent_State)
+IMPLEMENT_CLASS(UUIEvent_Scene)
 static_assert(sizeof(UUIEvent_ValueChanged) == 0x118);
 static_assert(sizeof(UUIEvent_ListIndexChanged) == 0x120);
 static_assert(offsetof(UUIEvent_ListIndexChanged, PreviousIndex) == 0x118);
@@ -31,6 +32,7 @@ IMPLEMENT_CLASS(UUIEvent_OnEnterState)
 IMPLEMENT_CLASS(UUIEvent_OnLeaveState)
 
 static_assert(sizeof(UUIEvent_State) == 0x118);
+static_assert(sizeof(UUIEvent_Scene) == 0x118);
 static_assert(sizeof(UUIEvent_OnEnterState) == 0x118);
 static_assert(sizeof(UUIEvent_OnLeaveState) == 0x118);
 
@@ -62,6 +64,11 @@ UClass* StaticClassUIEvent_ValueChanged()
 UClass* StaticClassUIEvent_ListIndexChanged()
 {
 	return UUIEvent_ListIndexChanged::StaticClass();
+}
+
+UClass* StaticClassUIEvent_Scene()
+{
+	return UUIEvent_Scene::StaticClass();
 }
 
 UClass* StaticClassUIEvent_State()

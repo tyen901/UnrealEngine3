@@ -3,7 +3,10 @@ class UIRoot extends Object
 	hidecategories(Object, UIRoot)
 	abstract;
 
-const SCENE_DATASTORE_TAG='SceneData';
+const DEFAULT_SIZE_X = 1024;
+const DEFAULT_SIZE_Y = 768;
+const SCENE_DATASTORE_TAG = 'SceneData';
+const MAX_SUPPORTED_GAMEPADS = 4;
 
 enum EScreenInputMode
 {
@@ -13,6 +16,35 @@ enum EScreenInputMode
 	INPUTMODE_ActiveOnly,
 	INPUTMODE_Free,
 	INPUTMODE_Simultaneous
+};
+
+enum ESplitscreenRenderMode
+{
+	SPLITRENDER_Fullscreen,
+	SPLITRENDER_PlayerOwner
+};
+
+enum EUIDockPaddingEvalType
+{
+	UIPADDINGEVAL_Pixels,
+	UIPADDINGEVAL_PercentTarget,
+	UIPADDINGEVAL_PercentOwner,
+	UIPADDINGEVAL_PercentScene,
+	UIPADDINGEVAL_PercentViewport
+};
+
+enum ERotationAnchor
+{
+	RA_Absolute,
+	RA_Center,
+	RA_PivotLeft,
+	RA_PivotRight,
+	RA_PivotTop,
+	RA_PivotBottom,
+	RA_UpperLeft,
+	RA_UpperRight,
+	RA_LowerLeft,
+	RA_LowerRight
 };
 
 enum EMaterialAdjustmentType
@@ -186,6 +218,86 @@ struct native UIFocusPropagationData
 	var() const transient editconst UIObject NextFocusTarget;
 	var() const transient editconst UIObject PrevFocusTarget;
 	var transient bool bPendingReceiveFocus;
+};
+
+struct native UIAnchorPosition extends UIScreenValue_Position
+{
+	var() float ZDepth;
+};
+
+struct native UIScreenValue_DockPadding
+{
+	var() editconst float PaddingValue[4];
+	var() editconst EUIDockPaddingEvalType PaddingScaleType[4];
+};
+
+struct native UINavigationData
+{
+	var() transient editconst UIObject NavigationTarget[4];
+	var() editconst UIObject ForcedNavigationTarget[4];
+	var() byte bNullOverride[4];
+};
+
+struct native UIDockingSet
+{
+	var const UIObject OwnerWidget;
+	var() editconst UIObject TargetWidget[4];
+	var() editconst UIScreenValue_DockPadding DockPadding;
+	var() bool bLockWidthWhenDocked;
+	var() bool bLockHeightWhenDocked;
+	var() editconst EUIWidgetFace TargetFace[4];
+	var transient byte bResolved[4];
+	var transient byte bLinking[4];
+
+	structdefaultproperties
+	{
+		TargetFace(0)=UIFACE_MAX
+		TargetFace(1)=UIFACE_MAX
+		TargetFace(2)=UIFACE_MAX
+		TargetFace(3)=UIFACE_MAX
+	}
+};
+
+struct native UIDockingNode
+{
+	var() UIObject Widget;
+	var() EUIWidgetFace Face;
+
+	structdefaultproperties
+	{
+		Face=UIFACE_Left
+	}
+};
+
+struct native UIRotation
+{
+	var() Rotator Rotation;
+	var transient Matrix TransformMatrix;
+	var() UIAnchorPosition AnchorPosition;
+	var() ERotationAnchor AnchorType;
+
+	structdefaultproperties
+	{
+		TransformMatrix=(XPlane=(X=1.0),YPlane=(Y=1.0),ZPlane=(Z=1.0),WPlane=(W=1.0))
+		AnchorType=RA_Center
+	}
+};
+
+struct native UIDataStoreBinding
+{
+	var const transient UIDataStoreSubscriber Subscriber;
+	var() const editconst EUIDataProviderFieldType RequiredFieldType;
+	var() const string MarkupString;
+	var const transient int BindingIndex;
+	var const transient name DataStoreName;
+	var const transient name DataStoreField;
+	var const transient UIDataStore ResolvedDataStore;
+
+	structdefaultproperties
+	{
+		RequiredFieldType=DATATYPE_MAX
+		BindingIndex=-1
+	}
 };
 
 struct native ScreenPositionRange extends UIScreenValue_Position

@@ -4,6 +4,7 @@
 #include "UIState.h"
 #include "UITexture.h"
 #include "UIToolTip.h"
+#include "UIContextMenu.h"
 #include "EngineUIPrivateClasses.h"
 #include "UISequence.h"
 #include "UIComponent.h"
@@ -23,6 +24,52 @@ static_assert(offsetof(UUIScene, LastPlayerIndex) == 0x1e0);
 static_assert(offsetof(UUIScene, SceneInputMode) == 0x1ec);
 
 IMPLEMENT_CLASS(UUIScene)
+
+namespace
+{
+const Native* FindSceneNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Callback;
+	} Table[] =
+	{
+		{ TEXT("intUUISceneexecSetActiveContextMenu"), static_cast<Native>(&UUIScene::execSetActiveContextMenu) },
+		{ TEXT("intUUISceneexecGetActiveContextMenu"), static_cast<Native>(&UUIScene::execGetActiveContextMenu) },
+		{ TEXT("intUUISceneexecSetActiveToolTip"), static_cast<Native>(&UUIScene::execSetActiveToolTip) },
+		{ TEXT("intUUISceneexecGetActiveToolTip"), static_cast<Native>(&UUIScene::execGetActiveToolTip) },
+		{ TEXT("intUUISceneexecGetDefaultContextMenu"), static_cast<Native>(&UUIScene::execGetDefaultContextMenu) },
+		{ TEXT("intUUISceneexecGetDefaultToolTip"), static_cast<Native>(&UUIScene::execGetDefaultToolTip) },
+		{ TEXT("intUUISceneexecIsSceneActive"), static_cast<Native>(&UUIScene::execIsSceneActive) },
+		{ TEXT("intUUISceneexecGetWorldInfo"), static_cast<Native>(&UUIScene::execGetWorldInfo) },
+		{ TEXT("intUUISceneexecSetSceneInputMode"), static_cast<Native>(&UUIScene::execSetSceneInputMode) },
+		{ TEXT("intUUISceneexecGetPreviousScene"), static_cast<Native>(&UUIScene::execGetPreviousScene) },
+		{ TEXT("intUUISceneexecResolveDataStore"), static_cast<Native>(&UUIScene::execResolveDataStore) },
+		{ TEXT("intUUISceneexecUnbindSubscribers"), static_cast<Native>(&UUIScene::execUnbindSubscribers) },
+		{ TEXT("intUUISceneexecSaveSceneDataValues"), static_cast<Native>(&UUIScene::execSaveSceneDataValues) },
+		{ TEXT("intUUISceneexecLoadSceneDataValues"), static_cast<Native>(&UUIScene::execLoadSceneDataValues) },
+		{ TEXT("intUUISceneexecGetSceneDataStore"), static_cast<Native>(&UUIScene::execGetSceneDataStore) },
+		{ TEXT("intUUISceneexecResolveScenePositions"), static_cast<Native>(&UUIScene::execResolveScenePositions) },
+		{ TEXT("intUUISceneexecRebuildDockingStack"), static_cast<Native>(&UUIScene::execRebuildDockingStack) },
+		{ TEXT("intUUISceneexecForceImmediateSceneUpdate"), static_cast<Native>(&UUIScene::execForceImmediateSceneUpdate) },
+	};
+	for (const auto& Entry : Table)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUISceneRegistrant(INT& Lookup)
+{
+	UUIScene::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSceneNative);
+}
 
 void UGameUISceneClient::GetScenesToRender(TArray<UUIScene*>& OutScenes) const
 {
@@ -810,6 +857,31 @@ UUIToolTip* UUIScene::GetDefaultToolTip()
 	return StandardToolTip;
 }
 
+UUIToolTip* UUIScene::GetActiveToolTip() const
+{
+	return ActiveToolTip;
+}
+
+UBOOL UUIScene::SetActiveToolTip(UUIToolTip* ToolTip)
+{
+	ActiveToolTip = ToolTip;
+	return TRUE;
+}
+
+AWorldInfo* UUIScene::GetWorldInfo()
+{
+	return GWorld ? GWorld->GetWorldInfo() : NULL;
+}
+
+void UUIScene::SetSceneInputMode(BYTE NewInputMode)
+{
+	if (SceneInputMode != NewInputMode)
+	{
+		SceneInputMode = NewInputMode;
+		ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);
+	}
+}
+
 void UUIScene::TickActiveToolTip(FLOAT DeltaTime)
 {
 	if (ActiveToolTip)
@@ -1072,6 +1144,110 @@ FName UUIScene::GetWidgetTag() const
 FString UUIScene::GetWidgetPathName()
 {
 	return SceneTag.ToString();
+}
+
+void UUIScene::execForceImmediateSceneUpdate(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	UpdateScene();
+}
+
+void UUIScene::execRebuildDockingStack(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	BuildDockingStack();
+}
+
+void UUIScene::execResolveScenePositions(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	ResolveScenePositions();
+}
+
+void UUIScene::execLoadSceneDataValues(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	LoadSceneDataValues();
+}
+
+void UUIScene::execSaveSceneDataValues(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bUnbindSubscribers, FALSE);
+	P_FINISH;
+	SaveSceneDataValues(bUnbindSubscribers);
+}
+
+void UUIScene::execUnbindSubscribers(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	UnbindSubscribers();
+}
+
+void UUIScene::execResolveDataStore(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(DataStoreTag);
+	P_GET_OBJECT_OPTX(ULocalPlayer, OwnerPlayer, NULL);
+	P_FINISH;
+	*static_cast<UUIDataStore**>(Result) = FindDataStore(DataStoreTag, OwnerPlayer);
+}
+
+void UUIScene::execGetPreviousScene(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bRequireMatchingPlayerOwner, TRUE);
+	P_FINISH;
+	*static_cast<UUIScene**>(Result) = GetParentScene(bRequireMatchingPlayerOwner);
+}
+
+void UUIScene::execSetSceneInputMode(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_BYTE(NewInputMode);
+	P_FINISH;
+	SetSceneInputMode(NewInputMode);
+}
+
+void UUIScene::execGetWorldInfo(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<AWorldInfo**>(Result) = GetWorldInfo();
+}
+
+void UUIScene::execGetDefaultToolTip(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIToolTip**>(Result) = GetDefaultToolTip();
+}
+
+void UUIScene::execGetDefaultContextMenu(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIContextMenu**>(Result) = GetDefaultContextMenu();
+}
+
+void UUIScene::execGetActiveToolTip(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIToolTip**>(Result) = GetActiveToolTip();
+}
+
+void UUIScene::execSetActiveToolTip(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIToolTip, ToolTip);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetActiveToolTip(ToolTip);
+}
+
+void UUIScene::execGetActiveContextMenu(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<UUIContextMenu**>(Result) = GetActiveContextMenu();
+}
+
+void UUIScene::execSetActiveContextMenu(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIContextMenu, ContextMenu);
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetActiveContextMenu(ContextMenu, PlayerIndex);
 }
 
 UBOOL UUIScene::IsSceneActive(UBOOL bTopmostScene) const

@@ -55,6 +55,12 @@ public:
 	DECLARE_CLASS(UUIEvent_ListIndexChanged, UUIEvent_ValueChanged, 0, Engine)
 };
 
+class UUIEvent_Scene : public UUIEvent
+{
+public:
+	DECLARE_ABSTRACT_CLASS(UUIEvent_Scene, UUIEvent, CLASS_Localized | CLASS_Placeable, Engine)
+};
+
 class UUIEvent_State : public UUIEvent
 {
 public:

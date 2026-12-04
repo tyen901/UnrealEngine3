@@ -97,6 +97,10 @@ public:
 	void TickSequence(FLOAT DeltaTime);
 	void TickActiveToolTip(FLOAT DeltaTime);
 	UUIToolTip* GetDefaultToolTip();
+	UUIToolTip* GetActiveToolTip() const;
+	UBOOL SetActiveToolTip(UUIToolTip* ToolTip);
+	virtual AWorldInfo* GetWorldInfo();
+	void SetSceneInputMode(BYTE NewInputMode);
 	virtual void TickScene(FLOAT DeltaTime);
 	virtual void UpdateScene();
 	void IssuePreRenderCallback() override;
@@ -126,6 +130,22 @@ public:
 	FString GetWidgetPathName() override;
 	UBOOL IsSceneActive(UBOOL bTopmostScene) const;
 	DECLARE_FUNCTION(execIsSceneActive);
+	DECLARE_FUNCTION(execForceImmediateSceneUpdate);
+	DECLARE_FUNCTION(execRebuildDockingStack);
+	DECLARE_FUNCTION(execResolveScenePositions);
+	DECLARE_FUNCTION(execLoadSceneDataValues);
+	DECLARE_FUNCTION(execSaveSceneDataValues);
+	DECLARE_FUNCTION(execUnbindSubscribers);
+	DECLARE_FUNCTION(execResolveDataStore);
+	DECLARE_FUNCTION(execGetPreviousScene);
+	DECLARE_FUNCTION(execSetSceneInputMode);
+	DECLARE_FUNCTION(execGetWorldInfo);
+	DECLARE_FUNCTION(execGetDefaultToolTip);
+	DECLARE_FUNCTION(execGetDefaultContextMenu);
+	DECLARE_FUNCTION(execGetActiveToolTip);
+	DECLARE_FUNCTION(execSetActiveToolTip);
+	DECLARE_FUNCTION(execGetActiveContextMenu);
+	DECLARE_FUNCTION(execSetActiveContextMenu);
 
 	UUIDataStore* FindDataStore(FName DataStoreTag, ULocalPlayer* OwnerPlayer = NULL);
 	USceneDataStore* GetSceneDataStore();

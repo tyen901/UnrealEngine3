@@ -499,6 +499,12 @@ void UUIScreenObject::RebuildKeyboardNavigation()
 	}
 }
 
+UBOOL UUIScreenObject::SetEnabled(UBOOL bEnabled, INT PlayerIndex)
+{
+	return ActivateStateByClass(bEnabled ? UUIState_Enabled::StaticClass() : UUIState_Disabled::StaticClass(),
+		PlayerIndex);
+}
+
 UBOOL UUIScreenObject::IsEnabled(INT PlayerIndex, UBOOL bCheckParents)
 {
 	UClass* EnabledClass = UUIState_Enabled::StaticClass();
@@ -1708,6 +1714,62 @@ void UUIScreenObject::execDeactivateStateByClass(FFrame& Stack, RESULT_DECL)
 	P_GET_OBJECT_OPTX_REF(UUIState, StateThatWasRemoved, NULL);
 	P_FINISH;
 	*static_cast<UBOOL*>(Result) = DeactivateStateByClass(StateClass, PlayerIndex, pStateThatWasRemoved);
+}
+
+void UUIScreenObject::execActivateStateByClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, StateClass);
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT_OPTX_REF(UUIState, StateThatWasAdded, NULL);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ActivateStateByClass(StateClass, PlayerIndex, pStateThatWasAdded);
+}
+
+void UUIScreenObject::execActivateState(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIState, State);
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ActivateState(State, PlayerIndex);
+}
+
+void UUIScreenObject::execDeactivateState(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIState, State);
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = DeactivateState(State, PlayerIndex);
+}
+
+void UUIScreenObject::execSetEnabled(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL(bEnabled);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetEnabled(bEnabled, PlayerIndex);
+}
+
+void UUIScreenObject::execCanAcceptFocus(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = CanAcceptFocus(PlayerIndex);
+}
+
+void UUIScreenObject::execRequestSceneUpdate(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL(bDockingStackChanged);
+	P_GET_UBOOL(bPositionsChanged);
+	P_GET_UBOOL_OPTX(bNavLinksOutdated, FALSE);
+	P_GET_UBOOL_OPTX(bWidgetStylesChanged, FALSE);
+	P_FINISH;
+	RequestSceneUpdate(bDockingStackChanged, bPositionsChanged, bNavLinksOutdated, bWidgetStylesChanged);
+}
+
+void UUIScreenObject::execGetActivePlayerCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = UUIInteraction::GetPlayerCount();
 }
 
 void UUIScreenObject::execGetFocusedControl(FFrame& Stack, RESULT_DECL)

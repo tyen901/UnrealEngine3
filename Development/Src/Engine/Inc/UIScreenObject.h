@@ -133,6 +133,7 @@ public:
 	void NotifyPositionChanged();
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
+	virtual UBOOL SetEnabled(UBOOL bEnabled, INT PlayerIndex);
 	UBOOL IsEnabled(INT PlayerIndex, UBOOL bCheckParents);
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
 	virtual UBOOL SetFocus(UUIScreenObject* Sender, INT PlayerIndex);
@@ -213,6 +214,13 @@ public:
 	DECLARE_FUNCTION(execGetCurrentState);
 	DECLARE_FUNCTION(execHasActiveStateOfClass);
 	DECLARE_FUNCTION(execDeactivateStateByClass);
+	DECLARE_FUNCTION(execActivateStateByClass);
+	DECLARE_FUNCTION(execActivateState);
+	DECLARE_FUNCTION(execDeactivateState);
+	DECLARE_FUNCTION(execSetEnabled);
+	DECLARE_FUNCTION(execCanAcceptFocus);
+	DECLARE_FUNCTION(execRequestSceneUpdate);
+	DECLARE_FUNCTION(execGetActivePlayerCount);
 	DECLARE_FUNCTION(execGetFocusedControl);
 	DECLARE_FUNCTION(execGetLastFocusedControl);
 	DECLARE_FUNCTION(execOverrideLastFocusedControl);
