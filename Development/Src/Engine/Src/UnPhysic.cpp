@@ -150,39 +150,6 @@ void AActor::SmoothHitWall(FVector const& HitNormal, AActor *HitActor)
 
 /** Attempts to find a base for this actor; does not modify the actor's base.  HeightBelow is the number of units below center to trace (FindBase uses 8) */
 //======================================================================================
-/** Attempts to find a base for this actor; does not modify the actor's base.  HeightBelow is the number of units below center to trace (FindBase uses 8) */
-void AActor::SearchForBaseBelow(FLOAT HeightBelow, class AActor*& HitActor, FVector& HitNormal)
-{
-	FCheckResult Hit(1.f);
-
-	const FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
-
-	GWorld->SingleLineCheck(Hit, this, ColLocation + FVector(0,0,-HeightBelow), ColLocation, TRACE_AllBlocking, GetCylinderExtent());
-
-	HitActor = Hit.Actor;
-	HitNormal = Hit.Normal;
-}
-
-void AActor::FindBase()
-{
-	AActor* NewBase;
-	FVector BaseNormal;
-	SearchForBaseBelow(8.0f, /*out*/ NewBase, /*out*/ BaseNormal);
-
-	if (NewBase != Base)
-	{
-		SetBase(NewBase, BaseNormal);
-	}
-}
-
-/** Walks up the Base chain from this Actor and returns the Actor at the top (the eventual Base). this->Base is NULL, returns this. */
-AActor* AActor::GetBaseMost()
-{
-	AActor* Top;
-	for( Top=this; Top && Top->Base; Top=Top->Base );
-	return Top;
-}
-
 FVector AActor::GetAggregateBaseVelocity( AActor* TestBase )
 {
 	FVector Result(0);

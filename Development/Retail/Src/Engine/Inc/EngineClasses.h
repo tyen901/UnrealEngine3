@@ -4195,6 +4195,9 @@ public:
 	 * @return TRUE if the actor was ticked, FALSE if it was aborted (e.g. because it's in stasis)
 	 */
 	virtual UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
+#if UE3_RETAIL_TD
+	virtual UBOOL IsInStasis() const;
+#endif
 	/**
 	 * bFinished is FALSE while the actor is being continually moved, and becomes TRUE on the last call.
 	 * This can be used to defer computationally intensive calculations to the final PostEditMove call of

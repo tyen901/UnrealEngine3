@@ -1119,16 +1119,6 @@ UBOOL UWorld::MoveActor
 	return Hit.Time>0.f;
 }
 
-/** notification when actor has bumped against the level */
-void AActor::NotifyBumpLevel(const FVector &HitLocation, const FVector &HitNormal)
-{
-}
-
-void AActor::NotifyBump(AActor *Other, UPrimitiveComponent* OtherComp, const FVector &HitNormal)
-{
-	eventBump(Other, OtherComp, HitNormal);
-}
-
 void APawn::NotifyBump(AActor *Other, UPrimitiveComponent* OtherComp, const FVector &HitNormal)
 {
 	if( !Controller || !Controller->eventNotifyBump(Other, HitNormal) )
@@ -1433,57 +1423,6 @@ FVector AActor::CreateLocationOffset(UBOOL bDuplicate, UBOOL bOffsetLocations, I
 		}
 	}
 	return LocationOffset;
-}
-
-/**
- * Initializes this actor when play begins.  This version marks the actor as ready to execute script, but skips
- * the rest of the stuff that actors normally do in PostBeginPlay().
- */
-void AStaticMeshActorBase::PostBeginPlay()
-{
-	bScriptInitialized = TRUE;
-}
-
-
-
-
-// Allow actors to initialize themselves on the C++ side
-void AActor::PostBeginPlay()
-{
-	// Send PostBeginPlay.
-	eventPostBeginPlay();
-
-	if( bDeleteMe )
-		return;
-
-	// Init scripting.
-	eventSetInitialState();
-
-	// Find Base
-	if( !Base && bCollideWorld && bShouldBaseAtStartup && ((Physics == PHYS_None) || (Physics == PHYS_Rotating)) )
-	{
-		FindBase();
-	}
-}
-
-void AActor::PreBeginPlay()
-{
-	// Send PostBeginPlay.
-	eventPreBeginPlay();
-
-	if (!bDeleteMe)
-	{
-		// only call zone/volume change events when spawning actors during gameplay
-		SetZone(!GWorld->HasBegunPlayAndNotAssociatingLevel(), TRUE);
-
-		// Verify that the physics mode and ticking group are compatible
-		if (Physics == PHYS_RigidBody && TickGroup != TG_PostAsyncWork)
-		{
-			debugf(TEXT("Physics mode for (%s) is not compatible with TickGroup(%d) adjusting"),
-				*GetName(),TickGroup);
-			SetTickGroup(TG_PostAsyncWork);
-		}
-	}
 }
 
 /** NavMesh PathConstraint and PathGoalEvaluator pools */

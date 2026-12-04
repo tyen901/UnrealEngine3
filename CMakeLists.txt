@@ -536,6 +536,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnTexCompress.cpp"
         "${stock_ue3}/Engine/Src/USettings.cpp"
         "${stock_ue3}/Engine/Src/UnActor.cpp"
+        "${stock_ue3}/Engine/Src/UnActorLifecycle.cpp"
         "${stock_ue3}/Engine/Src/UnActorNative.cpp"
         "${stock_ue3}/Engine/Src/UnActorTimers.cpp"
         "${stock_ue3}/Engine/Src/UnActorComponent.cpp"

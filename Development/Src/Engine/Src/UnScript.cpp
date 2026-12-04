@@ -2616,7 +2616,11 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 	(	GetStateFrame()
 	&&	GetStateFrame()->Code
 	&&	(Role>=ROLE_Authority || (GetStateFrame()->StateNode->StateFlags & STATE_Simulated))
+#if UE3_RETAIL_TD
+	&&	!IsPendingKill() )
+#else
 	&&	!ActorIsPendingKill() )
+#endif
 	{
 		// If a latent action is in progress, update it.
 		if (GetStateFrame()->LatentAction != 0)
@@ -2627,12 +2631,15 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 		if (GetStateFrame()->LatentAction == 0)
 		{
 			// Execute code.
+#if !UE3_RETAIL_TD
 			INT NumStates = 0;
+#endif
 			DWORD Buffer[MAX_SIMPLE_RETURN_VALUE_SIZE_IN_DWORDS];
 			// create a copy of the state frame to execute state code from so that if the state is changed from within the code, the executing frame's code pointer isn't modified while it's being used
 			FStateFrame ExecStateFrame(*GetStateFrame());
 			while (!bDeleteMe && ExecStateFrame.Code != NULL && GetStateFrame()->LatentAction == 0)
 			{
+#if !UE3_RETAIL_TD
 				// if we are continuing interrupted state code, we need to manually push the frame onto the script debugger's stack
 				if (GetStateFrame()->bContinuedState)
 				{
@@ -2644,10 +2651,11 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 #endif
 					GetStateFrame()->bContinuedState = FALSE;
 				}
+#endif
 				// remember old starting point (+1 for the about-to-be-executed byte so we can detect a state/label jump back to the same byte we're at now)
 				BYTE* OldCode = ++GetStateFrame()->Code;
 
-				ExecStateFrame.Step( this, Buffer ); 
+				ExecStateFrame.Step( this, Buffer );
 				// if a state was pushed onto the stack, we need to correct the originally executing state's code pointer to reflect the code *after* the last state command was executed
 				if (GetStateFrame()->StateStack.Num() > ExecStateFrame.StateStack.Num())
 				{
@@ -2656,23 +2664,16 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 				// if the state frame's code pointer was directly modified by a state or label change, we need to update our copy
 				if (GetStateFrame()->Node != ExecStateFrame.Node)
 				{
-					// we have changed states
-					if( ++NumStates > 4 )
+#if !UE3_RETAIL_TD
+					if (++NumStates > 4)
 					{
-						//debugf(TEXT("%s pause going from state %s to %s"), *ExecStateFrame.StateNode->GetName(), *GetStateFrame()->StateNode->GetName());
-						// shouldn't do any copying as the StateFrame was modified for the new state/label
 						break;
 					}
-					else
-					{
-						//debugf(TEXT("%s went from state %s to %s"), *GetName(), *ExecStateFrame.StateNode->GetName(), *GetStateFrame()->StateNode->GetName());
-						ExecStateFrame = *GetStateFrame();
-					}
+#endif
+					ExecStateFrame = *GetStateFrame();
 				}
 				else if (GetStateFrame()->Code != OldCode)
 				{
-					// transitioned to a new label
-					//debugf(TEXT("%s went to new label in state %s"), *GetName(), *GetStateFrame()->StateNode->GetName());
 					ExecStateFrame = *GetStateFrame();
 				}
 				else
@@ -2682,7 +2683,7 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 				}
 			}
 
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 			// notify the debugger if state code ended prematurely due to this Actor being destroyed
 			if (bDeleteMe && GDebugger != NULL)
 			{

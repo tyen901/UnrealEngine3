@@ -822,6 +822,9 @@
     <ClCompile Include="Src\UnActor.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnActorLifecycle.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnActorTimers.cpp">
       <Filter>Src</Filter>
     </ClCompile>
