@@ -390,7 +390,6 @@ struct WorldInfo_eventServerTravel_Parms
 {
     FString URL;
     UBOOL bAbsolute;
-    UBOOL bShouldSkipGameNotify;
     WorldInfo_eventServerTravel_Parms(EEventParm)
     {
     }
@@ -711,12 +710,11 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_CanBeginHostMigration),&Parms);
         return Parms.ReturnValue;
     }
-    void eventServerTravel(const FString& URL,UBOOL bAbsolute=FALSE,UBOOL bShouldSkipGameNotify=FALSE)
+    void eventServerTravel(const FString& URL,UBOOL bAbsolute=FALSE)
     {
         WorldInfo_eventServerTravel_Parms Parms(EC_EventParm);
         Parms.URL=URL;
         Parms.bAbsolute=bAbsolute ? FIRST_BITFIELD : FALSE;
-        Parms.bShouldSkipGameNotify=bShouldSkipGameNotify ? FIRST_BITFIELD : FALSE;
         ProcessEvent(FindFunctionChecked(ENGINE_ServerTravel),&Parms);
     }
     DECLARE_CLASS(AWorldInfo,AZoneInfo,0|CLASS_Config|CLASS_NativeReplication,Engine)
