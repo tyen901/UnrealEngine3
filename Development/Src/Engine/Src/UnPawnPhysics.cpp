@@ -868,3 +868,164 @@ void APawn::GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction)
 		NetFluidFriction = WaterVolume->FluidFriction * depth;
 	}
 }
+
+FVector APawn::CheckForLedges(FVector AccelDir, FVector Delta, FVector GravDir, INT& bCheckedFall, INT& bMustJump)
+{
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT LedgeTraceTolerance = 4.f;
+#else
+	const FLOAT LedgeTraceTolerance = LedgeCheckThreshold;
+#endif
+	FCheckResult Hit(1.f);
+	FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
+	if (Base == NULL)
+	{
+		// if already off the ledge, then must jump
+		if (GWorld->SingleLineCheck(Hit, this, ColLocation - FVector(0.f,0.f,LedgeTraceTolerance), ColLocation, TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent()))
+		{
+			bMustJump = TRUE;
+			return Delta;
+		}
+	}
+
+	// check if clear in front
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FVector ForwardCheck = AccelDir * CylinderComponent->CollisionRadius;
+#else
+	const FVector ForwardCheck = (AccelDir.IsNearlyZero() ? Delta.SafeNormal() : AccelDir) * CylinderComponent->CollisionRadius;
+#endif
+	FVector Destn = ColLocation + Delta + ForwardCheck;
+	if ( !(ColLocation - Destn).IsNearlyZero() 
+		&& !GWorld->SingleLineCheck(Hit, this, Destn, ColLocation, TRACE_AllBlocking|TRACE_StopAtAnyHit) )
+	{
+		// going to hit something, so don't bother
+		return Delta;
+	}
+
+	const FLOAT DesiredDist = Delta.Size();
+	const FLOAT CheckDistance = CylinderComponent->CollisionRadius + DesiredDist;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT TestDown = CylinderComponent->CollisionHeight + Max(MaxStepHeight, CheckDistance) + LedgeTraceTolerance;
+	const FVector TraceExtent = FVector::ZeroVector;
+#else
+	const FLOAT DropRatio = appSqrt(1.f - Square(WalkableFloorZ)) / WalkableFloorZ;
+	const FLOAT TestDown = LedgeTraceTolerance + CylinderComponent->CollisionHeight + Max(MaxStepHeight, DropRatio * CheckDistance);
+	const FLOAT MaxStepPct = (CylinderComponent->CollisionHeight + MaxStepHeight) / TestDown;
+	const FVector TraceExtent(0.5f);
+#endif
+	GWorld->SingleLineCheck(Hit, this, Destn + TestDown * GravDir, Destn, TRACE_AllBlocking, TraceExtent);
+	// if point trace hit nothing, or hit a steep slope, or below a normal step down, do a trace with extent
+	if ( !bAvoidLedges )
+	{
+		Destn = ColLocation + Delta;
+	}
+
+	if (Hit.Time == 1.f ||
+		Hit.Normal.Z < WalkableFloorZ ||
+		(Hit.Time * TestDown > CylinderComponent->CollisionHeight + LedgeTraceTolerance + Min<FLOAT>(MaxStepHeight,appSqrt(1.f - Hit.Normal.Z * Hit.Normal.Z) * (CylinderComponent->CollisionRadius + DesiredDist)/Hit.Normal.Z)))
+	{
+		if (!GWorld->SingleLineCheck(Hit, this, Destn, ColLocation, TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent()))
+		{
+			return Delta;
+		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		if (!bAllowLedgeOverhang)
+		{
+			// do a zero-extent test at the edge of the cylinder
+			FVector CheckLocation = Destn + Delta.SafeNormal() * GetCylinderExtent().X;
+			GWorld->SingleLineCheck(Hit, this, CheckLocation + GravDir * (MaxStepHeight + LedgeTraceTolerance), CheckLocation , TRACE_AllBlocking|TRACE_StopAtAnyHit);
+			if (Hit.Time == 1.f)
+			{
+				if ( Controller && Controller->StopAtLedge() )
+				{
+					return FVector(0.f);
+				}
+				// no available direction, so try to jump
+				if ( !bCheckedFall && Controller && Controller->IsProbing(NAME_MayFall) )
+				{
+					bCheckedFall = 1;
+					bCanJump = TRUE;
+					Controller->eventMayFall((Hit.Time < 1.f), Hit.Normal);
+					bMustJump = bCanJump;
+				}
+				return bMustJump ? Delta : FVector(0.f);
+			}
+		}
+#endif
+		GWorld->SingleLineCheck(Hit, this, Destn + GravDir * (MaxStepHeight + LedgeTraceTolerance), Destn, TRACE_AllBlocking | TRACE_StopAtAnyHit, GetCylinderExtent());
+	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	else
+	{
+		// If trace drops more than step height
+		if( Hit.Time > MaxStepPct )
+		{
+			// Mark partially over ledge and store the movement direction
+			bPartiallyOverLedge = TRUE;
+			PartialLedgeMoveDir = Delta.SafeNormal();
+		}
+	}
+#endif
+
+	if (Hit.Time == 1.f || Hit.Normal.Z < WalkableFloorZ)
+	{
+		// We have a ledge!
+		if ( Controller && Controller->StopAtLedge() )
+		{
+			return FVector(0.f,0.f,0.f);
+		}
+
+		// check which direction ledge goes
+		FVector DesiredDir = Destn - ColLocation;
+		DesiredDir = DesiredDir.SafeNormal();
+		FVector SideDir(DesiredDir.Y, -1.f * DesiredDir.X, 0.f);
+		
+		// try left
+		FVector LeftSide = Destn + DesiredDist * SideDir;
+		GWorld->SingleLineCheck(Hit, this, LeftSide, Destn, TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent());
+		if ( (Hit.Time == 1.f) || (Hit.Normal.Z >= WalkableFloorZ) )
+		{
+			if ( Hit.Time == 1.f )
+			{
+				GWorld->SingleLineCheck(Hit, this, LeftSide + GravDir * (MaxStepHeight + LedgeTraceTolerance), LeftSide , TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent());
+			}
+			if ( (Hit.Time < 1.f) && (Hit.Normal.Z >= WalkableFloorZ) )
+			{
+				// go left
+				FVector NewDir = (LeftSide - ColLocation).SafeNormal();
+				return NewDir * DesiredDist;
+			}
+		}
+
+		// try right
+		FVector RightSide = Destn - DesiredDist * SideDir;
+		GWorld->SingleLineCheck(Hit, this, RightSide, Destn, TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent());
+		if ( (Hit.Time == 1.f) || (Hit.Normal.Z >= WalkableFloorZ) )
+		{
+			if ( Hit.Time == 1.f )
+			{
+				GWorld->SingleLineCheck(Hit, this, RightSide + GravDir * (MaxStepHeight + LedgeTraceTolerance), RightSide , TRACE_AllBlocking|TRACE_StopAtAnyHit, GetCylinderExtent());
+			}
+			if ( (Hit.Time < 1.f) && (Hit.Normal.Z >= WalkableFloorZ) )
+			{
+				// go right
+				FVector NewDir = (RightSide - ColLocation).SafeNormal();
+				return NewDir * DesiredDist;
+			}
+		}
+
+		// no available direction, so try to jump
+		if ( !bCheckedFall && Controller && Controller->IsProbing(NAME_MayFall) )
+		{
+			bCheckedFall = TRUE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Controller->eventMayFall();
+#else
+			bCanJump = TRUE;
+			Controller->eventMayFall(Hit.Time < 1.f, Hit.Normal);
+#endif
+			bMustJump = bCanJump;
+		}
+	}
+	return Delta;
+}

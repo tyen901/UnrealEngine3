@@ -246,14 +246,6 @@ struct Controller_eventAllowDetourTo_Parms
     {
     }
 };
-struct Controller_eventMayFall_Parms
-{
-    UBOOL bFloor;
-    FVector FloorNormal;
-    Controller_eventMayFall_Parms(EEventParm)
-    {
-    }
-};
 struct Controller_eventLongFall_Parms
 {
     Controller_eventLongFall_Parms(EEventParm)
@@ -778,14 +770,9 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_AllowDetourTo),&Parms);
         return Parms.ReturnValue;
     }
-    void eventMayFall(UBOOL bFloor,FVector FloorNormal)
+    void eventMayFall()
     {
-        Controller_eventMayFall_Parms Parms(EC_EventParm);
-        if(IsProbing(NAME_MayFall)) {
-        Parms.bFloor=bFloor ? FIRST_BITFIELD : FALSE;
-        Parms.FloorNormal=FloorNormal;
-        ProcessEvent(FindFunctionChecked(ENGINE_MayFall),&Parms);
-        }
+        ProcessEvent(FindFunctionChecked(ENGINE_MayFall),NULL);
     }
     void eventLongFall()
     {
