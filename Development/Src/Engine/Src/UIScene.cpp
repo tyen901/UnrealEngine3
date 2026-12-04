@@ -3,6 +3,7 @@
 #include "UIObject.h"
 #include "UIState.h"
 #include "UITexture.h"
+#include "UIToolTip.h"
 #include "EngineUIPrivateClasses.h"
 #include "UISequence.h"
 #include "UIComponent.h"
@@ -680,6 +681,39 @@ void UUIScene::RefreshSceneFormatting()
 	for (INT Index = 0; Index < Widgets.Num(); ++Index)
 	{
 		Widgets(Index)->RefreshSceneFormatting();
+	}
+}
+
+UUIToolTip* UUIScene::GetDefaultToolTip()
+{
+	if (!StandardToolTip)
+	{
+		if (!DefaultToolTipClass)
+		{
+			DefaultToolTipClass = UUIToolTip::StaticClass();
+		}
+		StandardToolTip = CastChecked<UUIToolTip>(
+			CreateWidget(this, DefaultToolTipClass, NULL, FName(TEXT("DefaultToolTip"))));
+		StandardToolTip->PreInitialize();
+		StandardToolTip->Initialize(this, NULL);
+		StandardToolTip->eventPostInitialize();
+	}
+	return StandardToolTip;
+}
+
+void UUIScene::TickActiveToolTip(FLOAT DeltaTime)
+{
+	if (ActiveToolTip)
+	{
+		ActiveToolTip->TickToolTip(DeltaTime);
+	}
+}
+
+void UUIScene::DismissToolTipOnInput()
+{
+	if (ActiveToolTip && ActiveToolTip->bAutoHideOnInput && ActiveToolTip->DeactivateToolTip())
+	{
+		ActiveToolTip = NULL;
 	}
 }
 

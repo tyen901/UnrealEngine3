@@ -85,6 +85,7 @@ public:
 	BYTE GetSceneInputMode();
 	void TickSequence(FLOAT DeltaTime);
 	void TickActiveToolTip(FLOAT DeltaTime);
+	UUIToolTip* GetDefaultToolTip();
 	virtual void TickScene(FLOAT DeltaTime);
 	virtual void UpdateScene();
 	void IssuePreRenderCallback() override;

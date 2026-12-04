@@ -6,6 +6,7 @@
 #include "UISkin.h"
 #include "UIState.h"
 #include "UIStyle.h"
+#include "UIToolTip.h"
 #include "UnUIMarkupResolver.h"
 #include "UIStyleResolver.h"
 
@@ -316,6 +317,47 @@ UBOOL UUIObject::AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Fac
 namespace UE3::RetailEngine
 {
 void ResolveDockingFace(UUIObject& Widget, EUIWidgetFace Face);
+}
+
+UUIToolTip* UUIObject::GetToolTip()
+{
+	UUIToolTip* ToolTipWidget = NULL;
+	if (__OnQueryToolTip__Delegate.IsCallable(this))
+	{
+		struct
+		{
+			UUIObject* Sender;
+			UUIToolTip* CustomToolTip;
+			UBOOL ReturnValue;
+		} Params = { this, NULL, FALSE };
+		ProcessDelegate(ENGINE_OnQueryToolTip, &__OnQueryToolTip__Delegate, &Params);
+		ToolTipWidget = Params.CustomToolTip;
+		if (!Params.ReturnValue)
+		{
+			return ToolTipWidget;
+		}
+	}
+
+	if (ToolTip.MarkupString.Len() == 0)
+	{
+		return Owner ? Owner->GetToolTip() : ToolTipWidget;
+	}
+	if (!ToolTipWidget)
+	{
+		if (UUIScene* Scene = GetScene())
+		{
+			ToolTipWidget = Scene->GetDefaultToolTip();
+		}
+	}
+	if (ToolTipWidget)
+	{
+		ToolTipWidget = ToolTipWidget->ActivateToolTip(ToolTipWidget);
+		if (ToolTipWidget)
+		{
+			ToolTipWidget->SetToolTipBinding(ToolTip);
+		}
+	}
+	return ToolTipWidget;
 }
 
 void UUIObject::ResolveFacePosition(EUIWidgetFace Face)

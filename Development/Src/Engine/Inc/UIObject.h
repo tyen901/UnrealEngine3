@@ -14,6 +14,7 @@ class UUIAnimationSeq;
 class UUIDataStore;
 class UUIStyle;
 class UUISkin;
+class UUIToolTip;
 
 struct FUIStyleReference
 {
@@ -164,6 +165,7 @@ public:
 	FMatrix GetRenderTransform();
 	FVector PixelToWidget(const FVector2D& PixelPosition);
 	virtual UBOOL ContainsPoint(const FVector2D& PixelPosition);
+	UUIToolTip* GetToolTip();
 	virtual void MouseMoved(const FVector2D& PixelPosition) {}
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
