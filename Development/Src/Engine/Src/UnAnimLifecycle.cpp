@@ -1264,6 +1264,40 @@ void UAnimNodeBlendBase::BuildTickArray(TArray<UAnimNode*>& OutTickArray)
 #endif
 }
 
+FLOAT UAnimNodeBlendBase::GetChildWeightTotal()
+{
+	FLOAT TotalWeight = 0.f;
+
+	for(INT i=0; i<Children.Num(); i++)
+	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		// Skip additive children in the later stock profile.
+		if( !Children(i).bIsAdditive )
+#endif
+		{
+			TotalWeight += Children(i).Weight;
+		}
+	}
+
+	return TotalWeight;
+}
+
+void UAnimNodeBlendBase::RenameChildConnectors()
+{
+	for(INT i=0; i<Children.Num(); i++)
+	{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		FName OldFName = Children(i).Name;
+		FString OldStringName = Children(i).Name.ToString();
+		if (OldStringName.InStr(TEXT("Child")) == 0 || OldFName == NAME_None)
+#endif
+		{
+			FString NewChildName = FString::Printf( TEXT("Child%d"), i + 1 );
+			Children(i).Name = FName( *NewChildName );
+		}
+	}
+}
+
 void UAnimNodeBlendBase::TickAnim(FLOAT DeltaSeconds)
 {
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)

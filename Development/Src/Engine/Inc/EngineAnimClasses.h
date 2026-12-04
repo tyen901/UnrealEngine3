@@ -3188,12 +3188,14 @@ public:
     FLOAT BlendTimeToGo;
     INT ActiveChildIndex;
     BITFIELD bPlayActiveChild:1;
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bForceChildFullWeightWhenBecomingRelevant:1;
     BITFIELD bSkipBlendWhenNotRendered:1;
     FLOAT SliderPosition;
 #if WITH_EDITORONLY_DATA
     INT EditorActiveChildIndex;
 #endif // WITH_EDITORONLY_DATA
+#endif
     //## END PROPS AnimNodeBlendList
 
     virtual void SetActiveChild(INT ChildIndex,FLOAT BlendTime);
@@ -3205,8 +3207,10 @@ public:
         this->SetActiveChild(ChildIndex,BlendTime);
     }
     DECLARE_CLASS(UAnimNodeBlendList,UAnimNodeBlendBase,0,Engine)
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#endif
 
 	// AnimNode interface
 	virtual void InitAnim( USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent );
@@ -3215,11 +3219,13 @@ public:
 #endif
 	virtual	void TickAnim(FLOAT DeltaSeconds);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// AnimTree editor interface
 	virtual INT GetNumSliders() const { return 1; }
 	virtual FLOAT GetSliderPosition(INT SliderIndex, INT ValueIndex);
 	virtual void HandleSliderMove(INT SliderIndex, INT ValueIndex, FLOAT NewSliderValue);
 	virtual FString GetSliderDrawValue(INT SliderIndex);
+#endif
 
 	// AnimNodeBlendBase interface
 	virtual void OnAddChild(INT ChildNum);
@@ -3227,7 +3233,12 @@ public:
 
 	// AnimNodeBlendList interface
 	/** Called after (copy/)pasted - reset values or re-link if needed**/
-	virtual void OnPaste();	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void OnPaste();
+#else
+protected:
+	void ResetTargetWeights();
+#endif
 
 };
 

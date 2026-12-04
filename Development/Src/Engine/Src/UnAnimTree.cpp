@@ -13,7 +13,9 @@ IMPLEMENT_CLASS(UAnimNodeBlend);
 IMPLEMENT_CLASS(UAnimNodeCrossfader);
 IMPLEMENT_CLASS(UAnimNodeBlendPerBone);
 IMPLEMENT_CLASS(UAnimNode_MultiBlendPerBone);
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UAnimNodeBlendList);
+#endif
 IMPLEMENT_CLASS(UAnimNodeRandom);
 IMPLEMENT_CLASS(UAnimNodeBlendDirectional);
 IMPLEMENT_CLASS(UAnimNodeBlendByPosture);
@@ -1088,26 +1090,6 @@ INT UAnimNodeBlendBase::BlendCurveWeights(const FArrayCurveKeyArray& InChildrenC
 	return OutCurveKeys.Num();
 }
 
-/**
- * For debugging.
- * 
- * @return Sum weight of all children weights. Should always be 1.0
- */
-FLOAT UAnimNodeBlendBase::GetChildWeightTotal()
-{
-	FLOAT TotalWeight = 0.f;
-
-	for(INT i=0; i<Children.Num(); i++)
-	{
-		// Skip additive animation children, their weight doesn't need to sum up to 1.f
-		if( !Children(i).bIsAdditive )
-		{
-			TotalWeight += Children(i).Weight;
-		}
-	}
-
-	return TotalWeight;
-}
 
 void UAnimNodeBlendBase::ReplayAnim()	
 {
@@ -1121,21 +1103,6 @@ void UAnimNodeBlendBase::ReplayAnim()
 	}
 }
 
-/** Rename all child nodes upon Add/Remove, so they match their position in the array. */
-void UAnimNodeBlendBase::RenameChildConnectors()
-{
-	for(INT i=0; i<Children.Num(); i++)
-	{
-		FName OldFName = Children(i).Name;
-		FString OldStringName = Children(i).Name.ToString();
-		//if it contains "child" as the first string, it more than likely isn't custom named.
-		if ((OldStringName.InStr("Child")==0) || (OldFName == NAME_None))
-		{
-			FString NewChildName = FString::Printf( TEXT("Child%d"), i + 1 );
-			Children(i).Name = FName( *NewChildName );
-		}
-	}
-}
 
 /** A child connector has been added */
 void UAnimNodeBlendBase::OnAddChild(INT ChildNum)
@@ -1868,6 +1835,7 @@ void UAnimNodeBlendDirectional::TickAnim(FLOAT DeltaSeconds)
 /////////// AnimNodeBlendList /////////
 ///////////////////////////////////////
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Will ensure TargetWeight array is right size. If it has to resize it, will set Chidlren(0) to have a target of 1.0.
  * Also, if all Children weights are zero, will set Children(0) as the active child.
@@ -2125,6 +2093,8 @@ void UAnimNodeBlendList::ResetAnimNodeToSource(UAnimNode *SourceNode)
 	}
 
 }
+#endif
+
 /**
  * Blend animations based on an Owner's posture.
  *
