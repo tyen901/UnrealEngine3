@@ -927,6 +927,9 @@ private:
 	 * @param bSceneColorDirty - TRUE if the scene color is left dirty
 	 */
 	void RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty);
+#if UE3_RETAIL_TD
+	void RenderIntermediateReceiverDepth();
+#endif
 
 #if WITH_MOBILE_RHI
 	/** 

@@ -475,9 +475,13 @@ void FBasePassOpaqueDrawingPolicyFactory::AddStaticMesh(FScene* Scene,FStaticMes
 	const EBlendMode BlendMode = Material->GetBlendMode();
 
 	// Only draw opaque, non-distorted materials.
+#if UE3_RETAIL_TD
+	if (!IsTranslucentBlendMode(BlendMode) && !Material->IsDistorted())
+#else
 	if( (!IsTranslucentBlendMode(BlendMode) && BlendMode != BLEND_SoftMasked && !Material->IsDistorted()) ||
 		// allow for decals to batch using translucent materials when rendered on opaque meshes
 		StaticMesh->IsDecal() )
+#endif
 	{
 		ProcessBasePassMesh(
 			FProcessBasePassMeshParameters(
@@ -652,7 +656,11 @@ UBOOL FBasePassOpaqueDrawingPolicyFactory::DrawDynamicMesh(
 	const EBlendMode BlendMode = Material->GetBlendMode();
 
 	// Only draw opaque, non-distorted materials.
+#if UE3_RETAIL_TD
+	if (!IsTranslucentBlendMode(BlendMode) && !Material->IsDistorted())
+#else
 	if(!IsTranslucentBlendMode(BlendMode) && BlendMode != BLEND_SoftMasked && !Material->IsDistorted())
+#endif
 	{
 		ProcessBasePassMesh(
 			FProcessBasePassMeshParameters(

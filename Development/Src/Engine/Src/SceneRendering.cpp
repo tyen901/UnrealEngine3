@@ -2366,6 +2366,38 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
     return TRUE;
 }
 
+#if UE3_RETAIL_TD
+void FSceneRenderer::RenderIntermediateReceiverDepth()
+{
+	RHISetRenderTarget(GSceneRenderTargets.GetSceneColorSurface(), GSceneRenderTargets.GetSceneDepthSurface());
+	RHIClear(FALSE, FLinearColor::White, TRUE, 1.0f, FALSE, 0);
+	RHISetColorWriteEnable(FALSE);
+	RHISetDepthState(TStaticDepthState<TRUE, CF_LessEqual>::GetRHI());
+
+	FDepthPriorityGroup& DPG = Scene->DPGs[SDPG_Intermediate];
+	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
+	{
+		FViewInfo& View = Views(ViewIndex);
+		DPG.BasePassNoLightMapDrawList[FDepthPriorityGroup::EBasePass_Default].DrawVisible(
+			View, View.StaticMeshVisibilityMap);
+
+		TDynamicPrimitiveDrawer<FBasePassOpaqueDrawingPolicyFactory> Drawer(
+			&View, SDPG_Intermediate, FBasePassOpaqueDrawingPolicyFactory::ContextType(), TRUE);
+		for (INT PrimitiveIndex = 0; PrimitiveIndex < View.VisibleDynamicPrimitives.Num(); ++PrimitiveIndex)
+		{
+			const FPrimitiveSceneInfo* Primitive = View.VisibleDynamicPrimitives(PrimitiveIndex);
+			if (View.PrimitiveVisibilityMap(Primitive->Id)
+				&& View.PrimitiveViewRelevanceMap(Primitive->Id).GetDPG(SDPG_Intermediate))
+			{
+				Drawer.SetPrimitive(Primitive);
+				Primitive->Proxy->DrawDynamicElements(&Drawer, &View, SDPG_Intermediate, 0);
+			}
+		}
+	}
+	RHISetColorWriteEnable(TRUE);
+}
+#endif
+
 /** 
  * Renders lights and shadows for a given DPG.
  *
@@ -2378,6 +2410,10 @@ void FSceneRenderer::RenderDPGLights(UINT DPGIndex, UBOOL& bSceneColorDirty)
 	{
 #if UE3_RETAIL_TD
 		bSceneColorDirty |= RenderLights(DPGIndex, bSceneColorDirty);
+		if (DPGIndex == SDPG_Intermediate)
+		{
+			RenderIntermediateReceiverDepth();
+		}
 #else
 		{
 			SCOPED_DRAW_EVENT(EventShadowedLights)(DEC_SCENE_ITEMS,TEXT("ShadowedLights"));
