@@ -1092,6 +1092,9 @@
     <ClCompile Include="Src\UnSceneCapture.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnPortalTeleporter.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnScript.cpp">
       <Filter>Src</Filter>
     </ClCompile>

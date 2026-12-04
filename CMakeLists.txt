@@ -667,6 +667,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnWorldPlayerSpawn.cpp"
         "${stock_ue3}/Engine/Src/UnWorldInfo.cpp"
         "${stock_ue3}/Engine/Src/UnVolume.cpp"
+        "${stock_ue3}/Engine/Src/UnPortalTeleporter.cpp"
         "${stock_ue3}/Engine/Src/VoiceInterfaceCommon.cpp"
         "${stock_ue3}/GameFramework/Src/GameBreakableActor.cpp"
         "${stock_ue3}/GameFramework/Src/GameController.cpp"

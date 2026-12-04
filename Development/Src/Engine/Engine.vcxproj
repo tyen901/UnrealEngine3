@@ -294,6 +294,7 @@
     <ClCompile Include="Src\UnRenderUtils.cpp" />
     <ClCompile Include="Src\UnRoute.cpp" />
     <ClCompile Include="Src\UnSceneCapture.cpp" />
+    <ClCompile Include="Src\UnPortalTeleporter.cpp" />
     <ClCompile Include="Src\UnScript.cpp" />
     <ClCompile Include="Src\UnSelection.cpp" />
     <ClCompile Include="Src\UnSentinel.cpp" />

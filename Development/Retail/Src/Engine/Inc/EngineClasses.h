@@ -13120,6 +13120,7 @@ public:
     //## BEGIN PROPS SceneCaptureReflectActor
     class UStaticMeshComponent* StaticMesh;
     class UMaterialInstanceConstant* ReflectMaterialInst;
+    class AVolume* ReflectionVolume;
     //## END PROPS SceneCaptureReflectActor
 
     DECLARE_CLASS(ASceneCaptureReflectActor,ASceneCaptureActor,0,Engine)

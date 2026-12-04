@@ -4,6 +4,8 @@
 
 #include "EnginePrivate.h"
 
+IMPLEMENT_CLASS(AGravityVolume);
+
 void AVolume::SetVolumes()
 {
 }
@@ -80,6 +82,17 @@ INT AVolume::Encompasses(FVector Point, FVector Extent)
 }
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(AGravityVolume) == 0x23c);
+static_assert(offsetof(AGravityVolume, GravityZ) == 0x238);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassGravityVolume()
+{
+	return AGravityVolume::StaticClass();
+}
+}
+
 namespace
 {
 const Native* FindVolumeNative(const TCHAR* Name)
