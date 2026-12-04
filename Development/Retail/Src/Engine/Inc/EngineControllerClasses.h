@@ -912,7 +912,7 @@ public:
 	{}
 	virtual void PostPollMove()
 	{}
-	virtual void PollMoveComplete();
+	void PollMoveComplete();
 	virtual AActor* GetViewTarget();
 	virtual void UpdateEnemyInfo(APawn* AcquiredEnemy) {};
 	virtual void JumpOverWall(FVector WallNormal);
@@ -944,7 +944,7 @@ public:
 
 	// Natives.
 	DECLARE_FUNCTION(execPollWaitForLanding);
-	virtual DECLARE_FUNCTION(execPollMoveTo);
+	DECLARE_FUNCTION(execPollMoveTo);
 	virtual DECLARE_FUNCTION(execPollMoveToward);
 	DECLARE_FUNCTION(execPollFinishRotation);
 

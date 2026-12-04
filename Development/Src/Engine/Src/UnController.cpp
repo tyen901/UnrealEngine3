@@ -1458,8 +1458,10 @@ void AController::execPollMoveTo( FFrame& Stack, RESULT_DECL )
 	}
 	if ( bAdjusting )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		bAdjusting = !Pawn->moveToward(AdjustLoc, NULL);
+#else
 		bAdjusting = !Pawn->moveToward(GetAdjustLocation(), NULL);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( !bAdjusting )
 		{
 			if( NavigationHandle != NULL && NavigationHandle->HandleFinishedAdjustMove() )
@@ -1472,7 +1474,11 @@ void AController::execPollMoveTo( FFrame& Stack, RESULT_DECL )
 	if (!bAdjusting)
 	{
 		PrePollMove();
-		if( Pawn == NULL || Pawn->moveToward(GetDestinationPosition(), NULL))
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (Pawn == NULL || Pawn->moveToward(Destination, NULL))
+#else
+		if (Pawn == NULL || Pawn->moveToward(GetDestinationPosition(), NULL))
+#endif
 		{
 			PollMoveComplete();
 		}
@@ -1486,10 +1492,12 @@ IMPLEMENT_FUNCTION( AController, AI_PollMoveTo, execPollMoveTo);
 
 void AController::PollMoveComplete()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( Pawn != NULL )
 	{
 		Pawn->Acceleration = FVector::ZeroVector;
 	}
+#endif
 	GetStateFrame()->LatentAction = 0;
 }
 
@@ -1842,18 +1850,11 @@ FVector AActor::GetDestination(AController* C)
 #endif
 	return Dest;
 }
-#if 0
-#define RESET_REASON(REASON) \
-	debugf(TEXT("(GT:%.2f) %s resetting latent action for poll movetoward because %s "),GWorld->GetTimeSeconds(),*GetName(),TEXT(REASON));
-#else
-#define RESET_REASON(REASON)
-#endif
 
 void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 {
 	if( !MoveTarget || !Pawn || ((MoveTimer < 0.f) && (Pawn->Physics != PHYS_Falling)) )
-	{	
-		RESET_REASON("MoveTimer?");
+	{
 		PollMoveComplete();
 		return;
 	}
@@ -1863,8 +1864,10 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 	// check if adjusting around an obstacle
 	if ( bAdjusting )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		bAdjusting = !Pawn->moveToward(AdjustLoc, MoveTarget);
+#else
 		bAdjusting = !Pawn->moveToward(GetAdjustLocation(), MoveTarget);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		if( !bAdjusting )
 		{
 			if( NavigationHandle != NULL && NavigationHandle->HandleFinishedAdjustMove() )
@@ -1876,7 +1879,6 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 	}
 	if ( !MoveTarget || !Pawn )
 	{
-		RESET_REASON("!MoveTarget || !Pawn");
 		PollMoveComplete();
 		return;
 	}
@@ -1884,7 +1886,6 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 	{
 		if ( Pawn->ReachedDestination(Pawn->Location,MoveTarget->Location, MoveTarget) )
 		{
-			RESET_REASON("Reached Destination");
 			PollMoveComplete();
 			return;
 		}
@@ -1897,8 +1898,14 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 	if ( !bAdjusting )
 	{
 		// set destination to current movetarget location
-		FVector StartingDest = MoveTarget->GetDestination(this);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Destination = MoveTarget->GetDestination(this);
+		const FVector StartingDest = Destination;
+		FVector& Dest = Destination;
+#else
+		const FVector StartingDest = MoveTarget->GetDestination(this);
 		FVector Dest = StartingDest;
+#endif
 		FLOAT MoveTargetRadius, MoveTargetHeight;
 		MoveTarget->GetBoundingCylinder(MoveTargetRadius, MoveTargetHeight);
 
@@ -1939,16 +1946,21 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 		{
 			Dest = Dest - MoveTargetRadius * Pawn->Floor;
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		SetDestinationPosition( Dest );
+#endif
 
 		FLOAT oldDesiredSpeed = Pawn->DesiredSpeed;
 
 		PrePollMove();
 
 		// move to movetarget
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (Pawn->moveToward(Destination, MoveTarget))
+#else
 		if (Pawn->moveToward(GetDestinationPosition(), MoveTarget))
+#endif
 		{
-			RESET_REASON("Pawn->moveToward returned TRUE");
 			PollMoveComplete();
 		}
 		else if ( MoveTarget && Pawn && (Pawn->Physics == PHYS_Walking) )
@@ -1967,7 +1979,6 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 					GWorld->SingleLineCheck(Hit, Pawn, GetDestinationPosition(), Pawn->Location, TRACE_World|TRACE_StopAtAnyHit);
 					if ( (Hit.Time < 1.f) && (Hit.Actor != MoveTarget) )
 					{
-						RESET_REASON("I seem to be stuck above destination position");
 						PollMoveComplete();
 					}
 				}
@@ -1975,7 +1986,6 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 		}
 		if ( !MoveTarget || !Pawn )
 		{
-			RESET_REASON("!MoveTarget || !Pawn (2)");
 			PollMoveComplete();
 			return;
 		}
@@ -1991,7 +2001,11 @@ void AController::execPollMoveToward( FFrame& Stack, RESULT_DECL )
 			Pawn->DesiredSpeed = oldDesiredSpeed; //don't slow down when moving toward a pawn
 			if ( !Pawn->bCanSwim && MoveTarget->PhysicsVolume->bWaterVolume )
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				AController::FailMove();
+#else
 				FailMove();
+#endif
 			}
 		}
 	}
