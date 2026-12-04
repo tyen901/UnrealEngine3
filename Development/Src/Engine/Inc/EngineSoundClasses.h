@@ -265,6 +265,17 @@ class USoundNodeAttenuation : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeAttenuation
+#if UE3_RETAIL_TD
+    BYTE DistanceModel;
+    FRawDistributionFloat MinRadius;
+    FRawDistributionFloat MaxRadius;
+    FLOAT dBAttenuationAtMax;
+    FRawDistributionFloat LPFMinRadius;
+    FRawDistributionFloat LPFMaxRadius;
+    BITFIELD bSpatialize:1;
+    BITFIELD bAttenuate:1;
+    BITFIELD bAttenuateWithLowPassFilter:1;
+#else
     BITFIELD bAttenuate:1;
     BITFIELD bSpatialize:1;
     BITFIELD bAttenuateWithLPF:1;
@@ -276,6 +287,7 @@ public:
     FLOAT RadiusMax;
     FLOAT LPFRadiusMin;
     FLOAT LPFRadiusMax;
+#endif
     //## END PROPS SoundNodeAttenuation
 
     DECLARE_CLASS(USoundNodeAttenuation,USoundNode,0,Engine)
@@ -926,7 +938,11 @@ VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbientNonLoop,SoundNodeAmbientNonLoop,Delay
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbientNonLoop)
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbientNonLoopToggle)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuation,SoundNodeAttenuation,dBAttenuationAtMax)
+#if UE3_RETAIL_TD
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuation,SoundNodeAttenuation,LPFMaxRadius)
+#else
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuation,SoundNodeAttenuation,LPFRadiusMax)
+#endif
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAttenuation)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuationAndGain,SoundNodeAttenuationAndGain,dBAttenuationAtMax)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuationAndGain,SoundNodeAttenuationAndGain,LPFRadiusMax)

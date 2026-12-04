@@ -11,6 +11,17 @@ public:
 	/**
 	 * Used to calculate the maximum radius of the owning cue
 	 */
+#if UE3_RETAIL_TD
+	virtual FLOAT MaxAudibleDistance( FLOAT CurrentMaxDistance );
+protected:
+	struct FRadiusPayload
+	{
+		FLOAT VolumeMin;
+		FLOAT VolumeMax;
+		FLOAT LowPassMin;
+		FLOAT LowPassMax;
+	};
+#else
 	virtual FLOAT MaxAudibleDistance( FLOAT CurrentMaxDistance ) 
 	{ 
 		return( ::Max<FLOAT>( CurrentMaxDistance, RadiusMax ) ); 
@@ -20,3 +31,5 @@ public:
 	 * Used to create a unique string to identify unique nodes
 	 */
 	virtual FString GetUniqueString( void );
+
+#endif

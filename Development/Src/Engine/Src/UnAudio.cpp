@@ -4509,6 +4509,14 @@ FPrimitiveSceneProxy* UDrawSoundRadiusComponent::CreateSceneProxy( void )
 			,	SphereMaterial( InComponent->SphereMaterial )
 			,	SphereSides( InComponent->SphereSides )
 		{
+#if UE3_RETAIL_TD
+			const AAmbientSoundSimple* Ambient = CastChecked<AAmbientSoundSimple>(InComponent->GetOwner());
+			if (Ambient->AmbientProperties)
+			{
+				SphereRadius = Ambient->AmbientProperties->RadiusMax;
+				bShouldDraw = TRUE;
+			}
+#else
 			// in AmbientSoundSimpleSpline radius data are in component
 			AAmbientSoundSimpleSpline* ASSS = Cast<AAmbientSoundSimpleSpline>( InComponent->GetOwner() );
 			// .. also gets AmbientSoundNonLoop that derives from AmbientSoundSimple
@@ -4554,6 +4562,7 @@ FPrimitiveSceneProxy* UDrawSoundRadiusComponent::CreateSceneProxy( void )
 					}
 				}
 			}
+#endif
 		}
 
 		/**
@@ -4620,15 +4629,21 @@ FPrimitiveSceneProxy* UDrawSoundRadiusComponent::CreateSceneProxy( void )
 	};
 
 	FDrawSoundRadiusSceneProxy* Proxy = NULL;
+#if UE3_RETAIL_TD
+	if (IsOwnerSelected() && Owner->IsA(AAmbientSoundSimple::StaticClass()))
+#else
 	if( Owner->IsA( AAmbientSoundSimple::StaticClass() )
 		|| Owner->IsA( AAmbientSound::StaticClass() )
 		|| Owner->IsA( AAmbientSoundNonLoop::StaticClass() )
 		|| Owner->IsA( AAmbientSoundMovable::StaticClass() ) )
+#endif
 	{
 		Proxy = new FDrawSoundRadiusSceneProxy( this );
 
+#if !UE3_RETAIL_TD
 		SphereRadius = Proxy->SphereRadius;
 		UpdateBounds();
+#endif
 	}
 
 	return Proxy;

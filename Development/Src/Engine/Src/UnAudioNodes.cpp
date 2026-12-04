@@ -488,7 +488,9 @@ FLOAT EvaluateSoundAttenuation(const BYTE DistanceModel, const FLOAT Distance, c
 		}
 		else if( DistanceModel == ATTENUATION_NaturalSound )
 		{
+#if !UE3_RETAIL_TD
 			check( dBAttenuationAtMax <= 0.0f );
+#endif
 			FLOAT DistanceInsideMinMax = ( Distance - UsedMinRadius ) / ( UsedMaxRadius - UsedMinRadius );
 			return appPow( 10.0f, ( DistanceInsideMinMax * dBAttenuationAtMax ) / 20.0f );
 		}
@@ -1747,6 +1749,75 @@ IMPLEMENT_CLASS( USoundNodeWaveStreaming );
 	USoundNodeAttenuation implementation.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_TD
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USoundNodeAttenuation) == 0xc8);
+static_assert(offsetof(USoundNodeAttenuation, DistanceModel) == 0x4c);
+static_assert(offsetof(USoundNodeAttenuation, MinRadius) == 0x50);
+static_assert(offsetof(USoundNodeAttenuation, MaxRadius) == 0x6c);
+static_assert(offsetof(USoundNodeAttenuation, dBAttenuationAtMax) == 0x88);
+static_assert(offsetof(USoundNodeAttenuation, LPFMinRadius) == 0x8c);
+static_assert(offsetof(USoundNodeAttenuation, LPFMaxRadius) == 0xa8);
+#endif
+
+FLOAT USoundNodeAttenuation::MaxAudibleDistance(FLOAT CurrentMaxDistance)
+{
+	constexpr FLOAT MaxDistanceSampleTime = 0.9f;
+	return Max(CurrentMaxDistance, MaxRadius.GetValue(MaxDistanceSampleTime));
+}
+
+void USoundNodeAttenuation::ParseNodes(UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex,
+	UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances)
+{
+	if (AudioComponent->bAllowSpatialization)
+	{
+		RETRIEVE_SOUNDNODE_PAYLOAD(sizeof(FRadiusPayload));
+		DECLARE_SOUNDNODE_ELEMENT(FRadiusPayload, Radii);
+		if (*RequiresInitialization)
+		{
+			Radii.VolumeMin = MinRadius.GetValue(0.0f, AudioComponent);
+			Radii.VolumeMax = MaxRadius.GetValue(0.0f, AudioComponent);
+			Radii.LowPassMin = LPFMinRadius.GetValue(0.0f, AudioComponent);
+			Radii.LowPassMax = LPFMaxRadius.GetValue(0.0f, AudioComponent);
+			*RequiresInitialization = FALSE;
+		}
+
+		const FLOAT Distance = FDist(AudioComponent->Listener->Location, AudioComponent->CurrentLocation);
+		if (bAttenuate)
+		{
+			if (Distance >= Radii.VolumeMax)
+			{
+				AudioComponent->CurrentVolume = 0.0f;
+			}
+			else if (Distance > Radii.VolumeMin)
+			{
+				CalculateAttenuatedVolume(AudioComponent, DistanceModel, Distance,
+					Radii.VolumeMin, Radii.VolumeMax, dBAttenuationAtMax);
+			}
+		}
+		if (bAttenuateWithLowPassFilter)
+		{
+			if (Distance >= Radii.LowPassMax)
+			{
+				AudioComponent->CurrentHighFrequencyGain = 0.0f;
+			}
+			else if (Distance > Radii.LowPassMin)
+			{
+				AudioComponent->CurrentHighFrequencyGain *= EvaluateSoundAttenuation(
+					ATTENUATION_Linear, Distance, Radii.LowPassMin, Radii.LowPassMax, 0.0f);
+			}
+		}
+		AudioComponent->CurrentUseSpatialization |= bSpatialize;
+	}
+	else
+	{
+		AudioComponent->CurrentUseSpatialization = FALSE;
+	}
+
+	Super::ParseNodes(AudioDevice, Parent, ChildIndex, AudioComponent, WaveInstances);
+}
+#else
+
 /** 
  *  Calculate distance between AudioComponent->CurrentLocation and AudioComponent->Listener->Location using given metric space.
  *  @param DistanceType - metric space
@@ -1838,7 +1909,17 @@ FString USoundNodeAttenuation::GetUniqueString( void )
 	return( Unique );
 }
 
+#endif
+
 IMPLEMENT_CLASS( USoundNodeAttenuation );
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSoundNode() { return USoundNode::StaticClass(); }
+UClass* StaticClassSoundNodeAttenuation() { return USoundNodeAttenuation::StaticClass(); }
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundNodeLooping implementation.
@@ -3738,92 +3819,6 @@ DWORD GetTypeHash( const class USoundNodeWave* A )
 }
 
 // end
-
-#if !UE3_RETAIL_TD
-/*-----------------------------------------------------------------------------
-         USoundNodeAttenuationAndGain implementation.
------------------------------------------------------------------------------*/
-
-void USoundNodeAttenuationAndGain::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, class UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
-{
-	if( AudioComponent->bAllowSpatialization )
-	{
-		// Calculate distance from source to listener
-		const FLOAT Distance = EvalDistance((ESoundDistanceCalc)DistanceType, AudioComponent);
-
-		// Attenuate the volume based on the model
-		if( bAttenuate )
-		{
-			if(Distance <= RadiusMin)
-			{
-				AudioComponent->CurrentVolume *= MinimalVolume;
-			}
-			else if(Distance < RadiusPeak)
-			{
-				const FLOAT ReverseDistance = RadiusPeak - Distance;
-				const FLOAT ReverseRadiusMax = RadiusPeak - RadiusMin;
-				AudioComponent->CurrentVolume *= MinimalVolume + (1.0f - MinimalVolume) * EvaluateSoundAttenuation(GainDistanceAlgorithm, ReverseDistance, 0.0f, ReverseRadiusMax, dBAttenuationAtMax);
-			}
-			else if(Distance < RadiusMax)
-			{
-				AudioComponent->CurrentVolume *= EvaluateSoundAttenuation(AttenuateDistanceAlgorithm, Distance, RadiusPeak, RadiusMax, dBAttenuationAtMax);
-			}
-			else
-			{
-				AudioComponent->CurrentVolume = 0;
-			}
-		}
-
-		// Attenuate with the low pass filter if necessary
-		if( bAttenuateWithLPF )
-		{
-			if( Distance <= LPFRadiusMin )
-			{
-				AudioComponent->CurrentHighFrequencyGain = LPFMinimal;
-			}
-			else if( Distance < LPFRadiusPeak )
-			{
-				AudioComponent->CurrentHighFrequencyGain = LPFMinimal + (1.0f - LPFMinimal) * ( ( Distance - LPFRadiusMin ) / ( LPFRadiusPeak - LPFRadiusMin ) );
-			}
-			else if( Distance < LPFRadiusMax )
-			{
-				AudioComponent->CurrentHighFrequencyGain = 1.0f - ((Distance - LPFRadiusPeak)/(LPFRadiusMax - LPFRadiusPeak));
-			}
-		}
-
-		AudioComponent->CurrentUseSpatialization |= bSpatialize;
-		AudioComponent->OmniRadius = OmniRadius;
-	}
-	else
-	{
-		AudioComponent->CurrentUseSpatialization = FALSE;
-	}
-
-	Super::ParseNodes( AudioDevice, Parent, ChildIndex, AudioComponent, WaveInstances );
-}
-
-FString USoundNodeAttenuationAndGain::GetUniqueString( )
-{
-	FString Unique = TEXT( "Attenuation and Gain" );
-
-	if( bAttenuate )
-	{
-		Unique += FString::Printf( TEXT( " Vol %g %g %g %g" ), MinimalVolume, RadiusMin, RadiusPeak, RadiusMax );
-	}
-	if( bAttenuateWithLPF )
-	{
-		Unique += FString::Printf( TEXT( " Lpf %g %g %g %g" ), LPFMinimal, LPFRadiusMin, LPFRadiusPeak, LPFRadiusMax );
-	}
-	
-	Unique += bSpatialize ? TEXT( " Spat" ) : TEXT( "" );
-	Unique += FString::Printf( TEXT( " %d %d %d %g" ), GainDistanceAlgorithm, AttenuateDistanceAlgorithm, DistanceType, dBAttenuationAtMax );
-
-	Unique += TEXT( "/" );
-	return( Unique );
-}
-
-IMPLEMENT_CLASS( USoundNodeAttenuationAndGain );
-#endif
 
 #if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
