@@ -511,7 +511,11 @@ UBOOL UWorld::PreSaveRoot(const TCHAR* Filename, TArray<FString>& AdditionalPack
 	UClass* GameClass = StaticLoadClass(AGameInfo::StaticClass(), NULL, TEXT("game-ini:Engine.GameInfo.DefaultGame"), NULL, LOAD_None, NULL);
 	if (GameClass != NULL)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		GameClass->GetDefaultObject<AGameInfo>()->AddSupportedGameTypes(PersistentLevel->GetWorldInfo(), Filename);
+#else
 		GameClass->GetDefaultObject<AGameInfo>()->AddSupportedGameTypes(GetWorldInfo(), Filename, AdditionalPackagesToCook);
+#endif
 	}
 
 	// add any streaming sublevels to the list of extra packages to cook
@@ -622,9 +626,11 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 
 	UBOOL bWasSuccessful = false;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Pre save world event
 	DWORD Params = bAutosaving|bPIESaving<<4;	// Pack
 	GCallbackEvent->Send( CALLBACK_PreSaveWorld, Params);
+#endif
 
 	// pause propagation
 	GObjectPropagator->Pause();
@@ -639,6 +645,7 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 	}
 	else
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GIsEditor && !bPIESaving )
 		{
 			FString MapFileName = FFilename( Filename ).GetCleanFilename();
@@ -647,13 +654,16 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 			GWarn->PushStatus();
 			GWarn->StatusUpdatef( -1, -1, *FString( LocalizedSavingMap + TEXT( " " ) + LocalizeUnrealEd( TEXT( "SavingMapStatus_CachingPhysStaticMeshes" ) ) ) );
 		}
+#endif
 
 		PersistentLevel->BuildPhysStaticMeshCache();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GIsEditor && !bPIESaving )
 		{
 			GWarn->PopStatus();
 		}
+#endif
 	}
 
 	// Shrink model and clean up deleted actors.
@@ -672,6 +682,7 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 
 	if( bForceGarbageCollection )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GIsEditor && !bPIESaving )
 		{
 			FString MapFileName = FFilename( Filename ).GetCleanFilename();
@@ -680,14 +691,17 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 			GWarn->PushStatus();
 			GWarn->StatusUpdatef( -1, -1, *FString( LocalizedSavingMap + TEXT( " " ) + LocalizeUnrealEd( TEXT( "SavingMapStatus_CollectingGarbage" ) ) ) );
 		}
+#endif
 
 		// NULL empty or "invalid" entries (e.g. bDeleteMe) in actors array.
 		UObject::CollectGarbage( GARBAGE_COLLECTION_KEEPFLAGS );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( GIsEditor && !bPIESaving )
 		{
 			GWarn->PopStatus();
 		}
+#endif
 	}
 
 	// Compact and sort actors array to remove empty entries.
@@ -702,16 +716,24 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 	// but rather only the loaded one will be.
 	UPackage*	WorldPackage			= GetOutermost();
 	DWORD		OriginalPIEFlagValue	= WorldPackage->PackageFlags & PKG_PlayInEditor;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (appStrstr(*Filename, PLAYWORLD_PACKAGE_PREFIX) != NULL)
+#else
 	// PIE prefix detected, mark package.
 	if( FFilename( Filename ).GetBaseFilename().StartsWith( PLAYWORLD_PACKAGE_PREFIX ) )
+#endif
 	{
 		WorldPackage->PackageFlags |= PKG_PlayInEditor;
 	}
 
 	// Save package.
 	const UBOOL bWarnOfLongFilename = !(bAutosaving | bPIESaving);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const DWORD SaveFlags = SAVE_None;
+#else
 	DWORD SaveFlags = bAutosaving ? SAVE_FromAutosave : SAVE_None;
 	SaveFlags |= bPIESaving ? SAVE_KeepDirty : SAVE_None;
+#endif
 	bWasSuccessful = SavePackage(WorldPackage, this, 0, *Filename, GWarn, NULL, FALSE, bWarnOfLongFilename, SaveFlags);
 	if (!bWasSuccessful)
 	{
@@ -734,8 +756,10 @@ UBOOL UWorld::SaveWorld( const FString& Filename, UBOOL bForceGarbageCollection,
 	// resume propagation
 	GObjectPropagator->Unpause();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Post save world event
 	GCallbackEvent->Send( CALLBACK_PostSaveWorld, Params);
+#endif
 
 	return bWasSuccessful;
 }

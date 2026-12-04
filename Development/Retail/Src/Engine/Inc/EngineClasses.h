@@ -12086,7 +12086,7 @@ public:
 	 * (used for console cooking)
 	 * @param Info: the WorldInfo of the world being saved
 	 */
-	virtual void AddSupportedGameTypes(AWorldInfo* Info, const TCHAR* WorldFilename, TArray<FString>& AdditionalPackagesToCook) const
+	virtual void AddSupportedGameTypes(AWorldInfo* Info, const TCHAR* WorldFilename) const
 	{
 	}
 

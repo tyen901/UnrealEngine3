@@ -954,10 +954,12 @@ void ULevel::PreSave()
 							bHasCrossLevelRef = TRUE;
 							ActorRefs(Idx)->Actor = NULL;
 						}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 						else
 						{
 							ActorRefs(Idx)->Guid = FGuid(EC_EventParm);
 						}
+#endif
 					}
 					if( bHasCrossLevelRef )
 					{
