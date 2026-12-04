@@ -6798,6 +6798,10 @@ public:
     DECLARE_FUNCTION(execDrawTile);
     DECLARE_FUNCTION(execPreOptimizeDrawTiles);
     DECLARE_FUNCTION(execDrawMaterialTile);
+    DECLARE_FUNCTION(execDrawMaterialTileClipped);
+    DECLARE_FUNCTION(execDrawTileClipped);
+    DECLARE_FUNCTION(execDrawTextClipped);
+    DECLARE_FUNCTION(execDrawColorizedTile);
     DECLARE_FUNCTION(execDrawRotatedTile)
     {
         P_GET_OBJECT(UTexture,Tex);
@@ -6915,7 +6919,7 @@ public:
         Parms.bKeepOrigin=bKeepOrigin ? FIRST_BITFIELD : FALSE;
         ProcessEvent(FindFunctionChecked(ENGINE_Reset),&Parms);
     }
-    DECLARE_CLASS(UCanvas,UObject,0|CLASS_Transient,Engine)
+    DECLARE_CLASS(UCanvas,UObject,CLASS_Transient|CLASS_NoExport,Engine)
 	// UCanvas interface.
 	void Init();
 	void Update();
@@ -21511,25 +21515,22 @@ AUTOGENERATE_FUNCTION(USceneCapturePortalComponent,-1,execSetCaptureParameters);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTextureDoubleLine);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTextureLine);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDraw2DLine);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawRotatedMaterialTile);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawRotatedTile);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execSetDrawColor);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawBlendedTile);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execPopMaskRegion);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execPushMaskRegion);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execSetPos);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawColorizedTile);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTileStretched);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execPopTransform);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execPushTranslationMatrix);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDeProject);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execProject);
+AUTOGENERATE_FUNCTION(UCanvas,468,execDrawTileClipped);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTextClipped);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawText);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execTextSize);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execStrLen);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTris);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTileStretched);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTimer);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawRotatedMaterialTile);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawRotatedTile);
+AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawMaterialTileClipped);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawMaterialTile);
-AUTOGENERATE_FUNCTION(UCanvas,-1,execPreOptimizeDrawTiles);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTile);
 AUTOGENERATE_FUNCTION(UCheatManager,-1,execGetAnalyticsUserId);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -22587,25 +22588,22 @@ FNativeFunctionLookup GEngineUCanvasNatives[] =
 	MAP_NATIVE(UCanvas, execDrawTextureDoubleLine)
 	MAP_NATIVE(UCanvas, execDrawTextureLine)
 	MAP_NATIVE(UCanvas, execDraw2DLine)
+	MAP_NATIVE(UCanvas, execDrawRotatedMaterialTile)
+	MAP_NATIVE(UCanvas, execDrawRotatedTile)
 	MAP_NATIVE(UCanvas, execSetDrawColor)
-	MAP_NATIVE(UCanvas, execDrawBlendedTile)
-	MAP_NATIVE(UCanvas, execPopMaskRegion)
-	MAP_NATIVE(UCanvas, execPushMaskRegion)
 	MAP_NATIVE(UCanvas, execSetPos)
+	MAP_NATIVE(UCanvas, execDrawColorizedTile)
+	MAP_NATIVE(UCanvas, execDrawTileStretched)
 	MAP_NATIVE(UCanvas, execPopTransform)
 	MAP_NATIVE(UCanvas, execPushTranslationMatrix)
-	MAP_NATIVE(UCanvas, execDeProject)
 	MAP_NATIVE(UCanvas, execProject)
+	MAP_NATIVE(UCanvas, execDrawTileClipped)
+	MAP_NATIVE(UCanvas, execDrawTextClipped)
 	MAP_NATIVE(UCanvas, execDrawText)
 	MAP_NATIVE(UCanvas, execTextSize)
 	MAP_NATIVE(UCanvas, execStrLen)
-	MAP_NATIVE(UCanvas, execDrawTris)
-	MAP_NATIVE(UCanvas, execDrawTileStretched)
-	MAP_NATIVE(UCanvas, execDrawTimer)
-	MAP_NATIVE(UCanvas, execDrawRotatedMaterialTile)
-	MAP_NATIVE(UCanvas, execDrawRotatedTile)
+	MAP_NATIVE(UCanvas, execDrawMaterialTileClipped)
 	MAP_NATIVE(UCanvas, execDrawMaterialTile)
-	MAP_NATIVE(UCanvas, execPreOptimizeDrawTiles)
 	MAP_NATIVE(UCanvas, execDrawTile)
 	{NULL, NULL}
 };
@@ -23100,7 +23098,7 @@ VERIFY_CLASS_OFFSET_NODIE(AEmitterPool,EmitterPool,PSCTemplate)
 VERIFY_CLASS_OFFSET_NODIE(AEmitterPool,EmitterPool,FreeMatInstConsts)
 VERIFY_CLASS_SIZE_NODIE(AEmitterPool)
 VERIFY_CLASS_OFFSET_NODIE(AHUD,HUD,WhiteColor)
-VERIFY_CLASS_OFFSET_NODIE(AHUD,HUD,KismetTextInfo)
+VERIFY_CLASS_OFFSET_NODIE(AHUD,HUD,Canvas)
 VERIFY_CLASS_SIZE_NODIE(AHUD)
 VERIFY_CLASS_SIZE_NODIE(AInfo)
 VERIFY_CLASS_OFFSET_NODIE(AAutoTestManager,AutoTestManager,AutomatedPerfRemainingTime)

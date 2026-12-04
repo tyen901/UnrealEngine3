@@ -3732,6 +3732,30 @@ void AHUD::DrawActorOverlays(FVector ViewPoint, FRotator ViewRotation)
 #else
 static_assert(sizeof(AHUD) == 0x444);
 static_assert(offsetof(AHUD, Canvas) == 0x414);
+
+static_assert(offsetof(AHUD, PlayerOwner) == 0x1cc);
+static_assert(offsetof(AHUD, LocalMessages) == 0x20c);
+static_assert(sizeof(FHudLocalizedMessage) == 0x40);
+
+namespace
+{
+const Native* FindHUDNative(const TCHAR* Name)
+{
+	static const Native Draw2DLine = static_cast<Native>(&AHUD::execDraw2DLine);
+	static const Native Draw3DLine = static_cast<Native>(&AHUD::execDraw3DLine);
+	if (appStrcmp(Name, TEXT("intAHUDexecDraw2DLine")) == 0)
+		return &Draw2DLine;
+	if (appStrcmp(Name, TEXT("intAHUDexecDraw3DLine")) == 0)
+		return &Draw3DLine;
+	return NULL;
+}
+}
+
+void InitializeRetailHUDRegistrant(INT& Lookup)
+{
+	AHUD::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindHUDNative);
+}
 #endif
 /** Flush persistent lines */
 void AActor::FlushPersistentDebugLines() const

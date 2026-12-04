@@ -9,12 +9,67 @@
 #include "TileRendering.h"
 #include "EngineMaterialClasses.h"
 #include "Localization.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 #if DWTRIOVIZSDK
 	#include "DwTrioviz/DwTriovizImpl.h"
 #endif
 
 IMPLEMENT_CLASS(UCanvas);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UCanvas) == 0x88);
+static_assert(offsetof(UCanvas, Canvas) == 0x6c);
+static_assert(offsetof(UCanvas, SceneView) == 0x70);
+
+namespace
+{
+const Native* FindCanvasNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Callback;
+	} Table[] = {
+		{ TEXT("intUCanvasexecDrawTextureDoubleLine"), static_cast<Native>(&UCanvas::execDrawTextureDoubleLine) },
+		{ TEXT("intUCanvasexecDrawTextureLine"), static_cast<Native>(&UCanvas::execDrawTextureLine) },
+		{ TEXT("intUCanvasexecDraw2DLine"), static_cast<Native>(&UCanvas::execDraw2DLine) },
+		{ TEXT("intUCanvasexecDrawRotatedMaterialTile"), static_cast<Native>(&UCanvas::execDrawRotatedMaterialTile) },
+		{ TEXT("intUCanvasexecDrawRotatedTile"), static_cast<Native>(&UCanvas::execDrawRotatedTile) },
+		{ TEXT("intUCanvasexecSetDrawColor"), static_cast<Native>(&UCanvas::execSetDrawColor) },
+		{ TEXT("intUCanvasexecSetPos"), static_cast<Native>(&UCanvas::execSetPos) },
+		{ TEXT("intUCanvasexecDrawColorizedTile"), static_cast<Native>(&UCanvas::execDrawColorizedTile) },
+		{ TEXT("intUCanvasexecDrawTileStretched"), static_cast<Native>(&UCanvas::execDrawTileStretched) },
+		{ TEXT("intUCanvasexecPopTransform"), static_cast<Native>(&UCanvas::execPopTransform) },
+		{ TEXT("intUCanvasexecPushTranslationMatrix"), static_cast<Native>(&UCanvas::execPushTranslationMatrix) },
+		{ TEXT("intUCanvasexecProject"), static_cast<Native>(&UCanvas::execProject) },
+		{ TEXT("intUCanvasexecDrawTileClipped"), static_cast<Native>(&UCanvas::execDrawTileClipped) },
+		{ TEXT("intUCanvasexecDrawTextClipped"), static_cast<Native>(&UCanvas::execDrawTextClipped) },
+		{ TEXT("intUCanvasexecDrawText"), static_cast<Native>(&UCanvas::execDrawText) },
+		{ TEXT("intUCanvasexecTextSize"), static_cast<Native>(&UCanvas::execTextSize) },
+		{ TEXT("intUCanvasexecStrLen"), static_cast<Native>(&UCanvas::execStrLen) },
+		{ TEXT("intUCanvasexecDrawMaterialTileClipped"), static_cast<Native>(&UCanvas::execDrawMaterialTileClipped) },
+		{ TEXT("intUCanvasexecDrawMaterialTile"), static_cast<Native>(&UCanvas::execDrawMaterialTile) },
+		{ TEXT("intUCanvasexecDrawTile"), static_cast<Native>(&UCanvas::execDrawTile) },
+
+	};
+	for (const auto& Entry : Table)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+			return &Entry.Callback;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailCanvasRegistrant(INT& Lookup)
+{
+	UCanvas::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindCanvasNative);
+}
+#endif
 
 DECLARE_STATS_GROUP(TEXT("Canvas"),STATGROUP_Canvas);
 DECLARE_CYCLE_STAT(TEXT("Flush Time"),STAT_Canvas_FlushTime,STATGROUP_Canvas);
@@ -2104,7 +2159,12 @@ static INT DrawStringDepth(
 	}
 
 	// Get the scaling and resolution information from the font.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT FontResolutionTest = (ForcedViewportHeight && *ForcedViewportHeight != 0)
+		? *ForcedViewportHeight : FLOAT(Canvas->GetRenderTarget()->GetSizeY()) * 0.56249994f;
+#else
 	const FLOAT FontResolutionTest = (ForcedViewportHeight && *ForcedViewportHeight != 0) ? *ForcedViewportHeight : Canvas->GetRenderTarget()->GetSizeY();
+#endif
 	const INT PageIndex = Font->GetResolutionPageIndex(FontResolutionTest);
 	const FLOAT FontScale = Font->GetScalingFactor(FontResolutionTest);
 
@@ -3239,6 +3299,23 @@ INT UCanvas::WrappedPrint(UBOOL Draw, INT& out_XL, INT& out_YL, UFont* Font, FLO
 
 void UCanvas::execDrawTile( FFrame& Stack, RESULT_DECL )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_OBJECT(UTexture2D, Tex);
+	P_GET_FLOAT(XL);
+	P_GET_FLOAT(YL);
+	P_GET_FLOAT(U);
+	P_GET_FLOAT(V);
+	P_GET_FLOAT(UL);
+	P_GET_FLOAT(VL);
+	P_FINISH;
+
+	if (Tex != NULL)
+	{
+		DrawTile(Tex, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL, DrawColor);
+		CurX += XL;
+		CurYL = Max(CurYL, YL);
+	}
+#else
 	P_GET_OBJECT(UTexture,Tex);
 	P_GET_FLOAT(XL);
 	P_GET_FLOAT(YL);
@@ -3288,6 +3365,7 @@ void UCanvas::execDrawTile( FFrame& Stack, RESULT_DECL )
 	);
 	CurX += XL;
 	CurYL = Max(CurYL,YL);
+#endif
 }
 
 /**
@@ -3323,6 +3401,23 @@ void UCanvas::execPreOptimizeDrawTiles( FFrame& Stack, RESULT_DECL )
 
 void UCanvas::execDrawMaterialTile( FFrame& Stack, RESULT_DECL )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_OBJECT(UMaterialInterface, Material);
+	P_GET_FLOAT(XL);
+	P_GET_FLOAT(YL);
+	P_GET_FLOAT_OPTX(U, 0.0f);
+	P_GET_FLOAT_OPTX(V, 0.0f);
+	P_GET_FLOAT_OPTX(UL, 1.0f);
+	P_GET_FLOAT_OPTX(VL, 1.0f);
+	P_FINISH;
+
+	if (Material != NULL)
+	{
+		DrawMaterialTile(Material, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL);
+		CurX += XL;
+		CurYL = Max(CurYL, YL);
+	}
+#else
 	P_GET_OBJECT(UMaterialInterface,Material);
 	P_GET_FLOAT(XL);
 	P_GET_FLOAT(YL);
@@ -3365,7 +3460,119 @@ void UCanvas::execDrawMaterialTile( FFrame& Stack, RESULT_DECL )
 	);
 	CurX += XL;
 	CurYL = Max(CurYL,YL);
+#endif
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+// Both native clipped tile variants use the same edge adjustment, before
+// adding the canvas origin or advancing the caller's cursor.
+void ClipRetailCanvasTileAxis(FLOAT& Position, FLOAT Clip, FLOAT& Extent, FLOAT& OriginUV, FLOAT& ExtentUV)
+{
+	if (Position < 0.0f)
+	{
+		const FLOAT Cut = Position / Extent * ExtentUV;
+		OriginUV -= Cut;
+		ExtentUV += Cut;
+		Extent += Position;
+		Position = 0.0f;
+	}
+	const FLOAT Remaining = Clip - Position;
+	if (Extent > Remaining)
+	{
+		ExtentUV *= (Remaining - Extent) / Extent + 1.0f;
+		Extent = Remaining;
+	}
+}
+}
+
+void UCanvas::execDrawTileClipped(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UTexture2D, Tex);
+	P_GET_FLOAT(XL);
+	P_GET_FLOAT(YL);
+	P_GET_FLOAT(U);
+	P_GET_FLOAT(V);
+	P_GET_FLOAT(UL);
+	P_GET_FLOAT(VL);
+	P_FINISH;
+
+	if (Tex == NULL)
+	{
+		Stack.Logf(TEXT("DrawTileClipped: Missing Material"));
+		return;
+	}
+
+	if (XL > 0.0f && YL > 0.0f)
+	{
+		ClipRetailCanvasTileAxis(CurX, ClipX, XL, U, UL);
+		ClipRetailCanvasTileAxis(CurY, ClipY, YL, V, VL);
+		DrawTile(Tex, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL, DrawColor);
+		CurX += XL;
+		CurYL = Max(CurYL, YL);
+	}
+}
+
+void UCanvas::execDrawMaterialTileClipped(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UMaterialInterface, Material);
+	P_GET_FLOAT(XL);
+	P_GET_FLOAT(YL);
+	P_GET_FLOAT_OPTX(U, 0.0f);
+	P_GET_FLOAT_OPTX(V, 0.0f);
+	P_GET_FLOAT_OPTX(UL, 1.0f);
+	P_GET_FLOAT_OPTX(VL, 1.0f);
+	P_FINISH;
+
+	if (Material != NULL)
+	{
+		ClipRetailCanvasTileAxis(CurX, ClipX, XL, U, UL);
+		ClipRetailCanvasTileAxis(CurY, ClipY, YL, V, VL);
+		DrawMaterialTile(Material, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL);
+		CurX += XL;
+		CurYL = Max(CurYL, YL);
+	}
+}
+
+void UCanvas::execDrawColorizedTile(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UTexture2D, Tex);
+	P_GET_FLOAT(XL);
+	P_GET_FLOAT(YL);
+	P_GET_FLOAT(U);
+	P_GET_FLOAT(V);
+	P_GET_FLOAT(UL);
+	P_GET_FLOAT(VL);
+	P_GET_STRUCT(FLinearColor, LColor);
+	P_FINISH;
+
+	if (Tex != NULL)
+	{
+		DrawTile(Tex, OrgX + CurX, OrgY + CurY, CanvasDrawDepth(*this), XL, YL, U, V, UL, VL, LColor);
+		CurX += XL;
+		CurYL = Max(CurYL, YL);
+	}
+}
+
+void UCanvas::execDrawTextClipped(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(InText);
+	P_GET_UBOOL_OPTX(bCheckHotKey, FALSE);
+	P_GET_FLOAT_OPTX(XScale, 1.0f);
+	P_GET_FLOAT_OPTX(YScale, 1.0f);
+	P_FINISH;
+	// Retail consumes the argument but does not interpret hot-key markers here.
+	(void)bCheckHotKey;
+
+	if (Font == NULL)
+	{
+		Stack.Logf(TEXT("DrawTextClipped: No font"));
+		return;
+	}
+	DrawString(Canvas, appTrunc(OrgX + CurX), appTrunc(OrgY + CurY), *InText, Font, DrawColor, XScale, YScale);
+}
+#endif
 
 void UCanvas::DrawText(const FString &Text)
 {
@@ -3376,6 +3583,32 @@ void UCanvas::DrawText(const FString &Text)
 
 void UCanvas::execDrawText( FFrame& Stack, RESULT_DECL )
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_STR(InText);
+	P_GET_UBOOL_OPTX(CR, TRUE);
+	P_GET_FLOAT_OPTX(XScale, 1.0f);
+	P_GET_FLOAT_OPTX(YScale, 1.0f);
+	P_FINISH;
+
+	if (Font == NULL)
+	{
+		Stack.Logf(NAME_Warning, TEXT("DrawText: No font"));
+		return;
+	}
+
+	INT XL = 0, YL = 0;
+	const FLOAT OldCurX = CurX;
+	const FLOAT OldCurY = CurY;
+	WrappedPrint(TRUE, XL, YL, Font, XScale, YScale, bCenter, *InText);
+	CurX += XL;
+	CurYL = Max(CurYL, FLOAT(YL));
+	if (CR)
+	{
+		CurX = OldCurX;
+		CurY = OldCurY + CurYL;
+		CurYL = 0.0f;
+	}
+#else
 	P_GET_STR(InText);
 	P_GET_UBOOL_OPTX(CR,1);
 	P_GET_FLOAT_OPTX(XScale,1.0f);
@@ -3420,10 +3653,28 @@ void UCanvas::execDrawText( FFrame& Stack, RESULT_DECL )
 		// otherwise just move x to the end of the draw text
 		CurX += XL;
 	}
+#endif
 }
 
 void UCanvas::execStrLen( FFrame& Stack, RESULT_DECL ) // wrapped 
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_STR(InText);
+	P_GET_FLOAT_REF(XL);
+	P_GET_FLOAT_REF(YL);
+	P_FINISH;
+
+	INT Width = 0, Height = 0;
+	const INT OldCurX = appTrunc(CurX);
+	const INT OldCurY = appTrunc(CurY);
+	CurX = 0.0f;
+	CurY = 0.0f;
+	WrappedStrLenf(Font, 1.0f, 1.0f, Width, Height, TEXT("%s"), *InText);
+	CurX = FLOAT(OldCurX);
+	CurY = FLOAT(OldCurY);
+	XL = FLOAT(Width);
+	YL = FLOAT(Height);
+#else
 	P_GET_STR(InText);
 	P_GET_FLOAT_REF(XL);
 	P_GET_FLOAT_REF(YL);
@@ -3465,10 +3716,28 @@ void UCanvas::execStrLen( FFrame& Stack, RESULT_DECL ) // wrapped
 		XL = XLi;
 		YL = YLi;
 	}
+#endif
 }
 
 void UCanvas::execTextSize( FFrame& Stack, RESULT_DECL ) // clipped
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_STR(InText);
+	P_GET_FLOAT_REF(XL);
+	P_GET_FLOAT_REF(YL);
+	P_FINISH;
+
+	if (Font == NULL)
+	{
+		Stack.Logf(TEXT("TextSize: No font"));
+		return;
+	}
+
+	INT Width, Height;
+	ClippedStrLen(Font, 1.0f, 1.0f, Width, Height, *InText);
+	XL = FLOAT(Width);
+	YL = FLOAT(Height);
+#else
 	P_GET_STR(InText);
 	P_GET_FLOAT_REF(XL);
 	P_GET_FLOAT_REF(YL);
@@ -3499,6 +3768,7 @@ void UCanvas::execTextSize( FFrame& Stack, RESULT_DECL ) // clipped
 	XL = XLi;
 	YL = YLi;
 
+#endif
 }
 
 void UCanvas::execProject( FFrame& Stack, RESULT_DECL )
@@ -3598,7 +3868,11 @@ void UCanvas::execDrawTileStretched( FFrame& Stack, RESULT_DECL )
 	P_GET_FLOAT(V);
 	P_GET_FLOAT(UL);
 	P_GET_FLOAT(VL);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_GET_STRUCT(FLinearColor, TileDrawColor);
+#else
 	P_GET_STRUCT_OPTX(FLinearColor, TileDrawColor, DrawColor);
+#endif
 	P_GET_UBOOL_OPTX(bStretchHorizontally, TRUE);
 	P_GET_UBOOL_OPTX(bStretchVertically, TRUE);
 	P_GET_FLOAT_OPTX(ScalingFactor, 1.0);
