@@ -305,6 +305,10 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     )
     add_library(UE3RetailRuntime OBJECT
         "${stock_ue3}/Core/Src/Color.cpp"
+        "${stock_ue3}/Core/Src/ColorList.cpp"
+        "${stock_ue3}/Core/Src/CrossLevelReferences.cpp"
+        "${stock_ue3}/Core/Src/FTableOfContents.cpp"
+        "${stock_ue3}/Core/Src/UnAsyncWork.cpp"
         "${stock_ue3}/Core/Src/SHMath.cpp"
         "${stock_ue3}/Core/Src/UnBits.cpp"
         "${stock_ue3}/Core/Src/UnCoreNet.cpp"
