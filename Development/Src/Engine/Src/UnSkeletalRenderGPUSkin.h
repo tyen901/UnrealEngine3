@@ -116,8 +116,12 @@ public:
 	* @param	InLODIdx - index of LOD model to use from the parent mesh
 	*/
 	FMorphVertexBuffer(USkeletalMesh* InSkelMesh, INT InLODIdx)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		:	LODIdx(InLODIdx)
+#else
 		:	HasBeenUpdated(FALSE)	
 		,	LODIdx(InLODIdx)
+#endif
 		,	SkelMesh(InSkelMesh)
 	{
 		check(SkelMesh);
@@ -161,8 +165,10 @@ public:
 		return ResourceSize;
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	/** Has been updated or not by UpdateMorphVertexBuffer**/
 	UBOOL HasBeenUpdated;
+#endif
 
 private:
 	/** index to the SkelMesh.LODModels */

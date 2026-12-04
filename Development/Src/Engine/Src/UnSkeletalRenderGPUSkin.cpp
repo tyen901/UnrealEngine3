@@ -48,6 +48,41 @@ DECLARE_CYCLE_STAT(TEXT("Morph Vertex Buffer Init"),STAT_MorphVertexBuffer_Init,
 DECLARE_CYCLE_STAT(TEXT("Morph Vertex Buffer Apply Delta"),STAT_MorphVertexBuffer_ApplyDelta,STATGROUP_MorphTarget);
 
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+BYTE PackRetailMorphChannel(FLOAT Channel)
+{
+	// PC converts to nearest-even before saturating to an unsigned byte.
+	const FLOAT Scaled = Clamp(Channel * 127.5f + 127.5f, 0.0f, 255.0f);
+	const INT Lower = appTrunc(Scaled);
+	const FLOAT Fraction = Scaled - FLOAT(Lower);
+	return BYTE(Lower + (Fraction > 0.5f || (Fraction == 0.5f && (Lower & 1))));
+}
+
+FPackedNormal PackRetailMorphTangent(const FVector& Delta)
+{
+	return FPackedNormal(PackRetailMorphChannel(Delta.X), PackRetailMorphChannel(Delta.Y),
+		PackRetailMorphChannel(Delta.Z), PackRetailMorphChannel(0.0f));
+}
+
+void ClearRetailMorphVertices(FMorphGPUSkinVertex* Buffer, UINT NumVertices)
+{
+	const FMorphGPUSkinVertex Zero(FVector::ZeroVector, PackRetailMorphTangent(FVector::ZeroVector));
+	for (UINT Index = 0; Index < NumVertices; ++Index)
+	{
+		Buffer[Index] = Zero;
+	}
+}
+}
+
+static_assert(sizeof(FMorphGPUSkinVertex) == 0x10);
+static_assert(offsetof(FMorphGPUSkinVertex, DeltaTangentZ) == 0xc);
+#if PLATFORM_32BITS
+static_assert(sizeof(FMorphVertexBuffer) == 0x20);
+#endif
+#endif
+
 /*-----------------------------------------------------------------------------
 FMorphVertexBuffer
 -----------------------------------------------------------------------------*/
@@ -67,18 +102,24 @@ void FMorphVertexBuffer::InitDynamicRHI()
 	// Lock the buffer.
 	FMorphGPUSkinVertex* Buffer = (FMorphGPUSkinVertex*) RHILockVertexBuffer(VertexBufferRHI,0,Size,FALSE);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	ClearRetailMorphVertices(Buffer, LodModel.NumVertices);
+#else
 	// zero all deltas (NOTE: DeltaTangentZ is FPackedNormal, so we can't just appMemzero)
 	for (UINT VertIndex=0; VertIndex < LodModel.NumVertices; ++VertIndex)
 	{
 		Buffer[VertIndex].DeltaPosition = FVector(0,0,0);
 		Buffer[VertIndex].DeltaTangentZ = FVector(0,0,0);
 	}
+#endif
 
 	// Unlock the buffer.
 	RHIUnlockVertexBuffer(VertexBufferRHI);
 	
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// hasn't been updated yet
 	HasBeenUpdated = FALSE;
+#endif
 }
 
 /** 
@@ -525,6 +566,9 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
 
 #endif
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	CachedVertexLOD = INDEX_NONE;
+#endif
 	// only update if the morph data changed and there are weighted morph targets
 	if( bMorphNeedsUpdate &&
 		DynamicData->NumWeightedActiveMorphs > 0 )
@@ -532,9 +576,6 @@ void FSkeletalMeshObjectGPUSkin::UpdateDynamicData_RenderThread(FDynamicSkelMesh
 		// update the morph data for the lod
 		LOD.UpdateMorphVertexBuffer( DynamicData->ActiveMorphs );
 	}
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	CachedVertexLOD = INDEX_NONE;
-#endif
 }
 
 /** 
@@ -695,6 +736,46 @@ static UBOOL IsRenderableMorph(const FActiveMorph& Morph, INT LODIndex)
 void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::UpdateMorphVertexBuffer( const TArray<FActiveMorph>& ActiveMorphs )
 {
 	SCOPE_CYCLE_COUNTER( STAT_MorphVertexBuffer_Update );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	if (!IsValidRef(MorphVertexBuffer.VertexBufferRHI))
+	{
+		return;
+	}
+
+	const FStaticLODModel& LODModel = SkelMesh->LODModels(LODIndex);
+	const UINT Size = LODModel.NumVertices * sizeof(FMorphGPUSkinVertex);
+	FMorphGPUSkinVertex* Buffer = static_cast<FMorphGPUSkinVertex*>(
+		RHILockVertexBuffer(MorphVertexBuffer.VertexBufferRHI, 0, Size, FALSE));
+	ClearRetailMorphVertices(Buffer, LODModel.NumVertices);
+
+	// The packet's weighted count admits the morph stream. Once admitted, the retail GPU
+	// stream folds the whole ordered set, not only entries counted at admission.
+	for (INT MorphIndex = 0; MorphIndex < ActiveMorphs.Num(); ++MorphIndex)
+	{
+		const FActiveMorph& Morph = ActiveMorphs(MorphIndex);
+		if (!Morph.Target || !Morph.Target->MorphLODModels.IsValidIndex(LODIndex))
+		{
+			continue; // No source delta array for this LOD.
+		}
+		const FMorphTargetLODModel& Model = Morph.Target->MorphLODModels(LODIndex);
+		const FLOAT NormalWeight = Min(Morph.Weight, 1.0f);
+
+		for (INT DeltaIndex = 0; DeltaIndex < Model.Vertices.Num(); ++DeltaIndex)
+		{
+			const FMorphTargetVertex& Delta = Model.Vertices(DeltaIndex);
+			if (Delta.SourceIdx >= LODModel.NumVertices)
+			{
+				continue;
+			}
+
+			FMorphGPUSkinVertex& Dest = Buffer[Delta.SourceIdx];
+			Dest.DeltaPosition += Delta.PositionDelta * Morph.Weight;
+			const FVector Normal = FVector(Dest.DeltaTangentZ) + FVector(Delta.TangentZDelta) * NormalWeight;
+			Dest.DeltaTangentZ = PackRetailMorphTangent(Normal);
+		}
+	}
+	RHIUnlockVertexBuffer(MorphVertexBuffer.VertexBufferRHI);
+#else
 	// static variables to initialize vertex buffer, FPackedNormal can't be initialized as 0, so preset arrays to init them
 	static FMorphGPUSkinVertex ZeroVertex(	FVector::ZeroVector, FPackedNormal::ZeroNormal	);
 	static TArray<FMorphGPUSkinVertex> ZeroVertexArray;
@@ -740,15 +821,8 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::UpdateMorphVertexBuffer
 			for( INT MorphIdx=0; MorphIdx < ActiveMorphs.Num(); MorphIdx++ )
 			{
 				const FActiveMorph& Morph = ActiveMorphs(MorphIdx);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-				if (!IsRenderableMorph(Morph, LODIndex))
-				{
-					continue;
-				}
-#else
 				checkSlow(Morph.Target && Morph.Target->MorphLODModels.IsValidIndex(LODIndex) && Morph.Target->MorphLODModels(LODIndex).Vertices.Num());
 				checkSlow(Morph.Weight >= MinMorphBlendWeight && Morph.Weight <= MaxMorphBlendWeight);
-#endif
 				const FMorphTargetLODModel& MorphLODModel = Morph.Target->MorphLODModels(LODIndex);
 
 				FLOAT ClampedMorphWeight = Min(Morph.Weight,1.0f);
@@ -833,6 +907,7 @@ void FSkeletalMeshObjectGPUSkin::FSkeletalMeshObjectLOD::UpdateMorphVertexBuffer
 		// set update flag
 		MorphVertexBuffer.HasBeenUpdated = TRUE;
 	}
+#endif
 }
 
 /**
