@@ -5065,11 +5065,15 @@ protected:
 
 	virtual INT CameraVector()
 	{
+#if UE3_RETAIL_TD
+		return AddCodeChunk(MCT_Float3, 0, 0, TEXT("Parameters.TangentCameraVector"));
+#else
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain)
 		{
 			return NonPixelShaderExpressionError();
 		}
 		return AddInlinedCodeChunk(MCT_Float3,0,0,TEXT("Parameters.TangentCameraVector"));
+#endif
 	}
 
 	virtual INT CameraWorldPosition()
@@ -5079,11 +5083,15 @@ protected:
 
 	virtual INT LightVector()
 	{
+#if UE3_RETAIL_TD
+		return AddCodeChunk(MCT_Float3, 0, 0, TEXT("Parameters.TangentLightVector"));
+#else
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
 		return AddInlinedCodeChunk(MCT_Float3,0,0,TEXT("Parameters.TangentLightVector"));
+#endif
 	}
 
 	virtual INT ScreenPosition(  UBOOL bScreenAlign )
@@ -5250,10 +5258,12 @@ protected:
 
 	virtual INT TextureSample(INT TextureIndex,INT CoordinateIndex)
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Hull)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		if(TextureIndex == INDEX_NONE || CoordinateIndex == INDEX_NONE)
 		{
 			return INDEX_NONE;
@@ -5264,7 +5274,9 @@ protected:
 
 		FString				SampleCode;
 
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency == SF_Pixel)
+#endif
 		{
 			switch(TextureType)
 			{
@@ -5280,6 +5292,7 @@ protected:
 				break;
 			}
 		}
+#if !UE3_RETAIL_TD
 		else
 		{
 			switch(TextureType)
@@ -5292,6 +5305,8 @@ protected:
 				break;
 			}
 		}
+
+#endif
 
 		if( Flags & SCF_RGBE_4BIT_EXPONENT )
 		{
@@ -5310,6 +5325,13 @@ protected:
 			// This replication reproduces the D3D9 behavior in all cases.
 			SampleCode = FString::Printf( TEXT("(%s).rrrr"), *SampleCode );
 		}
+
+#if UE3_RETAIL_TD
+		if ((Flags & SCF_A8R8G8B8_TEXTURE) && Platform == SP_PCD3D_SM4)
+		{
+			SampleCode = FString::Printf(TEXT("(%s).bgra"), *SampleCode);
+		}
+#endif
 
 		switch(TextureType)
 		{
@@ -5649,8 +5671,10 @@ protected:
 		}
 		else if(TextureCube)
 		{
+#if !UE3_RETAIL_TD
 			// Make sure the texture has had PostLoad called, because UTextureCube::Format is not serialized but is set based on the cube faces in UTextureCube::PostLoad.
 			TextureCube->ConditionalPostLoad();
+#endif
 			Format = TextureCube->Format;
 		}
 
@@ -5673,20 +5697,24 @@ protected:
 
 	virtual INT Texture(UTexture* InTexture)
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Hull)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		EMaterialValueType ShaderType = InTexture->GetMaterialType();
 		return AddUniformExpression(new FMaterialUniformExpressionTexture(InTexture),ShaderType,GetTextureFlags(InTexture),TEXT(""));
 	}
 
 	virtual INT TextureParameter(FName ParameterName,UTexture* DefaultValue)
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain && ShaderFrequency != SF_Hull)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		EMaterialValueType ShaderType = DefaultValue->GetMaterialType();
 		return AddUniformExpression(new FMaterialUniformExpressionTextureParameter(ParameterName,DefaultValue),ShaderType,GetTextureFlags(DefaultValue),TEXT(""));
 	}

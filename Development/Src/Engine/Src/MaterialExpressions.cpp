@@ -20,7 +20,6 @@ IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionCosine);
-IMPLEMENT_CLASS(UMaterialExpressionBumpOffset);
 IMPLEMENT_CLASS(UMaterialExpressionFloor);
 IMPLEMENT_CLASS(UMaterialExpressionCeil);
 IMPLEMENT_CLASS(UMaterialExpressionFmod);
@@ -35,7 +34,6 @@ IMPLEMENT_CLASS(UMaterialExpressionParticleMacroUV);
 IMPLEMENT_CLASS(UMaterialExpressionMeshSubUVBlend);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObjectParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObject);
-IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterCube);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMovie);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMeshSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMeshSubUVBlend);
@@ -48,7 +46,6 @@ IMPLEMENT_CLASS(UMaterialExpressionLensFlareOcclusion);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareRadialDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
-IMPLEMENT_CLASS(UMaterialExpressionLightVector);
 IMPLEMENT_CLASS(UMaterialExpressionDestColor);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
@@ -617,42 +614,6 @@ UBOOL UMaterialExpressionTextureSampleParameter::MatchesSearchQuery( const TCHAR
 	return Super::MatchesSearchQuery(SearchQuery);
 }
 
-//
-//  UMaterialExpressionTextureSampleParameterCube
-//
-FString UMaterialExpressionTextureSampleParameterCube::GetCaption() const
-{
-	return FString::Printf( TEXT("ParamCube'%s'"), *ParameterName.ToString() ); 
-}
-
-UBOOL UMaterialExpressionTextureSampleParameterCube::TextureIsValid( UTexture* InTexture )
-{
-	UBOOL Result=false;
-    if (InTexture)
-    {
-		if( InTexture->GetClass() == UTextureCube::StaticClass() ) {
-			Result = true;
-		}
-		if( InTexture->IsA(UTextureRenderTargetCube::StaticClass()) ) {
-			Result = true;
-		}
-    }
-    return Result;
-}
-
-const TCHAR* UMaterialExpressionTextureSampleParameterCube::GetRequirements()
-{
-    return TEXT("Requires TextureCube");
-}
-
-/**
- *	Sets the default texture if none is set
- */
-void UMaterialExpressionTextureSampleParameterCube::SetDefaultTexture()
-{
-	Texture = LoadObject<UTextureCube>(NULL, TEXT("EngineResources.DefaultTextureCube"), NULL, LOAD_None, NULL);
-}
-
 /**
 * Textual description for this material expression
 *
@@ -1198,48 +1159,6 @@ void UMaterialExpressionCosine::SwapReferenceTo( UMaterialExpression* OldExpress
 FString UMaterialExpressionCosine::GetCaption() const
 {
 	return TEXT("Cosine");
-}
-
-//
-//	UMaterialExpressionBumpOffset::Compile
-//
-
-INT UMaterialExpressionBumpOffset::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Height.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Height input"));
-	}
-
-	return Compiler->Add(
-			Compiler->Mul(
-				Compiler->ComponentMask(Compiler->CameraVector(),1,1,0,0),
-				Compiler->Add(
-					Compiler->Mul(
-						HeightRatioInput.Expression ? Compiler->ForceCast(HeightRatioInput.Compile(Compiler),MCT_Float1) : Compiler->Constant(HeightRatio),
-						Compiler->ForceCast(Height.Compile(Compiler),MCT_Float1)
-						),
-					HeightRatioInput.Expression ? Compiler->Mul(Compiler->Constant(-ReferencePlane), Compiler->ForceCast(HeightRatioInput.Compile(Compiler),MCT_Float1)) : Compiler->Constant(-ReferencePlane * HeightRatio)
-					)
-				),
-			Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE)
-			);
-}
-
-//
-//	UMaterialExpressionBumpOffset::GetCaption
-//
-
-FString UMaterialExpressionBumpOffset::GetCaption() const
-{
-	return TEXT("BumpOffset");
-}
-
-void UMaterialExpressionBumpOffset::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Height, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinate, OldExpression, NewExpression );
 }
 
 //
@@ -2164,16 +2083,6 @@ INT UMaterialExpressionLensFlareSourceDistance::GetWidth() const
 FString UMaterialExpressionLensFlareSourceDistance::GetCaption() const
 {
 	return TEXT("LensFlare SourceDist");
-}
-
-INT UMaterialExpressionLightVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->LightVector();
-}
-
-FString UMaterialExpressionLightVector::GetCaption() const
-{
-	return TEXT("Light Vector");
 }
 
 /**

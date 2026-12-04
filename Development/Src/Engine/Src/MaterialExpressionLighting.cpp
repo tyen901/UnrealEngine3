@@ -12,6 +12,7 @@ IMPLEMENT_CLASS(UMaterialExpressionClamp);
 IMPLEMENT_CLASS(UMaterialExpressionDesaturation);
 IMPLEMENT_CLASS(UMaterialExpressionDotProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCameraVector);
+IMPLEMENT_CLASS(UMaterialExpressionLightVector);
 IMPLEMENT_CLASS(UMaterialExpressionNormalize);
 IMPLEMENT_CLASS(UMaterialExpressionFresnel);
 IMPLEMENT_CLASS(UMaterialExpressionTransform);
@@ -33,6 +34,7 @@ static_assert(sizeof(UMaterialExpressionDotProduct) == 0x90);
 static_assert(__builtin_offsetof(UMaterialExpressionDotProduct, A) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionDotProduct, B) == 0x74);
 static_assert(sizeof(UMaterialExpressionCameraVector) == 0x58);
+static_assert(sizeof(UMaterialExpressionLightVector) == 0x58);
 static_assert(sizeof(UMaterialExpressionNormalize) == 0x74);
 static_assert(__builtin_offsetof(UMaterialExpressionNormalize, VectorInput) == 0x58);
 static_assert(sizeof(UMaterialExpressionFresnel) == 0x78);
@@ -316,3 +318,13 @@ void UMaterialExpressionVertexColor::GetOutputs(TArray<FExpressionOutput>& OutOu
 	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 0, 1));
 }
 #endif
+
+INT UMaterialExpressionLightVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->LightVector();
+}
+
+FString UMaterialExpressionLightVector::GetCaption() const
+{
+	return TEXT("Light Vector");
+}

@@ -415,7 +415,9 @@ public:
     //## BEGIN PROPS MaterialExpressionBumpOffset
     FExpressionInput Coordinate;
     FExpressionInput Height;
+#if !UE3_RETAIL_TD
     FExpressionInput HeightRatioInput;
+#endif
     FLOAT HeightRatio;
     FLOAT ReferencePlane;
     //## END PROPS MaterialExpressionBumpOffset

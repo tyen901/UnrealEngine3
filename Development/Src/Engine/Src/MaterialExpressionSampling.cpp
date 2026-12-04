@@ -18,6 +18,8 @@ namespace SubstanceAir
 IMPLEMENT_CLASS(UMaterialExpressionTextureSample);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter2D);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameter);
+IMPLEMENT_CLASS(UMaterialExpressionBumpOffset);
+IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterCube);
 IMPLEMENT_CLASS(UMaterialExpressionTextureCoordinate);
 IMPLEMENT_CLASS(UMaterialExpressionTime);
 IMPLEMENT_CLASS(UMaterialExpressionPanner);
@@ -34,6 +36,12 @@ static_assert(sizeof(UMaterialExpressionTextureSampleParameter) == 0x90);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSampleParameter, ParameterName) == 0x78);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSampleParameter, ExpressionGUID) == 0x80);
 static_assert(sizeof(UMaterialExpressionTextureSampleParameter2D) == 0x90);
+static_assert(sizeof(UMaterialExpressionTextureSampleParameterCube) == 0x90);
+static_assert(sizeof(UMaterialExpressionBumpOffset) == 0x98);
+static_assert(__builtin_offsetof(UMaterialExpressionBumpOffset, Coordinate) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionBumpOffset, Height) == 0x74);
+static_assert(__builtin_offsetof(UMaterialExpressionBumpOffset, HeightRatio) == 0x90);
+static_assert(__builtin_offsetof(UMaterialExpressionBumpOffset, ReferencePlane) == 0x94);
 static_assert(sizeof(UMaterialExpressionTextureSample) == 0x78);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSample, Texture) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionTextureSample, Coordinates) == 0x5c);
@@ -301,7 +309,7 @@ INT UMaterialExpressionTextureSampleParameter::Compile(FMaterialCompiler* Compil
 FString UMaterialExpressionTextureSampleParameter::GetCaption() const
 {
 #if UE3_RETAIL_TD
-	return FString::Printf( TEXT("Parm '%s'"), *ParmeterName.ToString() );
+	return FString::Printf( TEXT("Parm '%s'"), *ParameterName.ToString() );
 #else
 	return FString::Printf( TEXT("Param '%s'"), *ParameterName.ToString() );
 #endif
@@ -558,3 +566,104 @@ INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT Outpu
 	return ApplyRetailTextureUnpack(Compiler, Sample, Range, Minimum);
 }
 #endif
+
+//
+//	UMaterialExpressionBumpOffset::Compile
+//
+
+INT UMaterialExpressionBumpOffset::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+#if UE3_RETAIL_TD
+	if (!Height.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Height input"));
+	}
+	const INT UV = Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+	const INT Plane = Compiler->Constant(-0.0f - (ReferencePlane * HeightRatio));
+	const INT HeightValue = Compiler->ForceCast(Height.Compile(Compiler), MCT_Float1);
+	const INT Ratio = Compiler->Constant(HeightRatio);
+	const INT OffsetHeight = Compiler->Add(Compiler->Mul(Ratio, HeightValue), Plane);
+	const INT CameraXY = Compiler->ComponentMask(Compiler->CameraVector(), TRUE, TRUE, FALSE, FALSE);
+	return Compiler->Add(Compiler->Mul(CameraXY, OffsetHeight), UV);
+#else
+	if(!Height.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Height input"));
+	}
+
+	return Compiler->Add(
+			Compiler->Mul(
+				Compiler->ComponentMask(Compiler->CameraVector(),1,1,0,0),
+				Compiler->Add(
+					Compiler->Mul(
+						HeightRatioInput.Expression ? Compiler->ForceCast(HeightRatioInput.Compile(Compiler),MCT_Float1) : Compiler->Constant(HeightRatio),
+						Compiler->ForceCast(Height.Compile(Compiler),MCT_Float1)
+						),
+					HeightRatioInput.Expression ? Compiler->Mul(Compiler->Constant(-ReferencePlane), Compiler->ForceCast(HeightRatioInput.Compile(Compiler),MCT_Float1)) : Compiler->Constant(-ReferencePlane * HeightRatio)
+					)
+				),
+			Coordinate.Expression ? Coordinate.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE)
+			);
+#endif
+}
+
+//
+//	UMaterialExpressionBumpOffset::GetCaption
+//
+
+FString UMaterialExpressionBumpOffset::GetCaption() const
+{
+	return TEXT("BumpOffset");
+}
+
+void UMaterialExpressionBumpOffset::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
+{
+#if !UE3_RETAIL_TD
+	Super::SwapReferenceTo(OldExpression, NewExpression);
+#endif
+	if (Height.Expression == OldExpression)
+	{
+		Height.Expression = NewExpression;
+	}
+	if (Coordinate.Expression == OldExpression)
+	{
+		Coordinate.Expression = NewExpression;
+	}
+}
+
+FString UMaterialExpressionTextureSampleParameterCube::GetCaption() const
+{
+#if UE3_RETAIL_TD
+	return FString::Printf(TEXT("ParmCube'%s'"), *ParameterName.ToString());
+#else
+	return FString::Printf( TEXT("ParamCube'%s'"), *ParameterName.ToString() );
+#endif
+}
+
+UBOOL UMaterialExpressionTextureSampleParameterCube::TextureIsValid( UTexture* InTexture )
+{
+	UBOOL Result=false;
+    if (InTexture)
+    {
+		if( InTexture->GetClass() == UTextureCube::StaticClass() ) {
+			Result = true;
+		}
+		if( InTexture->IsA(UTextureRenderTargetCube::StaticClass()) ) {
+			Result = true;
+		}
+    }
+    return Result;
+}
+
+const TCHAR* UMaterialExpressionTextureSampleParameterCube::GetRequirements()
+{
+    return TEXT("Requires TextureCube");
+}
+
+/**
+ *	Sets the default texture if none is set
+ */
+void UMaterialExpressionTextureSampleParameterCube::SetDefaultTexture()
+{
+	Texture = LoadObject<UTextureCube>(NULL, TEXT("EngineResources.DefaultTextureCube"), NULL, LOAD_None, NULL);
+}
