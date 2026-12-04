@@ -218,9 +218,11 @@ def main():
         source_tree = source.name + "/"
         source_dirs = ("build/msw/", "include/", "src/")
         source_files = {"docs/licence.txt", "setup.h.in"}
+        # libtiff's metadata can shadow libc++ <version> on case-insensitive hosts.
+        tiff_version_file = source_tree + "src/tiff/VERSION"
         with tarfile.open(args.archive) as archive:
             members = (m for m in archive
-                       if m.name.startswith(source_tree)
+                       if m.name != tiff_version_file and m.name.startswith(source_tree)
                        and (m.name.removeprefix(source_tree).startswith(source_dirs)
                             or m.name.removeprefix(source_tree) in source_files))
             archive.extractall(root, members=members, filter="data")
