@@ -10,6 +10,8 @@
 #include "UIPrefabInstance.h"
 #include "UIScene.h"
 #include "UISkin.h"
+#include "UITexture.h"
+#include "UnUIMarkupResolver.h"
 #endif
 
 #define DEFINE_UIKEY(Name) FName UIKEY_##Name;
@@ -262,6 +264,7 @@ static_assert(offsetof(UGameUISceneClient, CurrentMouseCursor) == 0x104);
 static_assert(offsetof(UGameUISceneClient, OverlaySceneAlphaModulation) == 0x168);
 static_assert(offsetof(UGameUISceneClient, LatestDeltaTime) == 0x10c);
 static_assert(offsetof(UGameUISceneClient, InitialPressedKeys) == 0x12c);
+static_assert(offsetof(UGameUISceneClient, AnimSequencePool) == 0x170);
 static_assert(offsetof(UGameUISceneClient, AnimSubscribers) == 0x17c);
 
 static_assert(offsetof(UUIScene, SceneTag) == 0x160);
@@ -1127,20 +1130,152 @@ UUIInteraction* UUIRoot::GetCurrentUIController()
 }
 
 #if UE3_RETAIL_TD
-UBOOL UUIRoot::GetCursorPosition(FVector2D& Position, const UUIScene* Scene)
+UBOOL UUIRoot::GetCursorPosition(INT& CursorX, INT& CursorY, const UUIScene* Scene)
 {
-	if (const UGameUISceneClient* Client = UUIRoot::GetSceneClient())
+	if (const UGameUISceneClient* Client = GetSceneClient())
 	{
-		Position = FVector2D(Client->MousePosition.X, Client->MousePosition.Y);
+		CursorX = Client->MousePosition.X;
+		CursorY = Client->MousePosition.Y;
 		return TRUE;
 	}
 	if (Scene && Scene->SceneClient && Scene->SceneClient->RenderViewport)
 	{
 		FViewport* Viewport = Scene->SceneClient->RenderViewport;
-		Position = FVector2D(Viewport->GetMouseX(), Viewport->GetMouseY());
+		CursorX = Viewport->GetMouseX();
+		CursorY = Viewport->GetMouseY();
 		return TRUE;
 	}
 	return FALSE;
+}
+
+UBOOL UUIRoot::GetCursorPosition(FVector2D& Position, const UUIScene* Scene)
+{
+	INT CursorX, CursorY;
+	if (!GetCursorPosition(CursorX, CursorY, Scene))
+	{
+		return FALSE;
+	}
+	Position = FVector2D(CursorX, CursorY);
+	return TRUE;
+}
+
+void UUIRoot::execGetFaceOrientation(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_BYTE(Face);
+	P_FINISH;
+	*static_cast<BYTE*>(Result) = Face % 2 == 0 ? UIORIENT_Horizontal : UIORIENT_Vertical;
+}
+
+void UUIRoot::execGetCursorPosition(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_REF(CursorX);
+	P_GET_INT_REF(CursorY);
+	P_GET_OBJECT_OPTX(UUIScene, Scene, NULL);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = GetCursorPosition(CursorX, CursorY, Scene);
+}
+
+UBOOL UGameUISceneClient::GetCursorSize(FLOAT& CursorXL, FLOAT& CursorYL) const
+{
+	if (!bRenderCursor || !CurrentMouseCursor)
+	{
+		return FALSE;
+	}
+	CurrentMouseCursor->GetSurfaceSize(CursorXL, CursorYL);
+	return TRUE;
+}
+
+void UUIRoot::execGetCursorSize(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_FLOAT_REF(CursorXL);
+	P_GET_FLOAT_REF(CursorYL);
+	P_FINISH;
+	const UGameUISceneClient* Client = GetSceneClient();
+	*static_cast<UBOOL*>(Result) = Client && Client->GetCursorSize(CursorXL, CursorYL);
+}
+
+void UUIRoot::execSetMouseCaptureOverride(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL(bCaptureMouse);
+	P_FINISH;
+	if (UUIInteraction* Controller = GetCurrentUIController())
+	{
+		Controller->GetOuterUGameViewportClient()->bUIMouseCaptureOverride = bCaptureMouse;
+	}
+}
+
+namespace
+{
+UBOOL ResolveUIRootDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer,
+	UUIDataProvider*& OutProvider, FString& OutField, UUIDataStore** OutStore)
+{
+	UDataStoreClient* StoreClient = UUIInteraction::GetDataStoreClient();
+	if (!StoreClient || !Markup.Len())
+	{
+		return FALSE;
+	}
+
+	FUIStringParser Parser;
+	Parser.ScanString(Markup);
+	const TIndirectArray<FTextChunk>& Chunks = *Parser.GetTextChunks();
+	FString StoreTag, Reference;
+	if (Chunks.Num() != 1 || !Chunks(0).GetDataStoreMarkup(StoreTag, Reference))
+	{
+		return FALSE;
+	}
+
+	const FName Tag(*StoreTag);
+	UUIDataStore* Store = OwnerScene ? OwnerScene->FindDataStore(Tag, OwnerPlayer)
+		: StoreClient->FindDataStore(Tag, OwnerPlayer);
+	if (!Store)
+	{
+		return FALSE;
+	}
+
+	INT ArrayIndex = INDEX_NONE;
+	const UBOOL bResolved = Store->ParseDataStoreReference(Reference, OutProvider, OutField, ArrayIndex);
+	if (OutStore)
+	{
+		*OutStore = Store;
+	}
+	return bResolved;
+}
+}
+
+void UUIRoot::execGetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(Markup);
+	P_GET_STRUCT_REF(FUIProviderFieldValue, Value);
+	P_GET_OBJECT_OPTX(UUIScene, OwnerScene, NULL);
+	P_GET_OBJECT_OPTX(ULocalPlayer, OwnerPlayer, NULL);
+	P_FINISH;
+
+	UUIDataProvider* Provider = NULL;
+	FString Field;
+	*static_cast<UBOOL*>(Result) = ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, NULL)
+		&& Provider->GetDataStoreValue(Field, Value);
+}
+
+void UUIRoot::execSetDataStoreFieldValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STR(Markup);
+	P_GET_STRUCT_REF(FUIProviderFieldValue, Value);
+	P_GET_OBJECT_OPTX(UUIScene, OwnerScene, NULL);
+	P_GET_OBJECT_OPTX(ULocalPlayer, OwnerPlayer, NULL);
+	P_FINISH;
+
+	UUIDataProvider* Provider = NULL;
+	UUIDataStore* Store = NULL;
+	FString Field;
+	UBOOL bWritten = FALSE;
+	if (ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, &Store))
+	{
+		FUIProviderFieldValue TaggedValue = Value;
+		TaggedValue.PropertyTag = FName(*Field);
+		bWritten = Provider->SetDataStoreValue(Field, TaggedValue);
+		Store->OnCommit();
+	}
+	*static_cast<UBOOL*>(Result) = bWritten;
 }
 
 UGameUISceneClient* UUIInteraction::GetDefaultSceneClient() const
@@ -1319,15 +1454,22 @@ namespace
 
 	const Native* FindUIRootNative(const TCHAR* Name)
 	{
-		if (appStrcmp(Name, TEXT("intUUIRootexecGetSceneClient")) == 0)
+		static const struct { const TCHAR* Name; Native Function; } Entries[] = {
+			{ TEXT("intUUIRootexecGetDataStoreFieldValue"), static_cast<Native>(&UUIRoot::execGetDataStoreFieldValue) },
+			{ TEXT("intUUIRootexecSetDataStoreFieldValue"), static_cast<Native>(&UUIRoot::execSetDataStoreFieldValue) },
+			{ TEXT("intUUIRootexecSetMouseCaptureOverride"), static_cast<Native>(&UUIRoot::execSetMouseCaptureOverride) },
+			{ TEXT("intUUIRootexecGetCursorSize"), static_cast<Native>(&UUIRoot::execGetCursorSize) },
+			{ TEXT("intUUIRootexecGetCursorPosition"), static_cast<Native>(&UUIRoot::execGetCursorPosition) },
+			{ TEXT("intUUIRootexecGetFaceOrientation"), static_cast<Native>(&UUIRoot::execGetFaceOrientation) },
+			{ TEXT("intUUIRootexecGetSceneClient"), static_cast<Native>(&UUIRoot::execGetSceneClient) },
+			{ TEXT("intUUIRootexecGetCurrentUIController"), static_cast<Native>(&UUIRoot::execGetCurrentUIController) },
+		};
+		for (const auto& Entry : Entries)
 		{
-			static const Native Func = static_cast<Native>(&UUIRoot::execGetSceneClient);
-			return &Func;
-		}
-		if (appStrcmp(Name, TEXT("intUUIRootexecGetCurrentUIController")) == 0)
-		{
-			static const Native Func = static_cast<Native>(&UUIRoot::execGetCurrentUIController);
-			return &Func;
+			if (appStrcmp(Entry.Name, Name) == 0)
+			{
+				return &Entry.Function;
+			}
 		}
 		return NULL;
 	}

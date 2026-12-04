@@ -473,7 +473,14 @@ public:
 	 * @return 	a pointer to the UGameUISceneClient instance currently managing the scenes for the UI System.
 	 */
 #if UE3_RETAIL_TD
+	static UBOOL GetCursorPosition(INT& CursorX, INT& CursorY, const class UUIScene* Scene);
 	static UBOOL GetCursorPosition(FVector2D& Position, const class UUIScene* Scene);
+	DECLARE_FUNCTION(execGetFaceOrientation);
+	DECLARE_FUNCTION(execGetCursorPosition);
+	DECLARE_FUNCTION(execGetCursorSize);
+	DECLARE_FUNCTION(execSetMouseCaptureOverride);
+	DECLARE_FUNCTION(execSetDataStoreFieldValue);
+	DECLARE_FUNCTION(execGetDataStoreFieldValue);
 #endif
 	static class UGameUISceneClient* GetSceneClient();
 

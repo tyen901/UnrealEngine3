@@ -26,14 +26,67 @@ void UUIDataStore::OnUnregister(ULocalPlayer* PlayerOwner)
 #if UE3_RETAIL_TD
 #include "UnCoreNative.h"
 #include "UIString.h"
+#include "UIDynamicFieldProvider.h"
 
 IMPLEMENT_CLASS(UUIDataStore_Images)
+IMPLEMENT_CLASS(UUIDataStore_Registry)
+
+static_assert(sizeof(UUIDataStore_Registry) == 0x7c);
+static_assert(offsetof(UUIDataStore_Registry, RegistryDataProvider) == 0x78);
+
+void UUIDataStore_Registry::InitializeDataStore()
+{
+	if (!RegistryDataProvider)
+	{
+		RegistryDataProvider = ConstructObject<UUIDynamicFieldProvider>(
+			UUIDynamicFieldProvider::StaticClass(), this, FName(TEXT("UIRegistryDataProvider")));
+	}
+	RegistryDataProvider->InitializeRuntimeFields();
+}
+
+UBOOL UUIDataStore_Registry::GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	return RegistryDataProvider && RegistryDataProvider->GetFieldValue(FieldName, FieldValue, ArrayIndex);
+}
+
+UBOOL UUIDataStore_Registry::SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex)
+{
+	if (!RegistryDataProvider)
+	{
+		return FALSE;
+	}
+	RegistryDataProvider->AddField(FName(*FieldName), FieldValue.PropertyType, FALSE);
+	return RegistryDataProvider->SetFieldValue(FieldName, FieldValue, ArrayIndex);
+}
+
+void UUIDataStore_Registry::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	OutFields.Empty();
+	if (RegistryDataProvider)
+	{
+		RegistryDataProvider->GetSupportedDataFields(OutFields);
+	}
+	Super::GetSupportedDataFields(OutFields);
+}
+
+void UUIDataStore_Registry::OnCommit()
+{
+	if (RegistryDataProvider)
+	{
+		RegistryDataProvider->SavePersistentProviderData();
+	}
+}
 
 namespace UE3::RetailEngine
 {
 UClass* StaticClassUIDataStore_Images()
 {
 	return UUIDataStore_Images::StaticClass();
+}
+
+UClass* StaticClassUIDataStore_Registry()
+{
+	return UUIDataStore_Registry::StaticClass();
 }
 }
 

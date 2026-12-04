@@ -1106,6 +1106,21 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_GameState)
 };
 
+#if UE3_RETAIL_TD
+class UUIDataStore_Registry : public UUIDataStore
+{
+public:
+	class UUIDynamicFieldProvider* RegistryDataProvider;
+
+	void InitializeDataStore() override;
+	UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+	UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+	void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+	void OnCommit() override;
+
+	DECLARE_CLASS(UUIDataStore_Registry, UUIDataStore, CLASS_Transient, Engine)
+};
+#else
 struct FRegistryKeyValuePair
 {
     FStringNoInit Key;
@@ -1167,6 +1182,7 @@ public:
 	 */
 	virtual void InitializeDataStore();
 };
+#endif
 
 class UUIDataStore_Remote : public UUIDataStore
 {
@@ -2354,6 +2370,7 @@ public:
 	UBOOL ChangeMouseCursor(FName CursorName) override;
 	void SetMousePosition(INT NewMouseX, INT NewMouseY) override;
 	virtual void UpdateMousePosition();
+	virtual UBOOL GetCursorSize(FLOAT& CursorXL, FLOAT& CursorYL) const;
 	virtual void UpdateCursorRenderStatus();
 	virtual UBOOL ShouldEnableAxisEmulation() const;
 	virtual void UpdatePausedState();
@@ -2706,7 +2723,9 @@ VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_MenuItems,UIDataStore_MenuItems,DynamicPr
 VERIFY_CLASS_SIZE_NODIE(UUIDataStore_MenuItems)
 VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_GameState,UIDataStore_GameState,__OnRefreshDataFieldValue__Delegate)
 VERIFY_CLASS_SIZE_NODIE(UUIDataStore_GameState)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_Registry,UIDataStore_Registry,RegistryData)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UUIDataStore_Registry)
 VERIFY_CLASS_SIZE_NODIE(UUIDataStore_Remote)
 VERIFY_CLASS_OFFSET_NODIE(UUIDataStore_OnlineGameSearch,UIDataStore_OnlineGameSearch,SearchResultsName)

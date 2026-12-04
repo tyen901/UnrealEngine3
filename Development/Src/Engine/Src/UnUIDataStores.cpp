@@ -32,7 +32,9 @@
 #endif
 	IMPLEMENT_CLASS(UUIResourceCombinationProvider);
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIDataStore_Registry);
+#endif
 IMPLEMENT_CLASS(UUIDataStoreSubscriber);
 IMPLEMENT_CLASS(UUIDataStorePublisher);
 
@@ -48,10 +50,12 @@ typedef TMap< FName, TMap<FName,TArray<FString> > > DynamicCollectionValueMap;
 /**
  * Creates the data provider for this registry data store.
  */
+#if !UE3_RETAIL_TD
 void UUIDataStore_Registry::InitializeDataStore()
 {
 	Super::InitializeDataStore();
 }
+#endif
 
 
 /* ==========================================================================================================
