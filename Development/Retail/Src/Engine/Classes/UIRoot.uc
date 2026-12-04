@@ -83,6 +83,13 @@ enum EUIExtentEvalType
 	UIEXTENTEVAL_PercentViewport
 };
 
+enum EUIDefaultPenColor
+{
+	UIPEN_White,
+	UIPEN_Black,
+	UIPEN_Grey
+};
+
 enum ETextClipMode
 {
 	CLIP_None,
@@ -128,6 +135,26 @@ enum EUIDataProviderFieldType
 	DATATYPE_RangeProperty,
 	DATATYPE_Collection,
 	DATATYPE_ProviderCollection
+};
+
+struct native UIStringCaretParameters
+{
+	var() bool bDisplayCaret;
+	var() EUIDefaultPenColor CaretType;
+	var() float CaretWidth;
+	var() name CaretStyle;
+	var transient int CaretPosition;
+	var transient MaterialInterface CaretMaterial;
+
+	structdefaultproperties
+	{
+		bDisplayCaret=false
+		CaretType=UIPEN_White
+		CaretWidth=1.0
+		CaretStyle=DefaultCaretStyle
+		CaretPosition=0
+		CaretMaterial=None
+	}
 };
 
 struct native atomic WIDGET_ID extends Guid
