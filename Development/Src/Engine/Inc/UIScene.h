@@ -81,6 +81,17 @@ public:
 	FScriptDelegate __ShouldModulateBackgroundAlpha__Delegate;
 
 	void PreInitialize() override;
+	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
+	void PrepareForActivation();
+	virtual void ActivateScene(UBOOL bInitialActivation);
+	virtual void DeactivateScene();
+	virtual void NotifyTopSceneChanged(UUIScene* NewTopScene);
+	void LoadSceneDataValues();
+	void SaveSceneDataValues(UBOOL bUnbindSubscribers);
+	void UnbindSubscribers();
+	UUIContextMenu* GetDefaultContextMenu();
+	UUIContextMenu* GetActiveContextMenu() const;
+	UBOOL SetActiveContextMenu(UUIContextMenu* ContextMenu, INT PlayerIndex);
 	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	BYTE GetSceneInputMode();
 	void TickSequence(FLOAT DeltaTime);
@@ -104,7 +115,7 @@ public:
 		SPLITRENDER_PlayerOwner = 1
 	};
 
-	virtual void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
+	void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles) override;
 	virtual void RequestFormattingUpdate();
 	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
@@ -130,6 +141,7 @@ public:
 	DECLARE_CLASS(UUIScene, UUIScreenObject, 0, Engine)
 
 private:
+	friend class UGameUISceneClient;
 	UBOOL ResolveInputPlayer(INT ControllerId, EScreenInputMode& OutInputMode, INT& OutPlayerIndex);
 	void DismissToolTipOnInput();
 };

@@ -133,7 +133,13 @@ public:
 	void NotifyPositionChanged();
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
 	virtual void RebuildKeyboardNavigation();
+	UBOOL IsEnabled(INT PlayerIndex, UBOOL bCheckParents);
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
+	virtual UBOOL SetFocus(UUIScreenObject* Sender, INT PlayerIndex);
+	virtual UBOOL SetFocusToChild(UUIObject* Child, INT PlayerIndex);
+	virtual UBOOL KillFocus(UUIScreenObject* Sender, INT PlayerIndex);
+	UBOOL CanPropagateFocusFor(const UUIObject* Child) const;
+	virtual void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
 	virtual void NotifyActiveSkinChanged();
 	virtual void Render_Children(FCanvas* Canvas);
 	virtual void InitializeScenePrimitives(FSceneInterface* PrimitiveScene);
@@ -158,6 +164,11 @@ public:
 	virtual UBOOL ProcessStateInput(const FInputEventParameters& EventParms);
 	virtual UBOOL ProcessInputKey(const FSubscribedInputEventParameters& EventParms);
 	virtual UBOOL ProcessInputAxis(const FSubscribedInputEventParameters& EventParms);
+	virtual UBOOL FocusFirstControl(UUIScreenObject* Sender, INT PlayerIndex);
+	virtual UBOOL FocusLastControl(UUIScreenObject* Sender, INT PlayerIndex);
+	virtual UBOOL NextControl(UUIScreenObject* Sender, INT PlayerIndex);
+	virtual UBOOL PrevControl(UUIScreenObject* Sender, INT PlayerIndex);
+	virtual UBOOL NavigateFocus(UUIScreenObject* Sender, EUIWidgetFace Direction, INT PlayerIndex);
 	UBOOL ResolveInputAlias(const FInputEventParameters& EventParms, FName& InputAliasName) const;
 	class ULocalPlayer* GetPlayerOwner(INT PlayerIndex);
 	INT GetBestPlayerIndex() const;
@@ -177,6 +188,8 @@ public:
 	virtual UBOOL ActivateState(UUIState* State, INT PlayerIndex);
 	virtual UBOOL DeactivateState(UUIState* State, INT PlayerIndex);
 	UBOOL ActivateStateByClass(UClass* StateClass, INT PlayerIndex, UUIState** OutState = NULL);
+	UBOOL DeactivateStateByClass(UClass* StateClass, INT PlayerIndex, UUIState** OutState = NULL);
+	UUIState* FindActiveState(UClass* StateClass, INT PlayerIndex) const;
 	void NotifyStateChange(INT PlayerIndex, UUIState* NewState, UUIState* PreviousState);
 	UBOOL HasActiveStateOfClass(UClass* StateClass, INT PlayerIndex, INT* StateIndex) const;
 	UUIObject* GetFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
@@ -199,6 +212,7 @@ public:
 	DECLARE_FUNCTION(execActivateEventByClass);
 	DECLARE_FUNCTION(execGetCurrentState);
 	DECLARE_FUNCTION(execHasActiveStateOfClass);
+	DECLARE_FUNCTION(execDeactivateStateByClass);
 	DECLARE_FUNCTION(execGetFocusedControl);
 	DECLARE_FUNCTION(execGetLastFocusedControl);
 	DECLARE_FUNCTION(execOverrideLastFocusedControl);
@@ -206,12 +220,16 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIScreenObject, UUIRoot, 0, Engine)
 
 protected:
+	virtual UBOOL GainFocus(UUIObject* Child, INT PlayerIndex);
+	virtual UBOOL LoseFocus(UUIObject* Child, INT PlayerIndex);
 	virtual void NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild);
 	INT GetSupportedPlayerCount() const;
 	void NotifyChildrenResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
 	void InitializePlayerTracking();
 
 private:
+	UBOOL SupportsState(UClass* StateClass) const;
+	void SetFocusedControl(UUIObject* Child, INT PlayerIndex);
 	UUIState* CreateState(UUIState* StateTemplate);
 	void ActivateInitialState(INT PlayerIndex);
 

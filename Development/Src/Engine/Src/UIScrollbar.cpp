@@ -1,6 +1,7 @@
 #include "EnginePrivate.h"
 #include "UICompDrawImage.h"
 #include "UIScrollbar.h"
+#include "UIState.h"
 
 #if UE3_RETAIL_TD
 
@@ -92,6 +93,123 @@ void UUIScrollbar::Initialize(UUIScene* InOwnerScene, UUIObject* InOwner)
 	MarkerButton->InitializeWidgetComponents();
 
 	Super::Initialize(InOwnerScene, InOwner);
+}
+
+
+FLOAT UUIScrollbar::GetScrollZoneExtent(FLOAT* OutStart)
+{
+	const UBOOL bVertical = ScrollbarOrientation != UIORIENT_Horizontal;
+	const EUIWidgetFace Near = bVertical ? UIFACE_Top : UIFACE_Left;
+	const EUIWidgetFace Far = bVertical ? UIFACE_Bottom : UIFACE_Right;
+	const FLOAT Start = DecrementButton->GetPositionInViewport(Far);
+	const FLOAT End = IncrementButton->GetPositionInViewport(Near);
+	if (OutStart)
+	{
+		*OutStart = Min(Start, End);
+	}
+	return Max(End - Start, 0.f);
+}
+
+UBOOL UUIScrollbar::RequestMarkerInitialization()
+{
+	const UBOOL bVertical = ScrollbarOrientation != UIORIENT_Horizontal;
+	const EUIWidgetFace Near = bVertical ? UIFACE_Top : UIFACE_Left;
+	const EUIWidgetFace Far = bVertical ? UIFACE_Bottom : UIFACE_Right;
+	if (!bInitializeMarker &&
+		(!DecrementButton || DecrementButton->DockTargets.bResolved[Far]) &&
+		(!IncrementButton || IncrementButton->DockTargets.bResolved[Near]))
+	{
+		bInitializeMarker = TRUE;
+		for (INT Face = 0; Face < UIFACE_MAX; ++Face)
+		{
+			if (DockTargets.bResolved[Face])
+			{
+				RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+				break;
+			}
+		}
+	}
+	return bInitializeMarker;
+}
+
+void UUIScrollbar::RefreshMarkerPosition()
+{
+	const EUIWidgetFace Near = ScrollbarOrientation == UIORIENT_Vertical ? UIFACE_Top : UIFACE_Left;
+	FLOAT Start;
+	const FLOAT ZoneExtent = GetScrollZoneExtent(&Start);
+	const FLOAT MarkerExtent = MarkerButton->GetBounds(ScrollbarOrientation, EVALPOS_PixelViewport, FALSE);
+	const FLOAT Relative = Start + Max(ZoneExtent - MarkerExtent, 0.f) * MarkerPosPercent
+		- GetPositionInViewport(Near);
+	MarkerButton->Position.SetValue(Near, Relative, EVALPOS_PixelOwner);
+}
+
+void UUIScrollbar::RefreshMarkerSize()
+{
+	if (MarkerButton->HasActiveStateOfClass(UUIState_Pressed::StaticClass(), GetBestPlayerIndex(), NULL))
+	{
+		return;
+	}
+
+	const FLOAT RequiredSize = Max(GetScrollZoneExtent() * MarkerSizePercent, MinimumMarkerSize.GetValue(this));
+	const FLOAT CurrentSize = MarkerButton->GetBounds(ScrollbarOrientation, EVALPOS_PixelViewport, FALSE);
+	if (RequiredSize != CurrentSize)
+	{
+		RequestMarkerInitialization();
+		const EUIWidgetFace Far = ScrollbarOrientation != UIORIENT_Horizontal ? UIFACE_Bottom : UIFACE_Right;
+		MarkerButton->Position.SetValue(Far, RequiredSize, EVALPOS_PixelOwner);
+	}
+}
+
+void UUIScrollbar::RefreshNudgeValue()
+{
+	const FLOAT Pixels = NudgePercent * GetScrollZoneExtent();
+	if (Pixels != 0.f)
+	{
+		NudgeValue = Pixels;
+	}
+}
+
+void UUIScrollbar::SetMarkerPosition(FLOAT NewPositionPercent)
+{
+	constexpr DOUBLE PositionTolerance = 0.0001;
+	NewPositionPercent = NewPositionPercent >= 0.f ? Min(NewPositionPercent, 1.f) : 0.f;
+	if (Abs(static_cast<DOUBLE>(MarkerPosPercent) - NewPositionPercent) > PositionTolerance)
+	{
+		MarkerPosPercent = NewPositionPercent;
+		if (!RequestMarkerInitialization())
+		{
+			RefreshMarkerPosition();
+		}
+		MousePositionDelta = 0.f;
+	}
+}
+
+void UUIScrollbar::ResolveFacePosition(EUIWidgetFace Face)
+{
+	Super::ResolveFacePosition(Face);
+	if (!bInitializeMarker)
+	{
+		return;
+	}
+	for (INT Index = 0; Index < UIFACE_MAX; ++Index)
+	{
+		if (!DockTargets.bResolved[Index])
+		{
+			return;
+		}
+	}
+	if (IncrementButton && DecrementButton)
+	{
+		for (INT Index = 0; Index < UIFACE_MAX; ++Index)
+		{
+			DecrementButton->ResolveFacePosition(static_cast<EUIWidgetFace>(Index));
+			IncrementButton->ResolveFacePosition(static_cast<EUIWidgetFace>(Index));
+		}
+	}
+	RefreshMarkerSize();
+	RefreshMarkerPosition();
+	RefreshNudgeValue();
+	bInitializeMarker = FALSE;
 }
 
 #endif

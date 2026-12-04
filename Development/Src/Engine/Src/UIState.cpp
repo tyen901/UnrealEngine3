@@ -1,5 +1,7 @@
 #include "EnginePrivate.h"
 #include "UIObject.h"
+#include "UIScene.h"
+#include "EngineUIPrivateClasses.h"
 #include "UIEvent.h"
 #include "UIComponent.h"
 #include "UISequence.h"
@@ -13,6 +15,7 @@ static_assert(sizeof(UUIEventContainer) == 0x3c);
 static_assert(sizeof(IUIEventContainer) == 0x4);
 static_assert(sizeof(UUIState) == 0x68);
 static_assert(sizeof(UUIState_Active) == 0x68);
+static_assert(sizeof(UUIState_Pressed) == 0x68);
 static_assert(sizeof(UUIState_Disabled) == 0x68);
 static_assert(sizeof(UUIState_Enabled) == 0x68);
 static_assert(sizeof(UUIState_Focused) == 0x68);
@@ -29,6 +32,7 @@ static_assert(offsetof(UUISequence, UIEvents) == 0x118);
 IMPLEMENT_CLASS(UUIEventContainer)
 IMPLEMENT_CLASS(UUIState)
 IMPLEMENT_CLASS(UUIState_Active)
+IMPLEMENT_CLASS(UUIState_Pressed)
 IMPLEMENT_CLASS(UUIState_Disabled)
 IMPLEMENT_CLASS(UUIState_Enabled)
 IMPLEMENT_CLASS(UUIState_Focused)
@@ -39,6 +43,12 @@ BYTE StatePlayerBit(INT PlayerIndex)
 {
 	const DWORD Shift = static_cast<DWORD>(PlayerIndex) % (sizeof(DWORD) * CHAR_BIT);
 	return static_cast<BYTE>(DWORD(1) << Shift);
+}
+
+BYTE GetArchetypeStackPriority(const UUIState& State)
+{
+	const UUIState* Template = State.GetArchetype<UUIState>();
+	return (Template ? Template : State.GetClass()->GetDefaultObject<UUIState>())->StackPriority;
 }
 
 UBOOL DispatchStatePermission(UUIState& State, FName Event, UUIScreenObject* Target, INT PlayerIndex)
@@ -107,8 +117,7 @@ void UUIState::CreateStateSequence(FName SequenceName)
 
 void UUIState::RestoreStackPriority()
 {
-	const UUIState* Template = GetArchetype<UUIState>();
-	StackPriority = (Template ? Template : GetClass()->GetDefaultObject<UUIState>())->StackPriority;
+	StackPriority = GetArchetypeStackPriority(*this);
 }
 
 UBOOL UUIState::Activate(UUIScreenObject* Target, INT PlayerIndex)
@@ -251,6 +260,100 @@ void UUIState::ReorderStateStack(INT PlayerIndex, UBOOL bNotify)
 }
 
 
+UBOOL UUIState_Active::Activate(UUIScreenObject* Target, INT PlayerIndex)
+{
+	if (!Super::Activate(Target, PlayerIndex))
+	{
+		return FALSE;
+	}
+	if (Target)
+	{
+		if (UUIState* Pressed = Target->FindActiveState(UUIState_Pressed::StaticClass(), PlayerIndex))
+		{
+			Target->ActivateState(Pressed, PlayerIndex);
+		}
+		const UUIInteraction* Controller = UUIRoot::GetCurrentUIController();
+		if (!Controller)
+		{
+			Controller = UUIRoot::GetDefaultUIController();
+		}
+		if (Controller && Controller->bFocusOnActive && Target->CanAcceptFocus(PlayerIndex))
+		{
+			Target->SetFocus(NULL, 0);
+		}
+	}
+	return TRUE;
+}
+
+UBOOL UUIState_Active::Deactivate(UUIScreenObject* Target, INT PlayerIndex)
+{
+	UUIState* Pressed = Target ? Target->FindActiveState(UUIState_Pressed::StaticClass(), PlayerIndex) : NULL;
+	UUIScene* Scene = Target ? Target->GetScene() : NULL;
+	if (Pressed && Scene)
+	{
+		if (Scene->IsSceneActive(TRUE))
+		{
+			const BYTE EnabledPriority = UUIState_Enabled::StaticClass()->GetDefaultObject<UUIState>()->StackPriority;
+			Pressed->StackPriority = EnabledPriority - 1;
+			Pressed->ReorderStateStack(PlayerIndex, FALSE);
+			StackPriority = EnabledPriority - 2;
+			ReorderStateStack(PlayerIndex, TRUE);
+			return FALSE;
+		}
+
+		Target->DeactivateState(Pressed, PlayerIndex);
+		Pressed->StackPriority = GetArchetypeStackPriority(*Pressed);
+		Pressed->ReorderStateStack(PlayerIndex, FALSE);
+		RestoreStackPriority();
+		ReorderStateStack(PlayerIndex, TRUE);
+	}
+	return Super::Deactivate(Target, PlayerIndex);
+}
+
+void UUIState_Active::OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState)
+{
+	if (UUIScene* Scene = Target ? Target->GetScene() : NULL)
+	{
+		if (UGameUISceneClient* Client = Cast<UGameUISceneClient>(Scene->SceneClient))
+		{
+			Client->SetActiveControl(Cast<UUIObject>(Target));
+		}
+	}
+	Super::OnActivateState(Target, PlayerIndex, bPushedState);
+}
+
+void UUIState_Active::OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState)
+{
+	Super::OnDeactivateState(Target, PlayerIndex, bPoppedState);
+	if (bPoppedState && Target && !Target->FindActiveState(UUIState_Pressed::StaticClass(), PlayerIndex))
+	{
+		if (UUIScene* Scene = Target->GetScene())
+		{
+			if (UGameUISceneClient* Client = Cast<UGameUISceneClient>(Scene->SceneClient))
+			{
+				Client->SetActiveControl(NULL);
+			}
+		}
+	}
+}
+
+void UUIState_Focused::OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState)
+{
+	EnterState(Target, PlayerIndex, bPushedState);
+}
+
+void UUIState_Focused::OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState)
+{
+	Super::OnDeactivateState(Target, PlayerIndex, bPoppedState);
+	Target->DeactivateStateByClass(UUIState_Pressed::StaticClass(), PlayerIndex);
+}
+
+void UUIState_Pressed::OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState)
+{
+	Target->SetFocus(NULL, PlayerIndex);
+	Super::OnActivateState(Target, PlayerIndex, bPushedState);
+}
+
 void UUIState::GetUIEvents(TArray<UUIEvent*>& OutEvents, UClass* LimitClass)
 {
 	if (StateSequence)
@@ -359,6 +462,11 @@ UClass* StaticClassUIEventContainer()
 UClass* StaticClassUIState_Active()
 {
 	return UUIState_Active::StaticClass();
+}
+
+UClass* StaticClassUIState_Pressed()
+{
+	return UUIState_Pressed::StaticClass();
 }
 
 UClass* StaticClassUIState_Disabled()

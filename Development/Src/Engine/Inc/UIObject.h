@@ -15,6 +15,7 @@ class UUIDataStore;
 class UUIStyle;
 class UUISkin;
 class UUIToolTip;
+struct FUIProviderFieldValue;
 
 struct FUIStyleReference
 {
@@ -104,6 +105,8 @@ struct FUIDataStoreBinding
 
 	UBOOL ResolveMarkup(const TScriptInterface<IUIDataStoreSubscriber>& InSubscriber);
 	UBOOL ClearDataBinding();
+	UBOOL GetBindingValue(FUIProviderFieldValue& OutValue) const;
+	UBOOL SetBindingValue(const FUIProviderFieldValue& Value) const;
 };
 
 struct FUIAnimSeqRef
@@ -170,6 +173,7 @@ public:
 	virtual void PostRender_Widget(FCanvas* Canvas) {}
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
 	virtual void TickAnimations(FLOAT DeltaTime);
+	virtual void NotifyValueChanged(INT PlayerIndex, INT NotifyFlags = 0);
 	virtual UBOOL AddDockingNodes(TArray<FUIDockingNode>& Stack);
 	virtual UBOOL AddDockingNode(TArray<FUIDockingNode>& Stack, EUIWidgetFace Face);
 	virtual void ResolveFacePosition(EUIWidgetFace Face);

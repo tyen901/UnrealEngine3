@@ -7,6 +7,17 @@
 
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIString)
+IMPLEMENT_CLASS(UUIListString)
+
+static_assert(sizeof(UUIListString) == 0xdc);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIListString()
+{
+	return UUIListString::StaticClass();
+}
+}
 
 static_assert(sizeof(FUIStringNode) == 0x2c);
 static_assert(offsetof(FUIStringNode, NodeDataStore) == 0x04);

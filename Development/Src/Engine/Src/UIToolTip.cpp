@@ -20,22 +20,6 @@ namespace
 constexpr FLOAT CursorClearance = 10.f;
 constexpr FLOAT AboveCursorThreshold = 0.125f;
 
-UBOOL GetCursorPosition(FVector2D& Position, const UUIScene* Scene)
-{
-	if (const UGameUISceneClient* Client = UUIRoot::GetSceneClient())
-	{
-		Position = FVector2D(Client->MousePosition.X, Client->MousePosition.Y);
-		return TRUE;
-	}
-	if (Scene && Scene->SceneClient && Scene->SceneClient->RenderViewport)
-	{
-		FViewport* Viewport = Scene->SceneClient->RenderViewport;
-		Position = FVector2D(Viewport->GetMouseX(), Viewport->GetMouseY());
-		return TRUE;
-	}
-	return FALSE;
-}
-
 UBOOL GetCursorSize(FVector2D& Size)
 {
 	const UGameUISceneClient* Client = UUIRoot::GetSceneClient();

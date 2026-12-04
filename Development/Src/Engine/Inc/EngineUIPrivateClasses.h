@@ -220,7 +220,13 @@ class UUIDataProvider : public UUIRoot
 public:
     //## BEGIN PROPS UIDataProvider
 #if UE3_RETAIL_TD
-    BYTE WriteAccessType;
+	enum EProviderAccessType : BYTE
+	{
+		ACCESS_ReadOnly,
+		ACCESS_WriteAll
+	};
+
+    EProviderAccessType WriteAccessType;
     TArrayNoInit<FScriptDelegate> ProviderChangedNotifies;
     FScriptDelegate __OnDataProviderPropertyChange__Delegate;
 #endif
@@ -233,6 +239,7 @@ public:
 	virtual void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields);
 	virtual UUIDataProvider* GetDefaultDataProvider();
 	virtual UBOOL GetDataStoreValue(const FString& FieldReference, FUIProviderFieldValue& OutValue);
+	virtual UBOOL SetDataStoreValue(const FString& FieldReference, const FUIProviderFieldValue& Value);
 	virtual UBOOL ApplyStringStyle(const FString& Field, FUIStringNodeModifier& Modifier);
 	virtual UBOOL ParseDataStoreReference(const FString& FieldReference,
 		UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex);
@@ -2004,6 +2011,11 @@ public:
 	virtual void UpdatePausedState();
 	virtual UBOOL SetActiveControl(UUIObject* NewControl);
 	DECLARE_FUNCTION(execSetActiveControl);
+	UBOOL OpenScene(UUIScene* Scene, ULocalPlayer* SceneOwner, UUIScene** OpenedScene) override;
+	UBOOL CloseScene(UUIScene* Scene) override;
+	virtual void ActivateInitializedScene(UUIScene* Scene);
+	virtual void DeactivateInitializedScene(UUIScene* Scene);
+	virtual void OnActiveSceneStackChanged();
 	void UpdateActiveControlFromMouse();
 	void InitializePrimitivesForScenes(FSceneInterface* PrimitiveScene);
 	void PreRenderPrimitivesForScenes(FSceneInterface* PrimitiveScene);

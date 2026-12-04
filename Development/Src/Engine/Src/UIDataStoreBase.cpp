@@ -122,6 +122,15 @@ INT ConsumeDataStoreArrayIndex(FString& Tag)
 }
 }
 
+UBOOL UUIDataProvider::SetDataStoreValue(const FString& FieldReference, const FUIProviderFieldValue& Value)
+{
+	UUIDataProvider* Provider = NULL;
+	FString FieldName;
+	INT ArrayIndex = INDEX_NONE;
+	return ParseDataStoreReference(FieldReference, Provider, FieldName, ArrayIndex) && Provider &&
+		Provider->WriteAccessType != ACCESS_ReadOnly && Provider->SetFieldValue(FieldName, Value, ArrayIndex);
+}
+
 UBOOL UUIDataProvider::ParseDataStoreReference(const FString& FieldReference,
 	UUIDataProvider*& OutProvider, FString& OutFieldName, INT& OutArrayIndex)
 {

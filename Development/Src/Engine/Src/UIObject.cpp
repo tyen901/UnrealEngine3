@@ -422,6 +422,18 @@ void UUIObject::SetDefaultDataStoreBinding(const FString& MarkupText, INT Bindin
 	}
 }
 
+UBOOL FUIDataStoreBinding::GetBindingValue(FUIProviderFieldValue& OutValue) const
+{
+	return ResolvedDataStore && DataStoreField != NAME_None &&
+		ResolvedDataStore->GetDataStoreValue(DataStoreField.ToString(), OutValue);
+}
+
+UBOOL FUIDataStoreBinding::SetBindingValue(const FUIProviderFieldValue& Value) const
+{
+	return ResolvedDataStore && DataStoreField != NAME_None &&
+		ResolvedDataStore->SetDataStoreValue(DataStoreField.ToString(), Value);
+}
+
 FString UUIObject::GetDefaultDataStoreBinding(INT BindingIndex) const
 {
 	if (BindingIndex == TOOLTIP_BINDING_INDEX)
@@ -497,6 +509,19 @@ void UUIObject::GetDataStoreBindings(TArray<FUIDataStoreBinding*>& OutBindings, 
 		{
 			OutBindings.AddItem(reinterpret_cast<FUIDataStoreBinding*>(Value + Index * BindingProperty->ElementSize));
 		}
+	}
+}
+
+void UUIObject::NotifyValueChanged(INT PlayerIndex, INT)
+{
+	if (__OnValueChanged__Delegate.IsCallable(this))
+	{
+		struct
+		{
+			UUIObject* Sender;
+			INT PlayerIndex;
+		} Parms = { this, PlayerIndex == INDEX_NONE ? GetBestPlayerIndex() : PlayerIndex };
+		ProcessDelegate(ENGINE_OnValueChanged, &__OnValueChanged__Delegate, &Parms);
 	}
 }
 

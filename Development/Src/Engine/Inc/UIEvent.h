@@ -40,6 +40,21 @@ public:
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
 };
 
+class UUIEvent_ValueChanged : public UUIEvent
+{
+public:
+	DECLARE_ABSTRACT_CLASS(UUIEvent_ValueChanged, UUIEvent, 0, Engine)
+};
+
+class UUIEvent_ListIndexChanged : public UUIEvent_ValueChanged
+{
+public:
+	INT PreviousIndex;
+	INT CurrentIndex;
+
+	DECLARE_CLASS(UUIEvent_ListIndexChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
 class UUIEvent_State : public UUIEvent
 {
 public:

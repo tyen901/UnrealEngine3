@@ -466,6 +466,9 @@ public:
 	 *
 	 * @return 	a pointer to the UGameUISceneClient instance currently managing the scenes for the UI System.
 	 */
+#if UE3_RETAIL_TD
+	static UBOOL GetCursorPosition(FVector2D& Position, const class UUIScene* Scene);
+#endif
 	static class UGameUISceneClient* GetSceneClient();
 
 };
@@ -1658,6 +1661,14 @@ public:
     virtual UBOOL IsSceneInitialized(const class UUIScene* Scene) const
         PURE_VIRTUAL(UUISceneClient::IsSceneInitialized, return FALSE;);
     DECLARE_FUNCTION(execIsSceneInitialized);
+    virtual UBOOL InitializeScene(class UUIScene* Scene, class ULocalPlayer* SceneOwner = NULL,
+        class UUIScene** InitializedScene = NULL);
+    virtual UBOOL OpenScene(class UUIScene* Scene, class ULocalPlayer* SceneOwner = NULL,
+        class UUIScene** OpenedScene = NULL);
+    virtual UBOOL CloseScene(class UUIScene* Scene);
+    DECLARE_FUNCTION(execInitializeScene);
+    DECLARE_FUNCTION(execOpenScene);
+    DECLARE_FUNCTION(execCloseScene);
     virtual void Render(class FCanvas* Canvas) PURE_VIRTUAL(UUISceneClient::Render, );
     virtual void RenderScene(class FCanvas* Canvas, class UUIScene* Scene);
     virtual void RequestPrimitiveReinitialization(class UUIScene* Scene)

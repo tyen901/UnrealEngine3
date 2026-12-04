@@ -4,6 +4,7 @@
 #include "UIComponent.h"
 #include "UIEvent.h"
 #include "UIObject.h"
+#include "UIContextMenu.h"
 #include "UIScene.h"
 #include "UISequence.h"
 #include "UIState.h"
@@ -498,20 +499,29 @@ void UUIScreenObject::RebuildKeyboardNavigation()
 	}
 }
 
-UBOOL UUIScreenObject::CanAcceptFocus(INT PlayerIndex)
+UBOOL UUIScreenObject::IsEnabled(INT PlayerIndex, UBOOL bCheckParents)
 {
-	if (bHidden)
+	UClass* EnabledClass = UUIState_Enabled::StaticClass();
+	if (!HasActiveStateOfClass(EnabledClass, PlayerIndex, NULL))
 	{
 		return FALSE;
 	}
-	for (UUIScreenObject* Widget = this; Widget; Widget = Widget->GetParent())
+	if (bCheckParents)
 	{
-		if (!Widget->HasActiveStateOfClass(UUIState_Enabled::StaticClass(), PlayerIndex, NULL))
+		for (UUIScreenObject* Parent = GetParent(); Parent; Parent = Parent->GetParent())
 		{
-			return FALSE;
+			if (!Parent->HasActiveStateOfClass(EnabledClass, PlayerIndex, NULL))
+			{
+				return FALSE;
+			}
 		}
 	}
-	if (!AcceptsPlayerInput(PlayerIndex))
+	return TRUE;
+}
+
+UBOOL UUIScreenObject::CanAcceptFocus(INT PlayerIndex)
+{
+	if (bHidden || !IsEnabled(PlayerIndex, TRUE) || !AcceptsPlayerInput(PlayerIndex))
 	{
 		return FALSE;
 	}
@@ -637,6 +647,14 @@ void UUIScreenObject::IssuePreRenderCallback()
 	for (INT Index = 0; Index < Children.Num(); ++Index)
 	{
 		Children(Index)->IssuePreRenderCallback();
+	}
+}
+
+void UUIScreenObject::RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles)
+{
+	if (UUIScene* Scene = GetScene())
+	{
+		Scene->RequestSceneUpdate(bDocking, bPositions, bNavigation, bWidgetStyles);
 	}
 }
 
@@ -788,6 +806,335 @@ UBOOL UUIScreenObject::ProcessInput(const FInputEventParameters& EventParms)
 	}
 	return DispatchInputDelegate(*this, ENGINE_OnProcessInputKey, __OnProcessInputKey__Delegate, SubscribedParms)
 		|| ProcessInputKey(SubscribedParms);
+}
+
+UBOOL UUIScreenObject::CanPropagateFocusFor(const UUIObject* Child) const
+{
+	return Child && (ContainsChild(Child, FALSE) || Child->IsA(UUIContextMenu::StaticClass()));
+}
+
+UBOOL UUIScreenObject::SupportsState(UClass* StateClass) const
+{
+	for (INT Index = 0; Index < InactiveStates.Num(); ++Index)
+	{
+		if (InactiveStates(Index) && InactiveStates(Index)->IsA(StateClass))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void UUIScreenObject::SetFocusedControl(UUIObject* Child, INT PlayerIndex)
+{
+	FPlayerInteractionData& Controls = FocusControls(PlayerIndex);
+	Controls.FocusedControl = Child;
+	if (Child)
+	{
+		Controls.LastFocusedControl = Child;
+	}
+}
+
+UBOOL UUIScreenObject::SetFocus(UUIScreenObject* Sender, INT PlayerIndex)
+{
+	if (bHidden)
+	{
+		return FALSE;
+	}
+	if (Sender ? Sender != GetParent() : !CanAcceptFocus(PlayerIndex))
+	{
+		UUIObject* Child = Cast<UUIObject>(Sender);
+		return CanPropagateFocusFor(Child) && GainFocus(Child, PlayerIndex);
+	}
+
+	if (SetFocusToChild(GetLastFocusedControl(FALSE, PlayerIndex), PlayerIndex))
+	{
+		return TRUE;
+	}
+	return CanAcceptFocus(PlayerIndex) && GainFocus(NULL, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::SetFocusToChild(UUIObject* Child, INT PlayerIndex)
+{
+	if (Child)
+	{
+		return (CanPropagateFocusFor(Child) && Child->SetFocus(this, PlayerIndex))
+			|| GetFocusedControl(FALSE, PlayerIndex) == Child;
+	}
+
+	UUIObject* First = FocusPropagation(PlayerIndex).FirstFocusTarget;
+	return CanPropagateFocusFor(First) && First->SetFocus(this, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::GainFocus(UUIObject* Child, INT PlayerIndex)
+{
+	if (bNeverFocus)
+	{
+		return FALSE;
+	}
+
+	UClass* FocusedClass = UUIState_Focused::StaticClass();
+	UUIScreenObject* Parent = GetParent();
+	UBOOL bPreviousFocusCleared = TRUE;
+	if (!Parent || (HasActiveStateOfClass(FocusedClass, PlayerIndex, NULL)
+		&& Parent->GetFocusedControl(FALSE, PlayerIndex) == this))
+	{
+		UUIScreenObject* Root = GetScene();
+		if (!Root)
+		{
+			Root = this;
+		}
+		FocusPropagation(PlayerIndex).bPendingReceiveFocus = HasActiveStateOfClass(FocusedClass, PlayerIndex, NULL);
+		if (UUIObject* Previous = Root->GetFocusedControl(FALSE, PlayerIndex))
+		{
+			UUIObject* Leaf = Previous->GetFocusedControl(TRUE, PlayerIndex);
+			bPreviousFocusCleared = (Leaf ? Leaf : Previous)->KillFocus(NULL, PlayerIndex);
+		}
+	}
+
+	const UBOOL bAlreadyFocused = HasActiveStateOfClass(FocusedClass, PlayerIndex, NULL);
+	UBOOL bGainedFocus = FALSE;
+	if (bPreviousFocusCleared)
+	{
+		UUIState* ActivatedState = NULL;
+		if (bAlreadyFocused || (Child && !SupportsState(FocusedClass))
+			|| ActivateStateByClass(FocusedClass, PlayerIndex, &ActivatedState))
+		{
+			bGainedFocus = TRUE;
+			if (Parent)
+			{
+				Parent->SetFocus(this, PlayerIndex);
+			}
+			if (ActivatedState)
+			{
+				EventProvider->RegisterInputEvents(ActivatedState, PlayerIndex);
+			}
+			SetFocusedControl(Child, PlayerIndex);
+		}
+	}
+	else if (bAlreadyFocused && Child)
+	{
+		UUIObject* Previous = GetFocusedControl(FALSE, 0);
+		if (Previous && PlayerIndex != 0)
+		{
+			if (UUIObject* Current = Previous->GetFocusedControl(FALSE, PlayerIndex))
+			{
+				Previous = Current;
+			}
+		}
+		if (Previous != Child)
+		{
+			SetFocusedControl(Child, PlayerIndex);
+		}
+	}
+
+	FocusPropagation(PlayerIndex).bPendingReceiveFocus = FALSE;
+	if (bGainedFocus && !Child)
+	{
+		if (UUIInteraction* Controller = UUIRoot::GetCurrentUIController())
+		{
+			Controller->PlayUISound(FocusedCue, PlayerIndex);
+		}
+	}
+	return bGainedFocus;
+}
+
+UBOOL UUIScreenObject::KillFocus(UUIScreenObject* Sender, INT PlayerIndex)
+{
+	if (Sender ? Sender != GetParent()
+		: !HasActiveStateOfClass(UUIState_Focused::StaticClass(), PlayerIndex, NULL))
+	{
+		UUIObject* Child = Cast<UUIObject>(Sender);
+		return CanPropagateFocusFor(Child) && LoseFocus(Child, PlayerIndex);
+	}
+
+	if (UUIObject* Child = GetFocusedControl(FALSE, PlayerIndex))
+	{
+		if (CanPropagateFocusFor(Child))
+		{
+			return Child->KillFocus(this, PlayerIndex);
+		}
+		Child->KillFocus(NULL, PlayerIndex);
+	}
+	return LoseFocus(NULL, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::LoseFocus(UUIObject* Child, INT PlayerIndex)
+{
+	if (FocusPropagation(PlayerIndex).bPendingReceiveFocus)
+	{
+		return FALSE;
+	}
+
+	UClass* FocusedClass = UUIState_Focused::StaticClass();
+	if ((!Child || SupportsState(FocusedClass)) && !DeactivateStateByClass(FocusedClass, PlayerIndex))
+	{
+		return FALSE;
+	}
+
+	SetFocusedControl(NULL, PlayerIndex);
+	if (UUIScreenObject* Parent = GetParent())
+	{
+		Parent->KillFocus(this, PlayerIndex);
+	}
+	return TRUE;
+}
+
+namespace
+{
+EUIWidgetFace GetNavigationInputFace(FName AliasName)
+{
+	if (AliasName == UIKEY_NavFocusLeft)  { return UIFACE_Left; }
+	if (AliasName == UIKEY_NavFocusUp)    { return UIFACE_Top; }
+	if (AliasName == UIKEY_NavFocusRight) { return UIFACE_Right; }
+	if (AliasName == UIKEY_NavFocusDown)  { return UIFACE_Bottom; }
+	return UIFACE_MAX;
+}
+
+UUIObject* GetNavigationTarget(UUIObject* Source, EUIWidgetFace Direction)
+{
+	const FUINavigationData& Links = Source->NavigationTargets;
+	UUIObject* Forced = Links.ForcedNavigationTarget[Direction];
+	return Forced || Links.bNullOverride[Direction] ? Forced : Links.NavigationTarget[Direction];
+}
+}
+
+UBOOL UUIScreenObject::ProcessInputKey(const FSubscribedInputEventParameters& EventParms)
+{
+	if (EventParms.InputAliasName == UIKEY_Consume)
+	{
+		return TRUE;
+	}
+
+	const UBOOL bNavigate = EventParms.EventType == IE_Pressed || EventParms.EventType == IE_Repeat;
+	if (EventParms.InputAliasName == UIKEY_NextControl || EventParms.InputAliasName == UIKEY_PrevControl)
+	{
+		if (bNavigate)
+		{
+			if (EventParms.InputAliasName == UIKEY_NextControl)
+			{
+				NextControl(this, EventParms.PlayerIndex);
+			}
+			else
+			{
+				PrevControl(this, EventParms.PlayerIndex);
+			}
+		}
+		return TRUE;
+	}
+
+	const EUIWidgetFace Direction = GetNavigationInputFace(EventParms.InputAliasName);
+	if (!bNavigate || Direction == UIFACE_MAX || !NavigateFocus(NULL, Direction, EventParms.PlayerIndex))
+	{
+		return FALSE;
+	}
+
+	if (UUIInteraction* Controller = UUIRoot::GetCurrentUIController())
+	{
+		switch (Direction)
+		{
+		case UIFACE_Left: Controller->PlayUISound(NavigateLeftCue, EventParms.PlayerIndex); break;
+		case UIFACE_Top: Controller->PlayUISound(NavigateUpCue, EventParms.PlayerIndex); break;
+		case UIFACE_Right: Controller->PlayUISound(NavigateRightCue, EventParms.PlayerIndex); break;
+		case UIFACE_Bottom: Controller->PlayUISound(NavigateDownCue, EventParms.PlayerIndex); break;
+		case UIFACE_MAX: break;
+		}
+	}
+	return TRUE;
+}
+
+UBOOL UUIScreenObject::ProcessInputAxis(const FSubscribedInputEventParameters& EventParms)
+{
+	if (EventParms.InputAliasName == UIKEY_Consume)
+	{
+		return TRUE;
+	}
+	const EUIWidgetFace Direction = GetNavigationInputFace(EventParms.InputAliasName);
+	return Direction != UIFACE_MAX && NavigateFocus(NULL, Direction, EventParms.PlayerIndex);
+}
+
+UBOOL UUIScreenObject::FocusFirstControl(UUIScreenObject*, INT PlayerIndex)
+{
+	UUIObject* Target = FocusPropagation(PlayerIndex).FirstFocusTarget;
+	return Target && (Target->FocusFirstControl(this, PlayerIndex) || SetFocusToChild(Target, PlayerIndex));
+}
+
+UBOOL UUIScreenObject::FocusLastControl(UUIScreenObject*, INT PlayerIndex)
+{
+	UUIObject* Target = FocusPropagation(PlayerIndex).LastFocusTarget;
+	return Target && (Target->FocusLastControl(this, PlayerIndex) || SetFocusToChild(Target, PlayerIndex));
+}
+
+UBOOL UUIScreenObject::NextControl(UUIScreenObject* Sender, INT PlayerIndex)
+{
+	if (UUIObject* Child = Cast<UUIObject>(Sender))
+	{
+		if (ContainsChild(Child, TRUE))
+		{
+			UUIObject* Target = Child->FocusPropagation(PlayerIndex).NextFocusTarget;
+			if (Target && (Target->FocusFirstControl(this, PlayerIndex) || SetFocusToChild(Target, PlayerIndex)))
+			{
+				return TRUE;
+			}
+		}
+	}
+
+	UUIScreenObject* Parent = GetParent();
+	return (Parent && Parent != Sender && Parent->NextControl(this, PlayerIndex))
+		|| FocusFirstControl(NULL, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::PrevControl(UUIScreenObject* Sender, INT PlayerIndex)
+{
+	if (UUIObject* Child = Cast<UUIObject>(Sender))
+	{
+		if (ContainsChild(Child, TRUE))
+		{
+			UUIObject* Target = Child->FocusPropagation(PlayerIndex).PrevFocusTarget;
+			if (Target && (Target->FocusLastControl(this, PlayerIndex) || SetFocusToChild(Target, PlayerIndex)))
+			{
+				return TRUE;
+			}
+		}
+	}
+
+	UUIScreenObject* Parent = GetParent();
+	return (Parent && Parent != Sender && Parent->PrevControl(this, PlayerIndex))
+		|| FocusLastControl(NULL, PlayerIndex);
+}
+
+UBOOL UUIScreenObject::NavigateFocus(UUIScreenObject* Sender, EUIWidgetFace Direction, INT PlayerIndex)
+{
+	if (UUIObject* Child = Cast<UUIObject>(Sender))
+	{
+		if (Direction != UIFACE_MAX && ContainsChild(Child, TRUE))
+		{
+			UUIObject* Target = GetNavigationTarget(Child, Direction);
+			UUIObject* Cursor = Target;
+			for (; Target; Target = GetNavigationTarget(Target, Direction))
+			{
+				if (Target->CanAcceptFocus(PlayerIndex))
+				{
+					if (Target->SetFocus(NULL, PlayerIndex))
+					{
+						return TRUE;
+					}
+					break;
+				}
+				for (INT Step = 0; Cursor && Step != 2; ++Step)
+				{
+					Cursor = GetNavigationTarget(Cursor, Direction);
+					if (Cursor == Target)
+					{
+						goto NavigationExhausted;
+					}
+				}
+			}
+		}
+	}
+NavigationExhausted:
+	UUIScreenObject* Parent = GetParent();
+	return Parent && Parent->NavigateFocus(this, Direction, PlayerIndex);
 }
 
 ULocalPlayer* UUIScreenObject::GetPlayerOwner(INT PlayerIndex)
@@ -1135,6 +1482,32 @@ UBOOL UUIScreenObject::ActivateStateByClass(UClass* StateClass, INT PlayerIndex,
 	return FALSE;
 }
 
+UBOOL UUIScreenObject::DeactivateStateByClass(UClass* StateClass, INT PlayerIndex, UUIState** OutState)
+{
+	if (StateClass)
+	{
+		for (INT Index = StateStack.Num() - 1; Index >= 0; --Index)
+		{
+			UUIState* State = StateStack(Index);
+			if (State->IsA(StateClass) && DeactivateState(State, PlayerIndex))
+			{
+				if (OutState)
+				{
+					*OutState = State;
+				}
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+UUIState* UUIScreenObject::FindActiveState(UClass* StateClass, INT PlayerIndex) const
+{
+	INT StateIndex;
+	return HasActiveStateOfClass(StateClass, PlayerIndex, &StateIndex) ? StateStack(StateIndex) : NULL;
+}
+
 void UUIScreenObject::NotifyStateChange(INT PlayerIndex, UUIState* NewState, UUIState* PreviousState)
 {
 	if (__NotifyActiveStateChanged__Delegate.IsCallable(this))
@@ -1326,6 +1699,15 @@ void UUIScreenObject::execHasActiveStateOfClass(FFrame& Stack, RESULT_DECL)
 	P_GET_INT_OPTX_REF(StateIndex, 0);
 	P_FINISH;
 	*static_cast<UBOOL*>(Result) = HasActiveStateOfClass(StateClass, PlayerIndex, pStateIndex);
+}
+
+void UUIScreenObject::execDeactivateStateByClass(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UClass, StateClass);
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT_OPTX_REF(UUIState, StateThatWasRemoved, NULL);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = DeactivateStateByClass(StateClass, PlayerIndex, pStateThatWasRemoved);
 }
 
 void UUIScreenObject::execGetFocusedControl(FFrame& Stack, RESULT_DECL)

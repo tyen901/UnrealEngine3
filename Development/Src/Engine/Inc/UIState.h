@@ -50,7 +50,19 @@ protected:
 class UUIState_Active : public UUIState
 {
 public:
+	UBOOL Activate(UUIScreenObject* Target, INT PlayerIndex) override;
+	UBOOL Deactivate(UUIScreenObject* Target, INT PlayerIndex) override;
+	void OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState) override;
+	void OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState) override;
+
 	DECLARE_CLASS(UUIState_Active, UUIState, 0, Engine)
+};
+
+class UUIState_Pressed : public UUIState
+{
+public:
+	void OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState) override;
+	DECLARE_CLASS(UUIState_Pressed, UUIState, 0, Engine)
 };
 
 class UUIState_Disabled : public UUIState
@@ -68,6 +80,9 @@ public:
 class UUIState_Focused : public UUIState
 {
 public:
+	void OnActivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPushedState) override;
+	void OnDeactivateState(UUIScreenObject* Target, INT PlayerIndex, UBOOL bPoppedState) override;
+
 	DECLARE_CLASS(UUIState_Focused, UUIState, 0, Engine)
 };
 #endif

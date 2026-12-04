@@ -56,6 +56,7 @@ public:
 	FUIScreenValue_Extent MinimumMarkerSize;
 	FUIScreenValue_Extent ButtonsExtent;
 	EUIOrientation ScrollbarOrientation;
+
 	BITFIELD bAddCornerPadding:1;
 	BITFIELD bInitializeMarker:1;
 	FUIScreenValue_Position MousePosition;
@@ -65,10 +66,20 @@ public:
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 
+	void SetMarkerPosition(FLOAT NewPositionPercent);
+	void ResolveFacePosition(EUIWidgetFace Face) override;
+
 	DECLARE_CLASS(UUIScrollbar, UUIObject, 0, Engine)
 
 protected:
 	void InitializeWidgetComponents() override;
+
+private:
+	FLOAT GetScrollZoneExtent(FLOAT* OutStart = NULL);
+	void RefreshMarkerPosition();
+	void RefreshMarkerSize();
+	void RefreshNudgeValue();
+	UBOOL RequestMarkerInitialization();
 };
 
 #endif

@@ -506,6 +506,58 @@ BYTE UUIScene::GetSceneInputMode()
 }
 
 
+void UGameUISceneClient::UpdateActiveControlFromMouse()
+{
+	const INT MousePlayerIndex = 0;
+	UClass* ActiveClass = UUIState_Active::StaticClass();
+	const FVector2D Cursor(MousePosition.X, MousePosition.Y);
+	for (INT SceneIndex = ActiveScenes.Num() - 1; SceneIndex >= 0; --SceneIndex)
+	{
+		UUIScene* Scene = ActiveScenes(SceneIndex);
+		if (Cursor.X >= Scene->GetPositionInViewport(UIFACE_Left) &&
+			Cursor.X <= Scene->GetPositionInViewport(UIFACE_Right) &&
+			Cursor.Y >= Scene->GetPositionInViewport(UIFACE_Top) &&
+			Cursor.Y <= Scene->GetPositionInViewport(UIFACE_Bottom))
+		{
+			for (INT Index = Scene->RenderStack.Num() - 1; Index >= 0; --Index)
+			{
+				UUIObject* Widget = Scene->RenderStack(Index);
+				if (!Widget || !Widget->IsEnabled(MousePlayerIndex, TRUE) || !Widget->ContainsPoint(Cursor))
+				{
+					continue;
+				}
+				if (UUIState* State = Widget->FindActiveState(ActiveClass, MousePlayerIndex))
+				{
+					if (Widget != ActiveControl)
+					{
+						SetActiveControl(Widget);
+					}
+					Widget->ActivateState(State, MousePlayerIndex);
+					return;
+				}
+				if (ActiveControl && !ActiveControl->DeactivateStateByClass(ActiveClass, MousePlayerIndex)
+					&& ActiveControl != Widget)
+				{
+					return;
+				}
+				if (Widget->ActivateStateByClass(ActiveClass, MousePlayerIndex))
+				{
+					return;
+				}
+			}
+		}
+
+		if (bRestrictActiveControlToFocusedScene)
+		{
+			break;
+		}
+	}
+	if (ActiveControl)
+	{
+		ActiveControl->DeactivateStateByClass(ActiveClass, MousePlayerIndex);
+	}
+}
+
 UBOOL UGameUISceneClient::SetActiveControl(UUIObject* NewControl)
 {
 	if (ActiveControl && ActiveControl != NewControl)

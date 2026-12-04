@@ -1126,6 +1126,30 @@ UUIInteraction* UUIRoot::GetCurrentUIController()
 	return GEngine && GEngine->GameViewport ? GEngine->GameViewport->UIController : NULL;
 }
 
+#if UE3_RETAIL_TD
+UBOOL UUIRoot::GetCursorPosition(FVector2D& Position, const UUIScene* Scene)
+{
+	if (const UGameUISceneClient* Client = UUIRoot::GetSceneClient())
+	{
+		Position = FVector2D(Client->MousePosition.X, Client->MousePosition.Y);
+		return TRUE;
+	}
+	if (Scene && Scene->SceneClient && Scene->SceneClient->RenderViewport)
+	{
+		FViewport* Viewport = Scene->SceneClient->RenderViewport;
+		Position = FVector2D(Viewport->GetMouseX(), Viewport->GetMouseY());
+		return TRUE;
+	}
+	return FALSE;
+}
+
+UGameUISceneClient* UUIInteraction::GetDefaultSceneClient() const
+{
+	check(SceneClientClass);
+	return SceneClientClass->GetDefaultObject<UGameUISceneClient>();
+}
+#endif
+
 UGameUISceneClient* UUIRoot::GetSceneClient()
 {
 	UUIInteraction* Controller = GetCurrentUIController();
