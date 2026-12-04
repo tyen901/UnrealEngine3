@@ -483,6 +483,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnStatChart.cpp"
         "${stock_ue3}/Engine/Src/UnSubtitleManager.cpp"
         "${stock_ue3}/Engine/Src/UnInterpolation.cpp"
+        "${stock_ue3}/Engine/Src/UnInterpolationCurveEd.cpp"
         "${stock_ue3}/Engine/Src/SceneCore.cpp"
         "${stock_ue3}/Engine/Src/SceneHitProxyRendering.cpp"
         "${stock_ue3}/Engine/Src/SceneOcclusion.cpp"

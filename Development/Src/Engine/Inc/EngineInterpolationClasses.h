@@ -1200,11 +1200,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 
 
 	// InterpTrackMove interface
@@ -1539,11 +1541,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 };
 
 class UInterpTrackLinearColorProp : public UInterpTrackLinearColorBase
@@ -1815,11 +1819,13 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
+#if !UE3_RETAIL_TD
 	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 	virtual UBOOL	UsingLegacyInterpMethod() const;
 
 	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
 	virtual void	UpgradeInterpMethod();
+#endif
 };
 
 class UInterpTrackAudioMaster : public UInterpTrackVectorBase

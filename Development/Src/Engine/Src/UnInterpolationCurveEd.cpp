@@ -447,6 +447,7 @@ void UInterpTrackMove::SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTange
 }
 
 
+#if !UE3_RETAIL_TD
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UInterpTrackMove::UsingLegacyInterpMethod() const
 {
@@ -463,6 +464,7 @@ void UInterpTrackMove::UpgradeInterpMethod()
 		EulerTrack.UpgradeInterpMethod();
 	}
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackMoveAxis
@@ -811,6 +813,7 @@ void UInterpTrackVectorBase::SetTangents(INT SubIndex, INT KeyIndex, FLOAT Arriv
 }
 
 
+#if !UE3_RETAIL_TD
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UInterpTrackVectorBase::UsingLegacyInterpMethod() const
 {
@@ -826,6 +829,7 @@ void UInterpTrackVectorBase::UpgradeInterpMethod()
 		VectorTrack.UpgradeInterpMethod();
 	}
 }
+#endif
 
 
 
@@ -1076,6 +1080,7 @@ void UInterpTrackLinearColorBase::SetTangents(INT SubIndex, INT KeyIndex, FLOAT 
 }
 
 
+#if !UE3_RETAIL_TD
 /** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
 UBOOL UInterpTrackLinearColorBase::UsingLegacyInterpMethod() const
 {
@@ -1091,3 +1096,4 @@ void UInterpTrackLinearColorBase::UpgradeInterpMethod()
 		LinearColorTrack.UpgradeInterpMethod();
 	}
 }
+#endif
