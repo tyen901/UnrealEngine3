@@ -556,10 +556,75 @@ void UUIScene::RenderSceneOverlays(FCanvas* Canvas)
 	}
 }
 
-void UUIScene::PreInitialize()
+void UUIScene::CreatePlayerData(INT PlayerIndex, ULocalPlayer* AddedPlayer)
+{
+	Super::CreatePlayerData(PlayerIndex, AddedPlayer);
+	ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);
+	RequestSceneUpdate(FALSE, TRUE, TRUE, FALSE);
+}
+
+void UUIScene::RemovePlayerData(INT PlayerIndex, ULocalPlayer* RemovedPlayer)
+{
+	Super::RemovePlayerData(PlayerIndex, RemovedPlayer);
+	if (PlayerOwner == RemovedPlayer)
+	{
+		PlayerOwner = GEngine->GamePlayers.Num() ? GEngine->GamePlayers(0) : NULL;
+	}
+	ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);
+	RequestSceneUpdate(FALSE, TRUE, TRUE, FALSE);
+}
+
+void UUIScene::InitializePlayerTracking()
 {
 	ProcessEvent(FindFunctionChecked(ENGINE_CalculateInputMask), NULL);
-	Super::PreInitialize();
+	Super::InitializePlayerTracking();
+}
+
+namespace
+{
+void ClearLinksToRemovedWidget(UUIObject& Widget, const UUIObject* Removed, EUIWidgetFace Face)
+{
+	if (Widget.IsDockedTo(Removed, Face, UIFACE_MAX))
+	{
+		Widget.Modify(FALSE);
+		if (Widget.SetDockTarget(Face, NULL, UIFACE_MAX))
+		{
+			Widget.SetDockPadding(Face, 0.f, UIPADDINGEVAL_Pixels, FALSE);
+		}
+	}
+
+	FUINavigationData& Navigation = Widget.NavigationTargets;
+	UUIObject* ForcedTarget = Navigation.ForcedNavigationTarget[Face];
+	UUIObject* Target = ForcedTarget || Navigation.bNullOverride[Face] ? ForcedTarget : Navigation.NavigationTarget[Face];
+	if (Target == Removed)
+	{
+		Widget.Modify(FALSE);
+		if (Widget.SetNavigationTarget(Face, NULL))
+		{
+			Widget.Modify(FALSE);
+			Widget.SetForcedNavigationTarget(Face, NULL, Navigation.bNullOverride[Face]);
+		}
+	}
+}
+}
+
+void UUIScene::NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+	const TArray<UUIObject*>* ExclusionSet)
+{
+	Super::NotifyRemovedChild(WidgetOwner, OldChild, ExclusionSet);
+	if (!OldChild)
+	{
+		return;
+	}
+	const TArray<UUIObject*> Remaining = GetChildren(TRUE, ExclusionSet);
+	for (INT Index = 0; Index < Remaining.Num(); ++Index)
+	{
+		for (INT Face = 0; Face < UIFACE_MAX; ++Face)
+		{
+			ClearLinksToRemovedWidget(*Remaining(Index), OldChild, static_cast<EUIWidgetFace>(Face));
+			ClearLinksToRemovedWidget(*OldChild, Remaining(Index), static_cast<EUIWidgetFace>(Face));
+		}
+	}
 }
 
 void UUIScene::RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage)
@@ -1013,7 +1078,7 @@ void UUIScene::UpdateScene()
 	if (bUpdateNavigationLinks)
 	{
 		bUpdateNavigationLinks = FALSE;
-		RebuildKeyboardNavigation();
+		RebuildNavigationLinks();
 	}
 	if (bUpdatePrimitiveUsage)
 	{

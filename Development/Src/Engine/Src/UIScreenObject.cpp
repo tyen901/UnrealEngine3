@@ -8,6 +8,7 @@
 #include "UIScene.h"
 #include "UISequence.h"
 #include "UIState.h"
+#include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
 static_assert(sizeof(FUIScreenValue_Bounds) == 0x1c);
@@ -43,6 +44,116 @@ IMPLEMENT_CLASS(UUIScreenObject)
 
 namespace
 {
+const Native* FindScreenObjectNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Callback;
+	} Table[] =
+	{
+		{ TEXT("intUUIScreenObjectexecGetWidgetPathName"), static_cast<Native>(&UUIScreenObject::execGetWidgetPathName) },
+		{ TEXT("intUUIScreenObjectexecGetAspectRatioAutoScaleFactor"), static_cast<Native>(&UUIScreenObject::execGetAspectRatioAutoScaleFactor) },
+		{ TEXT("intUUIScreenObjectexecGetInverseCanvasToScreen"), static_cast<Native>(&UUIScreenObject::execGetInverseCanvasToScreen) },
+		{ TEXT("intUUIScreenObjectexecGetCanvasToScreen"), static_cast<Native>(&UUIScreenObject::execGetCanvasToScreen) },
+		{ TEXT("intUUIScreenObjectexecPixelToCanvas"), static_cast<Native>(&UUIScreenObject::execPixelToCanvas) },
+		{ TEXT("intUUIScreenObjectexecScreenToCanvas"), static_cast<Native>(&UUIScreenObject::execScreenToCanvas) },
+		{ TEXT("intUUIScreenObjectexecPixelToScreen"), static_cast<Native>(&UUIScreenObject::execPixelToScreen) },
+		{ TEXT("intUUIScreenObjectexecScreenToPixel"), static_cast<Native>(&UUIScreenObject::execScreenToPixel) },
+		{ TEXT("intUUIScreenObjectexecCanvasToScreen"), static_cast<Native>(&UUIScreenObject::execCanvasToScreen) },
+		{ TEXT("intUUIScreenObjectexecDeProject"), static_cast<Native>(&UUIScreenObject::execDeProject) },
+		{ TEXT("intUUIScreenObjectexecProject"), static_cast<Native>(&UUIScreenObject::execProject) },
+		{ TEXT("intUUIScreenObjectexecGetDockedWidgets"), static_cast<Native>(&UUIScreenObject::execGetDockedWidgets) },
+		{ TEXT("intUUIScreenObjectexecGetPositionVector"), static_cast<Native>(&UUIScreenObject::execGetPositionVector) },
+		{ TEXT("intUUIScreenObjectexecGetBounds"), static_cast<Native>(&UUIScreenObject::execGetBounds) },
+		{ TEXT("intUUIScreenObjectexecGetPosition"), static_cast<Native>(&UUIScreenObject::execGetPosition) },
+		{ TEXT("intUUIScreenObjectexecSetPosition"), static_cast<Native>(&UUIScreenObject::execSetPosition) },
+		{ TEXT("intUUIScreenObjectexecGetBestPlayerIndex"), static_cast<Native>(&UUIScreenObject::execGetBestPlayerIndex) },
+		{ TEXT("intUUIScreenObjectexecGetSupportedPlayerCount"), static_cast<Native>(&UUIScreenObject::execGetSupportedPlayerCount) },
+		{ TEXT("intUUIScreenObjectexecGetActivePlayerCount"), static_cast<Native>(&UUIScreenObject::execGetActivePlayerCount) },
+		{ TEXT("intUUIScreenObjectexecAcceptsPlayerInput"), static_cast<Native>(&UUIScreenObject::execAcceptsPlayerInput) },
+		{ TEXT("intUUIScreenObjectexecIsPressed"), static_cast<Native>(&UUIScreenObject::execIsPressed) },
+		{ TEXT("intUUIScreenObjectexecIsActive"), static_cast<Native>(&UUIScreenObject::execIsActive) },
+		{ TEXT("intUUIScreenObjectexecIsFocused"), static_cast<Native>(&UUIScreenObject::execIsFocused) },
+		{ TEXT("intUUIScreenObjectexecIsEnabled"), static_cast<Native>(&UUIScreenObject::execIsEnabled) },
+		{ TEXT("intUUIScreenObjectexecOverrideLastFocusedControl"), static_cast<Native>(&UUIScreenObject::execOverrideLastFocusedControl) },
+		{ TEXT("intUUIScreenObjectexecGetLastFocusedControl"), static_cast<Native>(&UUIScreenObject::execGetLastFocusedControl) },
+		{ TEXT("intUUIScreenObjectexecGetFocusedControl"), static_cast<Native>(&UUIScreenObject::execGetFocusedControl) },
+		{ TEXT("intUUIScreenObjectexecKillFocus"), static_cast<Native>(&UUIScreenObject::execKillFocus) },
+		{ TEXT("intUUIScreenObjectexecSetFocusToChild"), static_cast<Native>(&UUIScreenObject::execSetFocusToChild) },
+		{ TEXT("intUUIScreenObjectexecSetFocus"), static_cast<Native>(&UUIScreenObject::execSetFocus) },
+		{ TEXT("intUUIScreenObjectexecCanPropagateFocusFor"), static_cast<Native>(&UUIScreenObject::execCanPropagateFocusFor) },
+		{ TEXT("intUUIScreenObjectexecCanAcceptFocus"), static_cast<Native>(&UUIScreenObject::execCanAcceptFocus) },
+		{ TEXT("intUUIScreenObjectexecIsNeverFocused"), static_cast<Native>(&UUIScreenObject::execIsNeverFocused) },
+		{ TEXT("intUUIScreenObjectexecNavigateFocus"), static_cast<Native>(&UUIScreenObject::execNavigateFocus) },
+		{ TEXT("intUUIScreenObjectexecPrevControl"), static_cast<Native>(&UUIScreenObject::execPrevControl) },
+		{ TEXT("intUUIScreenObjectexecNextControl"), static_cast<Native>(&UUIScreenObject::execNextControl) },
+		{ TEXT("intUUIScreenObjectexecFocusLastControl"), static_cast<Native>(&UUIScreenObject::execFocusLastControl) },
+		{ TEXT("intUUIScreenObjectexecFocusFirstControl"), static_cast<Native>(&UUIScreenObject::execFocusFirstControl) },
+		{ TEXT("intUUIScreenObjectexecIsHoldingShift"), static_cast<Native>(&UUIScreenObject::execIsHoldingShift) },
+		{ TEXT("intUUIScreenObjectexecIsHoldingAlt"), static_cast<Native>(&UUIScreenObject::execIsHoldingAlt) },
+		{ TEXT("intUUIScreenObjectexecIsHoldingCtrl"), static_cast<Native>(&UUIScreenObject::execIsHoldingCtrl) },
+		{ TEXT("intUUIScreenObjectexecConditionalPropagateEnabledState"), static_cast<Native>(&UUIScreenObject::execConditionalPropagateEnabledState) },
+		{ TEXT("intUUIScreenObjectexecDeactivateStateByClass"), static_cast<Native>(&UUIScreenObject::execDeactivateStateByClass) },
+		{ TEXT("intUUIScreenObjectexecDeactivateState"), static_cast<Native>(&UUIScreenObject::execDeactivateState) },
+		{ TEXT("intUUIScreenObjectexecActivateStateByClass"), static_cast<Native>(&UUIScreenObject::execActivateStateByClass) },
+		{ TEXT("intUUIScreenObjectexecActivateState"), static_cast<Native>(&UUIScreenObject::execActivateState) },
+		{ TEXT("intUUIScreenObjectexecHasActiveStateOfClass"), static_cast<Native>(&UUIScreenObject::execHasActiveStateOfClass) },
+		{ TEXT("intUUIScreenObjectexecGetCurrentState"), static_cast<Native>(&UUIScreenObject::execGetCurrentState) },
+		{ TEXT("intUUIScreenObjectexecSetEnabled"), static_cast<Native>(&UUIScreenObject::execSetEnabled) },
+		{ TEXT("intUUIScreenObjectexecFindEventsOfClass"), static_cast<Native>(&UUIScreenObject::execFindEventsOfClass) },
+		{ TEXT("intUUIScreenObjectexecActivateEventByClass"), static_cast<Native>(&UUIScreenObject::execActivateEventByClass) },
+		{ TEXT("intUUIScreenObjectexecGetViewportHeight"), static_cast<Native>(&UUIScreenObject::execGetViewportHeight) },
+		{ TEXT("intUUIScreenObjectexecGetViewportWidth"), static_cast<Native>(&UUIScreenObject::execGetViewportWidth) },
+		{ TEXT("intUUIScreenObjectexecGetViewportSize"), static_cast<Native>(&UUIScreenObject::execGetViewportSize) },
+		{ TEXT("intUUIScreenObjectexecGetViewportOrigin"), static_cast<Native>(&UUIScreenObject::execGetViewportOrigin) },
+		{ TEXT("intUUIScreenObjectexecGetViewportScale"), static_cast<Native>(&UUIScreenObject::execGetViewportScale) },
+		{ TEXT("intUUIScreenObjectexecGetViewportOffset"), static_cast<Native>(&UUIScreenObject::execGetViewportOffset) },
+		{ TEXT("intUUIScreenObjectexecRebuildNavigationLinks"), static_cast<Native>(&UUIScreenObject::execRebuildNavigationLinks) },
+		{ TEXT("intUUIScreenObjectexecRequestPrimitiveReview"), static_cast<Native>(&UUIScreenObject::execRequestPrimitiveReview) },
+		{ TEXT("intUUIScreenObjectexecRequestFormattingUpdate"), static_cast<Native>(&UUIScreenObject::execRequestFormattingUpdate) },
+		{ TEXT("intUUIScreenObjectexecRequestSceneUpdate"), static_cast<Native>(&UUIScreenObject::execRequestSceneUpdate) },
+		{ TEXT("intUUIScreenObjectexecGetObjectCount"), static_cast<Native>(&UUIScreenObject::execGetObjectCount) },
+		{ TEXT("intUUIScreenObjectexecGetChildren"), static_cast<Native>(&UUIScreenObject::execGetChildren) },
+		{ TEXT("intUUIScreenObjectexecContainsChildOfClass"), static_cast<Native>(&UUIScreenObject::execContainsChildOfClass) },
+		{ TEXT("intUUIScreenObjectexecContainsChild"), static_cast<Native>(&UUIScreenObject::execContainsChild) },
+		{ TEXT("intUUIScreenObjectexecFindChildIndex"), static_cast<Native>(&UUIScreenObject::execFindChildIndex) },
+		{ TEXT("intUUIScreenObjectexecFindChildUsingID"), static_cast<Native>(&UUIScreenObject::execFindChildUsingID) },
+		{ TEXT("intUUIScreenObjectexecFindChild"), static_cast<Native>(&UUIScreenObject::execFindChild) },
+		{ TEXT("intUUIScreenObjectexecReplaceChild"), static_cast<Native>(&UUIScreenObject::execReplaceChild) },
+		{ TEXT("intUUIScreenObjectexecRemoveChildren"), static_cast<Native>(&UUIScreenObject::execRemoveChildren) },
+		{ TEXT("intUUIScreenObjectexecRemoveChild"), static_cast<Native>(&UUIScreenObject::execRemoveChild) },
+		{ TEXT("intUUIScreenObjectexecInsertChild"), static_cast<Native>(&UUIScreenObject::execInsertChild) },
+		{ TEXT("intUUIScreenObjectexecInitialize"), static_cast<Native>(&UUIScreenObject::execInitialize) },
+		{ TEXT("intUUIScreenObjectexecCreateWidget"), static_cast<Native>(&UUIScreenObject::execCreateWidget) },
+		{ TEXT("intUUIScreenObjectexecPlayUISound"), static_cast<Native>(&UUIScreenObject::execPlayUISound) },
+		{ TEXT("intUUIScreenObjectexecGetPlayerOwner"), static_cast<Native>(&UUIScreenObject::execGetPlayerOwner) },
+		{ TEXT("intUUIScreenObjectexecInitializePlayerTracking"), static_cast<Native>(&UUIScreenObject::execInitializePlayerTracking) },
+		{ TEXT("intUUIScreenObjectexecRemovePlayerData"), static_cast<Native>(&UUIScreenObject::execRemovePlayerData) },
+		{ TEXT("intUUIScreenObjectexecCreatePlayerData"), static_cast<Native>(&UUIScreenObject::execCreatePlayerData) },
+		{ TEXT("intUUIScreenObjectexecIsInitialized"), static_cast<Native>(&UUIScreenObject::execIsInitialized) },
+	};
+	static_assert(ARRAY_COUNT(Table) == 80);
+	for (const auto& Entry : Table)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUIScreenObjectRegistrant(INT& Lookup)
+{
+	UUIScreenObject::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindScreenObjectNative);
+}
+
+
+namespace
+{
 template<typename T>
 void ResizePlayerTracking(TArrayNoInit<T>& Tracking, INT PlayerCount)
 {
@@ -56,6 +167,32 @@ void ResizePlayerTracking(TArrayNoInit<T>& Tracking, INT PlayerCount)
 		Tracking.Remove(PlayerCount, PreviousCount - PlayerCount);
 	}
 }
+}
+
+void UUIScreenObject::CreatePlayerData(INT PlayerIndex, ULocalPlayer* AddedPlayer)
+{
+	FocusControls.InsertZeroed(PlayerIndex);
+	FocusPropagation.InsertZeroed(PlayerIndex);
+	for (INT ChildIndex = 0; ChildIndex < Children.Num(); ++ChildIndex)
+	{
+		Children(ChildIndex)->CreatePlayerData(PlayerIndex, AddedPlayer);
+	}
+}
+
+void UUIScreenObject::RemovePlayerData(INT PlayerIndex, ULocalPlayer* RemovedPlayer)
+{
+	const INT NextPlayerIndex = PlayerIndex + 1;
+	if (FocusControls.IsValidIndex(PlayerIndex) && FocusControls.IsValidIndex(NextPlayerIndex)
+		&& FocusControls(PlayerIndex).FocusedControl && !FocusControls(NextPlayerIndex).FocusedControl)
+	{
+		FocusControls(NextPlayerIndex) = FocusControls(PlayerIndex);
+	}
+	FocusControls.Remove(PlayerIndex);
+	FocusPropagation.Remove(PlayerIndex);
+	for (INT ChildIndex = 0; ChildIndex < Children.Num(); ++ChildIndex)
+	{
+		Children(ChildIndex)->RemovePlayerData(PlayerIndex, RemovedPlayer);
+	}
 }
 
 void UUIScreenObject::PreInitialize()
@@ -254,6 +391,180 @@ void UUIScreenObject::execInsertChild(FFrame& Stack, RESULT_DECL)
 	P_GET_UBOOL_OPTX(bRenameExisting, FALSE);
 	P_FINISH;
 	*static_cast<INT*>(Result) = InsertChild(NewChild, InsertIndex, bRenameExisting);
+}
+
+UBOOL UUIScreenObject::RemoveChild(UUIObject* ExistingChild, TArray<UUIObject*>* ExclusionSet)
+{
+	const INT ChildIndex = Children.FindItemIndex(ExistingChild);
+	if (ChildIndex == INDEX_NONE)
+	{
+		return FALSE;
+	}
+	ExistingChild->RemoveFromRoot();
+	ExistingChild->NotifyRemovedFromParent(this, ExclusionSet);
+	Children.Remove(ChildIndex);
+	ExistingChild->OwnerScene = NULL;
+	ExistingChild->Owner = NULL;
+	NotifyRemovedChild(this, ExistingChild, ExclusionSet);
+	RequestSceneUpdate(TRUE, FALSE, TRUE, FALSE);
+	if (ExistingChild->bSupports3DPrimitives)
+	{
+		RequestPrimitiveUpdate(TRUE, TRUE);
+	}
+	return TRUE;
+}
+
+TArray<UUIObject*> UUIScreenObject::RemoveChildren(const TArray<UUIObject*>& ChildrenToRemove)
+{
+	TArray<UUIObject*> Pending = ChildrenToRemove;
+	TArray<UUIObject*> Failed;
+	TArray<UUIObject*> Notify;
+	TArray<UUIObject*> ExclusionSet;
+	for (INT Index = Pending.Num() - 1; Index >= 0; --Index)
+	{
+		UUIObject* Widget = Pending(Index);
+		if (Children.ContainsItem(Widget))
+		{
+			Notify.AddItem(Widget);
+			ExclusionSet.AddItem(Widget);
+			ExclusionSet.Append(Widget->GetChildren(TRUE, NULL));
+		}
+		else
+		{
+			Failed.AddItem(Widget);
+			Pending.Remove(Index);
+		}
+	}
+
+	for (INT Index = 0; Index < Pending.Num(); ++Index)
+	{
+		UUIObject* Widget = Pending(Index);
+		const INT ChildIndex = Children.FindItemIndex(Widget);
+		Widget->RemoveFromRoot();
+		Widget->NotifyRemovedFromParent(this, &ExclusionSet);
+		Children.Remove(ChildIndex);
+	}
+	for (INT Index = 0; Index < Notify.Num(); ++Index)
+	{
+		UUIObject* Widget = Notify(Index);
+		Widget->OwnerScene = NULL;
+		Widget->Owner = NULL;
+		NotifyRemovedChild(this, Widget, &ExclusionSet);
+	}
+	if (Notify.Num())
+	{
+		RequestFormattingUpdate();
+		RequestSceneUpdate(TRUE, TRUE, TRUE, TRUE);
+	}
+	return Failed;
+}
+
+UBOOL UUIScreenObject::ReplaceChild(UUIObject* ExistingChild, UUIObject* NewChild)
+{
+	if (!ExistingChild || !NewChild || ExistingChild == NewChild)
+	{
+		return FALSE;
+	}
+	const INT ChildIndex = Children.FindItemIndex(ExistingChild);
+	Modify(FALSE);
+	ExistingChild->Modify(FALSE);
+	if (ChildIndex == INDEX_NONE || !RemoveChild(ExistingChild))
+	{
+		return FALSE;
+	}
+	NewChild->Modify(FALSE);
+	if (InsertChild(NewChild, ChildIndex, TRUE) != INDEX_NONE)
+	{
+		return TRUE;
+	}
+	InsertChild(ExistingChild, ChildIndex, TRUE);
+	return FALSE;
+}
+
+void UUIScreenObject::NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+	const TArray<UUIObject*>* ExclusionSet)
+{
+	if (WidgetOwner == this)
+	{
+		for (INT PlayerIndex = 0; PlayerIndex < UUIInteraction::GetPlayerCount(); ++PlayerIndex)
+		{
+			if (FocusControls.IsValidIndex(PlayerIndex))
+			{
+				FPlayerInteractionData& Controls = FocusControls(PlayerIndex);
+				if (Controls.FocusedControl == OldChild)
+				{
+					Controls.FocusedControl = NULL;
+				}
+				if (Controls.LastFocusedControl == OldChild)
+				{
+					Controls.LastFocusedControl = NULL;
+				}
+			}
+		}
+	}
+	struct
+	{
+		UUIScreenObject* WidgetOwner;
+		UUIObject* OldChild;
+		TArray<UUIObject*> ExclusionSet;
+	} Parms;
+	Parms.WidgetOwner = WidgetOwner;
+	Parms.OldChild = OldChild;
+	if (ExclusionSet)
+	{
+		Parms.ExclusionSet = *ExclusionSet;
+	}
+	ProcessEvent(FindFunctionChecked(ENGINE_RemovedChild), &Parms);
+}
+
+void UUIScreenObject::GetDockedWidgets(TArray<UUIObject*>& OutWidgets, EUIWidgetFace SourceFace,
+	EUIWidgetFace TargetFace)
+{
+	if (UUIScene* Scene = GetScene())
+	{
+		const TArray<UUIObject*> Widgets = Scene->GetChildren(TRUE, NULL);
+		for (INT Index = 0; Index < Widgets.Num(); ++Index)
+		{
+			UUIObject* Widget = Widgets(Index);
+			if (Widget && Widget->IsDockedTo(this, SourceFace, TargetFace))
+			{
+				OutWidgets.AddUniqueItem(Widget);
+			}
+		}
+	}
+}
+
+void UUIScreenObject::execRemoveChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, ExistingChild);
+	P_GET_TARRAY_OPTX(UUIObject*, ExclusionSet, TArray<UUIObject*>());
+	const UBOOL bHasExclusionSet = (GRuntimeUCFlags & RUC_SkippedOptionalParm) == 0;
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = RemoveChild(ExistingChild, bHasExclusionSet ? &ExclusionSet : NULL);
+}
+
+void UUIScreenObject::execRemoveChildren(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY(UUIObject*, ChildrenToRemove);
+	P_FINISH;
+	*static_cast<TArray<UUIObject*>*>(Result) = RemoveChildren(ChildrenToRemove);
+}
+
+void UUIScreenObject::execReplaceChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, ExistingChild);
+	P_GET_OBJECT(UUIObject, NewChild);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ReplaceChild(ExistingChild, NewChild);
+}
+
+void UUIScreenObject::execGetDockedWidgets(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_TARRAY_REF(UUIObject*, OutWidgets);
+	P_GET_BYTE_OPTX(SourceFace, UIFACE_MAX);
+	P_GET_BYTE_OPTX(TargetFace, UIFACE_MAX);
+	P_FINISH;
+	GetDockedWidgets(OutWidgets, static_cast<EUIWidgetFace>(SourceFace), static_cast<EUIWidgetFace>(TargetFace));
 }
 
 void UUIScreenObject::NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild)
@@ -458,6 +769,51 @@ struct FWidgetTabOrder
 };
 }
 
+void UUIScreenObject::RebuildNavigationLinks()
+{
+	if (GIsGame)
+	{
+		INT NextTabIndex = 0;
+		for (INT Index = 0; Index < Children.Num(); ++Index)
+		{
+			if (UUIObject* Child = Children(Index))
+			{
+				NextTabIndex = Max(NextTabIndex, Child->TabIndex + 1);
+			}
+		}
+		for (INT Index = 0; Index < Children.Num(); ++Index)
+		{
+			UUIObject* Child = Children(Index);
+			if (Child && Child->TabIndex == INDEX_NONE)
+			{
+				for (INT PlayerIndex = 0; PlayerIndex < FocusPropagation.Num(); ++PlayerIndex)
+				{
+					if (Child->CanAcceptFocus(PlayerIndex))
+					{
+						Child->TabIndex = NextTabIndex++;
+						break;
+					}
+				}
+			}
+		}
+	}
+	RebuildKeyboardNavigation();
+	if (UUIObject* Widget = Cast<UUIObject>(this))
+	{
+		Widget->RebuildDirectionalNavigation();
+	}
+	for (INT Index = 0; Index < Children.Num(); ++Index)
+	{
+		Children(Index)->RebuildNavigationLinks();
+	}
+}
+
+void UUIScreenObject::execRebuildNavigationLinks(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	RebuildNavigationLinks();
+}
+
 void UUIScreenObject::RebuildKeyboardNavigation()
 {
 	for (INT PlayerIndex = 0; PlayerIndex < FocusPropagation.Num(); ++PlayerIndex)
@@ -469,7 +825,7 @@ void UUIScreenObject::RebuildKeyboardNavigation()
 			UUIObject* Child = Children(ChildIndex);
 			if (!Child->FocusPropagation.IsValidIndex(PlayerIndex))
 			{
-				Child->PreInitialize();
+				Child->InitializePlayerTracking();
 			}
 			FUIFocusPropagationData& ChildFocus = Child->FocusPropagation(PlayerIndex);
 			ChildFocus.NextFocusTarget = NULL;
@@ -503,6 +859,75 @@ UBOOL UUIScreenObject::SetEnabled(UBOOL bEnabled, INT PlayerIndex)
 {
 	return ActivateStateByClass(bEnabled ? UUIState_Enabled::StaticClass() : UUIState_Disabled::StaticClass(),
 		PlayerIndex);
+}
+
+UBOOL UUIScreenObject::ConditionalPropagateEnabledState(INT PlayerIndex, UBOOL bForce)
+{
+	return bForce && PropagateEnabledStateToChildren(PlayerIndex);
+}
+
+UBOOL UUIScreenObject::PropagateEnabledStateToChildren(INT PlayerIndex)
+{
+	const TArray<UUIObject*> Descendants = GetChildren(TRUE, NULL);
+	const UBOOL bEnabled = IsEnabled(PlayerIndex, FALSE);
+	UBOOL bResult = Descendants.Num() == 0;
+	for (INT Index = 0; Index < Descendants.Num(); ++Index)
+	{
+		UUIObject* Child = Descendants(Index);
+		if (Child && Child->IsInitialized())
+		{
+			bResult |= Child->SetEnabled(bEnabled, PlayerIndex);
+		}
+	}
+	return bResult;
+}
+
+UBOOL UUIScreenObject::IsFocused(INT PlayerIndex) const
+{
+	return HasActiveStateOfClass(UUIState_Focused::StaticClass(), PlayerIndex, NULL);
+}
+
+UBOOL UUIScreenObject::IsActive(INT PlayerIndex) const
+{
+	return HasActiveStateOfClass(UUIState_Active::StaticClass(), PlayerIndex, NULL);
+}
+
+UBOOL UUIScreenObject::IsPressed(INT PlayerIndex) const
+{
+	return HasActiveStateOfClass(UUIState_Pressed::StaticClass(), PlayerIndex, NULL);
+}
+
+namespace
+{
+FViewport* GetScreenObjectRenderViewport(const UUIScreenObject& Widget)
+{
+	const UUIScene* Scene = Widget.GetScene();
+	return Scene && Scene->SceneClient ? Scene->SceneClient->RenderViewport : NULL;
+}
+}
+
+UBOOL UUIScreenObject::IsHoldingCtrl(INT)
+{
+	FViewport* Viewport = GetScreenObjectRenderViewport(*this);
+	return Viewport && IsCtrlDown(Viewport);
+}
+
+UBOOL UUIScreenObject::IsHoldingAlt(INT)
+{
+	FViewport* Viewport = GetScreenObjectRenderViewport(*this);
+	return Viewport && IsAltDown(Viewport);
+}
+
+UBOOL UUIScreenObject::IsHoldingShift(INT)
+{
+	FViewport* Viewport = GetScreenObjectRenderViewport(*this);
+	return Viewport && IsShiftDown(Viewport);
+}
+
+UBOOL UUIScreenObject::PlayUISound(FName SoundCueName, INT PlayerIndex)
+{
+	UUIInteraction* Controller = UUIRoot::GetCurrentUIController();
+	return Controller ? Controller->PlayUISound(SoundCueName, PlayerIndex) : FALSE;
 }
 
 UBOOL UUIScreenObject::IsEnabled(INT PlayerIndex, UBOOL bCheckParents)
@@ -661,6 +1086,22 @@ void UUIScreenObject::RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL
 	if (UUIScene* Scene = GetScene())
 	{
 		Scene->RequestSceneUpdate(bDocking, bPositions, bNavigation, bWidgetStyles);
+	}
+}
+
+void UUIScreenObject::RequestFormattingUpdate()
+{
+	if (UUIScene* Scene = GetScene())
+	{
+		Scene->RequestFormattingUpdate();
+	}
+}
+
+void UUIScreenObject::RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage)
+{
+	if (UUIScene* Scene = GetScene())
+	{
+		Scene->RequestPrimitiveUpdate(bInitializePrimitives, bRecheckPrimitiveUsage);
 	}
 }
 
@@ -1801,4 +2242,200 @@ void UUIScreenObject::execOverrideLastFocusedControl(FFrame& Stack, RESULT_DECL)
 	P_FINISH;
 	OverrideLastFocusedControl(PlayerIndex, ChildToFocus);
 }
+void UUIScreenObject::execCreatePlayerData(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT(ULocalPlayer, AddedPlayer);
+	P_FINISH;
+	CreatePlayerData(PlayerIndex, AddedPlayer);
+}
+
+void UUIScreenObject::execRemovePlayerData(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_GET_OBJECT(ULocalPlayer, RemovedPlayer);
+	P_FINISH;
+	RemovePlayerData(PlayerIndex, RemovedPlayer);
+}
+
+void UUIScreenObject::execInitializePlayerTracking(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	InitializePlayerTracking();
+}
+
+void UUIScreenObject::execPlayUISound(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_NAME(SoundCueName);
+	P_GET_INT_OPTX(PlayerIndex, 0);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = PlayUISound(SoundCueName, PlayerIndex);
+}
+
+void UUIScreenObject::execInitialize(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScene, InOwnerScene);
+	P_GET_OBJECT_OPTX(UUIObject, InOwner, NULL);
+	P_FINISH;
+	Initialize(InOwnerScene, InOwner);
+}
+
+void UUIScreenObject::execRequestFormattingUpdate(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	RequestFormattingUpdate();
+}
+
+void UUIScreenObject::execRequestPrimitiveReview(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL(bInitializePrimitives);
+	P_GET_UBOOL(bRecheckPrimitiveUsage);
+	P_FINISH;
+	RequestPrimitiveUpdate(bInitializePrimitives, bRecheckPrimitiveUsage);
+}
+
+void UUIScreenObject::execConditionalPropagateEnabledState(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(PlayerIndex);
+	P_GET_UBOOL_OPTX(bForce, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = ConditionalPropagateEnabledState(PlayerIndex, bForce);
+}
+
+void UUIScreenObject::execIsHoldingCtrl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerId);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsHoldingCtrl(ControllerId);
+}
+
+void UUIScreenObject::execIsHoldingAlt(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerId);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsHoldingAlt(ControllerId);
+}
+
+void UUIScreenObject::execIsHoldingShift(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT(ControllerId);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsHoldingShift(ControllerId);
+}
+
+void UUIScreenObject::execCanPropagateFocusFor(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIObject, TestChild);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = CanPropagateFocusFor(TestChild);
+}
+
+void UUIScreenObject::execSetFocusToChild(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT_OPTX(UUIObject, Child, NULL);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetFocusToChild(Child, PlayerIndex);
+}
+
+void UUIScreenObject::execNavigateFocus(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_BYTE(Direction);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = NavigateFocus(Sender, static_cast<EUIWidgetFace>(Direction), PlayerIndex);
+}
+
+void UUIScreenObject::execIsEnabled(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_GET_UBOOL_OPTX(bCheckOwnerChain, TRUE);
+	// Retail consumes this non-out parameter, but always checks the owner chain.
+	(void)bCheckOwnerChain;
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsEnabled(PlayerIndex, TRUE);
+}
+
+void UUIScreenObject::execGetSupportedPlayerCount(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<INT*>(Result) = GetSupportedPlayerCount();
+}
+
+void UUIScreenObject::execGetWidgetPathName(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FString*>(Result) = GetWidgetPathName();
+}
+
+void UUIScreenObject::execFocusFirstControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = FocusFirstControl(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execFocusLastControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = FocusLastControl(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execNextControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = NextControl(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execPrevControl(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = PrevControl(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execSetFocus(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetFocus(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execKillFocus(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = KillFocus(Sender, PlayerIndex);
+}
+
+void UUIScreenObject::execIsFocused(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsFocused(PlayerIndex);
+}
+
+void UUIScreenObject::execIsActive(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsActive(PlayerIndex);
+}
+
+void UUIScreenObject::execIsPressed(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_INT_OPTX(PlayerIndex, GetBestPlayerIndex());
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = IsPressed(PlayerIndex);
+}
+
 #endif

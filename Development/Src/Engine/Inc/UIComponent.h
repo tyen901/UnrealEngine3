@@ -36,6 +36,7 @@ public:
 
 	void InitializeEventProvider(UBOOL bRuntime);
 	void EnsureEventContainer();
+	void DetachEventContainer();
 	virtual UBOOL RegisterSequence(UUIStateSequence* Sequence);
 	virtual UBOOL UnregisterSequence(UUIStateSequence* Sequence);
 	void RegisterInputEvents(UUIState* InputEventOwner, INT PlayerIndex);

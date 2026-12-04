@@ -80,7 +80,11 @@ public:
 	FScriptDelegate __OnTopSceneChanged__Delegate;
 	FScriptDelegate __ShouldModulateBackgroundAlpha__Delegate;
 
-	void PreInitialize() override;
+	void CreatePlayerData(INT PlayerIndex, ULocalPlayer* AddedPlayer) override;
+	void RemovePlayerData(INT PlayerIndex, ULocalPlayer* RemovedPlayer) override;
+	void InitializePlayerTracking() override;
+	void NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+		const TArray<UUIObject*>* ExclusionSet) override;
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void PrepareForActivation();
 	virtual void ActivateScene(UBOOL bInitialActivation);
@@ -92,7 +96,7 @@ public:
 	UUIContextMenu* GetDefaultContextMenu();
 	UUIContextMenu* GetActiveContextMenu() const;
 	UBOOL SetActiveContextMenu(UUIContextMenu* ContextMenu, INT PlayerIndex);
-	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
+	void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage) override;
 	BYTE GetSceneInputMode();
 	void TickSequence(FLOAT DeltaTime);
 	void TickActiveToolTip(FLOAT DeltaTime);
@@ -120,7 +124,7 @@ public:
 	};
 
 	void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles) override;
-	virtual void RequestFormattingUpdate();
+	void RequestFormattingUpdate() override;
 	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
 

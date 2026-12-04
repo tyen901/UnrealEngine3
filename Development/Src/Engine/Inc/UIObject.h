@@ -166,6 +166,7 @@ public:
 	void NotifyResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize) override;
 	void InvalidatePositionDependencies(EUIWidgetFace Face) override;
 	UBOOL CanAcceptFocus(INT PlayerIndex) override;
+	UBOOL ConditionalPropagateEnabledState(INT PlayerIndex, UBOOL bForce) override;
 	FMatrix GetLocalRenderTransform();
 	FMatrix GetRenderTransform();
 	FMatrix GetRotationMatrix(UBOOL bIncludeParentRotations) const;
@@ -177,6 +178,7 @@ public:
 	static UBOOL IsMouseButton(FName Key);
 	virtual void SetActiveCursorUpdate(UBOOL bEnable);
 	void SetPrivateBehavior(INT Behavior, UBOOL bValue, UBOOL bRecurse);
+	void RebuildDirectionalNavigation();
 	UBOOL SetNavigationTarget(EUIWidgetFace Face, UUIObject* Target);
 	UBOOL SetForcedNavigationTarget(EUIWidgetFace Face, UUIObject* Target, UBOOL bNullOverride);
 	UBOOL IsDockedTo(const UUIScreenObject* Target, EUIWidgetFace SourceFace, EUIWidgetFace TargetFace) const;
@@ -228,6 +230,9 @@ public:
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
 	void Created(UUIScreenObject* CreatorContainer) override;
+	void NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+		const TArray<UUIObject*>* ExclusionSet) override;
+	virtual void NotifyRemovedFromParent(UUIScreenObject* WidgetOwner, TArray<UUIObject*>* ExclusionSet);
 	virtual UBOOL AllowsWidgetOuterChange() const { return TRUE; }
 	UUIScreenObject* GetParent() override;
 	const UUIScene* GetScene() const override;
@@ -300,6 +305,7 @@ protected:
 private:
 	void InitializeWidgetID();
 	void UpdateWidgetRenderTransform();
+	UBOOL SetAutomaticNavigationTarget(EUIWidgetFace Face, UUIObject* Target);
 	UBOOL TickAnimation(FLOAT DeltaTime, FUIAnimSeqRef& Ref);
 };
 

@@ -34,7 +34,7 @@ FLOAT GetAxis(const FVector2D& Vector, UBOOL bHorizontal)
 	return bHorizontal ? Vector.X : Vector.Y;
 }
 
-FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition = FALSE);
+FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding);
 FLOAT GetViewportPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding);
 
 FLOAT GetPixelExtent(UUIScreenObject& Widget, UBOOL bHorizontal, UBOOL bIgnorePadding)
@@ -78,12 +78,13 @@ FPositionBasis GetPositionBasis(UUIScreenObject& Widget, EUIWidgetFace Face, EPo
 		const EUIWidgetFace Near = bHorizontal ? UIFACE_Left : UIFACE_Top;
 		const EUIWidgetFace Far = bHorizontal ? UIFACE_Right : UIFACE_Bottom;
 		const UBOOL bFarFace = Face == Far;
-		Basis.Origin = GetViewportPositionPixels(bFarFace ? Widget : *Space, Near, bIgnorePadding);
+		Basis.Origin = (bFarFace ? Widget : *Space).GetPosition(Near,
+			EVALPOS_PixelViewport, TRUE, bIgnorePadding);
 		if (IsPercentage(Scale))
 		{
 			Basis.Scale = bFarFace
 				? GetPixelExtent(*Space, bHorizontal, bIgnorePadding)
-				: GetViewportPositionPixels(*Space, Far, bIgnorePadding) - Basis.Origin;
+				: Space->GetPosition(Far, EVALPOS_PixelViewport, TRUE, bIgnorePadding) - Basis.Origin;
 		}
 	}
 	return Basis;
@@ -121,7 +122,7 @@ FLOAT GetDockPaddingScale(UUIObject& Widget, EUIWidgetFace Face, EUIDockPaddingE
 	return Space ? GetPixelExtent(*Space, bHorizontal, TRUE) : 1.f;
 }
 
-FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding, UBOOL bViewportPosition)
+FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding)
 {
 	if (UUIObject* Object = Cast<UUIObject>(&Widget))
 	{
@@ -139,34 +140,24 @@ FLOAT GetPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgno
 			}
 			if (Target)
 			{
-				const FLOAT TargetPosition = GetViewportPositionPixels(*Target, static_cast<EUIWidgetFace>(Dock.TargetFace[Face]), FALSE);
+				const FLOAT TargetPosition = Target->GetPosition(static_cast<EUIWidgetFace>(Dock.TargetFace[Face]),
+					EVALPOS_PixelViewport, FALSE, FALSE);
 				return TargetPosition + (bIgnorePadding ? 0.0f : Object->GetDockPaddingPixels(Face));
 			}
 		}
 	}
-	const FPositionBasis Basis = GetPositionBasis(Widget, Face, Widget.Position.ScaleType[Face], FALSE, bIgnorePadding && !bViewportPosition);
+	const FPositionBasis Basis = GetPositionBasis(Widget, Face, Widget.Position.ScaleType[Face], FALSE, FALSE);
 	return Widget.Position.Value[Face] * Basis.Scale + Basis.Origin;
 }
 
 FLOAT GetViewportPositionPixels(UUIScreenObject& Widget, EUIWidgetFace Face, UBOOL bIgnorePadding)
 {
-	FLOAT Value = GetPositionPixels(Widget, Face, bIgnorePadding, TRUE);
-	if (!bIgnorePadding)
-	{
-		UUIScene* Scene = Widget.GetScene();
-		FVector2D Offset;
-		if (Scene && Scene->SceneClient && Scene->SceneClient->GetViewportOffset(Scene, Offset))
-		{
-			Value += GetAxis(Offset, IsHorizontal(Face));
-		}
-	}
-	return Value;
+	return Widget.GetPosition(Face, EVALPOS_PixelViewport, FALSE, bIgnorePadding);
 }
 
 FLOAT GetLocalPosition(UUIScreenObject& Widget, EUIWidgetFace Face)
 {
-	const FPositionBasis Basis = GetPositionBasis(Widget, Face, EVALPOS_PixelOwner, FALSE, FALSE);
-	return GetViewportPositionPixels(Widget, Face, FALSE) - Basis.Origin;
+	return Widget.GetPosition(Face, EVALPOS_PixelOwner, FALSE, FALSE);
 }
 
 FLOAT GetAuthoredAnchorPosition(UUIObject& Widget, EUIWidgetFace Axis)
@@ -248,13 +239,29 @@ FMatrix UUIObject::GetRenderTransform()
 	return Owner ? LocalTransform * Owner->GetRenderTransform() : LocalTransform;
 }
 
-FVector UUIScreenObject::Project(const FVector& CanvasPosition)
+FMatrix UUIScreenObject::GetCanvasToScreen()
 {
 	const UUIScene* Scene = GetScene();
 	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
-	const FMatrix Transform = Client ? Client->GetCanvasToScreen(Cast<UUIObject>(this)) : FMatrix::Identity;
-	const FVector2D Pixel = ScreenToPixel(Transform.TransformFVector4(
-		FVector4(CanvasPosition.X, CanvasPosition.Y, CanvasPosition.Z, 1.f)));
+	return Client ? Client->GetCanvasToScreen(Cast<UUIObject>(this)) : FMatrix::Identity;
+}
+
+FMatrix UUIScreenObject::GetInverseCanvasToScreen()
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	return Client ? Client->GetInverseCanvasToScreen(Cast<UUIObject>(this)) : FMatrix::Identity;
+}
+
+FVector4 UUIScreenObject::CanvasToScreen(const FVector& CanvasPosition)
+{
+	return GetCanvasToScreen().TransformFVector4(
+		FVector4(CanvasPosition.X, CanvasPosition.Y, CanvasPosition.Z, 1.f));
+}
+
+FVector UUIScreenObject::Project(const FVector& CanvasPosition)
+{
+	const FVector2D Pixel = ScreenToPixel(CanvasToScreen(CanvasPosition));
 	return FVector(Pixel.X, Pixel.Y, 0.f);
 }
 
@@ -291,27 +298,173 @@ void UUIScreenObject::execScreenToPixel(FFrame& Stack, RESULT_DECL)
 	*static_cast<FVector2D*>(Result) = ScreenToPixel(ScreenPosition);
 }
 
+FVector4 UUIScreenObject::PixelToScreen(const FVector2D& PixelPosition)
+{
+	FVector4 Result(PixelPosition.X, PixelPosition.Y, 0.f, 1.f);
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	const FViewport* Viewport = Client ? Client->RenderViewport : NULL;
+	if (Viewport)
+	{
+		Result.X = 2.f * PixelPosition.X / Viewport->GetSizeX() - 1.f;
+		Result.Y = 1.f - 2.f * PixelPosition.Y / Viewport->GetSizeY();
+	}
+	return Result;
+}
+
+FVector UUIScreenObject::ScreenToCanvas(const FVector4& ScreenPosition)
+{
+	const FVector4 Canvas = GetInverseCanvasToScreen().TransformFVector4(ScreenPosition);
+	const FLOAT InvW = 1.f / Canvas.W;
+	return FVector(Canvas.X * InvW, Canvas.Y * InvW, Canvas.Z * InvW);
+}
+
+FVector UUIScreenObject::DeProject(const FVector& PixelPosition)
+{
+	FVector4 Screen = PixelToScreen(FVector2D(PixelPosition.X, PixelPosition.Y));
+	Screen.Z = PixelPosition.Z;
+	return ScreenToCanvas(Screen);
+}
+
+FVector UUIScreenObject::PixelToCanvas(const FVector2D& PixelPosition)
+{
+	FVector4 Screen = PixelToScreen(PixelPosition);
+	const FVector Near = ScreenToCanvas(Screen);
+	Screen.Z = 1.f;
+	const FVector Far = ScreenToCanvas(Screen);
+	const FVector RayEnd = Near + (Far - Near).SafeNormal() * (FLT_MAX * 0.5f);
+	const FVector Point = FLinePlaneIntersection(Near, RayEnd, FVector(0.f, 0.f, 0.f), FVector(0.f, 0.f, 1.f));
+	return Point - FVector(GPixelCenterOffset, GPixelCenterOffset, 0.f);
+}
+
 FVector UUIObject::PixelToWidget(const FVector2D& PixelPosition)
+{
+	return PixelToCanvas(PixelPosition);
+}
+
+UBOOL UUIScreenObject::GetViewportOffset(FVector2D& OutOffset)
 {
 	const UUIScene* Scene = GetScene();
 	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
-	FVector2D Screen(PixelPosition);
-	if (Client && Client->RenderViewport)
-	{
-		Screen.X = 2.f * PixelPosition.X / Client->RenderViewport->GetSizeX() - 1.f;
-		Screen.Y = 1.f - 2.f * PixelPosition.Y / Client->RenderViewport->GetSizeY();
-	}
+	return Client && Client->GetViewportRenderOffset(Scene, OutOffset);
+}
 
-	const FMatrix ScreenToWidget = Client ? Client->GetInverseCanvasToScreen(this) : FMatrix::Identity;
-	const FVector4 NearH = ScreenToWidget.TransformFVector4(FVector4(Screen.X, Screen.Y, 0.f, 1.f));
-	const FVector4 FarH = ScreenToWidget.TransformFVector4(FVector4(Screen.X, Screen.Y, 1.f, 1.f));
-	const FLOAT InvNearW = 1.f / NearH.W;
-	const FLOAT InvFarW = 1.f / FarH.W;
-	const FVector Near(NearH.X * InvNearW, NearH.Y * InvNearW, NearH.Z * InvNearW);
-	const FVector Far(FarH.X * InvFarW, FarH.Y * InvFarW, FarH.Z * InvFarW);
-	const FVector RayEnd = Near + (Far - Near).SafeNormal() * (FLT_MAX * 0.5f);
-	const FVector WidgetPoint = FLinePlaneIntersection(Near, RayEnd, FVector(0.f, 0.f, 0.f), FVector(0.f, 0.f, 1.f));
-	return WidgetPoint - FVector(GPixelCenterOffset, GPixelCenterOffset, 0.f);
+FLOAT UUIScreenObject::GetViewportScale()
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	return Client ? Client->GetViewportScale(Scene) : 1.f;
+}
+
+UBOOL UUIScreenObject::GetViewportOrigin(FVector2D& OutOrigin)
+{
+	const UUIScene* Scene = GetScene();
+	const UUISceneClient* Client = Scene ? Scene->SceneClient : NULL;
+	return Client && Client->GetViewportOffset(Scene, OutOrigin);
+}
+
+UBOOL UUIScreenObject::GetViewportSize(FVector2D& OutSize)
+{
+	const UUIScene* Scene = GetScene();
+	if (!Scene || !Scene->SceneClient)
+	{
+		return FALSE;
+	}
+	OutSize = Scene->CurrentViewportSize;
+	return TRUE;
+}
+
+void UUIScreenObject::execDeProject(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR_REF(PixelPosition);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = DeProject(PixelPosition);
+}
+
+void UUIScreenObject::execCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR_REF(CanvasPosition);
+	P_FINISH;
+	*static_cast<FVector4*>(Result) = CanvasToScreen(CanvasPosition);
+}
+
+void UUIScreenObject::execPixelToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector2D, PixelPosition);
+	P_FINISH;
+	*static_cast<FVector4*>(Result) = PixelToScreen(PixelPosition);
+}
+
+void UUIScreenObject::execScreenToCanvas(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector4, ScreenPosition);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = ScreenToCanvas(ScreenPosition);
+}
+
+void UUIScreenObject::execPixelToCanvas(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector2D, PixelPosition);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = PixelToCanvas(PixelPosition);
+}
+
+void UUIScreenObject::execGetCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FMatrix*>(Result) = GetCanvasToScreen();
+}
+
+void UUIScreenObject::execGetInverseCanvasToScreen(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FMatrix*>(Result) = GetInverseCanvasToScreen();
+}
+
+void UUIScreenObject::execGetViewportOffset(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector2D, OutOffset);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = GetViewportOffset(OutOffset);
+}
+
+void UUIScreenObject::execGetViewportOrigin(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector2D, OutOrigin);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = GetViewportOrigin(OutOrigin);
+}
+
+void UUIScreenObject::execGetViewportScale(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetViewportScale();
+}
+
+void UUIScreenObject::execGetViewportSize(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_STRUCT_REF(FVector2D, OutSize);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = GetViewportSize(OutSize);
+}
+
+void UUIScreenObject::execGetViewportWidth(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetViewportWidth();
+}
+
+void UUIScreenObject::execGetViewportHeight(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetViewportHeight();
+}
+
+void UUIScreenObject::execGetAspectRatioAutoScaleFactor(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT_OPTX(UFont, BaseFont, NULL);
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetResolutionScale(BaseFont);
 }
 
 UBOOL UUIObject::ContainsPoint(const FVector2D& PixelPosition)
@@ -321,9 +474,77 @@ UBOOL UUIObject::ContainsPoint(const FVector2D& PixelPosition)
 		&& Point.Y >= RenderBounds[UIFACE_Top] && Point.Y <= RenderBounds[UIFACE_Bottom];
 }
 
+FLOAT UUIScreenObject::GetPosition(EUIWidgetFace Face, EPositionEvalType OutputType, UBOOL bZeroOrigin,
+	UBOOL bIgnoreDockPadding)
+{
+	if (OutputType == EVALPOS_None)
+	{
+		return Position.Value[Face];
+	}
+	FLOAT PositionInPixels = GetPositionPixels(*this, Face, bIgnoreDockPadding);
+	FVector2D Origin(0.f, 0.f);
+	if (!bZeroOrigin && GetViewportOrigin(Origin))
+	{
+		PositionInPixels += GetAxis(Origin, IsHorizontal(Face));
+	}
+	if (OutputType != EVALPOS_PixelViewport)
+	{
+		const FPositionBasis Output = GetPositionBasis(*this, Face, OutputType, FALSE, FALSE);
+		PositionInPixels = (PositionInPixels - Output.Origin) / Output.Scale;
+	}
+	return PositionInPixels;
+}
+
+FVector UUIScreenObject::GetPositionVector(UBOOL bIncludeParentPosition)
+{
+	const EPositionEvalType OutputType = bIncludeParentPosition ? EVALPOS_PixelViewport : EVALPOS_PixelOwner;
+	const FLOAT X = GetPosition(UIFACE_Left, OutputType, FALSE, FALSE);
+	const FLOAT Y = GetPosition(UIFACE_Top, OutputType, FALSE, FALSE);
+	return FVector(X, Y, 0.f);
+}
+
+void UUIScreenObject::execSetPosition(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_FLOAT(NewValue);
+	P_GET_BYTE(Face);
+	P_GET_BYTE_OPTX(InputType, EVALPOS_PixelOwner);
+	P_GET_UBOOL_OPTX(bZeroOrigin, FALSE);
+	P_FINISH;
+	SetPositionFromScale(static_cast<EUIWidgetFace>(Face), NewValue, static_cast<EPositionEvalType>(InputType),
+		bZeroOrigin);
+}
+
+void UUIScreenObject::execGetPosition(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_BYTE(Face);
+	P_GET_BYTE_OPTX(OutputType, EVALPOS_None);
+	P_GET_UBOOL_OPTX(bZeroOrigin, FALSE);
+	P_GET_UBOOL_OPTX(bIgnoreDockPadding, FALSE);
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetPosition(static_cast<EUIWidgetFace>(Face),
+		static_cast<EPositionEvalType>(OutputType), bZeroOrigin, bIgnoreDockPadding);
+}
+
+void UUIScreenObject::execGetBounds(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_BYTE(Dimension);
+	P_GET_BYTE_OPTX(OutputType, EVALPOS_None);
+	P_GET_UBOOL_OPTX(bIgnoreDockPadding, FALSE);
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetBounds(static_cast<EUIOrientation>(Dimension),
+		static_cast<EPositionEvalType>(OutputType), bIgnoreDockPadding);
+}
+
+void UUIScreenObject::execGetPositionVector(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_UBOOL_OPTX(bIncludeParentPosition, TRUE);
+	P_FINISH;
+	*static_cast<FVector*>(Result) = GetPositionVector(bIncludeParentPosition);
+}
+
 FLOAT UUIScreenObject::GetPositionInViewport(EUIWidgetFace Face)
 {
-	return GetViewportPositionPixels(*this, Face, FALSE);
+	return GetPosition(Face, EVALPOS_PixelViewport, FALSE, FALSE);
 }
 
 namespace
@@ -372,7 +593,7 @@ FLOAT UUIScreenObject::GetResolutionScale(UFont* Font) const
 
 FLOAT UUIScreenObject::GetPositionInScene(EUIWidgetFace Face)
 {
-	return GetPositionPixels(*this, Face, FALSE, TRUE);
+	return GetPosition(Face, EVALPOS_PixelViewport, TRUE, FALSE);
 }
 
 FLOAT UUIScreenObject::GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding)
@@ -460,6 +681,22 @@ FLOAT ConvertToAuthoredPosition(UUIScreenObject& Widget, EUIWidgetFace Face, FLO
 
 void UUIScreenObject::NotifyPositionChanged()
 {
+	UBOOL bHadResolvedPosition = FALSE;
+	if (const UUIObject* Widget = Cast<UUIObject>(this))
+	{
+		for (INT Face = 0; Face < UIFACE_MAX; ++Face)
+		{
+			bHadResolvedPosition |= Widget->DockTargets.bResolved[Face] != 0;
+		}
+	}
+	else if (const UUIScene* Scene = Cast<UUIScene>(this))
+	{
+		bHadResolvedPosition = !Scene->bUpdateScenePositions;
+	}
+	if (bHadResolvedPosition)
+	{
+		RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+	}
 	if (__NotifyPositionChanged__Delegate.IsCallable(this))
 	{
 		UUIScreenObject* Sender = this;
@@ -592,10 +829,6 @@ void UUIScreenObject::SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, E
 	Position.SetValue(Face, NewValue, EVALPOS_None);
 	if (bChanged)
 	{
-		if (UUIScene* Scene = GetScene())
-		{
-			Scene->RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
-		}
 		NotifyPositionChanged();
 	}
 }

@@ -105,6 +105,8 @@ public:
 	FScriptDelegate __NotifyVisibilityChanged__Delegate;
 	FScriptDelegate __OnPreRenderCallBack__Delegate;
 
+	virtual void CreatePlayerData(INT PlayerIndex, ULocalPlayer* AddedPlayer);
+	virtual void RemovePlayerData(INT PlayerIndex, ULocalPlayer* RemovedPlayer);
 	virtual void PreInitialize();
 	virtual void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner);
 	void eventPostInitialize();
@@ -114,6 +116,16 @@ public:
 	DECLARE_FUNCTION(execCreateWidget);
 	virtual INT InsertChild(UUIObject* NewChild, INT InsertIndex = INDEX_NONE, UBOOL bRenameExisting = FALSE);
 	DECLARE_FUNCTION(execInsertChild);
+	UBOOL RemoveChild(UUIObject* ExistingChild, TArray<UUIObject*>* ExclusionSet = NULL);
+	TArray<UUIObject*> RemoveChildren(const TArray<UUIObject*>& ChildrenToRemove);
+	UBOOL ReplaceChild(UUIObject* ExistingChild, UUIObject* NewChild);
+	void GetDockedWidgets(TArray<UUIObject*>& OutWidgets, EUIWidgetFace SourceFace, EUIWidgetFace TargetFace);
+	virtual void NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+		const TArray<UUIObject*>* ExclusionSet);
+	DECLARE_FUNCTION(execRemoveChild);
+	DECLARE_FUNCTION(execRemoveChildren);
+	DECLARE_FUNCTION(execReplaceChild);
+	DECLARE_FUNCTION(execGetDockedWidgets);
 	virtual void InitializeDefaultStates();
 	virtual void EnsureDefaultStates();
 	UBOOL IsAPrefabArchetype(UObject** OwnerPrefab = NULL) const override;
@@ -123,6 +135,9 @@ public:
 	virtual void InvalidatePositionDependencies(EUIWidgetFace Face);
 	void InvalidatePosition(EUIWidgetFace Face);
 	UBOOL IsPositionCurrent(EUIWidgetFace Face, const UUIObject* Widget = NULL) const;
+	FLOAT GetPosition(EUIWidgetFace Face, EPositionEvalType OutputType, UBOOL bZeroOrigin,
+		UBOOL bIgnoreDockPadding);
+	FVector GetPositionVector(UBOOL bIncludeParentPosition);
 	FLOAT GetPositionInViewport(EUIWidgetFace Face);
 	FLOAT GetPositionInScene(EUIWidgetFace Face);
 	FLOAT GetPositionInOwner(EUIWidgetFace Face);
@@ -130,14 +145,34 @@ public:
 	void SetPositionFromScale(EUIWidgetFace Face, FLOAT NewValue, EPositionEvalType InputScale,
 		UBOOL bIgnoreViewportOrigin = FALSE);
 	FVector Project(const FVector& CanvasPosition);
+	FVector DeProject(const FVector& PixelPosition);
+	FVector4 CanvasToScreen(const FVector& CanvasPosition);
+	FVector4 PixelToScreen(const FVector2D& PixelPosition);
+	FVector ScreenToCanvas(const FVector4& ScreenPosition);
+	FVector PixelToCanvas(const FVector2D& PixelPosition);
+	FMatrix GetCanvasToScreen();
+	FMatrix GetInverseCanvasToScreen();
+	UBOOL GetViewportOffset(FVector2D& OutOffset);
+	FLOAT GetViewportScale();
+	UBOOL GetViewportOrigin(FVector2D& OutOrigin);
+	UBOOL GetViewportSize(FVector2D& OutSize);
 	FVector2D ScreenToPixel(const FVector4& ScreenPosition);
 	FLOAT GetViewportHeight() const;
 	FLOAT GetViewportWidth() const;
 	FLOAT GetResolutionScale(UFont* Font) const;
 	void NotifyPositionChanged();
 	FLOAT GetBounds(EUIOrientation Orientation, EPositionEvalType OutputType, UBOOL bIgnoreDockPadding);
+	virtual void RebuildNavigationLinks();
 	virtual void RebuildKeyboardNavigation();
 	virtual UBOOL SetEnabled(UBOOL bEnabled, INT PlayerIndex);
+	virtual UBOOL ConditionalPropagateEnabledState(INT PlayerIndex, UBOOL bForce);
+	UBOOL IsFocused(INT PlayerIndex) const;
+	UBOOL IsActive(INT PlayerIndex) const;
+	UBOOL IsPressed(INT PlayerIndex) const;
+	virtual UBOOL IsHoldingCtrl(INT ControllerId);
+	virtual UBOOL IsHoldingAlt(INT ControllerId);
+	virtual UBOOL IsHoldingShift(INT ControllerId);
+	static UBOOL PlayUISound(FName SoundCueName, INT PlayerIndex);
 	UBOOL IsEnabled(INT PlayerIndex, UBOOL bCheckParents);
 	virtual UBOOL CanAcceptFocus(INT PlayerIndex);
 	virtual UBOOL SetFocus(UUIScreenObject* Sender, INT PlayerIndex);
@@ -145,6 +180,8 @@ public:
 	virtual UBOOL KillFocus(UUIScreenObject* Sender, INT PlayerIndex);
 	UBOOL CanPropagateFocusFor(const UUIObject* Child) const;
 	virtual void RequestSceneUpdate(UBOOL bDocking, UBOOL bPositions, UBOOL bNavigation, UBOOL bWidgetStyles);
+	virtual void RequestFormattingUpdate();
+	virtual void RequestPrimitiveUpdate(UBOOL bInitializePrimitives, UBOOL bRecheckPrimitiveUsage);
 	virtual void NotifyActiveSkinChanged();
 	virtual void Render_Children(FCanvas* Canvas);
 	virtual void InitializeScenePrimitives(FSceneInterface* PrimitiveScene);
@@ -201,7 +238,52 @@ public:
 	UUIObject* GetLastFocusedControl(UBOOL bRecurse, INT PlayerIndex) const;
 	void OverrideLastFocusedControl(INT PlayerIndex, UUIObject* ChildToFocus);
 
+	DECLARE_FUNCTION(execSetPosition);
+	DECLARE_FUNCTION(execGetPosition);
+	DECLARE_FUNCTION(execGetBounds);
+	DECLARE_FUNCTION(execGetPositionVector);
+	DECLARE_FUNCTION(execRebuildNavigationLinks);
 	DECLARE_FUNCTION(execProject);
+	DECLARE_FUNCTION(execCreatePlayerData);
+	DECLARE_FUNCTION(execRemovePlayerData);
+	DECLARE_FUNCTION(execInitializePlayerTracking);
+	DECLARE_FUNCTION(execPlayUISound);
+	DECLARE_FUNCTION(execInitialize);
+	DECLARE_FUNCTION(execRequestFormattingUpdate);
+	DECLARE_FUNCTION(execRequestPrimitiveReview);
+	DECLARE_FUNCTION(execConditionalPropagateEnabledState);
+	DECLARE_FUNCTION(execIsHoldingCtrl);
+	DECLARE_FUNCTION(execIsHoldingAlt);
+	DECLARE_FUNCTION(execIsHoldingShift);
+	DECLARE_FUNCTION(execCanPropagateFocusFor);
+	DECLARE_FUNCTION(execSetFocusToChild);
+	DECLARE_FUNCTION(execNavigateFocus);
+	DECLARE_FUNCTION(execIsEnabled);
+	DECLARE_FUNCTION(execGetSupportedPlayerCount);
+	DECLARE_FUNCTION(execGetWidgetPathName);
+	DECLARE_FUNCTION(execFocusFirstControl);
+	DECLARE_FUNCTION(execFocusLastControl);
+	DECLARE_FUNCTION(execNextControl);
+	DECLARE_FUNCTION(execPrevControl);
+	DECLARE_FUNCTION(execSetFocus);
+	DECLARE_FUNCTION(execKillFocus);
+	DECLARE_FUNCTION(execIsFocused);
+	DECLARE_FUNCTION(execIsActive);
+	DECLARE_FUNCTION(execIsPressed);
+	DECLARE_FUNCTION(execDeProject);
+	DECLARE_FUNCTION(execCanvasToScreen);
+	DECLARE_FUNCTION(execPixelToScreen);
+	DECLARE_FUNCTION(execScreenToCanvas);
+	DECLARE_FUNCTION(execPixelToCanvas);
+	DECLARE_FUNCTION(execGetCanvasToScreen);
+	DECLARE_FUNCTION(execGetInverseCanvasToScreen);
+	DECLARE_FUNCTION(execGetViewportOffset);
+	DECLARE_FUNCTION(execGetViewportOrigin);
+	DECLARE_FUNCTION(execGetViewportScale);
+	DECLARE_FUNCTION(execGetViewportSize);
+	DECLARE_FUNCTION(execGetViewportWidth);
+	DECLARE_FUNCTION(execGetViewportHeight);
+	DECLARE_FUNCTION(execGetAspectRatioAutoScaleFactor);
 	DECLARE_FUNCTION(execScreenToPixel);
 	DECLARE_FUNCTION(execIsInitialized);
 	DECLARE_FUNCTION(execIsNeverFocused);
@@ -238,9 +320,10 @@ protected:
 	virtual UBOOL GainFocus(UUIObject* Child, INT PlayerIndex);
 	virtual UBOOL LoseFocus(UUIObject* Child, INT PlayerIndex);
 	virtual void NotifyAddedChild(UUIScreenObject* WidgetOwner, UUIObject* NewChild);
+	UBOOL PropagateEnabledStateToChildren(INT PlayerIndex);
 	INT GetSupportedPlayerCount() const;
 	void NotifyChildrenResolutionChanged(const FVector2D& OldSize, const FVector2D& NewSize);
-	void InitializePlayerTracking();
+	virtual void InitializePlayerTracking();
 
 private:
 	UBOOL SupportsState(UClass* StateClass) const;

@@ -63,7 +63,9 @@ namespace
 {
 enum EUIWidgetPrivateFlag
 {
+	PRIVATE_NotFocusable = 0x004,
 	PRIVATE_ManagedStyle = 0x020,
+	PRIVATE_PropagateEnabledState = 0x400,
 };
 
 UBOOL IsCompatibleStyle(const UUIStyle* Style, UClass* RequiredStyleClass)
@@ -714,9 +716,14 @@ UUIScreenObject* UUIObject::GetParent()
 	return OwnerScene;
 }
 
+UBOOL UUIObject::ConditionalPropagateEnabledState(INT PlayerIndex, UBOOL bForce)
+{
+	return (bForce || (PrivateFlags & PRIVATE_PropagateEnabledState))
+		&& PropagateEnabledStateToChildren(PlayerIndex);
+}
+
 UBOOL UUIObject::CanAcceptFocus(INT PlayerIndex)
 {
-	const INT PRIVATE_NotFocusable = 0x04;
 	return !(PrivateFlags & PRIVATE_NotFocusable) && Super::CanAcceptFocus(PlayerIndex);
 }
 
@@ -795,14 +802,125 @@ void UUIObject::SetPrivateBehavior(INT Behavior, UBOOL bValue, UBOOL bRecurse)
 	}
 }
 
-UBOOL UUIObject::SetNavigationTarget(EUIWidgetFace Face, UUIObject* Target)
+namespace
 {
-	if (Face >= UIFACE_MAX || (Target && (Target->PrivateFlags & 0x04))
+struct FWidgetNavigationBounds
+{
+	UUIObject* Widget;
+	FVector MinCorner;
+	FVector MaxCorner;
+
+	explicit FWidgetNavigationBounds(UUIObject* InWidget) : Widget(InWidget)
+	{
+		Widget->GetPositionExtents(MinCorner.X, MaxCorner.X, MinCorner.Y, MaxCorner.Y, TRUE);
+		MinCorner.Z = MaxCorner.Z = Widget->ZDepth;
+	}
+
+	void GetFaceSegment(EUIWidgetFace Face, FVector& Start, FVector& End) const
+	{
+		Start = MinCorner;
+		End = MaxCorner;
+		switch (Face)
+		{
+		case UIFACE_Left: End.X = Start.X; break;
+		case UIFACE_Top: End.Y = Start.Y; break;
+		case UIFACE_Right: Start.X = End.X; break;
+		case UIFACE_Bottom: Start.Y = End.Y; break;
+		default: break;
+		}
+	}
+
+	UBOOL IsOutsideFace(const FWidgetNavigationBounds& Candidate, EUIWidgetFace Face) const
+	{
+		switch (Face)
+		{
+		case UIFACE_Left: return MinCorner.X >= Candidate.MaxCorner.X;
+		case UIFACE_Top: return MinCorner.Y >= Candidate.MaxCorner.Y;
+		case UIFACE_Right: return Candidate.MinCorner.X >= MaxCorner.X;
+		case UIFACE_Bottom: return Candidate.MinCorner.Y >= MaxCorner.Y;
+		default: return FALSE;
+		}
+	}
+};
+}
+
+void UUIObject::RebuildDirectionalNavigation()
+{
+	UUIScreenObject* Parent = GetParent();
+	if (!Parent || !CanAcceptFocus(0))
+	{
+		return;
+	}
+	INT FaceIndex = 0;
+	for (; FaceIndex < UIFACE_MAX; ++FaceIndex)
+	{
+		if (!NavigationTargets.ForcedNavigationTarget[FaceIndex])
+		{
+			break;
+		}
+	}
+	if (FaceIndex == UIFACE_MAX)
+	{
+		return;
+	}
+
+	const FWidgetNavigationBounds Source(this);
+	const TArray<UUIObject*> Siblings = Parent->GetChildren(FALSE, NULL);
+	TArray<FWidgetNavigationBounds> Candidates;
+	for (INT Index = 0; Index < Siblings.Num(); ++Index)
+	{
+		UUIObject* Candidate = Siblings(Index);
+		if (Candidate != this && Candidate->CanAcceptFocus(0))
+		{
+			Candidates.AddItem(FWidgetNavigationBounds(Candidate));
+		}
+	}
+
+	for (INT Index = 0; Index < UIFACE_MAX; ++Index)
+	{
+		const EUIWidgetFace Face = static_cast<EUIWidgetFace>(Index);
+		const EUIWidgetFace Opposite = static_cast<EUIWidgetFace>((Index + 2) % UIFACE_MAX);
+		FVector SourceStart, SourceEnd;
+		Source.GetFaceSegment(Face, SourceStart, SourceEnd);
+		UUIObject* Best = NULL;
+		FLOAT BestDistance = FLT_MAX;
+		for (INT CandidateIndex = 0; CandidateIndex < Candidates.Num(); ++CandidateIndex)
+		{
+			const FWidgetNavigationBounds& Candidate = Candidates(CandidateIndex);
+			if (Source.IsOutsideFace(Candidate, Face))
+			{
+				FVector CandidateStart, CandidateEnd, NearestSource, NearestCandidate;
+				Candidate.GetFaceSegment(Opposite, CandidateStart, CandidateEnd);
+				SegmentDistToSegment(SourceStart, SourceEnd, CandidateStart, CandidateEnd, NearestSource, NearestCandidate);
+				const FLOAT Distance = (NearestCandidate - NearestSource).Size();
+				if (Distance < BestDistance)
+				{
+					BestDistance = Distance;
+					Best = Candidate.Widget;
+				}
+			}
+		}
+		SetAutomaticNavigationTarget(Face, Best);
+	}
+}
+
+UBOOL UUIObject::SetAutomaticNavigationTarget(EUIWidgetFace Face, UUIObject* Target)
+{
+	if (Face >= UIFACE_MAX || (Target && (Target->PrivateFlags & PRIVATE_NotFocusable))
 		|| NavigationTargets.NavigationTarget[Face] == Target)
 	{
 		return FALSE;
 	}
 	NavigationTargets.NavigationTarget[Face] = Target;
+	return TRUE;
+}
+
+UBOOL UUIObject::SetNavigationTarget(EUIWidgetFace Face, UUIObject* Target)
+{
+	if (!SetAutomaticNavigationTarget(Face, Target))
+	{
+		return FALSE;
+	}
 	RequestSceneUpdate(FALSE, FALSE, TRUE, FALSE);
 	return TRUE;
 }
@@ -823,6 +941,64 @@ UBOOL UUIObject::SetForcedNavigationTarget(EUIWidgetFace Face, UUIObject* Target
 	NavigationTargets.bNullOverride[Face] = bEffectiveNullOverride;
 	RequestSceneUpdate(FALSE, FALSE, TRUE, FALSE);
 	return TRUE;
+}
+
+void UUIObject::NotifyRemovedChild(UUIScreenObject* WidgetOwner, UUIObject* OldChild,
+	const TArray<UUIObject*>* ExclusionSet)
+{
+	Super::NotifyRemovedChild(WidgetOwner, OldChild, ExclusionSet);
+	if (UUIScreenObject* Parent = GetParent())
+	{
+		Parent->NotifyRemovedChild(WidgetOwner, OldChild, ExclusionSet);
+	}
+}
+
+void UUIObject::NotifyRemovedFromParent(UUIScreenObject* WidgetOwner, TArray<UUIObject*>* ExclusionSet)
+{
+	TArray<IUIDataStoreSubscriber*> Subscribers;
+	UClass* SubscriberClass = UUIDataStoreSubscriber::StaticClass();
+	if (IUIDataStoreSubscriber* Subscriber = static_cast<IUIDataStoreSubscriber*>(GetInterfaceAddress(SubscriberClass)))
+	{
+		Subscribers.AddItem(Subscriber);
+	}
+	TArray<UUIObject*> Descendants = GetChildren(TRUE, NULL);
+	if (ExclusionSet)
+	{
+		for (INT Index = 0; Index < Descendants.Num(); ++Index)
+		{
+			ExclusionSet->AddUniqueItem(Descendants(Index));
+		}
+	}
+	else
+	{
+		ExclusionSet = &Descendants;
+	}
+	ExclusionSet->AddUniqueItem(this);
+
+	for (INT Index = 0; Index < Descendants.Num(); ++Index)
+	{
+		UUIObject* Child = Descendants(Index);
+		if (Child != this)
+		{
+			if (IUIDataStoreSubscriber* Subscriber = static_cast<IUIDataStoreSubscriber*>(
+				Child->GetInterfaceAddress(SubscriberClass)))
+			{
+				Subscribers.AddItem(Subscriber);
+			}
+			Child->Modify(FALSE);
+			Child->OwnerScene = NULL;
+			NotifyRemovedChild(Child->Owner, Child, ExclusionSet);
+		}
+	}
+	ProcessEvent(FindFunctionChecked(ENGINE_RemovedFromParent), &WidgetOwner);
+	for (INT Index = 0; Index < Subscribers.Num(); ++Index)
+	{
+		Subscribers(Index)->ClearBoundDataStores();
+	}
+	if (EventProvider && !ExclusionSet->ContainsItem(Owner))
+	{
+		EventProvider->DetachEventContainer();
+	}
 }
 
 UBOOL UUIObject::IsDockedTo(const UUIScreenObject* Target, EUIWidgetFace SourceFace, EUIWidgetFace TargetFace) const

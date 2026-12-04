@@ -72,6 +72,16 @@ UUISequence* UUIComp_Event::CreateGlobalSequence(FName SequenceName)
 	return Sequence;
 }
 
+void UUIComp_Event::DetachEventContainer()
+{
+	if (EventContainer && EventContainer->ParentSequence)
+	{
+		USequence* Parent = EventContainer->ParentSequence;
+		Parent->RemoveObject(EventContainer);
+		Parent->NestedSequences.RemoveSingleItem(EventContainer);
+	}
+}
+
 void UUIComp_Event::AttachEventContainer()
 {
 	UUISequence* ParentSequence = NULL;
@@ -88,8 +98,7 @@ void UUIComp_Event::AttachEventContainer()
 	{
 		if (PreviousParent)
 		{
-			PreviousParent->RemoveObject(EventContainer);
-			PreviousParent->NestedSequences.RemoveSingleItem(EventContainer);
+			DetachEventContainer();
 		}
 		EventContainer->ParentSequence = ParentSequence;
 		if (ParentSequence && ParentSequence->AddSequenceObject(EventContainer, FALSE))
