@@ -4,7 +4,12 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_TD
+using FOnlineProfileOwner = UOnlineProfileSettings;
+#else
 IMPLEMENT_CLASS(UOnlinePlayerStorage);
+using FOnlineProfileOwner = UOnlinePlayerStorage;
+#endif
 
 /**
 * Searches the profile setting array for the matching string setting name and returns the id
@@ -14,7 +19,7 @@ IMPLEMENT_CLASS(UOnlinePlayerStorage);
 *
 * @return true if the seting was found, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingId(FName ProfileSettingName,
+UBOOL FOnlineProfileOwner::GetProfileSettingId(FName ProfileSettingName,
 												  INT& ProfileSettingId)
 {
 	// Search for the profile setting name in the mappings and return its id
@@ -37,7 +42,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingId(FName ProfileSettingName,
 *
 * @return the name of the string setting that matches the id or NAME_None if not found
 */
-FName UOnlinePlayerStorage::GetProfileSettingName(INT ProfileSettingId)
+FName FOnlineProfileOwner::GetProfileSettingName(INT ProfileSettingId)
 {
 	// Search for the string setting id in the mappings and return its name
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -59,7 +64,7 @@ FName UOnlinePlayerStorage::GetProfileSettingName(INT ProfileSettingId)
 *
 * @return the string to use as the list column header for the profile setting that matches the id, or an empty string if not found.
 */
-FString UOnlinePlayerStorage::GetProfileSettingColumnHeader( INT ProfileSettingId )
+FString FOnlineProfileOwner::GetProfileSettingColumnHeader( INT ProfileSettingId )
 {
 	FString Result;
 	// Search for the string setting id in the mappings and return its localized column header
@@ -83,7 +88,7 @@ FString UOnlinePlayerStorage::GetProfileSettingColumnHeader( INT ProfileSettingI
 *
 * @return	the index into the ProfileSettings array for the struct with the matching id.
 */
-INT UOnlinePlayerStorage::FindProfileSettingIndex( INT ProfileSettingId ) const
+INT FOnlineProfileOwner::FindProfileSettingIndex( INT ProfileSettingId ) const
 {
 	INT Result = INDEX_NONE;
 
@@ -107,7 +112,7 @@ INT UOnlinePlayerStorage::FindProfileSettingIndex( INT ProfileSettingId ) const
 *
 * @return	the index into the ProfileMappings array for the struct with the matching id.
 */
-INT UOnlinePlayerStorage::FindProfileMappingIndex( INT ProfileSettingId ) const
+INT FOnlineProfileOwner::FindProfileMappingIndex( INT ProfileSettingId ) const
 {
 	INT Result = INDEX_NONE;
 
@@ -132,7 +137,7 @@ INT UOnlinePlayerStorage::FindProfileMappingIndex( INT ProfileSettingId ) const
 *
 * @return	the index into the ProfileMappings array for the struct with the matching name.
 */
-INT UOnlinePlayerStorage::FindProfileMappingIndexByName( FName ProfileSettingName ) const
+INT FOnlineProfileOwner::FindProfileMappingIndexByName( FName ProfileSettingName ) const
 {
 	INT Result = INDEX_NONE;
 
@@ -157,7 +162,7 @@ INT UOnlinePlayerStorage::FindProfileMappingIndexByName( FName ProfileSettingNam
 *
 * @return	the default index into the ProfileMappings array for the struct with the matching name.
 */
-INT UOnlinePlayerStorage::FindDefaultProfileMappingIndexByName( FName ProfileSettingName ) const
+INT FOnlineProfileOwner::FindDefaultProfileMappingIndexByName( FName ProfileSettingName ) const
 {
 	INT Result = INDEX_NONE;
 
@@ -182,7 +187,7 @@ INT UOnlinePlayerStorage::FindDefaultProfileMappingIndexByName( FName ProfileSet
 *
 * @return TRUE if the setting is id mapped, FALSE if it is a raw value
 */
-UBOOL UOnlinePlayerStorage::IsProfileSettingIdMapped(INT ProfileSettingId)
+UBOOL FOnlineProfileOwner::IsProfileSettingIdMapped(INT ProfileSettingId)
 {
 	// Search for the string setting id in the mappings and return its name
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -210,7 +215,11 @@ UBOOL UOnlinePlayerStorage::IsProfileSettingIdMapped(INT ProfileSettingId)
 *
 * @return true if found, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValue(INT ProfileSettingId,FString& Value,INT ValueMapID)
+UBOOL FOnlineProfileOwner::GetProfileSettingValue(INT ProfileSettingId,FString& Value
+#if !UE3_RETAIL_TD
+	,INT ValueMapID
+#endif
+	)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -228,16 +237,12 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValue(INT ProfileSettingId,FString&
 					if (MetaData.MappingType == PVMT_IdMapped)
 					{
 						INT ValueIndex;
-						// Use ValueMapID if one was passed in, else use the current value in the setting
-						if ( ValueMapID >= 0 )
-						{
+#if !UE3_RETAIL_TD
+						if (ValueMapID >= 0)
 							ValueIndex = ValueMapID;
-						}
 						else
-						{
-							// Read the index so we can find its name
+#endif
 							Setting.ProfileSetting.Data.GetData(ValueIndex);
-						}
 						// Now search for the value index mapping
 						for (INT Index3 = 0; Index3 < MetaData.ValueMappings.Num(); Index3++)
 						{
@@ -272,7 +277,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValue(INT ProfileSettingId,FString&
 *
 * @return the name of the value or NAME_None if not value mapped
 */
-FName UOnlinePlayerStorage::GetProfileSettingValueName(INT ProfileSettingId)
+FName FOnlineProfileOwner::GetProfileSettingValueName(INT ProfileSettingId)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -322,7 +327,7 @@ FName UOnlinePlayerStorage::GetProfileSettingValueName(INT ProfileSettingId)
 *
 * @return true if found and value mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValues(INT ProfileSettingId,TArray<FName>& Values)
+UBOOL FOnlineProfileOwner::GetProfileSettingValues(INT ProfileSettingId,TArray<FName>& Values)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -360,7 +365,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValues(INT ProfileSettingId,TArray<
 *
 * @return true if found, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValueByName(FName ProfileSettingName,
+UBOOL FOnlineProfileOwner::GetProfileSettingValueByName(FName ProfileSettingName,
 														   FString& Value)
 {
 	INT ProfileSettingId;
@@ -381,7 +386,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueByName(FName ProfileSettingNam
 *
 * @return true if the profile setting was found and the value was set, false otherwise
 */
-UBOOL UOnlinePlayerStorage::SetProfileSettingValueByName(FName ProfileSettingName,
+UBOOL FOnlineProfileOwner::SetProfileSettingValueByName(FName ProfileSettingName,
 														   const FString& NewValue)
 {
 	INT ProfileSettingId;
@@ -402,7 +407,7 @@ UBOOL UOnlinePlayerStorage::SetProfileSettingValueByName(FName ProfileSettingNam
 *
 * @return true if the profile setting was found and the value was set, false otherwise
 */
-UBOOL UOnlinePlayerStorage::SetProfileSettingValue(INT ProfileSettingId,
+UBOOL FOnlineProfileOwner::SetProfileSettingValue(INT ProfileSettingId,
 													 const FString& NewValue)
 {
 	// Search for the profile setting id in the mappings
@@ -455,7 +460,11 @@ UBOOL UOnlinePlayerStorage::SetProfileSettingValue(INT ProfileSettingId,
 *
 * @return true if the profile setting was found and id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValueId(INT ProfileSettingId,INT& ValueId,INT* ListIndex)
+UBOOL FOnlineProfileOwner::GetProfileSettingValueId(INT ProfileSettingId,INT& ValueId
+#if !UE3_RETAIL_TD
+	,INT* ListIndex
+#endif
+	)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -474,6 +483,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueId(INT ProfileSettingId,INT& V
 					{
 						Setting.ProfileSetting.Data.GetData(ValueId);
 
+#if !UE3_RETAIL_TD
 						// If a ListIndex is requested, look for it in the ValueMappings array
 						if ( ListIndex )
 						{
@@ -487,6 +497,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueId(INT ProfileSettingId,INT& V
 								}
 							}
 						}
+#endif
 						return TRUE;
 					}
 					else
@@ -510,7 +521,8 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueId(INT ProfileSettingId,INT& V
 * 
 * @return TRUE if the profile settings was found, FALSE if not 
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValueFromListIndex(INT ProfileSettingId, INT ListIndex, INT& Value)
+#if !UE3_RETAIL_TD
+UBOOL FOnlineProfileOwner::GetProfileSettingValueFromListIndex(INT ProfileSettingId, INT ListIndex, INT& Value)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -526,6 +538,8 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueFromListIndex(INT ProfileSetti
 	return FALSE;
 }
 
+#endif
+
 /**
 * Searches for the profile setting by id and gets the value index
 *
@@ -534,7 +548,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueFromListIndex(INT ProfileSetti
 *
 * @return true if the profile setting was found and not id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValueInt(INT ProfileSettingId,INT& Value)
+UBOOL FOnlineProfileOwner::GetProfileSettingValueInt(INT ProfileSettingId,INT& Value)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -574,7 +588,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueInt(INT ProfileSettingId,INT& 
 *
 * @return true if the profile setting was found and not id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingValueFloat(INT ProfileSettingId,FLOAT& Value)
+UBOOL FOnlineProfileOwner::GetProfileSettingValueFloat(INT ProfileSettingId,FLOAT& Value)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -615,7 +629,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingValueFloat(INT ProfileSettingId,FLO
 *
 * @return true if the profile setting was found and not id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::SetProfileSettingValueId(INT ProfileSettingId,INT Value)
+UBOOL FOnlineProfileOwner::SetProfileSettingValueId(INT ProfileSettingId,INT Value)
 {
 	// Search for the profile setting id in the mappings
 	for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
@@ -655,7 +669,7 @@ UBOOL UOnlinePlayerStorage::SetProfileSettingValueId(INT ProfileSettingId,INT Va
 *
 * @return true if the profile setting was found and not id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::SetProfileSettingValueInt(INT ProfileSettingId,INT Value)
+UBOOL FOnlineProfileOwner::SetProfileSettingValueInt(INT ProfileSettingId,INT Value)
 {
 	return SetProfileSettingTypedValue<INT>(ProfileSettingId,Value);
 }
@@ -668,7 +682,7 @@ UBOOL UOnlinePlayerStorage::SetProfileSettingValueInt(INT ProfileSettingId,INT V
 *
 * @return true if the profile setting was found and not id mapped, false otherwise
 */
-UBOOL UOnlinePlayerStorage::SetProfileSettingValueFloat(INT ProfileSettingId,FLOAT Value)
+UBOOL FOnlineProfileOwner::SetProfileSettingValueFloat(INT ProfileSettingId,FLOAT Value)
 {
 	return SetProfileSettingTypedValue<FLOAT>(ProfileSettingId,Value);
 }
@@ -681,7 +695,7 @@ UBOOL UOnlinePlayerStorage::SetProfileSettingValueFloat(INT ProfileSettingId,FLO
 *
 * @return TRUE if found, FALSE otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingMappingType(INT ProfileId,BYTE& OutType)
+UBOOL FOnlineProfileOwner::GetProfileSettingMappingType(INT ProfileId,BYTE& OutType)
 {
 	// Check for the property mapping
 	FSettingsPropertyPropertyMetaData* MetaData = FindProfileSettingMetaData(ProfileId);
@@ -701,7 +715,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingMappingType(INT ProfileId,BYTE& Out
  *
  * @return TRUE if found, FALSE otherwise
  */
-UBOOL UOnlinePlayerStorage::GetProfileSettingMappingIds(INT ProfileId,TArray<INT>& IDs)
+UBOOL FOnlineProfileOwner::GetProfileSettingMappingIds(INT ProfileId,TArray<INT>& IDs)
 {
 	// Check for the property mapping
 	FSettingsPropertyPropertyMetaData* MetaData = FindProfileSettingMetaData(ProfileId);
@@ -728,7 +742,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingMappingIds(INT ProfileId,TArray<INT
 *
 * @return TRUE if found and is a range property, FALSE otherwise
 */
-UBOOL UOnlinePlayerStorage::GetProfileSettingRange(INT ProfileId,FLOAT& OutMinValue,FLOAT& OutMaxValue,FLOAT& OutRangeIncrement,BYTE& bOutFormatAsInt)
+UBOOL FOnlineProfileOwner::GetProfileSettingRange(INT ProfileId,FLOAT& OutMinValue,FLOAT& OutMaxValue,FLOAT& OutRangeIncrement,BYTE& bOutFormatAsInt)
 {
 	UBOOL bFound = FALSE;
 	// Check for the property mapping
@@ -754,7 +768,7 @@ UBOOL UOnlinePlayerStorage::GetProfileSettingRange(INT ProfileId,FLOAT& OutMinVa
 *
 * @return TRUE if found and is a range property, FALSE otherwise
 */
-UBOOL UOnlinePlayerStorage::SetRangedProfileSettingValue(INT ProfileId,FLOAT NewValue)
+UBOOL FOnlineProfileOwner::SetRangedProfileSettingValue(INT ProfileId,FLOAT NewValue)
 {
 	UBOOL bFound = FALSE;
 	FLOAT MinValue, MaxValue, Increment;
@@ -801,7 +815,7 @@ UBOOL UOnlinePlayerStorage::SetRangedProfileSettingValue(INT ProfileId,FLOAT New
 *
 * @return TRUE if found and is a range property, FALSE otherwise
 */
-UBOOL UOnlinePlayerStorage::GetRangedProfileSettingValue(INT ProfileId,FLOAT& OutValue)
+UBOOL FOnlineProfileOwner::GetRangedProfileSettingValue(INT ProfileId,FLOAT& OutValue)
 {
 	// Get the profile setting that we are going to read
 	FOnlineProfileSetting* ProfileSetting = FindSetting(ProfileId);
@@ -833,7 +847,7 @@ UBOOL UOnlinePlayerStorage::GetRangedProfileSettingValue(INT ProfileId,FLOAT& Ou
 }
 
 /** Finalize the clean up process */
-void UOnlinePlayerStorage::FinishDestroy(void)
+void FOnlineProfileOwner::FinishDestroy(void)
 {
 	ProfileSettings.Empty();
 	Super::FinishDestroy();
@@ -844,7 +858,7 @@ void UOnlinePlayerStorage::FinishDestroy(void)
  *
  * @param SettingId the id to add to the array
  */
-void UOnlinePlayerStorage::AddSettingInt(INT SettingId)
+void FOnlineProfileOwner::AddSettingInt(INT SettingId)
 {
 	AddSettingTypedValue<INT>(SettingId);
 }
@@ -854,7 +868,7 @@ void UOnlinePlayerStorage::AddSettingInt(INT SettingId)
  *
  * @param SettingId the id to add to the array
  */
-void UOnlinePlayerStorage::AddSettingFloat(INT SettingId)
+void FOnlineProfileOwner::AddSettingFloat(INT SettingId)
 {
 	AddSettingTypedValue<FLOAT>(SettingId);
 }
@@ -862,18 +876,24 @@ void UOnlinePlayerStorage::AddSettingFloat(INT SettingId)
 /**
  * Sets all of the profile settings to their default values
  */
-void UOnlinePlayerStorage::SetToDefaults(void)
+#if !UE3_RETAIL_TD
+void FOnlineProfileOwner::SetToDefaults(void)
 {
 	ProfileSettings.Empty();
 	// Now append the version
 	AppendVersionToSettings();
 }
 
+#endif
+
 /**
  * Adds the version number to the read data if not present
  */
-void UOnlinePlayerStorage::AppendVersionToSettings(void)
+void FOnlineProfileOwner::AppendVersionToSettings(void)
 {
+#if UE3_RETAIL_TD
+	constexpr INT VersionSettingsId = PSI_ProfileVersionNum;
+#endif
 	UBOOL bFound = FALSE;
 	// Search the read ids for the version number
 	for (INT Index = 0; Index < ProfileSettings.Num(); Index++)
@@ -899,8 +919,11 @@ void UOnlinePlayerStorage::AppendVersionToSettings(void)
 }
 
 /** Returns the version number that was found in the profile read results */
-INT UOnlinePlayerStorage::GetVersionNumber(void)
+INT FOnlineProfileOwner::GetVersionNumber(void)
 {
+#if UE3_RETAIL_TD
+	constexpr INT VersionSettingsId = PSI_ProfileVersionNum;
+#endif
 	// Set to an invalid number
 	INT VerNum = -1;
 	// Search the read ids for the version number
@@ -918,8 +941,11 @@ INT UOnlinePlayerStorage::GetVersionNumber(void)
 }
 
 /** Sets the version number to the class default */
-void UOnlinePlayerStorage::SetDefaultVersionNumber(void)
+void FOnlineProfileOwner::SetDefaultVersionNumber(void)
 {
+#if UE3_RETAIL_TD
+	constexpr INT VersionSettingsId = PSI_ProfileVersionNum;
+#endif
 	// Search the read ids for the version number
 	for (INT Index = 0; Index < ProfileSettings.Num(); Index++)
 	{
@@ -939,7 +965,7 @@ void UOnlinePlayerStorage::SetDefaultVersionNumber(void)
  * @param NewCount the new number to use as the save count
  * @param ProfileSettings the array to search for the setting to update
  */
-void UOnlinePlayerStorage::SetProfileSaveCount(INT NewCount,TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId)
+void FOnlineProfileOwner::SetProfileSaveCount(INT NewCount,TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId)
 {
 	INT SaveCountIndex = -1;
 	// Search the read ids for the save count
@@ -972,7 +998,7 @@ void UOnlinePlayerStorage::SetProfileSaveCount(INT NewCount,TArray<FOnlineProfil
  *
  * @return the number of times the profile data has been saved
  */
-INT UOnlinePlayerStorage::GetProfileSaveCount(const TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId)
+INT FOnlineProfileOwner::GetProfileSaveCount(const TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId)
 {
 	// Set to an invalid number
 	INT SaveCount = -1;

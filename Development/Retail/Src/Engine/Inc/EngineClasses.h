@@ -18984,6 +18984,341 @@ struct OnlineProfileSettings_eventModifyAvailableProfileSettings_Parms
     {
     }
 };
+#if UE3_RETAIL_TD
+class UOnlineProfileSettings : public UObject
+{
+public:
+    INT VersionNumber;
+    TArrayNoInit<INT> ProfileSettingIds;
+    TArrayNoInit<FOnlineProfileSetting> ProfileSettings;
+    TArrayNoInit<FOnlineProfileSetting> DefaultSettings;
+    TArrayNoInit<FIdToStringMapping> OwnerMappings;
+    TArrayNoInit<FSettingsPropertyPropertyMetaData> ProfileMappings;
+    BYTE AsyncState;
+
+    virtual UBOOL GetProfileSettingId(FName ProfileSettingName,INT& ProfileSettingId);
+    virtual FName GetProfileSettingName(INT ProfileSettingId);
+    virtual FString GetProfileSettingColumnHeader(INT ProfileSettingId);
+    virtual UBOOL IsProfileSettingIdMapped(INT ProfileSettingId);
+    virtual UBOOL GetProfileSettingValue(INT ProfileSettingId,FString& Value);
+    virtual FName GetProfileSettingValueName(INT ProfileSettingId);
+    virtual UBOOL GetProfileSettingValues(INT ProfileSettingId,TArray<FName>& Values);
+    virtual UBOOL GetProfileSettingValueByName(FName ProfileSettingName,FString& Value);
+    virtual UBOOL SetProfileSettingValueByName(FName ProfileSettingName,const FString& NewValue);
+    virtual UBOOL SetProfileSettingValue(INT ProfileSettingId,const FString& NewValue);
+    virtual UBOOL GetProfileSettingValueId(INT ProfileSettingId,INT& ValueId);
+    virtual UBOOL GetProfileSettingValueInt(INT ProfileSettingId,INT& Value);
+    virtual UBOOL GetProfileSettingValueFloat(INT ProfileSettingId,FLOAT& Value);
+    virtual UBOOL SetProfileSettingValueId(INT ProfileSettingId,INT Value);
+    virtual UBOOL SetProfileSettingValueInt(INT ProfileSettingId,INT Value);
+    virtual UBOOL SetProfileSettingValueFloat(INT ProfileSettingId,FLOAT Value);
+    virtual void SetToDefaults();
+    virtual void AppendVersionToReadIds();
+    virtual void AppendVersionToSettings();
+    virtual INT GetVersionNumber();
+    virtual void SetDefaultVersionNumber();
+    virtual UBOOL GetProfileSettingMappingType(INT ProfileId,BYTE& OutType);
+    virtual UBOOL GetProfileSettingRange(INT ProfileId,FLOAT& OutMinValue,FLOAT& OutMaxValue,FLOAT& OutRangeIncrement,BYTE& bFormatAsInt);
+    virtual UBOOL SetRangedProfileSettingValue(INT ProfileId,FLOAT NewValue);
+    virtual UBOOL GetRangedProfileSettingValue(INT ProfileId,FLOAT& OutValue);
+    INT FindProfileSettingIndex(INT SettingId) const;
+    INT FindProfileMappingIndex(INT SettingId) const;
+    INT FindProfileMappingIndexByName(FName SettingName) const;
+    INT FindDefaultProfileMappingIndexByName(FName SettingName) const;
+    UBOOL GetProfileSettingMappingIds(INT ProfileId,TArray<INT>& Ids);
+    void AddSettingInt(INT SettingId);
+    void AddSettingFloat(INT SettingId);
+    void eventScriptSetToDefaults();
+
+    DECLARE_ABSTRACT_CLASS(UOnlineProfileSettings,UObject,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UOnlineProfileSettings)
+
+    DECLARE_FUNCTION(execGetProfileSettingId)
+    {
+        P_GET_NAME(ProfileSettingName);
+        P_GET_INT_REF(ProfileSettingId);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingId(ProfileSettingName,ProfileSettingId);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingName)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_FINISH;
+        *(FName*)Result=this->GetProfileSettingName(ProfileSettingId);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingColumnHeader)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_FINISH;
+        *(FString*)Result=this->GetProfileSettingColumnHeader(ProfileSettingId);
+    }
+    DECLARE_FUNCTION(execIsProfileSettingIdMapped)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_FINISH;
+        *(UBOOL*)Result=this->IsProfileSettingIdMapped(ProfileSettingId);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValue)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_STR_REF(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValue(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValueName)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_FINISH;
+        *(FName*)Result=this->GetProfileSettingValueName(ProfileSettingId);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValues)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_TARRAY_REF(FName,Values);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValues(ProfileSettingId,Values);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValueByName)
+    {
+        P_GET_NAME(ProfileSettingName);
+        P_GET_STR_REF(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValueByName(ProfileSettingName,Value);
+    }
+    DECLARE_FUNCTION(execSetProfileSettingValueByName)
+    {
+        P_GET_NAME(ProfileSettingName);
+        P_GET_STR_REF(NewValue);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetProfileSettingValueByName(ProfileSettingName,NewValue);
+    }
+    DECLARE_FUNCTION(execSetProfileSettingValue)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_STR_REF(NewValue);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetProfileSettingValue(ProfileSettingId,NewValue);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValueId)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_INT_REF(ValueId);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValueId(ProfileSettingId,ValueId);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValueInt)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_INT_REF(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValueInt(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingValueFloat)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_FLOAT_REF(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingValueFloat(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execSetProfileSettingValueId)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_INT(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetProfileSettingValueId(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execSetProfileSettingValueInt)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_INT(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetProfileSettingValueInt(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execSetProfileSettingValueFloat)
+    {
+        P_GET_INT(ProfileSettingId);
+        P_GET_FLOAT(Value);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetProfileSettingValueFloat(ProfileSettingId,Value);
+    }
+    DECLARE_FUNCTION(execSetToDefaults)
+    {
+        P_FINISH;
+        this->SetToDefaults();
+    }
+    DECLARE_FUNCTION(execAppendVersionToReadIds)
+    {
+        P_FINISH;
+        AppendVersionToReadIds();
+    }
+    DECLARE_FUNCTION(execAppendVersionToSettings)
+    {
+        P_FINISH;
+        this->AppendVersionToSettings();
+    }
+    DECLARE_FUNCTION(execGetVersionNumber)
+    {
+        P_FINISH;
+        *(INT*)Result=this->GetVersionNumber();
+    }
+    DECLARE_FUNCTION(execSetDefaultVersionNumber)
+    {
+        P_FINISH;
+        this->SetDefaultVersionNumber();
+    }
+    DECLARE_FUNCTION(execGetProfileSettingMappingType)
+    {
+        P_GET_INT(ProfileId);
+        P_GET_BYTE_REF(OutType);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingMappingType(ProfileId,OutType);
+    }
+    DECLARE_FUNCTION(execGetProfileSettingRange)
+    {
+        P_GET_INT(ProfileId);
+        P_GET_FLOAT_REF(OutMinValue);
+        P_GET_FLOAT_REF(OutMaxValue);
+        P_GET_FLOAT_REF(RangeIncrement);
+        P_GET_BYTE_REF(bFormatAsInt);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetProfileSettingRange(ProfileId,OutMinValue,OutMaxValue,RangeIncrement,bFormatAsInt);
+    }
+    DECLARE_FUNCTION(execSetRangedProfileSettingValue)
+    {
+        P_GET_INT(ProfileId);
+        P_GET_FLOAT(NewValue);
+        P_FINISH;
+        *(UBOOL*)Result=this->SetRangedProfileSettingValue(ProfileId,NewValue);
+    }
+    DECLARE_FUNCTION(execGetRangedProfileSettingValue)
+    {
+        P_GET_INT(ProfileId);
+        P_GET_FLOAT_REF(OutValue);
+        P_FINISH;
+        *(UBOOL*)Result=this->GetRangedProfileSettingValue(ProfileId,OutValue);
+    }
+
+    FORCEINLINE FOnlineProfileSetting* FindSetting(INT SettingId)
+	{
+		for (INT ProfileIndex = 0; ProfileIndex < ProfileSettings.Num(); ++ProfileIndex)
+		{
+			FOnlineProfileSetting& Setting = ProfileSettings(ProfileIndex);
+			if (Setting.ProfileSetting.PropertyId == SettingId)
+			{
+				return &Setting;
+			}
+		}
+		return NULL;
+	}
+
+	/**
+	 * Finds the specified property's meta data
+	 *
+	 * @param PropertyId id of the property to search the meta data for
+	 *
+	 * @return pointer to the property meta data or NULL if not found
+	 */
+	FORCEINLINE FSettingsPropertyPropertyMetaData* FindProfileSettingMetaData(INT ProfileId)
+	{
+		for (INT MetaDataIndex = 0; MetaDataIndex < ProfileMappings.Num(); MetaDataIndex++)
+		{
+			FSettingsPropertyPropertyMetaData& MetaData = ProfileMappings(MetaDataIndex);
+			if (MetaData.Id == ProfileId)
+			{
+				return &MetaData;
+			}
+		}
+		return NULL;
+	}
+
+	/**
+	 * Searches for the profile setting by id and sets the value
+	 *
+	 * @param ProfileSettingId the id of the profile setting to return
+	 * @param Value the new value of the setting
+	 *
+	 * @return true if the profile setting was found and not id mapped, false otherwise
+	 */
+	template<typename TYPE>
+	FORCEINLINE UBOOL SetProfileSettingTypedValue(INT ProfileSettingId,TYPE Value)
+	{
+		// Search for the profile setting id in the mappings
+		for (INT Index = 0; Index < ProfileMappings.Num(); Index++)
+		{
+			const FSettingsPropertyPropertyMetaData& MetaData = ProfileMappings(Index);
+			if (MetaData.Id == ProfileSettingId)
+			{
+				// Find the profile setting that matches this id
+				for (INT Index2 = 0; Index2 < ProfileSettings.Num(); Index2++)
+				{
+					FOnlineProfileSetting& Setting = ProfileSettings(Index2);
+					if (Setting.ProfileSetting.PropertyId == ProfileSettingId)
+					{
+						// If this is a raw value, then read it
+						if (MetaData.MappingType == PVMT_RawValue)
+						{
+							Setting.ProfileSetting.Data.SetData(Value);
+							return TRUE;
+						}
+						else
+						{
+							return FALSE;
+						}
+					}
+				}
+			}
+		}
+		return FALSE;
+	}
+
+
+	/**
+	 * Searches for the profile setting by id and sets the value
+	 *
+	 * @param ProfileSettingId the id of the profile setting to return
+	 * @param Value the new value of the setting
+	 *
+	 * @return true if the profile setting was found and not id mapped, false otherwise
+	 */
+	template<typename TYPE>
+	FORCEINLINE void AddSettingTypedValue(INT ProfileSettingId)
+	{
+		// Don't add if it already exists
+		if (FindSetting(ProfileSettingId) == NULL)
+		{
+			TYPE Type = 0;
+			// Construct an zeroed setting of the right type
+			FOnlineProfileSetting Setting(EC_EventParm);
+			Setting.Owner = OPPO_Game;
+			Setting.ProfileSetting.PropertyId = ProfileSettingId;
+			Setting.ProfileSetting.Data.SetData(Type);
+			// Now add this to the array
+			ProfileSettings.AddItem(Setting);
+		}
+	}
+
+	/** Finalize the clean up process */
+	virtual void FinishDestroy(void);
+
+	/**
+	 * Increments the number of times this profile has been saved
+	 *
+	 * @param NewCount the new number to use as the save count
+	 * @param ProfileSettings the array to search for the setting to update
+	 */
+	static void SetProfileSaveCount(INT NewCount,TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId);
+
+	/**
+	 * Reads the number of times this profile has been saved
+	 *
+	 * @param ProfileSettings the array to search for the value
+	 *
+	 * @return the number of times the profile data has been saved
+	 */
+	static INT GetProfileSaveCount(const TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId);
+};
+
+#else
 class UOnlineProfileSettings : public UOnlinePlayerStorage
 {
 public:
@@ -19049,6 +19384,8 @@ struct FIdToStatKeyMapping
     INT StatId;
     FStringNoInit StatKey;
 };
+
+#endif
 
 class UOnlineStats : public UObject
 {

@@ -6,6 +6,70 @@
 
 IMPLEMENT_CLASS(UOnlineProfileSettings);
 
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+
+static_assert(sizeof(FOnlineProfileSetting) == 0x18);
+static_assert(sizeof(UOnlineProfileSettings) == 0x80);
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
+static_assert(offsetof(UOnlineProfileSettings, ProfileSettings) == 0x4c);
+static_assert(offsetof(UOnlineProfileSettings, DefaultSettings) == 0x58);
+static_assert(offsetof(UOnlineProfileSettings, AsyncState) == 0x7c);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
+void UOnlineProfileSettings::eventScriptSetToDefaults()
+{
+	static const FName Callback(TEXT("ScriptSetToDefaults"));
+	ProcessEvent(FindFunctionChecked(Callback), NULL);
+}
+
+void InitializeRetailOnlineProfileSettingsRegistrant(INT& Lookup)
+{
+	UOnlineProfileSettings::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, [](const TCHAR* Name) -> const Native*
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Entries[] = {
+#define UE3_PROFILE_NATIVE(Method) { TEXT("intUOnlineProfileSettingsexec" #Method), static_cast<Native>(&UOnlineProfileSettings::exec##Method) }
+			UE3_PROFILE_NATIVE(GetRangedProfileSettingValue),
+			UE3_PROFILE_NATIVE(SetRangedProfileSettingValue),
+			UE3_PROFILE_NATIVE(GetProfileSettingRange),
+			UE3_PROFILE_NATIVE(GetProfileSettingMappingType),
+			UE3_PROFILE_NATIVE(SetDefaultVersionNumber),
+			UE3_PROFILE_NATIVE(GetVersionNumber),
+			UE3_PROFILE_NATIVE(AppendVersionToSettings),
+			UE3_PROFILE_NATIVE(AppendVersionToReadIds),
+			UE3_PROFILE_NATIVE(SetToDefaults),
+			UE3_PROFILE_NATIVE(SetProfileSettingValueFloat),
+			UE3_PROFILE_NATIVE(SetProfileSettingValueInt),
+			UE3_PROFILE_NATIVE(SetProfileSettingValueId),
+			UE3_PROFILE_NATIVE(GetProfileSettingValueFloat),
+			UE3_PROFILE_NATIVE(GetProfileSettingValueInt),
+			UE3_PROFILE_NATIVE(GetProfileSettingValueId),
+			UE3_PROFILE_NATIVE(SetProfileSettingValue),
+			UE3_PROFILE_NATIVE(SetProfileSettingValueByName),
+			UE3_PROFILE_NATIVE(GetProfileSettingValueByName),
+			UE3_PROFILE_NATIVE(GetProfileSettingValues),
+			UE3_PROFILE_NATIVE(GetProfileSettingValueName),
+			UE3_PROFILE_NATIVE(GetProfileSettingValue),
+			UE3_PROFILE_NATIVE(IsProfileSettingIdMapped),
+			UE3_PROFILE_NATIVE(GetProfileSettingColumnHeader),
+			UE3_PROFILE_NATIVE(GetProfileSettingName),
+			UE3_PROFILE_NATIVE(GetProfileSettingId),
+#undef UE3_PROFILE_NATIVE
+		};
+		for (const auto& Entry : Entries)
+			if (appStrcmp(Name, Entry.Name) == 0)
+				return &Entry.Callback;
+		return NULL;
+	});
+}
+#endif
+
 
 /**
  * Sets all of the profile settings to their default values
@@ -23,6 +87,9 @@ void UOnlineProfileSettings::SetToDefaults(void)
 	}
 	// Now append the version
 	AppendVersionToSettings();
+#if UE3_RETAIL_TD
+	eventScriptSetToDefaults();
+#endif
 }
 
 /**
@@ -47,6 +114,7 @@ void UOnlineProfileSettings::AppendVersionToReadIds(void)
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Searches for the profile setting by id and gets the default value index
  *
@@ -176,3 +244,4 @@ UBOOL UOnlineProfileSettings::GetProfileSettingDefaultFloat(INT ProfileSettingId
 }
 
 
+#endif

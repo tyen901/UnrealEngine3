@@ -272,7 +272,11 @@ class UUIDataProvider_OnlinePlayerDataBase : public UUIDataProvider
 {
 public:
     //## BEGIN PROPS UIDataProvider_OnlinePlayerDataBase
+#if UE3_RETAIL_TD
+    ULocalPlayer* Player;
+#else
     INT PlayerControllerId;
+#endif
     //## END PROPS UIDataProvider_OnlinePlayerDataBase
 
     void eventOnUnregister()
@@ -418,6 +422,20 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlinePlayerStorage)
 };
 
+#if UE3_RETAIL_TD
+class UUIDataProvider_OnlineProfileSettings : public UUIDataProvider_OnlinePlayerDataBase
+{
+public:
+    UOnlineProfileSettings* Profile;
+    FName ProviderName;
+    BITFIELD bWasErrorLastRead : 1;
+    SCRIPT_ALIGN;
+    TArrayNoInit<class UUIDataProvider_OnlineProfileSettingsArray*> ProfileSettingsArrayProvider;
+
+    DECLARE_CLASS(UUIDataProvider_OnlineProfileSettings,UUIDataProvider_OnlinePlayerDataBase,CLASS_Transient|CLASS_Config,Engine)
+    NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineProfileSettings)
+};
+#else
 class UUIDataProvider_OnlineProfileSettings : public UUIDataProvider_OnlinePlayerStorage
 {
 public:
@@ -427,6 +445,8 @@ public:
     DECLARE_CLASS(UUIDataProvider_OnlineProfileSettings,UUIDataProvider_OnlinePlayerStorage,0|CLASS_Transient|CLASS_Config,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_OnlineProfileSettings)
 };
+
+#endif
 
 class UUIDataProvider_PlayerAchievements : public UUIDataProvider_OnlinePlayerDataBase
 {
@@ -1226,9 +1246,33 @@ struct UIDataStore_OnlinePlayerData_eventOnRegister_Parms
     }
 };
 class UUIDataStore_OnlinePlayerData : public UUIDataStore_Remote
+#if UE3_RETAIL_TD
+    , public IUIListElementProvider
+#endif
 {
 public:
     //## BEGIN PROPS UIDataStore_OnlinePlayerData
+#if UE3_RETAIL_TD
+    class UUIDataProvider_OnlineFriends* FriendsProvider;
+    class UUIDataProvider_OnlinePlayers* PlayersProvider;
+    class UUIDataProvider_OnlineClanMates* ClanMatesProvider;
+    ULocalPlayer* Player;
+    FStringNoInit PlayerNick;
+    INT NumNewDownloads;
+    INT NumTotalDownloads;
+    FStringNoInit ProfileSettingsClassName;
+    UClass* ProfileSettingsClass;
+    UUIDataProvider_OnlineProfileSettings* ProfileProvider;
+    class UUIDataProvider_OnlineFriendMessages* FriendMessagesProvider;
+    FStringNoInit FriendsProviderClassName;
+    UClass* FriendsProviderClass;
+    FStringNoInit PlayersProviderClassName;
+    UClass* PlayersProviderClass;
+    FStringNoInit ClanMatesProviderClassName;
+    UClass* ClanMatesProviderClass;
+    FStringNoInit FriendMessagesProviderClassName;
+    UClass* FriendMessagesProviderClass;
+#else
     class UUIDataProvider_OnlineFriends* FriendsProvider;
     INT PlayerControllerId;
     FStringNoInit PlayerNick;
@@ -1253,8 +1297,17 @@ public:
     FStringNoInit PartyChatProviderClassName;
     class UClass* PartyChatProviderClass;
     class UUIDataProvider_OnlinePartyChatList* PartyChatProvider;
+#endif
     //## END PROPS UIDataStore_OnlinePlayerData
 
+#if UE3_RETAIL_TD
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+#else
     class UOnlinePlayerStorage* eventGetCachedPlayerStorage(INT ControllerId)
     {
         UIDataStore_OnlinePlayerData_eventGetCachedPlayerStorage_Parms Parms(EC_EventParm);
@@ -1263,6 +1316,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_GetCachedPlayerStorage),&Parms);
         return Parms.ReturnValue;
     }
+#endif
     class UOnlineProfileSettings* eventGetCachedPlayerProfile(INT ControllerId)
     {
         UIDataStore_OnlinePlayerData_eventGetCachedPlayerProfile_Parms Parms(EC_EventParm);
