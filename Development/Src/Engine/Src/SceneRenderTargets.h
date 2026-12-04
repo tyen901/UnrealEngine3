@@ -353,6 +353,12 @@ public:
 	/** Resolves the approprate shadow depth cube map and restores default state. */
 	void FinishRenderingCubeShadowDepth(INT ShadowResolution, const FResolveParams& ResolveParams = FResolveParams());
 
+#if UE3_RETAIL_TD
+	/** Bind scene depth/stencil with the attenuation surface serving as its color target. */
+	void BeginRenderingShadowStencil();
+	void FinishRenderingShadowStencil();
+#endif
+
 	void BeginRenderingLightAttenuation(UBOOL bUseTexture0 = TRUE);
 	void FinishRenderingLightAttenuation(UBOOL bUseTexture0 = TRUE);
 

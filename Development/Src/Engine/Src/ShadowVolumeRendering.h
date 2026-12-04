@@ -28,7 +28,12 @@ class FLightSceneInfo;
 class FStencilShadowVolumeDrawer : public FShadowVolumeDrawInterface
 {
 public:
+#if UE3_RETAIL_TD
+	explicit FStencilShadowVolumeDrawer(const FLightSceneInfo& InLight);
+	void BeginView(const FSceneView& View);
+#else
 	FStencilShadowVolumeDrawer(const FSceneView& InView, const FLightSceneInfo& InLight);
+#endif
 	~FStencilShadowVolumeDrawer();
 
 	virtual void DrawVolume(const FVertexBuffer& Vertices, const TArray<WORD>& Indices,
@@ -41,7 +46,9 @@ public:
 private:
 	void PrepareVolume(const FMatrix& LocalToWorld);
 
+#if !UE3_RETAIL_TD
 	const FSceneView& View;
+#endif
 	const FLightSceneInfo& Light;
 	UBOOL bDrawn;
 };

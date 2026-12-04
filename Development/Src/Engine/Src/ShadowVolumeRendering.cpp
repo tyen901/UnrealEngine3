@@ -10,6 +10,11 @@
 #include "SceneFilterRendering.h"
 #include "ShadowVolumeRendering.h"
 #include "LocalShadowVertexFactory.h"
+#if UE3_RETAIL_TD
+#include "BranchingPCFShadowRendering.h"
+#include "LightRendering.h"
+#include "PointLightSceneInfo.h"
+#endif
 
 static UBOOL GAllowShadowVolumes = TRUE;
 
@@ -143,7 +148,18 @@ private:
 };
 
 static const INT ShadowVolumeShaderPackageVersion = 502;
-IMPLEMENT_SHADER_TYPE(,FShadowVolumeVertexShader,TEXT("ShadowVolumeVertexShader"),TEXT("Main"),SF_Vertex,ShadowVolumeShaderPackageVersion,0);
+#if UE3_RETAIL_TD
+// The stock registration macro raises the package floor to UE3.10897's cache version.
+#define IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(TemplatePrefix, ShaderClass, Source, Frequency) \
+	TemplatePrefix ShaderClass::ShaderMetaType ShaderClass::StaticType( \
+		TEXT(#ShaderClass), TEXT(Source), TEXT("Main"), Frequency, ShadowVolumeShaderPackageVersion, 40, \
+		ShaderClass::ConstructSerializedInstance, ShaderClass::ConstructCompiledInstance, \
+		ShaderClass::ModifyCompilationEnvironment, ShaderClass::ShouldCache);
+
+IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(, FShadowVolumeVertexShader, "ShadowVolumeVertexShader", SF_Vertex);
+#else
+IMPLEMENT_SHADER_TYPE(, FShadowVolumeVertexShader, TEXT("ShadowVolumeVertexShader"), TEXT("Main"), SF_Vertex, ShadowVolumeShaderPackageVersion, 0);
+#endif
 
 class FShadowVolumeVertexDeclaration : public FRenderResource
 {
@@ -167,27 +183,55 @@ public:
 static TGlobalResource<FShadowVolumeVertexDeclaration> GShadowVolumeVertexDeclaration;
 static FGlobalBoundShaderState GShadowVolumeBoundShaderState;
 
+#if UE3_RETAIL_TD
+FStencilShadowVolumeDrawer::FStencilShadowVolumeDrawer(const FLightSceneInfo& InLight)
+	: Light(InLight)
+	, bDrawn(FALSE)
+{
+}
+
+void FStencilShadowVolumeDrawer::BeginView(const FSceneView& View)
+{
+	GSceneRenderTargets.BeginRenderingShadowStencil();
+	RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.0f,
+		View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.0f);
+	RHISetViewParametersWithOverrides(View, View.ViewProjectionMatrix, View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
+	Light.SetScissorRect(&View);
+}
+#else
 FStencilShadowVolumeDrawer::FStencilShadowVolumeDrawer(const FSceneView& InView, const FLightSceneInfo& InLight)
 	: View(InView)
 	, Light(InLight)
 	, bDrawn(FALSE)
 {
 }
+#endif
 
 FStencilShadowVolumeDrawer::~FStencilShadowVolumeDrawer()
 {
 	if (bDrawn)
 	{
+#if UE3_RETAIL_TD
+		RHISetDepthState(TStaticDepthState<TRUE, CF_LessEqual>::GetRHI());
+#endif
 		RHISetColorWriteEnable(TRUE);
 		RHISetStencilState(TStaticStencilState<>::GetRHI());
+#if UE3_RETAIL_TD
+		RHISetRasterizerState(TStaticRasterizerState<FM_Solid, CM_None>::GetRHI());
+#else
 		RHISetScissorRect(FALSE, 0, 0, 0, 0);
+#endif
 	}
+#if UE3_RETAIL_TD
+	GSceneRenderTargets.FinishRenderingShadowStencil();
+#endif
 }
 
 void FStencilShadowVolumeDrawer::PrepareVolume(const FMatrix& LocalToWorld)
 {
 	if (!bDrawn)
 	{
+#if !UE3_RETAIL_TD
 		GSceneRenderTargets.BeginRenderingLightAttenuation();
 		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
 			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
@@ -195,6 +239,7 @@ void FStencilShadowVolumeDrawer::PrepareVolume(const FMatrix& LocalToWorld)
 			View.DiffuseOverrideParameter, View.SpecularOverrideParameter);
 		Light.SetScissorRect(&View);
 		RHISetColorWriteEnable(FALSE);
+#endif
 		RHISetDepthState(TStaticDepthState<FALSE,CF_Less>::GetRHI());
 		RHISetRasterizerState(TStaticRasterizerState<FM_Solid,CM_None>::GetRHI());
 		bDrawn = TRUE;
@@ -281,7 +326,7 @@ UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPG
 	const FLOAT LightRadius = bRadialLight ? Light.GetRadius() : 0.0f;
 	const UBOOL bLightRadiusEligible = LightRadius == 0.0f || LightRadius > GEngine->ShadowVolumeLightRadiusThreshold;
 
-	UBOOL bStencilDirty = FALSE;
+	FStencilShadowVolumeDrawer Drawer(Light);
 	for (INT ViewIndex = 0; ViewIndex < Views.Num(); ++ViewIndex)
 	{
 		const FViewInfo& View = Views(ViewIndex);
@@ -291,7 +336,7 @@ UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPG
 		}
 
 		const FLOAT ProjectionScale = Max(0.5f * View.ProjectionMatrix.M[0][0], 0.5f * View.ProjectionMatrix.M[1][1]);
-		FStencilShadowVolumeDrawer Drawer(View, Light);
+		Drawer.BeginView(View);
 		for (const FLightPrimitiveInteraction* Interaction = Light.DynamicPrimitiveList; Interaction; Interaction = Interaction->GetNextPrimitive())
 		{
 			if (!Interaction->CastsShadowVolume() || Interaction->CastsProjectedShadow())
@@ -317,9 +362,9 @@ UBOOL FSceneRenderer::RenderShadowVolumes(const FLightSceneInfo& Light, UINT DPG
 				Primitive.Proxy->DiscardShadowVolume(Light);
 			}
 		}
-		bStencilDirty |= Drawer.HasDrawn();
+		RHISetScissorRect(FALSE, 0, 0, 0, 0);
 	}
-	return bStencilDirty;
+	return Drawer.HasDrawn();
 }
 
 class FModShadowVolumeVertexShader : public FGlobalShader
@@ -334,7 +379,7 @@ public:
 	static UBOOL ShouldCache(EShaderPlatform Platform) { return TRUE; }
 };
 
-IMPLEMENT_SHADER_TYPE(, FModShadowVolumeVertexShader, TEXT("ModShadowVolumeVertexShader"), TEXT("Main"), SF_Vertex, ShadowVolumeShaderPackageVersion, 0);
+IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(, FModShadowVolumeVertexShader, "ModShadowVolumeVertexShader", SF_Vertex);
 
 template<ELightComponentType LightType>
 class TModShadowVolumePixelShader : public FGlobalShader
@@ -390,27 +435,27 @@ public:
 		SceneTextures.SetRetail(&View, this);
 		const FPixelShaderRHIParamRef PixelShader = GetPixelShader();
 		SetPixelShaderValue(PixelShader, ShadowModulateColor, Light.ModShadowColor);
-		if (LightType != LightType_Directional)
-		{
-			const FMatrix ScreenToWorldMatrix(
-				FPlane(1, 0, 0, 0),
-				FPlane(0, 1, 0, 0),
-				FPlane(0, 0, 1.0f - Z_PRECISION, 1),
-				FPlane(0, 0, -View.NearClippingDistance * (1.0f - Z_PRECISION), 0));
-			SetPixelShaderValue(PixelShader, ScreenToWorld, ScreenToWorldMatrix * View.InvViewProjectionMatrix);
+		const FMatrix ScreenToWorldMatrix(
+			FPlane(1, 0, 0, 0),
+			FPlane(0, 1, 0, 0),
+			FPlane(0, 0, 1.0f - Z_PRECISION, 1),
+			FPlane(0, 0, -View.NearClippingDistance * (1.0f - Z_PRECISION), 0));
+		SetPixelShaderValue(PixelShader, ScreenToWorld, ScreenToWorldMatrix * View.InvViewProjectionMatrix);
 
-			FVector4 PositionAndInvRadius;
-			FVector4 ColorAndFalloffExponent;
+		if constexpr (LightType != LightType_Directional)
+		{
+			const FPointLightSceneInfoBase& Point = *Light.GetPointLightInfo();
+			SetPixelShaderValue(PixelShader, LightPosition, FVector4(FVector(Point.GetPosition()), 1.0f / Point.Radius));
+			SetPixelShaderValue(PixelShader, FalloffExponent, Point.ShadowFalloffExponent);
+		}
+		if constexpr (LightType == LightType_Spot)
+		{
+			FVector4 PositionAndInvRadius, ColorAndFalloffExponent;
 			FVector Direction;
 			FVector2D Angles;
 			Light.GetParameters(PositionAndInvRadius, ColorAndFalloffExponent, Direction, Angles);
-			SetPixelShaderValue(PixelShader, LightPosition, PositionAndInvRadius);
-			SetPixelShaderValue(PixelShader, FalloffExponent, ColorAndFalloffExponent.W);
-			if (LightType == LightType_Spot)
-			{
-				SetPixelShaderValue(PixelShader, SpotDirection, Light.GetDirection());
-				SetPixelShaderValue(PixelShader, SpotAngles, Angles);
-			}
+			SetPixelShaderValue(PixelShader, SpotDirection, Light.GetDirection());
+			SetPixelShaderValue(PixelShader, SpotAngles, Angles);
 		}
 	}
 
@@ -428,9 +473,11 @@ typedef TModShadowVolumePixelShader<LightType_Directional> TModShadowVolumePixel
 typedef TModShadowVolumePixelShader<LightType_Point> TModShadowVolumePixelShaderFPointLightPolicy;
 typedef TModShadowVolumePixelShader<LightType_Spot> TModShadowVolumePixelShaderFSpotLightPolicy;
 
-IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFDirectionalLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
-IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFPointLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
-IMPLEMENT_SHADER_TYPE(template<>, TModShadowVolumePixelShaderFSpotLightPolicy, TEXT("ModShadowVolumePixelShader"), TEXT("Main"), SF_Pixel, ShadowVolumeShaderPackageVersion, 0);
+IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(template<>, TModShadowVolumePixelShaderFDirectionalLightPolicy, "ModShadowVolumePixelShader", SF_Pixel);
+IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(template<>, TModShadowVolumePixelShaderFPointLightPolicy, "ModShadowVolumePixelShader", SF_Pixel);
+IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER(template<>, TModShadowVolumePixelShaderFSpotLightPolicy, "ModShadowVolumePixelShader", SF_Pixel);
+
+#undef IMPLEMENT_RETAIL_SHADOW_VOLUME_SHADER
 
 template<ELightComponentType LightType>
 static void DrawModulatedShadowVolumeQuad(const FViewInfo& View, const FLightSceneInfo& Light)

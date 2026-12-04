@@ -1169,6 +1169,19 @@ void FSceneRenderTargets::FinishRenderingCubeShadowDepth(INT ShadowResolution, c
 	RHISetColorWriteEnable(TRUE);
 }
 
+#if UE3_RETAIL_TD
+void FSceneRenderTargets::BeginRenderingShadowStencil()
+{
+	BeginRenderingLightAttenuation();
+	RHISetColorWriteEnable(FALSE);
+}
+
+void FSceneRenderTargets::FinishRenderingShadowStencil()
+{
+	RHISetColorWriteEnable(TRUE);
+}
+#endif
+
 void FSceneRenderTargets::BeginRenderingLightAttenuation(UBOOL bUseTexture0)
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("BeginRenderingLightAttenuation%u"),bUseTexture0 ? 0 : 1);

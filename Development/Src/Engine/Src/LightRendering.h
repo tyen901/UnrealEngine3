@@ -651,7 +651,7 @@ public:
 				LightAttenuationTextureParameter,
 				TStaticSamplerState<SF_Point,AM_Wrap,AM_Wrap,AM_Wrap>::GetRHI(),
 #if UE3_RETAIL_TD
-				GSceneRenderTargets.GetEffectiveLightAttenuationTexture(bReceiveDynamicShadows, TRUE)
+				GSceneRenderTargets.GetEffectiveLightAttenuationTexture(TRUE, TRUE)
 #else
 				bUseTranslucencyLightAttenuation ? (const FTextureRHIRef&)GSceneRenderTargets.GetTranslucencyDominantLightAttenuationTexture() : GSceneRenderTargets.GetEffectiveLightAttenuationTexture(TRUE, TRUE)
 #endif

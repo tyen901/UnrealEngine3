@@ -289,10 +289,9 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL)
 
 		if (bStencilDirty)
 		{
-			GSceneRenderTargets.BeginRenderingLightAttenuation();
-			RHISetColorWriteEnable(FALSE);
+			GSceneRenderTargets.BeginRenderingShadowStencil();
 			RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
-			RHISetColorWriteEnable(TRUE);
+			GSceneRenderTargets.FinishRenderingShadowStencil();
 		}
 	}
 
@@ -966,9 +965,6 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 	UBOOL bSceneColorDirty = FALSE;
 	SCOPED_DRAW_EVENT(EventRenderModShadow)(DEC_SCENE_ITEMS,TEXT("ModShadow"));
 
-	// Render modulated projected shadows to scene color buffer.
-	GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
-	
 #if UE3_RETAIL_TD
 	for (INT LightIndex = 0; LightIndex < VisibleShadowCastingLightInfos.Num(); ++LightIndex)
 	{
@@ -979,15 +975,26 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 		}
 
 		const UBOOL bDrawStencilVolumes = CheckForShadowVolumes(Light, DPGIndex);
+		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
 		bSceneColorDirty |= RenderProjectedShadows(&Light, DPGIndex);
-		if (bDrawStencilVolumes && RenderShadowVolumes(Light, DPGIndex))
+		GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+
+		if (bDrawStencilVolumes)
 		{
+			const UBOOL bStencilDirty = RenderShadowVolumes(Light, DPGIndex);
+			// An eligible view binds the stencil target even if no caster submits geometry.
 			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
-			bSceneColorDirty |= RenderModulatedShadowVolumes(Light);
-			RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
+			if (bStencilDirty)
+			{
+				bSceneColorDirty |= RenderModulatedShadowVolumes(Light);
+				GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+			}
 		}
 	}
 #else
+	// Render modulated projected shadows to scene color buffer.
+	GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
+
 	// Draw each light.
 	for(INT LightIndex=0; LightIndex<VisibleShadowCastingLightInfos.Num(); LightIndex++ )
 	{
@@ -1002,10 +1009,10 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 		{
 			bSceneColorDirty |= RenderProjectedShadows( LightSceneInfo, DPGIndex, FALSE );
 		}
-	}	
+	}
 
-#endif
 	GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
+#endif
 	return bSceneColorDirty;
 }
 
