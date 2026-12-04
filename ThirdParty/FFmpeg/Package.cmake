@@ -1,3 +1,6 @@
+set(UE3_FFMPEG_ARCHIVE "ffmpeg-7.1.6-win32.zip")
+set(UE3_FFMPEG_SHA256 "3b1f4dae39cac563c95a59f98c2e2766955a98d8a866a2a916bcd00ea9d35fb2")
+set(UE3_FFMPEG_RELEASE "https://github.com/tyen901/UnrealEngine3/releases/download/deps-ffmpeg-7.1.6-win32-r1")
 set(UE3_FFMPEG_COMPONENTS avformat:61 avcodec:61 avutil:59 swresample:5)
 
 function(ue3_ffmpeg_files root libraries binaries)
@@ -12,4 +15,16 @@ function(ue3_ffmpeg_files root libraries binaries)
     endforeach()
     set(${libraries} "${libs}" PARENT_SCOPE)
     set(${binaries} "${dlls}" PARENT_SCOPE)
+endfunction()
+
+function(ue3_ffmpeg_missing root out)
+    ue3_ffmpeg_files("${root}" libraries binaries)
+    set(missing)
+    foreach(path IN ITEMS ${libraries} ${binaries} "${root}/include/libavformat/avformat.h"
+            "${root}/Source/ffmpeg-7.1.6.tar.xz" "${root}/COPYING.LGPLv2.1" "${root}/LICENSE.md")
+        if(NOT EXISTS "${path}" OR IS_DIRECTORY "${path}")
+            list(APPEND missing "${path}")
+        endif()
+    endforeach()
+    set(${out} "${missing}" PARENT_SCOPE)
 endfunction()
