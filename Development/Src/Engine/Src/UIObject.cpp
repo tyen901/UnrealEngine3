@@ -68,6 +68,24 @@ UBOOL IsCompatibleStyle(const UUIStyle* Style, UClass* RequiredStyleClass)
 		(!RequiredStyleClass || Style->StyleDataClass->IsChildOf(RequiredStyleClass));
 }
 
+const FName& GetDefaultImageStyleName()
+{
+	static const FName Name(TEXT("DefaultImageStyle"));
+	return Name;
+}
+
+const FName& GetDefaultTextStyleName()
+{
+	static const FName Name(TEXT("DefaultTextStyle"));
+	return Name;
+}
+
+const FName& GetDefaultComboStyleName()
+{
+	static const FName Name(TEXT("DefaultComboStyle"));
+	return Name;
+}
+
 using FStylePropertyMap = TMultiMap<FName, FUIStyleReference*>;
 
 FName GetStylePropertyTag(FName ResolverTag, const UProperty* Property)
@@ -141,21 +159,37 @@ FName FUIStyleReference::GetDefaultStyleTag(const UUISkin* Skin) const
 	{
 		if (RequiredStyleClass->IsChildOf(UUIStyle_Text::StaticClass()))
 		{
-			static const FName DefaultTextStyle(TEXT("DefaultTextStyle"));
-			return DefaultTextStyle;
+			return GetDefaultTextStyleName();
 		}
 		if (RequiredStyleClass->IsChildOf(UUIStyle_Image::StaticClass()))
 		{
-			static const FName DefaultImageStyle(TEXT("DefaultImageStyle"));
-			return DefaultImageStyle;
+			return GetDefaultImageStyleName();
 		}
 		if (RequiredStyleClass->IsChildOf(UUIStyle_Combo::StaticClass()))
 		{
-			static const FName DefaultComboStyle(TEXT("DefaultComboStyle"));
-			return DefaultComboStyle;
+			return GetDefaultComboStyleName();
 		}
 	}
 	return NAME_None;
+}
+
+UBOOL FUIStyleReference::IsDefaultStyle(const UUIStyle* Style) const
+{
+	if (!Style)
+	{
+		return FALSE;
+	}
+	const UUISkin* Skin = Cast<UUISkin>(Style->GetOuter());
+	if (Style->StyleTag == GetDefaultStyleTag(Skin))
+	{
+		return TRUE;
+	}
+	if (DefaultStyleTag != NAME_None && Skin && Skin->FindStyle(DefaultStyleTag))
+	{
+		return FALSE;
+	}
+	return Style->StyleTag == GetDefaultImageStyleName() || Style->StyleTag == GetDefaultTextStyleName()
+		|| Style->StyleTag == GetDefaultComboStyleName();
 }
 
 UUIStyle* FUIStyleReference::GetResolvedStyle(UUISkin* Skin, UBOOL& bChanged)

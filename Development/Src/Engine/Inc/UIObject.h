@@ -26,6 +26,7 @@ struct FUIStyleReference
 
 	UUIStyle* GetResolvedStyle(UUISkin* Skin, UBOOL& bChanged);
 	FName GetDefaultStyleTag(const UUISkin* Skin) const;
+	UBOOL IsDefaultStyle(const UUIStyle* Style) const;
 };
 
 struct FUINavigationData

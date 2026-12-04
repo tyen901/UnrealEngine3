@@ -2,6 +2,7 @@
 #include "UIListPresenter.h"
 #include "UIString.h"
 #include "UIState.h"
+#include "UIScene.h"
 #include "UIStyle.h"
 #include "Sorting.h"
 #include "UnUIMarkupResolver.h"
@@ -32,6 +33,69 @@ void FUIListElementCellTemplate::InitializeHeader(UUIList* InOwnerList)
 {
 	OwnerList = InOwnerList;
 	EnsureValueString();
+}
+
+void FUIListElementCellTemplate::RefreshHeader(FName NewCellDataField, const FString& HeaderText)
+{
+	if (ValueString && NewCellDataField != NAME_None)
+	{
+		CellDataField = NewCellDataField;
+		ColumnHeaderText = HeaderText;
+		if (!ColumnHeaderText.Len())
+		{
+			ColumnHeaderText = CellDataField.ToString();
+		}
+
+		FUIProviderFieldValue Value;
+		Value.PropertyTag = CellDataField;
+		Value.PropertyType = DATATYPE_Property;
+		Value.StringValue = ColumnHeaderText;
+		ValueString->SetValueFromProvider(ColumnHeaderText, Value);
+	}
+
+	UUISkin* Skin = OwnerList->GetScene()->SceneClient->ActiveSkin;
+	for (INT State = 0; State < ELEMENT_MAX; ++State)
+	{
+		FUIStyleReference& Reference = CellStyle[State];
+		UUIStyle* Previous = Reference.ResolvedStyle;
+		Reference.ResolvedStyle = NULL;
+		UBOOL bChanged = FALSE;
+		UUIStyle* Resolved = Reference.GetResolvedStyle(Skin, bChanged);
+		if (!Resolved || Reference.IsDefaultStyle(Resolved))
+		{
+			UUIStyle* GlobalStyle = OwnerList->GlobalCellStyle[State].ResolvedStyle;
+			if (GlobalStyle && GlobalStyle->StyleDataClass
+				&& (!Reference.RequiredStyleClass || GlobalStyle->StyleDataClass->IsChildOf(Reference.RequiredStyleClass)))
+			{
+				Reference.ResolvedStyle = GlobalStyle;
+			}
+			else if (!GlobalStyle && Reference.AssignedStyleID.IsValid())
+			{
+				Reference.ResolvedStyle = NULL;
+			}
+			Reference.AssignedStyleID = FGuid(0, 0, 0, 0);
+		}
+		if (Previous != Reference.ResolvedStyle)
+		{
+			SetElementState(static_cast<EUIListElementState>(State));
+		}
+	}
+
+	UUIStyle* HeaderStyle = OwnerList->ColumnHeaderStyle.ResolvedStyle;
+	if (!HeaderStyle)
+	{
+		HeaderStyle = CellStyle[ELEMENT_Normal].ResolvedStyle;
+	}
+	if (UUIStyle_Combo* Combo = HeaderStyle ? Cast<UUIStyle_Combo>(HeaderStyle->GetStyleForState(
+		OwnerList->GetCurrentState(INDEX_NONE))) : NULL)
+	{
+		if (ValueString)
+		{
+			FUICombinedStyleData CombinedStyle(ValueString->StringStyleData);
+			CombinedStyle.Initialize(Combo, FALSE);
+			ValueString->SetStringStyle(CombinedStyle);
+		}
+	}
 }
 
 void FUIListElementCellTemplate::BindCell(const FUIListItemDataBinding& Binding, FUIListElementCell& Cell)
@@ -302,6 +366,62 @@ INT UUIComp_ListPresenter::RemoveElement(INT ItemIndex)
 	ListItems.Remove(ItemIndex);
 	ReapplyFormatting();
 	return ItemIndex;
+}
+
+void UUIComp_ListPresenter::RefreshElementSchema()
+{
+	UUIList* List = GetOuterUUIList();
+	TArray<FUIListElementCellTemplate>& Cells = ElementSchema.Cells;
+	const FName FieldName = List->DataSource.DataStoreField;
+	const TScriptInterface<IUIListElementCellProvider> Provider = List->DataProvider
+		? List->DataProvider->GetElementCellSchemaProvider(FieldName)
+		: TScriptInterface<IUIListElementCellProvider>();
+	if (!Provider)
+	{
+		if (Cells.Num())
+		{
+			Modify(FALSE);
+			Cells.Empty();
+			ReapplyFormatting();
+		}
+		return;
+	}
+
+	TMap<FName, FString> Tags;
+	Provider->GetElementCellTags(FieldName, Tags);
+	if (!GIsGame)
+	{
+		for (INT Index = Cells.Num() - 1; Index >= 0; --Index)
+		{
+			if (!Tags.Find(Cells(Index).CellDataField))
+			{
+				Modify(FALSE);
+				Cells.Remove(Index);
+			}
+		}
+	}
+	if (!Cells.Num())
+	{
+		Modify(FALSE);
+		for (TMap<FName, FString>::TConstIterator It(Tags); It; ++It)
+		{
+			FUIListElementCellTemplate& Cell = Cells(Cells.AddZeroed());
+			Cell.CellDataField = It.Key();
+			Cell.ColumnHeaderText = It.Value();
+			if (List->CellLinkType == LINKED_None)
+			{
+				break;
+			}
+		}
+	}
+	for (INT Index = 0; Index < Cells.Num(); ++Index)
+	{
+		FUIListElementCellTemplate& Cell = Cells(Index);
+		Cell.InitializeHeader(List);
+		const FString* ProviderHeader = Tags.Find(Cell.CellDataField);
+		Cell.RefreshHeader(Cell.CellDataField, ProviderHeader ? *ProviderHeader : Cell.ColumnHeaderText);
+	}
+	ReapplyFormatting();
 }
 
 void UUIComp_ListPresenter::ReapplyFormatting()

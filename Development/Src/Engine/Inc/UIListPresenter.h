@@ -44,6 +44,7 @@ struct FUIListElementCellTemplate : public FUIListElementCell
 	FLOAT CellPosition;
 
 	void InitializeHeader(UUIList* InOwnerList);
+	void RefreshHeader(FName NewCellDataField, const FString& HeaderText);
 	void BindCell(const struct FUIListItemDataBinding& Binding, FUIListElementCell& Cell);
 };
 
