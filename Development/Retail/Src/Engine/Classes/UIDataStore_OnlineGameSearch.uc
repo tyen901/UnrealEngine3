@@ -55,7 +55,25 @@ function bool InvalidateCurrentSearchResults()
 	return bResult;
 }
 
-event bool SubmitGameSearch(byte ControllerIndex, optional bool bInvalidateExistingSearchResults=true);
+event bool SubmitGameSearch(byte ControllerIndex, optional bool bInvalidateExistingSearchResults=true)
+{
+	if (OnlineSub != None && GameInterface != None)
+	{
+		if (bInvalidateExistingSearchResults || ActiveSearchIndex == SelectedIndex)
+			InvalidateCurrentSearchResults();
+
+		if (ActiveSearchIndex == INDEX_NONE || !GameSearchCfgList[ActiveSearchIndex].Search.bIsSearchInProgress)
+			ActiveSearchIndex = SelectedIndex;
+
+		if (OverrideQuerySubmission(ControllerIndex, GameSearchCfgList[ActiveSearchIndex].Search))
+			return true;
+
+		InvalidateCurrentSearchResults();
+		return GameInterface.FindOnlineGames(ControllerIndex, GameSearchCfgList[ActiveSearchIndex].Search);
+	}
+
+	return false;
+}
 
 protected function bool OverrideQuerySubmission(byte ControllerId, OnlineGameSearch Search)
 {
@@ -82,7 +100,24 @@ event bool GetSearchResultFromIndex(int ListIndex, out OnlineGameSearchResult Re
 	return false;
 }
 
-event bool ShowHostGamercard(byte ControllerIndex, int ListIndex);
+event bool ShowHostGamercard(byte ControllerIndex, int ListIndex)
+{
+	local OnlinePlayerInterfaceEx PlayerExt;
+	local OnlineGameSettings Game;
+
+	if (ListIndex >= 0 && ListIndex < GameSearchCfgList[SelectedIndex].Search.Results.Length)
+	{
+		if (OnlineSub != None)
+		{
+			PlayerExt = OnlineSub.PlayerInterfaceEx;
+			if (PlayerExt != None)
+			{
+				Game = GameSearchCfgList[SelectedIndex].Search.Results[ListIndex].GameSettings;
+				return PlayerExt.ShowGamerCardUI(ControllerIndex, Game.OwningPlayerId);
+			}
+		}
+	}
+}
 
 native function BuildSearchResults();
 

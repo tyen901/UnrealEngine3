@@ -1,0 +1,21 @@
+interface OnlineNewsInterface;
+
+function bool ReadGameNews(byte LocalUserNum);
+
+delegate OnReadGameNewsCompleted(bool bWasSuccessful);
+
+function AddReadGameNewsCompletedDelegate(delegate<OnReadGameNewsCompleted> ReadGameNewsDelegate);
+
+function ClearReadGameNewsCompletedDelegate(delegate<OnReadGameNewsCompleted> ReadGameNewsDelegate);
+
+function string GetGameNews(byte LocalUserNum);
+
+function bool ReadContentAnnouncements(byte LocalUserNum);
+
+delegate OnReadContentAnnouncementsCompleted(bool bWasSuccessful);
+
+function AddReadContentAnnouncementsCompletedDelegate(delegate<OnReadContentAnnouncementsCompleted> ReadContentAnnouncementsDelegate);
+
+function ClearReadContentAnnouncementsCompletedDelegate(delegate<OnReadContentAnnouncementsCompleted> ReadContentAnnouncementsDelegate);
+
+function string GetContentAnnouncements(byte LocalUserNum);

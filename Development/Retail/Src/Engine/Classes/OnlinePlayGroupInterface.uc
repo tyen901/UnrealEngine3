@@ -1,0 +1,113 @@
+interface OnlinePlayGroupInterface;
+
+function bool IsInPlayGroup();
+
+function bool IsPlayGroupOwner();
+
+function array<OnlineSubsystem.PlayGroupListEntry> GetMyPlayGroupList();
+
+function CreatePlayGroupAsync(OnlineSubsystem.PlayGroupCreateParams Params);
+
+delegate OnPlayGroupCreated(bool bInOk);
+
+function AddPlayGroupCreatedDelegate(delegate<OnPlayGroupCreated> OnPlayGroupCreatedDelegate);
+
+function ClearPlayGroupCreatedDelegate(delegate<OnPlayGroupCreated> OnPlayGroupCreatedDelegate);
+
+function JoinPlayGroupAsync(OnlineSubsystem.UniqueNetId UserId);
+
+delegate OnPlayGroupJoined(bool bInOk);
+
+function AddPlayGroupJoinedDelegate(delegate<OnPlayGroupJoined> OnPlayGroupJoinedDelegate);
+
+function ClearPlayGroupJoinedDelegate(delegate<OnPlayGroupJoined> OnPlayGroupJoinedDelegate);
+
+function bool InviteToPlayGroupAsync(OnlineSubsystem.UniqueNetId UserId);
+
+delegate OnInviteToPlayGroupComplete(bool bWasSuccessful);
+
+function AddOnInviteToPlayGroupCompleteDelegate(delegate<OnInviteToPlayGroupComplete> OnInviteToPlayGroupComplete);
+
+function ClearOnInviteToPlayGroupCompleteDelegate(delegate<OnInviteToPlayGroupComplete> OnInviteToPlayGroupComplete);
+
+delegate OnInviteToPlayGroupReceived(OnlineSubsystem.UniqueNetId RequestingUserId);
+
+function AddOnInviteToPlayGroupReceivedDelegate(delegate<OnInviteToPlayGroupReceived> OnInviteToPlayGroupReceived);
+
+function ClearOnInviteToPlayGroupReceivedDelegate(delegate<OnInviteToPlayGroupReceived> OnInviteToPlayGroupReceived);
+
+function bool AcceptInviteToPlayGroup(OnlineSubsystem.UniqueNetId RequestingUserId);
+
+delegate OnPlayGroupMemberJoin(OnlineSubsystem.UniqueNetId NewMemberUserId);
+
+function AddPlayGroupMemberJoinDelegate(delegate<OnPlayGroupMemberJoin> OnPlayGroupMemberJoinDelegate);
+
+function ClearPlayGroupMemberJoinDelegate(delegate<OnPlayGroupMemberJoin> OnPlayGroupMemberJoinDelegate);
+
+function BroadCastChatMessageAsync(string Message);
+
+delegate OnPlayGroupChatMessageReceived(OnlineSubsystem.UniqueNetId SenderId, string Message);
+
+function AddPlayGroupChatMessageReceivedDelegate(delegate<OnPlayGroupChatMessageReceived> OnPlayGroupChatMessageReceivedDelegate);
+
+function ClearPlayGroupChatMessageReceivedDelegate(delegate<OnPlayGroupChatMessageReceived> OnPlayGroupChatMessageReceivedDelegate);
+
+function DestroyPlayGroupAsync();
+
+delegate OnPlayGroupDestroyed();
+
+function AddPlayGroupDestroyedDelegate(delegate<OnPlayGroupDestroyed> OnPlayGroupDestroyedDelegate);
+
+function ClearPlayGroupDestroyedDelegate(delegate<OnPlayGroupDestroyed> OnPlayGroupDestroyedDelegate);
+
+function KickMemberAsync(OnlineSubsystem.UniqueNetId UserId);
+
+delegate OnPlayGroupKicked();
+
+function AddPlayGroupKickedDelegate(delegate<OnPlayGroupKicked> OnPlayGroupKickedDelegate);
+
+function ClearPlayGroupKickedDelegate(delegate<OnPlayGroupKicked> OnPlayGroupKickedDelegate);
+
+function LeavePlayGroupAsync();
+
+delegate OnLeavePlayGroupComplete();
+
+function AddLeavePlayGroupCompleteDelegate(delegate<OnLeavePlayGroupComplete> OnLeavePlayGroupCompleteDelegate);
+
+function ClearLeavePlayGroupCompleteDelegate(delegate<OnLeavePlayGroupComplete> OnLeavePlayGroupCompleteDelegate);
+
+delegate OnPlayGroupMemberLeave(OnlineSubsystem.UniqueNetId UserId, OnlineSubsystem.PlayGroupLeaveReason Reason);
+
+function AddPlayGroupMemberLeaveDelegate(delegate<OnPlayGroupMemberLeave> OnPlayGroupMemberLeaveDelegate);
+
+function ClearPlayGroupMemberLeaveDelegate(delegate<OnPlayGroupMemberLeave> OnPlayGroupMemberLeaveDelegate);
+
+function TransferOwnerShipAsync(OnlineSubsystem.UniqueNetId NewOwnerId);
+
+delegate OnPlayGroupOwnerTransitionStart();
+
+function AddPlayGroupOwnerTransitionStartDelegate(delegate<OnPlayGroupOwnerTransitionStart> OnPlayGroupOwnerTransitionStartDelegate);
+
+function ClearPlayGroupOwnerTransitionStartDelegate(delegate<OnPlayGroupOwnerTransitionStart> OnPlayGroupOwnerTransitionStartDelegate);
+
+delegate OnPlayGroupOwnerTransitionFinish();
+
+function AddPlayGroupOwnerTransitionFinishDelegate(delegate<OnPlayGroupOwnerTransitionFinish> OnPlayGroupOwnerTransitionFinishDelegate);
+
+function ClearPlayGroupOwnerTransitionFinishDelegate(delegate<OnPlayGroupOwnerTransitionFinish> OnPlayGroupOwnerTransitionFinishDelegate);
+
+delegate OnPlayGroupGameJoined();
+
+function AddPlayGroupGameJoinedDelegate(delegate<OnPlayGroupGameJoined> OnPlayGroupGameJoinedDelegate);
+
+function ClearPlayGroupGameJoinedDelegate(delegate<OnPlayGroupGameJoined> OnPlayGroupGameJoinedDelegate);
+
+function JoinGroupGame();
+
+delegate OnPlayGroupGameLeave();
+
+function AddPlayGroupGameLeaveDelegate(delegate<OnPlayGroupGameLeave> OnPlayGroupGameLeaveDelegate);
+
+function ClearPlayGroupGameLeaveDelegate(delegate<OnPlayGroupGameLeave> OnPlayGroupGameLeaveDelegate);
+
+function LeaveGroupGame();
