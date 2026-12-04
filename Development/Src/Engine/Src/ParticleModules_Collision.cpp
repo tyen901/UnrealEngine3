@@ -134,12 +134,12 @@ void UParticleModuleCollision::Update(FParticleEmitterInstance* Owner, INT Offse
 		}
 
 		const FVector OldVelocity = bLocalSpace
-			? Component->LocalToWorld.TransformNormal(Particle.Velocity) : Particle.Velocity;
+			? FVector(Component->LocalToWorld.TransformNormal(Particle.Velocity)) : Particle.Velocity;
 		FVector BaseVelocity = bLocalSpace
-			? Component->LocalToWorld.TransformNormal(Particle.BaseVelocity) : Particle.BaseVelocity;
+			? FVector(Component->LocalToWorld.TransformNormal(Particle.BaseVelocity)) : Particle.BaseVelocity;
 		BaseVelocity = BaseVelocity.MirrorByVector(Hit.Normal) * CollisionPayload.UsedDampingFactor;
 		Particle.BaseVelocity = bLocalSpace
-			? Component->LocalToWorld.Inverse().TransformNormal(BaseVelocity) : BaseVelocity;
+			? FVector(Component->LocalToWorld.Inverse().TransformNormal(BaseVelocity)) : BaseVelocity;
 		Particle.BaseRotationRate *= CollisionPayload.UsedDampingFactorRotation.X;
 		if (MeshEmitter && MeshEmitter->MeshRotationActive)
 		{
