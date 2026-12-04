@@ -40,14 +40,18 @@ public:
 	 * @param InDepthPriorityGroup - scene DPG currently being rendered
 	 * @param View - current view
 	 * @param CanvasTransform - same canvas transform used to render the scene
- 	 * @param LDRInfo - helper information about SceneColorLDR
 	 * @return TRUE if anything was rendered
 	 */
+#if UE3_RETAIL_TD
+	virtual UBOOL Render(UINT InDepthPriorityGroup, class FViewInfo& View, const FMatrix& CanvasTransform)
+#else
 	virtual UBOOL Render(const class FScene* Scene, UINT InDepthPriorityGroup,class FViewInfo& View,const FMatrix& CanvasTransform,struct FSceneColorLDRInfo& LDRInfo)
+#endif
 	{ 
 		return FALSE; 
 	}
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Whether the effect may render to SceneColorLDR or not.
 	 * @return TRUE if the effect could potentially render to SceneColorLDR, otherwise FALSE.
@@ -64,6 +68,7 @@ public:
 	{
 		return FALSE;
 	}
+#endif
 
 	/** 
 	 * Accessor
@@ -79,6 +84,7 @@ public:
 		return bAffectsLightingOnly;
 	}
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Overriden by the DepthOfField effect.
 	 * @param Params - The parameters for the effect are returned in this struct.
@@ -88,6 +94,7 @@ public:
 	{
 		return FALSE;
 	}
+#endif
 
 	/**
 	 * Informs the view what to do during pre-pass. Overriden by the motion blur effect.
@@ -102,7 +109,11 @@ public:
 	/**
 	 * Tells the view whether to store the previous frame's transforms.
 	 */
+#if UE3_RETAIL_TD
+	virtual UBOOL RequiresPreviousTransforms() const
+#else
 	virtual UBOOL RequiresPreviousTransforms(const FViewInfo& View) const
+#endif
 	{
 		return FALSE;
 	}
@@ -116,6 +127,7 @@ protected:
 	BITFIELD bAffectsLightingOnly : 1;
 };
 
+#if !UE3_RETAIL_TD
 /**
  * Helper struct to ensure that secondary views (e.g. split-screen) renders the final image in
  * the same SceneColorLDR buffer as the main view (view0).
@@ -136,3 +148,4 @@ struct FSceneColorLDRInfo
 	/** Number of LDR-effects left to render. */
 	INT		NumPingPongsRemaining;
 };
+#endif

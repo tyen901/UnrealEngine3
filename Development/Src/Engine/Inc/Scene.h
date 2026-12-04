@@ -1908,12 +1908,14 @@ public:
 	/** The view-specific post process settings. */
 	const struct FPostProcessSettings* PostProcessSettings;
 
+#if !UE3_RETAIL_TD
 	/** 
 	 * Stores post process scene proxies for use instead of creating them via the post process chain.
 	 *
 	 * @note	This array is needed by scene capture objects which create their proxies on the game thread.
 	 */
 	TArray<class FPostProcessSceneProxy*> PostProcessSceneProxies;
+#endif
 
 	/** An interaction which draws the view's interaction elements. */
 	FViewElementDrawer* Drawer;

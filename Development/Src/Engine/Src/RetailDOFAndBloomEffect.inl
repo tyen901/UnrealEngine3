@@ -218,7 +218,7 @@ public:
 		}
 	}
 
-	virtual UBOOL Render(const FScene* Scene, UINT DPG, FViewInfo& View, const FMatrix& CanvasTransform, FSceneColorLDRInfo& LDRInfo)
+	UBOOL Render(UINT, FViewInfo& View, const FMatrix&) override
 	{
 		const UINT BufferSizeX = GSceneRenderTargets.GetBufferSizeX();
 		const UINT BufferSizeY = GSceneRenderTargets.GetBufferSizeY();

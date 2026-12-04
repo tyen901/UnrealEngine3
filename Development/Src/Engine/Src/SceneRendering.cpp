@@ -200,8 +200,12 @@ void FViewInfo::AddPostProcessProxy(FPostProcessSceneProxy* InProxy)
 	{
 		PostProcessSceneProxies.AddItem(InProxy);
 		bRequiresVelocities = bRequiresVelocities || InProxy->RequiresVelocities( MotionBlurParams );
+#if UE3_RETAIL_TD
+		bRequiresPrevTransforms = bRequiresPrevTransforms || InProxy->RequiresPreviousTransforms();
+#else
 		bRequiresPrevTransforms = bRequiresPrevTransforms || InProxy->RequiresPreviousTransforms(*this);
 		InProxy->ComputeDOFParams(*this, DepthOfFieldParams);
+#endif
 	}
 }
 
@@ -231,11 +235,10 @@ FViewInfo::FViewInfo(const FSceneView* InView)
 {
 	Init();
 
-#if WITH_MOBILE_RHI
-	if(GUsingMobileRHI || GEmulateMobileRendering)
+#if WITH_MOBILE_RHI && !UE3_RETAIL_TD
+	if (GUsingMobileRHI || GEmulateMobileRendering)
 	{
-		// Mobile uses it's own post processing and doesn't use the proxies from the chain
-		if(PostProcessSettings)
+		if (PostProcessSettings)
 		{
 			check(!PostProcessSceneProxies.Num());
 			AddPostProcessProxy(new FMobilePostProcessSceneProxy(*this));
@@ -243,42 +246,41 @@ FViewInfo::FViewInfo(const FSceneView* InView)
 	}
 	else
 #endif
+#if !UE3_RETAIL_TD
+	if (InView->PostProcessSceneProxies.Num())
 	{
-		// If there were post-process scene proxies already created, just 
-		// use those instead of creating them via the post-process chain.
-		if( InView->PostProcessSceneProxies.Num() )
+		for (INT ProxyIndex = 0; ProxyIndex < InView->PostProcessSceneProxies.Num(); ++ProxyIndex)
 		{
-			for( INT ProxyIndex = 0; ProxyIndex < InView->PostProcessSceneProxies.Num(); ProxyIndex++ )
+			AddPostProcessProxy(InView->PostProcessSceneProxies(ProxyIndex));
+		}
+	}
+	else
+#endif
+	if (PostProcessChain)
+	{
+		// create render proxies for any post process effects in this view
+		for( INT EffectIdx=0; EffectIdx < PostProcessChain->Effects.Num(); EffectIdx++ )
+		{
+			UPostProcessEffect* Effect = PostProcessChain->Effects(EffectIdx);
+
+			// only add a render proxy if the effect is enabled
+			if( Effect && Effect->IsShown(InView) )
 			{
-				FPostProcessSceneProxy* PostProcessSceneProxy = InView->PostProcessSceneProxies(ProxyIndex);
+				FPostProcessSceneProxy* PostProcessSceneProxy = Effect->CreateSceneProxy(
+					PostProcessSettings && Effect->bUseWorldSettings ? PostProcessSettings : NULL
+					);
 
 				AddPostProcessProxy(PostProcessSceneProxy);
 			}
 		}
-		else if( PostProcessChain )
-		{
-			// create render proxies for any post process effects in this view
-			for( INT EffectIdx=0; EffectIdx < PostProcessChain->Effects.Num(); EffectIdx++ )
-			{
-				UPostProcessEffect* Effect = PostProcessChain->Effects(EffectIdx);
-
-				// only add a render proxy if the effect is enabled
-				if( Effect && Effect->IsShown(InView) )
-				{
-					FPostProcessSceneProxy* PostProcessSceneProxy = Effect->CreateSceneProxy(
-						PostProcessSettings && Effect->bUseWorldSettings ? PostProcessSettings : NULL
-						);
-
-					AddPostProcessProxy(PostProcessSceneProxy);
-				}
-			}
-		}
 	}
+#if UE3_RETAIL_TD
+	bRequiresPrevTransforms = bRequiresPrevTransforms || bRequiresVelocities;
+#endif
 
 	if( PostProcessSceneProxies.Num() )
 	{
 		// Mark the final post-processing effect so that we can render it directly to the view render target.
-		// The final effect should never render to the backbuffer if post-process AA is enabled.
 		UINT DPGIndex = SDPG_PostProcess;
 		INT FinalIdx = -1;
 #if !UE3_RETAIL_TD
@@ -329,9 +331,8 @@ void FViewInfo::Init()
 	FogMaxOpacity = 1;
 #if !UE3_RETAIL_TD
 	bRequiresPrevTransforms = (Family->ShowFlags & SHOW_TemporalAA) ? TRUE : FALSE;
-#endif
-
 	PostProcessSceneProxies.Empty();
+#endif
 }
 
 /** 
@@ -3654,7 +3655,7 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 	SCOPE_CONDITIONAL_CYCLE_COUNTER(STAT_PostProcessDrawTime, !bIsSceneCapture);
 	SCOPED_DRAW_EVENT(EventPP)(DEC_SCENE_ITEMS,TEXT("PostProcessEffects%s"), bAffectLightingOnly ? TEXT(" LightingOnly") : TEXT(""));
 
-#if USE_PS3_RHI
+#if USE_PS3_RHI && !UE3_RETAIL_TD
 	// Get the current dual-buffer state of SceneColor.
 	FPS3RHISurface::FBufferState BufferState = GSceneRenderTargets.GetSceneColorSurface()->GetBufferState();
 #endif
@@ -3667,6 +3668,7 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 
 		FViewInfo& View = Views(ViewIndex);
 		RHISetViewParameters(View);
+#if !UE3_RETAIL_TD
 		RHISetMobileHeightFogParams(View.HeightFogParams);
 
 		// Normally, we're going to ping-pong SceneColorLDR between the surface and its resolve-target.
@@ -3697,6 +3699,7 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 		// even if the previous view flipped SceneColor an odd number of times.
 		GSceneRenderTargets.GetSceneColorSurface()->SetBufferState( BufferState );
 #endif
+#endif
 
 		// render any custom post process effects
 		for( INT EffectIdx=0; EffectIdx < View.PostProcessSceneProxies.Num(); EffectIdx++ )
@@ -3713,6 +3716,9 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 					bSetAllocations = TRUE;
 				}
 				// render the effect
+#if UE3_RETAIL_TD
+				bSceneColorDirty |= PPEffectProxy->Render(DPGIndex, View, CanvasTransform);
+#else
 				bSceneColorDirty |= PPEffectProxy->Render( Scene,DPGIndex,View,CanvasTransform, LDRInfo);
 
 				// For secondary (split-screen) views, is this an effect that potentially renders to SceneColorLDR?
@@ -3727,11 +3733,12 @@ UBOOL FSceneRenderer::RenderPostProcessEffects(UINT DPGIndex, UBOOL bAffectLight
 						LDRInfo.bAdjustPingPong = FALSE;
 					}
 				}
+#endif
 			}
 		}
 	}
 
-#if DWTRIOVIZSDK
+#if DWTRIOVIZSDK && !UE3_RETAIL_TD
 	// handle stereoscopic splitscreen
 	if (Views.Num() > 1 && DwTriovizImpl_IsTriovizActive())
 	{
@@ -5539,6 +5546,7 @@ UBOOL FSceneRenderer::RenderRadialBlur(UINT DPGIndex, UBOOL bSceneColorIsDirty)
 #endif
 
 
+#if !UE3_RETAIL_TD
 /** Helper function to capture scene renderers and properly protect the post process proxies that are held by the game thread and should not be deleted */
 FSceneRenderer* CreateSceneCaptureRenderer(FSceneView* InView, FSceneViewFamily* InViewFamily, TArray<class FPostProcessSceneProxy*>& InPostProcessSceneProxies, FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture)
 {
@@ -5581,6 +5589,7 @@ void DeleteSceneCaptureRenderer(FSceneRenderer* InSceneRenderer)
 	check (InSceneRenderer);
 	delete InSceneRenderer;
 }
+#endif
 
 UBOOL FViewInfo::UseFullMotionBlur() const
 {

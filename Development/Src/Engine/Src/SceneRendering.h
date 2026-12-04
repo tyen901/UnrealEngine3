@@ -621,6 +621,9 @@ public:
 	/** Last frame's view origin, only tracked if bRequiresPrevTransforms is TRUE. */
 	FVector					PrevViewOrigin;
 	FMotionBlurParams		MotionBlurParams;
+#if UE3_RETAIL_TD
+	TArray<FPostProcessSceneProxy*> PostProcessSceneProxies;
+#endif
 
 	/** Last frame's PreViewTranslation, only tracked if bRequiresPrevTransforms is TRUE. */
 	FVector					PrevPreViewTranslation;
@@ -1478,14 +1481,15 @@ private:
 	void ProcessAndRenderDebugOptions();
 };
 
+#if !UE3_RETAIL_TD
 /** Helper function to capture scene renderers and properly protect the post process proxies that are held by the game thread and should not be deleted */
 FSceneRenderer* CreateSceneCaptureRenderer(FSceneView* InView, FSceneViewFamily* InViewFamily, TArray<class FPostProcessSceneProxy*>& InPostProcessSceneProxies, FHitProxyConsumer* HitProxyConsumer,const FMatrix& InCanvasTransform,UBOOL bInIsSceneCapture=FALSE);
 
 /** Helper function to delete the capture scene renderer and properly protect the post process proxy */
 void DeleteSceneCaptureRenderer(FSceneRenderer* InSceneRenderer);
+#endif
 
-
-#if WITH_MOBILE_RHI
+#if WITH_MOBILE_RHI && !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	FMobilePostProcessSceneProxy
 -----------------------------------------------------------------------------*/

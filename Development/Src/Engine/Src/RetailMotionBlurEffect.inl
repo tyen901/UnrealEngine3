@@ -121,12 +121,7 @@ public:
 		return TRUE;
 	}
 
-	virtual UBOOL RequiresPreviousTransforms(const FViewInfo&) const
-	{
-		return TRUE;
-	}
-
-	virtual UBOOL Render(const FScene*, UINT, FViewInfo& View, const FMatrix&, FSceneColorLDRInfo&)
+	UBOOL Render(UINT, FViewInfo& View, const FMatrix&) override
 	{
 		if (!View.State || !View.bRequiresVelocities || !GSystemSettings.bAllowMotionBlur)
 			return FALSE;

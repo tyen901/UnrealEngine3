@@ -69,7 +69,7 @@ public:
 		}
 	}
 
-	UBOOL Render(const FScene*, UINT, FViewInfo& View, const FMatrix&, FSceneColorLDRInfo&) override
+	UBOOL Render(UINT, FViewInfo& View, const FMatrix&) override
 	{
 		if (MaterialRenderProxy->GetMaterial()->IsDistorted())
 			return FALSE;
