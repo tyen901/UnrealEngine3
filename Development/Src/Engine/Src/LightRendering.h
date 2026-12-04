@@ -1340,11 +1340,13 @@ public:
 		}
 
 		ELightPassDrawListType DrawType = ELightPass_Default;
+#if !UE3_RETAIL_TD
 		if( Mesh->IsDecal() )
 		{	
 			// handle decal case by adding to the decal lightinfo draw lists
 			DrawType = ELightPass_Decals;
 		}
+#endif
 
 #if UE3_RETAIL_TD
 		const UBOOL bReceiveDynamicShadows = TRUE;

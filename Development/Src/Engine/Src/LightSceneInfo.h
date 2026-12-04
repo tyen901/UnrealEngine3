@@ -18,7 +18,9 @@ public:
 	enum ELightPassDrawListType
 	{
 		ELightPass_Default=0,
+#if !UE3_RETAIL_TD
 		ELightPass_Decals,
+#endif
 		ELightPass_MAX
 	};
 

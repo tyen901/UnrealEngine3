@@ -221,9 +221,9 @@ static UBOOL ShouldRenderLight(const FVisibleLightViewInfo& VisibleLightViewInfo
 }
 
 #if UE3_RETAIL_TD
-UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
+UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL)
 {
-	UBOOL bSceneColorDirty = bWasSceneColorDirty;
+	UBOOL bSceneColorDirty = FALSE;
 	const UBOOL bDrawShadows = ViewFamily.ShouldDrawShadows() &&
 		(GRHIShaderPlatform != SP_PCD3D_SM2 || DPGIndex == SDPG_World);
 
@@ -254,9 +254,14 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
 		const UBOOL bDrawStencilVolumes = bDrawNormalShadows && CheckForShadowVolumes(*Light, DPGIndex);
 		const UBOOL bDrawLightFunction = CheckForLightFunction(Light, DPGIndex);
 		const UBOOL bUseAttenuationBuffer = bDrawProjectedShadows || bDrawLightFunction;
+		const UBOOL bSaveSceneColor = bUseAttenuationBuffer && bSceneColorDirty;
 
 		if (bUseAttenuationBuffer)
 		{
+			if (bSaveSceneColor)
+			{
+				GSceneRenderTargets.SaveSceneColorRaw();
+			}
 			GSceneRenderTargets.BeginRenderingLightAttenuation();
 			RHIClear(TRUE, FLinearColor::White, FALSE, 0, FALSE, 0);
 			if (bDrawNormalShadows)
@@ -268,25 +273,26 @@ UBOOL FSceneRenderer::RenderLights(UINT DPGIndex, UBOOL bWasSceneColorDirty)
 		const UBOOL bStencilDirty = bDrawStencilVolumes && RenderShadowVolumes(*Light, DPGIndex);
 		if (bUseAttenuationBuffer)
 		{
-			if (bDrawLightFunction)
-			{
-				if (bStencilDirty)
-				{
-					GSceneRenderTargets.BeginRenderingLightAttenuation();
-				}
-				RenderLightFunction(Light, DPGIndex);
-			}
+			RenderLightFunction(Light, DPGIndex);
 			GSceneRenderTargets.FinishRenderingLightAttenuation();
 		}
 
 		GSceneRenderTargets.SetLightAttenuationMode(bUseAttenuationBuffer);
-		GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
+		if (bSaveSceneColor)
+		{
+			GSceneRenderTargets.RestoreSceneColorRaw();
+		}
+		GSceneRenderTargets.BeginRenderingSceneColor(
+			bUseAttenuationBuffer && !bSaveSceneColor ? RTUsage_RestoreSurface : RTUsage_Default);
 		bSceneColorDirty |= RenderLight(Light, DPGIndex);
 		GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 
 		if (bStencilDirty)
 		{
+			GSceneRenderTargets.BeginRenderingLightAttenuation();
+			RHISetColorWriteEnable(FALSE);
 			RHIClear(FALSE, FLinearColor::Black, FALSE, 0, TRUE, 0);
+			RHISetColorWriteEnable(TRUE);
 		}
 	}
 
@@ -521,6 +527,19 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 			RHISetMobileHeightFogParams(View.HeightFogParams);
 #endif
 
+#if UE3_RETAIL_TD
+			LightSceneInfo->SetScissorRect(&View);
+			LightSceneInfo->SetDepthBounds(&View);
+
+			if (GRHIShaderPlatform == SP_PCD3D_SM2)
+			{
+				RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_One,BF_One>::GetRHI());
+			}
+			else
+			{
+				RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
+			}
+#else
 			// The scissor rect calculation uses the last column of the projection matrix, 
 			// Which is manipulated by scene capture reflect actors to handle clipping, so the scissor does not work correctly.
 			if (!bIsSceneCapture)
@@ -533,6 +552,7 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 			
 			// Additive blending, depth tests, no depth writes, preserve destination alpha.
 			RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
+#endif
 			RHISetDepthState(TStaticDepthState<FALSE,CF_LessEqual>::GetRHI());
 #if UE3_RETAIL_TD
 			RHISetStencilState(TStaticStencilState<TRUE, CF_Equal>::GetRHI());
@@ -541,6 +561,37 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 			// Draw the light's effect on static meshes.
 			bDirty |= LightSceneInfo->GetDPGInfo(DPGIndex)->DrawStaticMeshesVisible(View,View.StaticMeshVisibilityMap,FLightSceneDPGInfoInterface::ELightPass_Default);
 
+#if UE3_RETAIL_TD
+			{
+				const FVisibleLightViewInfo::FDPGInfo& LightDPG = VisibleLightViewInfo.DPGInfo[DPGIndex];
+				TDynamicPrimitiveDrawer<FMeshLightingDrawingPolicyFactory> Drawer(&View, DPGIndex, LightSceneInfo, TRUE);
+				for (INT Index = 0; Index < LightDPG.VisibleDynamicLitPrimitives.Num(); ++Index)
+				{
+					const FPrimitiveSceneInfo* Primitive = LightDPG.VisibleDynamicLitPrimitives(Index);
+					if (View.PrimitiveVisibilityMap(Primitive->Id) &&
+						!(Primitive->Component->bOwnerNoSeeWithShadow && Primitive->Proxy->IsOwnedBy(View.ViewActor)))
+					{
+						Drawer.SetPrimitive(Primitive);
+						Primitive->Proxy->DrawDynamicElements(&Drawer, &View, DPGIndex);
+					}
+				}
+
+				{
+					SCOPE_CYCLE_COUNTER(STAT_DecalRenderLitTime);
+					for (INT Index = 0; Index < LightDPG.VisibleLitDecalPrimitives.Num(); ++Index)
+					{
+						const FPrimitiveSceneInfo* Primitive = LightDPG.VisibleLitDecalPrimitives(Index);
+						if (View.PrimitiveVisibilityMap(Primitive->Id) &&
+							!(Primitive->bStaticShadowing && LightSceneInfo->LightComponent->HasStaticLighting()))
+						{
+							Drawer.SetPrimitive(Primitive);
+							Primitive->Proxy->DrawLitDecalElements(&Drawer, &View, DPGIndex, TRUE);
+						}
+					}
+				}
+				bDirty |= Drawer.IsDirty();
+			}
+#else
 			// Draw the static batched decals affected by the light
 			{
 				SCOPE_CYCLE_COUNTER(STAT_DecalRenderLitTime);
@@ -608,12 +659,13 @@ UBOOL FSceneRenderer::RenderLight( const FLightSceneInfo* LightSceneInfo, UINT D
 				}
 			}
 
-			// Reset the scissor rectangle and stencil state.
+#endif
+
 			RHISetScissorRect(FALSE,0,0,0,0);
+			RHISetDepthBoundsTest( FALSE, FVector4(0.0f,0.0f,0.0f,1.0f), FVector4(0.0f,0.0f,1.0f,1.0f));
 #if UE3_RETAIL_TD
 			RHISetStencilState(TStaticStencilState<>::GetRHI());
 #endif
-			RHISetDepthBoundsTest( FALSE, FVector4(0.0f,0.0f,0.0f,1.0f), FVector4(0.0f,0.0f,1.0f,1.0f));
 		}
 	}
 	return bDirty;

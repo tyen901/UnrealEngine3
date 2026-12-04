@@ -188,7 +188,7 @@ void FStencilShadowVolumeDrawer::PrepareVolume(const FMatrix& LocalToWorld)
 {
 	if (!bDrawn)
 	{
-		RHISetRenderTarget(GSceneRenderTargets.GetSceneColorSurface(), GSceneRenderTargets.GetSceneDepthSurface());
+		GSceneRenderTargets.BeginRenderingLightAttenuation();
 		RHISetViewport(View.RenderTargetX, View.RenderTargetY, 0.f,
 			View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY, 1.f);
 		RHISetViewParametersWithOverrides(View, View.ViewProjectionMatrix,
