@@ -1,3 +1,5 @@
+param([switch]$SkipZig)
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -28,6 +30,9 @@ $Tools = @(
 
 New-Item -ItemType Directory -Force $Root | Out-Null
 foreach ($Tool in $Tools) {
+    if ($SkipZig -and $Tool.Name -eq 'zig') {
+        continue
+    }
     $Target = Join-Path $Root $Tool.Name
     $Stamp = Join-Path $Target '.sha256'
     if ((Test-Path $Stamp) -and ((Get-Content $Stamp -Raw).Trim() -eq $Tool.Sha256)) {

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-call "%~dp0Toolchains\Env.cmd"
+call "%~dp0Toolchains\Env.cmd" -SkipZig
 if errorlevel 1 exit /b 1
 set "ue3dev=%~dp0Development"
 if not defined UE3_VS_ROOT (
@@ -52,7 +52,12 @@ if errorlevel 1 exit /b 1
 msbuild "%ue3dev%\Src\UnrealBuildTool\UnrealBuildTool.csproj" /nologo /v:minimal /p:Configuration=Release /p:TargetFrameworkVersion=v4.8 /p:TargetFrameworkProfile= /p:BaseIntermediateOutputPath="%ue3dev%\Intermediate\UnrealBuildTool\obj\\"
 if errorlevel 1 exit /b 1
 set "ue3.bAllowManagedCode=True"
-"%ue3dev%\Intermediate\UnrealBuildTool\Release\UnrealBuildTool.exe" UnrealEd Win32 Release %*
+set "ubt=%ue3dev%\Intermediate\UnrealBuildTool\Release\UnrealBuildTool.exe"
+if /i "%~1"=="--compile-commands" (
+    "%ubt%" UnrealEd Win32 Release -compdb
+    exit /b
+)
+"%ubt%" UnrealEd Win32 Release %*
 if errorlevel 1 exit /b 1
 copy /y "%ue3dev%\Src\Launch\Resources\UnrealEd.exe.config" "%ue3dev%\..\Binaries\Win32\" >nul
 if errorlevel 1 exit /b 1
