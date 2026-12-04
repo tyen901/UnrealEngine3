@@ -2691,6 +2691,7 @@ private:
 	{
 	public:
 		FLODInfo(const UStaticMeshComponent* InComponent,INT InLODIndex);
+		FLightMap* GetLightMap() const;
 		virtual FLightInteraction GetInteraction(const FLightSceneInfo* Light) const;
 		virtual FLightMapInteraction GetLightMapInteraction() const;
 
@@ -2705,7 +2706,7 @@ private:
 	class FDecalLightCache : public FLightCacheInterface
 	{
 	public:
-		FDecalLightCache(const FDecalInteraction& Interaction, const UStaticMeshComponent& Component);
+		FDecalLightCache(const FDecalInteraction& Interaction, const FStaticMeshSceneProxy& Proxy);
 		virtual FLightInteraction GetInteraction(const FLightSceneInfo* Light) const;
 		virtual FLightMapInteraction GetLightMapInteraction() const;
 

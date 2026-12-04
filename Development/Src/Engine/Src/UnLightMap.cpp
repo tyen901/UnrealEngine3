@@ -1914,6 +1914,12 @@ void FLightMap2D::AddReferencedObjects( TArray<UObject*>& ObjectArray )
 void FLightMap2D::Serialize(FArchive& Ar)
 {
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	static_assert(sizeof(FLightMap2D) == 0x80);
+	static_assert(offsetof(FLightMap2D, Textures) == 0x18);
+	static_assert(offsetof(FLightMap2D, ScaleVectors) == 0x30);
+	static_assert(offsetof(FLightMap2D, CoordinateScale) == 0x70);
+	static_assert(offsetof(FLightMap2D, CoordinateBias) == 0x78);
+
 	FLightMap::Serialize(Ar);
 	for (INT CoefficientIndex = 0; CoefficientIndex < NUM_STORED_LIGHTMAP_COEF; ++CoefficientIndex)
 	{
@@ -2413,8 +2419,10 @@ void FLightMap1D::CopyQuantizedData(
 
 FLightMap1D::~FLightMap1D()
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	const UINT BulkSampleSize = bAllowDirectionalLightMaps ? DirectionalSamples.GetBulkDataSize() : SimpleSamples.GetBulkDataSize();
 	DEC_DWORD_STAT_BY( STAT_VertexLightingAndShadowingMemory, BulkSampleSize );
+#endif
 	CachedSampleDataSize = 0;
 	if(CachedSampleData)
 	{
@@ -2426,6 +2434,14 @@ FLightMap1D::~FLightMap1D()
 void FLightMap1D::Serialize(FArchive& Ar)
 {
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	static_assert(sizeof(FLightMap1D) == 0xe0);
+	static_assert(offsetof(FLightMap1D, Owner) == 0x30);
+	static_assert(offsetof(FLightMap1D, DirectionalSamples) == 0x34);
+	static_assert(offsetof(FLightMap1D, SimpleSamples) == 0x64);
+	static_assert(offsetof(FLightMap1D, CachedSampleDataSize) == 0x94);
+	static_assert(offsetof(FLightMap1D, CachedSampleData) == 0x98);
+	static_assert(offsetof(FLightMap1D, ScaleVectors) == 0xa0);
+
 	FLightMap::Serialize(Ar);
 	Ar << Owner;
 	DirectionalSamples.Serialize(Ar, Owner);
@@ -2477,38 +2493,38 @@ void FLightMap1D::Serialize(FArchive& Ar)
 
 void FLightMap1D::InitResources()
 {
-	if(!CachedSampleData)
+	if (!CachedSampleData)
 	{
-		if (bAllowDirectionalLightMaps)
+		FUntypedBulkData& Samples = bAllowDirectionalLightMaps
+			? static_cast<FUntypedBulkData&>(DirectionalSamples)
+			: static_cast<FUntypedBulkData&>(SimpleSamples);
+		CachedSampleDataSize = Samples.GetBulkDataSize();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Samples.GetCopy(&CachedSampleData, TRUE);
+#else
+		if (CachedSampleDataSize)
 		{
-			CachedSampleDataSize = DirectionalSamples.GetBulkDataSize();
-			if (CachedSampleDataSize > 0)
-			{
-				DirectionalSamples.GetCopy( &CachedSampleData, TRUE );
-			}
-			// Remove unused simple samples outside the Editor.
-			if( !GIsEditor )
+			Samples.GetCopy(&CachedSampleData, bAllowDirectionalLightMaps || !GAllowFullRHIReset);
+		}
+#endif
+
+		if (!GIsEditor)
+		{
+			if (bAllowDirectionalLightMaps)
 			{
 				SimpleSamples.RemoveBulkData();
 			}
-		}
-		else
-		{
-			CachedSampleDataSize = SimpleSamples.GetBulkDataSize();
-			if (CachedSampleDataSize > 0)
-			{
-				SimpleSamples.GetCopy( &CachedSampleData, !GAllowFullRHIReset );
-			}
-			// Remove unused directional samples outside the Editor.
-			if( !GIsEditor )
+			else
 			{
 				DirectionalSamples.RemoveBulkData();
 			}
 		}
-		INC_DWORD_STAT_BY( STAT_VertexLightingAndShadowingMemory, CachedSampleDataSize );
-		
-		// Only initialize resource if it has data to avoid 0 size assert.
-		if( CachedSampleDataSize )
+
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		INC_DWORD_STAT_BY(STAT_VertexLightingAndShadowingMemory, CachedSampleDataSize);
+#endif
+
+		if (CachedSampleDataSize)
 		{
 			BeginInitResource(this);
 		}
@@ -2536,7 +2552,11 @@ void FLightMap1D::InitRHI()
 	// Write the light-map data to the vertex buffer.
 	void* Buffer = RHILockVertexBuffer(VertexBufferRHI,0,CachedSampleDataSize,FALSE);
 	appMemcpy(Buffer,CachedSampleData,CachedSampleDataSize);
-	
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	appFree(CachedSampleData);
+	CachedSampleData = NULL;
+#endif
+
 	RHIUnlockVertexBuffer(VertexBufferRHI);
 }
 
@@ -2587,7 +2607,6 @@ FLightMap1D* FLightMap1D::DuplicateWithRemappedVerts(const TArray<INT>& SampleRe
 			}
 			NewLightMap->CachedSampleDataSize = Samples->GetBulkDataSize();
 			Samples->GetCopy(&NewLightMap->CachedSampleData, TRUE);
-			INC_DWORD_STAT_BY(STAT_VertexLightingAndShadowingMemory, NewLightMap->CachedSampleDataSize);
 			if (IsInRenderingThread())
 			{
 				NewLightMap->InitResource();

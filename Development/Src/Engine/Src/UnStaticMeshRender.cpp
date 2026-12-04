@@ -169,12 +169,16 @@ const FStaticMeshComponentLODInfo* FStaticMeshSceneProxy::FLODInfo::GetInstanceD
 	return LODIndex < Component->LODData.Num() ? &Component->LODData(LODIndex) : NULL;
 }
 
-FLightMapInteraction FStaticMeshSceneProxy::FLODInfo::GetLightMapInteraction() const
+FLightMap* FStaticMeshSceneProxy::FLODInfo::GetLightMap() const
 {
 	const FStaticMeshComponentLODInfo* InstanceData = GetInstanceData();
-	return InstanceData && InstanceData->LightMap
-		? InstanceData->LightMap->GetInteraction()
-		: FLightMapInteraction();
+	return InstanceData ? InstanceData->LightMap.GetReference() : NULL;
+}
+
+FLightMapInteraction FStaticMeshSceneProxy::FLODInfo::GetLightMapInteraction() const
+{
+	const FLightMap* LightMap = GetLightMap();
+	return LightMap ? LightMap->GetInteraction() : FLightMapInteraction::None();
 }
 
 FLightInteraction FStaticMeshSceneProxy::FLODInfo::GetInteraction(const FLightSceneInfo* Light) const
@@ -212,17 +216,18 @@ FLightInteraction FStaticMeshSceneProxy::FLODInfo::GetInteraction(const FLightSc
 	return FLightInteraction::Uncached();
 }
 
-FStaticMeshSceneProxy::FDecalLightCache::FDecalLightCache(const FDecalInteraction& Interaction, const UStaticMeshComponent& Component)
+FStaticMeshSceneProxy::FDecalLightCache::FDecalLightCache(const FDecalInteraction& Interaction, const FStaticMeshSceneProxy& Proxy)
 	: DecalComponent(Interaction.Decal)
 	, LightMap(NULL)
 {
-	for (INT Index = 0; Index < Component.IrrelevantLights.Num(); ++Index)
+	const TArray<FGuid>& IrrelevantLights = Proxy.StaticMeshComponent->IrrelevantLights;
+	for (INT Index = 0; Index < IrrelevantLights.Num(); ++Index)
 	{
-		LightInteractions.Set(Component.IrrelevantLights(Index), FLightInteraction::Irrelevant());
+		LightInteractions.Set(IrrelevantLights(Index), FLightInteraction::Irrelevant());
 	}
 
 	FDecalRenderData& Data = *Interaction.RenderData;
-	FLightMap* ReceiverLightMap = Component.LODData.Num() ? Component.LODData(0).LightMap.GetReference() : NULL;
+	FLightMap* ReceiverLightMap = Proxy.LODs(0).GetLightMap();
 	if (!Data.LightMap1D && Interaction.DecalState.SampleRemapping.Num() && ReceiverLightMap)
 	{
 		if (FLightMap1D* VertexLightMap = ReceiverLightMap->GetLightMap1D())
@@ -256,14 +261,14 @@ FLightInteraction FStaticMeshSceneProxy::FDecalLightCache::GetInteraction(const 
 
 FLightMapInteraction FStaticMeshSceneProxy::FDecalLightCache::GetLightMapInteraction() const
 {
-	return LightMap ? LightMap->GetInteraction() : FLightMapInteraction();
+	return LightMap ? LightMap->GetInteraction() : FLightMapInteraction::None();
 }
 
 void FStaticMeshSceneProxy::CreateDecalLightCache(const FDecalInteraction& Interaction)
 {
 	if (Interaction.DecalState.MaterialViewRelevance.bLit)
 	{
-		new(DecalLightCaches) FDecalLightCache(Interaction, *StaticMeshComponent);
+		new(DecalLightCaches) FDecalLightCache(Interaction, *this);
 	}
 }
 
