@@ -452,6 +452,27 @@ struct native TextureCoordinates
 	var() float U, V, UL, VL;
 };
 
+struct native UIStyleOverride
+{
+	var() LinearColor DrawColor;
+	var() float Opacity;
+	var() float Padding[2];
+	var bool bOverrideDrawColor, bOverrideOpacity, bOverridePadding;
+
+	structdefaultproperties
+	{
+		DrawColor=(R=1,G=1,B=1,A=1)
+		Opacity=1
+	}
+};
+
+struct native UIImageStyleOverride extends UIStyleOverride
+{
+	var() TextureCoordinates Coordinates;
+	var() UIImageAdjustmentData Formatting[2];
+	var bool bOverrideCoordinates, bOverrideFormatting;
+};
+
 struct native TextAutoScaleValue
 {
 	var() float MinScale;
