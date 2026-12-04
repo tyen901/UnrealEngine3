@@ -1213,6 +1213,9 @@ struct FGameSearchCfg
     class UClass* DefaultGameSettingsClass;
     class UClass* SearchResultsProviderClass;
     class UUIDataProvider_Settings* DesiredSettingsProvider;
+#if UE3_RETAIL_TD
+    TArrayNoInit<class UUIDataProvider_Settings*> SearchResults;
+#endif
     class UOnlineGameSearch* Search;
     FName SearchName;
 
@@ -1301,6 +1304,42 @@ struct UIDataStore_OnlineGameSearch_eventInit_Parms
     {
     }
 };
+#if UE3_RETAIL_TD
+class UUIDataStore_OnlineGameSearch : public UUIDataStore_Remote,
+    public IUIListElementProvider, public IUIListElementCellProvider
+{
+public:
+    FName SearchResultsName;
+    UOnlineSubsystem* OnlineSub;
+    FScriptInterface GameInterface;
+    TArrayNoInit<FGameSearchCfg> GameSearchCfgList;
+    INT SelectedIndex;
+    INT ActiveSearchIndex;
+
+    UObject* GetUObjectInterfaceUIListElementProvider() override { return this; }
+    UObject* GetUObjectInterfaceUIListElementCellProvider() override { return this; }
+    UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    TScriptInterface<IUIListElementProvider> ResolveListElementProvider(const FString& PropertyName) override;
+    TArray<FName> GetElementProviderTags() override;
+    INT GetElementCount(FName FieldName) override;
+    UBOOL GetListElements(FName FieldName, TArray<INT>& OutElements) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellSchemaProvider(FName FieldName) override;
+    TScriptInterface<IUIListElementCellProvider> GetElementCellValueProvider(FName FieldName, INT ListIndex) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
+    UBOOL GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType) override;
+    UBOOL GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
+        FUIProviderFieldValue& OutValue, INT ArrayIndex = INDEX_NONE) override;
+
+    DECLARE_FUNCTION(execBuildSearchResults);
+    DECLARE_ABSTRACT_CLASS(UUIDataStore_OnlineGameSearch, UUIDataStore_Remote, CLASS_Transient, Engine)
+
+protected:
+    void InitializeDataStore() override;
+    virtual void BuildSearchResults();
+};
+#else
 class UUIDataStore_OnlineGameSearch : public UUIDataStore_Remote
 {
 public:
@@ -1395,6 +1434,7 @@ protected:
 	 */
 	virtual void InitializeDataStore(void);
 };
+#endif
 
 struct UIDataStore_OnlinePlayerData_eventGetCachedPlayerStorage_Parms
 {

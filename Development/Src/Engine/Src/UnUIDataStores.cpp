@@ -1327,6 +1327,7 @@ IMPLEMENT_CLASS(UUIDataProvider_OnlinePlayerStorageArray);
 	UUIDataStore_OnlineGameSearch
 ========================================================================================================== */
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIDataStore_OnlineGameSearch);
 
 /**
@@ -1360,6 +1361,7 @@ void UUIDataStore_OnlineGameSearch::InitializeDataStore(void)
 	// Do script initialization
 	eventInit();
 }
+#endif
 
 /* ==========================================================================================================
 	UUIDataStore_OnlineStats

@@ -214,25 +214,32 @@ UBOOL UUIDataProvider_Settings::BindSettings(USettings* NewSettings, UBOOL bList
 	if (!bBound || bIsAListRow)
 		return bBound;
 
-	SettingsArrayProviders.Empty();
-	for (INT Index = 0; Index < Settings->LocalizedSettings.Num(); ++Index)
+	SettingsArrayProviders.Empty(Settings->LocalizedSettingsMappings.Num());
+	for (INT Index = 0; Index < Settings->LocalizedSettingsMappings.Num(); ++Index)
 	{
-		const INT Id = Settings->LocalizedSettings(Index).Id;
+		const INT Id = Settings->LocalizedSettingsMappings(Index).Id;
 		UUIDataProvider_SettingsArray* Provider = ConstructObject<UUIDataProvider_SettingsArray>(
-			UUIDataProvider_SettingsArray::StaticClass(), this);
+			UUIDataProvider_SettingsArray::StaticClass());
 		if (Provider->BindStringSetting(Settings, Id))
-			SettingsArrayProviders.AddItem(FSettingsArrayProvider{Id, Provider->SettingsName, Provider});
+		{
+			const FName Name = Settings->GetStringSettingName(Id);
+			if (Name != NAME_None)
+			{
+				SettingsArrayProviders.AddItem(FSettingsArrayProvider{Id, Name, Provider});
+			}
+		}
 	}
-	for (INT Index = 0; Index < Settings->Properties.Num(); ++Index)
+	for (INT Index = 0; Index < Settings->PropertyMappings.Num(); ++Index)
 	{
-		const INT Id = Settings->Properties(Index).PropertyId;
-		BYTE MappingType;
-		if (Settings->GetPropertyMappingType(Id, MappingType) && MappingType == PVMT_PredefinedValues)
+		const FSettingsPropertyPropertyMetaData& Mapping = Settings->PropertyMappings(Index);
+		if (Mapping.MappingType == PVMT_PredefinedValues)
 		{
 			UUIDataProvider_SettingsArray* Provider = ConstructObject<UUIDataProvider_SettingsArray>(
-				UUIDataProvider_SettingsArray::StaticClass(), this);
-			if (Provider->BindPropertySetting(Settings, Id))
-				SettingsArrayProviders.AddItem(FSettingsArrayProvider{Id, Provider->SettingsName, Provider});
+				UUIDataProvider_SettingsArray::StaticClass());
+			if (Provider->BindPropertySetting(Settings, Mapping.Id) && Mapping.Name != NAME_None)
+			{
+				SettingsArrayProviders.AddItem(FSettingsArrayProvider{Mapping.Id, Mapping.Name, Provider});
+			}
 		}
 	}
 	return TRUE;

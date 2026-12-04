@@ -4,6 +4,8 @@
 
 #include "EnginePrivate.h"
 
+#if !UE3_RETAIL_TD
+
 /** Helper class that should be declared in the function using it for minimal scoping, but gcc doesn't handle this properly */
 class MatchSorter
 {
@@ -78,3 +80,5 @@ void UOnlineGameSearch::SortSearchResults(void)
 	}
 #endif
 }
+
+#endif
