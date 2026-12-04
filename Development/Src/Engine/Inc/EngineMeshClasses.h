@@ -2077,7 +2077,9 @@ FNativeFunctionLookup GEngineUPrimitiveComponentNatives[] =
 	MAP_NATIVE(UPrimitiveComponent, execClosestPointOnComponentToComponent)
 	MAP_NATIVE(UPrimitiveComponent, execClosestPointOnComponentToPoint)
 	MAP_NATIVE(UPrimitiveComponent, execGetRotation)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(UPrimitiveComponent, execGetPosition)
+#endif
 	MAP_NATIVE(UPrimitiveComponent, execSetAbsolute)
 	MAP_NATIVE(UPrimitiveComponent, execSetScale3D)
 	MAP_NATIVE(UPrimitiveComponent, execSetScale)

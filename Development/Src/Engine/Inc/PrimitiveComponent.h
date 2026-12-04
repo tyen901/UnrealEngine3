@@ -1491,7 +1491,9 @@ public:
 	DECLARE_FUNCTION(execSetScale3D);
 	DECLARE_FUNCTION(execSetAbsolute);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	DECLARE_FUNCTION(execGetPosition);
+#endif
 	DECLARE_FUNCTION(execGetRotation);
 
 	DECLARE_FUNCTION(execClosestPointOnComponentToPoint)

@@ -16,6 +16,8 @@ static_assert(sizeof(UPrimitiveComponent) == 0x1c0);
 static_assert(sizeof(UMeshComponent) == 0x1d0);
 static_assert(offsetof(UMeshComponent, Materials) == 0x1bc);
 static_assert(sizeof(UCylinderComponent) == 0x1d0);
+static_assert(offsetof(UCylinderComponent, CollisionHeight) == 0x1bc);
+static_assert(offsetof(UCylinderComponent, CollisionRadius) == 0x1c0);
 static_assert(sizeof(UDrawSphereComponent) == 0x1d0);
 static_assert(offsetof(UDrawSphereComponent, SphereRadius) == 0x1c4);
 #endif
@@ -1233,11 +1235,18 @@ void UPrimitiveComponent::PostEditChangeProperty(FPropertyChangedEvent& Property
 		const FName PropertyName = PropertyThatChanged->GetFName();
 
 		// Detect property changes which affect lighting, and discard cached lighting.
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (PropertyName == TEXT("bAcceptsLights"))
+#else
 		if(PropertyName == TEXT("bAcceptsLights") || PropertyName == TEXT("bUsePrecomputedShadows"))
+#endif
 		{
 			InvalidateLightingCache();
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		else if (PropertyName == TEXT("CullDistance") || PropertyName == TEXT("bAllowCullDistanceVolume"))
+#else
 		if (bUsePrecomputedShadows
 			&& LightEnvironment 
 			&& LightEnvironment->IsEnabled())
@@ -1250,6 +1259,7 @@ void UPrimitiveComponent::PostEditChangeProperty(FPropertyChangedEvent& Property
 		// distance changes to without refreshing all cull distance volumes. Saving or updating 
 		// any cull distance volume will set the proper value again.
 		if( PropertyName == TEXT("MaxDrawDistance") || PropertyName == TEXT("bAllowCullDistanceVolume") )
+#endif
 		{
 			CachedMaxDrawDistance = LDMaxDrawDistance;
 		}
@@ -1960,12 +1970,14 @@ UPrimitiveComponent::UPrimitiveComponent()
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UPrimitiveComponent::execGetPosition(FFrame& Stack,RESULT_DECL)
 {
 	P_FINISH;
 	*(FVector*)Result = LocalToWorld.GetOrigin();
 }
 IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execGetPosition);
+#endif
 
 void UPrimitiveComponent::execGetRotation(FFrame& Stack,RESULT_DECL)
 {
