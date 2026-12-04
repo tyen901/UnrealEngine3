@@ -120,7 +120,9 @@ IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)
 IMPLEMENT_CLASS(USeqEvent_Touch);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Used);
+#endif
 IMPLEMENT_CLASS(USeqEvent_Input);
 IMPLEMENT_CLASS(USeqEvent_AnalogInput);
 IMPLEMENT_CLASS(USeqEvent_TouchInput);
@@ -6686,6 +6688,7 @@ void USeqAct_FinishSequence::OnCreated()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * Verifies max interact distance, then performs normal Event checks.
  */
@@ -6771,6 +6774,7 @@ UBOOL USeqEvent_Used::CheckActivate(AActor *InOriginator, AActor *InInstigator, 
 	}
 	return bActivated;
 }
+#endif
 
 void USeqAct_ConvertToString::AppendVariables(TArray<USequenceVariable*> &LinkedVariables, FString &CombinedString, INT &VarCount)
 {

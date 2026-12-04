@@ -14,11 +14,14 @@ static_assert(sizeof(USeqEvent_LevelStartup) == 0xf4);
 static_assert(sizeof(USeqEvent_SequenceActivated) == 0x100);
 static_assert(sizeof(FQueuedActivationInfo) == 0x18);
 static_assert(sizeof(USeqEvent_RemoteEvent) == 0x100);
+static_assert(sizeof(USeqEvent_Used) == 0x10c);
+static_assert(offsetof(USeqEvent_Used, InteractDistance) == 0xf8);
 static_assert(sizeof(USeqAct_ActivateRemoteEvent) == 0xec);
 #endif
 
 IMPLEMENT_CLASS(USequenceEvent);
 IMPLEMENT_CLASS(USeqEvent_Destroyed);
+IMPLEMENT_CLASS(USeqEvent_Used);
 IMPLEMENT_CLASS(USeqEvent_LevelBeginning);
 IMPLEMENT_CLASS(USeqEvent_LevelLoaded);
 IMPLEMENT_CLASS(USeqEvent_LevelStartup);
@@ -30,6 +33,11 @@ IMPLEMENT_CLASS(USeqAct_ActivateRemoteEvent);
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqEvent_Used()
+{
+	return USeqEvent_Used::StaticClass();
+}
+
 UClass* StaticClassSeqEvent_Destroyed()
 {
 	return USeqEvent_Destroyed::StaticClass();
@@ -172,6 +180,30 @@ UBOOL USequenceEvent::CheckActivate(AActor* InOriginator, AActor* InInstigator, 
 		ActivateEvent(InOriginator, InInstigator, ActivateIndices, bPushTop);
 	}
 	return TRUE;
+}
+
+UBOOL USeqEvent_Used::CheckActivate(AActor* InOriginator, AActor* InInstigator, UBOOL bTest,
+	TArray<INT>* ActivateIndices, UBOOL bPushTop)
+{
+	if (!((InOriginator->Location - InInstigator->Location).Size() <= InteractDistance))
+	{
+		return FALSE;
+	}
+	const UBOOL bActivated = Super::CheckActivate(InOriginator, InInstigator, bTest, ActivateIndices, bPushTop);
+	if (bActivated && InOriginator && InInstigator)
+	{
+		TArray<FLOAT*> Distances;
+		GetFloatVars(Distances, TEXT("Distance"));
+		if (Distances.Num())
+		{
+			const FLOAT Distance = (InInstigator->Location - InOriginator->Location).Size();
+			for (INT Index = 0; Index < Distances.Num(); ++Index)
+			{
+				*Distances(Index) = Distance;
+			}
+		}
+	}
+	return bActivated;
 }
 
 void USequenceEvent::execCheckActivate(FFrame& Stack, RESULT_DECL)

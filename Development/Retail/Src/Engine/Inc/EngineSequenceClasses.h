@@ -4676,8 +4676,10 @@ public:
     FLOAT InteractDistance;
     FStringNoInit InteractText;
     class UTexture2D* InteractIcon;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<class UClass*> ClassProximityTypes;
     TArrayNoInit<class UClass*> IgnoredClassProximityTypes;
+#endif
     //## END PROPS SeqEvent_Used
 
     DECLARE_CLASS(USeqEvent_Used,USequenceEvent,0,Engine)
