@@ -1703,8 +1703,8 @@ public:
     DECLARE_ABSTRACT_CLASS(UUIDataStore_Settings,UUIDataStore,CLASS_Transient,Engine)
 #else
     DECLARE_ABSTRACT_CLASS(UUIDataStore_Settings,UUIDataStore,CLASS_Transient | CLASS_Config,Engine)
-    static const TCHAR* StaticConfigName() { return TEXT("Game"); }
 #endif
+    static const TCHAR* StaticConfigName() { return TEXT("Game"); }
     NO_DEFAULT_CONSTRUCTOR(UUIDataStore_Settings)
 };
 
