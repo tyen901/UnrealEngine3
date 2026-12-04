@@ -1569,3 +1569,309 @@ void APawn::startSwimming(FVector OldLocation, FVector OldVelocity, FLOAT timeTi
 		physSwimming(remainingTime, Iterations);
 
 }
+
+void APawn::physFlying(FLOAT deltaTime, INT Iterations)
+{
+	FVector AccelDir;
+
+	if( Acceleration.IsZero() )
+	{
+		AccelDir = Acceleration;
+	}
+	else
+	{
+		AccelDir = Acceleration.SafeNormal();
+	}
+
+	CalcVelocity(AccelDir, deltaTime, AirSpeed, 0.5f * PhysicsVolume->FluidFriction, 1, 0, 0);
+
+	Iterations++;
+	bJustTeleported = 0;
+
+	FVector OldLocation = Location;
+	const FVector Adjusted = (Velocity + PhysicsVolume->GetZoneVelocityForActor(this)) * deltaTime;
+
+	FCheckResult Hit(1.f);
+	GWorld->MoveActor(this, Adjusted, Rotation, 0, Hit);
+
+	if( Hit.Time < 1.f )
+	{
+		Floor = Hit.Normal;
+		FVector GravDir = FVector(0,0,-1);
+		FVector DesiredDir = Adjusted.SafeNormal();
+		FVector VelDir = Velocity.SafeNormal();
+		FLOAT UpDown = GravDir | VelDir;
+
+		if( (Abs(Hit.Normal.Z) < 0.2f) && (UpDown < 0.5f) && (UpDown > -0.2f) )
+		{
+			FLOAT stepZ = Location.Z;
+			stepUp(GravDir, DesiredDir, Adjusted * (1.f - Hit.Time), Hit);
+			OldLocation.Z = Location.Z + (OldLocation.Z - stepZ);
+		}
+		else
+		{
+			processHitWall(Hit, deltaTime);
+			//adjust and try again
+			FVector OldHitNormal = Hit.Normal;
+			FVector Delta = (Adjusted - Hit.Normal * (Adjusted | Hit.Normal)) * (1.f - Hit.Time);
+			if( (Delta | Adjusted) >= 0 )
+			{
+				GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+
+				if( Hit.Time < 1.f ) //hit second wall
+				{
+					processHitWall(Hit, deltaTime*(1.f-Hit.Time));
+					TwoWallAdjust(DesiredDir, Delta, Hit.Normal, OldHitNormal, Hit.Time);
+					GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+				}
+			}
+		}
+	}
+	else
+	{
+		Floor = FVector(0.f,0.f,1.f);
+	}
+
+	if( !bJustTeleported )
+	{
+		Velocity = (Location - OldLocation) / deltaTime;
+	}
+}
+
+int APawn::checkFloor(FVector Dir, FCheckResult &Hit)
+{
+	GWorld->SingleLineCheck(Hit, 0, Location - MaxStepHeight * Dir, Location, TRACE_World, GetCylinderExtent());
+	if (Hit.Time < 1.f)
+	{
+		SetBase(Hit.Actor, Hit.Normal);
+		return 1;
+	}
+	return 0;
+}
+
+int APawn::findNewFloor(FVector OldLocation, FLOAT deltaTime, FLOAT remainingTime, int Iterations)
+{
+	//look for floor
+	FCheckResult Hit(1.f);
+	if ( checkFloor(FVector(0,0,1), Hit) )
+		return 1;
+	if ( checkFloor(FVector(0,1,0), Hit) )
+		return 1;
+	if ( checkFloor(FVector(0,-1,0), Hit) )
+		return 1;
+	if ( checkFloor(FVector(1,0,0), Hit) )
+		return 1;
+	if ( checkFloor(FVector(-1,0,0), Hit) )
+		return 1;
+	if ( checkFloor(FVector(0,0,-1), Hit) )
+		return 1;
+
+	// Fall
+	eventFalling();
+	if (Physics == PHYS_Spider)
+		setPhysics(PHYS_Falling); //default if script didn't change physics
+	if (Physics == PHYS_Falling)
+	{
+		FLOAT velZ = Velocity.Z;
+		if (!bJustTeleported && (deltaTime > remainingTime))
+			Velocity = (Location - OldLocation)/(deltaTime - remainingTime);
+		Velocity.Z = velZ;
+		if (remainingTime > 0.005f)
+			physFalling(remainingTime, Iterations);
+	}
+
+	return 0;
+
+}
+
+void APawn::SpiderstepUp(const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit)
+{
+	FVector Down = -1.f * Floor * MaxStepHeight;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT WallDotThreshold = 0.1f;
+#else
+	const DOUBLE WallDotThreshold = 0.1;
+#endif
+
+	if ((Floor | Hit.Normal) < WallDotThreshold)
+	{
+		// step up - treat as vertical wall
+		GWorld->MoveActor(this, -1 * Down, Rotation, 0, Hit);
+		GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+	}
+	else // walk up slope
+	{
+		Floor = Hit.Normal;
+		Down = -1.f * Floor * MaxStepHeight;
+		const FLOAT Dist = Delta.Size();
+#if UE3_RETAIL_NATIVE_LOOKUP
+		// This slope arm raises world Z; the second-hit arm below rotates into the new floor frame.
+		const FVector SlopeMove = Delta + FVector(0.f, 0.f, Dist * Hit.Normal.Z);
+#else
+		const FVector SlopeMove = (Delta - Delta.ProjectOnTo(Floor)).SafeNormal() * Dist;
+#endif
+		GWorld->MoveActor(this, SlopeMove, Rotation, 0, Hit);
+	}
+
+	if (Hit.Time < 1.f)
+	{
+		if ( ((Floor | Hit.Normal) < WallDotThreshold) && (Hit.Time * Delta.SizeSquared() > MINSTEPSIZESQUARED) )
+		{
+			// try another step
+			GWorld->MoveActor(this, Down, Rotation, 0, Hit);
+			SpiderstepUp(DesiredDir, Delta*(1 - Hit.Time), Hit);
+			return;
+		}
+
+		// Found a new floor
+		FVector OldFloor = Floor;
+		Floor = Hit.Normal;
+		Down = -1.f * Floor * MaxStepHeight;
+
+		//adjust and try again
+		Hit.Normal.Z = 0;	// treat barrier as vertical;
+		Hit.Normal = Hit.Normal.SafeNormal();
+		FVector NewDelta;
+		FVector OldHitNormal = Hit.Normal;
+
+		FVector CrossY = Floor ^ OldFloor;
+		CrossY.Normalize();
+		FVector VecX = CrossY ^ OldFloor;
+		VecX.Normalize();
+		FLOAT X = VecX | Delta;
+		FLOAT Y = CrossY | Delta;
+		FLOAT Z = OldFloor | Delta;
+		VecX = CrossY ^ Floor;
+		NewDelta = X * VecX + Y * CrossY + Z * Floor;
+
+		if( (NewDelta | Delta) >= 0 )
+		{
+			GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
+			if (Hit.Time < 1.f)
+			{
+				processHitWall(Hit);
+				if ( Physics == PHYS_Falling )
+					return;
+				TwoWallAdjust(DesiredDir, NewDelta, Hit.Normal, OldHitNormal, Hit.Time);
+				GWorld->MoveActor(this, NewDelta, Rotation, 0, Hit);
+			}
+		}
+	}
+	GWorld->MoveActor(this, Down, Rotation, 0, Hit);
+}
+
+void APawn::physSpider(FLOAT deltaTime, INT Iterations)
+{
+	if( !Controller )
+	{
+		return;
+	}
+	if( Floor.IsNearlyZero() &&
+		!findNewFloor( Location, deltaTime, deltaTime, Iterations ) )
+	{
+		return;
+	}
+
+	FVector AccelDir = Acceleration.SafeNormal();
+	CalcVelocity( AccelDir, deltaTime, GroundSpeed, PhysicsVolume->GroundFriction, 0, 1, 0 );
+	FLOAT Mag = Velocity.Size();
+	Velocity = (Velocity - Floor * (Floor | Velocity)).SafeNormal() * Mag;
+
+	FVector DesiredMove = Velocity;
+	Iterations++;
+
+	FCheckResult Hit(1.f);
+	FVector OldLocation = Location;
+	bJustTeleported = 0;
+
+	FLOAT remainingTime = deltaTime;
+	FLOAT timeTick;
+	FLOAT MaxStepHeightSq = MaxStepHeight * MaxStepHeight;
+	while ( (remainingTime > 0.f) && (Iterations < 8) )
+	{
+		Iterations++;
+
+		// Subdivide moves to be no longer than 0.05 seconds for players, or no longer than the collision radius for non-players
+		if( remainingTime > 0.05f &&
+				(IsHumanControlled() ||
+					(DesiredMove.SizeSquared() * remainingTime * remainingTime >
+					 Min(CylinderComponent->CollisionRadius * CylinderComponent->CollisionRadius, MaxStepHeightSq))) )
+		{
+				timeTick = Min(0.05f, remainingTime * 0.5f);
+		}
+		else
+		{
+			timeTick = remainingTime;
+		}
+
+		remainingTime -= timeTick;
+		FVector Delta = timeTick * DesiredMove;
+		UBOOL bZeroMove = Delta.IsNearlyZero();
+
+		if( bZeroMove )
+		{
+			// If not moving, quick check if still on valid floor
+			remainingTime = 0;
+			FVector Foot = Location - CylinderComponent->CollisionHeight * Floor;
+			GWorld->SingleLineCheck( Hit, this, Foot - 20 * Floor, Foot, TRACE_World );
+			FLOAT FloorDist = Hit.Time * 20;
+			bZeroMove = ((Base == Hit.Actor) && (FloorDist <= MAXFLOORDIST + CYLINDERREPULSION) && (FloorDist >= MINFLOORDIST + CYLINDERREPULSION));
+		}
+		else
+		{
+			// try to move forward
+			GWorld->MoveActor( this, Delta, Rotation, 0, Hit );
+
+			// If we bumped into something besides a pawn
+			if( Hit.Time < 1.f && (!Hit.Actor || !Hit.Actor->GetAPawn()) )
+			{
+				// hit a barrier, try to step up
+				FVector DesiredDir = Delta.SafeNormal();
+				SpiderstepUp(DesiredDir, Delta * (1.f - Hit.Time), Hit);
+			}
+
+			if ( Physics == PHYS_Swimming ) //just entered water
+			{
+				startSwimming(OldLocation, Velocity, timeTick, remainingTime, Iterations);
+				return;
+			}
+		}
+
+		if( !bZeroMove )
+		{
+			//drop to floor
+			FVector ColLocation = CollisionComponent ? Location + CollisionComponent->Translation : Location;
+			GWorld->SingleLineCheck( Hit, this, ColLocation - Floor * (MaxStepHeight + MAXSTEPHEIGHTFUDGE), ColLocation, TRACE_AllBlocking, GetCylinderExtent() );
+			if ( Hit.Time == 1.f )
+			{
+				GWorld->MoveActor(this, -8.f * Floor, Rotation, 0, Hit);
+				// find new floor or fall
+				if( !findNewFloor(Location, deltaTime, deltaTime, Iterations) )
+				{
+					return;
+				}
+			}
+			else
+			{
+				Floor = Hit.Normal;
+				GWorld->MoveActor(this, -1.f * Floor * (MaxStepHeight + MAXSTEPHEIGHTFUDGE), Rotation, 0, Hit);
+
+				if ( Hit.Actor != Base )
+				{
+					SetBase(Hit.Actor, Hit.Normal);
+				}
+			}
+		}
+	}
+
+	// make velocity reflect actual move
+	if( !bJustTeleported )
+	{
+		Velocity = (Location - OldLocation) / deltaTime;
+	}
+
+	if( Controller )
+	{
+		Controller->PostPhysSpider( deltaTime );
+	}
+}
