@@ -26,7 +26,7 @@ public:
 
 	FName& GetSoundGroupName()
 	{
-#if UE3_RETAIL_TD
+#if UE3_RETAIL_NATIVE_LOOKUP
 		return SoundGroup;
 #else
 		return SoundClass;
@@ -35,7 +35,7 @@ public:
 
 	const FName& GetSoundGroupName() const
 	{
-#if UE3_RETAIL_TD
+#if UE3_RETAIL_NATIVE_LOOKUP
 		return SoundGroup;
 #else
 		return SoundClass;

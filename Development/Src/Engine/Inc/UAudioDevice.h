@@ -70,7 +70,7 @@ protected:
 	 */
 	void ListSoundClasses( FOutputDevice& Ar );
 
-#if UE3_RETAIL_TD
+#if UE3_RETAIL_NATIVE_LOOKUP
 	void InitSoundGroups();
 	void ParseSoundGroups();
 	void RecurseIntoSoundGroups(FSoundGroup& Parent);
@@ -159,7 +159,7 @@ protected:
 	/** Internal */
 	void SortWaveInstances( INT MaxChannels );
 
-#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Internal helper function used by ParseSoundClasses to traverse the tree.
 	 *
@@ -261,7 +261,7 @@ public:
 	 */
 	EDebugState GetMixDebugState( void );
 
-#if UE3_RETAIL_TD
+#if UE3_RETAIL_NATIVE_LOOKUP
 	void SetSoundMode(ESoundMode NewMode, FLOAT FadeTime);
 	UBOOL IsSoundGroupDescendant(const FName& SoundGroup, const FName& ParentGroup) const;
 	const FSoundGroupProperties* GetCurrentSoundGroup(FName SoundGroup) const;
@@ -283,7 +283,7 @@ public:
 	 */
 	void GetSoundClassInfo( TMap<FName, FAudioClassInfo>& AudioClassInfos );
 
-#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Returns the base sound class tree 
 	 *
@@ -312,7 +312,7 @@ public:
 	 */
 	UBOOL LocationIsAudible( FVector Location, FLOAT MaxDistance );
 
-#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Gets the name of a sound class given a MenuID
 	 */
