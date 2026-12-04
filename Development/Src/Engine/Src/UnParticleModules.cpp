@@ -12,7 +12,9 @@
 	Abstract base modules used for categorization.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UParticleModuleSubUVBase);
+#endif
 IMPLEMENT_CLASS(UParticleModuleUberBase);
 
 
@@ -375,6 +377,7 @@ void UParticleModuleRotationRate_Seeded::EmitterLoopingNotify(FParticleEmitterIn
 /*-----------------------------------------------------------------------------
 	UParticleModuleSubUV implementation.
 -----------------------------------------------------------------------------*/
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UParticleModuleSubUV);
 
 void UParticleModuleSubUV::Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime)
@@ -876,6 +879,8 @@ void UParticleModuleSubUVMovie::GetCurveObjects(TArray<FParticleCurvePair>& OutC
 		OutCurves.Remove(RemoveIdx);
 	}
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleSubUVSelect implementation.

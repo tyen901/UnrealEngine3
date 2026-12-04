@@ -6306,14 +6306,22 @@ class UParticleModuleSubUV : public UParticleModuleSubUVBase
 public:
     //## BEGIN PROPS ParticleModuleSubUV
     struct FRawDistributionFloat SubImageIndex;
+#if !UE3_RETAIL_TD
     BITFIELD bUseRealTime:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS ParticleModuleSubUV
 
     DECLARE_CLASS(UParticleModuleSubUV,UParticleModuleSubUVBase,0,Engine)
 	virtual void	Spawn(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
 	virtual void	Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
 
+#if UE3_RETAIL_TD
+	virtual void SpawnSprite(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
+	virtual void SpawnMesh(FParticleEmitterInstance* Owner, INT Offset, FLOAT SpawnTime);
+	virtual void UpdateSprite(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+	virtual void UpdateMesh(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+#else
 	/**
 	 *	Determine the current image index to use...
 	 *
@@ -6332,6 +6340,7 @@ public:
 						EParticleSubUVInterpMethod eMethod, FFullSubUVPayload& SubUVPayload, 
 						INT& ImageIndex, FLOAT& Interp, FLOAT DeltaTime);
 	
+#endif
 	/**
 	 *	Called when the module is created, this function allows for setting values that make
 	 *	sense for the type of emitter they are being used in.
@@ -6341,6 +6350,7 @@ public:
 	virtual void SetToSensibleDefaults(UParticleEmitter* Owner);
 };
 
+#if !UE3_RETAIL_TD
 class UParticleModuleSubUVMovie : public UParticleModuleSubUV
 {
 public:
@@ -6392,6 +6402,8 @@ public:
 	/** Fill an array with each Object property that fulfills the FCurveEdInterface interface. */
 	virtual void GetCurveObjects(TArray<FParticleCurvePair>& OutCurves);
 };
+
+#endif
 
 class UParticleModuleSubUVDirect : public UParticleModuleSubUVBase
 {
@@ -8000,9 +8012,11 @@ VERIFY_CLASS_SIZE_NODIE(UParticleModuleStoreSpawnTime)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleSubUVBase)
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleSubUV,ParticleModuleSubUV,SubImageIndex)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleSubUV)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleSubUVMovie,ParticleModuleSubUVMovie,FrameRate)
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleSubUVMovie,ParticleModuleSubUVMovie,StartingFrame)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleSubUVMovie)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleSubUVDirect,ParticleModuleSubUVDirect,SubUVPosition)
 VERIFY_CLASS_OFFSET_NODIE(UParticleModuleSubUVDirect,ParticleModuleSubUVDirect,SubUVSize)
 VERIFY_CLASS_SIZE_NODIE(UParticleModuleSubUVDirect)
