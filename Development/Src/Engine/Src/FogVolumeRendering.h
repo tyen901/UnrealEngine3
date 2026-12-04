@@ -6,9 +6,7 @@ enum EFogVolumeDensityFunction
 {
 	FVDF_None,
 	FVDF_Constant,
-#if !UE3_RETAIL_NATIVE_LOOKUP
 	FVDF_ConstantHeight,
-#endif
 	FVDF_LinearHalfspace,
 	FVDF_Sphere,
 	FVDF_Cone

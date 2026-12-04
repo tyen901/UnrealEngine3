@@ -1124,6 +1124,12 @@ void ProcessBasePassMesh_LightMapped(
 	const typename LightMapPolicyType::ElementDataType& LightMapElementData
 	)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const UBOOL bDisableFog =
+		!IsTranslucentBlendMode(Parameters.BlendMode) ||
+		Parameters.BlendMode == BLEND_Modulate ||
+		Parameters.Mesh.VertexFactory->IsGPUSkinned();
+#else
 	// Don't render fog on opaque or modulated materials and GPU skinned meshes.
 	const UBOOL bDisableFog =
 		!Parameters.bAllowFog ||
@@ -1134,6 +1140,7 @@ void ProcessBasePassMesh_LightMapped(
 		!Parameters.Material->AllowsFog() ||
 		// Fog volume policies don't compile for decals so force fog volumes to be disables
 		Parameters.Material->IsUsedWithDecals();
+#endif
 
 	// Determine the density function of the fog volume the primitive is in.
 	const EFogVolumeDensityFunction FogVolumeDensityFunction = 
