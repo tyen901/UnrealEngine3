@@ -89,6 +89,11 @@ public:
 	enum { IsIntrinsic = 0 };
 	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) ACrowdAgent; }
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
+private:
+	friend class USeqAct_CrowdSpawner;
+	void PlayAction(UBOOL bHasTarget, const FVector& ActionTarget);
+	void ResumeMovement();
+	void eventSpawnActionEffect(FVector ActionTarget);
 };
 
 class ACrowdReplicationActor : public AActor

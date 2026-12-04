@@ -4,6 +4,7 @@
 #include "RenderingThread.h"
 #include "UnCoreNative.h"
 #include "UnNet.h"
+#include "UnPath.h"
 
 IMPLEMENT_CLASS(ACrowdAttractor);
 
@@ -433,6 +434,404 @@ void USeqAct_CrowdSpawner::SetVelDampingRange(FLOAT MinDamping, FLOAT MaxDamping
 			Agent->VelDamping = (MaxDamping - MinDamping) * appFrand() + MinDamping;
 		}
 	}
+}
+
+namespace
+{
+FVector ProjectOntoCrowdPath(const FVector& Location, const FVector& Start, const FVector& End)
+{
+	const FVector Segment = End - Start;
+	const FLOAT Alpha = -((Start - Location) | Segment) / Segment.SizeSquared();
+	// An unordered ratio on a degenerate path selects its start, as in the native clamp.
+	return Start + Segment * (Alpha >= 0.0f ? Min(Alpha, 1.0f) : 0.0f);
+}
+
+UReachSpec* FindNearestCrowdPath(const FVector& Location, UClass* NodeClass, FLOAT PathDistance)
+{
+	TArray<FNavigationOctreeObject*> Objects;
+	GWorld->NavigationOctree->RadiusCheck(Location, 2.0f * PathDistance, Objects);
+	UReachSpec* BestPath = NULL;
+	FLOAT BestDistanceSquared = BIG_NUMBER;
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+	{
+		UReachSpec* Path = Objects(Index)->GetOwner<UReachSpec>();
+		if (Path && Path->Start && Path->Start->IsA(NodeClass) && Path->End.Actor)
+		{
+			const FVector PathPoint = ProjectOntoCrowdPath(Location, Path->Start->Location, Path->End->Location);
+			const FLOAT DistanceSquared = (PathPoint - Location).SizeSquared();
+			if (DistanceSquared < BestDistanceSquared)
+			{
+				BestDistanceSquared = DistanceSquared;
+				BestPath = Path;
+			}
+		}
+	}
+	return BestPath;
+}
+
+UBOOL GetCrowdPathCorrection(UReachSpec* Path, const FVector& Location, FLOAT PathDistance, FVector& Steering)
+{
+	Steering = FVector(0.0f, 0.0f, 0.0f);
+	if (Path && Path->Start && Path->End.Actor)
+	{
+		const FVector& Start = Path->Start->Location;
+		const FVector& End = Path->End->Location;
+		Steering = ProjectOntoCrowdPath(Location, Start, End) - Location;
+		if (Steering.Size() <= PathDistance)
+		{
+			Steering = (Start - End).SafeNormal();
+			return FALSE;
+		}
+		Steering.Normalize();
+	}
+	return TRUE;
+}
+
+UBOOL ContainsCrowdMoveTarget(const TArray<FVector>& Targets, const FVector& CurrentTarget)
+{
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		const FVector Delta = Targets(Index) - CurrentTarget;
+		if (Abs(Delta.X) < 0.0001 && Abs(Delta.Y) < 0.0001 && Abs(Delta.Z) < 0.0001)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+INT CrowdYawDelta(INT TargetYaw, INT CurrentYaw)
+{
+	INT Delta = TargetYaw - CurrentYaw;
+	if (Delta > 32768)
+	{
+		Delta -= 65536;
+	}
+	else if (Delta < -32768)
+	{
+		Delta += 65536;
+	}
+	return Delta;
+}
+
+UBOOL ConformCrowdDestination(const USeqAct_CrowdSpawner& Spawner, ACrowdAgent& Agent, const FVector& Destination)
+{
+	FLOAT BestTime = 1.0f;
+	const FVector Extent(0.0f, 0.0f, Spawner.ConformTraceDist);
+	const FLOAT TraceBottom = Destination.Z - Extent.Z;
+	FLOAT BestZ = TraceBottom;
+	APhysicsVolume* PainVolume = NULL;
+	{
+		FMemMark Mark(GMainThreadMemStack);
+		const DWORD Flags = TRACE_Level | TRACE_Volumes | (Spawner.bConformToWorld ? TRACE_World : 0);
+		for (FCheckResult* Hit = GWorld->MultiLineCheck(GMainThreadMemStack, Destination - Extent,
+			Destination + Extent, FVector(0.0f, 0.0f, 0.0f), Flags, &Agent); Hit; Hit = Hit->GetNext())
+		{
+			if (!Hit->Actor)
+			{
+				continue;
+			}
+			if (AVolume* Volume = Hit->Actor->GetAVolume())
+			{
+				APhysicsVolume* PhysicsVolume = Cast<APhysicsVolume>(Volume);
+				if (PhysicsVolume && PhysicsVolume->bPainCausing)
+				{
+					PainVolume = PhysicsVolume;
+					break;
+				}
+			}
+			else if (Hit->Time < BestTime)
+			{
+				BestTime = Hit->Time;
+				BestZ = Hit->Location.Z;
+			}
+		}
+	}
+
+	if (PainVolume)
+	{
+		if (PainVolume->bCrowdAgentsPlayDeathAnim)
+		{
+			Agent.PlayDeath();
+		}
+		else
+		{
+			Agent.LifeSpan = 0.01f;
+		}
+		return FALSE;
+	}
+	if (BestTime < 0.0001)
+	{
+		Agent.LifeSpan = 0.01f;
+		BestZ = Destination.Z;
+	}
+	Agent.bTargetZPosInitialized = TRUE;
+	Agent.InterpZTranslation = (BestZ - Destination.Z) / FLOAT(Spawner.ConformTraceInterval);
+	return TRUE;
+}
+}
+
+void ACrowdAgent::eventSpawnActionEffect(FVector ActionTarget)
+{
+	struct FSpawnActionEffectParams
+	{
+		FVector ActionTarget;
+	};
+	FSpawnActionEffectParams Params = { ActionTarget };
+	ProcessEvent(FindFunctionChecked(FName(TEXT("SpawnActionEffect"), FNAME_Find)), &Params);
+}
+
+void ACrowdAgent::PlayAction(UBOOL bHasTarget, const FVector& ActionTarget)
+{
+	AgentState = EAMS_Idle;
+	if (ActionSeqNode)
+	{
+		if (bHasTarget)
+		{
+			if (Spawner->TargetActions.Num() > 0)
+			{
+				const INT Index = appRand() % Spawner->TargetActions.Num();
+				ActionSeqNode->SetAnim(Spawner->TargetActions(Index).AnimName);
+				ActionSeqNode->PlayAnim(FALSE, 1.0f, 0.0f);
+				if (Spawner->TargetActions(Index).bFireEffects)
+				{
+					eventSpawnActionEffect(ActionTarget);
+				}
+			}
+			ToTargetRot = (ActionTarget - Location).Rotation();
+			ToTargetRot.Pitch = 0;
+			bRotateToTargetRot = TRUE;
+		}
+		else
+		{
+			if (Spawner->ActionAnimNames.Num() > 0)
+			{
+				ActionSeqNode->SetAnim(Spawner->ActionAnimNames(appRand() % Spawner->ActionAnimNames.Num()));
+				ActionSeqNode->PlayAnim(FALSE, 1.0f, 0.0f);
+			}
+			bRotateToTargetRot = FALSE;
+		}
+	}
+
+	if (ActionBlendNode)
+	{
+		ActionBlendNode->SetBlendTarget(1.0f, Spawner->ActionBlendTime);
+	}
+	const FLOAT Duration = Spawner->ActionDuration.GetValue(0.0f, NULL);
+	EndActionTime = GWorld->GetTimeSeconds() + Duration;
+}
+
+void ACrowdAgent::ResumeMovement()
+{
+	AgentState = EAMS_Move;
+	if (ActionSeqNode)
+	{
+		ActionSeqNode->RootBoneOption[0] = RBA_Default;
+		ActionSeqNode->RootBoneOption[1] = RBA_Default;
+		ActionSeqNode->RootBoneOption[2] = RBA_Default;
+		SkeletalMeshComponent->RootMotionMode = RMM_Ignore;
+	}
+}
+
+void USeqAct_CrowdSpawner::UpdateAgentMovement(ACrowdAgent* Agent, FLOAT DeltaSeconds)
+{
+	DeltaSeconds = DeltaSeconds < 0.033f ? DeltaSeconds : 0.033f;
+	if (++Agent->AwareUpdateFrameCount >= AwareUpdateInterval)
+	{
+		Agent->AwareUpdateFrameCount = 0;
+		Agent->NearbyAgents.Reset();
+		{
+			FMemMark Mark(GMainThreadMemStack);
+			for (FCheckResult* Hit = GWorld->Hash->ActorOverlapCheck(GMainThreadMemStack, Agent,
+				Agent->Location, AwareRadius); Hit; Hit = Hit->GetNext())
+			{
+				if (ACrowdAgent* Neighbor = Cast<ACrowdAgent>(Hit->Actor))
+				{
+					Agent->NearbyAgents.AddItem(Neighbor);
+				}
+			}
+		}
+		Agent->NearestPath = FindNearestCrowdPath(Agent->Location, CrowdNodeClass, PathDistance);
+	}
+
+	FLOAT BestAttraction = -BIG_NUMBER;
+	TArray<FVector> MoveTargets;
+	FLOAT NearestActionDistance = BIG_NUMBER;
+	FVector ActionTarget(0.0f, 0.0f, 0.0f);
+	UBOOL bHasActionTarget = FALSE;
+	for (INT Index = 0; Index < AssignedMoveTargets.Num(); ++Index)
+	{
+		const ACrowdAttractor* Attractor = AssignedMoveTargets(Index);
+		if (!Attractor || !Attractor->bAttractorEnabled)
+		{
+			continue;
+		}
+		const FLOAT Distance = (Attractor->Location - Agent->Location).Size();
+		const FLOAT Radius = Attractor->CylinderComponent->CollisionRadius;
+		if (Attractor->bKillWhenReached && Distance < Attractor->KillDist)
+		{
+			Agent->LifeSpan = 0.01f;
+		}
+		if (Distance <= Radius)
+		{
+			const FLOAT Attraction = Abs(Attractor->bAttractionFalloff ?
+				(1.0f - Distance / Radius) * Attractor->Attraction : Attractor->Attraction);
+			if (Attraction > BestAttraction + 0.0001)
+			{
+				MoveTargets.Reset();
+				MoveTargets.AddItem(Attractor->Location);
+				BestAttraction = Attraction;
+			}
+			else if (Abs(Attraction - BestAttraction) < 0.0001)
+			{
+				MoveTargets.AddItem(Attractor->Location);
+			}
+		}
+		if (Attractor->bActionAtThisAttractor && Distance < Radius / Attractor->ActionRadiusScale &&
+			Distance < NearestActionDistance)
+		{
+			NearestActionDistance = Distance;
+			ActionTarget = Attractor->ActionTarget ? Attractor->ActionTarget->Location : Attractor->Location;
+			bHasActionTarget = TRUE;
+		}
+	}
+
+	FVector NeighborVelocity(0.0f, 0.0f, 0.0f);
+	FVector Acceleration(0.0f, 0.0f, 0.0f);
+	INT NeighborCount = 0;
+	for (INT Index = 0; Index < Agent->NearbyAgents.Num(); ++Index)
+	{
+		const ACrowdAgent* Neighbor = Agent->NearbyAgents(Index);
+		if (!Neighbor)
+		{
+			continue;
+		}
+		++NeighborCount;
+		NeighborVelocity.X += Neighbor->Velocity.X;
+		NeighborVelocity.Y += Neighbor->Velocity.Y;
+		const FVector Offset = Neighbor->Location - Agent->Location;
+		const FLOAT Distance = Offset.Size();
+		const FLOAT Separation = AvoidOtherRadius - Distance;
+		if (Separation > 0.0f)
+		{
+			const FLOAT Weight = Separation / AvoidOtherRadius;
+			const FVector Direction = Offset * (1.0f / Distance);
+			Acceleration.X -= Direction.X * Weight * AvoidOtherStrength;
+			Acceleration.Y -= Direction.Y * Weight * AvoidOtherStrength;
+		}
+	}
+	if (NeighborCount > 0)
+	{
+		NeighborVelocity *= 1.0f / FLOAT(NeighborCount);
+	}
+	FVector Steering = (NeighborVelocity - Agent->Velocity) * MatchVelStrength;
+	Steering.Z = 0.0f;
+	FVector ToAttractor(0.0f, 0.0f, 0.0f);
+	if (MoveTargets.Num() > 0)
+	{
+		if (!ContainsCrowdMoveTarget(MoveTargets, Agent->CurrentMoveTargetPos))
+		{
+			Agent->CurrentMoveTargetPos = MoveTargets(appRand() % MoveTargets.Num());
+		}
+		ToAttractor = (Agent->CurrentMoveTargetPos - Agent->Location).SafeNormal();
+		Steering.X += ToAttractor.X * ToAttractorStrength;
+		Steering.Y += ToAttractor.Y * ToAttractorStrength;
+	}
+
+	FVector PathSteering;
+	if (GetCrowdPathCorrection(Agent->NearestPath, Agent->Location, PathDistance, PathSteering))
+	{
+		Acceleration.X += PathSteering.X * ToPathStrength;
+		Acceleration.Y += PathSteering.Y * ToPathStrength;
+	}
+	else
+	{
+		const FLOAT Strength = (PathSteering | ToAttractor) > 0.0f ? FollowPathStrength : -FollowPathStrength;
+		Steering.X += PathSteering.X * Strength;
+		Steering.Y += PathSteering.Y * Strength;
+	}
+
+	// The same pre-integration speed drives damping and the authored speed blend.
+	const FLOAT Speed = Agent->Velocity.Size();
+	Acceleration.X -= Speed * Agent->Velocity.X * Agent->VelDamping;
+	Acceleration.Y -= Speed * Agent->Velocity.Y * Agent->VelDamping;
+	if (bHasActionTarget && !Agent->bHadNearbyTarget && TargetActions.Num() > 0)
+	{
+		const FLOAT Interval = TargetActionInterval.GetValue(0.0f, NULL);
+		Agent->NextActionTime = GWorld->GetTimeSeconds() + Interval;
+	}
+
+	if (Agent->AgentState == ACrowdAgent::EAMS_Idle)
+	{
+		if (GWorld->GetTimeSeconds() > Agent->EndActionTime)
+		{
+			if (Agent->ActionBlendNode)
+			{
+				Agent->ActionBlendNode->SetBlendTarget(0.0f, ActionBlendTime);
+			}
+			Agent->ResumeMovement();
+			if (bHasActionTarget ? TargetActions.Num() > 0 : ActionAnimNames.Num() > 0)
+			{
+				const FLOAT Interval = bHasActionTarget ? TargetActionInterval.GetValue(0.0f, NULL) :
+					ActionInterval.GetValue(0.0f, NULL);
+				Agent->NextActionTime = GWorld->GetTimeSeconds() + Interval;
+			}
+		}
+	}
+	else if (GWorld->GetTimeSeconds() - Agent->EndActionTime > ReActionDelay &&
+		GWorld->GetTimeSeconds() > Agent->NextActionTime)
+	{
+		Agent->PlayAction(bHasActionTarget, ActionTarget);
+	}
+	else
+	{
+		Agent->ResumeMovement();
+	}
+
+	if (Agent->SpeedBlendNode)
+	{
+		const FLOAT Weight = (Speed - SpeedBlendStart) / (SpeedBlendEnd - SpeedBlendStart);
+		Agent->SpeedBlendNode->SetBlendTarget(Weight >= 0.0f ? Min(Weight, 1.0f) : 0.0f, 0.0f);
+	}
+
+	if (Agent->AgentState == ACrowdAgent::EAMS_Idle)
+	{
+		Agent->Velocity = FVector(0.0f, 0.0f, 0.0f);
+		if (Agent->bRotateToTargetRot)
+		{
+			FRotator NewRotation = Agent->Rotation;
+			const INT Yaw = CrowdYawDelta(Agent->ToTargetRot.Yaw, NewRotation.Yaw);
+			NewRotation.Yaw += _mm_cvt_ss2si(_mm_set_ss(FLOAT(Yaw) * RotateToTargetSpeed));
+			Agent->SetRotation(NewRotation);
+		}
+	}
+	else
+	{
+		Agent->Velocity += (Acceleration + Steering) * DeltaSeconds;
+		FVector Destination = Agent->Location + Agent->Velocity * DeltaSeconds;
+		if (++Agent->ConformTraceFrameCount >= ConformTraceInterval && (bConformToBSP || bConformToWorld))
+		{
+			Agent->ConformTraceFrameCount = 0;
+			if (!ConformCrowdDestination(*this, *Agent, Destination))
+			{
+				return;
+			}
+		}
+		if (bConformToBSP || bConformToWorld)
+		{
+			Destination.Z += Agent->InterpZTranslation;
+		}
+
+		const INT TargetYaw = Agent->Velocity.Rotation().Yaw;
+		const INT Yaw = CrowdYawDelta(TargetYaw, Agent->Rotation.Yaw);
+		const INT MaxYawStep = _mm_cvt_ss2si(_mm_set_ss(MaxYawRate * DeltaSeconds));
+		const INT YawStep = Min(Max(Yaw, -MaxYawStep), MaxYawStep);
+		const FRotator NewRotation(0, Agent->Rotation.Yaw + YawStep, 0);
+		FCheckResult Hit(1.0f);
+		GWorld->MoveActor(Agent, Destination - Agent->Location, NewRotation, 0, Hit);
+	}
+
+	Agent->bHadNearbyTarget = bHasActionTarget;
 }
 
 namespace
