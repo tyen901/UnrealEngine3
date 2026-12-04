@@ -455,12 +455,18 @@ public:
 		FLightMapInteraction Result;
 		Result.Type = LMIT_Texture;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const UBOOL bUseDirectionalLightMaps = bAllowDirectionalLightMaps;
+#else
 		UBOOL bUseDirectionalLightMaps = GSystemSettings.bAllowDirectionalLightMaps;
+#endif
 
 #if ALLOW_SIMPLE_LIGHTMAPS && ALLOW_DIRECTIONAL_LIGHTMAPS
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// however, if simple and directional are allowed, then we must use the value passed in,
 		// and then cache the number as well
 		bUseDirectionalLightMaps = bUseDirectionalLightMaps && bAllowDirectionalLightMaps;
+#endif
 
 		Result.bAllowDirectionalLightMaps = bUseDirectionalLightMaps;
 		if (bAllowDirectionalLightMaps)
@@ -485,8 +491,12 @@ public:
 #endif
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		else
+#else
 		// NOTE: In PC editor we cache both Simple and Directional textures as we may need to dynamically switch between them
 		if( GIsEditor || !bUseDirectionalLightMaps )
+#endif
 		{
 #if ALLOW_SIMPLE_LIGHTMAPS
 			Result.SimpleTextures[0] = InTextures[SIMPLE_LIGHTMAP_COEF_INDEX];
@@ -504,12 +514,18 @@ public:
 		Result.Type = LMIT_Vertex;
 		Result.VertexBuffer = InVertexBuffer;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const UBOOL bUseDirectionalLightMaps = bAllowDirectionalLightMaps;
+#else
 		UBOOL bUseDirectionalLightMaps = GSystemSettings.bAllowDirectionalLightMaps;
+#endif
 
 #if ALLOW_SIMPLE_LIGHTMAPS && ALLOW_DIRECTIONAL_LIGHTMAPS
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// however, if simple and directional are allowed, then we must use the value passed in,
 		// and then cache the number as well
 		bUseDirectionalLightMaps = bUseDirectionalLightMaps && bAllowDirectionalLightMaps;
+#endif
 
 		Result.bAllowDirectionalLightMaps = bAllowDirectionalLightMaps;
 		if (bAllowDirectionalLightMaps)
@@ -533,8 +549,12 @@ public:
 #endif
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		else
+#else
 		// NOTE: In PC editor we cache both Simple and Directional textures as we may need to dynamically switch between them
 		if( GIsEditor || !bUseDirectionalLightMaps )
+#endif
 		{
 #if ALLOW_SIMPLE_LIGHTMAPS
 			Result.SimpleCoefficientScales[0] = InCoefficientScales[SIMPLE_LIGHTMAP_COEF_INDEX];
@@ -546,6 +566,10 @@ public:
 
 	/** Default constructor. */
 	FLightMapInteraction():
+#if UE3_RETAIL_NATIVE_LOOKUP && ALLOW_SIMPLE_LIGHTMAPS && ALLOW_DIRECTIONAL_LIGHTMAPS
+		bAllowDirectionalLightMaps(FALSE),
+		NumLightmapCoefficients(0),
+#endif
 		Type(LMIT_None)
 	{}
 
@@ -593,7 +617,7 @@ public:
 	UINT GetNumLightmapCoefficients() const
 	{
 #if ALLOW_SIMPLE_LIGHTMAPS && ALLOW_DIRECTIONAL_LIGHTMAPS
-#if !CONSOLE && !FINAL_RELEASE		// This is to allow for dynamic switching between simple and directional light maps in the PC editor
+#if !UE3_RETAIL_NATIVE_LOOKUP && !CONSOLE && !FINAL_RELEASE		// This is to allow for dynamic switching between simple and directional light maps in the PC editor
 		if( !AllowsDirectionalLightmaps() )
 		{
 			return NUM_SIMPLE_LIGHTMAP_COEF;
@@ -614,7 +638,7 @@ public:
 	{
 #if ALLOW_SIMPLE_LIGHTMAPS && ALLOW_DIRECTIONAL_LIGHTMAPS
 		return bAllowDirectionalLightMaps
-#if !CONSOLE && !FINAL_RELEASE	// This is to allow for dynamic switching between simple and directional light maps in the PC editor
+#if !UE3_RETAIL_NATIVE_LOOKUP && !CONSOLE && !FINAL_RELEASE	// This is to allow for dynamic switching between simple and directional light maps in the PC editor
 			 && !GUseSimpleLightmapsForMobileEmulation
 #endif
 			;
