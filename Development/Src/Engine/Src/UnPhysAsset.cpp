@@ -14,8 +14,10 @@ IMPLEMENT_CLASS(UPhysicsAsset);
 IMPLEMENT_CLASS(UPhysicsAssetInstance);
 IMPLEMENT_CLASS(URB_BodyInstance);
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UPhysicalMaterial);
 IMPLEMENT_CLASS(UPhysicalMaterialPropertyBase);
+#endif
 
 
 #if WITH_NOVODEX
@@ -2984,6 +2986,7 @@ URB_ConstraintInstance* UPhysicsAssetInstance::FindConstraintInstance(FName ConN
 ////////// UPhysicalMaterial //////////
 ///////////////////////////////////////
 
+#if !UE3_RETAIL_TD
 void UPhysicalMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 #if WITH_NOVODEX
@@ -3142,6 +3145,8 @@ FPhysEffectInfo UPhysicalMaterial::FindPhysEffectInfo(BYTE Type)
 
 	return Info;
 }
+
+#endif
 
 ///////////////////////////////////////
 ////////// AKAsset //////////

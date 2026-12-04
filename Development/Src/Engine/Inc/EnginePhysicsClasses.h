@@ -1113,12 +1113,15 @@ public:
     FLOAT SlideReFireDelay;
     class UParticleSystem* SlideEffect;
     class USoundCue* SlideSound;
+#if !UE3_RETAIL_TD
     class USoundCue* FractureSoundExplosion;
     class USoundCue* FractureSoundSingle;
+#endif
     class UPhysicalMaterial* Parent;
     class UPhysicalMaterialPropertyBase* PhysicalMaterialProperty;
     //## END PROPS PhysicalMaterial
 
+#if !UE3_RETAIL_TD
     virtual struct FPhysEffectInfo FindPhysEffectInfo(BYTE Type);
     DECLARE_FUNCTION(execFindPhysEffectInfo)
     {
@@ -1126,10 +1129,13 @@ public:
         P_FINISH;
         *(struct FPhysEffectInfo*)Result=this->FindPhysEffectInfo(Type);
     }
+#endif
     DECLARE_CLASS(UPhysicalMaterial,UObject,0,Engine)
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !UE3_RETAIL_TD
 	virtual void FinishDestroy();
+#endif
 
 	/**
      * This will fix any old PhysicalMaterials that were created in the PhysMaterial's outer instead
@@ -2046,7 +2052,9 @@ AUTOGENERATE_FUNCTION(URB_Handle,-1,execReleaseComponent);
 AUTOGENERATE_FUNCTION(URB_Handle,-1,execGrabComponent);
 AUTOGENERATE_FUNCTION(URB_Spring,-1,execClear);
 AUTOGENERATE_FUNCTION(URB_Spring,-1,execSetComponents);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UPhysicalMaterial,-1,execFindPhysEffectInfo);
+#endif
 AUTOGENERATE_FUNCTION(UPhysicsAsset,-1,execFindBodyIndex);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execFindConstraintInstance);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execFindBodyInstance);
@@ -2237,11 +2245,14 @@ FNativeFunctionLookup GEngineURB_SpringNatives[] =
 	{NULL, NULL}
 };
 
+#if !UE3_RETAIL_TD
 FNativeFunctionLookup GEngineUPhysicalMaterialNatives[] = 
 { 
 	MAP_NATIVE(UPhysicalMaterial, execFindPhysEffectInfo)
 	{NULL, NULL}
 };
+
+#endif
 
 FNativeFunctionLookup GEngineUPhysicsAssetNatives[] = 
 { 
