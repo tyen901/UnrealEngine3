@@ -2143,6 +2143,10 @@ public:
 #endif
 
 protected:
+#if UE3_RETAIL_TD
+	UBOOL DrawSceneLayer(FCanvas* Canvas, UUIScene& Scene, FLOAT Opacity, UBOOL bHasPrimitives);
+	void DrawCursorTexture(FCanvas* Canvas, FLOAT ViewportHeight);
+#endif
 
 	/**
 	 * Updates the value of UIInteraction.bProcessingInput to reflect whether any scenes are capable of processing input.

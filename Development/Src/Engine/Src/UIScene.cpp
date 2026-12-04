@@ -88,16 +88,7 @@ void UGameUISceneClient::Render(FCanvas* Canvas)
 
 	for (INT Index = 0; Index < Scenes.Num(); ++Index)
 	{
-		UUIScene* Scene = Scenes(Index);
-		if (!Scene->bHidden)
-		{
-			Canvas->SetDepthTestingEnabled(bHasPrimitives && Scene->bEnableSceneDepthTesting);
-			const FLOAT CanvasAlpha = Canvas->AlphaModulate;
-			Canvas->AlphaModulate *= SceneAlpha(Index);
-			RenderScene(Canvas, Scene);
-			Canvas->AlphaModulate = CanvasAlpha;
-			Canvas->SetDepthTestingEnabled(FALSE);
-		}
+		DrawSceneLayer(Canvas, *Scenes(Index), SceneAlpha(Index), bHasPrimitives);
 	}
 
 	Canvas->SetBaseTransform(FCanvas::CalcBaseTransform2D(RenderViewport->GetSizeX(), RenderViewport->GetSizeY()));
@@ -112,20 +103,41 @@ void UGameUISceneClient::Render(FCanvas* Canvas)
 	GameViewport->SetDisplayingUIMouseCursor(bDrawCursor);
 	if (bDrawCursor && MousePosition.Y >= 0)
 	{
-		FRenderParameters Parameters{};
-		Parameters.DrawX = static_cast<FLOAT>(MousePosition.X);
-		Parameters.DrawY = static_cast<FLOAT>(MousePosition.Y);
-		Parameters.Scaling = FVector2D(1.f, 1.f);
-		const BYTE DefaultTextAlignment = 3;
-		Parameters.TextAlignment[0] = Parameters.TextAlignment[1] = DefaultTextAlignment;
-		Parameters.ImageExtent = FVector2D(0.f, 0.f);
-		Parameters.DrawCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
-		Parameters.SpacingAdjust = FVector2D(0.f, 0.f);
-		Parameters.ViewportHeight = RenderViewport ? static_cast<FLOAT>(RenderViewport->GetSizeY()) : 0.f;
-		Parameters.ForcedColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
-		CurrentMouseCursor->GetSurfaceSize(Parameters.DrawXL, Parameters.DrawYL);
-		CurrentMouseCursor->Render_Texture(Canvas, Parameters);
+		DrawCursorTexture(Canvas, static_cast<FLOAT>(RenderViewport->GetSizeY()));
 	}
+}
+
+UBOOL UGameUISceneClient::DrawSceneLayer(FCanvas* Canvas, UUIScene& Scene, FLOAT Opacity, UBOOL bHasPrimitives)
+{
+	if (Scene.bHidden)
+	{
+		return FALSE;
+	}
+	Canvas->SetDepthTestingEnabled(bHasPrimitives && Scene.bEnableSceneDepthTesting);
+	const FLOAT CanvasAlpha = Canvas->AlphaModulate;
+	Canvas->AlphaModulate *= Opacity;
+	RenderScene(Canvas, &Scene);
+	Canvas->AlphaModulate = CanvasAlpha;
+	Canvas->SetDepthTestingEnabled(FALSE);
+	return TRUE;
+}
+
+void UGameUISceneClient::DrawCursorTexture(FCanvas* Canvas, FLOAT ViewportHeight)
+{
+	FRenderParameters Parameters{};
+	Parameters.DrawX = static_cast<FLOAT>(MousePosition.X);
+	Parameters.DrawY = static_cast<FLOAT>(MousePosition.Y);
+	Parameters.Scaling = FVector2D(1.f, 1.f);
+	const BYTE DefaultTextAlignment = 3;
+	Parameters.TextAlignment[0] = DefaultTextAlignment;
+	Parameters.TextAlignment[1] = DefaultTextAlignment;
+	Parameters.ImageExtent = FVector2D(0.f, 0.f);
+	Parameters.DrawCoords = FTextureCoordinates(0.f, 0.f, 0.f, 0.f);
+	Parameters.SpacingAdjust = FVector2D(0.f, 0.f);
+	Parameters.ViewportHeight = ViewportHeight;
+	Parameters.ForcedColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	CurrentMouseCursor->GetSurfaceSize(Parameters.DrawXL, Parameters.DrawYL);
+	CurrentMouseCursor->Render_Texture(Canvas, Parameters);
 }
 
 namespace
