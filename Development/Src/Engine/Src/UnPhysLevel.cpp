@@ -1215,7 +1215,7 @@ void InitGameRBPhys()
 {
 #if WITH_NOVODEX
 
-#if _MSC_VER && !XBOX // Windows only hack to bypass PhysX installation req
+#if _WINDOWS && !XBOX
 	UBOOL bDisablePhysXHardware;
 	verify( GConfig->GetBool(	TEXT("Engine.Engine"),	TEXT("bDisablePhysXHardwareSupport"	), bDisablePhysXHardware,		GEngineIni ) );
 	HMODULE PhysXLoader = NULL;
@@ -1265,7 +1265,7 @@ void InitGameRBPhys()
 	// Optimize PhysX GPU memory usage
 	NxPhysicsSDKDesc PhysXDesc;
 
-#if _WINDOWS
+#if _WINDOWS && !XBOX
 	// PhysXDesc.gpuHeapSize is the total amount of GPU memory (in MB) set aside for PhysX.
 	// PhysXDesc.meshCacheSize is the portion of the PhysX GPU heap dedicated to the mesh cache.
 	if( !bDisablePhysXHardware ) 
