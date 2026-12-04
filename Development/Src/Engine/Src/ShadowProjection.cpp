@@ -672,7 +672,7 @@ UBOOL FSceneRenderer::RenderProjectedShadows(const FLightSceneInfo* Light, UINT 
 			break;
 		}
 
-		GSceneRenderTargets.BeginRenderingShadowDepth(FALSE);
+		GSceneRenderTargets.BeginRenderingShadowDepth();
 		FResolveRect Resolve(0, 0, 0, 0);
 		for (INT Index = 0; Index < Shadows.Num(); ++Index)
 		{
@@ -684,7 +684,7 @@ UBOOL FSceneRenderer::RenderProjectedShadows(const FLightSceneInfo* Light, UINT 
 				Resolve.Y2 = Max(Resolve.Y2, INT(Shadow.Y + Shadow.ResolutionY + BorderWidth));
 			}
 		}
-		GSceneRenderTargets.FinishRenderingShadowDepth(FALSE, DPGIndex == SDPG_UnrealEdForeground ? FResolveRect() : Resolve);
+		GSceneRenderTargets.FinishRenderingShadowDepth(FResolveParams(DPGIndex == SDPG_UnrealEdForeground ? FResolveRect() : Resolve));
 
 		if (Light->LightShadowMode == LightShadow_Modulate || Light->LightShadowMode == LightShadow_ModulateBetter)
 		{

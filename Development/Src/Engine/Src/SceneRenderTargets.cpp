@@ -964,6 +964,27 @@ void FSceneRenderTargets::FinishRenderingDoFBlurBuffer()
 #endif
 }
 
+#if UE3_RETAIL_TD
+void FSceneRenderTargets::BeginRenderingShadowDepth()
+{
+	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("BeginRenderingShadowDepth"));
+
+	const UBOOL bHardwareDepth = IsHardwarePCFSupported() || IsFetch4Supported();
+	const FSurfaceRHIRef& Depth = RenderTargets[ShadowDepthZ].Surface;
+	if (!bHardwareDepth && GSupportsDepthTextures)
+	{
+		RHISetRenderTarget(FSurfaceRHIRef(), Depth);
+	}
+	else
+	{
+		RHISetRenderTarget(RenderTargets[ShadowDepthColor].Surface, Depth);
+	}
+	if (bHardwareDepth || GSupportsDepthTextures)
+	{
+		RHISetColorWriteEnable(FALSE);
+	}
+}
+#else
 void FSceneRenderTargets::BeginRenderingShadowDepth(UBOOL bIsWholeSceneDominantShadow)
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("BeginRenderingShadowDepth"));
@@ -999,6 +1020,8 @@ void FSceneRenderTargets::BeginRenderingShadowDepth(UBOOL bIsWholeSceneDominantS
 #endif
 	}
 }
+
+#endif
 
 /** Binds the appropriate shadow depth render target for rendering to the preshadow cache, and sets up color write enable state. */
 void FSceneRenderTargets::BeginRenderingPreshadowCacheDepth()
@@ -1040,6 +1063,22 @@ void FSceneRenderTargets::BeginRenderingCubeShadowDepth(INT ShadowResolution)
  * Called when finished rendering to the subject shadow depths so the surface can be copied to texture
  * @param ResolveParams - optional resolve params
  */
+#if UE3_RETAIL_TD
+void FSceneRenderTargets::FinishRenderingShadowDepth(const FResolveParams& ResolveParams)
+{
+	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("FinishRenderingShadowDepth"));
+
+	if (GSupportsDepthTextures || IsHardwarePCFSupported() || IsFetch4Supported())
+	{
+		RHICopyToResolveTarget(RenderTargets[ShadowDepthZ].Surface, FALSE, ResolveParams);
+		RHISetColorWriteEnable(TRUE);
+	}
+	else
+	{
+		RHICopyToResolveTarget(RenderTargets[ShadowDepthColor].Surface, FALSE, ResolveParams);
+	}
+}
+#else
 void FSceneRenderTargets::FinishRenderingShadowDepth(UBOOL bIsWholeSceneDominantShadow, const FResolveRect& ResolveRect)
 {
 	SCOPED_DRAW_EVENT(Event)(DEC_SCENE_ITEMS,TEXT("FinishRenderingShadowDepth"));
@@ -1057,6 +1096,8 @@ void FSceneRenderTargets::FinishRenderingShadowDepth(UBOOL bIsWholeSceneDominant
 		RHICopyToResolveTarget(GetShadowDepthColorSurface(bIsWholeSceneDominantShadow), FALSE, FResolveParams(ResolveRect,CubeFace_PosX,GetShadowDepthColorTexture(bIsWholeSceneDominantShadow,FALSE)));
 	}
 }
+
+#endif
 
 /**
  * Resolve the preshadow cache depth surface
@@ -2079,6 +2120,32 @@ void FSceneRenderTargets::InitDynamicRHI()
 		if ( GSystemSettings.bAllowDynamicShadows )
 		{
 			const FIntPoint ObjectShadowBufferResolution = GetShadowDepthTextureResolution(FALSE);
+#if UE3_RETAIL_TD
+			const UBOOL bHardwarePCF = IsHardwarePCFSupported();
+			FSceneRenderTargetItem& ShadowColor = RenderTargets[ShadowDepthColor];
+			if (!GSupportsDepthTextures && !IsValidRef(ShadowColor.Surface))
+			{
+				const EPixelFormat ColorFormat = bHardwarePCF ? PF_NULL : PF_R32F;
+				ShadowColor.Texture = RHICreateTexture2D(ObjectShadowBufferResolution.X,
+					ObjectShadowBufferResolution.Y, ColorFormat, 1, TexCreate_ResolveTargetable, NULL);
+				ShadowColor.Surface = RHICreateTargetableSurface(ObjectShadowBufferResolution.X,
+					ObjectShadowBufferResolution.Y, ColorFormat, ShadowColor.Texture, 0, TEXT("ShadowDepthRT"));
+			}
+
+			const UBOOL bFetch4 = !bHardwarePCF && IsFetch4Supported();
+			const EPixelFormat DepthFormat = bHardwarePCF ? PF_FilteredShadowDepth : (bFetch4 ? PF_D24 : PF_ShadowDepth);
+			FSceneRenderTargetItem& ShadowDepth = RenderTargets[ShadowDepthZ];
+			if (bHardwarePCF || bFetch4 || GSupportsDepthTextures)
+			{
+				const DWORD TextureFlags = (bHardwarePCF || bFetch4) ? TexCreate_DepthStencil : TexCreate_ResolveTargetable;
+				ShadowDepth.Texture = RHICreateTexture2D(ObjectShadowBufferResolution.X,
+					ObjectShadowBufferResolution.Y, DepthFormat, 1, TextureFlags, NULL);
+			}
+
+			const DWORD SurfaceFlags = (bHardwarePCF || bFetch4) ? 0 : TargetSurfCreate_Dedicated;
+			ShadowDepth.Surface = RHICreateTargetableSurface(ObjectShadowBufferResolution.X,
+				ObjectShadowBufferResolution.Y, DepthFormat, ShadowDepth.Texture, SurfaceFlags, TEXT("ShadowDepthZ"));
+#else
 			const FIntPoint PreshadowCacheBufferSize = GetPreshadowCacheTextureResolution();
 			#if !PS3
 				if ( !GSupportsDepthTextures && !IsValidRef(RenderTargets[ShadowDepthColor].Surface) )
@@ -2339,6 +2406,7 @@ void FSceneRenderTargets::InitDynamicRHI()
 					TEXT("PreshadowCache")
 					);
 			}
+#endif
 		}
 		
 		// Are fog volumes allowed?

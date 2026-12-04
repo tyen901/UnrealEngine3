@@ -311,7 +311,11 @@ public:
 	/** Called when finished rendering the depth pre-pass. */
 	void FinishRenderingPrePass();
 
+#if UE3_RETAIL_TD
+	void BeginRenderingShadowDepth();
+#else
 	void BeginRenderingShadowDepth(UBOOL bIsWholeSceneDominantShadow);
+#endif
 
 	/** Binds the appropriate shadow depth render target for rendering to the preshadow cache, and sets up color write enable state. */
 	void BeginRenderingPreshadowCacheDepth();
@@ -323,7 +327,11 @@ public:
 	 * Called when finished rendering to the subject shadow depths so the surface can be copied to texture
 	 * @param ResolveParams - optional resolve params
 	 */
+#if UE3_RETAIL_TD
+	void FinishRenderingShadowDepth(const FResolveParams& ResolveParams);
+#else
 	void FinishRenderingShadowDepth(UBOOL bIsWholeSceneDominantShadow, const FResolveRect& ResolveRect = FResolveRect());
+#endif
 
 	/**
 	 * Resolve the preshadow cache depth surface
