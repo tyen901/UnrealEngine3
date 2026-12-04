@@ -397,6 +397,9 @@ UModel::UModel( ABrush* Owner, UBOOL InRootOutside )
 ,	Points		( this )
 ,	Surfs		( this )
 ,	VertexBuffer( this )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+,	ShadowVertexBuffer( this )
+#endif
 ,	LightingGuid( appCreateGuid() )
 ,	RootOutside	( InRootOutside )
 {
@@ -488,6 +491,9 @@ void UModel::BeginReleaseResources()
 	// Release the vertex buffer and factory.
 	BeginReleaseResource(&VertexBuffer);
 	BeginReleaseResource(&VertexFactory);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	BeginReleaseResource(&ShadowVertexBuffer);
+#endif
 
 	// Use a fence to keep track of the release progress.
 	ReleaseResourcesFence.BeginFence();
@@ -594,6 +600,16 @@ void UModel::UpdateVertices()
 				VertexFactory->SetData(Data);
 			});
 		BeginInitResource(&VertexFactory);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (ShouldUseShadowVolumes())
+		{
+			BeginInitResource(&ShadowVertexBuffer);
+			if (GIsEditor && !GIsGame)
+			{
+				BeginUpdateResourceRHI(&ShadowVertexBuffer);
+			}
+		}
+#endif
 	}
 }
 

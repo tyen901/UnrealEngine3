@@ -6,6 +6,9 @@
 #pragma once
 
 #include "UnScriptPatcher.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "LocalShadowVertexFactory.h"
+#endif
 
 //
 // One vertex associated with a Bsp node's polygon.  Contains a vertex index
@@ -323,6 +326,27 @@ private:
 	UModel* Model;
 };
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+class FModelShadowVertexBuffer : public FVertexBuffer
+{
+public:
+	explicit FModelShadowVertexBuffer(const UModel* InModel)
+		: Model(InModel)
+	{}
+
+	virtual void InitResource();
+	virtual void ReleaseResource();
+	virtual void InitRHI();
+	virtual FString GetFriendlyName() const { return TEXT("BSP shadow vertices"); }
+
+	const FLocalShadowVertexFactory& GetVertexFactory() const { return VertexFactory; }
+
+private:
+	FLocalShadowVertexFactory VertexFactory;
+	const UModel* Model;
+};
+#endif
+
 /** A struct that contains a set of conodes that will be used in one mapping */
 struct FNodeGroup
 {
@@ -392,6 +416,10 @@ class UModel : public UObject
 	/** The vertex factory which is used to access VertexBuffer. */
 	FLocalVertexFactory VertexFactory;
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FModelShadowVertexBuffer ShadowVertexBuffer;
+#endif
+
 	/** A fence which is used to keep track of the rendering thread releasing the model resources. */
 	FRenderCommandFence ReleaseResourcesFence;
 
@@ -433,6 +461,9 @@ class UModel : public UObject
 	, Points( this )
 	, Surfs( this )
 	, VertexBuffer( this )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	, ShadowVertexBuffer( this )
+#endif
 	, RootOutside( 1 )
 	{
 		if ( !HasAnyFlags(RF_ClassDefaultObject) )
@@ -687,6 +718,9 @@ class UModelComponent : public UPrimitiveComponent
 	 * Rebuilds the model's rendering info.
 	 */
 	void BuildRenderData();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void BuildShadowVolume(TArray<WORD>& OutIndices, const FVector4& WorldLightPosition) const;
+#endif
 
 	/**
 	 * Frees empty elements.

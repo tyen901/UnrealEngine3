@@ -15,6 +15,10 @@
  * ScenePrivate.h is needed by callbacks from the rendering thread
  */
 #include "ScenePrivate.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "ShadowVolumeCache.h"
+#include "ShadowVolumeRendering.h"
+#endif
 
 
 /*-----------------------------------------------------------------------------
@@ -36,6 +40,134 @@ void FModelVertexBuffer::InitRHI()
 		VertexBufferRHI = RHICreateVertexBuffer(Size,&Vertices,RUF_Static);
 	}
 }
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace
+{
+	struct FModelShadowVertex
+	{
+		FVector Position;
+		FLOAT Extrusion;
+	};
+
+	static_assert(sizeof(FModelShadowVertex) == 16, "BSP shadow vertex stride");
+	static_assert(offsetof(FModelShadowVertex, Extrusion) == 12, "BSP shadow extrusion offset");
+}
+
+void FModelShadowVertexBuffer::InitResource()
+{
+	FVertexBuffer::InitResource();
+
+	FLocalShadowVertexFactory::DataType Data;
+	Data.PositionComponent = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(this, FModelShadowVertex, Position, VET_Float3);
+	Data.ExtrusionComponent = STRUCTMEMBER_VERTEXSTREAMCOMPONENT(this, FModelShadowVertex, Extrusion, VET_Float1);
+	VertexFactory.SetData(Data);
+	VertexFactory.InitResource();
+}
+
+void FModelShadowVertexBuffer::ReleaseResource()
+{
+	VertexFactory.ReleaseResource();
+	FVertexBuffer::ReleaseResource();
+}
+
+void FModelShadowVertexBuffer::InitRHI()
+{
+	const INT NumPoints = Model->Points.Num();
+	if (NumPoints > 0)
+	{
+		VertexFactory.SetBaseExtrusion(0.0f);
+		const UINT Size = 2 * NumPoints * sizeof(FModelShadowVertex);
+		VertexBufferRHI = RHICreateVertexBuffer(Size, NULL, RUF_Static);
+		FModelShadowVertex* Vertices = static_cast<FModelShadowVertex*>(RHILockVertexBuffer(VertexBufferRHI, 0, Size, FALSE));
+		for (INT PointIndex = 0; PointIndex < NumPoints; ++PointIndex)
+		{
+			const FVector& Point = Model->Points(PointIndex);
+			Vertices[PointIndex].Position = Point;
+			Vertices[PointIndex].Extrusion = 0.0f;
+			Vertices[PointIndex + NumPoints].Position = Point;
+			Vertices[PointIndex + NumPoints].Extrusion = 1.0f;
+		}
+		RHIUnlockVertexBuffer(VertexBufferRHI);
+	}
+}
+
+void UModelComponent::BuildShadowVolume(TArray<WORD>& OutIndices, const FVector4& WorldLightPosition) const
+{
+	const FMatrix WorldToLocal = LocalToWorld.Inverse();
+	const auto TransformLightComponent = [&](INT Column) -> FLOAT
+	{
+		return ((WorldToLocal.M[3][Column] * WorldLightPosition.W
+			+ WorldToLocal.M[1][Column] * WorldLightPosition.Y)
+			+ WorldToLocal.M[2][Column] * WorldLightPosition.Z)
+			+ WorldToLocal.M[0][Column] * WorldLightPosition.X;
+	};
+	const FVector4 Light(TransformLightComponent(0), TransformLightComponent(1),
+		TransformLightComponent(2), TransformLightComponent(3));
+	const FLOAT NegativeLightW = -0.0f - Light.W;
+	const WORD ExtrudedOffset = WORD(Model->Points.Num());
+
+	OutIndices.Empty();
+	TArray<UBOOL> Facing;
+	Facing.Add(Nodes.Num());
+	for (INT NodeIndex = 0; NodeIndex < Nodes.Num(); ++NodeIndex)
+	{
+		const FPlane& Plane = Model->Nodes(Nodes(NodeIndex)).Plane;
+		const FLOAT Dot = ((Plane.W * NegativeLightW + Plane.Y * Light.Y) + Plane.Z * Light.Z) + Plane.X * Light.X;
+		// Retail classifies the sign bit, including a plane result of negative zero.
+		DWORD DotBits;
+		appMemcpy(&DotBits, &Dot, sizeof(DotBits));
+		Facing(NodeIndex) = DotBits >> 31;
+	}
+
+	for (INT NodeIndex = 0; NodeIndex < Nodes.Num(); ++NodeIndex)
+	{
+		const FBspNode& Node = Model->Nodes(Nodes(NodeIndex));
+		if (!Facing(NodeIndex) || (Model->Surfs(Node.iSurf).PolyFlags & PF_TwoSided) || Node.NumVertices <= 2)
+		{
+			continue;
+		}
+
+		const WORD First = WORD(Model->Verts(Node.iVertPool).pVertex);
+		for (INT VertexIndex = 2; VertexIndex < Node.NumVertices; ++VertexIndex)
+		{
+			const WORD Previous = WORD(Model->Verts(Node.iVertPool + VertexIndex - 1).pVertex);
+			const WORD Current = WORD(Model->Verts(Node.iVertPool + VertexIndex).pVertex);
+			const INT Index = OutIndices.Add(6);
+			OutIndices(Index + 0) = First;
+			OutIndices(Index + 1) = Previous;
+			OutIndices(Index + 2) = Current;
+			OutIndices(Index + 3) = WORD(First + ExtrudedOffset);
+			OutIndices(Index + 4) = WORD(Current + ExtrudedOffset);
+			OutIndices(Index + 5) = WORD(Previous + ExtrudedOffset);
+		}
+	}
+
+	for (INT EdgeIndex = 0; EdgeIndex < Edges.Num(); ++EdgeIndex)
+	{
+		const FMeshEdge& Edge = Model->Edges(Edges(EdgeIndex));
+		const FBspNode& FirstFace = Model->Nodes(Edge.Faces[0]);
+		const FBspNode* SecondFace = Edge.Faces[1] != INDEX_NONE ? &Model->Nodes(Edge.Faces[1]) : NULL;
+		const UBOOL bFirst = FirstFace.ComponentIndex == ComponentIndex && Facing(FirstFace.ComponentNodeIndex);
+		const UBOOL bSecond = SecondFace && SecondFace->ComponentIndex == ComponentIndex && Facing(SecondFace->ComponentNodeIndex);
+		if (bFirst == bSecond)
+		{
+			continue;
+		}
+
+		const WORD Start = WORD(Edge.Vertices[bFirst ? 0 : 1]);
+		const WORD End = WORD(Edge.Vertices[bFirst ? 1 : 0]);
+		const INT Index = OutIndices.Add(6);
+		OutIndices(Index + 0) = Start;
+		OutIndices(Index + 1) = WORD(Start + ExtrudedOffset);
+		OutIndices(Index + 2) = WORD(End + ExtrudedOffset);
+		OutIndices(Index + 3) = WORD(End + ExtrudedOffset);
+		OutIndices(Index + 4) = End;
+		OutIndices(Index + 5) = Start;
+	}
+	OutIndices.Shrink();
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 UModelComponent
@@ -288,6 +420,49 @@ public:
 		// Get a color for property coloration.
 		GEngine->GetPropertyColorationColor( (UObject*)InComponent, PropertyColor );
 	}
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	virtual void DrawShadowVolume(FShadowVolumeDrawInterface& DrawInterface, const FSceneView& View,
+		const FLightSceneInfo& Light, UINT DPGIndex)
+	{
+		if (!GetViewRelevance(&View).GetDPG(DPGIndex))
+		{
+			return;
+		}
+
+		const FCachedShadowVolume* Volume = ShadowVolumeCache.Volumes.Find(&Light);
+		if (!Volume)
+		{
+			TArray<WORD> Indices;
+			Component->BuildShadowVolume(Indices, Light.GetPosition());
+			ShadowVolumeCache.InitResource();
+			FCachedShadowVolume& NewVolume = ShadowVolumeCache.Volumes.Set(&Light, FCachedShadowVolume());
+			NewVolume.NumTriangles = Indices.Num() / 3;
+			if (NewVolume.NumTriangles)
+			{
+				NewVolume.IndexBuffer = CreateShadowVolumeIndexBuffer(Indices);
+			}
+			Volume = &NewVolume;
+		}
+
+		if (Volume->NumTriangles)
+		{
+			const UModel* Model = Component->GetModel();
+			DrawInterface.DrawVolume(Model->ShadowVertexBuffer.GetVertexFactory(), Volume->IndexBuffer,
+				Component->LocalToWorld, 2 * Model->Points.Num() - 1, Volume->NumTriangles);
+		}
+	}
+
+	virtual void DiscardShadowVolume(const FLightSceneInfo& Light)
+	{
+		ShadowVolumeCache.Volumes.Remove(&Light);
+	}
+
+	virtual void OnDetachLight(const FLightSceneInfo* Light)
+	{
+		DiscardShadowVolume(*Light);
+	}
+#endif
 
 	virtual HHitProxy* CreateHitProxies(const UPrimitiveComponent*,TArray<TRefCountPtr<HHitProxy> >& OutHitProxies)
 	{
@@ -896,6 +1071,9 @@ public:
 		DWORD AdditionalSize = FPrimitiveSceneProxy::GetAllocatedSize();
 
 		AdditionalSize += Elements.GetAllocatedSize();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		AdditionalSize += ShadowVolumeCache.Volumes.GetAllocatedSize();
+#endif
 
 		return( AdditionalSize ); 
 	}
@@ -903,6 +1081,9 @@ public:
 private:
 
 	const UModelComponent* Component;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FShadowVolumeCache ShadowVolumeCache;
+#endif
 
 	class FElementInfo: public FLightCacheInterface
 	{

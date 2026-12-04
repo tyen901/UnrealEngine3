@@ -994,6 +994,7 @@ public:
 
 #if UE3_RETAIL_TD
 #include "LocalShadowVertexFactory.h"
+#include "ShadowVolumeCache.h"
 
 class FExtrusionVertexBuffer : public FVertexBuffer
 {
@@ -2743,22 +2744,6 @@ private:
 	const BITFIELD bHasOwner:1;
 	FMaterialViewRelevance MaterialViewRelevance;
 	FLinearColor WireframeColor;
-	struct FCachedShadowVolume
-	{
-		FCachedShadowVolume() : NumTriangles(0) {}
-		FIndexBufferRHIRef IndexBuffer;
-		UINT NumTriangles;
-	};
-
-	class FShadowVolumeCache : public FRenderResource
-	{
-	public:
-		virtual ~FShadowVolumeCache() { ReleaseResource(); }
-		virtual void ReleaseRHI() { Volumes.Empty(); }
-
-		TMap<const FLightSceneInfo*, FCachedShadowVolume> Volumes;
-	};
-
 	INT ShadowVolumeLOD;
 	FShadowVolumeCache ShadowVolumeCache;
 };
