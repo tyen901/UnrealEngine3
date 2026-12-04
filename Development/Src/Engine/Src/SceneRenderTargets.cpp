@@ -813,7 +813,8 @@ void FSceneRenderTargets::FinishRenderingSceneColorLDR(UBOOL bKeepChanges,const 
 	if(bKeepChanges)
 	{
 #if UE3_RETAIL_TD
-		ResolveRetailSceneColor(GetSceneColorTarget(TRUE), ResolveRect, TRUE);
+		// LDR compositing copies its view rectangle even in the final UI target.
+		RHICopyToResolveTarget(GetSceneColorLDRSurface(), TRUE, FResolveParams(ResolveRect));
 #else
 		// Resolve the scene color surface to the scene color texture.
 		RHICopyToResolveTarget(GetSceneColorLDRSurface(), TRUE, FResolveParams(ResolveRect,CubeFace_PosX,GetSceneColorLDRTexture()));
