@@ -1635,7 +1635,19 @@ void ASkeletalMeshActor::CheckForErrors()
 			&& (!LightEnvironment || !LightEnvironment->IsEnabled())
 			&& (SkeletalMeshComponent->LightingChannels.Dynamic || SkeletalMeshComponent->LightingChannels.Static)
 			// Don't warn for meshes with cinematic lighting
-			&& !( SkeletalMeshComponent->LightingChannels.Cinematic_1 || SkeletalMeshComponent->LightingChannels.Cinematic_2 || SkeletalMeshComponent->LightingChannels.Cinematic_3 || SkeletalMeshComponent->LightingChannels.Cinematic_4 || SkeletalMeshComponent->LightingChannels.Cinematic_5 || SkeletalMeshComponent->LightingChannels.Cinematic_6 || SkeletalMeshComponent->LightingChannels.Cinematic_7 || SkeletalMeshComponent->LightingChannels.Cinematic_8 || SkeletalMeshComponent->LightingChannels.Cinematic_9 || SkeletalMeshComponent->LightingChannels.Cinematic_10 )
+			&& !(SkeletalMeshComponent->LightingChannels.Cinematic_1
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_2
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_3
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_4
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_5
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_6
+#if !UE3_RETAIL_TD
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_7
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_8
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_9
+				|| SkeletalMeshComponent->LightingChannels.Cinematic_10
+#endif
+			)
 			)
 		{
 			GWarn->MapCheck_Add( MCTYPE_PERFORMANCEWARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NotUsingALightEnv" ), *GetDetailedInfo() ) ), TEXT( "NotUsingALightEnv" ) );

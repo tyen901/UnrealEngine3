@@ -14,9 +14,11 @@ IMPLEMENT_CLASS(ULightFunction);
 IMPLEMENT_CLASS(ALightVolume);
 
 #if defined(_WIN32) && !defined(_WIN64)
+static_assert(sizeof(FLightingChannelContainer) == sizeof(DWORD));
 static_assert(sizeof(ULightComponent) == 0x190);
 static_assert(offsetof(ULightComponent, WorldToLight) == 0x60);
 static_assert(offsetof(ULightComponent, OtherLevelsToAffect) == 0x114);
+static_assert(offsetof(ULightComponent, LightingChannels) == 0x120);
 static_assert(offsetof(ULightComponent, InclusionVolumes) == 0x128);
 static_assert(offsetof(ULightComponent, ExclusionVolumes) == 0x134);
 static_assert(offsetof(ULightComponent, InclusionConvexVolumes) == 0x140);
@@ -29,17 +31,24 @@ static_assert(sizeof(ALightVolume) == 0x1fc);
 static_assert(offsetof(UWorld, bUseTurtleLighting) == 0x164);
 #endif
 
-static void BuildLightConvexVolumes(TArray<FConvexVolume>& ConvexVolumes, TArrayNoInit<ALightVolume*>& Volumes,
-	const UPackage* Package)
+static void ClearCrossPackageLightVolumeReferences(TArrayNoInit<ABrush*>& Volumes, const UPackage* Package)
 {
-	ConvexVolumes.Empty();
 	for (INT VolumeIndex = 0; VolumeIndex < Volumes.Num(); ++VolumeIndex)
 	{
-		ALightVolume*& Volume = Volumes(VolumeIndex);
+		ABrush*& Volume = Volumes(VolumeIndex);
 		if (Volume && Volume->GetOutermost() != Package)
 		{
 			Volume = NULL;
 		}
+	}
+}
+
+static void BuildLightConvexVolumes(TArray<FConvexVolume>& ConvexVolumes, const TArrayNoInit<ABrush*>& Volumes)
+{
+	ConvexVolumes.Empty();
+	for (INT VolumeIndex = 0; VolumeIndex < Volumes.Num(); ++VolumeIndex)
+	{
+		const ABrush* Volume = Volumes(VolumeIndex);
 		const UBrushComponent* Brush = Volume ? Volume->BrushComponent : NULL;
 		if (Brush)
 		{
@@ -64,8 +73,10 @@ static void BuildLightConvexVolumes(TArray<FConvexVolume>& ConvexVolumes, TArray
 void ULightComponent::UpdateLightVolumes()
 {
 	const UPackage* Package = GetOutermost();
-	BuildLightConvexVolumes(ExclusionConvexVolumes, ExclusionVolumes, Package);
-	BuildLightConvexVolumes(InclusionConvexVolumes, InclusionVolumes, Package);
+	ClearCrossPackageLightVolumeReferences(ExclusionVolumes, Package);
+	ClearCrossPackageLightVolumeReferences(InclusionVolumes, Package);
+	BuildLightConvexVolumes(ExclusionConvexVolumes, ExclusionVolumes);
+	BuildLightConvexVolumes(InclusionConvexVolumes, InclusionVolumes);
 }
 
 void ALightVolume::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
@@ -112,11 +123,11 @@ const Native* FindLightComponentNative(const TCHAR* Name)
 		const TCHAR* Name;
 		Native Function;
 	} Bindings[] = {
-		{ TEXT("intULightComponentexecSetEnabled"), static_cast<Native>(&ULightComponent::execSetEnabled) },
-		{ TEXT("intULightComponentexecSetLightProperties"), static_cast<Native>(&ULightComponent::execSetLightProperties) },
-		{ TEXT("intULightComponentexecGetOrigin"), static_cast<Native>(&ULightComponent::execGetOrigin) },
-		{ TEXT("intULightComponentexecGetDirection"), static_cast<Native>(&ULightComponent::execGetDirection) },
 		{ TEXT("intULightComponentexecUpdateColorAndBrightness"), static_cast<Native>(&ULightComponent::execUpdateColorAndBrightness) },
+		{ TEXT("intULightComponentexecGetDirection"), static_cast<Native>(&ULightComponent::execGetDirection) },
+		{ TEXT("intULightComponentexecGetOrigin"), static_cast<Native>(&ULightComponent::execGetOrigin) },
+		{ TEXT("intULightComponentexecSetLightProperties"), static_cast<Native>(&ULightComponent::execSetLightProperties) },
+		{ TEXT("intULightComponentexecSetEnabled"), static_cast<Native>(&ULightComponent::execSetEnabled) },
 	};
 	for (const auto& Binding : Bindings)
 	{
@@ -837,6 +848,12 @@ void ULightComponent::SetLightProperties(FLOAT NewBrightness, const FColor & New
 		return;
 	}
 
+#if UE3_RETAIL_TD
+	Function = NewLightFunction;
+	Brightness = NewBrightness;
+	LightColor = NewLightColor;
+	BeginDeferredReattach();
+#else
 	Brightness	= NewBrightness;
 	LightColor	= NewLightColor;
 
@@ -856,6 +873,7 @@ void ULightComponent::SetLightProperties(FLOAT NewBrightness, const FColor & New
 		// Request a deferred component update.
 		BeginDeferredReattach();
 	}
+#endif
 }
 
 /** Updates the selection state of this light. */

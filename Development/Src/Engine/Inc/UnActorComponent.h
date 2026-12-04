@@ -343,15 +343,19 @@ struct FLightingChannelContainer
 			BITFIELD Cinematic_4:1;
 			BITFIELD Cinematic_5:1;
 			BITFIELD Cinematic_6:1;
+#if !UE3_RETAIL_TD
 			BITFIELD Cinematic_7:1;
 			BITFIELD Cinematic_8:1;
 			BITFIELD Cinematic_9:1;
 			BITFIELD Cinematic_10:1;
+#endif
 			BITFIELD Gameplay_1:1;
 			BITFIELD Gameplay_2:1;
 			BITFIELD Gameplay_3:1;
 			BITFIELD Gameplay_4:1;
+#if !UE3_RETAIL_TD
 			BITFIELD Crowd:1;
+#endif
 		};
 		DWORD Bitfield;
 	};
@@ -495,8 +499,8 @@ public:
 	TArrayNoInit<FName> OtherLevelsToAffect;
 	FLightingChannelContainer LightingChannels;
 	BITFIELD bUseVolumes : 1;
-	TArrayNoInit<class ALightVolume*> InclusionVolumes;
-	TArrayNoInit<class ALightVolume*> ExclusionVolumes;
+	TArrayNoInit<class ABrush*> InclusionVolumes;
+	TArrayNoInit<class ABrush*> ExclusionVolumes;
 	TArray<FConvexVolume> InclusionConvexVolumes;
 	TArray<FConvexVolume> ExclusionConvexVolumes;
 	BYTE LightAffectsClassification;

@@ -79,18 +79,18 @@ enum ERadialImpulseFalloff
 	RIF_Linear
 };
 
-var native transient const Pointer SceneInfo{FPrimitiveSceneInfo};
-var native const int DetachFence;
+var private native transient const Pointer SceneInfo{FPrimitiveSceneInfo};
+var private native const int DetachFence;
 var native transient const float LocalToWorldDeterminant;
 var native transient const Matrix LocalToWorld;
 var native transient const int MotionBlurInfoIndex;
-var noimport native const array<Pointer> DecalList{class FDecalInteraction};
+var private noimport native const array<Pointer> DecalList{class FDecalInteraction};
 var native transient const int Tag;
 var export editinline const PrimitiveComponent ShadowParent;
 var export editinline transient const FogVolumeDensityComponent FogVolumeComponent;
 var native transient const BoxSphereBounds Bounds;
 var export editinline const LightEnvironmentComponent LightEnvironment;
-var(Rendering) noexport const float CullDistance;
+var(Rendering) private noexport const float CullDistance;
 var(Rendering) editconst float CachedCullDistance;
 var(Rendering) const ESceneDepthPriorityGroup DepthPriorityGroup;
 var const ESceneDepthPriorityGroup ViewOwnerDepthPriorityGroup;
@@ -143,8 +143,8 @@ var(Physics) bool bIgnoreRadialImpulse;
 var(Physics) bool bIgnoreRadialForce;
 var(Physics) bool bIgnoreForceField;
 var(Physics) const bool bUseCompartment;
-var const bool AlwaysLoadOnClient;
-var const bool AlwaysLoadOnServer;
+var private const bool AlwaysLoadOnClient;
+var private const bool AlwaysLoadOnServer;
 var() bool bIgnoreHiddenActorsMembership;
 var native transient const bool bWasSNFiltered;
 var native transient const array<int> OctreeNodes;
