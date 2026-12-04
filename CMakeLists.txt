@@ -858,6 +858,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             APPEND PROPERTY COMPILE_OPTIONS /fp:strict)
     endif()
     add_subdirectory(ThirdParty/RetailAudio)
+    add_dependencies(UE3RetailRuntime OpenAL)
+    set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "$<TARGET_FILE:OpenAL>")
     set_property(SOURCE
         "${stock_ue3}/ALAudio/Src/ALAudio.cpp"
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
