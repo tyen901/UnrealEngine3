@@ -37,6 +37,43 @@ FVSSGenericFloat VSSScreenPercentage( 0.6f, 1.0f );
 FVSSGenericFloat VSSShadowTexels( 0.5f, 2.5f );
 
 #if UE3_RETAIL_TD
+namespace
+{
+static_assert(sizeof(FRetailRenderSettings) == 7 * sizeof(DWORD), "Retail render settings command payload");
+FRetailRenderSettings RetailRenderSettings;
+}
+
+const FRetailRenderSettings& GetRetailRenderSettings()
+{
+	return RetailRenderSettings;
+}
+
+void FSystemSettings::QueueRetailRenderSettings() const
+{
+	const FRetailRenderSettings Settings =
+	{
+		bAllowMotionBlur, bAllowAmbientOcclusion, bAllowDynamicShadows, bAllowFogVolumes,
+		MaxMultiSamples, MinShadowResolution, MaxShadowResolution
+	};
+	ENQUEUE_UNIQUE_RENDER_COMMAND_ONEPARAMETER(
+		ApplyRetailRenderSettings,
+		FRetailRenderSettings, NewSettings, Settings,
+		{
+			if (appMemcmp(&RetailRenderSettings, &NewSettings, sizeof(NewSettings)) != 0)
+			{
+				RetailRenderSettings = NewSettings;
+				GSceneRenderTargets.UpdateRHI();
+			}
+		});
+}
+
+void FSystemSettings::SetRetailDeviceMultisampleMode(INT Mode)
+{
+	// Device creation has already suspended rendering, before surfaces are recreated.
+	MaxMultiSamples = Mode;
+	RetailRenderSettings.MaxMultiSamples = Mode;
+}
+
 static constexpr UBOOL RetailGPUSettings = TRUE;
 static constexpr UBOOL RetailCompositeSettings = FALSE;
 
@@ -1005,6 +1042,7 @@ void FSystemSettings::Initialize( UBOOL bSetupForEditor )
 		}
 	}
 	LoadFromIni(Section, GEngineIni);
+	QueueRetailRenderSettings();
 	bInit = TRUE;
 #else
 	// Load the settings from the ini file
@@ -1503,6 +1541,7 @@ UBOOL FSystemSettings::UpdateTextureStreaming( void )
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Makes System Settings take effect on the renderthread
  */
@@ -1538,6 +1577,7 @@ void FSystemSettings::SceneRenderTargetsUpdateRHI( const FSystemSettings& OldSet
 	}
 #endif
 }
+#endif
 
 /**
  * Cause a call to UpdateRHI on GSceneRenderTargets
@@ -1677,8 +1717,10 @@ void FSystemSettings::ApplySettings( FSystemSettings& OldSystemSettings )
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Activate certain system settings on the renderthread
 	FSystemSettings::SceneRenderTargetsUpdateRHI( OldSystemSettings, *this );
+#endif
 }
 
 /**

@@ -2248,7 +2248,7 @@ UBOOL FSceneRenderer::RenderDPGBegin(UINT DPGIndex, UBOOL& bRequiresClear, UBOOL
 		// Draw the scene pre-pass, populating the scene depth buffer and HiZ
 #if UE3_RETAIL_TD
 		RenderPrePass(DPGIndex, bIsOcclusionTesting);
-		if (bWorldDpg && GSystemSettings.bAllowMotionBlur)
+		if (bWorldDpg && GetRetailRenderSettings().bAllowMotionBlur)
 		{
 			RenderVelocities(DPGIndex);
 		}

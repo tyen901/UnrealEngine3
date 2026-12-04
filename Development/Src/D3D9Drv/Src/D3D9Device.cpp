@@ -293,7 +293,7 @@ static void NormalizeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE De
 	Formats.AddItem(PF_A8R8G8B8);
 	Formats.AddItem(PF_DepthStencil);
 	Formats.AddItem(PF_FloatRGBA);
-	if (GSystemSettings.bAllowMotionBlur)
+	if (GetRetailRenderSettings().bAllowMotionBlur)
 	{
 		Formats.AddItem(PF_G16R16);
 	}
@@ -307,7 +307,7 @@ static void NormalizeRetailD3D9Multisampling(IDirect3D9* Direct3D, D3DDEVTYPE De
 			return;
 		}
 	}
-	GSystemSettings.MaxMultiSamples = CoverageMode;
+	GSystemSettings.SetRetailDeviceMultisampleMode(CoverageMode);
 }
 #endif
 

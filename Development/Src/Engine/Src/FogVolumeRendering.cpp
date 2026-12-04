@@ -726,7 +726,11 @@ UBOOL RenderFogVolume(
 
 	//find the density function information associated with this primitive
 	FFogVolumeDensitySceneInfo** FogDensityInfoRef = PrimitiveSceneInfo->Scene->FogVolumes.Find(PrimitiveSceneInfo->Component);
+#if UE3_RETAIL_TD
+	if (GetRetailRenderSettings().bAllowFogVolumes
+#else
 	if (GSystemSettings.bAllowFogVolumes 
+#endif
 		&& FogDensityInfoRef 
 #if UE3_RETAIL_NATIVE_LOOKUP
 		&& (View->Family->ShowFlags & SHOW_Fog))

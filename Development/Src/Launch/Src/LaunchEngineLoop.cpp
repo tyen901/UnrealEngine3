@@ -4136,6 +4136,10 @@ void FEngineLoop::Tick()
 		RHITick( GDeltaTime );
 	}
 
+#if UE3_RETAIL_TD
+	GSystemSettings.QueueRetailRenderSettings();
+#endif
+
 #if WITH_SUBSTANCE_AIR
 	// Tick the SubstanceAir system
 	SubstanceAir::Helpers::Tick();

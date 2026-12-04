@@ -123,7 +123,7 @@ public:
 
 	UBOOL Render(UINT, FViewInfo& View, const FMatrix&) override
 	{
-		if (!View.State || !View.bRequiresVelocities || !GSystemSettings.bAllowMotionBlur)
+		if (!View.State || !View.bRequiresVelocities || !GetRetailRenderSettings().bAllowMotionBlur)
 			return FALSE;
 
 		RHISetDepthState(TStaticDepthState<FALSE, CF_Always>::GetRHI());
@@ -198,7 +198,7 @@ UBOOL UMotionBlurEffect::IsShown(const FSceneView* View) const
 {
 	return (View->Family->ShowFlags & SHOW_MotionBlur)
 		&& View->Family->bAllowMotionBlur
-		&& GSystemSettings.bAllowMotionBlur
+		&& (IsInGameThread() ? GSystemSettings.bAllowMotionBlur : GetRetailRenderSettings().bAllowMotionBlur)
 		&& Super::IsShown(View);
 }
 

@@ -243,6 +243,19 @@ struct FRetailVideoSettings
 	INT ResY;
 	UBOOL bPhysXEnhanced;
 };
+
+struct FRetailRenderSettings
+{
+	UBOOL bAllowMotionBlur;
+	UBOOL bAllowAmbientOcclusion;
+	UBOOL bAllowDynamicShadows;
+	UBOOL bAllowFogVolumes;
+	INT MaxMultiSamples;
+	INT MinShadowResolution;
+	INT MaxShadowResolution;
+};
+
+const FRetailRenderSettings& GetRetailRenderSettings();
 #endif
 
 class FSystemSettings : public FExec
@@ -776,7 +789,9 @@ public:
 	/**
 	 * Makes System Settings take effect on the rendering thread
 	 */
+#if !UE3_RETAIL_TD
 	static void SceneRenderTargetsUpdateRHI(const FSystemSettings& OldSettings, const FSystemSettings& NewSettings);
+#endif
 
 	/**
 	 * Cause a call to UpdateRHI on GSceneRenderTargets
@@ -802,6 +817,8 @@ public:
 	void ApplyCompatibilityLevel(FCompatibilityLevelInfo Level, UBOOL bWriteToIni);
 	FRetailVideoSettings GetRetailVideoSettings(UBOOL bReadFromIni) const;
 	void ApplyRetailVideoSettings(const FRetailVideoSettings& Video, UBOOL bWriteToIni);
+	void QueueRetailRenderSettings() const;
+	void SetRetailDeviceMultisampleMode(INT Mode);
 private:
 	const FSystemSettings& GetCompatibilityPreset(INT Level) const;
 	static FSystemSettings CompatibilityPresets[CompatibilityPresetCount];

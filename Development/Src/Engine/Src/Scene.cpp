@@ -2780,6 +2780,9 @@ FPrimitiveSceneProxy* Scene_GetProxyFromInfo(FPrimitiveSceneInfo* Info)
 
 UBOOL FSceneViewFamily::ShouldDrawShadows() const
 {
+#if UE3_RETAIL_TD
+	return (ShowFlags & SHOW_DynamicShadows) && GetRetailRenderSettings().bAllowDynamicShadows;
+#else
 	// Shadows are on?
 	UBOOL bDrawShadows = (ShowFlags & SHOW_DynamicShadows) 
 		&& GSystemSettings.bAllowDynamicShadows;
@@ -2793,6 +2796,7 @@ UBOOL FSceneViewFamily::ShouldDrawShadows() const
 #endif
 
 	return bDrawShadows;
+#endif
 }
 
 /*-----------------------------------------------------------------------------

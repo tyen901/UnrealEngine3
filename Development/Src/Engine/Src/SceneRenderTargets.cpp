@@ -2191,7 +2191,11 @@ void FSceneRenderTargets::InitDynamicRHI()
 #endif
 
 		// Is motion blur allowed?
+#if UE3_RETAIL_TD
+		if (GetRetailRenderSettings().bAllowMotionBlur)
+#else
 		if ( GSystemSettings.bAllowMotionBlur )
+#endif
 		{
 			// Create a texture to store the resolved velocity 2d-vectors, and a render-targetable surface to hold them.
 #if XBOX && !USE_NULL_RHI
@@ -2204,7 +2208,11 @@ void FSceneRenderTargets::InitDynamicRHI()
 		}
 
 		// Are dynamic shadows allowed?
+#if UE3_RETAIL_TD
+		if (GetRetailRenderSettings().bAllowDynamicShadows)
+#else
 		if ( GSystemSettings.bAllowDynamicShadows )
+#endif
 		{
 			const FIntPoint ObjectShadowBufferResolution = GetShadowDepthTextureResolution(FALSE);
 #if UE3_RETAIL_TD
@@ -2497,7 +2505,11 @@ void FSceneRenderTargets::InitDynamicRHI()
 		}
 		
 		// Are fog volumes allowed?
+#if UE3_RETAIL_TD
+		if (GetRetailRenderSettings().bAllowFogVolumes)
+#else
 		if ( GSystemSettings.bAllowFogVolumes )
+#endif
 		{
 #if UE3_RETAIL_NATIVE_LOOKUP
 			const UBOOL bSplitIntegral = UsesSplitFogVolumeIntegral();
@@ -2852,7 +2864,7 @@ FIntPoint FSceneRenderTargets::GetShadowDepthTextureResolution(UBOOL bWholeScene
 	if (!bWholeSceneDominantShadow)
 	{
 		const INT MaxShadowDepthAtlasSize = 2048;
-		const INT ShadowDepthAtlasSize = Clamp(2 * GSystemSettings.MaxShadowResolution, 1, MaxShadowDepthAtlasSize);
+		const INT ShadowDepthAtlasSize = Clamp(2 * GetRetailRenderSettings().MaxShadowResolution, 1, MaxShadowDepthAtlasSize);
 		return FIntPoint(ShadowDepthAtlasSize, ShadowDepthAtlasSize);
 	}
 #endif
@@ -3212,9 +3224,13 @@ void FSceneRenderTargets::AllocateAOBuffers()
 	// Allocate render targets needed for ambient occlusion calculations if allowed
 	//@todo - actually check if there is an ambient occlusion effect that is going to use these before allocating,
 	// also only allocate the history buffers if they are going to be used.
+#if UE3_RETAIL_TD
+	if (GetRetailRenderSettings().bAllowAmbientOcclusion && AOBufferSizeX > 0 && AOBufferSizeY > 0)
+#else
 	if ( GSystemSettings.bAllowAmbientOcclusion 
 		&& AOBufferSizeX > 0
 		&& AOBufferSizeY > 0 )
+#endif
 	{
 		// Create a dedicated render target for ambient occlusion, since it will be filtered in several passes.
 #if XBOX && !USE_NULL_RHI

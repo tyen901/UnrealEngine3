@@ -200,8 +200,8 @@ FProjectedShadowInfo* FSceneRenderer::CreateProjectedShadow(FLightPrimitiveInter
 		return NULL;
 	}
 
-	const UINT MinResolution = Light->MinShadowResolution > 0 ? Light->MinShadowResolution : GSystemSettings.MinShadowResolution;
-	const UINT MaxResolution = Light->MaxShadowResolution > 0 ? Light->MaxShadowResolution : GSystemSettings.MaxShadowResolution;
+	const UINT MinResolution = Light->MinShadowResolution > 0 ? Light->MinShadowResolution : GetRetailRenderSettings().MinShadowResolution;
+	const UINT MaxResolution = Light->MaxShadowResolution > 0 ? Light->MaxShadowResolution : GetRetailRenderSettings().MaxShadowResolution;
 	const UINT AtlasSize = GSceneRenderTargets.GetShadowDepthTextureResolution(FALSE).X;
 	const UINT MaxTileResolution = Min(MaxResolution, AtlasSize) - 2 * SHADOW_BORDER;
 	const UINT MinTileResolution = Min(MinResolution, AtlasSize - 2 * SHADOW_BORDER);

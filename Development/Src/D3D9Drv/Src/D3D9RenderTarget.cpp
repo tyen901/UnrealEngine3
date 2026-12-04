@@ -262,7 +262,7 @@ FSurfaceRHIRef FD3D9DynamicRHI::CreateTargetableSurface(
 
 	// Determine whether to use MSAA for this surface.
 #if UE3_RETAIL_TD
-	const UINT MaxMultiSamples = GSystemSettings.MaxMultiSamples;
+	const UINT MaxMultiSamples = GetRetailRenderSettings().MaxMultiSamples;
 #else
 	UINT MaxMultiSamples = GSystemSettings.bAllowD3D9MSAA ? GSystemSettings.MaxMultiSamples : 1;
 #endif

@@ -981,14 +981,11 @@ UBOOL FSceneRenderer::RenderModulatedShadows(UINT DPGIndex)
 
 		if (bDrawStencilVolumes)
 		{
-			const UBOOL bStencilDirty = RenderShadowVolumes(Light, DPGIndex);
-			// An eligible view binds the stencil target even if no caster submits geometry.
+			RenderShadowVolumes(Light, DPGIndex);
+			// Eligibility selects the composite. Its stencil test determines which pixels are affected.
 			GSceneRenderTargets.BeginRenderingSceneColor(RTUsage_Default);
-			if (bStencilDirty)
-			{
-				bSceneColorDirty |= RenderModulatedShadowVolumes(Light);
-				GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
-			}
+			bSceneColorDirty |= RenderModulatedShadowVolumes(Light);
+			GSceneRenderTargets.FinishRenderingSceneColor(FALSE);
 		}
 	}
 #else
