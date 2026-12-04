@@ -4698,6 +4698,7 @@ public:
 	virtual INT* GetIntRef() { return NULL; }
 	virtual UBOOL* GetBoolRef() { return NULL; }
 	virtual FLOAT* GetFloatRef() { return NULL; }
+	virtual FVector* GetVectorRef() { return NULL; }
 	virtual FString* GetStringRef() { return NULL; }
 #endif
 
@@ -5326,7 +5327,11 @@ public:
     //## END PROPS SeqVar_Vector
 
     DECLARE_CLASS(USeqVar_Vector,USequenceVariable,0,Engine)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FVector* GetVectorRef() override
+#else
 	FVector* GetRef()
+#endif
 	{
 		return &VectValue;
 	}
@@ -5336,6 +5341,9 @@ public:
 		return VectValue.ToString();
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UBOOL SupportsProperty(UProperty* Property) override;
+#else
 	virtual UBOOL SupportsProperty(UProperty *Property)
 	{
 		UStructProperty* StructProp = Cast<UStructProperty>(Property);
@@ -5368,6 +5376,7 @@ public:
 
 	virtual void PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
 	virtual void PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
+#endif
 };
 
 #undef DECLARE_CLASS

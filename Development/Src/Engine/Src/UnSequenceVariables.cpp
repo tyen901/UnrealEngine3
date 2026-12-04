@@ -9,6 +9,8 @@ static_assert(sizeof(USeqVar_Bool) == 0x90);
 static_assert(sizeof(USeqVar_Int) == 0x90);
 static_assert(sizeof(USeqVar_Float) == 0x90);
 static_assert(sizeof(USeqVar_String) == 0x98);
+static_assert(sizeof(USeqVar_Vector) == 0x98);
+static_assert(offsetof(USeqVar_Vector, VectValue) == 0x8c);
 static_assert(sizeof(USeqVar_Union) == 0xb4);
 #endif
 
@@ -18,6 +20,7 @@ IMPLEMENT_CLASS(USeqVar_Bool);
 IMPLEMENT_CLASS(USeqVar_Int);
 IMPLEMENT_CLASS(USeqVar_Float);
 IMPLEMENT_CLASS(USeqVar_String);
+IMPLEMENT_CLASS(USeqVar_Vector);
 
 namespace UE3::RetailEngine
 {
@@ -59,6 +62,11 @@ UClass* StaticClassSeqVar_Float()
 UClass* StaticClassSeqVar_String()
 {
 	return USeqVar_String::StaticClass();
+}
+
+UClass* StaticClassSeqVar_Vector()
+{
+	return USeqVar_Vector::StaticClass();
 }
 }
 
@@ -240,12 +248,13 @@ FString USeqVar_Union::GetValueStr()
 namespace
 {
 template <class T, T* (USequenceVariable::*GetRef)()>
-void CollectVariables(const USequenceOp& Op, TArray<T*>& Values, const TCHAR* Description, UClass* VariableClass)
+void CollectVariables(const USequenceOp& Op, TArray<T*>& Values, const TCHAR* Description, UClass* VariableClass,
+	UBOOL bRequireExactClass = FALSE)
 {
 	for (INT Index = 0; Index < Op.VariableLinks.Num(); ++Index)
 	{
 		const FSeqVarLink& Link = Op.VariableLinks(Index);
-		if (!Link.SupportsVariableType(VariableClass) || (Description != NULL && Link.LinkDesc != Description))
+		if (!Link.SupportsVariableType(VariableClass, bRequireExactClass) || (Description != NULL && Link.LinkDesc != Description))
 		{
 			continue;
 		}
@@ -350,9 +359,25 @@ void USequenceOp::GetFloatVars(TArray<FLOAT*>& Values, const TCHAR* Description)
 	CollectVariables<FLOAT, &USequenceVariable::GetFloatRef>(*this, Values, Description, USeqVar_Float::StaticClass());
 }
 
+void USequenceOp::GetVectorVars(TArray<FVector*>& Values, const TCHAR* Description) const
+{
+	CollectVariables<FVector, &USequenceVariable::GetVectorRef>(
+		*this, Values, Description, USeqVar_Vector::StaticClass(), TRUE);
+}
+
 void USequenceOp::GetStringVars(TArray<FString*>& Values, const TCHAR* Description) const
 {
 	CollectVariables<FString, &USequenceVariable::GetStringRef>(*this, Values, Description, USeqVar_String::StaticClass());
+}
+
+UBOOL USeqVar_Vector::SupportsProperty(UProperty* Property)
+{
+	if (UArrayProperty* Array = Cast<UArrayProperty>(Property))
+	{
+		Property = Array->Inner;
+	}
+	const UStructProperty* Struct = Cast<UStructProperty>(Property);
+	return Struct != NULL && Struct->Struct->GetFName() == NAME_Vector;
 }
 
 void USeqVar_Bool::PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink)
