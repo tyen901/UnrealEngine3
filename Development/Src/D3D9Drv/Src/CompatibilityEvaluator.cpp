@@ -29,12 +29,12 @@ namespace
 const TCHAR* const AppCompat = TEXT("AppCompat");
 UBOOL GRetailEnhancedPhysXSupported;
 
-template<typename T>
+template<auto ReadThreshold, typename T>
 void ReadThresholds(const TCHAR* Pattern, T (&Thresholds)[FSystemSettings::CompatibilityPresetCount])
 {
 	for (INT Level = 1; Level <= FSystemSettings::CompatibilityPresetCount; ++Level)
 	{
-		GConfig->Get(AppCompat, *FString::Printf(Pattern, Level), Thresholds[Level - 1], GCompatIni);
+		(GConfig->*ReadThreshold)(AppCompat, *FString::Printf(Pattern, Level), Thresholds[Level - 1], GCompatIni);
 	}
 }
 
@@ -97,14 +97,14 @@ INT GetCpuPerformanceBucket(HardwareID& CPU, FLOAT MeasuredScore)
 	if (GConfig->GetFloat(AppCompat, TEXT("CPUScore1"), FirstScoreThreshold, GCompatIni) && MeasuredScore > 0.0f)
 	{
 		FLOAT Thresholds[FSystemSettings::CompatibilityPresetCount] = {1000.0f};
-		ReadThresholds(TEXT("CPUScore%d"), Thresholds);
+		ReadThresholds<&FConfigCacheIni::GetFloat>(TEXT("CPUScore%d"), Thresholds);
 		const FLOAT AdjustedScore = MeasuredScore / MultiProcessorMultiplier / HyperThreadMultiplier;
 		return static_cast<INT>(std::upper_bound(Thresholds, Thresholds + ARRAY_COUNT(Thresholds),
 			AdjustedScore, std::greater<FLOAT>()) - Thresholds);
 	}
 
 	FLOAT Thresholds[FSystemSettings::CompatibilityPresetCount] = {1.0f};
-	ReadThresholds(TEXT("CPUSpeed%d"), Thresholds);
+	ReadThresholds<&FConfigCacheIni::GetFloat>(TEXT("CPUSpeed%d"), Thresholds);
 	constexpr FLOAT MHzPerGHz = 1024.0f;
 	for (FLOAT& Threshold : Thresholds)
 	{
@@ -179,15 +179,15 @@ FCompatibilityLevelInfo GetCompatibilityLevelWindows()
 
 	const INT CpuPerformance = GetCpuPerformanceBucket(CPU, MeasuredScore);
 	FLOAT CpuMemoryThresholds[FSystemSettings::CompatibilityPresetCount] = {1.0f};
-	ReadThresholds(TEXT("CPUMemory%d"), CpuMemoryThresholds);
+	ReadThresholds<&FConfigCacheIni::GetFloat>(TEXT("CPUMemory%d"), CpuMemoryThresholds);
 	const INT CpuMemory = AscendingBucket(CpuMemoryThresholds, static_cast<FLOAT>(TotalMemory));
 
 	INT GpuMemoryThresholds[FSystemSettings::CompatibilityPresetCount] = {128};
-	ReadThresholds(TEXT("GPUMemory%d"), GpuMemoryThresholds);
+	ReadThresholds<&FConfigCacheIni::GetInt>(TEXT("GPUMemory%d"), GpuMemoryThresholds);
 	const INT GpuMemory = AscendingBucket(GpuMemoryThresholds, static_cast<INT>(GPU.GetVRAMQuantity()));
 
 	INT GpuShaderThresholds[FSystemSettings::CompatibilityPresetCount] = {2};
-	ReadThresholds(TEXT("GPUShader%d"), GpuShaderThresholds);
+	ReadThresholds<&FConfigCacheIni::GetInt>(TEXT("GPUShader%d"), GpuShaderThresholds);
 	const INT GpuShader = AscendingBucket(GpuShaderThresholds, static_cast<INT>(GPU.GetPixelShaderVersion()));
 	const INT GpuDevice = GetGraphicsDeviceBucket(GPU);
 
