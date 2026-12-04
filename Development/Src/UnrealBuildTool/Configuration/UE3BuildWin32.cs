@@ -1062,6 +1062,12 @@ namespace UnrealBuildTool
 			
 			// Also return any private assemblies that we copied to the output folder
 			OutputFiles.AddRange( GetCopiedPrivateAssemblyItems() );
+			foreach (FileItem Runtime in FinalLinkEnvironment.RuntimeDependencies)
+			{
+				FileItem Destination = FileItem.GetItemByPath(Path.Combine(FinalLinkEnvironment.OutputDirectory, Path.GetFileName(Runtime.AbsolutePath)));
+				CreateFileCopyAction(Runtime, Destination);
+				OutputFiles.Add(Destination);
+			}
 
 			return OutputFiles;
 		}

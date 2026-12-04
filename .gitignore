@@ -2,3 +2,9 @@
 /Development/Intermediate/
 /Binaries/Win32/UnrealEd.*
 /Binaries/Win32/AgentInterface.*
+/Binaries/Win32/UnrealEdCSharp.dll
+/Binaries/Win32/UnrealEdCSharp.pdb
+/Binaries/Win32/D3DCompiler_43.dll
+/Binaries/Win32/[Dd]3[Dd][Xx]*_43.dll
+/Binaries/Win32/EasyHook32.dll
+/Binaries/Win32/wx*28u*_vc_custom.dll

@@ -57,6 +57,19 @@ namespace UnrealBuildTool
 				Link.PrerequisiteFiles.Add(LibraryFile);
 			}
 			Link.PrerequisiteFiles.Add(FileItem.GetItemByPath(LibraryManifest));
+
+			string RuntimeManifest = Path.Combine(Deps, "dlls.txt");
+			if (!File.Exists(RuntimeManifest))
+				throw new BuildException("Win32 editor runtime dependencies are not configured in {0}.", Deps);
+			foreach (string Runtime in File.ReadAllLines(RuntimeManifest))
+			{
+				if (Runtime.Length == 0)
+					continue;
+				FileItem RuntimeFile = Path.IsPathRooted(Runtime) ? FileItem.GetExistingItemByPath(Runtime) : null;
+				if (RuntimeFile == null)
+					throw new BuildException("Missing Win32 editor runtime dependency listed in {0}: {1}", RuntimeManifest, Runtime);
+				Link.RuntimeDependencies.Add(RuntimeFile);
+			}
 		}
 
 		public void SetUpGameEnvironment(CPPEnvironment Environment, LinkEnvironment Link, List<UE3ProjectDesc> Projects)

@@ -11,7 +11,7 @@ if(NOT DEFINED UE3_DEPENDENCIES_DIR)
 endif()
 
 set(external "${engine_root}/Development/External")
-foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX nvtt ufbx ufbx-write nvtesslib)
+foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook nvtt ufbx ufbx-write nvtesslib)
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
@@ -39,6 +39,7 @@ get_target_property(d3dx_libraries UE3D3DX INTERFACE_LINK_LIBRARIES)
 get_target_property(d3dx_dlls UE3D3DX UE3_RUNTIME_DLLS)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/includes.txt" CONTENT
 "$<TARGET_PROPERTY:UE3D3DX,INTERFACE_INCLUDE_DIRECTORIES>
+$<TARGET_PROPERTY:UE3EasyHook,INTERFACE_INCLUDE_DIRECTORIES>
 $<JOIN:$<TARGET_PROPERTY:UE3WxWidgets,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3FCollada,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:LibXml2,INTERFACE_INCLUDE_DIRECTORIES>,\n>
@@ -58,6 +59,7 @@ ${CMAKE_CURRENT_BINARY_DIR}/resources
 ")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/libraries.txt" CONTENT
 "$<JOIN:${d3dx_libraries},\n>
+$<TARGET_LINKER_FILE:UE3EasyHook>
 $<JOIN:${wx_libraries},\n>
 $<TARGET_FILE:UE3FCollada>
 $<TARGET_FILE:LibXml2>
@@ -75,4 +77,4 @@ $<TARGET_FILE:UE3Ufbx>
 $<TARGET_FILE:UE3UfbxWrite>
 $<TARGET_FILE:UE3NvTess>
 ")
-file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dlls.txt" CONTENT "$<JOIN:${wx_dlls};${d3dx_dlls},\n>\n")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dlls.txt" CONTENT "$<JOIN:${wx_dlls};${d3dx_dlls};$<TARGET_FILE:UE3EasyHook>,\n>\n")

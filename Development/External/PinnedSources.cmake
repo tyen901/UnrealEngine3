@@ -4,6 +4,12 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3D3DXSource microsoft.dxsdk.d3dx.9.29.952.8.zip
         "https://api.nuget.org/v3-flatcontainer/microsoft.dxsdk.d3dx/9.29.952.8/microsoft.dxsdk.d3dx.9.29.952.8.nupkg"
         ead0906ae8a26c18a7525da7490127a2110f7c58f18293738283e30e97c6ea4b SOURCE_SUBDIR build/native)
+    cmake_language(CALL "${callback}" UE3EasyHookNativePackage easyhooknativepackage-2.7.7097.zip
+        "https://api.nuget.org/v3-flatcontainer/easyhooknativepackage/2.7.7097/easyhooknativepackage.2.7.7097.nupkg"
+        3914deec5d1a24d38a2033682bcca4fc1750902009de7cf480b5e9a953a16dfe)
+    cmake_language(CALL "${callback}" UE3EasyHookRuntimePackage easyhook-2.7.7097.zip
+        "https://api.nuget.org/v3-flatcontainer/easyhook/2.7.7097/easyhook.2.7.7097.nupkg"
+        ffab0ef792775fcbc99e8bccb07466bfed2d35cfdd1f466dabad942a3cf10a06)
     cmake_language(CALL "${callback}" Ogg libogg-1.3.5.tar.xz
         "https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz"
         c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705 OVERRIDE_FIND_PACKAGE)
