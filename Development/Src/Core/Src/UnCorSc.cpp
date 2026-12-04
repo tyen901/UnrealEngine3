@@ -586,7 +586,11 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 		UObject* DefaultObject = ClassContext->GetDefaultObject();
 		check(DefaultObject!=NULL);
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Stack.Code += sizeof(CodeSkipSizeType) + sizeof(VariableSizeType);
+#else
 		Stack.Code += sizeof(CodeSkipSizeType) + sizeof(ScriptPointerType) + sizeof(BYTE);
+#endif
 		Stack.Step( DefaultObject, Result );
 	}
 	else
@@ -606,14 +610,18 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 		}
 
 		CodeSkipSizeType wSkip = Stack.ReadCodeSkipCount();
-		VariableSizeType bSize = Stack.ReadVariableSize();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const VariableSizeType ResultSize = Stack.ReadWord();
+#else
+		const VariableSizeType ResultSize = Stack.ReadVariableSize();
+#endif
 		Stack.Code += wSkip;
 		GPropAddr = NULL;
 		GPropObject = NULL;
 		GProperty = NULL;
 		if( Result )
 		{
-			appMemzero( Result, bSize );
+			appMemzero( Result, ResultSize );
 		}
 	}
 }
@@ -1825,7 +1833,11 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 	// Execute or skip the following expression in the object's context.
 	if( NewContext != NULL )
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Stack.Code += sizeof(CodeSkipSizeType) + sizeof(VariableSizeType);
+#else
 		Stack.Code += sizeof(CodeSkipSizeType) + sizeof(ScriptPointerType) + sizeof(BYTE);
+#endif
 		Stack.Step( NewContext, Result );
 	}
 	else
@@ -1849,14 +1861,18 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 		}
 
 		CodeSkipSizeType wSkip = Stack.ReadCodeSkipCount();
-		VariableSizeType bSize = Stack.ReadVariableSize();
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const VariableSizeType ResultSize = Stack.ReadWord();
+#else
+		const VariableSizeType ResultSize = Stack.ReadVariableSize();
+#endif
 		Stack.Code += wSkip;
 		GPropAddr = NULL;
 		GProperty = NULL;
 		GPropObject = NULL;
 		if( Result )
 		{
-			appMemzero( Result, bSize );
+			appMemzero( Result, ResultSize );
 		}
 	}
 }

@@ -1181,9 +1181,9 @@ void FScriptCompiler::EmitFieldPlaceholderFixup( TArray<BYTE>& NodeScript, INT F
 	appMemcpy( &NodeScript(FieldPos), &ScriptProperty, sizeof(ScriptPointerType) );
 }
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-void FScriptCompiler::EmitRetailExpressionSize( const FToken& ExpressionToken, const TCHAR* Tag )
+void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	const INT MaxExpressionSize = 0x0fff;
 	const INT Size = ExpressionToken.GetSize();
 	const VariableSizeType EncodedSize = static_cast<VariableSizeType>(Size & MaxExpressionSize);
@@ -1192,11 +1192,7 @@ void FScriptCompiler::EmitRetailExpressionSize( const FToken& ExpressionToken, c
 		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxExpressionSize);
 	}
 	Writer << EncodedSize;
-}
-#endif
-
-void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
-{
+#else
 	BYTE NullPropertyType = CPT_None;
 	UProperty* SkipoverProperty = NULL;
 	if ( ExpressionToken.TokenFunction != NULL )
@@ -1226,6 +1222,7 @@ void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
 
 	Writer << SkipoverProperty;
 	Writer << NullPropertyType;
+#endif
 }
 
 //
@@ -11427,11 +11424,7 @@ void FScriptCompiler::CompileCommand( FToken& Token, UBOOL& NeedSemicolon )
 		RequireSymbol(TEXT(")"), TEXT("'switch expression'"));
 		FScriptLocation NextExpression;
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-		EmitRetailExpressionSize( TopNest->SwitchType, TEXT("'Switch'") );
-#else
 		EmitProperty( TopNest->SwitchType, TEXT("'Switch'") );
-#endif
 		MoveCompiledCode(StartOfExpression, NextExpression);
 		TopNest->SwitchType.PropertyFlags &= ~(CPF_OutParm);
 

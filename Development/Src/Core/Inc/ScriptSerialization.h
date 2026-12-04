@@ -367,8 +367,12 @@
 		{
 			SerializeExpr( iCode, Ar ); // Object expression.
 			XFER(CodeSkipSizeType);		// Code offset for NULL expressions.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+			XFER(VariableSizeType);
+#else
 			XFERPTR(UField*);			// Property corresponding to the r-value data, in case the l-value needs to be mem-zero'd
 			XFER(BYTE);					// Property type, in case the r-value is a non-property such as dynamic array length
+#endif
 			SerializeExpr( iCode, Ar ); // Context expression.
 			break;
 		}
