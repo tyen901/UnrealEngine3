@@ -355,8 +355,8 @@ struct FStateFrame : public FFrame
 	static FProbeMask ProbeBit(FName Name)
 	{
 		const INT Index = Name.GetIndex();
-		const INT End = NAME_PROBEMIN + sizeof(FProbeMask) * 8;
-		return Index >= NAME_PROBEMIN && Index < End
+		static_assert(NAME_PROBEMAX - NAME_PROBEMIN == sizeof(FProbeMask) * 8);
+		return Index >= NAME_PROBEMIN && Index < NAME_PROBEMAX
 			? FProbeMask(1) << (Index - NAME_PROBEMIN)
 			: FProbeMask(0);
 	}

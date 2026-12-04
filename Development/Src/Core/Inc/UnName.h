@@ -25,7 +25,11 @@ using NAME_INDEX = std::int32_t;
 inline constexpr std::size_t NAME_SIZE = 1024;
 inline constexpr std::int32_t NAME_NO_NUMBER_INTERNAL = 0;
 inline constexpr NAME_INDEX NAME_PROBEMIN = 300;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+inline constexpr NAME_INDEX NAME_PROBEMAX = NAME_PROBEMIN + 64;
+#else
 inline constexpr NAME_INDEX NAME_PROBEMAX = NAME_PROBEMIN + 32;
+#endif
 
 namespace FNameDefs
 {

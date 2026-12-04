@@ -5032,10 +5032,8 @@ INT FScriptCompiler::CompileDeclaration( FToken& Token, UBOOL& NeedSemicolon )
 			FToken IgnoreFunction;
 			if( !GetToken(IgnoreFunction) )
 				appThrowf( TEXT("'Ignores': Missing probe function name") );
-			if
-			(	IgnoreFunction.TokenName==NAME_None
-			||	IgnoreFunction.TokenName.GetIndex() <  NAME_PROBEMIN
-			||	IgnoreFunction.TokenName.GetIndex() >= NAME_PROBEMAX )
+			const FStateFrame::FProbeMask IgnoreProbe = FStateFrame::ProbeBit(IgnoreFunction.TokenName);
+			if (!IgnoreProbe)
 			{
 				for( INT i=NestLevel-2; i>=1; i-- )
 				{
@@ -5121,7 +5119,7 @@ INT FScriptCompiler::CompileDeclaration( FToken& Token, UBOOL& NeedSemicolon )
 			{
 				// Ignore a probe function.
 				UState* State = CastChecked<UState>( TopNode );
-				State->IgnoreMask &= ~((QWORD)1 << (IgnoreFunction.TokenName.GetIndex() - NAME_PROBEMIN));
+				State->IgnoreMask &= ~QWORD(IgnoreProbe);
 			}
 
 			// More?
@@ -5703,11 +5701,10 @@ void FScriptCompiler::PostParse( UStruct* Node )
 	{
 		for( TFieldIterator<UFunction> Function(ThisState); Function; ++Function )
 		{
-			if
-			(	(Function->GetFName().GetIndex() >= NAME_PROBEMIN)
-			&&	(Function->GetFName().GetIndex() <  NAME_PROBEMAX)
-			&&  (Function->FunctionFlags & FUNC_Defined) )
-				ThisState->ProbeMask |= (QWORD)1 << (Function->GetFName().GetIndex() - NAME_PROBEMIN);
+			if (Function->FunctionFlags & FUNC_Defined)
+			{
+				ThisState->ProbeMask |= FStateFrame::ProbeBit(Function->GetFName());
+			}
 		}
 	}
 

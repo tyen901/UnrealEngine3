@@ -364,7 +364,7 @@ private:
 
 						// Function call.
 						HeaderText.Log( TEXT("    {\r\n") );
-						UBOOL ProbeOptimization = (Function->GetFName().GetIndex()>=NAME_PROBEMIN && Function->GetFName().GetIndex()<NAME_PROBEMAX);
+						const UBOOL ProbeOptimization = FStateFrame::ProbeBit(Function->GetFName()) != 0;
 						if( ParmCount || Return )
 						{
 							HeaderText.Logf( TEXT("        %s_event%s_Parms Parms;\r\n"), Class->GetName(), Function->GetName() );
