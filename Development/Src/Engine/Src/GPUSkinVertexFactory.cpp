@@ -8,6 +8,12 @@
 #include "UnSkeletalRenderGPUSkin.h"	// FPreviousPerBoneMotionBlur
 #include "SceneRenderTargets.h"			// GSceneRenderTargets
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static const INT GPUSkinFactoryMinVersion = VER_SKELETAL_MESH_REMOVE_BINORMAL_TANGENT_VECTOR;
+#else
+static const INT GPUSkinFactoryMinVersion = VER_PERBONEMOTIONBLUR;
+#endif
+
 /*-----------------------------------------------------------------------------
 FBoneDataTexture
 -----------------------------------------------------------------------------*/
@@ -107,22 +113,32 @@ FGPUSkinVertexFactory
 /** ShouldCache function that is shared with the decal vertex factories. */
 UBOOL FGPUSkinVertexFactory::SharedShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Material->IsUsedWithSkeletalMesh() || Material->IsSpecialEngineMaterial();
+#else
 	return Material->IsUsedWithSkeletalMesh() || Material->IsUsedWithFracturedMeshes() || Material->IsSpecialEngineMaterial();
+#endif
 }
 
 UBOOL FGPUSkinVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return SharedShouldCache(Platform, Material, ShaderType);
+#else
 	return SharedShouldCache(Platform, Material, ShaderType) && !Material->IsUsedWithDecals();
+#endif
 }
 
 void FGPUSkinVertexFactory::ModifyCompilationEnvironment(EShaderPlatform Platform, FShaderCompilerEnvironment& OutEnvironment)
 {
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if QUAT_SKINNING
 	OutEnvironment.Definitions.Set(TEXT("QUAT_SKINNING"),TEXT("1"));
 #else
 	OutEnvironment.Definitions.Set(TEXT("QUAT_SKINNING"),TEXT("0"));
 #endif
 	OutEnvironment.Definitions.Set(TEXT("GPUSKIN_FACTORY"),TEXT("1"));
+#endif
 }
 
 /**
@@ -161,6 +177,7 @@ void FGPUSkinVertexFactory::AddVertexElements(DataType& InData, FVertexDeclarati
 		}
 	}
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Account for the possibility that the mesh has no vertex colors
 	if( InData.ColorComponent.VertexBuffer )
 	{
@@ -173,6 +190,7 @@ void FGPUSkinVertexFactory::AddVertexElements(DataType& InData, FVertexDeclarati
 		FVertexStreamComponent NullColorComponent(&GNullColorVertexBuffer, 0, 0, VET_Color);
 		OutElements.AddItem(AccessStreamComponent(NullColorComponent,VEU_Color));
 	}
+#endif
 
 	// bone indices decls
 	OutElements.AddItem(AccessStreamComponent(InData.BoneIndices,VEU_BlendIndices));
@@ -428,7 +446,7 @@ FVertexFactoryShaderParameters* FGPUSkinVertexFactory::ConstructShaderParameters
 }
 
 /** bind gpu skin vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FGPUSkinVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, VER_PERBONEMOTIONBLUR, 0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FGPUSkinVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, GPUSkinFactoryMinVersion, 0);
 
 /*-----------------------------------------------------------------------------
 FGPUSkinMorphVertexFactory
@@ -447,8 +465,12 @@ void FGPUSkinMorphVertexFactory::ModifyCompilationEnvironment(EShaderPlatform Pl
 /** ShouldCache function that is shared with the decal vertex factories. */
 UBOOL FGPUSkinMorphVertexFactory::SharedShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Super::SharedShouldCache(Platform, Material, ShaderType);
+#else
 	return (Material->IsUsedWithMorphTargets() || Material->IsSpecialEngineMaterial()) 
 		&& Super::SharedShouldCache(Platform, Material, ShaderType);
+#endif
 }
 
 /**
@@ -456,7 +478,11 @@ UBOOL FGPUSkinMorphVertexFactory::SharedShouldCache(EShaderPlatform Platform, co
 */
 UBOOL FGPUSkinMorphVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return SharedShouldCache(Platform, Material, ShaderType);
+#else
 	return SharedShouldCache(Platform, Material, ShaderType) && !Material->IsUsedWithDecals();
+#endif
 }
 
 /**
@@ -494,7 +520,7 @@ FVertexFactoryShaderParameters* FGPUSkinMorphVertexFactory::ConstructShaderParam
 }
 
 /** bind morph target gpu skin vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FGPUSkinMorphVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, VER_PERBONEMOTIONBLUR, 0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FGPUSkinMorphVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, GPUSkinFactoryMinVersion, 0);
 
 /*-----------------------------------------------------------------------------
 FGPUSkinDecalVertexFactory
@@ -539,7 +565,20 @@ public:
 	{
 		Super::Set( VertexShader, VertexFactory, View );
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const FSkelMeshDecalVertexFactoryBase* DecalVertexFactory;
+		if (VertexFactory->GetType() == &FGPUSkinMorphDecalVertexFactory::StaticType)
+		{
+			DecalVertexFactory = static_cast<const FGPUSkinMorphDecalVertexFactory*>(VertexFactory);
+		}
+		else
+		{
+			check(VertexFactory->GetType() == &FGPUSkinDecalVertexFactory::StaticType);
+			DecalVertexFactory = static_cast<const FGPUSkinDecalVertexFactory*>(VertexFactory);
+		}
+#else
 		FGPUSkinDecalVertexFactory * DecalVertexFactory = (FGPUSkinDecalVertexFactory *)VertexFactory;
+#endif
 		const FMatrix& DecalMtx = DecalVertexFactory->GetDecalMatrix();
 		if ( BoneToDecalRow0Parameter.IsBound() )
 		{
@@ -568,8 +607,12 @@ private:
  */
 UBOOL FGPUSkinDecalVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Material->IsDecalMaterial() && Super::SharedShouldCache(Platform, Material, ShaderType);
+#else
 	return (Material->IsUsedWithDecals() || Material->IsDecalMaterial() || AllowDebugViewmodes(Platform) && Material->IsSpecialEngineMaterial()) &&
 		Super::SharedShouldCache(Platform,Material,ShaderType);
+#endif
 }
 
 /**
@@ -580,10 +623,12 @@ void FGPUSkinDecalVertexFactory::ModifyCompilationEnvironment(EShaderPlatform Pl
 {
 	Super::ModifyCompilationEnvironment(Platform, OutEnvironment);
 	OutEnvironment.Definitions.Set(TEXT("GPUSKIN_DECAL"),TEXT("1"));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	OutEnvironment.Definitions.Set(TEXT("DECAL_FACTORY"),TEXT("1"));
 	// decals always need WORLD_COORD usage in order to pass 2x2 matrix for normal transform
 	// using the color interpolators used by WORLD_COORDS
 	OutEnvironment.Definitions.Set(TEXT("WORLD_COORDS"),TEXT("1"));
+#endif
 }
 
 FVertexFactoryShaderParameters* FGPUSkinDecalVertexFactory::ConstructShaderParameters(EShaderFrequency ShaderFrequency)
@@ -592,7 +637,7 @@ FVertexFactoryShaderParameters* FGPUSkinDecalVertexFactory::ConstructShaderParam
 }
 
 /** bind gpu skin decal vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE( FGPUSkinDecalVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, VER_PERBONEMOTIONBLUR, 0 );
+IMPLEMENT_VERTEX_FACTORY_TYPE( FGPUSkinDecalVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, GPUSkinFactoryMinVersion, 0 );
 
 /*-----------------------------------------------------------------------------
 FGPUSkinMorphDecalVertexFactory
@@ -603,8 +648,12 @@ FGPUSkinMorphDecalVertexFactory
 */
 UBOOL FGPUSkinMorphDecalVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Material->IsDecalMaterial() && Super::SharedShouldCache(Platform, Material, ShaderType);
+#else
 	return (Material->IsUsedWithDecals() || Material->IsDecalMaterial() || AllowDebugViewmodes(Platform) && Material->IsSpecialEngineMaterial()) &&
 		Super::SharedShouldCache(Platform,Material,ShaderType);
+#endif
 }
 
 /**
@@ -615,10 +664,12 @@ void FGPUSkinMorphDecalVertexFactory::ModifyCompilationEnvironment(EShaderPlatfo
 {
 	Super::ModifyCompilationEnvironment(Platform, OutEnvironment);
 	OutEnvironment.Definitions.Set(TEXT("GPUSKIN_DECAL"),TEXT("1"));
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	OutEnvironment.Definitions.Set(TEXT("DECAL_FACTORY"),TEXT("1"));
 	// decals always need WORLD_COORD usage in order to pass 2x2 matrix for normal transform
 	// using the color interpolators used by WORLD_COORDS
 	OutEnvironment.Definitions.Set(TEXT("WORLD_COORDS"),TEXT("1"));
+#endif
 }
 
 FVertexFactoryShaderParameters* FGPUSkinMorphDecalVertexFactory::ConstructShaderParameters(EShaderFrequency ShaderFrequency)
@@ -627,4 +678,4 @@ FVertexFactoryShaderParameters* FGPUSkinMorphDecalVertexFactory::ConstructShader
 }
 
 /** bind gpu skin decal vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE( FGPUSkinMorphDecalVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, VER_PERBONEMOTIONBLUR, 0 );
+IMPLEMENT_VERTEX_FACTORY_TYPE( FGPUSkinMorphDecalVertexFactory, "GpuSkinVertexFactory", TRUE, FALSE, TRUE, FALSE, TRUE, GPUSkinFactoryMinVersion, 0 );

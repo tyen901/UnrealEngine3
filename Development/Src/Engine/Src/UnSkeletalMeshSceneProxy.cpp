@@ -68,7 +68,6 @@ FSkeletalMeshSceneProxy::FSkeletalMeshSceneProxy(const USkeletalMeshComponent* C
 			if (!Material || !Material->CheckMaterialUsage(MATUSAGE_SkeletalMesh))
 			{
 				Material = GEngine->DefaultMaterial;
-				MaterialViewRelevance |= Material->GetViewRelevance();
 			}
 			Elements.AddItem(FSectionElementInfo(Material, bCastShadow && LODInfo.bEnableShadowCasting(SectionIndex)));
 		}
@@ -504,11 +503,6 @@ void FSkeletalMeshSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI,c
 	{
 		RenderBounds(PDI, DPGIndex, View->Family->ShowFlags, PrimitiveSceneInfo->Bounds, !Owner || Owner->IsSelected());
 	}
-#elif !FINAL_RELEASE
-	if (View->Family->ShowFlags & SHOW_SkeletalMeshes)
-	{
-		RenderBounds(PDI, DPGIndex, View->Family->ShowFlags, PrimitiveSceneInfo->Bounds, !Owner || Owner->IsSelected());
-	}
 #endif
 }
 
@@ -659,7 +653,11 @@ const FSkelMeshChunk& Chunk, const FSectionElementInfo& SectionElementInfo, cons
 #endif // #if WITH_D3D11_TESSELLATION && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	}
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	Mesh.MaterialRenderProxy = SectionElementInfo.Material->GetRenderProxy(bIsSelected);
+#else
 	Mesh.MaterialRenderProxy = SectionElementInfo.Material->GetRenderProxy(bIsSelected, bHovered);
+#endif
 
 #if WITH_APEX
 	FIApexClothing *Clothing = MeshObject->ApexClothing;
@@ -979,11 +977,12 @@ void FSkeletalMeshSceneProxy::GetWorldMatrices( const FSceneView* View, FMatrix&
 FPrimitiveViewRelevance FSkeletalMeshSceneProxy::GetViewRelevance(const FSceneView* View)
 {
 	UBOOL bRenderSkeletalMeshes = (View->Family->ShowFlags & SHOW_SkeletalMeshes) != 0;
-
+#if !UE3_RETAIL_TD
 	if(!TEST_PROFILEEXSTATE(0x200, View->Family->CurrentRealTime))
 	{
 		bRenderSkeletalMeshes = FALSE;
 	}
+#endif
 
 	FPrimitiveViewRelevance Result;
 	if (bRenderSkeletalMeshes)
@@ -998,7 +997,11 @@ FPrimitiveViewRelevance FSkeletalMeshSceneProxy::GetViewRelevance(const FSceneVi
 			if( bDisplayBones ||
 				View->Family->ShowFlags & (SHOW_Bounds|SHOW_Collision) )
 			{
-				Result.SetDPG(SDPG_Foreground,TRUE);
+#if UE3_RETAIL_TD
+				Result.SetDPG(SDPG_UnrealEdForeground, TRUE);
+#else
+				Result.SetDPG(SDPG_Foreground, TRUE);
+#endif
 			}
 #if UE3_RETAIL_TD
 			Result.bDecalRelevance = HasRelevantDecals(View);
