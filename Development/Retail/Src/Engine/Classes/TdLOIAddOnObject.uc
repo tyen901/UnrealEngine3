@@ -29,6 +29,19 @@ native function ActivateLOIGroups(array<name> LOIGroups);
 function InitLOIMtrlInstances();
 event ActivateLOI();
 
+cpptext
+{
+	virtual void BeginDestroy();
+	virtual void Tick(FLOAT DeltaTime);
+	virtual UBOOL IsTickable() const;
+
+private:
+	void UpdateLOIProximity();
+	void ApplyLOIStrength();
+
+public:
+}
+
 function OnActivateLOI(SeqAct_ActivateLOI Sender)
 {
 	if (Sender != None)

@@ -1232,8 +1232,10 @@ public:
     TArrayNoInit<struct FDropNoteInfo> PendingDroppedNotes;
     FStringNoInit DynamicCoverMeshComponentName;
     FLOAT NetClientTicksPerSecond;
-    class ATdLOIGroupManager* LOIGroupManager;
+    class UTdLOIGroupManager* LOIGroupManager;
     //## END PROPS Engine
+
+    UTdLOIGroupManager* GetLOIGroupManager();
 
     UBOOL IsEditor();
     UBOOL IsGame();
