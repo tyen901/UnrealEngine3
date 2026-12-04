@@ -1815,26 +1815,7 @@ protected:
 
 public:
 
-	/**
-	 * Checks any of the bEnabled inputs and sets the new value.
-	 */
-	void CheckToggle()
-	{
-		if (InputLinks(1).bHasImpulse)
-		{
-			bEnabled = TRUE;
-		}
-		else
-		if (InputLinks(2).bHasImpulse)
-		{
-			bEnabled = FALSE;
-		}
-		else
-		if (InputLinks(3).bHasImpulse)
-		{
-			bEnabled = !bEnabled;
-		}
-	}
+	void CheckToggle();
 };
 
 class USeqAct_ActorFactoryEx : public USeqAct_ActorFactory

@@ -20373,12 +20373,9 @@ public:
     BITFIELD bDoubleJump:1;
     BITFIELD bPreciseDestination:1;
     BITFIELD bForceRMVelocity:1;
-    BITFIELD bForceMaxAccel:1;
-    BITFIELD bRootMotionFromInterpCurve:1;
     SCRIPT_ALIGN;
     BYTE DoubleClickMove;
     BYTE SavedPhysics;
-    BYTE RootMotionMode;
     SCRIPT_ALIGN;
     FVector StartLocation;
     FVector StartRelativeLocation;
@@ -20394,8 +20391,6 @@ public:
     class AActor* EndBase;
     FLOAT CustomTimeDilation;
     FLOAT AccelDotThreshold;
-    FLOAT RootMotionInterpCurrentTime;
-    FVector RootMotionInterpCurveLastValue;
     //## END PROPS SavedMove
 
     DECLARE_CLASS(USavedMove,UObject,0,Engine)
@@ -23729,7 +23724,7 @@ VERIFY_CLASS_SIZE_NODIE(ULadderReachSpec)
 VERIFY_CLASS_SIZE_NODIE(UProscribedReachSpec)
 VERIFY_CLASS_SIZE_NODIE(UTeleportReachSpec)
 VERIFY_CLASS_OFFSET_NODIE(USavedMove,SavedMove,NextMove)
-VERIFY_CLASS_OFFSET_NODIE(USavedMove,SavedMove,RootMotionInterpCurveLastValue)
+VERIFY_CLASS_OFFSET_NODIE(USavedMove,SavedMove,AccelDotThreshold)
 VERIFY_CLASS_SIZE_NODIE(USavedMove)
 VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SaveGameSummary,SaveGameSummary,BaseLevel)
 VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SaveGameSummary,SaveGameSummary,Description)

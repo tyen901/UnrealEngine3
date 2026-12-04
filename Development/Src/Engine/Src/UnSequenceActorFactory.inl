@@ -21,6 +21,26 @@ void USeqAct_ActorFactory::PostEditChangeProperty(FPropertyChangedEvent& Propert
 
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void USeqAct_ActorFactory::CheckToggle()
+{
+	if (InputLinks(1).bHasImpulse)
+	{
+		bEnabled = TRUE;
+	}
+	else
+	if (InputLinks(2).bHasImpulse)
+	{
+		bEnabled = FALSE;
+	}
+	else
+	if (InputLinks(3).bHasImpulse)
+	{
+		bEnabled = !bEnabled;
+	}
+}
+#endif
+
 /**
  * Resets all transient properties for spawning.
  * 

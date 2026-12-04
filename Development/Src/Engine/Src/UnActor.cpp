@@ -145,6 +145,19 @@ IMPLEMENT_CLASS(ADroppedPickup);
 #if UE3_RETAIL_NATIVE_LOOKUP
 namespace UE3::RetailEngine
 {
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USavedMove) == 0xd8);
+static_assert(offsetof(USavedMove, NextMove) == 0x3c);
+static_assert(offsetof(USavedMove, DoubleClickMove) == 0x4c);
+static_assert(offsetof(USavedMove, StartLocation) == 0x50);
+static_assert(offsetof(USavedMove, AccelDotThreshold) == 0xd4);
+#endif
+
+UClass* StaticClassSavedMove()
+{
+	return USavedMove::StaticClass();
+}
+
 UClass* StaticClassWeapon()
 {
 	return AWeapon::StaticClass();
