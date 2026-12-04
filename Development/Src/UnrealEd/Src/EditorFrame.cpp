@@ -7668,6 +7668,18 @@ void WxEditorFrame::SyncToContentBrowser()
 				AAmbientSoundSimple* AmbientSoundSimple	= Cast<AAmbientSoundSimple>(AmbientSound);
 				if ( AmbientSoundSimple && AmbientSoundSimple->AmbientProperties )
 				{
+#if UE3_RETAIL_TD
+					USoundNode* Node = AmbientSoundSimple->AmbientProperties;
+					TArray<USoundNode*> Nodes;
+					Node->GetAllNodes(Nodes);
+					for (INT Index = 0; Index < Nodes.Num(); ++Index)
+					{
+						if (USoundNodeWave* Wave = Cast<USoundNodeWave>(Nodes(Index)))
+						{
+							Objects.AddUniqueItem(Wave);
+						}
+					}
+#else
 					for ( INT i = 0; i < AmbientSoundSimple->AmbientProperties->SoundSlots.Num(); i++ )
 					{
 						const FAmbientSoundSlot& SoundSlot = AmbientSoundSimple->AmbientProperties->SoundSlots( i );
@@ -7676,6 +7688,7 @@ void WxEditorFrame::SyncToContentBrowser()
 							Objects.AddUniqueItem( SoundSlot.Wave );
 						}
 					}
+#endif
 				}
 			}
 #if WITH_APEX_DESTRUCTIBLE

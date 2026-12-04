@@ -21,9 +21,33 @@ IMPLEMENT_CLASS( AAmbientSound );
 IMPLEMENT_CLASS( AAmbientSoundMovable );
 IMPLEMENT_CLASS( AAmbientSoundSimple );
 IMPLEMENT_CLASS( AAmbientSoundNonLoop );
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS( AAmbientSoundSimpleToggleable );
 IMPLEMENT_CLASS( AAmbientSoundNonLoopingToggleable );
+#endif
+
 IMPLEMENT_CLASS( UDrawSoundRadiusComponent );
+
+#if UE3_RETAIL_TD && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(AAmbientSound) == 0x1c8);
+static_assert(offsetof(AAmbientSound, AudioComponent) == 0x1c4);
+static_assert(sizeof(AAmbientSoundSimple) == 0x1d4);
+static_assert(offsetof(AAmbientSoundSimple, AmbientProperties) == 0x1c8);
+static_assert(offsetof(AAmbientSoundSimple, SoundCueInstance) == 0x1cc);
+static_assert(offsetof(AAmbientSoundSimple, SoundNodeInstance) == 0x1d0);
+static_assert(sizeof(AAmbientSoundNonLoop) == 0x1d4);
+static_assert(sizeof(UDrawSoundRadiusComponent) == 0x1d0);
+#endif
+
+#if UE3_RETAIL_TD && defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace UE3::RetailEngine
+{
+UClass* StaticClassAmbientSound() { return AAmbientSound::StaticClass(); }
+UClass* StaticClassAmbientSoundNonLoop() { return AAmbientSoundNonLoop::StaticClass(); }
+UClass* StaticClassAmbientSoundSimple() { return AAmbientSoundSimple::StaticClass(); }
+UClass* StaticClassDrawSoundRadiusComponent() { return UDrawSoundRadiusComponent::StaticClass(); }
+}
+#endif
 #if !UE3_RETAIL_TD
 IMPLEMENT_CLASS( AAmbientSoundSimpleSpline );
 IMPLEMENT_CLASS( AAmbientSoundSpline );
@@ -4029,6 +4053,7 @@ void AAmbientSoundSimple::Spawned( void )
 	SyncUpInstantiatedObjects();
 }
 
+#if !UE3_RETAIL_TD
 /**
  * UObject serialization override
  *
@@ -4044,6 +4069,7 @@ void AAmbientSoundSimple::Serialize( FArchive& Ar )
 		SoundCueInstance->GetSoundGroupName() = FName( TEXT( "Ambient" ) );
 	}
 }
+#endif
 
 /**
  * Called when after .t3d import of this actor (paste, duplicate or .t3d import),
@@ -4051,7 +4077,9 @@ void AAmbientSoundSimple::Serialize( FArchive& Ar )
  */
 void AAmbientSoundSimple::PostEditImport( void )
 {
+#if !UE3_RETAIL_TD
 	Super::PostEditImport();
+#endif
 	SyncUpInstantiatedObjects();
 }
 
@@ -4106,6 +4134,22 @@ void AAmbientSoundSimple::EditorApplyScale( const FVector& DeltaScale, const FMa
 
 	if( AmbientProperties )
 	{
+#if UE3_RETAIL_TD
+		UDistributionFloat* Distribution = bCtrlDown
+			? AmbientProperties->MinRadius.Distribution : AmbientProperties->MaxRadius.Distribution;
+		if (UDistributionFloatUniform* Uniform = Cast<UDistributionFloatUniform>(Distribution))
+		{
+			ApplyScaleToFloat(Uniform->Max, ModifiedScale);
+			ApplyScaleToFloat(Uniform->Min, ModifiedScale);
+			Uniform->Min = Min(Uniform->Min, Uniform->Max);
+			PostEditChange();
+		}
+		else if (UDistributionFloatConstant* Constant = Cast<UDistributionFloatConstant>(Distribution))
+		{
+			ApplyScaleToFloat(Constant->Constant, ModifiedScale);
+			PostEditChange();
+		}
+#else
 		if( bCtrlDown )
 		{
 			ApplyScaleToFloat( AmbientProperties->RadiusMin, ModifiedScale );
@@ -4116,6 +4160,7 @@ void AAmbientSoundSimple::EditorApplyScale( const FVector& DeltaScale, const FMa
 		}
 
 		PostEditChange();
+#endif
 	}
 }
 
@@ -4128,7 +4173,11 @@ void AAmbientSoundSimple::CheckForErrors( void )
 	{
 		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NullAmbientProperties" ), *GetName(), *OwnerName ) ), TEXT( "NullAmbientProperties" ) );
 	}
+#if UE3_RETAIL_TD
+	else if (!IsA(AAmbientSoundNonLoop::StaticClass()) && !AmbientProperties->Wave)
+#else
 	else if( !AmbientProperties->SoundSlots.Num() )
+#endif
 	{
 		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NoSounds" ), *GetName(), *OwnerName ) ), TEXT( "NoSounds" ) );
 	}
@@ -4513,8 +4562,17 @@ FPrimitiveSceneProxy* UDrawSoundRadiusComponent::CreateSceneProxy( void )
 			const AAmbientSoundSimple* Ambient = CastChecked<AAmbientSoundSimple>(InComponent->GetOwner());
 			if (Ambient->AmbientProperties)
 			{
-				SphereRadius = Ambient->AmbientProperties->RadiusMax;
-				bShouldDraw = TRUE;
+				UDistributionFloat* Distribution = Ambient->AmbientProperties->MaxRadius.Distribution;
+				if (const UDistributionFloatUniform* Uniform = Cast<UDistributionFloatUniform>(Distribution))
+				{
+					SphereRadius = Uniform->Max;
+					bShouldDraw = TRUE;
+				}
+				else if (const UDistributionFloatConstant* Constant = Cast<UDistributionFloatConstant>(Distribution))
+				{
+					SphereRadius = Constant->Constant;
+					bShouldDraw = TRUE;
+				}
 			}
 #else
 			// in AmbientSoundSimpleSpline radius data are in component

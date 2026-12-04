@@ -3,10 +3,12 @@
  */
 
 protected:
+#if !UE3_RETAIL_TD
 	/** 
 	 * UObject interface. 
 	 */
 	virtual void Serialize( FArchive& Ar );
+#endif
 
 	/** 
 	 * USoundNode interface. 
@@ -25,7 +27,21 @@ protected:
 	 */
 	INT PickNextSlot( void );
 
-	/** 
+#if UE3_RETAIL_TD
+	virtual void GetNodes(UAudioComponent* AudioComponent, TArray<USoundNode*>& SoundNodes);
+	virtual void GetAllNodes(TArray<USoundNode*>& SoundNodes);
+
+	struct FNonLoopPayload
+	{
+		FAmbientPayload Ambient;
+		FLOAT NextSoundTime;
+		INT SlotIndex;
+	};
+
+	void ScheduleNext(UAudioComponent* AudioComponent, FNonLoopPayload& State);
+#else
+	/**
 	 * Used to create a unique string to identify unique nodes
 	 */
 	virtual FString GetUniqueString( void );
+#endif

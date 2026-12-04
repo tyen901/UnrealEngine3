@@ -18,10 +18,14 @@ protected:
 	/**
 	 * Used to calculate the maximum radius of the owning cue
 	 */
+#if UE3_RETAIL_TD
+	virtual FLOAT MaxAudibleDistance(FLOAT CurrentMaxDistance);
+#else
 	virtual FLOAT MaxAudibleDistance( FLOAT CurrentMaxDistance ) 
 	{ 
 		return( ::Max<FLOAT>( CurrentMaxDistance, RadiusMax ) ); 
 	}
+#endif
 
 	virtual INT GetMaxChildNodes( void ) 
 	{ 
@@ -54,7 +58,17 @@ protected:
 		return( INDEFINITELY_LOOPING_DURATION );
 	}
 
-	/** 
+#if UE3_RETAIL_TD
+	struct FAmbientPayload
+	{
+		FLOAT VolumeMin, VolumeMax, LowPassMin, LowPassMax, Volume, Pitch;
+	};
+
+	void SampleAmbient(FAmbientPayload& State, UAudioComponent* AudioComponent);
+	void ApplyAmbient(UAudioComponent* AudioComponent, const FAmbientPayload& State, UBOOL bAccumulateLowPass);
+#else
+	/**
 	 * Used to create a unique string to identify unique nodes
 	 */
 	virtual FString GetUniqueString( void );
+#endif

@@ -143,6 +143,7 @@ public:
     #include "AAmbientSoundNonLoop.h"
 };
 
+#if !UE3_RETAIL_TD
 class AAmbientSoundSimpleToggleable : public AAmbientSoundSimple
 {
 public:
@@ -169,6 +170,7 @@ public:
     DECLARE_CLASS(AAmbientSoundNonLoopingToggleable,AAmbientSoundSimpleToggleable,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AAmbientSoundNonLoopingToggleable)
 };
+#endif
 
 class AAmbientSoundSpline : public AAmbientSound
 {
@@ -314,6 +316,19 @@ class USoundNodeAmbient : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeAmbient
+#if UE3_RETAIL_TD
+    BYTE DistanceModel;
+    FRawDistributionFloat MinRadius;
+    FRawDistributionFloat MaxRadius;
+    FRawDistributionFloat LPFMinRadius;
+    FRawDistributionFloat LPFMaxRadius;
+    BITFIELD bSpatialize:1;
+    BITFIELD bAttenuate:1;
+    BITFIELD bAttenuateWithLowPassFilter:1;
+    USoundNodeWave* Wave;
+    FRawDistributionFloat VolumeModulation;
+    FRawDistributionFloat PitchModulation;
+#else
     BITFIELD bAttenuate:1;
     BITFIELD bSpatialize:1;
     BITFIELD bAttenuateWithLPF:1;
@@ -328,6 +343,7 @@ public:
     FLOAT VolumeMin;
     FLOAT VolumeMax;
     TArrayNoInit<struct FAmbientSoundSlot> SoundSlots;
+#endif
     //## END PROPS SoundNodeAmbient
 
     DECLARE_CLASS(USoundNodeAmbient,USoundNode,0,Engine)
@@ -338,9 +354,14 @@ class USoundNodeAmbientNonLoop : public USoundNodeAmbient
 {
 public:
     //## BEGIN PROPS SoundNodeAmbientNonLoop
+#if UE3_RETAIL_TD
+    FRawDistributionFloat DelayTime;
+    TArrayNoInit<FAmbientSoundSlot> SoundSlots;
+#else
     FLOAT DelayMin;
     FLOAT DelayMax;
     struct FRawDistributionFloat DelayTime_DEPRECATED;
+#endif
     //## END PROPS SoundNodeAmbientNonLoop
 
     DECLARE_CLASS(USoundNodeAmbientNonLoop,USoundNodeAmbient,0,Engine)
@@ -900,10 +921,13 @@ VERIFY_CLASS_OFFSET_NODIE(AAmbientSoundSimple,AmbientSoundSimple,AmbientProperti
 VERIFY_CLASS_OFFSET_NODIE(AAmbientSoundSimple,AmbientSoundSimple,SoundNodeInstance)
 VERIFY_CLASS_SIZE_NODIE(AAmbientSoundSimple)
 VERIFY_CLASS_SIZE_NODIE(AAmbientSoundNonLoop)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(AAmbientSoundSimpleToggleable,AmbientSoundSimpleToggleable,FadeInDuration)
 VERIFY_CLASS_OFFSET_NODIE(AAmbientSoundSimpleToggleable,AmbientSoundSimpleToggleable,FadeOutVolumeLevel)
 VERIFY_CLASS_SIZE_NODIE(AAmbientSoundSimpleToggleable)
 VERIFY_CLASS_SIZE_NODIE(AAmbientSoundNonLoopingToggleable)
+#endif
+
 #if WITH_EDITORONLY_DATA
 VERIFY_CLASS_OFFSET_NODIE(AAmbientSoundSpline,AmbientSoundSpline,DistanceBetweenPoints)
 #endif
@@ -930,12 +954,22 @@ VERIFY_CLASS_OFFSET_NODIE(USoundNode,SoundNode,NodeUpdateHint)
 VERIFY_CLASS_OFFSET_NODIE(USoundNode,SoundNode,ChildNodes)
 VERIFY_CLASS_SIZE_NODIE(USoundNode)
 VERIFY_CLASS_SIZE_NODIE(UForcedLoopSoundNode)
+#if UE3_RETAIL_TD
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbient,SoundNodeAmbient,MinRadius)
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbient,SoundNodeAmbient,Wave)
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbient,SoundNodeAmbient,PitchModulation)
+VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbient)
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbientNonLoop,SoundNodeAmbientNonLoop,DelayTime)
+VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbientNonLoop,SoundNodeAmbientNonLoop,SoundSlots)
+VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbientNonLoop)
+#else
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbient,SoundNodeAmbient,dBAttenuationAtMax)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbient,SoundNodeAmbient,SoundSlots)
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbient)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbientNonLoop,SoundNodeAmbientNonLoop,DelayMin)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAmbientNonLoop,SoundNodeAmbientNonLoop,DelayTime_DEPRECATED)
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbientNonLoop)
+#endif
 VERIFY_CLASS_SIZE_NODIE(USoundNodeAmbientNonLoopToggle)
 VERIFY_CLASS_OFFSET_NODIE(USoundNodeAttenuation,SoundNodeAttenuation,dBAttenuationAtMax)
 #if UE3_RETAIL_TD

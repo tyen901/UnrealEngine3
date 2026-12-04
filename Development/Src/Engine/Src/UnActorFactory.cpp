@@ -1283,10 +1283,14 @@ void UActorFactoryAmbientSoundSimple::SetSoundSlot( AAmbientSoundSimple* NewSoun
 		NewSound->ClearComponents();
 
 		// Change properties
+#if UE3_RETAIL_TD
+		NewSound->AmbientProperties->Wave = SoundNodeWave;
+#else
 		FAmbientSoundSlot SoundSlot;
 		SoundSlot.Wave = SoundNodeWave;
 
 		NewSound->AmbientProperties->SoundSlots.AddItem( SoundSlot );
+#endif
 
 		// Init Component
 		NewSound->ConditionalUpdateComponents();
@@ -1362,6 +1366,7 @@ AActor* UActorFactoryAmbientSoundNonLoop::CreateActor( const FVector* const Loca
 	return NewSound;
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	UActorFactoryAmbientSoundNonLoopingToggleable
 -----------------------------------------------------------------------------*/
@@ -1397,6 +1402,7 @@ AActor* UActorFactoryAmbientSoundSimpleToggleable::CreateActor( const FVector* c
 
 	return NewSound;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UActorFactoryDecal

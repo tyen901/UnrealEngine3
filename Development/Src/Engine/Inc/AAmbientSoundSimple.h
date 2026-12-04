@@ -14,12 +14,14 @@ protected:
 	 */
 	virtual void Spawned( void );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * UObject serialization override
 	 *
 	 * @param Ar The archive to serialize with
 	 */
 	virtual void Serialize( FArchive& Ar );
+#endif
 
 	/**
 	 * Called when after .t3d import of this actor (paste, duplicate or .t3d import),

@@ -2297,6 +2297,201 @@ IMPLEMENT_CLASS( USoundNodeModulatorContinuous );
 	USoundNodeAmbient implementation.
 -----------------------------------------------------------------------------*/
 
+#if UE3_RETAIL_TD
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USoundNodeAmbient) == 0x100);
+static_assert(offsetof(USoundNodeAmbient, MinRadius) == 0x50);
+static_assert(offsetof(USoundNodeAmbient, MaxRadius) == 0x6c);
+static_assert(offsetof(USoundNodeAmbient, LPFMaxRadius) == 0xa4);
+static_assert(offsetof(USoundNodeAmbient, Wave) == 0xc4);
+static_assert(offsetof(USoundNodeAmbient, VolumeModulation) == 0xc8);
+static_assert(offsetof(USoundNodeAmbient, PitchModulation) == 0xe4);
+static_assert(sizeof(USoundNodeAmbientNonLoop) == 0x128);
+static_assert(offsetof(USoundNodeAmbientNonLoop, DelayTime) == 0x100);
+static_assert(offsetof(USoundNodeAmbientNonLoop, SoundSlots) == 0x11c);
+static_assert(sizeof(FAmbientSoundSlot) == 0x10);
+#endif
+
+FLOAT USoundNodeAmbient::MaxAudibleDistance(FLOAT CurrentMaxDistance)
+{
+	constexpr FLOAT MaxDistanceSampleTime = 0.9f;
+	return Max(CurrentMaxDistance, MaxRadius.GetValue(MaxDistanceSampleTime));
+}
+
+void USoundNodeAmbient::SampleAmbient(FAmbientPayload& State, UAudioComponent* AudioComponent)
+{
+	State.VolumeMin = MinRadius.GetValue(0.0f, AudioComponent);
+	State.VolumeMax = MaxRadius.GetValue(0.0f, AudioComponent);
+	State.LowPassMin = LPFMinRadius.GetValue(0.0f, AudioComponent);
+	State.LowPassMax = LPFMaxRadius.GetValue(0.0f, AudioComponent);
+	State.Volume = VolumeModulation.GetValue(0.0f, AudioComponent);
+	State.Pitch = PitchModulation.GetValue(0.0f, AudioComponent);
+}
+
+void USoundNodeAmbient::ApplyAmbient(UAudioComponent* AudioComponent, const FAmbientPayload& State,
+	UBOOL bAccumulateLowPass)
+{
+	if (bAttenuate || bAttenuateWithLowPassFilter)
+	{
+		const FLOAT Distance = FDist(AudioComponent->CurrentLocation, AudioComponent->Listener->Location);
+		if (bAttenuate)
+		{
+			if (Distance >= State.VolumeMax)
+			{
+				AudioComponent->CurrentVolume = 0.0f;
+			}
+			else if (Distance > State.VolumeMin)
+			{
+				CalculateAttenuatedVolume(AudioComponent, ATTENUATION_Linear, Distance,
+					State.VolumeMin, State.VolumeMax, 0.0f);
+			}
+		}
+		if (bAttenuateWithLowPassFilter)
+		{
+			if (Distance >= State.LowPassMax)
+			{
+				AudioComponent->CurrentHighFrequencyGain = 0.0f;
+			}
+			else if (Distance > State.LowPassMin)
+			{
+				const FLOAT Gain = EvaluateSoundAttenuation(ATTENUATION_Linear, Distance,
+					State.LowPassMin, State.LowPassMax, 0.0f);
+				AudioComponent->CurrentHighFrequencyGain = bAccumulateLowPass
+					? AudioComponent->CurrentHighFrequencyGain * Gain : Gain;
+			}
+		}
+	}
+	AudioComponent->CurrentUseSpatialization |= bSpatialize;
+	AudioComponent->CurrentVolume *= State.Volume;
+	AudioComponent->CurrentPitch *= State.Pitch;
+}
+
+void USoundNodeAmbient::ParseNodes(UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex,
+	UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances)
+{
+	RETRIEVE_SOUNDNODE_PAYLOAD(sizeof(FAmbientPayload));
+	DECLARE_SOUNDNODE_ELEMENT(FAmbientPayload, State);
+	if (*RequiresInitialization)
+	{
+		SampleAmbient(State, AudioComponent);
+		*RequiresInitialization = FALSE;
+	}
+
+	ApplyAmbient(AudioComponent, State, TRUE);
+	AudioComponent->CurrentNotifyBufferFinishedHook = this;
+	if (Wave)
+	{
+		const INT PreviousNum = WaveInstances.Num();
+		Wave->ParseNodes(AudioDevice, this, 0, AudioComponent, WaveInstances);
+		for (INT Index = PreviousNum; Index < WaveInstances.Num(); ++Index)
+		{
+			WaveInstances(Index)->LoopingMode = LOOP_Forever;
+		}
+	}
+}
+
+void USoundNodeAmbient::GetNodes(UAudioComponent* AudioComponent, TArray<USoundNode*>& SoundNodes)
+{
+	SoundNodes.AddItem(this);
+	if (Wave)
+	{
+		Wave->GetNodes(AudioComponent, SoundNodes);
+	}
+}
+
+void USoundNodeAmbient::GetAllNodes(TArray<USoundNode*>& SoundNodes)
+{
+	SoundNodes.AddItem(this);
+	if (Wave)
+	{
+		Wave->GetAllNodes(SoundNodes);
+	}
+}
+
+UBOOL USoundNodeAmbient::NotifyWaveInstanceFinished(FWaveInstance* WaveInstance)
+{
+	WaveInstance->bIsFinished = FALSE;
+	return FALSE;
+}
+
+void USoundNodeAmbientNonLoop::ScheduleNext(UAudioComponent* AudioComponent, FNonLoopPayload& State)
+{
+	State.NextSoundTime = AudioComponent->PlaybackTime + DelayTime.GetValue(0.0f, AudioComponent);
+	State.SlotIndex = PickNextSlot();
+}
+
+void USoundNodeAmbientNonLoop::ParseNodes(UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex,
+	UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances)
+{
+	RETRIEVE_SOUNDNODE_PAYLOAD(sizeof(FNonLoopPayload));
+	DECLARE_SOUNDNODE_ELEMENT(FNonLoopPayload, State);
+	if (*RequiresInitialization)
+	{
+		SampleAmbient(State.Ambient, AudioComponent);
+		ScheduleNext(AudioComponent, State);
+		*RequiresInitialization = FALSE;
+	}
+
+	ApplyAmbient(AudioComponent, State.Ambient, FALSE);
+	const FAmbientSoundSlot* Slot = SoundSlots.IsValidIndex(State.SlotIndex) ? &SoundSlots(State.SlotIndex) : NULL;
+	if (Slot)
+	{
+		AudioComponent->CurrentVolume *= Slot->VolumeScale;
+		AudioComponent->CurrentPitch *= Slot->PitchScale;
+	}
+	AudioComponent->bFinished = FALSE;
+	AudioComponent->CurrentNotifyBufferFinishedHook = this;
+
+	if (Slot && AudioComponent->PlaybackTime >= State.NextSoundTime)
+	{
+		if (Slot->Wave)
+		{
+			Slot->Wave->ParseNodes(AudioDevice, this, State.SlotIndex, AudioComponent, WaveInstances);
+		}
+		else
+		{
+			ScheduleNext(AudioComponent, State);
+		}
+	}
+}
+
+UBOOL USoundNodeAmbientNonLoop::NotifyWaveInstanceFinished(FWaveInstance* WaveInstance)
+{
+	UAudioComponent* AudioComponent = WaveInstance->AudioComponent;
+	RETRIEVE_SOUNDNODE_PAYLOAD(sizeof(FNonLoopPayload));
+	DECLARE_SOUNDNODE_ELEMENT(FNonLoopPayload, State);
+
+	SampleAmbient(State.Ambient, AudioComponent);
+	State.NextSoundTime = AudioComponent->PlaybackTime + DelayTime.GetValue(0.0f, AudioComponent);
+	WaveInstance->bIsFinished = FALSE;
+	State.SlotIndex = PickNextSlot();
+	return FALSE;
+}
+
+void USoundNodeAmbientNonLoop::GetNodes(UAudioComponent* AudioComponent, TArray<USoundNode*>& SoundNodes)
+{
+	SoundNodes.AddItem(this);
+	for (INT Index = 0; Index < SoundSlots.Num(); ++Index)
+	{
+		if (USoundNodeWave* SlotWave = SoundSlots(Index).Wave)
+		{
+			SlotWave->GetNodes(AudioComponent, SoundNodes);
+		}
+	}
+}
+
+void USoundNodeAmbientNonLoop::GetAllNodes(TArray<USoundNode*>& SoundNodes)
+{
+	SoundNodes.AddItem(this);
+	for (INT Index = 0; Index < SoundSlots.Num(); ++Index)
+	{
+		if (USoundNodeWave* SlotWave = SoundSlots(Index).Wave)
+		{
+			SlotWave->GetAllNodes(SoundNodes);
+		}
+	}
+}
+#else
 void USoundNodeAmbient::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent, INT ChildIndex, UAudioComponent* AudioComponent, TArray<FWaveInstance*>& WaveInstances )
 {
 	RETRIEVE_SOUNDNODE_PAYLOAD( sizeof( FLOAT ) + sizeof( FLOAT ) );
@@ -2409,6 +2604,7 @@ FString USoundNodeAmbient::GetUniqueString( void )
 	Unique += TEXT( "/" );
 	return( Unique );
 }
+#endif
 
 IMPLEMENT_CLASS( USoundNodeAmbient );
 
@@ -2416,6 +2612,7 @@ IMPLEMENT_CLASS( USoundNodeAmbient );
 	USoundNodeAmbientNonLoop implementation.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 void USoundNodeAmbientNonLoop::Serialize( FArchive& Ar )
 {
 	Super::Serialize( Ar );
@@ -2532,6 +2729,7 @@ UBOOL USoundNodeAmbientNonLoop::NotifyWaveInstanceFinished( FWaveInstance* WaveI
 
 	return( FALSE );
 }
+#endif
 
 INT USoundNodeAmbientNonLoop::PickNextSlot( void )
 {
@@ -2566,6 +2764,7 @@ INT USoundNodeAmbientNonLoop::PickNextSlot( void )
 	return SoundSlots.Num() - 1;
 }
 
+#if !UE3_RETAIL_TD
 /** 
  * Used to create a unique string to identify unique nodes
  */
@@ -2578,8 +2777,17 @@ FString USoundNodeAmbientNonLoop::GetUniqueString( void )
 	Unique += TEXT( "/" );
 	return( Unique );
 }
+#endif
 
 IMPLEMENT_CLASS( USoundNodeAmbientNonLoop );
+
+#if UE3_RETAIL_TD && defined(UE3_RETAIL_NATIVE_LOOKUP)
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSoundNodeAmbient() { return USoundNodeAmbient::StaticClass(); }
+UClass* StaticClassSoundNodeAmbientNonLoop() { return USoundNodeAmbientNonLoop::StaticClass(); }
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	USoundNodeAmbientNonLoopToggle implementation
