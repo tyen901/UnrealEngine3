@@ -248,7 +248,7 @@ public:
 		}
 		else
 		{
-			BindGather<MAX_FILTER_SAMPLES, TDOFAndBloomGatherPixelShader<MAX_FILTER_SAMPLES> >(View, BufferSizeX, BufferSizeY, ESceneColorFilter::Trilinear);
+			BindGather<MAX_FILTER_SAMPLES, TDOFAndBloomGatherPixelShader<MAX_FILTER_SAMPLES> >(View, BufferSizeX, BufferSizeY, ESceneColorFilter::Point);
 		}
 
 		DrawDenormalizedQuad(1, 1, Width, Height, View.RenderTargetX, View.RenderTargetY,

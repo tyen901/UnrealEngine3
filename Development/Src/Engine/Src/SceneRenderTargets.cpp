@@ -3385,15 +3385,15 @@ void FSceneTextureShaderParameters::SetRetail(
 		case ERetailSceneColorFilter::Bilinear:
 			SceneColorSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
 			break;
-		case ERetailSceneColorFilter::Point:
-			SceneColorSampler = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+		case ERetailSceneColorFilter::Trilinear:
+			SceneColorSampler = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
 			break;
 		default:
-			SceneColorSampler = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+			SceneColorSampler = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
 			break;
 		}
 		SetTextureParameterDirectly(PixelShaderRHI, SceneColorTextureParameter, SceneColorSampler,
-			View->bUseLDRSceneColor ? GSceneRenderTargets.GetSceneColorLDRTexture() : GSceneRenderTargets.GetEffectiveSceneColorTexture());
+			View->bUseLDRSceneColor ? GSceneRenderTargets.GetSceneColorLDRTexture() : GSceneRenderTargets.GetSceneColorTexture());
 	}
 	if (SceneDownsampled8Parameter.IsBound())
 	{

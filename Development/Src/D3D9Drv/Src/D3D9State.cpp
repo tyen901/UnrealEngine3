@@ -126,14 +126,25 @@ FSamplerStateRHIRef FD3D9DynamicRHI::CreateSamplerState(const FSamplerStateIniti
 		SamplerState->MipFilter	= D3DTEXF_POINT;
 		break;
 	case SF_Trilinear:
+#if UE3_RETAIL_TD
+		SamplerState->MinFilter = GSystemSettings.MaxAnisotropy > 1 ? D3DTEXF_ANISOTROPIC : D3DTEXF_LINEAR;
+		SamplerState->MagFilter = D3DTEXF_LINEAR;
+		SamplerState->MipFilter = GSystemSettings.bTrilinear ? D3DTEXF_LINEAR : D3DTEXF_POINT;
+#else
 		SamplerState->MinFilter = D3DTEXF_LINEAR;
 		SamplerState->MagFilter	= D3DTEXF_LINEAR;
 		SamplerState->MipFilter	= D3DTEXF_LINEAR;
+#endif
 		break;
 	case SF_Bilinear:
 		SamplerState->MinFilter = D3DTEXF_LINEAR;
 		SamplerState->MagFilter	= D3DTEXF_LINEAR;
+#if UE3_RETAIL_TD
+		// Retail's unconditional linear mode also interpolates between mips.
+		SamplerState->MipFilter = D3DTEXF_LINEAR;
+#else
 		SamplerState->MipFilter	= D3DTEXF_POINT;
+#endif
 		break;
 	case SF_Point:
 		SamplerState->MinFilter = D3DTEXF_POINT;

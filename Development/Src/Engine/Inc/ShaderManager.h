@@ -1522,12 +1522,12 @@ public:
 	FArchive& SerializeRetail(FArchive& Ar);
 	enum class ERetailSceneColorFilter : BYTE
 	{
-		Trilinear,
-		Bilinear,
 		Point,
+		Bilinear,
+		Trilinear,
 	};
 	void SetRetail(const FSceneView* View, FShader* PixelShader,
-		ERetailSceneColorFilter SceneColorFilter = ERetailSceneColorFilter::Trilinear) const;
+		ERetailSceneColorFilter SceneColorFilter = ERetailSceneColorFilter::Point) const;
 #endif
 
 	void SetSceneColorTextureOnly(FShader* PixelShader) const;

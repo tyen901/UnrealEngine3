@@ -2161,29 +2161,42 @@ void AActor::PostLoad()
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if (GIsGame && !IsTemplate())
 	{
 		// remove empty Components entries in game (from editor-only components and such)
 		// don't remove from templates as this could break the order needed for proper loading with archetypes
 		Components.RemoveItem(NULL);
 	}
+#endif
 
 	// add ourselves to our Owner's Children array
 	if (Owner != NULL)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		checkSlow(!Owner->Children.ContainsItem(this));
+#endif
 		Owner->Children.AddItem(this);
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	for (INT Index = 0; Index < Components.Num(); ++Index)
+	{
+		if (UActorComponent* Component = Components(Index))
+		{
+			Component->SetOwner(this);
+		}
+	}
+#endif
+
 	SetDefaultCollisionType();
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if ( GIsEditor )
 	{
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Propagate the hidden at editor startup flag to the transient hidden flags
 		bHiddenEdTemporary = bHiddenEd;
 		bHiddenEdScene = bHiddenEd;
-#endif
 		// Check/warning when loading actors in editor. Should never load bDeleteMe Actors!
 		if ( bDeleteMe )
 		{
@@ -2191,7 +2204,6 @@ void AActor::PostLoad()
 		}
 	}
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (GetLinker() && (GetLinker()->Ver() < VER_RENAMED_GROUPS_TO_LAYERS))
 	{
 		Layer = Group_DEPRECATED;
@@ -2493,6 +2505,7 @@ void AActor::SetDefaultCollisionType()
 				{
 					CollisionType = (bBlockActors && CollisionComponent->BlockActors) ? COLLIDE_BlockWeapons : COLLIDE_TouchWeapons;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					// See if we are COLLIDE_BlockWeaponsKickable
 					if( CollisionType == COLLIDE_BlockWeapons && 
 						CollisionComponent->BlockRigidBody && 
@@ -2500,6 +2513,7 @@ void AActor::SetDefaultCollisionType()
 					{
 						CollisionType = COLLIDE_BlockWeaponsKickable;
 					}
+#endif
 				}
 			}
 			else if (CollisionComponent->BlockNonZeroExtent)
@@ -2574,7 +2588,11 @@ void AActor::SetCollisionFromCollisionType()
 			if (Components(i) != NULL && Components(i)->IsAttached())
 			{
 				PreviouslyAttachedComponents.AddItem(Components(i));
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Components(i)->ConditionalDetach(FALSE);
+#else
 				Components(i)->ConditionalDetach(TRUE);
+#endif
 			}
 		}
 
@@ -2592,35 +2610,53 @@ void AActor::SetCollisionFromCollisionType()
 						CollisionComponent->BlockActors = DefaultActor->CollisionComponent->BlockActors;
 						CollisionComponent->BlockNonZeroExtent = DefaultActor->CollisionComponent->BlockNonZeroExtent;
 						CollisionComponent->BlockZeroExtent = DefaultActor->CollisionComponent->BlockZeroExtent;
+#if UE3_RETAIL_NATIVE_LOOKUP
+						CollisionComponent->BlockRigidBody = DefaultActor->CollisionComponent->BlockRigidBody;
+#else
 						CollisionComponent->SetBlockRigidBody(DefaultActor->CollisionComponent->BlockRigidBody);
+#endif
 					}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					else
 					{
 						debugf(NAME_Warning, TEXT("SetCollisionFromCollisionType(): class %s has no default CollisionComponent so %s's CollisionComponent cannot be reset to defaults."), *GetClass()->GetName(), *GetName());
 					}
+#endif
 					break;
 			}
 			case COLLIDE_NoCollision:
 				bCollideActors = FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+				CollisionComponent->CollideActors = FALSE;
+				CollisionComponent->BlockRigidBody = FALSE;
+#else
 				bBlockActors = FALSE;
 				CollisionComponent->CollideActors = FALSE;
 				CollisionComponent->SetBlockRigidBody(FALSE);
+#endif
 				break;
 			case COLLIDE_BlockAll:
 			case COLLIDE_BlockWeapons:
 			case COLLIDE_BlockAllButWeapons:
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			case COLLIDE_BlockWeaponsKickable:
+#endif
 				bCollideActors = TRUE;
 				bBlockActors = TRUE;
 				CollisionComponent->CollideActors = TRUE;
 				CollisionComponent->BlockActors = TRUE;
 				CollisionComponent->BlockNonZeroExtent = (CollisionType == COLLIDE_BlockAll || CollisionType == COLLIDE_BlockAllButWeapons);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				CollisionComponent->BlockRigidBody = CollisionComponent->BlockNonZeroExtent;
+				CollisionComponent->BlockZeroExtent = (CollisionType == COLLIDE_BlockAll || CollisionType == COLLIDE_BlockWeapons);
+#else
 				CollisionComponent->SetBlockRigidBody(CollisionComponent->BlockNonZeroExtent || (CollisionType == COLLIDE_BlockWeaponsKickable));
 				CollisionComponent->BlockZeroExtent = (CollisionType == COLLIDE_BlockAll || CollisionType == COLLIDE_BlockWeapons || CollisionType == COLLIDE_BlockWeaponsKickable);
 				if(CollisionType == COLLIDE_BlockWeaponsKickable)
 				{
 					CollisionComponent->SetRBChannel(RBCC_EffectPhysics);
 				}
+#endif
 				break;
 			case COLLIDE_TouchAll:
 			case COLLIDE_TouchWeapons:
@@ -2641,13 +2677,19 @@ void AActor::SetCollisionFromCollisionType()
 					bBlockActors = FALSE;
 					CollisionComponent->CollideActors = TRUE;
 					CollisionComponent->BlockActors = FALSE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+					CollisionComponent->BlockRigidBody = FALSE;
+#else
 					CollisionComponent->SetBlockRigidBody(FALSE);
+#endif
 					CollisionComponent->BlockNonZeroExtent = (CollisionType == COLLIDE_TouchAll || CollisionType == COLLIDE_TouchAllButWeapons);
 					CollisionComponent->BlockZeroExtent = (CollisionType == COLLIDE_TouchAll || CollisionType == COLLIDE_TouchWeapons);
 				}
 				break;
 			default:
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				debugf(NAME_Error, TEXT("%s set CollisionType to unknown value %i"), *GetFullName(), INT(CollisionType));
+#endif
 				bCollideActors = FALSE;
 				break;
 		}

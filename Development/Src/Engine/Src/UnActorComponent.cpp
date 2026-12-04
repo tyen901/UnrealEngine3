@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EngineParticleClasses.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 #define PERF_LOG_DETAILED_COMPONENT_UPDATE_STATS !FINAL_RELEASE && (LOOKING_FOR_PERF_ISSUES || 0)
 #define PERF_LOG_DETAILED_ACTOR_UPDATE_STATS		!FINAL_RELEASE && (LOOKING_FOR_PERF_ISSUES || 0)
@@ -43,6 +46,47 @@ static FDetailedTickStats GDetailedActorUpdateStats( 20, 10, 1, 8, TEXT("updatin
 #define PERF_ENABLE_FRAME_COMPUPDATE_DUMP LOOKING_FOR_PERF_ISSUES || (0) 
 
 IMPLEMENT_CLASS(UActorComponent);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UActorComponent) == 0x58);
+static_assert(STRUCT_OFFSET(UActorComponent, TickGroup) == 0x54);
+#endif
+
+namespace
+{
+const Native* FindActorComponentNative(const TCHAR* Name)
+{
+	struct FBinding
+	{
+		const TCHAR* Name;
+		Native Callback;
+	};
+
+	static const FBinding Bindings[] =
+	{
+		{TEXT("intUActorComponentexecForceUpdate"), static_cast<Native>(&UActorComponent::execForceUpdate)},
+		{TEXT("intUActorComponentexecSetComponentRBFixed"), static_cast<Native>(&UActorComponent::execSetComponentRBFixed)},
+		{TEXT("intUActorComponentexecSetTickGroup"), static_cast<Native>(&UActorComponent::execSetTickGroup)},
+	};
+	for (INT Index = 0; Index < ARRAY_COUNT(Bindings); ++Index)
+	{
+		if (appStrcmp(Name, Bindings[Index].Name) == 0)
+		{
+			return &Bindings[Index].Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailActorComponentRegistrant(INT& Lookup)
+{
+	UActorComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindActorComponentNative);
+}
+#endif
+
 IMPLEMENT_CLASS(UAudioComponent);
 
 IMPLEMENT_CLASS(UWindDirectionalSourceComponent);
@@ -839,7 +883,9 @@ void UActorComponent::ConditionalTick(FLOAT DeltaTime)
  */
 void UActorComponent::SetTickGroup(BYTE NewTickGroup)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check((NewTickGroup == TG_EffectsUpdateWork) ? this->IsA(UParticleSystemComponent::StaticClass()) : 1);
+#endif
 	TickGroup = NewTickGroup;
 }
 
@@ -1056,9 +1102,14 @@ void UActorComponent::BeginDeferredReattach()
 
 	if (Owner != NULL)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		// Static owners have no normal dynamic component update pass.
+		if (Owner->IsStatic())
+#else
 		// If the component has a static owner, reattach it directly.
 		// If it has a dynamic owner, it will be reattached at the end of the tick.
 		if (!Owner->WantsTick())
+#endif
 		{
 			Owner->ConditionalUpdateComponents(FALSE);
 		}
@@ -1076,9 +1127,14 @@ void UActorComponent::BeginDeferredUpdateTransform()
 
 	if (Owner != NULL)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		// Static owners have no normal dynamic component update pass.
+		if (Owner->IsStatic())
+#else
 		// If the component has a static owner, update its transform directly.
 		// If it has a dynamic owner, it will be updated at the end of the tick.
 		if (!Owner->WantsTick())
+#endif
 		{
 			Owner->ConditionalUpdateComponents(FALSE);
 		}

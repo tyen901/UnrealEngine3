@@ -47,7 +47,7 @@ public:
 	{
 		SceneTextures.SetRetail(&View, this, ESceneColorFilter::Bilinear);
 		SetTextureParameterDirectly(GetPixelShader(), VelocityBuffer,
-			TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
+			TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI(),
 			GSceneRenderTargets.GetVelocityTexture());
 		const FLOAT MaxVelocityX = MaxVelocity * (16.0f / 1280.0f);
 		const FLOAT MaxVelocityY = MaxVelocityX * (View.SizeY / View.SizeX);

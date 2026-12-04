@@ -58,8 +58,7 @@ enum ECollisionType
     COLLIDE_TouchWeapons    =5,
     COLLIDE_BlockAllButWeapons=6,
     COLLIDE_TouchAllButWeapons=7,
-    COLLIDE_BlockWeaponsKickable=8,
-    COLLIDE_MAX             =9,
+    COLLIDE_MAX             =8,
 };
 #define FOREACH_ENUM_ECOLLISIONTYPE(op) \
     op(COLLIDE_CustomDefault) \
@@ -69,8 +68,7 @@ enum ECollisionType
     op(COLLIDE_TouchAll) \
     op(COLLIDE_TouchWeapons) \
     op(COLLIDE_BlockAllButWeapons) \
-    op(COLLIDE_TouchAllButWeapons) \
-    op(COLLIDE_BlockWeaponsKickable) 
+    op(COLLIDE_TouchAllButWeapons)
 enum ENetRole
 {
     ROLE_None               =0,
