@@ -880,8 +880,6 @@ void UParticleModuleSubUVMovie::GetCurveObjects(TArray<FParticleCurvePair>& OutC
 	}
 }
 
-#endif
-
 /*-----------------------------------------------------------------------------
 	UParticleModuleSubUVSelect implementation.
 -----------------------------------------------------------------------------*/
@@ -1097,6 +1095,8 @@ void UParticleModuleSubUVDirect::UpdateMesh(FParticleEmitterInstance* Owner, INT
 	}
 	END_UPDATE_LOOP;
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UParticleModuleTypeDataTrail implementation.

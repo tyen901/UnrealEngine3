@@ -6428,6 +6428,10 @@ public:
 
     DECLARE_CLASS(UParticleModuleSubUVSelect,UParticleModuleSubUVBase,0,Engine)
 	virtual void Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+#if UE3_RETAIL_TD
+	virtual void UpdateSprite(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+	virtual void UpdateMesh(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime);
+#endif
 };
 
 class UParticleModuleTrailBase : public UParticleModule

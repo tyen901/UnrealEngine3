@@ -7,6 +7,8 @@
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UParticleModuleSubUVBase);
 IMPLEMENT_CLASS(UParticleModuleSubUV);
+IMPLEMENT_CLASS(UParticleModuleSubUVDirect);
+IMPLEMENT_CLASS(UParticleModuleSubUVSelect);
 
 namespace
 {
@@ -62,12 +64,10 @@ UBOOL SelectSubUVImage(FRawDistributionFloat& SubImageIndex, FParticleEmitterIns
 	}
 }
 
-void WriteSpriteSubUV(FFullSubUVPayload& Payload, const UParticleModuleRequired& Required,
-	INT ImageIndex, FLOAT Interpolation, UBOOL bAdvanceSecondImage)
+void WriteSpriteSubUVCell(FFullSubUVPayload& Payload, const UParticleModuleRequired& Required,
+	INT Column, INT Row, FLOAT Interpolation, UBOOL bAdvanceSecondImage)
 {
 	const INT Columns = Required.SubImages_Horizontal;
-	const INT Column = ImageIndex % Columns;
-	const INT Row = ImageIndex / Columns;
 	INT NextColumn = Column;
 	INT NextRow = Row;
 	if (bAdvanceSecondImage)
@@ -87,6 +87,36 @@ void WriteSpriteSubUV(FFullSubUVPayload& Payload, const UParticleModuleRequired&
 	Payload.ImageHVInterp_UVOffset = FVector(FLOAT(Column), FLOAT(Row), Interpolation);
 	Payload.Image2HV_UV2Offset.X = FLOAT(NextColumn);
 	Payload.Image2HV_UV2Offset.Y = FLOAT(NextRow);
+}
+
+void WriteSpriteSubUV(FFullSubUVPayload& Payload, const UParticleModuleRequired& Required,
+	INT ImageIndex, FLOAT Interpolation, UBOOL bAdvanceSecondImage)
+{
+	const INT Columns = Required.SubImages_Horizontal;
+	WriteSpriteSubUVCell(Payload, Required, ImageIndex % Columns, ImageIndex / Columns, Interpolation, bAdvanceSecondImage);
+}
+
+FIntPoint SelectSubUVCell(FRawDistributionVector& Selection, FParticleEmitterInstance* Owner,
+	const FBaseParticle& Particle, BYTE Method, INT TotalImages)
+{
+	switch (Method)
+	{
+	case PSUVIM_Linear:
+	case PSUVIM_Linear_Blend:
+	{
+		const FVector Cell = Selection.GetValue(Particle.RelativeTime, Owner->Component);
+		return FIntPoint(appTrunc(Cell.X), appTrunc(Cell.Y));
+	}
+	case PSUVIM_Random:
+	case PSUVIM_Random_Blend:
+	{
+		const INT Column = appTrunc(appSRand() * TotalImages);
+		const INT Row = appTrunc(appSRand() * TotalImages);
+		return FIntPoint(Column, Row);
+	}
+	default:
+		return FIntPoint(0, 0);
+	}
 }
 
 void WriteMeshSubUV(FFullSubUVPayload& Payload, INT Columns, INT ImageIndex, FLOAT U, FLOAT V)
@@ -251,10 +281,152 @@ void UParticleModuleSubUV::SetToSensibleDefaults(UParticleEmitter*)
 	}
 }
 
+void UParticleModuleSubUVSelect::Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime)
+{
+	UParticleLODLevel* LOD = Owner->SpriteTemplate->GetCurrentLODLevel(Owner);
+	if (LOD->RequiredModule->InterpolationMethod == PSUVIM_None)
+	{
+		return;
+	}
+	if (!LOD->TypeDataModule)
+	{
+		UpdateSprite(Owner, Offset, DeltaTime);
+	}
+	else if (Cast<UParticleModuleTypeDataMesh>(LOD->TypeDataModule))
+	{
+		UpdateMesh(Owner, Offset, DeltaTime);
+	}
+}
+
+void UParticleModuleSubUVSelect::UpdateSprite(FParticleEmitterInstance* Owner, INT Offset, FLOAT)
+{
+	UParticleModuleRequired& Required = GetSubUVRequiredModule(Owner);
+	Required.bDirectUV = FALSE;
+	const BYTE Method = Required.InterpolationMethod;
+	const INT PayloadOffset = Owner->SubUVDataOffset;
+	if (Method == PSUVIM_None || PayloadOffset == 0)
+	{
+		return;
+	}
+	const INT TotalImages = Required.SubImages_Horizontal * Required.SubImages_Vertical;
+
+	BEGIN_UPDATE_LOOP;
+	if (!(Particle.RelativeTime <= 1.0f))
+	{
+		CONTINUE_UPDATE_LOOP;
+	}
+	const FIntPoint Cell = SelectSubUVCell(SubImageSelect, Owner, Particle, Method, TotalImages);
+	CurrentOffset = PayloadOffset;
+	PARTICLE_ELEMENT(FFullSubUVPayload, Payload);
+	WriteSpriteSubUVCell(Payload, Required, Cell.X, Cell.Y, 0.0f, TRUE);
+	END_UPDATE_LOOP;
+}
+
+void UParticleModuleSubUVSelect::UpdateMesh(FParticleEmitterInstance* Owner, INT Offset, FLOAT)
+{
+	UParticleModuleRequired& Required = GetSubUVRequiredModule(Owner);
+	Required.bDirectUV = FALSE;
+	const BYTE Method = Required.InterpolationMethod;
+	const INT PayloadOffset = Owner->SubUVDataOffset;
+	if (Method == PSUVIM_None || PayloadOffset == 0)
+	{
+		return;
+	}
+
+	const INT TotalImages = Required.SubImages_Horizontal * Required.SubImages_Vertical;
+	const FLOAT U = 1.0f / Required.SubImages_Horizontal;
+	const FLOAT V = 1.0f / Required.SubImages_Vertical;
+	BEGIN_UPDATE_LOOP;
+	if (!(Particle.RelativeTime <= 1.0f))
+	{
+		CONTINUE_UPDATE_LOOP;
+	}
+	const FIntPoint Cell = SelectSubUVCell(SubImageSelect, Owner, Particle, Method, TotalImages);
+	CurrentOffset = PayloadOffset;
+	PARTICLE_ELEMENT(FFullSubUVPayload, Payload);
+	Payload.ImageHVInterp_UVOffset.X = FLOAT(Cell.X) * U;
+	Payload.ImageHVInterp_UVOffset.Y = FLOAT(Cell.Y) * V;
+	END_UPDATE_LOOP;
+}
+
+void UParticleModuleSubUVDirect::Update(FParticleEmitterInstance* Owner, INT Offset, FLOAT DeltaTime)
+{
+	UParticleLODLevel* LOD = Owner->SpriteTemplate->GetCurrentLODLevel(Owner);
+	if (LOD->RequiredModule->InterpolationMethod == PSUVIM_None)
+	{
+		return;
+	}
+	if (!LOD->TypeDataModule)
+	{
+		UpdateSprite(Owner, Offset, DeltaTime);
+	}
+	else if (Cast<UParticleModuleTypeDataMesh>(LOD->TypeDataModule))
+	{
+		UpdateMesh(Owner, Offset, DeltaTime);
+	}
+}
+
+void UParticleModuleSubUVDirect::UpdateSprite(FParticleEmitterInstance* Owner, INT Offset, FLOAT)
+{
+	UParticleModuleRequired& Required = GetSubUVRequiredModule(Owner);
+	Required.bDirectUV = TRUE;
+	const INT PayloadOffset = Owner->SubUVDataOffset;
+	if (Required.InterpolationMethod == PSUVIM_None || PayloadOffset == 0)
+	{
+		return;
+	}
+
+	BEGIN_UPDATE_LOOP;
+	if (!(Particle.RelativeTime <= 1.0f))
+	{
+		CONTINUE_UPDATE_LOOP;
+	}
+	const FVector Position = SubUVPosition.GetValue(Particle.RelativeTime, Owner->Component);
+	const FVector Size = SubUVSize.GetValue(Particle.RelativeTime, Owner->Component);
+	CurrentOffset = PayloadOffset;
+	PARTICLE_ELEMENT(FFullSubUVPayload, Payload);
+	Payload.ImageHVInterp_UVOffset = FVector(Position.X, Position.Y, 0.0f);
+	Payload.Image2HV_UV2Offset.X = Size.X;
+	Payload.Image2HV_UV2Offset.Y = Size.Y;
+	END_UPDATE_LOOP;
+}
+
+void UParticleModuleSubUVDirect::UpdateMesh(FParticleEmitterInstance* Owner, INT Offset, FLOAT)
+{
+	UParticleModuleRequired& Required = GetSubUVRequiredModule(Owner);
+	Required.bDirectUV = TRUE;
+	const INT PayloadOffset = Owner->SubUVDataOffset;
+	if (Required.InterpolationMethod == PSUVIM_None || PayloadOffset == 0)
+	{
+		return;
+	}
+
+	const FLOAT U = 1.0f / Required.SubImages_Horizontal;
+	const FLOAT V = 1.0f / Required.SubImages_Vertical;
+	BEGIN_UPDATE_LOOP;
+	if (!(Particle.RelativeTime <= 1.0f))
+	{
+		CONTINUE_UPDATE_LOOP;
+	}
+	const FVector Position = SubUVPosition.GetValue(Particle.RelativeTime, Owner->Component);
+	// The native mesh call evaluates the size distribution without writing it into the payload.
+	SubUVSize.GetValue(Particle.RelativeTime, Owner->Component);
+	CurrentOffset = PayloadOffset;
+	PARTICLE_ELEMENT(FFullSubUVPayload, Payload);
+	Payload.ImageHVInterp_UVOffset.X = Position.X * U;
+	Payload.ImageHVInterp_UVOffset.Y = Position.Y * V;
+	END_UPDATE_LOOP;
+}
+
 #if PLATFORM_32BITS
 static_assert(sizeof(UParticleModuleSubUVBase) == 0x54);
 static_assert(sizeof(UParticleModuleSubUV) == 0x70);
 static_assert(offsetof(UParticleModuleSubUV, SubImageIndex) == 0x54);
+static_assert(sizeof(UParticleModuleSubUVDirect) == 0x8c);
+static_assert(offsetof(UParticleModuleSubUVDirect, SubUVPosition) == 0x54);
+static_assert(offsetof(UParticleModuleSubUVDirect, SubUVSize) == 0x70);
+static_assert(sizeof(UParticleModuleSubUVSelect) == 0x70);
+static_assert(offsetof(UParticleModuleSubUVSelect, SubImageSelect) == 0x54);
 static_assert(offsetof(FFullSubUVPayload, RandomImageTime) == 0);
 static_assert(offsetof(FFullSubUVPayload, ImageHVInterp_UVOffset) == 4);
 static_assert(offsetof(FFullSubUVPayload, Image2HV_UV2Offset) == 0x10);
@@ -264,5 +436,7 @@ namespace UE3::RetailEngine
 {
 UClass* StaticClassParticleModuleSubUVBase() { return UParticleModuleSubUVBase::StaticClass(); }
 UClass* StaticClassParticleModuleSubUV() { return UParticleModuleSubUV::StaticClass(); }
+UClass* StaticClassParticleModuleSubUVDirect() { return UParticleModuleSubUVDirect::StaticClass(); }
+UClass* StaticClassParticleModuleSubUVSelect() { return UParticleModuleSubUVSelect::StaticClass(); }
 }
 #endif
