@@ -2096,10 +2096,14 @@ public:
     UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
     void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
     FString GenerateFillerData(const FString& Field) override;
+    virtual void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags);
     DECLARE_FUNCTION(execBindProviderInstance);
     DECLARE_FUNCTION(execUnbindProviderInstance);
     DECLARE_ABSTRACT_CLASS(UUIDynamicDataProvider,UUIPropertyDataProvider,CLASS_Transient,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDynamicDataProvider)
+
+private:
+    void CollectSupportedDataBindingProperties(TArray<UProperty*>& OutProperties);
 };
 
 class UUIDataProvider_SettingsArray : public UUIDataProvider, public IUIListElementProvider, public IUIListElementCellProvider
@@ -2151,6 +2155,8 @@ public:
     void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
     UBOOL GetFieldValue(const FString& FieldName, FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
     UBOOL SetFieldValue(const FString& FieldName, const FUIProviderFieldValue& FieldValue, INT ArrayIndex = INDEX_NONE) override;
+    FString GenerateFillerData(const FString& Field) override;
+    void GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags) override;
     DECLARE_CLASS(UUIDataProvider_Settings,UUIDynamicDataProvider,CLASS_Transient,Engine)
     NO_DEFAULT_CONSTRUCTOR(UUIDataProvider_Settings)
 

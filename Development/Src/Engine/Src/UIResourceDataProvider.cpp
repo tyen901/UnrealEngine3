@@ -68,6 +68,14 @@ struct FDataBindingPropertyOrder
 	}
 };
 
+void SortDataBindingProperties(TArray<UProperty*>& Properties)
+{
+	if (Properties.Num() > 1)
+	{
+		Sort<UProperty*, FDataBindingPropertyOrder>(Properties.GetData(), Properties.Num());
+	}
+}
+
 UProperty* FindBoundProperty(const UObject* Source, const FString& Field)
 {
 	const FName Tag(*Field, FNAME_Find);
@@ -104,10 +112,7 @@ void UUIPropertyDataProvider::CollectDataBindingProperties(const UClass* SourceC
 void UUIPropertyDataProvider::AppendDataBindingFields(TArray<UProperty*>& Properties,
 	TArray<FUIDataProviderField>& OutFields)
 {
-	if (Properties.Num() > 1)
-	{
-		Sort<UProperty*, FDataBindingPropertyOrder>(Properties.GetData(), Properties.Num());
-	}
+	SortDataBindingProperties(Properties);
 	for (INT Index = 0; Index < Properties.Num(); ++Index)
 	{
 		OutFields.AddItem(FUIDataProviderField{Properties(Index)->GetFName(), DATATYPE_Property, {}});
@@ -210,12 +215,11 @@ UBOOL UUIDynamicDataProvider::SetFieldValue(const FString& FieldName,
 	return TRUE;
 }
 
-void UUIDynamicDataProvider::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+void UUIDynamicDataProvider::CollectSupportedDataBindingProperties(TArray<UProperty*>& OutProperties)
 {
-	TArray<UProperty*> SeenProperties;
 	if (DataSource != NULL)
 	{
-		CollectDataBindingProperties(DataSource->GetClass(), SeenProperties);
+		CollectDataBindingProperties(DataSource->GetClass(), OutProperties);
 	}
 	else if (GIsEditor && DataClass != NULL)
 	{
@@ -233,12 +237,35 @@ void UUIDynamicDataProvider::GetSupportedDataFields(TArray<FUIDataProviderField>
 				ProcessEvent(FindFunctionChecked(EventName), &Params);
 				if (Params.ReturnValue)
 				{
-					CollectDataBindingProperties(*Candidate, SeenProperties);
+					CollectDataBindingProperties(*Candidate, OutProperties);
 				}
 			}
 		}
 	}
-	AppendDataBindingFields(SeenProperties, OutFields);
+}
+
+void UUIDynamicDataProvider::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
+{
+	TArray<UProperty*> Properties;
+	CollectSupportedDataBindingProperties(Properties);
+	AppendDataBindingFields(Properties, OutFields);
+}
+
+void UUIDynamicDataProvider::GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags)
+{
+	if (FieldName != NAME_None)
+	{
+		return;
+	}
+
+	TArray<UProperty*> Properties;
+	CollectSupportedDataBindingProperties(Properties);
+	SortDataBindingProperties(Properties);
+	for (INT Index = 0; Index < Properties.Num(); ++Index)
+	{
+		const UProperty* Property = Properties(Index);
+		OutTags.Set(Property->GetFName(), Property->GetFriendlyName());
+	}
 }
 
 FString UUIDynamicDataProvider::GenerateFillerData(const FString& Field)

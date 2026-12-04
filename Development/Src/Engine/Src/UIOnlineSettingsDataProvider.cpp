@@ -12,6 +12,14 @@ static_assert(offsetof(UUIDynamicDataProvider, DataSource) == 0x68);
 static_assert(sizeof(UUIDataProvider_Settings) == 0x80);
 static_assert(offsetof(UUIDataProvider_Settings, SettingsArrayProviders) == 0x70);
 static_assert(sizeof(UUIDataProvider_SettingsArray) == 0x88);
+static_assert(offsetof(UUIDataProvider_SettingsArray, ColumnHeaderText) == 0x70);
+static_assert(offsetof(UUIDataProvider_SettingsArray, Values) == 0x7c);
+static_assert(sizeof(FIdToStringMapping) == 0x0c);
+static_assert(sizeof(FSettingsArrayProvider) == 0x10);
+static_assert(sizeof(FLocalizedStringSettingMetaData) == 0x24);
+static_assert(sizeof(FSettingsPropertyPropertyMetaData) == 0x40);
+static_assert(offsetof(USettings, LocalizedSettingsMappings) == 0x54);
+static_assert(offsetof(USettings, PropertyMappings) == 0x60);
 
 UBOOL UUIDynamicDataProvider::BindProviderInstance(UObject* DataSourceInstance)
 {
@@ -115,7 +123,7 @@ UBOOL UUIDataProvider_SettingsArray::SetFieldValue(const FString& FieldName,
 	if (!MatchesSettingTag(FieldName))
 		return FALSE;
 
-	if (FieldValue.StringValue.Len() == 0 && FieldValue.ArrayValue.Num() > 0)
+	if (FieldValue.StringValue.IsEmpty() && FieldValue.ArrayValue.Num() > 0)
 	{
 		INT Id;
 		if (!Settings->GetStringSettingId(FName(*FieldName), Id))
@@ -135,53 +143,66 @@ TArray<FName> UUIDataProvider_SettingsArray::GetElementProviderTags()
 
 INT UUIDataProvider_SettingsArray::GetElementCount(FName FieldName)
 {
-	return FieldName == SettingsName ? Values.Num() : 0;
+	return MatchesSettingTag(FieldName.ToString()) ? Values.Num() : 0;
 }
 
 UBOOL UUIDataProvider_SettingsArray::GetListElements(FName FieldName, TArray<INT>& OutElements)
 {
-	if (FieldName != SettingsName)
+	if (!MatchesSettingTag(FieldName.ToString()))
 		return FALSE;
 	for (INT Index = 0; Index < Values.Num(); ++Index)
-		OutElements.AddItem(Index);
+	{
+		OutElements.AddItem(Values(Index).Id);
+	}
 	return TRUE;
 }
 
 TScriptInterface<IUIListElementCellProvider> UUIDataProvider_SettingsArray::GetElementCellSchemaProvider(FName FieldName)
 {
-	return FieldName == SettingsName ? TScriptInterface<IUIListElementCellProvider>(this)
+	return MatchesSettingTag(FieldName.ToString()) ? TScriptInterface<IUIListElementCellProvider>(this)
 		: TScriptInterface<IUIListElementCellProvider>();
 }
 
 TScriptInterface<IUIListElementCellProvider> UUIDataProvider_SettingsArray::GetElementCellValueProvider(
-	FName FieldName, INT ListIndex)
+	FName FieldName, INT)
 {
 	return GetElementCellSchemaProvider(FieldName);
 }
 
-void UUIDataProvider_SettingsArray::GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags)
+void UUIDataProvider_SettingsArray::GetElementCellTags(FName, TMap<FName, FString>& OutTags)
 {
-	OutTags.Empty();
-	OutTags.Set(SettingsName, ColumnHeaderText.Len() ? ColumnHeaderText : SettingsName.ToString());
+	OutTags.Set(SettingsName, ColumnHeaderText);
 }
 
-UBOOL UUIDataProvider_SettingsArray::GetCellFieldType(FName FieldName, const FName& CellTag, BYTE& OutFieldType)
+UBOOL UUIDataProvider_SettingsArray::GetCellFieldType(FName, const FName& CellTag, BYTE& OutFieldType)
 {
-	if (CellTag != SettingsName)
+	if (!MatchesSettingTag(CellTag.ToString()))
 		return FALSE;
 	OutFieldType = DATATYPE_Property;
 	return TRUE;
 }
 
-UBOOL UUIDataProvider_SettingsArray::GetCellFieldValue(FName FieldName, const FName& CellTag, INT ListIndex,
-	FUIProviderFieldValue& OutValue, INT ArrayIndex)
+UBOOL UUIDataProvider_SettingsArray::GetCellFieldValue(FName, const FName& CellTag, INT ListIndex,
+	FUIProviderFieldValue& OutValue, INT)
 {
-	if (CellTag != SettingsName || !Values.IsValidIndex(ListIndex))
+	if (!MatchesSettingTag(CellTag.ToString()))
+	{
 		return FALSE;
-	OutValue.PropertyTag = SettingsName;
-	OutValue.PropertyType = DATATYPE_Property;
-	OutValue.StringValue = Values(ListIndex).Name.ToString();
-	return TRUE;
+	}
+
+	// The list passes the setting value's ID back, not its position in Values.
+	for (INT Index = 0; Index < Values.Num(); ++Index)
+	{
+		const FIdToStringMapping& Choice = Values(Index);
+		if (Choice.Id == ListIndex)
+		{
+			OutValue.PropertyTag = SettingsName;
+			OutValue.PropertyType = DATATYPE_Property;
+			OutValue.StringValue = Choice.Name.ToString();
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 UBOOL UUIDataProvider_Settings::BindSettings(USettings* NewSettings, UBOOL bListRow)
@@ -233,46 +254,205 @@ TScriptInterface<IUIListElementProvider> UUIDataProvider_Settings::ResolveListEl
 void UUIDataProvider_Settings::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
 {
 	Super::GetSupportedDataFields(OutFields);
-	for (INT Index = 0; Index < SettingsArrayProviders.Num(); ++Index)
-		SettingsArrayProviders(Index).Provider->GetSupportedDataFields(OutFields);
+
+	if (bIsAListRow)
+	{
+		for (INT Index = 0; Index < Settings->LocalizedSettingsMappings.Num(); ++Index)
+		{
+			OutFields.AddItem(FUIDataProviderField{
+				Settings->LocalizedSettingsMappings(Index).Name, DATATYPE_Property, {}});
+		}
+	}
+	else
+	{
+		for (INT Index = 0; Index < SettingsArrayProviders.Num(); ++Index)
+		{
+			const FName Name = SettingsArrayProviders(Index).SettingsName;
+			if (Name != NAME_None)
+			{
+				OutFields.AddItem(FUIDataProviderField{Name, DATATYPE_Collection, {}});
+			}
+		}
+	}
+
+	for (INT Index = 0; Index < Settings->PropertyMappings.Num(); ++Index)
+	{
+		const FSettingsPropertyPropertyMetaData& Mapping = Settings->PropertyMappings(Index);
+		if (bIsAListRow || Mapping.MappingType != PVMT_PredefinedValues)
+		{
+			const BYTE Type = Mapping.MappingType == PVMT_Ranged ? DATATYPE_RangeProperty : DATATYPE_Property;
+			OutFields.AddItem(FUIDataProviderField{Mapping.Name, Type, {}});
+		}
+	}
+}
+
+void UUIDataProvider_Settings::GetElementCellTags(FName FieldName, TMap<FName, FString>& OutTags)
+{
+	Super::GetElementCellTags(FieldName, OutTags);
+	if (FieldName != NAME_None)
+	{
+		return;
+	}
+
+	if (bIsAListRow)
+	{
+		for (INT Index = 0; Index < Settings->LocalizedSettingsMappings.Num(); ++Index)
+		{
+			const FLocalizedStringSettingMetaData& Mapping = Settings->LocalizedSettingsMappings(Index);
+			OutTags.Set(Mapping.Name, Mapping.ColumnHeaderText);
+		}
+	}
+	else
+	{
+		for (INT Index = 0; Index < SettingsArrayProviders.Num(); ++Index)
+		{
+			const FSettingsArrayProvider& Mapping = SettingsArrayProviders(Index);
+			if (Mapping.SettingsName != NAME_None && Mapping.Provider != NULL)
+			{
+				OutTags.Set(Mapping.SettingsName, Mapping.Provider->ColumnHeaderText);
+			}
+		}
+	}
+
+	for (INT Index = 0; Index < Settings->PropertyMappings.Num(); ++Index)
+	{
+		const FSettingsPropertyPropertyMetaData& Mapping = Settings->PropertyMappings(Index);
+		if (bIsAListRow || Mapping.MappingType != PVMT_PredefinedValues)
+		{
+			OutTags.Set(Mapping.Name, Mapping.ColumnHeaderText);
+		}
+	}
 }
 
 UBOOL UUIDataProvider_Settings::GetFieldValue(const FString& FieldName,
 	FUIProviderFieldValue& FieldValue, INT ArrayIndex)
 {
+	if (const UBOOL Result = Super::GetFieldValue(FieldName, FieldValue, ArrayIndex))
+	{
+		return Result;
+	}
+
+	FieldValue.PropertyType = DATATYPE_Property;
 	const FName Tag(*FieldName);
-	if (UUIDataProvider_SettingsArray* Provider = FindSettingArray(Tag))
-		return Provider->GetFieldValue(FieldName, FieldValue, ArrayIndex);
-	INT Id = INDEX_NONE;
-	if (Settings->GetStringSettingId(Tag, Id))
+	FString Text;
+	INT ValueId = INDEX_NONE;
+	const FName SettingValue = Settings->GetStringSettingValueNameByName(Tag);
+	if (SettingValue != NAME_None)
 	{
-		FieldValue.PropertyTag = Tag;
-		FieldValue.PropertyType = DATATYPE_Property;
-		FieldValue.StringValue = Settings->GetStringSettingValueNameByName(Tag).ToString();
-		return TRUE;
+		Text = SettingValue.ToString();
+		Settings->GetStringSettingValueByName(Tag, ValueId);
 	}
-	if (Settings->GetPropertyId(Tag, Id))
+
+	if (Text.IsEmpty())
 	{
-		FieldValue.PropertyTag = Tag;
-		FieldValue.PropertyType = DATATYPE_Property;
-		FieldValue.StringValue = Settings->GetPropertyAsString(Id);
-		return TRUE;
+		INT Id;
+		if (Settings->GetPropertyId(Tag, Id))
+		{
+			BYTE MappingType = PVMT_RawValue;
+			Settings->GetPropertyMappingType(Id, MappingType);
+			if (MappingType == PVMT_Ranged)
+			{
+				FieldValue.PropertyType = DATATYPE_RangeProperty;
+				FUIRangeData& Range = FieldValue.RangeValue;
+				FLOAT Nudge = 0.f;
+				BYTE bFormatAsInt = 0;
+				Settings->GetPropertyRange(Id, Range.MinValue, Range.MaxValue, Nudge, bFormatAsInt);
+				Range.SetNudgeValue(Nudge);
+				Range.bIntRange = bFormatAsInt != 0;
+
+				FLOAT CurrentValue = Range.GetCurrentValue();
+				Settings->GetRangedPropertyValue(Id, CurrentValue);
+				Range.SetCurrentValue(CurrentValue, TRUE);
+				return TRUE;
+			}
+
+			Text = Settings->GetPropertyAsStringByName(Tag);
+			if (!Text.IsEmpty() && !bIsAListRow)
+			{
+				if (const UUIDataProvider_SettingsArray* Array = FindSettingArray(Tag))
+				{
+					const FName SelectedValue(*Text);
+					for (INT Index = 0; Index < Array->Values.Num(); ++Index)
+					{
+						const FIdToStringMapping& Choice = Array->Values(Index);
+						if (Choice.Name == SelectedValue)
+						{
+							ValueId = Choice.Id;
+							break;
+						}
+					}
+				}
+			}
+		}
 	}
-	return Super::GetFieldValue(FieldName, FieldValue, ArrayIndex);
+
+	if (Text.IsEmpty() && ValueId == INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	FieldValue.PropertyTag = Tag;
+	FieldValue.StringValue = Text;
+	if (ValueId != INDEX_NONE)
+	{
+		FieldValue.ArrayValue.AddItem(ValueId);
+	}
+	return TRUE;
 }
 
 UBOOL UUIDataProvider_Settings::SetFieldValue(const FString& FieldName,
 	const FUIProviderFieldValue& FieldValue, INT ArrayIndex)
 {
+	if (const UBOOL Result = Super::SetFieldValue(FieldName, FieldValue, ArrayIndex))
+	{
+		return Result;
+	}
+
 	const FName Tag(*FieldName);
-	if (UUIDataProvider_SettingsArray* Provider = FindSettingArray(Tag))
-		return Provider->SetFieldValue(FieldName, FieldValue, ArrayIndex);
-	INT Id = INDEX_NONE;
-	if (Settings->GetStringSettingId(Tag, Id))
-		return Settings->SetStringSettingValueFromStringByName(Tag, FieldValue.StringValue);
-	if (Settings->GetPropertyId(Tag, Id))
-		return Settings->SetPropertyFromStringByName(Tag, FieldValue.StringValue);
-	return Super::SetFieldValue(FieldName, FieldValue, ArrayIndex);
+	const UBOOL bHasArraySelection = FieldValue.StringValue.IsEmpty() && FieldValue.ArrayValue.Num() > 0;
+	INT Id;
+	if (bHasArraySelection)
+	{
+		if (Settings->GetStringSettingId(Tag, Id))
+		{
+			Settings->SetStringSettingValue(Id, FieldValue.ArrayValue(0), FALSE);
+			return TRUE;
+		}
+	}
+	else if (const UBOOL Result = Settings->SetStringSettingValueFromStringByName(Tag, FieldValue.StringValue))
+	{
+		return Result;
+	}
+
+	BYTE MappingType;
+	if (!Settings->GetPropertyId(Tag, Id) || !Settings->GetPropertyMappingType(Id, MappingType))
+	{
+		return FALSE;
+	}
+	if (MappingType == PVMT_Ranged)
+	{
+		return Settings->SetRangedPropertyValue(Id, FieldValue.RangeValue.GetCurrentValue());
+	}
+	return bHasArraySelection ? FALSE : Settings->SetPropertyFromStringByName(Tag, FieldValue.StringValue);
+}
+
+FString UUIDataProvider_Settings::GenerateFillerData(const FString& Field)
+{
+	FString Result = Super::GenerateFillerData(Field);
+	if (Result.IsEmpty())
+	{
+		const FName Tag(*Field);
+		const FName SettingValue = Settings->GetStringSettingValueNameByName(Tag);
+		if (SettingValue != NAME_None)
+		{
+			Result = SettingValue.ToString();
+		}
+		if (Result.IsEmpty())
+		{
+			Result = Settings->GetPropertyAsStringByName(Tag);
+		}
+	}
+	return Result;
 }
 
 IMPLEMENT_CLASS(UUIDataStore_Settings);
