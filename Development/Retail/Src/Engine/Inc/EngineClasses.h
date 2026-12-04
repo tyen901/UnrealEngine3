@@ -16137,15 +16137,11 @@ class UFaceFXAnimSet : public UObject
 {
 public:
     //## BEGIN PROPS FaceFXAnimSet
-#if WITH_EDITORONLY_DATA
     class UFaceFXAsset* DefaultFaceFXAsset;
-#endif // WITH_EDITORONLY_DATA
     FPointer InternalFaceFXAnimSet;
     TArrayNoInit<BYTE> RawFaceFXAnimSetBytes;
     TArrayNoInit<BYTE> RawFaceFXMiniSessionBytes;
-#if WITH_EDITORONLY_DATA
     TArrayNoInit<class USoundCue*> ReferencedSoundCues;
-#endif // WITH_EDITORONLY_DATA
     INT NumLoadErrors;
     //## END PROPS FaceFXAnimSet
 
@@ -16194,19 +16190,13 @@ class UFaceFXAsset : public UObject
 {
 public:
     //## BEGIN PROPS FaceFXAsset
-#if WITH_EDITORONLY_DATA
     class USkeletalMesh* DefaultSkelMesh;
-#endif // WITH_EDITORONLY_DATA
     FPointer FaceFXActor;
     TArrayNoInit<BYTE> RawFaceFXActorBytes;
     TArrayNoInit<BYTE> RawFaceFXSessionBytes;
-#if WITH_EDITORONLY_DATA
     TArrayNoInit<class UMorphTargetSet*> PreviewMorphSets;
-#endif // WITH_EDITORONLY_DATA
     TArrayNoInit<class UFaceFXAnimSet*> MountedFaceFXAnimSets;
-#if WITH_EDITORONLY_DATA
     TArrayNoInit<class USoundCue*> ReferencedSoundCues;
-#endif // WITH_EDITORONLY_DATA
     INT NumLoadErrors;
     //## END PROPS FaceFXAsset
 

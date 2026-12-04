@@ -256,6 +256,20 @@ bool ReadArchive(std::span<const std::uint8_t> Bytes, T& Result, FArchiveError& 
 }
 }
 
+void FAnim::GetTimeRange(float& Start, float& End) const
+{
+	Start = 0.f;
+	End = 0.f;
+	for (const FCurve& Curve : Curves)
+	{
+		if (!Curve.Keys.empty())
+		{
+			Start = std::min(Start, Curve.Keys.front().Time);
+			End = std::max(End, Curve.Keys.back().Time);
+		}
+	}
+}
+
 const FAnim* FAnimGroup::FindAnim(std::string_view AnimName) const
 {
 	const auto Match = std::find_if(Anims.begin(), Anims.end(), [&](const FAnim& Anim) { return Anim.Name == AnimName; });

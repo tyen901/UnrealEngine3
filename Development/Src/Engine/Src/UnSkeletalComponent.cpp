@@ -50,36 +50,13 @@ DOUBLE FaceFXTime(const AActor* Owner)
 	return Owner && Owner->WorldInfo ? Owner->WorldInfo->AudioTimeSeconds : appSeconds();
 }
 
-const FAnim* FindFaceFXAnim(const UFaceFXAsset& Asset, const FActor& Actor, std::string_view Group,
-	std::string_view Name, UFaceFXAnimSet*& AnimSet)
-{
-	AnimSet = NULL;
-	if (Actor.Group.Name == Group)
-	{
-		return Actor.Group.FindAnim(Name);
-	}
-	for (INT Index = 0; Index < Asset.MountedFaceFXAnimSets.Num(); ++Index)
-	{
-		UFaceFXAnimSet* Mounted = Asset.MountedFaceFXAnimSets(Index);
-		const FAnimSet* Set = UE3::FaceFX::GetRetailAnimSet(*Mounted);
-		if (Set && Set->Group.Name == Group)
-		{
-			AnimSet = Mounted;
-			return Set->Group.FindAnim(Name);
-		}
-	}
-	return nullptr;
-}
-
 USoundCue* ResolveFaceFXSound(const FAnim& Anim, const UFaceFXAsset& Asset, const UFaceFXAnimSet* Set)
 {
-#if WITH_EDITORONLY_DATA
 	const TArray<USoundCue*>& Cues = Set ? Set->ReferencedSoundCues : Asset.ReferencedSoundCues;
 	if (Cues.IsValidIndex(Anim.CueIndex))
 	{
 		return Cues(Anim.CueIndex);
 	}
-#endif
 	return NULL;
 }
 
@@ -2083,7 +2060,7 @@ UBOOL USkeletalMeshComponent::SeekFaceFXPreview(const FString& GroupName, const 
 	UFaceFXAsset& Asset = *SkeletalMesh->FaceFXAsset;
 	const FActor* Actor = State->Actor;
 	UFaceFXAnimSet* MountedSet = NULL;
-	const FAnim* Anim = FindFaceFXAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*SeqName), MountedSet);
+	const FAnim* Anim = UE3::FaceFX::FindRetailAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*SeqName), MountedSet);
 	if (Anim == NULL)
 	{
 		return FALSE;
@@ -2516,7 +2493,7 @@ UBOOL USkeletalMeshComponent::PlayFaceFXAnim(UFaceFXAnimSet* FaceFXAnimSetRef, c
 		Asset.MountFaceFXAnimSet(FaceFXAnimSetRef);
 	}
 	UFaceFXAnimSet* MountedSet = NULL;
-	const FAnim* Anim = FindFaceFXAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*AnimName), MountedSet);
+	const FAnim* Anim = UE3::FaceFX::FindRetailAnim(Asset, *Actor, TCHAR_TO_ANSI(*GroupName), TCHAR_TO_ANSI(*AnimName), MountedSet);
 	if (!Anim)
 	{
 		warnf(TEXT("FaceFX %s has no sequence %s.%s"), *Asset.GetPathName(), *GroupName, *AnimName);

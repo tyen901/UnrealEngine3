@@ -13,6 +13,20 @@ using namespace Face;
 
 IMPLEMENT_CLASS(UFaceFXAnimSet);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UFaceFXAnimSet) == 0x6c);
+static_assert(STRUCT_OFFSET(UFaceFXAnimSet, InternalFaceFXAnimSet) == 0x40);
+static_assert(STRUCT_OFFSET(UFaceFXAnimSet, ReferencedSoundCues) == 0x5c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassFaceFXAnimSet()
+{
+	return UFaceFXAnimSet::StaticClass();
+}
+}
+#endif
+
 #if UE3_RETAIL_OPEN_FACEFX
 #include "UnRetailFaceFX.h"
 
@@ -446,7 +460,7 @@ INT UFaceFXAnimSet::GetResourceSize()
 	{	
 		FArchiveCountMem CountBytesSize( this );
 		CountBytesSize << RawFaceFXAnimSetBytes;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 		CountBytesSize << ReferencedSoundCues;	
 #endif // WITH_EDITORONLY_DATA
 		Size += CountBytesSize.GetNum();

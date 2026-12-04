@@ -136,14 +136,10 @@ bool FPlayer::Play(const FActor& InActor, const FAnim& InAnim, FPlaybackError& E
 			Error = {"out-of-order keys", Curve.Node, 0};
 			return false;
 		}
-		if (!Curve.Keys.empty())
-		{
-			AnimStart = std::min(AnimStart, Curve.Keys.front().Time);
-			AnimEnd = std::max(AnimEnd, Curve.Keys.back().Time);
-		}
 		if (const auto Node = NodeIndices.find(Curve.Node); Node != NodeIndices.end())
 			Tracks.push_back({&Curve, Node->second});
 	}
+	InAnim.GetTimeRange(AnimStart, AnimEnd);
 	Actor = &InActor;
 	Anim = &InAnim;
 	Weights.resize(Actor->Nodes.size());

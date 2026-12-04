@@ -26,6 +26,8 @@ struct FAnim
 	std::vector<FBoneWeight> BoneWeights;
 	std::string CuePath, CueId;
 	std::int32_t CueIndex;
+
+	void GetTimeRange(float& Start, float& End) const;
 };
 struct FAnimGroup
 {

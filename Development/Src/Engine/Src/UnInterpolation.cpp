@@ -18,6 +18,9 @@
 #include "EngineAIClasses.h"
 #include "EngineDecalClasses.h"
 #include "AVIWriter.h"
+#if UE3_RETAIL_OPEN_FACEFX
+#include "UnRetailFaceFX.h"
+#endif
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "UnCoreNative.h"
 #include "UnLOI.h"
@@ -30,6 +33,23 @@ static_assert(sizeof(UInterpGroupInst) == 0x50);
 static_assert(offsetof(UInterpGroupInst, Group) == 0x3c);
 static_assert(offsetof(UInterpGroupInst, TrackInst) == 0x44);
 static_assert(sizeof(UInterpTrackInstDirector) == 0x40);
+static_assert(sizeof(FFaceFXTrackKey) == 0x1c);
+static_assert(sizeof(UInterpTrackFaceFX) == 0x74);
+static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, FaceFXAnimSets) == 0x58);
+static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, FaceFXSeqs) == 0x64);
+static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, CachedActorFXAsset) == 0x70);
+static_assert(sizeof(UInterpTrackInstFaceFX) == 0x44);
+static_assert(STRUCT_OFFSET(UInterpTrackInstFaceFX, LastUpdatePosition) == 0x40);
+static_assert(sizeof(UInterpTrackMorphWeight) == 0x74);
+static_assert(STRUCT_OFFSET(UInterpTrackMorphWeight, MorphNodeName) == 0x6c);
+static_assert(sizeof(UInterpTrackInstMorphWeight) == 0x3c);
+static_assert(sizeof(FAnimControlTrackKey) == 0x1c);
+static_assert(sizeof(UInterpTrackAnimControl) == 0x8c);
+static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, AnimSets) == 0x6c);
+static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, SlotName) == 0x78);
+static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, AnimSeqs) == 0x80);
+static_assert(sizeof(UInterpTrackInstAnimControl) == 0x40);
+static_assert(STRUCT_OFFSET(UInterpTrackInstAnimControl, LastUpdatePosition) == 0x3c);
 #endif
 
 #if WITH_FACEFX_SDK
@@ -190,6 +210,19 @@ IMPLEMENT_CLASS(UInterpTrackInstFaceFX);
 
 IMPLEMENT_CLASS(UInterpTrackMorphWeight);
 IMPLEMENT_CLASS(UInterpTrackInstMorphWeight);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailEngine
+{
+UClass* StaticClassInterpTrackInst() { return UInterpTrackInst::StaticClass(); }
+UClass* StaticClassInterpTrackAnimControl() { return UInterpTrackAnimControl::StaticClass(); }
+UClass* StaticClassInterpTrackInstAnimControl() { return UInterpTrackInstAnimControl::StaticClass(); }
+UClass* StaticClassInterpTrackFaceFX() { return UInterpTrackFaceFX::StaticClass(); }
+UClass* StaticClassInterpTrackInstFaceFX() { return UInterpTrackInstFaceFX::StaticClass(); }
+UClass* StaticClassInterpTrackMorphWeight() { return UInterpTrackMorphWeight::StaticClass(); }
+UClass* StaticClassInterpTrackInstMorphWeight() { return UInterpTrackInstMorphWeight::StaticClass(); }
+}
+#endif
 
 IMPLEMENT_CLASS(UInterpTrackSkelControlScale);
 IMPLEMENT_CLASS(UInterpTrackInstSkelControlScale);
@@ -3102,19 +3135,11 @@ void UInterpGroup::UpdateGroup(FLOAT NewPosition, UInterpGroupInst* GrInst, UBOO
 			{
 				if(bPreview)
 				{
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-					Track->PreviewUpdateTrack(NewPosition, TrInst);
-#else
 					Track->ConditionalPreviewUpdateTrack(NewPosition, TrInst);
-#endif
 				}
 				else
 				{
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-					Track->UpdateTrack(NewPosition, TrInst, bJump);
-#else
 					Track->ConditionalUpdateTrack(NewPosition, TrInst, bJump);
-#endif
 				}
 			}
 		}
@@ -9198,12 +9223,17 @@ const UAnimSequence* UInterpTrackAnimControl::FindAnimSequenceFromName(FName InN
 
 	return NULL;	
 }
-/** Find the animation name and position for the given point in the track timeline. 
- *  @return TRUE if it needs the animation to advance timer (from Previous to Current Time for Root Motion)
- */
-UBOOL UInterpTrackAnimControl::GetAnimForTime(FLOAT InTime, FName& OutAnimSeqName, FLOAT& OutPosition, UBOOL& bOutLooping)
+#if UE3_RETAIL_NATIVE_LOOKUP
+void
+#else
+UBOOL
+#endif
+UInterpTrackAnimControl::GetAnimForTime(FLOAT InTime, FName& OutAnimSeqName,
+	FLOAT& OutPosition, UBOOL& bOutLooping)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bResetTime = FALSE;
+#endif
 
 	if(AnimSeqs.Num() == 0)
 	{
@@ -9230,7 +9260,9 @@ UBOOL UInterpTrackAnimControl::GetAnimForTime(FLOAT InTime, FName& OutAnimSeqNam
 			}
 
 			// animation didn't start yet
-			bResetTime = TRUE; 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			bResetTime = TRUE;
+#endif
 		}
 		else
 		{
@@ -9258,19 +9290,25 @@ UBOOL UInterpTrackAnimControl::GetAnimForTime(FLOAT InTime, FName& OutAnimSeqNam
 				if(AnimSeqs(i).bReverse)
 				{
 					OutPosition = ConditionallyReversePosition(AnimSeqs(i), Seq, OutPosition);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					bResetTime = (OutPosition == (Seq->SequenceLength - AnimSeqs(i).AnimEndOffset));
+#endif
 				}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				else
 				{
 					bResetTime = (OutPosition == AnimSeqs(i).AnimStartOffset);
 				}
+#endif
 
 				bOutLooping = AnimSeqs(i).bLooping;
 			}
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	return bResetTime;
+#endif
 }
 
 /** Get the strength that the animation from this track should be blended in with at the give time. */
@@ -9315,6 +9353,24 @@ FLOAT UInterpTrackAnimControl::ConditionallyReversePosition(FAnimControlTrackKey
 /** Update the Actors animation state, in the editor. */
 void UInterpTrackAnimControl::PreviewUpdateTrack(FLOAT NewPosition, class UInterpTrackInst* TrInst)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AActor* Actor = TrInst->GetGroupActor();
+	if (!Actor)
+	{
+		return;
+	}
+
+	const INT ChannelIndex = CalcChannelIndex();
+	FName AnimName;
+	FLOAT Position;
+	UBOOL bLooping = FALSE;
+	GetAnimForTime(NewPosition, AnimName, Position, bLooping);
+	if (AnimName != NAME_None)
+	{
+		Actor->PreviewSetAnimPosition(SlotName, ChannelIndex, AnimName, Position,
+			bLooping, FALSE, FALSE, 0.f);
+	}
+#else
 	AActor* Actor = TrInst->GetGroupActor();
 	if(!Actor)
 	{
@@ -9355,6 +9411,7 @@ void UInterpTrackAnimControl::PreviewUpdateTrack(FLOAT NewPosition, class UInter
 		Actor->PreviewSetAnimPosition(SlotName, ChannelIndex, NewAnimSeqName, NewAnimPosition, bNewLooping, bFireNotifier, bEnableRootMotion, TimeElapsed);
 		AnimInst->LastUpdatePosition = NewPosition;
 	}
+#endif
 }
 
 /** Update the Actors animation state, in the game. */
@@ -9386,7 +9443,11 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 	{
 		FName NewAnimSeqName;
 		FLOAT NewAnimPosition;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UBOOL bNewLooping = FALSE;
+#else
 		UBOOL bNewLooping;
+#endif
 		GetAnimForTime(NewPosition, NewAnimSeqName, NewAnimPosition, bNewLooping);
 
 		if( NewAnimSeqName != NAME_None )
@@ -9462,8 +9523,14 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 						// @todo: This will need to be updated if we decide to support notifies in reverse.
 						if(AnimSeq.bReverse == FALSE)
 						{
+#if UE3_RETAIL_NATIVE_LOOKUP
+							const FLOAT InvLength = 1.f / SeqLength;
+							const INT FromLoopNum = appFloor(((FromTime - CurrentSeqStart) * CurrentRate + CurrentStartOffset) * InvLength);
+							const INT ToLoopNum = appFloor(((ToTime - CurrentSeqStart) * CurrentRate + CurrentStartOffset) * InvLength);
+#else
 							INT FromLoopNum = appFloor( (((FromTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset)/SeqLength );
 							INT ToLoopNum = appFloor( (((ToTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset)/SeqLength );
+#endif
 							INT NumLoopsToJump = ToLoopNum - FromLoopNum;
 
 							for(INT i=0; i<NumLoopsToJump; i++)
@@ -9483,7 +9550,11 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 
 						if( CurrentAnimName != NAME_None )
 						{
+#if UE3_RETAIL_NATIVE_LOOKUP
+							SendAnimPosition(CurrentAnimName, AnimPos, TRUE, TRUE);
+#else
 							SendAnimPosition(CurrentAnimName, AnimPos, !bSkipAnimNotifiers, TRUE);
+#endif
 						}
 					}
 					// If we failed to find the sequence, just use simpler method.
@@ -9491,7 +9562,11 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 					{
 						if( CurrentAnimName != NAME_None )
 						{
+#if UE3_RETAIL_NATIVE_LOOKUP
+							SendAnimPosition(CurrentAnimName, ((ToTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset, TRUE, TRUE);
+#else
 							SendAnimPosition(CurrentAnimName, ((ToTime - CurrentSeqStart) * CurrentRate) + CurrentStartOffset, !bSkipAnimNotifiers, TRUE);
+#endif
 						}
 					}
 				}
@@ -9514,7 +9589,11 @@ void UInterpTrackAnimControl::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* T
 					{
 						// if Current Animation Position == StartOffset, that means we clear all PreviousTime and new Time, 
 						// jump there - bFireNotifier == FALSE will clear PreviousTime and CurrentTime to match
+#if UE3_RETAIL_NATIVE_LOOKUP
+						SendAnimPosition(CurrentAnimName, AnimPos, TRUE, FALSE);
+#else
 						SendAnimPosition(CurrentAnimName, AnimPos, (AnimPos != CurrentStartOffset)?!bSkipAnimNotifiers:FALSE , FALSE);
+#endif
 					}
 				}
 
@@ -9660,13 +9739,19 @@ INT UInterpTrackAnimControl::CalcChannelIndex()
 		}
 
 		// If not this track, but has same slot name, increment ChannelIndex
-		if(AnimTrack && !AnimTrack->IsDisabled() && AnimTrack->SlotName == SlotName)
+		if (AnimTrack && AnimTrack->SlotName == SlotName
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			&& !AnimTrack->IsDisabled()
+#endif
+			)
 		{
 			ChannelIndex++;
 		}
 	}
 
-	check(FALSE && "AnimControl Track Not Found In It's Group!"); // Should not reach here!
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	check(FALSE && "AnimControl Track Not Found In Its Group!");
+#endif
 	return 0;
 }
 
@@ -9684,14 +9769,16 @@ const FString UInterpTrackAnimControl::GetEdHelperClassName() const
 /** Initialise this Track instance. Called in-game before doing any interpolation. */
 void UInterpTrackInstAnimControl::InitTrackInst(UInterpTrack* Track)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::InitTrackInst( Track );
+#endif
 
 	UInterpGroupInst* GrInst = CastChecked<UInterpGroupInst>( GetOuter() );
 	USeqAct_Interp* Seq = CastChecked<USeqAct_Interp>( GrInst->GetOuter() );
 
 	LastUpdatePosition = Seq->Position;
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 	AActor * GrActor = GetGroupActor();
 	if (GrActor)
 	{
@@ -9701,6 +9788,7 @@ void UInterpTrackInstAnimControl::InitTrackInst(UInterpTrack* Track)
 #endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Terminate this Track instance. Called in-game after interpolation. */
 void UInterpTrackInstAnimControl::TermTrackInst(UInterpTrack* Track)
 {
@@ -9751,6 +9839,7 @@ void UInterpTrackInstAnimControl::TermTrackInst(UInterpTrack* Track)
 	Super::TermTrackInst( Track );
 }
 
+#endif
 /*-----------------------------------------------------------------------------
 	UInterpTrackSound
 -----------------------------------------------------------------------------*/
@@ -11209,165 +11298,182 @@ INT UInterpTrackFaceFX::AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInter
  */
 FLOAT UInterpTrackFaceFX::GetTrackEndTime() const
 {
-	FLOAT EndTime = 0.0f;
-
-	if( FaceFXSeqs.Num() )
+	if (FaceFXSeqs.Num())
 	{
-		const FFaceFXTrackKey& Key = FaceFXSeqs(FaceFXSeqs.Num()-1);
-
-#if WITH_FACEFX_SDK
-		if(CachedActorFXAsset)
+		const FFaceFXTrackKey& Key = FaceFXSeqs.Last();
+		FLOAT Duration;
+		if (GetFaceFXClipDuration(Key, Duration))
 		{
-			// Get the FxActor
-			FxActor* fActor = CachedActorFXAsset->GetFxActor();
+			return Key.StartTime + Duration;
+		}
+	}
+	return 0.f;
+}
 
-			// Find the Group by name
-			FxSize GroupIndex = fActor->FindAnimGroup(TCHAR_TO_ANSI(*(Key.FaceFXGroupName)));
-
-			if(FxInvalidIndex != GroupIndex)
+UBOOL UInterpTrackFaceFX::GetFaceFXClipDuration(const FFaceFXTrackKey& Key, FLOAT& OutDuration) const
+{
+	if (CachedActorFXAsset)
+	{
+#if UE3_RETAIL_OPEN_FACEFX
+		const UE3::FaceFX::FActor* Actor = UE3::FaceFX::GetRetailActor(*CachedActorFXAsset);
+		if (Actor)
+		{
+			UFaceFXAnimSet* MountedSet;
+			const UE3::FaceFX::FAnim* Anim = UE3::FaceFX::FindRetailAnim(*CachedActorFXAsset, *Actor,
+				TCHAR_TO_ANSI(*Key.FaceFXGroupName), TCHAR_TO_ANSI(*Key.FaceFXSeqName), MountedSet);
+			if (Anim)
 			{
-				FxAnimGroup& fGroup = fActor->GetAnimGroup(GroupIndex);
-
-				// Find the animation by name
-				FxSize SeqIndex = fGroup.FindAnim(TCHAR_TO_ANSI(*(Key.FaceFXSeqName)));
-				if(FxInvalidIndex != SeqIndex)
-				{
-					const FxAnim& fAnim = fGroup.GetAnim(SeqIndex);
-
-					// The track end time is the duration of the last Face FX animation 
-					EndTime = Key.StartTime + fAnim.GetDuration();
-				}
+				FLOAT Start, End;
+				Anim->GetTimeRange(Start, End);
+				OutDuration = End - Start;
+				return TRUE;
+			}
+		}
+#elif WITH_FACEFX_SDK
+		FxActor* Actor = CachedActorFXAsset->GetFxActor();
+		const FxSize GroupIndex = Actor->FindAnimGroup(TCHAR_TO_ANSI(*Key.FaceFXGroupName));
+		if (GroupIndex != FxInvalidIndex)
+		{
+			FxAnimGroup& Group = Actor->GetAnimGroup(GroupIndex);
+			const FxSize AnimIndex = Group.FindAnim(TCHAR_TO_ANSI(*Key.FaceFXSeqName));
+			if (AnimIndex != FxInvalidIndex)
+			{
+				OutDuration = Group.GetAnim(AnimIndex).GetDuration();
+				return TRUE;
 			}
 		}
 #endif
 	}
-
-	return EndTime;
+	return FALSE;
 }
 
-
-void UInterpTrackFaceFX::GetSeqInfoForTime( FLOAT InTime, FString& OutGroupName, FString& OutSeqName, FLOAT& OutPosition, FLOAT& OutSeqStart, USoundCue*& OutSoundCue)
+void UInterpTrackFaceFX::GetSeqInfoForTime(FLOAT InTime, FString& OutGroupName, FString& OutSeqName,
+	FLOAT& OutPosition, FLOAT& OutSeqStart
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	, USoundCue*& OutSoundCue
+#endif
+)
 {
-	// If no keys, or before first key, return no sequence.
-	if(FaceFXSeqs.Num() == 0 || InTime <= FaceFXSeqs(0).StartTime)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	OutSoundCue = NULL;
+#endif
+
+	if (!FaceFXSeqs.Num() ||
+#if UE3_RETAIL_NATIVE_LOOKUP
+		InTime < FaceFXSeqs(0).StartTime
+#else
+		InTime <= FaceFXSeqs(0).StartTime
+#endif
+		)
 	{
-		OutGroupName = FString(TEXT(""));
-		OutSeqName = FString(TEXT(""));
+		OutGroupName.Empty();
+		OutSeqName.Empty();
 		OutPosition = 0.f;
 		OutSeqStart = 0.f;
-		OutSoundCue = NULL;
+		return;
 	}
-	else
+
+	INT KeyIndex = 0;
+	while (KeyIndex + 1 < FaceFXSeqs.Num() && FaceFXSeqs(KeyIndex + 1).StartTime <= InTime)
 	{
-		// Find index of sequence we are 'within' at the current time.
-		INT i=0; for( i=0; i<FaceFXSeqs.Num()-1 && FaceFXSeqs(i+1).StartTime <= InTime; i++);
-
-		OutGroupName = FaceFXSeqs(i).FaceFXGroupName;
-		OutSeqName = FaceFXSeqs(i).FaceFXSeqName;
-		OutSeqStart = FaceFXSeqs(i).StartTime;
-		OutPosition = InTime - FaceFXSeqs(i).StartTime;
-
-		// Grab the sound cue reference from the track instance key array
-		OutSoundCue = NULL;
-		if( FaceFXSoundCueKeys.IsValidIndex( i ) )
-		{
-			OutSoundCue = FaceFXSoundCueKeys( i ).FaceFXSoundCue;
-		}
+		++KeyIndex;
 	}
+	const FFaceFXTrackKey& Key = FaceFXSeqs(KeyIndex);
+	OutGroupName = Key.FaceFXGroupName;
+	OutSeqName = Key.FaceFXSeqName;
+	OutSeqStart = Key.StartTime;
+	OutPosition = InTime - Key.StartTime;
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	if (FaceFXSoundCueKeys.IsValidIndex(KeyIndex))
+	{
+		OutSoundCue = FaceFXSoundCueKeys(KeyIndex).FaceFXSoundCue;
+	}
+#endif
 }
 
-/** 
-*	Function which actually updates things based on the new position in the track. 
-*  This is called in the editor, when scrubbing/previewing etc.
-*/
-void UInterpTrackFaceFX::PreviewUpdateTrack(FLOAT NewPosition, class UInterpTrackInst* TrInst)
+void UInterpTrackFaceFX::PreviewUpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst)
 {
 	AActor* Actor = TrInst->GetGroupActor();
-	if(!Actor)
+	if (!Actor)
 	{
 		return;
 	}
 
-	// If we are in proper playback, we use FaceFX to drive animation like in the game
-	UInterpGroupInst* GrInst = CastChecked<UInterpGroupInst>( TrInst->GetOuter() );
-	USeqAct_Interp* Seq = CastChecked<USeqAct_Interp>( GrInst->GetOuter() );
-	if(Seq->bIsPlaying)
+	const UInterpGroupInst* Group = CastChecked<UInterpGroupInst>(TrInst->GetOuter());
+	const USeqAct_Interp* Sequence = CastChecked<USeqAct_Interp>(Group->GetOuter());
+	if (Sequence->bIsPlaying)
 	{
 		UpdateTrack(NewPosition, TrInst, FALSE);
-		Actor->PreviewUpdateFaceFX(FALSE, FString(TEXT("")), FString(TEXT("")), 0.f);
+		Actor->PreviewUpdateFaceFX(FALSE, TEXT(""), TEXT(""), 0.f);
 	}
-	// If scrubbing - force to a particular frame
 	else
 	{
 		FString GroupName, SeqName;
-		FLOAT Position, StartPos;
-		USoundCue* SoundCue = NULL;
-		GetSeqInfoForTime( NewPosition, GroupName, SeqName, Position, StartPos, SoundCue );
-
+		FLOAT Position, StartTime;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		GetSeqInfoForTime(NewPosition, GroupName, SeqName, Position, StartTime);
+		Actor->PreviewUpdateFaceFX(TRUE, GroupName, SeqName, NewPosition);
+#else
+		USoundCue* SoundCue;
+		GetSeqInfoForTime(NewPosition, GroupName, SeqName, Position, StartTime, SoundCue);
 		Actor->PreviewUpdateFaceFX(TRUE, GroupName, SeqName, Position);
-
-		UInterpTrackInstFaceFX* FaceFXTrInst = CastChecked<UInterpTrackInstFaceFX>(TrInst);
-		FaceFXTrInst->LastUpdatePosition = NewPosition;
-
-		// If the user scrubbed, then it's technically no longer the "first update"
-		FaceFXTrInst->bFirstUpdate = FALSE;
+		UInterpTrackInstFaceFX* Instance = CastChecked<UInterpTrackInstFaceFX>(TrInst);
+		Instance->LastUpdatePosition = NewPosition;
+		Instance->bFirstUpdate = FALSE;
+#endif
 	}
 }
 
-/** 
-*	Function which actually updates things based on the new position in the track. 
-*  This is called in the game, when USeqAct_Interp is ticked
-*  @param bJump	Indicates if this is a sudden jump instead of a smooth move to the new position.
-*/
 void UInterpTrackFaceFX::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst, UBOOL bJump)
 {
 	AActor* Actor = TrInst->GetGroupActor();
-	if(!Actor)
+	if (!Actor)
 	{
 		return;
 	}
 
-	UInterpTrackInstFaceFX* FaceFXTrInst = CastChecked<UInterpTrackInstFaceFX>(TrInst);
-
-	// Only play facefx if we are playing Matinee forwards, and not jumping.
-	if(NewPosition > FaceFXTrInst->LastUpdatePosition && !bJump)
+	UInterpTrackInstFaceFX* Instance = CastChecked<UInterpTrackInstFaceFX>(TrInst);
+	if (!bJump && NewPosition > Instance->LastUpdatePosition)
 	{
-		FLOAT DummyPos, OldPos;
-		FString OldGroupName, OldSeqName;
-		USoundCue* OldSoundCue = NULL;
-		GetSeqInfoForTime( FaceFXTrInst->LastUpdatePosition, OldGroupName, OldSeqName, DummyPos, OldPos, OldSoundCue );
+		FString OldGroup, OldSequence, NewGroup, NewSequence;
+		FLOAT Position, OldStart, NewStart;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		GetSeqInfoForTime(Instance->LastUpdatePosition, OldGroup, OldSequence, Position, OldStart);
+		GetSeqInfoForTime(NewPosition, NewGroup, NewSequence, Position, NewStart);
+#else
+		USoundCue* OldCue;
+		USoundCue* NewCue;
+		GetSeqInfoForTime(Instance->LastUpdatePosition, OldGroup, OldSequence, Position, OldStart, OldCue);
+		GetSeqInfoForTime(NewPosition, NewGroup, NewSequence, Position, NewStart, NewCue);
+#endif
 
-		FLOAT NewPos;
-		FString NewGroupName, NewSeqName;
-		USoundCue* NewSoundCue = NULL;
-		GetSeqInfoForTime( NewPosition, NewGroupName, NewSeqName, DummyPos, NewPos, NewSoundCue );
-
-		// If this is the first update and we have a valid sequence name, or the sequence has changed, tell the FaceFX animation to play
-		if((FaceFXTrInst->bFirstUpdate && NewSeqName != TEXT("") ) ||
-			NewGroupName != OldGroupName ||
-			NewSeqName != OldSeqName ||
-			NewPos != OldPos ||
-			NewSoundCue != OldSoundCue)
+		if ((Instance->bFirstUpdate && NewSequence.Len() != 0) ||
+			NewGroup != OldGroup || NewSequence != OldSequence || NewStart != OldStart
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			|| NewCue != OldCue
+#endif
+			)
 		{
-			// Because we can't call script events from Matinee, if we are in matinee, use C++ version of function
-			if(GIsEditor && !GWorld->HasBegunPlay())
+			if (GIsEditor && !GWorld->HasBegunPlay())
 			{
-				Actor->PreviewActorPlayFaceFX(NewGroupName, NewSeqName, NewSoundCue);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				Actor->PreviewActorPlayFaceFX(NewGroup, NewSequence, NULL);
+#else
+				Actor->PreviewActorPlayFaceFX(NewGroup, NewSequence, NewCue);
+#endif
 			}
 			else
 			{
 #if UE3_RETAIL_NATIVE_LOOKUP
-				Actor->eventPlayActorFaceFXAnim(NULL, NewGroupName, NewSeqName);
+				Actor->eventPlayActorFaceFXAnim(NULL, NewGroup, NewSequence);
 #else
-				Actor->eventPlayActorFaceFXAnim(NULL, NewGroupName, NewSeqName, NewSoundCue);
+				Actor->eventPlayActorFaceFXAnim(NULL, NewGroup, NewSequence, NewCue);
 #endif
 			}
-
-			FaceFXTrInst->bFirstUpdate = FALSE;
+			Instance->bFirstUpdate = FALSE;
 		}
 	}
-
-	FaceFXTrInst->LastUpdatePosition = NewPosition;
+	Instance->LastUpdatePosition = NewPosition;
 }
 
 /** Stop playing the FaceFX animation on the Actor when we hit stop in Matinee. */
@@ -11402,6 +11508,7 @@ void UInterpTrackFaceFX::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Updates references to sound cues for all of this track's FaceFX animation keys.  Should be called at
     load time in the editor as well as whenever the track's data is changed. */
 void UInterpTrackFaceFX::UpdateFaceFXSoundCueReferences( UFaceFXAsset* FaceFXAsset )
@@ -11471,6 +11578,7 @@ void UInterpTrackFaceFX::UpdateFaceFXSoundCueReferences( UFaceFXAsset* FaceFXAss
 
 
 
+#endif
 /*-----------------------------------------------------------------------------
 	UInterpTrackInstFaceFX
 -----------------------------------------------------------------------------*/
@@ -11478,7 +11586,9 @@ void UInterpTrackFaceFX::UpdateFaceFXSoundCueReferences( UFaceFXAsset* FaceFXAss
 /** Initialise this Track instance. Called in-game before doing any interpolation. */
 void UInterpTrackInstFaceFX::InitTrackInst(UInterpTrack* Track)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::InitTrackInst( Track );
+#endif
 
 	UInterpGroupInst* GrInst = CastChecked<UInterpGroupInst>( GetOuter() );
 	USeqAct_Interp* Seq = CastChecked<USeqAct_Interp>( GrInst->GetOuter() );
@@ -11511,11 +11621,13 @@ void UInterpTrackInstFaceFX::InitTrackInst(UInterpTrack* Track)
 					Asset->MountFaceFXAnimSet(Set);
 				}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				if( GIsEditor && !GWorld->HasBegunPlay() )
 				{
 					// Now that we've mounted our anim sets, we'll make sure sound cue references are up to date
 					FaceFXTrack->UpdateFaceFXSoundCueReferences( Asset );
 				}
+#endif
 			}
 		}
 	}
@@ -11542,7 +11654,9 @@ void UInterpTrackInstFaceFX::TermTrackInst(UInterpTrack* Track)
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::TermTrackInst( Track );
+#endif
 }
 
 /** Get a ref to the FaceFXAsset that is being used by the Actor. */
@@ -11560,9 +11674,11 @@ void UInterpTrackInstFaceFX::SaveActorState(UInterpTrack* Track)
 /** On closing Matinee, clear any FaceFX animation on the Actor. */
 void UInterpTrackInstFaceFX::RestoreActorState(UInterpTrack* Track)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Make sure sound cue references are up to date before exiting Matinee
 	UInterpTrackFaceFX* FaceFXTrack = CastChecked<UInterpTrackFaceFX>(Track);
 	FaceFXTrack->UpdateFaceFXSoundCueReferences( FaceFXTrack->CachedActorFXAsset );
+#endif
 
 
 	AActor* Actor = GetGroupActor();

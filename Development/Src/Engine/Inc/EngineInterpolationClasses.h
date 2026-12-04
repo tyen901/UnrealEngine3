@@ -707,6 +707,7 @@ struct FFaceFXTrackKey
     }
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 struct FFaceFXSoundCueKey
 {
     class USoundCue* FaceFXSoundCue;
@@ -718,6 +719,7 @@ struct FFaceFXSoundCueKey
         appMemzero(this, sizeof(FFaceFXSoundCueKey));
     }
 };
+#endif
 
 class UInterpTrackFaceFX : public UInterpTrack
 {
@@ -726,7 +728,9 @@ public:
     TArrayNoInit<class UFaceFXAnimSet*> FaceFXAnimSets;
     TArrayNoInit<struct FFaceFXTrackKey> FaceFXSeqs;
     class UFaceFXAsset* CachedActorFXAsset;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<struct FFaceFXSoundCueKey> FaceFXSoundCueKeys;
+#endif
     //## END PROPS InterpTrackFaceFX
 
     DECLARE_CLASS(UInterpTrackFaceFX,UInterpTrack,0,Engine)
@@ -756,12 +760,21 @@ public:
 	virtual class UMaterial* GetTrackIcon() const;
 	virtual void DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const FInterpTrackDrawParams& Params );
 	
-	// InterpTrackFaceFX interface
-	void GetSeqInfoForTime( FLOAT InTime, FString& OutGroupName, FString& OutSeqName, FLOAT& OutPosition, FLOAT& OutSeqStart, USoundCue*& OutSoundCue );
+	UBOOL GetFaceFXClipDuration(const FFaceFXTrackKey& Key, FLOAT& OutDuration) const;
 
+	// InterpTrackFaceFX interface
+	void GetSeqInfoForTime(FLOAT InTime, FString& OutGroupName, FString& OutSeqName,
+		FLOAT& OutPosition, FLOAT& OutSeqStart
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		, USoundCue*& OutSoundCue
+#endif
+	);
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Updates references to sound cues for all of this track's FaceFX animation keys.  Should be called at
 		load time in the editor as well as whenever the track's data is changed. */
 	void UpdateFaceFXSoundCueReferences( class UFaceFXAsset* FaceFXAsset );
+#endif
 };
 
 class UInterpTrackFloatBase : public UInterpTrack
@@ -841,9 +854,11 @@ public:
     TArrayNoInit<class UAnimSet*> AnimSets;
     FName SlotName;
     TArrayNoInit<struct FAnimControlTrackKey> AnimSeqs;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bEnableRootMotion:1;
     BITFIELD bSkipAnimNotifiers:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS InterpTrackAnimControl
 
     DECLARE_CLASS(UInterpTrackAnimControl,UInterpTrackFloatBase,0,Engine)
@@ -886,10 +901,12 @@ public:
 	// InterpTrackAnimControl interface
 	class UAnimSequence* FindAnimSequenceFromName(FName InName);
 	const class UAnimSequence* FindAnimSequenceFromName(FName InName) const;
-	/** Get Animation for the given Time 
-	 *  @return TRUE if it needs the animation to advance timer (from Previous to Current Time for Root Motion
-	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void GetAnimForTime(FLOAT InTime, FName& OutAnimSeqName, FLOAT& OutPosition, UBOOL& bOutLooping);
+#else
+	// Stock additionally reports a reset for its later root-motion preview.
 	UBOOL GetAnimForTime(FLOAT InTime, FName& OutAnimSeqName, FLOAT& OutPosition, UBOOL& bOutLooping);
+#endif
 	FLOAT GetWeightForTime(FLOAT InTime);
 	INT SplitKeyAtPosition(FLOAT InPosition);
 
@@ -2093,7 +2110,7 @@ class UInterpTrackInstAnimControl : public UInterpTrackInst
 public:
     //## BEGIN PROPS InterpTrackInstAnimControl
     FLOAT LastUpdatePosition;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
     FVector InitPosition;
     FRotator InitRotation;
 #endif // WITH_EDITORONLY_DATA
@@ -2103,8 +2120,11 @@ public:
 	/** Initialise this Track instance. Called in-game before doing any interpolation. */
 	virtual void InitTrackInst(UInterpTrack* Track);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Called when interpolation is done. Should not do anything else with this TrackInst after this. */
 	virtual void TermTrackInst(UInterpTrack* Track);
+#endif
+
 };
 
 class UInterpTrackInstAudioMaster : public UInterpTrackInst
@@ -2694,8 +2714,11 @@ VERIFY_CLASS_SIZE_NODIE(UInterpTrackDirector)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackEvent,InterpTrackEvent,EventTrack)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackEvent)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFaceFX,InterpTrackFaceFX,FaceFXAnimSets)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFaceFX,InterpTrackFaceFX,FaceFXSoundCueKeys)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackFaceFX)
+
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFloatBase,InterpTrackFloatBase,FloatTrack)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFloatBase,InterpTrackFloatBase,CurveTension)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackFloatBase)
@@ -2759,7 +2782,7 @@ VERIFY_CLASS_OFFSET_NODIE(UInterpTrackVisibility,InterpTrackVisibility,Visibilit
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackVisibility)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInst)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstAnimControl,InterpTrackInstAnimControl,LastUpdatePosition)
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstAnimControl,InterpTrackInstAnimControl,InitRotation)
 #endif
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstAnimControl)

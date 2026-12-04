@@ -1365,30 +1365,11 @@ void UInterpTrackFaceFX::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const 
 		FLOAT FaceFXStartTime = FaceFXSeqs(i).StartTime;
 		FLOAT FaceFXEndTime = FaceFXStartTime;
 
-		FFaceFXTrackKey& Key = FaceFXSeqs(i);
-
-#if WITH_FACEFX_SDK
-		if(CachedActorFXAsset)
+		FLOAT Duration;
+		if (GetFaceFXClipDuration(FaceFXSeqs(i), Duration))
 		{
-			// Get the FxActor
-			FxActor* fActor = CachedActorFXAsset->GetFxActor();
-
-			// Find the Group by name
-			FxSize GroupIndex = fActor->FindAnimGroup(TCHAR_TO_ANSI(*(Key.FaceFXGroupName)));
-			if(FxInvalidIndex != GroupIndex)
-			{
-				FxAnimGroup& fGroup = fActor->GetAnimGroup(GroupIndex);
-
-				// Find the animation by name
-				FxSize SeqIndex = fGroup.FindAnim(TCHAR_TO_ANSI(*(Key.FaceFXSeqName)));
-				if(FxInvalidIndex != SeqIndex)
-				{
-					const FxAnim& fAnim = fGroup.GetAnim(SeqIndex);
-					FaceFXEndTime += fAnim.GetDuration();
-				}
-			}
+			FaceFXEndTime += Duration;
 		}
-#endif
 
 		// Truncate animation at next anim in the track.
 		if(i < FaceFXSeqs.Num()-1)

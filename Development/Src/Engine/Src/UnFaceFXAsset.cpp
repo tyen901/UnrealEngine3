@@ -17,12 +17,71 @@ using namespace Face;
 
 IMPLEMENT_CLASS(UFaceFXAsset);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(UFaceFXAsset) == 0x84);
+static_assert(STRUCT_OFFSET(UFaceFXAsset, FaceFXActor) == 0x40);
+static_assert(STRUCT_OFFSET(UFaceFXAsset, MountedFaceFXAnimSets) == 0x68);
+static_assert(STRUCT_OFFSET(UFaceFXAsset, ReferencedSoundCues) == 0x74);
+
+namespace
+{
+const Native* FindFaceFXAssetNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Functions[] = {
+		{ TEXT("intUFaceFXAssetexecUnmountFaceFXAnimSet"), static_cast<Native>(&UFaceFXAsset::execUnmountFaceFXAnimSet) },
+		{ TEXT("intUFaceFXAssetexecMountFaceFXAnimSet"), static_cast<Native>(&UFaceFXAsset::execMountFaceFXAnimSet) },
+	};
+	for (const auto& Entry : Functions)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailFaceFXAssetRegistrant(INT& Lookup)
+{
+	UFaceFXAsset::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindFaceFXAssetNative);
+}
+#endif
+
 #if UE3_RETAIL_OPEN_FACEFX
 #include "UnRetailFaceFX.h"
 
 const UE3::FaceFX::FActor* UE3::FaceFX::GetRetailActor(const UFaceFXAsset& Asset)
 {
 	return static_cast<const FActor*>(Asset.FaceFXActor);
+}
+
+const UE3::FaceFX::FAnim* UE3::FaceFX::FindRetailAnim(const UFaceFXAsset& Asset, const FActor& Actor, std::string_view Group,
+	std::string_view Name, UFaceFXAnimSet*& AnimSet)
+{
+	AnimSet = NULL;
+	if (Actor.Group.Name == Group)
+	{
+		return Actor.Group.FindAnim(Name);
+	}
+	for (INT Index = 0; Index < Asset.MountedFaceFXAnimSets.Num(); ++Index)
+	{
+		UFaceFXAnimSet* Mounted = Asset.MountedFaceFXAnimSets(Index);
+		const FAnimSet* Set = GetRetailAnimSet(*Mounted);
+		if (Set && Set->Group.Name == Group)
+		{
+			AnimSet = Mounted;
+			return Set->Group.FindAnim(Name);
+		}
+	}
+	return nullptr;
 }
 #endif
 
@@ -689,7 +748,7 @@ INT UFaceFXAsset::GetResourceSize()
 	{
 		FArchiveCountMem CountBytesSize( this );
 		CountBytesSize << RawFaceFXActorBytes;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 		CountBytesSize << ReferencedSoundCues;
 #endif // WITH_EDITORONLY_DATA
 		ResourceSize += CountBytesSize.GetNum();
