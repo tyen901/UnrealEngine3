@@ -206,6 +206,7 @@
     <ClCompile Include="Src\UnAnimSet.cpp" />
     <ClCompile Include="Src\UnAnimPlay.cpp" />
     <ClCompile Include="Src\UnAnimNodeSlot.cpp" />
+    <ClCompile Include="Src\UnAnimNodeSynch.cpp" />
     <ClCompile Include="Src\UnAnimTree.cpp" />
     <ClCompile Include="Src\UnAnimTreeRuntime.cpp" />
     <ClCompile Include="Src\UnAnimTreeDraw.cpp" />
