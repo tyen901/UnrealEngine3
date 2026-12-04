@@ -35,7 +35,9 @@ UBOOL KismetFindOutputLinkTo(const USequence *Sequence, const USequenceOp *Targe
 #define SUBTITLE_PRIORITY_KISMET		10000
 
 // Base class declarations
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequence);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceAction);
 #endif

@@ -15,10 +15,26 @@ static_assert(sizeof(USequence) == 0x114);
 static_assert(sizeof(FActivateOp) == 0x10);
 #endif
 
+IMPLEMENT_CLASS(USequence);
 IMPLEMENT_CLASS(USequenceObject);
 
 namespace
 {
+const Native* FindSequenceNative(const TCHAR* Name)
+{
+	if (appStrcmp(Name, TEXT("intUSequenceexecSetEnabled")) == 0)
+	{
+		static const Native SetEnabled = static_cast<Native>(&USequence::execSetEnabled);
+		return &SetEnabled;
+	}
+	if (appStrcmp(Name, TEXT("intUSequenceexecFindSeqObjectsByClass")) == 0)
+	{
+		static const Native FindByClass = static_cast<Native>(&USequence::execFindSeqObjectsByClass);
+		return &FindByClass;
+	}
+	return NULL;
+}
+
 const Native* FindSequenceObjectNative(const TCHAR* Name)
 {
 	if (appStrcmp(Name, TEXT("intUSequenceObjectexecGetWorldInfo")) == 0)
@@ -33,6 +49,12 @@ const Native* FindSequenceObjectNative(const TCHAR* Name)
 	}
 	return NULL;
 }
+}
+
+void InitializeRetailSequenceRegistrant(INT& Lookup)
+{
+	USequence::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSequenceNative);
 }
 
 void InitializeRetailSequenceObjectRegistrant(INT& Lookup)
