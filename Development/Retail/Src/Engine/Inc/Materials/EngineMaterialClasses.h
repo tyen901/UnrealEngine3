@@ -73,10 +73,12 @@ enum ELandscapeLayerBlendType
 enum ESceneTextureType
 {
     SceneTex_Lighting       =0,
-    SceneTex_MAX            =1,
+    SceneTex_Downsampled8   =1,
+    SceneTex_MAX            =2,
 };
 #define FOREACH_ENUM_ESCENETEXTURETYPE(op) \
-    op(SceneTex_Lighting) 
+    op(SceneTex_Lighting) \
+    op(SceneTex_Downsampled8)
 enum ETerrainCoordMappingType
 {
     TCMT_Auto               =0,
@@ -765,6 +767,7 @@ public:
 
 	/**
 	 */	
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 
 	/**
@@ -875,6 +878,7 @@ public:
 
     DECLARE_CLASS(UMaterialExpressionDestDepth,UMaterialExpression,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 
@@ -2043,6 +2047,7 @@ public:
 
     DECLARE_CLASS(UMaterialExpressionPixelDepth,UMaterialExpression,0,Engine)
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 
@@ -2159,6 +2164,7 @@ public:
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
 	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
 
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 
@@ -2177,6 +2183,7 @@ public:
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
 	virtual void SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression = NULL);
 
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	virtual FString GetCaption() const;
 };
 

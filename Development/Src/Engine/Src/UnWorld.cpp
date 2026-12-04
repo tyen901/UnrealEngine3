@@ -443,6 +443,7 @@ void UWorld::FinishDestroy()
 		Scene->Release();
 		Scene = NULL;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else
 	{
 		check(Hash==NULL);
@@ -453,6 +454,7 @@ void UWorld::FinishDestroy()
 	{
 		GWorld = NULL;
 	}
+#endif
 
 	Super::FinishDestroy();
 }
@@ -770,9 +772,17 @@ void UWorld::Init()
 	ABrush* DefaultBrush = PersistentLevel->Actors.Num()<2 ? NULL : Cast<ABrush>(PersistentLevel->Actors(1));
 	if(GIsEditor)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (!DefaultBrush || !DefaultBrush->IsBrush() || !DefaultBrush->IsStatic() ||
+			DefaultBrush->IsVolumeBrush() || DefaultBrush->CsgOper != CSG_Active ||
+			!DefaultBrush->BrushComponent || !DefaultBrush->Brush)
+#else
 		if (!DefaultBrush || !DefaultBrush->IsStaticBrush() || !DefaultBrush->CsgOper==CSG_Active || !DefaultBrush->BrushComponent || !DefaultBrush->Brush)
+#endif
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			debugf( TEXT("Encountered missing default brush - spawning new one") );
+#endif
 
 			// Spawn the default brush.
 			DefaultBrush = SpawnBrush();
@@ -793,13 +803,13 @@ void UWorld::Init()
 			// Re-sort actor list as we just shuffled things around.
 			PersistentLevel->SortActorList();
 		}
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		else
 		{
 			// Ensure that the Brush and BrushComponent both point to the same model
 			DefaultBrush->BrushComponent->Brush = DefaultBrush->Brush;
 		}
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		// Reset the lightmass settings on the default brush; they can't be edited by the user but could have
 		// been tainted if the map was created during a window where the memory was uninitialized
 		if (DefaultBrush->Brush != NULL)
@@ -1086,7 +1096,9 @@ void UWorld::UpdateComponents(UBOOL bCurrentLevelOnly)
 		LineBatcher = ConstructObject<ULineBatchComponent>(ULineBatchComponent::StaticClass());
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( LineBatcher->BatchedLines.Num() > 0 ) 
+#endif
 	{	
 		LineBatcher->ConditionalDetach();
 		LineBatcher->ConditionalAttach(Scene,NULL,FMatrix::Identity);
@@ -1097,7 +1109,9 @@ void UWorld::UpdateComponents(UBOOL bCurrentLevelOnly)
 		PersistentLineBatcher = ConstructObject<ULineBatchComponent>(ULineBatchComponent::StaticClass());
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( PersistentLineBatcher->BatchedLines.Num() > 0 ) 
+#endif
 	{
 		PersistentLineBatcher->ConditionalDetach();
 		PersistentLineBatcher->ConditionalAttach(Scene,NULL,FMatrix::Identity);
@@ -2853,7 +2867,9 @@ UBOOL AWorldInfo::OnScreenDebugMessageExists(QWORD Key)
  */
 void UWorld::CleanupWorld(UBOOL bSessionEnded)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(CurrentLevelPendingVisibility == NULL);
+#endif
 
 	if (bSessionEnded)
 	{
@@ -2874,6 +2890,7 @@ void UWorld::CleanupWorld(UBOOL bSessionEnded)
 	// Tell actors to remove their components from the scene.
 	ClearComponents();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Pass on notification to the OnlineSubsystem
 	UOnlineSubsystem* OnlineSub = UGameEngine::GetOnlineSubsystem();
 
@@ -2881,6 +2898,7 @@ void UWorld::CleanupWorld(UBOOL bSessionEnded)
 	{
 		OnlineSub->NotifyCleanupWorld(bSessionEnded);
 	}
+#endif
 
 	// Remove all objects from octree.
 	if( NavigationOctree )

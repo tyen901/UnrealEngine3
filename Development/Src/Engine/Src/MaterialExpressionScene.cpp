@@ -1,0 +1,286 @@
+/*=============================================================================
+	MaterialExpressionScene.cpp - Scene inputs and depth-aware material graph nodes.
+	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+#include "EngineMaterialClasses.h"
+
+IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedAlpha);
+IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedBlend);
+IMPLEMENT_CLASS(UMaterialExpressionDestDepth);
+IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
+IMPLEMENT_CLASS(UMaterialExpressionPixelDepth);
+IMPLEMENT_CLASS(UMaterialExpressionReflectionVector);
+IMPLEMENT_CLASS(UMaterialExpressionSceneDepth);
+IMPLEMENT_CLASS(UMaterialExpressionSceneTexture);
+IMPLEMENT_CLASS(UMaterialExpressionScreenPosition);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionDepthBiasedAlpha) == 0x98);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedAlpha, BiasScale) == 0x5c);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedAlpha, Alpha) == 0x60);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedAlpha, Bias) == 0x7c);
+static_assert(sizeof(UMaterialExpressionDepthBiasedBlend) == 0xb4);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, BiasScale) == 0x5c);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, RGB) == 0x60);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, Alpha) == 0x7c);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedBlend, Bias) == 0x98);
+static_assert(sizeof(UMaterialExpressionDestDepth) == 0x5c);
+static_assert(sizeof(UMaterialExpressionMeshEmitterVertexColor) == 0x58);
+static_assert(sizeof(UMaterialExpressionPixelDepth) == 0x5c);
+static_assert(sizeof(UMaterialExpressionReflectionVector) == 0x58);
+static_assert(sizeof(UMaterialExpressionSceneDepth) == 0x78);
+static_assert(__builtin_offsetof(UMaterialExpressionSceneDepth, Coordinates) == 0x58);
+static_assert(sizeof(UMaterialExpressionSceneTexture) == 0x7c);
+static_assert(__builtin_offsetof(UMaterialExpressionSceneTexture, Coordinates) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionSceneTexture, SceneTextureType) == 0x74);
+static_assert(sizeof(UMaterialExpressionScreenPosition) == 0x5c);
+static_assert(SceneTex_Lighting == 0 && SceneTex_Downsampled8 == 1);
+#endif
+
+namespace
+{
+void SwapSceneInput(FExpressionInput& Input, UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
+{
+	if (Input.Expression == OldExpression)
+	{
+		Input.Expression = NewExpression;
+	}
+}
+
+#if UE3_RETAIL_TD
+void AddSceneColorOutputs(TArray<FExpressionOutput>& OutOutputs)
+{
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 1, 1, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 0, 1, 0, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 1, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 0, 1));
+}
+#endif
+}
+
+INT UMaterialExpressionDepthBiasedAlpha::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	INT ResultIdx = INDEX_NONE;
+
+	// source alpha input
+	INT Arg_SourceA = Alpha.Expression ? Alpha.Compile(Compiler) : Compiler->Constant(1.0f);
+	// bias input
+	INT Arg_Bias = Bias.Expression ? Bias.Compile(Compiler) : Compiler->Constant(0.5f);
+	// bias scale
+	INT Arg_BiasScale = Compiler->Constant(BiasScale);
+
+	// make sure source alpha is 1 component
+	EMaterialValueType Type_SourceA = Compiler->GetType(Arg_SourceA);
+	if (!(Type_SourceA & MCT_Float1))
+	{
+		Arg_SourceA = Compiler->ComponentMask(Arg_SourceA, 1, 0, 0, 0);
+	}
+
+	// add depth bias alpha code chunk
+	ResultIdx = Compiler->DepthBiasedAlpha(Arg_SourceA, Arg_Bias, Arg_BiasScale);
+
+	return ResultIdx;
+}
+
+FString UMaterialExpressionDepthBiasedAlpha::GetCaption() const
+{
+	return TEXT("DepthBiasedAlpha");
+}
+
+INT UMaterialExpressionDepthBiasedAlpha::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ + ME_STD_BORDER * 2;
+}
+
+void UMaterialExpressionDepthBiasedAlpha::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo(OldExpression,NewExpression);
+	SwapSceneInput(Bias, OldExpression, NewExpression);
+	SwapSceneInput(Alpha, OldExpression, NewExpression);
+}
+
+INT UMaterialExpressionDepthBiasedBlend::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	INT ResultIdx = INDEX_NONE;
+
+	// source RGB color input
+	INT	Arg_SourceRGB	= RGB.Expression	? RGB.Compile( Compiler ) : Compiler->Constant3( 0.f, 0.f, 0.f );
+	// source Alpha input
+	INT	Arg_SourceA		= Alpha.Expression	? Alpha.Compile( Compiler )	: Compiler->Constant( 1.0f );
+	// bias input
+	INT Arg_Bias = Bias.Compile( Compiler );
+	// bias scale property
+	INT Arg_BiasScale = Compiler->Constant( BiasScale );
+
+	// make sure source Alpha is 1 component
+	EMaterialValueType Type_SourceA = Compiler->GetType( Arg_SourceA );
+	if( !(Type_SourceA & MCT_Float1) )
+	{
+		return Compiler->Errorf( TEXT("Alpha input must be float1") );
+	}
+	// make sure source RGB is 3 components
+	EMaterialValueType Type_SourceRGB = Compiler->GetType( Arg_SourceRGB );
+	if( Type_SourceRGB == MCT_Float4 )
+	{
+		Arg_SourceRGB = Compiler->ComponentMask( Arg_SourceRGB, 1, 1, 1, 0 );
+	}
+
+	// add depth bias blend code chunk
+	INT	Arg_RGB_Component	= Compiler->DepthBiasedBlend( Arg_SourceRGB, Arg_Bias, Arg_BiasScale );
+	// append the alpha to RGB for a 4 component result
+	ResultIdx =  Compiler->AppendVector(Arg_RGB_Component, Arg_SourceA);
+
+	return ResultIdx;
+}
+
+FString UMaterialExpressionDepthBiasedBlend::GetCaption() const
+{
+	return TEXT("DepthBiasedBlend");
+}
+
+INT UMaterialExpressionDepthBiasedBlend::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ + ME_STD_BORDER * 2;
+}
+
+void UMaterialExpressionDepthBiasedBlend::SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression)
+{
+	Super::SwapReferenceTo(OldExpression,NewExpression);
+	SwapSceneInput(Bias, OldExpression, NewExpression);
+	SwapSceneInput(Alpha, OldExpression, NewExpression);
+	SwapSceneInput(RGB, OldExpression, NewExpression);
+}
+
+INT UMaterialExpressionDestDepth::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->DestDepth(bNormalize);
+}
+
+FString UMaterialExpressionDestDepth::GetCaption() const
+{
+	return TEXT("DestDepth");
+}
+
+INT UMaterialExpressionMeshEmitterVertexColor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->VectorParameter(FName(TEXT("MeshEmitterVertexColor")),FLinearColor::White);
+}
+
+FString UMaterialExpressionMeshEmitterVertexColor::GetCaption() const
+{
+	return TEXT("MeshEmit VertColor");
+}
+
+INT UMaterialExpressionPixelDepth::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->PixelDepth(bNormalize);
+}
+
+FString UMaterialExpressionPixelDepth::GetCaption() const
+{
+	return TEXT("PixelDepth");
+}
+
+INT UMaterialExpressionReflectionVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->ReflectionVector();
+}
+
+FString UMaterialExpressionReflectionVector::GetCaption() const
+{
+	return TEXT("Reflection Vector");
+}
+
+INT UMaterialExpressionSceneDepth::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
+{
+	// resulting index to compiled code chunk
+	INT Result=INDEX_NONE;
+	// resulting index to compiled code for the tex coordinates if available
+	INT CoordIdx = INDEX_NONE;
+	// if there are valid texture coordinate inputs then compile them
+	if( Coordinates.Expression )
+	{
+		CoordIdx = Coordinates.Compile(Compiler);
+	}
+	// add the code chunk for the scene depth sample
+	Result = Compiler->SceneTextureDepth( bNormalize, CoordIdx );
+	return Result;
+}
+
+FString UMaterialExpressionSceneDepth::GetCaption() const
+{
+	return TEXT("Scene Depth");
+}
+
+void UMaterialExpressionSceneDepth::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapSceneInput(Coordinates, OldExpression, NewExpression);
+}
+
+INT UMaterialExpressionSceneTexture::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
+{
+	// resulting index to compiled code chunk
+	INT Result=INDEX_NONE;
+	// resulting index to compiled code for the tex coordinates if available
+	INT CoordIdx = INDEX_NONE;
+	// if there are valid texture coordinate inputs then compile them
+	if( Coordinates.Expression )
+	{
+		CoordIdx = Coordinates.Compile(Compiler);
+	}
+    // add the code chunk for the scene texture sample
+	Result = Compiler->SceneTextureSample( SceneTextureType, CoordIdx, ScreenAlign );
+	return Result;
+}
+
+FString UMaterialExpressionSceneTexture::GetCaption() const
+{
+	return TEXT("Scene Texture Sample");
+}
+
+void UMaterialExpressionSceneTexture::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapSceneInput(Coordinates, OldExpression, NewExpression);
+}
+
+INT UMaterialExpressionScreenPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->ScreenPosition( ScreenAlign );
+}
+
+FString UMaterialExpressionScreenPosition::GetCaption() const
+{
+	return TEXT("ScreenPos");
+}
+
+#if UE3_RETAIL_TD
+void UMaterialExpressionDepthBiasedBlend::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	AddSceneColorOutputs(OutOutputs);
+}
+
+void UMaterialExpressionDestDepth::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
+}
+
+void UMaterialExpressionPixelDepth::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
+}
+
+void UMaterialExpressionSceneDepth::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
+}
+
+void UMaterialExpressionSceneTexture::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	AddSceneColorOutputs(OutOutputs);
+}
+#endif

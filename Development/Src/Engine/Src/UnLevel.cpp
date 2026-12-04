@@ -990,13 +990,16 @@ void ULevel::PostLoad()
 				UActorComponent* Component = Actor->Components(ComponentIndex);
 				if( Component && Component->IsA(ULineBatchComponent::StaticClass()) )
 				{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 					check(!Component->IsAttached());
+#endif
 					Actor->Components.Remove(ComponentIndex--);
 				}
 			}
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// reattach decals to receivers after level has been fully loaded
 	GEngine->IssueDecalUpdateRequest();
 
@@ -1008,6 +1011,7 @@ void ULevel::PostLoad()
 
 	// Remove UTexture2D references that are NULL (missing texture).
 	ForceStreamTextures.RemoveKey( NULL );
+#endif
 }
 
 /**

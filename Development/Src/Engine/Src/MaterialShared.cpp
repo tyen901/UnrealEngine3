@@ -5043,6 +5043,9 @@ protected:
 
 	virtual INT ReflectionVector()
 	{
+#if UE3_RETAIL_TD
+		return AddCodeChunk(MCT_Float3, 0, 0, TEXT("Parameters.TangentReflectionVector"));
+#else
 		if (ShaderFrequency != SF_Pixel && ShaderFrequency != SF_Domain)
 		{
 			return NonPixelShaderExpressionError();
@@ -5057,6 +5060,7 @@ protected:
 		}
 
 		return AddInlinedCodeChunk(MCT_Float3,0,0,TEXT("Parameters.TangentReflectionVector"));
+#endif
 	}
 
 	virtual INT CameraVector()
@@ -5084,6 +5088,11 @@ protected:
 
 	virtual INT ScreenPosition(  UBOOL bScreenAlign )
 	{
+#if UE3_RETAIL_TD
+		return AddCodeChunk(MCT_Float4, 0, 0, bScreenAlign
+			? TEXT("ScreenAlignedPosition(Parameters.ScreenPosition)")
+			: TEXT("Parameters.ScreenPosition"));
+#else
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
@@ -5096,6 +5105,7 @@ protected:
 		{
 			return AddInlinedCodeChunk(MCT_Float4,0,0,TEXT("Parameters.ScreenPosition"));		
 		}	
+#endif
 	}
 
 	virtual INT ParticleMacroUV(UBOOL bUseViewSpace) 
@@ -5335,6 +5345,24 @@ protected:
 	*/
 	virtual INT SceneTextureSample( BYTE TexType, INT CoordinateIdx, UBOOL ScreenAlign )
 	{
+#if UE3_RETAIL_TD
+		Material->bUsesSceneColor = TRUE;
+		const TCHAR* Sampler;
+		switch (TexType)
+		{
+		case SceneTex_Lighting: Sampler = TEXT("SceneColorTexture"); break;
+		case SceneTex_Downsampled8: Sampler = TEXT("SceneDownsampled8"); break;
+		default: return Errorf(TEXT("Scene texture type not supported."));
+		}
+
+		const UBOOL bCoordinatesConnected = CoordinateIdx != INDEX_NONE;
+		const FString Coordinates = bCoordinatesConnected
+			? CoerceParameter(CoordinateIdx, MCT_Float2)
+			: FString(TEXT("float2(ScreenAlignedPosition(Parameters.ScreenPosition).xy)"));
+		return AddCodeChunk(MCT_Float4, 0, GetTextureDependencyLength(CoordinateIdx) + 1,
+			bCoordinatesConnected && ScreenAlign ? TEXT("tex2D(%s,ScreenAlignedUV(%s))") : TEXT("tex2D(%s,%s)"),
+			Sampler, *Coordinates);
+#else
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
@@ -5393,6 +5421,7 @@ protected:
 				*TexCoordCode
 				);
 		}
+#endif
 	}
 
 	/**
@@ -5402,10 +5431,12 @@ protected:
 	*/
 	virtual INT SceneTextureDepth( UBOOL bNormalize, INT CoordinateIdx)
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		Material->bUsesSceneDepth = TRUE;
 
 		// sampler
@@ -5425,11 +5456,15 @@ protected:
 
 	virtual INT PixelDepth(UBOOL bNormalize)
 	{
+#if UE3_RETAIL_TD
+		return AddCodeChunk(MCT_Float1, 0, 0, TEXT("Parameters.ScreenPosition.w"));
+#else
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
 		return AddInlinedCodeChunk(MCT_Float1, 0, 0, TEXT("Parameters.ScreenPosition.w"));		
+#endif
 	}
 
 	virtual INT DestColor()
@@ -5456,10 +5491,12 @@ protected:
 
 	virtual INT DestDepth(UBOOL bNormalize)
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		// note: can just call
 		// SceneTextureDepth(FALSE,INDEX_NONE);
 
@@ -5485,10 +5522,12 @@ protected:
 	*/
 	virtual INT DepthBiasedAlpha( INT SrcAlphaIdx, INT BiasIdx, INT BiasScaleIdx )
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		INT ResultIdx = INDEX_NONE;
 
 		// all inputs must be valid expressions
@@ -5496,7 +5535,9 @@ protected:
 			(BiasIdx != INDEX_NONE) &&
 			(BiasScaleIdx != INDEX_NONE))
 		{
+#if !UE3_RETAIL_TD
 			Material->bUsesSceneDepth = TRUE;
+#endif
 			FString CodeChunk(TEXT("DepthBiasedAlpha(Parameters,%s,%s,%s)"));
 			ResultIdx = AddCodeChunk(
 				MCT_Float1,
@@ -5521,10 +5562,12 @@ protected:
 	*/
 	virtual INT DepthBiasedBlend( INT SrcColorIdx, INT BiasIdx, INT BiasScaleIdx )
 	{
+#if !UE3_RETAIL_TD
 		if (ShaderFrequency != SF_Pixel)
 		{
 			return NonPixelShaderExpressionError();
 		}
+#endif
 		INT ResultIdx = INDEX_NONE;
 
 		// all inputs must be valid expressions
@@ -5543,8 +5586,10 @@ protected:
 				*CoerceParameter(BiasScaleIdx,MCT_Float1)
 				);
 
+#if !UE3_RETAIL_TD
 			Material->bUsesSceneDepth = TRUE;
 			Material->bUsesSceneColor = TRUE;
+#endif
 		}
 
 		return ResultIdx;			

@@ -651,6 +651,9 @@
     <ClCompile Include="Src\MaterialExpressionSampling.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\MaterialExpressionScene.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\MaterialExpressions.cpp">
       <Filter>Src</Filter>
     </ClCompile>

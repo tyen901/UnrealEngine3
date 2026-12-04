@@ -17,10 +17,8 @@ namespace SubstanceAir
 #endif // WITH_SUBSTANCE_AIR
 
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
-IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterVertexColor);
 IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
 IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
-IMPLEMENT_CLASS(UMaterialExpressionReflectionVector);
 IMPLEMENT_CLASS(UMaterialExpressionRotator);
 IMPLEMENT_CLASS(UMaterialExpressionSine);
 IMPLEMENT_CLASS(UMaterialExpressionCosine);
@@ -31,8 +29,6 @@ IMPLEMENT_CLASS(UMaterialExpressionFmod);
 IMPLEMENT_CLASS(UMaterialExpressionFrac);
 IMPLEMENT_CLASS(UMaterialExpressionAbs);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasBlend);
-IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedAlpha);
-IMPLEMENT_CLASS(UMaterialExpressionDepthBiasedBlend);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBoolParameter);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBool);
 IMPLEMENT_CLASS(UMaterialExpressionStaticSwitch);
@@ -57,15 +53,10 @@ IMPLEMENT_CLASS(UMaterialExpressionLensFlareRadialDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
 IMPLEMENT_CLASS(UMaterialExpressionLightVector);
-IMPLEMENT_CLASS(UMaterialExpressionScreenPosition);
-IMPLEMENT_CLASS(UMaterialExpressionPixelDepth);
 IMPLEMENT_CLASS(UMaterialExpressionDestColor);
-IMPLEMENT_CLASS(UMaterialExpressionDestDepth);
 IMPLEMENT_CLASS(UMaterialExpressionSquareRoot);
 IMPLEMENT_CLASS(UMaterialExpressionIf);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
-IMPLEMENT_CLASS(UMaterialExpressionSceneTexture);
-IMPLEMENT_CLASS(UMaterialExpressionSceneDepth);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
 IMPLEMENT_CLASS(UMaterialExpressionFontSample);
 IMPLEMENT_CLASS(UMaterialExpressionFontSampleParameter);
@@ -1099,22 +1090,6 @@ FString UMaterialExpressionMeshEmitterDynamicParameter::GetCaption() const
 	return TEXT("MeshEmit DynParam");
 }
 
-//
-//	UMaterialExpressionMeshEmitterVertexColor::Compile
-//
-INT UMaterialExpressionMeshEmitterVertexColor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->VectorParameter(FName(TEXT("MeshEmitterVertexColor")),FLinearColor::White);
-}
-
-//
-//	UMaterialExpressionMeshEmitterVertexColor::GetCaption
-//
-FString UMaterialExpressionMeshEmitterVertexColor::GetCaption() const
-{
-	return TEXT("MeshEmit VertColor");
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionDestColor
 ///////////////////////////////////////////////////////////////////////////////
@@ -1144,36 +1119,6 @@ FString UMaterialExpressionDestColor::GetCaption() const
 	return TEXT("DestColor");
 }
 
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionDestDepth
-///////////////////////////////////////////////////////////////////////////////
-/**
- *	Compile the expression
- *
- *	@param	Compiler	The compiler to utilize
- *
- *	@return				The index of the resulting code chunk.
- *						INDEX_NONE if error.
- */
-INT UMaterialExpressionDestDepth::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// resulting index to compiled code chunk
-	// add the code chunk for the scene depth sample        
-	INT Result = Compiler->DestDepth(bNormalize);
-	return Result;
-}
-
-/**
- *	Get the caption to display on this material expression
- *
- *	@return			An FString containing the display caption
- */
-FString UMaterialExpressionDestDepth::GetCaption() const
-{
-	return TEXT("DestDepth");
-}
-
-//
 //	UMaterialExpressionCrossProduct::Compile
 //
 
@@ -1230,24 +1175,6 @@ INT UMaterialExpressionCameraWorldPosition::Compile(FMaterialCompiler* Compiler,
 FString UMaterialExpressionCameraWorldPosition::GetCaption() const
 {
 	return TEXT("Camera World Position");
-}
-
-//
-//	UMaterialExpressionReflectionVector::Compile
-//
-
-INT UMaterialExpressionReflectionVector::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->ReflectionVector();
-}
-
-//
-//	UMaterialExpressionReflectionVector::GetCaption
-//
-
-FString UMaterialExpressionReflectionVector::GetCaption() const
-{
-	return TEXT("Reflection Vector");
 }
 
 //
@@ -1673,142 +1600,12 @@ void UMaterialExpressionDepthBiasBlend::SwapReferenceTo(UMaterialExpression* Old
 	SWAP_REFERENCE_TO(Coordinates, OldExpression, NewExpression );
 }
 
-///////////////////////////////////////////////////////////
-// UMaterialExpressionDepthBiasedAlpha
-///////////////////////////////////////////////////////////
     //## BEGIN PROPS MaterialExpressionDepthBiasedAlpha
 //    BITFIELD bNormalize:1;
 //    FLOAT BiasScale;
 //    FExpressionInput Alpha;
 //    FExpressionInput Bias;
     //## END PROPS MaterialExpressionDepthBiasedAlpha
-
-/**
- *	Compile the material expression
- *
- *	@param	Compiler	Pointer to the material compiler to use
- *
- *	@return	INT			The compiled code index
- */	
-INT UMaterialExpressionDepthBiasedAlpha::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT ResultIdx = INDEX_NONE;
-
-	// source alpha input
-	INT Arg_SourceA = Alpha.Expression ? Alpha.Compile(Compiler) : Compiler->Constant(1.0f);
-	// bias input
-	INT Arg_Bias = Bias.Expression ? Bias.Compile(Compiler) : Compiler->Constant(0.5f);
-	// bias scale
-	INT Arg_BiasScale = Compiler->Constant(BiasScale);
-
-	// make sure source alpha is 1 component
-	EMaterialValueType Type_SourceA = Compiler->GetType(Arg_SourceA);
-	if (!(Type_SourceA & MCT_Float1))
-	{
-		Arg_SourceA = Compiler->ComponentMask(Arg_SourceA, 1, 0, 0, 0);
-	}
-
-	// add depth bias alpha code chunk
-	ResultIdx = Compiler->DepthBiasedAlpha(Arg_SourceA, Arg_Bias, Arg_BiasScale);
-
-	return ResultIdx;
-}
-
-/**
- */	
-INT UMaterialExpressionDepthBiasedAlpha::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-/**
- */	
-FString UMaterialExpressionDepthBiasedAlpha::GetCaption() const
-{
-	return TEXT("DepthBiasedAlpha");
-}
-
-void UMaterialExpressionDepthBiasedAlpha::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo(OldExpression,NewExpression);
-	SWAP_REFERENCE_TO(Bias, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO(Alpha, OldExpression, NewExpression );
-}
-
-///////////////////////////////////////////////////////////
-// UMaterialExpressionDepthBiasedBlend
-///////////////////////////////////////////////////////////
-
-//## BEGIN PROPS MaterialExpressionDepthBiasedBlend
-//BITFIELD bNormalize:1;
-//FLOAT BiasScale;
-//FExpressionInput SourceRGB;
-//FExpressionInput SourceA;
-//FExpressionInput Bias;
-//## END PROPS MaterialExpressionDepthBiasedBlend
-
-/**
- *	Compile the material expression
- *
- *	@param	Compiler	Pointer to the material compiler to use
- *
- *	@return	INT			The compiled code index
- */	
-INT UMaterialExpressionDepthBiasedBlend::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT ResultIdx = INDEX_NONE;
-
-	// source RGB color input 
-	INT	Arg_SourceRGB	= RGB.Expression	? RGB.Compile( Compiler ) : Compiler->Constant3( 0.f, 0.f, 0.f );
-	// source Alpha input 
-	INT	Arg_SourceA		= Alpha.Expression	? Alpha.Compile( Compiler )	: Compiler->Constant( 1.0f );
-	// bias input
-	INT Arg_Bias = Bias.Compile( Compiler );
-	// bias scale property
-	INT Arg_BiasScale = Compiler->Constant( BiasScale );
-
-	// make sure source Alpha is 1 component
-	EMaterialValueType Type_SourceA = Compiler->GetType( Arg_SourceA );
-	if( !(Type_SourceA & MCT_Float1) )
-	{
-		return Compiler->Errorf( TEXT("Alpha input must be float1") );
-	}
-	// make sure source RGB is 3 components
-	EMaterialValueType Type_SourceRGB = Compiler->GetType( Arg_SourceRGB );
-	if( Type_SourceRGB == MCT_Float4 )
-	{
-		Arg_SourceRGB = Compiler->ComponentMask( Arg_SourceRGB, 1, 1, 1, 0 );
-	}
-
-	// add depth bias blend code chunk
-	INT	Arg_RGB_Component	= Compiler->DepthBiasedBlend( Arg_SourceRGB, Arg_Bias, Arg_BiasScale );
-	// append the alpha to RGB for a 4 component result
-	ResultIdx =  Compiler->AppendVector(Arg_RGB_Component, Arg_SourceA);
-
-	return ResultIdx;
-}
-
-/**
- */	
-INT UMaterialExpressionDepthBiasedBlend::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-/**
- */	
-FString UMaterialExpressionDepthBiasedBlend::GetCaption() const
-{
-	return TEXT("DepthBiasedBlend");
-}
-
-void UMaterialExpressionDepthBiasedBlend::SwapReferenceTo(UMaterialExpression* OldExpression,UMaterialExpression* NewExpression)
-{
-	Super::SwapReferenceTo(OldExpression,NewExpression);
-	SWAP_REFERENCE_TO(Bias, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO(Alpha, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO(RGB, OldExpression, NewExpression );
-}
 
 //
 //	UMaterialExpressionParameter
@@ -2488,16 +2285,6 @@ FString UMaterialExpressionLightVector::GetCaption() const
 	return TEXT("Light Vector");
 }
 
-INT UMaterialExpressionScreenPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->ScreenPosition( ScreenAlign );
-}
-
-FString UMaterialExpressionScreenPosition::GetCaption() const
-{
-	return TEXT("ScreenPos");
-}
-
 INT UMaterialExpressionSquareRoot::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if(!Input.Expression)
@@ -2518,36 +2305,6 @@ void UMaterialExpressionSquareRoot::SwapReferenceTo( UMaterialExpression* OldExp
 	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
 }
 
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionPixelDepth
-///////////////////////////////////////////////////////////////////////////////
-/**
- *	Compile the expression
- *
- *	@param	Compiler	The compiler to utilize
- *
- *	@return				The index of the resulting code chunk.
- *						INDEX_NONE if error.
- */
-INT UMaterialExpressionPixelDepth::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// resulting index to compiled code chunk
-	// add the code chunk for the scene depth sample        
-	INT Result = Compiler->PixelDepth(bNormalize);
-	return Result;
-}
-
-/**
- *	Get the caption to display on this material expression
- *
- *	@return			An FString containing the display caption
- */
-FString UMaterialExpressionPixelDepth::GetCaption() const
-{
-	return TEXT("PixelDepth");
-}
-
-//
 INT UMaterialExpressionIf::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if(!A.Expression)
@@ -2668,86 +2425,6 @@ void UMaterialExpressionAbs::SwapReferenceTo( UMaterialExpression* OldExpression
 {
 	Super::SwapReferenceTo( OldExpression, NewExpression );
 	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionSceneTexture
-///////////////////////////////////////////////////////////////////////////////
-
-/**
-* Create the shader code chunk for sampling the scene's lighting texture
-*
-* @param	Compiler - Material compiler that knows how to handle this expression
-* @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
-*/	
-INT UMaterialExpressionSceneTexture::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
-{
-	// resulting index to compiled code chunk
-	INT Result=INDEX_NONE;
-	// resulting index to compiled code for the tex coordinates if available
-	INT CoordIdx = INDEX_NONE;
-	// if there are valid texture coordinate inputs then compile them
-	if( Coordinates.Expression )
-	{
-		CoordIdx = Coordinates.Compile(Compiler);
-	}
-    // add the code chunk for the scene texture sample        
-	Result = Compiler->SceneTextureSample( SceneTextureType, CoordIdx, ScreenAlign );
-	return Result;
-}
-
-void UMaterialExpressionSceneTexture::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinates, OldExpression, NewExpression );
-}
-
-/**
-* Text description of this expression
-*/
-FString UMaterialExpressionSceneTexture::GetCaption() const
-{
-	return TEXT("Scene Texture Sample");
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// UMaterialExpressionSceneDepth
-///////////////////////////////////////////////////////////////////////////////
-
-/**
-* Create the shader code chunk for sampling the scene's depth
-*
-* @param	Compiler - Material compiler that knows how to handle this expression
-* @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
-*/	
-INT UMaterialExpressionSceneDepth::Compile( FMaterialCompiler* Compiler, INT OutputIndex )
-{
-	// resulting index to compiled code chunk
-	INT Result=INDEX_NONE;
-	// resulting index to compiled code for the tex coordinates if available
-	INT CoordIdx = INDEX_NONE;
-	// if there are valid texture coordinate inputs then compile them
-	if( Coordinates.Expression )
-	{
-		CoordIdx = Coordinates.Compile(Compiler);
-	}
-	// add the code chunk for the scene depth sample        
-	Result = Compiler->SceneTextureDepth( bNormalize, CoordIdx );
-	return Result;
-}
-
-void UMaterialExpressionSceneDepth::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Coordinates, OldExpression, NewExpression );
-}
-
-/**
-* Text description of this expression
-*/
-FString UMaterialExpressionSceneDepth::GetCaption() const
-{
-	return TEXT("Scene Depth");
 }
 
 ///////////////////////////////////////////////////////////////////////////////
