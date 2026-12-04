@@ -491,6 +491,10 @@ class UModel : public UObject
 	/** Begins releasing the model's resources. */
 	void BeginReleaseResources();
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	void BuildShadowEdges();
+#endif
+
 	/** Begins initializing the model's VertexBuffer. */
 	void UpdateVertices();
 

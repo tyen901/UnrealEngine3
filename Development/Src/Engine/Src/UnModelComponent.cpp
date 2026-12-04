@@ -172,6 +172,11 @@ void UModelComponent::ShrinkElements()
 
 void UModelComponent::Serialize(FArchive& Ar)
 {
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	static_assert(offsetof(UModelComponent, Edges) == 0x1d4);
+	static_assert(offsetof(UModelComponent, Elements) == 0x1e0);
+#endif
+
 	Super::Serialize(Ar);
 
 	Ar << Model;

@@ -178,7 +178,15 @@ void UModel::PostLoad()
 	if( !GIsUCC && !HasAnyFlags(RF_ClassDefaultObject) )
 	{
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!ShouldUseShadowVolumes())
+		{
+			Edges.Empty();
+		}
 		UpdateVertices();
+		if (!Edges.Num())
+		{
+			BuildShadowEdges();
+		}
 #else
 		ForceUpdateVertices();
 #endif
@@ -484,6 +492,60 @@ void UModel::BeginReleaseResources()
 	// Use a fence to keep track of the release progress.
 	ReleaseResourcesFence.BeginFence();
 }
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void UModel::BuildShadowEdges()
+{
+	if (!ShouldUseShadowVolumes())
+	{
+		return;
+	}
+
+	Edges.Empty();
+	TMultiMap<INT, INT> EdgesByStartVertex;
+	for (INT NodeIndex = 0; NodeIndex < Nodes.Num(); ++NodeIndex)
+	{
+		const FBspNode& Node = Nodes(NodeIndex);
+		if (Surfs(Node.iSurf).PolyFlags & PF_TwoSided)
+		{
+			continue;
+		}
+
+		for (INT VertexIndex = 0; VertexIndex < Node.NumVertices; ++VertexIndex)
+		{
+			const INT Start = Verts(Node.iVertPool + VertexIndex).pVertex;
+			const INT End = Verts(Node.iVertPool + (VertexIndex + 1) % Node.NumVertices).pVertex;
+
+			TArray<INT> Candidates;
+			EdgesByStartVertex.MultiFind(End, Candidates, FALSE);
+			INT ReverseEdgeIndex = INDEX_NONE;
+			for (INT CandidateIndex = 0; CandidateIndex < Candidates.Num(); ++CandidateIndex)
+			{
+				const INT EdgeIndex = Candidates(CandidateIndex);
+				const FMeshEdge& Edge = Edges(EdgeIndex);
+				if (Edge.Vertices[1] == Start && Edge.Faces[1] == INDEX_NONE)
+				{
+					ReverseEdgeIndex = EdgeIndex;
+					break;
+				}
+			}
+			if (ReverseEdgeIndex != INDEX_NONE)
+			{
+				Edges(ReverseEdgeIndex).Faces[1] = NodeIndex;
+			}
+			else
+			{
+				FMeshEdge& Edge = *new(Edges) FMeshEdge;
+				Edge.Vertices[0] = Start;
+				Edge.Vertices[1] = End;
+				Edge.Faces[0] = NodeIndex;
+				Edge.Faces[1] = INDEX_NONE;
+				EdgesByStartVertex.Add(Start, Edges.Num() - 1);
+			}
+		}
+	}
+}
+#endif
 
 void UModel::UpdateVertices()
 {

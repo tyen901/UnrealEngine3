@@ -1235,7 +1235,15 @@ void ULevel::UpdateModelComponents()
 	if(!ModelComponents.Num())
 	{
 		// Update the model vertices and edges.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		if (!GIsGame)
+		{
+			Model->UpdateVertices();
+			Model->BuildShadowEdges();
+		}
+#else
 		Model->UpdateVertices();
+#endif
 
 		Model->InvalidSurfaces = 0;
 
