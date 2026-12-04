@@ -153,8 +153,10 @@ void FD3D9DynamicRHI::SetBoundShaderState(FBoundShaderStateRHIParamRef BoundShad
 {
 	DYNAMIC_CAST_D3D9RESOURCE(BoundShaderState,BoundShaderState);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Clear the vertex streams that were used by the old bound shader state.
 	ResetVertexStreams();
+#endif
 
 	check(BoundShaderState->VertexDeclaration);
 	Direct3DDevice->SetVertexDeclaration(BoundShaderState->VertexDeclaration);
@@ -171,9 +173,11 @@ void FD3D9DynamicRHI::SetBoundShaderState(FBoundShaderStateRHIParamRef BoundShad
 		Direct3DDevice->SetPixelShader(NullPixelShader);
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Prevent transient bound shader states from being recreated for each use by keeping a history of the most recently used bound shader states.
 	// The history keeps them alive, and the bound shader state cache allows them to be reused if needed.
 	BoundShaderStateHistory.Add(BoundShaderState);
+#endif
 }
 
 void FD3D9DynamicRHI::SetSamplerStateOnly(FPixelShaderRHIParamRef PixelShaderRHI,UINT /*SamplerIndex*/,FSamplerStateRHIParamRef NewStateRHI)

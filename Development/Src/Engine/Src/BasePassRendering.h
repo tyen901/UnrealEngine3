@@ -310,10 +310,17 @@ public:
 
 		if (AmbientColorAndSkyFactorParameter.IsBound())
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const FMaterial& DrawMaterial = *MaterialRenderProxy->GetMaterial();
+			const UBOOL bIsTranslucentLitMaterial = IsTranslucentBlendMode(DrawMaterial.GetBlendMode())
+				&& DrawMaterial.GetLightingModel() != MLM_Unlit;
+			const UBOOL bDrawSurfaceUnlit = !(View->Family->ShowFlags & SHOW_Lighting) || bIsTranslucentLitMaterial;
+#else
 			// Draw the surface unlit if it's an unlit view, or it's a lit material without a light-map.
 			const UBOOL bIsTranslucentLitMaterial = IsTranslucentBlendMode(MaterialRenderContext.Material.GetBlendMode()) && MaterialRenderContext.Material.GetLightingModel() != MLM_Unlit;
 			const UBOOL bIsUnlitView = !(View->Family->ShowFlags & SHOW_Lighting);
 			const UBOOL bDrawSurfaceUnlit = bIsUnlitView || (LightMapPolicyType::bDrawLitTranslucencyUnlit && bDrawLitTranslucencyUnlit && bIsTranslucentLitMaterial);
+#endif
 			SetPixelShaderValue(
 				GetPixelShader(),
 				AmbientColorAndSkyFactorParameter,
@@ -631,6 +638,23 @@ public:
 		{
 			PixelShader->SetParameters(VertexFactory,MaterialRenderProxy,*MaterialResource,View,bDrawLitTranslucencyUnlit);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+			switch(BlendMode)
+			{
+			case BLEND_Translucent:
+				RHISetBlendState(TStaticBlendState<BO_Add,BF_SourceAlpha,BF_InverseSourceAlpha,BO_Add,BF_Zero,BF_One>::GetRHI());
+				break;
+			case BLEND_Additive:
+				RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_One,BO_Add,BF_Zero,BF_One>::GetRHI());
+				break;
+			case BLEND_Modulate:
+				RHISetBlendState(TStaticBlendState<BO_Add,BF_DestColor,BF_Zero,BO_Add,BF_Zero,BF_One>::GetRHI());
+				break;
+			default:
+				RHISetBlendState(TStaticBlendState<>::GetRHI());
+				break;
+			}
+#else
 			EBlendMode EffectiveBlendMode = BlendMode;
 			// Use an opaque blend mode with one layer distortion, blending will be done manually in the shader
 			if (IsTranslucentBlendMode(BlendMode) && MaterialRenderProxy->GetMaterial()->UsesOneLayerDistortion())
@@ -739,6 +763,7 @@ public:
                 RHISetBlendState(TStaticBlendState<BO_Add,BF_One,BF_InverseSourceAlpha,BO_Add,BF_One,BF_InverseSourceAlpha>::GetRHI());
                 break;
 			};
+#endif
 		}
 
 		// Set the light-map policy.

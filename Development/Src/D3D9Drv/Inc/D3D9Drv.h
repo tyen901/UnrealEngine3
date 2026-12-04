@@ -524,8 +524,10 @@ private:
     /** Updates the stereo texture with valid data */
     nv::stereo::UE3StereoD3D9* StereoUpdater;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** A history of the most recently used bound shader states, used to keep transient bound shader states from being recreated for each use. */
 	TGlobalResource< TBoundShaderStateHistory<1024> > BoundShaderStateHistory;
+#endif
 
 	/**
 	 * Cleanup the D3D device.

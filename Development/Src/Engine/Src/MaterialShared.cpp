@@ -1744,7 +1744,11 @@ void FMaterial::FlushShaderMap()
 
 UBOOL IsTranslucentBlendMode(EBlendMode BlendMode)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return BlendMode != BLEND_Opaque && BlendMode != BLEND_Masked;
+#else
 	return BlendMode != BLEND_Opaque && BlendMode != BLEND_Masked && BlendMode != BLEND_SoftMasked && BlendMode != BLEND_DitheredTranslucent;
+#endif
 }
 
 #if UE3_RETAIL_TD
