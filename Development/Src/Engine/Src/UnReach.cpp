@@ -215,7 +215,11 @@ void UReachSpec::execCostFor(FFrame& Stack, RESULT_DECL)
 INT UReachSpec::AdjustedCostFor( APawn* P, const FVector& StartToGoalDir, ANavigationPoint* Goal, INT Cost )
 {
 	// scale cost to make paths away from the goal direction more expensive
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const FLOAT DotToGoal = Clamp<FLOAT>(1.f - (Direction | StartToGoalDir),0.1f,2.f);
+#else
 	const FLOAT DotToGoal = Clamp<FLOAT>(1.f - (GetDirection() | StartToGoalDir),0.1f,2.f);
+#endif
 	// Additional cost based on the distance to goal, and based on the distance travelled
 	Cost += appTrunc(((End->Location - Goal->Location).Size() * DotToGoal) + (Distance * DotToGoal));
 

@@ -168,7 +168,94 @@ namespace
 		}
 		Texture.Format = TargetFormat;
 	}
+
+#if UE3_RETAIL_TD
+	struct FDdsPixelFormat
+	{
+		DWORD Size;
+		DWORD Flags;
+		DWORD FourCC;
+		DWORD RGBBitCount;
+		DWORD RMask;
+		DWORD GMask;
+		DWORD BMask;
+		DWORD AMask;
+	};
+
+	struct FDdsSurfaceHeader
+	{
+		DWORD Size;
+		DWORD Flags;
+		DWORD Height;
+		DWORD Width;
+		DWORD LinearSize;
+		DWORD Depth;
+		DWORD MipCount;
+		DWORD Reserved[11];
+		FDdsPixelFormat PixelFormat;
+		DWORD Caps;
+		DWORD Caps2;
+		DWORD Caps3;
+		DWORD Caps4;
+		DWORD Reserved2;
+	};
+
+	static_assert(sizeof(FDdsPixelFormat) == 32 && sizeof(FDdsSurfaceHeader) == 124);
+
+	enum EDdsSurfaceFlags : DWORD
+	{
+		DdsHasCaps = 0x000001,
+		DdsHasHeight = 0x000002,
+		DdsHasWidth = 0x000004,
+		DdsHasPixelFormat = 0x001000,
+		DdsHasLinearSize = 0x080000,
+	};
+	constexpr DWORD DdsFourCC = 0x000004;
+	constexpr DWORD DdsTexture = 0x001000;
+
+	constexpr DWORD MakeFourCC(CHAR A, CHAR B, CHAR C, CHAR D)
+	{
+		return DWORD(A) | DWORD(B) << 8 | DWORD(C) << 16 | DWORD(D) << 24;
+	}
+
+	void AppendDdsBytes(TArray<BYTE>& Output, const void* Data, INT Size)
+	{
+		const INT Index = Output.Add(Size);
+		appMemcpy(Output.GetData() + Index, Data, Size);
+	}
+#endif
 }
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailTextureCompression
+{
+	/** Native float-input DXT5 block encoder. The byte-input cook path has different preparation. */
+	void EncodeLinearDxt5Mip(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Encoded);
+
+	void EncodeCompatibilityTexture(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Output)
+	{
+		const INT LinearSize = CalculateImageBytes(Align(SizeX, DxtBlockSize), Align(SizeY, DxtBlockSize), 0, PF_DXT5);
+		constexpr DWORD Magic = MakeFourCC('D', 'D', 'S', ' ');
+		FDdsSurfaceHeader Header = {};
+		Header.Size = sizeof(Header);
+		Header.Flags = DdsHasCaps | DdsHasHeight | DdsHasWidth | DdsHasPixelFormat | DdsHasLinearSize;
+		Header.Height = SizeY;
+		Header.Width = SizeX;
+		Header.LinearSize = LinearSize;
+		Header.PixelFormat.Size = sizeof(FDdsPixelFormat);
+		Header.PixelFormat.Flags = DdsFourCC;
+		Header.PixelFormat.FourCC = MakeFourCC('D', 'X', 'T', '5');
+		Header.Caps = DdsTexture;
+
+		AppendDdsBytes(Output, &Magic, sizeof(Magic));
+		AppendDdsBytes(Output, &Header, sizeof(Header));
+		TArray<BYTE> Encoded;
+		EncodeLinearDxt5Mip(Pixels, SizeX, SizeY, Encoded);
+		check(Encoded.Num() == LinearSize);
+		AppendDdsBytes(Output, Encoded.GetData(), Encoded.Num());
+	}
+}
+#endif
 
 void UTexture2D::Compress()
 {

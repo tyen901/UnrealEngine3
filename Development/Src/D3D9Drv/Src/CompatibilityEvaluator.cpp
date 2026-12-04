@@ -24,9 +24,6 @@ UBOOL SetCompatibilityLevelWindows( FCompatibilityLevelInfo Level, UBOOL bWriteT
 }
 
 #if UE3_RETAIL_TD
-// The original compatibility trial times its PC texture encoder, not the RHI.
-void EncodeRetailCompatibilityTexture(const FLinearColor* Pixels, INT SizeX, INT SizeY, TArray<BYTE>& Output);
-
 namespace
 {
 const TCHAR* const AppCompat = TEXT("AppCompat");
@@ -75,7 +72,8 @@ FLOAT MeasureCpuScore()
 	}
 
 	TArray<BYTE> Encoded;
-	EncodeRetailCompatibilityTexture(Pixels.GetData(), Size, Size, Encoded);
+	Encoded.Reserve(Size * Size);
+	UE3::RetailTextureCompression::EncodeCompatibilityTexture(Pixels.GetData(), Size, Size, Encoded);
 	constexpr DOUBLE MillisecondsPerSecond = 1000.0;
 	return static_cast<FLOAT>((appSeconds() - Start) * MillisecondsPerSecond);
 }
