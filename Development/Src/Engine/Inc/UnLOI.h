@@ -4,7 +4,12 @@
 class UTdLOIAddOnObject : public UObject, public FTickableObject
 {
 public:
-	DECLARE_ABSTRACT_CLASS(UTdLOIAddOnObject,UObject,CLASS_Config,Engine)
+	DECLARE_BASE_CLASS(UTdLOIAddOnObject, UObject, CLASS_Config | CLASS_Abstract, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(UTdLOIAddOnObject)
+	enum { IsIntrinsic = 0 };
+#if !CHECK_PUREVIRTUALS
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) UTdLOIAddOnObject; }
+#endif
 
 	static const TCHAR* StaticConfigName() { return TEXT("LOI"); }
 
@@ -45,7 +50,10 @@ private:
 class UTdLOIGroupManager : public UObject
 {
 public:
-	DECLARE_CLASS(UTdLOIGroupManager,UObject,0,Engine)
+	DECLARE_BASE_CLASS(UTdLOIGroupManager, UObject, 0, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(UTdLOIGroupManager)
+	enum { IsIntrinsic = 0 };
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) UTdLOIGroupManager; }
 
 	TMultiMap<FName,UTdLOIAddOnObject*> GroupMap;
 

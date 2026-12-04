@@ -1,16 +1,15 @@
 #include "EnginePrivate.h"
-#include "UnRenderUtils.h"
 
 #include "UnPhysContactValidity.inl"
 
 static_assert(sizeof(FCollisionNotifyInfo) == 0x44);
-static_assert(STRUCT_OFFSET(FCollisionNotifyInfo, Info0) == 0x08);
-static_assert(STRUCT_OFFSET(FCollisionNotifyInfo, Info1) == 0x14);
-static_assert(STRUCT_OFFSET(FCollisionNotifyInfo, RigidCollisionData) == 0x20);
+static_assert(offsetof(FCollisionNotifyInfo, Info0) == 0x08);
+static_assert(offsetof(FCollisionNotifyInfo, Info1) == 0x14);
+static_assert(offsetof(FCollisionNotifyInfo, RigidCollisionData) == 0x20);
 static_assert(sizeof(FPushNotifyInfo) == 0x1c);
-static_assert(STRUCT_OFFSET(FPushNotifyInfo, PushedInfo) == 0x04);
-static_assert(STRUCT_OFFSET(FPushNotifyInfo, ContactInfos) == 0x10);
-static_assert(STRUCT_OFFSET(APawn, RBPushStrength) == 0x370);
+static_assert(offsetof(FPushNotifyInfo, PushedInfo) == 0x04);
+static_assert(offsetof(FPushNotifyInfo, ContactInfos) == 0x10);
+static_assert(offsetof(APawn, RBPushStrength) == 0x370);
 
 void DispatchRBCollisionNotifies(FRBPhysScene* Scene)
 {

@@ -7,16 +7,16 @@ IMPLEMENT_CLASS(UTdLOIAddOnObject);
 IMPLEMENT_CLASS(UTdLOIGroupManager);
 
 static_assert(sizeof(UTdLOIAddOnObject) == 0x9c);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, PlayerRef) == 0x40);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, CachedLocation) == 0x54);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, ActivationAngle) == 0x6c);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, LOIMaterialInstances) == 0x70);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, ActualLOILevel) == 0x80);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, FadeInSpeed) == 0x90);
-static_assert(STRUCT_OFFSET(UTdLOIAddOnObject, MinDuration) == 0x98);
+static_assert(offsetof(UTdLOIAddOnObject, PlayerRef) == 0x40);
+static_assert(offsetof(UTdLOIAddOnObject, CachedLocation) == 0x54);
+static_assert(offsetof(UTdLOIAddOnObject, ActivationAngle) == 0x6c);
+static_assert(offsetof(UTdLOIAddOnObject, LOIMaterialInstances) == 0x70);
+static_assert(offsetof(UTdLOIAddOnObject, ActualLOILevel) == 0x80);
+static_assert(offsetof(UTdLOIAddOnObject, FadeInSpeed) == 0x90);
+static_assert(offsetof(UTdLOIAddOnObject, MinDuration) == 0x98);
 static_assert(sizeof(UTdLOIGroupManager) == 0x78);
-static_assert(STRUCT_OFFSET(UTdLOIGroupManager, GroupMap) == 0x3c);
-static_assert(STRUCT_OFFSET(UEngine, LOIGroupManager) == 0x3a8);
+static_assert(offsetof(UTdLOIGroupManager, GroupMap) == 0x3c);
+static_assert(offsetof(UEngine, LOIGroupManager) == 0x3a8);
 
 UTdLOIGroupManager* UEngine::GetLOIGroupManager()
 {

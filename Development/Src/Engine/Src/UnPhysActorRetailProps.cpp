@@ -9,19 +9,19 @@ IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
 
 static_assert(sizeof(ADynamicSMActor) == 0x1f8);
-static_assert(STRUCT_OFFSET(ADynamicSMActor, StaticMeshComponent) == 0x1c0);
-static_assert(STRUCT_OFFSET(ADynamicSMActor, LightEnvironment) == 0x1c4);
-static_assert(STRUCT_OFFSET(ADynamicSMActor, ReplicatedMesh) == 0x1c8);
-static_assert(STRUCT_OFFSET(ADynamicSMActor, ReplicatedMaterial) == 0x1cc);
+static_assert(offsetof(ADynamicSMActor, StaticMeshComponent) == 0x1c0);
+static_assert(offsetof(ADynamicSMActor, LightEnvironment) == 0x1c4);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMesh) == 0x1c8);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMaterial) == 0x1cc);
 static_assert(sizeof(AInterpActor) == 0x244);
-static_assert(STRUCT_OFFSET(AInterpActor, MaxZVelocity) == 0x200);
-static_assert(STRUCT_OFFSET(AInterpActor, TdLOIAddOn) == 0x240);
+static_assert(offsetof(AInterpActor, MaxZVelocity) == 0x200);
+static_assert(offsetof(AInterpActor, TdLOIAddOn) == 0x240);
 static_assert(sizeof(AKActor) == 0x298);
-static_assert(STRUCT_OFFSET(AKActor, ImpactEffectComponent) == 0x1fc);
-static_assert(STRUCT_OFFSET(AKActor, SlideEffectComponent) == 0x20c);
-static_assert(STRUCT_OFFSET(AKActor, RBState) == 0x218);
-static_assert(STRUCT_OFFSET(AKActor, AngErrorAccumulator) == 0x250);
-static_assert(STRUCT_OFFSET(AKActor, TdLOIAddOn) == 0x294);
+static_assert(offsetof(AKActor, ImpactEffectComponent) == 0x1fc);
+static_assert(offsetof(AKActor, SlideEffectComponent) == 0x20c);
+static_assert(offsetof(AKActor, RBState) == 0x218);
+static_assert(offsetof(AKActor, AngErrorAccumulator) == 0x250);
+static_assert(offsetof(AKActor, TdLOIAddOn) == 0x294);
 static_assert(sizeof(AKActorSpawnable) == sizeof(AKActor));
 
 void AKActor::TickSpecial(FLOAT DeltaSeconds)

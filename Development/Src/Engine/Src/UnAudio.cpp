@@ -3195,7 +3195,7 @@ void UAudioComponent::UpdateWaveInstances( UAudioDevice* AudioDevice, TArray<FWa
 #if UE3_RETAIL_TD
 	if (LocationOffset != FVector::ZeroVector)
 	{
-		CurrentLocation += Owner ? FRotationMatrix(Owner->Rotation).TransformNormal(LocationOffset) : LocationOffset;
+		CurrentLocation += Owner ? FVector(FRotationMatrix(Owner->Rotation).TransformNormal(LocationOffset)) : LocationOffset;
 	}
 #else
 	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();

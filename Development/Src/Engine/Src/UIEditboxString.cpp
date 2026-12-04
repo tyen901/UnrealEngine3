@@ -1,7 +1,6 @@
 #include "EnginePrivate.h"
 #include "UIEditBox.h"
 #include "UIString.h"
-#include "UnCanvas.h"
 
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIEditboxString)

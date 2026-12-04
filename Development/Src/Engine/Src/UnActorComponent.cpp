@@ -50,7 +50,7 @@ IMPLEMENT_CLASS(UActorComponent);
 #if UE3_RETAIL_NATIVE_LOOKUP
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(UActorComponent) == 0x58);
-static_assert(STRUCT_OFFSET(UActorComponent, TickGroup) == 0x54);
+static_assert(offsetof(UActorComponent, TickGroup) == 0x54);
 #endif
 
 namespace

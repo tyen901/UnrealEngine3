@@ -754,14 +754,6 @@ DECLARE_FUNCTION(UUITabControl::execRequestLayoutUpdate)
 	RequestLayoutUpdate();
 }
 
-namespace UE3::RetailEngine
-{
-UClass* StaticClassUIContainer()
-{
-	return UUIContainer::StaticClass();
-}
-}
-
 namespace
 {
 const Native* FindTabPageNative(const TCHAR* Name)

@@ -16,13 +16,13 @@ IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 
 static_assert(sizeof(FRigidBodyCollisionInfo) == 0x0c);
 static_assert(sizeof(FRigidBodyContactInfo) == 0x3c);
-static_assert(STRUCT_OFFSET(FRigidBodyContactInfo, ContactVelocity) == 0x1c);
+static_assert(offsetof(FRigidBodyContactInfo, ContactVelocity) == 0x1c);
 static_assert(sizeof(FCollisionImpactData) == 0x24);
 static_assert(sizeof(Actor_eventRigidBodyCollision_Parms) == 0x30);
-static_assert(STRUCT_OFFSET(UPrimitiveComponent, ScriptRigidBodyCollisionThreshold) == 0x1b8);
-static_assert(STRUCT_OFFSET(URB_BodyInstance, PreviousVelocity) == 0x50);
+static_assert(offsetof(UPrimitiveComponent, ScriptRigidBodyCollisionThreshold) == 0x1b8);
+static_assert(offsetof(URB_BodyInstance, PreviousVelocity) == 0x50);
 static_assert(sizeof(USeqEvent_RigidBodyCollision) == 0xf8);
-static_assert(STRUCT_OFFSET(USeqEvent_RigidBodyCollision, MinCollisionVelocity) == 0xf4);
+static_assert(offsetof(USeqEvent_RigidBodyCollision, MinCollisionVelocity) == 0xf4);
 
 namespace UE3::RetailEngine
 {

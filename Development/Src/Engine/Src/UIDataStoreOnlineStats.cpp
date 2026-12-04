@@ -1,4 +1,5 @@
 #include "EnginePrivate.h"
+#include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 #include "UnCoreNative.h"
 

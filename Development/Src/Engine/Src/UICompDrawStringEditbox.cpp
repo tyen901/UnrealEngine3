@@ -6,7 +6,6 @@
 #include "UIState.h"
 #include "UIString.h"
 #include "EngineMaterialClasses.h"
-#include "UnCanvas.h"
 #include "UnCoreNative.h"
 
 IMPLEMENT_CLASS(UUIComp_DrawStringEditbox)

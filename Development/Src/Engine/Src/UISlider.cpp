@@ -418,7 +418,7 @@ UBOOL UUISlider::SaveSubscriberValue(TArray<UUIDataStore*>& OutBoundDataStores, 
 	FUIProviderFieldValue Value;
 	Value.PropertyTag = DataSource.DataStoreField;
 	Value.PropertyType = DATATYPE_RangeProperty;
-	Value.StringValue = SliderValue.bIntRange ? FString::FromInt(static_cast<INT>(SliderValue.GetCurrentValue()))
+	Value.StringValue = SliderValue.bIntRange ? FString::Printf(TEXT("%d"), static_cast<INT>(SliderValue.GetCurrentValue()))
 		: FString::Printf(TEXT("%f"), SliderValue.GetCurrentValue());
 	Value.RangeValue = SliderValue;
 	GetBoundDataStores(OutBoundDataStores);

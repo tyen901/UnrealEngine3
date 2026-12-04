@@ -1007,7 +1007,7 @@ UBOOL UUIObject::IsDockedTo(const UUIScreenObject* Target, EUIWidgetFace SourceF
 	{
 		return FALSE;
 	}
-	const UUIObject* DockTarget = Target == GetScene() ? DockTargets.OwnerWidget : Cast<UUIObject>(Target);
+	const UUIObject* DockTarget = Target == GetScene() ? DockTargets.OwnerWidget : (Target->IsA(UUIObject::StaticClass()) ? static_cast<const UUIObject*>(Target) : NULL);
 	if (!DockTarget)
 	{
 		return FALSE;
@@ -1025,12 +1025,6 @@ UBOOL UUIObject::IsDockedTo(const UUIScreenObject* Target, EUIWidgetFace SourceF
 		}
 	}
 	return FALSE;
-}
-
-UBOOL UUIObject::HasTransform(UBOOL bIncludeParentTransforms) const
-{
-	return Rotation.TransformMatrix != FMatrix::Identity || ZDepth != 0.f
-		|| (bIncludeParentTransforms && Owner && Owner->HasTransform(TRUE));
 }
 
 UBOOL UUIObject::HasTransform(UBOOL bIncludeParentTransforms) const

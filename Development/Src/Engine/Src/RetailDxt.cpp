@@ -16,6 +16,7 @@ namespace
 constexpr INT BlockSide = 4;
 constexpr INT BlockTexelCount = BlockSide * BlockSide;
 constexpr INT ColorBlockBytes = 8;
+constexpr INT AlphaBlockBytes = 8;
 
 struct FDxtBlock
 {

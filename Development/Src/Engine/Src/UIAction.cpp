@@ -2,6 +2,7 @@
 
 #if UE3_RETAIL_TD
 #include "UIAction.h"
+#include "EngineUserInterfaceClasses.h"
 #include "EngineUIPrivateClasses.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"

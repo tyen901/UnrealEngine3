@@ -21,9 +21,9 @@ IMPLEMENT_CLASS(UFaceFXAsset);
 #include "UnCoreNative.h"
 
 static_assert(sizeof(UFaceFXAsset) == 0x84);
-static_assert(STRUCT_OFFSET(UFaceFXAsset, FaceFXActor) == 0x40);
-static_assert(STRUCT_OFFSET(UFaceFXAsset, MountedFaceFXAnimSets) == 0x68);
-static_assert(STRUCT_OFFSET(UFaceFXAsset, ReferencedSoundCues) == 0x74);
+static_assert(offsetof(UFaceFXAsset, FaceFXActor) == 0x40);
+static_assert(offsetof(UFaceFXAsset, MountedFaceFXAnimSets) == 0x68);
+static_assert(offsetof(UFaceFXAsset, ReferencedSoundCues) == 0x74);
 
 namespace
 {

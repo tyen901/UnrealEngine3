@@ -15,8 +15,8 @@ IMPLEMENT_CLASS(UFaceFXAnimSet);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 static_assert(sizeof(UFaceFXAnimSet) == 0x6c);
-static_assert(STRUCT_OFFSET(UFaceFXAnimSet, InternalFaceFXAnimSet) == 0x40);
-static_assert(STRUCT_OFFSET(UFaceFXAnimSet, ReferencedSoundCues) == 0x5c);
+static_assert(offsetof(UFaceFXAnimSet, InternalFaceFXAnimSet) == 0x40);
+static_assert(offsetof(UFaceFXAnimSet, ReferencedSoundCues) == 0x5c);
 
 namespace UE3::RetailEngine
 {
