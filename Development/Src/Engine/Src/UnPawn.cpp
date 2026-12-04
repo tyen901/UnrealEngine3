@@ -1133,8 +1133,12 @@ INT APawn::actorReachable(AActor *Other, UBOOL bKnowVisible, UBOOL bNoAnchorChec
 						}
 					}
 				}
-				return ( Path != NULL && 
+				return ( Path != NULL &&
+#if UE3_RETAIL_NATIVE_LOOKUP
+						!Path->End.Nav()->bSpecialMove &&
+#else
 						!Path->End.Nav()->IsProbing(NAME_SpecialHandling) && // nodes requiring special handling might require extra pathfinding so force code through that path
+#endif
 						Path->supports(appTrunc(CylinderComponent->CollisionRadius), appTrunc(CylinderComponent->CollisionHeight), calcMoveFlags(), appTrunc(GetAIMaxFallSpeed())) && 
 						Path->CostFor(this) < UCONST_BLOCKEDPATHCOST );
 			}
@@ -1194,7 +1198,11 @@ INT APawn::actorReachable(AActor *Other, UBOOL bKnowVisible, UBOOL bNoAnchorChec
 		}
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FVector aPoint = Other->Location;
+#else
 	FVector aPoint = Other->GetDestination(Controller); //adjust destination
+#endif
 
 	//check other visible
 	if ( !bKnowVisible )
