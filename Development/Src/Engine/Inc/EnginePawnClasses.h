@@ -1421,6 +1421,12 @@ protected:
 	virtual FLOAT GetWalkingFriction() const;
 	virtual void UpdateWalkingSupport(const FCheckResult& Hit);
 	virtual void ProcessPrimaryLanding(const FCheckResult& Hit, FLOAT RemainingTime, INT Iterations);
+	virtual void EnterFallingFromWalking(FLOAT FloorDistance);
+	virtual void UpdateWalkingVelocity(const FVector& OldLocation, FLOAT DeltaTime);
+	virtual INT* GetFallingSweepDepth();
+	virtual UBOOL ShouldRetryFallingLanding(const FVector& Delta, const FCheckResult& Hit);
+	virtual void ResolveFallingCeiling(FCheckResult& Hit);
+	virtual void MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit);
 
 public:
 #endif
@@ -1438,7 +1444,7 @@ public:
 	virtual void startNewPhysics(FLOAT deltaTime, INT Iterations);
 	virtual void GetNetBuoyancy(FLOAT &NetBuoyancy, FLOAT &NetFluidFriction);
 #if UE3_RETAIL_NATIVE_LOOKUP
-	void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc);
+	void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc, FLOAT FloorDist);
 #else
 	virtual void StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc);
 	virtual UBOOL ShouldCatchAir(const FVector& OldFloor, const FVector& Floor);
@@ -1457,7 +1463,11 @@ public:
 #endif
 	void SmoothHitWall(FVector const& HitNormal, AActor *HitActor);
 	virtual FVector NewFallVelocity(FVector OldVelocity, FVector OldAcceleration, FLOAT timeTick);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit);
+#else
 	void stepUp(const FVector& GravDir, const FVector& DesiredDir, const FVector& Delta, FCheckResult &Hit);
+#endif
 	virtual FLOAT MaxSpeedModifier();
 #if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual FLOAT GetMaxAccel(FLOAT SpeedModifier = 1.f);

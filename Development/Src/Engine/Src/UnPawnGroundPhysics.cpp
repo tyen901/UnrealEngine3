@@ -20,6 +20,39 @@ void APawn::ProcessPrimaryLanding(const FCheckResult& Hit, FLOAT RemainingTime, 
 {
 	processLanded(Hit.Normal, Hit.Actor, RemainingTime, Iterations);
 }
+
+void APawn::EnterFallingFromWalking(FLOAT)
+{
+	setPhysics(PHYS_Falling);
+}
+
+void APawn::UpdateWalkingVelocity(const FVector& OldLocation, FLOAT DeltaTime)
+{
+	if (!bJustTeleported)
+	{
+		Velocity = (Location - OldLocation) / DeltaTime;
+	}
+	Velocity.Z = 0.0f;
+}
+
+INT* APawn::GetFallingSweepDepth()
+{
+	return NULL;
+}
+
+UBOOL APawn::ShouldRetryFallingLanding(const FVector&, const FCheckResult&)
+{
+	return FALSE;
+}
+
+void APawn::ResolveFallingCeiling(FCheckResult&)
+{
+}
+
+void APawn::MoveAlongFallingSurface(const FVector& Delta, FCheckResult& Hit)
+{
+	GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+}
 #endif
 
 void APawn::physWalking(FLOAT deltaTime, INT Iterations)
@@ -419,7 +452,11 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 			}
 			else
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				StartFalling(Iterations, remainingTime, timeTick, Delta, subLoc, FloorDist);
+#else
 				StartFalling(Iterations, remainingTime, timeTick, Delta, subLoc);
+#endif
 				return;
 			}
 		}
@@ -428,16 +465,16 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 	// Allow touch events and such to change physics state and velocity
 	if( Physics == PHYS_Walking )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UpdateWalkingVelocity(OldLocation, deltaTime);
+#else
 		// Make velocity reflect actual move
-		if (!bJustTeleported
-#if !UE3_RETAIL_NATIVE_LOOKUP
-			&& !bWasPartiallyOverLedge
-#endif
-			)
+		if (!bJustTeleported && !bWasPartiallyOverLedge)
 		{
 			Velocity = (Location - OldLocation) / deltaTime;
 		}
 		Velocity.Z = 0.f;
+#endif
 	}
 
 	if( Controller )
@@ -453,7 +490,12 @@ UBOOL APawn::ShouldCatchAir(const FVector& OldFloor, const FVector& Floor)
 }
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta,
+	const FVector& subLoc, FLOAT FloorDist)
+#else
 void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, const FVector& Delta, const FVector& subLoc)
+#endif
 {
 	// go into falling physics even though we found a floor
 	const FLOAT DesiredDist = Delta.Size();
@@ -470,6 +512,12 @@ void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, co
 	eventFalling();
 	if (Physics == PHYS_Walking)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if (!GIsEditor || (GWorld->HasBegunPlay() && GWorld->GetTimeSeconds() >= 1.0f))
+		{
+			EnterFallingFromWalking(FloorDist);
+		}
+#else
 		if ( !GIsEditor )
 		{
 			setPhysics(PHYS_Falling); //default behavior if script didn't change physics
@@ -483,13 +531,12 @@ void APawn::StartFalling(INT Iterations, FLOAT remainingTime, FLOAT timeTick, co
 			{
 				setPhysics(PHYS_Falling); //default behavior if script didn't change physics
 			}
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			else
 			{
 				bForceFloorCheck = TRUE;
 			}
-#endif
 		}
+#endif
 	}
 	startNewPhysics(remainingTime,Iterations);
 }
@@ -649,63 +696,73 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 		}
 		FVector Adjusted = (Velocity + PhysicsVolume->GetZoneVelocityForActor(this)) * timeTick;
 
-		GWorld->MoveActor(this, Adjusted, Rotation, MOVE_TraceHitMaterial, Hit);
-		if( bDeleteMe )
-		{
-			return;
-		}
-		else if ( Physics == PHYS_Swimming ) //just entered water
-		{
-			remainingTime = remainingTime + timeTick * (1.f - Hit.Time);
-			startSwimming(OldLocation, OldVelocity, timeTick, remainingTime, Iterations);
-			return;
-		}
-		else if ( Hit.Time < 1.f )
-		{
-			if ( Hit.Actor && Hit.Actor->GetAPawn() && (Adjusted.Z > 0.f) && (Hit.Time == 0.f) && (Hit.Normal.Z == 1.f) )
-			{
-				// used to address pawns getting stuck on each other due to precision issues when Z component of location is far from the origin
-				eventStuckOnPawn(Hit.Actor->GetAPawn());
-			}
-			if (Hit.Normal.Z >= WalkableFloorZ)
-			{
-				remainingTime += timeTick * (1.f - Hit.Time);
-				if (!bJustTeleported && (Hit.Time > 0.1f) && (Hit.Time * timeTick > 0.003f) )
-					Velocity = (Location - OldLocation)/(timeTick * Hit.Time);
 #if UE3_RETAIL_NATIVE_LOOKUP
-				ProcessPrimaryLanding(Hit, remainingTime, Iterations);
-#else
-				processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+		INT LocalSweepDepth = 0;
+		INT* PlayerSweepDepth = GetFallingSweepDepth();
+		INT& SweepDepth = PlayerSweepDepth ? *PlayerSweepDepth : LocalSweepDepth;
+		const TGuardValue<INT> DepthScope(SweepDepth, SweepDepth + 1);
+		constexpr INT MaximumPlayerSweeps = 2;
+		const auto PrepareFallingRetry = [&]()
+		{
+			if (ShouldRetryFallingLanding(Adjusted, Hit))
+			{
+				bJustTeleported = TRUE;
+				Adjusted *= 1.0f - Hit.Time;
+				return TRUE;
+			}
+			return FALSE;
+		};
+		for (INT Sweep = 0; Sweep < MaximumPlayerSweeps; ++Sweep)
 #endif
+		{
+			GWorld->MoveActor(this, Adjusted, Rotation, MOVE_TraceHitMaterial, Hit);
+			if( bDeleteMe )
+			{
 				return;
 			}
-			else
+			else if ( Physics == PHYS_Swimming ) //just entered water
 			{
-				if( !RealAcceleration.IsZero() || !Controller || !Controller->AirControlFromWall(timeTick, RealAcceleration) )
+				remainingTime = remainingTime + timeTick * (1.f - Hit.Time);
+				startSwimming(OldLocation, OldVelocity, timeTick, remainingTime, Iterations);
+				return;
+			}
+			else if ( Hit.Time < 1.f )
+			{
+				if (
+#if UE3_RETAIL_NATIVE_LOOKUP
+					!PlayerSweepDepth &&
+#endif
+					Hit.Actor && Hit.Actor->GetAPawn() && (Adjusted.Z > 0.f) && (Hit.Time == 0.f) && (Hit.Normal.Z == 1.f) )
 				{
-					processHitWall(Hit, timeTick);
-
-					// If we've changed physics mode, abort.
-					if( bDeleteMe || Physics != PHYS_Falling )
-					{
-						return;
-					}
+					// used to address pawns getting stuck on each other due to precision issues when Z component of location is far from the origin
+					eventStuckOnPawn(Hit.Actor->GetAPawn());
 				}
-				FVector OldHitNormal = Hit.Normal;
-				FVector Delta = CalculateSlopeSlide(Adjusted, Hit);
-
-				if( (Delta | Adjusted) >= 0.f )
+				if (Hit.Normal.Z >= WalkableFloorZ)
 				{
-					GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
-					if (Hit.Time < 1.f) //hit second wall
+#if UE3_RETAIL_NATIVE_LOOKUP
+					if (PrepareFallingRetry())
 					{
-						if ( Hit.Normal.Z >= WalkableFloorZ )
+						if (Sweep == 0 && SweepDepth < MaximumPlayerSweeps)
 						{
-							remainingTime = 0.f;
-							processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
-							return;
+							continue;
 						}
-
+						break;
+					}
+#endif
+					remainingTime += timeTick * (1.f - Hit.Time);
+					if (!bJustTeleported && (Hit.Time > 0.1f) && (Hit.Time * timeTick > 0.003f) )
+						Velocity = (Location - OldLocation)/(timeTick * Hit.Time);
+#if UE3_RETAIL_NATIVE_LOOKUP
+					ProcessPrimaryLanding(Hit, remainingTime, Iterations);
+#else
+					processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+#endif
+					return;
+				}
+				else
+				{
+					if( !RealAcceleration.IsZero() || !Controller || !Controller->AirControlFromWall(timeTick, RealAcceleration) )
+					{
 						processHitWall(Hit, timeTick);
 
 						// If we've changed physics mode, abort.
@@ -713,29 +770,73 @@ void APawn::physFalling(FLOAT deltaTime, INT Iterations)
 						{
 							return;
 						}
+					}
+#if UE3_RETAIL_NATIVE_LOOKUP
+					ResolveFallingCeiling(Hit);
+#endif
+					FVector OldHitNormal = Hit.Normal;
+					FVector Delta = CalculateSlopeSlide(Adjusted, Hit);
 
-						FVector DesiredDir = Adjusted.SafeNormal();
-						TwoWallAdjust(DesiredDir, Delta, Hit.Normal, OldHitNormal, Hit.Time);
-
-						// bDitch=TRUE means that pawn is straddling two slopes, neither of which he can stand on
-						UBOOL bDitch = ( (OldHitNormal.Z > 0.f) && (Hit.Normal.Z > 0.f) && (Delta.Z == 0.f) && ((Hit.Normal | OldHitNormal) < 0.f) );
+					if( (Delta | Adjusted) >= 0.f )
+					{
+#if UE3_RETAIL_NATIVE_LOOKUP
+						MoveAlongFallingSurface(Delta, Hit);
+#else
 						GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
-						if ( bDitch || (Hit.Normal.Z >= WalkableFloorZ) )
+#endif
+						if (Hit.Time < 1.f) //hit second wall
 						{
-							remainingTime = 0.f;
-							processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
-							return;
+							if ( Hit.Normal.Z >= WalkableFloorZ )
+							{
+#if UE3_RETAIL_NATIVE_LOOKUP
+								if (PrepareFallingRetry())
+								{
+									if (Sweep == 0 && SweepDepth < MaximumPlayerSweeps)
+									{
+										continue;
+									}
+									break;
+								}
+#endif
+								remainingTime = 0.f;
+								processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+								return;
+							}
+
+							processHitWall(Hit, timeTick);
+
+							// If we've changed physics mode, abort.
+							if( bDeleteMe || Physics != PHYS_Falling )
+							{
+								return;
+							}
+
+							FVector DesiredDir = Adjusted.SafeNormal();
+							TwoWallAdjust(DesiredDir, Delta, Hit.Normal, OldHitNormal, Hit.Time);
+
+							// bDitch=TRUE means that pawn is straddling two slopes, neither of which he can stand on
+							UBOOL bDitch = ( (OldHitNormal.Z > 0.f) && (Hit.Normal.Z > 0.f) && (Delta.Z == 0.f) && ((Hit.Normal | OldHitNormal) < 0.f) );
+							GWorld->MoveActor(this, Delta, Rotation, 0, Hit);
+							if ( bDitch || (Hit.Normal.Z >= WalkableFloorZ) )
+							{
+								remainingTime = 0.f;
+								processLanded(Hit.Normal, Hit.Actor, remainingTime, Iterations);
+								return;
+							}
 						}
 					}
+
+					// Calculate average velocity based on actual movement after considering collisions
+					FLOAT OldVelZ = OldVelocity.Z;
+					OldVelocity = (Location - OldLocation)/timeTick;
+
+					// Use average velocity for XY movement (no acceleration except for air control in those axes), but want actual velocity in Z axis
+					OldVelocity.Z = OldVelZ;
 				}
-
-				// Calculate average velocity based on actual movement after considering collisions
-				FLOAT OldVelZ = OldVelocity.Z;
-				OldVelocity = (Location - OldLocation)/timeTick;
-
-				// Use average velocity for XY movement (no acceleration except for air control in those axes), but want actual velocity in Z axis
-				OldVelocity.Z = OldVelZ;
 			}
+#if UE3_RETAIL_NATIVE_LOOKUP
+			break;
+#endif
 		}
 
 		if (!bDoRootMotion && !bJustTeleported && Physics != PHYS_None)
