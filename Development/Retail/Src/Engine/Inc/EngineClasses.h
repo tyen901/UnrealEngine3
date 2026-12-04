@@ -18587,19 +18587,33 @@ public:
     INT MaxSearchResults;
     struct FLocalizedStringSetting Query;
     BITFIELD bIsLanQuery:1;
+#if UE3_RETAIL_TD
+    BITFIELD bIsListPlayQuery:1;
+#endif
     BITFIELD bUsesArbitration:1;
     BITFIELD bIsSearchInProgress:1;
+#if UE3_RETAIL_TD
+    BITFIELD bIsListPlaySearchInProgress:1;
+    INT NumListPlayServersAvailable;
+    INT NumGoldOnlyListPlayServersAvailable;
+    INT NumJoinableListPlayServersAvailable;
+#endif
     class UClass* GameSettingsClass;
     TArrayNoInit<struct FOnlineGameSearchResult> Results;
+#if !UE3_RETAIL_TD
     struct FOverrideSkill ManualSkillOverride;
+#endif
     TArrayNoInit<struct FNamedObjectProperty> NamedProperties;
     struct FOnlineGameSearchQuery FilterQuery;
     FStringNoInit AdditionalSearchCriteria;
+#if !UE3_RETAIL_TD
     INT PingBucketSize;
     INT NumPingProbes;
     INT MaxPingBytes;
+#endif
     //## END PROPS OnlineGameSearch
 
+#if !UE3_RETAIL_TD
     virtual void SortSearchResults();
     DECLARE_FUNCTION(execSortSearchResults)
     {
@@ -18610,6 +18624,7 @@ public:
     {
         ProcessEvent(FindFunctionChecked(ENGINE_SortSearchResults),NULL);
     }
+#endif
     DECLARE_CLASS(UOnlineGameSearch,USettings,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UOnlineGameSearch)
 };
@@ -21835,7 +21850,9 @@ AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataDateTime);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataInt);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataFloat);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataString);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UOnlineGameSearch,-1,execSortSearchResults);
+#endif
 AUTOGENERATE_FUNCTION(USoundCue,-1,execGetCueDuration);
 AUTOGENERATE_FUNCTION(USurface,-1,execGetSurfaceHeight);
 AUTOGENERATE_FUNCTION(USurface,-1,execGetSurfaceWidth);
@@ -23056,7 +23073,9 @@ FNativeFunctionLookup GEngineUSettingsNatives[] =
 
 FNativeFunctionLookup GEngineUOnlineGameSearchNatives[] = 
 { 
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(UOnlineGameSearch, execSortSearchResults)
+#endif
 	{NULL, NULL}
 };
 

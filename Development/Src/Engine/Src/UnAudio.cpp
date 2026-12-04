@@ -3888,14 +3888,14 @@ static_assert(offsetof(UAudioComponent, __OnAudioFinished__Delegate) == 0x1cc);
 
 namespace
 {
-	const FNativeFunction* FindAudioComponentNative(const TCHAR* Name)
+	const Native* FindAudioComponentNative(const TCHAR* Name)
 	{
 		struct FEntry
 		{
 			const TCHAR* Name;
-			FNativeFunction Callback;
+			Native Callback;
 		};
-#define AUDIO_COMPONENT_NATIVE(Function) { TEXT("intUAudioComponentexec" #Function), (FNativeFunction)&UAudioComponent::exec##Function }
+#define AUDIO_COMPONENT_NATIVE(Function) { TEXT("intUAudioComponentexec") TEXT(#Function), static_cast<Native>(&UAudioComponent::exec##Function) }
 		static const FEntry Table[] = {
 			AUDIO_COMPONENT_NATIVE(ResetToDefaults),
 			AUDIO_COMPONENT_NATIVE(SetWaveParameter),

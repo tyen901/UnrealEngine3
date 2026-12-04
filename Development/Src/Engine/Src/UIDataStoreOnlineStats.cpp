@@ -109,13 +109,13 @@ void UUIDataStore_OnlineStats::GetReadObjectCellTags(const UOnlineStatsRead& Rea
 	TMap<FName, FString>& OutTags) const
 {
 	OutTags.Set(PlayerNickData.PlayerNickName,
-		PlayerNickData.PlayerNickColumnName.Len() ? PlayerNickData.PlayerNickColumnName : PlayerNickData.PlayerNickName.ToString());
+		PlayerNickData.PlayerNickColumnName.Len() ? static_cast<const FString&>(PlayerNickData.PlayerNickColumnName) : PlayerNickData.PlayerNickName.ToString());
 	OutTags.Set(RankNameMetaData.RankName,
-		RankNameMetaData.RankColumnName.Len() ? RankNameMetaData.RankColumnName : RankNameMetaData.RankName.ToString());
+		RankNameMetaData.RankColumnName.Len() ? static_cast<const FString&>(RankNameMetaData.RankColumnName) : RankNameMetaData.RankName.ToString());
 	for (INT Index = 0; Index < ReadObject.ColumnMappings.Num(); ++Index)
 	{
 		const FColumnMetaData& Column = ReadObject.ColumnMappings(Index);
-		OutTags.Set(Column.Name, Column.ColumnName.Len() ? Column.ColumnName : Column.Name.ToString());
+		OutTags.Set(Column.Name, Column.ColumnName.Len() ? static_cast<const FString&>(Column.ColumnName) : Column.Name.ToString());
 	}
 }
 

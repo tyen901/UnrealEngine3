@@ -35,21 +35,21 @@ static_assert(offsetof(UInterpGroupInst, TrackInst) == 0x44);
 static_assert(sizeof(UInterpTrackInstDirector) == 0x40);
 static_assert(sizeof(FFaceFXTrackKey) == 0x1c);
 static_assert(sizeof(UInterpTrackFaceFX) == 0x74);
-static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, FaceFXAnimSets) == 0x58);
-static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, FaceFXSeqs) == 0x64);
-static_assert(STRUCT_OFFSET(UInterpTrackFaceFX, CachedActorFXAsset) == 0x70);
+static_assert(offsetof(UInterpTrackFaceFX, FaceFXAnimSets) == 0x58);
+static_assert(offsetof(UInterpTrackFaceFX, FaceFXSeqs) == 0x64);
+static_assert(offsetof(UInterpTrackFaceFX, CachedActorFXAsset) == 0x70);
 static_assert(sizeof(UInterpTrackInstFaceFX) == 0x44);
-static_assert(STRUCT_OFFSET(UInterpTrackInstFaceFX, LastUpdatePosition) == 0x40);
+static_assert(offsetof(UInterpTrackInstFaceFX, LastUpdatePosition) == 0x40);
 static_assert(sizeof(UInterpTrackMorphWeight) == 0x74);
-static_assert(STRUCT_OFFSET(UInterpTrackMorphWeight, MorphNodeName) == 0x6c);
+static_assert(offsetof(UInterpTrackMorphWeight, MorphNodeName) == 0x6c);
 static_assert(sizeof(UInterpTrackInstMorphWeight) == 0x3c);
 static_assert(sizeof(FAnimControlTrackKey) == 0x1c);
 static_assert(sizeof(UInterpTrackAnimControl) == 0x8c);
-static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, AnimSets) == 0x6c);
-static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, SlotName) == 0x78);
-static_assert(STRUCT_OFFSET(UInterpTrackAnimControl, AnimSeqs) == 0x80);
+static_assert(offsetof(UInterpTrackAnimControl, AnimSets) == 0x6c);
+static_assert(offsetof(UInterpTrackAnimControl, SlotName) == 0x78);
+static_assert(offsetof(UInterpTrackAnimControl, AnimSeqs) == 0x80);
 static_assert(sizeof(UInterpTrackInstAnimControl) == 0x40);
-static_assert(STRUCT_OFFSET(UInterpTrackInstAnimControl, LastUpdatePosition) == 0x3c);
+static_assert(offsetof(UInterpTrackInstAnimControl, LastUpdatePosition) == 0x3c);
 #endif
 
 #if WITH_FACEFX_SDK
@@ -233,8 +233,10 @@ IMPLEMENT_CLASS(UInterpTrackInstAudioMaster);
 IMPLEMENT_CLASS(UInterpTrackVisibility);
 IMPLEMENT_CLASS(UInterpTrackInstVisibility);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UInterpTrackHeadTracking);
 IMPLEMENT_CLASS(UInterpTrackInstHeadTracking);
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UInterpTrackParticleReplay);
@@ -13101,6 +13103,7 @@ void UInterpGroupAI::UpdateGroup(FLOAT NewPosition, UInterpGroupInst* GrInst, UB
 	Super::UpdateGroup( NewPosition, GrInst, bPreview, bJump );
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /*-----------------------------------------------------------------------------
 	UInterpTrackInstHeadTracking
 -----------------------------------------------------------------------------*/
@@ -13531,6 +13534,8 @@ void UInterpTrackInstHeadTracking::AddReferencedObjects( TArray<UObject*>& Objec
 		AddReferencedObject( ObjectArray, ActorToLookAt->Actor );
 	}
 }
+
+#endif
 
 void UInterpGroupCamera::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
