@@ -20,14 +20,14 @@ option(UE3_BUILD_RETAIL_COLLADA_FACTORY "Build the native Win32 COLLADA factory"
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(runtime "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
-set(lzokay "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lzokay")
+set(lzokay "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/lzokay")
 set(ue3_source "${CMAKE_CURRENT_SOURCE_DIR}/Development/Src")
 set(ue3_core "${ue3_source}/Core")
 set(ue3_engine "${ue3_source}/Engine")
 
 if((UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4) OR RETAIL_CHECK_TTS)
     enable_language(C)
-    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/flite" Flite)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/Development/External/flite" Flite)
     add_library(RetailFliteSpeech STATIC "${ue3_engine}/Src/FliteSpeech.cpp")
     target_include_directories(RetailFliteSpeech PUBLIC "${ue3_engine}/Inc")
     target_compile_features(RetailFliteSpeech PRIVATE cxx_std_20)
@@ -131,8 +131,8 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${ue3_core}/Src/SavePackage.cpp"
     )
     enable_language(C)
-    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/zlib-1.2.3" RetailZlib)
-    set(retail_png "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/libpng-1.2.8")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/Development/External/zlib-1.2.3" RetailZlib)
+    set(retail_png "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/libpng-1.2.8")
     add_library(RetailPNG STATIC
         "${retail_png}/png.c"
         "${retail_png}/pngerror.c"
@@ -288,8 +288,8 @@ add_library(UE3::Engine ALIAS RetailEngine)
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
-    add_subdirectory(ThirdParty/MojoShader)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/WindowsGraphicsHeaders.cmake")
+    add_subdirectory(Development/External/MojoShader)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/Development/External/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
     set(retail_d3d9_runtime
         "${stock_ue3}/D3D9Drv/Src/BaseDevice.cpp"
@@ -857,9 +857,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp" "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp" "${stock_ue3}/Engine/Src/UnModelRender.cpp" "${stock_ue3}/Engine/Src/UnLOI.cpp"
             APPEND PROPERTY COMPILE_OPTIONS /fp:strict)
     endif()
-    add_subdirectory(ThirdParty/Ogg)
-    add_subdirectory(ThirdParty/Vorbis)
-    add_subdirectory(ThirdParty/OpenAL)
+    add_subdirectory(Development/External/Ogg)
+    add_subdirectory(Development/External/Vorbis)
+    add_subdirectory(Development/External/OpenAL)
     add_dependencies(UE3RetailRuntime OpenAL)
     set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS "$<TARGET_FILE:OpenAL>")
     set_property(SOURCE
@@ -867,7 +867,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALAudioDevice.cpp"
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/ALAudio/Inc")
-    add_subdirectory(ThirdParty/FFmpeg)
+    add_subdirectory(Development/External/FFmpeg)
     set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${ue3_ffmpeg_runtime_dlls})
     target_link_libraries(UE3RetailRuntime PUBLIC
         UE3::avformat UE3::avcodec UE3::avutil UE3::swresample dsound
@@ -878,7 +878,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     )
     # The mesh backends are separate from the retail editor factory registrar.
     if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(ThirdParty/FCollada EXCLUDE_FROM_ALL)
+        add_subdirectory(Development/External/FCollada EXCLUDE_FROM_ALL)
         set(collada_editor "${stock_ue3}/UnrealEd")
         add_library(RetailColladaGeometry STATIC
             "${collada_editor}/Src/UnColladaMeshDocument.cpp"
@@ -910,7 +910,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
 
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(ThirdParty/wxWidgets)
+        add_subdirectory(Development/External/wxWidgets)
         add_library(RetailUnrealEdDesktop STATIC
             "${stock_ue3}/Engine/Src/SplashScreen.cpp"
             "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"

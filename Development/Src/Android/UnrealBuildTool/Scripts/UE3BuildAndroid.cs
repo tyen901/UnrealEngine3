@@ -169,7 +169,7 @@ namespace UnrealBuildTool
             }
 
             // Compile and link with libPNG
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libPNG");
+            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libpng-1.2.8");
             GlobalCPPEnvironment.Definitions.Add("PNG_NO_FLOATING_POINT_SUPPORTED=1");
 
             // Compile and link with zlib

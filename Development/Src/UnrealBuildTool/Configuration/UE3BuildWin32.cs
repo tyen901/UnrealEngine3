@@ -79,7 +79,7 @@ namespace UnrealBuildTool
             SetUpDedicatedServerEnvironment();
 
 			// Compile and link with libPNG
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libPNG");
+			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/libpng-1.2.8");
 			GlobalCPPEnvironment.Definitions.Add("PNG_NO_FLOATING_POINT_SUPPORTED=1");
 			
             // Compile and link with JPEG decoding libs
@@ -708,7 +708,6 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/TetraMaker/lib/win32/");
 				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/APEX/lib/vc10win32-PhysX_2.8.4/");
 			}
-			FinalLinkEnvironment.LibraryPaths.Add("../External/libPNG/lib/");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/nvDXT/Lib/");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/ConvexDecomposition/Lib/");
 			if (Configuration == UnrealTargetConfiguration.Debug)

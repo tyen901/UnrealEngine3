@@ -1,6 +1,6 @@
 # The retail SDK exposes C++ interfaces built with the Microsoft x86 ABI.
 function(ue3_find_retail_physx)
-    set(physx "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../ThirdParty/PhysX")
+    set(physx "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../Development/External/PhysX")
     if(NOT EXISTS "${physx}/FC7-ORIGIN.json")
         message(FATAL_ERROR "Initialize the engine's pinned FC7 PhysX SDK with git submodule update --init --recursive")
     endif()
