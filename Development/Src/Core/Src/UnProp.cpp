@@ -2502,9 +2502,11 @@ void UComponentProperty::InstanceComponents( BYTE* Data, BYTE* DefaultData, UObj
 				// for this component property it means that the archetype didn't instance its component, so we shouldn't either.
 				//@fixme components: it seems like we're basically trying to figure out whether ComponentTemplate is NULL because this our archetype doesn't have a value, or if
 				// it's NULL simply because this property is defined in Owner's class and Owner is a CDO.
-				if (ComponentTemplate == NULL && CurrentValue != NULL && Owner->IsBasedOnArchetype(CurrentValue->GetOuter()))
+				if (ComponentTemplate == NULL && Owner->IsBasedOnArchetype(CurrentValue->GetOuter()))
 				{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					debugfSuppressed(NAME_DevComponents, TEXT("Clearing component reference for component '%s' (archetype '%s'), owner '%s' (archetype '%s'), property '%s'"),*CurrentValue->GetFullName(),*CurrentValue->GetArchetype()->GetFullName(),*Owner->GetFullName(),*Owner->GetArchetype()->GetFullName(),*GetFullName());
+#endif
 					NewValue = NULL;
 				}
 				else
@@ -2526,13 +2528,15 @@ void UComponentProperty::InstanceComponents( BYTE* Data, BYTE* DefaultData, UObj
 						// GetInstancedComponent...
 						if ( !ComponentArchetype->HasAnyFlags(RF_ClassDefaultObject) )
 						{
-							if ( HasAnyPropertyFlags(CPF_Transient) && ComponentArchetype != ComponentTemplate->GetArchetype() && ComponentTemplate->GetArchetype()->IsTemplate() )
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+						if ( HasAnyPropertyFlags(CPF_Transient) && ComponentArchetype != ComponentTemplate->GetArchetype() && ComponentTemplate->GetArchetype()->IsTemplate() )
 							{
 								CurrentValue = ComponentTemplate->GetArchetype<UComponent>();
 							}
 							else
+#endif
 							{
-								CurrentValue = CurrentValue->GetArchetype<UComponent>();
+								CurrentValue = ComponentArchetype;
 							}
 						}
 					}

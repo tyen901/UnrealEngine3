@@ -1703,8 +1703,10 @@ UComponent* FObjectInstancingGraph::GetInstancedComponent( UComponent* SourceCom
 					// would have found it.  Fix those cases here
 					if ( CurrentValue->IsInstanced() )
 					{
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 						debugf(NAME_DevComponents, TEXT("Fixing archeytpe for component '%s'.  Current:%s  New:%s"), *CurrentValue->GetFullName(),
 							*CurrentValue->GetArchetype()->GetPathName(), *SourceComponent->GetPathName());
+#endif
 
 						CurrentValue->MarkPackageDirty(TRUE);
 						CurrentValue->SetArchetype(SourceComponent);
@@ -1741,7 +1743,11 @@ UComponent* FObjectInstancingGraph::GetInstancedComponent( UComponent* SourceCom
 					const UBOOL bShouldLoadForClient = SourceComponent->NeedsLoadForClient();
 					const UBOOL bShouldLoadForServer = SourceComponent->NeedsLoadForServer();
 					const UBOOL bComponentCreationDisabled = (GUglyHackFlags&HACK_DisableComponentCreation) != 0;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+					const UBOOL bShouldLoadForEditor = GIsEditor;
+#else
 					const UBOOL bShouldLoadForEditor = ( GIsEditor && ( bShouldLoadForClient || !CurrentObject->IsInPIEPackage() ) );
+#endif
 
 					if ( !bComponentCreationDisabled && ((GIsClient && bShouldLoadForClient) || (GIsServer && bShouldLoadForServer) || bShouldLoadForEditor) )
 					{
@@ -1820,8 +1826,13 @@ UComponent* FObjectInstancingGraph::GetInstancedComponent( UComponent* SourceCom
 						UObject* FinalComponentArchetype = CurrentValue->GetArchetype();
 
 						// finally, create the component instance
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						UClass* InstanceClass = CurrentValue->GetClass();
+#else
+						UClass* InstanceClass = SourceComponent->GetClass();
+#endif
 						InstancedComponent = ConstructObject<UComponent>(
-							SourceComponent->GetClass(),
+							InstanceClass,
 							ComponentOuter,
 							ComponentName,
 							NewComponentFlags,
