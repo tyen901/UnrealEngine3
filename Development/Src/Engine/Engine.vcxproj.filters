@@ -969,7 +969,7 @@
     <ClCompile Include="Src\UnLevAct.cpp">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="Src\WorldEditorActors.cpp">
+    <ClCompile Include="Src\WorldActors.cpp">
       <Filter>Src</Filter>
     </ClCompile>
     <ClCompile Include="Src\UnWorldPlayerSpawn.cpp">

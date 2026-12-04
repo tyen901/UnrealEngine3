@@ -961,69 +961,6 @@ void UWorld::CreateNew()
 }
 
 /**
- * Removes the passed in actor from the actor lists. Please note that the code actually doesn't physically remove the
- * index but rather clears it so other indices are still valid and the actors array size doesn't change.
- *
- * @param	Actor					Actor to remove.
- * @param	bShouldModifyLevel		If TRUE, Modify() the level before removing the actor if in the editor.
- * @return							Number of actors array entries cleared.
- */
-void UWorld::RemoveActor(AActor* Actor, UBOOL bShouldModifyLevel)
-{
-	UBOOL	bSuccessfulRemoval	= FALSE;
-	ULevel* CheckLevel			= Actor->GetLevel();
-	
-	if (HasBegunPlay())
-	{
-		// If we're in game, then only search dynamic actors.
-		for (INT ActorIdx = CheckLevel->iFirstDynamicActor; ActorIdx < CheckLevel->Actors.Num(); ActorIdx++)
-		{
-			if (CheckLevel->Actors(ActorIdx) == Actor)
-			{
-				CheckLevel->Actors(ActorIdx)	= NULL;
-				bSuccessfulRemoval				= TRUE;
-				break;
-			}
-		}
-	}
-	else
-	{
-		// Otherwise search the entire list.
-		for (INT ActorIdx = 0; ActorIdx < CheckLevel->Actors.Num(); ActorIdx++)
-		{
-			if (CheckLevel->Actors(ActorIdx) == Actor)
-			{
-				if ( bShouldModifyLevel && GUndo )
-				{
-					ModifyLevel( CheckLevel );
-				}
-				CheckLevel->Actors.ModifyItem(ActorIdx);
-				CheckLevel->Actors(ActorIdx)	= NULL;
-				bSuccessfulRemoval				= TRUE;
-				break;
-			}
-		}
-	}
-
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	// remove from tickable list if necessary
-	if (Actor->WantsTick() || CheckLevel->PendingUntickableActors.RemoveItem(Actor) > 0)
-	{
-		for (INT ActorIdx = 0; ActorIdx < CheckLevel->TickableActors.Num(); ActorIdx++)
-		{
-			if (CheckLevel->TickableActors(ActorIdx) == Actor)
-			{
-				CheckLevel->TickableActors(ActorIdx) = NULL;
-				break;
-			}
-		}
-	}
-#endif
-
-	check(bSuccessfulRemoval);
-}
-
-/**
  * Returns whether the passed in actor is part of any of the loaded levels actors array.
  *
  * @param	Actor	Actor to check whether it is contained by any level

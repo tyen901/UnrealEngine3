@@ -6,6 +6,7 @@
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceEvent) == 0xf4);
+static_assert(sizeof(USeqEvent_Destroyed) == 0xf4);
 static_assert(sizeof(USeqEvent_LevelBeginning) == 0xf4);
 static_assert(sizeof(USeqEvent_LevelLoaded) == 0xf4);
 static_assert(sizeof(USeqEvent_LevelStartup) == 0xf4);
@@ -16,6 +17,7 @@ static_assert(sizeof(USeqAct_ActivateRemoteEvent) == 0xec);
 #endif
 
 IMPLEMENT_CLASS(USequenceEvent);
+IMPLEMENT_CLASS(USeqEvent_Destroyed);
 IMPLEMENT_CLASS(USeqEvent_LevelBeginning);
 IMPLEMENT_CLASS(USeqEvent_LevelLoaded);
 IMPLEMENT_CLASS(USeqEvent_LevelStartup);
@@ -25,6 +27,11 @@ IMPLEMENT_CLASS(USeqAct_ActivateRemoteEvent);
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassSeqEvent_Destroyed()
+{
+	return USeqEvent_Destroyed::StaticClass();
+}
+
 UClass* StaticClassSeqEvent_LevelBeginning()
 {
 	return USeqEvent_LevelBeginning::StaticClass();

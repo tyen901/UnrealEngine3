@@ -270,6 +270,11 @@ void AActor::ClearComponents()
  */
 void AActor::MarkComponentsAsPendingKill( UBOOL bAllowComponentOverride )
 {
+#if UE3_RETAIL_TD
+	const UBOOL bAlwaysMarkDirty = FALSE;
+#else
+	const UBOOL bAlwaysMarkDirty = TRUE;
+#endif
 	// Iterate over Components array and mark entries as pending kill.
 	for (INT Index = 0; Index < Components.Num(); Index++)
 	{
@@ -279,7 +284,7 @@ void AActor::MarkComponentsAsPendingKill( UBOOL bAllowComponentOverride )
 			// Modify component so undo/ redo works in the editor.
 			if( GIsEditor )
 			{
-				Component->Modify();
+				Component->Modify(bAlwaysMarkDirty);
 			}
 			// Mark as pending kill if forced or component allows it.
 			if( !bAllowComponentOverride || Component->AllowBeingMarkedPendingKill() )
@@ -297,7 +302,7 @@ void AActor::MarkComponentsAsPendingKill( UBOOL bAllowComponentOverride )
 			// Modify component so undo/ redo works in the editor.
 			if( GIsEditor )
 			{
-				Component->Modify();
+				Component->Modify(bAlwaysMarkDirty);
 			}
 			// Mark as pending kill if forced or component allows it.
 			if( !bAllowComponentOverride || Component->AllowBeingMarkedPendingKill() )

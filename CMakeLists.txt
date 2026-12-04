@@ -319,7 +319,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/GeomModifierClip.cpp"
         "${stock_ue3}/Editor/Src/RetailGeometryMode.cpp"
         "${stock_ue3}/Engine/Src/UnClipMarker.cpp"
-        "${stock_ue3}/Engine/Src/WorldEditorActors.cpp"
+        "${stock_ue3}/Engine/Src/WorldActors.cpp"
         "${stock_ue3}/UnrealEd/Src/UnBsp.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorObjectPropagation.cpp"
         "${stock_ue3}/Editor/Src/EditorViewportInput.cpp"
