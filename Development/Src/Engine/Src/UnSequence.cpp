@@ -158,14 +158,18 @@ IMPLEMENT_CLASS(USeqAct_CameraLookAt);
 IMPLEMENT_CLASS(USeqAct_CameraShake);
 IMPLEMENT_CLASS(USeqAct_ChangeCollision);
 IMPLEMENT_CLASS(USeqAct_ConvertToString);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Delay);
+#endif
 IMPLEMENT_CLASS(UDEPRECATED_SeqAct_DelaySwitch);
 IMPLEMENT_CLASS(USeqAct_DrawText);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_FinishSequence);
 #endif
 IMPLEMENT_CLASS(USeqAct_ForceGarbageCollection);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Gate);
+#endif
 IMPLEMENT_CLASS(USeqAct_GetDistance);
 IMPLEMENT_CLASS(USeqAct_GetProperty);
 IMPLEMENT_CLASS(USeqAct_GetVelocity);
@@ -207,7 +211,9 @@ IMPLEMENT_CLASS(USeqAct_SetString);
 IMPLEMENT_CLASS(USeqAct_StreamInTextures);
 #endif
 IMPLEMENT_CLASS(USeqAct_Switch);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Timer);
+#endif
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Toggle);
 #endif
@@ -4356,12 +4362,15 @@ void USequenceAction::Activated()
 //==========================
 // USeqAct_Gate interface
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_Gate::PostLoad()
 {
 	//Initialize the gate count
 	CurrentCloseCount = AutoCloseCount;
 	Super::PostLoad();
 }
+
+#endif
 
 //==========================
 // USeqAct_Toggle interface
@@ -7020,6 +7029,7 @@ FString USeqCond_SwitchClass::GetCaseValueString( INT ValueIndex ) const
 //============================
 // USeqAct_Delay interface
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void USeqAct_Delay::PostLoad()
 {
 	Super::PostLoad();
@@ -7107,6 +7117,8 @@ void USeqAct_Delay::DeActivated()
 {
 	// do nothing, outputs activated in UpdateOp
 }
+
+#endif
 
 //============================
 // USeqAct_StreamInTextures interface

@@ -1965,6 +1965,7 @@ void USeqAct_PlaySound::DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMo
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FString USeqAct_Delay::GetDisplayTitle() const
 {
 	FString Title = Super::GetDisplayTitle();
@@ -1987,6 +1988,8 @@ void USeqAct_Delay::GetRealtimeComments(TArray<FString> &OutComments)
 
 	Super::GetRealtimeComments(OutComments);
 }
+
+#endif
 
 FString USequenceEvent::GetDisplayTitle() const
 {
@@ -2055,6 +2058,7 @@ void USeqEvent_TakeDamage::GetRealtimeComments(TArray<FString> &OutComments)
 
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #if WITH_EDITOR
 FString USeqAct_Gate::GetAutoComment() const
 {
@@ -2090,3 +2094,4 @@ void USeqAct_Gate::GetRealtimeComments(TArray<FString> &OutComments)
 
 	Super::GetRealtimeComments(OutComments);
 }
+#endif
