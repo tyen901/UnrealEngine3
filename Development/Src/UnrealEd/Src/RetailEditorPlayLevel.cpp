@@ -4,6 +4,7 @@
 #include "CrossLevelReferences.h"
 #include "LevelUtils.h"
 #include "RetailEditorModes.h"
+#include "RetailEditorMapIO.h"
 #include "UnConsoleSupportContainer.h"
 #include "EngineDecalClasses.h"
 #include "EngineAudioDeviceClassesProfile.h"
@@ -485,6 +486,7 @@ void UEditorEngine::PlayInEditor()
 	const FString Directory = FString(appBaseDir()) * AutoSaveDir;
 	SetPlayInEditorWorld(NULL);
 	FCrossLevelReferenceManager::SwitchToPIEManager();
+	TArray<FString> StreamingFilenames;
 	const AWorldInfo* EditorWorldInfo = EditorWorld->GetWorldInfo();
 	for (INT Index = 0; Index < EditorWorldInfo->StreamingLevels.Num(); ++Index)
 	{
@@ -492,16 +494,14 @@ void UEditorEngine::PlayInEditor()
 		if (StreamingLevel && StreamingLevel->PackageName != NAME_None)
 		{
 			const FString PackageName = FString(PLAYWORLD_PACKAGE_PREFIX) + StreamingLevel->PackageName.ToString();
-			LoadPackage(NULL, *PlayPackagePath(Directory, PackageName), LOAD_FindIfFail);
+			StreamingFilenames.AddItem(PlayPackagePath(Directory, PackageName));
 		}
 	}
-	UPackage* Package = LoadPackage(NULL, *PlayPackagePath(Directory, PlayMapName), LOAD_FindIfFail);
-	UWorld* LoadedWorld = Package ? FindObject<UWorld>(Package, TEXT("TheWorld")) : NULL;
+	UWorld* LoadedWorld = UE3::RetailUnrealEd::LoadEditorMapPackages(
+		*this, *PlayPackagePath(Directory, PlayMapName), StreamingFilenames, TRUE);
 	if (LoadedWorld)
 	{
-		GWorld = LoadedWorld;
-		LoadedWorld->Init();
-		FBSPOps::bspValidateBrush(LoadedWorld->GetBrush()->Brush, FALSE, TRUE);
+		UE3::RetailUnrealEd::FinishEditorMapActorLoad(LoadedWorld);
 	}
 	FCrossLevelReferenceManager::SwitchToStandardManager();
 	RestoreEditorWorld(EditorWorld);

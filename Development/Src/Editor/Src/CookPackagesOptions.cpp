@@ -7,6 +7,7 @@
 #include "UnConsoleTools.h"
 #include "UnConsoleSupportContainer.h"
 #include "../Inc/CookPackagesOptions.h"
+#include "../Inc/RetailStaticMeshCooker.h"
 
 namespace UE3::RetailEditor
 {
@@ -130,7 +131,7 @@ UBOOL FCookPackagesOptions::BindConsoleCookers()
 	TextureCooker = ConsoleSupport->GetGlobalTextureCooker();
 	SoundCooker = ConsoleSupport->GetGlobalSoundCooker();
 	SkeletalMeshCooker = ConsoleSupport->GetGlobalSkeletalMeshCooker();
-	StaticMeshCooker = ConsoleSupport->GetGlobalStaticMeshCooker();
+	StaticMeshCooker = StaticMeshCookerABI::Get(*ConsoleSupport);
 	GConsoleShaderPrecompilers[ShaderPlatform] = ConsoleSupport->GetGlobalShaderPrecompiler();
 	if (!TextureCooker || !SoundCooker || !SkeletalMeshCooker || !StaticMeshCooker || !GConsoleShaderPrecompilers[ShaderPlatform])
 	{

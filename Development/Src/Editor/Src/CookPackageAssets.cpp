@@ -15,6 +15,7 @@
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/CookerTextureFileCache.h"
 #include "../Inc/PersistentCookerData.h"
+#include "../Inc/RetailStaticMeshCooker.h"
 
 namespace UE3::RetailEditor
 {
@@ -191,6 +192,82 @@ void FCookPackageAssets::CookParticleSystem(UParticleSystem& Particles) const
 		if (!bKeepEmitter)
 		{
 			Particles.Emitters.Remove(EmitterIndex);
+		}
+	}
+}
+
+void FCookPackageAssets::CookStaticMesh(UStaticMesh& StaticMesh) const
+{
+	if (Options.Platform != PLATFORM_PS3)
+	{
+		return;
+	}
+
+	FConsoleStaticMeshCooker& Cooker = *Options.StaticMeshCooker;
+	StaticMeshCookerABI::Init(Cooker);
+	for (INT LODIndex = 0; LODIndex < StaticMesh.LODModels.Num(); ++LODIndex)
+	{
+		FStaticMeshRenderData& LOD = StaticMesh.LODModels(LODIndex);
+		for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+		{
+			const FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+			const UINT NumIndices = Element.NumTriangles * 3;
+			WORD* Output = static_cast<WORD*>(appMalloc(NumIndices * sizeof(WORD), 8));
+			if (Output)
+			{
+				WORD* Indices = LOD.IndexBuffer.Indices.GetData() + Element.FirstIndex;
+				const FStaticMeshCookElement Input = { Indices, Element.NumTriangles };
+				StaticMeshCookerABI::Cook(Cooker, Input, Output);
+				appMemcpy(Indices, Output, NumIndices * sizeof(WORD));
+				appFree(Output);
+			}
+		}
+	}
+}
+
+void FCookPackageAssets::CookStaticMeshComponent(UStaticMeshComponent& Component) const
+{
+	static const UBOOL bImposeOccluders = !ParseParam(appCmdLine(), TEXT("NOIMPOSEOCCLUDERS"));
+	if (!Component.StaticMesh)
+	{
+		return;
+	}
+
+	if (bImposeOccluders && !Component.bUseAsOccluderAlways)
+	{
+		constexpr FLOAT SmallOccluderExtent = 50.0f;
+		const FVector& Extent = Component.StaticMesh->Bounds.BoxExtent;
+		const INT SmallAxes = (Extent.X < SmallOccluderExtent) +
+			(Extent.Y < SmallOccluderExtent) + (Extent.Z < SmallOccluderExtent);
+		if (SmallAxes >= 2)
+		{
+			Component.bUseAsOccluder = FALSE;
+		}
+	}
+
+	static const UBOOL bTweakBackdrops = !ParseParam(appCmdLine(), TEXT("NOBACKDROPTWEAKS"));
+	if (!bTweakBackdrops)
+	{
+		return;
+	}
+
+	const FString MeshName = Component.StaticMesh->GetName();
+	const UBOOL bBackdrop = MeshName.StartsWith(TEXT("B_BD_"));
+	const UBOOL bVista = MeshName.StartsWith(TEXT("B_VISTA"));
+	const UBOOL bVistaBackdrop = MeshName.StartsWith(TEXT("VH_Backdrop"));
+	const UBOOL bSkydome = MeshName.StartsWith(TEXT("L_Skydome"));
+	if (bBackdrop || bVista || bVistaBackdrop || bSkydome)
+	{
+		Component.bAcceptsDecalsDuringGameplay = FALSE;
+		Component.bCullModulatedShadowOnBackfaces = FALSE;
+		Component.BlockRigidBody = FALSE;
+		if (bBackdrop || bVista || bSkydome)
+		{
+			Component.bAcceptsDynamicLights = FALSE;
+		}
+		if (bVista || bVistaBackdrop)
+		{
+			Component.bUseAsOccluder = FALSE;
 		}
 	}
 }

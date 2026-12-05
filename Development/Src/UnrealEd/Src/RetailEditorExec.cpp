@@ -10,6 +10,14 @@
 #include "SurfaceIterators.h"
 #include "SystemSettings.h"
 #include "UnTerrain.h"
+#include "BSPOps.h"
+#include "EngineAudioDeviceClassesProfile.h"
+#include "RetailEditorMapIO.h"
+#include "RetailEditorModes.h"
+#include "UFactory.h"
+#include "UISequence.h"
+#include "UnAudio.h"
+#include "UnEdTran.h"
 
 extern UBOOL GDumpPrimitiveStatsToCSVDuringNextUpdate;
 
@@ -923,4 +931,408 @@ UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 		return TRUE;
 	}
 	return FALSE;
+}
+
+namespace
+{
+class FScopedMapPropagationPause : private FNoncopyable
+{
+public:
+	FScopedMapPropagationPause() { FObjectPropagator::Pause(); }
+	~FScopedMapPropagationPause() { FObjectPropagator::Unpause(); }
+};
+
+class FScopedMapProgress : private FNoncopyable
+{
+public:
+	explicit FScopedMapProgress(const TCHAR* Message, UBOOL bEnabled = TRUE)
+		: bActive(bEnabled)
+	{
+		if (bActive)
+		{
+			GWarn->BeginSlowTask(Message, TRUE);
+		}
+	}
+
+	~FScopedMapProgress() { Finish(); }
+
+	void Finish()
+	{
+		if (bActive)
+		{
+			GWarn->EndSlowTask();
+			bActive = FALSE;
+		}
+	}
+
+private:
+	UBOOL bActive;
+};
+
+void ClearEditorMapComponents()
+{
+	if (UE3::RetailUnrealEd::FEdMode* Mode = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode())
+	{
+		if (Mode->Component)
+		{
+			Mode->Component->ConditionalDetach();
+		}
+	}
+	if (GWorld)
+	{
+		GWorld->ClearComponents();
+	}
+}
+
+void CleanseEditorMap(UEditorEngine& Editor, UBOOL bClearSelection, UBOOL bRedraw, const TCHAR* Reason)
+{
+	if (GIsRunning && !Editor.Bootstrapping)
+	{
+		if (bClearSelection)
+		{
+			Editor.GetSelectedActors()->DeselectAll();
+			Editor.GetSelectedObjects()->DeselectAll();
+		}
+		Editor.Trans->Reset(Reason);
+		GCallbackEvent->Send(CALLBACK_CleanseEditor);
+		if (bRedraw)
+		{
+			Editor.RedrawLevelEditingViewports();
+		}
+		UObject::CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+	}
+}
+
+void TearDownEditorWorld(UEditorEngine& Editor, const TCHAR* Reason, const TCHAR* Destination)
+{
+	DeselectActorsAndSurfaces(Editor, TRUE);
+	ClearEditorMapComponents();
+
+	if (Editor.PreviewAudioComponent)
+	{
+		Editor.PreviewAudioComponent->Stop();
+		Editor.PreviewSoundCue->FirstNode = NULL;
+		Editor.PreviewSoundCue = NULL;
+		Editor.PreviewAudioComponent->SoundCue = NULL;
+		Editor.PreviewAudioComponent = NULL;
+	}
+	if (Editor.Client && Editor.Client->GetAudioDevice())
+	{
+		Editor.Client->GetAudioDevice()->Flush(NULL);
+	}
+
+	UWorld::CreateNew();
+	UWorld* IntermediateWorld = GWorld;
+	GCallbackEvent->Send(CALLBACK_MapChange, MapChangeEventFlags::NewMap);
+	GUnrealEd->NoteSelectionChange();
+
+	ClearEditorMapComponents();
+	IntermediateWorld->TermWorldRBPhys();
+	IntermediateWorld->CleanupWorld();
+	IntermediateWorld->RemoveFromRoot();
+	GWorld = NULL;
+	CleanseEditorMap(Editor, TRUE, FALSE, Reason);
+
+	for (TObjectIterator<UWorld> It; It; ++It)
+	{
+		UWorld* World = *It;
+		if (World != IntermediateWorld)
+		{
+			UObject::StaticExec(*FString::Printf(TEXT("OBJ REFS CLASS=WORLD NAME=%s"), *World->GetPathName()));
+			const TMap<UObject*, UProperty*> Route =
+				FArchiveTraceRoute::FindShortestRootPath(World, TRUE, GARBAGE_COLLECTION_KEEPFLAGS);
+			const FString References = FArchiveTraceRoute::PrintRootPath(Route, World);
+			appErrorf(TEXT("%s still around trying to load %s") LINE_TERMINATOR TEXT("%s"),
+				*World->GetPathName(), Destination, *References);
+		}
+	}
+}
+
+void UpdateMapPrefabs(UEditorEngine& Editor)
+{
+	USelection* SelectedActors = Editor.GetSelectedActors();
+	TArray<UPrefab*> UpdatedPrefabs;
+	TArray<APrefabInstance*> RemovedInstances;
+	UBOOL bResetInvalidPrefab = FALSE;
+
+	for (FActorIterator It; It; ++It)
+	{
+		APrefabInstance* Instance = Cast<APrefabInstance>(*It);
+		if (!Instance || Instance->bDeleteMe || Instance->IsPendingKill())
+		{
+			continue;
+		}
+
+		UPrefab* Source = Instance->TemplatePrefab;
+		if (!Source)
+		{
+			Instance->DestroyPrefab(SelectedActors);
+			GWorld->DestroyActor(Instance);
+			SelectedActors->Deselect(Instance);
+			RemovedInstances.AddItem(Instance);
+		}
+		else
+		{
+			bResetInvalidPrefab |= !Instance->VerifyMemberArchetypes();
+			if (Instance->TemplateVersion < Source->PrefabVersion)
+			{
+				Instance->UpdatePrefabInstance(SelectedActors);
+				Instance->MarkPackageDirty();
+				UpdatedPrefabs.AddUniqueItem(Source);
+			}
+			else if (Instance->TemplateVersion > Source->PrefabVersion)
+			{
+				bResetInvalidPrefab = TRUE;
+				Instance->DestroyPrefab(SelectedActors);
+				Instance->InstancePrefab(Source);
+			}
+		}
+	}
+
+	if (UpdatedPrefabs.Num())
+	{
+		FString Names;
+		for (INT Index = 0; Index < UpdatedPrefabs.Num(); ++Index)
+		{
+			Names += FString::Printf(TEXT("%s\n"), *UpdatedPrefabs(Index)->GetPathName());
+		}
+		appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prefab_OldPrefabInstancesUpdated"), *Names));
+	}
+	if (RemovedInstances.Num())
+	{
+		FString Names;
+		for (INT Index = 0; Index < RemovedInstances.Num(); ++Index)
+		{
+			Names += FString::Printf(TEXT("%s") LINE_TERMINATOR, *RemovedInstances(Index)->GetPathName());
+		}
+		appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Prefab_MissingSourcePrefabs"), *Names));
+	}
+	if (bResetInvalidPrefab)
+	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd("Prefab_ResetInvalidPrefab"));
+	}
+}
+
+USequence* FindContainingSequence(USequenceObject* Object)
+{
+	for (TObjectIterator<USequence> It; It; ++It)
+	{
+		if (It->SequenceObjects.ContainsItem(Object))
+		{
+			return *It;
+		}
+	}
+	return NULL;
+}
+
+void FixMapSequenceParents()
+{
+	INT NumFixed = 0;
+	for (TObjectIterator<USequenceObject> It; It; ++It)
+	{
+		USequenceObject* Object = *It;
+		if (Object->IsTemplate())
+		{
+			continue;
+		}
+
+		if (!Object->ParentSequence)
+		{
+			if (USequence* Parent = FindContainingSequence(Object))
+			{
+				Object->ParentSequence = Parent;
+				++NumFixed;
+			}
+			else if (!Object->IsA(USequence::StaticClass()))
+			{
+				USequence* Parent = Cast<USequence>(Object->GetOuter());
+				if (!Parent)
+				{
+					Parent = GWorld->GetGameSequence();
+				}
+				Parent->SequenceObjects.AddItem(Object);
+				Object->ParentSequence = Parent;
+				++NumFixed;
+			}
+		}
+
+		if (!Cast<UUISequence>(Object->GetRootSequence()))
+		{
+			Object->CheckForErrors();
+		}
+		if (Object->ParentSequence && !Object->ParentSequence->SequenceObjects.ContainsItem(Object))
+		{
+			if (USequence* Parent = FindContainingSequence(Object))
+			{
+				Object->ParentSequence = Parent;
+				Object->MarkPackageDirty(TRUE);
+				++NumFixed;
+			}
+		}
+	}
+	if (NumFixed)
+	{
+		appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("FixedKismetParentSequences"), NumFixed));
+	}
+}
+}
+
+namespace UE3::RetailUnrealEd
+{
+UWorld* LoadEditorMapPackages(UEditorEngine& Editor, const TCHAR* Filename,
+	const TArray<FString>& StreamingFilenames, UBOOL bPlayWorld)
+{
+	Editor.UserOpenedFile = Filename;
+	const DWORD LoadFlags = bPlayWorld ? LOAD_FindIfFail : LOAD_None;
+	for (INT Index = 0; Index < StreamingFilenames.Num(); ++Index)
+	{
+		UObject::LoadPackage(NULL, *StreamingFilenames(Index), LoadFlags);
+	}
+	UPackage* Package = UObject::LoadPackage(NULL, Filename, LoadFlags);
+	Editor.UserOpenedFile = TEXT("");
+	UWorld* World = Package ? FindObject<UWorld>(Package, TEXT("TheWorld")) : NULL;
+	if (World)
+	{
+		GWorld = World;
+		World->Init();
+		FBSPOps::bspValidateBrush(World->GetBrush()->Brush, FALSE, TRUE);
+	}
+	return World;
+}
+
+void FinishEditorMapActorLoad(UWorld* World)
+{
+	UPackage* Package = World->GetOutermost();
+	for (TObjectIterator<AActor> It; It; ++It)
+	{
+		AActor* Actor = *It;
+		if (Actor->GetOutermost() == Package && !World->ContainsActor(Actor) &&
+			!Actor->bDeleteMe && !Actor->IsAPrefabArchetype())
+		{
+			Actor->bDeleteMe = TRUE;
+		}
+	}
+	for (FActorIterator It; It; ++It)
+	{
+		It->SetFlags(RF_Transactional);
+	}
+}
+}
+
+UBOOL UEditorEngine::Map_Load(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	const FScopedMapPropagationPause Pause;
+	TCHAR Filename[256];
+	if (!Parse(Cmd, TEXT("FILE="), Filename, ARRAY_COUNT(Filename)))
+	{
+		Ar.Log(NAME_ExecWarning, *LocalizeUnrealEd("MissingFilename"));
+		return TRUE;
+	}
+
+	const FScopedBusyCursor BusyCursor;
+	INT bPlayWorld = FALSE;
+	Parse(Cmd, TEXT("PLAYWORLD="), bPlayWorld);
+	if (!bPlayWorld && appStrstr(Filename, PLAYWORLD_PACKAGE_PREFIX))
+	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd("CannotOpenPIEMapsForEditing"));
+		return FALSE;
+	}
+	UE3::RetailUnrealEd::FEditorModeTools& Modes = UE3::RetailUnrealEd::GEditorModeTools();
+	if (Modes.GetCurrentModeID() != UE3::RetailUnrealEd::EM_Default)
+	{
+		Modes.SetCurrentMode(UE3::RetailUnrealEd::EM_Default);
+	}
+
+	const FString LoadingMap = bPlayWorld ? FString() : LocalizeUnrealEd("LoadingMap");
+	if (!bPlayWorld)
+	{
+		Trans->Reset(*LoadingMap);
+	}
+	FScopedMapProgress Progress(*LoadingMap, !bPlayWorld);
+	if (!bPlayWorld)
+	{
+		EdClearLoadErrors();
+		TearDownEditorWorld(*this, *LoadingMap, Filename);
+	}
+
+	TCHAR StreamingLevelList[16384];
+	TArray<FString> StreamingFilenames;
+	if (Parse(Cmd, TEXT("STREAMLVL="), StreamingLevelList, ARRAY_COUNT(StreamingLevelList)))
+	{
+		FString(StreamingLevelList).ParseIntoArray(&StreamingFilenames, TEXT(";"), TRUE);
+	}
+
+	UWorld* World = UE3::RetailUnrealEd::LoadEditorMapPackages(*this, Filename, StreamingFilenames, bPlayWorld);
+	if (!World)
+	{
+		if (!bPlayWorld)
+		{
+			UWorld::CreateNew();
+			GCallbackEvent->Send(CALLBACK_MapChange, MapChangeEventFlags::NewMap);
+			GUnrealEd->NoteSelectionChange();
+		}
+		return FALSE;
+	}
+
+	if (!bPlayWorld)
+	{
+		if (World->GetOutermost()->PackageFlags & PKG_PlayInEditor)
+		{
+			appErrorf(*LocalizeUnrealEd("CannotOpenPIEMapsForEditing"));
+			return FALSE;
+		}
+
+		World->AddToRoot();
+		GCallbackEvent->Send(CALLBACK_MapChange, MapChangeEventFlags::NewMap);
+		GUnrealEd->NoteSelectionChange();
+		World->PersistentLevel->SetFlags(RF_Transactional);
+		UModel* Model = World->GetModel();
+		Model->SetFlags(RF_Transactional);
+		if (Model->Polys)
+		{
+			Model->Polys->SetFlags(RF_Transactional);
+		}
+		Progress.Finish();
+		World->UpdateLevelStreaming();
+		UpdateMapPrefabs(*this);
+		FixMapSequenceParents();
+	}
+
+	UE3::RetailUnrealEd::FinishEditorMapActorLoad(World);
+	if (!bPlayWorld && GEdLoadErrors.Num())
+	{
+		GCallbackEvent->Send(CALLBACK_DisplayLoadErrors);
+	}
+	return TRUE;
+}
+
+UBOOL UEditorEngine::Map_Import(const TCHAR* Cmd, FOutputDevice& Ar, UBOOL bNewMap)
+{
+	const FScopedMapPropagationPause Pause;
+	TCHAR Filename[256];
+	if (!Parse(Cmd, TEXT("FILE="), Filename, ARRAY_COUNT(Filename)))
+	{
+		Ar.Log(NAME_ExecWarning, *LocalizeUnrealEd("MissingFilename"));
+		return TRUE;
+	}
+
+	const FScopedBusyCursor BusyCursor;
+	const FString ImportingMap = LocalizeUnrealEd("ImportingMap");
+	Trans->Reset(*ImportingMap);
+	{
+		const FScopedMapProgress Progress(*ImportingMap);
+		ClearEditorMapComponents();
+		GWorld->CleanupWorld(TRUE);
+		if (bNewMap)
+		{
+			CleanseEditorMap(*this, TRUE, TRUE, *ImportingMap);
+			UWorld::CreateNew();
+		}
+		ImportObject<UWorld>(GWorld->GetOuter(), GWorld->GetFName(), RF_Transactional, Filename);
+	}
+
+	GCallbackEvent->Send(CALLBACK_MapChange, MapChangeEventFlags::NewMap);
+	GUnrealEd->NoteSelectionChange();
+	CleanseEditorMap(*this, FALSE, TRUE, *LocalizeUnrealEd("ImportingActors"));
+	return TRUE;
 }
