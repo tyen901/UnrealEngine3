@@ -9774,10 +9774,11 @@ public:
 
 	virtual void TogglePathRendering(UBOOL bShouldDrawPaths);
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
+#endif
 
-
+#if WITH_EDITOR
 	/**
 	 * Sets the network ID for this nav and all connected navs.
 	 */
@@ -12837,7 +12838,7 @@ public:
     virtual void EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
     virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
     virtual void CheckForErrors();
 #endif
 };
@@ -18138,7 +18139,7 @@ public:
     //## END PROPS MapInfo
 
     DECLARE_ABSTRACT_CLASS(UMapInfo,UObject,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors() {}
 #endif
 };

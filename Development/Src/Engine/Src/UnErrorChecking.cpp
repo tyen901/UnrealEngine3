@@ -10,7 +10,9 @@ Actor Error checking functions
 #include "EngineSequenceClassesProfile.h"
 #include "EngineAIClasses.h"
 #include "UnEdTran.h"
+#endif
 
+#if WITH_EDITOR || UE3_RETAIL_TD
 /**
  * Special archive for finding references from a map to objects contained within an editor-only package.
  */
@@ -65,6 +67,9 @@ protected:
 	TLookupMap<UObject*> SerializedObjects;
 };
 
+#endif
+
+#if WITH_EDITOR && !UE3_RETAIL_TD
 void AWorldInfo::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -259,6 +264,209 @@ void ANote::CheckForErrors()
 #endif
 
 #if UE3_RETAIL_TD
+void AWorldInfo::CheckForErrors()
+{
+	Super::CheckForErrors();
+
+	if (GWorld->GetWorldInfo() != this)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, TEXT("Duplicate level info!"), TEXT("DuplicateLevelInfo"));
+	}
+	else if (!bPathsRebuilt)
+	{
+		GWarn->MapCheck_Add(MCTYPE_ERROR, NULL, TEXT("Paths need to be rebuilt!"), TEXT("RebuildPaths"));
+	}
+
+	if (bMapNeedsLightingFullyRebuilt)
+	{
+		GWarn->MapCheck_Add(MCTYPE_ERROR, this, TEXT("Maps need lighting rebuilt"), TEXT("RebuildLighting"));
+	}
+
+	if (MyMapInfo)
+	{
+		MyMapInfo->CheckForErrors();
+	}
+
+	TArray<FString> PackageNames;
+	if (GConfig->GetArray(TEXT("Editor.EditorEngine"), TEXT("EditorOnlyContentPackages"), PackageNames, GEngineIni))
+	{
+		TArray<UPackage*> EditorContentPackages;
+		for (INT Index = 0; Index < PackageNames.Num(); ++Index)
+		{
+			if (UPackage* Package = FindObject<UPackage>(NULL, *PackageNames(Index), TRUE))
+			{
+				EditorContentPackages.AddItem(Package);
+			}
+		}
+
+		FEditorContentReferencersArchive Referencers(EditorContentPackages);
+		Serialize(Referencers);
+		const TArray<UObject*>& Objects = Referencers.ReferencedEditorOnlyObjects.GetUniqueElements();
+		for (INT Index = 0; Index < Objects.Num(); ++Index)
+		{
+			UObject* Object = Objects(Index);
+			const ULinkerLoad* Linker = Object->GetLinker();
+			GWarn->MapCheck_Add(MCTYPE_ERROR, NULL, *FString::Printf(
+				TEXT("References object contained in editor-only package '%s' (%s)"),
+				*Object->GetFullName(), Linker ? *Linker->Filename : TEXT("Unknown")), TEXT(""));
+		}
+	}
+}
+
+void ANavigationPoint::CheckForErrors()
+{
+	Super::CheckForErrors();
+
+	for (FActorIterator It; It; ++It)
+	{
+		ANavigationPoint* Other = Cast<ANavigationPoint>(*It);
+		if (Other && Other != this && Other->NavGuid == NavGuid)
+		{
+			GWarn->MapCheck_Add(MCTYPE_ERROR, this, *FString::Printf(
+				TEXT("Nav %s shares GUID with %s"), *GetName(), *Other->GetName()), TEXT("SamePathNodeGUID"));
+		}
+	}
+
+	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+	if (!WorldInfo->bHasPathNodes)
+	{
+		return;
+	}
+
+	if (!CylinderComponent)
+	{
+		GWarn->MapCheck_Add(MCTYPE_ERROR, this,
+			TEXT("NavigationPoint has NULL CylinderComponent - please delete!"), TEXT("CylinderComponentNull"));
+	}
+
+	if (!bDestinationOnly && !WorldInfo->bNoPathWarnings)
+	{
+		if (PathList.Num() == 0 && !IsA(ACoverLink::StaticClass()))
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("No paths from %s"), *GetName()), TEXT("NoPathsFromPoint"));
+		}
+		else if (PathList.Num() == 1)
+		{
+			UReachSpec* Spec = PathList(0);
+			ANavigationPoint* End = Spec && Spec->bSkipPrune ? (ANavigationPoint*)~Spec->End : NULL;
+			if (End && End->PathList.Num() == 1)
+			{
+				UReachSpec* Back = End->PathList(0);
+				if (Back && Back->bSkipPrune && ~Back->End == this)
+				{
+					GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+						TEXT("Only special action path to world: %s"), *End->GetName()), TEXT("OnlySpecialPathsFromPoint"));
+				}
+			}
+		}
+	}
+
+	if (ExtraCost < 0)
+	{
+		GWarn->MapCheck_Add(MCTYPE_ERROR, this, TEXT("Extra Cost cannot be less than zero!"), TEXT("ExtraCostZero"));
+	}
+	if (Location.Z > WorldInfo->StallZ)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, TEXT("NavigationPoint above level's StallZ!"), TEXT("NavPointAboveStallZ"));
+	}
+}
+
+void AStaticMeshActor::CheckForErrors()
+{
+	Super::CheckForErrors();
+
+	if (!StaticMeshComponent)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : Static mesh actor has NULL StaticMeshComponent property - please delete!"), *GetName()),
+			TEXT("StaticMeshComponent"));
+		return;
+	}
+
+	UStaticMesh* Mesh = StaticMeshComponent->StaticMesh;
+	if (!Mesh)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : Static mesh actor has NULL StaticMesh property"), *GetName()), TEXT("StaticMeshNull"));
+		return;
+	}
+
+	const FString ActorName = GetName();
+	if (bForceSlowGIForAlpha)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s has bForceSlowGIForAlpha - is this intentional?"), *ActorName), TEXT(""));
+	}
+	if (!Mesh->UseSimpleRigidBodyCollision)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("Mesh of %s does not UseSimpleRigidBodyCollision"), *ActorName), TEXT(""));
+	}
+	if (!Mesh->UseSimpleBoxCollision)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("Mesh of %s does not UseSimpleBoxCollision"), *ActorName), TEXT(""));
+	}
+	if (!Mesh->UseSimpleLineCollision)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("Mesh of %s does not UseSimpleLineCollision"), *ActorName), TEXT(""));
+	}
+
+	if (Mesh->UseSimpleRigidBodyCollision && Mesh->BodySetup)
+	{
+		FKAggregateGeom& Geometry = Mesh->BodySetup->AggGeom;
+		const INT ShapeCount = Geometry.GetElementCount();
+		FMatrix Transform;
+		FVector Scale;
+		StaticMeshComponent->GetTransformAndScale(Transform, Scale);
+		Scale *= U2PScale;
+
+		if (ShapeCount == 0)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s has no geom (SMAC)"), *ActorName), TEXT(""));
+		}
+		if (StaticMeshComponent->BlockRigidBody && !Scale.IsUniform() && Geometry.ConvexElems.Num() == 0)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s has non-uniform scale (SMAC)"), *ActorName), TEXT(""));
+		}
+
+		INT DisabledShapeCount = 0;
+		for (INT Index = 0; Index < Geometry.BoxElems.Num(); ++Index)
+		{
+			DisabledShapeCount += Geometry.BoxElems(Index).bNoRBCollision;
+		}
+		for (INT Index = 0; Index < Geometry.SphereElems.Num(); ++Index)
+		{
+			DisabledShapeCount += Geometry.SphereElems(Index).bNoRBCollision;
+		}
+		for (INT Index = 0; Index < Geometry.SphylElems.Num(); ++Index)
+		{
+			DisabledShapeCount += Geometry.SphylElems(Index).bNoRBCollision;
+		}
+		if (DisabledShapeCount == ShapeCount)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s has no shape (SMAC)"), *ActorName), TEXT(""));
+		}
+	}
+
+	for (FActorIterator It; It; ++It)
+	{
+		AStaticMeshActor* Other = Cast<AStaticMeshActor>(*It);
+		if (Other && Other != this && (Other->Location - Location).IsNearlyZero() &&
+			Other->StaticMeshComponent && Other->StaticMeshComponent->StaticMesh == Mesh &&
+			Other->Rotation == Rotation && Other->DrawScale3D == DrawScale3D)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s in same location as %s"), *ActorName, *Other->GetName()), TEXT(""));
+		}
+	}
+}
+
 void ABrush::CheckForErrors()
 {
 	Super::CheckForErrors();
