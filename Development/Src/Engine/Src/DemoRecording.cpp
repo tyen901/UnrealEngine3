@@ -1279,6 +1279,23 @@ UDemoPlayPendingLevel::UDemoPlayPendingLevel(const FURL& InURL)
 //
 // FNetworkNotify interface.
 //
+#if UE3_RETAIL_TD
+void UDemoPlayPendingLevel::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
+{
+	if (ParseCommand(&Text, TEXT("USES")))
+	{
+		FPackageInfo& Info = *new(Connection->PackageMap->List) FPackageInfo(NULL);
+		Connection->ParsePackageInfo(Text, Info);
+		RegisterRemotePackage(Connection, Info);
+	}
+	else if (ParseCommand(&Text, TEXT("WELCOME")))
+	{
+		Parse(Text, TEXT("LEVEL="), URL.Map);
+		DemoRecDriver->Time = 0;
+		bSuccessfullyConnected = TRUE;
+	}
+}
+#else
 void UDemoPlayPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch)
 {
 #if !SHIPPING_PC_GAME
@@ -1295,58 +1312,7 @@ void UDemoPlayPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYT
 #if !SHIPPING_PC_GAME
 			debugf(NAME_DevNet, TEXT(" ---> GUID: %s, Generation: %i"), *Info.Guid.String(), Info.RemoteGeneration);
 #endif
-			// in the seekfree loading case, we load the requested map first and then attempt to load requested packages that haven't been loaded yet
-			// as packages referenced by the map might be forced exports and not actually have a file associated with them
-			//@see UGameEngine::LoadMap()
-			//@todo: figure out some early-out code to detect when missing downloadable content, etc so we don't have to load the level first
-			if( !GUseSeekFreeLoading )
-			{
-				// verify that we have this package, or it is downloadable
-				FString Filename;
-				if (GPackageFileCache->FindPackageFile(*Info.PackageName.ToString(), DemoRecDriver->bShouldSkipPackageChecking ? NULL : &Info.Guid, Filename))
-				{
-					Info.Parent = CreatePackage(NULL, *Info.PackageName.ToString());
-					// check that the GUID matches (meaning it is the same package or it has been conformed)
-					BeginLoad();
-					ULinkerLoad* Linker = GetPackageLinker(Info.Parent, NULL, LOAD_NoWarn | LOAD_NoVerify | LOAD_Quiet, NULL, DemoRecDriver->bShouldSkipPackageChecking ? NULL : &Info.Guid);
-					EndLoad();
-					if (Linker == NULL || (!DemoRecDriver->bShouldSkipPackageChecking && Linker->Summary.Guid != Info.Guid))
-					{
-						// incompatible files
-						debugf(NAME_DevNet, TEXT("Package '%s' mismatched - Server GUID: %s Client GUID: %s"), *Info.Parent->GetName(), *Info.Guid.String(), (Linker != NULL) ? *Linker->Summary.Guid.String() : TEXT("None"));
-						ConnectionError = FString::Printf(TEXT("Package '%s' version mismatch"), *Info.Parent->GetName());
-						DemoRecDriver->ServerConnection->Close();
-						return;
-					}
-					else
-					{
-						Info.LocalGeneration = Linker->Summary.Generations.Num();
-						if (Info.LocalGeneration < Info.RemoteGeneration)
-						{
-							// the indices will be mismatched in this case as there's no real server to adjust them for our older package version
-							debugf(NAME_DevNet, TEXT("Package '%s' mismatched for demo playback - local version: %i, demo version: %i"), *Info.Parent->GetName(), Info.LocalGeneration, Info.RemoteGeneration);
-							ConnectionError = FString::Printf(TEXT("Package '%s' version mismatch"), *Info.Parent->GetName());
-							DemoRecDriver->ServerConnection->Close();
-							return;
-						}
-					}
-				}
-				else
-				{
-					// we need to download this package
-					FilesNeeded++;
-					Info.PackageFlags |= PKG_Need;
-					/*@todo:
-					if (DemoRecDriver->ClientRedirectURLs.Num()==0 || !DemoRecDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload))
-					*/
-					if (TRUE)
-					{
-						ConnectionError = FString::Printf(TEXT("Demo requires missing/mismatched package '%s'"), *Info.PackageName.ToString());
-						DemoRecDriver->ServerConnection->Close();
-						return;
-					}
-				}
-			}
+			RegisterRemotePackage(Connection, Info);
 			break;
 		}
 		case NMT_Welcome:
@@ -1365,6 +1331,64 @@ void UDemoPlayPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYT
 			DemoRecDriver->Time = 0;
 			bSuccessfullyConnected = TRUE;
 			break;
+		}
+	}
+}
+
+#endif
+
+void UDemoPlayPendingLevel::RegisterRemotePackage(UNetConnection* Connection, FPackageInfo& Info)
+{
+	// in the seekfree loading case, we load the requested map first and then attempt to load requested packages that haven't been loaded yet
+	// as packages referenced by the map might be forced exports and not actually have a file associated with them
+	//@see UGameEngine::LoadMap()
+	//@todo: figure out some early-out code to detect when missing downloadable content, etc so we don't have to load the level first
+	if( !GUseSeekFreeLoading )
+	{
+		// verify that we have this package, or it is downloadable
+		FString Filename;
+		if (GPackageFileCache->FindPackageFile(*Info.PackageName.ToString(), DemoRecDriver->bShouldSkipPackageChecking ? NULL : &Info.Guid, Filename))
+		{
+			Info.Parent = CreatePackage(NULL, *Info.PackageName.ToString());
+			// check that the GUID matches (meaning it is the same package or it has been conformed)
+			BeginLoad();
+			ULinkerLoad* Linker = GetPackageLinker(Info.Parent, NULL, LOAD_NoWarn | LOAD_NoVerify | LOAD_Quiet, NULL, DemoRecDriver->bShouldSkipPackageChecking ? NULL : &Info.Guid);
+			EndLoad();
+			if (Linker == NULL || (!DemoRecDriver->bShouldSkipPackageChecking && Linker->Summary.Guid != Info.Guid))
+			{
+				// incompatible files
+				debugf(NAME_DevNet, TEXT("Package '%s' mismatched - Server GUID: %s Client GUID: %s"), *Info.Parent->GetName(), *Info.Guid.String(), (Linker != NULL) ? *Linker->Summary.Guid.String() : TEXT("None"));
+				ConnectionError = FString::Printf(TEXT("Package '%s' version mismatch"), *Info.Parent->GetName());
+				DemoRecDriver->ServerConnection->Close();
+				return;
+			}
+			else
+			{
+				Info.LocalGeneration = Linker->Summary.Generations.Num();
+				if (Info.LocalGeneration < Info.RemoteGeneration)
+				{
+					// the indices will be mismatched in this case as there's no real server to adjust them for our older package version
+					debugf(NAME_DevNet, TEXT("Package '%s' mismatched for demo playback - local version: %i, demo version: %i"), *Info.Parent->GetName(), Info.LocalGeneration, Info.RemoteGeneration);
+					ConnectionError = FString::Printf(TEXT("Package '%s' version mismatch"), *Info.Parent->GetName());
+					DemoRecDriver->ServerConnection->Close();
+					return;
+				}
+			}
+		}
+		else
+		{
+			// we need to download this package
+			FilesNeeded++;
+			Info.PackageFlags |= PKG_Need;
+			/*@todo:
+			if (DemoRecDriver->ClientRedirectURLs.Num()==0 || !DemoRecDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload))
+			*/
+			if (TRUE)
+			{
+				ConnectionError = FString::Printf(TEXT("Demo requires missing/mismatched package '%s'"), *Info.PackageName.ToString());
+				DemoRecDriver->ServerConnection->Close();
+				return;
+			}
 		}
 	}
 }

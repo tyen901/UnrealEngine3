@@ -921,8 +921,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				for ( INT ClientIndex = 0; ClientIndex < NetDriver->ClientConnections.Num(); ClientIndex++ )
 				{
-					FString Error(TEXT("Engine.Errors.ConnectionFailed"));
-					FNetControlMessage<NMT_Failure>::Send(NetDriver->ClientConnections(ClientIndex), Error);
+					NetDriver->ClientConnections(ClientIndex)->SendControlFailure(TEXT("Engine.Errors.ConnectionFailed"));
 					NetDriver->ClientConnections(ClientIndex)->FlushNet(TRUE);
 				}
 			}
@@ -2551,7 +2550,7 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 							return FALSE;
 						}
 						// tell the server what we have
-						FNetControlMessage<NMT_Have>::Send(Pending->GetDriver()->ServerConnection, Info.Guid, Info.LocalGeneration);
+						Pending->GetDriver()->ServerConnection->SendPackageGeneration(Info.Guid, Info.LocalGeneration);
 					}
 					else
 					{
@@ -3666,7 +3665,9 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 				GPendingLevel->SendJoin();
 				GPendingLevel->NetDriver = NULL;
 				GPendingLevel->DemoRecDriver = NULL;
+#if !UE3_RETAIL_TD
 				GPendingLevel->PeerNetDriver = NULL;
+#endif
 			}
 
 			// Kill the pending level.

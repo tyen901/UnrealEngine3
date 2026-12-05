@@ -20,25 +20,21 @@
 
 enum EProgressMessageType
 {
-    PMT_Clear               =0,
-    PMT_Information         =1,
-    PMT_AdminMessage        =2,
-    PMT_DownloadProgress    =3,
-    PMT_ConnectionFailure   =4,
-    PMT_PeerConnectionFailure=5,
-    PMT_PeerHostMigrationFailure=6,
-    PMT_SocketFailure       =7,
-    PMT_MAX                 =8,
+    PMT_Clear                   =0,
+    PMT_Information             =1,
+    PMT_AdminMessage            =2,
+    PMT_DownloadProgress        =3,
+    PMT_RedrawDownloadProgress  =4,
+    PMT_ConnectionFailure       =5,
+    PMT_MAX                     =6,
 };
 #define FOREACH_ENUM_EPROGRESSMESSAGETYPE(op) \
     op(PMT_Clear) \
     op(PMT_Information) \
     op(PMT_AdminMessage) \
     op(PMT_DownloadProgress) \
-    op(PMT_ConnectionFailure) \
-    op(PMT_PeerConnectionFailure) \
-    op(PMT_PeerHostMigrationFailure) \
-    op(PMT_SocketFailure) 
+    op(PMT_RedrawDownloadProgress) \
+    op(PMT_ConnectionFailure)
 enum EInputMatchAction
 {
     IMA_GreaterThan         =0,

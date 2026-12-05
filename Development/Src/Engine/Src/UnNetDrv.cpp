@@ -1042,7 +1042,7 @@ UBOOL UNetDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			debugf(NAME_DevNet,TEXT("%s disconnecting connection from host [%s]"), 
 				*GetDescription(),*ServerConnection->LowLevelDescribe());
 
-			FNetControlMessage<NMT_Failure>::Send(ServerConnection,Msg);
+			ServerConnection->SendControlFailure(Msg);
 		}
 		else
 		{
@@ -1054,7 +1054,7 @@ UBOOL UNetDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 					debugf(NAME_DevNet,TEXT("%s disconnecting from client [%s]"), 
 						*GetDescription(),*Connection->LowLevelDescribe());
 
-					FNetControlMessage<NMT_Failure>::Send(Connection,Msg);
+					Connection->SendControlFailure(Msg);
 					Connection->FlushNet(TRUE);
 				}
 			}

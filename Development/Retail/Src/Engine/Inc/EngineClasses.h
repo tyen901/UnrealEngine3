@@ -11419,8 +11419,6 @@ struct GameInfo_eventPreLogin_Parms
 {
     FString Options;
     FString Address;
-    struct FUniqueNetId UniqueId;
-    UBOOL bSupportsAuth;
     FString ErrorMessage;
     GameInfo_eventPreLogin_Parms(EEventParm)
     {
@@ -11786,13 +11784,11 @@ public:
         ErrorMessage=Parms.ErrorMessage;
         return Parms.ReturnValue;
     }
-    void eventPreLogin(const FString& Options,const FString& Address,const struct FUniqueNetId UniqueId,UBOOL bSupportsAuth,FString& ErrorMessage)
+    void eventPreLogin(const FString& Options,const FString& Address,FString& ErrorMessage)
     {
         GameInfo_eventPreLogin_Parms Parms(EC_EventParm);
         Parms.Options=Options;
         Parms.Address=Address;
-        Parms.UniqueId=UniqueId;
-        Parms.bSupportsAuth=bSupportsAuth ? FIRST_BITFIELD : FALSE;
         Parms.ErrorMessage=ErrorMessage;
         ProcessEvent(FindFunctionChecked(ENGINE_PreLogin),&Parms);
         ErrorMessage=Parms.ErrorMessage;

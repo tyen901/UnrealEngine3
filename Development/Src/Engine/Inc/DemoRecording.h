@@ -211,7 +211,11 @@ class UDemoPlayPendingLevel : public UPendingLevel
 	{ 
 		return NULL; 
 	}
+#if UE3_RETAIL_TD
+	void NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text) override;
+#else
 	virtual void NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch);
+#endif
 	UBOOL NotifySendingFile( UNetConnection* Connection, FGuid GUID )
 	{
 		return FALSE;
@@ -221,6 +225,8 @@ class UDemoPlayPendingLevel : public UPendingLevel
 	virtual EAcceptConnection NotifyAcceptingPeerConnection(){ return ACCEPTC_Reject;}
 	virtual void NotifyAcceptedPeerConnection( class UNetConnection* Connection ){}
 	virtual void NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch){}
+
+	void RegisterRemotePackage(UNetConnection* Connection, FPackageInfo& Info);
 
 	// UPendingLevel interface.
 	void Tick( FLOAT DeltaTime );

@@ -4144,7 +4144,11 @@ void UWorld::NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageTy
  *
  * @param Connection	The connection to welcome
  */
+#if UE3_RETAIL_TD
+void UWorld::WelcomePlayer(UNetConnection* Connection, const TCHAR* ExtraOptions)
+#else
 void UWorld::WelcomePlayer(UNetConnection* Connection)
+#endif
 {
 	check(CurrentLevel);
 	Connection->PackageMap->Copy( Connection->Driver->MasterMap );
@@ -4152,12 +4156,20 @@ void UWorld::WelcomePlayer(UNetConnection* Connection)
 
 	FString LevelName = CurrentLevel->GetOutermost()->GetName();
 	Connection->ClientWorldPackageName = GetOutermost()->GetFName();
+#if UE3_RETAIL_TD
+	UControlChannel* Control = Connection->GetControlChannel();
+	if (*ExtraOptions)
+		Control->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s %s"), *LevelName, ExtraOptions));
+	else
+		Control->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s"), *LevelName));
+#else
 	FString GameName;
 	if (GetWorldInfo()->Game != NULL)
 	{
 		GameName = GetWorldInfo()->Game->GetClass()->GetPathName();
 	}
 	FNetControlMessage<NMT_Welcome>::Send(Connection, LevelName, GameName);
+#endif
 	Connection->FlushNet();
 	// don't count initial join data for netspeed throttling
 	// as it's unnecessary, since connection won't be fully open until it all gets received, and this prevents later gameplay data from being delayed to "catch up"
@@ -4195,8 +4207,13 @@ void UWorld::WelcomeSplitPlayer(UChildConnection* Connection)
 		Connection->Parent->Children.RemoveItem(Connection);
 
 		// if any splitscreen viewport fails to join, all viewports on that client also fail
-		FNetControlMessage<NMT_Failure>::Send(Connection->Parent, Error);
+		Connection->Parent->SendControlFailure(Error);
+#if UE3_RETAIL_TD
+		Connection->Parent->FlushNet();
+		Connection->Parent->State = USOCK_Closed;
+#else
 		Connection->Parent->FlushNet(TRUE);
+#endif
 		//@todo sz - can't close the connection here since it will leave the failure message 
 		// in the send buffer and just close the socket. 
 		//Connection->Parent->Close();
@@ -4215,9 +4232,11 @@ void UWorld::WelcomeSplitPlayer(UChildConnection* Connection)
  * if not, handles downloading the package, skipping it, or disconnecting, depending on the requirements of the package
  * @param Info the info on the package the client should have
  */
-UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info)
+UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info, UNetConnection* VerificationConnection)
 {
-	check(!GWorld->IsServer());
+	if (VerificationConnection == NULL)
+		VerificationConnection = NetDriver->ServerConnection;
+	check(VerificationConnection == VerificationConnection->Driver->ServerConnection);
 
 	if (GUseSeekFreeLoading)
 	{
@@ -4306,7 +4325,7 @@ UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info)
 				GEngine->SetClientTravel(TEXT("?failed"), TRAVEL_Absolute);
 			}
 #endif
-			NetDriver->ServerConnection->Close();
+			VerificationConnection->Close();
 		}
 		else if (Info.Parent->GetGuid() != Info.Guid)
 		{
@@ -4326,14 +4345,14 @@ UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info)
 				GEngine->SetClientTravel(TEXT("?failed"), TRAVEL_Absolute);
 			}
 #endif
-			NetDriver->ServerConnection->Close();
+			VerificationConnection->Close();
 		}
 		else
 		{
 			Info.LocalGeneration = Info.Parent->GetGenerationNetObjectCount().Num();
 			// tell the server what we have
 			FGuid Guid = Info.Parent->GetGuid();
-			FNetControlMessage<NMT_Have>::Send(NetDriver->ServerConnection, Guid, Info.LocalGeneration);
+			VerificationConnection->SendPackageGeneration(Guid, Info.LocalGeneration);
 		}
 	}
 	else
@@ -4385,14 +4404,14 @@ UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info)
 					GEngine->SetClientTravel(TEXT("?failed"), TRAVEL_Absolute);
 				}
 #endif
-				NetDriver->ServerConnection->Close();
+				VerificationConnection->Close();
 			}
 			else
 			{
 				Info.LocalGeneration = Info.Parent->GetGenerationNetObjectCount().Num();
 				// tell the server what we have
 				FGuid Guid = Info.Parent->GetGuid();
-				FNetControlMessage<NMT_Have>::Send(NetDriver->ServerConnection, Guid, Info.LocalGeneration);
+				VerificationConnection->SendPackageGeneration(Guid, Info.LocalGeneration);
 			}
 		}
 		else
@@ -4415,14 +4434,14 @@ UBOOL UWorld::VerifyPackageInfo(FPackageInfo& Info)
 				GEngine->SetClientTravel(TEXT("?failed"), TRAVEL_Absolute);
 			}
 #endif
-			NetDriver->ServerConnection->Close();
+			VerificationConnection->Close();
 		}
 	}
 
 	// on success, update the entry in the package map
-	if (NetDriver->ServerConnection->State != USOCK_Closed)
+	if (VerificationConnection->State != USOCK_Closed)
 	{
-		NetDriver->ServerConnection->PackageMap->AddPackageInfo(Info);
+		VerificationConnection->PackageMap->AddPackageInfo(Info);
 	}
 
 	return TRUE;
@@ -4451,6 +4470,244 @@ UBOOL UWorld::DestroySwappedPC(UNetConnection* Connection)
 //
 // Received text on the control channel.
 //
+#if UE3_RETAIL_TD
+void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
+{
+	if (ParseCommand(&Text, TEXT("USERFLAG")))
+	{
+		Connection->UserFlags = appAtoi(Text);
+		return;
+	}
+
+	if (DemoRecDriver && Connection == DemoRecDriver->ServerConnection)
+	{
+		if (ParseCommand(&Text, TEXT("USES")))
+		{
+			FPackageInfo Info(NULL);
+			Connection->ParsePackageInfo(Text, Info);
+			Connection->PackageMap->AddPackageInfo(Info);
+			UBOOL bVerified = VerifyPackageInfo(Info, Connection);
+			for (INT Retry = 0; !bVerified && IsAsyncLoading() && Retry < 2; ++Retry)
+			{
+				FlushAsyncLoading();
+				bVerified = VerifyPackageInfo(Info, Connection);
+			}
+			if (!bVerified || (Info.LocalGeneration > 0 && Info.LocalGeneration < Info.RemoteGeneration))
+			{
+				Connection->Close();
+			}
+		}
+		else if (ParseCommand(&Text, TEXT("UNLOAD")))
+		{
+			FGuid Guid;
+			if (Parse(Text, TEXT("GUID="), Guid))
+				Connection->PackageMap->RemovePackageByGuid(Guid);
+		}
+		return;
+	}
+
+	if (NetDriver->ServerConnection)
+	{
+		check(Connection == NetDriver->ServerConnection);
+		if (ParseCommand(&Text, TEXT("FAILURE")))
+		{
+			if (Connection->Actor)
+			{
+				FString Message = LocalizePropertyPath(Text);
+				const FString Title = LocalizeError(TEXT("ConnectionFailed"), TEXT("Engine"));
+				if (Message.Len() == 0)
+					Message = Title;
+				NotifyProgress(PMT_ConnectionFailure, Title, Message);
+			}
+			GEngine->SetClientTravel(TEXT("?failed"), TRAVEL_Absolute);
+		}
+		else if (ParseCommand(&Text, TEXT("USES")))
+		{
+			FPackageInfo Info(NULL);
+			Connection->ParsePackageInfo(Text, Info);
+			Connection->PackageMap->AddPackageInfo(Info);
+			if (Connection->PendingPackageInfos.Num() || !VerifyPackageInfo(Info))
+				Connection->PendingPackageInfos.AddItem(Info);
+		}
+		else if (ParseCommand(&Text, TEXT("UNLOAD")))
+		{
+			FGuid Guid;
+			if (!Parse(Text, TEXT("GUID="), Guid))
+				return;
+			for (INT Index = 0; Index < Connection->PendingPackageInfos.Num(); ++Index)
+			{
+				if (Connection->PendingPackageInfos(Index).Guid == Guid)
+				{
+					Connection->PendingPackageInfos.Remove(Index);
+					Connection->GetControlChannel()->SendControlText(FString::Printf(TEXT("ABORT GUID=%s"), *Guid.String()));
+					break;
+				}
+			}
+			Connection->PackageMap->RemovePackageByGuid(Guid);
+		}
+		return;
+	}
+
+	UControlChannel* Control = Connection->GetControlChannel();
+	if (ParseCommand(&Text, TEXT("HELLO")))
+	{
+		INT RemoteMinVer = 0, RemoteVer = 0;
+		Parse(Text, TEXT("MINVER="), RemoteMinVer);
+		Parse(Text, TEXT("VER="), RemoteVer);
+		if (RemoteVer < GEngineMinNetVersion || RemoteMinVer > GEngineVersion)
+		{
+			Control->SendControlText(FString::Printf(TEXT("UPGRADE MINVER=%i VER=%i"),
+				GEngineMinNetVersion, GEngineVersion));
+			Connection->FlushNet();
+			Connection->Close();
+		}
+		else
+		{
+			Connection->NegotiatedVer = Min(RemoteVer, GEngineVersion);
+			Connection->Challenge = FString::Printf(TEXT("%08X"), appCycles());
+			Control->SendControlText(FString::Printf(TEXT("CHALLENGE VER=%i CHALLENGE=%s"),
+				Connection->NegotiatedVer, *Connection->Challenge));
+			Connection->FlushNet();
+		}
+	}
+	else if (ParseCommand(&Text, TEXT("DEBUG")))
+	{
+		if (ParseCommand(&Text, TEXT("FULLSERVER")))
+		{
+			Control->SendControlText(TEXT("FAILURE Engine.GameMessage.MaxedOutMessage"));
+			Connection->Close();
+		}
+	}
+	else if (ParseCommand(&Text, TEXT("CHALLENGE")))
+	{
+		Control->SendControlText(TEXT("FAILURE CHALLENGE"));
+		Connection->Close();
+	}
+	else if (ParseCommand(&Text, TEXT("NETSPEED")))
+	{
+		Connection->CurrentNetSpeed = Clamp(appAtoi(Text), 1800, NetDriver->MaxClientRate);
+	}
+	else if (ParseCommand(&Text, TEXT("HAVE")))
+	{
+		FGuid Guid;
+		if (!Parse(Text, TEXT("GUID="), Guid))
+			return;
+		for (INT Index = 0; Index < Connection->PackageMap->List.Num(); ++Index)
+		{
+			FPackageInfo& Info = Connection->PackageMap->List(Index);
+			if (Info.Guid == Guid)
+			{
+				Parse(Text, TEXT("GEN="), Info.RemoteGeneration);
+				Connection->PackageMap->Compute();
+				if (Connection->PendingRemovePackageGUIDs.RemoveItem(Guid))
+					Connection->PackageMap->RemovePackageByGuid(Guid);
+				return;
+			}
+		}
+		Control->SendControlText(TEXT("FAILURE"));
+		Connection->Close();
+	}
+	else if (ParseCommand(&Text, TEXT("ABORT")))
+	{
+		FGuid Guid;
+		if (Parse(Text, TEXT("GUID="), Guid) && Connection->PendingRemovePackageGUIDs.RemoveItem(Guid))
+			Connection->PackageMap->RemovePackageByGuid(Guid);
+	}
+	else if (ParseCommand(&Text, TEXT("SKIP")))
+	{
+		FGuid Guid;
+		if (Parse(Text, TEXT("GUID="), Guid))
+		{
+			for (INT Index = 0; Index < Connection->PackageMap->List.Num(); ++Index)
+			{
+				if (Connection->PackageMap->List(Index).Guid == Guid)
+				{
+					Connection->PackageMap->List.Remove(Index);
+					break;
+				}
+			}
+		}
+	}
+	else if (ParseCommand(&Text, TEXT("LOGIN")))
+	{
+		if (Connection->Challenge.Len() == 0 || !Parse(Text, TEXT("RESPONSE="), Connection->ClientResponse))
+		{
+			Control->SendControlText(TEXT("FAILURE CHALLENGE"));
+			Connection->Close();
+			return;
+		}
+
+		TCHAR RequestURL[1024] = {};
+		Parse(Text, TEXT("URL="), RequestURL, ARRAY_COUNT(RequestURL));
+		Connection->RequestURL = RequestURL;
+		const TCHAR* Options = RequestURL;
+		while (*Options && *Options != TCHAR('?'))
+			++Options;
+
+		FString Error;
+		GPreLoginConnection = Connection;
+		GetGameInfo()->eventPreLogin(Options, Connection->LowLevelGetRemoteAddress(), Error);
+		GPreLoginConnection = NULL;
+		if (Error.Len())
+		{
+			Control->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+			Connection->Close();
+		}
+		else
+		{
+			WelcomePlayer(Connection);
+		}
+	}
+	else if (ParseCommand(&Text, TEXT("JOIN")) && Connection->bWelcomed && !Connection->Actor)
+	{
+		Connection->PackageMap->Compute();
+		FString Error;
+		Connection->Actor = SpawnPlayActor(Connection, ROLE_AutonomousProxy,
+			FURL(NULL, *Connection->RequestURL, TRAVEL_Absolute), Error);
+		if (!Connection->Actor)
+		{
+			Control->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+			Connection->FlushNet();
+			Connection->State = USOCK_Closed;
+			return;
+		}
+
+		FString LevelName;
+		if (GSeamlessTravelHandler.IsInTransition())
+			LevelName = GSeamlessTravelHandler.GetDestinationMapName();
+		else if (!Connection->Actor->HasClientLoadedCurrentWorld())
+			LevelName = GetOutermost()->GetName();
+		if (LevelName.Len())
+			Connection->Actor->eventClientTravel(LevelName, TRAVEL_Relative, TRUE);
+	}
+	else if (ParseCommand(&Text, TEXT("JOINSPLIT")) && Connection->bWelcomed && Connection->Actor)
+	{
+		if (!Connection->GetUChildConnection())
+		{
+			UChildConnection* Child = NetDriver->CreateChild(Connection);
+			Child->RequestURL = Connection->RequestURL;
+			WelcomeSplitPlayer(Child);
+		}
+	}
+	else if (ParseCommand(&Text, TEXT("PCSWAP")))
+	{
+		INT ChildIndex = INDEX_NONE;
+		if (Parse(Text, TEXT("CHILD="), ChildIndex))
+		{
+			UNetConnection* SwapConnection = Connection;
+			if (ChildIndex >= 0)
+			{
+				if (!Connection->Children.IsValidIndex(ChildIndex))
+					return;
+				SwapConnection = Connection->Children(ChildIndex);
+			}
+			DestroySwappedPC(SwapConnection);
+		}
+	}
+}
+#endif
+
+#if !UE3_RETAIL_TD
 void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch)
 {
 	if (DemoRecDriver != NULL && DemoRecDriver->ServerConnection != NULL)
@@ -5172,6 +5429,8 @@ void UWorld::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, 
 //
 // Called when a file receive is about to begin.
 //
+#endif
+
 void UWorld::NotifyReceivedFile( UNetConnection* Connection, INT PackageIndex, const TCHAR* Error, UBOOL Skipped )
 {
 	appErrorf( TEXT("Level received unexpected file") );

@@ -826,7 +826,7 @@ public:
 	 * @param Info the info on the package the client should have
 	 * @return TRUE if we're done verifying this package, FALSE if we're not done yet (because i.e. async loading is in progress)
 	 */
-	UBOOL VerifyPackageInfo(FPackageInfo& Info);
+	UBOOL VerifyPackageInfo(FPackageInfo& Info, UNetConnection* VerificationConnection = NULL);
 
 	/** looks for a PlayerController that was being swapped by the given NetConnection and, if found, destroys it
 	 * (because the swap is complete or the connection was closed)
@@ -840,7 +840,11 @@ public:
 	void NotifyAcceptedConnection( class UNetConnection* Connection );
 	UBOOL NotifyAcceptingChannel( class UChannel* Channel );
 	UWorld* NotifyGetWorld() {return this;}
+#if UE3_RETAIL_TD
+	void NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text) override;
+#else
 	virtual void NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch);
+#endif
 	void NotifyReceivedFile( UNetConnection* Connection, INT PackageIndex, const TCHAR* Error, UBOOL Skipped );
 	UBOOL NotifySendingFile( UNetConnection* Connection, FGuid GUID );
 	void NotifyProgress( EProgressMessageType MessageType, const FString& Title, const FString& Message );
@@ -872,7 +876,11 @@ public:
 	 *
 	 * @param Connection	The connection to welcome
 	 */
+#if UE3_RETAIL_TD
+	void WelcomePlayer(UNetConnection* Connection, const TCHAR* ExtraOptions = TEXT(""));
+#else
 	void WelcomePlayer(UNetConnection* Connection);
+#endif
 
 	/**
 	 * Welcomes a splitscreen player to the server, after passing PreLogin

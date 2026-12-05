@@ -23,7 +23,11 @@ UNetConnection::UNetConnection()
 ,	MaxPacket			( 0 )
 ,	PacketOverhead		( 0 )
 ,	InternalAck			( FALSE )
+#if UE3_RETAIL_TD
+,	UserFlags			( 0 )
+#else
 ,	ResponseId			( 0 )
+#endif
 ,	NegotiatedVer		( GEngineNegotiationVersion )
 
 ,	QueuedBytes			( 0 )
@@ -426,6 +430,11 @@ UBOOL UNetConnection::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	return FALSE;
 }
+UControlChannel* UNetConnection::GetControlChannel()
+{
+	return static_cast<UControlChannel*>(Channels[0]);
+}
+
 void UNetConnection::AssertValid()
 {
 	// Make sure this connection is in a reasonable state.
@@ -458,7 +467,12 @@ void UNetConnection::SendPackageMap()
 			if( *(*Params) )
 			{
 				FString ClassPath(DownloadClass->GetPathName());
+#if UE3_RETAIL_TD
+				GetControlChannel()->SendControlText(FString::Printf(TEXT("DLMGR CLASS=%s PARAMS=%s COMPRESSION=%d"),
+					*ClassPath, *Params, Compression));
+#else
 				FNetControlMessage<NMT_DLMgr>::Send(this, ClassPath, Params, Compression);
+#endif
 			}
 		}
 	}
@@ -468,6 +482,7 @@ void UNetConnection::SendPackageMap()
  * @param Text pointer to the string
  * @param Info (out) FPackageInfo that receives the parsed data
  */
+#if !UE3_RETAIL_TD
 void UNetConnection::ParsePackageInfo(FInBunch& Bunch, FPackageInfo& Info)
 {
 	FString PackageName, FileName, ForcedExportName;
@@ -477,13 +492,62 @@ void UNetConnection::ParsePackageInfo(FInBunch& Bunch, FPackageInfo& Info)
 	Info.ForcedExportBasePackageName = FName(*ForcedExportName);
 }
 
+#else
+void UNetConnection::ParsePackageInfo(const TCHAR* Text, FPackageInfo& Info)
+{
+	Parse(Text, TEXT("GUID="), Info.Guid);
+	Parse(Text, TEXT("GEN="), Info.RemoteGeneration);
+	Parse(Text, TEXT("FLAGS="), Info.PackageFlags);
+	Parse(Text, TEXT("PKG="), Info.PackageName);
+	Parse(Text, TEXT("EXT="), Info.Extension);
+	Parse(Text, TEXT("BASEPKG="), Info.ForcedExportBasePackageName);
+}
+#endif
+
 /** sends text describing the given package info to the client via Logf() */
 void UNetConnection::SendPackageInfo(FPackageInfo& Info)
 {
+#if UE3_RETAIL_TD
+	const FName BasePackage = Info.Parent ? Info.Parent->GetForcedExportBasePackageName() : NAME_None;
+	GetControlChannel()->SendControlText(FString::Printf(
+		TEXT("USES GUID=%s PKG=%s EXT=%s FLAGS=%i GEN=%i BASEPKG=%s"),
+		*Info.Guid.String(), *Info.PackageName.ToString(), *Info.Extension,
+		Info.PackageFlags, Info.LocalGeneration,
+		BasePackage != NAME_None ? *BasePackage.ToString() : TEXT("")));
+#else
 	FString PackageName(Info.PackageName.ToString());
 	FString FileName(Info.FileName.ToString());
 	FString ForcedExportName((Info.Parent != NULL && Info.Parent->GetForcedExportBasePackageName() != NAME_None) ? *Info.Parent->GetForcedExportBasePackageName().ToString() : TEXT(""));
 	FNetControlMessage<NMT_Uses>::Send(this, Info.Guid, PackageName, FileName, Info.Extension, Info.PackageFlags, Info.LocalGeneration, ForcedExportName, Info.LoadingPhase);
+#endif
+}
+
+void UNetConnection::SendPackageGeneration(const FGuid& Guid, INT Generation)
+{
+#if UE3_RETAIL_TD
+	GetControlChannel()->SendControlText(FString::Printf(TEXT("HAVE GUID=%s GEN=%i"), *Guid.String(), Generation));
+#else
+	FNetControlMessage<NMT_Have>::Send(this, Guid, Generation);
+#endif
+}
+
+void UNetConnection::SendControlFailure(const FString& Error)
+{
+#if UE3_RETAIL_TD
+	GetControlChannel()->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+#else
+	FString Message(Error);
+	FNetControlMessage<NMT_Failure>::Send(this, Message);
+#endif
+}
+
+void UNetConnection::SendPlayerControllerSwap(INT ChildIndex)
+{
+#if UE3_RETAIL_TD
+	GetControlChannel()->SendControlText(FString::Printf(TEXT("PCSWAP CHILD=%i"), ChildIndex));
+#else
+	FNetControlMessage<NMT_PCSwap>::Send(this, ChildIndex);
+#endif
 }
 
 /** adds a package to this connection's PackageMap and synchronizes it with the client
@@ -531,7 +595,11 @@ void UNetConnection::RemoveNetPackage(UPackage* Package)
 			PendingRemovePackageGUIDs.AddItem(Package->GetGuid());
 		}
 		FGuid SendGuid = Package->GetGuid();
+#if UE3_RETAIL_TD
+		GetControlChannel()->SendControlText(FString::Printf(TEXT("UNLOAD GUID=%s"), *SendGuid.String()));
+#else
 		FNetControlMessage<NMT_Unload>::Send(this, SendGuid);
+#endif
 	}
 }
 
@@ -1550,8 +1618,7 @@ void UNetConnection::HandleClientPlayer( APlayerController *PC )
 			// tell the server the swap is complete
 			// we cannot use a replicated function here because the server has already transferred ownership and will reject it
 			// so use a control channel message
-			INT Index = INDEX_NONE;
-			FNetControlMessage<NMT_PCSwap>::Send(this, Index);
+			SendPlayerControllerSwap(INDEX_NONE);
 		}
 		LocalPlayer->Actor->Player = NULL;
 		LocalPlayer->Actor = NULL;
@@ -1638,8 +1705,7 @@ void UChildConnection::HandleClientPlayer(APlayerController* PC)
 			// tell the server the swap is complete
 			// we cannot use a replicated function here because the server has already transferred ownership and will reject it
 			// so use a control channel message
-			INT Index = Parent->Children.FindItemIndex(this);
-			FNetControlMessage<NMT_PCSwap>::Send(Parent, Index);
+			Parent->SendPlayerControllerSwap(Parent->Children.FindItemIndex(this));
 		}
 		NewPlayer->Actor->Player = NULL;
 		NewPlayer->Actor = NULL;

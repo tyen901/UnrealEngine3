@@ -9,6 +9,15 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "DemoRecording.h"
 #include "NetworkProfiler.h"
 
+#if UE3_RETAIL_TD && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UPendingLevel) == 0xc0);
+static_assert(sizeof(UNetPendingLevel) == 0xc0);
+static_assert(sizeof(UDemoPlayPendingLevel) == 0xc0);
+static_assert(offsetof(UPendingLevel, NetDriver) == 0x94);
+static_assert(offsetof(UPendingLevel, ConnectionError) == 0xa8);
+static_assert(offsetof(UPendingLevel, CachedGuidCaches) == 0xb4);
+#endif
+
 /*-----------------------------------------------------------------------------
 UPendingLevel implementation.
 -----------------------------------------------------------------------------*/
@@ -20,7 +29,9 @@ UPendingLevel::UPendingLevel( const FURL& InURL )
 	: ULevelBase( InURL )
 	, NetDriver(NULL)
 	, DemoRecDriver(NULL)
+#if !UE3_RETAIL_TD
 	, PeerNetDriver(NULL)
+#endif
 	, bSuccessfullyConnected(FALSE)
 	, bSentJoinRequest(FALSE)
 	, FilesNeeded(0)
@@ -33,7 +44,10 @@ void UPendingLevel::Serialize( FArchive& Ar )
 	Super::Serialize(Ar);
 	if( !Ar.IsLoading() && !Ar.IsSaving() )
 	{
-		Ar << NetDriver << DemoRecDriver << PeerNetDriver;
+		Ar << NetDriver << DemoRecDriver;
+#if !UE3_RETAIL_TD
+		Ar << PeerNetDriver;
+#endif
 	}
 }
 
@@ -57,6 +71,7 @@ UNetPendingLevel::UNetPendingLevel( const FURL& InURL )
 
 		if( NetDriver->InitConnect( this, URL, ConnectionError ) )
 		{
+#if !UE3_RETAIL_TD
 			// Try to create the peer network driver if peer to peer connections are allowed
 			if (NetDriver->AllowPeerConnections)
 			{
@@ -68,11 +83,17 @@ UNetPendingLevel::UNetPendingLevel( const FURL& InURL )
 					InitPeerListen();
 				}
 			}
+#endif
 
 			// Send initial message.
+#if UE3_RETAIL_TD
+			NetDriver->ServerConnection->GetControlChannel()->SendControlText(FString::Printf(
+				TEXT("HELLO P=%i REVISION=0 MINVER=%i VER=%i"),
+				INT(UE3::PLATFORM_Windows), GEngineMinNetVersion, GEngineVersion));
+#else
 			BYTE PlatformType = BYTE(appGetPlatformType());
-
 			FNetControlMessage<NMT_HandshakeStart>::Send(NetDriver->ServerConnection, PlatformType);
+#endif
 			NetDriver->ServerConnection->FlushNet();
 
 			// cache the guid caches
@@ -118,6 +139,90 @@ UWorld* UNetPendingLevel::NotifyGetWorld()
 {
 	return NULL;
 }
+#if UE3_RETAIL_TD
+void UNetPendingLevel::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
+{
+	check(Connection == NetDriver->ServerConnection);
+
+	if (ParseCommand(&Text, TEXT("UPGRADE")))
+	{
+		INT RemoteMinVer = 0, RemoteVer = 0;
+		Parse(Text, TEXT("MINVER="), RemoteMinVer);
+		Parse(Text, TEXT("VER="), RemoteVer);
+		ConnectionError = LocalizeError(GEngineVersion < RemoteMinVer
+			? TEXT("ClientOutdated") : TEXT("ServerOutdated"), TEXT("Engine"));
+		GEngine->SetProgress(PMT_ConnectionFailure,
+			LocalizeError(TEXT("ConnectionFailed"), TEXT("Engine")), ConnectionError);
+	}
+	else if (ParseCommand(&Text, TEXT("USES")))
+	{
+		FPackageInfo Info(NULL);
+		Connection->ParsePackageInfo(Text, Info);
+		RegisterRemotePackage(Connection, Info);
+	}
+	else if (ParseCommand(&Text, TEXT("UNLOAD")))
+	{
+		FGuid Guid;
+		Parse(Text, TEXT("GUID="), Guid);
+		Connection->PackageMap->RemovePackageByGuid(Guid);
+	}
+	else if (ParseCommand(&Text, TEXT("FAILURE")))
+	{
+		while (*Text == TCHAR(' ') || *Text == TCHAR('\t'))
+			++Text;
+
+		ConnectionError = Text;
+		TArray<FString> MessagePath;
+		ConnectionError.ParseIntoArray(&MessagePath, TEXT("."), TRUE);
+		if (MessagePath.Num() >= 3)
+		{
+			ConnectionError = Localize(*MessagePath(1), *MessagePath(2), *MessagePath(0), NULL, TRUE);
+		}
+		Connection->Close();
+	}
+	else if (ParseCommand(&Text, TEXT("USERFLAG")))
+	{
+		Connection->UserFlags = appAtoi(Text);
+	}
+	else if (ParseCommand(&Text, TEXT("CHALLENGE")))
+	{
+		Parse(Text, TEXT("VER="), Connection->NegotiatedVer);
+		Parse(Text, TEXT("CHALLENGE="), Connection->Challenge);
+		FURL PartialURL(URL);
+		PartialURL.Host = TEXT("");
+		for (INT Index = URL.Op.Num() - 1; Index >= 0; --Index)
+		{
+			if (URL.Op(Index).Left(5) == TEXT("game="))
+				URL.Op.Remove(Index);
+		}
+		Connection->ClientResponse = TEXT("0");
+		UControlChannel* Control = Connection->GetControlChannel();
+		Control->SendControlText(FString::Printf(TEXT("NETSPEED %i"), Connection->CurrentNetSpeed));
+		Control->SendControlText(FString::Printf(TEXT("LOGIN RESPONSE=%s URL=%s"),
+			*Connection->ClientResponse, *PartialURL.String()));
+		Connection->FlushNet();
+	}
+	else if (ParseCommand(&Text, TEXT("DLMGR")))
+	{
+		const INT Index = Connection->DownloadInfo.AddZeroed();
+		auto& Download = Connection->DownloadInfo(Index);
+		Parse(Text, TEXT("CLASS="), Download.ClassName);
+		Parse(Text, TEXT("PARAMS="), Download.Params);
+		ParseUBOOL(Text, TEXT("COMPRESSION="), Download.Compression);
+		Download.Class = StaticLoadClass(UDownload::StaticClass(), NULL, *Download.ClassName,
+			NULL, LOAD_NoWarn | LOAD_Quiet, NULL);
+		if (Download.Class == NULL)
+			Connection->DownloadInfo.Remove(Index);
+	}
+	else if (ParseCommand(&Text, TEXT("WELCOME")))
+	{
+		Parse(Text, TEXT("LEVEL="), URL.Map);
+		Parse(Text, TEXT("CHALLENGE="), Connection->Challenge);
+		ReceiveNextFile(Connection);
+		bSuccessfullyConnected = TRUE;
+	}
+}
+#else
 void UNetPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch)
 {
 	check(Connection==NetDriver->ServerConnection);
@@ -309,116 +414,7 @@ void UNetPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYTE Mes
 			debugf(NAME_DevNet, TEXT(" ---> PackageName: %s, GUID: %s, FileName: %s, Generation: %i, BasePkg: %s"), *Info.PackageName.ToString(), *Info.Guid.String(), *Info.FileName.ToString(), Info.RemoteGeneration, *Info.ForcedExportBasePackageName.ToString());
 #endif
 
-			// verify that we have this package (and Guid matches) 
-			FString Filename;
-			UBOOL bWasPackageFound = FALSE;
-
-			// We have filename and a packagename so we need to add a mapping
-			if (Info.FileName != NAME_None && Info.PackageName != NAME_None)
-			{
-				UObject::GetPackageNameToFileMapping()->Set(Info.PackageName, Info.FileName);
-			}
-
-			//If the FileName is not none, then we will be looking for that file, otherwise we will be looking for the PackageName file
-			FName PackageFileToLoad = (Info.FileName != NAME_None ? Info.FileName : Info.PackageName);
-
-			// use guid caches for seekfree loading, since we may not have the original package on disk
-			// If the packagename is not the same as the filename, then we skip this case regardless of seekfreeloading status
-			if (GUseSeekFreeLoading && Info.FileName == NAME_None)
-			{
-				UBOOL bFoundCache = FALSE;
-				// go over all guid caches
-				for (INT CacheIndex = 0; CacheIndex < CachedGuidCaches.Num() && !bWasPackageFound; CacheIndex++)
-				{
-					UGuidCache* Cache = CachedGuidCaches(CacheIndex);
-
-					// note that we found one
-					bFoundCache = TRUE;
-
-					FGuid Guid;
-					// look for this package in it
-					if (Cache->GetPackageGuid(PackageFileToLoad, Guid))
-					{
-						// does the Guid match?
-						if (Guid == Info.Guid)
-						{
-							bWasPackageFound = TRUE;
-						}
-					}
-				}
-
-				if (!bFoundCache)
-				{
-					debugf(NAME_DevNet, TEXT("  Failed to find Guid because there was no package cache"));
-				}
-
-				if (!bWasPackageFound)
-				{
-					debugf(NAME_DevNet, TEXT("Failed to match package %s [%s] in guid cache"), *PackageFileToLoad.ToString(), *Info.Guid.String());
-				}
-			}
-
-			// if the packge guid wasn't found using GuidCache above, then look for it on disk (for mods, etc, or the PC)
-			if (!bWasPackageFound)
-			{
-				if (GPackageFileCache->FindPackageFile(*PackageFileToLoad.ToString(), &Info.Guid, Filename, NULL))
-				{
-					// if we are not doing seekfree loading, then open the package and tell the server we have it
-					// (seekfree loading case will open the packages in UGameEngine::LoadMap)
-					// If the packagename is not the same as the filename, then we default into this case regardless of seekfreeloading status
-					if ( !(GUseSeekFreeLoading && Info.FileName == NAME_None) )
-					{
-						Info.Parent = CreatePackage(NULL, *Info.PackageName.ToString());
-
-						BeginLoad();
-						ULinkerLoad* Linker = GetPackageLinker(Info.Parent, *PackageFileToLoad.ToString() , LOAD_NoWarn | LOAD_NoVerify | LOAD_Quiet, NULL, &Info.Guid);
-						EndLoad();
-
-						if (Info.FileName != NAME_None)
-						{
-							Info.Parent->Guid = Info.Guid;
-						}
-
-						if (Linker)
-						{
-							Info.LocalGeneration = Linker->Summary.Generations.Num();
-							// tell the server what we have
-							FNetControlMessage<NMT_Have>::Send(NetDriver->ServerConnection, Linker->Summary.Guid, Info.LocalGeneration);
-
-							bWasPackageFound = TRUE;
-						}
-						else
-						{
-							// there must be some problem with the cache if this happens, as the package was found with the right Guid,
-							// but then it failed to load, so log a message and mark that we didn't find it
-							debugf(NAME_Warning, TEXT("Linker for package %s failed to load, even though it should have [from %s]"), *Info.PackageName.ToString(), *Filename);
-						}
-					}
-					else
-					{
-						bWasPackageFound = TRUE;
-					}
-				}
-			}
-
-			if (!bWasPackageFound)
-			{
-				// we need to download this package
-				FilesNeeded++;
-				Info.PackageFlags |= PKG_Need;
-#if IPHONE
-				// Currently, we do not allow downloading on iDevices
-				// Just execute the 'AllowDownloads == false' handling code...
-#else
-				if (!NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload))
-#endif
-				{
-					ConnectionError = FString::Printf(LocalizeSecure(LocalizeError(TEXT("NoDownload"), TEXT("Engine")), *Info.PackageName.ToString()));
-					NetDriver->ServerConnection->Close();
-					return;
-				}
-			}
-			Connection->PackageMap->AddPackageInfo(Info);
+			RegisterRemotePackage(Connection, Info);
 			break;
 		}
 		case  NMT_Unload:
@@ -593,6 +589,122 @@ void UNetPendingLevel::NotifyControlMessage(UNetConnection* Connection, BYTE Mes
 	}
 }
 
+#endif
+
+void UNetPendingLevel::RegisterRemotePackage(UNetConnection* Connection, FPackageInfo& Info)
+{
+	// verify that we have this package (and Guid matches) 
+	FString Filename;
+	UBOOL bWasPackageFound = FALSE;
+
+	// We have filename and a packagename so we need to add a mapping
+	if (Info.FileName != NAME_None && Info.PackageName != NAME_None)
+	{
+		UObject::GetPackageNameToFileMapping()->Set(Info.PackageName, Info.FileName);
+	}
+
+	//If the FileName is not none, then we will be looking for that file, otherwise we will be looking for the PackageName file
+	FName PackageFileToLoad = (Info.FileName != NAME_None ? Info.FileName : Info.PackageName);
+
+	// use guid caches for seekfree loading, since we may not have the original package on disk
+	// If the packagename is not the same as the filename, then we skip this case regardless of seekfreeloading status
+	if (GUseSeekFreeLoading && Info.FileName == NAME_None)
+	{
+		UBOOL bFoundCache = FALSE;
+		// go over all guid caches
+		for (INT CacheIndex = 0; CacheIndex < CachedGuidCaches.Num() && !bWasPackageFound; CacheIndex++)
+		{
+			UGuidCache* Cache = CachedGuidCaches(CacheIndex);
+
+			// note that we found one
+			bFoundCache = TRUE;
+
+			FGuid Guid;
+			// look for this package in it
+			if (Cache->GetPackageGuid(PackageFileToLoad, Guid))
+			{
+				// does the Guid match?
+				if (Guid == Info.Guid)
+				{
+					bWasPackageFound = TRUE;
+				}
+			}
+		}
+
+		if (!bFoundCache)
+		{
+			debugf(NAME_DevNet, TEXT("  Failed to find Guid because there was no package cache"));
+		}
+
+		if (!bWasPackageFound)
+		{
+			debugf(NAME_DevNet, TEXT("Failed to match package %s [%s] in guid cache"), *PackageFileToLoad.ToString(), *Info.Guid.String());
+		}
+	}
+
+	// if the packge guid wasn't found using GuidCache above, then look for it on disk (for mods, etc, or the PC)
+	if (!bWasPackageFound)
+	{
+		if (GPackageFileCache->FindPackageFile(*PackageFileToLoad.ToString(), &Info.Guid, Filename, NULL))
+		{
+			// if we are not doing seekfree loading, then open the package and tell the server we have it
+			// (seekfree loading case will open the packages in UGameEngine::LoadMap)
+			// If the packagename is not the same as the filename, then we default into this case regardless of seekfreeloading status
+			if ( !(GUseSeekFreeLoading && Info.FileName == NAME_None) )
+			{
+				Info.Parent = CreatePackage(NULL, *Info.PackageName.ToString());
+
+				BeginLoad();
+				ULinkerLoad* Linker = GetPackageLinker(Info.Parent, *PackageFileToLoad.ToString() , LOAD_NoWarn | LOAD_NoVerify | LOAD_Quiet, NULL, &Info.Guid);
+				EndLoad();
+
+				if (Info.FileName != NAME_None)
+				{
+					Info.Parent->Guid = Info.Guid;
+				}
+
+				if (Linker)
+				{
+					Info.LocalGeneration = Linker->Summary.Generations.Num();
+					// tell the server what we have
+					Connection->SendPackageGeneration(Linker->Summary.Guid, Info.LocalGeneration);
+
+					bWasPackageFound = TRUE;
+				}
+				else
+				{
+					// there must be some problem with the cache if this happens, as the package was found with the right Guid,
+					// but then it failed to load, so log a message and mark that we didn't find it
+					debugf(NAME_Warning, TEXT("Linker for package %s failed to load, even though it should have [from %s]"), *Info.PackageName.ToString(), *Filename);
+				}
+			}
+			else
+			{
+				bWasPackageFound = TRUE;
+			}
+		}
+	}
+
+	if (!bWasPackageFound)
+	{
+		// we need to download this package
+		FilesNeeded++;
+		Info.PackageFlags |= PKG_Need;
+	#if IPHONE
+		// Currently, we do not allow downloading on iDevices
+		// Just execute the 'AllowDownloads == false' handling code...
+	#else
+		if (!NetDriver->AllowDownloads || !(Info.PackageFlags & PKG_AllowDownload))
+	#endif
+		{
+			ConnectionError = FString::Printf(LocalizeSecure(LocalizeError(TEXT("NoDownload"), TEXT("Engine")), *Info.PackageName.ToString()));
+			NetDriver->ServerConnection->Close();
+			return;
+		}
+	}
+	Connection->PackageMap->AddPackageInfo(Info);
+}
+
 UBOOL UNetPendingLevel::TrySkipFile()
 {
 	return NetDriver->ServerConnection->Download && NetDriver->ServerConnection->Download->TrySkipFile();
@@ -656,7 +768,7 @@ void UNetPendingLevel::NotifyReceivedFile( UNetConnection* Connection, INT Packa
 				{
 					Info.LocalGeneration = Linker->Summary.Generations.Num();
 					// tell the server what we have
-					FNetControlMessage<NMT_Have>::Send(NetDriver->ServerConnection, Linker->Summary.Guid, Info.LocalGeneration);
+					Connection->SendPackageGeneration(Linker->Summary.Guid, Info.LocalGeneration);
 				}
 			}
 		}
@@ -698,6 +810,7 @@ void UNetPendingLevel::NotifyProgress( EProgressMessageType MessageType, const F
 }
 
 
+#if !UE3_RETAIL_TD
 /**
  * Create the peer net driver and a socket to listen for new client peer connections.
  */
@@ -815,7 +928,7 @@ void UNetPendingLevel::NotifyPeerControlMessage(UNetConnection* Connection, BYTE
 			debugf(NAME_DevNet, TEXT("UNetPendingLevel --- Unknown/unexpected peer control message type=%d"),MessageType);
 	};
 }
-
+#endif
 
 //
 // Update the pending level's status.
@@ -848,7 +961,9 @@ void UNetPendingLevel::Tick( FLOAT DeltaTime )
 #endif
 
 	// All net drivers have had a chance to process local voice data
+#if !UE3_RETAIL_TD
 	UNetDriver::ClearLocalVoicePackets();
+#endif
 }
 
 //
@@ -857,6 +972,10 @@ void UNetPendingLevel::Tick( FLOAT DeltaTime )
 void UNetPendingLevel::SendJoin()
 {
 	bSentJoinRequest = TRUE;
+#if UE3_RETAIL_TD
+	NetDriver->ServerConnection->GetControlChannel()->SendControlText(TEXT("JOIN"));
+	NetDriver->ServerConnection->FlushNet();
+#else
 	FNetControlMessage<NMT_Join>::Send(NetDriver->ServerConnection);
 	
 	// Let server know that this client is now listening for new peer connections, has to occur after Net Id is sent
@@ -868,6 +987,7 @@ void UNetPendingLevel::SendJoin()
 	}
 
 	NetDriver->ServerConnection->FlushNet(TRUE);
+#endif
 }
 IMPLEMENT_CLASS(UNetPendingLevel);
 

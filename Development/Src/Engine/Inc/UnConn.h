@@ -176,7 +176,11 @@ class UNetConnection : public UPlayer
 	UBOOL			InternalAck;			// Internally ack all packets, for 100% reliable connections.
 	FString			Challenge;				// Server-generated challenge.
 	FString			ClientResponse;			// Client-generated response.
+#if UE3_RETAIL_TD
+	INT				UserFlags;
+#else
 	INT				ResponseId;				// Id assigned by the server for linking responses to connections upon authentication
+#endif
 	INT				NegotiatedVer;			// Negotiated version for new channels.
 	FStringNoInit	RequestURL;				// URL requested by client
 
@@ -403,11 +407,18 @@ class UNetConnection : public UPlayer
 	 * @param Bunch network data bunch received on control channel
 	 * @param Info (out) FPackageInfo that receives the parsed data
 	 */
+#if UE3_RETAIL_TD
+	void ParsePackageInfo(const TCHAR* Text, FPackageInfo& Info);
+#else
 	void ParsePackageInfo(FInBunch& Bunch, FPackageInfo& Info);
+#endif
 	/** sends text describing the given package info to the client via the control channel
 	 * @note: parameter lacks const due to FArchive/FOutBunch interface; it won't be modified
 	 */
 	void SendPackageInfo(FPackageInfo& Info);
+	void SendPackageGeneration(const FGuid& Guid, INT Generation);
+	void SendControlFailure(const FString& Error);
+	void SendPlayerControllerSwap(INT ChildIndex);
 	/** adds a package to this connection's PackageMap and synchronizes it with the client
 	 * @param Package the package to add
 	 */

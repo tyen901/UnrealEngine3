@@ -165,6 +165,9 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_sources(RetailCore PRIVATE ${retained_core_sources})
     target_link_libraries(RetailCore PRIVATE crypt32 dbghelp iphlpapi ole32 oleaut32 psapi shell32 winmm)
     target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
+    if(UE3_BUILD_RETAIL_RUNTIME)
+        target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_TD=1)
+    endif()
     set_property(SOURCE "${ue3_core}/Src/UnCoreNative.cpp" "${ue3_core}/Src/UnClass.cpp" "${ue3_core}/Src/UnCorSc.cpp" "${ue3_core}/Src/UHelpCommandlet.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS FINAL_RELEASE=0)
     set_property(SOURCE ${retained_core_sources} APPEND PROPERTY INCLUDE_DIRECTORIES
@@ -645,6 +648,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnChan.cpp"
         "${stock_ue3}/Engine/Src/UnConn.cpp"
         "${stock_ue3}/Engine/Src/UnNetDrv.cpp"
+        "${stock_ue3}/Engine/Src/UnPenLev.cpp"
         "${stock_ue3}/Engine/Src/UnCheckpoint.cpp"
         "${stock_ue3}/Engine/Src/UnConsoleSupportContainer.cpp"
         "${stock_ue3}/Engine/Src/UnController.cpp"
@@ -897,7 +901,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     ue3_add_win32_import_library(RetailXInput "${ue3_source}/WinDrv/Src/XInput1_3.def")
     ue3_add_win32_import_library(RetailD3DXMath
         "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/DirectX9/d3dx10_35.def")
-    target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
+    target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)
         set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp" "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp" "${stock_ue3}/Engine/Src/UnModelRender.cpp" "${stock_ue3}/Engine/Src/UnLOI.cpp"

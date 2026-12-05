@@ -21,7 +21,9 @@ public:
 	// Variables.
 	class UNetDriver*		NetDriver;
 	class UDemoRecDriver*	DemoRecDriver;
+#if !UE3_RETAIL_TD
 	class UNetDriver*		PeerNetDriver;
+#endif
 	UBOOL					bSuccessfullyConnected;
 	UBOOL					bSentJoinRequest;
 	INT						FilesNeeded;
@@ -32,7 +34,9 @@ public:
 	UPendingLevel() 
 		: NetDriver(NULL)
 		, DemoRecDriver(NULL)
+#if !UE3_RETAIL_TD
 		, PeerNetDriver(NULL)
+#endif
 		, bSuccessfullyConnected(FALSE)
 		, bSentJoinRequest(FALSE)
 		, FilesNeeded(0)
@@ -49,7 +53,9 @@ public:
 		UClass* TheClass = GetClass();
 		TheClass->EmitObjectReference( STRUCT_OFFSET( UPendingLevel, NetDriver ) );
 		TheClass->EmitObjectReference( STRUCT_OFFSET( UPendingLevel, DemoRecDriver ) );
+#if !UE3_RETAIL_TD
 		TheClass->EmitObjectReference( STRUCT_OFFSET( UPendingLevel, PeerNetDriver ) );
+#endif
 	}
 
 	// UObject interface.
@@ -58,7 +64,9 @@ public:
 	{
 		NetDriver = NULL;
 		DemoRecDriver = NULL;
+#if !UE3_RETAIL_TD
 		PeerNetDriver = NULL;
+#endif
 		
 		Super::FinishDestroy();
 	}
@@ -91,10 +99,15 @@ class UNetPendingLevel : public UPendingLevel
 	void NotifyAcceptedConnection( class UNetConnection* Connection );
 	UBOOL NotifyAcceptingChannel( class UChannel* Channel );
 	UWorld* NotifyGetWorld();
+#if UE3_RETAIL_TD
+	void NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text) override;
+#else
 	virtual void NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch);
+#endif
 	void NotifyReceivedFile( UNetConnection* Connection, INT PackageIndex, const TCHAR* Error, UBOOL Skipped );
 	UBOOL NotifySendingFile( UNetConnection* Connection, FGuid Guid );
 	void NotifyProgress( EProgressMessageType MessageType, const FString& Title, const FString& Message );
+#if !UE3_RETAIL_TD
 	/**
 	 * Determine if peer connections are currently being accepted
 	 *
@@ -115,6 +128,7 @@ class UNetPendingLevel : public UPendingLevel
 	 * @param Bunch bunch containing the data for the message type read from the connection
 	 */
 	virtual void NotifyPeerControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch);
+#endif
 
 	// UPendingLevel interface.
 	void Tick( FLOAT DeltaTime );
@@ -124,6 +138,7 @@ class UNetPendingLevel : public UPendingLevel
 
 	// UNetPendingLevel interface
 	void ReceiveNextFile( UNetConnection* Connection );
+	void RegisterRemotePackage(UNetConnection* Connection, FPackageInfo& Info);
 
 	/**
 	 * Create the peer net driver and a socket to listen for new client peer connections.

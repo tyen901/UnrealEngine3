@@ -3670,7 +3670,7 @@ void AGameInfo::RejectLogin(UPlayer* InPlayer, const FString& Error)
 			// Only send a failure message, if Error is not empty
 			if (Error.Len() > 0)
 			{
-				FNetControlMessage<NMT_Failure>::Send(RejectConn, (FString&)Error);
+				RejectConn->SendControlFailure(Error);
 			}
 
 			RejectConn->FlushNet();

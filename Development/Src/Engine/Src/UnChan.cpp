@@ -578,6 +578,22 @@ void UControlChannel::Init( UNetConnection* InConnection, INT InChannelIndex, UB
  */
 UBOOL UControlChannel::CheckEndianess(FInBunch& Bunch)
 {
+#if UE3_RETAIL_TD
+	static const ANSICHAR HelloPrefix[] = "HELLO P=";
+	const BYTE* Header = Bunch.GetData();
+	if (Bunch.GetNumBytes() < sizeof(INT) + sizeof(HelloPrefix) ||
+		appMemcmp(Header + sizeof(INT), HelloPrefix, sizeof(HelloPrefix) - 1) != 0)
+	{
+		return FALSE;
+	}
+
+	const UE3::EPlatformType Platform = UE3::EPlatformType(Header[sizeof(INT) + sizeof(HelloPrefix) - 1] - '0');
+	const UBOOL SwapBytes = appNetworkNeedsByteSwapping(Platform);
+	Bunch.SetByteSwapping(SwapBytes);
+	Connection->bNeedsByteSwapping = SwapBytes;
+	bNeedsEndianInspection = FALSE;
+	return TRUE;
+#else
 	// Assume the packet is bogus and the connection needs closing
 	UBOOL bConnectionOk = FALSE;
 	// Get pointers to the raw packet data
@@ -637,6 +653,7 @@ UBOOL UControlChannel::CheckEndianess(FInBunch& Bunch)
 	}
 
 	return bConnectionOk;
+#endif
 }
 #endif	//#if WITH_UE3_NETWORKING
 
@@ -648,17 +665,22 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 {
 	check(!Closing);
 #if UE3_RETAIL_TD
-	if (const auto* Demo = Cast<UDemoRecDriver>(Connection->Driver); Demo && Demo->GetDemoVersion() != INDEX_NONE)
+	if (bNeedsEndianInspection && !CheckEndianess(Bunch))
 	{
-		// The memory demo's notify consumes text HELLO/WELCOME without changing connection state.
-		while (!Bunch.AtEnd() && !Bunch.IsError())
-		{
-			FString Text;
-			Bunch << Text;
-		}
+		Connection->Close();
 		return;
 	}
-#endif
+
+	while (!Bunch.AtEnd() && !Bunch.IsError() && Connection != NULL && Connection->State != USOCK_Closed)
+	{
+		FString Text;
+		Bunch << Text;
+		if (!Bunch.IsError())
+		{
+			Connection->Driver->Notify->NotifyReceivedText(Connection, *Text);
+		}
+	}
+#else
 
 	// If this is a new client connection inspect the raw packet for endianess
 	if (bNeedsEndianInspection && !CheckEndianess(Bunch))
@@ -949,6 +971,7 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 			break;
 		}
 	}
+#endif
 }
 #endif	//#if WITH_UE3_NETWORKING
 

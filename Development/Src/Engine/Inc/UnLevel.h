@@ -77,7 +77,11 @@ public:
 	/** handler for messages sent through a remote connection's control channel
 	 * not required to handle the message, but if it reads any data from Bunch, it MUST read the ENTIRE data stream for that message (i.e. use FNetControlMessage<TYPE>::Receive())
 	 */
+#if UE3_RETAIL_TD
+	virtual void NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text) PURE_VIRTUAL(FNetworkNotify::NotifyReceivedText,);
+#else
 	virtual void NotifyControlMessage(UNetConnection* Connection, BYTE MessageType, class FInBunch& Bunch) PURE_VIRTUAL(FNetworkNotify::NotifyReceivedText,);
+#endif
 	virtual UBOOL NotifySendingFile( UNetConnection* Connection, FGuid GUID ) PURE_VIRTUAL(FNetworkNotify::NotifySendingFile,return FALSE;);
 	virtual void NotifyReceivedFile( UNetConnection* Connection, INT PackageIndex, const TCHAR* Error, UBOOL Skipped ) PURE_VIRTUAL(FNetworkNotify::NotifyReceivedFile,);
 	virtual void NotifyProgress( EProgressMessageType MessageType, const FString& Title, const FString& Message ) PURE_VIRTUAL(FNetworkNotify::NotifyProgress,);
