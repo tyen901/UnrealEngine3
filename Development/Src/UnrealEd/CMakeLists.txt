@@ -37,10 +37,11 @@ add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisen
 add_library(UE3PylonRecast STATIC ../Engine/Src/PylonRecast.cpp)
 target_compile_features(UE3PylonRecast PRIVATE cxx_std_20)
 target_link_libraries(UE3PylonRecast PRIVATE RecastNavigation::Recast)
-add_library(UE3SpeechSynthesis STATIC ../Engine/Src/FliteSpeech.cpp)
+find_library(sapi_library NAMES sapi REQUIRED)
+add_library(UE3SpeechSynthesis STATIC ../Engine/Src/FliteSpeech.cpp ../Engine/Src/WindowsSpeech.cpp)
 target_include_directories(UE3SpeechSynthesis PRIVATE ../Engine/Inc)
 target_compile_features(UE3SpeechSynthesis PRIVATE cxx_std_17)
-target_link_libraries(UE3SpeechSynthesis PRIVATE UE3Flite)
+target_link_libraries(UE3SpeechSynthesis PRIVATE UE3Flite "${sapi_library}" ole32)
 get_target_property(wx_libraries UE3WxWidgets INTERFACE_LINK_LIBRARIES)
 get_target_property(wx_dlls UE3WxWidgets UE3_RUNTIME_DLLS)
 get_target_property(d3dx_libraries UE3D3DX INTERFACE_LINK_LIBRARIES)
@@ -81,6 +82,7 @@ $<TARGET_FILE:UE3PylonRecast>
 $<TARGET_FILE:RecastNavigation::Recast>
 $<TARGET_FILE:UE3SpeechSynthesis>
 $<TARGET_FILE:UE3Flite>
+${sapi_library}
 $<JOIN:${wx_libraries},\n>
 $<TARGET_FILE:UE3FCollada>
 $<TARGET_FILE:LibXml2>

@@ -4269,26 +4269,59 @@ EFliteVoice GetSpeechVoice(ETTSSpeaker Speaker)
 
 void FTextToSpeech::Init()
 {
-	UE3::Audio::InitializeFlite();
 	const FString Language = appGetLanguageExt();
+	struct FSpeechLocale { const TCHAR* Extension; const wchar_t* Locale; };
+	static const FSpeechLocale Locales[] = {
+		{TEXT("FRA"), L"fr-FR"}, {TEXT("DEU"), L"de-DE"}, {TEXT("ESN"), L"es-ES"},
+		{TEXT("ESM"), L"es-MX"}, {TEXT("ITA"), L"it-IT"}
+	};
+	VoiceLocale = nullptr;
+	for (const FSpeechLocale& Entry : Locales)
+	{
+		if (appStricmp(*Language, Entry.Extension) == 0)
+		{
+			VoiceLocale = Entry.Locale;
+			return;
+		}
+	}
+	UE3::Audio::InitializeFlite();
 	if (appStricmp(*Language, TEXT("INT")) != 0)
 	{
-		debugf(NAME_Init, TEXT("Text-to-speech uses English voice models for %s."), *Language);
+		debugf(NAME_Init, TEXT("No speech locale for %s; using English."), *Language);
 	}
-
 }
 
 void FTextToSpeech::CreatePCMData(USoundNodeWave* Wave)
 {
 	using namespace UE3::Audio;
-	const FTCHARToUTF8 Text(*Wave->SpokenText);
 	const FSpeechPCMTarget Target{
 		Wave->RawPCMData, Wave->RawPCMDataSize,
 		Wave->NumChannels, Wave->SampleRate, Wave->Duration
 	};
-	if (CreatePCMData(Text, GetSpeechVoice(static_cast<ETTSSpeaker>(Wave->TTSSpeaker)), Target,
-		[](std::size_t Size) { return appMalloc(Size); },
-		[](void* Data) { appFree(Data); }))
+	const EFliteVoice Voice = GetSpeechVoice(static_cast<ETTSSpeaker>(Wave->TTSSpeaker));
+	const auto Allocate = [](std::size_t Size) { return appMalloc(Size); };
+	const auto Free = [](void* Data) { appFree(Data); };
+	if (VoiceLocale)
+	{
+#if defined(_WIN32) && !XBOX
+		switch (SynthesizeWindowsSpeech(VoiceLocale, *Wave->SpokenText, Voice == EFliteVoice::Slt, Target, Allocate, Free))
+		{
+		case ESpeechResult::Synthesized:
+			Wave->bDynamicResource = TRUE;
+			return;
+		case ESpeechResult::Failed:
+			warnf(NAME_Warning, TEXT("Speech synthesis failed for %s."), *Wave->GetPathName());
+			return;
+		case ESpeechResult::NoVoice:
+			break;
+		}
+#endif
+		debugf(NAME_Init, TEXT("No installed speech voice for %s; using English."), *appGetLanguageExt());
+		VoiceLocale = nullptr;
+	}
+
+	const FTCHARToUTF8 Text(*Wave->SpokenText);
+	if (CreatePCMData(Text, Voice, Target, Allocate, Free))
 	{
 		Wave->bDynamicResource = TRUE;
 	}

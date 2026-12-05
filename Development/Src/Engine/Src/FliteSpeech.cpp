@@ -25,7 +25,6 @@ namespace UE3::Audio
 {
 namespace
 {
-constexpr int SpeechSampleRate = 11025;
 constexpr int SpeechChannels = 1;
 
 struct FFliteVoices
@@ -59,6 +58,32 @@ void InitializeFlite()
 	(void)GetVoices();
 }
 
+bool CopySpeechPCM(const std::int16_t* Samples, int SampleCount, FSpeechPCMTarget Target,
+	FSpeechAllocate Allocate, FSpeechFree Free)
+{
+	if (!Samples || SampleCount <= 0 || SampleCount > (std::numeric_limits<int>::max)() / int(sizeof(*Samples)))
+	{
+		return false;
+	}
+	const int ByteCount = SampleCount * sizeof(*Samples);
+	auto* Data = static_cast<std::uint8_t*>(Allocate(ByteCount));
+	if (!Data)
+	{
+		return false;
+	}
+
+	std::memcpy(Data, Samples, ByteCount);
+	if (Target.Data)
+	{
+		Free(Target.Data);
+	}
+	Target.Data = Data;
+	Target.ByteCount = ByteCount;
+	Target.NumChannels = SpeechChannels;
+	Target.SampleRate = SpeechSampleRate;
+	Target.Duration = static_cast<float>(SampleCount) / SpeechSampleRate;
+	return true;
+}
 }
 
 bool FTextToSpeech::CreatePCMData(const char* Text, UE3::Audio::EFliteVoice Voice, UE3::Audio::FSpeechPCMTarget Target,
@@ -73,6 +98,10 @@ bool FTextToSpeech::CreatePCMData(const char* Text, UE3::Audio::EFliteVoice Voic
 
 	const auto& Voices = GetVoices().Voices;
 	auto* SelectedVoice = Voices[static_cast<std::size_t>(Voice)].get();
+	if (!SelectedVoice)
+	{
+		return false;
+	}
 	std::unique_ptr<cst_wave, decltype(&delete_wave)> Speech(flite_text_to_wave(Text, SelectedVoice), delete_wave);
 	if (!Speech || Speech->num_channels != SpeechChannels || Speech->sample_rate <= 0 || Speech->num_samples <= 0)
 	{
@@ -80,29 +109,5 @@ bool FTextToSpeech::CreatePCMData(const char* Text, UE3::Audio::EFliteVoice Voic
 	}
 
 	cst_wave_resample(Speech.get(), SpeechSampleRate);
-	constexpr int BytesPerSample = sizeof(std::int16_t);
-	if (!Speech->samples || Speech->num_samples <= 0 || Speech->sample_rate != SpeechSampleRate ||
-		Speech->num_samples > (std::numeric_limits<int>::max)() / BytesPerSample)
-	{
-		return false;
-	}
-
-	const int ByteCount = Speech->num_samples * BytesPerSample;
-	auto* Data = static_cast<std::uint8_t*>(Allocate(static_cast<std::size_t>(ByteCount)));
-	if (!Data)
-	{
-		return false;
-	}
-
-	std::memcpy(Data, Speech->samples, ByteCount);
-	if (Target.Data)
-	{
-		Free(Target.Data);
-	}
-	Target.Data = Data;
-	Target.ByteCount = ByteCount;
-	Target.NumChannels = SpeechChannels;
-	Target.SampleRate = SpeechSampleRate;
-	Target.Duration = static_cast<float>(Speech->num_samples) / SpeechSampleRate;
-	return true;
+	return Speech->sample_rate == SpeechSampleRate && CopySpeechPCM(Speech->samples, Speech->num_samples, Target, Allocate, Free);
 }
