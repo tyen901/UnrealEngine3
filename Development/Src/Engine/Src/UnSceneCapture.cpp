@@ -14,6 +14,8 @@
 #include "UnCoreNative.h"
 
 IMPLEMENT_CLASS(USceneCaptureComponent);
+IMPLEMENT_CLASS(USceneCapture2DComponent);
+IMPLEMENT_CLASS(ASceneCapture2DActor);
 IMPLEMENT_CLASS(USceneCaptureCharacterComponent);
 IMPLEMENT_CLASS(USceneCaptureReflectComponent);
 IMPLEMENT_CLASS(USceneCapturePortalComponent);
@@ -23,6 +25,11 @@ IMPLEMENT_CLASS(ASceneCapturePortalActor);
 
 static_assert(sizeof(FSceneCaptureProbe) == 0x40);
 static_assert(sizeof(USceneCaptureComponent) == 0x80);
+static_assert(sizeof(USceneCapture2DComponent) == 0x120);
+static_assert(offsetof(USceneCapture2DComponent, TextureTarget) == 0x80);
+static_assert(offsetof(USceneCapture2DComponent, ViewMatrix) == 0xa0);
+static_assert(offsetof(USceneCapture2DComponent, ProjMatrix) == 0xe0);
+static_assert(sizeof(ASceneCapture2DActor) == 0x1c8);
 static_assert(sizeof(USceneCaptureReflectComponent) == 0x90);
 static_assert(offsetof(USceneCaptureReflectComponent, FarCullingDistance) == 0x88);
 static_assert(sizeof(USceneCapturePortalComponent) == 0x8c);
@@ -482,7 +489,9 @@ UBOOL USceneCaptureCharacterComponent::IsValidComponent() const
 	return GEngine && GEngine->bCaptureCharacterLighting && Super::IsValidComponent();
 }
 
-void USceneCaptureCharacterComponent::ClampCaptureParameters()
+namespace
+{
+void Clamp2DProjectionParameters(FLOAT& NearPlane, FLOAT& FarPlane, FLOAT& FieldOfView)
 {
 	NearPlane = Max(NearPlane, 1.0f);
 	if (FarPlane > 0.0f)
@@ -490,6 +499,12 @@ void USceneCaptureCharacterComponent::ClampCaptureParameters()
 		FarPlane = Clamp(FarPlane, NearPlane, FLT_MAX);
 	}
 	FieldOfView = Clamp(FieldOfView, 1.0f, 179.0f);
+}
+}
+
+void USceneCaptureCharacterComponent::ClampCaptureParameters()
+{
+	Clamp2DProjectionParameters(NearPlane, FarPlane, FieldOfView);
 }
 
 void USceneCaptureCharacterComponent::Attach()
@@ -517,19 +532,132 @@ void USceneCaptureCharacterComponent::SetParentToWorld(const FMatrix& ParentToWo
 	Super::SetParentToWorld(ParentToWorld);
 }
 
-void USceneCaptureCharacterComponent::UpdateProjection()
+namespace
 {
-	if (!bUpdateMatrices)
-	{
-		return;
-	}
+FMatrix MakeCapturePerspective(UTextureRenderTarget2D* TextureTarget, FLOAT FieldOfView, FLOAT NearPlane, FLOAT FarPlane)
+{
 	const FLOAT Width = TextureTarget ? TextureTarget->GetSurfaceWidth() : GSceneRenderTargets.GetBufferSizeX();
 	const FLOAT Height = TextureTarget ? TextureTarget->GetSurfaceHeight() : GSceneRenderTargets.GetBufferSizeY();
 	const FLOAT InvTangent = 1.0f / appTan(FieldOfView * (PI / 360.0f));
 	const FLOAT DepthScale = FarPlane > 0.0f ? FarPlane / (FarPlane - NearPlane) : 0.999f;
-	ProjMatrix = FMatrix(
-		FPlane(InvTangent, 0, 0, 0), FPlane(0, InvTangent * Width / Height, 0, 0),
+	return FMatrix(FPlane(InvTangent, 0, 0, 0), FPlane(0, InvTangent / Height * Width, 0, 0),
 		FPlane(0, 0, DepthScale, 1), FPlane(0, 0, -NearPlane * DepthScale, 0));
+}
+
+class FSceneCaptureProbe2D : public FSceneCaptureProbe
+{
+public:
+	explicit FSceneCaptureProbe2D(USceneCapture2DComponent& Capture)
+		: FSceneCaptureProbe(Capture.GetOwner(), Capture.TextureTarget, Capture.GetSceneShowFlags(),
+			FLinearColor(Capture.ClearColor), Capture.FrameRate, Capture.PostProcess, GetCaptureViewState(Capture),
+			Capture.bSkipUpdateIfOwnerOccluded, Capture.MaxUpdateDist, Capture.MaxStreamingUpdateDist),
+		  View(Capture.ViewMatrix), Projection(Capture.ProjMatrix) {}
+
+	void CaptureScene(FSceneRenderer* Main) override
+	{
+		FTextureRenderTargetResource* Target = TextureTarget ? TextureTarget->GetRenderTargetResource() : NULL;
+		const FSceneViewFamily& Parent = Main->ViewFamily;
+		if (!Target || !Parent.Views.Num() || !UpdateRequired(Parent))
+		{
+			return;
+		}
+		LastCaptureTime = Parent.CurrentWorldTime;
+		FSceneViewFamilyContext Family(Target, Main->Scene, ShowFlags, Parent.CurrentWorldTime,
+			Parent.DeltaWorldTime, Parent.CurrentRealTime);
+		Family.Views.AddItem(new FSceneView(&Family, ViewState, INDEX_NONE, &Parent, NULL, ViewActor,
+			PostProcess, NULL, NULL, 0, 0, Target->GetSizeX(), Target->GetSizeY(), View, Projection,
+			BackgroundColor, FLinearColor(0, 0, 0, 0), FLinearColor::White, TArray<FPrimitiveSceneInfo*>(),
+			1.0f, 0.0f, FALSE, FALSE));
+		FSceneRenderer Renderer(&Family, NULL, Main->CanvasTransform, FALSE, FALSE);
+		Renderer.Render();
+		RHICopyToResolveTarget(Target->GetRenderTargetSurface(), FALSE, FResolveParams());
+	}
+private:
+	FMatrix View;
+	FMatrix Projection;
+};
+static_assert(sizeof(FSceneCaptureProbe2D) == 0xc0);
+
+const Native* FindSceneCapture2DNative(const TCHAR* Name)
+{
+	static const Native SetView = static_cast<Native>(&USceneCapture2DComponent::execSetView);
+	static const Native SetParameters = static_cast<Native>(&USceneCapture2DComponent::execSetCaptureParameters);
+	if (!appStrcmp(Name, TEXT("intUSceneCapture2DComponentexecSetView"))) return &SetView;
+	if (!appStrcmp(Name, TEXT("intUSceneCapture2DComponentexecSetCaptureParameters"))) return &SetParameters;
+	return NULL;
+}
+}
+
+void InitializeRetailSceneCapture2DComponentRegistrant(INT& Lookup)
+{
+	USceneCapture2DComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindSceneCapture2DNative);
+}
+
+void USceneCapture2DComponent::Attach()
+{
+	Clamp2DProjectionParameters(NearPlane, FarPlane, FieldOfView);
+	Super::Attach();
+}
+
+void USceneCapture2DComponent::SetParentToWorld(const FMatrix& ParentToWorld)
+{
+	if (bUpdateMatrices)
+	{
+		ViewMatrix = ParentToWorld.Inverse() * CaptureAxisPermutation();
+	}
+	Super::SetParentToWorld(ParentToWorld);
+}
+
+void USceneCapture2DComponent::SetView(FVector Location, FRotator Rotation)
+{
+	ViewMatrix = FRotationTranslationMatrix(Rotation, Location).Inverse() * CaptureAxisPermutation();
+	bNeedsSceneUpdate = TRUE;
+}
+
+void USceneCapture2DComponent::UpdateProjMatrix()
+{
+	if (bUpdateMatrices)
+	{
+		ProjMatrix = MakeCapturePerspective(TextureTarget, FieldOfView, NearPlane, FarPlane);
+	}
+}
+
+void USceneCapture2DComponent::execSetCaptureParameters(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT_OPTX(UTextureRenderTarget2D, NewTextureTarget, TextureTarget);
+	P_GET_FLOAT_OPTX(NewFOV, FieldOfView);
+	P_GET_FLOAT_OPTX(NewNearPlane, NearPlane);
+	P_GET_FLOAT_OPTX(NewFarPlane, FarPlane);
+	P_FINISH;
+	TextureTarget = NewTextureTarget;
+	FieldOfView = NewFOV;
+	NearPlane = NewNearPlane;
+	FarPlane = NewFarPlane;
+	Clamp2DProjectionParameters(NearPlane, FarPlane, FieldOfView);
+	const UBOOL WasUpdating = bUpdateMatrices;
+	bUpdateMatrices = TRUE;
+	UpdateProjMatrix();
+	bUpdateMatrices = WasUpdating;
+	if (ASceneCaptureActor* Actor = Cast<ASceneCaptureActor>(GetOwner()))
+	{
+		Actor->SyncComponents();
+	}
+	bNeedsSceneUpdate = TRUE;
+}
+
+FSceneCaptureProbe* USceneCapture2DComponent::CreateSceneCaptureProbe()
+{
+	UpdateProjMatrix();
+	return new FSceneCaptureProbe2D(*this);
+}
+
+void USceneCaptureCharacterComponent::UpdateProjection()
+{
+	if (bUpdateMatrices)
+	{
+		ProjMatrix = MakeCapturePerspective(TextureTarget, FieldOfView, NearPlane, FarPlane);
+	}
 }
 
 void USceneCaptureCharacterComponent::execSetView(FFrame& Stack, RESULT_DECL)
@@ -2518,33 +2646,6 @@ ASceneCapture2DActor
 /**
  * Sync updated properties
  */
-void ASceneCapture2DActor::SyncComponents()
-{
-	USceneCapture2DComponent* SceneCapture2D = Cast<USceneCapture2DComponent>(SceneCapture);
-
-	// update the draw frustum component to match the scene capture settings
-	if( DrawFrustum &&
-		SceneCapture2D )
-	{
-		//@r2t todo - texture on near plane doesn't display ATM
-		// set texture to display on near plane
-        DrawFrustum->Texture = SceneCapture2D->TextureTarget;
-		// FOV
-		DrawFrustum->FrustumAngle = SceneCapture2D->FieldOfView;
-        // near/far plane
-		const FLOAT MIN_NEAR_DIST = 50.f;
-		const FLOAT MIN_FAR_DIST = 200.f;
-		DrawFrustum->FrustumStartDist = Max( SceneCapture2D->NearPlane, MIN_NEAR_DIST );
-		DrawFrustum->FrustumEndDist = Max( SceneCapture2D->FarPlane, MIN_FAR_DIST );
-		// update aspect ratio
-		if( SceneCapture2D->TextureTarget )
-		{
-			FLOAT fAspect = (FLOAT)SceneCapture2D->TextureTarget->SizeX / (FLOAT)SceneCapture2D->TextureTarget->SizeY;
-			DrawFrustum->FrustumAspectRatio = fAspect;
-		}
-	}
-}
-
 /*-----------------------------------------------------------------------------
 ASceneCaptureCubeMapActor
 -----------------------------------------------------------------------------*/
@@ -2866,7 +2967,35 @@ namespace UE3::RetailEngine
 {
 UClass* StaticClassSceneCaptureReflectComponent() { return USceneCaptureReflectComponent::StaticClass(); }
 UClass* StaticClassSceneCaptureActor() { return ASceneCaptureActor::StaticClass(); }
+UClass* StaticClassSceneCapture2DActor() { return ASceneCapture2DActor::StaticClass(); }
 UClass* StaticClassSceneCaptureReflectActor() { return ASceneCaptureReflectActor::StaticClass(); }
 UClass* StaticClassSceneCapturePortalActor() { return ASceneCapturePortalActor::StaticClass(); }
 }
 #endif
+
+void ASceneCapture2DActor::SyncComponents()
+{
+	USceneCapture2DComponent* SceneCapture2D = Cast<USceneCapture2DComponent>(SceneCapture);
+
+	// update the draw frustum component to match the scene capture settings
+	if( DrawFrustum &&
+		SceneCapture2D )
+	{
+		//@r2t todo - texture on near plane doesn't display ATM
+		// set texture to display on near plane
+        DrawFrustum->Texture = SceneCapture2D->TextureTarget;
+		// FOV
+		DrawFrustum->FrustumAngle = SceneCapture2D->FieldOfView;
+        // near/far plane
+		const FLOAT MIN_NEAR_DIST = 50.f;
+		const FLOAT MIN_FAR_DIST = 200.f;
+		DrawFrustum->FrustumStartDist = Max( SceneCapture2D->NearPlane, MIN_NEAR_DIST );
+		DrawFrustum->FrustumEndDist = Max( SceneCapture2D->FarPlane, MIN_FAR_DIST );
+		// update aspect ratio
+		if( SceneCapture2D->TextureTarget )
+		{
+			FLOAT fAspect = (FLOAT)SceneCapture2D->TextureTarget->SizeX / (FLOAT)SceneCapture2D->TextureTarget->SizeY;
+			DrawFrustum->FrustumAspectRatio = fAspect;
+		}
+	}
+}
