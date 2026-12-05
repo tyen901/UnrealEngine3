@@ -7,6 +7,54 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "UnTerrain.h"
 #include "UnCollision.h"
 
+void ATerrain::InitRBPhys()
+{
+	if (!GWorld->RBPhysScene)
+	{
+		return;
+	}
+
+	check(Physics != PHYS_RigidBody);
+	for (INT ComponentIndex = 0; ComponentIndex < TerrainComponents.Num(); ++ComponentIndex)
+	{
+		UTerrainComponent* Component = TerrainComponents(ComponentIndex);
+		if (Component && Component->IsAttached())
+		{
+			check(Component->GetOwner() == this);
+			Component->InitComponentRBPhys(TRUE);
+		}
+	}
+
+	for (INT LayerIndex = 0; LayerIndex < DecoLayers.Num(); ++LayerIndex)
+	{
+		FTerrainDecoLayer& Layer = DecoLayers(LayerIndex);
+		for (INT DecorationIndex = 0; DecorationIndex < Layer.Decorations.Num(); ++DecorationIndex)
+		{
+			FTerrainDecoration& Decoration = Layer.Decorations(DecorationIndex);
+			for (INT InstanceIndex = 0; InstanceIndex < Decoration.Instances.Num(); ++InstanceIndex)
+			{
+				UPrimitiveComponent* Component = Decoration.Instances(InstanceIndex).Component;
+				if (Component && Component->IsAttached())
+				{
+					Component->InitComponentRBPhys(TRUE);
+				}
+			}
+		}
+	}
+}
+
+void ATerrain::TermRBPhys(FRBPhysScene* Scene)
+{
+	for (INT ComponentIndex = 0; ComponentIndex < TerrainComponents.Num(); ++ComponentIndex)
+	{
+		UTerrainComponent* Component = TerrainComponents(ComponentIndex);
+		if (Component)
+		{
+			Component->TermComponentRBPhys(Scene);
+		}
+	}
+}
+
 /**
 * Uses the kDOP code to determine whether a point with extent encroaches
 */

@@ -5949,7 +5949,11 @@ namespace
 			::Clamp<SHORT>(appRound(NormalizedHeight * 32767.f), -32766, 32766),
 			!Terrain.IsTerrainQuadVisible(X - (X % Terrain.MaxTesselationLevel),
 				Y - (Y % Terrain.MaxTesselationLevel)),
+#if UE3_RETAIL_TD
+			TRUE
+#else
 			!Terrain.IsTerrainQuadFlipped(X, Y)
+#endif
 		};
 		return Sample;
 	}

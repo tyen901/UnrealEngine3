@@ -162,7 +162,7 @@ void UUIAction_GetCellValue::Activated()
 				const INT ElementIndex = CollectionIndex != INDEX_NONE ? CollectionIndex :
 					(List->Items.IsValidIndex(List->Index) ? List->Items(List->Index) : INDEX_NONE);
 				bFound = List->DataProvider.GetObject() &&
-					TryReadCell(List->DataSource, List->DataProvider.GetInterface(), ElementIndex);
+					TryReadCell(List->DataSource, static_cast<IUIListElementProvider*>(List->DataProvider.GetInterface()), ElementIndex);
 				break;
 			}
 		}
