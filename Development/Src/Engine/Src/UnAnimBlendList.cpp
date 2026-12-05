@@ -179,3 +179,10 @@ FString UAnimNodeBlendBySpeed::GetSliderDrawValue(INT)
 	return FString::Printf(TEXT("%3.2f"), Speed);
 }
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassAnimNodeBlendBySpeed() { return UAnimNodeBlendBySpeed::StaticClass(); }
+}
+#endif

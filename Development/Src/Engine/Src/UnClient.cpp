@@ -1477,3 +1477,10 @@ static_assert(offsetof(UClient, ButtonRepeatDelay) == 0x50);
 #pragma clang diagnostic pop
 #endif
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassClient() { return UClient::StaticClass(); }
+}
+#endif

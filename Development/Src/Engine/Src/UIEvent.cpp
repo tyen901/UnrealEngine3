@@ -371,3 +371,10 @@ void InitializeRetailUIEventRegistrant(INT& Lookup)
 	RegisterRetailNativeLookupProvider(Lookup, FindUIEventNative);
 }
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIEvent_ProcessInput() { return UUIEvent_ProcessInput::StaticClass(); }
+}
+#endif

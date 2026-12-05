@@ -2664,3 +2664,15 @@ UBOOL UGoal_Null::EvaluateGoal(ANavigationPoint*& PossibleGoal, APawn* Pawn)
 	return FALSE;
 }
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassDynamicAnchor() { return ADynamicAnchor::StaticClass(); }
+UClass* StaticClassPathConstraint() { return UPathConstraint::StaticClass(); }
+UClass* StaticClassPath_TowardGoal() { return UPath_TowardGoal::StaticClass(); }
+UClass* StaticClassPath_AlongLine() { return UPath_AlongLine::StaticClass(); }
+UClass* StaticClassPathGoalEvaluator() { return UPathGoalEvaluator::StaticClass(); }
+UClass* StaticClassGoal_AtActor() { return UGoal_AtActor::StaticClass(); }
+}
+#endif

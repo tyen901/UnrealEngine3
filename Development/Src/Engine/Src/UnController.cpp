@@ -3834,5 +3834,9 @@ void UCheatManager::GetAnalyticsUserId()
 	debugf(TEXT("Analytics UserId is:%s"),*UPlatformInterfaceBase::GetAnalyticEventsInterfaceSingleton()->UserId);
 }
 
-
-
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassAIController() { return AAIController::StaticClass(); }
+}
+#endif

@@ -1548,3 +1548,10 @@ void InitializeRetailUIObjectRegistrant(INT& Lookup)
 	RegisterRetailNativeLookupProvider(Lookup, FindUIObjectNative);
 }
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIPrefab() { return UUIPrefab::StaticClass(); }
+}
+#endif

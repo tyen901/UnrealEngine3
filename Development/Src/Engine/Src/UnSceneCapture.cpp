@@ -2861,3 +2861,12 @@ void ASceneCapturePortalActor::SyncComponents()
 	}
 }
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSceneCaptureReflectComponent() { return USceneCaptureReflectComponent::StaticClass(); }
+UClass* StaticClassSceneCaptureActor() { return ASceneCaptureActor::StaticClass(); }
+UClass* StaticClassSceneCaptureReflectActor() { return ASceneCaptureReflectActor::StaticClass(); }
+UClass* StaticClassSceneCapturePortalActor() { return ASceneCapturePortalActor::StaticClass(); }
+}
+#endif

@@ -2439,3 +2439,10 @@ void UUIScreenObject::execIsPressed(FFrame& Stack, RESULT_DECL)
 }
 
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIScreenObject() { return UUIScreenObject::StaticClass(); }
+}
+#endif

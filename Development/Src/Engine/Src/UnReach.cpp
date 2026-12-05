@@ -1056,3 +1056,11 @@ FVector USwatTurnReachSpec::GetForcedPathSize( ANavigationPoint* Start, ANavigat
 	return Super::GetForcedPathSize( Start, End, Scout );
 }
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassForcedReachSpec() { return UForcedReachSpec::StaticClass(); }
+UClass* StaticClassSlotToSlotReachSpec() { return USlotToSlotReachSpec::StaticClass(); }
+UClass* StaticClassSwatTurnReachSpec() { return USwatTurnReachSpec::StaticClass(); }
+}
+#endif

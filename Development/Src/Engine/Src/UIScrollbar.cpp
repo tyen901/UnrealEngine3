@@ -604,3 +604,11 @@ void InitializeRetailUIScrollbarRegistrant(INT& Lookup)
 }
 
 #endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIScrollbarButton() { return UUIScrollbarButton::StaticClass(); }
+UClass* StaticClassUIScrollbarMarkerButton() { return UUIScrollbarMarkerButton::StaticClass(); }
+}
+#endif

@@ -449,3 +449,10 @@ FLOAT UMultiFont::GetScalingFactor(FLOAT HeightTest) const
 
 	return Super::GetScalingFactor(HeightTest);
 }
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassFontImportOptions() { return UFontImportOptions::StaticClass(); }
+}
+#endif

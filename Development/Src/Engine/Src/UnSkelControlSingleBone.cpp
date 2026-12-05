@@ -178,3 +178,10 @@ void USkelControlSingleBone::HandleWidgetDrag(INT WidgetIndex, const FVector& Dr
 	check(WidgetIndex == 0);
 	BoneTranslation += DragVec;
 }
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSkelControlSingleBone() { return USkelControlSingleBone::StaticClass(); }
+}
+#endif

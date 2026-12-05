@@ -31,3 +31,10 @@ UBOOL UCurveEdPresetCurve::StoreCurvePoints(INT CurveIndex, FCurveEdInterface* D
 
 	return TRUE;
 }
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassCurveEdPresetCurve() { return UCurveEdPresetCurve::StaticClass(); }
+}
+#endif
