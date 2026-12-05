@@ -4085,7 +4085,7 @@ namespace ThumbnailTools
 		}
 
 		ENQUEUE_UNIQUE_RENDER_COMMAND(
-			BeginCommand,
+			EndThumbnailSceneCommand,
 		{
 			RHIEndScene();
 		});
