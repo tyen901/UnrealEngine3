@@ -845,6 +845,7 @@ void UPrimitiveComponent::execAddImpulse( FFrame& Stack, RESULT_DECL )
 }
 IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execAddImpulse);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UStaticMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName BoneName, UBOOL bVelChange)
 {
 #if WITH_NOVODEX
@@ -860,7 +861,9 @@ void UStaticMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName B
 	}
 #endif // WITH_NOVODEX
 }
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UStaticMeshComponent::AddRadialImpulse(const FVector& Origin, FLOAT Radius, FLOAT Strength, BYTE Falloff, UBOOL bVelChange)
 {
 	if(bIgnoreRadialImpulse)
@@ -881,6 +884,7 @@ void UStaticMeshComponent::AddRadialImpulse(const FVector& Origin, FLOAT Radius,
 	}
 #endif // WITH_NOVODEX
 }
+#endif
 
 void UPrimitiveComponent::AddRadialImpulse(const FVector& Origin, FLOAT Radius, FLOAT Strength, BYTE Falloff, UBOOL bVelChange)
 {
@@ -941,6 +945,7 @@ void UPrimitiveComponent::AddRadialForce(const FVector& Origin, FLOAT Radius, FL
 #endif // WITH_NOVODEX
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UStaticMeshComponent::AddRadialForce(const FVector& Origin, FLOAT Radius, FLOAT Strength, BYTE Falloff)
 {
 	if(bIgnoreRadialForce)
@@ -961,6 +966,7 @@ void UStaticMeshComponent::AddRadialForce(const FVector& Origin, FLOAT Radius, F
 	}
 #endif // WITH_NOVODEX
 }
+#endif
 
 void UPrimitiveComponent::execAddRadialForce( FFrame& Stack, RESULT_DECL )
 {
@@ -2491,14 +2497,18 @@ void USkeletalMeshComponent::UpdateFixedClothVerts()
 	||	!MeshObject 
 	||	PredictedLODLevel > 0 
 	||	bAttachClothVertsToBaseBody
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Only perform work if we're moving/ animating or doing it for the first frame.
-	||	(bUpdatedFixedClothVerts && bIsClothOnStaticObject) )
+	||	(bUpdatedFixedClothVerts && bIsClothOnStaticObject)
+#endif
+	)
 	{
 		return;
 	}
 
 	NxCloth* nCloth = (NxCloth*)ClothSim;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	INT StartVert = 0;
 	TArray<NxVec3> AnimatedPos;
 
@@ -2511,9 +2521,13 @@ void USkeletalMeshComponent::UpdateFixedClothVerts()
 	{
 		StartVert = SkeletalMesh->NumFreeClothVerts;
 	}
+#endif
 
 	// All the verts from NumFreeClothVerts to the end should be 'fixed'.
 	check(SkeletalMesh->NumFreeClothVerts <= SkeletalMesh->ClothToGraphicsVertMap.Num());
+	#if UE3_RETAIL_NATIVE_LOOKUP
+	const INT StartVert = SkeletalMesh->NumFreeClothVerts;
+#endif
 	for(INT ClothVertIdx=StartVert; ClothVertIdx<SkeletalMesh->ClothToGraphicsVertMap.Num(); ClothVertIdx++)
 	{
 		// Find the index of the graphics vertex that corresponds to this cloth vertex
@@ -2528,6 +2542,7 @@ void USkeletalMeshComponent::UpdateFixedClothVerts()
 			SimVertIdx = SkeletalMesh->ClothWeldingMap(ClothVertIdx);
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// If we are limiting all verts to a distance of the animated position, set all constaint positions
 		if(SkeletalMesh->bLimitClothToAnimMesh)
 		{
@@ -2535,17 +2550,22 @@ void USkeletalMeshComponent::UpdateFixedClothVerts()
 		}
 		// If we are only updating 'fixed' verts, move it now
 		else
+#endif
 		{
 			nCloth->attachVertexToGlobalPosition(SimVertIdx, U2NPosition(WorldPos)); 
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if(SkeletalMesh->bLimitClothToAnimMesh)
 	{
 		nCloth->setConstrainPositions(AnimatedPos.GetData(), sizeof(NxVec3));
 	}
+#endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	bUpdatedFixedClothVerts = TRUE;
+#endif
 #endif // WITH_NOVODEX && !NX_DISABLE_CLOTH
 }
 
@@ -2571,15 +2591,21 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 		return;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// check to see if the cloth location has exceeded the reset distance
 	if (LastClothLocation != FVector(0.f) && (LastClothLocation - Owner->Location).SizeSquared() > (MinDistanceForClothReset * MinDistanceForClothReset))
 	{
 		ResetClothVertsToRefPose();
 	}
 	LastClothLocation = (Owner) ? Owner->Location : FVector(0.f,0.f,0.f);
+#endif
 
 	// If we want to modify particle velocities.
-	if(!ClothWind.IsZero() || bClothBaseVelClamp || bClothPositionalDampening )
+	if(!ClothWind.IsZero() || bClothBaseVelClamp
+#if !UE3_RETAIL_NATIVE_LOOKUP
+		|| bClothPositionalDampening
+#endif
+	)
 	{
 		// Find the 'base-most' velocity - keep walking up as long as they are not static actors.
 		FVector BaseVel(0,0,0);
@@ -2593,6 +2619,7 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 		FVector MinClothVel = (BaseVel - ClothBaseVelClampRange) * U2PScale;
 		FVector MaxClothVel = (BaseVel + ClothBaseVelClampRange) * U2PScale;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Compute relative dampening box around owner
 		FVector OwnerLoc = (Owner != NULL) ? Owner->Location : FVector(0);
 		FRotationMatrix OwnerRot = (Owner != NULL) ? Owner->Rotation : FRotator(0,0,0);
@@ -2607,6 +2634,7 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 			Owner->DrawDebugBox( PosDampBoxCenter, PosDampBoxExtent, 255, 0, 0, FALSE );
 		}
 */
+#endif
 
 		// Check data all looks good, and get number of particles.
 #if !FINAL_RELEASE
@@ -2636,13 +2664,19 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 
 		// First, read current velocities from each particle.
 		TArray<NxVec3> ParticleVels;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		TArray<NxVec3> ParticleLocs;
+#endif
 		INT NumClothParticles = nCloth->getNumberOfParticles();
 		ParticleVels.Add(NumClothParticles);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		ParticleLocs.Add(NumClothParticles);
+#endif
 
 		nCloth->getVelocities(ParticleVels.GetData());
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		nCloth->getPositions(ParticleLocs.GetData());
+#endif
 
 		// Get the scene the cloth is in
 		NxScene & nScene = nCloth->getScene();
@@ -2650,10 +2684,12 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 		check(RBScene);
 
 		FVector Wind = ClothWind;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if(bClothWindRelativeToOwner)
 		{
 			Wind = OwnerRot.TransformNormal( ClothWind );
 		}
+#endif
 
 		// Then update velocity based on dot product between wind vector and surface normal for that particle
 		for(INT i=0; i<NumClothParticles; i++)
@@ -2674,6 +2710,7 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 			{		
 				ClampVectorToBox(ParticleVels(i), MinClothVel, MaxClothVel);
 			}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			else if(bClothBaseVelInterp)
 			{
 				FVector DeltaVel = N2UPosition(ParticleVels(i)) - BaseVel;
@@ -2720,6 +2757,7 @@ void USkeletalMeshComponent::UpdateClothWindForces(FLOAT DeltaSeconds)
 					}
 				}
 			}
+#endif
 
 			
 			#if SUPPORT_DOUBLE_BUFFERING
@@ -3548,7 +3586,7 @@ void USkeletalMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName
 	}
 #  endif // !NX_DISABLE_CLOTH
 
-#  if !NX_DISABLE_SOFTBODY
+#  if !NX_DISABLE_SOFTBODY && !UE3_RETAIL_NATIVE_LOOKUP
 	if(SoftBodySim && bEnableSoftBodySimulation)
 	{
 		NxSoftBody* SoftBody = (NxSoftBody *)SoftBodySim;
@@ -3567,7 +3605,7 @@ void USkeletalMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName
 			SoftBody->addForceAtVertex(nImpulse * SoftBodyImpulseScale, nVertexId, ForceMode);
 		}
 	}
-#  endif // !NX_DISABLE_SOFTBODY
+#  endif // !NX_DISABLE_SOFTBODY && !UE3_RETAIL_NATIVE_LOOKUP
 #endif // WITH_NOVODEX
 }
 
@@ -3788,12 +3826,14 @@ void USkeletalMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Init SoftBody if desired
 	if(bEnableSoftBodySimulation)
 	{
 		FRBPhysScene* UseScene = GWorld->RBPhysScene;
 		InitSoftBodySim(UseScene);
 	}
+#endif
 
 	// Iterate over attached components, calling InitComponentRBPhys on each.
 	for(UINT AttachmentIndex = 0;AttachmentIndex < (UINT)Attachments.Num();AttachmentIndex++)
@@ -3866,7 +3906,9 @@ void USkeletalMeshComponent::TermComponentRBPhys(FRBPhysScene* InScene)
 
 	// Term cloth
 	TermClothSim(InScene);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	TermSoftBodySim(InScene);
+#endif
 }
 
 /**
@@ -4048,6 +4090,7 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 		// Can only set density at creation time.
 		ClothDesc.density = SkeletalMesh->ClothDensity;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Enable 'hard stretch limit'
 		if(SkeletalMesh->bHardStretchLimit)
 		{
@@ -4061,6 +4104,7 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 			ClothDesc.flags  |= NX_CLF_HARD_STRETCH_LIMITATION;
 			ClothDesc.hardStretchLimitationFactor = SkeletalMesh->HardStretchLimitFactor;
 		}
+#endif
 
 		// Set physics collision mask on cloth
 		NxGroupsMask ClothMask = CreateGroupsMask(ClothRBChannel, &ClothRBCollideWithChannels);
@@ -4105,6 +4149,7 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 		ClothDesc.flags |= NX_CLF_VISUALIZATION;
 #endif 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Dont try and use compartment in editor tools!
 		if(bClothUseCompartment && (!GIsEditor || GIsGame))
 		{
@@ -4118,6 +4163,7 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 		{
 			debugf( NAME_PerfWarning, TEXT("bClothUseCompartment not set, no HW acceleration. SkeletalMeshComponent: %s, SkeletalMesh: %s"), *GetName(), *SkeletalMesh->GetName() );
 		}
+#endif
 
 		ClothDesc.relativeGridSpacing = SkeletalMesh->ClothRelativeGridSpacing;
 
@@ -4136,12 +4182,17 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 		// Save pointer to cloth object
 		ClothSim = NewCloth;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		EnableClothValidBounds(bEnableValidBounds);
+		SetClothValidBounds(ValidBoundsMin, ValidBoundsMax);
+#else
 		EnableClothValidBounds(SkeletalMesh->bEnableValidBounds);
 		SetClothValidBounds(SkeletalMesh->ValidBoundsMin,SkeletalMesh->ValidBoundsMax);
 		if(SkeletalMesh->bEnableClothTearing && !SkeletalMesh->bEnableValidBounds)
 		{
 			debugf(NAME_PerfWarning,TEXT("bEnableValidBounds not set while bEnableClothTearing is set. Possible performance issue.  SkeletalMeshComponent: %s, SkeletalMesh: %s"), *GetName(), *SkeletalMesh->GetName() );
 		}
+#endif
 
 		// Save index of scene we put it into
 		SceneIndex = Scene->NovodexSceneIndex;
@@ -4435,7 +4486,9 @@ void USkeletalMeshComponent::UpdateClothParams()
 	nCloth->setStretchingStiffness( ::Clamp(SkeletalMesh->ClothStretchStiffness, 0.f, 1.f) );
 	nCloth->setDampingCoefficient( ::Clamp(SkeletalMesh->ClothDamping,0.f,1.f) );
 	nCloth->setSolverIterations(SkeletalMesh->ClothIterations);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	nCloth->setHierarchicalSolverIterations(SkeletalMesh->ClothHierarchicalIterations);
+#endif
 	nCloth->setFriction(SkeletalMesh->ClothFriction);
 
 	nCloth->setSleepLinearVelocity(SkeletalMesh->ClothSleepLinearVelocity);
@@ -4539,6 +4592,7 @@ void USkeletalMeshComponent::UpdateClothParams()
 
 	nCloth->setFlags( Flags );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Set up cloth vert movement limits
 	if(SkeletalMesh->bLimitClothToAnimMesh)
 	{
@@ -4576,6 +4630,7 @@ void USkeletalMeshComponent::UpdateClothParams()
 	{
 		// JTODO: Is it possible to turn constraints off again?
 	}
+#endif
 #endif
 }
 
@@ -4645,7 +4700,7 @@ void USkeletalMeshComponent::UpdateClothBounds()
 #endif
 
 //TODO: Move this to UpdateSoftBodyBounds() or rename
-#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY && !UE3_RETAIL_NATIVE_LOOKUP
 
 	if(SoftBodySim != NULL)
 	{
@@ -4658,7 +4713,7 @@ void USkeletalMeshComponent::UpdateClothBounds()
 
 		Bounds = Bounds + FBoxSphereBounds(SoftBodyBox);
 	}
-#endif //WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#endif //WITH_NOVODEX && !NX_DISABLE_SOFTBODY && !UE3_RETAIL_NATIVE_LOOKUP
 
 }
 
@@ -6171,7 +6226,11 @@ UBOOL UPrimitiveComponent::IsAlwaysStatic()
 
 UBOOL UStaticMeshComponent::IsAlwaysStatic()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return Super::IsAlwaysStatic();
+#else
 	return GetOwner() && GetOwner()->IsStatic() && !CanBecomeDynamic();
+#endif
 }
 
 /**

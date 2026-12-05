@@ -353,7 +353,9 @@ void ULevel::BuildPhysBSPData()
 #if WITH_NOVODEX && WITH_PHYSX_COOKING
 	if(Model->Nodes.Num() > 0)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if(!bUseConvexBSP)
+#endif
 		{
 			// Generate a vertex buffer for all BSP verts at physics scale.
 			TArray<FVector> PhysScaleTriVerts;
@@ -382,7 +384,9 @@ void ULevel::BuildPhysBSPData()
 
 			// Clear out the cached data.
 			CachedPhysBSPData.Empty();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			CachedPhysConvexBSPData.CachedConvexElements.Empty();
+#endif
 
 			FNxMemoryBuffer Buffer(&CachedPhysBSPData);
 			if( GNovodexCooking->NxGetCookingParams().targetPlatform == PLATFORM_PC )
@@ -397,6 +401,7 @@ void ULevel::BuildPhysBSPData()
 			// Update cooked data version number.
 			CachedPhysBSPDataVersion = GCurrentCachedPhysDataVersion;
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else
 		{
 			// Assign scale for model.
@@ -430,6 +435,7 @@ void ULevel::BuildPhysBSPData()
 			// Update cached data version
 			CachedPhysConvexBSPVersion = GCurrentCachedPhysDataVersion;
 		}
+#endif
 	}
 #endif // WITH_NOVODEX && WITH_PHYSX_COOKING
 }
@@ -524,7 +530,9 @@ void ULevel::InitLevelBSPPhysMesh()
 		appErrorf(TEXT("Could not attach the level BSP physics geometry for %s."), *GetFullName());
 	}
 #elif WITH_NOVODEX
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if(!bUseConvexBSP)
+#endif
 	{
 		// Do nothing if we already have an Actor for the level.
 		// Just checking software version - that should always be around.
@@ -611,6 +619,7 @@ void ULevel::InitLevelBSPPhysMesh()
 			SceneIndex = GWorld->RBPhysScene->NovodexSceneIndex;
 		}
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	else
 	{
 		// Do nothing if we already have an Actor for the level.
@@ -698,6 +707,7 @@ void ULevel::InitLevelBSPPhysMesh()
 			}
 		}
 	}
+#endif
 #endif // WITH_NOVODEX
 }
 

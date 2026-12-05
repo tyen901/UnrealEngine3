@@ -301,6 +301,7 @@ FBox UPhysicsAsset::CalcAABB(USkeletalMeshComponent* SkelComp)
 	if( Scale3D.IsUniform() )
 	{
 		TArray<INT>* BodyIndexRefs = NULL;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		TArray<INT> AllBodies;
 		// If we want to consider all bodies, make array with all body indices in
 		if(SkelComp->bConsiderAllBodiesForBounds)
@@ -314,6 +315,7 @@ FBox UPhysicsAsset::CalcAABB(USkeletalMeshComponent* SkelComp)
 		}
 		// Otherwise, use the cached shortlist of bodies to consider
 		else
+#endif
 		{
 			BodyIndexRefs = &BoundsBodies;
 		}
@@ -808,8 +810,10 @@ void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, 
 	// Make the collision mask for this instance.
 	NxGroupsMask		GroupsMask = CreateGroupsMask(OwnerComponent->RBChannel, &(OwnerComponent->RBCollideWithChannels));
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// See if we want to skip geometry creation step
 	if(!PrimComp->bSkipRBGeomCreation)
+#endif
 	{
 		// Try to find a shape with the matching scale
 		NxArray<NxShapeDesc*>* Aggregate = NULL;

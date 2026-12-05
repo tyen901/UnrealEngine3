@@ -999,7 +999,7 @@ UBOOL SoftBodyLineCheck(
 {
 	UBOOL Retval = TRUE;
 
-#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY
+#if WITH_NOVODEX && !NX_DISABLE_SOFTBODY && !UE3_RETAIL_NATIVE_LOOKUP
 
 	check(SkelComp);
 	check(SkelComp->SoftBodySim);
