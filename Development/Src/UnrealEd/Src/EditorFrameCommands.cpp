@@ -5,6 +5,8 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
+#include "RetailEditorResourceIds.h"
+#include "Dialogs.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -289,3 +291,73 @@ void WxEditorFrame::MenuCleanBSPMaterials(wxCommandEvent& In)
 {
 	GUnrealEd->Exec( TEXT("CLEANBSPMATERIALS"), *GLog );
 }
+
+#if UE3_RETAIL_TD
+void WxEditorFrame::MenuEditCut(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("EDIT CUT"), *GLog);
+}
+
+void WxEditorFrame::MenuEditCopy(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("EDIT COPY"), *GLog);
+}
+
+void WxEditorFrame::MenuEditPasteOriginalLocation(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("EDIT PASTE"), *GLog);
+}
+
+void WxEditorFrame::MenuEditPasteWorldOrigin(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("EDIT PASTE TO=ORIGIN"), *GLog);
+}
+
+void WxEditorFrame::MenuEditPasteHere(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("EDIT PASTE TO=HERE"), *GLog);
+}
+
+void WxEditorFrame::MenuBrushAdd(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("BRUSH ADD"), *GLog);
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxEditorFrame::MenuBrushSubtract(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("BRUSH SUBTRACT"), *GLog);
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxEditorFrame::MenuBrushIntersect(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("BRUSH FROM INTERSECTION"), *GLog);
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxEditorFrame::MenuBrushDeintersect(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("BRUSH FROM DEINTERSECTION"), *GLog);
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxEditorFrame::MenuBrushCSG(wxCommandEvent& Event)
+{
+	using namespace UE3::RetailUnrealEd;
+	switch (Event.GetId())
+	{
+	case IDM_BRUSH_CSG_ADD: MenuBrushAdd(Event); break;
+	case IDM_BRUSH_CSG_SUBTRACT: MenuBrushSubtract(Event); break;
+	case IDM_BRUSH_CSG_INTERSECT: MenuBrushIntersect(Event); break;
+	case IDM_BRUSH_CSG_DEINTERSECT: MenuBrushDeintersect(Event); break;
+	}
+}
+
+extern WxDlgAddSpecial* GDlgAddSpecial;
+
+void WxEditorFrame::MenuBrushAddSpecial(wxCommandEvent&)
+{
+	GDlgAddSpecial->Show();
+}
+#endif

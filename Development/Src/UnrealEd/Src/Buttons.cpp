@@ -135,6 +135,8 @@ void WxMenuButton::OnClick( wxCommandEvent &In )
 	PopupMenu( Menu, 0, rc.GetHeight() );
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	FBitmapStateButtonState.
 -----------------------------------------------------------------------------*/
@@ -147,11 +149,18 @@ FBitmapStateButtonState::FBitmapStateButtonState()
 FBitmapStateButtonState::FBitmapStateButtonState( INT InID, wxBitmap* InBitmap )
 {
 	ID = InID;
+#if UE3_RETAIL_TD
+	Bitmap = new wxBitmap(*InBitmap);
+#else
 	Bitmap = InBitmap;
+#endif
 }
 
 FBitmapStateButtonState::~FBitmapStateButtonState()
 {
+#if UE3_RETAIL_TD
+	delete Bitmap;
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -179,7 +188,12 @@ WxBitmapStateButton::WxBitmapStateButton()
  * @param	InCycleOnLeftMouseDown	If TRUE, left mouse down on the button will cycle to the next bitmap state
  */
 WxBitmapStateButton::WxBitmapStateButton( wxWindow* InParent, wxWindow* InMsgTarget, wxWindowID InID, const wxPoint& InPos, const wxSize& InSize, const UBOOL InCycleOnLeftMouseDown, const UBOOL InOnRightForward )
-	: WxBitmapButton( InParent, InID, WxBitmap(8,8), InPos, InSize, InOnRightForward )
+	: WxBitmapButton( InParent, InID, WxBitmap(8,8), InPos, InSize
+#if !UE3_RETAIL_TD
+		, InOnRightForward
+#endif
+	)
+	, CurrentState(NULL)
 {
 	if ( InCycleOnLeftMouseDown )
 	{
@@ -191,7 +205,10 @@ WxBitmapStateButton::WxBitmapStateButton( wxWindow* InParent, wxWindow* InMsgTar
 /** Destruct a WxBitmapStateButton */
 WxBitmapStateButton::~WxBitmapStateButton()
 {
-	States.Empty();
+	for (INT Index = 0; Index < States.Num(); ++Index)
+	{
+		delete States(Index);
+	}
 }
 
 /**
@@ -308,8 +325,9 @@ void WxBitmapCheckButton::CycleState()
 		SetCurrentState( STATE_On );
 }
 
+#if UE3_RETAIL_TD
+IMPLEMENT_DYNAMIC_CLASS(WxBitmapCheckButton, wxBitmapButton);
+#else
 IMPLEMENT_DYNAMIC_CLASS(WxBitmapButton, wxBitmapButton);
 IMPLEMENT_DYNAMIC_CLASS(WxBitmapCheckButton, WxBitmapButton);
-
-
 #endif

@@ -1055,6 +1055,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/CurveEdPresets.cpp"
         "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp"
+        "${stock_ue3}/UnrealEd/Src/ButtonBar.cpp"
+        "${stock_ue3}/UnrealEd/Src/Bitmaps.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailUnrealEdApp.cpp"
         "${stock_ue3}/UnrealEd/Src/PropertyWindowManager.cpp"
         "${stock_ue3}/UnrealEd/Src/Controls.cpp"

@@ -2,7 +2,14 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Editor.h"
+#include "UFactory.h"
+#include "Bitmaps.h"
+#else
 #include "UnrealEd.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxAlphaBitmap.
@@ -20,7 +27,11 @@ WxAlphaBitmap::WxAlphaBitmap(const FString& InFilename, UBOOL InBorderBackground
 wxImage WxAlphaBitmap::LoadAlpha(const FString& InFilename, UBOOL InBorderBackground)
 {
 	// Import the TGA file into a temporary texture
+	#if UE3_RETAIL_TD
+	const FString FullFilename = FString::Printf(TEXT("%swxres\\%s.tga"), appBaseDir(), *InFilename);
+#else
 	const FString FullFilename = FString::Printf( TEXT("%swxres\\%s.tga"), *GetEditorResourcesDir(), *InFilename );
+#endif
 	UTexture2D* Tex = ImportObject<UTexture2D>( GEngine, NAME_None, RF_Public, *FullFilename, NULL, NULL, TEXT("NOMIPMAPS=1 NOCOMPRESSION=1") );
 
 	// If we can't load the file from the disk, create a small empty image as a placeholder and return that instead.

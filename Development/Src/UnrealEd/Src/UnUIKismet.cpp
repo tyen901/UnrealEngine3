@@ -90,10 +90,6 @@ void AddKeyEvent(TArray<FInputKeyAction>& Entries, FName Key, EInputEvent Event)
 
 void PopulateKeyEvents(TArray<FInputKeyAction>& Entries)
 {
-	const FKeyEvents Keys[] = {
-#define DEFINE_KEY(Name, Events) { KEY_##Name, Events },
-#include "UnKeys.h"
-	};
 	const FName Ranges[][2] = {
 		{ KEY_MouseX, KEY_XboxTypeS_RightY },
 		{ KEY_XboxTypeS_LeftThumbstick, KEY_XboxTypeS_DPad_Left },
@@ -102,16 +98,16 @@ void PopulateKeyEvents(TArray<FInputKeyAction>& Entries)
 	};
 	INT Range = 0;
 	UBOOL bInRange = FALSE;
-	for (const FKeyEvents& Key : Keys)
+	const auto AddKey = [&](const FKeyEvents& Key)
 	{
 		if (Range == ARRAY_COUNT(Ranges))
 		{
-			break;
+			return;
 		}
 		bInRange = bInRange || Key.Key == Ranges[Range][0];
 		if (!bInRange)
 		{
-			continue;
+			return;
 		}
 		switch (Key.Events)
 		{
@@ -139,7 +135,9 @@ void PopulateKeyEvents(TArray<FInputKeyAction>& Entries)
 			++Range;
 			bInRange = FALSE;
 		}
-	}
+	};
+#define DEFINE_KEY(Name, Events) AddKey(FKeyEvents{ KEY_##Name, Events })
+#include "UnKeys.h"
 }
 
 class WxDlgUIEvent_MetaObject : public wxDialog
