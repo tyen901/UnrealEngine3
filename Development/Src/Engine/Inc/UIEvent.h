@@ -112,6 +112,24 @@ public:
 	DECLARE_CLASS(UUIEvent_SliderValueChanged, UUIEvent_ValueChanged, 0, Engine)
 };
 
+class UUIEvent_NumericOptionListValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_NumericOptionListValueChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
+class UUIEvent_OptionListValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_OptionListValueChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
+class UUIEvent_ProgressBarValueChanged : public UUIEvent_ValueChanged
+{
+public:
+	DECLARE_CLASS(UUIEvent_ProgressBarValueChanged, UUIEvent_ValueChanged, 0, Engine)
+};
+
 class UUIEvent_TextValueChanged : public UUIEvent_ValueChanged
 {
 public:

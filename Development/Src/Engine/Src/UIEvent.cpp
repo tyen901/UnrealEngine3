@@ -33,6 +33,12 @@ IMPLEMENT_CLASS(UUIEvent_SubmitListData)
 IMPLEMENT_CLASS(UUIEvent_SubmitTextData)
 IMPLEMENT_CLASS(UUIEvent_TextValueChanged)
 IMPLEMENT_CLASS(UUIEvent_SliderValueChanged)
+IMPLEMENT_CLASS(UUIEvent_NumericOptionListValueChanged)
+static_assert(sizeof(UUIEvent_NumericOptionListValueChanged) == 0x118);
+IMPLEMENT_CLASS(UUIEvent_OptionListValueChanged)
+static_assert(sizeof(UUIEvent_OptionListValueChanged) == 0x118);
+IMPLEMENT_CLASS(UUIEvent_ProgressBarValueChanged)
+static_assert(sizeof(UUIEvent_ProgressBarValueChanged) == 0x118);
 static_assert(sizeof(UUIEvent_SliderValueChanged) == 0x118);
 static_assert(sizeof(UUIEvent_SubmitTextData) == 0x128);
 static_assert(offsetof(UUIEvent_SubmitTextData, Value) == 0x118);
