@@ -8,7 +8,12 @@
 #include "EngineMeshClasses.h"
 #include "EngineParticleClasses.h"
 #include "EnginePhysicsClasses.h"
+#if UE3_RETAIL_TD
+#include "ScenePrivate.h"
+#include "UnCollision.h"
+#else
 #include "UnFracturedMeshRender.h"
+#endif
 #include "UnPhysicalMaterial.h"
 #include "EngineDecalClasses.h"
 #include "PrimitiveSceneInfo.h"
@@ -19,12 +24,30 @@
 #endif // WITH_NOVODEX
 
 IMPLEMENT_CLASS(UFracturedStaticMesh);
+#if UE3_RETAIL_TD
+static_assert(sizeof(FFragmentInfo) == 0xb8);
+static_assert(offsetof(FFragmentInfo, Neighbours) == 0x8c);
+static_assert(offsetof(FFragmentInfo, AverageExteriorNormal) == 0xac);
+static_assert(sizeof(UFracturedStaticMesh) == 0x164);
+static_assert(offsetof(UFracturedStaticMesh, SourceStaticMesh) == 0xf8);
+static_assert(offsetof(UFracturedStaticMesh, FragmentDestroyEffect) == 0x128);
+static_assert(offsetof(UFracturedStaticMesh, MinConnectionSupportArea) == 0x14c);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassFracturedStaticMesh()
+{
+	return UFracturedStaticMesh::StaticClass();
+}
+}
+#else
 IMPLEMENT_CLASS(UFracturedBaseComponent);
 IMPLEMENT_CLASS(UFracturedStaticMeshComponent);
 IMPLEMENT_CLASS(UFracturedSkinnedMeshComponent);
 IMPLEMENT_CLASS(AFracturedStaticMeshActor);
 IMPLEMENT_CLASS(AFracturedStaticMeshPart);
 IMPLEMENT_CLASS(AFractureManager);
+#endif
 
 /*-----------------------------------------------------------------------------
 	UFracturedStaticMesh
@@ -46,6 +69,17 @@ const WORD LicenseeFSMNonCriticalBuildVersion = 1;
  */
 void UFracturedStaticMesh::InitializeIntrinsicPropertyValues()
 {
+#if UE3_RETAIL_TD
+	CoreFragmentIndex = INDEX_NONE;
+	InteriorElementIndex = INDEX_NONE;
+	FragmentDestroyEffectScale = 1.f;
+	FragmentHealthScale = 1.f;
+	ChunkLinVel = 150.f;
+	ChunkAngVel = 4.f;
+	ChunkLinHorizontalScale = 3.f;
+	MinConnectionSupportArea = 20.f;
+	ExplosionVelScale = 1.f;
+#else
 	CoreFragmentIndex = -1;
 	InteriorElementIndex = -1;
 	FragmentDestroyEffectScale = 1.f;
@@ -66,11 +100,43 @@ void UFracturedStaticMesh::InitializeIntrinsicPropertyValues()
 	ExplosionPhysicsChunkScaleMax=1.0f;
 	InfluenceVertexBuffer = NULL;
 	bSliceUsingCoreCollision = TRUE;
+#endif
 }
 
 
 void UFracturedStaticMesh::StaticConstructor()
 {
+#if UE3_RETAIL_TD
+	UClass* Class = GetClass();
+	new(Class,TEXT("FragmentDestroyEffect"),RF_Public)
+		UObjectProperty(CPP_PROPERTY(FragmentDestroyEffect),TEXT(""),CPF_Edit,UParticleSystem::StaticClass());
+	new(Class,TEXT("FragmentDestroyEffectScale"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(FragmentDestroyEffectScale),TEXT(""),CPF_Edit);
+	new(Class,TEXT("FragmentHealthScale"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(FragmentHealthScale),TEXT(""),CPF_Edit);
+	new(Class,TEXT("SourceCoreMesh"),RF_Public)
+		UObjectProperty(CPP_PROPERTY(SourceCoreMesh),TEXT(""),CPF_Edit | CPF_EditConst,UStaticMesh::StaticClass());
+	new(Class,TEXT("CoreMeshScale"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(CoreMeshScale),TEXT(""),CPF_Edit | CPF_EditConst);
+	new(Class,TEXT("ChunkLinVel"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(ChunkLinVel),TEXT(""),CPF_Edit);
+	new(Class,TEXT("ChunkAngVel"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(ChunkAngVel),TEXT(""),CPF_Edit);
+	new(Class,TEXT("ChunkLinHorizontalScale"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(ChunkLinHorizontalScale),TEXT(""),CPF_Edit);
+	new(Class,TEXT("ExplosionVelScale"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(ExplosionVelScale),TEXT(""),CPF_Edit);
+	new(Class,TEXT("bCompositeChunksExplodeOnImpact"),RF_Public)
+		UBoolProperty(CPP_PROPERTY(bCompositeChunksExplodeOnImpact),TEXT(""),CPF_Edit);
+	new(Class,TEXT("bFixIsolatedChunks"),RF_Public)
+		UBoolProperty(CPP_PROPERTY(bFixIsolatedChunks),TEXT(""),CPF_Edit);
+	new(Class,TEXT("MinConnectionSupportArea"),RF_Public)
+		UFloatProperty(CPP_PROPERTY(MinConnectionSupportArea),TEXT(""),CPF_Edit);
+
+	Class->EmitObjectReference(STRUCT_OFFSET(UFracturedStaticMesh, SourceStaticMesh));
+	Class->EmitObjectReference(STRUCT_OFFSET(UFracturedStaticMesh, SourceCoreMesh));
+	Class->EmitObjectReference(STRUCT_OFFSET(UFracturedStaticMesh, FragmentDestroyEffect));
+#else
 	new(GetClass(),TEXT("FragmentDestroyEffect"),RF_Public)	UObjectProperty(CPP_PROPERTY(FragmentDestroyEffect),TEXT(""),0,UParticleSystem::StaticClass());
 
 	UArrayProperty* B = new(GetClass(),TEXT("FragmentDestroyEffects"),RF_Public)UArrayProperty( CPP_PROPERTY(FragmentDestroyEffects), TEXT(""), CPF_Edit );
@@ -120,6 +186,7 @@ void UFracturedStaticMesh::StaticConstructor()
 	
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UFracturedStaticMesh, FragmentDestroyEffect ) );
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UFracturedStaticMesh, FragmentDestroyEffects ) );
+#endif
 }
 
 void UFracturedStaticMesh::Serialize(FArchive& Ar)
@@ -129,7 +196,11 @@ void UFracturedStaticMesh::Serialize(FArchive& Ar)
 	Ar << Fragments;
 	Ar << CoreFragmentIndex;
 
-	if (Ar.Ver() >= VER_FRAGMENT_INTERIOR_INDEX)
+	if (Ar.Ver() >= VER_FRAGMENT_INTERIOR_INDEX
+#if UE3_RETAIL_TD
+		&& Ar.Ver() != VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS
+#endif
+	)
 	{
 		Ar << InteriorElementIndex;
 	}
@@ -138,7 +209,11 @@ void UFracturedStaticMesh::Serialize(FArchive& Ar)
 		InteriorElementIndex = -1;
 	}
 
-	if(Ar.Ver() >= VER_FRACTURE_CORE_SCALE_OFFSET)
+	if(Ar.Ver() >= VER_FRACTURE_CORE_SCALE_OFFSET
+#if UE3_RETAIL_TD
+		&& Ar.Ver() != VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS
+#endif
+	)
 	{
 		Ar << CoreMeshScale3D;
 		Ar << CoreMeshOffset;
@@ -149,6 +224,7 @@ void UFracturedStaticMesh::Serialize(FArchive& Ar)
 		CoreMeshOffset = FVector(0,0,0);
 	}
 
+#if !UE3_RETAIL_TD
 	if(Ar.Ver() >= VER_FRACTURE_CORE_ROTATION_PERCHUNKPHYS)
 	{
 		Ar << CoreMeshRotation;
@@ -158,21 +234,26 @@ void UFracturedStaticMesh::Serialize(FArchive& Ar)
 		CoreMeshRotation = FRotator(0,0,0);
 	}
 
+#endif
+
 	if(Ar.Ver() >= VER_FRACTURE_SAVE_PLANEBIAS)
 	{
 		Ar << PlaneBias;
 
+#if !UE3_RETAIL_TD
 		// Hack to fix content that got broken and had PlaneBias set to (0,0,0)
 		if(Ar.IsLoading() && PlaneBias.IsZero())
 		{
 			PlaneBias = FVector(1,1,1);
 		}
+#endif
 	}
 	else if(Ar.IsLoading())
 	{
 		PlaneBias = FVector(1,1,1);
 	}
 
+#if !UE3_RETAIL_TD
 	if (Ar.Ver() >= VER_FRACTURE_NONCRITICAL_BUILD_VERSION)
 	{
 		Ar << NonCriticalBuildVersion;
@@ -183,11 +264,21 @@ void UFracturedStaticMesh::Serialize(FArchive& Ar)
 		NonCriticalBuildVersion = 1;
 		LicenseeNonCriticalBuildVersion = 1;
 	}
+#endif
 }
 
 void UFracturedStaticMesh::PostLoad()
 {
 	Super::PostLoad();
+
+#if UE3_RETAIL_TD
+	if (!GIsEditor || (GCookingTarget & UE3::PLATFORM_Stripped))
+	{
+		SourceStaticMesh = NULL;
+	}
+	ElementToIgnoreForTexFactor = InteriorElementIndex;
+}
+#else
 
 	if (!GIsEditor || GCookingTarget & UE3::PLATFORM_Stripped)
 	{
@@ -234,6 +325,7 @@ void UFracturedStaticMesh::FinishDestroy()
 
 	Super::FinishDestroy();
 }
+#endif
 
 // Accessors
 
@@ -321,6 +413,7 @@ void UFracturedStaticMesh::SetIsRootFragment(INT FragmentIndex, UBOOL bRootFragm
 	MarkPackageDirty(TRUE);
 }
 
+#if !UE3_RETAIL_TD
 /** Returns if this fragment should never spawn a physics object.  */
 UBOOL UFracturedStaticMesh::IsNoPhysFragment(INT FragmentIndex) const
 {
@@ -344,6 +437,8 @@ void UFracturedStaticMesh::SetIsNoPhysFragment(INT FragmentIndex, UBOOL bNoPhysF
 	MarkPackageDirty(TRUE);
 }
 
+#endif
+
 /** Returns bounding box of a particular chunk (graphics verts) in local (component) space. */
 FBox UFracturedStaticMesh::GetFragmentBox(INT FragmentIndex) const
 {
@@ -366,6 +461,7 @@ FVector UFracturedStaticMesh::GetFragmentAverageExteriorNormal(INT FragmentIndex
 	return FVector(0,0,0);
 }
 
+#if !UE3_RETAIL_TD
 /** 
 * This function will remove all of the currently attached decals from the object.  
 * Basically, we want to have decals attach to these objects and then on state change (due to damage usually), we will
@@ -387,6 +483,8 @@ void AFracturedStaticMeshActor::RemoveDecals( INT IndexToRemoveDecalsFrom )
 	}
 }
 
+
+#endif
 
 static void AddTriangleToBox(FBox& Box, const FStaticMeshTriangle& Tri)
 {
@@ -444,7 +542,11 @@ UFracturedStaticMesh* UFracturedStaticMesh::CreateFracturedStaticMesh(
 		AccumulatedTriangles.Append(Frag.RawTriangles);
 
 		// Update fragment info
-		NewFracturedStaticMesh->Fragments(FragmentIndex) = FFragmentInfo(Frag.Center, Frag.ConvexHull, Frag.Neighbours, Frag.NeighbourDims, Frag.bCanBeDestroyed, Frag.bRootFragment, Frag.bNeverSpawnPhysicsChunk, Frag.AverageExteriorNormal);
+		NewFracturedStaticMesh->Fragments(FragmentIndex) = FFragmentInfo(Frag.Center, Frag.ConvexHull, Frag.Neighbours, Frag.NeighbourDims, Frag.bCanBeDestroyed, Frag.bRootFragment,
+#if !UE3_RETAIL_TD
+			Frag.bNeverSpawnPhysicsChunk,
+#endif
+			Frag.AverageExteriorNormal);
 		NewFracturedStaticMesh->Fragments(FragmentIndex).Bounds = FBoxSphereBounds(FragmentBox);
 	}
 
@@ -486,6 +588,7 @@ UFracturedStaticMesh* UFracturedStaticMesh::CreateFracturedStaticMesh(
 	return NewFracturedStaticMesh;
 }
 
+#if !UE3_RETAIL_TD
 void UFracturedStaticMesh::InitResources()
 {
 	UStaticMesh::InitResources();
@@ -789,7 +892,12 @@ UBOOL UFracturedBaseComponent::SetStaticMesh(UStaticMesh* NewMesh, UBOOL bForce)
 	FFracturedStaticMeshCollisionDataProvider
 -----------------------------------------------------------------------------*/
 
+#endif
+#if UE3_RETAIL_TD
+typedef TkDOPTree<class FFracturedStaticMeshCollisionDataProvider,WORD> kDOPTreeTypeFractured;
+#else
 typedef TkDOPTreeCompact<class FFracturedStaticMeshCollisionDataProvider,WORD> kDOPTreeTypeFractured;
+#endif
 
 /** 
 * This struct provides the interface into the fractured static mesh collision data 
@@ -897,6 +1005,7 @@ public:
 };
 
 
+#if !UE3_RETAIL_TD
 #if !UE3_RETAIL_NATIVE_LOOKUP
 // Specialized physical material collision check for Fractured Static Meshes
 // Calculates the physical material that was hit from the physical material mask on the hit material (if it exists)
@@ -1278,10 +1387,15 @@ void UFracturedStaticMeshComponent::UpdateVisibleFragments(const TArray<BYTE>& N
 	}
 }
 
+#endif
 /** Need our own line check to ignore hidden fragments and set Item. */
 UBOOL UFracturedStaticMeshComponent::LineCheck(FCheckResult& Result,const FVector& End,const FVector& Start,const FVector& Extent,DWORD TraceFlags)
 {
-	if(!StaticMesh)
+	if(!StaticMesh
+#if UE3_RETAIL_TD
+		|| GetNumFragments() == 0
+#endif
+	)
 	{
 		return Super::LineCheck(Result, End, Start, Extent, TraceFlags);
 	}
@@ -1293,7 +1407,9 @@ UBOOL UFracturedStaticMeshComponent::LineCheck(FCheckResult& Result,const FVecto
 	// For simplified collision, use StaticMeshComponent code.
 	if( Owner && 
 		bWantSimpleCheck && 
+#if !UE3_RETAIL_TD
 		!(TraceFlags & TRACE_ShadowCast) &&
+#endif
 		!(TraceFlags & TRACE_ComplexCollision) )
 	{
 		return Super::LineCheck(Result, End, Start, Extent, TraceFlags);
@@ -1332,11 +1448,13 @@ UBOOL UFracturedStaticMeshComponent::LineCheck(FCheckResult& Result,const FVecto
 		{
 			Result.Actor = Owner;
 			Result.Component = this;
+#if !UE3_RETAIL_TD
 			if (TraceFlags & TRACE_Accurate)
 			{
 				Result.Time = Clamp(Result.Time,0.0f,1.0f);
 			}
 			else
+#endif
 			{
 				Result.Time = Clamp(Result.Time - Clamp(0.1f,0.1f / (End - Start).Size(),4.0f / (End - Start).Size()),0.0f,1.0f);
 			}
@@ -1349,7 +1467,11 @@ UBOOL UFracturedStaticMeshComponent::LineCheck(FCheckResult& Result,const FVecto
 /** Need special version of PointCheck to ignore hidden chunks and set Item on result. */
 UBOOL UFracturedStaticMeshComponent::PointCheck(FCheckResult& Result,const FVector& Location,const FVector& Extent,DWORD TraceFlags)
 {
-	if(!StaticMesh)
+	if(!StaticMesh
+#if UE3_RETAIL_TD
+		|| GetNumFragments() == 0
+#endif
+	)
 	{
 		return Super::PointCheck(Result,Location,Extent,TraceFlags);
 	}
@@ -1390,6 +1512,7 @@ UBOOL UFracturedStaticMeshComponent::PointCheck(FCheckResult& Result,const FVect
 	return !bHit;
 }
 
+#if !UE3_RETAIL_TD
 void UFracturedStaticMeshComponent::CookPhysConvexDataForScale(ULevel* Level, const FVector& TotalScale3D, INT& TriByteCount, INT& TriMeshCount, INT& HullByteCount, INT& HullCount)
 {
 #if 1
@@ -1587,6 +1710,7 @@ UBOOL UFracturedStaticMeshComponent::FragmentInstanceIsSupportNonDestroyable(INT
 	return FALSE;
 }
 
+#endif
 /** Worker function that will recursively add fragments reachable from the supplied one. */
 static void AddFragmentAndChildrenToGroup(const TArray<FFragmentInfo>& Fragments, TArray<UBOOL>& FragAdded, const TArray<BYTE>& VisibleFragments, FLOAT MinConnectionArea, INT FragIndex, FFragmentGroup& Group, const UFracturedStaticMeshComponent* FracMeshComp)
 {
@@ -1667,6 +1791,7 @@ TArray<FFragmentGroup> UFracturedStaticMeshComponent::GetFragmentGroups(const TA
 
 	return OutGroups;
 }
+#if !UE3_RETAIL_TD
 
 
 struct FBoundayFragInfo
@@ -2192,6 +2317,7 @@ void UFracturedSkinnedMeshComponent::Attach()
 
 
 /** Initialization constructor. */
+#endif
 FFracturedStaticLightingMesh::FFracturedStaticLightingMesh(const UFracturedStaticMeshComponent* InPrimitive,INT InLODIndex,const TArray<ULightComponent*>& InRelevantLights):
 	FStaticMeshStaticLightingMesh(InPrimitive, InLODIndex, InRelevantLights),
 	FracturedMesh(CastChecked<UFracturedStaticMesh>(InPrimitive->StaticMesh)),
@@ -2247,6 +2373,7 @@ FLightRayIntersection FFracturedStaticLightingMesh::IntersectLightRay(const FVec
 	return FLightRayIntersection(bIntersects,IntersectionVertex);
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	AFracturedStaticMeshActor
 -----------------------------------------------------------------------------*/
@@ -3167,8 +3294,9 @@ void AFracturedStaticMeshPart::OnRigidBodyCollision(const FRigidBodyCollisionInf
 	}
 }
 
-#if WITH_NOVODEX
+#endif
 
+#if WITH_NOVODEX
 /** Used to create physics collision based on bounding box of un-hidden pieces. */
 void AFracturedStaticMeshPart::ModifyNxActorDesc(NxActorDesc& ActorDesc,UPrimitiveComponent* PrimComp, const class NxGroupsMask& GroupsMask, UINT MatIndex)
 {
@@ -3176,7 +3304,12 @@ void AFracturedStaticMeshPart::ModifyNxActorDesc(NxActorDesc& ActorDesc,UPrimiti
 	check(FracturedStaticMeshComponent == CollisionComponent);
 	UFracturedStaticMesh* FracMesh = CastChecked<UFracturedStaticMesh>(FracturedStaticMeshComponent->StaticMesh);
 
-	// Clear existing shapes
+	// Preserve the source shape's material and filtering when replacing the body.
+#if UE3_RETAIL_TD
+	const NxShapeDesc* SourceShape = ActorDesc.shapes.size() ? ActorDesc.shapes[0] : NULL;
+	const NxGroupsMask CollisionGroups = SourceShape ? SourceShape->groupsMask : GroupsMask;
+	const UINT CollisionMaterial = SourceShape ? SourceShape->materialIndex : MatIndex;
+#endif
 	ActorDesc.shapes.clear();
 
 	// Get bounding box for all visible parts.
@@ -3202,8 +3335,13 @@ void AFracturedStaticMeshPart::ModifyNxActorDesc(NxActorDesc& ActorDesc,UPrimiti
 	BoxDesc->localPose = U2NTransform(BoxTM);
 
 	// Use desired collision mask and material
+#if UE3_RETAIL_TD
+	BoxDesc->groupsMask = CollisionGroups;
+	BoxDesc->materialIndex = CollisionMaterial;
+#else
 	BoxDesc->groupsMask = GroupsMask;
 	BoxDesc->materialIndex = MatIndex;
+#endif
 
 	ActorDesc.shapes.push_back(BoxDesc);
 }
@@ -3226,6 +3364,8 @@ void AFracturedStaticMeshPart::PostInitRigidBody(NxActor* nActor, NxActorDesc& A
 	}
 }
 #endif // WITH_NOVODEX
+
+#if !UE3_RETAIL_TD
 
 void AFractureManager::TickSpecial( FLOAT DeltaSeconds )
 {
@@ -3476,3 +3616,500 @@ AFracturedStaticMeshPart* AFractureManager::GetFSMPart(class AFracturedStaticMes
 
 	return NewPart;
 }
+
+#else
+IMPLEMENT_CLASS(UFracturedStaticMeshComponent);
+IMPLEMENT_CLASS(AFracturedStaticMeshActor);
+IMPLEMENT_CLASS(AFracturedStaticMeshPart);
+
+static_assert(sizeof(UFracturedStaticMeshComponent) == 0x240);
+static_assert(offsetof(UFracturedStaticMeshComponent, LODResources) == 0x208);
+static_assert(offsetof(UFracturedStaticMeshComponent, VisibleFragments) == 0x214);
+static_assert(offsetof(UFracturedStaticMeshComponent, ElementRanges) == 0x220);
+static_assert(offsetof(UFracturedStaticMeshComponent, ReleaseResourcesFence) == 0x22c);
+static_assert(sizeof(AFracturedStaticMeshActor) == 0x1d0);
+static_assert(offsetof(AFracturedStaticMeshActor, FracturedStaticMeshComponent) == 0x1c0);
+static_assert(offsetof(AFracturedStaticMeshActor, ChunkHealth) == 0x1c4);
+static_assert(sizeof(AFracturedStaticMeshPart) == 0x1d8);
+
+class FFracturedStaticMeshSceneProxy : public FStaticMeshSceneProxy
+{
+public:
+    explicit FFracturedStaticMeshSceneProxy(const UFracturedStaticMeshComponent* Component)
+        : FStaticMeshSceneProxy(Component)
+        , LOD0IndexBuffer(Component->LODResources.Num() ? &Component->LODResources(0) : NULL)
+        , ElementRanges(Component->ElementRanges)
+    {}
+
+private:
+    virtual void SetIndexSource(INT LODIndex, INT ElementIndex, FMeshBatch& Mesh) const
+    {
+        if (LODIndex != 0)
+        {
+            FStaticMeshSceneProxy::SetIndexSource(LODIndex, ElementIndex, Mesh);
+            return;
+        }
+
+        FMeshBatchElement& Batch = Mesh.Elements(0);
+        Batch.IndexBuffer = LOD0IndexBuffer;
+        Batch.FirstIndex = ElementRanges.IsValidIndex(ElementIndex) ? ElementRanges(ElementIndex).BaseIndex : 0;
+        Batch.NumPrimitives = ElementRanges.IsValidIndex(ElementIndex) ? ElementRanges(ElementIndex).NumPrimitives : 0;
+    }
+
+    const FRawIndexBuffer* const LOD0IndexBuffer;
+    const TArray<FFragmentRange> ElementRanges;
+};
+
+FPrimitiveSceneProxy* UFracturedStaticMeshComponent::CreateSceneProxy()
+{
+    return new FFracturedStaticMeshSceneProxy(this);
+}
+
+void UFracturedStaticMeshComponent::ReleaseResources()
+{
+    for (INT LODIndex = 0; LODIndex < LODResources.Num(); ++LODIndex)
+    {
+        BeginReleaseResource(&LODResources(LODIndex));
+    }
+    ReleaseResourcesFence.BeginFence();
+}
+
+void UFracturedStaticMeshComponent::BeginDestroy()
+{
+    Super::BeginDestroy();
+    ReleaseResources();
+}
+
+UBOOL UFracturedStaticMeshComponent::IsReadyForFinishDestroy()
+{
+    return Super::IsReadyForFinishDestroy() && !ReleaseResourcesFence.GetNumPendingFences();
+}
+
+void UFracturedStaticMeshComponent::Serialize(FArchive& Ar)
+{
+    Super::Serialize(Ar);
+    if (Ar.Ver() < VER_FRAGMENT_INTERIOR_INDEX || Ar.Ver() == VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS)
+    {
+        Ar << LODResources;
+    }
+}
+
+void UFracturedStaticMeshComponent::PostLoad()
+{
+    Super::PostLoad();
+    UpdateVisibleFragments(VisibleFragments, FALSE);
+    for (INT LODIndex = 0; LODIndex < LODResources.Num(); ++LODIndex)
+    {
+        BeginInitResource(&LODResources(LODIndex));
+    }
+}
+
+void UFracturedStaticMeshComponent::PostEditUndo()
+{
+    FComponentReattachContext Reattach(this);
+    UpdateVisibleFragments(VisibleFragments, TRUE);
+    Super::PostEditUndo();
+}
+
+void UFracturedStaticMeshComponent::Attach()
+{
+    if (GetNumFragments() != VisibleFragments.Num() || (StaticMesh && !LODResources.Num()))
+    {
+        TArray<BYTE> InitialVisibility;
+        InitialVisibility.Add(GetNumFragments());
+        appMemset(InitialVisibility.GetData(), 1, InitialVisibility.Num());
+        UpdateVisibleFragments(InitialVisibility, TRUE);
+    }
+    Super::Attach();
+}
+
+UBOOL UFracturedStaticMeshComponent::SetStaticMesh(UStaticMesh* NewMesh)
+{
+    if (NewMesh && !NewMesh->IsA(UFracturedStaticMesh::StaticClass()))
+    {
+        return FALSE;
+    }
+    if (NewMesh == StaticMesh || (Owner && Owner->IsStatic()))
+    {
+        return FALSE;
+    }
+
+    FComponentReattachContext Reattach(this);
+    if (!Super::SetStaticMesh(NewMesh))
+    {
+        return FALSE;
+    }
+    TArray<BYTE> InitialVisibility;
+    InitialVisibility.Add(GetNumFragments());
+    appMemset(InitialVisibility.GetData(), 1, InitialVisibility.Num());
+    UpdateVisibleFragments(InitialVisibility, TRUE);
+    return TRUE;
+}
+
+void UFracturedStaticMeshComponent::SetVisibleFragments(const TArray<BYTE>& NewVisibleFragments)
+{
+    FComponentReattachContext Reattach(this);
+    UpdateVisibleFragments(NewVisibleFragments, FALSE);
+}
+
+void UFracturedStaticMeshComponent::UpdateVisibleFragments(const TArray<BYTE>& NewVisibleFragments, UBOOL bForceUpdate)
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    if (!Mesh || !Mesh->LODModels.Num())
+    {
+        ReleaseResources();
+        ReleaseResourcesFence.Wait();
+        LODResources.Empty();
+        ElementRanges.Empty();
+        VisibleFragments.Empty();
+        return;
+    }
+    if (!bForceUpdate && VisibleFragments == NewVisibleFragments)
+    {
+        return;
+    }
+
+    check(NewVisibleFragments.Num() == Mesh->GetNumFragments());
+    ReleaseResources();
+    ReleaseResourcesFence.Wait();
+    VisibleFragments = NewVisibleFragments;
+
+    const FStaticMeshRenderData& LOD = Mesh->LODModels(0);
+    if (!LODResources.Num())
+    {
+        new(LODResources) FRawIndexBuffer;
+    }
+    FRawIndexBuffer& IndexBuffer = LODResources(0);
+    IndexBuffer.Indices.Reset();
+    ElementRanges.Empty(LOD.Elements.Num());
+    const UBOOL bAnyFragmentsHidden = VisibleFragments.ContainsItem(0);
+    for (INT ElementIndex = 0; ElementIndex < LOD.Elements.Num(); ++ElementIndex)
+    {
+        const FStaticMeshElement& Element = LOD.Elements(ElementIndex);
+        FFragmentRange Range = { IndexBuffer.Indices.Num(), 0 };
+        for (INT FragmentIndex = 0; FragmentIndex < Element.Fragments.Num(); ++FragmentIndex)
+        {
+            if (!IsFragmentVisible(FragmentIndex)
+                || (FragmentIndex == Mesh->GetCoreFragmentIndex() && !bAnyFragmentsHidden))
+            {
+                continue;
+            }
+            if (ElementIndex == Mesh->GetInteriorElementIndex()
+                && Mesh->AreAllNeighborFragmentsVisible(FragmentIndex, VisibleFragments))
+            {
+                continue;
+            }
+
+            const FFragmentRange& Source = Element.Fragments(FragmentIndex);
+            const INT NumIndices = Source.NumPrimitives * 3;
+            if (NumIndices != 0)
+            {
+                const INT FirstIndex = IndexBuffer.Indices.Add(NumIndices);
+                appMemcpy(&IndexBuffer.Indices(FirstIndex), &LOD.IndexBuffer.Indices(Source.BaseIndex),
+                    NumIndices * sizeof(WORD));
+            }
+            Range.NumPrimitives += Source.NumPrimitives;
+        }
+        ElementRanges.AddItem(Range);
+    }
+    BeginInitResource(&IndexBuffer);
+}
+
+void UFracturedStaticMeshComponent::UpdateBounds()
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    if (!Mesh || !bUseVisibleVertsForBounds)
+    {
+        Super::UpdateBounds();
+        return;
+    }
+    FBox Box(0);
+    for (INT FragmentIndex = 0; FragmentIndex < VisibleFragments.Num(); ++FragmentIndex)
+    {
+        if (IsFragmentVisible(FragmentIndex))
+        {
+            Box += Mesh->GetFragmentBox(FragmentIndex);
+        }
+    }
+    Bounds = FBoxSphereBounds(Box.TransformBy(LocalToWorld));
+}
+
+UBOOL UFracturedStaticMeshComponent::IsFragmentVisible(INT FragmentIndex) const
+{
+    return VisibleFragments.IsValidIndex(FragmentIndex) && VisibleFragments(FragmentIndex) != 0;
+}
+
+INT UFracturedStaticMeshComponent::GetNumFragments() const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    return Mesh ? Mesh->GetNumFragments() : 0;
+}
+
+INT UFracturedStaticMeshComponent::GetCoreFragmentIndex() const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    return Mesh ? Mesh->GetCoreFragmentIndex() : INDEX_NONE;
+}
+
+UBOOL UFracturedStaticMeshComponent::IsFragmentDestroyable(INT FragmentIndex) const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    return Mesh && Mesh->IsFragmentDestroyable(FragmentIndex);
+}
+
+UBOOL UFracturedStaticMeshComponent::IsRootFragment(INT FragmentIndex) const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    return Mesh && Mesh->IsRootFragment(FragmentIndex);
+}
+
+FBox UFracturedStaticMeshComponent::GetFragmentBox(INT FragmentIndex) const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    return Mesh ? Mesh->GetFragmentBox(FragmentIndex).TransformBy(LocalToWorld)
+        : FBox(LocalToWorld.GetOrigin(), LocalToWorld.GetOrigin());
+}
+
+FVector UFracturedStaticMeshComponent::GetFragmentAverageExteriorNormal(INT FragmentIndex) const
+{
+    const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
+    if (!Mesh)
+    {
+        return FVector(0.f);
+    }
+    FVector Normal = LocalToWorld.TransposeAdjoint().TransformNormal(Mesh->GetFragmentAverageExteriorNormal(FragmentIndex));
+    if (LocalToWorldDeterminant < 0.f)
+    {
+        Normal *= -1.f;
+    }
+    return Normal.SafeNormal();
+}
+
+
+
+FStaticMeshStaticLightingMesh* UFracturedStaticMeshComponent::AllocateStaticLightingMesh(
+	INT LODIndex,const TArray<ULightComponent*>& InRelevantLights)
+{
+	return new FFracturedStaticLightingMesh(this, LODIndex, InRelevantLights);
+}
+
+AFracturedStaticMeshPart* AFracturedStaticMeshActor::SpawnPart(INT ChunkIndex, FVector InitialVel, FVector InitialAngVel)
+{
+    TArray<INT> ChunkIndices;
+    ChunkIndices.AddItem(ChunkIndex);
+    return SpawnPartMulti(ChunkIndices, InitialVel, InitialAngVel);
+}
+
+AFracturedStaticMeshPart* AFracturedStaticMeshActor::SpawnPartMulti(const TArray<INT>& ChunkIndices,
+    FVector InitialVel, FVector InitialAngVel)
+{
+    UFracturedStaticMesh* Mesh = FracturedStaticMeshComponent
+        ? Cast<UFracturedStaticMesh>(FracturedStaticMeshComponent->StaticMesh) : NULL;
+    if (!Mesh)
+    {
+        return NULL;
+    }
+    for (INT Index = 0; Index < ChunkIndices.Num(); ++Index)
+    {
+        if (ChunkIndices(Index) < 0 || ChunkIndices(Index) >= Mesh->GetNumFragments())
+        {
+            return NULL;
+        }
+    }
+
+    AFracturedStaticMeshPart* Part = Cast<AFracturedStaticMeshPart>(
+        GWorld->SpawnActor(AFracturedStaticMeshPart::StaticClass(), NAME_None, Location, Rotation));
+    if (!Part)
+    {
+        return NULL;
+    }
+
+    Part->SetOwner(this);
+    UFracturedStaticMeshComponent* Component = Part->FracturedStaticMeshComponent;
+    Component->bDisableAllRigidBody = TRUE;
+    Part->SetDrawScale3D(DrawScale * DrawScale3D);
+    Component->SetStaticMesh(Mesh);
+    Component->bDisableAllRigidBody = FALSE;
+
+    TArray<BYTE> Visible;
+    Visible.AddZeroed(Mesh->GetNumFragments());
+    for (INT Index = 0; Index < ChunkIndices.Num(); ++Index)
+    {
+        Visible(ChunkIndices(Index)) = 1;
+    }
+    Component->SetVisibleFragments(Visible);
+    Component->ConditionalUpdateTransform();
+    Component->InitComponentRBPhys(FALSE);
+    Component->WakeRigidBody();
+    Component->SetRBLinearVelocity(InitialVel);
+    Component->SetRBAngularVelocity(InitialAngVel);
+    Part->ProcessEvent(Part->FindFunctionChecked(FName(TEXT("ResetHealth"))), NULL);
+    return Part;
+}
+
+void AFracturedStaticMeshActor::RecreatePhysState()
+{
+    UFracturedStaticMeshComponent* Component = FracturedStaticMeshComponent;
+    FVector SavedAngularVelocity(0.f);
+    if (URB_BodyInstance* Body = Component->BodyInstance)
+    {
+        SavedAngularVelocity = Body->GetUnrealWorldAngularVelocity();
+        Component->TermComponentRBPhys(NULL);
+    }
+    Component->InitComponentRBPhys(Physics != PHYS_RigidBody);
+    Component->SetRBAngularVelocity(SavedAngularVelocity);
+    Component->WakeRigidBody();
+}
+
+void AFracturedStaticMeshActor::execRecreatePhysState(FFrame& Stack, RESULT_DECL)
+{
+    P_FINISH;
+    RecreatePhysState();
+}
+IMPLEMENT_FUNCTION(AFracturedStaticMeshActor, INDEX_NONE, execRecreatePhysState);
+
+void AFracturedStaticMeshActor::execSpawnPartMulti(FFrame& Stack, RESULT_DECL)
+{
+    P_GET_TARRAY(INT, ChunkIndices);
+    P_GET_VECTOR(InitialVel);
+    P_GET_VECTOR(InitialAngVel);
+    P_FINISH;
+    *static_cast<AFracturedStaticMeshPart**>(Result) = SpawnPartMulti(ChunkIndices, InitialVel, InitialAngVel);
+}
+IMPLEMENT_FUNCTION(AFracturedStaticMeshActor, INDEX_NONE, execSpawnPartMulti);
+
+void AFracturedStaticMeshActor::execSpawnPart(FFrame& Stack, RESULT_DECL)
+{
+    P_GET_INT(ChunkIndex);
+    P_GET_VECTOR(InitialVel);
+    P_GET_VECTOR(InitialAngVel);
+    P_FINISH;
+    *static_cast<AFracturedStaticMeshPart**>(Result) = SpawnPart(ChunkIndex, InitialVel, InitialAngVel);
+}
+IMPLEMENT_FUNCTION(AFracturedStaticMeshActor, INDEX_NONE, execSpawnPart);
+
+void UFracturedStaticMeshComponent::execSetVisibleFragments(FFrame& Stack, RESULT_DECL)
+{
+    P_GET_TARRAY(BYTE, NewVisibleFragments);
+    P_FINISH;
+    SetVisibleFragments(NewVisibleFragments);
+}
+IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, execSetVisibleFragments);
+
+void UFracturedStaticMeshComponent::execGetVisibleFragments(FFrame& Stack, RESULT_DECL)
+{
+    P_FINISH;
+    *static_cast<TArray<BYTE>*>(Result) = GetVisibleFragments();
+}
+IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, execGetVisibleFragments);
+
+void UFracturedStaticMeshComponent::execGetFragmentGroups(FFrame& Stack, RESULT_DECL)
+{
+    P_GET_TARRAY(INT, IgnoreFragments);
+    P_GET_FLOAT(MinConnectionArea);
+    P_FINISH;
+    *static_cast<TArray<FFragmentGroup>*>(Result) = GetFragmentGroups(IgnoreFragments, MinConnectionArea);
+}
+IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, execGetFragmentGroups);
+
+#define IMPLEMENT_FRAGMENT_INDEX_NATIVE(Name, Type) \
+    void UFracturedStaticMeshComponent::exec##Name(FFrame& Stack, RESULT_DECL) \
+    { \
+        P_GET_INT(FragmentIndex); \
+        P_FINISH; \
+        *static_cast<Type*>(Result) = Name(FragmentIndex); \
+    } \
+    IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, exec##Name);
+IMPLEMENT_FRAGMENT_INDEX_NATIVE(IsFragmentVisible, UBOOL)
+IMPLEMENT_FRAGMENT_INDEX_NATIVE(IsFragmentDestroyable, UBOOL)
+IMPLEMENT_FRAGMENT_INDEX_NATIVE(IsRootFragment, UBOOL)
+IMPLEMENT_FRAGMENT_INDEX_NATIVE(GetFragmentBox, FBox)
+IMPLEMENT_FRAGMENT_INDEX_NATIVE(GetFragmentAverageExteriorNormal, FVector)
+#undef IMPLEMENT_FRAGMENT_INDEX_NATIVE
+
+void UFracturedStaticMeshComponent::execGetNumFragments(FFrame& Stack, RESULT_DECL)
+{
+    P_FINISH;
+    *static_cast<INT*>(Result) = GetNumFragments();
+}
+IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, execGetNumFragments);
+
+void UFracturedStaticMeshComponent::execGetCoreFragmentIndex(FFrame& Stack, RESULT_DECL)
+{
+    P_FINISH;
+    *static_cast<INT*>(Result) = GetCoreFragmentIndex();
+}
+IMPLEMENT_FUNCTION(UFracturedStaticMeshComponent, INDEX_NONE, execGetCoreFragmentIndex);
+
+namespace
+{
+struct FFractureNative
+{
+    const TCHAR* Name;
+    Native Pointer;
+};
+
+const Native* FindFractureNative(const FFractureNative* Begin, const FFractureNative* End, const TCHAR* Name)
+{
+    for (const FFractureNative* It = Begin; It != End; ++It)
+    {
+        if (!appStrcmp(It->Name, Name))
+        {
+            return &It->Pointer;
+        }
+    }
+    return NULL;
+}
+
+#define FRACTURE_NATIVE(Class, Name) { TEXT("int") TEXT(#Class) TEXT("exec") TEXT(#Name), static_cast<Native>(&Class::exec##Name) }
+const Native* FindFracturedStaticMeshActorNative(const TCHAR* Name)
+{
+    static const FFractureNative Natives[] = {
+        FRACTURE_NATIVE(AFracturedStaticMeshActor, RecreatePhysState),
+        FRACTURE_NATIVE(AFracturedStaticMeshActor, SpawnPartMulti),
+        FRACTURE_NATIVE(AFracturedStaticMeshActor, SpawnPart)
+    };
+    return FindFractureNative(Natives, Natives + ARRAY_COUNT(Natives), Name);
+}
+
+const Native* FindFracturedStaticMeshComponentNative(const TCHAR* Name)
+{
+    static const FFractureNative Natives[] = {
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetFragmentGroups),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetCoreFragmentIndex),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetNumFragments),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetFragmentAverageExteriorNormal),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetFragmentBox),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, IsRootFragment),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, IsFragmentDestroyable),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, IsFragmentVisible),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, GetVisibleFragments),
+        FRACTURE_NATIVE(UFracturedStaticMeshComponent, SetVisibleFragments),
+        { TEXT("intUFracturedStaticMeshComponentexecSetStaticMesh"),
+            static_cast<Native>(&UStaticMeshComponent::execSetStaticMesh) }
+    };
+    return FindFractureNative(Natives, Natives + ARRAY_COUNT(Natives), Name);
+}
+#undef FRACTURE_NATIVE
+}
+
+void InitializeRetailFracturedStaticMeshActorRegistrant(INT& Lookup)
+{
+    AFracturedStaticMeshActor::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindFracturedStaticMeshActorNative);
+}
+
+void InitializeRetailFracturedStaticMeshComponentRegistrant(INT& Lookup)
+{
+    UFracturedStaticMeshComponent::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindFracturedStaticMeshComponentNative);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassFracturedStaticMeshPart()
+{
+    return AFracturedStaticMeshPart::StaticClass();
+}
+}
+#endif

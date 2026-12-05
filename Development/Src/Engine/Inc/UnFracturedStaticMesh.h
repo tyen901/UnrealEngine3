@@ -35,8 +35,10 @@ struct FFragmentInfo
 	UBOOL bCanBeDestroyed;
 	/** Used when finding unsupported islands of chunks to break off. */
 	UBOOL bRootFragment;
+#if !UE3_RETAIL_TD
 	/** If TRUE, this piece never spawns a physics chunk. */
 	UBOOL bNeverSpawnPhysicsChunk;
+#endif
 	/** Average normal of 'exterior' triangles of this chunk. */
 	FVector AverageExteriorNormal;
 
@@ -48,14 +50,18 @@ struct FFragmentInfo
 					const TArray<FLOAT>& InNeighbourDims, 
 					UBOOL bInCanBeDestroyed, 
 					UBOOL bInRootFragment, 
+#if !UE3_RETAIL_TD
 					UBOOL bInNeverSpawnPhysicsChunk, 
+#endif
 					const FVector& InAverageExteriorNormal) :
 		Center(InCenter),
 		ConvexHull(InConvexHull),
 		Bounds(InConvexHull.ElemBox),
 		bCanBeDestroyed(bInCanBeDestroyed),
 		bRootFragment(bInRootFragment),
-		bNeverSpawnPhysicsChunk(bInNeverSpawnPhysicsChunk),
+	#if !UE3_RETAIL_TD
+	bNeverSpawnPhysicsChunk(bInNeverSpawnPhysicsChunk),
+#endif
 		AverageExteriorNormal(InAverageExteriorNormal)
 	{
 		appMemzero(&Neighbours, sizeof(TArray<BYTE>));
@@ -77,12 +83,20 @@ struct FFragmentInfo
 		Ar << FragmentInfo.ConvexHull;
 		Ar << FragmentInfo.Bounds;
 		
-		if(Ar.Ver() >= VER_FRAGMENT_NEIGHBOUR_INFO)
+		if(Ar.Ver() >= VER_FRAGMENT_NEIGHBOUR_INFO
+#if UE3_RETAIL_TD
+			&& Ar.Ver() != VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS
+#endif
+		)
 		{
 			Ar << FragmentInfo.Neighbours;
 		}
 
-		if(Ar.Ver() >= VER_FRAGMENT_DESTROY_FLAGS)
+		if(Ar.Ver() >= VER_FRAGMENT_DESTROY_FLAGS
+#if UE3_RETAIL_TD
+			&& Ar.Ver() != VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS
+#endif
+		)
 		{
 			Ar << FragmentInfo.bCanBeDestroyed;
 			Ar << FragmentInfo.bRootFragment;
@@ -94,6 +108,7 @@ struct FFragmentInfo
 			FragmentInfo.bRootFragment = FALSE;
 		}
 
+#if !UE3_RETAIL_TD
 		if(Ar.Ver() >= VER_FRACTURE_CORE_ROTATION_PERCHUNKPHYS)
 		{
 			Ar << FragmentInfo.bNeverSpawnPhysicsChunk;
@@ -102,8 +117,13 @@ struct FFragmentInfo
 		{
 			FragmentInfo.bNeverSpawnPhysicsChunk = FALSE;
 		}
+#endif
 
-		if(Ar.Ver() >= VER_FRAGMENT_EXT_NORMAL_NEIGH_DIM)
+		if(Ar.Ver() >= VER_FRAGMENT_EXT_NORMAL_NEIGH_DIM
+#if UE3_RETAIL_TD
+			&& Ar.Ver() != VER_RETAIL_STATICMESH_WITHOUT_FRAGMENTS
+#endif
+		)
 		{
 			Ar << FragmentInfo.AverageExteriorNormal;
 			Ar << FragmentInfo.NeighbourDims;
@@ -214,6 +234,29 @@ class UFracturedStaticMesh : public UStaticMesh
 	DECLARE_CLASS_INTRINSIC(UFracturedStaticMesh,UStaticMesh,CLASS_SafeReplace|CLASS_CollapseCategories|0,Engine);
 public:
 
+#if UE3_RETAIL_TD
+	UStaticMesh* SourceStaticMesh;
+	UStaticMesh* SourceCoreMesh;
+	FLOAT CoreMeshScale;
+	FVector CoreMeshScale3D;
+	FVector CoreMeshOffset;
+	FVector PlaneBias;
+	UParticleSystem* FragmentDestroyEffect;
+	FLOAT FragmentDestroyEffectScale;
+	FLOAT FragmentHealthScale;
+	FLOAT ChunkLinVel;
+	FLOAT ChunkAngVel;
+	FLOAT ChunkLinHorizontalScale;
+	FLOAT ExplosionVelScale;
+	UBOOL bCompositeChunksExplodeOnImpact;
+	UBOOL bFixIsolatedChunks;
+	FLOAT MinConnectionSupportArea;
+
+private:
+	TArrayNoInit<FFragmentInfo> Fragments;
+	INT CoreFragmentIndex;
+	INT InteriorElementIndex;
+#else
 	/** Static mesh that this fractured mesh was built from, used to rebuild in the editor. */
 	UStaticMesh* SourceStaticMesh;
 
@@ -327,6 +370,8 @@ private:
 	/* Index of the interior element, used to optimize fragment visibility based on neighbor information. */
 	INT InteriorElementIndex;
 
+#endif
+
 public:
 
 	// NB: When adding properties, please update WxStaticMeshEditor::SliceMesh, so they are preserved when mesh is re-sliced!
@@ -343,8 +388,10 @@ public:
 	void StaticConstructor();
 	virtual void Serialize(FArchive& Ar);
 	virtual void PostLoad();
+#if !UE3_RETAIL_TD
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void FinishDestroy();
+#endif
 
 	// Accessors
 	const TArray<FFragmentInfo>& GetFragments() const;
@@ -366,10 +413,13 @@ public:
 	/** Changes if a fragment is a 'root' fragment. */
 	void SetIsRootFragment(INT FragmentIndex, UBOOL bRootFragment);
 
+#if !UE3_RETAIL_TD
 	/** Returns if this fragment should never spawn a physics object.  */
 	UBOOL IsNoPhysFragment(INT FragmentIndex) const;
 	/** Changes if a fragment should never spawn a physics object. */
 	void SetIsNoPhysFragment(INT FragmentIndex, UBOOL bNoPhysFragment);
+
+#endif
 
 	/** Returns bounding box of a particular chunk (graphics verts) in local (component) space. */
 	FBox GetFragmentBox(INT FragmentIndex) const;
@@ -399,9 +449,11 @@ public:
 		UFracturedStaticMesh* ExistingFracturedMesh);
 
 private:
+#if !UE3_RETAIL_TD
 	// UStaticMesh functions
 	virtual void InitResources();
 	virtual void ReleaseResources();
+#endif
 
 	friend void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const struct FMergeStaticMeshParams& Params);
 };

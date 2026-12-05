@@ -2726,7 +2726,10 @@ private:
 	void DrawDecalSurface(FPrimitiveDrawInterface* PDI, const FDecalInteraction& Decal, UINT DPGIndex,
 		const FLightCacheInterface* LightCache) const;
 	UBOOL GetMeshElement(INT LODIndex,INT ElementIndex,BYTE DPG,FMeshBatch& Mesh) const;
+protected:
 	virtual void SetIndexSource(INT LODIndex,INT ElementIndex,FMeshBatch& Mesh) const;
+
+private:
 
 	const UStaticMeshComponent* const StaticMeshComponent;
 	TIndirectArray<FDecalLightCache> DecalLightCaches;

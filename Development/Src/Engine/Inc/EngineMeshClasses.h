@@ -471,6 +471,95 @@ public:
 	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor *SourceActor, DWORD TraceFlags);
 };
 
+#if UE3_RETAIL_TD
+struct FFragmentGroup
+{
+    TArray<INT> FragmentIndices;
+    BITFIELD bGroupIsRooted:1;
+};
+
+class UFracturedStaticMeshComponent : public UStaticMeshComponent
+{
+    DECLARE_CLASS(UFracturedStaticMeshComponent,UStaticMeshComponent,0,Engine)
+public:
+    TIndirectArray<FRawIndexBuffer> LODResources;
+    TArrayNoInit<BYTE> VisibleFragments;
+    TArrayNoInit<FFragmentRange> ElementRanges;
+    FRenderCommandFence ReleaseResourcesFence;
+    BITFIELD bUseVisibleVertsForBounds:1;
+
+    virtual UBOOL SetStaticMesh(UStaticMesh* NewMesh);
+    virtual void SetVisibleFragments(const TArray<BYTE>& NewVisibleFragments);
+    virtual UBOOL IsFragmentVisible(INT FragmentIndex) const;
+    TArray<BYTE> GetVisibleFragments() const { return VisibleFragments; }
+    INT GetNumFragments() const;
+    INT GetCoreFragmentIndex() const;
+    UBOOL IsFragmentDestroyable(INT FragmentIndex) const;
+    UBOOL IsRootFragment(INT FragmentIndex) const;
+    FBox GetFragmentBox(INT FragmentIndex) const;
+    FVector GetFragmentAverageExteriorNormal(INT FragmentIndex) const;
+    TArray<FFragmentGroup> GetFragmentGroups(const TArray<INT>& IgnoreFragments, FLOAT MinConnectionArea) const;
+
+    DECLARE_FUNCTION(execSetVisibleFragments);
+    DECLARE_FUNCTION(execGetVisibleFragments);
+    DECLARE_FUNCTION(execIsFragmentVisible);
+    DECLARE_FUNCTION(execIsFragmentDestroyable);
+    DECLARE_FUNCTION(execIsRootFragment);
+    DECLARE_FUNCTION(execGetFragmentBox);
+    DECLARE_FUNCTION(execGetFragmentAverageExteriorNormal);
+    DECLARE_FUNCTION(execGetNumFragments);
+    DECLARE_FUNCTION(execGetCoreFragmentIndex);
+    DECLARE_FUNCTION(execGetFragmentGroups);
+
+    virtual void Serialize(FArchive& Ar);
+    virtual void PostLoad();
+    virtual void PostEditUndo();
+    virtual void BeginDestroy();
+    virtual UBOOL IsReadyForFinishDestroy();
+    virtual FPrimitiveSceneProxy* CreateSceneProxy();
+    virtual void UpdateBounds();
+    virtual UBOOL LineCheck(FCheckResult& Result,const FVector& End,const FVector& Start,const FVector& Extent,DWORD TraceFlags);
+    virtual UBOOL PointCheck(FCheckResult& Result,const FVector& Location,const FVector& Extent,DWORD TraceFlags);
+    virtual FStaticMeshStaticLightingMesh* AllocateStaticLightingMesh(INT LODIndex,const TArray<ULightComponent*>& InRelevantLights);
+
+protected:
+    virtual void Attach();
+
+private:
+    void UpdateVisibleFragments(const TArray<BYTE>& NewVisibleFragments, UBOOL bForceUpdate);
+    void ReleaseResources();
+};
+
+class AFracturedStaticMeshActor : public AActor
+{
+    DECLARE_CLASS(AFracturedStaticMeshActor,AActor,0,Engine)
+public:
+    UFracturedStaticMeshComponent* FracturedStaticMeshComponent;
+    TArrayNoInit<INT> ChunkHealth;
+
+    virtual class AFracturedStaticMeshPart* SpawnPart(INT ChunkIndex, FVector InitialVel, FVector InitialAngVel);
+    virtual class AFracturedStaticMeshPart* SpawnPartMulti(const TArray<INT>& ChunkIndices, FVector InitialVel, FVector InitialAngVel);
+    virtual void RecreatePhysState();
+
+    DECLARE_FUNCTION(execSpawnPart);
+    DECLARE_FUNCTION(execSpawnPartMulti);
+    DECLARE_FUNCTION(execRecreatePhysState);
+};
+
+class AFracturedStaticMeshPart : public AFracturedStaticMeshActor
+{
+    DECLARE_CLASS(AFracturedStaticMeshPart,AFracturedStaticMeshActor,0,Engine)
+public:
+    UParticleSystemComponent* ParticleComponent;
+    UDynamicLightEnvironmentComponent* LightEnvironment;
+
+#if WITH_NOVODEX
+    virtual void ModifyNxActorDesc(NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp, const NxGroupsMask& GroupsMask, UINT MatIndex);
+    virtual void PostInitRigidBody(NxActor* Actor, NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp);
+#endif
+};
+
+#else
 class UFracturedBaseComponent : public UStaticMeshComponent
 {
 public:
@@ -1140,6 +1229,7 @@ public:
 
 	virtual void TickSpecial( FLOAT DeltaSeconds );
 };
+#endif
 
 class AImageReflection : public AActor
 {
@@ -1945,6 +2035,7 @@ public:
 AUTOGENERATE_FUNCTION(AApexDestructibleActor,-1,execTakeRadiusDamage);
 AUTOGENERATE_FUNCTION(AApexDestructibleActor,-1,execTakeDamage);
 AUTOGENERATE_FUNCTION(AApexDestructibleActor,-1,execCacheFractureEffects);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AFracturedStaticMeshActor,-1,execResetVisibility);
 AUTOGENERATE_FUNCTION(AFracturedStaticMeshActor,-1,execBreakOffPartsInRadius);
 AUTOGENERATE_FUNCTION(AFracturedStaticMeshActor,-1,execRemoveDecals);
@@ -1962,7 +2053,9 @@ AUTOGENERATE_FUNCTION(AFractureManager,-1,execGetFSMFractureCullDistanceScale);
 AUTOGENERATE_FUNCTION(AFractureManager,-1,execGetFSMRadialSpawnChanceScale);
 AUTOGENERATE_FUNCTION(AFractureManager,-1,execGetFSMDirectSpawnChanceScale);
 AUTOGENERATE_FUNCTION(AFractureManager,-1,execGetNumFSMPartsScale);
+#endif
 AUTOGENERATE_FUNCTION(UImageReflectionShadowPlaneComponent,-1,execSetEnabled);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(UFracturedBaseComponent,-1,execGetNumVisibleFragments);
 AUTOGENERATE_FUNCTION(UFracturedBaseComponent,-1,execGetNumFragments);
 AUTOGENERATE_FUNCTION(UFracturedBaseComponent,-1,execIsFragmentVisible);
@@ -1979,6 +2072,7 @@ AUTOGENERATE_FUNCTION(UFracturedStaticMeshComponent,-1,execIsNoPhysFragment);
 AUTOGENERATE_FUNCTION(UFracturedStaticMeshComponent,-1,execIsRootFragment);
 AUTOGENERATE_FUNCTION(UFracturedStaticMeshComponent,-1,execIsFragmentDestroyable);
 AUTOGENERATE_FUNCTION(UFracturedStaticMeshComponent,-1,execSetVisibleFragments);
+#endif
 AUTOGENERATE_FUNCTION(UImageBasedReflectionComponent,-1,execUpdateImageReflectionParameters);
 AUTOGENERATE_FUNCTION(UImageBasedReflectionComponent,-1,execSetEnabled);
 
@@ -2187,6 +2281,7 @@ FNativeFunctionLookup GEngineUImageBasedReflectionComponentNatives[] =
 VERIFY_CLASS_OFFSET_NODIE(AApexDestructibleActor,ApexDestructibleActor,LightEnvironment)
 VERIFY_CLASS_OFFSET_NODIE(AApexDestructibleActor,ApexDestructibleActor,FractureParticleEffects)
 VERIFY_CLASS_SIZE_NODIE(AApexDestructibleActor)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(AFracturedStaticMeshActor,FracturedStaticMeshActor,MaxPartsToSpawnAtOnce)
 VERIFY_CLASS_OFFSET_NODIE(AFracturedStaticMeshActor,FracturedStaticMeshActor,MI_LoseChunkPreviousMaterial)
 VERIFY_CLASS_SIZE_NODIE(AFracturedStaticMeshActor)
@@ -2196,6 +2291,7 @@ VERIFY_CLASS_SIZE_NODIE(AFracturedStaticMeshPart)
 VERIFY_CLASS_OFFSET_NODIE(AFractureManager,FractureManager,FSMPartPoolSize)
 VERIFY_CLASS_OFFSET_NODIE(AFractureManager,FractureManager,ActorsWithDeferredPartsToSpawn)
 VERIFY_CLASS_SIZE_NODIE(AFractureManager)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(AImageReflection,ImageReflection,ReflectionComponent_DEPRECATED)
 VERIFY_CLASS_OFFSET_NODIE(AImageReflection,ImageReflection,ImageReflectionComponent)
 VERIFY_CLASS_SIZE_NODIE(AImageReflection)
@@ -2280,6 +2376,7 @@ VERIFY_CLASS_OFFSET_NODIE(UStaticMeshComponent,StaticMeshComponent,LODData)
 VERIFY_CLASS_OFFSET_NODIE(UStaticMeshComponent,StaticMeshComponent,VertexPositionVersionNumber)
 VERIFY_CLASS_OFFSET_NODIE(UStaticMeshComponent,StaticMeshComponent,LightmassSettings)
 VERIFY_CLASS_SIZE_NODIE(UStaticMeshComponent)
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(UFracturedBaseComponent,FracturedBaseComponent,ComponentBaseResources)
 VERIFY_CLASS_OFFSET_NODIE(UFracturedBaseComponent,FracturedBaseComponent,bResetStaticMesh)
 VERIFY_CLASS_SIZE_NODIE(UFracturedBaseComponent)
@@ -2289,6 +2386,7 @@ VERIFY_CLASS_SIZE_NODIE(UFracturedSkinnedMeshComponent)
 VERIFY_CLASS_OFFSET_NODIE(UFracturedStaticMeshComponent,FracturedStaticMeshComponent,FragmentNeighborsVisible)
 VERIFY_CLASS_OFFSET_NODIE(UFracturedStaticMeshComponent,FracturedStaticMeshComponent,SkinnedComponent)
 VERIFY_CLASS_SIZE_NODIE(UFracturedStaticMeshComponent)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UImageBasedReflectionComponent,ImageBasedReflectionComponent,ReflectionTexture)
 VERIFY_CLASS_OFFSET_NODIE(UImageBasedReflectionComponent,ImageBasedReflectionComponent,ReflectionColor)
 VERIFY_CLASS_SIZE_NODIE(UImageBasedReflectionComponent)
