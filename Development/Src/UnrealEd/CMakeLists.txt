@@ -11,7 +11,7 @@ if(NOT DEFINED UE3_DEPENDENCIES_DIR)
 endif()
 
 set(external "${engine_root}/Development/External")
-foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow OpenGL KissFFT ConvexDecomposition lzokay nvtt ufbx ufbx-write nvtesslib)
+foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow OpenGL KissFFT ConvexDecomposition lzokay Recast Flite nvtt ufbx ufbx-write nvtesslib)
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
@@ -32,7 +32,14 @@ add_library(UE3NvTriStrip STATIC
 target_include_directories(UE3NvTriStrip PUBLIC "${external}/nvTriStrip/Inc")
 
 add_custom_target(UnrealEdDependencies)
-add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess UE3DirectShow UE3KissFFT UE3ConvexDecomposition UE3LZO)
+add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess UE3DirectShow UE3KissFFT UE3ConvexDecomposition UE3LZO UE3PylonRecast UE3SpeechSynthesis)
+add_library(UE3PylonRecast STATIC ../Engine/Src/PylonRecast.cpp)
+target_compile_features(UE3PylonRecast PRIVATE cxx_std_20)
+target_link_libraries(UE3PylonRecast PRIVATE RecastNavigation::Recast)
+add_library(UE3SpeechSynthesis STATIC ../Engine/Src/FliteSpeech.cpp)
+target_include_directories(UE3SpeechSynthesis PRIVATE ../Engine/Inc)
+target_compile_features(UE3SpeechSynthesis PRIVATE cxx_std_17)
+target_link_libraries(UE3SpeechSynthesis PRIVATE UE3Flite)
 get_target_property(wx_libraries UE3WxWidgets INTERFACE_LINK_LIBRARIES)
 get_target_property(wx_dlls UE3WxWidgets UE3_RUNTIME_DLLS)
 get_target_property(d3dx_libraries UE3D3DX INTERFACE_LINK_LIBRARIES)
@@ -69,6 +76,10 @@ $<TARGET_FILE:UE3DirectShow>
 $<TARGET_FILE:UE3KissFFT>
 $<TARGET_FILE:UE3ConvexDecomposition>
 $<TARGET_FILE:UE3LZO>
+$<TARGET_FILE:UE3PylonRecast>
+$<TARGET_FILE:RecastNavigation::Recast>
+$<TARGET_FILE:UE3SpeechSynthesis>
+$<TARGET_FILE:UE3Flite>
 $<JOIN:${wx_libraries},\n>
 $<TARGET_FILE:UE3FCollada>
 $<TARGET_FILE:LibXml2>

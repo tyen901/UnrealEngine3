@@ -22,6 +22,12 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3KissFFTSource kiss_fft129.zip
         "https://downloads.sourceforge.net/project/kissfft/kissfft/v1_2_9/kiss_fft129.zip"
         0f8ff818a65a5407b92a693f8ff62de4a3355a85564408d86a3b158ad9b62c91)
+    cmake_language(CALL "${callback}" UE3RecastSource recast-b455454.tar.gz
+        "https://codeload.github.com/recastnavigation/recastnavigation/tar.gz/b4554541b658630816dba41466eb1cefb624519e"
+        c6b54c4da0f49e1ef262a663479c3416e18c979feb142c1e6430bc72fc93a581 SOURCE_SUBDIR Recast)
+    cmake_language(CALL "${callback}" UE3FliteSource flite-2.2.tar.gz
+        "https://codeload.github.com/festvox/flite/tar.gz/refs/tags/v2.2"
+        ab1555fe5adc3f99f1d4a1a0eb1596d329fd6d74f1464a0097c81f53c0cf9e5c)
     cmake_language(CALL "${callback}" Ogg libogg-1.3.5.tar.xz
         "https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz"
         c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705 OVERRIDE_FIND_PACKAGE)
