@@ -6,6 +6,15 @@
 #include "CorePrivate.h"
 #include "IConsoleManager.h"
 
+#if defined(_MSC_VER) && _WINDOWS
+void* operator new(size_t Size) { return appMalloc(Size); }
+void* operator new[](size_t Size) { return appMalloc(Size); }
+void operator delete(void* Ptr) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr) noexcept { appFree(Ptr); }
+void operator delete(void* Ptr, size_t) noexcept { appFree(Ptr); }
+void operator delete[](void* Ptr, size_t) noexcept { appFree(Ptr); }
+#endif
+
 /** Returns a unique Runtime ID, always >  0. */
 QWORD appCreateRuntimeUID()
 {

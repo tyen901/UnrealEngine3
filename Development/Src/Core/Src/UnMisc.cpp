@@ -4621,9 +4621,17 @@ void LoadAnIniFile( const TCHAR* FilenameToLoad, FConfigFile& ConfigFile, UBOOL 
 		bFoundBasedOnText = TmpConfigFile.GetString( TEXT("Configuration"), TEXT("BasedOn"), IniList(IniIndex) );
 		if( bFoundBasedOnText )
 		{
-			// Prepend an extra '..' now that the application binary is stored in a deeper subdirectory
-			// @todo: Ideally paths specified in .ini files would be relative to the UE3 root
-			IniList(IniIndex) = FString( TEXT( ".." ) PATH_SEPARATOR ) + IniList(IniIndex);
+#if _WINDOWS && !CONSOLE
+			// Windows configuration parents are relative to Binaries, not to the process working directory.
+			FString& Parent = IniList(IniIndex);
+			Parent = Parent.Replace(TEXT("/"), PATH_SEPARATOR);
+			if (!Parent.StartsWith(PATH_SEPARATOR) && !(Parent.Len() >= 2 && Parent[1] == TEXT(':')))
+			{
+				Parent = appRootDir() * TEXT("Binaries") * Parent;
+			}
+#else
+			IniList(IniIndex) = FString(TEXT("..") PATH_SEPARATOR) + IniList(IniIndex);
+#endif
 		}
 
 	} while( bFoundBasedOnText == TRUE );
@@ -5087,6 +5095,11 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	appStrncat( GCmdLine, CmdLineEnv, ARRAY_COUNT(GCmdLine) );
 #endif
 
+	if( ParseParam(appCmdLine(),TEXT("UNATTENDED")) == TRUE )
+	{
+		GIsUnattended = TRUE;
+	}
+
 #if WITH_UE3_NETWORKING
 	// Init sockets layer (may be needed for file management, so do it early)
 	appSocketInit(TRUE);
@@ -5264,11 +5277,6 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	if( ParseParam(appCmdLine(),TEXT("WARNINGSASERRORS")) == TRUE )
 	{
 		GWarn->TreatWarningsAsErrors = TRUE;
-	}
-
-	if( ParseParam(appCmdLine(),TEXT("UNATTENDED")) == TRUE )
-	{
-		GIsUnattended = TRUE;
 	}
 
 	if( ParseParam(appCmdLine(),TEXT("SILENT")) == TRUE )
