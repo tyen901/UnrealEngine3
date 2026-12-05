@@ -78,8 +78,8 @@ static_assert(sizeof(UUISceneFactory) == 0x78);
 static_assert(sizeof(UUISceneFactoryNew) == 0x78);
 static_assert(sizeof(UUISceneFactoryText) == 0x78);
 static_assert(sizeof(UUISceneExporter) == 0x70);
-static_assert(STRUCT_OFFSET(UUISceneFactory, UISceneClass) == 0x70);
-static_assert(STRUCT_OFFSET(UUISceneFactory, UISceneManager) == 0x74);
+static_assert(offsetof(UUISceneFactory, UISceneClass) == 0x70);
+static_assert(offsetof(UUISceneFactory, UISceneManager) == 0x74);
 #endif
 
 void UUISceneFactory::StaticConstructor()
@@ -483,8 +483,8 @@ UObject* UUISceneFactoryText::FactoryCreateText(UClass*, UObject* InParent, FNam
 	}
 
 	const UBOOL bPaste = appStricmp(Type, TEXT("paste")) == 0;
-	const UBOOL bWasImporting = GEditor->IsImportingT3D;
-	GEditor->IsImportingT3D = !bPaste;
+	const UBOOL bWasImporting = GEditor->bIsImportingT3D;
+	GEditor->bIsImportingT3D = !bPaste;
 	TGuardValue<UBOOL> ImportFlag(GIsImportingT3D, !bPaste);
 
 	FUISceneTextImporter Importer(Root, Flags, Warn);
@@ -497,7 +497,7 @@ UObject* UUISceneFactoryText::FactoryCreateText(UClass*, UObject* InParent, FNam
 		Entry.Properties = RootProperties;
 	}
 	Importer.FinishImport(bPaste);
-	GEditor->IsImportingT3D = bWasImporting;
+	GEditor->bIsImportingT3D = bWasImporting;
 	return InParent;
 }
 
