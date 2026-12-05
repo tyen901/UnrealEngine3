@@ -186,6 +186,28 @@ UBOOL UUISkin::AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor)
 	return TRUE;
 }
 
+#if WITH_EDITOR
+UBOOL UUISkin::RemoveCursorResource(FName CursorName)
+{
+	if (!CursorMap.Find(CursorName))
+		return FALSE;
+	Modify(TRUE);
+	return CursorMap.Remove(CursorName) != 0;
+}
+
+UBOOL UUISkin::RenameCursorResource(FName OldName, FName NewName)
+{
+	const FUIMouseCursor* Found = CursorMap.Find(OldName);
+	if (!Found || NewName == NAME_None || CursorMap.Find(NewName))
+		return FALSE;
+	const FUIMouseCursor Cursor = *Found;
+	Modify(TRUE);
+	CursorMap.Remove(OldName);
+	CursorMap.Set(NewName, Cursor);
+	return TRUE;
+}
+#endif
+
 void UUISkin::GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const
 {
 	OutStyles.Empty();

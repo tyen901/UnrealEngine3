@@ -14177,7 +14177,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 	
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();

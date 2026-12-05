@@ -4,7 +4,6 @@
 #include "EngineSequenceClassesProfile.h"
 #include "../Inc/SavePackageHelper.h"
 #include "FFeedbackContextAnsi.h"
-#include "MaterialShared.h"
 #include "ShaderCache.h"
 #include "../Inc/PackageHelperFunctions.h"
 

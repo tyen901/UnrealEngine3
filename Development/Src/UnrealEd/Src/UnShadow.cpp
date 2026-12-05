@@ -490,12 +490,13 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 
 				if (bBuildActorLighting)
 				{
+					bObjectsToBuildLightingForFound = TRUE;
+#if !UE3_RETAIL_TD
 					// Recombine all instances so when they split based on lighting they never rejoin
 					UBOOL bAssumeLightingSuccess = TRUE;
 					UBOOL bIgnoreTextureForBatching = TRUE;
 					UInstancedStaticMeshComponent::ResolveInstancedLightmapsForActor(Actor, bAssumeLightingSuccess, bIgnoreTextureForBatching);
 
-					bObjectsToBuildLightingForFound = TRUE;
 					if (!Options.bOnlyBuildVisibility)
 					{
 						ALight* Light = Cast<ALight>(Actor);
@@ -510,8 +511,10 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 							Actor->InvalidateLightingCache();
 						}
 					}
+#endif
 				}
 
+#if !UE3_RETAIL_TD
 				if (GLightmassDebugOptions.bUseDeterministicLighting)
 				{
 					// Need to give the actor the chance to ensure components are in the same order each time.
@@ -548,6 +551,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 				}
 				// Call GetStaticLightingInfo for each component if GetActorStaticLightingInfo return FALSE
 				else
+#endif
 				{
 					// Gather static lighting info from each of the actor's components.
 					for(INT ComponentIndex = 0;ComponentIndex < Actor->AllComponents.Num();ComponentIndex++)
@@ -560,8 +564,12 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 							for(INT LightIndex = 0;LightIndex < Lights.Num();LightIndex++)
 							{
 								ULightComponent* Light = Lights(LightIndex);
+#if UE3_RETAIL_TD
+								if (Light->AffectsPrimitive(Primitive, TRUE))
+#else
 								// Only add enabled lights or lights that can potentially be enabled at runtime (toggleable)
 								if ((Light->bEnabled || !Light->UseDirectLightMap) && Light->AffectsPrimitive(Primitive, TRUE))
+#endif
 								{
 									PrimitiveRelevantLights.AddItem(Light);
 								}

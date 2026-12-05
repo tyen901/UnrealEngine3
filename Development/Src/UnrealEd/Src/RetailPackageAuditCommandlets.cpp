@@ -1,7 +1,6 @@
 #if UE3_RETAIL_TD
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
-#include "UnTex.h"
 
 BEGIN_COMMANDLET(FindQuestionableTextures,Editor)
 END_COMMANDLET

@@ -35,6 +35,7 @@ IMPLEMENT_CLASS(UActorFactoryArchetype);
 IMPLEMENT_CLASS(UActorFactoryDecal);
 IMPLEMENT_CLASS(UActorFactoryDynamicSM);
 IMPLEMENT_CLASS(UActorFactoryEmitter);
+IMPLEMENT_CLASS(UActorFactoryFracturedStaticMesh);
 IMPLEMENT_CLASS(UActorFactoryMover);
 IMPLEMENT_CLASS(UActorFactoryPhysicsAsset);
 IMPLEMENT_CLASS(UActorFactoryRigidBody);
@@ -65,6 +66,7 @@ UClass* StaticClassActorFactoryArchetype() { return UActorFactoryArchetype::Stat
 UClass* StaticClassActorFactoryDecal() { return UActorFactoryDecal::StaticClass(); }
 UClass* StaticClassActorFactoryDynamicSM() { return UActorFactoryDynamicSM::StaticClass(); }
 UClass* StaticClassActorFactoryEmitter() { return UActorFactoryEmitter::StaticClass(); }
+UClass* StaticClassActorFactoryFracturedStaticMesh() { return UActorFactoryFracturedStaticMesh::StaticClass(); }
 UClass* StaticClassActorFactoryMover() { return UActorFactoryMover::StaticClass(); }
 UClass* StaticClassActorFactoryPhysicsAsset() { return UActorFactoryPhysicsAsset::StaticClass(); }
 UClass* StaticClassActorFactoryRigidBody() { return UActorFactoryRigidBody::StaticClass(); }
@@ -78,6 +80,9 @@ static_assert(sizeof(UActorFactoryArchetype) == 0x68);
 static_assert(sizeof(UActorFactoryDecal) == 0x68);
 static_assert(sizeof(UActorFactoryDynamicSM) == 0x7c);
 static_assert(sizeof(UActorFactoryEmitter) == 0x6c);
+static_assert(sizeof(UActorFactoryFracturedStaticMesh) == 0x74);
+static_assert(offsetof(UActorFactoryFracturedStaticMesh, FracturedStaticMesh) == 0x64);
+static_assert(offsetof(UActorFactoryFracturedStaticMesh, DrawScale3D) == 0x68);
 static_assert(sizeof(UActorFactoryMover) == 0x7c);
 static_assert(sizeof(UActorFactoryPhysicsAsset) == 0x88);
 static_assert(sizeof(UActorFactoryRigidBody) == 0x98);
@@ -90,7 +95,6 @@ static_assert(offsetof(UActorFactoryPhysicsAsset, InitialVelocity) == 0x70);
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UActorFactoryActor);
-IMPLEMENT_CLASS(UActorFactoryFracturedStaticMesh);
 IMPLEMENT_CLASS(UActorFactoryDominantDirectionalLight);
 IMPLEMENT_CLASS(UActorFactoryDominantDirectionalLightMovable);
 IMPLEMENT_CLASS(UActorFactoryPylon);
@@ -407,7 +411,6 @@ FString UActorFactoryStaticMesh::GetMenuName()
 }
 
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
 /*-----------------------------------------------------------------------------
 	UActorFactoryFracturedStaticMesh
 -----------------------------------------------------------------------------*/
@@ -415,7 +418,7 @@ FString UActorFactoryStaticMesh::GetMenuName()
 AActor* UActorFactoryFracturedStaticMesh::CreateActor( const FVector* const Location, const FRotator* const Rotation, const USeqAct_ActorFactory* const ActorFactoryData )
 {
 	AActor* NewActor = NULL;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 	NewActor = Super::CreateActor( Location, Rotation, ActorFactoryData );
 	if( !NewActor )
 	{
@@ -437,7 +440,9 @@ AActor* UActorFactoryFracturedStaticMesh::CreateActor( const FVector* const Loca
 
 		check(FracturedStaticMeshComponent);
 		FracturedStaticMeshComponent->SetStaticMesh(FracturedStaticMesh);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		FracturedStaticMeshComponent->VertexPositionVersionNumber = FracturedStaticMesh->VertexPositionVersionNumber;
+#endif
 		NewActor->DrawScale3D = DrawScale3D;
 
 		// Init Component
@@ -460,7 +465,11 @@ AActor* UActorFactoryFracturedStaticMesh::CreateActor( const FVector* const Loca
  * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
  * @return	True if the actor can be created with this factory
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL UActorFactoryFracturedStaticMesh::CanCreateActor(FString& OutErrorMsg)
+#else
 UBOOL UActorFactoryFracturedStaticMesh::CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly )
+#endif
 { 
 	if ( FracturedStaticMesh != NULL && FracturedStaticMesh->BodySetup )
 	{
@@ -490,6 +499,7 @@ FString UActorFactoryFracturedStaticMesh::GetMenuName()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  * If the ActorFactory thinks it could create an Actor with the current settings.
  * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.

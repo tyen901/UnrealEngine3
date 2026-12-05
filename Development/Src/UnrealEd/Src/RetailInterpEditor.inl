@@ -9,7 +9,6 @@
 #include <wx/timer.h>
 #include "ScopedTransaction.h"
 #include "Properties.h"
-#include "UnCanvas.h"
 #include "UnKeys.h"
 
 #if SUPPORTS_PRAGMA_PACK
@@ -240,7 +239,7 @@ private:
 
 	FLOAT PixelsPerSecond(const FViewport& View) const
 	{
-		return FLOAT(Max(1, INT(View.GetSizeX()) - LabelWidth)) / Max(KINDA_SMALL_NUMBER, IData->InterpLength);
+		return FLOAT(Max(1, INT(View.GetSizeX()) - LabelWidth)) / Max<FLOAT>(KINDA_SMALL_NUMBER, IData->InterpLength);
 	}
 
 	void Draw(FViewport* View, FCanvas* Canvas) override

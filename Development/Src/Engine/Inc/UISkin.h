@@ -37,6 +37,11 @@ public:
 	virtual UBOOL AddStyle(UUIStyle* Style);
 	virtual UBOOL RemoveStyle(UUIStyle* Style);
 	UBOOL AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor);
+#if WITH_EDITOR
+	const TMap<FName,FUIMouseCursor>& GetLocalCursorResources() const { return CursorMap; }
+	UBOOL RemoveCursorResource(FName CursorName);
+	UBOOL RenameCursorResource(FName OldName, FName NewName);
+#endif
 	void GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const;
 	UUITexture* GetCursorResource(FName CursorName) const;
 	void GetStyleGroups(TArray<FString>& OutGroups, UBOOL bIncludeInheritedGroups) const;
