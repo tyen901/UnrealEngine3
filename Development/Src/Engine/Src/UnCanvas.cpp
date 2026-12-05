@@ -23,6 +23,8 @@ IMPLEMENT_CLASS(UCanvas);
 static_assert(sizeof(UCanvas) == 0x88);
 static_assert(offsetof(UCanvas, Canvas) == 0x6c);
 static_assert(offsetof(UCanvas, SceneView) == 0x70);
+static_assert(offsetof(UCanvas, ColorModulate) == 0x74);
+static_assert(offsetof(UCanvas, DefaultTexture) == 0x84);
 
 namespace
 {
@@ -2985,9 +2987,7 @@ void UCanvas::Update()
 	UCanvas scaled sprites.
 -----------------------------------------------------------------------------*/
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-static_assert(sizeof(UCanvas) == 0x88);
-static_assert(offsetof(UCanvas, SceneView) == 0x70);
+#if UE3_RETAIL_NATIVE_LOOKUP
 
 void UCanvas::SetPos(FLOAT X, FLOAT Y)
 {

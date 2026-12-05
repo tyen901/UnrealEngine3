@@ -6829,7 +6829,7 @@ public:
     INT SizeY;
     FCanvas* Canvas;
     FSceneView* SceneView;
-    FPlane ColorModulate;
+    FLinearColor ColorModulate;
     class UTexture2D* DefaultTexture;
     //## END PROPS Canvas
 
