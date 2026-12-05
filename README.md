@@ -28,6 +28,15 @@ popd
 `BuildUnrealEd.cmd Debug` builds `Binaries/Win32/UnrealEd-Win32-Debug.exe`.
 `RunUnrealEd.cmd [Debug|Release]` launches the editor.
 
+## Example game
+
+`Development/Src/ExampleGame` holds two UnrealScript classes: `ExampleGameInfo`
+and `ExamplePawn`. The game runs on the engine's `Template_MidDay` map.
+`UnrealEd.exe make` compiles the package with the editor packages.
+
+`RunExampleGame.cmd [Debug|Release]` starts the game in a window.
+`OpenExampleGame.cmd [Debug|Release]` opens `Template_MidDay` in the editor.
+
 A list of useful references that people may need.
 
 ## Variables
