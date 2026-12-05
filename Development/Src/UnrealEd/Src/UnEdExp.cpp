@@ -4351,24 +4351,24 @@ void UEditorEngine::GetPathCollidingGeometry(APylon* Pylon, TArray<FVector>& Ver
  */
 void UPhysXExporterAsset::InitializeIntrinsicPropertyValues()
 {
+#if WITH_APEX && !FINAL_RELEASE && !WITH_APEX_SHIPPING
 	SupportedClass = UApexAsset::StaticClass();
 	FormatExtension.AddItem( FString(TEXT("ue3.apx")) );
 	new(FormatDescription)FString(TEXT("APEX XML Asset - UE3 Coords"));
 	PreferredFormatIndex = FormatExtension.AddItem( FString(TEXT("apx")) );
 	new(FormatDescription)FString(TEXT("APEX XML Asset"));
+#endif
 }
 
 UBOOL UPhysXExporterAsset::ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex, DWORD PortFlags )
 {
-	UBOOL	ret	= TRUE;
 #if WITH_APEX && !FINAL_RELEASE && !WITH_APEX_SHIPPING
-	UApexAsset* apexAsset	= CastChecked<UApexAsset>( Object );
-	UBOOL	isUE3Coords			= UExporter::CurrentFilename.Right(8) == FString(TEXT(".ue3.apx")) ? TRUE : FALSE;
-
-	ret	= apexAsset->Export(*UExporter::CurrentFilename, isUE3Coords);
+	const UBOOL bKeepUE3Coords = appStricmp(Type, TEXT("ue3.apx")) == 0;
+	return (bKeepUE3Coords || appStricmp(Type, TEXT("apx")) == 0)
+		&& CastChecked<UApexAsset>(Object)->ExportXml(Ar, bKeepUE3Coords);
+#else
+	return FALSE;
 #endif
-
-	return ret;
 }
 
 IMPLEMENT_CLASS(UPhysXExporterAsset);

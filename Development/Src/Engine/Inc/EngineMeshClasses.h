@@ -74,13 +74,7 @@ public:
 		virtual void * GetNxParameterized(void) { return 0; };
 		/** Returns a *copy* of the :NxParameterized::Interface for this asset. Caller must manually 'destroy' it.*/
 		virtual void * GetAssetNxParameterized(void) { return 0; };
-		/*** Export asset to a file, in xml/bin format.
-		**
-		** @param Name: The name of file name for exported asset
-		** @param isKeepUE3Coords: Export type, in original coords (true) or keep UE3 coords (false)
-		** 
-		**/
-		virtual UBOOL Export(const FName& Name, UBOOL isKeepUE3Coords){ return true; };
+		UBOOL ExportXml(FArchive& Ar, UBOOL bKeepUE3Coords);
 		/** Re-assigns the APEX material resources by name with the current array of UE3 materials */
 		virtual void UpdateMaterials(void) { };
 
@@ -276,13 +270,6 @@ public:
 		**/
 		UBOOL                        Import( const BYTE* Buffer, INT BufferSize, const FString& Name,UBOOL convertToUE3Coordinates );
 
-		/*** Export asset to a file, in xml/bin format.
-		**
-		** @param Name: The name of file name for exported asset
-		** @param isKeepUE3Coords: Export type, in original coords (true) or keep UE3 coords (false)
-		** 
-		**/
-		virtual UBOOL Export(const FName& Name, UBOOL isKeepUE3Coords);
 
 		/*** This method is called after a property has changed. */
 		virtual void                 PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
@@ -1781,13 +1768,6 @@ public:
 		**/
 		UBOOL                        Import( const BYTE* Buffer, INT BufferSize, const FString& Name,UBOOL convertToUE3Coordinates );
 
-		/*** Export asset to a file, in xml/bin format.
-		**
-		** @param Name: The name of file name for exported asset
-		** @param isKeepUE3Coords: Export type, in original coords (true) or keep UE3 coords (false)
-		** 
-		**/
-		virtual UBOOL Export(const FName& Name, UBOOL isKeepUE3Coords);
 
 
 		/*** This method is called after a property has changed. */

@@ -49,6 +49,7 @@
 #include "NxApexSDK.h"
 #include "NxUserRenderResourceManager.h"
 #include "NxParameterized.h"
+#include "NxSerializer.h"
 #include "NvApexCommands.h"
 #include "NvApexGenericAsset.h"
 #include "NxApexAsset.h"
@@ -411,6 +412,80 @@ void UApexGenericAsset::UpdateMaterials(void)
 
 #endif
 #endif // WITH_EDITORONLY_DATA
+}
+
+UBOOL UApexAsset::ExportXml(FArchive& Ar, UBOOL bKeepUE3Coords)
+{
+#if WITH_APEX && !FINAL_RELEASE && !WITH_APEX_SHIPPING
+	physx::apex::NxApexSDK* SDK = GApexManager ? GApexManager->GetApexSDK() : NULL;
+	if (!SDK || (!bKeepUE3Coords && !GApexCommands))
+	{
+		return FALSE;
+	}
+	NxParameterized::Interface* Copy = static_cast<NxParameterized::Interface*>(GetAssetNxParameterized());
+	if (!Copy)
+	{
+		return FALSE;
+	}
+	const NxParameterized::Interface* Params = Copy;
+	FIApexAsset* Transformed = NULL;
+	if (!bKeepUE3Coords)
+	{
+		const FString TempName = appCreateGuid().String();
+		Transformed = GApexCommands->GetApexAssetFromParams(TCHAR_TO_ANSI(*TempName), Copy, NULL, NULL);
+		Params = NULL;
+		if (Transformed)
+		{
+			Transformed->IncRefCount(NULL);
+			if (Transformed->GetNxApexAsset())
+			{
+				Copy = NULL; // The temporary SDK asset owns the parameter object.
+				physx::PxMat44 Transform = physx::PxMat44::createIdentity();
+				Transform.column1.y = -1.0f;
+				const FLOAT Scale = Transformed->GetType() == AAT_CLOTHING ? P2UScale : 1.0f;
+				if (Transformed->ApplyTransformation(Transform, Scale, TRUE, TRUE, FALSE))
+				{
+					Params = Transformed->GetNxApexAsset()->getAssetNxParameterized();
+				}
+			}
+		}
+	}
+	UBOOL bWritten = FALSE;
+	if (Params)
+	{
+		NxParameterized::Serializer* Serializer = SDK->createSerializer(NxParameterized::Serializer::NST_XML);
+		if (Serializer)
+		{
+			physx::PxFileBuf* Stream = SDK->createMemoryWriteStream();
+			if (Stream)
+			{
+				if (Serializer->serialize(*Stream, &Params, 1) == NxParameterized::Serializer::ERROR_NONE)
+				{
+					physx::PxU32 Length = 0;
+					const void* Data = SDK->getMemoryWriteBuffer(*Stream, Length);
+					if (Data && Length && Length <= (physx::PxU32)MAXINT)
+					{
+						Ar.Serialize(const_cast<void*>(Data), (INT)Length);
+						bWritten = !Ar.IsError();
+					}
+				}
+				SDK->releaseMemoryWriteStream(*Stream);
+			}
+			Serializer->release();
+		}
+	}
+	if (Transformed)
+	{
+		Transformed->DecRefCount(NULL);
+	}
+	if (Copy)
+	{
+		Copy->destroy();
+	}
+	return bWritten;
+#else
+	return FALSE;
+#endif
 }
 
 void UApexAsset::ResetNamedReferences(void)

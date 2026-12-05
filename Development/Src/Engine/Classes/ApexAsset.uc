@@ -31,13 +31,7 @@ cpptext
 		virtual void * GetNxParameterized(void) { return 0; };
 		/** Returns a *copy* of the :NxParameterized::Interface for this asset. Caller must manually 'destroy' it.*/
 		virtual void * GetAssetNxParameterized(void) { return 0; };
-		/*** Export asset to a file, in xml/bin format.
-		**
-		** @param Name: The name of file name for exported asset
-		** @param isKeepUE3Coords: Export type, in original coords (true) or keep UE3 coords (false)
-		** 
-		**/
-		virtual UBOOL Export(const FName& Name, UBOOL isKeepUE3Coords){ return true; };
+		UBOOL ExportXml(FArchive& Ar, UBOOL bKeepUE3Coords);
 		/** Re-assigns the APEX material resources by name with the current array of UE3 materials */
 		virtual void UpdateMaterials(void) { };
 

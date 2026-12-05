@@ -103,7 +103,10 @@ UBOOL UExporter::ExportToArchive( UObject* Object, UExporter* InExporter, FArchi
 		warnf( TEXT("No %s exporter found for %s"), FileType, *Object->GetFullName() );
 		return( FALSE );
 	}
-	check( Object->IsA( Exporter->SupportedClass ) );
+	if (!Exporter->SupportedClass || !Object->IsA(Exporter->SupportedClass))
+	{
+		return FALSE;
+	}
 	return Exporter->ExportBinary(Object, FileType, Ar, GWarn, FileIndex) && !Ar.IsError();
 }
 
@@ -147,6 +150,35 @@ void UExporter::ExportToOutputDevice(const FExportObjectInnerContext* Context, U
 }
 
 #if !CONSOLE
+static UExporter* ResolveFileExporter(UObject* Object, UExporter* Exporter, const TCHAR* Filename, FString& Extension)
+{
+	const FFilename Name(Filename);
+	const FString Leaf = Name.GetCleanFilename();
+	Extension = Name.GetExtension();
+	INT Dot;
+	for (INT Start = 0; (Dot = Leaf.InStr(TEXT("."), FALSE, FALSE, Start)) != INDEX_NONE; Start = Dot + 1)
+	{
+		const FString Suffix = Leaf.Mid(Dot + 1);
+		if (Exporter)
+		{
+			for (INT Index = 0; Index < Exporter->FormatExtension.Num(); ++Index)
+			{
+				if (appStricmp(*Exporter->FormatExtension(Index), *Suffix) == 0)
+				{
+					Extension = Suffix;
+					return Exporter;
+				}
+			}
+		}
+		else if (UExporter* Match = UExporter::FindExporter(Object, *Suffix))
+		{
+			Extension = Suffix;
+			return Match;
+		}
+	}
+	return Exporter;
+}
+
 static INT ExportBinaryFiles( UObject* Object, UExporter* Exporter, const TCHAR* Type, const TCHAR* Filename,
 	UBOOL NoReplaceIdentical, UBOOL Prompt, UBOOL WriteEmptyFiles )
 {
@@ -212,27 +244,9 @@ INT UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCHAR
 
 	CurrentFilename = Filename;
 
-	UExporter*	Exporter	= InExporter;
-	INT			Result		= 0;
-	FString		Extension = FFilename(Filename).GetExtension();
-
-	if (!Exporter)
-	{
-		// look for an exporter with all possible extensions, so an exporter can have something like *.xxx.yyy as an extension
-		INT SearchStart = 0;
-		INT DotLocation;
-		while (!Exporter && (DotLocation = CurrentFilename.InStr(TEXT("."), FALSE, FALSE, SearchStart)) != INDEX_NONE)
-		{
-			// get everything after the current .
-			Extension = CurrentFilename.Mid(DotLocation + 1);
-
-			// try to find an exporter with it
-			Exporter = FindExporter( Object, *Extension );
-
-			// skip past the dot in case we look again
-			SearchStart = DotLocation + 1;
-		}
-	}
+	FString Extension;
+	UExporter* Exporter = ResolveFileExporter(Object, InExporter, Filename, Extension);
+	INT Result = 0;
 
 	if( !Exporter )
 	{
@@ -321,27 +335,9 @@ INT UExporter::ExportToFileEx( FExportToFileParams& ExportParams )
 
 	CurrentFilename = ExportParams.Filename;
 
-	UExporter*	Exporter	= ExportParams.Exporter;
-	FString		Extension	= FFilename(ExportParams.Filename).GetExtension();
-	INT			Result		= 0;
-
-	if (!Exporter)
-	{
-		// look for an exporter with all possible extensions, so an exporter can have something like *.xxx.yyy as an extension
-		INT SearchStart = 0;
-		INT DotLocation;
-		while (!Exporter && (DotLocation = CurrentFilename.InStr(TEXT("."), FALSE, FALSE, SearchStart)) != INDEX_NONE)
-		{
-			// get everything after the current .
-			Extension = CurrentFilename.Mid(DotLocation + 1);
-
-			// try to find an exporter with it
-			Exporter = FindExporter( ExportParams.Object, *Extension );
-
-			// skip past the dot in case we look again
-			SearchStart = DotLocation + 1;
-		}
-	}
+	FString Extension;
+	UExporter* Exporter = ResolveFileExporter(ExportParams.Object, ExportParams.Exporter, ExportParams.Filename, Extension);
+	INT Result = 0;
 
 	if( !Exporter )
 	{

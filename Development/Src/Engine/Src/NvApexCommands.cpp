@@ -876,6 +876,7 @@ public:
 					if( iface == NULL )
 					{
 						debugf( NAME_DevPhysics, TEXT("Unable to find renderMeshAsset in the APEX destructible asset") );
+						ApexDestructibleAssetAuthoring->release();
 						return FALSE;
 					}
 				}
@@ -892,13 +893,16 @@ public:
 
 				// create new asset from the authoring...
 				ApexDestructibleAsset = (NxDestructibleAsset*)apexSDK->createAsset( *ApexDestructibleAssetAuthoring, ApexAssetName );
-				PX_ASSERT(ApexDestructibleAsset);
 
 				// release authoring...
 				ApexDestructibleAssetAuthoring->release();
 
 				MApexAsset = ApexDestructibleAsset;
-				NotifyAssetImport();
+				ret = MApexAsset != NULL;
+				if (ret)
+				{
+					NotifyAssetImport();
+				}
 
 			}
 		}
@@ -1041,15 +1045,17 @@ public:
 
     				// create new asset from the authoring...
     				ApexClothingAsset = (NxClothingAsset*)apexSDK->createAsset( *ApexClothingAssetAuthoring, ApexAssetName );
-    				PX_ASSERT(ApexClothingAsset);
+					ret = ApexClothingAsset != NULL;
 
     				// release authoring...
     				ApexClothingAssetAuthoring->release();
     			}
 
     			MApexAsset = ApexClothingAsset;
-
-   				NotifyAssetImport();
+				if (ret)
+				{
+					NotifyAssetImport();
+				}
    			}
 		}
 
@@ -1999,7 +2005,7 @@ public:
 		ApexAsset *aa = (ApexAsset *)GNRP->findResource("AI_APEX_ASSET",fname);
 		if ( aa )
 		{
-        	aa->LoadFromParams(fname,fname,originalName,obj);
+			aa->LoadFromParams(params,fname,originalName,obj);
         	ret = static_cast< FIApexAsset *>(aa);
 		}
 		else
