@@ -436,6 +436,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/DynamicMeshBuilder.cpp"
         "${stock_ue3}/Engine/Src/FluidSurfaceActor.cpp"
         "${stock_ue3}/Engine/Src/FluidSurfaceComponent.cpp"
+        "${stock_ue3}/Engine/Src/RetailFoliage.cpp"
         "${stock_ue3}/Engine/Src/ChartCreation.cpp"
         "${stock_ue3}/Engine/Src/DecalMaterial.cpp"
         "${stock_ue3}/Engine/Src/UnCurveEdPresetCurve.cpp"
