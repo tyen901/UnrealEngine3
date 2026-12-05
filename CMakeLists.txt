@@ -113,6 +113,8 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${ue3_core}/Src/UnStats.cpp"
         "${ue3_core}/Src/UnStatsNotifyProvidersBase.cpp"
         "${ue3_core}/Src/UnStatsNotifyProviders.cpp"
+        "${ue3_core}/Src/StackWalkingWindows.cpp"
+        "${ue3_core}/Src/UnVcWin32.cpp"
         "${ue3_core}/Src/UnVcWin32Compatibility.cpp"
         "${ue3_core}/Src/UnVcWin32Format.cpp"
         "${ue3_core}/Src/UnVcWin32NamedEvents.cpp"
@@ -159,6 +161,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_compile_options(RetailCoreCompression PRIVATE -fms-extensions)
     endif()
     target_sources(RetailCore PRIVATE ${retained_core_sources})
+    target_link_libraries(RetailCore PRIVATE crypt32 dbghelp iphlpapi ole32 oleaut32 psapi shell32 winmm)
     target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
     set_property(SOURCE "${ue3_core}/Src/UnCoreNative.cpp" "${ue3_core}/Src/UnClass.cpp" "${ue3_core}/Src/UnCorSc.cpp" "${ue3_core}/Src/UHelpCommandlet.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS FINAL_RELEASE=0)
@@ -585,6 +588,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UIOnlinePlayerDataStore.cpp"
         "${stock_ue3}/Engine/Src/UIOnlineSocialDataProvider.cpp"
         "${stock_ue3}/Engine/Src/UnActor.cpp"
+        "${stock_ue3}/Engine/Src/Localization.cpp"
+        "${stock_ue3}/Engine/Src/UnLinkedObjDrawUtils.cpp"
         "${stock_ue3}/Engine/Src/UnActorLifecycle.cpp"
         "${stock_ue3}/Engine/Src/UnActorPhysics.cpp"
         "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"

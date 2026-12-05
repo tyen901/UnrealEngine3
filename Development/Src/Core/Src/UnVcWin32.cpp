@@ -1034,6 +1034,7 @@ const TCHAR* appComputerName()
 	return Result;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 // shader dir relative to appBaseDir
 static TCHAR ShaderDir[1024] = TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR TEXT("Shaders");
 const TCHAR* appShaderDir()
@@ -1045,6 +1046,7 @@ void appSetShaderDir(const TCHAR*Where)
 {
 	appStrncpy(ShaderDir,Where,1024);
 }
+#endif
 
 /**
  * Return the name of the currently running executable
