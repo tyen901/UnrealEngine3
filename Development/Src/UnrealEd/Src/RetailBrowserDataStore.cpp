@@ -1,8 +1,11 @@
-#include "Editor.h"
+#include "RetailEditorFrame.h"
+#include "EditorUISceneClient.h"
 #include "EngineUserInterfaceClasses.h"
 #include "RetailUnrealEdEngine.h"
 #include "RetailUISceneManager.h"
 #include "UIComponent.h"
+#include "UIObject.h"
+#include "UIStyleData.h"
 #include "UILayerBase.h"
 #include "UIScene.h"
 #include "UISkin.h"
@@ -39,19 +42,184 @@ T ReadEditorSceneProperty(UObject& Object, FName PropertyName)
 	return Property ? *reinterpret_cast<const T*>(reinterpret_cast<const BYTE*>(&Object) + Property->Offset) : T();
 }
 
-UUIScene* GetEditedScene(UUISceneClient& Client)
-{
-	static const FName SceneName(TEXT("Scene"));
-	static const FName SceneWindowName(TEXT("SceneWindow"));
-	return ReadEditorSceneProperty<FPointer, UStructProperty>(Client, SceneWindowName)
-		? Cast<UUIScene>(ReadEditorSceneProperty<UObject*, UObjectProperty>(Client, SceneName)) : NULL;
-}
-
 const Native* FindUISceneManagerNative(const TCHAR* Name)
 {
 	static const Native GetSupportedUIStates = static_cast<Native>(&UUISceneManager::execGetSupportedUIStates);
 	return appStrcmp(Name, TEXT("intUUISceneManagerexecGetSupportedUIStates")) == 0 ? &GetSupportedUIStates : NULL;
 }
+}
+
+void UUISceneManager::Initialize()
+{
+	InitializeGlobalDataStore();
+
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		UClass* Class = *It;
+		if (Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated))
+		{
+			continue;
+		}
+		if (Class->IsChildOf(UUIObject::StaticClass()) && Class->HasAnyClassFlags(CLASS_Placeable))
+		{
+			FUIObjectResourceInfo& Entry = *new(UIWidgetResources) FUIObjectResourceInfo;
+			Entry.UIResource = Class->GetDefaultObject();
+			Entry.FriendlyName = Class->GetDescription();
+		}
+		else if (Class->IsChildOf(UUIStyle_Data::StaticClass()))
+		{
+			FUIStyleResourceInfo& Entry = *new(UIStyleResources) FUIStyleResourceInfo;
+			Entry.UIResource = Class->GetDefaultObject();
+			Entry.FriendlyName = Class->GetDescription();
+		}
+		else if (Class->IsChildOf(UUIState::StaticClass()))
+		{
+			FUIStateResourceInfo& Entry = *new(UIStateResources) FUIStateResourceInfo;
+			Entry.UIResource = Class->GetDefaultObject();
+			Entry.FriendlyName = Class->GetDescription();
+		}
+	}
+
+	for (INT Index = 0; Index < UIStateResources.Num(); ++Index)
+	{
+		FUIStateResourceInfo& Resource = UIStateResources(Index);
+		UIStateResourceInfoMap.Set(Resource.UIResource->GetClass(), &Resource);
+	}
+
+	LoadInitialSkin();
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->Register(CALLBACK_UIEditor_StyleModified, this);
+		GCallbackEvent->Register(CALLBACK_PreEditorClose, this);
+	}
+}
+
+void UUISceneManager::LoadInitialSkin()
+{
+	if (!ActiveSkin)
+	{
+		const UUIInteraction* Defaults = UUIRoot::GetDefaultUIController();
+		if (Defaults->UISkinName.Len())
+		{
+			ChangeActiveSkin(LoadObject<UUISkin>(NULL, *Defaults->UISkinName, NULL, LOAD_None, NULL));
+		}
+	}
+}
+
+UBOOL UUISceneManager::ChangeActiveSkin(UUISkin* Skin)
+{
+	if (!Skin)
+	{
+		return FALSE;
+	}
+	if (UUIDataStore* Previous = DataStoreManager->FindDataStore(FName(TEXT("Styles"))))
+	{
+		DataStoreManager->UnregisterDataStore(Previous);
+	}
+	if (!DataStoreManager->RegisterDataStore(Skin))
+	{
+		return FALSE;
+	}
+
+	ActiveSkin = Skin;
+	ActiveSkin->Initialize();
+	for (INT Index = 0; Index < SceneClients.Num(); ++Index)
+	{
+		SceneClients(Index)->UUISceneClient::ChangeActiveSkin(Skin);
+	}
+	return TRUE;
+}
+
+INT UUISceneManager::FindSceneClient(const UUIScene* Scene) const
+{
+	for (INT Index = 0; Index < SceneClients.Num(); ++Index)
+	{
+		if (SceneClients(Index)->Scene == Scene)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
+UEditorUISceneClient* UUISceneManager::CreateSceneClient(UUIScene* Scene)
+{
+	check(Scene && !Scene->HasAnyFlags(RF_Transient));
+	LoadInitialSkin();
+
+	UEditorUISceneClient* Client = ConstructObject<UEditorUISceneClient>(
+		UEditorUISceneClient::StaticClass(), this, NAME_None, RF_Transient);
+	Client->SceneManager = this;
+	Client->Scene = Scene;
+	Client->DataStoreManager = DataStoreManager;
+	Scene->SceneClient = Client;
+	Client->InitializeClient(ActiveSkin);
+	SceneClients.AddUniqueItem(Client);
+
+	if (Scene->HasAnyFlags(RF_Public))
+	{
+		for (TObjectIterator<UObject> It; It; ++It)
+		{
+			if (It->HasAnyFlags(RF_Public) && It->IsIn(Scene))
+			{
+				It->Modify(TRUE);
+				It->ClearFlags(RF_Public);
+			}
+		}
+	}
+	return Client;
+}
+
+UBOOL UUISceneManager::OpenScene(UUIScene* Scene)
+{
+	if (!Scene || !GApp || !GApp->EditorFrame || !GEngine->Client)
+	{
+		return FALSE;
+	}
+	const INT Index = FindSceneClient(Scene);
+	UEditorUISceneClient* Client = Index == INDEX_NONE ? CreateSceneClient(Scene) : SceneClients(Index);
+	if (!Client->OpenScene(Scene, NULL, NULL))
+	{
+		CloseScene(Scene);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+void UUISceneManager::CloseScene(UUIScene* Scene)
+{
+	const INT Index = FindSceneClient(Scene);
+	if (Index != INDEX_NONE)
+	{
+		SceneClients(Index)->CloseScene(Scene);
+		SceneClients.Remove(Index);
+	}
+}
+
+void UUISceneManager::CloseAllScenes()
+{
+	while (SceneClients.Num())
+	{
+		CloseScene(SceneClients.Last()->Scene);
+	}
+}
+
+void UUISceneManager::FinishDestroy()
+{
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->UnregisterAll(this);
+	}
+	CloseAllScenes();
+	Super::FinishDestroy();
+}
+
+void UUISceneManager::Send(ECallbackEventType InType)
+{
+	if (InType == CALLBACK_PreEditorClose)
+	{
+		CloseAllScenes();
+	}
 }
 
 void UUISceneManager::InitializeGlobalDataStore()
@@ -103,9 +271,9 @@ UBOOL UUISceneManager::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 		TArray<UUIScene*> Scenes;
 		for (INT Index = 0; Index < SceneClients.Num(); ++Index)
 		{
-			if (UUIScene* Scene = GetEditedScene(*SceneClients(Index)))
+			if (SceneClients(Index)->SceneWindow)
 			{
-				Scenes.AddUniqueItem(Scene);
+				Scenes.AddUniqueItem(SceneClients(Index)->Scene);
 			}
 		}
 
@@ -135,7 +303,7 @@ UBOOL UUISceneManager::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 	{
 		for (INT Index = 0; Index < SceneClients.Num(); ++Index)
 		{
-			if (GetEditedScene(*SceneClients(Index)) != NULL)
+			if (SceneClients(Index)->SceneWindow)
 			{
 				Ar.Log(TEXT("Please close all UI editor windows and fully load all UI packages before running this command!"));
 				return TRUE;

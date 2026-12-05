@@ -39,7 +39,7 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 
 	class UUISkin* ActiveSkin;
 	UDataStoreClient* DataStoreManager;
-	TArrayNoInit<class UUISceneClient*> SceneClients;
+	TArrayNoInit<class UEditorUISceneClient*> SceneClients;
 	TArrayNoInit<FUIObjectResourceInfo> UIWidgetResources;
 	TArrayNoInit<FUIObjectToolbarMapping> UIWidgetToolbarMaps;
 	TArrayNoInit<FUIStyleResourceInfo> UIStyleResources;
@@ -51,12 +51,21 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 	UBOOL OpenScene(class UUIScene* Scene);
 	void CloseScene(class UUIScene* Scene);
 	void Initialize();
+	UBOOL ChangeActiveSkin(class UUISkin* Skin);
+	void CloseAllScenes();
+	void FinishDestroy() override;
 	UDataStoreClient* GetDataStoreClient() const { return DataStoreManager; }
 	void GetSupportedUIStates(TArray<FUIStateResourceInfo>& OutSupportedStates, UClass* WidgetClass);
 	DECLARE_FUNCTION(execGetSupportedUIStates);
 	void InitializeGlobalDataStore() override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
+	void Send(ECallbackEventType InType) override;
 	void Send(ECallbackEventType InType, UObject* InObject) override;
+
+private:
+	INT FindSceneClient(const class UUIScene* Scene) const;
+	class UEditorUISceneClient* CreateSceneClient(class UUIScene* Scene);
+	void LoadInitialSkin();
 };
 
 #pragma pack(pop)
