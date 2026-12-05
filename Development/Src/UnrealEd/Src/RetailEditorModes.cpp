@@ -53,6 +53,65 @@ EEditorMode FEditorModeTools::GetCurrentModeID() const
 	return CurrentMode ? CurrentMode->GetID() : EM_None;
 }
 
+void FEditorModeTools::SetCurrentMode(EEditorMode Mode)
+{
+	if (CurrentMode && CurrentMode->GetID() == Mode)
+	{
+		return;
+	}
+	if (CurrentMode)
+	{
+		CurrentMode->Exit();
+	}
+	CurrentMode = FindMode(Mode);
+	if (!CurrentMode)
+	{
+		CurrentMode = Modes(0);
+	}
+	CurrentMode->Enter();
+	GCallbackEvent->Send(CALLBACK_UpdateUI);
+}
+
+void FEditorModeTools::Send(ECallbackEventType Event, UObject* Object)
+{
+	if (Event != CALLBACK_SelectObject && Event != CALLBACK_SelChange)
+	{
+		return;
+	}
+
+	AActor* Actor = Cast<AActor>(Object);
+	if (Actor && GEditor->GetSelectedActors()->IsSelected(Actor))
+	{
+		PivotLocation = SnappedLocation = Actor->Location;
+	}
+
+	const EEditorMode Mode = GetCurrentModeID();
+	if (Mode == EM_InterpEdit)
+	{
+		return;
+	}
+
+	if (Mode == EM_CoverEdit)
+	{
+		for (FSelectionIterator It(GEditor->GetSelectedActorIterator()); It; ++It)
+		{
+			UObject* Selected = *It;
+			ACoverLink* Link = Cast<ACoverLink>(Selected);
+			ACoverGroup* Group = Cast<ACoverGroup>(Selected);
+			if ((Link && Link->IsSelected()) || (Group && Group->IsSelected()))
+			{
+				return;
+			}
+		}
+		SetCurrentMode(EM_Default);
+	}
+	else if (Actor && Actor->IsSelected() &&
+		(Actor->IsA(ACoverLink::StaticClass()) || Actor->IsA(ACoverGroup::StaticClass())))
+	{
+		SetCurrentMode(EM_CoverEdit);
+	}
+}
+
 void FEditorModeTools::Serialize(FArchive& Ar)
 {
 	for (INT Index = 0; Index < Modes.Num(); ++Index)
