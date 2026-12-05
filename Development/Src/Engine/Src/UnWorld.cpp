@@ -290,6 +290,89 @@ UBOOL UWorld::CheckEncroachment
 #include "UnWorldPlacement.inl"
 #include "UnWorldTrace.inl"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL UWorld::FarMoveActor(AActor* Actor, const FVector& DestLocation, UBOOL bTest,
+	UBOOL bNoCheck, UBOOL bAttachedMove)
+{
+	check(Actor);
+	if ((Actor->IsStatic() || !Actor->bMovable) && HasBegunPlay())
+	{
+		return FALSE;
+	}
+	if (bTest && Actor->Location == DestLocation)
+	{
+		return TRUE;
+	}
+
+	const FVector PreviousLocation = Actor->Location;
+	FVector NewLocation = DestLocation;
+	UBOOL bAccepted = TRUE;
+	if (!bNoCheck)
+	{
+		if (Actor->bCollideWorld || (Actor->bCollideWhenPlacing && GetNetMode() != NM_Client))
+		{
+			bAccepted = FindSpot(Actor->GetCylinderExtent(), NewLocation, Actor->bCollideComplex);
+		}
+		if (bAccepted && !bTest)
+		{
+			bAccepted = !CheckEncroachment(Actor, NewLocation, Actor->Rotation, FALSE);
+		}
+	}
+
+	if (PreviousLocation != Actor->Location && !bTest && !Actor->IsEncroacher())
+	{
+		return bAccepted;
+	}
+
+	if (bAccepted)
+	{
+		if (!bTest)
+		{
+			Actor->bJustTeleported = TRUE;
+			if (!bAttachedMove)
+			{
+				Actor->SetBase(NULL);
+			}
+			for (INT Index = 0; Index < Actor->Attached.Num(); ++Index)
+			{
+				if (AActor* Attached = Actor->Attached(Index))
+				{
+					FarMoveActor(Attached, (Attached->Location + NewLocation) - Actor->Location,
+						FALSE, bNoCheck, TRUE);
+				}
+			}
+		}
+		Actor->Location = NewLocation;
+	}
+
+	if (!bTest)
+	{
+		Actor->ForceUpdateComponents(GWorld->InTick, TRUE);
+		if (Actor->bCollideActors)
+		{
+			for (INT Index = 0; Index < Actor->Touching.Num();)
+			{
+				AActor* Other = Actor->Touching(Index);
+				if (Other && !Actor->IsOverlapping(Other))
+				{
+					Actor->EndTouch(Actor->Touching(Index), FALSE);
+				}
+				else
+				{
+					++Index;
+				}
+			}
+			Actor->FindTouchingActors();
+		}
+	}
+	if (bAccepted)
+	{
+		Actor->SetZone(bTest, FALSE);
+	}
+	return bAccepted;
+}
+#endif
+
 /** Global world pointer */
 UWorld* GWorld = NULL;
 extern FParticleDataManager	GParticleDataManager;
