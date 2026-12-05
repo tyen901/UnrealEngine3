@@ -107,3 +107,21 @@ void UParticleModuleTypeDataPhysX::FinishDestroy()
 {
 	Super::FinishDestroy();
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UParticleModuleTypeDataMeshPhysX) == 0x80);
+static_assert(sizeof(UParticleModuleTypeDataPhysX) == 0x68);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassParticleModuleTypeDataMeshPhysX()
+{
+	return UParticleModuleTypeDataMeshPhysX::StaticClass();
+}
+
+UClass* StaticClassParticleModuleTypeDataPhysX()
+{
+	return UParticleModuleTypeDataPhysX::StaticClass();
+}
+}
+#endif
