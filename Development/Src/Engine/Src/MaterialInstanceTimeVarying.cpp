@@ -52,12 +52,12 @@ void BuildMITVCurves(const UMaterialInstanceTimeVarying* Instance,
 	for (const UMaterialInstance* ParentInstance = Instance; ParentInstance;
 		ParentInstance = Cast<UMaterialInstance>(ParentInstance->Parent))
 	{
-		const UMaterialInstanceTimeVarying* TimeVarying = Cast<UMaterialInstanceTimeVarying>(ParentInstance);
-		if (!TimeVarying)
+		if (!ParentInstance->IsA(UMaterialInstanceTimeVarying::StaticClass()))
 		{
 			continue;
 		}
 
+		const UMaterialInstanceTimeVarying* TimeVarying = static_cast<const UMaterialInstanceTimeVarying*>(ParentInstance);
 		const TArray<ParameterType>& Parameters = TimeVarying->*Member;
 		for (INT Index = 0; Index < Parameters.Num(); ++Index)
 		{
