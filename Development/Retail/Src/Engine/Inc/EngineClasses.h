@@ -11218,9 +11218,6 @@ public:
     FStringNoInit Filename;
     BYTE FileType;
     SCRIPT_ALIGN;
-    BITFIELD bFlushEachWrite:1;
-    BITFIELD bWantsAsyncWrites:1;
-    SCRIPT_ALIGN;
     //## END PROPS FileWriter
 
     UBOOL OpenFile(const FString& InFilename,BYTE InFileType=0,const FString& InExtension=TEXT(""),UBOOL bUnique=FALSE,UBOOL bIncludeTimeStamp=FALSE);

@@ -5,6 +5,46 @@
 
 #include "EnginePrivate.h"
 
+void UStaticMeshComponent::InvalidateLightingCache()
+{
+#if UE3_RETAIL_TD
+	Modify(FALSE);
+	if (GEngine->bKeepLighting)
+	{
+		return;
+	}
+#else
+	UBOOL bHasStaticLightingData = IrrelevantLights.Num() > 0;
+	for(INT i = 0; i < LODData.Num() && !bHasStaticLightingData; i++)
+	{
+		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowMaps.Num() > 0;
+		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowVertexBuffers.Num() > 0;
+		bHasStaticLightingData = bHasStaticLightingData || IsValidRef(LODData(i).LightMap);
+	}
+	if (!bHasStaticLightingData)
+	{
+		return;
+	}
+	Modify(TRUE);
+#endif
+	MarkLightingRequiringRebuild();
+
+	// Detach the component from the scene for the duration of this function.
+	FComponentReattachContext ReattachContext(this);
+
+	Super::InvalidateLightingCache();
+
+	// Discard all cached lighting.
+	IrrelevantLights.Empty();
+	for(INT i = 0; i < LODData.Num(); i++)
+	{
+		FStaticMeshComponentLODInfo& LODDataElement = LODData(i);
+		LODDataElement.ShadowMaps.Empty();
+		LODDataElement.ShadowVertexBuffers.Empty();
+		LODDataElement.LightMap = NULL;
+	}
+}
+
 void UStaticMeshComponent::GetStaticTriangles(FPrimitiveTriangleDefinitionInterface* PTDI) const
 {
 	if(StaticMesh && StaticMesh->LODModels.Num() > 0)

@@ -14,7 +14,7 @@ IMPLEMENT_CLASS(AFileLog);
 
 UBOOL AFileWriter::OpenFile(const FString& InFilename,BYTE InFileType,const FString& InExtension,UBOOL bUnique, UBOOL bIncludeTimeStamp)
 {
-#if !(NO_LOGGING || FINAL_RELEASE)
+#if !(NO_LOGGING || FINAL_RELEASE || UE3_RETAIL_TD)
 	if (ArchivePtr == NULL)
 	{
 		// Create the default Path based on the InFileType
@@ -115,7 +115,7 @@ UBOOL AFileWriter::OpenFile(const FString& InFilename,BYTE InFileType,const FStr
 
 void AFileWriter::CloseFile()
 {
-#if !(NO_LOGGING || FINAL_RELEASE)
+#if !(NO_LOGGING || FINAL_RELEASE || UE3_RETAIL_TD)
 	// if the archive exists
 	if (ArchivePtr != NULL) 
 	{
@@ -128,7 +128,7 @@ void AFileWriter::CloseFile()
 
 void AFileWriter::Logf(const FString& logString)
 {
-#if !(NO_LOGGING || FINAL_RELEASE)
+#if !(NO_LOGGING || FINAL_RELEASE || UE3_RETAIL_TD)
 	if (ArchivePtr != NULL)
 	{
 		// convert to ansi
@@ -161,3 +161,36 @@ void AFileWriter::BeginDestroy()
 
 	Super::BeginDestroy();
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(AFileLog) == 0x1d4);
+static_assert(sizeof(AFileWriter) == 0x1d4);
+
+namespace
+{
+	const Native* FindFileWriterNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intAFileWriterexecLogf"), static_cast<Native>(&AFileWriter::execLogf) },
+			{ TEXT("intAFileWriterexecCloseFile"), static_cast<Native>(&AFileWriter::execCloseFile) },
+			{ TEXT("intAFileWriterexecOpenFile"), static_cast<Native>(&AFileWriter::execOpenFile) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailFileWriterRegistrant(INT& Lookup)
+{
+	AFileWriter::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindFileWriterNative);
+}
+#endif

@@ -467,3 +467,36 @@ void UTextureFlipBook::SetTextureOffset_RenderThread(FLOAT UOffset, FLOAT VOffse
     RenderOffsetU = UOffset;
     RenderOffsetV = VOffset;
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(UTextureFlipBook) == 0x150);
+
+namespace
+{
+	const Native* FindTextureFlipBookNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intUTextureFlipBookexecSetCurrentFrame"), static_cast<Native>(&UTextureFlipBook::execSetCurrentFrame) },
+			{ TEXT("intUTextureFlipBookexecStop"), static_cast<Native>(&UTextureFlipBook::execStop) },
+			{ TEXT("intUTextureFlipBookexecPause"), static_cast<Native>(&UTextureFlipBook::execPause) },
+			{ TEXT("intUTextureFlipBookexecPlay"), static_cast<Native>(&UTextureFlipBook::execPlay) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailTextureFlipBookRegistrant(INT& Lookup)
+{
+	UTextureFlipBook::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTextureFlipBookNative);
+}
+#endif

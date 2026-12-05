@@ -490,40 +490,6 @@ FStaticMeshStaticLightingMesh* UStaticMeshComponent::AllocateStaticLightingMesh(
 	return new FStaticMeshStaticLightingMesh(this,LODIndex,InRelevantLights);
 }
 
-void UStaticMeshComponent::InvalidateLightingCache()
-{
-	UBOOL bHasStaticLightingData = IrrelevantLights.Num() > 0;
-	for(INT i = 0; i < LODData.Num() && !bHasStaticLightingData; i++)
-	{
-		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowMaps.Num() > 0;
-		bHasStaticLightingData = bHasStaticLightingData || LODData(i).ShadowVertexBuffers.Num() > 0;
-		bHasStaticLightingData = bHasStaticLightingData || IsValidRef(LODData(i).LightMap);
-	}
-	if(bHasStaticLightingData)
-	{
-		// Save the static mesh state for transactions, force it to be marked dirty if we are going to discard any static lighting data.
-		Modify(bHasStaticLightingData);
-
-		// Mark lighting as requiring a rebuilt.
-		MarkLightingRequiringRebuild();
-
-		// Detach the component from the scene for the duration of this function.
-		FComponentReattachContext ReattachContext(this);
-
-		Super::InvalidateLightingCache();
-
-		// Discard all cached lighting.
-		IrrelevantLights.Empty();
-		for(INT i = 0; i < LODData.Num(); i++)
-		{
-			FStaticMeshComponentLODInfo& LODDataElement = LODData(i);
-			LODDataElement.ShadowMaps.Empty();
-			LODDataElement.ShadowVertexBuffers.Empty();
-			LODDataElement.LightMap = NULL;
-		}
-	}
-}
-
 /**
  *	Switches the static mesh component to use either Texture or Vertex static lighting.
  *
