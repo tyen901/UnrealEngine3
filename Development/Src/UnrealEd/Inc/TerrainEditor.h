@@ -1142,7 +1142,9 @@ protected:
 	bool		CreateLayerViewport();
 	bool		PlaceControls();
 	void		FillTerrainCombo();
-	void		SetInfoArraySize(INT Count);
+	enum ETerrainRowEdit { MoveRowUp, MoveRowDown, DeleteRow };
+	UBOOL EditSelectedRow(ETerrainRowEdit Edit);
+	void SelectTerrainRow(ETerrainLayerType GroupType, INT GroupIndex, INT ChildIndex);
 	void		FillInfoArray();
 	void		FillImportExportData();
 	void		FillMirrorCombo();

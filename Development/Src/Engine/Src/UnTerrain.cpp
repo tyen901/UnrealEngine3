@@ -1393,9 +1393,9 @@ void ATerrain::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 	if (PropertyThatChanged)
 	{
 		FString PropThatChangedStr = PropertyThatChanged->GetName();
-		if (appStricmp(*PropThatChangedStr, TEXT("Setup")) == 0)
+		if (appStricmp(*PropThatChangedStr, TEXT("Setup")) == 0 ||
+			appStricmp(*PropThatChangedStr, TEXT("Layers")) == 0)
 		{
-			// It's a layer setup
 			bRecacheMaterials = TRUE;
 		}
 		else
@@ -5321,6 +5321,12 @@ void UTerrainLayerSetup::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 			{
 				if (Terrain->Layers(LayerIndex).Setup == this)
 				{
+					if (!PropertyThatChanged || PropertyThatChanged->GetFName() == FName(TEXT("Materials")))
+					{
+						// Reordering or removing entries changes the meaning of the cached material masks.
+						Terrain->RecacheMaterials();
+						break;
+					}
 					if (bRecacheWeightMaps == TRUE)
 					{
 						Terrain->ClearWeightMaps();

@@ -12,6 +12,7 @@
 #include "FileHelpers.h"
 #include "PropertyWindow.h"
 #include "TerrainEditor.h"
+#include "ScopedTransaction.h"
 
 #include "wx\spinctrl.h"
 
@@ -2728,200 +2729,7 @@ UBOOL WxTerrainEditor::SetSelected(ATerrain* Terrain, ETerrainLayerType eType, I
  */
 UBOOL WxTerrainEditor::DeleteSelected()
 {
-	debugf(TEXT("OnDeleteSelected"));
-
-	UBOOL					bRefreshTerrain	= FALSE;
-	FTerrainBrowserBlock*	ParentInfo		= NULL;
-	FTerrainBrowserBlock*	Info			= NULL;
-	
-	if (SelectedBlock != -1)
-	{
-		Info	= &InfoBlocks(SelectedBlock);
-		if (SelectedChildBlock != -1)
-		{
-			ParentInfo	= Info;
-			Info		= &InfoBlocks(SelectedChildBlock);
-			if (Info->GetParentBlock() != ParentInfo)
-			{
-				ParentInfo	= Info->GetParentBlock();
-			}
-		}
-
-		if (Info)
-		{
-			if (Info->GetLayerType() == TLT_HeightMap)
-			{
-				appMsgf(AMT_OK, TEXT("Deleting the HeightMap is not allowed"));
-				return FALSE;
-			}
-
-			FString	DeletePrompt	= FString::Printf(LocalizeSecure(LocalizeUnrealEd("TerrainBrowser_ConfirmDeletion"), GetTerrainLayerTypeString(Info->GetLayerType())));
-			UBOOL	bDoDelete		= appMsgf(AMT_YesNo, *DeletePrompt);
-			if (bDoDelete == FALSE)
-			{
-				return FALSE;
-			}
-
-			BeginTransaction(TEXT("TLB_DeleteSelected"));
-
-			if (CurrentTerrain)
-			{
-				CurrentTerrain->PreEditChange(NULL);
-			}
-
-			switch (Info->GetLayerType())
-			{
-			case TLT_HeightMap:
-				{
-					appMsgf(AMT_OK, TEXT("Deleting the HeightMap is not allowed"));
-				}
-				break;
-			case TLT_Layer:
-				{
-					if (CurrentTerrain)
-					{
-						INT	Index	= Info->GetArrayIndex();
-						if (Index >= 0)
-						{
-							CurrentTerrain->Layers.Remove(Index);
-							bRefreshTerrain	= TRUE;
-
-							SelectedBlock--;
-
-							if (SelectedBlock >= 0)
-							{
-								if (CurrentTerrain->Layers.Num() <= SelectedBlock)
-								{
-									SelectedBlock = CurrentTerrain->Layers.Num() - 1;
-								}
-								else
-								if (CurrentTerrain->Layers.Num() == 0)
-								{
-									SelectedBlock = -1;
-								}
-							}
-							SelectedChildBlock = -1;
-						}
-					}
-				}
-				break;
-			case TLT_DecoLayer:
-				{
-					if (CurrentTerrain)
-					{
-						INT	Index	= Info->GetArrayIndex();
-						if (Index >= 0)
-						{
-							FTerrainDecoLayer*	DecoLayer	= &CurrentTerrain->DecoLayers(Index);
-							if (DecoLayer)
-							{
-								for (INT DecorationIndex = 0; DecorationIndex < DecoLayer->Decorations.Num(); DecorationIndex++)
-								{
-									FTerrainDecoration* Decoration	= &DecoLayer->Decorations(DecorationIndex);
-									for (INT InstanceIndex = 0; InstanceIndex < Decoration->Instances.Num(); InstanceIndex++)
-									{
-										FTerrainDecorationInstance&	DecorationInstance = Decoration->Instances(InstanceIndex);
-										check(DecorationInstance.Component);
-										debugf(TEXT("Destroying decoration %s"), *DecorationInstance.Component->GetName());
-										DecorationInstance.Component->ConditionalDetach();
-									}
-								}
-							}
-							CurrentTerrain->DecoLayers.Remove(Index);
-							bRefreshTerrain	= TRUE;
-							
-							SelectedBlock--;
-
-							if (SelectedBlock >= 0)
-							{
-								if (CurrentTerrain->DecoLayers.Num() <= SelectedBlock)
-								{
-									SelectedBlock = CurrentTerrain->DecoLayers.Num() - 1;
-								}
-								else
-								if (CurrentTerrain->DecoLayers.Num() == 0)
-								{
-									SelectedBlock = -1;
-								}
-							}
-							SelectedChildBlock = -1;
-						}
-					}
-				}
-				break;
-			case TLT_TerrainMaterial:
-			case TLT_FilteredMaterial:
-				{
-					check(ParentInfo);
-					FTerrainLayer*	Layer	= ParentInfo->GetLayer();
-					if (Layer->Setup)
-					{
-						INT	Index	= Info->GetArrayIndex();
-						if (Index >= 0)
-						{
-							Layer->Setup->Materials.Remove(Index);
-							bRefreshTerrain	= TRUE;
-
-							if (Layer->Setup->Materials.Num() == 0)
-							{
-								ParentInfo->SetOpen(FALSE);
-								ParentInfo->SetOpenable(FALSE);
-							}
-
-							SelectedChildBlock = -1;
-						}
-					}
-				}
-				break;
-			case TLT_Decoration:
-				{
-					FTerrainDecoLayer*	DecoLayer	= ParentInfo->GetDecoLayer();
-					if (DecoLayer)
-					{
-						INT	Index	= Info->GetArrayIndex();
-						if (Index >= 0)
-						{
-							FTerrainDecoration* Decoration	= &DecoLayer->Decorations(Index);
-							for (INT InstanceIndex = 0; InstanceIndex < Decoration->Instances.Num(); InstanceIndex++)
-							{
-								FTerrainDecorationInstance&	DecorationInstance = Decoration->Instances(InstanceIndex);
-								check(DecorationInstance.Component);
-								debugf(TEXT("Destroying decoration %s"), *DecorationInstance.Component->GetName());
-								DecorationInstance.Component->ConditionalDetach();
-							}
-
-							DecoLayer->Decorations.Remove(Index);
-							bRefreshTerrain	= TRUE;
-							if (DecoLayer->Decorations.Num() == 0)
-							{
-								ParentInfo->SetOpen(FALSE);
-								ParentInfo->SetOpenable(FALSE);
-							}
-
-							SelectedChildBlock = -1;
-						}
-					}
-				}
-				break;
-			}
-
-			if (bRefreshTerrain)
-			{
-				RefreshTerrain();
-				FillInfoArray();
-				if (CurrentTerrain)
-				{
-					CurrentTerrain->MarkPackageDirty();
-				}
-			}
-
-			EndTransaction(TEXT("TLB_DeleteSelected"));
-
-			GCallbackEvent->Send( CALLBACK_RedrawAllViewports );
-		}
-	}
-
-	return TRUE;
+	return EditSelectedRow(DeleteRow);
 }
 
 /**
@@ -4211,24 +4019,19 @@ void WxTerrainEditor::OnCreate(wxCommandEvent& In)
  */
 void WxTerrainEditor::OnDelete(wxCommandEvent& In)
 {
-	debugf(TEXT("Delete"));
-
-	if (CurrentTerrain == NULL)
+	if (InfoBlocks.IsValidIndex(CurrentRightClickIndex))
 	{
-		return;
-	}
-
-	UBOOL					bRefreshTerrain	= FALSE;
-	FTerrainBrowserBlock*	ParentInfo		= NULL;
-	FTerrainBrowserBlock*	ClickedInfo		= NULL;
-
-	if (CurrentRightClickIndex != -1)
-	{
-		// Make sure the RightClick block is the selected one...
-		SetSelectedBlock(CurrentRightClickIndex);
-		// Delete it
+		if (InfoBlocks(CurrentRightClickIndex).GetParentBlock())
+		{
+			SetSelectedChildBlock(CurrentRightClickIndex);
+		}
+		else
+		{
+			SetSelectedChildBlock(INDEX_NONE);
+			SetSelectedBlock(CurrentRightClickIndex);
+		}
 		DeleteSelected();
-		CurrentRightClickIndex = -1;
+		CurrentRightClickIndex = INDEX_NONE;
 	}
 }
 
@@ -5824,14 +5627,6 @@ void WxTerrainEditor::FillTerrainCombo()
 	OnTerrainCombo(DummyEvent);
 }
 
-void WxTerrainEditor::SetInfoArraySize(INT Count)
-{
-	if (InfoBlocks.Num() < Count)
-	{
-		InfoBlocks.AddZeroed(Count - InfoBlocks.Num());
-	}
-}
-
 void WxTerrainEditor::FillInfoArray()
 {
 	TMap<PTRINT, UBOOL>	OpenMap;
@@ -5881,27 +5676,36 @@ void WxTerrainEditor::FillInfoArray()
 		FTerrainBrowserBlock*	Info;
 
 		ATerrain* Terrain = CurrentTerrain;
-		INT	CurrentCount	= 1;
+		INT RowCount = 1 + Terrain->Layers.Num() + Terrain->DecoLayers.Num();
+		for (INT LayerIndex = 0; LayerIndex < Terrain->Layers.Num(); ++LayerIndex)
+		{
+			UTerrainLayerSetup* Setup = Terrain->Layers(LayerIndex).Setup;
+			RowCount += Setup ? Setup->Materials.Num() : 0;
+		}
+		if (bShowDecoarationMeshes)
+		{
+			for (INT LayerIndex = 0; LayerIndex < Terrain->DecoLayers.Num(); ++LayerIndex)
+			{
+				RowCount += Terrain->DecoLayers(LayerIndex).Decorations.Num();
+			}
+		}
 
-		InfoBlocks.Empty();
-
-		// Add the height map
-		SetInfoArraySize(CurrentCount);
-		InfoBlocks(CurrentCount - 1).SetupBlock(TLT_HeightMap, -1, 
+		// Child rows point into this array; allocate the entire tree before linking them.
+		InfoBlocks.Empty(RowCount);
+		InfoBlocks.AddZeroed(RowCount);
+		INT NextRow = 0;
+		InfoBlocks(NextRow++).SetupBlock(TLT_HeightMap, -1,
 				NULL, NULL, NULL, NULL, NULL, 
 				FALSE, TRUE, TRUE, Terrain->bHeightmapLocked, FALSE, FALSE, FALSE, 
 				FALSE, FALSE, FALSE, TRUE, FALSE, NULL);
-		InfoBlocks(CurrentCount - 1).SetDraw(TRUE);
-		CurrentCount++;
+		InfoBlocks(0).SetDraw(TRUE);
 
 		// Layers...
 		if (Terrain->Layers.Num() > 0)
 		{
 			for (INT LayerIndex = 0; LayerIndex < Terrain->Layers.Num(); LayerIndex++)
 			{
-				SetInfoArraySize(CurrentCount);
-				Info	= &InfoBlocks(CurrentCount - 1);
-				CurrentCount++;
+				Info = &InfoBlocks(NextRow++);
 				FTerrainBrowserBlock*	LayerInfoBlock	= Info;
 
 				FTerrainLayer*		Layer	= &(Terrain->Layers(LayerIndex));
@@ -5934,11 +5738,8 @@ void WxTerrainEditor::FillInfoArray()
 					for (INT MatIndex = 0; MatIndex < LayerSetup->Materials.Num(); MatIndex++)
 					{
 						FTerrainFilteredMaterial* Material = &(LayerSetup->Materials(MatIndex));
-						SetInfoArraySize(CurrentCount);
-						Info	= &InfoBlocks(CurrentCount - 1);
-						CurrentCount++;
+						Info = &InfoBlocks(NextRow++);
 
-						FTerrainBrowserBlock*	TFMInfo	= Info;
 
 						UBOOL	bCanOpen	= FALSE;
 						UBOOL	bDispMap	= FALSE;
@@ -5970,9 +5771,7 @@ void WxTerrainEditor::FillInfoArray()
 		{
 			for (INT DecoLayerIndex = 0; DecoLayerIndex < Terrain->DecoLayers.Num(); DecoLayerIndex++)
 			{
-				SetInfoArraySize(CurrentCount);
-				Info	= &InfoBlocks(CurrentCount - 1);
-				CurrentCount++;
+				Info = &InfoBlocks(NextRow++);
 				FTerrainBrowserBlock*	DecoLayerInfoBlock	= Info;
 
 				FTerrainDecoLayer*	DecoLayer	= &(Terrain->DecoLayers(DecoLayerIndex));
@@ -6000,9 +5799,7 @@ void WxTerrainEditor::FillInfoArray()
 					for (INT DecoIndex = 0; DecoIndex < DecoLayer->Decorations.Num(); DecoIndex++)
 					{
 						FTerrainDecoration*	Decoration	= &(DecoLayer->Decorations(DecoIndex));
-						SetInfoArraySize(CurrentCount);
-						Info	= &InfoBlocks(CurrentCount - 1);
-						CurrentCount++;
+						Info = &InfoBlocks(NextRow++);
 
 						Info->SetupBlock(TLT_Decoration, DecoIndex, NULL, NULL, NULL, Decoration, NULL, 
 							FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, 
@@ -6012,23 +5809,11 @@ void WxTerrainEditor::FillInfoArray()
 				}
 			}
 		}
+		check(NextRow == RowCount);
 	}
 	else
 	{
-		for (INT InfoIndex = 0; InfoIndex < InfoBlocks.Num(); InfoIndex++)
-		{
-			FTerrainBrowserBlock* Info = &InfoBlocks(InfoIndex);
-			if (Info)
-			{
-				Info->ClearBlock();
-			}
-		}
-	}
-
-	// Debugging...
-	for (INT InfoIndex = 0; InfoIndex < InfoBlocks.Num(); InfoIndex++)
-	{
-		FTerrainBrowserBlock*	Info	= &InfoBlocks(InfoIndex);
+		InfoBlocks.Empty();
 	}
 
 	UpdateScrollBar();
@@ -7550,286 +7335,207 @@ UTerrainMaterial* WxTerrainEditor::CreateNewTerrainMaterial(FString& ObjectName,
  */
 void WxTerrainEditor::ShiftSelected(UBOOL bUp)
 {
-	if ((CurrentTerrain == NULL) || (SelectedBlock == -1))
+	EditSelectedRow(bUp ? MoveRowUp : MoveRowDown);
+}
+
+static void DetachTerrainDecoration(FTerrainDecoration& Decoration)
+{
+	for (INT Instance = 0; Instance < Decoration.Instances.Num(); ++Instance)
 	{
-		return;
-	}
-
-	FTerrainBrowserBlock* Info			= NULL;
-	FTerrainBrowserBlock* ParentInfo	= NULL;
-
-	UBOOL bRetainAlpha	= RetainAlpha->IsChecked();
-
-	if (SelectedBlock != -1)
-	{
-		Info = &InfoBlocks(SelectedBlock);
-	}
-
-	if (SelectedChildBlock != -1)
-	{
-		ParentInfo	= Info;
-		Info		= &InfoBlocks(SelectedChildBlock);
-	}
-
-	UBOOL bRefillInfo = FALSE;
-
-	if (Info)
-	{
-		switch (Info->GetLayerType())
+		if (Decoration.Instances(Instance).Component)
 		{
-		case TLT_HeightMap:
-			{
-				debugf(*LocalizeUnrealEd("TerrainEditor_ERROR_ShiftHeighMap"));
-			}
-			break;
-		case TLT_Layer:
-			{
-				if (CurrentTerrain->Layers.Num() <= 1)
-				{
-					// Nowhere to shift to...
-					return;
-				}
+			Decoration.Instances(Instance).Component->ConditionalDetach();
+		}
+	}
+}
 
-				// Find the layer in the terrain array
-				FTerrainLayer* Layer = Info->GetLayer();
-				check(Layer);
-
-				FTerrainLayer LayerCopy;
-
-				INT	LayerIndex	= -1;
-				INT LayerCount	= CurrentTerrain->Layers.Num();
-
-				for (INT Index = 0; Index < LayerCount; Index++)
-				{
-					if (Layer == &(CurrentTerrain->Layers(Index)))
-					{
-						LayerIndex = Index;
-						break;
-					}
-				}
-
-				if (bUp)
-				{
-					if (LayerIndex > 0)
-					{
-						// Swap the layers
-						INT	TargetIndex	= LayerIndex - 1;
-
-						FTerrainLayer TargetLayer = CurrentTerrain->Layers(TargetIndex);
-
-						LayerCopy = *Layer;
-
-						CurrentTerrain->Layers(LayerIndex) = TargetLayer;
-						CurrentTerrain->Layers(TargetIndex) = LayerCopy;
-
-						if (CurrentTerrain->NormalMapLayer == LayerIndex)
-						{
-							// Adjust it
-							CurrentTerrain->NormalMapLayer--;
-						}
-
-						//@todo. If retaining alpha, we need to swap the alpha map...
-
-						bRefillInfo = TRUE;
-					}
-				}
-				else
-				{
-					if (LayerIndex + 1 < LayerCount)
-					{
-						// Swap the layers
-						INT	TargetIndex	= LayerIndex + 1;
-
-						FTerrainLayer TargetLayer = CurrentTerrain->Layers(TargetIndex);
-
-						LayerCopy = *Layer;
-
-						CurrentTerrain->Layers(LayerIndex) = TargetLayer;
-						CurrentTerrain->Layers(TargetIndex) = LayerCopy;
-
-						if (CurrentTerrain->NormalMapLayer == LayerIndex)
-						{
-							// Adjust it
-							CurrentTerrain->NormalMapLayer++;
-						}
-
-						//@todo. If retaining alpha, we need to swap the alpha map...
-
-						bRefillInfo = TRUE;
-					}
-				}
-			}
-			break;
-		case TLT_DecoLayer:
-			{
-				if (CurrentTerrain->DecoLayers.Num() <= 1)
-				{
-					// Nowhere to shift to...
-					return;
-				}
-
-				// Find the layer in the terrain array
-				FTerrainDecoLayer* DecoLayer = Info->GetDecoLayer();
-				check(DecoLayer);
-
-				FTerrainDecoLayer DecoLayerCopy;
-
-				INT	DecoLayerIndex	= -1;
-				INT DecoLayerCount	= CurrentTerrain->DecoLayers.Num();
-
-				for (INT Index = 0; Index < DecoLayerCount; Index++)
-				{
-					if (DecoLayer == &(CurrentTerrain->DecoLayers(Index)))
-					{
-						DecoLayerIndex = Index;
-						DecoLayerCopy = CurrentTerrain->DecoLayers(Index);
-						break;
-					}
-				}
-
-				if (bUp)
-				{
-					if (DecoLayerIndex > 0)
-					{
-						// Swap the layers
-						INT	TargetIndex	= DecoLayerIndex - 1;
-
-						FTerrainDecoLayer TargetDecoLayer = CurrentTerrain->DecoLayers(TargetIndex);
-
-						CurrentTerrain->DecoLayers(DecoLayerIndex) = TargetDecoLayer;
-						CurrentTerrain->DecoLayers(TargetIndex) = DecoLayerCopy;
-
-						//@todo. If retaining alpha, we need to swap the alpha map...
-
-						bRefillInfo = TRUE;
-					}
-				}
-				else
-				{
-					if (DecoLayerIndex + 1 < DecoLayerCount)
-					{
-						// Swap the layers
-						INT	TargetIndex	= DecoLayerIndex + 1;
-
-						FTerrainDecoLayer TargetDecoLayer = CurrentTerrain->DecoLayers(TargetIndex);
-
-						DecoLayerCopy = *DecoLayer;
-
-						CurrentTerrain->DecoLayers(DecoLayerIndex) = TargetDecoLayer;
-						CurrentTerrain->DecoLayers(TargetIndex) = DecoLayerCopy;
-
-						//@todo. If retaining alpha, we need to swap the alpha map...
-
-						bRefillInfo = TRUE;
-					}
-				}
-			}
-			break;
-		case TLT_TerrainMaterial:
-		case TLT_FilteredMaterial:
-			{
-				check(ParentInfo);
-				if (ParentInfo->GetLayerType() == TLT_Layer)
-				{
-					FTerrainLayer* Layer = ParentInfo->GetLayer();
-					FTerrainFilteredMaterial* Material = Info->GetFilteredMaterial();
-
-					if (Layer && Layer->Setup && Material)
-					{
-						// Find the material in the array
-						INT	MaterialIndex = -1;
-						INT MaterialCount = Layer->Setup->Materials.Num();
-
-						for (INT Index = 0; Index < MaterialCount; Index++)
-						{
-							if (Layer->Setup->Materials(Index).operator==(*Material))
-							{
-								MaterialIndex = Index;
-								break;
-							}
-						}
-
-						if (MaterialIndex != -1)
-						{
-							if (bUp)
-							{
-								if (MaterialIndex > 0)
-								{
-									FTerrainFilteredMaterial Temp = Layer->Setup->Materials(MaterialIndex - 1);
-									Layer->Setup->Materials(MaterialIndex - 1) = *Material;
-									Layer->Setup->Materials(MaterialIndex) = Temp;
-								}
-							}
-							else
-							{
-								if (MaterialIndex + 1 < MaterialCount)
-								{
-									FTerrainFilteredMaterial Temp = Layer->Setup->Materials(MaterialIndex + 1);
-									Layer->Setup->Materials(MaterialIndex + 1) = *Material;
-									Layer->Setup->Materials(MaterialIndex) = Temp;
-								}
-							}
-						}
-					}
-				}
-			}
-			break;
-		case TLT_Decoration:
-			{
-				if (ParentInfo->GetLayerType() == TLT_DecoLayer)
-				{
-					FTerrainDecoLayer* DecoLayer = ParentInfo->GetDecoLayer();
-					FTerrainDecoration* Decoration = Info->GetDecoration();
-
-					if (DecoLayer && Decoration)
-					{
-						// Find the decoration in the array
-						INT	DecorationIndex = -1;
-						INT DecorationCount = DecoLayer->Decorations.Num();
-
-						for (INT Index = 0; Index < DecorationCount; Index++)
-						{
-							if (DecoLayer->Decorations(Index).operator==(*Decoration))
-							{
-								DecorationIndex = Index;
-								break;
-							}
-						}
-
-						if (DecorationIndex != -1)
-						{
-							if (bUp)
-							{
-								if (DecorationIndex > 0)
-								{
-									FTerrainDecoration Temp = DecoLayer->Decorations(DecorationIndex - 1);
-									DecoLayer->Decorations(DecorationIndex - 1) = *Decoration;
-									DecoLayer->Decorations(DecorationIndex) = Temp;
-								}
-							}
-							else
-							{
-								if (DecorationIndex + 1 < DecorationCount)
-								{
-									FTerrainDecoration Temp = DecoLayer->Decorations(DecorationIndex + 1);
-									DecoLayer->Decorations(DecorationIndex + 1) = *Decoration;
-									DecoLayer->Decorations(DecorationIndex) = Temp;
-								}
-							}
-						}
-					}
-				}
-			}
+void WxTerrainEditor::SelectTerrainRow(ETerrainLayerType GroupType, INT GroupIndex, INT ChildIndex)
+{
+	SelectedBlock = InfoBlocks.Num() ? 0 : INDEX_NONE;
+	SelectedChildBlock = INDEX_NONE;
+	for (INT Row = 0; Row < InfoBlocks.Num(); ++Row)
+	{
+		FTerrainBrowserBlock& Block = InfoBlocks(Row);
+		if (Block.GetLayerType() == GroupType && Block.GetArrayIndex() == GroupIndex)
+		{
+			SelectedBlock = Row;
 			break;
 		}
 	}
-
-	if (bRefillInfo)
+	if (ChildIndex != INDEX_NONE && InfoBlocks.IsValidIndex(SelectedBlock))
 	{
-		FillInfoArray();
-		RefreshTerrain();
-		CurrentTerrain->MarkPackageDirty();
+		for (INT Row = SelectedBlock + 1; Row < InfoBlocks.Num() && InfoBlocks(Row).GetParentBlock() == &InfoBlocks(SelectedBlock); ++Row)
+		{
+			if (InfoBlocks(Row).GetArrayIndex() == ChildIndex)
+			{
+				SelectedChildBlock = Row;
+				break;
+			}
+		}
+	}
+	SaveData();
+	LayerViewport->Viewport->Invalidate();
+}
+
+UBOOL WxTerrainEditor::EditSelectedRow(ETerrainRowEdit Edit)
+{
+	if (!CurrentTerrain || !InfoBlocks.IsValidIndex(SelectedBlock))
+	{
+		return FALSE;
 	}
 
-	LayerViewport->Viewport->Invalidate();
+	FTerrainBrowserBlock& Group = InfoBlocks(SelectedBlock);
+	const ETerrainLayerType GroupType = Group.GetLayerType();
+	const INT GroupIndex = Group.GetArrayIndex();
+	const UBOOL bChild = SelectedChildBlock != INDEX_NONE;
+	if (bChild && (!InfoBlocks.IsValidIndex(SelectedChildBlock) || InfoBlocks(SelectedChildBlock).GetParentBlock() != &Group))
+	{
+		return FALSE;
+	}
+
+	FTerrainBrowserBlock& Row = bChild ? InfoBlocks(SelectedChildBlock) : Group;
+	const INT Index = Row.GetArrayIndex();
+	const UBOOL bDelete = Edit == DeleteRow;
+	const INT Target = Index + (Edit == MoveRowUp ? -1 : 1);
+	UObject* Owner = CurrentTerrain;
+	UTerrainLayerSetup* Setup = NULL;
+	INT Count;
+	const TCHAR* PropertyName;
+	if (GroupType == TLT_Layer && CurrentTerrain->Layers.IsValidIndex(GroupIndex))
+	{
+		FTerrainLayer& Layer = CurrentTerrain->Layers(GroupIndex);
+		if (Group.GetLayer() != &Layer)
+		{
+			return FALSE;
+		}
+		if (bChild)
+		{
+			Setup = Layer.Setup;
+			if (!Setup || Row.GetLayerType() != TLT_FilteredMaterial || !Setup->Materials.IsValidIndex(Index) ||
+				Row.GetFilteredMaterial() != &Setup->Materials(Index))
+			{
+				return FALSE;
+			}
+			Owner = Setup;
+			Count = Setup->Materials.Num();
+			PropertyName = TEXT("Materials");
+		}
+		else
+		{
+			Count = CurrentTerrain->Layers.Num();
+			PropertyName = TEXT("Layers");
+		}
+	}
+	else if (GroupType == TLT_DecoLayer && CurrentTerrain->DecoLayers.IsValidIndex(GroupIndex))
+	{
+		FTerrainDecoLayer& Layer = CurrentTerrain->DecoLayers(GroupIndex);
+		if (Group.GetDecoLayer() != &Layer || (bChild && (Row.GetLayerType() != TLT_Decoration ||
+			!Layer.Decorations.IsValidIndex(Index) || Row.GetDecoration() != &Layer.Decorations(Index))))
+		{
+			return FALSE;
+		}
+		Count = bChild ? Layer.Decorations.Num() : CurrentTerrain->DecoLayers.Num();
+		PropertyName = TEXT("DecoLayers");
+	}
+	else
+	{
+		if (bDelete && GroupType == TLT_HeightMap)
+		{
+			appMsgf(AMT_OK, TEXT("Deleting the HeightMap is not allowed"));
+		}
+		return FALSE;
+	}
+
+	if (!bDelete && (Target < 0 || Target >= Count))
+	{
+		return FALSE;
+	}
+	if (bDelete && !appMsgf(AMT_YesNo, LocalizeSecure(LocalizeUnrealEd("TerrainBrowser_ConfirmDeletion"), GetTerrainLayerTypeString(Row.GetLayerType()))))
+	{
+		return FALSE;
+	}
+
+	const FScopedTransaction Transaction(*LocalizeUnrealEd(bDelete ? TEXT("TerrainBrowser_Delete") :
+		(Edit == MoveRowUp ? TEXT("TerrainBrowser_MoveLayerUp_ToolTip") : TEXT("TerrainBrowser_MoveLayerDown_ToolTip"))));
+	UProperty* Property = FindFieldChecked<UArrayProperty>(Owner->GetClass(), PropertyName);
+	Owner->SetFlags(RF_Transactional);
+	Owner->PreEditChange(Property);
+	if (Setup)
+	{
+		if (bDelete)
+		{
+			Setup->Materials.Remove(Index);
+		}
+		else
+		{
+			Setup->Materials.SwapItems(Index, Target);
+		}
+	}
+	else if (GroupType == TLT_Layer)
+	{
+		INT& NormalLayer = CurrentTerrain->NormalMapLayer;
+		if (bDelete)
+		{
+			CurrentTerrain->Layers.Remove(Index);
+			if (NormalLayer == Index)
+			{
+				NormalLayer = INDEX_NONE;
+			}
+			else if (NormalLayer > Index)
+			{
+				--NormalLayer;
+			}
+		}
+		else
+		{
+			CurrentTerrain->Layers.SwapItems(Index, Target);
+			if (RetainAlpha->IsChecked())
+			{
+				Swap(CurrentTerrain->Layers(Index).AlphaMapIndex, CurrentTerrain->Layers(Target).AlphaMapIndex);
+			}
+			if (NormalLayer == Index || NormalLayer == Target)
+			{
+				NormalLayer = NormalLayer == Index ? Target : Index;
+			}
+		}
+	}
+	else if (bChild)
+	{
+		FTerrainDecoLayer& Layer = CurrentTerrain->DecoLayers(GroupIndex);
+		if (bDelete)
+		{
+			DetachTerrainDecoration(Layer.Decorations(Index));
+			Layer.Decorations.Remove(Index);
+		}
+		else
+		{
+			Layer.Decorations.SwapItems(Index, Target);
+		}
+	}
+	else if (bDelete)
+	{
+		FTerrainDecoLayer& Layer = CurrentTerrain->DecoLayers(Index);
+		for (INT Decoration = 0; Decoration < Layer.Decorations.Num(); ++Decoration)
+		{
+			DetachTerrainDecoration(Layer.Decorations(Decoration));
+		}
+		CurrentTerrain->DecoLayers.Remove(Index);
+	}
+	else
+	{
+		CurrentTerrain->DecoLayers.SwapItems(Index, Target);
+		if (RetainAlpha->IsChecked())
+		{
+			Swap(CurrentTerrain->DecoLayers(Index).AlphaMapIndex, CurrentTerrain->DecoLayers(Target).AlphaMapIndex);
+		}
+	}
+
+	// PostEditChange rebuilds the browser and can change its flat row indices.
+	SelectedBlock = SelectedChildBlock = INDEX_NONE;
+	FPropertyChangedEvent Change(Property, TRUE);
+	Owner->PostEditChangeProperty(Change);
+	const INT SelectedGroup = bChild ? GroupIndex : (bDelete ? Min(Index, Count - 2) : Target);
+	SelectTerrainRow(GroupType, SelectedGroup, bChild && !bDelete ? Target : INDEX_NONE);
+	GCallbackEvent->Send(CALLBACK_RedrawAllViewports);
+	return TRUE;
 }
