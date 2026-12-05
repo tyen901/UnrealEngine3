@@ -11,6 +11,15 @@
 #include "UnUIMarkupResolver.h"
 
 #if UE3_RETAIL_TD
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UUIComp_ListPresenterTree : public UUIComp_ListPresenter
+{
+	DECLARE_CLASS(UUIComp_ListPresenterTree, UUIComp_ListPresenter, CLASS_HasInstancedProps, Engine)
+};
+
 static_assert(sizeof(UUIComp_ListComponentBase) == 0x48);
 static_assert(sizeof(UUIComp_ListPresenter) == 0xf4);
 static_assert(offsetof(UUIComp_ListPresenter, ElementSchema) == 0x4c);
@@ -26,12 +35,14 @@ static_assert(offsetof(UUIComp_ListElementSorter, InitialSortColumn) == 0x4c);
 static_assert(offsetof(UUIComp_ListElementSorter, PrimarySortColumn) == 0x54);
 static_assert(sizeof(UUIComp_ListPresenterCascade) == 0xf4);
 static_assert(sizeof(UUIComp_ContextMenuListPresenter) == 0xf4);
+static_assert(sizeof(UUIComp_ListPresenterTree) == 0xf4);
 
 IMPLEMENT_CLASS(UUIComp_ListComponentBase)
 IMPLEMENT_CLASS(UUIComp_ListElementSorter)
 IMPLEMENT_CLASS(UUIComp_ListPresenter)
 IMPLEMENT_CLASS(UUIComp_ListPresenterCascade)
 IMPLEMENT_CLASS(UUIComp_ContextMenuListPresenter)
+IMPLEMENT_CLASS(UUIComp_ListPresenterTree)
 
 namespace UE3::RetailEngine
 {
@@ -48,6 +59,11 @@ UClass* StaticClassUIComp_ListPresenterCascade()
 UClass* StaticClassUIComp_ContextMenuListPresenter()
 {
 	return UUIComp_ContextMenuListPresenter::StaticClass();
+}
+
+UClass* StaticClassUIComp_ListPresenterTree()
+{
+	return UUIComp_ListPresenterTree::StaticClass();
 }
 }
 
