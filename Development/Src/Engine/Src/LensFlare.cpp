@@ -6,6 +6,10 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "LensFlare.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#include "UnSelection.h"
+#endif
 
 IMPLEMENT_CLASS(ULensFlare);
 IMPLEMENT_CLASS(ULensFlareComponent);
@@ -107,7 +111,9 @@ UBOOL FLensFlareElement::DuplicateFromSource(const FLensFlareElement& InSource, 
 	bModulateColorBySource = InSource.bModulateColorBySource;
 	Size = InSource.Size;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	bOrientTowardsSource = InSource.bOrientTowardsSource;
+#endif
 	
 	LFMaterials.Empty();
 	for (INT MatIndex = 0; MatIndex < InSource.LFMaterials.Num(); MatIndex++)
@@ -192,6 +198,7 @@ void ULensFlare::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 				}
 			}
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		else
 		if (appStrstr(*(PropertyThatChanged->GetName()), TEXT("RayDistance")) != NULL)
 		{
@@ -234,6 +241,8 @@ void ULensFlare::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 			}
 		}
 
+#endif
+
 		MarkPackageDirty();
 	}
 
@@ -241,7 +250,11 @@ void ULensFlare::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 	{
 		if (It->LensFlareComp && (It->LensFlareComp->Template == this))
 		{
-			It->ForceUpdateComponents();
+#if UE3_RETAIL_NATIVE_LOOKUP
+            It->ForceUpdateComponents(FALSE, FALSE);
+#else
+            It->ForceUpdateComponents();
+#endif
 		}
 	}
 }
@@ -249,6 +262,7 @@ void ULensFlare::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 /**
  *	Called when an object has been loaded...
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ULensFlare::PostLoad()
 {
 	Super::PostLoad();
@@ -299,6 +313,8 @@ void ULensFlare::PostLoad()
 	//Forcing source into world DPG
 	SourceDPG = SDPG_World;
 }
+
+#endif
 
 // CurveEditor helper interface
 /**
@@ -641,9 +657,15 @@ void ULensFlareComponent::SetSourceColor(FLinearColor InSourceColor)
 	}
 }
 
-void ULensFlareComponent::SetTemplate(class ULensFlare* NewTemplate, UBOOL bForceSet)
+#if UE3_RETAIL_NATIVE_LOOKUP
+void ULensFlareComponent::SetTemplate(ULensFlare* NewTemplate)
 {
-	if ((NewTemplate != Template) || bForceSet)
+    if (NewTemplate != Template)
+#else
+void ULensFlareComponent::SetTemplate(ULensFlare* NewTemplate, UBOOL bForceSet)
+{
+    if (NewTemplate != Template || bForceSet)
+#endif
 	{
 		Template = NewTemplate;
 		if (Template)
@@ -652,15 +674,19 @@ void ULensFlareComponent::SetTemplate(class ULensFlare* NewTemplate, UBOOL bForc
 			InnerCone = Template->InnerCone;
 			ConeFudgeFactor = Template->ConeFudgeFactor;
 			Radius = Template->Radius;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			bUseTrueConeCalculation = Template->bUseTrueConeCalculation;
 			MinStrength = Template->MinStrength;
+#endif
 			if (bAutoActivate == TRUE)
 			{
 				bIsActive = TRUE;
 			}
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		SetupMaterialsArray(TRUE);
+#endif
 
 		// Need to detach/re-attach
 		BeginDeferredReattach();
@@ -718,10 +744,13 @@ void ULensFlareComponent::PreEditChange(UProperty* PropertyAboutToChange)
 
 void ULensFlareComponent::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	SetupMaterialsArray(TRUE);
+#endif
 	BeginDeferredReattach();
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ULensFlareComponent::PostLoad()
 {
 	// initialize to force immediate test
@@ -729,10 +758,14 @@ void ULensFlareComponent::PostLoad()
 	Super::PostLoad();
 }
 
+#endif
+
 // UActorComponent interface.
 void ULensFlareComponent::Attach()
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	SetupMaterialsArray(FALSE);
+#endif
 
 	Super::Attach();
 
@@ -753,14 +786,17 @@ void ULensFlareComponent::UpdateBounds()
 		Super::UpdateBounds();
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Send the results over to the render thread!
 	FLensFlareSceneProxy* SceneProxy = (FLensFlareSceneProxy*)Scene_GetProxyFromInfo(SceneInfo);
 	if (SceneProxy)
 	{
 		SceneProxy->UpdateOcclusionBounds(Bounds);
 	}
+#endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void ULensFlareComponent::Tick(FLOAT DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -843,11 +879,70 @@ void ULensFlareComponent::Tick(FLOAT DeltaTime)
 #endif
 }
 
+#endif
+
 /** 
  * Retrieves the materials used in this component 
  * 
  * @param OutMaterials	The list of used materials.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+template<typename F>
+UBOOL VisitLensFlareMaterials(const ULensFlare* Flare, F Visit)
+{
+    if (!Flare)
+    {
+        return FALSE;
+    }
+
+    for (INT ElementIndex = -1; ElementIndex < Flare->Reflections.Num(); ++ElementIndex)
+    {
+        const FLensFlareElement& Element = *Flare->GetElement(ElementIndex);
+        if (Element.bIsEnabled)
+        {
+            for (INT MaterialIndex = 0; MaterialIndex < Element.LFMaterials.Num(); ++MaterialIndex)
+            {
+                if (Visit(Element.LFMaterials(MaterialIndex)))
+                {
+                    return TRUE;
+                }
+            }
+        }
+    }
+    return FALSE;
+}
+}
+
+UBOOL ULensFlareComponent::HasUnlitDistortion() const
+{
+    return VisitLensFlareMaterials(Template, [](UMaterialInterface* Interface) -> UBOOL
+    {
+        UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
+        return Material && Material->HasDistortion();
+    });
+}
+
+UBOOL ULensFlareComponent::HasTranslucency() const
+{
+    return VisitLensFlareMaterials(Template, [](UMaterialInterface* Interface) -> UBOOL
+    {
+        UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
+        return Material && (Material->LightingModel == MLM_Unlit || Material->LightingModel == MLM_Phong) &&
+            IsTranslucentBlendMode(static_cast<EBlendMode>(Material->BlendMode));
+    });
+}
+
+UBOOL ULensFlareComponent::UsesSceneColor() const
+{
+    return VisitLensFlareMaterials(Template, [](UMaterialInterface* Interface) -> UBOOL
+    {
+        UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
+        return Material && Material->UsesSceneColor();
+    });
+}
+#else
 void ULensFlareComponent::GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterials ) const
 {
 	if( Template )
@@ -1180,6 +1275,8 @@ UBOOL ULensFlareComponent::UsesSceneColor() const
 	return bUsesSceneColor;
 }
 
+#endif
+
 /** 
  * Initialize the draw data that gets used when creating the visualization scene proxys.
  *
@@ -1220,14 +1317,18 @@ FPrimitiveSceneProxy* ULensFlareComponent::CreateSceneProxy()
 		InnerCone = Template->InnerCone;
 		ConeFudgeFactor = Template->ConeFudgeFactor;
 		Radius = Template->Radius;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		bUseTrueConeCalculation = Template->bUseTrueConeCalculation;
 		MinStrength = Template->MinStrength;
+#endif
 		if (bAutoActivate == TRUE)
 		{
 			bIsActive = TRUE;
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		SetupMaterialsArray(FALSE);
+#endif
 	}
 
 	if (GSystemSettings.bAllowLensFlares && (DetailMode <= GSystemSettings.DetailMode))
@@ -1285,5 +1386,106 @@ void ALensFlareSource::CheckForErrors()
 			GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_LensFlareComponentNull" ), *GetName() ) ), TEXT( "LensFlareComponentNull" ) );
 		}
 	}
+}
+#endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(FLensFlareElement) == 0x140);
+static_assert(sizeof(ULensFlare) == 0x1f8);
+static_assert(offsetof(ULensFlare, Reflections) == 0x184);
+static_assert(offsetof(ULensFlare, ScreenPercentageMap) == 0x1a0);
+static_assert(offsetof(ULensFlare, FixedRelativeBoundingBox) == 0x1c0);
+static_assert(offsetof(ULensFlare, ReflectionCount) == 0x1e0);
+static_assert(sizeof(ULensFlareComponent) == 0x200);
+static_assert(offsetof(ULensFlareComponent, Template) == 0x1bc);
+static_assert(offsetof(ULensFlareComponent, OuterCone) == 0x1d0);
+static_assert(offsetof(ULensFlareComponent, SourceColor) == 0x1e0);
+static_assert(offsetof(ULensFlareComponent, ReleaseResourcesFence) == 0x1f0);
+static_assert(sizeof(ALensFlareSource) == 0x1c8);
+static_assert(offsetof(ALensFlareSource, LensFlareComp) == 0x1c0);
+static_assert(sizeof(UActorFactoryLensFlare) == 0x68);
+static_assert(offsetof(UActorFactoryLensFlare, LensFlareObject) == 0x64);
+
+namespace
+{
+const Native* FindLensFlareComponentNative(const TCHAR* Name)
+{
+    static const struct { const TCHAR* Name; Native Callback; } Bindings[] =
+    {
+        { TEXT("intULensFlareComponentexecSetIsActive"), static_cast<Native>(&ULensFlareComponent::execSetIsActive) },
+        { TEXT("intULensFlareComponentexecSetSourceColor"), static_cast<Native>(&ULensFlareComponent::execSetSourceColor) },
+        { TEXT("intULensFlareComponentexecSetTemplate"), static_cast<Native>(&ULensFlareComponent::execSetTemplate) },
+    };
+    for (const auto& Binding : Bindings)
+    {
+        if (appStrcmp(Name, Binding.Name) == 0)
+        {
+            return &Binding.Callback;
+        }
+    }
+    return NULL;
+}
+
+const Native* FindLensFlareSourceNative(const TCHAR* Name)
+{
+    static const Native Callback = static_cast<Native>(&ALensFlareSource::execSetTemplate);
+    return appStrcmp(Name, TEXT("intALensFlareSourceexecSetTemplate")) == 0 ? &Callback : NULL;
+}
+}
+
+void InitializeRetailLensFlareComponentRegistrant(INT& Lookup)
+{
+    ULensFlareComponent::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindLensFlareComponentNative);
+}
+
+void InitializeRetailLensFlareSourceRegistrant(INT& Lookup)
+{
+    ALensFlareSource::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindLensFlareSourceNative);
+}
+
+IMPLEMENT_CLASS(UActorFactoryLensFlare);
+
+AActor* UActorFactoryLensFlare::CreateActor(const FVector* const Location,
+    const FRotator* const Rotation, const USeqAct_ActorFactory* const ActorFactoryData)
+{
+    ALensFlareSource* Source = static_cast<ALensFlareSource*>(Super::CreateActor(Location, Rotation, ActorFactoryData));
+    if (Source && LensFlareObject)
+    {
+        Source->ClearComponents();
+        Source->bAlwaysRelevant = FALSE;
+        Source->RemoteRole = ROLE_None;
+        Source->NetUpdateFrequency = 0.f;
+        Source->SetTemplate(LensFlareObject);
+        Source->ConditionalUpdateComponents();
+    }
+    return Source;
+}
+
+UBOOL UActorFactoryLensFlare::CanCreateActor(FString& OutErrorMsg)
+{
+    if (LensFlareObject)
+    {
+        return TRUE;
+    }
+    OutErrorMsg = TEXT("Error_CouldNotCreateActor_NoLensFlare");
+    return FALSE;
+}
+
+void UActorFactoryLensFlare::AutoFillFields(USelection* Selection)
+{
+    LensFlareObject = Selection->GetTop<ULensFlare>();
+}
+
+FString UActorFactoryLensFlare::GetMenuName()
+{
+    return LensFlareObject ? FString::Printf(TEXT("%s: %s"), *MenuName, *LensFlareObject->GetName()) : MenuName;
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassLensFlare() { return ULensFlare::StaticClass(); }
+UClass* StaticClassActorFactoryLensFlare() { return UActorFactoryLensFlare::StaticClass(); }
 }
 #endif

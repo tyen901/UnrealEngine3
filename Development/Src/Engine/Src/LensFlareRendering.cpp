@@ -29,7 +29,7 @@ FLensFlareRenderElement::~FLensFlareRenderElement()
 	ClearDistribution_Float(DistMap_Alpha);
 }
 
-void FLensFlareRenderElement::CopyFromElement(const FLensFlareElement& InElement, const FLensFlareElementMaterials& InElementMaterials)
+void FLensFlareRenderElement::CopyFromElement(const FLensFlareElement& InElement, const TArray<UMaterialInterface*>& InMaterials)
 {
 	check(IsInGameThread());
 
@@ -40,16 +40,20 @@ void FLensFlareRenderElement::CopyFromElement(const FLensFlareElement& InElement
 	bModulateColorBySource = InElement.bModulateColorBySource;
 	Size = InElement.Size;
 
-	bOrientTowardsSource = InElement.bOrientTowardsSource;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    bOrientTowardsSource = FALSE;
+#else
+    bOrientTowardsSource = InElement.bOrientTowardsSource;
+#endif
 
-	INT MaterialCount = InElementMaterials.ElementMaterials.Num();
+	INT MaterialCount = InMaterials.Num();
 	if (MaterialCount > 0)
 	{
 		LFMaterials[0].AddZeroed(MaterialCount);
 		LFMaterials[1].AddZeroed(MaterialCount);
 		for (INT MatIndex = 0; MatIndex < MaterialCount; MatIndex++)
 		{
-			UMaterialInterface* Mat = InElementMaterials.ElementMaterials(MatIndex);
+			UMaterialInterface* Mat = InMaterials(MatIndex);
 			if (Mat && Mat->CheckMaterialUsage(MATUSAGE_LensFlare))
 			{
 				LFMaterials[0](MatIndex) = Mat->GetRenderProxy(FALSE);
@@ -140,10 +144,25 @@ FLensFlareDynamicData::FLensFlareDynamicData(const ULensFlareComponent* InLensFl
 		// Ony bother copying the rest of the data if it is enabled...
 		if (LensFlare->SourceElement.bIsEnabled)
 		{
-			check(InLensFlareComp->Materials.Num() > 0);
-			SourceElement.CopyFromElement(LensFlare->SourceElement, InLensFlareComp->Materials(0));
+#if UE3_RETAIL_NATIVE_LOOKUP
+            SourceElement.CopyFromElement(LensFlare->SourceElement, LensFlare->SourceElement.LFMaterials);
+#else
+            check(InLensFlareComp->Materials.Num() > 0);
+            SourceElement.CopyFromElement(LensFlare->SourceElement, InLensFlareComp->Materials(0).ElementMaterials);
+#endif
 		}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+        for (INT Index = 0; Index < LensFlare->Reflections.Num(); ++Index)
+        {
+            const FLensFlareElement& Element = LensFlare->Reflections(Index);
+            FLensFlareRenderElement* RenderElement = new(Reflections) FLensFlareRenderElement;
+            if (Element.bIsEnabled)
+            {
+                RenderElement->CopyFromElement(Element, Element.LFMaterials);
+            }
+        }
+#else
 		for (INT ElementIndex = 0; ElementIndex < LensFlare->Reflections.Num(); ElementIndex++)
 		{
 			if ((LensFlare->Reflections(ElementIndex).bIsEnabled) &&
@@ -156,6 +175,7 @@ FLensFlareDynamicData::FLensFlareDynamicData(const ULensFlareComponent* InLensFl
 				FLensFlareRenderElement* NewElement = new(Reflections)FLensFlareRenderElement();
 			}
 		}
+#endif
 
 		INT ElementCount = 1 + LensFlare->Reflections.Num();
 		VertexData = new FLensFlareVertex[ElementCount * 4];
@@ -221,20 +241,6 @@ void FLensFlareDynamicData::RenderThread_ReleaseRenderResources()
 	{
 		VertexFactory->ReleaseResource();
 	}
-}
-
-/**
- *	Render thread only draw call
- *	
- *	@param	Proxy		The scene proxy for the lens flare
- *	@param	PDI			The PrimitiveDrawInterface
- *	@param	View		The SceneView that is being rendered
- *	@param	DPGIndex	The DrawPrimitiveGroup being rendered
- *	@param	Flags		Rendering flags
- */
-void FLensFlareDynamicData::Render(FLensFlareSceneProxy* Proxy, FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex, DWORD Flags)
-{
-	//@todo. Fill in or remove...
 }
 
 /** Render the source element. */
@@ -664,7 +670,7 @@ void FLensFlareDynamicData::SortElements()
 		}
 	}
 	
-	Sort<USE_COMPARE_CONSTREF(FLensFlareElementOrder,LensFlareRendering)>(&(ElementOrder(0)),ElementOrder.Num());
+	Sort<USE_COMPARE_CONSTREF(FLensFlareElementOrder,LensFlareRendering)>(ElementOrder.GetData(),ElementOrder.Num());
 }
 
 //
@@ -679,19 +685,29 @@ FLensFlareSceneProxy::FLensFlareSceneProxy(const ULensFlareComponent* Component)
 	, bIsActive(Component->bIsActive)
 	, CullDistance(Component->CachedMaxDrawDistance > 0 ? Component->CachedMaxDrawDistance : WORLD_MAX)
 	, bCastShadow(Component->CastShadow)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	, bHasTranslucency(Component->HasTranslucency())
+#else
 	, bHasTranslucency(Component->HasUnlitTranslucency())
 	, bHasUnlitTranslucency(Component->HasUnlitTranslucency())
-	, bHasSeparateTranslucency(Component->HasSeparateTranslucency())
-	, bHasLitTranslucency(Component->HasLitTranslucency())
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
+    , bHasSeparateTranslucency(Component->HasSeparateTranslucency())
+    , bHasLitTranslucency(Component->HasLitTranslucency())
+#endif
 	, bHasDistortion(Component->HasUnlitDistortion())
 	, bUsesSceneColor(bHasTranslucency && Component->UsesSceneColor())
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	, bUseTrueConeCalculation(Component->bUseTrueConeCalculation)
+#endif
 	, OuterCone(Component->OuterCone)
 	, InnerCone(Component->InnerCone)
 	, ConeFudgeFactor(Component->ConeFudgeFactor)
 	, Radius(Component->Radius)
 	, ConeStrength(1.0f)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	, MinStrength(Component->MinStrength)
+#endif
 	, MobileOcclusionPercentage(0.0f)
 	, SourceColor(Component->SourceColor)
 	, DynamicData(NULL)
@@ -833,7 +849,11 @@ FPrimitiveViewRelevance FLensFlareSceneProxy::GetViewRelevance(const FSceneView*
 
 		if (!(View->Family->ShowFlags & SHOW_Wireframe) && (View->Family->ShowFlags & SHOW_Materials))
 		{
-			Result.bTranslucentRelevance = bHasUnlitTranslucency || bHasLitTranslucency;
+#if UE3_RETAIL_NATIVE_LOOKUP
+            Result.bTranslucentRelevance = bHasTranslucency;
+#else
+            Result.bTranslucentRelevance = bHasUnlitTranslucency || bHasLitTranslucency;
+#endif
 			Result.bDistortionRelevance = bHasDistortion;
 			Result.bUsesSceneColor = bUsesSceneColor;
 		}
@@ -843,7 +863,9 @@ FPrimitiveViewRelevance FLensFlareSceneProxy::GetViewRelevance(const FSceneView*
 			Result.bOpaqueRelevance = TRUE;
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		Result.bSeparateTranslucencyRelevance = bHasSeparateTranslucency;
+#endif
 	}
 
 	// Lens flares never cast shadows...
@@ -1045,6 +1067,7 @@ UBOOL FLensFlareSceneProxy::CheckViewStatus(const FSceneView* View)
 				(bSourceAngleNegative ? -SourceAngleDeg : SourceAngleDeg) + 
 				(bCameraAngleNegative ? -CameraAngleDeg : CameraAngleDeg);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			if (bUseTrueConeCalculation == true)
 			{
 				if (Abs(TotalAngle) <= InnerCone)
@@ -1067,6 +1090,7 @@ UBOOL FLensFlareSceneProxy::CheckViewStatus(const FSceneView* View)
 				}
 			}
 			else
+#endif
 			{
 				if (Abs(SourceAngleDeg) > 90.0f)
 				{

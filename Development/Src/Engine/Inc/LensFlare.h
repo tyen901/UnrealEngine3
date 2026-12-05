@@ -149,12 +149,12 @@ struct FLensFlareRenderElement
 	FLensFlareRenderElement(const FLensFlareElement& InElement, const FLensFlareElementMaterials& InElementMaterials)
 	{
 		appMemzero(this, sizeof(FLensFlareRenderElement));
-		CopyFromElement(InElement, InElementMaterials);
+		CopyFromElement(InElement, InElementMaterials.ElementMaterials);
 	}
 
 	~FLensFlareRenderElement();
 
-	void CopyFromElement(const FLensFlareElement& InElement, const FLensFlareElementMaterials& InElementMaterials);
+	void CopyFromElement(const FLensFlareElement& InElement, const TArray<UMaterialInterface*>& InMaterials);
 
 	void ClearDistribution_Float(FRawDistributionFloat& Dist);
 	void ClearDistribution_Vector(FRawDistributionVector& Dist);
@@ -185,7 +185,7 @@ struct FLensFlareDynamicData
 	 *	@param	View		The SceneView that is being rendered
 	 *	@param	DPGIndex	The DrawPrimitiveGroup being rendered
 	 */
-	virtual void Render(FLensFlareSceneProxy* Proxy, FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex, DWORD Flags);
+
 
 	/** Render the source element. */
 	virtual void RenderSource(FLensFlareSceneProxy* Proxy, FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex, DWORD Flags);

@@ -96,8 +96,10 @@ struct FLensFlareElement
     struct FRawDistributionFloat Scaling;
     struct FRawDistributionVector AxisScaling;
     struct FRawDistributionFloat Rotation;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bOrientTowardsSource:1;
     SCRIPT_ALIGN;
+#endif
     struct FRawDistributionVector Color;
     struct FRawDistributionFloat Alpha;
     struct FRawDistributionVector Offset;
@@ -126,12 +128,19 @@ public:
     FLOAT InnerCone;
     FLOAT ConeFudgeFactor;
     FLOAT Radius;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    struct FRawDistributionFloat ScreenPercentageMap;
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bUseTrueConeCalculation:1;
+#endif
     BITFIELD bUseFixedRelativeBoundingBox:1;
     BITFIELD bRenderDebugLines:1;
     BITFIELD ThumbnailImageOutOfDate:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT MinStrength;
     struct FRawDistributionFloat ScreenPercentageMap;
+#endif
     FBox FixedRelativeBoundingBox;
     class UInterpCurveEdSetup* CurveEdSetup;
     INT ReflectionCount;
@@ -144,7 +153,9 @@ public:
 	// UObject interface.
 	virtual void PreEditChange(UProperty* PropertyAboutToChange);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PostLoad();
+#endif
 	
 	// CurveEditor helper interface
 	void	AddElementCurvesToEditor(INT ElementIndex, UInterpCurveEdSetup* EdSetup);
@@ -191,31 +202,54 @@ public:
     BITFIELD bHasUnlitTranslucency:1;
     BITFIELD bHasUnlitDistortion:1;
     BITFIELD bUsesSceneColor:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bHasSeparateTranslucency:1;
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bUseTrueConeCalculation:1;
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bVisibleForMobile:1;
+#endif
     FLOAT OuterCone;
     FLOAT InnerCone;
     FLOAT ConeFudgeFactor;
     FLOAT Radius;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT MinStrength;
+#endif
     FLinearColor SourceColor;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<struct FLensFlareElementMaterials> Materials;
+#endif
     class FRenderCommandFence* ReleaseResourcesFence;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT NextTraceTime;
+#endif
     //## END PROPS LensFlareComponent
 
-    void SetTemplate(class ULensFlare* NewTemplate,UBOOL bForceSet=FALSE);
+#if UE3_RETAIL_NATIVE_LOOKUP
+    void SetTemplate(class ULensFlare* NewTemplate);
+#else
+    void SetTemplate(class ULensFlare* NewTemplate, UBOOL bForceSet=FALSE);
+#endif
     virtual void SetSourceColor(FLinearColor InSourceColor);
     virtual void SetIsActive(UBOOL bInIsActive);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     virtual class UMaterialInterface* GetMaterial(INT ElementIndex);
     virtual void SetMaterial(INT ElementIndex,class UMaterialInterface* Material);
+#endif
     DECLARE_FUNCTION(execSetTemplate)
     {
         P_GET_OBJECT(ULensFlare,NewTemplate);
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_FINISH;
+        SetTemplate(NewTemplate);
+#else
         P_GET_UBOOL_OPTX(bForceSet,FALSE);
         P_FINISH;
-        this->SetTemplate(NewTemplate,bForceSet);
+        SetTemplate(NewTemplate, bForceSet);
+#endif
     }
     DECLARE_FUNCTION(execSetSourceColor)
     {
@@ -229,6 +263,7 @@ public:
         P_FINISH;
         this->SetIsActive(bInIsActive);
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execGetMaterial)
     {
         P_GET_INT(ElementIndex);
@@ -242,6 +277,7 @@ public:
         P_FINISH;
         this->SetMaterial(ElementIndex,Material);
     }
+#endif
     DECLARE_CLASS(ULensFlareComponent,UPrimitiveComponent,0,Engine)
 	// UObject interface
 	virtual void BeginDestroy();
@@ -249,7 +285,9 @@ public:
 	virtual void FinishDestroy();
 	virtual void PreEditChange(UProperty* PropertyThatWillChange);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PostLoad();
+#endif
 
 	// UActorComponent interface.
 	virtual void Attach();
@@ -257,6 +295,7 @@ public:
 public:
 	// UPrimitiveComponent interface
 	virtual void UpdateBounds();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void Tick(FLOAT DeltaTime);
 
 	/** 
@@ -270,6 +309,9 @@ public:
 	virtual UMaterialInterface* GetElementMaterial(INT MaterialIndex) const;
 	virtual void SetElementMaterial(INT ElementIndex, UMaterialInterface* InMaterial);
 
+#endif
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Retrieves the materials used in this component
 	 *
@@ -277,15 +319,22 @@ public:
 	 */
 	virtual void GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterials ) const;
 
+#endif
 	/** Returns true if the prim is using a material with unlit distortion */
 	virtual UBOOL HasUnlitDistortion() const;
 	/** Returns true if the prim is using a material with unlit translucency */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL HasTranslucency() const;
+#else
 	virtual UBOOL HasUnlitTranslucency() const;
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Returns true if the prim is using a material with lit translucency */
 	virtual UBOOL HasLitTranslucency() const;
 	/** Returns true if the prim is using a material with separate translucency */
  	virtual UBOOL HasSeparateTranslucency() const;
 
+#endif
 	/**
 	* Returns true if the prim is using a material that samples the scene color texture.
 	* If true then these primitives are drawn after all other translucency
@@ -297,7 +346,11 @@ public:
 	 *
 	 * @param bUseTemplate		If true, will initialize with the data found in the lens flare template object.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void InitializeVisualizationData(UBOOL bUseTemplate);
+#else
 	virtual void InitializeVisualizationData(UBOOL bUseTemplate);
+#endif
 
 	virtual FPrimitiveSceneProxy* CreateSceneProxy();
 
@@ -313,8 +366,10 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(ALensFlareSource,-1,execSetTemplate);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(ULensFlareComponent,-1,execSetMaterial);
 AUTOGENERATE_FUNCTION(ULensFlareComponent,-1,execGetMaterial);
+#endif
 AUTOGENERATE_FUNCTION(ULensFlareComponent,-1,execSetIsActive);
 AUTOGENERATE_FUNCTION(ULensFlareComponent,-1,execSetSourceColor);
 AUTOGENERATE_FUNCTION(ULensFlareComponent,-1,execSetTemplate);
@@ -345,8 +400,10 @@ FNativeFunctionLookup GEngineALensFlareSourceNatives[] =
 
 FNativeFunctionLookup GEngineULensFlareComponentNatives[] = 
 { 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(ULensFlareComponent, execSetMaterial)
 	MAP_NATIVE(ULensFlareComponent, execGetMaterial)
+#endif
 	MAP_NATIVE(ULensFlareComponent, execSetIsActive)
 	MAP_NATIVE(ULensFlareComponent, execSetSourceColor)
 	MAP_NATIVE(ULensFlareComponent, execSetTemplate)
@@ -360,7 +417,9 @@ FNativeFunctionLookup GEngineULensFlareComponentNatives[] =
 VERIFY_CLASS_OFFSET_NODIE(ALensFlareSource,LensFlareSource,LensFlareComp)
 VERIFY_CLASS_SIZE_NODIE(ALensFlareSource)
 VERIFY_CLASS_OFFSET_NODIE(ULensFlareComponent,LensFlareComponent,Template)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(ULensFlareComponent,LensFlareComponent,NextTraceTime)
+#endif
 VERIFY_CLASS_SIZE_NODIE(ULensFlareComponent)
 VERIFY_CLASS_OFFSET_NODIE(ULensFlare,LensFlare,SourceElement)
 VERIFY_CLASS_OFFSET_NODIE(ULensFlare,LensFlare,ThumbnailImage)
