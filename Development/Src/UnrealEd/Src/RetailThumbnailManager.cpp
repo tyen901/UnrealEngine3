@@ -11,6 +11,12 @@ static_assert(offsetof(UThumbnailManager, ThumbnailBackgroundSolidMatInst) == 0x
 void UThumbnailManager::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
+	if (Ar.IsObjectReferenceCollector())
+	{
+		Ar << BackgroundComponent << SMPreviewComponent << SKPreviewComponent;
+		Ar << TexPropCube << TexPropSphere << TexPropCylinder << TexPropPlane;
+		Ar << ThumbnailBackground << ThumbnailBackgroundSolid << ThumbnailBackgroundSolidMatInst;
+	}
 	bMapNeedsUpdate = TRUE;
 }
 
@@ -39,6 +45,21 @@ UClass* StaticClassThumbnailManager() { return UThumbnailManager::StaticClass();
 void UThumbnailManager::Initialize()
 {
 	if (bIsInitialized) return;
+
+	if (!TexPropCube)
+		TexPropCube = LoadObject<UStaticMesh>(NULL, TEXT("EditorMeshes.TexPropCube"), NULL, LOAD_None, NULL);
+	if (!TexPropSphere)
+		TexPropSphere = LoadObject<UStaticMesh>(NULL, TEXT("EditorMeshes.TexPropSphere"), NULL, LOAD_None, NULL);
+	if (!TexPropCylinder)
+		TexPropCylinder = LoadObject<UStaticMesh>(NULL, TEXT("EditorMeshes.TexPropCylinder"), NULL, LOAD_None, NULL);
+	if (!TexPropPlane)
+		TexPropPlane = LoadObject<UStaticMesh>(NULL, TEXT("EditorMeshes.TexPropPlane"), NULL, LOAD_None, NULL);
+	if (!ThumbnailBackground)
+		ThumbnailBackground = LoadObject<UMaterial>(NULL, TEXT("EditorMaterials.ThumbnailBack"), NULL, LOAD_None, NULL);
+	if (!ThumbnailBackgroundSolid)
+		ThumbnailBackgroundSolid = LoadObject<UMaterial>(NULL, TEXT("EditorMaterials.ThumbnailSolid"), NULL, LOAD_None, NULL);
+	if (!ThumbnailBackgroundSolidMatInst)
+		ThumbnailBackgroundSolidMatInst = LoadObject<UMaterialInstanceConstant>(NULL, TEXT("EditorMaterials.ThumbnailSolid_MATInst"), NULL, LOAD_None, NULL);
 
 	auto InitializeRenderTypes = [](TArray<FThumbnailRenderingInfo>& Types)
 	{

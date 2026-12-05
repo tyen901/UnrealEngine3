@@ -5,6 +5,7 @@
 #include "RetailUnrealEdEngine.h"
 #include "RetailThumbnailManager.h"
 #include "PreviewScene.h"
+#include "EngineDecalClasses.h"
 #include "Properties.h"
 #include "DlgPackageGroupName.h"
 #include "ScopedTransaction.h"
@@ -27,6 +28,42 @@ class UMaterialEditorSkeletalMeshComponent : public USkeletalMeshComponent
 IMPLEMENT_CLASS(UMaterialEditorSkeletalMeshComponent);
 static_assert(sizeof(UMaterialEditorSkeletalMeshComponent) == 0x460);
 static_assert(offsetof(UMaterialEditorSkeletalMeshComponent, MaterialEditor) == 0x450);
+
+class alignas(8) UMaterialEditorMeshComponent : public UStaticMeshComponent
+{
+	DECLARE_CLASS(UMaterialEditorMeshComponent, UStaticMeshComponent, 0, UnrealEd)
+	FPointer MaterialEditor;
+
+protected:
+	void Attach() override;
+	void Detach(UBOOL bWillReattach) override;
+};
+
+IMPLEMENT_CLASS(UMaterialEditorMeshComponent);
+static_assert(sizeof(UMaterialEditorMeshComponent) == 0x210);
+static_assert(offsetof(UMaterialEditorMeshComponent, MaterialEditor) == 0x208);
+
+void UMaterialEditorMeshComponent::Attach()
+{
+	if (Materials.Num() && Materials(0))
+	{
+		UMaterial* Material = Materials(0)->GetMaterial();
+		if (Material && Material->bUsedWithFogVolumes)
+			Scene->AddFogVolume(this);
+	}
+	Super::Attach();
+}
+
+void UMaterialEditorMeshComponent::Detach(UBOOL bWillReattach)
+{
+	if (Materials.Num() && Materials(0))
+	{
+		UMaterial* Material = Materials(0)->GetMaterial();
+		if (Material && Material->bUsedWithFogVolumes)
+			Scene->RemoveFogVolume(this);
+	}
+	Super::Detach(bWillReattach);
+}
 
 namespace
 {
@@ -61,7 +98,8 @@ public:
 				? LoadObject<UStaticMesh>(NULL, *Material->PreviewMesh, NULL, LOAD_NoWarn, NULL) : NULL;
 			if (!Mesh && GUnrealEd->GetThumbnailManager())
 				Mesh = GUnrealEd->GetThumbnailManager()->TexPropSphere;
-			auto* Static = ConstructObject<UStaticMeshComponent>(UStaticMeshComponent::StaticClass());
+			auto* Static = ConstructObject<UMaterialEditorMeshComponent>(UMaterialEditorMeshComponent::StaticClass());
+			Static->MaterialEditor = Owner;
 			Static->SetStaticMesh(Mesh);
 			Component = Static;
 		}
@@ -668,6 +706,28 @@ class UGenericBrowserType_Material : public UGenericBrowserType
 	}
 };
 
+class UGenericBrowserType_DecalMaterial : public UGenericBrowserType
+{
+	DECLARE_CLASS(UGenericBrowserType_DecalMaterial,UGenericBrowserType,0,UnrealEd)
+	void Init() override
+	{
+		SupportInfo.AddItem(FGenericBrowserTypeInfo(UDecalMaterial::StaticClass(), FColor(192,255,192), this, 0,
+			CreateMaterialMenu(TEXT("ObjectContext_EditUsingMaterialEditor"), TRUE)));
+	}
+	UBOOL ShowObjectEditor(UObject* Object) override
+	{
+		(new WxRetailMaterialEditor(GApp->EditorFrame, CastChecked<UDecalMaterial>(Object)))->Show(TRUE);
+		return TRUE;
+	}
+	void InvokeCustomCommand(INT Command, TArray<UObject*>& Objects) override
+	{
+		if (Command == MaterialCreateConstant || Command == MaterialCreateTimeVarying)
+			ApplyMaterialBrowserCommand(Command, Objects, TRUE);
+		else
+			Super::InvokeCustomCommand(Command, Objects);
+	}
+};
+
 class UGenericBrowserType_MaterialInstanceConstant : public UGenericBrowserType
 {
 	DECLARE_CLASS(UGenericBrowserType_MaterialInstanceConstant,UGenericBrowserType,0,UnrealEd)
@@ -717,14 +777,18 @@ class UGenericBrowserType_MaterialInstanceTimeVarying : public UGenericBrowserTy
 };
 
 IMPLEMENT_CLASS(UGenericBrowserType_Material);
+IMPLEMENT_CLASS(UGenericBrowserType_DecalMaterial);
 IMPLEMENT_CLASS(UGenericBrowserType_MaterialInstanceConstant);
 IMPLEMENT_CLASS(UGenericBrowserType_MaterialInstanceTimeVarying);
 static_assert(sizeof(UGenericBrowserType_Material) == 0x58);
+static_assert(sizeof(UGenericBrowserType_DecalMaterial) == 0x58);
 static_assert(sizeof(UGenericBrowserType_MaterialInstanceConstant) == 0x58);
 static_assert(sizeof(UGenericBrowserType_MaterialInstanceTimeVarying) == 0x58);
 
 namespace UE3::RetailUnrealEd
 {
+UClass* StaticClassMaterialEditorMeshComponent() { return UMaterialEditorMeshComponent::StaticClass(); }
+UClass* StaticClassGenericBrowserType_DecalMaterial() { return UGenericBrowserType_DecalMaterial::StaticClass(); }
 UClass* StaticClassMaterialEditorSkeletalMeshComponent() { return UMaterialEditorSkeletalMeshComponent::StaticClass(); }
 UClass* StaticClassGenericBrowserType_Material() { return UGenericBrowserType_Material::StaticClass(); }
 UClass* StaticClassGenericBrowserType_MaterialInstanceConstant() { return UGenericBrowserType_MaterialInstanceConstant::StaticClass(); }

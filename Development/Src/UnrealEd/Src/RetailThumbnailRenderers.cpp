@@ -23,6 +23,8 @@ IMPLEMENT_THUMBNAIL_RENDERER(LensFlareThumbnailRenderer,0x44)
 static_assert(offsetof(ULensFlareThumbnailRenderer, NoImage) == 0x3c);
 static_assert(offsetof(ULensFlareThumbnailRenderer, OutOfDate) == 0x40);
 IMPLEMENT_THUMBNAIL_RENDERER(DefaultSizedThumbnailRenderer,0x44)
+IMPLEMENT_THUMBNAIL_RENDERER(MaterialInstanceThumbnailRenderer,0x44)
+IMPLEMENT_THUMBNAIL_RENDERER(MaterialInstanceLabelRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(IconThumbnailRenderer,0x4c)
 IMPLEMENT_THUMBNAIL_RENDERER(ThumbnailLabelRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(GenericThumbnailLabelRenderer,0x3c)
@@ -176,6 +178,34 @@ void UGenericThumbnailLabelRenderer::BuildLabelList(UObject* Object, TArray<FStr
 {
 	Labels.AddItem(Object->GetName());
 	Labels.AddItem(Object->GetDesc());
+}
+
+void UMaterialInstanceLabelRenderer::BuildLabelList(UObject* Object, TArray<FString>& Labels)
+{
+	Labels.AddItem(Object->GetName());
+	UMaterialInterface* Interface = Cast<UMaterialInterface>(Object);
+	if (!Interface)
+		return;
+
+	if (UMaterialInstance* Instance = Cast<UMaterialInstance>(Interface))
+	{
+		const FName ParentName = Instance->Parent ? Instance->Parent->GetFName() : FName(NAME_None);
+		Labels.AddItem(FString::Printf(*LocalizeUnrealEd(TEXT("Parent_F")),
+			*ParentName.ToString(), *ParentName.ToString()));
+	}
+
+	if (const FMaterialResource* Resource = Interface->GetMaterialResource())
+	{
+		TArray<FString> Descriptions;
+		TArray<INT> InstructionCounts;
+		Resource->GetRepresentativeInstructionCounts(Descriptions, InstructionCounts);
+		if (InstructionCounts.Num())
+			Labels.AddItem(FString::Printf(TEXT("%u instructions"), InstructionCounts(0)));
+		Labels.AddItem(FString::Printf(TEXT("%u textures"), Resource->GetSamplerUsage()));
+		const INT DependencyLength = Resource->GetMaxTextureDependencyLength();
+		if (DependencyLength > 1)
+			Labels.AddItem(FString::Printf(TEXT("M.T.D.L.: %u"), DependencyLength - 1));
+	}
 }
 
 void UAnimSetLabelRenderer::BuildLabelList(UObject* Object, TArray<FString>& Labels)
@@ -428,6 +458,90 @@ void DrawThumbnailScene(FPreviewScene& Scene, const UPostProcessChain* PostProce
 		TArray<FPrimitiveSceneInfo*>()));
 	BeginRenderingViewFamily(Canvas, &Family);
 }
+}
+
+void UMaterialInstanceThumbnailRenderer::Draw(UObject* Object, EThumbnailPrimType PrimType,
+	INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas,
+	EThumbnailBackgroundType Background)
+{
+	UMaterialInterface* Material = Cast<UMaterialInterface>(Object);
+	if (!Material)
+		return;
+
+	UThumbnailManager* Manager = GUnrealEd->GetThumbnailManager();
+	UStaticMesh* Mesh = NULL;
+	FLOAT Zoom = 1.f;
+	switch (PrimType)
+	{
+	case TPT_Sphere: Mesh = Manager->TexPropSphere; Zoom = 1.75f; break;
+	case TPT_Cube: Mesh = Manager->TexPropCube; Zoom = 1.45f; break;
+	case TPT_Plane: Mesh = Manager->TexPropPlane; Zoom = 2.f; break;
+	case TPT_Cylinder: Mesh = Manager->TexPropCylinder; Zoom = 1.8f; break;
+	default: return;
+	}
+	if (!Mesh)
+		return;
+
+	FPreviewScene Scene(ThumbnailLightOrientation, ThumbnailSkyBrightness, ThumbnailLightBrightness, FALSE, FALSE);
+	if (Background != TBT_None && Manager->TexPropCube)
+	{
+		UMaterialInterface* BackMaterial = Manager->ThumbnailBackground;
+		if (Background == TBT_SolidBackground && Manager->ThumbnailBackgroundSolidMatInst)
+		{
+			Manager->ThumbnailBackgroundSolidMatInst->SetVectorParameterValue(FName(TEXT("Color")), FLinearColor::Black);
+			BackMaterial = Manager->ThumbnailBackgroundSolidMatInst;
+		}
+		if (BackMaterial)
+		{
+			if (!Manager->BackgroundComponent)
+				Manager->BackgroundComponent = ConstructObject<UStaticMeshComponent>(UStaticMeshComponent::StaticClass());
+			UStaticMeshComponent* Component = Manager->BackgroundComponent;
+			Component->StaticMesh = Manager->TexPropCube;
+			Component->Materials.Empty();
+			Component->Materials.AddItem(BackMaterial);
+			Component->CastShadow = FALSE;
+			Scene.AddComponent(Component, FScaleMatrix(FVector(7.f)));
+		}
+	}
+
+	if (!Manager->SMPreviewComponent)
+		Manager->SMPreviewComponent = ConstructObject<UStaticMeshComponent>(UStaticMeshComponent::StaticClass());
+	UStaticMeshComponent* Component = Manager->SMPreviewComponent;
+	Component->StaticMesh = Mesh;
+	Component->Materials.Empty();
+	Component->Materials.AddItem(Material);
+	Component->CastShadow = FALSE;
+	const UBOOL bPlane = PrimType == TPT_Plane;
+	const FMatrix Transform = bPlane ? FRotationMatrix(FRotator(0, 32767, 0)) :
+		FTranslationMatrix(FVector(-100.f * (Zoom - 1.f), 0.f, 0.f));
+	Scene.AddComponent(Component, Transform);
+
+	UMaterial* RootMaterial = Material->GetMaterial();
+	const UBOOL bFog = RootMaterial && RootMaterial->bUsedWithFogVolumes;
+	if (bFog)
+	{
+		Scene.GetScene()->RemoveFogVolume(Component);
+		Scene.GetScene()->AddFogVolume(Component);
+	}
+
+	FMatrix Projection = FPerspectiveMatrix(ThumbnailHalfFOV, 1.f, 1.f, GNearClippingPlane);
+	if (bPlane)
+	{
+		const FLOAT OrthoScale = Mesh->Bounds.BoxExtent.GetMax();
+		Projection = FOrthoMatrix(OrthoScale, OrthoScale, 0.5f / HALF_WORLD_MAX, HALF_WORLD_MAX);
+	}
+	const FLinearColor Clear = RootMaterial && RootMaterial->BlendMode == BLEND_Modulate
+		? FLinearColor::White : FLinearColor::Black;
+	FSceneViewFamilyContext Family(Target, Scene.GetScene(), (SHOW_DefaultEditor & ~SHOW_ViewMode_Mask) | SHOW_ViewMode_Lit,
+		GWorld->GetTimeSeconds(), GWorld->GetDeltaSeconds(), GWorld->GetRealTimeSeconds());
+	Family.Views.AddItem(new FSceneView(&Family, NULL, -1, NULL, NULL, NULL, GEngine->ThumbnailMaterialPostProcess,
+		NULL, NULL, X, Y, Width, Height, ToThumbnailView(FTranslationMatrix(FVector(350.f, 0.f, 0.f))),
+		Projection, Clear, FLinearColor(0.f, 0.f, 0.f, 0.f), FLinearColor::White,
+		TArray<FPrimitiveSceneInfo*>()));
+	BeginRenderingViewFamily(Canvas, &Family);
+
+	if (bFog)
+		Scene.GetScene()->RemoveFogVolume(Component);
 }
 
 void UParticleSystemThumbnailRenderer::GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height)

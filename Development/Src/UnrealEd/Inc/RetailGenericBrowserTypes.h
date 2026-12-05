@@ -54,6 +54,12 @@ class UGenericBrowserType : public UObject
 	virtual void NotifyPostDeleteObject(UObject*, UBOOL) {}
 };
 
+class UGenericBrowserType_Archetype : public UGenericBrowserType
+{
+	DECLARE_CLASS(UGenericBrowserType_Archetype,UGenericBrowserType,0,UnrealEd)
+	void Init() override;
+};
+
 class UUISceneManager;
 
 class UGenericBrowserType_UIScene : public UGenericBrowserType

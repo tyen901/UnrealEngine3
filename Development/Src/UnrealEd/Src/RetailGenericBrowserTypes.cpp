@@ -5,6 +5,7 @@
 #include "RetailUISceneManager.h"
 #include "UIObject.h"
 #include "UIScene.h"
+#include "UIPrefabScene.h"
 #include "EngineAnimClasses.h"
 #include "EngineMaterialClasses.h"
 #include "EnginePrefabClasses.h"
@@ -385,16 +386,8 @@ static void GatherDeprecatedWidgets(UUIScreenObject& Root, TArray<UUIScreenObjec
 	}
 }
 
-UBOOL UGenericBrowserType_UIScene::IsSavePackageAllowed(UPackage* Package, TArray<UObject*>& Objects)
+static UBOOL CheckDeprecatedWidgetSave(UPackage* Package, const TArray<UUIScreenObject*>& DeprecatedWidgets)
 {
-	TArray<UUIScreenObject*> DeprecatedWidgets;
-	for (INT Index = 0; Index < Objects.Num(); ++Index)
-	{
-		if (UUIScene* Scene = Cast<UUIScene>(Objects(Index)))
-		{
-			GatherDeprecatedWidgets(*Scene, DeprecatedWidgets);
-		}
-	}
 	if (DeprecatedWidgets.Num() == 0)
 	{
 		return TRUE;
@@ -407,6 +400,72 @@ UBOOL UGenericBrowserType_UIScene::IsSavePackageAllowed(UPackage* Package, TArra
 		GWarn->Logf(NAME_Warning, TEXT("%s (%s)"), *Widget.GetPathName(), *Widget.GetClass()->GetName());
 	}
 	return FALSE;
+}
+
+UBOOL UGenericBrowserType_UIScene::IsSavePackageAllowed(UPackage* Package, TArray<UObject*>& Objects)
+{
+	TArray<UUIScreenObject*> DeprecatedWidgets;
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+		if (UUIScene* Scene = Cast<UUIScene>(Objects(Index)))
+			GatherDeprecatedWidgets(*Scene, DeprecatedWidgets);
+	return CheckDeprecatedWidgetSave(Package, DeprecatedWidgets);
+}
+
+class UGenericBrowserType_UIArchetype : public UGenericBrowserType_Archetype
+{
+	DECLARE_CLASS(UGenericBrowserType_UIArchetype,UGenericBrowserType_Archetype,0,UnrealEd)
+	UUISceneManager* SceneManager;
+
+	void Init() override
+	{
+		SupportInfo.AddItem(FGenericBrowserTypeInfo(UUIPrefab::StaticClass(), FColor(30,170,200), this, RF_ArchetypeObject));
+		SceneManager = UE3::RetailUnrealEd::GetUISceneManager();
+	}
+
+	UBOOL ShowObjectEditor(UObject* Object) override
+	{
+		UUIPrefab* Prefab = Cast<UUIPrefab>(Object);
+		if (!Prefab)
+			return FALSE;
+		check(Prefab->HasAnyFlags(RF_ArchetypeObject));
+		UUIScene* Scene = Prefab->GetScene();
+		if (!Scene)
+		{
+			const FName SceneName(*FString::Printf(TEXT("%s_%s"), *Prefab->GetName(), *Prefab->GetOuter()->GetName()));
+			Scene = ConstructObject<UUIPrefabScene>(UUIPrefabScene::StaticClass(), GetTransientPackage(),
+				SceneName, RF_Transient | RF_Transactional);
+			Scene->SceneTag = SceneName;
+			if (Scene->InsertChild(Prefab, INDEX_NONE, TRUE) == INDEX_NONE)
+				return FALSE;
+		}
+		return SceneManager->OpenScene(Scene);
+	}
+
+	UBOOL IsSavePackageAllowed(UPackage* Package, TArray<UObject*>& Objects) override
+	{
+		TArray<UUIScreenObject*> DeprecatedWidgets;
+		for (INT Index = 0; Index < Objects.Num(); ++Index)
+			if (UUIPrefab* Prefab = Cast<UUIPrefab>(Objects(Index)))
+				GatherDeprecatedWidgets(*Prefab, DeprecatedWidgets);
+		return CheckDeprecatedWidgetSave(Package, DeprecatedWidgets);
+	}
+
+	UBOOL NotifyPreDeleteObject(UObject* Object) override
+	{
+		if (UUIPrefab* Prefab = Cast<UUIPrefab>(Object))
+			if (UUIScene* Scene = Prefab->GetScene())
+				SceneManager->CloseScene(Scene);
+		return TRUE;
+	}
+};
+
+IMPLEMENT_CLASS(UGenericBrowserType_UIArchetype);
+static_assert(sizeof(UGenericBrowserType_UIArchetype) == 0x5c);
+static_assert(offsetof(UGenericBrowserType_UIArchetype, SceneManager) == 0x58);
+
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassGenericBrowserType_UIArchetype() { return UGenericBrowserType_UIArchetype::StaticClass(); }
 }
 
 UBOOL UGenericBrowserType_UIScene::NotifyPreDeleteObject(UObject* Object)

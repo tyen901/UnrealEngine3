@@ -46,6 +46,12 @@ class UDefaultSizedThumbnailRenderer : public UThumbnailRenderer
 	void GetThumbnailSize(UObject*, EThumbnailPrimType, FLOAT Zoom,DWORD& Width,DWORD& Height) override;
 };
 
+class UMaterialInstanceThumbnailRenderer : public UDefaultSizedThumbnailRenderer
+{
+	DECLARE_CLASS(UMaterialInstanceThumbnailRenderer,UDefaultSizedThumbnailRenderer,CLASS_Config,UnrealEd)
+	void Draw(UObject* Object, EThumbnailPrimType PrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType Background) override;
+};
+
 class UIconThumbnailRenderer : public UThumbnailRenderer
 {
 	DECLARE_CLASS(UIconThumbnailRenderer,UThumbnailRenderer,0,UnrealEd)
@@ -128,6 +134,7 @@ class U##Name : public UThumbnailLabelRenderer \
 };
 
 DECLARE_THUMBNAIL_LABEL(GenericThumbnailLabelRenderer)
+DECLARE_THUMBNAIL_LABEL(MaterialInstanceLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(AnimSetLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(AnimTreeLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(PostProcessLabelRenderer)

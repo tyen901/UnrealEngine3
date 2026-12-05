@@ -6,6 +6,14 @@
 #include "EngineAudioDeviceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "EnginePhysicsClasses.h"
+#include "DlgPackageGroupName.h"
+#include "PreviewScene.h"
+#include "UnEdComponents.h"
+#include "DockingParent.h"
+#include "ResourceIDs.h"
+#include "PhAT.h"
+#include "UnFaceFX.h"
+#include "../../../Retail/Src/UnrealEd/Inc/AnimSetViewer.h"
 #include "UnFracturedStaticMesh.h"
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -68,15 +76,11 @@ wxMenu* UE3::RetailUnrealEd::CreateAssetEditorMenu(const TCHAR* Label)
 	static_assert(sizeof(UGenericBrowserType_##Name) == 0x58); \
 	namespace UE3::RetailUnrealEd { UClass* StaticClassGenericBrowserType_##Name() { return UGenericBrowserType_##Name::StaticClass(); } }
 
-class UGenericBrowserType_Archetype : public UGenericBrowserType
+void UGenericBrowserType_Archetype::Init()
 {
-	DECLARE_CLASS(UGenericBrowserType_Archetype,UGenericBrowserType,0,UnrealEd)
-	void Init() override
-	{
-		SupportInfo.AddItem(FGenericBrowserTypeInfo(UObject::StaticClass(), FColor(255,0,0), this,
-			RF_ArchetypeObject, CreateObjectMenu(BrowserProperties, TEXT("PropertiesE"))));
-	}
-};
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UObject::StaticClass(), FColor(255,0,0), this,
+		RF_ArchetypeObject, CreateObjectMenu(BrowserProperties, TEXT("PropertiesE"))));
+}
 
 class UGenericBrowserType_Animation : public UGenericBrowserType
 {
@@ -242,6 +246,120 @@ void UGenericBrowserType_FracturedStaticMesh::Init()
 		CreateObjectMenu(BrowserEditor, TEXT("StaticMeshEditor"))));
 }
 
+namespace
+{
+enum ESkeletalMeshBrowserCommand
+{
+	CreatePhysicsAssetCommand = 0x3931,
+	CreateFaceFXAssetCommand = 0x3932
+};
+
+UBOOL SelectSkeletalMeshAssetPackage(USkeletalMesh& Mesh, UClass* AssetClass, const TCHAR* Suffix,
+	UPackage*& Package, FString& Name)
+{
+	WxDlgPackageGroupName Dialog;
+	if (Dialog.ShowModal(Mesh.GetOutermost()->GetName(), Mesh.GetOuter()->GetOuter() ? Mesh.GetFullGroupName(TRUE)
+		: FString(), Mesh.GetName() + Suffix) != wxID_OK)
+		return FALSE;
+	return Dialog.ProcessNewAssetDlg(&Package, &Name, FALSE, AssetClass);
+}
+
+void CreateSkeletalMeshPhysicsAsset(USkeletalMesh& Mesh)
+{
+	UPackage* Package = NULL;
+	FString Name;
+	if (!SelectSkeletalMeshAssetPackage(Mesh, UPhysicsAsset::StaticClass(), TEXT("_Physics"), Package, Name))
+		return;
+
+	WxDlgNewPhysicsAsset AssetDialog;
+	if (AssetDialog.ShowModal(&Mesh, FALSE) != wxID_OK)
+		return;
+
+	UPhysicsAsset* Asset = ConstructObject<UPhysicsAsset>(UPhysicsAsset::StaticClass(), Package, FName(*Name),
+		RF_Public | RF_Standalone | RF_Transactional);
+	if (!Asset->CreateFromSkeletalMesh(&Mesh, AssetDialog.Params))
+	{
+		Asset->ClearFlags(RF_Public | RF_Standalone);
+		appMsgf(AMT_OK, *LocalizeUnrealEd(TEXT("Error_FailedToCreatePhysAssetFromSM")), *Name, *Mesh.GetName());
+		return;
+	}
+
+	Asset->MarkPackageDirty();
+	if (AssetDialog.bOpenAssetNow)
+	{
+		WxPhAT* Editor = new WxPhAT(GApp->EditorFrame, wxID_ANY, Asset);
+		Editor->SetSize(256, 256, 1024, 768);
+		Editor->Show(TRUE);
+	}
+	GCallbackEvent->Send(CALLBACK_RefreshEditor);
+}
+
+#if WITH_FACEFX_SDK
+void CreateSkeletalMeshFaceFXAsset(USkeletalMesh& Mesh)
+{
+	if (Mesh.FaceFXAsset)
+	{
+		wxMessageBox(TEXT("That Skeletal Mesh already has a valid FaceFX Asset!  Please remove the existing one first."),
+			TEXT("FaceFX"));
+		return;
+	}
+
+	UPackage* Package = NULL;
+	FString Name;
+	if (!SelectSkeletalMeshAssetPackage(Mesh, UFaceFXAsset::StaticClass(), TEXT("_FaceFX"), Package, Name))
+		return;
+	UFaceFXAsset* Asset = ConstructObject<UFaceFXAsset>(UFaceFXAsset::StaticClass(), Package, FName(*Name),
+		RF_Public | RF_Standalone | RF_Transactional);
+	Asset->CreateFxActor(&Mesh);
+	if (Mesh.FaceFXAsset != Asset)
+	{
+		Asset->ClearFlags(RF_Public | RF_Standalone);
+		return;
+	}
+	Asset->MarkPackageDirty();
+	GCallbackEvent->Send(CALLBACK_RefreshEditor);
+}
+#endif
+}
+
+class UGenericBrowserType_SkeletalMesh : public UGenericBrowserType
+{
+	DECLARE_CLASS(UGenericBrowserType_SkeletalMesh,UGenericBrowserType,0,UnrealEd)
+	void Init() override
+	{
+		wxMenu* Menu = CreateObjectMenu(BrowserEditor, TEXT("AnimSetViewer"));
+		Menu->InsertSeparator(1);
+		Menu->Insert(2, CreatePhysicsAssetCommand, *LocalizeUnrealEd(TEXT("CreateNewPhysicsAsset")));
+		Menu->Insert(3, CreateFaceFXAssetCommand, *LocalizeUnrealEd(TEXT("CreateNewFaceFXAsset")));
+#if !WITH_FACEFX_SDK
+		Menu->Enable(CreateFaceFXAssetCommand, false);
+#endif
+		SupportInfo.AddItem(FGenericBrowserTypeInfo(USkeletalMesh::StaticClass(), FColor(255,0,255), this, 0, Menu));
+	}
+	UBOOL ShowObjectEditor(UObject* Object) override
+	{
+		(new WxAnimSetViewer(GApp->EditorFrame, wxID_ANY, CastChecked<USkeletalMesh>(Object), NULL, NULL))->Show(TRUE);
+		return TRUE;
+	}
+	void InvokeCustomCommand(INT Command, TArray<UObject*>& Objects) override
+	{
+		for (INT Index = 0; Index < Objects.Num(); ++Index)
+		{
+			USkeletalMesh* Mesh = Cast<USkeletalMesh>(Objects(Index));
+			if (!Mesh)
+				continue;
+			if (Command == CreatePhysicsAssetCommand)
+				CreateSkeletalMeshPhysicsAsset(*Mesh);
+#if WITH_FACEFX_SDK
+			else if (Command == CreateFaceFXAssetCommand)
+				CreateSkeletalMeshFaceFXAsset(*Mesh);
+#endif
+		}
+		Super::InvokeCustomCommand(Command, Objects);
+	}
+};
+
+IMPLEMENT_ASSET_BROWSER(SkeletalMesh)
 IMPLEMENT_ASSET_BROWSER(AnimTree)
 IMPLEMENT_ASSET_BROWSER(Font)
 IMPLEMENT_ASSET_BROWSER(FracturedStaticMesh)

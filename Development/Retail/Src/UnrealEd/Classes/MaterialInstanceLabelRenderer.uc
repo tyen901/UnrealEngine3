@@ -1,0 +1,2 @@
+class MaterialInstanceLabelRenderer extends ThumbnailLabelRenderer
+	native;
