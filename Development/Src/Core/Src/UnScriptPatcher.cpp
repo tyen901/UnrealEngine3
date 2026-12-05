@@ -102,7 +102,21 @@ FArchive& FPatchBinaryWriter::operator<<(FName& N)
 /*----------------------------------------------------------------------------
 	FScriptPatcher.
 ----------------------------------------------------------------------------*/
+#if UE3_RETAIL_TD && __INTEL_BYTE_ORDER__ && __has_include("ScriptPatches.h")
+#include "ScriptPatches.h"
+FScriptPatcher::FScriptPatcher()
+{
+	BuildPatchList(PackageUpdates);
+}
+#elif UE3_RETAIL_TD && !__INTEL_BYTE_ORDER__ && __has_include("SwappedScriptPatches.h")
+#include "SwappedScriptPatches.h"
+FScriptPatcher::FScriptPatcher()
+{
+	BuildPatchList(PackageUpdates);
+}
+#else
 FScriptPatcher::FScriptPatcher() = default;
+#endif
 
 FScriptPatcher::~FScriptPatcher()
 {

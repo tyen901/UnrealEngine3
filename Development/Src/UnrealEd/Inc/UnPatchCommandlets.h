@@ -182,7 +182,9 @@ public:
 	TArray<FString>	LoaderPatchClassNames;
 
 	/** List of all package patch data for exporting to binary */
+#if !UE3_RETAIL_TD
 	TArray<FLinkerPatchData> AllPackagePatches;
+#endif
 
 	UBOOL bNonIntelByteOrder;
 
@@ -227,6 +229,7 @@ struct FComparisonResults
 	void DisplayResults( INT Indent=0 );
 	void ExportResults(FScriptPatchExporter& Writer);
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Add the results for this package to the given array
 	 *
@@ -247,6 +250,7 @@ struct FComparisonResults
 	 * @todo comment
 	 */
 	void BuildEnumDataForBinary(FEnumPatchData* NewEnum, INT EnumIndex);
+#endif
 
 private:
 	void ExportNewExports( FScriptPatchExporter& Writer );
@@ -353,11 +357,14 @@ public:
 	/** quick lookup for intrinsic classes, per package */
 	TMultiMap<FName,UClass*>			IntrinsicClassMap;
 
+#if !UE3_RETAIL_TD
 	/** Remember the name of the target platform's engine .ini file */
 	TCHAR				PlatformEngineConfigFilename[1024];
 
 	/** Remember the name of the target platform's systemsettings .ini file	*/
 	TCHAR				PlatformSystemSettingsConfigFilename[1024];
+
+#endif
 
 	/** indicates that we're generating a script patch for a non-intel based platform */
 	UBOOL				bNonIntelScriptPatch;
@@ -380,11 +387,14 @@ public:
 	 */
 	UBOOL InitCommandlet();
 
+#if !UE3_RETAIL_TD
 	/**
 	 *  Sets the platform that we are generating the patch for
 	 *  @Params commandline parameters to parse for the platform specified 
 	 */
 	UBOOL SetPlatform(const FString& Params);
+
+#endif
 
 	/**
 	 * Basically a wrapper for GFileManager->FindFiles(), which re-adds the path information to the resulting list of files. 

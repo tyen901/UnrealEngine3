@@ -416,6 +416,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/RetailContentWrangleCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailMaterialUsageCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailPrecompileShadersCommandlet.cpp"
+        "${stock_ue3}/Engine/Src/UnPatchCommandlets.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailResavePackagesCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailWorldBuildCommandlets.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailMapInspectionCommandlets.cpp"

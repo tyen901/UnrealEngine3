@@ -599,10 +599,9 @@
  */
 //@script patcher
 #ifndef SUPPORTS_SCRIPTPATCH_CREATION
-	#if CONSOLE
-		#define SUPPORTS_SCRIPTPATCH_CREATION 0
+	#if UE3_RETAIL_TD && !CONSOLE
+		#define SUPPORTS_SCRIPTPATCH_CREATION 1
 	#else
-		// this should only be enabled when actually creating script patches, as it has a slight performance impact
 		#define SUPPORTS_SCRIPTPATCH_CREATION 0
 	#endif
 #endif

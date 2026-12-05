@@ -6,6 +6,10 @@
 
 #include "Engine.h"
 #include "UnScriptPatcher.h"
+#if UE3_RETAIL_TD
+#include "../../../../Runtime/Launch/StartupPackages.h"
+#include <algorithm>
+#endif
 
 #if !CONSOLE
 
@@ -27,21 +31,7 @@ static FString GetExportObjectName( INT ExportIndex, ULinkerLoad* SourceLinker )
 	return Result.Replace(*GScriptPatchPackageSuffix,TEXT("")) + TEXT("_Export");
 }
 
-static INT FindPathSeparator( FString Path )
-{
-	if ( Path.Right(1) == TEXT("/") )
-		Path = Path.LeftChop(1);
-	else if ( Path.Right(1) == TEXT("\\") )
-		Path = Path.LeftChop(1);
-
-	INT pos = Path.InStr(TEXT("/"),TRUE);
-	if ( pos == INDEX_NONE )
-		pos = Path.InStr(TEXT("\\"),TRUE);
-
-	return pos;
-}
-
-#include "UnPatchCommandlets.h"
+#include "../../UnrealEd/Inc/UnPatchCommandlets.h"
 
 /*----------------------------------------------------------------------------
 	FObjectPair.
@@ -930,7 +920,11 @@ void FComparisonResults::ExportObjectData( FScriptPatchExporter& Writer, INT Exp
 	Writer.Logf(TEXT("\t%s() {\r\n"), *PatchClassName);
 
 	// constructor body
+#if UE3_RETAIL_TD
+	Writer.Logf(TEXT("\t\tSize = %i;\r\n"), ObjectData.SerialSize);
+#else
 	Writer.Logf(TEXT("\t\tData.Add(%i);\r\n"), ObjectData.SerialSize);
+#endif
 	Writer.Logf(TEXT("\t\tDataName = TEXT(\"%s\");\r\n"), *ObjectData.ObjectName.ToString().Replace(*GScriptPatchPackageSuffix,TEXT("")));
 	Writer.Logf(TEXT("\t\tBYTE bytes[%i]=\r\n\t\t{"), Data.Num());
 
@@ -947,7 +941,13 @@ void FComparisonResults::ExportObjectData( FScriptPatchExporter& Writer, INT Exp
 	}
 	Writer.Log(TEXT("\r\n\t\t};\r\n"));
 
+#if UE3_RETAIL_TD
+	Writer.Logf(TEXT("\t\tappMemcpy(ObjectData,bytes,%i*sizeof(BYTE));\r\n"), Data.Num());
+	Writer.Log(TEXT("\t\tData = ObjectData;\r\n\t}\r\nprivate:\r\n"));
+	Writer.Logf(TEXT("\tBYTE\tObjectData[%i];\r\n};\r\n"), Data.Num());
+#else
 	Writer.Logf(TEXT("\t\tappMemcpy(&Data(0),bytes,%i*sizeof(BYTE));\r\n\t}\r\n"), Data.Num());
+#endif
 }
 
 void FComparisonResults::ExportModifiedScript( FScriptPatchExporter& Writer )
@@ -982,23 +982,32 @@ void FComparisonResults::ExportModifiedScript( FScriptPatchExporter& Writer )
 		Writer.Logf(TEXT("\t%s()\r\n\t{\r\n"), *PatchClassName);
 
 		// constructor body
+#if UE3_RETAIL_TD
+		Writer.Logf(TEXT("\t\tSize = %i;\r\n"), Struct->Script.Num());
+#else
 		Writer.Logf(TEXT("\t\tData.Add(%i);\r\n"), Struct->Script.Num());
+#endif
 		Writer.Logf(TEXT("\t\tDataName = TEXT(\"%s\");\r\n"), *StructPathName); // need to strip off the Package name which has been made unique and append the PackageName
 		Writer.Logf(TEXT("\t\tStructName = TEXT(\"%s\");\r\n"), *Struct->GetName());
 		Writer.Logf(TEXT("\t\tBYTE bytes[%i]=\r\n\t\t{"), Struct->Script.Num());
 
-		// bytecode array definition
-		// when the struct's script was loaded from disk, it may have been byte-swapped (i.e. when generating patches from cooked packges)
-		// so run the bytecode through an archive first
 		TArray<BYTE> Bytecode;
-		Bytecode.AddZeroed(Struct->Script.Num());
-
-		FMemoryWriter ByteswapperAr(Bytecode);
-		ByteswapperAr.SetByteSwapping(Struct->GetLinker()->ForceByteSwapping());
-		INT iCode=0;
-		while ( iCode < Bytecode.Num() )
+#if UE3_RETAIL_TD
+		if (!Writer.bNonIntelByteOrder)
 		{
-			Struct->SerializeExpr(iCode, ByteswapperAr);
+			Bytecode = Struct->Script;
+		}
+		else
+#endif
+		{
+			Bytecode.AddZeroed(Struct->Script.Num());
+			FMemoryWriter Archive(Bytecode);
+			Archive.SetByteSwapping(Struct->GetLinker()->ForceByteSwapping());
+			INT CodeOffset = 0;
+			while (CodeOffset < Struct->Script.Num())
+			{
+				Struct->SerializeExpr(CodeOffset, Archive);
+			}
 		}
 
 		for ( INT ScriptIndex = 0; ScriptIndex < Bytecode.Num(); ScriptIndex++ )
@@ -1011,7 +1020,13 @@ void FComparisonResults::ExportModifiedScript( FScriptPatchExporter& Writer )
 		}
 		Writer.Log(TEXT("\r\n\t\t};\r\n"));
 
+#if UE3_RETAIL_TD
+		Writer.Logf(TEXT("\t\tappMemcpy(PatchBytes,bytes,%i*sizeof(BYTE));\r\n"), Bytecode.Num());
+		Writer.Log(TEXT("\t\tData = PatchBytes;\r\n\t}\r\n\r\nprivate:\r\n"));
+		Writer.Logf(TEXT("\tBYTE\tPatchBytes[%i];\r\n};\r\n"), Bytecode.Num());
+#else
 		Writer.Logf(TEXT("\t\tappMemcpy(&Data(0),bytes,%i*sizeof(BYTE));\r\n\t}\r\n\r\n"), Bytecode.Num());
+#endif
 	}
 }
 
@@ -1094,7 +1109,11 @@ void FComparisonResults::ExportPackageData(FScriptPatchExporter& Writer)
 		//Writer.Log(TEXT("\r\n"));
 		for ( INT i = 0; i < NewExportNames.Num(); i++ )
 		{
+#if UE3_RETAIL_TD
+			Writer.Logf(TEXT("\t\tNewObjects.AddRawItem(new %s());\r\n"), *NewExportNames(i));
+#else
 			Writer.Logf(TEXT("\t\tNewObjects.AddItem(new %s());\r\n"), *NewExportNames(i));
+#endif
 		}
 	}
 
@@ -1109,7 +1128,11 @@ void FComparisonResults::ExportPackageData(FScriptPatchExporter& Writer)
 			check(PackageLinker->ExportMap.IsValidIndex(ObjPair.CurrentLinkerIndex));
 			
 			FString MangledObjectName = GetExportObjectName(ObjPair.CurrentLinkerIndex, PackageLinker);
+#if UE3_RETAIL_TD
+			Writer.Logf(TEXT("\t\tModifiedClassDefaultObjects.AddRawItem(new %s());%s"), *MangledObjectName, LINE_TERMINATOR);
+#else
 			Writer.Logf(TEXT("\t\tModifiedClassDefaultObjects.AddItem(new %s());%s"), *MangledObjectName, LINE_TERMINATOR);
+#endif
 		}
 	}
 
@@ -1118,7 +1141,11 @@ void FComparisonResults::ExportPackageData(FScriptPatchExporter& Writer)
 		//Writer.Log(TEXT("\r\n"));
 		for ( INT i = 0; i < Writer.PatchClassNames.Num(); i++ )
 		{
+#if UE3_RETAIL_TD
+			Writer.Logf(TEXT("\t\tScriptPatches.AddRawItem(new %s());\r\n"), *Writer.PatchClassNames(i));
+#else
 			Writer.Logf(TEXT("\t\tScriptPatches.AddItem(new %s());\r\n"), *Writer.PatchClassNames(i));
+#endif
 		}
 
 		Writer.PatchClassNames.Empty();
@@ -1131,7 +1158,11 @@ void FComparisonResults::ExportPackageData(FScriptPatchExporter& Writer)
 		{
 			UEnum* Enum = ModifiedEnums(EnumIndex);
 			FString EnumPatchClassName = GetExportObjectName(Enum->GetLinkerIndex(), PackageLinker);
+#if UE3_RETAIL_TD
+			Writer.Logf(TEXT("\t\tModifiedEnums.AddRawItem(new %s());\r\n"), *EnumPatchClassName);
+#else
 			Writer.Logf(TEXT("\t\tModifiedEnums.AddItem(new %s());\r\n"), *EnumPatchClassName);
+#endif
 		}
 	}
 
@@ -1140,6 +1171,7 @@ void FComparisonResults::ExportPackageData(FScriptPatchExporter& Writer)
 }
 
 
+#if !UE3_RETAIL_TD
 /**
 * Add the results for this package to the given array
 *
@@ -1321,13 +1353,16 @@ void FComparisonResults::BuildEnumDataForBinary(FEnumPatchData* NewEnum, INT Enu
 	}
 }
 
+#endif
+
 /*----------------------------------------------------------------------------
 	FScriptPatchExporter.
 ----------------------------------------------------------------------------*/
 void FScriptPatchExporter::SaveToFile()
 {
-	// optionally output header file
+#if !UE3_RETAIL_TD
 	if (ParseParam(appCmdLine(), TEXT("outputheaders")))
+#endif
 	{
 		Log(TEXT("\r\nvoid BuildPatchList( TArray<FLinkerPatchData*>& PackagePatches )\r\n{\r\n"));
 		if ( LoaderPatchClassNames.Num() > 0 )
@@ -1342,13 +1377,20 @@ void FScriptPatchExporter::SaveToFile()
 		}
 		Log(TEXT("}\r\n\r\n"));
 	
-		FString HeaderPathName = FString::Printf(TEXT("%sScriptPatches.h"), bNonIntelByteOrder ? TEXT("Swapped") : TEXT(""));
+#if UE3_RETAIL_TD
+		const FString HeaderPathName = FString::Printf(
+			TEXT("..\\Development\\Src\\Core\\Inc\\%sScriptPatches.h"),
+			bNonIntelByteOrder ? TEXT("Swapped") : TEXT(""));
+#else
+		const FString HeaderPathName = FString::Printf(TEXT("%sScriptPatches.h"), bNonIntelByteOrder ? TEXT("Swapped") : TEXT(""));
+#endif
 		if ( !appSaveStringToFile(*this, *HeaderPathName) )
 		{
 			warnf(TEXT("Failed to overwrite %s!"), *HeaderPathName);
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// export each package to its own bin file
 	for (INT PackageIndex = 0; PackageIndex < AllPackagePatches.Num(); PackageIndex++)
 	{
@@ -1378,6 +1420,7 @@ void FScriptPatchExporter::SaveToFile()
 			appSaveStringToFile(SizeString, *(DstFilename + TEXT("_us")));
 		}
 	}
+#endif
 }
 
 
@@ -1393,6 +1436,11 @@ FScriptPatchWorker::FScriptPatchWorker()
 
 INT FScriptPatchWorker::Main( const FString& Params )
 {
+#if UE3_RETAIL_TD
+	UCommandlet::ParseCommandLine(*Params, Tokens, Switches);
+	bNonIntelScriptPatch = Switches.ContainsItem(TEXT("nonintel"));
+	bStrippedScriptPatch = bNonIntelScriptPatch;
+#else
 	const TCHAR* Parms = *Params;
 
 	// get the platform from the Params (MUST happen first thing)
@@ -1415,6 +1463,7 @@ INT FScriptPatchWorker::Main( const FString& Params )
 		//Non-intel implies console implies stripped
 		bStrippedScriptPatch = TRUE;
 	}
+#endif
 
 	if ( !InitCommandlet() )
 	{
@@ -1429,6 +1478,7 @@ INT FScriptPatchWorker::Main( const FString& Params )
 
 	Writer.SaveToFile();
 
+#if !UE3_RETAIL_TD
 	GIsScriptPatcherActive = FALSE;
 	
  	if (GLog)
@@ -1439,6 +1489,7 @@ INT FScriptPatchWorker::Main( const FString& Params )
  
  	// Proper cleanup isn't working right now (seems to be GameInfo script modification causing failure in PreExit)
  	appRequestExit(TRUE);
+#endif
 	return 0;
 }
 
@@ -1455,6 +1506,56 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 	return FALSE;
 #endif
 
+#if UE3_RETAIL_TD
+	const auto NativePackages = UE3::Launch::GetNativeStartupPackageNames(
+		GUseSeekFreeLoading != FALSE, UE3::Launch::GameStartup::AppendNativeScriptPackages,
+		[](std::u16string_view Name)
+		{
+			const std::wstring NativeName(Name.begin(), Name.end());
+			FString Filename;
+			return GPackageFileCache->FindPackageFile(NativeName.c_str(), NULL, Filename) != FALSE;
+		}, true);
+	for (const auto& Name : NativePackages)
+	{
+		const std::wstring NativeName(Name.begin(), Name.end());
+		NativeScriptPackageNames.AddItem(FString(NativeName.c_str()));
+	}
+
+	UE3::Launch::PackageNames AllTitlePackages;
+	UE3::Launch::GameStartup::AppendScriptPackages(AllTitlePackages, true);
+	for (const auto& Name : AllTitlePackages)
+	{
+		const std::wstring NativeName(Name.begin(), Name.end());
+		NonNativeScriptPackageNames.AddItem(FString(NativeName.c_str()));
+	}
+	for (INT Index = 0; Index < NativeScriptPackageNames.Num(); ++Index)
+	{
+		NonNativeScriptPackageNames.RemoveItem(NativeScriptPackageNames(Index));
+	}
+
+	if (bNonIntelScriptPatch)
+	{
+		UE3::Launch::PackageNames ConsolePackages;
+		UE3::Launch::AppendEngineScriptPackages(ConsolePackages, false);
+		UE3::Launch::GameStartup::AppendNativeScriptPackages(ConsolePackages, false);
+		for (INT Index = NativeScriptPackageNames.Num() - 1; Index >= 0; --Index)
+		{
+			const FString Name = NativeScriptPackageNames(Index);
+			const std::u16string NativeName(*Name, *Name + Name.Len());
+			if (!Name.EndsWith(LOCALIZED_SEEKFREE_SUFFIX)
+				&& std::find(ConsolePackages.begin(), ConsolePackages.end(), NativeName) == ConsolePackages.end())
+			{
+				NativeScriptPackageNames.Remove(Index);
+				const INT LocalizedIndex = NativeScriptPackageNames.FindItemIndex(Name + LOCALIZED_SEEKFREE_SUFFIX);
+				if (LocalizedIndex != INDEX_NONE)
+				{
+					NativeScriptPackageNames.Remove(LocalizedIndex);
+					Index -= LocalizedIndex < Index;
+				}
+			}
+		}
+	}
+#else
 	if (GPatchingTarget & (UE3::PLATFORM_Console | UE3::PLATFORM_WindowsServer))
 	{
 		UpdateCookedPlatformIniFilesFromDefaults(GPatchingTarget, PlatformEngineConfigFilename, PlatformSystemSettingsConfigFilename);
@@ -1476,6 +1577,7 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 
 	//@script patcher todo: might need to provide a way to add game-specific special packages...might even be able to just use the PackagesToAlwaysCook list or something
 // 	NonNativeScriptPackageNames.AddItem(TEXT("WarfareGameContentWeapons"));
+#endif
 
 	// now process the command line parameters to determine which files we're patching
 	FString PackageName, OriginalDirectory, CurrentDirectory;
@@ -1494,11 +1596,13 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 	{
 		CurrentDirectory = Tokens(1);
 
+#if !UE3_RETAIL_TD
 		// if xenon, set proper compression
 		if ( GPatchingTarget & UE3::PLATFORM_Xbox360 )
 		{
 			GBaseCompressionMethod = COMPRESS_DefaultXbox360;
 		}
+#endif
 	}
 	else
 	{
@@ -1698,6 +1802,7 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Setup the commandlet's platform setting based on commandlet params
  * @param Params The commandline parameters to the commandlet - should include "platform=xxx"
@@ -1754,6 +1859,7 @@ UBOOL FScriptPatchWorker::SetPlatform(const FString& Params)
 	return Ret;
 }
 
+#endif
 
 void FScriptPatchWorker::UpdatePackageCache( const TArray<FFilename>& PackagePathnames )
 {
@@ -1970,10 +2076,12 @@ void FScriptPatchWorker::GenerateNativePackageComparisons( FScriptPatchExporter&
 		// output the results of the comparison in both intel and non-intel formats
 		Comparison->OutputComparisonResults(Writer);
 
+#if !UE3_RETAIL_TD
 		if (Comparison->ComparisonResults)
 		{
 			Comparison->ComparisonResults.BuildStructureForBinary(Writer.AllPackagePatches, Writer.bNonIntelByteOrder);
 		}
+#endif
 	}
 
 	// try to reclaim as much memory as possible
@@ -2054,10 +2162,12 @@ void FScriptPatchWorker::GenerateNonNativePackageComparisons( FScriptPatchExport
 				Comparison.DisplayComparisonResults();
 				Comparison.OutputComparisonResults(Writer);
 
-				if (Comparison.ComparisonResults)
+	#if !UE3_RETAIL_TD
+			if (Comparison.ComparisonResults)
 				{
 					Comparison.ComparisonResults.BuildStructureForBinary(Writer.AllPackagePatches, Writer.bNonIntelByteOrder);
 				}
+#endif
 			}
 
 			//@script patcher fixme: is the shared MP localized sounds package always going to be called MPSounds or
@@ -2162,7 +2272,9 @@ INT UPatchScriptCommandlet::Main( const FString& Params )
 {
 	INT Result = 0;
 #if !CONSOLE
-	// use this wrapper class so we don't have to keep recompiling everything due to the commandlet declaration being in EditorCommandlets.h
+#if UE3_RETAIL_TD
+	GPackageFileCache->ClearPackageCache();
+#endif
 	Worker = new FScriptPatchWorker;
 	Result = Worker->Main(Params);
 
@@ -2174,4 +2286,11 @@ INT UPatchScriptCommandlet::Main( const FString& Params )
 
 
 IMPLEMENT_CLASS(UPatchScriptCommandlet);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassPatchScriptCommandlet() { return UPatchScriptCommandlet::StaticClass(); }
+}
+#endif
 
