@@ -2,10 +2,22 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailAssetEditorLaunch.h"
+#include "RetailThumbnailRenderers.h"
+#include "RetailUnrealEdEngine.h"
+#include "FileDialog.h"
+#include "Properties.h"
+#include "UFactory.h"
+#include <wx/colordlg.h>
+#include <wx/dirdlg.h>
+#else
 #include "UnrealEd.h"
 #include "Factories.h"
-#include "FontPropertiesDlg.h"
 #include "PropertyWindow.h"
+#endif
+#include "FontPropertiesDlg.h"
 
 BEGIN_EVENT_TABLE(WxFontPropertiesDlg, WxTrackableDialog)
 	EVT_SIZE( WxFontPropertiesDlg::OnSize )
@@ -22,6 +34,31 @@ BEGIN_EVENT_TABLE(WxFontPropertiesDlg, WxTrackableDialog)
 END_EVENT_TABLE()
 
 FString WxFontPropertiesDlg::LastPath;
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassTextureFactory();
+}
+
+static UFactory* CreateFontPageFactory()
+{
+	UClass* Class = UE3::RetailEditor::StaticClassTextureFactory();
+	UFactory* Factory = ConstructObject<UFactory>(Class);
+	BYTE* Data = reinterpret_cast<BYTE*>(Factory);
+	UPropertyValue Value;
+	UByteProperty* Blending = FindFieldChecked<UByteProperty>(Class, FName(TEXT("Blending")));
+	Value.ByteValue = BLEND_Opaque;
+	Blending->SetPropertyValue(Data + Blending->Offset, Value);
+	UByteProperty* LightingModel = FindFieldChecked<UByteProperty>(Class, FName(TEXT("LightingModel")));
+	Value.ByteValue = MLM_Unlit;
+	LightingModel->SetPropertyValue(Data + LightingModel->Offset, Value);
+	UBoolProperty* DeferCompression = FindFieldChecked<UBoolProperty>(Class, FName(TEXT("DeferCompression")));
+	Value.BoolValue = TRUE;
+	DeferCompression->SetPropertyValue(Data + DeferCompression->Offset, Value);
+	return Factory;
+}
+#endif
 
 /**
  * Creates the property window and child viewport objects
@@ -45,12 +82,15 @@ WxFontPropertiesDlg::WxFontPropertiesDlg() :
 	CreateControls();
 	// Create a TGA exporter
 	TGAExporter = ConstructObject<UTextureExporterTGA>(UTextureExporterTGA::StaticClass());
-	// And our importer
+#if UE3_RETAIL_TD
+	Factory = CreateFontPageFactory();
+#else
 	Factory = ConstructObject<UTextureFactory>(UTextureFactory::StaticClass());
 	// Set the defaults
 	Factory->Blending = BLEND_Opaque;
 	Factory->LightingModel = MLM_Unlit;
 	Factory->bDeferCompression = TRUE;
+#endif
 }
 
 /**
@@ -117,7 +157,11 @@ void WxFontPropertiesDlg::CreateControls(void)
 		PropertiesContainerItemStaticBoxSizer->Add(FontPropertiesItemStaticBoxSizer, 1, wxGROW|wxALL, 5);
 		{
 			// Add our font property window to the right panel
+#if UE3_RETAIL_TD
+			FontPropertyWindow = new WxPropertyWindow;
+#else
 			FontPropertyWindow = new WxPropertyWindowHost;
+#endif
 			FontPropertyWindow->Create( this, this );
 			FontPropertiesItemStaticBoxSizer->Add(FontPropertyWindow, 1, wxGROW|wxALL, 5);
 		}
@@ -127,7 +171,11 @@ void WxFontPropertiesDlg::CreateControls(void)
 		PropertiesContainerItemStaticBoxSizer->Add(TexturePropertiesItemStaticBoxSizer, 1, wxGROW|wxALL, 5);
 		{
 			// Add our texture property window to the right panel
+#if UE3_RETAIL_TD
+			TexturePropertyWindow = new WxPropertyWindow;
+#else
 			TexturePropertyWindow = new WxPropertyWindowHost;
+#endif
 			TexturePropertyWindow->Create( this, this );
 			TexturePropertiesItemStaticBoxSizer->Add(TexturePropertyWindow, 1, wxGROW|wxALL, 5);
 		}
@@ -178,7 +226,11 @@ bool WxFontPropertiesDlg::Show(bool InShow,UFont* InFont)
 	Font = InFont;
 
 	// Set the object that the property window is displaying
+#if UE3_RETAIL_TD
+	FontPropertyWindow->SetObject(Font, TRUE, TRUE, FALSE, FALSE);
+#else
 	FontPropertyWindow->SetObject(Font, EPropertyWindowFlags::NoFlags);
+#endif
 
 	// Now show the dialog
 	return wxDialog::Show(InShow);
@@ -255,26 +307,39 @@ UBOOL WxFontPropertiesDlg::ImportPage(INT PageNum,const TCHAR* FileName)
 		if (NewPage != NULL)
 		{
 			UTexture2D* Texture = Font->Textures(PageNum);
-			// Make sure the sizes are the same
+#if UE3_RETAIL_TD
+			if (Texture->SizeX == NewPage->SizeX)
+#else
 			if (Texture->SizeX == NewPage->SizeX &&
 				Texture->SizeY == NewPage->SizeY)
+#endif
 			{
 				// Set the new texture's settings to match the old texture
 				NewPage->CompressionNoAlpha = Texture->CompressionNoAlpha;
 				NewPage->CompressionNone = Texture->CompressionNone;
+#if UE3_RETAIL_TD
+				NewPage->CompressionNoMipmaps = Texture->CompressionNoMipmaps;
+#else
 				NewPage->MipGenSettings = Texture->MipGenSettings;
+#endif
 				NewPage->CompressionFullDynamicRange = Texture->CompressionFullDynamicRange;
-				NewPage->CompressionNoAlpha = Texture->CompressionNoAlpha;
+#if UE3_RETAIL_TD
+				NewPage->NeverStream = TRUE;
+#else
 				NewPage->NeverStream = Texture->NeverStream;
+#endif
 				NewPage->CompressionSettings = Texture->CompressionSettings;
 				NewPage->Filter = Texture->Filter;
 				// Now compress the texture
 				NewPage->Compress();
 				// Replace the existing texture with the new one
 				Font->Textures(PageNum) = NewPage;
+
+#if !UE3_RETAIL_TD
 				// Dirty the font's package and refresh the content browser to indicate the font's package needs to be saved post-update
 				Font->MarkPackageDirty();
 				GCallbackEvent->Send(FCallbackEventParameters(NULL, CALLBACK_RefreshContentBrowser, CBR_UpdatePackageListUI|CBR_UpdateAssetListUI, Font));
+#endif
 			}
 			else
 			{
@@ -661,7 +726,11 @@ void WxFontPropertiesDlg::UpdateSelectedPage(UObject* SelectedObject)
 	{
 		TexturePropertyWindow->SetObject(
 			( CurrentSelectedPage > -1 ) ? Font->Textures( CurrentSelectedPage ) : NULL,
+#if UE3_RETAIL_TD
+			TRUE, TRUE, FALSE, FALSE);
+#else
 			EPropertyWindowFlags::Sorted);
+#endif
 	}
 
 	// Now update our buttons
@@ -684,7 +753,7 @@ void WxFontPropertiesDlg::OnFocus(wxFocusEvent& In)
 }
 
 BEGIN_EVENT_TABLE(WxFontPropertiesDlg::WxFontPreviewDlg, wxDialog)
-	EVT_CLOSE( WxFontPropertiesDlg::OnClose )
+	EVT_CLOSE( WxFontPropertiesDlg::WxFontPreviewDlg::OnClose )
 	// Button events
 	EVT_BUTTON( ID_CLOSE, WxFontPropertiesDlg::WxFontPreviewDlg::OnCloseButton )
 	EVT_BUTTON( ID_FOREGROUND, WxFontPropertiesDlg::WxFontPreviewDlg::OnForeground )
@@ -909,8 +978,6 @@ void WxFontPropertiesDlg::WxFontPreviewDlg::Draw(FViewport* Viewport,
 }
 
 #if UE3_RETAIL_TD
-#include "RetailAssetEditorLaunch.h"
-
 void UE3::RetailUnrealEd::OpenFontEditor(UFont* Font)
 {
 	(new WxFontPropertiesDlg)->Show(TRUE, Font);

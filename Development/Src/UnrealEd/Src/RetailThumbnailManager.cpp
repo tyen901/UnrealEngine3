@@ -40,9 +40,8 @@ void UThumbnailManager::Initialize()
 {
 	if (bIsInitialized) return;
 
-	auto InitializeRenderTypes = [](TArray<FThumbnailRenderingInfo>& Types, FClassToRenderInfoMap*& Map)
+	auto InitializeRenderTypes = [](TArray<FThumbnailRenderingInfo>& Types)
 	{
-		if (!Map) Map = new FClassToRenderInfoMap;
 		for (INT Index = 0; Index < Types.Num(); ++Index)
 		{
 			FThumbnailRenderingInfo& Info = Types(Index);
@@ -62,10 +61,50 @@ void UThumbnailManager::Initialize()
 				if (UClass* Class = LoadObject<UClass>(NULL, *Info.LabelRendererClassName, NULL, LOAD_None, NULL))
 					Info.LabelRenderer = ConstructObject<UThumbnailLabelRenderer>(Class);
 			}
-			if (Info.Renderer) Map->Set(Info.ClassNeedingThumbnail, &Info);
 		}
 	};
-	InitializeRenderTypes(RenderableThumbnailTypes, RenderInfoMap);
-	InitializeRenderTypes(ArchetypeRenderableThumbnailTypes, ArchetypeRenderInfoMap);
+	InitializeRenderTypes(RenderableThumbnailTypes);
+	InitializeRenderTypes(ArchetypeRenderableThumbnailTypes);
 	bIsInitialized = TRUE;
+}
+
+FThumbnailRenderingInfo* UThumbnailManager::GetRenderingInfo(UObject* Object)
+{
+	if (bMapNeedsUpdate)
+	{
+		if (RenderInfoMap)
+			RenderInfoMap->Empty();
+		if (ArchetypeRenderInfoMap)
+			ArchetypeRenderInfoMap->Empty();
+		bMapNeedsUpdate = FALSE;
+	}
+
+	check(Object);
+	const UBOOL bArchetype = Object->IsTemplate(RF_ArchetypeObject);
+	FClassToRenderInfoMap*& Map = bArchetype ? ArchetypeRenderInfoMap : RenderInfoMap;
+	if (!Map)
+		Map = new FClassToRenderInfoMap;
+
+	UClass* ObjectClass = Object->GetClass();
+	FThumbnailRenderingInfo* Info = Map->FindRef(ObjectClass);
+	if (!Info)
+	{
+		TArray<FThumbnailRenderingInfo>& Types = bArchetype ? ArchetypeRenderableThumbnailTypes : RenderableThumbnailTypes;
+		for (INT Index = 0; Index < Types.Num(); ++Index)
+		{
+			FThumbnailRenderingInfo& Candidate = Types(Index);
+			if (ObjectClass->IsChildOf(Candidate.ClassNeedingThumbnail) &&
+				Candidate.Renderer && Candidate.Renderer->SupportsThumbnailRendering(Object, FALSE))
+			{
+				Info = &Candidate;
+				break;
+			}
+		}
+		Map->Set(ObjectClass, Info ? Info : &NotSupported);
+	}
+
+	if (Info == &NotSupported || (Info && Info->Renderer &&
+		!Info->Renderer->SupportsThumbnailRendering(Object, TRUE)))
+		return NULL;
+	return Info;
 }

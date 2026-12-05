@@ -47,6 +47,7 @@ class UThumbnailManager : public UObject
 	void FinishDestroy() override;
 	void Serialize(FArchive& Ar) override;
 	void Initialize();
+	FThumbnailRenderingInfo* GetRenderingInfo(UObject* Object);
 };
 
 #pragma pack(pop)

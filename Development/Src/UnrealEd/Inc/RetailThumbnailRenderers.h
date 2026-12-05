@@ -19,6 +19,13 @@ class UThumbnailRenderer : public UObject
 		PURE_VIRTUAL(UThumbnailRenderer::Draw,);
 };
 
+class UTextureThumbnailRenderer : public UThumbnailRenderer
+{
+	DECLARE_CLASS(UTextureThumbnailRenderer,UThumbnailRenderer,0,UnrealEd)
+	void GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height) override;
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
 class UDefaultSizedThumbnailRenderer : public UThumbnailRenderer
 {
 	DECLARE_ABSTRACT_CLASS(UDefaultSizedThumbnailRenderer,UThumbnailRenderer,CLASS_Config,UnrealEd)

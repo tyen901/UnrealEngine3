@@ -8,6 +8,7 @@
 	namespace UE3::RetailUnrealEd { UClass* StaticClass##Name() { return U##Name::StaticClass(); } }
 
 IMPLEMENT_THUMBNAIL_RENDERER(ThumbnailRenderer,0x3c)
+IMPLEMENT_THUMBNAIL_RENDERER(TextureThumbnailRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(DefaultSizedThumbnailRenderer,0x44)
 IMPLEMENT_THUMBNAIL_RENDERER(IconThumbnailRenderer,0x4c)
 IMPLEMENT_THUMBNAIL_RENDERER(ThumbnailLabelRenderer,0x3c)
@@ -17,6 +18,25 @@ IMPLEMENT_THUMBNAIL_RENDERER(AnimTreeLabelRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(PostProcessLabelRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(SkeletalMeshLabelRenderer,0x3c)
 #undef IMPLEMENT_THUMBNAIL_RENDERER
+
+void UTextureThumbnailRenderer::GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height)
+{
+	if (UTexture* Texture = Cast<UTexture>(Object))
+	{
+		Width = appTrunc(Zoom * (FLOAT)Texture->GetSurfaceWidth());
+		Height = appTrunc(Zoom * (FLOAT)Texture->GetSurfaceHeight());
+	}
+	else
+	{
+		Width = Height = 0;
+	}
+}
+
+void UTextureThumbnailRenderer::Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType)
+{
+	if (UTexture* Texture = Cast<UTexture>(Object))
+		DrawTile(Canvas, X, Y, Width, Height, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, Texture->Resource, FALSE);
+}
 
 void UDefaultSizedThumbnailRenderer::GetThumbnailSize(UObject*, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height)
 {
