@@ -2172,15 +2172,7 @@ class USoundSurroundExporterWAV : public UExporter
 	 */
 	void InitializeIntrinsicPropertyValues();
 
-	/** 
-	* Number of binary files to export for this object. Should be 1 in the vast majority of cases. Noted exception would be multichannel sounds
-	* which have upto 8 raw waves stored within them.
-	*/
-	virtual INT GetFileCount( void ) const;
-
-	/** 
-	 * Differentiates the filename for objects with multiple files to export. Only needs to be overridden if GetFileCount() returns > 1.
-	 */
+	virtual void GetBinaryFileIndices( UObject* Object, TArray<INT>& FileIndices ) const;
 	virtual FString GetUniqueFilename( const TCHAR* Filename, INT FileIndex );
 
 	UBOOL ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex = 0, DWORD PortFlags=0 );

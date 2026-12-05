@@ -3233,7 +3233,10 @@ UBOOL appLoadFileToArray( TArray<BYTE>& Result, const TCHAR* Filename, FFileMana
 	}
 	Result.Reset();
 	Result.Add( Reader->TotalSize() );
-	Reader->Serialize( &Result(0), Result.Num() );
+	if (Result.Num())
+	{
+		Reader->Serialize(Result.GetData(), Result.Num());
+	}
 	UBOOL Success = Reader->Close();
 	delete Reader;
 	return Success;
@@ -3428,9 +3431,13 @@ UBOOL appSaveArrayToFile( const TArray<BYTE>& Array, const TCHAR* Filename, FFil
 	{
 		return 0;
 	}
-	Ar->Serialize( const_cast<BYTE*>(&Array(0)), Array.Num() );
+	if (Array.Num())
+	{
+		Ar->Serialize(const_cast<BYTE*>(Array.GetData()), Array.Num());
+	}
+	const UBOOL bWritten = Ar->Close() && !Ar->IsError();
 	delete Ar;
-	return 1;
+	return bWritten;
 }
 
 UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename, UBOOL bAlwaysSaveAsAnsi, FFileManager* FileManager, UBOOL Append)

@@ -51,6 +51,7 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		return 1;
 	}
 
+	INT ErrorCount = 0;
 	for( TObjectIterator<UObject> It; It; ++It )
 	{
 		if( It->IsA(Class) && It->IsIn(Package) )
@@ -63,11 +64,12 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 			}
 			else if ( Result == 0 )
 			{
-				appErrorf(LocalizeSecure(LocalizeUnrealEd("Error_CantExportNameToFile"), *It->GetFullName(),*Filename));
+				warnf(NAME_Error, LocalizeSecure(LocalizeUnrealEd("Error_CantExportNameToFile"), *It->GetFullName(),*Filename));
+				++ErrorCount;
 			}
 		}
 	}
 	GIsRequestingExit=1;
-	return 0;
+	return ErrorCount ? 1 : 0;
 }
 IMPLEMENT_CLASS(UBatchExportCommandlet)

@@ -96,15 +96,9 @@ class UExporter : public UObject
 
 	virtual UBOOL ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex = 0, DWORD PortFlags=0 ) { return( FALSE );}
 
-	/** 
-	 * Number of binary files to export for this object. Should be 1 in the vast majority of cases. Noted exception would be multichannel sounds
-	 * which have upto 8 raw waves stored within them.
-	 */
-	virtual INT GetFileCount( void ) const { return( 1 ); }
+	/** Enumerates the outputs present in the object; FileIndex also selects the output filename. */
+	virtual void GetBinaryFileIndices( UObject* Object, TArray<INT>& FileIndices ) const { FileIndices.AddItem(0); }
 
-	/** 
-	 * Differentiates the filename for objects with multiple files to export. Only needs to be overridden if GetFileCount() returns > 1.
-	 */
 	virtual FString GetUniqueFilename( const TCHAR* Filename, INT FileIndex ) { check( FileIndex == 0 ); return( FString( Filename ) ); }
 
 	static UExporter* FindExporter( UObject* Object, const TCHAR* Filetype );

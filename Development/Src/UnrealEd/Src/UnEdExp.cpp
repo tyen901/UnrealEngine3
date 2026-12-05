@@ -123,9 +123,16 @@ void USoundSurroundExporterWAV::InitializeIntrinsicPropertyValues()
 	new( FormatDescription ) FString( TEXT( "Multichannel Sound" ) );
 }
 
-INT USoundSurroundExporterWAV::GetFileCount( void ) const
+void USoundSurroundExporterWAV::GetBinaryFileIndices( UObject* Object, TArray<INT>& FileIndices ) const
 {
-	return( SPEAKER_Count );
+	const USoundNodeWave* Sound = CastChecked<USoundNodeWave>(Object);
+	for (INT Channel = 0; Channel < SPEAKER_Count && Channel < Sound->ChannelSizes.Num(); ++Channel)
+	{
+		if (Sound->ChannelSizes(Channel) != 0)
+		{
+			FileIndices.AddItem(Channel);
+		}
+	}
 }
 
 FString USoundSurroundExporterWAV::GetUniqueFilename( const TCHAR* Filename, INT FileIndex )
@@ -150,24 +157,24 @@ FString USoundSurroundExporterWAV::GetUniqueFilename( const TCHAR* Filename, INT
 
 UBOOL USoundSurroundExporterWAV::ExportBinary( UObject* Object, const TCHAR* Type, FArchive& Ar, FFeedbackContext* Warn, INT FileIndex, DWORD PortFlags )
 {
-	UBOOL bResult = FALSE;
-
-	USoundNodeWave* Sound = CastChecked<USoundNodeWave>( Object );
-	if ( Sound->ChannelSizes.Num() > 0 )
+	USoundNodeWave* Sound = CastChecked<USoundNodeWave>(Object);
+	if (!Sound->ChannelSizes.IsValidIndex(FileIndex) || !Sound->ChannelOffsets.IsValidIndex(FileIndex))
 	{
-		BYTE* RawWaveData = ( BYTE * )Sound->RawData.Lock( LOCK_READ_ONLY );
-
-		if( Sound->ChannelSizes( FileIndex ) )
-		{
-			Ar.Serialize( RawWaveData + Sound->ChannelOffsets( FileIndex ), Sound->ChannelSizes( FileIndex ) );
-		}
-
-		Sound->RawData.Unlock();
-
-		bResult = Sound->ChannelSizes( FileIndex ) != 0;
+		return FALSE;
 	}
-
-	return bResult;
+	const INT Offset = Sound->ChannelOffsets(FileIndex);
+	const INT Size = Sound->ChannelSizes(FileIndex);
+	if (Offset < 0 || Size <= 0 || Offset > Sound->RawData.GetBulkDataSize() - Size)
+	{
+		return FALSE;
+	}
+	const BYTE* Data = static_cast<const BYTE*>(Sound->RawData.Lock(LOCK_READ_ONLY));
+	if (Data)
+	{
+		Ar.Serialize(const_cast<BYTE*>(Data + Offset), Size);
+	}
+	Sound->RawData.Unlock();
+	return Data != NULL && !Ar.IsError();
 }
 IMPLEMENT_CLASS(USoundSurroundExporterWAV);
 

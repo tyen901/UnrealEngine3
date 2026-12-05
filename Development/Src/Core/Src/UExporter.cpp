@@ -62,7 +62,11 @@ UExporter* UExporter::FindExporter( UObject* Object, const TCHAR* FileType )
 					const UBOOL bIsWildCardType = ( appStricmp( *Default->FormatExtension(i), TEXT("*") )== 0 );
 					if(	bIsFileType==TRUE || bIsWildCardType==TRUE )
 					{
-						Exporters.Set( Default->SupportedClass, *It );
+						UClass** Existing = Exporters.Find(Default->SupportedClass);
+						if (!Existing || (*Existing)->GetFName() != Object->GetExporterName())
+						{
+							Exporters.Set(Default->SupportedClass, *It);
+						}
 					}
 				}
 			}
@@ -100,7 +104,7 @@ UBOOL UExporter::ExportToArchive( UObject* Object, UExporter* InExporter, FArchi
 		return( FALSE );
 	}
 	check( Object->IsA( Exporter->SupportedClass ) );
-	return( Exporter->ExportBinary( Object, FileType, Ar, GWarn, FileIndex ) );
+	return Exporter->ExportBinary(Object, FileType, Ar, GWarn, FileIndex) && !Ar.IsError();
 }
 
 //
@@ -142,6 +146,52 @@ void UExporter::ExportToOutputDevice(const FExportObjectInnerContext* Context, U
 	Exporter->TextIndent = SavedIndent;
 }
 
+#if !CONSOLE
+static INT ExportBinaryFiles( UObject* Object, UExporter* Exporter, const TCHAR* Type, const TCHAR* Filename,
+	UBOOL NoReplaceIdentical, UBOOL Prompt, UBOOL WriteEmptyFiles )
+{
+	TArray<INT> FileIndices;
+	Exporter->GetBinaryFileIndices(Object, FileIndices);
+	UBOOL bHasOutput = FALSE;
+	for (INT Index = 0; Index < FileIndices.Num(); ++Index)
+	{
+		const INT FileIndex = FileIndices(Index);
+		FBufferArchive Buffer;
+		if (!UExporter::ExportToArchive(Object, Exporter, Buffer, Type, FileIndex))
+		{
+			warnf(NAME_Error, TEXT("Failed to export %s to %s"), *Object->GetFullName(), *Exporter->GetUniqueFilename(Filename, FileIndex));
+			return 0;
+		}
+		if (!WriteEmptyFiles && !Buffer.Num())
+		{
+			continue;
+		}
+		const FString Output = Exporter->GetUniqueFilename(Filename, FileIndex);
+		if (NoReplaceIdentical)
+		{
+			TArray<BYTE> Existing;
+			if (appLoadFileToArray(Existing, *Output, GFileManager, FILEREAD_Silent) && Existing.Num() == Buffer.Num()
+				&& (!Buffer.Num() || !appMemcmp(Existing.GetData(), Buffer.GetData(), Buffer.Num())))
+			{
+				bHasOutput = TRUE;
+				continue;
+			}
+			if (Prompt && !GWarn->YesNof(LocalizeSecure(LocalizeQuery(TEXT("Overwrite"),TEXT("Core")), *Output)))
+			{
+				return -1;
+			}
+		}
+		if (!appSaveArrayToFile(Buffer, *Output))
+		{
+			warnf(NAME_Error, LocalizeSecure(LocalizeError(TEXT("ExportOpen"),TEXT("Core")), *Object->GetFullName(), *Output));
+			return 0;
+		}
+		bHasOutput = TRUE;
+	}
+	return bHasOutput ? 1 : -1;
+}
+#endif
+
 /**
  * Export this object to a file.  Child classes do not override this, but they do provide an Export() function
  * to do the resoource-specific export work.
@@ -163,8 +213,8 @@ INT UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCHAR
 	CurrentFilename = Filename;
 
 	UExporter*	Exporter	= InExporter;
-	UBOOL		Result		= 0;
-	FString		Extension;
+	INT			Result		= 0;
+	FString		Extension = FFilename(Filename).GetExtension();
 
 	if (!Exporter)
 	{
@@ -245,43 +295,7 @@ INT UExporter::ExportToFile( UObject* Object, UExporter* InExporter, const TCHAR
 	}
 	else
 	{
-		for( INT i = 0; i < Exporter->GetFileCount(); i++ )
-		{
-			FBufferArchive Buffer;
-			if( ExportToArchive( Object, Exporter, Buffer, *Extension, i ) )
-			{
-				FString UniqueFilename = Exporter->GetUniqueFilename( Filename, i );
-
-				if( NoReplaceIdentical )
-				{
-					TArray<BYTE> FileBytes;
-
-					if(	appLoadFileToArray( FileBytes, *UniqueFilename )
-					&&	FileBytes.Num() == Buffer.Num()
-					&&	appMemcmp( &FileBytes( 0 ), &Buffer( 0 ), Buffer.Num() ) == 0 )
-					{
-						debugf( TEXT( "Not replacing %s because identical" ), *UniqueFilename );
-						Result = 1;
-						goto Done;
-					}
-					if( Prompt )
-					{
-						if( !GWarn->YesNof( LocalizeSecure(LocalizeQuery( TEXT( "Overwrite" ), TEXT( "Core" ) ), *UniqueFilename) ) )
-						{
-							Result = 1;
-							goto Done;
-						}
-					}
-				}
-
-				if( !appSaveArrayToFile( Buffer, *UniqueFilename ) )
-				{
-					warnf( NAME_Error, LocalizeSecure(LocalizeError(TEXT("ExportOpen"),TEXT("Core")), *Object->GetFullName(), *UniqueFilename));
-					goto Done;
-				}
-			}
-		}
-		Result = 1;
+		Result = ExportBinaryFiles(Object, Exporter, *Extension, Filename, NoReplaceIdentical, Prompt, TRUE);
 	}
 Done:
 	CurrentFilename = TEXT("");
@@ -309,7 +323,7 @@ INT UExporter::ExportToFileEx( FExportToFileParams& ExportParams )
 
 	UExporter*	Exporter	= ExportParams.Exporter;
 	FString		Extension	= FFilename(ExportParams.Filename).GetExtension();
-	UBOOL		Result		= 0;
+	INT			Result		= 0;
 
 	if (!Exporter)
 	{
@@ -423,49 +437,8 @@ INT UExporter::ExportToFileEx( FExportToFileParams& ExportParams )
 	}
 	else
 	{
-		for( INT i = 0; i < Exporter->GetFileCount(); i++ )
-		{
-			FBufferArchive Buffer;
-			if( ExportToArchive( ExportParams.Object, Exporter, Buffer, *Extension, i ) )
-			{
-				FString UniqueFilename = Exporter->GetUniqueFilename( ExportParams.Filename, i );
-
-				if( ExportParams.NoReplaceIdentical )
-				{
-					TArray<BYTE> FileBytes;
-
-					if(	appLoadFileToArray( FileBytes, *UniqueFilename )
-					&&	FileBytes.Num() == Buffer.Num()
-					&&	appMemcmp( &FileBytes( 0 ), &Buffer( 0 ), Buffer.Num() ) == 0 )
-					{
-						debugf( TEXT( "Not replacing %s because identical" ), *UniqueFilename );
-						Result = 1;
-						goto Done;
-					}
-					if( ExportParams.Prompt )
-					{
-						if( !GWarn->YesNof( LocalizeSecure(LocalizeQuery( TEXT( "Overwrite" ), TEXT( "Core" ) ), *UniqueFilename) ) )
-						{
-							Result = 1;
-							goto Done;
-						}
-					}
-				}
-
-				if ( !ExportParams.WriteEmptyFiles && !Buffer.Num() )
-				{
-					Result = 1;
-					goto Done;
-				}
-
-				if( !appSaveArrayToFile( Buffer, *UniqueFilename ) )
-				{
-					warnf( NAME_Error, LocalizeSecure(LocalizeError(TEXT("ExportOpen"),TEXT("Core")), *(ExportParams.Object->GetFullName()), *UniqueFilename));
-					goto Done;
-				}
-			}
-		}
-		Result = 1;
+		Result = ExportBinaryFiles(ExportParams.Object, Exporter, *Extension, ExportParams.Filename,
+			ExportParams.NoReplaceIdentical, ExportParams.Prompt, ExportParams.WriteEmptyFiles);
 	}
 Done:
 	if ( TextBuffer != NULL )
