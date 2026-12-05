@@ -451,6 +451,262 @@ UClass* StaticClassUIAction_ShowKeyboardUI() { return UUIAction_ShowKeyboardUI::
 UClass* StaticClassUIAction_ShowLoginUI() { return UUIAction_ShowLoginUI::StaticClass(); }
 }
 
+class UUIAction_FindOnlineGames : public UUIAction
+{
+public:
+	FName DataStoreName;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_FindOnlineGames, UUIAction, 0, Engine)
+};
+
+class UUIAction_JoinOnlineGame : public UUIAction
+{
+public:
+	FOnlineGameSearchResult PendingGameJoin;
+	AWorldInfo* CachedWorldInfo;
+	BITFIELD bIsDone : 1;
+	BITFIELD bResult : 1;
+
+	void Activated() override;
+	UBOOL UpdateOp(FLOAT DeltaTime) override;
+
+	DECLARE_CLASS(UUIAction_JoinOnlineGame, UUIAction, 0, Engine)
+};
+
+class UUIAction_RefreshStats : public UUIAction
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_RefreshStats, UUIAction, 0, Engine)
+};
+
+class UUIAction_SaveProfileSettings : public UUIAction
+{
+public:
+	BITFIELD bIsDone : 1;
+	BITFIELD bWroteProfile : 1;
+
+	void Activated() override;
+	UBOOL UpdateOp(FLOAT DeltaTime) override;
+
+	DECLARE_CLASS(UUIAction_SaveProfileSettings, UUIAction, 0, Engine)
+};
+
+class UUIAction_ShowDeviceSelectionUI : public UUIAction
+{
+public:
+	INT SizeNeeded;
+	BITFIELD bForceShowUI : 1;
+	BITFIELD bIsDone : 1;
+	BITFIELD bResult : 1;
+	INT DeviceID;
+	FStringNoInit DeviceName;
+
+	void Activated() override;
+	UBOOL UpdateOp(FLOAT DeltaTime) override;
+	virtual void WriteToVariables();
+	DECLARE_FUNCTION(execWriteToVariables);
+
+	DECLARE_CLASS(UUIAction_ShowDeviceSelectionUI, UUIAction, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_FindOnlineGames);
+IMPLEMENT_CLASS(UUIAction_JoinOnlineGame);
+IMPLEMENT_CLASS(UUIAction_RefreshStats);
+IMPLEMENT_CLASS(UUIAction_SaveProfileSettings);
+IMPLEMENT_CLASS(UUIAction_ShowDeviceSelectionUI);
+
+static_assert(sizeof(UUIAction_FindOnlineGames) == 0xec);
+static_assert(offsetof(UUIAction_FindOnlineGames, DataStoreName) == 0xe4);
+static_assert(sizeof(UUIAction_JoinOnlineGame) == 0xf4);
+static_assert(offsetof(UUIAction_JoinOnlineGame, PendingGameJoin) == 0xe4);
+static_assert(offsetof(UUIAction_JoinOnlineGame, CachedWorldInfo) == 0xec);
+static_assert(sizeof(UUIAction_RefreshStats) == 0xe4);
+static_assert(sizeof(UUIAction_SaveProfileSettings) == 0xe8);
+static_assert(sizeof(UUIAction_ShowDeviceSelectionUI) == 0xfc);
+static_assert(offsetof(UUIAction_ShowDeviceSelectionUI, DeviceID) == 0xec);
+static_assert(offsetof(UUIAction_ShowDeviceSelectionUI, DeviceName) == 0xf0);
+
+void UUIAction_FindOnlineGames::Activated()
+{
+	UBOOL bSubmitted = FALSE;
+	if (UDataStoreClient* Client = UUIInteraction::GetDataStoreClient())
+	{
+		if (UUIDataStore_OnlineGameSearch* Store =
+			Cast<UUIDataStore_OnlineGameSearch>(Client->FindDataStore(DataStoreName)))
+		{
+			UIDataStore_OnlineGameSearch_eventSubmitGameSearch_Parms Parms(EC_EventParm);
+			Parms.ControllerIndex = static_cast<BYTE>(UUIInteraction::GetPlayerControllerId(PlayerIndex));
+			Parms.bInvalidateExistingSearchResults = TRUE;
+			Parms.ReturnValue = FALSE;
+			Store->ProcessEvent(Store->FindFunctionChecked(ENGINE_SubmitGameSearch), &Parms);
+			bSubmitted = Parms.ReturnValue == TRUE;
+		}
+	}
+	ActivateOutputLink(bSubmitted ? 1 : 0);
+}
+
+void UUIAction_JoinOnlineGame::Activated()
+{
+	bIsDone = TRUE;
+	for (INT TargetIndex = 0; TargetIndex < Targets.Num(); ++TargetIndex)
+	{
+		UUIList* List = Cast<UUIList>(Targets(TargetIndex));
+		if (!List)
+			continue;
+
+		const INT SelectedItem = List->GetCurrentItem();
+		if (SelectedItem != INDEX_NONE)
+		{
+			if (UUIDataStore_OnlineGameSearch* Store =
+				Cast<UUIDataStore_OnlineGameSearch>(List->DataSource.ResolvedDataStore))
+			{
+				UIDataStore_OnlineGameSearch_eventGetSearchResultFromIndex_Parms SearchParms(EC_EventParm);
+				SearchParms.ListIndex = SelectedItem;
+				SearchParms.Result = FOnlineGameSearchResult(EC_EventParm);
+				SearchParms.ReturnValue = FALSE;
+				Store->ProcessEvent(Store->FindFunctionChecked(ENGINE_GetSearchResultFromIndex), &SearchParms);
+				if (SearchParms.ReturnValue)
+				{
+					bIsDone = FALSE;
+					struct
+					{
+						BYTE ControllerId;
+						FOnlineGameSearchResult GameToJoin;
+						AWorldInfo* InWorldInfo;
+					} Parms{
+						static_cast<BYTE>(UUIInteraction::GetPlayerControllerId(PlayerIndex)),
+						SearchParms.Result,
+						GWorld ? GWorld->GetWorldInfo() : NULL
+					};
+					ProcessEvent(FindFunctionChecked(ENGINE_JoinOnlineGame), &Parms);
+				}
+			}
+		}
+		break;
+	}
+}
+
+UBOOL UUIAction_JoinOnlineGame::UpdateOp(FLOAT DeltaTime)
+{
+	if (bIsDone)
+	{
+		ActivateOutputLink(bResult ? 1 : 0);
+	}
+	return bIsDone;
+}
+
+void UUIAction_RefreshStats::Activated()
+{
+	Super::Activated();
+	UBOOL bSubmitted = FALSE;
+	for (INT TargetIndex = 0; TargetIndex < Targets.Num(); ++TargetIndex)
+	{
+		UUIList* List = Cast<UUIList>(Targets(TargetIndex));
+		if (!List)
+			continue;
+
+		List->DataSource.ResolveMarkup(TScriptInterface<IUIDataStoreSubscriber>(List));
+		if (UUIDataStore_OnlineStats* Store = Cast<UUIDataStore_OnlineStats>(List->DataSource.ResolvedDataStore))
+		{
+			UIDataStore_OnlineStats_eventRefreshStats_Parms Parms(EC_EventParm);
+			Parms.ControllerIndex = static_cast<BYTE>(UUIInteraction::GetPlayerControllerId(PlayerIndex));
+			Parms.ReturnValue = FALSE;
+			Store->ProcessEvent(Store->FindFunctionChecked(ENGINE_RefreshStats), &Parms);
+			bSubmitted = Parms.ReturnValue == TRUE;
+		}
+		break;
+	}
+	ActivateOutputLink(bSubmitted ? 1 : 0);
+}
+
+void UUIAction_SaveProfileSettings::Activated()
+{
+	bIsDone = TRUE;
+	UDataStoreClient* Client = UUIInteraction::GetDataStoreClient();
+	if (Client && GEngine && GEngine->GamePlayers.IsValidIndex(PlayerIndex))
+	{
+		if (UUIDataStore_OnlinePlayerData* Store = Cast<UUIDataStore_OnlinePlayerData>(
+			Client->FindDataStore(FName(TEXT("OnlinePlayerData")), GEngine->GamePlayers(PlayerIndex))))
+		{
+			ProcessEvent(FindFunctionChecked(ENGINE_RegisterDelegate), NULL);
+			UBOOL bSubmitted = FALSE;
+			Store->ProcessEvent(Store->FindFunctionChecked(ENGINE_SaveProfileData), &bSubmitted);
+			if (!bSubmitted)
+			{
+				ProcessEvent(FindFunctionChecked(ENGINE_ClearDelegate), NULL);
+			}
+		}
+	}
+}
+
+UBOOL UUIAction_SaveProfileSettings::UpdateOp(FLOAT DeltaTime)
+{
+	ActivateOutputLink(bWroteProfile ? 1 : 0);
+	return bIsDone;
+}
+
+void UUIAction_ShowDeviceSelectionUI::Activated()
+{
+	bIsDone = FALSE;
+	bResult = FALSE;
+	ProcessEvent(FindFunctionChecked(ENGINE_SelectDevice), NULL);
+}
+
+UBOOL UUIAction_ShowDeviceSelectionUI::UpdateOp(FLOAT DeltaTime)
+{
+	if (bIsDone)
+	{
+		ActivateOutputLink(bResult ? 1 : 0);
+	}
+	return bIsDone;
+}
+
+void UUIAction_ShowDeviceSelectionUI::WriteToVariables()
+{
+	TArray<INT*> DeviceIds;
+	GetIntVars(DeviceIds, TEXT("DeviceID"));
+	for (INT Index = 0; Index < DeviceIds.Num(); ++Index)
+	{
+		*DeviceIds(Index) = DeviceID;
+	}
+
+	TArray<FString*> DeviceNames;
+	GetStringVars(DeviceNames, TEXT("Device Name"));
+	for (INT Index = 0; Index < DeviceNames.Num(); ++Index)
+	{
+		*DeviceNames(Index) = DeviceName;
+	}
+}
+
+void UUIAction_ShowDeviceSelectionUI::execWriteToVariables(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	WriteToVariables();
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIAction_FindOnlineGames() { return UUIAction_FindOnlineGames::StaticClass(); }
+UClass* StaticClassUIAction_JoinOnlineGame() { return UUIAction_JoinOnlineGame::StaticClass(); }
+UClass* StaticClassUIAction_RefreshStats() { return UUIAction_RefreshStats::StaticClass(); }
+UClass* StaticClassUIAction_SaveProfileSettings() { return UUIAction_SaveProfileSettings::StaticClass(); }
+}
+
+void InitializeRetailUIAction_ShowDeviceSelectionUIRegistrant(INT& Lookup)
+{
+	UUIAction_ShowDeviceSelectionUI::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, [](const TCHAR* Name) -> const Native*
+	{
+		static const Native Write = static_cast<Native>(&UUIAction_ShowDeviceSelectionUI::execWriteToVariables);
+		return appStrcmp(Name, TEXT("intUUIAction_ShowDeviceSelectionUIexecWriteToVariables")) == 0
+			? &Write : NULL;
+	});
+}
+
 class UUIAction_ActivateLevelEvent : public UUIAction
 {
 public:
