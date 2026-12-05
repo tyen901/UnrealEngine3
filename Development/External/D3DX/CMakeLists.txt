@@ -1,6 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
-FetchContent_MakeAvailable(UE3D3DXSource)
+ue3_make_sources_available(UE3D3DXSource)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "The stock editor uses the Win32 D3DX package.")

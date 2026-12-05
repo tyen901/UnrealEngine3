@@ -3,8 +3,7 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
-FetchContent_MakeAvailable(UE3EasyHookNativePackage UE3EasyHookRuntimePackage)
+ue3_make_sources_available(UE3EasyHookNativePackage UE3EasyHookRuntimePackage)
 
 set(native "${ue3easyhooknativepackage_SOURCE_DIR}/build/native")
 set(import_library "${native}/lib/Win32/v141/Release/EasyHook32.lib")

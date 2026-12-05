@@ -1,6 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
-FetchContent_MakeAvailable(UE3KissFFTSource)
+ue3_make_sources_available(UE3KissFFTSource)
 
 add_library(UE3KissFFT STATIC
     "${ue3kissfftsource_SOURCE_DIR}/kiss_fft.c"

@@ -15,7 +15,8 @@ foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow Op
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
-FetchContent_MakeAvailable(UE3NVAPISource UE3TinyXMLSource UE3DirectXMathSource)
+include("${external}/PinnedSources.cmake")
+ue3_make_sources_available(UE3NVAPISource UE3TinyXMLSource UE3DirectXMathSource)
 add_library(UE3NVAPI STATIC IMPORTED)
 set_target_properties(UE3NVAPI PROPERTIES
     IMPORTED_LOCATION "${ue3nvapisource_SOURCE_DIR}/x86/nvapi.lib"

@@ -1,7 +1,6 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 set(BUILD_SHARED_LIBS OFF)
 set(BUILD_TESTING OFF)
-FetchContent_MakeAvailable(UE3VorbisSource)
+ue3_make_sources_available(UE3VorbisSource)

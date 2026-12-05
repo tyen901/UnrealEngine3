@@ -1,6 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
-FetchContent_MakeAvailable(UE3FliteSource)
+ue3_make_sources_available(UE3FliteSource)
 
 set(flite "${ue3flitesource_SOURCE_DIR}")
 set(flite_sources)

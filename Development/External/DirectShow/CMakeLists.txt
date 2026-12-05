@@ -1,6 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../PinnedSources.cmake")
-ue3_declare_pinned_sources()
-FetchContent_MakeAvailable(UE3DirectShowSource)
+ue3_make_sources_available(UE3DirectShowSource)
 
 set(baseclasses "${ue3directshowsource_SOURCE_DIR}/Samples/Win7Samples/multimedia/directshow/baseclasses")
 set(sources

@@ -3,8 +3,7 @@
 ## Build UnrealEd on Windows
 
 Use Visual Studio 2022 Build Tools with MSVC 14.44 (x86 C++ and C++/CLI),
-Windows SDK 10.0.26100, the .NET Framework 4.8 targeting pack, and LLVM 22.1.8.
-Set `LLVM_ROOT` if LLVM is installed outside the default location.
+Windows SDK 10.0.26100, and the .NET Framework 4.8 targeting pack.
 
 ```cmd
 Setup.cmd
