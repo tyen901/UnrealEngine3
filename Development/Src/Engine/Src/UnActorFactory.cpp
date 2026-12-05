@@ -21,6 +21,10 @@
 
 IMPLEMENT_CLASS(UActorFactory);
 IMPLEMENT_CLASS(UActorFactoryAI);
+IMPLEMENT_CLASS(UActorFactoryTrigger);
+IMPLEMENT_CLASS(UActorFactoryCoverLink);
+IMPLEMENT_CLASS(UActorFactoryPathNode);
+IMPLEMENT_CLASS(UActorFactoryLight);
 IMPLEMENT_CLASS(UActorFactoryPlayerStart);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
@@ -50,11 +54,8 @@ static_assert(sizeof(UActorFactoryPlayerStart) == 0x64);
 IMPLEMENT_CLASS(UActorFactoryActor);
 IMPLEMENT_CLASS(UActorFactoryStaticMesh);
 IMPLEMENT_CLASS(UActorFactoryFracturedStaticMesh);
-IMPLEMENT_CLASS(UActorFactoryLight);
 IMPLEMENT_CLASS(UActorFactoryDominantDirectionalLight);
 IMPLEMENT_CLASS(UActorFactoryDominantDirectionalLightMovable);
-IMPLEMENT_CLASS(UActorFactoryTrigger);
-IMPLEMENT_CLASS(UActorFactoryPathNode);
 IMPLEMENT_CLASS(UActorFactoryPylon);
 IMPLEMENT_CLASS(UActorFactoryPhysicsAsset);
 IMPLEMENT_CLASS(UActorFactoryRigidBody);
@@ -71,7 +72,6 @@ IMPLEMENT_CLASS(UActorFactoryAmbientSoundNonLoopingToggleable);
 IMPLEMENT_CLASS(UActorFactoryAmbientSoundSimpleToggleable);
 IMPLEMENT_CLASS(UActorFactoryDecal);
 IMPLEMENT_CLASS(UActorFactoryDecalMovable);
-IMPLEMENT_CLASS(UActorFactoryCoverLink);
 IMPLEMENT_CLASS(UActorFactoryArchetype);
 IMPLEMENT_CLASS(UActorFactoryLensFlare);
 IMPLEMENT_CLASS(UActorFactoryFogVolumeConstantDensityInfo);

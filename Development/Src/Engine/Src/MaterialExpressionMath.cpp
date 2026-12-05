@@ -503,3 +503,149 @@ void UMaterialExpressionIf::SwapReferenceTo( UMaterialExpression* OldExpression,
 	SwapExpressionReference( AEqualsB, OldExpression, NewExpression );
 	SwapExpressionReference( ALessThanB, OldExpression, NewExpression );
 }
+
+IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionCrossProduct) == 0x90);
+#endif
+
+INT UMaterialExpressionCrossProduct::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!A.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing CrossProduct input A"));
+	}
+	else if(!B.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing CrossProduct input B"));
+	}
+	else
+	{
+		INT Arg1 = A.Compile(Compiler);
+		INT Arg2 = B.Compile(Compiler);
+		return Compiler->Cross(
+			Arg1,
+			Arg2
+			);
+	}
+}
+
+FString UMaterialExpressionCrossProduct::GetCaption() const
+{
+	return TEXT("Cross");
+}
+
+void UMaterialExpressionCrossProduct::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( A, OldExpression, NewExpression );
+	SwapExpressionReference( B, OldExpression, NewExpression );
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionCosine);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionCosine) == 0x78);
+#endif
+
+INT UMaterialExpressionCosine::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Cosine input"));
+	}
+
+	return Compiler->Cosine(Compiler->Mul(Input.Compile(Compiler),Period > 0.0f ? Compiler->Constant(2.0f * (FLOAT)PI / Period) : 0));
+}
+
+void UMaterialExpressionCosine::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+FString UMaterialExpressionCosine::GetCaption() const
+{
+	return TEXT("Cosine");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionFloor);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionFloor) == 0x74);
+#endif
+
+INT UMaterialExpressionFloor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Floor input"));
+	}
+
+	return Compiler->Floor(Input.Compile(Compiler));
+}
+
+FString UMaterialExpressionFloor::GetCaption() const
+{
+	return TEXT("Floor");
+}
+
+void UMaterialExpressionFloor::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionCeil);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionCeil) == 0x74);
+#endif
+
+INT UMaterialExpressionCeil::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Ceil input"));
+	}
+	return Compiler->Ceil(Input.Compile(Compiler));
+}
+
+void UMaterialExpressionCeil::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+FString UMaterialExpressionCeil::GetCaption() const
+{
+	return TEXT("Ceil");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionFrac);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionFrac) == 0x74);
+#endif
+
+INT UMaterialExpressionFrac::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if(!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Frac input"));
+	}
+
+	return Compiler->Frac(Input.Compile(Compiler));
+}
+
+void UMaterialExpressionFrac::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+	SwapExpressionReference( Input, OldExpression, NewExpression );
+}
+
+FString UMaterialExpressionFrac::GetCaption() const
+{
+	return TEXT("Frac");
+}

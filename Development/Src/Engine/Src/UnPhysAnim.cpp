@@ -21,7 +21,11 @@ static const FColor AnimSkelDrawColor(255, 64, 64);
 // Temporary workspace for caching world-space matrices.
 struct FAssetWorldBoneTM
 {
-	FBoneAtom TM; // Should never contain scaling.
+	#if UE3_RETAIL_TD
+	FMatrix TM;
+#else
+	FBoneAtom TM;
+#endif
 	INT		UpdateNum; // If this equals PhysAssetUpdateNum, then the matrix is up to date.
 };
 
@@ -35,11 +39,20 @@ static void UpdateWorldBoneTM(INT BoneIndex, USkeletalMeshComponent* skelComp, F
 	if(	WorldBoneTMs(BoneIndex).UpdateNum == PhysAssetUpdateNum )
 		return;
 
+#if UE3_RETAIL_TD
+	FMatrix ParentTM;
+#else
 	FBoneAtom ParentTM, RelTM;
+#endif
 	if(BoneIndex == 0)
 	{
 		// If this is the root bone, we use the mesh component LocalToWorld as the parent transform.
+#if UE3_RETAIL_TD
+		ParentTM = skelComp->LocalToWorld;
+		ParentTM.RemoveScaling();
+#else
 		ParentTM.SetMatrix(skelComp->LocalToWorld);
+#endif
 	}
 	else
 	{
@@ -49,7 +62,11 @@ static void UpdateWorldBoneTM(INT BoneIndex, USkeletalMeshComponent* skelComp, F
 		ParentTM = WorldBoneTMs(ParentIndex).TM;
 	}
 
+#if UE3_RETAIL_TD
+	FMatrix RelTM = skelComp->LocalAtoms(BoneIndex).ToMatrix();
+#else
 	RelTM = skelComp->LocalAtoms(BoneIndex);
+#endif
 	RelTM.ScaleTranslation( FVector(Scale) );
 
 	WorldBoneTMs(BoneIndex).TM = RelTM * ParentTM;
@@ -91,6 +108,66 @@ void USkeletalMeshComponent::BlendPhysicsBones( TArray<BYTE>& RequiredBones, FLO
 
 	check( PhysicsAsset );
 
+#if UE3_RETAIL_TD
+	FVector Drift(0.f);
+	if (PhysicsBlendZeroDriftBoneName != NAME_None)
+	{
+		const INT Body = PhysicsAsset->FindBodyIndex(PhysicsBlendZeroDriftBoneName);
+		if (Body != INDEX_NONE)
+		{
+			const FMatrix BodyWorld = PhysicsAssetInstance->Bodies(Body)->GetUnrealWorldTM();
+			const INT Bone = MatchRefBone(PhysicsBlendZeroDriftBoneName);
+			if (Bone != INDEX_NONE)
+			{
+				Drift = GetBoneMatrix(Bone).GetOrigin() - BodyWorld.GetOrigin();
+			}
+		}
+	}
+
+	if (WorldBoneTMs.Num() < SpaceBases.Num())
+	{
+		WorldBoneTMs.AddZeroed(SpaceBases.Num() - WorldBoneTMs.Num());
+	}
+	++PhysAssetUpdateNum;
+	for (INT Index = 0; Index < RequiredBones.Num(); ++Index)
+	{
+		const INT Bone = RequiredBones(Index);
+		const FMeshBone& Ref = SkeletalMesh->RefSkeleton(Bone);
+		const INT Body = PhysicsAsset->FindBodyIndex(Ref.Name);
+		if (Body == INDEX_NONE)
+		{
+			continue;
+		}
+		URB_BodyInstance* Instance = PhysicsAssetInstance->Bodies(Body);
+		if (!Instance->IsValidBodyInstance())
+		{
+			continue;
+		}
+
+		FMatrix& World = WorldBoneTMs(Bone).TM;
+		World = Instance->GetUnrealWorldTM();
+		World.SetOrigin(World.GetOrigin() + Drift);
+		WorldBoneTMs(Bone).UpdateNum = PhysAssetUpdateNum;
+		FMatrix Parent;
+		if (Bone == 0)
+		{
+			Parent = LocalToWorld;
+			Parent.RemoveScaling();
+		}
+		else
+		{
+			UpdateWorldBoneTM(Ref.ParentIndex, this, TotalScale);
+			Parent = WorldBoneTMs(Ref.ParentIndex).TM;
+		}
+
+		const FMatrix Relative = World * Parent.Inverse();
+		FBoneAtom& Local = LocalAtoms(Bone);
+		const FBoneAtom PhysAtom(FQuat(Relative), RecipScale * Relative.GetOrigin(), Local.GetScale());
+		const FLOAT Weight = bEnableFullAnimWeightBodies && PhysicsAsset->BodySetup(Body)->bAlwaysFullAnimWeight
+			? 1.f : PhysicsWeight;
+		Local.Blend(Local, PhysAtom, Weight);
+	}
+#else
 	// Make sure scratch space is big enough.
 	WorldBoneTMs.Reset();
 	WorldBoneTMs.Add(SpaceBases.Num());
@@ -200,6 +277,7 @@ void USkeletalMeshComponent::BlendPhysicsBones( TArray<BYTE>& RequiredBones, FLO
 		}
 	}
 #endif
+#endif
 }
 
 UBOOL USkeletalMeshComponent::DoesBlendPhysics()
@@ -229,6 +307,14 @@ void USkeletalMeshComponent::BlendInPhysics()
 		}
 
 		BlendPhysicsBones( RequiredBones, PhysicsWeight );
+#if UE3_RETAIL_TD
+		for (INT Index = 0; Index < RequiredBones.Num(); ++Index)
+		{
+			const INT Bone = RequiredBones(Index);
+			const FMatrix Local = LocalAtoms(Bone).ToMatrix();
+			SpaceBases(Bone) = Bone == 0 ? Local : Local * SpaceBases(SkeletalMesh->RefSkeleton(Bone).ParentIndex);
+		}
+#endif
 	}
 #endif
 }
@@ -360,7 +446,11 @@ void USkeletalMeshComponent::UpdateRBBonesFromSpaceBases(const FMatrix& CurrentL
 				else
 				{
 					// Turn our BoneAtom into matrix, so we can multiply with LocalToWorld
+#if UE3_RETAIL_TD
+					FMatrix BoneMatrix = SpaceBases(BoneIndex) * CurrentLocalToWorld;
+#else
 					FMatrix BoneMatrix = SpaceBases(BoneIndex).ToMatrix() * CurrentLocalToWorld;
+#endif
 					BoneMatrix.RemoveScaling();
 
 					// If its kinematic, move it  to correspond with graphics bone
@@ -456,7 +546,9 @@ void USkeletalMeshComponent::UpdateRBJointMotors()
 
 			// If we found this bone, and a visible bone that is not the root, and its joint is motorised in some way..
 			if( (BoneIndex != INDEX_NONE) && (BoneIndex != 0) &&
+#if !UE3_RETAIL_TD
 				(BoneVisibilityStates(BoneIndex) == BVS_Visible) &&
+#endif
 				(CI->bSwingPositionDrive || CI->bTwistPositionDrive) )
 			{
 				check(BoneIndex < LocalAtoms.Num());

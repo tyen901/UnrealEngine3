@@ -367,48 +367,6 @@ void FMultiSizeIndexContainer::StripData()
 /**
 * Utility function for returning total number of faces in this LOD. 
 */
-/** 
- *	Utility for finding the chunk that a particular vertex is in.
- */
-void FStaticLODModel::GetChunkAndSkinType(INT InVertIndex, INT& OutChunkIndex, INT& OutVertIndex, UBOOL& bOutSoftVert) const
-{
-	OutChunkIndex = 0;
-	OutVertIndex = 0;
-	bOutSoftVert = FALSE;
-
-	INT VertCount = 0;
-
-	// Iterate over each chunk
-	for(INT ChunkCount = 0; ChunkCount < Chunks.Num(); ChunkCount++)
-	{
-		const FSkelMeshChunk& Chunk = Chunks(ChunkCount);
-		OutChunkIndex = ChunkCount;
-
-		// Is it in Rigid vertex range?
-		if(InVertIndex < VertCount + Chunk.GetNumRigidVertices())
-		{
-			OutVertIndex = InVertIndex - VertCount;
-			bOutSoftVert = FALSE;
-			return;
-		}
-		VertCount += Chunk.GetNumRigidVertices();
-
-		// Is it in Soft vertex range?
-		if(InVertIndex < VertCount + Chunk.GetNumSoftVertices())
-		{
-			OutVertIndex = InVertIndex - VertCount;
-			bOutSoftVert = TRUE;
-			return;
-		}
-		VertCount += Chunk.GetNumSoftVertices();
-	}
-
-	// InVertIndex should always be in some chunk!
-	//check(FALSE);
-	return;
-}
-
-
 /**
 * Sort the triangles in the LODmodel
 *

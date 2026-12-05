@@ -1114,14 +1114,6 @@ struct PlayerController_eventSetMatineeConstantCameraAnim_Parms
     {
     }
 };
-struct PlayerController_eventNotifyDisconnect_Parms
-{
-    FString Command;
-    UBOOL ReturnValue;
-    PlayerController_eventNotifyDisconnect_Parms(EEventParm)
-    {
-    }
-};
 struct PlayerController_eventOnEngineInitialTick_Parms
 {
     PlayerController_eventOnEngineInitialTick_Parms(EEventParm)
@@ -2147,18 +2139,6 @@ public:
         Parms.Type=Type;
         Parms.Rate=Rate;
         ProcessEvent(FindFunctionChecked(ENGINE_SetMatineeConstantCameraAnim),&Parms);
-    }
-    UBOOL eventNotifyDisconnect(const FString& Command)
-    {
-        PlayerController_eventNotifyDisconnect_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.Command=Command;
-        ProcessEvent(FindFunctionChecked(ENGINE_NotifyDisconnect),&Parms);
-        return Parms.ReturnValue;
-    }
-    void eventOnEngineInitialTick()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_OnEngineInitialTick),NULL);
     }
     void eventBugItStringCreator(const FVector& ViewLocation,const FRotator& ViewRotation,FString& GoString,FString& LocString)
     {

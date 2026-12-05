@@ -3549,6 +3549,21 @@ void USkeletalMeshComponent::execSetClothValidBounds( FFrame& Stack, RESULT_DECL
 	SetClothValidBounds(ClothValidBoundsMin, ClothValidBoundsMax);
 }
 
+#if UE3_RETAIL_TD
+void USkeletalMeshComponent::execAddImpulseAtClothPos(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_VECTOR(Position);
+	P_GET_VECTOR(Impulse);
+	P_GET_FLOAT(Radius);
+	P_FINISH;
+
+	if (NxCloth* Cloth = static_cast<NxCloth*>(ClothSim))
+	{
+		Cloth->addDirectedForceAtPos(U2NPosition(Position), U2NPosition(Impulse), Radius, NX_IMPULSE);
+	}
+}
+#endif
+
 /** USkeletalMeshComponent version uses Super::AddImpulse to apply impulse to rigid body, then looks to see if cloth/soft body needs impulses applied. */
 void USkeletalMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName BoneName, UBOOL bVelChange)
 {
@@ -7021,6 +7036,7 @@ void UInstancedStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 	return;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(AKActorFromStatic);
 
 /**
@@ -7218,4 +7234,4 @@ AKActorFromStatic* AKActorFromStatic::MakeDynamic(UStaticMeshComponent* MovableM
 
 	return MyKActor;
 }
-
+#endif

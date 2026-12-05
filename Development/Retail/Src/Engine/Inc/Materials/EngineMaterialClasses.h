@@ -1110,6 +1110,7 @@ public:
     //## END PROPS MaterialExpressionFontSample
 
     DECLARE_CLASS(UMaterialExpressionFontSample,UMaterialExpression,0,Engine)
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 	/** 
 	* Generate the compiled material string for this expression
 	* @param Compiler - shader material compiler
@@ -1135,12 +1136,6 @@ public:
 	*/
 	virtual INT GetLabelPadding() { return 8; }
 
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
 };
 
 class UMaterialExpressionFontSampleParameter : public UMaterialExpressionFontSample
@@ -1149,7 +1144,6 @@ public:
     //## BEGIN PROPS MaterialExpressionFontSampleParameter
     FName ParameterName;
     FGuid ExpressionGUID;
-    FName Group;
     //## END PROPS MaterialExpressionFontSampleParameter
 
     DECLARE_CLASS(UMaterialExpressionFontSampleParameter,UMaterialExpressionFontSample,0,Engine)
@@ -1187,12 +1181,6 @@ public:
 	/** Tries to generate a GUID. */
 	virtual void PostEditImport();
 
-	/**
-	 * MatchesSearchQuery: Check this expression to see if it matches the search query
-	 * @param SearchQuery - User's search query (never blank)
-	 * @return TRUE if the expression matches the search query
-     */
-	virtual UBOOL MatchesSearchQuery( const TCHAR* SearchQuery );
 
 	/**
 	 * Called to get list of parameter names for static parameter sets
@@ -3513,8 +3501,8 @@ public:
 	void GetAllFontParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds);
 	void GetAllStaticSwitchParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds);
 	void GetAllStaticComponentMaskParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds);
-	void GetAllNormalParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds);
-	void GetAllTerrainLayerWeightParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds);
+
+
 
 	/**
 	 * Attempts to find a expression by its GUID.

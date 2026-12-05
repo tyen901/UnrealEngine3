@@ -1195,6 +1195,7 @@ private:
 	*/
 	UBOOL RenderSoftMaskedBase(UINT DPGIndex);
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Renders radial blur using multiple samples of the scene color buffer
 	 *
@@ -1203,6 +1204,7 @@ private:
 	 * @return TRUE if anything was rendered
 	 */
 	UBOOL RenderRadialBlur(UINT DPGIndex,UBOOL bSceneColorIsDirty);
+#endif
 
 	/** Renders the velocities of movable objects for the motion blur effect. */
 	void RenderVelocities(UINT DPGIndex);

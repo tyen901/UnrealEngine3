@@ -6,6 +6,25 @@
 #include "EnginePrivate.h"
 #include "UnNet.h"
 
+void UWorld::TickNetClient(FLOAT DeltaSeconds)
+{
+	if (NetDriver->ServerConnection->State == USOCK_Closed)
+	{
+#if UE3_RETAIL_TD
+		GEngine->SetProgress(PMT_ConnectionFailure, TEXT(""),
+			LocalizeError(TEXT("ConnectionFailed"), TEXT("Engine")));
+#else
+		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
+		if (GameEngine == NULL || GameEngine->GPendingLevel == NULL)
+		{
+			GEngine->SetProgress(PMT_ConnectionFailure,
+				LocalizeError(TEXT("ConnectionFailed_Title"), TEXT("Engine")),
+				LocalizeError(TEXT("ConnectionFailed"), TEXT("Engine")));
+		}
+#endif
+	}
+}
+
 // Default net driver stats
 DECLARE_STATS_GROUP(TEXT("Net"),STATGROUP_Net);
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Ping"),STAT_Ping,STATGROUP_Net);
@@ -1372,4 +1391,8 @@ UBOOL FPacketSimulationSettings::ParseSettings(const TCHAR* Cmd)
 	return bParsed;
 }
 
+#endif
+
+#if UE3_RETAIL_TD
+#include "UnNetworkRelevance.inl"
 #endif

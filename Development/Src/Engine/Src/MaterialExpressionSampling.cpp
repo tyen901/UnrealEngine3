@@ -71,13 +71,18 @@ static_assert(sizeof(UMaterialExpressionCompound) == 0x74);
 static_assert(__builtin_offsetof(UMaterialExpressionCompound, MaterialExpressions) == 0x58);
 static_assert(__builtin_offsetof(UMaterialExpressionCompound, Caption) == 0x64);
 
-void UMaterialExpressionTextureSample::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+static void AddColorTextureOutputs(TArray<FExpressionOutput>& OutOutputs)
 {
 	OutOutputs.AddItem(FExpressionOutput(1, 1, 1, 1, 0));
 	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
 	OutOutputs.AddItem(FExpressionOutput(1, 0, 1, 0, 0));
 	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 1, 0));
 	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 0, 1));
+}
+
+void UMaterialExpressionTextureSample::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	AddColorTextureOutputs(OutOutputs);
 }
 
 void UMaterialExpressionTextureCoordinate::Serialize(FArchive& Ar)
@@ -108,28 +113,28 @@ void UMaterialExpressionCompound::SwapReferenceTo(UMaterialExpression* OldExpres
 }
 #endif
 
-#if UE3_RETAIL_TD
 namespace
 {
-INT CompileRetailTextureRange(FMaterialCompiler* Compiler, const UTexture* Texture)
+INT CompileTextureRange(FMaterialCompiler* Compiler, const UTexture* Texture)
 {
 	const FLOAT* Min = Texture->UnpackMin;
 	const FLOAT* Max = Texture->UnpackMax;
 	return Compiler->Constant4(Max[0] - Min[0], Max[1] - Min[1], Max[2] - Min[2], Max[3] - Min[3]);
 }
 
-INT CompileRetailTextureMinimum(FMaterialCompiler* Compiler, const UTexture* Texture)
+INT CompileTextureMinimum(FMaterialCompiler* Compiler, const UTexture* Texture)
 {
 	const FLOAT* Min = Texture->UnpackMin;
 	return Compiler->Constant4(Min[0], Min[1], Min[2], Min[3]);
 }
 
-INT ApplyRetailTextureUnpack(FMaterialCompiler* Compiler, INT Sample, INT Range, INT Minimum)
+INT ApplyTextureUnpack(FMaterialCompiler* Compiler, INT Sample, INT Range, INT Minimum)
 {
 	return Compiler->Add(Compiler->Mul(Sample, Range), Minimum);
 }
 }
 
+#if UE3_RETAIL_TD
 INT UMaterialExpressionTextureSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (!Texture)
@@ -148,9 +153,9 @@ INT UMaterialExpressionTextureSample::CompileTexture(FMaterialCompiler* Compiler
 		? Coordinates.Compile(Compiler)
 		: Compiler->TextureCoordinate(0, FALSE, FALSE);
 	const INT SampleIndex = Compiler->TextureSample(TextureIndex, CoordinateIndex);
-	const INT RangeIndex = CompileRetailTextureRange(Compiler, Texture);
-	const INT MinIndex = CompileRetailTextureMinimum(Compiler, Texture);
-	return ApplyRetailTextureUnpack(Compiler, SampleIndex, RangeIndex, MinIndex);
+	const INT RangeIndex = CompileTextureRange(Compiler, Texture);
+	const INT MinIndex = CompileTextureMinimum(Compiler, Texture);
+	return ApplyTextureUnpack(Compiler, SampleIndex, RangeIndex, MinIndex);
 }
 #endif
 
@@ -524,6 +529,22 @@ FString UMaterialExpressionMeshSubUV::GetCaption() const
 }
 
 #if UE3_RETAIL_TD
+static INT CompileSubUVFrames(FMaterialCompiler* Compiler, const UTexture* Texture, INT TextureA, INT TextureB)
+{
+	const INT Alpha = Compiler->ComponentMask(Compiler->TextureCoordinate(2, FALSE, FALSE), TRUE, FALSE, FALSE, FALSE);
+
+	const INT MinimumB = CompileTextureMinimum(Compiler, Texture);
+	const INT RangeB = CompileTextureRange(Compiler, Texture);
+	const INT SampleB = Compiler->TextureSample(TextureB, Compiler->TextureCoordinate(1, FALSE, FALSE));
+	const INT ColorB = ApplyTextureUnpack(Compiler, SampleB, RangeB, MinimumB);
+
+	const INT MinimumA = CompileTextureMinimum(Compiler, Texture);
+	const INT RangeA = CompileTextureRange(Compiler, Texture);
+	const INT SampleA = Compiler->TextureSample(TextureA, Compiler->TextureCoordinate(0, FALSE, FALSE));
+	const INT ColorA = ApplyTextureUnpack(Compiler, SampleA, RangeA, MinimumA);
+	return Compiler->Lerp(ColorA, ColorB, Alpha);
+}
+
 INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (!Texture)
@@ -533,18 +554,7 @@ INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT O
 
 	const INT TextureA = Compiler->Texture(Texture);
 	const INT TextureB = Compiler->Texture(Texture);
-	const INT Alpha = Compiler->ComponentMask(Compiler->TextureCoordinate(2, FALSE, FALSE), TRUE, FALSE, FALSE, FALSE);
-
-	const INT MinimumB = CompileRetailTextureMinimum(Compiler, Texture);
-	const INT RangeB = CompileRetailTextureRange(Compiler, Texture);
-	const INT SampleB = Compiler->TextureSample(TextureB, Compiler->TextureCoordinate(1, FALSE, FALSE));
-	const INT ColorB = ApplyRetailTextureUnpack(Compiler, SampleB, RangeB, MinimumB);
-
-	const INT MinimumA = CompileRetailTextureMinimum(Compiler, Texture);
-	const INT RangeA = CompileRetailTextureRange(Compiler, Texture);
-	const INT SampleA = Compiler->TextureSample(TextureA, Compiler->TextureCoordinate(0, FALSE, FALSE));
-	const INT ColorA = ApplyRetailTextureUnpack(Compiler, SampleA, RangeA, MinimumA);
-	return Compiler->Lerp(ColorA, ColorB, Alpha);
+	return CompileSubUVFrames(Compiler, Texture, TextureA, TextureB);
 }
 
 INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
@@ -556,14 +566,14 @@ INT UMaterialExpressionMeshSubUV::Compile(FMaterialCompiler* Compiler, INT Outpu
 
 	const INT TextureIndex = Compiler->Texture(Texture);
 	const INT UV = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
-	const INT Minimum = CompileRetailTextureMinimum(Compiler, Texture);
-	const INT Range = CompileRetailTextureRange(Compiler, Texture);
+	const INT Minimum = CompileTextureMinimum(Compiler, Texture);
+	const INT Range = CompileTextureRange(Compiler, Texture);
 	const INT Offset = Compiler->ComponentMask(
 		Compiler->VectorParameter(NAME_TextureOffsetParameter, FLinearColor::Black), TRUE, TRUE, FALSE, FALSE);
 	const INT Scale = Compiler->ComponentMask(
 		Compiler->VectorParameter(NAME_TextureScaleParameter, FLinearColor::White), TRUE, TRUE, FALSE, FALSE);
 	const INT Sample = Compiler->TextureSample(TextureIndex, Compiler->Add(Compiler->Mul(UV, Scale), Offset));
-	return ApplyRetailTextureUnpack(Compiler, Sample, Range, Minimum);
+	return ApplyTextureUnpack(Compiler, Sample, Range, Minimum);
 }
 #endif
 
@@ -666,4 +676,254 @@ const TCHAR* UMaterialExpressionTextureSampleParameterCube::GetRequirements()
 void UMaterialExpressionTextureSampleParameterCube::SetDefaultTexture()
 {
 	Texture = LoadObject<UTextureCube>(NULL, TEXT("EngineResources.DefaultTextureCube"), NULL, LOAD_None, NULL);
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMovie);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionTextureSampleParameterMovie) == 0x90);
+#endif
+
+FString UMaterialExpressionTextureSampleParameterMovie::GetCaption() const
+{
+	return FString::Printf( TEXT("ParamMovie '%s'"), *ParameterName.ToString() );
+}
+
+UBOOL UMaterialExpressionTextureSampleParameterMovie::TextureIsValid( UTexture* InTexture )
+{
+	return InTexture && InTexture->GetClass() == UTextureMovie::StaticClass();
+}
+
+const TCHAR* UMaterialExpressionTextureSampleParameterMovie::GetRequirements()
+{
+    return TEXT("Requires TextureMovie");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterSubUV);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionTextureSampleParameterSubUV) == 0x90);
+#endif
+
+#if UE3_RETAIL_TD
+INT UMaterialExpressionTextureSampleParameterSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture || !TextureIsValid(Texture))
+	{
+		return CompilerError(Compiler, GetRequirements());
+	}
+	if (ParameterName.GetIndex() <= NAME_None || !ParameterName.IsValid())
+	{
+		return UMaterialExpressionTextureSample::Compile(Compiler, OutputIndex);
+	}
+	const INT TextureIndex = Compiler->TextureParameter(ParameterName, Texture);
+	return CompileSubUVFrames(Compiler, Texture, TextureIndex, TextureIndex);
+}
+#endif
+
+FString UMaterialExpressionTextureSampleParameterSubUV::GetCaption() const
+{
+	return TEXT("Parameter SubUV");
+}
+
+UBOOL UMaterialExpressionTextureSampleParameterSubUV::TextureIsValid( UTexture* InTexture )
+{
+	return UMaterialExpressionTextureSampleParameter2D::TextureIsValid(InTexture);
+}
+
+const TCHAR* UMaterialExpressionTextureSampleParameterSubUV::GetRequirements()
+{
+	return UMaterialExpressionTextureSampleParameter2D::GetRequirements();
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionFlipBookSample);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionFlipBookSample) == 0x78);
+#endif
+
+#if UE3_RETAIL_TD
+INT UMaterialExpressionFlipBookSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture)
+	{
+		return Desc.Len() > 0 ? Compiler->Errorf(TEXT("%s> Missing input texture"), *Desc)
+			: Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
+	}
+	UTextureFlipBook* FlipBook = Cast<UTextureFlipBook>(Texture);
+	if (!FlipBook)
+	{
+		return Compiler->Errorf(TEXT("FlipBookSample> Texture is not a FlipBook"));
+	}
+	FlipBook->ConditionalPostLoad();
+	const INT TextureIndex = Compiler->Texture(FlipBook);
+	FVector Scale;
+	FlipBook->GetFlipBookScale(Scale);
+	const INT ScaleIndex = Compiler->Constant2(Scale.X, Scale.Y);
+	const INT UV = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+	const INT ScaledUV = Compiler->Mul(ScaleIndex, UV);
+	const INT Offset = Compiler->ComponentMask(Compiler->FlipBookOffset(FlipBook), TRUE, TRUE, FALSE, FALSE);
+	const INT Sample = Compiler->TextureSample(TextureIndex, Compiler->Add(ScaledUV, Offset));
+	const INT Range = CompileTextureRange(Compiler, Texture);
+	const INT Minimum = CompileTextureMinimum(Compiler, Texture);
+	return ApplyTextureUnpack(Compiler, Sample, Range, Minimum);
+}
+#endif
+
+FString UMaterialExpressionFlipBookSample::GetCaption() const
+{
+    return TEXT("FlipBook");
+}
+
+
+IMPLEMENT_CLASS(UMaterialExpressionFontSample);
+IMPLEMENT_CLASS(UMaterialExpressionFontSampleParameter);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionFontSample) == 0x60);
+static_assert(offsetof(UMaterialExpressionFontSample, FontTexturePage) == 0x5c);
+static_assert(sizeof(UMaterialExpressionFontSampleParameter) == 0x78);
+static_assert(offsetof(UMaterialExpressionFontSampleParameter, ExpressionGUID) == 0x68);
+
+void UMaterialExpressionFontSample::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	AddColorTextureOutputs(OutOutputs);
+}
+#endif
+
+static INT CompileFontPage(FMaterialCompiler* Compiler, UTexture* Texture, const FName* Parameter)
+{
+	if (!Texture)
+	{
+		Texture = GWorld->GetWorldInfo()->DefaultTexture;
+	}
+	check(Texture);
+	const INT TextureIndex = Parameter ? Compiler->TextureParameter(*Parameter, Texture) : Compiler->Texture(Texture);
+	const INT Sample = Compiler->TextureSample(TextureIndex, Compiler->TextureCoordinate(0, FALSE, FALSE));
+	const INT Range = CompileTextureRange(Compiler, Texture);
+	const INT Minimum = CompileTextureMinimum(Compiler, Texture);
+	return ApplyTextureUnpack(Compiler, Sample, Range, Minimum);
+}
+
+INT UMaterialExpressionFontSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+#if EXCEPTIONS_DISABLED && !UE3_RETAIL_TD
+	if( !Font )
+	{
+		debugf(TEXT("Using default font instead of real font!"));
+		Font = GEngine->GetMediumFont();
+		FontTexturePage = 0;
+	}
+	else if( !Font->Textures.IsValidIndex(FontTexturePage) )
+	{
+		debugf(TEXT("Invalid font page %d. Max allowed is %d"),FontTexturePage,Font->Textures.Num());
+		FontTexturePage = 0;
+	}
+#endif
+	if (!Font)
+	{
+		return CompilerError(Compiler, TEXT("Missing input Font"));
+	}
+	if (!Font->Textures.IsValidIndex(FontTexturePage))
+	{
+		return CompilerError(Compiler, *FString::Printf(TEXT("Invalid font page %d. Max allowed is %d"), FontTexturePage, Font->Textures.Num()));
+	}
+	return CompileFontPage(Compiler, Font->Textures(FontTexturePage), NULL);
+}
+
+INT UMaterialExpressionFontSample::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionFontSample::GetCaption() const
+{
+	return TEXT("Font Sample");
+}
+
+#if !UE3_RETAIL_TD
+UBOOL UMaterialExpressionFontSample::MatchesSearchQuery( const TCHAR* SearchQuery )
+{
+	if( Font!=NULL && Font->GetName().InStr(SearchQuery, FALSE, TRUE) != -1 )
+	{
+		return TRUE;
+	}
+
+	return Super::MatchesSearchQuery(SearchQuery);
+}
+#endif
+
+INT UMaterialExpressionFontSampleParameter::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!ParameterName.IsValid() || ParameterName.GetIndex() == NAME_None || !Font || !Font->Textures.IsValidIndex(FontTexturePage))
+	{
+		return Super::Compile(Compiler, OutputIndex);
+	}
+	return CompileFontPage(Compiler, Font->Textures(FontTexturePage), &ParameterName);
+}
+
+FString UMaterialExpressionFontSampleParameter::GetCaption() const
+{
+	return FString::Printf( TEXT("FontParam '%s'"), *ParameterName.ToString() );
+}
+
+void UMaterialExpressionFontSampleParameter::SetDefaultFont()
+{
+	GEngine->GetMediumFont();
+}
+
+void UMaterialExpressionFontSampleParameter::ConditionallyGenerateGUID(UBOOL bForceGeneration)
+{
+	if(GIsEditor && !GIsGame)
+	{
+		if(bForceGeneration || ExpressionGUID.IsValid()==FALSE)
+		{
+			ExpressionGUID = appCreateGuid();
+			MarkPackageDirty();
+		}
+	}
+}
+
+void UMaterialExpressionFontSampleParameter::PostLoad()
+{
+	Super::PostLoad();
+
+	ConditionallyGenerateGUID(FALSE);
+}
+
+void UMaterialExpressionFontSampleParameter::PostDuplicate()
+{
+	Super::PostDuplicate();
+
+	ConditionallyGenerateGUID(FALSE);
+}
+
+void UMaterialExpressionFontSampleParameter::PostEditImport()
+{
+	Super::PostEditImport();
+
+	ConditionallyGenerateGUID(TRUE);
+}
+
+#if !UE3_RETAIL_TD
+UBOOL UMaterialExpressionFontSampleParameter::MatchesSearchQuery( const TCHAR* SearchQuery )
+{
+	if( ParameterName.ToString().InStr(SearchQuery, FALSE, TRUE) != -1 )
+	{
+		return TRUE;
+	}
+
+	return Super::MatchesSearchQuery(SearchQuery);
+}
+#endif
+
+void UMaterialExpressionFontSampleParameter::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
+{
+	INT CurrentSize = OutParameterNames.Num();
+	OutParameterNames.AddUniqueItem(ParameterName);
+
+	if(CurrentSize != OutParameterNames.Num())
+	{
+		OutParameterIds.AddItem(ExpressionGUID);
+	}
 }

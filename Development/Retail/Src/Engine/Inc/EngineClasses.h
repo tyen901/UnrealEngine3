@@ -8955,13 +8955,6 @@ struct OnlineSubsystem_eventExit_Parms
     {
     }
 };
-struct OnlineSubsystem_eventPostInit_Parms
-{
-    UBOOL ReturnValue;
-    OnlineSubsystem_eventPostInit_Parms(EEventParm)
-    {
-    }
-};
 struct OnlineSubsystem_eventInit_Parms
 {
     UBOOL ReturnValue;
@@ -8982,31 +8975,10 @@ public:
     TScriptInterface<class IInterface> VoiceInterface;
     TScriptInterface<class IInterface> StatsInterface;
     TScriptInterface<class IInterface> NewsInterface;
-    TScriptInterface<class IInterface> PartyChatInterface;
-    TScriptInterface<class IInterface> TitleFileInterface;
-    TScriptInterface<class IInterface> TitleFileCacheInterface;
-    TScriptInterface<class IInterface> UserCloudInterface;
-    TScriptInterface<class IInterface> SharedCloudInterface;
-    TScriptInterface<class IInterface> SocialInterface;
-    TScriptInterface<class IOnlineAuthInterface> AuthInterface;
-    TArrayNoInit<struct FNamedInterface> NamedInterfaces;
-    TArrayNoInit<struct FNamedInterfaceDef> NamedInterfaceDefs;
-    TArrayNoInit<struct FNamedSession> Sessions;
-    BITFIELD bUseBuildIdOverride:1;
-    INT BuildIdOverride;
-    FStringNoInit IniLocPatcherClassName;
-    class UIniLocPatcher* Patcher;
-    FLOAT AsyncMinCompletionTime;
+    TScriptInterface<class IInterface> PlayGroupInterface;
+    TScriptInterface<class IInterface> FileLockerInterface;
     //## END PROPS OnlineSubsystem
 
-    virtual UBOOL Init();
-    virtual INT GetBuildUniqueId();
-    INT GetNumSupportedLogins();
-    DECLARE_FUNCTION(execInit)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->Init();
-    }
     DECLARE_FUNCTION(execUniqueNetIdToString)
     {
         P_GET_STRUCT_REF(struct FUniqueNetId,IdToConvert);
@@ -9019,95 +8991,6 @@ public:
         P_GET_STRUCT_REF(struct FUniqueNetId,out_UniqueId);
         P_FINISH;
         *(UBOOL*)Result=this->StringToUniqueNetId(UniqueNetIdString,out_UniqueId);
-    }
-    DECLARE_FUNCTION(execGetBuildUniqueId)
-    {
-        P_FINISH;
-        *(INT*)Result=this->GetBuildUniqueId();
-    }
-    DECLARE_FUNCTION(execGetNumSupportedLogins)
-    {
-        P_FINISH;
-        *(INT*)Result=this->GetNumSupportedLogins();
-    }
-    struct FUniqueNetId eventGetPlayerUniqueNetIdFromIndex(INT UserIndex)
-    {
-        OnlineSubsystem_eventGetPlayerUniqueNetIdFromIndex_Parms Parms(EC_EventParm);
-        appMemzero(&Parms.ReturnValue,sizeof(Parms.ReturnValue));
-        Parms.UserIndex=UserIndex;
-        ProcessEvent(FindFunctionChecked(ENGINE_GetPlayerUniqueNetIdFromIndex),&Parms);
-        return Parms.ReturnValue;
-    }
-    class UObject* eventGetNamedInterface(FName InterfaceName)
-    {
-        OnlineSubsystem_eventGetNamedInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=NULL;
-        Parms.InterfaceName=InterfaceName;
-        ProcessEvent(FindFunctionChecked(ENGINE_GetNamedInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    void eventSetNamedInterface(FName InterfaceName,class UObject* NewInterface)
-    {
-        OnlineSubsystem_eventSetNamedInterface_Parms Parms(EC_EventParm);
-        Parms.InterfaceName=InterfaceName;
-        Parms.NewInterface=NewInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetNamedInterface),&Parms);
-    }
-    UBOOL eventSetSharedCloudInterface(class UObject* InCloudInterface)
-    {
-        OnlineSubsystem_eventSetSharedCloudInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.InCloudInterface=InCloudInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetSharedCloudInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetUserCloudInterface(class UObject* InCloudInterface)
-    {
-        OnlineSubsystem_eventSetUserCloudInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.InCloudInterface=InCloudInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetUserCloudInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetAuthInterface(class UObject* InAuthInterface)
-    {
-        OnlineSubsystem_eventSetAuthInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.InAuthInterface=InAuthInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetAuthInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetSocialInterface(class UObject* InSocialInterface)
-    {
-        OnlineSubsystem_eventSetSocialInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.InSocialInterface=InSocialInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetSocialInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetTitleFileCacheInterface(class UObject* NewInterface)
-    {
-        OnlineSubsystem_eventSetTitleFileCacheInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.NewInterface=NewInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetTitleFileCacheInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetTitleFileInterface(class UObject* NewInterface)
-    {
-        OnlineSubsystem_eventSetTitleFileInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.NewInterface=NewInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetTitleFileInterface),&Parms);
-        return Parms.ReturnValue;
-    }
-    UBOOL eventSetPartyChatInterface(class UObject* NewInterface)
-    {
-        OnlineSubsystem_eventSetPartyChatInterface_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        Parms.NewInterface=NewInterface;
-        ProcessEvent(FindFunctionChecked(ENGINE_SetPartyChatInterface),&Parms);
-        return Parms.ReturnValue;
     }
     UBOOL eventSetNewsInterface(class UObject* NewInterface)
     {
@@ -9181,17 +9064,6 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_SetAccountInterface),&Parms);
         return Parms.ReturnValue;
     }
-    void eventExit()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_Exit),NULL);
-    }
-    UBOOL eventPostInit()
-    {
-        OnlineSubsystem_eventPostInit_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=FALSE;
-        ProcessEvent(FindFunctionChecked(ENGINE_PostInit),&Parms);
-        return Parms.ReturnValue;
-    }
     UBOOL eventInit()
     {
         OnlineSubsystem_eventInit_Parms Parms(EC_EventParm);
@@ -9199,7 +9071,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_Init),&Parms);
         return Parms.ReturnValue;
     }
-    DECLARE_ABSTRACT_CLASS(UOnlineSubsystem,UObject,0|CLASS_Config,Engine)
+    DECLARE_ABSTRACT_CLASS(UOnlineSubsystem,UObject,0,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Engine");}
 
 // FTickableObject interface
@@ -9255,94 +9127,6 @@ public:
 	 */
 	static UBOOL StringToUniqueNetId( const FString& UniqueNetIdString, FUniqueNetId& out_UniqueId );
 
-	/**
-	 * Searches the named session array for the specified session
-	 *
-	 * @param SessionName the name to search for
-	 *
-	 * @return pointer to the struct if found, NULL otherwise
-	 */
-	inline FNamedSession* GetNamedSession(FName SessionName)
-	{
-		for (INT SearchIndex = 0; SearchIndex < Sessions.Num(); SearchIndex++)
-		{
-			if (Sessions(SearchIndex).SessionName == SessionName)
-			{
-				return &Sessions(SearchIndex);
-			}
-		}
-		return NULL;
-	}
-
-	/**
-	 * Searches the named session array for the specified session
-	 *
-	 * @param SessionName the name to search for
-	 *
-	 * @return TRUE if found, FALSE otherwise
-	 */
-	inline UBOOL HasNamedSession(FName SessionName)
-	{
-		return GetNamedSession(SessionName) != NULL;
-	}
-
-	/**
-	 * Adds a new named session to the list
-	 *
-	 * @param SessionName the name to search for
-	 * @param GameSettings the game settings to add
-	 *
-	 * @return a pointer to the struct that was added
-	 */
-	inline FNamedSession* AddNamedSession(FName SessionName,UOnlineGameSettings* GameSettings)
-	{
-		INT AddIndex = Sessions.AddZeroed();
-		Sessions(AddIndex).SessionName = SessionName;
-		Sessions(AddIndex).GameSettings = GameSettings;
-		return &Sessions(AddIndex);
-	}
-
-	/**
-	 * Searches the named session array for the specified session and removes it
-	 *
-	 * @param SessionName the name to search for
-	 */
-	virtual void RemoveNamedSession(FName SessionName)
-	{
-		for (INT SearchIndex = 0; SearchIndex < Sessions.Num(); SearchIndex++)
-		{
-			if (Sessions(SearchIndex).SessionName == SessionName)
-			{
-				Sessions.Remove(SearchIndex);
-				return;
-			}
-		}
-	}
-
-	/**
-	 * @return platform specific id for a session
-	 */
-	virtual QWORD GetSessionId(FName SessionName)
-	{
-		return 0;
-	}
-
-	/**
-	 * @return platform specific id for a session from a search result
-	 */
-	virtual QWORD GetSearchResultSessionId(const struct FOnlineGameSearchResult* SearchResult)
-	{
-		return 0;
-	}
-
-	/**
-	 * Notification sent to OnlineSubsystem that pre-travel cleanup is occuring
-	 *
-	 * @param bSessionEnded		whether or not the game session has ended
-	 */
-	virtual void NotifyCleanupWorld(UBOOL bSessionEnded)
-	{
-	}
 };
 
 struct FBaseAuthSession
@@ -11893,10 +11677,6 @@ public:
         P_GET_OBJECT(APlayerController,NewPC);
         P_FINISH;
         this->SwapPlayerControllers(OldPC,NewPC);
-    }
-    void eventOnEngineHasLoaded()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_OnEngineHasLoaded),NULL);
     }
     void eventStandbyCheatDetected(BYTE StandbyType)
     {
@@ -21776,11 +21556,8 @@ AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execSetIntStat);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execSetFloatStat);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execGetStatName);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execGetStatId);
-AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execGetNumSupportedLogins);
-AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execGetBuildUniqueId);
 AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execStringToUniqueNetId);
 AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execUniqueNetIdToString);
-AUTOGENERATE_FUNCTION(UOnlineSubsystem,-1,execInit);
 AUTOGENERATE_FUNCTION(UPlayer,-1,execSwitchController);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execTouchPlayerPostProcessChain);
 AUTOGENERATE_FUNCTION(ULocalPlayer,-1,execGetPostProcessChain);
@@ -22961,11 +22738,8 @@ FNativeFunctionLookup GEngineUOnlineStatsWriteNatives[] =
 
 FNativeFunctionLookup GEngineUOnlineSubsystemNatives[] = 
 { 
-	MAP_NATIVE(UOnlineSubsystem, execGetNumSupportedLogins)
-	MAP_NATIVE(UOnlineSubsystem, execGetBuildUniqueId)
 	MAP_NATIVE(UOnlineSubsystem, execStringToUniqueNetId)
 	MAP_NATIVE(UOnlineSubsystem, execUniqueNetIdToString)
-	MAP_NATIVE(UOnlineSubsystem, execInit)
 	{NULL, NULL}
 };
 

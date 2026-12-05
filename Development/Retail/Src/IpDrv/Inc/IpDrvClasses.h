@@ -3261,17 +3261,8 @@ public:
     INT MaxRemoteTalkers;
     BITFIELD bIsUsingSpeechRecognition:1;
     class UOnlineGameInterfaceImpl* GameInterfaceImpl;
-    class UOnlineAuthInterfaceImpl* AuthInterfaceImpl;
     //## END PROPS OnlineSubsystemCommonImpl
 
-    virtual UBOOL IsPlayerInSession(FName SessionName,struct FUniqueNetId PlayerID);
-    DECLARE_FUNCTION(execIsPlayerInSession)
-    {
-        P_GET_NAME(SessionName);
-        P_GET_STRUCT(struct FUniqueNetId,PlayerID);
-        P_FINISH;
-        *(UBOOL*)Result=this->IsPlayerInSession(SessionName,PlayerID);
-    }
     FString eventGetPlayerNicknameFromIndex(INT UserIndex)
     {
         OnlineSubsystemCommonImpl_eventGetPlayerNicknameFromIndex_Parms Parms(EC_EventParm);
@@ -4319,7 +4310,6 @@ AUTOGENERATE_FUNCTION(UOnlinePlaylistManager,-1,execParsePlaylistPopulationData)
 AUTOGENERATE_FUNCTION(UOnlinePlaylistManager,-1,execFinalizePlaylistObjects);
 AUTOGENERATE_FUNCTION(UOnlinePlaylistManager,-1,execShouldRefreshPlaylists);
 AUTOGENERATE_FUNCTION(UOnlinePlaylistManager,-1,execDetermineFilesToDownload);
-AUTOGENERATE_FUNCTION(UOnlineSubsystemCommonImpl,-1,execIsPlayerInSession);
 AUTOGENERATE_FUNCTION(UPartyBeacon,-1,execDestroyBeacon);
 AUTOGENERATE_FUNCTION(UPartyBeaconClient,-1,execDestroyBeacon);
 AUTOGENERATE_FUNCTION(UPartyBeaconClient,-1,execCancelReservation);
@@ -4590,7 +4580,6 @@ FNativeFunctionLookup GIpDrvUOnlinePlaylistManagerNatives[] =
 
 FNativeFunctionLookup GIpDrvUOnlineSubsystemCommonImplNatives[] = 
 { 
-	MAP_NATIVE(UOnlineSubsystemCommonImpl, execIsPlayerInSession)
 	{NULL, NULL}
 };
 

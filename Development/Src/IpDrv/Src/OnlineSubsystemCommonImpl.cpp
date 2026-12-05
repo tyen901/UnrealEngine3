@@ -8,6 +8,9 @@
 
 IMPLEMENT_CLASS(UOnlineSubsystemCommonImpl);
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UOnlineSubsystemCommonImpl) == 0xac);
+#else
 /**
  * Determine if the player is registered in the specified session
  *
@@ -30,5 +33,7 @@ UBOOL UOnlineSubsystemCommonImpl::IsPlayerInSession(FName SessionName,FUniqueNet
 	}
 	return bResult;
 }
+
+#endif
 
 #endif	//#if WITH_UE3_NETWORKING

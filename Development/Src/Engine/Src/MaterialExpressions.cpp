@@ -17,13 +17,7 @@ namespace SubstanceAir
 #endif // WITH_SUBSTANCE_AIR
 
 IMPLEMENT_CLASS(UMaterialExpressionMeshEmitterDynamicParameter);
-IMPLEMENT_CLASS(UMaterialExpressionCrossProduct);
-IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
-IMPLEMENT_CLASS(UMaterialExpressionCosine);
-IMPLEMENT_CLASS(UMaterialExpressionFloor);
-IMPLEMENT_CLASS(UMaterialExpressionCeil);
 IMPLEMENT_CLASS(UMaterialExpressionFmod);
-IMPLEMENT_CLASS(UMaterialExpressionFrac);
 IMPLEMENT_CLASS(UMaterialExpressionDepthBiasBlend);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBoolParameter);
 IMPLEMENT_CLASS(UMaterialExpressionStaticBool);
@@ -33,23 +27,12 @@ IMPLEMENT_CLASS(UMaterialExpressionParticleMacroUV);
 IMPLEMENT_CLASS(UMaterialExpressionMeshSubUVBlend);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObjectParameter);
 IMPLEMENT_CLASS(UMaterialExpressionTextureObject);
-IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMovie);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMeshSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterMeshSubUVBlend);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterNormal);
-IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterSubUV);
 IMPLEMENT_CLASS(UMaterialExpressionTextureSampleParameterFlipbook);
-IMPLEMENT_CLASS(UMaterialExpressionFlipBookSample);
-IMPLEMENT_CLASS(UMaterialExpressionLensFlareIntensity);
-IMPLEMENT_CLASS(UMaterialExpressionLensFlareOcclusion);
-IMPLEMENT_CLASS(UMaterialExpressionLensFlareRadialDistance);
-IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
-IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
 IMPLEMENT_CLASS(UMaterialExpressionOcclusionPercentage);
 IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
-IMPLEMENT_CLASS(UMaterialExpressionFontSample);
-IMPLEMENT_CLASS(UMaterialExpressionFontSampleParameter);
-IMPLEMENT_CLASS(UMaterialExpressionWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionObjectWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionActorWorldPosition);
 IMPLEMENT_CLASS(UMaterialExpressionObjectRadius);
@@ -612,40 +595,8 @@ UBOOL UMaterialExpressionTextureSampleParameter::MatchesSearchQuery( const TCHAR
 	return Super::MatchesSearchQuery(SearchQuery);
 }
 
-/**
-* Textual description for this material expression
-*
-* @return	Caption text
-*/	
-FString UMaterialExpressionTextureSampleParameterMovie::GetCaption() const
-{
-	return FString::Printf( TEXT("ParamMovie '%s'"), *ParameterName.ToString() ); 
-}
 
-/**
-* Return true if the texture is a movie texture
-*
-* @return	true/false
-*/	
-UBOOL UMaterialExpressionTextureSampleParameterMovie::TextureIsValid( UTexture* InTexture )
-{
-	UBOOL Result=false;
-    if (InTexture)
-    {
-		Result = (InTexture->GetClass() == UTextureMovie::StaticClass());
-    }
-    return Result;
-}
 
-/**
-* Called when TextureIsValid==false
-*
-* @return	Descriptive error text
-*/	
-const TCHAR* UMaterialExpressionTextureSampleParameterMovie::GetRequirements()
-{
-    return TEXT("Requires TextureMovie");
-}
 
 /** 
  *	UMaterialExpressionTextureSampleParameterFlipbook 
@@ -908,127 +859,11 @@ FString UMaterialExpressionTextureSampleParameterMeshSubUVBlend::GetCaption() co
 	return TEXT("Parameter MeshSubUVBlend");
 }
 
-/** 
- *	UMaterialExpressionTextureSampleParameterSubUV
- */
-INT UMaterialExpressionTextureSampleParameterSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if (Texture == NULL)
-	{
-		return CompilerError(Compiler, GetRequirements());
-	}
 
-    if (Texture)
-    {
-        if (!TextureIsValid(Texture))
-        {
-            return CompilerError(Compiler, GetRequirements());
-        }
-    }
 
-	// Out	 = linear interpolate... using 2 sub-images of the texture
-	// A	 = RGB sample texture with TexCoord0
-	// B	 = RGB sample texture with TexCoord1
-	// Alpha = x component of TexCoord2
-	//
-	INT TextureCodeIndex = Compiler->TextureParameter(ParameterName, Texture);
 
-	INT TexSampleA = Compiler->TextureSample(TextureCodeIndex, Compiler->TextureCoordinate(0, FALSE, FALSE) );
-	INT TexSampleB = Compiler->TextureSample(TextureCodeIndex, Compiler->TextureCoordinate(1, FALSE, FALSE) );
 
-	INT LerpA = UnpackTexture(Compiler, TexSampleA, Texture, Texture->CompressionSettings);
-	INT LerpB = UnpackTexture(Compiler, TexSampleB, Texture, Texture->CompressionSettings);
 
-	return 
-		Compiler->Lerp(
-			LerpA, 
-			LerpB, 
-			// Lerp 'alpha' comes from the 3rd texture set...
-			Compiler->ComponentMask(
-				Compiler->TextureCoordinate(2, FALSE, FALSE), 
-				1, 0, 0, 0
-			)
-		);
-}
-
-FString UMaterialExpressionTextureSampleParameterSubUV::GetCaption() const
-{
-	return TEXT("Parameter SubUV");
-}
-
-UBOOL UMaterialExpressionTextureSampleParameterSubUV::TextureIsValid( UTexture* InTexture )
-{
-	return UMaterialExpressionTextureSampleParameter2D::TextureIsValid(InTexture);
-}
-
-const TCHAR* UMaterialExpressionTextureSampleParameterSubUV::GetRequirements()
-{
-	return UMaterialExpressionTextureSampleParameter2D::GetRequirements();
-}
-
-//
-//	UMaterialExpressionFlipBookSample
-//
-INT UMaterialExpressionFlipBookSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if (Texture)
-	{
-		if (!Texture->IsA(UTextureFlipBook::StaticClass()))
-		{
-			return Compiler->Errorf(TEXT("FlipBookSample> Texture is not a FlipBook"));
-		}
-
-		// Ensure the texture is loaded...
-		Texture->ConditionalPostLoad();
-
-		//                                 | Mul |
-		//	FlipBookScale-->CompMask(XY)-->|A    |----\      | Add |   |Sample|
-		//	TextureCoord(0)--------------->|B    |     \---->|A    |-->|Coord |
-		//	FlipBookOffset->CompMask(XY)-------------------->|B    |   |      |
-		// Out	 = sub-UV sample of the input texture
-		//
-		UTextureFlipBook* FlipBook = CastChecked<UTextureFlipBook>(Texture);
-
-		// Compile the texture itself
-		INT TextureCodeIndex	= Compiler->Texture(Texture);
-		// The scale is constant per texture, and we don't allow for parameterized flipbooks...
-		FVector Scale;
-		FlipBook->GetFlipBookScale(Scale);
-		INT FBScale = Compiler->Constant2(Scale.X, Scale.Y);
-		// The input coordinates are like any other texture-expression
-		INT TextureCoord = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
-		// Scale the UV
-		INT ScaledUV = Compiler->Mul(FBScale, TextureCoord);
-		// The offset is dynamic... we need an uniform expression parameter
-		INT FBOffset = Compiler->FlipBookOffset(FlipBook);
-		INT FBOffset_Masked = Compiler->ComponentMask(FBOffset,1,1,0,0);
-		// Apply the offset
-		INT FinalUV = Compiler->Add(ScaledUV, FBOffset_Masked);
-
-		INT ArgA = Compiler->TextureSample(
-			TextureCodeIndex, 
-			FinalUV
-			);
-
-		return UnpackTexture(Compiler, ArgA, Texture, Texture->CompressionSettings);
-	}
-	else
-	{
-		if (Desc.Len() > 0)
-		{
-			return Compiler->Errorf(TEXT("%s> Missing input texture"), *Desc);
-		}
-		else
-		{
-			return Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
-		}
-	}
-}
-
-FString UMaterialExpressionFlipBookSample::GetCaption() const
-{
-    return TEXT("FlipBook");
-}
 
 //
 // UMaterialExpressionMeshEmitterDynamicParameter
@@ -1043,149 +878,19 @@ FString UMaterialExpressionMeshEmitterDynamicParameter::GetCaption() const
 	return TEXT("MeshEmit DynParam");
 }
 
-//	UMaterialExpressionCrossProduct::Compile
-//
 
-INT UMaterialExpressionCrossProduct::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!A.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing CrossProduct input A"));
-	}
-	else if(!B.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing CrossProduct input B"));
-	}
-	else
-	{
-		INT Arg1 = A.Compile(Compiler);
-		INT Arg2 = B.Compile(Compiler);
-		return Compiler->Cross(
-			Arg1,
-			Arg2
-			);
-	}
-}
 
-//
-//	UMaterialExpressionCrossProduct::GetCaption
-//
 
-FString UMaterialExpressionCrossProduct::GetCaption() const
-{
-	return TEXT("Cross");
-}
 
-void UMaterialExpressionCrossProduct::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( A, OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
-}
 
-//
-//	UMaterialExpressionCameraWorldPosition::Compile
-//
 
-INT UMaterialExpressionCameraWorldPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->CameraWorldPosition();
-}
 
-//
-//	UMaterialExpressionCameraWorldPosition::GetCaption
-//
 
-FString UMaterialExpressionCameraWorldPosition::GetCaption() const
-{
-	return TEXT("Camera World Position");
-}
 
-//
-//	UMaterialExpressionCosine::Compile
-//
 
-INT UMaterialExpressionCosine::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Cosine input"));
-	}
 
-	return Compiler->Cosine(Compiler->Mul(Input.Compile(Compiler),Period > 0.0f ? Compiler->Constant(2.0f * (FLOAT)PI / Period) : 0));
-}
 
-void UMaterialExpressionCosine::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
 
-//
-//	UMaterialExpressionCosine::GetCaption
-//
-
-FString UMaterialExpressionCosine::GetCaption() const
-{
-	return TEXT("Cosine");
-}
-
-//
-//	UMaterialExpressionFloor::Compile
-//
-
-INT UMaterialExpressionFloor::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Floor input"));
-	}
-
-	return Compiler->Floor(Input.Compile(Compiler));
-}
-
-//
-//	UMaterialExpressionFloor::GetCaption
-//
-
-FString UMaterialExpressionFloor::GetCaption() const
-{
-	return TEXT("Floor");
-}
-
-void UMaterialExpressionFloor::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionCeil::Compile
-//
-
-INT UMaterialExpressionCeil::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Ceil input"));
-	}
-	return Compiler->Ceil(Input.Compile(Compiler));
-}
-
-void UMaterialExpressionCeil::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionCeil::GetCaption
-//
-
-FString UMaterialExpressionCeil::GetCaption() const
-{
-	return TEXT("Ceil");
-}
 
 //
 //	UMaterialExpressionFmod
@@ -1220,34 +925,8 @@ void UMaterialExpressionFmod::SwapReferenceTo(UMaterialExpression* OldExpression
 	SWAP_REFERENCE_TO( B, OldExpression, NewExpression );
 }
 
-//
-//	UMaterialExpressionFrac::Compile
-//
 
-INT UMaterialExpressionFrac::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	if(!Input.Expression)
-	{
-		return Compiler->Errorf(TEXT("Missing Frac input"));
-	}
 
-	return Compiler->Frac(Input.Compile(Compiler));
-}
-
-void UMaterialExpressionFrac::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-	SWAP_REFERENCE_TO( Input, OldExpression, NewExpression );
-}
-
-//
-//	UMaterialExpressionFrac::GetCaption
-//
-
-FString UMaterialExpressionFrac::GetCaption() const
-{
-	return TEXT("Frac");
-}
 
 ///////////////////////////////////////////////////////////
 // UMaterialExpressionDepthBiasBlend
@@ -1679,6 +1358,102 @@ UBOOL UMaterialExpressionDynamicParameter::MatchesSearchQuery( const TCHAR* Sear
 //	MaterialExpressionParticleSubUV
 //
 #if !UE3_RETAIL_TD
+INT UMaterialExpressionTextureSampleParameterSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (Texture == NULL)
+	{
+		return CompilerError(Compiler, GetRequirements());
+	}
+
+    if (Texture)
+    {
+        if (!TextureIsValid(Texture))
+        {
+            return CompilerError(Compiler, GetRequirements());
+        }
+    }
+
+	// Out	 = linear interpolate... using 2 sub-images of the texture
+	// A	 = RGB sample texture with TexCoord0
+	// B	 = RGB sample texture with TexCoord1
+	// Alpha = x component of TexCoord2
+	//
+	INT TextureCodeIndex = Compiler->TextureParameter(ParameterName, Texture);
+
+	INT TexSampleA = Compiler->TextureSample(TextureCodeIndex, Compiler->TextureCoordinate(0, FALSE, FALSE) );
+	INT TexSampleB = Compiler->TextureSample(TextureCodeIndex, Compiler->TextureCoordinate(1, FALSE, FALSE) );
+
+	INT LerpA = UnpackTexture(Compiler, TexSampleA, Texture, Texture->CompressionSettings);
+	INT LerpB = UnpackTexture(Compiler, TexSampleB, Texture, Texture->CompressionSettings);
+
+	return 
+		Compiler->Lerp(
+			LerpA, 
+			LerpB, 
+			// Lerp 'alpha' comes from the 3rd texture set...
+			Compiler->ComponentMask(
+				Compiler->TextureCoordinate(2, FALSE, FALSE), 
+				1, 0, 0, 0
+			)
+		);
+}
+
+INT UMaterialExpressionFlipBookSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (Texture)
+	{
+		if (!Texture->IsA(UTextureFlipBook::StaticClass()))
+		{
+			return Compiler->Errorf(TEXT("FlipBookSample> Texture is not a FlipBook"));
+		}
+
+		// Ensure the texture is loaded...
+		Texture->ConditionalPostLoad();
+
+		//                                 | Mul |
+		//	FlipBookScale-->CompMask(XY)-->|A    |----\      | Add |   |Sample|
+		//	TextureCoord(0)--------------->|B    |     \---->|A    |-->|Coord |
+		//	FlipBookOffset->CompMask(XY)-------------------->|B    |   |      |
+		// Out	 = sub-UV sample of the input texture
+		//
+		UTextureFlipBook* FlipBook = CastChecked<UTextureFlipBook>(Texture);
+
+		// Compile the texture itself
+		INT TextureCodeIndex	= Compiler->Texture(Texture);
+		// The scale is constant per texture, and we don't allow for parameterized flipbooks...
+		FVector Scale;
+		FlipBook->GetFlipBookScale(Scale);
+		INT FBScale = Compiler->Constant2(Scale.X, Scale.Y);
+		// The input coordinates are like any other texture-expression
+		INT TextureCoord = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+		// Scale the UV
+		INT ScaledUV = Compiler->Mul(FBScale, TextureCoord);
+		// The offset is dynamic... we need an uniform expression parameter
+		INT FBOffset = Compiler->FlipBookOffset(FlipBook);
+		INT FBOffset_Masked = Compiler->ComponentMask(FBOffset,1,1,0,0);
+		// Apply the offset
+		INT FinalUV = Compiler->Add(ScaledUV, FBOffset_Masked);
+
+		INT ArgA = Compiler->TextureSample(
+			TextureCodeIndex, 
+			FinalUV
+			);
+
+		return UnpackTexture(Compiler, ArgA, Texture, Texture->CompressionSettings);
+	}
+	else
+	{
+		if (Desc.Len() > 0)
+		{
+			return Compiler->Errorf(TEXT("%s> Missing input texture"), *Desc);
+		}
+		else
+		{
+			return Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
+		}
+	}
+}
+
 INT UMaterialExpressionParticleSubUV::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {
 	if (Texture)
@@ -1891,168 +1666,27 @@ FString UMaterialExpressionMeshSubUVBlend::GetCaption() const
 /**
  *	LensFlareIntensity
  */
-/**
- *	Compile this expression with the given compiler.
- *	
- *	@return	INT			The code index for this expression.
- */
-INT UMaterialExpressionLensFlareIntensity::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->LensFlareIntesity();
-}
 	
-/**
- *	Get the width required by this expression (in the material editor).
- *
- *	@return	INT			The width in pixels.
- */
-INT UMaterialExpressionLensFlareIntensity::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
 	
-/**
- *	Returns the text to display on the material expression (in the material editor).
- *
- *	@return	FString		The text to display.
- */
-FString UMaterialExpressionLensFlareIntensity::GetCaption() const
-{
-	return TEXT("LensFlare Intensity");
-}
 
 /**
  *	LensFlareOcclusion
  */
-/**
- *	Compile this expression with the given compiler.
- *	
- *	@return	INT			The code index for this expression.
- */
-INT UMaterialExpressionLensFlareOcclusion::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	// Use the new, common OcclusionPercentage function
-	return Compiler->OcclusionPercentage();
-}
 	
-/**
- *	Get the width required by this expression (in the material editor).
- *
- *	@return	INT			The width in pixels.
- */
-INT UMaterialExpressionLensFlareOcclusion::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
 	
-/**
- *	Returns the text to display on the material expression (in the material editor).
- *
- *	@return	FString		The text to display.
- */
-FString UMaterialExpressionLensFlareOcclusion::GetCaption() const
-{
-	return TEXT("LensFlare Occlusion");
-}
 
 /**
  *	LensFlareRadialDistance
  */
-/**
- *	Compile this expression with the given compiler.
- *	
- *	@return	INT			The code index for this expression.
- */
-INT UMaterialExpressionLensFlareRadialDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->LensFlareRadialDistance();
-}
 
-/**
- *	Get the width required by this expression (in the material editor).
- *
- *	@return	INT			The width in pixels.
- */
-INT UMaterialExpressionLensFlareRadialDistance::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
 
-/**
- *	Returns the text to display on the material expression (in the material editor).
- *
- *	@return	FString		The text to display.
- */
-FString UMaterialExpressionLensFlareRadialDistance::GetCaption() const
-{
-	return TEXT("LensFlare RadialDist");
-}
 
 /**
  *	LensFlareRayDistance
  */
-/**
- *	Compile this expression with the given compiler.
- *	
- *	@return	INT			The code index for this expression.
- */
-INT UMaterialExpressionLensFlareRayDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->LensFlareRayDistance();
-}
 	
-/**
- *	Get the width required by this expression (in the material editor).
- *
- *	@return	INT			The width in pixels.
- */
-INT UMaterialExpressionLensFlareRayDistance::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
 	
-/**
- *	Returns the text to display on the material expression (in the material editor).
- *
- *	@return	FString		The text to display.
- */
-FString UMaterialExpressionLensFlareRayDistance::GetCaption() const
-{
-	return TEXT("LensFlare RayDist");
-}	
 
-/**
- *	LensFlareSourceDistance
- */
-/**
- *	Compile this expression with the given compiler.
- *	
- *	@return	INT			The code index for this expression.
- */
-INT UMaterialExpressionLensFlareSourceDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->LensFlareSourceDistance();
-}	
-
-/**
- *	Get the width required by this expression (in the material editor).
- *
- *	@return	INT			The width in pixels.
- */
-INT UMaterialExpressionLensFlareSourceDistance::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-/**
- *	Returns the text to display on the material expression (in the material editor).
- *
- *	@return	FString		The text to display.
- */
-FString UMaterialExpressionLensFlareSourceDistance::GetCaption() const
-{
-	return TEXT("LensFlare SourceDist");
-}
 
 /**
  *	Occlusion Percentage expression
@@ -2151,273 +1785,15 @@ UBOOL UMaterialExpressionComment::MatchesSearchQuery( const TCHAR* SearchQuery )
  *
  * @param Compiler the compiler compiling this expression
  */
-/*-----------------------------------------------------------------------------
-UMaterialExpressionFontSample
------------------------------------------------------------------------------*/
 
-/** 
-* Generate the compiled material string for this expression
-* @param Compiler - shader material compiler
-* @return index to the new generated expression
-*/
-INT UMaterialExpressionFontSample::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT Result = -1;
-#if EXCEPTIONS_DISABLED
-	// if we can't throw the error below, attempt to thwart the error by using the default font
-	if( !Font )
-	{
-		debugf(TEXT("Using default font instead of real font!"));
-		Font = GEngine->GetMediumFont();
-		FontTexturePage = 0;
-	}
-	else if( !Font->Textures.IsValidIndex(FontTexturePage) )
-	{
-		debugf(TEXT("Invalid font page %d. Max allowed is %d"),FontTexturePage,Font->Textures.Num());
-		FontTexturePage = 0;
-	}
-#endif
-	if( Font )
-	{
-		if( Font->Textures.IsValidIndex(FontTexturePage) )
-		{
-			UTexture* Texture = Font->Textures(FontTexturePage);
-			if( !Texture )
-			{
-				debugf(TEXT("Invalid font texture. Using default texture"));
-				Texture = Texture = GWorld->GetWorldInfo()->DefaultTexture;
-			}
-			check(Texture);
-
-			INT TextureCodeIndex = Compiler->Texture(Texture);
-			INT ArgA = Compiler->TextureSample(
-				TextureCodeIndex,
-				Compiler->TextureCoordinate(0, FALSE, FALSE) 
-				);
-			INT ArgB = Compiler->Constant4(
-				Texture->UnpackMax[0] - Texture->UnpackMin[0],
-				Texture->UnpackMax[1] - Texture->UnpackMin[1],
-				Texture->UnpackMax[2] - Texture->UnpackMin[2],
-				Texture->UnpackMax[3] - Texture->UnpackMin[3]
-			);
-			INT ArgC =  Compiler->Constant4(
-				Texture->UnpackMin[0],
-				Texture->UnpackMin[1],
-				Texture->UnpackMin[2],
-				Texture->UnpackMin[3]
-			);
-			Result = Compiler->Add(Compiler->Mul(ArgA, ArgB), ArgC);
-		}
-		else
-		{
-			Result = CompilerError(Compiler, *FString::Printf(TEXT("Invalid font page %d. Max allowed is %d"),FontTexturePage,Font->Textures.Num()));
-		}		
-	}
-	else
-	{
-		Result = CompilerError(Compiler, TEXT("Missing input Font"));
-	}
-	return Result;
-}
-
-/**
-* Width of the thumbnail for this expression int he material editor
-* @return size in pixels
-*/
-INT UMaterialExpressionFontSample::GetWidth() const
-{
-	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
-}
-
-/**
-* Caption description for this expression
-* @return string caption
-*/
-FString UMaterialExpressionFontSample::GetCaption() const
-{
-	return TEXT("Font Sample");
-}
-
-/**
-* MatchesSearchQuery: Check this expression to see if it matches the search query
-* @param SearchQuery - User's search query (never blank)
-* @return TRUE if the expression matches the search query
-*/
-UBOOL UMaterialExpressionFontSample::MatchesSearchQuery( const TCHAR* SearchQuery )
-{
-	if( Font!=NULL && Font->GetName().InStr(SearchQuery, FALSE, TRUE) != -1 )
-	{
-		return TRUE;
-	}
-
-	return Super::MatchesSearchQuery(SearchQuery);
-}
-
-/*-----------------------------------------------------------------------------
-UMaterialExpressionFontSampleParameter
------------------------------------------------------------------------------*/
-
-/** 
-* Generate the compiled material string for this expression
-* @param Compiler - shader material compiler
-* @return index to the new generated expression
-*/
-INT UMaterialExpressionFontSampleParameter::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	INT Result = -1;
-	if( !ParameterName.IsValid() || 
-		ParameterName.GetIndex() == NAME_None || 
-		!Font ||
-		!Font->Textures.IsValidIndex(FontTexturePage) )
-	{
-		Result = UMaterialExpressionFontSample::Compile(Compiler, OutputIndex);
-	}
-	else 
-	{
-		UTexture* Texture = Font->Textures(FontTexturePage);
-		if( !Texture )
-		{
-			debugf(TEXT("Invalid font texture. Using default texture"));
-			Texture = Texture = GWorld->GetWorldInfo()->DefaultTexture;
-		}
-		check(Texture);
-		INT TextureCodeIndex = Compiler->TextureParameter(ParameterName,Texture);
-		INT ArgA = Compiler->TextureSample(
-			TextureCodeIndex,
-			Compiler->TextureCoordinate(0, FALSE, FALSE) 
-			);
-		INT ArgB = Compiler->Constant4(
-			Texture->UnpackMax[0] - Texture->UnpackMin[0],
-			Texture->UnpackMax[1] - Texture->UnpackMin[1],
-			Texture->UnpackMax[2] - Texture->UnpackMin[2],
-			Texture->UnpackMax[3] - Texture->UnpackMin[3]
-		);
-		INT ArgC =  Compiler->Constant4(
-			Texture->UnpackMin[0],
-			Texture->UnpackMin[1],
-			Texture->UnpackMin[2],
-			Texture->UnpackMin[3]
-		);
-		Result = Compiler->Add(Compiler->Mul(ArgA, ArgB), ArgC);
-	}
-	return Result;
-}
-
-/**
-* Caption description for this expression
-* @return string caption
-*/
-FString UMaterialExpressionFontSampleParameter::GetCaption() const
-{
-	return FString::Printf( TEXT("FontParam '%s'"), *ParameterName.ToString() ); 
-}
-
-/**
-*	Sets the default Font if none is set
-*/
-void UMaterialExpressionFontSampleParameter::SetDefaultFont()
-{
-	GEngine->GetMediumFont();
-}
-
-/** 
-* Generates a GUID for this expression if one doesn't already exist. 
-*
-* @param bForceGeneration	Whether we should generate a GUID even if it is already valid.
-*/
-void UMaterialExpressionFontSampleParameter::ConditionallyGenerateGUID(UBOOL bForceGeneration)
-{
-	// If we are in the editor, and we don't have a valid GUID yet, generate one.
-	if(GIsEditor && !GIsGame)
-	{
-		if(bForceGeneration || ExpressionGUID.IsValid()==FALSE)
-		{
-			ExpressionGUID = appCreateGuid();
-			MarkPackageDirty();
-		}
-	}
-}
-
-/** Tries to generate a GUID. */
-void UMaterialExpressionFontSampleParameter::PostLoad()
-{
-	Super::PostLoad();
-
-	ConditionallyGenerateGUID(FALSE);
-}
-
-/** Tries to generate a GUID. */
-void UMaterialExpressionFontSampleParameter::PostDuplicate()
-{
-	Super::PostDuplicate();
-
-	// We do not force a guid regen here because this function is used when the Material Editor makes a copy of a material to edit.
-	// If we forced a GUID regen, it would cause all of the guids for a material to change everytime a material was edited.
-	ConditionallyGenerateGUID(FALSE);
-}
-
-/** Tries to generate a GUID. */
-void UMaterialExpressionFontSampleParameter::PostEditImport()
-{
-	Super::PostEditImport();
-
-	ConditionallyGenerateGUID(TRUE);
-}
-
-/**
-* MatchesSearchQuery: Check this expression to see if it matches the search query
-* @param SearchQuery - User's search query (never blank)
-* @return TRUE if the expression matches the search query
-*/
-UBOOL UMaterialExpressionFontSampleParameter::MatchesSearchQuery( const TCHAR* SearchQuery )
-{
-	if( ParameterName.ToString().InStr(SearchQuery, FALSE, TRUE) != -1 )
-	{
-		return TRUE;
-	}
-
-	return Super::MatchesSearchQuery(SearchQuery);
-}
-
-void UMaterialExpressionFontSampleParameter::GetAllParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
-{
-	INT CurrentSize = OutParameterNames.Num();
-	OutParameterNames.AddUniqueItem(ParameterName);
-
-	if(CurrentSize != OutParameterNames.Num())
-	{
-		OutParameterIds.AddItem(ExpressionGUID);
-	}
-}
 
 
 ///////////////////////////////////////////////////////////////////////////////
 // UMaterialExpressionWorldPosition
 ///////////////////////////////////////////////////////////////////////////////
 
-/**
-* Create the shader code chunk for accessing world position
-*
-* @param	Compiler - Material compiler that knows how to handle this expression
-* @return	Index to the new FMaterialCompiler::CodeChunk entry for this expression
-*/	
-INT UMaterialExpressionWorldPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
-{
-	return Compiler->WorldPosition();
-}
 
-/**
-* Text description of this expression
-*/
-FString UMaterialExpressionWorldPosition::GetCaption() const
-{
-	return TEXT("World Position");
-}
 
-void UMaterialExpressionWorldPosition::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
-{
-	Super::SwapReferenceTo( OldExpression, NewExpression );
-}
 
 
 ///////////////////////////////////////////////////////////////////////////////

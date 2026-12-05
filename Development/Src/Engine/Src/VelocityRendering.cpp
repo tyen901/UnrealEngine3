@@ -892,6 +892,7 @@ void FSceneRenderer::RenderVelocities(UINT DPGIndex)
 				RHISetDepthState(TStaticDepthState<TRUE,CF_LessEqual>::GetRHI());
 			}
 
+#if !UE3_RETAIL_TD
 			if (Scene->RadialBlurInfos.Num() > 0)
 			{
 				SCOPED_DRAW_EVENT(EventRadialBlurVelocities)(DEC_SCENE_ITEMS,TEXT("RadialBlur"));				
@@ -928,6 +929,7 @@ void FSceneRenderer::RenderVelocities(UINT DPGIndex)
 				// restore to default depth test
 				RHISetDepthState(TStaticDepthState<TRUE,CF_LessEqual>::GetRHI());
 			}
+#endif
 
 			// restore any color write state changes
 			RHISetColorWriteMask(CW_RGBA);

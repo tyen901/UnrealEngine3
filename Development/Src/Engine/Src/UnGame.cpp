@@ -489,13 +489,13 @@ void UGameEngine::PreExit()
 	// Stop tracking, automatically flushes.
 	NETWORK_PROFILER(GNetworkProfiler.EnableTracking(FALSE));
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	if (OnlineSubsystem)
 	{
 		// Let the online subsystem clean up any resources and finish any async tasks
 		OnlineSubsystem->eventExit();
 	}
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	// Let LocalPlayers know of exit
 	for (FLocalPlayerIterator It(this); It; ++It)
 	{
@@ -854,6 +854,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand(&Str, TEXT("DISCONNECT")) )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Give notification to script, and allow script to block if it needs to do cleanup first
 		UBOOL bBlock = FALSE;
 
@@ -867,7 +868,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		if (bBlock)
 			return TRUE;
-
+#endif
 
 		// Remove ?Listen parameter, if it exists
 		LastURL.RemoveOption(TEXT("Listen"));
@@ -951,6 +952,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		DumpMemoryChart();
 #endif // DO_CHARTING
 
+#if !UE3_RETAIL_TD
 		if( ( FString(appCmdLine()).InStr( TEXT( "DoingASentinelRun=1" ), FALSE, TRUE ) != INDEX_NONE ) 
 			|| ( FString(appCmdLine()).InStr( TEXT( "gDASR=1" ), FALSE, TRUE ) != INDEX_NONE )
 			|| ( GSentinelRunID != -1 )
@@ -964,6 +966,7 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			//warnf( TEXT("%s"), *EndRun );
 			GTaskPerfMemDatabase->SendExecCommand( *EndRun );
 		}
+#endif
 
 #if !CONSOLE && defined(_MSC_VER)
 		if ( GDebugger != NULL )
@@ -4050,6 +4053,16 @@ void UGameEngine::execHasSecondaryScreenActive( FFrame& Stack, RESULT_DECL )
  */
 void UGameEngine::InitOnlineSubsystem(void)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (OnlineSubsystemClass)
+	{
+		OnlineSubsystem = ConstructObject<UOnlineSubsystem>(OnlineSubsystemClass);
+		if (OnlineSubsystem && !OnlineSubsystem->eventInit())
+		{
+			OnlineSubsystem = NULL;
+		}
+	}
+#else
 	// Don't create this in editor at all
 	if (GIsPlayInEditorWorld == FALSE &&
 		GIsEditor == FALSE &&
@@ -4095,6 +4108,7 @@ void UGameEngine::InitOnlineSubsystem(void)
 		}
 #endif //DEDICATED_SERVER
 	}
+#endif
 }
 
 /**

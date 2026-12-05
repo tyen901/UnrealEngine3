@@ -11,6 +11,38 @@ UTextureMovie
 
 IMPLEMENT_CLASS(UTextureMovie);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(UTextureMovie) == 0x104);
+
+namespace
+{
+	const Native* FindTextureMovieNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intUTextureMovieexecStop"), static_cast<Native>(&UTextureMovie::execStop) },
+			{ TEXT("intUTextureMovieexecPause"), static_cast<Native>(&UTextureMovie::execPause) },
+			{ TEXT("intUTextureMovieexecPlay"), static_cast<Native>(&UTextureMovie::execPlay) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailTextureMovieRegistrant(INT& Lookup)
+{
+	UTextureMovie::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTextureMovieNative);
+}
+#endif
+
 namespace
 {
 	void PlayFirstMovieFrame(UCodecMovie* Decoder)

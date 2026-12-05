@@ -270,7 +270,9 @@ IMPLEMENT_CLASS(ACullDistanceVolume);
 IMPLEMENT_CLASS(AEmitterPool);
 IMPLEMENT_CLASS(ASkyLight);
 IMPLEMENT_CLASS(ASkyLightToggleable);
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AAutoTestManager);
+#endif
 IMPLEMENT_CLASS(UEditorLinkSelectionInterface);
 IMPLEMENT_CLASS(UInterface_Speaker);
 IMPLEMENT_CLASS(UAICommandBase);
@@ -4163,6 +4165,7 @@ UBOOL AProjectile::IgnoreBlockingBy( const AActor *Other ) const
 	return ( !bBlockedByInstigator && Other == Instigator );
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** 
   *  Static to dynamic meshes don't block pawns or projectiles
   */
@@ -4170,6 +4173,7 @@ UBOOL AKActorFromStatic::IgnoreBlockingBy( const AActor *Other ) const
 {
 	return (Other->GetAPawn() != NULL);
 }
+#endif
 
 #if WITH_EDITOR || UE3_RETAIL_TD
 void APawn::EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown)

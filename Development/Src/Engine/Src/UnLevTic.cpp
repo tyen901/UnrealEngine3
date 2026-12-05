@@ -612,28 +612,6 @@ UBOOL APlayerController::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 	return 1;
 }
 
-/*-----------------------------------------------------------------------------
-	Network client tick.
------------------------------------------------------------------------------*/
-
-void UWorld::TickNetClient( FLOAT DeltaSeconds )
-{
-	if( NetDriver->ServerConnection->State==USOCK_Open )
-	{
-		// Don't replicate any properties from client to server.
-	}
-	else if( NetDriver->ServerConnection->State==USOCK_Closed )
-	{
-		// don't throw errors for this connection if we have started a new one
-		UGameEngine* GameEngine = Cast<UGameEngine>(GEngine);
-		if (GameEngine == NULL || GameEngine->GPendingLevel == NULL)
-		{
-			// ask local player to display connection lost message
-			GEngine->SetProgress(PMT_ConnectionFailure, LocalizeError(TEXT("ConnectionFailed_Title"), TEXT("Engine")), LocalizeError(TEXT("ConnectionFailed"), TEXT("Engine")));
-		}
-	}
-}
-
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /**
  * Tick host migration process.
@@ -737,67 +715,9 @@ void UWorld::TickHostMigration(FLOAT DeltaSeconds)
 	Network server ticking individual client.
 -----------------------------------------------------------------------------*/
 
-UBOOL AProjectile::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
-{
-	if ((SrcLocation - Location).SizeSquared() > NetCullDistanceSquared)
-	{
-		return FALSE;
-	}
-
-	return Super::IsNetRelevantFor(RealViewer, Viewer, SrcLocation);
-}
-
-UBOOL APlayerController::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
-{
-	return ( this==RealViewer );
-}
-
-UBOOL AVehicle::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
-{
-	if ( bAlwaysRelevant )
-		return TRUE;
-	if ( (NetRelevancyTime == GWorld->GetTimeSeconds()) && (RealViewer == LastRealViewer) && (Viewer == LastViewer) )
-		return bCachedRelevant;
-	if( IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator
-		|| IsBasedOn(Viewer) || (Viewer && Viewer->IsBasedOn(this))  || RealViewer->bReplicateAllPawns 
-		|| (Controller && ((Location - Viewer->Location).SizeSquared() < AlwaysRelevantDistanceSquared)) || HasAudibleAmbientSound(SrcLocation) )
-		return CacheNetRelevancy(TRUE,RealViewer,Viewer);
-	else if( (bHidden || bOnlyOwnerSee) && !bBlockActors )
-		return CacheNetRelevancy(FALSE,RealViewer,Viewer);
-	else
-	{
-#ifdef USE_DISTANCE_FOG_OCCLUSION
-		// check distance fog
-		if ( RealViewer->BeyondFogDistance(SrcLocation, Location) )
-			return CacheNetRelevancy(false,RealViewer,Viewer);
+#if !UE3_RETAIL_TD
+#include "UnNetworkRelevance.inl"
 #endif
-		if ( !CylinderComponent )
-		{
-			return CacheNetRelevancy(true,RealViewer,Viewer);
-		}
-		// check Location and collision bounds
-		FCheckResult Hit(1.f);
-		if ( GWorld->SingleLineCheck( Hit, this, Location + FVector(0.f,0.f,CylinderComponent->CollisionHeight), SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
-			|| GWorld->SingleLineCheck( Hit, this, Location, SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
-			 || IsRelevantThroughPortals(RealViewer) )
-		{
-			return CacheNetRelevancy(TRUE,RealViewer,Viewer);
-		}
-		if ( bDoExtraNetRelevancyTraces )
-		{
-			// check at corner points as well before failing
-			FVector Y = ((Location - SrcLocation) ^ FVector(0.f, 0.f, 1.f)).SafeNormal();
-
-			// randomize point somewhat so stopped vehicle can't worst case stay not relevant
-			if ( GWorld->SingleLineCheck( Hit, this, Location + Y*(0.5f + 0.5*appFrand())*CylinderComponent->CollisionRadius + FVector(0.f,0.f,CylinderComponent->CollisionHeight), SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f))
-				|| GWorld->SingleLineCheck( Hit, this, Location - Y*(0.5f + 0.5*appFrand())*CylinderComponent->CollisionRadius + FVector(0.f,0.f,CylinderComponent->CollisionHeight), SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f)) )
-			{
-				return CacheNetRelevancy(TRUE,RealViewer,Viewer);
-			}
-		}				
-		return CacheNetRelevancy(FALSE,RealViewer,Viewer);
-	}
-}
 
 /**
  * Process as many clients as allowed given Engine.NetClientTicksPerSecond, first building a list of actors to consider for relevancy checking,

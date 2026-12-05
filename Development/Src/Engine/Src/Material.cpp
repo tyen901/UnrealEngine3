@@ -753,6 +753,7 @@ void UMaterial::GetAllStaticComponentMaskParameterNames(TArray<FName> &OutParame
 	GetAllParameterNames<UMaterialExpressionStaticComponentMaskParameter>(OutParameterNames, OutParameterIds);
 }
 
+#if !UE3_RETAIL_TD
 void UMaterial::GetAllNormalParameterNames(TArray<FName> &OutParameterNames, TArray<FGuid> &OutParameterIds)
 {
 	OutParameterNames.Empty();
@@ -768,6 +769,7 @@ void UMaterial::GetAllTerrainLayerWeightParameterNames(TArray<FName> &OutParamet
 	GetAllParameterNames<UMaterialExpressionTerrainLayerSwitch>(OutParameterNames, OutParameterIds);
 	GetAllParameterNames<UMaterialExpressionLandscapeLayerBlend>(OutParameterNames, OutParameterIds);
 }
+#endif
 
 
 /**

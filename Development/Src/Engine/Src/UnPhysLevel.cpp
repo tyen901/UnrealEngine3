@@ -2376,13 +2376,17 @@ static void StatRBPhysScene(FRBPhysScene* Scene)
 
 /** Exposes ticking of physics-engine scene outside Engine. */
 #if !UE3_GENERIC_EDITOR
+#if UE3_RETAIL_NATIVE_LOOKUP
+void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime, FLOAT TimeStep, UBOOL bFixedTimeStep)
+#else
 void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
+#endif
 {
 #if WITH_NOVODEX
 	SCOPE_CYCLE_COUNTER(STAT_RBTotalDynamicsTime);
 
 
-#if SUPPORT_DOUBLE_BUFFERING
+#if SUPPORT_DOUBLE_BUFFERING || UE3_RETAIL_NATIVE_LOOKUP
 	// put this here to make sure it is called from all codepaths (game, PhAT, ...)
 	if (Scene->UsingBufferedScene)
 	{
@@ -2390,13 +2394,16 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 	}
 	#endif
 
-#if STATS && !FINAL_RELEASE
+#if (STATS && !FINAL_RELEASE) || UE3_RETAIL_NATIVE_LOOKUP
 	// Render debug info.
 	if(Scene->UsingBufferedScene)
 	{
 		Scene->AddNovodexDebugLines(GWorld->LineBatcher);
 	}
 
+#endif
+
+#if STATS && !FINAL_RELEASE
 	if( GStatManager.GetGroup(STATGROUP_Physics)->bShowGroup ||
 		GStatManager.GetGroup(STATGROUP_PhysicsCloth)->bShowGroup ||
 		GStatManager.GetGroup(STATGROUP_PhysicsFluid)->bShowGroup ||
@@ -2423,7 +2430,7 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 #endif
 
 #if UE3_RETAIL_NATIVE_LOOKUP
-	const FLOAT UseDelta = ::Min(DeltaTime, Info->MaxPhysicsDeltaTime);
+	const FLOAT UseDelta = DeltaTime;
 #else
 	FLOAT UseDelta;
 	if(Info->bPhysicsIgnoreDeltaTime)
@@ -2442,19 +2449,23 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 	}
 
 #endif
-	FLOAT MaxSubstep = PrimaryTiming.TimeStep;
 #if UE3_RETAIL_NATIVE_LOOKUP
+	FLOAT MaxSubstep = TimeStep;
 	const INT MaxSubsteps = PrimaryTiming.MaxSubSteps;
+	const UBOOL bUseFixedTimestep = bFixedTimeStep;
 #else
-	INT MaxSubsteps = ::Min(PrimaryTiming.MaxSubSteps, Info->MaxPhysicsSubsteps);
+	FLOAT MaxSubstep = PrimaryTiming.TimeStep;
+	const INT MaxSubsteps = ::Min(PrimaryTiming.MaxSubSteps, Info->MaxPhysicsSubsteps);
+	const UBOOL bUseFixedTimestep = PrimaryTiming.bFixedTimeStep;
 #endif
-	UBOOL bUseFixedTimestep = PrimaryTiming.bFixedTimeStep;
 
 	INT NumSubSteps;
 	if(bUseFixedTimestep)
 	{
 		NumSubSteps = MaxSubsteps;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		MaxSubstep *= Info->TimeDilation;
+#endif
 	}
 	else
 	{
@@ -2562,7 +2573,7 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 			if(ScenePair->SoftBodyCompartment && ScenePair->SoftBodyCompartment != ScenePair->ClothCompartment)
 			{
 #if UE3_RETAIL_NATIVE_LOOKUP
-				const auto& Timing = SceneTiming.CompartmentTimingSoftBody;
+				const auto& Timing = SceneTiming.CompartmentTimingCloth;
 				const INT MaxAllowedIters = Timing.MaxSubSteps;
 #else
 				const auto& Timing = SceneProperties.CompartmentSoftBody;

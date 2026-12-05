@@ -13,6 +13,47 @@
 
 #include "TessellationRendering.h"
 
+/** 
+ *	Utility for finding the chunk that a particular vertex is in.
+ */
+void FStaticLODModel::GetChunkAndSkinType(INT InVertIndex, INT& OutChunkIndex, INT& OutVertIndex, UBOOL& bOutSoftVert) const
+{
+	OutChunkIndex = 0;
+	OutVertIndex = 0;
+	bOutSoftVert = FALSE;
+
+	INT VertCount = 0;
+
+	// Iterate over each chunk
+	for(INT ChunkCount = 0; ChunkCount < Chunks.Num(); ChunkCount++)
+	{
+		const FSkelMeshChunk& Chunk = Chunks(ChunkCount);
+		OutChunkIndex = ChunkCount;
+
+		// Is it in Rigid vertex range?
+		if(InVertIndex < VertCount + Chunk.GetNumRigidVertices())
+		{
+			OutVertIndex = InVertIndex - VertCount;
+			bOutSoftVert = FALSE;
+			return;
+		}
+		VertCount += Chunk.GetNumRigidVertices();
+
+		// Is it in Soft vertex range?
+		if(InVertIndex < VertCount + Chunk.GetNumSoftVertices())
+		{
+			OutVertIndex = InVertIndex - VertCount;
+			bOutSoftVert = TRUE;
+			return;
+		}
+		VertCount += Chunk.GetNumSoftVertices();
+	}
+
+	// InVertIndex should always be in some chunk!
+	//check(FALSE);
+	return;
+}
+
 // Find the most dominant bone for each vertex
 static INT GetDominantBoneIndex(FSoftSkinVertex* SoftVert)
 {
@@ -336,6 +377,7 @@ FStaticLODModel& USkeletalMesh::PreModifyMesh()
 
 #endif // #if WITH_EDITOR
 
+#if !UE3_RETAIL_TD
 void USkeletalMesh::GenerateClothMovementScale()
 {
 	if(ClothMovementScaleGenMode == ECMDM_DistToFixedVert)
@@ -493,6 +535,7 @@ void USkeletalMesh::GenerateClothMovementScaleFromBoneWeight()
 		}
 	}
 }
+#endif
 
 /** Uses the ClothBones array to analyze the graphics mesh and generate informaton needed to construct simulation mesh (ClothToGraphicsVertMap etc). */
 void USkeletalMesh::BuildClothMapping()
@@ -659,8 +702,9 @@ void USkeletalMesh::BuildClothMapping()
 		}
 	}
 
-	// Now we update the 'dist to fixed vert' info, based on whatever method is chosen
+#if !UE3_RETAIL_TD
 	GenerateClothMovementScale();
+#endif
 
 	// Check Welding map, if it's the identity then we don't need it at all
 	// If it's not the identity then it means that the domain is bigger than range and thus the last value can't be the size of the domain
@@ -736,7 +780,11 @@ void USkeletalMesh::BuildClothMapping()
 /* Build a mapping from a set of 3 indices(a triangle) to the location in the index buffer */
 void USkeletalMesh::BuildClothTornTriMap()
 {
-	if( (!bEnableClothTearing && !bEnableValidBounds) || (ClothTornTriMap.Num() != 0) || (ClothWeldingMap.Num() != 0) )
+	UBOOL bNeedsTornTriMap = bEnableClothTearing;
+#if !UE3_RETAIL_TD
+	bNeedsTornTriMap |= bEnableValidBounds;
+#endif
+	if (!bNeedsTornTriMap || ClothTornTriMap.Num() || ClothWeldingMap.Num())
 	{
 		return;
 	}
@@ -935,13 +983,15 @@ NxClothMesh* USkeletalMesh::GetClothMeshForScale(FLOAT InScale)
 		Desc.triangleStrideBytes = 3*sizeof(INT);
 	}
 	
-	//Create a vert flag array to mark tearable verts
+#if !UE3_RETAIL_TD
 	TArray<INT> ClothVertFlags;
+#endif
 
 	if(bEnableClothTearing && (ClothWeldingMap.Num() == 0))
 	{	
 		Desc.flags |= NX_CLOTH_MESH_TEARABLE;
 
+#if !UE3_RETAIL_TD
 		bool bTearableBonesFound = false;
 
 		//Size to the number of verts
@@ -967,10 +1017,12 @@ NxClothMesh* USkeletalMesh::GetClothMeshForScale(FLOAT InScale)
 			Desc.vertexFlagStrideBytes = sizeof(NxU32);
 			Desc.vertexFlags = ClothVertFlags.GetData();
 		}
+#endif
 	}
 
-	// Set number if simpler meshes to generate for sim
+#if !UE3_RETAIL_TD
 	Desc.numHierarchyLevels = Max(ClothHierarchyLevels, 0);
+#endif
 
 	// Cook mesh
 	TArray<BYTE> TempData;

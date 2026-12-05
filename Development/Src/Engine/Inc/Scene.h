@@ -1695,6 +1695,7 @@ public:
 	/** Accesses wind parameters.  XYZ will contain wind direction * Strength, W contains wind speed. */
 	virtual FVector4 GetWindParameters(const FVector& Position) const = 0;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Creates a unique radial blur proxy for the given component and adds it to the scene.
 	 *
@@ -1707,6 +1708,7 @@ public:
 	 * @param RadialBlurComponent - component being added to the scene
 	 */
 	virtual void RemoveRadialBlur(class URadialBlurComponent* RadialBlurComponent) = 0;
+#endif
 
 	/**
 	 * Release this scene and remove it from the rendering thread
@@ -1835,8 +1837,10 @@ public:
 	virtual void RemoveWindSource(UWindDirectionalSourceComponent*) {}
 	virtual const TArray<FWindSourceSceneProxy*>& GetWindSources_RenderThread() const;
 	virtual FVector4 GetWindParameters(const FVector& Position) const;
+#if !UE3_RETAIL_TD
 	virtual void AddRadialBlur(URadialBlurComponent*) {}
 	virtual void RemoveRadialBlur(URadialBlurComponent*) {}
+#endif
 	virtual void Release();
 	virtual void GetRelevantLights(UPrimitiveComponent* Primitive, TArray<const ULightComponent*>* RelevantLights) const;
 	virtual UBOOL AllowAudioPlayback();

@@ -1000,7 +1000,9 @@ SIZE_T FScene::GetSizeBytes() const
 #endif
 		+ LightEnvironments.GetAllocatedSize()
 		+ ShadowGroups.GetAllocatedSize()
+#if !UE3_RETAIL_TD
 		+ RadialBlurInfos.GetAllocatedSize()
+#endif
 		+ CachedPreshadows.GetAllocatedSize()
 #if !UE3_RETAIL_TD
 		+ LightOctree.GetSizeBytes()
@@ -2588,6 +2590,7 @@ void FScene::DumpLightIteractions( FOutputDevice& Ar ) const
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Creates a unique radial blur proxy for the given component and adds it to the scene.
  *
@@ -2640,6 +2643,7 @@ void FScene::RemoveRadialBlur(URadialBlurComponent* RadialBlurComponent)
 		});
 	}
 }
+#endif
 
 /**
  * Exports the scene.
@@ -2699,8 +2703,10 @@ public:
 		return NullWindSources;
 	}
 	virtual FVector4 GetWindParameters(const FVector& Position) const { return FVector4(0,0,1,0); }
+#if !UE3_RETAIL_TD
 	virtual void AddRadialBlur(class URadialBlurComponent* RadialBlurComponent) {}
 	virtual void RemoveRadialBlur(class URadialBlurComponent* RadialBlurComponent) {}
+#endif
 
 	virtual void Release(){}
 

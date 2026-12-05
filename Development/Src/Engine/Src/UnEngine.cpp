@@ -2501,7 +2501,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("Device Push Notification Token:"));
 		Ar.Logf(TEXT("       %s"), *DevicePushNotificationToken);
 	}
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("QUERYPERFDB")) )
 	{
 		// Check whether we have an active DB connection for perf tracking and try to use it if we do.

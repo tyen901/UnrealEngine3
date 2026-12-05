@@ -1730,11 +1730,11 @@ void USkeletalMeshComponent::GetStreamingTextureInfo(TArray<FStreamingTexturePri
 {
 	if( SkeletalMesh )
 	{
-		FLOAT LocalTexelFactor = SkeletalMesh->GetStreamingTextureFactor(0);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-		LocalTexelFactor *= StreamingDistanceMultiplier;
+#if UE3_RETAIL_TD
+		const FLOAT WorldTexelFactor = BIG_NUMBER;
+#else
+		const FLOAT WorldTexelFactor = SkeletalMesh->GetStreamingTextureFactor(0) * StreamingDistanceMultiplier * LocalToWorld.GetMaximumAxisScale();
 #endif
-		const FLOAT WorldTexelFactor = LocalTexelFactor * LocalToWorld.GetMaximumAxisScale();
 		const INT NumMaterials = Max(SkeletalMesh->Materials.Num(), Materials.Num());
 		for( INT MatIndex = 0; MatIndex < NumMaterials; MatIndex++ )
 		{

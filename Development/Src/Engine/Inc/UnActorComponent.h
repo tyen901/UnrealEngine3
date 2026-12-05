@@ -1799,6 +1799,7 @@ private:
 	UBOOL bIsPointSource;
 };
 
+#if !UE3_RETAIL_TD
 /** Represents the scene render data for a URadialBlurComponent */
 class FRadialBlurSceneProxy
 {
@@ -1876,3 +1877,4 @@ public:
 	 */
 	FLOAT CalcBlurScale(const class FSceneView* View) const;
 };
+#endif

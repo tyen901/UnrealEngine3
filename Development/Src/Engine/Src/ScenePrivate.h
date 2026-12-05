@@ -1098,8 +1098,10 @@ public:
 	/** The shadow groups in the scene.  The map key is the shadow group's parent primitive. */
 	TMap<const UPrimitiveComponent*,FShadowGroupSceneInfo> ShadowGroups;
 
+#if !UE3_RETAIL_TD
 	/** The radial blur proxies created for the scene mapped to their components */
 	TMap<const class URadialBlurComponent*, FRadialBlurSceneProxy*> RadialBlurInfos;
+#endif
 
 	/** Precomputed visibility data for the scene. */
 	const FPrecomputedVisibilityHandler* PrecomputedVisibilityHandler;
@@ -1200,6 +1202,7 @@ public:
 	virtual FVector4 GetWindParameters(const FVector& Position) const;
 	virtual void DumpLightIteractions( FOutputDevice& Ar ) const;
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Creates a unique radial blur proxy for the given component and adds it to the scene.
 	 *
@@ -1212,6 +1215,7 @@ public:
 	 * @param RadialBlurComponent - component being added to the scene
 	 */
 	virtual void RemoveRadialBlur(class URadialBlurComponent* RadialBlurComponent);
+#endif
 
 	/**
 	 * Adds a default FFogVolumeConstantDensitySceneInfo to UPrimitiveComponent pair to the Scene's FogVolumes map.

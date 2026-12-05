@@ -1761,6 +1761,7 @@ static void SwitchToScriptCompilationMode()
 }
 #endif	//#if !CONSOLE
 
+#if UDK
 /** Ensures the hardware survey thread is shutdown. Waits up to 30 seconds from application start for it to finish before killing it. */
 void ShutdownHardwareSurveyThread()
 {
@@ -1801,6 +1802,8 @@ void ShutdownHardwareSurveyThread()
 		}
 	}
 }
+
+#endif // UDK
 
 /* 
  *   Iterate over all objects considered part of the root to setup GC optimizations
@@ -2317,6 +2320,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	appRequestExit(FALSE);
 #endif
 
+#if !UE3_RETAIL_TD
 	// Create the object used to track task performance and report the data to a database. This relies on GConfig already being initialized, which
 	// means that it needs to occur after appInit.
 #if !CONSOLE
@@ -2329,6 +2333,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	{
 	GTaskPerfMemDatabase = new FTaskPerfMemDatabase();
 	}
+#endif
 
 #if !FINAL_RELEASE
 	//Initialize the class redirect map before we load any packages
@@ -3226,7 +3231,9 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		
 			DOUBLE CommandletExecutionTime = appSeconds() - CommandletExecutionStartTime;
 			warnf( LINE_TERMINATOR TEXT( "Execution of commandlet took:  %.2f seconds"), CommandletExecutionTime );
+#if !UE3_RETAIL_TD
 			GTaskPerfTracker->AddTask( *Class->GetName(), TEXT(""), CommandletExecutionTime );
+#endif
 
 			// We're ready to exit!
 			return ErrorLevel;
@@ -3802,11 +3809,13 @@ INT FEngineLoop::Init()
 	// let the propagator do it's thing now that we are done initializing
 	GObjectPropagator->Unpause();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// let the game script code run any special code for initial bootup (this is a one time call ever)
 	if (GWorld != NULL && GWorld->GetGameInfo())
 	{
 		GWorld->GetGameInfo()->eventOnEngineHasLoaded();
 	}
+#endif
 
 #if (IPHONE || ANDROID) && WITH_MOBILE_RHI
 	// allow for EpicCitadel to skip on a button press
@@ -4007,6 +4016,7 @@ void FEngineLoop::Exit()
 	appSocketExit();
 #endif	//#if WITH_UE3_NETWORKING
 
+#if !UE3_RETAIL_TD
 	// Delete the task perf tracking object used to upload stats to a DB.
 	delete GTaskPerfTracker;
 	GTaskPerfTracker = NULL;
@@ -4014,12 +4024,14 @@ void FEngineLoop::Exit()
 	// Delete the task perfmem database object used to upload perfmem stats to a DB.
 	delete GTaskPerfMemDatabase;
 	GTaskPerfMemDatabase = NULL;
+#endif
 
 	// remove all registered console variables
 	delete GConsoleManager; GConsoleManager = 0;
 
-	// make sure the hardware survey thread is shut down.
+#if UDK
 	ShutdownHardwareSurveyThread();
+#endif
 
 #if WITH_SUBSTANCE_AIR
 	SubstanceAir::Helpers::TearDownSubstanceAir();
@@ -4154,6 +4166,7 @@ void FEngineLoop::Tick()
 	{
 		TotalTickTime+=GDeltaTime;
 	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// after the first frame, 
 	else if( GFrameCounter == 1 )
 	{
@@ -4162,6 +4175,7 @@ void FEngineLoop::Tick()
 			GEngine->GamePlayers(PlayerIndex)->Actor->eventOnEngineInitialTick();
 		}
 	}
+#endif
 
 	// Find the objects which need to be cleaned up the next frame.
 	FPendingCleanupObjects* PreviousPendingCleanupObjects = PendingCleanupObjects;

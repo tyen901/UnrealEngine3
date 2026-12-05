@@ -303,3 +303,159 @@ void UMaterialExpressionSceneTexture::GetOutputs(TArray<FExpressionOutput>& OutO
 	AddSceneColorOutputs(OutOutputs);
 }
 #endif
+
+IMPLEMENT_CLASS(UMaterialExpressionCameraWorldPosition);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionCameraWorldPosition) == 0x58);
+#endif
+
+INT UMaterialExpressionCameraWorldPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->CameraWorldPosition();
+}
+
+FString UMaterialExpressionCameraWorldPosition::GetCaption() const
+{
+	return TEXT("Camera World Position");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionWorldPosition);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionWorldPosition) == 0x58);
+#endif
+
+INT UMaterialExpressionWorldPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->WorldPosition();
+}
+
+FString UMaterialExpressionWorldPosition::GetCaption() const
+{
+	return TEXT("World Position");
+}
+
+void UMaterialExpressionWorldPosition::SwapReferenceTo( UMaterialExpression* OldExpression, UMaterialExpression* NewExpression )
+{
+	Super::SwapReferenceTo( OldExpression, NewExpression );
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionLensFlareIntensity);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionLensFlareIntensity) == 0x58);
+#endif
+
+INT UMaterialExpressionLensFlareIntensity::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->LensFlareIntesity();
+}
+
+INT UMaterialExpressionLensFlareIntensity::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionLensFlareIntensity::GetCaption() const
+{
+	return TEXT("LensFlare Intensity");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionLensFlareOcclusion);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionLensFlareOcclusion) == 0x58);
+#endif
+
+INT UMaterialExpressionLensFlareOcclusion::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	// Use the new, common OcclusionPercentage function
+	return Compiler->OcclusionPercentage();
+}
+
+INT UMaterialExpressionLensFlareOcclusion::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionLensFlareOcclusion::GetCaption() const
+{
+	return TEXT("LensFlare Occlusion");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionLensFlareRadialDistance);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionLensFlareRadialDistance) == 0x58);
+#endif
+
+INT UMaterialExpressionLensFlareRadialDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->LensFlareRadialDistance();
+}
+
+INT UMaterialExpressionLensFlareRadialDistance::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionLensFlareRadialDistance::GetCaption() const
+{
+	return TEXT("LensFlare RadialDist");
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionLensFlareRayDistance);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionLensFlareRayDistance) == 0x58);
+#endif
+
+INT UMaterialExpressionLensFlareRayDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->LensFlareRayDistance();
+}
+
+INT UMaterialExpressionLensFlareRayDistance::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+FString UMaterialExpressionLensFlareRayDistance::GetCaption() const
+{
+	return TEXT("LensFlare RayDist");
+}
+
+/**
+ *	LensFlareSourceDistance
+ */
+/**
+ *	Compile this expression with the given compiler.
+ *
+ *	@return	INT			The code index for this expression.
+ */
+INT UMaterialExpressionLensFlareSourceDistance::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	return Compiler->LensFlareSourceDistance();
+}
+
+/**
+ *	Get the width required by this expression (in the material editor).
+ *
+ *	@return	INT			The width in pixels.
+ */
+INT UMaterialExpressionLensFlareSourceDistance::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ+(ME_STD_BORDER*2);
+}
+
+IMPLEMENT_CLASS(UMaterialExpressionLensFlareSourceDistance);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialExpressionLensFlareSourceDistance) == 0x58);
+#endif
+
+FString UMaterialExpressionLensFlareSourceDistance::GetCaption() const
+{
+	return TEXT("LensFlare SourceDist");
+}

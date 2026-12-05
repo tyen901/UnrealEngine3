@@ -5,6 +5,9 @@
 #include "EnginePrivate.h"
 #include "DownloadableContent.h"
 #include "UnIpDrv.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 #if WITH_UE3_NETWORKING
 FLOAT FOnlineAsyncTask::DefaultMinCompletionTime = 0.0f;
@@ -14,7 +17,6 @@ IMPLEMENT_CLASS(UOnlineSubsystem);
 #if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UOnlineGameSettings);
 IMPLEMENT_CLASS(UOnlineGameSearch);
-#endif
 IMPLEMENT_CLASS(UOnlineMatchmakingStats);
 IMPLEMENT_CLASS(UOnlineAuthInterface);
 
@@ -56,6 +58,8 @@ UBOOL UOnlineSubsystem::Init(void)
 	return TRUE;
 }
 
+#endif
+
 /**
  * Generates a string representation of a UniqueNetId struct.
  *
@@ -65,14 +69,22 @@ UBOOL UOnlineSubsystem::Init(void)
  */
 FString UOnlineSubsystem::UniqueNetIdToString( const FUniqueNetId& IdToConvert )
 {
-#if PS3 || IPHONE
+#if UE3_RETAIL_TD
+	const BYTE* Bytes = reinterpret_cast<const BYTE*>(&IdToConvert.Uid);
+	const DWORD Value = (DWORD(Bytes[0]) << 24) | (DWORD(Bytes[1]) << 16)
+		| (DWORD(Bytes[2]) << 8) | DWORD(Bytes[3]);
+	return FString::Printf(TEXT("%d"), INT(Value));
+#elif PS3 || IPHONE
 	FString Result = FString::Printf(TEXT("%llu"), (QWORD&)IdToConvert.Uid);
 #else
-	FString Result = FString::Printf(TEXT("0x%016I64X"), (QWORD&)IdToConvert.Uid);	
+	FString Result = FString::Printf(TEXT("0x%016I64X"), (QWORD&)IdToConvert.Uid);
 #endif
+#if !UE3_RETAIL_TD
 	return Result;
+#endif
 }
 
+#if !UE3_RETAIL_TD
 FORCEINLINE INT HexDigit(TCHAR c)
 {
 	INT Result = 0;
@@ -97,6 +109,8 @@ FORCEINLINE INT HexDigit(TCHAR c)
 	return Result;
 }
 
+#endif
+
 /**
  * Converts a string representing a UniqueNetId into a UniqueNetId struct.
  *
@@ -107,6 +121,15 @@ FORCEINLINE INT HexDigit(TCHAR c)
  */
 UBOOL UOnlineSubsystem::StringToUniqueNetId( const FString& UniqueNetIdString, FUniqueNetId& out_UniqueId )
 {
+#if UE3_RETAIL_TD
+	const DWORD Value = DWORD(appAtoi(*UniqueNetIdString));
+	BYTE* Bytes = reinterpret_cast<BYTE*>(&out_UniqueId.Uid);
+	Bytes[0] = BYTE(Value >> 24);
+	Bytes[1] = BYTE(Value >> 16);
+	Bytes[2] = BYTE(Value >> 8);
+	Bytes[3] = BYTE(Value);
+	return TRUE;
+#else
 	UBOOL bResult=FALSE;
 
 	// strip off the leading 0x, if it was included.
@@ -135,8 +158,10 @@ UBOOL UOnlineSubsystem::StringToUniqueNetId( const FString& UniqueNetIdString, F
 	}
 
 	return bResult;
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Generates a unique number based off of the current script compilation
  *
@@ -192,3 +217,35 @@ void UOnlineMatchmakingStats::StopTimer(struct FMMStats_Timer& Timer)
 		Timer.bInProgress = FALSE;
 	}
 }
+
+#else
+
+namespace
+{
+const Native* FindOnlineSubsystemNative(const TCHAR* Name)
+{
+	static const Native StringToId = static_cast<Native>(&UOnlineSubsystem::execStringToUniqueNetId);
+	static const Native IdToString = static_cast<Native>(&UOnlineSubsystem::execUniqueNetIdToString);
+	if (appStrcmp(Name, TEXT("intUOnlineSubsystemexecStringToUniqueNetId")) == 0)
+	{
+		return &StringToId;
+	}
+	if (appStrcmp(Name, TEXT("intUOnlineSubsystemexecUniqueNetIdToString")) == 0)
+	{
+		return &IdToString;
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailOnlineSubsystemRegistrant(INT& Lookup)
+{
+	UOnlineSubsystem::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindOnlineSubsystemNative);
+}
+
+static_assert(sizeof(UOnlineSubsystem) == 0x98);
+static_assert(offsetof(UOnlineSubsystem, AccountInterface) == 0x40);
+static_assert(offsetof(UOnlineSubsystem, FileLockerInterface) == 0x90);
+
+#endif

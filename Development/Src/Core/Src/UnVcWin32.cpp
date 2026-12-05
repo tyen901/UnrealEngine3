@@ -46,7 +46,7 @@ __CRT_UUID_DECL(IGameExplorer, 0xe7b2fb72, 0xd728, 0x49b3, 0xa5, 0xf2, 0x18, 0xe
 #pragma pack(pop)
 
 // Resource includes.
-#include "../../Launch/Resources/Resource.h"
+#include "../../Launch/Resources/resource.h"
 
 #include "PreWindowsApi.h"
 
@@ -393,6 +393,7 @@ void appSubmitErrorReport( const TCHAR* InErrorHist, EErrorReportMode::Type InMo
 				// we don't really care about the return code in this case 
 				appLaunchURL( TEXT("KillAllPopUpBlockingWindows.bat"), NULL, NULL );
 
+#if !UE3_RETAIL_TD
 				// check to see if we are doing sentinel
 				if( ( FString(appCmdLine()).InStr( TEXT( "DoingASentinelRun=1" ), FALSE, TRUE ) != INDEX_NONE ) 
 					|| ( FString(appCmdLine()).InStr( TEXT( "gDASR=1" ), FALSE, TRUE ) != INDEX_NONE ) 
@@ -406,6 +407,7 @@ void appSubmitErrorReport( const TCHAR* InErrorHist, EErrorReportMode::Type InMo
 					//warnf( TEXT("%s"), *EndRun );
 					GTaskPerfMemDatabase->SendExecCommand( *EndRun );
 				}
+#endif
 			}
 		}
 	}

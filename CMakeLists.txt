@@ -746,6 +746,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnMorphRetail.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshActorRetail.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshArchive.cpp"
+        "${stock_ue3}/Engine/Src/UnSkeletalTools.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysAnim.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshSocket.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshCollision.cpp"
         "${stock_ue3}/Engine/Src/UnSkeletalMeshSceneProxy.cpp"
@@ -785,6 +787,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/IpDrv/Src/UnSocket.cpp"
         "${stock_ue3}/IpDrv/Src/UnSocketWin.cpp"
         "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPC.cpp"
+        "${stock_ue3}/Engine/Src/UOnlineSubsystem.cpp"
         "${stock_ue3}/OnlineSubsystemPC/Src/OnlineSubsystemPCPackage.cpp"
         "${stock_ue3}/OnlineSubsystemPC/Src/VoiceInterfacePC.cpp"
         "${stock_ue3}/WinDrv/Src/WinClient.cpp"
@@ -839,6 +842,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysCollision.cpp"
         "${stock_ue3}/Engine/Src/UnPhysAsset.cpp"
         "${stock_ue3}/Engine/Src/UnPhysComponent.cpp"
         "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
@@ -947,7 +951,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
             "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
             "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp")
+            "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailThumbnailRenderers.cpp")
         add_library(RetailColladaFactory STATIC
             "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"
             "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp")
