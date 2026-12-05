@@ -63,7 +63,7 @@ FIntPoint UAnimTree::GetConnectionLocation(INT ConnType, INT ConnIndex)
  * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
  * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
  */
-void UAnimTree::DrawAnimNode( FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight)
+void UAnimTree::DrawAnimNode( FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight)
 {
 #if WITH_EDITORONLY_DATA
 	check(Children.Num() == 1);
@@ -201,7 +201,7 @@ FString UAnimNodeBlendBase::GetNodeTitle()
  * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
  * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
  */
-void UAnimNodeBlendBase::DrawAnimNode( FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight)
+void UAnimNodeBlendBase::DrawAnimNode( FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight)
 {
 #if WITH_EDITORONLY_DATA
 	// Construct the FLinkedObjDrawInfo for use the linked-obj drawing utils.
@@ -353,7 +353,7 @@ FString UAnimNodeSequence::GetNodeTitle()
  * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
  * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
  */
-void UAnimNodeSequence::DrawAnimNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight)
+void UAnimNodeSequence::DrawAnimNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight)
 {
 #if WITH_EDITORONLY_DATA
 	FLinkedObjDrawInfo ObjInfo;
@@ -506,18 +506,30 @@ FString UAnimNodeBlendDirectional::GetSliderDrawValue(INT SliderIndex)
 	USkelControlBase
 -----------------------------------------------------------------------------*/
 
+#if WITH_EDITORONLY_DATA
+static FIntPoint GetControlCanvasPosition(const USkelControlBase& Control)
+{
+#if UE3_RETAIL_NATIVE_LOOKUP
+    return FIntPoint(Control.ControlPosX, Control.ControlPosY);
+#else
+    return FIntPoint(Control.NodePosX, Control.NodePosY);
+#endif
+}
+#endif
+
 FIntPoint USkelControlBase::GetConnectionLocation(INT ConnType)
 {
 #if WITH_EDITORONLY_DATA
 	static const INT ConnectorYOffset = 35;
+	const FIntPoint ControlPos = GetControlCanvasPosition(*this);
 
 	if(ConnType == LOC_INPUT)
 	{
-		return FIntPoint( NodePosX - LO_CONNECTOR_LENGTH, NodePosY + ConnectorYOffset );
+		return FIntPoint( ControlPos.X - LO_CONNECTOR_LENGTH, ControlPos.Y + ConnectorYOffset );
 	}
 	else
 	{
-		return FIntPoint( NodePosX + DrawWidth + LO_CONNECTOR_LENGTH, NodePosY + ConnectorYOffset );
+		return FIntPoint( ControlPos.X + DrawWidth + LO_CONNECTOR_LENGTH, ControlPos.Y + ConnectorYOffset );
 	}
 #else
 	return FIntPoint( 0, 0 );
@@ -530,7 +542,7 @@ FIntPoint USkelControlBase::GetConnectionLocation(INT ConnType)
  * @param	Canvas			The canvas to use.
  * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
  */
-void USkelControlBase::DrawSkelControl(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes)
+void USkelControlBase::DrawSkelControl(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes)
 {
 #if WITH_EDITORONLY_DATA
 	FLinkedObjDrawInfo ObjInfo;
@@ -541,7 +553,7 @@ void USkelControlBase::DrawSkelControl(FCanvas* Canvas, const TArray<UAnimObject
 	const FString ControlTitle = FString::Printf( TEXT("%s : %s"), *GetClass()->GetDescription(), *ControlName.ToString());
 	const UBOOL bSelected = SelectedNodes.ContainsItem( this );
 	const FColor& BorderColor = bSelected ? AnimTree_SelectedColor : FColor(0, 0, 0);
-	const FIntPoint ControlPos(NodePosX, NodePosY);
+	const FIntPoint ControlPos = GetControlCanvasPosition(*this);
 
 	if ( Canvas->IsHitTesting() )
 	{
@@ -563,17 +575,17 @@ void USkelControlBase::DrawSkelControl(FCanvas* Canvas, const TArray<UAnimObject
 
 	const FColor& SliderBackGroundColor = (GetClass()->ClassFlags & CLASS_Deprecated) ? AnimTree_DeprecatedBGColor : FColor(140,140,140);
 
-	FLinkedObjDrawUtils::DrawSlider(Canvas, FIntPoint(NodePosX, NodePosY + ObjInfo.DrawHeight), DrawWidth - 15, BorderColor, SliderBackGroundColor, ControlStrength, StrengthString, this );
+	FLinkedObjDrawUtils::DrawSlider(Canvas, FIntPoint(ControlPos.X, ControlPos.Y + ObjInfo.DrawHeight), DrawWidth - 15, BorderColor, SliderBackGroundColor, ControlStrength, StrengthString, this );
 
 	// Draw little button to toggle auto-blend.
-	if ( FLinkedObjDrawUtils::AABBLiesWithinViewport( Canvas, NodePosX + DrawWidth - 15 + 1, NodePosY + ObjInfo.DrawHeight - 1, 14, LO_SLIDER_HANDLE_HEIGHT + 4 ) )
+	if ( FLinkedObjDrawUtils::AABBLiesWithinViewport( Canvas, ControlPos.X + DrawWidth - 15 + 1, ControlPos.Y + ObjInfo.DrawHeight - 1, 14, LO_SLIDER_HANDLE_HEIGHT + 4 ) )
 	{
 		if( Canvas->IsHitTesting() )
 		{
 			Canvas->SetHitProxy( new HLinkedObjProxySpecial(this, 1) );
 		}
-		DrawTile( Canvas, NodePosX + DrawWidth - 15 + 1, NodePosY + ObjInfo.DrawHeight - 1, 14, LO_SLIDER_HANDLE_HEIGHT + 4, 0.f, 0.f, 1.f, 1.f, BorderColor );
-		DrawTile( Canvas, NodePosX + DrawWidth - 15 + 2, NodePosY + ObjInfo.DrawHeight + 0, 14 - 2, LO_SLIDER_HANDLE_HEIGHT + 4 - 2, 0.f, 0.f, 1.f, 1.f, FColor(255,128,0) );
+		DrawTile( Canvas, ControlPos.X + DrawWidth - 15 + 1, ControlPos.Y + ObjInfo.DrawHeight - 1, 14, LO_SLIDER_HANDLE_HEIGHT + 4, 0.f, 0.f, 1.f, 1.f, BorderColor );
+		DrawTile( Canvas, ControlPos.X + DrawWidth - 15 + 2, ControlPos.Y + ObjInfo.DrawHeight + 0, 14 - 2, LO_SLIDER_HANDLE_HEIGHT + 4 - 2, 0.f, 0.f, 1.f, 1.f, FColor(255,128,0) );
 		if ( Canvas->IsHitTesting() )
 		{
 			Canvas->SetHitProxy( NULL );

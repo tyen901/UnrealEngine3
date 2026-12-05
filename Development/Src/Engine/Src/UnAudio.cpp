@@ -16,7 +16,9 @@
 
 IMPLEMENT_CLASS( UAudioDevice );
 IMPLEMENT_CLASS( USoundClass );
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS( USoundMode );
+#endif
 IMPLEMENT_CLASS( AAmbientSound );
 IMPLEMENT_CLASS( AAmbientSoundMovable );
 IMPLEMENT_CLASS( AAmbientSoundSimple );
@@ -1975,13 +1977,16 @@ UAudioComponent* UAudioDevice::CreateComponent( USoundCue* SoundCue, FSceneInter
 			return NULL;
 		}
 
+#if !UE3_RETAIL_TD
 		// Don't create component if we have gone over the MaxConcurrentPlay, as it won't be able to Play, and might leak
 		if( (SoundCue->MaxConcurrentPlayCount != 0) && (SoundCue->CurrentPlayCount >= SoundCue->MaxConcurrentPlayCount) )
 		{
 			debugfSuppressed( NAME_DevAudio, TEXT( "CreateComponent: MaxConcurrentPlayCount with Sound Cue: '%s' Max: %d   Curr: %d " ), SoundCue ? *SoundCue->GetName() : TEXT( "NULL" ), SoundCue->MaxConcurrentPlayCount, SoundCue->CurrentPlayCount );
 		}
 		// Avoid creating component if we're trying to play a sound on an already destroyed actor.
-		else if( Actor && Actor->ActorIsPendingKill() )
+		else
+#endif
+		if( Actor && Actor->ActorIsPendingKill() )
 		{
 			// Don't create component on destroyed actor.
 		}
@@ -2223,6 +2228,7 @@ void USoundClass::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedE
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	USoundMode implementation.
 -----------------------------------------------------------------------------*/
@@ -2320,6 +2326,8 @@ void USoundMode::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 	// Refresh the browser
 	GCallbackEvent->Send( FCallbackEventParameters( NULL, CALLBACK_RefreshContentBrowser, CBR_UpdateAssetListUI, this ) );
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	FSoundSource implementation.
@@ -2625,14 +2633,23 @@ UBOOL UAudioComponent::AllowBeingMarkedPendingKill( void )
  */
 void UAudioComponent::Cleanup( void )
 {
+#if UE3_RETAIL_TD
+	if (SoundCue)
+	{
+		SoundCue->UnregisterPlayInstance(this);
+	}
+#endif
 	if( bWasPlaying && !GExitPurge )
 	{
+#if !UE3_RETAIL_TD
 		// @see UAudioComponent::Stop()  we set this to null there.  so if we bypass stop and just call
 		// ::Cleanup (for things like emitters which are destroyed) we need to decrement CurrentPlayCount
 		if( CueFirstNode && SoundCue )
 		{
 			SoundCue->CurrentPlayCount = Max( SoundCue->CurrentPlayCount - 1, 0 );
 		}
+
+#endif
 
 		// Removes component from the audio device's component list, implicitly also stopping the sound.
 		UAudioDevice* AudioDevice = GEngine && GEngine->Client ? GEngine->Client->GetAudioDevice() : NULL;
@@ -2752,11 +2769,14 @@ void UAudioComponent::Play( void )
 		return;
 	}
 
+#if !UE3_RETAIL_TD
 	// if we have gone over the MaxConcurrentPlay
 	if( ( SoundCue != NULL ) && ( SoundCue->MaxConcurrentPlayCount != 0 ) && ( SoundCue->CurrentPlayCount >= SoundCue->MaxConcurrentPlayCount ) )
 	{
 		return;
 	}
+
+#endif
 
 #if !FINAL_RELEASE
 	if( GShouldLogAllPlaySoundCalls == TRUE )
@@ -2797,11 +2817,18 @@ void UAudioComponent::Play( void )
 		FadeOutTargetVolume = 1.0f;
 #endif
 	}
+#if UE3_RETAIL_TD
+	if (SoundCue)
+	{
+		SoundCue->RegisterPlayInstance(this, GWorld->GetRealTimeSeconds());
+	}
+#else
 	// Increase the cue's current play count if we're starting up.
 	else if( SoundCue )
 	{
 		SoundCue->CurrentPlayCount++;
 	}
+#endif
 
 	PlaybackTime = 0.0f;
 	bFinished = FALSE;
@@ -2833,7 +2860,11 @@ void UAudioComponent::Stop( void )
 	// Decrease the cue's current play count on the first call to Stop.
 	if( CueFirstNode && SoundCue )
 	{
+#if UE3_RETAIL_TD
+		SoundCue->UnregisterPlayInstance(this);
+#else
 		SoundCue->CurrentPlayCount = Max( SoundCue->CurrentPlayCount - 1, 0 );
+#endif
 	}
 
 	// For safety, clear out the cached root sound node pointer.

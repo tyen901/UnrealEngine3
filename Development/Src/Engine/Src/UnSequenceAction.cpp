@@ -5,6 +5,24 @@ IMPLEMENT_CLASS(USequenceAction);
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+
+IMPLEMENT_CLASS(USeqAct_SetSequenceVariable);
+IMPLEMENT_CLASS(USeqAct_SetFloat);
+IMPLEMENT_CLASS(USeqAct_SetInt);
+IMPLEMENT_CLASS(USeqAct_SetString);
+IMPLEMENT_CLASS(USeqAct_AddFloat);
+IMPLEMENT_CLASS(USeqAct_AddInt);
+IMPLEMENT_CLASS(USeqAct_SubtractFloat);
+IMPLEMENT_CLASS(USeqAct_SubtractInt);
+IMPLEMENT_CLASS(USeqAct_MultiplyFloat);
+IMPLEMENT_CLASS(USeqAct_MultiplyInt);
+IMPLEMENT_CLASS(USeqAct_DivideFloat);
+IMPLEMENT_CLASS(USeqAct_DivideInt);
+IMPLEMENT_CLASS(USeqAct_CastToFloat);
+IMPLEMENT_CLASS(USeqAct_CastToInt);
+IMPLEMENT_CLASS(USeqAct_SetPhysics);
+IMPLEMENT_CLASS(USeqAct_SetBlockRigidBody);
+IMPLEMENT_CLASS(USeqAct_SetRigidBodyIgnoreVehicles);
 IMPLEMENT_CLASS(USeqAct_Toggle);
 IMPLEMENT_CLASS(USeqAct_FinishSequence);
 

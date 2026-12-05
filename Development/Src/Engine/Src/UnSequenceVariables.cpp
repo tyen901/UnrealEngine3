@@ -3,6 +3,9 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+IMPLEMENT_CLASS(USeqVar_RandomFloat);
+IMPLEMENT_CLASS(USeqVar_RandomInt);
+
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceVariable) == 0x8c);
 static_assert(sizeof(USeqVar_Bool) == 0x90);

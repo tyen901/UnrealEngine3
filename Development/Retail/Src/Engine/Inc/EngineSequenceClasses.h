@@ -2989,7 +2989,7 @@ public:
     DECLARE_CLASS(USeqAct_AddInt,USeqAct_SetSequenceVariable,0,Engine)
 	void Activated()
 	{
-		FloatResult = ValueA + ValueB;
+		FloatResult = static_cast<INT>(static_cast<DWORD>(ValueA) + static_cast<DWORD>(ValueB));
 		OutputLinks(0).bHasImpulse = TRUE;
 		
 		// Round the float result into the integer result
@@ -3177,18 +3177,13 @@ class USeqAct_SetFloat : public USeqAct_SetSequenceVariable
 public:
     //## BEGIN PROPS SeqAct_SetFloat
     FLOAT Target;
-    TArrayNoInit<FLOAT> Value;
+    FLOAT Value;
     //## END PROPS SeqAct_SetFloat
 
     DECLARE_CLASS(USeqAct_SetFloat,USeqAct_SetSequenceVariable,0,Engine)
 	void Activated()
 	{
-		// assign the new value
-		Target = 0.f;
-		for( INT ValueIdx = 0; ValueIdx < Value.Num(); ++ValueIdx)
-		{
-			Target += Value(ValueIdx);
-		}
+		Target = Value;
 	}
 };
 
@@ -3197,18 +3192,13 @@ class USeqAct_SetInt : public USeqAct_SetSequenceVariable
 public:
     //## BEGIN PROPS SeqAct_SetInt
     INT Target;
-    TArrayNoInit<INT> Value;
+    INT Value;
     //## END PROPS SeqAct_SetInt
 
     DECLARE_CLASS(USeqAct_SetInt,USeqAct_SetSequenceVariable,0,Engine)
 	void Activated()
 	{
-		// assign the new value
-		Target = 0;
-		for( INT ValueIdx = 0; ValueIdx < Value.Num(); ++ValueIdx)
-		{
-			Target += Value(ValueIdx);
-		}
+		Target = Value;
 	}
 };
 
@@ -3290,7 +3280,7 @@ public:
     DECLARE_CLASS(USeqAct_SubtractInt,USeqAct_SetSequenceVariable,0,Engine)
 	void Activated()
 	{
-		FloatResult = ValueA - ValueB;
+		FloatResult = static_cast<INT>(static_cast<DWORD>(ValueA) - static_cast<DWORD>(ValueB));
 		OutputLinks(0).bHasImpulse = TRUE;
 		
 		// Round the float result into the integer result

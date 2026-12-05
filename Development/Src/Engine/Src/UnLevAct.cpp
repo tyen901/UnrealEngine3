@@ -1744,25 +1744,6 @@ INT AWorldInfo::GetAudioSettings( const FVector& ViewLocation, FReverbSettings* 
 	return( Index );
 }
 
-/**
- * Finds the portal volume actor at a given location
- */
-APortalVolume* AWorldInfo::GetPortalVolume( const FVector& Location )
-{
-	for( INT i = 0; i < PortalVolumes.Num(); i++ )
-	{
-		APortalVolume* Volume = PortalVolumes( i );
-
-		// Volume encompasses, break out of loop.
-		if( Volume->Encompasses( Location ) )
-		{
-			return( Volume );
-		}
-	}
-
-	return( NULL );
-}
-
 /** Returns TRUE if the given position is inside any AMassiveLODOverrideVolume in the world. */
 UBOOL AWorldInfo::IsInsideMassiveLODVolume(const FVector& Location) const
 {
@@ -1774,43 +1755,6 @@ UBOOL AWorldInfo::IsInsideMassiveLODVolume(const FVector& Location) const
 		}
 	}
 	return FALSE;
-}
-
-/** 
- * Remap sound locations through portals
- */
-FVector AWorldInfo::RemapLocationThroughPortals( const FVector& SourceLocation, const FVector& ListenerLocation )
-{
-	// Deconst the variable
-	FVector ModifiedSourceLocation = SourceLocation;
-
-	// Account for the fact we are in a different portal volume
-	const APortalVolume* const SpeakerVolume = GetPortalVolume( SourceLocation );
-	const APortalVolume* const ListenerVolume = GetPortalVolume( ListenerLocation );
-	if( SpeakerVolume && ListenerVolume && ( ListenerVolume != SpeakerVolume ) )
-	{
-		// Find the destination portal (if any) that is in the same portal volume as the listener
-		for( INT i = 0; i < ListenerVolume->Portals.Num(); i++ )
-		{
-			// Get the teleporter that the listener is next to
-			const APortalTeleporter* const SourceTeleporter = ListenerVolume->Portals( i );
-			for( INT j = 0; j < SpeakerVolume->Portals.Num(); j++ )
-			{
-				// Get the teleporter that is next to the sound
-				const APortalTeleporter* const DestinationTeleporter = SpeakerVolume->Portals( j ); 
-
-				// If they are the same - we can hear the sound through the portal
-				if( SourceTeleporter->SisterPortal == DestinationTeleporter )
-				{
-					// If there is a portal link - map the sound location to the portal location
-					ModifiedSourceLocation = SourceLocation - DestinationTeleporter->Location + SourceTeleporter->Location;
-					return( ModifiedSourceLocation );
-				}
-			}
-		}
-	}
-
-	return( ModifiedSourceLocation );
 }
 
 /**

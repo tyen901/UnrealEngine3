@@ -37,8 +37,6 @@ UBOOL KismetFindOutputLinkTo(const USequence *Sequence, const USequenceOp *Targe
 // Base class declarations
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequence);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceAction);
 #endif
 IMPLEMENT_CLASS(USequenceCondition);
@@ -50,37 +48,21 @@ IMPLEMENT_CLASS(USequenceFrameWrapped);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceObject);
 IMPLEMENT_CLASS(USequenceOp);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USequenceVariable);
 #endif
 
 // Engine level variables
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Bool);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Float);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UDEPRECATED_SeqVar_Group);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Int);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_Object);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_ObjectList);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_ObjectVolume);
 IMPLEMENT_CLASS(USeqVar_Player);
-#endif
 IMPLEMENT_CLASS(USeqVar_RandomFloat);
 IMPLEMENT_CLASS(USeqVar_RandomInt);
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqVar_String);
 #endif
 IMPLEMENT_CLASS(USeqVar_Vector);
@@ -112,7 +94,9 @@ IMPLEMENT_CLASS(USeqCond_ShowGore);
 IMPLEMENT_CLASS(USeqEvent_AISeeEnemy);
 IMPLEMENT_CLASS(USeqEvent_AnimNotify);
 IMPLEMENT_CLASS(USeqEvent_Console);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_ConstraintBroken);
+#endif
 IMPLEMENT_CLASS(USeqEvent_Destroyed);
 IMPLEMENT_CLASS(USeqEvent_LevelLoaded);
 IMPLEMENT_CLASS(UDEPRECATED_SeqEvent_LevelStartup);
@@ -124,19 +108,13 @@ IMPLEMENT_CLASS(USeqEvent_ParticleEvent);
 IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_RemoteEvent);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 #endif
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Touch);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_Used);
 #endif
 IMPLEMENT_CLASS(USeqEvent_Input);
@@ -189,34 +167,41 @@ IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 IMPLEMENT_CLASS(USeqAct_Possess);
 IMPLEMENT_CLASS(USeqAct_RandomSwitch);
 IMPLEMENT_CLASS(UDEPRECATED_SeqAct_RangeSwitch);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetBlockRigidBody);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetCameraTarget);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetSequenceVariable);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetBool);
 IMPLEMENT_CLASS(USeqAct_SetDOFParams);
 IMPLEMENT_CLASS(USeqAct_SetMotionBlurParams);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetFloat);
 IMPLEMENT_CLASS(USeqAct_SetInt);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetLocation);
 IMPLEMENT_CLASS(USeqAct_SetMaterial);
 IMPLEMENT_CLASS(USeqAct_SetMatInstScalarParam);
 IMPLEMENT_CLASS(USeqAct_SetMesh);
 IMPLEMENT_CLASS(USeqAct_SetObject);
 IMPLEMENT_CLASS(USeqAct_SetWorldAttractorParam);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetPhysics);
 IMPLEMENT_CLASS(USeqAct_SetRigidBodyIgnoreVehicles);
 IMPLEMENT_CLASS(USeqAct_SetString);
+#endif
 #if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(USeqAct_StreamInTextures);
 #endif
 IMPLEMENT_CLASS(USeqAct_Switch);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Timer);
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Toggle);
 #endif
 IMPLEMENT_CLASS(USeqAct_Trace);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_AddInt);
 IMPLEMENT_CLASS(USeqAct_SubtractInt);
 IMPLEMENT_CLASS(USeqAct_MultiplyInt);
@@ -227,6 +212,7 @@ IMPLEMENT_CLASS(USeqAct_SubtractFloat);
 IMPLEMENT_CLASS(USeqAct_MultiplyFloat);
 IMPLEMENT_CLASS(USeqAct_DivideFloat);
 IMPLEMENT_CLASS(USeqAct_CastToFloat);
+#endif
 IMPLEMENT_CLASS(USeqAct_GetVectorComponents);
 IMPLEMENT_CLASS(USeqAct_SetVectorComponents);
 IMPLEMENT_CLASS(USeqAct_SetApexClothingParam);
@@ -1613,43 +1599,6 @@ void USequenceOp::execGetInterpDataVars(FFrame &Stack,RESULT_DECL)
 	outIData = IDataVars;
 }
 #endif
-
-/**
- *	Activates an output link by index 
- *	@param OutputIdx output index to set impulse on (if it's not disabled)
- */
-UBOOL USequenceOp::ActivateOutputLink( INT OutputIdx )
-{
-	if( OutputIdx >= 0 && OutputIdx < OutputLinks.Num() )
-	{
-		return OutputLinks(OutputIdx).ActivateOutputLink();
-	}
-	return FALSE;
-}
-
-/**
- * Activates an output link by searching for the one with a matching LinkDesc.
- *
- * @param	LinkDesc	the string used as the value for LinkDesc of the output link to activate.
- *
- * @return	TRUE if the link was found and activated.
- */
-UBOOL USequenceOp::ActivateNamedOutputLink( const FString& LinkDesc )
-{
-	UBOOL bResult = FALSE;
-
-	for ( INT OutputIdx = 0; OutputIdx < OutputLinks.Num(); OutputIdx++ )
-	{
-		const FSeqOpOutputLink& Link = OutputLinks(OutputIdx);
-		if ( Link.LinkDesc == LinkDesc )
-		{
-			bResult = ActivateOutputLink(OutputIdx);
-			break;
-		}
-	}
-
-	return bResult;
-}
 
 /**
  * Notification that an input link on this sequence op has been given impulse by another op.  Propagates the value of

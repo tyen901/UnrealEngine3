@@ -1995,6 +1995,12 @@ public:
 	UBOOL IsSetupValid(class UAnimNodeSequence* NodeSeq);
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+using FAnimGraphSelection = TArray<UObject*>;
+#else
+using FAnimGraphSelection = TArray<class UAnimObject*>;
+#endif
+
 class UAnimObject : public UObject
 {
 public:
@@ -2022,7 +2028,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight) {}
+	virtual void DrawNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight) {}
 	/** Called after (copy/)pasted - reset values or re-link if needed**/
 	virtual void OnPaste() {};
 
@@ -2297,7 +2303,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight) { DrawAnimNode(Canvas, SelectedNodes, bShowWeight); }
+	virtual void DrawNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight) { DrawAnimNode(Canvas, SelectedNodes, bShowWeight); }
 	
 	/**
 	 * Draws this anim node in the AnimTreeEditor.
@@ -2306,7 +2312,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawAnimNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight) {}
+	virtual void DrawAnimNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight) {}
 
 	/** Return title to display for this Node in the AnimTree editor. */
 	virtual FString GetNodeTitle() { return TEXT(""); }
@@ -2449,7 +2455,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawAnimNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight);
+	virtual void DrawAnimNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight);
 	virtual FString GetNodeTitle();
 
 	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
@@ -2803,8 +2809,10 @@ public:
     FLOAT Child2Weight;
     FLOAT Child2WeightTarget;
     FLOAT BlendTimeToGo;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bSkipBlendWhenNotRendered:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS AnimNodeBlend
 
     virtual void SetBlendTarget(FLOAT BlendTarget,FLOAT BlendTime);
@@ -3108,7 +3116,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawAnimNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight);
+	virtual void DrawAnimNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight);
 	virtual FString GetNodeTitle();
 
 	// AnimNodeSequence interface
@@ -4156,7 +4164,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawAnimNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight);
+	virtual void DrawAnimNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight);
 
 	/**
 	* This returns total size for this animtree including animnodes, skelcontrols, morphnodes
@@ -4327,7 +4335,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight);
+	virtual void DrawNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight);
 	
 #endif
 };
@@ -4351,7 +4359,7 @@ public:
 	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs) {}
 	virtual void InitMorphNode(USkeletalMeshComponent* InSkelComp);
 	virtual void GetNodes(TArray<UMorphNodeBase*>& OutNodes);
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes) {}
 	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
 	virtual FLOAT GetSliderPosition() { return 0.f; }
@@ -4373,7 +4381,7 @@ public:
 	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs);
 	virtual void InitMorphNode(USkeletalMeshComponent* InSkelComp);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes);
 #endif
 	void SetMorphTarget(FName MorphTargetName);
@@ -4401,7 +4409,7 @@ public:
 
 	DECLARE_ABSTRACT_CLASS(UMorphNodeWeightBase,UMorphNodeBase,0,Engine)
 	virtual void GetNodes(TArray<UMorphNodeBase*>& OutNodes);
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UObject*>& SelectedNodes);
 	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
 #endif
@@ -4417,7 +4425,7 @@ public:
 	DECLARE_CLASS(UMorphNodeWeight,UMorphNodeWeightBase,0,Engine)
 	virtual void GetActiveMorphs(TArray<FActiveMorph>& OutMorphs);
 	virtual void SetNodeWeight(FLOAT NewWeight);
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 	virtual FLOAT GetSliderPosition();
 	virtual void HandleSliderMove(FLOAT NewSliderValue);
 #endif
@@ -4459,14 +4467,14 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight) { DrawMorphNode(Canvas, SelectedNodes); }
+	virtual void DrawNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight) { DrawMorphNode(Canvas, SelectedNodes); }
 	/**
 	 * Draws this morph node in the AnimTreeEditor.
 	 *
 	 * @param	Canvas			The canvas to use.
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 */
-	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes) {}
+	virtual void DrawMorphNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes) {}
 
 	/** Get location of a connection of a particular type. */
 	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
@@ -4531,7 +4539,7 @@ public:
 	 * @param	Canvas			The canvas to use.
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 */	
-	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes);
+	virtual void DrawMorphNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes);
 	
 	/**
 	 * If exists, it returns Index in the array
@@ -4589,7 +4597,7 @@ public:
 	 * @param	Canvas			The canvas to use.
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 */	
-	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes);
+	virtual void DrawMorphNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes);
 };
 
 struct FMorphNodeConn
@@ -4622,7 +4630,7 @@ public:
 	 * @param	Canvas			The canvas to use.
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 */
-	virtual void DrawMorphNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes);
+	virtual void DrawMorphNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes);
 
 	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
 };
@@ -4885,7 +4893,7 @@ public:
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 * @param	bShowWeight		If TRUE, show the global percentage weight of this node, if applicable.
 	 */
-	virtual void DrawNode(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes, UBOOL bShowWeight) { DrawSkelControl(Canvas, SelectedNodes); }
+	virtual void DrawNode(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes, UBOOL bShowWeight) { DrawSkelControl(Canvas, SelectedNodes); }
 	
 	/**
 	 * Draws this SkelControl in the AnimTreeEditor.
@@ -4893,7 +4901,7 @@ public:
 	 * @param	Canvas			The canvas to use.
 	 * @param	SelectedNodes	Reference to array of all currently selected nodes, potentially including this node
 	 */
-	virtual void DrawSkelControl(FCanvas* Canvas, const TArray<UAnimObject*>& SelectedNodes);
+	virtual void DrawSkelControl(FCanvas* Canvas, const FAnimGraphSelection& SelectedNodes);
 
 	/** For editor use. */
 	FIntPoint GetConnectionLocation(INT ConnType);

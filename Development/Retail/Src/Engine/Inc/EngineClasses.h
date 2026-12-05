@@ -20992,10 +20992,14 @@ public:
     FStringNoInit FaceFXGroupName;
     FStringNoInit FaceFXAnimName;
     INT MaxConcurrentPlayCount;
-    INT CurrentPlayCount;
+    FLOAT TimeToLive;
+    INT AbsoluteMaxConcurrentPlayCount;
+    TMap<UAudioComponent*, FLOAT> CurrentPlayInstances;
     //## END PROPS SoundCue
 
-    FLOAT GetCueDuration();
+    virtual FLOAT GetCueDuration();
+    virtual UBOOL RegisterPlayInstance(UAudioComponent* Component, FLOAT RealTimeSeconds);
+    virtual void UnregisterPlayInstance(UAudioComponent* Component);
     DECLARE_FUNCTION(execGetCueDuration)
     {
         P_FINISH;

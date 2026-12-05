@@ -32,7 +32,9 @@ var()						string									FaceFXAnimName;
 /** Maximum number of times this cue can be played concurrently. */
 var()						int										MaxConcurrentPlayCount;
 /** Number of times this cue is currently being played. */
-var	const transient duplicatetransient int							CurrentPlayCount;
+var() float timeToLive;
+var() int AbsoluteMaxConcurrentPlayCount;
+var native const transient duplicatetransient Map{UAudioComponent*,FLOAT} CurrentPlayInstances;
 
 native final function float GetCueDuration();
 
@@ -41,4 +43,6 @@ defaultproperties
 	VolumeMultiplier=0.75
 	PitchMultiplier=1
 	MaxConcurrentPlayCount=16
+	timeToLive=0.5
+	AbsoluteMaxConcurrentPlayCount=20
 }

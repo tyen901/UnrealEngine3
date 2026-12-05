@@ -18,6 +18,7 @@ public:
 
 	UUIScreenObject* GetOwner();
 	UUIScene* GetOwnerScene();
+	void InitializeLinkedVariableValues() override;
 	void Activated() override;
 	void DeActivated() override;
 
@@ -25,6 +26,16 @@ public:
 	DECLARE_FUNCTION(execGetOwnerScene);
 
 	DECLARE_ABSTRACT_CLASS(UUIAction, USequenceAction, 0, Engine)
+};
+
+class UUIAction_Scene : public UUIAction
+{
+public:
+	UUIScene* Scene;
+
+	void InitializeLinkedVariableValues() override;
+
+	DECLARE_ABSTRACT_CLASS(UUIAction_Scene, UUIAction, 0, Engine)
 };
 
 class UUIAction_GetValue : public UUIAction

@@ -4,7 +4,7 @@
 
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 #include "UnLinkedObjDrawUtils.h"
 #endif
 
@@ -120,7 +120,7 @@ void UMorphNodeWeight::GetActiveMorphs(TArray<FActiveMorph>& OutMorphs)
 	}
 }
 
-#if WITH_EDITOR
+#if WITH_EDITORONLY_DATA
 namespace
 {
 const FColor MorphConnColor(50, 50, 100);

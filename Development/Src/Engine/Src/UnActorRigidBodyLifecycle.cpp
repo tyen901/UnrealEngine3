@@ -14,6 +14,7 @@ static_assert(NX_SDK_VERSION_MAJOR == 2 && NX_SDK_VERSION_MINOR == 8 && NX_SDK_V
 #endif
 
 #include "UnActorClothPhysics.inl"
+#include "UnPawnRagdoll.inl"
 
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 

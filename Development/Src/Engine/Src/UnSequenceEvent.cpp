@@ -4,6 +4,8 @@
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+
+IMPLEMENT_CLASS(USeqEvent_ConstraintBroken);
 #if WITH_EDITORONLY_DATA
 #include "UnLinkedObjDrawUtils.h"
 #endif
