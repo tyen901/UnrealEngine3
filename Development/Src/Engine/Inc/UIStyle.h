@@ -9,6 +9,8 @@
 class UUIStyle : public UUIRoot
 {
 public:
+	const TMap<UObject*,UUIStyle_Data*>& GetStyleStateData() const { return StateDataMap; }
+
 	FGuid StyleID;
 	FName StyleTag;
 	FStringNoInit StyleName;

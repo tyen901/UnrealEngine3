@@ -412,6 +412,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UFixAmbiguousMaterialParameters.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFixupRedirectsCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailPackageAuditCommandlets.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailStyleInspectionCommandlets.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailContentWrangleCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailMaterialUsageCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailPrecompileShadersCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailResavePackagesCommandlet.cpp"
