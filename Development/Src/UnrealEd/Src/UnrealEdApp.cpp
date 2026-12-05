@@ -898,7 +898,7 @@ bool WxUnrealEdApp::OnInit()
 
 		// Send the tool tip settings to WxWidgets.  Note that values of -1 mean 'use defaults'.
 		wxToolTip::SetDelay( ToolTipDelayInMS );
-		wxToolTip::SetDisplayTime( ToolTipDurationInMS );
+		wxToolTip::SetAutoPop( ToolTipDurationInMS );
 
 		// Save preferences
 		GConfig->SetInt( TEXT( "ToolTips" ), TEXT( "DelayInMS" ), ToolTipDelayInMS, GEditorUserSettingsIni );
