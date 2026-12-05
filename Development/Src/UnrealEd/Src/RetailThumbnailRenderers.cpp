@@ -512,8 +512,8 @@ void UMaterialInstanceThumbnailRenderer::Draw(UObject* Object, EThumbnailPrimTyp
 	Component->Materials.AddItem(Material);
 	Component->CastShadow = FALSE;
 	const UBOOL bPlane = PrimType == TPT_Plane;
-	const FMatrix Transform = bPlane ? FRotationMatrix(FRotator(0, 32767, 0)) :
-		FTranslationMatrix(FVector(-100.f * (Zoom - 1.f), 0.f, 0.f));
+	const FMatrix Transform = bPlane ? FMatrix(FRotationMatrix(FRotator(0, 32767, 0))) :
+		FMatrix(FTranslationMatrix(FVector(-100.f * (Zoom - 1.f), 0.f, 0.f)));
 	Scene.AddComponent(Component, Transform);
 
 	UMaterial* RootMaterial = Material->GetMaterial();
