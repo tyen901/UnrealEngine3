@@ -29,6 +29,7 @@ class FPrefabUpdateArc : public FReloadObjectArc
 {
 	/** Allow PrefabInstance to access all our personals */
 	friend class APrefabInstance;
+	friend class UUIPrefabInstance;
 
 public:
 

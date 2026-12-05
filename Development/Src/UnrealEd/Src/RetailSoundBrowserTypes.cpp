@@ -4,6 +4,7 @@
 #include "RetailSoundCueEditor.h"
 #include "EngineAudioDeviceClassesProfile.h"
 #include "EngineSoundClasses.h"
+#include "UnAudioCompress.h"
 
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
@@ -143,7 +144,16 @@ UBOOL PlayEditorSound(USoundCue* Cue, USoundNode* Node, UBOOL bValidateData)
 	}
 	if (bValidateData)
 	{
-		Cue->ValidateData();
+		TArray<USoundNodeWave*> Waves;
+		Cue->RecursiveFindNode(Cue->FirstNode, Waves);
+		for (INT Index = 0; Index < Waves.Num(); ++Index)
+		{
+			USoundNodeWave* Wave = Waves(Index);
+			if (!Wave->bUseTTS)
+			{
+				CookSoundNodeWave(Wave, UE3::PLATFORM_Windows);
+			}
+		}
 	}
 
 	if (!GEditor->PreviewAudioComponent)

@@ -321,6 +321,10 @@ public:
 	void Modify(UBOOL bAlwaysMarkDirty = TRUE) override;
 	UBOOL AllowsWidgetOuterChange() const override { return FALSE; }
 
+	void GetArchetypeInstances(TArray<UObject*>& Instances) override;
+	void SaveInstancesIntoPropagationArchive(TArray<UObject*>& AffectedObjects) override;
+	void LoadInstancesFromPropagationArchive(TArray<UObject*>& AffectedObjects) override;
+
 	DECLARE_CLASS(UUIPrefab, UUIObject, 0, Engine)
 };
 

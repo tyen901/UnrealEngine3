@@ -1,9 +1,10 @@
 #include "RetailEditorFrame.h"
 #include "RetailSoundCueEditor.h"
+#include "RetailUnrealEdEngine.h"
+#include "DockingParent.h"
 #include "UnLinkedObjEditor.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "Properties.h"
-#include "Controls.h"
 #include "ScopedTransaction.h"
 #include "EngineSoundClasses.h"
 
@@ -40,26 +41,29 @@ enum ESoundCueEditorCommand
 	LastNodeClass = FirstNodeClass + 255,
 };
 
-class WxRetailSoundCueEditor : public WxLinkedObjEd
+class WxRetailSoundCueEditor : public WxTrackableFrame, public FNotifyHook,
+	public FLinkedObjEdNotifyInterface, public FSerializableObject, public FDockingParent
 {
 public:
 	WxRetailSoundCueEditor(wxWindow* Parent, USoundCue* InCue)
-		: WxLinkedObjEd(Parent, wxID_ANY, TEXT("SoundCueEditor")), Cue(InCue)
+		: WxTrackableFrame(Parent, wxID_ANY, TEXT("SoundCueEditor"), wxDefaultPosition, wxDefaultSize,
+			wxDEFAULT_FRAME_STYLE | (Parent ? wxFRAME_FLOAT_ON_PARENT : 0) | wxFRAME_NO_TASKBAR)
+		, FDockingParent(this)
+		, Cue(InCue)
 	{
 		Cue->SetFlags(RF_Transactional);
 		SetTitle(*FString::Printf(LocalizeSecure(LocalizeUnrealEd(TEXT("SoundCueEditorCaption_F")), *Cue->GetPathName())));
-		InitEditor();
-	}
-
-	~WxRetailSoundCueEditor() override { SaveProperties(); }
-
-	const TCHAR* GetConfigName() const override { return TEXT("SoundCueEditor"); }
-
-	void InitEditor() override
-	{
-		WxLinkedObjEd::CreateControls(FALSE);
-		LoadProperties();
+		SetName(TEXT("SoundCueEditor"));
+		FWindowUtil::LoadPosSize(TEXT("SoundCueEditor_PosSize"), this, 256, 256, 1024, 768);
+		PropertyWindow = new WxPropertyWindow;
+		PropertyWindow->Create(this, this);
+		WxLinkedObjVCHolder* Graph = new WxLinkedObjVCHolder(this, wxID_ANY, this);
+		LinkedObjVC = Graph->LinkedObjVC;
 		LinkedObjVC->Origin2D = FIntPoint(150, 300);
+
+		AddDockingWindow(PropertyWindow, FDockingParent::DH_Bottom, *LocalizeUnrealEd(TEXT("Properties")));
+		AddDockingWindow(Graph, FDockingParent::DH_None, NULL);
+		LoadDockingLayout();
 		BackgroundTexture = LoadObject<UTexture2D>(NULL, TEXT("EditorMaterials.SoundCueBackground"), NULL, LOAD_NoWarn, NULL);
 
 		wxMenu* PreviewMenu = new wxMenu;
@@ -73,18 +77,43 @@ public:
 		UpdatePropertyWindow();
 	}
 
+	~WxRetailSoundCueEditor() override
+	{
+		SaveDockingLayout();
+		FWindowUtil::SavePosSize(TEXT("SoundCueEditor_PosSize"), this);
+		PropertyWindow->NotifyHook = NULL;
+	}
+
+	const TCHAR* GetDockingParentName() const override { return TEXT("SoundCueEditor"); }
+	const INT GetDockingParentVersion() const override { return 0; }
+
 	void Serialize(FArchive& Ar) override
 	{
-		WxLinkedObjEd::Serialize(Ar);
 		if (!Ar.IsLoading() && !Ar.IsSaving())
 		{
-			Ar << Cue << SelectedNodes << ConnectorObject << NodeClasses;
+			Ar << BackgroundTexture << Cue << SelectedNodes << ConnectorObject << NodeClasses;
 		}
 	}
 
 	void DrawObjects(FViewport* Viewport, FCanvas* Canvas) override
 	{
-		WxLinkedObjEd::DrawObjects(Viewport, Canvas);
+		if (BackgroundTexture)
+		{
+			Canvas->PushAbsoluteTransform(FMatrix::Identity);
+			Clear(Canvas, FColor(161, 161, 161));
+
+			const INT Width = Viewport->GetSizeX();
+			const INT Height = Viewport->GetSizeY();
+			const INT Edge = Width - BackgroundTexture->SizeX;
+			DrawTile(Canvas, Edge, 0, BackgroundTexture->SizeX, Height,
+				0.f, 0.f, 1.f, 1.f, FLinearColor::White, BackgroundTexture->Resource);
+			if (Edge > 0)
+			{
+				DrawTile(Canvas, 0, 0, Edge, Height, 0.f, 0.f, 0.1f, 0.1f,
+					FLinearColor::White, BackgroundTexture->Resource);
+			}
+			Canvas->PopTransform();
+		}
 		Cue->DrawCue(Canvas, SelectedNodes);
 	}
 
@@ -132,6 +161,8 @@ public:
 		ConnectorType = Connector.ConnType;
 		ConnectorIndex = Connector.ConnIndex;
 	}
+
+	INT GetSelectedConnectorType() override { return ConnectorType; }
 
 	FIntPoint GetSelectedConnLocation(FCanvas* Canvas) override
 	{
@@ -281,6 +312,36 @@ public:
 		RefreshViewport();
 	}
 
+	void NotifyPreChange(void*, UProperty*) override
+	{
+		GEditor->BeginTransaction(*LocalizeUnrealEd(TEXT("EditLinkedObj")));
+		const TArray<UObject*>& Objects = PropertyWindow->GetObjects();
+		for (INT Index = 0; Index < Objects.Num(); ++Index)
+		{
+			Objects(Index)->Modify();
+		}
+	}
+
+	void NotifyPostChange(void*, UProperty*) override
+	{
+		GEditor->EndTransaction();
+		RefreshViewport();
+	}
+
+	void NotifyExec(void* Source, const TCHAR* Cmd) override
+	{
+		GUnrealEd->NotifyExec(Source, Cmd);
+	}
+
+	void OnSize(wxSizeEvent& Event)
+	{
+		if (LinkedObjVC && LinkedObjVC->Viewport)
+		{
+			RefreshViewport();
+		}
+		Event.Skip();
+	}
+
 	void OnSoundCommand(wxCommandEvent& Event)
 	{
 		const INT Command = Event.GetId();
@@ -318,6 +379,8 @@ public:
 	}
 
 private:
+	void RefreshViewport() { LinkedObjVC->Viewport->Invalidate(); }
+
 	void PlaceNode(USoundNode* Node, INT YOffset)
 	{
 		FSoundNodeEditorData Data;
@@ -457,6 +520,9 @@ private:
 	}
 
 	USoundCue* Cue;
+	WxPropertyWindow* PropertyWindow;
+	FLinkedObjViewportClient* LinkedObjVC = NULL;
+	UTexture2D* BackgroundTexture;
 	TArray<USoundNode*> SelectedNodes;
 	TArray<UClass*> NodeClasses;
 	UObject* ConnectorObject = NULL;
@@ -465,7 +531,8 @@ private:
 	DECLARE_EVENT_TABLE()
 };
 
-BEGIN_EVENT_TABLE(WxRetailSoundCueEditor, WxLinkedObjEd)
+BEGIN_EVENT_TABLE(WxRetailSoundCueEditor, WxTrackableFrame)
+	EVT_SIZE(WxRetailSoundCueEditor::OnSize)
 	EVT_MENU_RANGE(PlayCue, LastNodeClass, WxRetailSoundCueEditor::OnSoundCommand)
 END_EVENT_TABLE()
 }

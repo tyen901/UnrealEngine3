@@ -326,7 +326,6 @@ public:
 		Material->Modify();
 		UMaterialExpression* Node = ConstructObject<UMaterialExpression>(ExpressionClasses(Choice), Material,
 			NAME_None, RF_Transactional);
-		Node->Material = Material;
 		Node->EditorX = appRound((GraphClient->NewX - GraphClient->Origin2D.X) / GraphClient->Zoom2D);
 		Node->EditorY = appRound((GraphClient->NewY - GraphClient->Origin2D.Y) / GraphClient->Zoom2D);
 		Node->PostEditImport();

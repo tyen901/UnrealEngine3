@@ -11,7 +11,8 @@ class WxRetailSoundWavePreview : public wxDialog, public FSerializableObject
 {
 public:
 	WxRetailSoundWavePreview(wxWindow* Parent, USoundNodeWave* InWave)
-		: wxDialog(Parent, wxID_ANY, *LocalizeUnrealEd(TEXT("SoundNodeWavePreview"))), Wave(InWave)
+		: wxDialog(Parent, wxID_ANY, *LocalizeUnrealEd(TEXT("SoundNodeWavePreview")), wxDefaultPosition)
+		, Wave(InWave)
 	{
 		wxBoxSizer* Sizer = new wxBoxSizer(wxVERTICAL);
 		Quality = new wxListBox(this, wxID_ANY, wxDefaultPosition, wxSize(220, 200), 0, NULL, wxLB_SINGLE);
