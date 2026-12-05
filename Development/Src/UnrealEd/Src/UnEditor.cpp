@@ -542,6 +542,7 @@ void UEditorEngine::FinishDestroy()
 
 		// Unregister events
 		GCallbackEvent->Unregister( CALLBACK_MapChange, this );
+		GCallbackEvent->Unregister( CALLBACK_WorldChange, this );
 		GCallbackEvent->Unregister( CALLBACK_PreEngineShutdown, this );
 
 
