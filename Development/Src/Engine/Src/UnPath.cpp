@@ -1404,7 +1404,9 @@ void AScout::Exec( const TCHAR* Str )
 		ParseUBOOL( Str, TEXT("FROMDEFINEPATHS="), bFromDefinePaths );
 
 		BuildCover( bFromDefinePaths );
+#if !UE3_RETAIL_TD
 		FPathBuilder::Exec( TEXT("BUILDCOMBATZONES FROMDEFINEPATHS=0") );
+#endif
 	}
 	else if( ParseCommand( &Str, TEXT("SETPATHCOLLISION") ) )
 	{
