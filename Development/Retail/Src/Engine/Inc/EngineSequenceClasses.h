@@ -72,13 +72,6 @@ enum EParticleEventOutputType
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
 
-struct SequenceObject_eventGetObjClassVersion_Parms
-{
-    INT ReturnValue;
-    SequenceObject_eventGetObjClassVersion_Parms(EEventParm)
-    {
-    }
-};
 struct SequenceObject_eventShouldClearNameOnPasting_Parms
 {
     UBOOL ReturnValue;
@@ -162,13 +155,6 @@ public:
         P_FINISH;
         *(class AWorldInfo**)Result=this->GetWorldInfo();
     }
-    INT eventGetObjClassVersion()
-    {
-        SequenceObject_eventGetObjClassVersion_Parms Parms(EC_EventParm);
-        Parms.ReturnValue=0;
-        ProcessEvent(FindFunctionChecked(ENGINE_GetObjClassVersion),&Parms);
-        return Parms.ReturnValue;
-    }
     UBOOL eventShouldClearNameOnPasting()
     {
         SequenceObject_eventShouldClearNameOnPasting_Parms Parms(EC_EventParm);
@@ -211,8 +197,8 @@ public:
 	virtual void DrawVariableLinks(FCanvas* Canvas, TArray<USequenceObject*> &SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex) {};
 	virtual void OnCreated()
 	{
-		ObjInstanceVersion = eventGetObjClassVersion();
-	};
+		ObjInstanceVersion = ObjClassVersion;
+	}
 	virtual void OnDelete() {}
 	virtual void OnSelected() {};
 
@@ -248,14 +234,8 @@ public:
 
 	virtual void UpdateObject()
 	{
-		// set the new instance version to match the class version
-		const INT ObjClassVersion = eventGetObjClassVersion();
-		const UBOOL bDirty = ObjInstanceVersion != ObjClassVersion;
 		ObjInstanceVersion = ObjClassVersion;
-		if ( bDirty )
-		{
-			MarkPackageDirty();
-		}
+		MarkPackageDirty(TRUE);
 	}
 
 	/** Converts this SequenceObject into another sequence object. Returns TRUE if this SequenceObject needs to be deleted */

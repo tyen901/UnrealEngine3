@@ -4133,9 +4133,6 @@ public:
 		return FALSE;
 	}
 
-	/** Creates offsets for locations based on the editor grid size and active viewport. **/
-	virtual FVector CreateLocationOffset(UBOOL bDuplicate, UBOOL bOffsetLocations, INT ViewportType, FLOAT GridSize) const;
-
 	/**
 	 * Utility for finding the PrefabInstance that 'owns' this actor.
 	 * If the actor is not part of a prefab instance, returns NULL.
