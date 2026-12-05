@@ -84,7 +84,7 @@ function bool CompleteObjective( Pawn InstigatedBy )
 	if ( bDisabled || !Level.Game.CanCompleteObjective( Self ) )
 		return false;
 
-	log( GetHumanReadableName() @ "completed by" @ InstigatedBy.GetHumanReadableName() );
+	`log( GetHumanReadableName() @ "completed by" @ InstigatedBy.GetHumanReadableName() );
 	bDisabled = true;
 	ObjectiveCompleted();
 	Level.Game.Broadcast(Self, ObjectiveName, 'CriticalEvent');

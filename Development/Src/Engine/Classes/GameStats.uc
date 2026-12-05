@@ -27,11 +27,11 @@ function Init()
 	if (TempLog!=None)
 	{
 		TempLog.OpenLog("Stats");
-		log("Output Game stats to: STATS.TXT");
+		`log("Output Game stats to: STATS.TXT");
 	}
 	else
 	{
-		log("Could not spawn Temporary Stats log");
+		`log("Could not spawn Temporary Stats log");
 		Destroy();
 	}
 }

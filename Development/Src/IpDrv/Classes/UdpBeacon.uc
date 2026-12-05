@@ -21,7 +21,7 @@ function BeginPlay()
 	boundport = BindPort(ServerBeaconPort, True);
 	if ( boundport == 0 )
 	{
-		log( "UdpBeacon failed to bind a port." );
+		`log( "UdpBeacon failed to bind a port." );
 		return;
 	}
 

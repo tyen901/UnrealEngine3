@@ -3265,7 +3265,7 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 	if( ManifestAgeInSeconds <= 0 )
 	{
 		// The compiled script package doesn't exist.
-		if(  !GIsUCCMake || GIsUnattended )
+		if(  !GIsUCCMake )
 		{
 			warnf( NAME_Error, TEXT("Manifest doesn't exist: %s"), *ManifestFile );
 		}
@@ -3275,7 +3275,7 @@ static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 	else if ( SourceAgeInSeconds < ManifestAgeInSeconds )
 	{
 		// The source script file is newer than the compiled script package.
-		if(  !GIsUCCMake || GIsUnattended )
+		if(  !GIsUCCMake )
 		{
 			warnf( NAME_Error, TEXT("Manifest is out of date!") );
 		}

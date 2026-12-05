@@ -26,7 +26,7 @@ function PostBeginPlay()
 
 	if ( JumpVelocity != JumpVelocity )
 	{
-		log(self$" has illegal jump velocity "$JumpVelocity);
+		`log(self$" has illegal jump velocity "$JumpVelocity);
 		JumpVelocity = vect(0,0,0);
 	}
 	BACKUP_JumpVelocity = JumpVelocity;

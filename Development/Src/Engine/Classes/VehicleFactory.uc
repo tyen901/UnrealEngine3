@@ -22,7 +22,7 @@ function Timer()
 {
 	Child = Spawn(VehicleClass,,, Location, Rotation);
 	if ( Child == None )
-		log("Couldn't Spawn Vehicle" @ VehicleClass );
+		`log("Couldn't Spawn Vehicle" @ VehicleClass );
 }
 
 function Reset()
