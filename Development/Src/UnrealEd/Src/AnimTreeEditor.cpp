@@ -3026,3 +3026,12 @@ void WxAnimTreeEditor::OnContextCommentToBack( wxCommandEvent &In )
 	}
 }
 
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenAnimTreeEditor(wxWindow* Parent, UAnimTree* Tree)
+{
+	(new WxAnimTreeEditor(Parent, wxID_ANY, Tree))->Show(TRUE);
+}
+#endif

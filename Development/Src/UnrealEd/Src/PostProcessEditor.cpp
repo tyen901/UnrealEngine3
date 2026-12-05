@@ -806,3 +806,12 @@ const INT WxPostProcessEditor::GetDockingParentVersion() const
 	return 0;
 }
 
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenPostProcessEditor(wxWindow* Parent, UPostProcessChain* Chain)
+{
+	(new WxPostProcessEditor(Parent, wxID_ANY, Chain))->Show(TRUE);
+}
+#endif

@@ -1352,3 +1352,12 @@ WxPhATToolBar::WxPhATToolBar( wxWindow* InParent, wxWindowID InID )
 WxPhATToolBar::~WxPhATToolBar()
 {
 }
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenPhysicsAssetEditor(wxWindow* Parent, UPhysicsAsset* Asset)
+{
+	(new WxPhAT(Parent, wxID_ANY, Asset))->Show(TRUE);
+}
+#endif

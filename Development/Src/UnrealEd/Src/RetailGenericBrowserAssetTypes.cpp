@@ -1,20 +1,12 @@
 #include "RetailEditorFrame.h"
 #include "Properties.h"
 #include "RetailGenericBrowserTypes.h"
+#include "RetailAssetEditorLaunch.h"
 #include "EngineAnimClasses.h"
 #include "EngineAudioDeviceClassesProfile.h"
 #include "EngineParticleClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "UnFracturedStaticMesh.h"
-#include "DockingParent.h"
-#include "UnLinkedObjEditor.h"
-#include "UnEdComponents.h"
-#include "AnimTreeEditor.h"
-#include "AnimSetViewer.h"
-#include "FontPropertiesDlg.h"
-#include "PhAT.h"
-#include "PostProcessEditor.h"
-#include "StaticMeshEditor.h"
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
@@ -162,8 +154,7 @@ UBOOL UGenericBrowserType_AnimTree::ShowObjectEditor(UObject* Object)
 		return FALSE;
 	}
 
-	WxAnimTreeEditor* Window = new WxAnimTreeEditor(GApp->EditorFrame, wxID_ANY, Tree);
-	Window->Show(TRUE);
+	UE3::RetailUnrealEd::OpenAnimTreeEditor(GApp->EditorFrame, Tree);
 	return TRUE;
 }
 
@@ -176,8 +167,7 @@ UBOOL UGenericBrowserType_Font::ShowObjectEditor(UObject* Object)
 {
 	if (UFont* Font = Cast<UFont>(Object))
 	{
-		WxFontPropertiesDlg* Dialog = new WxFontPropertiesDlg;
-		Dialog->Show(TRUE, Font);
+		UE3::RetailUnrealEd::OpenFontEditor(Font);
 	}
 	return TRUE;
 }
@@ -192,8 +182,7 @@ UBOOL UGenericBrowserType_MorphTargetSet::ShowObjectEditor(UObject* Object)
 {
 	if (UMorphTargetSet* MorphSet = Cast<UMorphTargetSet>(Object))
 	{
-		WxAnimSetViewer* Window = new WxAnimSetViewer(GApp->EditorFrame, wxID_ANY, NULL, NULL, MorphSet);
-		Window->Show(TRUE);
+		UE3::RetailUnrealEd::OpenMorphTargetEditor(GApp->EditorFrame, MorphSet);
 		return TRUE;
 	}
 	return FALSE;
@@ -207,8 +196,7 @@ void UGenericBrowserType_PhysicsAsset::Init()
 
 UBOOL UGenericBrowserType_PhysicsAsset::ShowObjectEditor(UObject* Object)
 {
-	WxPhAT* Window = new WxPhAT(GApp->EditorFrame, wxID_ANY, CastChecked<UPhysicsAsset>(Object));
-	Window->Show(TRUE);
+	UE3::RetailUnrealEd::OpenPhysicsAssetEditor(GApp->EditorFrame, CastChecked<UPhysicsAsset>(Object));
 	return TRUE;
 }
 
@@ -222,8 +210,7 @@ UBOOL UGenericBrowserType_PostProcess::ShowObjectEditor(UObject* Object)
 {
 	if (UPostProcessChain* Chain = Cast<UPostProcessChain>(Object))
 	{
-		WxPostProcessEditor* Window = new WxPostProcessEditor(GApp->EditorFrame, wxID_ANY, Chain);
-		Window->Show(TRUE);
+		UE3::RetailUnrealEd::OpenPostProcessEditor(GApp->EditorFrame, Chain);
 		return TRUE;
 	}
 	return FALSE;
@@ -237,9 +224,7 @@ void UGenericBrowserType_StaticMesh::Init()
 
 UBOOL UGenericBrowserType_StaticMesh::ShowObjectEditor(UObject* Object)
 {
-	WxStaticMeshEditor* Window = new WxStaticMeshEditor(GApp->EditorFrame, wxID_ANY,
-		CastChecked<UStaticMesh>(Object), FALSE);
-	Window->Show(TRUE);
+	UE3::RetailUnrealEd::OpenStaticMeshEditor(GApp->EditorFrame, CastChecked<UStaticMesh>(Object));
 	return TRUE;
 }
 

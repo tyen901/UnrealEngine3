@@ -14,6 +14,7 @@ struct FVoronoiRegion;
 
 class WxViewportHolder;
 class WxPropertyWindow;
+class WxPropertyWindowHost;
 class WxStaticMeshEditorBar;
 class WxStaticMeshEditMenu;
 class WxGenerateUVsWindow;
@@ -40,7 +41,10 @@ struct FFractureEdInfo
 	UBOOL bNeverSpawnPhysics;
 };
 
-class WxStaticMeshEditor : public WxTrackableFrame, public FSerializableObject, public FDockingParent, public FConvexDecompOptionHook, public FCallbackEventDevice
+class WxStaticMeshEditor : public WxTrackableFrame, public FSerializableObject, public FDockingParent, public FConvexDecompOptionHook
+#if !UE3_RETAIL_TD
+	, public FCallbackEventDevice
+#endif
 {
 	/**The highest LOD level allowed (by design)*/
 	static const INT MaxAllowedLOD = 3;
@@ -49,7 +53,11 @@ public:
 	DECLARE_DYNAMIC_CLASS(WxStaticMeshEditor)
 
 	WxStaticMeshEditor();
-	WxStaticMeshEditor(wxWindow* parent, wxWindowID id, UStaticMesh* InStaticMesh, UBOOL bForceSimplificationWindowVisible);
+#if UE3_RETAIL_TD
+	WxStaticMeshEditor(wxWindow* Parent, wxWindowID Id, UStaticMesh* InStaticMesh);
+#else
+	WxStaticMeshEditor(wxWindow* Parent, wxWindowID Id, UStaticMesh* InStaticMesh, UBOOL bForceSimplificationWindowVisible);
+#endif
 	virtual ~WxStaticMeshEditor();
 
 	/**
@@ -61,7 +69,11 @@ public:
 	UBOOL DrawUVOverlay;
 	UINT NumTriangles, NumVertices, NumUVChannels;
 	WxViewportHolder* ViewportHolder;
+#if UE3_RETAIL_TD
+	WxPropertyWindow* PropertyWindow;
+#else
 	WxPropertyWindowHost* PropertyWindow;
+#endif
 	FStaticMeshEditorViewportClient* ViewportClient;
 	WxStaticMeshEditorBar* ToolBar;
 	WxStaticMeshEditMenu* MenuBar;
@@ -193,7 +205,9 @@ public:
 	virtual void Serialize(FArchive& Ar);
 
 	/** Handle callback events. */
+#if !UE3_RETAIL_TD
 	void Send( ECallbackEventType InType );
+#endif
 
 protected:
 	/**

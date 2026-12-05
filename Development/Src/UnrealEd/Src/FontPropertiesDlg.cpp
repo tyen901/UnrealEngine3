@@ -907,3 +907,12 @@ void WxFontPropertiesDlg::WxFontPreviewDlg::Draw(FViewport* Viewport,
 	DrawString(Canvas,PadSize,PadSize,(const TCHAR*)PreviewTextControl->GetValue(),
 		Font,FLinearColor(ForegroundColor));
 }
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenFontEditor(UFont* Font)
+{
+	(new WxFontPropertiesDlg)->Show(TRUE, Font);
+}
+#endif

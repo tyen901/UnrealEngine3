@@ -5789,3 +5789,12 @@ INT WxAnimSetViewer::GetCurrentLODIndex() const
 	}
 	return LODIndex;
 }
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenMorphTargetEditor(wxWindow* Parent, UMorphTargetSet* MorphSet)
+{
+	(new WxAnimSetViewer(Parent, wxID_ANY, NULL, NULL, MorphSet))->Show(TRUE);
+}
+#endif

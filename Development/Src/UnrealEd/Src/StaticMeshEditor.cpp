@@ -2,14 +2,24 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "Properties.h"
+#include "DlgNewGeneric.h"
+#include "FileDialog.h"
+#include "GeomFitUtils.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
+#include "PropertyWindow.h"
+#include "..\..\Launch\Resources\resource.h"
+#endif
 #include "Factories.h"
 #include "MouseDeltaTracker.h"
 #include "EnginePhysicsClasses.h"
 #include "ConvexDecompTool.h"
 #include "StaticMeshEditor.h"
-#include "..\..\Launch\Resources\resource.h"
-#include "PropertyWindow.h"
 #include "DlgGenericComboEntry.h"
 #include "DlgSimplifyLOD.h"
 #include "GenerateUVsWindow.h"
@@ -20,7 +30,7 @@
 #include "ExportMeshUtils.h"
 #include "BusyCursor.h"
 #include "UnMeshBuild.h"
-#include "D3D9MeshUtils.h"
+#include "../../D3D9Drv/Inc/D3D9MeshUtils.h"
 
 #if WITH_SIMPLYGON
 #include "SimplygonMeshUtilities.h"
@@ -240,7 +250,9 @@ struct FStaticMeshEditorViewportClient: public FEditorLevelViewportClient, publi
 	UEditorComponent*			EditorComponent;
 
 	UMaterialInterface*  SolidChunkMaterial;
+#if !UE3_RETAIL_TD
 	UMaterialInterface*  FracMeshMaterial;
+#endif
 	UTexture2D* SimplygonLogo;
 
 	UStaticMeshComponent*	CorePreviewComponent;
@@ -318,6 +330,11 @@ FStaticMeshEditorViewportClient::FStaticMeshEditorViewportClient( WxStaticMeshEd
 
 	DistanceDragged = 0;
 
+#if UE3_RETAIL_TD
+	SolidChunkMaterial = LoadObject<UMaterialInterface>(NULL, TEXT("EditorMaterials.PhAT_ElemSelectedMaterial"), NULL, LOAD_None, NULL);
+	check(SolidChunkMaterial);
+	SimplygonLogo = NULL;
+#else
 	SolidChunkMaterial = LoadObject<UMaterialInterface>(NULL, TEXT("EditorMaterials.Frac_ElementMaterial"), NULL, LOAD_None, NULL);
 	check(SolidChunkMaterial);
 
@@ -325,6 +342,7 @@ FStaticMeshEditorViewportClient::FStaticMeshEditorViewportClient( WxStaticMeshEd
 	check(FracMeshMaterial);
 
 	SimplygonLogo = LoadObject<UTexture2D>(NULL, TEXT("EditorResources.SimplygonLogo_Med"), NULL, LOAD_None, NULL);
+#endif
 
 	bManipulating = false;
 	ManipulateAxis = AXIS_None;
@@ -333,7 +351,10 @@ FStaticMeshEditorViewportClient::FStaticMeshEditorViewportClient( WxStaticMeshEd
 	WorldManDir = FVector(0.f);
 	LocalManDir = FVector(0.f);
 	ManipulateAccumulator = 0.f;
+#if !UE3_RETAIL_TD
 	SetRealtime(GEditor->AccessUserSettings().bStartInRealtimeMode);
+#endif
+
 }
 
 void FStaticMeshEditorViewportClient::UpdatePreviewComponent()
@@ -1640,8 +1661,14 @@ WxStaticMeshEditor::WxStaticMeshEditor() :
 FDockingParent(this)
 {}
 
-WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStaticMesh* InStaticMesh, UBOOL bForceSimplificationWindowVisible ) :	
+#if UE3_RETAIL_TD
+WxStaticMeshEditor::WxStaticMeshEditor(wxWindow* Parent, wxWindowID Id, UStaticMesh* InStaticMesh)
+	: WxTrackableFrame(Parent, Id, TEXT(""), wxDefaultPosition, wxDefaultSize,
+		wxFRAME_FLOAT_ON_PARENT | wxDEFAULT_FRAME_STYLE | wxFRAME_NO_TASKBAR | wxCLIP_CHILDREN)
+#else
+WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStaticMesh* InStaticMesh, UBOOL bForceSimplificationWindowVisible ) :
         WxTrackableFrame( Parent, id, TEXT(""), wxDefaultPosition, wxDefaultSize, wxFRAME_FLOAT_ON_PARENT | wxDEFAULT_FRAME_STYLE | wxFRAME_NO_TASKBAR )
+#endif
 	,   FDockingParent(this)
 	,	StaticMesh( InStaticMesh )
 	,	DrawUVOverlay(FALSE)
@@ -1745,9 +1772,15 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 	}
 
 	// Create property window
+#if UE3_RETAIL_TD
+	PropertyWindow = new WxPropertyWindow;
+	PropertyWindow->Create(this, NULL);
+	PropertyWindow->SetObject(StaticMesh, TRUE, TRUE, FALSE, FALSE);
+#else
 	PropertyWindow = new WxPropertyWindowHost;
 	PropertyWindow->Create( this, NULL, -1);
 	PropertyWindow->SetObject( StaticMesh, EPropertyWindowFlags::Sorted );
+#endif
 
 	// Create viewport.
 	ViewportHolder = new WxViewportHolder( this, -1, 0 );
@@ -1762,15 +1795,21 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 	MeshSimplificationWindow = new WxMeshSimplificationWindow( this );
 #endif // #if WITH_SIMPLYGON
 
+#if !UE3_RETAIL_TD
 	// Create UV generation window
 	GenerateUVsWindow = new WxGenerateUVsWindow( this );
-
+#endif
 	// Load Window Position.
+#if UE3_RETAIL_TD
+	FWindowUtil::LoadPosSize(GetDockingParentName(), this, 64, 64, 800, 450);
+#else
 	FWindowUtil::LoadPosSize( GetDockingParentName(), this, 64,64,800,650 );
+#endif
 
+#if !UE3_RETAIL_TD
 	// Load the preview scene
 	ViewportClient->LoadSettings( GetDockingParentName() );
-
+#endif
 	// Add docking windows.
 	{
 		AddDockingWindow( ViewportHolder, FDockingParent::DH_None, NULL );
@@ -1786,6 +1825,7 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 			TEXT( "MeshSimplification" ) );	// Window name, used for saving docked window state
 #endif // #if WITH_SIMPLYGON
 
+#if !UE3_RETAIL_TD
 		AddDockingWindow(
 			GenerateUVsWindow,
 			FDockingParent::DH_Right,
@@ -1794,7 +1834,7 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 
 		// In 'simplify mode', we hide the property window and UV generation windows initially
 		ShowDockingWindow( PropertyWindow, TRUE );
-
+#endif
 		// Try to load a existing layout for the docking windows.
 		LoadDockingLayout();
 
@@ -1805,13 +1845,17 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 		}
 #endif // #if WITH_SIMPLYGON
 
+#if !UE3_RETAIL_TD
 		// Even after the layout has been loaded, make sure that the generate UVs window is hidden initially
 		ShowDockingWindow( GenerateUVsWindow, FALSE );
+#endif
 	}
 
 	ToolBar = new WxStaticMeshEditorBar( this, InStaticMesh, -1 );
 	SetToolBar( ToolBar );
+#if !UE3_RETAIL_TD
 	LightMapCoordinateIndex = ( ToolBar ? ToolBar->GetCurrentUVChannel() : 0 );
+#endif
 
 	MenuBar = new WxStaticMeshEditMenu( InStaticMesh );
 	AppendWindowMenu(MenuBar);
@@ -1828,24 +1872,33 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 		ComputeRegions(FVector(1,1,1), FALSE);
 	}
 
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Register( CALLBACK_PropertySelectionChange, this );
+#endif
+
 }
 
 WxStaticMeshEditor::~WxStaticMeshEditor()
 {
 	SaveDockingLayout();
 
+#if !UE3_RETAIL_TD
 	// Save the preview scene
 	check(ViewportClient);
 	ViewportClient->SaveSettings( GetDockingParentName() );
-
+#endif
 	// Save Window Position.
 	FWindowUtil::SavePosSize( GetDockingParentName(), this );
 
 	if( PropertyWindow != NULL )
 	{
 		UnbindDockingWindow( PropertyWindow );
+#if UE3_RETAIL_TD
+		PropertyWindow->FinalizeValues();
+		PropertyWindow->SetObject(NULL, FALSE, TRUE, FALSE, FALSE);
+#else
 		PropertyWindow->SetObject( NULL, EPropertyWindowFlags::NoFlags );
+#endif
 		PropertyWindow->Destroy();
 		PropertyWindow = NULL;
 	}
@@ -1971,7 +2024,11 @@ const INT WxStaticMeshEditor::GetDockingParentVersion() const
  */
 void WxStaticMeshEditor::UpdatePropertyView()
 {
+#if UE3_RETAIL_TD
+	PropertyWindow->SetObject(StaticMesh, TRUE, TRUE, FALSE, FALSE);
+#else
 	PropertyWindow->SetObject( StaticMesh, EPropertyWindowFlags::Sorted );
+#endif
 }
 
 void WxStaticMeshEditor::OnSize( wxSizeEvent& In )
@@ -2342,6 +2399,7 @@ void WxStaticMeshEditor::DecompOptionsClosed()
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** Handle callback events. */
 void WxStaticMeshEditor::Send( ECallbackEventType InType )
 {
@@ -2370,7 +2428,7 @@ void WxStaticMeshEditor::Send( ECallbackEventType InType )
 		}
 	}
 }
-
+#endif
 /**
  * Clears the collision data for the static mesh
  */
@@ -2684,7 +2742,11 @@ void WxStaticMeshEditor::OnGenerateLOD( wxCommandEvent& In )
 					{
 						StaticMesh->LODDistanceRatio = 1.0f;
 						StaticMesh->LODMaxRange = ViewDistance;
+#if UE3_RETAIL_TD
+						PropertyWindow->RefreshObject(StaticMesh);
+#else
 						PropertyWindow->Rebuild();
+#endif
 					}
 
 					UpdateToolbars();
@@ -2796,13 +2858,25 @@ void WxStaticMeshEditor::OnRemoveZeroTriangleElements( wxCommandEvent& In )
 	{
 		// Rebuild the mesh...
 		StaticMesh->Build();
+#if UE3_RETAIL_TD
+		PropertyWindow->RefreshObject(StaticMesh);
+#else
 		PropertyWindow->Rebuild();
+#endif
 	}
 }
 
 /** Event for generating UVs */
 void WxStaticMeshEditor::OnGenerateUVs( wxCommandEvent& In )
 {
+#if UE3_RETAIL_TD
+	if (GenerateUVsWindow == NULL)
+	{
+		GenerateUVsWindow = new WxGenerateUVsWindow(this);
+		AddDockingWindow(GenerateUVsWindow, FDockingParent::DH_Right,
+			*LocalizeUnrealEd("GenerateUVs"), TEXT("GenerateUVs"));
+	}
+#endif
 	// Make sure the Generate UVs window is visible
 	if( GenerateUVsWindow != NULL )
 	{
@@ -3581,8 +3655,12 @@ void WxStaticMeshEditor::SliceMesh()
 
 	// Make sure the property window applies pending changes *before* we go and create the new mesh.  Otherwise,
 	// when we switch to viewing the new mesh afterwards, the changes would be applied unexpectedly (crash!)
+#if UE3_RETAIL_TD
+	PropertyWindow->FinalizeValues();
+#else
 	PropertyWindow->FlushLastFocused();
 	PropertyWindow->ClearLastFocused();
+#endif
 
 
 	UFracturedStaticMesh* ExistingFracturedMesh = Cast<UFracturedStaticMesh>(StaticMesh);
@@ -4827,7 +4905,11 @@ void WxStaticMeshEditor::BeginAddCore(UBOOL bUseExistingCoreTransform, UStaticMe
 	INT NumMaterials = ViewportClient->StaticMeshComponent->StaticMesh->LODInfo(0).Elements.Num();
 	for(INT i=0; i<NumMaterials; i++)
 	{
+#if UE3_RETAIL_TD
+		ViewportClient->StaticMeshComponent->SetMaterial(i, ViewportClient->SolidChunkMaterial);
+#else
 		ViewportClient->StaticMeshComponent->SetMaterial(i, ViewportClient->FracMeshMaterial);
+#endif
 	}
 
 
@@ -5264,3 +5346,12 @@ FVector WxFractureToolOptions::GetPlaneBiasFromDialog()
 	return PlaneBias;
 }
 
+
+#if UE3_RETAIL_TD
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenStaticMeshEditor(wxWindow* Parent, UStaticMesh* Mesh)
+{
+	(new WxStaticMeshEditor(Parent, wxID_ANY, Mesh))->Show(TRUE);
+}
+#endif
