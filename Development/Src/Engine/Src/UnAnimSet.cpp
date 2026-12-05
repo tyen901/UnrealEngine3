@@ -314,6 +314,39 @@ INT UAnimSet::GetResourceSize()
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UAnimSet::ClearAllAnimSetLinkupCaches()
+{
+	TArray<UAnimSet*> AnimSets;
+	TArray<USkeletalMeshComponent*> SkelComponents;
+	for (TObjectIterator<UObject> It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (Object->IsPendingKill() || Object->IsTemplate())
+		{
+			continue;
+		}
+		if (UAnimSet* AnimSet = Cast<UAnimSet>(Object))
+		{
+			AnimSets.AddItem(AnimSet);
+		}
+		if (USkeletalMeshComponent* SkelComponent = Cast<USkeletalMeshComponent>(Object))
+		{
+			SkelComponents.AddItem(SkelComponent);
+		}
+	}
+
+	for (INT Index = 0; Index < AnimSets.Num(); ++Index)
+	{
+		AnimSets(Index)->LinkupCache.Empty();
+	}
+	for (INT Index = 0; Index < SkelComponents.Num(); ++Index)
+	{
+		SkelComponents(Index)->UpdateAnimations();
+	}
+}
+#endif
+
 UAnimSet* UAnimSequence::GetAnimSet() const
 {
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
