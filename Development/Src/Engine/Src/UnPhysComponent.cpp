@@ -6332,6 +6332,7 @@ void URB_RadialImpulseComponent::FireImpulse( FVector Origin )
 			PokeComp->AddRadialImpulse( Origin, ImpulseRadius, ImpulseStrength, ImpulseFalloff, bVelChange );
 		}
 
+#if !UE3_RETAIL_TD
 		// See if we want to fracture stuff.
 		if(bCauseFracture)
 		{
@@ -6342,6 +6343,7 @@ void URB_RadialImpulseComponent::FireImpulse( FVector Origin )
 				FracActor->eventBreakOffPartsInRadius(Origin, ImpulseRadius, ImpulseStrength, bWantPhysChunksAndParticles);
 			}
 		}
+#endif
 	}
 
 	Mark.Pop();
@@ -7233,5 +7235,68 @@ AKActorFromStatic* AKActorFromStatic::MakeDynamic(UStaticMeshComponent* MovableM
 	MyKActor->eventSpawnedByKismet();
 
 	return MyKActor;
+}
+#endif
+
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(URB_RadialImpulseComponent) == 0x1d0);
+
+namespace
+{
+	const Native* FindRB_RadialImpulseComponentNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intURB_RadialImpulseComponentexecFireImpulse"), static_cast<Native>(&URB_RadialImpulseComponent::execFireImpulse) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailRB_RadialImpulseComponentRegistrant(INT& Lookup)
+{
+	URB_RadialImpulseComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRB_RadialImpulseComponentNative);
+}
+#endif
+
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(URB_Spring) == 0xa8);
+
+namespace
+{
+	const Native* FindRB_SpringNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intURB_SpringexecClear"), static_cast<Native>(&URB_Spring::execClear) },
+			{ TEXT("intURB_SpringexecSetComponents"), static_cast<Native>(&URB_Spring::execSetComponents) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailRB_SpringRegistrant(INT& Lookup)
+{
+	URB_Spring::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRB_SpringNative);
 }
 #endif

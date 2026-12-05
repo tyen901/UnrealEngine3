@@ -1642,3 +1642,36 @@ UClass* StaticClassRB_DistanceJointSetup() { return URB_DistanceJointSetup::Stat
 UClass* StaticClassRB_ConstraintDrawComponent() { return URB_ConstraintDrawComponent::StaticClass(); }
 }
 #endif
+
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(ARB_ConstraintActor) == 0x1dc);
+
+namespace
+{
+	const Native* FindRB_ConstraintActorNative(const TCHAR* Name)
+	{
+		static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+			{ TEXT("intARB_ConstraintActorexecTermConstraint"), static_cast<Native>(&ARB_ConstraintActor::execTermConstraint) },
+			{ TEXT("intARB_ConstraintActorexecInitConstraint"), static_cast<Native>(&ARB_ConstraintActor::execInitConstraint) },
+			{ TEXT("intARB_ConstraintActorexecSetDisableCollision"), static_cast<Native>(&ARB_ConstraintActor::execSetDisableCollision) }
+		};
+		for (const auto& Binding : Bindings)
+		{
+			if (appStrcmp(Name, Binding.Name) == 0)
+			{
+				return &Binding.Callback;
+			}
+		}
+		return NULL;
+	}
+}
+
+void InitializeRetailRB_ConstraintActorRegistrant(INT& Lookup)
+{
+	ARB_ConstraintActor::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRB_ConstraintActorNative);
+}
+#endif
