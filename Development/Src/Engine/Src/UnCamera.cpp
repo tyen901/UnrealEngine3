@@ -17,18 +17,23 @@ static_assert(sizeof(ACamera) == 0x574);
 static_assert(sizeof(ACameraActor) == 0x490);
 static_assert(sizeof(ADynamicCameraActor) == 0x490);
 static_assert(sizeof(FViewTargetTransitionParams) == 0x0c);
+static_assert(sizeof(UCameraMode) == 0x3c);
+static_assert(sizeof(UCameraModifier) == 0x44);
+static_assert(offsetof(UCameraModifier, CameraOwner) == 0x40);
 #endif
 
 IMPLEMENT_CLASS(ACamera);
 IMPLEMENT_CLASS(ACameraActor);
 IMPLEMENT_CLASS(ADynamicCameraActor);
+IMPLEMENT_CLASS(UCameraModifier);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UCameraAnim);
 IMPLEMENT_CLASS(UCameraAnimInst);
-IMPLEMENT_CLASS(UCameraModifier);
 IMPLEMENT_CLASS(UCameraModifier_CameraShake);
 IMPLEMENT_CLASS(UCameraShake);
 #else
+IMPLEMENT_CLASS(UCameraMode);
+
 namespace
 {
 	const Native* FindCameraNative(const TCHAR* Name)

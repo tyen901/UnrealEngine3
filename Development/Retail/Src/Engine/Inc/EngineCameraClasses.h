@@ -535,63 +535,21 @@ public:
 #pragma pack(pop)
 #endif
 
-struct CameraModifier_eventDisableModifier_Parms
+class UCameraMode : public UObject
 {
-    UBOOL bImmediate;
-    CameraModifier_eventDisableModifier_Parms(EEventParm)
-    {
-    }
+public:
+    DECLARE_CLASS(UCameraMode,UObject,0,Engine)
 };
+
 class UCameraModifier : public UObject
 {
 public:
-    //## BEGIN PROPS CameraModifier
     BITFIELD bDisabled:1;
     BITFIELD bPendingDisable:1;
-    BITFIELD bExclusive:1;
     BITFIELD bDebug:1;
     class ACamera* CameraOwner;
-    BYTE Priority;
-    FLOAT AlphaInTime;
-    FLOAT AlphaOutTime;
-    FLOAT Alpha;
-    FLOAT TargetAlpha;
-    //## END PROPS CameraModifier
 
-    virtual UBOOL ModifyCamera(class ACamera* Camera,FLOAT DeltaTime,FTPOV& OutPOV);
-    virtual UBOOL IsDisabled() const;
-    virtual void UpdateAlpha(class ACamera* Camera,FLOAT DeltaTime);
-    DECLARE_FUNCTION(execModifyCamera)
-    {
-        P_GET_OBJECT(ACamera,Camera);
-        P_GET_FLOAT(DeltaTime);
-        P_GET_STRUCT_REF(FTPOV,OutPOV);
-        P_FINISH;
-        *(UBOOL*)Result=this->ModifyCamera(Camera,DeltaTime,OutPOV);
-    }
-    DECLARE_FUNCTION(execIsDisabled)
-    {
-        P_FINISH;
-        *(UBOOL*)Result=this->IsDisabled();
-    }
-    DECLARE_FUNCTION(execUpdateAlpha)
-    {
-        P_GET_OBJECT(ACamera,Camera);
-        P_GET_FLOAT(DeltaTime);
-        P_FINISH;
-        this->UpdateAlpha(Camera,DeltaTime);
-    }
-    void eventDisableModifier(UBOOL bImmediate=FALSE)
-    {
-        CameraModifier_eventDisableModifier_Parms Parms(EC_EventParm);
-        Parms.bImmediate=bImmediate ? FIRST_BITFIELD : FALSE;
-        ProcessEvent(FindFunctionChecked(ENGINE_DisableModifier),&Parms);
-    }
     DECLARE_CLASS(UCameraModifier,UObject,0,Engine)
-protected:
-	virtual FLOAT GetTargetAlpha(class ACamera* Camera);
-public:
-	virtual void GetDebugText(TArray<FString>& Lines) {};
 };
 
 struct FFOscillator
@@ -661,59 +619,6 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UCameraShake)
 };
 
-struct FCameraShakeInstance
-{
-    class UCameraShake* SourceShake;
-    FName SourceShakeName;
-    FLOAT OscillatorTimeRemaining;
-    BITFIELD bBlendingIn:1;
-    FLOAT CurrentBlendInTime;
-    BITFIELD bBlendingOut:1;
-    FLOAT CurrentBlendOutTime;
-    FVector LocSinOffset;
-    FVector RotSinOffset;
-    FLOAT FOVSinOffset;
-    FLOAT Scale;
-    class UCameraAnimInst* AnimInst;
-    BYTE PlaySpace;
-    SCRIPT_ALIGN;
-    FMatrix UserPlaySpaceMatrix;
-
-    /** Constructors */
-    FCameraShakeInstance() {}
-    FCameraShakeInstance(EEventParm)
-    {
-        appMemzero(this, sizeof(FCameraShakeInstance));
-    }
-};
-
-class UCameraModifier_CameraShake : public UCameraModifier
-{
-public:
-    //## BEGIN PROPS CameraModifier_CameraShake
-    TArrayNoInit<struct FCameraShakeInstance> ActiveShakes;
-    FLOAT SplitScreenShakeScale;
-    //## END PROPS CameraModifier_CameraShake
-
-    virtual void UpdateCameraShake(FLOAT DeltaTime,struct FCameraShakeInstance& Shake,FTPOV& OutPOV);
-    virtual UBOOL ModifyCamera(class ACamera* Camera,FLOAT DeltaTime,FTPOV& OutPOV);
-    DECLARE_FUNCTION(execUpdateCameraShake)
-    {
-        P_GET_FLOAT(DeltaTime);
-        P_GET_STRUCT_REF(struct FCameraShakeInstance,Shake);
-        P_GET_STRUCT_REF(FTPOV,OutPOV);
-        P_FINISH;
-        this->UpdateCameraShake(DeltaTime,Shake,OutPOV);
-    }
-    DECLARE_CLASS(UCameraModifier_CameraShake,UCameraModifier,0,Engine)
-    static const TCHAR* StaticConfigName() {return TEXT("Camera");}
-
-protected:
-	/** For situational scaling of individual shakes. */
-	virtual FLOAT GetShakeScale(FCameraShakeInstance const& ShakeInst) const;
-public:
-};
-
 #undef DECLARE_CLASS
 #undef DECLARE_CASTED_CLASS
 #undef DECLARE_ABSTRACT_CLASS
@@ -747,12 +652,6 @@ AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execAdvanceAnim);
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execUpdate);
 #endif
 AUTOGENERATE_FUNCTION(UCameraAnimInst,-1,execPlay);
-AUTOGENERATE_FUNCTION(UCameraModifier,-1,execUpdateAlpha);
-AUTOGENERATE_FUNCTION(UCameraModifier,-1,execIsDisabled);
-AUTOGENERATE_FUNCTION(UCameraModifier,-1,execModifyCamera);
-AUTOGENERATE_FUNCTION(UCameraModifier_CameraShake,-1,execModifyCamera);
-AUTOGENERATE_FUNCTION(UCameraModifier_CameraShake,-1,execUpdateCameraShake);
-
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
 #endif
@@ -770,9 +669,6 @@ AUTOGENERATE_FUNCTION(UCameraModifier_CameraShake,-1,execUpdateCameraShake);
 	UCameraAnimInst::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("CameraAnimInst"), GEngineUCameraAnimInstNatives); \
 	UCameraModifier::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CameraModifier"), GEngineUCameraModifierNatives); \
-	UCameraModifier_CameraShake::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CameraModifier_CameraShake"), GEngineUCameraModifier_CameraShakeNatives); \
 	UCameraShake::StaticClass(); \
 
 #endif // ENGINE_CAMERA_NATIVE_DEFS
@@ -808,21 +704,6 @@ FNativeFunctionLookup GEngineUCameraAnimInstNatives[] =
 	{NULL, NULL}
 };
 
-FNativeFunctionLookup GEngineUCameraModifierNatives[] = 
-{ 
-	MAP_NATIVE(UCameraModifier, execUpdateAlpha)
-	MAP_NATIVE(UCameraModifier, execIsDisabled)
-	MAP_NATIVE(UCameraModifier, execModifyCamera)
-	{NULL, NULL}
-};
-
-FNativeFunctionLookup GEngineUCameraModifier_CameraShakeNatives[] = 
-{ 
-	MAP_NATIVE(UCameraModifier_CameraShake, execModifyCamera)
-	MAP_NATIVE(UCameraModifier_CameraShake, execUpdateCameraShake)
-	{NULL, NULL}
-};
-
 #endif // NATIVES_ONLY
 #endif // STATIC_LINKING_MOJO
 
@@ -855,11 +736,7 @@ VERIFY_CLASS_OFFSET_NODIE(UCameraAnimInst,CameraAnimInst,LastCameraLoc)
 #endif
 VERIFY_CLASS_SIZE_NODIE(UCameraAnimInst)
 VERIFY_CLASS_OFFSET_NODIE(UCameraModifier,CameraModifier,CameraOwner)
-VERIFY_CLASS_OFFSET_NODIE(UCameraModifier,CameraModifier,TargetAlpha)
 VERIFY_CLASS_SIZE_NODIE(UCameraModifier)
-VERIFY_CLASS_OFFSET_NODIE(UCameraModifier_CameraShake,CameraModifier_CameraShake,ActiveShakes)
-VERIFY_CLASS_OFFSET_NODIE(UCameraModifier_CameraShake,CameraModifier_CameraShake,SplitScreenShakeScale)
-VERIFY_CLASS_SIZE_NODIE(UCameraModifier_CameraShake)
 VERIFY_CLASS_OFFSET_NODIE(UCameraShake,CameraShake,OscillationDuration)
 VERIFY_CLASS_OFFSET_NODIE(UCameraShake,CameraShake,RandomAnimSegmentDuration)
 VERIFY_CLASS_SIZE_NODIE(UCameraShake)
