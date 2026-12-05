@@ -533,7 +533,9 @@ void UModel::GroupAllNodes(const ULevel* Level, const TArray<ULightComponent*>& 
 			continue;
 		}
 
+#if !UE3_RETAIL_TD
 		FLightmassPrimitiveSettings Surf1LightmassSettings = LightmassSettings(Surf1.iLightmassIndex);
+#endif
 
 		// look through rest of nodes looking for "child" nodes
 		for (INT NodeIndex2 = NodeIndex1 + 1; NodeIndex2 < Nodes.Num(); NodeIndex2++)
@@ -564,7 +566,9 @@ void UModel::GroupAllNodes(const ULevel* Level, const TArray<ULightComponent*>& 
  				continue;
  			}
 
+#if !UE3_RETAIL_TD
 			FLightmassPrimitiveSettings Surf2LightmassSettings = LightmassSettings(Surf2.iLightmassIndex);
+#endif
 
 			// variable to see check if the 2 nodes are conodes
 			UBOOL bNodesAreConodes = FALSE;
@@ -577,7 +581,9 @@ void UModel::GroupAllNodes(const ULevel* Level, const TArray<ULightComponent*>& 
 				{
 					if (Comp1->bForceDirectLightMap == Comp2->bForceDirectLightMap)
 					{
-						if (Surf1LightmassSettings == Surf2LightmassSettings)	// Do they have the same Lightmass settings?
+#if !UE3_RETAIL_TD
+						if (Surf1LightmassSettings == Surf2LightmassSettings)
+#endif
 						{
 							if (/*(Node1.iSurf == Node2.iSurf) ||*/ 
 								Surf1.Plane.Equals(Surf2.Plane, GLightmassDebugOptions.CoplanarTolerance)
@@ -1121,6 +1127,10 @@ void UModel::ApplyStaticLighting()
 		TArray<UShadowMap2D*> ShadowMaps;
 		for(TMap<ULightComponent*,FShadowMapData2D*>::TConstIterator ShadowMapDataIt(GroupShadowMapData);ShadowMapDataIt;++ShadowMapDataIt)
 		{
+#if UE3_RETAIL_TD
+			ShadowMaps.AddItem(new(this) UShadowMap2D(
+				*ShadowMapDataIt.Value(), ShadowMapDataIt.Key()->LightGuid, NULL, Bounds));
+#else
 			ShadowMaps.AddItem(new(this) UShadowMap2D(
 				this,
 				*ShadowMapDataIt.Value(),
@@ -1130,6 +1140,7 @@ void UModel::ApplyStaticLighting()
 				PaddingType,
 				SMF_None
 				));
+#endif
 		}
 
 		// Apply the surface's static lighting mapping to its vertices.

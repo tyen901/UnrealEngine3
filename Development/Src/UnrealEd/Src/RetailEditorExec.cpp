@@ -1046,6 +1046,10 @@ void TearDownEditorWorld(UEditorEngine& Editor, const TCHAR* Reason, const TCHAR
 	}
 }
 
+}
+
+namespace UE3::RetailUnrealEd
+{
 void UpdateMapPrefabs(UEditorEngine& Editor)
 {
 	USelection* SelectedActors = Editor.GetSelectedActors();
@@ -1111,6 +1115,10 @@ void UpdateMapPrefabs(UEditorEngine& Editor)
 	}
 }
 
+}
+
+namespace
+{
 USequence* FindContainingSequence(USequenceObject* Object)
 {
 	for (TObjectIterator<USequence> It; It; ++It)
@@ -1292,7 +1300,7 @@ UBOOL UEditorEngine::Map_Load(const TCHAR* Cmd, FOutputDevice& Ar)
 		}
 		Progress.Finish();
 		World->UpdateLevelStreaming();
-		UpdateMapPrefabs(*this);
+		UE3::RetailUnrealEd::UpdateMapPrefabs(*this);
 		FixMapSequenceParents();
 	}
 

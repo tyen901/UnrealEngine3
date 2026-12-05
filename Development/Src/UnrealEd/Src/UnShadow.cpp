@@ -46,6 +46,7 @@ extern INT GNumLightmapTextures;
 extern QWORD GNumLightmapMappedTexels;
 /** Total number of unmapped texels. */
 extern QWORD GNumLightmapUnmappedTexels;
+#if !UE3_RETAIL_TD
 /** Total number of texels allocated for all shadowmap textures. */
 extern QWORD GNumShadowmapTotalTexels;
 /** Number of shadowmap textures generated. */
@@ -54,6 +55,7 @@ extern INT GNumShadowmapTextures;
 extern QWORD GNumShadowmapMappedTexels;
 /** Total number of unmapped texels. */
 extern QWORD GNumShadowmapUnmappedTexels;
+#endif
 /** Whether to allow cropping of unmapped borders in lightmaps and shadowmaps. Controlled by BaseEngine.ini setting. */
 extern UBOOL GAllowLightmapCropping;
 /** Total lightmap texture memory size (in bytes), including GLightmapTotalStreamingSize. */
@@ -62,12 +64,14 @@ extern QWORD GLightmapTotalSize;
 extern QWORD GLightmapTotalSize360;
 /** Total memory size for streaming lightmaps (in bytes). */
 extern QWORD GLightmapTotalStreamingSize;
+#if !UE3_RETAIL_TD
 /** Total shadowmap texture memory size (in bytes). */
 extern QWORD GShadowmapTotalSize;
 /** Total shadowmap texture memory size on an Xbox 360 (in bytes). */
 extern QWORD GShadowmapTotalSize360;
 /** Total texture memory size for streaming shadowmaps. */
 extern QWORD GShadowmapTotalStreamingSize;
+#endif
 /** Largest boundingsphere radius to use when packing lightmaps into a texture atlas. */
 extern FLOAT GMaxLightmapRadius;
 
@@ -96,16 +100,20 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	GNumLightmapTextures = 0;
 	GNumLightmapMappedTexels = 0;
 	GNumLightmapUnmappedTexels = 0;
+#if !UE3_RETAIL_TD
 	GNumShadowmapTotalTexels = 0;
 	GNumShadowmapTextures = 0;
 	GNumShadowmapMappedTexels = 0;
 	GNumShadowmapUnmappedTexels = 0;
+#endif
 	GLightmapTotalSize = 0;
 	GLightmapTotalSize360 = 0;
 	GLightmapTotalStreamingSize = 0;
+#if !UE3_RETAIL_TD
 	GShadowmapTotalSize = 0;
 	GShadowmapTotalSize360 = 0;
 	GShadowmapTotalStreamingSize = 0;
+#endif
 
 	for( TObjectIterator<UPrimitiveComponent> It ; It ; ++It )
 	{
@@ -163,6 +171,8 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 
 	const UBOOL bForceNoPrecomputedLighting = GWorld->GetWorldInfo()->bForceNoPrecomputedLighting;
 	UBOOL bRebuildDirtyGeometryForLighting = TRUE;
+	bAllowMultiThreadedStaticLighting = GNumHardwareThreads > 1;
+	bAllowBilinearTexelRasterization = TRUE;
 	GConfig->GetFloat( TEXT("TextureStreaming"), TEXT("MaxLightmapRadius"), GMaxLightmapRadius, GEngineIni );
 	GConfig->GetBool( TEXT("TextureStreaming"), TEXT("AllowStreamingLightmaps"), GAllowStreamingLightmaps, GEngineIni );
 #if WITH_MANAGED_CODE
@@ -220,6 +230,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 
 	if (!Options.bOnlyBuildVisibility)
 	{
+#if !UE3_RETAIL_TD
 		// Delete all AGeneratedMeshAreaLight's, since new ones will be created after the build with updated properties.
 		USelection* EditorSelection = GEditor->GetSelectedActors();
 		for(TObjectIterator<AGeneratedMeshAreaLight> LightIt;LightIt;++LightIt)
@@ -230,7 +241,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 			}
 			GWorld->DestroyActor(*LightIt);
 		}
-
+#endif
 		for(TObjectIterator<ULightComponent> LightIt;LightIt;++LightIt)
 		{
 			ULightComponent* const Light = *LightIt;
@@ -286,6 +297,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 		const UBOOL bBuildLightingForLevel = Options.ShouldBuildLightingForLevel( Level );
 		UModel* Model = Level->Model;
 
+#if !UE3_RETAIL_TD
 		if (bBuildLightingForLevel)
 		{
 			if (Level->PrecomputedLightVolume && !Options.bOnlyBuildVisibility)
@@ -298,7 +310,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 				Level->PrecomputedVolumeDistanceField.Invalidate(GWorld->Scene);
 			}
 		}
-
+#endif
 		// Gather static lighting info from BSP.
 		UBOOL bBuildBSPLighting = 
 			bBuildLightingForLevel &&
@@ -690,8 +702,9 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 #endif
 	FLightMap2D::EncodeTextures( bLightingSuccessful, TRUE );
 
-	// let the instanced components split/join themselves based on lighting
+#if !UE3_RETAIL_TD
 	UInstancedStaticMeshComponent::ResolveInstancedLightmaps(bLightingSuccessful);
+#endif
 
 	LightmassStatistics.EncodingTime += appSeconds() - EncodingStartTime;
 	DOUBLE FinishingStartTime = appSeconds();
@@ -701,12 +714,13 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	{
 		ULevel* Level = GWorld->Levels(LevelIndex);
 
+#if !UE3_RETAIL_TD
 		if (GWorld->PersistentLevel == Level)
 		{
 			Level->PrecomputedVisibilityHandler.UpdateScene(GWorld->Scene);
 			Level->PrecomputedVolumeDistanceField.UpdateScene(GWorld->Scene);
 		}
-
+#endif
 		const UBOOL bBuildLightingForLevel = Options.ShouldBuildLightingForLevel( Level );
 		UINT ActorCount = Level->Actors.Num();
 		for (UINT ActorIndex = 0; ActorIndex < ActorCount; ++ActorIndex)
@@ -735,6 +749,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// Store off the quality of the lighting for the level if lighting was successful and we build lighting for this level.
 		if( bLightingSuccessful && bBuildLightingForLevel )
 		{
@@ -747,6 +762,8 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 				Level->GetWorldInfo()->LevelLightingQuality = Quality_NoGlobalIllumination;
 			}
 		}
+#endif
+
 	}
 
 	// Ensure all primitives which were marked dirty by the lighting build are updated.
@@ -786,6 +803,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 void FStaticLightingSystem::ReportStatistics( INT NumStaticLightingThreads )
 {
 	extern UBOOL GLightmassStatsMode;
+#if !UE3_RETAIL_TD
 	if ( Options.bUseLightmass )
 	{
 		if ( GLightmassStatsMode )
@@ -906,6 +924,7 @@ void FStaticLightingSystem::ReportStatistics( INT NumStaticLightingThreads )
 		}
 	}
 	else	//if ( Options.bUseLightmass )
+#endif
 	{
 		warnf( NAME_Log, TEXT("Illumination: %s (%s encoding lightmaps), %i threads"), *appPrettyTime(LightmassStatistics.TotalTime), *appPrettyTime(LightmassStatistics.EncodingTime), NumStaticLightingThreads );
 	}
@@ -915,14 +934,19 @@ void FStaticLightingSystem::ReportStatistics( INT NumStaticLightingThreads )
 		GLightmapTotalStreamingSize/1024.0f/1024.0f,
 		(GLightmapTotalSize - GLightmapTotalStreamingSize)/1024.0f/1024.0f,
 		GNumLightmapTextures * NUM_DIRECTIONAL_LIGHTMAP_COEF / NUM_STORED_LIGHTMAP_COEF);
+#if !UE3_RETAIL_TD
 	debugf( TEXT("Shadowmap texture memory: %.1f MB (%.1f MB on Xbox 360, %.1f MB streaming, %.1f MB non-streaming), %d textures"),
 		GShadowmapTotalSize/1024.0f/1024.0f,
 		GShadowmapTotalSize360/1024.0f/1024.0f,
 		GShadowmapTotalStreamingSize/1024.0f/1024.0f,
 		(GShadowmapTotalSize - GShadowmapTotalStreamingSize)/1024.0f/1024.0f,
 		GNumShadowmapTextures );
+#endif
+#if !UE3_RETAIL_TD
 	GTaskPerfTracker->AddTask( TEXT("Rebuilding lighting"), *GWorld->GetOutermost()->GetName(), LightmassStatistics.TotalTime );
 	GTaskPerfTracker->AddTask( TEXT("Encoding lightmaps"), *GWorld->GetOutermost()->GetName(), LightmassStatistics.EncodingTime );
+#endif
+
 }
 
 void FStaticLightingSystem::CompleteDeterministicMappings(class FLightmassProcessor* LightmassProcessor)
@@ -1933,13 +1957,17 @@ void UEditorEngine::BuildLighting(const FLightingBuildOptions& Options)
 	// Commit the changes to the world's BSP surfaces.
 	GWorld->CommitModelSurfaces();
 
+#if !UE3_RETAIL_TD
 	// Regenerate LOD texture
 	GUnrealEd->RegenerateProcBuildingTextures(Options.bGenerateBuildingLODTex);
 
 	TArray<AImageReflectionSceneCapture*> EmptyArray;
 	GUnrealEd->RegenerateImageReflectionTextures(EmptyArray);
+#endif
+
 }
 
+#if !UE3_RETAIL_TD
 /** Renders the scene to texture for each ImageReflectionSceneCapture in ReflectionActors, or all the ones in the scene if ReflectionActors is empty. */
 void UUnrealEdEngine::RegenerateImageReflectionTextures(const TArray<AImageReflectionSceneCapture*>& ReflectionActors)
 {
@@ -1992,7 +2020,7 @@ void UUnrealEdEngine::RegenerateImageReflectionTextures(const TArray<AImageRefle
 		GCallbackEvent->Send(FCallbackEventParameters(NULL, CALLBACK_RefreshContentBrowser, CBR_UpdateAssetListUI | CBR_ObjectCreated));
 	}
 }
-
+#endif
 /**
  * Creates multiple worker threads and starts the process locally.
  **/
