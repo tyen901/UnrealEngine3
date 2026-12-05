@@ -46,7 +46,9 @@
 #include "IConsoleManager.h"
 #include "AVIWriter.h"
 #include "ChartCreation.h"
+#if !UE3_RETAIL_TD
 #include "AES.h"
+#endif
 #include "MicroTransactionProxy.h"
 
 #if WITH_REALD
@@ -5862,6 +5864,7 @@ void UEngine::AddTextureStreamingSlaveLoc(FVector InLoc, FLOAT BoostFactor, UBOO
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /** Header to determine if an archive is encrypted or not. **/
 static UINT EncryptedMagic = 0xC0DEDBAD;
 
@@ -5986,6 +5989,8 @@ UBOOL UEngine::BasicLoadObject(UObject* Obj, const FString& PathName, UBOOL bIsS
 
 	return FALSE;
 }
+
+#endif
 
 /** Launches the specified platform via appLaunchURL (platform dependent support) */
 void UEngine::LaunchURL(const FString& URL)

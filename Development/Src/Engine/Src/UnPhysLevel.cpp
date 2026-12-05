@@ -1913,6 +1913,7 @@ void DestroyRBPhysScene(FRBPhysScene* Scene)
 }
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void DeferredReleaseNxJoint(NxJoint* InJoint, UBOOL bFreezeBody)
 {
 #if WITH_NOVODEX
@@ -1924,15 +1925,28 @@ void DeferredReleaseNxJoint(NxJoint* InJoint, UBOOL bFreezeBody)
 #endif // WITH_NOVODEX
 }
 
+#endif
+
 void DeferredReleaseNxActor(NxActor* InActor, UBOOL bFreezeBody)
 {
 #if WITH_NOVODEX
 	check(InActor != NULL);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (GWorld && GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
+	{
+		GNovodexPendingKillActor.AddItem(InActor);
+	}
+	else
+	{
+		InActor->getScene().releaseActor(*InActor);
+	}
+#else
 	GNovodexPendingKillActor.AddItem(InActor);
 	if ((bFreezeBody == TRUE) && (InActor->isDynamic() == TRUE))
 	{
 		InActor->raiseBodyFlag(NX_BF_FROZEN);
 	}
+#endif
 #endif // WITH_NOVODEX
 }
 
@@ -1948,6 +1962,14 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 		appErrorf(TEXT("Could not fetch physics results before releasing world physics resources."));
 	}
 #elif WITH_NOVODEX
+#if UE3_RETAIL_NATIVE_LOOKUP
+	for (INT Index = 0; Index < GNovodexPendingKillActor.Num(); ++Index)
+	{
+		NxActor* Actor = GNovodexPendingKillActor(Index);
+		Actor->getScene().releaseActor(*Actor);
+	}
+	GNovodexPendingKillActor.Empty();
+#else
 	INT LastIndex = bCalledFromTick ? GNovodexPendingKillActor.Num() - 4 : 0;
 	LastIndex = !GIsEditor ? Max<INT>(LastIndex, 0) : 0;
 	// Clean up any deferred actors.
@@ -1986,6 +2008,7 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 	{
 		GNovodexPendingKillJoint.Empty();
 	}
+#endif
 #if !NX_DISABLE_CLOTH
 	// Clean up any Cloths in the 'pending kill' array. (Note: to be done before deleting cloth meshes)
 	NxScene* nxScene = PhysScene->GetNovodexPrimaryScene();
@@ -1999,7 +2022,7 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 #endif
 		nxScene->simulate(0);
 		nxScene->fetchResults(NX_ALL_FINISHED, true);
-#if !defined(NX_DISABLE_FLUIDS)
+#if !UE3_RETAIL_NATIVE_LOOKUP && !defined(NX_DISABLE_FLUIDS)
 		PhysScene->PhysXEmitterManager->PostSyncPhysXData();
 #endif
 	}
@@ -2016,6 +2039,7 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 	GNovodexPendingKillCloths.Empty();
 #endif	// !NX_DISABLE_CLOTH
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Clean up any force fields in the 'pending kill' array.
 	for(INT i=0; i<GNovodexPendingKillForceFields.Num(); i++)
 	{
@@ -2049,6 +2073,8 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 		// We still have pending actors, so don't try to free shapes
 		return;
 	}
+
+#endif
 
 	// Clean up any convex meshes in the 'pending kill' array.
 	INT ConvexIndex = 0;
@@ -2117,6 +2143,9 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 	{
 		NxHeightField* HF = GNovodexPendingKillHeightfield(i);
 		check(HF);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		GNovodexSDK->releaseHeightField(*HF);
+#else
 		// During level transition, a stray reference can be still active due to the destruction order of
 		// the BodyInstance and the CollisionComponent. In this case we skip the cleanup and we will do it
 		// next time.
@@ -2125,7 +2154,11 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 			GNovodexSDK->releaseHeightField(*HF);
 			GNovodexPendingKillHeightfield.RemoveSwap( i-- );
 		}
+#endif
 	}
+#if UE3_RETAIL_NATIVE_LOOKUP
+	GNovodexPendingKillHeightfield.Empty();
+#endif
 
 	// Clean up any CCD skeletons in the 'pending kill' array.
 	for(INT i=0; i<GNovodexPendingKillCCDSkeletons.Num(); i++)
@@ -2157,7 +2190,7 @@ void DeferredRBResourceCleanup(FRBPhysScene* PhysScene, UBOOL bCalledFromTick)
 	GNovodexPendingKillClothMesh.Empty();
 #endif // !NX_DISABLE_CLOTH
 
-#if !NX_DISABLE_SOFTBODY
+#if !UE3_RETAIL_NATIVE_LOOKUP && !NX_DISABLE_SOFTBODY
 	// Clean up any SoftBody meshes in the 'pending kill' array.
 	for(INT i=0; i<GNovodexPendingKillSoftBodyMesh.Num(); i++)
 	{

@@ -8,12 +8,22 @@
 
 #if SUPPORTS_SCRIPTPATCH_LOADING
 
-/*
-	TODO:
+#if UE3_RETAIL_TD && PLATFORM_32BITS
+static_assert(sizeof(FPatchData) == 0x18);
+static_assert(offsetof(FPatchData, Size) == 0x10);
+static_assert(offsetof(FPatchData, Data) == 0x14);
+static_assert(offsetof(FScriptPatchData, StructName) == 0x18);
+static_assert(offsetof(FLinkerPatchData, Names) == 0x08);
+static_assert(offsetof(FLinkerPatchData, Exports) == 0x14);
+static_assert(offsetof(FLinkerPatchData, Imports) == 0x20);
+static_assert(offsetof(FLinkerPatchData, NewObjects) == 0x2c);
+static_assert(offsetof(FLinkerPatchData, ModifiedClassDefaultObjects) == 0x38);
+static_assert(offsetof(FLinkerPatchData, ModifiedEnums) == 0x44);
+static_assert(offsetof(FLinkerPatchData, ScriptPatches) == 0x50);
+static_assert(sizeof(FScriptPatcher) == 0x0c);
+#endif
 
-	- support for patching changes to property flags
-	- support for patching changes to class flags
-*/
+#if !UE3_RETAIL_TD
 
 /*----------------------------------------------------------------------------
 	FPatchData / FScriptPatchData
@@ -87,13 +97,12 @@ FArchive& FPatchBinaryWriter::operator<<(FName& N)
 }
 
 
+#endif
+
 /*----------------------------------------------------------------------------
 	FScriptPatcher.
 ----------------------------------------------------------------------------*/
-FScriptPatcher::FScriptPatcher()
-{
-//	BuildPatchList(PackageUpdates);
-}
+FScriptPatcher::FScriptPatcher() = default;
 
 FScriptPatcher::~FScriptPatcher()
 {
@@ -115,59 +124,52 @@ FScriptPatcher::~FScriptPatcher()
  */
 UBOOL FScriptPatcher::GetLinkerPatch( const FName& PackageName, FLinkerPatchData*& out_LinkerPatch )
 {
-#if !CONSOLE && !DEDICATED_SERVER
-	// PC programs don't need to patch this way, so make sure the PC never finds a console's script patch
-	return FALSE;
-#endif
-
-	UBOOL bResult = FALSE;
-
-	// look in the cached patch list
-	for ( INT UpdateIndex = 0; UpdateIndex < PackageUpdates.Num(); UpdateIndex++ )
+#if UE3_RETAIL_TD || CONSOLE || DEDICATED_SERVER
+	for (INT Index = 0; Index < PackageUpdates.Num(); ++Index)
 	{
-		FLinkerPatchData* Update = PackageUpdates(UpdateIndex);
-		if ( PackageName == Update->PackageName )
+		FLinkerPatchData* Update = PackageUpdates(Index);
+		if (PackageName == Update->PackageName)
 		{
 			out_LinkerPatch = Update;
-			bResult = TRUE;
-			break;
+			return TRUE;
 		}
 	}
 
-	if (bResult == FALSE)
+#if !UE3_RETAIL_TD
+	UBOOL bDisablePatching = ParseParam(appCmdLine(), TEXT("NOPATCH"));
+	if (!bDisablePatching)
 	{
-		UBOOL bDisablePatching = ParseParam(appCmdLine(), TEXT("NOPATCH"));
-		if (!bDisablePatching)
+		FString PatchFile = FString::Printf(TEXT("%sPatches\\ScriptPatch_%s.bin"), *appGameDir(), *PackageName.ToString());
+		TArray<BYTE> InBytes;
+		INT FileSize = GFileManager->UncompressedFileSize(*PatchFile);
+		// attempt to load a patch blob
+		if (FileSize > 0)
 		{
-			FString PatchFile = FString::Printf(TEXT("%sPatches\\ScriptPatch_%s.bin"), *appGameDir(), *PackageName.ToString());
-			TArray<BYTE> InBytes;
-			INT FileSize = GFileManager->UncompressedFileSize(*PatchFile);
-			// attempt to load a patch blob
-			if (FileSize > 0)
-			{
-				FArchive* RawReader = GFileManager->CreateFileReader(*PatchFile);
-				InBytes.Add(GFileManager->UncompressedFileSize(*PatchFile) * 4);
-				RawReader->SerializeCompressed(InBytes.GetData(), FileSize, GBaseCompressionMethod);
+			FArchive* RawReader = GFileManager->CreateFileReader(*PatchFile);
+			InBytes.Add(GFileManager->UncompressedFileSize(*PatchFile) * 4);
+			RawReader->SerializeCompressed(InBytes.GetData(), FileSize, GBaseCompressionMethod);
 
-				// parse it with patch reader
-				FPatchBinaryReader Ar(InBytes);
+			// parse it with patch reader
+			FPatchBinaryReader Ar(InBytes);
 
-				// read into a new linker patch data object
-				out_LinkerPatch = new FLinkerPatchData;
-				debugf(NAME_DevPatch, TEXT("Loading compressed patch data for package %s:"), *PackageName.ToString());
-				Ar << *out_LinkerPatch;
+			// read into a new linker patch data object
+			out_LinkerPatch = new FLinkerPatchData;
+			debugf(NAME_DevPatch, TEXT("Loading compressed patch data for package %s:"), *PackageName.ToString());
+			Ar << *out_LinkerPatch;
 
-				// adding the data to list of existing patch data
-				PackageUpdates.AddItem(out_LinkerPatch);
+			// adding the data to list of existing patch data
+			PackageUpdates.AddItem(out_LinkerPatch);
 
-				bResult = TRUE;
-			}
+			return TRUE;
 		}
 	}
+#endif
+#endif
 
-	return bResult;
+	return FALSE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Frees the data associated with the patch data, the linker is done with it
  * @param	PackageName			the package name to free the patch data for
@@ -189,4 +191,6 @@ void FScriptPatcher::FreeLinkerPatch( const FName& PackageName )
 	}
 }
 
-#endif
+#endif // !UE3_RETAIL_TD
+
+#endif // SUPPORTS_SCRIPTPATCH_LOADING

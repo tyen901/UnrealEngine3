@@ -1204,7 +1204,7 @@ void UStruct::Serialize( FArchive& Ar )
 				}
 
 				// update the number of bytes which will serialized with the number of bytes in the patch, so that we allocate the correct number of elements in the Script array
-				ScriptBytecodeSize = PatchedBytecode->Data.Num();
+				ScriptBytecodeSize = PatchedBytecode->GetSize();
 
 			}
 		}

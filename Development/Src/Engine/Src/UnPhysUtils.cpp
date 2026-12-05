@@ -142,9 +142,9 @@ void FRBCollisionChannelContainer::SetChannel(ERBCollisionChannel Channel, UBOOL
 	INT ChannelShift = (INT)Channel;
 
 #if !__INTEL_BYTE_ORDER__
-	DWORD ChannelBit = (1 << (31 - ChannelShift));
+	const DWORD ChannelBit = (DWORD(1) << (31 - ChannelShift));
 #else
-	DWORD ChannelBit = (1 << ChannelShift);
+	const DWORD ChannelBit = (DWORD(1) << ChannelShift);
 #endif
 
 	if(bNewState)
@@ -159,8 +159,8 @@ void FRBCollisionChannelContainer::SetChannel(ERBCollisionChannel Channel, UBOOL
 
 /** This constructor will zero out the struct */
 FRBCollisionChannelContainer::FRBCollisionChannelContainer(INT)
+	: Bitfield(0)
 {
-	appMemzero(this, sizeof(FRBCollisionChannelContainer));
 }
 
 /**

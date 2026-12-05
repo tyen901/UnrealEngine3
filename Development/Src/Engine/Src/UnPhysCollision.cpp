@@ -237,10 +237,6 @@ void FKAggregateGeom::CalcBoxSphereBounds(FBoxSphereBounds& Output, const FMatri
 }
 
 
-#if WITH_NOVODEX
-extern void ScaleNovodexTMPosition(NxMat34& TM, const FVector& Scale3D);
-#endif // WITH_NOVODEX
-
 static void AddVertexIfNotPresent(TArray<FVector> &Vertices, const FVector& NewVertex)
 {
 	UBOOL bIsPresent = 0;

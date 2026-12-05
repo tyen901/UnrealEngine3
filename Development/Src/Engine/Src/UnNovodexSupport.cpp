@@ -20,6 +20,13 @@ using namespace physx::apex;
 
 #include "UnNovodexSupport.h"
 
+void ScaleNovodexTMPosition(NxMat34& TM, const FVector& Scale3D)
+{
+	TM.t.x *= Scale3D.X;
+	TM.t.y *= Scale3D.Y;
+	TM.t.z *= Scale3D.Z;
+}
+
 /** Util for seeing if PhysX hardware is present in this computer. */
 UBOOL IsPhysXHardwarePresent()
 {

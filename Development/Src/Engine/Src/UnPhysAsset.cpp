@@ -1164,6 +1164,9 @@ UBOOL URB_BodyInstance::TermBody(FRBPhysScene* Scene)
 				NxJoint* Spring = (NxJoint*)BoneSpring;
 				if (Spring)
 				{
+#if UE3_RETAIL_NATIVE_LOOKUP
+					BoneSpringScene->releaseJoint(*Spring);
+#else
 					if (!GIsEditor)
 					{
 						DeferredReleaseNxJoint(Spring, TRUE);
@@ -1172,6 +1175,7 @@ UBOOL URB_BodyInstance::TermBody(FRBPhysScene* Scene)
 					{
 						BoneSpringScene->releaseJoint(*Spring);
 					}
+#endif
 				}
 			}
 

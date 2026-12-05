@@ -103,6 +103,7 @@ static_assert(NX_PHYSICS_SDK_VERSION == 0x02080000, "Retail requires the PhysX 2
 // Unreal to Novodex conversion
 NxMat34 U2NMatrixCopy(const FMatrix& uTM);
 NxMat34 U2NTransform(const FMatrix& uTM);
+void ScaleNovodexTMPosition(NxMat34& TM, const FVector& Scale3D);
 NxVec3 U2NVectorCopy(const FVector& uVec);
 NxVec3 U2NPosition(const FVector& uVec);
 NxQuat U2NQuaternion(const FQuat& uQuat);

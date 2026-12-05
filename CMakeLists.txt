@@ -162,6 +162,9 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(RetailCoreCompression PRIVATE -fms-extensions)
     endif()
+    if(UE3_BUILD_RETAIL_RUNTIME)
+        list(APPEND retained_core_sources "${ue3_core}/Src/UnScriptPatcher.cpp")
+    endif()
     target_sources(RetailCore PRIVATE ${retained_core_sources})
     target_link_libraries(RetailCore PRIVATE crypt32 dbghelp iphlpapi ole32 oleaut32 psapi shell32 winmm)
     target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
@@ -884,6 +887,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
         "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"
         "${stock_ue3}/Engine/Src/UnPhysCollision.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysUtils.cpp"
         "${stock_ue3}/Engine/Src/PhysXVerticalEmitter.cpp"
         "${stock_ue3}/Engine/Src/PhysXParticleSystem.cpp"
         "${stock_ue3}/Engine/Src/ParticlePhysXMeshEmitterInstance.cpp"
@@ -962,73 +966,77 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_link_libraries(RetailColladaStaticMesh PRIVATE RetailColladaGeometry)
     endif()
 
+    add_subdirectory(Development/External/wxWidgets)
+    add_library(RetailUnrealEdDesktop STATIC
+        "${stock_ue3}/Engine/Src/SplashScreen.cpp"
+        "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
+        "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
+        "${stock_ue3}/UnrealEd/Src/CurveEdPresets.cpp"
+        "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailUnrealEdApp.cpp"
+        "${stock_ue3}/UnrealEd/Src/PropertyWindowManager.cpp"
+        "${stock_ue3}/UnrealEd/Src/ViewportsContainer.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailViewportTemplates.cpp"
+        "${stock_ue3}/UnrealEd/Src/ViewportSplitterLayout.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailUnrealEdEngine.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorPivot.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorMainMenu.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorMainToolbar.cpp"
+        "${stock_ue3}/UnrealEd/Src/DlgTransform.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorActorTransform.cpp"
+        "${stock_ue3}/UnrealEd/Src/EditorViewportActorTransform.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorMenuButton.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorStatusBars.cpp"
+        "${stock_ue3}/UnrealEd/Src/EditorFrameCommands.cpp"
+        "${stock_ue3}/UnrealEd/Src/BusyCursor.cpp"
+        "${stock_ue3}/UnrealEd/Src/FileDialog.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorPackageSave.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorObjectExec.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorPlayLevel.cpp"
+        "${stock_ue3}/UnrealEd/Src/LevelViewportToolBar.cpp"
+        "${stock_ue3}/UnrealEd/Src/Viewports.cpp"
+        "${stock_ue3}/UnrealEd/Src/EditorLevelDocument.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorMapSave.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorFrameSetup.cpp"
+        "${stock_ue3}/UnrealEd/Src/MRUList.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailBrowserDataStore.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserTypes.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserAssetTypes.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
+        "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
+        "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailThumbnailRenderers.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorOptions.cpp"
+        "${stock_ue3}/UnrealEd/Src/UILayer.cpp")
+    function(ue3_configure_retail_editor_library target)
+        target_compile_features(${target} PRIVATE cxx_std_20)
+        target_include_directories(${target} PRIVATE
+            "${stock_ue3}/UnrealEd/Inc"
+            $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(${target} PRIVATE
+            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
+        target_compile_options(${target} PRIVATE
+            $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
+    endfunction()
+    ue3_configure_retail_editor_library(RetailUnrealEdDesktop)
+    target_link_libraries(RetailUnrealEdDesktop PUBLIC UE3::WxWidgets)
+    target_link_libraries(UE3RetailRuntime INTERFACE RetailUnrealEdDesktop)
+    get_target_property(retail_wx_runtime_dlls UE3::WxWidgets UE3_RUNTIME_DLLS)
+    set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_wx_runtime_dlls})
+
     if(UE3_BUILD_RETAIL_COLLADA_FACTORY)
-        add_subdirectory(Development/External/wxWidgets)
-        add_library(RetailUnrealEdDesktop STATIC
-            "${stock_ue3}/Engine/Src/SplashScreen.cpp"
-            "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
-            "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
-            "${stock_ue3}/UnrealEd/Src/CurveEdPresets.cpp"
-            "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
-            "${stock_ue3}/UnrealEd/Src/UnrealEdAppFrame.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailUnrealEdApp.cpp"
-            "${stock_ue3}/UnrealEd/Src/PropertyWindowManager.cpp"
-            "${stock_ue3}/UnrealEd/Src/ViewportsContainer.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailViewportTemplates.cpp"
-            "${stock_ue3}/UnrealEd/Src/ViewportSplitterLayout.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailUnrealEdEngine.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorPivot.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorMainMenu.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorMainToolbar.cpp"
-            "${stock_ue3}/UnrealEd/Src/DlgTransform.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorActorTransform.cpp"
-            "${stock_ue3}/UnrealEd/Src/EditorViewportActorTransform.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorMenuButton.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorStatusBars.cpp"
-            "${stock_ue3}/UnrealEd/Src/EditorFrameCommands.cpp"
-            "${stock_ue3}/UnrealEd/Src/BusyCursor.cpp"
-            "${stock_ue3}/UnrealEd/Src/FileDialog.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorPackageSave.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorObjectExec.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorPlayLevel.cpp"
-            "${stock_ue3}/UnrealEd/Src/LevelViewportToolBar.cpp"
-            "${stock_ue3}/UnrealEd/Src/Viewports.cpp"
-            "${stock_ue3}/UnrealEd/Src/EditorLevelDocument.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorMapSave.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorFrameSetup.cpp"
-            "${stock_ue3}/UnrealEd/Src/MRUList.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailBrowserDataStore.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserTypes.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserAssetTypes.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
-            "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
-            "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailThumbnailRenderers.cpp"
-            "${stock_ue3}/UnrealEd/Src/RetailEditorOptions.cpp"
-            "${stock_ue3}/UnrealEd/Src/UILayer.cpp")
         add_library(RetailColladaFactory STATIC
             "${stock_ue3}/UnrealEd/Src/UnColladaFactory.cpp"
             "${stock_ue3}/UnrealEd/Src/DlgColladaResource.cpp")
-        foreach(retail_editor_target IN ITEMS RetailUnrealEdDesktop RetailColladaFactory)
-            target_compile_features(${retail_editor_target} PRIVATE cxx_std_20)
-            target_include_directories(${retail_editor_target} PRIVATE
-                "${stock_ue3}/UnrealEd/Inc"
-                $<TARGET_PROPERTY:UE3RetailRuntime,INCLUDE_DIRECTORIES>)
-            target_compile_definitions(${retail_editor_target} PRIVATE
-                $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_DEFINITIONS>)
-            target_compile_options(${retail_editor_target} PRIVATE
-                $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
-        endforeach()
-        target_link_libraries(RetailUnrealEdDesktop PUBLIC UE3::WxWidgets)
+        ue3_configure_retail_editor_library(RetailColladaFactory)
         target_link_libraries(RetailColladaFactory PRIVATE
-            RetailColladaStaticMesh RetailColladaSkeletalMesh RetailUnrealEdDesktop)
+            RetailColladaStaticMesh RetailColladaSkeletalMesh UE3::WxWidgets)
         target_link_libraries(UE3RetailRuntime INTERFACE RetailColladaFactory)
-        get_target_property(retail_wx_runtime_dlls UE3::WxWidgets UE3_RUNTIME_DLLS)
-        set_property(TARGET UE3RetailRuntime APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_wx_runtime_dlls})
         add_library(UE3::RetailColladaFactory ALIAS RetailColladaFactory)
     endif()
     target_link_libraries(UE3RetailRuntime INTERFACE $<TARGET_OBJECTS:RetailCoreCompression>)

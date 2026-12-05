@@ -1266,8 +1266,6 @@ public:
     class UEngine* GetEngine();
     class UPostProcessChain* GetDefaultPostProcessChain();
     void AddTextureStreamingSlaveLoc(FVector InLoc,FLOAT BoostFactor,UBOOL bOverrideLocation,FLOAT OverrideDuration);
-    UBOOL BasicSaveObject(class UObject* Obj,const FString& PathName,UBOOL bIsSaveGame,INT Version,UBOOL bEncrypt=FALSE);
-    UBOOL BasicLoadObject(class UObject* Obj,const FString& PathName,UBOOL bIsSaveGame,INT Version);
     void LaunchURL(const FString& URL);
     UBOOL GetSystemSettingBool(const FString& SettingName);
     INT GetSystemSettingInt(const FString& SettingName);

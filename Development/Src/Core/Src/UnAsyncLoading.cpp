@@ -548,7 +548,7 @@ UBOOL FAsyncPackage::FinishObjects()
 		AsyncIO->HintDoneWithFile(Linker->Filename);
 	}
 
-#if SUPPORTS_SCRIPTPATCH_LOADING
+#if SUPPORTS_SCRIPTPATCH_LOADING && !UE3_RETAIL_TD
 	// okay, now we're done with the patch data, we can toss it
 	FScriptPatcher* Patcher = Linker->GetExistingScriptPatcher();
 	if (Patcher)

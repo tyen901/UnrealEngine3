@@ -1146,14 +1146,6 @@ void ARB_ForceFieldExcludeVolume::TermRBPhys(FRBPhysScene* Scene)
 #endif
 }
 
-#if WITH_NOVODEX
-void ScaleNovodexTMPosition(NxMat34& TM, const FVector& Scale3D)
-{
-	TM.t.x *= Scale3D.X;
-	TM.t.y *= Scale3D.Y;
-	TM.t.z *= Scale3D.Z;
-}
-#endif // WITH_NOVODEX
 extern INT TotalConvexGeomCount;
 extern DOUBLE TotalInstanceGeomTime;
 

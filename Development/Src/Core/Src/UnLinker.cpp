@@ -820,15 +820,15 @@ FScriptPatcher* ULinkerLoad::GetScriptPatcher()
 	return ScriptPatcher;
 }
 
-//@script patcher
+#if !UE3_RETAIL_TD
 /**
  * Returns a pointer to the shared script patcher object if it has already been created, NULL otherwise
  */
 FScriptPatcher* ULinkerLoad::GetExistingScriptPatcher()
 {
-	// return it if it exists, or NULL otherwise
 	return ScriptPatcher;
 }
+#endif
 
 
 //@script patcher
@@ -2062,8 +2062,9 @@ UBOOL ULinkerLoad::IntegrateScriptPatches()
 		{			
 			checkSlow(LinkerPatch);
 
-			// make sure we have a patch reader archive
+#if !UE3_RETAIL_TD
 			CreatePatchReader();
+#endif
 
 			if ( !bHasIntegratedNamePatches )
 			{
@@ -2146,6 +2147,7 @@ UBOOL ULinkerLoad::IntegrateScriptPatches()
 			bHasIntegratedExportPatches = bHasIntegratedScriptPatches = bHasIntegratedDefaultsPatches = TRUE;
 		}
 
+#if !UE3_RETAIL_TD
 		if( bHasIntegratedNamePatches && bHasIntegratedImportPatches && bHasIntegratedExportPatches &&
 			bHasIntegratedScriptPatches && bHasIntegratedDefaultsPatches && bHasIntegratedEnumPatches )
 		{
@@ -2154,6 +2156,7 @@ UBOOL ULinkerLoad::IntegrateScriptPatches()
 				GWarn->UpdateProgress( 4, ULinkerDefs::TotalProgressSteps );
 			}
 		}
+#endif
 	}
 
 	// return TRUE if we're done with the script patcher
@@ -4533,7 +4536,7 @@ void ULinkerLoad::AppendImports( const TArray<FObjectImport>& NewImports )
  * @param	Exports				the exports to be added
  * @param	ExportPatchData		the data for the exports being added
  */
-void ULinkerLoad::AppendExports( const TArray<FObjectExport>& Exports, const TArray<FPatchData>& ExportPatchData )
+void ULinkerLoad::AppendExports( const TArray<FObjectExport>& Exports, const TScriptPatchRecords<FPatchData>& ExportPatchData )
 {
 	check(Exports.Num() == ExportPatchData.Num());
 
@@ -4569,6 +4572,9 @@ void ULinkerLoad::AppendExports( const TArray<FObjectExport>& Exports, const TAr
 		// and mark the export so that the linker knows that this export's data must be loaded from the PatchDataAr
 		PatchExport->SetFlags(EF_ScriptPatcherExport);
 
+#if UE3_RETAIL_TD
+		CreatePatchReader();
+#endif
 		// now add the patch data to the patch reader archive and set the export's SerialOffset and SerialSize appropriately
 
 		// set this export's offset to the current location of the memory-reader

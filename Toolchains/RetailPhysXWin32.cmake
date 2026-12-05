@@ -51,7 +51,7 @@ function(ue3_link_retail_physx target)
     target_include_directories(${target} SYSTEM PUBLIC ${retail_physx_includes})
     target_compile_definitions(${target} PUBLIC WITH_NOVODEX=1 UE3_RETAIL_EXPLICIT_PHYSX_LINK=1)
     target_link_libraries(${target} PUBLIC "${retail_physx_loader}" RetailPhysXExtensions
-        "${retail_physx_nxd_library}" delayimp)
+        "${retail_physx_nxd_library}" legacy_stdio_definitions delayimp)
     target_link_options(${target} INTERFACE /DELAYLOAD:PhysXLoader.dll)
     set_property(TARGET ${target} APPEND PROPERTY UE3_STEAM_RUNTIME_DLLS
         Binaries/PhysXLocal/PhysXLoader.dll

@@ -5340,9 +5340,10 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 		UObject::SetLanguage(*appGetLanguageExt());
 	}
 
-	// Perform the hardware survey if desired
+#if UDK && WITH_UE3_NETWORKING && _WINDOWS && WITH_MANAGED_CODE
 	extern void UploadHardwareSurveyIfNecessary();
 	UploadHardwareSurveyIfNecessary();
+#endif
 
 #if CONSOLE
 	// make sure no more .ini or .int files are read/written after this point, since everything has been read in

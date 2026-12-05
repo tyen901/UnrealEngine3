@@ -1090,6 +1090,9 @@ UBOOL URB_ConstraintInstance::TermConstraint(FRBPhysScene* Scene, UBOOL bFireBro
 					}
 				}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+				nScene->releaseJoint(*Joint);
+#else
 				if (!GIsEditor)
 				{
 					DeferredReleaseNxJoint(Joint, TRUE);
@@ -1098,6 +1101,7 @@ UBOOL URB_ConstraintInstance::TermConstraint(FRBPhysScene* Scene, UBOOL bFireBro
 				{
 					nScene->releaseJoint(*Joint);
 				}
+#endif
 				NxActor* KinActor = (NxActor*)DummyKinActor;
 				if(KinActor)
 				{

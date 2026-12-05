@@ -98,6 +98,12 @@ struct FScriptPatchData;
 struct FEnumPatchData;
 class FPatchReader;
 
+#if UE3_RETAIL_TD
+template<typename Patch> using TScriptPatchRecords = TIndirectArray<Patch>;
+#else
+template<typename Patch> using TScriptPatchRecords = TArray<Patch>;
+#endif
+
 /**
  * UObject resource type for objects that are contained within this package and can
  * be referenced by other packages.
@@ -1342,10 +1348,12 @@ private:
 	 */
 	FScriptPatcher* GetScriptPatcher();
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Returns a pointer to the shared script patcher object if it already exists, NULL otherwise
 	 */
 	FScriptPatcher* GetExistingScriptPatcher();
+#endif
 
 	/**
 	 * Creates a patch archive for this linker if one doesn't already exist.
@@ -1372,7 +1380,7 @@ private:
 	 *
 	 * @param	Exports		the exports to add
 	 */
-	void AppendExports( const TArray<FObjectExport>& Exports, const TArray<struct FPatchData>& ExportPatchData );
+	void AppendExports( const TArray<FObjectExport>& Exports, const TScriptPatchRecords<FPatchData>& ExportPatchData );
 	//@}
 
 	UObject* CreateExport( INT Index );

@@ -16,14 +16,19 @@ struct FPatchData
 	/** the name associated with this data */
 	FString	DataName;
 
-	/** raw binary data for this patch - might be UObject data or bytecode */
+#if UE3_RETAIL_TD
+	INT Size = 0;
+	const BYTE* Data = NULL;
+
+	INT GetSize() const { return Size; }
+#else
 	TArray<BYTE> Data;
 
-	/** Destructor */
-	virtual ~FPatchData() {}
-
-	/** Serializer */
+	INT GetSize() const { return Data.Num(); }
 	friend FArchive& operator<<( FArchive& Ar, FPatchData& Patch );
+#endif
+
+	virtual ~FPatchData() {}
 };
 
 /**
@@ -35,7 +40,9 @@ struct FScriptPatchData : public FPatchData
 	FName StructName;
 
 	/** Serializer */
+#if !UE3_RETAIL_TD
 	friend FArchive& operator<<( FArchive& Ar, FScriptPatchData& Patch );
+#endif
 };
 
 struct FEnumPatchData
@@ -55,11 +62,14 @@ struct FEnumPatchData
 	{}
 
 	/** Serializer */
+#if !UE3_RETAIL_TD
 	friend FArchive& operator<<( FArchive& Ar, FEnumPatchData& EnumData);
+#endif
 };
 
+#if !UE3_RETAIL_TD
 /**
-* Archive for reading 
+* Archive for reading
 */
 class FPatchBinaryReader : public FMemoryReader
 {
@@ -92,6 +102,8 @@ public:
 	virtual FArchive& operator<<(FName& N);
 };
 
+#endif
+
 /**
  * Simple archive for serializing UObject data from memory
  */
@@ -119,7 +131,15 @@ public:
 	 */
 	void AddPatch( const FPatchData& Patch )
 	{
+#if UE3_RETAIL_TD
+		if (Patch.Size > 0)
+		{
+			const INT Start = Bytes.Add(Patch.Size);
+			appMemcpy(Bytes.GetTypedData() + Start, Patch.Data, Patch.Size);
+		}
+#else
 		Bytes += Patch.Data;
+#endif
 	}
 
 	void SetLoader( ULinkerLoad* inLoader )
@@ -225,22 +245,22 @@ struct FLinkerPatchData
 	/**
 	 * The list of raw object data associated with newly added exports 
 	 */
-	TArray<FPatchData>		NewObjects;
+	TScriptPatchRecords<FPatchData>		NewObjects;
 
 	/**
 	 * An array of updated default property values; each element corresponds to a different CDO that has been changed.
 	 */
-	TArray<FPatchData>		ModifiedClassDefaultObjects;
+	TScriptPatchRecords<FPatchData>		ModifiedClassDefaultObjects;
 
 	/**
 	 * An array of enums contained in this package which have had their list of values patched
 	 */
-	TArray<FEnumPatchData>	ModifiedEnums;
+	TScriptPatchRecords<FEnumPatchData>	ModifiedEnums;
 
 	/**
 	 * The list of updated bytecodes for all functions which were modified in this package.
 	 */
-	TArray<FScriptPatchData>	ScriptPatches;
+	TScriptPatchRecords<FScriptPatchData>	ScriptPatches;
 
 	//@msewTodo  fill out the BuildExport
 	static FObjectExport BuildExport( FName ObjectName, EObjectFlags ObjectFlags, EExportFlags ExportFlags, PACKAGE_INDEX ClassIndex, PACKAGE_INDEX SuperIndex, PACKAGE_INDEX OuterIndex, PACKAGE_INDEX ArchetypeIndex )
@@ -292,6 +312,7 @@ struct FLinkerPatchData
 		return Import;
 	}
 
+#if !UE3_RETAIL_TD
 	~FLinkerPatchData()
 	{
 		ScriptPatches.Empty();
@@ -302,6 +323,7 @@ struct FLinkerPatchData
 
 	/** Serializer */
 	friend FArchive& operator<<( FArchive& Ar, FLinkerPatchData& LinkerData );
+#endif
 };
 
 /**
@@ -327,11 +349,13 @@ public:
 	 */
 	UBOOL GetLinkerPatch( const FName& PackageName, FLinkerPatchData*& out_LinkerPatch );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Frees the data associated with the patch data, the linker is done with it
 	 * @param	PackageName			the package name to free the patch data for
 	 */
 	void FreeLinkerPatch( const FName& PackageName );
+#endif
 
 private:
 	TArray<FLinkerPatchData*>	PackageUpdates;
