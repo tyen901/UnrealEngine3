@@ -327,10 +327,14 @@ void UGameEngine::Init()
 		InitOnlineSubsystem();
 
 		FString Error;
+#if defined(UE3_RETAIL_TD)
+		ViewportClient->eventInit(Error);
+#else
 		if(!ViewportClient->eventInit(Error))
 		{
 			appErrorf(TEXT("%s"),*Error);
 		}
+#endif
 
 #if _WINDLL
 		// Create a child window (rather than a new window) if an external program (e.g. a browser) has already supplied one
@@ -345,6 +349,7 @@ void UGameEngine::Init()
 			GameViewport->SetViewportFrame(ViewportFrame);
 		}
 
+#if !defined(UE3_RETAIL_TD)
 #if !CONSOLE 
 		// play a looping movie from RAM while booting up (console will already have started the movie much earlier)
 		GFullScreenMovie->GameThreadInitiateStartupSequence();
@@ -355,6 +360,7 @@ void UGameEngine::Init()
 		{
 			Analytics->StartSession();
 		}
+#endif
 	}
 	else
 	{
@@ -1535,10 +1541,12 @@ UBOOL UGameEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			return TRUE;
 		}
+#if !defined(UE3_RETAIL_TD)
 		else if (UPlatformInterfaceBase::StaticExec(Cmd, Ar))
 		{
 			return TRUE;
 		}
+#endif
 		else
 		{
 			return FALSE;

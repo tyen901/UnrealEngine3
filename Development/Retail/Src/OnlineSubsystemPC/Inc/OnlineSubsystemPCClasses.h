@@ -266,6 +266,11 @@ public:
     virtual UBOOL Init();
     virtual UBOOL ReadProfileSettings(BYTE LocalUserNum,class UOnlineProfileSettings* ProfileSettings);
     virtual UBOOL WriteProfileSettings(BYTE LocalUserNum,class UOnlineProfileSettings* ProfileSettings);
+    DECLARE_FUNCTION(execInit)
+    {
+        P_FINISH;
+        *(UBOOL*)Result=this->Init();
+    }
     DECLARE_FUNCTION(execReadProfileSettings)
     {
         P_GET_BYTE(LocalUserNum);
