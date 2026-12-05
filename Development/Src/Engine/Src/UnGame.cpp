@@ -480,8 +480,10 @@ void UGameEngine::Init()
 //
 void UGameEngine::PreExit()
 {
+#if !UE3_RETAIL_TD
 	UAnimSet::OutputAnimationUsage();
 	UAnimSet::CleanUpAnimationUsage();
+#endif
 
 #if !UE3_RETAIL_TD
 	FAVIWriter* AVIWriter = FAVIWriter::GetInstance();
@@ -2261,10 +2263,12 @@ UBOOL UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, FString& Er
 		}
 #endif
 
+#if !UE3_RETAIL_TD
 		// This has to happen after DestroyActor gets called 
 		// Otherwise, this pool isn't going to get cleaned up
 		// TODO: use global variable
 		UAnimNodeSlot::CleanUpSlotNodeSequencePool();
+#endif
 
 		GWorld->RemoveFromRoot();
 		GWorld = NULL;
@@ -3432,8 +3436,10 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 		GMalloc->Tick( DeltaSeconds );
 	}
 
+#if !UE3_RETAIL_TD
 	// Tick Animation Usage System
 	UAnimSet::TickAnimationUsage();
+#endif
 
 	if ( GDebugger != NULL )
 	{

@@ -3439,10 +3439,12 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif
+#if !UE3_RETAIL_TD
 	else if(ParseCommand(&Cmd,TEXT("LISTSEQPOOL")))
 	{
 		UAnimNodeSlot::PrintSlotNodeSequencePool();
 	}
+#endif
 #if !FINAL_RELEASE
 	else if(ParseCommand(&Cmd,TEXT("ANIMSEQSTATS")))
 	{
