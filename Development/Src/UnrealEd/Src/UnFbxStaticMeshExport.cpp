@@ -2,11 +2,14 @@
 #include "Engine.h"
 #include "ExportMeshUtils.h"
 
-#if WITH_FBX
+#if WITH_FBX || UE3_RETAIL_TD
 #include "EngineMaterialClasses.h"
 #include "UnFbxAssetExport.h"
 #include "UnFbxMeshDocument.h"
 #include "UnFbxExportMaterial.h"
+#if UE3_RETAIL_TD
+#include "UnFbxRetailLevelScene.h"
+#endif
 
 namespace UnFbx
 {
@@ -65,16 +68,25 @@ public:
 	FAssetDocument& Document;
 	FStaticMeshRenderData& LOD;
 	const INT Faces;
-	FColorVertexBuffer& Colors;
+	FColorVertexBuffer* OverrideColors;
+	const UStaticMeshComponent* Component;
 	const TArray<UMaterialInterface*>* MaterialOrder;
 
-	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override, const TArray<UMaterialInterface*>* Order)
-		: Document(Doc), LOD(In), Faces(FaceCount), Colors(Override ? *Override : In.ColorVertexBuffer), MaterialOrder(Order) {}
+	FRenderMeshSource(FAssetDocument& Doc, FStaticMeshRenderData& In, INT FaceCount, FColorVertexBuffer* Override,
+		const TArray<UMaterialInterface*>* Order, const UStaticMeshComponent* InComponent = NULL)
+		: Document(Doc), LOD(In), Faces(FaceCount), OverrideColors(Override), Component(InComponent), MaterialOrder(Order) {}
 	INT NumVertices() const { return LOD.VertexBuffer.GetNumVertices(); }
 	INT NumFaces() const { return Faces; }
 	INT NumUVs() const { return LOD.VertexBuffer.GetNumTexCoords(); }
 	INT NumSmoothingMasks() const { return LOD.RawTriangles.GetElementCount(); }
-	UBOOL HasColors() const { return Colors.GetNumVertices() != 0; }
+	UBOOL HasColors() const
+	{
+#if UE3_RETAIL_TD
+		return NumVertices() != 0;
+#else
+		return (OverrideColors ? *OverrideColors : LOD.ColorVertexBuffer).GetNumVertices() != 0;
+#endif
+	}
 	ufbxw_vec3 Position(INT I) const { return ToWriteVector(LOD.PositionVertexBuffer.VertexPosition(I)); }
 	ufbxw_vec3 Normal(INT I) const { return ToWriteVector(((FVector)LOD.VertexBuffer.VertexTangentZ(I)).SafeNormal()); }
 	ufbxw_vec2 UV(INT I, INT Channel) const
@@ -85,8 +97,13 @@ public:
 	}
 	ufbxw_vec4 Color(INT I) const
 	{
-		const FLinearColor V = (UINT)I < Colors.GetNumVertices() ?
-			Colors.VertexColor(I).ReinterpretAsLinear() : FLinearColor::White;
+#if UE3_RETAIL_TD
+		const FLinearColor V = LOD.VertexBuffer.VertexColor(I).ReinterpretAsLinear();
+#else
+		const FColorVertexBuffer& Colors = OverrideColors ? *OverrideColors : LOD.ColorVertexBuffer;
+		const FLinearColor V = (UINT)I < Colors.GetNumVertices()
+			? Colors.VertexColor(I).ReinterpretAsLinear() : FLinearColor::White;
+#endif
 		const ufbxw_vec4 Result = { V.R, V.G, V.B, V.A };
 		return Result;
 	}
@@ -112,7 +129,8 @@ public:
 			}
 			else
 			{
-				UMaterial* Material = E.Material ? E.Material->GetMaterial() : NULL;
+				UMaterialInterface* Interface = Component ? Component->GetMaterial(Section) : E.Material;
+				UMaterial* Material = Interface ? Interface->GetMaterial() : NULL;
 				Slot = Materials.FindItemIndex(Material);
 				if (Slot == INDEX_NONE)
 				{
@@ -155,7 +173,11 @@ static bool WriteArchive(void* User, uint64_t Offset, const void* Bytes, size_t 
 UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODIndex, INT UVChannel,
 	ufbxw_node ExistingNode, FColorVertexBuffer* OverrideColor, const TArray<UMaterialInterface*>* MaterialOrder)
 {
+#if UE3_RETAIL_TD
+	FStaticMeshRenderData* LOD = Mesh.LODModels.Num() ? &Mesh.LODModels(Clamp<INT>(LODIndex, 0, Mesh.LODModels.Num() - 1)) : NULL;
+#else
 	FStaticMeshRenderData* LOD = Mesh.GetLODForExport(LODIndex);
+#endif
 	if (!LOD) return FALSE;
 	QWORD FaceCount = 0;
 	for (INT S = 0; S < LOD->Elements.Num(); ++S) FaceCount += LOD->Elements(S).NumTriangles;
@@ -166,6 +188,35 @@ UBOOL AddStaticGeometry(FAssetDocument& Document, UStaticMesh& Mesh, INT LODInde
 
 	return Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, UVChannel, ufbxw_null_node, NULL, NULL, ExistingNode);
 }
+
+#if UE3_RETAIL_TD
+UBOOL AddRetailLevelStaticMesh(FAssetDocument& Document, UStaticMeshComponent& Component, ufbxw_node Node)
+{
+	UStaticMesh& Mesh = *Component.StaticMesh;
+	FStaticMeshRenderData& LOD = Mesh.LODModels(0);
+	QWORD FaceCount = 0;
+	for (INT Index = 0; Index < LOD.Elements.Num(); ++Index)
+		FaceCount += LOD.Elements(Index).NumTriangles;
+	if (!FaceCount)
+		return TRUE;
+	if (FaceCount > MAXINT / 3)
+		return FALSE;
+
+	FRenderMeshSource Source(Document, LOD, (INT)FaceCount, NULL, NULL, &Component);
+	ufbxw_mesh Geometry;
+	if (!Document.AddGeometry(TCHAR_TO_UTF8(*Mesh.GetName()), Source, INDEX_NONE,
+		ufbxw_null_node, &Geometry, NULL, Node))
+	{
+		return FALSE;
+	}
+	for (INT Channel = 0; Channel < Source.NumUVs(); ++Channel)
+	{
+		const char* UVName = Channel == Mesh.LightMapCoordinateIndex ? "LightMapUVs" : "TextureUVs";
+		ufbxw_mesh_set_attribute_name(Document.Scene, Geometry, UFBXW_MESH_ATTRIBUTE_UV, Channel, UVName);
+	}
+	return TRUE;
+}
+#endif
 
 UBOOL WriteStaticMesh(FArchive& Destination, UStaticMesh& Mesh, INT LODIndex, INT UVChannel, FFeedbackContext& Warn)
 {
