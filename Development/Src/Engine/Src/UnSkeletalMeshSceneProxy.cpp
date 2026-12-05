@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+#include "UnSkeletalDebugDraw.h"
+#endif
 #include "EngineAnimClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "GPUSkinVertexFactory.h"
@@ -1070,7 +1073,38 @@ INT FSkeletalMeshSceneProxy::GetCurrentLODIndex()
 /**
  * Render bones for debug display
  */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+void DrawSkeletalMeshDebugBones(FPrimitiveDrawInterface* PDI, const FMatrix& LocalToWorld,
+	const USkeletalMesh& SkeletalMesh, const TArray<FMatrix>& SpaceBases, const FStaticLODModel& LODModel)
+{
+	TArray<FMatrix> WorldBases;
+	WorldBases.Add(SpaceBases.Num());
+	const FLOAT AxisLength = 3.75f;
+	const FColor AxisColors[] = { FColor(255, 80, 80), FColor(80, 255, 80), FColor(80, 80, 255) };
+	for (INT RequiredIndex = 0; RequiredIndex < LODModel.RequiredBones.Num(); ++RequiredIndex)
+	{
+		const INT BoneIndex = LODModel.RequiredBones(RequiredIndex);
+		const FMeshBone& Bone = SkeletalMesh.RefSkeleton(BoneIndex);
+		FMatrix& BoneToWorld = WorldBases(BoneIndex);
+		BoneToWorld = SpaceBases(BoneIndex) * LocalToWorld;
+		if (Bone.BoneColor.A == 0)
+		{
+			continue;
+		}
+
+		const FVector Origin = BoneToWorld.GetOrigin();
+		const FVector ParentOrigin = BoneIndex == 0 ? LocalToWorld.GetOrigin() : WorldBases(Bone.ParentIndex).GetOrigin();
+		const FColor LinkColor = BoneIndex == 0 ? FColor(255, 0, 255) : Bone.BoneColor;
+		PDI->DrawLine(Origin, ParentOrigin, LinkColor, SDPG_Foreground);
+		for (INT Axis = 0; Axis < ARRAY_COUNT(AxisColors); ++Axis)
+		{
+			FVector Direction = BoneToWorld.GetAxis(Axis);
+			Direction.Normalize();
+			PDI->DrawLine(Origin, Origin + Direction * AxisLength, AxisColors[Axis], SDPG_Foreground);
+		}
+	}
+}
+#else
 void FSkeletalMeshSceneProxy::DebugDrawBones(FPrimitiveDrawInterface* PDI,const FSceneView* View, const TArray<FBoneAtom>& InSpaceBases, const class FStaticLODModel& LODModel, const FColor& LineColor, INT ChunkIndexPreview)
 {
 	FMatrix LocalToWorld, WorldToLocal;
