@@ -3,7 +3,12 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  **/
 
+#if UE3_RETAIL_TD
+#include "Editor.h"
+#include "RetailFaceFXStudioComponent.h"
+#else
 #include "UnrealEd.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	FFaceFXStudioSkelSceneProxy
@@ -58,9 +63,17 @@ FPrimitiveSceneProxy* UFaceFXStudioSkelComponent::CreateSceneProxy()
 	return Result;
 }
 
-/**
- * This will implement the FaceFXSudioSkelComponent in all cases so we are able to link correctly
- * when we #define WITH_FACEFX 0.
- *
- **/
 IMPLEMENT_CLASS(UFaceFXStudioSkelComponent);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UFaceFXStudioSkelComponent) == 0x460);
+static_assert(offsetof(UFaceFXStudioSkelComponent, RenderWidgetUE3Ptr) == 0x450);
+
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassFaceFXStudioSkelComponent()
+{
+	return UFaceFXStudioSkelComponent::StaticClass();
+}
+}
+#endif

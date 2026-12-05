@@ -1139,6 +1139,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/PhATDialogs.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdComponents.cpp"
         "${stock_ue3}/UnrealEd/Src/AnimSetViewerPreview.cpp"
+        "${stock_ue3}/UnrealEd/Src/FaceFXStudioSkeletalComponent.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailFaceFXStudio.cpp"
         "${stock_ue3}/UnrealEd/Src/AnimTreeEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdAnimSets.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdSkeletalExec.cpp"
