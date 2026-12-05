@@ -4,6 +4,7 @@
 #include "UIAction.h"
 #include "EngineUIPrivateClasses.h"
 #include "UIDynamicFieldProvider.h"
+#include "UIObject.h"
 #include "UIScreenObject.h"
 #include "UIScene.h"
 
