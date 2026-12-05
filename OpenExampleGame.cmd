@@ -11,4 +11,4 @@ if not exist "%bin%\%exe%" (
     echo %exe% not found. Build UnrealEd first. 1>&2
     exit /b 1
 )
-start "" /D "%bin%" "%bin%\%exe%" editor Template_MidDay
+start "" /D "%bin%" "%bin%\%exe%" editor Template_MidDay -project=ExampleGame

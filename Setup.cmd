@@ -15,6 +15,8 @@ if errorlevel 1 goto finish
 if errorlevel 1 goto finish
 if not exist "UnrealEdGame\Content\" mkdir "UnrealEdGame\Content"
 if errorlevel 1 goto finish
+if not exist "ExampleGame\Content\" mkdir "ExampleGame\Content"
+if errorlevel 1 goto finish
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "Toolchains\InstallEditorContent.ps1"
 
 :finish

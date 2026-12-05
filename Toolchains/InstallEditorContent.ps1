@@ -17,6 +17,13 @@ $packages = @(
         End = 1173988974L
         Size = 17985
         Sha256 = 'e7290884416666c969fd0b7fa395a2ef47a2c2516c63ed3cc34289f009252ed4'
+    },
+    @{
+        Path = 'out/ExampleGame/Content/SoundClassesAndModes.upk'
+        Start = 1173986303L
+        End = 1173988974L
+        Size = 17985
+        Sha256 = 'e7290884416666c969fd0b7fa395a2ef47a2c2516c63ed3cc34289f009252ed4'
     }
 )
 
@@ -43,6 +50,7 @@ try {
         }
 
         Write-Host "Installing $($package.Path)"
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
         $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, "${archive}?entry=$($package.Start)")
         $request.Headers.Range = [System.Net.Http.Headers.RangeHeaderValue]::new($package.Start, $package.End)
         $pending = "$path.$PID.tmp"

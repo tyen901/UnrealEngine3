@@ -23,3 +23,6 @@
 /Engine/Content/Engine_MI_Shaders.upk
 /UnrealEdGame/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
+/ExampleGame/Config/Example*.ini
+/ExampleGame/Cloud/
+/Engine/Shaders/WorkingDirectory/Example/

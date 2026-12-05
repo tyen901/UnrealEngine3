@@ -30,12 +30,43 @@ popd
 
 ## Example game
 
-`Development/Src/ExampleGame` holds two UnrealScript classes: `ExampleGameInfo`
-and `ExamplePawn`. The game runs on the engine's `Template_MidDay` map.
-`UnrealEd.exe make` compiles the package with the editor packages.
+`ExampleGame` is a project folder next to `Engine`. `-project=ExampleGame`
+points UnrealEd at it. The folder holds:
+
+- `Config/Default*.ini`: the project settings.
+- `Src/ExampleGame/Classes`: the UnrealScript classes `ExampleGameInfo` and
+  `ExamplePawn`.
+- `Content`: project packages and maps. `Setup.cmd` creates the empty folder.
+
+The game runs on the engine's `Template_MidDay` map. Compiled script, shader
+caches and the downloaded sound package go to `out/ExampleGame`.
+
+Compile the project script after building UnrealEd:
+
+```cmd
+pushd Binaries\Win32
+UnrealEd.exe make -project=ExampleGame -unattended -nopause
+popd
+```
 
 `RunExampleGame.cmd [Debug|Release]` starts the game in a window.
 `OpenExampleGame.cmd [Debug|Release]` opens `Template_MidDay` in the editor.
+The first launch compiles shader caches for about a minute.
+
+The engine still writes three generated locations inside tracked folders, and
+`.gitignore` excludes them: `ExampleGame/Config/Example*.ini`,
+`ExampleGame/Cloud` and `Engine/Shaders/WorkingDirectory/Example`.
+
+To start a new game from the example, for a game named `Foo`:
+
+1. Copy `ExampleGame` to `FooGame`.
+2. Rename `FooGame/Src/ExampleGame` to `FooGame/Src/FooGame` and rename the
+   classes inside it.
+3. In `FooGame/Config`, replace `ExampleGame` in `DefaultGame.ini` and in the
+   `ModPackages` entry of `DefaultEditor.ini`.
+4. Copy `out/ExampleGame/Content/SoundClassesAndModes.upk` to
+   `out/FooGame/Content`.
+5. Pass `-project=FooGame` to `UnrealEd.exe make`, to the game and to the editor.
 
 A list of useful references that people may need.
 
