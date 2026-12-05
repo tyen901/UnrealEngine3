@@ -404,6 +404,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UClassFactoryUC.cpp"
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdObject.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrPrecom.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdCnst.cpp"
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
@@ -887,6 +888,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set_property(SOURCE
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdObject.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorInit.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdTran.cpp"
         "${stock_ue3}/UnrealEd/Src/FEdObjectPropagator.cpp"

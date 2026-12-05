@@ -3,10 +3,19 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassModelFactory();
+	UClass* StaticClassStaticMeshFactory();
+}
+#else
 #include "UnrealEd.h"
 #include "Factories.h"
-#include "BSPOps.h"
 #include "EngineFoliageClasses.h"
+#endif
+#include "BSPOps.h"
 
 /*
 Subobject Terms -
@@ -82,12 +91,14 @@ static FDefaultPropertiesContextSupplier* ContextSupplier = NULL;
 //
 //	UEditorEngine::RenameObject
 //
+#if !UE3_RETAIL_TD
 void UEditorEngine::RenameObject(UObject* Object,UObject* NewOuter,const TCHAR* NewName, ERenameFlags Flags)
 {
 	Object->Rename(NewName, NewOuter, Flags);
 	Object->SetFlags(RF_Public | RF_Standalone);
 	Object->MarkPackageDirty();
 }
+#endif
 
 //
 //	ImportProperties
@@ -546,7 +557,11 @@ static const TCHAR* ImportProperties(
 					ExistingBrush->Rename();
 
 				// Create model.
+#if UE3_RETAIL_TD
+				UFactory* ModelFactory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassModelFactory());
+#else
 				UModelFactory* ModelFactory = new UModelFactory;
+#endif
 				ModelFactory->FactoryCreateText( UModel::StaticClass(), SubobjectRoot, FName(BrushName, FNAME_Add, TRUE), 0, NULL, TEXT("t3d"), SourceText, SourceText+appStrlen(SourceText), Warn );
 				ImportedBrush = 1;
 			}
@@ -574,10 +589,15 @@ static const TCHAR* ImportProperties(
 
 				// Parse the static mesh.
 
+#if UE3_RETAIL_TD
+				UFactory* StaticMeshFactory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassStaticMeshFactory());
+#else
 				UStaticMeshFactory*	StaticMeshFactory = new UStaticMeshFactory;
+#endif
 				StaticMeshFactory->FactoryCreateText(UStaticMesh::StaticClass(),SubobjectRoot,FName(StaticMeshName, FNAME_Add, TRUE),0,NULL,TEXT("t3d"),SourceText,SourceText + appStrlen(SourceText),Warn);
 			}
 		}
+#if !UE3_RETAIL_TD
 		else if( GetBEGIN(&Str,TEXT("Foliage")) )
 		{
 			UStaticMesh* StaticMesh;
@@ -640,6 +660,7 @@ static const TCHAR* ImportProperties(
 				}
 			}
 		}
+#endif
 		else if( GetBEGIN(&Str,TEXT("Object")))
 		{
 			// If SubobjectOuter is NULL, we are importing defaults for a UScriptStruct's defaultproperties block
