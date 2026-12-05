@@ -2,7 +2,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "MouseDeltaTracker.h"
 #include "DragTool_BoxSelect.h"
 #include "DragTool_Measure.h"
@@ -198,7 +203,7 @@ void FMouseDeltaTracker::StartTracking(FEditorLevelViewportClient* InViewportCli
 
 		// If any actor in the selection requires snapping, they all need to be snapped.
 		UBOOL bNeedMovementSnapping = FALSE;
-		for ( FSelectionIterator It( GEditor->GetSelectedActorIterator() ) ; It ; ++It )
+		for ( FSelectionIterator It( *GEditor->GetSelectedActors() ) ; It ; ++It )
 		{
 			AActor* Actor = static_cast<AActor*>( *It );
 			checkSlow( Actor->IsA(AActor::StaticClass()) );
@@ -266,7 +271,11 @@ void FMouseDeltaTracker::StartTracking(FEditorLevelViewportClient* InViewportCli
 			GEditor->GetSelectedActors()->Modify();
 			GEditor->GetSelectedActors()->Select( GWorld->GetBrush() );	
 			// We need to note the selection change so that the pivot location will be updated to the newly selected builder.
+#if UE3_RETAIL_TD
+			GUnrealEd->NoteSelectionChange();
+#else
 			GEditor->NoteSelectionChange();
+#endif
 		}
 		else
 		{
@@ -387,7 +396,7 @@ UBOOL FMouseDeltaTracker::EndTracking(FEditorLevelViewportClient* InViewportClie
 	// Don't do this if AddDelta was never called.
 	if( bDidAnythingActuallyChange && bHasReceivedAddDelta )
 	{
-		for ( FSelectionIterator It( GEditor->GetSelectedActorIterator() ) ; It ; ++It )
+		for ( FSelectionIterator It( *GEditor->GetSelectedActors() ) ; It ; ++It )
 		{
 			AActor* Actor = static_cast<AActor*>( *It );
 			checkSlow( Actor->IsA(AActor::StaticClass()) );
@@ -510,7 +519,11 @@ void FMouseDeltaTracker::AddDelta(FEditorLevelViewportClient* InViewportClient, 
 		else if (InViewportClient->IsUsingAbsoluteTranslation())
 		{
 			// Compute a view.
+#if UE3_RETAIL_TD
+			FSceneViewFamilyContext ViewFamily(InViewportClient->Viewport, InViewportClient->GetScene(),InViewportClient->ShowFlags,GWorld->GetTimeSeconds(),GWorld->GetDeltaSeconds(),GWorld->GetRealTimeSeconds());
+#else
 			FSceneViewFamilyContext ViewFamily(InViewportClient->Viewport, InViewportClient->GetScene(),InViewportClient->ShowFlags,GWorld->GetTimeSeconds(),GWorld->GetDeltaSeconds(),GWorld->GetRealTimeSeconds(), InViewportClient->IsRealtime());
+#endif
 			FSceneView* View = InViewportClient->CalcSceneView( &ViewFamily );
 
 			//calculate mouse position

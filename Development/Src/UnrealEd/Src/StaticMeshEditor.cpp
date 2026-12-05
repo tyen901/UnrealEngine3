@@ -6,6 +6,8 @@
 #include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
 #include "Properties.h"
+#include "DockingParent.h"
+#include "RetailGenericBrowserTypes.h"
 #include "DlgNewGeneric.h"
 #include "FileDialog.h"
 #include "GeomFitUtils.h"

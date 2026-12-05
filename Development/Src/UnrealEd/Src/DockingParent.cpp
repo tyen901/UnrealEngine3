@@ -3,7 +3,11 @@ DockingParent.cpp: This file holds the FDockingParent class that should be inher
 Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "DockingParent.h"
 
 
