@@ -447,8 +447,7 @@ void UEditorEngine::Init()
 	if ( !ParseParam(appCmdLine(), TEXT("nomodautoload")) )
 	{
 		TArray<FString> ModScriptPackageNames;
-		FConfigSection* ModSec = GConfig->GetSectionPrivate( TEXT("ModPackages"), 0, 1, GEditorIni );
-		ModSec->MultiFind( FName(TEXT("ModPackages")), ModScriptPackageNames );
+		GConfig->GetArray( TEXT("ModPackages"), TEXT("ModPackages"), ModScriptPackageNames, GEditorIni );
 
 		for( INT PackageIndex=0; PackageIndex<ModScriptPackageNames.Num(); ++PackageIndex )
 		{
