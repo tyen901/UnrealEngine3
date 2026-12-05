@@ -1598,7 +1598,7 @@ class ULinkerSave : public ULinker, public FArchive
 	static TMap<FString, TArray<BYTE> > PackagesToScriptSHAMap;
 
 	/** Constructor */
-	ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bForceByteSwapping );
+	ULinkerSave( UPackage* InParent, const TCHAR* InFilename, UBOOL bForceByteSwapping, FOutputDevice* Error );
 	/** Constructor for memory writer */
 	ULinkerSave( UPackage* InParent, UBOOL bForceByteSwapping );
 	void BeginDestroy();

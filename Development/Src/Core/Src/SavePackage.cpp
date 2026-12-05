@@ -2151,7 +2151,7 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			else
 			{
 				// Allocate the linker, forcing byte swapping if wanted.
-				Linker = new ULinkerSave( InOuter, *TempFilename, bForceByteSwapping );
+				Linker = new ULinkerSave( InOuter, *TempFilename, bForceByteSwapping, Error );
 			}
 			Linker->SetPortFlags(ComparisonFlags);
 			Linker->SetFilterEditorOnly( FilterEditorOnly );
