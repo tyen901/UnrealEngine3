@@ -19,6 +19,7 @@
 IMPLEMENT_CLASS(AStaticMeshActorBase);
 IMPLEMENT_CLASS(AStaticMeshActor);
 IMPLEMENT_CLASS(AStaticMeshCollectionActor);
+IMPLEMENT_CLASS(ADynamicSMActor);
 #if UE3_RETAIL_TD
 static_assert(sizeof(AStaticMeshCollectionActor) == 0x1d0);
 static_assert(offsetof(AStaticMeshCollectionActor, StaticMeshComponents) == 0x1c0);
@@ -27,8 +28,6 @@ namespace UE3::RetailEngine
 {
 UClass* StaticClassStaticMeshCollectionActor() { return AStaticMeshCollectionActor::StaticClass(); }
 }
-#else
-IMPLEMENT_CLASS(ADynamicSMActor);
 #endif
 
 IMPLEMENT_CLASS(UStaticMesh);

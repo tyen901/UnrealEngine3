@@ -3097,6 +3097,7 @@ void AActor::BuildPhysStaticMeshCache(ULevel* Level,
 
 			SMComp->CookPhysConvexDataForScale(Level, TotalScale3D, TriByteCount, TriMeshCount, HullByteCount, HullCount);
 		}
+#if !UE3_RETAIL_TD
 		else
 		{
 			UApexStaticDestructibleComponent* ApexSDComp = Cast<UApexStaticDestructibleComponent>(Comp);
@@ -3108,6 +3109,7 @@ void AActor::BuildPhysStaticMeshCache(ULevel* Level,
 				ApexSDComp->CookPhysConvexDataForScale(Level, TotalScale3D, TriByteCount, TriMeshCount, HullByteCount, HullCount);
 			}
 		}
+#endif
 	}
 }
 
@@ -5694,12 +5696,14 @@ UBOOL AActor::ShouldBeHiddenBySHOW_NavigationNodes()
  */
 void AActor::OnRemoveFromWorld()
 {
+#if !UE3_RETAIL_TD
 	// if this is actor implements the path object interface, notify the interface it's being unloaded
 	IInterface_NavMeshPathObstacle* POInt = InterfaceCast<IInterface_NavMeshPathObstacle>(this);
 	if(POInt != NULL)
 	{
 		POInt->CleanupOnRemoval();
 	}
+#endif
 	// Shut down physics for all the Actors in the level.
 	TermRBPhys(NULL);
 	bScriptInitialized = FALSE;

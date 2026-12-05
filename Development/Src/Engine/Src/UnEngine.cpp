@@ -5250,7 +5250,9 @@ UBOOL UEngine::ExecMemFunctions( const TCHAR* Cmd, FOutputDevice& Ar )
 
 			// Pathing Size
 			if( Object->IsA(UReachSpec::StaticClass())
+#if !UE3_RETAIL_TD
 				||	Object->IsA(UNavigationMeshBase::StaticClass())
+#endif
 				||	Object->IsA(APathNode::StaticClass()) 
 				)
 			{

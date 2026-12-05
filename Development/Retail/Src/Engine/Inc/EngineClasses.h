@@ -6349,19 +6349,6 @@ public:
 
 protected:
     UBOOL ShouldTraceMover(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags);
-
-#if USE_GAMEPLAY_PROFILER
-    /** 
-     * This function actually does the work for the GetProfilerAssetObject and is virtual.  
-     * It should only be called from GetProfilerAssetObject as GetProfilerAssetObject is safe to call on NULL object pointers
-     */
-	virtual UObject* GetProfilerAssetObjectInternal() const;
-#endif
-	/**
-     * This function actually does the work for the GetDetailInfo and is virtual.
-     * It should only be called from GetDetailedInfo as GetDetailedInfo is safe to call on NULL object pointers
-     */
-	virtual FString GetDetailedInfoInternal() const;
 };
 
 class AInterpActor : public ADynamicSMActor
