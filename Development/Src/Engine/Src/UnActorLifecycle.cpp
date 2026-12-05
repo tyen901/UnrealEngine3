@@ -238,3 +238,7 @@ UBOOL AActor::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 
 	return TRUE;
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnControllerTick.inl"
+#endif
