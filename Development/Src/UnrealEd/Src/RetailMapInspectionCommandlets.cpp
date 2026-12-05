@@ -43,7 +43,7 @@ public:
 	{
 		const FString Directory = appGameLogDir() * TEXT("MapChecks");
 		GFileManager->MakeDirectory(*Directory, TRUE);
-		const FString Filename = Directory * (TEXT("MapCheck_") + Map.GetBaseFilename() + TEXT(".txt"));
+		const FString Filename = Directory * (FString(TEXT("MapCheck_")) + Map.GetBaseFilename() + TEXT(".txt"));
 		Report = GFileManager->CreateFileWriter(*Filename);
 		if (!Report)
 		{
