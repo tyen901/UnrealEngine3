@@ -15,7 +15,10 @@ public:
 	void PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
 	void PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
 
-	DECLARE_CLASS(USeqVar_Name, USequenceVariable, 0, Engine)
+	DECLARE_BASE_CLASS(USeqVar_Name, USequenceVariable, 0, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(USeqVar_Name)
+	enum { IsIntrinsic = 0 };
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) USeqVar_Name; }
 };
 
 class USeqVar_UIRange : public USequenceVariable
@@ -33,7 +36,10 @@ public:
 	void PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
 	void PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
 
-	DECLARE_CLASS(USeqVar_UIRange, USequenceVariable, 0, Engine)
+	DECLARE_BASE_CLASS(USeqVar_UIRange, USequenceVariable, 0, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(USeqVar_UIRange)
+	enum { IsIntrinsic = 0 };
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) USeqVar_UIRange; }
 };
 
 IMPLEMENT_CLASS(USeqVar_Name);
