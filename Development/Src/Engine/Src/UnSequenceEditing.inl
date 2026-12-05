@@ -307,3 +307,94 @@ void USequenceOp::UpdateObject()
 	// normal update, sets the instance version
 	Super::UpdateObject();
 }
+
+/* epic ===============================================
+* ::FindConnectorIndex
+*
+* Utility for finding if a connector of the given type and with the given name exists.
+* Returns its index if so, or INDEX_NONE otherwise.
+*
+* =====================================================
+*/
+INT USequenceOp::FindConnectorIndex(const FString& ConnName, INT ConnType)
+{
+	if(ConnType == LOC_INPUT)
+	{
+		for(INT i=0; i<InputLinks.Num(); i++)
+		{
+			if( InputLinks(i).LinkDesc == ConnName)
+				return i;
+		}
+	}
+	else if(ConnType == LOC_OUTPUT)
+	{
+		for(INT i=0; i<OutputLinks.Num(); i++)
+		{
+			if( OutputLinks(i).LinkDesc == ConnName)
+				return i;
+		}
+	}
+	else if(ConnType == LOC_VARIABLE)
+	{
+		for(INT i=0; i<VariableLinks.Num(); i++)
+		{
+			if( VariableLinks(i).LinkDesc == ConnName)
+				return i;
+		}
+	}
+	else if (ConnType == LOC_EVENT)
+	{
+		for (INT Idx = 0; Idx < EventLinks.Num(); Idx++)
+		{
+			if (EventLinks(Idx).LinkDesc == ConnName)
+			{
+				return Idx;
+			}
+		}
+	}
+
+	return INDEX_NONE;
+}
+
+/**
+ * Returns a list of output links from this sequence's ops which reference the specified op.
+ *
+ * @param	SeqOp	the sequence object to search for output links to
+ * @param	Links	[out] receives the list of output links which reference the specified op.
+ * @param   DupOp   copy of the sequence object to search for self-links when doing an object update
+ */
+void USequence::FindLinksToSeqOp(USequenceOp* SeqOp, TArray<FSeqOpOutputLink*> &Links, USequenceOp* DupOp)
+{
+	if (SeqOp != NULL)
+	{
+		// search each object,
+		for (INT ObjIdx = 0; ObjIdx < SequenceObjects.Num(); ObjIdx++)
+		{
+			// for any ops with output links,
+			USequenceOp *Op = Cast<USequenceOp>(SequenceObjects(ObjIdx));
+
+			// if provided, use DupOp for self-linking objects
+			if (Op == SeqOp &&
+				DupOp != NULL)
+			{
+				Op = DupOp;
+			}
+
+			if (Op != NULL &&
+				Op->OutputLinks.Num() > 0)
+			{
+				// search each output link,
+				for (INT LinkIdx = 0; LinkIdx < Op->OutputLinks.Num(); LinkIdx++)
+				{
+					// for a link to the op,
+					FSeqOpOutputLink &Link = Op->OutputLinks(LinkIdx);
+					if (Link.HasLinkTo(SeqOp))
+					{
+						// add to the results
+						Links.AddItem(&Link);
+					}
+				}
+			}
+		}
+	}
+}

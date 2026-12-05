@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
+#include "UnLinkedObjDrawUtils.h"
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(FSeqOpInputLink) == 0x20);
