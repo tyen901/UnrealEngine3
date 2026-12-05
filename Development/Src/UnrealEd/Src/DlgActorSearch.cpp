@@ -2,7 +2,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "DlgActorSearch.h"
 #include "ScopedTransaction.h"
 #include "BusyCursor.h"
@@ -21,8 +26,10 @@ WxDlgActorSearch::WxDlgActorSearch( wxWindow* InParent )
 	check( SearchForEdit != NULL );
 	StartsWithRadio = (wxRadioButton*)FindWindow( XRCID( "ID_STARTING_WITH" ) );
 	check( StartsWithRadio != NULL );
+#if !UE3_RETAIL_TD
 	ContainingRadio = (wxRadioButton*)FindWindow( XRCID( "ID_CONTAINING" ) );
 	check( ContainingRadio != NULL );
+#endif
 	ResultsList = (wxListCtrl*)FindWindow( XRCID( "ID_RESULTS" ) );
 	check( ResultsList != NULL );
 	ResultsLabel = (wxStaticText*)FindWindow( XRCID( "ID_RESULTS_TEXT" ) );
@@ -32,17 +39,27 @@ WxDlgActorSearch::WxDlgActorSearch( wxWindow* InParent )
 
 	InsideOfCombo->Append( *LocalizeUnrealEd("Name") );
 	InsideOfCombo->Append( *LocalizeUnrealEd("Level") );
+#if UE3_RETAIL_TD
+	InsideOfCombo->Append(*LocalizeUnrealEd("Group"));
+#else
 	InsideOfCombo->Append( *LocalizeUnrealEd("Layer") );
+#endif
 	InsideOfCombo->Append( *LocalizeUnrealEd("PathName") );
 	InsideOfCombo->Append( *LocalizeUnrealEd("Tag") );
 	InsideOfCombo->SetSelection( 0 );
 
 	StartsWithRadio->SetValue( 0 );
+#if !UE3_RETAIL_TD
 	ContainingRadio->SetValue( 1 );
+#endif
 
 	ResultsList->InsertColumn( ASF_Name, *LocalizeUnrealEd("Name"), wxLIST_FORMAT_LEFT, 128 );
 	ResultsList->InsertColumn( ASF_Level, *LocalizeUnrealEd("Level"), wxLIST_FORMAT_LEFT, 128 );
+#if UE3_RETAIL_TD
+	ResultsList->InsertColumn(ASF_Group, *LocalizeUnrealEd("Group"), wxLIST_FORMAT_LEFT, 128);
+#else
 	ResultsList->InsertColumn( ASF_Layer, *LocalizeUnrealEd("Layer"), wxLIST_FORMAT_LEFT, 128 );
+#endif
 	ResultsList->InsertColumn( ASF_PathName, *LocalizeUnrealEd("PathName"), wxLIST_FORMAT_LEFT, 300 );
 	ResultsList->InsertColumn( ASF_Tag, *LocalizeUnrealEd("Tag"), wxLIST_FORMAT_LEFT, 128 );
 
@@ -56,7 +73,9 @@ WxDlgActorSearch::WxDlgActorSearch( wxWindow* InParent )
 	ADDEVENTHANDLER( XRCID("IDPB_DELETEACTOR"), wxEVT_COMMAND_BUTTON_CLICKED, &WxDlgActorSearch::OnDelete )
 	ADDEVENTHANDLER( XRCID("IDPB_PROPERTIES"), wxEVT_COMMAND_BUTTON_CLICKED, &WxDlgActorSearch::OnProperties )
 	eh->Connect( this->GetId(), wxEVT_ACTIVATE, wxActivateEventHandler(WxDlgActorSearch::OnActivate) );
+#if !UE3_RETAIL_TD
 	ADDEVENTHANDLER( XRCID("IDCB_INSIDEOF"), wxEVT_COMMAND_COMBOBOX_SELECTED, &WxDlgActorSearch::OnInsideOfComboBoxChanged );
+#endif
 
 	FWindowUtil::LoadPosSize( TEXT("DlgActorSearch"), this, 256, 256, 450, 400 );
 
@@ -127,13 +146,19 @@ void WxDlgActorSearch::Clear()
 {
 	ResultsList->DeleteAllItems();
 	ReferencedActors.Empty();
+#if !UE3_RETAIL_TD
 	ResultsLabel->SetLabel( *FString::Printf( LocalizeSecure(LocalizeUnrealEd("F_ObjectsFound"), 0, 0) ) );
+#endif
 }
 
 /**
  * Orders items in the actor search dialog's list view.
  */
+#if UE3_RETAIL_TD
+static int wxCALLBACK WxActorResultsListSort(long InItem1, long InItem2, long InSortData)
+#else
 static int wxCALLBACK WxActorResultsListSort(UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData)
+#endif
 {
 	// Determine the sort order of the provided actors using the current sort data
 	AActor* A = reinterpret_cast<AActor*>( InItem1 );
@@ -156,6 +181,38 @@ void WxDlgActorSearch::UpdateResults()
 	const FScopedBusyCursor BusyCursor;
 	ResultsList->Freeze();
 	{
+#if UE3_RETAIL_TD
+		Clear();
+
+		const FString Search(SearchForEdit->GetValue().c_str());
+		const EActorSearchFields Field = static_cast<EActorSearchFields>(InsideOfCombo->GetSelection());
+		for (FActorIterator It; It; ++It)
+		{
+			AActor* Actor = *It;
+			if (Actor->HasAnyFlags(RF_Transient))
+			{
+				continue;
+			}
+
+			const FString Value = GetActorSearchString(Actor, Field);
+			if (Search.Len() && (StartsWithRadio->GetValue()
+				? appStrnicmp(*Value, *Search, Search.Len()) != 0 : !appStristr(*Value, *Search)))
+			{
+				continue;
+			}
+
+			const long Row = ResultsList->InsertItem(ASF_Name, *Actor->GetName());
+			ResultsList->SetItem(Row, ASF_Level, *Actor->GetOutermost()->GetName());
+			ResultsList->SetItem(Row, ASF_Group, *Actor->Group.ToString());
+			ResultsList->SetItem(Row, ASF_PathName, *Actor->GetPathName());
+			ResultsList->SetItem(Row, ASF_Tag, *Actor->Tag.ToString());
+			ResultsList->SetItemPtrData(Row, reinterpret_cast<wxUIntPtr>(Actor));
+			ReferencedActors.AddItem(Actor);
+		}
+
+		ResultsList->SortItems(WxActorResultsListSort, static_cast<long>(reinterpret_cast<PTRINT>(&SearchOptions)));
+		ResultsLabel->SetLabel(*FString::Printf(LocalizeSecure(LocalizeUnrealEd("F_ObjectsFound"), ResultsList->GetItemCount())));
+#else
 		// Before emptying the list, preserve the state of each item based on actor
 		TMap<PTRINT, LONG> ExistingResultValues;
 		const INT NumItems = ResultsList->GetItemCount();
@@ -242,6 +299,7 @@ void WxDlgActorSearch::UpdateResults()
 		ResultsList->SortItems( WxActorResultsListSort, reinterpret_cast< UPTRINT >( &SearchOptions ) );
 		
 		ResultsLabel->SetLabel( *FString::Printf( LocalizeSecure(LocalizeUnrealEd("F_ObjectsFound"), NumMatchingActors, ResultsList->GetItemCount()) ) );
+#endif
 	}
 	ResultsList->Thaw();
 
@@ -287,45 +345,62 @@ FString WxDlgActorSearch::GetActorSearchString( AActor* InActor, EActorSearchFie
 			SearchString = InActor->GetPathName();
 			break;
 
+#if UE3_RETAIL_TD
+		case ASF_Group:
+			SearchString = InActor->Group.ToString();
+			break;
+#else
 		// Handle layer search
 		case ASF_Layer:
 			SearchString = InActor->Layer.ToString();
 			break;
+#endif
 		default:
 			break;
 	};
 	return SearchString;
 }
 
+namespace
+{
+auto* ActorSearchEditor()
+{
+#if UE3_RETAIL_TD
+	return GUnrealEd;
+#else
+	return GEditor;
+#endif
+}
+}
+
 void WxDlgActorSearch::OnGoTo( wxCommandEvent& In )
 {
 	long ItemIndex = ResultsList->GetNextItem( -1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
-	AActor* Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
 
 	const FScopedTransaction Transaction( *LocalizeUnrealEd("ActorSearchGoto") );
 
 	// Deselect all actors, then focus on the first actor in the list, and simply select the rest.
-	GEditor->Exec(TEXT("ACTOR SELECT NONE"));
+	ActorSearchEditor()->Exec(TEXT("ACTOR SELECT NONE"), *GLog);
 
 	while( ItemIndex != -1 )
 	{
-		Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
+		AActor* Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
 		if ( Actor )
 		{
-			GEditor->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
+			ActorSearchEditor()->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
 		}
 
 		// Advance list iterator.
 		ItemIndex = ResultsList->GetNextItem(ItemIndex, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
 	}
 
-	GEditor->NoteSelectionChange();
-	GEditor->Exec( TEXT("CAMERA ALIGN") );
+	ActorSearchEditor()->NoteSelectionChange();
+	ActorSearchEditor()->Exec(TEXT("CAMERA ALIGN"), *GLog);
 }
 
 void WxDlgActorSearch::OnDelete( wxCommandEvent& In )
 {
-	GEditor->Exec(TEXT("ACTOR SELECT NONE"));
+	ActorSearchEditor()->Exec(TEXT("ACTOR SELECT NONE"), *GLog);
 
 	long ItemIndex = ResultsList->GetNextItem( -1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
 
@@ -334,39 +409,42 @@ void WxDlgActorSearch::OnDelete( wxCommandEvent& In )
 		AActor* Actor = (AActor*)ResultsList->GetItemData( ItemIndex );
 		if ( Actor )
 		{
-			GEditor->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
+			ActorSearchEditor()->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
 		}
 		ItemIndex = ResultsList->GetNextItem( ItemIndex, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
 	}
 
-	GEditor->Exec( TEXT("DELETE") );
+	ActorSearchEditor()->Exec(TEXT("DELETE"), *GLog);
 	UpdateResults();
 }
 
 void WxDlgActorSearch::OnProperties(wxCommandEvent& In )
 {
 	long ItemIndex = ResultsList->GetNextItem( -1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
-	AActor* Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
 
 	const FScopedTransaction Transaction( *LocalizeUnrealEd("ActorSearchSelectActors") );
 
 	// Deselect all actors, then select the actors that are selected in our list, then 
-	GEditor->Exec(TEXT("ACTOR SELECT NONE"));
+	ActorSearchEditor()->Exec(TEXT("ACTOR SELECT NONE"), *GLog);
 
 	while( ItemIndex != -1 )
 	{
-		Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
+		AActor* Actor = (AActor*)(ResultsList->GetItemData( ItemIndex ));
 		if ( Actor )
 		{
-			GEditor->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
+			ActorSearchEditor()->SelectActor( Actor, TRUE, NULL, FALSE, TRUE );
 		}
 
 		// Advance list iterator.
 		ItemIndex = ResultsList->GetNextItem(ItemIndex, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
 	}
 
-	GEditor->NoteSelectionChange();
-	GEditor->Exec( TEXT("EDCALLBACK SELECTEDPROPS") );
+	ActorSearchEditor()->NoteSelectionChange();
+#if UE3_RETAIL_TD
+	ActorSearchEditor()->Exec(TEXT("EDCALLBACK ACTORPROPS"), *GLog);
+#else
+	ActorSearchEditor()->Exec(TEXT("EDCALLBACK SELECTEDPROPS"), *GLog);
+#endif
 }
 
 /** Refreshes the results list when the window gets focus. */
@@ -376,6 +454,9 @@ void WxDlgActorSearch::OnActivate(wxActivateEvent& In)
 	
 	if( bActivated )
 	{
+#if UE3_RETAIL_TD
+		UpdateResults();
+#else
 		// Find which index in the list control is currently visible as the top entry in the control
 		INT HitTestResultFlags = 0;
 		const INT TopmostVisibleIndex = ResultsList->HitTest( wxPoint( 0, 0 ), HitTestResultFlags );
@@ -404,12 +485,15 @@ void WxDlgActorSearch::OnActivate(wxActivateEvent& In)
 		{
 			ResultsList->SetFocus();
 		}
+#endif
 	}
 }
 
 
+#if !UE3_RETAIL_TD
 /** Called after the user interacts with the "Inside Of" combo box */
 void WxDlgActorSearch::OnInsideOfComboBoxChanged( wxCommandEvent& In ) 
 {
      UpdateResults();
 }
+#endif

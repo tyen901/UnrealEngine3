@@ -49,8 +49,9 @@ private:
 	/** Updates the tip text with a new tip. */
 	void OnNextTip(wxCommandEvent &Event);
 
-	/** Launch Browser with URL specified*/
-	void LaunchURL(wxTextUrlEvent&Event);
+#if !UE3_RETAIL_TD
+	void LaunchURL(wxTextUrlEvent& Event);
+#endif
 
 	/** wxWidgets tip provider interface to get tips for this dialog. */
 	WxLocalizedTipProvider TipProvider;
@@ -64,8 +65,9 @@ private:
 	/** Checkbox to determine whether or not we show at startup. */
 	wxCheckBox* CheckStartupShow;
 
-	/**State of mouse click over URL*/
+#if !UE3_RETAIL_TD
 	UBOOL bIsMouseDownOverURL;
+#endif
 
 	/** Index of the current tip. */
 	INT CurrentTip;

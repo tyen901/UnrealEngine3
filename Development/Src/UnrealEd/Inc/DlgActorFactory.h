@@ -20,17 +20,27 @@ public:
 	  *
 	  * @param InFactory  Actor factory to use for displaying properties.
 	  */
+#if UE3_RETAIL_TD
+	void ShowDialog(UActorFactory* InFactory);
+#else
 	void ShowDialog(UActorFactory* InFactory, UBOOL bInReplace = FALSE);
+#endif
 
 private:
 	UActorFactory* Factory;
+#if UE3_RETAIL_TD
+	class WxPropertyWindow* PropertyWindow;
+#else
 	WxPropertyWindowHost* PropertyWindow;
+#endif
 	wxStaticText *NameText;
+#if !UE3_RETAIL_TD
 	/** whether this option is a "Replace Actor" (TRUE) or "Add Actor" (FALSE) */
 	UBOOL bIsReplaceOp;
+	void OnClose( wxCloseEvent& CloseEvent );
+#endif
 
 	void OnOK( wxCommandEvent& In );
-	void OnClose( wxCloseEvent& CloseEvent );
 
 	DECLARE_EVENT_TABLE()
 };

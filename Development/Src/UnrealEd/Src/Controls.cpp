@@ -706,7 +706,6 @@ void WxTreeCtrl::RestoreSelectionExpansionStateRecurse(wxTreeItemId& Item)
 
 
 
-#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 WxListView.
 -----------------------------------------------------------------------------*/
@@ -728,6 +727,7 @@ wxString WxListView::GetColumnItemText(long Index, long Column)
 	return ListItem.GetText();
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxSpinCtrlReal
 -----------------------------------------------------------------------------*/

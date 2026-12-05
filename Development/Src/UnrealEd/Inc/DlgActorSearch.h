@@ -20,7 +20,11 @@ public:
 	{
 		ASF_Name,		// Search by name
 		ASF_Level,		// Search by level
+#if UE3_RETAIL_TD
+		ASF_Group,
+#else
 		ASF_Layer,		// Search by layer
+#endif
 		ASF_PathName,	// Search by path name
 		ASF_Tag			// Search by tag
 	};
@@ -63,12 +67,16 @@ public:
 	static FString GetActorSearchString( AActor* InActor, EActorSearchFields SearchField );
 
 protected:
+#if !UE3_RETAIL_TD
 	/** Maximum number of results viewable in the Find Actors dialog */
 	static const int MaxViewableResuts = 1000;
+#endif
 
 	wxTextCtrl *SearchForEdit;
 	wxRadioButton *StartsWithRadio;
+#if !UE3_RETAIL_TD
 	wxRadioButton *ContainingRadio;
+#endif
 	wxComboBox *InsideOfCombo;
 	wxListCtrl *ResultsList;
 	wxStaticText *ResultsLabel;
@@ -92,8 +100,10 @@ protected:
 	/** Refreshes the results list when the window gets focus. */
 	void OnActivate( wxActivateEvent& In);
 
+#if !UE3_RETAIL_TD
 	/** Called after the user interacts with the "Inside Of" combo box */
 	void OnInsideOfComboBoxChanged( wxCommandEvent& In );
+#endif
 
 	DECLARE_EVENT_TABLE()
 };
