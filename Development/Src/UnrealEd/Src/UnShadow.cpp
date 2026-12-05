@@ -5,7 +5,6 @@
 
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
-#include "Dialogs.h"
 #include "TrackableWindow.h"
 #else
 #include "UnrealEd.h"
@@ -129,6 +128,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	}
 #endif
 
+#if !UE3_RETAIL_TD
 	FString SkippedLevels;
 	for ( INT LevelIndex=0; LevelIndex < GWorld->Levels.Num(); LevelIndex++ )
 	{
@@ -173,6 +173,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 		WxSuppressableWarningDialog WarnAboutHiddenLevels( *HiddenLevelsWarning, *LocalizeUnrealEd("Warning_WarningHiddenLevelsBeforeRebuildTitle"), "WarnOnHiddenLevelsBeforeRebuild" );
 		WarnAboutHiddenLevels.ShowModal();
 	}
+#endif
 
 	UINT YesNoToAll = ART_No;
 
