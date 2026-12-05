@@ -2,6 +2,7 @@
 #include "UIEditBox.h"
 
 #if UE3_RETAIL_TD
+#include "UIButton.h"
 #include "UIScene.h"
 #include "UITexture.h"
 #include "UIEvent.h"
@@ -736,5 +737,309 @@ void InitializeRetailUIEditBoxRegistrant(INT& Lookup)
 {
 	UUIEditBox::StaticClass();
 	RegisterRetailNativeLookupProvider(Lookup, FindEditBoxNative);
+}
+
+IMPLEMENT_CLASS(UUINumericEditBox)
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UUINumericEditBox) == 0x4e0);
+static_assert(offsetof(UUINumericEditBox, IncrementStyle) == 0x43c);
+static_assert(offsetof(UUINumericEditBox, DecrementStyle) == 0x45c);
+static_assert(offsetof(UUINumericEditBox, IncrementButton) == 0x47c);
+static_assert(offsetof(UUINumericEditBox, DecrementButton) == 0x480);
+static_assert(offsetof(UUINumericEditBox, NumericValue) == 0x484);
+static_assert(offsetof(UUINumericEditBox, DecimalPlaces) == 0x498);
+static_assert(offsetof(UUINumericEditBox, IncButton_Position) == 0x49c);
+static_assert(offsetof(UUINumericEditBox, DecButton_Position) == 0x4b8);
+#endif
+
+void UUINumericEditBox::Initialize(UUIScene* InOwnerScene, UUIObject* InOwner)
+{
+	static const FName IncrementStyleName(TEXT("IncrementStyle"));
+	static const FName DecrementStyleName(TEXT("DecrementStyle"));
+	auto InitializeButton = [this](UUINumericEditBoxButton*& Button, const TCHAR* NameKey, FName StyleTag)
+	{
+		if (!Button)
+		{
+			const FString Name = Localize(TEXT("UINumericEditBox"), NameKey, TEXT("Engine"), NULL, TRUE);
+			Button = CastChecked<UUINumericEditBoxButton>(CreateWidget(this,
+				UUINumericEditBoxButton::StaticClass(), NULL, FName(*Name)));
+			Button->BackgroundImageComponent->SetStyleResolverTag(StyleTag);
+		}
+		InsertChild(Button, INDEX_NONE, TRUE);
+	};
+
+	InitializeButton(IncrementButton, TEXT("IncrementButtonName"), IncrementStyleName);
+	InitializeButton(DecrementButton, TEXT("DecrementButtonName"), DecrementStyleName);
+	Super::Initialize(InOwnerScene, InOwner);
+
+	auto SetButtonBounds = [](UUINumericEditBoxButton& Button, FLOAT Top, FLOAT Bottom,
+		FUIScreenValue_Bounds& SavedPosition)
+	{
+		Button.Position.SetValue(UIFACE_Left, 0.75f, EVALPOS_PercentageOwner);
+		Button.Position.SetValue(UIFACE_Right, 0.25f, EVALPOS_PercentageOwner);
+		Button.Position.SetValue(UIFACE_Top, Top, EVALPOS_PercentageOwner);
+		Button.Position.SetValue(UIFACE_Bottom, Bottom, EVALPOS_PercentageOwner);
+		SavedPosition = Button.Position;
+	};
+	SetButtonBounds(*IncrementButton, 0.f, 0.45f, IncButton_Position);
+	SetButtonBounds(*DecrementButton, 0.55f, 0.45f, DecButton_Position);
+	RefreshNumericValue();
+}
+
+void UUINumericEditBox::ResolveFacePosition(EUIWidgetFace Face)
+{
+	Super::ResolveFacePosition(Face);
+	if (IncrementButton)
+	{
+		IncrementButton->Position = IncButton_Position;
+	}
+	if (DecrementButton)
+	{
+		DecrementButton->Position = DecButton_Position;
+	}
+}
+
+void UUINumericEditBox::PostEditChangeProperty(FPropertyChangedEvent& Event)
+{
+	static const FName IncreaseBoundsName(TEXT("IncButton_Position"));
+	static const FName DecreaseBoundsName(TEXT("DecButton_Position"));
+	if (Event.Property && (Event.Property->GetFName() == IncreaseBoundsName
+		|| Event.Property->GetFName() == DecreaseBoundsName))
+	{
+		RequestSceneUpdate(FALSE, TRUE, FALSE, FALSE);
+	}
+	Super::PostEditChangeProperty(Event);
+}
+
+void UUINumericEditBox::OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName,
+	INT StyleIndex, UBOOL bChanged)
+{
+	static const FName IncrementStyleName(TEXT("IncrementStyle"));
+	static const FName DecrementStyleName(TEXT("DecrementStyle"));
+	UUINumericEditBoxButton* Button = StylePropertyName == IncrementStyleName ? IncrementButton
+		: StylePropertyName == DecrementStyleName ? DecrementButton : NULL;
+	if (Button && Button->BackgroundImageComponent)
+	{
+		UUIScene* Scene = GetScene();
+		if (Scene && Scene->SceneClient)
+		{
+			Button->BackgroundImageComponent->ImageStyle.ResolvedStyle = Style;
+			Button->BackgroundImageComponent->NotifyResolveStyle(Scene->SceneClient->ActiveSkin,
+				FALSE, NULL, NAME_None);
+		}
+	}
+	Super::OnStyleResolved(Style, StylePropertyName, StyleIndex, bChanged);
+}
+
+UBOOL UUINumericEditBox::ProcessInputKey(const FSubscribedInputEventParameters& Event)
+{
+	static const FName IncrementAlias(TEXT("IncrementNumericValue"));
+	static const FName DecrementAlias(TEXT("DecrementNumericValue"));
+	static const FName ClickedAlias(TEXT("Clicked"));
+	UUINumericEditBoxButton* Button = Event.InputAliasName == IncrementAlias ? IncrementButton
+		: Event.InputAliasName == DecrementAlias ? DecrementButton : NULL;
+	if (!Button)
+	{
+		return Super::ProcessInputKey(Event);
+	}
+
+	switch (Event.EventType)
+	{
+	case IE_Pressed:
+	case IE_Repeat:
+	case IE_DoubleClick:
+		if (Event.InputAliasName == IncrementAlias)
+		{
+			IncrementValue(Button, Event.PlayerIndex);
+		}
+		else
+		{
+			DecrementValue(Button, Event.PlayerIndex);
+		}
+		break;
+	case IE_Released:
+		break;
+	default:
+		return Super::ProcessInputKey(Event);
+	}
+	FSubscribedInputEventParameters ButtonEvent = Event;
+	ButtonEvent.InputAliasName = ClickedAlias;
+	return Button->ProcessInputKey(ButtonEvent);
+}
+
+FString UUINumericEditBox::FormatValue() const
+{
+	const FLOAT Value = GetNumericValue();
+	return NumericValue.bIntRange ? FString::Printf(TEXT("%i"), static_cast<INT>(Value))
+		: FString::Printf(TEXT("%.*f"), DecimalPlaces > 0 ? DecimalPlaces : 4, Value);
+}
+
+UBOOL UUINumericEditBox::SetNumericValue(FLOAT NewValue, UBOOL)
+{
+	if (!NumericValue.SetCurrentValue(NewValue, TRUE))
+	{
+		return FALSE;
+	}
+	if (StringRenderComponent)
+	{
+		StringRenderComponent->SetUserText(FormatValue());
+	}
+	return TRUE;
+}
+
+UBOOL UUINumericEditBox::RefreshNumericValue()
+{
+	const FString Text = GetValue(TRUE);
+	const UBOOL bNumeric = Text.IsNumeric();
+	if (bNumeric)
+	{
+		const FLOAT Value = appAtof(*Text);
+		if (Value == GetNumericValue())
+		{
+			return TRUE;
+		}
+		NumericValue.SetCurrentValue(Value, TRUE);
+	}
+	SetNumericValue(GetNumericValue(), bNumeric);
+	return bNumeric;
+}
+
+void UUINumericEditBox::IncrementValue(UUIScreenObject*, INT PlayerIndex)
+{
+	const FLOAT Previous = GetNumericValue();
+	if (RefreshNumericValue() && Previous < NumericValue.MaxValue)
+	{
+		SetNumericValue(Previous + NumericValue.GetNudgeValue(), FALSE);
+		SubmitText(PlayerIndex);
+	}
+}
+
+void UUINumericEditBox::DecrementValue(UUIScreenObject*, INT PlayerIndex)
+{
+	const FLOAT Previous = GetNumericValue();
+	if (RefreshNumericValue() && Previous > NumericValue.MinValue)
+	{
+		SetNumericValue(Previous - NumericValue.GetNudgeValue(), FALSE);
+		SubmitText(PlayerIndex);
+	}
+}
+
+void UUINumericEditBox::SubmitText(INT PlayerIndex)
+{
+	if (RefreshNumericValue())
+	{
+		TArray<UUIEvent*> Events;
+		ActivateEventByClass(PlayerIndex, UUIEvent_SubmitTextData::StaticClass(), this, FALSE, NULL, &Events);
+		for (INT Index = 0; Index < Events.Num(); ++Index)
+		{
+			UUIEvent_SubmitTextData* Event = CastChecked<UUIEvent_SubmitTextData>(Events(Index));
+			Event->Value = GetValue(TRUE);
+			Event->PopulateLinkedVariableValues();
+		}
+	}
+	if (StringRenderComponent)
+	{
+		StringRenderComponent->SetCaretPosition(StringRenderComponent->GetUserTextLength(), FALSE);
+	}
+}
+
+UBOOL UUINumericEditBox::RefreshSubscriberValue(INT BindingIndex)
+{
+	if (__OnRefreshSubscriberValue__Delegate.IsCallable(this))
+	{
+		struct { UUIObject* Sender; INT BindingIndex; UBOOL ReturnValue; } Parms = {this, BindingIndex, FALSE};
+		ProcessDelegate(ENGINE_OnRefreshSubscriberValue, &__OnRefreshSubscriberValue__Delegate, &Parms);
+		if (Parms.ReturnValue)
+		{
+			return TRUE;
+		}
+	}
+	if (BindingIndex >= FIRST_DEFAULT_DATABINDING_INDEX)
+	{
+		return RefreshDefaultDataStoreBinding(BindingIndex);
+	}
+
+	FUIProviderFieldValue Value;
+	if (!DataSource.ResolveMarkup(TScriptInterface<IUIDataStoreSubscriber>(this))
+		|| !DataSource.GetBindingValue(Value) || Value.PropertyType != DATATYPE_RangeProperty)
+	{
+		return FALSE;
+	}
+	NumericValue = Value.RangeValue;
+	return SetNumericValue(GetNumericValue(), TRUE);
+}
+
+UBOOL UUINumericEditBox::SaveSubscriberValue(TArray<UUIDataStore*>& OutBoundDataStores, INT)
+{
+	FUIProviderFieldValue Value;
+	Value.PropertyTag = DataSource.DataStoreField;
+	Value.PropertyType = DATATYPE_RangeProperty;
+	Value.StringValue = GetValue(TRUE);
+	Value.RangeValue = NumericValue;
+	GetBoundDataStores(OutBoundDataStores);
+	return DataSource.SetBindingValue(Value);
+}
+
+void UUINumericEditBox::execGetNumericValue(FFrame& Stack, RESULT_DECL)
+{
+	P_FINISH;
+	*static_cast<FLOAT*>(Result) = GetNumericValue();
+}
+
+void UUINumericEditBox::execSetNumericValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_FLOAT(NewValue);
+	P_GET_UBOOL_OPTX(bForceRefreshString, FALSE);
+	P_FINISH;
+	*static_cast<UBOOL*>(Result) = SetNumericValue(NewValue, bForceRefreshString);
+}
+
+void UUINumericEditBox::execIncrementValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	IncrementValue(Sender, PlayerIndex);
+}
+
+void UUINumericEditBox::execDecrementValue(FFrame& Stack, RESULT_DECL)
+{
+	P_GET_OBJECT(UUIScreenObject, Sender);
+	P_GET_INT(PlayerIndex);
+	P_FINISH;
+	DecrementValue(Sender, PlayerIndex);
+}
+
+namespace
+{
+const Native* FindNumericEditBoxNative(const TCHAR* Key)
+{
+	static const struct
+	{
+		const TCHAR* Key;
+		Native Function;
+	} Bindings[] =
+	{
+		{ TEXT("intUUINumericEditBoxexecGetNumericValue"), static_cast<Native>(&UUINumericEditBox::execGetNumericValue) },
+		{ TEXT("intUUINumericEditBoxexecSetNumericValue"), static_cast<Native>(&UUINumericEditBox::execSetNumericValue) },
+		{ TEXT("intUUINumericEditBoxexecDecrementValue"), static_cast<Native>(&UUINumericEditBox::execDecrementValue) },
+		{ TEXT("intUUINumericEditBoxexecIncrementValue"), static_cast<Native>(&UUINumericEditBox::execIncrementValue) },
+	};
+	for (const auto& Binding : Bindings)
+	{
+		if (appStrcmp(Key, Binding.Key) == 0)
+		{
+			return &Binding.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailUINumericEditBoxRegistrant(INT& Lookup)
+{
+	UUINumericEditBox::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindNumericEditBoxNative);
 }
 #endif

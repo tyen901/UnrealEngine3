@@ -68,11 +68,53 @@ public:
 protected:
 	void InitializeWidgetComponents() override;
 	virtual UBOOL IsCharacterAllowed(TCHAR Character) const;
+	virtual void SubmitText(INT PlayerIndex);
 
 private:
 	UBOOL ProcessEditKey(const FSubscribedInputEventParameters& Event);
 	FString GetBoundText() const;
 	INT FindWordBoundary(INT Position, UBOOL bForward) const;
-	void SubmitText(INT PlayerIndex);
+};
+
+class UUINumericEditBoxButton;
+
+class UUINumericEditBox : public UUIEditBox
+{
+public:
+	FUIStyleReference IncrementStyle;
+	FUIStyleReference DecrementStyle;
+	UUINumericEditBoxButton* IncrementButton;
+	UUINumericEditBoxButton* DecrementButton;
+	FUIRangeData NumericValue;
+	INT DecimalPlaces;
+	FUIScreenValue_Bounds IncButton_Position;
+	FUIScreenValue_Bounds DecButton_Position;
+
+	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
+	UBOOL ProcessInputKey(const FSubscribedInputEventParameters& Event) override;
+	void ResolveFacePosition(EUIWidgetFace Face) override;
+	void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
+	void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName, INT StyleIndex, UBOOL bChanged) override;
+	UBOOL RefreshSubscriberValue(INT BindingIndex) override;
+	UBOOL SaveSubscriberValue(TArray<UUIDataStore*>& OutBoundDataStores, INT BindingIndex) override;
+
+	FLOAT GetNumericValue() const { return NumericValue.GetCurrentValue(); }
+	UBOOL SetNumericValue(FLOAT NewValue, UBOOL bForceRefreshString);
+	void IncrementValue(UUIScreenObject* Sender, INT PlayerIndex);
+	void DecrementValue(UUIScreenObject* Sender, INT PlayerIndex);
+
+	DECLARE_FUNCTION(execGetNumericValue);
+	DECLARE_FUNCTION(execSetNumericValue);
+	DECLARE_FUNCTION(execIncrementValue);
+	DECLARE_FUNCTION(execDecrementValue);
+	DECLARE_CLASS(UUINumericEditBox, UUIEditBox, 0, Engine)
+	NO_DEFAULT_CONSTRUCTOR(UUINumericEditBox)
+
+protected:
+	void SubmitText(INT PlayerIndex) override;
+
+private:
+	FString FormatValue() const;
+	UBOOL RefreshNumericValue();
 };
 #endif
