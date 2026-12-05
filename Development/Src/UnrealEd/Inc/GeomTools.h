@@ -59,7 +59,12 @@ struct FUtilPoly2DSet
 /** Triangle in 2D space. */
 struct FUtilTri2D
 {
+#if UE3_RETAIL_TD
+	struct FVertex { FVector2D Pos, UV; };
+	FVertex Verts[3];
+#else
 	FUtilVertex2D Verts[3];
+#endif
 };
 
 /** Temp vertex struct for one vert of a static mesh triangle. */
@@ -132,17 +137,26 @@ struct FVoronoiRegion
 	TArray<FLOAT>	NeighbourDims;
 };
 
+#if UE3_RETAIL_TD
+void ClipMeshWithPlane(TArray<FStaticMeshTriangle>& OutTriangles, TArray<FUtilEdge3D>& OutEdges,
+	const FStaticMeshTriangle* Triangles, INT TriangleCount, const FPlane& Plane);
+void TriangulatePoly(TArray<FUtilTri2D>& OutTris, const FUtilPoly2D& Polygon);
+void GeneratePolyUVs(TArray<FUtilTri2D>& Triangles);
+FStaticMeshTriangle Transform2DTriangleToSMTriangle(const FUtilTri2D& Triangle, const FMatrix& ToWorld);
+#else
 /** Extracts the triangles from a static-mesh as clippable triangles. */
 void GetClippableStaticMeshTriangles(TArray<FClipSMTriangle>& OutClippableTriangles,const UStaticMesh* StaticMesh);
 
 /** Extracts the triangles from a static-mesh as clippable triangles. */
 void GetRawStaticMeshTrianglesFromClipped(TArray<FStaticMeshTriangle>& OutStaticMeshTriangles,const TArray<FClipSMTriangle>& ClippedTriangles);
+void ClipMeshWithPlane(TArray<FClipSMTriangle>& OutTriangles, TArray<FUtilEdge3D>& OutEdges,
+	const TArray<FClipSMTriangle>& Triangles, const FPlane& Plane);
+FClipSMPolygon Transform2DPolygonToSMPolygon(const FUtilPoly2D& InTri, const FMatrix& InMatrix);
+void GeneratePolyUVs(FUtilPoly2D& Polygon);
+#endif
 
 /** Break StartBox into convex hulls representing spaces closes to the supplied points. */
 void CreateVoronoiRegions( const FBox& StartBox, const TArray<FVector>& Points, const FVector& PlaneBias, TArray<FVoronoiRegion>& OutRegions );
-
-/** Take the input mesh and cut it with supplied plane, creating new verts etc. Also outputs new edges created on the plane. */
-void ClipMeshWithPlane( TArray<FClipSMTriangle>& OutTris, TArray<FUtilEdge3D>& OutClipEdges, const TArray<FClipSMTriangle>& InTriangles,const FPlane& Plane );
 
 /** Take a set of 3D Edges and project them onto the supplied plane. Also returns matrix use to convert them back into 3D edges. */
 void ProjectEdges( TArray<FUtilEdge2D>& Out2DEdges, FMatrix& ToWorld, const TArray<FUtilEdge3D>& In3DEdges, const FPlane& InPlane );
@@ -154,12 +168,6 @@ void Buid2DPolysFromEdges(TArray<FUtilPoly2D>& OutPolys, const TArray<FUtilEdge2
   * @return	TRUE if the triangulation was successful.
   */
 UBOOL TriangulatePoly(TArray<FClipSMTriangle>& OutTris, const FClipSMPolygon& InPoly);
-
-/** Transform triangle from 2D to 3D static-mesh triangle. */
-FClipSMPolygon Transform2DPolygonToSMPolygon(const FUtilPoly2D& InTri, const FMatrix& InMatrix);
-
-/** Does a simple box map onto this 2D polygon. */
-void GeneratePolyUVs(FUtilPoly2D& Polygon);
 
 /** Given a set of triangles, remove those which share an edge and could be collapsed into one triangle. */
 void RemoveRedundantTriangles(TArray<FClipSMTriangle>& Tris);

@@ -185,7 +185,11 @@ public:
 	void BeginAdjustCore();
 	void AcceptAddCore();
 	void CancelAddCore();
+#if UE3_RETAIL_TD
+	void DoMergeStaticMesh(UStaticMesh* OtherMesh, const FVector& InOffset, FLOAT InScale, const FVector& InScale3D);
+#else
 	void DoMergeStaticMesh(UStaticMesh* OtherMesh, const FVector& InOffset, const FRotator& InRotation, FLOAT InScale, const FVector& InScale3D);
+#endif
 
 	/** Change the selected chunk. */
 	void AddChunkToSelection(INT NewChunkIndex);

@@ -2,7 +2,12 @@
  Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "EnginePhysicsClasses.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "GeomTools.h"
 
 /** Util struct for storing a set of planes defining a convex region, with neighbour information. */
@@ -181,7 +186,7 @@ void CreateVoronoiRegions( const FBox& StartBox, const TArray<FVector>& Points, 
 	}
 }
 
-/** */
+#if !UE3_RETAIL_TD
 static FClipSMVertex GetVert(const UStaticMesh* StaticMesh, INT VertIndex)
 {
 	FClipSMVertex Result;
@@ -222,6 +227,8 @@ static void SetVert(FStaticMeshTriangle* Tri, INT VertIndex, const FClipSMVertex
 	Tri->TangentZ[VertIndex] = Vert.TangentZ;
 }
 
+#endif
+
 /** Take two static mesh verts and interpolate all values between them */
 FClipSMVertex InterpolateVert(const FClipSMVertex& V0, const FClipSMVertex& V1, FLOAT Alpha)
 {
@@ -250,6 +257,7 @@ FClipSMVertex InterpolateVert(const FClipSMVertex& V0, const FClipSMVertex& V1, 
 	return Result;
 }
 
+#if !UE3_RETAIL_TD
 /** Extracts the triangles from a static-mesh as clippable triangles. */
 void GetClippableStaticMeshTriangles(TArray<FClipSMTriangle>& OutClippableTriangles,const UStaticMesh* StaticMesh)
 {
@@ -388,6 +396,107 @@ void ClipMeshWithPlane( TArray<FClipSMTriangle>& OutTris, TArray<FUtilEdge3D>& O
 		}
 	}
 }
+
+#else
+namespace
+{
+struct FStaticMeshClipVertex
+{
+	FVector Position;
+	FVector2D UVs[8];
+	FColor Color;
+};
+
+FStaticMeshClipVertex ReadClipVertex(const FStaticMeshTriangle& Triangle, INT Index)
+{
+	FStaticMeshClipVertex Vertex;
+	Vertex.Position = Triangle.Vertices[Index];
+	appMemcpy(Vertex.UVs, Triangle.UVs[Index], sizeof(Vertex.UVs));
+	Vertex.Color = Triangle.Colors[Index];
+	return Vertex;
+}
+
+void WriteClipVertex(FStaticMeshTriangle& Triangle, INT Index, const FStaticMeshClipVertex& Vertex)
+{
+	Triangle.Vertices[Index] = Vertex.Position;
+	appMemcpy(Triangle.UVs[Index], Vertex.UVs, sizeof(Vertex.UVs));
+	Triangle.Colors[Index] = Vertex.Color;
+}
+
+BYTE InterpolateClipChannel(BYTE A, BYTE B, FLOAT Alpha)
+{
+	return BYTE(Clamp(appTrunc(Lerp(FLOAT(A), FLOAT(B), Alpha)), 0, 255));
+}
+
+FStaticMeshClipVertex InterpolateClipVertex(const FStaticMeshClipVertex& A, const FStaticMeshClipVertex& B, FLOAT Alpha)
+{
+	FStaticMeshClipVertex Vertex;
+	Vertex.Position = Lerp(A.Position, B.Position, Alpha);
+	for (INT UVIndex = 0; UVIndex < ARRAY_COUNT(Vertex.UVs); ++UVIndex)
+	{
+		Vertex.UVs[UVIndex] = Lerp(A.UVs[UVIndex], B.UVs[UVIndex], Alpha);
+	}
+	Vertex.Color = FColor(
+		InterpolateClipChannel(A.Color.R, B.Color.R, Alpha),
+		InterpolateClipChannel(A.Color.G, B.Color.G, Alpha),
+		InterpolateClipChannel(A.Color.B, B.Color.B, Alpha),
+		InterpolateClipChannel(A.Color.A, B.Color.A, Alpha));
+	return Vertex;
+}
+}
+
+void ClipMeshWithPlane(TArray<FStaticMeshTriangle>& OutTriangles, TArray<FUtilEdge3D>& OutEdges,
+	const FStaticMeshTriangle* Triangles, INT TriangleCount, const FPlane& Plane)
+{
+	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+	{
+		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+		const FLOAT Distances[] = {
+			Plane.PlaneDot(Triangle.Vertices[0]),
+			Plane.PlaneDot(Triangle.Vertices[1]),
+			Plane.PlaneDot(Triangle.Vertices[2])
+		};
+
+		FStaticMeshClipVertex Polygon[4];
+		INT PolygonCount = 0;
+		FVector Crossings[2];
+		INT CrossingCount = 0;
+
+		for (INT Index = 0; Index < ARRAY_COUNT(Triangle.Vertices); ++Index)
+		{
+			const INT Next = (Index + 1) % ARRAY_COUNT(Triangle.Vertices);
+			const UBOOL bInside = Distances[Index] < 0.f;
+			if (bInside)
+			{
+				Polygon[PolygonCount++] = ReadClipVertex(Triangle, Index);
+			}
+			if (Distances[Index] * Distances[Next] < 0.f)
+			{
+				const FLOAT Alpha = -Distances[Index] / (Distances[Next] - Distances[Index]);
+				const FStaticMeshClipVertex Vertex = InterpolateClipVertex(
+					ReadClipVertex(Triangle, Index), ReadClipVertex(Triangle, Next), Alpha);
+				Polygon[PolygonCount++] = Vertex;
+				Crossings[CrossingCount++] = Vertex.Position;
+			}
+		}
+
+		for (INT Index = 2; Index < PolygonCount; ++Index)
+		{
+			FStaticMeshTriangle* Result = new(OutTriangles) FStaticMeshTriangle(Triangle);
+			WriteClipVertex(*Result, 0, Polygon[0]);
+			WriteClipVertex(*Result, 1, Polygon[Index - 1]);
+			WriteClipVertex(*Result, 2, Polygon[Index]);
+		}
+		if (CrossingCount == 2)
+		{
+			FUtilEdge3D Edge;
+			Edge.V0 = Crossings[0];
+			Edge.V1 = Crossings[1];
+			OutEdges.AddItem(Edge);
+		}
+	}
+}
+#endif
 
 /** Take a set of 3D Edges and project them onto the supplied plane. Also returns matrix use to convert them back into 3D edges. */
 void ProjectEdges( TArray<FUtilEdge2D>& Out2DEdges, FMatrix& ToWorld, const TArray<FUtilEdge3D>& In3DEdges, const FPlane& InPlane )
@@ -729,6 +838,117 @@ UBOOL TriangulatePoly(TArray<FClipSMTriangle>& OutTris, const FClipSMPolygon& In
 }
 
 
+#if UE3_RETAIL_TD
+void TriangulatePoly(TArray<FUtilTri2D>& OutTris, const FUtilPoly2D& Polygon)
+{
+	if (Polygon.Verts.Num() < 3)
+	{
+		return;
+	}
+
+	TArray<FVector2D> Vertices;
+	Vertices.Reserve(Polygon.Verts.Num());
+	for (INT Index = 0; Index < Polygon.Verts.Num(); ++Index)
+	{
+		Vertices.AddItem(Polygon.Verts(Index).Pos);
+	}
+	const auto SameSide = [](const FVector2D& A, const FVector2D& B, const FVector2D& P, const FVector2D& Opposite)
+	{
+		return ((B - A) ^ (P - A)) * ((B - A) ^ (Opposite - A)) > 0.f;
+	};
+	const auto AddTriangle = [&OutTris](const FVector2D& A, const FVector2D& B, const FVector2D& C)
+	{
+		const FVector2D NoUV(0, 0);
+		FUtilTri2D Triangle = {{{A, NoUV}, {B, NoUV}, {C, NoUV}}};
+		OutTris.AddItem(Triangle);
+	};
+
+	while (Vertices.Num() > 3)
+	{
+		UBOOL bFoundEar = FALSE;
+		for (INT Index = 0; Index < Vertices.Num(); ++Index)
+		{
+			const INT Prev = Index == 0 ? Vertices.Num() - 1 : Index - 1;
+			const INT Next = (Index + 1) % Vertices.Num();
+			const FVector2D& A = Vertices(Prev);
+			const FVector2D& B = Vertices(Index);
+			const FVector2D& C = Vertices(Next);
+			if (((B - A) ^ (C - B)) < 0.f)
+			{
+				continue;
+			}
+
+			UBOOL bContainsVertex = FALSE;
+			for (INT Candidate = 0; Candidate < Vertices.Num(); ++Candidate)
+			{
+				if (Candidate == Prev || Candidate == Index || Candidate == Next)
+				{
+					continue;
+				}
+				const FVector2D& P = Vertices(Candidate);
+				if (SameSide(A, B, P, C) && SameSide(B, C, P, A) && SameSide(C, A, P, B))
+				{
+					bContainsVertex = TRUE;
+					break;
+				}
+			}
+			if (!bContainsVertex)
+			{
+				AddTriangle(A, B, C);
+				Vertices.Remove(Index);
+				bFoundEar = TRUE;
+				break;
+			}
+		}
+		if (!bFoundEar)
+		{
+			debugf(TEXT("Triangulation of poly failed."));
+			OutTris.Empty();
+			return;
+		}
+	}
+	AddTriangle(Vertices(0), Vertices(1), Vertices(2));
+}
+
+void GeneratePolyUVs(TArray<FUtilTri2D>& Triangles)
+{
+	FVector2D Min(BIG_NUMBER, BIG_NUMBER);
+	FVector2D Max(-BIG_NUMBER, -BIG_NUMBER);
+	for (INT Index = 0; Index < Triangles.Num(); ++Index)
+	{
+		for (const FUtilTri2D::FVertex& Vertex : Triangles(Index).Verts)
+		{
+			Min.X = ::Min(Min.X, Vertex.Pos.X);
+			Min.Y = ::Min(Min.Y, Vertex.Pos.Y);
+			Max.X = ::Max(Max.X, Vertex.Pos.X);
+			Max.Y = ::Max(Max.Y, Vertex.Pos.Y);
+		}
+	}
+
+	const FVector2D Extent = Max - Min;
+	for (INT Index = 0; Index < Triangles.Num(); ++Index)
+	{
+		for (FUtilTri2D::FVertex& Vertex : Triangles(Index).Verts)
+		{
+			Vertex.UV.X = (Vertex.Pos.X - Min.X) / Extent.X;
+			Vertex.UV.Y = (Vertex.Pos.Y - Min.Y) / Extent.Y;
+		}
+	}
+}
+
+FStaticMeshTriangle Transform2DTriangleToSMTriangle(const FUtilTri2D& Triangle, const FMatrix& ToWorld)
+{
+	FStaticMeshTriangle Result;
+	appMemzero(&Result, sizeof(Result));
+	for (INT Index = 0; Index < ARRAY_COUNT(Triangle.Verts); ++Index)
+	{
+		const FUtilTri2D::FVertex& Vertex = Triangle.Verts[Index];
+		Result.Vertices[Index] = ToWorld.TransformFVector(FVector(Vertex.Pos.X, Vertex.Pos.Y, 0.f));
+		Result.UVs[Index][0] = Vertex.UV;
+	}
+	return Result;
+}
+#else
 /** Transform triangle from 2D to 3D static-mesh triangle. */
 FClipSMPolygon Transform2DPolygonToSMPolygon(const FUtilPoly2D& InPoly, const FMatrix& InMatrix)
 {
@@ -777,6 +997,8 @@ void GeneratePolyUVs(FUtilPoly2D& Polygon)
 	}
 }
 
+
+#endif
 
 /** Computes a transform from triangle parameter space into the space defined by an attribute that varies on the triangle's surface. */
 static FMatrix ComputeTriangleParameterToAttribute(

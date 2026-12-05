@@ -1126,6 +1126,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/RetailTextureBrowserTypes.cpp"
         "${stock_ue3}/UnrealEd/Src/FontPropertiesDlg.cpp"
         "${stock_ue3}/UnrealEd/Src/StaticMeshEditor.cpp"
+        "${stock_ue3}/UnrealEd/Src/GeomTools.cpp"
+        "${stock_ue3}/UnrealEd/Src/GeomFitUtils.cpp"
         "${stock_ue3}/UnrealEd/Src/PhATMain.cpp"
         "${stock_ue3}/UnrealEd/Src/PhATRender.cpp"
         "${stock_ue3}/UnrealEd/Src/PhATTools.cpp"

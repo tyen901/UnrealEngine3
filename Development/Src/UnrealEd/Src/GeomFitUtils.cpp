@@ -3,7 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "EnginePhysicsClasses.h"
 #include "BSPOps.h"
 
@@ -144,7 +148,9 @@ void GenerateKDopAsCollisionModel(UStaticMesh* StaticMesh,TArray<FVector> &dirs)
 	
 	// Mark staticmesh as dirty, to help make sure it gets saved.
 	StaticMesh->MarkPackageDirty();
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Send( FCallbackEventParameters( NULL, CALLBACK_RefreshContentBrowser, CBR_UpdateAssetListUI, StaticMesh ) );
+#endif
 }
 
 /* ******************************** OBB ******************************** */
@@ -348,7 +354,9 @@ void GenerateSphereAsKarmaCollision(UStaticMesh* StaticMesh)
 
 	// Mark staticmesh as dirty, to help make sure it gets saved.
 	StaticMesh->MarkPackageDirty();
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Send( FCallbackEventParameters( NULL, CALLBACK_RefreshContentBrowser, CBR_UpdateAssetListUI, StaticMesh ) );
+#endif
 }
 
 

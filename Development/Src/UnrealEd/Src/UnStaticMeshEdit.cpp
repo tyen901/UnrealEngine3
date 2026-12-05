@@ -8,6 +8,7 @@
 #include "EngineMaterialClasses.h"
 #include "../Inc/RetailEditorModes.h"
 #include "../Inc/UnEdBrushFactories.h"
+#include "UnFracturedStaticMesh.h"
 #else
 #include "UnrealEd.h"
 #include "Factories.h"
@@ -260,7 +261,85 @@ void AddConvexGeomFromVertices( const TArray<FVector>& Verts, FKAggregateGeom* A
 	ConvexElem->GenerateHullData();
 }
 
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const FVector& Offset, FLOAT Scale, const FVector& Scale3D)
+{
+	UFracturedStaticMesh* FracturedMesh = Cast<UFracturedStaticMesh>(DestMesh);
+	FStaticMeshComponentReattachContext Reattach(DestMesh);
+	const INT CoreIndex = FracturedMesh ? FracturedMesh->GetNumFragments() : INDEX_NONE;
+	const FVector VertexScale = Scale * Scale3D;
+
+	for (INT LODIndex = 0; LODIndex < SourceMesh->LODModels.Num(); ++LODIndex)
+	{
+		FStaticMeshRenderData& Source = SourceMesh->LODModels(LODIndex);
+		if (LODIndex == DestMesh->LODModels.Num())
+		{
+			DestMesh->LODModels.AddRawItem(new FStaticMeshRenderData);
+			DestMesh->LODInfo.AddZeroed();
+		}
+		FStaticMeshRenderData& Dest = DestMesh->LODModels(LODIndex);
+		const INT OriginalTriangles = Dest.RawTriangles.GetElementCount();
+		const INT AddedTriangles = Source.RawTriangles.GetElementCount();
+		const INT MaterialBase = Dest.Elements.Num();
+
+		TArray<FStaticMeshTriangle> Triangles;
+		Triangles.Add(AddedTriangles);
+		if (AddedTriangles != 0)
+		{
+			const void* SourceTriangles = Source.RawTriangles.Lock(LOCK_READ_ONLY);
+			appMemcpy(Triangles.GetData(), SourceTriangles, AddedTriangles * sizeof(FStaticMeshTriangle));
+			Source.RawTriangles.Unlock();
+
+			for (INT Index = 0; Index < AddedTriangles; ++Index)
+			{
+				FStaticMeshTriangle& Triangle = Triangles(Index);
+				Triangle.MaterialIndex += MaterialBase;
+				for (INT Vertex = 0; Vertex < ARRAY_COUNT(Triangle.Vertices); ++Vertex)
+				{
+					Triangle.Vertices[Vertex] = Triangle.Vertices[Vertex] * VertexScale + Offset;
+				}
+				if (FracturedMesh)
+				{
+					Triangle.FragmentIndex = CoreIndex;
+				}
+			}
+
+			Dest.RawTriangles.Lock(LOCK_READ_WRITE);
+			FStaticMeshTriangle* DestTriangles = static_cast<FStaticMeshTriangle*>(
+				Dest.RawTriangles.Realloc(OriginalTriangles + AddedTriangles));
+			appMemcpy(DestTriangles + OriginalTriangles, Triangles.GetData(), AddedTriangles * sizeof(FStaticMeshTriangle));
+			Dest.RawTriangles.Unlock();
+		}
+
+		for (INT Section = 0; Section < Source.Elements.Num(); ++Section)
+		{
+			FStaticMeshElement* Element = new(Dest.Elements) FStaticMeshElement(
+				Source.Elements(Section).Material, MaterialBase + Section);
+			if (FracturedMesh)
+			{
+				Element->Fragments.AddZeroed(CoreIndex + 1);
+			}
+		}
+		DestMesh->LODInfo(LODIndex).Elements.Append(SourceMesh->LODInfo(LODIndex).Elements);
+	}
+
+	if (FracturedMesh)
+	{
+		FKConvexElem CoreHull;
+		appMemzero(&CoreHull, sizeof(CoreHull));
+		FracturedMesh->CoreFragmentIndex = CoreIndex;
+		new(FracturedMesh->Fragments) FFragmentInfo(SourceMesh->Bounds.Origin, CoreHull,
+			TArray<BYTE>(), TArray<FLOAT>(), FALSE, FALSE, FVector(0));
+		FracturedMesh->SourceCoreMesh = SourceMesh;
+		FracturedMesh->CoreMeshScale = Scale;
+		FracturedMesh->CoreMeshScale3D = Scale3D;
+		FracturedMesh->CoreMeshOffset = Offset;
+	}
+
+	DestMesh->Build();
+	DestMesh->MarkPackageDirty();
+}
+#else
 /**
  *Constructor, setting all values to usable defaults 
  */

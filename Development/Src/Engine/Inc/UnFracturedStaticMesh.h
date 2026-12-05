@@ -455,7 +455,11 @@ private:
 	virtual void ReleaseResources();
 #endif
 
+#if UE3_RETAIL_TD
+	friend void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const FVector& Offset, FLOAT Scale, const FVector& Scale3D);
+#else
 	friend void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const struct FMergeStaticMeshParams& Params);
+#endif
 };
 
 

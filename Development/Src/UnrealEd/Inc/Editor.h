@@ -283,6 +283,9 @@ extern UBOOL GBuildStaticMeshCollision;
 //
 UStaticMesh* CreateStaticMesh(TArray<FStaticMeshTriangle>& Triangles,TArray<FStaticMeshElement>& Materials,UObject* Outer,FName Name);
 
+#if UE3_RETAIL_TD
+void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const FVector& Offset, FLOAT Scale, const FVector& Scale3D);
+#else
 struct FMergeStaticMeshParams
 {
 	/**
@@ -324,6 +327,7 @@ struct FMergeStaticMeshParams
  * @param Params Settings for the merge
  */
 void MergeStaticMesh(UStaticMesh* DestMesh, UStaticMesh* SourceMesh, const FMergeStaticMeshParams& Params);
+#endif
 
 //
 // Converting models to static meshes.
