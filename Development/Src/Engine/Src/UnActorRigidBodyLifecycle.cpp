@@ -2,6 +2,7 @@
 #include "EnginePhysicsClasses.h"
 #include "EngineSequenceClassesProfile.h"
 #include "UnActorRigidBodyContact.h"
+#include "UnActorClothPhysics.h"
 
 #if WITH_NOVODEX
 #include "UnNovodexSupport.h"
@@ -11,6 +12,8 @@ static_assert(NX_SDK_VERSION_MAJOR == 2 && NX_SDK_VERSION_MINOR == 8 && NX_SDK_V
 
 #include "UnActorRigidBodyForces.inl"
 #endif
+
+#include "UnActorClothPhysics.inl"
 
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
 

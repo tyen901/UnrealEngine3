@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnActorClothPhysics.h"
+#endif
 #include "UnNet.h"
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "UnCoreNative.h"
@@ -3094,6 +3097,24 @@ void AActor::UnTouchActors()
 		}
 	}
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UE3::RetailEngine::UntouchNonOverlappingActors(AActor& Actor)
+{
+	for (INT Index = 0; Index < Actor.Touching.Num();)
+	{
+		AActor* Other = Actor.Touching(Index);
+		if (Other && !Actor.IsOverlapping(Other))
+		{
+			Actor.EndTouch(Actor.Touching(Index), FALSE);
+		}
+		else
+		{
+			++Index;
+		}
+	}
+}
+#endif
 
 /** FindTouchingActors()
 Touch all actors which are overlapping

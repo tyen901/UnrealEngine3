@@ -195,30 +195,6 @@ void AActor::SyncActorToRBPhysics()
 
 #endif
 
-#if WITH_NOVODEX
-void AActor::SyncActorToClothPhysics()
-{
-	USkeletalMeshComponent* SkelComp = Cast<USkeletalMeshComponent>(CollisionComponent);
-
-#if WITH_NOVODEX && !defined(NX_DISABLE_CLOTH)
-	if(SkelComp && SkelComp->bEnableClothSimulation && (SkelComp->ClothSim != NULL))
-	{
-		NxCloth* Cloth = (NxCloth *)SkelComp->ClothSim;
-
-		if(!SkelComp->SkeletalMesh || !SkelComp->SkeletalMesh->bEnableClothLineChecks || Cloth->isSleeping())
-		{
-			return;
-		}
-
-		FindTouchingActors();
-
-		/*TODO: do we need to modify bIsMoving? */
-	}
-#endif
-}
-
-#endif // WITH_NOVODEX
-
 #if !UE3_RETAIL_NATIVE_LOOKUP
 #include "UnActorRigidBodyForces.inl"
 
@@ -244,16 +220,9 @@ void AActor::physRigidBody(FLOAT DeltaTime)
 
 #endif
 
-void AActor::physSoftBody(FLOAT DeltaTime)
-{
-#if WITH_NOVODEX
-	if (!bNoEncroachCheck)
-	{
-		SyncActorToRBPhysics();
-		SyncActorToClothPhysics();
-	}
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnActorClothPhysics.inl"
 #endif
-}
 
 ///////////////// TERRAIN /////////////////
 
