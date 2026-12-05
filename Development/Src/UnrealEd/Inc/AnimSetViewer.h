@@ -6,6 +6,10 @@
 #ifndef __ANIMSETVIEWER_H__
 #define __ANIMSETVIEWER_H__
 
+#if UE3_RETAIL_TD
+#include "../../../Retail/Src/UnrealEd/Inc/AnimSetViewer.h"
+#else
+
 #include "SocketManager.h"
 #include "TrackableWindow.h"
 #include "AnimationUtils.h"
@@ -961,5 +965,7 @@ private:
 
 	DECLARE_EVENT_TABLE()
 };
+
+#endif // UE3_RETAIL_TD
 
 #endif // __ANIMSETVIEWER_H__

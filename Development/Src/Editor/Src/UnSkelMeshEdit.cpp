@@ -1,3 +1,181 @@
+#if UE3_RETAIL_TD
+/*=============================================================================
+	UnSkelMeshEdit.cpp: ActorX animation import.
+	Copyright 2004 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "EnginePrivate.h"
+#include "../../UnrealEd/Inc/Editor.h"
+#include "UnSkeletalMesh.h"
+#include "EngineAnimClasses.h"
+#include "../../UnrealEd/Inc/SkelImport.h"
+#include <cstring>
+
+namespace
+{
+	struct FPSAKey
+	{
+		FVector Position;
+		FQuatNoAlign Orientation;
+		FLOAT Time;
+	};
+	static_assert(sizeof(FNamedBoneBinary) == 120);
+	static_assert(sizeof(AnimInfoBinary) == 168);
+	static_assert(sizeof(VChunkHeader) == 32);
+	static_assert(sizeof(FPSAKey) == 32);
+
+	template <class T>
+	UBOOL ReadPSATable(FArchive& Archive, const char* Chunk, TArray<T>& Rows)
+	{
+		if (Archive.TotalSize() - Archive.Tell() < sizeof(VChunkHeader))
+		{
+			return FALSE;
+		}
+		VChunkHeader Header;
+		Archive.Serialize(&Header, sizeof(Header));
+		if (Archive.IsError() || appMemcmp(Header.ChunkID, Chunk, std::strlen(Chunk)) != 0 ||
+			Header.DataSize != sizeof(T) || Header.DataCount < 0 ||
+			Header.DataCount > (Archive.TotalSize() - Archive.Tell()) / sizeof(T))
+		{
+			return FALSE;
+		}
+		Rows.Add(Header.DataCount);
+		if (Rows.Num())
+		{
+			Archive.Serialize(Rows.GetData(), Rows.Num() * sizeof(T));
+		}
+		return !Archive.IsError();
+	}
+
+	FName ImportName(const ANSICHAR (&Name)[64])
+	{
+		ANSICHAR Buffer[65];
+		appMemcpy(Buffer, Name, sizeof(Name));
+		Buffer[64] = 0;
+		appTrimSpaces(Buffer);
+		return FName(ANSI_TO_TCHAR(Buffer));
+	}
+}
+
+void UEditorEngine::ImportPSAIntoAnimSet(UAnimSet* AnimSet, const TCHAR* Filename, USkeletalMesh* FillInMesh,
+	UBOOL bSilence)
+{
+	FArchive* File = GFileManager->CreateFileReader(Filename, 0, GLog);
+	if (!File)
+	{
+		if (!bSilence) appMsgf(AMT_OK, TEXT("Could not open %s."), Filename);
+		return;
+	}
+
+	TArray<FNamedBoneBinary> Bones;
+	TArray<AnimInfoBinary> Infos;
+	TArray<FPSAKey> Keys;
+	VChunkHeader Header;
+	UBOOL bRead = (File->TotalSize() >= sizeof(Header));
+	if (bRead)
+	{
+		File->Serialize(&Header, sizeof(Header));
+		bRead = !File->IsError() && appMemcmp(Header.ChunkID, "ANIMHEAD", 8) == 0 &&
+			ReadPSATable(*File, "BONENAMES", Bones) &&
+			ReadPSATable(*File, "ANIMINFO", Infos) &&
+			ReadPSATable(*File, "ANIMKEYS", Keys);
+	}
+	delete File;
+	if (!bRead || !Bones.Num() || !Infos.Num())
+	{
+		if (!bSilence) appMsgf(AMT_OK, TEXT("Invalid ActorX animation %s."), Filename);
+		return;
+	}
+
+	for (INT Index = 0; Index < Infos.Num(); ++Index)
+	{
+		const AnimInfoBinary& Info = Infos(Index);
+		const INT TotalFrames = Keys.Num() / Bones.Num();
+		if (Info.TotalBones != Bones.Num() || Info.FirstRawFrame < 0 || Info.NumRawFrames <= 0 ||
+			Info.NumRawFrames > TotalFrames || Info.FirstRawFrame > TotalFrames - Info.NumRawFrames ||
+			!(Info.AnimRate > 0.f) || !(Info.TrackTime > 0.f))
+		{
+			if (!bSilence) appMsgf(AMT_OK, TEXT("Invalid animation track data in %s."), Filename);
+			return;
+		}
+	}
+
+	TArray<FName> SourceNames;
+	for (INT Index = 0; Index < Bones.Num(); ++Index)
+	{
+		SourceNames.AddItem(ImportName(Bones(Index).Name));
+	}
+	TArray<INT> Tracks;
+	if (AnimSet->TrackBoneNames.Num())
+	{
+		for (INT Index = 0; Index < AnimSet->TrackBoneNames.Num(); ++Index)
+		{
+			const INT Track = SourceNames.FindItemIndex(AnimSet->TrackBoneNames(Index));
+			if (Track == INDEX_NONE)
+			{
+				if (!bSilence) appMsgf(AMT_OK, TEXT("Missing animation track %s."), *AnimSet->TrackBoneNames(Index).ToString());
+				return;
+			}
+			Tracks.AddItem(Track);
+		}
+	}
+	else
+	{
+		for (INT Index = 0; Index < SourceNames.Num(); ++Index)
+		{
+			AnimSet->TrackBoneNames.AddItem(SourceNames(Index));
+			Tracks.AddItem(Index);
+		}
+	}
+	AnimSet->LinkupCache.Empty();
+	if (FillInMesh)
+	{
+		AnimSet->PreviewSkelMeshName = FName(*FillInMesh->GetPathName());
+	}
+
+	for (INT Index = 0; Index < Infos.Num(); ++Index)
+	{
+		const AnimInfoBinary& Info = Infos(Index);
+		const FName Name = ImportName(Info.Name);
+		UAnimSequence* Sequence = AnimSet->FindAnimSequence(Name);
+		if (Sequence && !bSilence && !appMsgf(AMT_YesNo, TEXT("Replace the existing sequence %s?"), *Name.ToString()))
+		{
+			continue;
+		}
+		if (!Sequence)
+		{
+			Sequence = ConstructObject<UAnimSequence>(UAnimSequence::StaticClass(), AnimSet, NAME_None, RF_Transactional);
+			AnimSet->Sequences.AddItem(Sequence);
+		}
+		Sequence->Modify();
+		Sequence->SequenceName = Name;
+		Sequence->SequenceLength = Info.TrackTime / Info.AnimRate;
+		Sequence->NumFrames = Info.NumRawFrames;
+		Sequence->RawAnimData.Empty(Tracks.Num());
+		Sequence->RawAnimData.AddZeroed(Tracks.Num());
+		for (INT TrackIndex = 0; TrackIndex < Tracks.Num(); ++TrackIndex)
+		{
+			FRawAnimSequenceTrack& Track = Sequence->RawAnimData(TrackIndex);
+			for (INT Frame = 0; Frame < Info.NumRawFrames; ++Frame)
+			{
+				const FPSAKey& Key = Keys((Info.FirstRawFrame + Frame) * Bones.Num() + Tracks(TrackIndex));
+				Track.PosKeys.AddItem(FVector(Key.Position.X, -Key.Position.Y, Key.Position.Z));
+				Track.RotKeys.AddItem(FQuat(Key.Orientation.X, -Key.Orientation.Y, Key.Orientation.Z, -Key.Orientation.W));
+				Track.KeyTimes.AddItem(Sequence->SequenceLength * Frame / Info.NumRawFrames);
+			}
+		}
+		Sequence->CompressedTrackOffsets.Empty();
+		Sequence->CompressedByteStream.Empty();
+		Sequence->CompressedOffsetPtr = NULL;
+		Sequence->CompressedStreamPtr = NULL;
+		Sequence->CompressedStreamSize = 0;
+		Sequence->TranslationData.Empty();
+		Sequence->RotationData.Empty();
+		Sequence->MarkPackageDirty();
+	}
+	AnimSet->MarkPackageDirty();
+}
+#else
 /*=============================================================================
 	UnSkelMeshEdit.cpp: Unreal editor skeletal mesh/anim support
 	Copyright 2004 Epic Games, Inc. All Rights Reserved.
@@ -210,3 +388,4 @@ void UEditorEngine::ImportPSAIntoAnimSet( UAnimSet* AnimSet, const TCHAR* Filena
 		DestSeq->RawAnimData.Detach();
 	}
 }
+#endif

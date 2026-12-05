@@ -24,7 +24,9 @@ FPreviewScene::FPreviewScene(const FRotator& LightRotation,
 	DirectionalLight->Brightness = LightBrightness;
 	DirectionalLight->LightColor = FColor(255,255,255);
 	DirectionalLight->LightShadowMode = LightShadow_Normal;
+#if !UE3_RETAIL_TD
 	DirectionalLight->bUseImageReflectionSpecular = TRUE;
+#endif
 	AddComponent(DirectionalLight, FRotationMatrix(LightRotation));
 
 	// By default, no bounce light...
@@ -174,7 +176,9 @@ void FPreviewScene::EnableDirectionalBounceLight(UBOOL bInEnableBoundLight, FLOA
 			DirectionalBounceLight->Brightness = BounceLightBrightness;
 			DirectionalBounceLight->LightColor = FColor(255,255,255);
 			DirectionalBounceLight->LightShadowMode = LightShadow_Normal;
+#if !UE3_RETAIL_TD
 			DirectionalBounceLight->bUseImageReflectionSpecular = TRUE;
+#endif
 			AddComponent(DirectionalBounceLight, FRotationMatrix(*BounceLightDir));
 		}
 	}
