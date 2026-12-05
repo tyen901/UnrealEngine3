@@ -213,7 +213,11 @@ public:
 	INT					vTextureV;		// 4 Texture V-vector index.
 	INT					iBrushPoly;		// 4 Editor brush polygon index.
 	ABrush*				Actor;			// 4 Brush actor owning this Bsp surface.
-	FPlane				Plane;			// 16 The plane this surface lies on.
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FPlaneStorage		Plane;
+#else
+	FPlane				Plane;
+#endif
 	FLOAT				ShadowMapScale;	// 4 The number of units/lightmap texel on this surface.
 
 	FLightingChannelContainer LightingChannels;	// 4 Lighting channels of affecting lights.

@@ -1814,6 +1814,25 @@ public:
 	}
 }  GCC_ALIGN(16);
 
+// Four-float storage for native records that do not carry FPlane's SIMD alignment.
+struct FPlaneStorage : FVector
+{
+	FLOAT W;
+
+	FPlaneStorage() = default;
+	explicit FPlaneStorage(const FPlane& Plane) : FVector(Plane), W(Plane.W) {}
+
+	FPlaneStorage& operator=(const FPlane& Plane)
+	{
+		static_cast<FVector&>(*this) = Plane;
+		W = Plane.W;
+		return *this;
+	}
+
+	FPlane ToPlane() const { return FPlane(*this, W); }
+	operator FPlane() const { return ToPlane(); }
+};
+static_assert(sizeof(FPlaneStorage) == 4 * sizeof(FLOAT) && alignof(FPlaneStorage) == alignof(FLOAT), "Invalid plane storage layout");
 
 /*-----------------------------------------------------------------------------
 	FSphere.

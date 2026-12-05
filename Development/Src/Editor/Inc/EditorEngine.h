@@ -31,10 +31,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	INT ClickFlags;
 	class UPackage* ParentContext;
 	FVector ClickLocation;
-	struct
-	{
-		FLOAT X, Y, Z, W;
-	} ClickPlane;
+	FPlaneStorage ClickPlane;
 	FVector MouseMovement;
 	TArray<class FEditorLevelViewportClient*> ViewportClients;
 	FLOAT FarClippingPlane;

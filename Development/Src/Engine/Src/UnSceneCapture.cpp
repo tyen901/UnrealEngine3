@@ -285,15 +285,6 @@ namespace
 		UBOOL bBlendComplete = FALSE;
 		INT CaptureFrameCount = 0;
 	};
-	struct FSceneCapturePlane
-	{
-		FVector Normal;
-		FLOAT Distance;
-
-		explicit FSceneCapturePlane(const FPlane& Plane) : Normal(Plane), Distance(Plane.W) {}
-		FPlane ToPlane() const { return FPlane(Normal, Distance); }
-	};
-
 	class FSceneCaptureProbeReflect : public FSceneCaptureProbe
 	{
 	public:
@@ -309,7 +300,7 @@ namespace
 
 		void CaptureScene(FSceneRenderer* MainRenderer) override;
 	private:
-		FSceneCapturePlane MirrorPlane;
+		FPlaneStorage MirrorPlane;
 		FLOAT FarCullingDistanceSquared;
 		UBOOL bLiteReflection;
 	};
@@ -341,7 +332,7 @@ namespace
 	private:
 		FMatrix SrcToDestChangeBasisM;
 		const AActor* DestViewActor;
-		FSceneCapturePlane ClipPlane;
+		FPlaneStorage ClipPlane;
 	};
 
 	const Native* FindSceneCapturePortalComponentNative(const TCHAR* Name)
