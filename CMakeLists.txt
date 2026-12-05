@@ -12,6 +12,7 @@ if(UE3_EXPORT_WIN32_RUNTIME_SDK)
         message(FATAL_ERROR "The runtime SDK requires a single-configuration Win32 Release clang-cl build.")
     endif()
     set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+    set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL TRUE)
     add_compile_options(/arch:SSE2 "$<$<COMPILE_LANGUAGE:CXX>:/EHsc>"
         "$<$<COMPILE_LANGUAGE:CXX>:-Wno-deprecated-builtins>")
 endif()

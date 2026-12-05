@@ -802,7 +802,7 @@ void appGetScriptPackageNames(TArray<FString>& PackageNames, UINT ScriptTypes, c
 {
 	checkf(GConfig, TEXT("appGetGameNativeScriptPackageNames() has been called before GConfig has been set up. This is not allowed"));
 
-#if CONSOLE || PLATFORM_UNIX || !WITH_EDITOR
+#if CONSOLE || PLATFORM_UNIX || (!WITH_EDITOR && !UE3_WITH_DESKTOP_EDITOR)
 	// consoles and unix NEVER want to load editor only packages
 	ScriptTypes = ScriptTypes & ~SPT_Editor;
 #endif

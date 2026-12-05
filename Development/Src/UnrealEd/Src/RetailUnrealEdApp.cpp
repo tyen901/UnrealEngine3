@@ -18,6 +18,9 @@ class WxPropertyWindowHost;
 #include "UnTexAlignTools.h"
 #include "Properties.h"
 #include "PropertyWindowManager.h"
+#include "ShaderCache.h"
+#include "UnModel.h"
+#include "UnSelection.h"
 #include "SplashScreen.h"
 #include <wx/tooltip.h>
 
@@ -116,6 +119,9 @@ bool WxUnrealEdApp::OnInit()
 	namespace Retail = UE3::RetailUnrealEd;
 	GApp = this;
 	EditorFrame = NULL;
+	DlgSurfaceProperties = NULL;
+	DlgLoadErrors = NULL;
+	DlgActorSearch = NULL;
 	if (!WxLaunchApp::OnInit())
 	{
 		appHideSplash();
@@ -187,7 +193,10 @@ bool WxUnrealEdApp::OnInit()
 	DlgBindHotkeys->Show(false);
 	GWarn->winEditorFrame = reinterpret_cast<PTRINT>(EditorFrame);
 	GWarn->hWndEditorFrame = reinterpret_cast<PTRINT>(EditorFrame->GetHandle());
-	DlgLoadErrors = new WxDlgLoadErrors(EditorFrame);
+	if (!DlgLoadErrors)
+	{
+		DlgLoadErrors = new WxDlgLoadErrors(EditorFrame);
+	}
 	DlgSurfaceProperties = new WxDlgSurfaceProperties;
 	ObjectPropertyWindow = NULL;
 	EditorFrame->OptionProxyInit();
@@ -250,7 +259,6 @@ int WxUnrealEdApp::OnExit()
 	{
 		GLogConsole->Show(FALSE);
 	}
-	GApp = NULL;
 	return WxLaunchApp::OnExit();
 }
 
@@ -263,8 +271,9 @@ void WxUnrealEdApp::CB_SelectedProps()
 {
 	if (GUnrealEd->GetSelectedActors()->Num())
 	{
-		for (WxPropertyWindowFrame* Window : GUnrealEd->ActorProperties)
+		for (INT Index = 0; Index < GUnrealEd->ActorProperties.Num(); ++Index)
 		{
+			WxPropertyWindowFrame* Window = GUnrealEd->ActorProperties(Index);
 			if (!Window->IsLocked())
 			{
 				Window->Show();
@@ -279,11 +288,12 @@ void WxUnrealEdApp::CB_SelectedProps()
 		Window->Show();
 		return;
 	}
-	for (ULevel* Level : GWorld->Levels)
+	for (INT LevelIndex = 0; LevelIndex < GWorld->Levels.Num(); ++LevelIndex)
 	{
-		for (const FBspSurf& Surface : Level->Model->Surfs)
+		const UModel* Model = GWorld->Levels(LevelIndex)->Model;
+		for (INT SurfaceIndex = 0; SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
 		{
-			if (Surface.PolyFlags & PF_Selected)
+			if (Model->Surfs(SurfaceIndex).PolyFlags & PF_Selected)
 			{
 				DlgSurfaceProperties->Show();
 				return;
@@ -305,10 +315,10 @@ void WxUnrealEdApp::CB_MapChange(DWORD Flags)
 {
 	if (Flags != MapChangeEventFlags::Default)
 	{
-		GEditor->ClearComponents();
+		GWorld->ClearComponents();
 		GWorld->CleanupWorld();
 	}
-	GEditor->UpdateComponents();
+	GWorld->UpdateComponents(FALSE);
 	CB_RefreshEditor();
 	if (Flags & MapChangeEventFlags::NewMap)
 	{
@@ -321,8 +331,14 @@ void WxUnrealEdApp::Send(ECallbackEventType Event)
 	switch (Event)
 	{
 	case CALLBACK_SelChange:
-		DlgSurfaceProperties->MarkDirty();
-		EditorFrame->UpdateUI();
+		if (DlgSurfaceProperties)
+		{
+			DlgSurfaceProperties->MarkDirty();
+		}
+		if (EditorFrame)
+		{
+			EditorFrame->UpdateUI();
+		}
 		break;
 	case CALLBACK_SurfProps:
 		DlgSurfaceProperties->Show();
@@ -331,6 +347,10 @@ void WxUnrealEdApp::Send(ECallbackEventType Event)
 		CB_SelectedProps();
 		break;
 	case CALLBACK_DisplayLoadErrors:
+		if (!DlgLoadErrors)
+		{
+			DlgLoadErrors = new WxDlgLoadErrors(EditorFrame);
+		}
 		DlgLoadErrors->Update();
 		DlgLoadErrors->Show();
 		break;
@@ -344,15 +364,15 @@ void WxUnrealEdApp::Send(ECallbackEventType Event)
 		UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode()->ActorSelectionChangeNotify();
 		break;
 	case CALLBACK_RefreshPropertyWindows:
-		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		for (INT Index = 0; Index < GPropertyWindowManager->PropertyWindows.Num(); ++Index)
 		{
-			Window->Refresh();
+			GPropertyWindowManager->PropertyWindows(Index)->Refresh();
 		}
 		break;
 	case CALLBACK_DeferredRefreshPropertyWindows:
-		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		for (INT Index = 0; Index < GPropertyWindowManager->PropertyWindows.Num(); ++Index)
 		{
-			Window->DeferRefresh();
+			GPropertyWindowManager->PropertyWindows(Index)->DeferRefresh();
 		}
 		break;
 	case CALLBACK_RefreshEditor:
@@ -386,9 +406,9 @@ void WxUnrealEdApp::Send(ECallbackEventType Event, UObject* Object)
 		}
 		break;
 	case CALLBACK_ForcePropertyWindowRebuild:
-		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		for (INT Index = 0; Index < GPropertyWindowManager->PropertyWindows.Num(); ++Index)
 		{
-			Window->RefreshObject(Object);
+			GPropertyWindowManager->PropertyWindows(Index)->RefreshObject(Object);
 		}
 		break;
 	}
@@ -399,8 +419,10 @@ void WxUnrealEdApp::Send(ECallbackEventType Event, FEdMode* Mode)
 	if (Event == CALLBACK_EditorModeEnter)
 	{
 		UE3::RetailUnrealEd::FEdMode* Current = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode();
-		for (UE3::RetailUnrealEd::FEdMode* EditorMode : UE3::RetailUnrealEd::GEditorModeTools().Modes)
+		const TArray<UE3::RetailUnrealEd::FEdMode*>& Modes = UE3::RetailUnrealEd::GEditorModeTools().Modes;
+		for (INT Index = 0; Index < Modes.Num(); ++Index)
 		{
+			UE3::RetailUnrealEd::FEdMode* EditorMode = Modes(Index);
 			if (EditorMode->ModeBar)
 			{
 				EditorMode->ModeBar->Show(EditorMode == Current);

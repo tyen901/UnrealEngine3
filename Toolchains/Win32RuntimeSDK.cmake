@@ -123,7 +123,8 @@ function(ue3_export_win32_runtime_sdk runtime compression launch_sources)
             runtimeDlls steamRuntimeDlls generatedInputs)
         string(APPEND data "set(${field} [==[${${field}}]==])\n")
     endforeach()
-    file(GENERATE OUTPUT "${manifest_data}" CONTENT "${data}" TARGET ${runtime})
+    file(GENERATE OUTPUT "${manifest_data}" CONTENT "${data}"
+        CONDITION "$<COMPILE_LANGUAGE:CXX>" TARGET ${runtime})
 
     set(writer "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WriteWin32RuntimeSDK.cmake")
     add_custom_command(OUTPUT "${manifest}"

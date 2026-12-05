@@ -4274,7 +4274,7 @@ struct FWindowsInstallationPaths
 		RootDir = BaseDir.Left(RootLength);
 		for (INT Index = RootLength; Index < BaseDir.Len(); ++Index)
 		{
-			if (BaseDir(Index) == PATH_SEPARATOR[0])
+			if ((*BaseDir)[Index] == PATH_SEPARATOR[0])
 			{
 				RelativeRootDir += TEXT("..") PATH_SEPARATOR;
 			}

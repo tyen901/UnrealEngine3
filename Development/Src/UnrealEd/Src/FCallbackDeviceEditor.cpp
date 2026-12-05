@@ -287,12 +287,16 @@ UBOOL FCallbackQueryDeviceEditor::Query( FCallbackQueryParameters& Parms )
 #endif // #if WITH_MANAGED_CODE
 			break;
 		}
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	case CALLBACK_DoReferenceChecks:
-		{
-			return GEditor && GEditor->bDoReferenceChecks;
-		}
+		return GEditor && GEditor->bDoReferenceChecks;
+#endif
 	default:
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return FCallbackQueryDevice::Query(Parms);
+#else
 		checkf(0, TEXT("Unknown query callback type encountered by FCallbackQueryDeviceEditor::Query: %d"), Parms.QueryType);
+#endif
 	}
 
 	return bResult;
