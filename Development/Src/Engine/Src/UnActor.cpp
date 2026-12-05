@@ -255,6 +255,13 @@ IMPLEMENT_CLASS(UEdCoordSystem);
 IMPLEMENT_CLASS(ALiftCenter);
 IMPLEMENT_CLASS(ALiftExit);
 IMPLEMENT_CLASS(UBookMark);
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UBookMark) == 0x54);
+namespace UE3::RetailEngine
+{
+UClass* StaticClassBookMark() { return UBookMark::StaticClass(); }
+}
+#endif
 IMPLEMENT_CLASS(UBookMark2D);
 IMPLEMENT_CLASS(UKismetBookMark);
 IMPLEMENT_CLASS(UClipPadEntry);

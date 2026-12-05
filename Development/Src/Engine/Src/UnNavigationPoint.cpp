@@ -2549,9 +2549,22 @@ UBOOL ANavigationPoint::CanTeleport(AActor* A)
 	return FALSE;
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(AObjective);
+static_assert(sizeof(AObjective) == 0x314);
+namespace UE3::RetailEngine
+{
+UClass* StaticClassObjective() { return AObjective::StaticClass(); }
+}
+#endif
+
 void ARoute::GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRemovingLevel)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	auto& RouteList = NavList;
+#else
 	Super::GetActorReferences(ActorRefs,bIsRemovingLevel);
+#endif
 	for (INT Idx = 0; Idx < RouteList.Num(); Idx++)
 	{
 		FActorReference &ActorRef = RouteList(Idx);
@@ -2565,6 +2578,7 @@ void ARoute::GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRe
 		}
 	}
 }
+#if !UE3_RETAIL_NATIVE_LOOKUP
 ////// EditorLinkSelectionInterface
 void ARoute::LinkSelection(USelection* SelectedActors)
 {
@@ -2573,9 +2587,16 @@ void ARoute::LinkSelection(USelection* SelectedActors)
 	Points.RemoveItem(this);
 	AutoFillRoute(RFA_Overwrite,Points);
 }
+#endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void ARoute::AutoFillRoute(ERouteFillAction RFA, const TArray<ANavigationPoint*>& Points)
+{
+	auto& RouteList = NavList;
+#else
 void ARoute::AutoFillRoute( ERouteFillAction RFA, TArray<AActor*>& Points )
 {
+#endif
 	// If overwriting or clearing
 	if( RFA == RFA_Overwrite || 
 		RFA == RFA_Clear )
@@ -2590,11 +2611,19 @@ void ARoute::AutoFillRoute( ERouteFillAction RFA, TArray<AActor*>& Points )
 		// Go through each selected point
 		for( INT Idx = 0; Idx < Points.Num(); Idx++ )
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			ANavigationPoint* Actor = Points(Idx);
+#else
 			AActor* Actor = Points(Idx);
+#endif
 			if( Actor )
 			{
 				// Add to the list
+#if UE3_RETAIL_NATIVE_LOOKUP
+				FNavReference Item(EC_EventParm);
+#else
 				FActorReference Item(EC_EventParm);
+#endif
 				Item.Actor = Actor;
 
 				// If point is in another map from the route
@@ -2602,7 +2631,11 @@ void ARoute::AutoFillRoute( ERouteFillAction RFA, TArray<AActor*>& Points )
 					GetOutermost() != Item.Actor->GetOutermost() )
 				{
 					// Use GUID
+#if UE3_RETAIL_NATIVE_LOOKUP
+					Item.Guid = Actor->NavGuid;
+#else
 					Item.Guid = *Item.Actor->GetGuid();
+#endif
 				}
 
 				RouteList.AddItem( Item );
@@ -2630,21 +2663,31 @@ void ARoute::AutoFillRoute( ERouteFillAction RFA, TArray<AActor*>& Points )
 	ForceUpdateComponents(FALSE,FALSE);
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_NATIVE_LOOKUP
 void ARoute::CheckForErrors()
 {
 	Super::CheckForErrors();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	auto& RouteList = NavList;
+#endif
 
 	for( INT Idx = 0; Idx < RouteList.Num(); Idx++ )
 	{
 		AActor* Actor = ~RouteList(Idx);
 		if( !Actor )
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			GWarn->MapCheck_Add(MCTYPE_ERROR, this, *FString::Printf(TEXT("NavList Index %d Has Invalid NavigationPoint"), Idx), TEXT(""));
+#else
 			GWarn->MapCheck_Add( MCTYPE_ERROR, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_InvalidActorAtRouteListIndex" ), *GetName(), Idx ) ), TEXT( "InvalidActorAtRouteListIndex" ) );
+#endif
 		}
 	}
 }
 
+#endif
+
+#if WITH_EDITOR && !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL ARoute::HasRefToActor( AActor* A, INT* out_Idx /*=NULL*/ )
 {
 	for( INT Idx = 0; Idx < RouteList.Num(); Idx++ )

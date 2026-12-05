@@ -22,22 +22,27 @@ public:
 		// draw reach specs
 		check(InComponent);
 		ARoute *Route = Cast<ARoute>(InComponent->GetOwner());
-		if( Route->RouteList.Num() )
+#if UE3_RETAIL_NATIVE_LOOKUP
+		auto& RouteNodes = Route->NavList;
+#else
+		auto& RouteNodes = Route->RouteList;
+#endif
+		if( RouteNodes.Num() )
 		{
-			for( INT Idx = 1; Idx < Route->RouteList.Num(); Idx++ )
+			for( INT Idx = 1; Idx < RouteNodes.Num(); Idx++ )
 			{
-				AActor* A = ~Route->RouteList(Idx-1);
-				AActor* B = ~Route->RouteList(Idx);
+				AActor* A = ~RouteNodes(Idx-1);
+				AActor* B = ~RouteNodes(Idx);
 				if( A && B )
 				{
 					new(ArrowLines) FArrowLine(A->Location, B->Location + FVector(0,0,16), FColor(0,0,255));
 				}
 
 				// If this is the last one
-				if( Route->RouteType == ERT_Circle && Idx == (Route->RouteList.Num() - 1) )
+				if( Route->RouteType == ERT_Circle && Idx == (RouteNodes.Num() - 1) )
 				{
-					A = ~Route->RouteList(0);
-					B = ~Route->RouteList(Idx);
+					A = ~RouteNodes(0);
+					B = ~RouteNodes(Idx);
 					if( A && B )
 					{
 						new(ArrowLines) FArrowLine(A->Location, B->Location + FVector(0,0,16), FColor(0,0,255));
@@ -45,8 +50,8 @@ public:
 				}
 			}
 
-			AActor* Start = ~Route->RouteList(0);
-			AActor* End   = ~Route->RouteList(Route->RouteList.Num()-1);
+			AActor* Start = ~RouteNodes(0);
+			AActor* End   = ~RouteNodes(RouteNodes.Num()-1);
 			if( Start )
 			{
 				new(DashedLines) FDashedLine( Route->Location, Start->Location, FColor(0,255,0), 16.f );
@@ -84,13 +89,23 @@ void URouteRenderingComponent::UpdateBounds()
 	FBox BoundingBox(0);
 
 	ARoute *Route = Cast<ARoute>(Owner);
-	if( Route && Route->RouteList.Num() )
+	if( Route )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		auto& RouteNodes = Route->NavList;
+#else
+		auto& RouteNodes = Route->RouteList;
+#endif
+		if (!RouteNodes.Num())
+		{
+			Bounds = FBoxSphereBounds(BoundingBox);
+			return;
+		}
 		BoundingBox += Route->Location;
 
-		for( INT Idx = 0; Idx < Route->RouteList.Num(); Idx++ )
+		for( INT Idx = 0; Idx < RouteNodes.Num(); Idx++ )
 		{
-			AActor* A = ~Route->RouteList(Idx);
+			AActor* A = ~RouteNodes(Idx);
 			if( A )
 			{
 				BoundingBox += A->Location;

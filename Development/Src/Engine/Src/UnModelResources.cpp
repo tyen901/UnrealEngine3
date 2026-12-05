@@ -332,6 +332,12 @@ INT UModel::GetResourceSize()
 }
 
 IMPLEMENT_CLASS(UModel);
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailEngine
+{
+UClass* StaticClassModel() { return UModel::StaticClass(); }
+}
+#endif
 
 /*---------------------------------------------------------------------------------------
 	UModel implementation.

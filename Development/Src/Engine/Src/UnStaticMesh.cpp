@@ -18,8 +18,16 @@
 
 IMPLEMENT_CLASS(AStaticMeshActorBase);
 IMPLEMENT_CLASS(AStaticMeshActor);
-#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(AStaticMeshCollectionActor);
+#if UE3_RETAIL_TD
+static_assert(sizeof(AStaticMeshCollectionActor) == 0x1d0);
+static_assert(offsetof(AStaticMeshCollectionActor, StaticMeshComponents) == 0x1c0);
+static_assert(offsetof(AStaticMeshCollectionActor, MaxStaticMeshComponents) == 0x1cc);
+namespace UE3::RetailEngine
+{
+UClass* StaticClassStaticMeshCollectionActor() { return AStaticMeshCollectionActor::StaticClass(); }
+}
+#else
 IMPLEMENT_CLASS(ADynamicSMActor);
 #endif
 
@@ -3956,5 +3964,48 @@ UBOOL AStaticMeshCollectionActor::ForceReturnComponent(UPrimitiveComponent* Test
 
 
 
-#endif
+#else
 
+void AStaticMeshCollectionActor::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+
+	if (HasAnyFlags(RF_ClassDefaultObject) || !Ar.GetLinker() ||
+		(!Ar.IsLoading() && !Ar.IsSaving()))
+	{
+		return;
+	}
+
+	FMatrix UnusedTransform = FMatrix::Identity;
+	for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
+	{
+		UStaticMeshComponent* Component = StaticMeshComponents(Index);
+		Ar << (Component ? Component->CachedParentToWorld : UnusedTransform);
+	}
+
+	if (Ar.IsLoading())
+	{
+		Components.Empty(StaticMeshComponents.Num());
+		for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
+		{
+			Components.AddItem(StaticMeshComponents(Index));
+		}
+		StaticMeshComponents.Empty();
+	}
+}
+
+void AStaticMeshCollectionActor::UpdateComponentsInternal(UBOOL bCollisionUpdate)
+{
+	const FMatrix ActorToWorld = LocalToWorld();
+	for (INT Index = 0; Index < Components.Num(); ++Index)
+	{
+		if (UActorComponent* Component = Components(Index))
+		{
+			const UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(Component);
+			Component->UpdateComponent(GWorld->Scene, this,
+				MeshComponent ? MeshComponent->CachedParentToWorld : ActorToWorld);
+		}
+	}
+}
+
+#endif

@@ -29,6 +29,13 @@ enum ERouteType
 var() ERouteType RouteType;
 var() array<NavReference> NavList;
 
+cpptext
+{
+	void AutoFillRoute(ERouteFillAction FillAction, const TArray<ANavigationPoint*>& Points);
+	virtual void CheckForErrors();
+	virtual void GetActorReferences(TArray<FActorReference*>& ActorRefs, UBOOL bIsRemovingLevel);
+}
+
 defaultproperties
 {
 	Begin Object Name=Sprite

@@ -14,6 +14,15 @@
 
 IMPLEMENT_CLASS(APathBlockingVolume);
 IMPLEMENT_CLASS(ARoute);
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(ARoute) == 0x1d0);
+static_assert(offsetof(ARoute, RouteType) == 0x1c0);
+static_assert(offsetof(ARoute, NavList) == 0x1c4);
+namespace UE3::RetailEngine
+{
+UClass* StaticClassRoute() { return ARoute::StaticClass(); }
+}
+#endif
 
 const FOctreeNodeBounds FNavigationOctree::RootNodeBounds(FVector(0,0,0),HALF_WORLD_MAX);
 /** maximum objects we can have in one node before we split it */
@@ -289,9 +298,14 @@ void AScout::PrunePaths(INT NumPaths)
 						ARoute* Route = Cast<ARoute>(*It);
 						if (Route != NULL)
 						{
-							for (INT i = 0; i < Route->RouteList.Num(); i++)
+#if UE3_RETAIL_NATIVE_LOOKUP
+							auto& RouteNodes = Route->NavList;
+#else
+							auto& RouteNodes = Route->RouteList;
+#endif
+							for (INT i = 0; i < RouteNodes.Num(); i++)
 							{
-								if (Route->RouteList(i).Nav() == Nav)
+								if (RouteNodes(i).Nav() == Nav)
 								{
 									bNecessary = TRUE;
 									break;
@@ -1872,6 +1886,7 @@ UBOOL FNavigationOctree::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 INT ARoute::ResolveRouteIndex( INT Idx, BYTE RouteDirection, BYTE& out_bComplete, BYTE& out_bReverse)
 {
 	if( RouteDirection == ERD_Forward )
@@ -2014,5 +2029,4 @@ INT ARoute::MoveOntoRoutePath( APawn* P, BYTE RouteDirection, FLOAT DistFudgeFac
 
 	return BestIdx;
 }
-
-
+#endif

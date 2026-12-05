@@ -9881,6 +9881,13 @@ public:
     virtual void Serialize(FArchive& Ar);
 };
 
+class AObjective : public ANavigationPoint
+{
+public:
+    DECLARE_ABSTRACT_CLASS(AObjective,ANavigationPoint,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(AObjective)
+};
+
 class ACheckpoint : public ANavigationPoint
 {
 public:
@@ -11900,47 +11907,17 @@ public:
     NO_DEFAULT_CONSTRUCTOR(APotentialClimbWatcher)
 };
 
-class ARoute : public AInfo, public IEditorLinkSelectionInterface
+class ARoute : public AInfo
 {
 public:
-    //## BEGIN PROPS Route
     BYTE RouteType;
-    TArrayNoInit<struct FActorReference> RouteList;
-    FLOAT FudgeFactor;
-    INT RouteIndexOffset;
-    //## END PROPS Route
+    TArrayNoInit<FNavReference> NavList;
 
-    INT ResolveRouteIndex(INT Idx,BYTE RouteDirection,BYTE& out_bComplete,BYTE& out_bReverse);
-    INT MoveOntoRoutePath(class APawn* P,BYTE RouteDirection=0,FLOAT DistFudgeFactor=1.000000);
-    DECLARE_FUNCTION(execResolveRouteIndex)
-    {
-        P_GET_INT(Idx);
-        P_GET_BYTE(RouteDirection);
-        P_GET_BYTE_REF(out_bComplete);
-        P_GET_BYTE_REF(out_bReverse);
-        P_FINISH;
-        *(INT*)Result=this->ResolveRouteIndex(Idx,RouteDirection,out_bComplete,out_bReverse);
-    }
-    DECLARE_FUNCTION(execMoveOntoRoutePath)
-    {
-        P_GET_OBJECT(APawn,P);
-        P_GET_BYTE_OPTX(RouteDirection,0);
-        P_GET_FLOAT_OPTX(DistFudgeFactor,1.000000);
-        P_FINISH;
-        *(INT*)Result=this->MoveOntoRoutePath(P,RouteDirection,DistFudgeFactor);
-    }
     DECLARE_CLASS(ARoute,AInfo,0,Engine)
-    virtual UObject* GetUObjectInterfaceEditorLinkSelectionInterface(){return this;}
-	void AutoFillRoute( ERouteFillAction RFA, TArray<AActor*>& Points );
-	virtual void GetActorReferences(TArray<FActorReference*> &ActorRefs, UBOOL bIsRemovingLevel);
-#if WITH_EDITOR
-	virtual void CheckForErrors();
-	virtual UBOOL HasRefToActor( AActor* A, INT* out_Idx = NULL );
-#endif
 
-	////// EditorLinkSelectionInterface
-	virtual void LinkSelection(USelection* SelectedActors);
-
+    void AutoFillRoute(ERouteFillAction FillAction, const TArray<ANavigationPoint*>& Points);
+    virtual void CheckForErrors() override;
+    virtual void GetActorReferences(TArray<FActorReference*>& ActorRefs, UBOOL bIsRemovingLevel) override;
 };
 
 class AWindPointSource : public AInfo
@@ -12131,6 +12108,13 @@ class AClipMarker : public AKeypoint
 public:
     DECLARE_CLASS(AClipMarker,AKeypoint,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AClipMarker)
+};
+
+class APolyMarker : public AKeypoint
+{
+public:
+    DECLARE_CLASS(APolyMarker,AKeypoint,0,Engine)
+    NO_DEFAULT_CONSTRUCTOR(APolyMarker)
 };
 
 class AJuicePerformancePoint : public AKeypoint
@@ -12860,11 +12844,8 @@ public:
 	 */
 	virtual void Serialize( FArchive& Ar );
 
-	/**
-	  * Used by Octree ActorRadius check to determine whether to return a component even if the actor owning the component has already been returned.
-	  * Make sure all static mesh components which can become dynamic are returned
-	  */
-	virtual UBOOL ForceReturnComponent(UPrimitiveComponent* TestPrimitive);
+protected:
+	virtual void UpdateComponentsInternal(UBOOL bCollisionUpdate = FALSE) override;
 };
 
 struct FSMMaterialSetterDatum
@@ -14412,7 +14393,6 @@ public:
     //## BEGIN PROPS BookMark
     FVector Location;
     FRotator Rotation;
-    TArrayNoInit<FString> HiddenLevels;
     //## END PROPS BookMark
 
     DECLARE_CLASS(UBookMark,UObject,0,Engine)
