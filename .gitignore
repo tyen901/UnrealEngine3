@@ -1,6 +1,7 @@
 /out/
 /Development/Intermediate/
 /Binaries/Win32/UnrealEd.*
+/Binaries/Win32/UnrealEd-*
 /Binaries/Win32/UE3ShaderCompileWorker.exe
 /Binaries/Win32/UE3ShaderCompileWorker.pdb
 /Binaries/Win32/AgentInterface.*

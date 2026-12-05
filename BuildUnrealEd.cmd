@@ -2,6 +2,14 @@
 setlocal
 pushd "%~dp0" || exit /b 1
 
+set "config=%~1"
+if not defined config set "config=Release"
+if /i "%config%"=="Debug" (set "config=Debug") else if /i "%config%"=="Release" (set "config=Release") else (
+    echo Usage: BuildUnrealEd.cmd [Debug^|Release] 1>&2
+    popd
+    exit /b 1
+)
+
 call "Toolchains\Win32Env.cmd"
 if errorlevel 1 goto finish
 set "cmake=%UE3_TOOLCHAIN%\cmake\bin\cmake.exe"
@@ -12,8 +20,8 @@ if not exist "%cmake%" (
 )
 
 set "build=%CD%\out\editor"
-set "UE3_EDITOR_DEPS=%build%\native-deps"
-"%cmake%" -S "Development\Src\UnrealEd" -B "%UE3_EDITOR_DEPS%" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+set "UE3_EDITOR_DEPS=%build%\native-deps-%config%"
+"%cmake%" -S "Development\Src\UnrealEd" -B "%UE3_EDITOR_DEPS%" -G Ninja -DCMAKE_BUILD_TYPE=%config% -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
 if errorlevel 1 goto finish
 "%cmake%" --build "%UE3_EDITOR_DEPS%" --target UnrealEdDependencies
 if errorlevel 1 goto finish
@@ -34,7 +42,7 @@ set "ubt=%CD%\Development\Intermediate\UnrealBuildTool\Release"
 if errorlevel 1 goto finish
 
 set "ue3.bAllowManagedCode=True"
-"%ubt%\UnrealBuildTool.exe" UnrealEd Win32 Release
+"%ubt%\UnrealBuildTool.exe" UnrealEd Win32 %config%
 if errorlevel 1 goto finish
 copy /y "%worker%\bin\UE3ShaderCompileWorker.exe" "Binaries\Win32\UE3ShaderCompileWorker.exe" >nul
 if errorlevel 1 goto finish

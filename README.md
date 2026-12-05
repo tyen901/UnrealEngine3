@@ -25,6 +25,9 @@ UnrealEd.exe editor
 popd
 ```
 
+`BuildUnrealEd.cmd Debug` builds `Binaries/Win32/UnrealEd-Win32-Debug.exe`.
+`RunUnrealEd.cmd [Debug|Release]` launches the editor.
+
 A list of useful references that people may need.
 
 ## Variables
