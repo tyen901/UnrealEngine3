@@ -2289,6 +2289,11 @@ FString USoundNodeModulator::GetUniqueString( void )
 {
 	FString Unique = TEXT( "Modulator" );
 
+#if UE3_RETAIL_TD
+	FLOAT VolumeMin, VolumeMax, PitchMin, PitchMax;
+	VolumeModulation.GetOutRange(VolumeMin, VolumeMax);
+	PitchModulation.GetOutRange(PitchMin, PitchMax);
+#endif
 	Unique += FString::Printf( TEXT( " %g %g %g %g" ), VolumeMin, VolumeMax, PitchMin, PitchMax );
 
 	Unique += TEXT( "/" );
@@ -3182,7 +3187,7 @@ void USoundNodeDelay::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent,
 	{
 #if UE3_RETAIL_TD
 		ActualDelay = DelayDuration.GetValue(0.f, AudioComponent);
-		StartOfDelay = GWorld->GetAudioTimeSeconds();
+		StartOfDelay = GWorld->GetTimeSeconds();
 #else
 		ActualDelay	= DelayMax + ( ( DelayMin - DelayMax ) * appSRand() );
 		StartOfDelay = AudioComponent->PlaybackTime;
@@ -3192,7 +3197,7 @@ void USoundNodeDelay::ParseNodes( UAudioDevice* AudioDevice, USoundNode* Parent,
 	}
 
 #if UE3_RETAIL_TD
-	const FLOAT TimeSpentWaiting = GWorld->GetAudioTimeSeconds() - StartOfDelay;
+	const FLOAT TimeSpentWaiting = GWorld->GetTimeSeconds() - StartOfDelay;
 #else
 	const FLOAT TimeSpentWaiting = AudioComponent->PlaybackTime - StartOfDelay;
 #endif

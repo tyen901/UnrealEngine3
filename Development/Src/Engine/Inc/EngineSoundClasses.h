@@ -429,9 +429,13 @@ class USoundNodeDelay : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeDelay
+#if UE3_RETAIL_TD
+    FRawDistributionFloat DelayDuration;
+#else
     FLOAT DelayMin;
     FLOAT DelayMax;
     struct FRawDistributionFloat DelayDuration_DEPRECATED;
+#endif
     //## END PROPS SoundNodeDelay
 
     DECLARE_CLASS(USoundNodeDelay,USoundNode,0,Engine)
@@ -512,10 +516,15 @@ class USoundNodeLooping : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeLooping
+#if UE3_RETAIL_TD
+    BITFIELD bLoopIndefinitely:1;
+    FRawDistributionFloat LoopCount;
+#else
     BITFIELD bLoopIndefinitely:1;
     FLOAT LoopCountMin;
     FLOAT LoopCountMax;
     struct FRawDistributionFloat LoopCount_DEPRECATED;
+#endif
     //## END PROPS SoundNodeLooping
 
     DECLARE_CLASS(USoundNodeLooping,USoundNode,0,Engine)
@@ -547,12 +556,17 @@ class USoundNodeModulator : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeModulator
+#if UE3_RETAIL_TD
+    FRawDistributionFloat VolumeModulation;
+    FRawDistributionFloat PitchModulation;
+#else
     FLOAT PitchMin;
     FLOAT PitchMax;
     FLOAT VolumeMin;
     FLOAT VolumeMax;
     struct FRawDistributionFloat PitchModulation_DEPRECATED;
     struct FRawDistributionFloat VolumeModulation_DEPRECATED;
+#endif
     //## END PROPS SoundNodeModulator
 
     DECLARE_CLASS(USoundNodeModulator,USoundNode,0,Engine)
@@ -575,6 +589,14 @@ class USoundNodeOscillator : public USoundNode
 {
 public:
     //## BEGIN PROPS SoundNodeOscillator
+#if UE3_RETAIL_TD
+    FRawDistributionFloat Amplitude;
+    FRawDistributionFloat Frequency;
+    FRawDistributionFloat Offset;
+    FRawDistributionFloat Center;
+    BITFIELD bModulatePitch:1;
+    BITFIELD bModulateVolume:1;
+#else
     BITFIELD bModulateVolume:1;
     BITFIELD bModulatePitch:1;
     FLOAT AmplitudeMin;
@@ -589,6 +611,7 @@ public:
     struct FRawDistributionFloat Frequency_DEPRECATED;
     struct FRawDistributionFloat Offset_DEPRECATED;
     struct FRawDistributionFloat Center_DEPRECATED;
+#endif
     //## END PROPS SoundNodeOscillator
 
     DECLARE_CLASS(USoundNodeOscillator,USoundNode,0,Engine)
@@ -600,7 +623,9 @@ class USoundNodeRandom : public USoundNode
 public:
     //## BEGIN PROPS SoundNodeRandom
     TArrayNoInit<FLOAT> Weights;
+#if !UE3_RETAIL_TD
     INT PreselectAtLevelLoad;
+#endif
     BITFIELD bRandomizeWithoutReplacement:1;
     TArrayNoInit<UBOOL> HasBeenUsed;
     INT NumRandomUsed;

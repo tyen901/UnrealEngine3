@@ -295,6 +295,7 @@ void ATerrain::TermRBPhys(FRBPhysScene* Scene)
 
 ///////////////// PAWN /////////////////
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Create/destroy sensor body that is used to detect overlaps to push rigid body actors around. */
 void APawn::SetPushesRigidBodies(UBOOL NewPushes)
 {
@@ -400,6 +401,8 @@ void APawn::UpdatePushBody()
 	}
 #endif // WITH_NOVODEX
 }
+
+#endif
 
 /** Called when the push body 'sensor' overlaps a physics body. Allows you to add a force to that body to move it. */
 #if !UE3_RETAIL_NATIVE_LOOKUP

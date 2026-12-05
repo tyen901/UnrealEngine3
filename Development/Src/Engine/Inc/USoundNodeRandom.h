@@ -23,7 +23,9 @@ public:
 	/**
 	 * Called after object and all its dependencies have been serialized.
 	 */
+#if !UE3_RETAIL_TD
 	virtual void PostLoad();
+#endif
 
 	/**
 	 * Called by the Sound Cue Editor for nodes which allow children.  The default behaviour is to

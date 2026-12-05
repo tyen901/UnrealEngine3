@@ -463,7 +463,7 @@ public:
     FVector LastFiringFlashLocation;
     INT ShotCount;
     class UPrimitiveComponent* PreRagdollCollisionComponent;
-    class URB_BodyInstance* PhysicsPushBody;
+    class NxActor* PhysicsPushBody;
     INT FailedLandingCount;
 #else
     FLOAT MaxStepHeight;

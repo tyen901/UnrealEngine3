@@ -149,3 +149,20 @@ UBOOL USequenceOp::HasLinkedOps( UBOOL bConsiderInputLinks/*=FALSE*/ ) const
 
 	return bResult;
 }
+
+UBOOL USequenceOp::ActivateOutputLink(INT OutputIdx)
+{
+	return OutputLinks.IsValidIndex(OutputIdx) && OutputLinks(OutputIdx).ActivateOutputLink();
+}
+
+UBOOL USequenceOp::ActivateNamedOutputLink(const FString& LinkDesc)
+{
+	for (INT Index = 0; Index < OutputLinks.Num(); ++Index)
+	{
+		if (OutputLinks(Index).LinkDesc == LinkDesc)
+		{
+			return ActivateOutputLink(Index);
+		}
+	}
+	return FALSE;
+}

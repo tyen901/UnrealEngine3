@@ -6,7 +6,9 @@ public:
 	/** 
 	 * UObject interface. 
 	 */
+#if !UE3_RETAIL_TD
 	virtual void Serialize( FArchive& Ar );
+#endif
 
 	/** 
 	 * USoundNode interface. 
