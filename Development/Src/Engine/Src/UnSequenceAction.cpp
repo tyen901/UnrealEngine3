@@ -1,10 +1,26 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
+#include "EngineMaterialClasses.h"
 
 IMPLEMENT_CLASS(USequenceAction);
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+
+IMPLEMENT_CLASS(USeqAct_SetBool);
+IMPLEMENT_CLASS(USeqAct_SetObject);
+IMPLEMENT_CLASS(USeqAct_GetDistance);
+IMPLEMENT_CLASS(USeqAct_Possess);
+IMPLEMENT_CLASS(USeqAct_SetCameraTarget);
+IMPLEMENT_CLASS(USeqAct_SetMatInstScalarParam);
+IMPLEMENT_CLASS(USeqAct_SetMatInstTexParam);
+IMPLEMENT_CLASS(USeqAct_SetMatInstVectorParam);
+IMPLEMENT_CLASS(USeqAct_ChangeCollision);
+IMPLEMENT_CLASS(USeqAct_Switch);
+IMPLEMENT_CLASS(USeqAct_RandomSwitch);
+IMPLEMENT_CLASS(USeqAct_ForceGarbageCollection);
+
+#include "UnSequenceGameplayActions.inl"
 
 IMPLEMENT_CLASS(USeqAct_SetSequenceVariable);
 IMPLEMENT_CLASS(USeqAct_SetFloat);

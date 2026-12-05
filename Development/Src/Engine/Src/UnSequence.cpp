@@ -78,8 +78,10 @@ IMPLEMENT_CLASS(USeqCond_Increment);
 IMPLEMENT_CLASS(USeqCond_IncrementFloat);
 IMPLEMENT_CLASS(USeqCond_IsSameTeam);
 IMPLEMENT_CLASS(USeqCond_SwitchClass);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqCond_IsInCombat);
 IMPLEMENT_CLASS(USeqCond_IsLoggedIn);
+#endif
 IMPLEMENT_CLASS(USeqCond_IsAlive);
 IMPLEMENT_CLASS(USeqCond_SwitchBase);
 IMPLEMENT_CLASS(USeqCond_SwitchObject);
@@ -91,7 +93,9 @@ IMPLEMENT_CLASS(USeqCond_MatureLanguage);
 IMPLEMENT_CLASS(USeqCond_ShowGore);
 
 // Engine level Events
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_AISeeEnemy);
+#endif
 IMPLEMENT_CLASS(USeqEvent_AnimNotify);
 IMPLEMENT_CLASS(USeqEvent_Console);
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -105,12 +109,12 @@ IMPLEMENT_CLASS(UDEPRECATED_SeqEvent_LevelBeginning);
 IMPLEMENT_CLASS(USeqEvent_Mover);
 #endif
 IMPLEMENT_CLASS(USeqEvent_ParticleEvent);
-IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
 #if !UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
 IMPLEMENT_CLASS(USeqEvent_RemoteEvent);
 IMPLEMENT_CLASS(USeqEvent_RigidBodyCollision);
-#endif
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
+#endif
 IMPLEMENT_CLASS(USeqEvent_SequenceActivated);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqEvent_TakeDamage)
@@ -134,7 +138,9 @@ IMPLEMENT_CLASS(USeqAct_AttachToEvent);
 IMPLEMENT_CLASS(USeqAct_CameraFade);
 IMPLEMENT_CLASS(USeqAct_CameraLookAt);
 IMPLEMENT_CLASS(USeqAct_CameraShake);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_ChangeCollision);
+#endif
 IMPLEMENT_CLASS(USeqAct_ConvertToString);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Delay);
@@ -143,12 +149,10 @@ IMPLEMENT_CLASS(UDEPRECATED_SeqAct_DelaySwitch);
 IMPLEMENT_CLASS(USeqAct_DrawText);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_FinishSequence);
-#endif
 IMPLEMENT_CLASS(USeqAct_ForceGarbageCollection);
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Gate);
-#endif
 IMPLEMENT_CLASS(USeqAct_GetDistance);
+#endif
 IMPLEMENT_CLASS(USeqAct_GetProperty);
 IMPLEMENT_CLASS(USeqAct_GetVelocity);
 IMPLEMENT_CLASS(USeqAct_GetLocationAndRotation);
@@ -163,18 +167,16 @@ IMPLEMENT_CLASS(USeqAct_PlayCameraAnim)
 IMPLEMENT_CLASS(USeqAct_ParticleEventGenerator);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
-#endif
 IMPLEMENT_CLASS(USeqAct_Possess);
 IMPLEMENT_CLASS(USeqAct_RandomSwitch);
+#endif
 IMPLEMENT_CLASS(UDEPRECATED_SeqAct_RangeSwitch);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetBlockRigidBody);
-#endif
 IMPLEMENT_CLASS(USeqAct_SetCameraTarget);
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetSequenceVariable);
-#endif
 IMPLEMENT_CLASS(USeqAct_SetBool);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetDOFParams);
 IMPLEMENT_CLASS(USeqAct_SetMotionBlurParams);
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -183,9 +185,13 @@ IMPLEMENT_CLASS(USeqAct_SetInt);
 #endif
 IMPLEMENT_CLASS(USeqAct_SetLocation);
 IMPLEMENT_CLASS(USeqAct_SetMaterial);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetMatInstScalarParam);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetMesh);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetObject);
+#endif
 IMPLEMENT_CLASS(USeqAct_SetWorldAttractorParam);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_SetPhysics);
@@ -194,9 +200,7 @@ IMPLEMENT_CLASS(USeqAct_SetString);
 #endif
 #if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(USeqAct_StreamInTextures);
-#endif
 IMPLEMENT_CLASS(USeqAct_Switch);
-#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_Timer);
 IMPLEMENT_CLASS(USeqAct_Toggle);
 #endif
@@ -224,6 +228,18 @@ extern UBOOL GKismetRealtimeDebugging;
 #endif
 
 //==========================
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceGameplayActions.inl"
+#endif
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceGameplayConditions.inl"
+#endif
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+#include "UnSequenceGameplayEvents.inl"
+#endif
+
 // AActor Sequence interface
 
 /** 
@@ -5549,27 +5565,6 @@ void USeqAct_IsInObjectList::DeActivated()
 //==========================
 // USeqAct_SetCameraTarget interface
 
-/* epic ===============================================
-* ::Activated
-*
-* Build the camera target then pass off to script handler.
-*
-* =====================================================
-*/
-void USeqAct_SetCameraTarget::Activated()
-{
-	// clear the previous target
-	CameraTarget = NULL;
-	// grab all Object variables
-	TArray<UObject**> ObjectVars;
-	GetObjectVars(ObjectVars,TEXT("Cam Target"));
-	for (INT VarIdx = 0; VarIdx < ObjectVars.Num() && CameraTarget == NULL; VarIdx++)
-	{
-		// pick the first one
-		CameraTarget = Cast<AActor>(*(ObjectVars(VarIdx)));
-	}
-	Super::Activated();
-}
 
 /*
 * ::UpdateOp
@@ -5885,29 +5880,6 @@ void USeqAct_ParticleEventGenerator::DeActivated()
 //==========================
 // USeqAct_Possess interface
 
-/* epic ===============================================
-* ::Activated
-*
-* Build the Pawn Target, then pass off to script handler
-*
-* =====================================================
-*/
-void USeqAct_Possess::Activated()
-{
-	// clear the previous target
-	PawnToPossess = NULL;
-
-	// grab all Object variables
-	TArray<UObject**> ObjectVars;
-	GetObjectVars(ObjectVars,TEXT("Pawn Target"));
-	for (INT VarIdx = 0; VarIdx < ObjectVars.Num(); VarIdx++)
-	{
-		// pick the first one
-		PawnToPossess = Cast<APawn>(*(ObjectVars(VarIdx)));
-		break;
-	}
-	Super::Activated();
-}
 
 #include "UnSequenceActorFactory.inl"
 
@@ -7375,46 +7347,6 @@ void USeqCond_IsSameTeam::Activated()
 	}
 }
 
-/**
- * Checks to see if AI is in combat
- */
-void USeqCond_IsInCombat::Activated()
-{
-	UBOOL bInCombat = FALSE;
-
-	Super::Activated();
-
-	TArray<UObject**> ObjVars;
-	GetObjectVars(ObjVars,TEXT("Players"));
-
-	for( INT Idx = 0; Idx < ObjVars.Num(); Idx++ )
-	{
-		AController *C = Cast<AController>(*(ObjVars(Idx)));
-		if( !C )
-		{
-			APawn *P = Cast<APawn>(*(ObjVars(Idx)));
-			if( P )
-			{
-				C = P->Controller;
-			}
-		}
-
-		if( C && C->eventIsInCombat() )
-		{
-			bInCombat = TRUE;
-			break;
-		}
-	}
-
-	if( bInCombat )
-	{
-		OutputLinks(0).bHasImpulse = TRUE;
-	}
-	else
-	{
-		OutputLinks(1).bHasImpulse = TRUE;
-	}
-}
 
 /**
  * Checks to see if Pawn is alive
@@ -7491,58 +7423,7 @@ void USeqAct_ApplySoundNode::Activated()
 	}
 }
 
-/**
- * Applies new value to all variables attached to "Target" connector, using
- * either the variables attached to "Value" or DefaultValue.
- */
-void USeqAct_SetBool::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
 
-	// read new value
-	UBOOL bValue = 1;
-	TArray<UBOOL*> boolVars;
-	GetBoolVars(boolVars,TEXT("Value"));
-	if (boolVars.Num() > 0)
-	{
-		for (INT Idx = 0; Idx < boolVars.Num(); Idx++)
-		{
-			bValue = bValue && *(boolVars(Idx));
-		}
-	}
-	else
-	{
-		// no attached variables, use default value
-		bValue = DefaultValue;
-	}
-	// and apply the new value
-	boolVars.Empty();
-	GetBoolVars(boolVars,TEXT("Target"));
-	for (INT Idx = 0; Idx < boolVars.Num(); Idx++)
-	{
-		*(boolVars(Idx)) = bValue;
-	}
-}
-
-/**
- * Applies new value to all variables attached to "Target" connector, using
- * either the variables attached to "Value" or DefaultValue.
- */
-void USeqAct_SetObject::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	if (Value == NULL)
-	{
-		Value = DefaultValue;
-	}
-	KISMET_LOG(TEXT("New set Object value: %s"),Value!=NULL?*Value->GetName():TEXT("NULL"));
-	// and apply the new value
-	for( INT Idx = 0; Idx < Targets.Num(); Idx++ )
-	{
-		Targets(Idx) = Value;
-	}
-}
 
 void USeqAct_SetLocation::Activated()
 {
@@ -7742,69 +7623,6 @@ UBOOL USeqEvent_SequenceActivated::CheckActivateSimple()
 	return FALSE;
 }
 
-/**
- * Calculates the average positions of all A Objects, then gets the
- * distance from the average position of all B Objects, and places
- * the results in all the attached Distance floats.
- */
-void USeqAct_GetDistance::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	TArray<UObject**> aObjs, bObjs;
-	GetObjectVars(aObjs,TEXT("A"));
-	GetObjectVars(bObjs,TEXT("B"));
-	if (aObjs.Num() > 0 &&
-		bObjs.Num() > 0)
-	{
-		// get the average position of A
-		FVector avgALoc(0,0,0);
-		INT actorCnt = 0;
-		for (INT Idx = 0; Idx < aObjs.Num(); Idx++)
-		{
-			AActor *testActor = Cast<AActor>(*(aObjs(Idx)));
-			if (testActor != NULL)
-			{
-				if (testActor->IsA(AController::StaticClass()) &&
-					((AController*)testActor)->Pawn != NULL)
-				{
-					// use the pawn instead of the controller
-					testActor = ((AController*)testActor)->Pawn;
-				}
-				avgALoc += testActor->Location;
-				actorCnt++;
-			}
-		}
-		if (actorCnt > 0)
-		{
-			avgALoc /= actorCnt;
-		}
-		// and average position of B
-		FVector avgBLoc(0,0,0);
-		actorCnt = 0;
-		for (INT Idx = 0; Idx < bObjs.Num(); Idx++)
-		{
-			AActor *testActor = Cast<AActor>(*(bObjs(Idx)));
-			if (testActor != NULL)
-			{
-				if (testActor->IsA(AController::StaticClass()) &&
-					((AController*)testActor)->Pawn != NULL)
-				{
-					// use the pawn instead of the controller
-					testActor = ((AController*)testActor)->Pawn;
-				}
-				avgBLoc += testActor->Location;
-				actorCnt++;
-			}
-		}
-		if (actorCnt > 0)
-		{
-			avgBLoc /= actorCnt;
-		}
-		// set the distance
-		Distance = (avgALoc - avgBLoc).Size();
-	}
-}
 
 /** 
  * Takes the magnitude of the velocity of all attached Target Actors and sets the output
@@ -8081,89 +7899,7 @@ void USeqAct_GetProperty::Activated()
 #include "UnSequenceMapChange.inl"
 #endif
 
-UBOOL USeqEvent_SeeDeath::CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest, TArray<INT>* ActivateIndices, UBOOL bPushTop)
-{
-	UBOOL bResult = Super::CheckActivate(InOriginator, InInstigator, bTest, ActivateIndices, bPushTop);
 
-	if( bResult && bEnabled && !bTest )
-	{
-		APawn* Victim = Cast<APawn>(InInstigator);
-		if( Victim )
-		{
-			// see if any victim variables are attached
-			TArray<UObject**> VictimVars;
-			GetObjectVars(VictimVars,TEXT("Victim"));
-			for (INT Idx = 0; Idx < VictimVars.Num(); Idx++)
-			{
-				*(VictimVars(Idx)) = Victim;
-			}
-
-			TArray<UObject**> KillerVars;
-			GetObjectVars(KillerVars,TEXT("Killer"));
-			for (INT Idx = 0; Idx < KillerVars.Num(); Idx++)
-			{
-				if (Victim->LastHitBy != NULL)
-				{
-					*(KillerVars(Idx)) = Victim->LastHitBy->Pawn;
-				}
-				else
-				{
-					*(KillerVars(Idx)) = NULL;
-				}
-			}
-			
-			TArray<UObject**> WitnessVars;
-			GetObjectVars(WitnessVars,TEXT("Witness"));
-			for (INT Idx = 0; Idx < WitnessVars.Num(); Idx++)
-			{
-				*(WitnessVars(Idx)) = InOriginator;
-			}
-		}
-	}
-
-	return bResult;
-}
-
-UBOOL USeqEvent_ProjectileLanded::CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest, TArray<INT>* ActivateIndices, UBOOL bPushTop)
-{
-	UBOOL bResult = Super::CheckActivate(InOriginator, InInstigator, bTest, ActivateIndices, bPushTop);
-
-	if( bResult && bEnabled && !bTest )
-	{
-		AProjectile* Proj = Cast<AProjectile>(InInstigator);
-		if(  Proj &&
-			(MaxDistance <= 0.f || (Proj->Location - Originator->Location).SizeSquared() <= (MaxDistance * MaxDistance)) )
-		{
-			// see if any victim variables are attached
-			TArray<UObject**> ProjVars;
-			GetObjectVars(ProjVars,TEXT("Projectile"));
-			for (INT Idx = 0; Idx < ProjVars.Num(); Idx++)
-			{
-				*(ProjVars(Idx)) = Proj;
-			}
-
-			TArray<UObject**> ShooterVars;
-			GetObjectVars(ShooterVars,TEXT("Shooter"));
-			for (INT Idx = 0; Idx < ShooterVars.Num(); Idx++)
-			{
-				*(ShooterVars(Idx)) = Proj->Instigator;
-			}
-
-			TArray<UObject**> WitnessVars;
-			GetObjectVars(WitnessVars,TEXT("Witness"));
-			for (INT Idx = 0; Idx < WitnessVars.Num(); Idx++)
-			{
-				*(WitnessVars(Idx)) = InOriginator;
-			}
-		}
-		else
-		{
-			bResult = 0;
-		}
-	}
-
-	return bResult;
-}
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
 #include "UnSequenceInventory.inl"
@@ -8560,15 +8296,6 @@ void USeqAct_SetMaterial::PostEditChangeProperty(FPropertyChangedEvent& Property
 	}
 }
 
-void USeqAct_SetMatInstScalarParam::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	if (MatInst != NULL)
-	{
-		MatInst->SetScalarParameterValue(ParamName,ScalarValue);
-	}
-}
 
 /* ==========================================================================================================
 	USeqAct_CameraFade
@@ -8760,41 +8487,7 @@ void USeqAct_CameraLookAt::UpdateObject()
 }
 
 
-void USeqAct_ForceGarbageCollection::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
 
-	// Request garbage collection and replicate request to client.
-	for( AController* C=GetWorldInfo()->ControllerList; C!=NULL; C=C->NextController)
-	{
-		APlayerController* PC = C->GetAPlayerController();
-		if( PC )
-		{
-			PC->eventClientForceGarbageCollection();
-		}
-	}
-}
-
-UBOOL USeqAct_ForceGarbageCollection::UpdateOp(FLOAT DeltaTime)
-{
-	// GWorld::ForceGarbageCollection sets TimeSinceLastPendingKillPurge > TimeBetweenPurgingPendingKillObjects and it is
-	// being reset to 0 when the garbage collection occurs so we know that GC is still pending if the below is true.
-	if( GWorld->TimeSinceLastPendingKillPurge > GEngine->TimeBetweenPurgingPendingKillObjects )
-	{
-		// GC still pending. We're not done yet.
-		return FALSE;
-	}
-	else if( UObject::IsIncrementalPurgePending() )
-	{
-		// GC finished, incremental purge still in progress so we're not done yet.
-		return FALSE;
-	}
-	else
-	{
-		// GC occured and incremental purge finished. We're done.
-		return TRUE;
-	}
-}
 
 /** called when the level that contains this sequence object is being removed/unloaded */
 void USequence::CleanUp()
@@ -8971,74 +8664,6 @@ void USeqAct_PlayCameraAnim::Activated()
 	}
 }
 
-void USeqAct_RandomSwitch::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	// Check for a reset impulse, and re-enable all links if so before handling other input
-	if (InputLinks.Num() > 1 && InputLinks(1).bHasImpulse)
-	{
-		INT AutoDisabledIdx = 0;
-		for(INT Idx=0; Idx<AutoDisabledIndices.Num(); Idx++)
-		{
-			AutoDisabledIdx = AutoDisabledIndices(Idx);
-			// turn it back on for the next iteration
-			OutputLinks(AutoDisabledIdx).bDisabled = FALSE;
-		}
-		AutoDisabledIndices.Empty();
-	}
-
-	// Handle normal gate input
-	if( InputLinks(0).bHasImpulse )
-	{
-		// build a list of enabled links
-		TArray<INT> ValidLinks;
-		for (INT Idx = 0; Idx < OutputLinks.Num(); Idx++)
-		{
-			if (!OutputLinks(Idx).bDisabled && !(OutputLinks(Idx).bDisabledPIE && GIsEditor))
-			{
-				ValidLinks.AddItem(Idx);
-			}
-		}
-
-		// if we're set to loop, and disable links, and we don't have any valid links re-enable any links we've auto-disabled and treat this as a new iteration
-		if(bLooping && bAutoDisableLinks && ValidLinks.Num() < 1)
-		{
-			INT AutoDisabledIdx = 0;
-			for(INT Idx=0; Idx<AutoDisabledIndices.Num(); Idx++)
-			{
-				AutoDisabledIdx = AutoDisabledIndices(Idx);
-				// turn it back on for the next iteration
-				OutputLinks(AutoDisabledIdx).bDisabled = FALSE;
-
-				if (!(OutputLinks(AutoDisabledIdx).bDisabledPIE && GIsEditor))
-				{
-					ValidLinks.AddItem(AutoDisabledIdx);
-				}
-
-			}
-			AutoDisabledIndices.Empty();
-		}
-
-		if (ValidLinks.Num() > 0)
-		{
-			// pick a random link to activate
-			INT OutIdx = ValidLinks(appRand() % ValidLinks.Num());
-			OutputLinks(OutIdx).bHasImpulse = TRUE;
-			if (bAutoDisableLinks)
-			{
-				AutoDisabledIndices.AddItem(OutIdx);
-				OutputLinks(OutIdx).bDisabled = TRUE;
-			}
-			// fill any variables attached
-			for (INT Idx = 0; Idx < Indices.Num(); Idx++)
-			{
-				// offset by 1 for non-programmer friendliness
-				Indices(Idx) = OutIdx + 1;
-			}
-		}
-	}
-}
 
 static APawn* FindPawn(UClass* PawnClass)
 {

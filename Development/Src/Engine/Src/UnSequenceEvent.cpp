@@ -5,6 +5,12 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+IMPLEMENT_CLASS(USeqEvent_AISeeEnemy);
+IMPLEMENT_CLASS(USeqEvent_SeeDeath);
+IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);
+
+#include "UnSequenceGameplayEvents.inl"
+
 IMPLEMENT_CLASS(USeqEvent_ConstraintBroken);
 #if WITH_EDITORONLY_DATA
 #include "UnLinkedObjDrawUtils.h"

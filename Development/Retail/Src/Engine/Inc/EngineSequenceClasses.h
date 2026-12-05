@@ -2882,6 +2882,26 @@ public:
 	void Activated();
 };
 
+class USeqAct_SetMatInstTexParam : public USequenceAction
+{
+public:
+	UMaterialInstanceConstant* MatInst;
+	UTexture* NewTexture;
+	FName ParamName;
+	DECLARE_CLASS(USeqAct_SetMatInstTexParam,USequenceAction,0,Engine)
+	void Activated() override;
+};
+
+class USeqAct_SetMatInstVectorParam : public USequenceAction
+{
+public:
+	UMaterialInstanceConstant* MatInst;
+	FName ParamName;
+	FLinearColor VectorValue;
+	DECLARE_CLASS(USeqAct_SetMatInstVectorParam,USequenceAction,0,Engine)
+	void Activated() override;
+};
+
 class USeqAct_SetMesh : public USequenceAction
 {
 public:

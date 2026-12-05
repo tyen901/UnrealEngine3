@@ -3,6 +3,11 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+IMPLEMENT_CLASS(USeqCond_IsInCombat);
+IMPLEMENT_CLASS(USeqCond_IsLoggedIn);
+
+#include "UnSequenceGameplayConditions.inl"
+
 IMPLEMENT_CLASS(USequenceCondition);
 IMPLEMENT_CLASS(USeqCond_CompareBool);
 IMPLEMENT_CLASS(USeqCond_CompareFloat);
