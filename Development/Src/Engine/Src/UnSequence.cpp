@@ -133,10 +133,14 @@ IMPLEMENT_CLASS(USeqAct_ActivateRemoteEvent);
 IMPLEMENT_CLASS(USeqAct_ProjectileFactory);
 IMPLEMENT_CLASS(USeqAct_AIMoveToActor);
 IMPLEMENT_CLASS(USeqAct_AndGate);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_ApplySoundNode);
+#endif
 IMPLEMENT_CLASS(USeqAct_AttachToEvent);
 IMPLEMENT_CLASS(USeqAct_CameraFade);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_CameraLookAt);
+#endif
 IMPLEMENT_CLASS(USeqAct_CameraShake);
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_ChangeCollision);
@@ -152,16 +156,20 @@ IMPLEMENT_CLASS(USeqAct_FinishSequence);
 IMPLEMENT_CLASS(USeqAct_ForceGarbageCollection);
 IMPLEMENT_CLASS(USeqAct_Gate);
 IMPLEMENT_CLASS(USeqAct_GetDistance);
-#endif
 IMPLEMENT_CLASS(USeqAct_GetProperty);
+#endif
 IMPLEMENT_CLASS(USeqAct_GetVelocity);
 IMPLEMENT_CLASS(USeqAct_GetLocationAndRotation);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_IsInObjectList);
+#endif
 IMPLEMENT_CLASS(USeqAct_Log);
 IMPLEMENT_CLASS(USeqAct_FeatureTest);
 IMPLEMENT_CLASS(USeqAct_ModifyCover);
 IMPLEMENT_CLASS(USeqAct_ModifyHealth);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(USeqAct_ModifyObjectList);
+#endif
 IMPLEMENT_CLASS(USeqAct_AccessObjectList);
 IMPLEMENT_CLASS(USeqAct_PlayCameraAnim)
 IMPLEMENT_CLASS(USeqAct_ParticleEventGenerator);
@@ -184,8 +192,8 @@ IMPLEMENT_CLASS(USeqAct_SetFloat);
 IMPLEMENT_CLASS(USeqAct_SetInt);
 #endif
 IMPLEMENT_CLASS(USeqAct_SetLocation);
-IMPLEMENT_CLASS(USeqAct_SetMaterial);
 #if !UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(USeqAct_SetMaterial);
 IMPLEMENT_CLASS(USeqAct_SetMatInstScalarParam);
 #endif
 IMPLEMENT_CLASS(USeqAct_SetMesh);
@@ -5295,94 +5303,10 @@ void USeqVar_ObjectList::PostEditChangeChainProperty(FPropertyChangedChainEvent&
 //==========================
 // USeqAct_ModifyObjectList
 
-void USeqAct_ModifyObjectList::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-	ActivatedAddRemove();
-	// update count
-	TArray<UObject**> ObjsInList;
-	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
-	ListEntriesCount = ObjsInList.Num();
-}
-
-void USeqAct_ModifyObjectList::ActivatedAddRemove()
-{
-	// check for adding
-	//InputLinks(0)=(LinkDesc="AddObjectToList")
-	if (InputLinks(0).bHasImpulse)
-	{
-		ActivateAddRemove_Helper( 0 );
-	}
-	// InputLinks(1)=(LinkDesc="RemoveObjectFromList")
-	else if (InputLinks(1).bHasImpulse)
-	{
-		ActivateAddRemove_Helper( 1 );
-	}
-	//InputLinks(2)=(LinkDesc="EmptyList")
-	else if (InputLinks(2).bHasImpulse)
-	{
-		ActivateAddRemove_Helper( 2 );
-	}
-}
-
-void USeqAct_ModifyObjectList::ActivateAddRemove_Helper( INT LinkNum )
-{
-
-	// look at all of the variable Links for the List Link
-	for (INT Idx = 0; Idx < VariableLinks.Num(); Idx++)
-	{
-		if ((VariableLinks(Idx).SupportsVariableType(USeqVar_ObjectList::StaticClass()))
-			&& (VariableLinks(Idx).LinkDesc == TEXT("ObjectListVar") ) // hack for now
-			)
-		{
-			// for each List that we are Linked to
-			for (INT LinkIdx = 0; LinkIdx < VariableLinks(Idx).LinkedVariables.Num(); LinkIdx++)
-			{
-				// we know the Object should be an ObjectList.
-				USeqVar_ObjectList* AList = Cast<USeqVar_ObjectList>((VariableLinks(Idx).LinkedVariables(LinkIdx)));
-
-				if( AList != NULL )
-				{
-					// empty case
-					if( 2 == LinkNum )
-					{
-						AList->ObjList.Empty();
-					}
-					else
-					{
-						// get all of the Objects that we want to do something with
-						TArray<UObject**> ObjsList;
-						GetObjectVars(ObjsList, TEXT("ObjectRef"));
-						for( INT ObjIdx = 0; ObjIdx < ObjsList.Num(); ObjIdx++ )
-						{
-							// add case
-							if( 0 == LinkNum )
-							{
-								AList->ObjList.AddUniqueItem( *(ObjsList(ObjIdx)) );
-							}
-							// remove case
-							else if( 1 == LinkNum )
-							{
-								AList->ObjList.RemoveItem( *(ObjsList(ObjIdx)) );
-							}
-						}
-					}
-				} 
-			} 
-		}
-	}
-}
 
 
-void USeqAct_ModifyObjectList::DeActivated()
-{
-	// activate all output impulses
-	for (INT LinkIdx = 0; LinkIdx < OutputLinks.Num(); LinkIdx++)
-	{
-		// fire off the impulse
-		OutputLinks(LinkIdx).ActivateOutputLink();
-	}
-}
+
+
 
 //==========================
 // USeqAct_AccessObjectList
@@ -5450,112 +5374,10 @@ void USeqAct_AccessObjectList::DeActivated()
 // USeqAct_IsInObjectList
 
 
-void USeqAct_IsInObjectList::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	bObjectFound = FALSE;
-	if( TRUE == bCheckForAllObjects )
-	{
-		bObjectFound = this->TestForAllObjectsInList();
-	}
-	else
-	{
-		bObjectFound = this->TestForAnyObjectsInList();
-	}
-}
 
 
-UBOOL USeqAct_IsInObjectList::TestForAllObjectsInList()
-{
-	UBOOL Retval = FALSE; // assume the item is not in the list.  The testing will tell us if this assumption is incorrect
-
-	// get the objects in the list
-	TArray<UObject**> ObjsInList;
-	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
-
-	// get all of the Objects that we want to see if they are in the list
-	TArray<UObject**> ObjsToTestList;
-	GetObjectVars( ObjsToTestList, TEXT("Object(s)ToTest") );
 
 
-	for( INT ObjToTestIdx = 0; ObjToTestIdx < ObjsToTestList.Num(); ObjToTestIdx++ )
-	{
-		UBOOL bWasInList = FALSE;
-
-		for( INT ObjListIdx = 0; ObjListIdx < ObjsInList.Num(); ObjListIdx++ )
-		{
-			// if any are NOT in the list then set retval to false and break
-			if( ( NULL != ObjsToTestList( ObjToTestIdx ) )
-				&& ( NULL != ObjsInList( ObjListIdx ) )
-				&& ( *ObjsToTestList( ObjToTestIdx ) != *ObjsInList( ObjListIdx ) )
-				)
-			{
-				bWasInList = FALSE;
-			}
-			else
-			{
-				// if we find an item in the list then we set a var and break out!
-				bWasInList = TRUE;
-				break;
-			}
-		}
-
-		// if we didn't find any of the objects in the list then we need to break out with a FALSE value to return
-		if( bWasInList == FALSE )
-		{
-			Retval = FALSE;
-			break;
-		}
-		// we found the item in the list so we should try the new ObjToTest and see if it is also in the list
-		else
-		{
-			Retval = TRUE;
-		}
-	}
-
-	return Retval;
-}
-
-UBOOL USeqAct_IsInObjectList::TestForAnyObjectsInList()
-{
-	UBOOL Retval = FALSE; // assume the item is not in the list..  The testing will tell us if this assumption is incorrect
-
-	// get the objects in the list
-	TArray<UObject**> ObjsInList;
-	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
-
-	// get all of the Objects that we want to see if they are in the list
-	TArray<UObject**> ObjsToTestList;
-	GetObjectVars( ObjsToTestList, TEXT("Object(s)ToTest") );
-	for( INT ObjToTestIdx = 0; ObjToTestIdx < ObjsToTestList.Num(); ObjToTestIdx++ )
-	{
-		for( INT ObjListIdx = 0; ObjListIdx < ObjsInList.Num(); ObjListIdx++ )
-		{
-			// if any are in the list set retval and return;
-			if( ( NULL != ObjsToTestList( ObjToTestIdx ) )
-				&& ( NULL != ObjsInList( ObjListIdx ) )
-				&& ( *ObjsToTestList( ObjToTestIdx ) == *ObjsInList( ObjListIdx ) )
-				)
-			{
-				// if it is in the list then just return TRUE as we are testing for ANY
-				Retval = TRUE;
-				return Retval;
-			}
-			else
-			{
-				Retval = FALSE;
-			}
-		}
-	}
-
-	return Retval;
-}
-
-void USeqAct_IsInObjectList::DeActivated()
-{
-	OutputLinks(bObjectFound ? 0 : 1).ActivateOutputLink();
-}
 
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -7391,37 +7213,6 @@ void USeqCond_IsAlive::Activated()
 
 #include "UnSequencePlaySound.inl"
 
-void USeqAct_ApplySoundNode::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	if (PlaySound != NULL &&
-		ApplyNode != NULL)
-	{
-		TArray<UObject**> ObjVars;
-		GetObjectVars(ObjVars,TEXT("Target"));
-		for (INT VarIdx = 0; VarIdx < ObjVars.Num(); VarIdx++)
-		{
-			AActor *target = Cast<AActor>(*(ObjVars(VarIdx)));
-			if (target != NULL)
-			{
-				// find the audio component
-				for (INT compIdx = 0; compIdx < target->Components.Num(); compIdx++)
-				{
-					UAudioComponent *comp = Cast<UAudioComponent>(target->Components(compIdx));
-					if (comp != NULL &&
-						comp->SoundCue == PlaySound)
-					{
-						// steal the first cue
-						//@fixme - this will break amazingly with one node being applied multiple times
-						ApplyNode->ChildNodes.AddItem(comp->CueFirstNode);
-						comp->CueFirstNode = ApplyNode;
-					}
-				}
-			}
-		}
-	}
-}
 
 
 
@@ -7730,166 +7521,7 @@ void USeqAct_GetLocationAndRotation::Activated()
  * of objects.  Automatically handles edge cases like Controller<->Pawn, adding both
  * to the final list.  Returns the number of objects in ObjList.
  */
-static INT GetObjectList(USequenceOp *SrcOp,const TCHAR* Desc,TArray<UObject*> &ObjList)
-{
-	if (SrcOp != NULL)
-	{
-		// grab all variables 
-		TArray<UObject**> ObjVars;
-		SrcOp->GetObjectVars(ObjVars,Desc);
-		for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
-		{
-			UObject *Obj = *(ObjVars(Idx));
-			if (Obj != NULL && !Obj->IsPendingKill())
-			{
-				// add this object to the list
-				ObjList.AddUniqueItem(Obj);
-				// and look for pawn/controller
-				if (Obj->IsA(APawn::StaticClass()))
-				{
-					APawn *Pawn = (APawn*)(Obj);
-					if (Pawn->Controller != NULL && !Pawn->Controller->IsPendingKill())
-					{
-						// add the controller as well
-						ObjList.AddUniqueItem(Pawn->Controller);
-					}
-				}
-				else
-				if (Obj->IsA(AController::StaticClass()))
-				{
-					AController *Controller = (AController*)(Obj);
-					if (Controller->Pawn != NULL && !Controller->Pawn->IsPendingKill())
-					{
-						// add the pawn as well
-						ObjList.AddUniqueItem(Controller->Pawn);
-					}
-				}
-			}
-		}
-	}
-	return ObjList.Num();
-}
 
-void USeqAct_GetProperty::Activated()
-{
-	USequenceOp::Activated(); // Required for triggering Kismet visual debugger breakpoints
-
-	if (PropertyName != NAME_None)
-	{
-		TArray<UObject*> ObjList;
-		GetObjectList(this,TEXT("Target"),ObjList);
-		// if there are actually valid objects attached
-		if (ObjList.Num() > 0)
-		{
-			// grab the list of attached variables to write out to
-			TArray<UObject**> ObjVars;
-			GetObjectVars(ObjVars,TEXT("Object"));
-			TArray<INT*> IntVars;
-			GetIntVars(IntVars,TEXT("Int"));
-			//GetIntVars(IntVars,TEXT("Int"));
-			TArray<FLOAT*> FloatVars;
-			GetFloatVars(FloatVars,TEXT("Float"));
-			TArray<FString*> StringVars;
-			GetStringVars(StringVars,TEXT("String"));
-			TArray<UBOOL*> BoolVars;
-			GetBoolVars(BoolVars,TEXT("Bool"));
-			// look for the property on each object
-			UObject* ObjValue = NULL;
-			INT IntValue = 0;
-			FLOAT FloatValue = 0.f;
-			FString StringValue = TEXT("");
-			UBOOL BoolValue = TRUE;
-			for (INT ObjIdx = 0; ObjIdx < ObjList.Num(); ObjIdx++)
-			{
-				UObject *Obj = ObjList(ObjIdx);
-				UProperty *Property = FindField<UProperty>(Obj->GetClass(),PropertyName);
-				if (Property != NULL)
-				{
-					// check to see if we can write an object
-					if (ObjVars.Num() > 0 && Property->IsA(UObjectProperty::StaticClass()))
-					{
-						Property->CopySingleValue( (&ObjValue), ((BYTE*)Obj + Property->Offset) );
-					}
-					// int...
-					if (IntVars.Num() > 0 && (Property->IsA(UIntProperty::StaticClass()) || Property->IsA(UFloatProperty::StaticClass())))
-					{
-						INT TempIntValue = 0;
-						Property->CopySingleValue( (&TempIntValue), ((BYTE*)Obj + Property->Offset) );
-						IntValue += TempIntValue;
-					}
-					// float...
-					if (FloatVars.Num() > 0)
-					{
-						if (Property->IsA(UFloatProperty::StaticClass()) || Property->IsA(UIntProperty::StaticClass()))
-						{
-							FLOAT TempFloatValue;
-							Property->CopySingleValue( (&TempFloatValue), ((BYTE*)Obj + Property->Offset) );
-							FloatValue += TempFloatValue;
-						}
-						else
-						// check for special cases
-						if (Property->IsA(UStructProperty::StaticClass()))
-						{
-							// vector size
-							UScriptStruct *Struct = ((UStructProperty*)Property)->Struct;
-							if (Struct->GetFName() == NAME_Vector)
-							{
-								FVector Vector = *(FVector*)((BYTE*)Obj + Property->Offset);
-								FloatValue += Vector.Size();
-							}
-						}
-					}
-					// string...
-					if (StringVars.Num() > 0)
-					{
-						if (Property->IsA(UStrProperty::StaticClass()))
-						{
-							FString TempStringValue = TEXT("");
-							Property->CopySingleValue( (&TempStringValue), ((BYTE*)Obj + Property->Offset) );
-							StringValue += TempStringValue;
-						}
-						else
-						{
-							// convert to a string
-							FString PropertyString;
-							Property->ExportText(0, PropertyString, (BYTE*)Obj, (BYTE*)Obj, Obj, PPF_Localized);
-							StringValue += PropertyString;
-						}
-					}
-					// bool...
-					if (BoolVars.Num() > 0 && (Property->IsA(UBoolProperty::StaticClass())))
-					{
-						UBOOL TempBoolValue = FALSE;
-						Property->CopySingleValue( (&TempBoolValue), ((BYTE*)Obj + Property->Offset) );
-						BoolValue = (BoolValue && TempBoolValue);
-					}
-				}
-			}
-			// now write out all the values to attached variables
-			INT Idx;
-			for (Idx = 0; Idx < ObjVars.Num(); Idx++)
-			{
-				*(ObjVars(Idx)) = ObjValue;
-			}
-			for (Idx = 0; Idx < IntVars.Num(); Idx++)
-			{
-				*(IntVars(Idx)) = IntValue;
-			}
-			for (Idx = 0; Idx < FloatVars.Num(); Idx++)
-			{
-				*(FloatVars(Idx)) = FloatValue;
-			}
-			for (Idx = 0; Idx < StringVars.Num(); Idx++)
-			{
-				*(StringVars(Idx)) = StringValue;
-			}
-			for (Idx = 0; Idx < BoolVars.Num(); Idx++)
-			{
-				*(BoolVars(Idx)) = BoolValue;
-			}
-		}
-	}
-}
 
 
 
@@ -8272,29 +7904,6 @@ void USeqEvent_RemoteEvent::UpdateStatus()
 
 // Material Instance actions
 
-void USeqAct_SetMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-
-	// If the SetMaterial targets include a skeletal mesh, mark the material as being used with a skeletal mesh.
-	for(INT TargetIndex = 0;TargetIndex < Targets.Num();TargetIndex++)
-	{
-		ASkeletalMeshActor* SkeletalMeshActor = Cast<ASkeletalMeshActor>(Targets(TargetIndex));
-		if(SkeletalMeshActor)
-		{
-			NewMaterial->CheckMaterialUsage(MATUSAGE_SkeletalMesh);
-
-			// if the skeletal mesh is also using morph targets then set morph target material usage
-			USkeletalMeshComponent* SkelMeshComp = SkeletalMeshActor->SkeletalMeshComponent;
-			if( SkelMeshComp && SkelMeshComp->ActiveMorphs.Num() > 0 )
-			{
-				NewMaterial->CheckMaterialUsage(MATUSAGE_MorphTargets);
-			}
-
-			break;
-		}
-	}
-}
 
 
 /* ==========================================================================================================
@@ -8409,82 +8018,9 @@ void USeqAct_CameraFade::UpdateObject()
 	USeqAct_CameraLookAt
 ========================================================================================================== */
 
-void USeqAct_CameraLookAt::Activated()
-{
-	RemainingTime = TotalTime;
-	if ( TotalTime > 0.0f )
-	{
-		bUsedTimer = TRUE;
-	}
 
-	Super::Activated();
 
-	OutputLinks(0).ActivateOutputLink();
-}
 
-UBOOL USeqAct_CameraLookAt::UpdateOp(FLOAT DeltaTime)
-{
-	if (bUsedTimer)
-	{
-		RemainingTime -= DeltaTime;
-		return RemainingTime <= 0.f;
-	}
-	else
-	{
-		return TRUE;
-	}
-}
-
-void USeqAct_CameraLookAt::DeActivated()
-{
-	if (bUsedTimer)
-	{
-		UINT NumPCsFound = 0;
-
-		// note that it is valid for multiple PCs to be affected here
-		TArray<UObject**>	ObjVars;
-		GetObjectVars(ObjVars,TEXT("Target"));
-
-		for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
-		{
-			UObject *Obj = (*(ObjVars(Idx)));
-
-			if (Obj != NULL)
-			{
-				// if this is a pawn, set the object to be the controller of the pawn
-				if (Obj->IsA(APawn::StaticClass()))
-				{
-					Obj = ((APawn*)Obj)->Controller;
-				}
-
-				if (Obj != NULL && Obj->IsA(APlayerController::StaticClass()))
-				{
-					NumPCsFound++;
-					((APlayerController*)Obj)->eventCameraLookAtFinished(this);
-				}
-			}
-		}
-
-		if (NumPCsFound == 0) 
-		{
-			KISMET_WARN( TEXT("%s could not find a valid APlayerController!"), *GetPathName() );
-		}
-
-		// activate the finished output link
-		OutputLinks(1).ActivateOutputLink();
-	}
-}
-
-void USeqAct_CameraLookAt::UpdateObject()
-{
-	if (ObjInstanceVersion == 3)
-	{
-		// when updating from version 3, propagate bAdjustCamera information to bTurnInPlace.
-		bTurnInPlace = !bAdjustCamera_DEPRECATED;
-	}
-
-	Super::UpdateObject();
-}
 
 
 

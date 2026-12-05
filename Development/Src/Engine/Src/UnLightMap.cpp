@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EngineMeshClasses.h"
+#if UE3_RETAIL_TD
+#include "RetailTextureMip.h"
+#endif
 
 FLightmassDebugOptions GLightmassDebugOptions;
 
@@ -317,6 +320,7 @@ struct FLightMapAllocation
 	UBOOL bInstancedStaticMesh;
 };
 
+#if !UE3_RETAIL_TD
 /** Wrapper class to keep track of an async DXT-compression task */
 struct FLightMapAsyncTask
 {
@@ -353,11 +357,14 @@ struct FLightMapAsyncTask
 	INT MipIndex;
 };
 
+#endif
+
 /**
  * A light-map texture which has been partially allocated, but not yet encoded.
  */
 struct FLightMapPendingTexture : public FTextureLayout
 {
+#if !UE3_RETAIL_TD
 	/** All mip-compression tasks: One task per mip-level, for each texture. */
 	static TArray<FLightMapAsyncTask*>	TotalAsyncTasks;
 	/** Pending PVRTC compression tasks */
@@ -371,27 +378,16 @@ struct FLightMapPendingTexture : public FTextureLayout
 	 */
 	static void							FinishCompletedTasks( INT NumUnfinishedTasksAllowed );
 
-	/** Helper class to keep track of the asynchronous tasks for the 4 lightmap textures. */
+#endif
+
 	struct FCoefficientTexture
 	{
-		/** Constructor */
-		FCoefficientTexture()
-		:	NumCompletedAsyncTasks(0)
-		,	Texture(NULL)
-		{
-		}
-
-		/** Destructor */
-		~FCoefficientTexture()
-		{
-        }
-
-		/** Owning container for the compression tasks for all mip-levels of a texture.	*/
-		TIndirectArray<FLightMapAsyncTask>	MipTasks;
-		/** Number of compression tasks that has completed so far.						*/
-		INT							NumCompletedAsyncTasks;
+#if !UE3_RETAIL_TD
+		TIndirectArray<FLightMapAsyncTask> MipTasks;
+		INT NumCompletedAsyncTasks = 0;
+#endif
 		/** The lightmap texture.														*/
-		ULightMapTexture2D*			Texture;
+		ULightMapTexture2D* Texture = NULL;
 		/** The source data that is being compressed by the asynchronous tasks.			*/
 		TArray< TArray<FColor> >	MipData;
 	};
@@ -431,6 +427,8 @@ struct FLightMapPendingTexture : public FTextureLayout
 	 */
 	void StartEncoding();
 
+#if !UE3_RETAIL_TD
+
 	/**
 	 * Creates and starts a new asynchronous compression task.
 	 * If there are too currently on-going tasks, block until enough of them has finished.
@@ -460,6 +458,7 @@ struct FLightMapPendingTexture : public FTextureLayout
 	 * @param CoefficientIndex	Texture coefficient index, identifying the specific texture with this FLightMapPendingTexture.
 	 */
 	void FinishEncoding( UINT CoefficientIndex );
+#endif
 
 	/**
 	 * Finds a free area in the texture large enough to contain a surface with the given size.
@@ -478,9 +477,12 @@ struct FLightMapPendingTexture : public FTextureLayout
 	UBOOL AddElement(FLightMapAllocation& Allocation, const UBOOL bForceIntoThisTexture = FALSE );
 
 private:
+#if !UE3_RETAIL_TD
 	FName GetLightmapName(INT TextureIndex, INT CoefficientIndex);
+#endif
 };
 
+#if !UE3_RETAIL_TD
 /** All mip-compression tasks: One task per mip-level, for each texture. */
 TArray<FLightMapAsyncTask*>	FLightMapPendingTexture::TotalAsyncTasks;
 
@@ -656,6 +658,7 @@ void FLightMapPendingTexture::FinishEncoding( UINT CoefficientIndex )
 	// Update the texture resource.
 	Texture2D->UpdateResource();
 }
+#endif
 
 /** Whether to try to pack procbuilding lightmaps/shadowmaps into the same texture. */
 UBOOL GGroupComponentLightmaps = TRUE;
@@ -676,6 +679,20 @@ UBOOL GGroupComponentLightmaps = TRUE;
  */
 UBOOL FLightMapPendingTexture::AddElement(FLightMapAllocation& Allocation, UBOOL bForceIntoThisTexture )
 {
+#if UE3_RETAIL_TD
+	if (Outer != Allocation.Outer)
+	{
+		return FALSE;
+	}
+	UINT BaseX, BaseY;
+	if (!FTextureLayout::AddElement(BaseX, BaseY, Allocation.TotalSizeX, Allocation.TotalSizeY))
+	{
+		return FALSE;
+	}
+	Allocation.OffsetX = BaseX;
+	Allocation.OffsetY = BaseY;
+	return TRUE;
+#else
 	if( !bForceIntoThisTexture )
 	{
 		// Don't pack lightmaps from different packages into the same texture.
@@ -826,6 +843,7 @@ UBOOL FLightMapPendingTexture::AddElement(FLightMapAllocation& Allocation, UBOOL
 	}
 
 	return TRUE;
+#endif
 }
 
 /** Whether to color each lightmap texture with a different (random) color. */
@@ -859,12 +877,22 @@ void FLightMapPendingTexture::StartEncoding()
 
 		// Create the light-map texture for this coefficient.
 		FCoefficientTexture& CoefficientTexture = Textures[CoefficientIndex];
+#if UE3_RETAIL_TD
+		ULightMapTexture2D* Texture = new(Outer) ULightMapTexture2D;
+#else
 		ULightMapTexture2D* Texture = new(Outer, GetLightmapName(GLightmapCounter, CoefficientIndex)) ULightMapTexture2D;
+#endif
 		CoefficientTexture.Texture = Texture;
 		Texture->SizeX		= GetSizeX();
 		Texture->SizeY		= GetSizeY();
-		Texture->Filter		= GUseBilinearLightmaps ? TF_Linear : TF_Nearest;
-		Texture->Format		= GAllowLightmapCompression ? PF_DXT1 : PF_A8R8G8B8;
+#if UE3_RETAIL_TD
+		Texture->TurtleSizeX = GetSizeX();
+		Texture->TurtleSizeY = GetSizeY();
+		Texture->Format = PF_DXT1;
+#else
+		Texture->Filter = GUseBilinearLightmaps ? TF_Linear : TF_Nearest;
+		Texture->Format = GAllowLightmapCompression ? PF_DXT1 : PF_A8R8G8B8;
+#endif
 #if UE3_RETAIL_NATIVE_LOOKUP
 		Texture->LODGroup	= TEXTUREGROUP_LightAndShadowMap;
 #else
@@ -874,17 +902,30 @@ void FLightMapPendingTexture::StartEncoding()
 		Texture->GenerateTextureFileCacheGUID(TRUE);
 #endif
 
-		UINT MaxNumMips = Max(appCeilLogTwo(Texture->SizeX),appCeilLogTwo(Texture->SizeY)) + 1;
-		UINT NumMips = 1;
-		if (GAllowLightmapCompression)
+		const UINT MaxNumMips = Max(appCeilLogTwo(Texture->SizeX),appCeilLogTwo(Texture->SizeY)) + 1;
+#if UE3_RETAIL_TD
+		const UINT NumMips = MaxNumMips;
+		if (GWorld->bUseTurtleLighting)
 		{
-			NumMips = MaxNumMips;
+			Texture->SizeX = Texture->SizeY = 1;
+			Texture->Format = PF_A8R8G8B8;
+			Texture->CompressionNoAlpha = TRUE;
+			Texture->CompressionNone = FALSE;
+			for (INT Index = 0; Index < Allocations.Num(); ++Index)
+			{
+				FLightMapAllocation& Allocation = *Allocations(Index);
+				Allocation.LightMap->Textures[CoefficientIndex] = Texture;
+				const FLOAT* Scale = Allocation.Scale[CoefficientIndex];
+				Allocation.LightMap->ScaleVectors[CoefficientIndex] = FVector4(Scale[0], Scale[1], Scale[2], 1.f);
+			}
+			const FColor White(255, 255, 255, 255);
+			UE3::RetailTextureCompression::StoreTextureMip(*Texture, 1, 1, &White, sizeof(White));
+			Texture->UpdateResource();
+			continue;
 		}
-		else
-		{
-			//@todo. Fix this case. When not compressing light maps, there is no lower mip data!
-			// This is due to the compression code actually generating the mips.
-		}
+#else
+		const UINT NumMips = GAllowLightmapCompression ? MaxNumMips : 1;
+#endif
 
 		// Create the uncompressed top mip-level.
 		TArray<FColor>* TopMipData = new(CoefficientTexture.MipData) TArray<FColor>();
@@ -903,8 +944,9 @@ void FLightMapPendingTexture::StartEncoding()
 				1.0f
 				);
 
-			// Skip encoding of this texture if we were asked not to bother
-			if( !Allocation->bSkipEncoding )
+#if !UE3_RETAIL_TD
+			if (!Allocation->bSkipEncoding)
+#endif
 			{
 			    TextureRect.Min.X = Min<INT>( TextureRect.Min.X, Allocation->OffsetX );
 			    TextureRect.Min.Y = Min<INT>( TextureRect.Min.Y, Allocation->OffsetY );
@@ -983,6 +1025,7 @@ void FLightMapPendingTexture::StartEncoding()
 		GNumLightmapTotalTexelsNonPow2 += TextureRect.Width() * TextureRect.Height();
 		GNumLightmapTextures++;
 
+#if !UE3_RETAIL_TD
 		// for simple lightmaps, copy the top level into source art
 		if (CoefficientIndex == SIMPLE_LIGHTMAP_COEF_INDEX)
 		{
@@ -999,6 +1042,8 @@ void FLightMapPendingTexture::StartEncoding()
 			CoefficientTexture.Texture->OriginalSizeY = GetSizeY();
 #endif
 		}
+
+#endif
 
 		for(UINT MipIndex = 1; MipIndex < NumMips; MipIndex++)
 		{
@@ -1106,14 +1151,23 @@ void FLightMapPendingTexture::StartEncoding()
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		CoefficientTexture.MipTasks.Reserve( CoefficientTexture.MipData.Num() );
+#endif
 		for(INT MipIndex = 0; MipIndex < CoefficientTexture.MipData.Num(); MipIndex++)
 		{
 			UINT MipSizeX = Max(GPixelFormats[Texture->Format].BlockSizeX,Texture->SizeX >> MipIndex);
 			UINT MipSizeY = Max(GPixelFormats[Texture->Format].BlockSizeY,Texture->SizeY >> MipIndex);
-			EPixelFormat PixelFormat = GAllowLightmapCompression ? PF_DXT1 : PF_A8R8G8B8;
-			AddCompressionTask( CoefficientIndex, MipIndex, PixelFormat, MipSizeX, MipSizeY );
+#if UE3_RETAIL_TD
+			UE3::RetailTextureCompression::EncodeTextureMip(*Texture, CoefficientTexture.MipData(MipIndex).GetData(), MipSizeX, MipSizeY, PF_DXT1);
+#else
+			AddCompressionTask(CoefficientIndex, MipIndex, Texture->Format, MipSizeX, MipSizeY);
+#endif
 		}
+#if UE3_RETAIL_TD
+		Texture->UpdateResource();
+		CoefficientTexture.MipData.Empty();
+#endif
 	}
 
 	for(INT AllocationIndex = 0; AllocationIndex < Allocations.Num(); AllocationIndex++)
@@ -1122,6 +1176,7 @@ void FLightMapPendingTexture::StartEncoding()
 
 		INT PaddedSizeX = Allocation->TotalSizeX;
 		INT PaddedSizeY = Allocation->TotalSizeY;
+#if !UE3_RETAIL_TD
 		INT BaseX = Allocation->OffsetX - Allocation->MappedRect.Min.X;
 		INT BaseY = Allocation->OffsetY - Allocation->MappedRect.Min.Y;
 #if !CONSOLE
@@ -1135,11 +1190,16 @@ void FLightMapPendingTexture::StartEncoding()
 				BaseY += 1;
 			}
 		}
-#endif	//#if !CONSOLE
+#endif
+#endif
 		
 		// Calculate the coordinate scale/biases this light-map.
 		FVector2D Scale((FLOAT)PaddedSizeX / (FLOAT)GetSizeX(), (FLOAT)PaddedSizeY / (FLOAT)GetSizeY());
+#if UE3_RETAIL_TD
+		FVector2D Bias((Allocation->OffsetX + 0.5f) / GetSizeX(), (Allocation->OffsetY + 0.5f) / GetSizeY());
+#else
 		FVector2D Bias((FLOAT)BaseX / (FLOAT)GetSizeX(), (FLOAT)BaseY / (FLOAT)GetSizeY());
+#endif
 
 		// let the lightmap finish up after being encoded, setting the scale/bias, and returning if it can be deleted
 		check( Allocation->LightMap );
@@ -1150,6 +1210,7 @@ void FLightMapPendingTexture::StartEncoding()
 	}
 }
 
+#if !UE3_RETAIL_TD
 FName FLightMapPendingTexture::GetLightmapName(INT TextureIndex, INT CoefficientIndex)
 {
 	check(CoefficientIndex >= 0 && CoefficientIndex < NUM_STORED_LIGHTMAP_COEF);
@@ -1181,6 +1242,7 @@ FName FLightMapPendingTexture::GetLightmapName(INT TextureIndex, INT Coefficient
 	while (ExistingObject != NULL);
 	return FName(*PotentialName);
 }
+#endif
 
 /** The light-maps which have not yet been encoded into textures. */
 static TIndirectArray<FLightMapAllocation> PendingLightMaps;
@@ -1560,10 +1622,12 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 			FLightMapAllocation& Allocation = PendingLightMaps(LightMapIndex);
 			FLightMapPendingTexture* Texture = NULL;
 
+#if !UE3_RETAIL_TD
 			if ( GAllowLightmapCropping )
 			{
 				CropUnmappedTexels( Allocation.RawData, Allocation.TotalSizeX, Allocation.TotalSizeY, Allocation.MappedRect );
 			}
+#endif
 
 			// Find an existing texture which the light-map can be stored in.
 			INT FoundIndex = -1;
@@ -1585,6 +1649,7 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 				INT NewTextureSizeX = PackedLightAndShadowMapTextureSize;
 				INT NewTextureSizeY = PackedLightAndShadowMapTextureSize;
 
+#if !UE3_RETAIL_TD
 				// Calculate best texture size based on LightMapWidth and InstanceCount.
 				if (Allocation.bInstancedStaticMesh)
 				{
@@ -1606,6 +1671,7 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 					}
 				}
 
+#endif
 				if(Allocation.MappedRect.Width() > NewTextureSizeX || Allocation.MappedRect.Height() > NewTextureSizeY)
 				{
 					NewTextureSizeX = appRoundUpToPowerOfTwo(Allocation.MappedRect.Width());
@@ -1637,12 +1703,14 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 		}
 
 
+#if !UE3_RETAIL_TD
 		if( GRepackLightAndShadowMapTextures )
 		{
 			// Optimize light map size by attempting to repack all light map textures at a smaller resolution.  In
 			// general, this results in fewer rectangular light map textures and more-tightly packed square textures.
 			RepackLightMapTextures( PendingTextures, PackedLightAndShadowMapTextureSize );
 		}
+#endif
 
 
 		// Encode all the pending textures.
@@ -1654,11 +1722,15 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 			}
 			FLightMapPendingTexture* PendingTexture = PendingTextures(TextureIndex);
 			PendingTexture->StartEncoding();
+#if UE3_RETAIL_TD
+			delete PendingTexture;
+#endif
 		}
 
 		PendingTextures.Empty();
 		PendingLightMaps.Empty();
 
+#if !UE3_RETAIL_TD
 		if ( bForceCompletion )
 		{
 			// Block until there are 0 unfinished tasks, making sure all compression has completed.
@@ -1667,6 +1739,7 @@ void FLightMap2D::EncodeTextures( UBOOL bLightingSuccessful, UBOOL bForceComplet
 			// Compress any texture to PVRTC if needed.
 			FLightMapPendingTexture::PVRTCCompressor.CompressTextures();
 		}
+#endif
 	
 		
 		// End the encoding lighmaps slow task

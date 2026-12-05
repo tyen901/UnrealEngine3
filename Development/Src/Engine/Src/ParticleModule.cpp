@@ -905,3 +905,16 @@ UClass* StaticClassParticleModuleTypeDataBase()
 }
 }
 #endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UParticleModuleUberBase) == 0x60);
+static_assert(sizeof(UParticleModuleUberLTISIVCL) == 0x108);
+static_assert(sizeof(UParticleModuleUberLTISIVCLIL) == 0x124);
+static_assert(sizeof(UParticleModuleUberLTISIVCLILIRSSBLIRR) == 0x17c);
+static_assert(sizeof(UParticleModuleUberRainDrops) == 0xe8);
+static_assert(sizeof(UParticleModuleUberRainImpacts) == 0x180);
+static_assert(sizeof(UParticleModuleUberRainSplashA) == 0x10c);
+static_assert(sizeof(UParticleModuleUberRainSplashB) == 0x10c);
+IMPLEMENT_CLASS(UParticleModuleUberBase);
+#include "ParticleModules_Uber.inl"
+#endif

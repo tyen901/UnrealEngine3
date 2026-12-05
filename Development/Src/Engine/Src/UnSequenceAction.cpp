@@ -1,6 +1,8 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
 #include "EngineMaterialClasses.h"
+#include "EngineAnimClasses.h"
+#include "EngineSoundClasses.h"
 
 IMPLEMENT_CLASS(USequenceAction);
 IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
@@ -19,6 +21,13 @@ IMPLEMENT_CLASS(USeqAct_ChangeCollision);
 IMPLEMENT_CLASS(USeqAct_Switch);
 IMPLEMENT_CLASS(USeqAct_RandomSwitch);
 IMPLEMENT_CLASS(USeqAct_ForceGarbageCollection);
+
+IMPLEMENT_CLASS(USeqAct_ApplySoundNode);
+IMPLEMENT_CLASS(USeqAct_GetProperty);
+IMPLEMENT_CLASS(USeqAct_SetMaterial);
+IMPLEMENT_CLASS(USeqAct_CameraLookAt);
+IMPLEMENT_CLASS(USeqAct_IsInObjectList);
+IMPLEMENT_CLASS(USeqAct_ModifyObjectList);
 
 #include "UnSequenceGameplayActions.inl"
 

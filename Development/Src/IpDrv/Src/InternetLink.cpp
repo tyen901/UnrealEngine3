@@ -196,6 +196,7 @@ void FUdpLink::Poll()
 	AInternetLink implementation.
 -----------------------------------------------------------------------------*/
 
+#if !defined(UE3_RETAIL_TD)
 IMPLEMENT_CLASS(AInternetLink);
 
 //
@@ -366,5 +367,7 @@ void AInternetLink::GetLocalIP(FIpAddr& Arg)
 	GSocketSubsystem->GetLocalHostAddr( *GLog, LocalAddr );
 	Arg = LocalAddr.GetAddress();
 }
+
+#endif
 
 #endif	//#if WITH_UE3_NETWORKING

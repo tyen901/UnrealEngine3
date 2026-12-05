@@ -7,6 +7,7 @@
 
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailTextureMip.h"
 namespace
 {
 	constexpr FLOAT TextureGamma = 2.2f;
@@ -138,16 +139,7 @@ namespace
 		TArray<FColor> Generated;
 		for (;;)
 		{
-			TArray<BYTE> Encoded;
-			UE3::RetailTextureCompression::EncodeDxtMip(Pixels, Width, Height, TargetFormat, Encoded);
-			check(Encoded.Num() == CalculateImageBytes(Align(Width, DxtBlockSize), Align(Height, DxtBlockSize), 0, TargetFormat));
-
-			FTexture2DMipMap& Mip = *new(Texture.Mips) FTexture2DMipMap;
-			Mip.SizeX = Max(DxtBlockSize, Width);
-			Mip.SizeY = Max(DxtBlockSize, Height);
-			Mip.Data.Lock(LOCK_READ_WRITE);
-			appMemcpy(Mip.Data.Realloc(Encoded.Num()), Encoded.GetData(), Encoded.Num());
-			Mip.Data.Unlock();
+			UE3::RetailTextureCompression::EncodeTextureMip(Texture, Pixels, Width, Height, TargetFormat);
 
 			if (Width == 1 && Height == 1)
 			{

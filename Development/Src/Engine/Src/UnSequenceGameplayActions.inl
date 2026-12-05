@@ -225,3 +225,443 @@ void USeqAct_SetMatInstVectorParam::Activated()
 	}
 }
 #endif
+
+void USeqAct_ApplySoundNode::Activated()
+{
+	USequenceOp::Activated();
+
+	if (PlaySound != NULL &&
+		ApplyNode != NULL)
+	{
+		TArray<UObject**> ObjVars;
+		GetObjectVars(ObjVars,TEXT("Target"));
+		for (INT VarIdx = 0; VarIdx < ObjVars.Num(); VarIdx++)
+		{
+			AActor *target = Cast<AActor>(*(ObjVars(VarIdx)));
+			if (target != NULL)
+			{
+				for (INT compIdx = 0; compIdx < target->Components.Num(); compIdx++)
+				{
+					UAudioComponent *comp = Cast<UAudioComponent>(target->Components(compIdx));
+					if (comp != NULL &&
+						comp->SoundCue == PlaySound)
+					{
+						ApplyNode->ChildNodes.AddItem(comp->CueFirstNode);
+						comp->CueFirstNode = ApplyNode;
+					}
+				}
+			}
+		}
+	}
+}
+
+static INT GetObjectList(USequenceOp *SrcOp,const TCHAR* Desc,TArray<UObject*> &ObjList)
+{
+	if (SrcOp != NULL)
+	{
+		TArray<UObject**> ObjVars;
+		SrcOp->GetObjectVars(ObjVars,Desc);
+		for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
+		{
+			UObject *Obj = *(ObjVars(Idx));
+			if (Obj != NULL && !Obj->IsPendingKill())
+			{
+				ObjList.AddUniqueItem(Obj);
+				if (Obj->IsA(APawn::StaticClass()))
+				{
+					APawn *Pawn = (APawn*)(Obj);
+					if (Pawn->Controller != NULL && !Pawn->Controller->IsPendingKill())
+					{
+						ObjList.AddUniqueItem(Pawn->Controller);
+					}
+				}
+				else
+				if (Obj->IsA(AController::StaticClass()))
+				{
+					AController *Controller = (AController*)(Obj);
+					if (Controller->Pawn != NULL && !Controller->Pawn->IsPendingKill())
+					{
+						ObjList.AddUniqueItem(Controller->Pawn);
+					}
+				}
+			}
+		}
+	}
+	return ObjList.Num();
+}
+
+void USeqAct_GetProperty::Activated()
+{
+	USequenceOp::Activated();
+
+	if (PropertyName != NAME_None)
+	{
+		TArray<UObject*> ObjList;
+		GetObjectList(this,TEXT("Target"),ObjList);
+		if (ObjList.Num() > 0)
+		{
+			TArray<UObject**> ObjVars;
+			GetObjectVars(ObjVars,TEXT("Object"));
+			TArray<INT*> IntVars;
+			GetIntVars(IntVars,TEXT("Int"));
+			TArray<FLOAT*> FloatVars;
+			GetFloatVars(FloatVars,TEXT("Float"));
+			TArray<FString*> StringVars;
+			GetStringVars(StringVars,TEXT("String"));
+			TArray<UBOOL*> BoolVars;
+			GetBoolVars(BoolVars,TEXT("Bool"));
+			UObject* ObjValue = NULL;
+			INT IntValue = 0;
+			FLOAT FloatValue = 0.f;
+			FString StringValue = TEXT("");
+			UBOOL BoolValue = TRUE;
+			for (INT ObjIdx = 0; ObjIdx < ObjList.Num(); ObjIdx++)
+			{
+				UObject *Obj = ObjList(ObjIdx);
+				UProperty *Property = FindField<UProperty>(Obj->GetClass(),PropertyName);
+				if (Property != NULL)
+				{
+					if (ObjVars.Num() > 0 && Property->IsA(UObjectProperty::StaticClass()))
+					{
+						Property->CopySingleValue( (&ObjValue), ((BYTE*)Obj + Property->Offset) );
+					}
+					if (IntVars.Num() > 0 && (Property->IsA(UIntProperty::StaticClass()) || Property->IsA(UFloatProperty::StaticClass())))
+					{
+						INT TempIntValue = 0;
+						Property->CopySingleValue( (&TempIntValue), ((BYTE*)Obj + Property->Offset) );
+						IntValue += TempIntValue;
+					}
+					if (FloatVars.Num() > 0)
+					{
+						if (Property->IsA(UFloatProperty::StaticClass()) || Property->IsA(UIntProperty::StaticClass()))
+						{
+							FLOAT TempFloatValue;
+							Property->CopySingleValue( (&TempFloatValue), ((BYTE*)Obj + Property->Offset) );
+							FloatValue += TempFloatValue;
+						}
+						else
+						if (Property->IsA(UStructProperty::StaticClass()))
+						{
+							UScriptStruct *Struct = ((UStructProperty*)Property)->Struct;
+							if (Struct->GetFName() == NAME_Vector)
+							{
+								FVector Vector = *(FVector*)((BYTE*)Obj + Property->Offset);
+								FloatValue += Vector.Size();
+							}
+						}
+					}
+					if (StringVars.Num() > 0)
+					{
+						if (Property->IsA(UStrProperty::StaticClass()))
+						{
+							FString TempStringValue = TEXT("");
+							Property->CopySingleValue( (&TempStringValue), ((BYTE*)Obj + Property->Offset) );
+							StringValue += TempStringValue;
+						}
+						else
+						{
+							FString PropertyString;
+							Property->ExportText(0, PropertyString, (BYTE*)Obj, (BYTE*)Obj, Obj, PPF_Localized);
+							StringValue += PropertyString;
+						}
+					}
+					if (BoolVars.Num() > 0 && (Property->IsA(UBoolProperty::StaticClass())))
+					{
+						UBOOL TempBoolValue = FALSE;
+						Property->CopySingleValue( (&TempBoolValue), ((BYTE*)Obj + Property->Offset) );
+						BoolValue = (BoolValue && TempBoolValue);
+					}
+				}
+			}
+			INT Idx;
+			for (Idx = 0; Idx < ObjVars.Num(); Idx++)
+			{
+				*(ObjVars(Idx)) = ObjValue;
+			}
+			for (Idx = 0; Idx < IntVars.Num(); Idx++)
+			{
+				*(IntVars(Idx)) = IntValue;
+			}
+			for (Idx = 0; Idx < FloatVars.Num(); Idx++)
+			{
+				*(FloatVars(Idx)) = FloatValue;
+			}
+			for (Idx = 0; Idx < StringVars.Num(); Idx++)
+			{
+				*(StringVars(Idx)) = StringValue;
+			}
+			for (Idx = 0; Idx < BoolVars.Num(); Idx++)
+			{
+				*(BoolVars(Idx)) = BoolValue;
+			}
+		}
+	}
+}
+
+void USeqAct_SetMaterial::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+
+	for(INT TargetIndex = 0;TargetIndex < Targets.Num();TargetIndex++)
+	{
+		ASkeletalMeshActor* SkeletalMeshActor = Cast<ASkeletalMeshActor>(Targets(TargetIndex));
+		if(SkeletalMeshActor)
+		{
+			NewMaterial->CheckMaterialUsage(MATUSAGE_SkeletalMesh);
+
+			USkeletalMeshComponent* SkelMeshComp = SkeletalMeshActor->SkeletalMeshComponent;
+			if( SkelMeshComp && SkelMeshComp->ActiveMorphs.Num() > 0 )
+			{
+				NewMaterial->CheckMaterialUsage(MATUSAGE_MorphTargets);
+			}
+
+			break;
+		}
+	}
+}
+
+void USeqAct_CameraLookAt::Activated()
+{
+	RemainingTime = TotalTime;
+	if ( TotalTime > 0.0f )
+	{
+		bUsedTimer = TRUE;
+	}
+
+	Super::Activated();
+
+	OutputLinks(0).ActivateOutputLink();
+}
+
+UBOOL USeqAct_CameraLookAt::UpdateOp(FLOAT DeltaTime)
+{
+	if (bUsedTimer)
+	{
+		RemainingTime -= DeltaTime;
+		return RemainingTime <= 0.f;
+	}
+	else
+	{
+		return TRUE;
+	}
+}
+
+void USeqAct_CameraLookAt::DeActivated()
+{
+	if (bUsedTimer)
+	{
+		UINT NumPCsFound = 0;
+
+		TArray<UObject**>	ObjVars;
+		GetObjectVars(ObjVars,TEXT("Target"));
+
+		for (INT Idx = 0; Idx < ObjVars.Num(); Idx++)
+		{
+			UObject *Obj = (*(ObjVars(Idx)));
+
+			if (Obj != NULL)
+			{
+				if (Obj->IsA(APawn::StaticClass()))
+				{
+					Obj = ((APawn*)Obj)->Controller;
+				}
+
+				if (Obj != NULL && Obj->IsA(APlayerController::StaticClass()))
+				{
+					NumPCsFound++;
+					((APlayerController*)Obj)->eventCameraLookAtFinished(this);
+				}
+			}
+		}
+
+		if (NumPCsFound == 0)
+		{
+
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			KISMET_WARN( TEXT("%s could not find a valid APlayerController!"), *GetPathName() );
+#endif
+		}
+
+		OutputLinks(1).ActivateOutputLink();
+	}
+}
+
+void USeqAct_CameraLookAt::UpdateObject()
+{
+	if (ObjInstanceVersion == 3)
+	{
+		bTurnInPlace = !bAdjustCamera_DEPRECATED;
+	}
+
+	Super::UpdateObject();
+}
+
+void USeqAct_IsInObjectList::Activated()
+{
+	USequenceOp::Activated();
+
+	bObjectFound = FALSE;
+	if( TRUE == bCheckForAllObjects )
+	{
+		bObjectFound = this->TestForAllObjectsInList();
+	}
+	else
+	{
+		bObjectFound = this->TestForAnyObjectsInList();
+	}
+}
+
+UBOOL USeqAct_IsInObjectList::TestForAllObjectsInList()
+{
+	UBOOL Retval = FALSE;
+
+	TArray<UObject**> ObjsInList;
+	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
+
+	TArray<UObject**> ObjsToTestList;
+	GetObjectVars( ObjsToTestList, TEXT("Object(s)ToTest") );
+
+
+	for( INT ObjToTestIdx = 0; ObjToTestIdx < ObjsToTestList.Num(); ObjToTestIdx++ )
+	{
+		UBOOL bWasInList = FALSE;
+
+		for( INT ObjListIdx = 0; ObjListIdx < ObjsInList.Num(); ObjListIdx++ )
+		{
+			if( ( NULL != ObjsToTestList( ObjToTestIdx ) )
+				&& ( NULL != ObjsInList( ObjListIdx ) )
+				&& ( *ObjsToTestList( ObjToTestIdx ) != *ObjsInList( ObjListIdx ) )
+				)
+			{
+				bWasInList = FALSE;
+			}
+			else
+			{
+				bWasInList = TRUE;
+				break;
+			}
+		}
+
+		if( bWasInList == FALSE )
+		{
+			Retval = FALSE;
+			break;
+		}
+		else
+		{
+			Retval = TRUE;
+		}
+	}
+
+	return Retval;
+}
+
+UBOOL USeqAct_IsInObjectList::TestForAnyObjectsInList()
+{
+	UBOOL Retval = FALSE;
+
+	TArray<UObject**> ObjsInList;
+	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
+
+	TArray<UObject**> ObjsToTestList;
+	GetObjectVars( ObjsToTestList, TEXT("Object(s)ToTest") );
+	for( INT ObjToTestIdx = 0; ObjToTestIdx < ObjsToTestList.Num(); ObjToTestIdx++ )
+	{
+		for( INT ObjListIdx = 0; ObjListIdx < ObjsInList.Num(); ObjListIdx++ )
+		{
+			if( ( NULL != ObjsToTestList( ObjToTestIdx ) )
+				&& ( NULL != ObjsInList( ObjListIdx ) )
+				&& ( *ObjsToTestList( ObjToTestIdx ) == *ObjsInList( ObjListIdx ) )
+				)
+			{
+				Retval = TRUE;
+				return Retval;
+			}
+			else
+			{
+				Retval = FALSE;
+			}
+		}
+	}
+
+	return Retval;
+}
+
+void USeqAct_IsInObjectList::DeActivated()
+{
+	OutputLinks(bObjectFound ? 0 : 1).ActivateOutputLink();
+}
+
+void USeqAct_ModifyObjectList::Activated()
+{
+	USequenceOp::Activated();
+	ActivatedAddRemove();
+	TArray<UObject**> ObjsInList;
+	GetObjectVars( ObjsInList, TEXT("ObjectListVar") );
+	ListEntriesCount = ObjsInList.Num();
+}
+
+void USeqAct_ModifyObjectList::ActivatedAddRemove()
+{
+	if (InputLinks(0).bHasImpulse)
+	{
+		ActivateAddRemove_Helper( 0 );
+	}
+	else if (InputLinks(1).bHasImpulse)
+	{
+		ActivateAddRemove_Helper( 1 );
+	}
+	else if (InputLinks(2).bHasImpulse)
+	{
+		ActivateAddRemove_Helper( 2 );
+	}
+}
+
+void USeqAct_ModifyObjectList::ActivateAddRemove_Helper( INT LinkNum )
+{
+
+	for (INT Idx = 0; Idx < VariableLinks.Num(); Idx++)
+	{
+		if ((VariableLinks(Idx).SupportsVariableType(USeqVar_ObjectList::StaticClass()))
+			&& (VariableLinks(Idx).LinkDesc == TEXT("ObjectListVar") )
+			)
+		{
+			for (INT LinkIdx = 0; LinkIdx < VariableLinks(Idx).LinkedVariables.Num(); LinkIdx++)
+			{
+				USeqVar_ObjectList* AList = Cast<USeqVar_ObjectList>((VariableLinks(Idx).LinkedVariables(LinkIdx)));
+
+				if( AList != NULL )
+				{
+					if( 2 == LinkNum )
+					{
+						AList->ObjList.Empty();
+					}
+					else
+					{
+						TArray<UObject**> ObjsList;
+						GetObjectVars(ObjsList, TEXT("ObjectRef"));
+						for( INT ObjIdx = 0; ObjIdx < ObjsList.Num(); ObjIdx++ )
+						{
+							if( 0 == LinkNum )
+							{
+								AList->ObjList.AddUniqueItem( *(ObjsList(ObjIdx)) );
+							}
+							else if( 1 == LinkNum )
+							{
+								AList->ObjList.RemoveItem( *(ObjsList(ObjIdx)) );
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void USeqAct_ModifyObjectList::DeActivated()
+{
+	for (INT LinkIdx = 0; LinkIdx < OutputLinks.Num(); LinkIdx++)
+	{
+		OutputLinks(LinkIdx).ActivateOutputLink();
+	}
+}
