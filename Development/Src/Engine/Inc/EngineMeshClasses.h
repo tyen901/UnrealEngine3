@@ -492,6 +492,7 @@ public:
     virtual void SetVisibleFragments(const TArray<BYTE>& NewVisibleFragments);
     virtual UBOOL IsFragmentVisible(INT FragmentIndex) const;
     TArray<BYTE> GetVisibleFragments() const { return VisibleFragments; }
+    INT GetNumVisibleTriangles() const;
     INT GetNumFragments() const;
     INT GetCoreFragmentIndex() const;
     UBOOL IsFragmentDestroyable(INT FragmentIndex) const;

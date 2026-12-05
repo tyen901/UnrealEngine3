@@ -1790,7 +1790,9 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 
 				FractureInfos(CIndex).bCanBeDestroyed = FragInfo(i).bCanBeDestroyed;
 				FractureInfos(CIndex).bRootFragment = FragInfo(i).bRootFragment;
+#if !UE3_RETAIL_TD
 				FractureInfos(CIndex).bNeverSpawnPhysics = FragInfo(i).bNeverSpawnPhysicsChunk;
+#endif
 
 				// Fill in chunk mapping table
 				FinalToToolMap(CIndex) = i;
@@ -4099,7 +4101,11 @@ void WxStaticMeshEditor::SliceMesh()
 											NewNeighbourDims,
 											FractureInfos(ChunkIdx).bCanBeDestroyed, 
 											FractureInfos(ChunkIdx).bRootFragment, 
+#if UE3_RETAIL_TD
+											FALSE,
+#else
 											FractureInfos(ChunkIdx).bNeverSpawnPhysics, 
+#endif
 											ExteriorNormal, 
 											AllTris	);
 				RawFragments.AddItem(RawFrag);
@@ -4515,6 +4521,7 @@ WxFractureToolOptions::WxFractureToolOptions( WxStaticMeshEditor* InSME )
 				RootChunkBox->Enable(FALSE);
 				SliderGrid->Add(RootChunkBox, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 3);
 
+#if !UE3_RETAIL_TD
 				// NoPhysics
 				wxStaticText* NoPhysText = new wxStaticText( this, wxID_STATIC, *LocalizeUnrealEd("NoPhysChunk"), wxDefaultPosition, wxDefaultSize, 0 );
 				SliderGrid->Add(NoPhysText, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE, 3);
@@ -4522,6 +4529,7 @@ WxFractureToolOptions::WxFractureToolOptions( WxStaticMeshEditor* InSME )
 				NoPhysBox = new wxCheckBox( this, ID_FRAC_CHANGEOPT, TEXT(""), wxDefaultPosition, wxDefaultSize, wxCHK_3STATE );
 				NoPhysBox->Enable(FALSE);
 				SliderGrid->Add(NoPhysBox, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 3);
+#endif
 			}
 			ChunkOptSizerH->Add(SliderGrid, 1, wxGROW|wxALL, 3);
 		}
@@ -4606,7 +4614,9 @@ WxFractureToolOptions::WxFractureToolOptions( WxStaticMeshEditor* InSME )
 				ColorModeCombo->Append( *LocalizeUnrealEd("Random") );
 				ColorModeCombo->Append( *LocalizeUnrealEd("SupportChunks") );
 				ColorModeCombo->Append( *LocalizeUnrealEd("DestroyableChunks") );
+#if !UE3_RETAIL_TD
 				ColorModeCombo->Append( *LocalizeUnrealEd("NoPhysChunks") );
+#endif
 				ColorModeCombo->SetSelection(0);
 				SliderGrid->Add(ColorModeCombo, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 3);
 
@@ -4805,10 +4815,12 @@ void WxFractureToolOptions::OnColorModeChange( wxCommandEvent& In )
 	{
 		ColorMode = ESCM_DestroyableChunks;
 	}
+#if !UE3_RETAIL_TD
 	else if(NewMode == 3)
 	{
 		ColorMode = ESCM_NoPhysChunks;
 	}
+#endif
 
 	Editor->ViewportClient->Viewport->Invalidate();
 }
@@ -4887,12 +4899,14 @@ void WxFractureToolOptions::OnChunkOptChange( wxCommandEvent& In )
 				Editor->FractureInfos(SelectedChunk).bRootFragment = (RootChunkState == wxCHK_CHECKED) ? TRUE : FALSE;
 			}
 
+#if !UE3_RETAIL_TD
 			wxCheckBoxState NoPhysChunkState = NoPhysBox->Get3StateValue();
 			if(NoPhysChunkState != wxCHK_UNDETERMINED)
 			{
 				Editor->FractureInfos(SelectedChunk).bNeverSpawnPhysics = (NoPhysChunkState == wxCHK_CHECKED) ? TRUE : FALSE;
 			}
 
+#endif
 			// Propagate to actual mesh if possible (if mapping is still present)
 			UFracturedStaticMesh* FracMesh = Cast<UFracturedStaticMesh>(Editor->StaticMesh);
 			if(FracMesh && Editor->FinalToToolMap.Num() != 0)
@@ -4902,7 +4916,9 @@ void WxFractureToolOptions::OnChunkOptChange( wxCommandEvent& In )
 				{
 					FracMesh->SetFragmentDestroyable(FinalChunkIndex, Editor->FractureInfos(SelectedChunk).bCanBeDestroyed);
 					FracMesh->SetIsRootFragment(FinalChunkIndex, Editor->FractureInfos(SelectedChunk).bRootFragment);
+#if !UE3_RETAIL_TD
 					FracMesh->SetIsNoPhysFragment(FinalChunkIndex, Editor->FractureInfos(SelectedChunk).bNeverSpawnPhysics);
+#endif
 				}
 			}
 		}
@@ -5354,11 +5370,13 @@ FColor WxStaticMeshEditor::GetChunkColor(INT ChunkIndex)
 	{
 		return FractureInfos(ChunkIndex).bCanBeDestroyed ? StaticMeshEditor_FilterTrueColor : StaticMeshEditor_FilterFalseColor;
 	}
+#if !UE3_RETAIL_TD
 	// Colorise no-physics chunks
 	else if(FractureOptions->ColorMode == ESCM_NoPhysChunks)
 	{
 		return FractureInfos(ChunkIndex).bNeverSpawnPhysics ? StaticMeshEditor_FilterTrueColor : StaticMeshEditor_FilterFalseColor;
 	}
+#endif
 	// Fallback case
 	else
 	{
@@ -5409,7 +5427,9 @@ void WxStaticMeshEditor::UpdateChunkUI()
 		{
 			FractureOptions->DestroyableBox->Enable(FALSE);
 			FractureOptions->RootChunkBox->Enable(FALSE);
+#if !UE3_RETAIL_TD
 			FractureOptions->NoPhysBox->Enable(FALSE);
+#endif
 		}
 		// When selecting chunk, update info.
 		else
@@ -5418,7 +5438,9 @@ void WxStaticMeshEditor::UpdateChunkUI()
 			INT SelectedChunk = SelectedChunks(0);
 			wxCheckBoxState DestroyableState = FractureInfos(SelectedChunk).bCanBeDestroyed ? wxCHK_CHECKED : wxCHK_UNCHECKED;
 			wxCheckBoxState RootChunkState = FractureInfos(SelectedChunk).bRootFragment ? wxCHK_CHECKED : wxCHK_UNCHECKED;
+#if !UE3_RETAIL_TD
 			wxCheckBoxState NoPhysChunkState = FractureInfos(SelectedChunk).bNeverSpawnPhysics ? wxCHK_CHECKED : wxCHK_UNCHECKED;
+#endif
 
 			for(INT SelIndex=1; SelIndex<SelectedChunks.Num(); SelIndex++)
 			{
@@ -5435,11 +5457,13 @@ void WxStaticMeshEditor::UpdateChunkUI()
 					RootChunkState = wxCHK_UNDETERMINED;
 				}
 
+#if !UE3_RETAIL_TD
 				wxCheckBoxState ThisNoPhysChunkState = FractureInfos(SelectedChunk).bNeverSpawnPhysics ? wxCHK_CHECKED : wxCHK_UNCHECKED;
 				if(NoPhysChunkState != ThisNoPhysChunkState)
 				{
 					NoPhysChunkState = wxCHK_UNDETERMINED;
 				}
+#endif
 			}
 
 			// Enable and set state on check boxes
@@ -5449,8 +5473,10 @@ void WxStaticMeshEditor::UpdateChunkUI()
 			FractureOptions->RootChunkBox->Enable(TRUE);
 			FractureOptions->RootChunkBox->Set3StateValue(RootChunkState);
 
+#if !UE3_RETAIL_TD
 			FractureOptions->NoPhysBox->Enable(TRUE);
 			FractureOptions->NoPhysBox->Set3StateValue(NoPhysChunkState);
+#endif
 		}
 	}
 }

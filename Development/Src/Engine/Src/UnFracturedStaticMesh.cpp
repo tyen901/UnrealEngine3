@@ -3839,6 +3839,11 @@ UBOOL UFracturedStaticMeshComponent::IsFragmentVisible(INT FragmentIndex) const
     return VisibleFragments.IsValidIndex(FragmentIndex) && VisibleFragments(FragmentIndex) != 0;
 }
 
+INT UFracturedStaticMeshComponent::GetNumVisibleTriangles() const
+{
+    return StaticMesh ? LODResources(0).Indices.Num() / 3 : 0;
+}
+
 INT UFracturedStaticMeshComponent::GetNumFragments() const
 {
     const UFracturedStaticMesh* Mesh = Cast<UFracturedStaticMesh>(StaticMesh);
