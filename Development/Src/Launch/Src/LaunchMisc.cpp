@@ -83,7 +83,7 @@ INT CreateMiniDump( LPEXCEPTION_POINTERS ExceptionInfo )
  */
 bool WxLaunchApp::OnInit()
 {
-	wxApp::OnInit();
+	// UE3 handles the command line in FEngineLoop::PreInit.
 
 #if WITH_MANAGED_CODE
 	// If running the editor, the exe's config file must be found to proceed
