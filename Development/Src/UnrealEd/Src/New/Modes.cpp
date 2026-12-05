@@ -1,6 +1,12 @@
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailModeBar.h"
+#else
 #include "UnrealEd.h"
 #include "UnTerrain.h"
+#include "New/Modes.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxModeBar.
@@ -11,8 +17,9 @@ END_EVENT_TABLE()
 
 WxModeBar::WxModeBar( wxWindow* InParent, wxWindowID InID )
 	: wxPanel( InParent, InID )
+	, SavedHeight(INDEX_NONE)
+	, Panel(NULL)
 {
-	SavedHeight = -1;
 }
 
 WxModeBar::WxModeBar( wxWindow* InParent, wxWindowID InID, FString InPanelName )
@@ -20,7 +27,8 @@ WxModeBar::WxModeBar( wxWindow* InParent, wxWindowID InID, FString InPanelName )
 {
 	SavedHeight = -1;
 
-	Panel = (wxPanel*)wxXmlResource::Get()->LoadPanel( this, *InPanelName );
+	Panel = wxXmlResource::Get()->LoadPanel( this, *InPanelName );
+	check(Panel);
 	Panel->Fit();
 	SetSize( InParent->GetRect().GetWidth(), Panel->GetRect().GetHeight() );
 }
@@ -52,6 +60,7 @@ WxModeBarDefault::~WxModeBarDefault()
 {
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxModeBarTerrainEdit.
 -----------------------------------------------------------------------------*/
@@ -486,6 +495,8 @@ void WxModeBarGeometry::UI_SoftSelectionLabel( wxUpdateUIEvent& In )
     In.Enable( settings->bUseSoftSelection ? true : false );
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	WxModeBarTexture.
 -----------------------------------------------------------------------------*/
@@ -503,6 +514,19 @@ WxModeBarTexture::WxModeBarTexture( wxWindow* InParent, wxWindowID InID )
 WxModeBarTexture::~WxModeBarTexture()
 {
 }
+
+#if UE3_RETAIL_TD
+WxModeBarInterpEdit::WxModeBarInterpEdit(wxWindow* Parent, wxWindowID Id)
+	: WxModeBar(Parent, Id)
+{
+	constexpr INT InitialWidth = 400;
+	constexpr INT CollapsedHeight = 1;
+	SetSize(wxRect(wxDefaultCoord, wxDefaultCoord, InitialWidth, CollapsedHeight));
+	Show(false);
+}
+
+WxModeBarInterpEdit::~WxModeBarInterpEdit() = default;
+#endif
 
 /*-----------------------------------------------------------------------------
 	The End.

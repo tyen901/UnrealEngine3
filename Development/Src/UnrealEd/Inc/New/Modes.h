@@ -6,40 +6,7 @@
 		* Created by Warren Marshall
 =============================================================================*/
 
-/*-----------------------------------------------------------------------------
-	WxModeBar.
------------------------------------------------------------------------------*/
-
-class WxModeBar : public wxPanel
-{
-public:
-	WxModeBar( wxWindow* InParent, wxWindowID InID );
-	WxModeBar( wxWindow* InParent, wxWindowID InID, FString InPanelName );
-	~WxModeBar();
-
-	INT SavedHeight;				// The height recorded when the bar was initially loaded
-
-	wxPanel* Panel;
-
-	virtual void Refresh();
-	virtual void SaveData() {}
-	virtual void LoadData() {}
-
-	DECLARE_EVENT_TABLE()
-};
-
-/*-----------------------------------------------------------------------------
-	WxModeBarDefault.
------------------------------------------------------------------------------*/
-
-class WxModeBarDefault : public WxModeBar
-{
-public:
-	WxModeBarDefault( wxWindow* InParent, wxWindowID InID );
-	~WxModeBarDefault();
-
-	DECLARE_EVENT_TABLE()
-};
+#include "../RetailModeBar.h"
 
 /*-----------------------------------------------------------------------------
 	WxModeBarTerrainEdit.
@@ -107,19 +74,6 @@ public:
 	void UI_SoftSelectionLabel( wxUpdateUIEvent& In );
 
 	wxToolBar* ToolBar;
-
-	DECLARE_EVENT_TABLE()
-};
-
-/*-----------------------------------------------------------------------------
-	WxModeBarTexture.
------------------------------------------------------------------------------*/
-
-class WxModeBarTexture : public WxModeBar
-{
-public:
-	WxModeBarTexture( wxWindow* InParent, wxWindowID InID );
-	~WxModeBarTexture();
 
 	DECLARE_EVENT_TABLE()
 };

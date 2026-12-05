@@ -11,8 +11,8 @@ public:
 	wxPanel* Panel;
 
 	virtual void Refresh();
-	virtual void SaveData();
-	virtual void LoadData();
+	virtual void SaveData() {}
+	virtual void LoadData() {}
 
 	DECLARE_EVENT_TABLE()
 };
@@ -35,9 +35,11 @@ public:
 	DECLARE_EVENT_TABLE()
 };
 
+#if UE3_RETAIL_TD
 class WxModeBarInterpEdit : public WxModeBar
 {
 public:
 	WxModeBarInterpEdit(wxWindow* Parent, wxWindowID Id);
 	~WxModeBarInterpEdit() override;
 };
+#endif

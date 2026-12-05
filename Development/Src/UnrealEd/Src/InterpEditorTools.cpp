@@ -6,8 +6,7 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
 #include "EngineUserInterfaceClasses.h"
-#include "UnrealEdClasses.h"
-#include "Dialogs.h"
+#include "DlgGenericStringEntry.h"
 #if WITH_FACEFX
 #include "UnFaceFXSupport.h"
 #endif
@@ -20,6 +19,16 @@
 #include "DlgGenericComboEntry.h"
 #if UE3_RETAIL_TD
 #include "RetailMatineeTrackSelection.h"
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack(push, 4)
+#endif
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+#include "UnrealEdInterpTrackClasses.inl"
+#if SUPPORTS_PRAGMA_PACK
+#pragma pack(pop)
+#endif
 #else
 #include "UnLinkedObjDrawUtils.h"
 #include "InterpEditor.h"

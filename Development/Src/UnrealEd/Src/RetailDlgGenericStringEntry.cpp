@@ -3,7 +3,7 @@
 =============================================================================*/
 
 #include "RetailEditorFrame.h"
-#include "Dialogs.h"
+#include "DlgGenericStringEntry.h"
 
 class wxWindow* GetEditorFrame(void);
 #include "DlgGenericStringEntry.inl"
