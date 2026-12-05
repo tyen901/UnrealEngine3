@@ -112,7 +112,9 @@ class ARB_ForceFieldExcludeVolume : public AVolume
 public:
     //## BEGIN PROPS RB_ForceFieldExcludeVolume
     INT ForceFieldChannel;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     INT SceneIndex;
+#endif
     //## END PROPS RB_ForceFieldExcludeVolume
 
     DECLARE_CLASS(ARB_ForceFieldExcludeVolume,AVolume,0,Engine)
@@ -514,6 +516,37 @@ public:
 
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_CylindricalForceActor : public AActor
+{
+public:
+    //## BEGIN PROPS RB_CylindricalForceActor
+    class UDrawCylinderComponent* RenderComponent;
+    FLOAT RadialStrength;
+    FLOAT RotationalStrength;
+    FLOAT LiftStrength;
+    FLOAT LiftFalloffHeight;
+    FLOAT EscapeVelocity;
+    FLOAT ForceRadius;
+    FLOAT ForceTopRadius;
+    FLOAT ForceHeight;
+    FLOAT HeightOffset;
+    BITFIELD bForceActive:1;
+    BITFIELD bForceApplyToCloth:1;
+    BITFIELD bForceApplyToFluid:1;
+    BITFIELD bForceApplyToRigidBodies:1;
+    BITFIELD bForceApplyToProjectiles:1;
+    SCRIPT_ALIGN;
+    INT ForceFieldChannel;
+    FRBCollisionChannelContainer CollideWithChannels;
+    //## END PROPS RB_CylindricalForceActor
+
+    DECLARE_CLASS(ARB_CylindricalForceActor,AActor,0,Engine)
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+	virtual void TickSpecial(FLOAT DeltaSeconds);
+	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown) override;
+};
+#else
 class ARB_CylindricalForceActor : public ARigidBodyBase
 {
 public:
@@ -544,7 +577,37 @@ public:
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 #endif
 };
+#endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_RadialForceActor : public AActor
+{
+public:
+    //## BEGIN PROPS RB_RadialForceActor
+    class UDrawSphereComponent* RenderComponent;
+    FLOAT ForceStrength;
+    FLOAT ForceRadius;
+    FLOAT SwirlStrength;
+    FLOAT SpinTorque;
+    BYTE ForceFalloff;
+    BYTE RadialForceMode;
+    SCRIPT_ALIGN;
+    BITFIELD bForceActive:1;
+    BITFIELD bForceApplyToCloth:1;
+    BITFIELD bForceApplyToFluid:1;
+    BITFIELD bForceApplyToRigidBodies:1;
+    BITFIELD bForceApplyToProjectiles:1;
+    SCRIPT_ALIGN;
+    INT ForceFieldChannel;
+    FRBCollisionChannelContainer CollideWithChannels;
+    //## END PROPS RB_RadialForceActor
+
+    DECLARE_CLASS(ARB_RadialForceActor,AActor,0,Engine)
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+	virtual void TickSpecial(FLOAT DeltaSeconds);
+	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown) override;
+};
+#else
 class ARB_RadialForceActor : public ARigidBodyBase
 {
 public:
@@ -573,6 +636,7 @@ public:
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 #endif
 };
+#endif
 
 class UNxForceFieldComponent : public UPrimitiveComponent
 {

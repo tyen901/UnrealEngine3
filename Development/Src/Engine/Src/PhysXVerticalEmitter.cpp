@@ -58,6 +58,20 @@ void FPhysXVerticalEmitter::SetBudgets()
 	}
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FPhysXVerticalEmitter::AddForceField(FForceApplicator& Applicator, const FBox& Bounds)
+{
+    for (INT Index = 0; Index < ParticleSystems.Num(); ++Index)
+    {
+        UPhysXParticleSystem* System = ParticleSystems(Index);
+        if (System && System->PSys)
+        {
+            System->PSys->AddForceField(Applicator, Bounds);
+        }
+    }
+}
+#endif
+
 FLOAT FPhysXVerticalEmitter::GetEffectiveStepSize()
 {
 	return EffectiveStepSize;

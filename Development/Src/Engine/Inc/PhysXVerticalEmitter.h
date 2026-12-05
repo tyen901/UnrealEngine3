@@ -26,6 +26,9 @@ public:
 	void PreSyncPhysXData();
 	void PostSyncPhysXData();
 	void Tick(FLOAT DeltaTime);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void AddForceField(FForceApplicator& Applicator, const FBox& Bounds);
+#endif
 	void TickEditor(FLOAT DeltaTime);
 
 	FLOAT GetEffectiveStepSize();

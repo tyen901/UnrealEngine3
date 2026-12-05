@@ -949,6 +949,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPhysAsset.cpp"
         "${stock_ue3}/Engine/Src/UnPhysAssetTools.cpp"
         "${stock_ue3}/Engine/Src/UnPhysComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysForceActors.cpp"
         "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
         "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
     ue3_link_retail_physx(UE3RetailRuntime)

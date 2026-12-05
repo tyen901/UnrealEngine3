@@ -469,9 +469,11 @@ FPhysXParticleSystem::FPhysXParticleSystem(UPhysXParticleSystem& InParams):
 	Packets = (Packet*)appMalloc(MaxPackets * sizeof(Packet));
 	check(Packets);
 
-	//ParticleForceUpdates = (PhysXParticleForceUpdate*)appMalloc(ParticleBufferSize * sizeof(PhysXParticleForceUpdate));
-	//check(ParticleForceUpdates);
-	ParticleForceUpdates = NULL;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    ParticleForceUpdates = (PhysXParticleForceUpdate*)appMalloc(ParticleBufferSize * sizeof(PhysXParticleForceUpdate));
+#else
+    ParticleForceUpdates = NULL;
+#endif
 	ParticleFlagUpdates = (PhysXParticleFlagUpdate*)appMalloc(ParticleBufferSize * sizeof(PhysXParticleFlagUpdate));
 	check(ParticleFlagUpdates);
 
@@ -500,6 +502,9 @@ void FPhysXParticleSystem::InitState()
 	NumPacketsSdk = 0;
 	NumPackets = 0;
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+    ForceUpdateById.Empty();
+#endif
 	NumParticleForceUpdates = 0;
 	NumParticleFlagUpdates = 0;
 
@@ -615,8 +620,59 @@ void FPhysXParticleSystem::RemovedFromScene()
  *  Update PhysX Particle Forces
  */
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void FPhysXParticleSystem::AddForceField(FForceApplicator& Applicator, const FBox& FieldBounds)
+{
+    const FBox FluidBounds = GetWorldBounds();
+    if (!FluidBounds.IsValid || !FieldBounds.Intersect(FluidBounds))
+    {
+        return;
+    }
+
+    TArray<FVector> Forces;
+    for (INT PacketIndex = 0; PacketIndex < NumPackets; ++PacketIndex)
+    {
+        const NxFluidPacket& PacketData = PacketsSdk[PacketIndex];
+        const FBox Bounds(N2UPosition(PacketData.aabb.min), N2UPosition(PacketData.aabb.max));
+        if (!PacketData.numParticles || !FieldBounds.Intersect(Bounds))
+        {
+            continue;
+        }
+
+        PhysXParticle* Particles = ParticlesSdk + PacketData.firstParticleIndex;
+        Forces.Empty(PacketData.numParticles);
+        Forces.AddZeroed(PacketData.numParticles);
+        if (!Applicator.ComputeForce(
+            reinterpret_cast<FVector*>(&Particles->Pos), sizeof(PhysXParticle), P2UScale,
+            reinterpret_cast<FVector*>(&Particles->Vel), sizeof(PhysXParticle), P2UScale,
+            &Forces(0), sizeof(FVector), 1.f, NULL, 0, 1.f, PacketData.numParticles, Bounds))
+        {
+            continue;
+        }
+
+        for (UINT Index = 0; Index < PacketData.numParticles; ++Index)
+        {
+            const UINT Id = Particles[Index].Id;
+            INT* UpdateIndex = ForceUpdateById.Find(Id);
+            if (!UpdateIndex)
+            {
+                const INT NewIndex = NumParticleForceUpdates++;
+                ParticleForceUpdates[NewIndex].Id = Id;
+                ParticleForceUpdates[NewIndex].Vec.zero();
+                ForceUpdateById.Set(Id, NewIndex);
+                UpdateIndex = ForceUpdateById.Find(Id);
+            }
+            ParticleForceUpdates[*UpdateIndex].Vec += U2NVectorCopy(Forces(Index));
+        }
+    }
+}
+#endif
+
 void FPhysXParticleSystem::SyncParticleForceUpdates()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+    ForceUpdateById.Empty();
+#endif
 	//Remove unused and obsolete updates	
 	for(INT i=NumParticleForceUpdates-1; i>=0;i--)
 	{
