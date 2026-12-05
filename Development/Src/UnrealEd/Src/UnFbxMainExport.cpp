@@ -142,7 +142,7 @@ void CFbxExporter::ExportStaticMesh(AActor* Actor, UStaticMeshComponent* Compone
 {
 	if (!Document || !Actor || !Component || !Component->StaticMesh || !Component->StaticMesh->LODModels.Num()) return;
 	UStaticMesh& Mesh = *Component->StaticMesh;
-	const INT LOD = Clamp<INT>(Component->ForcedLodModel, 0, Mesh.LODModels.Num()-1);
+	const INT LOD = Clamp<INT>(Component->ForcedLodModel, 1, Mesh.LODModels.Num()) - 1;
 	FColorVertexBuffer* Colors = LOD < Component->LODData.Num() ? Component->LODData(LOD).OverrideVertexColors : NULL;
 	bFailed |= !AddStaticGeometry(*Document, Mesh, LOD, INDEX_NONE, ExportActor(*Actor, Matinee).Actor, Colors);
 }

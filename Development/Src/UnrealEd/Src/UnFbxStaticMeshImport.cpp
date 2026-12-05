@@ -241,7 +241,7 @@ UBOOL ReadMaterialOrder(const FString& Name, INT& Order, INT& Start)
 	return FALSE;
 }
 
-void SortMaterialElements(TArray<FStaticMeshElement>& Elements, TArray<FStaticMeshTriangle>& Triangles)
+void SortMaterialElements(TArray<FStaticMeshElement>& Elements, TArray<FStaticMeshTriangle>& Triangles, const TArray<INT>& MaterialSlots)
 {
 	TArray<INT> Order, Keys;
 	Keys.Add(Elements.Num());
@@ -273,7 +273,7 @@ void SortMaterialElements(TArray<FStaticMeshElement>& Elements, TArray<FStaticMe
 	}
 	for (INT Index = 0; Index < Triangles.Num(); ++Index)
 	{
-		Triangles(Index).MaterialIndex = OldToNew(Triangles(Index).MaterialIndex);
+		Triangles(Index).MaterialIndex = OldToNew(MaterialSlots(Triangles(Index).MaterialIndex));
 	}
 	Elements = Sorted;
 }
@@ -285,7 +285,7 @@ void CollectPaint(UStaticMesh* Old, const UFbxImportUI& Options, TMap<FVector, F
 		return;
 	}
 	const FStaticMeshRenderData& Source = Old->LODModels(0);
-	if (Source.ColorVertexBuffer.GetNumVertices() > 0)
+	if (Source.ColorVertexBuffer.GetNumVertices() == Source.PositionVertexBuffer.GetNumVertices())
 	{
 		for (UINT Index = 0; Index < Source.PositionVertexBuffer.GetNumVertices(); ++Index)
 		{
@@ -298,30 +298,76 @@ void CollectPaint(UStaticMesh* Old, const UFbxImportUI& Options, TMap<FVector, F
 	}
 }
 
-UStaticMesh* WriteLod(UObject* Parent, FName Name, EObjectFlags Flags, const FFilename& Filename,
-	const UFbxImportUI& Options, const TArray<const ufbx_node*>& Render, const TArray<const ufbx_node*>& Collision,
-	UStaticMesh* Base = NULL, INT LodIndex = 0, UBOOL bAllowNewAssets = TRUE)
+struct FImportedStaticLOD
 {
+	TArray<const ufbx_node*> Nodes;
 	TArray<FStaticMeshTriangle> Triangles;
-	TArray<FStaticMeshElement> Materials;
-	INT LightMapIndex = 1;
-	size_t VertexCount = 0;
-	for (INT Index = 0; Index < Render.Num(); ++Index)
+};
+
+struct FStaticMeshImport
+{
+	TArray<FImportedStaticLOD> LODs;
+};
+
+UBOOL PrepareLOD(FStaticMeshImport& Import, const TArray<const ufbx_node*>& Nodes, UStaticMesh* Old,
+	const UFbxImportUI& Options, FFeedbackContext& Warn)
+{
+	const INT LODIndex = Import.LODs.Num();
+	FImportedStaticLOD& LOD = *new(Import.LODs) FImportedStaticLOD;
+	LOD.Nodes = Nodes;
+	TMap<FVector, FColor> Paint;
+	if (LODIndex == 0)
 	{
-		VertexCount += Render(Index)->mesh->num_vertices;
-		if (VertexCount > MAXWORD)
+		CollectPaint(Old, Options, Paint);
+	}
+
+	size_t VertexCount = 0;
+	INT SlotCount = 0;
+	for (INT Index = 0; Index < Nodes.Num(); ++Index)
+	{
+		const ufbx_node& Node = *Nodes(Index);
+		if (Node.mesh->num_vertices > MAXWORD - VertexCount)
 		{
-			appMsgf(AMT_OK, *LocalizeUnrealEd("StaticMeshImport_TooManyVertices_FBX"));
-			return NULL;
+			Warn.Logf(NAME_Error, TEXT("FBX LOD %d (%s): %s"), LODIndex, UTF8_TO_TCHAR(Node.name.data),
+				*LocalizeUnrealEd("StaticMeshImport_TooManyVertices_FBX"));
+			return FALSE;
+		}
+		VertexCount += Node.mesh->num_vertices;
+		if (SlotCount == MAXINT || Node.materials.count > size_t(MAXINT - SlotCount))
+		{
+			Warn.Logf(NAME_Error, TEXT("Too many material slots in FBX LOD %d."), LODIndex);
+			return FALSE;
+		}
+		TArray<INT> Slots;
+		const INT NodeSlots = Max(1, INT(Node.materials.count));
+		for (INT Material = 0; Material < NodeSlots; ++Material)
+		{
+			Slots.AddItem(SlotCount++);
+		}
+		if (!AppendStaticTriangles(Node, Options.bOverrideTangents, Options.bExplicitNormals,
+			Paint.Num() ? &Paint : NULL, Slots, LOD.Triangles))
+		{
+			Warn.Logf(NAME_Error, TEXT("Cannot read FBX LOD %d mesh '%s'."), LODIndex, UTF8_TO_TCHAR(Node.name.data));
+			return FALSE;
 		}
 	}
-	UStaticMesh* Old = LodIndex == 0 ? (Base != NULL ? Base : FindObject<UStaticMesh>(Parent, *Name.ToString())) : NULL;
-	TMap<FVector, FColor> Paint;
-	CollectPaint(Old, Options, Paint);
-
-	for (INT Index = 0; Index < Render.Num(); ++Index)
+	if (!LOD.Triangles.Num())
 	{
-		const ufbx_node& Node = *Render(Index);
+		Warn.Logf(NAME_Error, TEXT("No triangles in FBX LOD %d."), LODIndex);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+void ApplyLOD(UStaticMesh& Mesh, INT LODIndex, FImportedStaticLOD& Source, const FFilename& Filename,
+	const UFbxImportUI& Options, UBOOL bAllowNewAssets)
+{
+	TArray<FStaticMeshElement> Materials;
+	TArray<INT> MaterialSlots;
+	INT LightMapIndex = 1;
+	for (INT Index = 0; Index < Source.Nodes.Num(); ++Index)
+	{
+		const ufbx_node& Node = *Source.Nodes(Index);
 		TArray<FString> Names, UVNames;
 		TArray<UMaterialInterface*> AssetMaterials;
 		GetSourceUVNames(Node, UVNames);
@@ -330,13 +376,12 @@ UStaticMesh* WriteLod(UObject* Parent, FName Name, EObjectFlags Flags, const FFi
 		{
 			LightMapIndex = ImportedLightmap;
 		}
-		CreateSourceNodeMaterials(Node, Parent, Filename, Options, UVNames, Names, AssetMaterials, bAllowNewAssets);
+		CreateSourceNodeMaterials(Node, Mesh.GetOuter(), Filename, Options, UVNames, Names, AssetMaterials, bAllowNewAssets);
 		if (Names.Num() == 0)
 		{
 			Names.AddItem(FString());
 			AssetMaterials.AddItem(FindObject<UMaterial>(UObject::FindPackage(NULL, TEXT("EngineMaterials")), TEXT("DefaultMaterial")));
 		}
-		TArray<INT> Slots;
 		for (INT Material = 0; Material < Names.Num(); ++Material)
 		{
 			INT Slot = INDEX_NONE;
@@ -353,93 +398,102 @@ UStaticMesh* WriteLod(UObject* Parent, FName Name, EObjectFlags Flags, const FFi
 				Slot = Materials.Num();
 				FStaticMeshElement New(AssetMaterials(Material), Slot);
 				New.Name = Names(Material);
-				New.EnableCollision = GBuildStaticMeshCollision && LodIndex == 0 && Options.bRemoveDegenerates;
+				New.EnableCollision = GBuildStaticMeshCollision && LODIndex == 0 && Options.bRemoveDegenerates;
 				Materials.AddItem(New);
 			}
-			Slots.AddItem(Slot);
-		}
-		if (!AppendStaticTriangles(Node, Options.bOverrideTangents, Options.bExplicitNormals,
-			Paint.Num() ? &Paint : NULL, Slots, Triangles))
-		{
-			return NULL;
+			MaterialSlots.AddItem(Slot);
 		}
 	}
-	if (Triangles.Num() == 0)
+	SortMaterialElements(Materials, Source.Triangles, MaterialSlots);
+	if (Mesh.LODModels.Num() == LODIndex)
 	{
-		return NULL;
+		new(Mesh.LODModels) FStaticMeshRenderData;
+		Mesh.LODInfo.AddItem(FStaticMeshLODInfo());
 	}
-	SortMaterialElements(Materials, Triangles);
-
-	FlushRenderingCommands();
-	ExistingStaticMeshData* Preserved = NULL;
-	if (Old != NULL)
-	{
-		Old->PreEditChange(NULL);
-		Preserved = SaveExistingStaticMeshData(Old);
-	}
-	UStaticMesh* StaticMesh = Base != NULL ? Base : new(Parent, Name, Flags | RF_Public) UStaticMesh;
-	while (StaticMesh->LODModels.Num() <= LodIndex)
-	{
-		new(StaticMesh->LODModels) FStaticMeshRenderData;
-		StaticMesh->LODInfo.AddItem(FStaticMeshLODInfo());
-	}
-	FStaticMeshRenderData& Lod = StaticMesh->LODModels(LodIndex);
-	Lod.Elements = Materials;
-	StaticMesh->LODInfo(LodIndex).Elements.Empty();
+	FStaticMeshRenderData& LOD = Mesh.LODModels(LODIndex);
+	LOD.Elements = Materials;
+	TArray<FStaticMeshLODElement>& Elements = Mesh.LODInfo(LODIndex).Elements;
+	Elements.Empty(Materials.Num());
 	for (INT Index = 0; Index < Materials.Num(); ++Index)
 	{
-		StaticMesh->LODInfo(LodIndex).Elements.Add();
-		StaticMesh->LODInfo(LodIndex).Elements(Index).Material = Materials(Index).Material;
-		StaticMesh->LODInfo(LodIndex).Elements(Index).bEnableShadowCasting = TRUE;
-		StaticMesh->LODInfo(LodIndex).Elements(Index).bSelected = FALSE;
-		StaticMesh->LODInfo(LodIndex).Elements(Index).bEnableCollision = Materials(Index).EnableCollision;
+		FStaticMeshLODElement& Elem = Elements(Elements.AddZeroed());
+		Elem.Material = Materials(Index).Material;
+		Elem.bEnableShadowCasting = TRUE;
+		Elem.bEnableCollision = Materials(Index).EnableCollision;
 	}
-	Lod.RawTriangles.Lock(LOCK_READ_WRITE);
-	void* Data = Lod.RawTriangles.Realloc(Triangles.Num());
-	appMemcpy(Data, Triangles.GetTypedData(), sizeof(FStaticMeshTriangle) * Triangles.Num());
-	Lod.RawTriangles.Unlock();
-	StaticMesh->SourceFilePath = GFileManager->ConvertToRelativePath(*Filename);
+	LOD.RawTriangles.Lock(LOCK_READ_WRITE);
+	void* Data = LOD.RawTriangles.Realloc(Source.Triangles.Num());
+	appMemcpy(Data, Source.Triangles.GetTypedData(), sizeof(FStaticMeshTriangle) * Source.Triangles.Num());
+	LOD.RawTriangles.Unlock();
+	Source.Triangles.Empty();
+	if (LODIndex == 0)
+	{
+		Mesh.LightMapCoordinateIndex = LightMapIndex;
+	}
+}
+
+UStaticMesh* ApplyStaticMeshImport(FStaticMeshImport& Import, UObject* Parent, FName Name, EObjectFlags Flags,
+	const FFilename& Filename, const UFbxImportUI& Options, const TArray<const ufbx_node*>& Collision,
+	UStaticMesh* Existing, UBOOL bAllowNewAssets)
+{
+	UStaticMesh* Old = Existing ? Existing : FindObject<UStaticMesh>(Parent, *Name.ToString());
+	TScopedPointer<FStaticMeshComponentReattachContext> Reattach;
+	ExistingStaticMeshData* Preserved = NULL;
+	if (Old)
+	{
+		Reattach.Reset(new FStaticMeshComponentReattachContext(Old));
+		Old->PreEditChange(NULL);
+		if (Old->LODModels.Num())
+		{
+			Preserved = SaveExistingStaticMeshData(Old);
+		}
+	}
+	UStaticMesh* Mesh = Existing ? Existing : new(Parent, Name, Flags | RF_Public) UStaticMesh;
+	for (INT LODIndex = 0; LODIndex < Import.LODs.Num(); ++LODIndex)
+	{
+		ApplyLOD(*Mesh, LODIndex, Import.LODs(LODIndex), Filename, Options, bAllowNewAssets);
+	}
+	Mesh->SourceFilePath = GFileManager->ConvertToRelativePath(*Filename);
 	FFileManager::FTimeStamp Stamp;
 	if (GFileManager->GetTimestamp(*Filename, Stamp))
 	{
-		FFileManager::FTimeStamp::TimestampToFString(Stamp, StaticMesh->SourceFileTimestamp);
+		FFileManager::FTimeStamp::TimestampToFString(Stamp, Mesh->SourceFileTimestamp);
 	}
-	StaticMesh->LightingGuid = appCreateGuid();
-	StaticMesh->LightMapResolution = 32;
-	StaticMesh->LightMapCoordinateIndex = LightMapIndex;
-
-	if (LodIndex == 0)
+	Mesh->LightMapResolution = 32;
+	if (Preserved)
 	{
-		for (INT Index = 0; Index < Collision.Num(); ++Index)
+		Mesh->BodySetup = NULL;
+	}
+	const TArray<const ufbx_node*>& Render = Import.LODs(0).Nodes;
+	for (INT Index = 0; Index < Collision.Num(); ++Index)
+	{
+		for (INT R = 0; R < Render.Num(); ++R)
 		{
-			for (INT R = 0; R < Render.Num(); ++R)
+			if (MatchesCollision(FString(UTF8_TO_TCHAR(Render(R)->name.data)), *Collision(Index)))
 			{
-				if (MatchesCollision(FString(UTF8_TO_TCHAR(Render(R)->name.data)), *Collision(Index)))
+				if (AddCollision(*Mesh, *Collision(Index), Options))
 				{
-					if (AddCollision(*StaticMesh, *Collision(Index), Options))
+					for (INT Elem = 0; Elem < Mesh->LODModels(0).Elements.Num(); ++Elem)
 					{
-						for (INT Elem = 0; Elem < Lod.Elements.Num(); ++Elem)
-						{
-							Lod.Elements(Elem).EnableCollision = TRUE;
-							StaticMesh->LODInfo(LodIndex).Elements(Elem).bEnableCollision = TRUE;
-						}
+						Mesh->LODModels(0).Elements(Elem).EnableCollision = TRUE;
+						Mesh->LODInfo(0).Elements(Elem).bEnableCollision = TRUE;
 					}
-					break;
 				}
+				break;
 			}
 		}
 	}
-	if (Preserved != NULL)
+	if (Preserved)
 	{
-		RestoreExistingMeshData(Preserved, StaticMesh);
+		RestoreExistingMeshData(Preserved, Mesh);
 	}
-	StaticMesh->bRemoveDegenerates = Options.bRemoveDegenerates;
-	StaticMesh->Build(FALSE, FALSE);
-	if (UStaticMesh::RemoveZeroTriangleElements(StaticMesh, FALSE))
+	Mesh->bRemoveDegenerates = Options.bRemoveDegenerates;
+	Mesh->Build(FALSE, FALSE);
+	if (UStaticMesh::RemoveZeroTriangleElements(Mesh, FALSE))
 	{
-		StaticMesh->Build(FALSE, TRUE);
+		Mesh->Build(FALSE, TRUE);
 	}
-	return StaticMesh;
+	return Mesh;
 }
 
 FName GetOutputName(FName Name, const ufbx_node& Node, UBOOL bOverride)
@@ -534,27 +588,34 @@ EStaticSourceMatch FindStaticAsset(const TArray<const ufbx_node*>& Assets, const
 	return OutNode != NULL ? EStaticSourceMatch::Unique : EStaticSourceMatch::Missing;
 }
 
-UStaticMesh* WriteStaticAsset(const ufbx_node& Node, UObject* Parent, FName Name, EObjectFlags Flags,
-	const FFilename& Filename, const UFbxImportUI& Options, const TArray<const ufbx_node*>& Collision,
-	UStaticMesh* Existing)
+UBOOL PrepareStaticAsset(FStaticMeshImport& Import, const ufbx_node& Node, UStaticMesh* Old,
+	const UFbxImportUI& Options, UBOOL bImportLODs, FFeedbackContext& Warn)
 {
 	TArray<const ufbx_node*> Render;
 	Render.AddItem(&Node);
-	UStaticMesh* Asset = WriteLod(Parent, Name, Flags, Filename, Options, Render, Collision,
-		Existing, 0, Existing == NULL);
-	const ufbx_node* LodGroup = GetSourceLODGroup(Node);
-	if (Asset != NULL && LodGroup != NULL && (Existing != NULL || Options.bImportMeshLODs))
+	if (!PrepareLOD(Import, Render, Old, Options, Warn))
 	{
-		for (size_t Lod = 1; Lod < LodGroup->children.count; ++Lod)
+		return FALSE;
+	}
+	const ufbx_node* Group = GetSourceLODGroup(Node);
+	if (Group && bImportLODs)
+	{
+		for (size_t Index = 1; Index < Group->children.count; ++Index)
 		{
-			if (IsRenderMesh(*LodGroup->children.data[Lod]))
+			Render(0) = Group->children.data[Index];
+			if (!IsRenderMesh(*Render(0)))
 			{
-				Render(0) = LodGroup->children.data[Lod];
-				WriteLod(Parent, Name, Flags, Filename, Options, Render, Collision, Asset, INT(Lod), Existing == NULL);
+				Warn.Logf(NAME_Error, TEXT("No render mesh at LOD %d of FBX group '%s'."),
+					INT(Index), UTF8_TO_TCHAR(Group->name.data));
+				return FALSE;
+			}
+			if (!PrepareLOD(Import, Render, NULL, Options, Warn))
+			{
+				return FALSE;
 			}
 		}
 	}
-	return Asset;
+	return TRUE;
 }
 
 void CollectLODGroups(const ufbx_node& Node, TArray<TArray<const ufbx_node*> >& Levels)
@@ -610,17 +671,21 @@ UObject* ImportStaticScene(const TCHAR* Filename, UObject* InParent, FName InNam
 	const FFilename File(Filename);
 	if (Options.bCombineMeshes)
 	{
-		UStaticMesh* Combined = WriteLod(InParent, InName, Flags, File, Options, Render, Collision);
-		if (Combined != NULL)
+		FStaticMeshImport Import;
+		UStaticMesh* Old = FindObject<UStaticMesh>(InParent, *InName.ToString());
+		if (!PrepareLOD(Import, Render, Old, Options, Warn))
 		{
-			Combined->GetOutermost()->GetMetaData()->SetValue(Combined, SourceSelectionKey, CombinedSource);
+			return NULL;
 		}
+		UStaticMesh* Combined = ApplyStaticMeshImport(Import, InParent, InName, Flags, File, Options, Collision, NULL, TRUE);
+		Combined->GetOutermost()->GetMetaData()->SetValue(Combined, SourceSelectionKey, CombinedSource);
 		return Combined;
 	}
 
 	TArray<const ufbx_node*> Assets;
 	CollectStaticAssets(Root, Assets);
 	TArray<FName> Names;
+	TArray<FStaticMeshImport> Imports;
 	TSet<FName> UniqueNames;
 	const UBOOL bOverrideName = Options.bOverrideFullName && Assets.Num() == 1;
 	for (INT Index = 0; Index < Assets.Num(); ++Index)
@@ -633,18 +698,20 @@ UObject* ImportStaticScene(const TCHAR* Filename, UObject* InParent, FName InNam
 		}
 		UniqueNames.Add(Name);
 		Names.AddItem(Name);
+		UStaticMesh* Old = FindObject<UStaticMesh>(InParent, *Name.ToString());
+		if (!PrepareStaticAsset(*new(Imports) FStaticMeshImport, *Assets(Index), Old, Options, Options.bImportMeshLODs, Warn))
+		{
+			return NULL;
+		}
 	}
 	UStaticMesh* FirstAsset = NULL;
 	for (INT Index = 0; Index < Assets.Num(); ++Index)
 	{
-		UStaticMesh* Asset = WriteStaticAsset(*Assets(Index), InParent, Names(Index), Flags, File, Options, Collision, NULL);
-		if (Asset != NULL)
+		UStaticMesh* Asset = ApplyStaticMeshImport(Imports(Index), InParent, Names(Index), Flags, File, Options, Collision, NULL, TRUE);
+		Asset->GetOutermost()->GetMetaData()->SetValue(Asset, SourceSelectionKey, SourceNodePath(*Assets(Index)));
+		if (!FirstAsset)
 		{
-			Asset->GetOutermost()->GetMetaData()->SetValue(Asset, SourceSelectionKey, SourceNodePath(*Assets(Index)));
-			if (FirstAsset == NULL)
-			{
-				FirstAsset = Asset;
-			}
+			FirstAsset = Asset;
 		}
 	}
 	return FirstAsset;
@@ -681,10 +748,12 @@ UBOOL ReimportStaticScene(UStaticMesh& Mesh, const TCHAR* Filename, const UFbxIm
 		const EStaticSourceMatch Result = FindStaticAsset(Assets, Mesh.GetName(), SavedPath, Matched);
 		if (Result == EStaticSourceMatch::Unique)
 		{
-			if (WriteStaticAsset(*Matched, Mesh.GetOuter(), Mesh.GetFName(), Flags, File, Options, Colliders, &Mesh) == NULL)
+			FStaticMeshImport Import;
+			if (!PrepareStaticAsset(Import, *Matched, &Mesh, Options, TRUE, Warn))
 			{
 				return FALSE;
 			}
+			ApplyStaticMeshImport(Import, Mesh.GetOuter(), Mesh.GetFName(), Flags, File, Options, Colliders, &Mesh, FALSE);
 			Metadata->SetValue(&Mesh, SourceSelectionKey, SourceNodePath(*Matched));
 			return TRUE;
 		}
@@ -700,10 +769,12 @@ UBOOL ReimportStaticScene(UStaticMesh& Mesh, const TCHAR* Filename, const UFbxIm
 		}
 	}
 
-	if (WriteLod(Mesh.GetOuter(), Mesh.GetFName(), Flags, File, Options, Render, Colliders, &Mesh, 0, FALSE) == NULL)
+	FStaticMeshImport Import;
+	if (!PrepareLOD(Import, Render, &Mesh, Options, Warn))
 	{
 		return FALSE;
 	}
+	ApplyStaticMeshImport(Import, Mesh.GetOuter(), Mesh.GetFName(), Flags, File, Options, Colliders, &Mesh, FALSE);
 	Metadata->SetValue(&Mesh, SourceSelectionKey, CombinedSource);
 	return TRUE;
 }
@@ -738,8 +809,13 @@ UStaticMesh* FStaticLodSource::BuildTransientLOD(INT SourceIndex, const UFbxImpo
 	{
 		return NULL;
 	}
-	return WriteLod(UObject::GetTransientPackage(), NAME_None, 0, SourceFilename, Options,
-		RenderByLOD(SourceIndex), Collision, NULL, 0, FALSE);
+	FStaticMeshImport Import;
+	if (!PrepareLOD(Import, RenderByLOD(SourceIndex), NULL, Options, *GWarn))
+	{
+		return NULL;
+	}
+	return ApplyStaticMeshImport(Import, UObject::GetTransientPackage(), NAME_None, 0, SourceFilename, Options,
+		Collision, NULL, FALSE);
 }
 
 }
