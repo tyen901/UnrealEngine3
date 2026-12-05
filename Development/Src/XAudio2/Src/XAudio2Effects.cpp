@@ -17,7 +17,7 @@
 #include <xaudio2fx.h>
 
 #include "EngineSoundClasses.h"
-#include "EngineAudioDeviceClassesProfile.h"
+#include "EngineAudioDeviceClasses.h"
 #include "UnAudioEffect.h"
 #include "XAudio2Device.h"
 #include "XAudio2Effects.h"
