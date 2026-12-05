@@ -17,6 +17,7 @@
 /UnrealEdGame/CookedPC/
 /Engine/Shaders/WorkingDirectory/UnrealEd/
 /UnrealEdGame/Content/GlobalShaderCache-*.bin
+/UnrealEdGame/Content/LocalShaderCache-*.upk
 /Engine/Content/Engine_MI_Shaders.upk
 /UnrealEdGame/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
