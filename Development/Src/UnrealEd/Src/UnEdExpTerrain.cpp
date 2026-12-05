@@ -3,7 +3,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#include "EngineMaterialClasses.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnTerrain.h"
 #include "EngineSequenceClassesProfile.h"
 
@@ -253,10 +258,15 @@ UBOOL UTerrainExporterT3D::ExportHeightMapData(ATerrain* Terrain, FOutputDevice&
 	UTerrainHeightMapExporter* pkExporter = NULL;
 
 	FString Check;
+#if UE3_RETAIL_TD
+	const TCHAR* EditorEngineSection = TEXT("Editor.EditorEngine");
+#else
+	const TCHAR* EditorEngineSection = TEXT("UnrealEd.EditorEngine");
+#endif
 
 	if ((dwPortFlags & PPF_Copy) == 0)
 	{
-		GConfig->GetString(TEXT("UnrealEd.EditorEngine"), TEXT("HeightMapExportClassName"), Check, GEditorIni);
+		GConfig->GetString(EditorEngineSection, TEXT("HeightMapExportClassName"), Check, GEditorIni);
 	}
 	if (Check.Len() == 0)
 	{
@@ -264,7 +274,7 @@ UBOOL UTerrainExporterT3D::ExportHeightMapData(ATerrain* Terrain, FOutputDevice&
 		debugf(TEXT("DEFAULT: Looking for height map exporter: %s"), *Check);
 		if ((dwPortFlags & PPF_Copy) == 0)
 		{
-			GConfig->SetString(TEXT("UnrealEd.EditorEngine"), TEXT("HeightMapExportClassName"), *Check, GEditorIni);
+			GConfig->SetString(EditorEngineSection, TEXT("HeightMapExportClassName"), *Check, GEditorIni);
 		}
 	}
 	else
@@ -919,3 +929,19 @@ UBOOL UTerrainHeightMapExporterG16BMPT3D::ExportLayerDataToFile(ATerrain* Terrai
 
 IMPLEMENT_CLASS(UTerrainHeightMapExporterG16BMPT3D);
 
+#if UE3_RETAIL_TD
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UTerrainExporterT3D) == 0x78);
+static_assert(sizeof(UTerrainHeightMapExporter) == 0x70);
+static_assert(sizeof(UTerrainHeightMapExporterTextT3D) == 0x70);
+static_assert(sizeof(UTerrainHeightMapExporterG16BMPT3D) == 0x70);
+#endif
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassTerrainExporterT3D() { return UTerrainExporterT3D::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapExporter() { return UTerrainHeightMapExporter::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapExporterTextT3D() { return UTerrainHeightMapExporterTextT3D::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapExporterG16BMPT3D() { return UTerrainHeightMapExporterG16BMPT3D::StaticClass(); }
+}
+#endif

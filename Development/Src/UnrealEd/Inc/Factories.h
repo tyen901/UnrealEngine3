@@ -672,51 +672,7 @@ class UTextureMovieFactory : public UFactory
 	UObject* FactoryCreateBinary( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn );
 };
 
-/** 
- * Factory that creates TextureRenderTarget objects
- */
-class UTextureRenderTargetFactoryNew : public UFactory
-{
-	DECLARE_CLASS_INTRINSIC(UTextureRenderTargetFactoryNew,UFactory,0,UnrealEd);
-
-	/** width of new texture */
-	INT		Width;
-	/** height of new texture */
-	INT		Height;
-	/** surface format of new texture */
-	BYTE	Format;
-	
-	UTextureRenderTargetFactoryNew();
-	void StaticConstructor();
-	/**
-	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
-	 * is initialized against its archetype, but before any objects of this class are created.
-	 */
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn);
-};
-
-/** 
- * Factory that creates TextureRenderTargetCube objects
- */
-class UTextureRenderTargetCubeFactoryNew : public UFactory
-{
-	DECLARE_CLASS_INTRINSIC(UTextureRenderTargetCubeFactoryNew,UFactory,0,UnrealEd);
-
-	/** width of new texture */
-	INT		Width;
-	/** surface format of new texture */
-	BYTE	Format;
-	
-	UTextureRenderTargetCubeFactoryNew();
-	void StaticConstructor();
-	/**
-	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
-	 * is initialized against its archetype, but before any objects of this class are created.
-	 */
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn);
-};
+#include "UnEdTextureFactories.h"
 
 class UTextureFactory : public UFactory
 {
@@ -999,7 +955,14 @@ struct	FAlphaMap;
 
 class UTerrainFactory : public UFactory
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainFactory, UFactory, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainFactory)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainFactory)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainFactory, UFactory, 0, UnrealEd);
+#endif
 	UTerrainFactory();
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
@@ -1028,7 +991,11 @@ class UTerrainFactory : public UFactory
 
 class UTerrainHeightMapFactory : public UObject
 {
+#if UE3_RETAIL_TD
+	DECLARE_ABSTRACT_CLASS_INTRINSIC(UTerrainHeightMapFactory, UObject, CLASS_None, Editor);
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapFactory, UObject,CLASS_Abstract|0,UnrealEd);
+#endif
 	UTerrainHeightMapFactory();
 	void StaticConstructor();
 	virtual UBOOL ImportHeightDataFromText(ATerrain* Terrain, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn, UBOOL bGenerateTerrainFromHeightMap = false);
@@ -1037,7 +1004,14 @@ class UTerrainHeightMapFactory : public UObject
 
 class UTerrainHeightMapFactoryTextT3D : public UTerrainHeightMapFactory
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapFactoryTextT3D, UTerrainHeightMapFactory, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapFactoryTextT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapFactoryTextT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapFactoryTextT3D, UTerrainHeightMapFactory, 0,UnrealEd);
+#endif
 	UTerrainHeightMapFactoryTextT3D();
 	void StaticConstructor();
 	virtual UBOOL ImportHeightDataFromText(ATerrain* Terrain, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn, UBOOL bGenerateTerrainFromHeightMap = false);
@@ -1045,7 +1019,14 @@ class UTerrainHeightMapFactoryTextT3D : public UTerrainHeightMapFactory
 
 class UTerrainHeightMapFactoryG16BMP : public UTerrainHeightMapFactory
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapFactoryG16BMP, UTerrainHeightMapFactory, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapFactoryG16BMP)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapFactoryG16BMP)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapFactoryG16BMP, UTerrainHeightMapFactory, 0,UnrealEd);
+#endif
 	UTerrainHeightMapFactoryG16BMP();
 	void StaticConstructor();
 	virtual UBOOL ImportHeightDataFromFile(ATerrain* Terrain, const TCHAR* FileName, FFeedbackContext* Warn, UBOOL bGenerateTerrainFromHeightMap = false);
@@ -1056,7 +1037,14 @@ class UTerrainHeightMapFactoryG16BMP : public UTerrainHeightMapFactory
 
 class UTerrainHeightMapFactoryG16BMPT3D : public UTerrainHeightMapFactoryG16BMP
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapFactoryG16BMPT3D, UTerrainHeightMapFactoryG16BMP, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapFactoryG16BMPT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapFactoryG16BMPT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapFactoryG16BMPT3D, UTerrainHeightMapFactoryG16BMP, 0,UnrealEd);
+#endif
 	UTerrainHeightMapFactoryG16BMPT3D();
 	void StaticConstructor();
 	virtual UBOOL ImportHeightDataFromText(ATerrain* Terrain, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn, UBOOL bGenerateTerrainFromHeightMap = false);
@@ -1190,33 +1178,7 @@ public:
 	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn);
 };
 
-#pragma pack(push,1)
-
-struct FTGAFileHeader
-{
-	BYTE IdFieldLength;
-	BYTE ColorMapType;
-	BYTE ImageTypeCode;		// 2 for uncompressed RGB format
-	WORD ColorMapOrigin;
-	WORD ColorMapLength;
-	BYTE ColorMapEntrySize;
-	WORD XOrigin;
-	WORD YOrigin;
-	WORD Width;
-	WORD Height;
-	BYTE BitsPerPixel;
-	BYTE ImageDescriptor;
-	friend FArchive& operator<<( FArchive& Ar, FTGAFileHeader& H )
-	{
-		Ar << H.IdFieldLength << H.ColorMapType << H.ImageTypeCode;
-		Ar << H.ColorMapOrigin << H.ColorMapLength << H.ColorMapEntrySize;
-		Ar << H.XOrigin << H.YOrigin << H.Width << H.Height << H.BitsPerPixel;
-		Ar << H.ImageDescriptor;
-		return Ar;
-	}
-};
-
-#pragma pack(pop)
+#include "EditorImageClasses.h"
 
 /**
  * This helper allows to decompress TGA data in a pre-allocated memory block.

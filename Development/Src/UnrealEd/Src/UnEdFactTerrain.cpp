@@ -3,7 +3,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#include "EngineMaterialClasses.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "Factories.h"
 #include "UnTerrain.h"
 #include "EditorImageClasses.h"
@@ -1916,3 +1921,21 @@ UObject* UTerrainLayerSetupFactory::FactoryCreateText(UClass* InClass, UObject* 
 
 IMPLEMENT_CLASS(UTerrainLayerSetupFactory);
 
+#if UE3_RETAIL_TD
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UTerrainFactory) == 0x74);
+static_assert(sizeof(UTerrainHeightMapFactory) == 0x3c);
+static_assert(sizeof(UTerrainHeightMapFactoryG16BMP) == 0x3c);
+static_assert(sizeof(UTerrainHeightMapFactoryG16BMPT3D) == 0x3c);
+static_assert(sizeof(UTerrainHeightMapFactoryTextT3D) == 0x3c);
+#endif
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassTerrainFactory() { return UTerrainFactory::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapFactory() { return UTerrainHeightMapFactory::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapFactoryG16BMP() { return UTerrainHeightMapFactoryG16BMP::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapFactoryG16BMPT3D() { return UTerrainHeightMapFactoryG16BMPT3D::StaticClass(); }
+	UClass* StaticClassTerrainHeightMapFactoryTextT3D() { return UTerrainHeightMapFactoryTextT3D::StaticClass(); }
+}
+#endif

@@ -57,4 +57,79 @@ struct FBitmapInfoHeader
 };
 #pragma pack(pop)
 
+// .PCX file header.
+#pragma pack(push,1)
+class FPCXFileHeader
+{
+public:
+	BYTE	Manufacturer;		// Always 10.
+	BYTE	Version;			// PCX file version.
+	BYTE	Encoding;			// 1=run-length, 0=none.
+	BYTE	BitsPerPixel;		// 1,2,4, or 8.
+	WORD	XMin;				// Dimensions of the image.
+	WORD	YMin;				// Dimensions of the image.
+	WORD	XMax;				// Dimensions of the image.
+	WORD	YMax;				// Dimensions of the image.
+	WORD	XDotsPerInch;		// Horizontal printer resolution.
+	WORD	YDotsPerInch;		// Vertical printer resolution.
+	BYTE	OldColorMap[48];	// Old colormap info data.
+	BYTE	Reserved1;			// Must be 0.
+	BYTE	NumPlanes;			// Number of color planes (1, 3, 4, etc).
+	WORD	BytesPerLine;		// Number of bytes per scanline.
+	WORD	PaletteType;		// How to interpret palette: 1=color, 2=gray.
+	WORD	HScreenSize;		// Horizontal monitor size.
+	WORD	VScreenSize;		// Vertical monitor size.
+	BYTE	Reserved2[54];		// Must be 0.
+	friend FArchive& operator<<( FArchive& Ar, FPCXFileHeader& H )
+	{
+		Ar << H.Manufacturer << H.Version << H.Encoding << H.BitsPerPixel;
+		Ar << H.XMin << H.YMin << H.XMax << H.YMax << H.XDotsPerInch << H.YDotsPerInch;
+		for( INT i=0; i<ARRAY_COUNT(H.OldColorMap); i++ )
+			Ar << H.OldColorMap[i];
+		Ar << H.Reserved1 << H.NumPlanes;
+		Ar << H.BytesPerLine << H.PaletteType << H.HScreenSize << H.VScreenSize;
+		for( INT i=0; i<ARRAY_COUNT(H.Reserved2); i++ )
+			Ar << H.Reserved2[i];
+		return Ar;
+	}
+};
+
+struct FTGAFileFooter
+{
+	DWORD ExtensionAreaOffset;
+	DWORD DeveloperDirectoryOffset;
+	BYTE Signature[16];
+	BYTE TrailingPeriod;
+	BYTE NullTerminator;
+};
+#pragma pack(pop)
+
+#pragma pack(push,1)
+
+struct FTGAFileHeader
+{
+	BYTE IdFieldLength;
+	BYTE ColorMapType;
+	BYTE ImageTypeCode;		// 2 for uncompressed RGB format
+	WORD ColorMapOrigin;
+	WORD ColorMapLength;
+	BYTE ColorMapEntrySize;
+	WORD XOrigin;
+	WORD YOrigin;
+	WORD Width;
+	WORD Height;
+	BYTE BitsPerPixel;
+	BYTE ImageDescriptor;
+	friend FArchive& operator<<( FArchive& Ar, FTGAFileHeader& H )
+	{
+		Ar << H.IdFieldLength << H.ColorMapType << H.ImageTypeCode;
+		Ar << H.ColorMapOrigin << H.ColorMapLength << H.ColorMapEntrySize;
+		Ar << H.XOrigin << H.YOrigin << H.Width << H.Height << H.BitsPerPixel;
+		Ar << H.ImageDescriptor;
+		return Ar;
+	}
+};
+
+#pragma pack(pop)
+
 #endif	//#ifndef EDITORIMAGECLASSES_H

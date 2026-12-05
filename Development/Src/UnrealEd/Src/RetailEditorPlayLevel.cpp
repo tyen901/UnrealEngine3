@@ -530,7 +530,6 @@ void UEditorEngine::PlayInEditor()
 	if (Client)
 	{
 		GameViewport = ConstructObject<UGameViewportClient>(GameViewportClientClass, this);
-		GameViewport->bIsPlayInEditorViewport = TRUE;
 		if (!GameViewport->eventInit(Error))
 		{
 			appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_CouldntSpawnPlayer"), *Error));

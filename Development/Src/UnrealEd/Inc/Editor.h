@@ -2263,7 +2263,12 @@ class UPackageExporterT3D : public UExporter
 
 class UTextureExporterPCX : public UExporter
 {
+
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UTextureExporterPCX,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UTextureExporterPCX,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2274,7 +2279,12 @@ class UTextureExporterPCX : public UExporter
 
 class UTextureExporterBMP : public UExporter
 {
+
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UTextureExporterBMP,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UTextureExporterBMP,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2285,7 +2295,12 @@ class UTextureExporterBMP : public UExporter
 };
 class UTextureExporterTGA : public UExporter
 {
+
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UTextureExporterTGA,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UTextureExporterTGA,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2421,7 +2436,14 @@ class UTerrainExporterT3D : public UExporter
 	UObjectExporterT3D*		ObjectExporter;
 	UBOOL					bExportingTerrainOnly;
 
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainExporterT3D, UExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainExporterT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainExporterT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainExporterT3D,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2450,7 +2472,14 @@ struct FTerrainLayer;
 
 class UTerrainHeightMapExporter : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapExporter, UExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapExporter)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapExporter)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapExporter,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2464,7 +2493,14 @@ class UTerrainHeightMapExporter : public UExporter
 
 class UTerrainHeightMapExporterTextT3D : public UTerrainHeightMapExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapExporterTextT3D, UTerrainHeightMapExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapExporterTextT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapExporterTextT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapExporterTextT3D,UTerrainHeightMapExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2478,7 +2514,14 @@ class UTerrainHeightMapExporterTextT3D : public UTerrainHeightMapExporter
 
 class UTerrainHeightMapExporterG16BMPT3D : public UTerrainHeightMapExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(UTerrainHeightMapExporterG16BMPT3D, UTerrainHeightMapExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UTerrainHeightMapExporterG16BMPT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(UTerrainHeightMapExporterG16BMPT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(UTerrainHeightMapExporterG16BMPT3D,UTerrainHeightMapExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.

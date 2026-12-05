@@ -28,8 +28,9 @@ void FindPackageFiles(const FFilename& Wildcard, TArray<FString>& Filenames)
 	TArray<FString> Found;
 	GFileManager->FindFiles(Found, *Wildcard, TRUE, FALSE);
 	const FString Path = Wildcard.GetPath();
-	for (const FString& Filename : Found)
+	for (INT FoundIndex = 0; FoundIndex < Found.Num(); ++FoundIndex)
 	{
+		const FString& Filename = Found(FoundIndex);
 		Filenames.AddItem(Path * Filename);
 	}
 }
@@ -45,8 +46,9 @@ void ResolvePackageFiles(const FString& Token, TArray<FString>& Filenames)
 		{
 			TArray<FString> Paths;
 			GConfig->GetArray(TEXT("Core.System"), TEXT("Paths"), Paths, GEngineIni);
-			for (const FString& Path : Paths)
+			for (INT PathsIndex = 0; PathsIndex < Paths.Num(); ++PathsIndex)
 			{
+				const FString& Path = Paths(PathsIndex);
 				FindPackageFiles(Path * Token, Found);
 			}
 		}
@@ -129,8 +131,9 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 	}
 	else
 	{
-		for (const FString& Token : Tokens)
+		for (INT TokensIndex = 0; TokensIndex < Tokens.Num(); ++TokensIndex)
 		{
+			const FString& Token = Tokens(TokensIndex);
 			ResolvePackageFiles(Token, Filenames);
 		}
 	}
@@ -144,8 +147,9 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 	const UBOOL bServer = !Switches.ContainsItem(TEXT("NOSERVER"));
 	const UBOOL bEditor = !Switches.ContainsItem(TEXT("NOEDITOR"));
 	const UBOOL bMapsOnly = Switches.ContainsItem(TEXT("MAPSONLY"));
-	for (const FString& Filename : Filenames)
+	for (INT FilenamesIndex = 0; FilenamesIndex < Filenames.Num(); ++FilenamesIndex)
 	{
+		const FString& Filename = Filenames(FilenamesIndex);
 		if (Filename.InStr(TEXT("LocalShaderCache")) != INDEX_NONE ||
 			Filename.InStr(TEXT("RefShaderCache")) != INDEX_NONE ||
 			(bMapsOnly && FFilename(Filename).GetExtension() != FURL::DefaultMapExt))
@@ -280,8 +284,9 @@ INT UMergePackagesCommandlet::Main(const FString& Params)
 		return 1;
 	}
 
-	for (UObject* Object : LoadedObjects)
+	for (INT LoadedObjectsIndex = 0; LoadedObjectsIndex < LoadedObjects.Num(); ++LoadedObjectsIndex)
 	{
+		UObject* Object = LoadedObjects(LoadedObjectsIndex);
 		UPackage* Package = Cast<UPackage>(Object);
 		if (!Package || Package == GetTransientPackage() || Package == Destination)
 		{

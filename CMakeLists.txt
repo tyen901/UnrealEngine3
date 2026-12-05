@@ -408,6 +408,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnEdObject.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdBrushFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdExp.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdExpTerrain.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdFactTerrain.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdTextureFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/UnParams.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrPrecom.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdCnst.cpp"
@@ -898,6 +901,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnEdObject.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdBrushFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdExp.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdExpTerrain.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdFactTerrain.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdTextureFactories.cpp"
         "${stock_ue3}/UnrealEd/Src/UnParams.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorInit.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdTran.cpp"
@@ -1053,6 +1059,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             $<TARGET_PROPERTY:UE3RetailRuntime,COMPILE_OPTIONS>)
     endfunction()
     ue3_configure_retail_editor_library(RetailUnrealEdDesktop)
+    set_property(SOURCE "${stock_ue3}/UnrealEd/Src/RetailEditorExec.cpp"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/Editor/Inc")
     target_link_libraries(RetailUnrealEdDesktop PUBLIC UE3::WxWidgets)
     target_link_libraries(UE3RetailRuntime INTERFACE RetailUnrealEdDesktop)
     get_target_property(retail_wx_runtime_dlls UE3::WxWidgets UE3_RUNTIME_DLLS)
