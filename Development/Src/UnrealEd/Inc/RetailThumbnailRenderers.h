@@ -56,6 +56,62 @@ class UIconThumbnailRenderer : public UThumbnailRenderer
 	void Draw(UObject*, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
 };
 
+class UArchetypeThumbnailRenderer : public UIconThumbnailRenderer
+{
+	DECLARE_CLASS(UArchetypeThumbnailRenderer,UIconThumbnailRenderer,0,UnrealEd)
+	UBOOL SupportsThumbnailRendering(UObject* Object, UBOOL bCheckObjectState) override;
+};
+
+class UFontThumbnailRenderer : public UTextureThumbnailRenderer
+{
+	DECLARE_CLASS(UFontThumbnailRenderer,UTextureThumbnailRenderer,0,UnrealEd)
+	void GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height) override;
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
+class UTextureCubeThumbnailRenderer : public UTextureThumbnailRenderer
+{
+	DECLARE_CLASS(UTextureCubeThumbnailRenderer,UTextureThumbnailRenderer,0,UnrealEd)
+	void GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height) override;
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
+class UPrefabThumbnailRenderer : public UIconThumbnailRenderer
+{
+	DECLARE_CLASS(UPrefabThumbnailRenderer,UIconThumbnailRenderer,0,UnrealEd)
+	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
+	void Draw(UObject* Object, EThumbnailPrimType PrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType Background) override;
+};
+
+class UUISceneThumbnailRenderer : public UIconThumbnailRenderer
+{
+	DECLARE_CLASS(UUISceneThumbnailRenderer,UIconThumbnailRenderer,0,UnrealEd)
+	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
+	void Draw(UObject* Object, EThumbnailPrimType PrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType Background) override;
+};
+
+class UParticleSystemThumbnailRenderer : public UTextureThumbnailRenderer
+{
+	DECLARE_CLASS(UParticleSystemThumbnailRenderer,UTextureThumbnailRenderer,0,UnrealEd)
+	UTexture2D* NoImage;
+	UTexture2D* OutOfDate;
+	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
+	void GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height) override;
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
+class UStaticMeshThumbnailRenderer : public UDefaultSizedThumbnailRenderer
+{
+	DECLARE_CLASS(UStaticMeshThumbnailRenderer,UDefaultSizedThumbnailRenderer,CLASS_Config,UnrealEd)
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
+class USkeletalMeshThumbnailRenderer : public UDefaultSizedThumbnailRenderer
+{
+	DECLARE_CLASS(USkeletalMeshThumbnailRenderer,UDefaultSizedThumbnailRenderer,CLASS_Config,UnrealEd)
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget* Target, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
 class UThumbnailLabelRenderer : public UObject
 {
 	DECLARE_ABSTRACT_CLASS(UThumbnailLabelRenderer,UObject,0,UnrealEd)
@@ -76,6 +132,23 @@ DECLARE_THUMBNAIL_LABEL(AnimSetLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(AnimTreeLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(PostProcessLabelRenderer)
 DECLARE_THUMBNAIL_LABEL(SkeletalMeshLabelRenderer)
+DECLARE_THUMBNAIL_LABEL(PhysicsAssetLabelRenderer)
+DECLARE_THUMBNAIL_LABEL(SoundLabelRenderer)
+DECLARE_THUMBNAIL_LABEL(StaticMeshLabelRenderer)
 #undef DECLARE_THUMBNAIL_LABEL
+
+class UFracturedStaticMeshLabelRenderer : public UStaticMeshLabelRenderer
+{
+	DECLARE_CLASS(UFracturedStaticMeshLabelRenderer,UStaticMeshLabelRenderer,0,UnrealEd)
+	void BuildLabelList(UObject* Object, TArray<FString>& Labels) override;
+};
+
+class UMemCountThumbnailLabelRenderer : public UThumbnailLabelRenderer
+{
+	DECLARE_CLASS(UMemCountThumbnailLabelRenderer,UThumbnailLabelRenderer,0,UnrealEd)
+	UThumbnailLabelRenderer* AggregatedLabelRenderer;
+	void BuildLabelList(UObject* Object, TArray<FString>& Labels) override;
+	void GetThumbnailLabelSize(UObject* Object, UFont* Font, FRenderTarget*, FCanvas* Canvas, DWORD& Width, DWORD& Height) override;
+};
 
 #pragma pack(pop)
