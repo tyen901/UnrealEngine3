@@ -20,6 +20,8 @@ static_assert(sizeof(UEditorEngine) == 0x55c);
 static_assert(offsetof(UEditorEngine, TempModel) == 0x3b0);
 static_assert(offsetof(UEditorEngine, Trans) == 0x3b4);
 static_assert(offsetof(UEditorEngine, ParentContext) == 0x408);
+static_assert(offsetof(UEditorEngine, ClickPlane) == 0x418);
+static_assert(offsetof(UEditorEngine, ViewportClients) == 0x434);
 static_assert(offsetof(UEditorEngine, Constraints) == 0x448);
 static_assert(offsetof(UEditorEngine, EditPackages) == 0x4c0);
 static_assert(offsetof(UEditorEngine, EditPackagesInPath) == 0x4cc);
