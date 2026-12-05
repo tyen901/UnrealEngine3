@@ -723,6 +723,9 @@
     <ClCompile Include="Src\UnSequenceDraw.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnSequenceFrameDraw.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnShadow.cpp">
       <Filter>Src</Filter>
     </ClCompile>

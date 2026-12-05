@@ -366,10 +366,8 @@ public:
     SCRIPT_ALIGN;
     FColor BorderColor;
     FColor FillColor;
-#if WITH_EDITORONLY_DATA
     class UTexture2D* FillTexture;
     class UMaterial* FillMaterial;
-#endif // WITH_EDITORONLY_DATA
     //## END PROPS SequenceFrame
 
     DECLARE_CLASS(USequenceFrame,USequenceObject,0,Engine)

@@ -314,6 +314,7 @@
     <ClCompile Include="Src\UnSelection.cpp" />
     <ClCompile Include="Src\UnSentinel.cpp" />
     <ClCompile Include="Src\UnSequence.cpp" />
+    <ClCompile Include="Src\UnSequenceFrame.cpp" />
     <ClCompile Include="Src\UnSequenceObjectList.cpp" />
     <ClCompile Include="Src\UnSequenceMusic.cpp" />
     <ClCompile Include="Src\UnShadowMap.cpp" />

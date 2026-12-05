@@ -1137,6 +1137,9 @@
     <ClCompile Include="Src\UnSequence.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnSequenceFrame.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnSequenceMusic.cpp">
       <Filter>Src</Filter>
     </ClCompile>

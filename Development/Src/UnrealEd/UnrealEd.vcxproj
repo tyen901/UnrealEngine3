@@ -275,6 +275,7 @@
     <ClCompile Include="Src\UnScrCom.cpp" />
     <ClCompile Include="Src\UnScrPrecom.cpp" />
     <ClCompile Include="Src\UnSequenceDraw.cpp" />
+    <ClCompile Include="Src\UnSequenceFrameDraw.cpp" />
     <ClCompile Include="Src\UnShadow.cpp" />
     <ClCompile Include="Src\UnSkelMeshEdit.cpp" />
     <ClCompile Include="Src\UnStaticMeshCreate.cpp" />
