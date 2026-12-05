@@ -595,6 +595,42 @@ UBOOL UEditorEngine::Map_Check(const TCHAR*, FOutputDevice&, UBOOL bDeprecated, 
 	return TRUE;
 }
 
+UBOOL UEditorEngine::Exec_Transaction(const TCHAR* Str, FOutputDevice&)
+{
+	const UBOOL bUndo = ParseCommand(&Str, TEXT("UNDO"));
+	const UBOOL bRedo = ParseCommand(&Str, TEXT("REDO"));
+	if (bUndo || bRedo)
+	{
+		if (bUndo)
+		{
+			Trans->Undo();
+		}
+		else
+		{
+			Trans->Redo();
+		}
+
+		TArray<USelection*> SelectionSets;
+		for (TObjectIterator<UObject> It; It; ++It)
+		{
+			It->ClearFlags(RF_EdSelected);
+			if (USelection* Selection = Cast<USelection>(*It))
+			{
+				SelectionSets.AddItem(Selection);
+			}
+		}
+		for (INT Index = 0; Index < SelectionSets.Num(); ++Index)
+		{
+			SelectionSets(Index)->RefreshObjectFlags();
+		}
+
+		GCallbackEvent->Send(CALLBACK_Undo);
+		GUnrealEd->NoteSelectionChange();
+		GCallbackEvent->Send(CALLBACK_MapChange, MapChangeEventFlags::Default);
+	}
+	return TRUE;
+}
+
 UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 {
 	TCHAR Buffer[MAX_EDCMD];

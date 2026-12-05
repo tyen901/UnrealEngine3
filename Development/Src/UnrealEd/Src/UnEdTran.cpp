@@ -5,6 +5,7 @@
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "EnginePrivate.h"
 #include "Editor.h"
+#include "RetailUnrealEdEngine.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -550,8 +551,16 @@ UBOOL UTransBuffer::Undo()
 	// Apply the undo changes.
 	FTransaction& Transaction = UndoBuffer( UndoBuffer.Num() - ++UndoCount );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	debugf( TEXT("Undo %s"), Transaction.GetTitle() );
+#endif
 	Transaction.Apply();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (UUnrealEdEngine* Editor = Cast<UUnrealEdEngine>(GEditor))
+	{
+		Editor->NoteSelectionChange();
+	}
+#endif
 
 	CheckState();
 
@@ -574,8 +583,16 @@ UBOOL UTransBuffer::Redo()
 	// Apply the redo changes.
 	FTransaction& Transaction = UndoBuffer( UndoBuffer.Num() - UndoCount-- );
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	debugf( TEXT("Redo %s"), Transaction.GetTitle() );
+#endif
 	Transaction.Apply();
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (UUnrealEdEngine* Editor = Cast<UUnrealEdEngine>(GEditor))
+	{
+		Editor->NoteSelectionChange();
+	}
+#endif
 
 	CheckState();
 
