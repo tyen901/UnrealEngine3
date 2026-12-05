@@ -17,6 +17,15 @@ END_COMMANDLET
 BEGIN_COMMANDLET(MergePackages,Editor)
 END_COMMANDLET
 
+BEGIN_COMMANDLET(SetPackageFlags,Editor)
+END_COMMANDLET
+
+BEGIN_COMMANDLET(ShowObjectCount,Editor)
+END_COMMANDLET
+
+static_assert(sizeof(USetPackageFlagsCommandlet) == 0x7c);
+static_assert(sizeof(UShowObjectCountCommandlet) == 0x7c);
+
 static_assert(sizeof(ULoadPackageCommandlet) == 0x7c);
 static_assert(sizeof(UListPackagesReferencingCommandlet) == 0x7c);
 static_assert(sizeof(UMergePackagesCommandlet) == 0x7c);
@@ -310,6 +319,208 @@ INT UMergePackagesCommandlet::Main(const FString& Params)
 	return 0;
 }
 
+#include "SetPackageFlagsCommandlet.inl"
+
+namespace
+{
+struct FPackageObjectCount
+{
+	FString ClassName;
+	FString FileName;
+	TArray<FString> ObjectNames;
+	INT Count;
+
+	FPackageObjectCount(const FString& InClassName, const FString& InFileName, INT InCount)
+	: ClassName(InClassName), FileName(InFileName), Count(InCount)
+	{}
+};
+}
+
+IMPLEMENT_COMPARE_CONSTREF(FPackageObjectCount, RetailObjectCount,
+	{
+		const INT ClassOrder = appStricmp(*A.ClassName, *B.ClassName);
+		return ClassOrder ? ClassOrder : B.Count - A.Count;
+	});
+
+INT UShowObjectCountCommandlet::Main(const FString& Params)
+{
+	GIsRequestingExit = TRUE;
+	TArray<FString> Tokens, Switches;
+	ParseCommandLine(*Params, Tokens, Switches);
+	if (Tokens.Num() == 0)
+	{
+		warnf(TEXT("No class specified!"));
+		return 1;
+	}
+
+	const UBOOL bExactClass = Switches.ContainsItem(TEXT("ExactClass"));
+	const UBOOL bIgnoreScript = Switches.ContainsItem(TEXT("IgnoreScript"));
+	const UBOOL bCookedOnly = Switches.ContainsItem(TEXT("CookedOnly"));
+	const UBOOL bIncludeCooked = Switches.ContainsItem(TEXT("IncludeCooked"));
+	const UBOOL bIgnoreWriteable = Switches.ContainsItem(TEXT("IgnoreWriteable"));
+	const UBOOL bIgnoreMaps = Switches.ContainsItem(TEXT("IgnoreMaps"));
+	const UBOOL bObjectNames = Switches.ContainsItem(TEXT("ObjectNames"));
+	FString Match;
+	Parse(*Params, TEXT("Match="), Match);
+
+	EObjectFlags LoadMask = RF_LoadContextFlags;
+	if (Switches.ContainsItem(TEXT("SkipClientOnly")))
+	{
+		LoadMask &= ~RF_LoadForClient;
+	}
+	if (Switches.ContainsItem(TEXT("SkipServerOnly")))
+	{
+		LoadMask &= ~RF_LoadForServer;
+	}
+	if (Switches.ContainsItem(TEXT("SkipEditorOnly")))
+	{
+		LoadMask &= ~RF_LoadForEdit;
+	}
+
+	TArray<UClass*> Classes;
+	for (INT Index = 0; Index < Tokens.Num(); ++Index)
+	{
+		UClass* Class = LoadClass<UObject>(NULL, *Tokens(Index), NULL, LOAD_None, NULL);
+		if (!Class)
+		{
+			warnf(TEXT("Failed to load class specified '%s'"), *Tokens(Index));
+			return 1;
+		}
+
+		Classes.AddUniqueItem(Class);
+	}
+
+	TArray<FString> Files;
+	if (!bCookedOnly)
+	{
+		Files = GPackageFileCache->GetPackageFileList();
+	}
+	if (bIncludeCooked || bCookedOnly)
+	{
+		FindPackageFiles(appGameDir() * TEXT("CookedXenon") * TEXT("*.xxx"), Files);
+	}
+
+	TArray<FPackageObjectCount> Results;
+	INT FilesSinceCollection = 0;
+	for (INT FileIndex = 0; FileIndex < Files.Num(); ++FileIndex)
+	{
+		const FString& File = Files(FileIndex);
+		if ((bIgnoreWriteable && !GFileManager->IsReadOnly(*File)) ||
+			(Match.Len() && !appStristr(*File, *Match)))
+		{
+			continue;
+		}
+
+		BeginLoad();
+		ULinkerLoad* Linker = GetPackageLinker(NULL, *File, LOAD_NoVerify | LOAD_NoWarn | LOAD_Quiet, NULL, NULL);
+		EndLoad();
+		if (Linker &&
+			(!bIgnoreScript || (Linker->LinkerRoot && !(Linker->LinkerRoot->PackageFlags & PKG_ContainsScript))) &&
+			(!bIgnoreMaps || (Linker->LinkerRoot && !Linker->LinkerRoot->ContainsMap())))
+		{
+			TArray<INT> Counts;
+			Counts.AddZeroed(Classes.Num());
+			TArray<TArray<FString> > Names;
+			if (bObjectNames)
+			{
+				Names.AddZeroed(Classes.Num());
+			}
+
+			for (INT Index = 0; Index < Linker->ExportMap.Num(); ++Index)
+			{
+				const FObjectExport& Export = Linker->ExportMap(Index);
+				if (!(Export.ObjectFlags & LoadMask))
+				{
+					continue;
+				}
+
+				const FString ClassPath = Linker->GetExportClassPackage(Index).ToString()
+					+ TEXT(".") + Linker->GetExportClassName(Index).ToString();
+				UClass* ExportClass = FindObject<UClass>(ANY_PACKAGE, *ClassPath);
+				if (!ExportClass)
+				{
+					ExportClass = LoadClass<UObject>(NULL, *ClassPath, NULL, LOAD_NoVerify | LOAD_NoWarn | LOAD_Quiet, NULL);
+				}
+
+				for (INT ClassIndex = 0; ExportClass && ClassIndex < Classes.Num(); ++ClassIndex)
+				{
+					UClass* Class = Classes(ClassIndex);
+					if (bExactClass ? (ExportClass != Class) : !ExportClass->IsChildOf(Class))
+					{
+						continue;
+					}
+
+					++Counts(ClassIndex);
+					if (bObjectNames)
+					{
+						Names(ClassIndex).AddItem(Linker->GetExportFullName(Index));
+					}
+				}
+			}
+
+			for (INT ClassIndex = 0; ClassIndex < Classes.Num(); ++ClassIndex)
+			{
+				if (Counts(ClassIndex))
+				{
+					FPackageObjectCount* Result = new(Results) FPackageObjectCount(Classes(ClassIndex)->GetName(), File, Counts(ClassIndex));
+					if (bObjectNames)
+					{
+						Result->ObjectNames = Names(ClassIndex);
+					}
+				}
+			}
+		}
+
+		if (++FilesSinceCollection == 10)
+		{
+			CollectGarbage(RF_Native);
+			FilesSinceCollection = 0;
+		}
+	}
+
+	if (Results.Num())
+	{
+		Sort<USE_COMPARE_CONSTREF(FPackageObjectCount, RetailObjectCount)>(&Results(0), Results.Num());
+
+		INT ClassTotal = 0;
+		INT GrandTotal = 0;
+		INT CountWidth = 0;
+		FString LastClass;
+		for (INT Index = 0; Index < Results.Num(); ++Index)
+		{
+			const FPackageObjectCount& Result = Results(Index);
+			if (Result.ClassName != LastClass)
+			{
+				if (LastClass.Len())
+				{
+					warnf(TEXT("    Total: %i"), ClassTotal);
+				}
+				ClassTotal = 0;
+				LastClass = Result.ClassName;
+				CountWidth = appItoa(Result.Count).Len();
+				warnf(TEXT("\r\nPackages containing objects of class '%s':"), *LastClass);
+			}
+
+			warnf(TEXT("    Count: %*i    Package: %s"), CountWidth, Result.Count, *Result.FileName);
+			ClassTotal += Result.Count;
+			GrandTotal += Result.Count;
+			if (bObjectNames)
+			{
+				warnf(TEXT("        Details:"));
+				for (INT NameIndex = 0; NameIndex < Result.ObjectNames.Num(); ++NameIndex)
+				{
+					warnf(TEXT("        %*i) %s"), CountWidth, NameIndex, *Result.ObjectNames(NameIndex));
+				}
+			}
+		}
+		warnf(TEXT("    Total: %i"), ClassTotal);
+		warnf(TEXT("\r\nTotal number of object instances: %i"), GrandTotal);
+	}
+	return 0;
+}
+
+IMPLEMENT_CLASS(USetPackageFlagsCommandlet)
+IMPLEMENT_CLASS(UShowObjectCountCommandlet)
 IMPLEMENT_CLASS(ULoadPackageCommandlet)
 IMPLEMENT_CLASS(UListPackagesReferencingCommandlet)
 IMPLEMENT_CLASS(UMergePackagesCommandlet)
@@ -319,5 +530,7 @@ namespace UE3::RetailEditor
 UClass* StaticClassLoadPackageCommandlet() { return ULoadPackageCommandlet::StaticClass(); }
 UClass* StaticClassListPackagesReferencingCommandlet() { return UListPackagesReferencingCommandlet::StaticClass(); }
 UClass* StaticClassMergePackagesCommandlet() { return UMergePackagesCommandlet::StaticClass(); }
+UClass* StaticClassSetPackageFlagsCommandlet() { return USetPackageFlagsCommandlet::StaticClass(); }
+UClass* StaticClassShowObjectCountCommandlet() { return UShowObjectCountCommandlet::StaticClass(); }
 }
 #endif
