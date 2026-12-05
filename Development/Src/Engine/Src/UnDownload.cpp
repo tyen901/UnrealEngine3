@@ -346,10 +346,11 @@ void UChannelDownload::ReceiveFile( UNetConnection* InConnection, INT InPackageI
 	// Set channel properties.
 	Ch->Download = this;
 
-	// NOTE: There is an inconsistency between the UDownload class (which stores PackageMap index) and UFileChannel (which stores GUID);
-	//			this does not matter, as it is safe for UDownload to track PackageIndex clientside, but it is not safe for the server to track by index,
-	//			it must use the GUID (this value is not even used clientside, but is set here regardless)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Ch->PackageIndex = PackageIndex;
+#else
 	Ch->PackageGUID = Connection->PackageMap->List(PackageIndex).Guid;
+#endif
 
 	// Send file request.
 #if WITH_UE3_NETWORKING
