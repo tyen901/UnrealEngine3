@@ -84,6 +84,13 @@ public:
 	INT GetToolbarHeight();
 
 private:
+#if UE3_RETAIL_TD
+	WxMaskedBitmap MoveUnlitB;
+	WxMaskedBitmap OcclusionParentB;
+	WxMaskedBitmap MatineePreviewB;
+	void OnRetailTool(wxCommandEvent& Event);
+	void OnRetailFlag(wxCommandEvent& Event);
+#endif
 	WxMaskedBitmap LockSelectedToCameraB;
 	WxMaskedBitmap LockViewportB;
 	WxMaskedBitmap RealTimeB;

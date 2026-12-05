@@ -104,9 +104,11 @@ public:
 	/** The window that holds the viewport itself. */
 	class WxLevelViewportWindow* ViewportWindow;
 
+#if !UE3_RETAIL_TD
 	/** Play-In-Editor container window for this viewport, if it has one.  This will be NULL unless
 	    the user has an active PIE session in this viewport. */
 	class WxPIEContainerWindow* PIEContainerWindow;
+#endif
 
 	inline FVCD_Viewport operator=( const FViewportConfig_Viewport &Other )
 	{
@@ -305,11 +307,13 @@ public:
 	 */
 	UBOOL OpenNewFloatingViewport(const FFloatingViewportParams& InViewportParams, INT& OutViewportIndex, UBOOL bDisablePlayInViewport = FALSE );
 
+#if !UE3_RETAIL_TD
 	/**
 	 * Helper functions to get and set the custom fov
 	 */
 	INT GetCustomFOV( void ) const { return CustomFOV; }
 	void SetCustomFOV( const INT iCustomFOV ) { CustomFOV = iCustomFOV; }
+#endif
 
 public:
 
@@ -319,8 +323,10 @@ public:
 	/** Maximized viewport (-1 if none) */
 	INT				MaximizedViewport;
 
+#if !UE3_RETAIL_TD
 	/** Custom FOV for viewports with slider */
 	INT				CustomFOV;
+#endif
 
 	/** The top level sizer for the viewports. */
 	wxBoxSizer*		Sizer;
@@ -334,11 +340,14 @@ public:
 	/** Additional 'floating' viewports */
 	TArray< FVCD_Viewport* > FloatingViewports;
 
+#if !UE3_RETAIL_TD
 	/** Templte type prior to changing the viewport layout **/
 	EViewportConfig OldTemplate;
 
 	/** Positions/rotations of cameras prior to changing the viewport layout **/
 	TArray<FViewportCameraData> OldViewportData;
+#endif
+
 };
 
 

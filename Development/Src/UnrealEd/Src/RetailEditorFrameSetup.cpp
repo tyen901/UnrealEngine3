@@ -10,6 +10,7 @@
 #include "ViewportsContainer.h"
 #include "MainToolBar.h"
 #include "MRUList.h"
+#include "GenericDlgOptions.h"
 
 FMRUList* WxEditorFrame::GetMRUFiles()
 {
@@ -71,11 +72,45 @@ void WxEditorFrame::UpdateUI()
 	}
 }
 
+void WxEditorFrame::OptionProxyInit()
+{
+	if (!OptionProxies)
+	{
+		OptionProxies = new TMap<INT, UOptionsProxy*>;
+	}
+	else
+	{
+		OptionProxies->Empty();
+	}
+
+	const struct
+	{
+		EGenericDialogOption Id;
+		UClass* Class;
+	} Proxies[] =
+	{
+		{OPTIONS_2DSHAPERSHEET, UOptions2DShaperSheet::StaticClass()},
+		{OPTIONS_2DSHAPEREXTRUDE, UOptions2DShaperExtrude::StaticClass()},
+		{OPTIONS_2DSHAPEREXTRUDETOPOINT, UOptions2DShaperExtrudeToPoint::StaticClass()},
+		{OPTIONS_2DSHAPEREXTRUDETOBEVEL, UOptions2DShaperExtrudeToBevel::StaticClass()},
+		{OPTIONS_2DSHAPERREVOLVE, UOptions2DShaperRevolve::StaticClass()},
+		{OPTIONS_2DSHAPERBEZIERDETAIL, UOptions2DShaperBezierDetail::StaticClass()},
+		{OPTIONS_DUPOBJECT, UOptionsDupObject::StaticClass()},
+		{OPTIONS_NEWCLASSFROMSEL, UOptionsNewClassFromSel::StaticClass()}
+	};
+	for (const auto& Entry : Proxies)
+	{
+		UOptionsProxy* Proxy = ConstructObject<UOptionsProxy>(Entry.Class, UObject::GetTransientPackage(),
+			NAME_None, RF_Public | RF_Standalone);
+		check(Proxy);
+		OptionProxies->Set(Entry.Id, Proxy);
+	}
+}
+
 void WxEditorFrame::SetUp()
 {
 	ViewportContainer = new WxViewportsContainer(this, UE3::RetailUnrealEd::IDW_VIEWPORT_CONTAINER);
 	ViewportContainer->SetLabel(TEXT("ViewportContainer"));
-	ModeBar = NULL;
 
 	DragGridMenu = new WxDragGridMenu;
 	RotationGridMenu = new WxRotationGridMenu;

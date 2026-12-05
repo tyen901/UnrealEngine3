@@ -52,7 +52,6 @@ const FViewportModeTool ViewportModeTools[] =
 	{&SHOW_ViewMode_LightComplexity, IDM_LIGHTCOMPLEXITY},
 	{&SHOW_ViewMode_TextureDensity, IDM_TEXTUREDENSITY},
 	{&SHOW_ViewMode_ShaderComplexity, IDM_SHADERCOMPLEXITY},
-	{NULL, IDM_LIGHTMAPDENSITY},
 };
 }
 
@@ -71,8 +70,10 @@ void WxLevelViewportToolBar::SetViewModeUI(INT ViewModeID)
 void WxLevelViewportToolBar::UpdateUI()
 {
 	ToggleTool(IDM_REALTIME, ViewportClient->IsRealtime() == TRUE);
-	ToggleTool(IDM_VIEWPORT_SHOW_GAMEVIEW, GetInGameViewMode() == TRUE);
 	UpdateToolBarButtonEnabledStates();
+	ToggleTool(IDM_VIEWPORTLOCKED, ViewportClient->bViewportLocked);
+	ToggleTool(IDM_LOCK_SELECTED_TO_CAMERA, ViewportClient->bLockSelectedToCamera);
+	ToggleTool(IDM_AllowMatineePreview, ViewportClient->AllowMatineePreview());
 
 	const EShowFlags Flags = ViewportClient->ShowFlags & SHOW_ViewMode_Mask;
 	INT ViewModeID = INDEX_NONE;
@@ -85,6 +86,260 @@ void WxLevelViewportToolBar::UpdateUI()
 		}
 	}
 	SetViewModeUI(ViewModeID);
+}
+
+namespace
+{
+	const struct
+	{
+		const TCHAR* Label;
+		EShowFlags Flags;
+	} RetailShowFlagChoices[] = {
+		{TEXT("BSP"), SHOW_BSP}, {TEXT("Static Meshes"), SHOW_StaticMeshes},
+		{TEXT("Skeletal Meshes"), SHOW_SkeletalMeshes}, {TEXT("Terrain"), SHOW_Terrain},
+		{TEXT("Foliage"), SHOW_Foliage}, {TEXT("Post Process"), SHOW_PostProcess},
+		{TEXT("Fog"), SHOW_Fog}, {TEXT("Volumes"), SHOW_Volumes},
+		{TEXT("Grid"), SHOW_Grid}, {TEXT("Collision"), SHOW_Collision},
+		{TEXT("Paths"), SHOW_Paths}, {TEXT("Cover"), SHOW_Cover},
+	};
+}
+
+BEGIN_EVENT_TABLE(WxLevelViewportToolBar, WxToolBar)
+	EVT_TOOL_RANGE(IDM_REALTIME, IDM_MakeOcclusionParent, WxLevelViewportToolBar::OnRetailTool)
+	EVT_TOOL(ID_CAMSPEED_CYCLE_BUTTON, WxLevelViewportToolBar::OnRetailTool)
+	EVT_TOOL(IDM_LevelViewportShowFlagsShortcut, WxLevelViewportToolBar::OnRetailTool)
+	EVT_MENU_RANGE(IDM_VIEWPORT_SHOWFLAGS_MENU_START, IDM_VIEWPORT_SHOWFLAGS_MENU_END, WxLevelViewportToolBar::OnRetailFlag)
+END_EVENT_TABLE()
+
+WxLevelViewportToolBar::WxLevelViewportToolBar(wxWindow* Parent, wxWindowID Id, FEditorLevelViewportClient* Client)
+	: WxToolBar(Parent, Id, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT)
+	, ShowFlagsDialog(NULL)
+	, PlayInViewportButton(NULL)
+	, LastCameraSpeedID(ID_CAMSPEED_NORMAL)
+	, ViewportClient(Client)
+	, MatineeWindow(NULL)
+{
+	auto Add = [&](INT Tool, WxMaskedBitmap& Bitmap, const TCHAR* Image, const ANSICHAR* Tip, UBOOL bCheck = TRUE)
+	{
+		Bitmap.Load(Image);
+		const FString Help = LocalizeUnrealEd(Tip);
+		if (bCheck)
+		{
+			AddCheckTool(Tool, TEXT(""), Bitmap, Bitmap, *Help);
+		}
+		else
+		{
+			AddTool(Tool, TEXT(""), Bitmap, *Help);
+		}
+	};
+
+	Add(IDM_REALTIME, RealTimeB, TEXT("Realtime"), "LevelViewportToolBar_RealTime");
+	Add(IDM_BRUSHWIREFRAME, BrushWireframeB, TEXT("LVT_BrushWire"), "LevelViewportToolbar_BrushWireframe");
+	Add(IDM_WIREFRAME, WireframeB, TEXT("LVT_Wire"), "LevelViewportToolbar_Wireframe");
+	Add(IDM_UNLIT, UnlitB, TEXT("LVT_Unlit"), "LevelViewportToolbar_Unlit");
+	Add(IDM_LIT, LitB, TEXT("LVT_Lit"), "LevelViewportToolbar_Lit");
+	Add(IDM_LIGHTINGONLY, LightingOnlyB, TEXT("LVT_LightingOnly"), "LevelViewportToolbar_LightingOnly");
+	Add(IDM_LIGHTCOMPLEXITY, LightComplexityB, TEXT("LVT_LightingComplexity"), "LevelViewportToolbar_LightComplexity");
+	Add(IDM_TEXTUREDENSITY, TextureDensityB, TEXT("LVT_TextureDensity"), "LevelViewportToolbar_TextureDensity");
+	Add(IDM_SHADERCOMPLEXITY, ShaderComplexityB, TEXT("LVT_ShaderComplexity"), "LevelViewportToolbar_ShaderComplexity");
+	AddSeparator();
+	Add(IDM_PERSPECTIVE, ViewportTypesB[IDM_PERSPECTIVE - IDM_VIEWPORT_TYPE_START], TEXT("LVT_Perspective"), "Perspective");
+	Add(IDM_TOP, ViewportTypesB[IDM_TOP - IDM_VIEWPORT_TYPE_START], TEXT("LVT_Top"), "Top");
+	Add(IDM_FRONT, ViewportTypesB[IDM_FRONT - IDM_VIEWPORT_TYPE_START], TEXT("LVT_Front"), "Front");
+	Add(IDM_SIDE, ViewportTypesB[IDM_SIDE - IDM_VIEWPORT_TYPE_START], TEXT("LVT_Side"), "Side");
+	AddSeparator();
+	Add(IDM_VIEWPORTLOCKED, LockViewportB, TEXT("LVT_LockViewport"), "ToolTip_ViewportLocked");
+	Add(IDM_LOCK_SELECTED_TO_CAMERA, LockSelectedToCameraB, TEXT("LVT_LockSelectedToCamera"), "ToolTip_159");
+	Add(IDM_LevelStreamingVolumePreVis, StreamingPrevisB, TEXT("LVT_StreamingPrevis"), "ToolTip_LevelStreamingVolumePrevis");
+	Add(IDM_PostProcessVolumePreVis, PostProcessPrevisB, TEXT("LVT_PPPrevis"), "ToolTip_PostProcessVolumePrevis");
+	Add(IDM_MOVEUNLIT, MoveUnlitB, TEXT("UnlitMovement"), "ToolTip_MoveUnlit");
+	Add(IDM_MakeOcclusionParent, OcclusionParentB, TEXT("LVT_MakeViewOcclusionParent"), "ToolTip_MakeOcclusionParent");
+	Add(IDM_AllowMatineePreview, MatineePreviewB, TEXT("LVT_AllowMatineePreview"), "ToolTip_AllowMatineePreview");
+	CamSpeedsB[0].Load(TEXT("CamSlow"));
+	CamSpeedsB[2].Load(TEXT("CamFast"));
+	Add(ID_CAMSPEED_CYCLE_BUTTON, CamSpeedsB[1], TEXT("CamNormal"), "ToolTip_CameraSpeedSetting", FALSE);
+	Add(IDM_LevelViewportShowFlagsShortcut, ShowFlagsB, TEXT("Showflags"), "LevelViewportToolBar_OptionsButton_ToolTip", FALSE);
+	if (!ViewportClient->IsFloatingViewport())
+	{
+		Add(IDM_TearOffNewFloatingViewport, TearOffNewFloatingViewportB, TEXT("LVT_TearOffNewFloatingViewport"),
+			"ViewportToolbar_TearOffNewFloatingViewport", FALSE);
+	}
+	Realize();
+}
+
+WxLevelViewportToolBar::~WxLevelViewportToolBar() = default;
+
+INT WxLevelViewportToolBar::GetToolbarHeight()
+{
+	return GetBestSize().GetHeight();
+}
+
+void WxLevelViewportToolBar::OnRetailTool(wxCommandEvent& Event)
+{
+	switch (Event.GetId())
+	{
+	case IDM_REALTIME:
+		ViewportClient->SetRealtime(Event.IsChecked());
+		break;
+	case IDM_PERSPECTIVE: ViewportClient->SetViewportType(LVT_Perspective); break;
+	case IDM_TOP: ViewportClient->SetViewportType(LVT_OrthoXY); break;
+	case IDM_FRONT: ViewportClient->SetViewportType(LVT_OrthoYZ); break;
+	case IDM_SIDE: ViewportClient->SetViewportType(LVT_OrthoXZ); break;
+	case IDM_VIEWPORTLOCKED:
+		ViewportClient->bViewportLocked = Event.IsChecked();
+		break;
+	case IDM_LOCK_SELECTED_TO_CAMERA:
+		ViewportClient->bLockSelectedToCamera = Event.IsChecked();
+		break;
+	case IDM_LevelStreamingVolumePreVis:
+		ViewportClient->bLevelStreamingVolumePrevis = Event.IsChecked();
+		break;
+	case IDM_PostProcessVolumePreVis:
+		ViewportClient->bPostProcessVolumePrevis = Event.IsChecked();
+		break;
+	case IDM_MOVEUNLIT:
+		ViewportClient->bMoveUnlit = Event.IsChecked();
+		break;
+	case IDM_MakeOcclusionParent:
+		for (INT Index = 0; Index < GEditor->ViewportClients.Num(); ++Index)
+		{
+			FEditorLevelViewportClient* Child = GEditor->ViewportClients(Index);
+			if (Child && Child != ViewportClient)
+			{
+				Child->ViewState->SetViewParent(Event.IsChecked() ? ViewportClient->ViewState : NULL);
+			}
+		}
+		break;
+	case IDM_AllowMatineePreview:
+		ViewportClient->SetAllowMatineePreview(Event.IsChecked());
+		break;
+	case ID_CAMSPEED_CYCLE_BUTTON:
+		{
+			const FLOAT Speeds[] = {MOVEMENTSPEED_SLOW, MOVEMENTSPEED_NORMAL, MOVEMENTSPEED_FAST};
+			const INT Next = (LastCameraSpeedID - ID_CAMSPEED_START + 1) % ARRAY_COUNT(Speeds);
+			LastCameraSpeedID = ID_CAMSPEED_START + Next;
+			ViewportClient->CameraSpeed = Speeds[Next];
+			FindById(ID_CAMSPEED_CYCLE_BUTTON)->SetNormalBitmap(CamSpeedsB[Next]);
+			Realize();
+			break;
+		}
+	case IDM_TearOffNewFloatingViewport:
+		{
+			FFloatingViewportParams Params;
+			Params.ParentWxWindow = GApp->EditorFrame;
+			Params.ViewportType = ViewportClient->ViewportType;
+			Params.ShowFlags = ViewportClient->ShowFlags;
+			Params.Width = ViewportClient->Viewport->GetSizeX();
+			Params.Height = ViewportClient->Viewport->GetSizeY() + GetToolbarHeight();
+			Params.Title = LocalizeUnrealEd("LevelViewport");
+			FViewportConfig_Data* Config = GApp->EditorFrame->ViewportConfigData;
+			INT NewIndex;
+			if (Config->OpenNewFloatingViewport(Params, NewIndex))
+			{
+				WxLevelViewportWindow* Window = Config->AccessViewport(NewIndex).ViewportWindow;
+				Window->ViewLocation = ViewportClient->ViewLocation;
+				Window->ViewRotation = ViewportClient->ViewRotation;
+				Window->OrthoZoom = ViewportClient->OrthoZoom;
+				Window->Invalidate();
+			}
+			break;
+		}
+	case IDM_LevelViewportShowFlagsShortcut:
+		{
+
+			wxMenu Menu;
+			for (INT Index = 0; Index < ARRAY_COUNT(RetailShowFlagChoices); ++Index)
+			{
+				const INT Id = IDM_VIEWPORT_SHOWFLAGS_MENU_START + Index;
+				Menu.AppendCheckItem(Id, RetailShowFlagChoices[Index].Label);
+				Menu.Check(Id, (ViewportClient->ShowFlags & RetailShowFlagChoices[Index].Flags) != 0);
+			}
+			PopupMenu(&Menu);
+			break;
+		}
+	default:
+		{
+			bool bHandled = false;
+			for (const auto& Mode : ViewportModeTools)
+			{
+				if (Mode.Tool == Event.GetId() && Mode.Flags)
+				{
+					ViewportClient->ShowFlags = (ViewportClient->ShowFlags & ~SHOW_ViewMode_Mask) | *Mode.Flags;
+					bHandled = true;
+					break;
+				}
+			}
+			if (!bHandled)
+			{
+				Event.Skip();
+				return;
+			}
+			break;
+		}
+	}
+	UpdateUI();
+	ViewportClient->Invalidate();
+}
+
+void WxLevelViewportToolBar::OnRetailFlag(wxCommandEvent& Event)
+{
+	const INT Index = Event.GetId() - IDM_VIEWPORT_SHOWFLAGS_MENU_START;
+	check(Index >= 0 && Index < ARRAY_COUNT(RetailShowFlagChoices));
+	ViewportClient->ShowFlags ^= RetailShowFlagChoices[Index].Flags;
+	ViewportClient->Invalidate();
+}
+
+BEGIN_EVENT_TABLE(WxLevelViewportMaximizeToolBar, WxToolBar)
+	EVT_TOOL(IDM_MAXIMIZE_VIEWPORT, WxLevelViewportMaximizeToolBar::OnMaximizeViewport)
+	EVT_UPDATE_UI(IDM_MAXIMIZE_VIEWPORT, WxLevelViewportMaximizeToolBar::UpdateMaximizeViewportUI)
+END_EVENT_TABLE()
+
+WxLevelViewportMaximizeToolBar::WxLevelViewportMaximizeToolBar(wxWindow* Parent, wxWindowID Id,
+	FEditorLevelViewportClient* Client)
+	: WxToolBar(Parent, Id, wxDefaultPosition, wxDefaultSize, wxTB_HORIZONTAL | wxTB_FLAT)
+	, bIsMaximized(FALSE)
+	, ViewportClient(Client)
+{
+	MaximizeB.Load(TEXT("LVT_Maximize"));
+	RestoreB.Load(TEXT("LVT_Restore"));
+	AddTool(IDM_MAXIMIZE_VIEWPORT, TEXT(""), MaximizeB, *LocalizeUnrealEd("Maximize_Viewport"));
+	Realize();
+}
+
+void WxLevelViewportMaximizeToolBar::OnMaximizeViewport(wxCommandEvent&)
+{
+	GApp->EditorFrame->ViewportConfigData->ToggleMaximize(ViewportClient->Viewport);
+}
+
+void WxLevelViewportMaximizeToolBar::UpdateMaximizeViewportUI(wxUpdateUIEvent&)
+{
+	const FViewportConfig_Data* Config = GApp->EditorFrame->ViewportConfigData;
+	if (!Config)
+	{
+		return;
+	}
+	const INT Index = Config->MaximizedViewport;
+	const UBOOL bMaximized = Index >= 0 && Config->Viewports[Index].ViewportWindow == ViewportClient;
+	if (bMaximized != bIsMaximized)
+	{
+		bIsMaximized = bMaximized;
+		auto* Tool = FindById(IDM_MAXIMIZE_VIEWPORT);
+		Tool->SetNormalBitmap(bMaximized ? RestoreB : MaximizeB);
+		Tool->SetShortHelp(*LocalizeUnrealEd(bMaximized ? "Restore_Viewport" : "Maximize_Viewport"));
+		const wxRect Bounds = GetRect();
+		Realize();
+		SetSize(Bounds);
+	}
+}
+
+INT WxLevelViewportMaximizeToolBar::GetDialogOptionsWidth()
+{
+	return GetBestSize().GetWidth();
+}
+
+INT WxLevelViewportMaximizeToolBar::GetDialogOptionsHeight()
+{
+	return GetBestSize().GetHeight();
 }
 
 #else

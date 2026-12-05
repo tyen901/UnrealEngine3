@@ -293,6 +293,8 @@ WxEditorFrame::~WxEditorFrame()
 	}
 	delete ViewportConfigData;
 	ViewportConfigData = NULL;
+	delete OptionProxies;
+	OptionProxies = NULL;
 
 	GEditor->SaveConfig();
 	ModeTools.SaveConfig();

@@ -1,3 +1,5 @@
+#pragma once
+
 /*=============================================================================
 	UnGenericDlgOptions.h: Option classes for generic dialogs
 	Copyright 1997-2000 Epic Games, Inc. All Rights Reserved.
@@ -11,12 +13,10 @@
 ------------------------------------------------------------------------------*/
 class UOptionsProxy : public UObject
 {
-	DECLARE_ABSTRACT_CLASS(UOptionsProxy,UObject,0,UnrealEd)
+	DECLARE_ABSTRACT_CLASS_INTRINSIC(UOptionsProxy,UObject,0,UnrealEd)
 
 	// Constructors.
 	UOptionsProxy();
-	virtual void InitFields();
-	virtual void Destroy();
 	void StaticConstructor();
 };
 
@@ -26,14 +26,13 @@ class UOptionsProxy : public UObject
 ------------------------------------------------------------------------------*/
 class UOptions2DShaper : public UOptionsProxy
 {
-	DECLARE_CLASS(UOptions2DShaper,UOptionsProxy,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaper,UOptionsProxy,0,UnrealEd)
 
 	UEnum* AxisEnum;
 
     BYTE Axis;
 
 	UOptions2DShaper();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -43,10 +42,9 @@ class UOptions2DShaper : public UOptionsProxy
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperSheet : public UOptions2DShaper
 {
-	DECLARE_CLASS(UOptions2DShaperSheet,UOptions2DShaper,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperSheet,UOptions2DShaper,0,UnrealEd)
 
 	UOptions2DShaperSheet();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -56,12 +54,11 @@ class UOptions2DShaperSheet : public UOptions2DShaper
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperExtrude : public UOptions2DShaper
 {
-	DECLARE_CLASS(UOptions2DShaperExtrude,UOptions2DShaper,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperExtrude,UOptions2DShaper,0,UnrealEd)
 
 	INT Depth;
 
 	UOptions2DShaperExtrude();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -71,12 +68,11 @@ class UOptions2DShaperExtrude : public UOptions2DShaper
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperExtrudeToPoint : public UOptions2DShaper
 {
-	DECLARE_CLASS(UOptions2DShaperExtrudeToPoint,UOptions2DShaper,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperExtrudeToPoint,UOptions2DShaper,0,UnrealEd)
 
 	INT Depth;
 
 	UOptions2DShaperExtrudeToPoint();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -86,12 +82,11 @@ class UOptions2DShaperExtrudeToPoint : public UOptions2DShaper
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperExtrudeToBevel : public UOptions2DShaper
 {
-	DECLARE_CLASS(UOptions2DShaperExtrudeToBevel,UOptions2DShaper,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperExtrudeToBevel,UOptions2DShaper,0,UnrealEd)
 
 	INT Height, CapHeight;
 
 	UOptions2DShaperExtrudeToBevel();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -101,12 +96,11 @@ class UOptions2DShaperExtrudeToBevel : public UOptions2DShaper
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperRevolve : public UOptions2DShaper
 {
-	DECLARE_CLASS(UOptions2DShaperRevolve,UOptions2DShaper,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperRevolve,UOptions2DShaper,0,UnrealEd)
 
 	INT SidesPer360, Sides;
 
 	UOptions2DShaperRevolve();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -116,12 +110,11 @@ class UOptions2DShaperRevolve : public UOptions2DShaper
 ------------------------------------------------------------------------------*/
 class UOptions2DShaperBezierDetail : public UOptionsProxy
 {
-	DECLARE_CLASS(UOptions2DShaperBezierDetail,UOptionsProxy,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptions2DShaperBezierDetail,UOptionsProxy,0,UnrealEd)
 
 	INT DetailLevel;
 
 	UOptions2DShaperBezierDetail();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -131,13 +124,12 @@ class UOptions2DShaperBezierDetail : public UOptionsProxy
 ------------------------------------------------------------------------------*/
 class UOptionsDupObject : public UOptionsProxy
 {
-	DECLARE_CLASS(UOptionsDupObject,UOptionsProxy,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptionsDupObject,UOptionsProxy,0,UnrealEd)
 
 public:
 	FString Package, Name;
 
 	UOptionsDupObject();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -147,13 +139,12 @@ public:
 ------------------------------------------------------------------------------*/
 class UOptionsNewClassFromSel : public UOptionsProxy
 {
-	DECLARE_CLASS(UOptionsNewClassFromSel,UOptionsProxy,0,UnrealEd)
+	DECLARE_CLASS_INTRINSIC(UOptionsNewClassFromSel,UOptionsProxy,0,UnrealEd)
 
 public:
 	FString Package, Name;
 
 	UOptionsNewClassFromSel();
-	virtual void InitFields();
 	void StaticConstructor();
 };
 
@@ -161,3 +152,14 @@ public:
 /*----------------------------------------------------------------------------
 	The End.
 ----------------------------------------------------------------------------*/
+enum EGenericDialogOption
+{
+	OPTIONS_2DSHAPERSHEET,
+	OPTIONS_2DSHAPEREXTRUDE,
+	OPTIONS_2DSHAPEREXTRUDETOPOINT,
+	OPTIONS_2DSHAPEREXTRUDETOBEVEL,
+	OPTIONS_2DSHAPERREVOLVE,
+	OPTIONS_2DSHAPERBEZIERDETAIL,
+	OPTIONS_DUPOBJECT,
+	OPTIONS_NEWCLASSFROMSEL
+};

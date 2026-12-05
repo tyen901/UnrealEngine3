@@ -151,6 +151,7 @@ public:
 	virtual void SetUp();
 #if UE3_RETAIL_TD
 	void OptionProxyInit();
+	TMap<INT, class UOptionsProxy*>* OptionProxies = NULL;
 #endif
 	void SetStatusBarType( EStatusBar InStatusBar );
 	void SetViewportConfig( EViewportConfig InConfig );

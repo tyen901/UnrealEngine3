@@ -385,7 +385,23 @@ void ScaleSelectedTextures(const TCHAR* Str, UBOOL bAbsolute)
 	Parse(Str, TEXT("UV="), UV);
 	Parse(Str, TEXT("VU="), VU);
 	Parse(Str, TEXT("VV="), VV);
+	UE3::RetailUnrealEd::ScaleSelectedSurfaceTextures(UU, UV, VU, VV, bAbsolute);
+}
 
+void PanSelectedTextures(const TCHAR* Str)
+{
+	const UBOOL bReset = ParseCommand(&Str, TEXT("RESET"));
+	INT PanU = 0, PanV = 0;
+	Parse(Str, TEXT("U="), PanU);
+	Parse(Str, TEXT("V="), PanV);
+	UE3::RetailUnrealEd::PanSelectedSurfaceTextures(PanU, PanV, bReset);
+}
+}
+
+namespace UE3::RetailUnrealEd
+{
+void ScaleSelectedSurfaceTextures(FLOAT UU, FLOAT UV, FLOAT VU, FLOAT VV, UBOOL bAbsolute)
+{
 	for (TSelectedSurfaceIterator<> It; It; ++It)
 	{
 		UModel* Model = It.GetModel();
@@ -405,12 +421,8 @@ void ScaleSelectedTextures(const TCHAR* Str, UBOOL bAbsolute)
 	}
 }
 
-void PanSelectedTextures(const TCHAR* Str)
+void PanSelectedSurfaceTextures(INT PanU, INT PanV, UBOOL bReset)
 {
-	const UBOOL bReset = ParseCommand(&Str, TEXT("RESET"));
-	INT PanU = 0, PanV = 0;
-	Parse(Str, TEXT("U="), PanU);
-	Parse(Str, TEXT("V="), PanV);
 	for (TSelectedSurfaceIterator<> It; It; ++It)
 	{
 		UModel* Model = It.GetModel();

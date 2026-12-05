@@ -1,6 +1,477 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
+#include "RetailEditorResourceIds.h"
 #include "ResourceIDs.h"
+#include "LevelViewportToolBar.h"
+#include "ViewportsContainer.h"
+
+namespace
+{
+constexpr const TCHAR* ViewportSection = TEXT("ViewportConfig");
+constexpr INT MaxDockedViewports = 4;
+
+FString SplitterKey(INT Index)
+{
+	return FString::Printf(TEXT("Splitter%d"), Index);
+}
+}
+
+static_assert(sizeof(FVCD_Viewport) == 0x24);
+static_assert(sizeof(FViewportConfig_Data) == 0xb8);
+static_assert(offsetof(FViewportConfig_Data, Viewports) == 0x1c);
+static_assert(offsetof(FViewportConfig_Data, FloatingViewports) == 0xac);
+
+FVCD_Viewport::FVCD_Viewport()
+	: SashPos(0.f)
+	, FloatingViewportFrame(NULL)
+	, ViewportWindow(NULL)
+{
+}
+
+FVCD_Viewport::~FVCD_Viewport() = default;
+
+FViewportConfig_Data::FViewportConfig_Data()
+	: MaximizedViewport(INDEX_NONE)
+	, Sizer(NULL)
+	, Template(VC_None)
+{
+}
+
+FViewportConfig_Data::~FViewportConfig_Data()
+{
+	for (INT Index = 0; Index < FloatingViewports.Num(); ++Index)
+	{
+		FVCD_Viewport* View = FloatingViewports(Index);
+		View->FloatingViewportFrame->SetCallbackInterface(NULL);
+		delete View;
+	}
+}
+
+void FViewportConfig_Data::OnFloatingViewportClosed(WxFloatingViewportFrame* Frame)
+{
+	for (INT Index = 0; Index < FloatingViewports.Num(); ++Index)
+	{
+		FVCD_Viewport* View = FloatingViewports(Index);
+		if (View->FloatingViewportFrame == Frame)
+		{
+			FloatingViewports.Remove(Index);
+			delete View;
+			return;
+		}
+	}
+}
+
+void FViewportConfig_Data::SetTemplate(EViewportConfig InTemplate)
+{
+	const TArray<FViewportConfig_Template*>& Templates = GApp->EditorFrame->ViewportConfigTemplates;
+	Template = InTemplate;
+	for (INT Index = 0; Index < Templates.Num(); ++Index)
+	{
+		const FViewportConfig_Template& Settings = *Templates(Index);
+		if (Settings.ViewportConfig == InTemplate)
+		{
+			for (INT ViewIndex = 0; ViewIndex < MaxDockedViewports; ++ViewIndex)
+			{
+				Viewports[ViewIndex] = Settings.ViewportTemplates[ViewIndex];
+			}
+			return;
+		}
+	}
+	checkf(FALSE, TEXT("Unknown viewport configuration %d"), InTemplate);
+}
+
+void FViewportConfig_Data::Load(FViewportConfig_Data* From, UBOOL bTransferFloatingViewports)
+{
+	for (INT Index = 0; Index < MaxDockedViewports; ++Index)
+	{
+		FVCD_Viewport& View = Viewports[Index];
+		if (!View.bEnabled)
+		{
+			continue;
+		}
+		for (INT SourceIndex = 0; SourceIndex < MaxDockedViewports; ++SourceIndex)
+		{
+			const FVCD_Viewport& Source = From->Viewports[SourceIndex];
+			if (Source.bEnabled && Source.ViewportType == View.ViewportType)
+			{
+				View.ShowFlags = Source.ShowFlags;
+				break;
+			}
+		}
+	}
+
+	if (bTransferFloatingViewports)
+	{
+		for (INT Index = 0; Index < From->FloatingViewports.Num(); ++Index)
+		{
+			FVCD_Viewport* View = From->FloatingViewports(Index);
+			View->FloatingViewportFrame->SetCallbackInterface(this);
+			FloatingViewports.AddItem(View);
+		}
+		From->FloatingViewports.Empty();
+	}
+}
+
+UBOOL FViewportConfig_Data::LoadFromINI()
+{
+	INT SavedTemplate = VC_None;
+	if (!GConfig->GetInt(ViewportSection, TEXT("Template"), SavedTemplate, GEditorIni)
+		|| SavedTemplate < VC_2_2_Split || SavedTemplate >= VC_Max)
+	{
+		return FALSE;
+	}
+
+	SetTemplate(static_cast<EViewportConfig>(SavedTemplate));
+	for (INT Index = 0; Index < MaxDockedViewports; ++Index)
+	{
+		FVCD_Viewport& View = Viewports[Index];
+		const FString Prefix = FString::Printf(TEXT("Viewport%d"), Index);
+		UBOOL bSavedEnabled = FALSE;
+		if (!GConfig->GetBool(ViewportSection, *(Prefix + TEXT("_Enabled")), bSavedEnabled, GEditorIni)
+			|| !bSavedEnabled)
+		{
+			continue;
+		}
+
+		View.bEnabled = TRUE;
+		INT ViewportType = View.ViewportType;
+		GConfig->GetInt(ViewportSection, *(Prefix + TEXT("_ViewportType")), ViewportType, GEditorIni);
+		View.ViewportType = static_cast<ELevelViewportType>(ViewportType);
+
+		INT Upper = 0;
+		INT Lower = 0;
+		GConfig->GetInt(ViewportSection, *(Prefix + TEXT("_ShowFlagsUpper")), Upper, GEditorIni);
+		GConfig->GetInt(ViewportSection, *(Prefix + TEXT("_ShowFlagsLower")), Lower, GEditorIni);
+		EShowFlags Flags = MakeRetailShowFlags((static_cast<QWORD>(static_cast<DWORD>(Upper)) << 32) | static_cast<DWORD>(Lower));
+		Flags |= SHOW_ModeWidgets;
+		Flags &= ~EShowFlags(E_ForceInit, 20);
+		if (View.ViewportType != LVT_Perspective)
+		{
+			Flags &= ~SHOW_PostProcess;
+		}
+		appMemcpy(&View.ShowFlags, &Flags, sizeof(View.ShowFlags));
+	}
+
+	Apply(GApp->EditorFrame->ViewportContainer);
+	return TRUE;
+}
+
+void FViewportConfig_Data::Apply(WxViewportsContainer* InParent)
+{
+	InParent->DisconnectSplitterEvents();
+	if (SplitterWindows.Num())
+	{
+		InParent->SetSizer(NULL);
+		SplitterWindows(0)->Destroy();
+		SplitterWindows.Empty();
+	}
+	for (FVCD_Viewport& View : Viewports)
+	{
+		View.ViewportWindow = NULL;
+	}
+	MaximizedViewport = INDEX_NONE;
+
+	const wxSize Size = InParent->GetClientSize();
+	auto NewSplitter = [&](wxWindow* Parent, const TCHAR* Label)
+	{
+		auto* Splitter = new WxSplitterWindow(Parent, UE3::RetailUnrealEd::ID_SPLITTERWINDOW + SplitterWindows.Num(),
+			wxDefaultPosition, Size, wxSP_3D);
+		Splitter->SetLabel(Label);
+		SplitterWindows.AddItem(Splitter);
+		return Splitter;
+	};
+	auto NewView = [&](INT Index, wxWindow* Parent)
+	{
+		FVCD_Viewport& View = Viewports[Index];
+		check(View.bEnabled);
+		auto* Window = new WxLevelViewportWindow;
+		verify(Window->Create(Parent, wxID_ANY));
+		Window->SetLabel(TEXT("LevelViewport"));
+		Window->SetUp(View.ViewportType, View.bSetListenerPosition, MakeRetailShowFlags(View.ShowFlags));
+		const FString SpeedKey = FString::Printf(TEXT("Viewport%d_CameraSpeed"), Index);
+		GConfig->GetFloat(ViewportSection, *SpeedKey, Window->CameraSpeed, GEditorIni);
+		View.ViewportWindow = Window;
+		return Window;
+	};
+	auto Sash = [&](INT Index)
+	{
+		INT Position = 0;
+		GConfig->GetInt(ViewportSection, *SplitterKey(Index), Position, GEditorIni);
+		return Position;
+	};
+
+	WxSplitterWindow* MainSplitter = NewSplitter(InParent, TEXT("MainSplitter"));
+	switch (Template)
+	{
+	case VC_2_2_Split:
+		{
+			WxSplitterWindow* Top = NewSplitter(MainSplitter, TEXT("TopSplitter"));
+			WxSplitterWindow* Bottom = NewSplitter(MainSplitter, TEXT("BottomSplitter"));
+			wxWindow* TopLeft = NewView(0, Top);
+			wxWindow* TopRight = NewView(1, Top);
+			wxWindow* BottomRight = NewView(2, Bottom);
+			wxWindow* BottomLeft = NewView(3, Bottom);
+			MainSplitter->SplitHorizontally(Top, Bottom, Sash(0));
+			Top->SplitVertically(TopLeft, TopRight, Sash(1));
+			Bottom->SplitVertically(BottomLeft, BottomRight, Sash(2));
+			InParent->ConnectSplitterEvents(Top, Bottom);
+			break;
+		}
+	case VC_1_2_Split:
+		{
+			WxSplitterWindow* Right = NewSplitter(MainSplitter, TEXT("RightSplitter"));
+			wxWindow* LeftView = NewView(0, MainSplitter);
+			wxWindow* TopView = NewView(1, Right);
+			wxWindow* BottomView = NewView(2, Right);
+			MainSplitter->SplitVertically(LeftView, Right, Sash(0));
+			Right->SplitHorizontally(TopView, BottomView, Sash(1));
+			break;
+		}
+	case VC_1_1_SplitH:
+	case VC_1_1_SplitV:
+		{
+			wxWindow* First = NewView(0, MainSplitter);
+			wxWindow* Second = NewView(1, MainSplitter);
+			if (Template == VC_1_1_SplitH)
+			{
+				MainSplitter->SplitHorizontally(First, Second, Sash(0));
+			}
+			else
+			{
+				MainSplitter->SplitVertically(First, Second, Sash(0));
+			}
+			break;
+		}
+	default:
+		check(FALSE);
+		break;
+	}
+
+	Sizer = new wxBoxSizer(wxVERTICAL);
+	Sizer->Add(MainSplitter, 1, wxEXPAND);
+	InParent->SetSizer(Sizer);
+	InParent->Layout();
+}
+
+void FViewportConfig_Data::ToggleMaximize(FViewport* Viewport)
+{
+	for (INT Index = 0; Index < MaxDockedViewports; ++Index)
+	{
+		if (!Viewports[Index].ViewportWindow || Viewports[Index].ViewportWindow->Viewport != Viewport)
+		{
+			continue;
+		}
+
+		if (MaximizedViewport == Index)
+		{
+			MaximizedViewport = INDEX_NONE;
+			for (INT SplitterIndex = 0; SplitterIndex < SplitterWindows.Num(); ++SplitterIndex)
+			{
+				INT Position = 0;
+				GConfig->GetInt(ViewportSection, *SplitterKey(SplitterIndex), Position, GEditorIni);
+				SplitterWindows(SplitterIndex)->SetSashPosition(Position, true);
+			}
+		}
+		else
+		{
+			if (MaximizedViewport == INDEX_NONE)
+			{
+				for (INT SplitterIndex = 0; SplitterIndex < SplitterWindows.Num(); ++SplitterIndex)
+				{
+					GConfig->SetInt(ViewportSection, *SplitterKey(SplitterIndex),
+						SplitterWindows(SplitterIndex)->GetSashPosition(), GEditorIni);
+				}
+			}
+			MaximizedViewport = Index;
+			Layout();
+		}
+		return;
+	}
+}
+
+DEFINE_EVENT_TYPE(EVT_CAMSPEED_UPDATE)
+
+BEGIN_EVENT_TABLE(WxLevelViewportWindow, wxWindow)
+	EVT_SIZE(WxLevelViewportWindow::OnSize)
+	EVT_SET_FOCUS(WxLevelViewportWindow::OnSetFocus)
+END_EVENT_TABLE()
+
+WxLevelViewportWindow::WxLevelViewportWindow()
+	: ToolBar(NULL)
+	, MaximizeToolBar(NULL)
+{
+}
+
+WxLevelViewportWindow::~WxLevelViewportWindow()
+{
+	if (Viewport)
+	{
+		GEngine->Client->CloseViewport(Viewport);
+		Viewport = NULL;
+	}
+}
+
+void WxLevelViewportWindow::SetUp(ELevelViewportType InViewportType, UBOOL bListener, EShowFlags InShowFlags)
+{
+	SetViewportType(InViewportType);
+	bSetListenerPosition = bListener;
+	ShowFlags = LastShowFlags = InShowFlags;
+	bEditorFrameClient = TRUE;
+	Viewport = GEngine->Client->CreateWindowChildViewport(this, GetHandle());
+	check(Viewport);
+	Viewport->CaptureJoystickInput(FALSE);
+	::SetWindowText(static_cast<HWND>(Viewport->GetWindow()), TEXT("Viewport"));
+
+	ToolBar = new WxLevelViewportToolBar(this, wxID_ANY, this);
+	ToolBar->SetLabel(TEXT("ToolBar"));
+	if (!IsFloatingViewport())
+	{
+		MaximizeToolBar = new WxLevelViewportMaximizeToolBar(this, wxID_ANY, this);
+		MaximizeToolBar->SetLabel(TEXT("DialogOptions"));
+	}
+	ResizeToolBar();
+	ToolBar->UpdateUI();
+}
+
+void WxLevelViewportWindow::ResizeToolBar()
+{
+	wxSizeEvent Event;
+	OnSize(Event);
+}
+
+UBOOL WxLevelViewportWindow::InputAxis(FViewport* InViewport, INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaTime, UBOOL bGamePad)
+{
+	return FEditorLevelViewportClient::InputAxis(InViewport, ControllerId, Key, Delta, DeltaTime, bGamePad);
+}
+
+void WxLevelViewportWindow::SetViewportType(ELevelViewportType InViewportType)
+{
+	FEditorLevelViewportClient::SetViewportType(InViewportType);
+	if (ToolBar)
+	{
+		ToolBar->UpdateUI();
+	}
+}
+
+void WxLevelViewportWindow::GetViewportDimensions(FIntPoint& OutOrigin, FIntPoint& OutSize)
+{
+	const wxSize Client = GetClientSize();
+	const INT OptionsHeight = MaximizeToolBar ? MaximizeToolBar->GetDialogOptionsHeight() : 0;
+	const INT ToolBarHeight = ToolBar ? ToolBar->GetToolbarHeight() : 0;
+	const INT Top = Max(OptionsHeight, ToolBarHeight);
+	OutOrigin = FIntPoint(1, Top + 1);
+	OutSize = FIntPoint(Max(0, Client.x - 2), Max(0, Client.y - Top - 2));
+}
+
+void WxLevelViewportWindow::OnSize(wxSizeEvent& Event)
+{
+	if (Viewport && ToolBar)
+	{
+		FIntPoint Origin, Size;
+		GetViewportDimensions(Origin, Size);
+		const INT OptionsWidth = MaximizeToolBar ? MaximizeToolBar->GetDialogOptionsWidth() : 0;
+		const INT ToolBarWidth = Max(0, GetClientSize().x - OptionsWidth);
+		ToolBar->SetSize(ToolBarWidth, Origin.Y);
+		if (MaximizeToolBar)
+		{
+			MaximizeToolBar->SetSize(ToolBarWidth, 0, OptionsWidth, Origin.Y);
+		}
+		::SetWindowPos(static_cast<HWND>(Viewport->GetWindow()), HWND_TOP,
+			Origin.X, Origin.Y, Size.X, Size.Y, SWP_SHOWWINDOW);
+	}
+	Event.Skip();
+}
+
+void WxLevelViewportWindow::OnSetFocus(wxFocusEvent& Event)
+{
+	if (Viewport)
+	{
+		::SetFocus(static_cast<HWND>(Viewport->GetWindow()));
+	}
+	Event.Skip();
+}
+
+UBOOL WxLevelViewportWindow::CheckForShowFlagInput(FName Key, UBOOL bControl, UBOOL bAlt, UBOOL bShift)
+{
+	const UBOOL bHandled = FEditorLevelViewportClient::CheckForShowFlagInput(Key, bControl, bAlt, bShift);
+	if (bHandled)
+	{
+		ToolBar->UpdateUI();
+	}
+	return bHandled;
+}
+
+BEGIN_EVENT_TABLE(WxFloatingViewportFrame, WxTrackableFrame)
+	EVT_CLOSE(WxFloatingViewportFrame::OnClose)
+	EVT_SIZE(WxFloatingViewportFrame::OnSize)
+END_EVENT_TABLE()
+
+WxFloatingViewportFrame::WxFloatingViewportFrame(wxWindow* Parent, wxWindowID Id, const FString& Title,
+	const wxPoint& Position, const wxSize& Size, long Style)
+	: WxTrackableFrame(Parent, Id, *Title, Position, Size, Style)
+	, CallbackInterface(NULL)
+{
+}
+
+WxFloatingViewportFrame::~WxFloatingViewportFrame()
+{
+	if (CallbackInterface)
+	{
+		CallbackInterface->OnFloatingViewportClosed(this);
+	}
+}
+
+void WxFloatingViewportFrame::SetCallbackInterface(IFloatingViewportCallback* Callback)
+{
+	CallbackInterface = Callback;
+}
+
+void WxFloatingViewportFrame::OnClose(wxCloseEvent&)
+{
+	Destroy();
+}
+
+void WxFloatingViewportFrame::OnSize(wxSizeEvent& Event)
+{
+	Layout();
+	Event.Skip();
+}
+
+void WxFloatingViewportFrame::OnSelected()
+{
+	Raise();
+}
+
+UBOOL FViewportConfig_Data::OpenNewFloatingViewport(const FFloatingViewportParams& Params, INT& OutIndex, UBOOL)
+{
+	auto* Frame = new WxFloatingViewportFrame(Params.ParentWxWindow, wxID_ANY, Params.Title,
+		wxDefaultPosition, wxSize(Params.Width, Params.Height), wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT);
+	auto* Window = new WxLevelViewportWindow;
+	if (!Window->Create(Frame, wxID_ANY))
+	{
+		delete Window;
+		Frame->Destroy();
+		OutIndex = INDEX_NONE;
+		return FALSE;
+	}
+
+	Window->SetFloatingViewport(TRUE);
+	Window->SetUp(Params.ViewportType, FALSE, Params.ShowFlags);
+	auto* Layout = new wxBoxSizer(wxVERTICAL);
+	Layout->Add(Window, 1, wxEXPAND);
+	Frame->SetSizer(Layout);
+
+	auto* Entry = new FVCD_Viewport;
+	Entry->bEnabled = TRUE;
+	Entry->ViewportType = Params.ViewportType;
+	Entry->ViewportWindow = Window;
+	Entry->FloatingViewportFrame = Frame;
+	appMemcpy(&Entry->ShowFlags, &Params.ShowFlags, sizeof(Entry->ShowFlags));
+	OutIndex = MaxDockedViewports + FloatingViewports.AddItem(Entry);
+	Frame->SetCallbackInterface(this);
+	Frame->Show();
+	return TRUE;
+}
 
 void FViewportConfig_Data::Save()
 {

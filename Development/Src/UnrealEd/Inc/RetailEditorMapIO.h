@@ -7,5 +7,7 @@ UWorld* LoadEditorMapPackages(UEditorEngine& Editor, const TCHAR* Filename,
 void FinishEditorMapActorLoad(UWorld* World);
 void ClearEditorSelection();
 void SelectImportedActor(AActor* Actor);
+void ScaleSelectedSurfaceTextures(FLOAT UU, FLOAT UV, FLOAT VU, FLOAT VV, UBOOL bAbsolute);
+void PanSelectedSurfaceTextures(INT PanU, INT PanV, UBOOL bReset);
 void UpdateBrushPolyFromSurface(UModel* Model, INT SurfaceIndex, INT bUpdateTextureCoordinates);
 }
