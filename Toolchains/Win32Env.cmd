@@ -26,5 +26,7 @@ if not exist "%WindowsSdkDir%Include\10.0.26100.0\um\Windows.h" (
 )
 rem Keep modern Windows SDK headers ahead of legacy DirectX headers.
 set "INCLUDE=%INCLUDE%;%~dp0..\Development\External\DirectX9\Include"
+if not defined LLVM_ROOT if exist "%ProgramFiles%\LLVM\bin\clang-cl.exe" set "LLVM_ROOT=%ProgramFiles%\LLVM"
+if defined LLVM_ROOT if exist "%LLVM_ROOT%\bin\clang-cl.exe" set "PATH=%LLVM_ROOT%\bin;%PATH%"
 set "PATH=%UE3_TOOLCHAIN%\cmake\bin;%UE3_TOOLCHAIN%\ninja;%PATH%"
 exit /b 0
