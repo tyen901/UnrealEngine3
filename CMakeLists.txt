@@ -4,13 +4,9 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
-option(UE3_RETAIL_PHYSX_UNAVAILABLE "Build without the PhysX SDK startup and shutdown providers for bring-up only" OFF)
-if(UE3_RETAIL_PHYSX_UNAVAILABLE AND NOT (UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4))
-    message(FATAL_ERROR "UE3_RETAIL_PHYSX_UNAVAILABLE requires the Win32 retail runtime")
-endif()
-if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT UE3_RETAIL_PHYSX_UNAVAILABLE)
+if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(NOT MSVC OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
-        message(FATAL_ERROR "Retail PhysX requires a Microsoft x86 C++ ABI toolchain (MSVC or clang-cl Win32). Use UE3_RETAIL_PHYSX_UNAVAILABLE=ON only for non-physics bring-up.")
+        message(FATAL_ERROR "Retail PhysX requires the Microsoft x86 C++ ABI (MSVC or clang-cl Win32).")
     endif()
     include(Toolchains/RetailPhysXWin32.cmake)
     ue3_find_retail_physx()
@@ -691,7 +687,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPawnGroundPhysics.cpp"
         "${stock_ue3}/Engine/Src/UnPNG.cpp"
         "${stock_ue3}/Engine/Src/UnPostProcess.cpp"
-        "${stock_ue3}/Engine/Src/RetailPhysXAvailability.cpp"
         "${stock_ue3}/Engine/Src/UnPhysActorRetailProps.cpp"
         "${stock_ue3}/Engine/Src/UnPhysContactQueue.cpp"
         "${stock_ue3}/Engine/Src/UnPhysConstraintFrames.cpp"
@@ -825,29 +820,15 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/UnrealEd/Inc")
-    if(UE3_RETAIL_PHYSX_UNAVAILABLE)
-        message(WARNING "Retail Win32 bring-up: PhysX SDK initialization, simulation, and physics cooking are unavailable")
-        set_property(SOURCE
-            "${stock_ue3}/Engine/Src/RetailPhysXAvailability.cpp"
-            "${stock_ue3}/Engine/Src/PhysicalMaterial.cpp"
-            "${stock_ue3}/Engine/Src/UnSVehicle.cpp"
-            "${stock_ue3}/Engine/Src/UnTank.cpp"
-            APPEND PROPERTY COMPILE_DEFINITIONS UE3_RETAIL_PHYSX_UNAVAILABLE=1)
-        set_property(SOURCE
-            "${stock_ue3}/Engine/Src/UnActorRigidBodyState.cpp"
-            "${stock_ue3}/Engine/Src/UnActorRigidBodyLifecycle.cpp"
-            APPEND PROPERTY COMPILE_DEFINITIONS WITH_NOVODEX=0)
-    else()
-        target_sources(UE3RetailRuntime PRIVATE
-            "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
-            "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
-            "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"
-            "${stock_ue3}/Engine/Src/UnPhysAsset.cpp"
-            "${stock_ue3}/Engine/Src/UnPhysComponent.cpp"
-            "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
-            "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
-        ue3_link_retail_physx(UE3RetailRuntime)
-    endif()
+    target_sources(UE3RetailRuntime PRIVATE
+        "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
+        "${stock_ue3}/Engine/Src/UnNovodexLibs.cpp"
+        "${stock_ue3}/Engine/Src/UnNovodexSupport.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysAsset.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
+    ue3_link_retail_physx(UE3RetailRuntime)
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)

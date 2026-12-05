@@ -11,7 +11,7 @@
 #include "EngineAnimClasses.h"
 #include "EngineParticleClasses.h"
 
-#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+#if WITH_NOVODEX
 #include "UnNovodexSupport.h"
 #endif
 
@@ -29,7 +29,7 @@ UBOOL USVehicleWheel::WantsParticleComponent()
 }
 
 
-#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+#if WITH_NOVODEX
 
 void USVehicleSimBase::SetNxWheelShapeTireForceFunctions(NxWheelShape* WheelShape, USVehicleWheel* VW, FLOAT LongGripScale, FLOAT LatGripScale)
 {
@@ -534,7 +534,7 @@ void ASVehicle::physRigidBody(FLOAT DeltaTime)
 #endif
 }
 
-#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+#if WITH_NOVODEX
 void ASVehicle::UpdateWheelPhysics(FLOAT DeltaTime)
 {
 	// Get Novodex rigid body.
@@ -932,7 +932,7 @@ void ASVehicle::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEve
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
 
-#if WITH_NOVODEX && !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
+#if WITH_NOVODEX
 void ASVehicle::UpdateWheelPhysicsParams()
 {
 	// Update Novodex wheel properties.
@@ -959,7 +959,6 @@ void ASVehicle::UpdateWheelPhysicsParams()
 }
 #endif
 
-#if !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 void ASVehicle::AddForce(FVector Force)
 {
 #if WITH_NOVODEX
@@ -1030,7 +1029,6 @@ UBOOL ASVehicle::IsSleeping()
 
 	return Retval;
 }
-#endif
 
 /** HasWheelsOnGround()
 returns true if any of vehicles wheels are currently in contact with the ground (wheel has bWheelOnGround==true)
@@ -1045,7 +1043,6 @@ UBOOL ASVehicle::HasWheelsOnGround()
 	return false; 
 }
 
-#if !defined(UE3_RETAIL_PHYSX_UNAVAILABLE)
 void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
 {
 	if ( WheelNum >= Wheels.Num() )
@@ -1059,7 +1056,6 @@ void ASVehicle::SetWheelCollision(INT WheelNum, UBOOL bCollision)
 	WheelShape->setFlag(NX_SF_DISABLE_COLLISION, !bCollision);
 #endif
 }
-#endif
 
 /** 
  *	Utility for switching the vehicle from a single body to an articulated ragdoll-like one given a new mesh and physics asset. 

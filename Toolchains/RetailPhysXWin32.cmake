@@ -4,12 +4,6 @@ function(ue3_find_retail_physx)
     if(NOT EXISTS "${physx}/FC7-ORIGIN.json")
         message(FATAL_ERROR "Initialize the engine's pinned FC7 PhysX SDK with git submodule update --init --recursive")
     endif()
-    set(UE3_RETAIL_INSTALL_ROOT "" CACHE PATH "Root of the installed retail game")
-    if(NOT UE3_RETAIL_INSTALL_ROOT OR NOT IS_DIRECTORY "${UE3_RETAIL_INSTALL_ROOT}/Binaries")
-        message(FATAL_ERROR "Set UE3_RETAIL_INSTALL_ROOT to the installed game's root containing Binaries/")
-    endif()
-    set(binaries "${UE3_RETAIL_INSTALL_ROOT}/Binaries")
-
     set(sdk "${physx}/SDKs")
     set(loader "${sdk}/lib/Win32/PhysXLoader.lib")
     set(extensions_include "${sdk}/PhysXExtensions/include")
@@ -32,20 +26,6 @@ function(ue3_find_retail_physx)
         endif()
     endforeach()
 
-    set(runtime_dlls)
-    foreach(dll IN ITEMS PhysXLoader.dll PhysXExtensions.dll PhysXCore.dll
-            PhysXDevice.dll NxCooking.dll NxCharacter.dll)
-        set(runtime_path "${binaries}/${dll}")
-        if(dll STREQUAL "PhysXLoader.dll" AND NOT EXISTS "${runtime_path}")
-            set(runtime_path "${binaries}/PhysXLocal/${dll}")
-        endif()
-        if(EXISTS "${runtime_path}" AND NOT IS_DIRECTORY "${runtime_path}")
-            list(APPEND runtime_dlls "${runtime_path}")
-        else()
-            list(APPEND missing "${runtime_path}")
-        endif()
-    endforeach()
-
     if(missing)
         list(JOIN missing "\n  " missing_text)
         message(FATAL_ERROR "PhysX 2.8.0 Win32 inputs are missing:\n  ${missing_text}")
@@ -62,8 +42,6 @@ function(ue3_find_retail_physx)
         "${extensions_include}" "${nxd_include}" PARENT_SCOPE)
     set(retail_physx_loader "${loader}" PARENT_SCOPE)
     set(retail_physx_nxd_library "${nxd_library}" PARENT_SCOPE)
-    set(retail_physx_extensions_dll "${binaries}/PhysXExtensions.dll" PARENT_SCOPE)
-    set(retail_physx_runtime_dlls "${runtime_dlls}" PARENT_SCOPE)
 endfunction()
 
 function(ue3_link_retail_physx target)
@@ -71,7 +49,7 @@ function(ue3_link_retail_physx target)
     set(extensions "${CMAKE_CURRENT_BINARY_DIR}/PhysXExtensions.lib")
     add_custom_command(OUTPUT "${extensions}"
         COMMAND "${CMAKE_AR}" /NOLOGO /MACHINE:X86 "/DEF:${def}" "/OUT:${extensions}"
-        DEPENDS "${def}" "${retail_physx_extensions_dll}"
+        DEPENDS "${def}"
         VERBATIM)
     add_custom_target(RetailPhysXExtensionsImport DEPENDS "${extensions}")
     add_library(RetailPhysXExtensions STATIC IMPORTED)
@@ -83,5 +61,11 @@ function(ue3_link_retail_physx target)
     target_link_libraries(${target} PUBLIC "${retail_physx_loader}" RetailPhysXExtensions
         "${retail_physx_nxd_library}" delayimp)
     target_link_options(${target} INTERFACE /DELAYLOAD:PhysXLoader.dll)
-    set_property(TARGET ${target} APPEND PROPERTY UE3_RUNTIME_DLLS ${retail_physx_runtime_dlls})
+    set_property(TARGET ${target} APPEND PROPERTY UE3_STEAM_RUNTIME_DLLS
+        Binaries/PhysXLocal/PhysXLoader.dll
+        Binaries/PhysXExtensions.dll
+        Binaries/PhysXCore.dll
+        Binaries/PhysXDevice.dll
+        Binaries/NxCooking.dll
+        Binaries/NxCharacter.dll)
 endfunction()

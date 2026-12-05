@@ -3,7 +3,6 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
-#include "RetailPhysXAvailability.h"
 #include "../Inc/CookPackagesOptions.h"
 
 class UCookPackagesCommandlet : public UCommandlet
@@ -23,11 +22,6 @@ void UCookPackagesCommandlet::StaticConstructor()
 
 void UCookPackagesCommandlet::CreateCustomEngine()
 {
-	if (UE3::RetailPhysics::IsSdkDisabledForBringup())
-	{
-		return;
-	}
-
 	UE3::RetailEditor::FCookPackagesOptions Options;
 	Options.SelectPlatform(appCmdLine());
 	GIsCooking = TRUE;
@@ -38,12 +32,6 @@ void UCookPackagesCommandlet::CreateCustomEngine()
 INT UCookPackagesCommandlet::Main(const FString& Params)
 {
 	using UE3::RetailEditor::FCookPackagesOptions;
-
-	if (UE3::RetailPhysics::IsSdkDisabledForBringup())
-	{
-		warnf(NAME_Error, TEXT("Retail package cooking requires PhysX; this Faithful bring-up build has it disabled."));
-		return 1;
-	}
 
 	FCookPackagesOptions Options;
 	if (!Options.SelectPlatform(*Params))
