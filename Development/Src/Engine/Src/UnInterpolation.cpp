@@ -3410,6 +3410,38 @@ INT UInterpGroup::GetAnimTracksUsingSlot(FName InSlotName)
 	UInterpFilter
 -----------------------------------------------------------------------------*/
 IMPLEMENT_CLASS(UInterpFilter);
+IMPLEMENT_CLASS(UInterpFilter_Classes);
+IMPLEMENT_CLASS(UInterpFilter_Custom);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UInterpFilter::FilterData(USeqAct_Interp* InData, TArray<UInterpGroup*>& OutGroups)
+{
+	OutGroups = InData->InterpData->InterpGroups;
+}
+
+void UInterpFilter_Classes::FilterData(USeqAct_Interp* InData, TArray<UInterpGroup*>& OutGroups)
+{
+	OutGroups.Empty();
+	for (INT GroupIndex = 0; GroupIndex < InData->InterpData->InterpGroups.Num(); ++GroupIndex)
+	{
+		UInterpGroup* Group = InData->InterpData->InterpGroups(GroupIndex);
+		UInterpGroupInst* Instance = Group ? InData->FindFirstGroupInst(Group) : NULL;
+		if (Instance)
+		{
+			AActor* Actor = Instance->GetGroupActor();
+			if (Actor ? Actor->IsA(ClassToFilterBy) : Group->IsA(UInterpGroupDirector::StaticClass()))
+			{
+				OutGroups.AddItem(Group);
+			}
+		}
+	}
+}
+
+void UInterpFilter_Custom::FilterData(USeqAct_Interp* InData, TArray<UInterpGroup*>& OutGroups)
+{
+	OutGroups = GroupsToInclude;
+}
+#else
 
 /** 
  * Given a interpdata object, updates visibility of groups and tracks based on the filter settings
@@ -3437,7 +3469,6 @@ void UInterpFilter::FilterData(class USeqAct_Interp* InData)
 /*-----------------------------------------------------------------------------
 	UInterpFilter_Classes
 -----------------------------------------------------------------------------*/
-IMPLEMENT_CLASS(UInterpFilter_Classes);
 
 /** 
  * Given a interpdata object, updates visibility of groups and tracks based on the filter settings
@@ -3556,7 +3587,6 @@ void UInterpFilter_Classes::FilterData(USeqAct_Interp* InData)
 /*-----------------------------------------------------------------------------
 	UInterpFilter_Custom
 -----------------------------------------------------------------------------*/
-IMPLEMENT_CLASS(UInterpFilter_Custom);
 
 /** 
  * Given a interpdata object, updates visibility of groups and tracks based on the filter settings
@@ -3583,6 +3613,8 @@ void UInterpFilter_Custom::FilterData(USeqAct_Interp* InData)
 #endif // WITH_EDITORONLY_DATA
 }
 
+
+#endif
 
 /*-----------------------------------------------------------------------------
  UInterpGroupInst
@@ -6702,7 +6734,7 @@ void UInterpTrackToggle::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst
 				if (Emitter)
 				{
 					UParticleSystemComponent* Particles = Emitter->ParticleSystemComponent;
-					if (!bActivateWithJustAttachedFlag)
+					if (!bActivateSystemEachUpdate)
 					{
 						Particles->SetActive(bActive, FALSE);
 					}
@@ -7467,12 +7499,14 @@ void UInterpTrackInstFloatProp::InitTrackInst(UInterpTrack* Track)
 	Track->GetPropertyName( PropertyName );
 	FPointer RawFloatDistribution = NULL;
 	FloatProp = Actor->GetInterpFloatPropertyRef(PropertyName, RawFloatDistribution);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	DistributionProp = RawFloatDistribution;
 
 	if(DistributionProp)
 	{
 		((FMatineeRawDistributionFloat*)DistributionProp)->bInMatinee = TRUE;
 	}
+#endif
 
 	SetupPropertyUpdateCallback(Actor, PropertyName);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -7481,6 +7515,7 @@ void UInterpTrackInstFloatProp::InitTrackInst(UInterpTrack* Track)
 }
 
 /** Terminate this Track instance. Called in-game after interpolation. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UInterpTrackInstFloatProp::TermTrackInst(UInterpTrack* Track)
 {
 	if(DistributionProp)
@@ -7490,6 +7525,8 @@ void UInterpTrackInstFloatProp::TermTrackInst(UInterpTrack* Track)
 
 	Super::TermTrackInst( Track );
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackVectorProp
@@ -10400,6 +10437,7 @@ void UInterpTrackInstFloatParticleParam::RestoreActorState(UInterpTrack* Track)
 	Emitter->ParticleSystemComponent->SetFloatParameter( ParamTrack->ParamName, ResetFloat );
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** helper for PreSave() of the material tracks, since there's no material track base class */
 static void PreSaveMaterialParamTrack(UInterpTrack* Track, TArray<FMaterialReferenceList>& Materials)
 {
@@ -10659,7 +10697,8 @@ void UInterpTrackFloatMaterialParam::PostEditChangeProperty(FPropertyChangedEven
 	PostEditChangeMaterialParamTrack();
 }
 
-/** Add a new keyframe at the speicifed time. Returns index of new keyframe. */
+#endif
+
 INT UInterpTrackFloatMaterialParam::AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode)
 {
 	INT NewKeyIndex = FloatTrack.AddPoint( Time, 0.f );
@@ -10686,6 +10725,13 @@ void UInterpTrackFloatMaterialParam::PreviewUpdateTrack(FLOAT NewPosition, UInte
 */
 void UInterpTrackFloatMaterialParam::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst, UBOOL bJump)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(TrInst->GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		Actor->MatInst->SetScalarParameterValue(ParamName, FloatTrack.Eval(NewPosition, 0.f));
+	}
+#else
 	FLOAT NewFloatValue = FloatTrack.Eval(NewPosition, 0.f);
 	UInterpTrackInstFloatMaterialParam* ParamTrackInst = Cast<UInterpTrackInstFloatMaterialParam>(TrInst);
 	if (ParamTrackInst != NULL)
@@ -10701,8 +10747,33 @@ void UInterpTrackFloatMaterialParam::UpdateTrack(FLOAT NewPosition, UInterpTrack
 			}
 		}
 	}
+#endif
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UInterpTrackInstFloatMaterialParam::SaveActorState(UInterpTrack* Track)
+{
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		const FName ParamName = CastChecked<UInterpTrackFloatMaterialParam>(Track)->ParamName;
+		if (!Actor->MatInst->GetScalarParameterValue(ParamName, ResetFloat))
+		{
+			ResetFloat = 0.f;
+		}
+	}
+}
+
+void UInterpTrackInstFloatMaterialParam::RestoreActorState(UInterpTrack* Track)
+{
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		const FName ParamName = CastChecked<UInterpTrackFloatMaterialParam>(Track)->ParamName;
+		Actor->MatInst->SetScalarParameterValue(ParamName, ResetFloat);
+	}
+}
+#else
 void UInterpTrackFloatMaterialParam::PostDuplicate()
 {
 	for (INT MaterialIndex = 0; MaterialIndex < Materials.Num(); ++MaterialIndex )
@@ -10942,7 +11013,8 @@ void UInterpTrackVectorMaterialParam::PostEditChangeProperty(FPropertyChangedEve
 	PostEditChangeMaterialParamTrack();
 }
 
-/** Add a new keyframe at the speicifed time. Returns index of new keyframe. */
+#endif
+
 INT UInterpTrackVectorMaterialParam::AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode)
 {
 	INT NewKeyIndex = VectorTrack.AddPoint( Time, FVector(0.f) );
@@ -10969,6 +11041,14 @@ void UInterpTrackVectorMaterialParam::PreviewUpdateTrack(FLOAT NewPosition, UInt
 */
 void UInterpTrackVectorMaterialParam::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst, UBOOL bJump)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(TrInst->GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		const FVector Value = VectorTrack.Eval(NewPosition, FVector(0.f));
+		Actor->MatInst->SetVectorParameterValue(ParamName, FLinearColor(Value.X, Value.Y, Value.Z, 1.f));
+	}
+#else
 	FVector NewFloatValue = VectorTrack.Eval(NewPosition, FVector(0.f));
 	FLinearColor NewLinearColor(NewFloatValue.X, NewFloatValue.Y, NewFloatValue.Z);
 	UInterpTrackInstVectorMaterialParam* ParamTrackInst = Cast<UInterpTrackInstVectorMaterialParam>(TrInst);
@@ -10985,8 +11065,32 @@ void UInterpTrackVectorMaterialParam::UpdateTrack(FLOAT NewPosition, UInterpTrac
 			}
 		}
 	}
+#endif
 }
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UInterpTrackInstVectorMaterialParam::SaveActorState(UInterpTrack* Track)
+{
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		const FName ParamName = CastChecked<UInterpTrackVectorMaterialParam>(Track)->ParamName;
+		FLinearColor Value;
+		ResetVector = Actor->MatInst->GetVectorParameterValue(ParamName, Value)
+			? FVector(Value.R, Value.G, Value.B) : FVector(0.f);
+	}
+}
+
+void UInterpTrackInstVectorMaterialParam::RestoreActorState(UInterpTrack* Track)
+{
+	AMaterialInstanceActor* Actor = Cast<AMaterialInstanceActor>(GetGroupActor());
+	if (Actor && Actor->MatInst)
+	{
+		const FName ParamName = CastChecked<UInterpTrackVectorMaterialParam>(Track)->ParamName;
+		Actor->MatInst->SetVectorParameterValue(ParamName, FLinearColor(ResetVector.X, ResetVector.Y, ResetVector.Z, 1.f));
+	}
+}
+#else
 void UInterpTrackVectorMaterialParam::PostDuplicate()
 {
 	for (INT MaterialIndex = 0; MaterialIndex < Materials.Num(); ++MaterialIndex )
@@ -11270,6 +11374,8 @@ void UInterpTrackInstVectorMaterialParam::RestoreActorState(UInterpTrack* Track)
 		}
 	}
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackColorScale
@@ -13686,7 +13792,23 @@ void UInterpGroupCamera::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 namespace UE3::RetailEngine
 {
 static_assert(sizeof(UInterpFilter) == 0x48);
+static_assert(sizeof(UInterpFilter_Classes) == 0x4c);
+static_assert(offsetof(UInterpFilter_Classes, ClassToFilterBy) == 0x48);
 static_assert(sizeof(UInterpFilter_Custom) == 0x54);
+static_assert(sizeof(UInterpTrackFloatMaterialParam) == 0x74);
+static_assert(sizeof(UInterpTrackVectorMaterialParam) == 0x74);
+static_assert(offsetof(UInterpTrackFloatMaterialParam, ParamName) == 0x6c);
+static_assert(offsetof(UInterpTrackVectorMaterialParam, ParamName) == 0x6c);
+static_assert(sizeof(UInterpTrackInstFloatMaterialParam) == 0x40);
+static_assert(sizeof(UInterpTrackInstVectorMaterialParam) == 0x48);
+static_assert(offsetof(UInterpTrackInstFloatMaterialParam, ResetFloat) == 0x3c);
+static_assert(offsetof(UInterpTrackInstVectorMaterialParam, ResetVector) == 0x3c);
+static_assert(sizeof(UInterpTrackInstFloatProp) == 0x4c);
+static_assert(offsetof(UInterpTrackInstFloatProp, FloatProp) == 0x44);
+static_assert(offsetof(UInterpTrackInstFloatProp, ResetFloat) == 0x48);
+static_assert(sizeof(UInterpTrackInstToggle) == 0x44);
+static_assert(offsetof(UInterpTrackInstToggle, Action) == 0x3c);
+static_assert(offsetof(UInterpTrackInstToggle, LastUpdatePosition) == 0x40);
 static_assert(sizeof(UInterpTrackColorProp) == 0x74);
 static_assert(sizeof(UInterpTrackFloatParticleParam) == 0x74);
 static_assert(sizeof(UInterpTrackFloatProp) == 0x74);
@@ -13703,6 +13825,13 @@ static_assert(sizeof(UInterpTrackInstSkelControlScale) == 0x3c);
 static_assert(sizeof(UInterpTrackInstVectorProp) == 0x54);
 
 UClass* StaticClassInterpFilter() { return UInterpFilter::StaticClass(); }
+UClass* StaticClassInterpFilter_Classes() { return UInterpFilter_Classes::StaticClass(); }
+UClass* StaticClassInterpTrackFloatMaterialParam() { return UInterpTrackFloatMaterialParam::StaticClass(); }
+UClass* StaticClassInterpTrackInstFloatMaterialParam() { return UInterpTrackInstFloatMaterialParam::StaticClass(); }
+UClass* StaticClassInterpTrackVectorMaterialParam() { return UInterpTrackVectorMaterialParam::StaticClass(); }
+UClass* StaticClassInterpTrackInstVectorMaterialParam() { return UInterpTrackInstVectorMaterialParam::StaticClass(); }
+UClass* StaticClassInterpTrackInstFloatProp() { return UInterpTrackInstFloatProp::StaticClass(); }
+UClass* StaticClassInterpTrackInstToggle() { return UInterpTrackInstToggle::StaticClass(); }
 UClass* StaticClassInterpFilter_Custom() { return UInterpFilter_Custom::StaticClass(); }
 UClass* StaticClassInterpTrackColorProp() { return UInterpTrackColorProp::StaticClass(); }
 UClass* StaticClassInterpTrackFloatParticleParam() { return UInterpTrackFloatParticleParam::StaticClass(); }

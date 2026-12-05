@@ -201,6 +201,9 @@ FLOAT* AActor::GetInterpFloatPropertyRef(FName InPropName, FPointer &outContaine
 	INT PropOffset;
 	BITFIELD PropertyMask;
 	UObject* PropObject = FindObjectAndPropOffset(PropOffset, PropertyMask, this, InPropName);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return PropObject ? (FLOAT*)((BYTE*)PropObject + PropOffset) : NULL;
+#else
 	if (PropObject == NULL)
 	{
 		FPointer Container = FindObjectAndPropOffsetInContainer(PropOffset, this, InPropName);
@@ -216,6 +219,7 @@ FLOAT* AActor::GetInterpFloatPropertyRef(FName InPropName, FPointer &outContaine
 		return ((FLOAT*)(((BYTE*)PropObject) + PropOffset));
 	}
 	return NULL;
+#endif
 }
 
 /**

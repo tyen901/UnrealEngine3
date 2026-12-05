@@ -599,6 +599,7 @@ void UInterpTrackToggle::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const 
 			C_Offset = FIntPoint( 0, 1);
 		}
 		else
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (Key.ToggleAction == ETTA_Trigger)
 		{
 			// Point the triangle up
@@ -622,6 +623,7 @@ void UInterpTrackToggle::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, const 
 			}
 		}
 		else
+#endif
 		{
 			// Point the triangle up
 			A = FIntPoint(PixelPos - KeyHalfTriSize,	Params.TrackHeight - KeyVertOffset);

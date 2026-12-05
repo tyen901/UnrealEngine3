@@ -69,14 +69,25 @@ enum ETrackToggleAction
     ETTA_Off                =0,
     ETTA_On                 =1,
     ETTA_Toggle             =2,
+#if UE3_RETAIL_NATIVE_LOOKUP
+    ETTA_MAX                =3,
+#else
     ETTA_Trigger            =3,
     ETTA_MAX                =4,
+#endif
 };
+#if UE3_RETAIL_NATIVE_LOOKUP
+#define FOREACH_ENUM_ETRACKTOGGLEACTION(op) \
+    op(ETTA_Off) \
+    op(ETTA_On) \
+    op(ETTA_Toggle)
+#else
 #define FOREACH_ENUM_ETRACKTOGGLEACTION(op) \
     op(ETTA_Off) \
     op(ETTA_On) \
     op(ETTA_Toggle) \
-    op(ETTA_Trigger) 
+    op(ETTA_Trigger)
+#endif
 enum EVisibilityTrackCondition
 {
     EVTC_Always             =0,
@@ -131,17 +142,23 @@ public:
 	 *
 	 * @param InData			Data to filter.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void FilterData(class USeqAct_Interp* InData, TArray<class UInterpGroup*>& OutGroups);
+#else
 	virtual void FilterData(class USeqAct_Interp* InData);
+#endif
 };
 
 class UInterpFilter_Classes : public UInterpFilter
 {
 public:
     //## BEGIN PROPS InterpFilter_Classes
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
     class UClass* ClassToFilterBy;
+#endif
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<class UClass*> TrackClasses;
-#endif // WITH_EDITORONLY_DATA
+#endif
     //## END PROPS InterpFilter_Classes
 
     DECLARE_CLASS(UInterpFilter_Classes,UInterpFilter,0,Engine)
@@ -150,14 +167,18 @@ public:
 	 *
 	 * @param InData			Data to filter.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void FilterData(class USeqAct_Interp* InData, TArray<class UInterpGroup*>& OutGroups);
+#else
 	virtual void FilterData(class USeqAct_Interp* InData);
+#endif
 };
 
 class UInterpFilter_Custom : public UInterpFilter
 {
 public:
     //## BEGIN PROPS InterpFilter_Custom
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<class UInterpGroup*> GroupsToInclude;
 #endif // WITH_EDITORONLY_DATA
     //## END PROPS InterpFilter_Custom
@@ -168,7 +189,11 @@ public:
 	 *
 	 * @param InData			Data to filter.
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual void FilterData(class USeqAct_Interp* InData, TArray<class UInterpGroup*>& OutGroups);
+#else
 	virtual void FilterData(class USeqAct_Interp* InData);
+#endif
 };
 
 class UInterpGroup : public UObject, public FInterpEdInputInterface
@@ -971,19 +996,25 @@ class UInterpTrackFloatMaterialParam : public UInterpTrackFloatBase
 {
 public:
     //## BEGIN PROPS InterpTrackFloatMaterialParam
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<struct FMaterialReferenceList> Materials;
     class UMaterialInterface* Material_DEPRECATED;
+#endif
     FName ParamName;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bNeedsMaterialRefsUpdate:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS InterpTrackFloatMaterialParam
 
     DECLARE_CLASS(UInterpTrackFloatMaterialParam,UInterpTrackFloatBase,0,Engine)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PreSave();
 	virtual void PostLoad();
 	virtual void PreEditChange(UProperty* PropertyThatWillChange);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PostDuplicate();
+#endif
 
 	// InterpTrack interface
 	virtual INT AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode);
@@ -1737,11 +1768,16 @@ class UInterpTrackToggle : public UInterpTrack
 public:
     //## BEGIN PROPS InterpTrackToggle
     TArrayNoInit<struct FToggleTrackKey> ToggleTrack;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bFireEventsWhenJumpingForwards:1;
+    BITFIELD bActivateSystemEachUpdate:1;
+#else
     BITFIELD bActivateSystemEachUpdate:1;
     BITFIELD bActivateWithJustAttachedFlag:1;
     BITFIELD bFireEventsWhenForwards:1;
     BITFIELD bFireEventsWhenBackwards:1;
     BITFIELD bFireEventsWhenJumpingForwards:1;
+#endif
     SCRIPT_ALIGN;
     //## END PROPS InterpTrackToggle
 
@@ -1980,19 +2016,25 @@ class UInterpTrackVectorMaterialParam : public UInterpTrackVectorBase
 {
 public:
     //## BEGIN PROPS InterpTrackVectorMaterialParam
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<struct FMaterialReferenceList> Materials;
     class UMaterialInterface* Material_DEPRECATED;
+#endif
     FName ParamName;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bNeedsMaterialRefsUpdate:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS InterpTrackVectorMaterialParam
 
     DECLARE_CLASS(UInterpTrackVectorMaterialParam,UInterpTrackVectorBase,0,Engine)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PreSave();
 	virtual void PostLoad();
 	virtual void PreEditChange(UProperty* PropertyThatWillChange);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PostDuplicate();
+#endif
 
 	// InterpTrack interface
 	virtual INT AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode);
@@ -2225,13 +2267,19 @@ class UInterpTrackInstFloatMaterialParam : public UInterpTrackInst
 {
 public:
     //## BEGIN PROPS InterpTrackInstFloatMaterialParam
+#if UE3_RETAIL_NATIVE_LOOKUP
+    FLOAT ResetFloat;
+#else
     TArrayNoInit<struct FFloatMaterialParamMICData> MICInfos;
     class UInterpTrackFloatMaterialParam* InstancedTrack;
+#endif
     //## END PROPS InterpTrackInstFloatMaterialParam
 
     DECLARE_CLASS(UInterpTrackInstFloatMaterialParam,UInterpTrackInst,0,Engine)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void InitTrackInst(UInterpTrack* Track);
 	virtual void TermTrackInst(UInterpTrack* Track);
+#endif
 	virtual void SaveActorState(UInterpTrack* Track);
 	virtual void RestoreActorState(UInterpTrack* Track);
 };
@@ -2407,7 +2455,9 @@ public:
     //## BEGIN PROPS InterpTrackInstFloatProp
     FPointer FloatProp;
     FLOAT ResetFloat;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FPointer DistributionProp;
+#endif
     //## END PROPS InterpTrackInstFloatProp
 
     DECLARE_CLASS(UInterpTrackInstFloatProp,UInterpTrackInstProperty,0,Engine)
@@ -2415,7 +2465,9 @@ public:
 	virtual void RestoreActorState(UInterpTrack* Track);
 
 	virtual void InitTrackInst(UInterpTrack* Track);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void TermTrackInst(UInterpTrack* Track);
+#endif
 };
 
 class UInterpTrackInstLinearColorProp : public UInterpTrackInstProperty
@@ -2516,13 +2568,14 @@ public:
     //## BEGIN PROPS InterpTrackInstToggle
     BYTE Action;
     FLOAT LastUpdatePosition;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bSavedActiveState:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS InterpTrackInstToggle
 
     DECLARE_CLASS(UInterpTrackInstToggle,UInterpTrackInst,0,Engine)
-	/** 
-	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void InitTrackInst(UInterpTrack* Track);
 
 	/** Called before Interp editing to put object back to its original state. */
@@ -2530,6 +2583,7 @@ public:
 
 	/** Restore the saved state of this Actor. */
 	virtual void RestoreActorState(UInterpTrack* Track);
+#endif
 };
 
 struct FVectorMaterialParamMICData
@@ -2549,13 +2603,19 @@ class UInterpTrackInstVectorMaterialParam : public UInterpTrackInst
 {
 public:
     //## BEGIN PROPS InterpTrackInstVectorMaterialParam
+#if UE3_RETAIL_NATIVE_LOOKUP
+    FVector ResetVector;
+#else
     TArrayNoInit<struct FVectorMaterialParamMICData> MICInfos;
     class UInterpTrackVectorMaterialParam* InstancedTrack;
+#endif
     //## END PROPS InterpTrackInstVectorMaterialParam
 
     DECLARE_CLASS(UInterpTrackInstVectorMaterialParam,UInterpTrackInst,0,Engine)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void InitTrackInst(UInterpTrack* Track);
 	virtual void TermTrackInst(UInterpTrack* Track);
+#endif
 	virtual void SaveActorState(UInterpTrack* Track);
 	virtual void RestoreActorState(UInterpTrack* Track);
 };
@@ -2670,11 +2730,13 @@ public:
 #ifdef VERIFY_CLASS_SIZES
 VERIFY_CLASS_OFFSET_NODIE(UInterpFilter,InterpFilter,Caption)
 VERIFY_CLASS_SIZE_NODIE(UInterpFilter)
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpFilter_Classes,InterpFilter_Classes,ClassToFilterBy)
 #endif
 #if WITH_EDITORONLY_DATA
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpFilter_Classes,InterpFilter_Classes,TrackClasses)
+#endif
 #endif
 VERIFY_CLASS_SIZE_NODIE(UInterpFilter_Classes)
 #if WITH_EDITORONLY_DATA
@@ -2726,7 +2788,9 @@ VERIFY_CLASS_OFFSET_NODIE(UInterpTrackAnimControl,InterpTrackAnimControl,AnimSet
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackAnimControl,InterpTrackAnimControl,AnimSeqs)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackAnimControl)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackFade)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFloatMaterialParam,InterpTrackFloatMaterialParam,Materials)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFloatMaterialParam,InterpTrackFloatMaterialParam,ParamName)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackFloatMaterialParam)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackFloatParticleParam,InterpTrackFloatParticleParam,ParamName)
@@ -2773,7 +2837,9 @@ VERIFY_CLASS_SIZE_NODIE(UInterpTrackColorProp)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackColorScale)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackSound,InterpTrackSound,Sounds)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackSound)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackVectorMaterialParam,InterpTrackVectorMaterialParam,Materials)
+#endif
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackVectorMaterialParam,InterpTrackVectorMaterialParam,ParamName)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackVectorMaterialParam)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackVectorProp,InterpTrackVectorProp,PropertyName)
@@ -2822,7 +2888,9 @@ VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstColorProp,InterpTrackInstColorProp,Col
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstColorProp,InterpTrackInstColorProp,ResetColor)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstColorProp)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstFloatProp,InterpTrackInstFloatProp,FloatProp)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstFloatProp,InterpTrackInstFloatProp,DistributionProp)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstFloatProp)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstLinearColorProp,InterpTrackInstLinearColorProp,ColorProp)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstLinearColorProp,InterpTrackInstLinearColorProp,ResetColor)
@@ -2840,8 +2908,16 @@ VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstSound)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstToggle,InterpTrackInstToggle,Action)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstToggle,InterpTrackInstToggle,LastUpdatePosition)
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstToggle)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstVectorMaterialParam,InterpTrackInstVectorMaterialParam,MICInfos)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstVectorMaterialParam,InterpTrackInstVectorMaterialParam,InstancedTrack)
+#endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstFloatMaterialParam,InterpTrackInstFloatMaterialParam,ResetFloat)
+VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstVectorMaterialParam,InterpTrackInstVectorMaterialParam,ResetVector)
+#endif
 VERIFY_CLASS_SIZE_NODIE(UInterpTrackInstVectorMaterialParam)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstVisibility,InterpTrackInstVisibility,Action)
 VERIFY_CLASS_OFFSET_NODIE(UInterpTrackInstVisibility,InterpTrackInstVisibility,LastUpdatePosition)
