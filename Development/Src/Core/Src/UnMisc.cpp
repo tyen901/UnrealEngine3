@@ -4263,7 +4263,11 @@ const TCHAR* RemoveExeName(const TCHAR* CmdLine)
  */
 FString appGameDir()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return FString::Printf(TEXT("..") PATH_SEPARATOR TEXT("%sGame") PATH_SEPARATOR, GGameName);
+#else
 	return FString::Printf( TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("%sGame") PATH_SEPARATOR, GGameName );
+#endif
 }
 
 /**
@@ -4327,7 +4331,11 @@ FString appGameLogDir()
  */
 FString appEngineDir()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR;
+#else
 	return TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR;
+#endif
 }
 
 /**
