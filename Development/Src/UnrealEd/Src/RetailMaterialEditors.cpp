@@ -29,7 +29,7 @@ IMPLEMENT_CLASS(UMaterialEditorSkeletalMeshComponent);
 static_assert(sizeof(UMaterialEditorSkeletalMeshComponent) == 0x460);
 static_assert(offsetof(UMaterialEditorSkeletalMeshComponent, MaterialEditor) == 0x450);
 
-class alignas(8) UMaterialEditorMeshComponent : public UStaticMeshComponent
+class UMaterialEditorMeshComponent : public UStaticMeshComponent
 {
 	DECLARE_CLASS(UMaterialEditorMeshComponent, UStaticMeshComponent, 0, UnrealEd)
 	FPointer MaterialEditor;

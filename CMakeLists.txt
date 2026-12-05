@@ -1101,6 +1101,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnEdBspExec.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdActorExec.cpp"
         "${stock_ue3}/UnrealEd/Src/UnTurtleImport.cpp"
+        "${stock_ue3}/UnrealEd/Src/InterpEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/InterpEditorTools.cpp"
         "${stock_ue3}/UnrealEd/Src/DlgGenericComboEntry.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailDlgGenericStringEntry.cpp"
