@@ -145,22 +145,6 @@ public:
 			ConnectorOp->GetConnectionLocation(ConnectorType, ConnectorIndex) : FIntPoint(0, 0);
 	}
 
-	void MoveSelectedConnLocation(INT DeltaX, INT DeltaY) override
-	{
-		if (ConnectorOp && ConnectorIndex != INDEX_NONE)
-		{
-			ConnectorOp->MoveConnectionLocation(ConnectorType, ConnectorIndex, DeltaX, DeltaY);
-		}
-	}
-
-	void SetSelectedConnectorMoving(UBOOL bMoving) override
-	{
-		if (ConnectorOp && ConnectorIndex != INDEX_NONE)
-		{
-			ConnectorOp->SetConnectorMoving(ConnectorType, ConnectorIndex, bMoving);
-		}
-	}
-
 	UBOOL ShouldHighlightConnector(FLinkedObjectConnector& Connector) override
 	{
 		if (!ConnectorOp)
@@ -177,8 +161,9 @@ public:
 
 	FColor GetMakingLinkColor() override
 	{
-		return ConnectorOp && ConnectorType == LOC_VARIABLE && ConnectorOp->VariableLinks.IsValidIndex(ConnectorIndex)
-			? ConnectorOp->GetVarConnectorColor(ConnectorIndex) : FColor(0, 0, 0);
+		return ConnectorOp && ConnectorIndex != INDEX_NONE
+			? ConnectorOp->GetConnectionColor(ConnectorType, ConnectorIndex, INDEX_NONE, INDEX_NONE)
+			: FColor(0, 0, 0);
 	}
 
 	void MakeConnectionToConnector(FLinkedObjectConnector& Connector) override
@@ -246,7 +231,6 @@ public:
 			Variable->Modify();
 			Link.LinkedVariables.AddItem(Variable);
 			Variable->OnConnect(ConnectorOp, ConnectorIndex);
-			ConnectorOp->OnVariableConnect(Variable, ConnectorIndex);
 			NotifyObjectsChanged();
 		}
 		else if (ConnectorType == LOC_EVENT && ConnectorOp->EventLinks.IsValidIndex(ConnectorIndex))

@@ -328,7 +328,11 @@ public:
 	virtual UBOOL IsInPrefabInstance() const;
 
 	virtual void Initialize() {}
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	FColor GetBorderColor(UBOOL bSelected, UBOOL bMouseOver);
+	FIntPoint GetTitleBarSize(FCanvas* Canvas);
+	virtual void DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size);
+#elif WITH_EDITOR
 	virtual void PrePathBuild(  AScout* Scout ) {}
 	virtual void PostPathBuild( AScout* Scout ) {}
 
@@ -853,7 +857,19 @@ public:
 	INT VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex);
 #endif
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	virtual FColor GetConnectionColor(INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex);
+	void MakeLinkedObjDrawInfo(struct FLinkedObjDrawInfo& ObjInfo, INT MouseOverConnType = INDEX_NONE, INT MouseOverConnIndex = INDEX_NONE);
+	FIntPoint GetLogicConnectorsSize(FCanvas* Canvas, INT* InputY = NULL, INT* OutputY = NULL);
+	FIntPoint GetVariableConnectorsSize(FCanvas* Canvas);
+	void DrawLogicConnectors(FCanvas* Canvas, const FIntPoint& Pos, const FIntPoint& Size, INT MouseOverConnType, INT MouseOverConnIndex);
+	void DrawVariableConnectors(FCanvas* Canvas, const FIntPoint& Pos, const FIntPoint& Size, INT MouseOverConnType, INT MouseOverConnIndex, INT VarWidth);
+	FColor GetVarConnectorColor(INT ConnIndex);
+	virtual FIntPoint GetConnectionLocation(INT ConnType, INT ConnIndex);
+	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
+	void DrawLogicLinks(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex) override;
+	void DrawVariableLinks(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex) override;
+#elif WITH_EDITOR
 	virtual FColor		GetConnectionColor( INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex );
 	/** 
 	 * Sets a pending connector position recalculation on this sequence object.
@@ -3996,7 +4012,10 @@ public:
 	/**
 	 * Adds an error message to the map check dialog if this SequenceEvent's EventActivator is bStatic
 	 */
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
+	FIntPoint GetCenterPoint(FCanvas* Canvas);
+#elif WITH_EDITOR
 	virtual void CheckForErrors();
 
 	// USequenceObject interface
@@ -4470,7 +4489,10 @@ protected:
 public:
 #endif
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
+	FIntPoint GetVarConnectionLocation();
+#elif WITH_EDITOR
 	// USequenceObject interface
 	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
 	virtual FIntRect GetSeqObjBoundingBox();
