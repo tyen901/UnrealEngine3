@@ -1197,12 +1197,6 @@ struct PlayerController_eventSoakPause_Parms
     {
     }
 };
-struct PlayerController_eventRemoveAllDebugStrings_Parms
-{
-    PlayerController_eventRemoveAllDebugStrings_Parms(EEventParm)
-    {
-    }
-};
 struct PlayerController_eventRemoveDebugText_Parms
 {
     class AActor* SrcActor;
@@ -2163,10 +2157,6 @@ public:
         PlayerController_eventSoakPause_Parms Parms(EC_EventParm);
         Parms.P=P;
         ProcessEvent(FindFunctionChecked(ENGINE_SoakPause),&Parms);
-    }
-    void eventRemoveAllDebugStrings()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_RemoveAllDebugStrings),NULL);
     }
     void eventRemoveDebugText(class AActor* SrcActor)
     {

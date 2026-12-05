@@ -36,7 +36,7 @@ enum ECollisionStats
  *  Enable line check tracing, captures call stacks relating to the use of line checks
  *  in script and in native code
  */
-#if !SHIPPING_PC_GAME && _MSC_VER && !CONSOLE
+#if !UE3_RETAIL_TD && !SHIPPING_PC_GAME && _MSC_VER && !CONSOLE
 #define LINE_CHECK_TRACING 1
 #else
 #define LINE_CHECK_TRACING 0

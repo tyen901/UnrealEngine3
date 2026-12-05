@@ -4119,6 +4119,7 @@ void AActor::DrawDebugString(FVector TextLocation,const FString& Text,class AAct
 	}
 }
 
+#if !UE3_RETAIL_TD
 void AActor::FlushDebugStrings() const
 {
 	// iterate through the controller list
@@ -4132,6 +4133,7 @@ void AActor::FlushDebugStrings() const
 		}
 	}	
 }
+#endif
 
 void AActor::DrawDebugFrustrum(const FMatrix& FrustumToWorld,BYTE R,BYTE G,BYTE B,UBOOL bPersistentLines) const
 {

@@ -2705,7 +2705,6 @@ public:
     void DrawDebugSphereTime(FVector Center,FLOAT Radius,INT Segments,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
     void DrawDebugArc(FVector Origin,FVector Up,FVector Forward,FLOAT Size,INT Degrees,INT ArcDegreesResolution,BYTE R,BYTE G,BYTE B,UBOOL bUseDistanceMarker,UBOOL bPersistentLines) const;
 #endif
-    void FlushDebugStrings() const;
     void ChartData(const FString& DataName,FLOAT DataValue);
     void SetHidden(UBOOL bNewHidden);
     void SetOnlyOwnerSee(UBOOL bNewOnlyOwnerSee);
@@ -3122,11 +3121,6 @@ public:
         P_GET_UBOOL_OPTX(bPersistentLines,FALSE);
         P_FINISH;
         this->DrawDebugFrustrum(FrustumToWorld,R,G,B,bPersistentLines);
-    }
-    DECLARE_FUNCTION(execFlushDebugStrings)
-    {
-        P_FINISH;
-        this->FlushDebugStrings();
     }
     DECLARE_FUNCTION(execChartData)
     {
@@ -21110,7 +21104,6 @@ AUTOGENERATE_FUNCTION(AActor,3970,execSetPhysics);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetOnlyOwnerSee);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetHidden);
 AUTOGENERATE_FUNCTION(AActor,-1,execChartData);
-AUTOGENERATE_FUNCTION(AActor,-1,execFlushDebugStrings);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugFrustrum);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugString);
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -22010,7 +22003,6 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execSetOnlyOwnerSee)
 	MAP_NATIVE(AActor, execSetHidden)
 	MAP_NATIVE(AActor, execChartData)
-	MAP_NATIVE(AActor, execFlushDebugStrings)
 	MAP_NATIVE(AActor, execDrawDebugFrustrum)
 	MAP_NATIVE(AActor, execDrawDebugString)
 	MAP_NATIVE(AActor, execDrawDebugCone)
