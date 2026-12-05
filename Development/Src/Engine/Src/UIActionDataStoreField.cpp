@@ -22,9 +22,9 @@ protected:
 
 		if (!TargetScene)
 		{
-			for (UObject* Target : Targets)
+			for (INT Index = 0; Index < Targets.Num(); ++Index)
 			{
-				if (UUIScreenObject* Widget = Cast<UUIScreenObject>(Target))
+				if (UUIScreenObject* Widget = Cast<UUIScreenObject>(Targets(Index)))
 				{
 					TargetScene = Widget->GetScene();
 					break;

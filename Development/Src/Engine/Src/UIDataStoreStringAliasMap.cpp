@@ -27,8 +27,10 @@ UBOOL UUIDataStore_StringAliasMap::GetFieldValue(const FString& FieldName,
 void UUIDataStore_StringAliasMap::GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields)
 {
 	Super::GetSupportedDataFields(OutFields);
-	for (const FUIMenuInputMap& Mapping : MenuInputMapArray)
-		OutFields.AddItem(FUIDataProviderField{Mapping.FieldName, DATATYPE_Property, {}});
+	for (INT Index = 0; Index < MenuInputMapArray.Num(); ++Index)
+	{
+		OutFields.AddItem(FUIDataProviderField{MenuInputMapArray(Index).FieldName, DATATYPE_Property, {}});
+	}
 }
 
 UBOOL UUIDataStore_StringAliasMap::ApplyStringStyle(const FString&, FUIStringNodeModifier&)
