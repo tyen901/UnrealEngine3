@@ -11,6 +11,8 @@
 #define IDICON_GoWEditor                109
 #define IDICON_DemoEditor               113
 #define IDICON_DemoGame                 117
+#define IDICON_TdEditor                 IDICON_DemoEditor
+#define IDICON_TdGame                   IDICON_DemoGame
 #define IDICON_UTGame                   119
 #define IDICON_UTEditor                 120
 #define IDICON_UDKGame                  123

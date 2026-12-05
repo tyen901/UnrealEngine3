@@ -214,7 +214,8 @@
     <Compile Include="Configuration\UE3BuildUnrealEd.cs" />
     <Compile Include="Configuration\UE3BuildExampleGame.cs" />
     <Compile Include="Configuration\UE3BuildExternal.cs" />
-    <Compile Include="Configuration\ExternalGameProject.cs" />
+    <Compile Include="Configuration\UE3BuildTdGame.cs" />
+    <Compile Include="Configuration\Win32GameSdk.cs" />
     <Compile Include="Configuration\UE3BuildTarget.cs" />
     <Compile Include="Configuration\UE3BuildUTGame.cs" />
     <Compile Include="Configuration\UE3BuildWin32.cs" />

@@ -132,7 +132,6 @@ namespace UnrealBuildTool
 	{
 		/** Game we're building. */
 		UE3BuildGame Game = null;
-		ExternalGameProject ExternalProject;
 		
 		/** Platform as defined by the VCProject and passed via the command line. Not the same as internal config names. */
 		UnrealTargetPlatform Platform = UnrealTargetPlatform.Unknown;
@@ -191,8 +190,9 @@ namespace UnrealBuildTool
 
 		public List<FileItem> Build()
 		{
-			if (ExternalProject != null)
-				return BuildExternalProject();
+			var tdGame = Game as UE3BuildTdGame;
+			if (tdGame != null)
+				return BuildTdGame(tdGame);
 
 			// Validate UE3 configuration - needs to happen before setting any environment mojo and after argument parsing.
 			UE3BuildConfiguration.ValidateConfiguration();
@@ -269,7 +269,7 @@ namespace UnrealBuildTool
 			return OutputItems;
 		}
 
-		List<FileItem> BuildExternalProject()
+		List<FileItem> BuildTdGame(UE3BuildTdGame game)
 		{
 			if (Platform != UnrealTargetPlatform.Win32)
 				throw new BuildException("The prepared game SDK targets Win32.");
@@ -278,13 +278,14 @@ namespace UnrealBuildTool
 			if (!Enum.TryParse(Configuration.ToString(), out config))
 				throw new BuildException("Unsupported SDK configuration: {0}", Configuration);
 			GlobalCPPEnvironment.TargetConfiguration = FinalLinkEnvironment.TargetConfiguration = config;
-			GlobalCPPEnvironment.OutputDirectory = Path.Combine(ExternalProject.Root, "Development", "Intermediate", ExternalProject.Name, Platform.ToString(), Configuration.ToString());
+			GlobalCPPEnvironment.OutputDirectory = Path.Combine(game.Root, "Development", "Intermediate", game.GetGameName(), Platform.ToString(), Configuration.ToString());
 			GlobalCPPEnvironment.LocalShadowDirectory = GlobalCPPEnvironment.OutputDirectory;
 			GlobalCPPEnvironment.Definitions.AddRange(AdditionalDefinitions);
 			InitializeDependencyCaches();
 			try
 			{
-				ExternalProject.Compile(GlobalCPPEnvironment, FinalLinkEnvironment, Configuration);
+				game.SetUpGameEnvironment(GlobalCPPEnvironment, FinalLinkEnvironment, GameProjects);
+				game.Sdk.Compile(GameProjects, GlobalCPPEnvironment, FinalLinkEnvironment, Configuration);
 			}
 			finally
 			{
@@ -336,7 +337,7 @@ namespace UnrealBuildTool
 		 */
 		public string GetGameName()
 		{
-			return ExternalProject == null ? Game.GetGameName() : ExternalProject.Name;
+			return Game.GetGameName();
 		}
 		/**
 		 * @return Name of configuration, e.g. "Release"
@@ -395,6 +396,9 @@ namespace UnrealBuildTool
 						break;
 					case "EXAMPLEGAME":
 						Game = new UE3BuildExampleGame();
+						break;
+					case "TDGAME":
+						Game = new UE3BuildTdGame();
 						break;
                     case "DUKEGAME":
                         Game = new UE3BuildDukeGame();
@@ -579,14 +583,17 @@ namespace UnrealBuildTool
 				if (argument.StartsWith("-enginesdk=", StringComparison.OrdinalIgnoreCase))
 					engineSdk = argument.Substring(11);
 			}
-			if (gameRoot != null || engineSdk != null)
+			var tdGame = Game as UE3BuildTdGame;
+			if (tdGame != null)
 			{
-				ExternalProject = new ExternalGameProject(SourceArguments[0], gameRoot ?? "", engineSdk);
+				tdGame.SetProjectPaths(gameRoot, engineSdk);
 				if (OutputPath == null)
-					OutputPath = Path.Combine(ExternalProject.Root, "Binaries", ExternalProject.Name + ".exe");
+					OutputPath = tdGame.ExecutablePath;
 			}
-			// Verify that the required parameters have been found.
-			if (Game == null && ExternalProject == null)
+			else if (gameRoot != null || engineSdk != null)
+				throw new BuildException("-gameroot and -enginesdk apply to the TdGame target only.");
+
+			if (Game == null)
 			{
 				throw new BuildException("Couldn't determine game name.");
 			}

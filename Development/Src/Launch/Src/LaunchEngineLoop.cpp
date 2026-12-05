@@ -9,10 +9,8 @@
 #endif
 
 #if defined(UE3_RETAIL_TD)
-#include "UE3GameStartup.h"
 #include "RetailNativeLookup.h"
 #include "StartupPackages.h"
-#include "LaunchTarget.inl"
 #include "../../UnrealEd/Inc/Editor.h"
 #endif
 #include "UnConsoleSupportContainer.h"
@@ -98,6 +96,20 @@ void InitializeRegistrantsAndRegisterNames();
 
 // Please note that not all of these apply to every game/platform, but it's
 // safe to declare them here and never define or reference them.
+
+// Retail packages absent from the generic engine build.
+#if UE3_RETAIL_TD
+void AutoInitializeRegistrantsEditor(int& Lookup);
+void AutoInitializeRegistrantsTdGame(int& Lookup);
+void AutoInitializeRegistrantsTs(int& Lookup);
+void AutoInitializeRegistrantsTp(int& Lookup);
+void AutoInitializeRegistrantsTdEditor(int& Lookup);
+void AutoGenerateNamesEditor();
+void AutoGenerateNamesTdGame();
+void AutoGenerateNamesTs();
+void AutoGenerateNamesTp();
+void AutoGenerateNamesTdEditor();
+#endif
 
 //	AutoInitializeRegistrants* declarations.
 extern void AutoInitializeRegistrantsCore( INT& Lookup );
@@ -377,8 +389,8 @@ UBOOL GEnableForceFeedback = TRUE;
 #include "..\..\Launch\Resources\resource.h"
 /** Resource ID of icon to use for Window */
 #if defined(UE3_RETAIL_TD)
-INT			GGameIcon	= UE3::Launch::GameStartup::GameIcon;
-INT			GEditorIcon	= UE3::Launch::GameStartup::EditorIcon;
+INT			GGameIcon	= IDICON_TdGame;
+INT			GEditorIcon	= IDICON_TdEditor;
 #elif UDK
 INT			GGameIcon	= IDICON_UDKGame;
 INT			GEditorIcon	= IDICON_UDKEditor;
@@ -648,7 +660,7 @@ void appSetGameName()
 {
 	// Initialize game name
 #if defined(UE3_RETAIL_TD)
-	appStrcpy(GGameName, UE3::Launch::GameStartup::GameName);
+	appStrcpy(GGameName, TEXT("Td"));
 #elif GAMENAME == DUKEGAME
 	appStrcpy(GGameName, TEXT("Duke"));
 #elif GAMENAME == UNREALEDITOR
@@ -4338,14 +4350,30 @@ void InitializeRegistrantsAndRegisterNames()
 #if defined(UE3_RETAIL_TD)
 	ResetRetailNativeLookupProviders();
 	INT Lookup = 0;
-	for (const auto Initialize : UE3::Launch::GameStartup::NativeRegistrants)
-	{
-		Initialize(Lookup);
-	}
-	for (const auto GenerateNames : UE3::Launch::GameStartup::NameRegistrants)
-	{
-		GenerateNames();
-	}
+	AutoInitializeRegistrantsCore( Lookup );
+	AutoInitializeRegistrantsEngine( Lookup );
+	AutoInitializeRegistrantsGameFramework( Lookup );
+	AutoInitializeRegistrantsIpDrv( Lookup );
+	AutoInitializeRegistrantsEditor( Lookup );
+	AutoInitializeRegistrantsUnrealEd( Lookup );
+	AutoInitializeRegistrantsALAudio( Lookup );
+	AutoInitializeRegistrantsWinDrv( Lookup );
+	AutoInitializeRegistrantsTdGame( Lookup );
+	AutoInitializeRegistrantsTs( Lookup );
+	AutoInitializeRegistrantsTp( Lookup );
+	AutoInitializeRegistrantsTdEditor( Lookup );
+	AutoInitializeRegistrantsOnlineSubsystemPC( Lookup );
+
+	AutoGenerateNamesCore();
+	AutoGenerateNamesEngine();
+	AutoGenerateNamesEditor();
+	AutoGenerateNamesUnrealEd();
+	AutoGenerateNamesIpDrv();
+	AutoGenerateNamesTdGame();
+	AutoGenerateNamesTs();
+	AutoGenerateNamesTp();
+	AutoGenerateNamesTdEditor();
+	AutoGenerateNamesOnlineSubsystemPC();
 #else
 	GUglyHackFlags |= HACK_SkipCopyDuringRegistration;
 

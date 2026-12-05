@@ -5,9 +5,6 @@
 
 #include "LaunchPrivate.h"
 
-#if defined(UE3_RETAIL_TD)
-#include "UE3GameStartup.h"
-#endif
 #include "NvApexManager.h"
 #if UE3_WITH_DESKTOP_EDITOR
 #include "DesktopEditorLaunch.h"
@@ -318,7 +315,7 @@ UBOOL MakeNamedMutex( const TCHAR* CmdLine )
 	UBOOL bIsFirstInstance = FALSE;
 
 #if defined(UE3_RETAIL_TD)
-	const TCHAR* MutexName = UE3::Launch::GameStartup::InstanceMutex;
+	const TCHAR* MutexName = TEXT("UnrealEngine3_3_ME1-1");
 #else
 	TCHAR MutexName[MAX_SPRINTF] = TEXT( "" );
 	appSprintf( MutexName, TEXT( "UnrealEngine3_%d" ), GAMENAME );

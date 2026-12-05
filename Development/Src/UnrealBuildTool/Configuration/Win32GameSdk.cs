@@ -40,26 +40,16 @@ namespace UnrealBuildTool
 		}
 	}
 
-	// The game executable references its native packages as MSBuild projects. The engine
-	// supplies the compiler contract and already-built libraries.
-	class ExternalGameProject
+	// Lays out the Win32 compiler, archives and prerequisites prepared by the engine.
+	sealed class Win32GameSdk
 	{
-		public readonly string Root;
-		public readonly string Name;
-		public readonly string Manifest;
 		readonly string SdkDirectory;
-		readonly List<string> Projects = new List<string>();
+		public readonly string Manifest;
 
-		public ExternalGameProject(string name, string root, string sdkDirectory)
+		public Win32GameSdk(string sdkDirectory)
 		{
-			if (String.IsNullOrEmpty(name) || Path.GetFileName(name) != name ||
-				!Path.IsPathRooted(root) || String.IsNullOrEmpty(sdkDirectory) || !Path.IsPathRooted(sdkDirectory))
-				throw new BuildException("Usage: UnrealBuildTool <game> Win32 <configuration> -gameroot=<absolute path> -enginesdk=<absolute path>");
-			Name = name;
-			Root = Path.GetFullPath(root);
 			SdkDirectory = Path.GetFullPath(sdkDirectory);
 			Manifest = Path.Combine(SdkDirectory, "UE3Runtime.json");
-			ReadProject(Path.Combine(Root, "Development", "Src", "Launch", "PCLaunch-" + Name + ".vcxproj"));
 		}
 
 		static XmlDocument Load(string project)
@@ -77,15 +67,15 @@ namespace UnrealBuildTool
 			return ns;
 		}
 
-		void ReadProject(string project)
+		public static void AddProject(string project, List<UE3ProjectDesc> projects)
 		{
 			project = Path.GetFullPath(project);
-			if (Projects.Contains(project, StringComparer.OrdinalIgnoreCase))
+			if (projects.Any(existing => String.Equals(existing.ProjectPath, project, StringComparison.OrdinalIgnoreCase)))
 				return;
-			Projects.Add(project);
+			projects.Add(new UE3ProjectDesc(project));
 			var document = Load(project);
 			foreach (XmlElement item in document.SelectNodes("/p:Project/p:ItemGroup/p:ProjectReference", MSBuild(document)))
-				ReadProject(Path.Combine(Path.GetDirectoryName(project), item.GetAttribute("Include")));
+				AddProject(Path.Combine(Path.GetDirectoryName(project), item.GetAttribute("Include")), projects);
 		}
 
 		static FileItem RequiredFile(string path)
@@ -126,23 +116,19 @@ namespace UnrealBuildTool
 			}
 		}
 
-		public void Compile(CPPEnvironment environment, LinkEnvironment link, UnrealTargetConfiguration configuration)
+		public void Compile(List<UE3ProjectDesc> projects, CPPEnvironment environment, LinkEnvironment link, UnrealTargetConfiguration configuration)
 		{
 			var sdk = EngineRuntimeSdk.Read(Manifest, configuration);
 			environment.CompilerPath = RequiredFile(SdkPath(sdk.compiler)).AbsolutePath;
 			environment.AdditionalArguments = " " + String.Join(" ", sdk.compileOptions.Select(Quote));
-			string launchInclude = Path.Combine(Path.GetDirectoryName(Projects[0]), "Inc");
-			bool hasLaunchInclude = Directory.Exists(launchInclude);
-			if (hasLaunchInclude)
-				environment.IncludePaths.Insert(0, launchInclude);
-			environment.IncludePaths.AddRange(Projects.Skip(1).Select(p => Path.Combine(Path.GetDirectoryName(p), "Inc")).Where(Directory.Exists));
 			environment.IncludePaths.AddRange(sdk.includes.Select(SdkPath));
 			environment.SystemIncludePaths.AddRange(sdk.systemIncludes.Select(SdkPath));
 			environment.Definitions.AddRange(sdk.definitions);
 			environment.PrerequisiteFiles.AddRange(sdk.generatedInputs.Select(p => RequiredFile(SdkPath(p))));
 
-			foreach (string project in Projects)
+			foreach (var descriptor in projects)
 			{
+				string project = descriptor.ProjectPath;
 				var module = new CPPEnvironment(environment);
 				string package = Path.GetDirectoryName(project);
 				module.OutputDirectory = Path.Combine(environment.OutputDirectory, Path.GetFileNameWithoutExtension(project));
@@ -164,7 +150,7 @@ namespace UnrealBuildTool
 					{
 						tu = new CPPEnvironment(module);
 						tu.OutputDirectory = ObjectDirectory(module.OutputDirectory, package, sourceDirectory);
-						tu.IncludePaths.Insert(hasLaunchInclude ? 1 : 0, sourceDirectory);
+						tu.IncludePaths.Insert(0, sourceDirectory);
 						if (mode.Length != 0)
 						{
 							if (mode != "strict" && mode != "precise" && mode != "fast")
