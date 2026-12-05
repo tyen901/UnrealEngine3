@@ -1519,6 +1519,7 @@ public:
 		virtual void OnApexAssetReset(void);
 };
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 class UFracturedSkinnedMeshComponent : public UFracturedBaseComponent
 {
 public:
@@ -1568,6 +1569,7 @@ protected:
 
 	friend class FFracturedSkinnedMeshSceneProxy;
 };
+#endif
 
 class UImageBasedReflectionComponent : public UStaticMeshComponent
 {
