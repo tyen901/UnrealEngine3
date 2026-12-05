@@ -45,8 +45,10 @@ void UUIPrefab::Modify(UBOOL bAlwaysMarkDirty)
 	}
 }
 IMPLEMENT_CLASS(UUIStyleResolver)
+IMPLEMENT_CLASS(UCustomPropertyItemHandler)
 
 static_assert(sizeof(UUIStyleResolver) == 0x3c);
+static_assert(sizeof(UCustomPropertyItemHandler) == 0x3c);
 static_assert(sizeof(IUIStyleResolver) == 0x4);
 static_assert(offsetof(UUIObject, PrivateFlags) == 0x2ac);
 static_assert(offsetof(FUIStyleReference, ResolvedStyle) == 0x1c);
@@ -56,6 +58,11 @@ namespace UE3::RetailEngine
 UClass* StaticClassUIStyleResolver()
 {
 	return UUIStyleResolver::StaticClass();
+}
+
+UClass* StaticClassCustomPropertyItemHandler()
+{
+	return UCustomPropertyItemHandler::StaticClass();
 }
 }
 
