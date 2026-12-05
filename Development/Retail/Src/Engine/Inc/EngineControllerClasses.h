@@ -1116,30 +1116,6 @@ struct PlayerController_eventOnEngineInitialTick_Parms
     {
     }
 };
-struct PlayerController_eventBugItStringCreator_Parms
-{
-    FVector ViewLocation;
-    FRotator ViewRotation;
-    FString GoString;
-    FString LocString;
-    PlayerController_eventBugItStringCreator_Parms(EEventParm)
-    {
-    }
-};
-struct PlayerController_eventBugItAI_Parms
-{
-    FString ScreenShotDescription;
-    PlayerController_eventBugItAI_Parms(EEventParm)
-    {
-    }
-};
-struct PlayerController_eventBugIt_Parms
-{
-    FString ScreenShotDescription;
-    PlayerController_eventBugIt_Parms(EEventParm)
-    {
-    }
-};
 struct PlayerController_eventClientSpawnCameraLensEffect_Parms
 {
     class UClass* LensEffectEmitterClass;
@@ -1855,8 +1831,6 @@ public:
     virtual void SetShowSubtitles(UBOOL bValue);
     virtual UBOOL IsShowingSubtitles();
     void ClientAddTextureStreamingLoc(FVector InLoc,FLOAT Duration,UBOOL bOverrideLocation);
-    virtual void LogOutBugItGoToLogFile(const FString& InScreenShotDesc,const FString& InGoString,const FString& InLocString);
-    virtual void LogOutBugItAIGoToLogFile(const FString& InScreenShotDesc,const FString& InGoString,const FString& InLocString);
     DECLARE_FUNCTION(execSetNetSpeed)
     {
         P_GET_INT(NewSpeed);
@@ -2112,22 +2086,6 @@ public:
         P_FINISH;
         this->ClientAddTextureStreamingLoc(InLoc,Duration,bOverrideLocation);
     }
-    DECLARE_FUNCTION(execLogOutBugItGoToLogFile)
-    {
-        P_GET_STR(InScreenShotDesc);
-        P_GET_STR(InGoString);
-        P_GET_STR(InLocString);
-        P_FINISH;
-        this->LogOutBugItGoToLogFile(InScreenShotDesc,InGoString,InLocString);
-    }
-    DECLARE_FUNCTION(execLogOutBugItAIGoToLogFile)
-    {
-        P_GET_STR(InScreenShotDesc);
-        P_GET_STR(InGoString);
-        P_GET_STR(InLocString);
-        P_FINISH;
-        this->LogOutBugItAIGoToLogFile(InScreenShotDesc,InGoString,InLocString);
-    }
     void eventSetMatineeConstantCameraAnim(UBOOL bOn,BYTE Type,FLOAT Rate)
     {
         PlayerController_eventSetMatineeConstantCameraAnim_Parms Parms(EC_EventParm);
@@ -2135,29 +2093,6 @@ public:
         Parms.Type=Type;
         Parms.Rate=Rate;
         ProcessEvent(FindFunctionChecked(ENGINE_SetMatineeConstantCameraAnim),&Parms);
-    }
-    void eventBugItStringCreator(const FVector& ViewLocation,const FRotator& ViewRotation,FString& GoString,FString& LocString)
-    {
-        PlayerController_eventBugItStringCreator_Parms Parms(EC_EventParm);
-        Parms.ViewLocation=ViewLocation;
-        Parms.ViewRotation=ViewRotation;
-        Parms.GoString=GoString;
-        Parms.LocString=LocString;
-        ProcessEvent(FindFunctionChecked(ENGINE_BugItStringCreator),&Parms);
-        GoString=Parms.GoString;
-        LocString=Parms.LocString;
-    }
-    void eventBugItAI(const FString& ScreenShotDescription=TEXT(""))
-    {
-        PlayerController_eventBugItAI_Parms Parms(EC_EventParm);
-        Parms.ScreenShotDescription=ScreenShotDescription;
-        ProcessEvent(FindFunctionChecked(ENGINE_BugItAI),&Parms);
-    }
-    void eventBugIt(const FString& ScreenShotDescription=TEXT(""))
-    {
-        PlayerController_eventBugIt_Parms Parms(EC_EventParm);
-        Parms.ScreenShotDescription=ScreenShotDescription;
-        ProcessEvent(FindFunctionChecked(ENGINE_BugIt),&Parms);
     }
     void eventClientSpawnCameraLensEffect(class UClass* LensEffectEmitterClass)
     {
@@ -2675,11 +2610,6 @@ public:
 	virtual void NotifyActorChannelFailure(UActorChannel* ActorChan)
 	{}
 
-	/** called on the server to force a physics update for a remotely controlled player that hasn't been sending timely updates */
-	virtual void ForcePositionUpdate();
-	/** @return whether this player is in state that allows idle kicking (if enabled) */
-	virtual UBOOL CanIdleKick();
-
 	/** disables SeePlayer() and SeeMonster() checks for PlayerController, since they aren't used for most games */
 	virtual UBOOL ShouldCheckVisibilityOf(AController* C) { return FALSE; }
 	virtual void UpdateHiddenActors(const FVector& ViewLocation) {}
@@ -2730,8 +2660,6 @@ AUTOGENERATE_FUNCTION(AController,-1,execRouteCache_AddItem);
 AUTOGENERATE_FUNCTION(AController,-1,execRouteCache_Empty);
 AUTOGENERATE_FUNCTION(AController,-1,execIsLocalController);
 AUTOGENERATE_FUNCTION(AController,-1,execIsLocalPlayerController);
-AUTOGENERATE_FUNCTION(APlayerController,-1,execLogOutBugItAIGoToLogFile);
-AUTOGENERATE_FUNCTION(APlayerController,-1,execLogOutBugItGoToLogFile);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execClientAddTextureStreamingLoc);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsShowingSubtitles);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetShowSubtitles);
@@ -2836,8 +2764,6 @@ FNativeFunctionLookup GEngineAControllerNatives[] =
 
 FNativeFunctionLookup GEngineAPlayerControllerNatives[] = 
 { 
-	MAP_NATIVE(APlayerController, execLogOutBugItAIGoToLogFile)
-	MAP_NATIVE(APlayerController, execLogOutBugItGoToLogFile)
 	MAP_NATIVE(APlayerController, execClientAddTextureStreamingLoc)
 	MAP_NATIVE(APlayerController, execIsShowingSubtitles)
 	MAP_NATIVE(APlayerController, execSetShowSubtitles)

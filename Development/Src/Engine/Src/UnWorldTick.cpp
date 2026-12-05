@@ -3,6 +3,7 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "UnWorldTick.h"
 #include "UnNet.h"
 #include "DemoRecording.h"
 #include "EngineSequenceClassesProfile.h"
@@ -690,13 +691,21 @@ void UWorld::WaitForAsyncWork(void)
 	//@todo joeg -- Figure out if we need to block on other things here
 }
 
+namespace
+{
+constexpr FLOAT MatineeSkipDelay = 2.0f;
+FLOAT GMatineeSkipTimeRemaining = 0.0f;
+}
+
+void BeginMatineeSkipDelay()
+{
+	GMatineeSkipTimeRemaining = MatineeSkipDelay;
+}
+
 /**
  * Update the level after a variable amount of time, DeltaSeconds, has passed.
  * All child actors are ticked after their owners have been ticked.
  */
-#if !UE3_RETAIL_TD
-FLOAT HACK_DelayAfterSkip = 0.0f;
-#endif
 void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 {
 #if !UE3_RETAIL_TD
@@ -895,15 +904,11 @@ void UWorld::Tick( ELevelTick TickType, FLOAT DeltaSeconds )
 			}
 		}
 
-#if !UE3_RETAIL_TD
-		extern FLOAT HACK_DelayAfterSkip;
-		if (HACK_DelayAfterSkip > 0.0f)
+		if (GMatineeSkipTimeRemaining > 0.0f)
 		{
-			// countdown the N second load savegame delay after skipping a matinee
-			HACK_DelayAfterSkip -= DeltaSeconds;
+			GMatineeSkipTimeRemaining -= DeltaSeconds;
 		}
 
-#endif
 		SCOPE_CYCLE_COUNTER(STAT_TickTime);
 		TickGroup = TG_PreAsyncWork;
 #if UE3_RETAIL_TD

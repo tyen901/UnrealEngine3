@@ -1263,8 +1263,10 @@ public:
     FLOAT AngularSpringScale;
     FLOAT AngularDampingScale;
     FLOAT AngularForceLimitScale;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bInitBodies:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS PhysicsAssetInstance
 
     void SetLinearDriveScale(FLOAT InLinearSpringScale,FLOAT InLinearDampingScale,FLOAT InLinearForceLimitScale);
@@ -1300,6 +1302,18 @@ public:
         P_FINISH;
         this->SetAngularDriveScale(InAngularSpringScale,InAngularDampingScale,InAngularForceLimitScale);
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    void SetAllMotorsAngularDriveStrength(FLOAT InAngularSpringStrength,FLOAT InAngularDampingStrength,FLOAT InAngularForceLimitStrength,class USkeletalMeshComponent* SkelMeshComp);
+    DECLARE_FUNCTION(execSetAllMotorsAngularDriveStrength)
+    {
+        P_GET_FLOAT(InAngularSpringStrength);
+        P_GET_FLOAT(InAngularDampingStrength);
+        P_GET_FLOAT(InAngularForceLimitStrength);
+        P_GET_OBJECT(USkeletalMeshComponent,SkelMeshComp);
+        P_FINISH;
+        this->SetAllMotorsAngularDriveStrength(InAngularSpringStrength,InAngularDampingStrength,InAngularForceLimitStrength,SkelMeshComp);
+    }
+#endif
     DECLARE_FUNCTION(execGetTotalMassBelowBone)
     {
         P_GET_NAME(InBoneName);
@@ -1320,9 +1334,15 @@ public:
         P_GET_TARRAY(FName,BoneNames);
         P_GET_OBJECT(USkeletalMeshComponent,SkelMesh);
         P_GET_UBOOL_OPTX(bSetOtherBodiesToComplement,FALSE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
         P_GET_UBOOL_OPTX(bSkipFullAnimWeightBodies,FALSE);
+#endif
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        this->SetNamedBodiesFixed(bNewFixed,BoneNames,SkelMesh,bSetOtherBodiesToComplement);
+#else
         this->SetNamedBodiesFixed(bNewFixed,BoneNames,SkelMesh,bSetOtherBodiesToComplement,bSkipFullAnimWeightBodies);
+#endif
     }
     DECLARE_FUNCTION(execForceAllBodiesBelowUnfixed)
     {
@@ -1337,10 +1357,16 @@ public:
     {
         P_GET_UBOOL(bEnableSwingDrive);
         P_GET_UBOOL(bEnableTwistDrive);
+#if !UE3_RETAIL_NATIVE_LOOKUP
         P_GET_OBJECT_OPTX(USkeletalMeshComponent,SkelMesh,NULL);
         P_GET_UBOOL_OPTX(bSkipFullAnimWeightBodies,FALSE);
+#endif
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        this->SetAllMotorsAngularPositionDrive(bEnableSwingDrive,bEnableTwistDrive);
+#else
         this->SetAllMotorsAngularPositionDrive(bEnableSwingDrive,bEnableTwistDrive,SkelMesh,bSkipFullAnimWeightBodies);
+#endif
     }
     DECLARE_FUNCTION(execSetAllMotorsAngularVelocityDrive)
     {
@@ -1356,10 +1382,16 @@ public:
         P_GET_FLOAT(InSpring);
         P_GET_FLOAT(InDamping);
         P_GET_FLOAT(InForceLimit);
+#if !UE3_RETAIL_NATIVE_LOOKUP
         P_GET_OBJECT_OPTX(USkeletalMeshComponent,SkelMesh,NULL);
         P_GET_UBOOL_OPTX(bSkipFullAnimWeightBodies,FALSE);
+#endif
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        this->SetAllMotorsAngularDriveParams(InSpring,InDamping,InForceLimit);
+#else
         this->SetAllMotorsAngularDriveParams(InSpring,InDamping,InForceLimit,SkelMesh,bSkipFullAnimWeightBodies);
+#endif
     }
     DECLARE_FUNCTION(execSetNamedMotorsAngularPositionDrive)
     {

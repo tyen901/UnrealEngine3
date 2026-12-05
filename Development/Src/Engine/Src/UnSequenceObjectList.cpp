@@ -230,3 +230,187 @@ void USequence::RemoveObjects(const TArray<USequenceObject*>& InObjects)
 		RemoveObject(InObjects(ObjIdx));
 	}
 }
+
+void USequence::OnExport()
+{
+#if !UE3_RETAIL_TD
+	Super::OnExport();
+#endif
+	for (INT ObjectIndex = 0; ObjectIndex < SequenceObjects.Num(); ++ObjectIndex)
+	{
+		USequenceObject* Object = SequenceObjects(ObjectIndex);
+#if !UE3_RETAIL_TD
+		if (Object == NULL)
+		{
+			continue;
+		}
+#endif
+		Object->OnExport();
+	}
+
+#if !UE3_RETAIL_TD
+	if (GetTypedOuter<USequence>() != NULL)
+	{
+		return;
+	}
+#endif
+	for (INT OutputIndex = 0; OutputIndex < OutputLinks.Num(); ++OutputIndex)
+	{
+		FSeqOpOutputLink& Output = OutputLinks(OutputIndex);
+		Output.Links.Empty();
+	}
+	for (INT VariableIndex = 0; VariableIndex < VariableLinks.Num(); ++VariableIndex)
+	{
+		FSeqVarLink& Variable = VariableLinks(VariableIndex);
+		Variable.LinkedVariables.Empty();
+	}
+	for (INT EventIndex = 0; EventIndex < EventLinks.Num(); ++EventIndex)
+	{
+		FSeqEventLink& Event = EventLinks(EventIndex);
+		Event.LinkedEvents.Empty();
+	}
+}
+
+void USequence::CleanUp()
+{
+	Super::CleanUp();
+	for (INT ObjectIndex = 0; ObjectIndex < SequenceObjects.Num(); ++ObjectIndex)
+	{
+		USequenceObject* Object = SequenceObjects(ObjectIndex);
+		if (Object != NULL)
+		{
+			Object->CleanUp();
+		}
+	}
+}
+
+UBOOL USequence::FindSequenceOpReferencers(USequenceObject* SearchObject, TArray<USequenceObject*>* OutReferencers)
+{
+	if (!SearchObject)
+	{
+		return FALSE;
+	}
+
+	const USequenceOp* TargetOp = Cast<USequenceOp>(SearchObject);
+	USequenceVariable* TargetVariable = TargetOp ? NULL : Cast<USequenceVariable>(SearchObject);
+	USequenceEvent* TargetEvent = TargetOp || TargetVariable ? NULL : Cast<USequenceEvent>(SearchObject);
+
+	UBOOL bFound = FALSE;
+	for (INT ObjectIndex = 0; ObjectIndex < SequenceObjects.Num(); ++ObjectIndex)
+	{
+		USequenceObject* Object = SequenceObjects(ObjectIndex);
+		const USequenceOp* Op = Object != SearchObject ? Cast<USequenceOp>(Object) : NULL;
+		if (!Op)
+		{
+			continue;
+		}
+
+		UBOOL bReferencesTarget = FALSE;
+		if (TargetOp)
+		{
+			for (INT OutputIndex = 0; OutputIndex < Op->OutputLinks.Num(); ++OutputIndex)
+			{
+				const FSeqOpOutputLink& Output = Op->OutputLinks(OutputIndex);
+				for (INT InputIndex = 0; InputIndex < Output.Links.Num(); ++InputIndex)
+				{
+					const FSeqOpOutputInputLink& Input = Output.Links(InputIndex);
+					if (Input.LinkedOp == TargetOp)
+					{
+						bReferencesTarget = TRUE;
+						break;
+					}
+				}
+				if (bReferencesTarget)
+				{
+					break;
+				}
+			}
+		}
+		else if (TargetVariable)
+		{
+			for (INT VariableIndex = 0; VariableIndex < Op->VariableLinks.Num(); ++VariableIndex)
+			{
+				const FSeqVarLink& Variable = Op->VariableLinks(VariableIndex);
+				if (Variable.LinkedVariables.ContainsItem(TargetVariable))
+				{
+					bReferencesTarget = TRUE;
+					break;
+				}
+			}
+		}
+		else if (TargetEvent)
+		{
+			for (INT EventIndex = 0; EventIndex < Op->EventLinks.Num(); ++EventIndex)
+			{
+				const FSeqEventLink& Event = Op->EventLinks(EventIndex);
+				if (Event.LinkedEvents.ContainsItem(TargetEvent))
+				{
+					bReferencesTarget = TRUE;
+					break;
+				}
+			}
+		}
+
+		if (bReferencesTarget)
+		{
+			if (!OutReferencers)
+			{
+				return TRUE;
+			}
+			OutReferencers->AddUniqueItem(Object);
+			bFound = TRUE;
+		}
+	}
+	return bFound;
+}
+
+UBOOL USequence::ReferencesObject(const UObject* InObject, USequenceObject** OutReferencer) const
+{
+	if (!InObject)
+	{
+		return FALSE;
+	}
+
+	USequenceObject* Referencer = NULL;
+	for (INT ObjectIndex = 0; ObjectIndex < SequenceObjects.Num(); ++ObjectIndex)
+	{
+		USequenceObject* Object = SequenceObjects(ObjectIndex);
+		if (USequenceOp* Op = Cast<USequenceOp>(Object))
+		{
+			if (USequenceEvent* Event = Cast<USequenceEvent>(Op))
+			{
+				if (Event->Originator == InObject)
+				{
+					Referencer = Event;
+				}
+			}
+			else if (USequence* SubSequence = Cast<USequence>(Op))
+			{
+				SubSequence->ReferencesObject(InObject, &Referencer);
+			}
+		}
+		else if (USequenceVariable* Variable = Cast<USequenceVariable>(Object))
+		{
+			INT Index = 0;
+			while (UObject** Value = Variable->GetObjectRef(Index++))
+			{
+				if (*Value == InObject)
+				{
+					Referencer = Variable;
+					break;
+				}
+			}
+		}
+
+		if (Referencer)
+		{
+			break;
+		}
+	}
+
+	if (OutReferencer)
+	{
+		*OutReferencer = Referencer;
+	}
+	return Referencer != NULL;
+}

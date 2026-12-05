@@ -3,6 +3,9 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "EngineUserInterfaceClasses.h"
+#endif
 
 /**
  * Initializes this actor when play begins.  This version marks the actor as ready to execute script, but skips

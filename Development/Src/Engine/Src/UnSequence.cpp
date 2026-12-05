@@ -2,8 +2,6 @@
 	UnSequence.cpp: Gameplay Sequence native code
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
-@todo UI integration tasks:
-- USequence::ReferencesObject (this checks the Originator, but Originator isn't set for UI sequence ops)
 =============================================================================*/
 
 #include "EnginePrivate.h"
@@ -1945,38 +1943,6 @@ UBOOL USequence::UpdateOp(FLOAT DeltaTime)
 }
 #endif
 
-void USequence::OnExport()
-{
-	Super::OnExport();
-
-	for ( INT Idx = 0; Idx < SequenceObjects.Num(); Idx++ )
-	{
-		USequenceObject* SeqObj = SequenceObjects(Idx);
-		if ( SeqObj != NULL )
-		{
-			SeqObj->OnExport();
-		}
-	}
-
-	// only eliminate external links if this is the topmost sequence
-	if ( GetTypedOuter<USequence>() == NULL )
-	{
-		for (INT idx = 0; idx < OutputLinks.Num(); idx++)
-		{
-			OutputLinks(idx).Links.Empty();
-		}
-		for (INT idx = 0; idx < VariableLinks.Num(); idx++)
-		{
-			VariableLinks(idx).LinkedVariables.Empty();
-		}
-		for (INT idx = 0; idx < EventLinks.Num(); idx++)
-		{
-			EventLinks(idx).LinkedEvents.Empty();
-		}
-	}
-}
-
-
 #include "UnSequenceSubgraph.inl"
 
 /**
@@ -2202,174 +2168,6 @@ UBOOL USequence::FindReferencingSequenceObjects( UObject* SearchObject, TArray<c
 	ObjArray.AddItem(SearchObject);
 
 	return FindReferencingSequenceObjects(ObjArray, out_Referencers, bRecursive);
-}
-
-/**
- * Finds all sequence objects contained by this sequence which are linked to the specified sequence object.
- *
- * @param	SearchObject		the sequence object to search for link references to
- * @param	out_Referencers		if specified, receieves the list of sequence objects contained by this sequence
- *								which are linked to the specified op
- *
- * @return	TRUE if at least one object in the sequence objects array is linked to the specified op.
- */
-UBOOL USequence::FindSequenceOpReferencers( USequenceObject* SearchObject, TArray<USequenceObject*>* out_Referencers/*=NULL*/ )
-{
-	UBOOL bResult = FALSE;
-
-	if ( SearchObject != NULL )
-	{
-		// If this is a sequence op then we check all other ops inputs to see if any reference to it.
-		USequenceOp* SeqOp = Cast<USequenceOp>(SearchObject);
-		if (SeqOp != NULL)
-		{
-			// iterate through all other objects, looking for output links that point to this op
-			for (INT chkIdx = 0; chkIdx < SequenceObjects.Num(); chkIdx++)
-			{
-				if ( SequenceObjects(chkIdx) != SeqOp )
-				{
-					// if it is a sequence op,
-					USequenceOp* ChkOp = Cast<USequenceOp>(SequenceObjects(chkIdx));
-					if ( ChkOp != NULL )
-					{
-						// iterate through this op's output links
-						for (INT linkIdx = 0; linkIdx < ChkOp->OutputLinks.Num(); linkIdx++)
-						{
-							FSeqOpOutputLink& OutputLink = ChkOp->OutputLinks(linkIdx);
-
-							UBOOL bBreakLoop = FALSE;
-
-							// iterate through all the inputs linked to this output
-							for (INT inputIdx = 0; inputIdx < OutputLink.Links.Num(); inputIdx++)
-							{
-								if ( OutputLink.Links(inputIdx).LinkedOp == SeqOp)
-								{
-									if ( out_Referencers != NULL )
-									{
-										out_Referencers->AddUniqueItem(ChkOp);
-									}
-
-									bBreakLoop = TRUE;
-									bResult = TRUE;
-									break;
-								}
-							}
-
-							if ( bBreakLoop )
-							{
-								break;
-							}
-						}
-
-						if ( out_Referencers == NULL && bResult )
-						{
-							// if we don't care about who is referencing this op, we can stop as soon as we have at least one referencer
-							break;
-						}
-					}
-				}
-			}
-		}
-		else
-		{
-			// If we are searching for references to a variable - we must search the variable links of all ops
-			USequenceVariable* SeqVar = Cast<USequenceVariable>( SearchObject );
-			if( SeqVar != NULL )
-			{
-				for ( INT ChkIdx=0; ChkIdx<SequenceObjects.Num(); ChkIdx++ )
-				{
-					if ( SequenceObjects(ChkIdx) != SeqVar )
-					{
-						USequenceOp* ChkOp = Cast<USequenceOp>( SequenceObjects(ChkIdx) );
-						if ( ChkOp != NULL )
-						{
-							for( INT LinkIndex=0; LinkIndex < ChkOp->VariableLinks.Num(); LinkIndex++ )
-							{
-								FSeqVarLink& VarLink = ChkOp->VariableLinks(LinkIndex);
-
-								UBOOL bBreakLoop = FALSE;
-								for ( INT VariableIndex = 0; VariableIndex < VarLink.LinkedVariables.Num(); VariableIndex++)
-								{
-									if ( VarLink.LinkedVariables(VariableIndex) == SeqVar)
-									{
-										if ( out_Referencers != NULL )
-										{
-											out_Referencers->AddUniqueItem(ChkOp);
-										}
-
-										bBreakLoop = TRUE;
-										bResult = TRUE;
-										break;
-									}
-								}
-
-								if ( bBreakLoop )
-								{
-									break;
-								}
-							}
-						}
-
-						if ( out_Referencers == NULL && bResult )
-						{
-							// if we don't care about who is referencing this op, we can stop as soon as we have at least one referencer
-							break;
-						}
-					}
-				}
-			}
-			else
-			{
-				USequenceEvent* SeqEvt = Cast<USequenceEvent>( SearchObject );
-				if( SeqEvt != NULL )
-				{
-					// search for any ops that have a link to this event
-					for ( INT ChkIdx = 0; ChkIdx < SequenceObjects.Num(); ChkIdx++)
-					{
-						if ( SequenceObjects(ChkIdx) != SeqEvt )
-						{
-							USequenceOp* ChkOp = Cast<USequenceOp>(SequenceObjects(ChkIdx));
-							if ( ChkOp != NULL )
-							{
-								for (INT eventIdx = 0; eventIdx < ChkOp->EventLinks.Num(); eventIdx++)
-								{
-									FSeqEventLink& EvtLink = ChkOp->EventLinks(eventIdx);
-
-									UBOOL bBreakLoop = FALSE;
-									for (INT chkIdx = 0; chkIdx < ChkOp->EventLinks(eventIdx).LinkedEvents.Num(); chkIdx++)
-									{
-										if (ChkOp->EventLinks(eventIdx).LinkedEvents(chkIdx) == SeqEvt)
-										{
-											if ( out_Referencers != NULL )
-											{
-												out_Referencers->AddUniqueItem(ChkOp);
-											}
-
-											bBreakLoop = TRUE;
-											bResult = TRUE;
-											break;
-										}
-									}
-
-									if ( bBreakLoop )
-									{
-										break;
-									}
-								}
-							}
-
-							if ( out_Referencers == NULL && bResult )
-							{
-								// if we don't care about who is referencing this op, we can stop as soon as we have at least one referencer
-								break;
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-	return bResult;
 }
 
 /**
@@ -2621,84 +2419,6 @@ void USequence::UpdateInterpActionConnectors()
 	}
 }
 #endif
-
-/** 
- * Determine if this sequence (or any of its subsequences) references a certain object.
- *
- * @param	InObject	the object to search for references to
- * @param	pReferencer	if specified, will be set to the SequenceObject that is referencing the search object.
- *
- * @return TRUE if this sequence references the specified object.
- */
-UBOOL USequence::ReferencesObject( const UObject* InObject, USequenceObject** pReferencer/*=NULL*/ ) const
-{
-	// Return 'false' if NULL Object passed in.
-	if ( InObject == NULL )
-	{
-		return FALSE;
-	}
-
-	USequenceObject* Referencer = NULL;
-
-	// Iterate over Objects in this Sequence
-	for ( INT OpIndex = 0; OpIndex < SequenceObjects.Num(); OpIndex++ )
-	{
-		USequenceOp* SeqOp = Cast<USequenceOp>(SequenceObjects(OpIndex));
-		if ( SeqOp != NULL )
-		{
-			// If its a SequenceEvent, check the Originator.
-			USequenceEvent* Event = Cast<USequenceEvent>( SeqOp );
-			if( Event != NULL )
-			{
-				if(Event->Originator == InObject)
-				{
-					Referencer = Event;
-					break;
-				}
-			}
-
-			// If this is a subSequence, check it for the given Object. If we find it, return true.
-			else
-			{
-				USequence* SubSeq = Cast<USequence>( SeqOp );
-				if( SubSeq && SubSeq->ReferencesObject(InObject, &Referencer) )
-				{
-					break;
-				}
-			}
-		}
-		else
-		{
-			USequenceVariable* SeqVar = Cast<USequenceVariable>(SequenceObjects(OpIndex));
-			if ( SeqVar != NULL )
-			{
-				INT RefIndex=0;
-				UObject** ObjValue = SeqVar->GetObjectRef(RefIndex++);
-				while ( ObjValue != NULL )
-				{
-					if ( InObject == *ObjValue )
-					{
-						Referencer = SeqVar;
-						break;
-					}
-					ObjValue = SeqVar->GetObjectRef(RefIndex++);
-				}
-
-				if ( Referencer != NULL )
-				{
-					break;
-				}
-			}
-		}
-	}
-
-	if ( pReferencer != NULL )
-	{
-		*pReferencer = Referencer;
-	}
-
-	return Referencer != NULL;
-}
 
 /**
  * Determines whether the specified SequenceObject is contained in the SequenceObjects array of this sequence.
@@ -7017,22 +6737,6 @@ void USeqAct_CameraFade::UpdateObject()
 
 
 
-
-/** called when the level that contains this sequence object is being removed/unloaded */
-void USequence::CleanUp()
-{
-	Super::CleanUp();
-
-	// pass to inner objects
-	for (INT i = 0; i < SequenceObjects.Num(); i++)
-	{
-		USequenceObject* Obj = SequenceObjects(i);
-		if (Obj != NULL)
-		{
-			Obj->CleanUp();
-		}
-	}
-}
 
 /** When activated, perform the appropriate health modifications */
 void USeqAct_ModifyHealth::Activated()

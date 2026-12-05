@@ -5,6 +5,9 @@
 
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 #if UE3_GENERIC_EDITOR
 #include "../PhysX4/UE3PhysX4Constraints.h"
 #endif
@@ -2415,7 +2418,9 @@ void UPhysicsAssetInstance::InitInstance(USkeletalMeshComponent* SkelComp, class
 		BoneTM.RemoveScaling();
 
 		// Create physics body instance.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if ( bInitBodies )
+#endif
 		{
 			BodyInst->InitBody( PhysAsset->BodySetup(i), BoneTM, Scale3D, bFixed, SkelComp, InRBScene);
 		}
@@ -2537,12 +2542,14 @@ UBOOL UPhysicsAssetInstance::TermInstance(FRBPhysScene* Scene)
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// In the destructible we intentionally remove bone physics.
 	// In those cases bInitBodies will be false and we don't want an error.
 	if ( bInitBodies == FALSE )
 	{
 		bTerminating = TRUE;
 	}
+#endif
 
 	for(INT i=0; i<Bodies.Num(); i++)
 	{
@@ -2724,7 +2731,9 @@ void UPhysicsAssetInstance::SetNamedBodiesFixed(UBOOL bNewFixed, const TArray<FN
 {
 	if( !SkelMesh || !SkelMesh->PhysicsAsset || !SkelMesh->PhysicsAssetInstance )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf(TEXT("UPhysicsAssetInstance::SetNamedBodiesFixed No SkeletalMesh or PhysicsAssetInstance for %s"), *SkelMesh->GetName());
+#endif
 		return;
 	}
 
@@ -2925,7 +2934,9 @@ void UPhysicsAssetInstance::SetNamedBodiesBlockRigidBody(UBOOL bNewBlockRigidBod
 {
 	if( !SkelMesh || !SkelMesh->PhysicsAsset || !SkelMesh->PhysicsAssetInstance )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf(TEXT("UPhysicsAssetInstance::SetNamedBodiesBlockRigidBody No SkeletalMesh or PhysicsAssetInstance for %s"), *SkelMesh->GetName());
+#endif
 		return;
 	}
 
@@ -2971,7 +2982,9 @@ void UPhysicsAssetInstance::SetFullAnimWeightBonesFixed(UBOOL bNewFixed, USkelet
 {
 	if( !SkelMesh || !SkelMesh->PhysicsAsset || !SkelMesh->PhysicsAssetInstance )
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		debugf(TEXT("UPhysicsAssetInstance::SetFullAnimWeightBonesFixed No SkeletalMesh or PhysicsAssetInstance for %s"), SkelMesh ? *SkelMesh->GetName() : TEXT("None"));
+#endif
 		return;
 	}
 
@@ -3019,6 +3032,64 @@ URB_ConstraintInstance* UPhysicsAssetInstance::FindConstraintInstance(FName ConN
 	return NULL;
 }
 
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UPhysicsAssetInstance) == 0xb0);
+static_assert(offsetof(UPhysicsAssetInstance, Bodies) == 0x44);
+static_assert(offsetof(UPhysicsAssetInstance, Constraints) == 0x50);
+static_assert(offsetof(UPhysicsAssetInstance, CollisionDisableTable) == 0x5c);
+static_assert(offsetof(UPhysicsAssetInstance, AngularSpringScale) == 0xa4);
+
+void UPhysicsAssetInstance::SetAllMotorsAngularDriveStrength(
+	FLOAT InAngularSpringStrength, FLOAT InAngularDampingStrength, FLOAT InAngularForceLimitStrength,
+	USkeletalMeshComponent* SkelMeshComp)
+{
+	if (SkelMeshComp)
+	{
+		const UPhysicsAssetInstance* Defaults = SkelMeshComp->PhysicsAsset->DefaultInstance;
+		SetAngularDriveScale(Defaults->AngularSpringScale * InAngularSpringStrength,
+			Defaults->AngularDampingScale * InAngularDampingStrength,
+			Defaults->AngularForceLimitScale * InAngularForceLimitStrength);
+	}
+}
+
+namespace
+{
+const Native* FindPhysicsAssetInstanceNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+		{ TEXT("intUPhysicsAssetInstanceexecFindConstraintInstance"), static_cast<Native>(&UPhysicsAssetInstance::execFindConstraintInstance) },
+		{ TEXT("intUPhysicsAssetInstanceexecFindBodyInstance"), static_cast<Native>(&UPhysicsAssetInstance::execFindBodyInstance) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetFullAnimWeightBonesFixed"), static_cast<Native>(&UPhysicsAssetInstance::execSetFullAnimWeightBonesFixed) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetNamedBodiesBlockRigidBody"), static_cast<Native>(&UPhysicsAssetInstance::execSetNamedBodiesBlockRigidBody) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetNamedRBBoneSprings"), static_cast<Native>(&UPhysicsAssetInstance::execSetNamedRBBoneSprings) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetAllMotorsAngularDriveParams"), static_cast<Native>(&UPhysicsAssetInstance::execSetAllMotorsAngularDriveParams) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetNamedMotorsAngularPositionDrive"), static_cast<Native>(&UPhysicsAssetInstance::execSetNamedMotorsAngularPositionDrive) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetAllMotorsAngularPositionDrive"), static_cast<Native>(&UPhysicsAssetInstance::execSetAllMotorsAngularPositionDrive) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetNamedBodiesFixed"), static_cast<Native>(&UPhysicsAssetInstance::execSetNamedBodiesFixed) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetAllBodiesFixed"), static_cast<Native>(&UPhysicsAssetInstance::execSetAllBodiesFixed) },
+		{ TEXT("intUPhysicsAssetInstanceexecGetTotalMassBelowBone"), static_cast<Native>(&UPhysicsAssetInstance::execGetTotalMassBelowBone) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetAllMotorsAngularDriveStrength"), static_cast<Native>(&UPhysicsAssetInstance::execSetAllMotorsAngularDriveStrength) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetAngularDriveScale"), static_cast<Native>(&UPhysicsAssetInstance::execSetAngularDriveScale) },
+		{ TEXT("intUPhysicsAssetInstanceexecSetLinearDriveScale"), static_cast<Native>(&UPhysicsAssetInstance::execSetLinearDriveScale) },
+	};
+	for (const auto& Binding : Bindings)
+	{
+		if (appStrcmp(Name, Binding.Name) == 0)
+		{
+			return &Binding.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailPhysicsAssetInstanceRegistrant(INT& Lookup)
+{
+	UPhysicsAssetInstance::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPhysicsAssetInstanceNative);
+}
+#endif
 
 ///////////////////////////////////////
 ////////// UPhysicalMaterial //////////

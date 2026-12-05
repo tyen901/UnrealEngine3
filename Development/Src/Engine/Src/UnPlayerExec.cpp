@@ -1,4 +1,5 @@
 #include "EnginePrivate.h"
+#include "UnWorldTick.h"
 #include "EngineUserInterfaceClasses.h"
 #include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
@@ -615,8 +616,7 @@ UBOOL ULocalPlayer::Exec(const TCHAR* Cmd,FOutputDevice& Ar)
 
 								bMatineeSkipped = TRUE;
 
-								extern FLOAT HACK_DelayAfterSkip;
-								HACK_DelayAfterSkip = 2.0f;
+								BeginMatineeSkipDelay();
 							}
 						}
 					}

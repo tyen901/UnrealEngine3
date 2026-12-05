@@ -2288,7 +2288,9 @@ void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
 
 		PhysicsAssetInstance->CollisionDisableTable = PhysicsAsset->DefaultInstance->CollisionDisableTable;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		PhysicsAssetInstance->bInitBodies				= PhysicsAsset->DefaultInstance->bInitBodies;
+#endif
 
 		// Create bodies from pool
 		INT NumBodies = PhysicsAsset->DefaultInstance->Bodies.Num();

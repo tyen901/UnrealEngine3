@@ -4838,6 +4838,7 @@ UBOOL UEngine::ExecMemFunctions( const TCHAR* Cmd, FOutputDevice& Ar )
 
 		FileAr.Logf( LINE_TERMINATOR );
 
+#if !UE3_RETAIL_TD
 		// get our location in the level via the BugIt method
 		{
 			MEMLEAK_TIME_THIS_SCOPE;
@@ -4861,6 +4862,7 @@ UBOOL UEngine::ExecMemFunctions( const TCHAR* Cmd, FOutputDevice& Ar )
 				}
 			}
 		}
+#endif
 
 		if (bPerformSlowCommands)
 		{
