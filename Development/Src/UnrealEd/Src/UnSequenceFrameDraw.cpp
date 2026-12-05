@@ -2,7 +2,12 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "Engine.h"
+#include "EngineSequenceClassesProfile.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnLinkedObjDrawUtils.h"
 
 #if WITH_EDITOR

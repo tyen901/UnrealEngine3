@@ -130,7 +130,9 @@ void WxPhAT::RecalcEntireAsset()
 
 		// Empty current asset data.
 		PhysicsAsset->BodySetup.Empty();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		PhysicsAsset->BodySetupIndexMap.Empty();
+#endif
 		PhysicsAsset->ConstraintSetup.Empty();
 		PhysicsAsset->DefaultInstance->Bodies.Empty();
 		PhysicsAsset->DefaultInstance->Constraints.Empty();
@@ -991,7 +993,11 @@ void WxPhAT::Undo()
 	SetSelectedBody(INDEX_NONE, KPT_Unknown, INDEX_NONE);
 	SetSelectedConstraint(INDEX_NONE);
 
+#if UE3_RETAIL_TD
+	GEditor->Exec(TEXT("TRANSACTION UNDO"), *GLog);
+#else
 	GEditor->UndoTransaction();
+#endif
 	PhATViewportClient->Viewport->Invalidate();
 	FillTree();
 }
@@ -1004,7 +1010,11 @@ void WxPhAT::Redo()
 	SetSelectedBody(INDEX_NONE, KPT_Unknown, INDEX_NONE);
 	SetSelectedConstraint(INDEX_NONE);
 
+#if UE3_RETAIL_TD
+	GEditor->Exec(TEXT("TRANSACTION REDO"), *GLog);
+#else
 	GEditor->RedoTransaction();
+#endif
 	PhATViewportClient->Viewport->Invalidate();
 	FillTree();
 }

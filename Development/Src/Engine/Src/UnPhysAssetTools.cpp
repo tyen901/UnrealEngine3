@@ -522,7 +522,9 @@ INT UPhysicsAsset::CreateNewBody(FName InBodyName)
 
 	check(BodySetupIndex == BodyInstanceIndex);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UpdateBodySetupIndexMap();
+#endif
 	UpdateBodyIndices();
 
 	// Return index of new body.
@@ -574,12 +576,15 @@ void UPhysicsAsset::DestroyBody(INT bodyIndex)
 	BodySetup.Remove(bodyIndex);
 	DefaultInstance->Bodies.Remove(bodyIndex);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UpdateBodySetupIndexMap();
+#endif
 	// Update body indices.
 	UpdateBodyIndices();
 }
 
 /** Update the BoundsBodies array and cache the indices of bodies marked with bConsiderForBounds to BoundsBodies array. */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UPhysicsAsset::UpdateBoundsBodiesArray()
 {
 	BoundsBodies.Empty();
@@ -606,6 +611,8 @@ void UPhysicsAsset::UpdateBodySetupIndexMap()
 		BodySetupIndexMap.Set(BodySetup(i)->BoneName, i);
 	}
 }
+
+#endif
 
 // Ensure 'Outers' of objects are correct.
 void UPhysicsAsset::FixOuters()
@@ -659,6 +666,7 @@ void UPhysicsAsset::FixOuters()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UPhysicsAsset::PostLoad()
 {
 	Super::PostLoad();
@@ -675,6 +683,5 @@ void UPhysicsAsset::PostLoad()
 	}
 }
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
 #include "UnPhysAssetDescription.inl"
 #endif

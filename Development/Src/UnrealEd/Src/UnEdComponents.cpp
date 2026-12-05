@@ -66,11 +66,13 @@ void FEditorCommonDrawHelper::Draw(const FSceneView* View,class FPrimitiveDrawIn
 /** Draw green lines to indicate what the selected actor(s) are based on. */
 void FEditorCommonDrawHelper::DrawBaseInfo(const FSceneView* View,FPrimitiveDrawInterface* PDI)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Early out if we're not suppose to be drawning the base attachment volume for this view
 	if (View && View->Family && !View->Family->bDrawBaseInfo)
 	{
 		return;
 	}
+#endif
 	
 	for ( FSelectionIterator It(*GEditor->GetSelectedActors()) ; It ; ++It )
 	{

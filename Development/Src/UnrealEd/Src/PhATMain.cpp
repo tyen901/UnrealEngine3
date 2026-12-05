@@ -1140,7 +1140,9 @@ void WxPhAT::NotifyPostChange( void* Src, UProperty* PropertyThatChanged )
 
 	EditorSimOptions->SaveConfig();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	PhysicsAsset->UpdateBoundsBodiesArray();
+#endif
 
 	UpdateNoCollisionBodies();
 	PhATViewportClient->UpdateLighting();

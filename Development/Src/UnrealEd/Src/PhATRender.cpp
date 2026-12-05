@@ -11,6 +11,7 @@
 #include "UnEdComponents.h"
 #include "DockingParent.h"
 #include "ResourceIDs.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -196,11 +197,15 @@ void FPhATViewportClient::Draw(FViewport* Viewport, FCanvas* Canvas)
 	PhATFont->GetCharSize( TEXT('L'), W, H );
 
 	// Write body/constraint count at top.
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FString StatusString = AssetEditor->PhysicsAsset->GetDesc();
+#else
 	FString StatusString = FString::Printf( LocalizeSecure(LocalizeUnrealEd("BodiesConstraints_F"),
 		  AssetEditor->PhysicsAsset->BodySetup.Num()
 		, AssetEditor->PhysicsAsset->BoundsBodies.Num()
 		, static_cast<FLOAT>(AssetEditor->PhysicsAsset->BoundsBodies.Num())/static_cast<FLOAT>(AssetEditor->PhysicsAsset->BodySetup.Num())
 		, AssetEditor->PhysicsAsset->ConstraintSetup.Num()) );
+#endif
 	
 	DrawString(Canvas, 3, 3, *StatusString, PhATFont, FLinearColor::White );
 
