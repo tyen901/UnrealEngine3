@@ -2239,7 +2239,14 @@ class ULevelExporterT3D : public UExporter
 
 class ULevelExporterSTL : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(ULevelExporterSTL, UExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(ULevelExporterSTL)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(ULevelExporterSTL)
+#else
 	DECLARE_CLASS_INTRINSIC(ULevelExporterSTL,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2380,7 +2387,14 @@ class ULevelExporterLOD : public UExporter
 };
 class ULevelExporterOBJ : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(ULevelExporterOBJ, UExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(ULevelExporterOBJ)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(ULevelExporterOBJ)
+#else
 	DECLARE_CLASS_INTRINSIC(ULevelExporterOBJ,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2410,7 +2424,14 @@ class UPolysExporterOBJ : public UExporter
 };
 class USequenceExporterT3D : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(USequenceExporterT3D, UExporter, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(USequenceExporterT3D)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(USequenceExporterT3D)
+#else
 	DECLARE_CLASS_INTRINSIC(USequenceExporterT3D,UExporter,0,UnrealEd)
+#endif
 
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object

@@ -97,7 +97,7 @@ USequence* USequence::GetPrefabsSequence( UBOOL bCreateIfNecessary/*=TRUE*/ )
 }
 
 /** Utility class for making a unique name within a sequence. */
-static FName MakeUniqueSubsequenceName( UObject* Outer, USequence* SubSeq )
+FName MakeUniqueSubsequenceName( UObject* Outer, USequence* SubSeq )
 {
 	TCHAR NewBase[NAME_SIZE], Result[MAX_SPRINTF];
 	TCHAR TempIntStr[MAX_SPRINTF]=TEXT("");

@@ -883,7 +883,14 @@ public:
 
 class USequenceFactory : public UFactory
 {
+#if UE3_RETAIL_TD
+	DECLARE_BASE_CLASS(USequenceFactory, UFactory, CLASS_None, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(USequenceFactory)
+	enum { IsIntrinsic = 0 };
+	DECLARE_INTRINSIC_CONSTRUCTOR(USequenceFactory)
+#else
 	DECLARE_CLASS_INTRINSIC(USequenceFactory,UFactory,0,UnrealEd);
+#endif
 	USequenceFactory();
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object

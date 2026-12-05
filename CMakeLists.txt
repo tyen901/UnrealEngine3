@@ -421,6 +421,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnEdTextureImport.cpp"
         "${stock_ue3}/UnrealEd/Src/UnParams.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrPrecom.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdSequenceFactory.cpp"
         "${stock_ue3}/UnrealEd/Src/UnEdCnst.cpp"
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"

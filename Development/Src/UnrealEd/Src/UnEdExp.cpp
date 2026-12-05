@@ -5,6 +5,8 @@
 
 #if UE3_RETAIL_TD
 #include "../Inc/Editor.h"
+#include "EngineMeshClasses.h"
+#include "EngineSequenceClassesProfile.h"
 #include "EngineMaterialClasses.h"
 #include "UnTerrain.h"
 
@@ -754,8 +756,6 @@ namespace UE3::RetailEditor
 }
 #endif
 
-#if !UE3_RETAIL_TD
-
 /*------------------------------------------------------------------------------
 	ULevelExporterSTL implementation.
 ------------------------------------------------------------------------------*/
@@ -813,6 +813,7 @@ UBOOL ULevelExporterSTL::ExportText( const FExportObjectInnerContext* Context, U
 			}
 		}
 
+#if !UE3_RETAIL_TD
 		// Landscape
 		ALandscape* Landscape = Cast<ALandscape>(Level->Actors(iActor));
 		if( Landscape && ( !bSelectedOnly || Landscape->IsSelected() ) )
@@ -848,10 +849,12 @@ UBOOL ULevelExporterSTL::ExportText( const FExportObjectInnerContext* Context, U
 			}
 		}
 
+#endif
+
 		// Static meshes
 
 		AStaticMeshActor* Actor = Cast<AStaticMeshActor>(Level->Actors(iActor));
-		if( Actor && ( !bSelectedOnly || Actor->IsSelected() ) && Actor->StaticMeshComponent->StaticMesh )
+		if( Actor && ( !bSelectedOnly || Actor->IsSelected() ) && Actor->StaticMeshComponent && Actor->StaticMeshComponent->StaticMesh )
 		{
 			FStaticMeshRenderData* RenderData = Actor->StaticMeshComponent->StaticMesh->GetLODForExport(0);
 			if (RenderData)
@@ -930,6 +933,17 @@ UBOOL ULevelExporterSTL::ExportText( const FExportObjectInnerContext* Context, U
 	return 1;
 }
 IMPLEMENT_CLASS(ULevelExporterSTL);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(ULevelExporterSTL) == 0x70);
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassLevelExporterSTL() { return ULevelExporterSTL::StaticClass(); }
+}
+#endif
+
+#if !UE3_RETAIL_TD
 
 
 
@@ -2315,6 +2329,8 @@ UBOOL ULevelExporterLOD::ExportText(const FExportObjectInnerContext* Context, UO
 
 IMPLEMENT_CLASS(ULevelExporterLOD);
 
+#endif
+
 /*------------------------------------------------------------------------------
 	ULevelExporterOBJ implementation.
 ------------------------------------------------------------------------------*/
@@ -2326,10 +2342,156 @@ void ULevelExporterOBJ::InitializeIntrinsicPropertyValues()
 {
 	SupportedClass = UWorld::StaticClass();
 	bText = 1;
+#if !UE3_RETAIL_TD
 	bForceFileOperations = 1;
+#endif
 	PreferredFormatIndex = FormatExtension.AddItem( FString(TEXT("OBJ")) );
 	new(FormatDescription)FString(TEXT("Object File"));
 }
+#if UE3_RETAIL_TD
+static void ExportLevelOBJPolys(UModel* Model, INT& PolyIndex, INT TotalPolys,
+	FOutputDevice& Ar, FFeedbackContext* Warn, UBOOL bSelectedOnly)
+{
+	TArray<INT> SelectedBrushPolys;
+	if (bSelectedOnly)
+	{
+		for (INT Index = 0; Index < Model->Surfs.Num(); ++Index)
+		{
+			const FBspSurf& Surface = Model->Surfs(Index);
+			if ((Surface.PolyFlags & PF_Selected) && Surface.Actor)
+			{
+				SelectedBrushPolys.AddItem(Surface.iBrushPoly);
+			}
+		}
+	}
+
+	const FString Progress = LocalizeUnrealEd(TEXT("ExportingLevelToOBJ"));
+	UMaterialInterface* const DefaultMaterial = GEngine->DefaultMaterial;
+	UMaterialInterface* CurrentMaterial = DefaultMaterial;
+	const auto& Polys = Model->Polys->Element;
+	for (INT Index = 0; Index < Polys.Num(); ++Index)
+	{
+		Warn->StatusUpdatef(PolyIndex++, TotalPolys, *Progress);
+		if (bSelectedOnly && !SelectedBrushPolys.ContainsItem(Index))
+		{
+			continue;
+		}
+
+		const FPoly& Poly = Polys(Index);
+		if ((!Poly.Material && CurrentMaterial != DefaultMaterial) ||
+			(Poly.Material && Poly.Material != CurrentMaterial))
+		{
+			CurrentMaterial = Poly.Material;
+			Ar.Logf(TEXT("usemtl %s\n"), CurrentMaterial ? *CurrentMaterial->GetName() : TEXT("DefaultMaterial"));
+		}
+
+		const INT VertexCount = Poly.Vertices.Num();
+		for (INT VertexIndex = 0; VertexIndex < VertexCount; ++VertexIndex)
+		{
+			const FVector& Vertex = Poly.Vertices(VertexIndex);
+			Ar.Logf(TEXT("v %f %f %f\n"), Vertex.X, Vertex.Z, Vertex.Y);
+		}
+
+		// Steam's BSP exporter uses fixed divisors before applying each texture vector.
+		constexpr FLOAT TextureWidth = 272.f;
+		constexpr FLOAT TextureHeight = 290.f;
+		const FVector TextureU = Poly.TextureU / TextureWidth;
+		const FVector TextureV = Poly.TextureV / TextureHeight;
+		for (INT VertexIndex = 0; VertexIndex < VertexCount; ++VertexIndex)
+		{
+			const FVector Relative = Poly.Vertices(VertexIndex) - Poly.Base;
+			Ar.Logf(TEXT("vt %f %f\n"), Relative | TextureU, -(Relative | TextureV));
+		}
+
+		Ar.Logf(TEXT("f "));
+		for (INT VertexIndex = VertexCount - 1; VertexIndex >= 0; --VertexIndex)
+		{
+			const INT RelativeIndex = VertexIndex - VertexCount;
+			Ar.Logf(TEXT("%i/%i "), RelativeIndex, RelativeIndex);
+		}
+		Ar.Logf(TEXT("\n"));
+	}
+}
+
+UBOOL ULevelExporterOBJ::ExportText(const FExportObjectInnerContext*, UObject* Object,
+	const TCHAR*, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD)
+{
+	UWorld* World = CastChecked<UWorld>(Object);
+	UModel* Model = World->GetModel();
+	ULevel* Level = World->PersistentLevel;
+	GEditor->bspBuildFPolys(Model, FALSE, 0);
+	const auto GetExportComponent = [&](INT ActorIndex) -> UStaticMeshComponent*
+	{
+		AActor* Actor = Level->Actors(ActorIndex);
+		if (!Actor || (bSelectedOnly && !Actor->IsSelected()))
+		{
+			return NULL;
+		}
+		AStaticMeshActor* MeshActor = Cast<AStaticMeshActor>(Actor);
+		return MeshActor ? MeshActor->StaticMeshComponent : NULL;
+	};
+
+	INT TotalPolys = Model->Polys->Element.Num();
+	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
+	{
+		const UStaticMeshComponent* Component = GetExportComponent(ActorIndex);
+		if (Component && Component->StaticMesh)
+		{
+			TotalPolys += Component->StaticMesh->LODModels(0).RawTriangles.GetElementCount();
+		}
+	}
+
+	INT PolyIndex = 0;
+	Ar.Logf(TEXT("# OBJ File Generated by UnrealEd\n"));
+	Ar.Logf(TEXT("o PersistentLevel\n"));
+	Ar.Logf(TEXT("g BSP\n"));
+	ExportLevelOBJPolys(Model, PolyIndex, TotalPolys, Ar, Warn, bSelectedOnly);
+
+	const FString Progress = LocalizeUnrealEd(TEXT("ExportingLevelToOBJ"));
+	UMaterialInterface* CurrentMaterial = GEngine->DefaultMaterial;
+	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
+	{
+		UStaticMeshComponent* Component = GetExportComponent(ActorIndex);
+		if (!Component || !Component->StaticMesh)
+		{
+			continue;
+		}
+
+		AActor* Actor = Level->Actors(ActorIndex);
+		const FMatrix LocalToWorld = Actor->LocalToWorld();
+		Ar.Logf(TEXT("g %s\n"), *Actor->GetName());
+		FStaticMeshTriangleBulkData& RawTriangles = Component->StaticMesh->LODModels(0).RawTriangles;
+		const FStaticMeshTriangle* Triangles = static_cast<const FStaticMeshTriangle*>(RawTriangles.Lock(LOCK_READ_ONLY));
+		for (INT Index = 0; Index < RawTriangles.GetElementCount(); ++Index)
+		{
+			const FStaticMeshTriangle& Triangle = Triangles[Index];
+			Warn->StatusUpdatef(PolyIndex++, TotalPolys, *Progress);
+			UMaterialInterface* Material = Component->GetMaterial(Triangle.MaterialIndex);
+			if (Material != CurrentMaterial)
+			{
+				Ar.Logf(TEXT("usemtl %s\n"), Material ? *Material->GetName() : TEXT("DefaultMaterial"));
+				CurrentMaterial = Material;
+			}
+			for (INT VertexIndex = 0; VertexIndex < ARRAY_COUNT(Triangle.Vertices); ++VertexIndex)
+			{
+				const FVector Vertex = LocalToWorld.TransformFVector(Triangle.Vertices[VertexIndex]);
+				Ar.Logf(TEXT("v %f %f %f\n"), Vertex.X, Vertex.Z, Vertex.Y);
+			}
+			for (INT VertexIndex = 0; VertexIndex < ARRAY_COUNT(Triangle.Vertices); ++VertexIndex)
+			{
+				const FVector2D& UV = Triangle.UVs[VertexIndex][0];
+				Ar.Logf(TEXT("vt %f %f\n"), UV.X, -UV.Y);
+			}
+			Ar.Logf(TEXT("f -3/-3 -2/-2 -1/-1 \n"));
+		}
+		RawTriangles.Unlock();
+	}
+
+	GWorld->GetModel()->Polys->Element.Empty();
+	Ar.Logf(TEXT("# dElaernU yb detareneG eliF JBO\n"));
+	return TRUE;
+}
+#else
 static void ExportPolys( UPolys* Polys, INT &PolyNum, INT TotalPolys, FOutputDevice& Ar, FFeedbackContext* Warn, UBOOL bSelectedOnly, UModel* Model, TArray<FOBJGeom*>& Objects )
 {
 	FOBJGeom* OBJGeom = new FOBJGeom( TEXT("BSP") );
@@ -2485,7 +2647,19 @@ UBOOL ULevelExporterOBJ::ExportText(const FExportObjectInnerContext* Context, UO
 	return 1;
 }
 
+#endif
 IMPLEMENT_CLASS(ULevelExporterOBJ);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(ULevelExporterOBJ) == 0x70);
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassLevelExporterOBJ() { return ULevelExporterOBJ::StaticClass(); }
+}
+#endif
+
+#if !UE3_RETAIL_TD
 
 /*------------------------------------------------------------------------------
 	UPackageExporterT3D implementation.
@@ -2871,6 +3045,8 @@ UBOOL UPolysExporterOBJ::ExportText(const FExportObjectInnerContext* Context, UO
 
 IMPLEMENT_CLASS(UPolysExporterOBJ);
 
+#endif
+
 /*------------------------------------------------------------------------------
 	USequenceExporterT3D implementation.
 ------------------------------------------------------------------------------*/
@@ -2893,6 +3069,33 @@ void USequenceExporterT3D::InitializeIntrinsicPropertyValues()
 UBOOL USequenceExporterT3D::ExportText(const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
 	USequence* Sequence = CastChecked<USequence>( Object );
+#if UE3_RETAIL_TD
+	const auto ExportSequenceObject = [&](USequenceObject* SequenceObject, DWORD Flags)
+	{
+		UObject* Archetype = SequenceObject->GetArchetype();
+		Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s Archetype=%s'%s'\r\n"),
+			appSpc(TextIndent), *SequenceObject->GetClass()->GetName(), *SequenceObject->GetName(),
+			*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
+		ExportObjectInner(Context, SequenceObject, Ar, Flags);
+		Ar.Logf(TEXT("%sEnd Object\r\n"), appSpc(TextIndent));
+	};
+
+	if (appStricmp(Type, TEXT("T3D")) == 0)
+	{
+		ExportSequenceObject(Sequence, PortFlags);
+	}
+	else
+	{
+		for (INT Index = 0; Index < Sequence->SequenceObjects.Num(); ++Index)
+		{
+			USequenceObject* SequenceObject = Sequence->SequenceObjects(Index);
+			if (SequenceObject && SequenceObject->IsSelected())
+			{
+				ExportSequenceObject(SequenceObject, PortFlags & ~PPF_Copy);
+			}
+		}
+	}
+#else
 	if ( TextIndent == 0 )
 	{
 		Sequence->ClearExternalVariableNameUsage(Sequence, REN_ForceNoResetLoaders);
@@ -2926,10 +3129,22 @@ UBOOL USequenceExporterT3D::ExportText(const FExportObjectInnerContext* Context,
 		}
 	}
 
-	return true;
+#endif
+	return TRUE;
 }
 
 IMPLEMENT_CLASS(USequenceExporterT3D);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(USequenceExporterT3D) == 0x70);
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassSequenceExporterT3D() { return USequenceExporterT3D::StaticClass(); }
+}
+#endif
+
+#if !UE3_RETAIL_TD
 
 /*------------------------------------------------------------------------------
 UStaticMeshExporterOBJ implementation.
