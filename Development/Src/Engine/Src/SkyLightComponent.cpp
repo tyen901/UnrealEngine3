@@ -19,19 +19,19 @@ static_assert(sizeof(ASkyLightToggleable) == 0x1d4);
 
 namespace UE3::RetailEngine
 {
-void StaticClassSkyLight()
+UClass* StaticClassSkyLight()
 {
-	ASkyLight::StaticClass();
+	return ASkyLight::StaticClass();
 }
 
-void StaticClassSkyLightComponent()
+UClass* StaticClassSkyLightComponent()
 {
-	USkyLightComponent::StaticClass();
+	return USkyLightComponent::StaticClass();
 }
 
-void StaticClassSkyLightToggleable()
+UClass* StaticClassSkyLightToggleable()
 {
-	ASkyLightToggleable::StaticClass();
+	return ASkyLightToggleable::StaticClass();
 }
 }
 #endif

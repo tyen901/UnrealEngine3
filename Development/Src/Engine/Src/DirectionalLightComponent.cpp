@@ -18,9 +18,9 @@ static_assert(offsetof(UDirectionalLightComponent, TraceDistance) == 0x190);
 #endif
 namespace UE3::RetailEngine
 {
-void StaticClassDirectionalLightComponent()
+UClass* StaticClassDirectionalLightComponent()
 {
-	UDirectionalLightComponent::StaticClass();
+	return UDirectionalLightComponent::StaticClass();
 }
 }
 #else

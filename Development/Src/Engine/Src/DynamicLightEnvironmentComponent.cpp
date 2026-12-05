@@ -88,9 +88,9 @@ static_assert(offsetof(UDynamicLightEnvironmentComponent, BouncedLightingIntensi
 
 namespace UE3::RetailEngine
 {
-void StaticClassDynamicLightEnvironmentComponent()
+UClass* StaticClassDynamicLightEnvironmentComponent()
 {
-	UDynamicLightEnvironmentComponent::StaticClass();
+	return UDynamicLightEnvironmentComponent::StaticClass();
 }
 }
 

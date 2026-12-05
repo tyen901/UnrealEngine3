@@ -19,9 +19,9 @@ static_assert(offsetof(USphericalHarmonicLightComponent, WorldSpaceIncidentLight
 
 namespace UE3::RetailEngine
 {
-void StaticClassSphericalHarmonicLightComponent()
+UClass* StaticClassSphericalHarmonicLightComponent()
 {
-	USphericalHarmonicLightComponent::StaticClass();
+	return USphericalHarmonicLightComponent::StaticClass();
 }
 }
 #endif

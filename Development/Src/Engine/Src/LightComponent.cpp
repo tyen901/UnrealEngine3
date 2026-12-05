@@ -103,14 +103,14 @@ UBOOL ULightComponent::AffectsLevel(const UPackage* PrimitivePackage) const
 
 namespace UE3::RetailEngine
 {
-void StaticClassLightFunction()
+UClass* StaticClassLightFunction()
 {
-	ULightFunction::StaticClass();
+	return ULightFunction::StaticClass();
 }
 
-void StaticClassLightVolume()
+UClass* StaticClassLightVolume()
 {
-	ALightVolume::StaticClass();
+	return ALightVolume::StaticClass();
 }
 }
 

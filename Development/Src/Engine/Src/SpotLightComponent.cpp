@@ -21,9 +21,9 @@ static_assert(offsetof(USpotLightComponent, SpotLightPenumbraAngle) == 0x210);
 
 namespace UE3::RetailEngine
 {
-void StaticClassSpotLightComponent()
+UClass* StaticClassSpotLightComponent()
 {
-	USpotLightComponent::StaticClass();
+	return USpotLightComponent::StaticClass();
 }
 }
 #else

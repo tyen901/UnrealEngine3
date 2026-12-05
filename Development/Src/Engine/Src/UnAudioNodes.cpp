@@ -1683,6 +1683,16 @@ static_assert(offsetof(USoundNodeWave, Comment) == 0x180);
 
 IMPLEMENT_CLASS( USoundNodeWave );
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSoundNodeWave()
+{
+	return USoundNodeWave::StaticClass();
+}
+}
+#endif
+
 #if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	USoundNodeWaveStreaming implementation.

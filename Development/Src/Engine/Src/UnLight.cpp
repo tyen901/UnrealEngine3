@@ -26,54 +26,54 @@ static_assert(offsetof(AStaticLightCollectionActor, MaxLightComponents) == 0x1e0
 
 namespace UE3::RetailEngine
 {
-void StaticClassLight()
+UClass* StaticClassLight()
 {
-	ALight::StaticClass();
+	return ALight::StaticClass();
 }
 
-void StaticClassDirectionalLight()
+UClass* StaticClassDirectionalLight()
 {
-	ADirectionalLight::StaticClass();
+	return ADirectionalLight::StaticClass();
 }
 
-void StaticClassDirectionalLightToggleable()
+UClass* StaticClassDirectionalLightToggleable()
 {
-	ADirectionalLightToggleable::StaticClass();
+	return ADirectionalLightToggleable::StaticClass();
 }
 
-void StaticClassPointLight()
+UClass* StaticClassPointLight()
 {
-	APointLight::StaticClass();
+	return APointLight::StaticClass();
 }
 
-void StaticClassPointLightMovable()
+UClass* StaticClassPointLightMovable()
 {
-	APointLightMovable::StaticClass();
+	return APointLightMovable::StaticClass();
 }
 
-void StaticClassPointLightToggleable()
+UClass* StaticClassPointLightToggleable()
 {
-	APointLightToggleable::StaticClass();
+	return APointLightToggleable::StaticClass();
 }
 
-void StaticClassSpotLight()
+UClass* StaticClassSpotLight()
 {
-	ASpotLight::StaticClass();
+	return ASpotLight::StaticClass();
 }
 
-void StaticClassSpotLightMovable()
+UClass* StaticClassSpotLightMovable()
 {
-	ASpotLightMovable::StaticClass();
+	return ASpotLightMovable::StaticClass();
 }
 
-void StaticClassSpotLightToggleable()
+UClass* StaticClassSpotLightToggleable()
 {
-	ASpotLightToggleable::StaticClass();
+	return ASpotLightToggleable::StaticClass();
 }
 
-void StaticClassStaticLightCollectionActor()
+UClass* StaticClassStaticLightCollectionActor()
 {
-	AStaticLightCollectionActor::StaticClass();
+	return AStaticLightCollectionActor::StaticClass();
 }
 }
 #endif
