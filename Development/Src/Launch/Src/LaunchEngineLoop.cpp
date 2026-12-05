@@ -2268,6 +2268,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	}
 #endif
 
+#if !defined(UE3_RETAIL_TD)
 	if (ParseParam( CmdLine, TEXT("firstinstall")))
 	{
 		// If system setting overrides were passed in on the cmdline on first install, 
@@ -2295,6 +2296,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 
 		appRequestExit(TRUE);
 	}
+#endif
 
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	FString EatMemAmount;
@@ -2455,7 +2457,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	GShaderCompilingThreadManager = new FShaderCompilingThreadManager();
 	
 	// Run optional tests
-#if ENABLE_VECTORINTRINSICS_TEST
+#if ENABLE_VECTORINTRINSICS_TEST && !defined(UE3_RETAIL_TD)
 	if ( ParseParam(appCmdLine(),TEXT("vectortest")) )
 	{
 		debugf(TEXT("Running vector math tests..."));
@@ -2617,7 +2619,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// create global debug communications object (for talking to UnrealConsole)
 	// @todo iphone keyboard: Remove the iPhone FINAL_RELEASE override once we have an on-screen keyboard
 #if !NGP // @todo ngp 940: Investigate this again with SDK 940
-#if (!FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE) && !SHIPPING_PC_GAME && WITH_UE3_NETWORKING
+#if (!FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE) && WITH_UNREAL_CONSOLE
 	GDebugChannel = new FDebugServer();
 #if !DEDICATED_SERVER
 	GDebugChannel->Init();
@@ -3971,7 +3973,7 @@ void FEngineLoop::Exit()
 	}
 
 	// shutdown debug communications
-#if !FINAL_RELEASE && !SHIPPING_PC_GAME && WITH_UE3_NETWORKING
+#if !FINAL_RELEASE && WITH_UNREAL_CONSOLE
 	GDebugChannel->Destroy();
 	delete GDebugChannel;
 	GDebugChannel = NULL;
@@ -4250,7 +4252,7 @@ void FEngineLoop::Tick()
 	}
 #endif
 
-#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 	if ( GDebugChannel )
 	{
 		GDebugChannel->Tick();

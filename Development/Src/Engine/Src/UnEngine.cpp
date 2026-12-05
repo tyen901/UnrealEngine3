@@ -6019,7 +6019,7 @@ INT UServerCommandlet::Main( const FString& Params )
 	GForceEnableScopedCycleStats++;
 #endif
 
-#if !SHIPPING_PC_GAME && WITH_UE3_NETWORKING 
+#if WITH_UNREAL_CONSOLE
 	if (GDebugChannel)
 	{
 		GDebugChannel->Init();
@@ -6050,7 +6050,7 @@ INT UServerCommandlet::Main( const FString& Params )
 		GStatManager.AdvanceFrame();
 #endif
 
-#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 		if ( GDebugChannel )
 		{
 			GDebugChannel->Tick();

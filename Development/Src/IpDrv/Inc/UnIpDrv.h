@@ -9,6 +9,12 @@
 // include for all definitions
 #include "Engine.h"
 
+#if defined(UE3_RETAIL_TD) || SHIPPING_PC_GAME
+#define WITH_UNREAL_CONSOLE 0
+#else
+#define WITH_UNREAL_CONSOLE WITH_UE3_NETWORKING
+#endif
+
 #if WITH_UE3_NETWORKING
 
 #ifndef ERROR_SUCCESS
@@ -124,7 +130,7 @@ checkAtCompileTime(SE_UDP_ERR_PORT_UNREACH != SE_UDP_ERR_PORT_UNREACH + 1, Compi
 // Globals.
 extern UBOOL GIpDrvInitialized;
 
-#if !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 /** Network communication between UE3 executable and the "Unreal Console" tool. */
 extern class FDebugServer*				GDebugChannel;
 #endif

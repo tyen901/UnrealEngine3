@@ -913,6 +913,7 @@ public:
 		Info->Pauser = Pauser;
 		Info->bPlayersOnly = bPlayersOnly;
 
+#if !UE3_RETAIL_TD
 		// notify relevant Actors that we have rewound the demo
 		for (TLookupMap<UObject*>::TIterator It(SerializedObjects); It; ++It)
 		{
@@ -922,6 +923,7 @@ public:
 				Actor->eventPostDemoRewind();
 			}
 		}
+#endif
 
 		UNCLOCK_CYCLES(Time);
 		debugf(TEXT("Rewinding demo took %f"), FLOAT(Time * GSecondsPerCycle * 1000.0f));

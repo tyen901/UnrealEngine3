@@ -5,6 +5,46 @@
 
 #include "EnginePrivate.h"
 
+void UStaticMeshComponent::GetStaticTriangles(FPrimitiveTriangleDefinitionInterface* PTDI) const
+{
+	if(StaticMesh && StaticMesh->LODModels.Num() > 0)
+	{
+		const INT LODIndex = 0;
+		const FStaticMeshRenderData& LODRenderData = StaticMesh->LODModels(LODIndex);
+
+		// Compute the primitive transform's inverse transpose, for transforming normals.
+		const FMatrix LocalToWorldInverseTranspose = LocalToWorld.Inverse().Transpose();
+
+		// Reverse triangle vertex windings if the primitive is negatively scaled.
+		const UBOOL bReverseWinding = LocalToWorldDeterminant < 0.0f;
+
+		// Iterate over the static mesh's triangles.
+		const INT NumTriangles = LODRenderData.GetTriangleCount();
+		for(INT TriangleIndex = 0;TriangleIndex < NumTriangles;TriangleIndex++)
+		{
+			// Lookup the triangle's vertices;
+			FPrimitiveTriangleVertex Vertices[3];
+			for(INT TriangleVertexIndex = 0;TriangleVertexIndex < 3;TriangleVertexIndex++)
+			{
+				const WORD VertexIndex = LODRenderData.IndexBuffer.Indices(TriangleIndex * 3 + TriangleVertexIndex);
+				FPrimitiveTriangleVertex& Vertex = Vertices[bReverseWinding ? 2 - TriangleVertexIndex : TriangleVertexIndex];
+
+				Vertex.WorldPosition = LocalToWorld.TransformFVector(LODRenderData.PositionVertexBuffer.VertexPosition(VertexIndex));
+				Vertex.WorldTangentX = LocalToWorld.TransformNormal(LODRenderData.VertexBuffer.VertexTangentX(VertexIndex)).SafeNormal();
+				Vertex.WorldTangentY = LocalToWorld.TransformNormal(LODRenderData.VertexBuffer.VertexTangentY(VertexIndex)).SafeNormal();
+				Vertex.WorldTangentZ = LocalToWorldInverseTranspose.TransformNormal(LODRenderData.VertexBuffer.VertexTangentZ(VertexIndex)).SafeNormal();
+			}
+
+			// Pass the triangle to the caller's interface.
+			PTDI->DefineTriangle(
+				Vertices[0],
+				Vertices[1],
+				Vertices[2]
+				);
+		}
+	}
+}
+
 #if UE3_RETAIL_TD
 #include "EngineDecalClasses.h"
 

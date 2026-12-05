@@ -7,8 +7,7 @@
 #ifndef __DEBUG_SERVER_H__
 #define __DEBUG_SERVER_H__
 
-#if WITH_UE3_NETWORKING
-#if !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 
 #define DEFAULT_DEBUG_SERVER_PORT 13650
 #define DEBUG_SOCKET_BUFFER_SIZE 1024
@@ -99,7 +98,6 @@ private:
 	void Send(const BYTE* Data, const INT Length);
 };
 
-#endif // #if !SHIPPING_PC_GAME
-#endif	//#if WITH_UE3_NETWORKING
+#endif // WITH_UNREAL_CONSOLE
 
 #endif // __DEBUG_SERVER_H__

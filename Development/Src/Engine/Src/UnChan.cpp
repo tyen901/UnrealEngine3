@@ -1192,17 +1192,16 @@ void UActorChannel::CleanUp()
 			}
 			else if (!Actor->bNetTemporary && GWorld != NULL && !GIsRequestingExit)
 			{
-				if (Actor->bNoDelete)
+				if (!Actor->bNoDelete)
 				{
-					// can't destroy bNoDelete actors, but send a separate notification to them so they can perform any cleanup
-					// since their replicated properties will be left in an arbitrary state
-					Actor->eventReplicationEnded();
+					GWorld->DestroyActor(Actor, TRUE);
 				}
+#if !UE3_RETAIL_TD
 				else
 				{
-					// if actor should be destroyed and isn't already, then destroy it
-					GWorld->DestroyActor(Actor, 1);
+					Actor->eventReplicationEnded();
 				}
+#endif
 			}
 		}
 	}

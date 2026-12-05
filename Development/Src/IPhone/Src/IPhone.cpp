@@ -24,7 +24,7 @@ void appOutputDebugString( const TCHAR *Message )
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	printf("%s", TCHAR_TO_UTF8(Message));
 #endif
-#if WITH_UE3_NETWORKING
+#if WITH_UNREAL_CONSOLE
 	if (GDebugChannel)
 	{
 		GDebugChannel->SendText(Message);
@@ -38,7 +38,7 @@ void appSendNotificationString( const ANSICHAR *Message )
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	printf("%s", Message);
 #endif
-#if WITH_UE3_NETWORKING
+#if WITH_UNREAL_CONSOLE
 	if (GDebugChannel)
 	{
 		GDebugChannel->SendText(ANSI_TO_TCHAR(Message));
@@ -798,7 +798,7 @@ void appCaptureCrashCallStack(const TCHAR* InErrorMessage, FLOAT InSleepTime, IN
 		CallStackCrash += TEXT("\n");
 		appOutputDebugString(*CallStackCrash);
 
-#if WITH_UE3_NETWORKING
+#if WITH_UNREAL_CONSOLE
 		// Sleep to allow the debug channel to flush to UnrealConsole...
 		if (GDebugChannel != NULL)
 		{

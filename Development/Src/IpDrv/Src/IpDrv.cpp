@@ -161,7 +161,7 @@ void AutoGenerateNamesIpDrv()
 	Global variables (maybe move this to DebugCommunication.cpp)
 -----------------------------------------------------------------------------*/
 
-#if !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 /** Network communication between UE3 executable and the "Unreal Console" tool.								*/
 FDebugServer*	GDebugChannel						= NULL;
 #endif

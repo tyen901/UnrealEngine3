@@ -369,6 +369,7 @@ void UNetConnection::CleanUp()
 			{
 				CleanUpActor();
 			}
+#if !UE3_RETAIL_TD
 			else if (GWorld != NULL && GWorld->GetWorldInfo() != NULL)
 			{
 				AGameInfo* GameInfo = GWorld->GetWorldInfo()->Game;
@@ -377,6 +378,7 @@ void UNetConnection::CleanUp()
 					GameInfo->eventNotifyPendingConnectionLost();
 				}
 			}
+#endif
 		}		
 	}
 
@@ -1462,6 +1464,7 @@ void UNetConnection::Tick()
 		{
 			debugf( NAME_DevNet, TEXT("%s Connection timed out after %f seconds (%f)"), *Driver->GetName(), Timeout, Driver->Time - LastReceiveTime );
 		}
+#if !UE3_RETAIL_TD
 		if (Driver->bIsPeer)
 		{
 			// Notify peer connection failure
@@ -1477,6 +1480,7 @@ void UNetConnection::Tick()
 				LocalizeError(TEXT("ConnectionTimeout"),TEXT("Engine")),
 				LocalizeError(TEXT("ConnectionFailed_Title"),TEXT("Engine")));
 		}
+#endif
 		Close();
 	}
 	else

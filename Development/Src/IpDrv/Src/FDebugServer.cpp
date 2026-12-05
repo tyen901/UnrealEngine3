@@ -8,8 +8,7 @@
 #include "FDebugServer.h"
 #include "GameType.h"
 
-#if WITH_UE3_NETWORKING
-#if !SHIPPING_PC_GAME
+#if WITH_UNREAL_CONSOLE
 
 /*----------------------- FDebugServer::FClientConnection ----------------------*/
 
@@ -418,5 +417,4 @@ void FDebugServer::Send(const BYTE* Data, const INT Length)
 	}
 }
 
-#endif // !SHIPPING_PC_GAME
-#endif // WITH_UE3_NETWORKING
+#endif // WITH_UNREAL_CONSOLE

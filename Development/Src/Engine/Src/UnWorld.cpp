@@ -2524,6 +2524,7 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif
+#if !UE3_RETAIL_TD
 	else if ( ParseCommand( &Cmd, TEXT("HIDELOGDETAILEDSTATS") ) )
 	{
 		extern UBOOL GLogDetailedDumpStats;
@@ -2556,6 +2557,7 @@ UBOOL UWorld::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		GLogDetailedComponentUpdateStats = !GLogDetailedComponentUpdateStats;
 		return 1;
 	}
+#endif
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	else if (ParseCommand(&Cmd, TEXT("LOGACTORCOUNTS")))
 	{
