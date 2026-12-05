@@ -10,6 +10,7 @@
 #include "EngineParticleClasses.h"
 #include "EnginePhysicsClasses.h"
 #include "UnTerrain.h"
+#include "../Inc/MaterialFactoryNew.h"
 
 #define IMPLEMENT_CREATE_NEW_FACTORY(Name, Asset, Label, ClassFlags, ConstructionClass) \
 class U##Name : public UFactory \
@@ -40,7 +41,6 @@ IMPLEMENT_CREATE_NEW_FACTORY(DecalMaterialFactoryNew, DecalMaterial, "Decal Mate
 IMPLEMENT_CREATE_NEW_FACTORY(TextureCubeFactoryNew, TextureCube, "Cubemap", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
 IMPLEMENT_CREATE_NEW_FACTORY(MaterialInstanceConstantFactoryNew, MaterialInstanceConstant, "MaterialInstanceConstant", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
 IMPLEMENT_CREATE_NEW_FACTORY(MaterialInstanceTimeVaryingFactoryNew, MaterialInstanceTimeVarying, "MaterialInstanceTimeVarying(WIP)", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
-IMPLEMENT_CREATE_NEW_FACTORY(MaterialFactoryNew, Material, "Material", CLASS_CollapseCategories, Class)
 IMPLEMENT_CREATE_NEW_FACTORY(ParticleSystemFactoryNew, ParticleSystem, "ParticleSystem", 0, Class)
 IMPLEMENT_CREATE_NEW_FACTORY(PhysicalMaterialFactoryNew, PhysicalMaterial, "Physical Material", 0, Class)
 IMPLEMENT_CREATE_NEW_FACTORY(PostProcessFactoryNew, PostProcessChain, "Post Process Effect", 0, Class)
@@ -50,6 +50,32 @@ IMPLEMENT_CREATE_NEW_FACTORY(LensFlareFactoryNew, LensFlare, "LensFlare", 0, ULe
 IMPLEMENT_CREATE_NEW_FACTORY(SoundCueFactoryNew, SoundCue, "SoundCue", 0, USoundCue::StaticClass())
 
 #undef IMPLEMENT_CREATE_NEW_FACTORY
+
+void UMaterialFactoryNew::StaticConstructor()
+{
+	new(GetClass()->HideCategories) FName(NAME_Object);
+}
+
+void UMaterialFactoryNew::InitializeIntrinsicPropertyValues()
+{
+	SupportedClass		= UMaterial::StaticClass();
+	bCreateNew			= TRUE;
+	bEditAfterNew		= TRUE;
+	Description = TEXT("Material");
+}
+
+UObject* UMaterialFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn)
+{
+	return StaticConstructObject(Class,InParent,Name,Flags);
+}
+
+IMPLEMENT_CLASS(UMaterialFactoryNew);
+static_assert(sizeof(UMaterialFactoryNew) == 0x70);
+
+namespace UE3::RetailEditor
+{
+UClass* StaticClassMaterialFactoryNew() { return UMaterialFactoryNew::StaticClass(); }
+}
 
 static_assert(sizeof(UCurveEdPresetCurve) == 0x54);
 static_assert(sizeof(UDecalMaterial) == 0x2bc);

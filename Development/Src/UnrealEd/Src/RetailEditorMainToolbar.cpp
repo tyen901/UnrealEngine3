@@ -14,9 +14,6 @@ BEGIN_EVENT_TABLE(WxMainToolBar, wxToolBar)
 	EVT_TOOL_RCLICKED(IDM_WIDGET_SCALE_NON_UNIFORM, WxMainToolBar::OnTransformButtonRightClick)
 END_EVENT_TABLE()
 
-// Controls.cpp supplies the same retained wx runtime class in the stock editor.
-IMPLEMENT_DYNAMIC_CLASS(WxComboBox, wxComboBox);
-
 namespace
 {
 template<typename BitmapType>

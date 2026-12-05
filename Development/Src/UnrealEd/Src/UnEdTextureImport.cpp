@@ -6,6 +6,7 @@
 #include "EngineMaterialClasses.h"
 #include "../Inc/EditorImageClasses.h"
 #include "../Inc/UnEdTextureImport.h"
+#include "../../Editor/Inc/MaterialFactoryNew.h"
 #include <stddef.h>
 
 void UTextureFactory::StaticConstructor()
@@ -104,26 +105,6 @@ void UTextureFactory::SuppressImportOverwriteDialog()
 {
 	bSuppressImportOverwriteDialog = TRUE;
 }
-
-void UMaterialFactoryNew::StaticConstructor()
-{
-	new(GetClass()->HideCategories) FName(NAME_Object);
-}
-
-void UMaterialFactoryNew::InitializeIntrinsicPropertyValues()
-{
-	SupportedClass		= UMaterial::StaticClass();
-	bCreateNew			= TRUE;
-	bEditAfterNew		= TRUE;
-	Description = TEXT("Material");
-}
-
-UObject* UMaterialFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn)
-{
-	return StaticConstructObject(Class,InParent,Name,Flags);
-}
-
-IMPLEMENT_CLASS(UMaterialFactoryNew);
 
 namespace
 {
@@ -723,7 +704,6 @@ UObject* UTextureFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, 
 IMPLEMENT_CLASS(UTextureFactory);
 
 #if _WINDOWS && !PLATFORM_64BITS
-static_assert(sizeof(UMaterialFactoryNew) == 0x70);
 static_assert(sizeof(UTextureFactory) == 0xbc);
 static_assert(offsetof(UTextureFactory, CompressionSettings) == 0x7c);
 static_assert(offsetof(UTextureFactory, bFlipBook) == 0xa4);
@@ -733,5 +713,4 @@ static_assert(offsetof(UTextureFactory, bPreserveBorderA) == 0xb8);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassTextureFactory() { return UTextureFactory::StaticClass(); }
-	UClass* StaticClassMaterialFactoryNew() { return UMaterialFactoryNew::StaticClass(); }
 }
