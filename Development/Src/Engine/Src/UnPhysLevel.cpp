@@ -1399,8 +1399,10 @@ void InitGameRBPhys()
 
 	// Some flags for legacy behaviour
 	GNovodexSDK->setParameter(NX_ADAPTIVE_FORCE, 0);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	GNovodexSDK->setParameter(NX_IMPROVED_SPRING_SOLVER, 0);
 	GNovodexSDK->setParameter(NX_FAST_MASSIVE_BP_VOLUME_DELETION, 1);
+#endif
 
 #if XBOX
 	SetPhysCookingXenon();
@@ -1533,13 +1535,23 @@ FRBPhysScene* CreateRBPhysScene(const FVector& Gravity)
 	check( GWorld && GWorld->GetWorldInfo() );
 	AWorldInfo * Info = GWorld->GetWorldInfo();
 	check(Info);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const auto& SceneTiming = Info->PhysicsTimings;
+	const auto& PrimaryTiming = SceneTiming.PrimarySceneTiming;
+#else
 	FPhysXSceneProperties & SceneProperties = Info->PhysicsProperties;
+	const auto& PrimaryTiming = SceneProperties.PrimaryScene;
+#endif
 	const UBOOL bPhysXHWPresent = IsPhysXHardwarePresent();
 
 	NxSceneDesc SceneDesc;
 	SceneDesc.gravity = nGravity;
-	SceneDesc.maxTimestep = SceneProperties.PrimaryScene.TimeStep;
-	SceneDesc.maxIter = ::Min(SceneProperties.PrimaryScene.MaxSubSteps, Info->MaxPhysicsSubsteps);
+	SceneDesc.maxTimestep = PrimaryTiming.TimeStep;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	SceneDesc.maxIter = PrimaryTiming.MaxSubSteps;
+#else
+	SceneDesc.maxIter = ::Min(PrimaryTiming.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
 	SceneDesc.timeStepMethod = NX_TIMESTEP_FIXED;
 
 #if XBOX
@@ -1564,8 +1576,13 @@ FRBPhysScene* CreateRBPhysScene(const FVector& Gravity)
 	SceneDesc.userContactModify = &nContactModifyObject; // See the GNovodexSDK->setActorGroupPairFlags
 	SceneDesc.staticStructure = NX_PRUNING_DYNAMIC_AABB_TREE;
 	SceneDesc.dynamicStructure = NX_PRUNING_NONE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	SceneDesc.dynamicTreeRebuildRateHint = 100;
+#endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	SceneDesc.simType = NX_SIMULATION_SW;
+#else
 	if( SceneProperties.PrimaryScene.bUseHardware && bPhysXHWPresent )
    	{
  		SceneDesc.simType = NX_SIMULATION_HW;
@@ -1576,6 +1593,8 @@ FRBPhysScene* CreateRBPhysScene(const FVector& Gravity)
  		SceneDesc.simType = NX_SIMULATION_SW;
  		debugf( TEXT("Primary PhysX scene will be in software.") );
    	}
+
+#endif
 
 	// Create FRBPhysScene container
 	FRBPhysScene* NewRBPhysScene = new FRBPhysScene();	// moved this, now done before physics scene creation (so we may loop)
@@ -1631,32 +1650,57 @@ FRBPhysScene* CreateRBPhysScene(const FVector& Gravity)
 		
 #if defined(_WINDOWS)
 		CompartmentDesc.type = NX_SCT_RIGIDBODY;
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+		CompartmentDesc.deviceCode = NX_DC_CPU;
+		CompartmentDesc.gridHashCellSize = 100.0f;
+#else
 		CompartmentDesc.deviceCode =
 			( SceneProperties.CompartmentRigidBody.bUseHardware && bPhysXHWPresent ) ? NX_DC_PPU_AUTO_ASSIGN : NX_DC_CPU;
+#endif
 		ScenePair.RigidBodyCompartment = ScenePair.PrimaryScene->createCompartment(CompartmentDesc);
 		check(ScenePair.RigidBodyCompartment);
 #endif
 		
 #if !defined(NX_DISABLE_FLUIDS)
 		CompartmentDesc.type = NX_SCT_FLUID;
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+		CompartmentDesc.deviceCode = bPhysXHWPresent ? NX_DC_PPU_AUTO_ASSIGN : NX_DC_CPU;
+		CompartmentDesc.gridHashCellSize = 20.0f;
+#else
 		CompartmentDesc.deviceCode =
 			( SceneProperties.CompartmentFluid.bUseHardware && bPhysXHWPresent ) ? NX_DC_PPU_AUTO_ASSIGN : NX_DC_CPU;
 		if (GIsEditor && !GIsGame)
 		{
 			CompartmentDesc.deviceCode = NX_DC_CPU;
 		}
+#endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		if(GNumHardwareThreads > 1)
+		{
+			ScenePair.FluidCompartment = ScenePair.PrimaryScene->createCompartment(CompartmentDesc);
+		}
+#else
 		ScenePair.FluidCompartment = ScenePair.PrimaryScene->createCompartment(CompartmentDesc);
 		check(ScenePair.FluidCompartment);
+#endif
 #endif
 
 #if !CONSOLE // compartments not supported on xenon yet
 		CompartmentDesc.type = NX_SCT_CLOTH;
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+		CompartmentDesc.deviceCode = bPhysXHWPresent ? NX_DC_PPU_AUTO_ASSIGN : NX_DC_CPU;
+		CompartmentDesc.gridHashCellSize = 20.0f;
+#else
 		CompartmentDesc.deviceCode = ( SceneProperties.CompartmentCloth.bUseHardware && bPhysXHWPresent ) ? NX_DC_PPU_AUTO_ASSIGN : NX_DC_CPU;
 		if (GIsEditor && !GIsGame)
 		{
 			CompartmentDesc.deviceCode = NX_DC_CPU;
 		}
+#endif
 		ScenePair.ClothCompartment = ScenePair.PrimaryScene->createCompartment(CompartmentDesc);
 		check(ScenePair.ClothCompartment);
 #endif	
@@ -2370,8 +2414,17 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 	check( GWorld && GWorld->GetWorldInfo() );
 	AWorldInfo * Info = GWorld->GetWorldInfo();
 	check(Info);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const auto& SceneTiming = Info->PhysicsTimings;
+	const auto& PrimaryTiming = SceneTiming.PrimarySceneTiming;
+#else
 	FPhysXSceneProperties & SceneProperties = Info->PhysicsProperties;
+	const auto& PrimaryTiming = SceneProperties.PrimaryScene;
+#endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const FLOAT UseDelta = ::Min(DeltaTime, Info->MaxPhysicsDeltaTime);
+#else
 	FLOAT UseDelta;
 	if(Info->bPhysicsIgnoreDeltaTime)
 	{
@@ -2388,9 +2441,14 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 		UseDelta = ::Min(DeltaTime, Info->MaxPhysicsDeltaTime);
 	}
 
-	FLOAT MaxSubstep = SceneProperties.PrimaryScene.TimeStep;
-	INT MaxSubsteps = ::Min(SceneProperties.PrimaryScene.MaxSubSteps, Info->MaxPhysicsSubsteps);
-	UBOOL bUseFixedTimestep = SceneProperties.PrimaryScene.bFixedTimeStep;
+#endif
+	FLOAT MaxSubstep = PrimaryTiming.TimeStep;
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const INT MaxSubsteps = PrimaryTiming.MaxSubSteps;
+#else
+	INT MaxSubsteps = ::Min(PrimaryTiming.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
+	UBOOL bUseFixedTimestep = PrimaryTiming.bFixedTimeStep;
 
 	INT NumSubSteps;
 	if(bUseFixedTimestep)
@@ -2446,10 +2504,16 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 		{
 			if(ScenePair->RigidBodyCompartment)
 			{
-				FLOAT MaxTimeStep	= SceneProperties.CompartmentRigidBody.TimeStep;
-				INT	MaxAllowedIters = ::Min(SceneProperties.CompartmentRigidBody.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const auto& Timing = SceneTiming.CompartmentTimingRigidBody;
+				const INT MaxAllowedIters = Timing.MaxSubSteps;
+#else
+				const auto& Timing = SceneProperties.CompartmentRigidBody;
+				const INT MaxAllowedIters = ::Min(Timing.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
+				FLOAT MaxTimeStep = Timing.TimeStep;
 				INT MaxIters		= MaxAllowedIters;
-				if(!SceneProperties.CompartmentRigidBody.bFixedTimeStep)
+				if(!Timing.bFixedTimeStep)
 				{
 					MaxIters    = appCeil(UseDelta/MaxTimeStep);
 					MaxIters    = Clamp<INT>(MaxIters, 1, MaxAllowedIters);
@@ -2459,10 +2523,16 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 			}
 			if(ScenePair->FluidCompartment)
 			{
-				FLOAT MaxTimeStep	= SceneProperties.CompartmentFluid.TimeStep;
-				INT	MaxAllowedIters = ::Min(SceneProperties.CompartmentFluid.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const auto& Timing = SceneTiming.CompartmentTimingFluid;
+				const INT MaxAllowedIters = Timing.MaxSubSteps;
+#else
+				const auto& Timing = SceneProperties.CompartmentFluid;
+				const INT MaxAllowedIters = ::Min(Timing.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
+				FLOAT MaxTimeStep = Timing.TimeStep;
 				INT MaxIters		= MaxAllowedIters;
-				if(!SceneProperties.CompartmentFluid.bFixedTimeStep)
+				if(!Timing.bFixedTimeStep)
 				{
 					MaxIters    = appCeil(UseDelta/MaxTimeStep);
 					MaxIters    = Clamp<INT>(MaxIters, 1, MaxAllowedIters);
@@ -2472,10 +2542,16 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 			}
 			if(ScenePair->ClothCompartment)
 			{
-				FLOAT MaxTimeStep	= SceneProperties.CompartmentCloth.TimeStep;
-				INT	MaxAllowedIters = ::Min(SceneProperties.CompartmentCloth.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const auto& Timing = SceneTiming.CompartmentTimingCloth;
+				const INT MaxAllowedIters = Timing.MaxSubSteps;
+#else
+				const auto& Timing = SceneProperties.CompartmentCloth;
+				const INT MaxAllowedIters = ::Min(Timing.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
+				FLOAT MaxTimeStep = Timing.TimeStep;
 				INT MaxIters		= MaxAllowedIters;
-				if(!SceneProperties.CompartmentCloth.bFixedTimeStep)
+				if(!Timing.bFixedTimeStep)
 				{
 					MaxIters    = appCeil(UseDelta/MaxTimeStep);
 					MaxIters    = Clamp<INT>(MaxIters, 1, MaxAllowedIters);
@@ -2485,10 +2561,16 @@ void TickRBPhysScene(FRBPhysScene* Scene, FLOAT DeltaTime)
 			}
 			if(ScenePair->SoftBodyCompartment && ScenePair->SoftBodyCompartment != ScenePair->ClothCompartment)
 			{
-				FLOAT MaxTimeStep	= SceneProperties.CompartmentSoftBody.TimeStep;
-				INT	MaxAllowedIters = ::Min(SceneProperties.CompartmentSoftBody.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#if UE3_RETAIL_NATIVE_LOOKUP
+				const auto& Timing = SceneTiming.CompartmentTimingSoftBody;
+				const INT MaxAllowedIters = Timing.MaxSubSteps;
+#else
+				const auto& Timing = SceneProperties.CompartmentSoftBody;
+				const INT MaxAllowedIters = ::Min(Timing.MaxSubSteps, Info->MaxPhysicsSubsteps);
+#endif
+				FLOAT MaxTimeStep = Timing.TimeStep;
 				INT MaxIters		= MaxAllowedIters;
-				if(!SceneProperties.CompartmentSoftBody.bFixedTimeStep)
+				if(!Timing.bFixedTimeStep)
 				{
 					MaxIters    = appCeil(UseDelta/MaxTimeStep);
 					MaxIters    = Clamp<INT>(MaxIters, 1, MaxAllowedIters);

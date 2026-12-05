@@ -273,6 +273,8 @@ void AWorldInfo::ClearObjectPools()
 {
 	GWorld->ConstraintInstancePool.Empty();
 	GWorld->BodyInstancePool.Empty();
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	GWorld->AnimTreePool.Empty();
+#endif
 }
 

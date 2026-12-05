@@ -3581,7 +3581,11 @@ void USkeletalMeshComponent::AddImpulse(FVector Impulse, FVector Position, FName
 		// TODO: Avoid extra ray cast just to find closest vert
 		if(Cloth->raycast(nWorldRay, nHit, nVertexId))
 		{
+#if UE3_RETAIL_NATIVE_LOOKUP
+			Cloth->addForceAtVertex(nImpulse, nVertexId, ForceMode);
+#else
 			Cloth->addForceAtVertex(nImpulse * ClothImpulseScale, nVertexId, ForceMode);
+#endif
 		}
 	}
 #  endif // !NX_DISABLE_CLOTH
@@ -3982,8 +3986,10 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 	NxClothMesh* ClothMesh = SkeletalMesh->GetClothMeshForScale(TotalScale.X);
 	if(ClothMesh)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		FrozenLocalToWorldPos = LocalToWorld.GetOrigin();
 		FrozenLocalToWorldRot = LocalToWorld.Rotator();
+#endif
 		
 		NxClothDesc ClothDesc;
 		ClothDesc.clothMesh = ClothMesh;
@@ -4207,10 +4213,12 @@ void USkeletalMeshComponent::InitClothSim(FRBPhysScene* Scene)
 
 		InitClothBreakableAttachments();
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if(!bClothAwakeOnStartup)
 		{
 			NewCloth->putToSleep();
 		}
+#endif
 	}
 #endif
 }
@@ -4833,6 +4841,7 @@ void USkeletalMeshComponent::execSetAttachClothVertsToBaseBody( FFrame& Stack, R
 /** Toggle active simulation of cloth. Cheaper than doing SetEnableClothSimulation, and keeps its shape while frozen. */
 void USkeletalMeshComponent::SetClothFrozen(UBOOL bNewFrozen)
 {
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// When unfreezing (untorn) cloth, first teleport vertices to ref pose if the LocalToWorld transform
 	// has changed.
 	if(!bClothFrozen && bNewFrozen)
@@ -4845,6 +4854,7 @@ void USkeletalMeshComponent::SetClothFrozen(UBOOL bNewFrozen)
 	{
 		ResetClothVertsToRefPose();
 	}
+#endif
 
 	bClothFrozen = bNewFrozen;
 
@@ -4888,8 +4898,10 @@ void USkeletalMeshComponent::HideBone( INT BoneIndex, EPhysBodyOp PhysBodyOption
 	if ( BoneIndex != INDEX_NONE )
 	{
 		LocalAtoms( BoneIndex ).SetScale(0.0f);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		BoneVisibilityStates( BoneIndex ) = BVS_ExplicitlyHidden;
 		RebuildVisibilityArray();
+#endif
 		bRequiredBonesUpToDate = FALSE;
 
 		if( PhysBodyOption!=PBO_None && PhysicsAssetInstance )
@@ -4919,11 +4931,13 @@ void USkeletalMeshComponent::UnHideBone( INT BoneIndex )
 	{
 		LocalAtoms( BoneIndex ).SetScale(1.0f);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		//@TODO: If unhiding the child of a still hidden bone (coming in, BoneVisibilityStates(RefSkel(BoneIndex).ParentIndex) != BVS_Visible),
 		// should we be re-enabling collision bodies?
 		// Setting visible to true here is OK in either case as it will be reset to BVS_HiddenByParent in RecalcRequiredBones later if needed.
 		BoneVisibilityStates( BoneIndex ) = BVS_Visible;
 		RebuildVisibilityArray();
+#endif
 		bRequiredBonesUpToDate = FALSE;
 
 		if( PhysicsAssetInstance )
@@ -4945,7 +4959,11 @@ UBOOL USkeletalMeshComponent::IsBoneHidden( INT BoneIndex )
 {
 	if ( BoneIndex != INDEX_NONE )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		return LocalAtoms(BoneIndex).GetScale() == 0.0f;
+#else
 		return BoneVisibilityStates( BoneIndex ) != BVS_Visible;
+#endif
 	}
 	return FALSE;
 }
@@ -6224,13 +6242,10 @@ UBOOL UPrimitiveComponent::IsAlwaysStatic()
 	return GetOwner() && GetOwner()->IsStatic();
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 UBOOL UStaticMeshComponent::IsAlwaysStatic()
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
-	return Super::IsAlwaysStatic();
-#else
 	return GetOwner() && GetOwner()->IsStatic() && !CanBecomeDynamic();
-#endif
 }
 
 /**
@@ -6265,6 +6280,7 @@ INT UStaticMeshComponent::GetActorMetrics(EActorMetricsType MetricsType)
 
 	return 0;
 }
+#endif
 
 ////////////////////////////////////////////////////////////////////
 // URB_RadialImpulseComponent //////////////////////////////////////
@@ -7140,11 +7156,13 @@ AKActorFromStatic* AKActorFromStatic::MakeDynamic(UStaticMeshComponent* MovableM
 		UDynamicLightEnvironmentComponent* DynamicLightEnvironment = ConstructObject<UDynamicLightEnvironmentComponent>( UDynamicLightEnvironmentComponent::StaticClass(), MovableMeshOwner );
 		// Won't be able to cast shadows once the component becomes static so no point in casting shadows while moving
 		DynamicLightEnvironment->bCastShadows = FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Force line checks to dominant lights, which is necessary for correct shadowing since dynamic shadows are disabled
 		DynamicLightEnvironment->bForceCompositeAllLights = TRUE;
 		// Use active components for bounds calculations
 		// Need to use this method instead of the default since the default takes the owner's position into account
 		DynamicLightEnvironment->BoundsMethod = DLEB_ActiveComponents;
+#endif
 		// The light environment is going to be moving so update lighting more often
 		DynamicLightEnvironment->MinTimeBetweenFullUpdates = .5f;
 		MovableMesh->SetLightEnvironment(DynamicLightEnvironment);
