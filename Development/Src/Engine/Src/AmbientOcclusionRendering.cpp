@@ -5,6 +5,9 @@
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 #include "SceneFilterRendering.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailAmbientOcclusionRendering.inl"
+#else
 #include "AmbientOcclusionRendering.h"
 
 /** 
@@ -1568,4 +1571,5 @@ void UAmbientOcclusionEffect::PostEditChangeProperty(FPropertyChangedEvent& Prop
 	FilterDistanceScale = Clamp(FilterDistanceScale, 1.0f, WorldThresholdMax);
 	HistoryConvergenceTime = Clamp(HistoryConvergenceTime, 0.0f, 30.0f);
 	HistoryWeightConvergenceTime = Clamp(HistoryWeightConvergenceTime, 0.0001f, 30.0f);
-}	
+}
+#endif

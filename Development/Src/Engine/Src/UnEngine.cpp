@@ -1911,6 +1911,10 @@ IMPLEMENT_COMPARE_CONSTREF( FMemItem, BaseEngine, { return B.Res - A.Res; } );
 
 #endif // !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 
+#if UE3_RETAIL_TD
+UBOOL ExecRetailAmbientOcclusion(const TCHAR* Cmd);
+#endif
+
 //
 // This always going to be the last exec handler in the chain. It
 // handles passing the command to all other global handlers.
@@ -1937,6 +1941,10 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 #if DWTRIOVIZSDK
 	// process Trioviz exec commands
 	if (DwTriovizImpl_Exec							(Cmd, Ar)) return TRUE;
+#endif
+
+#if UE3_RETAIL_TD
+	if (ExecRetailAmbientOcclusion(Cmd)) return TRUE;
 #endif
 
 	// Handle engine command line.

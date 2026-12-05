@@ -19721,22 +19721,19 @@ public:
     FLOAT OcclusionScale;
     FLOAT OcclusionBias;
     FLOAT MinOcclusion;
-    BITFIELD SSAO2_DEPRECATED:1;
-    BITFIELD bAngleBasedSSAO:1;
     FLOAT OcclusionRadius;
-    FLOAT OcclusionAttenuation_DEPRECATED;
+    FLOAT OcclusionAttenuation;
+    FLOAT HaloDistanceThreshold;
+    FLOAT HaloOcclusion;
     BYTE OcclusionQuality;
     FLOAT OcclusionFadeoutMinDistance;
     FLOAT OcclusionFadeoutMaxDistance;
-    FLOAT HaloDistanceThreshold;
-    FLOAT HaloDistanceScale;
-    FLOAT HaloOcclusion;
     FLOAT EdgeDistanceThreshold;
     FLOAT EdgeDistanceScale;
     FLOAT FilterDistanceScale;
-    INT FilterSize_DEPRECATED;
+    INT FilterSize;
+    FLOAT HistoryDistanceThreshold;
     FLOAT HistoryConvergenceTime;
-    FLOAT HistoryWeightConvergenceTime;
     //## END PROPS AmbientOcclusionEffect
 
     DECLARE_CLASS(UAmbientOcclusionEffect,UPostProcessEffect,0,Engine)
