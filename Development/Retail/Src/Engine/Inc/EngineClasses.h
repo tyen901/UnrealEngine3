@@ -6382,7 +6382,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 };

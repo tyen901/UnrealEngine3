@@ -21,11 +21,20 @@ IMPLEMENT_CLASS(AStaticMeshActor);
 IMPLEMENT_CLASS(AStaticMeshCollectionActor);
 IMPLEMENT_CLASS(ADynamicSMActor);
 #if UE3_RETAIL_TD
+static_assert(sizeof(ADynamicSMActor) == 0x1f8);
+static_assert(offsetof(ADynamicSMActor, StaticMeshComponent) == 0x1c0);
+static_assert(offsetof(ADynamicSMActor, LightEnvironment) == 0x1c4);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMesh) == 0x1c8);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMaterial) == 0x1cc);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMeshTranslation) == 0x1d0);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMeshRotation) == 0x1dc);
+static_assert(offsetof(ADynamicSMActor, ReplicatedMeshScale3D) == 0x1e8);
 static_assert(sizeof(AStaticMeshCollectionActor) == 0x1d0);
 static_assert(offsetof(AStaticMeshCollectionActor, StaticMeshComponents) == 0x1c0);
 static_assert(offsetof(AStaticMeshCollectionActor, MaxStaticMeshComponents) == 0x1cc);
 namespace UE3::RetailEngine
 {
+UClass* StaticClassDynamicSMActor() { return ADynamicSMActor::StaticClass(); }
 UClass* StaticClassStaticMeshCollectionActor() { return AStaticMeshCollectionActor::StaticClass(); }
 }
 #endif

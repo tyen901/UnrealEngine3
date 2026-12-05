@@ -128,9 +128,7 @@ public:
     virtual void TickSpecial(FLOAT DeltaSeconds);
     virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags);
     virtual void OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const FRigidBodyCollisionInfo& OtherInfo, const FCollisionImpactData& RigidCollisionData);
-#if WITH_EDITOR
     virtual void CheckForErrors();
-#endif
 };
 
 #else

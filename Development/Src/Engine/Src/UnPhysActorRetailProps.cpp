@@ -50,14 +50,6 @@ UClass* StaticClassRB_Thruster()
 IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
 
-static_assert(sizeof(ADynamicSMActor) == 0x1f8);
-static_assert(offsetof(ADynamicSMActor, StaticMeshComponent) == 0x1c0);
-static_assert(offsetof(ADynamicSMActor, LightEnvironment) == 0x1c4);
-static_assert(offsetof(ADynamicSMActor, ReplicatedMesh) == 0x1c8);
-static_assert(offsetof(ADynamicSMActor, ReplicatedMaterial) == 0x1cc);
-static_assert(sizeof(AInterpActor) == 0x244);
-static_assert(offsetof(AInterpActor, MaxZVelocity) == 0x200);
-static_assert(offsetof(AInterpActor, TdLOIAddOn) == 0x240);
 static_assert(sizeof(AKActor) == 0x298);
 static_assert(offsetof(AKActor, ImpactEffectComponent) == 0x1fc);
 static_assert(offsetof(AKActor, SlideEffectComponent) == 0x20c);
@@ -222,7 +214,6 @@ void AKActor::OnRigidBodyCollision(const FRigidBodyCollisionInfo& MyInfo, const 
 	}
 }
 
-#if WITH_EDITOR
 void AKActor::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -233,7 +224,8 @@ void AKActor::CheckForErrors()
 	if (!StaticMeshComponent->StaticMesh->BodySetup)
 	{
 		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
-			*LocalizeUnrealEd("MapCheck_Message_StaticMeshWithNullBodySetup"), *GetName()), TEXT("StaticMeshWithNullBodySetup"));
+			TEXT("%s : KActor has a StaticMeshComponent whose StaticMesh's BodySetup is NULL"),
+			*GetName()), TEXT("StaticMeshWithNullBodySetup"));
 	}
 	if (!StaticMeshComponent->BlockRigidBody)
 	{
@@ -246,10 +238,10 @@ void AKActor::CheckForErrors()
 			}
 		}
 		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
-			*LocalizeUnrealEd("MapCheck_Message_KActorWithNoBlockRigidBodyAndNoJoints"), *GetName()), TEXT("KActorWithNoBlockRigidBodyAndNoJoints"));
+			TEXT("%s : KActor has BlockRigidBody set to FALSE and no joints."),
+			*GetName()), TEXT("KActorWithNoBlockRigidBodyAndNoJoints"));
 	}
 }
-#endif
 
 void AKActorSpawnable::ResetComponents()
 {
@@ -321,17 +313,4 @@ void InitializeRetailKActorSpawnableRegistrant(INT& Lookup)
 {
 	AKActorSpawnable::StaticClass();
 	RegisterRetailNativeLookupProvider(Lookup, FindKActorSpawnableNative);
-}
-
-namespace UE3::RetailEngine
-{
-UClass* StaticClassDynamicSMActor()
-{
-	return ADynamicSMActor::StaticClass();
-}
-
-UClass* StaticClassInterpActor()
-{
-	return AInterpActor::StaticClass();
-}
 }

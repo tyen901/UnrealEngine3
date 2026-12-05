@@ -4788,7 +4788,7 @@ void AActor::SetShadowParentOnAllAttachedComponents(UPrimitiveComponent* MyPrimC
 #endif
 
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AInterpActor::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -4796,7 +4796,13 @@ void AInterpActor::CheckForErrors()
 	{
 		if ( StaticMeshComponent && StaticMeshComponent->BlockRigidBody ) // GWarn'd by ADynamicSMActor::CheckForErrors()
 		{
+#if UE3_RETAIL_TD
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s : InterpActor's StaticMeshComponent has BlockRigidBody, but is based on an actor with PHYS_RigidBody"),
+				*GetName()), TEXT("BlockRigidBodyWithRigidBody"));
+#else
 			GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_BlockRigidBodyWithRigidBody" ), *GetName() ) ), TEXT( "BlockRigidBodyWithRigidBody" ) );
+#endif
 		}
 	}
 	

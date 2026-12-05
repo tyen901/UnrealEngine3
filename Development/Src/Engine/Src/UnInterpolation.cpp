@@ -71,6 +71,9 @@ using namespace Face;
 IMPLEMENT_CLASS(AInterpActor);
 IMPLEMENT_CLASS(AMatineeActor);
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(AInterpActor) == 0x244);
+static_assert(offsetof(AInterpActor, MaxZVelocity) == 0x200);
+static_assert(offsetof(AInterpActor, TdLOIAddOn) == 0x240);
 static_assert(sizeof(AMatineeActor) == 0x1d0);
 static_assert(offsetof(AMatineeActor, InterpAction) == 0x1c0);
 static_assert(offsetof(AMatineeActor, PlayRate) == 0x1c8);
@@ -79,6 +82,11 @@ static_assert(sizeof(Actor_eventInterpolationStarted_Parms) == 0x4);
 
 namespace UE3::RetailEngine
 {
+UClass* StaticClassInterpActor()
+{
+	return AInterpActor::StaticClass();
+}
+
 UClass* StaticClassMatineeActor()
 {
 	return AMatineeActor::StaticClass();
