@@ -2,7 +2,15 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "XWindow.h"
+#include "Editor.h"
+#include "Utils.h"
+
+class wxWindow* GetEditorFrame(void);
+#else
 #include "UnrealEd.h"
+#endif
 #include "DlgGenericComboEntry.h"
 
 BEGIN_EVENT_TABLE(WxDlgGenericComboEntry, wxDialog)

@@ -16,6 +16,7 @@
 #include "UnLinkedObjDrawUtils.h"
 #include "UnInterpolationHitProxy.h"
 #if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnInterpPropertyNames.inl"
 #include "UnInterpPropertyRefs.inl"
 #endif
 #include "EngineAIClasses.h"

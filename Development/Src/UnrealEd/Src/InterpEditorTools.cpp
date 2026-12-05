@@ -3,7 +3,17 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "EngineUserInterfaceClasses.h"
+#include "UnrealEdClasses.h"
+#include "Dialogs.h"
+#if WITH_FACEFX
+#include "UnFaceFXSupport.h"
+#endif
+#else
 #include "UnrealEd.h"
+#endif
 #include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"

@@ -63,12 +63,12 @@ void DeselectActorsAndSurfaces(UEditorEngine& Editor, UBOOL bNotify)
 UBOOL DeleteInGeometryMode()
 {
 	using namespace UE3::RetailUnrealEd;
-	FEdModeGeometry* Geometry = GetActiveGeometryMode();
+	UE3::RetailUnrealEd::FEdModeGeometry* Geometry = GetActiveGeometryMode();
 	if (!Geometry)
 	{
 		return FALSE;
 	}
-	FModeTool_GeometryModify* Tool = static_cast<FModeTool_GeometryModify*>(Geometry->CurrentTool);
+	auto* Tool = static_cast<UE3::RetailUnrealEd::FModeTool_GeometryModify*>(Geometry->CurrentTool);
 	for (INT Index = 0; Index < Tool->Modifiers.Num(); ++Index)
 	{
 		if (UGeomModifier_Delete* Modifier = Cast<UGeomModifier_Delete>(Tool->Modifiers(Index)))
