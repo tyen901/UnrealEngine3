@@ -6,17 +6,29 @@
 #include "EngineUIPrivateClasses.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
+#include "UIList.h"
 #include "UIScene.h"
 #include "UnCoreNative.h"
 
 IMPLEMENT_CLASS(UUIAction);
 IMPLEMENT_CLASS(UUIAction_Scene);
 IMPLEMENT_CLASS(UUIAction_GetValue);
+IMPLEMENT_CLASS(UUIAction_DataStore);
+IMPLEMENT_CLASS(UUIAction_GetCellValue);
 
 static_assert(sizeof(UUIAction) == 0xe4);
 static_assert(sizeof(UUIAction_Scene) == 0xe8);
 static_assert(offsetof(UUIAction_Scene, Scene) == 0xe4);
 static_assert(sizeof(UUIAction_GetValue) == sizeof(UUIAction));
+static_assert(sizeof(UUIAction_DataStore) == 0xe8);
+static_assert(offsetof(UUIAction_DataStore, BindingIndex) == 0xe4);
+static_assert(sizeof(UUIAction_GetCellValue) == 0x124);
+static_assert(offsetof(UUIAction_GetCellValue, CollectionIndex) == 0xe8);
+static_assert(offsetof(UUIAction_GetCellValue, CellFieldName) == 0xec);
+static_assert(offsetof(UUIAction_GetCellValue, CellFieldMarkup) == 0xf4);
+static_assert(offsetof(UUIAction_GetCellValue, CellFieldStringValue) == 0x100);
+static_assert(offsetof(UUIAction_GetCellValue, CellFieldImageValue) == 0x10c);
+static_assert(offsetof(UUIAction_GetCellValue, CellFieldRangeValue) == 0x110);
 static_assert(offsetof(UUIAction, Targets) == 0xd0);
 static_assert(offsetof(UUIAction, GamepadID) == 0xdc);
 
@@ -84,8 +96,85 @@ void UUIAction::DeActivated()
 	Super::DeActivated();
 }
 
+namespace
+{
+FString ScriptCellMarkup(UUIDataProvider& Provider, FName CellTag)
+{
+	struct
+	{
+		FName DataTag;
+		FString ReturnValue;
+	} Parms{CellTag, FString()};
+	Provider.ProcessEvent(Provider.FindFunctionChecked(ENGINE_GenerateScriptMarkupString), &Parms);
+	return Parms.ReturnValue;
+}
+
+FString CellMarkup(const FUIDataStoreBinding& Binding, UUIDataProvider& Provider,
+	INT ElementIndex, FName CellTag)
+{
+	UUIDataStore* Store = Binding.ResolvedDataStore;
+	if (Store != NULL && Binding.DataStoreField != NAME_None)
+	{
+		return FString::Printf(TEXT("<%s:%s;%d.%s>"), *Store->Tag.ToString(),
+			*Binding.DataStoreField.ToString(), ElementIndex, *CellTag.ToString());
+	}
+	return ScriptCellMarkup(Provider, CellTag);
+}
+}
+
+UBOOL UUIAction_GetCellValue::TryReadCell(const FUIDataStoreBinding& Binding,
+	IUIListElementProvider* Provider, INT ElementIndex)
+{
+	if (CellFieldName == NAME_None || Provider == NULL || ElementIndex == INDEX_NONE)
+	{
+		return FALSE;
+	}
+
+	const TScriptInterface<IUIListElementCellProvider> CellProvider =
+		Provider->GetElementCellValueProvider(Binding.DataStoreField, ElementIndex);
+	FUIProviderFieldValue Value;
+	if (!CellProvider.GetObject() || !CellProvider.GetInterface() ||
+		!CellProvider->GetCellFieldValue(Binding.DataStoreField, CellFieldName, ElementIndex, Value))
+	{
+		return FALSE;
+	}
+
+	CellFieldStringValue = Value.StringValue;
+	CellFieldImageValue = Value.ImageValue;
+	CellFieldRangeValue = Value.RangeValue;
+	if (UUIDataProvider* DataProvider = Cast<UUIDataProvider>(CellProvider.GetObject()))
+	{
+		CellFieldMarkup = CellMarkup(Binding, *DataProvider, ElementIndex, CellFieldName);
+	}
+	return TRUE;
+}
+
+void UUIAction_GetCellValue::Activated()
+{
+	Super::Activated();
+	UBOOL bFound = FALSE;
+	if (CellFieldName != NAME_None)
+	{
+		for (INT Target = 0; Target < Targets.Num(); ++Target)
+		{
+			if (UUIList* List = Cast<UUIList>(Targets(Target)))
+			{
+				const INT ElementIndex = CollectionIndex != INDEX_NONE ? CollectionIndex :
+					(List->Items.IsValidIndex(List->Index) ? List->Items(List->Index) : INDEX_NONE);
+				bFound = List->DataProvider.GetObject() &&
+					TryReadCell(List->DataSource, List->DataProvider.GetInterface(), ElementIndex);
+				break;
+			}
+		}
+	}
+	ActivateOutputLink(bFound ? 0 : 1);
+}
+
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIAction_DataStore() { return UUIAction_DataStore::StaticClass(); }
+UClass* StaticClassUIAction_GetCellValue() { return UUIAction_GetCellValue::StaticClass(); }
+
 UClass* StaticClassUIAction_Scene()
 {
 	return UUIAction_Scene::StaticClass();
