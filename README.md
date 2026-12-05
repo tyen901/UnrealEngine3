@@ -11,7 +11,8 @@ Setup.cmd
 BuildUnrealEd.cmd
 ```
 
-Setup fetches the pinned dependencies. The build produces
+Setup fetches the pinned dependencies and two stock editor packages (15 MB total).
+The build produces
 `Binaries/Win32/UnrealEd.exe` and its shader worker. For build-only checks, stop
 there; building does not launch the editor.
 
