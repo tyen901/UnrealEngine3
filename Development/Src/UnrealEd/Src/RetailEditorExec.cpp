@@ -7,7 +7,6 @@
 #include "LevelUtils.h"
 #include "EnginePrefabClasses.h"
 #include "LocalizationExport.h"
-#include "SurfaceIterators.h"
 #include "SystemSettings.h"
 #include "UnTerrain.h"
 #include "BSPOps.h"
@@ -22,43 +21,6 @@ extern UBOOL GDumpPrimitiveStatsToCSVDuringNextUpdate;
 
 namespace
 {
-void DeselectActorsAndSurfaces(UEditorEngine& Editor, UBOOL bNotify)
-{
-	if (GEdSelectionLock)
-	{
-		return;
-	}
-
-	USelection* Selection = Editor.GetSelectedActors();
-	TArray<AActor*> Selected;
-	for (FSelectionIterator It(*Selection); It; ++It)
-	{
-		Selected.AddItem(CastChecked<AActor>(*It));
-	}
-	Selection->Modify();
-	for (INT Index = 0; Index < Selected.Num(); ++Index)
-	{
-		GUnrealEd->SelectActor(Selected(Index), FALSE, NULL, FALSE);
-	}
-
-	UBOOL bDeselectSurface = FALSE;
-	for (TSelectedSurfaceIterator<> It; It; ++It)
-	{
-		It.GetModel()->ModifySurf(It.GetSurfaceIndex(), FALSE);
-		It->PolyFlags &= ~PF_Selected;
-		bDeselectSurface = TRUE;
-	}
-
-	if (Selected.Num() || bDeselectSurface)
-	{
-		Selection->DeselectAll();
-		if (bNotify)
-		{
-			GUnrealEd->NoteSelectionChange();
-		}
-	}
-}
-
 UBOOL DeleteInGeometryMode()
 {
 	using namespace UE3::RetailUnrealEd;
@@ -88,7 +50,7 @@ void SelectPrefabActors(UEditorEngine& Editor)
 	{
 		Selected.AddItem(CastChecked<AActor>(*It));
 	}
-	DeselectActorsAndSurfaces(Editor, TRUE);
+	Editor.SelectNone(TRUE, TRUE, FALSE);
 	for (INT Index = 0; Index < Selected.Num(); ++Index)
 	{
 		AActor* Actor = Selected(Index);
@@ -464,7 +426,7 @@ UBOOL UEditorEngine::Map_Brush(const TCHAR* Cmd, FOutputDevice&)
 				break;
 			}
 		}
-		DeselectActorsAndSurfaces(*this, FALSE);
+		SelectNone(FALSE, TRUE, FALSE);
 		GUnrealEd->SelectActor(BuilderBrush, TRUE, NULL, TRUE);
 		RedrawLevelEditingViewports();
 		return TRUE;
@@ -677,7 +639,7 @@ UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 			if (ParseCommand(&Cmd, TEXT("IMPORT"))) return Map_Import(Cmd, Ar, TRUE);
 			if (ParseCommand(&Cmd, TEXT("IMPORTADD")))
 			{
-				DeselectActorsAndSurfaces(*this, FALSE);
+				SelectNone(FALSE, TRUE, FALSE);
 				return Map_Import(Cmd, Ar, FALSE);
 			}
 			if (!ParseCommand(&Cmd, TEXT("EXPORT")))
@@ -699,7 +661,7 @@ UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 		if (ParseCommand(&Cmd, TEXT("NONE")))
 		{
 			const FScopedTransaction Transaction(TEXT("Select None"));
-			DeselectActorsAndSurfaces(*this, TRUE);
+			SelectNone(TRUE, TRUE, FALSE);
 			RedrawLevelEditingViewports();
 			return TRUE;
 		}
@@ -1004,7 +966,7 @@ void CleanseEditorMap(UEditorEngine& Editor, UBOOL bClearSelection, UBOOL bRedra
 
 void TearDownEditorWorld(UEditorEngine& Editor, const TCHAR* Reason, const TCHAR* Destination)
 {
-	DeselectActorsAndSurfaces(Editor, TRUE);
+	Editor.SelectNone(TRUE, TRUE, FALSE);
 	ClearEditorMapComponents();
 
 	if (Editor.PreviewAudioComponent)

@@ -9,7 +9,6 @@
 #include "RetailUnrealEdEngine.h"
 #include "FileDialog.h"
 #include "Properties.h"
-#include "UFactory.h"
 #include <wx/colordlg.h>
 #include <wx/dirdlg.h>
 #else

@@ -163,6 +163,53 @@ void UUnrealEdEngine::NoteSelectionChange()
 	RedrawLevelEditingViewports();
 }
 
+static void DeselectSurfaces(ULevel* Level)
+{
+	if (!Level)
+		return;
+
+	UModel* Model = Level->Model;
+	for (INT Index = 0; Index < Model->Surfs.Num(); ++Index)
+	{
+		FBspSurf& Surf = Model->Surfs(Index);
+		if (Surf.PolyFlags & PF_Selected)
+		{
+			Model->ModifySurf(Index, FALSE);
+			Surf.PolyFlags &= ~PF_Selected;
+		}
+	}
+}
+
+void UUnrealEdEngine::SelectNone(UBOOL bNotify, UBOOL bDeselectBSPSurfs, UBOOL)
+{
+	if (GEdSelectionLock)
+		return;
+
+	USelection* Selection = GetSelectedActors();
+	Selection->Modify(FALSE);
+	TArray<AActor*> Selected;
+	for (FSelectionIterator It(*Selection); It; ++It)
+		Selected.AddItem(static_cast<AActor*>(*It));
+
+	for (INT Index = 0; Index < Selected.Num(); ++Index)
+		SelectActor(Selected(Index), FALSE, NULL, FALSE);
+
+	if (bDeselectBSPSurfs)
+	{
+		DeselectSurfaces(GWorld->PersistentLevel);
+		const AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+		for (INT Index = 0; Index < WorldInfo->StreamingLevels.Num(); ++Index)
+		{
+			if (ULevelStreaming* StreamingLevel = WorldInfo->StreamingLevels(Index))
+				DeselectSurfaces(StreamingLevel->LoadedLevel);
+		}
+	}
+
+	Selection->DeselectAll();
+	if (bNotify)
+		NoteSelectionChange();
+}
+
 void UUnrealEdEngine::SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient* Viewport, UBOOL bNotify, UBOOL bSelectEvenIfHidden)
 {
 	static UBOOL bIteratingPrefab = FALSE;
