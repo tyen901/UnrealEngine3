@@ -3739,21 +3739,6 @@ public:
 	virtual UBOOL HasDuplicateParameters(UMaterialExpression* Expression);
 
 	/**
-	 * Returns TRUE if the provided expression dynamic parameter has duplicates.
-	 *
-	 * @param	Expression	The expression dynamic parameter to check for duplicates.
-	 */
-	virtual UBOOL HasDuplicateDynamicParameters(UMaterialExpression* Expression);
-
-	/**
-	 * Iterates through all of the expression nodes and fixes up changed names on
-	 * matching dynamic parameters when a name change occurs.
-	 *
-	 * @param	Expression	The expression dynamic parameter.
-	 */
-	virtual void UpdateExpressionDynamicParameterNames(UMaterialExpression* Expression);
-
-	/**
 	 * Gets the name of a parameter.
 	 *
 	 * @param	Expression	The expression to retrieve the name from.
@@ -3776,13 +3761,6 @@ public:
 	 * @param	Expression	The expression node to inspect.
 	 */
 	static UBOOL IsParameter(UMaterialExpression* Expression);
-
-	/**
-	 * Returns TRUE if the provided expression node is a dynamic parameter.
-	 *
-	 * @param	Expression	The expression node to inspect.
-	 */
-	static UBOOL IsDynamicParameter(UMaterialExpression* Expression);
 
 	/**
 	 * Returns the number of parameter groups. NOTE: The number returned can be innaccurate if you have parameters of different types with the same name.

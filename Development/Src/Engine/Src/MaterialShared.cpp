@@ -4632,6 +4632,9 @@ protected:
 
 	virtual INT Error(const TCHAR* Text)
 	{
+#if UE3_RETAIL_TD
+		Material->CompileErrors.AddItem(FString(Text));
+#else
 		FString ErrorString;
 
 		if (FunctionStack.Num() > 1)
@@ -4640,9 +4643,7 @@ protected:
 			// Only add the function to ErrorExpressions, since we can't add a reference to the expressions inside the function as they are private objects.
 			// Add the first function node on the stack because that's the one visible in the material being compiled, the rest are all nested functions.
 			UMaterialExpressionMaterialFunctionCall* ErrorFunction = FunctionStack(1).FunctionCall;
-#if !UE3_RETAIL_TD
 			Material->ErrorExpressions.AddItem(ErrorFunction);
-#endif
 			ErrorString = FString(TEXT("Function ")) + ErrorFunction->MaterialFunction->GetName() + TEXT(": ");
 		}
 
@@ -4656,9 +4657,7 @@ protected:
 				&& ErrorExpression->GetClass() != UMaterialExpressionFunctionOutput::StaticClass())
 			{
 				// Add the expression currently being compiled to ErrorExpressions so we can draw it differently
-#if !UE3_RETAIL_TD
 				Material->ErrorExpressions.AddItem(ErrorExpression);
-#endif
 
 				const INT ChopCount = appStrlen(TEXT("MaterialExpression"));
 				const FString ErrorClassName = ErrorExpression->GetClass()->GetName();
@@ -4672,6 +4671,7 @@ protected:
 
 		//add the error string to the material's CompileErrors array
 		Material->CompileErrors.AddUniqueItem(ErrorString);
+#endif
 		bSuccess = FALSE;
 		
 		return INDEX_NONE;
@@ -7216,8 +7216,10 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 			{
 				UMaterialExpressionTextureCoordinate* TextureCoordinate =
 					Cast<UMaterialExpressionTextureCoordinate>( TextureSample->Coordinates.Expression );
+#if !UE3_RETAIL_TD
 				UMaterialExpressionTerrainLayerCoords* TerrainTextureCoordinate =
 					Cast<UMaterialExpressionTerrainLayerCoords>( TextureSample->Coordinates.Expression );
+#endif
 
 				if ( TextureCoordinate )
 				{
@@ -7226,12 +7228,14 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 					Lookup.UScale = TextureCoordinate->UTiling;
 					Lookup.VScale = TextureCoordinate->VTiling;
 				}
+#if !UE3_RETAIL_TD
 				else if ( TerrainTextureCoordinate )
 				{
 					// Use the specified texcoord.
 					Lookup.UScale = TerrainTextureCoordinate->MappingScale;
 					Lookup.VScale = TerrainTextureCoordinate->MappingScale;
 				}
+#endif
 				else
 				{
 					// Too complex texcoord expression, ignore.
@@ -7240,10 +7244,16 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 			}
 
 			UMaterialExpressionTextureSampleParameter2D* TextureSampleParameter = Cast<UMaterialExpressionTextureSampleParameter2D>(Expression);
+#if !UE3_RETAIL_TD
 			UMaterialExpressionTextureSampleParameterNormal* TextureSampleParameterNormal = Cast<UMaterialExpressionTextureSampleParameterNormal>(Expression);
+#endif
 
 			// Find where the texture is stored in the Uniform2DTextureExpressions array.
-			if ( TextureSampleParameter && TextureSampleParameter->Texture )
+#if UE3_RETAIL_TD
+			if (TextureSampleParameter)
+#else
+			if (TextureSampleParameter && TextureSampleParameter->Texture)
+#endif
 			{
 #if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSampleParameter->Texture);
@@ -7254,17 +7264,15 @@ void FMaterial::RebuildTextureLookupInfo( UMaterial *Material )
 #endif
 				Lookup.TextureIndex = FindExpression( GetUniform2DTextureExpressions(), TextureExpression );
 			}
+#if !UE3_RETAIL_TD
 			else if ( TextureSampleParameterNormal && TextureSampleParameterNormal->Texture )
 			{
-#if !UE3_RETAIL_TD
 				const INT ReferencedTextureIndex = UniformExpressionTextures.FindItemIndex(TextureSampleParameterNormal->Texture);
-#endif
 				FMaterialUniformExpressionTextureParameter TextureExpression(TextureSampleParameterNormal->ParameterName, TextureSampleParameterNormal->Texture);
-#if !UE3_RETAIL_TD
 				TextureExpression.SetTextureIndex(ReferencedTextureIndex);
-#endif
 				Lookup.TextureIndex = FindExpression( GetUniform2DTextureExpressions(), TextureExpression );
 			}
+#endif
 			else if ( TextureSample->Texture )
 			{
 #if !UE3_RETAIL_TD

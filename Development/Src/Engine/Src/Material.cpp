@@ -2045,6 +2045,7 @@ UBOOL UMaterial::IsParameter(UMaterialExpression* Expression)
 	return bRet;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Returns TRUE if the provided expression node is a dynamic parameter.
  *
@@ -2059,6 +2060,7 @@ UBOOL UMaterial::IsDynamicParameter(UMaterialExpression* Expression)
 
 	return FALSE;
 }
+#endif
 
 /**
  * Iterates through all of the expression nodes in the material and finds any parameters to put in EditorParameters.
@@ -2102,6 +2104,7 @@ UBOOL UMaterial::HasDuplicateParameters(UMaterialExpression* Expression)
 	return FALSE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Returns TRUE if the provided expression dynamic parameter has duplicates.
  *
@@ -2148,6 +2151,7 @@ void UMaterial::UpdateExpressionDynamicParameterNames(UMaterialExpression* Expre
 		}
 	}
 }
+#endif
 
 /**
  * A parameter with duplicates has to update its peers so that they all have the same value. If this step isn't performed then
