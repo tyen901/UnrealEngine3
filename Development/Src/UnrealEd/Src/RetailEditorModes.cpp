@@ -93,7 +93,7 @@ void FEditorModeTools::Send(ECallbackEventType Event, UObject* Object)
 
 	if (Mode == EM_CoverEdit)
 	{
-		for (FSelectionIterator It(GEditor->GetSelectedActorIterator()); It; ++It)
+		for (FSelectionIterator It(*GEditor->GetSelectedActors()); It; ++It)
 		{
 			UObject* Selected = *It;
 			ACoverLink* Link = Cast<ACoverLink>(Selected);
