@@ -928,8 +928,8 @@ bool WxUnrealEdApp::OnInit()
 		else
 		{
 			EditorFrame->Show();
-			GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
 		}
+		GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
 	}
 
 	// Turn off and discard the startup backlog.
@@ -969,7 +969,7 @@ bool WxUnrealEdApp::OnInit()
 	// If a map was loaded via command line, see if the user is attempting to do an automated build/submit
 	bDoAutomatedMapBuild = ParseParam( ParsedCmdLine, TEXT("AutomatedMapBuild") );
 
-	if( !bDoAutomatedMapBuild ) 
+	if( !bDoAutomatedMapBuild && !GIsUnattended )
 	{
 		UBOOL bShowWelcomeScreen = FALSE;
 
@@ -1026,7 +1026,10 @@ bool WxUnrealEdApp::OnInit()
 		}
 	}
 
-	GWarn->MapCheck_ShowConditionally();
+	if ( !GIsUnattended )
+	{
+		GWarn->MapCheck_ShowConditionally();
+	}
 
 	DOUBLE OnInitEndTime = appSeconds();
 	debugf(TEXT("TIMER ALL OF INIT : [%f]"), OnInitEndTime-OnInitStartTime);
