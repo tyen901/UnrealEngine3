@@ -99,6 +99,8 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${ue3_core}/Src/UExporter.cpp"
         "${ue3_core}/Src/UnAnsi.cpp"
         "${ue3_core}/Src/UnBulkData.cpp"
+        "${ue3_core}/Src/ObjectThumbnail.cpp"
+        "${ue3_core}/Src/ScopedDebugInfo.cpp"
         "${ue3_core}/Src/UnAsyncLoading.cpp"
         "${ue3_core}/Src/UnAsyncLoadingWindows.cpp"
         "${ue3_core}/Src/UnMath.cpp"
@@ -722,6 +724,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPhysShapeCollision.cpp"
         "${stock_ue3}/Engine/Src/UnPhysMesh.cpp"
         "${stock_ue3}/Engine/Src/UnPrefabOwnership.cpp"
+        "${stock_ue3}/Engine/Src/EngineUtils.cpp"
+        "${stock_ue3}/Engine/Src/StreamingPauseRendering.cpp"
+        "${stock_ue3}/Engine/Src/UnPhysDrawing.cpp"
         "${stock_ue3}/Engine/Src/UnReach.cpp"
         "${stock_ue3}/Engine/Src/UnRetailCrowd.cpp"
         "${stock_ue3}/Engine/Src/UnRoute.cpp"
@@ -861,6 +866,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set_property(SOURCE
         "${stock_ue3}/UnrealEd/Src/UMakeCommandlet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnScrCom.cpp"
+        "${stock_ue3}/Editor/Src/RetailEditorInit.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnEdTran.cpp"
+        "${stock_ue3}/UnrealEd/Src/FEdObjectPropagator.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/UnrealEd/Inc")
     target_sources(UE3RetailRuntime PRIVATE
         "${stock_ue3}/Engine/Src/UnNovodexGeomUtils.cpp"
@@ -983,6 +991,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailBrowserDataStore.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserTypes.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserAssetTypes.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailDockingFrames.cpp"
             "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
             "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
