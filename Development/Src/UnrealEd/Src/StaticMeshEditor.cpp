@@ -5,10 +5,10 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
 #include "Properties.h"
 #include "DockingParent.h"
-#include "RetailGenericBrowserTypes.h"
-#include "DlgNewGeneric.h"
+#include "DlgPackageGroupName.h"
 #include "FileDialog.h"
 #include "GeomFitUtils.h"
 #include "ResourceIDs.h"
@@ -16,8 +16,8 @@
 #include "UnrealEd.h"
 #include "PropertyWindow.h"
 #include "..\..\Launch\Resources\resource.h"
-#endif
 #include "Factories.h"
+#endif
 #include "MouseDeltaTracker.h"
 #include "EnginePhysicsClasses.h"
 #include "ConvexDecompTool.h"
@@ -31,7 +31,9 @@
 #include "UnFracturedStaticMesh.h"
 #include "EngineMeshClasses.h"
 #include "MeshSimplificationWindow.h"
+#if !UE3_RETAIL_TD
 #include "ExportMeshUtils.h"
+#endif
 #include "BusyCursor.h"
 #include "UnMeshBuild.h"
 #include "../../D3D9Drv/Inc/D3D9MeshUtils.h"
@@ -40,9 +42,16 @@
 #include "SimplygonMeshUtilities.h"
 #endif // #if WITH_SIMPLYGON
 
-#if WITH_FBX
+#if !UE3_RETAIL_TD && WITH_FBX
 #include "UnFbxStaticImport.h"
-#endif // WITH_FBX
+#endif
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassStaticMeshFactory();
+}
+#endif
 
 static const FColor StaticMeshEditor_SelectedChunkColor(255, 220, 0);
 static const FColor StaticMeshEditor_FilterTrueColor(255,60,60);
@@ -80,22 +89,26 @@ public:
 			FileMenu->Append( IDM_SME_GENERATEUVS, *LocalizeUnrealEd("GenerateUVs"), TEXT("") );
 			//FileMenu->Append( IDM_SME_MERGESM, *LocalizeUnrealEd("MergeStaticMesh"), TEXT("") );
 
+#if !UE3_RETAIL_TD
 			FileMenu->AppendSeparator();
 			FileMenu->Append( IDM_SME_EXPORT_LIGHTMAP_MESH, *LocalizeUnrealEd("StaticMeshEditor_ExportLightmapMesh"), TEXT("") );
 #if WITH_FBX
 			FileMenu->Append( IDM_SME_EXPORT_LIGHTMAP_MESH_FBX, *LocalizeUnrealEd("StaticMeshEditor_ExportLightmapMeshFBX"), TEXT("") );
-#endif // WITH_FBX#if WITH_ACTORX
+#endif // WITH_FBX
 #if WITH_ACTORX
 			FileMenu->Append( IDM_SME_IMPORT_LIGHTMAP_MESH_ASE, *LocalizeUnrealEd("StaticMeshEditor_ImportLightmapMesh"), TEXT("") );
 #endif // WITH_ACTORX
 #if WITH_FBX
 			FileMenu->Append( IDM_SME_IMPORT_LIGHTMAP_MESH_FBX, *LocalizeUnrealEd("StaticMeshEditor_ImportLightmapMeshFBX"), TEXT("") );
 #endif // WITH_FBX
+#endif
 			FileMenu->AppendSeparator();
 			FileMenu->Append( IDM_SME_CHANGEMESH, *LocalizeUnrealEd("ChangeMesh"), TEXT("") );
 
+#if !UE3_RETAIL_TD
  			FileMenu->AppendSeparator();
  			FileMenu->Append( IDM_SME_CLEARZEROTRIANGLEELEMENTS, *LocalizeUnrealEd("RemoveZeroTriangleElements"), TEXT("") );
+#endif
 
 			Append( FileMenu, *LocalizeUnrealEd("MeshMenu") );
 		}
@@ -256,8 +269,8 @@ struct FStaticMeshEditorViewportClient: public FEditorLevelViewportClient, publi
 	UMaterialInterface*  SolidChunkMaterial;
 #if !UE3_RETAIL_TD
 	UMaterialInterface*  FracMeshMaterial;
-#endif
 	UTexture2D* SimplygonLogo;
+#endif
 
 	UStaticMeshComponent*	CorePreviewComponent;
 
@@ -337,7 +350,6 @@ FStaticMeshEditorViewportClient::FStaticMeshEditorViewportClient( WxStaticMeshEd
 #if UE3_RETAIL_TD
 	SolidChunkMaterial = LoadObject<UMaterialInterface>(NULL, TEXT("EditorMaterials.PhAT_ElemSelectedMaterial"), NULL, LOAD_None, NULL);
 	check(SolidChunkMaterial);
-	SimplygonLogo = NULL;
 #else
 	SolidChunkMaterial = LoadObject<UMaterialInterface>(NULL, TEXT("EditorMaterials.Frac_ElementMaterial"), NULL, LOAD_None, NULL);
 	check(SolidChunkMaterial);
@@ -433,10 +445,10 @@ void FStaticMeshEditorViewportClient::UpdateCorePreview()
 
 void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 {
-	UStaticMesh* StatMesh = StaticMeshEditor->StaticMesh;
-
 	FEditorLevelViewportClient::Draw(Viewport,Canvas);
 
+#if !UE3_RETAIL_TD
+	UStaticMesh* StatMesh = StaticMeshEditor->StaticMesh;
 	if ( StatMesh->bHasBeenSimplified && SimplygonLogo && SimplygonLogo->Resource )
 	{
 		const FLOAT LogoSizeX = 128.0f;
@@ -460,6 +472,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 			SimplygonLogo->Resource,
 			SE_BLEND_Translucent );
 	}
+#endif
 
 	INT YPos = 6;
 
@@ -478,6 +491,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 		);
 	YPos += 18;
 
+#if !UE3_RETAIL_TD
 	DrawShadowedString(Canvas,
 		6,
 		YPos,
@@ -487,6 +501,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 		);
 	YPos += 18;
 
+#endif
 	DrawShadowedString(Canvas,
 		6,
 		YPos,
@@ -496,6 +511,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 		);
 	YPos += 18;
 
+#if !UE3_RETAIL_TD
 	DrawShadowedString(Canvas,
 		6,
 		YPos,
@@ -507,6 +523,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 		);
 	YPos += 18;
 
+#endif
 	// Show the number of collision primitives if we are drawing collision.
 	if((ShowFlags & SHOW_Collision) && StaticMeshEditor->StaticMesh->BodySetup)
 	{
@@ -593,6 +610,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	const FLOAT OneByKB = 1.0f / 1024.0f; 
 	UStaticMesh* StaticMesh = StaticMeshEditor->StaticMesh;
 
@@ -613,6 +631,7 @@ void FStaticMeshEditorViewportClient::Draw(FViewport* Viewport,FCanvas* Canvas)
 	DrawShadowedString( Canvas, 6, YPos, *RendererResourceInfo, GEngine->SmallFont, FLinearColor::White );
 	YPos += 18;
 
+#endif
 	if( bLock )
 	{
 		FRotator DrawRotation( LockRot.Pitch, -(LockRot.Yaw - 16384), LockRot.Roll );
@@ -1644,6 +1663,7 @@ BEGIN_EVENT_TABLE( WxStaticMeshEditor, WxTrackableFrame )
 	EVT_MENU( IDM_SME_GENERATELOD,  WxStaticMeshEditor::OnGenerateLOD )
 #endif // #if WITH_SIMPLYGON
 	EVT_MENU( IDM_SME_GENERATEUVS,  WxStaticMeshEditor::OnGenerateUVs )
+#if !UE3_RETAIL_TD
 	EVT_MENU( IDM_SME_EXPORT_LIGHTMAP_MESH,  WxStaticMeshEditor::OnExportLightmapMeshOBJ )
 #if WITH_ACTORX
 	EVT_MENU( IDM_SME_IMPORT_LIGHTMAP_MESH_ASE,  WxStaticMeshEditor::OnImportLightmapMeshASE )
@@ -1652,8 +1672,11 @@ BEGIN_EVENT_TABLE( WxStaticMeshEditor, WxTrackableFrame )
 	EVT_MENU( IDM_SME_EXPORT_LIGHTMAP_MESH_FBX,  WxStaticMeshEditor::OnExportLightmapMeshFBX )
 	EVT_MENU( IDM_SME_IMPORT_LIGHTMAP_MESH_FBX,  WxStaticMeshEditor::OnImportLightmapMeshFBX )
 #endif // WITH_FBX
+#endif
 	EVT_MENU( IDM_SME_CHANGEMESH,   WxStaticMeshEditor::OnChangeMesh )
+#if !UE3_RETAIL_TD
 	EVT_MENU( IDM_SME_CLEARZEROTRIANGLEELEMENTS,   WxStaticMeshEditor::OnRemoveZeroTriangleElements )
+#endif
 	EVT_MENU( IDMN_SME_COLLISION_REMOVE, WxStaticMeshEditor::OnCollisionRemove )
 	EVT_MENU( IDMN_SME_COLLISION_CONVERTBOX, WxStaticMeshEditor::OnConvertBoxToConvexCollision )
 	EVT_MENU( IDMN_SME_COLLISION_DECOMP, WxStaticMeshEditor::OnCollisionConvexDecomp )
@@ -2695,7 +2718,9 @@ void WxStaticMeshEditor::OnRemoveLOD(wxCommandEvent &In)
 
 			StaticMesh->LODModels.Remove(DesiredLOD);
 			StaticMesh->LODInfo.Remove(DesiredLOD);
+#if !UE3_RETAIL_TD
 			StaticMesh->RemoveOptimizationSettings(DesiredLOD);
+#endif
 
 			// Call PEC on the static mesh so it knows it has changed, and so it reinitializes rendering resources
 			// This is necessary when changing any aspect of the mesh that affects how it is exported to Lightmass, since the exported static mesh is cached
@@ -2782,6 +2807,7 @@ void WxStaticMeshEditor::OnGenerateLOD( wxCommandEvent& In )
 #endif // #if WITH_SIMPLYGON
 }
 
+#if !UE3_RETAIL_TD
 /** Event for exporting the light map channel of a static mesh to an intermediate file for Max/Maya */
 void WxStaticMeshEditor::OnExportLightmapMesh( wxCommandEvent& In, UBOOL IsFBX )
 {
@@ -2848,6 +2874,7 @@ void WxStaticMeshEditor::OnImportLightmapMeshFBX( wxCommandEvent& In )
 }
 #endif // WITH_FBX
 
+#endif
 /** Change the mesh the editor is viewing. */
 void WxStaticMeshEditor::OnChangeMesh( wxCommandEvent& In )
 {
@@ -2859,6 +2886,7 @@ void WxStaticMeshEditor::OnChangeMesh( wxCommandEvent& In )
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** If there are any elements w/ 0 triangles remove them. */
 void WxStaticMeshEditor::OnRemoveZeroTriangleElements( wxCommandEvent& In )
 {
@@ -2872,13 +2900,10 @@ void WxStaticMeshEditor::OnRemoveZeroTriangleElements( wxCommandEvent& In )
 	{
 		// Rebuild the mesh...
 		StaticMesh->Build();
-#if UE3_RETAIL_TD
-		PropertyWindow->RefreshObject(StaticMesh);
-#else
 		PropertyWindow->Rebuild();
-#endif
 	}
 }
+#endif
 
 #if UE3_RETAIL_TD
 namespace
@@ -2909,7 +2934,7 @@ namespace
 
 	public:
 		WxDlgGenerateUVOptions(wxWindow* Parent, const UStaticMesh& InStaticMesh)
-			: wxDialog(Parent, wxID_ANY, *LocalizeUnrealEd("GenerateUVsTitle"))
+			: wxDialog(Parent, wxID_ANY, wxString(*LocalizeUnrealEd("GenerateUVsTitle")), wxDefaultPosition)
 			, StaticMesh(InStaticMesh)
 		{
 			LODChoice = new wxChoice(this, wxID_ANY);
@@ -2981,6 +3006,9 @@ void WxStaticMeshEditor::OnGenerateUVs( wxCommandEvent& In )
 
 void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 {
+#if UE3_RETAIL_TD
+	const FString ExtensionStr(TEXT("ASE files|*.ase"));
+#else
 	FString ExtensionStr;
 #if WITH_ACTORX
 	ExtensionStr += TEXT("ASE files|*.ase|");
@@ -2989,6 +3017,7 @@ void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 	ExtensionStr += TEXT("FBX files|*.fbx|");
 #endif
 	ExtensionStr += TEXT("All files|*.*");
+#endif
 
 	WxFileDialog ImportFileDialog( this, 
 		*LocalizeUnrealEd("ImportMeshLOD"), 
@@ -3014,7 +3043,8 @@ void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 		else
 		{
 			FFilename Filename = (const TCHAR*)ImportFilePaths[0];
-			GApp->LastDir[LD_GENERIC_IMPORT] = Filename.GetPath(); // Save path as default for next time.
+#if !UE3_RETAIL_TD
+			GApp->LastDir[LD_GENERIC_IMPORT] = Filename.GetPath();
 
 #if WITH_FBX
 			// Check the file extension for ASE/FBX switch. Anything that isn't .FBX is considered a .ASE file.
@@ -3121,6 +3151,37 @@ void WxStaticMeshEditor::OnImportMeshLOD( wxCommandEvent& In )
 				appMsgf( AMT_OK, *LocalizeUnrealEd("Error_ActorXDeprecated") );
 #endif
 			}
+#else
+			TArray<FString> LODStrings;
+			FillOutLODAlterationStrings(LODStrings);
+
+			WxDlgGenericComboEntry Dialog;
+			if (Dialog.ShowModal(TEXT("ChooseLODLevel"), TEXT("LODLevel:"), LODStrings, 0, TRUE) == wxID_OK)
+			{
+				const INT DesiredLOD = Dialog.GetComboBox().GetSelection() + 1;
+				if (DesiredLOD > 0)
+				{
+					GApp->LastDir[LD_GENERIC_IMPORT] = Filename.GetPath();
+					FString Data;
+					if (appLoadFileToString(Data, *Filename))
+					{
+						const TCHAR* Buffer = *Data;
+						debugf(TEXT("LOD %d loading (%x)"), DesiredLOD, (PTRINT)&DesiredLOD);
+
+						UFactory* StaticMeshFactory = ConstructObject<UFactory>(UE3::RetailEditor::StaticClassStaticMeshFactory());
+						UStaticMesh* Imported = (UStaticMesh*)StaticMeshFactory->FactoryCreateText(
+							UStaticMesh::StaticClass(), UObject::GetTransientPackage(), NAME_None, 0,
+							NULL, TEXT("ASE"), Buffer, Buffer + Data.Len(), GWarn);
+
+						debugf(TEXT("LOD %d loaded"), DesiredLOD);
+						BuildStaticMeshLOD(Imported, DesiredLOD);
+						StaticMesh->MarkPackageDirty();
+						UpdateToolbars();
+						appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("LODImportSuccessful"), DesiredLOD));
+					}
+				}
+			}
+#endif
 		}
 
 	}
@@ -3132,6 +3193,31 @@ void WxStaticMeshEditor::BuildStaticMeshLOD(UStaticMesh* TempStaticMesh, INT Des
 	// Extract data to LOD
 	if(TempStaticMesh)
 	{
+#if UE3_RETAIL_TD
+		FStaticMeshComponentReattachContext ComponentReattachContext(StaticMesh);
+		if (DesiredLOD < StaticMesh->LODModels.Num())
+		{
+			FStaticMeshRenderData& LOD = StaticMesh->LODModels(DesiredLOD);
+			LOD.ReleaseResources();
+			LOD.PositionVertexBuffer.CleanUp();
+			LOD.VertexBuffer.CleanUp();
+			LOD = TempStaticMesh->LODModels(0);
+		}
+		else
+		{
+			while (StaticMesh->LODModels.Num() < DesiredLOD)
+			{
+				new(StaticMesh->LODModels) FStaticMeshRenderData();
+			}
+			while (StaticMesh->LODInfo.Num() <= DesiredLOD)
+			{
+				StaticMesh->LODInfo.AddZeroed();
+			}
+			StaticMesh->LODInfo(DesiredLOD) = FStaticMeshLODInfo();
+			FStaticMeshRenderData* LOD = new(StaticMesh->LODModels) FStaticMeshRenderData();
+			*LOD = TempStaticMesh->LODModels(0);
+		}
+#else
 		// Save off LOD0 element info in case we're copying over LOD0
 		TArray<FStaticMeshElement*> SavedElements;
 		FStaticMeshRenderData& LODRenderData = StaticMesh->LODModels(0);
@@ -3197,7 +3283,7 @@ void WxStaticMeshEditor::BuildStaticMeshLOD(UStaticMesh* TempStaticMesh, INT Des
 			delete SavedElements(ElementIdx);
 		}
 
-		// Rebuild the static mesh.
+#endif
 		StaticMesh->Build();
 	}
 }
@@ -3239,12 +3325,14 @@ void WxStaticMeshEditor::UpdateToolbars()
 
 
 /** 
-* Updates NumTriangles, NumVertices and NumUVChannels for the given LOD 
+* Updates the displayed statistics for the selected LOD. 
 */
 void WxStaticMeshEditor::UpdateLODStats(INT CurrentLOD) 
 {
 	NumTriangles = 0;
+#if !UE3_RETAIL_TD
 	NumVertices = 0;
+#endif
 	NumUVChannels = 0;
 
 	if( StaticMesh->LODModels.Num() > 0 )
@@ -3255,7 +3343,9 @@ void WxStaticMeshEditor::UpdateLODStats(INT CurrentLOD)
 
 		NumTriangles = LODModel->IndexBuffer.Indices.Num() / 3;
 
+#if !UE3_RETAIL_TD
 		NumVertices = LODModel->NumVertices;
+#endif
 
 		NumUVChannels = LODModel->VertexBuffer.GetNumTexCoords();
 	}

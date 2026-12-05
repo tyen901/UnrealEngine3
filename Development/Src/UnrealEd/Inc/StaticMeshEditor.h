@@ -67,7 +67,11 @@ public:
 
 	UStaticMesh* StaticMesh;
 	UBOOL DrawUVOverlay;
-	UINT NumTriangles, NumVertices, NumUVChannels;
+	UINT NumTriangles;
+#if !UE3_RETAIL_TD
+	UINT NumVertices;
+#endif
+	UINT NumUVChannels;
 	WxViewportHolder* ViewportHolder;
 #if UE3_RETAIL_TD
 	WxPropertyWindow* PropertyWindow;
@@ -308,9 +312,10 @@ private:
 	void OnGenerateUVs( wxCommandEvent& In );
 	/** Event for importing an LOD */
 	void OnImportMeshLOD( wxCommandEvent& In );
-	/** Updates NumTriangles, NumVertices, NumOpenEdges, NumDoubleSidedShadowTriangles and NumUVChannels for the given LOD */
+	/** Updates the displayed statistics for the selected LOD. */
 	void UpdateLODStats(INT CurrentLOD);
 
+#if !UE3_RETAIL_TD
 	/** Event for exporting the light map channel of a static mesh to an intermediate file for Max/Maya */
 	void OnExportLightmapMesh( wxCommandEvent& In, UBOOL IsFBX );
 	/** Event for importing the light map channel to a static mesh from an intermediate file from Max/Maya */
@@ -324,10 +329,13 @@ private:
 	void OnImportLightmapMeshFBX( wxCommandEvent& In );
 #endif // WITH_FBX
 
+#endif
 	void OnChangeMesh( wxCommandEvent& In );
 
+#if !UE3_RETAIL_TD
 	/** Event for removing zero triangle elements from the static mesh */
 	void OnRemoveZeroTriangleElements( wxCommandEvent& In );
+#endif
 
 	/*
 	*Displays a file dialog and tests for single selection (no empty or multi file selections).
