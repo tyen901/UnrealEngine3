@@ -185,29 +185,7 @@ class UPackageFactory : public UFactory
 	UObject* FactoryCreateText( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn );
 };
 
-class UPolysFactory : public UFactory
-{
-	DECLARE_CLASS_INTRINSIC(UPolysFactory,UFactory,0,UnrealEd)
-	UPolysFactory();
-	/**
-	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
-	 * is initialized against its archetype, but before any objects of this class are created.
-	 */
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateText( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn );
-};
-
-class UModelFactory : public UFactory
-{
-	DECLARE_CLASS_INTRINSIC(UModelFactory,UFactory,0,UnrealEd)
-	UModelFactory();
-	/**
-	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
-	 * is initialized against its archetype, but before any objects of this class are created.
-	 */
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateText( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn );
-};
+#include "UnEdBrushFactories.h"
 
 class UStaticMeshFactory : public UFactory
 {

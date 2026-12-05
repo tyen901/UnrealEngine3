@@ -206,6 +206,7 @@
     <ClCompile Include="Src\UnEdExp.cpp" />
     <ClCompile Include="Src\UnEdExpTerrain.cpp" />
     <ClCompile Include="Src\UClassFactoryUC.cpp" />
+    <ClCompile Include="Src\UnEdBrushFactories.cpp" />
     <ClCompile Include="Src\UnEdFact.cpp" />
     <ClCompile Include="Src\UnEdFactMorph.cpp" />
     <ClCompile Include="Src\UnEdFactTerrain.cpp" />
@@ -426,6 +427,7 @@
     <ClInclude Include="Inc\EditorNames.h" />
     <ClInclude Include="Inc\ExportMeshUtils.h" />
     <ClInclude Include="Inc\Facade.h" />
+    <ClInclude Include="Inc\UnEdBrushFactories.h" />
     <ClInclude Include="Inc\Factories.h" />
     <ClInclude Include="Inc\FCallbackDeviceEditor.h" />
     <ClInclude Include="Inc\FEdObjectPropagator.h" />
