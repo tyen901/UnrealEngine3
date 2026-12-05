@@ -4,6 +4,7 @@
 =============================================================================*/
 
 #include "RetailEditorFrame.h"
+#include "../../../../Src/Editor/Inc/ActorXAnimationReader.h"
 #include "AnimSetViewer.h"
 #include "DlgGenericComboEntry.h"
 #include "DlgGenericStringEntry.h"
@@ -208,7 +209,7 @@ void WxAnimSetViewer::OnImportPSA()
 		TEXT("ActorX animation (*.psa)|*.psa"), wxFD_OPEN | wxFD_FILE_MUST_EXIST);
 	if (Dialog.ShowModal() == wxID_OK)
 	{
-		UEditorEngine::ImportPSAIntoAnimSet(SelectedAnimSet, Dialog.GetPath().c_str(), SelectedSkelMesh);
+		UE3::RetailEditor::ImportPSAIntoAnimSet(SelectedAnimSet, Dialog.GetPath().c_str(), SelectedSkelMesh);
 		SetSelectedAnimSet(SelectedAnimSet);
 	}
 }

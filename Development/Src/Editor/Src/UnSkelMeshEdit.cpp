@@ -9,6 +9,7 @@
 #include "UnSkeletalMesh.h"
 #include "EngineAnimClasses.h"
 #include "../../UnrealEd/Inc/SkelImport.h"
+#include "../Inc/ActorXAnimationReader.h"
 #include <cstring>
 
 namespace
@@ -57,7 +58,7 @@ namespace
 	}
 }
 
-void UEditorEngine::ImportPSAIntoAnimSet(UAnimSet* AnimSet, const TCHAR* Filename, USkeletalMesh* FillInMesh,
+void UE3::RetailEditor::ImportPSAIntoAnimSet(UAnimSet* AnimSet, const TCHAR* Filename, USkeletalMesh* FillInMesh,
 	UBOOL bSilence)
 {
 	FArchive* File = GFileManager->CreateFileReader(Filename, 0, GLog);

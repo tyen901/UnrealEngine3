@@ -298,7 +298,7 @@ WxAnimSetViewer::WxAnimSetViewer(wxWindow* Parent, wxWindowID Id, USkeletalMesh*
 	}
 	SetSelectedMesh(Mesh);
 	SetSelectedAnimSet(AnimSet);
-	SetSelectedMorphSet(MorphSet ? MorphSet : (Mesh && Mesh->PreviewMorphSets.Num() ? Mesh->PreviewMorphSets(0) : NULL));
+	SetSelectedMorphSet(MorphSet);
 	GCallbackEvent->Register(CALLBACK_ObjectPropertyChanged, this);
 }
 
