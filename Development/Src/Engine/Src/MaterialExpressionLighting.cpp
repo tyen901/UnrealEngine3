@@ -308,6 +308,33 @@ INT UMaterialExpressionTransform::Compile(FMaterialCompiler* Compiler, INT Outpu
 #endif
 }
 
+#if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UMaterialExpressionTransformPosition);
+
+static_assert(sizeof(UMaterialExpressionTransformPosition) == 0x78);
+static_assert(__builtin_offsetof(UMaterialExpressionTransformPosition, Input) == 0x58);
+static_assert(__builtin_offsetof(UMaterialExpressionTransformPosition, TransformType) == 0x74);
+
+INT UMaterialExpressionTransformPosition::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Input.Expression)
+	{
+		return Compiler->Errorf(TEXT("Missing Transform Position input vector"));
+	}
+	return Compiler->TransformPosition(TransformType, Input.Compile(Compiler));
+}
+
+FString UMaterialExpressionTransformPosition::GetCaption() const
+{
+	return TEXT("Position Transform");
+}
+
+void UMaterialExpressionTransformPosition::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
+{
+	ReplaceExpressionInput(Input, OldExpression, NewExpression);
+}
+#endif
+
 FString UMaterialExpressionTransform::GetCaption() const
 {
 	return TEXT("Vector Transform");

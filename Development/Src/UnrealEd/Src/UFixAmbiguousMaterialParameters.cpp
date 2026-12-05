@@ -329,7 +329,11 @@ public:
 	{
 		return INDEX_NONE;
 	}
+#if UE3_RETAIL_TD
+	virtual INT TransformPosition(BYTE DestCoordType, INT A)
+#else
 	virtual INT TransformPosition(BYTE SourceCoordType,BYTE DestCoordType,INT A)
+#endif
 	{
 		return INDEX_NONE;
 	}

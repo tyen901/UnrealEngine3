@@ -18,6 +18,11 @@ IMPLEMENT_CLASS(UMaterialExpressionSceneTexture);
 IMPLEMENT_CLASS(UMaterialExpressionScreenPosition);
 
 #if UE3_RETAIL_TD
+IMPLEMENT_CLASS(UMaterialExpressionDepthBiasBlend);
+
+static_assert(sizeof(UMaterialExpressionDepthBiasBlend) == 0x9c);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasBlend, BiasScale) == 0x7c);
+static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasBlend, Bias) == 0x80);
 static_assert(sizeof(UMaterialExpressionDepthBiasedAlpha) == 0x98);
 static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedAlpha, BiasScale) == 0x5c);
 static_assert(__builtin_offsetof(UMaterialExpressionDepthBiasedAlpha, Alpha) == 0x60);
@@ -62,6 +67,65 @@ void AddSceneColorOutputs(TArray<FExpressionOutput>& OutOutputs)
 }
 #endif
 }
+
+#if UE3_RETAIL_TD
+INT UMaterialExpressionDepthBiasBlend::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
+{
+	if (!Texture)
+	{
+		return Desc.Len() ? Compiler->Errorf(TEXT("%s> Missing input texture"), *Desc)
+			: Compiler->Errorf(TEXT("TextureSample> Missing input texture"));
+	}
+
+	const INT TextureCode = Compiler->Texture(Texture);
+	const INT UVs = Coordinates.Expression ? Coordinates.Compile(Compiler) : Compiler->TextureCoordinate(0, FALSE, FALSE);
+	const INT Sample = Compiler->TextureSample(TextureCode, UVs);
+	const FLOAT* Min = Texture->UnpackMin;
+	const FLOAT* Max = Texture->UnpackMax;
+	const INT UnpackRange = Compiler->Constant4(Max[0] - Min[0], Max[1] - Min[1], Max[2] - Min[2], Max[3] - Min[3]);
+	const INT UnpackBase = Compiler->Constant4(Min[0], Min[1], Min[2], Min[3]);
+	const INT SourceColor = Compiler->Add(Compiler->Mul(Sample, UnpackRange), UnpackBase);
+	const INT DestColor = Compiler->DestColor();
+	const INT SourceDepth = Compiler->PixelDepth(bNormalize);
+	const INT DestDepth = Compiler->DestDepth(bNormalize);
+
+	const INT Zero = Compiler->Constant(0.0f);
+	const INT One = Compiler->Constant(1.0f);
+	const INT InverseBias = Bias.Expression ? Compiler->Sub(One, Bias.Compile(Compiler)) : One;
+	const INT Scale = Compiler->Constant(BiasScale);
+	const INT ScaledBias = Compiler->Mul(InverseBias, Scale);
+	const INT BiasedDestDepth = Compiler->Sub(DestDepth, ScaledBias);
+	const INT DepthDifference = Compiler->Sub(DestDepth, SourceDepth);
+	const INT Weight = Compiler->Clamp(Compiler->Div(DepthDifference, ScaledBias), Zero, One);
+	const INT BlendedColor = Compiler->Lerp(DestColor, SourceColor, Weight);
+	const INT DestSide = Compiler->If(DestDepth, SourceDepth, BlendedColor, BlendedColor, DestColor);
+	return Compiler->If(SourceDepth, BiasedDestDepth, DestSide, DestSide, SourceColor);
+}
+
+void UMaterialExpressionDepthBiasBlend::GetOutputs(TArray<FExpressionOutput>& OutOutputs) const
+{
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 1, 1, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 1, 0, 0, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 0, 1, 0, 0));
+	OutOutputs.AddItem(FExpressionOutput(1, 0, 0, 1, 0));
+}
+
+INT UMaterialExpressionDepthBiasBlend::GetWidth() const
+{
+	return ME_STD_THUMBNAIL_SZ + ME_STD_BORDER * 2;
+}
+
+FString UMaterialExpressionDepthBiasBlend::GetCaption() const
+{
+	return TEXT("DepthBiasBlend");
+}
+
+void UMaterialExpressionDepthBiasBlend::SwapReferenceTo(UMaterialExpression* OldExpression, UMaterialExpression* NewExpression)
+{
+	Super::SwapReferenceTo(OldExpression, NewExpression);
+	SwapSceneInput(Bias, OldExpression, NewExpression);
+}
+#endif
 
 INT UMaterialExpressionDepthBiasedAlpha::Compile(FMaterialCompiler* Compiler, INT OutputIndex)
 {

@@ -130,7 +130,11 @@ struct FLightmassMaterialCompiler : public FProxyMaterialCompiler
 	 *	@param	CoordType - type of transform to apply. see EMaterialExpressionTransformPosition 
 	 *	@param	A - index for input vector parameter's code
 	 */
+#if UE3_RETAIL_TD
+	virtual INT TransformPosition(BYTE DestCoordType, INT A)
+#else
 	virtual INT TransformPosition(BYTE SourceCoordType,BYTE DestCoordType,INT A)
+#endif
 	{
 		debugfSlow(TEXT("Lightmass material compiler has encountered TransformPosition... Passing thru source vector untouched."));
 		return A;

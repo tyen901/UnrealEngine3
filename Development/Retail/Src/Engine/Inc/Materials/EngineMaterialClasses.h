@@ -136,15 +136,6 @@ enum EMaterialPositionTransform
 };
 #define FOREACH_ENUM_EMATERIALPOSITIONTRANSFORM(op) \
     op(TRANSFORMPOS_World) 
-enum EMaterialPositionTransformSource
-{
-    TRANSFORMPOSSOURCE_Local=0,
-    TRANSFORMPOSSOURCE_PostProjection=1,
-    TRANSFORMPOSSOURCE_MAX  =2,
-};
-#define FOREACH_ENUM_EMATERIALPOSITIONTRANSFORMSOURCE(op) \
-    op(TRANSFORMPOSSOURCE_Local) \
-    op(TRANSFORMPOSSOURCE_PostProjection) 
 enum EMaterialUsage
 {
     MATUSAGE_SkeletalMesh   =0,
@@ -2545,6 +2536,7 @@ public:
 	 *	@return	INT			The compiled code index
 	 */	
 	virtual INT Compile(FMaterialCompiler* Compiler, INT OutputIndex);
+	virtual void GetOutputs(TArray<FExpressionOutput>& OutOutputs) const;
 
 	/**
 	 */	
@@ -2863,7 +2855,6 @@ class UMaterialExpressionTransformPosition : public UMaterialExpression
 public:
     //## BEGIN PROPS MaterialExpressionTransformPosition
     FExpressionInput Input;
-    BYTE TransformSourceType;
     BYTE TransformType;
     SCRIPT_ALIGN;
     //## END PROPS MaterialExpressionTransformPosition

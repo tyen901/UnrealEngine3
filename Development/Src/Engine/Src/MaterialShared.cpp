@@ -6331,6 +6331,30 @@ protected:
 #endif
 	}
 
+#if UE3_RETAIL_TD
+	INT TransformPosition(BYTE DestCoordType, INT A) override
+	{
+		if (A == INDEX_NONE)
+		{
+			return INDEX_NONE;
+		}
+
+		const EMaterialValueType InputType = GetParameterType(A);
+		const INT NumInputComponents = GetNumComponents(InputType);
+		if (NumInputComponents < 3)
+		{
+			return Errorf(TEXT("Input must be a float4 (%s: %s)"), GetParameterCode(A), DescribeType(InputType));
+		}
+		if (NumInputComponents < 4)
+		{
+			return Errorf(TEXT("Input must be a float4, append 1 to the vector (%s: %s)"),
+				GetParameterCode(A), DescribeType(InputType));
+		}
+
+		const TCHAR* Code = DestCoordType == TRANSFORMPOS_World ? TEXT("MulMatrix(InvViewProjectionMatrix, %s)") : TEXT("");
+		return AddCodeChunk(MCT_Float4, 0, GetTextureDependencyLength(A), Code, *CoerceParameter(A, MCT_Float4));
+	}
+#else
 	/**
 	* Generate shader code for transforming a position
 	*
@@ -6417,6 +6441,7 @@ protected:
 		}
 		return Result; 
 	}
+#endif
 
 	INT LensFlareIntesity()
 	{

@@ -454,7 +454,11 @@ struct FMaterialCompiler
 	virtual INT ComponentMask(INT Vector,UBOOL R,UBOOL G,UBOOL B,UBOOL A) = 0;
 	virtual INT AppendVector(INT A,INT B) = 0;
 	virtual INT TransformVector(BYTE SourceCoordType,BYTE DestCoordType,INT A) = 0;
+#if UE3_RETAIL_TD
+	virtual INT TransformPosition(BYTE DestCoordType, INT A) = 0;
+#else
 	virtual INT TransformPosition(BYTE SourceCoordType,BYTE DestCoordType,INT A) = 0;
+#endif
 
 	virtual INT LensFlareIntesity() = 0;
 	virtual INT LensFlareOcclusion() = 0;
@@ -591,7 +595,11 @@ struct FProxyMaterialCompiler: FMaterialCompiler
 	virtual INT ComponentMask(INT Vector,UBOOL R,UBOOL G,UBOOL B,UBOOL A) { return Compiler->ComponentMask(Vector,R,G,B,A); }
 	virtual INT AppendVector(INT A,INT B) { return Compiler->AppendVector(A,B); }
 	virtual INT TransformVector(BYTE SourceCoordType,BYTE DestCoordType,INT A) { return Compiler->TransformVector(SourceCoordType,DestCoordType,A); }
+#if UE3_RETAIL_TD
+	virtual INT TransformPosition(BYTE DestCoordType, INT A) { return Compiler->TransformPosition(DestCoordType, A); }
+#else
 	virtual INT TransformPosition(BYTE SourceCoordType,BYTE DestCoordType,INT A) { return Compiler->TransformPosition(SourceCoordType,DestCoordType,A); }
+#endif
 
 	virtual INT DynamicParameter() { return Compiler->DynamicParameter(); }
 	virtual INT LightmapUVs() { return Compiler->LightmapUVs(); }
