@@ -5,12 +5,13 @@
 #if UE3_RETAIL_TD
 #include "Engine.h"
 #include "EngineSequenceClassesProfile.h"
+#include "EngineMaterialClasses.h"
 #else
 #include "UnrealEd.h"
 #endif
 #include "UnLinkedObjDrawUtils.h"
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 namespace
 {
 constexpr INT FrameHandleSize = 16;

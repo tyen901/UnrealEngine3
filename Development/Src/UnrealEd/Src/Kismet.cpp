@@ -742,11 +742,13 @@ UBOOL WxKismet::ClickOnConnector(UObject* InObj, INT InConnType, INT InConnIndex
 
 void WxKismet::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 {
+#if !UE3_RETAIL_TD
 	// Make sure realtime display is enabled (e.g. it is disabled automatically when launching the game)
 	if (GKismetRealtimeDebugging != LinkedObjVC->IsRealtime())
 	{
 		LinkedObjVC->SetRealtime(GKismetRealtimeDebugging);
 	}
+#endif
 	WxLinkedObjEd::DrawObjects( Viewport, Canvas );
 
 	// Draw valid region.
@@ -782,6 +784,7 @@ void WxKismet::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 		Sequence->DrawSequence(Canvas, SelectedSeqObjs, MouseOverSeqObj, LinkedObjVC->MouseOverConnType, MouseOverIndex, appSeconds() - LinkedObjVC->MouseOverTime);
 	}
 
+#if !UE3_RETAIL_TD
 	if( GKismetRealtimeDebugging && GEditor->PlayWorld )
 	{
 		// Draw a box with some universal debugging info
@@ -795,6 +798,7 @@ void WxKismet::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 		}
 		Canvas->PopTransform();
 	}
+#endif
 }
 
 void WxKismet::UpdatePropertyWindow()

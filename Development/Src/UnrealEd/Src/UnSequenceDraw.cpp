@@ -3,9 +3,15 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "Engine.h"
+#include "EngineSequenceClassesProfile.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnLinkedObjDrawUtils.h"
 
+#if !UE3_RETAIL_TD
 #define LO_CIRCLE_SIDES			16
 #define DEBUG_ACTIVE_BORDER_WIDTH 2
 
@@ -22,6 +28,7 @@ static const FLOAT	DebugColorFadeEndTime(10.0f);
 static const FColor KismetDeprecatedBGColor(200,0,0);
 
 extern UBOOL GKismetRealtimeDebugging;
+#endif
 
 //-----------------------------------------------------------------------------
 //	USequence
@@ -67,8 +74,10 @@ void USequence::DrawSequence(FCanvas* Canvas, TArray<USequenceObject*>& Selected
 		SequenceObjects(i)->DrawVariableLinks(Canvas, SelectedSeqObjs, MouseOverSeqObj, MouseOverConnType, MouseOverConnIndex);
 	}
 
-	// draw final layer, for variables etc
+	// Draw variables and other foreground objects last.
+#if !UE3_RETAIL_TD
 	if (!GKismetRealtimeDebugging)
+#endif
 	{
 		for(INT i=0; i<SequenceObjects.Num(); i++)
 		{
@@ -80,6 +89,7 @@ void USequence::DrawSequence(FCanvas* Canvas, TArray<USequenceObject*>& Selected
 			}
 		}
 	}
+#if !UE3_RETAIL_TD
 	else
 	{
 		// draw non-sequence op objects first
@@ -112,8 +122,10 @@ void USequence::DrawSequence(FCanvas* Canvas, TArray<USequenceObject*>& Selected
 			}
 		}
 	}
+#endif
 }
 
+#if !UE3_RETAIL_TD
 //-----------------------------------------------------------------------------
 //	USequenceObject
 //-----------------------------------------------------------------------------
@@ -555,7 +567,8 @@ void USequenceOp::MakeLinkedObjDrawInfo(FLinkedObjDrawInfo& ObjInfo, INT MouseOv
 	ObjInfo.bPendingOutputConnectorRecalc = bPendingOutputConnectorRecalc;
 }
 
-/** Utility for converting the 'visible' index of a connector to its actual connector index. */
+#endif
+
 INT USequenceOp::VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex)
 {
 	INT CurrentVisIndex = -1;
@@ -624,6 +637,7 @@ INT USequenceOp::VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex)
 	return 0;
 }
 
+#if !UE3_RETAIL_TD
 void USequenceOp::GetRealtimeComments(TArray<FString> &OutComments)
 {
 	OutComments.AddItem(FString::Printf(TEXT("Activation count : %d"), ActivateCount));
@@ -1930,4 +1944,5 @@ void USeqAct_Gate::GetRealtimeComments(TArray<FString> &OutComments)
 
 	Super::GetRealtimeComments(OutComments);
 }
+#endif
 #endif

@@ -371,12 +371,12 @@ public:
     //## END PROPS SequenceFrame
 
     DECLARE_CLASS(USequenceFrame,USequenceObject,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	/** Draws the box part of the comment (including handle) */
 	void DrawFrameBox(FCanvas* Canvas, UBOOL bSelected);
 
 	// SequenceObject interface
-	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
+	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
 #endif
 };
 
@@ -387,8 +387,8 @@ public:
     //## END PROPS SequenceFrameWrapped
 
     DECLARE_CLASS(USequenceFrameWrapped,USequenceFrame,0,Engine)
-#if WITH_EDITOR
-	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
+#if WITH_EDITOR || UE3_RETAIL_TD
+	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
 #endif
 };
 
@@ -849,6 +849,10 @@ public:
 	/** Called after the object is loaded */
 	virtual void PostLoad();
 
+#if WITH_EDITOR || UE3_RETAIL_TD
+	INT VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex);
+#endif
+
 #if WITH_EDITOR
 	virtual FColor		GetConnectionColor( INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex );
 	/** 
@@ -857,7 +861,6 @@ public:
 	void SetPendingConnectorRecalc();
 	
 	void MakeLinkedObjDrawInfo(struct FLinkedObjDrawInfo& ObjInfo, INT MouseOverConnType = -1, INT MouseOverConnIndex = INDEX_NONE);
-	INT VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex);
 
 	// Gives op a chance to add realtime debugging information (when enabled)
 	virtual void GetRealtimeComments(TArray<FString> &OutComments);
@@ -1233,8 +1236,8 @@ public:
 	/** called when the level that contains this sequence object is being removed/unloaded */
 	virtual void CleanUp();
 
-#if WITH_EDITOR
-	/** Draws the this sequence. */
+#if WITH_EDITOR || UE3_RETAIL_TD
+	/** Draws this sequence in Kismet. */
 	virtual void DrawSequence(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
 #endif
 	

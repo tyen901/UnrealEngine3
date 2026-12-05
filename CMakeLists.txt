@@ -1078,6 +1078,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/AnimSetViewerPreview.cpp"
         "${stock_ue3}/UnrealEd/Src/PostProcessEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/UnLinkedObjEditor.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnSequenceDraw.cpp"
         "${stock_ue3}/UnrealEd/Src/UnSequenceFrameDraw.cpp"
         "${stock_ue3}/UnrealEd/Src/DockingParent.cpp"
         "${stock_ue3}/UnrealEd/Src/MouseDeltaTracker.cpp"
