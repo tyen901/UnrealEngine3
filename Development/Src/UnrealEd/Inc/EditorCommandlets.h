@@ -8,6 +8,12 @@
 
 #include "AnalyzeScriptCommandlet.h"
 
+#if UE3_RETAIL_TD
+#define UE3_EDITOR_UTILITY_PACKAGE Editor
+#else
+#define UE3_EDITOR_UTILITY_PACKAGE UnrealEd
+#endif
+
 BEGIN_COMMANDLET(AnalyzeContent,UnrealEd)
 	void StaticInitialize();
 END_COMMANDLET
@@ -494,7 +500,7 @@ BEGIN_CHILD_COMMANDLET(ChangePrefabSequenceClass, ResavePackages, UnrealEd)
 
 END_CHILD_COMMANDLET
 
-BEGIN_COMMANDLET(ScaleAudioVolume,UnrealEd)
+BEGIN_COMMANDLET(ScaleAudioVolume,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 /** Forward declaration of config cache class... */
@@ -1526,7 +1532,7 @@ BEGIN_COMMANDLET(DumpShaders, UnrealEd)
 	TArray<EShaderPlatform> ShaderPlatforms;
 END_COMMANDLET
 
-BEGIN_COMMANDLET(TestCompression,UnrealEd)
+BEGIN_COMMANDLET(TestCompression,UE3_EDITOR_UTILITY_PACKAGE)
 	/**
 	 * Run a compression/decompress test with the given package and compression options
 	 *
@@ -1538,7 +1544,7 @@ BEGIN_COMMANDLET(TestCompression,UnrealEd)
 	void RunTest(const FFilename& PackageName, ECompressionFlags Flags, DWORD& UncompressedSize, DWORD& CompressedSize);
 END_COMMANDLET
 
-BEGIN_COMMANDLET(StripSource,UnrealEd)
+BEGIN_COMMANDLET(StripSource,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(MergePackages,UnrealEd)
@@ -1695,7 +1701,7 @@ END_COMMANDLET
 BEGIN_COMMANDLET(ExamineOuters,UnrealEd)
 END_COMMANDLET
 
-BEGIN_COMMANDLET(ListCorruptedComponents,UnrealEd)
+BEGIN_COMMANDLET(ListCorruptedComponents,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(FindSoundCuesWithMissingGroups,UnrealEd)
@@ -1739,7 +1745,7 @@ END_COMMANDLET
 
 
 /** lists all content referenced in the default properties of script classes */
-BEGIN_COMMANDLET(ListScriptReferencedContent,UnrealEd)
+BEGIN_COMMANDLET(ListScriptReferencedContent,UE3_EDITOR_UTILITY_PACKAGE)
 	/** processes a value found by ListReferencedContent(), possibly recursing for inline objects
 	 * @param Value the object to be processed
 	 * @param Property the property where Value was found (for a dynamic array, this is the Inner property)
@@ -1759,7 +1765,7 @@ END_COMMANDLET
 BEGIN_COMMANDLET(FixAmbiguousMaterialParameters,UnrealEd)
 END_COMMANDLET
 
-BEGIN_COMMANDLET(TestWordWrap,UnrealEd)
+BEGIN_COMMANDLET(TestWordWrap,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(SetMaterialUsage,UnrealEd)
@@ -1768,7 +1774,7 @@ END_COMMANDLET
 BEGIN_COMMANDLET(SetPackageFlags,UnrealEd)
 END_COMMANDLET
 
-BEGIN_COMMANDLET(PIEToNormal,UnrealEd)
+BEGIN_COMMANDLET(PIEToNormal,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(UT3MapStats,UnrealEd)
@@ -1911,7 +1917,7 @@ END_COMMANDLET
 BEGIN_COMMANDLET(PerformTerrainMaterialDump,UnrealEd)
 END_COMMANDLET
 
-BEGIN_COMMANDLET(ListLoopingEmitters,UnrealEd)
+BEGIN_COMMANDLET(ListLoopingEmitters,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(SoundClassInfo,UnrealEd)
@@ -2061,10 +2067,10 @@ BEGIN_COMMANDLET(ContentComparison,UnrealEd)
 END_COMMANDLET
 
 
-BEGIN_COMMANDLET(ListPSysFixedBoundSetting,UnrealEd)
+BEGIN_COMMANDLET(ListPSysFixedBoundSetting,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
-BEGIN_COMMANDLET(ListEmittersUsingModule,UnrealEd)
+BEGIN_COMMANDLET(ListEmittersUsingModule,UE3_EDITOR_UTILITY_PACKAGE)
 END_COMMANDLET
 
 BEGIN_COMMANDLET(ReplaceActor,UnrealEd)
@@ -4220,5 +4226,7 @@ END_COMMANDLET
 
 BEGIN_COMMANDLET(ReplaceMaterial,UnrealEd)
 END_COMMANDLET
+
+#undef UE3_EDITOR_UTILITY_PACKAGE
 
 #endif

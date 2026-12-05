@@ -4,7 +4,14 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../Inc/Editor.h"
+
+static_assert(sizeof(UStripSourceCommandlet) == 0x7c);
+#else
 #include "UnrealEd.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	UStripSourceCommandlet
@@ -58,7 +65,9 @@ INT UStripSourceCommandlet::Main( const FString& Params )
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	Package->PackageFlags |= PKG_StrippedSource;
+#endif
 
 	warnf(TEXT(""));
 	warnf(TEXT("Saving %s..."), *FullPackageName );
@@ -69,3 +78,9 @@ INT UStripSourceCommandlet::Main( const FString& Params )
 }
 IMPLEMENT_CLASS(UStripSourceCommandlet)
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEditor
+{
+UClass* StaticClassStripSourceCommandlet() { return UStripSourceCommandlet::StaticClass(); }
+}
+#endif
