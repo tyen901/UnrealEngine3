@@ -3,9 +3,14 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.esc.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
+#endif
+
 #pragma pack( push, 8 )
-#if UE3_GENERIC_EDITOR
+#if UE3_RETAIL_TD || UE3_GENERIC_EDITOR
 #include <ConvexDecomposition.h>
 #else
 #include "..\..\..\External\ConvexDecomposition\ConvexDecomposition\ConvexDecomposition.h"
@@ -13,6 +18,7 @@
 #pragma pack( pop )
 #include "ConvexDecompTool.h"
 
+#if !UE3_RETAIL_TD
 // Link in the util library
 #ifdef _DEBUG
 #if _WIN64
@@ -27,8 +33,31 @@
 	#pragma comment(lib, "ConvexDecomposition.lib")
 #endif
 #endif
+#endif
 
 using namespace ConvexDecomposition;
+
+namespace
+{
+#if UE3_RETAIL_TD
+constexpr INT DepthSliderId = 0x3b70;
+constexpr INT MaxVerticesSliderId = 0x3b71;
+constexpr INT SplitsSliderId = 0x3b72;
+constexpr INT ResetOptionsId = 0x1866;
+constexpr INT NewVolumeId = 0x18e8;
+#else
+constexpr INT DepthSliderId = ID_DECOMP_DEPTHSLIDER;
+constexpr INT MaxVerticesSliderId = ID_DECOMP_SPLITSLIDER;
+constexpr INT SplitsSliderId = ID_DECOMP_COMBINESLIDER;
+constexpr INT ResetOptionsId = IDM_DEFAULT;
+constexpr INT NewVolumeId = IDM_NewVolume;
+#endif
+
+constexpr INT DefaultDepth = 4;
+constexpr INT DefaultMaxVertices = 12;
+constexpr INT DefaultSplits = 16;
+constexpr INT MaxSplits = 40;
+}
 
 /** Class for implementing result interface. Will take results and use them to fill in the passed in FKAggregateGeom. */
 class FDecompResultInterface : public ConvexDecompInterface
@@ -103,8 +132,8 @@ void DecomposeMeshToHulls(FKAggregateGeom* OutGeom, const TArray<FVector>& InVer
 BEGIN_EVENT_TABLE( WxConvexDecompOptions, wxDialog )
 	EVT_BUTTON( wxID_APPLY, WxConvexDecompOptions::OnApply )
 	EVT_BUTTON( wxID_CLOSE, WxConvexDecompOptions::OnPressClose )
-	EVT_BUTTON( IDM_DEFAULT, WxConvexDecompOptions::OnDefaults )
-	EVT_BUTTON( IDM_NewVolume, WxConvexDecompOptions::OnNewVolume )
+	EVT_BUTTON( ResetOptionsId, WxConvexDecompOptions::OnDefaults )
+	EVT_BUTTON( NewVolumeId, WxConvexDecompOptions::OnNewVolume )
 	EVT_CLOSE( WxConvexDecompOptions::OnClose )
 END_EVENT_TABLE()
 
@@ -126,19 +155,19 @@ WxConvexDecompOptions::WxConvexDecompOptions( FConvexDecompOptionHook* InHook, w
 			wxStaticText* DepthText = new wxStaticText( this, wxID_STATIC, *LocalizeUnrealEd("Depth"), wxDefaultPosition, wxDefaultSize, 0 );
 			SliderGrid->Add(DepthText, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE, 5);
 
-			DepthSlider = new wxSlider( this, ID_DECOMP_DEPTHSLIDER, 4, 1, 7, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
+			DepthSlider = new wxSlider( this, DepthSliderId, DefaultDepth, 1, 7, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
 			SliderGrid->Add(DepthSlider, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 			wxStaticText* VertsText = new wxStaticText( this, wxID_STATIC, *LocalizeUnrealEd("MaxHullVerts"), wxDefaultPosition, wxDefaultSize, 0 );
 			SliderGrid->Add(VertsText, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE, 5);
 
-			MaxVertSlider = new wxSlider( this, ID_DECOMP_SPLITSLIDER, 12, 6, 32, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
+			MaxVertSlider = new wxSlider( this, MaxVerticesSliderId, DefaultMaxVertices, 6, 32, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
 			SliderGrid->Add(MaxVertSlider, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
 			wxStaticText* SplitText = new wxStaticText( this, wxID_STATIC, *LocalizeUnrealEd("AllowSplits"), wxDefaultPosition, wxDefaultSize, 0 );
 			SliderGrid->Add(SplitText, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE, 5);
 
-			SplitSlider = new wxSlider( this, ID_DECOMP_COMBINESLIDER, 16, 0, 40, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
+			SplitSlider = new wxSlider( this, SplitsSliderId, DefaultSplits, 0, MaxSplits, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL|wxSL_LABELS );
 			SliderGrid->Add(SplitSlider, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 		}
 		TopHSizer->Add(SliderGrid, 1, wxGROW|wxALL, 5);
@@ -152,12 +181,12 @@ WxConvexDecompOptions::WxConvexDecompOptions( FConvexDecompOptionHook* InHook, w
 			CloseButton = new wxButton( this, wxID_CLOSE, *LocalizeUnrealEd("Close"), wxDefaultPosition, wxDefaultSize, 0 );
 			ButtonBoxSizer->Add(CloseButton, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
-			DefaultsButton = new wxButton( this, IDM_DEFAULT, *LocalizeUnrealEd("Defaults"), wxDefaultPosition, wxDefaultSize, 0 );
+			DefaultsButton = new wxButton( this, ResetOptionsId, *LocalizeUnrealEd("Defaults"), wxDefaultPosition, wxDefaultSize, 0 );
 			ButtonBoxSizer->Add(DefaultsButton, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 
 			if( bShowNewVolumeButton )
 			{
-				NewVolumeButton = new wxButton( this, IDM_NewVolume, *LocalizeUnrealEd("NewVolume"), wxDefaultPosition, wxDefaultSize, 0 );
+				NewVolumeButton = new wxButton( this, NewVolumeId, *LocalizeUnrealEd("NewVolume"), wxDefaultPosition, wxDefaultSize, 0 );
 				ButtonBoxSizer->Add(NewVolumeButton, 0, wxALIGN_CENTER_HORIZONTAL|wxALL, 5);
 			}
 		}
@@ -173,7 +202,11 @@ void WxConvexDecompOptions::OnApply(wxCommandEvent& In)
 	{
 		INT Depth = DepthSlider->GetValue();
 		INT MaxVerts = MaxVertSlider->GetValue();
-		FLOAT Combine = ((FLOAT)(40 - SplitSlider->GetValue()))/100.f;
+#if UE3_RETAIL_TD
+		const FLOAT Combine = (MaxSplits - SplitSlider->GetValue()) * 0.01f;
+#else
+		const FLOAT Combine = (MaxSplits - SplitSlider->GetValue()) / 100.f;
+#endif
 
 		Hook->DoDecomp(Depth, MaxVerts, Combine);
 	}
@@ -201,9 +234,9 @@ void WxConvexDecompOptions::OnPressClose( wxCommandEvent& In )
 /** Set controls to their default values. */
 void WxConvexDecompOptions::OnDefaults(wxCommandEvent& In)
 {
-	DepthSlider->SetValue( 4 );
-	MaxVertSlider->SetValue( 12 );
-	SplitSlider->SetValue( 16 );
+	DepthSlider->SetValue( DefaultDepth );
+	MaxVertSlider->SetValue( DefaultMaxVertices );
+	SplitSlider->SetValue( DefaultSplits );
 }
 
 /** Tell the hook that we want to start a new volume */

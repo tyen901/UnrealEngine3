@@ -159,6 +159,7 @@ void FUnrealEdUtils::DrawWidget(const FSceneView* View,FPrimitiveDrawInterface* 
 
 #if !UE3_RETAIL_TD
 #include "WindowLocalization.inl"
+#endif
 
 /*-----------------------------------------------------------------------------
 	FTrackPopupMenu.
@@ -182,12 +183,15 @@ void FTrackPopupMenu::Show( INT InX, INT InY )
 		pt = Window->ScreenToClient( wxGetMousePosition() );
 	}
 
+#if !UE3_RETAIL_TD
 	// Prevent context menu from locking cursor within bounds of the window
 	ClipCursor(NULL);
+#endif
 
 	Window->PopupMenu( Menu, pt );
 }
 
+#if !UE3_RETAIL_TD
 /** Util to find currently loaded fractured versions of a particular StaticMesh. */
 TArray<UFracturedStaticMesh*> FindFracturedVersionsOfMesh(UStaticMesh* InMesh)
 {

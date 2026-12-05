@@ -344,8 +344,8 @@ class WxTreeCtrl : public wxTreeCtrl
 public:
 	/** Default constructor for use in two-stage dynamic window creation */
 	WxTreeCtrl() :
-	  ContextMenu(NULL),
-	  bInSetFocus(FALSE)
+	  bInSetFocus(FALSE),
+	  ContextMenu(NULL)
 	{
 	}
 
@@ -396,7 +396,9 @@ public:
 	 */
 	virtual void RestoreSelectionExpansionState();
 
+#if !UE3_RETAIL_TD
 	void OnShowContextMenu( wxTreeEvent& Event );
+#endif
 
 protected:
 
@@ -421,6 +423,11 @@ protected:
 	 * @param	ItemData	the data associated with the item that the user right-clicked on
 	 */
 	virtual void ShowPopupMenu( class WxTreeObjectWrapper* ItemData );
+
+#if UE3_RETAIL_TD
+	virtual void OnRightButtonDownCallback( wxMouseEvent& Event );
+	DECLARE_EVENT_TABLE()
+#endif
 
 	/** Context menu associated with this tree control, displayed when the user right clicks on a tree control item. */
 	wxMenu* ContextMenu;

@@ -1038,6 +1038,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
 
     add_subdirectory(Development/External/wxWidgets)
+    add_subdirectory(Development/External/ConvexDecomposition)
     add_library(RetailUnrealEdDesktop STATIC
         "${stock_ue3}/Engine/Src/SplashScreen.cpp"
         "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
@@ -1048,6 +1049,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/RetailUnrealEdApp.cpp"
         "${stock_ue3}/UnrealEd/Src/PropertyWindowManager.cpp"
         "${stock_ue3}/UnrealEd/Src/Controls.cpp"
+        "${stock_ue3}/UnrealEd/Src/Utils.cpp"
+        "${stock_ue3}/UnrealEd/Src/ConvexDecompTool.cpp"
         "${stock_ue3}/UnrealEd/Src/EdHook.cpp"
         "${stock_ue3}/UnrealEd/Src/Properties.cpp"
         "${stock_ue3}/UnrealEd/Src/UnUIEditorProperties.cpp"
@@ -1158,7 +1161,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     ue3_configure_retail_editor_library(RetailUnrealEdDesktop)
     set_property(SOURCE "${stock_ue3}/UnrealEd/Src/RetailEditorExec.cpp"
         APPEND PROPERTY INCLUDE_DIRECTORIES "${stock_ue3}/Editor/Inc")
-    target_link_libraries(RetailUnrealEdDesktop PUBLIC UE3::WxWidgets)
+    target_link_libraries(RetailUnrealEdDesktop
+        PUBLIC UE3::WxWidgets
+        PRIVATE UE3ConvexDecomposition)
     target_link_libraries(UE3RetailRuntime INTERFACE RetailUnrealEdDesktop)
     add_library(RetailFbxExport STATIC
         Development/External/ufbx-write/ufbx_write.c

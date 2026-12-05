@@ -7,8 +7,8 @@
 #include "RetailEditorResourceIds.h"
 #else
 #include "UnrealEd.h"
-#include <commctrl.h>
 #endif
+#include <commctrl.h>
 
 #include "Controls.h"
 #include "DlgSelectGroup.h"
@@ -423,21 +423,31 @@ void WxPkgGrpNameSbsCtrl::OnBrowse( wxCommandEvent& In )
 	}
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	WxTreeCtrl.
 -----------------------------------------------------------------------------*/
 
 IMPLEMENT_DYNAMIC_CLASS(WxTreeCtrl,wxTreeCtrl)
 
+#if UE3_RETAIL_TD
+BEGIN_EVENT_TABLE(WxTreeCtrl, wxWindow)
+	EVT_RIGHT_DOWN(WxTreeCtrl::OnRightButtonDownCallback)
+END_EVENT_TABLE()
+#endif
+
 WxTreeCtrl::WxTreeCtrl( wxWindow* InParent, wxWindowID InID, wxMenu* InMenu, LONG InStyle )
 :	wxTreeCtrl( InParent, InID, wxDefaultPosition, wxDefaultSize, InStyle ),
-ContextMenu( InMenu ),
-bInSetFocus(FALSE)
+bInSetFocus(FALSE),
+ContextMenu( InMenu )
 {
+#if !UE3_RETAIL_TD
 	Connect(
 		InID,												//	id
 		wxEVT_COMMAND_TREE_ITEM_MENU,						//	event type
 		wxTreeEventHandler(WxTreeCtrl::OnShowContextMenu));
+#endif
 }
 
 WxTreeCtrl::~WxTreeCtrl()
@@ -452,8 +462,9 @@ UBOOL WxTreeCtrl::Create( wxWindow* InParent, wxWindowID InID, wxMenu* InMenu, L
 {
 	ContextMenu = InMenu;
 
-	bool bResult = wxTreeCtrl::Create(InParent, InID,  wxDefaultPosition, wxDefaultSize, style);
+	bool bResult = wxTreeCtrl::Create(InParent, InID, wxDefaultPosition, wxDefaultSize, style);
 
+#if !UE3_RETAIL_TD
 	if ( ContextMenu != NULL )
 	{
 		Connect(
@@ -461,9 +472,9 @@ UBOOL WxTreeCtrl::Create( wxWindow* InParent, wxWindowID InID, wxMenu* InMenu, L
 			wxEVT_COMMAND_TREE_ITEM_MENU,					//	event type
 			wxTreeEventHandler(WxTreeCtrl::OnShowContextMenu));
 	}
+#endif
 
 	return bResult;
-
 }
 
 /**
@@ -476,8 +487,11 @@ UBOOL WxTreeCtrl::Create( wxWindow* InParent, wxWindowID InID, wxMenu* InMenu, L
 void WxTreeCtrl::SortChildren(const wxTreeItemId& item)
 {
     wxCHECK_RET( item.IsOk(), wxT("invalid tree item") );
-	// Just use the default sorting code
+#if UE3_RETAIL_TD
+	::SendMessageW(static_cast<HWND>(GetHandle()), TVM_SORTCHILDREN, FALSE, reinterpret_cast<LPARAM>(item.m_pItem));
+#else
 	TreeView_SortChildren(static_cast<HWND>(GetHandle()), item.m_pItem, 0);
+#endif
 }
 
 /**
@@ -505,6 +519,25 @@ void WxTreeCtrl::SetFocus(void)
 	bInSetFocus = FALSE;
 }
 
+#if UE3_RETAIL_TD
+void WxTreeCtrl::OnRightButtonDownCallback(wxMouseEvent& Event)
+{
+	const wxTreeItemId Item = HitTest(wxPoint(Event.GetX(), Event.GetY()));
+	if (Item.IsOk())
+	{
+		WxTreeObjectWrapper* ItemData = static_cast<WxTreeObjectWrapper*>(GetItemData(Item));
+		if (ItemData)
+		{
+			ShowPopupMenu(ItemData);
+			if (ContextMenu)
+			{
+				return;
+			}
+		}
+	}
+	Event.Skip();
+}
+#else
 void WxTreeCtrl::OnShowContextMenu( wxTreeEvent& Event )
 {
 	if ( ContextMenu != NULL )
@@ -517,6 +550,7 @@ void WxTreeCtrl::OnShowContextMenu( wxTreeEvent& Event )
 		tpm.Show(pt.x, pt.y);
 	}
 }
+#endif
 
 /**
  * Activates the context menu associated with this tree control.
@@ -527,8 +561,12 @@ void WxTreeCtrl::ShowPopupMenu( WxTreeObjectWrapper* ItemData )
 {
 	if ( ContextMenu != NULL )
 	{
-		FTrackPopupMenu tpm( this, ContextMenu );
-		tpm.Show();
+#if UE3_RETAIL_TD
+		FTrackPopupMenu Popup(GetParent(), ContextMenu);
+#else
+		FTrackPopupMenu Popup(this, ContextMenu);
+#endif
+		Popup.Show();
 	}
 }
 
@@ -668,6 +706,7 @@ void WxTreeCtrl::RestoreSelectionExpansionStateRecurse(wxTreeItemId& Item)
 
 
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 WxListView.
 -----------------------------------------------------------------------------*/
