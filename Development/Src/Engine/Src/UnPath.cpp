@@ -54,7 +54,7 @@ void ANavigationPoint::TogglePathRendering(UBOOL bShouldDrawPaths)
  * Removes paths from all navigation points in the world, and removes all
  * path markers from actors in the world.
  */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AScout::UndefinePaths()
 {
 	debugfSuppressed(NAME_DevPath,TEXT("Remove old reachspecs"));
@@ -76,7 +76,6 @@ void AScout::UndefinePaths()
 		ANavigationPoint *Nav = Cast<ANavigationPoint>(Actor);
 		if (Nav != NULL)
 		{
-			APylon* Pylon = Cast<APylon>(Actor);
 			if (!(Nav->GetClass()->ClassFlags & CLASS_Placeable))
 			{
 				/* delete any nodes which aren't placeable, because they were automatically generated,
@@ -146,6 +145,9 @@ void AScout::ReviewPaths()
 	GWarn->EndSlowTask();
 }
 
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 {
 	if (bNowPathBuilding)
@@ -153,8 +155,12 @@ void AActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 		// turn off collision - for non-static actors with bPathColliding false and blocking volumes with no player collision
 		if (!bDeleteMe)
 		{
-			if ( bBlockActors && bCollideActors &&
-				(!bStatic && !bPathColliding))
+			if (bBlockActors && bCollideActors &&
+				((!bStatic && !bPathColliding)
+#if UE3_RETAIL_TD
+					|| (HasSingleCollidingComponent() && !CollisionComponent->BlockNonZeroExtent)
+#endif
+				))
 			{
 				bPathTemp = TRUE;
 				SetCollision(FALSE, bBlockActors, bIgnoreEncroachers);
@@ -197,6 +203,9 @@ void AStaticMeshActor::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 
 void APathBlockingVolume::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 {
+#if UE3_RETAIL_TD
+	SetCollision(bNowPathBuilding, bBlockActors, bIgnoreEncroachers);
+#else
 	if ( bNowPathBuilding )
 	{
 		bPathTemp = TRUE;
@@ -209,24 +218,33 @@ void APathBlockingVolume::SetCollisionForPathBuilding(UBOOL bNowPathBuilding)
 		// turn OFF collision when not path building
 		SetCollision(FALSE, bBlockActors, bIgnoreEncroachers);		
 	}
+#endif
 }
 
 void AScout::SetPathCollision(UBOOL bEnabled)
 {
-	for( FActorIterator It; It; ++It )
+	for (FActorIterator It; It; ++It)
 	{
-		if( !FPathBuilder::IsBuildingPaths() || FPathBuilder::IsPtWithinPathBuildBounds(It->Location) )
+#if !UE3_RETAIL_TD
+		if (FPathBuilder::IsBuildingPaths() && !FPathBuilder::IsPtWithinPathBuildBounds(It->Location))
 		{
-			It->SetCollisionForPathBuilding(bEnabled);
+			continue;
 		}
+#endif
+		It->SetCollisionForPathBuilding(bEnabled);
 	}
 }
+#endif
 
+#if WITH_EDITOR && !UE3_RETAIL_TD
 INT AScout::PrunePathsForNav(ANavigationPoint* Nav)
 {
 	// default is just a pass through
 	return Nav->PrunePaths();
 }
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_TD
 
 void AScout::PrunePaths(INT NumPaths)
 {
@@ -260,7 +278,7 @@ void AScout::PrunePaths(INT NumPaths)
 						UReachSpec* Spec = Nav->PathList(i)->End.Nav()->PathList(j);
 						if (Spec != NULL && *Spec->End != NULL)
 						{
-							if (Spec->bAddToNavigationOctree && Spec->End != Nav && Spec->IsOnPath(Nav->Location, Nav->CylinderComponent->CollisionRadius))
+							if (Spec->bAddToNavigationOctree && Spec->End.Nav() != Nav && Spec->IsOnPath(Nav->Location, Nav->CylinderComponent->CollisionRadius))
 							{
 								bOverlapsNav = TRUE;
 								break;
@@ -331,10 +349,15 @@ void AScout::PrunePaths(INT NumPaths)
 	for (ANavigationPoint* Nav = GWorld->GetFirstNavigationPoint(); Nav != NULL; Nav = Nav->nextNavigationPoint)
 	{
 		GWarn->UpdateProgress( NumDone, NumPaths );
+#if UE3_RETAIL_TD
+		NumPruned += Nav->PrunePaths();
+#else
 		NumPruned += PrunePathsForNav(Nav);
+#endif
 		NumDone++;
 	}
 
+#if !UE3_RETAIL_TD
 	// second prune pass
 	NumDone =0;
 	for (ANavigationPoint* Nav = GWorld->GetFirstNavigationPoint(); Nav != NULL; Nav = Nav->nextNavigationPoint)
@@ -343,6 +366,7 @@ void AScout::PrunePaths(INT NumPaths)
 		NumPruned += SecondPassPrunePathsForNav(Nav);
 		NumDone++;
 	}
+#endif
 	debugfSuppressed(NAME_DevPath,TEXT("Pruned %d reachspecs"), NumPruned);
 }
 
@@ -426,7 +450,9 @@ void AScout::RestoreInterpActors(TArray<USeqAct_Interp*> &InterpActs)
 				Interp->GroupInst(j)->RestoreGroupActorState();
 			}
 
+#if !UE3_RETAIL_TD
 			Interp->RestoreActorVisibilities();
+#endif
 			Interp->RestoreActorTransforms();
 			Interp->TermInterp();
 			Interp->Position = 0.f;
@@ -487,12 +513,14 @@ void AScout::BuildNavLists()
 						}
 					}
 
+#if !UE3_RETAIL_TD
 					// Init guids for all Path Object Interface actors
 					IInterface_NavMeshPathObject* PO = InterfaceCast<IInterface_NavMeshPathObject>(Level->Actors(ActorIdx));
 					if( PO != NULL )
 					{
 						PO->InitGuid( NavGuids );
 					}
+#endif
 
 					bBuildCancelled = GEngine->GetMapBuildCancelled();
 				}
@@ -517,7 +545,11 @@ void AScout::BuildNavLists()
  * @param	bShowMapCheck	If TRUE, conditionally show the Map Check dialog.
  * @param	bUndefinePaths	IF TRUE, paths will be undefined first
  */
+#if UE3_RETAIL_TD
+void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck)
+#else
 void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck, UBOOL bUndefinePaths)
+#endif
 {
 	GWarn->BeginSlowTask( *LocalizeUnrealEd(TEXT("DefiningPaths")), FALSE );
 
@@ -530,11 +562,15 @@ void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck, UBOOL bUndefin
 		TerrainIt->BuildCollisionData();
 	}
 
+#if UE3_RETAIL_TD
+	UndefinePaths();
+#else
 	// remove old paths
 	if (bUndefinePaths)
 	{
 		UndefinePaths();
 	}
+#endif
 
 	// Position interpolated actors in desired locations for path-building.
 	TArray<USeqAct_Interp*> InterpActs;
@@ -618,7 +654,11 @@ void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck, UBOOL bUndefin
 			for( ANavigationPoint* Nav = GWorld->GetFirstNavigationPoint(); Nav && !bBuildCancelled; Nav = Nav->nextNavigationPoint )
 			{
 				// Call prune paths so MaxPathSize can be updated
+#if UE3_RETAIL_TD
+				Nav->PrunePaths();
+#else
 				PrunePathsForNav(Nav);
+#endif
 				bBuildCancelled = GEngine->GetMapBuildCancelled();
 			}
 		}
@@ -635,6 +675,9 @@ void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck, UBOOL bUndefin
 			{
 				Nav->SortPathList();
 				Nav->bPathsChanged = FALSE;
+#if UE3_RETAIL_TD
+				Nav->PostEditChange();
+#endif
 				GWarn->StatusUpdatef( NavigationPointCount, NumPaths, LocalizeSecure(LocalizeUnrealEd(TEXT("BuildPathsCheckingCrossLevelReachspecsFE")), NavigationPointCount) );
 				bBuildCancelled = GEngine->GetMapBuildCancelled();
 				NavigationPointCount++;
@@ -671,6 +714,91 @@ void AScout::DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck, UBOOL bUndefin
 	}
 }
 
+#endif // WITH_EDITOR || UE3_RETAIL_TD
+
+#if UE3_RETAIL_TD
+void AScout::AdjustCover(UBOOL)
+{
+	GWarn->BeginSlowTask(*LocalizeUnrealEd(TEXT("AdjustCover")), FALSE);
+	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+	INT LinkCount = 0;
+	SetPathCollision(FALSE);
+	for (ACoverLink* Link = WorldInfo->CoverList; Link; Link = Link->NextCoverLink)
+	{
+		Link->SortSlots();
+		++LinkCount;
+	}
+	SetPathCollision(TRUE);
+
+	const FString Status = LocalizeUnrealEd(TEXT("BuildCoverAdjustingCoverSlots"));
+	INT LinkIndex = 0;
+	for (ACoverLink* Link = WorldInfo->CoverList; Link; Link = Link->NextCoverLink)
+	{
+		GWarn->StatusUpdatef(LinkIndex++, LinkCount, *Status);
+		for (INT SlotIdx = 0; SlotIdx < Link->Slots.Num(); ++SlotIdx)
+		{
+			Link->AutoAdjustSlot(SlotIdx, FALSE);
+		}
+	}
+	GWarn->EndSlowTask();
+}
+
+void AScout::BuildCover(UBOOL)
+{
+	GWarn->BeginSlowTask(*LocalizeUnrealEd(TEXT("BuildingCover")), FALSE);
+	SetPathCollision(TRUE);
+	BuildNavLists();
+	AdjustCover(FALSE);
+
+	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+	INT LinkCount = 0;
+	for (ACoverLink* Link = WorldInfo->CoverList; Link; Link = Link->NextCoverLink)
+	{
+		++LinkCount;
+	}
+
+	const FString Status = LocalizeUnrealEd(TEXT("BuildCoverAdjustingCoverSlots"));
+	INT LinkIndex = 0;
+	UBOOL bBuildCancelled = FALSE;
+	for (ACoverLink* Link = WorldInfo->CoverList; Link && !bBuildCancelled; Link = Link->NextCoverLink)
+	{
+		GWarn->StatusUpdatef(LinkIndex++, LinkCount, *Status);
+		for (INT SlotIdx = 0; SlotIdx < Link->Slots.Num(); ++SlotIdx)
+		{
+			Link->AutoAdjustSlot(SlotIdx, TRUE);
+			Link->BuildSlotInfo(SlotIdx);
+		}
+		bBuildCancelled = GEngine->GetMapBuildCancelled();
+	}
+	SetPathCollision(FALSE);
+
+	if (!bBuildCancelled)
+	{
+		for (ANavigationPoint* Nav = GWorld->GetFirstNavigationPoint(); Nav; Nav = Nav->nextNavigationPoint)
+		{
+			if (Nav->Base && Nav->Base->GetOutermost() != Nav->GetOutermost())
+			{
+				Nav->SetBase(NULL);
+				Nav->bPathsChanged = FALSE;
+				Nav->PostEditChange();
+				Nav->bHasCrossLevelPaths = FALSE;
+				for (INT SpecIndex = 0; SpecIndex < Nav->PathList.Num(); ++SpecIndex)
+				{
+					UReachSpec* Spec = Nav->PathList(SpecIndex);
+					ANavigationPoint* End = Spec->End.Nav();
+					if (Spec->Start == Nav && End && !Spec->bPruned &&
+						End->GetOutermost() != Nav->GetOutermost())
+					{
+						Spec->End.Guid = End->NavGuid;
+						Nav->bHasCrossLevelPaths = TRUE;
+					}
+				}
+			}
+		}
+	}
+	GWarn->EndSlowTask();
+}
+#elif WITH_EDITOR
 /** 
  * inserts an appropriate slot at the given index
  * extra code here to copy over manually assigned properties from adjacent slots to this one
@@ -1064,6 +1192,9 @@ void AScout::FinishPathBuild()
 
 
 //------------------------------------------------------------------------------------------------
+#endif // stock cover build
+
+#if WITH_EDITOR || UE3_RETAIL_TD
 // certain actors add paths to mark their position
 INT ANavigationPoint::AddMyMarker(AActor *S)
 {
@@ -1344,7 +1475,7 @@ AScout* FPathBuilder::GetScout()
 	return NewScout;
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void FPathBuilder::Exec( const TCHAR* Str )
 {
 	Scout = GetScout();
@@ -1355,6 +1486,47 @@ void FPathBuilder::Exec( const TCHAR* Str )
 	DestroyScout();
 }
 
+#if UE3_RETAIL_TD
+void AScout::Exec(const TCHAR* Str)
+{
+	if (ParseCommand(&Str, TEXT("DEFINEPATHS")))
+	{
+		UBOOL bReviewPaths = FALSE;
+		UBOOL bShowMapCheck = FALSE;
+		ParseUBOOL(Str, TEXT("REVIEWPATHS="), bReviewPaths);
+		ParseUBOOL(Str, TEXT("SHOWMAPCHECK="), bShowMapCheck);
+		DefinePaths(bReviewPaths, bShowMapCheck);
+	}
+	else if (ParseCommand(&Str, TEXT("BUILDCOVER")))
+	{
+		UBOOL bFromDefinePaths = FALSE;
+		ParseUBOOL(Str, TEXT("FROMDEFINEPATHS="), bFromDefinePaths);
+		BuildCover(bFromDefinePaths);
+	}
+	else if (ParseCommand(&Str, TEXT("SETPATHCOLLISION")))
+	{
+		UBOOL bEnabled = FALSE;
+		ParseUBOOL(Str, TEXT("ENABLED="), bEnabled);
+		SetPathCollision(bEnabled);
+	}
+	else if (ParseCommand(&Str, TEXT("ADDLONGREACHSPECS")))
+	{
+		INT NumPaths = 0;
+		Parse(Str, TEXT("NUMPATHS="), NumPaths);
+		AddLongReachSpecs(NumPaths);
+	}
+	else if (ParseCommand(&Str, TEXT("BUILDNETWORKIDS")))
+	{
+		ANavigationPoint::BuildNetworkIDs();
+	}
+	else if (ParseCommand(&Str, TEXT("ADJUSTCOVER")))
+	{
+		UBOOL bFromDefinePaths = FALSE;
+		ParseUBOOL(Str, TEXT("FROMDEFINEPATHS="), bFromDefinePaths);
+		AdjustCover(bFromDefinePaths);
+	}
+}
+#else
 void AScout::Exec( const TCHAR* Str )
 {
 	if( ParseCommand( &Str, TEXT("PREDEFINEPATHS") ) )
@@ -1441,6 +1613,8 @@ void AScout::Exec( const TCHAR* Str )
 		GenerateNavMesh( bShowMapCheck, bOnlyBuildSelected );
 	}
 }
+
+#endif
 
 /** Do a second pass to add long range reachspecs */
 void AScout::AddLongReachSpecs( INT NumPaths )

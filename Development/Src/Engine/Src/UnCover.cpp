@@ -2010,6 +2010,8 @@ void ACoverLink::UnPackFireLinkInteractionInfo( const BYTE PackedByte, BYTE& Src
 	DestAction	= FireLinkInteraction_UnpackDestAction( PackedByte );
 }
 
+#endif // UE3_RETAIL_NATIVE_LOOKUP
+
 /**
 ************>>> ACoverLink::SortSlots() helper functions follow
 */
@@ -2239,7 +2241,11 @@ void InsertAtBestPoint(ACoverLink* Link, INT IdxToInsert, TDoubleLinkedList<INT>
 }
 
 /** ******>>> End SortSlots Helper functions			**/
+#if UE3_RETAIL_TD
+void ACoverLink::SortSlots()
+#else
 void ACoverLink::SortSlots(FCoverSlot** LastSelectedSlot)
+#endif
 {
 	if( bAutoSort && !bCircular && Slots.Num() > 0)
 	{
@@ -2313,7 +2319,11 @@ void ACoverLink::SortSlots(FCoverSlot** LastSelectedSlot)
 					DrawDebugLine(GetSlotLocation(Idx),GetSlotLocation(Idx)+FVector(0.f,0.f,100.f),255,0,0,TRUE);
 #endif
 					//ResortedList.AddTail(Idx);
+#if UE3_RETAIL_TD
+					ResortedList.AddTail(Idx);
+#else
 					InsertAtBestPoint(this,Idx,ResortedList,RIGHT_DIR);
+#endif
 				}
 			}
 		}
@@ -2326,10 +2336,15 @@ void ACoverLink::SortSlots(FCoverSlot** LastSelectedSlot)
 		INT IdxCounter = 0;
 		TArray<FCoverSlot> Temp;
 
+		#if !UE3_RETAIL_TD
 		UBOOL bFoundLast = FALSE;
+		#endif
 		for(TDoubleLinkedList<INT>::TIterator Itt(ResortedList.GetHead());Itt;++Itt)
 		{
 			FCoverSlot* slot = &Slots(*Itt);
+			#if UE3_RETAIL_TD
+			Temp.AddItem(*slot);
+			#else
 			INT SlotIdx = Temp.AddItem(*slot);
 
 			if(!bFoundLast &&
@@ -2340,12 +2355,14 @@ void ACoverLink::SortSlots(FCoverSlot** LastSelectedSlot)
 				bFoundLast = TRUE;
 			}
 			SlotIdx++;			
+			#endif
 		}
 
 		Slots = Temp;
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #define DESIREDMINFIRELINKANGLE  0.65
 #define MINFIRELINKANGLE 0.45
 

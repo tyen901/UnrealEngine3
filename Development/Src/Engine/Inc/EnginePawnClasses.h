@@ -1732,7 +1732,22 @@ public:
 	virtual void PostBeginPlay();
 	virtual void SetPrototype();
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	FVector GetMaxSize();
+	virtual void AddSpecialPaths(INT NumPaths, UBOOL bOnlyChanged) {}
+	virtual UClass* GetDefaultReachSpecClass() { return DefaultReachSpecClass; }
+	virtual void SetPathCollision(UBOOL bEnabled);
+	virtual void UpdateInterpActors(UBOOL& bProblemsMoving, TArray<USeqAct_Interp*>& InterpActs);
+	virtual void RestoreInterpActors(TArray<USeqAct_Interp*>& InterpActs);
+	virtual void DefinePaths(UBOOL bReviewPaths, UBOOL bShowMapCheck);
+	virtual void UndefinePaths();
+	virtual void AddLongReachSpecs(INT NumPaths);
+	virtual void PrunePaths(INT NumPaths);
+	virtual void ReviewPaths();
+	virtual void Exec(const TCHAR* Str);
+	virtual void AdjustCover(UBOOL bFromDefinePaths = FALSE);
+	virtual void BuildCover(UBOOL bFromDefinePaths = FALSE);
+#elif WITH_EDITOR
 
 	/** returns the largest size in the PathSizes list */
 	FVector GetMaxSize();
@@ -1749,12 +1764,11 @@ public:
 	}
 
 	virtual UClass* GetDefaultReachSpecClass() { return DefaultReachSpecClass; }
+#endif
 
-	/**
-	* Toggles collision on all actors for path building.
-	*/
+#if WITH_EDITOR && !UE3_RETAIL_TD
+	/** Toggles collision on all actors for path building. */
 	virtual void SetPathCollision(UBOOL bEnabled);
-
 	/**
 	* Moves all interp actors to the path building position.
 	*/
@@ -1841,7 +1855,9 @@ typedef UBOOL(APylon::*NavMashPassFunc)();
 #endif
 
 protected:
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+	void BuildNavLists();
+#elif WITH_EDITOR
 	/**
 	* Builds the per-level nav lists and then assembles the world list.
 	*/

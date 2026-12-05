@@ -4338,9 +4338,14 @@ UBOOL AActor::HasSingleCollidingComponent()
 	}
 	else
 	{
-		for (INT i = 0; i < AllComponents.Num(); i++)
+#if UE3_RETAIL_TD
+		const auto& CollisionCandidates = Components;
+#else
+		const auto& CollisionCandidates = AllComponents;
+#endif
+		for (INT i = 0; i < CollisionCandidates.Num(); i++)
 		{
-			UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(AllComponents(i));
+			UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(CollisionCandidates(i));
 			if (Primitive != NULL && Primitive->CollideActors && Primitive != CollisionComponent)
 			{
 				return FALSE;

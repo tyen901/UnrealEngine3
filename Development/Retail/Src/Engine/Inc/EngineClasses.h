@@ -4568,7 +4568,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor *S) { return 0; };
 	virtual void ClearMarker() {};
 #endif
@@ -4578,7 +4578,7 @@ public:
 	virtual void CheckForDeprecated();
 #endif
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 
 	/** tells this Actor to set its collision for the path building state
 	 * for normally colliding Actors that AI should path through (e.g. doors) or vice versa
@@ -5309,7 +5309,7 @@ public:
     //## END PROPS PathBlockingVolume
 
     DECLARE_CLASS(APathBlockingVolume,AVolume,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void SetCollisionForPathBuilding(UBOOL bNowPathBuilding);
 #endif
 };
@@ -5470,7 +5470,7 @@ public:
 
     DECLARE_CLASS(ALadderVolume,APhysicsVolume,0,Engine)
 	// Editor modification
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	FVector FindTop(FVector V);
 	FVector FindCenter();
 	virtual INT AddMyMarker(AActor *S);
@@ -9759,13 +9759,13 @@ public:
 	virtual void CheckForErrors();
 #endif
 
-#if WITH_EDITOR
-	/**
-	 * Sets the network ID for this nav and all connected navs.
-	 */
+#if WITH_EDITOR || UE3_RETAIL_TD
+	/** Sets the network ID for this nav and all connected navs. */
 	virtual void SetNetworkID(INT InNetworkID);
 	static void BuildNetworkIDs();
+#endif
 
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void ReviewPath(APawn* Scout);
 	virtual UBOOL CheckSatisfactoryConnection(ANavigationPoint* Other);
 
@@ -9801,8 +9801,9 @@ public:
 	virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
 #endif
 
+#endif
+#if WITH_EDITOR
 	virtual void OnAddToPrefab();
-
 #endif
 
 #if UE3_RETAIL_NATIVE_LOOKUP
@@ -10917,6 +10918,7 @@ public:
     UBOOL IsEnabled();
     INT AddCoverSlot(FVector SlotLocation,FRotator SlotRotation,INT SlotIdx=-1,UBOOL bForceSlotUpdate=FALSE);
     void BuildSlotInfo(INT SlotIdx);
+    void SortSlots();
     UBOOL IsOverlapSlotClaimed(AController* ChkClaim,INT SlotIdx,UBOOL bSkipTeamCheck);
 
     DECLARE_FUNCTION(execGetSlotMarker)
@@ -12259,7 +12261,7 @@ public:
     //## END PROPS Ladder
 
     DECLARE_CLASS(ALadder,ANavigationPoint,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual UBOOL CanConnectTo(ANavigationPoint* Dest, UBOOL bCheckDistance);
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
 #endif
@@ -12292,7 +12294,7 @@ public:
 
     DECLARE_CLASS(ALiftCenter,ANavigationPoint,0,Engine)
 	virtual UBOOL ShouldBeBased();
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged);
 	virtual void ReviewPath(APawn* Scout);
 #endif
@@ -12319,7 +12321,7 @@ public:
     //## END PROPS PathNode
 
     DECLARE_CLASS(APathNode,ANavigationPoint,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor *S);
 #endif
 };
@@ -12336,7 +12338,7 @@ public:
 	virtual UBOOL ReachedBy(APawn* P, const FVector& TestPosition, const FVector& Dest);
 	virtual UBOOL ShouldBeBased();
 	virtual void InitForPathFinding();
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged);
 	virtual void ReviewPath(APawn* Scout);
 	virtual UBOOL CanPrunePath(INT index);
@@ -12377,7 +12379,7 @@ public:
 
     DECLARE_CLASS(APlayerStart,ANavigationPoint,0,Engine)
     void Serialize(FArchive& Ar) override;
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
 #endif
 };
@@ -12391,7 +12393,7 @@ public:
 
     virtual UBOOL CanTeleport(class AActor* A);
     DECLARE_CLASS(APortalMarker,ANavigationPoint,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void addReachSpecs(AScout* Scout, UBOOL bOnlyChanged);
 #endif
 	virtual UBOOL ReachedBy(APawn* P, const FVector& TestPosition, const FVector& Dest);
@@ -12507,7 +12509,7 @@ public:
 
     virtual UBOOL CanTeleport(class AActor* A);
     DECLARE_CLASS(ATeleporter,ANavigationPoint,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
 #endif
 };
@@ -12759,7 +12761,7 @@ public:
 #if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor* S);
 #endif
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);

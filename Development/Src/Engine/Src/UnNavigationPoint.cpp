@@ -18,6 +18,7 @@ static_assert(offsetof(ANavigationPoint, PathList) == 0x1fc);
 static_assert(offsetof(ANavigationPoint, CostArray) == 0x254);
 static_assert(offsetof(ANavigationPoint, CylinderComponent) == 0x29c);
 static_assert(offsetof(ANavigationPoint, MaxPathSize) == 0x2a8);
+static_assert(offsetof(ANavigationPoint, NetworkID) == 0x2c8);
 static_assert(offsetof(ANavigationPoint, CanSeeMePoints) == 0x2e4);
 static_assert(offsetof(ANavigationPoint, UsageCount) == 0x304);
 static_assert(offsetof(ANavigationPoint, Users) == 0x308);
@@ -138,7 +139,92 @@ UBOOL ANavigationPoint::CanBeSeenFrom(FVector Offset, ANavigationPoint* Other, F
 }
 #endif
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+void ANavigationPoint::SetNetworkID(INT InNetworkID)
+{
+	if (NetworkID == InNetworkID)
+	{
+		return;
+	}
+
+	NetworkID = InNetworkID;
+	for (INT SpecIndex = 0; SpecIndex < PathList.Num(); ++SpecIndex)
+	{
+		UReachSpec* Spec = PathList(SpecIndex);
+		if (Spec && Spec->End.Nav() && !Spec->IsA(UProscribedReachSpec::StaticClass()))
+		{
+			Spec->End.Nav()->SetNetworkID(InNetworkID);
+		}
+	}
+}
+
+namespace
+{
+constexpr INT SecondaryNetworkShift = 16;
+
+UBOOL HasSecondaryNetworkID(const ANavigationPoint& Nav)
+{
+	return (static_cast<DWORD>(Nav.NetworkID) >> SecondaryNetworkShift) != 0;
+}
+
+void SetSecondaryNetworkID(ANavigationPoint& Nav, DWORD SecondaryID)
+{
+	if (HasSecondaryNetworkID(Nav))
+	{
+		return;
+	}
+
+	Nav.NetworkID = static_cast<INT>(static_cast<DWORD>(Nav.NetworkID) |
+		(SecondaryID << SecondaryNetworkShift));
+	for (INT SpecIndex = 0; SpecIndex < Nav.PathList.Num(); ++SpecIndex)
+	{
+		UReachSpec* Spec = Nav.PathList(SpecIndex);
+		if (Spec && Spec->End.Nav() && Spec->reachFlags < R_JUMP &&
+			!Spec->IsA(UProscribedReachSpec::StaticClass()))
+		{
+			SetSecondaryNetworkID(*Spec->End.Nav(), SecondaryID);
+		}
+	}
+}
+}
+
+void ANavigationPoint::BuildNetworkIDs()
+{
+	ANavigationPoint* FirstNav = GWorld->GetFirstNavigationPoint();
+	for (ANavigationPoint* Nav = FirstNav; Nav; Nav = Nav->nextNavigationPoint)
+	{
+		Nav->NetworkID = INDEX_NONE;
+	}
+
+	INT Network = 0;
+	for (ANavigationPoint* Root = FirstNav; Root; )
+	{
+		if (Root->NetworkID == INDEX_NONE)
+		{
+			Root->SetNetworkID(++Network);
+			Root = FirstNav;
+		}
+		else
+		{
+			Root = Root->nextNavigationPoint;
+		}
+	}
+
+	DWORD SecondaryNetwork = 0;
+	for (ANavigationPoint* Root = FirstNav; Root; )
+	{
+		if (!HasSecondaryNetworkID(*Root))
+		{
+			SetSecondaryNetworkID(*Root, ++SecondaryNetwork);
+			Root = FirstNav;
+		}
+		else
+		{
+			Root = Root->nextNavigationPoint;
+		}
+	}
+}
+#elif WITH_EDITOR
 void ANavigationPoint::SetNetworkID(INT InNetworkID)
 {
 	NetworkID = InNetworkID;
@@ -577,7 +663,7 @@ UBOOL ANavigationPoint::CanReach(ANavigationPoint *Dest, FLOAT Dist, UBOOL bUseF
 	return FALSE;
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ANavigationPoint::ReviewPath(APawn* Scout)
 {
 	// check for invalid path distances
@@ -746,7 +832,7 @@ void ANavigationPoint::Spawned()
 
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ANavigationPoint::CleanUpPruned()
 {
 	for( INT i = PathList.Num() - 1; i >= 0; i-- )
@@ -778,7 +864,7 @@ UBOOL ANavigationPoint::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance
 
 #endif
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 UBOOL ALadder::CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance)
 {
 	// don't allow normal connection to other Ladder actors on same ladder
@@ -799,7 +885,7 @@ UBOOL ANavigationPoint::ShouldBeBased()
 	return ((PhysicsVolume == NULL || !PhysicsVolume->bWaterVolume) && !bNotBased && CylinderComponent);
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ANavigationPoint::AddForcedSpecs( AScout *Scout )
 {
 }
@@ -856,7 +942,7 @@ UReachSpec* ANavigationPoint::ForcePathTo(ANavigationPoint *Nav, AScout *Scout, 
 
 #endif
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 /**
  * If path from this NavigationPoint to Nav should be proscribed,
  * Builds a proscribed reachspec fromt his navigation point to the
@@ -1069,7 +1155,7 @@ void ANavigationPoint::SortPathList()
  * done in a separate pass at the end because it's expensive and so we want to early out in the maximum number
  * of cases (e.g. if suitable short range paths already get there)
  */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ANavigationPoint::AddLongPaths(AScout* Scout, UBOOL bOnlyChanged)
 {
 	if (bBuildLongPaths && !bDestinationOnly)
@@ -1159,7 +1245,7 @@ UBOOL ATeleporter::CanTeleport(AActor* A)
 	return (A != NULL && A->bCanTeleport && (bCanTeleportVehicles || Cast<AVehicle>(A) == NULL));
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void APlayerStart::addReachSpecs(AScout *Scout, UBOOL bOnlyChanged)
 {
 	ANavigationPoint::addReachSpecs(Scout, bOnlyChanged);
@@ -1347,7 +1433,7 @@ void ANavigationPoint::FindBase()
 
 /* Prune paths when an acceptable route using an intermediate path exists
 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 INT ANavigationPoint::PrunePaths()
 {
 	INT pruned = 0;
@@ -1899,7 +1985,7 @@ UBOOL ALiftCenter::ShouldBeBased()
 	return true;
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ALiftCenter::ReviewPath(APawn* Scout)
 {
 	if ( !MyLift || (MyLift != Base) )
@@ -2215,7 +2301,7 @@ void AVolumePathNode::InitForPathFinding()
 /* addReachSpecs()
 Virtual function - adds reachspecs to path for every path reachable from it. 
 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AVolumePathNode::addReachSpecs(AScout * Scout, UBOOL bOnlyChanged)
 {
 	bPathsChanged = bPathsChanged || !bOnlyChanged;
@@ -2378,7 +2464,7 @@ UBOOL AVolumePathNode::ReachedBy(APawn *P, const FVector &TestPosition, const FV
 	return ( Dir.SizeSquared() < CylinderComponent->CollisionRadius * CylinderComponent->CollisionRadius );
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AVolumePathNode::ReviewPath(APawn* Scout)
 {
 }
@@ -2442,6 +2528,9 @@ void ADoorMarker::CheckForErrors()
 	}
 }
 
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_TD
 INT APortalTeleporter::AddMyMarker(AActor* S)
 {
 	AScout* Scout = Cast<AScout>(S);

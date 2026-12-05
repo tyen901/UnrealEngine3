@@ -117,8 +117,10 @@ class FPathBuilder
 public:
 	static AScout* GetScout();
 	static void DestroyScout();
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	static void Exec( const TCHAR* Str );
+#endif
+#if WITH_EDITOR
 	typedef UBOOL (*MapCancelledFunc)();
 	static UBOOL NavMeshWorld();
 	static void BuildPaths(UBOOL bBuildReachSpecs, UBOOL bOnlyBuildSelected, MapCancelledFunc MapCancelled);
