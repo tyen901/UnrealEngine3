@@ -178,6 +178,9 @@ class UStaticMeshFactory : public UFactory
 	UObject* FactoryCreateText( ULevel* InLevel, UClass* Class, UObject* InParent, FName Name, DWORD Flags, UObject* Context, const TCHAR* Type, const TCHAR*& Buffer, const TCHAR* BufferEnd, FFeedbackContext* Warn );
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../Inc/SkeletalMeshFactory.h"
+#else
 class USkeletalMeshFactory : public UFactory
 {
 	DECLARE_CLASS(USkeletalMeshFactory,UFactory,0,Editor)	
@@ -186,6 +189,7 @@ class USkeletalMeshFactory : public UFactory
 	void StaticConstructor();	
 	UObject* FactoryCreateBinary( UClass* Class, UObject* InParent, FName Name, DWORD Flags, UObject* Context, const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn );
 };
+#endif
 
 class USoundFactory : public UFactory
 {

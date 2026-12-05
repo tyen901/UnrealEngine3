@@ -43,6 +43,7 @@ struct FComponentFaceFX
 	UBOOL bStartedAudio = FALSE;
 	UBOOL bStartedClock = FALSE;
 	TArray<INT> BoneIndices;
+	std::uint64_t BoneLinkRevision = 0;
 };
 
 DOUBLE FaceFXTime(const AActor* Owner)
@@ -83,12 +84,17 @@ FComponentFaceFX* PrepareFaceFXInstance(USkeletalMeshComponent& Component)
 		State = new FComponentFaceFX;
 		State->Mesh = Mesh;
 		State->Actor = Actor;
+		Component.FaceFXActorInstance = State;
+	}
+	if (State && (State->BoneLinkRevision != Actor->BoneLinkRevision || State->BoneIndices.Num() != INT(Actor->Bones.size())))
+	{
+		State->BoneIndices.Empty();
 		for (const UE3::FaceFX::FBone& Bone : Actor->Bones)
 		{
 			const FName Name(ANSI_TO_TCHAR(Bone.Name.c_str()), FNAME_Find, TRUE);
 			State->BoneIndices.AddItem(Name == NAME_None ? INDEX_NONE : Mesh->MatchRefBone(Name));
 		}
-		Component.FaceFXActorInstance = State;
+		State->BoneLinkRevision = Actor->BoneLinkRevision;
 	}
 	return State;
 }

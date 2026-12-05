@@ -63,6 +63,14 @@ const UE3::FaceFX::FActor* UE3::FaceFX::GetRetailActor(const UFaceFXAsset& Asset
 	return static_cast<const FActor*>(Asset.FaceFXActor);
 }
 
+void UE3::FaceFX::InvalidateBoneLinks(UFaceFXAsset& Asset)
+{
+	if (FActor* Actor = static_cast<FActor*>(Asset.FaceFXActor))
+	{
+		++Actor->BoneLinkRevision;
+	}
+}
+
 const UE3::FaceFX::FAnim* UE3::FaceFX::FindRetailAnim(const UFaceFXAsset& Asset, const FActor& Actor, std::string_view Group,
 	std::string_view Name, UFaceFXAnimSet*& AnimSet)
 {

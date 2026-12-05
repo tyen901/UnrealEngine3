@@ -3,9 +3,10 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#include "Editor.h"
+#include "Engine.h"
+#include "UnSkeletalMesh.h"
 #include "EngineAnimClasses.h"
-#include "SkelImport.h"
+#include "../Inc/SkelImport.h"
 #include "UnSkeletalMeshImport.h"
 
 IMPLEMENT_COMPARE_CONSTREF( VRawBoneInfluence, UnMeshEd,
@@ -471,7 +472,18 @@ void FinalizeSkeletalMeshImport(USkeletalMesh* SkeletalMesh)
 
 	SkeletalMesh->MarkPackageDirty();
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	for (TObjectIterator<UAnimSet> It; It; ++It)
+	{
+		UAnimSet* AnimSet = *It;
+		for (INT I = 0; I < AnimSet->LinkupCache.Num(); ++I)
+		{
+			FAnimSetMeshLinkup& Linkup = AnimSet->LinkupCache(I);
+			if (Linkup.SkelMeshLinkupGUID == SkeletalMesh->SkelMeshGUID)
+				Linkup.BuildLinkup(SkeletalMesh, AnimSet);
+		}
+	}
+#else
 	// We have to go and fix any AnimSetMeshLinkup objects that refer to this skeletal mesh, as the reference skeleton has changed.
 	for(TObjectIterator<UAnimSet> It;It;++It)
 	{

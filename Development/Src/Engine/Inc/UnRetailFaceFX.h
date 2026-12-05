@@ -8,6 +8,7 @@ class UFaceFXAnimSet;
 namespace UE3::FaceFX
 {
 const FActor* GetRetailActor(const UFaceFXAsset& Asset);
+void InvalidateBoneLinks(UFaceFXAsset& Asset);
 const FAnimSet* GetRetailAnimSet(const UFaceFXAnimSet& Asset);
 const FAnim* FindRetailAnim(const UFaceFXAsset& Asset, const FActor& Actor,
 	std::string_view Group, std::string_view Name, UFaceFXAnimSet*& AnimSet);

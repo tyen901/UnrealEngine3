@@ -316,6 +316,9 @@ public:
 	virtual UBOOL Reimport( UObject* Obj );
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "../../Editor/Inc/SkeletalMeshFactory.h"
+#else
 class USkeletalMeshFactory : public UFactory
 {
 	DECLARE_CLASS_INTRINSIC(USkeletalMeshFactory,UFactory,0,UnrealEd)	
@@ -330,6 +333,7 @@ class USkeletalMeshFactory : public UFactory
 	void InitializeIntrinsicPropertyValues();
 	UObject* FactoryCreateBinary( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn );
 };
+#endif
 
 /**
  * Factory for re-importing skeletal meshes

@@ -76,6 +76,7 @@ struct FActor
 	std::vector<FBone> Bones;
 	std::vector<FNode> Nodes;
 	FAnimGroup Group;
+	std::uint64_t BoneLinkRevision = 0;
 };
 struct FArchiveError { std::size_t Offset = 0; const char* Message = nullptr; };
 
