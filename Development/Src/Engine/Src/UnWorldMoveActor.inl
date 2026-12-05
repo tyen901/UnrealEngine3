@@ -308,17 +308,19 @@ UBOOL UWorld::MoveActor
 				{
 					FRotator finalRotation = Other->Rotation + ReducedRotation;
 
-#if !UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+					if (bRotationChanged)
+					{
+						Other->UpdateBasedRotation(finalRotation, ReducedRotation);
+					}
+#else
 					UBOOL bFastAttachedMove = FALSE;
-#endif
 
 					// Pawns have special rules dictating their rotations, so we have to respect them even when based.
 					APawn* OtherPawn = Cast<APawn>(Other);
 					if( OtherPawn )
 					{
-#if !UE3_RETAIL_TD
 						bFastAttachedMove = OtherPawn->bFastAttachedMove;
-#endif
 
 						FRotator PawnOldRotation = OtherPawn->Rotation;
 						OtherPawn->eventUpdatePawnRotation(finalRotation);
@@ -340,6 +342,7 @@ UBOOL UWorld::MoveActor
 						}
 					}
 
+#endif
 					if( bRotationChanged )
 					{
 						// Handle rotation-induced motion.

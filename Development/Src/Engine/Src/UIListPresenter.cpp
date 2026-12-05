@@ -6,6 +6,7 @@
 #include "UIState.h"
 #include "UIScene.h"
 #include "UIStyle.h"
+#include "UITexture.h"
 #include "Sorting.h"
 #include "UnUIMarkupResolver.h"
 
@@ -802,6 +803,60 @@ void UUIComp_ListPresenter::GetBoundDataStores(TArray<UUIDataStore*>& OutBoundDa
 			}
 		}
 	}
+}
+
+namespace
+{
+UUITexture** FindPresenterTextureSlot(UUIComp_ListPresenter& Presenter, const UProperty* Property, INT ArrayIndex)
+{
+	if (Property->GetOuter() != UUIComp_ListPresenter::StaticClass())
+	{
+		return NULL;
+	}
+
+	static const FName ColumnHeaderBackgroundName(TEXT("ColumnHeaderBackground"));
+	static const FName ListItemOverlayName(TEXT("ListItemOverlay"));
+	const FName PropertyName = Property->GetFName();
+	if (PropertyName == ColumnHeaderBackgroundName
+		&& ArrayIndex >= 0 && ArrayIndex < ARRAY_COUNT(Presenter.ColumnHeaderBackground))
+	{
+		return &Presenter.ColumnHeaderBackground[ArrayIndex];
+	}
+	if (PropertyName == ListItemOverlayName
+		&& ArrayIndex >= 0 && ArrayIndex < ARRAY_COUNT(Presenter.ListItemOverlay))
+	{
+		return &Presenter.ListItemOverlay[ArrayIndex];
+	}
+	return NULL;
+}
+}
+
+UBOOL UUIComp_ListPresenter::IsCustomPropertyValueIdentical(UProperty* InProperty,
+	const UPropertyValue& NewPropertyValue, INT ArrayIndex)
+{
+	UUITexture** Slot = FindPresenterTextureSlot(*this, InProperty, ArrayIndex);
+	return Slot != NULL && NewPropertyValue.ObjectValue == *Slot;
+}
+
+UBOOL UUIComp_ListPresenter::EditorSetPropertyValue(UProperty* InProperty,
+	const UPropertyValue& PropertyValue, INT ArrayIndex)
+{
+	UUITexture** Slot = FindPresenterTextureSlot(*this, InProperty, ArrayIndex);
+	if (Slot == NULL)
+	{
+		return FALSE;
+	}
+
+	if (*Slot == NULL)
+	{
+		Modify(FALSE);
+		const EObjectFlags TextureFlags = RF_Transactional
+			| (GetFlags() & (RF_Public | RF_Transient | RF_ArchetypeObject));
+		*Slot = ConstructObject<UUITexture>(UUITexture::StaticClass(), this, NAME_None, TextureFlags);
+	}
+	(*Slot)->Modify(FALSE);
+	(*Slot)->ImageTexture = Cast<USurface>(PropertyValue.ObjectValue);
+	return TRUE;
 }
 
 TScriptInterface<IUIListElementCellProvider> UUIComp_ListPresenter::GetCellSchemaProvider() const

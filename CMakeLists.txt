@@ -863,6 +863,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPhysCollision.cpp"
         "${stock_ue3}/Engine/Src/PhysXVerticalEmitter.cpp"
         "${stock_ue3}/Engine/Src/PhysXParticleSystem.cpp"
+        "${stock_ue3}/Engine/Src/ParticlePhysXMeshEmitterInstance.cpp"
+        "${stock_ue3}/Engine/Src/ParticlePhysXSpriteEmitterInstance.cpp"
         "${stock_ue3}/Engine/Src/PhysXParticleQueue.cpp"
         "${stock_ue3}/Engine/Src/PhysXParticleSet.cpp"
         "${stock_ue3}/Engine/Src/PhysXParticleSetMesh.cpp"

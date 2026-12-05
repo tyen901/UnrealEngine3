@@ -303,7 +303,7 @@ void FParticleMeshPhysXEmitterInstance::SpawnSyncPhysX()
 
 	NxF32* BufferLife = 0;
 	NxU32 BufferLifeStride = 0;
-	if (PhysXTypeData.PhysXParSys->ParticleSpawnReserve > 0)
+	if (PhysXTypeData.PhysXParSys->GetParticleReserve() > 0)
 	{
 		BufferLife = (NxF32*)appAlloca(sizeof(NxF32) * NumSpawnedParticles);
 		BufferLifeStride = sizeof(NxF32);
