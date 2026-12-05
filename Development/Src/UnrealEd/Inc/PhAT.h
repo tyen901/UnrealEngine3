@@ -16,7 +16,10 @@ class WxPropertyWindow;
 
 class UPhATSkeletalMeshComponent : public USkeletalMeshComponent
 {
-	DECLARE_CLASS(UPhATSkeletalMeshComponent,USkeletalMeshComponent,0,UnrealEd)
+	DECLARE_BASE_CLASS(UPhATSkeletalMeshComponent, USkeletalMeshComponent, 0, CASTCLASS_None, UnrealEd)
+	DECLARE_SERIALIZER_AND_DTOR(UPhATSkeletalMeshComponent)
+	enum { IsIntrinsic = 0 };
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) UPhATSkeletalMeshComponent; }
 public:
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
 

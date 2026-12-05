@@ -2716,10 +2716,10 @@ IMPLEMENT_CLASS(UStaticMeshFactory);
 #if UE3_RETAIL_TD
 #if _WIN32 && !_WIN64
 static_assert(sizeof(UStaticMeshFactory) == 0x80);
-static_assert(STRUCT_OFFSET(UStaticMeshFactory, Pitch) == 0x70);
-static_assert(STRUCT_OFFSET(UStaticMeshFactory, Roll) == 0x74);
-static_assert(STRUCT_OFFSET(UStaticMeshFactory, Yaw) == 0x78);
-static_assert(STRUCT_OFFSET(UStaticMeshFactory, bOneConvexPerUCXObject) == 0x7c);
+static_assert(offsetof(UStaticMeshFactory, Pitch) == 0x70);
+static_assert(offsetof(UStaticMeshFactory, Roll) == 0x74);
+static_assert(offsetof(UStaticMeshFactory, Yaw) == 0x78);
+static_assert(offsetof(UStaticMeshFactory, bOneConvexPerUCXObject) == 0x7c);
 #endif
 
 namespace UE3::RetailEditor
