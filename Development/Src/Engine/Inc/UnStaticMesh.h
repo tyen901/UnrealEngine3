@@ -2000,8 +2000,8 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void AddReferencedObjects(TArray<UObject*>& ObjectArray);
 	virtual UBOOL AreNativePropertiesIdenticalTo(UComponent* Other) const;
-	virtual FString GetDetailedInfoInternal() const;
 	virtual void StripData(UE3::EPlatformType PlatformsToKeep, UBOOL bStripLargeEditorData);
+	virtual class FStaticMeshStaticLightingMesh* AllocateStaticLightingMesh(INT LODIndex, const TArray<ULightComponent*>& InRelevantLights);
 
 	void SetLODDataCount(UINT MinSize, UINT MaxSize);
 	void DisableRBCollisionWithSMC(UStaticMeshComponent* OtherSMC, UBOOL bDisabled);

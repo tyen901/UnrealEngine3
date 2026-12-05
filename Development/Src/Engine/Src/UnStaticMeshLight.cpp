@@ -43,12 +43,20 @@ FStaticMeshStaticLightingMesh::FStaticMeshStaticLightingMesh(const UStaticMeshCo
 		InPrimitive->StaticMesh->LODModels(InLODIndex).NumVertices,
 		0,
 		InPrimitive->CastShadow | InPrimitive->bCastHiddenShadow,
+#if UE3_RETAIL_TD
+		FALSE,
+#else
 		InPrimitive->bSelfShadowOnly,
+#endif
 		FALSE,
 		InRelevantLights,
 		InPrimitive,
 		InPrimitive->Bounds.GetBox(),
+#if UE3_RETAIL_TD
+		FGuid(0, 0, 0, 0)
+#else
 		InPrimitive->StaticMesh->GetLightingGuid()
+#endif
 		),
 	LODIndex(InLODIndex),
 	StaticMesh(InPrimitive->StaticMesh),
@@ -208,13 +216,21 @@ void FStaticMeshStaticLightingTextureMapping::Apply(FLightMapData2D* LightMapDat
 	// Ensure LODData has enough entries in it, free not required.
 	Primitive->SetLODDataCount(LODIndex + 1, Primitive->StaticMesh->LODModels.Num());
 
+#if !UE3_RETAIL_TD
 	if (LODIndex == 0 && QuantizedData)
 	{
 		Primitive->PreviewEnvironmentShadowing = QuantizedData->PreviewEnvironmentShadowing;
 	}
+#endif
 	FStaticMeshComponentLODInfo& ComponentLODInfo = Primitive->LODData(LODIndex);
 
-	ELightMapPaddingType PaddingType = GAllowLightmapPadding ? LMPT_NormalPadding : LMPT_NoPadding;
+#if UE3_RETAIL_TD
+	const ELightMapPaddingType PaddingType = LMPT_NoPadding;
+	const ELightMapFlags LightMapFlags = LMF_None;
+#else
+	const ELightMapPaddingType PaddingType = GAllowLightmapPadding ? LMPT_NormalPadding : LMPT_NoPadding;
+	const ELightMapFlags LightMapFlags = LMF_Streamed;
+#endif
 
 	const UBOOL bHasNonZeroData = LightMapData != NULL || QuantizedData != NULL && QuantizedData->HasNonZeroData();
 	if (bHasNonZeroData)
@@ -227,7 +243,7 @@ void FStaticMeshStaticLightingTextureMapping::Apply(FLightMapData2D* LightMapDat
 			Material,
 			Primitive->Bounds,
 			PaddingType,
-			LMF_Streamed
+			LightMapFlags
 			);
 	}
 	else
@@ -240,6 +256,10 @@ void FStaticMeshStaticLightingTextureMapping::Apply(FLightMapData2D* LightMapDat
 	ComponentLODInfo.ShadowMaps.Empty(ShadowMapData.Num());
 	for(TMap<ULightComponent*,FShadowMapData2D*>::TConstIterator ShadowMapDataIt(ShadowMapData);ShadowMapDataIt;++ShadowMapDataIt)
 	{
+#if UE3_RETAIL_TD
+		ComponentLODInfo.ShadowMaps.AddItem(new(Owner) UShadowMap2D(
+			*ShadowMapDataIt.Value(), ShadowMapDataIt.Key()->LightGuid, Material, Primitive->Bounds));
+#else
 		ELightMapPaddingType PaddingType = GAllowLightmapPadding ? LMPT_NormalPadding : LMPT_NoPadding;
 		ComponentLODInfo.ShadowMaps.AddItem(
 			new(Owner) UShadowMap2D(
@@ -252,6 +272,7 @@ void FStaticMeshStaticLightingTextureMapping::Apply(FLightMapData2D* LightMapDat
 			SMF_Streamed
 			)
 			);
+#endif
 		delete ShadowMapDataIt.Value();
 	}
 
@@ -309,10 +330,12 @@ FStaticMeshStaticLightingVertexMapping::FStaticMeshStaticLightingVertexMapping(
 // FStaticLightingTextureMapping interface
 void FStaticMeshStaticLightingVertexMapping::Apply(FLightMapData1D* LightMapData,const TMap<ULightComponent*,FShadowMapData1D*>& ShadowMapData, FQuantizedLightmapData* QuantizedData)
 {
+#if !UE3_RETAIL_TD
 	if (QuantizedData)
 	{
 		Primitive->PreviewEnvironmentShadowing = QuantizedData->PreviewEnvironmentShadowing;
 	}
+#endif
 	// Ensure LODData has enough entries in it, free not required.
 	Primitive->SetLODDataCount(LODIndex + 1, Primitive->StaticMesh->LODModels.Num());
 
@@ -371,17 +394,28 @@ void FStaticMeshStaticLightingVertexMapping::Apply(FLightMapData1D* LightMapData
 
 void UStaticMeshComponent::GetStaticLightingInfo(FStaticLightingPrimitiveInfo& OutPrimitiveInfo,const TArray<ULightComponent*>& InRelevantLights,const FLightingBuildOptions& Options)
 {
-	if( StaticMesh && HasStaticShadowing() && bAcceptsLights )
+#if UE3_RETAIL_TD
+	if (StaticMesh && HasStaticShadowing())
+#else
+	if (StaticMesh && HasStaticShadowing() && bAcceptsLights)
+#endif
 	{
-		INT		BaseLightMapWidth	= 0;
-		INT		BaseLightMapHeight	= 0;
-		GetLightMapResolution( BaseLightMapWidth, BaseLightMapHeight );
+#if !UE3_RETAIL_TD
+		INT BaseLightMapWidth = 0;
+		INT BaseLightMapHeight = 0;
+		GetLightMapResolution(BaseLightMapWidth, BaseLightMapHeight);
+#endif
 
 		// Process each LOD separately.
 		TArray<FStaticMeshStaticLightingMesh*> StaticLightingMeshes;
 		for(INT LODIndex = 0;LODIndex < StaticMesh->LODModels.Num();LODIndex++)
 		{
 			const FStaticMeshRenderData& LODRenderData = StaticMesh->LODModels(LODIndex);
+#if UE3_RETAIL_TD
+			INT BaseLightMapWidth = 0;
+			INT BaseLightMapHeight = 0;
+			GetLightMapResolution(BaseLightMapWidth, BaseLightMapHeight);
+#endif
 			// Figure out whether we are storing the lighting/ shadowing information in a texture or vertex buffer.
 			UBOOL bUseTextureMap;
 			if( (BaseLightMapWidth > 0) && (BaseLightMapHeight > 0) 
@@ -402,9 +436,14 @@ void UStaticMeshComponent::GetStaticLightingInfo(FStaticLightingPrimitiveInfo& O
 
 			if(bUseTextureMap)
 			{
+#if UE3_RETAIL_TD
+				const INT LightMapWidth = Options.bFullQualityBuild ? BaseLightMapWidth : BaseLightMapWidth / 2;
+				const INT LightMapHeight = Options.bFullQualityBuild ? BaseLightMapHeight : BaseLightMapHeight / 2;
+#else
 				// Shrink LOD texture lightmaps by half for each LOD level
 				const INT LightMapWidth = LODIndex > 0 ? Max(BaseLightMapWidth / (2 << (LODIndex - 1)), 32) : BaseLightMapWidth;
 				const INT LightMapHeight = LODIndex > 0 ? Max(BaseLightMapHeight / (2 << (LODIndex - 1)), 32) : BaseLightMapHeight;
+#endif
 				// Create a static lighting texture mapping for the LOD.
 				OutPrimitiveInfo.Mappings.AddItem(new FStaticMeshStaticLightingTextureMapping(
 					this,LODIndex,StaticLightingMesh,LightMapWidth,LightMapHeight,StaticMesh->LightMapCoordinateIndex,TRUE));
@@ -412,8 +451,13 @@ void UStaticMeshComponent::GetStaticLightingInfo(FStaticLightingPrimitiveInfo& O
 			else
 			{
 				// Create a static lighting vertex mapping for the LOD.
+#if UE3_RETAIL_TD
+				const UBOOL bSubdivide = Options.bFullQualityBuild || Options.bForceVertexLightSubdivisions;
+#else
+				const UBOOL bSubdivide = TRUE;
+#endif
 				OutPrimitiveInfo.Mappings.AddItem(new FStaticMeshStaticLightingVertexMapping(
-					this,LODIndex,StaticLightingMesh,TRUE));
+					this,LODIndex,StaticLightingMesh,bSubdivide));
 			}
 		}
 
@@ -431,6 +475,7 @@ void UStaticMeshComponent::GetStaticLightingInfo(FStaticLightingPrimitiveInfo& O
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Requests whether the component will use texture, vertex or no lightmaps.
  *
@@ -483,6 +528,7 @@ FLOAT UStaticMeshComponent::GetSpecularBoost(INT ElementIndex) const
 {
 	return LightmassSettings.SpecularBoost;
 }
+#endif
 
 /** Allocates an implementation of FStaticLightingMesh that will handle static lighting for this component */
 FStaticMeshStaticLightingMesh* UStaticMeshComponent::AllocateStaticLightingMesh(INT LODIndex, const TArray<ULightComponent*>& InRelevantLights)
@@ -490,6 +536,7 @@ FStaticMeshStaticLightingMesh* UStaticMeshComponent::AllocateStaticLightingMesh(
 	return new FStaticMeshStaticLightingMesh(this,LODIndex,InRelevantLights);
 }
 
+#if !UE3_RETAIL_TD
 /**
  *	Switches the static mesh component to use either Texture or Vertex static lighting.
  *
@@ -623,3 +670,4 @@ UBOOL UStaticMeshComponent::SetStaticLightingMapping(UBOOL bTextureMapping, INT 
 
 	return bSuccessful;
 }
+#endif

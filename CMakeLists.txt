@@ -783,6 +783,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnStaticMeshArchive.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshBuild.cpp"
         "${stock_ue3}/Engine/Src/UnStaticMeshComponent.cpp"
+        "${stock_ue3}/Engine/Src/UnStaticMeshLight.cpp"
         "${stock_ue3}/Engine/Src/DrawFrustumComponent.cpp"
         "${stock_ue3}/Engine/Src/DrawLightRadiusComponent.cpp"
         "${stock_ue3}/Engine/Src/RouteRenderingComponent.cpp"

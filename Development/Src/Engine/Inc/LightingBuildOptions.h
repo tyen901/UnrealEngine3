@@ -65,6 +65,10 @@ public:
 	INT						NumUnusedLocalCores;
 	/** The set of levels selected in the Level Browser.							*/
 	TArray<ULevel*>			SelectedLevels;
+#if UE3_RETAIL_TD
+	UBOOL bFullQualityBuild = TRUE;
+	UBOOL bForceVertexLightSubdivisions = FALSE;
+#endif
 };
 
 #endif // __LIGHTINGBUILDOPTIONS_H__
