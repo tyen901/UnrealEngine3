@@ -3,6 +3,9 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "CascadePreviewRetail.inl"
+#else
 #include "UnrealEd.h"
 #include "Cascade.h"
 #include "MouseDeltaTracker.h"
@@ -754,3 +757,5 @@ void UCascadePreviewComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 
 	Cascade->PartSysComp->SetLODLevel(0);
 }
+
+#endif

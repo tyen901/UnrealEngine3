@@ -3,6 +3,9 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "CascadeEmitterEdRetail.inl"
+#else
 #include "UnrealEd.h"
 #include "CurveEd.h"
 #include "Cascade.h"
@@ -1657,3 +1660,5 @@ void WxCascadeEmitterEd::OnScroll(wxScrollEvent& In)
 void WxCascadeEmitterEd::OnMouseWheel(wxMouseEvent& In)
 {
 }
+
+#endif

@@ -3,6 +3,9 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "CascadeRetail.h"
+#else
 #ifndef __CASCADE_H__
 #define __CASCADE_H__
 
@@ -1054,3 +1057,5 @@ public:
 };
 
 #endif // __CASCADE_H__
+
+#endif
