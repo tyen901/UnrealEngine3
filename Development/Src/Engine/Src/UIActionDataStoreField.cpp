@@ -3,6 +3,7 @@
 #if UE3_RETAIL_TD
 #include "UIAction.h"
 #include "EngineUIPrivateClasses.h"
+#include "UIDynamicFieldProvider.h"
 #include "UIScreenObject.h"
 #include "UIScene.h"
 
@@ -136,8 +137,109 @@ void UUIAction_SetDatafieldValue::Activated()
 	ActivateOutputLink(bWritten ? 1 : 0);
 }
 
+class UUIAction_PublishValue : public UUIAction_DataStore
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_PublishValue, UUIAction_DataStore, 0, Engine)
+};
+
+class UUIAction_RefreshBindingValue : public UUIAction_DataStore
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_RefreshBindingValue, UUIAction_DataStore, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_PublishValue);
+IMPLEMENT_CLASS(UUIAction_RefreshBindingValue);
+
+static_assert(sizeof(UUIAction_PublishValue) == 0xe8);
+static_assert(sizeof(UUIAction_RefreshBindingValue) == 0xe8);
+
+void UUIAction_PublishValue::Activated()
+{
+	Super::Activated();
+
+	TArray<UUIDataStore*> BoundDataStores;
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		UObject* Target = Targets(Index);
+		if (UUIObject* Widget = Cast<UUIObject>(Target))
+		{
+			if (IUIDataStorePublisher* Publisher = static_cast<IUIDataStorePublisher*>(
+				Widget->GetInterfaceAddress(UUIDataStorePublisher::StaticClass())))
+			{
+				Publisher->SaveSubscriberValue(BoundDataStores, BindingIndex);
+			}
+		}
+		else if (UUIScene* Scene = Cast<UUIScene>(Target))
+		{
+			Scene->SaveSceneDataValues(FALSE);
+		}
+	}
+	for (INT Index = 0; Index < BoundDataStores.Num(); ++Index)
+	{
+		BoundDataStores(Index)->OnCommit();
+	}
+}
+
+void UUIAction_RefreshBindingValue::Activated()
+{
+	Super::Activated();
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		if (UUIScreenObject* Widget = Cast<UUIScreenObject>(Targets(Index)))
+		{
+			if (IUIDataStoreSubscriber* Subscriber = static_cast<IUIDataStoreSubscriber*>(
+				Widget->GetInterfaceAddress(UUIDataStoreSubscriber::StaticClass())))
+			{
+				Subscriber->RefreshSubscriberValue(BindingIndex);
+			}
+		}
+	}
+}
+
+class UUIAction_AddDataField : public UUIAction_DataStoreField
+{
+public:
+	BITFIELD bPersistentField : 1;
+	BYTE FieldType;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_AddDataField, UUIAction_DataStoreField, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_AddDataField);
+
+static_assert(sizeof(UUIAction_AddDataField) == 0x100);
+static_assert(offsetof(UUIAction_AddDataField, FieldType) == 0xfc);
+
+void UUIAction_AddDataField::Activated()
+{
+	Super::Activated();
+
+	UBOOL bAdded = FALSE;
+	UUIDataProvider* Provider = NULL;
+	FString Field;
+	if (ResolveField(Provider, Field))
+	{
+		if (UUIDynamicFieldProvider* DynamicProvider = Cast<UUIDynamicFieldProvider>(Provider))
+		{
+			bAdded = DynamicProvider->AddField(FName(*Field), FieldType, bPersistentField);
+		}
+	}
+	ActivateOutputLink(bAdded ? 1 : 0);
+}
+
 namespace UE3::RetailEngine
 {
+UClass* StaticClassUIAction_AddDataField() { return UUIAction_AddDataField::StaticClass(); }
+UClass* StaticClassUIAction_PublishValue() { return UUIAction_PublishValue::StaticClass(); }
+UClass* StaticClassUIAction_RefreshBindingValue() { return UUIAction_RefreshBindingValue::StaticClass(); }
 UClass* StaticClassUIAction_DataStoreField()
 {
 	return UUIAction_DataStoreField::StaticClass();

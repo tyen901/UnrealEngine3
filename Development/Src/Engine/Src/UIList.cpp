@@ -511,6 +511,38 @@ INT UUIList::InsertElements(const TArray<INT>& Elements, INT InsertionIndex, UBO
 	return Inserted;
 }
 
+UBOOL UUIList::MoveElement(INT ItemIndex, INT MoveCount)
+{
+	if (!Items.IsValidIndex(ItemIndex) || MoveCount == 0 ||
+		MoveCount < -ItemIndex || MoveCount >= Items.Num() - ItemIndex)
+	{
+		return FALSE;
+	}
+
+	const INT NewIndex = ItemIndex + MoveCount;
+	if (MoveCount == 1 || MoveCount == -1)
+	{
+		if (CellDataComponent && !CellDataComponent->SwapElements(ItemIndex, NewIndex))
+		{
+			return FALSE;
+		}
+
+		Items.SwapItems(ItemIndex, NewIndex);
+	}
+	else
+	{
+		const INT Element = Items(ItemIndex);
+		RemoveElement(ItemIndex);
+		InsertElement(Element, NewIndex, FALSE);
+	}
+
+	if (Index == ItemIndex)
+	{
+		SetIndex(NewIndex, TRUE, FALSE);
+	}
+	return TRUE;
+}
+
 INT UUIList::RemoveElement(INT ItemIndex)
 {
 	const INT Removed = CellDataComponent->RemoveElement(ItemIndex);
@@ -1371,10 +1403,15 @@ void UUIList::execGetSelectedItems(FFrame& Stack, RESULT_DECL)
 	*static_cast<TArray<INT>*>(Result) = SelectedItems;
 }
 
+INT UUIList::GetCurrentItem() const
+{
+	return Items.IsValidIndex(Index) ? Items(Index) : INDEX_NONE;
+}
+
 void UUIList::execGetCurrentItem(FFrame& Stack, RESULT_DECL)
 {
 	P_FINISH;
-	*static_cast<INT*>(Result) = Items.IsValidIndex(Index) ? Items(Index) : INDEX_NONE;
+	*static_cast<INT*>(Result) = GetCurrentItem();
 }
 
 void UUIList::execGetElementValue(FFrame& Stack, RESULT_DECL)

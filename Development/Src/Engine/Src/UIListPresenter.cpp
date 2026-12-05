@@ -674,6 +674,17 @@ INT UUIComp_ListPresenter::InsertElement(INT InsertionIndex, INT Element)
 	return ItemIndex;
 }
 
+UBOOL UUIComp_ListPresenter::SwapElements(INT FirstItem, INT SecondItem)
+{
+	if (!ListItems.IsValidIndex(FirstItem) || !ListItems.IsValidIndex(SecondItem))
+	{
+		return FALSE;
+	}
+
+	ListItems.SwapItems(FirstItem, SecondItem);
+	return TRUE;
+}
+
 INT UUIComp_ListPresenter::RemoveElement(INT ItemIndex)
 {
 	if (!ListItems.IsValidIndex(ItemIndex))

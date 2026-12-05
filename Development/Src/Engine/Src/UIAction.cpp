@@ -6,6 +6,7 @@
 #include "EngineUIPrivateClasses.h"
 #include "UIScreenObject.h"
 #include "UISequence.h"
+#include "UIState.h"
 #include "UIList.h"
 #include "UIScene.h"
 #include "UnCoreNative.h"
@@ -160,7 +161,7 @@ void UUIAction_GetCellValue::Activated()
 			if (UUIList* List = Cast<UUIList>(Targets(Target)))
 			{
 				const INT ElementIndex = CollectionIndex != INDEX_NONE ? CollectionIndex :
-					(List->Items.IsValidIndex(List->Index) ? List->Items(List->Index) : INDEX_NONE);
+					List->GetCurrentItem();
 				bFound = List->DataProvider.GetObject() &&
 					TryReadCell(List->DataSource, static_cast<IUIListElementProvider*>(List->DataProvider.GetInterface()), ElementIndex);
 				break;
@@ -284,6 +285,327 @@ UClass* StaticClassUIAction_GetValue()
 {
 	return UUIAction_GetValue::StaticClass();
 }
+}
+
+class UUIAction_ActivateLevelEvent : public UUIAction
+{
+public:
+	FName EventName;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_ActivateLevelEvent, UUIAction, 0, Engine)
+};
+
+class UUIAction_ChangeState : public UUIAction
+{
+public:
+	UClass* StateType;
+	UUIState* TargetState;
+	BITFIELD bStateChangeFailed : 1;
+
+	DECLARE_ABSTRACT_CLASS(UUIAction_ChangeState, UUIAction, 0, Engine)
+
+protected:
+	void ApplyStateChange(UBOOL bActivate);
+};
+
+class UUIAction_ActivateState : public UUIAction_ChangeState
+{
+public:
+	void Activated() override { ApplyStateChange(TRUE); }
+
+	DECLARE_CLASS(UUIAction_ActivateState, UUIAction_ChangeState, 0, Engine)
+};
+
+class UUIAction_DeactivateState : public UUIAction_ChangeState
+{
+public:
+	void Activated() override { ApplyStateChange(FALSE); }
+
+	DECLARE_CLASS(UUIAction_DeactivateState, UUIAction_ChangeState, 0, Engine)
+};
+
+class UUIAction_GetLastFocused : public UUIAction
+{
+public:
+	UUIScreenObject* Parent;
+	UUIScreenObject* LastFocused;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetLastFocused, UUIAction, 0, Engine)
+};
+
+class UUIAction_GetListIndex : public UUIAction_GetValue
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetListIndex, UUIAction_GetValue, 0, Engine)
+};
+
+class UUIAction_GetListItemCount : public UUIAction
+{
+public:
+	INT ItemCount;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetListItemCount, UUIAction, 0, Engine)
+};
+
+class UUIAction_SetFocus : public UUIAction
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_SetFocus, UUIAction, 0, Engine)
+};
+
+class UUIAction_PlayUISoundCue : public UUIAction
+{
+public:
+	FStringNoInit SoundCueName;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_PlayUISoundCue, UUIAction, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_ActivateLevelEvent);
+IMPLEMENT_CLASS(UUIAction_ChangeState);
+IMPLEMENT_CLASS(UUIAction_ActivateState);
+IMPLEMENT_CLASS(UUIAction_DeactivateState);
+IMPLEMENT_CLASS(UUIAction_GetLastFocused);
+IMPLEMENT_CLASS(UUIAction_GetListIndex);
+IMPLEMENT_CLASS(UUIAction_GetListItemCount);
+IMPLEMENT_CLASS(UUIAction_SetFocus);
+IMPLEMENT_CLASS(UUIAction_PlayUISoundCue);
+
+static_assert(sizeof(UUIAction_ActivateLevelEvent) == 0xec);
+static_assert(offsetof(UUIAction_ActivateLevelEvent, EventName) == 0xe4);
+static_assert(sizeof(UUIAction_ChangeState) == 0xf0);
+static_assert(offsetof(UUIAction_ChangeState, StateType) == 0xe4);
+static_assert(offsetof(UUIAction_ChangeState, TargetState) == 0xe8);
+static_assert(sizeof(UUIAction_ActivateState) == 0xf0);
+static_assert(sizeof(UUIAction_DeactivateState) == 0xf0);
+static_assert(sizeof(UUIAction_GetLastFocused) == 0xec);
+static_assert(offsetof(UUIAction_GetLastFocused, Parent) == 0xe4);
+static_assert(offsetof(UUIAction_GetLastFocused, LastFocused) == 0xe8);
+static_assert(sizeof(UUIAction_GetListIndex) == 0xe4);
+static_assert(sizeof(UUIAction_GetListItemCount) == 0xe8);
+static_assert(offsetof(UUIAction_GetListItemCount, ItemCount) == 0xe4);
+static_assert(sizeof(UUIAction_SetFocus) == 0xe4);
+static_assert(sizeof(UUIAction_PlayUISoundCue) == 0xf0);
+static_assert(offsetof(UUIAction_PlayUISoundCue, SoundCueName) == 0xe4);
+
+void UUIAction_ActivateLevelEvent::Activated()
+{
+	AActor* Instigator = NULL;
+	if (UUIScreenObject* Owner = GetOwner())
+	{
+		if (!GEngine->GamePlayers.IsValidIndex(PlayerIndex))
+		{
+			PlayerIndex = 0;
+		}
+		if (ULocalPlayer* Player = Owner->GetPlayerOwner(PlayerIndex))
+		{
+			Instigator = Player->Actor;
+		}
+	}
+
+	UBOOL bDispatched = FALSE;
+	AWorldInfo* WorldInfo = GWorld ? GWorld->GetWorldInfo() : NULL;
+	if (USequence* GameSequence = WorldInfo ? WorldInfo->GetGameSequence() : NULL)
+	{
+		TArray<USequenceObject*> Listeners;
+		GameSequence->GetRootSequence()->FindSeqObjectsByClass(
+			USeqEvent_RemoteEvent::StaticClass(), Listeners, TRUE);
+		for (INT Index = 0; Index < Listeners.Num(); ++Index)
+		{
+			USeqEvent_RemoteEvent* Listener = static_cast<USeqEvent_RemoteEvent*>(Listeners(Index));
+			if (Listener && Listener->EventName == EventName && Listener->bEnabled)
+			{
+				Listener->CheckActivate(WorldInfo, Instigator, FALSE, NULL, FALSE);
+				bDispatched = TRUE;
+			}
+		}
+	}
+	ActivateOutputLink(bDispatched ? 1 : 0);
+}
+
+void UUIAction_ChangeState::ApplyStateChange(UBOOL bActivate)
+{
+	bStateChangeFailed = FALSE;
+	Super::Activated();
+	if (!bCallHandler)
+	{
+		for (INT Index = 0; Index < Targets.Num(); ++Index)
+		{
+			if (UUIScreenObject* Widget = Cast<UUIScreenObject>(Targets(Index)))
+			{
+				UBOOL bChanged;
+				if (TargetState)
+				{
+					bChanged = bActivate
+						? Widget->ActivateState(TargetState, PlayerIndex)
+						: Widget->DeactivateState(TargetState, PlayerIndex);
+					if (!bChanged)
+					{
+						const UBOOL bInStateStack = Widget->StateStack.ContainsItem(TargetState);
+						bChanged = bActivate ? bInStateStack : !bInStateStack;
+					}
+				}
+				else
+				{
+					bChanged = bActivate
+						? Widget->ActivateStateByClass(StateType, PlayerIndex)
+						: Widget->DeactivateStateByClass(StateType, PlayerIndex);
+					if (!bChanged)
+					{
+						const UBOOL bActive = Widget->HasActiveStateOfClass(StateType, PlayerIndex, NULL);
+						bChanged = bActivate ? bActive : !bActive;
+					}
+				}
+				bStateChangeFailed |= !bChanged;
+			}
+		}
+	}
+	ActivateOutputLink(bStateChangeFailed ? 1 : 0);
+}
+
+void UUIAction_GetLastFocused::Activated()
+{
+	UUIScreenObject* FocusParent = Parent;
+	if (!FocusParent)
+	{
+		if (UUIScreenObject* Owner = GetOwner())
+		{
+			FocusParent = Owner->GetScene();
+		}
+	}
+	LastFocused = FocusParent ? FocusParent->GetLastFocusedControl(TRUE, 0) : NULL;
+	ActivateOutputLink(LastFocused ? 0 : 1);
+}
+
+void UUIAction_GetListIndex::Activated()
+{
+	Super::Activated();
+
+	TArray<UUIList*> Lists;
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		if (UUIList* List = Cast<UUIList>(Targets(Index)))
+		{
+			Lists.AddItem(List);
+		}
+	}
+
+	TArray<INT*> CurrentItems;
+	GetIntVars(CurrentItems, TEXT("Current Item"));
+	if (Lists.Num() == CurrentItems.Num())
+	{
+		for (INT Index = 0; Index < Lists.Num(); ++Index)
+		{
+			const INT Item = Lists(Index)->GetCurrentItem();
+			*CurrentItems(Index) = Item;
+			if (Item != INDEX_NONE)
+			{
+				ActivateOutputLink(0);
+			}
+			else if (OutputLinks.Num() > 1)
+			{
+				ActivateOutputLink(1);
+			}
+		}
+	}
+}
+
+void UUIAction_GetListItemCount::Activated()
+{
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		if (const UUIList* List = Cast<UUIList>(Targets(Index)))
+		{
+			ItemCount = List->GetItemCount();
+			return;
+		}
+	}
+	ItemCount = 0;
+}
+
+void UUIAction_SetFocus::Activated()
+{
+	Super::Activated();
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		if (UUIScreenObject* Target = Cast<UUIScreenObject>(Targets(Index)))
+		{
+			Target->SetFocus(NULL, 0);
+		}
+	}
+}
+
+void UUIAction_PlayUISoundCue::Activated()
+{
+	Super::Activated();
+
+	UBOOL bPlayed = FALSE;
+	if (SoundCueName.Len() > 0)
+	{
+		if (UUIInteraction* Controller = UUIRoot::GetCurrentUIController())
+		{
+			bPlayed = Controller->PlayUISound(FName(*SoundCueName), PlayerIndex);
+		}
+	}
+	ActivateOutputLink(bPlayed == TRUE ? 0 : 1);
+}
+
+class UUIAction_MoveListItem : public UUIAction
+{
+public:
+	INT ElementIndex;
+	INT MoveCount;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_MoveListItem, UUIAction, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_MoveListItem);
+static_assert(sizeof(UUIAction_MoveListItem) == 0xec);
+static_assert(offsetof(UUIAction_MoveListItem, ElementIndex) == 0xe4);
+static_assert(offsetof(UUIAction_MoveListItem, MoveCount) == 0xe8);
+
+void UUIAction_MoveListItem::Activated()
+{
+	Super::Activated();
+
+	UBOOL bMoved = FALSE;
+	for (INT Target = 0; Target < Targets.Num(); ++Target)
+	{
+		if (UUIList* List = Cast<UUIList>(Targets(Target)))
+		{
+			bMoved = List->MoveElement(ElementIndex != INDEX_NONE ? ElementIndex : List->Index, MoveCount);
+			break;
+		}
+	}
+	ActivateOutputLink(bMoved == TRUE ? 1 : 0);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIAction_MoveListItem() { return UUIAction_MoveListItem::StaticClass(); }
+UClass* StaticClassUIAction_ActivateLevelEvent() { return UUIAction_ActivateLevelEvent::StaticClass(); }
+UClass* StaticClassUIAction_ChangeState() { return UUIAction_ChangeState::StaticClass(); }
+UClass* StaticClassUIAction_ActivateState() { return UUIAction_ActivateState::StaticClass(); }
+UClass* StaticClassUIAction_DeactivateState() { return UUIAction_DeactivateState::StaticClass(); }
+UClass* StaticClassUIAction_GetLastFocused() { return UUIAction_GetLastFocused::StaticClass(); }
+UClass* StaticClassUIAction_GetListIndex() { return UUIAction_GetListIndex::StaticClass(); }
+UClass* StaticClassUIAction_GetListItemCount() { return UUIAction_GetListItemCount::StaticClass(); }
+UClass* StaticClassUIAction_SetFocus() { return UUIAction_SetFocus::StaticClass(); }
+UClass* StaticClassUIAction_PlayUISoundCue() { return UUIAction_PlayUISoundCue::StaticClass(); }
 }
 
 void InitializeRetailUIActionRegistrant(INT& Lookup)

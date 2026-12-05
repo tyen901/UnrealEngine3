@@ -112,6 +112,8 @@ public:
 	virtual INT RemoveElements(const TArray<INT>& Elements);
 	virtual void ClearList();
 	virtual INT GetItemCount() const;
+	INT GetCurrentItem() const;
+	UBOOL MoveElement(INT ItemIndex, INT MoveCount);
 	virtual INT GetMaxVisibleElementCount() const;
 	virtual UBOOL SetIndex(INT NewIndex, UBOOL bClampValue, UBOOL bSkipNotification);
 	virtual UBOOL SetTopIndex(INT NewTopIndex, UBOOL bClampValue);

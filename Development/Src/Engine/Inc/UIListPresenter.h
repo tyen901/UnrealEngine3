@@ -124,6 +124,7 @@ public:
 	DECLARE_FUNCTION(execEnableColumnHeaderRendering);
 	virtual INT InsertElement(INT InsertionIndex, INT Element);
 	virtual INT RemoveElement(INT ItemIndex);
+	UBOOL SwapElements(INT FirstItem, INT SecondItem);
 	virtual void RefreshElementSchema();
 	void RefreshSchemaFromTags(const TMap<FName, FString>& Tags);
 	void ClearElementSchema();
