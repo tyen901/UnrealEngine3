@@ -5,6 +5,24 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_TD
+void UStaticMeshComponent::SetLODDataCount(UINT MinSize, UINT MaxSize)
+{
+	if (MaxSize < (UINT)LODData.Num())
+	{
+		LODData.Remove(MaxSize, LODData.Num() - MaxSize);
+	}
+	if (MinSize > (UINT)LODData.Num())
+	{
+		LODData.Reserve(MinSize);
+		while ((UINT)LODData.Num() < MinSize)
+		{
+			new (LODData) FStaticMeshComponentLODInfo();
+		}
+	}
+}
+#endif
+
 void UStaticMeshComponent::InvalidateLightingCache()
 {
 #if UE3_RETAIL_TD

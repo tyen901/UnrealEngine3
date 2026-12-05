@@ -4,6 +4,18 @@
 
 #include "EnginePrivate.h"
 
+#if UE3_RETAIL_TD
+void AWorldInfo::SetMapNeedsLightingFullyRebuilt(UBOOL bNeedsRebuild)
+{
+	check(IsInGameThread());
+	if (bMapNeedsLightingFullyRebuilt != bNeedsRebuild)
+	{
+		Modify();
+		bMapNeedsLightingFullyRebuilt = bNeedsRebuild;
+	}
+}
+#endif
+
 void AWorldInfo::SetZone( UBOOL bTest, UBOOL bForceRefresh )
 {
 }

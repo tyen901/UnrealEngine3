@@ -266,6 +266,7 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 #include "ConsoleEntry.h"
+#include "UIEvent.h"
 #include "DebugManager.h"
 #include "SaveGameSummary.h"
 #include "EngineCameraClassesProfile.h"
