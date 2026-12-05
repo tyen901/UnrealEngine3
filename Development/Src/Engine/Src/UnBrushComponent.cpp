@@ -258,7 +258,11 @@ public:
 							WireframeColor = LevelColor;
 						}
 
+#if UE3_RETAIL_TD
+						const UMaterial* LevelColorationMaterial = (View->Family->ShowFlags & SHOW_Lighting) ? GEngine->LevelColorationLitMaterial : GEngine->LevelColorationUnlitMaterial;
+#else
 						const UMaterial* LevelColorationMaterial = (View->Family->ShowFlags & SHOW_ViewMode_Lit) ? GEngine->ShadedLevelColorationLitMaterial : GEngine->ShadedLevelColorationUnlitMaterial;
+#endif
 						const FColoredMaterialRenderProxy CollisionMaterialInstance(
 							LevelColorationMaterial->GetRenderProxy(bSelected, bHovered),
 							ConditionalAdjustForMobileEmulation(View, WireframeColor)

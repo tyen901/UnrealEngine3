@@ -22,12 +22,12 @@ void UModel::GetSurfacePlanes(
 
 		for (INT SurfaceIndex = 0; SurfaceIndex < Surfs.Num(); SurfaceIndex++)
 		{
-			OutPlanes.AddItem(Surfs(SurfaceIndex).Plane.TransformByUsingAdjointT(Matrix, DetM, MatrixTA));
+			const FPlane Plane = Surfs(SurfaceIndex).Plane;
+			OutPlanes.AddItem(Plane.TransformByUsingAdjointT(Matrix, DetM, MatrixTA));
 		}
 	}
 }
 
-#if !UE3_RETAIL_TD
 DECLARE_CYCLE_STAT(TEXT("BSP Extent Check"),STAT_BSPExtentTime,STATGROUP_Collision);
 DECLARE_CYCLE_STAT(TEXT("BSP Point Check"),STAT_BSPPointTime,STATGROUP_Collision);
 
@@ -654,11 +654,13 @@ UBOOL UModel::LineCheck
 
 			if( Trace.DidHit )
 			{
+				#if !UE3_RETAIL_TD
 				if (TraceFlags & TRACE_Accurate)
 				{
 					Hit.Time = Clamp(Hit.Time,0.0f,1.0f);
 				}
 				else
+#endif
 				{
 					// Truncate by 10% clamped between 0.1 and 1 world units.
 					Hit.Time = Clamp( Hit.Time - Clamp(0.1f,0.1f/Trace.Dist, 1.f/Trace.Dist),0.f, 1.f );
@@ -673,7 +675,6 @@ UBOOL UModel::LineCheck
 	else 
 		return RootOutside;
 }
-#endif
 
 /*---------------------------------------------------------------------------------------
    Point searching.
