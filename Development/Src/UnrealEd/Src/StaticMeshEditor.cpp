@@ -3908,6 +3908,9 @@ void WxStaticMeshEditor::SliceMesh()
 	FLOAT BackupChunkLinVel = 0.f;
 	FLOAT BackupChunkAngVel = 0.f;
 	FLOAT BackupChunkLinHorizontalScale = 0.f;
+#if UE3_RETAIL_TD
+	FLOAT BackupExplosionVelScale = 0.f;
+#endif
 	UBOOL bBackupCompositeChunksExplodeOnImpact = FALSE;
 	UBOOL bBackupFixIsolatedChunks = FALSE;
 	UBOOL bBackupAlwaysBreakOffIsolatedIslands = FALSE;
@@ -3932,32 +3935,49 @@ void WxStaticMeshEditor::SliceMesh()
 	if(ExistingFracturedMesh)
 	{
 		BackupFragmentDestroyEffect = ExistingFracturedMesh->FragmentDestroyEffect;
+#if !UE3_RETAIL_TD
 		BackupFragmentDestroyEffects = ExistingFracturedMesh->FragmentDestroyEffects;
+#endif
 		BackupFragmentDestroyEffectScale = ExistingFracturedMesh->FragmentDestroyEffectScale;
 		BackupFragmentHealthScale = ExistingFracturedMesh->FragmentHealthScale;
+#if !UE3_RETAIL_TD
 		BackupFragmentMinHealth = ExistingFracturedMesh->FragmentMinHealth;
 		BackupFragmentMaxHealth = ExistingFracturedMesh->FragmentMaxHealth;
 		bBackupUniformFragmentHealth = ExistingFracturedMesh->bUniformFragmentHealth;
+#endif
 		BackupChunkLinVel = ExistingFracturedMesh->ChunkLinVel;
 		BackupChunkAngVel = ExistingFracturedMesh->ChunkAngVel;
 		BackupChunkLinHorizontalScale = ExistingFracturedMesh->ChunkLinHorizontalScale;
+#if UE3_RETAIL_TD
+		BackupExplosionVelScale = ExistingFracturedMesh->ExplosionVelScale;
+#endif
 		bBackupCompositeChunksExplodeOnImpact = ExistingFracturedMesh->bCompositeChunksExplodeOnImpact;
 		bBackupFixIsolatedChunks = ExistingFracturedMesh->bFixIsolatedChunks;
+#if !UE3_RETAIL_TD
 		bBackupAlwaysBreakOffIsolatedIslands = ExistingFracturedMesh->bAlwaysBreakOffIsolatedIslands;
+#endif
 		BackupMinConnectionSupportArea = ExistingFracturedMesh->MinConnectionSupportArea;
+#if !UE3_RETAIL_TD
 		BackupNormalChanceOfPhysicsChunk = ExistingFracturedMesh->NormalChanceOfPhysicsChunk;
 		BackupExplosionChanceOfPhysicsChunk = ExistingFracturedMesh->ExplosionChanceOfPhysicsChunk;
 		BackupNormalPhysicsChunkScaleMinMax = FVector2D(ExistingFracturedMesh->NormalPhysicsChunkScaleMin, ExistingFracturedMesh->NormalPhysicsChunkScaleMax);
 		BackupExplosionPhysicsChunkScaleMinMax = FVector2D(ExistingFracturedMesh->ExplosionPhysicsChunkScaleMin, ExistingFracturedMesh->ExplosionPhysicsChunkScaleMax);
+#endif
 		BackupPlaneBias = ExistingFracturedMesh->PlaneBias;
+#if !UE3_RETAIL_TD
 		bBackupSliceUsingCoreCollision = ExistingFracturedMesh->bSliceUsingCoreCollision;
+#endif
 
+#if !UE3_RETAIL_TD
 		BackupDynamicOutsideMaterial = ExistingFracturedMesh->DynamicOutsideMaterial;
 		BackupLoseChunkOutsideMaterial = ExistingFracturedMesh->LoseChunkOutsideMaterial;
 		BackupOutsideMaterialIndex = ExistingFracturedMesh->OutsideMaterialIndex;
+#endif
 		
 		BackupCoreOffset = ExistingFracturedMesh->CoreMeshOffset;
+#if !UE3_RETAIL_TD
 		BackupCoreRotation = ExistingFracturedMesh->CoreMeshRotation;
+#endif
 		BackupCoreScale3D = ExistingFracturedMesh->CoreMeshScale3D;
 		BackupCoreScale = ExistingFracturedMesh->CoreMeshScale;
 
@@ -3997,6 +4017,7 @@ void WxStaticMeshEditor::SliceMesh()
 
 		// Find the convex hulls for the 'core' geometry, if present.
 		TArray<FPlane> CoreConvexPlanes;
+#if !UE3_RETAIL_TD
 		if( bBackupSliceUsingCoreCollision &&
 			ExistingFracturedMesh && 
 			ExistingFracturedMesh->SourceCoreMesh && 
@@ -4019,6 +4040,7 @@ void WxStaticMeshEditor::SliceMesh()
 				}
 			}
 		}
+#endif
 
 		TArray<FRawFragmentInfo> RawFragments; 
 
@@ -4165,7 +4187,12 @@ void WxStaticMeshEditor::SliceMesh()
 			FLOAT CoreMeshScale = ExistingFracturedMesh->CoreMeshScale;
 			FVector CoreMeshScale3D = ExistingFracturedMesh->CoreMeshScale3D;
 			FVector CoreMeshOffset = ExistingFracturedMesh->CoreMeshOffset;
+#if !UE3_RETAIL_TD
 			FRotator CoreMeshRotation = ExistingFracturedMesh->CoreMeshRotation;
+#endif
+#if UE3_RETAIL_TD
+			const FRotator CoreMeshRotation(0, 0, 0);
+#endif
 
 			// Overwrite the existing fractured mesh by creating a new one with the same name
 			NewFracturedMesh = UFracturedStaticMesh::CreateFracturedStaticMesh(
@@ -4245,34 +4272,51 @@ void WxStaticMeshEditor::SliceMesh()
 			if(bHaveBackupData)
 			{
 				NewFracturedMesh->FragmentDestroyEffect = BackupFragmentDestroyEffect;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->FragmentDestroyEffects = BackupFragmentDestroyEffects;
+#endif
 				NewFracturedMesh->FragmentDestroyEffectScale = BackupFragmentDestroyEffectScale;
 				NewFracturedMesh->FragmentHealthScale = BackupFragmentHealthScale;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->FragmentMinHealth = BackupFragmentMinHealth;
 				NewFracturedMesh->FragmentMaxHealth = BackupFragmentMaxHealth;
 				NewFracturedMesh->bUniformFragmentHealth = bBackupUniformFragmentHealth;
+#endif
 				NewFracturedMesh->ChunkLinVel = BackupChunkLinVel;
 				NewFracturedMesh->ChunkAngVel = BackupChunkAngVel;
 				NewFracturedMesh->ChunkLinHorizontalScale = BackupChunkLinHorizontalScale;
+#if UE3_RETAIL_TD
+				NewFracturedMesh->ExplosionVelScale = BackupExplosionVelScale;
+#endif
 				NewFracturedMesh->bCompositeChunksExplodeOnImpact = bBackupCompositeChunksExplodeOnImpact;
 				NewFracturedMesh->bFixIsolatedChunks = bBackupFixIsolatedChunks;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->bAlwaysBreakOffIsolatedIslands = bBackupAlwaysBreakOffIsolatedIslands;
+#endif
 				NewFracturedMesh->MinConnectionSupportArea = BackupMinConnectionSupportArea;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->NormalChanceOfPhysicsChunk = BackupNormalChanceOfPhysicsChunk;
 				NewFracturedMesh->ExplosionChanceOfPhysicsChunk = BackupExplosionChanceOfPhysicsChunk;
 				NewFracturedMesh->NormalPhysicsChunkScaleMin = BackupNormalPhysicsChunkScaleMinMax.X;
 				NewFracturedMesh->NormalPhysicsChunkScaleMax = BackupNormalPhysicsChunkScaleMinMax.Y;
 				NewFracturedMesh->ExplosionPhysicsChunkScaleMin = BackupExplosionPhysicsChunkScaleMinMax.X;
 				NewFracturedMesh->ExplosionPhysicsChunkScaleMax = BackupExplosionPhysicsChunkScaleMinMax.Y;
+#endif
 				NewFracturedMesh->PlaneBias = BackupPlaneBias;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->bSliceUsingCoreCollision = bBackupSliceUsingCoreCollision;
+#endif
 
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->DynamicOutsideMaterial = BackupDynamicOutsideMaterial;
 				NewFracturedMesh->LoseChunkOutsideMaterial = BackupLoseChunkOutsideMaterial;
 				NewFracturedMesh->OutsideMaterialIndex = BackupOutsideMaterialIndex;
+#endif
 
 				NewFracturedMesh->CoreMeshOffset = BackupCoreOffset;
+#if !UE3_RETAIL_TD
 				NewFracturedMesh->CoreMeshRotation = BackupCoreRotation;
+#endif
 				NewFracturedMesh->CoreMeshScale3D = BackupCoreScale3D;
 				NewFracturedMesh->CoreMeshScale = BackupCoreScale;
 				
@@ -4301,9 +4345,11 @@ void WxStaticMeshEditor::SliceMesh()
 			}
 
 #endif
+#if !UE3_RETAIL_TD
 			// Update slicing version number
 			NewFracturedMesh->NonCriticalBuildVersion = FSMNonCriticalBuildVersion;
 			NewFracturedMesh->LicenseeNonCriticalBuildVersion = LicenseeFSMNonCriticalBuildVersion;
+#endif
 		}
 	}
 
@@ -5087,7 +5133,12 @@ void WxStaticMeshEditor::BeginAddCore(UBOOL bUseExistingCoreTransform, UStaticMe
 		UFracturedStaticMesh* FracMesh = Cast<UFracturedStaticMesh>(StaticMesh);
 		check(FracMesh);
 		CurrentCoreOffset = FracMesh->CoreMeshOffset;
+#if !UE3_RETAIL_TD
 		CurrentCoreRotation = FracMesh->CoreMeshRotation;
+#endif
+#if UE3_RETAIL_TD
+		CurrentCoreRotation = FRotator(0, 0, 0);
+#endif
 		CurrentCoreScale = FracMesh->CoreMeshScale;
 		CurrentCoreScale3D = FracMesh->CoreMeshScale3D;
 	}

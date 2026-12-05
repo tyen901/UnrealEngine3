@@ -4294,19 +4294,36 @@ struct FSampleChunk
 	DWORD   cbSamplerData;		//
 };
 
-//
-//	Figure out the WAVE file layout.
-//
+static FRiffChunkOld* FindWaveChunk(BYTE* Position, BYTE* End, DWORD ChunkId)
+{
+	while (End - Position >= sizeof(FRiffChunkOld))
+	{
+		FRiffChunkOld* Chunk = reinterpret_cast<FRiffChunkOld*>(Position);
+		if (INTEL_ORDER32(Chunk->ChunkID) == ChunkId)
+		{
+			return Chunk;
+		}
+		const DWORD Size = INTEL_ORDER32(Chunk->ChunkLen);
+		const DWORD Available = static_cast<DWORD>(End - Position - sizeof(FRiffChunkOld));
+		if (Size > Available || (Size == Available && (Size & 1)))
+		{
+			break;
+		}
+		Position += sizeof(FRiffChunkOld) + Size + (Size & 1);
+	}
+	return NULL;
+}
+
 UBOOL FWaveModInfo::ReadWaveInfo( BYTE* WaveData, INT WaveDataSize )
 {
-	FFormatChunk* FmtChunk;
-	FRiffWaveHeader* RiffHdr = ( FRiffWaveHeader* )WaveData;
-	WaveDataEnd = WaveData + WaveDataSize;
-
-	if( WaveDataSize == 0 )
+	if (!WaveData || WaveDataSize < static_cast<INT>(sizeof(FRiffWaveHeader)))
 	{
-		return( FALSE );
+		return FALSE;
 	}
+
+	FFormatChunk* FmtChunk;
+	FRiffWaveHeader* RiffHdr = reinterpret_cast<FRiffWaveHeader*>(WaveData);
+	WaveDataEnd = WaveData + WaveDataSize;
 
 	// Verify we've got a real 'WAVE' header.
 #if __INTEL_BYTE_ORDER__
@@ -4330,16 +4347,13 @@ UBOOL FWaveModInfo::ReadWaveInfo( BYTE* WaveData, INT WaveDataSize )
 	}
 #endif
 
-	FRiffChunkOld* RiffChunk = ( FRiffChunkOld* )&WaveData[3 * 4];
+	BYTE* FirstChunk = WaveData + sizeof(FRiffWaveHeader);
+	FRiffChunkOld* RiffChunk = FindWaveChunk(FirstChunk, WaveDataEnd, mmioFOURCC('f', 'm', 't', ' '));
 	pMasterSize = &RiffHdr->ChunkLen;
 
-	// Look for the 'fmt ' chunk.
-	while( ( ( ( BYTE* )RiffChunk + 8 ) < WaveDataEnd ) && ( INTEL_ORDER32( RiffChunk->ChunkID ) != mmioFOURCC( 'f','m','t',' ' ) ) )
-	{
-		RiffChunk = ( FRiffChunkOld* )( ( BYTE* )RiffChunk + Pad16Bit( INTEL_ORDER32( RiffChunk->ChunkLen ) ) + 8 );
-	}
-
-	if( INTEL_ORDER32( RiffChunk->ChunkID ) != mmioFOURCC( 'f','m','t',' ' ) )
+	constexpr DWORD FormatFieldsSize = offsetof(FFormatChunk, cbSize);
+	if (!RiffChunk || INTEL_ORDER32(RiffChunk->ChunkLen) < FormatFieldsSize
+		|| WaveDataEnd - reinterpret_cast<BYTE*>(RiffChunk + 1) < FormatFieldsSize)
 	{
 		#if !__INTEL_BYTE_ORDER__  // swap them back just in case.
 			if( !AlreadySwapped )
@@ -4371,16 +4385,8 @@ UBOOL FWaveModInfo::ReadWaveInfo( BYTE* WaveData, INT WaveDataSize )
 	pChannels = &FmtChunk->nChannels;
 	pFormatTag = &FmtChunk->wFormatTag;
 
-	// re-initalize the RiffChunk pointer
-	RiffChunk = ( FRiffChunkOld* )&WaveData[3 * 4];
-
-	// Look for the 'data' chunk.
-	while( ( ( ( BYTE* )RiffChunk + 8 ) < WaveDataEnd ) && ( INTEL_ORDER32( RiffChunk->ChunkID ) != mmioFOURCC( 'd','a','t','a' ) ) )
-	{
-		RiffChunk = ( FRiffChunkOld* )( ( BYTE* )RiffChunk + Pad16Bit( INTEL_ORDER32( RiffChunk->ChunkLen ) ) + 8 );
-	}
-
-	if( INTEL_ORDER32( RiffChunk->ChunkID ) != mmioFOURCC( 'd','a','t','a' ) )
+	RiffChunk = FindWaveChunk(FirstChunk, WaveDataEnd, mmioFOURCC('d', 'a', 't', 'a'));
+	if (!RiffChunk)
 	{
 		#if !__INTEL_BYTE_ORDER__  // swap them back just in case.
 			if( !AlreadySwapped )
@@ -4410,18 +4416,15 @@ UBOOL FWaveModInfo::ReadWaveInfo( BYTE* WaveData, INT WaveDataSize )
 	pWaveDataSize = &RiffChunk->ChunkLen;
 	SampleDataSize = INTEL_ORDER32( RiffChunk->ChunkLen );
 	OldBitsPerSample = FmtChunk->wBitsPerSample;
-	SampleDataEnd = SampleDataStart + SampleDataSize;
-
-	if( ( BYTE* )SampleDataEnd > ( BYTE* )WaveDataEnd )
+	const DWORD AvailableSampleBytes = static_cast<DWORD>(WaveDataEnd - SampleDataStart);
+	if (SampleDataSize > AvailableSampleBytes)
 	{
-		debugf( NAME_Warning, TEXT( "Wave data chunk is too big!" ) );
-
-		// Fix it up by clamping data chunk.
-		SampleDataEnd = ( BYTE* )WaveDataEnd;
-		SampleDataSize = SampleDataEnd - SampleDataStart;
-		RiffChunk->ChunkLen = INTEL_ORDER32( SampleDataSize );
+		debugf(NAME_Warning, TEXT("Wave data chunk is too big!"));
+		SampleDataSize = AvailableSampleBytes;
+		RiffChunk->ChunkLen = INTEL_ORDER32(SampleDataSize);
 	}
 
+	SampleDataEnd = SampleDataStart + SampleDataSize;
 	NewDataSize = SampleDataSize;
 
 	if( FmtChunk->wFormatTag != FORMAT_LPCM && FmtChunk->wFormatTag != FORMAT_ADPCM && FmtChunk->wFormatTag != 17 )

@@ -214,8 +214,8 @@ private:
 	FShaderParameter ScreenToView;
 };
 
-struct FLowQualityAO { enum { Index = 0, NumSamples = 8 }; };
-struct FHighQualityAO { enum { Index = 1, NumSamples = 16 }; };
+struct FLowQualityAO { static constexpr INT Index = 0, NumSamples = 8; };
+struct FHighQualityAO { static constexpr INT Index = 1, NumSamples = 16; };
 
 const FVector4* GetAOSampleOffsets()
 {
