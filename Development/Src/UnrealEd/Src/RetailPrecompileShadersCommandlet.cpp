@@ -2,7 +2,6 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "GlobalShader.h"
-#include "MaterialShared.h"
 #include "ShaderCache.h"
 #include "ShaderCompiler.h"
 #include "UnConsoleSupportContainer.h"
