@@ -1,3 +1,8 @@
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "EngineFluidClasses.h"
+#include "FluidSurfaceComponentRetail.inl"
+#else
 /*=============================================================================
 	FluidComponent.cpp: Fluid surface component.
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
@@ -743,3 +748,4 @@ void UFluidSurfaceComponent::UpdateMemory(FLOAT DeltaTime)
 		DeactivationTimer = DEACTIVATION_TIME;
 	}
 }
+#endif // UE3_RETAIL_TD

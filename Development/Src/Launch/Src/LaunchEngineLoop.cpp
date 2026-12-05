@@ -3388,12 +3388,14 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// Force multi-threaded even on single processors
 	UBOOL bMultiThread = ParseParam(appCmdLine(), TEXT("FORCEMULTITHREAD"));
 
+#if !UE3_RETAIL_TD
 	// Make fluids simulate on the current thread if -onethread is supplied on the command line.
 	if ( bOneThread )
 	{
 		extern UBOOL GThreadedFluidSimulation;
 		GThreadedFluidSimulation = FALSE;
 	}
+#endif
 
 	// Read texture fade settings
 	{

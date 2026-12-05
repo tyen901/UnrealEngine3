@@ -8,7 +8,9 @@
 #include "EngineFogVolumeClasses.h"
 #include "EngineMeshClasses.h"
 #include "EngineFluidClasses.h"
+#if !UE3_RETAIL_TD
 #include "FluidSurfaceGPUSimulation.h"
+#endif
 
 #define TRACK_GAME_THREAD_RENDER_MALLOCS		0
 
@@ -2027,6 +2029,7 @@ void FScene::AddFluidSurface(UFluidSurfaceComponent* FluidComponent)
 {
 	FluidSurfacesGameThread.AddItem( FluidComponent );
 
+#if !UE3_RETAIL_TD
 	const FFluidGPUResource* FluidResource = FluidComponent->GetFluidGPUResource();
 	if (FluidResource)
 	{
@@ -2039,6 +2042,7 @@ void FScene::AddFluidSurface(UFluidSurfaceComponent* FluidComponent)
 			Scene->FluidSurfacesRenderThread.Set(FluidComponent, FluidResource);
 		});
 	}
+#endif
 }
 
 /**
@@ -2050,6 +2054,7 @@ void FScene::RemoveFluidSurface(UFluidSurfaceComponent* FluidComponent)
 {
 	FluidSurfacesGameThread.RemoveItem( FluidComponent );
 
+#if !UE3_RETAIL_TD
 	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
 		FRemoveFluidSurfaceCommand,
 		FScene*,Scene,this,
@@ -2057,6 +2062,7 @@ void FScene::RemoveFluidSurface(UFluidSurfaceComponent* FluidComponent)
 	{
 		Scene->FluidSurfacesRenderThread.Remove(FluidComponent);
 	});
+#endif
 }
 
 /**
@@ -2073,11 +2079,13 @@ const TArray<UFluidSurfaceComponent*>* FScene::GetFluidSurfaces()
 const FTexture2DRHIRef* FScene::GetFluidDetailNormal() const
 {
 	checkSlow(IsInRenderingThread());
+#if !UE3_RETAIL_TD
 	for (TMap<const UFluidSurfaceComponent*, const FFluidGPUResource*>::TConstIterator It(FluidSurfacesRenderThread); It; ++It)
 	{
 		//@todo - allow the material to specify which fluid surface to use
 		return &(It.Value()->GetNormalTexture());
 	}
+#endif
 
 	return NULL;
 }

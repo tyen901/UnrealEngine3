@@ -1,3 +1,14 @@
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "EngineFluidClasses.h"
+
+IMPLEMENT_CLASS(AFluidSurfaceActor);
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static_assert(sizeof(AFluidSurfaceActor) == 0x1c4, "Engine.FluidSurfaceActor");
+static_assert(offsetof(AFluidSurfaceActor, Fluid) == 0x1c0, "Fluid");
+#endif
+#else
 /*=============================================================================
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
@@ -59,3 +70,4 @@ void AFluidSurfaceActor::TickSpecial( FLOAT DeltaSeconds )
 		}
 	}
 }
+#endif // UE3_RETAIL_TD
