@@ -181,7 +181,11 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 				ResetLoaders(Package);
 			}
 		}
-		if (!LoadPackage(NULL, *Filename, LOAD_None))
+		if (UPackage* Loaded = LoadPackage(NULL, *Filename, LOAD_None))
+		{
+			debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Filename);
+		}
+		else
 		{
 			warnf(NAME_Error, TEXT("Error loading %s!"), *Filename);
 		}

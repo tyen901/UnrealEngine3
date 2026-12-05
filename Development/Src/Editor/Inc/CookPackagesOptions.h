@@ -27,6 +27,7 @@ struct FCookPackagesOptions
 	UBOOL SelectPlatform(const TCHAR* Params);
 	void ParseCommandLine(const FString& Params);
 	UBOOL GeneratesJobs() const;
+	const TArray<FString>& GetPackageTokens() const { return Tokens; }
 	EInitialization PrepareOutput(const FString& Params);
 	UBOOL IsSelectedPackage(const FFilename& Filename) const;
 

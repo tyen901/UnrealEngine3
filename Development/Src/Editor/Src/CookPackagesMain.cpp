@@ -315,10 +315,10 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	FirstPackageToProcess = Options.bSkipNotRequiredPackages ? Plan.FirstRequiredPackage : 0;
 }
 
-UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+UBOOL FCookPackagesMain::CookPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache)
 {
-	check(!Options.bCookUserMod);
+
 	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
 	{
 		CollectCookerGarbage();
@@ -330,7 +330,7 @@ UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Option
 		}
 
 		FOpenCookPackage Work;
-		switch (OpenNextStandardPackage(Options, GuidCache, Assets, PackageIndex, Work))
+		switch (OpenNextPackage(Options, GuidCache, Assets, PackageIndex, Work))
 		{
 		case ECookPackageOpen::Cook:
 			TagPackageExports(Work);
@@ -350,7 +350,7 @@ UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Option
 	return TRUE;
 }
 
-ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesOptions& Options,
+ECookPackageOpen FCookPackagesMain::OpenNextPackage(const FCookPackagesOptions& Options,
 	UGuidCache& GuidCache, FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result)
 {
 	const INT FirstIndex = PackageIndex;

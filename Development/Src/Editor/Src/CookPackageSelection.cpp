@@ -38,6 +38,92 @@ void AppendLegacyStreamingPackages(TArray<FString>& Filenames, const FString& So
 }
 }
 
+UBOOL FCookPackageSelection::InitializeUserCook(const FCookPackagesOptions& Options, UGuidCache& GuidCache)
+{
+	bOnlyCookDependencies = TRUE;
+	TSet<FString> LoadedAtStartup;
+	for (FObjectIterator It; It; ++It)
+	{
+		if (ULinkerLoad* Linker = It->GetLinker())
+		{
+			LoadedAtStartup.Add(Linker->Filename);
+		}
+	}
+
+	for (INT Index = 0; Index < Options.GetPackageTokens().Num(); ++Index)
+	{
+		const FString& Token = Options.GetPackageTokens()(Index);
+		if (Token.InStr(TEXT("=")) != INDEX_NONE)
+		{
+			continue;
+		}
+
+		FString Filename;
+		if (!GPackageFileCache->FindPackageFile(*Token, NULL, Filename))
+		{
+			warnf(NAME_Error, TEXT("Cook source package not found: %s"), *Token);
+			return FALSE;
+		}
+		UPackage* Package = LoadPackageForCooking(*Filename, Options, GuidCache);
+		if (!Package || (Package->PackageFlags & PKG_Cooked))
+		{
+			warnf(NAME_Error, TEXT("Expected an uncooked package: %s"), *Filename);
+			return FALSE;
+		}
+		TArray<FString>& Selected = (Package->PackageFlags & PKG_ContainsMap) ? TokenMaps
+			: (Package->PackageFlags & PKG_ContainsScript) ? TokenScripts : TokenContent;
+		Selected.AddUniqueItem(Filename);
+
+		// Load sublevels before collecting live linker dependencies.
+		TArray<FString> Sublevels;
+		for (TObjectIterator<UWorld> World; World; ++World)
+		{
+			if (!World->IsIn(Package) || !World->PersistentLevel)
+				continue;
+			AWorldInfo* Info = World->GetWorldInfo();
+			for (INT LevelIndex = 0; LevelIndex < Info->StreamingLevels.Num(); ++LevelIndex)
+			{
+				ULevelStreaming* Level = Info->StreamingLevels(LevelIndex);
+				if (!Level || Level->PackageName == NAME_None)
+					continue;
+				FString Sublevel;
+				if (!GPackageFileCache->FindPackageFile(*Level->PackageName.ToString(), NULL, Sublevel))
+				{
+					warnf(NAME_Error, TEXT("Cannot resolve streaming level %s in %s"),
+						*Level->PackageName.ToString(), *Filename);
+					return FALSE;
+				}
+				Sublevels.AddUniqueItem(Sublevel);
+			}
+		}
+		for (INT SubIndex = 0; SubIndex < Sublevels.Num(); ++SubIndex)
+		{
+			if (!LoadPackageForCooking(*Sublevels(SubIndex), Options, GuidCache))
+			{
+				warnf(NAME_Error, TEXT("Could not load cook sublevel: %s"), *Sublevels(SubIndex));
+				return FALSE;
+			}
+			TokenMaps.AddUniqueItem(Sublevels(SubIndex));
+		}
+		for (FObjectIterator It; It; ++It)
+		{
+			ULinkerLoad* Linker = It->GetLinker();
+			if (Linker && !LoadedAtStartup.Contains(Linker->Filename) &&
+				!(Linker->Summary.PackageFlags & PKG_Cooked) && !(It->GetOutermost()->PackageFlags & PKG_Cooked))
+			{
+				Dependencies.Set(Linker->Filename, 0);
+			}
+		}
+		CollectCookerGarbage();
+	}
+	if (!TokenMaps.Num() && !TokenScripts.Num() && !TokenContent.Num())
+	{
+		warnf(NAME_Error, TEXT("Specify an authored PC package to cook."));
+		return FALSE;
+	}
+	return TRUE;
+}
+
 void FCookPackageSelection::InitializeStandardCook(const FCookPackagesOptions& Options,
 	const TArray<FString>& Tokens, const TCHAR* PlatformEngineConfigFilename)
 {
