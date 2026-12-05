@@ -452,7 +452,11 @@ public:
 	{
 		if(MaxLightMapBrightness > DELTA)
 		{
+#if UE3_RETAIL_TD
+			const FLOAT BrightnessScale = 1.0f;
+#else
 			const FLOAT BrightnessScale = GWorld->GetWorldInfo()->bMinimizeBSPSections ? .25f : 1.0f;
+#endif
 			return appRoundUpToPowerOfTwo(appCeil(MaxLightMapBrightness * BrightnessScale));
 		}
 		else
@@ -846,6 +850,7 @@ void UModel::ApplyStaticLighting()
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	for (INT ComponentIndex = 0; ComponentIndex < LightingLevel->ModelComponents.Num(); ComponentIndex++)
 	{
 		UModelComponent* Component = LightingLevel->ModelComponents(ComponentIndex);
@@ -883,6 +888,7 @@ void UModel::ApplyStaticLighting()
 		const FLOAT AverageShadowFactor = NumPreviewEnvironmentShadowFactors ? AccumulatedPreviewEnvironmentShadowFactors / NumPreviewEnvironmentShadowFactors : .5f;
 		Component->PreviewEnvironmentShadowing = (BYTE)Clamp<INT>(appTrunc(appSqrt(AverageShadowFactor) * 255.0f), 0, 255);
 	}
+#endif
 
 	// Create an element for each surface group.
 	for(INT GroupIndex = 0;GroupIndex < SurfaceGroups.Num();GroupIndex++)

@@ -3,7 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "StaticLightingPrivate.h"
 
 #if !CONSOLE

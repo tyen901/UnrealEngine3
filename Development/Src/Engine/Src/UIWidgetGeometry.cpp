@@ -4,6 +4,7 @@
 #include "EngineUIPrivateClasses.h"
 
 #if UE3_RETAIL_TD
+#include "UIScrollFrame.h"
 static_assert(offsetof(UUIObject, DockTargets) == 0x1c8);
 static_assert(offsetof(UUIObject, RenderBounds) == 0x200);
 static_assert(offsetof(UUIObject, Rotation) == 0x230);
@@ -235,7 +236,11 @@ FMatrix UUIObject::GetLocalRenderTransform()
 
 FMatrix UUIObject::GetRenderTransform()
 {
-	const FMatrix LocalTransform = GetLocalRenderTransform();
+	FMatrix LocalTransform = GetLocalRenderTransform();
+	if (UUIScrollFrame* ScrollFrame = Cast<UUIScrollFrame>(Owner))
+	{
+		LocalTransform = LocalTransform * FTranslationMatrix(ScrollFrame->GetChildScrollOffset(this));
+	}
 	return Owner ? LocalTransform * Owner->GetRenderTransform() : LocalTransform;
 }
 
@@ -469,6 +474,22 @@ void UUIScreenObject::execGetAspectRatioAutoScaleFactor(FFrame& Stack, RESULT_DE
 
 UBOOL UUIObject::ContainsPoint(const FVector2D& PixelPosition)
 {
+	const UUIObject* Branch = this;
+	for (UUIObject* Parent = Owner; Parent; Branch = Parent, Parent = Parent->Owner)
+	{
+		UUIScrollFrame* ScrollFrame = Cast<UUIScrollFrame>(Parent);
+		if (ScrollFrame && !ScrollFrame->IsScrollbar(Branch))
+		{
+			FLOAT MinX, MinY, MaxX, MaxY;
+			ScrollFrame->GetClipRegion(MinX, MinY, MaxX, MaxY);
+			const FVector ParentPoint = ScrollFrame->PixelToWidget(PixelPosition);
+			if (ParentPoint.X < MinX || ParentPoint.X > MaxX || ParentPoint.Y < MinY || ParentPoint.Y > MaxY)
+			{
+				return FALSE;
+			}
+		}
+	}
+
 	const FVector Point = PixelToWidget(PixelPosition);
 	return Point.X >= RenderBounds[UIFACE_Left] && Point.X <= RenderBounds[UIFACE_Right]
 		&& Point.Y >= RenderBounds[UIFACE_Top] && Point.Y <= RenderBounds[UIFACE_Bottom];

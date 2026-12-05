@@ -1,4 +1,3 @@
-#include "DynamicMeshBuilder.h"
 #include "EngineMaterialClasses.h"
 #include "ScenePrivate.h"
 
@@ -104,7 +103,7 @@ private:
 			if (Scale > 0.0f && Component.TestRippleRadius > 0.0f)
 			{
 				const FVector WorldPosition = Component.LocalToWorld.TransformFVector(Position);
-				const FVector ForcePosition = Owner ? Owner->WorldToLocal().TransformFVector(WorldPosition) : Position;
+				const FVector ForcePosition = Owner ? FVector(Owner->WorldToLocal().TransformFVector(WorldPosition)) : Position;
 				ApplyForce(ForcePosition, Component.TestRippleStrength, Component.TestRippleRadius / Scale);
 			}
 		}

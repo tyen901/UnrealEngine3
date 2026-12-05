@@ -3,7 +3,13 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "Dialogs.h"
+#include "TrackableWindow.h"
+#else
 #include "UnrealEd.h"
+#endif
 
 FSwarmDebugOptions GSwarmDebugOptions;
 
@@ -115,18 +121,22 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	GShadowmapTotalStreamingSize = 0;
 #endif
 
+#if !UE3_RETAIL_TD
 	for( TObjectIterator<UPrimitiveComponent> It ; It ; ++It )
 	{
 		UPrimitiveComponent* Component = *It;
 		Component->VisibilityId = INDEX_NONE;
 	}
+#endif
 
 	FString SkippedLevels;
 	for ( INT LevelIndex=0; LevelIndex < GWorld->Levels.Num(); LevelIndex++ )
 	{
 		ULevel* Level = GWorld->Levels(LevelIndex);
+#if !UE3_RETAIL_TD
 		Level->LightmapTotalSize = 0.0f;
 		Level->ShadowmapTotalSize = 0.0f;
+#endif
 		ULevelStreaming* LevelStreaming = NULL;
 		if ( GWorld->PersistentLevel != Level )
 		{
@@ -169,8 +179,12 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	// Begin the static lighting progress bar.
 	GWarn->BeginSlowTask( TEXT("Building static lighting"), FALSE /*Options.bUseLightmass*/ );
 
+#if UE3_RETAIL_TD
+	const UBOOL bForceNoPrecomputedLighting = FALSE;
+#else
 	const UBOOL bForceNoPrecomputedLighting = GWorld->GetWorldInfo()->bForceNoPrecomputedLighting;
 	UBOOL bRebuildDirtyGeometryForLighting = TRUE;
+#endif
 	bAllowMultiThreadedStaticLighting = GNumHardwareThreads > 1;
 	bAllowBilinearTexelRasterization = TRUE;
 	GConfig->GetFloat( TEXT("TextureStreaming"), TEXT("MaxLightmapRadius"), GMaxLightmapRadius, GEngineIni );
@@ -282,6 +296,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 		UBOOL bMarkLevelDirty = FALSE;
 		ULevel* Level = GWorld->Levels(LevelIndex);
 
+#if !UE3_RETAIL_TD
 		// If the geometry is dirty and we're allowed to automatically clean it up, do so
 		if (Level->bGeometryDirtyForLighting)
 		{
@@ -293,6 +308,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 				GUnrealEd->Exec( TEXT("MAP REBUILD ALLDIRTYFORLIGHTING") );
 			}
 		}
+#endif
 
 		const UBOOL bBuildLightingForLevel = Options.ShouldBuildLightingForLevel( Level );
 		UModel* Model = Level->Model;
@@ -553,6 +569,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 							// Query the component for its static lighting info.
 							FStaticLightingPrimitiveInfo PrimitiveInfo;
 							Primitive->GetStaticLightingInfo(PrimitiveInfo,PrimitiveRelevantLights,Options);
+#if !UE3_RETAIL_TD
 							if (PrimitiveInfo.Meshes.Num() > 0 && !Actor->bMovable)
 							{
 								if (GWorld->GetWorldInfo()->bPrecomputeVisibility)
@@ -564,6 +581,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 								PrimitiveInfo.VisibilityId = Primitive->VisibilityId = NextVisibilityId;
 								NextVisibilityId++;
 							}
+#endif
 							AddPrimitiveStaticLightingInfo(PrimitiveInfo,bBuildActorLighting,Primitive->bAcceptsLights);
 						}
 					}
@@ -654,6 +672,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	UBOOL bLightingSuccessful = TRUE;
 	if (!bForceNoPrecomputedLighting)
 	{
+#if !UE3_RETAIL_TD
 		if ( Options.bUseLightmass )
 		{
 			UBOOL bSavedUpdateStatus_LightMap = FLightMap2D::GetStatusUpdate();
@@ -675,6 +694,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 			}
 		}
 		else
+#endif
 		{
 			MultithreadProcess(NumStaticLightingThreads);
 			bLightingSuccessful = !bBuildCanceled;
@@ -738,6 +758,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 					Actor->FinalizeStaticLighting();
 				}
 
+#if !UE3_RETAIL_TD
 				if (bLightingSuccessful && !Options.bOnlyBuildSelected)
 				{
 					ALight* Light = Cast<ALight>(Level->Actors(ActorIndex));
@@ -746,6 +767,7 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 						Light->LightComponent->bPrecomputedLightingIsValid = TRUE;
 					}
 				}
+#endif
 			}
 		}
 
@@ -1215,7 +1237,9 @@ void FStaticLightingSystem::AddBSPStaticLightingInfo(ULevel* Level, UBOOL bBuild
 
 			UBOOL bForceLightMap = FALSE;
 
+#if !UE3_RETAIL_TD
 			TArray<INT> ComponentVisibilityIds;
+#endif
 			for(INT NodeIndex = 0;NodeIndex < NodeGroup->Nodes.Num();NodeIndex++)
 			{
 				const FBspNode& Node = Model->Nodes(NodeGroup->Nodes(NodeIndex));
@@ -1265,6 +1289,7 @@ void FStaticLightingSystem::AddBSPStaticLightingInfo(ULevel* Level, UBOOL bBuild
 					NodeGroup->TriangleSurfaceMap.AddItem(Node.iSurf);
 				}
 
+#if !UE3_RETAIL_TD
 				UModelComponent* Component = Level->ModelComponents(Node.ComponentIndex);
 				if (Component->VisibilityId == INDEX_NONE)
 				{
@@ -1277,6 +1302,7 @@ void FStaticLightingSystem::AddBSPStaticLightingInfo(ULevel* Level, UBOOL bBuild
 					NextVisibilityId++;
 				}
 				ComponentVisibilityIds.AddUniqueItem(Component->VisibilityId);
+#endif
 			}
 
 			// Continue only if the component accepts lights (all components in a node group have the same value)
@@ -1289,7 +1315,9 @@ void FStaticLightingSystem::AddBSPStaticLightingInfo(ULevel* Level, UBOOL bBuild
 				FBSPSurfaceStaticLighting* SurfaceStaticLighting = new FBSPSurfaceStaticLighting(NodeGroup, Model, SomeModelComponent, bForceLightMap);
 				// Give the surface mapping the visibility Id's of all components that have nodes in it
 				// This results in fairly ineffective precomputed visibility with BSP but is necessary since BSP mappings contain geometry from multiple components
+#if !UE3_RETAIL_TD
 				SurfaceStaticLighting->VisibilityIds = ComponentVisibilityIds;
+#endif
 
 				Meshes.AddItem(SurfaceStaticLighting);
 				if (Options.bUseLightmass == TRUE)

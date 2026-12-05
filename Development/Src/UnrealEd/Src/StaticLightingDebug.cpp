@@ -3,7 +3,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "StaticLightingPrivate.h"
 #include "EngineFluidClasses.h"
 
@@ -253,18 +257,26 @@ static UBOOL GetBarycentricWeights(
 void SetDebugLightmapSample(TArrayNoInit<UActorComponent*>* Components, UModel* Model, INT iSurf, FVector ClickLocation)
 {
 	UStaticMeshComponent* SMComponent = NULL;
+#if !UE3_RETAIL_TD
 	UFluidSurfaceComponent* FluidComponent = NULL;
+#endif
 	if (Components)
 	{
 		// Find the first supported component
+#if UE3_RETAIL_TD
+		for (INT ComponentIndex = 0; ComponentIndex < Components->Num() && !SMComponent; ComponentIndex++)
+#else
 		for (INT ComponentIndex = 0; ComponentIndex < Components->Num() && !(SMComponent || FluidComponent); ComponentIndex++)
+#endif
 		{
 			SMComponent = Cast<UStaticMeshComponent>((*Components)(ComponentIndex));
 			if (SMComponent && (!SMComponent->StaticMesh || SMComponent->LODData.Num() == 0))
 			{
 				SMComponent = NULL;
 			}
+#if !UE3_RETAIL_TD
 			FluidComponent = Cast<UFluidSurfaceComponent>((*Components)(ComponentIndex));
+#endif
 		}
 	}
 	 
@@ -369,6 +381,7 @@ void SetDebugLightmapSample(TArrayNoInit<UActorComponent*>* Components, UModel* 
 			}
 		}
 	}
+#if !UE3_RETAIL_TD
 	else if (FluidComponent)
 	{
 		INT LightmapSizeX = 0;
@@ -385,6 +398,7 @@ void SetDebugLightmapSample(TArrayNoInit<UActorComponent*>* Components, UModel* 
 			bFoundLightmapSample = UpdateSelectedTexel(FluidComponent, -1, FluidComponent->LightMap, ClickLocation, InterpolatedUV, LocalX, LocalY, LightmapSizeX, LightmapSizeY);
 		}
 	}
+#endif
 	else if (Model)
 	{
 		for (INT ModelIndex = 0; ModelIndex < GWorld->CurrentLevel->ModelComponents.Num(); ModelIndex++)

@@ -1,4 +1,8 @@
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnEdTextureImport.h"
 
 #include <cmath>
