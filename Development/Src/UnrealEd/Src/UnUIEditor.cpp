@@ -4,12 +4,10 @@
 #include "RetailEditorOptions.h"
 #include "RetailUnrealEdEngine.h"
 #include "RetailUISceneManager.h"
-#include "Scene.h"
 #include "ScopedTransaction.h"
 #include "UITabControl.h"
 #include "UIObject.h"
 #include "UIScene.h"
-#include "UnCanvas.h"
 #include "UnLinkedObjDrawUtils.h"
 
 IMPLEMENT_CLASS(UEditorUISceneClient);

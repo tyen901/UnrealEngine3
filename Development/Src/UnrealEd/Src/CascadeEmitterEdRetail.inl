@@ -18,7 +18,6 @@ struct HCascadeEmitterProxy : public HHitProxy
 
 	UParticleEmitter* Emitter;
 };
-IMPLEMENT_HIT_PROXY(HCascadeEmitterProxy,HHitProxy);
 
 struct HCascadeModuleProxy : public HHitProxy
 {
@@ -32,7 +31,6 @@ struct HCascadeModuleProxy : public HHitProxy
 	UParticleEmitter* Emitter;
 	UParticleModule* Module;
 };
-IMPLEMENT_HIT_PROXY(HCascadeModuleProxy,HHitProxy);
 
 void DrawEntry(FCanvas* Canvas, INT X, INT Y, INT Height, const FColor& Color,
 	const TCHAR* Title, UParticleEmitter* Emitter, UParticleModule* Module)

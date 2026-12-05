@@ -101,7 +101,7 @@ WxCascade::WxCascade(wxWindow* InParent, wxWindowID InID, UParticleSystem* InPar
 	SetDockHostSize(FDockingParent::DH_Left, 500);
 	LoadDockingLayout();
 
-	SetTitle(*LocalizeSecure(LocalizeUnrealEd(TEXT("CascadeCaption_F")), *PartSys->GetName()));
+	SetTitle(*FString::Printf(LocalizeSecure(LocalizeUnrealEd(TEXT("CascadeCaption_F")), *PartSys->GetName())));
 }
 
 WxCascade::~WxCascade()
