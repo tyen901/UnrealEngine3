@@ -8,6 +8,15 @@
 
 #if WITH_UE3_NETWORKING
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static constexpr EName HttpLogName = NAME_DevNet;
+static const TCHAR* const HttpGetCommand =
+	TEXT("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: UE3-%s\r\nConnection: close\r\n\r\n");
+#else
+static constexpr EName HttpLogName = NAME_DevHTTP;
+static const TCHAR* const HttpGetCommand = HTTP_GET_COMMAND;
+#endif
+
 static FString FormatFilename( const TCHAR* InFilename )
 {
 	FString Result;
@@ -35,10 +44,10 @@ static FString FormatFilename( const TCHAR* InFilename )
  */
 void DumpHeaders(TArray<FString>& Headers)
 {
-	debugf(NAME_DevHTTP,TEXT("Dumping headers:"));
+	debugf(HttpLogName,TEXT("Dumping headers:"));
 	for (INT HeaderIndex = 0; HeaderIndex < Headers.Num(); HeaderIndex++)
 	{
-		debugf(NAME_DevHTTP,*Headers(HeaderIndex));
+		debugf(HttpLogName,*Headers(HeaderIndex));
 	}
 }
 #endif
@@ -164,7 +173,7 @@ void FHttpDownload::DownloadUrl(FURL& Url,FArchive* Ar,INT HttpPort)
 	}
 	else
 	{
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload::DownloadUrl: Can't write to a NULL archive"));
+		debugf(HttpLogName,TEXT("FHttpDownload::DownloadUrl: Can't write to a NULL archive"));
 		HttpState = HTTP_Error;
 	}
 }
@@ -230,7 +239,7 @@ void FHttpDownload::Tick(FLOAT DeltaTime)
 		appSeconds() - ConnectionStartTime > ConnectionTimeout &&
 		HttpState != HTTP_Closed)
 	{
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload::Tick: Timeout processing request"));
+		debugf(HttpLogName,TEXT("FHttpDownload::Tick: Timeout processing request"));
 		HttpState = HTTP_Error;
 	}
 }
@@ -250,7 +259,7 @@ void FHttpDownload::StateResolving(void)
 	else if (ResolveInfo->GetErrorCode() != SE_NO_ERROR)
 	{
 		// Host name resolution just now failed.
-		debugf(NAME_DevHTTP,TEXT("Failed to resolve hostname for HTTP download"));
+		debugf(HttpLogName,TEXT("Failed to resolve hostname for HTTP download"));
 		HttpState = HTTP_Error;
 		delete ResolveInfo;
 		ResolveInfo = NULL;
@@ -262,7 +271,7 @@ void FHttpDownload::StateResolving(void)
 		delete ResolveInfo;
 		ResolveInfo = NULL;
 		ResolveHostPort();
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload resolve complete to: %s"),*ServerAddr.ToString(TRUE));
+		debugf(HttpLogName,TEXT("FHttpDownload resolve complete to: %s"),*ServerAddr.ToString(TRUE));
 		HttpState = HTTP_Resolved;
 	}
 }
@@ -345,7 +354,7 @@ void FHttpDownload::ResolveHostIp(void)
 		{
 			ResolveInfo = GSocketSubsystem->GetHostByName(TCHAR_TO_ANSI(*RequestUrl.Host));
 		}
-		debugf(NAME_DevHTTP,TEXT("Performing DNS lookup for %s"),*RequestUrl.Host);
+		debugf(HttpLogName,TEXT("Performing DNS lookup for %s"),*RequestUrl.Host);
 		HttpState = HTTP_Resolving;
 	}
 }
@@ -398,11 +407,11 @@ void FHttpDownload::SendHttpRequest(void)
 		FileString += TEXT("?");
 		FileString += Parameters;
 	}
-	debugf(NAME_DevHTTP,TEXT("FHttpDownload request (%s) started"),*FileString);
+	debugf(HttpLogName,TEXT("FHttpDownload request (%s) started"),*FileString);
 	if (RequestType == HRT_Get)
 	{
 		// Build a standard GET request (note the agent is UE3-GameName)
-		Request = FString::Printf(HTTP_GET_COMMAND,*FileString,*RequestUrl.Host,appGetGameName());
+		Request = FString::Printf(HttpGetCommand,*FileString,*RequestUrl.Host,appGetGameName());
 	}
 	else
 	{
@@ -410,7 +419,7 @@ void FHttpDownload::SendHttpRequest(void)
 		Request = FString::Printf(HTTP_POST_COMMAND,*FileString,*RequestUrl.Host,appGetGameName(),Payload.Num());
 	}
 #if DEBUG_HTTP_DOWNLOAD
-	debugf(NAME_DevHTTP,
+	debugf(HttpLogName,
 		TEXT("Sending HTTP %s command:\r\n%s"),
 		RequestType == HRT_Get ? TEXT("GET") : TEXT("POST"),
 		*Request);
@@ -432,7 +441,7 @@ void FHttpDownload::SendHttpRequest(void)
 	}
 	else
 	{
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload::SendHttpRequest() failed"));
+		debugf(HttpLogName,TEXT("FHttpDownload::SendHttpRequest() failed"));
 		HttpState = HTTP_Error;
 	}
 }
@@ -477,7 +486,7 @@ void FHttpDownload::StateReceivingHeader(void)
 				// Handle an error
 				if (GSocketSubsystem->GetLastErrorCode() != SE_EWOULDBLOCK)
 				{
-					debugf(NAME_DevHTTP,
+					debugf(HttpLogName,
 						TEXT("FHttpDownload::StateReceivingHeader: Socket error (%s)"),
 						GSocketSubsystem->GetSocketError());
 					HttpState = HTTP_Error;
@@ -545,7 +554,7 @@ void FHttpDownload::StateParsingHeader(void)
 		// See if we found the header we needed
 		if (bWasFound == FALSE)
 		{
-			debugf(NAME_DevHTTP,TEXT("FHttpDownload::StateParsingHeader: Failed to find file size"));
+			debugf(HttpLogName,TEXT("FHttpDownload::StateParsingHeader: Failed to find file size"));
 			HttpState = HTTP_Error;
 		}
 	}
@@ -568,10 +577,10 @@ void FHttpDownload::StateParsingHeader(void)
 				RequestUrl = FURL(&Base,*(Headers(Index).Mid(10)),TRAVEL_Relative);
 				debugf(TEXT("Download redirection to: %s"),*RequestUrl.String());
 				// Clean up the socket connection
-				delete ServerSocket;
+				GSocketSubsystem->DestroySocket(ServerSocket);
 				ServerSocket = NULL;
-				// These will be repopulated, so dump them
 				Headers.Empty();
+				HeaderBuffer.Empty();
 				// Now do a resolve of the ip address, which starts the connection over
 				ResolveHostIp();
 				break;
@@ -580,7 +589,7 @@ void FHttpDownload::StateParsingHeader(void)
 		// See if we found the header we needed
 		if (bWasFound == FALSE)
 		{
-			debugf(NAME_DevHTTP,TEXT("FHttpDownload::StateParsingHeader: Failed to find file redirect path"));
+			debugf(HttpLogName,TEXT("FHttpDownload::StateParsingHeader: Failed to find file redirect path"));
 			HttpState = HTTP_Error;
 		}
 	}
@@ -599,7 +608,7 @@ void FHttpDownload::StateParsingHeader(void)
 	// All other status codes indicate failure
 	else
 	{
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload::StateParsingHeader: Got unknown status code %s URL: %s"),*Code, *RequestUrl.String());
+		debugf(HttpLogName,TEXT("FHttpDownload::StateParsingHeader: Got unknown status code %s URL: %s"),*Code, *RequestUrl.String());
 		HttpState = HTTP_Error;
 	}
 }
@@ -633,7 +642,7 @@ void FHttpDownload::StateReceivingData(void)
 						ANSICHAR String[HTTP_BUFFER_SIZE + 1];
 						appMemcpy(String,ReadData,ReadCount);
 						String[ReadCount + 1] = '\0';
-						debugf(NAME_DevHTTP,ANSI_TO_TCHAR(String));
+						debugf(HttpLogName,ANSI_TO_TCHAR(String));
 					}
 #endif
 				}
@@ -649,7 +658,7 @@ void FHttpDownload::StateReceivingData(void)
 				// Handle an error
 				if (GSocketSubsystem->GetLastErrorCode() != SE_EWOULDBLOCK)
 				{
-					debugf(NAME_DevHTTP,
+					debugf(HttpLogName,
 						TEXT("FHttpDownload::StateReceivingData: Socket error (%s)"),
 						GSocketSubsystem->GetSocketError());
 					HttpState = HTTP_Error;
@@ -660,7 +669,7 @@ void FHttpDownload::StateReceivingData(void)
 	}
 	else if (ConnectionState == SCS_ConnectionError)
 	{
-		debugf(NAME_DevHTTP,TEXT("FHttpDownload::StateReceivingData: Connection to HTTP server failed"));
+		debugf(HttpLogName,TEXT("FHttpDownload::StateReceivingData: Connection to HTTP server failed"));
 		HttpState = HTTP_Error;
 	}
 }
@@ -670,7 +679,7 @@ void FHttpDownload::StateReceivingData(void)
  */
 void FHttpDownload::StateClosed(void)
 {
-	debugf(NAME_DevHTTP,
+	debugf(HttpLogName,
 		TEXT("FHttpDownload request (%s?%s) completed"),
 		*FormatFilename(*(FString(TEXT("/")) + RequestUrl.Map)),
 		*Parameters);
@@ -699,7 +708,7 @@ void FHttpDownload::StatePostPayload(void)
 	if (SendSize > 0)
 	{
 #if DEBUG_HTTP_DOWNLOAD
-		debugf(NAME_DevHTTP,TEXT("Continuing POST with %d bytes"),SendSize);
+		debugf(HttpLogName,TEXT("Continuing POST with %d bytes"),SendSize);
 #endif
 		INT BytesSent = 0;
 		// Send the next block of data for this tick
@@ -713,19 +722,30 @@ void FHttpDownload::StatePostPayload(void)
 			// Skip these two errors since it just means that the buffer is full
 			if (SocketError != SE_EWOULDBLOCK && SocketError != SE_ENOBUFS)
 			{
-				debugf(NAME_DevHTTP,TEXT("FHttpDownload::StatePostPayload() failed"));
+				debugf(HttpLogName,TEXT("FHttpDownload::StatePostPayload() failed"));
 				HttpState = HTTP_Error;
 			}
 		}
 	}
 	else
 	{
-		debugf(NAME_DevHTTP,TEXT("HTTP POST payload sent, waiting for response"));
+		debugf(HttpLogName,TEXT("HTTP POST payload sent, waiting for response"));
 		HttpState = HTTP_ReceivingHeader;
 	}
 }
 
 #if !XBOX
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(offsetof(UHTTPDownload, ProxyServerHost) == 0xa70);
+static_assert(offsetof(UHTTPDownload, ProxyServerPort) == 0xa7c);
+static_assert(offsetof(UHTTPDownload, MaxRedirection) == 0xa80);
+static_assert(offsetof(UHTTPDownload, ConnectionTimeout) == 0xa84);
+static_assert(offsetof(UHTTPDownload, LastTickTime) == 0xa88);
+static_assert(offsetof(UHTTPDownload, DownloadURL) == 0xa90);
+static_assert(offsetof(UHTTPDownload, Downloader) == 0xad4);
+static_assert(offsetof(UHTTPDownload, MemoryBuffer) == 0xad8);
+#endif
 
 /*-----------------------------------------------------------------------------
 	UHTTPDownload implementation.
@@ -866,7 +886,11 @@ UBOOL UHTTPDownload::TrySkipFile()
 {
 	if( Super::TrySkipFile() )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		Connection->Serialize(*FString::Printf(TEXT("SKIP GUID=%s"), *Info->Guid.String()), NAME_None);
+#else
 		FNetControlMessage<NMT_Skip>::Send(Connection, Info->Guid);
+#endif
 		return 1;
 	}
 	return 0;
