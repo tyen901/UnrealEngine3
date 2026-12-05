@@ -697,7 +697,10 @@ class UControlChannel : public UChannel
 #endif
 {
 #if UE3_RETAIL_NATIVE_LOOKUP
-    DECLARE_CLASS(UControlChannel,UChannel,CLASS_Transient,Engine)
+    DECLARE_BASE_CLASS(UControlChannel,UChannel,CLASS_Transient,CASTCLASS_None,Engine)
+    DECLARE_SERIALIZER_AND_DTOR(UControlChannel)
+    enum {IsIntrinsic=0};
+    DECLARE_INTRINSIC_CONSTRUCTOR(UControlChannel)
     void Serialize(const TCHAR* Text, EName Event) override;
 #else
     DECLARE_CLASS_INTRINSIC(UControlChannel,UChannel,CLASS_Transient,Engine)
@@ -857,7 +860,10 @@ protected:
 class UFileChannel : public UChannel
 {
 #if UE3_RETAIL_NATIVE_LOOKUP
-    DECLARE_CLASS(UFileChannel,UChannel,CLASS_Transient,Engine)
+    DECLARE_BASE_CLASS(UFileChannel,UChannel,CLASS_Transient,CASTCLASS_None,Engine)
+    DECLARE_SERIALIZER_AND_DTOR(UFileChannel)
+    enum {IsIntrinsic=0};
+    DECLARE_INTRINSIC_CONSTRUCTOR(UFileChannel)
 #else
     DECLARE_CLASS_INTRINSIC(UFileChannel,UChannel,CLASS_Transient,Engine)
 #endif
