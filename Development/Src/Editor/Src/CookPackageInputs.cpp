@@ -12,21 +12,6 @@ namespace UE3::RetailEditor
 {
 namespace
 {
-void AppendNames(TArray<FString>& Destination, void (*Append)(Launch::PackageNames&, bool), UBOOL bIncludeEditor)
-{
-	Launch::PackageNames Names;
-	Append(Names, bIncludeEditor != FALSE);
-	for (const std::u16string& Name : Names)
-	{
-		FString Converted;
-		for (char16_t Character : Name)
-		{
-			Converted += static_cast<TCHAR>(Character);
-		}
-		Destination.AddItem(Converted);
-	}
-}
-
 FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FFilename& SourceFilename)
 {
 	if (GIsCookingForDemo)
@@ -65,9 +50,9 @@ void GetConfiguredCookPackages(TArray<FString>& Names, const TCHAR* SectionName,
 
 FCookScriptPackages::FCookScriptPackages(UBOOL bIncludeEditor)
 {
-	AppendNames(EngineNative, Launch::AppendEngineScriptPackages, bIncludeEditor);
-	AppendNames(GameNative, Launch::GameStartup::AppendNativeScriptPackages, bIncludeEditor);
-	AppendNames(Game, Launch::GameStartup::AppendScriptPackages, bIncludeEditor);
+	Launch::AppendEngineScriptPackages(EngineNative, bIncludeEditor);
+	Launch::GameStartup::AppendNativeScriptPackages(GameNative, bIncludeEditor);
+	Launch::GameStartup::AppendScriptPackages(Game, bIncludeEditor);
 }
 
 FCookPackageInputs::FCookPackageInputs(const FCookPackagesOptions& Options, const TCHAR* PlatformEngineConfigFilename)

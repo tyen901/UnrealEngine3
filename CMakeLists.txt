@@ -266,32 +266,25 @@ target_compile_features(RetailLevel PUBLIC cxx_std_20)
 target_compile_definitions(RetailLevel PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
 target_link_libraries(RetailLevel PUBLIC RetailCore RetailTravel)
 
-set(launch ${runtime}/Launch)
-add_library(RetailLaunch STATIC
-    ${launch}/EngineLaunch.cpp
-    ${launch}/GuardedMain.cpp
-    ${launch}/GameEngineStartup.cpp
-    ${launch}/LaunchCommandLine.cpp
-    ${launch}/LaunchEngineIni.cpp
-    ${launch}/PackageEngineClassObjects.cpp
-    ${launch}/PcLaunch.cpp
-    ${launch}/StartupPackages.cpp
-)
-target_include_directories(RetailLaunch PUBLIC ${launch})
-target_compile_features(RetailLaunch PUBLIC cxx_std_20)
-target_link_libraries(RetailLaunch PUBLIC RetailCore RetailTravel)
+if(BUILD_TESTING)
+    set(launch ${runtime}/Launch)
+    add_library(RetailLaunch STATIC
+        ${launch}/EngineLaunch.cpp
+        ${launch}/LaunchCommandLine.cpp
+        ${launch}/LaunchEngineIni.cpp
+        ${launch}/PackageEngineClassObjects.cpp
+    )
+    target_include_directories(RetailLaunch PUBLIC ${launch})
+    target_compile_features(RetailLaunch PUBLIC cxx_std_20)
+    target_link_libraries(RetailLaunch PUBLIC RetailCore)
+    add_library(UE3::Launch ALIAS RetailLaunch)
+endif()
 if(WIN32)
-    set(windows "${runtime}/Platform/Windows")
-    target_sources(RetailLaunch PRIVATE "${windows}/WindowsLaunch.cpp" "${windows}/WindowsProcess.cpp")
-    target_include_directories(RetailLaunch PUBLIC "${windows}")
-    target_link_libraries(RetailLaunch PRIVATE dbghelp)
-
-    include("${windows}/WindowsStructuredException.cmake")
+    include("${runtime}/Platform/Windows/WindowsStructuredException.cmake")
     ue3_add_structured_exception_source(RetailCore)
 endif()
 
 add_library(UE3::Core ALIAS RetailCore)
-add_library(UE3::Launch ALIAS RetailLaunch)
 add_library(UE3::Travel ALIAS RetailTravel)
 add_library(UE3::Level ALIAS RetailLevel)
 add_library(UE3::Sequence ALIAS RetailSequence)
@@ -301,7 +294,7 @@ add_library(UE3::BitCopy ALIAS RetailUE3BitCopy)
 
 add_library(RetailEngine INTERFACE)
 target_link_libraries(RetailEngine INTERFACE
-    RetailCore RetailLaunch RetailSequence RetailMatinee RetailActorMovement RetailUE3BitCopy
+    RetailCore RetailSequence RetailMatinee RetailActorMovement RetailUE3BitCopy
 )
 add_library(UE3::Engine ALIAS RetailEngine)
 

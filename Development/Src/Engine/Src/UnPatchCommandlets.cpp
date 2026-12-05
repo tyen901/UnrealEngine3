@@ -7,8 +7,7 @@
 #include "Engine.h"
 #include "UnScriptPatcher.h"
 #if UE3_RETAIL_TD
-#include "../../../../Runtime/Launch/StartupPackages.h"
-#include <algorithm>
+#include "StartupPackages.h"
 #endif
 
 #if !CONSOLE
@@ -1507,27 +1506,8 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 #endif
 
 #if UE3_RETAIL_TD
-	const auto NativePackages = UE3::Launch::GetNativeStartupPackageNames(
-		GUseSeekFreeLoading != FALSE, UE3::Launch::GameStartup::AppendNativeScriptPackages,
-		[](std::u16string_view Name)
-		{
-			const std::wstring NativeName(Name.begin(), Name.end());
-			FString Filename;
-			return GPackageFileCache->FindPackageFile(NativeName.c_str(), NULL, Filename) != FALSE;
-		}, true);
-	for (const auto& Name : NativePackages)
-	{
-		const std::wstring NativeName(Name.begin(), Name.end());
-		NativeScriptPackageNames.AddItem(FString(NativeName.c_str()));
-	}
-
-	UE3::Launch::PackageNames AllTitlePackages;
-	UE3::Launch::GameStartup::AppendScriptPackages(AllTitlePackages, true);
-	for (const auto& Name : AllTitlePackages)
-	{
-		const std::wstring NativeName(Name.begin(), Name.end());
-		NonNativeScriptPackageNames.AddItem(FString(NativeName.c_str()));
-	}
+	UE3::Launch::AppendNativeStartupPackages(NativeScriptPackageNames, GUseSeekFreeLoading, TRUE);
+	UE3::Launch::GameStartup::AppendScriptPackages(NonNativeScriptPackageNames, TRUE);
 	for (INT Index = 0; Index < NativeScriptPackageNames.Num(); ++Index)
 	{
 		NonNativeScriptPackageNames.RemoveItem(NativeScriptPackageNames(Index));
@@ -1535,15 +1515,14 @@ UBOOL FScriptPatchWorker::InitCommandlet()
 
 	if (bNonIntelScriptPatch)
 	{
-		UE3::Launch::PackageNames ConsolePackages;
-		UE3::Launch::AppendEngineScriptPackages(ConsolePackages, false);
-		UE3::Launch::GameStartup::AppendNativeScriptPackages(ConsolePackages, false);
+		TArray<FString> ConsolePackages;
+		UE3::Launch::AppendEngineScriptPackages(ConsolePackages, FALSE);
+		UE3::Launch::GameStartup::AppendNativeScriptPackages(ConsolePackages, FALSE);
 		for (INT Index = NativeScriptPackageNames.Num() - 1; Index >= 0; --Index)
 		{
 			const FString Name = NativeScriptPackageNames(Index);
-			const std::u16string NativeName(*Name, *Name + Name.Len());
 			if (!Name.EndsWith(LOCALIZED_SEEKFREE_SUFFIX)
-				&& std::find(ConsolePackages.begin(), ConsolePackages.end(), NativeName) == ConsolePackages.end())
+				&& !ConsolePackages.ContainsItem(Name))
 			{
 				NativeScriptPackageNames.Remove(Index);
 				const INT LocalizedIndex = NativeScriptPackageNames.FindItemIndex(Name + LOCALIZED_SEEKFREE_SUFFIX);

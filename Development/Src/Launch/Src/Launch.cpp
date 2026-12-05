@@ -525,7 +525,17 @@ INT WINAPI WinMain( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, INT n
 #if UE3_RETAIL_TD
 	if (GRetailRelaunchOnExit)
 	{
-		UE3::Platform::RestartWindowsProcess(UE3::Launch::MakeRestartCommandLine(::GetCommandLineW()));
+		TCHAR CommandLine[256];
+		appStrncpy(CommandLine, ::GetCommandLineW(), ARRAY_COUNT(CommandLine));
+		appStrncat(CommandLine, TEXT(" -nostartupmovies"), ARRAY_COUNT(CommandLine));
+		STARTUPINFOW Startup;
+		PROCESS_INFORMATION Child;
+		::GetStartupInfoW(&Startup);
+		if (::CreateProcessW(NULL, CommandLine, NULL, NULL, FALSE, 0, NULL, NULL, &Startup, &Child))
+		{
+			::CloseHandle(Child.hThread);
+			::CloseHandle(Child.hProcess);
+		}
 	}
 #endif
 
