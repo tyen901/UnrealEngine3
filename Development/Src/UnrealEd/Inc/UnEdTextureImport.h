@@ -50,7 +50,7 @@ class UFontFactory : public UTextureFactory
 	DECLARE_INTRINSIC_CONSTRUCTOR(UFontFactory)
 	enum { IsIntrinsic = 0 };
 
-	void InitializeIntrinsicPropertyValues() override;
+	void InitializeIntrinsicPropertyValues();
 	UObject* FactoryCreateBinary(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context,
 		const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn) override;
 };
