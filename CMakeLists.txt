@@ -770,6 +770,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnModelDecalQueries.cpp"
         "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp"
         "${stock_ue3}/Engine/Src/UnModelQueries.cpp"
+        "${stock_ue3}/Engine/Src/HModel.cpp"
         "${stock_ue3}/Engine/Src/UnModelResources.cpp"
         "${stock_ue3}/Engine/Src/BSPOps.cpp"
         "${stock_ue3}/Engine/Src/UnModelRender.cpp"

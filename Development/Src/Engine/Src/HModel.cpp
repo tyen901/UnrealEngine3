@@ -119,6 +119,9 @@ UBOOL HModel::ResolveSurface(const FSceneView* View,INT X,INT Y,UINT& OutSurface
 		}
 	}
 
-	OutSurfaceIndex = HitState.SurfaceIndex;
+	if (HitState.bHitSurface)
+	{
+		OutSurfaceIndex = HitState.SurfaceIndex;
+	}
 	return HitState.bHitSurface;
 }
