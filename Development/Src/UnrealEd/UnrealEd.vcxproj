@@ -430,6 +430,7 @@
     <ClInclude Include="Inc\Facade.h" />
     <ClInclude Include="Inc\UnEdBrushFactories.h" />
     <ClInclude Include="Inc\UnEdTextureFactories.h" />
+    <ClInclude Include="Inc\UnEdTerrainFactories.h" />
     <ClInclude Include="Inc\Factories.h" />
     <ClInclude Include="Inc\FCallbackDeviceEditor.h" />
     <ClInclude Include="Inc\FEdObjectPropagator.h" />

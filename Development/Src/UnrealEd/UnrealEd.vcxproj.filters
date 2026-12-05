@@ -1190,6 +1190,9 @@
     <ClInclude Include="Inc\UnEdTextureFactories.h">
       <Filter>Inc</Filter>
     </ClInclude>
+    <ClInclude Include="Inc\UnEdTerrainFactories.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
     <ClInclude Include="Inc\Factories.h">
       <Filter>Inc</Filter>
     </ClInclude>

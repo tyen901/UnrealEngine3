@@ -9,7 +9,7 @@
 #else
 #include "UnrealEd.h"
 #endif
-#include "Factories.h"
+#include "UnEdTerrainFactories.h"
 #include "UnTerrain.h"
 #include "EditorImageClasses.h"
 
