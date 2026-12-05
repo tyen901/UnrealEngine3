@@ -742,49 +742,6 @@ void UWorld::TickHostMigration(FLOAT DeltaSeconds)
 	Network server ticking individual client.
 -----------------------------------------------------------------------------*/
 
-/** returns whether this Actor should be considered relevant because it is visible through
- * the other side of any the passed in list of PortalTeleporters
- */
-UBOOL AActor::IsRelevantThroughPortals(APlayerController* RealViewer)
-{
-	if (RealViewer->bCheckRelevancyThroughPortals)
-	{
-		FCheckResult Hit(1.0f);
-		for (INT i = 0; i < RealViewer->VisiblePortals.Num(); i++)
-		{
-			if ( RealViewer->VisiblePortals(i).Destination != NULL &&
-				GWorld->SingleLineCheck(Hit, this, Location, RealViewer->VisiblePortals(i).Destination->Location, TRACE_World | TRACE_StopAtAnyHit | TRACE_ComplexCollision) )
-			{
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-UBOOL AActor::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
-{
-	if( bAlwaysRelevant || IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator )
-	{
-		return TRUE;
-	}
-	else if ( Base && (BaseSkelComponent || ((Base == Owner) && !bOnlyOwnerSee)) )
-	{
-		return Base->IsNetRelevantFor( RealViewer, Viewer, SrcLocation );
-	}
-	else if( (bHidden || bOnlyOwnerSee) && !bBlockActors )
-	{
-		return FALSE;
-	}
-	else
-	{
-		FCheckResult Hit(1.f);
-
-		return ( GWorld->SingleLineCheck( Hit, this, SrcLocation, Location, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) ) || IsRelevantThroughPortals(RealViewer));
-	}
-}
-
 UBOOL AProjectile::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
 {
 	if ((SrcLocation - Location).SizeSquared() > NetCullDistanceSquared)

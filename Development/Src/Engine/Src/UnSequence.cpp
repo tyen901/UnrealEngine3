@@ -867,34 +867,6 @@ FLinearColor* AActor::GetInterpLinearColorPropertyRef(FName InPropName)
 }
 
 
-/** Notification that this Actor has been renamed. Used so we can rename any SequenceEvents that ref to us. */
-void AActor::PostRename()
-{
-	// Only do this check outside gameplay
-	if(GWorld && !GWorld->HasBegunPlay())
-	{
-		// If we have a Kismet Sequence for this actor's level..
-		if(GWorld->GetGameSequence())
-		{
-			// Find all SequenceEvents (will recurse into subSequences)
-			TArray<USequenceObject*> SeqObjs;
-			GWorld->GetGameSequence()->FindSeqObjectsByClass( USequenceEvent::StaticClass(), SeqObjs );
-
-			// Then see if any of them refer to this Actor.
-			for(INT i=0; i<SeqObjs.Num(); i++)
-			{
-				USequenceEvent* Event = CastChecked<USequenceEvent>( SeqObjs(i) );
-
-				if(Event->Originator == this)
-				{
-					USequenceEvent* DefEvent = Event->GetArchetype<USequenceEvent>();
-					Event->ObjName = FString::Printf( TEXT("%s %s"), *GetName(), *DefEvent->ObjName );
-				}
-			}
-		}
-	}
-}
-
 /* ==========================================================================================================
 	FSeqVarLink
 ========================================================================================================== */

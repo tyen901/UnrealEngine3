@@ -2172,6 +2172,198 @@ UBOOL AActor::IsReadyForFinishDestroy()
 	return Super::IsReadyForFinishDestroy() && DetachFence.GetNumPendingFences() == 0;
 }
 
+/** returns whether this Actor should be considered relevant because it is visible through
+ * the other side of any the passed in list of PortalTeleporters
+ */
+UBOOL AActor::IsRelevantThroughPortals(APlayerController* RealViewer)
+{
+	if (RealViewer->bCheckRelevancyThroughPortals)
+	{
+		FCheckResult Hit(1.0f);
+		for (INT i = 0; i < RealViewer->VisiblePortals.Num(); i++)
+		{
+			if ( RealViewer->VisiblePortals(i).Destination != NULL &&
+				GWorld->SingleLineCheck(Hit, this, Location, RealViewer->VisiblePortals(i).Destination->Location, TRACE_World | TRACE_StopAtAnyHit | TRACE_ComplexCollision) )
+			{
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
+}
+
+UBOOL AActor::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
+{
+	if( bAlwaysRelevant || IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator )
+	{
+		return TRUE;
+	}
+	else if ( Base && (BaseSkelComponent || ((Base == Owner) && !bOnlyOwnerSee)) )
+	{
+		return Base->IsNetRelevantFor( RealViewer, Viewer, SrcLocation );
+	}
+	else if( (bHidden || bOnlyOwnerSee) && !bBlockActors )
+	{
+		return FALSE;
+	}
+	else
+	{
+		FCheckResult Hit(1.f);
+
+		return ( GWorld->SingleLineCheck( Hit, this, SrcLocation, Location, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) ) || IsRelevantThroughPortals(RealViewer));
+	}
+}
+
+void AActor::EditorUpdateBase()
+{
+	if( Base )
+	{
+		// this will only happen for placed actors at level startup
+		AActor* NewBase = Base;
+		USkeletalMeshComponent* NewSkelComp = BaseSkelComponent;
+		FName NewBaseBoneName = BaseBoneName;
+
+		SetBase(NULL);
+
+		// If a bone name is specified, attempt to attach to a skeletalmeshcomponent. 
+		if(NewBaseBoneName != NAME_None)
+		{
+			// First see if we have a Base SkeletalMeshComponent specified
+			USkeletalMeshComponent* BaseSkelComp = NewSkelComp;
+
+			// Ignore BaseSkelComponent if its Owner is not the Base.
+			if(BaseSkelComp && BaseSkelComp->GetOwner() != NewBase)
+			{
+				BaseSkelComp = NULL;
+			}
+
+			// If not, see if the CollisionComponent in the Base is a SkeletalMesh
+			if(!BaseSkelComp)
+			{									
+				BaseSkelComp = Cast<USkeletalMeshComponent>( NewBase->CollisionComponent );
+			}
+
+			// If that failed, see if its a pawn, and use its Mesh pointer.
+			APawn* Pawn = Cast<APawn>(NewBase);
+			if(!BaseSkelComp && Pawn)
+			{
+				BaseSkelComp = Pawn->Mesh;
+			}
+
+			// If BaseSkelComp is still NULL at this point, SetBase will fail gracefully and just attach it relative to the Actor ref frame as usual.
+			SetBase( NewBase, FVector(0,0,1), 0, BaseSkelComp, NewBaseBoneName );
+		}
+		else // Normal case - just attaching to actor.
+		{
+			SetBase( NewBase, FVector(0,0,1), 0 );
+		}
+	}
+
+	// explicitly clear the base when referencing actors in other levels
+	if ( Base && Base->GetOuter() != GetOuter() )
+	{
+		SetBase(NULL);
+	}
+}
+
+/** 
+ *	Utility for updating all actors attached to this one to satisfy their RelativeLocation/RelativeRotation. 
+ *	Should only be used in the editor!
+ */
+void AActor::EditorUpdateAttachedActors(const TArray<AActor*>& IgnoreActors)
+{
+	FRotationTranslationMatrix ActorTM( Rotation, Location );
+
+	for( INT i=0; i<Attached.Num(); i++ )
+	{
+		AActor* Other = Attached(i);
+
+		// If we have an attached actor, which isn't deleted, and we are not ignoring, update its location.
+		if(Other && !Other->bDeleteMe && !IgnoreActors.ContainsItem(Other))
+		{
+			// Matrix of parent of this Actor
+			FMatrix BaseTM;
+
+			// If its based on a SkeletalMeshComponent, use the bone matrix as the parent transform.
+			if( Other->BaseSkelComponent )
+			{
+				const INT BoneIndex = Other->BaseSkelComponent->MatchRefBone(Other->BaseBoneName);
+				if(BoneIndex != INDEX_NONE)
+				{
+					BaseTM = Other->BaseSkelComponent->GetBoneMatrix(BoneIndex);
+					BaseTM.RemoveScaling();
+				}
+				// If we couldn't find the bone - just use Actor as base.
+				else
+				{
+					BaseTM = ActorTM;
+				}
+			}
+			// If its not attached to a bone, just use the Actor transform.
+			else
+			{
+				BaseTM = ActorTM;
+			}
+
+			// CAlculate relative transform, and apply it
+			const FRotationTranslationMatrix HardRelMatrix(Other->RelativeRotation, Other->RelativeLocation);
+			const FMatrix NewWorldTM = HardRelMatrix * BaseTM;
+			const FVector NewWorldPos = NewWorldTM.GetOrigin();
+			const FRotator NewWorldRot = NewWorldTM.Rotator();
+
+			// Update actors location and rotatation.
+			Other->Location = NewWorldPos;
+			Other->Rotation = NewWorldRot;
+
+			Other->ForceUpdateComponents();
+
+			// Now update anything which are based on _this_ thing.
+			Other->EditorUpdateAttachedActors(IgnoreActors);
+		}
+	}
+}
+
+/** 
+ *	Called before the Actor is saved. 
+ */
+void AActor::PreSave()
+{
+	Super::PreSave();
+#if WITH_EDITORONLY_DATA
+	// update the base of this actor
+	EditorUpdateBase();
+#endif // WITH_EDITORONLY_DATA
+}
+
+/** Notification that this Actor has been renamed. Used so we can rename any SequenceEvents that ref to us. */
+void AActor::PostRename()
+{
+	// Only do this check outside gameplay
+	if(GWorld && !GWorld->HasBegunPlay())
+	{
+		// If we have a Kismet Sequence for this actor's level..
+		if(GWorld->GetGameSequence())
+		{
+			// Find all SequenceEvents (will recurse into subSequences)
+			TArray<USequenceObject*> SeqObjs;
+			GWorld->GetGameSequence()->FindSeqObjectsByClass( USequenceEvent::StaticClass(), SeqObjs );
+
+			// Then see if any of them refer to this Actor.
+			for(INT i=0; i<SeqObjs.Num(); i++)
+			{
+				USequenceEvent* Event = CastChecked<USequenceEvent>( SeqObjs(i) );
+
+				if(Event->Originator == this)
+				{
+					USequenceEvent* DefEvent = Event->GetArchetype<USequenceEvent>();
+					Event->ObjName = FString::Printf( TEXT("%s %s"), *GetName(), *DefEvent->ObjName );
+				}
+			}
+		}
+	}
+}
+
 void AActor::PostLoad()
 {
 	Super::PostLoad();
