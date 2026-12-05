@@ -339,6 +339,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/ALAudio/Src/ALEffectsManager.cpp"
         "${stock_ue3}/Editor/Src/Editor.cpp"
         "${stock_ue3}/Editor/Src/EditorNames.cpp"
+        "${stock_ue3}/Editor/Src/TTFontImport.cpp"
+        "${stock_ue3}/Editor/Src/UnEdTextureMovieFactory.cpp"
         "${stock_ue3}/Editor/Src/UnEdComponents.cpp"
         "${stock_ue3}/Editor/Src/PlayLevel.cpp"
         "${stock_ue3}/Editor/Src/RetailEditorEngine.cpp"
@@ -1000,7 +1002,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         vorbisfile vorbisenc vorbis Ogg::ogg UE3OpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 powrprof psapi wer ws2_32 RetailXInput RetailD3DXMath
+        advapi32 d3d9 dbghelp dinput8 dxguid faultrep gdi32 imm32 powrprof psapi user32 wer ws2_32 RetailXInput RetailD3DXMath
     )
     # The mesh backends are separate from the retail editor factory registrar.
     if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)
