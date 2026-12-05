@@ -8,6 +8,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(NOT MSVC OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
         message(FATAL_ERROR "Retail PhysX requires the Microsoft x86 C++ ABI (MSVC or clang-cl Win32).")
     endif()
+    include(Toolchains/Win32ImportLibrary.cmake)
     include(Toolchains/RetailPhysXWin32.cmake)
     ue3_find_retail_physx()
 endif()
@@ -336,6 +337,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Editor/Src/EditorViewportInput.cpp"
         "${stock_ue3}/UnrealEd/Src/ViewportInputReferences.cpp"
         "${stock_ue3}/Editor/Src/AnimationFactories.cpp"
+        "${stock_ue3}/Editor/Src/SkeletalMeshFactory.cpp"
+        "${stock_ue3}/Editor/Src/SkeletalMeshPSK.cpp"
+        "${stock_ue3}/Editor/Src/SkeletalMeshReimport.cpp"
         "${stock_ue3}/Editor/Src/CubeBuilder.cpp"
         "${stock_ue3}/Editor/Src/CookerTextureFileCache.cpp"
         "${stock_ue3}/Editor/Src/CookJobs.cpp"
@@ -829,6 +833,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPhysConstraint.cpp"
         "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
     ue3_link_retail_physx(UE3RetailRuntime)
+    ue3_add_win32_import_library(RetailXInput "${ue3_source}/WinDrv/Src/XInput1_3.def")
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_TD=1 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)
@@ -855,7 +860,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         vorbisfile vorbisenc vorbis Ogg::ogg UE3OpenALHeaders
         UE3::Engine RetailCoreCompression RetailPNG
         RetailFliteSpeech
-        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 powrprof psapi wer ws2_32 xinput1_3
+        advapi32 d3d9 dbghelp dinput8 dxguid faultrep imm32 powrprof psapi wer ws2_32 RetailXInput
     )
     # The mesh backends are separate from the retail editor factory registrar.
     if(UE3_BUILD_RETAIL_COLLADA_IMPORT OR UE3_BUILD_RETAIL_COLLADA_FACTORY)

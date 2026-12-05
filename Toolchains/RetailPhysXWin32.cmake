@@ -45,16 +45,8 @@ function(ue3_find_retail_physx)
 endfunction()
 
 function(ue3_link_retail_physx target)
-    set(def "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PhysXExtensions.def")
-    set(extensions "${CMAKE_CURRENT_BINARY_DIR}/PhysXExtensions.lib")
-    add_custom_command(OUTPUT "${extensions}"
-        COMMAND "${CMAKE_AR}" /NOLOGO /MACHINE:X86 "/DEF:${def}" "/OUT:${extensions}"
-        DEPENDS "${def}"
-        VERBATIM)
-    add_custom_target(RetailPhysXExtensionsImport DEPENDS "${extensions}")
-    add_library(RetailPhysXExtensions STATIC IMPORTED)
-    set_target_properties(RetailPhysXExtensions PROPERTIES IMPORTED_LOCATION "${extensions}")
-    add_dependencies(RetailPhysXExtensions RetailPhysXExtensionsImport)
+    ue3_add_win32_import_library(RetailPhysXExtensions
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PhysXExtensions.def")
 
     target_include_directories(${target} SYSTEM PUBLIC ${retail_physx_includes})
     target_compile_definitions(${target} PUBLIC WITH_NOVODEX=1 UE3_RETAIL_EXPLICIT_PHYSX_LINK=1)
