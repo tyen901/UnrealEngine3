@@ -52,6 +52,7 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	void NotifyDestroy(void* Source) override;
 	void NotifyPreChange(void* Source, UProperty* Property) override;
 	void NotifyPostChange(void* Source, UProperty* Property) override;
+	void NotifyExec(void* Source, const TCHAR* Cmd) override;
 	virtual void SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient* Viewport, UBOOL bNotify, UBOOL bSelectEvenIfHidden = FALSE);
 	void SelectNone(UBOOL bNotify, UBOOL bDeselectBSPSurfs, UBOOL WarnAboutManyActors = TRUE) override;
 

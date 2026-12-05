@@ -32,6 +32,15 @@ void UUnrealEdEngine::NotifyPostChange(void* Source, UProperty* Property)
 	}
 }
 
+void UUnrealEdEngine::NotifyExec(void* Source, const TCHAR* Cmd)
+{
+	const TCHAR* FullCmd = Cmd;
+	if (ParseCommand(&Cmd, TEXT("BROWSECLASS")) || ParseCommand(&Cmd, TEXT("USECURRENT")))
+	{
+		GLog->Logf(LocalizeSecure(LocalizeUnrealEd("Error_TriedToExecDeprecatedCmd"), FullCmd));
+	}
+}
+
 void UUnrealEdEngine::UpdatePropertyWindows()
 {
 	TArray<UObject*> SelectedObjects;

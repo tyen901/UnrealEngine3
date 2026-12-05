@@ -3,11 +3,37 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "Properties.h"
+#include "DockingParent.h"
+#include "RetailUnrealEdEngine.h"
+#include "RetailAssetEditorLaunch.h"
+#else
 #include "UnrealEd.h"
+#include "PropertyWindow.h"
+#include "ResourceIDs.h"
+#endif
 #include "UnLinkedObjEditor.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "PostProcessEditor.h"
-#include "PropertyWindow.h"
+
+#if UE3_RETAIL_TD
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+namespace
+{
+enum EPostProcessEditorMenu
+{
+	IDM_POSTPROCESS_NEW_NODE_START = 0x2bba,
+	IDM_POSTPROCESS_NEW_NODE_END = IDM_POSTPROCESS_NEW_NODE_START + 100,
+	IDM_POSTPROCESS_DELETE_NODE,
+	IDM_POSTPROCESS_BREAK_ALL_LINKS
+};
+}
+#endif
 
 const FColor& GetNodeBorderColor(UBOOL bSelected)
 {
@@ -56,8 +82,12 @@ public:
 	}
 };
 IMPLEMENT_CLASS(USceneRenderTarget);
+#if UE3_RETAIL_TD
+static_assert(sizeof(USceneRenderTarget) == 0x64);
+#endif
 
 
+#if !UE3_RETAIL_TD
 /**
  * Construct a WxPostProcessEditorToolBar.
  *
@@ -76,6 +106,7 @@ WxPostProcessEditorToolBar::WxPostProcessEditorToolBar( wxWindow* InParent, wxWi
 	AddTool( IDM_POSTPROCESS_SYNC_BROWSER, SyncBrowserBitmap, *LocalizeUnrealEd("SyncContentBrowser") );
 	Realize();
 }
+#endif
 
 /*
 * Draws a node representing a UPostProcessEffect
@@ -176,6 +207,7 @@ void WxPostProcessEditor::DrawNode( UPostProcessEffect* Node, FCanvas* Canvas, U
 	}
 }
 
+#if !UE3_RETAIL_TD
 /** return TRUE for postprocess class names that should be hidden from the "new" postprocesseffect menu */
 static UBOOL IsHiddenClass(const FName& ClassName)
 {
@@ -183,6 +215,7 @@ static UBOOL IsHiddenClass(const FName& ClassName)
  	return ClassName == FName(TEXT("DOFBloomMotionBlurEffect"))
 		|| ClassName == FName(TEXT("MotionBlurEffect"));
 }
+#endif
 
 void WxPostProcessEditor::OpenNewObjectMenu()
 {
@@ -200,9 +233,9 @@ void WxPostProcessEditor::OpenNewObjectMenu()
 					*It != UPostProcessEffect::StaticClass() &&
 					*It != USceneRenderTarget::StaticClass() )
 				{
-					const FName& ClassName = It->GetFName();
-
-					if(!IsHiddenClass(ClassName))
+#if !UE3_RETAIL_TD
+					if(!IsHiddenClass(It->GetFName()))
+#endif
 					{
 						Append( IDM_POSTPROCESS_NEW_NODE_START + Count, *It->GetName(), TEXT("") );
 						Count++;
@@ -291,6 +324,14 @@ void WxPostProcessEditor::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 
 void WxPostProcessEditor::UpdatePropertyWindow()
 {
+#if UE3_RETAIL_TD
+	TArray<UObject*> Objects;
+	for (INT Index = 0; Index < SelectedNodes.Num(); ++Index)
+	{
+		Objects.AddItem(SelectedNodes(Index));
+	}
+	PropertyWindow->SetObjectArray(Objects, TRUE, FALSE, TRUE, FALSE);
+#else
 	// If we have both controls and nodes selected - just show nodes in property window...
 	if(SelectedNodes.Num() > 0)
 	{
@@ -300,6 +341,7 @@ void WxPostProcessEditor::UpdatePropertyWindow()
 	{
 		PropertyWindow->RemoveAllObjects();
 	}
+#endif
 }
 
 void WxPostProcessEditor::EmptySelection()
@@ -519,7 +561,9 @@ BEGIN_EVENT_TABLE( WxPostProcessEditor, wxFrame )
 	EVT_MENU_RANGE( IDM_POSTPROCESS_NEW_NODE_START, IDM_POSTPROCESS_NEW_NODE_END, WxPostProcessEditor::OnNewPostProcessNode )
 	EVT_MENU( IDM_POSTPROCESS_DELETE_NODE, WxPostProcessEditor::OnDeleteObjects )
 	EVT_MENU( IDM_POSTPROCESS_BREAK_ALL_LINKS, WxPostProcessEditor::OnBreakAllLinks )
+#if !UE3_RETAIL_TD
 	EVT_MENU( IDM_POSTPROCESS_SYNC_BROWSER, WxPostProcessEditor::OnSyncBrowser )
+#endif
 	EVT_SIZE( WxPostProcessEditor::OnSize )
 END_EVENT_TABLE()
 
@@ -528,11 +572,16 @@ IMPLEMENT_COMPARE_POINTER( UClass, PostProcessEditor, { return appStricmp( *A->G
 WxPostProcessEditor::WxPostProcessEditor( wxWindow* InParent, wxWindowID InID, class UPostProcessChain* InPostProcess )
 	:	wxFrame( InParent, InID, TEXT(""), wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT | wxFRAME_NO_TASKBAR )
 	,	FDockingParent(this)
+	,	ConnObj(NULL)
+	,	ConnType(0)
+	,	ConnIndex(0)
 	,	bEditorClosing(FALSE)
 	,	PostProcess(InPostProcess)
 	,	SceneRenderTarget(ConstructObject<USceneRenderTarget>(USceneRenderTarget::StaticClass(), PostProcess, NAME_None))
 	,	LinkedObjVC(NULL)
+#if !UE3_RETAIL_TD
 	,   ToolBar(NULL)
+#endif
 {
 	check(PostProcess);
 	check(SceneRenderTarget);
@@ -543,12 +592,13 @@ WxPostProcessEditor::WxPostProcessEditor( wxWindow* InParent, wxWindowID InID, c
 	// Load the desired window position from .ini file
 	FWindowUtil::LoadPosSize(TEXT("PostProcessEditor"), this, 256, 256, 1024, 768);
 
-	// Create toolbar
+#if UE3_RETAIL_TD
+	PropertyWindow = new WxPropertyWindow;
+#else
 	ToolBar = new WxPostProcessEditorToolBar( this, wxID_ANY );
 	SetToolBar( ToolBar );
-	
-	// Create property window
 	PropertyWindow = new WxPropertyWindowHost;
+#endif
 	PropertyWindow->Create( this, this );
 
 	// Create linked-object tree window
@@ -642,9 +692,9 @@ void WxPostProcessEditor::OnNewPostProcessNode(wxCommandEvent& In)
 			*It != UPostProcessEffect::StaticClass() &&
 			*It != USceneRenderTarget::StaticClass() )
 		{
-			const FName& ClassName = It->GetFName();
-
-			if(!IsHiddenClass(ClassName))
+#if !UE3_RETAIL_TD
+			if(!IsHiddenClass(It->GetFName()))
+#endif
 			{
 				if(NewNodeClassIndex == Index)
 				{
@@ -696,6 +746,7 @@ void WxPostProcessEditor::OnDeleteObjects(wxCommandEvent& In)
 	DeleteSelectedObjects();
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Called when the user presses the "Sync Browser" button. Finds and selects
  * the current post process chain within the generic/content browser.
@@ -709,6 +760,7 @@ void WxPostProcessEditor::OnSyncBrowser( wxCommandEvent& In )
 	ObjsToSync.AddItem( PostProcess );
 	GApp->EditorFrame->SyncBrowserToObjects( ObjsToSync );
 }
+#endif
 
 void WxPostProcessEditor::OnSize(wxSizeEvent& In)
 {
@@ -767,10 +819,18 @@ void WxPostProcessEditor::NotifyPreChange( void* Src, UProperty* PropertyAboutTo
 {
 	GEditor->BeginTransaction( *LocalizeUnrealEd("EditLinkedObj") );
 
+#if UE3_RETAIL_TD
+	const TArray<UObject*>& Objects = PropertyWindow->GetObjects();
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+	{
+		Objects(Index)->Modify();
+	}
+#else
 	for ( WxPropertyWindow::TObjectIterator Itor( PropertyWindow->ObjectIterator() ) ; Itor ; ++Itor )
 	{
 		(*Itor)->Modify();
 	}
+#endif
 }
 
 void WxPostProcessEditor::NotifyPostChange( void* Src, UProperty* PropertyThatChanged )
@@ -808,8 +868,6 @@ const INT WxPostProcessEditor::GetDockingParentVersion() const
 
 
 #if UE3_RETAIL_TD
-#include "RetailAssetEditorLaunch.h"
-
 void UE3::RetailUnrealEd::OpenPostProcessEditor(wxWindow* Parent, UPostProcessChain* Chain)
 {
 	(new WxPostProcessEditor(Parent, wxID_ANY, Chain))->Show(TRUE);
