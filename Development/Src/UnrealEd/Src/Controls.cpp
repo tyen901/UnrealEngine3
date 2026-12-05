@@ -2,10 +2,15 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
-#include "Controls.h"
 #include "DlgSelectGroup.h"
 #include <commctrl.h>
+#endif
+
+#include "Controls.h"
 
 UBOOL IsChildWindowOf (wxWindow* InChildWindow, wxWindow* InTestParentWindow)
 {
@@ -113,6 +118,7 @@ void WxToolBar::OnToolEnter( wxCommandEvent& In )
 	WxStatusBar.
 -----------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 WxStatusBar::WxStatusBar()
 	: wxStatusBar()
 {
@@ -122,6 +128,8 @@ WxStatusBar::WxStatusBar( wxWindow* parent, wxWindowID id )
 	: wxStatusBar( parent, id )
 {
 }
+
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxTextCtrl.
@@ -183,6 +191,7 @@ wxDragResult WxTextCtrl::OnData(wxCoord x, wxCoord y, wxDragResult def)
 	return def;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Constructor
  *
@@ -1260,3 +1269,5 @@ wxSize WxSearchControlNextPrev::DoGetBestSize() const
 	wxSize ButtonSize = ButtonNext->GetBestSize();
 	return wxSize( ParentSize.GetWidth() + ButtonSize.GetWidth()*2, ParentSize.GetHeight() );
 } 
+
+#endif

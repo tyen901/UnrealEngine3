@@ -120,6 +120,11 @@ public:
     DECLARE_CLASS(UCustomPropertyItemBindings,UObject,0|CLASS_Config,UnrealEd)
     static const TCHAR* StaticConfigName() {return TEXT("Editor");}
 
+#if UE3_RETAIL_TD
+	class UClass* GetCustomDrawProxy(class WxPropertyWindow_Base* Item, INT ArrayIndex);
+	class UClass* GetCustomInputProxy(class WxPropertyWindow_Base* Item, INT ArrayIndex);
+	class WxPropertyWindow_Item* GetCustomPropertyWindow(class UProperty* Property, INT ArrayIndex);
+#else
 	/**
 	 * Returns the custom draw proxy class that should be used for the property associated with
 	 * the WxPropertyControl specified.
@@ -162,6 +167,7 @@ public:
 	 * 			for the property.
 	 */
 	class WxItemPropertyControl* GetCustomPropertyWindow( class UProperty* InProperty, INT ArrayIndex=INDEX_NONE);
+#endif
 };
 
 #undef DECLARE_CLASS

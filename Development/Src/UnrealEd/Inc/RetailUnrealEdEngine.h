@@ -49,6 +49,9 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	virtual void ResetPivot();
 	virtual void NoteSelectionChange();
 	virtual void UpdatePropertyWindows();
+	void NotifyDestroy(void* Source) override;
+	void NotifyPreChange(void* Source, UProperty* Property) override;
+	void NotifyPostChange(void* Source, UProperty* Property) override;
 	virtual void SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient* Viewport, UBOOL bNotify, UBOOL bSelectEvenIfHidden = FALSE);
 
 	UBOOL Exec_Edit(const TCHAR* Cmd, FOutputDevice& Ar);

@@ -1,6 +1,5 @@
 #include "RetailEditorFrame.h"
-class WxPropertyWindowHost;
-#include "PropertyWindow.h"
+#include "Properties.h"
 #include "RetailGenericBrowserTypes.h"
 #include "EngineAnimClasses.h"
 #include "EngineAudioDeviceClassesProfile.h"
@@ -94,9 +93,9 @@ class UGenericBrowserType_PhysXParticleSystem : public UGenericBrowserType
 	UBOOL ShowObjectEditor(UObject* Object) override
 	{
 		WxPropertyWindowFrame* Window = new WxPropertyWindowFrame;
-		Window->Create(GApp->EditorFrame, wxID_ANY);
-		Window->AllowClose();
-		Window->SetObject(Object, EPropertyWindowFlags::Sorted | EPropertyWindowFlags::ShouldShowCategories);
+		Window->Create(GApp->EditorFrame, wxID_ANY, FALSE);
+		Window->SetAllowClose(TRUE);
+		Window->GetPropertyWindow().SetObject(Object, TRUE, TRUE, TRUE, FALSE);
 		Window->SetTitle(TEXT("PhysXParticleSystem"));
 		Window->Show();
 		return TRUE;

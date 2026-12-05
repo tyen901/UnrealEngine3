@@ -1,3 +1,81 @@
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "EngineUtils.h"
+#include "Properties.h"
+
+void UUnrealEdEngine::NotifyDestroy(void* Source)
+{
+	WxPropertyWindowFrame* Window = static_cast<WxPropertyWindowFrame*>(Source);
+	ActorProperties.RemoveItem(Window);
+	if (LevelProperties == Window)
+	{
+		LevelProperties = NULL;
+	}
+	if (GApp->ObjectPropertyWindow == Window)
+	{
+		GApp->ObjectPropertyWindow = NULL;
+	}
+}
+
+void UUnrealEdEngine::NotifyPreChange(void* Source, UProperty* Property)
+{
+	BeginTransaction(*LocalizeUnrealEd("EditProperties"));
+}
+
+void UUnrealEdEngine::NotifyPostChange(void* Source, UProperty* Property)
+{
+	EndTransaction();
+	if (ActorProperties.FindItemIndex(static_cast<WxPropertyWindowFrame*>(Source)) != INDEX_NONE)
+	{
+		GCallbackEvent->Send(CALLBACK_ActorPropertiesChange);
+	}
+}
+
+void UUnrealEdEngine::UpdatePropertyWindows()
+{
+	TArray<UObject*> SelectedObjects;
+	for (FSelectionIterator It(*GetSelectedActors()); It; ++It)
+	{
+		AActor* Actor = static_cast<AActor*>(*It);
+		if (!Actor->bDeleteMe)
+		{
+			SelectedObjects.AddItem(Actor);
+		}
+	}
+
+	for (INT FrameIndex = 0; FrameIndex < ActorProperties.Num(); ++FrameIndex)
+	{
+		WxPropertyWindowFrame* Frame = ActorProperties(FrameIndex);
+		WxPropertyWindow& Window = Frame->GetPropertyWindow();
+		if (!Frame->IsLocked())
+		{
+			Window.SetObjectArray(SelectedObjects, FALSE, TRUE, TRUE, FALSE);
+			continue;
+		}
+
+		Frame->Freeze();
+		for (INT Index = 0; Index < Window.GetObjects().Num(); ++Index)
+		{
+			UObject* Object = Window.GetObjects()(Index);
+			AActor* Actor = Cast<AActor>(Object);
+			FActorIterator It;
+			while (It && *It != Actor)
+			{
+				++It;
+			}
+
+			if (!It)
+			{
+				Window.RemoveObject(Object);
+				Index = INDEX_NONE;
+			}
+		}
+		Frame->Thaw();
+	}
+}
+
+#else
 /*=============================================================================
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
@@ -174,3 +252,5 @@ void UUnrealEdEngine::UpdatePropertyWindowFromActorList( const TArray< UObject *
 		}
 	}
 }
+
+#endif

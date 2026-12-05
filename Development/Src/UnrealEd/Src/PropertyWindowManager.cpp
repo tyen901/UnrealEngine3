@@ -8,13 +8,13 @@
 #include "Bitmaps.h"
 #include "Controls.h"
 #include "Buttons.h"
-class WxPropertyWindowHost;
+#include "Properties.h"
 #else
 #include "UnrealEd.h"
 #include "BusyCursor.h"
+#include "PropertyWindow.h"
 #endif
 #include "PropertyWindowManager.h"
-#include "PropertyWindow.h"
 
 IMPLEMENT_CLASS(UPropertyWindowManager);	
 

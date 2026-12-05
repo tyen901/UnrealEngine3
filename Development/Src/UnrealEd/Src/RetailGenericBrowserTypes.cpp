@@ -1,7 +1,6 @@
 #include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
-class WxPropertyWindowHost;
-#include "PropertyWindow.h"
+#include "Properties.h"
 #include "RetailGenericBrowserTypes.h"
 #include "EngineAnimClasses.h"
 #include "EngineMaterialClasses.h"
@@ -71,7 +70,7 @@ static WxPropertyWindowFrame& GetObjectPropertyWindow()
 	if (!GApp->ObjectPropertyWindow)
 	{
 		GApp->ObjectPropertyWindow = new WxPropertyWindowFrame;
-		GApp->ObjectPropertyWindow->Create(GApp->EditorFrame, wxID_ANY, GUnrealEd);
+		GApp->ObjectPropertyWindow->Create(GApp->EditorFrame, wxID_ANY, TRUE, GUnrealEd);
 		GApp->ObjectPropertyWindow->SetSize(64, 64, 350, 600);
 	}
 	return *GApp->ObjectPropertyWindow;
@@ -103,7 +102,7 @@ UBOOL UGenericBrowserType::ShowObjectEditor(UObject* Object)
 UBOOL UGenericBrowserType::ShowObjectProperties(UObject* Object)
 {
 	WxPropertyWindowFrame& Window = GetObjectPropertyWindow();
-	Window.SetObject(Object, EPropertyWindowFlags::Sorted | EPropertyWindowFlags::ShouldShowCategories);
+	Window.GetPropertyWindow().SetObject(Object, TRUE, TRUE, TRUE, FALSE);
 	Window.Show();
 	return TRUE;
 }
@@ -111,7 +110,7 @@ UBOOL UGenericBrowserType::ShowObjectProperties(UObject* Object)
 UBOOL UGenericBrowserType::ShowObjectProperties(const TArray<UObject*>& Objects)
 {
 	WxPropertyWindowFrame& Window = GetObjectPropertyWindow();
-	Window.SetObjectArray(Objects, EPropertyWindowFlags::Sorted | EPropertyWindowFlags::ShouldShowCategories);
+	Window.GetPropertyWindow().SetObjectArray(Objects, TRUE, TRUE, TRUE, FALSE);
 	Window.Show();
 	return TRUE;
 }
@@ -330,9 +329,9 @@ void UGenericBrowserType_PhysicalMaterial::Init()
 UBOOL UGenericBrowserType_PhysicalMaterial::ShowObjectEditor(UObject* Object)
 {
 	WxPropertyWindowFrame* Window = new WxPropertyWindowFrame;
-	Window->Create(GApp->EditorFrame, wxID_ANY);
-	Window->AllowClose();
-	Window->SetObject(Object, EPropertyWindowFlags::Sorted | EPropertyWindowFlags::ShouldShowCategories);
+	Window->Create(GApp->EditorFrame, wxID_ANY, FALSE);
+	Window->SetAllowClose(TRUE);
+	Window->GetPropertyWindow().SetObject(Object, TRUE, TRUE, TRUE, FALSE);
 	Window->SetTitle(*FString::Printf(LocalizeSecure(LocalizeUnrealEd(TEXT("PhysicalMaterial_F")), *Object->GetPathName())));
 	Window->Show();
 	return TRUE;
