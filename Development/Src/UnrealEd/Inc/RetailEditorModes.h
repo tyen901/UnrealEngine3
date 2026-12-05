@@ -33,6 +33,13 @@ public:
 	virtual void Enter();
 	virtual void Exit();
 	virtual UBOOL Select(AActor*, UBOOL) { return FALSE; }
+	virtual UBOOL InputKey(FEditorLevelViewportClient*, FViewport*, FName, EInputEvent) { return FALSE; }
+	virtual UBOOL InputDelta(FEditorLevelViewportClient*, FViewport*, FVector&, FRotator&, FVector&) { return FALSE; }
+	virtual UBOOL StartTracking() { return FALSE; }
+	virtual UBOOL EndTracking() { return FALSE; }
+	UBOOL BoxSelect(const FBox& Box, UBOOL bSelect);
+	void SelectNone();
+	virtual void ActorMoveNotify() {}
 	virtual void ActorSelectionChangeNotify() {}
 	void Serialize(FArchive& Ar) override;
 
@@ -82,9 +89,12 @@ public:
 	{
 		WM_None = -1,
 		WM_Translate,
-		WM_Scale = 2
+		WM_Rotate,
+		WM_Scale,
+		WM_ScaleNonUniform
 	};
 
+	UBOOL GetShowWidget() const { return bShowWidget; }
 	EWidgetMode GetWidgetMode() const
 	{
 		return OverrideWidgetMode == WM_None ? WidgetMode : OverrideWidgetMode;

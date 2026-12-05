@@ -2,6 +2,9 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
 #include "UnFracturedStaticMesh.h"
 
@@ -13,6 +16,7 @@
 #endif
 
 extern INT GEditorIcon;
+#endif
 
 FLOAT UnrealEd_WidgetSize = 0.15f; // Proportion of the viewport the widget should fill
 
@@ -153,6 +157,7 @@ void FUnrealEdUtils::DrawWidget(const FSceneView* View,FPrimitiveDrawInterface* 
 	}
 }
 
+#if !UE3_RETAIL_TD
 #include "WindowLocalization.inl"
 
 /*-----------------------------------------------------------------------------
@@ -332,5 +337,4 @@ void FShowBalloonNotification::DeleteNotification()
 	}
 #endif
 }
-
-
+#endif

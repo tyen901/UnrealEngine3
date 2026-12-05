@@ -181,6 +181,30 @@ static void DeselectSurfaces(ULevel* Level)
 	}
 }
 
+void UUnrealEdEngine::SelectBSPSurf(UModel* Model, INT SurfaceIndex, UBOOL bSelect, UBOOL bNotify)
+{
+	if (GEdSelectionLock)
+	{
+		return;
+	}
+
+	Model->ModifySurf(SurfaceIndex, FALSE);
+	FBspSurf& Surface = Model->Surfs(SurfaceIndex);
+	if (bSelect)
+	{
+		Surface.PolyFlags |= PF_Selected;
+	}
+	else
+	{
+		Surface.PolyFlags &= ~PF_Selected;
+	}
+
+	if (bNotify)
+	{
+		NoteSelectionChange();
+	}
+}
+
 void UUnrealEdEngine::SelectNone(UBOOL bNotify, UBOOL bDeselectBSPSurfs, UBOOL)
 {
 	if (GEdSelectionLock)

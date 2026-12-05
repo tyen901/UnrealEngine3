@@ -1,5 +1,6 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
+#include "ResourceIDs.h"
 
 void FViewportConfig_Data::Save()
 {
@@ -1558,82 +1559,6 @@ void WxFloatingViewportFrame::OnSelected()
 
 
 /*-----------------------------------------------------------------------------
-	WxViewportHolder
------------------------------------------------------------------------------*/
-
-BEGIN_EVENT_TABLE( WxViewportHolder, wxPanel )
-	EVT_SIZE(WxViewportHolder::OnSize)
-END_EVENT_TABLE()
-
-WxViewportHolder::WxViewportHolder( wxWindow* InParent, wxWindowID InID, bool InWantScrollBar, const wxPoint& pos, const wxSize& size, long style)
-	: wxPanel( InParent, InID, pos, size, style ), bAutoDestroy(FALSE)
-{
-	Viewport = NULL;
-	ScrollBar = NULL;
-	SBPos = SBRange = 0;
-
-	// Set a black background
-	SetBackgroundColour( wxColour( 0, 0, 0 ) );
-
-	if( InWantScrollBar )
-		ScrollBar = new wxScrollBar( this, ID_BROWSER_SCROLL_BAR, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL );
-}
-
-WxViewportHolder::~WxViewportHolder()
-{
-	if ( bAutoDestroy )
-	{
-		GEngine->Client->CloseViewport(Viewport);
-		SetViewport(NULL);
-	}
-}
-
-void WxViewportHolder::SetViewport( FViewport* InViewport )
-{
-	Viewport = InViewport;
-}
-
-void WxViewportHolder::OnSize( wxSizeEvent& InEvent )
-{
-	if( Viewport )
-	{
-		wxRect rc = GetClientRect();
-		wxRect rcSB;
-		if( ScrollBar )
-			rcSB = ScrollBar->GetClientRect();
-
-		SetWindowPos( (HWND)Viewport->GetWindow(), HWND_TOP, rc.GetLeft(), rc.GetTop(), rc.GetWidth()-rcSB.GetWidth(), rc.GetHeight(), SWP_SHOWWINDOW );
-
-		if( ScrollBar )
-			ScrollBar->SetSize( rc.GetLeft()+rc.GetWidth()-rcSB.GetWidth(), rc.GetTop(), rcSB.GetWidth(), rc.GetHeight() );
-	}
-
-	InEvent.Skip();
-}
-
-// Updates the scrollbar so it looks right and is in the right position
-
-void WxViewportHolder::UpdateScrollBar( INT InPos, INT InRange )
-{
-	if( ScrollBar )
-		ScrollBar->SetScrollbar( InPos, Viewport->GetSizeY(), InRange, Viewport->GetSizeY() );
-}
-
-INT WxViewportHolder::GetScrollThumbPos()
-{
-	return ( ScrollBar ? ScrollBar->GetThumbPosition() : 0 );
-}
-
-void WxViewportHolder::SetScrollThumbPos( INT InPos )
-{
-	if( ScrollBar )
-		ScrollBar->SetThumbPosition( InPos );
-}
-
-
-
-
-/*-----------------------------------------------------------------------------
 	WxPIEContainerWindow
 -----------------------------------------------------------------------------*/
 
@@ -1908,3 +1833,76 @@ void WxPIEContainerWindow::Send( ECallbackEventType InType )
 }
 
 #endif
+
+/*-----------------------------------------------------------------------------
+	WxViewportHolder
+-----------------------------------------------------------------------------*/
+
+BEGIN_EVENT_TABLE( WxViewportHolder, wxPanel )
+	EVT_SIZE(WxViewportHolder::OnSize)
+END_EVENT_TABLE()
+
+WxViewportHolder::WxViewportHolder( wxWindow* InParent, wxWindowID InID, bool InWantScrollBar, const wxPoint& pos, const wxSize& size, long style)
+	: wxPanel( InParent, InID, pos, size, style ), bAutoDestroy(FALSE)
+{
+	Viewport = NULL;
+	ScrollBar = NULL;
+	SBPos = SBRange = 0;
+
+	// Set a black background
+	SetBackgroundColour( wxColour( 0, 0, 0 ) );
+
+	if( InWantScrollBar )
+		ScrollBar = new wxScrollBar( this, ID_BROWSER_SCROLL_BAR, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL );
+}
+
+WxViewportHolder::~WxViewportHolder()
+{
+	if ( bAutoDestroy )
+	{
+		GEngine->Client->CloseViewport(Viewport);
+		SetViewport(NULL);
+	}
+}
+
+void WxViewportHolder::SetViewport( FViewport* InViewport )
+{
+	Viewport = InViewport;
+}
+
+void WxViewportHolder::OnSize( wxSizeEvent& InEvent )
+{
+	if( Viewport )
+	{
+		wxRect rc = GetClientRect();
+		wxRect rcSB;
+		if( ScrollBar )
+			rcSB = ScrollBar->GetClientRect();
+
+		SetWindowPos( (HWND)Viewport->GetWindow(), HWND_TOP, rc.GetLeft(), rc.GetTop(), rc.GetWidth()-rcSB.GetWidth(), rc.GetHeight(), SWP_SHOWWINDOW );
+
+		if( ScrollBar )
+			ScrollBar->SetSize( rc.GetLeft()+rc.GetWidth()-rcSB.GetWidth(), rc.GetTop(), rcSB.GetWidth(), rc.GetHeight() );
+	}
+
+	InEvent.Skip();
+}
+
+// Updates the scrollbar so it looks right and is in the right position
+
+void WxViewportHolder::UpdateScrollBar( INT InPos, INT InRange )
+{
+	if( ScrollBar )
+		ScrollBar->SetScrollbar( InPos, Viewport->GetSizeY(), InRange, Viewport->GetSizeY() );
+}
+
+INT WxViewportHolder::GetScrollThumbPos()
+{
+	return ( ScrollBar ? ScrollBar->GetThumbPosition() : 0 );
+}
+
+void WxViewportHolder::SetScrollThumbPos( INT InPos )
+{
+	if( ScrollBar )
+		ScrollBar->SetThumbPosition( InPos );
+}

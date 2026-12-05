@@ -1,3 +1,89 @@
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorModes.h"
+#include "RetailUnrealEdEngine.h"
+#include "DragTool_BoxSelect.h"
+#include "EngineUtils.h"
+#include "UnSkeletalMesh.h"
+#include "UnStaticMesh.h"
+
+static_assert(sizeof(FDragTool_BoxSelect) == 0x4c);
+
+void FDragTool_BoxSelect::Render3D(const FSceneView*, FPrimitiveDrawInterface* PDI)
+{
+	DrawWireBox(PDI, FBox(Start, End), FColor(255, 0, 0), SDPG_Foreground);
+}
+
+void FDragTool_BoxSelect::EndDrag()
+{
+	FBox Selection(0);
+	Selection += Start;
+	Selection += End;
+	INT DepthAxis = INDEX_NONE;
+	switch (ViewportClient->ViewportType)
+	{
+	case LVT_OrthoXY: DepthAxis = 2; break;
+	case LVT_OrthoXZ: DepthAxis = 1; break;
+	case LVT_OrthoYZ: DepthAxis = 0; break;
+	default: break;
+	}
+
+	if (DepthAxis != INDEX_NONE)
+	{
+		Selection.Min[DepthAxis] = -WORLD_MAX;
+		Selection.Max[DepthAxis] = WORLD_MAX;
+	}
+
+	UE3::RetailUnrealEd::FEdMode* Mode = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode();
+	const UBOOL bGeometryMode = Mode && Mode->GetID() == UE3::RetailUnrealEd::EM_Geometry;
+	if (Mode && bLeftMouseButtonDown && !bShiftDown)
+	{
+		Mode->SelectNone();
+	}
+	if (!Mode || !Mode->BoxSelect(Selection, bLeftMouseButtonDown))
+	{
+		if (bLeftMouseButtonDown && !bShiftDown)
+		{
+			GEditor->SelectNone(TRUE, TRUE);
+		}
+
+		UBOOL bSelectionChanged = FALSE;
+		for (FActorIterator It; It; ++It)
+		{
+			AActor* Actor = *It;
+			if (Actor->IsHiddenEd() || Actor->IsABuilderBrush())
+			{
+				continue;
+			}
+
+			UBOOL bHit = FALSE;
+			APawn* Pawn = Cast<APawn>(Actor);
+			if (Pawn && Pawn->Mesh)
+			{
+				bHit = ViewportClient->ComponentIsTouchingSelectionBox(Actor, Pawn->Mesh, Selection, bGeometryMode, FALSE);
+			}
+			for (INT Index = 0; Index < Actor->Components.Num() && !bHit; ++Index)
+			{
+				UPrimitiveComponent* Component = Cast<UPrimitiveComponent>(Actor->Components(Index));
+				bHit = Component && !Component->HiddenEditor &&
+					ViewportClient->ComponentIsTouchingSelectionBox(Actor, Component, Selection, bGeometryMode, FALSE);
+			}
+			if (bHit)
+			{
+				GEditor->SelectActor(Actor, bLeftMouseButtonDown, ViewportClient, FALSE);
+				bSelectionChanged = TRUE;
+			}
+		}
+		if (bSelectionChanged)
+		{
+			GEditor->NoteSelectionChange();
+		}
+	}
+
+	FDragTool::EndDrag();
+}
+
+#else
 /*=============================================================================
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
@@ -333,3 +419,4 @@ void FDragTool_BoxSelect::RemoveHoverEffect( UModel& InModel, INT SurfIndex )
 		FEditorLevelViewportClient::HoveredObjects.Remove( Id );
 	}
 }
+#endif

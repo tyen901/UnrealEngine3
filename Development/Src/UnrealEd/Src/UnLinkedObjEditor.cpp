@@ -5,6 +5,7 @@
 
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
 #else
 #include "UnrealEd.h"
 #include "PropertyWindow.h"
@@ -14,6 +15,37 @@ extern UBOOL GKismetRealtimeDebugging;
 #include "UnLinkedObjEditor.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "EngineSequenceClassesProfile.h"
+
+#if UE3_RETAIL_TD
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+
+class UObjectEditorViewportInput : public UEditorViewportInput
+{
+public:
+	DECLARE_CLASS(UObjectEditorViewportInput, UEditorViewportInput, CLASS_Transient | CLASS_Config, UnrealEd)
+
+	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override
+	{
+		return UInput::Exec(Cmd, Ar);
+	}
+};
+
+#undef DECLARE_CLASS
+#undef DECLARE_ABSTRACT_CLASS
+
+IMPLEMENT_CLASS(UObjectEditorViewportInput);
+static_assert(sizeof(UObjectEditorViewportInput) == 0xe8);
+
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassObjectEditorViewportInput()
+{
+	return UObjectEditorViewportInput::StaticClass();
+}
+}
+#endif
 
 const static FLOAT	LinkedObjectEditor_ZoomIncrement = 0.1f;
 const static FLOAT	LinkedObjectEditor_ZoomSpeed = 0.005f;
@@ -27,7 +59,12 @@ const static FLOAT	LinkedObjectEditor_ScrollBorderSpeed = 400.f;
 -----------------------------------------------------------------------------*/
 
 FLinkedObjViewportClient::FLinkedObjViewportClient( FLinkedObjEdNotifyInterface* InEdInterface )
+#if UE3_RETAIL_TD
+	: FEditorLevelViewportClient(UObjectEditorViewportInput::StaticClass())
+	, bAlwaysDrawInTick(FALSE)
+#else
 	:	bAlwaysDrawInTick( FALSE )
+#endif
 {
 	// No postprocess.
 	ShowFlags			&= ~SHOW_PostProcess;
@@ -183,6 +220,13 @@ UBOOL FLinkedObjViewportClient::InputKey(FViewport* Viewport, INT ControllerId, 
 		Viewport->ShowCursor( TRUE );
 		Viewport->LockMouseToWindow( FALSE );
 	}
+
+#if UE3_RETAIL_TD
+	if (Input->InputKey(ControllerId, Key, Event, 1.f, FALSE))
+	{
+		return TRUE;
+	}
+#endif
 
 	static EInputEvent LastEvent = IE_Pressed;
 

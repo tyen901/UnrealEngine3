@@ -203,6 +203,63 @@ UBOOL FEdModeGeometry::FinalizeSourceData()
 	return bChanged;
 }
 
+UBOOL FEdMode::BoxSelect(const FBox& Box, UBOOL bSelect)
+{
+	return CurrentTool && CurrentTool->BoxSelect(Box, bSelect);
+}
+
+void FEdMode::SelectNone()
+{
+	if (CurrentTool)
+	{
+		CurrentTool->SelectNone();
+	}
+}
+
+UBOOL FModeTool_GeometryModify::BoxSelect(const FBox& Box, UBOOL bSelect)
+{
+	FEdModeGeometry* Mode = GetActiveGeometryMode();
+	if (!Mode)
+	{
+		return FALSE;
+	}
+
+	UBOOL bHandled = FALSE;
+	for (INT ObjectIndex = 0; ObjectIndex < Mode->GeomObjects.Num(); ++ObjectIndex)
+	{
+		FGeomObject& Object = Mode->GeomObjects(ObjectIndex);
+		const FMatrix LocalToWorld = Object.GetActualBrush()->LocalToWorld();
+		const auto SelectInBox = [&](auto& Pool)
+		{
+			for (INT ElementIndex = 0; ElementIndex < Pool.Num(); ++ElementIndex)
+			{
+				auto& Element = Pool(ElementIndex);
+				if (FPointBoxIntersection(LocalToWorld.TransformFVector(Element.Mid), Box))
+				{
+					Element.Select(bSelect);
+					bHandled = TRUE;
+				}
+			}
+		};
+		switch (Mode->GetSettings()->SelectionType)
+		{
+		case GST_Poly: SelectInBox(Object.PolyPool); break;
+		case GST_Edge: SelectInBox(Object.EdgePool); break;
+		case GST_Vertex: SelectInBox(Object.VertexPool); break;
+		default: break;
+		}
+	}
+	return bHandled;
+}
+
+void FModeTool_GeometryModify::SelectNone()
+{
+	if (FEdModeGeometry* Mode = GetActiveGeometryMode())
+	{
+		Mode->SelectNone();
+	}
+}
+
 void FEdModeGeometry::SelectNone()
 {
 	for (INT Index = 0; Index < GeomObjects.Num(); ++Index)

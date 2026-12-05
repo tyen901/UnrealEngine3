@@ -2,7 +2,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnEdDragTools.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

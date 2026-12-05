@@ -14,6 +14,10 @@
 class FDragTool_BoxSelect : public FDragTool
 {
 public:
+#if UE3_RETAIL_TD
+	virtual void EndDrag();
+	virtual void Render3D(const FSceneView* View, FPrimitiveDrawInterface* PDI);
+#else
 
 	/**
 	 * Starts a mouse drag behavior.  The start location is snapped to the editor constraints if bUseSnapping is TRUE.
@@ -77,6 +81,7 @@ private:
 
 	/** List of BSP models to check for selection */
 	TArray<UModel*> ModelsToCheck;
+#endif
 };
 
 #endif // __DRAGTOOL_BOXSELECT_H__

@@ -25,6 +25,8 @@ class FModeTool
 {
 public:
 	virtual ~FModeTool() = default;
+	virtual UBOOL BoxSelect(const FBox&, UBOOL) { return FALSE; }
+	virtual void SelectNone() {}
 	INT ID = INDEX_NONE;
 	UBOOL bUseWidget = TRUE;
 	FToolSettings* Settings = NULL;
@@ -34,6 +36,8 @@ class FModeTool_GeometryModify final : public FModeTool
 {
 public:
 	FModeTool_GeometryModify();
+	UBOOL BoxSelect(const FBox& Box, UBOOL bSelect) override;
+	void SelectNone() override;
 	TArray<UGeomModifier*> Modifiers;
 	UGeomModifier* CurrentModifier = NULL;
 };
@@ -51,10 +55,10 @@ public:
 	FGeometryToolSettings* GetSettings() { return static_cast<FGeometryToolSettings*>(Settings); }
 	bool SelectModifier(UGeomModifier& Modifier);
 	void SelectNone();
-	UBOOL InputKey(FEditorLevelViewportClient* ViewportClient, FViewport* Viewport, FName Key, EInputEvent Event);
-	UBOOL InputDelta(FEditorLevelViewportClient* ViewportClient, FViewport* Viewport, FVector& Drag, FRotator& Rotation, FVector& Scale);
-	UBOOL StartTracking();
-	UBOOL EndTracking();
+	UBOOL InputKey(FEditorLevelViewportClient* ViewportClient, FViewport* Viewport, FName Key, EInputEvent Event) override;
+	UBOOL InputDelta(FEditorLevelViewportClient* ViewportClient, FViewport* Viewport, FVector& Drag, FRotator& Rotation, FVector& Scale) override;
+	UBOOL StartTracking() override;
+	UBOOL EndTracking() override;
 	UBOOL ApplyModifier();
 
 	void GetFromSource();

@@ -362,7 +362,9 @@ public:
 	* @param	Viewport - The viewport which the keyboard input is from.
 	* @param	KeyName - The key that was pressed
 	*/
+#if !UE3_RETAIL_TD
 	virtual void CheckIfGlobalHotkey(FViewport* Viewport, FName KeyName);
+#endif
 
 	virtual void RedrawRequested(FViewport* Viewport);
 	virtual void Draw(FViewport* Viewport,FCanvas* Canvas);
@@ -380,7 +382,9 @@ public:
 	 * @param InControllID - Unique ID of the joystick
 	 * @param bInConnected - TRUE, if the joystick is valid for input
 	 */
+#if !UE3_RETAIL_TD
 	virtual void OnJoystickPlugged(const UINT InControllerID, const UINT InType, const UINT bInConnected);
+#endif
 
 	virtual void GetViewportDimensions( FIntPoint& out_Origin, FIntPoint& out_Size );
 	virtual void MouseMove(FViewport* Viewport,INT x, INT y);
@@ -441,7 +445,9 @@ public:
 	 * @param	InMouseX	New mouse cursor X coordinate
 	 * @param	InMouseY	New mouse cursor Y coordinate
 	 */
+#if !UE3_RETAIL_TD
 	virtual void CapturedMouseMove( FViewport* InViewport, INT InMouseX, INT InMouseY );
+#endif
 
 
 	virtual EMouseCursor GetCursor(FViewport* Viewport,INT X,INT Y);
@@ -656,7 +662,9 @@ public:
 	void UpdateMousePositionTextUsingDelta( UBOOL bUseSnappedDelta );
 
 	/** Determines whether this viewport is currently allowed to use Absolute Movement */
+#if !UE3_RETAIL_TD
 	UBOOL IsUsingAbsoluteTranslation (void);
+#endif
 
 	/**
 	 * Returns the horizontal axis for this viewport.

@@ -2,7 +2,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "DragTool_Measure.h"
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
