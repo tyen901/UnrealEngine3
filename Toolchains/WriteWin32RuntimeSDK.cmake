@@ -22,7 +22,7 @@ foreach(field IN ITEMS configuration compiler linker)
     string(JSON json SET "${json}" "${field}" "${value}")
 endforeach()
 foreach(field IN ITEMS definitions includes systemIncludes compileOptions linkOptions linkInputs
-        wholeArchiveInputs launchSources runtimeDlls steamRuntimeDlls generatedInputs)
+        wholeArchiveInputs runtimeDlls steamRuntimeDlls generatedInputs)
     list(FILTER ${field} EXCLUDE REGEX "^$")
     if(NOT field MATCHES "^(compileOptions|linkOptions)$")
         list(REMOVE_DUPLICATES ${field})

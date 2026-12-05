@@ -10,7 +10,9 @@
 
 #if defined(UE3_RETAIL_TD)
 #include "UE3GameStartup.h"
+#include "RetailNativeLookup.h"
 #include "StartupPackages.h"
+#include "LaunchTarget.inl"
 #include "../../UnrealEd/Inc/Editor.h"
 #endif
 #include "UnConsoleSupportContainer.h"
@@ -4334,7 +4336,16 @@ void FEngineLoop::Tick()
 void InitializeRegistrantsAndRegisterNames()
 {
 #if defined(UE3_RETAIL_TD)
-	UE3::Launch::GameStartup::InitializeNativeRegistrants();
+	ResetRetailNativeLookupProviders();
+	INT Lookup = 0;
+	for (const auto Initialize : UE3::Launch::GameStartup::NativeRegistrants)
+	{
+		Initialize(Lookup);
+	}
+	for (const auto GenerateNames : UE3::Launch::GameStartup::NameRegistrants)
+	{
+		GenerateNames();
+	}
 #else
 	GUglyHackFlags |= HACK_SkipCopyDuringRegistration;
 

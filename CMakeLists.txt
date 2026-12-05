@@ -332,12 +332,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/D3D9Drv/Src/D3D9VertexDeclaration.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Viewport.cpp"
     )
-    set(launch_entry_sources
-        "${stock_ue3}/Launch/Src/Launch.cpp"
-        "${stock_ue3}/Launch/Src/LaunchEngineLoop.cpp")
-    if(NOT UE3_EXPORT_WIN32_RUNTIME_SDK)
-        set(runtime_launch_sources ${launch_entry_sources})
-    endif()
     add_library(UE3RetailRuntime OBJECT
         "${stock_ue3}/Core/Src/Color.cpp"
         "${stock_ue3}/Core/Src/ColorList.cpp"
@@ -462,7 +456,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"
-        ${runtime_launch_sources}
         "${stock_ue3}/Launch/Src/LaunchMisc.cpp"
         "${stock_ue3}/Engine/Src/BatchedElements.cpp"
         "${stock_ue3}/Engine/Src/BoundShaderStateCache.cpp"
@@ -1257,6 +1250,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(UE3_EXPORT_WIN32_RUNTIME_SDK)
         include(Toolchains/Win32RuntimeSDK.cmake)
         ue3_export_win32_runtime_sdk(UE3RetailRuntime RetailCoreCompression
-            "${launch_entry_sources}" UE3::DirtySDK UE3::RetailFbxExport)
+            UE3::DirtySDK UE3::RetailFbxExport)
     endif()
 endif()

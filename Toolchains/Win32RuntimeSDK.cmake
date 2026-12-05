@@ -74,7 +74,7 @@ function(ue3_compile_launch_messages source_dir out_resource)
     set(${out_resource} "${resource}" PARENT_SCOPE)
 endfunction()
 
-function(ue3_export_win32_runtime_sdk runtime compression launch_sources)
+function(ue3_export_win32_runtime_sdk runtime compression)
     set(sdk_archive UE3Win32Runtime)
     set(packed_objects "$<TARGET_OBJECTS:${compression}>")
     add_library(${sdk_archive} STATIC "$<TARGET_OBJECTS:${runtime}>" "${packed_objects}")
@@ -108,7 +108,6 @@ function(ue3_export_win32_runtime_sdk runtime compression launch_sources)
     set(wholeArchiveInputs "$<TARGET_FILE:${sdk_archive}>")
     set(linkInputs "${wholeArchiveInputs};${launch_resource};${link_inputs};${system_libs}")
     set(systemIncludes "${system_includes}")
-    set(launchSources "${launch_sources}")
     set(runtimeDlls "$<TARGET_GENEX_EVAL:${runtime},$<TARGET_PROPERTY:${runtime},UE3_RUNTIME_DLLS>>")
     set(steamRuntimeDlls "$<TARGET_PROPERTY:${runtime},UE3_STEAM_RUNTIME_DLLS>")
     set(generatedInputs
@@ -119,7 +118,7 @@ function(ue3_export_win32_runtime_sdk runtime compression launch_sources)
     set(manifest "${CMAKE_BINARY_DIR}/UE3Runtime.json")
     set(data)
     foreach(field IN ITEMS configuration compiler linker definitions includes systemIncludes
-            compileOptions linkOptions linkInputs wholeArchiveInputs launchSources
+            compileOptions linkOptions linkInputs wholeArchiveInputs
             runtimeDlls steamRuntimeDlls generatedInputs)
         string(APPEND data "set(${field} [==[${${field}}]==])\n")
     endforeach()

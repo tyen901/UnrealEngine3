@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Xml;
 
 namespace UnrealBuildTool
@@ -19,7 +21,6 @@ namespace UnrealBuildTool
 		[DataMember(IsRequired = true)] public string[] includes;
 		[DataMember(IsRequired = true)] public string[] definitions;
 		[DataMember(IsRequired = true)] public string[] linkInputs;
-		[DataMember(IsRequired = true)] public string[] launchSources;
 		[DataMember] public string[] systemIncludes;
 		[DataMember] public string[] wholeArchiveInputs;
 		[DataMember] public string[] generatedInputs;
@@ -40,7 +41,7 @@ namespace UnrealBuildTool
 	}
 
 	// The game executable references its native packages as MSBuild projects. The engine
-	// supplies its compiler contract, shared startup sources and already-built libraries.
+	// supplies the compiler contract and already-built libraries.
 	class ExternalGameProject
 	{
 		public readonly string Root;
@@ -53,12 +54,12 @@ namespace UnrealBuildTool
 		{
 			if (String.IsNullOrEmpty(name) || Path.GetFileName(name) != name ||
 				!Path.IsPathRooted(root) || String.IsNullOrEmpty(sdkDirectory) || !Path.IsPathRooted(sdkDirectory))
-				throw new BuildException("Usage: UnrealBuildTool <target> Win32 <configuration> -gameroot=<absolute path> -enginesdk=<absolute path>");
+				throw new BuildException("Usage: UnrealBuildTool <game> Win32 <configuration> -gameroot=<absolute path> -enginesdk=<absolute path>");
 			Name = name;
 			Root = Path.GetFullPath(root);
 			SdkDirectory = Path.GetFullPath(sdkDirectory);
 			Manifest = Path.Combine(SdkDirectory, "UE3Runtime.json");
-			ReadProject(Path.Combine(Root, "Development", "Src", "Targets", Name, Name + ".vcxproj"));
+			ReadProject(Path.Combine(Root, "Development", "Src", "Launch", "PCLaunch-" + Name + ".vcxproj"));
 		}
 
 		static XmlDocument Load(string project)
@@ -108,12 +109,33 @@ namespace UnrealBuildTool
 			return "\"" + value + new string('\\', trailing) + "\"";
 		}
 
+		static string ObjectDirectory(string outputDirectory, string projectDirectory, string sourceDirectory)
+		{
+			if (String.Equals(sourceDirectory, projectDirectory, StringComparison.OrdinalIgnoreCase))
+				return outputDirectory;
+			string prefix = projectDirectory + Path.DirectorySeparatorChar;
+			if (sourceDirectory.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+				return Path.Combine(outputDirectory, sourceDirectory.Substring(prefix.Length));
+
+			// Distinct external source directories can have files with the same name.
+			// Keep their object files in the project's intermediates without replaying "..".
+			using (var sha = SHA256.Create())
+			{
+				byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(sourceDirectory.ToUpperInvariant()));
+				return Path.Combine(outputDirectory, "External", BitConverter.ToString(digest, 0, 8).Replace("-", ""));
+			}
+		}
+
 		public void Compile(CPPEnvironment environment, LinkEnvironment link, UnrealTargetConfiguration configuration)
 		{
 			var sdk = EngineRuntimeSdk.Read(Manifest, configuration);
 			environment.CompilerPath = RequiredFile(SdkPath(sdk.compiler)).AbsolutePath;
 			environment.AdditionalArguments = " " + String.Join(" ", sdk.compileOptions.Select(Quote));
-			environment.IncludePaths.AddRange(Projects.Select(p => Path.Combine(Path.GetDirectoryName(p), "Inc")).Where(Directory.Exists));
+			string launchInclude = Path.Combine(Path.GetDirectoryName(Projects[0]), "Inc");
+			bool hasLaunchInclude = Directory.Exists(launchInclude);
+			if (hasLaunchInclude)
+				environment.IncludePaths.Insert(0, launchInclude);
+			environment.IncludePaths.AddRange(Projects.Skip(1).Select(p => Path.Combine(Path.GetDirectoryName(p), "Inc")).Where(Directory.Exists));
 			environment.IncludePaths.AddRange(sdk.includes.Select(SdkPath));
 			environment.SystemIncludePaths.AddRange(sdk.systemIncludes.Select(SdkPath));
 			environment.Definitions.AddRange(sdk.definitions);
@@ -133,16 +155,16 @@ namespace UnrealBuildTool
 				foreach (XmlElement item in items)
 				{
 					var source = RequiredFile(Path.Combine(package, item.GetAttribute("Include")));
-					string subdir = Path.GetDirectoryName(item.GetAttribute("Include"));
+					string sourceDirectory = Path.GetDirectoryName(source.AbsolutePath);
 					XmlNode fp = item.SelectSingleNode("p:FloatingPointModel", ns);
 					string mode = fp == null ? "" : fp.InnerText.ToLowerInvariant();
-					string key = subdir + "|" + mode;
+					string key = sourceDirectory + "|" + mode;
 					CPPEnvironment tu;
 					if (!environments.TryGetValue(key, out tu))
 					{
 						tu = new CPPEnvironment(module);
-						tu.OutputDirectory = Path.Combine(module.OutputDirectory, subdir);
-						tu.IncludePaths.Insert(0, Path.GetDirectoryName(source.AbsolutePath));
+						tu.OutputDirectory = ObjectDirectory(module.OutputDirectory, package, sourceDirectory);
+						tu.IncludePaths.Insert(hasLaunchInclude ? 1 : 0, sourceDirectory);
 						if (mode.Length != 0)
 						{
 							if (mode != "strict" && mode != "precise" && mode != "fast")
@@ -158,11 +180,6 @@ namespace UnrealBuildTool
 				link.PrerequisiteFiles.Add(RequiredFile(project));
 			}
 
-			var launch = new CPPEnvironment(environment);
-			launch.OutputDirectory = Path.Combine(environment.OutputDirectory, "Launch");
-			var launchFiles = sdk.launchSources.Select(p => RequiredFile(SdkPath(p))).ToList();
-			launch.IncludePaths.InsertRange(0, launchFiles.Select(f => Path.GetDirectoryName(f.AbsolutePath)).Distinct());
-			link.InputFiles.AddRange(launch.CompileFiles(launchFiles).ObjectFiles);
 			link.LinkerPath = RequiredFile(SdkPath(sdk.linker)).AbsolutePath;
 			link.LinkArguments = String.Join(" ", sdk.linkOptions.Select(Quote));
 			link.WholeArchiveInputs.UnionWith(sdk.wholeArchiveInputs.Select(SdkPath));
