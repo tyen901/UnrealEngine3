@@ -1240,9 +1240,7 @@ public:
     UBOOL IsGame();
     class AWorldInfo* GetCurrentWorldInfo();
     FString GetBuildDate();
-    FString GetDeviceUUID();
     FLOAT GetOSVersion();
-    FString GetDevicePushNotificationToken();
     FString BuildBugSubmissionString(const FString& BugField,const FString& BugFieldData);
     UBOOL HasNetworkConnection();
     class UFont* GetTinyFont();

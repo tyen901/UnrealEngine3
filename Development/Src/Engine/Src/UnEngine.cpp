@@ -1463,6 +1463,7 @@ FString UEngine::GetBuildDate( void )
 	return BuildDate;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Returns the UUID of the device (or empty if cannot be determined)
  */
@@ -1478,6 +1479,8 @@ FString UEngine::GetDeviceUUID()
 #endif
 }
 
+#endif
+
 /**
  * Return OS version number
  */
@@ -1492,6 +1495,7 @@ FLOAT UEngine::GetOSVersion()
 #endif
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Returns the push notification token for the device + application
  */
@@ -1507,6 +1511,8 @@ FString UEngine::GetDevicePushNotificationToken()
 	return FString();
 #endif
 }
+
+#endif
 
 /**
  * Builds and adds correct seperators for a bug string to be sent to debug console 
@@ -2526,6 +2532,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		GWorld->Scene->DumpDynamicLightShadowInteractions( TRUE );
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("DUMPDEVICETOKENS")) )
 	{
 		FString DeviceUUID = GetDeviceUUID();
@@ -2544,6 +2551,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("Device Push Notification Token:"));
 		Ar.Logf(TEXT("       %s"), *DevicePushNotificationToken);
 	}
+#endif
 #if !FINAL_RELEASE && !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("QUERYPERFDB")) )
 	{
