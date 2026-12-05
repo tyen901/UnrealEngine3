@@ -2,9 +2,16 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "RetailEditorMapFeedback.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
-#include "DlgBuildProgress.h"
 #include "DlgLightingResults.h"
+#endif
+#include "DlgBuildProgress.h"
 
 BEGIN_EVENT_TABLE(WxDlgBuildProgress, wxDialog)
 	EVT_BUTTON( ID_DialogBuildProgress_StopBuild, WxDlgBuildProgress::OnStopBuild )
@@ -46,13 +53,20 @@ wxDialog(InParent, wxID_ANY, TEXT("DlgBuildProgressTitle"), wxDefaultPosition, w
 	}
 	SetSizer(VerticalSizer);
 
+#if UE3_RETAIL_TD
+	FWindowUtil::LoadPosSize(TEXT("DlgBuildProgress"), this);
+#else
 	FWindowUtil::LoadPosSize(TEXT("DlgBuildProgress2"), this, 760, 475, 406, 200);
+#endif
 	
 	FLocalizeWindow( this );
 }
 
 WxDlgBuildProgress::~WxDlgBuildProgress()
 {
+#if UE3_RETAIL_TD
+	UE3::RetailUnrealEd::DetachBuildProgress(*this);
+#endif
 	FWindowUtil::SavePosSize( TEXT("DlgBuildProgress"), this );
 }
 
@@ -86,7 +100,20 @@ FString WxDlgBuildProgress::BuildElapsedTimeString() const
 {
 	// Display elapsed build time.
 	const DOUBLE ElapsedBuildTimeSeconds = appSeconds() - BuildStartTime;
+#if UE3_RETAIL_TD
+	if (BuildStartTime < 0)
+	{
+		return TEXT("0:00");
+	}
+	const INT ElapsedSeconds = appTrunc(ElapsedBuildTimeSeconds);
+	const INT Hours = ElapsedSeconds / 3600;
+	const INT Minutes = (ElapsedSeconds / 60) % 60;
+	const INT Seconds = ElapsedSeconds % 60;
+	return Hours > 0 ? FString::Printf(TEXT("(%i:%02i:%02i)"), Hours, Minutes, Seconds)
+		: FString::Printf(TEXT("(%i:%02i)"), Minutes, Seconds);
+#else
 	return appPrettyTime( ElapsedBuildTimeSeconds );
+#endif
 }
 
 /**
@@ -148,7 +175,9 @@ void WxDlgBuildProgress::SetBuildProgressPercent( INT ProgressNumerator, INT Pro
 			}
 
 			// No progress denominator, so use 'indeterminate mode'
+#if !UE3_RETAIL_TD
 			BuildProgress->SetIndeterminateMode();
+#endif
 
 			BuildProgress->Pulse();
 
@@ -157,7 +186,9 @@ void WxDlgBuildProgress::SetBuildProgressPercent( INT ProgressNumerator, INT Pro
 		}
 		else
 		{
+#if !UE3_RETAIL_TD
 			BuildProgress->SetDeterminateMode();
+#endif
 
   			if( BuildProgress->GetRange() != ProgressDenominator )
 			{
@@ -192,3 +223,28 @@ void WxDlgBuildProgress::OnStopBuild(wxCommandEvent& In )
 
 	StopBuildButton->Enable( FALSE );
 }
+
+#if UE3_RETAIL_TD
+UBOOL WxUnrealEdApp::GetMapBuildCancelled() const
+{
+	return bCancelBuild;
+}
+
+void WxUnrealEdApp::SetMapBuildCancelled(UBOOL InCancelled)
+{
+	bCancelBuild = InCancelled;
+}
+
+UBOOL UUnrealEdEngine::GetMapBuildCancelled() const
+{
+	return GApp && GApp->GetMapBuildCancelled();
+}
+
+void UUnrealEdEngine::SetMapBuildCancelled(UBOOL InCancelled)
+{
+	if (GApp)
+	{
+		GApp->SetMapBuildCancelled(InCancelled);
+	}
+}
+#endif

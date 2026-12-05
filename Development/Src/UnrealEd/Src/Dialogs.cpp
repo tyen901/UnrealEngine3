@@ -5,6 +5,15 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
 #include "DlgPackageGroupName.h"
+#include "RetailEditorOptions.h"
+#include "Dialogs.h"
+#include "RetailUnrealEdEngine.h"
+#include "ResourceIDs.h"
+#include "UnKeys.h"
+#include "UnTexAlignTools.h"
+#include "ScopedTransaction.h"
+#include "FileDialog.h"
+#include <initializer_list>
 #else
 #include "UnrealEd.h"
 #include "UnTexAlignTools.h"
@@ -974,6 +983,8 @@ WxSuppressableWarningDialog::~WxSuppressableWarningDialog()
 	// All allocations in the constructor are deleted by wxWidgets
 }
 
+#endif
+
 /**
  * WxDlgBindHotkeys
  */
@@ -1640,8 +1651,6 @@ WxDlgBindHotkeys::~WxDlgBindHotkeys()
 	
 }
 
-#endif
-
 /*-----------------------------------------------------------------------------
 	WxDlgPackageGroupName.
 -----------------------------------------------------------------------------*/
@@ -1790,6 +1799,466 @@ UBOOL WxDlgPackageGroupName::ProcessNewAssetDlg(UPackage** NewObjPackage, FStrin
 	return TRUE;
 }
 
+/*-----------------------------------------------------------------------------
+	WxDlgAddSpecial.
+-----------------------------------------------------------------------------*/
+
+BEGIN_EVENT_TABLE(WxDlgAddSpecial, wxDialog)
+	EVT_BUTTON( wxID_OK, WxDlgAddSpecial::OnOK )
+END_EVENT_TABLE()
+
+WxDlgAddSpecial::WxDlgAddSpecial()
+{
+#if UE3_RETAIL_TD
+	Create(GApp->EditorFrame, XRCID("ID_DLG_ADDSPECIAL"), TEXT("AddSpecial"));
+	auto* Layout = new wxBoxSizer(wxVERTICAL);
+	auto* Solidity = new wxStaticBoxSizer(wxVERTICAL, this, TEXT("Solidity"));
+	SolidRadio = new wxRadioButton(this, XRCID("IDRB_SOLID"), TEXT("Solid"),
+		wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+	SemiSolidRadio = new wxRadioButton(this, XRCID("IDRB_SEMISOLID"), TEXT("SemiSolid"));
+	NonSolidRadio = new wxRadioButton(this, XRCID("IDRB_NONSOLID"), TEXT("NonSolid"));
+	Solidity->Add(SolidRadio, 0, wxALL, STD_CONTROL_BUFFER);
+	Solidity->Add(SemiSolidRadio, 0, wxALL, STD_CONTROL_BUFFER);
+	Solidity->Add(NonSolidRadio, 0, wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(Solidity, 0, wxALL | wxEXPAND, STD_CONTROL_SPACING);
+	auto* Flags = new wxBoxSizer(wxHORIZONTAL);
+	PortalCheck = new wxCheckBox(this, XRCID("IDCK_PORTAL"), TEXT("Portal"));
+	InvisibleCheck = new wxCheckBox(this, XRCID("IDCK_INVISIBLE"), TEXT("Invisible"));
+	TwoSidedCheck = new wxCheckBox(this, XRCID("IDCK_TWOSIDED"), TEXT("TwoSided"));
+	Flags->Add(PortalCheck, 0, wxALL, STD_CONTROL_BUFFER);
+	Flags->Add(InvisibleCheck, 0, wxALL, STD_CONTROL_BUFFER);
+	Flags->Add(TwoSidedCheck, 0, wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(Flags, 0, wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(CreateButtonSizer(wxOK | wxCANCEL), 0, wxALL | wxEXPAND, STD_CONTROL_SPACING);
+	SetSizerAndFit(Layout);
+#else
+	const bool bSuccess = wxXmlResource::Get()->LoadDialog( this, GApp->EditorFrame, TEXT("ID_DLG_ADDSPECIAL") );
+	check( bSuccess );
+
+	PortalCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_PORTAL" ) );
+	check( PortalCheck != NULL );
+	InvisibleCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_INVISIBLE" ) );
+	check( InvisibleCheck != NULL );
+	TwoSidedCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_TWOSIDED" ) );
+	check( TwoSidedCheck != NULL );
+	SolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_SOLID" ) );
+	check( SolidRadio != NULL );
+	SemiSolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_SEMISOLID" ) );
+	check( SemiSolidRadio != NULL );
+	NonSolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_NONSOLID" ) );
+	check( NonSolidRadio != NULL );
+
+#endif
+	FWindowUtil::LoadPosSize( TEXT("DlgAddSpecial"), this );
+	FLocalizeWindow( this );
+}
+
+WxDlgAddSpecial::~WxDlgAddSpecial()
+{
+	FWindowUtil::SavePosSize( TEXT("DlgAddSpecial"), this );
+}
+
+void WxDlgAddSpecial::OnOK( wxCommandEvent& In )
+{
+	INT Flags = 0;
+
+	if( PortalCheck->GetValue() )		Flags |= PF_Portal;
+	if( InvisibleCheck->GetValue() )	Flags |= PF_Invisible;
+	if( TwoSidedCheck->GetValue() )		Flags |= PF_TwoSided;
+	if( SemiSolidRadio->GetValue() )	Flags |= PF_Semisolid;
+	if( NonSolidRadio->GetValue() )		Flags |= PF_NotSolid;
+
+	GUnrealEd->Exec(*FString::Printf(TEXT("BRUSH ADD FLAGS=%d"), Flags), *GLog);
+
+	wxDialog::AcceptAndClose();
+}
+
+#if UE3_RETAIL_TD
+WxDlgLoadErrors::WxDlgLoadErrors(wxWindow* InParent)
+	: wxDialog(InParent, XRCID("ID_DLG_LOAD_ERRORS"), *LocalizeUnrealEd("LoadErrors"),
+		wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
+{
+	auto* Layout = new wxBoxSizer(wxVERTICAL);
+	auto* Errors = new wxBoxSizer(wxHORIZONTAL);
+	auto* Packages = new wxStaticBoxSizer(wxVERTICAL, this, *LocalizeUnrealEd("Packages"));
+	auto* Objects = new wxStaticBoxSizer(wxVERTICAL, this, *LocalizeUnrealEd("Objects"));
+	PackageList = new wxListBox(this, XRCID("IDLB_FILES"), wxDefaultPosition, wxSize(250, 150), 0, NULL, wxLB_HSCROLL);
+	ObjectList = new wxListBox(this, XRCID("IDLB_OBJECTS"), wxDefaultPosition, wxSize(250, 150), 0, NULL, wxLB_HSCROLL);
+	Packages->Add(PackageList, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Objects->Add(ObjectList, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Errors->Add(Packages, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Errors->Add(Objects, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(Errors, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(CreateButtonSizer(wxOK), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	SetSizerAndFit(Layout);
+}
+
+void WxDlgLoadErrors::Update()
+{
+	PackageList->Clear();
+	ObjectList->Clear();
+	for (INT Index = 0; Index < GEdLoadErrors.Num(); ++Index)
+	{
+		const FEdLoadError& Error = GEdLoadErrors(Index);
+		(Error.Type == FEdLoadError::TYPE_FILE ? PackageList : ObjectList)->Append(*Error.Desc);
+	}
+}
+
+namespace
+{
+struct FSurfaceFlagControl
+{
+	const ANSICHAR* ID;
+	const TCHAR* Label;
+	DWORD Flag;
+};
+
+constexpr FSurfaceFlagControl SurfaceFlagControls[] =
+{
+	{ "IDCK_ACCEPTSLIGHTS", TEXT("AcceptsLights"), PF_AcceptsLights },
+	{ "IDCK_ACCEPTSDYNAMICLIGHTS", TEXT("AcceptsDynamicLights"), PF_AcceptsDynamicLights },
+	{ "IDCK_FORCELIGHTMAP", TEXT("ForceLightMap"), PF_ForceLightMap },
+};
+
+template<class Visitor>
+void VisitSelectedSurfaces(Visitor&& Visit)
+{
+	for (INT LevelIndex = 0; LevelIndex < GWorld->Levels.Num(); ++LevelIndex)
+	{
+		UModel* Model = GWorld->Levels(LevelIndex)->Model;
+		for (INT SurfaceIndex = 0; SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
+		{
+			FBspSurf& Surface = Model->Surfs(SurfaceIndex);
+			if (Surface.PolyFlags & PF_Selected)
+			{
+				Visit(*Model, SurfaceIndex, Surface);
+			}
+		}
+	}
+}
+
+FLOAT SurfaceInput(const wxTextCtrl& Input)
+{
+	return appAtof(Input.GetValue().c_str());
+}
+}
+
+BEGIN_EVENT_TABLE(WxDlgSurfaceProperties, wxDialog)
+	EVT_IDLE(WxDlgSurfaceProperties::OnIdle)
+END_EVENT_TABLE()
+
+WxDlgSurfaceProperties::WxDlgSurfaceProperties()
+	: wxDialog(GApp->EditorFrame, wxID_ANY, TEXT("SurfaceProperties"), wxDefaultPosition,
+		wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
+	  bDirty(TRUE)
+{
+	auto* Layout = new wxBoxSizer(wxVERTICAL);
+	auto* Pan = new wxStaticBoxSizer(wxHORIZONTAL, this, TEXT("Pan"));
+	auto* Rotation = new wxStaticBoxSizer(wxHORIZONTAL, this, TEXT("Rotation"));
+	auto* Scale = new wxStaticBoxSizer(wxVERTICAL, this, TEXT("Scale"));
+	auto* Lighting = new wxStaticBoxSizer(wxHORIZONTAL, this, TEXT("Lighting"));
+	auto* Align = new wxStaticBoxSizer(wxHORIZONTAL, this, TEXT("Alignment"));
+	auto* CustomPan = new wxTextCtrl(this, XRCID("IDEC_PAN"), TEXT("1"), wxDefaultPosition, wxSize(55, -1));
+	auto* CustomRotation = new wxTextCtrl(this, XRCID("IDEC_ROT"), TEXT("45"), wxDefaultPosition, wxSize(55, -1));
+	auto AddButton = [this](wxSizer* Sizer, const ANSICHAR* Id, const TCHAR* Label)
+	{
+		auto* Control = new wxButton(this, wxXmlResource::GetXRCID(wxString::FromAscii(Id)), Label, wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
+		ADDEVENTHANDLER(Control->GetId(), wxEVT_COMMAND_BUTTON_CLICKED, &WxDlgSurfaceProperties::OnSurfaceCommand);
+		Sizer->Add(Control, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	};
+	for (INT Axis = 0; Axis != 2; ++Axis)
+	{
+		const ANSICHAR* const PanIds[][5] =
+		{
+			{ "IDPB_U_1", "IDPB_U_4", "IDPB_U_16", "IDPB_U_64", "IDPB_U_CUSTOM" },
+			{ "IDPB_V_1", "IDPB_V_4", "IDPB_V_16", "IDPB_V_64", "IDPB_V_CUSTOM" }
+		};
+		const TCHAR* const Labels[][5] =
+		{
+			{ TEXT("U 1"), TEXT("U 4"), TEXT("U 16"), TEXT("U 64"), TEXT("U") },
+			{ TEXT("V 1"), TEXT("V 4"), TEXT("V 16"), TEXT("V 64"), TEXT("V") }
+		};
+		for (INT Step = 0; Step != 5; ++Step)
+		{
+			AddButton(Pan, PanIds[Axis][Step], Labels[Axis][Step]);
+		}
+	}
+	Pan->Add(CustomPan, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	AddButton(Rotation, "IDPB_ROT_45", TEXT("45"));
+	AddButton(Rotation, "IDPB_ROT_90", TEXT("90"));
+	AddButton(Rotation, "IDPB_ROT_CUSTOM", TEXT("Rotate"));
+	Rotation->Add(CustomRotation, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	AddButton(Rotation, "IDPB_FLIP_U", TEXT("FlipU"));
+	AddButton(Rotation, "IDPB_FLIP_V", TEXT("FlipV"));
+
+	auto* ScaleControls = new wxBoxSizer(wxHORIZONTAL);
+	auto* Simple = new wxRadioButton(this, XRCID("IDRB_SIMPLE"), TEXT("Simple"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP);
+	auto* Custom = new wxRadioButton(this, XRCID("IDRB_CUSTOM"), TEXT("Custom"));
+	auto* Uniform = new wxComboBox(this, XRCID("IDCB_SIMPLE"), TEXT("1.0"), wxDefaultPosition, wxSize(65, -1));
+	for (const TCHAR* Value : { TEXT("0.25"), TEXT("0.5"), TEXT("1.0"), TEXT("2.0"), TEXT("4.0") })
+	{
+		Uniform->Append(Value);
+	}
+	auto* ScaleU = new wxTextCtrl(this, XRCID("IDEC_CUSTOM_U"), TEXT("1.0"), wxDefaultPosition, wxSize(65, -1));
+	auto* ScaleV = new wxTextCtrl(this, XRCID("IDEC_CUSTOM_V"), TEXT("1.0"), wxDefaultPosition, wxSize(65, -1));
+	auto* Relative = new wxCheckBox(this, XRCID("IDCK_RELATIVE"), TEXT("Relative"));
+	for (wxWindow* Control : { static_cast<wxWindow*>(Simple), static_cast<wxWindow*>(Uniform),
+		static_cast<wxWindow*>(Custom), static_cast<wxWindow*>(ScaleU),
+		static_cast<wxWindow*>(ScaleV), static_cast<wxWindow*>(Relative) })
+	{
+		ScaleControls->Add(Control, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	}
+	ScaleU->Disable();
+	ScaleV->Disable();
+	ADDEVENTHANDLER(Simple->GetId(), wxEVT_COMMAND_RADIOBUTTON_SELECTED, &WxDlgSurfaceProperties::OnScaleMode);
+	ADDEVENTHANDLER(Custom->GetId(), wxEVT_COMMAND_RADIOBUTTON_SELECTED, &WxDlgSurfaceProperties::OnScaleMode);
+	AddButton(ScaleControls, "IDPB_APPLY", TEXT("Apply"));
+	Scale->Add(ScaleControls, 0, wxEXPAND);
+
+	LightMapResolution = new wxComboBox(this, XRCID("IDCB_LIGHTMAPRES"), wxEmptyString,
+		wxDefaultPosition, wxSize(70, -1), 0, NULL, wxTE_PROCESS_ENTER);
+	for (const TCHAR* Value : { TEXT("1"), TEXT("2"), TEXT("4"), TEXT("8"), TEXT("16"), TEXT("32"), TEXT("64") })
+	{
+		LightMapResolution->Append(Value);
+	}
+	Lighting->Add(LightMapResolution, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	ADDEVENTHANDLER(LightMapResolution->GetId(), wxEVT_COMMAND_COMBOBOX_SELECTED, &WxDlgSurfaceProperties::OnLightMapResolution);
+	ADDEVENTHANDLER(LightMapResolution->GetId(), wxEVT_COMMAND_TEXT_ENTER, &WxDlgSurfaceProperties::OnLightMapResolution);
+	for (const FSurfaceFlagControl& Flag : SurfaceFlagControls)
+	{
+		auto* Check = new wxCheckBox(this, wxXmlResource::GetXRCID(wxString::FromAscii(Flag.ID)), Flag.Label, wxDefaultPosition, wxDefaultSize, wxCHK_3STATE);
+		Lighting->Add(Check, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+		ADDEVENTHANDLER(Check->GetId(), wxEVT_COMMAND_CHECKBOX_CLICKED, &WxDlgSurfaceProperties::OnLightingFlag);
+	}
+
+	Alignment = new wxListBox(this, XRCID("IDLB_ALIGNMENT"));
+	for (INT Index = 0; Index < GTexAlignTools.Aligners.Num(); ++Index)
+	{
+		Alignment->Append(*GTexAlignTools.Aligners(Index)->Desc);
+	}
+	Align->Add(Alignment, 1, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	AlignU = new wxTextCtrl(this, XRCID("IDEC_ALIGN_U"), TEXT("1.0"), wxDefaultPosition, wxSize(65, -1));
+	AlignV = new wxTextCtrl(this, XRCID("IDEC_ALIGN_V"), TEXT("1.0"), wxDefaultPosition, wxSize(65, -1));
+	AlignAxis = new wxChoice(this, XRCID("IDCB_ALIGN_AXIS"));
+	Align->Add(AlignU, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	Align->Add(AlignV, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	Align->Add(AlignAxis, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	auto* ApplyAlign = new wxButton(this, XRCID("IDPB_APPLYALIGN"), TEXT("Apply"));
+	Align->Add(ApplyAlign, 0, wxALL | wxALIGN_CENTER_VERTICAL, STD_CONTROL_BUFFER);
+	ADDEVENTHANDLER(Alignment->GetId(), wxEVT_COMMAND_LISTBOX_SELECTED, &WxDlgSurfaceProperties::OnAlignSelection);
+	ADDEVENTHANDLER(Alignment->GetId(), wxEVT_COMMAND_LISTBOX_DOUBLECLICKED, &WxDlgSurfaceProperties::OnAlign);
+	ADDEVENTHANDLER(ApplyAlign->GetId(), wxEVT_COMMAND_BUTTON_CLICKED, &WxDlgSurfaceProperties::OnAlign);
+	if (Alignment->GetCount())
+	{
+		Alignment->SetSelection(0);
+		wxCommandEvent Event;
+		OnAlignSelection(Event);
+	}
+
+	for (wxSizer* Group : { static_cast<wxSizer*>(Pan), static_cast<wxSizer*>(Rotation),
+		static_cast<wxSizer*>(Scale), static_cast<wxSizer*>(Lighting), static_cast<wxSizer*>(Align) })
+	{
+		Layout->Add(Group, 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	}
+	auto* Close = new wxButton(this, wxID_CLOSE, TEXT("Close"));
+	Layout->Add(Close, 0, wxALIGN_RIGHT | wxALL, STD_CONTROL_BUFFER);
+	ADDEVENTHANDLER(wxID_CLOSE, wxEVT_COMMAND_BUTTON_CLICKED, &WxDlgSurfaceProperties::OnCloseDialog);
+	FLocalizeWindow(this);
+	SetSizerAndFit(Layout);
+	FWindowUtil::LoadPosSize(TEXT("SurfaceProperties"), this);
+}
+
+WxDlgSurfaceProperties::~WxDlgSurfaceProperties()
+{
+	FWindowUtil::SavePosSize(TEXT("SurfaceProperties"), this);
+}
+
+void WxDlgSurfaceProperties::OnCloseDialog(wxCommandEvent&)
+{
+	Hide();
+}
+
+void WxDlgSurfaceProperties::RefreshPages()
+{
+	INT Count = 0;
+	INT Flags[ARRAY_COUNT(SurfaceFlagControls)] = {};
+	FLOAT Resolution = 0.f;
+	UBOOL bUniform = TRUE;
+	VisitSelectedSurfaces([&](UModel&, INT, const FBspSurf& Surface)
+	{
+		if (Count == 0)
+		{
+			Resolution = Surface.ShadowMapScale;
+		}
+		else if (Resolution != Surface.ShadowMapScale)
+		{
+			bUniform = FALSE;
+		}
+		++Count;
+		for (INT Index = 0; Index < ARRAY_COUNT(SurfaceFlagControls); ++Index)
+		{
+			Flags[Index] += (Surface.PolyFlags & SurfaceFlagControls[Index].Flag) != 0;
+		}
+	});
+	LightMapResolution->SetValue(Count && bUniform ? *FString::Printf(TEXT("%.1f"), Resolution) : TEXT(""));
+	for (INT Index = 0; Index < ARRAY_COUNT(SurfaceFlagControls); ++Index)
+	{
+		auto* Check = static_cast<wxCheckBox*>(FindWindow(wxXmlResource::GetXRCID(wxString::FromAscii(SurfaceFlagControls[Index].ID))));
+		Check->Set3StateValue(Flags[Index] == 0 ? wxCHK_UNCHECKED :
+			Flags[Index] == Count ? wxCHK_CHECKED : wxCHK_UNDETERMINED);
+	}
+}
+
+void WxDlgSurfaceProperties::OnIdle(wxIdleEvent& Event)
+{
+	if (bDirty && IsShownOnScreen() && GWorld)
+	{
+		RefreshPages();
+		bDirty = FALSE;
+	}
+	Event.Skip();
+}
+
+void WxDlgSurfaceProperties::OnScaleMode(wxCommandEvent& Event)
+{
+	const bool bCustom = Event.GetId() == XRCID("IDRB_CUSTOM");
+	FindWindow(XRCID("IDEC_CUSTOM_U"))->Enable(bCustom);
+	FindWindow(XRCID("IDEC_CUSTOM_V"))->Enable(bCustom);
+	FindWindow(XRCID("IDCB_SIMPLE"))->Enable(!bCustom);
+}
+
+void WxDlgSurfaceProperties::OnSurfaceCommand(wxCommandEvent& Event)
+{
+	const INT Id = Event.GetId();
+	const FLOAT Direction = wxGetKeyState(WXK_SHIFT) ? -1.f : 1.f;
+	const ANSICHAR* const PanIds[][5] =
+	{
+		{ "IDPB_U_1", "IDPB_U_4", "IDPB_U_16", "IDPB_U_64", "IDPB_U_CUSTOM" },
+		{ "IDPB_V_1", "IDPB_V_4", "IDPB_V_16", "IDPB_V_64", "IDPB_V_CUSTOM" }
+	};
+	const FLOAT PanSteps[] = { 1.f, 4.f, 16.f, 64.f };
+	FString Command;
+	for (INT Axis = 0; Axis != ARRAY_COUNT(PanIds); ++Axis)
+	{
+		for (INT Step = 0; Step != ARRAY_COUNT(PanIds[Axis]); ++Step)
+		{
+			if (Id == wxXmlResource::GetXRCID(wxString::FromAscii(PanIds[Axis][Step])))
+			{
+				const FLOAT Value = Direction * (Step < ARRAY_COUNT(PanSteps) ? PanSteps[Step] :
+					SurfaceInput(*static_cast<wxTextCtrl*>(FindWindow(XRCID("IDEC_PAN")))));
+				Command = FString::Printf(TEXT("POLY TEXPAN U=%f V=%f"), Axis == 0 ? Value : 0.f, Axis == 1 ? Value : 0.f);
+			}
+		}
+	}
+	if (Id == XRCID("IDPB_FLIP_U") || Id == XRCID("IDPB_FLIP_V"))
+	{
+		Command = Id == XRCID("IDPB_FLIP_U") ? TEXT("POLY TEXMULT UU=-1 VV=1") : TEXT("POLY TEXMULT UU=1 VV=-1");
+	}
+	else if (Id == XRCID("IDPB_ROT_45") || Id == XRCID("IDPB_ROT_90") || Id == XRCID("IDPB_ROT_CUSTOM"))
+	{
+		const FLOAT Degrees = Id == XRCID("IDPB_ROT_45") ? 45.f : Id == XRCID("IDPB_ROT_90") ? 90.f :
+			SurfaceInput(*static_cast<wxTextCtrl*>(FindWindow(XRCID("IDEC_ROT"))));
+		const FLOAT Angle = Degrees * PI / 180.f;
+		const FLOAT Cosine = Id == XRCID("IDPB_ROT_90") ? 0.f : appCos(Angle);
+		const FLOAT Sine = Id == XRCID("IDPB_ROT_90") ? Direction : Direction * appSin(Angle);
+		Command = FString::Printf(TEXT("POLY TEXMULT UU=%f VV=%f UV=%f VU=%f"), Cosine, Cosine, Sine, -Sine);
+	}
+	else if (Id == XRCID("IDPB_APPLY"))
+	{
+		const bool bSimple = static_cast<wxRadioButton*>(FindWindow(XRCID("IDRB_SIMPLE")))->GetValue();
+		const bool bRelative = static_cast<wxCheckBox*>(FindWindow(XRCID("IDCK_RELATIVE")))->GetValue();
+		FLOAT U, V;
+		if (bSimple)
+		{
+			U = V = appAtof(static_cast<wxComboBox*>(FindWindow(XRCID("IDCB_SIMPLE")))->GetValue().c_str());
+		}
+		else
+		{
+			U = SurfaceInput(*static_cast<wxTextCtrl*>(FindWindow(XRCID("IDEC_CUSTOM_U"))));
+			V = SurfaceInput(*static_cast<wxTextCtrl*>(FindWindow(XRCID("IDEC_CUSTOM_V"))));
+		}
+		Command = FString::Printf(TEXT("POLY TEXSCALE %s UU=%f VV=%f"), bRelative ? TEXT("RELATIVE") : TEXT(""),
+			U != 0.f ? 1.f / U : 1.f, V != 0.f ? 1.f / V : 1.f);
+	}
+	if (Command.Len())
+	{
+		GUnrealEd->Exec(*Command, *GLog);
+	}
+}
+
+void WxDlgSurfaceProperties::OnLightMapResolution(wxCommandEvent&)
+{
+	const FLOAT Resolution = appAtof(LightMapResolution->GetValue().c_str());
+	if (Resolution <= 0.f)
+	{
+		return;
+	}
+	const FScopedTransaction Transaction(TEXT("Surface LightMap Resolution"));
+	VisitSelectedSurfaces([&](UModel& Model, INT Index, FBspSurf& Surface)
+	{
+		Model.ModifySurf(Index, TRUE);
+		Surface.ShadowMapScale = Resolution;
+		if (Surface.Actor && Surface.Actor->Brush && Surface.Actor->Brush->Polys)
+		{
+			Surface.Actor->Brush->Polys->Element(Surface.iBrushPoly).ShadowMapScale = Resolution;
+		}
+		Model.MarkPackageDirty();
+	});
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxDlgSurfaceProperties::OnLightingFlag(wxCommandEvent& Event)
+{
+	for (const FSurfaceFlagControl& Flag : SurfaceFlagControls)
+	{
+		if (Event.GetId() == wxXmlResource::GetXRCID(wxString::FromAscii(Flag.ID)))
+		{
+			const DWORD Set = Event.IsChecked() ? Flag.Flag : 0;
+			const DWORD Clear = Event.IsChecked() ? 0 : Flag.Flag;
+			GUnrealEd->Exec(*FString::Printf(TEXT("POLY SET SETFLAGS=%u CLEARFLAGS=%u"), Set, Clear), *GLog);
+			return;
+		}
+	}
+}
+
+void WxDlgSurfaceProperties::OnAlignSelection(wxCommandEvent&)
+{
+	UTexAligner* Aligner = GTexAlignTools.Aligners(Alignment->GetSelection());
+	AlignU->SetValue(*FString::Printf(TEXT("%g"), Aligner->UTile));
+	AlignV->SetValue(*FString::Printf(TEXT("%g"), Aligner->VTile));
+	AlignAxis->Clear();
+	if (Aligner->TAxisEnum)
+	{
+		for (INT Index = 0; Index < Aligner->TAxisEnum->NumEnums() - 1; ++Index)
+		{
+			AlignAxis->Append(*Aligner->TAxisEnum->GetEnum(Index).ToString());
+		}
+		AlignAxis->SetSelection(Aligner->TAxis);
+	}
+	AlignAxis->Enable(Aligner->TAxisEnum != NULL);
+}
+
+void WxDlgSurfaceProperties::OnAlign(wxCommandEvent&)
+{
+	if (Alignment->GetSelection() == wxNOT_FOUND)
+	{
+		return;
+	}
+	UTexAligner* Aligner = GTexAlignTools.Aligners(Alignment->GetSelection());
+	Aligner->UTile = SurfaceInput(*AlignU);
+	Aligner->VTile = SurfaceInput(*AlignV);
+	if (Aligner->TAxisEnum && AlignAxis->GetSelection() != wxNOT_FOUND)
+	{
+		Aligner->TAxis = AlignAxis->GetSelection();
+	}
+	for (INT Index = 0; Index < GWorld->Levels.Num(); ++Index)
+	{
+		Aligner->Align(TEXALIGN_None, GWorld->Levels(Index)->Model);
+	}
+}
+#endif
+
+
 #if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxDlgNewArchetype.
@@ -1824,56 +2293,6 @@ bool WxDlgNewArchetype::Validate()
 	}
 
 	return bResult;
-}
-
-/*-----------------------------------------------------------------------------
-	WxDlgAddSpecial.
------------------------------------------------------------------------------*/
-
-BEGIN_EVENT_TABLE(WxDlgAddSpecial, wxDialog)
-	EVT_BUTTON( wxID_OK, WxDlgAddSpecial::OnOK )
-END_EVENT_TABLE()
-
-WxDlgAddSpecial::WxDlgAddSpecial()
-{
-	const bool bSuccess = wxXmlResource::Get()->LoadDialog( this, GApp->EditorFrame, TEXT("ID_DLG_ADDSPECIAL") );
-	check( bSuccess );
-
-	PortalCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_PORTAL" ) );
-	check( PortalCheck != NULL );
-	InvisibleCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_INVISIBLE" ) );
-	check( InvisibleCheck != NULL );
-	TwoSidedCheck = (wxCheckBox*)FindWindow( XRCID( "IDCK_TWOSIDED" ) );
-	check( TwoSidedCheck != NULL );
-	SolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_SOLID" ) );
-	check( SolidRadio != NULL );
-	SemiSolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_SEMISOLID" ) );
-	check( SemiSolidRadio != NULL );
-	NonSolidRadio = (wxRadioButton*)FindWindow( XRCID( "IDRB_NONSOLID" ) );
-	check( NonSolidRadio != NULL );
-
-	FWindowUtil::LoadPosSize( TEXT("DlgAddSpecial"), this );
-	FLocalizeWindow( this );
-}
-
-WxDlgAddSpecial::~WxDlgAddSpecial()
-{
-	FWindowUtil::SavePosSize( TEXT("DlgAddSpecial"), this );
-}
-
-void WxDlgAddSpecial::OnOK( wxCommandEvent& In )
-{
-	INT Flags = 0;
-
-	if( PortalCheck->GetValue() )		Flags |= PF_Portal;
-	if( InvisibleCheck->GetValue() )	Flags |= PF_Invisible;
-	if( TwoSidedCheck->GetValue() )		Flags |= PF_TwoSided;
-	if( SemiSolidRadio->GetValue() )	Flags |= PF_Semisolid;
-	if( NonSolidRadio->GetValue() )		Flags |= PF_NotSolid;
-
-	GUnrealEd->Exec( *FString::Printf(TEXT("BRUSH ADD FLAGS=%d"), Flags));
-
-	wxDialog::AcceptAndClose();
 }
 
 /*-----------------------------------------------------------------------------

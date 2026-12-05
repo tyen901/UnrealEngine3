@@ -3,6 +3,446 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorMapFeedback.h"
+#include "RetailUnrealEdEngine.h"
+#include "DlgBuildProgress.h"
+#include "DlgMapCheck.h"
+#include <wx/artprov.h>
+
+namespace
+{
+enum EMapCheckControl
+{
+	ID_MapCheckRefresh = 0x3b33,
+	ID_MapCheckGoTo,
+	ID_MapCheckDelete,
+	ID_MapCheckDeleteAll,
+	ID_MapCheckResults,
+	ID_MapCheckHelp,
+};
+
+enum EMapCheckImage
+{
+	MapCheckError,
+	MapCheckWarning,
+	MapCheckInfo,
+};
+
+EMapCheckImage GetMapCheckImage(MapCheckType Type)
+{
+	switch (Type)
+	{
+	case MCTYPE_CRITICALERROR:
+	case MCTYPE_ERROR:
+		return MapCheckError;
+	case MCTYPE_PERFORMANCEWARNING:
+	case MCTYPE_WARNING:
+		return MapCheckWarning;
+	default:
+		return MapCheckInfo;
+	}
+}
+
+class FDesktopMapFeedback : public FFeedbackContext
+{
+	struct FProgressState
+	{
+		FString Text;
+		INT Numerator = 0;
+		INT Denominator = 0;
+	};
+	TArray<UBOOL> TaskDialogRequests;
+	TArray<FProgressState> SavedProgress;
+	FProgressState Progress;
+	INT DialogDepth = 0;
+	FFeedbackContext* Output = NULL;
+
+	void ShowProgress()
+	{
+		if (DialogDepth != 0 && BuildProgress)
+		{
+			BuildProgress->SetBuildStatusText(*Progress.Text);
+			BuildProgress->SetBuildProgressPercent(Progress.Numerator, Progress.Denominator);
+			BuildProgress->Update();
+			wxSafeYield(BuildProgress, true);
+		}
+	}
+
+public:
+	WxDlgBuildProgress* BuildProgress = NULL;
+	WxDlgMapCheck* MapCheck = NULL;
+
+	void Attach(WxDlgMapCheck& MapDialog, WxDlgBuildProgress& BuildDialog)
+	{
+		check(GWarn && GWarn != this);
+		Output = GWarn;
+		MapCheck = &MapDialog;
+		BuildProgress = &BuildDialog;
+		TreatWarningsAsErrors = Output->TreatWarningsAsErrors;
+		GWarn = this;
+	}
+
+	void Detach(WxDlgMapCheck& MapDialog)
+	{
+		if (MapCheck == &MapDialog)
+		{
+			MapCheck = NULL;
+			if (GWarn == this)
+			{
+				GWarn = Output;
+			}
+		}
+	}
+
+	void Serialize(const TCHAR* Text, EName Event) override
+	{
+		Output->Serialize(Text, Event);
+	}
+
+	VARARG_BODY(UBOOL, YesNof, const TCHAR*, VARARG_NONE)
+	{
+		TCHAR Message[4096];
+		GET_VARARGS(Message, ARRAY_COUNT(Message), ARRAY_COUNT(Message) - 1, Fmt, Fmt);
+		return appMsgf(AMT_YesNo, TEXT("%s"), Message);
+	}
+
+	void SetContext(FContextSupplier* Context) override { Output->SetContext(Context); }
+	FContextSupplier* GetContext() const override { return Output->GetContext(); }
+
+	void BeginSlowTask(const TCHAR* Text, UBOOL bShowDialog, UBOOL bShowCancelButton) override
+	{
+		Output->BeginSlowTask(Text, FALSE, bShowCancelButton);
+		TaskDialogRequests.AddItem(bShowDialog);
+		if (bShowDialog && DialogDepth++ == 0 && BuildProgress)
+		{
+			GApp->SetMapBuildCancelled(FALSE);
+			BuildProgress->ShowDialog(WxDlgBuildProgress::BUILDTYPE_Unknown);
+			BuildProgress->MarkBuildStartTime();
+		}
+		Progress.Text = Text;
+		Progress.Numerator = 0;
+		Progress.Denominator = 0;
+		ShowProgress();
+	}
+
+	void EndSlowTask() override
+	{
+		if (TaskDialogRequests.Pop() && --DialogDepth == 0 && BuildProgress)
+		{
+			BuildProgress->Hide();
+		}
+		Output->EndSlowTask();
+	}
+
+	VARARG_BODY(UBOOL VARARGS, StatusUpdatef, const TCHAR*, VARARG_EXTRA(INT Numerator) VARARG_EXTRA(INT Denominator))
+	{
+		TCHAR Message[4096];
+		GET_VARARGS(Message, ARRAY_COUNT(Message), ARRAY_COUNT(Message) - 1, Fmt, Fmt);
+		Progress.Text = Message;
+		UpdateProgress(Numerator, Denominator);
+		return !ReceivedUserCancel();
+	}
+
+	void UpdateProgress(INT Numerator, INT Denominator) override
+	{
+		Progress.Numerator = Numerator;
+		Progress.Denominator = Denominator;
+		ShowProgress();
+	}
+
+	void PushStatus() override { SavedProgress.AddItem(Progress); }
+	void PopStatus() override
+	{
+		Progress = SavedProgress.Pop();
+		ShowProgress();
+	}
+	UBOOL ReceivedUserCancel() override { return GApp->GetMapBuildCancelled(); }
+
+	UBOOL MapCheck_IsActive() const override { return MapCheck && MapCheck->IsShown(); }
+	void MapCheck_Show() override { MapCheck->Show(); }
+	void MapCheck_ShowConditionally() override { MapCheck->ShowConditionally(); }
+	void MapCheck_Hide() override { MapCheck->Hide(); }
+	void MapCheck_Clear() override { MapCheck->ClearMessageList(); }
+	void MapCheck_BeginBulkAdd() override { MapCheck->FreezeMessageList(); }
+	void MapCheck_EndBulkAdd() override { MapCheck->LoadListCtrl(); MapCheck->ThawMessageList(); }
+	void MapCheck_Add(MapCheckType Type, UObject* Object, const TCHAR* Message,
+		const TCHAR* Help, MapCheckGroup Group) override
+	{
+		WxDlgMapCheck::AddItem(Type, Group, Object, Message, Help);
+	}
+};
+
+FDesktopMapFeedback DesktopFeedback;
+
+AActor* GetMapCheckActor(UObject* Object)
+{
+	if (AActor* Actor = Cast<AActor>(Object))
+	{
+		return Actor;
+	}
+	if (const UActorComponent* Component = Cast<UActorComponent>(Object))
+	{
+		return Component->GetOwner();
+	}
+	return NULL;
+}
+}
+
+void UE3::RetailUnrealEd::AttachMapFeedback(WxDlgMapCheck& MapCheck, WxDlgBuildProgress& BuildProgress)
+{
+	DesktopFeedback.Attach(MapCheck, BuildProgress);
+}
+
+void UE3::RetailUnrealEd::DetachBuildProgress(WxDlgBuildProgress& BuildProgress)
+{
+	if (DesktopFeedback.BuildProgress == &BuildProgress)
+	{
+		DesktopFeedback.BuildProgress = NULL;
+	}
+}
+
+BEGIN_EVENT_TABLE(WxDlgMapCheck, WxTrackableDialog)
+	EVT_BUTTON(wxID_OK, WxDlgMapCheck::OnClose)
+	EVT_BUTTON(ID_MapCheckRefresh, WxDlgMapCheck::OnRefresh)
+	EVT_BUTTON(ID_MapCheckGoTo, WxDlgMapCheck::OnGoTo)
+	EVT_BUTTON(ID_MapCheckDelete, WxDlgMapCheck::OnDelete)
+	EVT_BUTTON(ID_MapCheckDeleteAll, WxDlgMapCheck::OnDeleteAll)
+	EVT_BUTTON(ID_MapCheckHelp, WxDlgMapCheck::OnShowHelpPage)
+	EVT_LIST_ITEM_ACTIVATED(ID_MapCheckResults, WxDlgMapCheck::OnItemActivated)
+	EVT_UPDATE_UI(ID_MapCheckGoTo, WxDlgMapCheck::OnUpdateUI)
+	EVT_UPDATE_UI(ID_MapCheckDelete, WxDlgMapCheck::OnUpdateUI)
+	EVT_UPDATE_UI(ID_MapCheckDeleteAll, WxDlgMapCheck::OnUpdateUI)
+	EVT_UPDATE_UI(ID_MapCheckHelp, WxDlgMapCheck::OnUpdateUI)
+END_EVENT_TABLE()
+
+WxDlgMapCheck::WxDlgMapCheck(wxWindow* InParent)
+	: WxTrackableDialog(InParent, wxID_ANY, *LocalizeUnrealEd("MapCheck"),
+		wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
+{
+	Initialize();
+}
+
+WxDlgMapCheck::~WxDlgMapCheck()
+{
+	DesktopFeedback.Detach(*this);
+	FWindowUtil::SavePosSize(TEXT("DlgMapCheck"), this);
+}
+
+void WxDlgMapCheck::Initialize()
+{
+	auto* Layout = new wxBoxSizer(wxHORIZONTAL);
+	ErrorWarningList = new wxListCtrl(this, ID_MapCheckResults, wxDefaultPosition, wxSize(368, 200), wxLC_REPORT);
+	Layout->Add(ErrorWarningList, 1, wxEXPAND | wxALL, STD_CONTROL_SPACING);
+
+	auto* Images = new wxImageList(16, 16);
+	Images->Add(wxArtProvider::GetBitmap(wxART_ERROR, wxART_OTHER, wxSize(16, 16)));
+	Images->Add(wxArtProvider::GetBitmap(wxART_WARNING, wxART_OTHER, wxSize(16, 16)));
+	Images->Add(wxArtProvider::GetBitmap(wxART_INFORMATION, wxART_OTHER, wxSize(16, 16)));
+	ErrorWarningList->AssignImageList(Images, wxIMAGE_LIST_SMALL);
+	ErrorWarningList->InsertColumn(0, *LocalizeUnrealEd("Message"), wxLIST_FORMAT_LEFT, 100);
+	ErrorWarningList->InsertColumn(1, *LocalizeUnrealEd("Actor"), wxLIST_FORMAT_LEFT, 100);
+	ErrorWarningList->InsertColumn(2, *LocalizeUnrealEd("Level"), wxLIST_FORMAT_LEFT, 100);
+
+	auto* Buttons = new wxBoxSizer(wxVERTICAL);
+	Buttons->Add(new wxButton(this, wxID_OK, *LocalizeUnrealEd("Close")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Buttons->Add(new wxButton(this, ID_MapCheckRefresh, *LocalizeUnrealEd("RefreshF5")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Buttons->Add(new wxButton(this, ID_MapCheckGoTo, *LocalizeUnrealEd("GoTo")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Buttons->Add(new wxButton(this, ID_MapCheckDelete, *LocalizeUnrealEd("Delete")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Buttons->Add(new wxButton(this, ID_MapCheckDeleteAll, *LocalizeUnrealEd("DeleteAll")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Buttons->Add(new wxButton(this, ID_MapCheckHelp, *LocalizeUnrealEd("UDNWarningErrorHelpF1")), 0, wxEXPAND | wxALL, STD_CONTROL_BUFFER);
+	Layout->Add(Buttons, 0, wxALL, STD_CONTROL_BUFFER);
+	SetSizerAndFit(Layout);
+
+	wxAcceleratorEntry Entries[] =
+	{
+		wxAcceleratorEntry(wxACCEL_NORMAL, WXK_F5, ID_MapCheckRefresh),
+		wxAcceleratorEntry(wxACCEL_NORMAL, WXK_DELETE, ID_MapCheckDelete),
+		wxAcceleratorEntry(wxACCEL_NORMAL, WXK_F1, ID_MapCheckHelp),
+	};
+	SetAcceleratorTable(wxAcceleratorTable(ARRAY_COUNT(Entries), Entries));
+	FWindowUtil::LoadPosSize(TEXT("DlgMapCheck"), this);
+}
+
+void WxDlgMapCheck::OnSelected()
+{
+	Show();
+	Raise();
+}
+
+bool WxDlgMapCheck::Show(bool bShow)
+{
+	if (bShow)
+	{
+		LoadListCtrl();
+	}
+	return WxTrackableDialog::Show(bShow);
+}
+
+void WxDlgMapCheck::ShowConditionally()
+{
+	if (ErrorWarnings.Num())
+	{
+		Show();
+	}
+}
+
+void WxDlgMapCheck::ClearMessageList()
+{
+	ErrorWarnings.Empty();
+	ErrorWarningList->DeleteAllItems();
+}
+
+void WxDlgMapCheck::FreezeMessageList()
+{
+	ErrorWarningList->Freeze();
+}
+
+void WxDlgMapCheck::ThawMessageList()
+{
+	ErrorWarningList->Thaw();
+}
+
+void WxDlgMapCheck::AddItem(MapCheckType Type, MapCheckGroup, UObject* Object, const TCHAR* Message,
+	const TCHAR* Help)
+{
+	if (WxDlgMapCheck* Dialog = DesktopFeedback.MapCheck)
+	{
+		FMapCheckEntry Entry;
+		Entry.Object = Object;
+		Entry.Type = Type;
+		Entry.Message = Message;
+		Entry.Help = Help;
+		Dialog->ErrorWarnings.AddItem(Entry);
+		if (Dialog->IsShown() && !Dialog->ErrorWarningList->IsFrozen())
+		{
+			Dialog->LoadListCtrl();
+		}
+	}
+}
+
+void WxDlgMapCheck::LoadListCtrl()
+{
+	ErrorWarningList->DeleteAllItems();
+	for (INT Index = 0; Index < ErrorWarnings.Num(); ++Index)
+	{
+		const FMapCheckEntry& Entry = ErrorWarnings(Index);
+		UObject* Object = Entry.Object;
+		const long Row = ErrorWarningList->InsertItem(Index, *Entry.Message, GetMapCheckImage(Entry.Type));
+		const FString Name = Object ? Object->GetName() : FString(TEXT("<None>"));
+		const FString Level = Object ? Object->GetOutermost()->GetName() : FString(TEXT("<None>"));
+		ErrorWarningList->SetItem(Row, 1, *Name);
+		ErrorWarningList->SetItem(Row, 2, *Level);
+		ErrorWarningList->SetItemData(Row, Index);
+	}
+}
+
+void WxDlgMapCheck::Serialize(FArchive& Archive)
+{
+	for (INT Index = 0; Index < ErrorWarnings.Num(); ++Index)
+	{
+		Archive << ErrorWarnings(Index).Object;
+	}
+}
+
+void WxDlgMapCheck::OnClose(wxCommandEvent&)
+{
+	Hide();
+}
+
+void WxDlgMapCheck::OnRefresh(wxCommandEvent&)
+{
+	GUnrealEd->Exec(TEXT("MAP CHECK"), *GLog);
+	LoadListCtrl();
+}
+
+void WxDlgMapCheck::OnGoTo(wxCommandEvent&)
+{
+	GUnrealEd->SelectNone(FALSE, TRUE);
+	FBox Bounds(0);
+	for (long Row = -1; (Row = ErrorWarningList->GetNextItem(Row, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED)) != -1;)
+	{
+		if (AActor* Actor = GetMapCheckActor(ErrorWarnings(ErrorWarningList->GetItemData(Row)).Object))
+		{
+			GUnrealEd->SelectActor(Actor, TRUE, NULL, FALSE, TRUE);
+			Bounds += Actor->GetComponentsBoundingBox(TRUE);
+		}
+	}
+	if (Bounds.IsValid)
+	{
+		const FVector Center = Bounds.GetCenter();
+		const FLOAT Distance = Bounds.GetExtent().Size();
+		for (INT Index = 0; Index < GUnrealEd->ViewportClients.Num(); ++Index)
+		{
+			FEditorLevelViewportClient* Viewport = GUnrealEd->ViewportClients(Index);
+			Viewport->ViewLocation = Viewport->IsPerspective() ? Center - Viewport->ViewRotation.Vector() * Distance : Center;
+		}
+	}
+	GUnrealEd->NoteSelectionChange();
+	GUnrealEd->RedrawLevelEditingViewports();
+}
+
+void WxDlgMapCheck::DeleteActors(UBOOL bAll)
+{
+	TArray<AActor*> Actors;
+	for (long Row = 0; Row < ErrorWarningList->GetItemCount(); ++Row)
+	{
+		if (bAll || ErrorWarningList->GetItemState(Row, wxLIST_STATE_SELECTED) == wxLIST_STATE_SELECTED)
+		{
+			if (AActor* Actor = GetMapCheckActor(ErrorWarnings(ErrorWarningList->GetItemData(Row)).Object))
+			{
+				Actors.AddUniqueItem(Actor);
+			}
+		}
+	}
+	if (!Actors.Num() || !appMsgf(AMT_YesNo, *LocalizeUnrealEd("MapCheckDelete")))
+	{
+		return;
+	}
+	GUnrealEd->SelectNone(FALSE, TRUE);
+	for (INT Index = 0; Index < Actors.Num(); ++Index)
+	{
+		GUnrealEd->SelectActor(Actors(Index), TRUE, NULL, FALSE);
+	}
+	GUnrealEd->Exec(TEXT("DELETE"), *GLog);
+	for (INT Index = ErrorWarnings.Num(); Index-- > 0;)
+	{
+		AActor* Actor = GetMapCheckActor(ErrorWarnings(Index).Object);
+		if (Actor && Actor->bDeleteMe)
+		{
+			ErrorWarnings.Remove(Index);
+		}
+	}
+	LoadListCtrl();
+}
+
+void WxDlgMapCheck::OnDelete(wxCommandEvent&) { DeleteActors(FALSE); }
+void WxDlgMapCheck::OnDeleteAll(wxCommandEvent&) { DeleteActors(TRUE); }
+
+void WxDlgMapCheck::OnShowHelpPage(wxCommandEvent&)
+{
+	const long Row = ErrorWarningList->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+	if (Row != -1)
+	{
+		const FString& Page = ErrorWarnings(ErrorWarningList->GetItemData(Row)).Help;
+		appLaunchURL(*FString::Printf(TEXT("https://udn.epicgames.com/Three/MapErrors#%s"), *Page));
+	}
+}
+
+void WxDlgMapCheck::OnItemActivated(wxListEvent&)
+{
+	wxCommandEvent Event;
+	OnGoTo(Event);
+}
+
+void WxDlgMapCheck::OnUpdateUI(wxUpdateUIEvent& Event)
+{
+	const long Selected = ErrorWarningList->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+	Event.Enable(Event.GetId() == ID_MapCheckDeleteAll ? ErrorWarnings.Num() != 0 : Selected != -1);
+}
+
+#else
 #include "UnrealEd.h"
 #include "DlgMapCheck.h"
 #include "EngineSequenceClassesProfile.h"
@@ -1283,3 +1723,4 @@ void WxDlgMapCheck::SortErrorWarningInfoList()
 	}
 	DlgMapCheckForCheck = NULL;
 }
+#endif

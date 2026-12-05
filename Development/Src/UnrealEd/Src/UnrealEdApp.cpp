@@ -2,6 +2,14 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "BusyCursor.h"
+#include "ScopedTransaction.h"
+#include "EnginePhysicsClasses.h"
+#include "BSPOps.h"
+#else
 #include "UnrealEd.h"
 #include "DlgActorFactory.h"
 #include "DlgBuildProgress.h"
@@ -71,6 +79,7 @@
 
 
 WxDlgAddSpecial*	GDlgAddSpecial;
+#endif
 
 /*-----------------------------------------------------------------------------
 	FAutoConvexCollision
@@ -78,7 +87,6 @@ WxDlgAddSpecial*	GDlgAddSpecial;
 FAutoConvexCollision::FAutoConvexCollision()
 	: LastCreatedVolume(NULL)
 {
-
 }
 
 void FAutoConvexCollision::DoDecomp(INT Depth, INT MaxVerts, FLOAT CollapseThresh)
@@ -155,7 +163,11 @@ void FAutoConvexCollision::DoDecomp(INT Depth, INT MaxVerts, FLOAT CollapseThres
 
 	// Create a new builder brush from the hull triangles.
 
+#if UE3_RETAIL_TD
+	GUnrealEd->ResetPivot();
+#else
 	GEditor->ResetPivot();
+#endif
 
 	GWorld->GetBrush()->Location = FVector(0,0,0);
 	GWorld->GetBrush()->Brush->Polys->Element.Empty();
@@ -170,18 +182,14 @@ void FAutoConvexCollision::DoDecomp(INT Depth, INT MaxVerts, FLOAT CollapseThres
 			FVector v1 = (convex->VertexData( convex->FaceTriData(f+1) ) * ScaleFactor ) - Offset;
 			FVector v2 = (convex->VertexData( convex->FaceTriData(f+2) ) * ScaleFactor ) - Offset;
 
-			FPoly* Polygon = new FPoly();
-
-			Polygon->Init();
-			Polygon->PolyFlags = PF_DefaultFlags;
-
-			Polygon->Vertices.AddItem( v0 );
-			Polygon->Vertices.AddItem( v2 );
-			Polygon->Vertices.AddItem( v1 );
-
-			Polygon->CalcNormal(1);
-
-			GWorld->GetBrush()->Brush->Polys->Element.AddItem( *Polygon );
+			FPoly Polygon;
+			Polygon.Init();
+			Polygon.PolyFlags = PF_DefaultFlags;
+			Polygon.Vertices.AddItem(v0);
+			Polygon.Vertices.AddItem(v2);
+			Polygon.Vertices.AddItem(v1);
+			Polygon.CalcNormal(TRUE);
+			GWorld->GetBrush()->Brush->Polys->Element.AddItem(Polygon);
 		}
 	}
 
@@ -265,7 +273,7 @@ TArray<FPoly*> FAutoConvexCollision::GetSelectedPolygons()
 
 	TArray<FPoly*> SelectedPolys;
 
-	for( FSelectionIterator It( GEditor->GetSelectedActorIterator() ) ; It ; ++It )
+	for( FSelectionIterator It( *GEditor->GetSelectedActors() ) ; It ; ++It )
 	{
 		AActor* Actor = static_cast<AActor*>( *It );
 		checkSlow( Actor->IsA(AActor::StaticClass()) );
@@ -344,7 +352,7 @@ TArray<FPoly*> FAutoConvexCollision::GetSelectedPolygons()
 
 void FAutoConvexCollision::SetCollisionTypeOnSelectedActors( BYTE InCollisionType )
 {
-	for( FSelectionIterator It( GEditor->GetSelectedActorIterator() ) ; It ; ++It )
+	for( FSelectionIterator It( *GEditor->GetSelectedActors() ) ; It ; ++It )
 	{
 		AActor* Actor = static_cast<AActor*>( *It );
 		checkSlow( Actor->IsA(AActor::StaticClass()) );
@@ -359,6 +367,157 @@ void FAutoConvexCollision::SetCollisionTypeOnSelectedActors( BYTE InCollisionTyp
 	}
 }
 
+/** Generate a mapping of wx keys to unreal key names */
+void WxUnrealEdApp::GenerateWxToUnrealKeyMap()
+{
+	WxKeyToUnrealKeyMap.Set(WXK_LBUTTON,KEY_LeftMouseButton);
+	WxKeyToUnrealKeyMap.Set(WXK_RBUTTON,KEY_RightMouseButton);
+	WxKeyToUnrealKeyMap.Set(WXK_MBUTTON,KEY_MiddleMouseButton);
+
+	WxKeyToUnrealKeyMap.Set(WXK_BACK,KEY_BackSpace);
+	WxKeyToUnrealKeyMap.Set(WXK_TAB,KEY_Tab);
+	WxKeyToUnrealKeyMap.Set(WXK_RETURN,KEY_Enter);
+	WxKeyToUnrealKeyMap.Set(WXK_PAUSE,KEY_Pause);
+
+	WxKeyToUnrealKeyMap.Set(WXK_CAPITAL,KEY_CapsLock);
+	WxKeyToUnrealKeyMap.Set(WXK_ESCAPE,KEY_Escape);
+	WxKeyToUnrealKeyMap.Set(WXK_SPACE,KEY_SpaceBar);
+	WxKeyToUnrealKeyMap.Set(WXK_PAGEUP,KEY_PageUp);
+	WxKeyToUnrealKeyMap.Set(WXK_PAGEDOWN,KEY_PageDown);
+	WxKeyToUnrealKeyMap.Set(WXK_END,KEY_End);
+	WxKeyToUnrealKeyMap.Set(WXK_HOME,KEY_Home);
+
+	WxKeyToUnrealKeyMap.Set(WXK_LEFT,KEY_Left);
+	WxKeyToUnrealKeyMap.Set(WXK_UP,KEY_Up);
+	WxKeyToUnrealKeyMap.Set(WXK_RIGHT,KEY_Right);
+	WxKeyToUnrealKeyMap.Set(WXK_DOWN,KEY_Down);
+
+	WxKeyToUnrealKeyMap.Set(WXK_INSERT,KEY_Insert);
+	WxKeyToUnrealKeyMap.Set(WXK_DELETE,KEY_Delete);
+
+	WxKeyToUnrealKeyMap.Set('0',KEY_Zero);
+	WxKeyToUnrealKeyMap.Set('1',KEY_One);
+	WxKeyToUnrealKeyMap.Set('2',KEY_Two);
+	WxKeyToUnrealKeyMap.Set('3',KEY_Three);
+	WxKeyToUnrealKeyMap.Set('4',KEY_Four);
+	WxKeyToUnrealKeyMap.Set('5',KEY_Five);
+	WxKeyToUnrealKeyMap.Set('6',KEY_Six);
+	WxKeyToUnrealKeyMap.Set('7',KEY_Seven);
+	WxKeyToUnrealKeyMap.Set('8',KEY_Eight);
+	WxKeyToUnrealKeyMap.Set('9',KEY_Nine);
+
+	WxKeyToUnrealKeyMap.Set('A',KEY_A);
+	WxKeyToUnrealKeyMap.Set('B',KEY_B);
+	WxKeyToUnrealKeyMap.Set('C',KEY_C);
+	WxKeyToUnrealKeyMap.Set('D',KEY_D);
+	WxKeyToUnrealKeyMap.Set('E',KEY_E);
+	WxKeyToUnrealKeyMap.Set('F',KEY_F);
+	WxKeyToUnrealKeyMap.Set('G',KEY_G);
+	WxKeyToUnrealKeyMap.Set('H',KEY_H);
+	WxKeyToUnrealKeyMap.Set('I',KEY_I);
+	WxKeyToUnrealKeyMap.Set('J',KEY_J);
+	WxKeyToUnrealKeyMap.Set('K',KEY_K);
+	WxKeyToUnrealKeyMap.Set('L',KEY_L);
+	WxKeyToUnrealKeyMap.Set('M',KEY_M);
+	WxKeyToUnrealKeyMap.Set('N',KEY_N);
+	WxKeyToUnrealKeyMap.Set('O',KEY_O);
+	WxKeyToUnrealKeyMap.Set('P',KEY_P);
+	WxKeyToUnrealKeyMap.Set('Q',KEY_Q);
+	WxKeyToUnrealKeyMap.Set('R',KEY_R);
+	WxKeyToUnrealKeyMap.Set('S',KEY_S);
+	WxKeyToUnrealKeyMap.Set('T',KEY_T);
+	WxKeyToUnrealKeyMap.Set('U',KEY_U);
+	WxKeyToUnrealKeyMap.Set('V',KEY_V);
+	WxKeyToUnrealKeyMap.Set('W',KEY_W);
+	WxKeyToUnrealKeyMap.Set('X',KEY_X);
+	WxKeyToUnrealKeyMap.Set('Y',KEY_Y);
+	WxKeyToUnrealKeyMap.Set('Z',KEY_Z);
+
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD0,KEY_NumPadZero);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD1,KEY_NumPadOne);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD2,KEY_NumPadTwo);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD3,KEY_NumPadThree);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD4,KEY_NumPadFour);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD5,KEY_NumPadFive);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD6,KEY_NumPadSix);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD7,KEY_NumPadSeven);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD8,KEY_NumPadEight);
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD9,KEY_NumPadNine);
+
+	WxKeyToUnrealKeyMap.Set(WXK_MULTIPLY,KEY_Multiply);
+
+	WxKeyToUnrealKeyMap.Set(WXK_ADD,KEY_Add);
+#if !UE3_RETAIL_TD
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD_ADD,KEY_Add);
+#endif
+
+	WxKeyToUnrealKeyMap.Set(WXK_SUBTRACT,KEY_Subtract);
+#if !UE3_RETAIL_TD
+	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD_SUBTRACT,KEY_Subtract);
+#endif
+
+	WxKeyToUnrealKeyMap.Set(WXK_DECIMAL,KEY_Decimal);
+	WxKeyToUnrealKeyMap.Set(WXK_DIVIDE,KEY_Divide);
+
+	WxKeyToUnrealKeyMap.Set(WXK_F1,KEY_F1);
+	WxKeyToUnrealKeyMap.Set(WXK_F2,KEY_F2);
+	WxKeyToUnrealKeyMap.Set(WXK_F3,KEY_F3);
+	WxKeyToUnrealKeyMap.Set(WXK_F4,KEY_F4);
+	WxKeyToUnrealKeyMap.Set(WXK_F5,KEY_F5);
+	WxKeyToUnrealKeyMap.Set(WXK_F6,KEY_F6);
+	WxKeyToUnrealKeyMap.Set(WXK_F7,KEY_F7);
+	WxKeyToUnrealKeyMap.Set(WXK_F8,KEY_F8);
+	WxKeyToUnrealKeyMap.Set(WXK_F9,KEY_F9);
+	WxKeyToUnrealKeyMap.Set(WXK_F10,KEY_F10);
+	WxKeyToUnrealKeyMap.Set(WXK_F11,KEY_F11);
+	WxKeyToUnrealKeyMap.Set(WXK_F12,KEY_F12);
+
+	WxKeyToUnrealKeyMap.Set(WXK_NUMLOCK,KEY_NumLock);
+
+	WxKeyToUnrealKeyMap.Set(WXK_SCROLL,KEY_ScrollLock);
+
+	WxKeyToUnrealKeyMap.Set(WXK_SHIFT,KEY_LeftShift);
+	WxKeyToUnrealKeyMap.Set(WXK_CONTROL,KEY_LeftControl);
+	WxKeyToUnrealKeyMap.Set(WXK_ALT,KEY_LeftAlt);
+
+	WxKeyToUnrealKeyMap.Set(';',KEY_Semicolon);
+#if UE3_RETAIL_TD
+	WxKeyToUnrealKeyMap.Set('=',KEY_Equals);
+#else
+	WxKeyToUnrealKeyMap.Set('+',KEY_Equals);
+#endif
+	WxKeyToUnrealKeyMap.Set(',',KEY_Comma);
+#if !UE3_RETAIL_TD
+	WxKeyToUnrealKeyMap.Set('-',KEY_Underscore);
+#endif
+	WxKeyToUnrealKeyMap.Set('_',KEY_Underscore);
+	WxKeyToUnrealKeyMap.Set('.',KEY_Period);
+	WxKeyToUnrealKeyMap.Set('/',KEY_Slash);
+	WxKeyToUnrealKeyMap.Set('~',KEY_Tilde);
+	WxKeyToUnrealKeyMap.Set('[',KEY_LeftBracket);
+	WxKeyToUnrealKeyMap.Set('\\',KEY_Backslash);
+	WxKeyToUnrealKeyMap.Set(']',KEY_RightBracket);
+	WxKeyToUnrealKeyMap.Set('/',KEY_Quote);
+}
+
+/**
+ * @return Returns a unreal key name given a wx key event.
+ */
+FName WxUnrealEdApp::GetKeyName(wxKeyEvent &Event)
+{
+	FName* KeyName = WxKeyToUnrealKeyMap.Find(Event.GetKeyCode());
+
+	if(KeyName)
+	{
+		return *KeyName;
+	}
+	else
+	{
+		return NAME_None;
+	}
+}
+
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxUnrealEdApp
 -----------------------------------------------------------------------------*/
@@ -1097,154 +1256,6 @@ void WxUnrealEdApp::ShutdownAfterError()
 #if HAVE_SCC
 	FSourceControl::Close();
 #endif
-}
-
-/** Generate a mapping of wx keys to unreal key names */
-void WxUnrealEdApp::GenerateWxToUnrealKeyMap()
-{
-	WxKeyToUnrealKeyMap.Set(WXK_LBUTTON,KEY_LeftMouseButton);
-	WxKeyToUnrealKeyMap.Set(WXK_RBUTTON,KEY_RightMouseButton);
-	WxKeyToUnrealKeyMap.Set(WXK_MBUTTON,KEY_MiddleMouseButton);
-
-	WxKeyToUnrealKeyMap.Set(WXK_BACK,KEY_BackSpace);
-	WxKeyToUnrealKeyMap.Set(WXK_TAB,KEY_Tab);
-	WxKeyToUnrealKeyMap.Set(WXK_RETURN,KEY_Enter);
-	WxKeyToUnrealKeyMap.Set(WXK_PAUSE,KEY_Pause);
-
-	WxKeyToUnrealKeyMap.Set(WXK_CAPITAL,KEY_CapsLock);
-	WxKeyToUnrealKeyMap.Set(WXK_ESCAPE,KEY_Escape);
-	WxKeyToUnrealKeyMap.Set(WXK_SPACE,KEY_SpaceBar);
-#if wxCHECK_VERSION(3, 0, 0)
-	WxKeyToUnrealKeyMap.Set(WXK_PAGEUP,KEY_PageUp);
-	WxKeyToUnrealKeyMap.Set(WXK_PAGEDOWN,KEY_PageDown);
-#else
-	WxKeyToUnrealKeyMap.Set(WXK_PRIOR,KEY_PageUp);
-	WxKeyToUnrealKeyMap.Set(WXK_NEXT,KEY_PageDown);
-#endif
-	WxKeyToUnrealKeyMap.Set(WXK_END,KEY_End);
-	WxKeyToUnrealKeyMap.Set(WXK_HOME,KEY_Home);
-
-	WxKeyToUnrealKeyMap.Set(WXK_LEFT,KEY_Left);
-	WxKeyToUnrealKeyMap.Set(WXK_UP,KEY_Up);
-	WxKeyToUnrealKeyMap.Set(WXK_RIGHT,KEY_Right);
-	WxKeyToUnrealKeyMap.Set(WXK_DOWN,KEY_Down);
-
-	WxKeyToUnrealKeyMap.Set(WXK_INSERT,KEY_Insert);
-	WxKeyToUnrealKeyMap.Set(WXK_DELETE,KEY_Delete);
-
-	WxKeyToUnrealKeyMap.Set(0x30,KEY_Zero);
-	WxKeyToUnrealKeyMap.Set(0x31,KEY_One);
-	WxKeyToUnrealKeyMap.Set(0x32,KEY_Two);
-	WxKeyToUnrealKeyMap.Set(0x33,KEY_Three);
-	WxKeyToUnrealKeyMap.Set(0x34,KEY_Four);
-	WxKeyToUnrealKeyMap.Set(0x35,KEY_Five);
-	WxKeyToUnrealKeyMap.Set(0x36,KEY_Six);
-	WxKeyToUnrealKeyMap.Set(0x37,KEY_Seven);
-	WxKeyToUnrealKeyMap.Set(0x38,KEY_Eight);
-	WxKeyToUnrealKeyMap.Set(0x39,KEY_Nine);
-
-	WxKeyToUnrealKeyMap.Set(0x41,KEY_A);
-	WxKeyToUnrealKeyMap.Set(0x42,KEY_B);
-	WxKeyToUnrealKeyMap.Set(0x43,KEY_C);
-	WxKeyToUnrealKeyMap.Set(0x44,KEY_D);
-	WxKeyToUnrealKeyMap.Set(0x45,KEY_E);
-	WxKeyToUnrealKeyMap.Set(0x46,KEY_F);
-	WxKeyToUnrealKeyMap.Set(0x47,KEY_G);
-	WxKeyToUnrealKeyMap.Set(0x48,KEY_H);
-	WxKeyToUnrealKeyMap.Set(0x49,KEY_I);
-	WxKeyToUnrealKeyMap.Set(0x4A,KEY_J);
-	WxKeyToUnrealKeyMap.Set(0x4B,KEY_K);
-	WxKeyToUnrealKeyMap.Set(0x4C,KEY_L);
-	WxKeyToUnrealKeyMap.Set(0x4D,KEY_M);
-	WxKeyToUnrealKeyMap.Set(0x4E,KEY_N);
-	WxKeyToUnrealKeyMap.Set(0x4F,KEY_O);
-	WxKeyToUnrealKeyMap.Set(0x50,KEY_P);
-	WxKeyToUnrealKeyMap.Set(0x51,KEY_Q);
-	WxKeyToUnrealKeyMap.Set(0x52,KEY_R);
-	WxKeyToUnrealKeyMap.Set(0x53,KEY_S);
-	WxKeyToUnrealKeyMap.Set(0x54,KEY_T);
-	WxKeyToUnrealKeyMap.Set(0x55,KEY_U);
-	WxKeyToUnrealKeyMap.Set(0x56,KEY_V);
-	WxKeyToUnrealKeyMap.Set(0x57,KEY_W);
-	WxKeyToUnrealKeyMap.Set(0x58,KEY_X);
-	WxKeyToUnrealKeyMap.Set(0x59,KEY_Y);
-	WxKeyToUnrealKeyMap.Set(0x5A,KEY_Z);
-
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD0,KEY_NumPadZero);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD1,KEY_NumPadOne);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD2,KEY_NumPadTwo);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD3,KEY_NumPadThree);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD4,KEY_NumPadFour);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD5,KEY_NumPadFive);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD6,KEY_NumPadSix);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD7,KEY_NumPadSeven);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD8,KEY_NumPadEight);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD9,KEY_NumPadNine);
-
-	WxKeyToUnrealKeyMap.Set(WXK_MULTIPLY,KEY_Multiply);
-
-	WxKeyToUnrealKeyMap.Set(WXK_ADD,KEY_Add);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD_ADD,KEY_Add);
-
-	WxKeyToUnrealKeyMap.Set(WXK_SUBTRACT,KEY_Subtract);
-	WxKeyToUnrealKeyMap.Set(WXK_NUMPAD_SUBTRACT,KEY_Subtract);
-
-	WxKeyToUnrealKeyMap.Set(WXK_DECIMAL,KEY_Decimal);
-	WxKeyToUnrealKeyMap.Set(WXK_DIVIDE,KEY_Divide);
-
-	WxKeyToUnrealKeyMap.Set(WXK_F1,KEY_F1);
-	WxKeyToUnrealKeyMap.Set(WXK_F2,KEY_F2);
-	WxKeyToUnrealKeyMap.Set(WXK_F3,KEY_F3);
-	WxKeyToUnrealKeyMap.Set(WXK_F4,KEY_F4);
-	WxKeyToUnrealKeyMap.Set(WXK_F5,KEY_F5);
-	WxKeyToUnrealKeyMap.Set(WXK_F6,KEY_F6);
-	WxKeyToUnrealKeyMap.Set(WXK_F7,KEY_F7);
-	WxKeyToUnrealKeyMap.Set(WXK_F8,KEY_F8);
-	WxKeyToUnrealKeyMap.Set(WXK_F9,KEY_F9);
-	WxKeyToUnrealKeyMap.Set(WXK_F10,KEY_F10);
-	WxKeyToUnrealKeyMap.Set(WXK_F11,KEY_F11);
-	WxKeyToUnrealKeyMap.Set(WXK_F12,KEY_F12);
-
-	WxKeyToUnrealKeyMap.Set(WXK_NUMLOCK,KEY_NumLock);
-
-	WxKeyToUnrealKeyMap.Set(WXK_SCROLL,KEY_ScrollLock);
-
-	WxKeyToUnrealKeyMap.Set(WXK_SHIFT,KEY_LeftShift);
-	//WxKeyToUnrealKeyMap.Set(WXK_SHIFT,KEY_RightShift);
-	WxKeyToUnrealKeyMap.Set(WXK_CONTROL,KEY_LeftControl);
-	//WxKeyToUnrealKeyMap.Set(WXK_RCONTROL,KEY_RightControl);
-	WxKeyToUnrealKeyMap.Set(WXK_ALT,KEY_LeftAlt);
-	//WxKeyToUnrealKeyMap.Set(WXK_RMENU,KEY_RightAlt);
-
-	WxKeyToUnrealKeyMap.Set(0x3B,KEY_Semicolon);
-	WxKeyToUnrealKeyMap.Set(0x2B,KEY_Equals);
-	WxKeyToUnrealKeyMap.Set(0x2C,KEY_Comma);
-	WxKeyToUnrealKeyMap.Set(0x2D,KEY_Underscore);	// NOTE: Really should be 'Subtract', but UE is weird.
-	WxKeyToUnrealKeyMap.Set(0x5F,KEY_Underscore);
-	WxKeyToUnrealKeyMap.Set(0x2E,KEY_Period);
-	WxKeyToUnrealKeyMap.Set(0x2F,KEY_Slash);
-	WxKeyToUnrealKeyMap.Set(0x7E,KEY_Tilde);
-	WxKeyToUnrealKeyMap.Set(0x5B,KEY_LeftBracket);
-	WxKeyToUnrealKeyMap.Set(0x5C,KEY_Backslash);
-	WxKeyToUnrealKeyMap.Set(0x5D,KEY_RightBracket);
-	WxKeyToUnrealKeyMap.Set(0x2F,KEY_Quote);
-}
-
-/**
- * @return Returns a unreal key name given a wx key event.
- */
-FName WxUnrealEdApp::GetKeyName(wxKeyEvent &Event)
-{
-	FName* KeyName = WxKeyToUnrealKeyMap.Find(Event.GetKeyCode());
-
-	if(KeyName)
-	{
-		return *KeyName;
-	}
-	else
-	{
-		return NAME_None;
-	}
 }
 
 // Current selection changes (either actors or BSP surfaces).
@@ -2203,3 +2214,4 @@ UBOOL WxUnrealEdApp::CheckIfGlobalHotkey( FName Key, UBOOL bIsCtrlDown, UBOOL bI
 
 	return returnVal;
 }
+#endif

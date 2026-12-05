@@ -11,17 +11,13 @@ class WxPropertyWindowHost;
 #include "DlgActorSearch.h"
 #include "DlgBuildProgress.h"
 #include "DlgMapCheck.h"
+#include "RetailEditorMapFeedback.h"
 #include "Dialogs.h"
 #include "FileHelpers.h"
 #include "StartupTipDialog.h"
 #include "UnTexAlignTools.h"
 #include "SplashScreen.h"
 #include <wx/tooltip.h>
-
-namespace UE3::RetailUnrealEd
-{
-void SetToolTipDisplayTime(long Milliseconds);
-}
 
 WxDlgAddSpecial* GDlgAddSpecial;
 
@@ -177,6 +173,7 @@ bool WxUnrealEdApp::OnInit()
 	DlgActorFactory->Show(false);
 	DlgBuildProgress = new WxDlgBuildProgress(EditorFrame);
 	DlgBuildProgress->Show(false);
+	Retail::AttachMapFeedback(*DlgMapCheck, *DlgBuildProgress);
 	CreateTransformDialog();
 
 	AutoConvexHelper = new FAutoConvexCollision;
@@ -199,7 +196,7 @@ bool WxUnrealEdApp::OnInit()
 	GConfig->GetInt(TEXT("ToolTips"), TEXT("DelayInMS"), ToolTipDelay, GEditorUserSettingsIni);
 	GConfig->GetInt(TEXT("ToolTips"), TEXT("DurationInMS"), ToolTipDuration, GEditorUserSettingsIni);
 	wxToolTip::SetDelay(ToolTipDelay);
-	Retail::SetToolTipDisplayTime(ToolTipDuration);
+	wxToolTip::SetAutoPop(ToolTipDuration);
 	GConfig->SetInt(TEXT("ToolTips"), TEXT("DelayInMS"), ToolTipDelay, GEditorUserSettingsIni);
 	GConfig->SetInt(TEXT("ToolTips"), TEXT("DurationInMS"), ToolTipDuration, GEditorUserSettingsIni);
 

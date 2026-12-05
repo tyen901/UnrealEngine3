@@ -771,7 +771,23 @@ private:
 	 */
 	void OnIdle(wxIdleEvent &In);
 
+#if UE3_RETAIL_TD
+	wxComboBox* LightMapResolution;
+	wxListBox* Alignment;
+	wxTextCtrl* AlignU;
+	wxTextCtrl* AlignV;
+	wxChoice* AlignAxis;
+
+	void OnAlign(wxCommandEvent& Event);
+	void OnAlignSelection(wxCommandEvent& Event);
+	void OnLightMapResolution(wxCommandEvent& Event);
+	void OnCloseDialog(wxCommandEvent& Event);
+	void OnSurfaceCommand(wxCommandEvent& Event);
+	void OnScaleMode(wxCommandEvent& Event);
+	void OnLightingFlag(wxCommandEvent& Event);
+#else
 	class WxSurfacePropertiesPanel* PropertiesPanel;
+#endif
 	UBOOL bDirty;
 
 	DECLARE_EVENT_TABLE()
@@ -906,7 +922,12 @@ public:
 	WxDlgLoadErrors( wxWindow* InParent );
 
 	/** Two text controls to use to display the various errors; one for packages, one for objects */
+#if UE3_RETAIL_TD
+	wxListBox* PackageList;
+	wxListBox* ObjectList;
+#else
 	wxTextCtrl *PackageErrors, *ObjectErrors;
+#endif
 
 	/**
 	 * Update the dialog with all of the current load errors and adjust its size based upon the length of the

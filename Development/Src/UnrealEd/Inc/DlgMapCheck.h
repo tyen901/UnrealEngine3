@@ -9,6 +9,50 @@
 #include "TrackableWindow.h"
 
 
+#if UE3_RETAIL_TD
+class WxDlgMapCheck : public WxTrackableDialog, public FSerializableObject
+{
+public:
+	explicit WxDlgMapCheck(wxWindow* InParent);
+	~WxDlgMapCheck() override;
+	void Initialize();
+	void OnSelected() override;
+	bool Show(bool bShow = true) override;
+	void ShowConditionally();
+	void ClearMessageList();
+	void FreezeMessageList();
+	void ThawMessageList();
+	void LoadListCtrl();
+
+	static void AddItem(MapCheckType Type, MapCheckGroup Group, UObject* Object, const TCHAR* Message,
+		const TCHAR* Help = TEXT(""));
+	void Serialize(FArchive& Archive) override;
+
+private:
+	struct FMapCheckEntry
+	{
+		UObject* Object;
+		MapCheckType Type;
+		FString Message;
+		FString Help;
+	};
+
+	wxListCtrl* ErrorWarningList;
+	TArray<FMapCheckEntry> ErrorWarnings;
+
+	void DeleteActors(UBOOL bAll);
+	void OnClose(wxCommandEvent& Event);
+	void OnRefresh(wxCommandEvent& Event);
+	void OnGoTo(wxCommandEvent& Event);
+	void OnDelete(wxCommandEvent& Event);
+	void OnDeleteAll(wxCommandEvent& Event);
+	void OnShowHelpPage(wxCommandEvent& Event);
+	void OnItemActivated(wxListEvent& Event);
+	void OnUpdateUI(wxUpdateUIEvent& Event);
+
+	DECLARE_EVENT_TABLE()
+};
+#else
 /** Struct that holds information about a entry in the ErrorWarningList. */
 struct FCheckErrorWarningInfo
 {
@@ -261,5 +305,7 @@ protected:
 };
 
 static TArray<FCheckErrorWarningInfo> GErrorWarningInfoList;
+
+#endif // UE3_RETAIL_TD
 
 #endif // __DLGMAPCHECK_H__

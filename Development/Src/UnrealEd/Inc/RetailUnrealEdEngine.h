@@ -49,6 +49,8 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	virtual void ResetPivot();
 	virtual void NoteSelectionChange();
 	virtual void UpdatePropertyWindows();
+	UBOOL GetMapBuildCancelled() const override;
+	void SetMapBuildCancelled(UBOOL InCancelled) override;
 	void NotifyDestroy(void* Source) override;
 	void NotifyPreChange(void* Source, UProperty* Property) override;
 	void NotifyPostChange(void* Source, UProperty* Property) override;

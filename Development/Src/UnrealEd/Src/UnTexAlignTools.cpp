@@ -3,11 +3,24 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorMapIO.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnTexAlignTools.h"
 #include "BSPOps.h"
 
 FTexAlignTools GTexAlignTools;
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UTexAligner) == 0x5c);
+static_assert(offsetof(UTexAligner, DefTexAlign) == 0x3c);
+static_assert(offsetof(UTexAligner, TAxisEnum) == 0x40);
+static_assert(offsetof(UTexAligner, Desc) == 0x50);
+static_assert(sizeof(FTexAlignTools) == 0x10);
+#endif
 
 static INT GetMajorAxis( FVector InNormal, INT InForceAxis )
 {
@@ -149,7 +162,11 @@ void UTexAligner::Align( ETexAlign InTexAlignType, UModel* InModel )
 
 		AlignSurf( InTexAlignType == TEXALIGN_None ? DefTexAlign : InTexAlignType, InModel, Surf, &EdPoly, &Normal );
 
+#if UE3_RETAIL_TD
+		UE3::RetailUnrealEd::UpdateBrushPolyFromSurface(InModel, Surf->Idx, TRUE);
+#else
 		GEditor->polyUpdateMaster( InModel, Surf->Idx, 1 );
+#endif
 	}
 
 	GEditor->RedrawLevelEditingViewports();

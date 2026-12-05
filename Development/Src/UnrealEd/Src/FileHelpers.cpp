@@ -2,6 +2,67 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+
+#include "RetailEditorFrame.h"
+#include "BusyCursor.h"
+#include "EditorLevelDocument.h"
+#include "FileHelpers.h"
+#include "MRUList.h"
+#include "RetailEditorModes.h"
+#include "RetailUnrealEdEngine.h"
+
+void FEditorFileUtils::LoadMap(const FFilename& Filename)
+{
+	const FScopedBusyCursor BusyCursor;
+	if (GEditor->PlayWorld)
+	{
+		if (!appMsgf(AMT_YesNo, *LocalizeUnrealEd("Prompt_ThisActionWillTerminatePIEContinue")))
+		{
+			return;
+		}
+		GEditor->EndPlayMap();
+	}
+
+	namespace Retail = UE3::RetailUnrealEd;
+	Retail::FEditorModeTools& Modes = Retail::GEditorModeTools();
+	if (Modes.GetCurrentModeID() == Retail::EM_InterpEdit)
+	{
+		Modes.SetCurrentMode(Retail::EM_Default);
+	}
+
+	const TArray<wxWindow*> KismetWindows = GApp->KismetWindows;
+	for (INT Index = 0; Index < KismetWindows.Num(); ++Index)
+	{
+		KismetWindows(Index)->Close(true);
+	}
+
+	GUnrealEd->Exec(*FString::Printf(TEXT("MAP LOAD FILE=\"%s\""), *Filename), *GLog);
+	UE3::EditorLevelDocument::ResetLevelFilenames();
+	UE3::EditorLevelDocument::RegisterLevelFilename(GWorld, Filename);
+	GApp->LastDir[LD_UNR] = Filename.GetPath();
+	GApp->EditorFrame->GetMRUFiles()->AddMRUItem(Filename);
+
+	const FViewportConfig_Data& Config = *GApp->EditorFrame->ViewportConfigData;
+	for (INT Index = 0; Index < ARRAY_COUNT(Config.Viewports); ++Index)
+	{
+		WxLevelViewportWindow* Window = Config.Viewports[Index].ViewportWindow;
+		if (Window && Window->ViewportType != LVT_None)
+		{
+			const FLevelViewportInfo& View = GWorld->EditorViews[Window->ViewportType];
+			Window->ViewLocation = View.CamPosition;
+			Window->ViewRotation = View.CamRotation;
+			Window->OrthoZoom = View.CamOrthoZoom;
+		}
+	}
+
+	GCallbackEvent->Send(CALLBACK_RefreshEditor_AllBrowsers);
+	GEditor->Exec(TEXT("MAP CHECKDEP DONTCLEARMESSAGES"), *GLog);
+	GWarn->MapCheck_ShowConditionally();
+}
+
+#else
+
 #include "UnrealEd.h"
 #include "FileHelpers.h"
 #include "EditorLevelDocument.h"
@@ -2839,5 +2900,4 @@ void FEditorFileUtils::LoadSimpleMapAtStartup ()
 	FEditorFileUtils::LoadMap( GetSimpleMapName() );
 //	bIsLoadingSimpleStartupMap = FALSE;
 }
-
-
+#endif

@@ -134,7 +134,11 @@ public:
 
 	WxPropertyWindowFrame*	ObjectPropertyWindow;
 
+#if UE3_RETAIL_TD
+	TArray<wxWindow*> KismetWindows;
+#else
 	TArray<class WxKismet*>	KismetWindows;
+#endif
 
 	/** Pointer to Sentinel stats-viewing tool. */
 	class WxSentinel* SentinelTool;
