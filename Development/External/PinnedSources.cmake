@@ -10,6 +10,9 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3EasyHookRuntimePackage easyhook-2.7.7097.zip
         "https://api.nuget.org/v3-flatcontainer/easyhook/2.7.7097/easyhook.2.7.7097.nupkg"
         ffab0ef792775fcbc99e8bccb07466bfed2d35cfdd1f466dabad942a3cf10a06)
+    cmake_language(CALL "${callback}" UE3DirectShowSource windows-classic-samples-ac06e54.tar.gz
+        "https://codeload.github.com/microsoft/Windows-classic-samples/tar.gz/ac06e54a15e9a62443e400fffff190fb978ea586"
+        ca94891a35c269db21e0c49752e136cd714f6b16b6498be22d765db1757f9f2b)
     cmake_language(CALL "${callback}" Ogg libogg-1.3.5.tar.xz
         "https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz"
         c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705 OVERRIDE_FIND_PACKAGE)
