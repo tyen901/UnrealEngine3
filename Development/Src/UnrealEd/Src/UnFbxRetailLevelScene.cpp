@@ -107,7 +107,8 @@ ufbxw_node AddRetailLevelNode(FAssetDocument& Document, AActor& Actor)
 	return Node;
 }
 
-UBOOL AddRetailLevelModel(FAssetDocument& Document, ULevel& Level, UBOOL bSelectedOnly)
+UBOOL AddRetailLevelModel(FAssetDocument& Document, ULevel& Level, UBOOL bSelectedOnly,
+	TArray<FRetailBakeSurface>* BakeSurfaces)
 {
 	for (INT ComponentIndex = 0; ComponentIndex < Level.ModelComponents.Num(); ++ComponentIndex)
 	{
@@ -145,6 +146,8 @@ UBOOL AddRetailLevelModel(FAssetDocument& Document, ULevel& Level, UBOOL bSelect
 			ufbxw_mesh_set_attribute_name(Document.Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, 0, "TextureUVs");
 			ufbxw_mesh_set_attribute_name(Document.Scene, Mesh, UFBXW_MESH_ATTRIBUTE_UV, 1, "LightMapUVs");
 			SetRetailLightmapTransform(Document.Scene, Node, Element.LightMap);
+			if (BakeSurfaces)
+				BakeSurfaces->AddItem(FRetailBakeSurface{Name, Level.GetOutermost()->GetName(), Element.LightMap});
 		}
 	}
 	return TRUE;
