@@ -3227,7 +3227,10 @@ void FNativeClassHeaderGenerator::ExportPackageNames()
  */
 static DOUBLE GetScriptDirectoryAgeInSeconds( const FString& PackageScriptDirectoryPath )
 {
-	// No script will ever be older than 100 years
+#if UE3_RETAIL_TD
+	DOUBLE PackageDirectoryAgeInSeconds = GFileManager->GetFileAgeSeconds(*PackageScriptDirectoryPath);
+	const FString ClassesWildcard = PackageScriptDirectoryPath * TEXT("*.uc");
+#else
 	DOUBLE PackageDirectoryAgeInSeconds = 60.0 * 60.0 * 24.0 * 365.25 * 100.0;
 
 	// Modifying a file in a folder does not touch the timestamp of the parent folder
@@ -3239,6 +3242,7 @@ static DOUBLE GetScriptDirectoryAgeInSeconds( const FString& PackageScriptDirect
 	// This makes checking the folder's timestamp not work if you sync builds back and forth.
 	// However, if a script file is deleted, it will not be detected
 	const FString ClassesWildcard = PackageScriptDirectoryPath * TEXT("*.uc?");
+#endif
 
 	// grab the list of files matching the wildcard path
 	TArray<FString> ClassesFiles;
@@ -3268,6 +3272,7 @@ static DOUBLE GetScriptDirectoryAgeInSeconds( const FString& PackageScriptDirect
 	return PackageDirectoryAgeInSeconds;
 }
 
+#if !UE3_RETAIL_TD
 static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
 {
 	UBOOL bFoundOutOfDateManifest = FALSE;
@@ -3379,6 +3384,8 @@ static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPack
 	return bFoundOutOfDatePackage;
 }
 
+#endif
+
 /** Check command line options to infer running in "user mode" */
 inline UBOOL IsRunningAsUser()
 {
@@ -3389,6 +3396,36 @@ inline UBOOL IsRunningAsUser()
 			|| ParseParam(appCmdLine(), TEXT("installed"));
 }
 
+#if UE3_RETAIL_TD
+UBOOL AreScriptPackagesOutOfDate()
+{
+	FString SourcePath, OutputPath;
+	GConfig->GetString(TEXT("ModPackages"), TEXT("ModPackagesInPath"), SourcePath, GEditorIni);
+	TArray<FString> Packages;
+	if (FConfigSection* Section = GConfig->GetSectionPrivate(TEXT("ModPackages"), FALSE, TRUE, GEditorIni))
+	{
+		Section->MultiFind(TEXT("ModPackages"), Packages);
+	}
+	GConfig->GetString(TEXT("ModPackages"), TEXT("ModOutputDir"), OutputPath, GEditorIni);
+
+	for (INT Index = 0; Index < Packages.Num(); ++Index)
+	{
+		const FString Output = OutputPath * Packages(Index) + TEXT(".u");
+		const DOUBLE OutputAge = GFileManager->GetFileAgeSeconds(*Output);
+		if (OutputAge > 0 && GFileManager->IsReadOnly(*Output))
+		{
+			continue;
+		}
+
+		const DOUBLE SourceAge = GetScriptDirectoryAgeInSeconds(SourcePath * Packages(Index) * TEXT("Classes"));
+		if (SourceAge > 0 && (OutputAge <= 0 || SourceAge <= OutputAge))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+#else
 extern void StripUnusedPackagesFromList(TArray<FString>& PackageList, const FString& ScriptSourcePath);
 
 /** @return		TRUE if if scripts need to be recompiled. */
@@ -3451,6 +3488,7 @@ UBOOL AreScriptPackagesOutOfDate()
 	}
 	return bResult;
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	UMakeCommandlet.
