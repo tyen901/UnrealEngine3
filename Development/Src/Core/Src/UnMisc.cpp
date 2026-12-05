@@ -4560,9 +4560,17 @@ void LoadAnIniFile( const TCHAR* FilenameToLoad, FConfigFile& ConfigFile, UBOOL 
 		bFoundBasedOnText = TmpConfigFile.GetString( TEXT("Configuration"), TEXT("BasedOn"), IniList(IniIndex) );
 		if( bFoundBasedOnText )
 		{
-			// Prepend an extra '..' now that the application binary is stored in a deeper subdirectory
-			// @todo: Ideally paths specified in .ini files would be relative to the UE3 root
-			IniList(IniIndex) = FString( TEXT( ".." ) PATH_SEPARATOR ) + IniList(IniIndex);
+#if _WINDOWS && !CONSOLE
+			// BasedOn paths are written relative to Binaries, where ".." is the game root.
+			FString& BasedOn = IniList(IniIndex);
+			const TCHAR RootPrefix[] = TEXT("..") PATH_SEPARATOR;
+			if (BasedOn.StartsWith(RootPrefix) || BasedOn.StartsWith(TEXT("../")))
+			{
+				BasedOn = FString(appRootDirRelative()) + BasedOn.Mid(ARRAY_COUNT(RootPrefix) - 1);
+			}
+#else
+			IniList(IniIndex) = FString(TEXT("..") PATH_SEPARATOR) + IniList(IniIndex);
+#endif
 		}
 
 	} while( bFoundBasedOnText == TRUE );
