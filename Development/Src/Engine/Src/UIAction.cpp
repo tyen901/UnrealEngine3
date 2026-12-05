@@ -33,6 +33,11 @@ static_assert(offsetof(UUIAction_GetCellValue, CellFieldRangeValue) == 0x110);
 static_assert(offsetof(UUIAction, Targets) == 0xd0);
 static_assert(offsetof(UUIAction, GamepadID) == 0xdc);
 
+const FString UUIAction::GetEdHelperClassName() const
+{
+	return TEXT("UnrealEd.UISequenceObjectHelper");
+}
+
 UUIScreenObject* UUIAction::GetOwner()
 {
 	UUISequence* UISequence = Cast<UUISequence>(GetOuter());

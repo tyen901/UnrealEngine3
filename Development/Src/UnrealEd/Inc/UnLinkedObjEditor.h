@@ -329,7 +329,7 @@ protected:
 class FLinkedObjViewportClient : public FEditorLevelViewportClient
 {
 public:
-	FLinkedObjViewportClient( FLinkedObjEdNotifyInterface* InEdInterface );
+	FLinkedObjViewportClient( FLinkedObjEdNotifyInterface* InEdInterface, wxWindow* InDialogParent = NULL );
 
 	virtual void Draw(FViewport* Viewport,FCanvas* Canvas);
 	virtual UBOOL InputKey(FViewport* Viewport,INT ControllerId,FName Key,EInputEvent Event,FLOAT AmountDepressed = 1.f,UBOOL bGamepad=FALSE);
@@ -424,6 +424,7 @@ public:
 #if UE3_RETAIL_TD
 private:
 	UBOOL bInvertMousePan;
+	wxWindow* DialogParent;
 #endif
 };
 

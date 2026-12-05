@@ -15,6 +15,7 @@ extern UBOOL GKismetRealtimeDebugging;
 #include "UnLinkedObjEditor.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "EngineSequenceClassesProfile.h"
+#include "UnUIKismet.h"
 
 #if UE3_RETAIL_TD
 #define ENABLE_DECLARECLASS_MACRO 1
@@ -58,10 +59,11 @@ const static FLOAT	LinkedObjectEditor_ScrollBorderSpeed = 400.f;
 	FLinkedObjViewportClient
 -----------------------------------------------------------------------------*/
 
-FLinkedObjViewportClient::FLinkedObjViewportClient( FLinkedObjEdNotifyInterface* InEdInterface )
+FLinkedObjViewportClient::FLinkedObjViewportClient( FLinkedObjEdNotifyInterface* InEdInterface, wxWindow* InDialogParent )
 #if UE3_RETAIL_TD
 	: FEditorLevelViewportClient(UObjectEditorViewportInput::StaticClass())
 	, bAlwaysDrawInTick(FALSE)
+	, DialogParent(InDialogParent)
 #else
 	:	bAlwaysDrawInTick( FALSE )
 #endif
@@ -272,6 +274,9 @@ UBOOL FLinkedObjViewportClient::InputKey(FViewport* Viewport, INT ControllerId, 
 								EdInterface->AddToSelection( Obj );
 								EdInterface->UpdatePropertyWindow();	
 								EdInterface->DoubleClickedObject( Obj );
+#if UE3_RETAIL_TD
+								UE3::RetailUnrealEd::HandleSequenceObjectDoubleClick(Obj, DialogParent);
+#endif
 								bMouseDown = FALSE;
 								return TRUE;
 							}
@@ -687,7 +692,12 @@ UBOOL FLinkedObjViewportClient::InputKey(FViewport* Viewport, INT ControllerId, 
 							Viewport->Invalidate();
 						}
 					
-						EdInterface->OpenObjectOptionsMenu();
+#if UE3_RETAIL_TD
+						if (!UE3::RetailUnrealEd::ShowSequenceObjectContextMenu(Obj, *EdInterface))
+#endif
+						{
+							EdInterface->OpenObjectOptionsMenu();
+						}
 					}
 				}
 			}
@@ -1275,7 +1285,7 @@ END_EVENT_TABLE()
 WxLinkedObjVCHolder::WxLinkedObjVCHolder( wxWindow* InParent, wxWindowID InID, FLinkedObjEdNotifyInterface* InEdInterface )
 : wxWindow( InParent, InID )
 {
-	LinkedObjVC = new FLinkedObjViewportClient( InEdInterface );
+	LinkedObjVC = new FLinkedObjViewportClient( InEdInterface, InParent );
 	LinkedObjVC->Viewport = GEngine->Client->CreateWindowChildViewport(LinkedObjVC, (HWND)GetHandle());
 	LinkedObjVC->Viewport->CaptureJoystickInput(FALSE);
 }

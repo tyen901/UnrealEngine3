@@ -94,6 +94,30 @@ UBOOL UUIState::IsActiveForPlayer(INT PlayerIndex) const
 	return (PlayerIndexMask & StatePlayerBit(PlayerIndex)) != 0;
 }
 
+void UUIState::AddInputAction(const FInputKeyAction& Action)
+{
+	if (!StateInputActions.ContainsItem(Action))
+	{
+		Modify(TRUE);
+		StateInputActions.AddItem(Action);
+		const INT DisabledIndex = DisabledInputActions.FindItemIndex(Action);
+		if (DisabledIndex != INDEX_NONE)
+		{
+			DisabledInputActions.Remove(DisabledIndex);
+		}
+	}
+}
+
+void UUIState::RemoveInputAction(const FInputKeyAction& Action)
+{
+	const INT Index = StateInputActions.FindItemIndex(Action);
+	if (Index != INDEX_NONE)
+	{
+		Modify(TRUE);
+		StateInputActions.Remove(Index);
+	}
+}
+
 void UUIState::InitializeStateSequence()
 {
 	if (!StateSequence)

@@ -20,6 +20,8 @@ static_assert(sizeof(UUIEvent_ProcessInput) == 0x154);
 static_assert(offsetof(UUIEvent_ProcessInput, ActionMap) == 0x118);
 
 IMPLEMENT_CLASS(UUIEvent)
+IMPLEMENT_CLASS(UUIEvent_MetaObject)
+static_assert(sizeof(UUIEvent_MetaObject) == 0x11c);
 IMPLEMENT_CLASS(UUIEvent_OnClick)
 IMPLEMENT_CLASS(UUIEvent_OnDoubleClick)
 IMPLEMENT_CLASS(UUIEvent_TabControl)
@@ -58,6 +60,101 @@ static_assert(sizeof(UUIEvent_OnLeaveState) == 0x118);
 
 static_assert(sizeof(UUIEvent_TabControl) == 0x11c);
 static_assert(offsetof(UUIEvent_TabControl, OwnerTabControl) == 0x118);
+
+FString UUIRoot::GetInputEventText(BYTE Event)
+{
+	static UEnum* InputEventEnum = FindObject<UEnum>(UObject::StaticClass(), TEXT("EInputEvent"), TRUE);
+	return InputEventEnum && Event <= IE_MAX ? InputEventEnum->GetEnum(Event).ToString() : FString(TEXT("Unknown"));
+}
+
+const FString UUIEvent::GetEdHelperClassName() const
+{
+	return TEXT("UnrealEd.UISequenceObjectHelper");
+}
+
+const FString UUIEvent_MetaObject::GetEdHelperClassName() const
+{
+	return TEXT("UnrealEd.UIEvent_MetaObjectHelper");
+}
+
+void UUIEvent_MetaObject::InitializeIntrinsicPropertyValues()
+{
+	ObjName = TEXT("State Input Events");
+	bDeletable = FALSE;
+}
+
+void UUIEvent_MetaObject::FinishDestroy()
+{
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->UnregisterAll(this);
+	}
+	Super::FinishDestroy();
+}
+
+void UUIEvent_MetaObject::Send(ECallbackEventType Event)
+{
+	if (Event == CALLBACK_Undo)
+	{
+		RebuildOutputLinks();
+	}
+}
+
+UUIState* UUIEvent_MetaObject::GetOwnerState() const
+{
+	UUIStateSequence* Sequence = Cast<UUIStateSequence>(GetOuter());
+	return Sequence ? Sequence->GetOwnerState() : NULL;
+}
+
+UBOOL UUIEvent_MetaObject::SaveInputActions()
+{
+	UUIState* State = GetOwnerState();
+	if (!State)
+	{
+		return FALSE;
+	}
+
+	UBOOL bChanged = FALSE;
+	const INT Count = Min(State->StateInputActions.Num(), OutputLinks.Num());
+	for (INT Index = 0; Index < Count; ++Index)
+	{
+		const TArray<FSeqOpOutputInputLink>& Links = OutputLinks(Index).Links;
+		if (!Links.Num())
+		{
+			continue;
+		}
+
+		Modify(FALSE);
+		TArray<USequenceAction*> Actions;
+		for (INT LinkIndex = 0; LinkIndex < Links.Num(); ++LinkIndex)
+		{
+			Actions.AddItem(Cast<USequenceAction>(Links(LinkIndex).LinkedOp));
+		}
+		FInputKeyAction& Action = State->StateInputActions(Index);
+		bChanged = bChanged || Action.ActionsToExecute != Actions;
+		Action.ActionsToExecute = Actions;
+	}
+	return bChanged;
+}
+
+void UUIEvent_MetaObject::RebuildOutputLinks()
+{
+	if (UUIState* State = GetOwnerState())
+	{
+		OutputLinks.Empty(State->StateInputActions.Num());
+		for (INT Index = 0; Index < State->StateInputActions.Num(); ++Index)
+		{
+			const FInputKeyAction& Action = State->StateInputActions(Index);
+			FSeqOpOutputLink& Output = *new (OutputLinks) FSeqOpOutputLink(EC_EventParm);
+			Output.LinkDesc = FString::Printf(TEXT("%s (%s)"), *Action.InputKeyName.ToString(),
+				*UUIRoot::GetInputEventText(Action.InputKeyState));
+			for (INT LinkIndex = 0; LinkIndex < Action.ActionsToExecute.Num(); ++LinkIndex)
+			{
+				Output.Links.AddItem(FSeqOpOutputInputLink(Action.ActionsToExecute(LinkIndex), 0));
+			}
+		}
+	}
+}
 
 void UUIEvent_TabControl::InitializeLinkedVariableValues()
 {
@@ -382,5 +479,6 @@ void InitializeRetailUIEventRegistrant(INT& Lookup)
 namespace UE3::RetailEngine
 {
 UClass* StaticClassUIEvent_ProcessInput() { return UUIEvent_ProcessInput::StaticClass(); }
+UClass* StaticClassUIEvent_MetaObject() { return UUIEvent_MetaObject::StaticClass(); }
 }
 #endif

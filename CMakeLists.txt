@@ -1115,6 +1115,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/RetailBrowserManager.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailBrowserDataStore.cpp"
         "${stock_ue3}/UnrealEd/Src/UnUIEditor.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnUIKismet.cpp"
         "${stock_ue3}/UnrealEd/Src/UnUIExporter.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserTypes.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserAssetTypes.cpp"

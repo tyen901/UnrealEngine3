@@ -21,6 +21,7 @@ public:
 
 	UUIScreenObject* GetOwner();
 	UUIScene* GetOwnerScene();
+	const FString GetEdHelperClassName() const override;
 	void InitializeLinkedVariableValues() override;
 	void Activated() override;
 	void DeActivated() override;

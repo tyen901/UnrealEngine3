@@ -21,6 +21,8 @@ public:
 	BYTE StackPriority;
 
 	UBOOL IsActiveForPlayer(INT PlayerIndex) const;
+	virtual void AddInputAction(const FInputKeyAction& Action);
+	virtual void RemoveInputAction(const FInputKeyAction& Action);
 	virtual void InitializeStateSequence();
 	virtual void CreateStateSequence(FName SequenceName);
 	virtual UBOOL Activate(UUIScreenObject* Target, INT PlayerIndex);

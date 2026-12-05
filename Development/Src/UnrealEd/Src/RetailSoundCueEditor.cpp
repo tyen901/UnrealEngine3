@@ -16,6 +16,7 @@ class USoundNodeHelper : public UObject
 {
 	DECLARE_CLASS(USoundNodeHelper,UObject,0,UnrealEd)
 	NO_DEFAULT_CONSTRUCTOR(USoundNodeHelper)
+	virtual void OnDoubleClick(const class WxSoundCueEditor* Editor, USoundNode* Node) const {}
 };
 IMPLEMENT_CLASS(USoundNodeHelper)
 static_assert(sizeof(USoundNodeHelper) == 0x3c);

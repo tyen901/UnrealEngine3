@@ -20,6 +20,7 @@ public:
 		UUIScreenObject* Widget, FName SequenceName, UUISequence* PrefabSequence);
 
 	UUIScreenObject* GetOwner();
+	const FString GetEdHelperClassName() const override;
 	virtual void PostLoad() override;
 	void InitializeSequence() override;
 	virtual UBOOL AddNestedSequence(USequence* Sequence);
@@ -47,6 +48,8 @@ class UUIStateSequence : public UUISequence
 {
 public:
 	UUIState* GetOwnerState();
+	class UUIEvent_MetaObject* InitializeInputMetaObject();
+	void PreSave() override;
 	DECLARE_FUNCTION(execGetOwnerState);
 
 	DECLARE_CLASS(UUIStateSequence, UUISequence, 0, Engine)

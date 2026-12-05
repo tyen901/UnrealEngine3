@@ -23,6 +23,7 @@ public:
 
 	UUIScreenObject* GetOwner();
 	UUIScene* GetOwnerScene();
+	const FString GetEdHelperClassName() const override;
 	void InitializeLinkedVariableValues() override;
 	virtual UBOOL CanBeActivated(INT ControllerIndex, UUIScreenObject* InEventOwner, UObject* InEventActivator,
 		UBOOL bActivateImmediately, const TArray<INT>* IndicesToActivate);
@@ -38,6 +39,25 @@ public:
 	DECLARE_FUNCTION(execActivateUIEvent);
 
 	DECLARE_ABSTRACT_CLASS(UUIEvent, USequenceEvent, 0, Engine)
+};
+
+class UUIState;
+
+class UUIEvent_MetaObject : public UUIEvent, public FCallbackEventDevice
+{
+	DECLARE_BASE_CLASS(UUIEvent_MetaObject, UUIEvent, CLASS_Transient, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(UUIEvent_MetaObject)
+	DECLARE_INTRINSIC_CONSTRUCTOR(UUIEvent_MetaObject)
+	enum { IsIntrinsic = 0 };
+
+	const FString GetEdHelperClassName() const override;
+	void InitializeIntrinsicPropertyValues();
+	void FinishDestroy() override;
+	void Send(ECallbackEventType Event) override;
+
+	UUIState* GetOwnerState() const;
+	UBOOL SaveInputActions();
+	void RebuildOutputLinks();
 };
 
 class UUIEvent_OnClick : public UUIEvent

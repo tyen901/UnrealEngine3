@@ -39,6 +39,11 @@ UUISequence* UUISequence::ConstructOwnedSequence(UClass* SequenceClass, UObject*
 	return Sequence;
 }
 
+const FString UUISequence::GetEdHelperClassName() const
+{
+	return TEXT("UnrealEd.UISequenceHelper");
+}
+
 UUIScreenObject* UUISequence::GetOwner()
 {
 	return GetTypedOuter<UUIScreenObject>();
@@ -198,6 +203,55 @@ void UUISequence::execRemoveSequenceObjects(FFrame& Stack, RESULT_DECL)
 UUIState* UUIStateSequence::GetOwnerState()
 {
 	return GetTypedOuter<UUIState>();
+}
+
+namespace
+{
+UUIEvent_MetaObject* FindInputMetaObject(UUIStateSequence& Sequence)
+{
+	for (INT Index = 0; Index < Sequence.SequenceObjects.Num(); ++Index)
+	{
+		if (UUIEvent_MetaObject* Event = Cast<UUIEvent_MetaObject>(Sequence.SequenceObjects(Index)))
+		{
+			return Event;
+		}
+	}
+	return NULL;
+}
+}
+
+UUIEvent_MetaObject* UUIStateSequence::InitializeInputMetaObject()
+{
+	UUIEvent_MetaObject* Event = FindInputMetaObject(*this);
+	if (!Event)
+	{
+		const FName EventName(*(GetName() + TEXT("_MetaObject")));
+		const EObjectFlags Flags = GetMaskedFlags(RF_Public | RF_ArchetypeObject | RF_Transactional) | RF_Transient;
+		Event = ConstructObject<UUIEvent_MetaObject>(UUIEvent_MetaObject::StaticClass(), this, EventName, Flags);
+		Event->OnCreated();
+		AddSequenceObject(Event, FALSE);
+	}
+
+	if (GCallbackEvent)
+	{
+		GCallbackEvent->Register(CALLBACK_Undo, Event);
+	}
+	Event->InputLinks.Empty();
+	Event->VariableLinks.Empty();
+	Event->EventLinks.Empty();
+	Event->RebuildOutputLinks();
+	return Event;
+}
+
+void UUIStateSequence::PreSave()
+{
+	if (UUIEvent_MetaObject* Event = FindInputMetaObject(*this))
+	{
+		Event->SaveInputActions();
+		Event->bDeletable = TRUE;
+		RemoveSequenceObject(Event);
+	}
+	Super::PreSave();
 }
 
 void UUIStateSequence::execGetOwnerState(FFrame& Stack, RESULT_DECL)
