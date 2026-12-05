@@ -53,8 +53,10 @@ void UTcpipConnection::InitConnection(UNetDriver* InDriver,FSocket* InSocket,
 	LastReceiveTime = Driver->Time;
 	LastSendTime = Driver->Time;
 	LastTickTime = Driver->Time;
+#if !UE3_RETAIL_TD
 	LastRecvAckTime = Driver->Time;
 	ConnectTime = Driver->Time;
+#endif
 	RemoteAddr = InRemoteAddr;
 	URL = InURL;
 	OpenedLocally = InOpenedLocally;

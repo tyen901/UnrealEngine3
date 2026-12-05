@@ -87,9 +87,9 @@ UNetPendingLevel::UNetPendingLevel( const FURL& InURL )
 
 			// Send initial message.
 #if UE3_RETAIL_TD
-			NetDriver->ServerConnection->GetControlChannel()->SendControlText(FString::Printf(
+			NetDriver->ServerConnection->Serialize(*FString::Printf(
 				TEXT("HELLO P=%i REVISION=0 MINVER=%i VER=%i"),
-				INT(UE3::PLATFORM_Windows), GEngineMinNetVersion, GEngineVersion));
+				INT(UE3::PLATFORM_Windows), GEngineMinNetVersion, GEngineVersion), NAME_None);
 #else
 			BYTE PlatformType = BYTE(appGetPlatformType());
 			FNetControlMessage<NMT_HandshakeStart>::Send(NetDriver->ServerConnection, PlatformType);
@@ -196,10 +196,9 @@ void UNetPendingLevel::NotifyReceivedText(UNetConnection* Connection, const TCHA
 				URL.Op.Remove(Index);
 		}
 		Connection->ClientResponse = TEXT("0");
-		UControlChannel* Control = Connection->GetControlChannel();
-		Control->SendControlText(FString::Printf(TEXT("NETSPEED %i"), Connection->CurrentNetSpeed));
-		Control->SendControlText(FString::Printf(TEXT("LOGIN RESPONSE=%s URL=%s"),
-			*Connection->ClientResponse, *PartialURL.String()));
+		Connection->Serialize(*FString::Printf(TEXT("NETSPEED %i"), Connection->CurrentNetSpeed), NAME_None);
+		Connection->Serialize(*FString::Printf(TEXT("LOGIN RESPONSE=%s URL=%s"),
+			*Connection->ClientResponse, *PartialURL.String()), NAME_None);
 		Connection->FlushNet();
 	}
 	else if (ParseCommand(&Text, TEXT("DLMGR")))
@@ -973,7 +972,7 @@ void UNetPendingLevel::SendJoin()
 {
 	bSentJoinRequest = TRUE;
 #if UE3_RETAIL_TD
-	NetDriver->ServerConnection->GetControlChannel()->SendControlText(TEXT("JOIN"));
+	NetDriver->ServerConnection->Serialize(TEXT("JOIN"), NAME_None);
 	NetDriver->ServerConnection->FlushNet();
 #else
 	FNetControlMessage<NMT_Join>::Send(NetDriver->ServerConnection);

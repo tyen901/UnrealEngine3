@@ -680,20 +680,9 @@ DEFINE_CONTROL_CHANNEL_MESSAGE_ZEROPARAM(AuthRetry, 38);
 //
 // A channel for exchanging connection control messages
 //
-#if UE3_RETAIL_NATIVE_LOOKUP
-class FControlChannelTextOutput
-{
-public:
-    virtual ~FControlChannelTextOutput() {}
-    virtual void Serialize(const TCHAR* Text, EName Event) = 0;
-    virtual void Flush() {}
-    virtual void TearDown() {}
-};
-#endif
-
 class UControlChannel : public UChannel
 #if UE3_RETAIL_NATIVE_LOOKUP
-    , private FControlChannelTextOutput
+    , private FNetTextOutput
 #endif
 {
 #if UE3_RETAIL_NATIVE_LOOKUP

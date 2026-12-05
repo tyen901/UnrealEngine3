@@ -11627,9 +11627,11 @@ public:
         *static_cast<UBOOL*>(Result) = IsPhysXEnhanced();
     }
     void ForceClearUnpauseDelegates(class AActor* PauseActor);
+#if !UE3_RETAIL_TD
     class UPlayer* PauseLogin();
     void ResumeLogin(class UPlayer* InPlayer);
     void RejectLogin(class UPlayer* InPlayer,const FString& Error);
+#endif
     INT GetNextPlayerID();
     void SwapPlayerControllers(class APlayerController* OldPC,class APlayerController* NewPC);
     DECLARE_FUNCTION(execShouldStartInCinematicMode)
@@ -11658,6 +11660,7 @@ public:
         P_FINISH;
         this->ForceClearUnpauseDelegates(PauseActor);
     }
+#if !UE3_RETAIL_TD
     DECLARE_FUNCTION(execPauseLogin)
     {
         P_FINISH;
@@ -11676,6 +11679,7 @@ public:
         P_FINISH;
         this->RejectLogin(InPlayer,Error);
     }
+#endif
     DECLARE_FUNCTION(execGetNextPlayerID)
     {
         P_FINISH;
@@ -21226,15 +21230,15 @@ AUTOGENERATE_FUNCTION(AFileWriter,-1,execCloseFile);
 AUTOGENERATE_FUNCTION(AFileWriter,-1,execOpenFile);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execSwapPlayerControllers);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNextPlayerID);
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execRejectLogin);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execResumeLogin);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execPauseLogin);
+#endif
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execForceClearUnpauseDelegates);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNetworkNumber);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execDoNavFearCostFallOff);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execShouldStartInCinematicMode);
-AUTOGENERATE_FUNCTION(ARoute,-1,execMoveOntoRoutePath);
-AUTOGENERATE_FUNCTION(ARoute,-1,execResolveRouteIndex);
 AUTOGENERATE_FUNCTION(AInventoryManager,-1,execInventoryActors);
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AMatineeActor,-1,execAddAIGroupActor);
@@ -22164,9 +22168,11 @@ FNativeFunctionLookup GEngineAGameInfoNatives[] =
 { 
 	MAP_NATIVE(AGameInfo, execSwapPlayerControllers)
 	MAP_NATIVE(AGameInfo, execGetNextPlayerID)
+#if !UE3_RETAIL_TD
 	MAP_NATIVE(AGameInfo, execRejectLogin)
 	MAP_NATIVE(AGameInfo, execResumeLogin)
 	MAP_NATIVE(AGameInfo, execPauseLogin)
+#endif
 	MAP_NATIVE(AGameInfo, execForceClearUnpauseDelegates)
 	MAP_NATIVE(AGameInfo, execGetNetworkNumber)
 	MAP_NATIVE(AGameInfo, execDoNavFearCostFallOff)
@@ -22176,8 +22182,6 @@ FNativeFunctionLookup GEngineAGameInfoNatives[] =
 
 FNativeFunctionLookup GEngineARouteNatives[] = 
 { 
-	MAP_NATIVE(ARoute, execMoveOntoRoutePath)
-	MAP_NATIVE(ARoute, execResolveRouteIndex)
 	{NULL, NULL}
 };
 

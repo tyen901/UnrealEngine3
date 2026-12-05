@@ -4548,7 +4548,7 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 				if (Connection->PendingPackageInfos(Index).Guid == Guid)
 				{
 					Connection->PendingPackageInfos.Remove(Index);
-					Connection->GetControlChannel()->SendControlText(FString::Printf(TEXT("ABORT GUID=%s"), *Guid.String()));
+					Connection->Serialize(*FString::Printf(TEXT("ABORT GUID=%s"), *Guid.String()), NAME_None);
 					break;
 				}
 			}
@@ -4557,7 +4557,6 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 		return;
 	}
 
-	UControlChannel* Control = Connection->GetControlChannel();
 	if (ParseCommand(&Text, TEXT("HELLO")))
 	{
 		INT RemoteMinVer = 0, RemoteVer = 0;
@@ -4565,8 +4564,8 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 		Parse(Text, TEXT("VER="), RemoteVer);
 		if (RemoteVer < GEngineMinNetVersion || RemoteMinVer > GEngineVersion)
 		{
-			Control->SendControlText(FString::Printf(TEXT("UPGRADE MINVER=%i VER=%i"),
-				GEngineMinNetVersion, GEngineVersion));
+			Connection->Serialize(*FString::Printf(TEXT("UPGRADE MINVER=%i VER=%i"),
+				GEngineMinNetVersion, GEngineVersion), NAME_None);
 			Connection->FlushNet();
 			Connection->Close();
 		}
@@ -4574,8 +4573,8 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 		{
 			Connection->NegotiatedVer = Min(RemoteVer, GEngineVersion);
 			Connection->Challenge = FString::Printf(TEXT("%08X"), appCycles());
-			Control->SendControlText(FString::Printf(TEXT("CHALLENGE VER=%i CHALLENGE=%s"),
-				Connection->NegotiatedVer, *Connection->Challenge));
+			Connection->Serialize(*FString::Printf(TEXT("CHALLENGE VER=%i CHALLENGE=%s"),
+				Connection->NegotiatedVer, *Connection->Challenge), NAME_None);
 			Connection->FlushNet();
 		}
 	}
@@ -4583,13 +4582,13 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 	{
 		if (ParseCommand(&Text, TEXT("FULLSERVER")))
 		{
-			Control->SendControlText(TEXT("FAILURE Engine.GameMessage.MaxedOutMessage"));
+			Connection->Serialize(TEXT("FAILURE Engine.GameMessage.MaxedOutMessage"), NAME_None);
 			Connection->Close();
 		}
 	}
 	else if (ParseCommand(&Text, TEXT("CHALLENGE")))
 	{
-		Control->SendControlText(TEXT("FAILURE CHALLENGE"));
+		Connection->Serialize(TEXT("FAILURE CHALLENGE"), NAME_None);
 		Connection->Close();
 	}
 	else if (ParseCommand(&Text, TEXT("NETSPEED")))
@@ -4613,7 +4612,7 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 				return;
 			}
 		}
-		Control->SendControlText(TEXT("FAILURE"));
+		Connection->Serialize(TEXT("FAILURE"), NAME_None);
 		Connection->Close();
 	}
 	else if (ParseCommand(&Text, TEXT("ABORT")))
@@ -4641,7 +4640,7 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 	{
 		if (Connection->Challenge.Len() == 0 || !Parse(Text, TEXT("RESPONSE="), Connection->ClientResponse))
 		{
-			Control->SendControlText(TEXT("FAILURE CHALLENGE"));
+			Connection->Serialize(TEXT("FAILURE CHALLENGE"), NAME_None);
 			Connection->Close();
 			return;
 		}
@@ -4654,12 +4653,10 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 			++Options;
 
 		FString Error;
-		GPreLoginConnection = Connection;
 		GetGameInfo()->eventPreLogin(Options, Connection->LowLevelGetRemoteAddress(), Error);
-		GPreLoginConnection = NULL;
 		if (Error.Len())
 		{
-			Control->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+			Connection->Serialize(*FString::Printf(TEXT("FAILURE %s"), *Error), NAME_None);
 			Connection->Close();
 		}
 		else
@@ -4675,7 +4672,7 @@ void UWorld::NotifyReceivedText(UNetConnection* Connection, const TCHAR* Text)
 			FURL(NULL, *Connection->RequestURL, TRAVEL_Absolute), Error);
 		if (!Connection->Actor)
 		{
-			Control->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+			Connection->Serialize(*FString::Printf(TEXT("FAILURE %s"), *Error), NAME_None);
 			Connection->FlushNet();
 			Connection->State = USOCK_Closed;
 			return;

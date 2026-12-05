@@ -3535,6 +3535,7 @@ void AGameInfo::SetBandwidthLimit(FLOAT AsyncIOBandwidthLimit)
 
 #endif
 
+#if !UE3_RETAIL_TD
 /**
  * If called from within PreLogin, pauses the login process for the currently connecting client (usually to delay login for authentication)
  *
@@ -3678,6 +3679,7 @@ void AGameInfo::RejectLogin(UPlayer* InPlayer, const FString& Error)
 		}
 	}
 }
+#endif
 
 void AVolume::execEncompasses( FFrame& Stack, RESULT_DECL )
 {

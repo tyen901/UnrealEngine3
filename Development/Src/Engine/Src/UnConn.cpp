@@ -32,7 +32,9 @@ UNetConnection::UNetConnection()
 
 ,	QueuedBytes			( 0 )
 ,	TickCount			( 0 )
+#if !UE3_RETAIL_TD
 ,	ConnectTime			( 0.0 )
+#endif
 
 ,	AllowMerge			( FALSE )
 ,	TimeSensitive		( FALSE )
@@ -69,10 +71,12 @@ UNetConnection::UNetConnection()
  */
 void UNetConnection::StaticConstructor()
 {
+#if !UE3_RETAIL_TD
 	// need access to these in script
 	UArrayProperty*	ChildrenProperty = new(GetClass(),TEXT("Children"),RF_Public) UArrayProperty(CPP_PROPERTY(Children),TEXT(""),CPF_Transient|CPF_DuplicateTransient);
 	ChildrenProperty->Inner = new(ChildrenProperty,TEXT("Children"),RF_Public) UObjectProperty(EC_CppProperty,0,TEXT(""),CPF_Transient|CPF_Const,NULL);
 	Cast<UObjectProperty>(ChildrenProperty->Inner)->PropertyClass = UChildConnection::StaticClass();
+#endif
 
 	UClass* TheClass = GetClass();
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UNetConnection, PackageMap ) );
@@ -91,8 +95,10 @@ void UNetConnection::StaticConstructor()
  */
 void UChildConnection::StaticConstructor()
 {
+#if !UE3_RETAIL_TD
 	// need access to these in script
 	new(GetClass(),TEXT("Parent"),RF_Public) UObjectProperty(CPP_PROPERTY(Parent),TEXT(""),CPF_Transient|CPF_Const|CPF_DuplicateTransient, UNetConnection::StaticClass());
+#endif
 
 	//@note: below line needed because Link(Ar, TRUE) is not called for intrinsic classes, so properties don't get GC tokens
 	GetClass()->EmitObjectReference(STRUCT_OFFSET(UChildConnection, Parent));
@@ -223,6 +229,7 @@ void UNetConnection::Serialize( FArchive& Ar )
 	}
 	Ar << Download;
 
+#if !UE3_RETAIL_TD
 	if (Ar.IsCountingMemory())
 	{
 		Children.CountBytes(Ar);
@@ -235,7 +242,19 @@ void UNetConnection::Serialize( FArchive& Ar )
 		SentTemporaries.CountBytes(Ar);
 		ActorChannels.CountBytes(Ar);
 	}
+#endif
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UNetConnection::Serialize(const TCHAR* Text, EName Event)
+{
+	UControlChannel* Control = GetControlChannel();
+	if (Control && !Control->Closing)
+	{
+		Control->Serialize(Text, Event);
+	}
+}
+#endif
 
 /** closes the connection (including sending a close notify across the network) */
 void UNetConnection::Close()
@@ -472,8 +491,8 @@ void UNetConnection::SendPackageMap()
 			{
 				FString ClassPath(DownloadClass->GetPathName());
 #if UE3_RETAIL_TD
-				GetControlChannel()->SendControlText(FString::Printf(TEXT("DLMGR CLASS=%s PARAMS=%s COMPRESSION=%d"),
-					*ClassPath, *Params, Compression));
+				Serialize(*FString::Printf(TEXT("DLMGR CLASS=%s PARAMS=%s COMPRESSION=%d"),
+					*ClassPath, *Params, Compression), NAME_None);
 #else
 				FNetControlMessage<NMT_DLMgr>::Send(this, ClassPath, Params, Compression);
 #endif
@@ -513,11 +532,11 @@ void UNetConnection::SendPackageInfo(FPackageInfo& Info)
 {
 #if UE3_RETAIL_TD
 	const FName BasePackage = Info.Parent ? Info.Parent->GetForcedExportBasePackageName() : NAME_None;
-	GetControlChannel()->SendControlText(FString::Printf(
+	Serialize(*FString::Printf(
 		TEXT("USES GUID=%s PKG=%s EXT=%s FLAGS=%i GEN=%i BASEPKG=%s"),
 		*Info.Guid.String(), *Info.PackageName.ToString(), *Info.Extension,
 		Info.PackageFlags, Info.LocalGeneration,
-		BasePackage != NAME_None ? *BasePackage.ToString() : TEXT("")));
+		BasePackage != NAME_None ? *BasePackage.ToString() : TEXT("")), NAME_None);
 #else
 	FString PackageName(Info.PackageName.ToString());
 	FString FileName(Info.FileName.ToString());
@@ -529,7 +548,7 @@ void UNetConnection::SendPackageInfo(FPackageInfo& Info)
 void UNetConnection::SendPackageGeneration(const FGuid& Guid, INT Generation)
 {
 #if UE3_RETAIL_TD
-	GetControlChannel()->SendControlText(FString::Printf(TEXT("HAVE GUID=%s GEN=%i"), *Guid.String(), Generation));
+	Serialize(*FString::Printf(TEXT("HAVE GUID=%s GEN=%i"), *Guid.String(), Generation), NAME_None);
 #else
 	FNetControlMessage<NMT_Have>::Send(this, Guid, Generation);
 #endif
@@ -538,7 +557,7 @@ void UNetConnection::SendPackageGeneration(const FGuid& Guid, INT Generation)
 void UNetConnection::SendControlFailure(const FString& Error)
 {
 #if UE3_RETAIL_TD
-	GetControlChannel()->SendControlText(FString::Printf(TEXT("FAILURE %s"), *Error));
+	Serialize(*FString::Printf(TEXT("FAILURE %s"), *Error), NAME_None);
 #else
 	FString Message(Error);
 	FNetControlMessage<NMT_Failure>::Send(this, Message);
@@ -548,7 +567,7 @@ void UNetConnection::SendControlFailure(const FString& Error)
 void UNetConnection::SendPlayerControllerSwap(INT ChildIndex)
 {
 #if UE3_RETAIL_TD
-	GetControlChannel()->SendControlText(FString::Printf(TEXT("PCSWAP CHILD=%i"), ChildIndex));
+	Serialize(*FString::Printf(TEXT("PCSWAP CHILD=%i"), ChildIndex), NAME_None);
 #else
 	FNetControlMessage<NMT_PCSwap>::Send(this, ChildIndex);
 #endif
@@ -600,7 +619,7 @@ void UNetConnection::RemoveNetPackage(UPackage* Package)
 		}
 		FGuid SendGuid = Package->GetGuid();
 #if UE3_RETAIL_TD
-		GetControlChannel()->SendControlText(FString::Printf(TEXT("UNLOAD GUID=%s"), *SendGuid.String()));
+		Serialize(*FString::Printf(TEXT("UNLOAD GUID=%s"), *SendGuid.String()), NAME_None);
 #else
 		FNetControlMessage<NMT_Unload>::Send(this, SendGuid);
 #endif
@@ -820,6 +839,10 @@ INT UNetConnection::IsNetReady( UBOOL Saturate )
 
 void UNetConnection::ReadInput( FLOAT DeltaSeconds )
 {}
+#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+static_assert(offsetof(UNetConnection, PackageMap) == 0xb0);
+#endif
+
 IMPLEMENT_CLASS(UNetConnection);
 IMPLEMENT_CLASS(UChildConnection);
 
@@ -863,7 +886,7 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 	// Update receive time to avoid timeout.
 	LastReceiveTime = Driver->Time;
 
-#if WITH_STEAMWORKS_SOCKETS
+#if WITH_STEAMWORKS_SOCKETS && !UE3_RETAIL_TD
 	// Check packet UID
 	if (bUseSessionUID)
 	{
@@ -932,7 +955,9 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 		// Process the bunch.
 		if( IsAck )
 		{
+#if !UE3_RETAIL_TD
 			LastRecvAckTime = Driver->Time;
+#endif
 
 			// This is an acknowledgement.
 			INT AckPacketId = MakeRelative(Reader.ReadInt(MAX_PACKETID),OutAckPacketId,MAX_PACKETID);
@@ -1566,12 +1591,14 @@ void UNetConnection::Tick()
 			State = USOCK_Closed;
 	}
 
+#if !UE3_RETAIL_TD
 	// Handle timeout from paused login
 	if (bLoginPaused && (CurrentTime - PauseTimestamp) >= 30.0)
 	{
 		debugf(TEXT("Warning, paused login timed out after 30 seconds ('%s')"), *LowLevelGetRemoteAddress(TRUE));
 		Close();
 	}
+#endif
 
 	// Flush.
 	PurgeAcks();

@@ -1120,7 +1120,7 @@ FString UControlChannel::Describe()
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
-static_assert(sizeof(FControlChannelTextOutput) == 0x4);
+static_assert(sizeof(FNetTextOutput) == 0x4);
 static_assert(sizeof(UControlChannel) == 0x7c);
 static_assert(offsetof(UControlChannel, bNeedsEndianInspection) == 0x6c);
 static_assert(offsetof(UControlChannel, QueuedMessages) == 0x70);
