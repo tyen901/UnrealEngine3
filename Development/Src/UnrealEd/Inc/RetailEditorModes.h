@@ -66,6 +66,7 @@ public:
 	FEdMode* GetCurrentMode() const { return CurrentMode; }
 	FEdMode* FindMode(EEditorMode Mode) const;
 	void SetCurrentMode(EEditorMode Mode);
+	void Serialize(FArchive& Ar);
 	void SaveConfig();
 
 	TArray<FEdMode*> Modes;

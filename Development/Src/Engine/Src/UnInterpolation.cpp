@@ -15,6 +15,9 @@
 #include "EngineSoundClasses.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "UnInterpolationHitProxy.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnInterpPropertyRefs.inl"
+#endif
 #include "EngineAIClasses.h"
 #include "EngineDecalClasses.h"
 #include "AVIWriter.h"

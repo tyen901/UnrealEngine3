@@ -53,6 +53,16 @@ EEditorMode FEditorModeTools::GetCurrentModeID() const
 	return CurrentMode ? CurrentMode->GetID() : EM_None;
 }
 
+void FEditorModeTools::Serialize(FArchive& Ar)
+{
+	for (INT Index = 0; Index < Modes.Num(); ++Index)
+	{
+		FEdMode* Mode = Modes(Index);
+		Mode->Serialize(Ar);
+		Ar << Mode->Component;
+	}
+}
+
 void FEditorModeTools::SaveConfig()
 {
 	GConfig->SetBool(TEXT("FEditorModeTools"), TEXT("ShowWidget"), bShowWidget, GEditorIni);

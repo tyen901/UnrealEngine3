@@ -2,6 +2,8 @@
 #include "BSPOps.h"
 #include "../Inc/CubeBuilder.h"
 #include "../../UnrealEd/Inc/UnEdTran.h"
+#include "../../UnrealEd/Inc/UnEdViewport.h"
+#include "../../UnrealEd/Inc/RetailEditorModes.h"
 #include "EditorTransactions.inl"
 
 UEditorEngine* GEditor;
@@ -64,6 +66,51 @@ void UEditorEngine::InitBuilderBrush()
 	Builder->Z = DefaultCubeSize;
 	Builder->eventBuild();
 	GWorld->CurrentLevel->MarkPackageDirty(bWasDirty);
+}
+
+void UEditorEngine::FinishDestroy()
+{
+	if (!HasAnyFlags(RF_ClassDefaultObject))
+	{
+		GCallbackEvent->Unregister(CALLBACK_MapChange, this);
+		GCallbackEvent->Unregister(CALLBACK_PreEngineShutdown, this);
+		delete InEditorPropagator;
+		delete RemotePropagator;
+
+		if (!GIsUCCMake)
+		{
+			if (UE3::RetailUnrealEd::FEdMode* Mode = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode())
+			{
+				Mode->Component->ConditionalDetach();
+			}
+			GWorld->ClearComponents();
+			GWorld->CleanupWorld(TRUE);
+		}
+		if (Trans)
+		{
+			Trans->Reset(TEXT("shutdown"));
+		}
+	}
+	Super::FinishDestroy();
+}
+
+void UEditorEngine::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	if (!Ar.IsLoading() && !Ar.IsSaving())
+	{
+		for (INT Index = 0; Index < ViewportClients.Num(); ++Index)
+		{
+			Ar << *ViewportClients(Index);
+		}
+		Ar << ActorFactories;
+		UE3::RetailUnrealEd::GEditorModeTools().Serialize(Ar);
+	}
+}
+
+// Only the desktop derived class owns pivot updates in the retail vtable.
+void UEditorEngine::SetPivot(FVector, UBOOL, UBOOL, UBOOL)
+{
 }
 
 void UEditorEngine::SetClientTravel(const TCHAR* NextURL, ETravelType TravelType)

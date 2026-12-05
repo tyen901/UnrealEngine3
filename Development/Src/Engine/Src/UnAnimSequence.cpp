@@ -189,6 +189,44 @@ static_assert(offsetof(UAnimSequence,CompressedTrackOffsets) == 0x8c);
 static_assert(offsetof(UAnimSequence,CompressedByteStream) == 0x98);
 static_assert(offsetof(UAnimSequence,CompressedOffsetPtr) == 0xa4);
 static_assert(offsetof(UAnimSequence,CompressedStreamPtr) == 0xa8);
+
+#if !FINAL_RELEASE
+void GatherAnimSequenceStats(FOutputDevice& Ar)
+{
+	Ar.Logf(TEXT(" %60s %s %s"), TEXT("Sequence Name"), TEXT("NTT/NRT NT1/NR1"), TEXT("TotTrnKys TotRotKys"));
+	INT TotalTracks = 0;
+	INT TotalSingleTranslations = 0;
+	INT TotalSingleRotations = 0;
+	for (TObjectIterator<UAnimSequence> It; It; ++It)
+	{
+		const UAnimSequence& Sequence = **It;
+		const TArray<INT>& Offsets = Sequence.CompressedTrackOffsets;
+		const INT Tracks = Offsets.Num() / CompressedTrackOffsetCount;
+		INT SingleTranslations = 0;
+		INT SingleRotations = 0;
+		INT TranslationKeys = 0;
+		INT RotationKeys = 0;
+		for (INT Track = 0; Track < Tracks; ++Track)
+		{
+			const INT TranslationCount = Offsets(Track * CompressedTrackOffsetCount + 1);
+			const INT RotationCount = Offsets(Track * CompressedTrackOffsetCount + 3);
+			TranslationKeys += TranslationCount;
+			RotationKeys += RotationCount;
+			SingleTranslations += TranslationCount == 1;
+			SingleRotations += RotationCount == 1;
+		}
+		Ar.Logf(TEXT(" %60s % 3i/%3i %3i/%3i % 10i %10i"),
+			*Sequence.SequenceName.ToString(), Tracks, Tracks, SingleTranslations,
+			SingleRotations, TranslationKeys, RotationKeys);
+		TotalTracks += Tracks;
+		TotalSingleTranslations += SingleTranslations;
+		TotalSingleRotations += SingleRotations;
+	}
+	Ar.Logf(TEXT("======================================================================"));
+	Ar.Logf(TEXT("Total Num Tracks: %i trans, %i rot, %i trans1, %i rot1"),
+		TotalTracks, TotalTracks, TotalSingleTranslations, TotalSingleRotations);
+}
+#endif // !FINAL_RELEASE
 #endif
 
 IMPLEMENT_COMPARE_CONSTREF( FAnimNotifyEvent, UnSkeletalAnim, 
