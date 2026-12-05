@@ -1139,7 +1139,11 @@ class USkeletalMeshComponent : public UMeshComponent
 	 *  @param bHasInstance - Sets value of flag
 	 *  @param bUseCurrentPosition - If true, skip the skeletal update and use current positions
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	void SetHasPhysicsAssetInstance(UBOOL bHasInstance);
+#else
 	void SetHasPhysicsAssetInstance(UBOOL bHasInstance, UBOOL bUseCurrentPosition = FALSE);
+#endif
 
 	/** Find a BodyInstance by BoneName */
 	URB_BodyInstance* FindBodyInstanceNamed(FName BoneName);

@@ -25,12 +25,20 @@ FStaticLightingMesh(
 					InQuadIndexToCoordinatesMap.Num() * 4,
 					0,
 					InPrimitive->CastShadow | InPrimitive->bCastHiddenShadow,
+#if UE3_RETAIL_TD
+					FALSE,
+#else
 					InPrimitive->bSelfShadowOnly,
+#endif
 					FALSE,
 					InRelevantLights,
 					InPrimitive,
 					InPrimitive->Bounds.GetBox(),
+#if UE3_RETAIL_TD
+					FGuid(0, 0, 0, 0)
+#else
 					InPrimitive->GetTerrain()->GetLightingGuid()
+#endif
 					),
 					FStaticLightingTextureMapping(
 					this,
@@ -195,10 +203,12 @@ FLightRayIntersection FTerrainComponentStaticLighting::IntersectLightRay(const F
 // FStaticLightingTextureMapping interface.
 void FTerrainComponentStaticLighting::Apply(FLightMapData2D* LightMapData,const TMap<ULightComponent*,FShadowMapData2D*>& ShadowMapData, FQuantizedLightmapData* QuantizedData)
 {
+#if !UE3_RETAIL_TD
 	if (QuantizedData)
 	{
 		Primitive->PreviewEnvironmentShadowing = QuantizedData->PreviewEnvironmentShadowing;
 	}
+#endif
 
 	const UBOOL bHasNonZeroData = LightMapData != NULL || QuantizedData != NULL && QuantizedData->HasNonZeroData();
 	if (bHasNonZeroData)
@@ -224,6 +234,10 @@ void FTerrainComponentStaticLighting::Apply(FLightMapData2D* LightMapData,const 
 	Primitive->ShadowMaps.Empty(ShadowMapData.Num());
 	for(TMap<ULightComponent*,FShadowMapData2D*>::TConstIterator ShadowMapDataIt(ShadowMapData);ShadowMapDataIt;++ShadowMapDataIt)
 	{
+#if UE3_RETAIL_TD
+		Primitive->ShadowMaps.AddItem(new(Owner) UShadowMap2D(
+			*ShadowMapDataIt.Value(), ShadowMapDataIt.Key()->LightGuid, NULL, Primitive->Bounds));
+#else
 		Primitive->ShadowMaps.AddItem(
 			new(Owner) UShadowMap2D(
 			Primitive,
@@ -235,6 +249,7 @@ void FTerrainComponentStaticLighting::Apply(FLightMapData2D* LightMapData,const 
 			SMF_None
 			)
 			);
+#endif
 		delete ShadowMapDataIt.Value();
 	}
 
@@ -273,7 +288,7 @@ void FTerrainComponentStaticLighting::Apply(FLightMapData2D* LightMapData,const 
 void FTerrainComponentStaticLighting::Dump() const
 {
 	debugf(TEXT("TERRAIN MAPPING DUMP:"));
-	debugf(TEXT("\tTerrain     : %s"), Terrain ? *(Terrain->GetLightingGuid().String()) : TEXT("???"));
+	debugf(TEXT("\tTerrain     : %s"), *Terrain->GetPathName());
 	//FStaticLightingTextureMapping TextureMapping;
 	//
 	debugf(TEXT("\tLocalToWorld: "));

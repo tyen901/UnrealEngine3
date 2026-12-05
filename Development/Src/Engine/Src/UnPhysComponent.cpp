@@ -2252,11 +2252,23 @@ void USkeletalMeshComponent::UpdateFullAnimWeightBodiesFlag()
 }
 
 // Start up actual articulated physics for this 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(offsetof(USkeletalMeshComponent, SkeletalMesh) == 0x1c8);
+static_assert(offsetof(USkeletalMeshComponent, PhysicsAsset) == 0x228);
+static_assert(offsetof(USkeletalMeshComponent, PhysicsAssetInstance) == 0x22c);
+static_assert(sizeof(FAttachment) == 0x30);
+#endif
+
 void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
 {
 #if UE3_GENERIC_EDITOR || WITH_NOVODEX
 
-	// we don't want skelmesh physx assets initialized in the editor (used to get short circuited by lack of RBPhysScene, but we have one in the editor now)
+#if UE3_RETAIL_NATIVE_LOOKUP
+	if (!PhysicsAsset || !GetOwner())
+	{
+		return;
+	}
+#else
 	if( !GIsGame )
 	{
 		return;
@@ -2271,7 +2283,7 @@ void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
 	}
 
 
-	// If we dont already have an instance for this asset, initialise it now.
+#endif
 	if(!PhysicsAssetInstance)
 	{
 #ifdef SHOW_INITARTICULATED_TIME
@@ -2322,8 +2334,9 @@ void USkeletalMeshComponent::InitArticulated(UBOOL bFixed)
 
 		PhysicsAssetInstance->InitInstance(this, PhysicsAsset, bFixed, UseScene);
 
-		// Update Flag
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		UpdateFullAnimWeightBodiesFlag();
+#endif
 
 #ifdef SHOW_INITARTICULATED_TIME
 		DOUBLE InitEnd = appSeconds();
@@ -3834,7 +3847,7 @@ void USkeletalMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 		// Init cloth if desired
 		if(bEnableClothSimulation)
 		{
-#if !FINAL_RELEASE	
+#if !FINAL_RELEASE && !UE3_RETAIL_NATIVE_LOOKUP
 			if( GetOwner()->bHidden )
 			{
 				debugf(NAME_Warning,TEXT("Creating a hidden cloth: %s"),*(GetOwner()->GetName()));
@@ -3940,15 +3953,23 @@ void USkeletalMeshComponent::TermComponentRBPhys(FRBPhysScene* InScene)
  *	Set value of bHasPhysicsAssetInstance flag.
  *	Will create/destroy PhysicsAssetInstance as desired.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+void USkeletalMeshComponent::SetHasPhysicsAssetInstance(UBOOL bHasInstance)
+#else
 void USkeletalMeshComponent::SetHasPhysicsAssetInstance(UBOOL bHasInstance, UBOOL bUseCurrentPosition)
+#endif
 {
 	// Turning it from not having asset instance to having one.
 	if(bHasInstance && !bHasPhysicsAssetInstance)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		UpdateSkelPose(0.0f, TRUE);
+#else
 		if (!bUseCurrentPosition)
 		{
 			UpdateSkelPose();
 		}
+#endif
 		InitArticulated(bSkelCompFixed);
 	}
 	// Turning it from have an instance to not having one.
@@ -3964,10 +3985,14 @@ void USkeletalMeshComponent::SetHasPhysicsAssetInstance(UBOOL bHasInstance, UBOO
 void USkeletalMeshComponent::execSetHasPhysicsAssetInstance( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_UBOOL(bHasInstance);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	P_FINISH;
+	SetHasPhysicsAssetInstance(bHasInstance);
+#else
 	P_GET_UBOOL_OPTX(bForceReInit, FALSE);
 	P_FINISH;
-	
 	SetHasPhysicsAssetInstance(bHasInstance, bForceReInit);
+#endif
 }
 IMPLEMENT_FUNCTION(USkeletalMeshComponent,INDEX_NONE,execSetHasPhysicsAssetInstance);
 

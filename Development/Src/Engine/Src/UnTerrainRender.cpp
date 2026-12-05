@@ -56,8 +56,10 @@ static UINT TesselationLevel(FLOAT Z, INT MinTessLevel)
 FTerrainMaterialResource::FTerrainMaterialResource(ATerrain* InTerrain,const FTerrainMaterialMask& InMask):
 	Terrain(InTerrain),
 	Mask(InMask),
-	bParametersCached(FALSE),
-	bEnableSpecular(InTerrain ? InTerrain->bEnableSpecular : FALSE)
+	bParametersCached(FALSE)
+#if !UE3_RETAIL_TD
+	, bEnableSpecular(InTerrain ? InTerrain->bEnableSpecular : FALSE)
+#endif
 {}
 
 /**
@@ -430,7 +432,18 @@ INT FTerrainMaterialResource::CompileProperty(EMaterialProperty Property,FMateri
 
 						WeightedMaterial = &(Terrain->WeightedMaterials(MaterialIndex));
 
+#if UE3_RETAIL_TD
+						static UTexture2D* DefaultWeightMapTexture = NULL;
+						if (!DefaultWeightMapTexture)
+						{
+							DefaultWeightMapTexture = ConstructObject<UTexture2D>(UTexture2D::StaticClass(),
+								UObject::CreatePackage(NULL, TEXT("Engine")), FName(TEXT("DefaultWeightMapTexture")), RF_Transient);
+							DefaultWeightMapTexture->Init(1, 1, PF_A8R8G8B8);
+						}
+						TextureCodeIndex = Compiler->TextureParameter(WeightTextureName, DefaultWeightMapTexture);
+#else
 						TextureCodeIndex = Compiler->TextureParameter(WeightTextureName, GEngine->WeightMapPlaceholderTexture);
+#endif
 						MaskArg = Compiler->TextureSample(
 										TextureCodeIndex, 
 										TextureCoordArg								
@@ -788,6 +801,7 @@ FArchive& operator<<(FArchive& Ar,FTerrainMaterialResource& R)
 
 	Ar << (UObject*&)R.Terrain << R.Mask;
 	Ar << R.MaterialIds;
+#if !UE3_RETAIL_TD
 	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
 	{
 		R.LightingGuid = appCreateGuid();
@@ -813,6 +827,7 @@ FArchive& operator<<(FArchive& Ar,FTerrainMaterialResource& R)
 		R.UniformExpressionTextures.AddUniqueItem(GEngine->WeightMapPlaceholderTexture);
 	}
 
+#endif
 	return Ar;
 }
 
@@ -825,7 +840,8 @@ FArchive& operator<<(FArchive& Ar,FTerrainMaterialResource& R)
 void ATerrain::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlushExistingShaderMaps)
 {
 	//go through each material resource
-	TArrayNoInit<FTerrainMaterialResource*>& CachedMaterials = GetCachedTerrainMaterials();
+	TArrayNoInit<FTerrainMaterialResource*>& CachedMaterials = GetCachedTerrainMaterials(ShaderPlatform);
+	const EMaterialShaderQuality Quality = UE3_RETAIL_TD && ShaderPlatform == SP_PCD3D_SM2 ? MSQ_LOW : MSQ_TERRAIN;
 	for( INT MatIdx=0; MatIdx < CachedMaterials.Num(); MatIdx++ )
 	{
 		FTerrainMaterialResource* CachedMat = CachedMaterials(MatIdx);
@@ -845,12 +861,14 @@ void ATerrain::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlush
 
 			if (bFlushExistingShaderMaps)
 			{
-				CachedMat->CacheShaders(ShaderPlatform, MSQ_TERRAIN);
+				CachedMat->CacheShaders(ShaderPlatform, Quality);
+#if !UE3_RETAIL_TD
 				CachedMat->SetLightingGuid();
+#endif
 			}
 			else
 			{
-				CachedMat->InitShaderMap(ShaderPlatform, MSQ_TERRAIN);
+				CachedMat->InitShaderMap(ShaderPlatform, Quality);
 			}
 		}
 	}
@@ -862,7 +880,7 @@ void ATerrain::CacheResourceShaders(EShaderPlatform ShaderPlatform, UBOOL bFlush
  *	with the resource. If any are different, the shader is tossed and has to
  *	be recompiled.
  */
-void FTerrainMaterialResource::PostLoad()
+void FTerrainMaterialResource::PostLoad(EMaterialShaderQuality Quality)
 {
 	// Walk the material Ids and check for validity
 	UBOOL bTossShader = FALSE;
@@ -883,12 +901,12 @@ void FTerrainMaterialResource::PostLoad()
 						if (MatRes)
 						{
 							UMaterial* Material = MatRes->GetMaterial();
-							if (Material && Material->MaterialResources[MSQ_TERRAIN])
+							if (Material && Material->MaterialResources[Quality])
 							{
 								if (IdIndex < MaterialIds.Num())
 								{
 									FGuid CheckGuid = MaterialIds(IdIndex++);
-									if (Material->MaterialResources[MSQ_TERRAIN]->GetId() != CheckGuid)
+									if (Material->MaterialResources[Quality]->GetId() != CheckGuid)
 									{
 										bTossShader = TRUE;
 										MaterialIds.Empty();
@@ -1020,7 +1038,7 @@ FMaterialRenderProxy* ATerrain::GetCachedMaterial(const FTerrainMaterialMask& Ma
 		if( Result )
 		{
 			// compile for the current RHI platform that is running
-			Result->CacheShaders(GRHIShaderPlatform, MSQ_TERRAIN);
+			Result->CacheShaders(GRHIShaderPlatform, UE3_RETAIL_TD && GRHIShaderPlatform == SP_PCD3D_SM2 ? MSQ_LOW : MSQ_TERRAIN);
 			Result->LightingGuid = appCreateGuid();
 		}
 		// Mark the package dirty so the map will be resaved
@@ -1054,11 +1072,12 @@ FMaterialRenderProxy* ATerrain::GetCachedMaterial(const FTerrainMaterialMask& Ma
 * @param Quality - Quality level to generate a material for
 * @return new terrain material resource 
 */
-FTerrainMaterialResource* ATerrain::GenerateCachedMaterial(const FTerrainMaterialMask& Mask)
+FTerrainMaterialResource* ATerrain::GenerateCachedMaterial(const FTerrainMaterialMask& Mask, EMaterialShaderQuality Quality)
 {
 	FTerrainMaterialResource* Result = NULL;
 	// get the cached terrain materials for the platform 		
-	TArrayNoInit<FTerrainMaterialResource*>& CachedMaterials = GetCachedTerrainMaterials();
+	TArrayNoInit<FTerrainMaterialResource*>& CachedMaterials = Quality == MSQ_UNSPECIFIED
+		? GetCachedTerrainMaterials() : CachedTerrainMaterials[Quality].CachedMaterials;
 	// search for an existing cached entry for the given mask
 	for( INT MaterialIndex = 0; MaterialIndex < CachedMaterials.Num(); MaterialIndex++ )
 	{
@@ -2086,6 +2105,9 @@ void UTerrainComponent::UpdatePatchBatches()
 	FTerrainMaterialMask FullMask(Terrain->WeightedMaterials.Num());
 	check(Terrain->WeightedMaterials.Num()<=64);
 
+#if UE3_RETAIL_TD
+	PatchBatches.Empty(TrueSectionSizeX * TrueSectionSizeY);
+#endif
 	BatchMaterials.Empty();
 
 	for (INT Y = SectionBaseY; Y < SectionBaseY + TrueSectionSizeY; Y++)
@@ -2104,6 +2126,9 @@ void UTerrainComponent::UpdatePatchBatches()
 				Mask.Set(MaterialIndex, Mask.Get(MaterialIndex) || TotalWeight > 0);
 				FullMask.Set(MaterialIndex, FullMask.Get(MaterialIndex) || TotalWeight > 0);
 			}
+#if UE3_RETAIL_TD
+			PatchBatches.AddItem(AddUniqueMask(BatchMaterials, Mask));
+#endif
 		}
 	}
 
@@ -2138,7 +2163,11 @@ void UTerrainComponent::Attach()
 	// update all decals when attaching terrain
 	if( GIsEditor && !GIsPlayInEditorWorld )
 	{
-		if( bAcceptsDynamicDecals || bAcceptsStaticDecals )
+		#if UE3_RETAIL_TD
+		if (bAcceptsDecals)
+#else
+		if (bAcceptsDynamicDecals || bAcceptsStaticDecals)
+#endif
 		{
 			GEngine->IssueDecalUpdateRequest();
 		}
@@ -2466,13 +2495,19 @@ void FTerrainObject::GenerateDecalRenderData(class FDecalState* Decal, TArray< F
 	OutDecalRenderDatas.Reset();
 
 	// create the new decal render data using the vertex factory from the terrain object
-	FDecalRenderData* DecalRenderData = new FDecalRenderData( NULL, FALSE, FALSE, VertexFactory );
+	#if UE3_RETAIL_TD
+	FDecalRenderData* DecalRenderData = new FDecalRenderData(NULL, FALSE, FALSE);
+#else
+	FDecalRenderData* DecalRenderData = new FDecalRenderData(NULL, FALSE, FALSE, VertexFactory);
+#endif
 
 	// always need at least one triangle
 	if ( DecalRenderData )
 	{
 		DecalRenderData->NumTriangles = 1;
+#if !UE3_RETAIL_TD
 		DecalRenderData->DecalBlendRange = Decal->DecalComponent->CalcDecalDotProductBlendRange();
+#endif
 
 		OutDecalRenderDatas.AddItem( DecalRenderData );
 	}
@@ -2639,9 +2674,14 @@ void FTerrainObject::ReinitDecalResources_RenderThread()
 	checkSlow( IsInRenderingThread() );
 	if ( TerrainComponent->SceneInfo && TerrainComponent->SceneInfo->Proxy )
 	{
+#if UE3_RETAIL_TD
+		{
+			TArray<FDecalInteraction*>& Interactions = TerrainComponent->SceneInfo->Proxy->Decals;
+#else
 		for (INT DecalType = 0; DecalType < FPrimitiveSceneProxy::NUM_DECAL_TYPES; ++DecalType)
 		{
 			TArray<FDecalInteraction*>& Interactions = TerrainComponent->SceneInfo->Proxy->Decals[DecalType];
+#endif
 
 			// Release any outstanding terrain resources on the decals.
 			for( INT DecalIndex = 0 ; DecalIndex < Interactions.Num() ; ++DecalIndex)
@@ -2736,6 +2776,7 @@ UBOOL FTerrainObject::UpdateResources_RenderingThread(INT TessellationLevel,
 		check(DecalVertexFactory);
 		DecalVertexFactory->CastToFTerrainVertexFactory()->SetTessellationLevel(TessellationLevel);
 
+#if !UE3_RETAIL_TD
 		// set the tessellation level for the cached decalvertex factories as well
 		for( INT DecalIdx=0; DecalIdx < ProxyDecals.Num(); DecalIdx++ )
 		{
@@ -2747,6 +2788,8 @@ UBOOL FTerrainObject::UpdateResources_RenderingThread(INT TessellationLevel,
 				((FTerrainVertexFactory*)Decal->RenderData->DecalVertexFactory)->SetTessellationLevel(TessellationLevel);
 			}
 		}
+
+#endif
 
 		// Force the index buffer(s) to repack as well
 		bRepackRequired = TRUE;
@@ -2835,11 +2878,16 @@ FPrimitiveSceneProxy* UTerrainComponent::CreateSceneProxy()
 		check(Terrain);
 
 		INT CheckTess = 0;
-		if (GEngine->TerrainTessellationCheckCount > 0)
+#if UE3_RETAIL_TD
+		const INT TerrainTessellationCheckCount = Terrain->TessellationCheckCount;
+#else
+		const INT TerrainTessellationCheckCount = GEngine->TerrainTessellationCheckCount;
+#endif
+		if (TerrainTessellationCheckCount > 0)
 		{
-			CheckTess = ((SectionBaseX % GEngine->TerrainTessellationCheckCount) +
-						 (SectionBaseY % GEngine->TerrainTessellationCheckCount)) %
-						 GEngine->TerrainTessellationCheckCount;
+			CheckTess = ((SectionBaseX % TerrainTessellationCheckCount) +
+						 (SectionBaseY % TerrainTessellationCheckCount)) %
+						 TerrainTessellationCheckCount;
 		}
 
 		FLOAT TessCheckDist = Terrain->TessellationCheckDistance;
@@ -3139,10 +3187,14 @@ void FTerrainComponentSceneProxy::AddDecalInteraction_RenderingThread(const FDec
 			{
 				TessParam = Clamp<INT>((MaxTessellation*2), 1, TerrainObject->MaxTessellationLevel);
 			}
+#if UE3_RETAIL_TD
+			TerrainObject->UpdateResources_RenderingThread(TessParam, Decals);
+#else
 			TArray<FDecalInteraction*> AllDecals;
 			AllDecals = Decals[STATIC_DECALS];
 			AllDecals.Append(Decals[DYNAMIC_DECALS]);
 			TerrainObject->UpdateResources_RenderingThread(TessParam, AllDecals);
+#endif
 			TerrainObject->SetRepackRequired(FALSE);
 		}
 
@@ -3161,7 +3213,7 @@ void FTerrainComponentSceneProxy::AddDecalInteraction_RenderingThread(const FDec
 void FTerrainComponentSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags)
 {
 	// Do not draw the terrain if: using an unsupported shader platform, es2 rendering, or if we are emulating mobile rendering
-	if( (GRHIShaderPlatform!=SP_PCD3D_SM3 && GRHIShaderPlatform!=SP_PCD3D_SM4 && GRHIShaderPlatform!=SP_PCD3D_SM5 && GRHIShaderPlatform!=SP_PCOGL && GRHIShaderPlatform!=SP_XBOXD3D && GRHIShaderPlatform!=SP_PS3) || GUsingMobileRHI || GEmulateMobileRendering )
+	if( ((!UE3_RETAIL_TD || GRHIShaderPlatform!=SP_PCD3D_SM2) && GRHIShaderPlatform!=SP_PCD3D_SM3 && GRHIShaderPlatform!=SP_PCD3D_SM4 && GRHIShaderPlatform!=SP_PCD3D_SM5 && GRHIShaderPlatform!=SP_PCOGL && GRHIShaderPlatform!=SP_XBOXD3D && GRHIShaderPlatform!=SP_PS3) || GUsingMobileRHI || GEmulateMobileRendering )
 	{
 		return;
 	}
@@ -3187,10 +3239,14 @@ void FTerrainComponentSceneProxy::DrawDynamicElements(FPrimitiveDrawInterface* P
 			{
 				TessParam = Clamp<INT>((MaxTessellation*2), 1, TerrainObject->MaxTessellationLevel);
 			}
+#if UE3_RETAIL_TD
+			TerrainObject->UpdateResources_RenderingThread(TessParam, Decals);
+#else
 			TArray<FDecalInteraction*> AllDecals;
 			AllDecals = Decals[STATIC_DECALS];
 			AllDecals.Append(Decals[DYNAMIC_DECALS]);
 			TerrainObject->UpdateResources_RenderingThread(TessParam, AllDecals);
+#endif
 			TerrainObject->SetRepackRequired(FALSE);
 		}
 
@@ -3313,8 +3369,12 @@ FPrimitiveViewRelevance FTerrainComponentSceneProxy::GetViewRelevance(const FSce
 				Result.bNeedsPreRenderView = TRUE;
 				Result.bDynamicRelevance = TRUE;
 				Result.SetDPG(GetDepthPriorityGroup(View),TRUE);
+#if UE3_RETAIL_TD
+				Result.bDecalRelevance = HasRelevantDecals(View);
+#else
 				Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
 				Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+#endif
 				//@todo.SAS. Kick off the terrain tessellation in a separate here
 			}
 			if (IsShadowCast(View))
@@ -3322,8 +3382,12 @@ FPrimitiveViewRelevance FTerrainComponentSceneProxy::GetViewRelevance(const FSce
 				Result.bShadowRelevance = TRUE;
 			}
 
+#if UE3_RETAIL_TD
+			Result.bDecalRelevance = HasRelevantDecals(View);
+#else
 			Result.bDecalStaticRelevance = HasRelevantStaticDecals(View);
 			Result.bDecalDynamicRelevance = HasRelevantDynamicDecals(View);
+#endif
 		}
 	}
 	return Result;
@@ -3374,6 +3438,105 @@ IMPLEMENT_COMPARE_CONSTPOINTER( FDecalInteraction, UnTerrainRender,
 	return (A->DecalState.SortOrder <= B->DecalState.SortOrder) ? -1 : 1;
 } );
 
+#if UE3_RETAIL_TD
+void FTerrainComponentSceneProxy::DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI,
+	FPrimitiveDrawInterface* TranslucencyPDI, const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver)
+{
+	if (!bTranslucentReceiver)
+	{
+		DrawTerrainDecals(BasePassPDI, TranslucencyPDI, View, DPGIndex, FALSE, FALSE);
+	}
+}
+
+void FTerrainComponentSceneProxy::DrawLitDecalElements(FPrimitiveDrawInterface* PDI,
+	const FSceneView* View, UINT DPGIndex, UBOOL bKeepLightScissor)
+{
+	DrawTerrainDecals(PDI, PDI, View, DPGIndex, TRUE, bKeepLightScissor);
+}
+
+void FTerrainComponentSceneProxy::DrawTerrainDecals(FPrimitiveDrawInterface* BasePassPDI,
+	FPrimitiveDrawInterface* TranslucencyPDI, const FSceneView* View, UINT DPGIndex, UBOOL bLit, UBOOL bKeepLightScissor)
+{
+	if (!TerrainObject || !GetViewRelevance(View).GetDPG(DPGIndex))
+	{
+		return;
+	}
+
+	SCOPE_CYCLE_COUNTER(STAT_DecalRenderDynamicTerrainTime);
+	FMemMark Mark(GRenderingThreadMemStack);
+	TArray<FDecalInteraction*, TMemStackAllocator<GRenderingThreadMemStack> > DrawDecals;
+	for (INT Index = 0; Index < Decals.Num(); ++Index)
+	{
+		FDecalInteraction* Decal = Decals(Index);
+		const FDecalState& State = Decal->DecalState;
+		if (State.DepthPriorityGroup == DPGIndex && State.MaterialViewRelevance.bLit == bLit &&
+			(bLit || !Decal->bViewCulled) && Decal->RenderData->ReceiverResources.Num())
+		{
+			DrawDecals.AddItem(Decal);
+		}
+	}
+	Sort<USE_COMPARE_CONSTPOINTER(FDecalInteraction,UnTerrainRender)>(DrawDecals.GetData(), DrawDecals.Num());
+
+	const FMatrix WorldToLocal = LocalToWorld.Inverse();
+	for (INT BatchIndex = 0; BatchIndex < Meshes.Num(); ++BatchIndex)
+	{
+		if (!Meshes(BatchIndex).GetNumPrimitives())
+		{
+			continue;
+		}
+		FMeshBatch Mesh(Meshes(BatchIndex));
+		FTerrainDecalVertexFactoryBase* Factory = TerrainObject->DecalVertexFactory;
+		Mesh.VertexFactory = Factory->CastToFTerrainVertexFactory();
+		Mesh.CastShadow = FALSE;
+		Mesh.bIsDecal = TRUE;
+		for (INT Index = 0; Index < DrawDecals.Num(); ++Index)
+		{
+			const FDecalInteraction& Decal = *DrawDecals(Index);
+			const FDecalState& State = Decal.DecalState;
+			FDecalTerrainInteraction* Receiver = static_cast<FDecalTerrainInteraction*>(Decal.RenderData->ReceiverResources(0));
+			const TerrainDecalTessellationIndexBufferType* Indices = Receiver->GetSmoothIndexBuffer();
+			FVector2D MinCorner, MaxCorner;
+			if (!Indices || !Indices->NumTriangles || !State.QuadToClippedScreenSpaceAABB(View, MinCorner, MaxCorner, LocalToWorld))
+			{
+				continue;
+			}
+
+			FMeshBatchElement& Batch = Mesh.Elements(0);
+			Batch.IndexBuffer = Indices;
+			Batch.NumPrimitives = Indices->NumTriangles;
+			Mesh.MaterialRenderProxy = State.DecalMaterial->GetRenderProxy(FALSE);
+			Mesh.DecalState = &State;
+			Mesh.LCI = State.bDecalMaterialHasStaticLightingUsage ? CurrentMaterialInfo->ComponentLightInfo : NULL;
+			Mesh.DepthBias = State.DepthBias * 0.1f;
+			Mesh.SlopeScaleDepthBias = State.SlopeScaleDepthBias;
+			Factory->SetDecalMatrix(State.WorldTexCoordMtx);
+			Factory->SetDecalLocation(State.HitLocation);
+			Factory->SetDecalOffset(FVector2D(State.OffsetX, State.OffsetY));
+			Factory->SetDecalLocalBinormal(WorldToLocal.TransformNormal(State.HitBinormal).SafeNormal());
+			Factory->SetDecalLocalTangent(WorldToLocal.TransformNormal(State.HitTangent).SafeNormal());
+			Factory->SetDecalLocalNormal(WorldToLocal.TransformNormal(State.HitNormal).SafeNormal());
+			if (!bKeepLightScissor)
+			{
+				RHISetScissorRect(TRUE, appTrunc(MinCorner.X), appTrunc(MinCorner.Y), appTrunc(MaxCorner.X), appTrunc(MaxCorner.Y));
+			}
+			FPrimitiveDrawInterface* PDI = State.MaterialViewRelevance.bTranslucency ? TranslucencyPDI : BasePassPDI;
+			if (!bLit && PDI == BasePassPDI)
+			{
+				RHISetBlendState(TStaticBlendState<>::GetRHI());
+			}
+			const INT Passes = DrawRichMesh(PDI, Mesh, FLinearColor(0.5f, 1.0f, 0.5f),
+				FLinearColor::White, FLinearColor::White, PrimitiveSceneInfo, FALSE);
+			INC_DWORD_STAT_BY(STAT_DecalTriangles, Mesh.GetNumPrimitives() * Passes);
+			INC_DWORD_STAT(STAT_DecalDrawCalls);
+		}
+	}
+	if (!bKeepLightScissor)
+	{
+		RHISetScissorRect(FALSE, 0, 0, 0, 0);
+	}
+	Mark.Pop();
+}
+#else
 /**
 * Draws the primitive's static decal elements.  This is called from the game thread whenever this primitive is attached
 * as a receiver for a decal.
@@ -3689,6 +3852,8 @@ void FTerrainComponentSceneProxy::DrawDynamicDecalElements(
 	}
 }
 
+#endif
+
 /**
  *	Helper function for determining if a given view requires a tessellation check based on distance.
  *
@@ -3704,7 +3869,7 @@ UBOOL FTerrainComponentSceneProxy::CheckViewDistance(const FSceneView* View, con
 	const FSceneView* LocalView = View;
 	if (View->ParentViewFamily)
 	{
-		if ((View->ParentViewIndex != -1) && (View->ParentViewIndex <= View->ParentViewFamily->Views.Num()))
+		if ((View->ParentViewIndex != -1) && (View->ParentViewIndex < View->ParentViewFamily->Views.Num()))
 		{
 			// If the ParentViewIndex is set to a valid index, use that View
 			LocalView = View->ParentViewFamily->Views(View->ParentViewIndex);
@@ -3713,31 +3878,7 @@ UBOOL FTerrainComponentSceneProxy::CheckViewDistance(const FSceneView* View, con
 		if (View->ParentViewIndex == -1)
 		{
 			// Iterate over all the Views in the ParentViewFamily
-			FSceneView TempView(
-				View->Family,
-				View->State,
-				-1,
-				View->ParentViewFamily,
-				View->ActorVisibilityHistory,
-				View->ViewActor,
-				View->PostProcessChain,
-				View->PostProcessSettings,
-				View->Drawer,
-				View->X,
-				View->Y,
-				View->ClipX,
-				View->ClipY,
-				View->SizeX,
-				View->SizeY,
-				View->ViewMatrix,
-				View->ProjectionMatrix,
-				View->BackgroundColor,
-				View->OverlayColor,
-				View->ColorScale,
-				View->HiddenPrimitives,
-				FRenderingPerformanceOverrides(E_ForceInit),
-				View->LODDistanceFactor
-				);
+			FSceneView TempView(*View);
 			for (INT ViewIdx = 0; ViewIdx < View->ParentViewFamily->Views.Num(); ViewIdx++)
 			{
 				TempView.ParentViewIndex = ViewIdx;
@@ -3789,7 +3930,7 @@ void FTerrainComponentSceneProxy::ProcessPreRenderView(const FSceneView* View, A
 	const FSceneView* LocalView = View;
 	if (View->ParentViewFamily)
 	{
-		if ((View->ParentViewIndex != -1) && (View->ParentViewIndex <= View->ParentViewFamily->Views.Num()))
+		if ((View->ParentViewIndex != -1) && (View->ParentViewIndex < View->ParentViewFamily->Views.Num()))
 		{
 			// If the ParentViewIndex is set to a valid index, use that View
 			LocalView = View->ParentViewFamily->Views(View->ParentViewIndex);
@@ -3798,31 +3939,7 @@ void FTerrainComponentSceneProxy::ProcessPreRenderView(const FSceneView* View, A
 		if (View->ParentViewIndex == -1)
 		{
 			// Iterate over all the Views in the ParentViewFamily
-			FSceneView TempView(
-				View->Family,
-				View->State,
-				-1,
-				View->ParentViewFamily,
-				View->ActorVisibilityHistory,
-				View->ViewActor,
-				View->PostProcessChain,
-				View->PostProcessSettings,
-				View->Drawer,
-				View->X,
-				View->Y,
-				View->ClipX,
-				View->ClipY,
-				View->SizeX,
-				View->SizeY,
-				View->ViewMatrix,
-				View->ProjectionMatrix,
-				View->BackgroundColor,
-				View->OverlayColor,
-				View->ColorScale,
-				View->HiddenPrimitives,
-				FRenderingPerformanceOverrides(E_ForceInit),
-				View->LODDistanceFactor
-				);
+			FSceneView TempView(*View);
 			for (INT ViewIdx = 0; ViewIdx < View->ParentViewFamily->Views.Num(); ViewIdx++)
 			{
 				TempView.ParentViewIndex = ViewIdx;

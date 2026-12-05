@@ -498,6 +498,10 @@ public:
 	 * @param	InstanceIndex - For instanced static mesh shadow maps, which instance in the component this shadow map is for
 	 */
 	UShadowMap2D( UObject* Primitive, const FShadowMapData2D& RawData,const FGuid& InLightGuid,UMaterialInterface* Material,const FBoxSphereBounds& Bounds, ELightMapPaddingType InPaddingType, EShadowMapFlags InShadowmapFlags, INT InInstanceIndex = 0 );
+#else
+	UShadowMap2D(const FShadowMapData2D& RawData, const FGuid& LightGuid,
+		UMaterialInterface* Material, const FBoxSphereBounds& Bounds);
+	static void EncodeTextures();
 #endif
 
 	/**

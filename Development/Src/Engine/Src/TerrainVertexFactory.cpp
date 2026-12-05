@@ -272,7 +272,13 @@ FVertexFactoryShaderParameters* FTerrainVertexFactory::ConstructShaderParameters
 
 
 /** bind terrain vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+#if UE3_RETAIL_TD
+static const INT TerrainVertexFactoryMinPackageVersion = VER_CONTENT_RESAVE_AUGUST_2007_QA_BUILD;
+#else
+static const INT TerrainVertexFactoryMinPackageVersion = VER_TERRAIN_REMOVED_DISPLACEMENTS;
+#endif
+
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -375,7 +381,7 @@ FVertexFactoryShaderParameters* FTerrainDecalVertexFactory::ConstructShaderParam
 }
 
 /** bind terrain decal vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -465,7 +471,7 @@ FVertexFactoryShaderParameters* FTerrainMorphVertexFactory::ConstructShaderParam
 }
 
 /** bind terrain vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainMorphVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainMorphVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -499,7 +505,7 @@ FVertexFactoryShaderParameters* FTerrainMorphDecalVertexFactory::ConstructShader
 }
 
 /** bind terrain decal vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainMorphDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainMorphDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -593,7 +599,7 @@ FVertexFactoryShaderParameters* FTerrainFullMorphVertexFactory::ConstructShaderP
 }
 
 /** bind terrain vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainFullMorphVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainFullMorphVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -627,5 +633,5 @@ FVertexFactoryShaderParameters* FTerrainFullMorphDecalVertexFactory::ConstructSh
 }
 
 /** bind terrain decal vertex factory to its shader file and its shader parameters */
-IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainFullMorphDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, VER_TERRAIN_REMOVED_DISPLACEMENTS,0);
+IMPLEMENT_VERTEX_FACTORY_TYPE(FTerrainFullMorphDecalVertexFactory, "TerrainVertexFactory", TRUE, TRUE, TRUE, FALSE, TRUE, TerrainVertexFactoryMinPackageVersion,0);
 

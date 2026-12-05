@@ -683,7 +683,11 @@ FStaticLightingSystem::FStaticLightingSystem(const FLightingBuildOptions& InOpti
 	DOUBLE EncodingStartTime = appSeconds();
 
 	// Flush pending shadow-map and light-map encoding.
+#if UE3_RETAIL_TD
+	UShadowMap2D::EncodeTextures();
+#else
 	UShadowMap2D::EncodeTextures( bLightingSuccessful );
+#endif
 	FLightMap2D::EncodeTextures( bLightingSuccessful, TRUE );
 
 	// let the instanced components split/join themselves based on lighting

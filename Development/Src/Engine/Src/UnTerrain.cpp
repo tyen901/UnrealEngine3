@@ -10,11 +10,27 @@
 #include "UnDecalRenderData.h"
 #include "EngineMaterialClasses.h"
 #include "TerrainLight.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(ATerrain);
 IMPLEMENT_CLASS(UTerrainComponent);
 IMPLEMENT_CLASS(UTerrainMaterial);
 IMPLEMENT_CLASS(UTerrainLayerSetup);
+
+#if UE3_RETAIL_TD && PLATFORM_32BITS && !CONSOLE
+static_assert(sizeof(ATerrain) == 0x2ac);
+static_assert(offsetof(ATerrain, CachedDisplacements) == 0x230);
+static_assert(offsetof(ATerrain, CachedTerrainMaterials) == 0x25c);
+static_assert(sizeof(UTerrainComponent) == 0x250);
+static_assert(offsetof(UTerrainComponent, LightMap) == 0x1f0);
+static_assert(offsetof(UTerrainComponent, BVTree) == 0x230);
+static_assert(sizeof(UTerrainMaterial) == 0xb0);
+static_assert(sizeof(UTerrainLayerSetup) == 0x48);
+static_assert(sizeof(UTerrainWeightMapTexture) == 0x120);
+static_assert(sizeof(FTerrainMaterialMask) == 0xc);
+#endif
 
 static FPatchSampler	GCollisionPatchSampler(TERRAIN_MAXTESSELATION);
 
@@ -300,7 +316,9 @@ void ATerrain::RecreateComponents()
 			TerrainComponent->BlockRigidBody		= bBlockRigidBody;
 			TerrainComponent->bAcceptsDynamicLights	= bAcceptsDynamicLights;
 			TerrainComponent->LightingChannels		= LightingChannels;
+#if !UE3_RETAIL_TD
 			TerrainComponent->PhysMaterialOverride	= TerrainPhysMaterialOverride;
+#endif
 
 			// Set the collision display options
 			TerrainComponent->bDisplayCollisionLevel = bShowingCollision;
@@ -373,8 +391,10 @@ ATerrain* ATerrain::SplitTerrain( UBOOL SplitOnXAxis, INT RemainingPatches )
 	NewTerrain->bAcceptsDynamicLights		= bAcceptsDynamicLights;
 	NewTerrain->bLocked						= bLocked;
 	NewTerrain->bLockLocation				= bLockLocation;
+#if !UE3_RETAIL_TD
 	NewTerrain->TerrainPhysMaterialOverride	= TerrainPhysMaterialOverride;
 	NewTerrain->bUseWorldOriginTextureUVs	= bUseWorldOriginTextureUVs;
+#endif
 
 	// copy layers
 	for( INT i=0;i<Layers.Num();i++ )
@@ -1435,10 +1455,12 @@ void ATerrain::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 			(appStricmp(*PropThatChangedStr, TEXT("DrawScale3D")) == 0))
 		{
 			bRebuildCollisionData = TRUE;
+#if !UE3_RETAIL_TD
 			if( bUseWorldOriginTextureUVs )
 			{
 				bCycleComponents = TRUE;
 			}
+#endif
 		}
 		else
 		if (appStricmp(*PropThatChangedStr, TEXT("EditorTessellationLevel")) == 0)
@@ -1556,7 +1578,9 @@ void ATerrain::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEven
 		WeldEdgesToOtherTerrains();
 	}
 
+#if !UE3_RETAIL_TD
 	SetLightingGuid();
+#endif
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
@@ -1572,6 +1596,7 @@ void ATerrain::PostEditMove(UBOOL bFinished)
 	Super::PostEditMove( bFinished );
 }
 
+#if !UE3_RETAIL_TD
 void ATerrain::HandleLegacyTextureReferences()
 {
 	// Before VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE, material referenced textures were stored in the UMaterial or UMaterialInstance
@@ -1624,6 +1649,7 @@ void ATerrain::HandleLegacyTextureReferences()
 	}
 }
 
+#endif
 //
 //	ATerrain::PostLoad
 //
@@ -1632,10 +1658,12 @@ void ATerrain::PostLoad()
 {
 	Super::PostLoad();
 
+#if !UE3_RETAIL_TD
 	if (GetLinker() && GetLinker()->Ver() < VER_UNIFORM_EXPRESSIONS_IN_SHADER_CACHE)
 	{
 		HandleLegacyTextureReferences();
 	}
+#endif
 
 	// Remove terrain components from the main components array.
     for(INT ComponentIndex = 0;ComponentIndex < Components.Num();ComponentIndex++)
@@ -1659,7 +1687,9 @@ void ATerrain::PostLoad()
 			TerrainComponent->BlockRigidBody		= bBlockRigidBody;
 			TerrainComponent->bAcceptsDynamicLights	= bAcceptsDynamicLights;
 			TerrainComponent->LightingChannels		= LightingChannels;
+#if !UE3_RETAIL_TD
 			TerrainComponent->PhysMaterialOverride	= TerrainPhysMaterialOverride;
+#endif
 		}
 	}
 
@@ -1690,6 +1720,32 @@ void ATerrain::PostLoad()
 		}
 	}
 
+#if UE3_RETAIL_TD
+	for (INT Quality = 0; Quality < ARRAY_COUNT(CachedTerrainMaterials); ++Quality)
+	{
+		for (INT ComponentIndex = 0; ComponentIndex < TerrainComponents.Num(); ++ComponentIndex)
+		{
+			if (UTerrainComponent* Component = TerrainComponents(ComponentIndex))
+			{
+				for (INT BatchIndex = 0; BatchIndex < Component->BatchMaterials.Num(); ++BatchIndex)
+				{
+					GenerateCachedMaterial(Component->BatchMaterials(BatchIndex), EMaterialShaderQuality(Quality));
+				}
+			}
+		}
+	}
+
+	if (GCookingTarget & UE3::PLATFORM_Windows)
+	{
+		CacheResourceShaders(SP_PCD3D_SM2);
+		CacheResourceShaders(SP_PCD3D_SM3);
+		CacheResourceShaders(SP_PCD3D_SM4);
+	}
+	else
+	{
+		CacheResourceShaders(GRHIShaderPlatform);
+	}
+#else
 	// Make sure that all the necessary material resources are created on load, to work around a past bug where PreSave
 	// deleted MSP_SM2 material resources.
 	for (INT ComponentIndex = 0; ComponentIndex < TerrainComponents.Num(); ComponentIndex++)
@@ -1734,6 +1790,7 @@ void ATerrain::PostLoad()
 		CacheResourceShaders(GRHIShaderPlatform, FALSE);
 	}
 
+#endif
 	// only postload the ones for the current RHI platform
 	TArrayNoInit<FTerrainMaterialResource*>& CachedMaterials = GetCachedTerrainMaterials();
 	for( INT MatIdx = 0; MatIdx < CachedMaterials.Num(); MatIdx++ )
@@ -1741,7 +1798,7 @@ void ATerrain::PostLoad()
 		FTerrainMaterialResource* CachedMaterial = CachedMaterials(MatIdx);
 		if( CachedMaterial != NULL )
 		{
-			CachedMaterial->PostLoad();
+			CachedMaterial->PostLoad(UE3_RETAIL_TD && GRHIShaderPlatform == SP_PCD3D_SM2 ? MSQ_LOW : MSQ_TERRAIN);
 			if( GIsCooking )
 			{
 				// Material failed to compile? Don't bother streaming it if we are cooking!
@@ -1760,7 +1817,7 @@ void ATerrain::PostLoad()
 				FMaterialShaderMap* LocalShaderMap = CachedMaterial->GetShaderMap();
 				if( LocalShaderMap == NULL ||
 					CachedMaterial->MaterialIds.Num() == 0 ||
-					GetLinkerVersion() < VER_UNIFORMEXPRESSION_POSTLOADFIXUP )
+					(!UE3_RETAIL_TD && GetLinkerVersion() < VER_UNIFORMEXPRESSION_POSTLOADFIXUP) )
 				{
 					warnf(TEXT("Terrain::PostLoad> CachedMaterial failed to compile? Forcing re-compilation of materal %s"),*(CachedMaterial->GetFriendlyName()));
 					// Force re-compilation of the material.
@@ -2066,6 +2123,53 @@ void ATerrain::Serialize(FArchive& Ar)
 	}
 	Ar << WeightedTextureMaps;
 
+#if UE3_RETAIL_TD
+	const UBOOL bHasSM2Materials = Ar.Ver() >= VER_ADDED_TERRAIN_MATERIAL_FALLBACK;
+	if (Ar.IsLoading() || !bHasSM2Materials)
+	{
+		ClearCachedTerrainMaterials();
+	}
+
+	const INT NumMaterialCaches = bHasSM2Materials ? ARRAY_COUNT(CachedTerrainMaterials) : 1;
+	for (INT Quality = 0; Quality < NumMaterialCaches; ++Quality)
+	{
+		TArrayNoInit<FTerrainMaterialResource*>& Materials = CachedTerrainMaterials[Quality].CachedMaterials;
+		INT NumMaterials = Ar.IsLoading() ? 0 : Materials.Num();
+		Ar << NumMaterials;
+		if (Ar.IsLoading())
+		{
+			Materials.Add(NumMaterials);
+		}
+
+		for (INT Index = 0; Index < NumMaterials; ++Index)
+		{
+			if (Ar.IsLoading())
+			{
+				Materials(Index) = new FTerrainMaterialResource();
+			}
+			FTerrainMaterialResource& Material = *Materials(Index);
+			Ar << Material;
+			if (bHasSM2Materials && Ar.IsLoading() && Ar.IsTransacting())
+			{
+				Material.InitShaderMap(GRHIShaderPlatform, EMaterialShaderQuality(Quality));
+			}
+		}
+	}
+
+	if (Ar.Ver() >= VER_TERRAIN_SERIALIZE_DISPLACEMENTS)
+	{
+		CachedDisplacements.CountBytes(Ar);
+		INT NumDisplacements = CachedDisplacements.Num();
+		Ar << NumDisplacements;
+		if (Ar.IsLoading())
+		{
+			CachedDisplacements.Empty(NumDisplacements);
+			CachedDisplacements.Add(NumDisplacements);
+		}
+		Ar.Serialize(CachedDisplacements.GetData(), NumDisplacements);
+		Ar << MaxCollisionDisplacement;
+	}
+#else
 	if( Ar.Ver() < VER_ADDED_TERRAIN_MATERIAL_FALLBACK )
 	{
 		// Clean-up existing cached materials to avoid leaking memory
@@ -2142,6 +2246,7 @@ void ATerrain::Serialize(FArchive& Ar)
 	{
 		SetLightingGuid();
 	}
+#endif
 }
 
 //
@@ -3215,7 +3320,7 @@ FVector ATerrain::GetCollisionVertex(const FTerrainPatch& Patch,UINT PatchX,UINT
 	FLOAT	FracX = (FLOAT)SubX / (FLOAT)TesselationLevel,
 			FracY = (FLOAT)SubY / (FLOAT)TesselationLevel;
 
-	return FVector(
+	const FVector Vertex = FVector(
 		PatchX + FracX,
 		PatchY + FracY,
 		(-32768.0f +
@@ -3227,6 +3332,17 @@ FVector ATerrain::GetCollisionVertex(const FTerrainPatch& Patch,UINT PatchX,UINT
 			) *
 			TERRAIN_ZSCALE
 		);
+#if UE3_RETAIL_TD
+	const FVector TangentX(1.0f, 0.0f, GCollisionPatchSampler.SampleDerivX(Patch, SubX, SubY) * TERRAIN_ZSCALE);
+	const FVector TangentY(0.0f, 1.0f, GCollisionPatchSampler.SampleDerivY(Patch, SubX, SubY) * TERRAIN_ZSCALE);
+	const INT Index = (PatchY + SubY) * (NumPatchesX + 1) + PatchX + SubX;
+	const FLOAT Displacement = CachedDisplacements.IsValidIndex(Index)
+		? (CachedDisplacements(Index) - 127) * MaxCollisionDisplacement * (1.0f / 127.0f)
+		: 0.0f;
+	return Vertex + (TangentX ^ TangentY).UnsafeNormal() * Displacement;
+#else
+	return Vertex;
+#endif
 }
 
 //
@@ -4300,9 +4416,18 @@ void UTerrainComponent::Serialize( FArchive& Ar )
 	Ar << PatchBounds;
 	
 	// only allow full directional lightmaps for terrain when using SM3.
-	FLightMapSerializeHelper LightMapSerializeHelper(TRUE,LightMap);
+	#if UE3_RETAIL_TD
+	FLightMapSerializeHelper LightMapSerializeHelper(GRHIShaderPlatform != SP_PCD3D_SM2, LightMap);
+
+#else
+	FLightMapSerializeHelper LightMapSerializeHelper(TRUE, LightMap);
+#endif
 	Ar << LightMapSerializeHelper;
 	
+#if UE3_RETAIL_TD
+	PatchBatches.CountBytes(Ar);
+#endif
+
 	BatchMaterials.CountBytes( Ar );
 }
 
@@ -4457,11 +4582,14 @@ void UTerrainComponent::PostLoad()
 		BuildCollisionData();
 	}
 
+#if !UE3_RETAIL_TD
 	// Log a warning if collision data is missing
 	if (CollisionVertices.Num() == 0)
 	{
 		warnf(NAME_Warning,TEXT("Terrain was not properly rebuilt, missing collision data"));
 	}
+#endif
+
 }
 
 
@@ -5032,6 +5160,61 @@ FLOAT FTerrainWeightedMaterial::FilteredWeight(INT IntX,FLOAT FracX,INT IntY,FLO
 
 
 IMPLEMENT_CLASS(UTerrainWeightMapTexture);
+
+#if UE3_RETAIL_TD
+void UTerrainLayerSetup::SetMaterials(const TArray<FTerrainFilteredMaterial>&)
+{
+	// The retail native leaves Materials unchanged (Steam PC VA 0x00e01d00).
+}
+#endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindTerrainNative(const TCHAR* Name)
+{
+	static const Native CalcLayerBounds = static_cast<Native>(&ATerrain::execCalcLayerBounds);
+	return appStrcmp(Name, TEXT("intATerrainexecCalcLayerBounds")) == 0 ? &CalcLayerBounds : NULL;
+}
+
+const Native* FindTerrainLayerSetupNative(const TCHAR* Name)
+{
+	static const Native SetMaterials = static_cast<Native>(&UTerrainLayerSetup::execSetMaterials);
+	return appStrcmp(Name, TEXT("intUTerrainLayerSetupexecSetMaterials")) == 0 ? &SetMaterials : NULL;
+}
+}
+
+void InitializeRetailTerrainRegistrant(INT& Lookup)
+{
+	ATerrain::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTerrainNative);
+}
+
+void InitializeRetailTerrainLayerSetupRegistrant(INT& Lookup)
+{
+	UTerrainLayerSetup::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTerrainLayerSetupNative);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassTerrainComponent()
+{
+	return UTerrainComponent::StaticClass();
+}
+
+UClass* StaticClassTerrainMaterial()
+{
+	return UTerrainMaterial::StaticClass();
+}
+
+UClass* StaticClassTerrainWeightMapTexture()
+{
+	return UTerrainWeightMapTexture::StaticClass();
+}
+}
+#endif
+
 
 void UTerrainWeightMapTexture::Serialize( FArchive& Ar )
 {

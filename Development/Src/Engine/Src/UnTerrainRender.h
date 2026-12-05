@@ -235,10 +235,13 @@ public:
 					MorphingFlags = ETMORPH_Full;
 				}
 			}
+#if !UE3_RETAIL_TD
 			if( Terrain->bUseWorldOriginTextureUVs )
 			{
 				LayerCoordinateOffset = FVector(Terrain->Location.X / Terrain->DrawScale3D.X, Terrain->Location.Y / Terrain->DrawScale3D.Y, 0.f);
 			}
+#endif
+
 		}
 		Init();
 	}
@@ -460,7 +463,11 @@ private:
 							ShadowMap->GetTexture(),
 							ShadowMap->GetCoordinateScale(),
 							ShadowMap->GetCoordinateBias(),
+#if UE3_RETAIL_TD
+							TRUE
+#else
 							ShadowMap->IsShadowFactorTexture()
+#endif
 							)
 						);
 
@@ -537,6 +544,14 @@ public:
 	*/
 	virtual void DrawDynamicElements(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags);
 
+#if UE3_RETAIL_TD
+	virtual void DrawLitDecalElements(FPrimitiveDrawInterface* PDI, const FSceneView* View,
+		UINT DPGIndex, UBOOL bKeepLightScissor);
+	virtual void DrawDecalElements(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+		const FSceneView* View, UINT DPGIndex, UBOOL bTranslucentReceiver);
+	void DrawTerrainDecals(FPrimitiveDrawInterface* BasePassPDI, FPrimitiveDrawInterface* TranslucencyPDI,
+		const FSceneView* View, UINT DPGIndex, UBOOL bLit, UBOOL bKeepLightScissor);
+#else
 	/**
 	* Draws the primitive's dynamic decal elements.  This is called from the rendering thread for each frame of each view.
 	* The dynamic elements will only be rendered if GetViewRelevance declares dynamic relevance.
@@ -573,6 +588,7 @@ public:
 		FStaticPrimitiveDrawInterface* PDI,
 		const FDecalInteraction& DecalInteraction
 		);
+#endif
 
 	virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View);
 

@@ -343,12 +343,25 @@ public:
     TArrayNoInit<class UTerrainComponent*> TerrainComponents;
     INT NumSectionsX;
     INT NumSectionsY;
+#if UE3_RETAIL_TD
+    INT SectionSize;
+#endif
     TArrayNoInit<FTerrainWeightedMaterial> WeightedMaterials;
     TArrayNoInit<class UTerrainWeightMapTexture*> WeightedTextureMaps;
+#if UE3_RETAIL_TD
+    TArrayNoInit<BYTE> CachedDisplacements;
+    FLOAT MaxCollisionDisplacement;
+#endif
     INT MaxTesselationLevel;
     INT MinTessellationLevel;
     FLOAT TesselationDistanceScale;
+#if UE3_RETAIL_TD
+    INT TessellationCheckCount;
+#endif
     FLOAT TessellationCheckDistance;
+#if UE3_RETAIL_TD
+    FLOAT TessellationCheckBorder;
+#endif
     INT CollisionTesselationLevel;
     struct FCachedTerrainMaterialArray CachedTerrainMaterials[2];
     INT NumVerticesX;
@@ -362,7 +375,9 @@ public:
     BITFIELD bCastShadow:1;
     BITFIELD bForceDirectLightMap:1;
     BITFIELD bCastDynamicShadow:1;
+#if !UE3_RETAIL_TD
     BITFIELD bEnableSpecular:1;
+#endif
     BITFIELD bBlockRigidBody:1;
     BITFIELD bAllowRigidBodyUnderneath:1;
     BITFIELD bAcceptsDynamicLights:1;
@@ -371,16 +386,22 @@ public:
     BITFIELD bLocked:1;
     BITFIELD bHeightmapLocked:1;
     BITFIELD bShowingCollision:1;
+#if !UE3_RETAIL_TD
     BITFIELD bUseWorldOriginTextureUVs:1;
+#endif
     BITFIELD bShowWireframe:1;
+#if !UE3_RETAIL_TD
     class UPhysicalMaterial* TerrainPhysMaterialOverride;
+#endif
     FLightingChannelContainer LightingChannels;
+#if !UE3_RETAIL_TD
     FLightmassPrimitiveSettings LightmassSettings;
+#endif
     FRenderCommandFence* ReleaseResourcesFence;
     INT EditorTessellationLevel;
     TArrayNoInit<FSelectedTerrainVertex> SelectedVertices;
     FColor WireframeColor;
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
     FGuid LightingGuid;
 #endif // WITH_EDITORONLY_DATA
     //## END PROPS Terrain
@@ -399,9 +420,11 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PostEditMove(UBOOL bFinished);
 
+#if !UE3_RETAIL_TD
 protected:
 	void HandleLegacyTextureReferences();
 public:
+#endif
 
 	virtual void PostLoad();
 
@@ -437,6 +460,7 @@ public:
 	virtual void InitRBPhys();
 	virtual void TermRBPhys(FRBPhysScene* Scene);
 
+#if !UE3_RETAIL_TD
 	virtual const FGuid& GetLightingGuid() const
 	{
 #if WITH_EDITORONLY_DATA
@@ -453,6 +477,7 @@ public:
 		LightingGuid = appCreateGuid();
 #endif // WITH_EDITORONLY_DATA
 	}
+#endif
 
 	/**
 	 * Function that gets called from within Map_Check to allow this actor to check itself
@@ -650,7 +675,8 @@ public:
 	* @param Mask - bitmask combination of weight materials to be used
 	* @return new terrain material resource
 	*/
-	FTerrainMaterialResource* GenerateCachedMaterial(const FTerrainMaterialMask& Mask);
+	FTerrainMaterialResource* GenerateCachedMaterial(const FTerrainMaterialMask& Mask,
+		EMaterialShaderQuality Quality = MSQ_UNSPECIFIED);
 
 	/**
 	 *	RetrieveReleaseResourcesFence
@@ -898,9 +924,13 @@ public:
 	/**
 	 * Get the array of cached terrain material resource 
 	 */
-	FORCEINLINE TArrayNoInit<FTerrainMaterialResource*>& GetCachedTerrainMaterials()
+	FORCEINLINE TArrayNoInit<FTerrainMaterialResource*>& GetCachedTerrainMaterials(EShaderPlatform Platform = GRHIShaderPlatform)
 	{
+#if UE3_RETAIL_TD
+		return CachedTerrainMaterials[Platform == SP_PCD3D_SM2 ? MSQ_LOW : MSQ_HIGH].CachedMaterials;
+#else
 		return CachedTerrainMaterials[MSQ_TERRAIN].CachedMaterials;
+#endif
 	}
 
 	/**
@@ -1345,8 +1375,18 @@ public:
     INT TrueSectionSizeY;
     FLightMapRef LightMap;
     TArrayNoInit<FTerrainPatchBounds> PatchBounds;
+#if UE3_RETAIL_TD
+    TArrayNoInit<INT> PatchBatches;
+#endif
     TArrayNoInit<FTerrainMaterialMask> BatchMaterials;
     INT FullBatch;
+#if UE3_RETAIL_TD
+    INT* PatchBatchOffsets;
+    INT* WorkingOffsets;
+    INT* PatchBatchTriangles;
+    BYTE* PatchCachedTessellationValues;
+    BYTE* TesselationLevels;
+#endif
     FTerrainBVTree BVTree;
     TArrayNoInit<FVector> CollisionVertices;
     class NxHeightField* RBHeightfield;
@@ -1354,7 +1394,11 @@ public:
     SCRIPT_ALIGN;
     //## END PROPS TerrainComponent
 
+#if UE3_RETAIL_TD
+    DECLARE_CLASS(UTerrainComponent,UPrimitiveComponent,CLASS_NoExport,Engine)
+#else
     DECLARE_CLASS(UTerrainComponent,UPrimitiveComponent,0,Engine)
+#endif
 	/**
 	 * Builds the collision data for this terrain
 	 */
@@ -1670,6 +1714,15 @@ public:
     TArrayNoInit<FTerrainFilteredMaterial> Materials;
     //## END PROPS TerrainLayerSetup
 
+#if UE3_RETAIL_TD
+    void SetMaterials(const TArray<FTerrainFilteredMaterial>& NewMaterials);
+    DECLARE_FUNCTION(execSetMaterials)
+    {
+        P_GET_TARRAY(FTerrainFilteredMaterial, NewMaterials);
+        P_FINISH;
+        SetMaterials(NewMaterials);
+    }
+#endif
     DECLARE_CLASS(UTerrainLayerSetup,UObject,0,Engine)
 	/** returns the alpha that should be used in the weighting for the given material in this layer at the given world vertex
 	 * @param Material the filtered material that is being weighted
@@ -1688,6 +1741,23 @@ public:
 	virtual void PostLoad();
 };
 
+#if UE3_RETAIL_TD
+struct FTerrainFoliageMesh
+{
+    class UStaticMesh* StaticMesh;
+    class UMaterialInterface* Material;
+    INT Density;
+    FLOAT MaxDrawRadius;
+    FLOAT MinTransitionRadius;
+    FLOAT MinScale;
+    FLOAT MaxScale;
+    INT Seed;
+    FLOAT SwayScale;
+    FLOAT AlphaMapThreshold;
+    FLOAT SlopeRotationBlend;
+};
+#endif
+
 class UTerrainMaterial : public UObject
 {
 public:
@@ -1701,6 +1771,9 @@ public:
     class UMaterialInterface* Material;
     class UTexture2D* DisplacementMap;
     FLOAT DisplacementScale;
+#if UE3_RETAIL_TD
+    TArrayNoInit<FTerrainFoliageMesh> FoliageMeshes;
+#endif
     //## END PROPS TerrainMaterial
 
     DECLARE_CLASS(UTerrainMaterial,UObject,0,Engine)
@@ -1722,6 +1795,9 @@ public:
 #endif // !NAMES_ONLY
 
 AUTOGENERATE_FUNCTION(ATerrain,-1,execCalcLayerBounds);
+#if UE3_RETAIL_TD
+AUTOGENERATE_FUNCTION(UTerrainLayerSetup,-1,execSetMaterials);
+#endif
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
@@ -1769,7 +1845,9 @@ VERIFY_CLASS_OFFSET_NODIE(ALandscape,Landscape,LayerInfos_DEPRECATED)
 VERIFY_CLASS_SIZE_NODIE(ALandscape)
 VERIFY_CLASS_OFFSET_NODIE(ATerrain,Terrain,Heights)
 #if WITH_EDITORONLY_DATA
+#if !UE3_RETAIL_TD
 VERIFY_CLASS_OFFSET_NODIE(ATerrain,Terrain,LightingGuid)
+#endif
 #else
 VERIFY_CLASS_OFFSET_NODIE(ATerrain,Terrain,WireframeColor)
 #endif

@@ -4,10 +4,10 @@
 =============================================================================*/
 
 #include "EnginePrivate.h"
+#include "UnTextureLayout.h"
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "EngineMeshClasses.h"
 #include "EngineFoliageClasses.h"
-#include "UnTextureLayout.h"
 #endif
 
 IMPLEMENT_CLASS(UShadowMap2D);
@@ -26,6 +26,212 @@ FLightInteraction UShadowMap2D::GetInteraction() const
 	return FLightInteraction::ShadowMap2D(GetTexture(), GetCoordinateScale(), GetCoordinateBias(), IsShadowFactorTexture());
 #endif
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+struct FShadowMapAllocation
+{
+	UShadowMap2D* ShadowMap;
+	UObject* Outer;
+	UMaterialInterface* Material;
+	FGuid LightGuid;
+	UINT Width;
+	UINT Height;
+	UINT X;
+	UINT Y;
+	TArray<FQuantizedShadowSample> Samples;
+};
+
+struct FShadowMapAtlas : FTextureLayout
+{
+	FShadowMapAtlas(UObject* InOuter, UINT Width, UINT Height)
+		: FTextureLayout(1, 1, Width, Height, TRUE), Outer(InOuter)
+	{
+	}
+
+	UBOOL Add(FShadowMapAllocation& Allocation)
+	{
+		if (Outer != Allocation.Outer || !AddElement(Allocation.X, Allocation.Y, Allocation.Width, Allocation.Height))
+		{
+			return FALSE;
+		}
+		Allocations.AddItem(&Allocation);
+		return TRUE;
+	}
+
+	UObject* Outer;
+	TArray<FShadowMapAllocation*> Allocations;
+};
+
+TIndirectArray<FShadowMapAllocation> PendingShadowMaps;
+UINT PendingShadowMapTexels;
+
+void DownsampleShadowMap(const TArray<FQuantizedShadowSample>& Source, UINT SourceWidth, UINT SourceHeight,
+	TArray<FQuantizedShadowSample>& Dest, UINT Width, UINT Height)
+{
+	const UINT StepX = SourceWidth / Width;
+	const UINT StepY = SourceHeight / Height;
+	Dest.AddZeroed(Width * Height);
+	for (UINT Y = 0; Y < Height; ++Y)
+	{
+		for (UINT X = 0; X < Width; ++X)
+		{
+			UINT Coverage = 0;
+			UINT Visibility = 0;
+			for (UINT DY = 0; DY < StepY; ++DY)
+			{
+				for (UINT DX = 0; DX < StepX; ++DX)
+				{
+					const FQuantizedShadowSample& Sample = Source((Y * StepY + DY) * SourceWidth + X * StepX + DX);
+					Coverage += Sample.Coverage;
+					Visibility += Sample.Visibility * Sample.Coverage;
+				}
+			}
+			if (Coverage)
+			{
+				FQuantizedShadowSample& Sample = Dest(Y * Width + X);
+				Sample.Visibility = BYTE(appTrunc(FLOAT(Visibility) / FLOAT(Coverage)));
+				Sample.Coverage = BYTE(Coverage / (StepX * StepY));
+			}
+		}
+	}
+}
+
+void FillShadowMapBorder(TArray<FQuantizedShadowSample>& Samples, INT Width, INT Height)
+{
+	static const INT Weights[3][3] = {{1, 255, 1}, {255, 0, 255}, {1, 255, 1}};
+	for (INT Y = 0; Y < Height; ++Y)
+	{
+		for (INT X = 0; X < Width; ++X)
+		{
+			FQuantizedShadowSample& Dest = Samples(Y * Width + X);
+			if (Dest.Coverage)
+			{
+				continue;
+			}
+			UINT Coverage = 0;
+			UINT Visibility = 0;
+			for (INT SY = Max(0, Y - 1); SY <= Min(Height - 1, Y + 1); ++SY)
+			{
+				for (INT SX = Max(0, X - 1); SX <= Min(Width - 1, X + 1); ++SX)
+				{
+					const FQuantizedShadowSample& Sample = Samples(SY * Width + SX);
+					const UINT Weight = Sample.Coverage * Weights[SY - Y + 1][SX - X + 1];
+					Coverage += Weight;
+					Visibility += Sample.Visibility * Weight;
+				}
+			}
+			if (Coverage)
+			{
+				Dest.Visibility = BYTE(appTrunc(FLOAT(Visibility) / FLOAT(Coverage)));
+			}
+		}
+	}
+}
+}
+
+UShadowMap2D::UShadowMap2D(const FShadowMapData2D& RawData, const FGuid& InLightGuid,
+	UMaterialInterface* Material, const FBoxSphereBounds& Bounds)
+	: LightGuid(InLightGuid)
+{
+	check(RawData.GetType() == FShadowMapData2D::SHADOW_FACTOR_DATA ||
+		RawData.GetType() == FShadowMapData2D::SHADOW_FACTOR_DATA_QUANTIZED);
+	FShadowMapAllocation* Allocation = new(PendingShadowMaps) FShadowMapAllocation;
+	Allocation->ShadowMap = this;
+	Allocation->Outer = GetOutermost();
+	Allocation->Material = Material;
+	Allocation->LightGuid = InLightGuid;
+	Allocation->Width = RawData.GetSizeX();
+	Allocation->Height = RawData.GetSizeY();
+	RawData.Quantize(Allocation->Samples);
+
+	PendingShadowMapTexels += Allocation->Width * Allocation->Height;
+	const UINT MaxSize = GWorld->GetWorldInfo()->PackedLightAndShadowMapTextureSize;
+	if (PendingShadowMapTexels >= Square(MaxSize) * 4)
+	{
+		EncodeTextures();
+	}
+}
+
+void UShadowMap2D::EncodeTextures()
+{
+	PendingShadowMapTexels = 0;
+	const UINT MaxSize = GWorld->GetWorldInfo()->PackedLightAndShadowMapTextureSize;
+	TIndirectArray<FShadowMapAtlas> Atlases;
+	for (INT Index = 0; Index < PendingShadowMaps.Num(); ++Index)
+	{
+		FShadowMapAllocation& Allocation = PendingShadowMaps(Index);
+		UBOOL bPacked = FALSE;
+		for (INT AtlasIndex = 0; AtlasIndex < Atlases.Num() && !bPacked; ++AtlasIndex)
+		{
+			bPacked = Atlases(AtlasIndex).Add(Allocation);
+		}
+
+		if (!bPacked)
+		{
+			const UBOOL bOversized = Allocation.Width > MaxSize || Allocation.Height > MaxSize;
+			const UINT Width = bOversized ? appRoundUpToPowerOfTwo(Allocation.Width) : MaxSize;
+			const UINT Height = bOversized ? appRoundUpToPowerOfTwo(Allocation.Height) : MaxSize;
+			FShadowMapAtlas* Atlas = new(Atlases) FShadowMapAtlas(Allocation.Outer, Width, Height);
+			verify(Atlas->Add(Allocation));
+		}
+	}
+
+	for (INT Index = 0; Index < Atlases.Num(); ++Index)
+	{
+		FShadowMapAtlas& Atlas = Atlases(Index);
+		const UINT Width = Atlas.GetSizeX();
+		const UINT Height = Atlas.GetSizeY();
+		UShadowMapTexture2D* ShadowTexture = new(Atlas.Outer) UShadowMapTexture2D;
+		ShadowTexture->SizeX = Width;
+		ShadowTexture->SizeY = Height;
+		ShadowTexture->Format = PF_G8;
+		ShadowTexture->LODGroup = TEXTUREGROUP_LightAndShadowMap;
+
+		TArray<TArray<FQuantizedShadowSample> > Mips;
+		const UINT NumMips = Max(appCeilLogTwo(Width), appCeilLogTwo(Height)) + 1;
+		Mips.AddZeroed(NumMips);
+		Mips(0).AddZeroed(Width * Height);
+		for (INT AllocationIndex = 0; AllocationIndex < Atlas.Allocations.Num(); ++AllocationIndex)
+		{
+			FShadowMapAllocation& Allocation = *Atlas.Allocations(AllocationIndex);
+			for (UINT Y = 0; Y < Allocation.Height; ++Y)
+			{
+				appMemcpy(&Mips(0)((Allocation.Y + Y) * Width + Allocation.X),
+					&Allocation.Samples(Y * Allocation.Width), Allocation.Width * sizeof(FQuantizedShadowSample));
+			}
+			Allocation.Samples.Empty();
+			Allocation.ShadowMap->Texture = ShadowTexture;
+			Allocation.ShadowMap->CoordinateScale = FVector2D(FLOAT(Allocation.Width) / Width, FLOAT(Allocation.Height) / Height);
+			Allocation.ShadowMap->CoordinateBias = FVector2D((Allocation.X + 0.5f) / Width, (Allocation.Y + 0.5f) / Height);
+		}
+		for (UINT Level = 1; Level < NumMips; ++Level)
+		{
+			DownsampleShadowMap(Mips(Level - 1), Max(1u, Width >> (Level - 1)), Max(1u, Height >> (Level - 1)),
+				Mips(Level), Max(1u, Width >> Level), Max(1u, Height >> Level));
+		}
+		for (UINT Level = 0; Level < NumMips; ++Level)
+		{
+			const UINT MipWidth = Max(1u, Width >> Level);
+			const UINT MipHeight = Max(1u, Height >> Level);
+			FillShadowMapBorder(Mips(Level), MipWidth, MipHeight);
+			FTexture2DMipMap* Mip = new(ShadowTexture->Mips) FTexture2DMipMap;
+			Mip->SizeX = MipWidth;
+			Mip->SizeY = MipHeight;
+			Mip->Data.Lock(LOCK_READ_WRITE);
+			BYTE* Texels = static_cast<BYTE*>(Mip->Data.Realloc(MipWidth * MipHeight));
+			for (UINT Texel = 0; Texel < MipWidth * MipHeight; ++Texel)
+			{
+				Texels[Texel] = Mips(Level)(Texel).Visibility;
+			}
+			Mip->Data.Unlock();
+		}
+		ShadowTexture->UpdateResource();
+	}
+	PendingShadowMaps.Empty();
+}
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if !CONSOLE

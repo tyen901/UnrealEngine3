@@ -38,6 +38,9 @@ struct FTerrainPatchBounds
 //
 //	FTerrainMaterialMask - Contains a bitmask for selecting weighted materials on terrain.
 //
+#if UE3_RETAIL_TD
+#pragma pack(push, 4)
+#endif
 struct FTerrainMaterialMask
 {
 protected:
@@ -86,6 +89,10 @@ public:
 		return Ar;
 	}
 };
+
+#if UE3_RETAIL_TD
+#pragma pack(pop)
+#endif
 
 //
 //	FNoiseParameter
@@ -880,7 +887,7 @@ public:
 	friend FArchive& operator<<(FArchive& Ar,FTerrainMaterialResource& R);
 
 	/** Called after deserialization of the material during loading. */
-	void PostLoad();
+	void PostLoad(EMaterialShaderQuality Quality);
 	/** Called before the resource is saved.						 */
 	void PreSave();
 
