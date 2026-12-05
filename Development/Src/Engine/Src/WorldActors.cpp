@@ -8,6 +8,27 @@
 #include "DemoRecording.h"
 #include "EngineAIClasses.h"
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace UE3::RetailEngine
+{
+void FinishMusicForLevelTransition(AWorldInfo* WorldInfo);
+}
+
+void UWorld::CleanUpBeforeLevelTransition()
+{
+	for (INT Index = 0; Index < PersistentLevel->Actors.Num(); ++Index)
+	{
+		AActor* Actor = PersistentLevel->Actors(Index);
+		if (Actor && Actor->bKillDuringLevelTransition)
+		{
+			DestroyActor(Actor);
+		}
+	}
+
+	UE3::RetailEngine::FinishMusicForLevelTransition(GetWorldInfo());
+}
+#endif
+
 //
 // Spawn a brush.
 //

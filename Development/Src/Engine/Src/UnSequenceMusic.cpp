@@ -392,6 +392,24 @@ void USeqAct_CrossFadeMusicTracks::UpdateObject()
 	}
 }
 
+namespace UE3::RetailEngine
+{
+void FinishMusicForLevelTransition(AWorldInfo* WorldInfo)
+{
+	if (WorldInfo)
+	{
+		USeqAct_CrossFadeMusicTracks* Action = WorldInfo->LastMusicAction;
+		if (Action && Action->CurrPlayingTrack)
+		{
+			Action->CurrPlayingTrack->FadeOut(0.1f, 0.0f);
+			Action->CurrPlayingTrack = NULL;
+			WorldInfo->LastMusicAction = NULL;
+		}
+		WorldInfo->LastMusicTrack.TheSoundCue = NULL;
+	}
+}
+}
+
 void USeqAct_CrossFadeMusicTracks::StopAllMusicManagerSounds()
 {
 	if (USequence* Root = GetMusicSequence())

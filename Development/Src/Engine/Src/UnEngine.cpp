@@ -2109,6 +2109,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("Occlusion queries are now %s"),GIgnoreAllOcclusionQueries ? TEXT("disabled") : TEXT("enabled")); 
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("LANDSCAPE")) )
 	{
 		extern UBOOL GUseLandscapeBatching;
@@ -2136,6 +2137,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return TRUE;
 	}
+#endif
 	else if( ParseCommand(&Cmd,TEXT("ToggleHiPriThreadPool")) )
 	{
 		GHiPriThreadPoolForceOff = !GHiPriThreadPoolForceOff;
