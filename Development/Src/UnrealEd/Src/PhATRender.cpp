@@ -3,12 +3,24 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorOptions.h"
+#include "EnginePhysicsClasses.h"
+#include "PreviewScene.h"
+#include "UnEdComponents.h"
+#include "DockingParent.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "PhAT.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineAnimClasses.h"
 #include "ScopedTransaction.h"
+#if !UE3_RETAIL_TD
 #include "..\..\Launch\Resources\resource.h"
+#endif
 
 static const FColor BoneUnselectedColor(170,155,225);
 static const FColor BoneSelectedColor(185,70,0);
@@ -560,8 +572,12 @@ void WxPhAT::DrawConstraint(INT ConstraintIndex, const FSceneView* View, FPrimit
 	FMatrix Con1Frame = GetConstraintMatrix(ConstraintIndex, 0, 1.f);
 	FMatrix Con2Frame = GetConstraintMatrix(ConstraintIndex, 1, 1.f);
 
+#if UE3_RETAIL_TD
+	const FLOAT DrawScale = 1.f;
+#else
 	FLOAT ZoomFactor = Min<FLOAT>(View->ProjectionMatrix.M[0][0], View->ProjectionMatrix.M[1][1]);
 	FLOAT DrawScale = View->Project(Con1Frame.GetOrigin()).W * (EditorSimOptions->ConstraintDrawSize / ZoomFactor);
+#endif
 
 	cs->DrawConstraint(PDI, 1.f, DrawScale, bDrawLimits, bDrawSelected, PhATViewportClient->JointLimitMaterial, Con1Frame, Con2Frame, bDrawAsPoint);
 }
@@ -886,6 +902,9 @@ void WxPhAT::DrawCurrentWidget(const FSceneView* View, FPrimitiveDrawInterface* 
 
 	FVector WidgetOrigin = WidgetTM.GetOrigin();
 
+#if UE3_RETAIL_TD
+	const FLOAT DrawScale = 1.f;
+#else
 	FLOAT ZoomFactor = Min<FLOAT>(View->ProjectionMatrix.M[0][0], View->ProjectionMatrix.M[1][1]);
 	FLOAT WidgetRadius = View->Project(WidgetOrigin).W * (UnrealEd_WidgetSize / ZoomFactor);
 

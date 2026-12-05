@@ -4,13 +4,14 @@
 
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
+#include "RetailEditorResourceIds.h"
 #else
 #include "UnrealEd.h"
-#include "DlgSelectGroup.h"
 #include <commctrl.h>
 #endif
 
 #include "Controls.h"
+#include "DlgSelectGroup.h"
 
 UBOOL IsChildWindowOf (wxWindow* InChildWindow, wxWindow* InTestParentWindow)
 {
@@ -238,12 +239,32 @@ WxNameTextValidator::WxNameTextValidator( wxString* StorageLocation, DWORD NameV
 }
 
 
+#endif
+
+/** For runtime creation of WxComboBox items */
+IMPLEMENT_DYNAMIC_CLASS(WxComboBox,wxComboBox);
+
 /*-----------------------------------------------------------------------------
 	WxPkgGrpNameCtrl.
 -----------------------------------------------------------------------------*/
 
+namespace PackageGroupControl
+{
+#if UE3_RETAIL_TD
+constexpr wxWindowID Package = UE3::RetailUnrealEd::IDCB_PACKAGE;
+constexpr wxWindowID Group = UE3::RetailUnrealEd::IDEC_GROUP;
+constexpr wxWindowID Browse = UE3::RetailUnrealEd::IDPB_BROWSE;
+constexpr wxWindowID Name = UE3::RetailUnrealEd::IDEC_NAME;
+#else
+constexpr wxWindowID Package = IDCB_PACKAGE;
+constexpr wxWindowID Group = IDEC_GROUP;
+constexpr wxWindowID Browse = IDPB_BROWSE;
+constexpr wxWindowID Name = IDEC_NAME;
+#endif
+}
+
 BEGIN_EVENT_TABLE( WxPkgGrpNameCtrl, wxPanel )
-	EVT_BUTTON( IDPB_BROWSE, WxPkgGrpNameCtrl::OnBrowse )
+	EVT_BUTTON( PackageGroupControl::Browse, WxPkgGrpNameCtrl::OnBrowse )
 END_EVENT_TABLE()
 
 WxPkgGrpNameCtrl::WxPkgGrpNameCtrl( wxWindow* parent, wxWindowID id, wxSizer* InParentSizer, UBOOL bDeferLocalization )
@@ -255,7 +276,7 @@ WxPkgGrpNameCtrl::WxPkgGrpNameCtrl( wxWindow* parent, wxWindowID id, wxSizer* In
 		PkgLabel = new wxStaticText( this,	 wxID_STATIC, TEXT("Package") );
 		FlexGridSizer->Add(PkgLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE, 5);
 
-		PkgCombo = new WxComboBox( this, IDCB_PACKAGE, TEXT(""), wxDefaultPosition, wxDefaultSize, 0, NULL, wxCB_DROPDOWN|wxCB_SORT );
+		PkgCombo = new WxComboBox( this, PackageGroupControl::Package, TEXT(""), wxDefaultPosition, wxDefaultSize, 0, NULL, wxCB_DROPDOWN|wxCB_SORT );
 		
 		TArray<FString> PackageFiles = GPackageFileCache->GetPackageFileList();
 		for ( TArray<FString>::TConstIterator PkgIter( PackageFiles ); PkgIter; ++PkgIter )
@@ -271,17 +292,17 @@ WxPkgGrpNameCtrl::WxPkgGrpNameCtrl( wxWindow* parent, wxWindowID id, wxSizer* In
 		GrpLabel = new wxStaticText( this, wxID_STATIC, TEXT("Group") );
 		FlexGridSizer->Add( GrpLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE|wxEXPAND, 5 );
 
-		GrpEdit = new wxTextCtrl( this, IDEC_GROUP, TEXT(""), wxDefaultPosition, wxSize(200, -1) );
+		GrpEdit = new wxTextCtrl( this, PackageGroupControl::Group, TEXT(""), wxDefaultPosition, wxSize(200, -1) );
 		FlexGridSizer->Add( GrpEdit, 0, wxGROW|wxALIGN_CENTER_VERTICAL|wxALL, 5 );
 
 		BrowseB.Load( TEXT("Search") );
-		BrowseButton = new WxBitmapButton( this, IDPB_BROWSE, BrowseB, wxDefaultPosition, wxSize(24, -1) );
+		BrowseButton = new WxBitmapButton( this, PackageGroupControl::Browse, BrowseB, wxDefaultPosition, wxSize(24, -1) );
 		FlexGridSizer->Add( BrowseButton, 0, wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL|wxALL, 5 );
 
 		NameLabel = new wxStaticText( this, wxID_STATIC, TEXT("Name"));
 		FlexGridSizer->Add( NameLabel, 0, wxALIGN_LEFT|wxALIGN_CENTER_VERTICAL|wxALL|wxADJUST_MINSIZE|wxEXPAND, 5 );
 
-		NameEdit = new wxTextCtrl( this, IDEC_NAME, TEXT("") );
+		NameEdit = new wxTextCtrl( this, PackageGroupControl::Name, TEXT("") );
 		FlexGridSizer->Add( NameEdit, 0, wxALIGN_LEFT|wxGROW|wxALL, 5 );
 	}
 	if( InParentSizer )
@@ -313,6 +334,7 @@ void WxPkgGrpNameCtrl::OnBrowse( wxCommandEvent& In )
 	}
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxPkgGrpNameSbsCtrl.
 -----------------------------------------------------------------------------*/
@@ -644,9 +666,6 @@ void WxTreeCtrl::RestoreSelectionExpansionStateRecurse(wxTreeItemId& Item)
 	}
 }
 
-
-/** For runtime creation of WxComboBox items */
-IMPLEMENT_DYNAMIC_CLASS(WxComboBox,wxComboBox);
 
 
 /*-----------------------------------------------------------------------------

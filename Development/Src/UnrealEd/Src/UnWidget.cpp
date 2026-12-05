@@ -12,39 +12,6 @@ static const FLOAT ROTATION_TEXT_RADIUS = 75.0f;
 static const INT AXIS_CIRCLE_SIDES		= 24;
 
 
-FWidget::FWidget()
-{
-	// Compute and store sample vertices for drawing the axis arrow heads
-
-	AxisColorX = FColor(255,0,0);
-	AxisColorY = FColor(0,255,0);
-	AxisColorZ = FColor(0,0,255);
-	PlaneColorXY = FColor(255,255,0);
-	CurrentColor = FColor(255,255,0);
-
-	AxisMaterialX = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetMaterial_X"),NULL,LOAD_None,NULL );
-	AxisMaterialY = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetMaterial_Y"),NULL,LOAD_None,NULL );
-	AxisMaterialZ = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetMaterial_Z"),NULL,LOAD_None,NULL );
-	PlaneMaterialXY = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetVertexColorMaterial"),NULL,LOAD_None,NULL );
-	GridMaterial = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetGridVertexColorMaterial_Mat"),NULL,LOAD_None,NULL );
-	if (!GridMaterial)
-	{
-		GridMaterial = PlaneMaterialXY;
-	}
-	CurrentMaterial = (UMaterial*)UObject::StaticLoadObject( UMaterial::StaticClass(),NULL,TEXT("EditorMaterials.WidgetMaterial_Current"),NULL,LOAD_None,NULL );
-
-	CurrentAxis = AXIS_None;
-
-	CustomCoordSystem = FMatrix::Identity;
-
-	bAbsoluteTranslationInitialOffsetCached = FALSE;
-	InitialTranslationOffset = FVector(0,0,0);
-	InitialTranslationPosition = FVector(0, 0, 0);
-
-	bDragging = FALSE;
-	bSnapEnabled = FALSE;
-}
-
 extern INT DrawStringCenteredZ(FCanvas* Canvas,FLOAT StartX,FLOAT StartY,FLOAT Z,const TCHAR* Text,class UFont* Font,const FLinearColor& Color);
 extern void StringSize(UFont* Font,INT& XL,INT& YL,const TCHAR* Text);
 

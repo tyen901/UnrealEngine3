@@ -2,7 +2,11 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#else
 #include "UnrealEd.h"
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxBitmapButton.
@@ -16,30 +20,49 @@ END_EVENT_TABLE()
 
 WxBitmapButton::WxBitmapButton()
 {
-	bOnRightForward = TRUE;			// Default to TRUE, so forwards right click/button input to the parent
+#if !UE3_RETAIL_TD
+	bOnRightForward = TRUE;
+#endif
 }
 
-WxBitmapButton::WxBitmapButton( wxWindow* InParent, wxWindowID InID, WxBitmap InBitmap, const wxPoint& InPos, const wxSize& InSize, const UBOOL InOnRightForward )
+WxBitmapButton::WxBitmapButton( wxWindow* InParent, wxWindowID InID, WxBitmap InBitmap, const wxPoint& InPos, const wxSize& InSize
+#if !UE3_RETAIL_TD
+	, const UBOOL InOnRightForward
+#endif
+)
 	: wxBitmapButton( InParent, InID, InBitmap, InPos, InSize )
 {
+#if !UE3_RETAIL_TD
 	bOnRightForward = InOnRightForward;
+#endif
 }
 
 WxBitmapButton::~WxBitmapButton()
 {
 }
 
-void WxBitmapButton::Create( wxWindow* InParent, wxWindowID InID, WxBitmap* InBitmap, const wxPoint& InPos, const wxSize& InSize, const UBOOL InOnRightForward )
+void WxBitmapButton::Create( wxWindow* InParent, wxWindowID InID, WxBitmap* InBitmap, const wxPoint& InPos, const wxSize& InSize
+#if !UE3_RETAIL_TD
+	, const UBOOL InOnRightForward
+#endif
+)
 {
 	wxBitmapButton::Create( InParent, InID, *InBitmap, InPos, InSize );
 
+#if !UE3_RETAIL_TD
 	bOnRightForward = InOnRightForward;
+#endif
 }
 
 void WxBitmapButton::OnRightButtonDown( wxMouseEvent& In )
 {
-	// Only forward right click/button input to the parent if specified
-	if (bOnRightForward && GetParent())
+#if !UE3_RETAIL_TD
+	if (!bOnRightForward)
+	{
+		return;
+	}
+#endif
+	if (GetParent())
 	{
 		GetParent()->GetEventHandler()->ProcessEvent(In);
 	}
@@ -47,8 +70,13 @@ void WxBitmapButton::OnRightButtonDown( wxMouseEvent& In )
 
 void WxBitmapButton::OnRightButtonUp(wxMouseEvent& In)
 {
-	// Only forward right click/button input to the parent if specified
-	if (bOnRightForward && GetParent())
+#if !UE3_RETAIL_TD
+	if (!bOnRightForward)
+	{
+		return;
+	}
+#endif
+	if (GetParent())
 	{
 		GetParent()->GetEventHandler()->ProcessEvent(In);
 	}
@@ -56,13 +84,19 @@ void WxBitmapButton::OnRightButtonUp(wxMouseEvent& In)
 
 void WxBitmapButton::OnRightClick(wxCommandEvent& In)
 {
-	// Only forward right click/button input to the parent if specified
-	if (bOnRightForward && GetParent())
+#if !UE3_RETAIL_TD
+	if (!bOnRightForward)
+	{
+		return;
+	}
+#endif
+	if (GetParent())
 	{
 		GetParent()->GetEventHandler()->ProcessEvent(In);
 	}
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxMenuButton.
 -----------------------------------------------------------------------------*/
@@ -278,3 +312,4 @@ IMPLEMENT_DYNAMIC_CLASS(WxBitmapButton, wxBitmapButton);
 IMPLEMENT_DYNAMIC_CLASS(WxBitmapCheckButton, WxBitmapButton);
 
 
+#endif

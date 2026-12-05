@@ -4,7 +4,11 @@
 =============================================================================*/
 #include <wx/fontdlg.h>
 
+#if UE3_RETAIL_TD
+class WxPropertyWindow;
+#else
 class WxPropertyWindowHost;
+#endif
 
 class WxDlgNewGeneric :
 	public wxDialog,
@@ -51,7 +55,11 @@ public:
 private:
 	FString Package, Group, Name;
 	UFactory* Factory;
+#if UE3_RETAIL_TD
+	WxPropertyWindow* PropertyWindow;
+#else
 	WxPropertyWindowHost* PropertyWindow;
+#endif
 
 	/** The object that was created with this dialog. */
 	UObject* CreatedObject;

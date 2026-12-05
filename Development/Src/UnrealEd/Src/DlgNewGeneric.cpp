@@ -2,12 +2,87 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "RetailGenericBrowserTypes.h"
+#include "Properties.h"
+#include "UnSelection.h"
+#include "DlgNewGeneric.h"
+
+namespace ObjectTools
+{
+INT DeleteObjects(const TArray<UObject*>& Objects, const TArray<UGenericBrowserType*>& ResourceTypes);
+}
+
+namespace PackageTools
+{
+UBOOL HandleFullyLoadingPackages(const TArray<UPackage*>& TopLevelPackages, const TCHAR* OperationString);
+}
+#else
 #include "UnrealEd.h"
 #include "Factories.h"
 #include "..\..\Launch\Resources\resource.h"
 #include "PropertyWindow.h"
 #include "UnObjectTools.h"
 #include "UnPackageTools.h"
+#endif
+
+#if UE3_RETAIL_TD
+namespace
+{
+UBOOL IsFactoryType(const UFactory* Factory, FName Type)
+{
+	for (const UClass* Class = Factory ? Factory->GetClass() : NULL; Class; Class = Class->GetSuperClass())
+	{
+		if (Class->GetFName() == Type)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+UFontImportOptions& GetFontImportOptions(UFactory& Factory)
+{
+	UObjectProperty* ImportOptionsProperty = FindField<UObjectProperty>(Factory.GetClass(), TEXT("ImportOptions"));
+	check(ImportOptionsProperty && ImportOptionsProperty->PropertyClass == UFontImportOptions::StaticClass());
+	UObject*& ImportOptions = *reinterpret_cast<UObject**>(reinterpret_cast<BYTE*>(&Factory) + ImportOptionsProperty->Offset);
+	if (!ImportOptions)
+	{
+		ImportOptions = ConstructObject<UFontImportOptions>(UFontImportOptions::StaticClass(), &Factory, NAME_None);
+	}
+	return *CastChecked<UFontImportOptions>(ImportOptions);
+}
+
+void SetFactoryPropertyWindow(WxPropertyWindow& Window, UFactory* Factory)
+{
+	Window.SetObject(Factory, TRUE, TRUE, FALSE, FALSE);
+}
+
+void ExpandFactoryProperty(WxPropertyWindow_Base& Parent, FName PropertyName)
+{
+	for (INT Index = 0; Index < Parent.ChildItems.Num(); ++Index)
+	{
+		WxPropertyWindow_Base& Item = *Parent.ChildItems(Index);
+		if (Item.Property && Item.Property->GetFName() == PropertyName)
+		{
+			Item.Expand();
+		}
+		else
+		{
+			ExpandFactoryProperty(Item, PropertyName);
+		}
+	}
+}
+
+void ExpandFontProperties(WxPropertyWindow& Window)
+{
+	ExpandFactoryProperty(*Window.GetRoot(), FName(TEXT("ImportOptions")));
+	ExpandFactoryProperty(*Window.GetRoot(), FName(TEXT("Data")));
+}
+}
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxDlgNewGeneric.
@@ -75,6 +150,20 @@ void WxDlgNewGeneric::OnChooseFont(wxCommandEvent& In)
 		// Force a visual refresh
 		FontSizer->Layout();
 		// Now update the factory with the latest values
+#if UE3_RETAIL_TD
+		UFactory* FontFactory = IsFactoryType(Factory, FName(TEXT("TrueTypeFontFactory"))) ? Factory : NULL;
+		if (FontFactory)
+		{
+			FFontImportOptionsData& Data = GetFontImportOptions(*FontFactory).Data;
+			Data.FontName = (const TCHAR*)Font.GetFaceName();
+			Data.Height = Font.GetPointSize();
+			Data.bEnableUnderline = Font.GetUnderlined();
+			Data.bEnableItalic = Font.GetStyle() == wxITALIC;
+			Data.bEnableBold = Font.GetWeight() == wxBOLD;
+		}
+		SetFactoryPropertyWindow(*PropertyWindow, FontFactory);
+		ExpandFontProperties(*PropertyWindow);
+#else
 		UTrueTypeFontFactory* TTFactory = Cast<UTrueTypeFontFactory>(Factory);
 		if (TTFactory != NULL)
 		{
@@ -93,6 +182,7 @@ void WxDlgNewGeneric::OnChooseFont(wxCommandEvent& In)
 		PropertyWindow->SetObject( TTFactory, EPropertyWindowFlags::Sorted );
 		PropertyWindow->ExpandItem( "ImportOptions" );
 		PropertyWindow->ExpandItem( "Data" );
+#endif
 		PropertyWindow->Raise();
 	}
 }
@@ -103,7 +193,11 @@ void WxDlgNewGeneric::OnFactorySelChange(wxCommandEvent& In)
 
 	Factory = ConstructObject<UFactory>( Class );
 
+#if UE3_RETAIL_TD
+	SetFactoryPropertyWindow(*PropertyWindow, Factory);
+#else
 	PropertyWindow->SetObject( Factory, EPropertyWindowFlags::Sorted );
+#endif
 	PropertyWindow->Raise();
 
 	// Always attempt to remove the font controls, as a navigation from a
@@ -111,15 +205,23 @@ void WxDlgNewGeneric::OnFactorySelChange(wxCommandEvent& In)
 	RemoveFontControls();
 
 	// Append our font controls if this is a font factory
+#if UE3_RETAIL_TD
+	if (IsFactoryType(Factory, FName(TEXT("FontFactory"))))
+	{
+		check(IsFactoryType(Factory, FName(TEXT("TrueTypeFontFactory"))));
+		GetFontImportOptions(*Factory);
+		SetFactoryPropertyWindow(*PropertyWindow, Factory);
+		ExpandFontProperties(*PropertyWindow);
+#else
 	if (Factory && Factory->GetClass()->IsChildOf(UFontFactory::StaticClass()))
 	{
-		// For fonts, we cheat and display the ImportOptions sub-object instead of the root factory object
 		UTrueTypeFontFactory* FontFactory = Cast<UTrueTypeFontFactory>( Factory );
 		check( FontFactory != NULL );
 		FontFactory->SetupFontImportOptions();
 		PropertyWindow->SetObject( FontFactory, EPropertyWindowFlags::Sorted );
 		PropertyWindow->ExpandItem( "ImportOptions" );
 		PropertyWindow->ExpandItem( "Data" );
+#endif
 
 		AppendFontControls();
 	}
@@ -197,7 +299,11 @@ WxDlgNewGeneric::WxDlgNewGeneric() :
 
 	//Must be after flocalize to maintain search string
 	// Insert the property window inside the options
+#if UE3_RETAIL_TD
+	PropertyWindow = new WxPropertyWindow;
+#else
 	PropertyWindow = new WxPropertyWindowHost;
+#endif
 	PropertyWindow->Create( this, GUnrealEd );
     ItemStaticBoxSizer10->Add(PropertyWindow, 1, wxGROW|wxALL, 5);
 }
@@ -298,8 +404,12 @@ bool WxDlgNewGeneric::Validate()
 	// Make sure the property window has applied all outstanding changes
 	if( PropertyWindow != NULL )
 	{
+#if UE3_RETAIL_TD
+		PropertyWindow->FinalizeValues();
+#else
 		PropertyWindow->FlushLastFocused();
 		PropertyWindow->ClearLastFocused();
+#endif
 	}
 
 	Package = PGNCtrl->PkgCombo->GetValue();

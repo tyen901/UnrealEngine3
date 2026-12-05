@@ -675,4 +675,6 @@ void UPhysicsAsset::PostLoad()
 	}
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 #include "UnPhysAssetDescription.inl"
+#endif

@@ -16,7 +16,10 @@ class FCameraControllerConfig;
 class FObserverInterface;
 struct HLevelSocketProxy;
 
-struct FEditorLevelViewportClient : public FViewportClient, public FViewElementDrawer, public FCallbackEventDevice, public FObserverInterface
+struct FEditorLevelViewportClient : public FViewportClient, public FViewElementDrawer
+#if !UE3_RETAIL_TD
+	, public FCallbackEventDevice, public FObserverInterface
+#endif
 {
 public:
 	////////////////////////////
@@ -341,8 +344,10 @@ public:
 	 */
 	virtual ~FEditorLevelViewportClient();
 
+#if !UE3_RETAIL_TD
 	/** FCallbackEventDevice: Called when a registered global event is fired */
 	virtual void Send( ECallbackEventType InType );
+#endif
 
 	////////////////////////////
 	// FViewElementDrawer interface
@@ -791,11 +796,13 @@ public:
 	 */
 	static void ClearHoverFromObjects();
 
+#if !UE3_RETAIL_TD
 	// FObserverInterface interface
 	virtual FVector	GetObserverViewLocation()
 	{
 		return ViewLocation;
 	}
+#endif
 
 	/**
 	 * Returns whether the provided unlocalized sprite category is visible in the viewport or not

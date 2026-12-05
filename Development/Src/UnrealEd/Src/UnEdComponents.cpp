@@ -2,13 +2,20 @@
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailEditorModes.h"
+#else
 #include "UnrealEd.h"
 #include "UnTerrain.h"
 #include "MouseDeltaTracker.h"
+#endif
 #include "EnginePhysicsClasses.h"
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UEdModeComponent);
 IMPLEMENT_CLASS(UEditorComponent);
+#endif
 
 /*------------------------------------------------------------------------------
 FEditorCommonDrawHelper.
@@ -65,7 +72,7 @@ void FEditorCommonDrawHelper::DrawBaseInfo(const FSceneView* View,FPrimitiveDraw
 		return;
 	}
 	
-	for ( FSelectionIterator It( GEditor->GetSelectedActorIterator() ) ; It ; ++It )
+	for ( FSelectionIterator It(*GEditor->GetSelectedActors()) ; It ; ++It )
 	{
 		AActor* Actor = static_cast<AActor*>( *It );
 		checkSlow( Actor->IsA(AActor::StaticClass()) );
@@ -332,7 +339,11 @@ void FEditorCommonDrawHelper::DrawPivot(const FSceneView* View,FPrimitiveDrawInt
 {
 	const FMatrix CameraToWorld = View->ViewMatrix.Inverse();
 
+#if UE3_RETAIL_TD
+	const FVector PivLoc = UE3::RetailUnrealEd::GEditorModeTools().SnappedLocation;
+#else
 	const FVector PivLoc = GEditorModeTools().SnappedLocation;
+#endif
 
 	const FLOAT ZoomFactor = Min<FLOAT>(View->ProjectionMatrix.M[0][0], View->ProjectionMatrix.M[1][1]);
 	const FLOAT WidgetRadius = View->ProjectionMatrix.TransformFVector(PivLoc).W * (PivotSize / ZoomFactor);
@@ -351,6 +362,7 @@ void FEditorCommonDrawHelper::DrawPivot(const FSceneView* View,FPrimitiveDrawInt
     UEditorComponent.
 ------------------------------------------------------------------------------*/
 
+#if !UE3_RETAIL_TD
 void UEditorComponent::StaticConstructor()
 {
 /* now in defprops
@@ -694,3 +706,5 @@ void UEdModeComponent::Draw(const FSceneView* View,class FPrimitiveDrawInterface
 	Super::Draw(View,PDI);
 }
 
+
+#endif

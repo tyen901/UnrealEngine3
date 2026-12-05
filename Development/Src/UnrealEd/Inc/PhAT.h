@@ -8,6 +8,35 @@
 
 #include "TrackableWindow.h"
 
+#if UE3_RETAIL_TD
+#include "UnSkeletalMesh.h"
+
+class UPhATSimOptions;
+class WxPropertyWindow;
+
+class UPhATSkeletalMeshComponent : public USkeletalMeshComponent
+{
+	DECLARE_CLASS(UPhATSkeletalMeshComponent,USkeletalMeshComponent,0,UnrealEd)
+public:
+	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
+
+	FPointer PhATPtr;
+	TArray<FMatrix> AnimationSpaceBases;
+
+	void Render(const FSceneView* View, FPrimitiveDrawInterface* PDI);
+	void RenderHitTest(const FSceneView* View, FPrimitiveDrawInterface* PDI);
+	virtual FPrimitiveSceneProxy* CreateSceneProxy() override;
+
+	void RenderAssetTools(const FSceneView* View, FPrimitiveDrawInterface* PDI, UBOOL bHitTest);
+	void DrawHierarchy(FPrimitiveDrawInterface* PDI, UBOOL bAnimSkel);
+};
+
+namespace UE3::RetailUnrealEd
+{
+	UClass* StaticClassPhATSkeletalMeshComponent();
+}
+#endif
+
 //
 //	HPhATBoneProxy
 //
@@ -275,7 +304,11 @@ public:
 	TMap<wxTreeItemId,INT>				TreeItemConstraintIndexMap;
 	TMap<wxTreeItemId,INT>				TreeItemBoneIndexMap;
 
+#if UE3_RETAIL_TD
+	WxPropertyWindow*					PropertyWindow;
+#else
 	WxPropertyWindowHost*				PropertyWindow;
+#endif
 
 	FPhATViewportClient*				PhATViewportClient;
 
@@ -562,6 +595,7 @@ protected:
 	DECLARE_EVENT_TABLE()
 
 private:
+	void SetPropertyObject(UObject* Object);
 
 	/**
 	 * Helper method to initialize a constraint setup between two bodies.

@@ -12,15 +12,27 @@
 
 class WxBitmapButton : public wxBitmapButton
 {
+#if !UE3_RETAIL_TD
 	DECLARE_DYNAMIC_CLASS(WxBitmapButton);
+#endif
 public:
 	WxBitmapButton();
-	WxBitmapButton( wxWindow* InParent, wxWindowID InID, WxBitmap InBitmap, const wxPoint& InPos = wxDefaultPosition, const wxSize& InSize = wxDefaultSize, const UBOOL InOnRightForward = TRUE );
+	WxBitmapButton( wxWindow* InParent, wxWindowID InID, WxBitmap InBitmap, const wxPoint& InPos = wxDefaultPosition, const wxSize& InSize = wxDefaultSize
+#if !UE3_RETAIL_TD
+		, const UBOOL InOnRightForward = TRUE
+#endif
+	);
 	~WxBitmapButton();
 
+#if !UE3_RETAIL_TD
 	UBOOL bOnRightForward;			// If TRUE, forwards right click/button input to the parent
+#endif
 
-	void Create( wxWindow* InParent, wxWindowID InID, WxBitmap* InBitmap, const wxPoint& InPos = wxDefaultPosition, const wxSize& InSize = wxDefaultSize, const UBOOL InOnRightForward = TRUE );
+	void Create( wxWindow* InParent, wxWindowID InID, WxBitmap* InBitmap, const wxPoint& InPos = wxDefaultPosition, const wxSize& InSize = wxDefaultSize
+#if !UE3_RETAIL_TD
+		, const UBOOL InOnRightForward = TRUE
+#endif
+	);
 	void OnRightButtonDown( wxMouseEvent& In );
 	void WxBitmapButton::OnRightButtonUp(wxMouseEvent& In);
 	void OnRightClick(wxCommandEvent& In);

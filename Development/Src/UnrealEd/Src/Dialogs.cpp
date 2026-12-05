@@ -2,6 +2,10 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "DlgPackageGroupName.h"
+#else
 #include "UnrealEd.h"
 #include "UnTexAlignTools.h"
 #include "ScopedTransaction.h"
@@ -1636,6 +1640,8 @@ WxDlgBindHotkeys::~WxDlgBindHotkeys()
 	
 }
 
+#endif
+
 /*-----------------------------------------------------------------------------
 	WxDlgPackageGroupName.
 -----------------------------------------------------------------------------*/
@@ -1748,7 +1754,6 @@ UBOOL WxDlgPackageGroupName::ProcessNewAssetDlg(UPackage** NewObjPackage, FStrin
 	{
 		Pkg = FString::Printf(TEXT("%s"),*PName);
 	}
-	UObject* ExistingPackage = UObject::FindPackage(NULL, *Pkg);
 	FString Reason;
 
 	// Verify the package an object name.
@@ -1772,7 +1777,11 @@ UBOOL WxDlgPackageGroupName::ProcessNewAssetDlg(UPackage** NewObjPackage, FStrin
 	UObject* FindObj = UObject::StaticFindObject( UObject::StaticClass(), *NewObjPackage, *GetObjectName() );
 	if(FindObj && (!bAllowCreateOverExistingOfSameType || FindObj->GetClass() != NewObjClass))
 	{
+#if UE3_RETAIL_TD
+		appMsgf(AMT_OK, TEXT("Already an object with that name of class '%s'"), *FindObj->GetClass()->GetName());
+#else
 		appMsgf(AMT_OK, TEXT("Invalid object name.  An object already exists with the class name '%s'"), *FindObj->GetName());
+#endif
 		return FALSE;
 	}
 
@@ -1781,6 +1790,7 @@ UBOOL WxDlgPackageGroupName::ProcessNewAssetDlg(UPackage** NewObjPackage, FStrin
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /*-----------------------------------------------------------------------------
 	WxDlgNewArchetype.
 -----------------------------------------------------------------------------*/
@@ -4127,3 +4137,5 @@ UBOOL PromptUserForDirectory(FString& OutDirectory, const FName& Message, const 
 
 	return bResult;
 }
+
+#endif

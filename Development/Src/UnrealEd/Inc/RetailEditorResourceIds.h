@@ -194,6 +194,11 @@ enum EResourceId
 	IDM_RemoveBrowser,
 	IDM_RefreshBrowser,
 
+	IDCB_PACKAGE = 0x3b25,
+	IDEC_GROUP,
+	IDPB_BROWSE,
+	IDEC_NAME,
+
 	ID_HOTKEY_CTRLTAB = 0x5ec4,
 	ID_HOTKEY_CTRLSHIFTTAB
 };

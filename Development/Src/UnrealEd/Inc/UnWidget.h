@@ -3,7 +3,10 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-class FWidget : public FSerializableObject
+class FWidget
+#if !UE3_RETAIL_TD
+	: public FSerializableObject
+#endif
 {
 public:
 	enum EWidgetMode

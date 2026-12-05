@@ -606,6 +606,12 @@
     <ClCompile Include="Src\UnEdViewport.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\EditorViewportClient.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\EditorViewportWidget.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\EditorViewportActorTransform.cpp">
       <Filter>Src</Filter>
     </ClCompile>

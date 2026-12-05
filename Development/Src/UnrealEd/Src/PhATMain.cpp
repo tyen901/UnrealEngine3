@@ -3,16 +3,50 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "RetailEditorOptions.h"
+#include "Properties.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
+#include "EnginePhysicsClasses.h"
+#include "PreviewScene.h"
+#include "UnEdComponents.h"
+#include "DockingParent.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "PhAT.h"
 #include "EnginePhysicsClasses.h"
 #include "EngineAnimClasses.h"
+#if !UE3_RETAIL_TD
 #include "..\..\Launch\Resources\resource.h"
+#endif
 #include "MouseDeltaTracker.h"
+#if !UE3_RETAIL_TD
 #include "PropertyWindow.h"
+#endif
+
+#if UE3_RETAIL_TD
+#define ENABLE_DECLARECLASS_MACRO 1
+#include "UnObjBas.h"
+#undef ENABLE_DECLARECLASS_MACRO
+#endif
 
 IMPLEMENT_CLASS(UPhATSkeletalMeshComponent);
+#if UE3_RETAIL_TD
+static_assert(sizeof(UPhATSkeletalMeshComponent) == 0x460);
+static_assert(offsetof(UPhATSkeletalMeshComponent, PhATPtr) == 0x450);
+static_assert(offsetof(UPhATSkeletalMeshComponent, AnimationSpaceBases) == 0x454);
+
+UClass* UE3::RetailUnrealEd::StaticClassPhATSkeletalMeshComponent()
+{
+	return UPhATSkeletalMeshComponent::StaticClass();
+}
+#else
 IMPLEMENT_CLASS(UPhATSimOptions);
+#endif
 
 static const FLOAT DefaultFloorGap = 25.0f; // Default distance from bottom of asset to floor. Unreal units.
 static const FLOAT	PhAT_LightRotSpeed = 40.0f;
@@ -213,7 +247,11 @@ WxPhAT::WxPhAT( wxWindow* InParent, wxWindowID InID, class UPhysicsAsset* InAsse
 
 
 	// Create property window.
+#if UE3_RETAIL_TD
+	PropertyWindow = new WxPropertyWindow;
+#else
 	PropertyWindow = new WxPropertyWindowHost;
+#endif
 	PropertyWindow->Create( this, this );
 	AddDockingWindow(PropertyWindow, FDockingParent::DH_Right, *LocalizeUnrealEd(TEXT("Properties")));
 
@@ -1108,7 +1146,12 @@ void WxPhAT::NotifyPostChange( void* Src, UProperty* PropertyThatChanged )
 	PhATViewportClient->UpdateLighting();
 	PhATViewportClient->Viewport->Invalidate();
 
+#if UE3_RETAIL_TD
+	if (PropertyThatChanged && ((PropertyWindow && PropertyWindow->GetObjects().ContainsItem(EditorSimOptions)) ||
+		(SimOptionsWindow && SimOptionsWindow->GetPropertyWindow().GetObjects().ContainsItem(EditorSimOptions))))
+#else
 	if( PropertyWindow->IsEditingObject(EditorSimOptions) && PropertyThatChanged )
+#endif
 	{
 		// If we are editing the anim options - keep skeletal mesh component sync'd with AnimSets.
 		FName PropName = PropertyThatChanged->GetFName();

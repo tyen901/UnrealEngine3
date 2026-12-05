@@ -1,7 +1,17 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include <wx/xrc/xmlres.h>
+#include "EnginePhysicsClasses.h"
+#include "PreviewScene.h"
+#include "UnEdComponents.h"
+#include "DockingParent.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "PhAT.h"
 #include "EnginePhysicsClasses.h"
 
@@ -111,7 +121,11 @@ void WxDlgNewPhysicsAsset::OnOK( wxCommandEvent& In )
 
 	bOpenAssetNow = OpenAssetNowCheck->GetValue();
 
+#if UE3_RETAIL_TD
+	EndModal(wxID_OK);
+#else
 	wxDialog::AcceptAndClose();
+#endif
 }
 
 /*-----------------------------------------------------------------------------
