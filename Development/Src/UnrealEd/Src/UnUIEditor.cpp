@@ -7,9 +7,34 @@
 #include "ScopedTransaction.h"
 #include "UITabControl.h"
 #include "UIObject.h"
+#include "UIPreviewString.h"
 #include "UIKismetWindow.h"
 #include "UIScene.h"
 #include "UnLinkedObjDrawUtils.h"
+
+IMPLEMENT_CLASS(UUIPreviewString);
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UUIPreviewString) == 0xe8);
+static_assert(offsetof(UUIPreviewString, CurrentMenuState) == 0xdc);
+static_assert(offsetof(UUIPreviewString, PreviewViewportSize) == 0xe0);
+#endif
+
+void UUIPreviewString::SetCurrentMenuState(UUIState* State)
+{
+	CurrentMenuState = State;
+}
+
+UUIState* UUIPreviewString::GetCurrentMenuState() const
+{
+	return CurrentMenuState;
+}
+
+UBOOL UUIPreviewString::GetViewportSize(FVector2D& OutSize) const
+{
+	OutSize = PreviewViewportSize;
+	return TRUE;
+}
 
 IMPLEMENT_CLASS(UEditorUISceneClient);
 
@@ -21,6 +46,7 @@ static_assert(offsetof(UEditorUISceneClient, ClientCanvasScene) == 0x104);
 
 namespace UE3::RetailUnrealEd
 {
+UClass* StaticClassUIPreviewString() { return UUIPreviewString::StaticClass(); }
 UClass* StaticClassEditorUISceneClient() { return UEditorUISceneClient::StaticClass(); }
 }
 

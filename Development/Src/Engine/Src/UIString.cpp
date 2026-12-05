@@ -314,6 +314,17 @@ UBOOL UUIString::ParseString(const FString& InValue, UBOOL bIgnoreMarkup,
 	return bCreatedNode;
 }
 
+UUIState* UUIString::GetCurrentMenuState() const
+{
+	return GetOuterUUIScreenObject()->GetCurrentState(INDEX_NONE);
+}
+
+UBOOL UUIString::GetViewportSize(FVector2D& OutSize) const
+{
+	UUIScreenObject* Owner = GetOuterUUIScreenObject();
+	return !Owner->HasAnyFlags(RF_ClassDefaultObject) && Owner->GetViewportSize(OutSize);
+}
+
 UBOOL UUIString::SetValue(const FString& Value, UBOOL bIgnoreMarkup)
 {
 	ClearNodes();
@@ -322,7 +333,7 @@ UBOOL UUIString::SetValue(const FString& Value, UBOOL bIgnoreMarkup)
 		return TRUE;
 	}
 
-	FUIStringNodeModifier Modifier(StringStyleData, GetOuterUUIScreenObject()->GetCurrentState(INDEX_NONE));
+	FUIStringNodeModifier Modifier(StringStyleData, GetCurrentMenuState());
 	return ParseString(Value, bIgnoreMarkup, Nodes, Modifier);
 }
 
@@ -341,7 +352,7 @@ void UUIString::SetValueFromProvider(const FString& Source, const FUIProviderFie
 
 void UUIString::ApplyStyleToNodes()
 {
-	FUIStringNodeModifier Modifier(StringStyleData, GetOuterUUIScreenObject()->GetCurrentState(INDEX_NONE));
+	FUIStringNodeModifier Modifier(StringStyleData, GetCurrentMenuState());
 	for (INT Index = 0; Index < Nodes.Num(); ++Index)
 	{
 		FUIStringNode* Node = Nodes(Index);

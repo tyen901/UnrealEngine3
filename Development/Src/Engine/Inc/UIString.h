@@ -107,6 +107,8 @@ public:
 	void Serialize(FArchive& Ar) override;
 	void FinishDestroy() override;
 	virtual UBOOL SetValue(const FString& Value, UBOOL bIgnoreMarkup);
+	virtual UUIState* GetCurrentMenuState() const;
+	virtual UBOOL GetViewportSize(FVector2D& OutSize) const;
 	void SetValueFromProvider(const FString& Source, const FUIProviderFieldValue& Value);
 	FString GetValue(UBOOL bProcessed) const;
 	UBOOL SetStringStyle(const FUICombinedStyleData& Style);

@@ -1,3 +1,17 @@
+/** Construct full path name of this Sequence Object, by traversing up through parent Sequences until we get to the root Sequence. */
+FString USequenceObject::GetSeqObjFullName()
+{
+	FString SeqTitle = GetName();
+	USequence *ParentSeq = ParentSequence;
+	while (ParentSeq != NULL)
+	{
+		SeqTitle = FString::Printf(TEXT("%s.%s"), *ParentSeq->GetName(), *SeqTitle);
+		ParentSeq = ParentSeq->ParentSequence;
+	}
+
+	return SeqTitle;
+}
+
 /**
  * Traverses the outer chain until a non-sequence object is found, starting with this object.
  *
