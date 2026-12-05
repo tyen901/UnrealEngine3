@@ -1792,6 +1792,39 @@ public:
 	virtual void DeActivated();
 };
 
+class USeqAct_ForceMaterialMipsResident : public USeqAct_Latent
+{
+public:
+    //## BEGIN PROPS SeqAct_ForceMaterialMipsResident
+    FLOAT ForceDuration;
+    TArrayNoInit<class UMaterialInterface*> ForceMaterials;
+    FLOAT RemainingTime;
+    TArrayNoInit<class UTexture2D*> ModifiedTextures;
+    //## END PROPS SeqAct_ForceMaterialMipsResident
+
+    DECLARE_CLASS(USeqAct_ForceMaterialMipsResident,USeqAct_Latent,0,Engine)
+    virtual void Activated() override;
+    virtual UBOOL UpdateOp(FLOAT DeltaTime) override;
+};
+
+class USeqAct_SetClothFrozen : public USequenceAction
+{
+public:
+    //## BEGIN PROPS SeqAct_SetClothFrozen
+    BITFIELD ParamValue:1;
+    //## END PROPS SeqAct_SetClothFrozen
+
+    DECLARE_CLASS(USeqAct_SetClothFrozen,USequenceAction,0,Engine)
+    virtual void Activated() override;
+};
+
+class USeqAct_ToggleDynamicChannel : public USequenceAction
+{
+public:
+    DECLARE_CLASS(USeqAct_ToggleDynamicChannel,USequenceAction,0,Engine)
+    virtual void Activated() override;
+};
+
 class USeqAct_ActorFactory : public USeqAct_Latent
 {
 public:

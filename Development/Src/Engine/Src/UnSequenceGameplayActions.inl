@@ -1,3 +1,109 @@
+IMPLEMENT_CLASS(USeqAct_ForceMaterialMipsResident);
+IMPLEMENT_CLASS(USeqAct_SetClothFrozen);
+IMPLEMENT_CLASS(USeqAct_ToggleDynamicChannel);
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_ForceMaterialMipsResident) == 0x10c);
+static_assert(offsetof(USeqAct_ForceMaterialMipsResident, ForceDuration) == 0xec);
+static_assert(offsetof(USeqAct_ForceMaterialMipsResident, ForceMaterials) == 0xf0);
+static_assert(offsetof(USeqAct_ForceMaterialMipsResident, RemainingTime) == 0xfc);
+static_assert(offsetof(USeqAct_ForceMaterialMipsResident, ModifiedTextures) == 0x100);
+static_assert(sizeof(USeqAct_SetClothFrozen) == 0xe0);
+static_assert(sizeof(USeqAct_ToggleDynamicChannel) == 0xdc);
+#endif
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSeqAct_ForceMaterialMipsResident() { return USeqAct_ForceMaterialMipsResident::StaticClass(); }
+UClass* StaticClassSeqAct_SetClothFrozen() { return USeqAct_SetClothFrozen::StaticClass(); }
+UClass* StaticClassSeqAct_ToggleDynamicChannel() { return USeqAct_ToggleDynamicChannel::StaticClass(); }
+}
+
+void USeqAct_ForceMaterialMipsResident::Activated()
+{
+	ModifiedTextures.Empty();
+
+	for (INT MaterialIndex = 0; MaterialIndex < ForceMaterials.Num(); ++MaterialIndex)
+	{
+		UMaterialInterface* Material = ForceMaterials(MaterialIndex);
+		if (!Material)
+		{
+			continue;
+		}
+		TArray<UTexture*> Textures;
+		Material->GetUsedTextures(Textures, TRUE);
+		for (INT TextureIndex = 0; TextureIndex < Textures.Num(); ++TextureIndex)
+		{
+			if (UTexture2D* Texture2D = Cast<UTexture2D>(Textures(TextureIndex)))
+			{
+				Texture2D->bForceMiplevelsToBeResident = TRUE;
+				ModifiedTextures.AddUniqueItem(Texture2D);
+			}
+		}
+	}
+
+	RemainingTime = ForceDuration;
+}
+
+UBOOL USeqAct_ForceMaterialMipsResident::UpdateOp(FLOAT DeltaTime)
+{
+	RemainingTime -= DeltaTime;
+	if (RemainingTime <= 0.0f)
+	{
+		for (INT TextureIndex = 0; TextureIndex < ModifiedTextures.Num(); ++TextureIndex)
+		{
+			ModifiedTextures(TextureIndex)->bForceMiplevelsToBeResident = FALSE;
+		}
+		ModifiedTextures.Empty();
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void USeqAct_SetClothFrozen::Activated()
+{
+	for (INT TargetIndex = 0; TargetIndex < Targets.Num(); ++TargetIndex)
+	{
+		ASkeletalMeshActor* Actor = Cast<ASkeletalMeshActor>(Targets(TargetIndex));
+		if (Actor && Actor->SkeletalMeshComponent)
+		{
+			Actor->SkeletalMeshComponent->SetClothFrozen(ParamValue);
+		}
+	}
+}
+
+void USeqAct_ToggleDynamicChannel::Activated()
+{
+	for (INT LinkIndex = 0; LinkIndex < VariableLinks.Num(); ++LinkIndex)
+	{
+		const FSeqVarLink& Link = VariableLinks(LinkIndex);
+		for (INT ValueIndex = 0; ValueIndex < Link.LinkedVariables.Num(); ++ValueIndex)
+		{
+			USeqVar_Object* Object = Cast<USeqVar_Object>(Link.LinkedVariables(ValueIndex));
+			ALight* Light = Object ? Cast<ALight>(Object->ObjValue) : NULL;
+			if (!Light || !Light->LightComponent)
+			{
+				continue;
+			}
+
+			ULightComponent* Component = Light->LightComponent;
+			FComponentReattachContext ReattachContext(Component);
+			if (InputLinks(0).bHasImpulse)
+			{
+				Component->LightingChannels.Dynamic = TRUE;
+			}
+			else if (InputLinks(1).bHasImpulse)
+			{
+				Component->LightingChannels.Dynamic = FALSE;
+			}
+			else if (InputLinks(2).bHasImpulse)
+			{
+				Component->LightingChannels.Dynamic = !Component->LightingChannels.Dynamic;
+			}
+		}
+	}
+}
+
 void USeqAct_SetBool::Activated()
 {
 	USequenceOp::Activated();
