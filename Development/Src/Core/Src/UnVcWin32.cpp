@@ -1136,9 +1136,7 @@ void appCleanFileCache()
 	if (bShouldCleanShaderWorkingDirectory)
 	{
 		// Path to the working directory where files are written for multi-threaded compilation
-		FString ShaderWorkingDirectory = FString( appShaderDir() ) * TEXT("WorkingDirectory") PATH_SEPARATOR;
-		// Only clean for processes of this same game
-		ShaderWorkingDirectory += appGetGameName();
+		FString ShaderWorkingDirectory = appGameSavedDir() + TEXT("ShaderWorkingDirectory");
 
 		TArray<FString> FilesToDelete;
 		// Delete all files first, only empty directories can be deleted

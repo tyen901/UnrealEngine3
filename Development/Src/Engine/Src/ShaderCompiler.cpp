@@ -492,8 +492,7 @@ FShaderCompilingThreadManager::FShaderCompilingThreadManager() :
 
 	// Use a working directory unique to this game, process and thread so that it will not conflict 
 	// With processes from other games, processes from the same game or threads in this same process.
-	ShaderBaseWorkingDirectory = FString( appShaderDir() ) * TEXT("WorkingDirectory") PATH_SEPARATOR + FString(appGetGameName())
-		+ PATH_SEPARATOR + appItoa(ProcessId) + PATH_SEPARATOR;
+	ShaderBaseWorkingDirectory = appGameSavedDir() + TEXT("ShaderWorkingDirectory") PATH_SEPARATOR + appItoa(ProcessId) + PATH_SEPARATOR;
 }
 
 /** Returns the absolute path to the shader PDB directory */
