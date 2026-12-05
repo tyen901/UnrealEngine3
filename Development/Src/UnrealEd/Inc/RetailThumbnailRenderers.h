@@ -26,6 +26,17 @@ class UTextureThumbnailRenderer : public UThumbnailRenderer
 	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
 };
 
+class ULensFlareThumbnailRenderer : public UTextureThumbnailRenderer
+{
+	DECLARE_CLASS(ULensFlareThumbnailRenderer,UTextureThumbnailRenderer,0,UnrealEd)
+	UTexture2D* NoImage;
+	UTexture2D* OutOfDate;
+
+	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
+	void GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height) override;
+	void Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType) override;
+};
+
 class UDefaultSizedThumbnailRenderer : public UThumbnailRenderer
 {
 	DECLARE_ABSTRACT_CLASS(UDefaultSizedThumbnailRenderer,UThumbnailRenderer,CLASS_Config,UnrealEd)

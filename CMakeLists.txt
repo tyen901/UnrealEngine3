@@ -1094,6 +1094,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/WxBrowser.cpp"
         "${stock_ue3}/UnrealEd/Src/TrackableWindow.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailThumbnailManager.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailLensFlarePreviewComponent.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailThumbnailRenderers.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorOptions.cpp"
         "${stock_ue3}/UnrealEd/Src/UILayer.cpp")

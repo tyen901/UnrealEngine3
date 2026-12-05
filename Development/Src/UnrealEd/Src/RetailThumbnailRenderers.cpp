@@ -1,6 +1,9 @@
 #include "EnginePrivate.h"
 #include "EngineAnimClasses.h"
 #include "RetailThumbnailRenderers.h"
+#include "EngineLensFlareClasses.h"
+#include "Editor.h"
+#include "RetailUnrealEdEngine.h"
 
 #define IMPLEMENT_THUMBNAIL_RENDERER(Name, Size) \
 	IMPLEMENT_CLASS(U##Name); \
@@ -9,6 +12,9 @@
 
 IMPLEMENT_THUMBNAIL_RENDERER(ThumbnailRenderer,0x3c)
 IMPLEMENT_THUMBNAIL_RENDERER(TextureThumbnailRenderer,0x3c)
+IMPLEMENT_THUMBNAIL_RENDERER(LensFlareThumbnailRenderer,0x44)
+static_assert(offsetof(ULensFlareThumbnailRenderer, NoImage) == 0x3c);
+static_assert(offsetof(ULensFlareThumbnailRenderer, OutOfDate) == 0x40);
 IMPLEMENT_THUMBNAIL_RENDERER(DefaultSizedThumbnailRenderer,0x44)
 IMPLEMENT_THUMBNAIL_RENDERER(IconThumbnailRenderer,0x4c)
 IMPLEMENT_THUMBNAIL_RENDERER(ThumbnailLabelRenderer,0x3c)
@@ -36,6 +42,40 @@ void UTextureThumbnailRenderer::Draw(UObject* Object, EThumbnailPrimType, INT X,
 {
 	if (UTexture* Texture = Cast<UTexture>(Object))
 		DrawTile(Canvas, X, Y, Width, Height, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, Texture->Resource, FALSE);
+}
+
+void ULensFlareThumbnailRenderer::GetThumbnailSize(UObject* Object, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height)
+{
+	const ULensFlare* LensFlare = Cast<ULensFlare>(Object);
+	constexpr FLOAT LensFlareThumbnailSize = 512.0f;
+	Width = Height = LensFlare && (LensFlare->ThumbnailImage || NoImage) ? appTrunc(LensFlareThumbnailSize * Zoom) : 0;
+}
+
+void ULensFlareThumbnailRenderer::Draw(UObject* Object, EThumbnailPrimType, INT X, INT Y, DWORD Width, DWORD Height, FRenderTarget*, FCanvas* Canvas, EThumbnailBackgroundType)
+{
+	if (!GUnrealEd->GetThumbnailManager())
+	{
+		return;
+	}
+
+	if (const ULensFlare* LensFlare = Cast<ULensFlare>(Object))
+	{
+		if (LensFlare->ThumbnailImage)
+		{
+			DrawTile(Canvas, X, Y, Width, Height, 0.f, 0.f, 1.f, 1.f, FLinearColor::White,
+				LensFlare->ThumbnailImage->Resource, FALSE);
+			if (LensFlare->ThumbnailImageOutOfDate)
+			{
+				DrawTile(Canvas, X, Y, Width / 2, Height / 2, 0.f, 0.f, 1.f, 1.f, FLinearColor::White,
+					OutOfDate->Resource, TRUE);
+			}
+		}
+		else if (NoImage)
+		{
+			DrawTile(Canvas, X, Y, Width, Height, 0.f, 0.f, 1.f, 1.f, FLinearColor::White,
+				NoImage->Resource, FALSE);
+		}
+	}
 }
 
 void UDefaultSizedThumbnailRenderer::GetThumbnailSize(UObject*, EThumbnailPrimType, FLOAT Zoom, DWORD& Width, DWORD& Height)
