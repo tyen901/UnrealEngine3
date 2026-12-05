@@ -913,8 +913,23 @@ bool WxUnrealEdApp::OnInit()
 		SCOPED_SUSPEND_RENDERING_THREAD(FSuspendRenderingThread::ST_RecreateThread);
 		EditorFrame->SetUp();
 		appHideSplash();
-		EditorFrame->Show();
-		GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
+		if ( GIsUnattended )
+		{
+			// wxFrame::Show activates normal frames on Windows.
+			EditorFrame->wxWindowBase::Show(true);
+			if ( !::SetWindowPos((HWND)EditorFrame->GetHandle(), HWND_BOTTOM, 0, 0, 0, 0,
+				SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) )
+			{
+				EditorFrame->wxWindowBase::Show(false);
+				warnf(TEXT("Unable to show the unattended editor frame (Win32 error %u)."), ::GetLastError());
+				return false;
+			}
+		}
+		else
+		{
+			EditorFrame->Show();
+			GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
+		}
 	}
 
 	// Turn off and discard the startup backlog.
