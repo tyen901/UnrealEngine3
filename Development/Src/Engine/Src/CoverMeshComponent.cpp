@@ -9,6 +9,24 @@
 
 IMPLEMENT_CLASS(UCoverMeshComponent);
 
+#if UE3_RETAIL_TD
+#if PLATFORM_32BITS
+static_assert(sizeof(FCoverMeshes) == 0x28);
+static_assert(sizeof(UCoverMeshComponent) == 0x230);
+static_assert(offsetof(UCoverMeshComponent, Meshes) == 0x208);
+static_assert(offsetof(UCoverMeshComponent, LocationOffset) == 0x214);
+static_assert(offsetof(UCoverMeshComponent, AutoAdjustOn) == 0x220);
+static_assert(offsetof(UCoverMeshComponent, AutoAdjustOff) == 0x224);
+static_assert(offsetof(UCoverMeshComponent, Disabled) == 0x228);
+#endif
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassCoverMeshComponent() { return UCoverMeshComponent::StaticClass(); }
+}
+
+#endif
+
 UBOOL IsOverlapSlotSelected( ACoverLink *Link, INT InSlotIdx )
 {
 	for( INT SlotIdx = 0; SlotIdx < Link->Slots.Num(); SlotIdx++ )
@@ -19,6 +37,20 @@ UBOOL IsOverlapSlotSelected( ACoverLink *Link, INT InSlotIdx )
 		}
 
 		FCoverSlot& Slot = Link->Slots(SlotIdx);
+#if UE3_RETAIL_TD
+		for( INT OverIdx = 0; OverIdx < Slot.OverlapClaims.Num(); OverIdx++ )
+		{
+			const FCoverReference& OverInfo = Slot.OverlapClaims(OverIdx);
+			const ACoverLink* Overlap = Cast<ACoverLink>(OverInfo.Actor);
+			if( Overlap != NULL &&
+				Overlap->IsSelected() &&
+				Overlap->Slots.IsValidIndex( OverInfo.SlotIdx ) &&
+				Overlap->Slots(OverInfo.SlotIdx).bSelected )
+			{
+				return TRUE;
+			}
+		}
+#else
 		for( INT OverIdx = 0; OverIdx < Slot.OverlapClaimsList.Num(); OverIdx++ )
 		{
 			FCoverInfo& OverInfo = Slot.OverlapClaimsList(OverIdx);
@@ -30,6 +62,7 @@ UBOOL IsOverlapSlotSelected( ACoverLink *Link, INT InSlotIdx )
 				return TRUE;
 			}
 		}
+#endif
 	}
 
 	return FALSE;
@@ -39,15 +72,20 @@ UBOOL IsOverlapSlotSelected( ACoverLink *Link, INT InSlotIdx )
 class FCoverMeshSceneProxy : public FDebugRenderSceneProxy
 {
 	UBOOL bCreatedInGame;
+#if !UE3_RETAIL_TD
 	UBOOL bShowWhenNotSelected;
+#endif
 public:
 
 	/** Initialization constructor. */
 	FCoverMeshSceneProxy(const UCoverMeshComponent* InComponent, UBOOL bInGame):
-		FDebugRenderSceneProxy(InComponent)
+		FDebugRenderSceneProxy(InComponent),
+		OwnerLink(NULL)
 	{	
 		bCreatedInGame = bInGame;
+#if !UE3_RETAIL_TD
 		bShowWhenNotSelected = InComponent->bShowWhenNotSelected;
+#endif
 		// We add all the 'path' stuff to the Debug
 		{
 			// draw reach specs
@@ -99,12 +137,18 @@ public:
 
 		OwnerLink = Link; // Keep a pointer to the Actor that owns this cover.
 		// only draw if selected in the editor, or if SHOW_Cover in game
+#if UE3_RETAIL_TD
+		const UBOOL bDrawAsSelected = Link->IsSelected() || bCreatedInGame;
+#else
 		UBOOL bDrawAsSelected = Link && (Link->IsSelected() || bCreatedInGame || bShowWhenNotSelected);
+#endif
 		const UBOOL bOverlapped = !bDrawAsSelected;
+#if !UE3_RETAIL_TD
 		if( Link && !bDrawAsSelected )
 		{
 			bDrawAsSelected = IsOverlapSlotSelected( Link, -1 );
-		}			
+		}
+#endif
 
 		if (Link != NULL) 
 			// && ((GIsGame && (Context.View->ShowFlags & SHOW_Cover)) || ((Context.View->ShowFlags & SHOW_Cover) && bDrawAsSelected)))
@@ -126,10 +170,12 @@ public:
 				const FRotator SlotRotation = Link->GetSlotRotation(SlotIdx);
 
 				FCoverSlot& Slot = Link->Slots(SlotIdx);
+#if !UE3_RETAIL_TD
 				if( GIsGame && !Slot.bEnabled )
 				{
 					continue;
 				}
+#endif
 
 				const FCoverMeshes &MeshSet = InComponent->Meshes((INT)Slot.CoverType);
 
@@ -149,6 +195,33 @@ public:
 				{
 					CreateCoverMesh( InComponent->Disabled, INDEX_NONE, SlotLocalToWorld,Slot.bSelected);
 				}
+#if UE3_RETAIL_TD
+				const FRotator LeanDirection = Link->Rotation + Slot.RotationOffset - FRotator(0, 16384, 0);
+				const FVector LeanAxis = LeanDirection.Vector();
+				const FLOAT StandingLeanMeshLateralOffset = 73.0f;
+				const FLOAT CrouchedLeanMeshLateralOffset = 64.0f;
+				const FLOAT LeanDistance = Slot.CoverType == CT_Standing
+					? Link->StandingLeanOffset.Y - StandingLeanMeshLateralOffset
+					: Link->CrouchLeanOffset.Y - CrouchedLeanMeshLateralOffset;
+				const auto DrawLeanMesh = [&](UStaticMesh* Mesh, FLOAT SideOffset)
+				{
+					FMatrix LeanLocalToWorld = SlotLocalToWorld;
+					LeanLocalToWorld.SetOrigin(SlotLocation + LeanAxis * SideOffset + InComponent->LocationOffset);
+					CreateCoverMesh(Mesh, INDEX_NONE, LeanLocalToWorld, Slot.bSelected);
+				};
+				if (Slot.bLeanLeft)
+				{
+					DrawLeanMesh(MeshSet.LeanLeft, LeanDistance + Slot.FireLeftOffset);
+				}
+				if (Slot.bLeanRight)
+				{
+					DrawLeanMesh(MeshSet.LeanRight, -(LeanDistance + Slot.FireRightOffset));
+				}
+				if (Slot.bAllowPopup && Slot.bCanPopUp)
+				{
+					CreateCoverMesh(MeshSet.PopUp, INDEX_NONE, SlotLocalToWorld, FALSE);
+				}
+#else
 				// player only
 				if( Slot.bPlayerOnly )
 				{
@@ -216,6 +289,7 @@ public:
 				{
 					CreateCoverMesh( MeshSet.PopUp, INDEX_NONE, SlotLocalToWorld,Slot.bSelected);
 				}
+#endif
 
 				// draw a line to the slot from the last slot
 				if (SlotIdx > 0)
@@ -227,6 +301,7 @@ public:
 					new(CoverLines) FDebugLine(Link->GetSlotLocation(NumSlots-1), SlotLocation, FColor(255,0,0));
 				}
 
+#if !UE3_RETAIL_TD
 				// if this slot is selected,
 				if (Slot.bSelected)
 				{
@@ -280,6 +355,7 @@ public:
 						}
 					}
 				}
+#endif
 
 				// save the location for the next slot
 				LastLocation = SlotLocation;
@@ -328,7 +404,11 @@ public:
 		}
 
 		// if in the editor (but no PIE), or SHOW_Cover is set
+#if UE3_RETAIL_TD
+		const UBOOL bShowCover = !bCreatedInGame || (View->Family->ShowFlags & SHOW_Cover) != 0;
+#else
 		const UBOOL bShowCover = (View->Family->ShowFlags & SHOW_Cover) != 0 && ( (!bCreatedInGame && (bSelected || bShowWhenNotSelected)) || bCreatedInGame );
+#endif
 		if (bShowCover)
 		{
 			// Draw Cover Lines
@@ -476,6 +556,12 @@ void UCoverMeshComponent::UpdateBounds()
 			FCoverSlot* Slot = &Link->Slots(SlotIdx);
 			for( INT FireIdx = 0; FireIdx < Slot->FireLinks.Num(); FireIdx++ )
 			{
+#if UE3_RETAIL_TD
+				if (ACoverSlotMarker* Marker = Cast<ACoverSlotMarker>(Slot->FireLinks(FireIdx).TargetMarker.Actor))
+				{
+					BoundingBox += Marker->GetSlotLocation();
+				}
+#else
 				FCoverInfo DestInfo;
 				if( !Link->GetFireLinkTargetCoverInfo( SlotIdx, FireIdx, DestInfo ) )
 				{
@@ -486,6 +572,7 @@ void UCoverMeshComponent::UpdateBounds()
 				{
 					BoundingBox += DestInfo.Link->GetSlotLocation(DestInfo.SlotIdx);
 				}
+#endif
 			}
 		}
 		Bounds = Bounds + FBoxSphereBounds(BoundingBox);

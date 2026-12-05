@@ -876,8 +876,10 @@ struct FCoverMeshes
     class UStaticMesh* Base;
     class UStaticMesh* LeanLeft;
     class UStaticMesh* LeanRight;
+#if !UE3_RETAIL_TD
     class UStaticMesh* LeanLeftPref;
     class UStaticMesh* LeanRightPref;
+#endif
     class UStaticMesh* Climb;
     class UStaticMesh* Mantle;
     class UStaticMesh* SlipLeft;
@@ -885,7 +887,9 @@ struct FCoverMeshes
     class UStaticMesh* SwatLeft;
     class UStaticMesh* SwatRight;
     class UStaticMesh* PopUp;
+#if !UE3_RETAIL_TD
     class UStaticMesh* PlayerOnly;
+#endif
 
     /** Constructors */
     FCoverMeshes() {}
@@ -904,8 +908,10 @@ public:
     class UStaticMesh* AutoAdjustOn;
     class UStaticMesh* AutoAdjustOff;
     class UStaticMesh* Disabled;
+#if !UE3_RETAIL_TD
     BITFIELD bShowWhenNotSelected:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS CoverMeshComponent
 
     DECLARE_CLASS(UCoverMeshComponent,UStaticMeshComponent,0,Engine)
