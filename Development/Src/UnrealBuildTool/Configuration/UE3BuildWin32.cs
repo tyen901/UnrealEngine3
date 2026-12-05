@@ -923,17 +923,12 @@ namespace UnrealBuildTool
 			CopyFileAction.StatusDescription = string.Format( "- Copying '{0}'...", Path.GetFileName( SourceFile.AbsolutePath ) );
 			CopyFileAction.bCanExecuteRemotely = false;
 
-			// Setup xcopy.exe command line
-			CopyFileAction.CommandPath = String.Format( "xcopy.exe" );
-			CopyFileAction.CommandArguments = "";
-			CopyFileAction.CommandArguments += " /Q";	// Don't display file items while copying
-			CopyFileAction.CommandArguments += " /Y";	// Suppress prompts about overwriting files
-			CopyFileAction.CommandArguments += " /I";	// Specifies that destination parameter is a directory, not a file
-			CopyFileAction.CommandArguments +=
-				String.Format( " \"{0}\" \"{1}\"",
-					SourceFile.AbsolutePath, Path.GetDirectoryName( DestinationFile.AbsolutePath ) + Path.DirectorySeparatorChar );
+			// Copy to the destination file name, which may differ from the source file name.
+			CopyFileAction.CommandPath = "cmd.exe";
+			CopyFileAction.CommandArguments = String.Format( "/c copy /y \"{0}\" \"{1}\" >nul",
+				SourceFile.AbsolutePath, DestinationFile.AbsolutePath );
 
-			// We don't want to avoid xcopy spewing text to the build window, where possible
+			// We don't want to avoid copy spewing text to the build window, where possible
 			CopyFileAction.bShouldBlockStandardOutput = true;
 			CopyFileAction.bShouldBlockStandardInput = true;
 
@@ -1061,6 +1056,13 @@ namespace UnrealBuildTool
 			
 			// Also return any private assemblies that we copied to the output folder
 			OutputFiles.AddRange( GetCopiedPrivateAssemblyItems() );
+			if (UE3BuildConfiguration.bAllowManagedCode)
+			{
+				// LaunchMisc.cpp requires <executable>.exe.config when WITH_MANAGED_CODE is set.
+				FileItem ConfigFile = FileItem.GetItemByPath(EXEFile.AbsolutePath + ".config");
+				CreateFileCopyAction(FileItem.GetExistingItemByPath("Launch/Resources/UnrealEd.exe.config"), ConfigFile);
+				OutputFiles.Add(ConfigFile);
+			}
 
 			return OutputFiles;
 		}
