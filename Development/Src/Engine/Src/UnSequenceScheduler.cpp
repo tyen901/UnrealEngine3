@@ -4,12 +4,14 @@
 #if UE3_RETAIL_NATIVE_LOOKUP
 
 #include "UnCoreNative.h"
+#include "EngineSoundClasses.h"
 
 #include "UnSequenceHierarchy.inl"
 #include "UnSequenceSubgraph.inl"
 #include "UnSequenceLifecycle.inl"
 #include "UnSequenceLatent.inl"
 #include "UnSequenceLogging.inl"
+#include "UnSequencePlaySound.inl"
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequence) == 0x114);
