@@ -4451,7 +4451,9 @@ public:
 	virtual UBOOL* GetBoolRef() { return NULL; }
 	virtual FLOAT* GetFloatRef() { return NULL; }
 	virtual FVector* GetVectorRef() { return NULL; }
+	virtual struct FUIRangeData* GetUIRangeRef() { return NULL; }
 	virtual FString* GetStringRef() { return NULL; }
+	virtual FName* GetNameRef() { return NULL; }
 #endif
 
 	virtual UObject** GetObjectRef( INT Idx )

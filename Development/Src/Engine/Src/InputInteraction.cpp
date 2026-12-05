@@ -1222,10 +1222,8 @@ void UUIRoot::execSetMouseCaptureOverride(FFrame& Stack, RESULT_DECL)
 	}
 }
 
-namespace
-{
-UBOOL ResolveUIRootDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer,
-	UUIDataProvider*& OutProvider, FString& OutField, UUIDataStore** OutStore)
+UBOOL UUIRoot::ResolveDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer,
+	UUIDataProvider*& OutProvider, FString& OutField, INT& OutArrayIndex, UUIDataStore** OutStore)
 {
 	UDataStoreClient* StoreClient = UUIInteraction::GetDataStoreClient();
 	if (!StoreClient || !Markup.Len())
@@ -1250,14 +1248,13 @@ UBOOL ResolveUIRootDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, 
 		return FALSE;
 	}
 
-	INT ArrayIndex = INDEX_NONE;
-	const UBOOL bResolved = Store->ParseDataStoreReference(Reference, OutProvider, OutField, ArrayIndex);
+	OutArrayIndex = INDEX_NONE;
+	const UBOOL bResolved = Store->ParseDataStoreReference(Reference, OutProvider, OutField, OutArrayIndex);
 	if (OutStore)
 	{
 		*OutStore = Store;
 	}
 	return bResolved;
-}
 }
 
 UBOOL UUIRoot::GetDataStoreFieldValue(const FString& Markup, FUIProviderFieldValue& OutValue,
@@ -1265,7 +1262,8 @@ UBOOL UUIRoot::GetDataStoreFieldValue(const FString& Markup, FUIProviderFieldVal
 {
 	UUIDataProvider* Provider = NULL;
 	FString Field;
-	return ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, NULL)
+	INT ArrayIndex = INDEX_NONE;
+	return ResolveDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, ArrayIndex)
 		&& Provider->GetDataStoreValue(Field, OutValue);
 }
 
@@ -1275,7 +1273,8 @@ UBOOL UUIRoot::SetDataStoreFieldValue(const FString& Markup, const FUIProviderFi
 	UUIDataProvider* Provider = NULL;
 	UUIDataStore* Store = NULL;
 	FString Field;
-	if (!ResolveUIRootDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, &Store))
+	INT ArrayIndex = INDEX_NONE;
+	if (!ResolveDataStoreMarkup(Markup, OwnerScene, OwnerPlayer, Provider, Field, ArrayIndex, &Store))
 		return FALSE;
 
 	FUIProviderFieldValue TaggedValue = Value;

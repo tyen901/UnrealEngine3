@@ -1,13 +1,53 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
+#include "EngineUserInterfaceClasses.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+
+class USeqVar_Name : public USequenceVariable
+{
+public:
+	FName NameValue;
+
+	FName* GetNameRef() override { return &NameValue; }
+	FString GetValueStr() override { return NameValue.ToString(); }
+	UBOOL SupportsProperty(UProperty* Property) override;
+	void PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
+	void PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
+
+	DECLARE_CLASS(USeqVar_Name, USequenceVariable, 0, Engine)
+};
+
+class USeqVar_UIRange : public USequenceVariable
+{
+public:
+	FUIRangeData RangeValue;
+
+	FUIRangeData* GetUIRangeRef() override { return &RangeValue; }
+	FString GetValueStr() override
+	{
+		return FString::Printf(TEXT("%.2f (%.2f/%.2f)"), RangeValue.GetCurrentValue(),
+			RangeValue.MinValue, RangeValue.MaxValue);
+	}
+	UBOOL SupportsProperty(UProperty* Property) override;
+	void PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
+	void PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink) override;
+
+	DECLARE_CLASS(USeqVar_UIRange, USequenceVariable, 0, Engine)
+};
+
+IMPLEMENT_CLASS(USeqVar_Name);
+IMPLEMENT_CLASS(USeqVar_UIRange);
 
 IMPLEMENT_CLASS(USeqVar_RandomFloat);
 IMPLEMENT_CLASS(USeqVar_RandomInt);
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceVariable) == 0x8c);
+static_assert(sizeof(USeqVar_Name) == 0x94);
+static_assert(sizeof(USeqVar_UIRange) == 0xa0);
+static_assert(offsetof(USeqVar_Name, NameValue) == 0x8c);
+static_assert(offsetof(USeqVar_UIRange, RangeValue) == 0x8c);
 static_assert(sizeof(USeqVar_Bool) == 0x90);
 static_assert(sizeof(USeqVar_Int) == 0x90);
 static_assert(sizeof(USeqVar_Float) == 0x90);
@@ -30,6 +70,16 @@ namespace UE3::RetailEngine
 UClass* StaticClassSeqVar_External()
 {
 	return USeqVar_External::StaticClass();
+}
+
+UClass* StaticClassSeqVar_Name()
+{
+	return USeqVar_Name::StaticClass();
+}
+
+UClass* StaticClassSeqVar_UIRange()
+{
+	return USeqVar_UIRange::StaticClass();
 }
 
 UClass* StaticClassSeqVar_Named()
@@ -479,6 +529,102 @@ void USeqVar_String::PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVar
 		for (INT Index = 0; Index < Values.Num(); ++Index)
 		{
 			*Values(Index) = Value;
+		}
+	}
+}
+
+UBOOL USeqVar_Name::SupportsProperty(UProperty* Property)
+{
+	return Cast<UNameProperty>(Property) != NULL;
+}
+
+void USeqVar_Name::PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink)
+{
+	if (!Op || !SupportsProperty(Property))
+		return;
+
+	TArray<FName*> Values;
+	CollectVariables<FName, &USequenceVariable::GetNameRef>(*Op, Values,
+		*VarLink.LinkDesc, StaticClass(), TRUE);
+	const FName Name = Values.Num() ? *Values.Last() : NAME_None;
+	*reinterpret_cast<FName*>(reinterpret_cast<BYTE*>(Op) + Property->Offset) = Name;
+}
+
+void USeqVar_Name::PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink)
+{
+	if (!Op || !SupportsProperty(Property))
+		return;
+
+	TArray<FName*> Values;
+	CollectVariables<FName, &USequenceVariable::GetNameRef>(*Op, Values,
+		*VarLink.LinkDesc, StaticClass(), TRUE);
+	const FName& Name = *reinterpret_cast<const FName*>(reinterpret_cast<const BYTE*>(Op) + Property->Offset);
+	for (FName* Value : Values)
+		*Value = Name;
+}
+
+UBOOL USeqVar_UIRange::SupportsProperty(UProperty* Property)
+{
+	if (UArrayProperty* Array = Cast<UArrayProperty>(Property))
+		Property = Array->Inner;
+
+	const UStructProperty* RangeProperty = Cast<UStructProperty>(Property);
+	if (!RangeProperty || !RangeProperty->Struct)
+		return FALSE;
+
+	UScriptStruct* RangeStruct = FindObject<UScriptStruct>(UUIRoot::StaticClass(), TEXT("UIRangeData"));
+	return RangeStruct && RangeProperty->Struct->IsChildOf(RangeStruct);
+}
+
+void USeqVar_UIRange::PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink)
+{
+	if (!Op || !SupportsProperty(Property))
+		return;
+
+	TArray<FUIRangeData*> Values;
+	CollectVariables<FUIRangeData, &USequenceVariable::GetUIRangeRef>(*Op, Values,
+		VarLink.LinkDesc.Len() ? *VarLink.LinkDesc : NULL, StaticClass());
+
+	BYTE* Storage = reinterpret_cast<BYTE*>(Op) + Property->Offset;
+	INT Stride = Property->ElementSize;
+	INT Count = Min(Property->ArrayDim, Values.Num());
+	if (const UArrayProperty* ArrayProperty = Cast<UArrayProperty>(Property))
+	{
+		FScriptArray& Array = *reinterpret_cast<FScriptArray*>(Storage);
+		Stride = ArrayProperty->Inner->ElementSize;
+		Count = Values.Num();
+		Array.Empty(Count, Stride);
+		Array.AddZeroed(Count, Stride);
+		Storage = static_cast<BYTE*>(Array.GetData());
+	}
+
+	for (INT Index = 0; Index < Count; ++Index)
+		*reinterpret_cast<FUIRangeData*>(Storage + Index * Stride) = *Values(Index);
+}
+
+void USeqVar_UIRange::PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLink& VarLink)
+{
+	if (!Op || !SupportsProperty(Property))
+		return;
+
+	TArray<FUIRangeData*> Values;
+	CollectVariables<FUIRangeData, &USequenceVariable::GetUIRangeRef>(*Op, Values,
+		VarLink.LinkDesc.Len() ? *VarLink.LinkDesc : NULL, StaticClass());
+
+	const BYTE* Storage = reinterpret_cast<const BYTE*>(Op) + Property->Offset;
+	if (const UArrayProperty* ArrayProperty = Cast<UArrayProperty>(Property))
+	{
+		const FScriptArray& Array = *reinterpret_cast<const FScriptArray*>(Storage);
+		const BYTE* Data = static_cast<const BYTE*>(Array.GetData());
+		for (INT Index = 0; Index < Min(Array.Num(), Values.Num()); ++Index)
+			*Values(Index) = *reinterpret_cast<const FUIRangeData*>(Data + Index * ArrayProperty->Inner->ElementSize);
+	}
+	else
+	{
+		for (INT Index = 0; Index < Values.Num(); ++Index)
+		{
+			const INT ElementIndex = Index < Property->ArrayDim ? Index : 0;
+			*Values(Index) = *reinterpret_cast<const FUIRangeData*>(Storage + ElementIndex * Property->ElementSize);
 		}
 	}
 }

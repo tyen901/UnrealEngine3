@@ -503,6 +503,9 @@ public:
 	static FMatrix GetPrimitiveTransform(class UUIObject* Widget, UBOOL bIncludeAnchorPosition,
 		UBOOL bIncludeRotation, UBOOL bIncludeScale);
 	DECLARE_FUNCTION(execGetPrimitiveTransform);
+	static UBOOL ResolveDataStoreMarkup(const FString& Markup, UUIScene* OwnerScene, ULocalPlayer* OwnerPlayer,
+		class UUIDataProvider*& OutProvider, FString& OutField, INT& OutArrayIndex,
+		class UUIDataStore** OutStore = NULL);
 	static UBOOL SetDataStoreFieldValue(const FString& Markup, const FUIProviderFieldValue& Value,
 		UUIScene* OwnerScene = NULL, ULocalPlayer* OwnerPlayer = NULL);
 	static UBOOL GetDataStoreFieldValue(const FString& Markup, FUIProviderFieldValue& OutValue,
