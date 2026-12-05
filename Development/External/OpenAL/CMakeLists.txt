@@ -17,5 +17,14 @@ set(ALSOFT_INSTALL_HRTF_DATA OFF)
 set(ALSOFT_INSTALL_AMBDEC_PRESETS OFF)
 FetchContent_MakeAvailable(UE3OpenALSource)
 
+if(WIN32 AND CMAKE_CROSSCOMPILING AND CMAKE_SIZEOF_VOID_P EQUAL 4
+        AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+        AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    set_property(SOURCE "${ue3openalsource_SOURCE_DIR}/core/mixer/mixer_sse2.cpp"
+        TARGET_DIRECTORY OpenAL APPEND PROPERTY COMPILE_OPTIONS "/clang:-msse2")
+    set_property(SOURCE "${ue3openalsource_SOURCE_DIR}/core/mixer/mixer_sse41.cpp"
+        TARGET_DIRECTORY OpenAL APPEND PROPERTY COMPILE_OPTIONS "/clang:-msse4.1")
+endif()
+
 add_library(UE3OpenALHeaders INTERFACE)
 target_include_directories(UE3OpenALHeaders SYSTEM INTERFACE "${ue3openalsource_SOURCE_DIR}/include")

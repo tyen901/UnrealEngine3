@@ -1077,7 +1077,7 @@ public:
 		//make sure the name is shorter than the maximum serializable length
 		check(appStrlen(InName) < NAME_SIZE);
 		check(InMinPackageVersion <= VER_LATEST_ENGINE);
-		check(InMinLicenseePackageVersion <= VER_LATEST_ENGINE_LICENSEE);
+		check(InMinLicenseePackageVersion <= static_cast<UINT>(GPackageFileLicenseeVersion));
 
 		// register this shader type
 		(new TLinkedList<FShaderType*>(this))->Link(GetTypeList());
