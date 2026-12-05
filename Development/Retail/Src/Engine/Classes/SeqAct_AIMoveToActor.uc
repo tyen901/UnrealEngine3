@@ -5,6 +5,11 @@ class SeqAct_AIMoveToActor extends SeqAct_Latent
 	hidecategories(Object);
 
 var() bool bInterruptable;
+cpptext
+{
+	virtual void Activated();
+	virtual UBOOL UpdateOp(FLOAT DeltaTime);
+}
 
 defaultproperties
 {

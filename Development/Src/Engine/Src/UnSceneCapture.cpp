@@ -8,6 +8,38 @@
 #include "EngineAnimClasses.h"
 #include "ScenePrivate.h"
 
+static const FLOAT MAX_FAR_PLANE = FLT_MAX;
+static const FLOAT MIN_NEAR_PLANE = 1.f;
+
+namespace
+{
+FMatrix MakeCubeFaceViewMatrix(ECubeFace Face, const FVector& WorldLocation, UBOOL bSpecialLayout)
+{
+	const FVector XAxis(1.f, 0.f, 0.f);
+	const FVector YAxis(0.f, 1.f, 0.f);
+	const FVector ZAxis(0.f, 0.f, 1.f);
+	FVector Up = bSpecialLayout ? -ZAxis : YAxis;
+	FVector Direction;
+	switch (Face)
+	{
+	case CubeFace_PosX: Direction = XAxis; break;
+	case CubeFace_NegX: Direction = -XAxis; break;
+	case CubeFace_PosY:
+		Direction = bSpecialLayout ? -ZAxis : YAxis;
+		Up = bSpecialLayout ? -YAxis : -ZAxis;
+		break;
+	case CubeFace_NegY:
+		Direction = bSpecialLayout ? ZAxis : -YAxis;
+		Up = bSpecialLayout ? YAxis : ZAxis;
+		break;
+	case CubeFace_PosZ: Direction = bSpecialLayout ? YAxis : ZAxis; break;
+	case CubeFace_NegZ: Direction = bSpecialLayout ? -YAxis : -ZAxis; break;
+	default: checkNoEntry(); return FMatrix::Identity;
+	}
+	return FBasisVectorMatrix(Up ^ Direction, Up, Direction, -WorldLocation);
+}
+}
+
 #if UE3_RETAIL_TD
 
 #include "SceneFilterRendering.h"
@@ -15,7 +47,9 @@
 
 IMPLEMENT_CLASS(USceneCaptureComponent);
 IMPLEMENT_CLASS(USceneCapture2DComponent);
+IMPLEMENT_CLASS(USceneCaptureCubeMapComponent);
 IMPLEMENT_CLASS(ASceneCapture2DActor);
+IMPLEMENT_CLASS(ASceneCaptureCubeMapActor);
 IMPLEMENT_CLASS(USceneCaptureCharacterComponent);
 IMPLEMENT_CLASS(USceneCaptureReflectComponent);
 IMPLEMENT_CLASS(USceneCapturePortalComponent);
@@ -30,6 +64,14 @@ static_assert(offsetof(USceneCapture2DComponent, TextureTarget) == 0x80);
 static_assert(offsetof(USceneCapture2DComponent, ViewMatrix) == 0xa0);
 static_assert(offsetof(USceneCapture2DComponent, ProjMatrix) == 0xe0);
 static_assert(sizeof(ASceneCapture2DActor) == 0x1c8);
+static_assert(sizeof(ASceneCaptureCubeMapActor) == 0x1cc);
+static_assert(offsetof(ASceneCaptureCubeMapActor, StaticMesh) == 0x1c4);
+static_assert(offsetof(ASceneCaptureCubeMapActor, CubeMaterialInst) == 0x1c8);
+static_assert(sizeof(USceneCaptureCubeMapComponent) == 0x9c);
+static_assert(offsetof(USceneCaptureCubeMapComponent, TextureTarget) == 0x80);
+static_assert(offsetof(USceneCaptureCubeMapComponent, NearPlane) == 0x84);
+static_assert(offsetof(USceneCaptureCubeMapComponent, FarPlane) == 0x88);
+static_assert(offsetof(USceneCaptureCubeMapComponent, WorldLocation) == 0x90);
 static_assert(sizeof(USceneCaptureReflectComponent) == 0x90);
 static_assert(offsetof(USceneCaptureReflectComponent, FarCullingDistance) == 0x88);
 static_assert(sizeof(USceneCapturePortalComponent) == 0x8c);
@@ -578,6 +620,61 @@ private:
 };
 static_assert(sizeof(FSceneCaptureProbe2D) == 0xc0);
 
+class FSceneCaptureProbeCube : public FSceneCaptureProbe
+{
+public:
+	explicit FSceneCaptureProbeCube(USceneCaptureCubeMapComponent& Capture)
+		: FSceneCaptureProbe(Capture.GetOwner(), Capture.TextureTarget, Capture.GetSceneShowFlags(),
+			FLinearColor(Capture.ClearColor), Capture.FrameRate, Capture.PostProcess, GetCaptureViewState(Capture),
+			Capture.bSkipUpdateIfOwnerOccluded, Capture.MaxUpdateDist, Capture.MaxStreamingUpdateDist)
+		, WorldLocation(Capture.WorldLocation)
+		, NearPlane(Capture.NearPlane)
+		, FarPlane(Capture.FarPlane)
+		, bTdSpecialCubeMapLayout(Capture.bTdSpecialCubeMapLayout)
+	{}
+
+	void CaptureScene(FSceneRenderer* Main) override
+	{
+		FTextureRenderTargetResource* Resource = TextureTarget ? TextureTarget->GetRenderTargetResource() : NULL;
+		const FSceneViewFamily& Parent = Main->ViewFamily;
+		if (!Resource || !Parent.Views.Num() || !UpdateRequired(Parent))
+		{
+			return;
+		}
+
+		LastCaptureTime = Parent.CurrentWorldTime;
+		const FPerspectiveMatrix Projection(PI * 0.25f, Resource->GetSizeX(), Resource->GetSizeY(), NearPlane, FarPlane);
+		FTextureRenderTargetCubeResource* Target = Resource->GetTextureRenderTargetCubeResource();
+		check(Target);
+		const TArray<FPrimitiveSceneInfo*> HiddenPrimitives;
+
+		for (INT FaceIndex = CubeFace_PosX; FaceIndex < CubeFace_MAX; ++FaceIndex)
+		{
+			const ECubeFace Face = static_cast<ECubeFace>(FaceIndex);
+			Target->SetCurrentTargetFace(Face);
+			FSceneViewFamilyContext Family(Target, Main->Scene, ShowFlags, Parent.CurrentWorldTime,
+				Parent.DeltaWorldTime, Parent.CurrentRealTime);
+			const FMatrix View = MakeCubeFaceViewMatrix(Face, WorldLocation, bTdSpecialCubeMapLayout);
+			Family.Views.AddItem(new FSceneView(&Family, ViewState, INDEX_NONE, &Parent, NULL, ViewActor,
+				PostProcess, NULL, NULL, 0, 0, Resource->GetSizeX(), Resource->GetSizeY(), View, Projection,
+				BackgroundColor, FLinearColor(0, 0, 0, 0), FLinearColor::White, HiddenPrimitives));
+			FSceneRenderer Renderer(&Family, NULL, Main->CanvasTransform, FALSE, FALSE);
+			Renderer.Render();
+
+			FResolveParams Resolve;
+			Resolve.CubeFace = Face;
+			RHICopyToResolveTarget(Resource->GetRenderTargetSurface(), FALSE, Resolve);
+		}
+	}
+
+private:
+	FVector WorldLocation;
+	FLOAT NearPlane;
+	FLOAT FarPlane;
+	UBOOL bTdSpecialCubeMapLayout;
+};
+static_assert(sizeof(FSceneCaptureProbeCube) == 0x58);
+
 const Native* FindSceneCapture2DNative(const TCHAR* Name)
 {
 	static const Native SetView = static_cast<Native>(&USceneCapture2DComponent::execSetView);
@@ -650,6 +747,11 @@ FSceneCaptureProbe* USceneCapture2DComponent::CreateSceneCaptureProbe()
 {
 	UpdateProjMatrix();
 	return new FSceneCaptureProbe2D(*this);
+}
+
+FSceneCaptureProbe* USceneCaptureCubeMapComponent::CreateSceneCaptureProbe()
+{
+	return new FSceneCaptureProbeCube(*this);
 }
 
 void USceneCaptureCharacterComponent::UpdateProjection()
@@ -909,10 +1011,6 @@ IMPLEMENT_CLASS(ASceneCaptureCubeMapActor);
 IMPLEMENT_CLASS(ASceneCaptureReflectActor);
 IMPLEMENT_CLASS(ASceneCapturePortalActor);
  
-// arbitrary min/max
-static const FLOAT MAX_FAR_PLANE = FLT_MAX;
-static const FLOAT MIN_NEAR_PLANE = 1.f;
-
 // WRH - 2007/07/20 - Disable occlusion queries on capture probes on PS3.
 // They are only rendered once and just create stale queries that hang around forever.
 #if PS3
@@ -1849,30 +1947,6 @@ USceneCaptureCubeMapComponent
 -----------------------------------------------------------------------------*/
 
 /**
-* Attach a new cube capture component
-*/
-void USceneCaptureCubeMapComponent::Attach()
-{
-    // clamp near/far cliip distances
-    NearPlane = Max( NearPlane, MIN_NEAR_PLANE );
-	FarPlane = Clamp<FLOAT>( FarPlane, NearPlane, MAX_FAR_PLANE );
-
-	Super::Attach();
-}
-
-/**
-* Sets the ParentToWorld transform the component is attached to.
-* @param ParentToWorld - The ParentToWorld transform the component is attached to.
-*/
-void USceneCaptureCubeMapComponent::SetParentToWorld(const FMatrix& ParentToWorld)
-{
-	// world location of component 
-	WorldLocation = ParentToWorld.GetOrigin();
-
-	Super::SetParentToWorld( ParentToWorld );
-}
-
-/**
 * Create a new probe with info needed to render the scene
 */
 FSceneCaptureProbe* USceneCaptureCubeMapComponent::CreateSceneCaptureProbe() 
@@ -2032,52 +2106,9 @@ void FSceneCaptureProbeCube::CaptureScene( FSceneRenderer* MainSceneRenderer )
 * @param	Face - enum for the cube face to use as the facing direction
 * @return	view matrix for the cube face direction
 */
-FMatrix FSceneCaptureProbeCube::CalcCubeFaceViewMatrix( ECubeFace Face )
+FMatrix FSceneCaptureProbeCube::CalcCubeFaceViewMatrix(ECubeFace Face)
 {
-	FMatrix Result(FMatrix::Identity);
-
-	static const FVector XAxis(1.f,0.f,0.f);
-	static const FVector YAxis(0.f,1.f,0.f);
-	static const FVector ZAxis(0.f,0.f,1.f);
-
-	// vectors we will need for our basis
-	FVector vUp(YAxis);
-	FVector vDir;
-
-	switch( Face )
-	{
-	case CubeFace_PosX:
-		//vUp = YAxis;
-		vDir = XAxis;
-		break;
-	case CubeFace_NegX:
-		//vUp = YAxis;
-		vDir = -XAxis;
-		break;
-	case CubeFace_PosY:
-		vUp = -ZAxis;
-		vDir = YAxis;
-		break;
-	case CubeFace_NegY:
-		vUp = ZAxis;
-		vDir = -YAxis;
-		break;
-	case CubeFace_PosZ:
-		//vUp = YAxis;
-		vDir = ZAxis;
-		break;
-	case CubeFace_NegZ:
-		//vUp = YAxis;
-		vDir = -ZAxis;
-		break;
-	}
-
-	// derive right vector
-	FVector vRight( vUp ^ vDir );
-	// create matrix from the 3 axes
-	Result = FBasisVectorMatrix( vRight, vUp, vDir, -WorldLocation );	
-
-	return Result;
+	return MakeCubeFaceViewMatrix(Face, WorldLocation, FALSE);
 }
 
 /*-----------------------------------------------------------------------------
@@ -2647,108 +2678,6 @@ ASceneCapture2DActor
  * Sync updated properties
  */
 /*-----------------------------------------------------------------------------
-ASceneCaptureCubeMapActor
------------------------------------------------------------------------------*/
-
-/**
-* Init the helper components 
-*/
-void ASceneCaptureCubeMapActor::Init()
-{
-	if( GEngine->SceneCaptureCubeActorMaterial && !CubeMaterialInst )
-	{
-		// create new instance
-		// note that it has to be RF_Transient or the map won't save
-		CubeMaterialInst = ConstructObject<UMaterialInstanceConstant>( 
-			UMaterialInstanceConstant::StaticClass(),
-			INVALID_OBJECT, 
-			NAME_None, 
-			RF_Transient, 
-			NULL );
-
-		// init with the parent material
-		CubeMaterialInst->SetParent( GEngine->SceneCaptureCubeActorMaterial );
-	}
-
-	if( StaticMesh && CubeMaterialInst )
-	{
-		// assign the material instance to the static mesh plane
-		if( StaticMesh->Materials.Num() == 0 )
-		{
-			// add a slot if needed
-			StaticMesh->Materials.Add();
-		}
-		// only one material entry
-		StaticMesh->Materials(0) = CubeMaterialInst;
-	}
-}
-
-/**
-* Called when the actor is loaded
-*/
-void ASceneCaptureCubeMapActor::PostLoad()
-{
-	Super::PostLoad();
-
-	// initialize components
-	Init();	
-
-	// update
-	SyncComponents();
-}
-
-/**
-* Called when the actor is spawned
-*/
-void ASceneCaptureCubeMapActor::Spawned()
-{
-	Super::Spawned();
-
-	// initialize components
-	Init();	
-
-	// update
-	SyncComponents();
-}
-
-/**
-* Called when the actor is destroyed
-*/
-void ASceneCaptureCubeMapActor::FinishDestroy()
-{
-	// clear the references to the cube material instance
-	if( StaticMesh )
-	{
-		for( INT i=0; i < StaticMesh->Materials.Num(); i++ )
-		{
-			if( StaticMesh->Materials(i) == CubeMaterialInst ) {
-				StaticMesh->Materials(i) = NULL;
-			}
-		}
-	}
-	CubeMaterialInst = NULL;
-
-	Super::FinishDestroy();
-}
-
-/**
-* Sync updated properties
-*/
-void ASceneCaptureCubeMapActor::SyncComponents()
-{
-	USceneCaptureCubeMapComponent* SceneCaptureCube = Cast<USceneCaptureCubeMapComponent>(SceneCapture);
-
-	if( !SceneCaptureCube )
-		return;
-
-	if( CubeMaterialInst )
-	{
-		// update the material instance texture parameter
-		CubeMaterialInst->SetTextureParameterValue( FName(TEXT("TexCube")), SceneCaptureCube->TextureTarget );        
-	}
-}
-
-/*-----------------------------------------------------------------------------
 ASceneCaptureReflectActor
 -----------------------------------------------------------------------------*/
 
@@ -2817,6 +2746,85 @@ void FSceneCaptureProxy::Render(FSceneCaptureProbe* CaptureProbe,UBOOL bFlushRen
 	}
 }
 #endif // UE3_RETAIL_TD
+
+void USceneCaptureCubeMapComponent::Attach()
+{
+	NearPlane = Max(NearPlane, MIN_NEAR_PLANE);
+	FarPlane = Clamp(FarPlane, NearPlane, MAX_FAR_PLANE);
+	Super::Attach();
+}
+
+void USceneCaptureCubeMapComponent::SetParentToWorld(const FMatrix& ParentToWorld)
+{
+	WorldLocation = ParentToWorld.GetOrigin();
+	Super::SetParentToWorld(ParentToWorld);
+}
+
+void ASceneCaptureCubeMapActor::Init()
+{
+	if (GEngine->SceneCaptureCubeActorMaterial && !CubeMaterialInst)
+	{
+		CubeMaterialInst = ConstructObject<UMaterialInstanceConstant>(
+			UMaterialInstanceConstant::StaticClass(),
+#if UE3_RETAIL_TD
+			GetTransientPackage(),
+#else
+			INVALID_OBJECT,
+#endif
+			NAME_None, RF_Transient, NULL);
+		CubeMaterialInst->SetParent(GEngine->SceneCaptureCubeActorMaterial);
+	}
+
+	if (StaticMesh && CubeMaterialInst)
+	{
+		if (StaticMesh->Materials.Num() == 0)
+		{
+			StaticMesh->Materials.Add();
+		}
+		StaticMesh->Materials(0) = CubeMaterialInst;
+	}
+}
+
+void ASceneCaptureCubeMapActor::PostLoad()
+{
+	Super::PostLoad();
+	Init();
+	SyncComponents();
+}
+
+void ASceneCaptureCubeMapActor::Spawned()
+{
+	Super::Spawned();
+	Init();
+	SyncComponents();
+}
+
+void ASceneCaptureCubeMapActor::FinishDestroy()
+{
+	if (StaticMesh)
+	{
+		for (INT Index = 0; Index < StaticMesh->Materials.Num(); ++Index)
+		{
+			if (StaticMesh->Materials(Index) == CubeMaterialInst)
+			{
+				StaticMesh->Materials(Index) = NULL;
+			}
+		}
+	}
+	CubeMaterialInst = NULL;
+	Super::FinishDestroy();
+}
+
+void ASceneCaptureCubeMapActor::SyncComponents()
+{
+	if (USceneCaptureCubeMapComponent* Capture = Cast<USceneCaptureCubeMapComponent>(SceneCapture))
+	{
+		if (CubeMaterialInst)
+		{
+			CubeMaterialInst->SetTextureParameterValue(FName(TEXT("TexCube")), Capture->TextureTarget);
+		}
+	}
+}
 
 void ASceneCaptureActor::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
@@ -2974,6 +2982,8 @@ namespace UE3::RetailEngine
 UClass* StaticClassSceneCaptureReflectComponent() { return USceneCaptureReflectComponent::StaticClass(); }
 UClass* StaticClassSceneCaptureActor() { return ASceneCaptureActor::StaticClass(); }
 UClass* StaticClassSceneCapture2DActor() { return ASceneCapture2DActor::StaticClass(); }
+UClass* StaticClassSceneCaptureCubeMapActor() { return ASceneCaptureCubeMapActor::StaticClass(); }
+UClass* StaticClassSceneCaptureCubeMapComponent() { return USceneCaptureCubeMapComponent::StaticClass(); }
 UClass* StaticClassSceneCaptureReflectActor() { return ASceneCaptureReflectActor::StaticClass(); }
 UClass* StaticClassSceneCapturePortalActor() { return ASceneCapturePortalActor::StaticClass(); }
 }

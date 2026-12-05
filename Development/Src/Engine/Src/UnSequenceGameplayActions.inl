@@ -665,3 +665,238 @@ void USeqAct_ModifyObjectList::DeActivated()
 		OutputLinks(LinkIdx).ActivateOutputLink();
 	}
 }
+
+namespace
+{
+AActor* FindTraceEndpoint(USequenceOp& Action, const TCHAR* LinkName)
+{
+	TArray<UObject**> Variables;
+	Action.GetObjectVars(Variables, LinkName);
+	for (INT Index = 0; Index < Variables.Num(); ++Index)
+	{
+		AActor* Actor = Cast<AActor>(*Variables(Index));
+		if (Actor != NULL && !Actor->IsPendingKill())
+		{
+			AController* Controller = Cast<AController>(Actor);
+			return Controller != NULL && Controller->Pawn != NULL ? Controller->Pawn : Actor;
+		}
+	}
+	return NULL;
+}
+}
+
+void USeqAct_AIMoveToActor::Activated()
+{
+}
+
+UBOOL USeqAct_AIMoveToActor::UpdateOp(FLOAT DeltaTime)
+{
+	for (INT Index = 0; Index < InputLinks.Num(); ++Index)
+	{
+		if (InputLinks(Index).bHasImpulse)
+		{
+			USeqAct_Latent::Activated();
+			OutputLinks(2).bHasImpulse = TRUE;
+			break;
+		}
+	}
+	return Super::UpdateOp(DeltaTime);
+}
+
+void USeqAct_AttachToEvent::Activated()
+{
+	TArray<UObject**> Variables;
+	GetObjectVars(Variables, TEXT("Attachee"));
+	TArray<AActor*> Attachees;
+	for (INT Index = 0; Index < Variables.Num(); ++Index)
+	{
+		AActor* Actor = Cast<AActor>(*Variables(Index));
+		if (Actor == NULL)
+		{
+			continue;
+		}
+		if (bPreferController)
+		{
+			if (APawn* Pawn = Actor->GetAPawn())
+			{
+				if (Pawn->Controller != NULL)
+				{
+					Actor = Pawn->Controller;
+				}
+			}
+		}
+		else if (AController* Controller = Actor->GetAController())
+		{
+			if (Controller->Pawn != NULL)
+			{
+				Actor = Controller->Pawn;
+			}
+		}
+		Attachees.AddUniqueItem(Actor);
+	}
+
+	TArray<USequenceEvent*> Events;
+	for (INT Index = 0; Index < EventLinks(0).LinkedEvents.Num(); ++Index)
+	{
+		if (USequenceEvent* Event = EventLinks(0).LinkedEvents(Index))
+		{
+			Events.AddUniqueItem(Event);
+		}
+	}
+
+	for (INT ActorIndex = 0; ActorIndex < Attachees.Num(); ++ActorIndex)
+	{
+		AActor* Actor = Attachees(ActorIndex);
+		for (INT EventIndex = 0; EventIndex < Events.Num(); ++EventIndex)
+		{
+			USequenceEvent* Event = Events(EventIndex);
+			USequenceEvent* Copy = static_cast<USequenceEvent*>(
+				StaticConstructObject(Event->GetClass(), ParentSequence, NAME_None, 0, Event));
+			if (ParentSequence->AddSequenceObject(Copy, FALSE))
+			{
+				Copy->Originator = Actor;
+				Actor->GeneratedEvents.AddItem(Copy);
+			}
+		}
+	}
+}
+
+void USeqAct_CauseDamageRadial::Activated()
+{
+	AController* InstigatorController = Cast<AController>(Instigator);
+	if (InstigatorController == NULL)
+	{
+		if (APawn* Pawn = Cast<APawn>(Instigator))
+		{
+			InstigatorController = Pawn->Controller;
+		}
+	}
+
+	TArray<UObject**> Variables;
+	GetObjectVars(Variables, TEXT("Target"));
+	for (INT Index = 0; Index < Variables.Num(); ++Index)
+	{
+		AActor* Target = Cast<AActor>(*Variables(Index));
+		if (Target == NULL || Target->bDeleteMe)
+		{
+			continue;
+		}
+		for (FCheckResult* Hit = GWorld->Hash->ActorOverlapCheck(GMainThreadMemStack, Target, Target->Location, DamageRadius);
+			Hit != NULL; Hit = Hit->GetNext())
+		{
+			AActor* Victim = Hit->Actor;
+			if (Victim == NULL)
+			{
+				continue;
+			}
+			const FVector Delta = Victim->Location - Target->Location;
+			const FLOAT Distance = Delta.Size();
+			if (Distance <= DamageRadius)
+			{
+				const FVector Direction = Delta / Distance;
+				INT Amount = appTrunc(DamageAmount);
+				if (bDamageFalloff)
+				{
+					Amount *= appTrunc(1.f - Distance / DamageRadius);
+				}
+				Victim->eventTakeDamage(Amount, InstigatorController, Target->Location, Direction * Momentum, DamageType);
+			}
+		}
+	}
+}
+
+void USeqAct_GetVelocity::Activated()
+{
+	Velocity = 0.f;
+	TArray<UObject**> Variables;
+	GetObjectVars(Variables, TEXT("Target"));
+	for (INT Index = 0; Index < Variables.Num(); ++Index)
+	{
+		if (AActor* Actor = Cast<AActor>(*Variables(Index)))
+		{
+			AController* Controller = Cast<AController>(Actor);
+			if (Controller != NULL && Controller->Pawn != NULL)
+			{
+				Actor = Controller->Pawn;
+			}
+			Velocity += Actor->Velocity.Size();
+		}
+	}
+}
+
+void USeqAct_Trace::Activated()
+{
+	AActor* Start = FindTraceEndpoint(*this, TEXT("Start"));
+	AActor* End = FindTraceEndpoint(*this, TEXT("End"));
+	UBOOL bHit = FALSE;
+	if (Start != NULL && End != NULL && (bTraceActors || bTraceWorld))
+	{
+		DWORD Flags = 0;
+		if (bTraceActors)
+		{
+			Flags |= TRACE_ProjTargets;
+		}
+		if (bTraceWorld)
+		{
+			Flags |= TRACE_World;
+		}
+
+		const FVector StartLocation = Start->Location + FRotationMatrix(Start->Rotation).TransformNormal(StartOffset);
+		const FVector EndLocation = End->Location + FRotationMatrix(End->Rotation).TransformNormal(EndOffset);
+		FCheckResult Hit;
+		GWorld->SingleLineCheck(Hit, Start, EndLocation, StartLocation, Flags, TraceExtent);
+		bHit = Hit.Actor != NULL;
+		HitObject = Hit.Actor;
+		Distance = ((bHit ? Hit.Location : EndLocation) - StartLocation).Size();
+	}
+	OutputLinks(bHit ? 1 : 0).bHasImpulse = TRUE;
+}
+
+void USeqAct_CameraFade::Activated()
+{
+	FadeTimeRemaining = FadeTime;
+	CachedCameras.Empty();
+	for (INT Index = 0; Index < Targets.Num(); ++Index)
+	{
+		APlayerController* PC = Cast<APlayerController>(Targets(Index));
+		if (PC != NULL && PC->PlayerCamera != NULL)
+		{
+			ACamera* Camera = PC->PlayerCamera;
+			CachedCameras.AddItem(Camera);
+			Camera->bEnableFading = TRUE;
+			Camera->FadeColor = FadeColor;
+			Camera->FadeAmount = FadeAlpha.X;
+		}
+	}
+	OutputLinks(0).ActivateOutputLink();
+}
+
+UBOOL USeqAct_CameraFade::UpdateOp(FLOAT DeltaTime)
+{
+	const FLOAT Alpha = Lerp(FadeAlpha.X, FadeAlpha.Y, 1.f - FadeTimeRemaining / FadeTime);
+	for (INT Index = 0; Index < CachedCameras.Num(); ++Index)
+	{
+		if (ACamera* Camera = CachedCameras(Index))
+		{
+			Camera->FadeAmount = Alpha;
+		}
+	}
+
+	FadeTimeRemaining -= DeltaTime;
+	if (FadeTimeRemaining <= 0.f)
+	{
+		if (!bPersistFade)
+		{
+			for (INT Index = 0; Index < CachedCameras.Num(); ++Index)
+			{
+				if (ACamera* Camera = CachedCameras(Index))
+				{
+					Camera->bEnableFading = FALSE;
+				}
+			}
+		}
+		CachedCameras.Empty();
+		OutputLinks(1).ActivateOutputLink();
+	}
+	return FadeTimeRemaining <= 0.f;
+}

@@ -29,6 +29,45 @@ IMPLEMENT_CLASS(USeqAct_CameraLookAt);
 IMPLEMENT_CLASS(USeqAct_IsInObjectList);
 IMPLEMENT_CLASS(USeqAct_ModifyObjectList);
 
+#include "EngineCameraClassesProfile.h"
+
+IMPLEMENT_CLASS(USeqAct_AIMoveToActor);
+IMPLEMENT_CLASS(USeqAct_AttachToEvent);
+IMPLEMENT_CLASS(USeqAct_CauseDamage);
+IMPLEMENT_CLASS(USeqAct_CauseDamageRadial);
+IMPLEMENT_CLASS(USeqAct_GetVelocity);
+IMPLEMENT_CLASS(USeqAct_Trace);
+IMPLEMENT_CLASS(USeqAct_CameraFade);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassSeqAct_AIMoveToActor() { return USeqAct_AIMoveToActor::StaticClass(); }
+UClass* StaticClassSeqAct_AttachToEvent() { return USeqAct_AttachToEvent::StaticClass(); }
+UClass* StaticClassSeqAct_CauseDamage() { return USeqAct_CauseDamage::StaticClass(); }
+UClass* StaticClassSeqAct_CauseDamageRadial() { return USeqAct_CauseDamageRadial::StaticClass(); }
+UClass* StaticClassSeqAct_GetVelocity() { return USeqAct_GetVelocity::StaticClass(); }
+UClass* StaticClassSeqAct_Trace() { return USeqAct_Trace::StaticClass(); }
+UClass* StaticClassSeqAct_CameraFade() { return USeqAct_CameraFade::StaticClass(); }
+}
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_AIMoveToActor) == 0xf0);
+static_assert(sizeof(USeqAct_AttachToEvent) == 0xe0);
+static_assert(sizeof(USeqAct_CauseDamage) == 0xec);
+static_assert(sizeof(USeqAct_CauseDamageRadial) == 0xf4);
+static_assert(sizeof(USeqAct_GetVelocity) == 0xe0);
+static_assert(sizeof(USeqAct_Trace) == 0x10c);
+static_assert(sizeof(USeqAct_CameraFade) == 0x100);
+static_assert(offsetof(USeqAct_CauseDamage, DamageType) == 0xdc);
+static_assert(offsetof(USeqAct_CauseDamage, Instigator) == 0xe8);
+static_assert(offsetof(USeqAct_CauseDamageRadial, DamageRadius) == 0xe8);
+static_assert(offsetof(USeqAct_CauseDamageRadial, Instigator) == 0xf0);
+static_assert(offsetof(USeqAct_GetVelocity, Velocity) == 0xdc);
+static_assert(offsetof(USeqAct_Trace, HitObject) == 0x104);
+static_assert(offsetof(USeqAct_Trace, Distance) == 0x108);
+static_assert(offsetof(USeqAct_CameraFade, CachedCameras) == 0xf4);
+#endif
+
 #include "UnSequenceGameplayActions.inl"
 
 IMPLEMENT_CLASS(USeqAct_SetSequenceVariable);

@@ -1430,24 +1430,50 @@ public:
 	void Activated();
 };
 
+class USeqAct_CauseDamage : public USequenceAction
+{
+public:
+    //## BEGIN PROPS SeqAct_CauseDamage
+    UClass* DamageType;
+    FLOAT Momentum;
+    FLOAT DamageAmount;
+    class AActor* Instigator;
+    //## END PROPS SeqAct_CauseDamage
+
+    DECLARE_CLASS(USeqAct_CauseDamage,USequenceAction,0,Engine)
+};
+
+class USeqAct_CauseDamageRadial : public USequenceAction
+{
+public:
+    //## BEGIN PROPS SeqAct_CauseDamageRadial
+    UClass* DamageType;
+    FLOAT Momentum;
+    FLOAT DamageAmount;
+    FLOAT DamageRadius;
+    BITFIELD bDamageFalloff:1;
+    class AActor* Instigator;
+    //## END PROPS SeqAct_CauseDamageRadial
+
+    DECLARE_CLASS(USeqAct_CauseDamageRadial,USequenceAction,0,Engine)
+    virtual void Activated() override;
+};
+
 class USeqAct_CameraFade : public USequenceAction
 {
 public:
     //## BEGIN PROPS SeqAct_CameraFade
     FColor FadeColor;
-    FVector2D FadeAlpha_DEPRECATED;
-    FLOAT FadeOpacity;
+    FVector2D FadeAlpha;
     FLOAT FadeTime;
     BITFIELD bPersistFade:1;
-    BITFIELD bFadeAudio:1;
     FLOAT FadeTimeRemaining;
-    TArrayNoInit<class APlayerController*> CachedPCs;
+    TArrayNoInit<class ACamera*> CachedCameras;
     //## END PROPS SeqAct_CameraFade
 
     DECLARE_CLASS(USeqAct_CameraFade,USequenceAction,0,Engine)
 	void Activated();
 	UBOOL UpdateOp(FLOAT DeltaTime);
-	virtual void UpdateObject();
 };
 
 class USeqAct_CameraLookAt : public USequenceAction
@@ -1666,8 +1692,7 @@ class USeqAct_GetVelocity : public USequenceAction
 {
 public:
     //## BEGIN PROPS SeqAct_GetVelocity
-    FLOAT VelocityMag;
-    FVector VelocityVect;
+    FLOAT Velocity;
     //## END PROPS SeqAct_GetVelocity
 
     DECLARE_CLASS(USeqAct_GetVelocity,USequenceAction,0,Engine)
@@ -1841,11 +1866,7 @@ class USeqAct_AIMoveToActor : public USeqAct_Latent
 public:
     //## BEGIN PROPS SeqAct_AIMoveToActor
     BITFIELD bInterruptable:1;
-    BITFIELD bPickClosest:1;
-    TArrayNoInit<class AActor*> Destination;
-    FLOAT MovementSpeedModifier;
-    class AActor* LookAt;
-    INT LastDestinationChoice;
+    SCRIPT_ALIGN;
     //## END PROPS SeqAct_AIMoveToActor
 
     DECLARE_CLASS(USeqAct_AIMoveToActor,USeqAct_Latent,0,Engine)
@@ -3368,7 +3389,6 @@ public:
     FVector EndOffset;
     class UObject* HitObject;
     FLOAT Distance;
-    FVector HitLocation;
     //## END PROPS SeqAct_Trace
 
     DECLARE_CLASS(USeqAct_Trace,USequenceAction,0,Engine)
@@ -5095,6 +5115,8 @@ AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 	USeqAct_AndGate::StaticClass(); \
 	USeqAct_ApplySoundNode::StaticClass(); \
 	USeqAct_AttachToEvent::StaticClass(); \
+	USeqAct_CauseDamage::StaticClass(); \
+	USeqAct_CauseDamageRadial::StaticClass(); \
 	USeqAct_CameraFade::StaticClass(); \
 	USeqAct_CameraLookAt::StaticClass(); \
 	USeqAct_CameraShake::StaticClass(); \
@@ -5355,7 +5377,6 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_ApplySoundNode,SeqAct_ApplySoundNode,ApplyNode
 VERIFY_CLASS_SIZE_NODIE(USeqAct_ApplySoundNode)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_AttachToEvent)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_CameraFade,SeqAct_CameraFade,FadeColor)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_CameraFade,SeqAct_CameraFade,CachedPCs)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_CameraFade)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_CameraLookAt,SeqAct_CameraLookAt,InterpSpeedRange)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_CameraLookAt,SeqAct_CameraLookAt,RemainingTime)
@@ -5386,8 +5407,6 @@ VERIFY_CLASS_SIZE_NODIE(USeqAct_GetProperty)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_GetVectorComponents,SeqAct_GetVectorComponents,InVector)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_GetVectorComponents,SeqAct_GetVectorComponents,Z)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_GetVectorComponents)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_GetVelocity,SeqAct_GetVelocity,VelocityMag)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_GetVelocity,SeqAct_GetVelocity,VelocityVect)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_GetVelocity)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_HeadTrackingControl,SeqAct_HeadTrackingControl,TrackControllerName)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_HeadTrackingControl,SeqAct_HeadTrackingControl,ActorToComponentMap)
@@ -5405,8 +5424,6 @@ VERIFY_CLASS_SIZE_NODIE(USeqAct_ActorFactoryEx)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_ProjectileFactory,SeqAct_ProjectileFactory,PSTemplate)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_ProjectileFactory,SeqAct_ProjectileFactory,BoneName)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_ProjectileFactory)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_AIMoveToActor,SeqAct_AIMoveToActor,Destination)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_AIMoveToActor,SeqAct_AIMoveToActor,LastDestinationChoice)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_AIMoveToActor)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Delay,SeqAct_Delay,DefaultDuration)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Delay,SeqAct_Delay,RemainingTime)
@@ -5561,7 +5578,6 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_Timer,SeqAct_Timer,Time)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Timer)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Toggle)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Trace,SeqAct_Trace,TraceExtent)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_Trace,SeqAct_Trace,HitLocation)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Trace)
 VERIFY_CLASS_SIZE_NODIE(USequenceCondition)
 VERIFY_CLASS_SIZE_NODIE(USeqCond_CompareBool)

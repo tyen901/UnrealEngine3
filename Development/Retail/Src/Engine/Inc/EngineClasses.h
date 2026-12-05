@@ -13586,6 +13586,8 @@ public:
     class UTextureRenderTargetCube* TextureTarget;
     FLOAT NearPlane;
     FLOAT FarPlane;
+    BITFIELD bTdSpecialCubeMapLayout:1;
+    SCRIPT_ALIGN;
     FVector WorldLocation;
     //## END PROPS SceneCaptureCubeMapComponent
 
