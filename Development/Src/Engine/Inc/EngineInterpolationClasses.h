@@ -1153,7 +1153,9 @@ public:
     BITFIELD bShowTranslationOnCurveEd:1;
     BITFIELD bShowRotationOnCurveEd:1;
     BITFIELD bHide3DTrack:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bUseRawActorTMforRelativeToInitial:1;
+#endif
     SCRIPT_ALIGN;
     BYTE MoveFrame;
     BYTE RotMode;
@@ -1173,6 +1175,7 @@ public:
 	virtual FLOAT GetKeyframeTime(INT KeyIndex) const;
 	virtual INT AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode);
 	
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
      * Adds a keyframe to a child track 
 	 *
@@ -1182,9 +1185,11 @@ public:
 	 * @param InitInterpMode	The initial interp mode for the keyframe?	 
 	 */
 	virtual INT AddChildKeyframe(class UInterpTrack* ChildTrack, FLOAT Time, UInterpTrackInst* TrackInst, EInterpCurveMode InitInterpMode);
+#endif
 
 	virtual void UpdateKeyframe(INT KeyIndex, UInterpTrackInst* TrInst);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
      * Updates a child track keyframe
 	 *
@@ -1193,6 +1198,7 @@ public:
 	 * @param TrackInst			The track instance of the parent track(this track)
 	 */
 	virtual void UpdateChildKeyframe( class UInterpTrack* ChildTrack, INT KeyIndex, UInterpTrackInst* TrackInst );
+#endif
 
 	virtual INT SetKeyframeTime(INT KeyIndex, FLOAT NewKeyTime, UBOOL bUpdateOrder=true);
 	virtual void RemoveKeyframe(INT KeyIndex);

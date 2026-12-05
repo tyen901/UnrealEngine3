@@ -297,6 +297,7 @@ public:
 	/** Add a new keyframe at the speicifed time. Returns index of new keyframe. */
 	virtual INT AddKeyframe( FLOAT Time, class UInterpTrackInst* TrInst, EInterpCurveMode InitInterpMode ) { return INDEX_NONE; }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
      * Adds a keyframe to a child track 
 	 *
@@ -306,10 +307,12 @@ public:
 	 * @param InitInterpMode	The initial interp mode for the keyframe?	 
 	 */
 	virtual INT AddChildKeyframe( class UInterpTrack* ChildTrack, FLOAT Time, UInterpTrackInst* TrackInst, EInterpCurveMode InitInterpMode ) { return INDEX_NONE; }
+#endif
 
 	/** Change the value of an existing keyframe. */
 	virtual void UpdateKeyframe(INT KeyIndex, class UInterpTrackInst* TrInst) {}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
      * Updates a child track keyframe
 	 *
@@ -318,6 +321,7 @@ public:
 	 * @param TrackInst			The track instance of the parent track(this track)
 	 */
 	virtual void UpdateChildKeyframe( class UInterpTrack* ChildTrack, INT KeyIndex, UInterpTrackInst* TrackInst ) {};
+#endif
 
 	/** Change the time position of an existing keyframe. This can change the index of the keyframe - the new index is returned. */
 	virtual INT SetKeyframeTime(INT KeyIndex, FLOAT NewKeyTime, UBOOL bUpdateOrder=true) { return INDEX_NONE; }

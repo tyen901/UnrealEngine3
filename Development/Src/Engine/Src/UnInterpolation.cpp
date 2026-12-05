@@ -138,8 +138,10 @@ IMPLEMENT_CLASS(UInterpGroupInst);
 IMPLEMENT_CLASS(UInterpGroupDirector);
 IMPLEMENT_CLASS(UInterpGroupInstDirector);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UInterpGroupAI);
 IMPLEMENT_CLASS(UInterpGroupInstAI);
+#endif
 
 IMPLEMENT_CLASS(UInterpGroupCamera);
 IMPLEMENT_CLASS(UInterpGroupInstCamera);
@@ -264,8 +266,10 @@ IMPLEMENT_CLASS(UInterpTrackInstSkelControlScale);
 IMPLEMENT_CLASS(UInterpTrackAudioMaster);
 IMPLEMENT_CLASS(UInterpTrackInstAudioMaster);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(UInterpTrackVisibility);
 IMPLEMENT_CLASS(UInterpTrackInstVisibility);
+#endif
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 IMPLEMENT_CLASS(UInterpTrackHeadTracking);
@@ -2772,7 +2776,9 @@ void USeqAct_Interp::ConditionallySaveActorState( UInterpGroupInst* GroupInst, A
 #if WITH_EDITORONLY_DATA
 	UBOOL bShouldCaptureTransforms = FALSE;
 	UBOOL bShouldCaptureChildTransforms = FALSE;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL bShouldCaptureVisibility = FALSE;
+#endif
 
 	// Iterate over all of this group's tracks
 	for( INT TrackIdx = 0; TrackIdx < GroupInst->Group->InterpTracks.Num(); ++TrackIdx )
@@ -2801,11 +2807,14 @@ void USeqAct_Interp::ConditionallySaveActorState( UInterpGroupInst* GroupInst, A
 			bShouldCaptureChildTransforms = TRUE;
 		}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Is this a 'visibility' track?  If so, we'll save the actor's original bHidden state
 		if( CurTrack->IsA( UInterpTrackVisibility::StaticClass() ) )
 		{
 			bShouldCaptureVisibility = TRUE;
 		}
+#endif
+
 	}
 
 	if( bShouldCaptureTransforms || bShouldCaptureChildTransforms )
@@ -3027,6 +3036,16 @@ void USeqAct_Interp::NotifyEventTriggered(class UInterpTrackEvent const* EventTr
 #if WITH_EDITOR
 void USeqAct_Interp::OnVariableConnect(USequenceVariable *Var, INT LinkIdx)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	UInterpGroupInst* GroupInstance = FindFirstGroupInstByName(VariableLinks(LinkIdx).LinkDesc);
+	if (GroupInstance)
+	{
+		if (UObject** Object = Var->GetObjectRef(0))
+		{
+			GroupInstance->GroupActor = Cast<AActor>(*Object);
+		}
+	}
+#else
 	UInterpGroupInst * LocalGroupInst = Cast<UInterpGroupInst>(FindFirstGroupInstByName(VariableLinks(LinkIdx).LinkDesc));
 	UInterpGroupInstAI * AIGroupInst = Cast<UInterpGroupInstAI>(FindFirstGroupInstByName(VariableLinks(LinkIdx).LinkDesc));
 
@@ -3065,6 +3084,7 @@ void USeqAct_Interp::OnVariableConnect(USequenceVariable *Var, INT LinkIdx)
 			}
 		}
 	}
+#endif
 
 	Super::OnVariableConnect(Var, LinkIdx);
 }
@@ -4744,8 +4764,12 @@ INT UInterpTrackMove::AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInterpC
 
 		check((NewKeyIndex == NewRotKeyIndex) && (NewKeyIndex == NewLookupKeyIndex));
 
-		// First key of a 'relative to initial' track must always be zero (unless we are using the raw actor location initially)
-		if(MoveFrame == IMF_World || NewKeyIndex != 0 || bUseRawActorTMforRelativeToInitial)
+		// The first relative key is zero unless the stock raw-transform mode is enabled.
+		if (MoveFrame == IMF_World || NewKeyIndex != 0
+#if !UE3_RETAIL_NATIVE_LOOKUP
+			|| bUseRawActorTMforRelativeToInitial
+#endif
+		)
 		{
 			UpdateKeyframe(NewKeyIndex, TrInst);
 		}
@@ -6373,14 +6397,20 @@ void UInterpTrackInstMove::CalcInitialTransform(UInterpTrack* Track, UBOOL bZero
 	UInterpGroupInst* GrInst = CastChecked<UInterpGroupInst>( GetOuter() );
 	USeqAct_Interp* Seq = Cast<USeqAct_Interp>( GrInst->GetOuter() );			// ok if this is NULL
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AActor* Actor = GrInst->GroupActor;
+	if (!Actor || Actor->bDeleteMe)
+#else
 	AActor* Actor = GetGroupActor();
-	if(!Actor)
+	if (!Actor)
+#endif
 	{
 		return;
 	}
 
 	FMatrix ActorTM;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UInterpGroupInstAI* AIGrInst = Cast<UInterpGroupInstAI>( GrInst );
 	if (AIGrInst)
 	{
@@ -6423,6 +6453,7 @@ void UInterpTrackInstMove::CalcInitialTransform(UInterpTrack* Track, UBOOL bZero
 		}
 	}
 	else
+#endif
 	{
 		// The following is only used in the case of IMF_RelativeToInitial
 		ActorTM = FRotationTranslationMatrix( Actor->Rotation, Actor->Location );
@@ -6437,12 +6468,13 @@ void UInterpTrackInstMove::CalcInitialTransform(UInterpTrack* Track, UBOOL bZero
 		}
 	}
 
-	// Determine the InitialTM for this track. Either use the raw location of the Actor, or offset it by the first key frame.
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if(MoveTrack->bUseRawActorTMforRelativeToInitial)
 	{
 		InitialTM = ActorTM;
 	}
 	else
+#endif
 	{
 		FVector RelPos;
 		FRotator RelRot;
@@ -9019,6 +9051,7 @@ void UInterpTrackInstFade::TermTrackInst(UInterpTrack* Track)
 		{
 			PC->PlayerCamera->bEnableFading = false;
 			PC->PlayerCamera->FadeAmount = 0.f;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// if the player is remote, ensure they got it
 			// this handles cases where the LDs stream out this level immediately afterwards,
 			// which can mean the client never gets the matinee replication if it was temporarily unresponsive
@@ -9026,10 +9059,13 @@ void UInterpTrackInstFade::TermTrackInst(UInterpTrack* Track)
 			{
 				PC->eventClientSetCameraFade(FALSE);
 			}
+#endif
 		}
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	Super::TermTrackInst( Track );
+#endif
 }
 
 /*-----------------------------------------------------------------------------
@@ -12166,6 +12202,7 @@ void UInterpTrackInstAudioMaster::TermTrackInst(UInterpTrack* Track)
 
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /*-----------------------------------------------------------------------------
 	UInterpTrackVisibility
 -----------------------------------------------------------------------------*/
@@ -12400,9 +12437,7 @@ void UInterpTrackInstVisibility::InitTrackInst(UInterpTrack* Track)
 {
 	Super::InitTrackInst( Track );
 }
-
-
-
+#endif
 
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
@@ -12713,6 +12748,7 @@ FLOAT AInterpActor::GetNetPriority(const FVector& ViewPos, const FVector& ViewDi
 #endif
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /****************************************/
 /** InterpGroupAI : Group for AI		*/
 /****************************************/
@@ -13297,6 +13333,8 @@ void UInterpGroupAI::UpdateGroup(FLOAT NewPosition, UInterpGroupInst* GrInst, UB
 
 	Super::UpdateGroup( NewPosition, GrInst, bPreview, bJump );
 }
+#endif
+
 
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 /*-----------------------------------------------------------------------------

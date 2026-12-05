@@ -1619,6 +1619,7 @@ UMaterial* UInterpTrackAudioMaster::GetTrackIcon() const
 
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /*-----------------------------------------------------------------------------
 	UInterpTrackVisibility
 -----------------------------------------------------------------------------*/
@@ -1750,7 +1751,7 @@ void UInterpTrackVisibility::DrawTrack( FCanvas* Canvas, UInterpGroup* Group, co
 	}
 #endif // WITH_EDITORONLY_DATA
 }
-
+#endif
 
 /*-----------------------------------------------------------------------------
 	UInterpTrackHeadTracking
