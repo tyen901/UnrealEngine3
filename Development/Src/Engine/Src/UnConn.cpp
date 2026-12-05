@@ -146,11 +146,13 @@ void UNetConnection::InitConnection(UNetDriver* InDriver,class FSocket* InSocket
 	// Create the voice channel
 	CreateChannel(CHTYPE_Voice,TRUE,VOICE_CHANNEL_INDEX);
 
+#if !UE3_RETAIL_TD
 	if (InDriver->bIsPeer)
 	{
 		// Notify game vp client of a new peer connection attempt
 		GEngine->SetProgress(PMT_Information, TEXT(""),LocalizeProgress(TEXT("PeerConnecting"), TEXT("Engine")));
 	}
+#endif
 }
 
 /**
@@ -352,6 +354,7 @@ void UNetConnection::CleanUp()
 	if (GIsRunning)
 	{
 		// Cleanup the connection controller
+#if !UE3_RETAIL_TD
 		if (Driver != NULL && Driver->bIsPeer)
 		{
 			Actor = NULL;
@@ -362,6 +365,7 @@ void UNetConnection::CleanUp()
 			}
 		}
 		else
+#endif
 		{
 			// destroy the PC that was waiting for a swap, if it exists
 			if (GWorld != NULL)

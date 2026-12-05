@@ -417,20 +417,26 @@ void UTcpNetDriver::TickDispatch( FLOAT DeltaTime )
 			// If we didn't find a client connection, maybe create a new one.
 			if( !Connection )
 			{
+#if !UE3_RETAIL_TD
 				// Determine if allowing for peer/peer connections
 				const UBOOL bAcceptingPeerConnection = bIsPeer && Notify->NotifyAcceptingPeerConnection()==ACCEPTC_Accept;
 				// Determine if allowing for client/server connections
 				const UBOOL bAcceptingConnection = !bIsPeer && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept;
 
 				if (bAcceptingConnection || bAcceptingPeerConnection)
+#else
+                if (Notify->NotifyAcceptingConnection() == ACCEPTC_Accept)
+#endif
 				{
 					Connection = ConstructObject<UTcpipConnection>(NetConnectionClass);
 					Connection->InitConnection( this, Socket, FromAddr, USOCK_Open, FALSE, FURL() );
+#if !UE3_RETAIL_TD
 					if (bAcceptingPeerConnection)
 					{
 						Notify->NotifyAcceptedPeerConnection( Connection );
 					}
 					else
+#endif
 					{
 						Notify->NotifyAcceptedConnection( Connection );
 					}

@@ -680,9 +680,28 @@ DEFINE_CONTROL_CHANNEL_MESSAGE_ZEROPARAM(AuthRetry, 38);
 //
 // A channel for exchanging connection control messages
 //
-class UControlChannel : public UChannel
+#if UE3_RETAIL_NATIVE_LOOKUP
+class FControlChannelTextOutput
 {
-	DECLARE_CLASS_INTRINSIC(UControlChannel,UChannel,CLASS_Transient,Engine);
+public:
+    virtual ~FControlChannelTextOutput() {}
+    virtual void Serialize(const TCHAR* Text, EName Event) = 0;
+    virtual void Flush() {}
+    virtual void TearDown() {}
+};
+#endif
+
+class UControlChannel : public UChannel
+#if UE3_RETAIL_NATIVE_LOOKUP
+    , private FControlChannelTextOutput
+#endif
+{
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_CLASS(UControlChannel,UChannel,CLASS_Transient,Engine)
+    void Serialize(const TCHAR* Text, EName Event) override;
+#else
+    DECLARE_CLASS_INTRINSIC(UControlChannel,UChannel,CLASS_Transient,Engine)
+#endif
 	/**
 	 * Used to interrogate the first packet received to determine endianess
 	 * of the sending client
@@ -693,7 +712,11 @@ class UControlChannel : public UChannel
 	 * as we must be able to guarantee delivery for them
 	 * because they include package map updates and other info critical to client/server synchronization
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+    TArray<FString> QueuedMessages;
+#else
 	TArray< TArray<BYTE> > QueuedMessages;
+#endif
 
 	/** maximum size of additional buffer
 	 * if this is exceeded as well, we kill the connection
@@ -712,7 +735,9 @@ class UControlChannel : public UChannel
 	UBOOL CheckEndianess(FInBunch& Bunch);
 
 	/** adds the given bunch to the QueuedMessages list. Closes the connection if MAX_QUEUED_CONTROL_MESSAGES is exceeded */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	void QueueMessage(const FOutBunch* Bunch);
+#endif
 
 	// Constructor.
 	/**
@@ -729,10 +754,11 @@ class UControlChannel : public UChannel
 
 	// UChannel interface.
 #if WITH_UE3_NETWORKING
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void SendControlText(FString Text);
-#endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+    void SendControlText(const FString& Text);
+#else
 	virtual INT SendBunch(FOutBunch* Bunch, UBOOL Merge);
+#endif
 	void ReceivedBunch( FInBunch& Bunch );
 #endif	//#if WITH_UE3_NETWORKING
 	virtual void Tick();
@@ -830,7 +856,11 @@ protected:
 //
 class UFileChannel : public UChannel
 {
-	DECLARE_CLASS_INTRINSIC(UFileChannel,UChannel,CLASS_Transient,Engine);
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_CLASS(UFileChannel,UChannel,CLASS_Transient,Engine)
+#else
+    DECLARE_CLASS_INTRINSIC(UFileChannel,UChannel,CLASS_Transient,Engine)
+#endif
 
 	// Receive Variables.
 	UChannelDownload*	Download;		 // UDownload when receiving.
@@ -838,7 +868,11 @@ class UFileChannel : public UChannel
 	// Send Variables.
 	FArchive*			SendFileAr;		 // File being sent.
 	TCHAR				SrcFilename[256];// Filename being sent.
+#if UE3_RETAIL_NATIVE_LOOKUP
+    INT                 PackageIndex;
+#else
 	FGuid				PackageGUID;	 // GUID of the package, for looking up in PackageMap.
+#endif
 	INT					SentData;		 // Number of bytes sent.
 
 	// Constructor.

@@ -92,7 +92,11 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	UNetConnection*				ServerConnection;
 	FNetworkNotify*				Notify;
 	UPackageMap*				MasterMap;
+#if UE3_RETAIL_TD
+    DOUBLE                      Time;
+#else
 	FLOAT						Time;
+#endif
 	FLOAT						ConnectionTimeout;
 	FLOAT						InitialConnectTimeout;
 	FLOAT						KeepAliveTime;
@@ -104,12 +108,14 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	INT							NetServerMaxTickRate;
 	UBOOL						bClampListenServerTickRate;
 	UBOOL						AllowDownloads;
+#if !UE3_RETAIL_TD
 	/** If TRUE then peer to peer connections are allowed */
 	UBOOL						AllowPeerConnections;
 	/** If TRUE then voice traffic is routed through peer connections when available */
 	UBOOL						AllowPeerVoice;
 	/** If TRUE then client connections are to other client peers */ 
 	UBOOL						bIsPeer;
+#endif
 	UBOOL						ProfileStats;
 	UProperty*					RoleProperty;
 	UProperty*					RemoteRoleProperty;
@@ -118,9 +124,11 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	TArray<FString>				DownloadManagers;
 	/** Stats for network perf */
 
+#if !UE3_RETAIL_TD
 	DWORD						InBytesPerSecond;
 	DWORD						OutBytesPerSecond;
 
+#endif
 	DWORD						InBytes;
 	DWORD						OutBytes;
 	DWORD						InPackets;
@@ -154,6 +162,7 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	/** The loaded UClass of the net connection type to use */
 	UClass*						NetConnectionClass;
 
+#if !UE3_RETAIL_TD
 	/** Used to determine if checking for standby cheats should occur */
 	UBOOL						bIsStandbyCheckingEnabled;
 	/** Used to determine whether we've already caught a cheat or not */
@@ -171,6 +180,7 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	/** The amount of time to wait before checking a connection for standby issues */
 	FLOAT						JoinInProgressStandbyWaitTime;
 
+#endif
 #if WITH_STEAMWORKS_SOCKETS
 	/** This net driver is solely used to redirect incoming connections to a new address (e.g. from IP address to Steam address) */
 	UBOOL						bRedirectDriver;
@@ -287,7 +297,11 @@ class UNetDriver : public USubsystem, public FNetObjectNotify
 	 */
 	FString GetDescription() 
 	{ 
-		return FString(GetName()) + FString(bIsPeer ? TEXT("(PEER)") : TEXT("")); 
+#if UE3_RETAIL_TD
+        return GetName();
+#else
+		return FString(GetName()) + FString(bIsPeer ? TEXT("(PEER)") : TEXT(""));
+#endif
 	}
 
 	/** @return TRUE if the net resource is valid or FALSE if it should not be used */

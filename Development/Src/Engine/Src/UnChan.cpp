@@ -554,12 +554,17 @@ void UControlChannel::Init( UNetConnection* InConnection, INT InChannelIndex, UB
 {
 	Super::Init( InConnection, InChannelIndex, InOpenedLocally );
 
-	// Assume all clients use same byte order. So, skip endian swapping handshake.
-	UBOOL bIsPeerConnect = InConnection != NULL && InConnection->Driver != NULL && InConnection->Driver->bIsPeer;
+#if !UE3_RETAIL_TD
+	const UBOOL bIsPeerConnect = InConnection != NULL && InConnection->Driver != NULL && InConnection->Driver->bIsPeer;
+#endif
 
 	// If we are opened as a server connection, do the endian checking
 	// The client assumes that the data will always have the correct byte order
+#if UE3_RETAIL_TD
+    if (!InOpenedLocally)
+#else
 	if (!InOpenedLocally && !bIsPeerConnect)
+#endif
 	{
 		// Mark this channel as needing endianess determination
 		bNeedsEndianInspection = TRUE;
@@ -975,6 +980,47 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 }
 #endif	//#if WITH_UE3_NETWORKING
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void UControlChannel::Serialize(const TCHAR* Text, EName)
+{
+#if WITH_UE3_NETWORKING
+    if (QueuedMessages.Num() == 0)
+    {
+        FControlChannelOutBunch Bunch(this, FALSE);
+        if (!Bunch.IsError())
+        {
+            FString Message(Text);
+            Bunch.bReliable = TRUE;
+            Bunch << Message;
+            if (Bunch.IsError())
+            {
+                Connection->Close();
+            }
+            else
+            {
+                Super::SendBunch(&Bunch, TRUE);
+            }
+            return;
+        }
+    }
+
+    if (QueuedMessages.Num() >= MAX_QUEUED_CONTROL_MESSAGES)
+    {
+        Connection->Close();
+        return;
+    }
+
+    QueuedMessages.AddItem(FString(Text));
+#endif
+}
+
+#if WITH_UE3_NETWORKING
+void UControlChannel::SendControlText(const FString& Text)
+{
+    Serialize(*Text, NAME_None);
+}
+#endif
+#else
 /** adds the given string to the QueuedMessages list. Closes the connection if MAX_QUEUED_CONTROL_MESSAGES is exceeded */
 void UControlChannel::QueueMessage(const FOutBunch* Bunch)
 {
@@ -996,40 +1042,6 @@ void UControlChannel::QueueMessage(const FOutBunch* Bunch)
 }
 
 #if WITH_UE3_NETWORKING
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
-void UControlChannel::SendControlText(FString Text)
-{
-	if (QueuedMessages.Num() == 0)
-	{
-		FControlChannelOutBunch Bunch(this, FALSE);
-		if (!Bunch.IsError())
-		{
-			Bunch << Text;
-			if (Bunch.IsError())
-			{
-				Connection->Close();
-			}
-			else
-			{
-				SendBunch(&Bunch, TRUE);
-			}
-			return;
-		}
-	}
-
-	if (QueuedMessages.Num() >= MAX_QUEUED_CONTROL_MESSAGES)
-	{
-		Connection->Close();
-		return;
-	}
-
-	TArray<BYTE>& Queued = QueuedMessages(QueuedMessages.AddItem(TArray<BYTE>()));
-	FMemoryWriter Writer(Queued);
-	Writer.SetByteSwapping(Connection->bNeedsByteSwapping);
-	Writer << Text;
-}
-#endif
-
 INT UControlChannel::SendBunch(FOutBunch* Bunch, UBOOL Merge)
 {
 	// if we already have queued messages, we need to queue subsequent ones to guarantee proper ordering
@@ -1057,6 +1069,8 @@ INT UControlChannel::SendBunch(FOutBunch* Bunch, UBOOL Merge)
 }
 #endif	//#if WITH_UE3_NETWORKING
 
+#endif
+
 void UControlChannel::Tick()
 {
 	Super::Tick();
@@ -1073,7 +1087,11 @@ void UControlChannel::Tick()
 		else
 		{
 			Bunch.bReliable = 1;
+#if UE3_RETAIL_NATIVE_LOOKUP
+            Bunch << QueuedMessages(0);
+#else
 			Bunch.Serialize(QueuedMessages(0).GetData(), QueuedMessages(0).Num());
+#endif
 			if (!Bunch.IsError())
 			{
 				Super::SendBunch(&Bunch, 1);
@@ -1100,6 +1118,13 @@ FString UControlChannel::Describe()
 {
 	return FString(TEXT("Text ")) + UChannel::Describe();
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(FControlChannelTextOutput) == 0x4);
+static_assert(sizeof(UControlChannel) == 0x7c);
+static_assert(offsetof(UControlChannel, bNeedsEndianInspection) == 0x6c);
+static_assert(offsetof(UControlChannel, QueuedMessages) == 0x70);
+#endif
 
 IMPLEMENT_CLASS(UControlChannel);
 
@@ -2081,7 +2106,11 @@ IMPLEMENT_CLASS(UActorChannel);
 UFileChannel::UFileChannel()
 	: Download(NULL)
 	, SendFileAr(NULL)
+#if UE3_RETAIL_NATIVE_LOOKUP
+    , PackageIndex(INDEX_NONE)
+#else
 	, PackageGUID(0,0,0,0)
+#endif
 	, SentData(0)
 {
 }
@@ -2125,6 +2154,9 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 
 			if (!Bunch.IsError() && Cmd==TEXT("SKIP"))
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+                Connection->PackageMap->List.Remove(PackageIndex);
+#else
 				if (PackageGUID.IsValid())
 				{
 					INT PackageIndex = INDEX_NONE;
@@ -2149,6 +2181,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 					// Reset PackageGUID now that the package is removed
 					PackageGUID.Invalidate();
 				}
+#endif
 
 				return;
 			}
@@ -2162,6 +2195,9 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 			if( !Bunch.IsError() )
 			{
 				FPackageInfo* Info = NULL;
+#if UE3_RETAIL_NATIVE_LOOKUP
+                INT RequestPackageIndex = INDEX_NONE;
+#endif
 
 				for( INT i=0; i<Connection->PackageMap->List.Num(); i++ )
 				{
@@ -2170,6 +2206,9 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 					if (CurInfo.Guid == Guid && CurInfo.PackageName != NAME_None)
 					{
 						Info = &CurInfo;
+#if UE3_RETAIL_NATIVE_LOOKUP
+                        RequestPackageIndex = i;
+#endif
 						break;
 					}
 				}
@@ -2193,7 +2232,11 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 								{
 									// Accepted! Now initiate file sending.
 									debugf( NAME_DevNet, LocalizeSecure(LocalizeProgress(TEXT("NetSend"),TEXT("Engine")), SrcFilename) );
-									PackageGUID = Guid;
+	#if UE3_RETAIL_NATIVE_LOOKUP
+                                PackageIndex = RequestPackageIndex;
+#else
+								PackageGUID = Guid;
+#endif
 
 									return;
 								}
@@ -2305,6 +2348,12 @@ FString UFileChannel::Describe()
 		OpenedLocally ? (Download?Download->Transfered:0): SentData
 	) + UChannel::Describe();
 }
+#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UFileChannel) == 0x278);
+static_assert(offsetof(UFileChannel, PackageIndex) == 0x270);
+static_assert(offsetof(UFileChannel, SentData) == 0x274);
+#endif
+
 IMPLEMENT_CLASS(UFileChannel)
 
 
@@ -2359,9 +2408,11 @@ void UVoiceChannel::ReceivedBunch(FInBunch& Bunch)
 			// Now add the packet to the list to process
 			GVoiceData.RemotePackets.AddItem(VoicePacket);
 			// Send this packet to other clients as needed if we are a server
-			if (Connection->Driver->ServerConnection == NULL && 
-				// Client peers send voice data on peer connection directly
-				!Connection->Driver->bIsPeer)
+#if UE3_RETAIL_TD
+            if (Connection->Driver->ServerConnection == NULL)
+#else
+			if (Connection->Driver->ServerConnection == NULL && !Connection->Driver->bIsPeer)
+#endif
 			{
 				Connection->Driver->ReplicateVoicePacket(VoicePacket,Connection);
 			}

@@ -140,6 +140,25 @@ IMPLEMENT_CLASS(ATrigger_PawnsOnly);
 IMPLEMENT_CLASS(AHUD);
 IMPLEMENT_CLASS(USavedMove);
 IMPLEMENT_CLASS(AInfo);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+class AInternetInfo : public AInfo
+{
+    DECLARE_CLASS(AInternetInfo,AInfo,CLASS_Transient,Engine)
+    NO_DEFAULT_CONSTRUCTOR(AInternetInfo)
+};
+
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(AInternetInfo) == 0x1c0);
+#endif
+
+IMPLEMENT_CLASS(AInternetInfo);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassInternetInfo() { return AInternetInfo::StaticClass(); }
+}
+#endif
 IMPLEMENT_CLASS(AReplicationInfo);
 IMPLEMENT_CLASS(APlayerReplicationInfo);
 IMPLEMENT_CLASS(AGameReplicationInfo);

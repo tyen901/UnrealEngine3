@@ -366,7 +366,9 @@ IMPLEMENT_CLASS(UPackageMapSeekFree);
 UNetDriver::UNetDriver()
 :	ClientConnections()
 ,	Time( 0.f )
+#if !UE3_RETAIL_TD
 ,	bIsPeer(FALSE)
+#endif
 ,	DownloadManagers( E_NoInit )
 ,	InBytes(0)
 ,	OutBytes(0)
@@ -408,8 +410,10 @@ void UNetDriver::StaticConstructor()
 	new(GetClass(),TEXT("NetServerMaxTickRate"), RF_Public)UIntProperty  (CPP_PROPERTY(NetServerMaxTickRate ), TEXT("Client"), CPF_Config );
 	new(GetClass(),TEXT("bClampListenServerTickRate"),RF_Public)UBoolProperty(CPP_PROPERTY(bClampListenServerTickRate), TEXT("Client"), CPF_Config );
 	new(GetClass(),TEXT("AllowDownloads"),       RF_Public)UBoolProperty (CPP_PROPERTY(AllowDownloads       ), TEXT("Client"), CPF_Config );
+#if !UE3_RETAIL_TD
 	new(GetClass(),TEXT("AllowPeerConnections"), RF_Public)UBoolProperty(CPP_PROPERTY(AllowPeerConnections	), TEXT("Client"), CPF_Config );
 	new(GetClass(),TEXT("AllowPeerVoice"),		 RF_Public)UBoolProperty(CPP_PROPERTY(AllowPeerVoice		), TEXT("Client"), CPF_Config );
+#endif
 	new(GetClass(),TEXT("MaxDownloadSize"),	     RF_Public)UIntProperty  (CPP_PROPERTY(MaxDownloadSize      ), TEXT("Client"), CPF_Config );
 	new(GetClass(),TEXT("NetConnectionClassName"),RF_Public)UStrProperty(CPP_PROPERTY(NetConnectionClassName), TEXT("Client"), CPF_Config );	
 
@@ -449,11 +453,13 @@ void UNetDriver::TickFlush()
 		InBytes = appTrunc(InBytes / RealTime);
 		OutBytes = appTrunc(OutBytes / RealTime);
 
+#if !UE3_RETAIL_TD
 		// Save off for stats later
 
 		InBytesPerSecond = InBytes;
 		OutBytesPerSecond = OutBytes;
 
+#endif
 		InPackets = appTrunc(InPackets / RealTime);
 		OutPackets = appTrunc(OutPackets / RealTime);
 		InBunches = appTrunc(InBunches / RealTime);
@@ -489,6 +495,7 @@ void UNetDriver::TickFlush()
 
 		
 #if STATS
+#if !UE3_RETAIL_TD
 		if (bIsPeer)
 		{
 			// Copy the net status values over
@@ -540,6 +547,7 @@ void UNetDriver::TickFlush()
 			SET_DWORD_STAT(STAT_PeerPercentOutVoice,VoiceOutPercent);
 		}
 		else
+#endif
 		{
 			// Copy the net status values over
 			if (ServerConnection != NULL && ServerConnection->Actor != NULL && ServerConnection->Actor->PlayerReplicationInfo != NULL)
@@ -1321,6 +1329,15 @@ void UNetDriver::ReplicateVoicePacket(FVoicePacket* VoicePacket,UNetConnection* 
 		}
 	}
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(UNetDriver) == 0x160);
+static_assert(offsetof(UNetDriver, Time) == 0x5c);
+static_assert(offsetof(UNetDriver, ConnectionTimeout) == 0x64);
+static_assert(offsetof(UNetDriver, MaxDownloadSize) == 0xa4);
+static_assert(offsetof(UNetDriver, DownloadManagers) == 0xa8);
+static_assert(offsetof(UNetDriver, NetConnectionClass) == 0x148);
+#endif
 
 IMPLEMENT_CLASS(UNetDriver);
 
