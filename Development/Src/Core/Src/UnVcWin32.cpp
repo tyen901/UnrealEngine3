@@ -159,7 +159,7 @@ UBOOL appResetCommandLine(TCHAR NewCommandLine[16384])
 void appOutputDebugString( const TCHAR *Message )
 {
 	OutputDebugString( Message );
-#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME
+#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME && !UE3_RETAIL_NATIVE_LOOKUP
 	if ( GDebugChannel )
 	{
 		GDebugChannel->SendText( Message );
@@ -172,7 +172,7 @@ void appSendNotificationString( const ANSICHAR *Message )
 {
 	FANSIToTCHAR MsgWide(Message);
 	OutputDebugString( MsgWide );
-#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME
+#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME && !UE3_RETAIL_NATIVE_LOOKUP
 	if ( GDebugChannel )
 	{
 		GDebugChannel->SendText( MsgWide );
@@ -184,7 +184,7 @@ void appSendNotificationString( const ANSICHAR *Message )
 void appSendNotificationString( const TCHAR* Message )
 {
 	OutputDebugString( Message );
-#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME
+#if WITH_UE3_NETWORKING && !SHIPPING_PC_GAME && !UE3_RETAIL_NATIVE_LOOKUP
 	if ( GDebugChannel )
 	{
 		GDebugChannel->SendText( Message );
