@@ -6,7 +6,6 @@
 #include "ButtonBar.h"
 
 class WxPropertyWindowHost;
-struct FEditorCommand;
 
 #include "DlgActorFactory.h"
 #include "DlgActorSearch.h"

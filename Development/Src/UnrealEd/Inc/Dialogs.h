@@ -5,6 +5,8 @@
 #ifndef __DIALOGS_H__
 #define __DIALOGS_H__
 
+struct FEditorCommand;
+
 
 /*-----------------------------------------------------------------------------
 	WxDualFileDialog

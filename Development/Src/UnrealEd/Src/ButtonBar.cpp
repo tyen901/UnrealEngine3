@@ -8,7 +8,6 @@
 #include "RetailEditorResourceIds.h"
 #include "RetailUnrealEdEngine.h"
 #include "../../Editor/Inc/BrushBuilder.h"
-struct FEditorCommand;
 #include "Dialogs.h"
 #include "Properties.h"
 #include "ButtonBar.h"
