@@ -37,6 +37,8 @@ set "ue3.bAllowManagedCode=True"
 "%ubt%\UnrealBuildTool.exe" UnrealEd Win32 Release
 if errorlevel 1 goto finish
 copy /y "%worker%\bin\UE3ShaderCompileWorker.exe" "Binaries\Win32\UE3ShaderCompileWorker.exe" >nul
+if errorlevel 1 goto finish
+copy /y "%worker%\bin\UE3ShaderCompileWorker.pdb" "Binaries\Win32\UE3ShaderCompileWorker.pdb" >nul
 
 :finish
 set "result=%errorlevel%"

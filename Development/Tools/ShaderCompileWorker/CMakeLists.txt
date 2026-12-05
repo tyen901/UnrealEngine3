@@ -21,6 +21,8 @@ add_custom_target(ShaderCompileWorker
         /p:VCToolsVersion=$ENV{VCToolsVersion} /p:WindowsTargetPlatformVersion=10.0.26100.0
         "/p:UE3_EDITOR_DEPS=${CMAKE_CURRENT_BINARY_DIR}"
         "/p:OutDir=${CMAKE_CURRENT_BINARY_DIR}/bin/" "/p:IntDir=${CMAKE_CURRENT_BINARY_DIR}/obj/ShaderCompileWorker/"
-    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/bin/UE3ShaderCompileWorker.exe"
+    BYPRODUCTS
+        "${CMAKE_CURRENT_BINARY_DIR}/bin/UE3ShaderCompileWorker.exe"
+        "${CMAKE_CURRENT_BINARY_DIR}/bin/UE3ShaderCompileWorker.pdb"
     VERBATIM)
 add_dependencies(ShaderCompileWorker UE3ShaderReflection)
