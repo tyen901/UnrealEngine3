@@ -247,7 +247,7 @@ void FArchiveFileWriterWindows::Flush()
 		SCOPED_FILE_IO_WRITE_STATS( StatsHandle, BufferCount, Pos );
 
 		INT Result=0;
-		if( !WriteFile( Handle, Buffer, BufferCount, (DWORD*)&Result, NULL ) )
+		if( !WriteFile( Handle, Buffer, BufferCount, (DWORD*)&Result, NULL ) || Result != BufferCount )
 		{
 			ArIsError = 1;
 			Error->Logf( *LocalizeError("WriteFailed",TEXT("Core")) );
@@ -644,14 +644,18 @@ UBOOL FFileManagerWindows::IsReadOnly( const TCHAR* Filename )
 
 UBOOL FFileManagerWindows::Move( const TCHAR* Dest, const TCHAR* Src, UBOOL Replace, UBOOL EvenIfReadOnly, UBOOL Attributes )
 {
-	// we can only write to user directory, but source may be user or install (try user first)
-	UBOOL ReturnValue = InternalMove( *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest)), *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Src)), Replace, EvenIfReadOnly, Attributes );
-	if (ReturnValue == FALSE)
+	const FString AbsoluteDest = ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest));
+	const FString InstallSrc = ConvertToAbsolutePath(Src);
+	FString ActualSrc = ConvertAbsolutePathToUserPath(*InstallSrc);
+	if (ActualSrc != InstallSrc && GetFileAttributesW(*ActualSrc) == INVALID_FILE_ATTRIBUTES)
 	{
-		ReturnValue = InternalMove( *ConvertAbsolutePathToUserPath(*ConvertToAbsolutePath(Dest)), *ConvertToAbsolutePath(Src), Replace, EvenIfReadOnly, Attributes );
+		const DWORD Error = GetLastError();
+		if (Error == ERROR_FILE_NOT_FOUND || Error == ERROR_PATH_NOT_FOUND)
+		{
+			ActualSrc = InstallSrc;
+		}
 	}
-
-	return ReturnValue;
+	return InternalMove(*AbsoluteDest, *ActualSrc, Replace, EvenIfReadOnly, Attributes);
 }
 
 UBOOL FFileManagerWindows::MakeDirectory( const TCHAR* Path, UBOOL Tree )
@@ -901,55 +905,39 @@ UBOOL FFileManagerWindows::InternalIsReadOnly( const TCHAR* Filename )
 UBOOL FFileManagerWindows::InternalMove( const TCHAR* Dest, const TCHAR* Src, UBOOL Replace, UBOOL EvenIfReadOnly, UBOOL Attributes )
 {
 	MakeDirectory(*FFilename(Dest).GetPath(), TRUE);
-	INT DeleteResult = DeleteFile(Dest);
-	DWORD error = 0;
-	// Retry on failure, unless the file wasn't there anyway.
-	if(DeleteResult == 0 && ( error = GetLastError() ) != ERROR_FILE_NOT_FOUND )
+	const DWORD Flags = MOVEFILE_COPY_ALLOWED | (Replace ? MOVEFILE_REPLACE_EXISTING : 0);
+	if (MoveFileExW(Src, Dest, Flags))
 	{
-		// If the delete failed, throw a warning but retry before we throw an error
-		warnf( NAME_Warning, TEXT("DeleteFile was unable to delete '%s', retrying... (GetLastE-r-r-o-r: %d)"), Dest, error );
-
-		// Wait just a little bit (i.e. a totally arbitrary amount)...
-		Sleep(500);
-
-		// Try again
-		DeleteResult = DeleteFile(Dest);
-		if(DeleteResult == 0)
-		{
-			error = GetLastError();
-			warnf( NAME_Error, TEXT("Error deleting file '%s' (GetLastError: %d)"), Dest, error );
-			return FALSE;
-		}
-		else
-		{
-			warnf( NAME_Warning, TEXT("DeleteFile recovered during retry!") );
-		}		
+		return TRUE;
 	}
-	
-	INT MoveResult = MoveFile(Src,Dest);
-	if(MoveResult == 0)
+
+	DWORD Error = GetLastError();
+	if (Error == ERROR_ACCESS_DENIED && Replace && EvenIfReadOnly)
 	{
-		// If the move failed, throw a warning but retry before we throw an error
-		DWORD error = GetLastError();
-		warnf( NAME_Warning, TEXT("MoveFileExW was unable to move '%s' to '%s', retrying... (GetLastE-r-r-o-r: %d)"), Src, Dest, error );
-
-		// Wait just a little bit (i.e. a totally arbitrary amount)...
-		Sleep(500);
-
-		// Try again
-		MoveResult = MoveFile(Src,Dest);
-		if(MoveResult == 0)
+		const DWORD DestAttributes = GetFileAttributesW(Dest);
+		if (DestAttributes != INVALID_FILE_ATTRIBUTES && (DestAttributes & FILE_ATTRIBUTE_READONLY) &&
+			SetFileAttributesW(Dest, DestAttributes & ~FILE_ATTRIBUTE_READONLY))
 		{
-			error = GetLastError();
-			warnf( NAME_Error, TEXT("Error moving file '%s' to '%s' (GetLastError: %d)"), Src, Dest, error );
-			return FALSE;
-		}
-		else
-		{
-			warnf( NAME_Warning, TEXT("MoveFileExW recovered during retry!") );
+			if (MoveFileExW(Src, Dest, Flags))
+			{
+				return TRUE;
+			}
+			Error = GetLastError();
+			SetFileAttributesW(Dest, DestAttributes);
 		}
 	}
-	return (MoveResult != 0);
+
+	if (Error == ERROR_SHARING_VIOLATION || Error == ERROR_LOCK_VIOLATION)
+	{
+		Sleep(500);
+		if (MoveFileExW(Src, Dest, Flags))
+		{
+			return TRUE;
+		}
+		Error = GetLastError();
+	}
+	warnf(NAME_Warning, TEXT("Could not move '%s' to '%s' (Windows error %u)"), Src, Dest, Error);
+	return FALSE;
 }
 
 UBOOL FFileManagerWindows::InternalMakeDirectory( const TCHAR* Path, UBOOL Tree )
@@ -1038,14 +1026,17 @@ DOUBLE FFileManagerWindows::InternalGetFileAgeSeconds( const TCHAR* Filename )
 
 DOUBLE FFileManagerWindows::InternalGetFileTimestamp( const TCHAR* Filename )
 {
-	struct _stat FileInfo;
-	if( 0 == _wstat( Filename, &FileInfo ) )
+	WIN32_FILE_ATTRIBUTE_DATA Data;
+	if (!GetFileAttributesExW(Filename, GetFileExInfoStandard, &Data))
 	{
-		time_t FileTime;	
-		FileTime = FileInfo.st_mtime;
-		return FileTime;
+		return -1.0;
 	}
-	return -1.0;
+	LARGE_INTEGER WriteTime;
+	WriteTime.LowPart = Data.ftLastWriteTime.dwLowDateTime;
+	WriteTime.HighPart = Data.ftLastWriteTime.dwHighDateTime;
+	// Keep Unix seconds, including fractions: two outputs can be saved in the same second.
+	const LONGLONG UnixEpochInFileTimeTicks = 116444736000000000LL;
+	return (WriteTime.QuadPart - UnixEpochInFileTimeTicks) / 10000000.0;
 }
 
 UBOOL FFileManagerWindows::InternalGetTimestamp( const TCHAR* Filename, FTimeStamp& Timestamp )

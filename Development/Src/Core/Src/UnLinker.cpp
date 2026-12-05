@@ -5192,13 +5192,16 @@ ULinkerSave::ULinkerSave( UPackage* InParent, UBOOL bForceByteSwapping )
 /**
  * Detaches file saver and hence file handle.
  */
-void ULinkerSave::Detach()
+UBOOL ULinkerSave::Detach()
 {
-	if( Saver )
+	if (!Saver)
 	{
-		delete Saver;
+		return TRUE;
 	}
+	const UBOOL bSaved = Saver->Close();
+	delete Saver;
 	Saver = NULL;
+	return bSaved;
 }
 
 void ULinkerSave::BeginDestroy()

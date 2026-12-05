@@ -94,13 +94,9 @@ public:
 
 		CompressArchive(FileReader,FileWriter,SrcLinker);
 
-		// Tear down file reader and write. This will flush the writer first.
+		const UBOOL bRead = FileReader->Close();
 		delete FileReader;
-		delete FileWriter;
-
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-		return bMoveSucceded;
+		return PublishCompressedFile(FileWriter, bRead, TmpFilename, DstFilename);
 	}
 	/**
 	 * Compresses the passed in src file and writes it to destination. The file comes from the "Saver" in the ULinker
@@ -131,12 +127,7 @@ public:
 
 		CompressArchive(FileReader,FileWriter,SrcLinker);
 
-		// Tear down file writer. This will flush the writer first.
-		delete FileWriter;
-
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-		return bMoveSucceded;
+		return PublishCompressedFile(FileWriter, !Reader.IsError(), TmpFilename, DstFilename);
 	}
 	/**
 	 * Compresses the passed in src archive and writes it to destination archive.
@@ -266,25 +257,30 @@ public:
 		// single huge allocation of the entire source package size)
 		FileWriter->SerializeCompressed(FileReader, FileSize, GBaseCompressionMethod, TRUE);
 		
+		const UBOOL bRead = FileReader->Close();
 		delete FileReader;
-		delete FileWriter;
-		
-		// make the 
-		// Compression was successful, now move file.
-		UBOOL bMoveSucceded = GFileManager->Move( DstFilename, *TmpFilename );
-
-		// if the move succeeded, create a .uncompressed_size file in the cooked directory so that the 
-		// cooker frontend can create the table of contents
-		if (bMoveSucceded)
+		if (!PublishCompressedFile(FileWriter, bRead, TmpFilename, DstFilename))
 		{
-			// write out the size of the original file to the string
-			FString SizeString = FString::Printf(TEXT("%d%s"), FileSize, LINE_TERMINATOR);
-			appSaveStringToFile(SizeString, *(FString(DstFilename) + TEXT(".uncompressed_size")));
+			return FALSE;
 		}
-		return bMoveSucceded;
+		const FString SizeString = FString::Printf(TEXT("%d%s"), FileSize, LINE_TERMINATOR);
+		return appSaveStringToFile(SizeString, *(FString(DstFilename) + TEXT(".uncompressed_size")));
 	}
 
 private:
+	static UBOOL PublishCompressedFile(FArchive* Writer, UBOOL bRead, const FFilename& TempFilename, const TCHAR* DestFilename)
+	{
+		const UBOOL bWritten = Writer->Close();
+		delete Writer;
+		if (bRead && bWritten && GFileManager->Move(DestFilename, *TempFilename))
+		{
+			return TRUE;
+		}
+		GFileManager->Delete(*TempFilename);
+		return FALSE;
+	}
+
+
 	/**
 	 * Tries to add bytes to current chunk and creates a new one if there is not enough space.
 	 *
@@ -3057,9 +3053,11 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 		GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
 
 		// Detach archive used for saving, closing file handle.
-		if( Linker && !bCompressFromMemory)
+		if (Linker && !bCompressFromMemory && !Linker->Detach())
 		{
-			Linker->Detach();
+			Error->Logf((SaveFlags & SAVE_NoError) ? NAME_Log : NAME_Error, TEXT("Failed to finish writing package '%s'"), *TempFilename);
+			GFileManager->Delete(*TempFilename);
+			Success = FALSE;
 		}
 		UNCLOCK_CYCLES(Time);
 		debugf( NAME_Log, TEXT("Save=%f"), GSecondsPerCycle*1000*Time );
@@ -3102,13 +3100,13 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			}
 
 			// Make sure to clean up any stale .uncompressed_size files.
-			if( !(InOuter->PackageFlags & PKG_StoreFullyCompressed) )
+			if( Success && !(InOuter->PackageFlags & PKG_StoreFullyCompressed) )
 			{
 				GFileManager->Delete( *(NewPath + TEXT(".uncompressed_size")) );
 			}
 		
 			// ECC align files if we're cooking for console (mobile devices don't have optical media)
-			if( (InOuter->PackageFlags & PKG_Cooked) 
+			if( Success && (InOuter->PackageFlags & PKG_Cooked)
 				&& (GCookingTarget & UE3::PLATFORM_Console) 
 				&& !(GCookingTarget & UE3::PLATFORM_Mobile) )
 			{

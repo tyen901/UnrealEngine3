@@ -3252,54 +3252,34 @@ static DOUBLE GetScriptDirectoryAgeInSeconds( const FString& PackageScriptDirect
 	return PackageDirectoryAgeInSeconds;
 }
 
-static UBOOL IsScriptManifestOutOfDate_Worker(const FString& ScriptPackagePath)
+static UBOOL IsScriptManifestOutOfDate(const TArray<FString>& Packages, const FString& OutputDir)
 {
-	UBOOL bFoundOutOfDateManifest = FALSE;
-
-	const DOUBLE SourceAgeInSeconds	= GetScriptDirectoryAgeInSeconds(ScriptPackagePath);
-
-	const FString ManifestFile			= appScriptManifestFile();
-	const DOUBLE ManifestAgeInSeconds	= GFileManager->GetFileAgeSeconds(*ManifestFile);
-
-	//if a manifest never existed before
-	if( ManifestAgeInSeconds <= 0 )
+	const FString Manifest = appScriptManifestFile();
+	const DOUBLE ManifestTime = GFileManager->GetFileTimestamp(*Manifest);
+	if (ManifestTime < 0)
 	{
-		// The compiled script package doesn't exist.
-		if(  !GIsUCCMake )
+		if (!GIsUCCMake)
 		{
-			warnf( NAME_Error, TEXT("Manifest doesn't exist: %s"), *ManifestFile );
+			warnf(NAME_Error, TEXT("Manifest doesn't exist: %s"), *Manifest);
 		}
-		bFoundOutOfDateManifest = TRUE;
+		return TRUE;
 	}
-	//if the manifest is older than the script packages
-	else if ( SourceAgeInSeconds < ManifestAgeInSeconds )
+
+	for (INT Index = 0; Index < Packages.Num(); ++Index)
 	{
-		// The source script file is newer than the compiled script package.
-		if(  !GIsUCCMake )
+		const FString Filename = OutputDir * (Packages(Index) + TEXT(".u"));
+		if (GFileManager->GetFileTimestamp(*Filename) > ManifestTime)
 		{
-			warnf( NAME_Error, TEXT("Manifest is out of date!") );
-		}
-		bFoundOutOfDateManifest = TRUE;
-	}
-	
-	if (!bFoundOutOfDateManifest)
-	{
-		//file exists, so let's crack it open and make sure it has the proper version information
-		FString Text;
-		if( !appLoadFileToString( Text, *ManifestFile, GFileManager, 0 ) )
-		{
-			warnf( TEXT("Failed to open script manifest") );
+			if (!GIsUCCMake)
+			{
+				warnf(NAME_Error, TEXT("Script manifest is older than '%s'"), *Filename);
+			}
 			return TRUE;
 		}
-		//read version index with " " as a delimiter
-		INT VersionInManifest = appAtoi(*Text);
-		if (VersionInManifest != ClassManifestDefs::ManifestVersion)
-		{
-			bFoundOutOfDateManifest = TRUE;
-		}
 	}
 
-	return bFoundOutOfDateManifest;
+	FString Text;
+	return !appLoadFileToString(Text, *Manifest, GFileManager, 0) || appAtoi(*Text) != ClassManifestDefs::ManifestVersion;
 }
 
 static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPackageNames,
@@ -3339,7 +3319,7 @@ static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPack
 				// The compiled script package doesn't exist.
 				if( GIsBuildMachine )
 				{
-					warnf( NAME_Error, TEXT("Script package doesn't exist: %s"), *PackageFile );
+					warnf(GIsUCCMake ? NAME_Log : NAME_Error, TEXT("Script package doesn't exist: %s"), *PackageFile);
 				}
 				bFoundOutOfDatePackage = TRUE;
 			}
@@ -3348,8 +3328,7 @@ static UBOOL AreScriptPackagesOutOfDate_Worker(const TArray<FString>& ScriptPack
 				// The source script file is newer than the compiled script package.
 				if( GIsBuildMachine )
 				{
-					warnf( NAME_Error, TEXT("Script package is out of date!") );
-					warnf( NAME_Error, TEXT("    Source: %s, Package: %s, Time: %.1fs <= %.1fs"), *SourceFile, *PackageFile, SourceAgeInSeconds, PackageAgeInSeconds );
+					warnf(GIsUCCMake ? NAME_Log : NAME_Error, TEXT("Outdated script package: %s (source %s)"), *PackageFile, *SourceFile);
 				}
 				bFoundOutOfDatePackage = TRUE;
 			}
@@ -3399,14 +3378,12 @@ UBOOL AreScriptPackagesOutOfDate()
 
 		// Don't need to check SeekFreePCPaths here because this code won't be run in user-mode.
 		const FString ScriptPackagePath = appScriptOutputDir();
-		bResult |= AreScriptPackagesOutOfDate_Worker( ShippingScriptPackageNames, ShippingScriptSourcePath, ScriptPackagePath, TRUE );
-
 		// get the list of extra mod packages from the .ini (for UDK)
 		TArray<FString> ModEditPackages;
 		GConfig->GetArray(TEXT("UnrealEd.EditorEngine"), TEXT("ModEditPackages"), ModEditPackages, GEngineIni);
-		bResult |= AreScriptPackagesOutOfDate_Worker( ModEditPackages, ShippingScriptSourcePath, ScriptPackagePath, TRUE );
-
-		bResult |= IsScriptManifestOutOfDate_Worker( ScriptPackagePath );
+		ShippingScriptPackageNames.Append(ModEditPackages);
+		bResult |= AreScriptPackagesOutOfDate_Worker(ShippingScriptPackageNames, ShippingScriptSourcePath, ScriptPackagePath, TRUE);
+		bResult |= IsScriptManifestOutOfDate(ShippingScriptPackageNames, ScriptPackagePath);
 	}
 #endif
 	// Look for uncompiled mod script.
@@ -3625,7 +3602,13 @@ INT UMakeCommandlet::Main( const FString& Params )
 					UPackage* TempPackage = CreatePackage(NULL, NULL);
 					ULinkerLoad* Linker = GetPackageLinker(TempPackage, *Filename, LOAD_NoVerify, NULL, NULL);
 					EndLoad();
-					if (Linker != NULL && ((Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo) ? TRUE : FALSE) != bDebugMode)
+					if (Linker == NULL)
+					{
+						warnf(NAME_Error, TEXT("Could not read existing script package '%s'"), *Filename);
+						Success = FALSE;
+						break;
+					}
+					if (((Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo) ? TRUE : FALSE) != bDebugMode)
 					{
 						if (Linker->LinkerRoot->PackageFlags & PKG_ContainsDebugInfo)
 						{
@@ -3642,10 +3625,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 						warnf(TEXT("Package %s has stripped source, recompiling"), Pkg);
 						bNeedsRecompile = TRUE;
 					}
-					if (Linker != NULL)
-					{
-						ResetLoaders(TempPackage);
-					}
+					ResetLoaders(TempPackage);
 				}
 
 				if (bNeedsRecompile)
@@ -3700,6 +3680,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 		if( GWarn->Errors.Num() > 0 )
 		{
+			Success = FALSE;
 			break;
 		}
 
@@ -3909,7 +3890,8 @@ INT UMakeCommandlet::Main( const FString& Params )
 
 			if (!SavePackage(Package, NULL, RF_Standalone, *Filename, GWarn, Conform))
 			{
-				warnf(TEXT("Package saving failed."));
+				warnf(NAME_Error, TEXT("Failed to save script package '%s'"), *DisplayFilename);
+				Success = FALSE;
 				break;
 			}
 		}
@@ -3918,22 +3900,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 		GScriptHelper->Shrink();
 	}
 
-// DB: No more 'publish by copy'!
-#if 0
-	if ( bIsRunningAsUser )
-	{
-		if( !ParseParam(appCmdLine(),TEXT("noautopublish")) )
-		{
-			// Shell out a copy commandline.
-			const FString UserGameDir = GFileManager->ConvertAbsolutePathToUserPath(*GFileManager->ConvertToAbsolutePath(*appGameDir()));
-			// The /d switch means 'only copy those files whose source time is newer than the destiation time'.
-			// So, we'll only be copying newly-created script packages.
-			const FString Command = FString::Printf(TEXT("xcopy /d /s /i \"%sUnpublished\" \"%sPublished\""), *UserGameDir, *UserGameDir);
-			system(TCHAR_TO_ANSI(*Command));
-		}
-	}
-#endif
-
+	Success = Success && GWarn->Errors.Num() == 0;
 	if (!bHeaders)
 	{
 		// if we successfully compiled scripts, perform any post-compilation steps
@@ -4015,7 +3982,7 @@ INT UMakeCommandlet::Main( const FString& Params )
 	GEditor = NULL;
 	GIsRequestingExit = TRUE;
 
-	return 0;
+	return Success ? 0 : 1;
 }
 
 /**
@@ -4032,19 +3999,30 @@ struct ClassManifestDesc
 
 IMPLEMENT_COMPARE_CONSTREF( ClassManifestDesc, MakeCommandlet, { return appStricmp( *(A.FullInheritanceName), *(B.FullInheritanceName) ); } )
 
+static void WriteManifestLine(FArchive& Ar, const FString& Line)
+{
+	TArray<ANSICHAR, TInlineAllocator<256> > Bytes;
+	Bytes.Add(Line.Len() + 2);
+	for (INT Index = 0; Index < Line.Len(); ++Index)
+	{
+		Bytes(Index) = ToAnsi(Line[Index]);
+	}
+	Bytes(Line.Len()) = '\r';
+	Bytes(Line.Len() + 1) = '\n';
+	Ar.Serialize(Bytes.GetData(), Bytes.Num());
+}
+
 /**
  * Builds a text manifest of the class hierarchy to be used instead of loading all editor packages at start up
  */
 UBOOL UMakeCommandlet::BuildManifest(void)
 {
-	FString ManifestFileName = appScriptManifestFile();
-	INT Flags = FILEWRITE_EvenIfReadOnly;
-
-	// and create the actual archive
-	FArchive* ManifestFilePtr = GFileManager->CreateFileWriter(*ManifestFileName, Flags, GWarn);
+	const FString ManifestFileName = appScriptManifestFile();
+	const FString TempFilename = ManifestFileName + TEXT(".") + appCreateGuid().String() + TEXT(".tmp");
+	FArchive* ManifestFilePtr = GFileManager->CreateFileWriter(*TempFilename, FILEWRITE_NoReplaceExisting, GWarn);
 	if (!ManifestFilePtr)
 	{
-		warnf( TEXT("Failed to open script manifest") );
+		warnf(NAME_Error, TEXT("Failed to create script manifest '%s'"), *TempFilename);
 		return FALSE;
 	}
 
@@ -4078,23 +4056,7 @@ UBOOL UMakeCommandlet::BuildManifest(void)
 	//sort by name
 	Sort<USE_COMPARE_CONSTREF( ClassManifestDesc, MakeCommandlet )>( &ClassManifestDescriptions( 0 ), ClassManifestDescriptions.Num() );
 
-	ANSICHAR ansiStr[1024];
-
-	//Write version number
-	FString VersionString = FString::Printf(TEXT("%d"), ClassManifestDefs::ManifestVersion);
-	INT idx;
-	for (idx = 0; idx < VersionString.Len() && idx < 1024 - 3; idx++)
-	{
-		ansiStr[idx] = ToAnsi((*VersionString)[idx]);
-	}
-	// null terminate
-	ansiStr[idx++] = '\r';
-	ansiStr[idx++] = '\n';
-	ansiStr[idx] = '\0';
-	ManifestFilePtr->Serialize(ansiStr, idx);
-
-
-	// convert to ansi
+	WriteManifestLine(*ManifestFilePtr, FString::Printf(TEXT("%d"), ClassManifestDefs::ManifestVersion));
 	for (int i = 0; i < ClassManifestDescriptions.Num(); ++i)
 	{
 		const ClassManifestDesc &TempDesc = ClassManifestDescriptions(i);
@@ -4158,26 +4120,18 @@ UBOOL UMakeCommandlet::BuildManifest(void)
 		}
 		ManifestLineEntry += FString::Printf( TEXT(" [%s]"), *GroupNameStr );
 
-		for (idx = 0; idx < ManifestLineEntry.Len() && idx < 1024 - 3; idx++)
-		{
-			ansiStr[idx] = ToAnsi((*ManifestLineEntry)[idx]);
-		}
-
-		// null terminate
-		ansiStr[idx++] = '\r';
-		ansiStr[idx++] = '\n';
-		ansiStr[idx] = '\0';
-
-		// and serialize to the archive
-		ManifestFilePtr->Serialize(ansiStr, idx);
+		WriteManifestLine(*ManifestFilePtr, ManifestLineEntry);
 	}
 
-	// delete it
-	ManifestFilePtr->Flush();
+	const UBOOL bWritten = ManifestFilePtr->Close();
 	delete ManifestFilePtr;
-
-	//successfully created the manifest
-	return TRUE;
+	if (bWritten && GFileManager->Move(*ManifestFileName, *TempFilename, TRUE, TRUE))
+	{
+		return TRUE;
+	}
+	GFileManager->Delete(*TempFilename);
+	warnf(NAME_Error, TEXT("Failed to publish script manifest '%s'"), *ManifestFileName);
+	return FALSE;
 }
 
 

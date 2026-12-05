@@ -1627,7 +1627,7 @@ class ULinkerSave : public ULinker, public FArchive
 	/**
 	 * Detaches file saver and hence file handle.
 	 */
-	void Detach();
+	UBOOL Detach();
 
 	/*
 	 * Let the archive handle an object that could be a cross level reference.
