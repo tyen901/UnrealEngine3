@@ -296,7 +296,7 @@ FSceneView* FEditorLevelViewportClient::CalcSceneView(FSceneViewFamily* ViewFami
 
 	if (IsPerspective())
 	{
-		Chain = GEngine->GetWorldPostProcessChain();
+		Chain = GEngine->GetDefaultPostProcessChain();
 		SwitchMayaCam();
 		if (bUsingMayaCam)
 		{
@@ -361,11 +361,6 @@ FSceneView* FEditorLevelViewportClient::CalcSceneView(FSceneViewFamily* ViewFami
 	else
 	{
 		PostProcessSettings = GetDefault<AWorldInfo>()->DefaultPostProcessSettings;
-	}
-
-	if (OverridePostProcessSettingsAlpha > 0.f)
-	{
-		OverrideProcessSettings.OverrideSettingsFor(PostProcessSettings, OverridePostProcessSettingsAlpha);
 	}
 
 	FLinearColor OverlayColor(0, 0, 0, 0);
@@ -454,7 +449,7 @@ void FEditorLevelViewportClient::Invalidate(UBOOL bInvalidateChildViews, UBOOL b
 		}
 		if (bInvalidateChildViews && ViewState->IsViewParent())
 		{
-			GEditor->InvalidateChildViewports(ViewState, bInvalidateHitProxies);
+			GUnrealEd->InvalidateChildViewports(ViewState, bInvalidateHitProxies);
 		}
 	}
 }
@@ -818,12 +813,12 @@ void FEditorLevelViewportClient::ProcessClick(FSceneView* View, HHitProxy* HitPr
 	GEditor->GetSelectedActors()->Modify();
 	if (!bToggle)
 	{
-		GEditor->SelectNone(FALSE, TRUE);
+		GUnrealEd->SelectNone(FALSE, TRUE);
 	}
 	if (HitProxy && HitProxy->IsA(HActor::StaticGetType()))
 	{
 		AActor* Actor = static_cast<HActor*>(HitProxy)->Actor;
-		GEditor->SelectActor(Actor, !bToggle || !Actor->IsSelected(), this, FALSE);
+		GUnrealEd->SelectActor(Actor, !bToggle || !Actor->IsSelected(), this, FALSE);
 	}
 	else if (HitProxy && HitProxy->IsA(HModel::StaticGetType()))
 	{
@@ -831,11 +826,11 @@ void FEditorLevelViewportClient::ProcessClick(FSceneView* View, HHitProxy* HitPr
 		UINT SurfaceIndex;
 		if (ModelProxy->ResolveSurface(View, X, Y, SurfaceIndex))
 		{
-			const FBspSurf& Surface = ModelProxy->Model->Surfs(SurfaceIndex);
-			GUnrealEd->SelectBSPSurf(ModelProxy->Model, SurfaceIndex, !bToggle || !(Surface.PolyFlags & PF_Selected), FALSE);
+			const FBspSurf& Surface = ModelProxy->GetModel()->Surfs(SurfaceIndex);
+			GUnrealEd->SelectBSPSurf(ModelProxy->GetModel(), SurfaceIndex, !bToggle || !(Surface.PolyFlags & PF_Selected), FALSE);
 		}
 	}
-	GEditor->NoteSelectionChange();
+	GUnrealEd->NoteSelectionChange();
 }
 
 UBOOL FEditorLevelViewportClient::InputKey(FViewport* InViewport, INT ControllerId, FName Key, EInputEvent Event,
@@ -1028,7 +1023,7 @@ EMouseCursor FEditorLevelViewportClient::GetCursor(FViewport* InViewport, INT X,
 	return Hit ? Hit->GetMouseCursor() : MC_Arrow;
 }
 
-void UEditorEngine::InvalidateChildViewports(FSceneViewStateInterface* ParentView, UBOOL bInvalidateHitProxies)
+void UUnrealEdEngine::InvalidateChildViewports(FSceneViewStateInterface* ParentView, UBOOL bInvalidateHitProxies)
 {
 	for (INT Index = 0; Index < ViewportClients.Num(); ++Index)
 	{

@@ -44,7 +44,7 @@ void FDragTool_BoxSelect::EndDrag()
 	{
 		if (bLeftMouseButtonDown && !bShiftDown)
 		{
-			GEditor->SelectNone(TRUE, TRUE);
+			GUnrealEd->SelectNone(TRUE, TRUE);
 		}
 
 		UBOOL bSelectionChanged = FALSE;
@@ -70,13 +70,13 @@ void FDragTool_BoxSelect::EndDrag()
 			}
 			if (bHit)
 			{
-				GEditor->SelectActor(Actor, bLeftMouseButtonDown, ViewportClient, FALSE);
+				GUnrealEd->SelectActor(Actor, bLeftMouseButtonDown, ViewportClient, FALSE);
 				bSelectionChanged = TRUE;
 			}
 		}
 		if (bSelectionChanged)
 		{
-			GEditor->NoteSelectionChange();
+			GUnrealEd->NoteSelectionChange();
 		}
 	}
 
