@@ -1,7 +1,13 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "EnginePrivate.h"
+#include "Editor.h"
+#include "FEdObjectPropagator.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "EnginePhysicsClasses.h"
 
 UObject* FindOtherObject(UObject* InObject)

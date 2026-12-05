@@ -5,6 +5,24 @@
 #include "ScopedTransaction.h"
 #include "UnAudio.h"
 
+UWorld* SetPlayInEditorWorld(UWorld* PlayWorld)
+{
+	check(!GIsPlayInEditorWorld);
+	UWorld* EditorWorld = GWorld;
+	GIsPlayInEditorWorld = TRUE;
+	GIsGame = TRUE;
+	GWorld = PlayWorld;
+	return EditorWorld;
+}
+
+void RestoreEditorWorld(UWorld* EditorWorld)
+{
+	check(GIsPlayInEditorWorld);
+	GIsPlayInEditorWorld = FALSE;
+	GWorld = EditorWorld;
+	GIsGame = !GIsEditor;
+}
+
 void FEditorLevelViewportClient::RestoreRealtime()
 {
 	bIsRealtime |= bStoredRealtime;
