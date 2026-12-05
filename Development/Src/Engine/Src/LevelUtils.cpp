@@ -331,7 +331,6 @@ UBOOL FLevelUtils::IsLevelVisible(ULevelStreaming* StreamingLevel)
 	return bVisible;
 }
 
-#if !UE3_RETAIL_TD
 /**
  * Returns TRUE if the specified level is visible in the editor, FALSE otherwise.
  *
@@ -339,14 +338,19 @@ UBOOL FLevelUtils::IsLevelVisible(ULevelStreaming* StreamingLevel)
  */
 UBOOL FLevelUtils::IsLevelVisible(ULevel* Level)
 {
-	// P-level is specially handled
 	if ( Level == GWorld->PersistentLevel )
 	{
+#if UE3_RETAIL_TD
+		return TRUE;
+#else
 		return !( GWorld->PersistentLevel->GetWorldInfo()->bHiddenEdLevel );
+#endif
 	}
 
-	// Handle streaming level
 	ULevelStreaming* StreamingLevel = FindStreamingLevel( Level );
+#if UE3_RETAIL_TD
+	return IsLevelVisible( StreamingLevel );
+#else
 	if( StreamingLevel )
 	{
 		return IsLevelVisible( StreamingLevel );
@@ -357,8 +361,10 @@ UBOOL FLevelUtils::IsLevelVisible(ULevel* Level)
 	}
 
 	return TRUE;
+#endif
 }
 
+#if !UE3_RETAIL_TD
 /**
 * @return		TRUE if the actor should be considered for layer visibility, FALSE otherwise.
 */
