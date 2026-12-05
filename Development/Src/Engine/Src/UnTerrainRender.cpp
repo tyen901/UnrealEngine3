@@ -2476,10 +2476,12 @@ void FTerrainObject::AddDecalInteraction_RenderingThread(FDecalInteraction& Deca
 	Decal->RepackIndexBuffers_RenderingThread( this, MaxTes, MaxTessellationLevel );
 
 	DecalInteraction.RenderData->ReceiverResources.AddItem( Decal );
+#if !UE3_RETAIL_TD
 	if( Decal->GetSmoothIndexBuffer() )
 	{
 		DecalInteraction.RenderData->NumTriangles = Decal->GetSmoothIndexBuffer()->NumTriangles;
 	}
+#endif
 
 #if LOOKING_FOR_PERF_ISSUES || PERF_SHOW_SLOW_ADD_DECAL_TERRAIN_INTERACTIONS
 	const DOUBLE TimeSpent = (appSeconds() - StartTime) * 1000;
@@ -3171,6 +3173,10 @@ FTerrainComponentSceneProxy::~FTerrainComponentSceneProxy()
  */
 void FTerrainComponentSceneProxy::AddDecalInteraction_RenderingThread(const FDecalInteraction& DecalInteraction)
 {
+#if UE3_RETAIL_TD
+	FPrimitiveSceneProxy::AddDecalInteraction_RenderingThread(DecalInteraction);
+	TerrainObject->AddDecalInteraction_RenderingThread(*Decals.Last(), MaxTessellation);
+#else
 	INT DecalType;
 	//make a copy from the template that will be owned by the proxy
 	FDecalInteraction* NewInteraction = new FDecalInteraction(DecalInteraction);
@@ -3187,19 +3193,16 @@ void FTerrainComponentSceneProxy::AddDecalInteraction_RenderingThread(const FDec
 			{
 				TessParam = Clamp<INT>((MaxTessellation*2), 1, TerrainObject->MaxTessellationLevel);
 			}
-#if UE3_RETAIL_TD
-			TerrainObject->UpdateResources_RenderingThread(TessParam, Decals);
-#else
 			TArray<FDecalInteraction*> AllDecals;
 			AllDecals = Decals[STATIC_DECALS];
 			AllDecals.Append(Decals[DYNAMIC_DECALS]);
 			TerrainObject->UpdateResources_RenderingThread(TessParam, AllDecals);
-#endif
 			TerrainObject->SetRepackRequired(FALSE);
 		}
 
 		TerrainObject->AddDecalInteraction_RenderingThread( *NewInteraction, TerrainObject->MaxTessellationLevel );
 	}
+#endif
 }
 
 /** 
@@ -4103,13 +4106,14 @@ void FTerrainComponentSceneProxy::ProcessPreRenderView(const FSceneView* View, A
  */
 void FTerrainComponentSceneProxy::PreRenderView(const FSceneViewFamily* ViewFamily, const DWORD VisibilityMap, INT FrameNumber)
 {
-	// Don't do anything during precaching.
-	// This happens when we stream a new level in, and it uses an identity projection matrix which will corrupt tessellation values.
-	extern UBOOL GIsCurrentlyPrecaching; 
-	if(GIsCurrentlyPrecaching)
+#if !UE3_RETAIL_TD
+	// The stock warm-up projection would corrupt tessellation values.
+	extern UBOOL GIsCurrentlyPrecaching;
+	if (GIsCurrentlyPrecaching)
 	{
 		return;
 	}
+#endif
 
 	// It is 'safe' to grab the owner in the case of terrain, as the owner will
 	// not FinishDestroy until the render-thread has been flushed.
