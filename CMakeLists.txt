@@ -297,6 +297,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(stock_ue3 "${ue3_source}")
     enable_language(C)
     add_subdirectory(Development/External/MojoShader)
+    add_subdirectory(Development/External/DirtySDK)
     include("${CMAKE_CURRENT_SOURCE_DIR}/Development/External/WindowsGraphicsHeaders.cmake")
     FetchContent_MakeAvailable(editor_nvapi EditorDXMath)
     set(retail_d3d9_runtime
@@ -981,6 +982,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/Controls.cpp"
         "${stock_ue3}/UnrealEd/Src/EdHook.cpp"
         "${stock_ue3}/UnrealEd/Src/Properties.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnUIEditorProperties.cpp"
         "${stock_ue3}/UnrealEd/Src/PropertyItemBindings.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailPropertyUtils.cpp"
         "${stock_ue3}/UnrealEd/Src/PropertyCurveEditor.cpp"

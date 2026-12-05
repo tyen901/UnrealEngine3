@@ -1,4 +1,4 @@
-#include "RetailEditorFrame.h"
+﻿#include "RetailEditorFrame.h"
 #include "ResourceIDs.h"
 #include "Properties.h"
 #include "RetailPropertyUtils.h"
@@ -370,7 +370,8 @@ INT WxPropertyWindow::PositionChild( WxPropertyWindow_Base* InItem, INT InX, INT
 	wxRect rc = GetClientRect();
 	rc.width -= wxSystemSettings::GetMetric( wxSYS_VSCROLL_X );
 
-	INT H = InItem->ChildHeight;
+	const INT ItemHeight = Max(InItem->ChildHeight, InItem->InputProxy->GetRequiredHeight());
+	INT H = ItemHeight;
 
 	InX += PROP_Indent;
 
@@ -402,7 +403,7 @@ INT WxPropertyWindow::PositionChild( WxPropertyWindow_Base* InItem, INT InX, INT
 		InItem->SetSize( 2,InY, rc.GetWidth()-4,H );
 
 	rc = InItem->GetClientRect();
-	InItem->InputProxy->ParentResized( InItem, wxRect( rc.x+SplitterPos,rc.y,rc.width-SplitterPos,PROP_ItemHeight ) );
+	InItem->InputProxy->ParentResized(InItem, wxRect(rc.x + SplitterPos, rc.y, rc.width - SplitterPos, ItemHeight));
 
 	return H;
 }
@@ -551,7 +552,10 @@ void WxPropertyWindow::FlushFocusedRow()
 		++RefreshLock;
 		LastFocused = NULL;
 		Row->InputProxy->SendToObjects(Row);
+		const INT Height = Row->InputProxy->GetRequiredHeight();
 		Row->InputProxy->DeleteControls();
+		if (Height > Row->ChildHeight)
+			PositionChildren();
 		Row->Refresh();
 		--RefreshLock;
 	}
@@ -999,13 +1003,15 @@ void WxPropertyWindow_Base::OnSetFocus(wxFocusEvent& Event)
 	}
 
 	Window->FlushFocusedRow();
+	Window->LastFocused = this;
 	const wxRect Bounds = GetClientRect();
 	InputProxy->CreateControls(this, FindObjectItemParent()->BaseClass,
 		wxRect(Bounds.x + Window->SplitterPos, Bounds.y,
 			Bounds.width - Window->SplitterPos, PROP_ItemHeight),
 		*GetPropertyText());
 
-	Window->LastFocused = this;
+	if (InputProxy->GetRequiredHeight() > ChildHeight)
+		Window->PositionChildren();
 	Refresh();
 	Event.Skip();
 }
@@ -1142,14 +1148,7 @@ void WxPropertyWindow_Base::OnEditInlineNewClass( wxCommandEvent& In )
 	{
 		return;
 	}
-	UClass* NewClass = *SelectedClass;
-
-	Collapse();
-
-	UObject* ParentObject = FindObjectItemParent()->GetParentObject();
-	NewObject( NewClass, ParentObject );
-
-	Expand();
+	InputProxy->EditInlineNewObject(this, *SelectedClass);
 }
 
 // Creates a new object (for editinline functionality)

@@ -197,6 +197,8 @@ class UPropertyInputProxy : public UObject
 
 	// Handles button clicks from within the item
 	virtual void ButtonClick( WxPropertyWindow_Base* InItem, ePropButton InButton );
+	virtual void EditInlineNewObject(WxPropertyWindow_Base* Item, UClass* NewClass);
+	virtual INT GetRequiredHeight() const { return 0; }
 };
 
 class UPropertyInputArrayItemBase : public UPropertyInputProxy

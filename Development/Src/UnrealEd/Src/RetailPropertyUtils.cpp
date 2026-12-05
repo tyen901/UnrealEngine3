@@ -442,6 +442,13 @@ void UPropertyInputProxy::ButtonClick( WxPropertyWindow_Base* InItem, ePropButto
 	}
 }
 
+void UPropertyInputProxy::EditInlineNewObject(WxPropertyWindow_Base* Item, UClass* NewClass)
+{
+	Item->Collapse();
+	Item->NewObject(NewClass, Item->FindObjectItemParent()->GetParentObject());
+	Item->Expand();
+}
+
 void UPropertyInputProxy::ImportText( WxPropertyWindow* InPropWindow, UProperty* InProperty, const TCHAR* InBuffer, BYTE* InData, UObject* InParent )
 {
 	if (!InData)
