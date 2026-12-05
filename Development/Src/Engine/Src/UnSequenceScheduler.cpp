@@ -101,6 +101,39 @@ void USequenceObject::DisplayObjectComment() const
 	}
 }
 
+void USequence::CheckForErrors()
+{
+	const UBOOL bOrphaned = HasAnyFlags(RF_PendingKill) ||
+		(ParentSequence && !ParentSequence->SequenceObjects.ContainsItem(this));
+
+	for (INT Index = 0; Index < SequenceObjects.Num();)
+	{
+		USequenceObject* Object = SequenceObjects(Index);
+		if (!Object || Object->HasAnyFlags(RF_PendingKill))
+		{
+			SequenceObjects.Remove(Index);
+		}
+		else if (bOrphaned)
+		{
+			Object->CheckForErrors();
+			Object->ParentSequence = NULL;
+			Object->MarkPendingKill();
+			SequenceObjects.Remove(Index);
+		}
+		else
+		{
+			Object->ParentSequence = this;
+			Object->CheckForErrors();
+			++Index;
+		}
+	}
+
+	if (GetOuter() == GWorld)
+	{
+		Rename(NULL, GWorld->CurrentLevel);
+	}
+}
+
 void USequence::BeginPlay()
 {
 	InitializeSequence();

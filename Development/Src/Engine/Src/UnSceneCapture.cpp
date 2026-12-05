@@ -2831,13 +2831,19 @@ void ASceneCaptureActor::PostLoad()
 	SyncComponents();
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void ASceneCaptureActor::CheckForErrors()
 {
 	Super::CheckForErrors();
 	if( SceneCapture == NULL )
 	{
+#if UE3_RETAIL_TD
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : SceneCaptureActor has NULL SceneCapture property - please delete!"), *GetName()),
+			TEXT("SceneCaptureNull"));
+#else
 		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_SceneCaptureNull" ), *GetName() ) ), TEXT( "SceneCaptureNull" ) );
+#endif
 	}
 }
 #endif

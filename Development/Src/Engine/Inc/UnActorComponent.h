@@ -154,7 +154,7 @@ public:
 	/**
 	 * Called during map error checking .  Derived class implementations should call up to their parents.
 	 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 

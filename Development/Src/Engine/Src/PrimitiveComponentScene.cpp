@@ -1347,7 +1347,34 @@ void UPrimitiveComponent::ValidateLightingChannels()
  * Function that gets called from within Map_Check to allow this actor to check itself
  * for any potential errors and register them with map check dialog.
  */
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+void UPrimitiveComponent::CheckForErrors()
+{
+	ValidateLightingChannels();
+
+	if (Owner && bAcceptsLights)
+	{
+		FLightingChannelContainer AllChannels;
+		AllChannels.SetAllChannels();
+		if (!LightingChannels.OverlapsWith(AllChannels))
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, Owner,
+				TEXT("Actor has bAcceptsLights set but is in no lighting channels"), TEXT("NoLightingChannels"));
+		}
+		if (UsesOnlyUnlitMaterials())
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, Owner,
+				TEXT("Actor has bAcceptsLights set but only uses unlit materials"), TEXT("NoLitMaterials"));
+		}
+	}
+
+	if (DepthPriorityGroup == SDPG_UnrealEdBackground || DepthPriorityGroup == SDPG_UnrealEdForeground)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, Owner,
+			TEXT("Actor is in Editor depth priority group"), TEXT("BadDepthPriorityGroup"));
+	}
+}
+#elif WITH_EDITOR
 void UPrimitiveComponent::CheckForErrors()
 {
 	ValidateLightingChannels();

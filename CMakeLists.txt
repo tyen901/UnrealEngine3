@@ -618,6 +618,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UIOnlinePlayerDataStore.cpp"
         "${stock_ue3}/Engine/Src/UIOnlineSocialDataProvider.cpp"
         "${stock_ue3}/Engine/Src/UnActor.cpp"
+        "${stock_ue3}/Engine/Src/UnErrorChecking.cpp"
         "${stock_ue3}/Engine/Src/AFileLog.cpp"
         "${stock_ue3}/Engine/Src/Localization.cpp"
         "${stock_ue3}/Engine/Src/UnLinkedObjDrawUtils.cpp"

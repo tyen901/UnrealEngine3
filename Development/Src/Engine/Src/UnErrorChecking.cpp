@@ -6,6 +6,7 @@ Actor Error checking functions
 
 #include "EnginePrivate.h"
 #include "EnginePhysicsClasses.h"
+#if WITH_EDITOR && !UE3_RETAIL_TD
 #include "EngineSequenceClassesProfile.h"
 #include "EngineAIClasses.h"
 #include "UnEdTran.h"
@@ -64,7 +65,6 @@ protected:
 	TLookupMap<UObject*> SerializedObjects;
 };
 
-#if WITH_EDITOR
 void AWorldInfo::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -138,16 +138,25 @@ void AWorldInfo::CheckForErrors()
 #endif
 }
 
+#endif
+
+#if WITH_EDITOR || UE3_RETAIL_TD
+#if UE3_RETAIL_TD
+#define ACTOR_MAP_CHECK_FORMAT(Key, RetailText, ...) FString::Printf(TEXT(RetailText), __VA_ARGS__)
+#else
+#define ACTOR_MAP_CHECK_FORMAT(Key, RetailText, ...) FString::Printf(LocalizeSecure(LocalizeUnrealEd(Key), __VA_ARGS__))
+#endif
+
 void AActor::CheckForDeprecated()
 {
 	if ( GetClass()->ClassFlags & CLASS_Deprecated )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_ActorIsObselete_Deprecated" ), *GetName() ) ), TEXT( "ActorIsObselete" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_ActorIsObselete_Deprecated", "%s is obsolete and must be removed! (Class is deprecated)", *GetName() ), TEXT( "ActorIsObselete" ) );
 	}
 
 	if ( GetClass()->ClassFlags & CLASS_Abstract )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_ActorIsObselete_Abstract" ), *GetName() ) ), TEXT( "ActorIsObselete" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_ActorIsObselete_Abstract", "%s is obsolete and must be removed! (Class is abstract)", *GetName() ), TEXT( "ActorIsObselete" ) );
 	}
 }
 
@@ -155,29 +164,34 @@ void AActor::CheckForErrors()
 {
 	if ( GetClass()->ClassFlags & CLASS_Deprecated )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_ActorIsObselete_Deprecated" ), *GetName() ) ), TEXT( "ActorIsObselete" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_ActorIsObselete_Deprecated", "%s is obsolete and must be removed! (Class is deprecated)", *GetName() ), TEXT( "ActorIsObselete" ) );
 		return;
 	}
 	if ( GetClass()->ClassFlags & CLASS_Abstract )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_ActorIsObselete_Abstract" ), *GetName() ) ), TEXT( "ActorIsObselete" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_ActorIsObselete_Abstract", "%s is obsolete and must be removed! (Class is abstract)", *GetName() ), TEXT( "ActorIsObselete" ) );
 		return;
 	}
 	if ( GetClass()->GetDefaultActor()->bStatic && !bStatic )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_StaticFalse" ), *GetName() ) ), TEXT( "StaticFalse" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_StaticFalse", "%s bStatic false, but is bStatic by default - map will fail in netplay", *GetName() ), TEXT( "StaticFalse" ) );
 	}
 	if ( GetClass()->GetDefaultActor()->bNoDelete && !bNoDelete )
 	{	
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NoDeleteFalse" ), *GetName() ) ), TEXT( "NoDeleteFalse" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_NoDeleteFalse", "%s bNoDelete false, but is bNoDelete by default - map will fail in netplay", *GetName() ), TEXT( "NoDeleteFalse" ) );
 	}
 	if( bStatic && Physics != PHYS_None)
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_StaticPhysNone" ), *GetName() ) ), TEXT( "StaticPhysNone" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_StaticPhysNone", "%s bStatic true, but has Physics set to something other than PHYS_None!", *GetName() ), TEXT( "StaticPhysNone" ) );
 	}
 	if( appIsNearlyZero( DrawScale * DrawScale3D.X * DrawScale3D.Y * DrawScale3D.Z ) )
 	{
-		GWarn->MapCheck_Add( MCTYPE_ERROR, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_InvalidDrawscale" ), *GetName() ) ), TEXT( "InvalidDrawscale" ) );
+#if UE3_RETAIL_TD
+		const MapCheckType Severity = MCTYPE_WARNING;
+#else
+		const MapCheckType Severity = MCTYPE_ERROR;
+#endif
+		GWarn->MapCheck_Add( Severity, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_InvalidDrawscale", "%s has invalid DrawScale/ DrawScale3D", *GetName() ), TEXT( "InvalidDrawscale" ) );
 	}
 
 	// Route error checking to components.
@@ -192,8 +206,25 @@ void AActor::CheckForErrors()
 
 	if( Physics == PHYS_RigidBody && !CollisionComponent && !IsA(ARB_ConstraintActor::StaticClass()) )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_PhysRigidBodyNoCollisionComp" ), *GetName() ) ), TEXT( "PhysRigidBodyNoCollisionComp" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_PhysRigidBodyNoCollisionComp", "%s is set to PHYS_RigidBody but has no CollisionComponent", *GetName() ), TEXT( "PhysRigidBodyNoCollisionComp" ) );
 	}
+#if UE3_RETAIL_TD && WITH_NOVODEX
+	if (Physics == PHYS_RigidBody)
+	{
+		if (UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(CollisionComponent))
+		{
+			if (!Mesh->BodyInstance || !Mesh->BodyInstance->GetNxActor())
+			{
+				const FString MeshName = Mesh->StaticMesh
+					? Mesh->StaticMesh->GetFullName()
+					: FString(TEXT("None"));
+				GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+					TEXT("Invalid or Missing BodyInstance in CollisionComponent. (check to make certain your object actually has a collision volume) for: %s  CollisionComp: %s"),
+					*GetName(), *MeshName), TEXT(""));
+			}
+		}
+	}
+#endif
 }
 
 void APhysicsVolume::CheckForErrors()
@@ -203,11 +234,11 @@ void APhysicsVolume::CheckForErrors()
 	// @FIXME - temporary check for old placeable water volumes
 	if ( bWaterVolume && ((GetClass()->ClassFlags & CLASS_Placeable) == 0) )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NotPlaceable" ), *GetName() ) ), TEXT( "NotPlaceable" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_NotPlaceable", "%s is not placeable and should be removed!!!", *GetName() ), TEXT( "NotPlaceable" ) );
 	}
 	if ( bPainCausing && !DamageType )
 	{
-		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_NoDamageType" ), *GetName() ) ), TEXT( "NoDamageType" ) );
+		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *ACTOR_MAP_CHECK_FORMAT( "MapCheck_Message_NoDamageType", "%s causes damage, but has no damagetype defined.", *GetName() ), TEXT( "NoDamageType" ) );
 	}
 }
 
@@ -215,12 +246,137 @@ void ANote::CheckForErrors()
 {
 	Super::CheckForErrors();
 
-	if( Text.Len() > 0 )
+#if !UE3_RETAIL_TD
+	if (!Text.Len())
 	{
-		GWarn->MapCheck_Add( MCTYPE_NOTE, this, *Text, TEXT( "" ) );
+		return;
+	}
+#endif
+	GWarn->MapCheck_Add(MCTYPE_NOTE, this, *Text, TEXT(""));
+}
+
+#undef ACTOR_MAP_CHECK_FORMAT
+#endif
+
+#if UE3_RETAIL_TD
+void ABrush::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (!BrushComponent)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : Brush has NULL BrushComponent property - please delete!"), *GetName()),
+			TEXT("BrushComponentNull"));
+	}
+	else if (Brush && !IsABuilderBrush() && !IsBrushShape())
+	{
+		for (INT Index = 0; Index < Brush->Polys->Element.Num(); ++Index)
+		{
+			if (!Brush->Polys->Element(Index).Material)
+			{
+				GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+					TEXT("%s : Brush has NULL material reference(s)"), *GetName()),
+					TEXT("BrushNullMaterial"));
+				break;
+			}
+		}
+
+		for (INT Index = 0; Index < Brush->Polys->Element.Num(); ++Index)
+		{
+			const FPoly& Poly = Brush->Polys->Element(Index);
+			for (INT Vertex = 0; Vertex < Poly.Vertices.Num(); ++Vertex)
+			{
+				if (Abs(FPlane(Poly.Vertices(0), Poly.Normal).PlaneDot(Poly.Vertices(Vertex))) > THRESH_POINT_ON_PLANE)
+				{
+					GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+						TEXT("%s : Brush has non-coplanar polygons"), *GetName()),
+						TEXT("NonCoPlanarPolys"));
+					return;
+				}
+			}
+		}
 	}
 }
 
+void ADynamicSMActor::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (!StaticMeshComponent)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : DynamicSMActor has NULL StaticMeshComponent property - please delete!"), *GetName()),
+			TEXT("DynamicStaticMeshComponent"));
+	}
+	else if (!StaticMeshComponent->StaticMesh)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : DynamicSMActor has a StaticMeshComponent with NULL StaticMesh property"), *GetName()),
+			TEXT("DynamicStaticMeshNull"));
+	}
+}
+
+void ALevelStreamingVolume::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (GetLevel() != GWorld->PersistentLevel)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this,
+			TEXT("LevelStreamingVolume is not in the persistent level - please delete"),
+			TEXT("LevelStreamingVolume"));
+	}
+}
+
+void ALight::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (!LightComponent)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : Light actor has NULL LightComponent property - please delete!"), *GetName()),
+			TEXT("LightComponentNull"));
+		return;
+	}
+
+	const TCHAR* LightKind = bMovable ? TEXT("Movable") : (IsToggleable() ? TEXT("Togglable") : NULL);
+	const TCHAR* ShadowFlag = LightComponent->CastDynamicShadows ? TEXT("CastDynamicShadows") :
+		(LightComponent->CastShadows ? TEXT("CastShadows") :
+			(LightComponent->CastStaticShadows ? TEXT("CastStaticShadows") : NULL));
+	if (LightKind && ShadowFlag)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+			TEXT("%s : Light actor is %s but LightComponent has %s - this generates shadow maps!"),
+			*GetName(), LightKind, ShadowFlag), TEXT("MovableToggleableLightCauseShadowMaps"));
+	}
+}
+
+void APortalTeleporter::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (!Cast<USceneCapturePortalComponent>(SceneCapture))
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, TEXT("No or invalid scene capture component - please delete"),
+			TEXT("InvalidSceneCaptureComponent"));
+	}
+	if (!SisterPortal)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this, TEXT("No SisterPortal"), TEXT(""));
+	}
+}
+
+void ADynamicBlockingVolume::CheckForErrors()
+{
+	Super::CheckForErrors();
+	if (CollisionComponent && CollisionComponent->BlockRigidBody &&
+		!(bCollideActors && bBlockActors && CollisionComponent->CollideActors &&
+			CollisionComponent->BlockActors && CollisionComponent->BlockNonZeroExtent))
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, this,
+			TEXT("DynamicBlockingVolume does not block players but does block ragdolls (BlockRigidBody is TRUE)."),
+			TEXT("DynamicBVNotPlayerButRB"));
+	}
+}
+
+#elif WITH_EDITOR
 void ABrush::CheckForErrors()
 {
 	Super::CheckForErrors();

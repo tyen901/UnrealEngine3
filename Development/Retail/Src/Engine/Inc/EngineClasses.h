@@ -4577,10 +4577,14 @@ public:
 #if WITH_EDITOR
 	virtual INT AddMyMarker(AActor *S) { return 0; };
 	virtual void ClearMarker() {};
+#endif
 
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 	virtual void CheckForDeprecated();
+#endif
 
+#if WITH_EDITOR
 
 	/** tells this Actor to set its collision for the path building state
 	 * for normally colliding Actors that AI should path through (e.g. doors) or vice versa
@@ -4885,7 +4889,7 @@ public:
 	virtual void CopyPosRotScaleFrom( ABrush* Other );
 	virtual void InitPosRotScale();
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -4969,7 +4973,7 @@ public:
     //## END PROPS DynamicBlockingVolume
 
     DECLARE_CLASS(ADynamicBlockingVolume,ABlockingVolume,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -5259,6 +5263,9 @@ public:
 
     DECLARE_CLASS(ALevelStreamingVolume,AVolume,0,Engine)
 	virtual void Serialize(FArchive& Ar);
+#if UE3_RETAIL_TD
+	virtual void CheckForErrors();
+#endif
 };
 
 class ALightmassCharacterIndirectDetailVolume : public AVolume
@@ -5414,7 +5421,7 @@ public:
 	void SetZone( UBOOL bTest, UBOOL bForceRefresh );
 	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags);
 	virtual UBOOL WillHurt(APawn *P);
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -6336,7 +6343,7 @@ public:
 	* Function that gets called from within Map_Check to allow this actor to check itself
 	* for any potential errors and register them with map check dialog.
 	*/
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -6457,7 +6464,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -12545,7 +12552,7 @@ public:
     //## END PROPS Note
 
     DECLARE_CLASS(ANote,AActor,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 };
@@ -12631,7 +12638,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 };
@@ -12779,8 +12786,10 @@ public:
 	virtual APortalTeleporter* GetAPortalTeleporter() { return this; };
 	virtual void Spawned();
 	virtual void PostLoad();
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
+#endif
+#if WITH_EDITOR
 	virtual INT AddMyMarker(AActor* S);
 #endif
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);

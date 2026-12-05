@@ -612,7 +612,28 @@ UBOOL AActor::ActorLineCheck(FCheckResult& Result,const FVector& End,const FVect
 // ACTOR COMPONENT
 ///////////////////////////////////////////////////////////////////////////////
 
-#if WITH_EDITOR
+#if UE3_RETAIL_TD
+void UActorComponent::CheckForErrors()
+{
+	if (!Owner)
+	{
+		return;
+	}
+
+	if (GetClass()->ClassFlags & CLASS_Deprecated)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, Owner, *FString::Printf(
+			TEXT("%s::%s is obsolete and must be removed! (Class is deprecated)"),
+			*GetName(), *Owner->GetName()), TEXT(""));
+	}
+	if (GetClass()->ClassFlags & CLASS_Abstract)
+	{
+		GWarn->MapCheck_Add(MCTYPE_WARNING, Owner, *FString::Printf(
+			TEXT("%s::%s is obsolete and must be removed! (Class is abstract)"),
+			*GetName(), *Owner->GetName()), TEXT(""));
+	}
+}
+#elif WITH_EDITOR
 void UActorComponent::CheckForErrors()
 {
 	if (Owner != NULL && GetClass()->ClassFlags & CLASS_Deprecated)

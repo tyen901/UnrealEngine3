@@ -178,7 +178,7 @@ public:
     }
     DECLARE_ABSTRACT_CLASS(USequenceObject,UObject,0,Engine)
 public:
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors() {};
 #endif
 
@@ -767,7 +767,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_Activated),NULL);
     }
     DECLARE_ABSTRACT_CLASS(USequenceOp,USequenceObject,0,Engine)
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 
@@ -992,7 +992,7 @@ public:
 
 	virtual void PostLoad();
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 #endif
 

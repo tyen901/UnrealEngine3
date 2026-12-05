@@ -22,6 +22,46 @@ static_assert(sizeof(USeqAct_PlayFaceFXAnim) == 0xf8);
 
 IMPLEMENT_CLASS(USequenceOp);
 
+void USequenceOp::CheckForErrors()
+{
+	const USequenceOp* DefaultOp = GetArchetype<USequenceOp>();
+	for (INT Index = 0; Index < VariableLinks.Num(); ++Index)
+	{
+		FSeqVarLink& Link = VariableLinks(Index);
+		for (INT Variable = Link.LinkedVariables.Num() - 1; Variable >= 0; --Variable)
+		{
+			if (!Link.LinkedVariables(Variable))
+			{
+				Modify(FALSE);
+				Link.LinkedVariables.Remove(Variable);
+			}
+		}
+
+		if (Link.PropertyName == NAME_None && Index < DefaultOp->VariableLinks.Num())
+		{
+			const FSeqVarLink& DefaultLink = DefaultOp->VariableLinks(Index);
+			if (Link.LinkDesc == DefaultLink.LinkDesc && DefaultLink.PropertyName != NAME_None)
+			{
+				Modify(FALSE);
+				Link.PropertyName = DefaultLink.PropertyName;
+			}
+		}
+	}
+
+	for (INT Index = 0; Index < OutputLinks.Num(); ++Index)
+	{
+		FSeqOpOutputLink& Link = OutputLinks(Index);
+		for (INT Output = Link.Links.Num() - 1; Output >= 0; --Output)
+		{
+			if (!Link.Links(Output).LinkedOp)
+			{
+				Modify(FALSE);
+				Link.Links.Remove(Output);
+			}
+		}
+	}
+}
+
 namespace
 {
 const Native* FindSequenceOpNative(const TCHAR* Name)

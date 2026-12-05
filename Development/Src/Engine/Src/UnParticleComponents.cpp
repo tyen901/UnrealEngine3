@@ -766,7 +766,7 @@ void AEmitter::AutoPopulateInstanceProperties()
 	}
 }
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_TD
 void AEmitter::CheckForErrors()
 {
 	Super::CheckForErrors();
@@ -777,7 +777,13 @@ void AEmitter::CheckForErrors()
 	{
 		if ( ParticleSystemComponent == NULL )
 		{
+#if UE3_RETAIL_TD
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(
+				TEXT("%s : Emitter actor has NULL ParticleSystemComponent property - please delete!"), *GetName()),
+				TEXT("ParticleSystemComponentNull"));
+#else
 			GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_ParticleSystemComponentNull" ), *GetName() ) ), TEXT( "ParticleSystemComponentNull" ) );
+#endif
 		}
 	}
 }
