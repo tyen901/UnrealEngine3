@@ -6,6 +6,8 @@
 #ifndef __FACTORIES_H__
 #define __FACTORIES_H__
 
+class UFbxImportUI;
+
 class UTexture2DFactoryNew : public UFactory
 {
 	DECLARE_CLASS_INTRINSIC(UTexture2DFactoryNew,UFactory,CLASS_CollapseCategories|0,UnrealEd)

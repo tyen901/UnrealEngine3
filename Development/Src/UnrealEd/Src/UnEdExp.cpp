@@ -856,7 +856,12 @@ UBOOL ULevelExporterSTL::ExportText( const FExportObjectInnerContext* Context, U
 		AStaticMeshActor* Actor = Cast<AStaticMeshActor>(Level->Actors(iActor));
 		if( Actor && ( !bSelectedOnly || Actor->IsSelected() ) && Actor->StaticMeshComponent && Actor->StaticMeshComponent->StaticMesh )
 		{
-			FStaticMeshRenderData* RenderData = Actor->StaticMeshComponent->StaticMesh->GetLODForExport(0);
+			UStaticMesh* Mesh = Actor->StaticMeshComponent->StaticMesh;
+#if UE3_RETAIL_TD
+			FStaticMeshRenderData* RenderData = Mesh->LODModels.Num() ? &Mesh->LODModels(0) : NULL;
+#else
+			FStaticMeshRenderData* RenderData = Mesh->GetLODForExport(0);
+#endif
 			if (RenderData)
 			{
 				const FStaticMeshTriangle* RawTriangleData = (FStaticMeshTriangle*) RenderData->RawTriangles.Lock(LOCK_READ_ONLY);
