@@ -11,7 +11,7 @@ if(NOT DEFINED UE3_DEPENDENCIES_DIR)
 endif()
 
 set(external "${engine_root}/Development/External")
-foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow nvtt ufbx ufbx-write nvtesslib)
+foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow OpenGL nvtt ufbx ufbx-write nvtesslib)
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
@@ -41,6 +41,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/includes.txt" CONTENT
 "$<TARGET_PROPERTY:UE3D3DX,INTERFACE_INCLUDE_DIRECTORIES>
 $<TARGET_PROPERTY:UE3EasyHook,INTERFACE_INCLUDE_DIRECTORIES>
 $<TARGET_PROPERTY:UE3DirectShow,INTERFACE_INCLUDE_DIRECTORIES>
+$<JOIN:$<TARGET_PROPERTY:UE3OpenGLHeaders,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3WxWidgets,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3FCollada,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:LibXml2,INTERFACE_INCLUDE_DIRECTORIES>,\n>

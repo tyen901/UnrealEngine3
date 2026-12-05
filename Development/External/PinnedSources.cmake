@@ -13,6 +13,12 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3DirectShowSource windows-classic-samples-ac06e54.tar.gz
         "https://codeload.github.com/microsoft/Windows-classic-samples/tar.gz/ac06e54a15e9a62443e400fffff190fb978ea586"
         ca94891a35c269db21e0c49752e136cd714f6b16b6498be22d765db1757f9f2b)
+    cmake_language(CALL "${callback}" UE3OpenGLRegistry opengl-registry-6af574a.tar.gz
+        "https://codeload.github.com/KhronosGroup/OpenGL-Registry/tar.gz/6af574a14089ccfee87efe230ebcdd8742859813"
+        fa80b86e5c2d91c3088b67a128d4070f2520dac6bb823f0538f4870ec9e50942)
+    cmake_language(CALL "${callback}" UE3EGLRegistry egl-registry-aa39a34.tar.gz
+        "https://codeload.github.com/KhronosGroup/EGL-Registry/tar.gz/aa39a34729e6d20b0b982e279c351976a5c91075"
+        30de85cedb5be74632ac283c9a645705016e2779845fc4e15d8bea0dd0ad44c4)
     cmake_language(CALL "${callback}" Ogg libogg-1.3.5.tar.xz
         "https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz"
         c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705 OVERRIDE_FIND_PACKAGE)
