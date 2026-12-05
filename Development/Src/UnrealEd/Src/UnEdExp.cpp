@@ -3167,11 +3167,12 @@ void UStaticMeshExporterOBJ::InitializeIntrinsicPropertyValues()
 }
 UBOOL UStaticMeshExporterOBJ::ExportText(const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
-	FStaticMeshRenderData* RenderData = CastChecked<UStaticMesh>(Object)->GetLODForExport(0);
-	if (!RenderData)
+	UStaticMesh* Mesh = CastChecked<UStaticMesh>(Object);
+	if (!Mesh->LODModels.Num())
 	{
 		return FALSE;
 	}
+	FStaticMeshRenderData* RenderData = &Mesh->LODModels(0);
 
 	const FFilename SourceFilename(CurrentFilename);
 	const FString LightmapFilename = SourceFilename.GetBaseFilename(FALSE)
