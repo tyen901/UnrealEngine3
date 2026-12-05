@@ -2174,7 +2174,11 @@ class UClassExporterUC : public UExporter
 
 class UObjectExporterT3D : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UObjectExporterT3D,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UObjectExporterT3D,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2185,7 +2189,11 @@ class UObjectExporterT3D : public UExporter
 
 class UPolysExporterT3D : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UPolysExporterT3D,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UPolysExporterT3D,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2196,7 +2204,11 @@ class UPolysExporterT3D : public UExporter
 
 class UModelExporterT3D : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UModelExporterT3D,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UModelExporterT3D,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2207,16 +2219,22 @@ class UModelExporterT3D : public UExporter
 
 class ULevelExporterT3D : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(ULevelExporterT3D,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(ULevelExporterT3D,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
 	 */
 	void InitializeIntrinsicPropertyValues();
 	UBOOL ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags=0 );
+#if !UE3_RETAIL_TD
 	virtual void ExportPackageObject(FExportPackageParams& ExpPackageParams);
 	virtual void ExportPackageInners(FExportPackageParams& ExpPackageParams);
 	virtual void ExportComponentExtra( const FExportObjectInnerContext* Context, const TArray<UComponent*>& Components, FOutputDevice& Ar, DWORD PortFlags);
+#endif
 };
 
 class ULevelExporterSTL : public UExporter

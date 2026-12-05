@@ -3,6 +3,16 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "../Inc/Editor.h"
+#include "EngineMaterialClasses.h"
+#include "UnTerrain.h"
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassTerrainExporterT3D();
+}
+#else
 #include "UnrealEd.h"
 #include "UnTerrain.h"
 #include "EngineSequenceClassesProfile.h"
@@ -233,6 +243,8 @@ UBOOL UClassExporterUC::ExportText(const FExportObjectInnerContext* Context, UOb
 }
 IMPLEMENT_CLASS(UClassExporterUC);
 
+#endif
+
 /*------------------------------------------------------------------------------
 	UObjectExporterT3D implementation.
 ------------------------------------------------------------------------------*/
@@ -252,9 +264,19 @@ void UObjectExporterT3D::InitializeIntrinsicPropertyValues()
 }
 UBOOL UObjectExporterT3D::ExportText( const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags )
 {
+#if UE3_RETAIL_TD
+	const FString ObjectName = Object->GetName();
+	UObject* Archetype = Object->GetArchetype();
+	Ar.Logf(TEXT("%sBegin Object Class=%s Name=%s ObjName=%s Archetype=%s'%s'\r\n"),
+		appSpc(TextIndent), *Object->GetClass()->GetName(), *ObjectName, *ObjectName,
+		*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
+	ExportObjectInner(Context, Object, Ar, PortFlags);
+	Ar.Logf(TEXT("%sEnd Object\r\n"), appSpc(TextIndent));
+#else
 	EmitBeginObject(Ar, Object, PortFlags);
 		ExportObjectInner( Context, Object, Ar, PortFlags);
 	EmitEndObject(Ar);
+#endif
 
 	return TRUE;
 }
@@ -382,6 +404,86 @@ void ULevelExporterT3D::InitializeIntrinsicPropertyValues()
 	new(FormatDescription)FString(TEXT("Unreal world text"));
 }
 
+#if UE3_RETAIL_TD
+UBOOL ULevelExporterT3D::ExportText(const FExportObjectInnerContext* Context, UObject* Object,
+	const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
+{
+	UWorld* World = CastChecked<UWorld>(Object);
+	APhysicsVolume* DefaultPhysicsVolume = World->GetDefaultPhysicsVolume();
+	for (FObjectIterator It; It; ++It)
+	{
+		It->ClearFlags(RF_TagImp | RF_TagExp);
+	}
+
+	Ar.Logf(TEXT("%sBegin Map\r\n"), appSpc(TextIndent));
+	const UBOOL bCopy = appStricmp(Type, TEXT("COPY")) == 0;
+	const UBOOL bAllActors = !bCopy && !bSelectedOnly;
+	TextIndent += 3;
+
+	ULevel* Level = bCopy ? World->CurrentLevel : World->PersistentLevel;
+	if (bCopy)
+	{
+		Ar.Logf(TEXT("%sBegin Level\r\n"), appSpc(TextIndent));
+		PortFlags |= PPF_Copy;
+	}
+	else
+	{
+		Ar.Logf(TEXT("%sBegin Level NAME=%s\r\n"), appSpc(TextIndent), *Level->GetName());
+	}
+
+	TextIndent += 3;
+	for (INT ActorIndex = 0; ActorIndex < Level->Actors.Num(); ++ActorIndex)
+	{
+		AActor* Actor = Level->Actors(ActorIndex);
+		if (!Actor || Actor == DefaultPhysicsVolume || (!bAllActors && !Actor->IsSelected()))
+		{
+			continue;
+		}
+
+		if (ATerrain* Terrain = Cast<ATerrain>(Actor))
+		{
+			if (UExporter* Exporter = ConstructObject<UExporter>(UE3::RetailEditor::StaticClassTerrainExporterT3D()))
+			{
+				Exporter->TextIndent = TextIndent;
+				Exporter->ExportText(Context, Terrain, Type, Ar, Warn);
+			}
+			continue;
+		}
+
+		UObject* Archetype = Actor->GetArchetype();
+		Ar.Logf(TEXT("%sBegin Actor Class=%s Name=%s Archetype=%s'%s'\r\n"),
+			appSpc(TextIndent), *Actor->GetClass()->GetName(), *Actor->GetName(),
+			*Archetype->GetClass()->GetName(), *Archetype->GetPathName());
+		ExportObjectInner(Context, Actor, Ar, PortFlags | PPF_ExportsNotFullyQualified);
+		Ar.Logf(TEXT("%sEnd Actor\r\n"), appSpc(TextIndent));
+	}
+	TextIndent -= 3;
+
+	Ar.Logf(TEXT("%sEnd Level\r\n"), appSpc(TextIndent));
+	TextIndent -= 3;
+
+	Ar.Logf(TEXT("%sBegin Surface\r\n"), appSpc(TextIndent));
+	UModel* Model = GWorld->GetModel();
+	for (INT SurfaceIndex = 0; SurfaceIndex < Model->Surfs.Num(); ++SurfaceIndex)
+	{
+		const FBspSurf& Surface = Model->Surfs(SurfaceIndex);
+		if (Surface.PolyFlags & PF_Selected)
+		{
+			TCHAR TempStr[256];
+			Ar.Logf(TEXT("%sTEXTURE=%s\r\n"), appSpc(TextIndent + 3), Surface.Material ? *Surface.Material->GetPathName() : TEXT("None"));
+			Ar.Logf(TEXT("%sBASE      %s\r\n"), appSpc(TextIndent + 3), SetFVECTOR(TempStr, &Model->Points(Surface.pBase)));
+			Ar.Logf(TEXT("%sTEXTUREU  %s\r\n"), appSpc(TextIndent + 3), SetFVECTOR(TempStr, &Model->Vectors(Surface.vTextureU)));
+			Ar.Logf(TEXT("%sTEXTUREV  %s\r\n"), appSpc(TextIndent + 3), SetFVECTOR(TempStr, &Model->Vectors(Surface.vTextureV)));
+			Ar.Logf(TEXT("%sNORMAL    %s\r\n"), appSpc(TextIndent + 3), SetFVECTOR(TempStr, &Model->Vectors(Surface.vNormal)));
+			Ar.Logf(TEXT("%sPOLYFLAGS=%d\r\n"), appSpc(TextIndent + 3), Surface.PolyFlags);
+			break;
+		}
+	}
+	Ar.Logf(TEXT("%sEnd Surface\r\n"), appSpc(TextIndent));
+	Ar.Logf(TEXT("%sEnd Map\r\n"), appSpc(TextIndent));
+	return TRUE;
+}
+#else
 void ExporterHelper_DumpPackageInners(const FExportObjectInnerContext* Context, UPackage* InPackage, INT TabCount)
 {
 	const TArray<UObject*>* Inners = Context->GetObjectInners(InPackage);
@@ -633,7 +735,26 @@ void ULevelExporterT3D::ExportComponentExtra( const FExportObjectInnerContext* C
 void ULevelExporterT3D::ExportPackageObject(FExportPackageParams& ExpPackageParams){}
 void ULevelExporterT3D::ExportPackageInners(FExportPackageParams& ExpPackageParams){}
 
+#endif
+
 IMPLEMENT_CLASS(ULevelExporterT3D);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UObjectExporterT3D) == 0x70);
+static_assert(sizeof(UPolysExporterT3D) == 0x70);
+static_assert(sizeof(UModelExporterT3D) == 0x70);
+static_assert(sizeof(ULevelExporterT3D) == 0x70);
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassObjectExporterT3D() { return UObjectExporterT3D::StaticClass(); }
+	UClass* StaticClassPolysExporterT3D() { return UPolysExporterT3D::StaticClass(); }
+	UClass* StaticClassModelExporterT3D() { return UModelExporterT3D::StaticClass(); }
+	UClass* StaticClassLevelExporterT3D() { return ULevelExporterT3D::StaticClass(); }
+}
+#endif
+
+#if !UE3_RETAIL_TD
 
 /*------------------------------------------------------------------------------
 	ULevelExporterSTL implementation.
@@ -4365,3 +4486,4 @@ UBOOL UPhysXExporterAsset::ExportBinary( UObject* Object, const TCHAR* Type, FAr
 }
 
 IMPLEMENT_CLASS(UPhysXExporterAsset);
+#endif
