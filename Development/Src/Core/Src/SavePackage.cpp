@@ -2253,6 +2253,18 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 					ImportTagger << Class;
 
+#if UE3_RETAIL_TD
+					if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP )
+					{
+						UComponent* Component = Cast<UComponent>(Obj);
+						if ( Component != NULL && !Component->HasAnyFlags(RF_ClassDefaultObject) )
+						{
+							FName ComponentName = Component->GetInstanceMapName();
+							ImportTagger << ComponentName;
+						}
+					}
+#endif
+
 					UObject* Template = Obj->GetArchetype();
 					if ( Template && Template != Class->GetDefaultObject() )
 					{
@@ -2714,18 +2726,17 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 			{
 				FObjectExport&	Export = Linker->ExportMap(i);
 
-				// if this export corresponds to a UComponent, add the ExportMap index to the component outer's ComponentMap array
-
-				// this is no longer necessary; this was necessary only because components weren't always serialized in cases where they should have been,
-				// due to incorrect logic in AreComponentsIdentical, which was sometimes incorrectly reporting that components were identical to their templates.
-				// so the FObjectExport::ComponentMap was the only place that was actually serializing these components...
-				//
-				// however, we'll leave it in for now as it makes debugging much easier
 				UComponent* TaggedComponent = Cast<UComponent>(Export._Object);
 				if ( TaggedComponent != NULL && !TaggedComponent->HasAnyFlags(RF_ClassDefaultObject) )
 				{
 					PACKAGE_INDEX OuterMapIndex = Linker->ObjectIndices(TaggedComponent->GetOuter()->GetIndex());
 					check(!IS_IMPORT_INDEX(OuterMapIndex));
+#if UE3_RETAIL_TD
+					if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP && OuterMapIndex > ROOTPACKAGE_INDEX )
+					{
+						Linker->ExportMap(OuterMapIndex - 1).ComponentMap.Set(TaggedComponent->GetInstanceMapName(), i);
+					}
+#endif
 				}
 			}
 

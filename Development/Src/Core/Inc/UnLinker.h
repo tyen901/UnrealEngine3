@@ -178,6 +178,11 @@ struct FObjectExport : public FObjectResource
 	 */
 	INT				_iHashNext;
 
+#if UE3_RETAIL_TD
+	/** Template name to zero-based export index of a component owned by this export. */
+	TMap<FName, INT>	ComponentMap;
+#endif
+
 	/**
 	 * Set of flags/ attributes, e.g. including information whether the export was forced into the export 
 	 * table via RF_ForceTagExp.

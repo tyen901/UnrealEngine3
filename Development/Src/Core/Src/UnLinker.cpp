@@ -278,8 +278,12 @@ FArchive& operator<<( FArchive& Ar, FObjectExport& E )
 
 	if( Ar.Ver() < VER_REMOVED_COMPONENT_MAP )
 	{
+#if UE3_RETAIL_TD
+		Ar << E.ComponentMap;
+#else
 		TMap<FName,INT>	LegacyComponentMap;
 		Ar << LegacyComponentMap;
+#endif
 	}
 
 	Ar << E.ExportFlags;

@@ -20,9 +20,13 @@ END_COMMANDLET
 BEGIN_COMMANDLET(SetPackageFlags,Editor)
 END_COMMANDLET
 
+BEGIN_COMMANDLET(PkgInfo,Editor)
+END_COMMANDLET
+
 BEGIN_COMMANDLET(ShowObjectCount,Editor)
 END_COMMANDLET
 
+static_assert(sizeof(UPkgInfoCommandlet) == 0x7c);
 static_assert(sizeof(USetPackageFlagsCommandlet) == 0x7c);
 static_assert(sizeof(UShowObjectCountCommandlet) == 0x7c);
 
@@ -519,6 +523,9 @@ INT UShowObjectCountCommandlet::Main(const FString& Params)
 	return 0;
 }
 
+#include "PackageInfoCommandlet.inl"
+
+IMPLEMENT_CLASS(UPkgInfoCommandlet)
 IMPLEMENT_CLASS(USetPackageFlagsCommandlet)
 IMPLEMENT_CLASS(UShowObjectCountCommandlet)
 IMPLEMENT_CLASS(ULoadPackageCommandlet)
@@ -530,6 +537,7 @@ namespace UE3::RetailEditor
 UClass* StaticClassLoadPackageCommandlet() { return ULoadPackageCommandlet::StaticClass(); }
 UClass* StaticClassListPackagesReferencingCommandlet() { return UListPackagesReferencingCommandlet::StaticClass(); }
 UClass* StaticClassMergePackagesCommandlet() { return UMergePackagesCommandlet::StaticClass(); }
+UClass* StaticClassPkgInfoCommandlet() { return UPkgInfoCommandlet::StaticClass(); }
 UClass* StaticClassSetPackageFlagsCommandlet() { return USetPackageFlagsCommandlet::StaticClass(); }
 UClass* StaticClassShowObjectCountCommandlet() { return UShowObjectCountCommandlet::StaticClass(); }
 }
