@@ -7221,6 +7221,7 @@ UObject* UCameraAnimFactory::FactoryCreateNew(UClass* Class,UObject* InParent,FN
 IMPLEMENT_CLASS(UCameraAnimFactory);
 
 
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(USpeedTreeFactory);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -7322,6 +7323,8 @@ UObject* USpeedTreeFactory::FactoryCreateBinary(UClass* Class,
 #endif
 	return NULL;
 }
+
+#endif
 
 /*------------------------------------------------------------------------------
 	UTemplateMapMetadataFactory implementation.

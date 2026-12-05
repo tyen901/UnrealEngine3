@@ -1012,6 +1012,7 @@ public:
 
 };
 
+#if !UE3_RETAIL_TD
 class USpeedTreeFactory : public UFactory
 {
 	DECLARE_CLASS_INTRINSIC(USpeedTreeFactory, UFactory, 0, UnrealEd)
@@ -1030,6 +1031,8 @@ class USpeedTreeFactory : public UFactory
 		const BYTE* BufferEnd,
 		FFeedbackContext* Warn);
 };
+
+#endif
 
 /** TemplateMapMetadataFactory factory */
 class UTemplateMapMetadataFactory : public UFactory

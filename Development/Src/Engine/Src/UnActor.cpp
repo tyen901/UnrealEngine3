@@ -144,7 +144,10 @@ IMPLEMENT_CLASS(AInfo);
 #if UE3_RETAIL_NATIVE_LOOKUP
 class AInternetInfo : public AInfo
 {
-    DECLARE_CLASS(AInternetInfo,AInfo,CLASS_Transient,Engine)
+    DECLARE_BASE_CLASS(AInternetInfo,AInfo,CLASS_Transient,CASTCLASS_None,Engine)
+    DECLARE_SERIALIZER_AND_DTOR(AInternetInfo)
+    enum {IsIntrinsic=0};
+    DECLARE_INTRINSIC_CONSTRUCTOR(AInternetInfo)
     NO_DEFAULT_CONSTRUCTOR(AInternetInfo)
 };
 

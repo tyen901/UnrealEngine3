@@ -38,7 +38,29 @@ IMPLEMENT_CLASS(USpeedTree);
 void ASpeedTreeActor::CheckForErrors()
 {
 	Super::CheckForErrors();
-#if WITH_SPEEDTREE
+#if UE3_RETAIL_TD
+	if (!SpeedTreeComponent || !SpeedTreeComponent->SpeedTree)
+	{
+		return;
+	}
+
+	const USpeedTree& Tree = *SpeedTreeComponent->SpeedTree;
+	const auto CheckMaterial = [this](UMaterialInterface* Override, UMaterialInterface* Default, const TCHAR* Message)
+	{
+		UMaterial* Material = Override ? Override->GetMaterial() : NULL;
+		if (!Material && Default)
+		{
+			Material = Default->GetMaterial();
+		}
+		if (Material && Material->TwoSided)
+		{
+			GWarn->MapCheck_Add(MCTYPE_WARNING, this, *FString::Printf(Message, *Material->GetPathName()), TEXT(""));
+		}
+	};
+	CheckMaterial(SpeedTreeComponent->BranchMaterial, Tree.BranchMaterial, TEXT("SpeedTree uses two-sided branch material %s"));
+	CheckMaterial(SpeedTreeComponent->LeafMaterial, Tree.LeafMaterial, TEXT("SpeedTree uses two-sided leaf material %s"));
+	CheckMaterial(SpeedTreeComponent->BillboardMaterial, Tree.BillboardMaterial, TEXT("SpeedTree uses two-sided billboard material %s"));
+#elif WITH_SPEEDTREE
 	if (SpeedTreeComponent && SpeedTreeComponent->SpeedTree && SpeedTreeComponent->SpeedTree->IsLegacySpeedTree())
 	{
 		GWarn->MapCheck_Add( MCTYPE_WARNING, this, *FString::Printf( LocalizeSecure( LocalizeUnrealEd( "MapCheck_Message_LegacySpeedTree" ), *GetName(), *SpeedTreeComponent->SpeedTree->GetPathName() ) ), TEXT( "LegacySpeedTree" ) );
@@ -65,6 +87,7 @@ void USpeedTree::StaticConstructor( )
 
 
 
+#if !UE3_RETAIL_TD
 void USpeedTree::BeginDestroy( )
 {
 	Super::BeginDestroy();
@@ -110,6 +133,8 @@ void USpeedTree::PostLoad()
 	}
 #endif
 }
+
+#endif
 
 #if WITH_SPEEDTREE
 FSpeedTreeResourceHelper::FSpeedTreeResourceHelper( USpeedTree* InOwner )
@@ -947,6 +972,7 @@ const SpeedTree::SCollisionObject* FSpeedTreeResourceHelper::GetCollisionPrimiti
 
 #endif // WITH_SPEEDTREE
 
+#if !UE3_RETAIL_TD
 UBOOL USpeedTree::IsInitialized() const
 { 
 #if WITH_SPEEDTREE
@@ -956,6 +982,9 @@ UBOOL USpeedTree::IsInitialized() const
 #endif
 }
 
+#endif
+
+#if WITH_SPEEDTREE
 /** Subset of a FMeshBatch that needs to be saved for speedtrees. */
 struct FSpeedTreeSavedMeshElement
 {
@@ -1024,6 +1053,8 @@ void SerializeSpeedtreeElements(FArchive& Ar, TArray<FMeshBatch>& RenderElements
 		}
 	}
 }
+
+#endif
 
 void USpeedTree::Serialize(FArchive& Ar)
 {
@@ -1199,13 +1230,16 @@ void USpeedTree::Serialize(FArchive& Ar)
 	}
 #endif
 
+#if !UE3_RETAIL_TD
 	// fix up guid if it's not been set
 	if (Ar.Ver() < VER_INTEGRATED_LIGHTMASS)
 	{
 		SetLightingGuid();
 	}
+#endif
 }
 
+#if !UE3_RETAIL_TD
 void USpeedTree::PreEditChange(UProperty* PropertyAboutToChange)
 {
 	Super::PreEditChange(PropertyAboutToChange);
@@ -1217,12 +1251,15 @@ void USpeedTree::PreEditChange(UProperty* PropertyAboutToChange)
 	FlushRenderingCommands();
 }
 
+#endif
+
 void USpeedTree::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
-
+#if UE3_RETAIL_TD
+	FlushRenderingCommands();
+#elif WITH_SPEEDTREE
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
-#if WITH_SPEEDTREE
 	if( PropertyThatChanged )
 	{
 		const FString PropertyName = PropertyThatChanged->GetName();
@@ -1362,11 +1399,13 @@ FString USpeedTree::GetDetailedDescription( INT InIndex )
 
 INT USpeedTree::GetResourceSize()
 {
+#if !UE3_RETAIL_TD
 	if (GExclusiveResourceSizeMode)
 	{
 		return 0;
 	}
-	
+#endif
+
 	FArchiveCountMem CountBytesSize(this);
 	const INT ResourceSize = CountBytesSize.GetNum();
 	return ResourceSize;

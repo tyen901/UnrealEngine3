@@ -5024,6 +5024,12 @@ AUTOGENERATE_FUNCTION(UBrushBuilder,-1,execBeginBrush);
 #ifndef UNREALED_NATIVE_DEFS
 #define UNREALED_NATIVE_DEFS
 
+#if UE3_RETAIL_TD
+#define REGISTER_STOCK_SPEEDTREE_FACTORY
+#else
+#define REGISTER_STOCK_SPEEDTREE_FACTORY USpeedTreeFactory::StaticClass();
+#endif
+
 #define AUTO_INITIALIZE_REGISTRANTS_UNREALED \
 	UActorFactorySelection::StaticClass(); \
 	UAnalyzeContentCommandlet::StaticClass(); \
@@ -5336,7 +5342,7 @@ AUTOGENERATE_FUNCTION(UBrushBuilder,-1,execBeginBrush);
 	USoundSurroundExporterWAV::StaticClass(); \
 	USoundSurroundFactory::StaticClass(); \
 	USoundTTSFactory::StaticClass(); \
-	USpeedTreeFactory::StaticClass(); \
+	REGISTER_STOCK_SPEEDTREE_FACTORY \
 	UStaticMeshExporterFBX::StaticClass(); \
 	UStaticMeshExporterOBJ::StaticClass(); \
 	UStaticMeshFactory::StaticClass(); \

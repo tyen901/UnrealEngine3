@@ -78,11 +78,19 @@ public:
 struct FSpeedTreeStaticLight
 {
     FGuid Guid;
+#if UE3_RETAIL_TD
+	class UShadowMap1D* BranchAndFrondShadowMap;
+	class UShadowMap1D* LeafMeshShadowMap;
+	class UShadowMap1D* LeafCardShadowMap;
+	class UShadowMap1D* BillboardShadowMap;
+#else
     class UShadowMap1D* BranchShadowMap;
     class UShadowMap1D* FrondShadowMap;
     class UShadowMap1D* LeafMeshShadowMap;
     class UShadowMap1D* LeafCardShadowMap;
     class UShadowMap1D* BillboardShadowMap;
+
+#endif
 
     /** Constructors */
     FSpeedTreeStaticLight() {}
@@ -95,6 +103,43 @@ struct FSpeedTreeStaticLight
 class USpeedTreeComponent : public UPrimitiveComponent
 {
 public:
+#if UE3_RETAIL_TD
+	USpeedTreeComponent();
+
+	//## BEGIN PROPS SpeedTreeComponent
+	class USpeedTree* SpeedTree;
+	BITFIELD bUseLeaves:1;
+	BITFIELD bUseBranches:1;
+	BITFIELD bUseFronds:1;
+	BITFIELD bUseBillboards:1;
+	FLOAT LodNearDistance;
+	FLOAT LodFarDistance;
+	FLOAT LodLevelOverride;
+	class UMaterialInterface* BranchMaterial;
+	class UMaterialInterface* FrondMaterial;
+	class UMaterialInterface* LeafMaterial;
+	class UMaterialInterface* BillboardMaterial;
+#if WITH_EDITORONLY_DATA
+	class UTexture2D* SpeedTreeIcon;
+#endif
+	TArrayNoInit<FSpeedTreeStaticLight> StaticLights;
+	FLightMapRef BranchAndFrondLightMap;
+	FLightMapRef LeafMeshLightMap;
+	FLightMapRef LeafCardLightMap;
+	FLightMapRef BillboardLightMap;
+	FMatrix RotationOnlyMatrix;
+	FLOAT WindMatrixOffset;
+	//## END PROPS SpeedTreeComponent
+
+	DECLARE_CLASS(USpeedTreeComponent,UPrimitiveComponent,0,Engine)
+	virtual UBOOL IsValidComponent() const;
+	virtual void Serialize(FArchive& Ar);
+	virtual void PostLoad();
+	virtual void PostEditUndo();
+
+private:
+	void InitLightMapResources();
+#else
     //## BEGIN PROPS SpeedTreeComponent
     class USpeedTree* SpeedTree;
     BITFIELD bUseLeafCards:1;
@@ -193,6 +238,7 @@ public:
 	virtual void PostLoad();
 	virtual	void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PostEditUndo();
+#endif
 };
 
 class USpeedTreeActorFactory : public UActorFactory
@@ -235,6 +281,52 @@ public:
 class USpeedTree : public UObject
 {
 public:
+#if UE3_RETAIL_TD
+	//## BEGIN PROPS SpeedTree
+	class FSpeedTreeResourceHelper* SRH;
+	INT RandomSeed;
+	FLOAT Sink;
+	FLOAT LeafStaticShadowOpacity;
+	class UMaterialInterface* BranchMaterial;
+	class UMaterialInterface* FrondMaterial;
+	class UMaterialInterface* LeafMaterial;
+	class UMaterialInterface* BillboardMaterial;
+	FLOAT MaxBendAngle;
+	FLOAT BranchExponent;
+	FLOAT LeafExponent;
+	FLOAT Response;
+	FLOAT ResponseLimiter;
+	FLOAT Gusting_MinStrength;
+	FLOAT Gusting_MaxStrength;
+	FLOAT Gusting_Frequency;
+	FLOAT Gusting_MinDuration;
+	FLOAT Gusting_MaxDuration;
+	FLOAT BranchHorizontal_LowWindAngle;
+	FLOAT BranchHorizontal_LowWindSpeed;
+	FLOAT BranchHorizontal_HighWindAngle;
+	FLOAT BranchHorizontal_HighWindSpeed;
+	FLOAT BranchVertical_LowWindAngle;
+	FLOAT BranchVertical_LowWindSpeed;
+	FLOAT BranchVertical_HighWindAngle;
+	FLOAT BranchVertical_HighWindSpeed;
+	FLOAT LeafRocking_LowWindAngle;
+	FLOAT LeafRocking_LowWindSpeed;
+	FLOAT LeafRocking_HighWindAngle;
+	FLOAT LeafRocking_HighWindSpeed;
+	FLOAT LeafRustling_LowWindAngle;
+	FLOAT LeafRustling_LowWindSpeed;
+	FLOAT LeafRustling_HighWindAngle;
+	FLOAT LeafRustling_HighWindSpeed;
+	//## END PROPS SpeedTree
+
+	DECLARE_CLASS(USpeedTree,UObject,0,Engine)
+	void StaticConstructor();
+	virtual void Serialize(FArchive& Ar);
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+	virtual INT GetResourceSize();
+	virtual FString GetDesc();
+	virtual FString GetDetailedDescription(INT InIndex);
+#else
     //## BEGIN PROPS SpeedTree
 private:
     BITFIELD bLegacySpeedTree:1;
@@ -290,6 +382,7 @@ public:
 		LightingGuid = appCreateGuid();
 #endif // WITH_EDITORONLY_DATA
 	}
+#endif
 };
 
 #undef DECLARE_CLASS
@@ -299,14 +392,16 @@ public:
 #endif // !INCLUDED_ENGINE_SPEEDTREE_CLASSES
 #endif // !NAMES_ONLY
 
+#if !UE3_RETAIL_TD
 AUTOGENERATE_FUNCTION(USpeedTreeComponent,-1,execSetMaterial);
 AUTOGENERATE_FUNCTION(USpeedTreeComponent,-1,execGetMaterial);
+#endif
 
 #ifndef NAMES_ONLY
 #undef AUTOGENERATE_FUNCTION
 #endif
 
-#ifdef STATIC_LINKING_MOJO
+#if defined(STATIC_LINKING_MOJO) && !UE3_RETAIL_TD
 #ifndef ENGINE_SPEEDTREE_NATIVE_DEFS
 #define ENGINE_SPEEDTREE_NATIVE_DEFS
 
@@ -335,14 +430,20 @@ FNativeFunctionLookup GEngineUSpeedTreeComponentNatives[] =
 VERIFY_CLASS_OFFSET_NODIE(ASpeedTreeActor,SpeedTreeActor,SpeedTreeComponent)
 VERIFY_CLASS_SIZE_NODIE(ASpeedTreeActor)
 VERIFY_CLASS_OFFSET_NODIE(USpeedTreeComponent,SpeedTreeComponent,SpeedTree)
+#if UE3_RETAIL_TD
+VERIFY_CLASS_OFFSET_NODIE(USpeedTreeComponent,SpeedTreeComponent,WindMatrixOffset)
+#else
 VERIFY_CLASS_OFFSET_NODIE(USpeedTreeComponent,SpeedTreeComponent,LightmassSettings)
+#endif
 VERIFY_CLASS_SIZE_NODIE(USpeedTreeComponent)
 VERIFY_CLASS_OFFSET_NODIE(USpeedTreeActorFactory,SpeedTreeActorFactory,SpeedTree)
 VERIFY_CLASS_SIZE_NODIE(USpeedTreeActorFactory)
 VERIFY_CLASS_OFFSET_NODIE(USpeedTreeComponentFactory,SpeedTreeComponentFactory,SpeedTreeComponent)
 VERIFY_CLASS_SIZE_NODIE(USpeedTreeComponentFactory)
 VERIFY_CLASS_OFFSET_NODIE(USpeedTree,SpeedTree,SRH)
-#if WITH_EDITORONLY_DATA
+#if UE3_RETAIL_TD
+VERIFY_CLASS_OFFSET_NODIE(USpeedTree,SpeedTree,LeafRustling_HighWindSpeed)
+#elif WITH_EDITORONLY_DATA
 VERIFY_CLASS_OFFSET_NODIE(USpeedTree,SpeedTree,LightingGuid)
 #else
 VERIFY_CLASS_OFFSET_NODIE(USpeedTree,SpeedTree,WindDirection)

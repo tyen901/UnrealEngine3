@@ -1443,6 +1443,63 @@ void USpeedTreeComponent::InitComponentRBPhys(UBOOL /*bFixed*/)
 
 #endif // #if WITH_SPEEDTREE
 
+#if UE3_RETAIL_TD
+namespace
+{
+	FLOAT GetSpeedTreeWindMatrixOffset()
+	{
+		return FLOAT(appRandRange(0, 2));
+	}
+}
+
+USpeedTreeComponent::USpeedTreeComponent()
+: WindMatrixOffset(GetSpeedTreeWindMatrixOffset())
+{
+}
+
+UBOOL USpeedTreeComponent::IsValidComponent() const
+{
+	return FALSE;
+}
+
+void USpeedTreeComponent::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+	Ar << BranchAndFrondLightMap << LeafCardLightMap << BillboardLightMap << LeafMeshLightMap;
+}
+
+void USpeedTreeComponent::InitLightMapResources()
+{
+	FLightMap* LightMaps[] =
+	{
+		BranchAndFrondLightMap.GetReference(),
+		LeafMeshLightMap.GetReference(),
+		LeafCardLightMap.GetReference(),
+		BillboardLightMap.GetReference()
+	};
+	for (FLightMap* LightMap : LightMaps)
+	{
+		if (LightMap)
+		{
+			LightMap->InitResources();
+		}
+	}
+}
+
+void USpeedTreeComponent::PostLoad()
+{
+	Super::PostLoad();
+	WindMatrixOffset = GetSpeedTreeWindMatrixOffset();
+	InitLightMapResources();
+}
+
+void USpeedTreeComponent::PostEditUndo()
+{
+	InitLightMapResources();
+	Super::PostEditUndo();
+}
+
+#else
 /** Returns the component's material corresponding to MeshType if it is set, otherwise returns the USpeedTree's material. */
 UMaterialInterface* USpeedTreeComponent::GetMaterial(BYTE MeshType) const
 {
@@ -1658,3 +1715,4 @@ void USpeedTreeComponent::PostEditUndo()
 
 	Super::PostEditUndo();
 }
+#endif
