@@ -6,7 +6,12 @@ Description:
 	Visibility and zoining code.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "EnginePrivate.h"
+#include "../Inc/Editor.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "BSPOps.h"
 
 /*-----------------------------------------------------------------------------
@@ -692,8 +697,13 @@ FEditorVisibility::FEditorVisibility( UModel* InModel, INT InExtra )
 //
 FEditorVisibility::~FEditorVisibility()
 {
+	while (FirstPortal)
+	{
+		FPortal* Portal = FirstPortal;
+		FirstPortal = Portal->GlobalNext;
+		Portal->~FPortal();
+	}
 	Mark.Pop();
-	//!!Visibility->~FSymmetricBitArray;
 }
 
 /*-----------------------------------------------------------------------------

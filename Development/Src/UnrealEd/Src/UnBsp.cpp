@@ -1337,7 +1337,6 @@ int UEditorEngine::bspBrushCSG
 	return 1 + FBSPOps::GErrors;
 }
 
-#if !UE3_RETAIL_TD
 /*---------------------------------------------------------------------------------------
    Functions for maintaining linked geometry lists.
 ---------------------------------------------------------------------------------------*/
@@ -1864,4 +1863,3 @@ void UEditorEngine::bspOptGeom( UModel *Model )
 	FBSPOps::bspRefresh(Model,0);
 }
 
-#endif

@@ -118,6 +118,8 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 
 	void bspBuildFPolys(UModel* Model, UBOOL SurfLinks, INT NodeIndex);
 	void bspCleanup(UModel* Model);
+	void bspOptGeom(UModel* Model);
+	void TestVisibility(UModel* Model, INT A, INT B);
 	INT bspNodeToFPoly(UModel* Model, INT NodeIndex, FPoly* Polygon);
 	INT bspBrushCSG(ABrush* Brush, UModel* Model, DWORD PolyFlags, ECsgOper CSGOper,
 		UBOOL bBuildBounds, UBOOL bMergePolys, UBOOL bReplaceNULLMaterialRefs, UBOOL bShowProgressBar=TRUE);
@@ -127,6 +129,7 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 		UBOOL MakeSubclasses, UPackage* LimitOuter = NULL, UBOOL bParseOnly = FALSE);
 	virtual UBOOL SafeExec(const TCHAR* Cmd, FOutputDevice& Ar);
 
+	void ResetTransaction(const TCHAR* Action);
 	INT BeginTransaction(const TCHAR* SessionName);
 	INT EndTransaction();
 	void CancelTransaction(INT Index);
