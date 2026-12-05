@@ -11,7 +11,7 @@ if(NOT DEFINED UE3_DEPENDENCIES_DIR)
 endif()
 
 set(external "${engine_root}/Development/External")
-foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow OpenGL nvtt ufbx ufbx-write nvtesslib)
+foreach(dependency Ogg Vorbis wxWidgets FCollada PNG D3DX EasyHook DirectShow OpenGL KissFFT nvtt ufbx ufbx-write nvtesslib)
     add_subdirectory("${external}/${dependency}" "${dependency}")
 endforeach()
 
@@ -32,7 +32,7 @@ add_library(UE3NvTriStrip STATIC
 target_include_directories(UE3NvTriStrip PUBLIC "${external}/nvTriStrip/Inc")
 
 add_custom_target(UnrealEdDependencies)
-add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess UE3DirectShow)
+add_dependencies(UnrealEdDependencies UE3WxBuild UE3FCollada vorbisfile vorbisenc png_static zlibstatic UnrealEdTinyXML UE3Nvtt UE3NvTriStrip UE3Ufbx UE3UfbxWrite UE3NvTess UE3DirectShow UE3KissFFT)
 get_target_property(wx_libraries UE3WxWidgets INTERFACE_LINK_LIBRARIES)
 get_target_property(wx_dlls UE3WxWidgets UE3_RUNTIME_DLLS)
 get_target_property(d3dx_libraries UE3D3DX INTERFACE_LINK_LIBRARIES)
@@ -41,6 +41,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/includes.txt" CONTENT
 "$<TARGET_PROPERTY:UE3D3DX,INTERFACE_INCLUDE_DIRECTORIES>
 $<TARGET_PROPERTY:UE3EasyHook,INTERFACE_INCLUDE_DIRECTORIES>
 $<TARGET_PROPERTY:UE3DirectShow,INTERFACE_INCLUDE_DIRECTORIES>
+$<TARGET_PROPERTY:UE3KissFFT,INTERFACE_INCLUDE_DIRECTORIES>
 $<JOIN:$<TARGET_PROPERTY:UE3OpenGLHeaders,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3WxWidgets,INTERFACE_INCLUDE_DIRECTORIES>,\n>
 $<JOIN:$<TARGET_PROPERTY:UE3FCollada,INTERFACE_INCLUDE_DIRECTORIES>,\n>
@@ -63,6 +64,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/libraries.txt" CONTENT
 "$<JOIN:${d3dx_libraries},\n>
 $<TARGET_LINKER_FILE:UE3EasyHook>
 $<TARGET_FILE:UE3DirectShow>
+$<TARGET_FILE:UE3KissFFT>
 $<JOIN:${wx_libraries},\n>
 $<TARGET_FILE:UE3FCollada>
 $<TARGET_FILE:LibXml2>

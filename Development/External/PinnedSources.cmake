@@ -19,6 +19,9 @@ function(ue3_for_each_source_pin callback)
     cmake_language(CALL "${callback}" UE3EGLRegistry egl-registry-aa39a34.tar.gz
         "https://codeload.github.com/KhronosGroup/EGL-Registry/tar.gz/aa39a34729e6d20b0b982e279c351976a5c91075"
         30de85cedb5be74632ac283c9a645705016e2779845fc4e15d8bea0dd0ad44c4)
+    cmake_language(CALL "${callback}" UE3KissFFTSource kiss_fft129.zip
+        "https://downloads.sourceforge.net/project/kissfft/kissfft/v1_2_9/kiss_fft129.zip"
+        0f8ff818a65a5407b92a693f8ff62de4a3355a85564408d86a3b158ad9b62c91)
     cmake_language(CALL "${callback}" Ogg libogg-1.3.5.tar.xz
         "https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.xz"
         c4d91be36fc8e54deae7575241e03f4211eb102afb3fc0775fbbc1b740016705 OVERRIDE_FIND_PACKAGE)
