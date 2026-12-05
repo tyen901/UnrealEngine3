@@ -1023,6 +1023,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/FileDialog.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorPackageSave.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorObjectExec.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailEditorExec.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorPlayLevel.cpp"
         "${stock_ue3}/UnrealEd/Src/LevelViewportToolBar.cpp"
         "${stock_ue3}/UnrealEd/Src/Viewports.cpp"
