@@ -8,6 +8,15 @@
 #include "FConfigCacheIni.h"
 #include "FCodec.h"
 
+#if UE3_RETAIL_TD
+static_assert(sizeof(UDownload) == 0xa70);
+static_assert(offsetof(UDownload, Connection) == 0x3c);
+static_assert(offsetof(UDownload, RecvFileAr) == 0x58);
+static_assert(offsetof(UDownload, bDownloadSendsFileSizeInData) == 0xa6c);
+static_assert(sizeof(UChannelDownload) == 0xa74);
+static_assert(offsetof(UChannelDownload, Ch) == 0xa70);
+#endif
+
 BYTE* FCodecBWT::CompressBuffer;
 INT   FCodecBWT::CompressLength;
 
@@ -287,8 +296,17 @@ UChannelDownload::UChannelDownload()
 {
 	// this download types sends filesize
 	bDownloadSendsFileSizeInData = TRUE;
+#if !UE3_RETAIL_TD
+	DownloadParams = TEXT("Enabled");
+#endif
+}
+
+#if UE3_RETAIL_TD
+void UChannelDownload::InitializeIntrinsicPropertyValues()
+{
 	DownloadParams = TEXT("Enabled");
 }
+#endif
 
 void UChannelDownload::Serialize( FArchive& Ar )
 {

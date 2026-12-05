@@ -1170,12 +1170,14 @@ class UPhysicsAsset : public UObject
 {
 public:
     //## BEGIN PROPS PhysicsAsset
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA || UE3_RETAIL_NATIVE_LOOKUP
     class USkeletalMesh* DefaultSkelMesh;
-#endif // WITH_EDITORONLY_DATA
+#endif
     TArrayNoInit<class URB_BodySetup*> BodySetup;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     TMap<FName, INT> BodySetupIndexMap;
     TArrayNoInit<INT> BoundsBodies;
+#endif
     TArrayNoInit<class URB_ConstraintSetup*> ConstraintSetup;
     class UPhysicsAssetInstance* DefaultInstance;
     //## END PROPS PhysicsAsset
@@ -1189,7 +1191,9 @@ public:
     }
     DECLARE_CLASS(UPhysicsAsset,UObject,0,Engine)
 	// UObject interface
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void PostLoad();
+#endif
 
 	/** 
 	 * Returns a one line description of an object for viewing in the thumbnail view of the generic browser

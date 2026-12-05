@@ -16,6 +16,17 @@
 
 IMPLEMENT_CLASS(UPhysXParticleSystem)
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UPhysXParticleSystem) == 0x94);
+static_assert(offsetof(UPhysXParticleSystem, CollisionDistance) == 0x40);
+static_assert(offsetof(UPhysXParticleSystem, ParticleReserve) == 0x88);
+static_assert(offsetof(UPhysXParticleSystem, PSys) == 0x90);
+namespace UE3::RetailEngine
+{
+UClass* StaticClassPhysXParticleSystem() { return UPhysXParticleSystem::StaticClass(); }
+}
+#endif
+
 void UPhysXParticleSystem::FinishDestroy()
 {
 	RemovedFromScene();
@@ -273,6 +284,12 @@ void UPhysXParticleSystem::PostEditChangeProperty(FPropertyChangedEvent& Propert
 	UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
 	if (PropertyThatChanged)
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FName ReserveProperty(TEXT("ParticleReserve"));
+#else
+		const FName ReserveProperty(TEXT("ParticleSpawnReserve"));
+#endif
+		INT& Reserve = GetParticleReserve();
 		// MaxParticles and ParticleSpawnReserve are interdependent
 		// MaxParticles+ParticleSpawnReserve <= 65535
 		// ParticleSpawnReserve <= MaxParticles
@@ -280,14 +297,14 @@ void UPhysXParticleSystem::PostEditChangeProperty(FPropertyChangedEvent& Propert
 		{
 			// PhysX has a total particle buffer size limit of 65535 particles.
 			// The buffers hold MaxParticles+ParticleSpawnReserve particles.
-			MaxParticles = Clamp(MaxParticles, 1, 65535 - ParticleSpawnReserve);
+			MaxParticles = Clamp(MaxParticles, 1, 65535 - Reserve);
 		}
-		else if (PropertyThatChanged->GetFName() == FName(TEXT("ParticleSpawnReserve")))
+		else if (PropertyThatChanged->GetFName() == ReserveProperty)
 		{
 			// PhysX has a total particle buffer size limit of 65535 particles.
 			// The buffers hold MaxParticles+ParticleSpawnReserve particles.
-			ParticleSpawnReserve = Clamp(ParticleSpawnReserve, 0, 65535 - MaxParticles);
-			ParticleSpawnReserve = Clamp(ParticleSpawnReserve, 0, MaxParticles);
+			Reserve = Clamp(Reserve, 0, 65535 - MaxParticles);
+			Reserve = Clamp(Reserve, 0, MaxParticles);
 		}
 
 		// CollisionDistance, PacketSizeMultiplier, KernelRadiusMultiplier, MaxMotionDistance, 
@@ -434,7 +451,7 @@ FPhysXParticleSystem::FPhysXParticleSystem(UPhysXParticleSystem& InParams):
 		return;
 	}
 
-	INT ParticleBufferSize = Params.MaxParticles + Params.ParticleSpawnReserve;
+	INT ParticleBufferSize = Params.MaxParticles + Params.GetParticleReserve();
 	ParticlesSdk = (PhysXParticle*)appMalloc(ParticleBufferSize * sizeof(PhysXParticle));
 	check(ParticlesSdk);
 	ParticlesEx = (PhysXParticleEx*)appMalloc(ParticleBufferSize * sizeof(PhysXParticleEx));
@@ -985,7 +1002,7 @@ void FPhysXParticleSystem::RemoveParticleSet(FPhysXParticleSet* InParticleSet)
 	if(!ParticlesEx)
 		return;
 
-	INT ParticleBufferSize = Params.MaxParticles + Params.ParticleSpawnReserve;
+	INT ParticleBufferSize = Params.MaxParticles + Params.GetParticleReserve();
 	for (INT i = 0; i < ParticleBufferSize; i++)
 	{
 		if (ParticlesEx[i].PSet == InParticleSet)
@@ -1095,8 +1112,8 @@ NxFluidDesc FPhysXParticleSystem::CreateFluidDesc(NxCompartment* Compartment)
 {
 	NxFluidDesc fluidDesc;
 	fluidDesc.setToDefault();
-	fluidDesc.maxParticles = Params.MaxParticles + Params.ParticleSpawnReserve;
-	fluidDesc.numReserveParticles = Params.ParticleSpawnReserve;
+	fluidDesc.maxParticles = Params.MaxParticles + Params.GetParticleReserve();
+	fluidDesc.numReserveParticles = Params.GetParticleReserve();
 	fluidDesc.restParticlesPerMeter = 1.0f/(Params.RestParticleDistance*U2PScale);
 	fluidDesc.restDensity = Params.RestDensity;
 	fluidDesc.kernelRadiusMultiplier = Params.KernelRadiusMultiplier;
@@ -1107,10 +1124,14 @@ NxFluidDesc FPhysXParticleSystem::CreateFluidDesc(NxCompartment* Compartment)
 	fluidDesc.damping = Params.Damping;
 	fluidDesc.restitutionForStaticShapes  = Params.RestitutionWithStaticShapes;
 	fluidDesc.dynamicFrictionForStaticShapes = Params.FrictionWithStaticShapes;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	fluidDesc.staticFrictionForStaticShapes = Params.StaticFrictionWithStaticShapes;
+#endif
 	fluidDesc.restitutionForDynamicShapes = Params.RestitutionWithDynamicShapes;
 	fluidDesc.dynamicFrictionForDynamicShapes = Params.FrictionWithDynamicShapes;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	fluidDesc.staticFrictionForDynamicShapes = Params.StaticFrictionWithDynamicShapes;
+#endif
 	fluidDesc.collisionResponseCoefficient = Params.CollisionResponseCoefficient;
 	fluidDesc.externalAcceleration = U2NPosition(Params.ExternalAcceleration);
 	fluidDesc.packetSizeMultiplier = GetPacketSizeMultiplier(Params.PacketSizeMultiplier);
@@ -1153,8 +1174,10 @@ NxFluidDesc FPhysXParticleSystem::CreateFluidDesc(NxCompartment* Compartment)
 	else
 		fluidDesc.flags &= ~NX_FF_DISABLE_GRAVITY;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Use the user input to create collision group mask
 	fluidDesc.groupsMask = CreateGroupsMask(Params.RBChannel,&Params.RBCollideWithChannels);
+#endif
 
 	fluidDesc.collisionGroup = UNX_GROUP_DEFAULT;
 

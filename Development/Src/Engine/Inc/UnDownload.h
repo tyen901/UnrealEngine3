@@ -53,6 +53,9 @@ class UChannelDownload : public UDownload
 	// Constructors.
 	void StaticConstructor();
 	UChannelDownload();
+#if UE3_RETAIL_TD
+	void InitializeIntrinsicPropertyValues();
+#endif
 
 	// UObject interface.
 	void FinishDestroy();

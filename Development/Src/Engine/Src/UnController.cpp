@@ -3762,6 +3762,46 @@ void AController::SetAnimWeights( const TArray<struct FAnimSlotInfo>& SlotInfos 
 }
 
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UCheatManager) == 0x3c);
+
+FVector UCheatManager::GetFVectorFromString(const FString& InStr)
+{
+	FVector Value(0.f);
+	Parse(*InStr, TEXT("X="), Value.X);
+	Parse(*InStr, TEXT("Y="), Value.Y);
+	Parse(*InStr, TEXT("Z="), Value.Z);
+	return Value;
+}
+
+FRotator UCheatManager::GetFRotatorFromString(const FString& InStr)
+{
+	FRotator Value(0, 0, 0);
+	Parse(*InStr, TEXT("PITCH="), Value.Pitch);
+	Parse(*InStr, TEXT("YAW="), Value.Yaw);
+	Parse(*InStr, TEXT("ROLL="), Value.Roll);
+	return Value;
+}
+
+namespace
+{
+	const Native* FindCheatManagerNative(const TCHAR* Name)
+	{
+		static const FRetailControllerNative Entries[] =
+		{
+			{ TEXT("intUCheatManagerexecGetFRotatorFromString"), static_cast<Native>(&UCheatManager::execGetFRotatorFromString) },
+			{ TEXT("intUCheatManagerexecGetFVectorFromString"), static_cast<Native>(&UCheatManager::execGetFVectorFromString) }
+		};
+		return FindControllerNative(Name, Entries);
+	}
+}
+
+void InitializeRetailCheatManagerRegistrant(INT& Lookup)
+{
+	UCheatManager::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindCheatManagerNative);
+}
+#else
 void UCheatManager::LogPlaySoundCalls( UBOOL bShoudLog )
 {
 	//warnf( TEXT( "LogPlaySoundCalls called with %d"), bShoudLog );
@@ -3775,7 +3815,6 @@ void UCheatManager::LogParticleActivateSystemCalls( UBOOL bShoudLog )
 	GShouldLogAllParticleActivateSystemCalls = bShoudLog;
 }
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UCheatManager::VerifyNavMeshObjects()
 {
 	FNavMeshWorld::VerifyPathObjects();
@@ -3827,12 +3866,12 @@ void UCheatManager::DumpCoverStats()
 {
 	GWorld->DumpCoverStats();
 }
-#endif
 
 void UCheatManager::GetAnalyticsUserId()
 {
 	debugf(TEXT("Analytics UserId is:%s"),*UPlatformInterfaceBase::GetAnalyticEventsInterfaceSingleton()->UserId);
 }
+#endif
 
 #if UE3_RETAIL_TD
 namespace UE3::RetailEngine

@@ -263,7 +263,7 @@ void DelphiInterface::UpdateClassTree()
 	ClassTree.Empty();
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
-		UClass* ParentClass = Cast<UClass>(It->SuperStruct);
+		UClass* ParentClass = It->GetSuperClass();
 		if (ParentClass != NULL)
 		{
 			ClassTree.Add(ParentClass, *It);

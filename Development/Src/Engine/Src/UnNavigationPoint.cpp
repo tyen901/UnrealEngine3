@@ -56,6 +56,35 @@ namespace
 	}
 }
 
+static_assert(sizeof(APortalMarker) == 0x318);
+static_assert(sizeof(ATeleporter) == 0x33c);
+
+
+static const Native* FindPortalMarkerNative(const TCHAR* Name)
+{
+	static const Native Callback = static_cast<Native>(&ANavigationPoint::execCanTeleport);
+	return appStrcmp(Name, TEXT("intAPortalMarkerexecCanTeleport")) == 0 ? &Callback : NULL;
+}
+
+void InitializeRetailPortalMarkerRegistrant(INT& Lookup)
+{
+	APortalMarker::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPortalMarkerNative);
+}
+
+
+static const Native* FindTeleporterNative(const TCHAR* Name)
+{
+	static const Native Callback = static_cast<Native>(&ANavigationPoint::execCanTeleport);
+	return appStrcmp(Name, TEXT("intATeleporterexecCanTeleport")) == 0 ? &Callback : NULL;
+}
+
+void InitializeRetailTeleporterRegistrant(INT& Lookup)
+{
+	ATeleporter::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindTeleporterNative);
+}
+
 void InitializeRetailNavigationPointRegistrant(INT& Lookup)
 {
 	ANavigationPoint::StaticClass();

@@ -11,6 +11,20 @@
 
 IMPLEMENT_CLASS(UPhysicsAsset);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(UPhysicsAsset) == 0x5c);
+static_assert(offsetof(UPhysicsAsset, BodySetup) == 0x40);
+static_assert(offsetof(UPhysicsAsset, ConstraintSetup) == 0x4c);
+static_assert(offsetof(UPhysicsAsset, DefaultInstance) == 0x58);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassPhysicsAsset() { return UPhysicsAsset::StaticClass(); }
+}
+
+#include "UnPhysAssetDescription.inl"
+#endif
+
 IMPLEMENT_CLASS(UPhysicsAssetInstance);
 IMPLEMENT_CLASS(URB_BodyInstance);
 
@@ -300,8 +314,12 @@ FBox UPhysicsAsset::CalcAABB(USkeletalMeshComponent* SkelComp)
 
 	if( Scale3D.IsUniform() )
 	{
+#if UE3_RETAIL_NATIVE_LOOKUP
+		for (INT Index = 0; Index < BodySetup.Num(); ++Index)
+		{
+			URB_BodySetup* bs = BodySetup(Index);
+#else
 		TArray<INT>* BodyIndexRefs = NULL;
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		TArray<INT> AllBodies;
 		// If we want to consider all bodies, make array with all body indices in
 		if(SkelComp->bConsiderAllBodiesForBounds)
@@ -315,7 +333,6 @@ FBox UPhysicsAsset::CalcAABB(USkeletalMeshComponent* SkelComp)
 		}
 		// Otherwise, use the cached shortlist of bodies to consider
 		else
-#endif
 		{
 			BodyIndexRefs = &BoundsBodies;
 		}
@@ -334,6 +351,7 @@ FBox UPhysicsAsset::CalcAABB(USkeletalMeshComponent* SkelComp)
 				CONSOLE_PREFETCH( BodySetup(NextIndex) );
 				CONSOLE_PREFETCH_NEXT_CACHE_LINE( BodySetup(NextIndex) );
 			}
+#endif
 
 			INT BoneIndex = SkelComp->MatchRefBone(bs->BoneName);
 			if(BoneIndex != INDEX_NONE)
@@ -386,12 +404,22 @@ INT UPhysicsAsset::FindBodyIndex(FName bodyName)
 {
 	check( BodySetup.Num() == DefaultInstance->Bodies.Num() );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	for (INT Index = 0; Index < BodySetup.Num(); ++Index)
+	{
+		if (BodySetup(Index)->BoneName == bodyName)
+		{
+			return Index;
+		}
+	}
+#else
 	INT * IdxData = BodySetupIndexMap.Find(bodyName);
 	if (IdxData)
 	{
 		return *IdxData;
 	}
-	
+#endif
+
 	return INDEX_NONE;
 }
 
@@ -445,8 +473,10 @@ void UPhysicsAsset::UpdateBodyIndices()
 		DefaultInstance->Bodies(i)->BodyIndex = i;
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Also update list of bounds bodies
 	UpdateBoundsBodiesArray();
+#endif
 }
 
 

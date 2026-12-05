@@ -6,6 +6,7 @@
 #include "UISequence.h"
 
 #if UE3_RETAIL_TD
+#include "UnCoreNative.h"
 static_assert(sizeof(UUIComponent) == 0x48);
 static_assert(sizeof(UUIComp_Event) == 0x68);
 static_assert(offsetof(UUIComp_Event, EventContainer) == 0x54);
@@ -476,6 +477,29 @@ void UUIComp_Event::execUnregisterInputEvents(FFrame& Stack, RESULT_DECL)
 	P_GET_INT(PlayerIndex);
 	P_FINISH;
 	UnregisterInputEvents(InputEventOwner, PlayerIndex);
+}
+
+
+static const Native* FindUIComp_EventNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+		{ TEXT("intUUIComp_EventexecUnregisterInputEvents"), static_cast<Native>(&UUIComp_Event::execUnregisterInputEvents) },
+		{ TEXT("intUUIComp_EventexecRegisterInputEvents"), static_cast<Native>(&UUIComp_Event::execRegisterInputEvents) }
+	};
+	for (const auto& Binding : Bindings)
+	{
+		if (appStrcmp(Name, Binding.Name) == 0)
+		{
+			return &Binding.Callback;
+		}
+	}
+	return NULL;
+}
+
+void InitializeRetailUIComp_EventRegistrant(INT& Lookup)
+{
+	UUIComp_Event::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIComp_EventNative);
 }
 
 namespace UE3::RetailEngine

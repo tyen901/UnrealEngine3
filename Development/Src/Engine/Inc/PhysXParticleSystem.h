@@ -100,7 +100,7 @@ public:
 		PhysXParticleEx& ParticleEx = ParticlesEx[Id];
 		check(ParticleEx.Index != 0xffff);
 
-		check(NumParticleFlagUpdates < Params.MaxParticles + Params.ParticleSpawnReserve);
+		check(NumParticleFlagUpdates < Params.MaxParticles + Params.GetParticleReserve());
 		PhysXParticleFlagUpdate& ParticleUpdate = ParticleFlagUpdates[NumParticleFlagUpdates++];
 		ParticleUpdate.Id = Id;
 		ParticleUpdate.Flags = NX_FP_DELETE;

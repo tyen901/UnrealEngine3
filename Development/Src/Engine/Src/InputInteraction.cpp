@@ -1532,6 +1532,19 @@ namespace
 	}
 }
 
+
+static const Native* FindUIInputConfigurationNative(const TCHAR* Name)
+{
+	static const Native Callback = static_cast<Native>(&UUIInputConfiguration::execLoadInputAliasClasses);
+	return appStrcmp(Name, TEXT("intUUIInputConfigurationexecLoadInputAliasClasses")) == 0 ? &Callback : NULL;
+}
+
+void InitializeRetailUIInputConfigurationRegistrant(INT& Lookup)
+{
+	UUIInputConfiguration::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindUIInputConfigurationNative);
+}
+
 void InitializeRetailUIInteractionRegistrant(INT& Lookup)
 {
 	UUIInteraction::StaticClass();

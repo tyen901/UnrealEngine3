@@ -14400,71 +14400,19 @@ public:
 class UCheatManager : public UObject
 {
 public:
-    //## BEGIN PROPS CheatManager
-    FStringNoInit ViewingFrom;
-    FStringNoInit OwnCamera;
-    //## END PROPS CheatManager
-
-    virtual void LogPlaySoundCalls(UBOOL bShouldLog);
-    virtual void LogParticleActivateSystemCalls(UBOOL bShouldLog);
-    virtual void VerifyNavMeshObjects();
-    virtual void DrawUnsupportingEdges(const FString& PawnClassName);
-    virtual void PrintAllPathObjectEdges();
-    virtual void PrintNavMeshObstacles();
-    virtual void VerifyNavMeshCoverRefs();
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual void DumpCoverStats();
-#endif
-    virtual void GetAnalyticsUserId();
-    DECLARE_FUNCTION(execLogPlaySoundCalls)
+    virtual FVector GetFVectorFromString(const FString& InStr);
+    virtual FRotator GetFRotatorFromString(const FString& InStr);
+    DECLARE_FUNCTION(execGetFVectorFromString)
     {
-        P_GET_UBOOL(bShouldLog);
+        P_GET_STR(InStr);
         P_FINISH;
-        this->LogPlaySoundCalls(bShouldLog);
+        *(FVector*)Result = GetFVectorFromString(InStr);
     }
-    DECLARE_FUNCTION(execLogParticleActivateSystemCalls)
+    DECLARE_FUNCTION(execGetFRotatorFromString)
     {
-        P_GET_UBOOL(bShouldLog);
+        P_GET_STR(InStr);
         P_FINISH;
-        this->LogParticleActivateSystemCalls(bShouldLog);
-    }
-    DECLARE_FUNCTION(execVerifyNavMeshObjects)
-    {
-        P_FINISH;
-        this->VerifyNavMeshObjects();
-    }
-    DECLARE_FUNCTION(execDrawUnsupportingEdges)
-    {
-        P_GET_STR(PawnClassName);
-        P_FINISH;
-        this->DrawUnsupportingEdges(PawnClassName);
-    }
-    DECLARE_FUNCTION(execPrintAllPathObjectEdges)
-    {
-        P_FINISH;
-        this->PrintAllPathObjectEdges();
-    }
-    DECLARE_FUNCTION(execPrintNavMeshObstacles)
-    {
-        P_FINISH;
-        this->PrintNavMeshObstacles();
-    }
-    DECLARE_FUNCTION(execVerifyNavMeshCoverRefs)
-    {
-        P_FINISH;
-        this->VerifyNavMeshCoverRefs();
-    }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execDumpCoverStats)
-    {
-        P_FINISH;
-        this->DumpCoverStats();
-    }
-#endif
-    DECLARE_FUNCTION(execGetAnalyticsUserId)
-    {
-        P_FINISH;
-        this->GetAnalyticsUserId();
+        *(FRotator*)Result = GetFRotatorFromString(InStr);
     }
     DECLARE_CLASS(UCheatManager,UObject,0,Engine)
     DECLARE_WITHIN(APlayerController)
@@ -21385,17 +21333,8 @@ AUTOGENERATE_FUNCTION(UCanvas,-1,execStrLen);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawMaterialTileClipped);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawMaterialTile);
 AUTOGENERATE_FUNCTION(UCanvas,-1,execDrawTile);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execGetAnalyticsUserId);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execDumpCoverStats);
-#endif
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execVerifyNavMeshCoverRefs);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execPrintNavMeshObstacles);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execPrintAllPathObjectEdges);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execDrawUnsupportingEdges);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execVerifyNavMeshObjects);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execLogParticleActivateSystemCalls);
-AUTOGENERATE_FUNCTION(UCheatManager,-1,execLogPlaySoundCalls);
+AUTOGENERATE_FUNCTION(UCheatManager,-1,execGetFRotatorFromString);
+AUTOGENERATE_FUNCTION(UCheatManager,-1,execGetFVectorFromString);
 AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execDeserializeObject);
 AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execSerializeObject);
 AUTOGENERATE_FUNCTION(UFaceFXAsset,-1,execUnmountFaceFXAnimSet);
@@ -22464,19 +22403,10 @@ FNativeFunctionLookup GEngineUCanvasNatives[] =
 	{NULL, NULL}
 };
 
-FNativeFunctionLookup GEngineUCheatManagerNatives[] = 
-{ 
-	MAP_NATIVE(UCheatManager, execGetAnalyticsUserId)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(UCheatManager, execDumpCoverStats)
-#endif
-	MAP_NATIVE(UCheatManager, execVerifyNavMeshCoverRefs)
-	MAP_NATIVE(UCheatManager, execPrintNavMeshObstacles)
-	MAP_NATIVE(UCheatManager, execPrintAllPathObjectEdges)
-	MAP_NATIVE(UCheatManager, execDrawUnsupportingEdges)
-	MAP_NATIVE(UCheatManager, execVerifyNavMeshObjects)
-	MAP_NATIVE(UCheatManager, execLogParticleActivateSystemCalls)
-	MAP_NATIVE(UCheatManager, execLogPlaySoundCalls)
+FNativeFunctionLookup GEngineUCheatManagerNatives[] =
+{
+	MAP_NATIVE(UCheatManager, execGetFRotatorFromString)
+	MAP_NATIVE(UCheatManager, execGetFVectorFromString)
 	{NULL, NULL}
 };
 
@@ -23315,8 +23245,6 @@ VERIFY_CLASS_SIZE_NODIE(UKismetBookMark)
 VERIFY_CLASS_OFFSET_NODIE(UCanvas,Canvas,Font)
 VERIFY_CLASS_OFFSET_NODIE(UCanvas,Canvas,DefaultTexture)
 VERIFY_CLASS_SIZE_NODIE(UCanvas)
-VERIFY_CLASS_OFFSET_NODIE(UCheatManager,CheatManager,ViewingFrom)
-VERIFY_CLASS_OFFSET_NODIE(UCheatManager,CheatManager,OwnCamera)
 VERIFY_CLASS_SIZE_NODIE(UCheatManager)
 VERIFY_CLASS_OFFSET_NODIE(UClipPadEntry,ClipPadEntry,Title)
 VERIFY_CLASS_OFFSET_NODIE(UClipPadEntry,ClipPadEntry,Text)

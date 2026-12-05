@@ -979,8 +979,6 @@ const Native* FindToggleButtonNative(const TCHAR* Name)
 }
 }
 
-namespace UE3::RetailEngine
-{
 void InitializeRetailUICheckboxRegistrant(INT& Lookup)
 {
 	UUICheckbox::StaticClass();
@@ -999,6 +997,8 @@ void InitializeRetailUIToggleButtonRegistrant(INT& Lookup)
 	RegisterRetailNativeLookupProvider(Lookup, FindToggleButtonNative);
 }
 
+namespace UE3::RetailEngine
+{
 UClass* StaticClassUIComp_DrawCaption()
 {
 	return UUIComp_DrawCaption::StaticClass();

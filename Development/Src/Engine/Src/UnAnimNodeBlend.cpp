@@ -3,8 +3,270 @@
 #include "UnAnimTree.h"
 
 IMPLEMENT_CLASS(UAnimNodeBlend);
+IMPLEMENT_CLASS(UAnimNodeBlendMultiBone);
 IMPLEMENT_CLASS(UAnimNodeCrossfader);
 IMPLEMENT_CLASS(UAnimNodePlayCustomAnim);
+
+///////////////////////
+// UAnimNodeBlendMultiBone
+//////////////////////////
+
+/** @see UAnimNode::InitAnim */
+void UAnimNodeBlendMultiBone::InitAnim( USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent )
+{
+	START_INITANIM_TIMER
+	{
+		EXCLUDE_PARENT_TIME
+		Super::InitAnim(meshComp, Parent);
+	}
+
+	for( INT Idx = 0; Idx < BlendTargetList.Num(); Idx++ )
+	{
+		if( BlendTargetList(Idx).InitTargetStartBone != NAME_None )
+		{
+			SetTargetStartBone( Idx, BlendTargetList(Idx).InitTargetStartBone, BlendTargetList(Idx).InitPerBoneIncrease );
+		}
+	}
+}
+
+void UAnimNodeBlendMultiBone::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	for( INT Idx = 0; Idx < BlendTargetList.Num(); Idx++ )
+	{
+		UProperty* PropertyThatChanged = PropertyChangedEvent.Property;
+		if( PropertyThatChanged && 
+			(PropertyThatChanged->GetFName() == FName(TEXT("InitTargetStartBone")) || 
+			 PropertyThatChanged->GetFName() == FName(TEXT("InitPerBoneIncrease"))) )
+		{
+			SetTargetStartBone( Idx, BlendTargetList(Idx).InitTargetStartBone, BlendTargetList(Idx).InitPerBoneIncrease );
+		}
+	}
+
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+
+/**
+ * Utility for creating the Child2PerBoneWeight array. Walks down the heirarchy increasing the weight by PerBoneIncrease each step.
+ * The per-bone weight is multiplied by the overall blend weight to calculate how much animation data to pull from each child.
+ * 
+ * @param StartBoneName Start blending in animation from Children(1) (ie second child) from this bone down.
+ * @param PerBoneIncrease Amount to increase bone weight by for each bone down heirarchy.
+ */
+void UAnimNodeBlendMultiBone::SetTargetStartBone( INT TargetIdx, FName StartBoneName, FLOAT PerBoneIncrease )
+{
+	FChildBoneBlendInfo& Info = BlendTargetList(TargetIdx);
+
+	if( !SkelComponent || 
+		(Info.OldStartBone	  == StartBoneName && 
+		 Info.OldBoneIncrease == PerBoneIncrease &&
+		 Info.TargetRequiredBones.Num() > 0 &&
+		 SourceRequiredBones.Num() > 0) )
+	{
+		return;
+	}
+
+	Info.OldBoneIncrease		= PerBoneIncrease;
+	Info.InitPerBoneIncrease	= PerBoneIncrease;
+	Info.OldStartBone			= StartBoneName;
+	Info.InitTargetStartBone	= StartBoneName;
+
+	if( StartBoneName == NAME_None )
+	{
+		Info.TargetPerBoneWeight.Empty();
+	}
+	else
+	{
+		INT StartBoneIndex = SkelComponent->MatchRefBone( StartBoneName );
+		if( StartBoneIndex == INDEX_NONE )
+		{
+			debugf( TEXT("UAnimNodeBlendPerBone::SetTargetStartBone : StartBoneName (%s) not found."), *StartBoneName.ToString() );
+			return;
+		}
+
+		TArray<FMeshBone>& RefSkel = SkelComponent->SkeletalMesh->RefSkeleton;
+		Info.TargetRequiredBones.Empty();
+		Info.TargetPerBoneWeight.Empty();
+		Info.TargetPerBoneWeight.AddZeroed( RefSkel.Num() );
+		SourceRequiredBones.Empty();
+
+		check(PerBoneIncrease >= 0.0f && PerBoneIncrease <= 1.0f); // rather aggressive...
+
+		// Allocate bone weights by walking heirarchy, increasing bone weight for bones below the start bone.
+		Info.TargetPerBoneWeight(StartBoneIndex) = PerBoneIncrease;
+		for( INT i = 0; i < Info.TargetPerBoneWeight.Num(); i++ )
+		{
+			if( i != StartBoneIndex )
+			{
+				FLOAT ParentWeight = Info.TargetPerBoneWeight( RefSkel(i).ParentIndex );
+				FLOAT BoneWeight   = (ParentWeight == 0.0f) ? 0.0f : Min( ParentWeight + PerBoneIncrease, 1.0f );
+
+				Info.TargetPerBoneWeight(i) = BoneWeight;
+			}
+
+			if( Info.TargetPerBoneWeight(i) > ZERO_ANIMWEIGHT_THRESH )
+			{
+				Info.TargetRequiredBones.AddItem(i);
+			}
+			else if( Info.TargetPerBoneWeight(i) <=(1.f - ZERO_ANIMWEIGHT_THRESH) )
+			{
+				SourceRequiredBones.AddItem( i );
+			}
+		}
+	}
+}
+
+void UAnimNodeBlendMultiBone::execSetTargetStartBone( FFrame& Stack, RESULT_DECL )
+{
+	P_GET_INT(TargetIdx);
+	P_GET_NAME(StartBoneName);
+	P_GET_FLOAT_OPTX(PerBoneIncrease, 1.0f);
+	P_FINISH;
+	
+	SetTargetStartBone( TargetIdx, StartBoneName, PerBoneIncrease );
+}
+
+
+/** @see UAnimNode::GetBoneAtoms. */
+void UAnimNodeBlendMultiBone::GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys)
+{
+	START_GETBONEATOM_TIMER
+
+	if( GetCachedResults(Atoms, RootMotionDelta, bHasRootMotion, CurveKeys, DesiredBones.Num()) )
+	{
+		return;
+	}
+
+	// Handle case of a blend with no children.
+	if( Children.Num() == 0 )
+	{
+		RootMotionDelta = FBoneAtom::Identity;
+		bHasRootMotion	= 0;
+		FillWithRefPose(Atoms, DesiredBones, SkelComponent->SkeletalMesh->RefSkeleton);
+		return;
+	}
+
+	INT NumAtoms = SkelComponent->SkeletalMesh->RefSkeleton.Num();
+	check( NumAtoms == Atoms.Num() );
+
+	// Find index of the last child with a non-zero weight.
+	INT LastChildIndex = INDEX_NONE;
+	for(INT i=0; i<Children.Num(); i++)
+	{
+		if( Children(i).Weight > ZERO_ANIMWEIGHT_THRESH )
+		{
+			LastChildIndex = i;
+		}
+	}
+	check(LastChildIndex != INDEX_NONE);
+
+	// We don't allocate this array until we need it.
+	FBoneAtomArray ChildAtoms;
+	if( LastChildIndex == 0 )
+	{
+		if( Children(0).Anim )
+		{
+			EXCLUDE_CHILD_TIME
+			Children(0).Anim->GetBoneAtoms(Atoms, DesiredBones, RootMotionDelta, bHasRootMotion, CurveKeys);
+		}
+		else
+		{
+			RootMotionDelta.SetIdentity();
+			bHasRootMotion	= 0;
+			FillWithRefPose(Atoms, DesiredBones, SkelComponent->SkeletalMesh->RefSkeleton);
+		}
+
+		// We're acting as a pass-through, no need to cache results.
+		return;
+	}
+
+	TArray<INT>	ChildrenHasRootMotion;
+	ChildrenHasRootMotion.Empty(Children.Num());
+	ChildrenHasRootMotion.AddZeroed(Children.Num());
+	FBoneAtomArray ChildrenRootMotion;
+	ChildrenRootMotion.Empty(Children.Num());
+	ChildrenRootMotion.AddZeroed(Children.Num());
+	for( INT j = 0; j < DesiredBones.Num(); j++ )
+	{
+		ScalarRegister VAccWeight(ScalarZero);
+
+		UBOOL bNoChildrenYet = TRUE;
+		
+		// Iterate over each child getting its atoms, scaling them and adding them to output (Atoms array)
+		for( INT i = LastChildIndex; i >= 0; i-- )
+		{
+			if( Children(i).Weight > ZERO_ANIMWEIGHT_THRESH )
+			{
+				INT BoneIndex = DesiredBones(j);
+				ScalarRegister VBoneWeight;
+				ScalarRegister VChildWeight(Children(i).Weight);
+				if( i > 0 )
+				{
+					VBoneWeight	= VChildWeight * ScalarRegister(BlendTargetList(i).TargetPerBoneWeight(BoneIndex));
+				}
+				else
+				{
+					VBoneWeight = ScalarOne - VAccWeight;
+				}
+
+				// Do need to request atoms, so allocate array here.
+				if( ChildAtoms.Num() == 0 )
+				{
+					ChildAtoms.Add(NumAtoms);
+				}
+
+				// Get bone atoms from child node (if no child - use ref pose).
+				if( Children(i).Anim )
+				{
+					EXCLUDE_CHILD_TIME
+					Children(i).Anim->GetBoneAtoms(ChildAtoms, DesiredBones, ChildrenRootMotion(i), ChildrenHasRootMotion(i), CurveKeys);
+
+					bHasRootMotion = bHasRootMotion || ChildrenHasRootMotion(i);
+
+					if( bNoChildrenYet )
+					{
+						RootMotionDelta = ChildrenRootMotion(i) * VChildWeight;
+					}
+					else
+					{
+						RootMotionDelta += ChildrenRootMotion(i) * VChildWeight;
+					}
+				}
+				else
+				{
+					FillWithRefPose(ChildAtoms, DesiredBones, SkelComponent->SkeletalMesh->RefSkeleton);
+				}
+
+
+				// We just write the first childrens atoms into the output array. Avoids zero-ing it out.
+				if( bNoChildrenYet )
+				{
+					Atoms(BoneIndex) = ChildAtoms(BoneIndex) * VBoneWeight;
+				}
+				else
+				{
+					Atoms(BoneIndex).AccumulateWithShortestRotation(ChildAtoms(BoneIndex), VBoneWeight);
+				}
+
+				// If last child - normalize the rotation quaternion now.
+				if( i == 0 )
+				{
+					Atoms(BoneIndex).NormalizeRotation();
+				}
+
+				if( i > 0 )
+				{
+					VAccWeight = VAccWeight + VBoneWeight;
+				}
+				
+				bNoChildrenYet = FALSE;
+			}
+		}
+	}
+
+	SaveCachedResults(Atoms, RootMotionDelta, bHasRootMotion, CurveKeys, DesiredBones.Num());
+}
+
 
 void UAnimNode::OnPaste()
 {
@@ -472,6 +734,17 @@ const Native* FindAnimNodeBlendNative(const TCHAR* Name)
     return FindBlendBinding(Name, Bindings);
 }
 
+static_assert(sizeof(FChildBoneBlendInfo) == 0x30);
+static_assert(sizeof(UAnimNodeBlendMultiBone) == 0xe4);
+
+const Native* FindAnimNodeBlendMultiBoneNative(const TCHAR* Name)
+{
+    static const FBlendBinding Bindings[] = {
+        { TEXT("intUAnimNodeBlendMultiBoneexecSetTargetStartBone"), static_cast<Native>(&UAnimNodeBlendMultiBone::execSetTargetStartBone) },
+    };
+    return FindBlendBinding(Name, Bindings);
+}
+
 const Native* FindAnimNodeCrossfaderNative(const TCHAR* Name)
 {
     static const FBlendBinding Bindings[] = {
@@ -498,6 +771,12 @@ void InitializeRetailAnimNodeBlendRegistrant(INT& Lookup)
 {
     UAnimNodeBlend::StaticClass();
     RegisterRetailNativeLookupProvider(Lookup, FindAnimNodeBlendNative);
+}
+
+void InitializeRetailAnimNodeBlendMultiBoneRegistrant(INT& Lookup)
+{
+    UAnimNodeBlendMultiBone::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindAnimNodeBlendMultiBoneNative);
 }
 
 void InitializeRetailAnimNodeCrossfaderRegistrant(INT& Lookup)

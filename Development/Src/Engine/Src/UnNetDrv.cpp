@@ -5,6 +5,7 @@
 
 #include "EnginePrivate.h"
 #include "UnNet.h"
+#include "DemoRecording.h"
 
 void UWorld::TickNetClient(FLOAT DeltaSeconds)
 {
@@ -773,8 +774,10 @@ void UNetDriver::TickDispatch( FLOAT DeltaTime )
 	// Get new time.
 	Time += DeltaTime;
 
+#if !UE3_RETAIL_TD
 	// Checks for standby cheats if enabled
 	UpdateStandbyCheatStatus();
+#endif
 
 	// Delete any straggler connections.
 	if( !ServerConnection )
@@ -789,6 +792,7 @@ void UNetDriver::TickDispatch( FLOAT DeltaTime )
 	}
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Updates the standby cheat information triggering/removing the cheat dialog as needed
  */
@@ -862,6 +866,7 @@ void UNetDriver::UpdateStandbyCheatStatus(void)
 		}
 	}
 }
+#endif
 
 void UNetDriver::Serialize( FArchive& Ar )
 {
@@ -1396,3 +1401,5 @@ UBOOL FPacketSimulationSettings::ParseSettings(const TCHAR* Cmd)
 #if UE3_RETAIL_TD
 #include "UnNetworkRelevance.inl"
 #endif
+
+#include "UnNetworkReplication.inl"

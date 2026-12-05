@@ -7420,6 +7420,36 @@ class UPhysXParticleSystem : public UObject
 {
 public:
     //## BEGIN PROPS PhysXParticleSystem
+#if UE3_RETAIL_NATIVE_LOOKUP
+    INT MaxParticles;
+    FLOAT CollisionDistance;
+    FLOAT RestitutionWithStaticShapes;
+    FLOAT RestitutionWithDynamicShapes;
+    FLOAT FrictionWithStaticShapes;
+    FLOAT FrictionWithDynamicShapes;
+    BITFIELD bDynamicCollision:1;
+    BITFIELD bDisableGravity:1;
+    BITFIELD bStaticCollision:1;
+    BITFIELD bTwoWayCollision:1;
+    BITFIELD bDestroy:1;
+    BITFIELD bSyncFailed:1;
+    BITFIELD bIsInGame:1;
+    FLOAT MaxMotionDistance;
+    FLOAT Damping;
+    FVector ExternalAcceleration;
+    BYTE SimulationMethod;
+    BYTE PacketSizeMultiplier;
+    SCRIPT_ALIGN;
+    FLOAT RestParticleDistance;
+    FLOAT RestDensity;
+    FLOAT KernelRadiusMultiplier;
+    FLOAT Stiffness;
+    FLOAT Viscosity;
+    FLOAT CollisionResponseCoefficient;
+    INT ParticleReserve;
+    class FRBPhysScene* CascadeScene;
+    class FPhysXParticleSystem* PSys;
+#else
     INT MaxParticles;
     INT ParticleSpawnReserve;
     BYTE RBChannel;
@@ -7452,9 +7482,18 @@ public:
     FLOAT CollisionResponseCoefficient;
     class FRBPhysScene* CascadeScene;
     class FPhysXParticleSystem* PSys;
+#endif
     //## END PROPS PhysXParticleSystem
 
     DECLARE_CLASS(UPhysXParticleSystem,UObject,0,Engine)
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+    INT& GetParticleReserve() { return ParticleReserve; }
+    INT GetParticleReserve() const { return ParticleReserve; }
+#else
+    INT& GetParticleReserve() { return ParticleSpawnReserve; }
+    INT GetParticleReserve() const { return ParticleSpawnReserve; }
+#endif
     virtual void FinishDestroy();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void PreEditChange(UProperty* PropertyAboutToChange);

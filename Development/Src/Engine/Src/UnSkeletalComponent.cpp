@@ -3889,7 +3889,11 @@ void USkeletalMeshComponent::UpdateBounds()
 		if(GShouldLogOutAFrameOfPhysAssetBoundsUpdate)
 		{
 			const DOUBLE Time = appSeconds() - Start;
-			INT NumConsiderForBounds = PhysicsAsset->BoundsBodies.Num();		
+#if UE3_RETAIL_NATIVE_LOOKUP
+			const INT NumConsiderForBounds = PhysicsAsset->BodySetup.Num();
+#else
+			INT NumConsiderForBounds = PhysicsAsset->BoundsBodies.Num();
+#endif
 			debugf(TEXT("PA_BOUNDS: %s %s %s %f ms  Bodies: %u  NumConsiderForBounds: %u"), *GetPathName(), *GetDetailedInfo(), *PhysicsAsset->GetName(), Time * 1000.f, PhysicsAsset->BodySetup.Num(), NumConsiderForBounds);
 		}
 #endif // !FINAL_RELEASE
