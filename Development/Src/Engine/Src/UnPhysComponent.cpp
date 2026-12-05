@@ -6543,18 +6543,25 @@ void URB_Handle::GrabComponent(UPrimitiveComponent* InComponent, FName InBoneNam
 		PosJointDesc.xMotion = NX_D6JOINT_MOTION_FREE;
 		PosJointDesc.yMotion = NX_D6JOINT_MOTION_FREE;
 		PosJointDesc.zMotion = NX_D6JOINT_MOTION_FREE;
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FVector AxisStiffness(LinearStiffness);
+		const FVector AxisDamping(LinearDamping);
+#else
+		const FVector AxisStiffness = LinearStiffnessScale3D * LinearStiffness;
+		const FVector AxisDamping = LinearDampingScale3D * LinearDamping;
+#endif
 		PosJointDesc.xDrive.driveType = NX_D6JOINT_DRIVE_POSITION;
 		PosJointDesc.xDrive.forceLimit = FLT_MAX;
-		PosJointDesc.xDrive.spring = LinearStiffness * LinearStiffnessScale3D.X;
-		PosJointDesc.xDrive.damping = LinearDamping * LinearDampingScale3D.X;
+		PosJointDesc.xDrive.spring = AxisStiffness.X;
+		PosJointDesc.xDrive.damping = AxisDamping.X;
 		PosJointDesc.yDrive.driveType = NX_D6JOINT_DRIVE_POSITION;
 		PosJointDesc.yDrive.forceLimit = FLT_MAX;
-		PosJointDesc.yDrive.spring = LinearStiffness * LinearStiffnessScale3D.Y;
-		PosJointDesc.yDrive.damping = LinearDamping * LinearDampingScale3D.Y;
+		PosJointDesc.yDrive.spring = AxisStiffness.Y;
+		PosJointDesc.yDrive.damping = AxisDamping.Y;
 		PosJointDesc.zDrive.driveType = NX_D6JOINT_DRIVE_POSITION;
 		PosJointDesc.zDrive.forceLimit = FLT_MAX;
-		PosJointDesc.zDrive.spring = LinearStiffness * LinearStiffnessScale3D.Z;
-		PosJointDesc.zDrive.damping = LinearDamping * LinearDampingScale3D.Z;
+		PosJointDesc.zDrive.spring = AxisStiffness.Z;
+		PosJointDesc.zDrive.damping = AxisDamping.Z;
 
 		PosJointDesc.drivePosition.set(0.0f, 0.0f, 0.0f);
 
@@ -6728,7 +6735,11 @@ void URB_Handle::UpdateSmoothLocation(FVector const& NewLocation)
 
 /////////////// SETORIENTATION
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+void URB_Handle::SetOrientation(FQuat NewOrientation)
+#else
 void URB_Handle::SetOrientation(const FQuat & NewOrientation)
+#endif
 {
 #if UE3_GENERIC_EDITOR
 	if(EditorHandle)
@@ -6790,6 +6801,49 @@ FQuat URB_Handle::GetOrientation()
 #endif // WITH_NOVODEX
 	return Result;
 }
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(URB_Handle) == 0xa8);
+static_assert(offsetof(URB_Handle, GrabbedComponent) == 0x58);
+static_assert(offsetof(URB_Handle, GrabbedBoneName) == 0x5c);
+static_assert(offsetof(URB_Handle, SceneIndex) == 0x64);
+static_assert(offsetof(URB_Handle, HandleData) == 0x6c);
+static_assert(offsetof(URB_Handle, KinActorData) == 0x70);
+static_assert(offsetof(URB_Handle, Destination) == 0x84);
+static_assert(offsetof(URB_Handle, StepSize) == 0x90);
+static_assert(offsetof(URB_Handle, Location) == 0x9c);
+
+namespace
+{
+const Native* FindRBHandleNative(const TCHAR* Name)
+{
+    static const struct { const TCHAR* Name; Native Function; } Natives[] =
+    {
+        { TEXT("intURB_HandleexecGetOrientation"), static_cast<Native>(&URB_Handle::execGetOrientation) },
+        { TEXT("intURB_HandleexecSetOrientation"), static_cast<Native>(&URB_Handle::execSetOrientation) },
+        { TEXT("intURB_HandleexecUpdateSmoothLocation"), static_cast<Native>(&URB_Handle::execUpdateSmoothLocation) },
+        { TEXT("intURB_HandleexecSetSmoothLocation"), static_cast<Native>(&URB_Handle::execSetSmoothLocation) },
+        { TEXT("intURB_HandleexecSetLocation"), static_cast<Native>(&URB_Handle::execSetLocation) },
+        { TEXT("intURB_HandleexecReleaseComponent"), static_cast<Native>(&URB_Handle::execReleaseComponent) },
+        { TEXT("intURB_HandleexecGrabComponent"), static_cast<Native>(&URB_Handle::execGrabComponent) },
+    };
+    for (const auto& Native : Natives)
+    {
+        if (appStrcmp(Name, Native.Name) == 0)
+        {
+            return &Native.Function;
+        }
+    }
+    return NULL;
+}
+}
+
+void InitializeRetailRB_HandleRegistrant(INT& Lookup)
+{
+    URB_Handle::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindRBHandleNative);
+}
+#endif
 
 ////////////////////////////////////////////////////////////////////
 // URB_Spring //////////////////////////////////////////////////////

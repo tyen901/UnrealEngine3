@@ -231,6 +231,11 @@ extern UBOOL D3D9FinishCompilingShaderThroughWorker(
 	const TArray<BYTE>& WorkerOutput,
 	FShaderCompilerOutput& Output);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+extern UBOOL D3D10CompileShader(const TCHAR* SourceFilename, const TCHAR* FunctionName, FShaderTarget Target,
+	const FShaderCompilerEnvironment& Environment, FShaderCompilerOutput& Output, UBOOL bSilent);
+#endif
+
 extern UBOOL D3D11BeginCompileShader(
 	 INT JobId, 
 	 UINT ThreadId,
@@ -657,6 +662,10 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 			case SP_PCD3D_SM3:
 				BeginCompileResult = D3D9BeginCompileShader(JobIndex, CurrentThreadId, *CurrentJob.SourceFilename,
 					*CurrentJob.FunctionName, CurrentJob.Target, CurrentJob.Environment, CurrentJob.Output);
+				break;
+			case SP_PCD3D_SM4:
+				BeginCompileResult = D3D10CompileShader(*CurrentJob.SourceFilename, *CurrentJob.FunctionName,
+					CurrentJob.Target, CurrentJob.Environment, CurrentJob.Output, FALSE);
 				break;
 			case SP_XBOXD3D:
 			case SP_PS3:

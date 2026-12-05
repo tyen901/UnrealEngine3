@@ -1,3 +1,5 @@
 LIBRARY d3dx10_35.dll
 EXPORTS
+    _D3DX10CompileFromMemory@52 == D3DX10CompileFromMemory
+    _D3DX10ReflectShader@12 == D3DX10ReflectShader
     _D3DXMatrixInverse@12 == D3DXMatrixInverse

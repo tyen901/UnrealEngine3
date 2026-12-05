@@ -295,6 +295,9 @@ class AKAsset : public AActor
 {
 public:
     //## BEGIN PROPS KAsset
+#if UE3_RETAIL_NATIVE_LOOKUP
+    class ULightEnvironmentComponent* LightEnvironment;
+#endif
     class USkeletalMeshComponent* SkeletalMeshComponent;
     BITFIELD bDamageAppliesImpulse:1;
     BITFIELD bWakeOnLevelStart:1;
@@ -317,7 +320,9 @@ public:
 #endif
 
 	UBOOL ShouldTrace(UPrimitiveComponent* Primitive, AActor *SourceActor, DWORD TraceFlags);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL IgnoreBlockingBy(const AActor* Other) const;
+#endif
 };
 
 struct FVehicleState
@@ -573,7 +578,11 @@ public:
 	void UpdateConstraintFramesFromActor();
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_LineImpulseActor : public AActor
+#else
 class ARB_LineImpulseActor : public ARigidBodyBase
+#endif
 {
 public:
     //## BEGIN PROPS RB_LineImpulseActor
@@ -581,7 +590,9 @@ public:
     FLOAT ImpulseRange;
     BITFIELD bVelChange:1;
     BITFIELD bStopAtFirstHit:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bCauseFracture:1;
+#endif
     class UArrowComponent* Arrow;
     BYTE ImpulseCount;
     SCRIPT_ALIGN;
@@ -593,7 +604,11 @@ public:
         P_FINISH;
         this->FireLineImpulse();
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_CLASS(ARB_LineImpulseActor,AActor,0,Engine)
+#else
     DECLARE_CLASS(ARB_LineImpulseActor,ARigidBodyBase,0,Engine)
+#endif
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
@@ -603,7 +618,11 @@ public:
 #endif
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_RadialImpulseActor : public AActor
+#else
 class ARB_RadialImpulseActor : public ARigidBodyBase
+#endif
 {
 public:
     //## BEGIN PROPS RB_RadialImpulseActor
@@ -613,14 +632,22 @@ public:
     SCRIPT_ALIGN;
     //## END PROPS RB_RadialImpulseActor
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_CLASS(ARB_RadialImpulseActor,AActor,0,Engine)
+#else
     DECLARE_CLASS(ARB_RadialImpulseActor,ARigidBodyBase,0,Engine)
+#endif
 #if WITH_EDITOR
 	// AActor interface.
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 #endif
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_Thruster : public AActor
+#else
 class ARB_Thruster : public ARigidBodyBase
+#endif
 {
 public:
     //## BEGIN PROPS RB_Thruster
@@ -628,7 +655,11 @@ public:
     FLOAT ThrustStrength;
     //## END PROPS RB_Thruster
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_CLASS(ARB_Thruster,AActor,0,Engine)
+#else
     DECLARE_CLASS(ARB_Thruster,ARigidBodyBase,0,Engine)
+#endif
 	virtual UBOOL Tick( FLOAT DeltaSeconds, ELevelTick TickType );
 };
 
@@ -740,7 +771,9 @@ public:
     FLOAT ImpulseStrength;
     FLOAT ImpulseRadius;
     BITFIELD bVelChange:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bCauseFracture:1;
+#endif
     class UDrawSphereComponent* PreviewSphere;
     //## END PROPS RB_RadialImpulseComponent
 
@@ -775,8 +808,10 @@ public:
     class NxActor* KinActorData;
     FLOAT LinearDamping;
     FLOAT LinearStiffness;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FVector LinearStiffnessScale3D;
     FVector LinearDampingScale3D;
+#endif
     FLOAT AngularDamping;
     FLOAT AngularStiffness;
     FVector Destination;
@@ -789,7 +824,11 @@ public:
     virtual void SetLocation(FVector NewLocation);
     virtual void SetSmoothLocation(FVector NewLocation,FLOAT MoveTime);
     virtual void UpdateSmoothLocation(const FVector& NewLocation);
+#if UE3_RETAIL_NATIVE_LOOKUP
+    virtual void SetOrientation(FQuat NewOrientation);
+#else
     virtual void SetOrientation(const FQuat& NewOrientation);
+#endif
     virtual FQuat GetOrientation();
     DECLARE_FUNCTION(execGrabComponent)
     {
@@ -826,14 +865,23 @@ public:
     }
     DECLARE_FUNCTION(execSetOrientation)
     {
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_GET_STRUCT(FQuat,NewOrientation);
+#else
         P_GET_STRUCT_REF(FQuat,NewOrientation);
+#endif
         P_FINISH;
         this->SetOrientation(NewOrientation);
     }
     DECLARE_FUNCTION(execGetOrientation)
     {
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        const FQuat Orientation = GetOrientation();
+        appMemcpy(Result, &Orientation, sizeof(Orientation));
+#else
         *(FQuat*)Result=this->GetOrientation();
+#endif
     }
     DECLARE_CLASS(URB_Handle,UActorComponent,0,Engine)
 protected:
@@ -2198,30 +2246,44 @@ AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetNamedMotorsAngularPosition
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetAllMotorsAngularDriveParams);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetAllMotorsAngularVelocityDrive);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetAllMotorsAngularPositionDrive);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execForceAllBodiesBelowUnfixed);
+#endif
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetNamedBodiesFixed);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetAllBodiesFixed);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execGetTotalMassBelowBone);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetAngularDriveScale);
 AUTOGENERATE_FUNCTION(UPhysicsAssetInstance,-1,execSetLinearDriveScale);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execUpdateDampingProperties);
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execUpdateMassProperties);
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetContactReportForceThreshold);
+#endif
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execEnableCollisionResponse);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetPhysMaterialOverride);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetBlockRigidBody);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetBoneSpringTarget);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetBoneSpringParams);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execEnableBoneSpring);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetUnrealWorldVelocityAtPoint);
+#endif
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetUnrealWorldAngularVelocity);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetUnrealWorldVelocity);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetUnrealWorldTM);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetPhysicsAssetInstance);
+#endif
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execIsValidBodyInstance);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execIsFixed);
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execSetFixed);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_BodyInstance,-1,execGetBodyMass);
+#endif
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execMoveKinActorTransform);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execSetLinearLimitSize);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execSetAngularDOFLimitScale);
@@ -2236,7 +2298,9 @@ AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execSetAngularPositionDrive);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execSetLinearVelocityDrive);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execSetLinearPositionDrive);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execGetConstraintLocation);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execGetPhysicsAssetInstance);
+#endif
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execTermConstraint);
 AUTOGENERATE_FUNCTION(URB_ConstraintInstance,-1,execInitConstraint);
 

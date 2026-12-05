@@ -13,12 +13,13 @@
 class FActiveSubtitle
 {
 public:
-	FActiveSubtitle( INT InIndex, FLOAT InPriority, UBOOL InbSplit, UBOOL InbSingleLine, const TArray<FSubtitleCue>& InSubtitles )
+	FActiveSubtitle( INT InIndex, FLOAT InPriority, UBOOL InbSplit, UBOOL InbSingleLine, const TArray<FSubtitleCue>& InSubtitles, UBOOL InbForceDisplay )
 		:	Index( InIndex )
 		,	Priority( InPriority )
 		,	bSplit( InbSplit )
 		,	bSingleLine( InbSingleLine )
 		,	Subtitles( InSubtitles )
+		,	bForceDisplay( InbForceDisplay )
 	{}
 
 	/** Index into the Subtitles array for the currently active subtitle in this set. */
@@ -31,6 +32,7 @@ public:
 	UBOOL					bSingleLine;
 	/** A set of subtitles. */
 	TArray<FSubtitleCue>	Subtitles;
+	UBOOL						bForceDisplay;
 };
 
 /**
@@ -75,6 +77,7 @@ public:
 	 * @param  Subtitles - TArray of lines of subtitle and time offset to play them
 	 */
 	void		QueueSubtitles( PTRINT SubtitleID, FLOAT Priority, UBOOL bManualWordWrap, UBOOL bSingleLine, FLOAT SoundDuration, TArray<FSubtitleCue>& Subtitles );
+	void		QueueSubtitles( PTRINT SubtitleID, FLOAT Priority, UBOOL bManualWordWrap, UBOOL bSingleLine, FLOAT SoundDuration, TArray<FSubtitleCue>& Subtitles, UBOOL bForceDisplay );
 
 	/**
 	 * Draws a subtitle at the specified pixel location.

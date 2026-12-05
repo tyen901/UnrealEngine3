@@ -82,11 +82,15 @@ void FSubtitleManager::KillSubtitles( PTRINT SubtitleID )
  */
 void FSubtitleManager::QueueSubtitles( PTRINT SubtitleID, FLOAT Priority, UBOOL bManualWordWrap, UBOOL bSingleLine, FLOAT SoundDuration, TArray<FSubtitleCue>& Subtitles )
 {
+	QueueSubtitles( SubtitleID, Priority, bManualWordWrap, bSingleLine, SoundDuration, Subtitles, FALSE );
+}
+
+void FSubtitleManager::QueueSubtitles( PTRINT SubtitleID, FLOAT Priority, UBOOL bManualWordWrap, UBOOL bSingleLine, FLOAT SoundDuration, TArray<FSubtitleCue>& Subtitles, UBOOL bForceDisplay )
+{
 	check( GEngine );
 	check( GWorld );
 
-	// Do nothing if subtitles are disabled.
-	if( !GEngine->bSubtitlesEnabled )
+	if( !GEngine->bSubtitlesEnabled && !bForceDisplay )
 	{
 		return;
 	}
@@ -114,7 +118,7 @@ void FSubtitleManager::QueueSubtitles( PTRINT SubtitleID, FLOAT Priority, UBOOL 
 	FLOAT StartTime = GWorld->GetAudioTimeSeconds();
 
 	// Add in the new subtitles
-	FActiveSubtitle& NewSubtitle = ActiveSubtitles.Set( SubtitleID, FActiveSubtitle( 0, Priority, bManualWordWrap, bSingleLine, Subtitles ) );
+	FActiveSubtitle& NewSubtitle = ActiveSubtitles.Set( SubtitleID, FActiveSubtitle( 0, Priority, bManualWordWrap, bSingleLine, Subtitles, bForceDisplay ) );
 
 	// Resolve time offsets to absolute time
 	for( INT SubtitleIndex = 0; SubtitleIndex < NewSubtitle.Subtitles.Num(); ++SubtitleIndex )
@@ -167,8 +171,7 @@ void FSubtitleManager::DisplaySubtitle( FCanvas* Canvas, FActiveSubtitle* Subtit
 	check( GEngine );
 	check( Canvas );
 
-	// Do nothing if subtitles are disabled - at times they can be disabled for a moment (Like during pause).
-	if( !GEngine->bSubtitlesEnabled )
+	if( !GEngine->bSubtitlesEnabled && !Subtitle->bForceDisplay )
 	{
 		return;
 	}

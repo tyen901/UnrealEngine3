@@ -3317,6 +3317,24 @@ FPhysEffectInfo UPhysicalMaterial::FindPhysEffectInfo(BYTE Type)
 ////////// AKAsset //////////
 ///////////////////////////////////////
 
+IMPLEMENT_CLASS(AKAsset);
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(AKAsset) == 0x1d4);
+static_assert(offsetof(AKAsset, LightEnvironment) == 0x1c0);
+static_assert(offsetof(AKAsset, SkeletalMeshComponent) == 0x1c4);
+static_assert(offsetof(AKAsset, ReplicatedMesh) == 0x1cc);
+static_assert(offsetof(AKAsset, ReplicatedPhysAsset) == 0x1d0);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassKAsset()
+{
+    return AKAsset::StaticClass();
+}
+}
+#endif
+
 #if WITH_EDITOR
 void AKAsset::CheckForErrors()
 {
@@ -3342,6 +3360,12 @@ void AKAsset::CheckForErrors()
 /** Make KAssets be hit when using the TRACE_Mover flag. */
 UBOOL AKAsset::ShouldTrace(UPrimitiveComponent *Primitive,AActor *SourceActor, DWORD TraceFlags)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+    if (bIgnoreForAITraces && (TraceFlags & TRACE_Accurate))
+    {
+        return FALSE;
+    }
+#endif
 	if( TraceFlags & TRACE_Movers )
 	{
 		if( TraceFlags & TRACE_OnlyProjActor )
@@ -3356,6 +3380,7 @@ UBOOL AKAsset::ShouldTrace(UPrimitiveComponent *Primitive,AActor *SourceActor, D
 	return FALSE;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Allow specific control control over pawns being blocked by this KAsset. */
 UBOOL AKAsset::IgnoreBlockingBy(const AActor *Other) const
 {
@@ -3364,3 +3389,4 @@ UBOOL AKAsset::IgnoreBlockingBy(const AActor *Other) const
 
 	return Super::IgnoreBlockingBy(Other);
 }
+#endif

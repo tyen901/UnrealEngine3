@@ -5,6 +5,48 @@
 #include "UnLOI.h"
 #include "UnActorRigidBodyContact.h"
 
+#include "UnPhysActorImpulses.inl"
+
+static_assert(sizeof(ARB_LineImpulseActor) == 0x1d4);
+static_assert(offsetof(ARB_LineImpulseActor, ImpulseStrength) == 0x1c0);
+static_assert(offsetof(ARB_LineImpulseActor, ImpulseRange) == 0x1c4);
+static_assert(offsetof(ARB_LineImpulseActor, Arrow) == 0x1cc);
+static_assert(offsetof(ARB_LineImpulseActor, ImpulseCount) == 0x1d0);
+static_assert(sizeof(ARB_RadialImpulseActor) == 0x1cc);
+static_assert(offsetof(ARB_RadialImpulseActor, RenderComponent) == 0x1c0);
+static_assert(offsetof(ARB_RadialImpulseActor, ImpulseComponent) == 0x1c4);
+static_assert(offsetof(ARB_RadialImpulseActor, ImpulseCount) == 0x1c8);
+static_assert(sizeof(ARB_Thruster) == 0x1c8);
+static_assert(offsetof(ARB_Thruster, ThrustStrength) == 0x1c4);
+
+namespace
+{
+const Native* FindRBLineImpulseActorNative(const TCHAR* Name)
+{
+    static const Native Fire = static_cast<Native>(&ARB_LineImpulseActor::execFireLineImpulse);
+    return appStrcmp(Name, TEXT("intARB_LineImpulseActorexecFireLineImpulse")) == 0 ? &Fire : NULL;
+}
+}
+
+void InitializeRetailRB_LineImpulseActorRegistrant(INT& Lookup)
+{
+    ARB_LineImpulseActor::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindRBLineImpulseActorNative);
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassRB_RadialImpulseActor()
+{
+    return ARB_RadialImpulseActor::StaticClass();
+}
+
+UClass* StaticClassRB_Thruster()
+{
+    return ARB_Thruster::StaticClass();
+}
+}
+
 IMPLEMENT_CLASS(AKActor);
 IMPLEMENT_CLASS(AKActorSpawnable);
 
