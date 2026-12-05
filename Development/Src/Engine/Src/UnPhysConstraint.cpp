@@ -1618,3 +1618,27 @@ void URB_ConstraintInstance::MoveKinActorTransform(FMatrix& NewTM)
 #endif
 }
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(URB_ConstraintSetup) == 0x100);
+static_assert(sizeof(URB_BSJointSetup) == 0x100);
+static_assert(sizeof(URB_HingeSetup) == 0x100);
+static_assert(sizeof(URB_PrismaticSetup) == 0x100);
+static_assert(sizeof(URB_SkelJointSetup) == 0x100);
+static_assert(sizeof(URB_PulleyJointSetup) == 0x100);
+static_assert(sizeof(URB_StayUprightSetup) == 0x100);
+static_assert(sizeof(URB_DistanceJointSetup) == 0x100);
+static_assert(sizeof(URB_ConstraintDrawComponent) == 0x1c0);
+
+UClass* StaticClassRB_ConstraintSetup() { return URB_ConstraintSetup::StaticClass(); }
+UClass* StaticClassRB_BSJointSetup() { return URB_BSJointSetup::StaticClass(); }
+UClass* StaticClassRB_HingeSetup() { return URB_HingeSetup::StaticClass(); }
+UClass* StaticClassRB_PrismaticSetup() { return URB_PrismaticSetup::StaticClass(); }
+UClass* StaticClassRB_SkelJointSetup() { return URB_SkelJointSetup::StaticClass(); }
+UClass* StaticClassRB_PulleyJointSetup() { return URB_PulleyJointSetup::StaticClass(); }
+UClass* StaticClassRB_StayUprightSetup() { return URB_StayUprightSetup::StaticClass(); }
+UClass* StaticClassRB_DistanceJointSetup() { return URB_DistanceJointSetup::StaticClass(); }
+UClass* StaticClassRB_ConstraintDrawComponent() { return URB_ConstraintDrawComponent::StaticClass(); }
+}
+#endif

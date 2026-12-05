@@ -13622,3 +13622,42 @@ void UInterpGroupCamera::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 }
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(UInterpFilter) == 0x48);
+static_assert(sizeof(UInterpFilter_Custom) == 0x54);
+static_assert(sizeof(UInterpTrackColorProp) == 0x74);
+static_assert(sizeof(UInterpTrackFloatParticleParam) == 0x74);
+static_assert(sizeof(UInterpTrackFloatProp) == 0x74);
+static_assert(sizeof(UInterpTrackMove) == 0x9c);
+static_assert(sizeof(UInterpTrackSkelControlScale) == 0x74);
+static_assert(sizeof(UInterpTrackToggle) == 0x68);
+static_assert(sizeof(UInterpTrackVectorBase) == 0x6c);
+static_assert(sizeof(UInterpTrackVectorProp) == 0x74);
+static_assert(sizeof(UInterpTrackInstColorProp) == 0x4c);
+static_assert(sizeof(UInterpTrackInstFloatParticleParam) == 0x40);
+static_assert(sizeof(UInterpTrackInstMove) == 0xb0);
+static_assert(sizeof(UInterpTrackInstProperty) == 0x44);
+static_assert(sizeof(UInterpTrackInstSkelControlScale) == 0x3c);
+static_assert(sizeof(UInterpTrackInstVectorProp) == 0x54);
+
+UClass* StaticClassInterpFilter() { return UInterpFilter::StaticClass(); }
+UClass* StaticClassInterpFilter_Custom() { return UInterpFilter_Custom::StaticClass(); }
+UClass* StaticClassInterpTrackColorProp() { return UInterpTrackColorProp::StaticClass(); }
+UClass* StaticClassInterpTrackFloatParticleParam() { return UInterpTrackFloatParticleParam::StaticClass(); }
+UClass* StaticClassInterpTrackFloatProp() { return UInterpTrackFloatProp::StaticClass(); }
+UClass* StaticClassInterpTrackMove() { return UInterpTrackMove::StaticClass(); }
+UClass* StaticClassInterpTrackSkelControlScale() { return UInterpTrackSkelControlScale::StaticClass(); }
+UClass* StaticClassInterpTrackToggle() { return UInterpTrackToggle::StaticClass(); }
+UClass* StaticClassInterpTrackVectorBase() { return UInterpTrackVectorBase::StaticClass(); }
+UClass* StaticClassInterpTrackVectorProp() { return UInterpTrackVectorProp::StaticClass(); }
+UClass* StaticClassInterpTrackInstColorProp() { return UInterpTrackInstColorProp::StaticClass(); }
+UClass* StaticClassInterpTrackInstFloatParticleParam() { return UInterpTrackInstFloatParticleParam::StaticClass(); }
+UClass* StaticClassInterpTrackInstMove() { return UInterpTrackInstMove::StaticClass(); }
+UClass* StaticClassInterpTrackInstProperty() { return UInterpTrackInstProperty::StaticClass(); }
+UClass* StaticClassInterpTrackInstSkelControlScale() { return UInterpTrackInstSkelControlScale::StaticClass(); }
+UClass* StaticClassInterpTrackInstVectorProp() { return UInterpTrackInstVectorProp::StaticClass(); }
+}
+#endif
