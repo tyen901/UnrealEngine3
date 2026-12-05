@@ -34,31 +34,6 @@ END_EVENT_TABLE()
 
 FString WxFontPropertiesDlg::LastPath;
 
-#if UE3_RETAIL_TD
-namespace UE3::RetailEditor
-{
-UClass* StaticClassTextureFactory();
-}
-
-static UFactory* CreateFontPageFactory()
-{
-	UClass* Class = UE3::RetailEditor::StaticClassTextureFactory();
-	UFactory* Factory = ConstructObject<UFactory>(Class);
-	BYTE* Data = reinterpret_cast<BYTE*>(Factory);
-	UPropertyValue Value;
-	UByteProperty* Blending = FindFieldChecked<UByteProperty>(Class, FName(TEXT("Blending")));
-	Value.ByteValue = BLEND_Opaque;
-	Blending->SetPropertyValue(Data + Blending->Offset, Value);
-	UByteProperty* LightingModel = FindFieldChecked<UByteProperty>(Class, FName(TEXT("LightingModel")));
-	Value.ByteValue = MLM_Unlit;
-	LightingModel->SetPropertyValue(Data + LightingModel->Offset, Value);
-	UBoolProperty* DeferCompression = FindFieldChecked<UBoolProperty>(Class, FName(TEXT("DeferCompression")));
-	Value.BoolValue = TRUE;
-	DeferCompression->SetPropertyValue(Data + DeferCompression->Offset, Value);
-	return Factory;
-}
-#endif
-
 /**
  * Creates the property window and child viewport objects
  */
@@ -81,15 +56,11 @@ WxFontPropertiesDlg::WxFontPropertiesDlg() :
 	CreateControls();
 	// Create a TGA exporter
 	TGAExporter = ConstructObject<UTextureExporterTGA>(UTextureExporterTGA::StaticClass());
-#if UE3_RETAIL_TD
-	Factory = CreateFontPageFactory();
-#else
 	Factory = ConstructObject<UTextureFactory>(UTextureFactory::StaticClass());
 	// Set the defaults
 	Factory->Blending = BLEND_Opaque;
 	Factory->LightingModel = MLM_Unlit;
 	Factory->bDeferCompression = TRUE;
-#endif
 }
 
 /**

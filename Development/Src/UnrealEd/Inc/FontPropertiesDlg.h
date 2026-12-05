@@ -7,11 +7,10 @@
 
 #include "TrackableWindow.h"
 
+class UTextureFactory;
 #if UE3_RETAIL_TD
-class UFactory;
 class WxPropertyWindow;
 #else
-class UTextureFactory;
 class WxPropertyWindowHost;
 #endif
 
@@ -152,11 +151,7 @@ private:
 	/**
 	 * The factory to create updated pages with
 	 */
-#if UE3_RETAIL_TD
-	UFactory* Factory;
-#else
 	UTextureFactory* Factory;
-#endif
 	/**
 	 * Enum for declaring child ids
 	 */
