@@ -42,3 +42,15 @@ class UTextureFactory : public UFactory
 private:
 	static UBOOL bSuppressImportOverwriteDialog;
 };
+
+class UFontFactory : public UTextureFactory
+{
+	DECLARE_BASE_CLASS(UFontFactory, UTextureFactory, 0, CASTCLASS_None, Editor)
+	DECLARE_SERIALIZER_AND_DTOR(UFontFactory)
+	DECLARE_INTRINSIC_CONSTRUCTOR(UFontFactory)
+	enum { IsIntrinsic = 0 };
+
+	void InitializeIntrinsicPropertyValues() override;
+	UObject* FactoryCreateBinary(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context,
+		const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn) override;
+};

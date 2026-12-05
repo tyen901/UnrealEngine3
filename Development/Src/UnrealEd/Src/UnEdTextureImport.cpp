@@ -703,6 +703,158 @@ UObject* UTextureFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, 
 
 IMPLEMENT_CLASS(UTextureFactory);
 
+namespace
+{
+constexpr BYTE FontRemap[] =
+{
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+	16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+	32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+	48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63,
+	64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+	80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,
+	96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
+	112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	26, 173, 184, 156, 207, 190, 124, 245, 28, 184, 166, 174, 170, 196, 169, 238,
+	248, 241, 253, 252, 239, 230, 244, 250, 247, 251, 248, 175, 172, 171, 243, 168,
+	183, 181, 182, 199, 142, 143, 146, 128, 212, 144, 210, 211, 222, 214, 215, 216,
+	209, 165, 227, 224, 226, 229, 153, 158, 157, 235, 233, 234, 154, 237, 231, 225,
+	133, 160, 131, 196, 132, 134, 145, 135, 138, 130, 136, 137, 141, 161, 140, 139,
+	208, 164, 149, 162, 147, 228, 148, 246, 155, 151, 163, 150, 129, 236, 232, 152,
+};
+constexpr BYTE GlyphBorder = 255;
+constexpr INT FirstAtlasGlyph = 32;
+
+UBOOL ScanFontBox(const BYTE* Data, INT Stride, INT Height, INT X, INT Y, INT& Width, INT& BoxHeight)
+{
+	if (X + 1 >= Stride || Y + 1 >= Height)
+	{
+		return FALSE;
+	}
+
+	INT Right = X + 1;
+	while (Right < Stride && Data[Y * Stride + Right] == GlyphBorder &&
+		Data[(Y + 1) * Stride + Right] != GlyphBorder)
+	{
+		++Right;
+	}
+	if (Right == Stride || Data[Y * Stride + Right] != GlyphBorder)
+	{
+		return FALSE;
+	}
+
+	INT Bottom = Y + 1;
+	while (Bottom < Height && Data[Bottom * Stride + X] == GlyphBorder &&
+		Data[Bottom * Stride + X + 1] != GlyphBorder)
+	{
+		++Bottom;
+	}
+	if (Bottom == Height || Data[Bottom * Stride + X] != GlyphBorder)
+	{
+		return FALSE;
+	}
+
+	Width = Right - X - 1;
+	BoxHeight = Bottom - Y - 1;
+	return TRUE;
+}
+}
+
+IMPLEMENT_CLASS(UFontFactory);
+static_assert(sizeof(UFontFactory) == 0xbc);
+
+void UFontFactory::InitializeIntrinsicPropertyValues()
+{
+	Super::InitializeIntrinsicPropertyValues();
+	SupportedClass = UFont::StaticClass();
+	bEditorImport = FALSE;
+	LODGroup = TEXTUREGROUP_UI;
+}
+
+UObject* UFontFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags,
+	UObject* Context, const TCHAR* Type, const BYTE*& Buffer, const BYTE* BufferEnd, FFeedbackContext* Warn)
+{
+	check(Class == UFont::StaticClass());
+	UFont* Font = new(InParent, Name, Flags) UFont;
+	UTexture2D* Texture = Cast<UTexture2D>(Super::FactoryCreateBinary(
+		UTexture2D::StaticClass(), Font, NAME_None, RF_Public, Context, Type, Buffer, BufferEnd, Warn));
+	if (!Texture || !Texture->Mips.Num())
+	{
+		Font->MarkPendingKill();
+		return NULL;
+	}
+
+	const INT Width = Texture->SizeX;
+	const INT Height = Texture->SizeY;
+	FTexture2DMipMap& TopMip = Texture->Mips(0);
+	if (Width <= 0 || Height <= 0 || static_cast<QWORD>(Width) * Height > TopMip.Data.GetBulkDataSize())
+	{
+		Font->MarkPendingKill();
+		return NULL;
+	}
+
+	Texture->LODGroup = TEXTUREGROUP_UI;
+	Font->Textures.AddItem(Texture);
+	Font->Characters.AddZeroed(ARRAY_COUNT(FontRemap));
+
+	const BYTE* Pixels = static_cast<const BYTE*>(TopMip.Data.Lock(LOCK_READ_ONLY));
+	INT Glyph = FirstAtlasGlyph;
+	for (INT Y = 0; Y < Height && Glyph < Font->Characters.Num();)
+	{
+		INT X = 0;
+		while (Y < Height && Pixels[Y * Width + X] != GlyphBorder)
+		{
+			if (++X == Width)
+			{
+				X = 0;
+				++Y;
+			}
+		}
+
+		INT RowHeight = 0;
+		INT GlyphWidth, GlyphHeight;
+		while (Glyph < Font->Characters.Num() && ScanFontBox(Pixels, Width, Height, X, Y, GlyphWidth, GlyphHeight))
+		{
+			FFontCharacter& Character = Font->Characters(Glyph++);
+			Character.StartU = X + 1;
+			Character.StartV = Y + 1;
+			Character.USize = GlyphWidth;
+			Character.VSize = GlyphHeight;
+			Character.TextureIndex = 0;
+			X += GlyphWidth + 1;
+			RowHeight = Max(RowHeight, GlyphHeight);
+		}
+		Y += RowHeight + 1;
+	}
+	TopMip.Data.Unlock();
+
+	for (INT Index = 0; Index < Texture->Mips.Num(); ++Index)
+	{
+		FTexture2DMipMap& Mip = Texture->Mips(Index);
+		BYTE* Data = static_cast<BYTE*>(Mip.Data.Lock(LOCK_READ_WRITE));
+		for (INT Pixel = 0; Pixel < Mip.Data.GetBulkDataSize(); ++Pixel)
+		{
+			if (Data[Pixel] == GlyphBorder)
+			{
+				Data[Pixel] = 0;
+			}
+		}
+		Mip.Data.Unlock();
+	}
+
+	const TArray<FFontCharacter> Glyphs = Font->Characters;
+	for (INT Index = 0; Index < Font->Characters.Num(); ++Index)
+	{
+		Font->Characters(Index) = Glyphs(FontRemap[Index]);
+	}
+	Font->CacheCharacterCountAndMaxCharHeight();
+	Font->CacheHasKerningPairs();
+	return Font;
+}
+
+
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(UTextureFactory) == 0xbc);
 static_assert(offsetof(UTextureFactory, CompressionSettings) == 0x7c);
@@ -713,4 +865,5 @@ static_assert(offsetof(UTextureFactory, bPreserveBorderA) == 0xb8);
 namespace UE3::RetailEditor
 {
 	UClass* StaticClassTextureFactory() { return UTextureFactory::StaticClass(); }
+	UClass* StaticClassFontFactory() { return UFontFactory::StaticClass(); }
 }
