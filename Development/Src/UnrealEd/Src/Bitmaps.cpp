@@ -5,7 +5,6 @@
 #if UE3_RETAIL_TD
 #include "XWindow.h"
 #include "Editor.h"
-#include "UFactory.h"
 #include "Bitmaps.h"
 #else
 #include "UnrealEd.h"

@@ -7,7 +7,8 @@
 #include "RetailEditorModes.h"
 #include "RetailEditorResourceIds.h"
 #include "RetailUnrealEdEngine.h"
-#include "BrushBuilder.h"
+#include "../../Editor/Inc/BrushBuilder.h"
+struct FEditorCommand;
 #include "Dialogs.h"
 #include "Properties.h"
 #include "ButtonBar.h"
@@ -494,19 +495,18 @@ void WxButtonGroup::OnBrushBuilder( wxCommandEvent& In )
 void WxButtonGroup::UpdateUI()
 {
 #if UE3_RETAIL_TD
-	using namespace UE3::RetailUnrealEd;
-	const EEditorMode Active = GEditorModeTools().GetCurrentModeID();
+	const Id::EEditorMode Active = Id::GEditorModeTools().GetCurrentModeID();
 	for (INT Index = 0; Index < Buttons.Num(); ++Index)
 	{
 		WxBitmapButton* Button = Buttons(Index)->Button;
-		EEditorMode Mode;
+		Id::EEditorMode Mode;
 		switch (Button->GetId())
 		{
-		case IDM_DEFAULT: Mode = EM_Default; break;
-		case IDM_GEOMETRY: Mode = EM_Geometry; break;
-		case IDM_TERRAIN: Mode = EM_TerrainEdit; break;
-		case IDM_TEXTURE: Mode = EM_Texture; break;
-		case IDM_COVEREDIT: Mode = EM_CoverEdit; break;
+		case IDM_DEFAULT: Mode = Id::EM_Default; break;
+		case IDM_GEOMETRY: Mode = Id::EM_Geometry; break;
+		case IDM_TERRAIN: Mode = Id::EM_TerrainEdit; break;
+		case IDM_TEXTURE: Mode = Id::EM_Texture; break;
+		case IDM_COVEREDIT: Mode = Id::EM_CoverEdit; break;
 		default: continue;
 		}
 		static_cast<WxBitmapCheckButton*>(Button)->SetCurrentState(
