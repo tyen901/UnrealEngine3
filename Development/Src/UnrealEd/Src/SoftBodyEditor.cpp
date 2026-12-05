@@ -12,10 +12,12 @@
 #include "NxTetra.h"
 #pragma pack(pop)
 
-#ifdef _DEBUG
-	#pragma comment(lib, "NxTetraDebug.lib")
-#else
-	#pragma comment(lib, "NxTetra.lib")
+#if !UE3_GENERIC_EDITOR
+	#ifdef _DEBUG
+		#pragma comment(lib, "NxTetraDebug.lib")
+	#else
+		#pragma comment(lib, "NxTetra.lib")
+	#endif
 #endif
 
 UBOOL ComputeSoftBodySectionVertices(FStaticLODModel* InLODModel, TArray<INT>& InSurfaceToGraphicsVertMap, TArray<FVector>& OutSoftBodySectionVerts, FLOAT InScale);

@@ -24,6 +24,24 @@ UnrealEd.exe editor
 popd
 ```
 
+### Native physics SDK
+
+To build with the native PhysX 2.8.4.6 SDK, set `UE3_PHYSX2_SDK` to the
+absolute path of the licensed Win32 distribution containing `SDKs`, `Nxd`,
+and `Bin/Win32`. The editor compiles NxTetra from that SDK instead of linking
+the VS 2010 archive. A core-only installer is not sufficient. If the SDK's
+`Bin/Win32` lacks `cudart32_41_22.dll`, set `UE3_PHYSX_CUDA_BIN` to the
+directory containing that x86 CUDA runtime from [NVIDIA PhysX System Software
+9.12.1031](https://www.nvidia.com/en-us/drivers/physx/9_12_1031/physx-9-12-1031-driver/).
+Run `BuildUnrealEd.cmd` as usual.
+UnrealBuildTool stages the runtime beside the executable.
+
+To also enable APEX, use the 1.2.1.22 checked SDK and x86 runtime under the
+same PhysX root and set `UE3_APEX_PHYSX3_INCLUDE` to an absolute PhysX 3.2
+include directory containing `foundation` and `pxtask`. Clear the variables
+when building without these SDKs. Setup does not install or redistribute
+the licensed SDKs.
+
 A list of useful references that people may need.
 
 ## Variables

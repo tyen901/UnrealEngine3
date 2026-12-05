@@ -135,6 +135,9 @@ namespace UnrealBuildTool
 		/** List of private CLR assemblies that, when modified, will force recompilation of any CLR source files */
 		public List<PrivateAssemblyInfo> PrivateAssemblyDependencies = new List<PrivateAssemblyInfo>();
 
+		/** Additional file inputs shared by all compile actions. */
+		public List<FileItem> PrerequisiteFiles = new List<FileItem>();
+
 		/** The C++ preprocessor definitions to use. */
 		public List<string> Definitions = new List<string>();
 
@@ -162,6 +165,7 @@ namespace UnrealBuildTool
 			SystemDotNetAssemblyPaths.AddRange(InCopyEnvironment.SystemDotNetAssemblyPaths);
 			FrameworkAssemblyDependencies.AddRange( InCopyEnvironment.FrameworkAssemblyDependencies );
 			PrivateAssemblyDependencies.AddRange(InCopyEnvironment.PrivateAssemblyDependencies);
+			PrerequisiteFiles.AddRange(InCopyEnvironment.PrerequisiteFiles);
 			Definitions.AddRange(InCopyEnvironment.Definitions);
 			AdditionalArguments = InCopyEnvironment.AdditionalArguments;
 		}

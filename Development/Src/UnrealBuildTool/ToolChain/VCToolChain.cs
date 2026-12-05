@@ -418,6 +418,7 @@ namespace UnrealBuildTool
 
 				// Add the C++ source file and its included files to the prerequisite item list.
 				CompileAction.PrerequisiteItems.Add(SourceFile);
+				CompileAction.PrerequisiteItems.AddRange(CompileEnvironment.PrerequisiteFiles);
 				foreach (FileItem IncludedFile in CompileEnvironment.GetIncludeDependencies(SourceFile))
 				{
 					CompileAction.PrerequisiteItems.Add(IncludedFile);

@@ -405,41 +405,50 @@ namespace UnrealBuildTool
             }
         }
 
+		internal static void AddPhysXIncludePaths(List<string> Paths, string PhysX)
+		{
+			foreach (string RelativePath in new[] {
+				"SDKs/Foundation/Include",
+				"SDKs/Physics/Include",
+				"SDKs/Physics/Include/fluids",
+				"SDKs/Physics/Include/softbody",
+				"SDKs/Physics/Include/cloth",
+				"SDKs/Cooking/Include",
+				"SDKs/PhysXLoader/include",
+				"SDKs/PhysXExtensions/include",
+				"SDKs/TetraMaker/NxTetra",
+				"Nxd/include",
+			})
+				Paths.Add(Path.Combine(PhysX, RelativePath));
+		}
+
+		internal static void AddApexIncludePaths(List<string> Paths, string Apex, string PhysX3Include)
+		{
+			Paths.Add(PhysX3Include);
+			foreach (string RelativePath in new[] {
+				"shared/general/shared",
+				"public",
+				"framework/public",
+				"framework/public/PhysX2",
+				"NxParameterized/public",
+				"EditorWidgets",
+				"module/clothing/public",
+				"module/destructible/public",
+				"module/emitter/public",
+				"module/explosion/public",
+				"module/forcefield/public",
+				"module/iofx/public",
+				"module/basicios/public",
+				"module/particles/public",
+			})
+				Paths.Add(Path.Combine(Apex, RelativePath));
+		}
+
         // This function is used for Windows
         void SetUpPhysXEnvironment()
 		{
-			// PhysX headers
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Foundation/include");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Physics/include");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Physics/include/fluids");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Physics/include/softbody");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Physics/include/cloth");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/Cooking/include");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/PhysXLoader/include");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/PhysXExtensions/include");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/SDKs/TetraMaker/NxTetra");
-
-			// Nxd headers
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/Nxd/include");
-
-			// APEX and PhysX 3 shared headers
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX-3/Include");
-
-			// APEX headers
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/shared/general/shared");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/public");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/framework/public");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/framework/public/PhysX2");
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/NxParameterized/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/EditorWidgets");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/clothing/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/destructible/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/emitter/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/explosion/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/forcefield/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/iofx/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/basicios/public");
-            GlobalCPPEnvironment.SystemIncludePaths.Add("../External/PhysX/APEX/module/particles/public");
+			AddPhysXIncludePaths(GlobalCPPEnvironment.SystemIncludePaths, "../External/PhysX");
+			AddApexIncludePaths(GlobalCPPEnvironment.SystemIncludePaths, "../External/PhysX/APEX", "../External/PhysX-3/Include");
 
             // If USE_DEBUG_NOVODEX is defined in UnNovodexSupport.h, then the PhysXLoaderDEBUG.dll should be added to the delay load list!
             bool UseDebugNovodex = false;

@@ -10,6 +10,16 @@
 /Binaries/Win32/D3DCompiler_43.dll
 /Binaries/Win32/[Dd]3[Dd][Xx]*_43.dll
 /Binaries/Win32/EasyHook32.dll
+/Binaries/Win32/PhysXCooking.dll
+/Binaries/Win32/PhysXCore.dll
+/Binaries/Win32/PhysXDevice.dll
+/Binaries/Win32/PhysXExtensions.dll
+/Binaries/Win32/PhysXLoader.dll
+/Binaries/Win32/NxCharacter.dll
+/Binaries/Win32/cudart32_41_22.dll
+/Binaries/Win32/PhysX3GpuCHECKED_x86.dll
+/Binaries/Win32/ApexFrameworkCHECKED_x86.dll
+/Binaries/Win32/APEX_*CHECKED_x86.dll
 /Binaries/Win32/wx*28u*_vc_custom.dll
 /UnrealEdGame/Config/UnrealEd*.ini
 /UnrealEdGame/Script/

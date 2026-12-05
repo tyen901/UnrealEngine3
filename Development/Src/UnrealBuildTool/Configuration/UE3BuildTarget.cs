@@ -761,7 +761,7 @@ namespace UnrealBuildTool
 			}
 
 			//Check to see if the APEX build flags have been overridden
-			if (UE3BuildConfiguration.bOverrideAPEXBuild)
+			if (!(Game is UE3BuildUnrealEd) && UE3BuildConfiguration.bOverrideAPEXBuild)
 			{
 				if (UE3BuildConfiguration.bUseAPEX)
 				{

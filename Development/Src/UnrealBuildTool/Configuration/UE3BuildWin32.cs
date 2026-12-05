@@ -680,19 +680,13 @@ namespace UnrealBuildTool
 				FinalLinkEnvironment.LibraryPaths.Add("../External/FaceFX/Studio/External/libresample-0.1.3/lib/win32/vs10/");
 			}
 			
-			if (Platform == UnrealTargetPlatform.Win64)
+			if (!(Game is UE3BuildUnrealEd))
 			{
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/lib/win64/");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/Nxd/lib/win64/");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/TetraMaker/lib/win64/");
-                FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/APEX/lib/vc10win64-PhysX_2.8.4/");
-			}
-			else
-			{
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/lib/win32/");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/Nxd/lib/win32/");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/TetraMaker/lib/win32/");
-				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/APEX/lib/vc10win32-PhysX_2.8.4/");
+				string Architecture = Platform == UnrealTargetPlatform.Win64 ? "win64" : "win32";
+				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/lib/" + Architecture);
+				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/Nxd/lib/" + Architecture);
+				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/SDKs/TetraMaker/lib/" + Architecture);
+				FinalLinkEnvironment.LibraryPaths.Add("../External/PhysX/APEX/lib/vc10" + Architecture + "-PhysX_2.8.4");
 			}
 			FinalLinkEnvironment.LibraryPaths.Add("../External/libPNG/lib/");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/nvDXT/Lib/");
