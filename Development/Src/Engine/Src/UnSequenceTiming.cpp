@@ -148,9 +148,9 @@ void USeqAct_DelaySwitch::Activated()
     TArray<FLOAT*> Delays;
     GetFloatVars(Delays, TEXT("Delay"));
     SwitchDelay = 0.f;
-    for (FLOAT* Delay : Delays)
+    for (INT Index = 0; Index < Delays.Num(); ++Index)
     {
-        SwitchDelay += *Delay;
+        SwitchDelay += *Delays(Index);
     }
     NextLinkTime = SwitchDelay;
 }
@@ -163,9 +163,9 @@ UBOOL USeqAct_DelaySwitch::UpdateOp(FLOAT DeltaTime)
         {
             TArray<INT*> ActiveLinks;
             GetIntVars(ActiveLinks, TEXT("Active Link"));
-            for (INT* Value : ActiveLinks)
+            for (INT Index = 0; Index < ActiveLinks.Num(); ++Index)
             {
-                *Value = CurrentIdx + 1;
+                *ActiveLinks(Index) = CurrentIdx + 1;
             }
             ++CurrentIdx;
         }
@@ -205,12 +205,13 @@ void USeqAct_RangeSwitch::Activated()
 {
     TArray<INT*> Values;
     GetIntVars(Values, TEXT("Index"));
-    for (const INT* Value : Values)
+    for (INT ValueIndex = 0; ValueIndex < Values.Num(); ++ValueIndex)
     {
+        const INT Value = *Values(ValueIndex);
         for (INT Index = 0; Index < Ranges.Num(); ++Index)
         {
             const FSwitchRange& Range = Ranges(Index);
-            if (*Value >= Range.Min && *Value <= Range.Max)
+            if (Value >= Range.Min && Value <= Range.Max)
             {
                 OutputLinks(Index).ActivateOutputLink();
             }

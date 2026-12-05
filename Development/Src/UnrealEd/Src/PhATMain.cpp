@@ -1085,7 +1085,12 @@ void FPhATViewportClient::Tick(FLOAT DeltaSeconds)
 
 		AssetEditor->RBPhysScene->SetGravity( Gravity );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FPhysXTiming& Timing = Info->PhysicsTimings.PrimarySceneTiming;
+		TickRBPhysScene(AssetEditor->RBPhysScene, Min(UseDelta, Info->MaxPhysicsDeltaTime), Timing.TimeStep, Timing.bFixedTimeStep);
+#else
 		TickRBPhysScene(AssetEditor->RBPhysScene, UseDelta);
+#endif
 		WaitRBPhysScene(AssetEditor->RBPhysScene);
 #if UE3_GENERIC_EDITOR
 		DispatchEditorConstraintBreaks(AssetEditor->RBPhysScene);

@@ -34,7 +34,11 @@ static const FColor ConstraintBone2Color(0,0,255);
 static const FColor HeirarchyDrawColor(220, 255, 220);
 static const FColor AnimSkelDrawColor(255, 64, 64);
 
-extern FLOAT UnrealEd_WidgetSize; // Proportion of the viewport the widget should fill
+#if UE3_RETAIL_TD
+static constexpr FLOAT UnrealEd_WidgetSize = 0.15f;
+#else
+extern FLOAT UnrealEd_WidgetSize;
+#endif
 
 static const FLOAT	COMRenderSize(5.0f);
 static const FColor	COMRenderColor(255,255,100);
@@ -905,11 +909,8 @@ void WxPhAT::DrawCurrentWidget(const FSceneView* View, FPrimitiveDrawInterface* 
 		WidgetTM = GetConstraintMatrix(SelectedConstraintIndex, 1, 1.f);
 	}
 
-	FVector WidgetOrigin = WidgetTM.GetOrigin();
+	const FVector WidgetOrigin = WidgetTM.GetOrigin();
 
-#if UE3_RETAIL_TD
-	const FLOAT DrawScale = 1.f;
-#else
 	FLOAT ZoomFactor = Min<FLOAT>(View->ProjectionMatrix.M[0][0], View->ProjectionMatrix.M[1][1]);
 	FLOAT WidgetRadius = View->Project(WidgetOrigin).W * (UnrealEd_WidgetSize / ZoomFactor);
 

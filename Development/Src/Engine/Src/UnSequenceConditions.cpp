@@ -196,8 +196,9 @@ UBOOL USeqCond_SwitchName::GetOutputLinksToActivate(TArray<INT>& OutLinks)
     GetNameVars(Values, TEXT("Name Value"));
 
     UBOOL bMatched = FALSE;
-    for (const FName* Value : Values)
+    for (INT ValueIndex = 0; ValueIndex < Values.Num(); ++ValueIndex)
     {
+        const FName* Value = Values(ValueIndex);
         if (!Value)
         {
             continue;
