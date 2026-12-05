@@ -239,6 +239,12 @@ public:
 	#error Unknown Compiler
 #endif
 
+#if defined(_M_IX86) && defined(_MSC_VER) && (UE3_RETAIL_TD || UE3_RETAIL_NATIVE_LOOKUP)
+// UE3 uses four-byte packing. Set it after the Windows SDK: clang-cl's /Zp4
+// also caps SDK types inside their own pack(8) regions.
+#pragma pack(4)
+#endif
+
 #ifdef _DEBUG
 #define FORCEINLINE_DEBUGGABLE inline
 #else
