@@ -615,6 +615,7 @@ void FLightMapPendingTexture::FinishEncoding( UINT CoefficientIndex )
 		GLightmapTotalSize360 += Texture2D->Get360Size( Texture2D->Mips.Num() );
 		GLightmapTotalStreamingSize += (LightmapFlags & LMF_Streamed) ? TextureSize : 0;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		UPackage* TexturePackage = Texture2D->GetOutermost();
 		for ( INT LevelIndex=0; TexturePackage && LevelIndex < GWorld->Levels.Num(); LevelIndex++ )
 		{
@@ -626,6 +627,7 @@ void FLightMapPendingTexture::FinishEncoding( UINT CoefficientIndex )
 				break;
 			}
 		}
+#endif
 	}
 
 	// Check to see if we should compress lightmaps to PVRTC
@@ -737,6 +739,7 @@ UBOOL FLightMapPendingTexture::AddElement(FLightMapAllocation& Allocation, UBOOL
 
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Whether we should combine mappings that are either exactly the same or very similar.
 	// This requires some extra computation but may greatly reduce the memory used.
 	const UBOOL bCombineSimilarMappings = GEngine->bCombineSimilarMappings || bInstancedStaticMesh;
@@ -805,6 +808,7 @@ UBOOL FLightMapPendingTexture::AddElement(FLightMapAllocation& Allocation, UBOOL
 	}
 
 	if( !bFoundExistingMapping )
+#endif
 	{
 		UINT BaseX = 0;
 		UINT BaseY = 0;
@@ -844,11 +848,14 @@ void FLightMapPendingTexture::StartEncoding()
 	// Encode and compress the coefficient textures.
 	for(UINT CoefficientIndex = 0; CoefficientIndex < NUM_STORED_LIGHTMAP_COEF; CoefficientIndex++)
 	{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Skip generating simple lightmaps if wanted.
 		if( !GEngine->bShouldGenerateSimpleLightmaps && CoefficientIndex == SIMPLE_LIGHTMAP_COEF_INDEX )
 		{
 			continue;
 		}
+
+#endif
 
 		// Create the light-map texture for this coefficient.
 		FCoefficientTexture& CoefficientTexture = Textures[CoefficientIndex];
