@@ -1,5 +1,6 @@
 #include "EnginePrivate.h"
 #include "EngineSequenceClassesProfile.h"
+#include "UnLinkedObjDrawUtils.h"
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
@@ -17,6 +18,12 @@ IMPLEMENT_CLASS(USeqCond_GetServerType);
 IMPLEMENT_CLASS(USeqCond_Increment);
 IMPLEMENT_CLASS(USeqCond_IncrementFloat);
 IMPLEMENT_CLASS(USeqCond_IsSameTeam);
+IMPLEMENT_CLASS(USeqCond_SwitchBase);
+IMPLEMENT_CLASS(USeqCond_SwitchClass);
+IMPLEMENT_CLASS(USeqCond_SwitchName);
+IMPLEMENT_CLASS(USeqCond_SwitchObject);
+
+#include "UnSequenceSwitches.inl"
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USequenceCondition) == 0xc4);
@@ -28,6 +35,17 @@ static_assert(sizeof(USeqCond_GetServerType) == 0xc4);
 static_assert(sizeof(USeqCond_Increment) == 0xd0);
 static_assert(sizeof(USeqCond_IncrementFloat) == 0xd0);
 static_assert(sizeof(USeqCond_IsSameTeam) == 0xc4);
+static_assert(sizeof(USeqCond_SwitchBase) == 0xc4);
+static_assert(sizeof(USeqCond_SwitchClass) == 0xd0);
+static_assert(sizeof(USeqCond_SwitchName) == 0xd0);
+static_assert(sizeof(USeqCond_SwitchObject) == 0xd4);
+static_assert(offsetof(USeqCond_SwitchClass, ClassArray) == 0xc4);
+static_assert(offsetof(USeqCond_SwitchName, SupportedValues) == 0xc4);
+static_assert(offsetof(USeqCond_SwitchObject, SupportedValues) == 0xc4);
+static_assert(offsetof(USeqCond_SwitchObject, MetaClass) == 0xd0);
+static_assert(sizeof(FSwitchClassInfo) == 0xc);
+static_assert(sizeof(FSwitchNameCase) == 0xc);
+static_assert(sizeof(FSwitchObjectCase) == 0x8);
 static_assert(offsetof(USeqCond_CompareFloat, ValueA) == 0xc4);
 static_assert(offsetof(USeqCond_CompareInt, ValueB) == 0xc8);
 static_assert(offsetof(USeqCond_Increment, IncrementAmount) == 0xc4);
@@ -172,6 +190,80 @@ void USeqCond_IsSameTeam::Activated()
 	OutputLinks(bSameTeam ? 0 : 1).bHasImpulse = TRUE;
 }
 
+UBOOL USeqCond_SwitchName::GetOutputLinksToActivate(TArray<INT>& OutLinks)
+{
+    TArray<FName*> Values;
+    GetNameVars(Values, TEXT("Name Value"));
+
+    UBOOL bMatched = FALSE;
+    for (const FName* Value : Values)
+    {
+        if (!Value)
+        {
+            continue;
+        }
+
+        UBOOL bMatchedValue = FALSE;
+        for (INT Index = 0; Index < SupportedValues.Num(); ++Index)
+        {
+            const FSwitchNameCase& Case = SupportedValues(Index);
+            if (Case.NameValue == *Value)
+            {
+                OutLinks.AddUniqueItem(Index);
+                bMatched = bMatchedValue = TRUE;
+                if (!Case.bFallThru)
+                {
+                    break;
+                }
+            }
+        }
+        if (!bMatchedValue && SupportedValues.Num() > 0)
+        {
+            OutLinks.AddUniqueItem(SupportedValues.Num() - 1);
+        }
+    }
+    return bMatched;
+}
+
+INT USeqCond_SwitchName::FindCaseValueIndex(INT OutputLinkIndex) const
+{
+    if (!OutputLinks.IsValidIndex(OutputLinkIndex))
+    {
+        return INDEX_NONE;
+    }
+    for (INT Index = SupportedValues.Num() - 1; Index >= 0; --Index)
+    {
+        if (OutputLinks(OutputLinkIndex).LinkDesc == SupportedValues(Index).NameValue.ToString())
+        {
+            return Index;
+        }
+    }
+    return INDEX_NONE;
+}
+
+INT USeqCond_SwitchName::GetSupportedValueCount() const
+{
+    return SupportedValues.Num();
+}
+
+FString USeqCond_SwitchName::GetCaseValueString(INT ValueIndex) const
+{
+    return SupportedValues.IsValidIndex(ValueIndex)
+        ? SupportedValues(ValueIndex).NameValue.ToString() : FString();
+}
+
+#if WITH_EDITOR
+FColor USeqCond_SwitchBase::GetConnectionColor(INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex)
+{
+    if (ConnType == LOC_OUTPUT && (MouseOverConnType != LOC_OUTPUT || MouseOverConnIndex != ConnIndex)
+        && !eventIsFallThruEnabled(ConnIndex))
+    {
+        return FColor(255, 0, 0);
+    }
+    return Super::GetConnectionColor(ConnType, ConnIndex, MouseOverConnType, MouseOverConnIndex);
+}
+#endif
+
 namespace UE3::RetailEngine
 {
 UClass* StaticClassSequenceCondition() { return USequenceCondition::StaticClass(); }
@@ -183,6 +275,10 @@ UClass* StaticClassSeqCond_GetServerType() { return USeqCond_GetServerType::Stat
 UClass* StaticClassSeqCond_Increment() { return USeqCond_Increment::StaticClass(); }
 UClass* StaticClassSeqCond_IncrementFloat() { return USeqCond_IncrementFloat::StaticClass(); }
 UClass* StaticClassSeqCond_IsSameTeam() { return USeqCond_IsSameTeam::StaticClass(); }
+UClass* StaticClassSeqCond_SwitchBase() { return USeqCond_SwitchBase::StaticClass(); }
+UClass* StaticClassSeqCond_SwitchClass() { return USeqCond_SwitchClass::StaticClass(); }
+UClass* StaticClassSeqCond_SwitchName() { return USeqCond_SwitchName::StaticClass(); }
+UClass* StaticClassSeqCond_SwitchObject() { return USeqCond_SwitchObject::StaticClass(); }
 }
 
 #endif

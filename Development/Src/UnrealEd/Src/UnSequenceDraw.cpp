@@ -1769,6 +1769,7 @@ void USeqAct_PrepareMapChange::DrawExtraInfo(FCanvas* Canvas, const FVector& Box
  *						INDEX_NONE if the user is not currently mousing over the specified link connector.  The index for the
  *						link being moused over otherwise.
  */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 FColor USeqCond_SwitchBase::GetConnectionColor( INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex )
 {
 	if( ConnType == LOC_OUTPUT )
@@ -1782,6 +1783,7 @@ FColor USeqCond_SwitchBase::GetConnectionColor( INT ConnType, INT ConnIndex, INT
 	return Super::GetConnectionColor( ConnType, ConnIndex, MouseOverConnType, MouseOverConnIndex );
 }
 
+#endif
 /** Overridden to append ExtraDelay information to comment area. */
 void USeqAct_PlaySound::DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size)
 {

@@ -200,6 +200,9 @@ class UDecalComponent : public UPrimitiveComponent
 public:
     //## BEGIN PROPS DecalComponent
 private:
+#if UE3_RETAIL_NATIVE_LOOKUP
+    friend class UActorFactoryDecal;
+#endif
     class UMaterialInterface* DecalMaterial;
 public:
     FLOAT Width;
@@ -489,7 +492,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE);
+#endif
 	
 	/**
 	 * Fill the data fields of this actor with the current selection
@@ -510,7 +517,9 @@ public:
 	 * (which is to call AutoFillFields() with an empty selection set) should be sufficient for most factories, but this method is provided
 	 * to allow customized behavior.
 	 */
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	virtual void ClearFields();
+#endif
 };
 
 class UActorFactoryDecalMovable : public UActorFactoryDecal

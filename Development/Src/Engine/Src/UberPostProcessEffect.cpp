@@ -7,6 +7,205 @@ Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 #include "EnginePrivate.h"
 #include "ScenePrivate.h"
 #include "SceneFilterRendering.h"
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(UUberPostProcessEffect);
+
+namespace
+{
+constexpr INT UberShaderVersion = 502;
+constexpr INT UberShaderLicenseeVersion = 40;
+
+FLOAT ClampDesaturation(FLOAT Value)
+{
+	return Value >= 0.f ? Min(Value, 1.f) : 0.f;
+}
+
+class FUberPostProcessBlendPixelShader : public FDOFAndBloomBlendShader
+{
+	DECLARE_SHADER_TYPE(FUberPostProcessBlendPixelShader, Global);
+public:
+	FUberPostProcessBlendPixelShader() {}
+	explicit FUberPostProcessBlendPixelShader(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
+		: FDOFAndBloomBlendShader(Initializer)
+	{
+		SceneShadowsAndDesaturation.Bind(Initializer.ParameterMap, TEXT("SceneShadowsAndDesaturation"), TRUE);
+		SceneInverseHighLights.Bind(Initializer.ParameterMap, TEXT("SceneInverseHighLights"), TRUE);
+		SceneMidTones.Bind(Initializer.ParameterMap, TEXT("SceneMidTones"), TRUE);
+		SceneScaledLuminanceWeight.Bind(Initializer.ParameterMap, TEXT("SceneScaledLuminanceWeight"), TRUE);
+		GammaColorScaleAndInverse.Bind(Initializer.ParameterMap, TEXT("GammaColorScaleAndInverse"), TRUE);
+		GammaOverlayColor.Bind(Initializer.ParameterMap, TEXT("GammaOverlayColor"), TRUE);
+	}
+
+	static UBOOL ShouldCache(EShaderPlatform) { return TRUE; }
+	static void ModifyCompilationEnvironment(EShaderPlatform, FShaderCompilerEnvironment&) {}
+
+	virtual UBOOL Serialize(FArchive& Ar)
+	{
+		const UBOOL bOutdated = FDOFAndBloomBlendShader::Serialize(Ar);
+		Ar << SceneShadowsAndDesaturation << SceneInverseHighLights << SceneMidTones << SceneScaledLuminanceWeight;
+		Ar << GammaColorScaleAndInverse << GammaOverlayColor;
+		return bOutdated;
+	}
+
+	void Set(const FViewInfo& View, const FDepthOfFieldParams& DOF, const FVector& Shadows,
+		const FVector& HighLights, const FVector& MidTones, FLOAT Desaturation, FLOAT DisplayGamma)
+	{
+		const FPixelShaderRHIParamRef ShaderRHI = GetPixelShader();
+		const FLOAT OverlayAlpha = View.OverlayColor.A;
+		const FLOAT SceneWeight = 1.f - OverlayAlpha;
+		constexpr FLOAT MinGammaValue = 0.0001f;
+		const FVector GammaColorScale(
+			Max(View.ColorScale.R * SceneWeight, MinGammaValue),
+			Max(View.ColorScale.G * SceneWeight, MinGammaValue),
+			Max(View.ColorScale.B * SceneWeight, MinGammaValue));
+
+		DepthOfField.SetPS(this, DOF);
+		SetPixelShaderValue(ShaderRHI, SceneInverseHighLights,
+			FVector4(1.f / HighLights.X, 1.f / HighLights.Y, 1.f / HighLights.Z, 0.f));
+		SetPixelShaderValue(ShaderRHI, SceneShadowsAndDesaturation, FVector4(Shadows, 1.f - Desaturation));
+		SetPixelShaderValue(ShaderRHI, SceneMidTones, FVector4(MidTones, 1.f));
+		SetPixelShaderValue(ShaderRHI, SceneScaledLuminanceWeight,
+			FVector4(0.30f * Desaturation, 0.59f * Desaturation, 0.11f * Desaturation, 0.f));
+		SetPixelShaderValue(ShaderRHI, GammaColorScaleAndInverse,
+			FVector4(GammaColorScale, 1.f / Max(DisplayGamma, MinGammaValue)));
+		SetPixelShaderValue(ShaderRHI, GammaOverlayColor,
+			FVector4(View.OverlayColor.R / GammaColorScale.X * OverlayAlpha,
+				View.OverlayColor.G / GammaColorScale.Y * OverlayAlpha,
+				View.OverlayColor.B / GammaColorScale.Z * OverlayAlpha, 0.f));
+		SetSceneTextures(View);
+	}
+
+private:
+	FShaderParameter SceneShadowsAndDesaturation;
+	FShaderParameter SceneInverseHighLights;
+	FShaderParameter SceneMidTones;
+	FShaderParameter SceneScaledLuminanceWeight;
+	FShaderParameter GammaColorScaleAndInverse;
+	FShaderParameter GammaOverlayColor;
+};
+
+IMPLEMENT_SHADER_TYPE(, FUberPostProcessBlendPixelShader, TEXT("UberPostProcessBlendPixelShader"), TEXT("Main"), SF_Pixel, UberShaderVersion, UberShaderLicenseeVersion);
+
+class FUberPostProcessSceneProxy : public FDOFAndBloomPostProcessSceneProxy
+{
+public:
+	FUberPostProcessSceneProxy(const UUberPostProcessEffect* Effect, const FPostProcessSettings* Settings)
+		: FDOFAndBloomPostProcessSceneProxy(Effect, Settings)
+		, Shadows(Settings ? Settings->Scene_Shadows : Effect->SceneShadows)
+		, HighLights(Settings ? Settings->Scene_HighLights : Effect->SceneHighLights)
+		, MidTones(Settings ? Settings->Scene_MidTones : Effect->SceneMidTones)
+		, Desaturation(Settings ? Settings->Scene_Desaturation : Effect->SceneDesaturation)
+	{
+		if (Settings && !Settings->bEnableSceneEffect)
+		{
+			Shadows = FVector(0.f, 0.f, 0.f);
+			HighLights = MidTones = FVector(1.f, 1.f, 1.f);
+			Desaturation = 0.f;
+		}
+	}
+
+	virtual UBOOL Render(UINT, FViewInfo& View, const FMatrix&) override
+	{
+		const UINT Width = GSceneRenderTargets.GetBufferSizeX();
+		const UINT Height = GSceneRenderTargets.GetBufferSizeY();
+		const UINT FilterWidth = GSceneRenderTargets.GetFilterBufferSizeX();
+		const UINT FilterHeight = GSceneRenderTargets.GetFilterBufferSizeY();
+		const UINT Downsample = GSceneRenderTargets.GetFilterDownsampleFactor();
+		const UINT BlurWidth = View.RenderTargetSizeX / Downsample;
+		const UINT BlurHeight = View.RenderTargetSizeY / Downsample;
+
+		RenderGatherPass(View);
+		GaussianBlurFilterBuffer(BlurWidth, BlurHeight, BlurKernelSize);
+
+		const FRenderTarget* Target = View.Family->RenderTarget;
+		const UBOOL bResolveScene = View.Family->bResolveScene;
+		const UBOOL bDirectOutput = bResolveScene && FinalEffectInGroup && !GSystemSettings.NeedsUpscale();
+		if (!bResolveScene)
+			GSceneRenderTargets.BeginRenderingSceneColor();
+		else if (bDirectOutput)
+			RHISetRenderTarget(Target->GetRenderTargetSurface(), FSurfaceRHIRef());
+		else
+			GSceneRenderTargets.BeginRenderingSceneColorLDR();
+
+		TShaderMapRef<FUberPostProcessBlendPixelShader> PixelShader(GetGlobalShaderMap());
+		PixelShader->Set(View, DOF, Shadows, HighLights, MidTones, ClampDesaturation(Desaturation),
+			bResolveScene ? Target->GetDisplayGamma() : 1.f);
+		static FGlobalBoundShaderState BlendState;
+
+		if (bDirectOutput)
+		{
+			const UINT TargetWidth = Target->GetSizeX();
+			const UINT TargetHeight = Target->GetSizeY();
+			const FLOAT ScaleX = 0.5f * TargetWidth / Width;
+			const FLOAT ScaleY = 0.5f * TargetHeight / Height;
+			BindRetailDOFBlendVertexShader(BlendState, *PixelShader, FVector4(ScaleX, -ScaleY,
+				ScaleY + GPixelCenterOffset / Height - (View.Y - View.RenderTargetY) / Height,
+				ScaleX + GPixelCenterOffset / Width - (View.X - View.RenderTargetX) / Width));
+
+			DrawDenormalizedQuad(View.X, View.Y, View.SizeX, View.SizeY, 1, 1, BlurWidth, BlurHeight,
+				TargetWidth, TargetHeight, FilterWidth, FilterHeight);
+		}
+		else
+		{
+			BindRetailDOFBlendVertexShader(BlendState, *PixelShader, FVector4(
+				0.5f, -0.5f, 0.5f + GPixelCenterOffset / Height, 0.5f + GPixelCenterOffset / Width));
+			DrawDenormalizedQuad(View.RenderTargetX, View.RenderTargetY, View.RenderTargetSizeX, View.RenderTargetSizeY,
+				1, 1, BlurWidth, BlurHeight, Width, Height, FilterWidth, FilterHeight);
+
+			if (bResolveScene)
+			{
+				GSceneRenderTargets.FinishRenderingSceneColorLDR(TRUE,
+					FResolveRect(View.RenderTargetX, View.RenderTargetY,
+						View.RenderTargetX + View.RenderTargetSizeX, View.RenderTargetY + View.RenderTargetSizeY));
+			}
+			else
+			{
+				GSceneRenderTargets.FinishRenderingSceneColor();
+			}
+		}
+		View.bUseLDRSceneColor = TRUE;
+		return TRUE;
+	}
+
+private:
+	FVector Shadows;
+	FVector HighLights;
+	FVector MidTones;
+	FLOAT Desaturation;
+};
+}
+
+FPostProcessSceneProxy* UUberPostProcessEffect::CreateSceneProxy(const FPostProcessSettings* WorldSettings)
+{
+	return new FUberPostProcessSceneProxy(this, WorldSettings);
+}
+
+void UUberPostProcessEffect::PostLoad()
+{
+	Super::PostLoad();
+	SceneDPG = SDPG_PostProcess;
+	SceneDesaturation = ClampDesaturation(SceneDesaturation);
+}
+
+void UUberPostProcessEffect::PostEditChangeProperty(FPropertyChangedEvent& Event)
+{
+	SceneDesaturation = ClampDesaturation(SceneDesaturation);
+	SceneDPG = SDPG_PostProcess;
+	Super::PostEditChangeProperty(Event);
+}
+
+static_assert(sizeof(UUberPostProcessEffect) == 0xcc);
+static_assert(offsetof(UUberPostProcessEffect, SceneShadows) == 0xa4);
+static_assert(offsetof(UUberPostProcessEffect, SceneDesaturation) == 0xc8);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUberPostProcessEffect()
+{
+	return UUberPostProcessEffect::StaticClass();
+}
+}
+#else
 #include "UnMotionBlurEffect.h"
 #include "BokehDOF.h"
 #include "PostProcessAA.h"
@@ -1728,3 +1927,4 @@ FPostProcessSceneProxy* UUberPostProcessEffect::CreateSceneProxy(const FPostProc
 
 	return new FUberPostProcessSceneProxy(this, WorldSettings, GColorGrading, LocalTonemapperType, bLocalMotionBlur, bEnableImageGrain);
 }
+#endif

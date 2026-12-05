@@ -828,6 +828,7 @@ public:
 	void GetFloatVars(TArray<FLOAT*> &outFloats, const TCHAR *inDesc = NULL) const;
 	void GetVectorVars(TArray<FVector*> &outVectors, const TCHAR *inDesc = NULL) const;
 	void GetStringVars(TArray<FString*> &outStrings, const TCHAR *inDesc = NULL) const;
+	void GetNameVars(TArray<FName*>& OutNames, const TCHAR* Description = NULL) const;
 
 	void GetObjectVars(TArray<UObject**> &outObjects, const TCHAR *inDesc = NULL) const;
 	/** Retrieve list of UInterpData objects connected to this sequence op. */
@@ -1867,7 +1868,7 @@ public:
 	virtual void PostLoad() override;
 };
 
-class UDEPRECATED_SeqAct_DelaySwitch : public USeqAct_Latent
+class USeqAct_DelaySwitch : public USeqAct_Latent
 {
 public:
     //## BEGIN PROPS SeqAct_DelaySwitch
@@ -1877,82 +1878,11 @@ public:
     FLOAT NextLinkTime;
     //## END PROPS SeqAct_DelaySwitch
 
-    DECLARE_CLASS(UDEPRECATED_SeqAct_DelaySwitch,USeqAct_Latent,0|CLASS_Deprecated,Engine)
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-	{
-		// force at least one output link
-		if (LinkCount <= 0)
-		{
-			LinkCount = 1;
-		}
-		if (OutputLinks.Num() < LinkCount)
-		{
-			// keep adding, updating the description
-			while (OutputLinks.Num() < LinkCount)
-			{
-				INT idx = OutputLinks.AddZeroed();
-				OutputLinks(idx).LinkDesc = FString::Printf(TEXT("Link %d"),idx+1);
-			}
-		}
-		else
-		if (OutputLinks.Num() > LinkCount)
-		{
-			while (OutputLinks.Num() > LinkCount)
-			{
-				//FIXME: any cleanup needed for each link, or can we just mass delete?
-				OutputLinks.Remove(OutputLinks.Num()-1);
-			}
-		}
-		Super::PostEditChangeProperty(PropertyChangedEvent);
-	}
-
-	void Activated()
-	{
-		// reset the link index
-		CurrentIdx = 0;
-		// figure out the total delay
-		TArray<FLOAT*> floatVars;
-		GetFloatVars(floatVars,TEXT("Delay"));
-		SwitchDelay = 0.f;
-		for (INT idx = 0; idx < floatVars.Num(); idx++)
-		{
-			SwitchDelay += *(floatVars(idx));
-		}
-		NextLinkTime = SwitchDelay;
-	}
-
-	UBOOL UpdateOp(FLOAT deltaTime)
-	{
-		if (NextLinkTime <= 0.f)
-		{
-			if( CurrentIdx < OutputLinks.Num() && !OutputLinks(CurrentIdx).bDisabled &&
-				!(OutputLinks(CurrentIdx).bDisabledPIE && GIsEditor))
-			{
-				// activate the new link
-				OutputLinks(CurrentIdx).bHasImpulse = 1;
-				// fill any variables attached
-				TArray<INT*> intVars;
-				GetIntVars(intVars,TEXT("Active Link"));
-				for (INT idx = 0; idx < intVars.Num(); idx++)
-				{
-					// offset by 1 for non-programmer friendliness
-					*(intVars(idx)) = CurrentIdx + 1;
-				}
-				// and increment the link index
-				CurrentIdx++;
-			}
-			NextLinkTime = SwitchDelay;
-		}
-		else
-		{
-			NextLinkTime -= deltaTime;
-		}
-		return (CurrentIdx >= OutputLinks.Num());
-	}
-
-	void DeActivated()
-	{
-	}
+    DECLARE_CLASS(USeqAct_DelaySwitch,USeqAct_Latent,0,Engine)
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+	virtual void Activated() override;
+	virtual UBOOL UpdateOp(FLOAT DeltaTime) override;
+	virtual void DeActivated() override;
 };
 
 class USeqAct_ForceGarbageCollection : public USeqAct_Latent
@@ -2743,70 +2673,17 @@ struct FSwitchRange
     }
 };
 
-class UDEPRECATED_SeqAct_RangeSwitch : public USequenceAction
+class USeqAct_RangeSwitch : public USequenceAction
 {
 public:
     //## BEGIN PROPS SeqAct_RangeSwitch
     TArrayNoInit<struct FSwitchRange> Ranges;
     //## END PROPS SeqAct_RangeSwitch
 
-    DECLARE_CLASS(UDEPRECATED_SeqAct_RangeSwitch,USequenceAction,0|CLASS_Deprecated,Engine)
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-	{
-		if (OutputLinks.Num() < Ranges.Num())
-		{
-			// keep adding, updating the description
-			while (OutputLinks.Num() < Ranges.Num())
-			{
-				OutputLinks.AddZeroed();
-			}
-		}
-		else
-		if (OutputLinks.Num() > Ranges.Num())
-		{
-			while (OutputLinks.Num() > Ranges.Num())
-			{
-				//FIXME: any cleanup needed for each link, or can we just mass delete?
-				OutputLinks.Remove(OutputLinks.Num()-1);
-			}
-		}
-		// match all the link descriptions to the range values
-		for (INT idx = 0; idx < Ranges.Num(); idx++)
-		{
-			OutputLinks(idx).LinkDesc = FString::Printf(TEXT("%d - %d"),Ranges(idx).Min,Ranges(idx).Max);
-		}
-		Super::PostEditChangeProperty(PropertyChangedEvent);
-	}
-
-	virtual void Activated()
-	{
-		USequenceOp::Activated();
-
-		// get all of the attached int vars
-		TArray<INT*> intVars;
-		GetIntVars(intVars,TEXT("Index"));
-		// and activate the matching outputs
-		for (INT idx = 0; idx < intVars.Num(); idx++)
-		{
-			INT activeIdx = *(intVars(idx));
-			for (INT rangeIdx = 0; rangeIdx < Ranges.Num(); rangeIdx++)
-			{
-				if (activeIdx >= Ranges(rangeIdx).Min	&&
-					activeIdx <= Ranges(rangeIdx).Max	&&
-					!OutputLinks(rangeIdx).bDisabled	&&
-					!(OutputLinks(rangeIdx).bDisabledPIE && GIsEditor)
-					)
-				{
-					OutputLinks(rangeIdx).bHasImpulse = 1;
-				}
-			}
-		}
-	}
-
-	void DeActivated()
-	{
-		// do nothing, already activated output links
-	}
+    DECLARE_CLASS(USeqAct_RangeSwitch,USequenceAction,0,Engine)
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+	virtual void Activated() override;
+	virtual void DeActivated() override;
 };
 
 class USeqAct_SetActiveAnimChild : public USequenceAction
@@ -3784,25 +3661,25 @@ public:
     {
         SeqCond_SwitchBase_eventRemoveValueEntry_Parms Parms(EC_EventParm);
         Parms.RemoveIndex=RemoveIndex;
-        ProcessEvent(FindFunctionChecked(ENGINE_RemoveValueEntry),&Parms);
+        ProcessEvent(FindFunctionChecked(FName(TEXT("RemoveValueEntry"), FNAME_Find)),&Parms);
     }
     void eventInsertValueEntry(INT InsertIndex)
     {
         SeqCond_SwitchBase_eventInsertValueEntry_Parms Parms(EC_EventParm);
         Parms.InsertIndex=InsertIndex;
-        ProcessEvent(FindFunctionChecked(ENGINE_InsertValueEntry),&Parms);
+        ProcessEvent(FindFunctionChecked(FName(TEXT("InsertValueEntry"), FNAME_Find)),&Parms);
     }
     UBOOL eventIsFallThruEnabled(INT ValueIndex)
     {
         SeqCond_SwitchBase_eventIsFallThruEnabled_Parms Parms(EC_EventParm);
         Parms.ReturnValue=FALSE;
         Parms.ValueIndex=ValueIndex;
-        ProcessEvent(FindFunctionChecked(ENGINE_IsFallThruEnabled),&Parms);
+        ProcessEvent(FindFunctionChecked(FName(TEXT("IsFallThruEnabled"), FNAME_Find)),&Parms);
         return Parms.ReturnValue;
     }
     void eventVerifyDefaultCaseValue()
     {
-        ProcessEvent(FindFunctionChecked(ENGINE_VerifyDefaultCaseValue),NULL);
+        ProcessEvent(FindFunctionChecked(FName(TEXT("VerifyDefaultCaseValue"), FNAME_Find)),NULL);
     }
     DECLARE_ABSTRACT_CLASS(USeqCond_SwitchBase,USequenceCondition,0,Engine)
 	/* === USeqCond_SwitchBase interface === */
@@ -3917,6 +3794,31 @@ public:
 	virtual FString GetCaseValueString( INT ValueIndex ) const;
 };
 
+struct FSwitchNameCase
+{
+    FName NameValue;
+    BITFIELD bFallThru:1;
+    SCRIPT_ALIGN;
+
+    FSwitchNameCase() {}
+    FSwitchNameCase(EEventParm)
+    {
+        appMemzero(this, sizeof(FSwitchNameCase));
+    }
+};
+
+class USeqCond_SwitchName : public USeqCond_SwitchBase
+{
+public:
+    TArrayNoInit<FSwitchNameCase> SupportedValues;
+
+    DECLARE_ABSTRACT_CLASS(USeqCond_SwitchName,USeqCond_SwitchBase,0,Engine)
+    virtual UBOOL GetOutputLinksToActivate(TArray<INT>& OutLinks) override;
+    virtual INT FindCaseValueIndex(INT OutputLinkIndex) const override;
+    virtual INT GetSupportedValueCount() const override;
+    virtual FString GetCaseValueString(INT ValueIndex) const override;
+};
+
 struct FSwitchObjectCase
 {
     class UObject* ObjectValue;
@@ -3937,6 +3839,7 @@ class USeqCond_SwitchObject : public USeqCond_SwitchBase
 public:
     //## BEGIN PROPS SeqCond_SwitchObject
     TArrayNoInit<struct FSwitchObjectCase> SupportedValues;
+    UClass* MetaClass;
     //## END PROPS SeqCond_SwitchObject
 
     DECLARE_CLASS(USeqCond_SwitchObject,USeqCond_SwitchBase,0,Engine)
@@ -5212,7 +5115,7 @@ AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 	USeqAct_ProjectileFactory::StaticClass(); \
 	USeqAct_AIMoveToActor::StaticClass(); \
 	USeqAct_Delay::StaticClass(); \
-	UDEPRECATED_SeqAct_DelaySwitch::StaticClass(); \
+	USeqAct_DelaySwitch::StaticClass(); \
 	USeqAct_ForceGarbageCollection::StaticClass(); \
 	USeqAct_Interp::StaticClass(); \
 	GNativeLookupFuncs.Set(FName("SeqAct_Interp"), GEngineUSeqAct_InterpNatives); \
@@ -5235,7 +5138,7 @@ AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 	USeqAct_PlayFaceFXAnim::StaticClass(); \
 	USeqAct_PlayMusicTrack::StaticClass(); \
 	USeqAct_Possess::StaticClass(); \
-	UDEPRECATED_SeqAct_RangeSwitch::StaticClass(); \
+	USeqAct_RangeSwitch::StaticClass(); \
 	USeqAct_SetActiveAnimChild::StaticClass(); \
 	USeqAct_SetApexClothingParam::StaticClass(); \
 	USeqAct_SetBlockRigidBody::StaticClass(); \
@@ -5290,6 +5193,7 @@ AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 	USeqCond_ShowGore::StaticClass(); \
 	USeqCond_SwitchBase::StaticClass(); \
 	USeqCond_SwitchClass::StaticClass(); \
+	USeqCond_SwitchName::StaticClass(); \
 	USeqCond_SwitchObject::StaticClass(); \
 	USeqCond_SwitchPlatform::StaticClass(); \
 	USequenceEvent::StaticClass(); \
@@ -5504,9 +5408,9 @@ VERIFY_CLASS_SIZE_NODIE(USeqAct_AIMoveToActor)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Delay,SeqAct_Delay,DefaultDuration)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Delay,SeqAct_Delay,RemainingTime)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Delay)
-VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SeqAct_DelaySwitch,SeqAct_DelaySwitch,LinkCount)
-VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SeqAct_DelaySwitch,SeqAct_DelaySwitch,NextLinkTime)
-VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SeqAct_DelaySwitch)
+VERIFY_CLASS_OFFSET_NODIE(USeqAct_DelaySwitch,SeqAct_DelaySwitch,LinkCount)
+VERIFY_CLASS_OFFSET_NODIE(USeqAct_DelaySwitch,SeqAct_DelaySwitch,NextLinkTime)
+VERIFY_CLASS_SIZE_NODIE(USeqAct_DelaySwitch)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_ForceGarbageCollection)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Interp,SeqAct_Interp,SavedActorTransforms)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Interp,SeqAct_Interp,ConstantCameraAnimRate)
@@ -5564,8 +5468,8 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayMusicTrack,SeqAct_PlayMusicTrack,MusicTrac
 VERIFY_CLASS_SIZE_NODIE(USeqAct_PlayMusicTrack)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Possess,SeqAct_Possess,PawnToPossess)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Possess)
-VERIFY_CLASS_OFFSET_NODIE(UDEPRECATED_SeqAct_RangeSwitch,SeqAct_RangeSwitch,Ranges)
-VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SeqAct_RangeSwitch)
+VERIFY_CLASS_OFFSET_NODIE(USeqAct_RangeSwitch,SeqAct_RangeSwitch,Ranges)
+VERIFY_CLASS_SIZE_NODIE(USeqAct_RangeSwitch)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_SetActiveAnimChild,SeqAct_SetActiveAnimChild,NodeName)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_SetActiveAnimChild,SeqAct_SetActiveAnimChild,BlendTime)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_SetActiveAnimChild)

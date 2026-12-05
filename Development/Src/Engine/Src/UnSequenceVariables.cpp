@@ -429,6 +429,12 @@ void USequenceOp::GetStringVars(TArray<FString*>& Values, const TCHAR* Descripti
 	CollectVariables<FString, &USequenceVariable::GetStringRef>(*this, Values, Description, USeqVar_String::StaticClass());
 }
 
+void USequenceOp::GetNameVars(TArray<FName*>& OutNames, const TCHAR* Description) const
+{
+    CollectVariables<FName, &USequenceVariable::GetNameRef>(
+        *this, OutNames, Description, USeqVar_Name::StaticClass(), TRUE);
+}
+
 UBOOL USeqVar_Vector::SupportsProperty(UProperty* Property)
 {
 	if (UArrayProperty* Array = Cast<UArrayProperty>(Property))
@@ -550,8 +556,7 @@ void USeqVar_Name::PublishValue(USequenceOp* Op, UProperty* Property, FSeqVarLin
 		return;
 
 	TArray<FName*> Values;
-	CollectVariables<FName, &USequenceVariable::GetNameRef>(*Op, Values,
-		*VarLink.LinkDesc, StaticClass(), TRUE);
+	Op->GetNameVars(Values, *VarLink.LinkDesc);
 	const FName Name = Values.Num() ? *Values.Last() : NAME_None;
 	*reinterpret_cast<FName*>(reinterpret_cast<BYTE*>(Op) + Property->Offset) = Name;
 }
@@ -562,8 +567,7 @@ void USeqVar_Name::PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLi
 		return;
 
 	TArray<FName*> Values;
-	CollectVariables<FName, &USequenceVariable::GetNameRef>(*Op, Values,
-		*VarLink.LinkDesc, StaticClass(), TRUE);
+	Op->GetNameVars(Values, *VarLink.LinkDesc);
 	const FName& Name = *reinterpret_cast<const FName*>(reinterpret_cast<const BYTE*>(Op) + Property->Offset);
 	for (INT Index = 0; Index < Values.Num(); ++Index)
 	{

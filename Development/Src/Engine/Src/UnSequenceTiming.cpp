@@ -6,6 +6,8 @@
 IMPLEMENT_CLASS(USeqAct_Timer);
 IMPLEMENT_CLASS(USeqAct_Delay);
 IMPLEMENT_CLASS(USeqAct_Gate);
+IMPLEMENT_CLASS(USeqAct_DelaySwitch);
+IMPLEMENT_CLASS(USeqAct_RangeSwitch);
 
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USeqAct_Timer) == 0xe4);
@@ -18,6 +20,14 @@ static_assert(offsetof(USeqAct_Delay, LastUpdateTime) == 0xf8);
 static_assert(offsetof(USeqAct_Delay, RemainingTime) == 0xfc);
 static_assert(sizeof(USeqAct_Gate) == 0xe4);
 static_assert(offsetof(USeqAct_Gate, AutoCloseCount) == 0xe0);
+static_assert(sizeof(USeqAct_DelaySwitch) == 0xfc);
+static_assert(offsetof(USeqAct_DelaySwitch, LinkCount) == 0xec);
+static_assert(offsetof(USeqAct_DelaySwitch, CurrentIdx) == 0xf0);
+static_assert(offsetof(USeqAct_DelaySwitch, SwitchDelay) == 0xf4);
+static_assert(offsetof(USeqAct_DelaySwitch, NextLinkTime) == 0xf8);
+static_assert(sizeof(USeqAct_RangeSwitch) == 0xe8);
+static_assert(offsetof(USeqAct_RangeSwitch, Ranges) == 0xdc);
+static_assert(sizeof(FSwitchRange) == 0x8);
 #endif
 
 void USeqAct_Timer::Activated()
@@ -117,11 +127,109 @@ void USeqAct_Gate::Activated()
 	}
 }
 
+void USeqAct_DelaySwitch::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+    LinkCount = Max(LinkCount, 1);
+    while (OutputLinks.Num() < LinkCount)
+    {
+        const INT Index = OutputLinks.AddZeroed();
+        OutputLinks(Index).LinkDesc = FString::Printf(TEXT("Link %d"), Index + 1);
+    }
+    while (OutputLinks.Num() > LinkCount)
+    {
+        OutputLinks.Remove(OutputLinks.Num() - 1);
+    }
+    Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void USeqAct_DelaySwitch::Activated()
+{
+    CurrentIdx = 0;
+    TArray<FLOAT*> Delays;
+    GetFloatVars(Delays, TEXT("Delay"));
+    SwitchDelay = 0.f;
+    for (FLOAT* Delay : Delays)
+    {
+        SwitchDelay += *Delay;
+    }
+    NextLinkTime = SwitchDelay;
+}
+
+UBOOL USeqAct_DelaySwitch::UpdateOp(FLOAT DeltaTime)
+{
+    if (NextLinkTime <= 0.f)
+    {
+        if (CurrentIdx < OutputLinks.Num() && OutputLinks(CurrentIdx).ActivateOutputLink())
+        {
+            TArray<INT*> ActiveLinks;
+            GetIntVars(ActiveLinks, TEXT("Active Link"));
+            for (INT* Value : ActiveLinks)
+            {
+                *Value = CurrentIdx + 1;
+            }
+            ++CurrentIdx;
+        }
+        NextLinkTime = SwitchDelay;
+    }
+    else
+    {
+        NextLinkTime -= DeltaTime;
+    }
+    return CurrentIdx >= OutputLinks.Num();
+}
+
+void USeqAct_DelaySwitch::DeActivated()
+{
+    // UpdateOp emits individual outputs.
+}
+
+void USeqAct_RangeSwitch::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+    if (OutputLinks.Num() < Ranges.Num())
+    {
+        OutputLinks.AddZeroed(Ranges.Num() - OutputLinks.Num());
+    }
+    while (OutputLinks.Num() > Ranges.Num())
+    {
+        OutputLinks.Remove(OutputLinks.Num() - 1);
+    }
+    for (INT Index = 0; Index < Ranges.Num(); ++Index)
+    {
+        const FSwitchRange& Range = Ranges(Index);
+        OutputLinks(Index).LinkDesc = FString::Printf(TEXT("%d - %d"), Range.Min, Range.Max);
+    }
+    Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void USeqAct_RangeSwitch::Activated()
+{
+    TArray<INT*> Values;
+    GetIntVars(Values, TEXT("Index"));
+    for (const INT* Value : Values)
+    {
+        for (INT Index = 0; Index < Ranges.Num(); ++Index)
+        {
+            const FSwitchRange& Range = Ranges(Index);
+            if (*Value >= Range.Min && *Value <= Range.Max)
+            {
+                OutputLinks(Index).ActivateOutputLink();
+            }
+        }
+    }
+}
+
+void USeqAct_RangeSwitch::DeActivated()
+{
+    // Activated emits matching outputs.
+}
+
 namespace UE3::RetailEngine
 {
 UClass* StaticClassSeqAct_Timer() { return USeqAct_Timer::StaticClass(); }
 UClass* StaticClassSeqAct_Delay() { return USeqAct_Delay::StaticClass(); }
 UClass* StaticClassSeqAct_Gate() { return USeqAct_Gate::StaticClass(); }
+UClass* StaticClassSeqAct_DelaySwitch() { return USeqAct_DelaySwitch::StaticClass(); }
+UClass* StaticClassSeqAct_RangeSwitch() { return USeqAct_RangeSwitch::StaticClass(); }
 }
 
 #endif

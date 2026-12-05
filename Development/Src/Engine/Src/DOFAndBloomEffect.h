@@ -377,5 +377,39 @@ protected:
 	static FGlobalBoundShaderState BlendBoundShaderState;
 };
 
+#else
+
+#include "DepthOfFieldCommon.h"
+
+class FDOFAndBloomBlendShader : public FGlobalShader
+{
+protected:
+	FDOFAndBloomBlendShader() {}
+	explicit FDOFAndBloomBlendShader(const FGlobalShaderType::CompiledShaderInitializerType& Initializer);
+
+	virtual UBOOL Serialize(FArchive& Ar);
+	void SetSceneTextures(const FViewInfo& View);
+	FDOFShaderParameters DepthOfField;
+
+private:
+	FSceneTextureShaderParameters SceneTextures;
+	FShaderResourceParameter BlurredImage;
+};
+
+class FDOFAndBloomPostProcessSceneProxy : public FPostProcessSceneProxy
+{
+public:
+	FDOFAndBloomPostProcessSceneProxy(const UDOFAndBloomEffect* Effect, const FPostProcessSettings* WorldSettings);
+	virtual UBOOL Render(UINT DPG, FViewInfo& View, const FMatrix& CanvasTransform) override;
+
+protected:
+	void RenderGatherPass(FViewInfo& View);
+	FDepthOfFieldParams DOF;
+	FLOAT BlurKernelSize;
+
+private:
+	FLOAT BloomScale;
+};
+
 #endif
 #endif

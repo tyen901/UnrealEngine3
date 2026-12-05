@@ -13888,7 +13888,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual FString GetMenuName( void );
 	
@@ -13924,7 +13928,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual FString GetMenuName( void );
 	
@@ -13998,7 +14006,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14059,7 +14071,9 @@ public:
     FVector DrawScale3D;
     BITFIELD bNoEncroachCheck:1;
     BITFIELD bNotifyRigidBodyCollision:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bBlockRigidBody:1;
+#endif
     BITFIELD bUseCompartment:1;
     BITFIELD bCastDynamicShadow:1;
     SCRIPT_ALIGN;
@@ -14078,7 +14092,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14102,14 +14120,21 @@ public:
     BITFIELD bStartAwake:1;
     BITFIELD bDamageAppliesImpulse:1;
     BITFIELD bLocalSpaceInitialVelocity:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bEnableStayUprightSpring:1;
+#endif
     SCRIPT_ALIGN;
     FVector InitialVelocity;
     class UDistributionVector* AdditionalVelocity;
     class UDistributionVector* InitialAngularVelocity;
     BYTE RBChannel;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    SCRIPT_ALIGN;
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT StayUprightTorqueFactor;
     FLOAT StayUprightMaxTorque;
+#endif
     //## END PROPS ActorFactoryRigidBody
 
     DECLARE_CLASS(UActorFactoryRigidBody,UActorFactoryDynamicSM,0|CLASS_Config,Engine)
@@ -14124,7 +14149,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 };
@@ -14134,6 +14163,9 @@ class UActorFactoryEmitter : public UActorFactory
 public:
     //## BEGIN PROPS ActorFactoryEmitter
     class UParticleSystem* ParticleSystem;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    class UParticleSystemComponent* ParticleSystemPhysX;
+#endif
     //## END PROPS ActorFactoryEmitter
 
     DECLARE_CLASS(UActorFactoryEmitter,UActorFactory,0|CLASS_Config,Engine)
@@ -14148,7 +14180,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14252,7 +14288,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14314,7 +14354,11 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
+#else
 	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
+#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -19743,6 +19787,12 @@ public:
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 };
 
+class UDEPRECATED_BloomEffect : public UPostProcessEffect
+{
+public:
+    DECLARE_CLASS(UDEPRECATED_BloomEffect,UPostProcessEffect,CLASS_Deprecated,Engine)
+};
+
 class UDOFAndBloomEffect : public UDOFEffect
 {
 public:
@@ -19795,59 +19845,18 @@ public:
 	virtual UBOOL IsShown(const FSceneView* View) const;
 };
 
-class UUberPostProcessEffect : public UDOFBloomMotionBlurEffect
+class UUberPostProcessEffect : public UDOFAndBloomEffect
 {
 public:
-    //## BEGIN PROPS UberPostProcessEffect
     FVector SceneShadows;
     FVector SceneHighLights;
     FVector SceneMidTones;
     FLOAT SceneDesaturation;
-    FVector SceneColorize;
-    BYTE TonemapperType;
-    BYTE PostProcessAAType;
-    FLOAT TonemapperRange;
-    FLOAT TonemapperToeFactor;
-    FLOAT TonemapperScale;
-    FLOAT MotionBlurSoftEdgeKernelSize;
-    BITFIELD bEnableImageGrain:1;
-    BITFIELD bScaleEffectsWithViewSize:1;
-    BITFIELD bEnableHDRTonemapper_DEPRECATED:1;
-    FLOAT SceneImageGrainScale;
-    FLOAT BloomWeightSmall;
-    FLOAT BloomWeightMedium;
-    FLOAT BloomWeightLarge;
-    FLOAT BloomSizeScaleSmall;
-    FLOAT BloomSizeScaleMedium;
-    FLOAT BloomSizeScaleLarge;
-    FLOAT EdgeDetectionThreshold;
-    struct FLUTBlender PreviousLUTBlender;
-    FLOAT SceneHDRTonemapperScale_DEPRECATED;
-    //## END PROPS UberPostProcessEffect
 
-    DECLARE_CLASS(UUberPostProcessEffect,UDOFBloomMotionBlurEffect,0,Engine)
-	// UPostProcessEffect interface
-
-	/**
-	 * Creates a proxy to represent the render info for a post process effect
-	 * @param WorldSettings - The world's post process settings for the view.
-	 * @return The proxy object.
-	 */
-	virtual class FPostProcessSceneProxy* CreateSceneProxy(const FPostProcessSettings* WorldSettings);
-
-	// UObject interface
-
-	/**
-	* Called after this instance has been serialized.  UberPostProcessEffect should only
-	* ever exists in the SDPG_PostProcess scene
-	*/
-	virtual void PostLoad();
-	
-	/**
-	 * Called when properties change.  UberPostProcessEffect should only
-	 * ever exists in the SDPG_PostProcess scene
-	 */
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+    DECLARE_CLASS(UUberPostProcessEffect,UDOFAndBloomEffect,0,Engine)
+    virtual FPostProcessSceneProxy* CreateSceneProxy(const FPostProcessSettings* WorldSettings);
+    virtual void PostLoad();
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& Event);
 };
 
 class UMaterialEffect : public UPostProcessEffect
@@ -21880,7 +21889,7 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 	UPostProcessChain::StaticClass(); \
 	UPostProcessEffect::StaticClass(); \
 	UAmbientOcclusionEffect::StaticClass(); \
-	UBlurEffect::StaticClass(); \
+	UDEPRECATED_BloomEffect::StaticClass(); \
 	UDOFEffect::StaticClass(); \
 	UDOFAndBloomEffect::StaticClass(); \
 	UDOFBloomMotionBlurEffect::StaticClass(); \
@@ -23417,8 +23426,7 @@ VERIFY_CLASS_SIZE_NODIE(UPostProcessEffect)
 VERIFY_CLASS_OFFSET_NODIE(UAmbientOcclusionEffect,AmbientOcclusionEffect,OcclusionColor)
 VERIFY_CLASS_OFFSET_NODIE(UAmbientOcclusionEffect,AmbientOcclusionEffect,HistoryWeightConvergenceTime)
 VERIFY_CLASS_SIZE_NODIE(UAmbientOcclusionEffect)
-VERIFY_CLASS_OFFSET_NODIE(UBlurEffect,BlurEffect,BlurKernelSize)
-VERIFY_CLASS_SIZE_NODIE(UBlurEffect)
+VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_BloomEffect)
 VERIFY_CLASS_OFFSET_NODIE(UDOFEffect,DOFEffect,FalloffExponent)
 VERIFY_CLASS_OFFSET_NODIE(UDOFEffect,DOFEffect,FocusPosition)
 VERIFY_CLASS_SIZE_NODIE(UDOFEffect)
@@ -23429,7 +23437,7 @@ VERIFY_CLASS_OFFSET_NODIE(UDOFBloomMotionBlurEffect,DOFBloomMotionBlurEffect,Max
 VERIFY_CLASS_OFFSET_NODIE(UDOFBloomMotionBlurEffect,DOFBloomMotionBlurEffect,CameraTranslationThreshold)
 VERIFY_CLASS_SIZE_NODIE(UDOFBloomMotionBlurEffect)
 VERIFY_CLASS_OFFSET_NODIE(UUberPostProcessEffect,UberPostProcessEffect,SceneShadows)
-VERIFY_CLASS_OFFSET_NODIE(UUberPostProcessEffect,UberPostProcessEffect,SceneHDRTonemapperScale_DEPRECATED)
+VERIFY_CLASS_OFFSET_NODIE(UUberPostProcessEffect,UberPostProcessEffect,SceneDesaturation)
 VERIFY_CLASS_SIZE_NODIE(UUberPostProcessEffect)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialEffect,MaterialEffect,Material)
 VERIFY_CLASS_SIZE_NODIE(UMaterialEffect)

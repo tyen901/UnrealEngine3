@@ -8,7 +8,9 @@
 #include "SceneFilterRendering.h"
 
 IMPLEMENT_CLASS(UDOFAndBloomEffect);
-#if !UE3_RETAIL_NATIVE_LOOKUP
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(UDEPRECATED_BloomEffect);
+#else
 IMPLEMENT_CLASS(UBlurEffect);
 #endif
 
