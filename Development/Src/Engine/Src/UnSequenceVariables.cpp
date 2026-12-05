@@ -565,8 +565,10 @@ void USeqVar_Name::PopulateValue(USequenceOp* Op, UProperty* Property, FSeqVarLi
 	CollectVariables<FName, &USequenceVariable::GetNameRef>(*Op, Values,
 		*VarLink.LinkDesc, StaticClass(), TRUE);
 	const FName& Name = *reinterpret_cast<const FName*>(reinterpret_cast<const BYTE*>(Op) + Property->Offset);
-	for (FName* Value : Values)
-		*Value = Name;
+	for (INT Index = 0; Index < Values.Num(); ++Index)
+	{
+		*Values(Index) = Name;
+	}
 }
 
 UBOOL USeqVar_UIRange::SupportsProperty(UProperty* Property)
