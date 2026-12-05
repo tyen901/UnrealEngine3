@@ -2152,7 +2152,7 @@ UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename
 //
 // C++ style memory allocation.
 //
-#if !UE3_GENERIC_EDITOR || !defined(_MSC_VER)
+#if !defined(_MSC_VER) || (!_WINDOWS && !UE3_GENERIC_EDITOR)
 OPERATOR_NEW_INLINE void* operator new( size_t Size )
 #if __GNUC__ && __cplusplus < 201703L && !PS3 && !IPHONE && !ANDROID && !FLASH
 throw (std::bad_alloc)

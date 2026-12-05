@@ -5,9 +5,8 @@
 
 #include "CorePrivate.h"
 
-#if UE3_GENERIC_EDITOR && defined(_MSC_VER)
-// Replacement allocation functions belong to the editor executable. Defining
-// them inline in every translation unit violates the C++ allocation contract.
+#if defined(_MSC_VER) && (_WINDOWS || UE3_GENERIC_EDITOR)
+// Keep sized and unsized deletion on the same heap as allocation.
 void* operator new(size_t Size) { return appMalloc(Size); }
 void* operator new[](size_t Size) { return appMalloc(Size); }
 void operator delete(void* Ptr) noexcept { appFree(Ptr); }
