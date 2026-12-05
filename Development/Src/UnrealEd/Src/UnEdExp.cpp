@@ -3149,7 +3149,7 @@ namespace UE3::RetailEditor
 }
 #endif
 
-#if !UE3_RETAIL_TD
+#include "ScopedPointer.h"
 
 /*------------------------------------------------------------------------------
 UStaticMeshExporterOBJ implementation.
@@ -3167,132 +3167,83 @@ void UStaticMeshExporterOBJ::InitializeIntrinsicPropertyValues()
 }
 UBOOL UStaticMeshExporterOBJ::ExportText(const FExportObjectInnerContext* Context, UObject* Object, const TCHAR* Type, FOutputDevice& Ar, FFeedbackContext* Warn, DWORD PortFlags)
 {
-	UStaticMesh* StaticMesh = CastChecked<UStaticMesh>( Object );
-	FStaticMeshRenderData* RenderData = StaticMesh->GetLODForExport(0);
-
-	if (RenderData)
+	FStaticMeshRenderData* RenderData = CastChecked<UStaticMesh>(Object)->GetLODForExport(0);
+	if (!RenderData)
 	{
-		// Create a new filename for the lightmap coordinate OBJ file (by adding "_UV1" to the end of the filename)
-		FString Filename = UExporter::CurrentFilename.Left( UExporter::CurrentFilename.Len() - 4 ) + "_UV1." + UExporter::CurrentFilename.Right( 3 );
-
-		// Open a second archive here so we can export lightmap coordinates at the same time we export the regular mesh
-		FArchive* UV1File = GFileManager->CreateFileWriter( *Filename, FILEWRITE_AllowRead );
-
-		TArray<FVector> Verts;				// The verts in the mesh
-		TArray<FVector2D> UVs;				// UV coords from channel 0
-		TArray<FVector2D> UVLMs;			// Lightmap UVs from channel 1
-		TArray<FVector> Normals;			// Normals
-		TArray<DWORD> SmoothingMasks;		// Complete collection of the smoothing groups from all triangles
-		TArray<DWORD> UniqueSmoothingMasks;	// Collection of the unique smoothing groups (used when writing out the face info into the OBJ file so we can group by smoothing group)
-
-		UV1File->Logf( TEXT("# UnrealEd OBJ exporter\r\n") );
-		Ar.Log( TEXT("# UnrealEd OBJ exporter\r\n") );
-
-		UINT Count = RenderData->RawTriangles.GetElementCount();
-
-		// Collect all the data about the mesh
-		Verts.Reserve(3 * Count);
-		UVs.Reserve(3 * Count);
-		UVLMs.Reserve(3 * Count);
-		Normals.Reserve(3 * Count);
-		SmoothingMasks.Reserve(Count);
-		UniqueSmoothingMasks.Reserve(Count);
-
-		const FStaticMeshTriangle* RawTriangleData = (FStaticMeshTriangle*) RenderData->RawTriangles.Lock(LOCK_READ_ONLY);
-		for( UINT tri = 0 ; tri < Count ; tri++ )
-		{
-			// Vertices
-			Verts.AddItem( RawTriangleData[tri].Vertices[0] );
-			Verts.AddItem( RawTriangleData[tri].Vertices[1] );
-			Verts.AddItem( RawTriangleData[tri].Vertices[2] );
-
-			// UVs from channel 0
-			UVs.AddItem( RawTriangleData[tri].UVs[0][0] );
-			UVs.AddItem( RawTriangleData[tri].UVs[1][0] );
-			UVs.AddItem( RawTriangleData[tri].UVs[2][0] );
-
-			// UVs from channel 1 (lightmap coords)
-			UVLMs.AddItem( RawTriangleData[tri].UVs[0][1] );
-			UVLMs.AddItem( RawTriangleData[tri].UVs[1][1] );
-			UVLMs.AddItem( RawTriangleData[tri].UVs[2][1] );
-
-			// Normals
-			Normals.AddItem( RawTriangleData[tri].TangentZ[0] );
-			Normals.AddItem( RawTriangleData[tri].TangentZ[1] );
-			Normals.AddItem( RawTriangleData[tri].TangentZ[2] );
-
-			// Smoothing groups
-			SmoothingMasks.AddItem( RawTriangleData[tri].SmoothingMask );
-
-			// Unique smoothing groups
-			UniqueSmoothingMasks.AddUniqueItem( RawTriangleData[tri].SmoothingMask );
-		}
-		RenderData->RawTriangles.Unlock();
-
-		// Write out the vertex data
-
-		UV1File->Logf( TEXT("\r\n") );
-		Ar.Log( TEXT("\r\n") );
-		for( INT v = 0 ; v < Verts.Num() ; ++v )
-		{
-			// Transform to Lightwave's coordinate system
-			UV1File->Logf( TEXT("v %f %f %f\r\n"), Verts(v).X, Verts(v).Z, Verts(v).Y );
-			Ar.Logf( TEXT("v %f %f %f\r\n"), Verts(v).X, Verts(v).Z, Verts(v).Y );
-		}
-
-		// Write out the UV data (the lightmap file differs here in that it writes from the UVLMs array instead of UVs)
-
-		UV1File->Logf( TEXT("\r\n") );
-		Ar.Log( TEXT("\r\n") );
-		for( INT uv = 0 ; uv < UVs.Num() ; ++uv )
-		{
-			// Invert the y-coordinate (Lightwave has their bitmaps upside-down from us).
-			UV1File->Logf( TEXT("vt %f %f\r\n"), UVLMs(uv).X, 1.0f - UVLMs(uv).Y );
-			Ar.Logf( TEXT("vt %f %f\r\n"), UVs(uv).X, 1.0f - UVs(uv).Y );
-		}
-
-		// Write object header
-
-		UV1File->Logf( TEXT("\r\n") );
-		Ar.Log( TEXT("\r\n") );
-		UV1File->Logf( TEXT("g UnrealEdObject\r\n") );
-		Ar.Log( TEXT("g UnrealEdObject\r\n") );
-		UV1File->Logf( TEXT("\r\n") );
-		Ar.Log( TEXT("\r\n") );
-
-		// Write out the face windings, sectioned by unique smoothing groups
-
-		INT SmoothingGroup = 0;
-
-		for( INT sm = 0 ; sm < UniqueSmoothingMasks.Num() ; ++sm )
-		{
-			UV1File->Logf( TEXT("s %i\r\n"), SmoothingGroup );
-			Ar.Logf( TEXT("s %i\r\n"), SmoothingGroup );
-			SmoothingGroup++;
-
-			for( INT tri = 0 ; tri < RenderData->RawTriangles.GetElementCount() ; tri++ )
-			{
-				if( SmoothingMasks(tri) == UniqueSmoothingMasks(sm)  )
-				{
-					int idx = 1 + (tri * 3);
-
-					UV1File->Logf( TEXT("f %d/%d %d/%d %d/%d\r\n"), idx, idx, idx+1, idx+1, idx+2, idx+2 );
-					Ar.Logf( TEXT("f %d/%d %d/%d %d/%d\r\n"), idx, idx, idx+1, idx+1, idx+2, idx+2 );
-				}
-			}
-		}
-
-		// Write out footer
-
-		UV1File->Logf( TEXT("\r\n") );
-		Ar.Log( TEXT("\r\n") );
-		UV1File->Logf( TEXT("g\r\n") );
-		Ar.Log( TEXT("g\r\n") );
-
-		// Clean up and finish
-		delete UV1File;
+		return FALSE;
 	}
 
+	const FFilename SourceFilename(CurrentFilename);
+	const FString LightmapFilename = SourceFilename.GetBaseFilename(FALSE)
+		+ TEXT("_UV1") + SourceFilename.GetExtension(TRUE);
+	TScopedPointer<FArchive> LightmapFile(GFileManager->CreateFileWriter(*LightmapFilename, FILEWRITE_AllowRead));
+	if (!LightmapFile)
+	{
+		Warn->Logf(NAME_Error, TEXT("Couldn't create %s."), *LightmapFilename);
+		return FALSE;
+	}
+
+	auto WriteBoth = [&](const TCHAR* Format, auto... Values)
+	{
+		Ar.Logf(Format, Values...);
+		LightmapFile->Logf(Format, Values...);
+	};
+
+	const INT TriangleCount = RenderData->RawTriangles.GetElementCount();
+	const FStaticMeshTriangle* Triangles =
+		static_cast<const FStaticMeshTriangle*>(RenderData->RawTriangles.Lock(LOCK_READ_ONLY));
+
+	WriteBoth(TEXT("# UnrealEd OBJ exporter\r\n"));
+	WriteBoth(TEXT("\r\n"));
+	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+	{
+		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+		for (INT VertexIndex = 0; VertexIndex < 3; ++VertexIndex)
+		{
+			const FVector& Position = Triangle.Vertices[VertexIndex];
+			WriteBoth(TEXT("v %f %f %f\r\n"), Position.X, Position.Z, Position.Y);
+		}
+	}
+
+	TArray<DWORD> SmoothingMasks;
+	WriteBoth(TEXT("\r\n"));
+	for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+	{
+		const FStaticMeshTriangle& Triangle = Triangles[TriangleIndex];
+		SmoothingMasks.AddUniqueItem(Triangle.SmoothingMask);
+		for (INT VertexIndex = 0; VertexIndex < 3; ++VertexIndex)
+		{
+			const FVector2D& UV = Triangle.UVs[VertexIndex][0];
+			const FVector2D& LightmapUV = Triangle.UVs[VertexIndex][1];
+			Ar.Logf(TEXT("vt %f %f\r\n"), UV.X, 1.0f - UV.Y);
+			LightmapFile->Logf(TEXT("vt %f %f\r\n"), LightmapUV.X, 1.0f - LightmapUV.Y);
+		}
+	}
+
+	WriteBoth(TEXT("\r\ng UnrealEdObject\r\n\r\n"));
+	for (INT Group = 0; Group < SmoothingMasks.Num(); ++Group)
+	{
+		WriteBoth(TEXT("s %i\r\n"), Group);
+		for (INT TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
+		{
+			if (Triangles[TriangleIndex].SmoothingMask == SmoothingMasks(Group))
+			{
+				const INT FirstIndex = 1 + TriangleIndex * 3;
+				WriteBoth(TEXT("f %d/%d %d/%d %d/%d\r\n"), FirstIndex, FirstIndex,
+					FirstIndex + 1, FirstIndex + 1, FirstIndex + 2, FirstIndex + 2);
+			}
+		}
+	}
+
+	WriteBoth(TEXT("\r\ng\r\n"));
+	RenderData->RawTriangles.Unlock();
+	if (!LightmapFile->Close())
+	{
+		Warn->Logf(NAME_Error, TEXT("Couldn't finish %s."), *LightmapFilename);
+		return FALSE;
+	}
+
+#if !UE3_RETAIL_TD
 	// ------------------------------------------------------
 
 	// 
@@ -3364,11 +3315,23 @@ UBOOL UStaticMeshExporterOBJ::ExportText(const FExportObjectInnerContext* Contex
 		delete File;
 	}
 
+#endif
 
 	return TRUE;
 }
 
 IMPLEMENT_CLASS(UStaticMeshExporterOBJ);
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UStaticMeshExporterOBJ) == 0x70);
+
+namespace UE3::RetailEditor
+{
+	UClass* StaticClassStaticMeshExporterOBJ() { return UStaticMeshExporterOBJ::StaticClass(); }
+}
+#endif
+
+#if !UE3_RETAIL_TD
 
 /*------------------------------------------------------------------------------
 UStaticMeshExporterFBX implementation.

@@ -9,6 +9,7 @@
 #include "EngineTextureClasses.h"
 #include "ShaderCache.h"
 #include "UnCodecs.h"
+#include "UnConsoleTools.h"
 #include "../../UnrealEd/Inc/UnAudioCompress.h"
 #include "UnTerrain.h"
 #include "../Inc/CookPackageAssets.h"
@@ -21,11 +22,33 @@ namespace UE3::RetailEditor
 {
 namespace
 {
+enum ECookTextureFlags
+{
+	CookTextureNoPackedMip = 1 << 0,
+	CookTexturePWLGamma = 1 << 1
+};
+
 UBOOL IsConsoleCook(EPlatformType Platform)
 {
 	return Platform == PLATFORM_Xbox360 || Platform == PLATFORM_PS3;
 }
 
+}
+
+FCookPackageAssets::FCookPackageAssets(const FCookPackagesOptions& InOptions,
+	const FTextureLODSettings& InLODSettings, INT InDetailMode, UBOOL bInUseTextureFileCache,
+	UPersistentCookerData& InCookerData, FCookerTextureFileCache& InTextureCache,
+	const UPersistentCookerData* InShippingCookerData, const TCHAR* PlatformEngineConfigFilename)
+	: Options(InOptions), LODSettings(InLODSettings), DetailMode(InDetailMode),
+	  bUseTextureFileCache(bInUseTextureFileCache),
+	  CookerData(InCookerData), TextureCache(InTextureCache), ShippingCookerData(InShippingCookerData),
+	  BrushCollisionBytes(0), bConvertTexturePWLGamma(FALSE)
+{
+	if (Options.Platform == PLATFORM_Xbox360)
+	{
+		GConfig->GetBool(TEXT("Engine.PWLGamma"), TEXT("bShouldConvertPWLGamma"),
+			bConvertTexturePWLGamma, PlatformEngineConfigFilename);
+	}
 }
 
 void FCookPackageAssets::PrepareCubemapFaces(UPackage& Package) const
@@ -121,7 +144,7 @@ void FCookPackageAssets::CookObject(UPackage& Package, UObject* Object, UBOOL bS
 
 void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBOOL bSeekFree) const
 {
-	if (Texture.IsTemplate(RF_ClassDefaultObject))
+	if (Texture.IsTemplate(RF_ClassDefaultObject) || Texture.Mips.Num() == 0)
 	{
 		return;
 	}
@@ -133,7 +156,7 @@ void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBO
 	INT FirstMip = Clamp(LODSettings.CalculateLODBias(&Texture), 0, Texture.Mips.Num() - 1);
 	if (IsConsoleCook(Options.Platform))
 	{
-		CookConsoleTexture(Texture, FirstMip, bSeekFree);
+		CookConsoleTexture(Texture, FirstMip);
 		return;
 	}
 
@@ -151,6 +174,77 @@ void FCookPackageAssets::CookTexture(UPackage& Package, UTexture2D& Texture, UBO
 			Bulk.Lock(LOCK_READ_WRITE);
 			Bulk.Unlock();
 		}
+	}
+}
+
+void FCookPackageAssets::CookConsoleTexture(UTexture2D& Texture, INT FirstMip) const
+{
+	check(Options.TextureCooker);
+	FConsoleTextureCooker& Cooker = *Options.TextureCooker;
+	const UBOOL bPackMipTail = !Options.bNoPackedMipTail;
+	const DWORD Flags = (bPackMipTail ? 0 : CookTextureNoPackedMip)
+		| ((Texture.SRGB && bConvertTexturePWLGamma) ? CookTexturePWLGamma : 0);
+	const INT MipCount = Texture.Mips.Num();
+	Cooker.Init(Texture.Format, Texture.SizeX, Texture.SizeY, MipCount, Flags);
+	Texture.MipTailBaseIdx = Cooker.GetMipTailBase();
+
+	const FPixelFormatInfo& Format = GPixelFormats[Texture.Format];
+	auto Pitch = [&](INT Index)
+	{
+		return UINT(Max(1, (Texture.SizeX >> Index) / Format.BlockSizeX) * Format.BlockBytes);
+	};
+	auto LockAndResize = [](FTextureMipBulkData& Bulk, INT Size)
+	{
+		Bulk.Lock(LOCK_READ_WRITE);
+		const INT SourceSize = Bulk.GetBulkDataSize();
+		BYTE* Source = static_cast<BYTE*>(Bulk.Realloc(Size));
+		if (Size > SourceSize)
+		{
+			appMemzero(Source + SourceSize, Size - SourceSize);
+		}
+		return Source;
+	};
+
+	const INT TailBase = Texture.MipTailBaseIdx;
+	check(TailBase >= 0);
+	const INT End = bPackMipTail ? Min(MipCount, TailBase) : MipCount;
+	TArray<BYTE> Cooked;
+	for (INT Index = Min(FirstMip, TailBase); Index < End; ++Index)
+	{
+		FTextureMipBulkData& Bulk = Texture.Mips(Index).Data;
+		const UINT PlatformSize = Cooker.GetMipSize(Index);
+		const INT Size = PlatformSize ? PlatformSize : Bulk.GetBulkDataSize();
+		Cooked.Empty(Size);
+		Cooked.AddZeroed(Size);
+		BYTE* Source = LockAndResize(Bulk, Size);
+		Cooker.CookMip(Index, Source, Cooked.GetData(), Pitch(Index));
+		appMemcpy(Source, Cooked.GetData(), Size);
+		Bulk.Unlock();
+	}
+
+	if (bPackMipTail && TailBase < MipCount)
+	{
+		const INT TailSize = Cooker.GetMipSize(TailBase);
+		Cooked.Empty(TailSize);
+		Cooked.AddZeroed(TailSize);
+		TArray<void*> Sources;
+		TArray<UINT> Pitches;
+		Sources.Reserve(MipCount - TailBase);
+		Pitches.Reserve(MipCount - TailBase);
+		for (INT Index = TailBase; Index < MipCount; ++Index)
+		{
+			Sources.AddItem(LockAndResize(Texture.Mips(Index).Data, TailSize));
+			Pitches.AddItem(Pitch(Index));
+		}
+		Cooker.CookMipTail(Sources.GetData(), Pitches.GetData(), Cooked.GetData());
+		appMemcpy(Sources(0), Cooked.GetData(), TailSize);
+		for (INT Index = TailBase + 1; Index < MipCount; ++Index)
+		{
+			FTextureMipBulkData& Bulk = Texture.Mips(Index).Data;
+			Bulk.Realloc(0);
+			Bulk.Unlock();
+		}
+		Texture.Mips(TailBase).Data.Unlock();
 	}
 }
 
@@ -566,6 +660,30 @@ void FCookPackageAssets::MarkStartupObjects()
 		UObject& Object = **It;
 		Object.SetFlags(RF_MarkedByCooker);
 		TrackHandledMaterial(Object);
+	}
+}
+
+void FCookPackageAssets::CompileTerrainShaders(ATerrain& Terrain, UShaderCache* ShaderCache) const
+{
+	if (!ShaderCache)
+	{
+		return;
+	}
+
+	const EShaderPlatform Platform = Options.ShaderPlatform;
+	const EMaterialShaderQuality Slot = RetailMaterialResourceSlot(Platform);
+	const TArray<FTerrainMaterialResource*> Materials(Terrain.GetCachedTerrainMaterials(Platform));
+	for (INT Index = 0; Index < Materials.Num(); ++Index)
+	{
+		if (FTerrainMaterialResource* Resource = Materials(Index))
+		{
+			FStaticParameterSet Parameters(Resource->GetId());
+			TRefCountPtr<FMaterialShaderMap> ShaderMap;
+			if (Resource->Compile(&Parameters, Platform, Slot, ShaderMap, FALSE, FALSE))
+			{
+				ShaderCache->AddMaterialShaderMap(ShaderMap);
+			}
+		}
 	}
 }
 

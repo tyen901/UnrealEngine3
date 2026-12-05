@@ -652,6 +652,49 @@ UBOOL UTextureExporterTGA::ExportBinary( UObject* Object, const TCHAR* Type, FAr
 IMPLEMENT_CLASS(UTextureExporterTGA);
 
 #if UE3_RETAIL_TD
+void URenderTargetExporterTGA::InitializeIntrinsicPropertyValues()
+{
+	SupportedClass = UTextureRenderTarget2D::StaticClass();
+	PreferredFormatIndex = FormatExtension.AddItem(TEXT("TGA"));
+	FormatDescription.AddItem(TEXT("Targa"));
+}
+
+UBOOL URenderTargetExporterTGA::ExportBinary(UObject*, const TCHAR*, FArchive&, FFeedbackContext*, INT, DWORD)
+{
+	return FALSE;
+}
+
+IMPLEMENT_CLASS(URenderTargetExporterTGA);
+
+void URenderTargetCubeExporterTGA::StaticConstructor()
+{
+	UEnum* FaceEnum = new(GetClass(), TEXT("CubeFace"), RF_Public) UEnum();
+	TArray<FName> Faces;
+	FaceEnum->SetEnums(Faces);
+	new(GetClass(), TEXT("CubeFace"), RF_Public) UByteProperty(
+		CPP_PROPERTY(CubeFace), TEXT("CubeFace"), CPF_Edit, FaceEnum);
+}
+
+void URenderTargetCubeExporterTGA::InitializeIntrinsicPropertyValues()
+{
+	SupportedClass = UTextureRenderTargetCube::StaticClass();
+	PreferredFormatIndex = FormatExtension.AddItem(TEXT("TGA"));
+	FormatDescription.AddItem(TEXT("Targa"));
+}
+
+UBOOL URenderTargetCubeExporterTGA::ExportBinary(UObject*, const TCHAR*, FArchive&, FFeedbackContext*, INT, DWORD)
+{
+	return FALSE;
+}
+
+IMPLEMENT_CLASS(URenderTargetCubeExporterTGA);
+
+static_assert(sizeof(URenderTargetExporterTGA) == 0x70);
+static_assert(sizeof(URenderTargetCubeExporterTGA) == 0x74);
+static_assert(offsetof(URenderTargetCubeExporterTGA, CubeFace) == 0x70);
+#endif
+
+#if UE3_RETAIL_TD
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(UTextureRenderTargetFactoryNew) == 0x7c);
 static_assert(sizeof(UTextureRenderTargetCubeFactoryNew) == 0x78);
@@ -667,6 +710,8 @@ namespace UE3::RetailEditor
 	UClass* StaticClassTextureExporterBMP() { return UTextureExporterBMP::StaticClass(); }
 	UClass* StaticClassTextureExporterPCX() { return UTextureExporterPCX::StaticClass(); }
 	UClass* StaticClassTextureExporterTGA() { return UTextureExporterTGA::StaticClass(); }
+	UClass* StaticClassRenderTargetExporterTGA() { return URenderTargetExporterTGA::StaticClass(); }
+	UClass* StaticClassRenderTargetCubeExporterTGA() { return URenderTargetCubeExporterTGA::StaticClass(); }
 }
 
 #endif

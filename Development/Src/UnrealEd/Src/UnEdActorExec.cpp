@@ -1,9 +1,9 @@
 #include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
 #include "RetailEditorModes.h"
-#include "RetailGeometryMode.h"
+#include "../../Editor/Inc/RetailGeometryMode.h"
 #include "BSPOps.h"
-#include "CubeBuilder.h"
+#include "../../Editor/Inc/CubeBuilder.h"
 #include "Properties.h"
 #include "BusyCursor.h"
 #include "DlgGenericComboEntry.h"
@@ -441,7 +441,13 @@ void MirrorSelection(UUnrealEdEngine& Editor, const FVector& Scale)
 		}
 		else
 		{
-			Actor->EditorApplyMirror(Scale, Pivot);
+			const FRotationMatrix Rotation(Actor->Rotation);
+			Actor->Rotation = FMatrix(
+				-(Rotation.GetAxis(0) * Scale), Rotation.GetAxis(1) * Scale,
+				Rotation.GetAxis(2) * Scale, FVector(0.f, 0.f, 0.f)).Rotator();
+			Actor->DrawScale3D.X = -Actor->DrawScale3D.X;
+			const FVector Origin = Pivot - Actor->PrePivot;
+			Actor->Location = Origin + (Actor->Location - Origin) * Scale;
 		}
 		Actor->InvalidateLightingCache();
 		Actor->PostEditMove(TRUE);
@@ -579,9 +585,9 @@ void AlignActorSelection(UUnrealEdEngine& Editor, const TCHAR* Str)
 			for (INT Index = 0; Index < Brush->Brush->Polys->Element.Num(); ++Index)
 			{
 				FPoly& Poly = Brush->Brush->Polys->Element(Index);
-				Poly.Base = ToLocal.TransformFVector(ToWorld.TransformFVector(Poly.Base).GridSnap(GridSize));
+				Poly.Base = ToLocal.TransformFVector(FVector(ToWorld.TransformFVector(Poly.Base)).GridSnap(GridSize));
 				for (INT Vertex = 0; Vertex < Poly.Vertices.Num(); ++Vertex)
-					Poly.Vertices(Vertex) = ToLocal.TransformFVector(ToWorld.TransformFVector(Poly.Vertices(Vertex)).GridSnap(GridSize));
+					Poly.Vertices(Vertex) = ToLocal.TransformFVector(FVector(ToWorld.TransformFVector(Poly.Vertices(Vertex))).GridSnap(GridSize));
 				Poly.CalcNormal();
 			}
 			FBSPOps::FinalizeTransformedBrush(Brush);

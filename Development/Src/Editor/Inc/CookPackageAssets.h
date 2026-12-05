@@ -34,12 +34,7 @@ public:
 	FCookPackageAssets(const FCookPackagesOptions& InOptions, const FTextureLODSettings& InLODSettings,
 		INT InDetailMode, UBOOL bInUseTextureFileCache,
 		UPersistentCookerData& InCookerData, FCookerTextureFileCache& InTextureCache,
-		const UPersistentCookerData* InShippingCookerData)
-		: Options(InOptions), LODSettings(InLODSettings), DetailMode(InDetailMode),
-		  bUseTextureFileCache(bInUseTextureFileCache),
-		  CookerData(InCookerData), TextureCache(InTextureCache), ShippingCookerData(InShippingCookerData),
-		  BrushCollisionBytes(0)
-	{}
+		const UPersistentCookerData* InShippingCookerData, const TCHAR* PlatformEngineConfigFilename);
 
 	void PrepareCubemapFaces(UPackage& Package) const;
 	void CookObject(UPackage& Package, UObject* Object, UBOOL bSeekFree);
@@ -52,7 +47,7 @@ public:
 
 private:
 	void CookTexture(UPackage& Package, UTexture2D& Texture, UBOOL bSeekFree) const;
-	void CookConsoleTexture(UTexture2D& Texture, INT FirstMip, UBOOL bSeekFree) const;
+	void CookConsoleTexture(UTexture2D& Texture, INT FirstMip) const;
 	void CookMovieTexture(UTextureMovie& Texture) const;
 	void CookSoundNodeWave(USoundNodeWave& Wave) const;
 	void CookParticleSystem(UParticleSystem& ParticleSystem) const;
@@ -77,5 +72,6 @@ private:
 	FCookerTextureFileCache& TextureCache;
 	const UPersistentCookerData* ShippingCookerData;
 	INT BrushCollisionBytes;
+	UBOOL bConvertTexturePWLGamma;
 };
 }

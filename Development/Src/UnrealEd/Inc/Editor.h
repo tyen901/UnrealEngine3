@@ -2321,7 +2321,11 @@ class UTextureExporterTGA : public UExporter
 };
 class UStaticMeshExporterOBJ : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(UStaticMeshExporterOBJ,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(UStaticMeshExporterOBJ,UExporter,0,UnrealEd)
+#endif
 	/**
 	* Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	* is initialized against its archetype, but before any objects of this class are created.
@@ -2353,7 +2357,11 @@ class USkeletalMeshExporterFBX : public UExporter
 /** exports a render target's surface to a targa formatted file or archive */
 class URenderTargetExporterTGA : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(URenderTargetExporterTGA,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(URenderTargetExporterTGA,UExporter,0,UnrealEd)
+#endif
 	/**
 	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
 	 * is initialized against its archetype, but before any objects of this class are created.
@@ -2365,7 +2373,11 @@ class URenderTargetExporterTGA : public UExporter
 /** exports a single face of the cube render target's surfaces to a targa formatted file or archive */
 class URenderTargetCubeExporterTGA : public UExporter
 {
+#if UE3_RETAIL_TD
+	DECLARE_CLASS_INTRINSIC(URenderTargetCubeExporterTGA,UExporter,0,Editor)
+#else
 	DECLARE_CLASS_INTRINSIC(URenderTargetCubeExporterTGA,UExporter,0,UnrealEd)
+#endif
 
 	/** cube map face to export - see ECubeTargetFace */
 	BYTE	CubeFace;
