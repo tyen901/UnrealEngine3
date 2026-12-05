@@ -57,7 +57,7 @@ INT UBatchExportCommandlet::Main( const FString& Params )
 		if( It->IsA(Class) && It->IsIn(Package) )
 		{
 			const FString Filename = Path * *It->GetName() + TEXT(".") + Ext;
-			const INT Result = UExporter::ExportToFile(*It, NULL, *Filename, 1, 0);
+			const INT Result = UExporter::ExportToFile(*It, NULL, *Filename, FALSE, TRUE);
 			if ( Result > 0 )
 			{
 				warnf( TEXT("Exported %s to %s"), *It->GetFullName(), *Filename );
