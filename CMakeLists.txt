@@ -1098,6 +1098,8 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnUIEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserTypes.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailGenericBrowserAssetTypes.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailMaterialEditorInstances.cpp"
+        "${stock_ue3}/UnrealEd/Src/RetailMaterialEditors.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailTextureBrowserTypes.cpp"
         "${stock_ue3}/UnrealEd/Src/FontPropertiesDlg.cpp"
         "${stock_ue3}/UnrealEd/Src/StaticMeshEditor.cpp"
