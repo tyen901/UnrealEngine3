@@ -5073,7 +5073,7 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	appStrcpy(GDefaultUIIni, GUIIni);
 #else
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_NATIVE_LOOKUP
 	appCreateIniNames( GEditorIni, GDefaultEditorIni, TEXT("DEFEDITORINI="), TEXT("EDITORINI="), TEXT("Editor.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
 	appCreateIniNames( GEditorUserSettingsIni, GDefaultEditorUserSettingsIni, TEXT("DEFEDITORUSERSETTINGSINI="), TEXT("EDITORUSERSETTINGSINI="), TEXT("EditorUserSettings.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
 #endif
@@ -5083,7 +5083,7 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 #else
 	appCreateIniNames( GSystemSettingsIni, GDefaultSystemSettingsIni, TEXT("DEFSYSTEMSETTINGSINI="), TEXT("SYSTEMSETTINGSINI="), TEXT("SystemSettings.ini"), DEFAULT_INI_PREFIX, INI_PREFIX );
 #endif
-#if _WINDOWS
+#if _WINDOWS && !UE3_RETAIL_NATIVE_LOOKUP
 	appCreateIniNames( GLightmassIni, GDefaultLightmassIni, TEXT("DEFLIGHTMASSINI="), TEXT("LIGHTMASSINI="), TEXT("Lightmass.ini"), DEFAULT_INI_PREFIX, PC_INI_PREFIX );
 #endif
 
@@ -5179,7 +5179,7 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	// preload all needed ini files so that we don't seek around for them later
 	GConfig->LoadCoalescedFile(NULL);
 #else
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_RETAIL_NATIVE_LOOKUP
 	appCheckIniForOutdatedness( GEditorIni, GDefaultEditorIni, FALSE, YesNoToAll );
 	appCheckIniForOutdatedness( GEditorUserSettingsIni, GDefaultEditorUserSettingsIni, TRUE, YesNoToAll );
 #endif
@@ -5188,7 +5188,7 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 #else
 	appCheckIniForOutdatedness( GSystemSettingsIni, GDefaultSystemSettingsIni, FALSE, YesNoToAll );
 #endif
-#if _WINDOWS
+#if _WINDOWS && !UE3_RETAIL_NATIVE_LOOKUP
 	appCheckIniForOutdatedness( GLightmassIni, GDefaultLightmassIni, FALSE, YesNoToAll );
 #endif
 	appCheckIniForOutdatedness( GEngineIni, GDefaultEngineIni, FALSE, YesNoToAll );

@@ -303,6 +303,7 @@ UBOOL FCallbackQueryDeviceEditor::Query( FCallbackQueryParameters& Parms )
 }
 
 
+#if WITH_EDITOR
 INT FCallbackQueryDeviceEditor::Query( ECallbackQueryType InType, const FString& InString, UINT InMessage )
 {
 	switch( InType )
@@ -317,6 +318,4 @@ INT FCallbackQueryDeviceEditor::Query( ECallbackQueryType InType, const FString&
 
 	return 0;
 }
-
-
-
+#endif

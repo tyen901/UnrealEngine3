@@ -512,11 +512,13 @@ void appDebugMessagef( const TCHAR* Fmt, ... )
 	}
 	else
 	{
+#if WITH_EDITOR
 		if (GIsEditor)
 		{
 			GCallbackQuery->Query( CALLBACK_ModalErrorMessage, TempStr, AMT_OK );
 		}
 		else
+#endif
 		{
 			MessageBox(NULL, TempStr, TEXT("appDebugMessagef"),MB_OK|MB_SYSTEMMODAL);
 		}
@@ -552,12 +554,13 @@ VARARG_BODY( UBOOL, appMsgf, const TCHAR*, VARARG_EXTRA(EAppMsgType Type) )
 	}
 	else
 	{
+#if WITH_EDITOR
 		if (GIsEditor && !GIsUCC)
 		{
-			FString ErrorString(TempStr);
 			return GCallbackQuery->Query( CALLBACK_ModalErrorMessage, TempStr, Type );
 		}
 		else
+#endif
 		{
 			HWND ParentWindow = GWarn ? (HWND)GWarn->hWndEditorFrame : (HWND)NULL;
 			switch( Type )

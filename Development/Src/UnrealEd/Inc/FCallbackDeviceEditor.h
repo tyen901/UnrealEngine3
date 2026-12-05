@@ -69,7 +69,9 @@ class FCallbackQueryDeviceEditor :
 public:
 	virtual UBOOL Query(ECallbackQueryType InType,const FString& InString);
 	virtual UBOOL Query( ECallbackQueryType InType, UObject* QueryObject );
+#if WITH_EDITOR
 	virtual INT Query( ECallbackQueryType InType, const FString& InString, UINT InMessage );
+#endif
 	virtual UBOOL Query( FCallbackQueryParameters& Parms );	
 };
 
