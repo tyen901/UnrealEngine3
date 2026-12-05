@@ -14,7 +14,6 @@ static_assert(sizeof(UShowStylesCommandlet) == 0x7c);
 
 BEGIN_COMMANDLET(ShowTaggedProps,Editor)
     TLookupMap<UProperty*> SearchProperties;
-    TLookupMap<UProperty*> IgnoreProperties;
     void ShowSavedProperties(UObject* Object) const;
 END_COMMANDLET
 IMPLEMENT_CLASS(UShowTaggedPropsCommandlet)
@@ -69,7 +68,7 @@ void UShowStylesCommandlet::DisplayStyleInfo(const UUIStyle& Style)
     {
         const UUIStyle_Data* Data = It.Value();
         warnf(TEXT("\t%*s: %s"), Width, *It.Key()->GetClass()->GetName(), *Data->GetFullName());
-        if (const UUIStyle_Combo* Combo = Cast<UUIStyle_Combo>(Data))
+        if (const UUIStyle_Combo* Combo = ConstCast<UUIStyle_Combo>(Data))
         {
             const UUIStyle* Text = Combo->TextStyle.SourceStyle;
             const UUIStyle* Image = Combo->ImageStyle.SourceStyle;
@@ -142,7 +141,6 @@ INT UShowTaggedPropsCommandlet::Main(const FString& Params)
 			return 1;
 		}
 
-		SearchProperties.Empty();
 		if ( SearchClass && PropertyFilter.Len() > 0 )
 		{
 			TArray<FString> PropertyNames;
@@ -304,10 +302,8 @@ void UShowTaggedPropsCommandlet::ShowSavedProperties( UObject* Object ) const
 			RemainingArrayDim = Property ? Property->ArrayDim : 0;
 		}
 
-		const UBOOL bSkipPropertyValue = Property != NULL && IgnoreProperties.HasKey(Property);
-		const UBOOL bShowPropertyValue = !bSkipPropertyValue
-			&&	(SearchProperties.Num() == 0
-			||	(Property != NULL && SearchProperties.HasKey(Property)));
+		const UBOOL bShowPropertyValue = SearchProperties.Num() == 0
+			|| (Property != NULL && SearchProperties.HasKey(Property));
 
 		if ( bShowPropertyValue && !bDisplayedObjectName )
 		{
@@ -522,7 +518,6 @@ void UShowTaggedPropsCommandlet::ShowSavedProperties( UObject* Object ) const
 		Ar.StopSerializingDefaults();
 	}
 }
-
 
 UClass* StaticClassShowStylesCommandlet() { return UShowStylesCommandlet::StaticClass(); }
 UClass* StaticClassShowTaggedPropsCommandlet() { return UShowTaggedPropsCommandlet::StaticClass(); }
