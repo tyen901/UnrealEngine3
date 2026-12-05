@@ -142,4 +142,15 @@ void UCodecMovieFallback::GetFrame( class FTextureMovieResource* InTextureMovieR
 	}
 }
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(UCodecMovie) == 0x40);
+static_assert(sizeof(UCodecMovieFallback) == 0x44);
+static_assert(sizeof(UCodecMovieBink) == 0x60);
 
+UClass* StaticClassCodecMovie() { return UCodecMovie::StaticClass(); }
+UClass* StaticClassCodecMovieFallback() { return UCodecMovieFallback::StaticClass(); }
+UClass* StaticClassCodecMovieBink() { return UCodecMovieBink::StaticClass(); }
+}
+#endif

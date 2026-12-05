@@ -8684,3 +8684,11 @@ FString UHttpResponseInterface::GetContentAsString()
 	return FString();
 }
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(UObjectReferencer) == 0x48);
+
+UClass* StaticClassObjectReferencer() { return UObjectReferencer::StaticClass(); }
+}
+#endif

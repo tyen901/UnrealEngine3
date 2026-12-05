@@ -4207,3 +4207,17 @@ FString USoundNodeDoppler::GetUniqueString( void )
 }
 #endif
 
+#if UE3_RETAIL_TD
+namespace UE3::RetailEngine
+{
+static_assert(sizeof(USoundNodeMixer) == 0x58);
+static_assert(sizeof(USoundNodeDistanceCrossFade) == 0x58);
+static_assert(sizeof(USoundNodeModulatorContinuous) == 0x84);
+static_assert(sizeof(USoundNodeWaveParam) == 0x54);
+
+UClass* StaticClassSoundNodeMixer() { return USoundNodeMixer::StaticClass(); }
+UClass* StaticClassSoundNodeDistanceCrossFade() { return USoundNodeDistanceCrossFade::StaticClass(); }
+UClass* StaticClassSoundNodeModulatorContinuous() { return USoundNodeModulatorContinuous::StaticClass(); }
+UClass* StaticClassSoundNodeWaveParam() { return USoundNodeWaveParam::StaticClass(); }
+}
+#endif
