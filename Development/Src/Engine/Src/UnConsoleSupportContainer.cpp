@@ -36,7 +36,11 @@ void FConsoleSupportContainer::LoadAllConsoleSupportModules(const TCHAR* Platfor
 		return;
 	}
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	FString BaseToolsDirectory(appBaseDir());
+#else
 	FString BaseToolsDirectory = FString( appBaseDir() ) * TEXT( ".." ) PATH_SEPARATOR;
+#endif
 
 	// get a list of all the subdirectories of the Binaries (current) directory
 	TArray<FString> Subdirs;
@@ -53,8 +57,10 @@ void FConsoleSupportContainer::LoadAllConsoleSupportModules(const TCHAR* Platfor
 
 		FString SearchDirectory = BaseToolsDirectory * Subdirs(DirIndex);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		// Make sure Windows knows where to look for DLLs
 		SetDllDirectory(*SearchDirectory);
+#endif
 
 		// get a list of all the DLLs in this subdirectory which have Tools in the name
 #if _WIN64
@@ -70,14 +76,22 @@ void FConsoleSupportContainer::LoadAllConsoleSupportModules(const TCHAR* Platfor
 		for (INT DLLIndex = 0; DLLIndex < SupportDLLs.Num(); DLLIndex++)
 		{
 			// Load the DLL, so we can check for the GetConsoleSupport function
+#if UE3_RETAIL_NATIVE_LOOKUP
+			void* ConsoleDLL = appGetDllHandle(*(SearchDirectory * SupportDLLs(DLLIndex)));
+#else
 			void* ConsoleDLL = LoadLibrary(*SupportDLLs(DLLIndex));
+#endif
 
 			// did we load the DLL?
 			if (ConsoleDLL)
 			{
 				// look for the main entry point function that returns a pointer to the ConsoleSupport subclass
 				FuncGetConsoleSupport Proc = (FuncGetConsoleSupport)appGetDllExport(ConsoleDLL, TEXT("GetConsoleSupport"));
+#if UE3_RETAIL_NATIVE_LOOKUP
+				FConsoleSupport* ConsoleSupport = Proc ? Proc() : NULL;
+#else
 				FConsoleSupport* ConsoleSupport = Proc ? Proc(ConsoleDLL) : NULL;
+#endif
 				if (ConsoleSupport)
 				{
 					// if we found the function, call it and register the support object
@@ -102,6 +116,10 @@ void FConsoleSupportContainer::LoadAllConsoleSupportModules(const TCHAR* Platfor
  */
 void FConsoleSupportContainer::AddConsoleSupport(FConsoleSupport* InConsoleSupport)
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	ConsoleSupports.AddItem(InConsoleSupport);
+	InConsoleSupport->Initialize(appGetGameName(), TEXT("Release"));
+#else
 	// add on the support!
 	ConsoleSupports.AddUniqueItem(InConsoleSupport);
 	FString GameName = appGetGameName();
@@ -122,6 +140,7 @@ void FConsoleSupportContainer::AddConsoleSupport(FConsoleSupport* InConsoleSuppo
 	InConsoleSupport->Initialize(*GameName, TEXT("Debug"));
 #else
 	InConsoleSupport->Initialize(*GameName, TEXT("Release"));
+#endif
 #endif
 }
 

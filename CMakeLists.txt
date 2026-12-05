@@ -436,6 +436,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/DebugRenderSceneProxy.cpp"
         "${stock_ue3}/Engine/Src/PathRenderingComponent.cpp"
         "${stock_ue3}/Engine/Src/ShaderCompiler.cpp"
+        "${stock_ue3}/Engine/Src/UnConsoleTools.cpp"
         "${stock_ue3}/Engine/Src/ShaderManager.cpp"
         "${stock_ue3}/Engine/Src/LocalizationExport.cpp"
         "${stock_ue3}/Engine/Src/ShaderCache.cpp"

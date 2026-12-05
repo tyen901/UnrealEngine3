@@ -449,18 +449,21 @@ public:
 		bool bIsVertexShader, 
 		DWORD CompileFlags, 
 		const char* Definitions, 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		const char* IncludeDirectory,
 		char* const* IncludeFileNames,
 		char* const* IncludeFileContents,
 		int NumIncludes,
 		bool bDumpingShaderPDBs,
 		const char* ShaderPDBPath,
+#endif
 		unsigned char* BytecodeBufer, 
 		int& BytecodeSize, 
 		char* ConstantBuffer, 
 		char* Errors
 		) = 0;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * Preprocess the shader with the given name. Must be implemented
 	 *
@@ -508,6 +511,7 @@ public:
 	 * @return true if successful
 	 */
 	virtual bool CreateShaderCompileCommandLine(const char* ShaderPath, const char* IncludePath, const char* EntryFunction, bool bIsVertexShader, DWORD CompileFlags, const char* Definitions, char* CommandStr, bool bPreprocessed) = 0;
+#endif
 };
 
 /**
@@ -690,6 +694,7 @@ public:
 	 */
 	virtual void Initialize(const wchar_t*, const wchar_t*) = 0;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/**
 	 * This function exists to delete an instance of FConsoleSupport that has been allocated from a *Tools.dll. Do not call this function from the destructor.
 	 */
@@ -717,6 +722,7 @@ public:
 	 * @return	The name of the configuration
 	 */
 	virtual const wchar_t* GetConfiguration() = 0;
+#endif
 
 	/**
 	 * Return a string name descriptor for this platform (required to implement)
@@ -1109,7 +1115,11 @@ public:
 };
 
 // Typedef's for easy DLL binding.
-typedef FConsoleSupport* (*FuncGetConsoleSupport) (void*);
+#if UE3_RETAIL_NATIVE_LOOKUP
+typedef FConsoleSupport* (*FuncGetConsoleSupport)();
+#else
+typedef FConsoleSupport* (*FuncGetConsoleSupport)(void*);
+#endif
 
 extern "C"
 {
@@ -1118,7 +1128,11 @@ extern "C"
 	 *
 	 * @return The pointer to the console specific FConsoleSupport
 	 */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	CONSOLETOOLS_API FConsoleSupport* GetConsoleSupport();
+#else
 	CONSOLETOOLS_API FConsoleSupport* GetConsoleSupport(void*);
+#endif
 }
 
 #endif

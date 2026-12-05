@@ -270,14 +270,17 @@ extern UBOOL OpenGLFinishCompilingShaderThroughWorker(
 #endif
 
 extern UBOOL PrecompileConsoleShader(
-	INT JobId, 
-	UINT ThreadId, 
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	INT JobId,
+	UINT ThreadId,
+#endif 
 	const TCHAR* SourceFilename, 
 	const TCHAR* FunctionName, 
 	const FShaderTarget& Target, 
 	const FShaderCompilerEnvironment& Environment, 
 	FShaderCompilerOutput& Output);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 extern UBOOL PreprocessConsoleShader(
 	const TCHAR* SourceFilename, 
 	const TCHAR* FunctionName, 
@@ -290,6 +293,7 @@ extern UBOOL ConsoleFinishCompilingShaderThroughWorker(
 	INT& CurrentPosition,
 	const TArray<BYTE>& WorkerOutput,
 	FShaderCompilerOutput& Output);
+#endif
 
 // A distinct timer for each platform to tease out time spent
 // compiling for multiple platforms with a single PCS command
@@ -645,6 +649,25 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 #endif
 
 #if PLATFORM_DESKTOP && !USE_NULL_RHI && !UE3_LEAN_AND_MEAN && !CONSOLE
+#if UE3_RETAIL_NATIVE_LOOKUP
+			UBOOL BeginCompileResult = FALSE;
+			switch (CurrentJob.Target.Platform)
+			{
+			case SP_PCD3D_SM2:
+			case SP_PCD3D_SM3:
+				BeginCompileResult = D3D9BeginCompileShader(JobIndex, CurrentThreadId, *CurrentJob.SourceFilename,
+					*CurrentJob.FunctionName, CurrentJob.Target, CurrentJob.Environment, CurrentJob.Output);
+				break;
+			case SP_XBOXD3D:
+			case SP_PS3:
+				BeginCompileResult = PrecompileConsoleShader(*CurrentJob.SourceFilename, *CurrentJob.FunctionName,
+					CurrentJob.Target, CurrentJob.Environment, CurrentJob.Output);
+				break;
+			default:
+				appErrorf(TEXT("Unhandled shader platform"));
+				break;
+			}
+#else
 			FString DebugDumpDir;
 			FString DirectoryFriendlyShaderTypeName;
 			if ( CurrentJob.ShaderType )
@@ -663,7 +686,6 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 
 			UBOOL BeginCompileResult = FALSE;
 #if !PLATFORM_MACOSX
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			if (CurrentJob.Target.Platform == SP_PCD3D_SM5)
 			{
 				BeginCompileResult = D3D11BeginCompileShader(
@@ -678,13 +700,7 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 					*ShaderSubDir
 					);
 			}
-			else
-#endif
-			if (CurrentJob.Target.Platform == SP_PCD3D_SM3
-#if UE3_RETAIL_NATIVE_LOOKUP
-				|| CurrentJob.Target.Platform == SP_PCD3D_SM2
-#endif
-				)
+			else if (CurrentJob.Target.Platform == SP_PCD3D_SM3)
 			{
 				BeginCompileResult = D3D9BeginCompileShader(
 					JobIndex,
@@ -699,7 +715,6 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 			}
 			else
 #endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
 			if (CurrentJob.Target.Platform == SP_PCOGL)
 			{
 				BeginCompileResult = OpenGLBeginCompileShader(
@@ -714,7 +729,6 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 					*ShaderSubDir);
 			}
 			else
-#endif
 #if !PLATFORM_MACOSX
 			if (CurrentJob.Target.Platform == SP_PS3 || CurrentJob.Target.Platform == SP_XBOXD3D ||
 				CurrentJob.Target.Platform == SP_NGP || CurrentJob.Target.Platform == SP_WIIU)
@@ -762,6 +776,7 @@ void FShaderCompilingThreadManager::BeginCompilingThreadLoop(UINT CurrentThreadI
 			{
 				appErrorf(TEXT("Unhandled shader platform"));
 			}
+#endif
 
 			if (!BeginCompileResult)
 			{
@@ -1795,6 +1810,10 @@ void BeginCompileShader(
 {
 	FShaderCompilerEnvironment Environment( InEnvironment );
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Environment.Definitions.Set(TEXT("PIXELSHADER"), Target.Frequency == SF_Pixel ? TEXT("1") : TEXT("0"));
+	Environment.Definitions.Set(TEXT("VERTEXSHADER"), Target.Frequency == SF_Vertex ? TEXT("1") : TEXT("0"));
+#else
 	// #define PIXELSHADER and VERTEXSHADER accordingly
 	{
 		Environment.Definitions.Set( TEXT("PIXELSHADER"),  (Target.Frequency == SF_Pixel) ? TEXT("1") : TEXT("0") );
@@ -1815,6 +1834,7 @@ void BeginCompileShader(
 	//          - UE3BuildExternal.cs: SetUpRealDEnvironment() function
 	Environment.Definitions.Set(TEXT("WITH_REALD"), (1 && (Target.Platform == SP_PCD3D_SM3 || Target.Platform == SP_PCD3D_SM4 /*|| Target.Platform == SP_XBOXD3D*/)) ? TEXT("1") : TEXT("0"));
 #endif	//WITH_REALD
+#endif
 
 	// Create a new job and enqueue it with the shader compiling manager
 	TRefCountPtr<FShaderCompileJob> NewJob = new FShaderCompileJob(Id, VFType, ShaderType, SourceFilename, FunctionName, Target, Environment);
