@@ -39,7 +39,7 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 
 	class UUISkin* ActiveSkin;
 	UDataStoreClient* DataStoreManager;
-	TArrayNoInit<class UEditorUISceneClient*> SceneClients;
+	TArrayNoInit<class UUISceneClient*> SceneClients;
 	TArrayNoInit<FUIObjectResourceInfo> UIWidgetResources;
 	TArrayNoInit<FUIObjectToolbarMapping> UIWidgetToolbarMaps;
 	TArrayNoInit<FUIStyleResourceInfo> UIStyleResources;
@@ -49,6 +49,8 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 	FPointer DlgUIDataStoreBrowser;
 
 	UDataStoreClient* GetDataStoreClient() const { return DataStoreManager; }
+	void GetSupportedUIStates(TArray<FUIStateResourceInfo>& OutSupportedStates, UClass* WidgetClass);
+	DECLARE_FUNCTION(execGetSupportedUIStates);
 	void InitializeGlobalDataStore() override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
 	void Send(ECallbackEventType InType, UObject* InObject) override;
