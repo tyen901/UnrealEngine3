@@ -4431,19 +4431,6 @@ struct FVectorParameterValueOverTime : public FParameterValueOverTime
     }
 };
 
-struct FLinearColorParameterValueOverTime : public FParameterValueOverTime
-{
-    FLinearColor ParameterValue;
-    FInterpCurveLinearColor ParameterValueCurve;
-
-    /** Constructors */
-    FLinearColorParameterValueOverTime() {}
-    FLinearColorParameterValueOverTime(EEventParm)
-    {
-        appMemzero(this, sizeof(FLinearColorParameterValueOverTime));
-    }
-};
-
 class UMaterialInstanceTimeVarying : public UMaterialInstance
 {
 public:
@@ -4454,24 +4441,19 @@ public:
     TArrayNoInit<struct FScalarParameterValueOverTime> ScalarParameterValues;
     TArrayNoInit<struct FTextureParameterValueOverTime> TextureParameterValues;
     TArrayNoInit<struct FVectorParameterValueOverTime> VectorParameterValues;
-    TArrayNoInit<struct FLinearColorParameterValueOverTime> LinearColorParameterValues;
     //## END PROPS MaterialInstanceTimeVarying
 
     virtual void SetParent(class UMaterialInterface* NewParent);
     virtual void SetScalarParameterValue(FName ParameterName,FLOAT Value);
     virtual void SetScalarCurveParameterValue(FName ParameterName,const FInterpCurveFloat& Value);
-    virtual void SetScalarStartTime(FName ParameterName,FLOAT Value);
-    virtual void SetDuration(FLOAT Value);
     virtual void SetTextureParameterValue(FName ParameterName,class UTexture* Value);
     virtual void SetVectorParameterValue(FName ParameterName,const FLinearColor& Value);
-    virtual void SetVectorCurveParameterValue(FName ParameterName,const FInterpCurveVector& Value);
-    virtual void SetLinearColorParameterValue(FName ParameterName,const FLinearColor& Value);
-    virtual void SetLinearColorCurveParameterValue(FName ParameterName,const FInterpCurveLinearColor& Value);
-    virtual void SetVectorStartTime(FName ParameterName,FLOAT Value);
     virtual void SetFontParameterValue(FName ParameterName,class UFont* FontValue,INT FontPage);
     virtual void ClearParameterValues();
-    virtual FLOAT GetMaxDurationFromAllParameters();
-    virtual UBOOL CheckForVectorParameterConflicts(FName ParameterName);
+    virtual void SetScalarStartTime(FName ParameterName,FLOAT Value);
+    virtual void SetDuration(FLOAT Value);
+    virtual void SetVectorCurveParameterValue(FName ParameterName,const FInterpCurveVector& Value);
+    virtual void SetVectorStartTime(FName ParameterName,FLOAT Value);
     DECLARE_FUNCTION(execSetScalarStartTime)
     {
         P_GET_NAME(ParameterName);
@@ -4492,37 +4474,12 @@ public:
         P_FINISH;
         this->SetVectorCurveParameterValue(ParameterName,Value);
     }
-    DECLARE_FUNCTION(execSetLinearColorParameterValue)
-    {
-        P_GET_NAME(ParameterName);
-        P_GET_STRUCT_REF(FLinearColor,Value);
-        P_FINISH;
-        this->SetLinearColorParameterValue(ParameterName,Value);
-    }
-    DECLARE_FUNCTION(execSetLinearColorCurveParameterValue)
-    {
-        P_GET_NAME(ParameterName);
-        P_GET_STRUCT_INIT_REF(FInterpCurveLinearColor,Value);
-        P_FINISH;
-        this->SetLinearColorCurveParameterValue(ParameterName,Value);
-    }
     DECLARE_FUNCTION(execSetVectorStartTime)
     {
         P_GET_NAME(ParameterName);
         P_GET_FLOAT(Value);
         P_FINISH;
         this->SetVectorStartTime(ParameterName,Value);
-    }
-    DECLARE_FUNCTION(execGetMaxDurationFromAllParameters)
-    {
-        P_FINISH;
-        *(FLOAT*)Result=this->GetMaxDurationFromAllParameters();
-    }
-    DECLARE_FUNCTION(execCheckForVectorParameterConflicts)
-    {
-        P_GET_NAME(ParameterName);
-        P_FINISH;
-        *(UBOOL*)Result=this->CheckForVectorParameterConflicts(ParameterName);
     }
     DECLARE_CLASS(UMaterialInstanceTimeVarying,UMaterialInstance,0,Engine)
 	// Constructor.
@@ -4544,26 +4501,12 @@ public:
 	virtual UBOOL GetTextureParameterValue(FName ParameterName,class UTexture*& OutValue);
 	virtual UBOOL GetVectorParameterValue(FName ParameterName,FLinearColor& OutValue);
 	virtual UBOOL GetVectorCurveParameterValue(FName ParameterName,FInterpCurveVector &OutValue);
-	virtual UBOOL GetLinearColorParameterValue(FName ParameterName,FLinearColor& OutValue);
-	virtual UBOOL GetLinearColorCurveParameterValue(FName ParameterName,FInterpCurveLinearColor &OutValue);
+
+
 
 	// UObject interface.
 	virtual void PostLoad();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-
-	/**
-	* Refreshes parameter names using the stored reference to the expression object for the parameter.
-	*/
-	virtual void UpdateParameterNames();
-
-	/**
-	 *	Cleanup the TextureParameter lists in the instance
-	 *
-	 *	@param	InRefdTextureParamsMap		Map of actual TextureParams used by the parent.
-	 *
-	 *	NOTE: This is intended to be called only when cooking for stripped platforms!
-	 */
-	virtual void CleanupTextureParameterReferences(const TMap<FName,UTexture*>& InRefdTextureParamsMap);
 };
 
 #undef DECLARE_CLASS
@@ -4600,13 +4543,9 @@ AUTOGENERATE_FUNCTION(UMaterialInstanceConstant,-1,execSetVectorParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceConstant,-1,execSetTextureParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceConstant,-1,execSetScalarParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceConstant,-1,execSetParent);
-AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execCheckForVectorParameterConflicts);
-AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execGetMaxDurationFromAllParameters);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execClearParameterValues);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetFontParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetVectorStartTime);
-AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetLinearColorCurveParameterValue);
-AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetLinearColorParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetVectorCurveParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetVectorParameterValue);
 AUTOGENERATE_FUNCTION(UMaterialInstanceTimeVarying,-1,execSetTextureParameterValue);
@@ -4805,13 +4744,9 @@ FNativeFunctionLookup GEngineUMaterialInstanceConstantNatives[] =
 
 FNativeFunctionLookup GEngineUMaterialInstanceTimeVaryingNatives[] = 
 { 
-	MAP_NATIVE(UMaterialInstanceTimeVarying, execCheckForVectorParameterConflicts)
-	MAP_NATIVE(UMaterialInstanceTimeVarying, execGetMaxDurationFromAllParameters)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execClearParameterValues)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetFontParameterValue)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetVectorStartTime)
-	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetLinearColorCurveParameterValue)
-	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetLinearColorParameterValue)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetVectorCurveParameterValue)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetVectorParameterValue)
 	MAP_NATIVE(UMaterialInstanceTimeVarying, execSetTextureParameterValue)
@@ -5104,7 +5039,7 @@ VERIFY_CLASS_OFFSET_NODIE(ULandscapeMaterialInstanceConstant,LandscapeMaterialIn
 VERIFY_CLASS_OFFSET_NODIE(ULandscapeMaterialInstanceConstant,LandscapeMaterialInstanceConstant,DataWeightmapSize)
 VERIFY_CLASS_SIZE_NODIE(ULandscapeMaterialInstanceConstant)
 VERIFY_CLASS_OFFSET_NODIE(UMaterialInstanceTimeVarying,MaterialInstanceTimeVarying,Duration)
-VERIFY_CLASS_OFFSET_NODIE(UMaterialInstanceTimeVarying,MaterialInstanceTimeVarying,LinearColorParameterValues)
+VERIFY_CLASS_OFFSET_NODIE(UMaterialInstanceTimeVarying,MaterialInstanceTimeVarying,VectorParameterValues)
 VERIFY_CLASS_SIZE_NODIE(UMaterialInstanceTimeVarying)
 #endif // VERIFY_CLASS_SIZES
 #endif // !ENUMS_ONLY

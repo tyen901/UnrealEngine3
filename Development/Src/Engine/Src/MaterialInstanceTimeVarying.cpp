@@ -6,9 +6,103 @@
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "MaterialInstanceTimeVarying.h"
+#if UE3_RETAIL_TD
+#include "UnCoreNative.h"
+#endif
 
 IMPLEMENT_CLASS(UMaterialInstanceTimeVarying);
 
+namespace
+{
+template<typename ParameterType>
+ParameterType* FindMITVParameter(TArray<ParameterType>& Parameters, FName Name)
+{
+	for (INT Index = 0; Index < Parameters.Num(); ++Index)
+	{
+		ParameterType& Parameter = Parameters(Index);
+		if (Parameter.ParameterName == Name)
+		{
+			return &Parameter;
+		}
+	}
+	return NULL;
+}
+}
+
+#if UE3_RETAIL_TD
+static_assert(sizeof(UMaterialInstanceTimeVarying) == 0xc4);
+static_assert(__builtin_offsetof(UMaterialInstanceTimeVarying, Duration) == 0x90);
+static_assert(__builtin_offsetof(UMaterialInstanceTimeVarying, FontParameterValues) == 0x94);
+static_assert(__builtin_offsetof(UMaterialInstanceTimeVarying, ScalarParameterValues) == 0xa0);
+static_assert(__builtin_offsetof(UMaterialInstanceTimeVarying, TextureParameterValues) == 0xac);
+static_assert(__builtin_offsetof(UMaterialInstanceTimeVarying, VectorParameterValues) == 0xb8);
+static_assert(sizeof(FParameterValueOverTime) == 0x30);
+static_assert(sizeof(FFontParameterValueOverTime) == 0x38);
+static_assert(sizeof(FScalarParameterValueOverTime) == 0x44);
+static_assert(sizeof(FTextureParameterValueOverTime) == 0x34);
+static_assert(sizeof(FVectorParameterValueOverTime) == 0x50);
+
+namespace
+{
+template<typename ParameterType, typename ValueType>
+void BuildMITVCurves(const UMaterialInstanceTimeVarying* Instance,
+	TArrayNoInit<ParameterType> UMaterialInstanceTimeVarying::* Member, TMap<FName, ValueType>& OutValues)
+{
+	TSet<FName> Defined;
+	for (const UMaterialInstance* ParentInstance = Instance; ParentInstance;
+		ParentInstance = Cast<UMaterialInstance>(ParentInstance->Parent))
+	{
+		const UMaterialInstanceTimeVarying* TimeVarying = Cast<UMaterialInstanceTimeVarying>(ParentInstance);
+		if (!TimeVarying)
+		{
+			continue;
+		}
+
+		const TArray<ParameterType>& Parameters = TimeVarying->*Member;
+		for (INT Index = 0; Index < Parameters.Num(); ++Index)
+		{
+			const ParameterType& Parameter = Parameters(Index);
+			if (Defined.Find(Parameter.ParameterName))
+			{
+				continue;
+			}
+			Defined.Add(Parameter.ParameterName);
+
+			if (!Parameter.bAutoActivate && !TimeVarying->bAutoActivateAll &&
+				!(Parameter.StartTime >= 0.f || (Parameter.StartTime == -1.f && Instance->Duration > 0.f)))
+			{
+				continue;
+			}
+
+			ValueType Value;
+			Value.Value = Parameter.ParameterValue;
+			Value.TheCurve = Parameter.ParameterValueCurve;
+			Value.bLoop = Parameter.bLoop;
+			Value.CycleTime = Parameter.CycleTime;
+			Value.bNormalizeTime = Parameter.bNormalizeTime;
+			Value.OffsetTime = Parameter.OffsetTime;
+			Value.bOffsetFromEnd = Parameter.bOffsetFromEnd;
+			const FLOAT Start = Parameter.StartTime > 0.f ? Parameter.StartTime : (GWorld ? GWorld->GetTimeSeconds() : 0.f);
+			Value.StartTime = Start + (Parameter.bOffsetFromEnd ? Instance->Duration - Parameter.OffsetTime : Parameter.OffsetTime);
+			OutValues.Set(Parameter.ParameterName, Value);
+		}
+	}
+}
+}
+
+void FMaterialInstanceTimeVaryingResource::GameThread_SetParameters(const FParameters& InParameters)
+{
+	ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
+		SetMITVParameters,
+		FMaterialInstanceTimeVaryingResource*, Resource, this,
+		FParameters, Parameters, InParameters,
+	{
+		Resource->Parameters = Parameters;
+	});
+}
+#endif
+
+#if !UE3_RETAIL_TD
 /** Translates the game thread MITV parameter values into the rendering thread's value struct. */
 template<typename ParameterType,typename ValueType>
 UBOOL GetValueFromMITVParameter(
@@ -158,14 +252,18 @@ void InitMITVParameters(const UMaterialInstanceTimeVarying* DestInstance)
 		}
 	}
 }
+#endif
 
 UBOOL FMaterialInstanceTimeVaryingResource::GetScalarValue(const FName ParameterName,FLOAT* OutValue, const FMaterialRenderContext& Context) const
 {
 	checkSlow(IsInRenderingThread());
 
+#if UE3_RETAIL_TD
+	const FTimeVaryingScalarDataType* Value = Parameters.Scalars.Find(ParameterName);
+#else
 	const FTimeVaryingScalarDataType* Value = MITVScalarParameterMapping::FindResourceParameterByName(this, ParameterName);
+#endif
 
-	//debugf( TEXT( "%s Looking for: %s  SizeOfMap: %d"), *Owner->GetName(), *ParameterName.ToString(), ScalarOverTimeParameterMap.Num() );
 
 	if(Value)
 	{
@@ -179,11 +277,12 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetScalarValue(const FName Parameter
 				if( Value->bLoop == TRUE )
 				{
 					EvalTime = appFmod( EvalTime, Value->CycleTime );
-					// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 					if( EvalTime < 0.0f )
 					{
 						EvalTime += Value->CycleTime;
 					}
+#endif
 				}
 
 				if( Value->bNormalizeTime == TRUE )
@@ -194,7 +293,6 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetScalarValue(const FName Parameter
 
 			const FLOAT EvalValue = Value->TheCurve.Eval(EvalTime, 0.0f);
 
-			//debugf( TEXT( "*Owner: %s   %s  CurrentTime %f StarTime %f, EvalTime %f EvalValue %f" ), *Owner->GetName(), *ParameterName.ToString(), Context.CurrentTime, StartTime, EvalTime, EvalValue );
 
 			*OutValue = EvalValue;
 		}
@@ -207,7 +305,6 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetScalarValue(const FName Parameter
 	}
 	else if(Parent)
 	{
-		//debugf( TEXT( "*calling parent: %s   %s  " ), *Owner->GetName(), *ParameterName.ToString(), Context.CurrentTime );
 		return Parent->GetRenderProxy(bSelected,bHovered)->GetScalarValue(ParameterName, OutValue, Context);
 	}
 	else
@@ -220,6 +317,9 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetVectorValue(const FName Parameter
 {
 	checkSlow(IsInRenderingThread());
 
+#if UE3_RETAIL_TD
+	const FTimeVaryingVectorDataType* Value = Parameters.Vectors.Find(ParameterName);
+#else
 	const FTimeVaryingLinearColorDataType* ColorValue = MITVLinearColorParameterMapping::FindResourceParameterByName(this, ParameterName);
 	const FTimeVaryingVectorDataType* VectorValue = MITVVectorParameterMapping::FindResourceParameterByName(this, ParameterName);
 
@@ -230,6 +330,7 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetVectorValue(const FName Parameter
 	}
 
 	const FTimeVaryingVectorDataType* Value = VectorValue;
+#endif
 
 	if(Value)
 	{
@@ -243,11 +344,12 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetVectorValue(const FName Parameter
 				if( Value->bLoop == TRUE )
 				{
 					EvalTime = appFmod( EvalTime, Value->CycleTime );
-					// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 					if( EvalTime < 0.0f )
 					{
 						EvalTime += Value->CycleTime;
 					}
+#endif
 				}
 
 				if( Value->bNormalizeTime == TRUE )
@@ -280,6 +382,7 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetVectorValue(const FName Parameter
 	}
 }
 
+#if !UE3_RETAIL_TD
 UBOOL FMaterialInstanceTimeVaryingResource::GetLinearColorValue(const FName ParameterName,FLinearColor* OutValue, const FMaterialRenderContext& Context) const
 {
 	checkSlow(IsInRenderingThread());
@@ -298,11 +401,12 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetLinearColorValue(const FName Para
 				if( Value->bLoop == TRUE )
 				{
 					EvalTime = appFmod( EvalTime, Value->CycleTime );
-					// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 					if( EvalTime < 0.0f )
 					{
 						EvalTime += Value->CycleTime;
 					}
+#endif
 				}
 
 				if( Value->bNormalizeTime == TRUE )
@@ -329,11 +433,16 @@ UBOOL FMaterialInstanceTimeVaryingResource::GetLinearColorValue(const FName Para
 		return FALSE;
 	}
 }
+#endif
 
 UBOOL FMaterialInstanceTimeVaryingResource::GetTextureValue(const FName ParameterName,const FTexture** OutValue,const FMaterialRenderContext& Context) const
 {
 	checkSlow(IsInRenderingThread());
+#if UE3_RETAIL_TD
+	const UTexture* const * Value = Parameters.Textures.Find(ParameterName);
+#else
 	const UTexture* const * Value = MITVTextureParameterMapping::FindResourceParameterByName(this, ParameterName);
+#endif
 	if(Value && *Value)
 	{
 		*OutValue = (*Value)->Resource;
@@ -358,7 +467,9 @@ UMaterialInstanceTimeVarying::UMaterialInstanceTimeVarying()
 		if(GIsEditor)
 		{
 			Resources[1] = new FMaterialInstanceTimeVaryingResource(this,TRUE,FALSE);
+#if !UE3_RETAIL_TD
 			Resources[2] = new FMaterialInstanceTimeVaryingResource(this,FALSE,TRUE);
+#endif
 		}
 		InitResources();
 	}
@@ -368,11 +479,43 @@ void UMaterialInstanceTimeVarying::InitResources()
 {
 	Super::InitResources();
 
+#if UE3_RETAIL_TD
+	FMaterialInstanceTimeVaryingResource::FParameters Parameters;
+	BuildMITVCurves(this, &UMaterialInstanceTimeVarying::VectorParameterValues, Parameters.Vectors);
+	BuildMITVCurves(this, &UMaterialInstanceTimeVarying::ScalarParameterValues, Parameters.Scalars);
+	for (INT Index = 0; Index < TextureParameterValues.Num(); ++Index)
+	{
+		const FTextureParameterValueOverTime& Parameter = TextureParameterValues(Index);
+		if (Parameter.ParameterValue)
+		{
+			Parameters.Textures.Set(Parameter.ParameterName, Parameter.ParameterValue);
+		}
+	}
+	for (INT Index = 0; Index < FontParameterValues.Num(); ++Index)
+	{
+		const FFontParameterValueOverTime& Parameter = FontParameterValues(Index);
+		if (Parameter.FontValue && Parameter.FontValue->Textures.IsValidIndex(Parameter.FontPage))
+		{
+			if (UTexture* Page = Parameter.FontValue->Textures(Parameter.FontPage))
+			{
+				Parameters.Textures.Set(Parameter.ParameterName, Page);
+			}
+		}
+	}
+	for (FMaterialInstanceResource* Resource : Resources)
+	{
+		if (Resource)
+		{
+			static_cast<FMaterialInstanceTimeVaryingResource*>(Resource)->GameThread_SetParameters(Parameters);
+		}
+	}
+#else
 	InitMITVParameters<MITVScalarParameterMapping>(this);
 	InitMITVParameters<MITVVectorParameterMapping>(this);
 	InitMITVParameters<MITVLinearColorParameterMapping>(this);
 	InitMITVParameters<MITVTextureParameterMapping>(this);
 	InitMITVParameters<MITVFontParameterMapping>(this);
+#endif
 }
 
 void UMaterialInstanceTimeVarying::PostLoad()
@@ -383,8 +526,9 @@ void UMaterialInstanceTimeVarying::PostLoad()
 		Parent->ConditionalPostLoad();
 	}
 
-	// Add references to the expression object if we do not have one already, and fix up any names that were changed.
+#if !UE3_RETAIL_TD
 	UpdateParameterNames();
+#endif
 
 	// We have to make sure the resources are created for all used textures.
 	for( INT ValueIndex=0; ValueIndex<TextureParameterValues.Num(); ValueIndex++ )
@@ -408,12 +552,11 @@ void UMaterialInstanceTimeVarying::PostLoad()
 	}
 
 
-#if WITH_EDITORONLY_DATA
+#if WITH_EDITORONLY_DATA && !UE3_RETAIL_TD
 	if( GetLinker() && GetLinker()->Ver() < VER_MITV_START_TIME_FIX_UP )
 	{
 		for( INT ValueIndex=0; ValueIndex < ScalarParameterValues.Num(); ValueIndex++ )
 		{
-			//warnf( TEXT("StartTime %s %f"), *GetFullName(), ScalarParameterValues(ValueIndex).StartTime );
 			ScalarParameterValues(ValueIndex).StartTime = -1.0f;
 		}
 
@@ -439,6 +582,7 @@ void UMaterialInstanceTimeVarying::PostEditChangeProperty(FPropertyChangedEvent&
 	UpdateStaticPermutation();
 }
 
+#if !UE3_RETAIL_TD
 /**
 * Refreshes parameter names using the stored reference to the expression object for the parameter.
 */
@@ -533,19 +677,25 @@ void UMaterialInstanceTimeVarying::CleanupTextureParameterReferences(const TMap<
 		}
 	}
 }
+#endif
 
 void UMaterialInstanceTimeVarying::SetParent(UMaterialInterface* NewParent)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetParent"), TEXT(""));
 #endif
 
+#if UE3_RETAIL_TD
+	Super::SetParent(NewParent);
+	InitResources();
+#else
 	if (Parent != NewParent)
 	{
 		Super::SetParent(NewParent);
 
 		InitResources();
 	}
+#endif
 }
 
 /** 
@@ -556,21 +706,29 @@ void UMaterialInstanceTimeVarying::SetParent(UMaterialInterface* NewParent)
  **/
 void UMaterialInstanceTimeVarying::SetScalarParameterValue(FName ParameterName, FLOAT Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetScalarParameterValue"), *ParameterName.ToString());
 #endif
 
-	FScalarParameterValueOverTime* ParameterValue = MITVScalarParameterMapping::FindParameterByName(this,ParameterName);
+	FScalarParameterValueOverTime* ParameterValue = FindMITVParameter(ScalarParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(ScalarParameterValues) FScalarParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->StartTime = -1.f;
 		ParameterValue->bLoop = FALSE;
+#if UE3_RETAIL_TD
+		ParameterValue->bAutoActivate = FALSE;
+#else
 		ParameterValue->bAutoActivate = TRUE;
+#endif
 		ParameterValue->CycleTime = 1.0f;
 		ParameterValue->bNormalizeTime = FALSE;
 		ParameterValue->OffsetTime = 0.0f;
@@ -578,9 +736,15 @@ void UMaterialInstanceTimeVarying::SetScalarParameterValue(FName ParameterName, 
 
 		ParameterValue->ExpressionGUID.Invalidate();
 
+#if !UE3_RETAIL_TD
 		// Force an update
 		ParameterValue->ParameterValue = Value - 1.f;
+#endif
 	}
+#if UE3_RETAIL_TD
+	ParameterValue->ParameterValue = Value;
+	InitResources();
+#else
 
 	// Don't enqueue a render command if the value is the same
 	if (ParameterValue->ParameterValue != Value)
@@ -591,21 +755,26 @@ void UMaterialInstanceTimeVarying::SetScalarParameterValue(FName ParameterName, 
 		// Update the material instance data in the rendering thread.
 		MITVScalarParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
 	}
+#endif
 }
 
 
 void UMaterialInstanceTimeVarying::SetScalarCurveParameterValue(FName ParameterName, const FInterpCurveFloat& Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetScalarCurveParameterValue"), *ParameterName.ToString());
 #endif
 
-	FScalarParameterValueOverTime* ParameterValue = MITVScalarParameterMapping::FindParameterByName(this,ParameterName);
+	FScalarParameterValueOverTime* ParameterValue = FindMITVParameter(ScalarParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(ScalarParameterValues) FScalarParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ParameterValue = 0.0f;
@@ -624,13 +793,17 @@ void UMaterialInstanceTimeVarying::SetScalarCurveParameterValue(FName ParameterN
 	ParameterValue->ParameterValueCurve = Value;
 
 	// Update the material instance data in the rendering thread.
+#if UE3_RETAIL_TD
+	InitResources();
+#else
 	MITVScalarParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
+#endif
 }
 
 /** This sets how long the MITV will be around (i.e. this MITV is owned by a decal which lasts N seconds) **/
 void UMaterialInstanceTimeVarying::SetDuration(FLOAT Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetDuration"), TEXT(""));
 #endif
 
@@ -643,11 +816,12 @@ void UMaterialInstanceTimeVarying::SetDuration(FLOAT Value)
 
 void UMaterialInstanceTimeVarying::SetScalarStartTime(FName ParameterName, FLOAT Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetScalarStartTime"), *ParameterName.ToString());
 #endif
 
-	FScalarParameterValueOverTime* ParameterValue = MITVScalarParameterMapping::FindParameterByName(this,ParameterName);
+	FScalarParameterValueOverTime* ParameterValue = FindMITVParameter(ScalarParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// basically this will always be true when you have made a gameplay side MITV and set the parent to be the one the content team has made
@@ -656,6 +830,9 @@ void UMaterialInstanceTimeVarying::SetScalarStartTime(FName ParameterName, FLOAT
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(ScalarParameterValues) FScalarParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 
@@ -679,7 +856,6 @@ void UMaterialInstanceTimeVarying::SetScalarStartTime(FName ParameterName, FLOAT
 		{
 			FInterpCurveInitFloat Values;
 			MITV->GetScalarCurveParameterValue( ParameterName, Values );
-			//debugf( TEXT( "NUM PTS %d"), Values.Points.Num() );
 			ParameterValue->ParameterValueCurve = Values;
 		}
 
@@ -690,9 +866,14 @@ void UMaterialInstanceTimeVarying::SetScalarStartTime(FName ParameterName, FLOAT
 	ParameterValue->StartTime = GWorld->GetTimeSeconds() + Value;
 
 	// Update the material instance data in the rendering thread.
+#if UE3_RETAIL_TD
+	InitResources();
+#else
 	MITVScalarParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
+#endif
 }
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceTimeVarying::CheckForVectorParameterConflicts(FName ParameterName)
 {
 	const FLinearColorParameterValueOverTime* ColorValue = MITVLinearColorParameterMapping::FindParameterByName(this, ParameterName);
@@ -706,34 +887,49 @@ UBOOL UMaterialInstanceTimeVarying::CheckForVectorParameterConflicts(FName Param
 	}
 	return FALSE;	
 }
+#endif
 
 void UMaterialInstanceTimeVarying::SetVectorParameterValue(FName ParameterName, const FLinearColor& Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetVectorParameterValue"), *ParameterName.ToString());
 #endif
 
-	FVectorParameterValueOverTime* ParameterValue = MITVVectorParameterMapping::FindParameterByName(this,ParameterName);
+	FVectorParameterValueOverTime* ParameterValue = FindMITVParameter(VectorParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(VectorParameterValues) FVectorParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->StartTime = -1.f;
 		ParameterValue->bLoop = FALSE;
+#if UE3_RETAIL_TD
+		ParameterValue->bAutoActivate = FALSE;
+#else
 		ParameterValue->bAutoActivate = TRUE;
+#endif
 		ParameterValue->CycleTime = 1.0f;
 		ParameterValue->bNormalizeTime = FALSE;
 		ParameterValue->OffsetTime = 0.0f;
 		ParameterValue->bOffsetFromEnd = FALSE;
 
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update
 		ParameterValue->ParameterValue = Value;
 		ParameterValue->ParameterValue.B -= 1.f;
+#endif
 	}
+#if UE3_RETAIL_TD
+	ParameterValue->ParameterValue = Value;
+	InitResources();
+#else
 
 	// Don't enqueue a render command if the value is the same
 	if (ParameterValue->ParameterValue != Value)
@@ -744,20 +940,25 @@ void UMaterialInstanceTimeVarying::SetVectorParameterValue(FName ParameterName, 
 		// Update the material instance data in the rendering thread.
 		MITVVectorParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
 	}
+#endif
 }
 
 void UMaterialInstanceTimeVarying::SetVectorCurveParameterValue(FName ParameterName, const FInterpCurveVector& Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetVectorCurveParameterValue"), *ParameterName.ToString());
 #endif
 
-	FVectorParameterValueOverTime* ParameterValue = MITVVectorParameterMapping::FindParameterByName(this,ParameterName);
+	FVectorParameterValueOverTime* ParameterValue = FindMITVParameter(VectorParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(VectorParameterValues) FVectorParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ParameterValue = FLinearColor(0.0f,0.0f,0.0f,0.0f);
@@ -777,13 +978,18 @@ void UMaterialInstanceTimeVarying::SetVectorCurveParameterValue(FName ParameterN
 	ParameterValue->ParameterValueCurve = Value;
 
 	// Update the material instance data in the rendering thread.
+#if UE3_RETAIL_TD
+	InitResources();
+#else
 	MITVVectorParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
+#endif
 }
 
 
+#if !UE3_RETAIL_TD
 void UMaterialInstanceTimeVarying::SetLinearColorParameterValue(FName ParameterName, const FLinearColor& Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetLinearColorParameterValue"), *ParameterName.ToString());
 #endif
 
@@ -793,6 +999,9 @@ void UMaterialInstanceTimeVarying::SetLinearColorParameterValue(FName ParameterN
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(LinearColorParameterValues) FLinearColorParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->StartTime = -1.f;
@@ -822,7 +1031,7 @@ void UMaterialInstanceTimeVarying::SetLinearColorParameterValue(FName ParameterN
 
 void UMaterialInstanceTimeVarying::SetLinearColorCurveParameterValue(FName ParameterName, const FInterpCurveLinearColor& Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetLinearColorCurveParameterValue"), *ParameterName.ToString());
 #endif
 
@@ -832,6 +1041,9 @@ void UMaterialInstanceTimeVarying::SetLinearColorCurveParameterValue(FName Param
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(LinearColorParameterValues) FLinearColorParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->ParameterValue = FLinearColor(0.0f,0.0f,0.0f,0.0f);
@@ -854,20 +1066,24 @@ void UMaterialInstanceTimeVarying::SetLinearColorCurveParameterValue(FName Param
 	MITVLinearColorParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
 
 }
-
+#endif
 
 void UMaterialInstanceTimeVarying::SetVectorStartTime(FName ParameterName, FLOAT Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetVectorStartTime"), *ParameterName.ToString());
 #endif
 
-	FVectorParameterValueOverTime* ParameterValue = MITVVectorParameterMapping::FindParameterByName(this,ParameterName);
+	FVectorParameterValueOverTime* ParameterValue = FindMITVParameter(VectorParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
 		ParameterValue = new(VectorParameterValues) FVectorParameterValueOverTime;
 		appMemzero( &ParameterValue->ParameterValueCurve.Points, sizeof(ParameterValue->ParameterValueCurve.Points) );
+#if UE3_RETAIL_TD
+		ParameterValue->ParameterValueCurve.InterpMethod = IMT_UseFixedTangentEval;
+#endif
 
 		ParameterValue->ParameterName = ParameterName;
 
@@ -884,7 +1100,6 @@ void UMaterialInstanceTimeVarying::SetVectorStartTime(FName ParameterName, FLOAT
 		{
 			FInterpCurveInitVector Values;
 			MITV->GetVectorCurveParameterValue( ParameterName, Values );
-			//debugf( TEXT( "NUM PTS %d"), Values.Points.Num() );
 			ParameterValue->ParameterValueCurve = Values;
 		}
 
@@ -902,23 +1117,32 @@ void UMaterialInstanceTimeVarying::SetVectorStartTime(FName ParameterName, FLOAT
 	ParameterValue->StartTime = GWorld->GetTimeSeconds() + Value;
 
 	// Update the material instance data in the rendering thread.
+#if UE3_RETAIL_TD
+	InitResources();
+#else
 	MITVVectorParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
+#endif
 }
 
 void UMaterialInstanceTimeVarying::SetTextureParameterValue(FName ParameterName, UTexture* Value)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetTextureParameterValue"), *ParameterName.ToString());
 #endif
 
-	FTextureParameterValueOverTime* ParameterValue = MITVTextureParameterMapping::FindParameterByName(this,ParameterName);
+	FTextureParameterValueOverTime* ParameterValue = FindMITVParameter(TextureParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		ParameterValue = new(TextureParameterValues) FTextureParameterValueOverTime;
 		ParameterValue->ParameterName = ParameterName;
 		ParameterValue->StartTime = -1.0f;
 		ParameterValue->bLoop = FALSE;
+#if UE3_RETAIL_TD
+		ParameterValue->bAutoActivate = FALSE;
+#else
 		ParameterValue->bAutoActivate = TRUE;
+#endif
 		ParameterValue->CycleTime = 1.0f;
 		ParameterValue->bNormalizeTime = FALSE;
 		ParameterValue->OffsetTime = 0.0f;
@@ -926,10 +1150,16 @@ void UMaterialInstanceTimeVarying::SetTextureParameterValue(FName ParameterName,
 
 		ParameterValue->ExpressionGUID.Invalidate();
 
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->ParameterValue = 
 			GEngine ? ((Value == GEngine->DefaultTexture) ? NULL : GEngine->DefaultTexture) : NULL;
+#endif
 	}
+#if UE3_RETAIL_TD
+	ParameterValue->ParameterValue = Value;
+	InitResources();
+#else
 
 	// Don't enqueue a render command if the value is the same
 	if (ParameterValue->ParameterValue != Value)
@@ -939,6 +1169,7 @@ void UMaterialInstanceTimeVarying::SetTextureParameterValue(FName ParameterName,
 		// Update the material instance data in the rendering thread.
 		MITVTextureParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
 	}
+#endif
 }
 
 
@@ -953,11 +1184,12 @@ void UMaterialInstanceTimeVarying::SetTextureParameterValue(FName ParameterName,
 */
 void UMaterialInstanceTimeVarying::SetFontParameterValue(FName ParameterName,class UFont* FontValue,INT FontPage)
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::SetFontParameterValue"), *ParameterName.ToString());
 #endif
 
-	FFontParameterValueOverTime* ParameterValue = MITVFontParameterMapping::FindParameterByName(this,ParameterName);
+	FFontParameterValueOverTime* ParameterValue = FindMITVParameter(FontParameterValues, ParameterName);
+
 	if(!ParameterValue)
 	{
 		// If there's no element for the named parameter in array yet, add one.
@@ -965,17 +1197,28 @@ void UMaterialInstanceTimeVarying::SetFontParameterValue(FName ParameterName,cla
 		ParameterValue->ParameterName = ParameterName;
 
 		ParameterValue->bLoop = FALSE;
+#if UE3_RETAIL_TD
+		ParameterValue->bAutoActivate = FALSE;
+#else
 		ParameterValue->bAutoActivate = TRUE;
+#endif
 		ParameterValue->CycleTime = 1.0f;
 		ParameterValue->bNormalizeTime = FALSE;
 		ParameterValue->OffsetTime = 0.0f;
 		ParameterValue->bOffsetFromEnd = FALSE;
 
 		ParameterValue->ExpressionGUID.Invalidate();
+#if !UE3_RETAIL_TD
 		// Force an update on first use
 		ParameterValue->FontValue = FontValue == GEngine->TinyFont ? NULL : GEngine->TinyFont;
 		ParameterValue->FontPage = FontPage - 1;
+#endif
 	}
+#if UE3_RETAIL_TD
+	ParameterValue->FontValue = FontValue;
+	ParameterValue->FontPage = FontPage;
+	InitResources();
+#else
 
 	// Don't enqueue an update if it isn't needed
 	if (ParameterValue->FontValue != FontValue ||
@@ -987,33 +1230,39 @@ void UMaterialInstanceTimeVarying::SetFontParameterValue(FName ParameterName,cla
 		// Update the material instance data in the rendering thread.
 		MITVFontParameterMapping::GameThread_UpdateParameter(this,*ParameterValue);
 	}
+#endif
 }
 
 
 /** Removes all parameter values */
 void UMaterialInstanceTimeVarying::ClearParameterValues()
 {
-#if !FINAL_RELEASE
+#if !FINAL_RELEASE && !UE3_RETAIL_TD
 	CheckSafeToModifyInGame(TEXT("MITV::ClearParameterValues"), TEXT(""));
 #endif
 
 	VectorParameterValues.Empty();
+#if !UE3_RETAIL_TD
 	LinearColorParameterValues.Empty();
+#endif
 	ScalarParameterValues.Empty();
 	TextureParameterValues.Empty();
 	FontParameterValues.Empty();
 
+#if !UE3_RETAIL_TD
 	MITVVectorParameterMapping::GameThread_ClearParameters(this);
 	MITVLinearColorParameterMapping::GameThread_ClearParameters(this);
 	MITVScalarParameterMapping::GameThread_ClearParameters(this);
 	MITVTextureParameterMapping::GameThread_ClearParameters(this);
 	MITVFontParameterMapping::GameThread_ClearParameters(this);
+#endif
 
 	// Update the material instance data in the rendering thread.
 	InitResources();
 }
 
 
+#if !UE3_RETAIL_TD
 /** This will interrogate all of the parameter and see what the max duration needed for them is.  Useful for setting the Duration / or knowing how long this MITV will take **/
 FLOAT UMaterialInstanceTimeVarying::GetMaxDurationFromAllParameters()
 {
@@ -1048,7 +1297,6 @@ FLOAT UMaterialInstanceTimeVarying::GetMaxDurationFromAllParameters()
 				{
 					const INT MaxPoints = TheCurve.Points.Num()-1;
 
-					//warnf( TEXT( " %d %f" ), MaxPoints, TheCurve.Points(MaxPoints).InVal  );
 
 					if( MaxDuration < TheCurve.Points(MaxPoints).InVal )
 					{
@@ -1087,22 +1335,20 @@ FLOAT UMaterialInstanceTimeVarying::GetMaxDurationFromAllParameters()
 
 	Retval = MaxDuration;
 
-	//warnf( TEXT( "GetMaxDurationFromAllParameters: %f" ), Retval );
 
 	return Retval;
 }
-
+#endif
 
 UBOOL UMaterialInstanceTimeVarying::GetVectorParameterValue(FName ParameterName, FLinearColor& OutValue)
 {
-	UBOOL bFoundAValue = FALSE;
-
 	if(ReentrantFlag)
 	{
 		return FALSE;
 	}
 
-	FVectorParameterValueOverTime* ParameterValue = MITVVectorParameterMapping::FindParameterByName(this,ParameterName);
+	FVectorParameterValueOverTime* ParameterValue = FindMITVParameter(VectorParameterValues, ParameterName);
+
 	if(ParameterValue)
 	{
 		if( ParameterValue->ParameterValueCurve.Points.Num() > 0 )
@@ -1120,11 +1366,12 @@ UBOOL UMaterialInstanceTimeVarying::GetVectorParameterValue(FName ParameterName,
 					if( ParameterValue->bLoop == TRUE )
 					{
 						EvalTime = appFmod(EvalTime,CycleTime);
-						// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 						if( EvalTime < 0.0f )
 						{
 							EvalTime += CycleTime;
 						}
+#endif
 					}
 					if( ParameterValue->bNormalizeTime == TRUE )
 					{
@@ -1160,10 +1407,9 @@ UBOOL UMaterialInstanceTimeVarying::GetVectorParameterValue(FName ParameterName,
 	}
 }
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceTimeVarying::GetLinearColorParameterValue(FName ParameterName, FLinearColor& OutValue)
 {
-	UBOOL bFoundAValue = FALSE;
-
 	if(ReentrantFlag)
 	{
 		return FALSE;
@@ -1187,11 +1433,12 @@ UBOOL UMaterialInstanceTimeVarying::GetLinearColorParameterValue(FName Parameter
 					if( ParameterValue->bLoop == TRUE )
 					{
 						EvalTime = appFmod(EvalTime,CycleTime);
-						// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 						if( EvalTime < 0.0f )
 						{
 							EvalTime += CycleTime;
 						}
+#endif
 					}
 					if( ParameterValue->bNormalizeTime == TRUE )
 					{
@@ -1228,16 +1475,17 @@ UBOOL UMaterialInstanceTimeVarying::GetLinearColorParameterValue(FName Parameter
  * If there is any data in the InterpCurve, then the MITV will utilize that. Else it will utilize the Scalar value
  * of the same name.
  **/
+#endif
+
 UBOOL UMaterialInstanceTimeVarying::GetScalarParameterValue(FName ParameterName, FLOAT& OutValue)
 {
-	UBOOL bFoundAValue = FALSE;
-
 	if(ReentrantFlag)
 	{
 		return FALSE;
 	}
 
-	FScalarParameterValueOverTime* ParameterValue = MITVScalarParameterMapping::FindParameterByName(this,ParameterName);
+	FScalarParameterValueOverTime* ParameterValue = FindMITVParameter(ScalarParameterValues, ParameterName);
+
 	if(ParameterValue)
 	{
 		if( ParameterValue->ParameterValueCurve.Points.Num() > 0 )
@@ -1255,11 +1503,12 @@ UBOOL UMaterialInstanceTimeVarying::GetScalarParameterValue(FName ParameterName,
 					if( ParameterValue->bLoop == TRUE )
 					{
 						EvalTime = appFmod(EvalTime,CycleTime);
-						// check for StartTime being in the future as in the Editor this can often be the case
+#if !UE3_RETAIL_TD
 						if( EvalTime < 0.0f )
 						{
 							EvalTime += CycleTime;
 						}
+#endif
 					}
 					if( ParameterValue->bNormalizeTime == TRUE )
 					{
@@ -1297,7 +1546,8 @@ UBOOL UMaterialInstanceTimeVarying::GetScalarCurveParameterValue(FName Parameter
 		return FALSE;
 	}
 
-	FScalarParameterValueOverTime* ParameterValue = MITVScalarParameterMapping::FindParameterByName(this,ParameterName);
+	FScalarParameterValueOverTime* ParameterValue = FindMITVParameter(ScalarParameterValues, ParameterName);
+
 	if(ParameterValue && ParameterValue->ParameterValueCurve.Points.Num())
 	{
 		OutValue = ParameterValue->ParameterValueCurve;
@@ -1322,7 +1572,8 @@ UBOOL UMaterialInstanceTimeVarying::GetVectorCurveParameterValue(FName Parameter
 		return FALSE;
 	}
 
-	FVectorParameterValueOverTime* ParameterValue = MITVVectorParameterMapping::FindParameterByName(this,ParameterName);
+	FVectorParameterValueOverTime* ParameterValue = FindMITVParameter(VectorParameterValues, ParameterName);
+
 	if(ParameterValue && ParameterValue->ParameterValueCurve.Points.Num())
 	{
 		OutValue = ParameterValue->ParameterValueCurve;
@@ -1339,6 +1590,7 @@ UBOOL UMaterialInstanceTimeVarying::GetVectorCurveParameterValue(FName Parameter
 	}
 }
 
+#if !UE3_RETAIL_TD
 UBOOL UMaterialInstanceTimeVarying::GetLinearColorCurveParameterValue(FName ParameterName,FInterpCurveLinearColor& OutValue)
 {
 	if(ReentrantFlag)
@@ -1362,6 +1614,7 @@ UBOOL UMaterialInstanceTimeVarying::GetLinearColorCurveParameterValue(FName Para
 		return FALSE;
 	}
 }
+#endif
 
 UBOOL UMaterialInstanceTimeVarying::GetTextureParameterValue(FName ParameterName, UTexture*& OutValue)
 {
@@ -1370,7 +1623,8 @@ UBOOL UMaterialInstanceTimeVarying::GetTextureParameterValue(FName ParameterName
 		return FALSE;
 	}
 
-	FTextureParameterValueOverTime* ParameterValue = MITVTextureParameterMapping::FindParameterByName(this,ParameterName);
+	FTextureParameterValueOverTime* ParameterValue = FindMITVParameter(TextureParameterValues, ParameterName);
+
 	if(ParameterValue && ParameterValue->ParameterValue)
 	{
 		OutValue = ParameterValue->ParameterValue;
@@ -1403,14 +1657,18 @@ UBOOL UMaterialInstanceTimeVarying::GetFontParameterValue(FName ParameterName,cl
 		return FALSE;
 	}
 
-	FFontParameterValueOverTime* ParameterValue = MITVFontParameterMapping::FindParameterByName(this,ParameterName);
+	FFontParameterValueOverTime* ParameterValue = FindMITVParameter(FontParameterValues, ParameterName);
+
 	if(ParameterValue && ParameterValue->FontValue)
 	{
 		OutFontValue = ParameterValue->FontValue;
 		OutFontPage = ParameterValue->FontPage;
 		return TRUE;
 	}
-		//@todo sz
+#if UE3_RETAIL_TD
+	return FALSE;
+#else
+	//@todo sz
 		// 		// try the parent if values were invalid
 		// 		else if( Parent )
 		// 		{
@@ -1419,4 +1677,47 @@ UBOOL UMaterialInstanceTimeVarying::GetFontParameterValue(FName ParameterName,cl
 		// 		}
 
 	return TRUE;
+#endif
 }
+
+#if UE3_RETAIL_TD
+namespace
+{
+const Native* FindMaterialInstanceTimeVaryingNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+		{ TEXT("intUMaterialInstanceTimeVaryingexecClearParameterValues"), static_cast<Native>(&UMaterialInstance::execClearParameterValues) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetFontParameterValue"), static_cast<Native>(&UMaterialInstance::execSetFontParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetVectorStartTime"), static_cast<Native>(&UMaterialInstanceTimeVarying::execSetVectorStartTime) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetVectorCurveParameterValue"), static_cast<Native>(&UMaterialInstanceTimeVarying::execSetVectorCurveParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetVectorParameterValue"), static_cast<Native>(&UMaterialInstance::execSetVectorParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetTextureParameterValue"), static_cast<Native>(&UMaterialInstance::execSetTextureParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetDuration"), static_cast<Native>(&UMaterialInstanceTimeVarying::execSetDuration) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetScalarStartTime"), static_cast<Native>(&UMaterialInstanceTimeVarying::execSetScalarStartTime) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetScalarCurveParameterValue"), static_cast<Native>(&UMaterialInstance::execSetScalarCurveParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetScalarParameterValue"), static_cast<Native>(&UMaterialInstance::execSetScalarParameterValue) },
+		{ TEXT("intUMaterialInstanceTimeVaryingexecSetParent"), static_cast<Native>(&UMaterialInstance::execSetParent) },
+	};
+
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailMaterialInstanceTimeVaryingRegistrant(INT& Lookup)
+{
+	UMaterialInstanceTimeVarying::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindMaterialInstanceTimeVaryingNative);
+}
+#endif

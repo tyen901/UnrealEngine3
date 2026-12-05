@@ -51,6 +51,7 @@ struct FTimeVaryingVectorDataType : public FTimeVaryingDataTypeBase
 	}
 };
 
+#if !UE3_RETAIL_TD
 /** Struct to manage the Render data needed for TimeVaring LinearColor Data **/
 struct FTimeVaryingLinearColorDataType : public FTimeVaryingDataTypeBase
 {
@@ -64,6 +65,7 @@ struct FTimeVaryingLinearColorDataType : public FTimeVaryingDataTypeBase
 		appMemzero( &this->TheCurve.Points, sizeof(this->TheCurve.Points) );
 	}
 };
+#endif
 
 class FMaterialInstanceTimeVaryingResource : public FMaterialInstanceResource
 {
@@ -75,7 +77,9 @@ public:
 	friend class MITVScalarParameterMapping;
 	friend class MITVTextureParameterMapping;
 	friend class MITVFontParameterMapping;
+#if !UE3_RETAIL_TD
 	friend class MITVLinearColorParameterMapping;
+#endif
 
 	/** Initialization constructor. */
 	FMaterialInstanceTimeVaryingResource(UMaterialInstance* InOwner,UBOOL bInSelected,UBOOL bInHovered)
@@ -86,15 +90,29 @@ public:
 	// FMaterialInstance interface.
  	virtual UBOOL GetScalarValue(const FName ParameterName,FLOAT* OutValue, const FMaterialRenderContext& Context) const;
 	virtual UBOOL GetVectorValue(const FName ParameterName,FLinearColor* OutValue, const FMaterialRenderContext& Context) const;
+#if !UE3_RETAIL_TD
 	virtual UBOOL GetLinearColorValue(const FName ParameterName,FLinearColor* OutValue, const FMaterialRenderContext& Context) const;
+#endif
 	virtual UBOOL GetTextureValue(const FName ParameterName,const FTexture** OutValue,const FMaterialRenderContext& Context) const;
 
-private:
+#if UE3_RETAIL_TD
+	struct FParameters
+	{
+		TMap<FName, const UTexture*> Textures;
+		TMap<FName, FTimeVaryingScalarDataType> Scalars;
+		TMap<FName, FTimeVaryingVectorDataType> Vectors;
+	};
+	void GameThread_SetParameters(const FParameters& InParameters);
 
+private:
+	FParameters Parameters;
+#else
+private:
 	TArray<TNamedParameter<const UTexture*> > TextureParameterArray;
 	TArray<TNamedParameter<FTimeVaryingScalarDataType> > ScalarOverTimeParameterArray;
 	TArray<TNamedParameter<FTimeVaryingVectorDataType> > VectorOverTimeParameterArray;
 	TArray<TNamedParameter<FTimeVaryingLinearColorDataType> > LinearColorOverTimeParameterArray;
+#endif
 };
 
 #endif

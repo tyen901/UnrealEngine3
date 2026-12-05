@@ -576,6 +576,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/MaterialExpressionScene.cpp"
         "${stock_ue3}/Engine/Src/MaterialInstance.cpp"
         "${stock_ue3}/Engine/Src/MaterialInstanceConstant.cpp"
+        "${stock_ue3}/Engine/Src/MaterialInstanceTimeVarying.cpp"
         "${stock_ue3}/Engine/Src/MaterialShared.cpp"
         "${stock_ue3}/Engine/Src/LightMeshRendering.cpp"
         "${stock_ue3}/Engine/Src/LightFunctionRendering.cpp"
