@@ -5026,6 +5026,11 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	appStrncat( GCmdLine, CmdLineEnv, ARRAY_COUNT(GCmdLine) );
 #endif
 
+	if( ParseParam(appCmdLine(),TEXT("UNATTENDED")) == TRUE )
+	{
+		GIsUnattended = TRUE;
+	}
+
 #if WITH_UE3_NETWORKING
 	// Init sockets layer (may be needed for file management, so do it early)
 	appSocketInit(TRUE);
@@ -5212,11 +5217,6 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 	if( ParseParam(appCmdLine(),TEXT("WARNINGSASERRORS")) == TRUE )
 	{
 		GWarn->TreatWarningsAsErrors = TRUE;
-	}
-
-	if( ParseParam(appCmdLine(),TEXT("UNATTENDED")) == TRUE )
-	{
-		GIsUnattended = TRUE;
 	}
 
 	if( ParseParam(appCmdLine(),TEXT("SILENT")) == TRUE )
