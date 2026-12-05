@@ -1124,8 +1124,6 @@ struct FSourceTexture2DRegion
     INT OffsetY;
     INT SizeX;
     INT SizeY;
-    INT DestOffsetX;
-    INT DestOffsetY;
     class UTexture2D* Texture2D;
 
     /** Constructors */
@@ -1142,8 +1140,6 @@ public:
     //## BEGIN PROPS Texture2DComposite
     TArrayNoInit<struct FSourceTexture2DRegion> SourceRegions;
     INT MaxTextureSize;
-    INT DestSizeX;
-    INT DestSizeY;
     //## END PROPS Texture2DComposite
 
     UBOOL SourceTexturesFullyStreamedIn();

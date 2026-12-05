@@ -313,6 +313,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_library(UE3RetailRuntime OBJECT
         "${stock_ue3}/Core/Src/Color.cpp"
         "${stock_ue3}/Core/Src/ColorList.cpp"
+        "${stock_ue3}/Core/Src/ConsoleManager.cpp"
         "${stock_ue3}/Core/Src/CrossLevelReferences.cpp"
         "${stock_ue3}/Core/Src/FTableOfContents.cpp"
         "${stock_ue3}/Core/Src/UnAsyncWork.cpp"
@@ -552,6 +553,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/LightRendering.cpp"
         "${stock_ue3}/Engine/Src/Texture.cpp"
         "${stock_ue3}/Engine/Src/Texture2D.cpp"
+        "${stock_ue3}/Engine/Src/Texture2DComposite.cpp"
         "${stock_ue3}/Engine/Src/UnContentStreaming.cpp"
         "${stock_ue3}/Engine/Src/UIDataStoreBase.cpp"
         "${stock_ue3}/Engine/Src/UIResourceDataStores.cpp"

@@ -376,6 +376,66 @@ UBOOL APawn::ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWO
 	return FALSE;
 }
 
+void APawn::NotifyBump(AActor *Other, UPrimitiveComponent* OtherComp, const FVector &HitNormal)
+{
+	if( !Controller || !Controller->eventNotifyBump(Other, HitNormal) )
+	{
+		eventBump(Other, OtherComp, HitNormal);
+	}
+}
+
+UBOOL APawn::PlayerControlled()
+{
+	return ( IsLocallyControlled() && Controller != NULL && Controller->GetAPlayerController() );
+}
+
+UBOOL APawn::CacheNetRelevancy(UBOOL bIsRelevant, APlayerController* RealViewer, AActor* Viewer)
+{
+	bCachedRelevant = bIsRelevant;
+	NetRelevancyTime = GWorld->GetTimeSeconds();
+	LastRealViewer = RealViewer;
+	LastViewer = Viewer;
+	return bIsRelevant;
+}
+
+UBOOL APawn::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
+{
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	if ( bAlwaysRelevant )
+		return TRUE;
+#endif
+	if ( (NetRelevancyTime == GWorld->GetTimeSeconds()) && (RealViewer == LastRealViewer) && (Viewer == LastViewer) )
+	{
+		return bCachedRelevant;
+	}
+	if( bAlwaysRelevant || IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator
+		|| IsBasedOn(Viewer) || (Viewer && Viewer->IsBasedOn(this)) || RealViewer->bReplicateAllPawns
+		|| (Controller && ((Location - Viewer->Location).SizeSquared() < AlwaysRelevantDistanceSquared)) || HasAudibleAmbientSound(SrcLocation) )
+		return CacheNetRelevancy(TRUE,RealViewer,Viewer);
+	else if( (bHidden || bOnlyOwnerSee) && !bBlockActors )
+		return CacheNetRelevancy(FALSE,RealViewer,Viewer);
+	else if ( Base && (BaseSkelComponent || ((Base == Owner) && !bOnlyOwnerSee)) )
+		return Base->IsNetRelevantFor( RealViewer, Viewer, SrcLocation );
+	else
+	{
+#if defined(USE_DISTANCE_FOG_OCCLUSION) && !UE3_RETAIL_NATIVE_LOOKUP
+		// check distance fog
+		if ( RealViewer->BeyondFogDistance(SrcLocation, Location) )
+			return CacheNetRelevancy(false,RealViewer,Viewer);
+#endif
+		// check against BSP - check head and center
+		//debugf(TEXT("Check relevance of %s"),*(PlayerReplicationInfo->PlayerName));
+		FCheckResult Hit(1.f);
+		if ( !GWorld->SingleLineCheck( Hit, this, Location + FVector(0.f,0.f,BaseEyeHeight), SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
+			&& !GWorld->SingleLineCheck( Hit, this, Location, SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
+			 && !IsRelevantThroughPortals(RealViewer) )
+		{
+			return CacheNetRelevancy(FALSE,RealViewer,Viewer);
+		}
+		return CacheNetRelevancy(TRUE,RealViewer,Viewer);
+	}
+}
+
 /** Save off commonly used nodes so the tree doesn't need to be iterated over often */
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void APawn::CacheAnimNodes()

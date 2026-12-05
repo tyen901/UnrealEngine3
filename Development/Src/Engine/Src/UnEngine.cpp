@@ -101,10 +101,19 @@ PRAGMA_DISABLE_OPTIMIZATION
 #define NAMES_ONLY
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #define AUTOGENERATE_NAME(name)
+#define AUTOGENERATE_FUNCTION(cls,idx,name) \
+    static const BYTE cls##name##Registration = []() -> BYTE \
+    { \
+        if constexpr (idx != INDEX_NONE) \
+        { \
+            return GRegisterNative(idx, static_cast<Native>(&cls::name)); \
+        } \
+        return 0; \
+    }()
 #else
 #define AUTOGENERATE_NAME(name) FName ENGINE_##name;
-#endif
 #define AUTOGENERATE_FUNCTION(cls,idx,name) IMPLEMENT_FUNCTION(cls,idx,name)
+#endif
 #include "EngineGameEngineClassesProfile.h"
 #undef AUTOGENERATE_NAME
 

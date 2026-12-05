@@ -1,90 +1,55 @@
 /*=============================================================================
-	AssetCreationFactories.cpp: Editor curve and decal factories.
+	AssetCreationFactories.cpp: Editor create-new asset factories.
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "EnginePrivate.h"
 #include "EngineMaterialClasses.h"
 #include "EngineDecalClasses.h"
+#include "EngineLensFlareClasses.h"
+#include "EngineParticleClasses.h"
+#include "EnginePhysicsClasses.h"
+#include "UnTerrain.h"
 
-class UCurveEdPresetCurveFactoryNew : public UFactory
-{
-	DECLARE_BASE_CLASS(UCurveEdPresetCurveFactoryNew,UFactory,CLASS_CollapseCategories,CASTCLASS_None,Editor)
-	DECLARE_SERIALIZER_AND_DTOR(UCurveEdPresetCurveFactoryNew)
-	DECLARE_INTRINSIC_CONSTRUCTOR(UCurveEdPresetCurveFactoryNew)
-	enum { IsIntrinsic = 0 };
+#define IMPLEMENT_CREATE_NEW_FACTORY(Name, Asset, Label, ClassFlags, ConstructionClass) \
+class U##Name : public UFactory \
+{ \
+	DECLARE_BASE_CLASS(U##Name, UFactory, ClassFlags, CASTCLASS_None, Editor) \
+	DECLARE_SERIALIZER_AND_DTOR(U##Name) \
+	DECLARE_INTRINSIC_CONSTRUCTOR(U##Name) \
+	enum { IsIntrinsic = (StaticClassFlags & CLASS_Intrinsic) != 0 }; \
+	void StaticConstructor() { GetClass()->HideCategories.AddItem(NAME_Object); } \
+	void InitializeIntrinsicPropertyValues() \
+	{ \
+		SupportedClass = U##Asset::StaticClass(); \
+		bCreateNew = TRUE; \
+		bEditAfterNew = TRUE; \
+		Description = TEXT(Label); \
+	} \
+	UObject* FactoryCreateNew(UClass* Class, UObject* Parent, FName NameOfAsset, EObjectFlags Flags, UObject*, FFeedbackContext*) override \
+	{ \
+		return StaticConstructObject(ConstructionClass, Parent, NameOfAsset, Flags); \
+	} \
+}; \
+IMPLEMENT_CLASS(U##Name) \
+static_assert(sizeof(U##Name) == 0x70); \
+namespace UE3::RetailEditor { UClass* StaticClass##Name() { return U##Name::StaticClass(); } }
 
-	void StaticConstructor();
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn) override;
-};
+IMPLEMENT_CREATE_NEW_FACTORY(CurveEdPresetCurveFactoryNew, CurveEdPresetCurve, "CurveEdPresetCurve", CLASS_CollapseCategories, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(DecalMaterialFactoryNew, DecalMaterial, "Decal Material", CLASS_CollapseCategories, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(TextureCubeFactoryNew, TextureCube, "Cubemap", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(MaterialInstanceConstantFactoryNew, MaterialInstanceConstant, "MaterialInstanceConstant", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(MaterialInstanceTimeVaryingFactoryNew, MaterialInstanceTimeVarying, "MaterialInstanceTimeVarying(WIP)", CLASS_CollapseCategories | CLASS_Intrinsic, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(MaterialFactoryNew, Material, "Material", CLASS_CollapseCategories, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(ParticleSystemFactoryNew, ParticleSystem, "ParticleSystem", 0, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(PhysicalMaterialFactoryNew, PhysicalMaterial, "Physical Material", 0, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(PostProcessFactoryNew, PostProcessChain, "Post Process Effect", 0, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(TerrainLayerSetupFactoryNew, TerrainLayerSetup, "TerrainLayerSetup", CLASS_CollapseCategories, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(TerrainMaterialFactoryNew, TerrainMaterial, "TerrainMaterial", CLASS_CollapseCategories, Class)
+IMPLEMENT_CREATE_NEW_FACTORY(LensFlareFactoryNew, LensFlare, "LensFlare", 0, ULensFlare::StaticClass())
+IMPLEMENT_CREATE_NEW_FACTORY(SoundCueFactoryNew, SoundCue, "SoundCue", 0, USoundCue::StaticClass())
 
-class UDecalMaterialFactoryNew : public UFactory
-{
-	DECLARE_BASE_CLASS(UDecalMaterialFactoryNew,UFactory,CLASS_CollapseCategories,CASTCLASS_None,Editor)
-	DECLARE_SERIALIZER_AND_DTOR(UDecalMaterialFactoryNew)
-	DECLARE_INTRINSIC_CONSTRUCTOR(UDecalMaterialFactoryNew)
-	enum { IsIntrinsic = 0 };
-
-	void StaticConstructor();
-	void InitializeIntrinsicPropertyValues();
-	UObject* FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn) override;
-};
-
-void UCurveEdPresetCurveFactoryNew::StaticConstructor()
-{
-	GetClass()->HideCategories.AddItem(NAME_Object);
-}
-
-void UCurveEdPresetCurveFactoryNew::InitializeIntrinsicPropertyValues()
-{
-	SupportedClass = UCurveEdPresetCurve::StaticClass();
-	bCreateNew = TRUE;
-	bEditAfterNew = TRUE;
-	Description = TEXT("CurveEdPresetCurve");
-}
-
-UObject* UCurveEdPresetCurveFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn)
-{
-	return StaticConstructObject(Class,InParent,Name,Flags);
-}
-
-IMPLEMENT_CLASS(UCurveEdPresetCurveFactoryNew);
-
-void UDecalMaterialFactoryNew::StaticConstructor()
-{
-	GetClass()->HideCategories.AddItem(NAME_Object);
-}
-
-void UDecalMaterialFactoryNew::InitializeIntrinsicPropertyValues()
-{
-	SupportedClass = UDecalMaterial::StaticClass();
-	bCreateNew = TRUE;
-	bEditAfterNew = TRUE;
-	Description = TEXT("Decal Material");
-}
-
-UObject* UDecalMaterialFactoryNew::FactoryCreateNew(UClass* Class,UObject* InParent,FName Name,EObjectFlags Flags,UObject* Context,FFeedbackContext* Warn)
-{
-	return StaticConstructObject(Class,InParent,Name,Flags);
-}
-
-IMPLEMENT_CLASS(UDecalMaterialFactoryNew);
+#undef IMPLEMENT_CREATE_NEW_FACTORY
 
 static_assert(sizeof(UCurveEdPresetCurve) == 0x54);
-static_assert(sizeof(UCurveEdPresetCurveFactoryNew) == 0x70);
 static_assert(sizeof(UDecalMaterial) == 0x2bc);
-static_assert(sizeof(UDecalMaterialFactoryNew) == 0x70);
-
-namespace UE3::RetailEditor
-{
-UClass* StaticClassCurveEdPresetCurveFactoryNew()
-{
-	return UCurveEdPresetCurveFactoryNew::StaticClass();
-}
-
-UClass* StaticClassDecalMaterialFactoryNew()
-{
-	return UDecalMaterialFactoryNew::StaticClass();
-}
-}

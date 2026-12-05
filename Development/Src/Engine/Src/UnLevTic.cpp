@@ -394,11 +394,6 @@ struct FActorPriority
 
 IMPLEMENT_COMPARE_POINTER( FActorPriority, UnLevTic, { return B->Priority - A->Priority; } )
 
-UBOOL APawn::PlayerControlled()
-{
-	return ( IsLocallyControlled() && Controller != NULL && Controller->GetAPlayerController() );
-}
-
 /* Controller Tick
 Controllers are never animated, and do not look for an owner to be ticked before them
 Non-player controllers don't support being an autonomous proxy
@@ -755,51 +750,6 @@ UBOOL AProjectile::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewe
 UBOOL APlayerController::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
 {
 	return ( this==RealViewer );
-}
-
-UBOOL APawn::CacheNetRelevancy(UBOOL bIsRelevant, APlayerController* RealViewer, AActor* Viewer)
-{
-	bCachedRelevant = bIsRelevant;
-	NetRelevancyTime = GWorld->GetTimeSeconds();
-	LastRealViewer = RealViewer;
-	LastViewer = Viewer;
-	return bIsRelevant;
-}
-
-UBOOL APawn::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)
-{
-	if ( bAlwaysRelevant )
-		return TRUE;
-	if ( (NetRelevancyTime == GWorld->GetTimeSeconds()) && (RealViewer == LastRealViewer) && (Viewer == LastViewer) )
-	{
-		return bCachedRelevant;
-	}
-	if( IsOwnedBy(Viewer) || IsOwnedBy(RealViewer) || this==Viewer || Viewer==Instigator
-		|| IsBasedOn(Viewer) || (Viewer && Viewer->IsBasedOn(this)) || RealViewer->bReplicateAllPawns 
-		|| (Controller && ((Location - Viewer->Location).SizeSquared() < AlwaysRelevantDistanceSquared)) || HasAudibleAmbientSound(SrcLocation) )
-		return CacheNetRelevancy(TRUE,RealViewer,Viewer);
-	else if( (bHidden || bOnlyOwnerSee) && !bBlockActors ) 
-		return CacheNetRelevancy(FALSE,RealViewer,Viewer);
-	else if ( Base && (BaseSkelComponent || ((Base == Owner) && !bOnlyOwnerSee)) )
-		return Base->IsNetRelevantFor( RealViewer, Viewer, SrcLocation );
-	else
-	{
-#ifdef USE_DISTANCE_FOG_OCCLUSION
-		// check distance fog
-		if ( RealViewer->BeyondFogDistance(SrcLocation, Location) )
-			return CacheNetRelevancy(false,RealViewer,Viewer);
-#endif
-		// check against BSP - check head and center
-		//debugf(TEXT("Check relevance of %s"),*(PlayerReplicationInfo->PlayerName));
-		FCheckResult Hit(1.f);
-		if ( !GWorld->SingleLineCheck( Hit, this, Location + FVector(0.f,0.f,BaseEyeHeight), SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
-			&& !GWorld->SingleLineCheck( Hit, this, Location, SrcLocation, TRACE_World|TRACE_StopAtAnyHit|TRACE_ComplexCollision, FVector(0.f,0.f,0.f) )
-			 && !IsRelevantThroughPortals(RealViewer) )
-		{
-			return CacheNetRelevancy(FALSE,RealViewer,Viewer);
-		}
-		return CacheNetRelevancy(TRUE,RealViewer,Viewer);
-	}
 }
 
 UBOOL AVehicle::IsNetRelevantFor(APlayerController* RealViewer, AActor* Viewer, const FVector& SrcLocation)

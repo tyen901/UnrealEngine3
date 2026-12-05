@@ -269,8 +269,7 @@ FString UAnimNodeSequenceBlendByAim::GetSliderDrawValue(INT SliderIndex)
 	return FString::Printf(TEXT("%0.2f,%0.2f"), Aim.X, Aim.Y);
 }
 
-#else
-
+#endif
 
 /**
  * Set custom animation root bone options.
@@ -334,6 +333,7 @@ FString UAnimNodeSequence::GetSliderDrawValue(INT SliderIndex)
 	return FString::Printf(TEXT("Pos: %3.2f%%, Time: %3.2fs"), (CurrentTime/AnimSeq->SequenceLength)*100.f, CurrentTime);
 }
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 void UAnimNodeSequence::BeginDestroy()
 {
 	// make sure we're not still trying to play a camera anim

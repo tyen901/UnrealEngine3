@@ -1119,14 +1119,6 @@ UBOOL UWorld::MoveActor
 	return Hit.Time>0.f;
 }
 
-void APawn::NotifyBump(AActor *Other, UPrimitiveComponent* OtherComp, const FVector &HitNormal)
-{
-	if( !Controller || !Controller->eventNotifyBump(Other, HitNormal) )
-	{
-		eventBump(Other, OtherComp, HitNormal);
-	}
-}
-
 /**
   * Only call bump event if other is a pawn
   */

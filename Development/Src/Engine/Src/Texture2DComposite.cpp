@@ -7,6 +7,40 @@
 
 IMPLEMENT_CLASS(UTexture2DComposite);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "UnCoreNative.h"
+
+static_assert(sizeof(FSourceTexture2DRegion) == 0x14);
+static_assert(offsetof(FSourceTexture2DRegion, Texture2D) == 0x10);
+static_assert(sizeof(UTexture2DComposite) == 0xc8);
+static_assert(offsetof(UTexture2DComposite, SourceRegions) == 0xb8);
+static_assert(offsetof(UTexture2DComposite, MaxTextureSize) == 0xc4);
+
+static const Native* FindTexture2DCompositeNative(const TCHAR* Name)
+{
+    static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+        { TEXT("intUTexture2DCompositeexecResetSourceRegions"), static_cast<Native>(&UTexture2DComposite::execResetSourceRegions) },
+        { TEXT("intUTexture2DCompositeexecUpdateCompositeTexture"), static_cast<Native>(&UTexture2DComposite::execUpdateCompositeTexture) },
+        { TEXT("intUTexture2DCompositeexecSourceTexturesFullyStreamedIn"), static_cast<Native>(&UTexture2DComposite::execSourceTexturesFullyStreamedIn) }
+    };
+    for (const auto& Binding : Bindings)
+    {
+        if (appStrcmp(Name, Binding.Name) == 0)
+        {
+            return &Binding.Callback;
+        }
+    }
+    return NULL;
+}
+
+void InitializeRetailTexture2DCompositeRegistrant(INT& Lookup)
+{
+    UTexture2DComposite::StaticClass();
+    RegisterRetailNativeLookupProvider(Lookup, FindTexture2DCompositeNative);
+}
+#endif
+
+
 /** A composite 2D texture resource. */
 class FTexture2DCompositeResource : public FTextureResource
 {
@@ -181,7 +215,11 @@ void UTexture2DComposite::UpdateCompositeTexture(INT NumMipsToGenerate)
 {
 	// Validate the source regions.
 	TArray<FSourceTexture2DRegion> ValidRegions;
-	ValidateSourceRegions(SourceRegions,ValidRegions,DestSizeX,DestSizeY);
+#if UE3_RETAIL_NATIVE_LOOKUP
+	ValidateSourceRegions(SourceRegions, ValidRegions);
+#else
+	ValidateSourceRegions(SourceRegions, ValidRegions, DestSizeX, DestSizeY);
+#endif
 
 	if( ValidRegions.Num() == 0 )
 	{
@@ -194,6 +232,7 @@ void UTexture2DComposite::UpdateCompositeTexture(INT NumMipsToGenerate)
 
 		INT SizeX = 0;
 		INT SizeY = 0;
+#if !UE3_RETAIL_NATIVE_LOOKUP
 		if( DestSizeX != 0 && DestSizeY != 0)
 		{
 			// calc the texture size for the comp texture based on the MaxLODBias
@@ -201,6 +240,7 @@ void UTexture2DComposite::UpdateCompositeTexture(INT NumMipsToGenerate)
 			SizeY = DestSizeY >> FirstSrcMipIdx;
 		}
 		else
+#endif
 		{
 			// if DestSize is not set get the size from the valid regions
 			SizeX = ValidRegions(0).Texture2D->Mips(FirstSrcMipIdx).SizeX;
@@ -295,12 +335,15 @@ INT UTexture2DComposite::GetFirstAvailableMipIndex(const TArray<FSourceTexture2D
 		MaxLODBias = Max<INT>( MaxLODBias, Region.Texture2D->GetCachedLODBias() );
 	}
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	// If destination size was manually set, assume source size is not the same. 
 	// Use MaxLODBias instead of checking number of resident mips.
 	if( DestSizeX > 0 && DestSizeY > 0 )
 	{
 		return MaxLODBias;
 	}
+
+#endif
 
 	// max num of mips that can be loaded
 	INT	MaxResidentMips	= Max( 1, Min(ValidRegions(0).Texture2D->Mips.Num() - MaxLODBias, GMaxTextureMipCount) );
@@ -375,8 +418,6 @@ void UTexture2DComposite::RenderThread_CopyRectRegions(const TArray<FSourceTextu
 				INT RegionOffsetX = Region.OffsetX >> (MipIdx + FirstSrcMipIdx);
 				INT RegionOffsetY = Region.OffsetY >> (MipIdx + FirstSrcMipIdx);
 
-				INT RegionDestOffsetX = Region.DestOffsetX >> (MipIdx + FirstSrcMipIdx);
-				INT RegionDestOffsetY = Region.DestOffsetY >> (MipIdx + FirstSrcMipIdx);
 				INT RegionSizeX = Max(Region.SizeX >> (MipIdx + FirstSrcMipIdx),1);
 				INT RegionSizeY = Max(Region.SizeY >> (MipIdx + FirstSrcMipIdx),1);
 				// scale create the new region for the RHI texture copy
@@ -387,9 +428,11 @@ void UTexture2DComposite::RenderThread_CopyRectRegions(const TArray<FSourceTextu
 					RegionOffsetY,
 					RegionSizeX,
 					RegionSizeY,
-					Max(0, FirstSrcMipIdx),
-					RegionDestOffsetX,
-					RegionDestOffsetY
+					Max(0, FirstSrcMipIdx)
+#if !UE3_RETAIL_NATIVE_LOOKUP
+					, Region.DestOffsetX >> (MipIdx + FirstSrcMipIdx)
+					, Region.DestOffsetY >> (MipIdx + FirstSrcMipIdx)
+#endif
 					);
 			}
 		}
