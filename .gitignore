@@ -5,6 +5,8 @@
 /Binaries/Win32/UE3ShaderCompileWorker.exe
 /Binaries/Win32/UE3ShaderCompileWorker.pdb
 /Binaries/Win32/AgentInterface.*
+/Binaries/UnrealEdCSharp.dll
+/Binaries/UnrealEdCSharp.pdb
 /Binaries/Win32/UnrealEdCSharp.dll
 /Binaries/Win32/UnrealEdCSharp.pdb
 /Binaries/Win32/D3DCompiler_43.dll
@@ -17,6 +19,7 @@
 /UnrealEdGame/CookedPC/
 /Engine/Shaders/WorkingDirectory/UnrealEd/
 /UnrealEdGame/Content/GlobalShaderCache-*.bin
+/UnrealEdGame/Content/LocalShaderCache-*.upk
 /Engine/Content/Engine_MI_Shaders.upk
 /UnrealEdGame/Content/SoundClassesAndModes.upk
 /UnrealEdGame/Content/GameAssetDatabase.checkpoint
