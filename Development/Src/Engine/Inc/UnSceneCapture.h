@@ -13,6 +13,9 @@ class USkeletalMeshComponent;
  * Probes added to the scene for rendering captures to a target texture
  * For use on the rendering thread
  */
+#if UE3_RETAIL_TD
+#pragma pack(push, 4)
+#endif
 class FSceneCaptureProbe
 {
 public:
@@ -217,6 +220,9 @@ protected:
 	TArray<FSceneViewStateInterface*> ViewStates;
 #endif
 };
+#if UE3_RETAIL_TD
+#pragma pack(pop)
+#endif
 
 #if !UE3_RETAIL_TD
 /** 
