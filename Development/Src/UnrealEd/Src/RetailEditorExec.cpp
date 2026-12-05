@@ -8,6 +8,7 @@
 #include "EnginePrefabClasses.h"
 #include "LocalizationExport.h"
 #include "SystemSettings.h"
+#include "SurfaceIterators.h"
 #include "UnTerrain.h"
 #include "BSPOps.h"
 #include "EngineAudioDeviceClassesProfile.h"
@@ -50,7 +51,7 @@ void SelectPrefabActors(UEditorEngine& Editor)
 	{
 		Selected.AddItem(CastChecked<AActor>(*It));
 	}
-	Editor.SelectNone(TRUE, TRUE, FALSE);
+	GUnrealEd->SelectNone(TRUE, TRUE, FALSE);
 	for (INT Index = 0; Index < Selected.Num(); ++Index)
 	{
 		AActor* Actor = Selected(Index);
@@ -426,7 +427,7 @@ UBOOL UEditorEngine::Map_Brush(const TCHAR* Cmd, FOutputDevice&)
 				break;
 			}
 		}
-		SelectNone(FALSE, TRUE, FALSE);
+		GUnrealEd->SelectNone(FALSE, TRUE, FALSE);
 		GUnrealEd->SelectActor(BuilderBrush, TRUE, NULL, TRUE);
 		RedrawLevelEditingViewports();
 		return TRUE;
@@ -639,7 +640,7 @@ UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 			if (ParseCommand(&Cmd, TEXT("IMPORT"))) return Map_Import(Cmd, Ar, TRUE);
 			if (ParseCommand(&Cmd, TEXT("IMPORTADD")))
 			{
-				SelectNone(FALSE, TRUE, FALSE);
+				GUnrealEd->SelectNone(FALSE, TRUE, FALSE);
 				return Map_Import(Cmd, Ar, FALSE);
 			}
 			if (!ParseCommand(&Cmd, TEXT("EXPORT")))
@@ -661,7 +662,7 @@ UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)
 		if (ParseCommand(&Cmd, TEXT("NONE")))
 		{
 			const FScopedTransaction Transaction(TEXT("Select None"));
-			SelectNone(TRUE, TRUE, FALSE);
+			GUnrealEd->SelectNone(TRUE, TRUE, FALSE);
 			RedrawLevelEditingViewports();
 			return TRUE;
 		}
@@ -966,7 +967,7 @@ void CleanseEditorMap(UEditorEngine& Editor, UBOOL bClearSelection, UBOOL bRedra
 
 void TearDownEditorWorld(UEditorEngine& Editor, const TCHAR* Reason, const TCHAR* Destination)
 {
-	Editor.SelectNone(TRUE, TRUE, FALSE);
+	GUnrealEd->SelectNone(TRUE, TRUE, FALSE);
 	ClearEditorMapComponents();
 
 	if (Editor.PreviewAudioComponent)

@@ -8,6 +8,7 @@
 #include "RetailThumbnailRenderers.h"
 #include "RetailUnrealEdEngine.h"
 #include "FileDialog.h"
+#include "UnEdTextureImport.h"
 #include "Properties.h"
 #include <wx/colordlg.h>
 #include <wx/dirdlg.h>

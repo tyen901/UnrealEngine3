@@ -4,6 +4,7 @@
 
 #include "../Inc/Editor.h"
 #include "BSPOps.h"
+#include "RetailEditorMapIO.h"
 #include "EngineMaterialClasses.h"
 #include "ScopedTransaction.h"
 #include "UnEdTerrainFactories.h"
@@ -126,7 +127,7 @@ static void ImportSurface(const TCHAR*& Buffer)
 		Surf.vTextureU = FBSPOps::bspAddVector(Model, &NewTextureU, FALSE);
 		Surf.vTextureV = FBSPOps::bspAddVector(Model, &NewTextureV, FALSE);
 		Surf.PolyFlags = PolyFlags & ~PF_Selected;
-		GEditor->polyUpdateMaster(Model, Index, TRUE);
+		UE3::RetailUnrealEd::UpdateBrushPolyFromSurface(Model, Index, TRUE);
 	}
 }
 
@@ -155,10 +156,9 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 	for (FActorIterator It; It; ++It)
 		(*It)->bTempEditor = TRUE;
 
-	GEditor->SelectNone(FALSE, FALSE, FALSE);
+	UE3::RetailUnrealEd::ClearEditorSelection();
 	const UBOOL bPaste = appStricmp(Type, TEXT("paste")) == 0;
-	GEditor->IsImportingT3D = !bPaste;
-	GIsImportingT3D = GEditor->IsImportingT3D;
+	GIsImportingT3D = !bPaste;
 
 	UBOOL bExpectMap = FALSE;
 	UBOOL bSkipWorldActors = FALSE;
@@ -271,11 +271,11 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 				Actor, Actor, Warn, 0);
 			if (bPaste)
 				GObjectPropagator->PropagateActor(Actor);
-			GEditor->SelectActor(Actor, TRUE, NULL, FALSE);
+			UE3::RetailUnrealEd::SelectImportedActor(Actor);
 		}
 
 		ABrush* Brush = Cast<ABrush>(Actor);
-		const UBOOL bStaticBrush = Brush && Brush->IsABrush() && Brush->bStatic && !Brush->IsAVolume();
+		const UBOOL bStaticBrush = Brush && Brush->IsABrush() && Brush->IsStatic() && !Brush->IsAVolume();
 		if (bChanged && Brush && Brush->Brush)
 		{
 			if (bStaticBrush)
@@ -314,7 +314,6 @@ UObject* ULevelFactory::FactoryCreateText(UClass* Class, UObject* InParent, FNam
 		Actor->PostEditChange();
 	}
 
-	GEditor->IsImportingT3D = FALSE;
 	GIsImportingT3D = FALSE;
 	return GWorld;
 }

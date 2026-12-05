@@ -3,8 +3,9 @@
 =============================================================================*/
 
 #include "../Inc/Editor.h"
+#include "RetailEditorMapIO.h"
 
-void UEditorEngine::polyUpdateMaster(UModel* Model, INT iSurf, INT UpdateTexCoords)
+void UE3::RetailUnrealEd::UpdateBrushPolyFromSurface(UModel* Model, INT iSurf, INT UpdateTexCoords)
 {
 	const FBspSurf& Surf = Model->Surfs(iSurf);
 	if (!Surf.Actor)

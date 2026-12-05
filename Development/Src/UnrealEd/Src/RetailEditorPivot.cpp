@@ -1,6 +1,7 @@
 #include "RetailEditorFrame.h"
 #include "RetailEditorModes.h"
 #include "RetailUnrealEdEngine.h"
+#include "RetailEditorMapIO.h"
 #include "ScopedTransaction.h"
 #include "EnginePrefabClasses.h"
 
@@ -243,4 +244,14 @@ void UUnrealEdEngine::SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient*
 		GCurrentLevelEditingViewportClient->ViewLocation = Actor->Location;
 		GCurrentLevelEditingViewportClient->ViewRotation = Actor->Rotation;
 	}
+}
+
+void UE3::RetailUnrealEd::ClearEditorSelection()
+{
+	GUnrealEd->SelectNone(FALSE, FALSE, FALSE);
+}
+
+void UE3::RetailUnrealEd::SelectImportedActor(AActor* Actor)
+{
+	GUnrealEd->SelectActor(Actor, TRUE, NULL, FALSE);
 }
