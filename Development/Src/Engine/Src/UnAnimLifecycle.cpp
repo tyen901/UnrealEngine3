@@ -14,6 +14,7 @@ UBOOL UAnimNode::bNodeSearching = FALSE;
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #include "UnCoreNative.h"
+#include "UnAnimParentTraversal.inl"
 
 static_assert(sizeof(FAnimNotifyEvent) == 0x10);
 static_assert(offsetof(FAnimNotifyEvent, Notify) == 0x04);
