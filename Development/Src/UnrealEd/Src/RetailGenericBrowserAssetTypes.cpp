@@ -4,6 +4,17 @@
 #include "EngineAnimClasses.h"
 #include "EngineAudioDeviceClassesProfile.h"
 #include "EngineParticleClasses.h"
+#include "EnginePhysicsClasses.h"
+#include "UnFracturedStaticMesh.h"
+#include "DockingParent.h"
+#include "UnLinkedObjEditor.h"
+#include "UnEdComponents.h"
+#include "AnimTreeEditor.h"
+#include "AnimSetViewer.h"
+#include "FontPropertiesDlg.h"
+#include "PhAT.h"
+#include "PostProcessEditor.h"
+#include "StaticMeshEditor.h"
 #define ENABLE_DECLARECLASS_MACRO 1
 #include "UnObjBas.h"
 #undef ENABLE_DECLARECLASS_MACRO
@@ -111,6 +122,140 @@ class UGenericBrowserType_SpeechRecognition : public UGenericBrowserType
 			CreateObjectMenu(BrowserProperties, TEXT("PropertiesE"))));
 	}
 };
+
+#define DECLARE_EDITOR_BROWSER(Name) \
+class UGenericBrowserType_##Name : public UGenericBrowserType \
+{ \
+	DECLARE_CLASS(UGenericBrowserType_##Name,UGenericBrowserType,0,UnrealEd) \
+	void Init() override; \
+	UBOOL ShowObjectEditor(UObject* Object) override; \
+};
+
+DECLARE_EDITOR_BROWSER(AnimTree)
+DECLARE_EDITOR_BROWSER(Font)
+DECLARE_EDITOR_BROWSER(MorphTargetSet)
+DECLARE_EDITOR_BROWSER(PhysicsAsset)
+DECLARE_EDITOR_BROWSER(PostProcess)
+DECLARE_EDITOR_BROWSER(StaticMesh)
+#undef DECLARE_EDITOR_BROWSER
+
+class UGenericBrowserType_FracturedStaticMesh : public UGenericBrowserType_StaticMesh
+{
+	DECLARE_CLASS(UGenericBrowserType_FracturedStaticMesh,UGenericBrowserType_StaticMesh,0,UnrealEd)
+	void Init() override;
+};
+
+void UGenericBrowserType_AnimTree::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UAnimTree::StaticClass(), FColor(255,128,192), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("AnimTreeEditor"))));
+}
+
+UBOOL UGenericBrowserType_AnimTree::ShowObjectEditor(UObject* Object)
+{
+	UAnimTree* Tree = Cast<UAnimTree>(Object);
+	if (!Tree)
+		return FALSE;
+	if (Tree->bBeingEdited)
+	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd(TEXT("Error_AnimTreeAlreadyBeingEdited")));
+		return FALSE;
+	}
+
+	WxAnimTreeEditor* Window = new WxAnimTreeEditor(GApp->EditorFrame, wxID_ANY, Tree);
+	Window->Show(TRUE);
+	return TRUE;
+}
+
+void UGenericBrowserType_Font::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UFont::StaticClass(), FColor(255,0,0), this));
+}
+
+UBOOL UGenericBrowserType_Font::ShowObjectEditor(UObject* Object)
+{
+	if (UFont* Font = Cast<UFont>(Object))
+	{
+		WxFontPropertiesDlg* Dialog = new WxFontPropertiesDlg;
+		Dialog->Show(TRUE, Font);
+	}
+	return TRUE;
+}
+
+void UGenericBrowserType_MorphTargetSet::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UMorphTargetSet::StaticClass(), FColor(192,128,0), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("AnimSetViewer"))));
+}
+
+UBOOL UGenericBrowserType_MorphTargetSet::ShowObjectEditor(UObject* Object)
+{
+	if (UMorphTargetSet* MorphSet = Cast<UMorphTargetSet>(Object))
+	{
+		WxAnimSetViewer* Window = new WxAnimSetViewer(GApp->EditorFrame, wxID_ANY, NULL, NULL, MorphSet);
+		Window->Show(TRUE);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void UGenericBrowserType_PhysicsAsset::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UPhysicsAsset::StaticClass(), FColor(255,192,128), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("PhysicsAssetEditor"))));
+}
+
+UBOOL UGenericBrowserType_PhysicsAsset::ShowObjectEditor(UObject* Object)
+{
+	WxPhAT* Window = new WxPhAT(GApp->EditorFrame, wxID_ANY, CastChecked<UPhysicsAsset>(Object));
+	Window->Show(TRUE);
+	return TRUE;
+}
+
+void UGenericBrowserType_PostProcess::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UPostProcessChain::StaticClass(), FColor(255,128,192), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("PostProcessEditor"))));
+}
+
+UBOOL UGenericBrowserType_PostProcess::ShowObjectEditor(UObject* Object)
+{
+	if (UPostProcessChain* Chain = Cast<UPostProcessChain>(Object))
+	{
+		WxPostProcessEditor* Window = new WxPostProcessEditor(GApp->EditorFrame, wxID_ANY, Chain);
+		Window->Show(TRUE);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void UGenericBrowserType_StaticMesh::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UStaticMesh::StaticClass(), FColor(0,255,255), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("StaticMeshEditor"))));
+}
+
+UBOOL UGenericBrowserType_StaticMesh::ShowObjectEditor(UObject* Object)
+{
+	WxStaticMeshEditor* Window = new WxStaticMeshEditor(GApp->EditorFrame, wxID_ANY,
+		CastChecked<UStaticMesh>(Object), FALSE);
+	Window->Show(TRUE);
+	return TRUE;
+}
+
+void UGenericBrowserType_FracturedStaticMesh::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UFracturedStaticMesh::StaticClass(), FColor(96,200,255), this, 0,
+		CreateObjectMenu(BrowserEditor, TEXT("StaticMeshEditor"))));
+}
+
+IMPLEMENT_ASSET_BROWSER(AnimTree)
+IMPLEMENT_ASSET_BROWSER(Font)
+IMPLEMENT_ASSET_BROWSER(FracturedStaticMesh)
+IMPLEMENT_ASSET_BROWSER(MorphTargetSet)
+IMPLEMENT_ASSET_BROWSER(PhysicsAsset)
+IMPLEMENT_ASSET_BROWSER(PostProcess)
+IMPLEMENT_ASSET_BROWSER(StaticMesh)
 
 IMPLEMENT_ASSET_BROWSER(Archetype)
 IMPLEMENT_ASSET_BROWSER(Animation)

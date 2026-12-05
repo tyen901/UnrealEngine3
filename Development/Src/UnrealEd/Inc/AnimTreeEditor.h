@@ -6,7 +6,14 @@
 #ifndef __ANIMTREEEDITOR_H__
 #define __ANIMTREEEDITOR_H__
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "DockingParent.h"
+#include "UnLinkedObjEditor.h"
+#include "UnEdComponents.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "TrackableWindow.h"
 
 /*-----------------------------------------------------------------------------
