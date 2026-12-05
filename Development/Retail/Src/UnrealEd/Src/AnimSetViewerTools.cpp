@@ -151,8 +151,6 @@ void WxAnimSetViewer::SetSelectedMorphSet(UMorphTargetSet* MorphSet)
 			}
 		}
 	}
-	PreviewSkelComp->InitMorphTargets();
-	PreviewSkelCompRaw->InitMorphTargets();
 	PreviewAnimTree->InitTreeMorphNodes(PreviewSkelComp);
 	PreviewAnimTreeRaw->InitTreeMorphNodes(PreviewSkelCompRaw);
 	PopulateMorphSets();

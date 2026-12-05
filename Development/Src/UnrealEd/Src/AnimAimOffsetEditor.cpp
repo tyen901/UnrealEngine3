@@ -3,7 +3,14 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "DlgGenericStringEntry.h"
+#include "FileDialog.h"
+#include "ResourceIDs.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnLinkedObjEditor.h"
 #include "EngineAnimClasses.h"
 #include "UnLinkedObjDrawUtils.h"
@@ -13,6 +20,16 @@
 #include "FConfigCacheIni.h"
 
 IMPLEMENT_CLASS(UAnimNodeEditInfo_AimOffset);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassAnimNodeEditInfo_AimOffset()
+{
+	return UAnimNodeEditInfo_AimOffset::StaticClass();
+}
+}
+#endif
 
 //////////////////////////////////////////////////////////////////////////
 // UAnimNodeEditInfo_AimOffset
@@ -230,7 +247,7 @@ WxAnimAimOffsetEditor::WxAnimAimOffsetEditor( WxAnimTreeEditor* InEditor, wxWind
 	wxStaticText* profileStaticText = new wxStaticText( this, wxID_STATIC, TEXT("Profile:"), wxDefaultPosition, wxDefaultSize, 0 );
 	profileSizer->Add(profileStaticText, 0, wxALIGN_RIGHT|wxALIGN_CENTER_VERTICAL|wxALL, 5);
 
-	ProfileCombo = new WxComboBox(this, ID_AOE_PROFILECOMBO, TEXT(""), wxDefaultPosition, wxDefaultSize, NULL, wxCB_READONLY);
+	ProfileCombo = new WxComboBox(this, ID_AOE_PROFILECOMBO, TEXT(""), wxDefaultPosition, wxDefaultSize, 0, NULL, wxCB_READONLY);
 	profileSizer->Add(ProfileCombo, 1, wxGROW|wxALL, 5);
 
 	wxButton* NewProfileButton = new wxButton( this, ID_AOE_PROFILENEW, TEXT("New"), wxDefaultPosition, wxDefaultSize, 0 );

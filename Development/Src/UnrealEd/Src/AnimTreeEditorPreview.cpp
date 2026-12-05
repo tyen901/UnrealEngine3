@@ -3,7 +3,12 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "UnSkeletalDebugDraw.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnLinkedObjEditor.h"
 #include "AnimTreeEditor.h"
 #include "EngineAnimClasses.h"
@@ -308,7 +313,7 @@ void FAnimTreeEdPreviewVC::Draw(FViewport* Viewport, FCanvas* Canvas)
 	// Do main viewport drawing stuff.
 	FEditorLevelViewportClient::Draw(Viewport, Canvas);
 
-	if( AnimTreeEd->bShowBoneNames )
+	if (AnimTreeEd->bShowBoneNames && AnimTreeEd->PreviewSkelComp->SkeletalMesh)
 	{
 		FSceneViewFamilyContext ViewFamily(Viewport,GetScene(),ShowFlags,GWorld->GetTimeSeconds(),GWorld->GetDeltaSeconds(),GWorld->GetRealTimeSeconds());
 		FSceneView* View = CalcSceneView(&ViewFamily);
@@ -342,6 +347,7 @@ void FAnimTreeEdPreviewVC::Draw(FViewport* Viewport, FCanvas* Canvas)
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Morph node canvas drawing
 	TArray<UMorphNodeBase *> MorphNodes;
 	AnimTreeEd->GetSelectedNodeByClass<UMorphNodeBase>(MorphNodes);
@@ -356,6 +362,7 @@ void FAnimTreeEdPreviewVC::Draw(FViewport* Viewport, FCanvas* Canvas)
 			SelectedMorphNode->Draw(Viewport, Canvas, View);
 		}
 	}
+#endif
 }
 
 void FAnimTreeEdPreviewVC::Draw(const FSceneView* View,FPrimitiveDrawInterface* PDI)
@@ -421,6 +428,12 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 	WxAnimTreeEditor* AnimTreeEd = (WxAnimTreeEditor*)AnimTreeEdPtr;
 	check(AnimTreeEd);
 
+#if UE3_RETAIL_TD
+	if (AnimTreeEd->bShowSkeleton && SkeletalMesh && SkeletalMesh->LODModels.IsValidIndex(PredictedLODLevel))
+	{
+		DrawSkeletalMeshDebugBones(PDI, LocalToWorld, *SkeletalMesh, SpaceBases, SkeletalMesh->LODModels(PredictedLODLevel));
+	}
+#else
 	// If we are drawing the skeleton, draw lines between each bone and its parent.
 	if( AnimTreeEd->bShowSkeleton && SkeletalMesh != NULL )
 	{
@@ -456,6 +469,7 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 		}
 	}
 
+#endif
 	AnimTreeEd->PreviewVC->bDrawingInfoWidget = FALSE;
 
 	for(INT i=0; i<AnimTreeEd->AnimNodeEditInfos.Num() && !AnimTreeEd->PreviewVC->bDrawingInfoWidget; i++)
@@ -480,6 +494,7 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 		}
 	}
 
+#if !UE3_RETAIL_TD
 	// Morph node viewport rendering
 	TArray<UMorphNodeBase *> MorphNodes;
 	AnimTreeEd->GetSelectedNodeByClass<UMorphNodeBase>(MorphNodes);
@@ -494,6 +509,7 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 		}
 	}
 
+#endif
 	TArray<USkelControlBase *> SkelControls;
 	AnimTreeEd->GetSelectedNodeByClass<USkelControlBase>(SkelControls);
 
@@ -524,7 +540,11 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 						const INT NumWidgets = Control->GetWidgetCount();
 						for(INT WidgetNum = 0; WidgetNum < NumWidgets; WidgetNum++)
 						{
+#if UE3_RETAIL_TD
+							const FMatrix WidgetTM = Control->GetWidgetTM(WidgetNum, AnimTreeEd->PreviewSkelComp, BoneIndex);
+#else
 							const FBoneAtom WidgetTM = Control->GetWidgetTM(WidgetNum, AnimTreeEd->PreviewSkelComp, BoneIndex);
+#endif
 							
 							EAxis HighlightAxis = AXIS_None;
 							if(WidgetNum == AnimTreeEd->PreviewVC->ManipulateWidgetIndex)
@@ -534,7 +554,11 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 
 							// Info1 is widget index
 							// Info2 is bone index
+#if UE3_RETAIL_TD
+							FUnrealEdUtils::DrawWidget(View, PDI, WidgetTM, WidgetNum, BoneIndex, HighlightAxis, WMM_Translate);
+#else
 							FUnrealEdUtils::DrawWidget(View, PDI, WidgetTM.ToMatrix(), WidgetNum, BoneIndex, HighlightAxis, WMM_Translate);
+#endif
 						}
 					}
 
@@ -547,7 +571,11 @@ void UAnimTreeEdSkelComponent::Render(const FSceneView* View,FPrimitiveDrawInter
 }
 
 /** Special version of line-check function used by SkelControlFootPlacement, so we can test just against the 'floor' mesh in the AnimTreeEditor. */
+#if UE3_RETAIL_TD
+UBOOL UAnimTreeEdSkelComponent::LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal)
+#else
 UBOOL UAnimTreeEdSkelComponent::LegLineCheck(const FVector& Start, const FVector& End, FVector& HitLocation, FVector& HitNormal, const FVector& Extent)
+#endif
 {
 	// Get the AnimTreeEditor itself.
 	WxAnimTreeEditor* AnimTreeEd = (WxAnimTreeEditor*)AnimTreeEdPtr;
@@ -556,7 +584,11 @@ UBOOL UAnimTreeEdSkelComponent::LegLineCheck(const FVector& Start, const FVector
 	if(AnimTreeEd->bShowFloor)
 	{
 		FCheckResult Hit(1.f);
+#if UE3_RETAIL_TD
+		const UBOOL bHit = !AnimTreeEd->FloorComp->LineCheck(Hit, End, Start, FVector(0.f), TRACE_AllBlocking);
+#else
 		const UBOOL bHit = !AnimTreeEd->FloorComp->LineCheck(Hit, End, Start, Extent, TRACE_AllBlocking);
+#endif
 		if(bHit)
 		{
 			HitLocation = Hit.Location;

@@ -190,6 +190,44 @@ static_assert(offsetof(UAnimSequence,CompressedByteStream) == 0x98);
 static_assert(offsetof(UAnimSequence,CompressedOffsetPtr) == 0xa4);
 static_assert(offsetof(UAnimSequence,CompressedStreamPtr) == 0xa8);
 
+UBOOL UAnimSequence::CropRawAnimData(FLOAT CurrentTime, UBOOL bFromStart)
+{
+	if ((GetOutermost()->PackageFlags & PKG_Cooked) || RawAnimData.Num() == 0 ||
+		CurrentTime <= 0.f || CurrentTime >= SequenceLength)
+	{
+		return FALSE;
+	}
+
+	const FLOAT NewLength = bFromStart ? SequenceLength - CurrentTime : CurrentTime;
+	const INT NewFrames = appFloor((NewLength / SequenceLength) * NumFrames);
+	for (INT TrackIndex = 0; TrackIndex < RawAnimData.Num(); ++TrackIndex)
+	{
+		FRawAnimSequenceTrack& Track = RawAnimData(TrackIndex);
+		const INT KeyCount = Max(Track.KeyTimes.Num(), Max(Track.PosKeys.Num(), Track.RotKeys.Num()));
+		if (KeyCount <= 1)
+			continue;
+		check(Track.KeyTimes.Num() == KeyCount);
+
+		const FLOAT KeyInterval = Track.KeyTimes(1) - Track.KeyTimes(0);
+		const INT Cut = Clamp(appCeil(CurrentTime / KeyInterval), 1, KeyCount - 1);
+		const INT First = bFromStart ? 0 : Cut;
+		const INT Count = bFromStart ? Cut : KeyCount - Cut;
+		if (Track.PosKeys.Num() > 1)
+			Track.PosKeys.Remove(First, Count);
+		if (Track.RotKeys.Num() > 1)
+			Track.RotKeys.Remove(First, Count);
+		Track.KeyTimes.Remove(First, Count);
+		for (INT KeyIndex = 0; KeyIndex < Track.KeyTimes.Num(); ++KeyIndex)
+		{
+			Track.KeyTimes(KeyIndex) = (FLOAT(KeyIndex) / Track.KeyTimes.Num()) * NewLength;
+		}
+	}
+	SequenceLength = NewLength;
+	NumFrames = NewFrames;
+	MarkPackageDirty();
+	return TRUE;
+}
+
 #if !FINAL_RELEASE
 void GatherAnimSequenceStats(FOutputDevice& Ar)
 {

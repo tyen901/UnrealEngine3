@@ -2,19 +2,61 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "Properties.h"
+#include "ResourceIDs.h"
+#include "DlgGenericStringEntry.h"
+#include "UnSelection.h"
+#else
 #include "UnrealEd.h"
+#endif
 #include "UnLinkedObjEditor.h"
 #include "EngineAnimClasses.h"
 #include "UnLinkedObjDrawUtils.h"
 #include "AnimTreeEditor.h"
+#if !UE3_RETAIL_TD
 #include "PropertyWindow.h"
+#endif
 #include "DlgGenericComboEntry.h"
+#if !UE3_RETAIL_TD
 #include "Factories.h"
+#endif
+#if !UE3_RETAIL_TD
 #include "ScopedObjectStateChange.h"
+#endif
 
 
 IMPLEMENT_CLASS(UAnimTreeEdSkelComponent);
 IMPLEMENT_CLASS(UAnimNodeEditInfo);
+
+#if UE3_RETAIL_TD
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassAnimNodeEditInfo() { return UAnimNodeEditInfo::StaticClass(); }
+UClass* StaticClassAnimTreeEdSkelComponent() { return UAnimTreeEdSkelComponent::StaticClass(); }
+}
+
+namespace
+{
+UBOOL IsGraphNode(UObject* Node)
+{
+	return Cast<UAnimNode>(Node) || Cast<USkelControlBase>(Node) || Cast<UMorphNodeBase>(Node);
+}
+
+template<class Operation>
+void VisitGraphNode(UObject* Object, const Operation& Visit)
+{
+	if (UAnimNode* Node = Cast<UAnimNode>(Object))
+		Visit(*Node);
+	else if (USkelControlBase* Control = Cast<USkelControlBase>(Object))
+		Visit(*Control);
+	else if (UMorphNodeBase* Morph = Cast<UMorphNodeBase>(Object))
+		Visit(*Morph);
+}
+}
+#endif
 
 IMPLEMENT_DYNAMIC_CLASS(WxAnimTreeEditor, WxTrackableFrame);
 
@@ -114,16 +156,28 @@ public:
 		Append( IDM_ANIMTREE_NEW_ANIMSEQ, *LocalizeUnrealEd("NewAnimSequence"), AnimSequenceMenu );
 
 		AppendSeparator();
+#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_TD
 		Append( IDM_ANIMTREE_NEW_COMMENT, *LocalizeUnrealEd("NewComment"), TEXT("") );
+#endif
+#endif
 
 		AppendSeparator();
 		if (AnimTreeEd->GetNumSelected() > 0)
 		{
+#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_TD
 			Append( IDM_ANIMTREE_EDIT_COPY, *LocalizeUnrealEd("AnimTreeCopy"), TEXT("")  );
+#endif
+#endif
 			Append( IDM_ANIMTREE_EDIT_DUPLICATE, *LocalizeUnrealEd("AnimTreeDuplicate"), TEXT("")  );
 		}
 
+#if !UE3_RETAIL_TD
+#if !UE3_RETAIL_TD
 		Append( IDM_ANIMTREE_EDIT_PASTE, *LocalizeUnrealEd("AnimTreePaste"), TEXT("")  );
+#endif
+#endif
 		
 		// these are the ones added at the end
 		TMap<INT, FString> Items1, Items2;
@@ -327,14 +381,19 @@ public:
 				AppendSeparator();
 			}
 		}
+#if !UE3_RETAIL_TD
 		else if (AnimTreeEd->SelectedNodes.Num() == 1)
 		{
 			// Add 'apply style' menu
 			UAnimNodeFrame *SelectedComment = Cast<UAnimNodeFrame>(AnimTreeEd->SelectedNodes(0));
 			if(SelectedComment)
 			{
+#if !UE3_RETAIL_TD
 				Append(IDM_ANIMTREE_COMMENT_TO_FRONT, *LocalizeUnrealEd("CommentToFront"), TEXT(""));
+#endif
+#if !UE3_RETAIL_TD
 				Append(IDM_ANIMTREE_COMMENT_TO_BACK, *LocalizeUnrealEd("CommentToBack"), TEXT(""));
+#endif
 
 				AppendSeparator();
 			}
@@ -343,6 +402,7 @@ public:
 		Append( IDM_ANIMTREE_NEW_COMMENT, *LocalizeUnrealEd("NewComment"), TEXT("") );
 		AppendSeparator();
 
+#endif
 		Append( IDM_ANIMTREE_BREAK_ALL_LINKS, *LocalizeUnrealEd("BreakAllLinks"), TEXT("") );
 		AppendSeparator();
 
@@ -503,6 +563,7 @@ void WxAnimTreeEditor::DoubleClickedObject(UObject* Obj)
 			EditInfo->OnDoubleClickNode(ClickedNode, this);
 		}
 	}
+#if !UE3_RETAIL_TD
 	else if ( Obj->IsA(UAnimNodeFrame::StaticClass()) )
 	{
 		UAnimNodeFrame *Comment = (UAnimNodeFrame*)(Obj);
@@ -513,6 +574,7 @@ void WxAnimTreeEditor::DoubleClickedObject(UObject* Obj)
 			Comment->ObjComment = dlg.GetEnteredString();
 		}
 	}
+#endif
 }
 
 void WxAnimTreeEditor::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
@@ -548,6 +610,31 @@ void WxAnimTreeEditor::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 		Canvas->PopTransform();
 	}
 
+#if UE3_RETAIL_TD
+	for (INT Index = 0; Index < TreeNodes.Num(); ++Index)
+	{
+		UObject* Object = TreeNodes(Index);
+		if (UAnimNode* Node = Cast<UAnimNode>(Object))
+		{
+			Node->DrawAnimNode(Canvas, SelectedNodes, bShowNodeWeights);
+			if (Node == PreviewSkelComp->Animations)
+			{
+				FLinkedObjDrawUtils::DrawTile(Canvas, Node->NodePosX, Node->NodePosY - 11, 10, 10,
+					0.f, 0.f, 1.f, 1.f, FColor(0,0,0));
+				FLinkedObjDrawUtils::DrawTile(Canvas, Node->NodePosX + 1, Node->NodePosY - 10, 8, 8,
+					0.f, 0.f, 1.f, 1.f, FColor(255,215,0));
+			}
+		}
+		else if (USkelControlBase* Control = Cast<USkelControlBase>(Object))
+		{
+			Control->DrawSkelControl(Canvas, SelectedNodes);
+		}
+		else if (UMorphNodeBase* Morph = Cast<UMorphNodeBase>(Object))
+		{
+			Morph->DrawMorphNode(Canvas, SelectedNodes);
+		}
+	}
+#else
 	if (AnimTree)
 	{
 		for(INT i=0; i<AnimTree->AnimNodeFrames.Num(); i++)
@@ -576,8 +663,18 @@ void WxAnimTreeEditor::DrawObjects(FViewport* Viewport, FCanvas* Canvas)
 	//debugf( TEXT("AnimTree::DrawObjects -- AnimNode(%lf msecs)"), 1000.0*(appSeconds() - StartTime) );
 	}
 
+#endif
 }
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::UpdatePropertyWindow()
+{
+	if (SelectedNodes.Num())
+		PropertyWindow->SetObjectArray(SelectedNodes, TRUE, TRUE, TRUE, FALSE);
+	else
+		PropertyWindow->SetObject(AnimTree, TRUE, TRUE, TRUE, FALSE);
+}
+#else
 void WxAnimTreeEditor::UpdatePropertyWindow()
 {
 	// If we have both controls and nodes selected - just show nodes in property window...
@@ -588,6 +685,7 @@ void WxAnimTreeEditor::UpdatePropertyWindow()
 	}
 
 }
+#endif
 
 void WxAnimTreeEditor::EmptySelection()
 {
@@ -597,6 +695,14 @@ void WxAnimTreeEditor::EmptySelection()
 	// this is called too many time, I can't keep track
 }
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::AddToSelection( UObject* Obj )
+{
+	check(IsGraphNode(Obj));
+	SelectedNodes.AddUniqueItem(Obj);
+	FindCurrentlySelectedAnimSequence();
+}
+#else
 void WxAnimTreeEditor::AddToSelection( UObject* Obj )
 {
 	check (Obj->IsA(UAnimObject::StaticClass()));
@@ -606,7 +712,15 @@ void WxAnimTreeEditor::AddToSelection( UObject* Obj )
 	// When added or removed, only find, otherwise, just update
 	FindCurrentlySelectedAnimSequence();
 }
+#endif
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::RemoveFromSelection( UObject* Obj )
+{
+	SelectedNodes.RemoveItem(Obj);
+	FindCurrentlySelectedAnimSequence();
+}
+#else
 void WxAnimTreeEditor::RemoveFromSelection( UObject* Obj )
 {
 	check (Obj->IsA(UAnimObject::StaticClass()));
@@ -616,13 +730,21 @@ void WxAnimTreeEditor::RemoveFromSelection( UObject* Obj )
 	// Remove might leave only one animnodesequence to be active
 	FindCurrentlySelectedAnimSequence();
 }
+#endif
 
+#if UE3_RETAIL_TD
+UBOOL WxAnimTreeEditor::IsInSelection( UObject* Obj ) const
+{
+	return SelectedNodes.ContainsItem(Obj);
+}
+#else
 UBOOL WxAnimTreeEditor::IsInSelection( UObject* Obj ) const
 {
 	check (Obj->IsA(UAnimObject::StaticClass()));
 	return SelectedNodes.ContainsItem( (UAnimObject*)Obj );
 
 }
+#endif
 
 INT WxAnimTreeEditor::GetNumSelected() const
 {
@@ -921,6 +1043,20 @@ void WxAnimTreeEditor::AltClickConnector(FLinkedObjectConnector& Connector)
 	OnBreakLink( DummyEvent );
 }
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::MoveSelectedObjects( INT DeltaX, INT DeltaY )
+{
+	for (INT Index = 0; Index < SelectedNodes.Num(); ++Index)
+	{
+		VisitGraphNode(SelectedNodes(Index), [&](auto& Node)
+		{
+			Node.NodePosX += DeltaX;
+			Node.NodePosY += DeltaY;
+		});
+	}
+	AnimTree->MarkPackageDirty();
+}
+#else
 void WxAnimTreeEditor::MoveSelectedObjects( INT DeltaX, INT DeltaY )
 {
 	for(INT i=0; i<SelectedNodes.Num(); i++)
@@ -935,6 +1071,7 @@ void WxAnimTreeEditor::MoveSelectedObjects( INT DeltaX, INT DeltaY )
 	// Mark the AnimTree's package as dirty.
 	AnimTree->MarkPackageDirty();
 }
+#endif
 
 void WxAnimTreeEditor::EdHandleKeyInput(FViewport* Viewport, FName Key, EInputEvent Event)
 {
@@ -955,6 +1092,7 @@ void WxAnimTreeEditor::EdHandleKeyInput(FViewport* Viewport, FName Key, EInputEv
 			wxCommandEvent DummyEvent;
 			OnPreviewSelectedNode( DummyEvent );
 		}
+#if !UE3_RETAIL_TD
 		else if( bCtrlDown && Key == KEY_C )
 		{
 			Copy();
@@ -968,6 +1106,7 @@ void WxAnimTreeEditor::EdHandleKeyInput(FViewport* Viewport, FName Key, EInputEv
 			Copy();
 			DeleteSelectedObjects();
 		}
+#endif
 	}
 }
 
@@ -994,7 +1133,7 @@ UBOOL WxAnimTreeEditor::SpecialClick( INT NewX, INT NewY, INT SpecialIndex, FVie
 			{
 				for( INT Idx = 0; Idx < SelectedNodes.Num(); Idx++ )
 				{
-					USkelControlBase* Control = SelectedNodes(Idx)->GetSkelControlBase();
+					USkelControlBase* Control = Cast<USkelControlBase>(SelectedNodes(Idx));
 
 					if ( Control )
 					{
@@ -1027,9 +1166,9 @@ void WxAnimTreeEditor::SpecialDrag( INT DeltaX, INT DeltaY, INT NewX, INT NewY, 
 		return;
 	}
 
-	UAnimNode* Node = SelectedNodes(0)->GetAnimNode();
-	USkelControlBase * Control = SelectedNodes(0)->GetSkelControlBase();
-	UMorphNodeBase * MorphNode = SelectedNodes(0)->GetMorphNodeBase();
+	UAnimNode* Node = Cast<UAnimNode>(SelectedNodes(0));
+	USkelControlBase * Control = Cast<USkelControlBase>(SelectedNodes(0));
+	UMorphNodeBase * MorphNode = Cast<UMorphNodeBase>(SelectedNodes(0));
 
 	// Anim node slider
 	if( Node )
@@ -1108,6 +1247,7 @@ void WxAnimTreeEditor::SpecialDrag( INT DeltaX, INT DeltaY, INT NewX, INT NewY, 
 			MorphNode->HandleSliderMove( ::Clamp(HandleVal, 0.f, 1.f) );
 		}
 	}
+#if !UE3_RETAIL_TD
 	else // resize frame
 	{
 		UAnimNodeFrame* AnimFrame = Cast<UAnimNodeFrame>(SelectedNodes(0));
@@ -1124,9 +1264,11 @@ void WxAnimTreeEditor::SpecialDrag( INT DeltaX, INT DeltaY, INT NewX, INT NewY, 
 			}
 		}
 	}
+#endif
 }
 
 /** Export selected sequence objects to text and puts into Windows clipboard. */
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::Copy()
 {
 	// Never allow you to duplicate the AnimTree itself!
@@ -1150,11 +1292,13 @@ void WxAnimTreeEditor::Copy()
 
 	PasteCount = 0;
 }
+#endif
 
 /** 
 *	Take contents of windows clipboard and use USequenceFactory to create new SequenceObjects (possibly new subsequences as well). 
 *	If bAtMousePos is TRUE, it will move the objects so the top-left corner of their bounding box is at the current mouse position (NewX/NewY in LinkedObjVC)
 */
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::Paste()
 {
 	INT PasteOffset = 30;
@@ -1230,6 +1374,7 @@ void WxAnimTreeEditor::Paste()
 	RefreshViewport();
 	NotifyObjectsChanged();
 }
+#endif
 
 /*-----------------------------------------------------------------------------
 	WxAnimTreeEditorToolBar.
@@ -1247,7 +1392,9 @@ WxAnimTreeEditorToolBar::WxAnimTreeEditorToolBar( wxWindow* InParent, wxWindowID
 	ShowWireframeB.Load(TEXT("AnimTree_ShowWireframe"));
 	ShowFloorB.Load(TEXT("AnimTree_ShowFloor"));
 	CurvesB.Load(TEXT("KIS_DrawCurves"));
+#if !UE3_RETAIL_TD
 	AddMaskedBitmap.Load(TEXT("CASC_Cross"));
+#endif
 
 	SetToolBitmapSize( wxSize( 16, 16 ) );
 
@@ -1262,6 +1409,7 @@ WxAnimTreeEditorToolBar::WxAnimTreeEditorToolBar( wxWindow* InParent, wxWindowID
 	AddCheckTool(IDM_ANIMTREE_SHOWWIREFRAME, *LocalizeUnrealEd("ShowWireframe"), ShowWireframeB, wxNullBitmap, *LocalizeUnrealEd("ShowWireframe"));
 	AddCheckTool(IDM_ANIMTREE_SHOWFLOOR, *LocalizeUnrealEd("ShowFloor"), ShowFloorB, wxNullBitmap, *LocalizeUnrealEd("ShowFloor"));
 
+#if !UE3_RETAIL_TD
 	AddSeparator();
 	PreviewMeshListCombo = new WxComboBox(this, IDM_ANIMTREE_COMBO_SKELMESHLIST, TEXT(""), wxDefaultPosition, wxSize(150, -1), 0, NULL, wxCB_READONLY);
 	AddControl(PreviewMeshListCombo);
@@ -1277,6 +1425,7 @@ WxAnimTreeEditorToolBar::WxAnimTreeEditorToolBar( wxWindow* InParent, wxWindowID
 	AddControl(PreviewSocketListCombo);
 	AddCheckTool(IDM_ANIMTREE_ADDENTRY_SOCKETLIST, *LocalizeUnrealEd("CreateNewEntryFromCurrentSelection"), AddMaskedBitmap, wxNullBitmap, *LocalizeUnrealEd("CreateNewEntryFromCurrentSelection"));
 
+#endif
 	// Add Preview Animset/AnimSequence Combo
 	AddSeparator();
 	// Add text and combo
@@ -1349,8 +1498,12 @@ BEGIN_EVENT_TABLE( WxAnimTreeEditor, WxTrackableFrame )
 	EVT_MENU_RANGE( IDM_ANIMTREE_NEW_CONTROL_START, IDM_ANIMTREE_NEW_CONTROL_END, WxAnimTreeEditor::OnNewSkelControl )
 	EVT_MENU_RANGE( IDM_ANIMTREE_NEW_MORPH_START, IDM_ANIMTREE_NEW_MORPH_END, WxAnimTreeEditor::OnNewMorphNode )
 	EVT_MENU( IDM_ANIMTREE_DELETE_NODE, WxAnimTreeEditor::OnDeleteObjects )
+#if !UE3_RETAIL_TD
 	EVT_MENU( IDM_ANIMTREE_COMMENT_TO_FRONT, WxAnimTreeEditor::OnContextCommentToFront )
+#endif
+#if !UE3_RETAIL_TD
 	EVT_MENU( IDM_ANIMTREE_COMMENT_TO_BACK, WxAnimTreeEditor::OnContextCommentToBack )
+#endif
 	EVT_MENU( IDM_ANIMTREE_BREAK_LINK, WxAnimTreeEditor::OnBreakLink )
 	EVT_MENU( IDM_ANIMTREE_BREAK_ALL_LINKS, WxAnimTreeEditor::OnBreakAllLinks )
 	EVT_MENU( IDM_ANIMTREE_ADD_INPUT, WxAnimTreeEditor::OnAddInput )
@@ -1366,16 +1519,34 @@ BEGIN_EVENT_TABLE( WxAnimTreeEditor, WxTrackableFrame )
 	EVT_TOOL( IDM_ANIMTREE_SHOWBONENAMES, WxAnimTreeEditor::OnShowBoneNames )
 	EVT_TOOL( IDM_ANIMTREE_SHOWWIREFRAME, WxAnimTreeEditor::OnShowWireframe )
 	EVT_TOOL( IDM_ANIMTREE_SHOWFLOOR, WxAnimTreeEditor::OnShowFloor )
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_EDIT_COPY, WxAnimTreeEditor::OnCopy)
+#endif
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_NEW_COMMENT, WxAnimTreeEditor::OnNewComment)
+#endif
 	EVT_TOOL( IDM_ANIMTREE_EDIT_DUPLICATE, WxAnimTreeEditor::OnDuplicate)
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_EDIT_PASTE, WxAnimTreeEditor::OnPaste)
+#endif
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_ADDENTRY_SKELMESHLIST, WxAnimTreeEditor::OnAddNewEntryPreviewSkelMesh)
+#endif
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_ADDENTRY_ANIMSETLIST, WxAnimTreeEditor::OnAddNewEntryPreviewAnimSet)
+#endif
+#if !UE3_RETAIL_TD
 	EVT_TOOL( IDM_ANIMTREE_ADDENTRY_SOCKETLIST, WxAnimTreeEditor::OnAddNewEntryPreviewSocket)
+#endif
+#if !UE3_RETAIL_TD
 	EVT_COMBOBOX( IDM_ANIMTREE_COMBO_ANIMSETLIST, WxAnimTreeEditor::OnPreviewAnimSetListCombo )
+#endif
+#if !UE3_RETAIL_TD
 	EVT_COMBOBOX( IDM_ANIMTREE_COMBO_SOCKETLIST, WxAnimTreeEditor::OnPreviewSocketListCombo )
+#endif
+#if !UE3_RETAIL_TD
 	EVT_COMBOBOX( IDM_ANIMTREE_COMBO_SKELMESHLIST, WxAnimTreeEditor::OnPreviewMeshListCombo )
+#endif
 	EVT_COMBOBOX( IDM_ANIMTREE_COMBO_ANIMSET, WxAnimTreeEditor::OnPreviewAnimSetCombo )
 	EVT_COMBOBOX( IDM_ANIMTREE_COMBO_ANIMSEQUENCE, WxAnimTreeEditor::OnPreviewAnimSequenceCombo )
 	EVT_COMMAND_SCROLL( IDM_ANIMTREE_PREVIEW_RATESLIDE, WxAnimTreeEditor::OnPreviewRateChanged )
@@ -1411,7 +1582,7 @@ void WxAnimTreeEditor::InitAnimClasses()
 		}
 	}
 
-	Sort<USE_COMPARE_POINTER(UClass,AnimTreeEditor)>( &AnimNodeClasses(0), AnimNodeClasses.Num() );
+	Sort<USE_COMPARE_POINTER(UClass,AnimTreeEditor)>(AnimNodeClasses.GetTypedData(), AnimNodeClasses.Num());
 
 	bAnimClassesInitialized = true;
 }
@@ -1446,7 +1617,11 @@ WxAnimTreeEditor::WxAnimTreeEditor( wxWindow* InParent, wxWindowID InID, class U
 	InitAnimClasses();
 
 	// Create property window
+#if UE3_RETAIL_TD
+	PropertyWindow = new WxPropertyWindow;
+#else
 	PropertyWindow = new WxPropertyWindowHost;
+#endif
 	PropertyWindow->Create( this, this );
 
 	// Create linked-object tree window
@@ -1489,6 +1664,10 @@ WxAnimTreeEditor::WxAnimTreeEditor( wxWindow* InParent, wxWindowID InID, class U
 
 	ToolBar = new WxAnimTreeEditorToolBar( this, -1 );
 	SetToolBar(ToolBar);
+#if UE3_RETAIL_TD
+	ToolBar->RateSlideBar->SetValue(appRound(100.f * AnimTree->PreviewPlayRate));
+	PropertyWindow->SetObject(AnimTree, TRUE, TRUE, TRUE, FALSE);
+#endif
 
 	// Shift origin so origin is roughly in the middle. Would be nice to use Viewport size, but doesnt seem initialised here...
 	LinkedObjVC->Origin2D.X = 150;
@@ -1549,6 +1728,7 @@ WxAnimTreeEditor::WxAnimTreeEditor( wxWindow* InParent, wxWindowID InID, class U
 	UpdatePreviewMesh();
 	UpdatePreviewAnimSet();
 
+#if !UE3_RETAIL_TD
 	// make sure SocketComponent is not initialized with garbage.
 	SocketComponent = NULL;
 	UpdatePreviewSocket();
@@ -1558,6 +1738,7 @@ WxAnimTreeEditor::WxAnimTreeEditor( wxWindow* InParent, wxWindowID InID, class U
 	UpdatePreviewAnimSetListCombo();
 	UpdatePreviewSocketListCombo();
 
+#endif
 	// Refresh animset combo 
 	RefreshPreviewAnimSetCombo();
 
@@ -1576,7 +1757,9 @@ WxAnimTreeEditor::WxAnimTreeEditor( wxWindow* InParent, wxWindowID InID, class U
 	}
 
 	SortAnimNodeEditInfosByDerivation(AnimNodeEditInfos);
+#if !UE3_RETAIL_TD
 	PasteCount = 0;
+#endif
 }
 
 WxAnimTreeEditor::~WxAnimTreeEditor()
@@ -1594,7 +1777,11 @@ WxAnimTreeEditor::~WxAnimTreeEditor()
 	PreviewSkelComp->Animations = NULL;
 	for(INT i=0; i<TreeNodes.Num(); i++)
 	{
+#if UE3_RETAIL_TD
+		VisitGraphNode(TreeNodes(i), [](auto& Node) { Node.SkelComponent = NULL; });
+#else
 		TreeNodes(i)->SkelComponent = NULL;
+#endif
 	}
 	
 	// Clean up apex clothing 
@@ -1652,9 +1839,13 @@ void WxAnimTreeEditor::OnClose( wxCloseEvent& In )
 	// and there are no pointers to component we are about to destroy.
 	PreviewSkelComp->Animations = NULL;
 
-	for(INT i=0; i<TreeNodes.Num(); i++)
+	for (INT i = 0; i < TreeNodes.Num(); ++i)
 	{
+#if UE3_RETAIL_TD
+		VisitGraphNode(TreeNodes(i), [](auto& Node) { Node.SkelComponent = NULL; });
+#else
 		TreeNodes(i)->SkelComponent = NULL;
+#endif
 	}
 
 
@@ -2094,6 +2285,7 @@ void WxAnimTreeEditor::OnShowFloor( wxCommandEvent& In )
 }
 
 /** Copy the selected nodes **/
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnCopy(wxCommandEvent &In)
 {
 	if ( GetNumSelected() > 0 )
@@ -2101,6 +2293,7 @@ void WxAnimTreeEditor::OnCopy(wxCommandEvent &In)
 		Copy();
 	}
 }
+#endif
 
 /** Duplicate the selected nodes - This duplicates currently selected nodes (without clipboard)**/
 void WxAnimTreeEditor::OnDuplicate(wxCommandEvent &In)
@@ -2112,10 +2305,12 @@ void WxAnimTreeEditor::OnDuplicate(wxCommandEvent &In)
 }
 
 /** Paste from clipboard **/
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnPaste(wxCommandEvent &In)
 {
 	Paste();
 }
+#endif
 
 //////////////////////////////////////////////////////////////////
 // Utils
@@ -2161,11 +2356,11 @@ void WxAnimTreeEditor::BreakLinksToControl(USkelControlBase* InControl)
 	// Clear any references to this SkelControl from other SkelControls.
 	for(INT i=0; i<TreeNodes.Num(); i++)
 	{
-		if ( TreeNodes(i)->GetSkelControlBase() )
+		if ( Cast<USkelControlBase>(TreeNodes(i)) )
 		{
-			if(TreeNodes(i)->GetSkelControlBase()->NextControl == InControl)
+			if(Cast<USkelControlBase>(TreeNodes(i))->NextControl == InControl)
 			{
-				TreeNodes(i)->GetSkelControlBase()->NextControl = NULL;
+				Cast<USkelControlBase>(TreeNodes(i))->NextControl = NULL;
 			}
 		}
 	}
@@ -2180,10 +2375,10 @@ void WxAnimTreeEditor::BreakLinksToMorphNode(UMorphNodeBase* InNode)
 	// Clear any references to this MorphNode from other MorphNode.
 	for(INT i=0; i<TreeNodes.Num(); i++)
 	{
-		if ( TreeNodes(i)->GetMorphNodeBase() )
+		if ( Cast<UMorphNodeBase>(TreeNodes(i)) )
 		{
 			// Only MorphNodeWeightBase classes keep references.
-			UMorphNodeWeightBase* WeightNode = Cast<UMorphNodeWeightBase>( TreeNodes(i)->GetMorphNodeBase() );
+			UMorphNodeWeightBase* WeightNode = Cast<UMorphNodeWeightBase>( Cast<UMorphNodeBase>(TreeNodes(i)) );
 			if(WeightNode)
 			{
 				// Iterate over each connector
@@ -2198,6 +2393,30 @@ void WxAnimTreeEditor::BreakLinksToMorphNode(UMorphNodeBase* InNode)
 	}
 }
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::DeleteSelectedObjects()
+{
+	for (INT Index = 0; Index < SelectedNodes.Num(); ++Index)
+	{
+		UObject* Object = SelectedNodes(Index);
+		if (Object == AnimTree)
+			continue;
+		if (UAnimNode* Node = Cast<UAnimNode>(Object))
+			BreakLinksToNode(Node);
+		else if (USkelControlBase* Control = Cast<USkelControlBase>(Object))
+			BreakLinksToControl(Control);
+		else if (UMorphNodeBase* Morph = Cast<UMorphNodeBase>(Object))
+			BreakLinksToMorphNode(Morph);
+		VisitGraphNode(Object, [](auto& Node) { Node.SkelComponent = NULL; });
+		TreeNodes.RemoveItem(Object);
+	}
+	SelectedNodes.Empty();
+	UpdatePropertyWindow();
+	ReInitAnimTree();
+	RefreshViewport();
+	AnimTree->MarkPackageDirty();
+}
+#else
 void WxAnimTreeEditor::DeleteSelectedObjects()
 {
 	// DElete selected AnimNodes
@@ -2244,6 +2463,7 @@ void WxAnimTreeEditor::DeleteSelectedObjects()
 	RefreshViewport();
 	AnimTree->MarkPackageDirty();
 }
+#endif
 
 void WxAnimTreeEditor::DuplicateSelectedObjects()
 {
@@ -2363,6 +2583,7 @@ void WxAnimTreeEditor::TickPreview(FLOAT DeltaSeconds)
 			PreviewSkelComp->TickAnimNodes(UpdateDeltaSeconds);
 		}
 
+#if !UE3_RETAIL_TD
 		// update the instanced influence weights if needed
 		for (INT LODIdx=0; LODIdx<PreviewSkelComp->LODInfo.Num(); LODIdx++)
 		{
@@ -2372,6 +2593,7 @@ void WxAnimTreeEditor::TickPreview(FLOAT DeltaSeconds)
 			}
 		}
 
+#endif
 		// Do keep ticking controls though.
 		PreviewSkelComp->TickSkelControls(UpdateDeltaSeconds);
 
@@ -2422,6 +2644,15 @@ void WxAnimTreeEditor::NotifyDestroy( void* Src )
 
 }
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::NotifyPreChange( void* Src, UProperty* PropertyAboutToChange )
+{
+	GEditor->BeginTransaction(*LocalizeUnrealEd("EditLinkedObj"));
+	const TArray<UObject*>& Objects = PropertyWindow->GetObjects();
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+		Objects(Index)->Modify();
+}
+#else
 void WxAnimTreeEditor::NotifyPreChange( void* Src, UProperty* PropertyAboutToChange )
 {
 	GEditor->BeginTransaction( *LocalizeUnrealEd("EditLinkedObj") );
@@ -2431,7 +2662,30 @@ void WxAnimTreeEditor::NotifyPreChange( void* Src, UProperty* PropertyAboutToCha
 		(*Itor)->Modify();
 	}
 }
+#endif
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::NotifyPostChange( void* Src, UProperty* PropertyThatChanged )
+{
+	GEditor->EndTransaction();
+	if (PropertyThatChanged && (!SelectedNodes.Num() || SelectedNodes.ContainsItem(AnimTree)))
+	{
+		const FName Property = PropertyThatChanged->GetFName();
+		if (Property == FName(TEXT("PreviewSkelMesh")) || Property == FName(TEXT("PreviewMorphSets")))
+			UpdatePreviewMesh();
+		else if (Property == FName(TEXT("PreviewAnimSets")))
+		{
+			UpdatePreviewAnimSet();
+			RefreshPreviewAnimSetCombo();
+		}
+		else if (Property == FName(TEXT("SocketName")) || Property == FName(TEXT("SocketSkelMesh")) ||
+			Property == FName(TEXT("SocketStaticMesh")))
+			UpdatePreviewSocket();
+	}
+	RefreshViewport();
+	AnimTree->MarkPackageDirty();
+}
+#else
 void WxAnimTreeEditor::NotifyPostChange( void* Src, UProperty* PropertyThatChanged )
 {
 	GEditor->EndTransaction();
@@ -2476,6 +2730,7 @@ void WxAnimTreeEditor::NotifyPostChange( void* Src, UProperty* PropertyThatChang
 	RefreshViewport();
 	AnimTree->MarkPackageDirty();
 }
+#endif
 
 void WxAnimTreeEditor::NotifyExec( void* Src, const TCHAR* Cmd )
 {
@@ -2483,6 +2738,14 @@ void WxAnimTreeEditor::NotifyExec( void* Src, const TCHAR* Cmd )
 }
 
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::ClearSocketPreview()
+{
+	for (INT Index = 0; Index < SocketComponents.Num(); ++Index)
+		PreviewSkelComp->DetachComponent(SocketComponents(Index));
+	SocketComponents.Empty();
+}
+#else
 void WxAnimTreeEditor::ClearSocketPreview()
 {
 	if( PreviewSkelComp && SocketComponent )
@@ -2494,9 +2757,40 @@ void WxAnimTreeEditor::ClearSocketPreview()
 		SocketComponent = NULL;
 	}
 }
+#endif
 
 
 /** Update the Skeletal and StaticMesh Components used to preview attachments in the editor. */
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::RecreateSocketPreview()
+{
+	ClearSocketPreview();
+	if (!PreviewSkelComp->SkeletalMesh)
+		return;
+	for (INT Index = 0; Index < AnimTree->SocketName.Num(); ++Index)
+	{
+		const FName Socket = AnimTree->SocketName(Index);
+		if (!PreviewSkelComp->SkeletalMesh->FindSocket(Socket))
+			continue;
+		if (AnimTree->SocketSkelMesh.IsValidIndex(Index) && AnimTree->SocketSkelMesh(Index))
+		{
+			USkeletalMeshComponent* Component = ConstructObject<USkeletalMeshComponent>(
+				USkeletalMeshComponent::StaticClass());
+			Component->SetSkeletalMesh(AnimTree->SocketSkelMesh(Index));
+			PreviewSkelComp->AttachComponentToSocket(Component, Socket);
+			SocketComponents.AddItem(Component);
+		}
+		if (AnimTree->SocketStaticMesh.IsValidIndex(Index) && AnimTree->SocketStaticMesh(Index))
+		{
+			UStaticMeshComponent* Component = ConstructObject<UStaticMeshComponent>(
+				UStaticMeshComponent::StaticClass());
+			Component->SetStaticMesh(AnimTree->SocketStaticMesh(Index));
+			PreviewSkelComp->AttachComponentToSocket(Component, Socket);
+			SocketComponents.AddItem(Component);
+		}
+	}
+}
+#else
 void WxAnimTreeEditor::RecreateSocketPreview()
 {
 	ClearSocketPreview();
@@ -2536,31 +2830,42 @@ void WxAnimTreeEditor::RecreateSocketPreview()
 		}
 	}
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnPreviewMeshListCombo( wxCommandEvent &In )
 {
 	AnimTree->PreviewMeshIndex = ToolBar->PreviewMeshListCombo->GetCurrentSelection();
 	UpdatePreviewMesh();
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnPreviewAnimSetListCombo( wxCommandEvent &In )
 {
 	AnimTree->PreviewAnimSetListIndex = ToolBar->PreviewAnimSetListCombo->GetCurrentSelection();
 	UpdatePreviewAnimSet();
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnPreviewSocketListCombo( wxCommandEvent &In )
 {
 	AnimTree->PreviewSocketIndex = ToolBar->PreviewSocketListCombo->GetCurrentSelection();
 	UpdatePreviewSocket();
 }
+#endif
 
 /**
  * Notification of AnimSet Combo change
  */
 void WxAnimTreeEditor::OnPreviewAnimSetCombo( wxCommandEvent &In )
 {
+	#if UE3_RETAIL_TD
+	PreviewAnimSetIndex = ToolBar->PreviewAnimSetCombo->GetCurrentSelection();
+#else
 	AnimTree->PreviewAnimSetIndex = ToolBar->PreviewAnimSetCombo->GetCurrentSelection();
+#endif
 	// when animset is changed, refresh sequence list
 	RefreshPreviewAnimSequenceCombo();
 }
@@ -2586,6 +2891,23 @@ void WxAnimTreeEditor::OnPreviewRateChanged( wxScrollEvent& In )
 * Refresh AnimSet Combo List (called init or post edit of preview animsets)
 * Triggers UpdatePreviewAnimSequenceCombo
 */
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::RefreshPreviewAnimSetCombo()
+{
+	WxComboBox* Combo = ToolBar->PreviewAnimSetCombo;
+	Combo->Freeze();
+	Combo->Clear();
+	for (INT Index = 0; Index < AnimTree->PreviewAnimSets.Num(); ++Index)
+	{
+		if (UAnimSet* Set = AnimTree->PreviewAnimSets(Index))
+			Combo->Append(*Set->GetName(), Set);
+	}
+	PreviewAnimSetIndex = Combo->GetCount() ? 0 : INDEX_NONE;
+	Combo->SetSelection(PreviewAnimSetIndex);
+	Combo->Thaw();
+	RefreshPreviewAnimSequenceCombo();
+}
+#else
 void WxAnimTreeEditor::RefreshPreviewAnimSetCombo()
 {
 	ToolBar->PreviewAnimSetCombo->Freeze();
@@ -2612,10 +2934,32 @@ void WxAnimTreeEditor::RefreshPreviewAnimSetCombo()
 
 	RefreshPreviewAnimSequenceCombo();
 }
+#endif
 
 /**
 * Refresh AnimSequence List whenever Animset Changes 
 */
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::RefreshPreviewAnimSequenceCombo()
+{
+	WxComboBox* Combo = ToolBar->PreviewAnimSequenceCombo;
+	Combo->Freeze();
+	Combo->Clear();
+	Combo->Append(TEXT(""));
+	if (PreviewAnimSetIndex != INDEX_NONE)
+	{
+		UAnimSet* Set = static_cast<UAnimSet*>(ToolBar->PreviewAnimSetCombo->GetClientData(PreviewAnimSetIndex));
+		for (INT Index = 0; Index < Set->Sequences.Num(); ++Index)
+		{
+			if (UAnimSequence* Sequence = Set->Sequences(Index))
+				Combo->Append(*Sequence->SequenceName.ToString());
+		}
+	}
+	Combo->SetSelection(0);
+	Combo->Thaw();
+	UpdateCurrentlySelectedAnimSequence();
+}
+#else
 void WxAnimTreeEditor::RefreshPreviewAnimSequenceCombo()
 {
 	ToolBar->PreviewAnimSequenceCombo->Freeze();
@@ -2647,6 +2991,7 @@ void WxAnimTreeEditor::RefreshPreviewAnimSequenceCombo()
 
 	UpdateCurrentlySelectedAnimSequence();
 }
+#endif
 
 /**
 * Find Currently Selected  sequence name
@@ -2675,7 +3020,11 @@ void WxAnimTreeEditor::FindCurrentlySelectedAnimSequence()
 				INT NewSelection  = ToolBar->PreviewAnimSetCombo->GetSelection();
 				if ( OldSelection != NewSelection )
 				{
+					#if UE3_RETAIL_TD
+					PreviewAnimSetIndex = NewSelection;
+#else
 					AnimTree->PreviewAnimSetIndex = NewSelection;
+#endif
 					RefreshPreviewAnimSequenceCombo();
 				}
 			}
@@ -2739,6 +3088,7 @@ UAnimNodeSequence * WxAnimTreeEditor::GetCurrentlySelectedAnimNodeSequence()
 	return NULL;
 }
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::UpdatePreviewMeshListCombo()
 {
 	ToolBar->PreviewMeshListCombo->Freeze();
@@ -2759,7 +3109,9 @@ void WxAnimTreeEditor::UpdatePreviewMeshListCombo()
 	// update preview animset combo
 	UpdatePreviewAnimSetListCombo();
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::UpdatePreviewAnimSetListCombo()
 {
 	ToolBar->PreviewAnimSetListCombo->Freeze();
@@ -2777,7 +3129,9 @@ void WxAnimTreeEditor::UpdatePreviewAnimSetListCombo()
 	ToolBar->PreviewAnimSetListCombo->SetSelection(AnimTree->PreviewAnimSetListIndex);
 	ToolBar->PreviewAnimSetListCombo->Thaw();
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::UpdatePreviewSocketListCombo()
 {
 	ToolBar->PreviewSocketListCombo->Freeze();
@@ -2795,8 +3149,19 @@ void WxAnimTreeEditor::UpdatePreviewSocketListCombo()
 	ToolBar->PreviewSocketListCombo->SetSelection(AnimTree->PreviewSocketIndex);
 	ToolBar->PreviewSocketListCombo->Thaw();
 }
+#endif
 
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::UpdatePreviewMesh()
+{
+	PreviewSkelComp->MorphSets = AnimTree->PreviewMorphSets;
+	PreviewSkelComp->SetSkeletalMesh(AnimTree->PreviewSkelMesh);
+	PreviewSkelComp->InitAnimTree(TRUE);
+	AnimTree->InitTreeMorphNodes(PreviewSkelComp);
+	UpdatePreviewSocket();
+}
+#else
 void WxAnimTreeEditor::UpdatePreviewMesh()
 {
 	if( AnimTree->PreviewMeshIndex < AnimTree->PreviewMeshList.Num() )
@@ -2823,7 +3188,15 @@ void WxAnimTreeEditor::UpdatePreviewMesh()
 
 	debugf(TEXT("UpdatePreviewMesh: %d, %s"), AnimTree->PreviewMeshIndex, PreviewSkelComp->SkeletalMesh ? *PreviewSkelComp->SkeletalMesh->GetFName().ToString() : TEXT("None") );
 }
+#endif
 
+#if UE3_RETAIL_TD
+void WxAnimTreeEditor::UpdatePreviewAnimSet()
+{
+	PreviewSkelComp->AnimSets = AnimTree->PreviewAnimSets;
+	PreviewSkelComp->UpdateAnimations();
+}
+#else
 void WxAnimTreeEditor::UpdatePreviewAnimSet()
 {
 	if( AnimTree->PreviewAnimSetListIndex < AnimTree->PreviewAnimSetList.Num() )
@@ -2839,6 +3212,7 @@ void WxAnimTreeEditor::UpdatePreviewAnimSet()
 	debugf(TEXT("UpdatePreviewAnimSet: %d"), AnimTree->PreviewAnimSetListIndex);
 	PreviewSkelComp->UpdateAnimations();
 }
+#endif
 
 void WxAnimTreeEditor::UpdatePreviewSocket()
 {
@@ -2846,6 +3220,7 @@ void WxAnimTreeEditor::UpdatePreviewSocket()
 }
 
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnAddNewEntryPreviewSkelMesh( wxCommandEvent& In )
 {
 	// If our selection is not valid, just create and empty and entry, and that's it
@@ -2861,7 +3236,9 @@ void WxAnimTreeEditor::OnAddNewEntryPreviewSkelMesh( wxCommandEvent& In )
 	// Copy current selection to new entry
 	AnimTree->PreviewMeshList(AnimTree->PreviewMeshList.Num() - 1) = AnimTree->PreviewMeshList(AnimTree->PreviewMeshIndex);
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnAddNewEntryPreviewAnimSet( wxCommandEvent& In )
 {
 	// If our selection is not valid, just create and empty and entry, and that's it
@@ -2880,7 +3257,9 @@ void WxAnimTreeEditor::OnAddNewEntryPreviewAnimSet( wxCommandEvent& In )
 	// when new animset is added, refresh animset combo
 	RefreshPreviewAnimSetCombo();
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnAddNewEntryPreviewSocket( wxCommandEvent& In )
 {
 	// If our selection is not valid, just create and empty and entry, and that's it
@@ -2896,6 +3275,7 @@ void WxAnimTreeEditor::OnAddNewEntryPreviewSocket( wxCommandEvent& In )
 	// Copy current selection to new entry
 	AnimTree->PreviewSocketList(AnimTree->PreviewSocketList.Num() - 1) = AnimTree->PreviewSocketList(AnimTree->PreviewSocketIndex);
 }
+#endif
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -2906,6 +3286,7 @@ void WxAnimTreeEditor::OnAddNewEntryPreviewSocket( wxCommandEvent& In )
  *	Calculate the bounding box that encompasses the selected SequenceObjects. 
  *	Does not produce sensible result if nothing is selected. 
  */
+#if !UE3_RETAIL_TD
 FIntRect WxAnimTreeEditor::CalcBoundingBoxOfSelected()
 {
 	if (SelectedNodes.Num() > 0)
@@ -2921,6 +3302,7 @@ FIntRect WxAnimTreeEditor::CalcBoundingBoxOfSelected()
 
 	return Result;
 }
+#endif
 
 /**
  * Calculate the combined bounding box of the provided sequence objects.
@@ -2930,6 +3312,7 @@ FIntRect WxAnimTreeEditor::CalcBoundingBoxOfSelected()
  *
  * @return	Rectangle representing the bounding box of the provided objects
  */
+#if !UE3_RETAIL_TD
 FIntRect WxAnimTreeEditor::CalcBoundingBoxOfSequenceObjects(const TArray<UAnimObject*>& InAnimObjects)
 {
 	FIntRect Result(0, 0, 0, 0);
@@ -2957,7 +3340,9 @@ FIntRect WxAnimTreeEditor::CalcBoundingBoxOfSequenceObjects(const TArray<UAnimOb
 
 	return Result;
 }
+#endif
 
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnNewComment(wxCommandEvent &In)
 {
 	// create new comment
@@ -2990,9 +3375,11 @@ void WxAnimTreeEditor::OnNewComment(wxCommandEvent &In)
 		NewFrame->bDrawBox = TRUE;
 	}
 }
+#endif
 
 
 /** Move selected comment to front (last in array). */
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnContextCommentToFront( wxCommandEvent &In )
 {
 	if(SelectedNodes.Num() > 0)
@@ -3008,8 +3395,10 @@ void WxAnimTreeEditor::OnContextCommentToFront( wxCommandEvent &In )
 		}
 	}
 }
+#endif
 
 /** Move selected comment to back (first in array). */
+#if !UE3_RETAIL_TD
 void WxAnimTreeEditor::OnContextCommentToBack( wxCommandEvent &In )
 {
 	if(SelectedNodes.Num() > 0)
@@ -3025,6 +3414,7 @@ void WxAnimTreeEditor::OnContextCommentToBack( wxCommandEvent &In )
 		}
 	}
 }
+#endif
 
 
 #if UE3_RETAIL_TD
@@ -3032,6 +3422,9 @@ void WxAnimTreeEditor::OnContextCommentToBack( wxCommandEvent &In )
 
 void UE3::RetailUnrealEd::OpenAnimTreeEditor(wxWindow* Parent, UAnimTree* Tree)
 {
-	(new WxAnimTreeEditor(Parent, wxID_ANY, Tree))->Show(TRUE);
+	if (Tree && !Tree->bBeingEdited)
+	{
+		(new WxAnimTreeEditor(Parent, wxID_ANY, Tree))->Show(TRUE);
+	}
 }
 #endif

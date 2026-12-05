@@ -11,6 +11,7 @@
 #include "DockingParent.h"
 #include "UnLinkedObjEditor.h"
 #include "UnEdComponents.h"
+#include "../../../Retail/Src/UnrealEd/Inc/AnimTreeEditorClasses.h"
 #else
 #include "UnrealEd.h"
 #endif
@@ -86,9 +87,15 @@ private:
 class WxAnimTreeEditorToolBar : public WxToolBar
 {
 public:
+#if !UE3_RETAIL_TD
 	WxComboBox *PreviewMeshListCombo;
+#endif
+#if !UE3_RETAIL_TD
 	WxComboBox *PreviewSocketListCombo;
+#endif
+#if !UE3_RETAIL_TD
 	WxComboBox *PreviewAnimSetListCombo;
+#endif
 
 	WxComboBox *PreviewAnimSetCombo;
 	WxComboBox *PreviewAnimSequenceCombo;
@@ -106,7 +113,9 @@ private:
 	WxMaskedBitmap ShowWireframeB;
 	WxMaskedBitmap ShowFloorB;
 	WxMaskedBitmap CurvesB;
+#if !UE3_RETAIL_TD
 	WxMaskedBitmap AddMaskedBitmap;
+#endif
 };
 
 /*-----------------------------------------------------------------------------
@@ -123,10 +132,18 @@ public:
 	class UAnimTree* AnimTree;
 
 	/** All nodes in current tree (including the AnimTree itself). */
+#if UE3_RETAIL_TD
+	TArray<UObject*> TreeNodes;
+#else
 	TArray<class UAnimObject*> TreeNodes;
+#endif
 
 	/** Currently selected UAnimNodes. */
+#if UE3_RETAIL_TD
+	FAnimGraphSelection SelectedNodes;
+#else
 	TArray<class UAnimObject*> SelectedNodes;
+#endif
 
 	/** Array of nodes containing extra information/callbacks for editing custom node types. */
 	TArray<class UAnimNodeEditInfo*> AnimNodeEditInfos; 
@@ -179,7 +196,11 @@ public:
 	 */
 	static UBOOL			bAnimClassesInitialized;
 
+#if UE3_RETAIL_TD
+	class WxPropertyWindow* PropertyWindow;
+#else
 	WxPropertyWindowHost*			PropertyWindow;
+#endif
 	FLinkedObjViewportClient*		LinkedObjVC;
 	UTexture2D*						BackgroundTexture;
 	class WxAnimTreeEditorToolBar*	ToolBar;
@@ -243,7 +264,7 @@ public:
 		{
 			if (TreeNodes(I)->IsA(T::StaticClass()))
 			{
-				OutList.AddItem(TreeNodes(I));
+				OutList.AddItem(CastChecked<T>(TreeNodes(I)));
 			}
 		}
 
@@ -309,6 +330,15 @@ public:
 	template< class T >
 	void AppendToTreeNode(const TArray<T*>& NewList)
 	{
+#if UE3_RETAIL_TD
+		for (INT Index = 0; Index < NewList.Num(); ++Index)
+		{
+			if (NewList(Index))
+			{
+				TreeNodes.AddItem(NewList(Index));
+			}
+		}
+#else
 		UAnimObject * NewObj;
 
 		for (INT I=0; I<NewList.Num(); ++I)
@@ -319,6 +349,7 @@ public:
 				TreeNodes.AddItem( NewObj );
 			}
 		}
+#endif
 	}
 
 	virtual void SetSelectedConnector( FLinkedObjectConnector& Connector );
@@ -380,24 +411,46 @@ public:
 	void OnShowWireframe( wxCommandEvent& In );
 	void OnShowFloor( wxCommandEvent& In );
 
+#if !UE3_RETAIL_TD
 	void OnCopy( wxCommandEvent &In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnPaste( wxCommandEvent &In );
+#endif
 	void OnDuplicate( wxCommandEvent &In );
+#if !UE3_RETAIL_TD
 	void OnNewComment( wxCommandEvent &In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnContextCommentToFront( wxCommandEvent &In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnContextCommentToBack( wxCommandEvent &In );
+#endif
 
+#if !UE3_RETAIL_TD
 	void OnPreviewMeshListCombo( wxCommandEvent &In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnPreviewAnimSetListCombo( wxCommandEvent &In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnPreviewSocketListCombo( wxCommandEvent &In );
+#endif
 
 	void OnPreviewAnimSetCombo( wxCommandEvent &In );
 	void OnPreviewAnimSequenceCombo( wxCommandEvent &In );
 	void OnPreviewRateChanged( wxScrollEvent& In );
 
+#if !UE3_RETAIL_TD
 	void UpdatePreviewMeshListCombo();
+#endif
+#if !UE3_RETAIL_TD
 	void UpdatePreviewAnimSetListCombo();
+#endif
+#if !UE3_RETAIL_TD
 	void UpdatePreviewSocketListCombo();
+#endif
 
 	void UpdatePreviewMesh();
 	void UpdatePreviewAnimSet();
@@ -408,6 +461,9 @@ public:
 	 * Triggers UpdatePreviewAnimSequenceCombo
 	 */
 	void RefreshPreviewAnimSetCombo();
+#if UE3_RETAIL_TD
+	INT PreviewAnimSetIndex = INDEX_NONE;
+#endif
 
 	/**
 	 * Refresh AnimSequence List whenever Animset Changes 
@@ -447,9 +503,15 @@ public:
 	 */
 	UAnimNodeSequence * GetCurrentlySelectedAnimNodeSequence();
 
+#if !UE3_RETAIL_TD
 	void OnAddNewEntryPreviewSkelMesh( wxCommandEvent& In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnAddNewEntryPreviewAnimSet( wxCommandEvent& In );
+#endif
+#if !UE3_RETAIL_TD
 	void OnAddNewEntryPreviewSocket( wxCommandEvent& In );
+#endif
 
 	// Utils
 	void DeleteSelectedObjects();
@@ -462,7 +524,11 @@ public:
 	UAnimNodeEditInfo* FindAnimNodeEditInfo(UAnimNode* InNode);
 
 	// Socket previewing
+#if UE3_RETAIL_TD
+	TArray<UPrimitiveComponent*> SocketComponents;
+#else
 	UPrimitiveComponent*	SocketComponent;
+#endif
 	void RecreateSocketPreview();
 	void ClearSocketPreview();
 
@@ -471,13 +537,23 @@ public:
 
 protected:
 
+#if !UE3_RETAIL_TD
 	void Copy();
+#endif
+#if !UE3_RETAIL_TD
 	void Paste();
+#endif
 
+#if !UE3_RETAIL_TD
 	INT PasteCount;
+#endif
 
+#if !UE3_RETAIL_TD
 	FIntRect CalcBoundingBoxOfSelected();
+#endif
+#if !UE3_RETAIL_TD
 	FIntRect CalcBoundingBoxOfSequenceObjects(const TArray<UAnimObject*>& InAnimObjects);
+#endif
 
 	/**
 	 *	This function returns the name of the docking parent.  This name is used for saving and loading the layout files.

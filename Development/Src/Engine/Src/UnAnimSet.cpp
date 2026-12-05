@@ -315,6 +315,34 @@ INT UAnimSet::GetResourceSize()
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+UBOOL UAnimSet::CanPlayOnSkeletalMesh(USkeletalMesh* SkelMesh) const
+{
+	if (!SkelMesh)
+	{
+		return FALSE;
+	}
+
+	UBOOL bAllTracksMatch = TRUE;
+	INT MatchingBones = 0;
+	TArray<BYTE> MappedBones;
+	MappedBones.AddZeroed(SkelMesh->RefSkeleton.Num());
+	for (INT Index = 0; Index < TrackBoneNames.Num(); ++Index)
+	{
+		const INT BoneIndex = SkelMesh->MatchRefBone(TrackBoneNames(Index));
+		if (BoneIndex == INDEX_NONE)
+		{
+			bAllTracksMatch = FALSE;
+		}
+		else if (!MappedBones(BoneIndex))
+		{
+			MappedBones(BoneIndex) = TRUE;
+			++MatchingBones;
+		}
+	}
+
+	return bAllTracksMatch || MatchingBones == SkelMesh->RefSkeleton.Num();
+}
+
 void UAnimSet::ClearAllAnimSetLinkupCaches()
 {
 	TArray<UAnimSet*> AnimSets;
