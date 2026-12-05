@@ -235,7 +235,7 @@ void WxUIEditor::OnPlaceWidget(wxCommandEvent&)
 	}
 	UObject* Archetype = Resources(Choice).UIResource;
 	UClass* WidgetClass = Archetype->GetClass();
-	const FName WidgetName = MakeUniqueObjectName(Parent, WidgetClass, WidgetClass->GetFName());
+	const FName WidgetName = UObject::MakeUniqueObjectName(Parent, WidgetClass, WidgetClass->GetFName());
 	FScopedTransaction Transaction(*LocalizeUnrealEd(TEXT("UIEditor_MenuItem_PlaceWidget")));
 	Parent->Modify(FALSE);
 	UUIObject* Widget = Parent->CreateWidget(Parent, WidgetClass, Archetype, WidgetName);
