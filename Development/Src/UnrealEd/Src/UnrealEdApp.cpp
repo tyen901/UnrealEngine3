@@ -56,7 +56,17 @@
 
 
 #if WITH_EASYHOOK
+	// The SDK version macros in EasyHook's header must not affect this translation unit.
+	#pragma push_macro("NTDDI_VERSION")
+	#pragma push_macro("_WIN32_WINNT")
+	#pragma push_macro("_WIN32_IE_")
+	#undef NTDDI_VERSION
+	#undef _WIN32_WINNT
+	#undef _WIN32_IE_
 	#include "EasyHook.h"
+	#pragma pop_macro("_WIN32_IE_")
+	#pragma pop_macro("_WIN32_WINNT")
+	#pragma pop_macro("NTDDI_VERSION")
 
 #if _WIN64
 	// EasyHook is used to intercept calls to GetPenEventMultiple which causes crashes in
@@ -1014,7 +1024,22 @@ bool WxUnrealEdApp::OnInit()
 		SCOPED_SUSPEND_RENDERING_THREAD(FSuspendRenderingThread::ST_RecreateThread);
 		EditorFrame->SetUp();
 		appHideSplash();
-		EditorFrame->Show();
+		if ( GIsUnattended )
+		{
+			// wxFrame::Show activates normal frames on Windows.
+			EditorFrame->wxWindowBase::Show(true);
+			if ( !::SetWindowPos((HWND)EditorFrame->GetHandle(), HWND_BOTTOM, 0, 0, 0, 0,
+				SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) )
+			{
+				EditorFrame->wxWindowBase::Show(false);
+				warnf(TEXT("Unable to show the unattended editor frame (Win32 error %u)."), ::GetLastError());
+				return false;
+			}
+		}
+		else
+		{
+			EditorFrame->Show();
+		}
 		GUnrealEd->GetBrowserManager()->RestoreBrowserWindows();
 	}
 
@@ -1060,7 +1085,7 @@ bool WxUnrealEdApp::OnInit()
 	Parse(ParsedCmdLine, TEXT("EditorExecFile="), StartupExecFile);
 #endif
 
-	if( !bDoAutomatedMapBuild && StartupExecFile.Len() == 0 ) 
+	if( !bDoAutomatedMapBuild && !GIsUnattended && StartupExecFile.Len() == 0 ) 
 	{
 		UBOOL bShowWelcomeScreen = FALSE;
 
@@ -1108,7 +1133,7 @@ bool WxUnrealEdApp::OnInit()
 		}
 	}
 
-	if( !bDoAutomatedMapBuild && StartupExecFile.Len() == 0 )
+	if( !bDoAutomatedMapBuild && !GIsUnattended && StartupExecFile.Len() == 0 )
 	{
 		if (FEditorFileUtils::GetSimpleMapName().Len() > 0 &&
 			!bMapLoaded && GEditor && GEditor->GetUserSettings().bLoadSimpleLevelAtStartup)

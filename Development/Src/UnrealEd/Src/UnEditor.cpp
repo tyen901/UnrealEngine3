@@ -473,7 +473,7 @@ void UEditorEngine::Init()
 	if ( !ParseParam(appCmdLine(), TEXT("nomodautoload")) )
 	{
 		TArray<FString> ModScriptPackageNames;
-		GConfig->GetArray(TEXT("ModPackages"), TEXT("ModPackages"), ModScriptPackageNames, GEditorIni);
+		GConfig->GetArray( TEXT("ModPackages"), TEXT("ModPackages"), ModScriptPackageNames, GEditorIni );
 
 		// Preserve the previous reverse-INI load order.
 		for (INT PackageIndex = ModScriptPackageNames.Num() - 1; PackageIndex >= 0; --PackageIndex)
@@ -569,6 +569,7 @@ void UEditorEngine::FinishDestroy()
 
 		// Unregister events
 		GCallbackEvent->Unregister( CALLBACK_MapChange, this );
+		GCallbackEvent->Unregister( CALLBACK_WorldChange, this );
 		GCallbackEvent->Unregister( CALLBACK_PreEngineShutdown, this );
 
 
@@ -2274,11 +2275,6 @@ UBOOL FReimportManager::Reimport( UObject* Obj )
 	return FALSE;
 }
 
-
-/** Constructor */
-FReimportManager::FReimportManager()
-{
-}
 
 /** Destructor */
 FReimportManager::~FReimportManager()

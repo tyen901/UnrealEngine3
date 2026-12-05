@@ -137,7 +137,7 @@ void UModelComponent::CommitSurfaces()
 				continue;
 			if(Element.ShadowMaps != OldElement->ShadowMaps)
 				continue;
-			if(Element.LightMap.GetReference() != OldElement->LightMap.GetReference())
+			if(Element.LightMap != OldElement->LightMap)
 				continue;
 			if(Element.IrrelevantLights != OldElement->IrrelevantLights)
 				continue;

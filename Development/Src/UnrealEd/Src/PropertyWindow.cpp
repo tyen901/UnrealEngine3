@@ -2040,11 +2040,11 @@ void WxPropertyWindow::OnScroll( wxScrollEvent& In )
 {
 	if (In.GetEventType() == wxEVT_SCROLL_LINEUP)
 	{
-		SetScrollBarPos(ThumbPos - PROP_DefaultItemHeight);
+		SetScrollBarPos(Clamp(ThumbPos - PROP_DefaultItemHeight, 0, GetScrollBarMax()));
 	}
 	else if (In.GetEventType() == wxEVT_SCROLL_LINEDOWN)
 	{
-		SetScrollBarPos(ThumbPos + PROP_DefaultItemHeight);
+		SetScrollBarPos(Clamp(ThumbPos + PROP_DefaultItemHeight, 0, GetScrollBarMax()));
 	}
 	else
 	{

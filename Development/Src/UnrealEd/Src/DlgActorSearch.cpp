@@ -154,11 +154,7 @@ void WxDlgActorSearch::Clear()
 /**
  * Orders items in the actor search dialog's list view.
  */
-#if UE3_RETAIL_TD
 static int wxCALLBACK WxActorResultsListSort(long InItem1, long InItem2, long InSortData)
-#else
-static int wxCALLBACK WxActorResultsListSort(UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData)
-#endif
 {
 	// Determine the sort order of the provided actors using the current sort data
 	AActor* A = reinterpret_cast<AActor*>( InItem1 );
@@ -296,7 +292,7 @@ void WxDlgActorSearch::UpdateResults()
 		}
 
 		// Sort based on the current options
-		ResultsList->SortItems( WxActorResultsListSort, reinterpret_cast< UPTRINT >( &SearchOptions ) );
+		ResultsList->SortItems( WxActorResultsListSort, reinterpret_cast< long >( &SearchOptions ) );
 		
 		ResultsLabel->SetLabel( *FString::Printf( LocalizeSecure(LocalizeUnrealEd("F_ObjectsFound"), NumMatchingActors, ResultsList->GetItemCount()) ) );
 #endif

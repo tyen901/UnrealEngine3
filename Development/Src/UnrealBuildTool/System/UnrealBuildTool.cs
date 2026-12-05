@@ -185,7 +185,7 @@ namespace UnrealBuildTool
 
 			// Figure out how long we took to execute and update stats DB if there is a valid target.
 			double BuildDuration = (DateTime.UtcNow - StartTime - MutexWaitTime).TotalSeconds;
-			if( Targets.Count > 0 )
+			if( Targets.Count > 0 && Array.Exists(Arguments, Arg => string.Equals(Arg, "-buildstats", StringComparison.OrdinalIgnoreCase)) )
 			{
 				PerfDataBase.SendBuildSummary( BuildDuration, TotalLinkTime, Targets.Count != 1 ? null : Targets[0], bSuccess, AllActions.Count, NumOutdatedActions, NumExecutedActions, ExecutorName );
 			}

@@ -25,6 +25,7 @@ enum {
 	CMD_GameEnded
 };
 #include <direct.h>
+#include <stdio.h>
 
 #if USE_SECURE_CRT
 #define FOPENW _wfopen_s

@@ -36,6 +36,8 @@ void FlushResourceStreaming()
 	GStreamingManager->BlockTillAllRequestsFinished();
 }
 
+DECLARE_STATS_GROUP(TEXT("StreamingDetails"),STATGROUP_StreamingDetails);
+
 #if UE3_RETAIL_TD
 #include "UnContentStreamingRetail.inl"
 #else
@@ -58,7 +60,6 @@ STAT_MAKE_AVAILABLE_FAST(STAT_TexturePool_LargestHole);
 
 /** Streaming stats */
 DECLARE_STATS_GROUP(TEXT("Streaming"),STATGROUP_Streaming);
-DECLARE_STATS_GROUP(TEXT("StreamingDetails"),STATGROUP_StreamingDetails);
 
 DECLARE_CYCLE_STAT(TEXT("Game Thread Update Time"),STAT_GameThreadUpdateTime,STATGROUP_Streaming);
 DECLARE_MEMORY_STAT2_FAST(TEXT("Pool Memory Used"), STAT_TexturePoolAllocatedSize, STATGROUP_Streaming, MCR_TexturePool1, FALSE);

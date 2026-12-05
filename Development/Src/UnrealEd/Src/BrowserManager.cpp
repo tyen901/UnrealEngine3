@@ -529,10 +529,11 @@ void UBrowserManager::RestoreBrowserWindows()
 			AttachFrame(Panes(Index));
 		}
 	}
-	//// Bring up the docked windows
-	GetDockingContainer()->Show();
-	//// Now make it current
-	ShowWindow(LastSelectedPaneID,TRUE);
+	if ( !GIsUnattended )
+	{
+		GetDockingContainer()->Show();
+		ShowWindow(LastSelectedPaneID,TRUE);
+	}
 
 	bHasStateBeenRestored = TRUE;
 }
@@ -553,13 +554,13 @@ void UBrowserManager::AttachFrame(WxBrowser* BrowserPane)
 	wxSizeEvent DummyEvent;
 	Frame->OnSize( DummyEvent );
 	// Hide/show the window based upon the browser's state
-	if (BrowserPane->IsVisible() == TRUE)
-	{
-		Frame->Show();
-	}
-	else
+	if ( !BrowserPane->IsVisible() )
 	{
 		Frame->Close();
+	}
+	else if ( !GIsUnattended )
+	{
+		Frame->Show();
 	}
 	// Mark this as floating in case it was docked and is transitioning to floating
 	// This needs to happen before activation so that the menu's are updated

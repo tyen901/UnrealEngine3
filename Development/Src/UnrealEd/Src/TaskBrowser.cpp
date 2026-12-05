@@ -862,7 +862,7 @@ void WxTaskBrowser::Create( INT DockID, const TCHAR* FriendlyName, wxWindow* Par
 
 
 /** Static: Wx callback to sort task list items */
-int WxTaskBrowser::TaskListItemSortCallback( UPTRINT InItem1, UPTRINT InItem2, UPTRINT InSortData )
+int WxTaskBrowser::TaskListItemSortCallback( long InItem1, long InItem2, long InSortData )
 {
 	const WxTaskBrowser* TaskBrowser = reinterpret_cast< WxTaskBrowser* >( InSortData );
 	check( TaskBrowser != NULL );
@@ -1202,7 +1202,7 @@ void WxTaskBrowser::RefreshGUI( const ETaskBrowserGUIRefreshOptions::Type Option
 	if( Options & ( ETaskBrowserGUIRefreshOptions::SortTaskList | ETaskBrowserGUIRefreshOptions::RebuildTaskList ) )
 	{
 		// Sort the task list
-		TaskListControl->SortItems( &TaskListItemSortCallback, reinterpret_cast< UPTRINT >( this ) );
+		TaskListControl->SortItems( &TaskListItemSortCallback, reinterpret_cast< long >( this ) );
 	}
 
 

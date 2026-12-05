@@ -35,6 +35,8 @@
 #endif
 #endif
 
+#endif
+
 using namespace ConvexDecomposition;
 
 namespace

@@ -6,6 +6,7 @@
 #include "OpenGLDrvPrivate.h"
 
 #if _WINDOWS
+#include <stdio.h>
 
 struct AsmInstructionData;
 

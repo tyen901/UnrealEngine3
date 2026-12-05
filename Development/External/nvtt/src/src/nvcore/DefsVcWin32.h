@@ -18,20 +18,28 @@
 #define NV_CONST
 
 // Set standard function names.
+#if _MSC_VER < 1900
 #define snprintf _snprintf
-#define vsnprintf _vsnprintf
 #define vsscanf _vsscanf
+#endif
+#if _MSC_VER < 1500
+#define vsnprintf _vsnprintf
+#endif
 #define chdir _chdir
 #define getcwd _getcwd 
 
+#ifndef va_copy
 #define va_copy(a, b)	a = b
+#endif
 
 #if !defined restrict
 #define restrict
 #endif
 
 // Ignore gcc attributes.
+#ifndef __clang__
 #define __attribute__(X)
+#endif
 
 #if !defined __FUNC__
 #define __FUNC__ __FUNCTION__ 

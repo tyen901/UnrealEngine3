@@ -32,7 +32,7 @@ void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, 
 	DYNAMIC_CAST_D3D9RESOURCE(Texture2D,ResolveTarget);
 	FD3D9Texture2D* TargetTexture = ResolveTarget ? ResolveTarget : SourceSurface->ResolveTargetTexture2D.GetReference();
 	const UBOOL bCube = !TargetTexture && SourceSurface->ResolveTargetTextureCube;
-	if (!bCube && (!TargetTexture || TargetTexture == SourceSurface->Texture2D.GetReference()))
+	if (!bCube && (!TargetTexture || TargetTexture == SourceSurface->Texture2D))
 	{
 		return;
 	}
@@ -53,7 +53,7 @@ void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, 
 
 		if (ResolveParams.ExchangeTarget && SourceDesc.MultiSampleType <= D3DMULTISAMPLE_NONMASKABLE &&
 			SourceSurface->Texture2D && !SourceSurface->ResolveTargetTextureCube &&
-			TargetTexture == SourceSurface->ResolveTargetTexture2D.GetReference())
+			TargetTexture == SourceSurface->ResolveTargetTexture2D)
 		{
 			Exchange(SourceSurface->Texture2D, SourceSurface->ResolveTargetTexture2D);
 			static_cast<TRefCountPtr<IDirect3DSurface9>&>(*SourceSurface) = Destination;
@@ -71,7 +71,7 @@ void FD3D9DynamicRHI::CopyToResolveTarget(FSurfaceRHIParamRef SourceSurfaceRHI, 
 	TRefCountPtr<FD3D9Texture2D> ResolveTarget2D = ResolveParams.ResolveTarget ? ResolveTargetParameter : SourceSurface->ResolveTargetTexture2D.GetReference();
 
 	if( REQUIRE_D3D_RESOLVE || 
-		 SourceSurface->Texture2D.GetReference() != ResolveTarget2D.GetReference() ||
+		 SourceSurface->Texture2D != ResolveTarget2D ||
 		 SourceSurface->ResolveTargetTextureCube )
 	{
 		// surface can't be a part of both 2d/cube textures

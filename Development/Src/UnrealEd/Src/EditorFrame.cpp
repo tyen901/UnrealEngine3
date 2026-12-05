@@ -1379,12 +1379,14 @@ WxEditorFrame::~WxEditorFrame()
 	GUnrealEd->GetBrowserManager()->SaveState();
 	GUnrealEd->GetBrowserManager()->DestroyBrowsers();
 
-	// Save last used windowed size:
-	GConfig->SetInt( TEXT("EditorFrame"), TEXT("FramePos.x"), FramePos.x, GEditorUserSettingsIni );
-	GConfig->SetInt( TEXT("EditorFrame"), TEXT("FramePos.y"), FramePos.y, GEditorUserSettingsIni );
-	GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameSize.x"), FrameSize.x, GEditorUserSettingsIni );
-	GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameSize.y"), FrameSize.y, GEditorUserSettingsIni );
-	GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameMaximized"), bFrameMaximized, GEditorUserSettingsIni );
+	if ( !GIsUnattended )
+	{
+		GConfig->SetInt( TEXT("EditorFrame"), TEXT("FramePos.x"), FramePos.x, GEditorUserSettingsIni );
+		GConfig->SetInt( TEXT("EditorFrame"), TEXT("FramePos.y"), FramePos.y, GEditorUserSettingsIni );
+		GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameSize.x"), FrameSize.x, GEditorUserSettingsIni );
+		GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameSize.y"), FrameSize.y, GEditorUserSettingsIni );
+		GConfig->SetInt( TEXT("EditorFrame"), TEXT("FrameMaximized"), bFrameMaximized, GEditorUserSettingsIni );
+	}
 
 	GConfig->SetBool( TEXT("EditorFrame"), TEXT("ViewportResizeTogether"), bViewportResizeTogether, GEditorUserSettingsIni );
 
@@ -1522,7 +1524,7 @@ void WxEditorFrame::SetUp()
 	UBOOL bShouldBeMaximized = bFrameMaximized;
 	GConfig->GetInt( TEXT("EditorFrame"), TEXT("FrameMaximized"), (INT&)bShouldBeMaximized, GEditorUserSettingsIni );
 	bFrameMaximized = bShouldBeMaximized;
-	if ( bFrameMaximized )
+	if ( bFrameMaximized && !GIsUnattended )
 	{
 		Maximize();
 	}

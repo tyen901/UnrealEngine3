@@ -56,6 +56,9 @@ namespace UnrealBuildTool
 		/** Files that invalidate the link without being passed to the linker. */
 		public List<FileItem> PrerequisiteFiles = new List<FileItem>();
 
+		/** Native DLLs to stage beside the executable, not inputs to the compiler or linker. */
+		public List<FileItem> RuntimeDependencies = new List<FileItem>();
+
 		/** Additional arguments to pass to the linker. */
 		public string AdditionalArguments = "";
 		public string LinkerPath;
@@ -87,6 +90,7 @@ namespace UnrealBuildTool
 			DelayLoadDLLs.AddRange(InCopyEnvironment.DelayLoadDLLs);
 			InputFiles.AddRange(InCopyEnvironment.InputFiles);
 			PrerequisiteFiles.AddRange(InCopyEnvironment.PrerequisiteFiles);
+			RuntimeDependencies.AddRange(InCopyEnvironment.RuntimeDependencies);
 			AdditionalArguments = InCopyEnvironment.AdditionalArguments;
 			LinkerPath = InCopyEnvironment.LinkerPath;
 			LinkArguments = InCopyEnvironment.LinkArguments;

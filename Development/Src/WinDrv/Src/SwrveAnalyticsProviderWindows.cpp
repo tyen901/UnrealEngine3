@@ -7,6 +7,7 @@
 #include "Engine.h"
 #include "EnginePlatformInterfaceClasses.h"
 #include "HttpImplementationWinInet.h"
+#include <ctime>
 
 #if WITH_UE3_NETWORKING
 

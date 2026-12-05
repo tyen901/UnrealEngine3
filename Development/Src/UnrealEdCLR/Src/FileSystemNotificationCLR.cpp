@@ -9,6 +9,7 @@
 #ifdef __cplusplus_cli
 
 #include "ManagedCodeSupportCLR.h"
+#include <msclr/lock.h>
 
 using namespace System::IO;
 
@@ -32,7 +33,12 @@ private:
 
 	List <FFileFilter^>^ FileFilters;
 
-	List <String^>^ ChangedEventQueue;
+	Object^ QueueLock;
+	List<String^>^ IncomingPaths;
+	List<String^>^ PendingPaths;
+	bool ProcessingEvents;
+	FileSystemEventHandler^ ChangedHandler;
+	RenamedEventHandler^ RenamedHandler;
 
 public:
 	/**
@@ -42,7 +48,11 @@ public:
 	{
 		Watchers    = gcnew List <FileSystemWatcher^>();
 		FileFilters = gcnew List <FFileFilter^>();
-		ChangedEventQueue = gcnew List <String^>() ;
+		QueueLock = gcnew Object();
+		IncomingPaths = gcnew List<String^>();
+		PendingPaths = gcnew List<String^>();
+		ChangedHandler = gcnew FileSystemEventHandler(this, &MFileSystemNotificationWrapper::OnFileChanged);
+		RenamedHandler = gcnew RenamedEventHandler(this, &MFileSystemNotificationWrapper::OnFileRenamed);
 
 		//optional other directories for art depots, etc. Note: Should now be stored as an array to support spaces within folder names, but check old method first
 		TArray<FString> FileListenerDirectories;
@@ -55,48 +65,68 @@ public:
 		//File watcher for the game directory
 		FileListenerDirectories.AddItem(appRootDir());
 
-		//create a file watcher per directory
-		for (INT i = 0; i < FileListenerDirectories.Num(); ++i)
+		try
 		{
-			String^ DirectoryName = CLRTools::ToString(FileListenerDirectories(i));
-			if (Directory::Exists(DirectoryName))
+			for (INT i = 0; i < FileListenerDirectories.Num(); ++i)
 			{
-				FileSystemWatcher^ NewWatcher = gcnew FileSystemWatcher();
-				NewWatcher->Path = DirectoryName;
-				NewWatcher->NotifyFilter = NotifyFilters::LastWrite | NotifyFilters::CreationTime | NotifyFilters::FileName;
-				NewWatcher->Changed += gcnew FileSystemEventHandler(this, &MFileSystemNotificationWrapper::OnFileChanged);
-				NewWatcher->Renamed += gcnew RenamedEventHandler(this, &MFileSystemNotificationWrapper::OnFileRenamed);
-				NewWatcher->EnableRaisingEvents = true;
-				NewWatcher->IncludeSubdirectories = true;
-				Watchers->Add(NewWatcher);
+				String^ DirectoryName = CLRTools::ToString(FileListenerDirectories(i));
+				if (!Directory::Exists(DirectoryName))
+				{
+					warnf(NAME_Warning, TEXT("Invalid File Notification Directory %s."), *FileListenerDirectories(i));
+					continue;
+				}
+
+				FileSystemWatcher^ Watcher = gcnew FileSystemWatcher(DirectoryName);
+				Watchers->Add(Watcher);
+				Watcher->NotifyFilter = NotifyFilters::LastWrite | NotifyFilters::CreationTime | NotifyFilters::FileName;
+				Watcher->IncludeSubdirectories = true;
+				Watcher->Changed += ChangedHandler;
+				Watcher->Renamed += RenamedHandler;
+				Watcher->EnableRaisingEvents = true;
 			}
-			else
-			{
-				warnf(NAME_Warning, *FString::Printf(TEXT("Invalid File Notification Directory %s."), *FileListenerDirectories(i)));
-			}
+		}
+		catch (System::Exception^)
+		{
+			StopWatching();
+			throw;
 		}
 	}
 
-	/**Used for the delayed processing of file changed events*/
-	void ProcessEvents ()
+	~MFileSystemNotificationWrapper()
 	{
-		//run through all pending file events
-		for (INT i = ChangedEventQueue->Count-1; i >= 0; --i)
+		StopWatching();
+	}
+
+	void ProcessEvents()
+	{
+		if (ProcessingEvents)
 		{
-			FString FullPath = CLRTools::ToFString(ChangedEventQueue[i]);
-			FString RelativePath = GFileManager->ConvertToRelativePath(*FullPath);
-			//if the file still exists
-			if (File::Exists(ChangedEventQueue[i]))
+			return;
+		}
+		ProcessingEvents = true;
+		try
+		{
+			CollectChanges();
+			for (int i = PendingPaths->Count - 1; i >= 0 && IncomingPaths != nullptr; --i)
 			{
-				GCallbackEvent->Send( CALLBACK_FileChanged, RelativePath, NULL );
-				ChangedEventQueue->RemoveAt(i);
+				String^ Path = PendingPaths[i];
+				if (File::Exists(Path))
+				{
+					GCallbackEvent->Send(CALLBACK_FileChanged, CLRTools::ToFString(Path), NULL);
+					PendingPaths->RemoveAt(i);
+				}
 			}
+		}
+		finally
+		{
+			ProcessingEvents = false;
 		}
 	}
 
 	/** Sets the extension for the file watcher */
 	void AddExtension(String^ InExtension)
 	{
+		CollectChanges();
 		for (int i = 0; i < FileFilters->Count; ++i)
 		{
 			FFileFilter^ TestFilter = FileFilters[i];
@@ -116,6 +146,7 @@ public:
 	/** Sets the extension for the file watcher */
 	void RemoveExtension(String^ InExtension)
 	{
+		CollectChanges();
 		for (int i = 0; i < FileFilters->Count; ++i)
 		{
 			FFileFilter^ TestFilter = FileFilters[i];
@@ -132,48 +163,73 @@ public:
 		}
 	}
 
-protected:
-
-	/** Notification for when a file has been modified (i.e. changed, renamed or created) */
-	void HandleFileModified (const FString& FullPath)
+private:
+	void StopWatching()
 	{
-		// FullPath comes in as relative/absolute path both at once
-		// So converting to relative path and compare with it
-		// When we tried absolute path, it still does not remove relative path ..\..\
-		// so we can't rely on being same for same directory. 
-		FString RelativePath = GFileManager->ConvertToRelativePath(*FullPath);
-		FFilename Filename = RelativePath;
-		String^ FileExtension = CLRTools::ToString(Filename.GetExtension().ToLower());
-		String^ CompareString = CLRTools::ToString(RelativePath);
-
-		//run through all active file filters
-		for (INT i = 0; i < FileFilters->Count; ++i)
 		{
-			//if this extension was found
-			if (FileFilters[i]->FilterString == FileExtension)
+			msclr::lock Guard(QueueLock);
+			IncomingPaths = nullptr;
+		}
+
+		for each (FileSystemWatcher^ Watcher in Watchers)
+		{
+			Watcher->EnableRaisingEvents = false;
+			Watcher->Changed -= ChangedHandler;
+			Watcher->Renamed -= RenamedHandler;
+			delete Watcher;
+		}
+		Watchers->Clear();
+	}
+
+	void CollectChanges()
+	{
+		List<String^>^ Batch;
+		{
+			msclr::lock Guard(QueueLock);
+			if (IncomingPaths == nullptr || IncomingPaths->Count == 0)
 			{
-				//only add to the queue once this frame
-				if (!ChangedEventQueue->Contains(CompareString))
-				{
-					ChangedEventQueue->Add(CompareString);
-				}
 				return;
+			}
+			Batch = IncomingPaths;
+			IncomingPaths = gcnew List<String^>();
+		}
+
+		for each (String^ Path in Batch)
+		{
+			FFilename Filename = CLRTools::ToFString(Path);
+			String^ Extension = CLRTools::ToString(Filename.GetExtension().ToLower());
+			for each (FFileFilter^ Filter in FileFilters)
+			{
+				if (Filter->FilterString == Extension)
+				{
+					String^ RelativePath = CLRTools::ToString(GFileManager->ConvertToRelativePath(*Filename));
+					if (!PendingPaths->Contains(RelativePath))
+					{
+						PendingPaths->Add(RelativePath);
+					}
+					break;
+				}
 			}
 		}
 	}
 
-private:
-
-	/** Callback for when a file has changed that we want to watch */
-	void OnFileChanged (Object^ Owner, FileSystemEventArgs^ Args)
-	{		
-		HandleFileModified(CLRTools::ToFString(Args->FullPath));
+	void QueueChange(String^ Path)
+	{
+		msclr::lock Guard(QueueLock);
+		if (IncomingPaths != nullptr)
+		{
+			IncomingPaths->Add(Path);
+		}
 	}
 
-	/** Callback for when a file has been renamed that we want to watch */
-	void OnFileRenamed (Object^ Owner, RenamedEventArgs^ Args)
+	void OnFileChanged(Object^ Owner, FileSystemEventArgs^ Args)
 	{
-		HandleFileModified(CLRTools::ToFString(Args->FullPath));
+		QueueChange(Args->FullPath);
+	}
+
+	void OnFileRenamed(Object^ Owner, RenamedEventArgs^ Args)
+	{
+		QueueChange(Args->FullPath);
 	}
 };
 
@@ -258,11 +314,11 @@ void SetFileSystemNotificationsForAnimSet(const UBOOL bAnimSetListenOnOff)
 void CloseFileSystemNotification()
 {
 #ifdef __cplusplus_cli
-	//if the C# file notification system exists, we should delete it
-	if (GFileNotificationWrapper)
+	MFileSystemNotificationWrapper^ Wrapper = GFileNotificationWrapper;
+	GFileNotificationWrapper = nullptr;
+	if (Wrapper != nullptr)
 	{
-		delete GFileNotificationWrapper;
-		GFileNotificationWrapper = NULL;
+		delete Wrapper;
 	}
 #endif
 }

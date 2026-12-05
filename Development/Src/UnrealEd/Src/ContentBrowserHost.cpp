@@ -87,7 +87,10 @@ void WxContentBrowserHost::Activated()
 {
 	WxBrowser::Activated();
 #if WITH_MANAGED_CODE
-	ContentBrowser->SetFocus();
+	if ( IsShownOnScreen() )
+	{
+		ContentBrowser->SetFocus();
+	}
 #endif
 }
 

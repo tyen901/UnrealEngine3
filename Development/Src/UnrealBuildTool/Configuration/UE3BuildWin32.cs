@@ -1063,6 +1063,12 @@ namespace UnrealBuildTool
 				CreateFileCopyAction(FileItem.GetExistingItemByPath("Launch/Resources/UnrealEd.exe.config"), ConfigFile);
 				OutputFiles.Add(ConfigFile);
 			}
+			foreach (FileItem Runtime in FinalLinkEnvironment.RuntimeDependencies)
+			{
+				FileItem Destination = FileItem.GetItemByPath(Path.Combine(FinalLinkEnvironment.OutputDirectory, Path.GetFileName(Runtime.AbsolutePath)));
+				CreateFileCopyAction(Runtime, Destination);
+				OutputFiles.Add(Destination);
+			}
 
 			return OutputFiles;
 		}

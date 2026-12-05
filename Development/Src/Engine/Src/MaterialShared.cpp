@@ -1731,7 +1731,14 @@ UBOOL FMaterial::InitShaderMap(FStaticParameterSet* StaticParameters, EShaderPla
 				if (IsSpecialEngineMaterial())
 				{
 					// Assert if the default material could not be compiled, since there will be nothing for other failed materials to fall back on.
-					appErrorf(TEXT("Failed to compile default material %s!"), *GetFriendlyName());
+					FString Errors;
+					for (INT Index = 0; Index < CompileErrors.Num(); ++Index)
+					{
+						Errors += LINE_TERMINATOR;
+						Errors += CompileErrors(Index);
+					}
+					appErrorf(TEXT("Failed to compile default material %s for %s!%s"),
+						*GetFriendlyName(), ShaderPlatformToText(Platform), *Errors);
 				}
 			}
 		}

@@ -1914,7 +1914,7 @@ private:
 	TArray<FReimportHandler*> Handlers;
 
 	/** Constructor */
-	FReimportManager();
+	FReimportManager() = default;
 
 	/** Destructor */
 	~FReimportManager();

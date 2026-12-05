@@ -7,6 +7,7 @@
 
 #if _WINDOWS
 #include <mmintrin.h>
+#include <stdio.h>
 #elif PLATFORM_MACOSX
 #include <xmmintrin.h>
 #endif

@@ -4561,12 +4561,12 @@ void LoadAnIniFile( const TCHAR* FilenameToLoad, FConfigFile& ConfigFile, UBOOL 
 		if( bFoundBasedOnText )
 		{
 #if _WINDOWS && !CONSOLE
-			// BasedOn paths are written relative to Binaries, where ".." is the game root.
-			FString& BasedOn = IniList(IniIndex);
-			const TCHAR RootPrefix[] = TEXT("..") PATH_SEPARATOR;
-			if (BasedOn.StartsWith(RootPrefix) || BasedOn.StartsWith(TEXT("../")))
+			// Windows configuration parents are relative to Binaries, not to the process working directory.
+			FString& Parent = IniList(IniIndex);
+			Parent = Parent.Replace(TEXT("/"), PATH_SEPARATOR);
+			if (!Parent.StartsWith(PATH_SEPARATOR) && !(Parent.Len() >= 2 && Parent[1] == TEXT(':')))
 			{
-				BasedOn = FString(appRootDirRelative()) + BasedOn.Mid(ARRAY_COUNT(RootPrefix) - 1);
+				Parent = appRootDir() * TEXT("Binaries") * Parent;
 			}
 #else
 			IniList(IniIndex) = FString(TEXT("..") PATH_SEPARATOR) + IniList(IniIndex);
