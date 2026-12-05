@@ -288,7 +288,7 @@ void AddTexturePage(UFont& Font, HDC DC, INT UsedHeight, const FFontImportOption
 	Texture->SetUncompressedSourceArt(Mip.Data.Lock(LOCK_READ_ONLY), Mip.Data.GetBulkDataSize());
 	Mip.Data.Unlock();
 	Texture->CompressSourceArt();
-	Texture->MipGenSettings = TMGS_NoMipmaps;
+	Texture->CompressionNoMipmaps = TRUE;
 	Texture->Compress();
 	Font.Textures.AddItem(Texture);
 }
