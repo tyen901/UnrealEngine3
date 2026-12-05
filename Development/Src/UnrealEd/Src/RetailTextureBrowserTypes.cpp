@@ -193,7 +193,7 @@ UBOOL ShowTextureProperties(UObject* Object)
 UBOOL SelectAssetDestination(UObject* Source, const TCHAR* Caption, const TCHAR* Suffix,
 	UPackage*& OutPackage, FName& OutName)
 {
-	wxDialog Dialog(GApp->EditorFrame, wxID_ANY, *LocalizeUnrealEd(Caption));
+	wxDialog Dialog(GApp->EditorFrame, wxID_ANY, *LocalizeUnrealEd(Caption), wxDefaultPosition);
 	wxBoxSizer* Layout = new wxBoxSizer(wxVERTICAL);
 	WxPkgGrpNameCtrl* Location = new WxPkgGrpNameCtrl(&Dialog, wxID_ANY, NULL);
 	Location->PkgCombo->SetValue(*Source->GetOutermost()->GetName());
