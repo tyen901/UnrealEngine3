@@ -951,7 +951,12 @@ void URB_ConstraintInstance::InitConstraint(UPrimitiveComponent* PrimComp1, UPri
 	SetLinearPositionTarget(LinearPositionTarget);
 	SetLinearVelocityTarget(LinearVelocityTarget);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	SetAngularPositionTarget(FQuat(AngularPositionTarget.X, AngularPositionTarget.Y,
+		AngularPositionTarget.Z, AngularPositionTarget.W));
+#else
 	SetAngularPositionTarget(AngularPositionTarget);
+#endif
 	SetAngularVelocityTarget(AngularVelocityTarget);
 
 
@@ -1173,6 +1178,9 @@ void URB_ConstraintInstance::CopyInstanceParamsFrom(class URB_ConstraintInstance
 /** Returns the PhysicsAssetInstance that owns this RB_ConstraintInstance (if there is one) */
 UPhysicsAssetInstance* URB_ConstraintInstance::GetPhysicsAssetInstance()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return Cast<UPhysicsAssetInstance>(GetOuter());
+#else
 	USkeletalMeshComponent* SkelComp = Cast<USkeletalMeshComponent>(OwnerComponent);
 	if(SkelComp)
 	{
@@ -1180,6 +1188,7 @@ UPhysicsAssetInstance* URB_ConstraintInstance::GetPhysicsAssetInstance()
 	}
 
 	return NULL;
+#endif
 }
 
 /** Get the position of this constraint in world space. */
@@ -1433,7 +1442,11 @@ void URB_ConstraintInstance::SetAngularPositionTarget(const FQuat& InPosTarget)
 	}
 #endif
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	AngularPositionTarget = { InPosTarget.X, InPosTarget.Y, InPosTarget.Z, InPosTarget.W };
+#else
 	AngularPositionTarget = InPosTarget;
+#endif
 #if UE3_GENERIC_EDITOR
 	CommitConstraintDrives(*this);
 #endif
@@ -1650,6 +1663,52 @@ UClass* StaticClassRB_ConstraintDrawComponent() { return URB_ConstraintDrawCompo
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "UnCoreNative.h"
+
+static_assert(sizeof(URB_ConstraintInstance) == 0xa4);
+static_assert(offsetof(URB_ConstraintInstance, ConstraintData) == 0x50);
+static_assert(offsetof(URB_ConstraintInstance, AngularPositionTarget) == 0x78);
+static_assert(offsetof(URB_ConstraintInstance, AngularVelocityTarget) == 0x88);
+static_assert(offsetof(URB_ConstraintInstance, AngularDriveSpring) == 0x94);
+static_assert(offsetof(URB_ConstraintInstance, DummyKinActor) == 0xa0);
+
+namespace
+{
+const Native* FindRB_ConstraintInstanceNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+		{ TEXT("intURB_ConstraintInstanceexecMoveKinActorTransform"), static_cast<Native>(&URB_ConstraintInstance::execMoveKinActorTransform) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearLimitSize"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearLimitSize) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularDOFLimitScale"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularDOFLimitScale) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularDriveParams"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularDriveParams) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularVelocityTarget"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularVelocityTarget) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularPositionTarget"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularPositionTarget) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearDriveParams"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearDriveParams) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearVelocityTarget"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearVelocityTarget) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearPositionTarget"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearPositionTarget) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularVelocityDrive"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularVelocityDrive) },
+		{ TEXT("intURB_ConstraintInstanceexecSetAngularPositionDrive"), static_cast<Native>(&URB_ConstraintInstance::execSetAngularPositionDrive) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearVelocityDrive"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearVelocityDrive) },
+		{ TEXT("intURB_ConstraintInstanceexecSetLinearPositionDrive"), static_cast<Native>(&URB_ConstraintInstance::execSetLinearPositionDrive) },
+		{ TEXT("intURB_ConstraintInstanceexecGetConstraintLocation"), static_cast<Native>(&URB_ConstraintInstance::execGetConstraintLocation) },
+		{ TEXT("intURB_ConstraintInstanceexecTermConstraint"), static_cast<Native>(&URB_ConstraintInstance::execTermConstraint) },
+		{ TEXT("intURB_ConstraintInstanceexecInitConstraint"), static_cast<Native>(&URB_ConstraintInstance::execInitConstraint) },
+	};
+	for (const auto& Binding : Bindings)
+	{
+		if (appStrcmp(Name, Binding.Name) == 0)
+		{
+			return &Binding.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailRB_ConstraintInstanceRegistrant(INT& Lookup)
+{
+	URB_ConstraintInstance::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRB_ConstraintInstanceNative);
+}
 
 static_assert(sizeof(ARB_ConstraintActor) == 0x1dc);
 

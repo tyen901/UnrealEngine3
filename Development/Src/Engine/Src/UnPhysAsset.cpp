@@ -1083,6 +1083,7 @@ void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, 
 		// Put the NxActor into the 'notify on collision' group if desired.
 		if(PrimComp->bNotifyRigidBodyCollision)
 		{
+#if !UE3_RETAIL_NATIVE_LOOKUP
 			// Set the force-based contact report threshold, if enabled (value > 0)
 			if( !bStatic && ContactReportForceThreshold >= 0 )
 			{
@@ -1090,6 +1091,7 @@ void URB_BodyInstance::InitBody(URB_BodySetup* setup, const FMatrix& transform, 
 				Actor->setGroup(UNX_GROUP_THRESHOLD_NOTIFY);
 			}
 			else
+#endif
 			{
 				Actor->setGroup(UNX_GROUP_NOTIFYCOLLIDE);
 			}
@@ -1279,6 +1281,7 @@ void URB_BodyInstance::SetFixed(UBOOL bNewFixed)
 	}
 #endif
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	if( bForceUnfixed == TRUE )
 	{
 		if( bNewFixed == TRUE ) // we do not want to have bNewFixed == TRUE set on this bForcedToBeKinematic body
@@ -1288,6 +1291,7 @@ void URB_BodyInstance::SetFixed(UBOOL bNewFixed)
 			return;
 		}
 	}
+#endif
 
 	NxActor* Actor = (NxActor*)BodyData;
 	if(Actor && Actor->isDynamic())
@@ -1302,19 +1306,10 @@ void URB_BodyInstance::SetFixed(UBOOL bNewFixed)
 		{
 			Actor->clearBodyFlag(NX_BF_KINEMATIC);
 
-#if 0
-			// Should not need to do this, but moveGlobalPose does not currently update velocity correctly so we are not using it.
-			if(OwnerComponent)
+#if UE3_RETAIL_NATIVE_LOOKUP
+			if (AActor* Owner = OwnerComponent ? OwnerComponent->GetOwner() : NULL)
 			{
-				AActor* Owner = OwnerComponent->GetOwner();
-				if(Owner)
-				{
-					AActor* Owner = OwnerComponent->GetOwner();
-					if(Owner)
-					{
-						setLinearVelocity(Actor, U2NPosition(Owner->Velocity) );
-					}
-				}
+				setLinearVelocity(Actor, U2NPosition(Owner->Velocity));
 			}
 #endif
 		}
@@ -1418,7 +1413,9 @@ FMatrix URB_BodyInstance::GetUnrealWorldTM()
 #if WITH_NOVODEX
 	NxActor* Actor = GetNxActor();
 	check(Actor);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	check(Actor->getNbShapes() > 0);
+#endif
 
 	NxMat34 nTM = Actor->getGlobalPose();
 	FMatrix uTM = N2UTransform(nTM);
@@ -1591,10 +1588,12 @@ void URB_BodyInstance::CopyBodyInstancePropertiesFrom(URB_BodyInstance* FromInst
 	bOnlyCollideWithPawns = FromInst->bOnlyCollideWithPawns;
 	PhysMaterialOverride = FromInst->PhysMaterialOverride;
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	ContactReportForceThreshold = FromInst->ContactReportForceThreshold;
 
 	InstanceMassScale= FromInst->InstanceMassScale;
 	InstanceDampingScale= FromInst->InstanceDampingScale;
+#endif
 }
 
 #if WITH_NOVODEX
@@ -1951,10 +1950,12 @@ void URB_BodyInstance::SetBoneSpringTarget(const FMatrix& InBoneTarget, UBOOL bT
 			if(bDisableOnOverextension)
 			{
 				EnableBoneSpring(FALSE, FALSE, FMatrix::Identity);
+#if !UE3_RETAIL_NATIVE_LOOKUP
 				if(bNotifyOwnerOnOverextension)
 				{
 					OwnerComponent->GetOwner()->eventOnRigidBodySpringOverextension(this);
 				}
+#endif
 			}
 			else if(bTeleportOnOverextension)
 			{
@@ -2108,6 +2109,9 @@ UPhysicalMaterial* URB_BodyInstance::GetPhysicalMaterial()
 /** Returns the PhysicsAssetInstance that owns this RB_BodyInstance (if there is one) */
 UPhysicsAssetInstance* URB_BodyInstance::GetPhysicsAssetInstance()
 {
+#if UE3_RETAIL_NATIVE_LOOKUP
+	return Cast<UPhysicsAssetInstance>(GetOuter());
+#else
 	USkeletalMeshComponent* SkelComp = Cast<USkeletalMeshComponent>(OwnerComponent);
 	if(SkelComp)
 	{
@@ -2115,6 +2119,7 @@ UPhysicsAssetInstance* URB_BodyInstance::GetPhysicsAssetInstance()
 	}
 
 	return NULL;
+#endif
 }
 
 /** Used to turn collision response on/off. */
@@ -2151,6 +2156,7 @@ void URB_BodyInstance::EnableCollisionResponse(UBOOL bInEnableResponse)
 	bEnableCollisionResponse = bInEnableResponse;
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /**
  *	Set a new contact report force threhold.  Threshold < 0 disables this feature.
  */
@@ -2193,6 +2199,7 @@ void URB_BodyInstance::SetContactReportForceThreshold( FLOAT Threshold )
 
 	ContactReportForceThreshold = Threshold;
 }
+#endif
 
 /** Update instance's mass properties (mass, inertia and center-of-mass offset) based on MassScale, InstanceMassScale and COMNudge. */
 void URB_BodyInstance::UpdateMassProperties(URB_BodySetup* Setup)
@@ -2212,7 +2219,11 @@ void URB_BodyInstance::UpdateMassProperties(URB_BodySetup* Setup)
 		//debugf( TEXT("OldMass: %f NewMass: %f"), OldMass, NewMass );
 
 		// Apply user-defined mass scaling.
+#if UE3_RETAIL_NATIVE_LOOKUP
+		NewMass *= Clamp<FLOAT>(Setup->MassScale, 0.01f, 100.0f);
+#else
 		NewMass *= Clamp<FLOAT>(Setup->MassScale * InstanceMassScale, 0.01f, 100.0f);
+#endif
 
 		FLOAT MassRatio = NewMass/OldMass;
 		NxVec3 InertiaTensor = nActor->getMassSpaceInertiaTensor();
@@ -2230,6 +2241,7 @@ void URB_BodyInstance::UpdateMassProperties(URB_BodySetup* Setup)
 #endif
 }
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 /** Update instance's linear and angular damping */
 void URB_BodyInstance::UpdateDampingProperties()
 {
@@ -2244,6 +2256,7 @@ void URB_BodyInstance::UpdateDampingProperties()
 	}
 #endif
 }
+#endif
 
 ///////////////////////////////////////
 //////// UPhysicsAssetInstance ////////
@@ -2760,6 +2773,7 @@ void UPhysicsAssetInstance::SetNamedBodiesFixed(UBOOL bNewFixed, const TArray<FN
 }
 
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 void UPhysicsAssetInstance::ForceAllBodiesBelowUnfixed( const FName& InBoneName, UPhysicsAsset* InAsset, USkeletalMeshComponent* InSkelMesh, UBOOL InbInstanceAlwaysFullAnimWeight  )
 {
 	TArray<INT> BodyIndices;
@@ -2776,7 +2790,7 @@ void UPhysicsAssetInstance::ForceAllBodiesBelowUnfixed( const FName& InBoneName,
 	// update FullAnimWeight Flag
 	InSkelMesh->UpdateFullAnimWeightBodiesFlag();
 }
-
+#endif
 
 /** Enable or Disable AngularPositionDrive */
 void UPhysicsAssetInstance::SetAllMotorsAngularPositionDrive(UBOOL bEnableSwingDrive, UBOOL bEnableTwistDrive, USkeletalMeshComponent* SkelMeshComp, UBOOL bSkipFullAnimWeightBodies)
@@ -3034,6 +3048,48 @@ URB_ConstraintInstance* UPhysicsAssetInstance::FindConstraintInstance(FName ConN
 
 
 #if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(URB_BodyInstance) == 0x90);
+static_assert(offsetof(URB_BodyInstance, BodyData) == 0x60);
+static_assert(offsetof(URB_BodyInstance, BoneSpring) == 0x64);
+static_assert(offsetof(URB_BodyInstance, BoneSpringKinActor) == 0x68);
+static_assert(offsetof(URB_BodyInstance, OverextensionThreshold) == 0x80);
+static_assert(offsetof(URB_BodyInstance, PhysMaterialOverride) == 0x8c);
+
+namespace
+{
+const Native* FindRB_BodyInstanceNative(const TCHAR* Name)
+{
+	static const struct { const TCHAR* Name; Native Callback; } Bindings[] = {
+		{ TEXT("intURB_BodyInstanceexecEnableCollisionResponse"), static_cast<Native>(&URB_BodyInstance::execEnableCollisionResponse) },
+		{ TEXT("intURB_BodyInstanceexecSetPhysMaterialOverride"), static_cast<Native>(&URB_BodyInstance::execSetPhysMaterialOverride) },
+		{ TEXT("intURB_BodyInstanceexecSetBlockRigidBody"), static_cast<Native>(&URB_BodyInstance::execSetBlockRigidBody) },
+		{ TEXT("intURB_BodyInstanceexecSetBoneSpringTarget"), static_cast<Native>(&URB_BodyInstance::execSetBoneSpringTarget) },
+		{ TEXT("intURB_BodyInstanceexecSetBoneSpringParams"), static_cast<Native>(&URB_BodyInstance::execSetBoneSpringParams) },
+		{ TEXT("intURB_BodyInstanceexecEnableBoneSpring"), static_cast<Native>(&URB_BodyInstance::execEnableBoneSpring) },
+		{ TEXT("intURB_BodyInstanceexecGetUnrealWorldAngularVelocity"), static_cast<Native>(&URB_BodyInstance::execGetUnrealWorldAngularVelocity) },
+		{ TEXT("intURB_BodyInstanceexecGetUnrealWorldVelocity"), static_cast<Native>(&URB_BodyInstance::execGetUnrealWorldVelocity) },
+		{ TEXT("intURB_BodyInstanceexecGetUnrealWorldTM"), static_cast<Native>(&URB_BodyInstance::execGetUnrealWorldTM) },
+		{ TEXT("intURB_BodyInstanceexecIsValidBodyInstance"), static_cast<Native>(&URB_BodyInstance::execIsValidBodyInstance) },
+		{ TEXT("intURB_BodyInstanceexecIsFixed"), static_cast<Native>(&URB_BodyInstance::execIsFixed) },
+		{ TEXT("intURB_BodyInstanceexecSetFixed"), static_cast<Native>(&URB_BodyInstance::execSetFixed) },
+	};
+	for (const auto& Binding : Bindings)
+	{
+		if (appStrcmp(Name, Binding.Name) == 0)
+		{
+			return &Binding.Callback;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailRB_BodyInstanceRegistrant(INT& Lookup)
+{
+	URB_BodyInstance::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindRB_BodyInstanceNative);
+}
+
 static_assert(sizeof(UPhysicsAssetInstance) == 0xb0);
 static_assert(offsetof(UPhysicsAssetInstance, Bodies) == 0x44);
 static_assert(offsetof(UPhysicsAssetInstance, Constraints) == 0x50);

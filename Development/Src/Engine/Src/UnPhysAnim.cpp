@@ -214,7 +214,11 @@ void USkeletalMeshComponent::BlendPhysicsBones( TArray<BYTE>& RequiredBones, FLO
 				FBoneAtom ParentWorldTM;
 
 				// if we wan't 'full weight' we just find 
+#if UE3_RETAIL_NATIVE_LOOKUP
+				if (bEnableFullAnimWeightBodies && bs->bAlwaysFullAnimWeight)
+#else
 				if(bEnableFullAnimWeightBodies && (bs->bAlwaysFullAnimWeight || bi->bInstanceAlwaysFullAnimWeight))
+#endif
 				{
 					if(BoneIndex == 0)
 					{

@@ -6674,6 +6674,60 @@ INT UInterpTrackToggle::AddKeyframe(FLOAT Time, UInterpTrackInst* TrInst, EInter
 
 void UInterpTrackToggle::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst, UBOOL bJump)
 {
+#if UE3_RETAIL_TD
+	AActor* Actor = TrInst->GetGroupActor();
+	if (Actor == NULL || Actor->bDeleteMe)
+	{
+		return;
+	}
+
+	UInterpTrackInstToggle* ToggleInst = CastChecked<UInterpTrackInstToggle>(TrInst);
+	if (NewPosition > ToggleInst->LastUpdatePosition && !bJump)
+	{
+		AEmitter* Emitter = Cast<AEmitter>(Actor);
+		ALensFlareSource* Flare = Cast<ALensFlareSource>(Actor);
+		ALight* Light = Cast<ALight>(Actor);
+		if (Emitter || (Flare && Flare->LensFlareComp) || (Light && Light->IsToggleable()))
+		{
+			for (INT Index = ToggleTrack.Num() - 1; Index >= 0; --Index)
+			{
+				const FToggleTrackKey& Key = ToggleTrack(Index);
+				if (!(NewPosition > Key.Time))
+				{
+					continue;
+				}
+
+				const UBOOL bActive = Key.ToggleAction == ETTA_On;
+				if (Emitter)
+				{
+					UParticleSystemComponent* Particles = Emitter->ParticleSystemComponent;
+					if (!bActivateWithJustAttachedFlag)
+					{
+						Particles->SetActive(bActive, FALSE);
+					}
+					else if (bActive)
+					{
+						Particles->ActivateSystem(FALSE);
+					}
+					else
+					{
+						Particles->DeactivateSystem();
+					}
+				}
+				else if (Flare && Flare->LensFlareComp)
+				{
+					Flare->LensFlareComp->SetIsActive(bActive);
+				}
+				else
+				{
+					Light->LightComponent->SetEnabled(bActive);
+				}
+				break;
+			}
+		}
+	}
+	ToggleInst->LastUpdatePosition = NewPosition;
+#else
 	AActor* Actor = TrInst->GetGroupActor();
 	if (Actor == NULL)
 	{
@@ -6957,6 +7011,7 @@ void UInterpTrackToggle::UpdateTrack(FLOAT NewPosition, UInterpTrackInst* TrInst
 	}
 
 	ToggleInst->LastUpdatePosition = NewPosition;
+#endif
 }
 
 /** 

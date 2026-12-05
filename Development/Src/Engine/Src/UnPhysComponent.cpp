@@ -2235,7 +2235,11 @@ void USkeletalMeshComponent::UpdateFullAnimWeightBodiesFlag()
 
 				if(bi->IsValidBodyInstance())
 				{
-					if ( bs->bAlwaysFullAnimWeight || bi->bInstanceAlwaysFullAnimWeight ) 
+#if UE3_RETAIL_NATIVE_LOOKUP
+					if (bs->bAlwaysFullAnimWeight)
+#else
+					if ( bs->bAlwaysFullAnimWeight || bi->bInstanceAlwaysFullAnimWeight )
+#endif
 					{
 						// set it
 						bEnableFullAnimWeightBodies = TRUE;

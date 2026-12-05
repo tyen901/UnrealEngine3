@@ -1274,7 +1274,9 @@ public:
     FLOAT GetTotalMassBelowBone(FName InBoneName,class UPhysicsAsset* InAsset,class USkeletalMesh* InSkelMesh);
     void SetAllBodiesFixed(UBOOL bNewFixed);
     void SetNamedBodiesFixed(UBOOL bNewFixed,const TArray<FName>& BoneNames,class USkeletalMeshComponent* SkelMesh,UBOOL bSetOtherBodiesToComplement=FALSE,UBOOL bSkipFullAnimWeightBodies=FALSE);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     void ForceAllBodiesBelowUnfixed(const FName& InBoneName,class UPhysicsAsset* InAsset,class USkeletalMeshComponent* InSkelMesh,UBOOL InbInstanceAlwaysFullAnimWeight);
+#endif
     void SetAllMotorsAngularPositionDrive(UBOOL bEnableSwingDrive,UBOOL bEnableTwistDrive,class USkeletalMeshComponent* SkelMesh=NULL,UBOOL bSkipFullAnimWeightBodies=FALSE);
     void SetAllMotorsAngularVelocityDrive(UBOOL bEnableSwingDrive,UBOOL bEnableTwistDrive,class USkeletalMeshComponent* SkelMeshComp,UBOOL bSkipFullAnimWeightBodies=FALSE);
     void SetAllMotorsAngularDriveParams(FLOAT InSpring,FLOAT InDamping,FLOAT InForceLimit,class USkeletalMeshComponent* SkelMesh=NULL,UBOOL bSkipFullAnimWeightBodies=FALSE);
@@ -1344,6 +1346,7 @@ public:
         this->SetNamedBodiesFixed(bNewFixed,BoneNames,SkelMesh,bSetOtherBodiesToComplement,bSkipFullAnimWeightBodies);
 #endif
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execForceAllBodiesBelowUnfixed)
     {
         P_GET_NAME_REF(InBoneName);
@@ -1353,6 +1356,7 @@ public:
         P_FINISH;
         this->ForceAllBodiesBelowUnfixed(InBoneName,InAsset,InSkelMesh,InbInstanceAlwaysFullAnimWeight);
     }
+#endif
     DECLARE_FUNCTION(execSetAllMotorsAngularPositionDrive)
     {
         P_GET_UBOOL(bEnableSwingDrive);
@@ -1493,6 +1497,21 @@ public:
     NO_DEFAULT_CONSTRUCTOR(UPhysicsLODVerticalEmitter)
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+struct FRetailPhysicsScriptMatrix
+{
+    FLOAT M[4][4];
+};
+
+struct FRetailPhysicsScriptQuaternion
+{
+    FLOAT X, Y, Z, W;
+};
+
+static_assert(sizeof(FRetailPhysicsScriptMatrix) == sizeof(FMatrix));
+static_assert(sizeof(FRetailPhysicsScriptQuaternion) == sizeof(FQuat));
+#endif
+
 class URB_BodyInstance : public UObject
 {
 public:
@@ -1508,15 +1527,19 @@ public:
     BITFIELD bEnableBoneSpringLinear:1;
     BITFIELD bEnableBoneSpringAngular:1;
     BITFIELD bDisableOnOverextension:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bNotifyOwnerOnOverextension:1;
+#endif
     BITFIELD bTeleportOnOverextension:1;
     BITFIELD bUseKinActorForBoneSpring:1;
     BITFIELD bMakeSpringToBaseCollisionComponent:1;
     BITFIELD bOnlyCollideWithPawns:1;
     BITFIELD bEnableCollisionResponse:1;
     BITFIELD bPushBody:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bForceUnfixed:1;
     BITFIELD bInstanceAlwaysFullAnimWeight:1;
+#endif
     FLOAT BoneLinearSpring;
     FLOAT BoneLinearDamping;
     FLOAT BoneAngularSpring;
@@ -1525,9 +1548,11 @@ public:
     FLOAT CustomGravityFactor;
     FLOAT LastEffectPlayedTime;
     class UPhysicalMaterial* PhysMaterialOverride;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT ContactReportForceThreshold;
     FLOAT InstanceMassScale;
     FLOAT InstanceDampingScale;
+#endif
     //## END PROPS RB_BodyInstance
 
     FLOAT GetBodyMass();
@@ -1545,14 +1570,20 @@ public:
     void SetBlockRigidBody(UBOOL bNewBlockRigidBody);
     void SetPhysMaterialOverride(class UPhysicalMaterial* NewPhysMaterial);
     void EnableCollisionResponse(UBOOL bEnableResponse);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     void SetContactReportForceThreshold(FLOAT Threshold);
+#endif
     void UpdateMassProperties(class URB_BodySetup* Setup);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     void UpdateDampingProperties();
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execGetBodyMass)
     {
         P_FINISH;
         *(FLOAT*)Result=this->GetBodyMass();
     }
+#endif
     DECLARE_FUNCTION(execSetFixed)
     {
         P_GET_UBOOL(bNewFixed);
@@ -1569,15 +1600,22 @@ public:
         P_FINISH;
         *(UBOOL*)Result=this->IsValidBodyInstance();
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execGetPhysicsAssetInstance)
     {
         P_FINISH;
         *(class UPhysicsAssetInstance**)Result=this->GetPhysicsAssetInstance();
     }
+#endif
     DECLARE_FUNCTION(execGetUnrealWorldTM)
     {
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        const FMatrix WorldTransform = GetUnrealWorldTM();
+        appMemcpy(Result, &WorldTransform, sizeof(WorldTransform));
+#else
         *(FMatrix*)Result=this->GetUnrealWorldTM();
+#endif
     }
     DECLARE_FUNCTION(execGetUnrealWorldVelocity)
     {
@@ -1589,19 +1627,31 @@ public:
         P_FINISH;
         *(FVector*)Result=this->GetUnrealWorldAngularVelocity();
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execGetUnrealWorldVelocityAtPoint)
     {
         P_GET_STRUCT(FVector,Point);
         P_FINISH;
         *(FVector*)Result=this->GetUnrealWorldVelocityAtPoint(Point);
     }
+#endif
     DECLARE_FUNCTION(execEnableBoneSpring)
     {
         P_GET_UBOOL(bInEnableLinear);
         P_GET_UBOOL(bInEnableAngular);
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_GET_STRUCT_REF(FRetailPhysicsScriptMatrix,InBoneTarget);
+#else
         P_GET_STRUCT_REF(FMatrix,InBoneTarget);
+#endif
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        FMatrix BoneTarget;
+        appMemcpy(&BoneTarget, &InBoneTarget, sizeof(BoneTarget));
+        this->EnableBoneSpring(bInEnableLinear,bInEnableAngular,BoneTarget);
+#else
         this->EnableBoneSpring(bInEnableLinear,bInEnableAngular,InBoneTarget);
+#endif
     }
     DECLARE_FUNCTION(execSetBoneSpringParams)
     {
@@ -1614,10 +1664,20 @@ public:
     }
     DECLARE_FUNCTION(execSetBoneSpringTarget)
     {
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_GET_STRUCT_REF(FRetailPhysicsScriptMatrix,InBoneTarget);
+#else
         P_GET_STRUCT_REF(FMatrix,InBoneTarget);
+#endif
         P_GET_UBOOL(bTeleport);
         P_FINISH;
+#if UE3_RETAIL_NATIVE_LOOKUP
+        FMatrix BoneTarget;
+        appMemcpy(&BoneTarget, &InBoneTarget, sizeof(BoneTarget));
+        this->SetBoneSpringTarget(BoneTarget,bTeleport);
+#else
         this->SetBoneSpringTarget(InBoneTarget,bTeleport);
+#endif
     }
     DECLARE_FUNCTION(execSetBlockRigidBody)
     {
@@ -1637,6 +1697,7 @@ public:
         P_FINISH;
         this->EnableCollisionResponse(bEnableResponse);
     }
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execSetContactReportForceThreshold)
     {
         P_GET_FLOAT(Threshold);
@@ -1654,6 +1715,7 @@ public:
         P_FINISH;
         this->UpdateDampingProperties();
     }
+#endif
     DECLARE_CLASS(URB_BodyInstance,UObject,0,Engine)
 	// Object interface
 	virtual void FinishDestroy();
@@ -1711,7 +1773,11 @@ public:
     FLOAT LinearDriveSpring;
     FLOAT LinearDriveDamping;
     FLOAT LinearDriveForceLimit;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    FRetailPhysicsScriptQuaternion AngularPositionTarget;
+#else
     FQuat AngularPositionTarget;
+#endif
     FVector AngularVelocityTarget;
     FLOAT AngularDriveSpring;
     FLOAT AngularDriveDamping;
@@ -1748,11 +1814,13 @@ public:
         this->InitConstraint(PrimComp1,PrimComp2,Setup,Scale,InOwner,InPrimComp,bMakeKinForBody1);
     }
     DECLARE_FUNCTION(execTermConstraint);
+#if !UE3_RETAIL_NATIVE_LOOKUP
     DECLARE_FUNCTION(execGetPhysicsAssetInstance)
     {
         P_FINISH;
         *(class UPhysicsAssetInstance**)Result=this->GetPhysicsAssetInstance();
     }
+#endif
     DECLARE_FUNCTION(execGetConstraintLocation)
     {
         P_FINISH;
@@ -1810,9 +1878,15 @@ public:
     }
     DECLARE_FUNCTION(execSetAngularPositionTarget)
     {
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_GET_STRUCT_REF(FRetailPhysicsScriptQuaternion,InPosTarget);
+        P_FINISH;
+        SetAngularPositionTarget(FQuat(InPosTarget.X, InPosTarget.Y, InPosTarget.Z, InPosTarget.W));
+#else
         P_GET_STRUCT_REF(FQuat,InPosTarget);
         P_FINISH;
         this->SetAngularPositionTarget(InPosTarget);
+#endif
     }
     DECLARE_FUNCTION(execSetAngularVelocityTarget)
     {
@@ -1845,9 +1919,18 @@ public:
     }
     DECLARE_FUNCTION(execMoveKinActorTransform)
     {
+#if UE3_RETAIL_NATIVE_LOOKUP
+        P_GET_STRUCT_REF(FRetailPhysicsScriptMatrix,NewTM);
+        P_FINISH;
+        FMatrix Transform;
+        appMemcpy(&Transform, &NewTM, sizeof(Transform));
+        MoveKinActorTransform(Transform);
+        appMemcpy(&NewTM, &Transform, sizeof(Transform));
+#else
         P_GET_STRUCT_REF(FMatrix,NewTM);
         P_FINISH;
         this->MoveKinActorTransform(NewTM);
+#endif
     }
     DECLARE_CLASS(URB_ConstraintInstance,UObject,0,Engine)
 	// Object interface
@@ -2321,7 +2404,9 @@ FNativeFunctionLookup GEngineUPhysicsAssetInstanceNatives[] =
 	MAP_NATIVE(UPhysicsAssetInstance, execSetAllMotorsAngularDriveParams)
 	MAP_NATIVE(UPhysicsAssetInstance, execSetAllMotorsAngularVelocityDrive)
 	MAP_NATIVE(UPhysicsAssetInstance, execSetAllMotorsAngularPositionDrive)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(UPhysicsAssetInstance, execForceAllBodiesBelowUnfixed)
+#endif
 	MAP_NATIVE(UPhysicsAssetInstance, execSetNamedBodiesFixed)
 	MAP_NATIVE(UPhysicsAssetInstance, execSetAllBodiesFixed)
 	MAP_NATIVE(UPhysicsAssetInstance, execGetTotalMassBelowBone)
@@ -2332,24 +2417,36 @@ FNativeFunctionLookup GEngineUPhysicsAssetInstanceNatives[] =
 
 FNativeFunctionLookup GEngineURB_BodyInstanceNatives[] = 
 { 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execUpdateDampingProperties)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execUpdateMassProperties)
+#endif
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execSetContactReportForceThreshold)
+#endif
 	MAP_NATIVE(URB_BodyInstance, execEnableCollisionResponse)
 	MAP_NATIVE(URB_BodyInstance, execSetPhysMaterialOverride)
 	MAP_NATIVE(URB_BodyInstance, execSetBlockRigidBody)
 	MAP_NATIVE(URB_BodyInstance, execSetBoneSpringTarget)
 	MAP_NATIVE(URB_BodyInstance, execSetBoneSpringParams)
 	MAP_NATIVE(URB_BodyInstance, execEnableBoneSpring)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execGetUnrealWorldVelocityAtPoint)
+#endif
 	MAP_NATIVE(URB_BodyInstance, execGetUnrealWorldAngularVelocity)
 	MAP_NATIVE(URB_BodyInstance, execGetUnrealWorldVelocity)
 	MAP_NATIVE(URB_BodyInstance, execGetUnrealWorldTM)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execGetPhysicsAssetInstance)
+#endif
 	MAP_NATIVE(URB_BodyInstance, execIsValidBodyInstance)
 	MAP_NATIVE(URB_BodyInstance, execIsFixed)
 	MAP_NATIVE(URB_BodyInstance, execSetFixed)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_BodyInstance, execGetBodyMass)
+#endif
 	{NULL, NULL}
 };
 
@@ -2369,7 +2466,9 @@ FNativeFunctionLookup GEngineURB_ConstraintInstanceNatives[] =
 	MAP_NATIVE(URB_ConstraintInstance, execSetLinearVelocityDrive)
 	MAP_NATIVE(URB_ConstraintInstance, execSetLinearPositionDrive)
 	MAP_NATIVE(URB_ConstraintInstance, execGetConstraintLocation)
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	MAP_NATIVE(URB_ConstraintInstance, execGetPhysicsAssetInstance)
+#endif
 	MAP_NATIVE(URB_ConstraintInstance, execTermConstraint)
 	MAP_NATIVE(URB_ConstraintInstance, execInitConstraint)
 	{NULL, NULL}
@@ -2454,7 +2553,11 @@ VERIFY_CLASS_SIZE_NODIE(UPhysicsAssetInstance)
 VERIFY_CLASS_OFFSET_NODIE(UPhysicsLODVerticalEmitter,PhysicsLODVerticalEmitter,ParticlePercentage)
 VERIFY_CLASS_SIZE_NODIE(UPhysicsLODVerticalEmitter)
 VERIFY_CLASS_OFFSET_NODIE(URB_BodyInstance,RB_BodyInstance,OwnerComponent)
+#if UE3_RETAIL_NATIVE_LOOKUP
+VERIFY_CLASS_OFFSET_NODIE(URB_BodyInstance,RB_BodyInstance,PhysMaterialOverride)
+#else
 VERIFY_CLASS_OFFSET_NODIE(URB_BodyInstance,RB_BodyInstance,InstanceDampingScale)
+#endif
 VERIFY_CLASS_SIZE_NODIE(URB_BodyInstance)
 VERIFY_CLASS_OFFSET_NODIE(URB_ConstraintInstance,RB_ConstraintInstance,Owner)
 VERIFY_CLASS_OFFSET_NODIE(URB_ConstraintInstance,RB_ConstraintInstance,DummyKinActor)
