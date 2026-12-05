@@ -7,6 +7,14 @@
 
 #if UE3_RETAIL_TD
 IMPLEMENT_CLASS(UUIButton)
+IMPLEMENT_CLASS(UUINumericEditBoxButton)
+
+static_assert(sizeof(UUINumericEditBoxButton) == 0x3f0);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUINumericEditBoxButton() { return UUINumericEditBoxButton::StaticClass(); }
+}
 IMPLEMENT_CLASS(UUILabelButton)
 IMPLEMENT_CLASS(UUITabButton)
 

@@ -1,7 +1,9 @@
 #pragma once
 
 class wxWindow;
+class wxMenu;
 class UAnimTree;
+class UParticleSystem;
 class UFont;
 class UMorphTargetSet;
 class UPhysicsAsset;
@@ -10,6 +12,8 @@ class UStaticMesh;
 
 namespace UE3::RetailUnrealEd
 {
+wxMenu* CreateAssetEditorMenu(const TCHAR* Label);
+void OpenParticleSystemEditor(UParticleSystem* ParticleSystem);
 void OpenAnimTreeEditor(wxWindow* Parent, UAnimTree* Tree);
 void OpenFontEditor(UFont* Font);
 void OpenMorphTargetEditor(wxWindow* Parent, UMorphTargetSet* MorphSet);

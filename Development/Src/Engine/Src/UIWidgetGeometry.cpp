@@ -706,7 +706,7 @@ void UUIScreenObject::NotifyPositionChanged()
 
 UBOOL UUIObject::SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace)
 {
-	if (SourceFace >= UIFACE_MAX || Target == this)
+	if (!CanChangeDocking() || SourceFace >= UIFACE_MAX || Target == this)
 	{
 		return FALSE;
 	}
@@ -739,7 +739,7 @@ FLOAT UUIObject::GetDockPaddingPixels(EUIWidgetFace SourceFace)
 UBOOL UUIObject::SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,
 	UBOOL bModifyPaddingScaleType)
 {
-	if (SourceFace >= UIFACE_MAX || InputType >= UIPADDINGEVAL_MAX || !DockTargets.OwnerWidget)
+	if (!CanChangeDocking() || SourceFace >= UIFACE_MAX || InputType >= UIPADDINGEVAL_MAX || !DockTargets.OwnerWidget)
 	{
 		return FALSE;
 	}

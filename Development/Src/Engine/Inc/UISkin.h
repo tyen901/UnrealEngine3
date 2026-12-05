@@ -35,6 +35,7 @@ public:
 	UUIStyle* FindStyle(FName StyleTag) const;
 	void Initialize();
 	virtual UBOOL AddStyle(UUIStyle* Style);
+	virtual UBOOL RemoveStyle(UUIStyle* Style);
 	UBOOL AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor);
 	void GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const;
 	UUITexture* GetCursorResource(FName CursorName) const;
@@ -74,6 +75,7 @@ public:
 	static const TCHAR* StaticConfigName() { return TEXT("Engine"); }
 
 protected:
+	void RemoveStyleOverride(UUIStyle* Style, UUIStyle* ParentStyle);
 	virtual void CollectSkinMaps(TMap<FGuid,UUIStyle*>& OutStylesByID,
 		TMap<FName,UUIStyle*>& OutStylesByTag, TMap<FName,USoundCue*>& OutSoundCues,
 		TLookupMap<FString>& OutStyleGroups) const;

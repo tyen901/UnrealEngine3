@@ -5247,3 +5247,12 @@ UBOOL WxCascade::PromptForCancellingSoloingMode(FString& InOperationDesc)
 //
 // UCascadeOptions
 // 
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+#include "RetailAssetEditorLaunch.h"
+
+void UE3::RetailUnrealEd::OpenParticleSystemEditor(UParticleSystem* ParticleSystem)
+{
+	(new WxCascade(GApp->EditorFrame, wxID_ANY, ParticleSystem))->Show(TRUE);
+}
+#endif

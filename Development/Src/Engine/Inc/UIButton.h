@@ -24,6 +24,12 @@ protected:
 	void InitializeWidgetComponents() override;
 };
 
+class UUINumericEditBoxButton : public UUIButton
+{
+public:
+	DECLARE_CLASS(UUINumericEditBoxButton, UUIButton, CLASS_HasComponents | CLASS_HasInstancedProps, Engine)
+};
+
 class UUILabelButton : public UUIButton, public IUIDataStorePublisher
 {
 public:

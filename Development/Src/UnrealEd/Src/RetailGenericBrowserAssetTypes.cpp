@@ -55,6 +55,14 @@ wxMenu* CreateObjectMenu(EBrowserMenuId PrimaryCommand, const TCHAR* CommandLabe
 }
 }
 
+wxMenu* UE3::RetailUnrealEd::CreateAssetEditorMenu(const TCHAR* Label)
+{
+	wxMenu* Menu = new wxMenu;
+	Menu->Append(BrowserEditor, Label);
+	AddObjectCommands(*Menu);
+	return Menu;
+}
+
 #define IMPLEMENT_ASSET_BROWSER(Name) \
 	IMPLEMENT_CLASS(UGenericBrowserType_##Name); \
 	static_assert(sizeof(UGenericBrowserType_##Name) == 0x58); \

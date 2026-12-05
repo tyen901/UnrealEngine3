@@ -204,6 +204,7 @@ public:
 	virtual void UpdateWidgetPrimitives(FSceneInterface*) {}
 	virtual void TickAnimations(FLOAT DeltaTime);
 	virtual void NotifyValueChanged(INT PlayerIndex, INT NotifyFlags = 0);
+	virtual UBOOL CanChangeDocking() const { return TRUE; }
 	virtual UBOOL SetDockTarget(EUIWidgetFace SourceFace, UUIScreenObject* Target, EUIWidgetFace TargetFace);
 	FLOAT GetDockPaddingPixels(EUIWidgetFace SourceFace);
 	virtual UBOOL SetDockPadding(EUIWidgetFace SourceFace, FLOAT Value, EUIDockPaddingEvalType InputType,

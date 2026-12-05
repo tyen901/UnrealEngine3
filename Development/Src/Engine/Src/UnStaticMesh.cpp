@@ -1475,6 +1475,49 @@ void AStaticMeshActor::EditorApplyScale(const FVector& DeltaScale, const FMatrix
 	}
 	GCallbackEvent->Send(CALLBACK_UpdateUI);
 }
+
+void AStaticMeshCollectionActor::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+
+	if (HasAnyFlags(RF_ClassDefaultObject) || !Ar.GetLinker() ||
+		(!Ar.IsLoading() && !Ar.IsSaving()))
+	{
+		return;
+	}
+
+	FMatrix UnusedTransform = FMatrix::Identity;
+	for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
+	{
+		UStaticMeshComponent* Component = StaticMeshComponents(Index);
+		Ar << (Component ? Component->CachedParentToWorld : UnusedTransform);
+	}
+
+	if (Ar.IsLoading())
+	{
+		Components.Empty(StaticMeshComponents.Num());
+		for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
+		{
+			Components.AddItem(StaticMeshComponents(Index));
+		}
+		StaticMeshComponents.Empty();
+	}
+}
+
+void AStaticMeshCollectionActor::UpdateComponentsInternal(UBOOL bCollisionUpdate)
+{
+	const FMatrix ActorToWorld = LocalToWorld();
+	for (INT Index = 0; Index < Components.Num(); ++Index)
+	{
+		if (UActorComponent* Component = Components(Index))
+		{
+			const UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(Component);
+			Component->UpdateComponent(GWorld->Scene, this,
+				MeshComponent ? MeshComponent->CachedParentToWorld : ActorToWorld);
+		}
+	}
+}
+
 #else
 /** 
  * Returns detailed info to populate listview columns
@@ -3960,52 +4003,5 @@ UBOOL AStaticMeshCollectionActor::ForceReturnComponent(UPrimitiveComponent* Test
 }
 
 // EOF
-
-
-
-
-#else
-
-void AStaticMeshCollectionActor::Serialize(FArchive& Ar)
-{
-	Super::Serialize(Ar);
-
-	if (HasAnyFlags(RF_ClassDefaultObject) || !Ar.GetLinker() ||
-		(!Ar.IsLoading() && !Ar.IsSaving()))
-	{
-		return;
-	}
-
-	FMatrix UnusedTransform = FMatrix::Identity;
-	for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
-	{
-		UStaticMeshComponent* Component = StaticMeshComponents(Index);
-		Ar << (Component ? Component->CachedParentToWorld : UnusedTransform);
-	}
-
-	if (Ar.IsLoading())
-	{
-		Components.Empty(StaticMeshComponents.Num());
-		for (INT Index = 0; Index < StaticMeshComponents.Num(); ++Index)
-		{
-			Components.AddItem(StaticMeshComponents(Index));
-		}
-		StaticMeshComponents.Empty();
-	}
-}
-
-void AStaticMeshCollectionActor::UpdateComponentsInternal(UBOOL bCollisionUpdate)
-{
-	const FMatrix ActorToWorld = LocalToWorld();
-	for (INT Index = 0; Index < Components.Num(); ++Index)
-	{
-		if (UActorComponent* Component = Components(Index))
-		{
-			const UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(Component);
-			Component->UpdateComponent(GWorld->Scene, this,
-				MeshComponent ? MeshComponent->CachedParentToWorld : ActorToWorld);
-		}
-	}
-}
 
 #endif

@@ -48,6 +48,9 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 	FUITitleRegions TitleRegions;
 	FPointer DlgUIDataStoreBrowser;
 
+	UBOOL OpenScene(class UUIScene* Scene);
+	void CloseScene(class UUIScene* Scene);
+	void Initialize();
 	UDataStoreClient* GetDataStoreClient() const { return DataStoreManager; }
 	void GetSupportedUIStates(TArray<FUIStateResourceInfo>& OutSupportedStates, UClass* WidgetClass);
 	DECLARE_FUNCTION(execGetSupportedUIStates);
@@ -57,3 +60,8 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 };
 
 #pragma pack(pop)
+
+namespace UE3::RetailUnrealEd
+{
+UUISceneManager* GetUISceneManager();
+}

@@ -125,6 +125,41 @@ UBOOL UUISkin::AddStyle(UUIStyle* Style)
 	return TRUE;
 }
 
+void UUISkin::RemoveStyleOverride(UUIStyle* Style, UUIStyle* ParentStyle)
+{
+	Styles.RemoveItem(Style);
+	StyleLookupTable.Remove(Style->StyleID);
+	StyleNameMap.Remove(Style->StyleTag);
+	if (ParentStyle)
+	{
+		StyleLookupTable.Set(ParentStyle->StyleID, ParentStyle);
+		StyleNameMap.Set(ParentStyle->StyleTag, ParentStyle);
+	}
+}
+
+UBOOL UUISkin::RemoveStyle(UUIStyle* Style)
+{
+	if (!Style || Style->GetOuter() != this)
+	{
+		return FALSE;
+	}
+
+	static const FName DefaultImageStyle(TEXT("DefaultImageStyle"));
+	static const FName DefaultTextStyle(TEXT("DefaultTextStyle"));
+	static const FName DefaultComboStyle(TEXT("DefaultComboStyle"));
+	const FName Tag = Style->StyleTag;
+	const UUISkin* Parent = Cast<UUISkin>(GetArchetype());
+	if (!Parent || Tag == DefaultImageStyle || Tag == DefaultTextStyle || Tag == DefaultComboStyle)
+	{
+		return FALSE;
+	}
+
+	Modify(FALSE);
+	RemoveStyleOverride(Style, Parent->FindStyle(Tag));
+	SortStyleMaps();
+	return TRUE;
+}
+
 UBOOL UUISkin::AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor)
 {
 	if (CursorName == NAME_None || !Cursor.Cursor || Cursor.CursorStyle == NAME_None)

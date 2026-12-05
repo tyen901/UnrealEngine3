@@ -204,6 +204,17 @@ void InitializeRetailUISceneManagerRegistrant(INT& Lookup)
 
 namespace UE3::RetailUnrealEd
 {
+UUISceneManager* GetUISceneManager()
+{
+	UBrowserManager* Browser = GUnrealEd->GetBrowserManager();
+	if (Browser->UISceneManager == NULL)
+	{
+		Browser->UISceneManager = ConstructObject<UUISceneManager>(UUISceneManager::StaticClass());
+		Browser->UISceneManager->Initialize();
+	}
+	return Browser->UISceneManager;
+}
+
 UDataStoreClient* GetBrowserDataStoreClient()
 {
 	UBrowserManager* Browser = GUnrealEd ? GUnrealEd->GetBrowserManager() : NULL;

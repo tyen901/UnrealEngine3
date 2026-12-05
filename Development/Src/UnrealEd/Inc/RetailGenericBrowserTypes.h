@@ -54,6 +54,20 @@ class UGenericBrowserType : public UObject
 	virtual void NotifyPostDeleteObject(UObject*, UBOOL) {}
 };
 
+class UUISceneManager;
+
+class UGenericBrowserType_UIScene : public UGenericBrowserType
+{
+	DECLARE_CLASS(UGenericBrowserType_UIScene,UGenericBrowserType,0,UnrealEd)
+	void Init() override;
+	UBOOL ShowObjectEditor(UObject* Object) override;
+	UBOOL IsSavePackageAllowed(UPackage* Package, TArray<UObject*>& Objects) override;
+	UBOOL NotifyPreDeleteObject(UObject* Object) override;
+
+protected:
+	UUISceneManager* SceneManager;
+};
+
 class UGenericBrowserType_Custom : public UGenericBrowserType
 {
 	DECLARE_CLASS(UGenericBrowserType_Custom,UGenericBrowserType,0,UnrealEd)

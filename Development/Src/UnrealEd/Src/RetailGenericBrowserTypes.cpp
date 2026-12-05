@@ -2,6 +2,9 @@
 #include "RetailUnrealEdEngine.h"
 #include "Properties.h"
 #include "RetailGenericBrowserTypes.h"
+#include "RetailUISceneManager.h"
+#include "UIObject.h"
+#include "UIScene.h"
 #include "EngineAnimClasses.h"
 #include "EngineMaterialClasses.h"
 #include "EnginePrefabClasses.h"
@@ -28,6 +31,14 @@ IMPLEMENT_BROWSER_TYPE(GenericBrowserType_MorphWeightSequence)
 IMPLEMENT_BROWSER_TYPE(GenericBrowserType_PhysicalMaterial)
 IMPLEMENT_BROWSER_TYPE(GenericBrowserType_Prefab)
 #undef IMPLEMENT_BROWSER_TYPE
+
+IMPLEMENT_CLASS(UGenericBrowserType_UIScene);
+static_assert(sizeof(UGenericBrowserType_UIScene) == 0x5c);
+
+namespace UE3::RetailUnrealEd
+{
+UClass* StaticClassGenericBrowserType_UIScene() { return UGenericBrowserType_UIScene::StaticClass(); }
+}
 
 static_assert(sizeof(FGenericBrowserTypeInfo) == 0x1c);
 static_assert(offsetof(FGenericBrowserTypeInfo, ContextMenu) == 0x10);
@@ -349,3 +360,60 @@ UBOOL UGenericBrowserType_Prefab::ShowObjectEditor(UObject*)
 
 void UGenericBrowserType_SpeedTree::Init() {}
 UBOOL UGenericBrowserType_SpeedTree::ShowObjectEditor(UObject*) { return FALSE; }
+
+void UGenericBrowserType_UIScene::Init()
+{
+	SupportInfo.AddItem(FGenericBrowserTypeInfo(UUIScene::StaticClass(), FColor(30, 170, 200), this));
+	SceneManager = UE3::RetailUnrealEd::GetUISceneManager();
+}
+
+UBOOL UGenericBrowserType_UIScene::ShowObjectEditor(UObject* Object)
+{
+	UUIScene* Scene = Cast<UUIScene>(Object);
+	return Scene != NULL ? SceneManager->OpenScene(Scene) : FALSE;
+}
+
+static void GatherDeprecatedWidgets(UUIScreenObject& Root, TArray<UUIScreenObject*>& Widgets)
+{
+	if (Root.GetClass()->HasAnyClassFlags(CLASS_Deprecated))
+	{
+		Widgets.AddItem(&Root);
+	}
+	for (INT Index = 0; Index < Root.Children.Num(); ++Index)
+	{
+		GatherDeprecatedWidgets(*Root.Children(Index), Widgets);
+	}
+}
+
+UBOOL UGenericBrowserType_UIScene::IsSavePackageAllowed(UPackage* Package, TArray<UObject*>& Objects)
+{
+	TArray<UUIScreenObject*> DeprecatedWidgets;
+	for (INT Index = 0; Index < Objects.Num(); ++Index)
+	{
+		if (UUIScene* Scene = Cast<UUIScene>(Objects(Index)))
+		{
+			GatherDeprecatedWidgets(*Scene, DeprecatedWidgets);
+		}
+	}
+	if (DeprecatedWidgets.Num() == 0)
+	{
+		return TRUE;
+	}
+
+	GWarn->Logf(NAME_Warning, TEXT("Unable to save package '%s' because the following widgets have a deprecated class.  They must be deleted before this package can be saved:"), *Package->GetName());
+	for (INT Index = 0; Index < DeprecatedWidgets.Num(); ++Index)
+	{
+		const UUIScreenObject& Widget = *DeprecatedWidgets(Index);
+		GWarn->Logf(NAME_Warning, TEXT("%s (%s)"), *Widget.GetPathName(), *Widget.GetClass()->GetName());
+	}
+	return FALSE;
+}
+
+UBOOL UGenericBrowserType_UIScene::NotifyPreDeleteObject(UObject* Object)
+{
+	if (UUIScene* Scene = Cast<UUIScene>(Object))
+	{
+		SceneManager->CloseScene(Scene);
+	}
+	return TRUE;
+}
