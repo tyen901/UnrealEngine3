@@ -1,8 +1,11 @@
 #include "EnginePrivate.h"
+#include "EngineUserInterfaceClasses.h"
+#include "EngineUIPrivateClasses.h"
 #include "UIProgressBar.h"
 
 #if UE3_RETAIL_TD
 #include "UIEvent.h"
+#include "UITexture.h"
 #include "UnCoreNative.h"
 
 IMPLEMENT_CLASS(UUIProgressBar)

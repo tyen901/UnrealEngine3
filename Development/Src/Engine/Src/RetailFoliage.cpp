@@ -1,6 +1,6 @@
 #include "EnginePrivate.h"
 #include "EngineMeshClasses.h"
-#include "EngineTerrainClasses.h"
+#include "UnTerrain.h"
 #include "RetailFoliage.h"
 #include "ScenePrivate.h"
 
