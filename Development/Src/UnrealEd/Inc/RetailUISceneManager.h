@@ -48,6 +48,7 @@ class UUISceneManager : public UObject, public FGlobalDataStoreClientManager, pu
 	FUITitleRegions TitleRegions;
 	FPointer DlgUIDataStoreBrowser;
 
+	class UUIScene* CreateScene(class UUIScene* Template, UObject* Outer, FName SceneTag);
 	UBOOL OpenScene(class UUIScene* Scene);
 	void CloseScene(class UUIScene* Scene);
 	void Initialize();
