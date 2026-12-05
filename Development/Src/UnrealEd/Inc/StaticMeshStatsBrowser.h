@@ -13,12 +13,16 @@ enum EPrimitiveStatsBrowserColumns
 	PCSBC_Type				= 0,
 	PCSBC_Name,
 	PCSBC_Count,
+#if !UE3_RETAIL_TD
 	PCSBC_Sections,
+#endif
 	PCSBC_Triangles,
 	PCSBC_InstTriangles,
 	PCSBC_ResourceSize,
+#if !UE3_RETAIL_TD
 	PCSBC_VertexColorMem,
 	PCSBC_InstVertexColorMem,
+#endif
 	PCSBC_LightsLM,
 	PCSBC_LightsOther,
 	PCSBC_LightsTotal,
@@ -26,6 +30,9 @@ enum EPrimitiveStatsBrowserColumns
 	PCSBC_LightMapData,
 	PCSBC_ShadowMapData,
 	PCSBC_LMSMResolution,
+#if UE3_RETAIL_TD
+	PCSBC_Sections,
+#endif
 	PCSBC_RadiusMin,
 	PCSBC_RadiusMax,
 	PCSBC_RadiusAvg,
@@ -41,14 +48,18 @@ class WxPrimitiveStatsBrowser : public WxBrowser
 	DECLARE_DYNAMIC_CLASS(WxPrimitiveStatsBrowser);
 
 protected:
+#if !UE3_RETAIL_TD
 	/** Checkbox for showing only selected objects */
 	wxCheckBox*		ShowOnlySelectedCheck;
+#endif
 	/** List control used for displaying stats. */
-	WxListView*		ListControl;
+	WxListView*		ListControl = NULL;
 	/** Array of column headers, used during CSV export. */
 	TArray<FString> ColumnHeaders;
+#if !UE3_RETAIL_TD
 	/** If TRUE, the list should be updated/refreshed */
 	UBOOL			bShouldUpdateList;
+#endif
 
 public:
 	/**

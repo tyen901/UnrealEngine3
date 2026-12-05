@@ -70,6 +70,7 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	INT GetTimeTillAutosave() const;
 	virtual void ResetAutosaveTimer();
 
+	UUnrealEdOptions* GetUnrealEdOptions();
 	UThumbnailManager* GetThumbnailManager();
 	UBrowserManager* GetBrowserManager();
 };

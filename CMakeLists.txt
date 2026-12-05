@@ -1177,6 +1177,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/RetailLensFlarePreviewComponent.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailThumbnailRenderers.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorOptions.cpp"
+        "${stock_ue3}/UnrealEd/Src/StaticMeshStatsBrowser.cpp"
         "${stock_ue3}/UnrealEd/Src/UILayer.cpp")
     function(ue3_configure_retail_editor_library target)
         target_compile_features(${target} PRIVATE cxx_std_20)

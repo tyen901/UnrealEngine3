@@ -2,7 +2,21 @@
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "RetailUnrealEdEngine.h"
+#include "RetailEditorResourceIds.h"
+#include "Docking.h"
+#include "EngineSpeedTreeClasses.h"
+#include "UnLightMap.h"
+
+namespace
+{
+constexpr INT ID_PRIMITIVESTATSBROWSER_LISTCONTROL = 0x4658;
+}
+#else
 #include "UnrealEd.h"
+#endif
 #include "EngineAnimClasses.h"
 #include "StaticMeshStatsBrowser.h"
 #include "ScopedTransaction.h"
@@ -16,18 +30,30 @@
 /** Whether the stats should be dumped to CSV during the next update. */
 UBOOL GDumpPrimitiveStatsToCSVDuringNextUpdate;
 
+#if UE3_RETAIL_TD
+IMPLEMENT_DYNAMIC_CLASS(WxPrimitiveStatsBrowser, WxBrowser);
+#endif
+
 BEGIN_EVENT_TABLE(WxPrimitiveStatsBrowser,WxBrowser)
 	EVT_SIZE(WxPrimitiveStatsBrowser::OnSize)
     EVT_LIST_COL_CLICK(ID_PRIMITIVESTATSBROWSER_LISTCONTROL, WxPrimitiveStatsBrowser::OnColumnClick)
 	EVT_LIST_COL_RIGHT_CLICK(ID_PRIMITIVESTATSBROWSER_LISTCONTROL, WxPrimitiveStatsBrowser::OnColumnRightClick)
     EVT_LIST_ITEM_ACTIVATED(ID_PRIMITIVESTATSBROWSER_LISTCONTROL, WxPrimitiveStatsBrowser::OnItemActivated)
+#if UE3_RETAIL_TD
+	EVT_MENU(UE3::RetailUnrealEd::IDM_RefreshBrowser, WxPrimitiveStatsBrowser::OnRefresh)
+#else
 	EVT_UPDATE_UI(ID_PRIMITIVESTATSBROWSER_LISTCONTROL, WxPrimitiveStatsBrowser::OnUpdateUI)
 	EVT_CHECKBOX( ID_PRIMITIVESTATSBROWSER_SHOWSELECTEDCHECK, WxPrimitiveStatsBrowser::OnShowSelectedClick )
 	EVT_MENU( IDM_RefreshBrowser, WxPrimitiveStatsBrowser::OnRefresh )
+#endif
 END_EVENT_TABLE()
 
 /** Current sort order (-1 or 1) */
+#if UE3_RETAIL_TD
+INT WxPrimitiveStatsBrowser::CurrentSortOrder[PCSBC_MAX] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+#else
 INT WxPrimitiveStatsBrowser::CurrentSortOrder[PCSBC_MAX] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+#endif
 /** Primary index/ column to sort by */
 INT WxPrimitiveStatsBrowser::PrimarySortIndex = PCSBC_ObjLightCost;
 /** Secondary index/ column to sort by */
@@ -61,13 +87,17 @@ void WxPrimitiveStatsBrowser::Create(INT DockID,const TCHAR* FriendlyName, wxWin
 	// Register for refresh callbacks
 	GCallbackEvent->Register( CALLBACK_RefreshEditor_PrimitiveStatsBrowser, this );
 
-	bShouldUpdateList = FALSE;
-
 	// Add a menu bar
 	MenuBar = new wxMenuBar();
 	// Append the docking menu choices
 	WxBrowser::AddDockingMenu(MenuBar);
 
+#if UE3_RETAIL_TD
+	ListControl = new WxListView(this, ID_PRIMITIVESTATSBROWSER_LISTCONTROL, wxDefaultPosition, wxDefaultSize,
+		wxLC_REPORT | wxLC_HRULES | wxLC_VRULES);
+	{
+#else
+	bShouldUpdateList = FALSE;
 	Panel = new wxPanel( this, ID_PRIMITIVESTATSBROWSER_PANEL );
 	{
 		// Main sizer for aligning everything vertically
@@ -85,15 +115,22 @@ void WxPrimitiveStatsBrowser::Create(INT DockID,const TCHAR* FriendlyName, wxWin
 		ListControl = new WxListView( Panel, ID_PRIMITIVESTATSBROWSER_LISTCONTROL, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_HRULES | wxLC_VRULES );
 
 		// Insert columns.
+#endif
 		InsertColumn( PCSBC_Type,				*LocalizeUnrealEd("PrimitiveStatsBrowser_Type")										);
 		InsertColumn( PCSBC_Name,				*LocalizeUnrealEd("PrimitiveStatsBrowser_Name")										);
 		InsertColumn( PCSBC_Count,				*LocalizeUnrealEd("PrimitiveStatsBrowser_Count"), wxLIST_FORMAT_RIGHT				);
+#if !UE3_RETAIL_TD
 		InsertColumn( PCSBC_Sections,			*LocalizeUnrealEd("PrimitiveStatsBrowser_Sections"), wxLIST_FORMAT_RIGHT			);
+#endif
 		InsertColumn( PCSBC_Triangles,			*LocalizeUnrealEd("PrimitiveStatsBrowser_Triangles"), wxLIST_FORMAT_RIGHT			);
 		InsertColumn( PCSBC_InstTriangles,		*LocalizeUnrealEd("PrimitiveStatsBrowser_InstTriangles"), wxLIST_FORMAT_RIGHT		);
 		InsertColumn( PCSBC_ResourceSize,		*LocalizeUnrealEd("PrimitiveStatsBrowser_ResourceSize"), wxLIST_FORMAT_RIGHT		);
+#if !UE3_RETAIL_TD
 		InsertColumn( PCSBC_VertexColorMem,		*LocalizeUnrealEd("PrimitiveStatsBrowser_VertexColorMem"), wxLIST_FORMAT_RIGHT		);
+#endif
+#if !UE3_RETAIL_TD
 		InsertColumn( PCSBC_InstVertexColorMem, *LocalizeUnrealEd("PrimitiveStatsBrowser_InstVertexColorMem"),wxLIST_FORMAT_RIGHT	);
+#endif
 		InsertColumn( PCSBC_LightsLM,			*LocalizeUnrealEd("PrimitiveStatsBrowser_LightsLM"), wxLIST_FORMAT_RIGHT			);
 		InsertColumn( PCSBC_LightsOther,		*LocalizeUnrealEd("PrimitiveStatsBrowser_LightsOther"), wxLIST_FORMAT_RIGHT			);
 		InsertColumn( PCSBC_LightsTotal,		*LocalizeUnrealEd("PrimitiveStatsBrowser_LightsTotal"), wxLIST_FORMAT_RIGHT			);
@@ -101,17 +138,26 @@ void WxPrimitiveStatsBrowser::Create(INT DockID,const TCHAR* FriendlyName, wxWin
 		InsertColumn( PCSBC_LightMapData,		*LocalizeUnrealEd("PrimitiveStatsBrowser_LightMapData"), wxLIST_FORMAT_RIGHT		);
 		InsertColumn( PCSBC_ShadowMapData,		*LocalizeUnrealEd("PrimitiveStatsBrowser_ShadowMapData"), wxLIST_FORMAT_RIGHT		);
 		InsertColumn( PCSBC_LMSMResolution,		*LocalizeUnrealEd("PrimitiveStatsBrowser_LMSMResolution"), wxLIST_FORMAT_RIGHT		);
+#if UE3_RETAIL_TD
+		InsertColumn(PCSBC_Sections, *LocalizeUnrealEd("PrimitiveStatsBrowser_Sections"), wxLIST_FORMAT_RIGHT);
+#endif
 		InsertColumn( PCSBC_RadiusMin,			*LocalizeUnrealEd("PrimitiveStatsBrowser_RadiusMin"), wxLIST_FORMAT_RIGHT			);
 		InsertColumn( PCSBC_RadiusMax,			*LocalizeUnrealEd("PrimitiveStatsBrowser_RadiusMax"), wxLIST_FORMAT_RIGHT			);
 		InsertColumn( PCSBC_RadiusAvg,			*LocalizeUnrealEd("PrimitiveStatsBrowser_RadiusAvg"), wxLIST_FORMAT_RIGHT			);
 	
+#if UE3_RETAIL_TD
+		ListControl->SetSize(GetClientRect());
+#else
 		MainSizer->Add(ToolsSizer, 0, wxALIGN_CENTER_VERTICAL|wxALL, 2 );
 		MainSizer->Add(ListControl, 1, wxGROW|wxALL, 2 );
 
 		Layout();
+#endif
 	}
+#if !UE3_RETAIL_TD
 	Panel->Fit();
 	Panel->GetSizer()->SetSizeHints(Panel);
+#endif
 }
 
 /**
@@ -235,12 +281,14 @@ struct FPrimitiveStats
 		case PCSBC_RadiusAvg:
 			return (FLOAT) RadiusAvg / Count;
 			break;
+#if !UE3_RETAIL_TD
 		case PCSBC_VertexColorMem:
 			return VertexColorMem / 1024.f;
 			break;
 		case PCSBC_InstVertexColorMem:
 			return InstVertexColorMem / 1024.f;
 			break;
+#endif
 		}
 		return 0; // Can't get here.
 	}
@@ -350,6 +398,9 @@ static UBOOL IsInVisibleLevel( UObject* Object )
  */
 void WxPrimitiveStatsBrowser::Update()
 {
+#if UE3_RETAIL_TD
+	UpdateList(TRUE);
+#else
 	// We don't want hitching/overhead if the user is actively interacting in the editor, so we'll enqueue the update
 	// for idle time
 	if ( GUnrealEd->IsUserInteracting() )
@@ -360,6 +411,7 @@ void WxPrimitiveStatsBrowser::Update()
 	{
 		UpdateList(TRUE);
 	}
+#endif
 }
 
 /**
@@ -429,6 +481,7 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 				UStaticMesh* Mesh = StaticMeshComponent->StaticMesh;
 				Resource = Mesh;
 				
+#if !UE3_RETAIL_TD
 				// Calculate vertex color memory on the actual mesh.
 				if( Mesh )
 				{
@@ -450,6 +503,7 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 						InstVertexColorMem += LODInfo.OverrideVertexColors->GetAllocatedSize();	
 					}
 				}
+#endif
 				// Calculate the number of lightmap and shadow map lights
 				if( !bUsesOnlyUnlitMaterials )
 				{
@@ -493,6 +547,7 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 			{
 				USkeletalMesh* Mesh = SkeletalMeshComponent->SkeletalMesh;
 				Resource = Mesh;
+#if !UE3_RETAIL_TD
 				// Calculate vertex color usage for skeletal meshes
 				if( Mesh )
 				{
@@ -502,6 +557,7 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 						VertexColorMem += LODModel.ColorVertexBuffer.GetVertexDataSize();
 					}
 				}
+#endif
 			}
 			// A terrain component's resource is the terrain actor.
 			else if( TerrainComponent )
@@ -529,20 +585,36 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 			{
 				Resource = DecalComponent;
 
+#if UE3_RETAIL_TD
+				for (INT Index = 0; Index < DecalComponent->StaticReceivers.Num(); ++Index)
+				{
+					const FStaticReceiverData* Receiver = DecalComponent->StaticReceivers(Index);
+					if (Receiver && Receiver->LightMap1D)
+					{
+						LightsLMCount += Receiver->LightMap1D->LightGuids.Num();
+					}
+				}
+#else
 				for (INT i = 0; i < DecalComponent->StaticReceivers.Num(); i++)
 				{
 					LightsSSCount += DecalComponent->StaticReceivers(i)->ShadowMap1D.Num();
 				}
+#endif
 			}
 
 			/// If we should skip the actor. Skip if the actor has no outer or if we are only showing selected actors and the actor isn't selected
-			const UBOOL bShouldSkip = ActorOuter == NULL || (ActorOuter != NULL && ShowOnlySelectedCheck->IsChecked() && ActorOuter->IsSelected() == FALSE );
+#if UE3_RETAIL_TD
+			const UBOOL bAssociated = ActorOuter != NULL || ModelComponent != NULL;
+#else
+			const UBOOL bAssociated = (ActorOuter && (!ShowOnlySelectedCheck->IsChecked() || ActorOuter->IsSelected())) ||
+				(ModelComponent && !ShowOnlySelectedCheck->IsChecked());
+#endif
 			// Dont' care about components without a resource.
 			if(	Resource 
 			// Only list primitives in visible levels
 			&&	IsInVisibleLevel( PrimitiveComponent ) 
 			// Require actor association for selection and to disregard mesh emitter components. The exception being model components.
-			&&	(!bShouldSkip || (ModelComponent && !ShowOnlySelectedCheck->IsChecked() ) )
+			&&	bAssociated
 			// Don't list pending kill components.
 			&&	!PrimitiveComponent->IsPendingKill() )
 			{
@@ -558,7 +630,11 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 					for( INT LightIndex=0; LightIndex<RelevantLights.Num(); LightIndex++ )
 					{
 						const ULightComponent* LightComponent = RelevantLights(LightIndex);
-						if( !LightComponent->IsA(USkyLightComponent::StaticClass()) )
+#if UE3_RETAIL_TD
+						if (LightComponent->IsA(USkyLightComponent::StaticClass()))
+#else
+						if (!LightComponent->IsA(USkyLightComponent::StaticClass()))
+#endif
 						{
 							SkyLightCount++;
 						}
@@ -715,12 +791,19 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 							NewStatsEntry.Sections++;
 							NewStatsEntry.Triangles += SRH->FrondElements(0).GetNumPrimitives();
 						}
-						if( SpeedTreeComponent->bUseLeafCards && SRH->bHasLeafCards )
+#if UE3_RETAIL_TD
+						const UBOOL bUseLeafCards = SpeedTreeComponent->bUseLeaves;
+						const UBOOL bUseLeafMeshes = SpeedTreeComponent->bUseLeaves;
+#else
+						const UBOOL bUseLeafCards = SpeedTreeComponent->bUseLeafCards;
+						const UBOOL bUseLeafMeshes = SpeedTreeComponent->bUseLeafMeshes;
+#endif
+						if( bUseLeafCards && SRH->bHasLeafCards )
 						{
 							NewStatsEntry.Sections++;
 							NewStatsEntry.Triangles += SRH->LeafCardElements(0).GetNumPrimitives();
 						}
-						if( SpeedTreeComponent->bUseLeafMeshes && SRH->bHasLeafMeshes )
+						if( bUseLeafMeshes && SRH->bHasLeafMeshes )
 						{
 							NewStatsEntry.Triangles += SRH->LeafMeshElements(0).GetNumPrimitives();
 							NewStatsEntry.Sections++;
@@ -734,7 +817,7 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 						{
 							const FDecalReceiver& DecalReceiver = DecalComponent->DecalReceivers(ReceiverIdx);
 							// every receiver counts as a section since it will be rendered separately
-							if ( DecalReceiver.RenderData->NumTriangles > 0 )
+							if ( DecalReceiver.RenderData && DecalReceiver.RenderData->NumTriangles > 0 )
 							{
 								NewStatsEntry.Sections++;
 							}
@@ -784,8 +867,12 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 				CombinedStats.RadiusMin			= Min( CombinedStats.RadiusMin, StatsEntry.RadiusMin );
 				CombinedStats.RadiusMax			= Max( CombinedStats.RadiusMax, StatsEntry.RadiusMax );
 				CombinedStats.RadiusAvg			+= StatsEntry.GetColumnData( PCSBC_RadiusAvg		);
+#if !UE3_RETAIL_TD
 				CombinedStats.VertexColorMem	+= StatsEntry.GetColumnData( PCSBC_VertexColorMem	);
+#endif
+#if !UE3_RETAIL_TD
 				CombinedStats.InstVertexColorMem+= StatsEntry.GetColumnData( PCSBC_InstVertexColorMem );
+#endif
 				CombinedStatsLightsLM			+= StatsEntry.GetColumnData( PCSBC_LightsLM			);
 				CombinedStatsLightsOther		+= StatsEntry.GetColumnData( PCSBC_LightsOther		);
 				CombinedObjLightCost			+= StatsEntry.GetColumnData( PCSBC_ObjLightCost		);
@@ -825,8 +912,12 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 				ListControl->SetItem( ItemIndex, PCSBC_Triangles,			*StatsEntry.GetColumnDataString( PCSBC_Triangles									 ) ); // Triangles
 				ListControl->SetItem( ItemIndex, PCSBC_InstTriangles,		*StatsEntry.GetColumnDataString( PCSBC_InstTriangles								 ) ); // Instanced Triangles
 				ListControl->SetItem( ItemIndex, PCSBC_ResourceSize,		*StatsEntry.GetColumnDataString( PCSBC_ResourceSize									 ) ); // ResourceSize
+#if !UE3_RETAIL_TD
 				ListControl->SetItem( ItemIndex, PCSBC_VertexColorMem,		*StatsEntry.GetColumnDataString( PCSBC_VertexColorMem								 ) ); // Vertex Color Mem
+#endif
+#if !UE3_RETAIL_TD
 				ListControl->SetItem( ItemIndex, PCSBC_InstVertexColorMem,	*StatsEntry.GetColumnDataString( PCSBC_InstVertexColorMem							 ) ); // Inst Vertex Color Mem
+#endif
 				ListControl->SetItem( ItemIndex, PCSBC_LightsLM,			*FString::Printf(TEXT("%.3f"),		StatsEntry.GetColumnData( PCSBC_LightsLM		)) ); // LightsLM
 				ListControl->SetItem( ItemIndex, PCSBC_LightsOther,			*FString::Printf(TEXT("%.3f"),		StatsEntry.GetColumnData( PCSBC_LightsOther		)) ); // LightsOther
 				ListControl->SetItem( ItemIndex, PCSBC_LightsTotal,			*FString::Printf(TEXT("%.3f"),		StatsEntry.GetColumnData( PCSBC_LightsTotal		)) ); // LightsTotal
@@ -849,8 +940,12 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 				ListControl->SetItem( ItemIndex, PCSBC_Triangles,			*FFormatIntToHumanReadable( CombinedStats.Triangles				) ); // Triangles
 				ListControl->SetItem( ItemIndex, PCSBC_InstTriangles,		*FFormatIntToHumanReadable( CombinedInstTriangles				) ); // Instanced Triangles
 				ListControl->SetItem( ItemIndex, PCSBC_ResourceSize,		*FFormatIntToHumanReadable( CombinedStats.ResourceSize			) ); // ResourceSize
+#if !UE3_RETAIL_TD
 				ListControl->SetItem( ItemIndex, PCSBC_VertexColorMem,		*FFormatIntToHumanReadable( CombinedStats.VertexColorMem		) ); // Vertex Color Mem
+#endif
+#if !UE3_RETAIL_TD
 				ListControl->SetItem( ItemIndex, PCSBC_InstVertexColorMem,	*FFormatIntToHumanReadable( CombinedStats.InstVertexColorMem	) ); // Inst Vertex Color Mem
+#endif
 				ListControl->SetItem( ItemIndex, PCSBC_LightsLM,			*FString::Printf(TEXT("%.3f"),		CombinedStatsLightsLM		) ); // LightsLM
 				ListControl->SetItem( ItemIndex, PCSBC_LightsOther,			*FString::Printf(TEXT("%.3f"),		CombinedStatsLightsOther	) ); // LightsOther
 				ListControl->SetItem( ItemIndex, PCSBC_LightsTotal,			*FString::Printf(TEXT("%.3f"),		CombinedStatsLightsTotal	) ); // LightsTotal
@@ -881,7 +976,9 @@ void WxPrimitiveStatsBrowser::UpdateList(UBOOL bResizeColumns)
 	}
 
 	// An update occurred, so set the flag to false
+#if !UE3_RETAIL_TD
 	bShouldUpdateList = FALSE;
+#endif
 	EndUpdate();
 }
 
@@ -954,9 +1051,15 @@ void WxPrimitiveStatsBrowser::OnSize( wxSizeEvent& In )
 {
 	// During the creation process a sizing message can be sent so don't
 	// handle it until we are initialized
+#if UE3_RETAIL_TD
+	if (ListControl)
+	{
+		ListControl->SetSize(GetClientRect());
+#else
 	if( bAreWindowsInitialized )
 	{
 		Panel->SetSize( GetClientRect() );
+#endif
 
 		ListControl->Freeze();
 		SetAutoColumnWidth();
@@ -1131,7 +1234,11 @@ void WxPrimitiveStatsBrowser::OnItemActivated( wxListEvent& In )
 		// Select the decal component's actor
 		else if (DecalComponent)
 		{
+#if UE3_RETAIL_TD
+			ADecalActor* DecalActor = Cast<ADecalActor>(DecalComponent->GetOwner());
+#else
 			ADecalActorBase* DecalActor = Cast<ADecalActorBase>(DecalComponent->GetOwner());
+#endif
 			if( DecalActor &&
 				!DecalActor->IsHiddenEd() )
 			{
@@ -1148,6 +1255,7 @@ void WxPrimitiveStatsBrowser::OnItemActivated( wxListEvent& In )
  *
  * @param	In	Event generated by wxWidgets to update the UI
  */
+#if !UE3_RETAIL_TD
 void WxPrimitiveStatsBrowser::OnUpdateUI( wxUpdateUIEvent& In )
 {
 	if ( bShouldUpdateList )
@@ -1172,6 +1280,8 @@ void WxPrimitiveStatsBrowser::OnShowSelectedClick( wxCommandEvent& In )
  *
  * @param	In	Event generated by wxWidgets
  */
+#endif
+
 void WxPrimitiveStatsBrowser::OnRefresh( wxCommandEvent& In )
 {
 	// On a refresh, update the list

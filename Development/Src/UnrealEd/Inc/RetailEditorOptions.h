@@ -286,4 +286,42 @@ public:
 	static const TCHAR* StaticConfigName() { return TEXT("EditorKeyBindings"); }
 };
 
+struct FEditorCommandCategory
+{
+	FName Parent;
+	FName Name;
+};
+
+struct FEditorCommand
+{
+	FName Parent;
+	FName CommandName;
+	FStringNoInit ExecCommand;
+	FStringNoInit Description;
+};
+
+class UUnrealEdOptions : public UObject
+{
+public:
+	TArrayNoInit<FEditorCommandCategory> EditorCategories;
+	TArrayNoInit<FEditorCommand> EditorCommands;
+	UUnrealEdKeyBindings* EditorKeyBindings;
+	TMap<FName, INT> CommandMap;
+
+	DECLARE_CLASS(UUnrealEdOptions,UObject,CLASS_Config,UnrealEd)
+	static const TCHAR* StaticConfigName() { return TEXT("Editor"); }
+
+	void GenerateCommandMap();
+	UBOOL IsKeyBound(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName EditorSet);
+	void BindKey(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName Command);
+	void ExecuteBinding(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName EditorSet);
+	FString GetExecCommand(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName EditorSet);
+	FName GetCommand(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName EditorSet);
+	FEditorKeyBinding* GetKeyBinding(FName Command);
+
+private:
+	const FEditorCommand* FindCommand(FName Command) const;
+	const FEditorCommand* FindBoundCommand(FName Key, UBOOL bAlt, UBOOL bCtrl, UBOOL bShift, FName EditorSet) const;
+};
+
 #pragma pack(pop)
