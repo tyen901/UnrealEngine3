@@ -3885,8 +3885,13 @@ EAcceptConnection UWorld::NotifyAcceptingPeerConnection()
  */
 void UWorld::NotifyAcceptedPeerConnection( class UNetConnection* Connection )
 {
+#if UE3_RETAIL_TD
+	debugf(NAME_NetComeGo, TEXT("UWorld: New peer connection %s %s %s"),
+		*GetName(), appTimestamp(), *Connection->LowLevelGetRemoteAddress());
+#else
 	debugf( NAME_NetComeGo, TEXT("UWorld: New peer connection %s 0x%016I64X %s %s"), 
 		*GetName(), Connection->PlayerId.Uid, appTimestamp(), *Connection->LowLevelGetRemoteAddress() );
+#endif
 }
 
 /**

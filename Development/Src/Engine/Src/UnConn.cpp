@@ -23,12 +23,11 @@ UNetConnection::UNetConnection()
 ,	MaxPacket			( 0 )
 ,	PacketOverhead		( 0 )
 ,	InternalAck			( FALSE )
+,	ResponseId			( 0 )
+,	NegotiatedVer		( GEngineNegotiationVersion )
 #if UE3_RETAIL_TD
 ,	UserFlags			( 0 )
-#else
-,	ResponseId			( 0 )
 #endif
-,	NegotiatedVer		( GEngineNegotiationVersion )
 
 ,	QueuedBytes			( 0 )
 ,	TickCount			( 0 )
@@ -678,7 +677,9 @@ void UNetConnection::ReceivedRawPacket( void* InData, INT Count )
 	debugfSuppressed( NAME_DevNetTrafficDetail, TEXT("%6.3f: Received %i"), appSeconds() - GStartTime, Count );
 #endif
 	INT PacketBytes = Count + PacketOverhead;
+#if !UE3_RETAIL_TD
 	InBytes += PacketBytes;
+#endif
 	Driver->InBytes += PacketBytes;
 	Driver->InPackets++;
 	if( Count>0 )
@@ -811,7 +812,9 @@ void UNetConnection::FlushNet(UBOOL bIgnoreSimulation)
 		LastSendTime = Driver->Time;
 		INT PacketBytes = Out.GetNumBytes() + PacketOverhead;
 		QueuedBytes += PacketBytes;
+#if !UE3_RETAIL_TD
 		OutBytes += PacketBytes;
+#endif
 		Driver->OutBytes += PacketBytes;
 		InitOut();
 	}
@@ -841,6 +844,19 @@ void UNetConnection::ReadInput( FLOAT DeltaSeconds )
 {}
 #if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
 static_assert(offsetof(UNetConnection, PackageMap) == 0xb0);
+static_assert(offsetof(UNetConnection, bNeedsByteSwapping) == 0xb4);
+static_assert(offsetof(UNetConnection, bWelcomed) == 0xb8);
+static_assert(offsetof(UNetConnection, ProtocolVersion) == 0xbc);
+static_assert(offsetof(UNetConnection, MaxPacket) == 0xc0);
+static_assert(offsetof(UNetConnection, InternalAck) == 0xc8);
+static_assert(offsetof(UNetConnection, Challenge) == 0xcc);
+static_assert(offsetof(UNetConnection, ClientResponse) == 0xd8);
+static_assert(offsetof(UNetConnection, ResponseId) == 0xe4);
+static_assert(offsetof(UNetConnection, NegotiatedVer) == 0xe8);
+static_assert(offsetof(UNetConnection, UserFlags) == 0xec);
+#if WITH_UE3_NETWORKING
+static_assert(offsetof(UNetConnection, LastOut) == 0x150);
+#endif
 #endif
 
 IMPLEMENT_CLASS(UNetConnection);
@@ -926,7 +942,9 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 	if( PacketId > InPacketId )
 	{
 		INT PacketsLost = PacketId - InPacketId - 1;
+#if !UE3_RETAIL_TD
 		InPacketsLost += PacketsLost;
+#endif
 		Driver->InPacketsLost += PacketsLost;
 		InPacketId = PacketId;
 	}
@@ -977,7 +995,11 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 				// So the original code here will never call ReceivedNak for it, causing the reliable queue to get blocked permanently which is very bad
 				// The code toward the end of this block will catch missed naks
 
-				for (INT NakPacketId = OutAckPacketId + 1; NakPacketId<AckPacketId; NakPacketId++, OutPacketsLost++, Driver->OutPacketsLost++)
+				for (INT NakPacketId = OutAckPacketId + 1; NakPacketId<AckPacketId; ++NakPacketId,
+#if !UE3_RETAIL_TD
+					++OutPacketsLost,
+#endif
+					++Driver->OutPacketsLost)
 				{
 					debugfSuppressed( NAME_DevNetTraffic, TEXT("   Received virtual nak %i (%.1f)"), NakPacketId, (Reader.GetPosBits()-StartPos)/8.f );
 					ReceivedNak( NakPacketId );
@@ -1201,7 +1223,9 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 		}
 
 		// Resend each nak
+#if !UE3_RETAIL_TD
 		OutPacketsLost += NakPacketIds.Num();
+#endif
 		Driver->OutPacketsLost += NakPacketIds.Num();
 		for (INT i=0; i < NakPacketIds.Num(); i++)
 		{
@@ -1478,7 +1502,15 @@ void UNetConnection::Tick()
 
 		if (Actor != NULL)
 		{
-			INT MaxPktLoss = ::Max(InPacketsLost, OutPacketsLost);
+#if UE3_RETAIL_TD
+			const DWORD MaxPktLoss = ::Max(Driver->InPacketsLost, Driver->OutPacketsLost);
+			if (Actor->PlayerReplicationInfo != NULL)
+			{
+				Actor->PlayerReplicationInfo->PacketLoss = BYTE(MaxPktLoss);
+			}
+#else
+			const INT MaxPktLoss = ::Max(InPacketsLost, OutPacketsLost);
+#endif
 			if (Actor->myHUD != NULL)
 			{
 				FLOAT PktLoss = FLOAT(MaxPktLoss) * 0.01f;
@@ -1540,10 +1572,12 @@ void UNetConnection::Tick()
 		StatUpdateTime = Driver->Time;
 		BestLagAcc = 9999;
 		LagCount = 0;
+#if !UE3_RETAIL_TD
 		InPacketsLost = 0;
 		OutPacketsLost = 0;
 		InBytes = 0;
 		OutBytes = 0;
+#endif
 	}
 
 	// Compute time passed since last update.

@@ -180,8 +180,10 @@ class UNetConnection : public UPlayer
 	UBOOL				bNeedsByteSwapping;
 	/** whether the server has welcomed this client (i.e. called UWorld::WelcomePlayer() for it) */
 	UBOOL				bWelcomed;
+#if !UE3_RETAIL_TD
 	/** Net id of remote player on this connection. Only valid on client connections. */
 	FUniqueNetId		PlayerId;
+#endif
 
 	// Negotiated parameters.
 	INT				ProtocolVersion;		// Protocol version we're communicating with (<=PROTOCOL_VERSION).
@@ -190,12 +192,11 @@ class UNetConnection : public UPlayer
 	UBOOL			InternalAck;			// Internally ack all packets, for 100% reliable connections.
 	FString			Challenge;				// Server-generated challenge.
 	FString			ClientResponse;			// Client-generated response.
+	INT				ResponseId;				// Id assigned by the server for linking responses to connections upon authentication
+	INT				NegotiatedVer;			// Negotiated version for new channels.
 #if UE3_RETAIL_TD
 	INT				UserFlags;
-#else
-	INT				ResponseId;				// Id assigned by the server for linking responses to connections upon authentication
 #endif
-	INT				NegotiatedVer;			// Negotiated version for new channels.
 	FStringNoInit	RequestURL;				// URL requested by client
 
 	// CD key authentication
@@ -240,10 +241,12 @@ class UNetConnection : public UPlayer
 	DOUBLE			LastTime, FrameTime;	// Monitors frame time.
 	DOUBLE			CumulativeTime, AverageFrameTime;
 	INT				CountedFrames;
+#if !UE3_RETAIL_TD
 	/** bytes sent/received on this connection */
 	INT InBytes, OutBytes;
 	/** packets lost on this connection */
 	INT InPacketsLost, OutPacketsLost;
+#endif
 
 	// Packet.
 #if WITH_UE3_NETWORKING

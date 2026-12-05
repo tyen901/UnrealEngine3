@@ -90,6 +90,7 @@ class UTcpNetDriver : public UNetDriver
 	// UNetDriver interface.
 	UBOOL InitConnect( FNetworkNotify* InNotify, const FURL& ConnectURL, FString& Error );
 	UBOOL InitListen( FNetworkNotify* InNotify, FURL& LocalURL, FString& Error );
+#if !UE3_RETAIL_TD
 	/**
 	 * Initialize a new peer connection on the net driver
 	 *
@@ -100,6 +101,8 @@ class UTcpNetDriver : public UNetDriver
 	 * @param Error resulting error string from connection attempt
 	 */
 	UBOOL InitPeer( FNetworkNotify* InNotify, const FURL& ConnectURL, FUniqueNetId RemotePlayerId, FUniqueNetId LocalPlayerId, FString& Error );
+#endif
+
 	void TickDispatch( FLOAT DeltaTime );
 	FString LowLevelGetNetworkNumber(UBOOL bAppendPort=FALSE);
 	void LowLevelDestroy();

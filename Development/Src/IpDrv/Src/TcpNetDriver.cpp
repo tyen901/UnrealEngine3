@@ -209,6 +209,7 @@ UBOOL UTcpNetDriver::InitListen( FNetworkNotify* InNotify, FURL& LocalURL, FStri
 	return TRUE;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Initialize a new peer connection on the net driver
  *
@@ -311,6 +312,7 @@ UBOOL UTcpNetDriver::InitPeer( FNetworkNotify* InNotify, const FURL& ConnectURL,
 
 	return TRUE;
 }
+#endif
 
 void UTcpNetDriver::TickDispatch( FLOAT DeltaTime )
 {

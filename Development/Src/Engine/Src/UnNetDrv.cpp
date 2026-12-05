@@ -468,7 +468,7 @@ void UNetDriver::TickFlush()
 		InPacketsLost = appTrunc(100.f * InPacketsLost / ::Max((FLOAT)InPackets + InPacketsLost,1.f));
 
 
-#if DEDICATED_SERVER
+#if DEDICATED_SERVER && !UE3_RETAIL_TD
 		//Update total connections
 		GDedicatedServerPerfCounters.NumClientConnections = ClientConnections.Num();
 
@@ -945,7 +945,11 @@ UBOOL UNetDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		for( INT i=0; i<ClientConnections.Num(); i++ )
 		{
 			UNetConnection* Connection = ClientConnections(i);
+#if UE3_RETAIL_TD
+			Ar.Logf(TEXT("   Client %s"), *Connection->LowLevelDescribe());
+#else
 			Ar.Logf( TEXT("   Client (0x%016I64X) %s"), Connection->PlayerId.Uid, *Connection->LowLevelDescribe() );
+#endif
 			for( INT j=0; j<Connection->OpenChannels.Num(); j++ )
 				Ar.Logf( TEXT("      Channel %i: %s"), Connection->OpenChannels(j)->ChIndex, *Connection->OpenChannels(j)->Describe() );
 		}
