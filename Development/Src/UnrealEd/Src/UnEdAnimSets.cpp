@@ -63,7 +63,7 @@ UBOOL UEditorEngine::BakeAnimSetsInLevel(ULevel* Level, TMap<FString, UBOOL>* Sk
 		FString Name = Source->GetFName().GetNameString();
 		if (!Name.StartsWith(TEXT("Baked_")))
 			Name = FString(TEXT("Baked_")) + Name;
-		FName BakedName(*Name, NAME_NO_NUMBER_INTERNAL);
+		FName BakedName(*Name, UE3::Core::NAME_NO_NUMBER_INTERNAL);
 		while (FindObject<UAnimSet>(Level, *BakedName.ToString()))
 			BakedName = FName(BakedName.GetIndex(), BakedName.GetNumber() + 1);
 		UAnimSet* Baked = CastChecked<UAnimSet>(UObject::StaticDuplicateObject(

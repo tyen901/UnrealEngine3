@@ -21,6 +21,27 @@
 
 IMPLEMENT_CLASS(UAnimNodeEditInfo_AimOffset);
 
+namespace
+{
+enum EAimProfileQuaternionAxis
+{
+	AimQuatX,
+	AimQuatY,
+	AimQuatZ,
+	AimQuatW
+};
+
+FLOAT& AimProfileQuaternionComponent(FAimTransform& Transform, EAimProfileQuaternionAxis Axis)
+{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	return Transform.Quaternion[Axis];
+#else
+	static FLOAT FQuat::*const Components[] = { &FQuat::X, &FQuat::Y, &FQuat::Z, &FQuat::W };
+	return Transform.Quaternion.*Components[Axis];
+#endif
+}
+}
+
 #if UE3_RETAIL_TD
 namespace UE3::RetailUnrealEd
 {
@@ -806,76 +827,76 @@ void WxAnimAimOffsetEditor::OnLoadProfile( wxCommandEvent& In )
 			// Save BoneName, dupe from section, but just in case...
 			AimComp.BoneName = FName(*GConfig->GetStr(SectionName, TEXT("BoneName"), *FileName));
 
-			GConfig->GetFloat(SectionName, TEXT("LU_Quat_W"), AimComp.LU.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LU_Quat_X"), AimComp.LU.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LU_Quat_Y"), AimComp.LU.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LU_Quat_Z"), AimComp.LU.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LU_Quat_W"), AimProfileQuaternionComponent(AimComp.LU, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LU_Quat_X"), AimProfileQuaternionComponent(AimComp.LU, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LU_Quat_Y"), AimProfileQuaternionComponent(AimComp.LU, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LU_Quat_Z"), AimProfileQuaternionComponent(AimComp.LU, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LU_Trans_X"), AimComp.LU.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LU_Trans_Y"), AimComp.LU.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LU_Trans_Z"), AimComp.LU.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("LC_Quat_W"), AimComp.LC.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LC_Quat_X"), AimComp.LC.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LC_Quat_Y"), AimComp.LC.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LC_Quat_Z"), AimComp.LC.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LC_Quat_W"), AimProfileQuaternionComponent(AimComp.LC, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LC_Quat_X"), AimProfileQuaternionComponent(AimComp.LC, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LC_Quat_Y"), AimProfileQuaternionComponent(AimComp.LC, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LC_Quat_Z"), AimProfileQuaternionComponent(AimComp.LC, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LC_Trans_X"), AimComp.LC.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LC_Trans_Y"), AimComp.LC.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LC_Trans_Z"), AimComp.LC.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("LD_Quat_W"), AimComp.LD.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LD_Quat_X"), AimComp.LD.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LD_Quat_Y"), AimComp.LD.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("LD_Quat_Z"), AimComp.LD.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LD_Quat_W"), AimProfileQuaternionComponent(AimComp.LD, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LD_Quat_X"), AimProfileQuaternionComponent(AimComp.LD, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LD_Quat_Y"), AimProfileQuaternionComponent(AimComp.LD, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("LD_Quat_Z"), AimProfileQuaternionComponent(AimComp.LD, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LD_Trans_X"), AimComp.LD.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LD_Trans_Y"), AimComp.LD.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("LD_Trans_Z"), AimComp.LD.Translation.Z, *FileName);
 
 
-			GConfig->GetFloat(SectionName, TEXT("CU_Quat_W"), AimComp.CU.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CU_Quat_X"), AimComp.CU.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CU_Quat_Y"), AimComp.CU.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CU_Quat_Z"), AimComp.CU.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CU_Quat_W"), AimProfileQuaternionComponent(AimComp.CU, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CU_Quat_X"), AimProfileQuaternionComponent(AimComp.CU, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CU_Quat_Y"), AimProfileQuaternionComponent(AimComp.CU, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CU_Quat_Z"), AimProfileQuaternionComponent(AimComp.CU, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CU_Trans_X"), AimComp.CU.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CU_Trans_Y"), AimComp.CU.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CU_Trans_Z"), AimComp.CU.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("CC_Quat_W"), AimComp.CC.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CC_Quat_X"), AimComp.CC.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CC_Quat_Y"), AimComp.CC.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CC_Quat_Z"), AimComp.CC.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CC_Quat_W"), AimProfileQuaternionComponent(AimComp.CC, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CC_Quat_X"), AimProfileQuaternionComponent(AimComp.CC, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CC_Quat_Y"), AimProfileQuaternionComponent(AimComp.CC, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CC_Quat_Z"), AimProfileQuaternionComponent(AimComp.CC, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CC_Trans_X"), AimComp.CC.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CC_Trans_Y"), AimComp.CC.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CC_Trans_Z"), AimComp.CC.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("CD_Quat_W"), AimComp.CD.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CD_Quat_X"), AimComp.CD.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CD_Quat_Y"), AimComp.CD.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("CD_Quat_Z"), AimComp.CD.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CD_Quat_W"), AimProfileQuaternionComponent(AimComp.CD, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CD_Quat_X"), AimProfileQuaternionComponent(AimComp.CD, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CD_Quat_Y"), AimProfileQuaternionComponent(AimComp.CD, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("CD_Quat_Z"), AimProfileQuaternionComponent(AimComp.CD, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CD_Trans_X"), AimComp.CD.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CD_Trans_Y"), AimComp.CD.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("CD_Trans_Z"), AimComp.CD.Translation.Z, *FileName);
 
 
-			GConfig->GetFloat(SectionName, TEXT("RU_Quat_W"), AimComp.RU.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RU_Quat_X"), AimComp.RU.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RU_Quat_Y"), AimComp.RU.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RU_Quat_Z"), AimComp.RU.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RU_Quat_W"), AimProfileQuaternionComponent(AimComp.RU, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RU_Quat_X"), AimProfileQuaternionComponent(AimComp.RU, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RU_Quat_Y"), AimProfileQuaternionComponent(AimComp.RU, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RU_Quat_Z"), AimProfileQuaternionComponent(AimComp.RU, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RU_Trans_X"), AimComp.RU.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RU_Trans_Y"), AimComp.RU.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RU_Trans_Z"), AimComp.RU.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("RC_Quat_W"), AimComp.RC.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RC_Quat_X"), AimComp.RC.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RC_Quat_Y"), AimComp.RC.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RC_Quat_Z"), AimComp.RC.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RC_Quat_W"), AimProfileQuaternionComponent(AimComp.RC, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RC_Quat_X"), AimProfileQuaternionComponent(AimComp.RC, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RC_Quat_Y"), AimProfileQuaternionComponent(AimComp.RC, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RC_Quat_Z"), AimProfileQuaternionComponent(AimComp.RC, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RC_Trans_X"), AimComp.RC.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RC_Trans_Y"), AimComp.RC.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RC_Trans_Z"), AimComp.RC.Translation.Z, *FileName);
 
-			GConfig->GetFloat(SectionName, TEXT("RD_Quat_W"), AimComp.RD.Quaternion.W, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RD_Quat_X"), AimComp.RD.Quaternion.X, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RD_Quat_Y"), AimComp.RD.Quaternion.Y, *FileName);
-			GConfig->GetFloat(SectionName, TEXT("RD_Quat_Z"), AimComp.RD.Quaternion.Z, *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RD_Quat_W"), AimProfileQuaternionComponent(AimComp.RD, AimQuatW), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RD_Quat_X"), AimProfileQuaternionComponent(AimComp.RD, AimQuatX), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RD_Quat_Y"), AimProfileQuaternionComponent(AimComp.RD, AimQuatY), *FileName);
+			GConfig->GetFloat(SectionName, TEXT("RD_Quat_Z"), AimProfileQuaternionComponent(AimComp.RD, AimQuatZ), *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RD_Trans_X"), AimComp.RD.Translation.X, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RD_Trans_Y"), AimComp.RD.Translation.Y, *FileName);
 			GConfig->GetFloat(SectionName, TEXT("RD_Trans_Z"), AimComp.RD.Translation.Z, *FileName);
@@ -963,76 +984,76 @@ void WxAnimAimOffsetEditor::OnSaveProfile( wxCommandEvent& In )
 		// Save BoneName, dupe from section, but just in case...
 		GConfig->SetString(*SectionName, TEXT("BoneName"), *SectionName, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_W"), AimComp.LU.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_X"), AimComp.LU.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_Y"), AimComp.LU.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_Z"), AimComp.LU.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_W"), AimProfileQuaternionComponent(AimComp.LU, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_X"), AimProfileQuaternionComponent(AimComp.LU, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_Y"), AimProfileQuaternionComponent(AimComp.LU, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LU_Quat_Z"), AimProfileQuaternionComponent(AimComp.LU, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LU_Trans_X"), AimComp.LU.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LU_Trans_Y"), AimComp.LU.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LU_Trans_Z"), AimComp.LU.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_W"), AimComp.LC.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_X"), AimComp.LC.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_Y"), AimComp.LC.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_Z"), AimComp.LC.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_W"), AimProfileQuaternionComponent(AimComp.LC, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_X"), AimProfileQuaternionComponent(AimComp.LC, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_Y"), AimProfileQuaternionComponent(AimComp.LC, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LC_Quat_Z"), AimProfileQuaternionComponent(AimComp.LC, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LC_Trans_X"), AimComp.LC.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LC_Trans_Y"), AimComp.LC.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LC_Trans_Z"), AimComp.LC.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_W"), AimComp.LD.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_X"), AimComp.LD.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_Y"), AimComp.LD.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_Z"), AimComp.LD.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_W"), AimProfileQuaternionComponent(AimComp.LD, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_X"), AimProfileQuaternionComponent(AimComp.LD, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_Y"), AimProfileQuaternionComponent(AimComp.LD, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("LD_Quat_Z"), AimProfileQuaternionComponent(AimComp.LD, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LD_Trans_X"), AimComp.LD.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LD_Trans_Y"), AimComp.LD.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("LD_Trans_Z"), AimComp.LD.Translation.Z, *FileName);
 
 
-		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_W"), AimComp.CU.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_X"), AimComp.CU.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_Y"), AimComp.CU.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_Z"), AimComp.CU.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_W"), AimProfileQuaternionComponent(AimComp.CU, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_X"), AimProfileQuaternionComponent(AimComp.CU, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_Y"), AimProfileQuaternionComponent(AimComp.CU, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CU_Quat_Z"), AimProfileQuaternionComponent(AimComp.CU, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CU_Trans_X"), AimComp.CU.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CU_Trans_Y"), AimComp.CU.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CU_Trans_Z"), AimComp.CU.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_W"), AimComp.CC.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_X"), AimComp.CC.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_Y"), AimComp.CC.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_Z"), AimComp.CC.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_W"), AimProfileQuaternionComponent(AimComp.CC, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_X"), AimProfileQuaternionComponent(AimComp.CC, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_Y"), AimProfileQuaternionComponent(AimComp.CC, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CC_Quat_Z"), AimProfileQuaternionComponent(AimComp.CC, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CC_Trans_X"), AimComp.CC.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CC_Trans_Y"), AimComp.CC.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CC_Trans_Z"), AimComp.CC.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_W"), AimComp.CD.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_X"), AimComp.CD.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_Y"), AimComp.CD.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_Z"), AimComp.CD.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_W"), AimProfileQuaternionComponent(AimComp.CD, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_X"), AimProfileQuaternionComponent(AimComp.CD, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_Y"), AimProfileQuaternionComponent(AimComp.CD, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("CD_Quat_Z"), AimProfileQuaternionComponent(AimComp.CD, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CD_Trans_X"), AimComp.CD.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CD_Trans_Y"), AimComp.CD.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("CD_Trans_Z"), AimComp.CD.Translation.Z, *FileName);
 
 
-		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_W"), AimComp.RU.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_X"), AimComp.RU.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_Y"), AimComp.RU.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_Z"), AimComp.RU.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_W"), AimProfileQuaternionComponent(AimComp.RU, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_X"), AimProfileQuaternionComponent(AimComp.RU, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_Y"), AimProfileQuaternionComponent(AimComp.RU, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RU_Quat_Z"), AimProfileQuaternionComponent(AimComp.RU, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RU_Trans_X"), AimComp.RU.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RU_Trans_Y"), AimComp.RU.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RU_Trans_Z"), AimComp.RU.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_W"), AimComp.RC.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_X"), AimComp.RC.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_Y"), AimComp.RC.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_Z"), AimComp.RC.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_W"), AimProfileQuaternionComponent(AimComp.RC, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_X"), AimProfileQuaternionComponent(AimComp.RC, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_Y"), AimProfileQuaternionComponent(AimComp.RC, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RC_Quat_Z"), AimProfileQuaternionComponent(AimComp.RC, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RC_Trans_X"), AimComp.RC.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RC_Trans_Y"), AimComp.RC.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RC_Trans_Z"), AimComp.RC.Translation.Z, *FileName);
 
-		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_W"), AimComp.RD.Quaternion.W, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_X"), AimComp.RD.Quaternion.X, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_Y"), AimComp.RD.Quaternion.Y, *FileName);
-		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_Z"), AimComp.RD.Quaternion.Z, *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_W"), AimProfileQuaternionComponent(AimComp.RD, AimQuatW), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_X"), AimProfileQuaternionComponent(AimComp.RD, AimQuatX), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_Y"), AimProfileQuaternionComponent(AimComp.RD, AimQuatY), *FileName);
+		GConfig->SetFloat(*SectionName, TEXT("RD_Quat_Z"), AimProfileQuaternionComponent(AimComp.RD, AimQuatZ), *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RD_Trans_X"), AimComp.RD.Translation.X, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RD_Trans_Y"), AimComp.RD.Translation.Y, *FileName);
 		GConfig->SetFloat(*SectionName, TEXT("RD_Trans_Z"), AimComp.RD.Translation.Z, *FileName);

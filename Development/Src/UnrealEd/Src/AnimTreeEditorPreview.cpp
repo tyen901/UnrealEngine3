@@ -6,6 +6,7 @@
 #if UE3_RETAIL_TD
 #include "RetailEditorFrame.h"
 #include "UnSkeletalDebugDraw.h"
+#include "../../Editor/Inc/EditorViewportInput.h"
 #else
 #include "UnrealEd.h"
 #endif

@@ -62,19 +62,58 @@ IMPLEMENT_DYNAMIC_CLASS(WxAnimTreeEditor, WxTrackableFrame);
 
 static INT	DuplicateOffset = 30;
 
+namespace
+{
+INT& ControlGraphX(USkelControlBase& Control)
+{
+#if UE3_RETAIL_TD
+	return Control.ControlPosX;
+#else
+	return Control.NodePosX;
+#endif
+}
+
+INT& ControlGraphY(USkelControlBase& Control)
+{
+#if UE3_RETAIL_TD
+	return Control.ControlPosY;
+#else
+	return Control.NodePosY;
+#endif
+}
+
+#if UE3_RETAIL_TD
+template<class NodeType>
+void MoveGraphNode(NodeType& Node, INT DeltaX, INT DeltaY)
+{
+	Node.NodePosX += DeltaX;
+	Node.NodePosY += DeltaY;
+}
+
+void MoveGraphNode(USkelControlBase& Control, INT DeltaX, INT DeltaY)
+{
+	ControlGraphX(Control) += DeltaX;
+	ControlGraphY(Control) += DeltaY;
+}
+#endif
+}
+
 /*-----------------------------------------------------------------------------
 	WxMBAnimTreeEdNewNode
 -----------------------------------------------------------------------------*/
 class WxMBAnimTreeEdNewNode : public wxMenu
 {
+#if !UE3_RETAIL_TD
 	typedef TMap<UClass*,wxMenu*>	TClassToMenuMap;
 	typedef TMap<FString,wxMenu*>	TStringToMenuMap;
+#endif
 	
 	wxMenu * AnimMenu;
 	wxMenu * SkelControlMenu;
 	wxMenu * MorphMenu;
 	wxMenu * AnimSequenceMenu;
 
+#if !UE3_RETAIL_TD
 	UBOOL AddToMenu(const TClassToMenuMap& MenuMap, const TMap<wxMenu*,TStringToMenuMap*>& SubmenuMap, UObject * Object, UINT IDMIdx)
 	{
 		// first look up the menu type
@@ -119,6 +158,7 @@ class WxMBAnimTreeEdNewNode : public wxMenu
 
 		return FALSE;
 	}
+#endif
 public:
 	WxMBAnimTreeEdNewNode(WxAnimTreeEditor* AnimTreeEd)
 	{
@@ -128,6 +168,7 @@ public:
 		MorphMenu = new wxMenu();
 		AnimSequenceMenu = new wxMenu();
 
+#if !UE3_RETAIL_TD
 		// set up map of sequence object classes to their respective menus
 		TClassToMenuMap MenuMap;
 		// add sequence first so that sequence is checked before animnode
@@ -148,6 +189,7 @@ public:
 		SubmenuMap.Set(SkelControlMenu,&SkelControlSubmenus);
 		SubmenuMap.Set(MorphMenu,&MorphSubmenus);
 		SubmenuMap.Set(AnimSequenceMenu,&AnimSequenceSubmenu);
+#endif
 
 		Append(IDM_ANIMTREE_NEW_ANIM, *LocalizeUnrealEd("NewAnimNode"), AnimMenu);
 		Append(IDM_ANIMTREE_NEW_CONTROL, *LocalizeUnrealEd("NewControlBase"), SkelControlMenu);
@@ -179,6 +221,22 @@ public:
 #endif
 #endif
 		
+#if UE3_RETAIL_TD
+		for (INT i = 0; i < AnimTreeEd->AnimNodeClasses.Num(); ++i)
+		{
+			UClass* NodeClass = AnimTreeEd->AnimNodeClasses(i);
+			wxMenu* Menu = NodeClass->IsChildOf(UAnimNodeSequence::StaticClass()) ? AnimSequenceMenu : AnimMenu;
+			Menu->Append(IDM_ANIMTREE_NEW_ANIM_START + i, *NodeClass->GetDescription(), TEXT(""));
+		}
+		for (INT i = 0; i < AnimTreeEd->MorphNodeClasses.Num(); ++i)
+		{
+			MorphMenu->Append(IDM_ANIMTREE_NEW_MORPH_START + i, *AnimTreeEd->MorphNodeClasses(i)->GetDescription(), TEXT(""));
+		}
+		for (INT i = 0; i < AnimTreeEd->SkelControlClasses.Num(); ++i)
+		{
+			SkelControlMenu->Append(IDM_ANIMTREE_NEW_CONTROL_START + i, *AnimTreeEd->SkelControlClasses(i)->GetDescription(), TEXT(""));
+		}
+#else
 		// these are the ones added at the end
 		TMap<INT, FString> Items1, Items2;
 		// Do not add separator if no category is added yet.
@@ -292,8 +350,10 @@ public:
 		{
 			SkelControlMenu->Append(Iter.Key(), *Iter.Value(), TEXT(""));
 		}
+#endif
 	}
 
+#if !UE3_RETAIL_TD
 	/**
 	* Looks for a category in the op's name, returns TRUE if one is found.
 	*/
@@ -345,6 +405,7 @@ public:
 
 		return FALSE;
 	}
+#endif
 };
 
 /*-----------------------------------------------------------------------------
@@ -1050,8 +1111,7 @@ void WxAnimTreeEditor::MoveSelectedObjects( INT DeltaX, INT DeltaY )
 	{
 		VisitGraphNode(SelectedNodes(Index), [&](auto& Node)
 		{
-			Node.NodePosX += DeltaX;
-			Node.NodePosY += DeltaY;
+			MoveGraphNode(Node, DeltaX, DeltaY);
 		});
 	}
 	AnimTree->MarkPackageDirty();
@@ -1229,8 +1289,8 @@ void WxAnimTreeEditor::SpecialDrag( INT DeltaX, INT DeltaY, INT NewX, INT NewY, 
 		if( SpecialIndex == 0 )
 		{
 			INT SliderRange = (Control->DrawWidth - 4 - LO_SLIDER_HANDLE_WIDTH - 15);
-			INT SlideStart = Control->NodePosX + (2 + (0.5f * LO_SLIDER_HANDLE_WIDTH));
-			INT SlideEnd = Control->NodePosX + Control->DrawWidth - (2 + (0.5f * LO_SLIDER_HANDLE_WIDTH)) - 15;
+			INT SlideStart = ControlGraphX(*Control) + (2 + (0.5f * LO_SLIDER_HANDLE_WIDTH));
+			INT SlideEnd = ControlGraphX(*Control) + Control->DrawWidth - (2 + (0.5f * LO_SLIDER_HANDLE_WIDTH)) - 15;
 			FLOAT HandleVal = (FLOAT)(NewX - SlideStart)/(FLOAT)SliderRange;
 			Control->HandleControlSliderMove( ::Clamp(HandleVal, 0.f, 1.f) );
 		}
@@ -1933,8 +1993,8 @@ void WxAnimTreeEditor::OnNewSkelControl(wxCommandEvent& In)
 	check( NewControlClass->IsChildOf(USkelControlBase::StaticClass()) );
 
 	USkelControlBase* NewControl = ConstructObject<USkelControlBase>( NewControlClass, AnimTree, NAME_None);
-	NewControl->NodePosX = (LinkedObjVC->NewX - LinkedObjVC->Origin2D.X)/LinkedObjVC->Zoom2D;
-	NewControl->NodePosY = (LinkedObjVC->NewY - LinkedObjVC->Origin2D.Y)/LinkedObjVC->Zoom2D;
+	ControlGraphX(*NewControl) = (LinkedObjVC->NewX - LinkedObjVC->Origin2D.X)/LinkedObjVC->Zoom2D;
+	ControlGraphY(*NewControl) = (LinkedObjVC->NewY - LinkedObjVC->Origin2D.Y)/LinkedObjVC->Zoom2D;
 
 	TreeNodes.AddItem(NewControl);
 
@@ -2513,8 +2573,8 @@ void WxAnimTreeEditor::DuplicateSelectedObjects()
 	for(INT i=0; i < DestControls.Num(); i++)
 	{
 		USkelControlBase* Control = DestControls(i);
-		Control->NodePosX += DuplicateOffset;
-		Control->NodePosY += DuplicateOffset;
+		ControlGraphX(*Control) += DuplicateOffset;
+		ControlGraphY(*Control) += DuplicateOffset;
 	
 		TreeNodes.AddItem(Control);
 		AddToSelection(Control);
