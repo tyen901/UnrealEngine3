@@ -7,7 +7,12 @@
 class UTdLOIRenderingComponent : public UPrimitiveComponent
 {
 public:
-	DECLARE_CLASS(UTdLOIRenderingComponent, UPrimitiveComponent, 0, Engine)
+	DECLARE_BASE_CLASS(UTdLOIRenderingComponent, UPrimitiveComponent, 0, CASTCLASS_None, Engine)
+	DECLARE_SERIALIZER_AND_DTOR(UTdLOIRenderingComponent)
+	enum { IsIntrinsic = 0 };
+#if !CHECK_PUREVIRTUALS
+	static void InternalConstructor(void* Mem) { new (static_cast<EInternal*>(Mem)) UTdLOIRenderingComponent; }
+#endif
 
 	UTexture2D* Sprite;
 	BITFIELD bIsScreenSizeScaled:1;

@@ -94,6 +94,7 @@ public:
 		WM_ScaleNonUniform
 	};
 
+	void CycleWidgetMode();
 	UBOOL GetShowWidget() const { return bShowWidget; }
 	EWidgetMode GetWidgetMode() const
 	{
