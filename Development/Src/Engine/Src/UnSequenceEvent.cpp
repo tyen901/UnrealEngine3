@@ -5,6 +5,13 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqEvent_Console) == 0x108);
+#endif
+
+IMPLEMENT_CLASS(USeqEvent_Console);
+
+
 IMPLEMENT_CLASS(USeqEvent_AISeeEnemy);
 IMPLEMENT_CLASS(USeqEvent_SeeDeath);
 IMPLEMENT_CLASS(USeqEvent_ProjectileLanded);

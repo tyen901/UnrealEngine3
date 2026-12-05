@@ -2419,8 +2419,8 @@ public:
     FLOAT FalloffExponent;
     FLOAT BlurKernelSize;
     FLOAT MaxNearBlurAmount;
-    FLOAT MinBlurAmount;
     FLOAT MaxFarBlurAmount;
+    FColor ModulateBlurColor;
     FLOAT FocusInnerRadius;
     FLOAT FocusDistance;
     FVector FocusPosition;
@@ -2429,8 +2429,8 @@ public:
     FLOAT OldFalloffExponent;
     FLOAT OldBlurKernelSize;
     FLOAT OldMaxNearBlurAmount;
-    FLOAT OldMinBlurAmount;
     FLOAT OldMaxFarBlurAmount;
+    FColor OldModulateBlurColor;
     FLOAT OldFocusInnerRadius;
     FLOAT OldFocusDistance;
     FVector OldFocusPosition;
@@ -2513,15 +2513,13 @@ public:
     //## BEGIN PROPS SeqAct_Log
     BITFIELD bOutputToScreen:1;
     BITFIELD bIncludeObjComment:1;
+    BITFIELD bIncludeTimeStamp:1;
     FLOAT TargetDuration;
     FVector TargetOffset;
-    FStringNoInit LogMessage;
     //## END PROPS SeqAct_Log
 
     DECLARE_CLASS(USeqAct_Log,USequenceAction,0,Engine)
-	void Activated();
-	virtual void PostLoad();
-	void OutputLog();
+	void Activated() override;
 };
 
 class USeqAct_FeatureTest : public USeqAct_Log
@@ -5462,7 +5460,7 @@ VERIFY_CLASS_SIZE_NODIE(USeqAct_StreamInTextures)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_WaitForLevelsVisible,SeqAct_WaitForLevelsVisible,LevelNames)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_WaitForLevelsVisible)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Log,SeqAct_Log,TargetDuration)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_Log,SeqAct_Log,LogMessage)
+VERIFY_CLASS_OFFSET_NODIE(USeqAct_Log,SeqAct_Log,TargetOffset)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Log)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_FeatureTest,SeqAct_FeatureTest,FreezeAtParameters)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_FeatureTest,SeqAct_FeatureTest,RemainingScreenShotDelay)

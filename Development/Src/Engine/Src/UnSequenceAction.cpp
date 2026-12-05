@@ -9,6 +9,75 @@ IMPLEMENT_CLASS(USeqAct_PlayFaceFXAnim);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_Log) == 0xf0);
+#endif
+
+IMPLEMENT_CLASS(USeqAct_Log);
+
+void USeqAct_Log::Activated()
+{
+	FString Message;
+	const FName TargetsName(TEXT("Targets"));
+	for (INT LinkIndex = 0; LinkIndex < VariableLinks.Num(); ++LinkIndex)
+	{
+		const FSeqVarLink& Link = VariableLinks(LinkIndex);
+		if (Link.PropertyName == TargetsName)
+		{
+			continue;
+		}
+		for (INT Index = 0; Index < Link.LinkedVariables.Num(); ++Index)
+		{
+			if (USequenceVariable* Variable = Link.LinkedVariables(Index))
+			{
+				if (USeqVar_RandomInt* Random = Cast<USeqVar_RandomInt>(Variable))
+				{
+					Message += FString::Printf(TEXT(" %d"), *Random->GetIntRef());
+				}
+				else
+				{
+					Message += FString::Printf(TEXT(" %s"), *Variable->GetValueStr());
+				}
+			}
+		}
+	}
+	if (bIncludeObjComment)
+	{
+		Message += ObjComment;
+	}
+	if (bIncludeTimeStamp)
+	{
+		Message += FString::Printf(TEXT(" [ %.2f ]"), GWorld->GetTimeSeconds());
+	}
+	if (bOutputToScreen && GEngine->bOnScreenKismetWarnings)
+	{
+		for (AController* Controller = GWorld->GetFirstController(); Controller; Controller = Controller->NextController)
+		{
+			if (APlayerController* Player = Cast<APlayerController>(Controller))
+			{
+				Player->eventClientMessage(Message, NAME_None, 0.f);
+			}
+		}
+	}
+	if (Targets.Num())
+	{
+		for (AController* Controller = GWorld->GetFirstController(); Controller; Controller = Controller->NextController)
+		{
+			if (APlayerController* Player = Cast<APlayerController>(Controller))
+			{
+				for (INT Index = 0; Index < Targets.Num(); ++Index)
+				{
+					if (AActor* Actor = Cast<AActor>(Targets(Index)))
+					{
+						Player->eventAddDebugText(Message, Actor, TargetDuration, TargetOffset, FVector(0.f), FColor(0, 0, 0, 0));
+					}
+				}
+			}
+		}
+	}
+}
+
+
 IMPLEMENT_CLASS(USeqAct_SetBool);
 IMPLEMENT_CLASS(USeqAct_SetObject);
 IMPLEMENT_CLASS(USeqAct_GetDistance);

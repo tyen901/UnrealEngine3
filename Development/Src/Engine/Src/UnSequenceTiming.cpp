@@ -3,6 +3,46 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+#if _WINDOWS && !PLATFORM_64BITS
+static_assert(sizeof(USeqAct_SetDOFParams) == 0x144);
+static_assert(sizeof(USeqAct_SetMotionBlurParams) == 0xfc);
+#endif
+
+IMPLEMENT_CLASS(USeqAct_SetDOFParams);
+IMPLEMENT_CLASS(USeqAct_SetMotionBlurParams);
+
+void USeqAct_SetDOFParams::Activated()
+{
+	bAborted = FALSE;
+	USequenceAction::Activated();
+	bAborted = LatentActors.Num() == 0;
+}
+
+UBOOL USeqAct_SetDOFParams::UpdateOp(FLOAT)
+{
+	return FALSE;
+}
+
+void USeqAct_SetDOFParams::DeActivated()
+{
+	Super::DeActivated();
+}
+
+void USeqAct_SetMotionBlurParams::Activated()
+{
+}
+
+UBOOL USeqAct_SetMotionBlurParams::UpdateOp(FLOAT)
+{
+	return FALSE;
+}
+
+void USeqAct_SetMotionBlurParams::DeActivated()
+{
+	Super::DeActivated();
+}
+
+
 IMPLEMENT_CLASS(USeqAct_Timer);
 IMPLEMENT_CLASS(USeqAct_Delay);
 IMPLEMENT_CLASS(USeqAct_Gate);
