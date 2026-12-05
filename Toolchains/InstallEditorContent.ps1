@@ -20,19 +20,30 @@ $packages = @(
     }
 )
 
+function Get-ContentSha256([string]$path) {
+    $stream = [System.IO.File]::OpenRead($path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $sha.Dispose()
+        $stream.Dispose()
+    }
+}
+
 $http = [System.Net.Http.HttpClient]::new()
 try {
     foreach ($package in $packages) {
         $path = Join-Path $repo $package.Path
         if (Test-Path -LiteralPath $path) {
-            if ((Get-FileHash -LiteralPath $path).Hash -ne $package.Sha256) {
+            if ((Get-ContentSha256 $path) -ne $package.Sha256) {
                 throw "Existing $($package.Path) differs from the pinned package."
             }
             continue
         }
 
         Write-Host "Installing $($package.Path)"
-        $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $archive)
+        $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, "${archive}?entry=$($package.Start)")
         $request.Headers.Range = [System.Net.Http.Headers.RangeHeaderValue]::new($package.Start, $package.End)
         $pending = "$path.$PID.tmp"
         try {
@@ -60,7 +71,7 @@ try {
                     $deflate.Dispose()
                 }
                 if ((Get-Item -LiteralPath $pending).Length -ne $package.Size -or
-                    (Get-FileHash -LiteralPath $pending).Hash -ne $package.Sha256) {
+                    (Get-ContentSha256 $pending) -ne $package.Sha256) {
                     throw "Package failed checksum verification: $($package.Path)."
                 }
                 [System.IO.File]::Move($pending, $path)
