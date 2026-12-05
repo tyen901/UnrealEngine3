@@ -679,7 +679,9 @@ void FLensFlareDynamicData::SortElements()
 /** Initialization constructor. */
 FLensFlareSceneProxy::FLensFlareSceneProxy(const ULensFlareComponent* Component) :
 	  FPrimitiveSceneProxy(Component, Component->Template ? Component->Template->GetFName() : NAME_None)
+#if !UE3_RETAIL_TD
 	, FPrimitiveSceneProxyOcclusionTracker(Component)
+#endif
 	, Owner(Component->GetOwner())
 	, bSelected(Component->IsOwnerSelected())
 	, bIsActive(Component->bIsActive)
@@ -709,6 +711,10 @@ FLensFlareSceneProxy::FLensFlareSceneProxy(const ULensFlareComponent* Component)
 	, MinStrength(Component->MinStrength)
 #endif
 	, MobileOcclusionPercentage(0.0f)
+#if UE3_RETAIL_TD
+	, CoveragePercentage(0.0f)
+#endif
+	, ScreenPercentageMap(NULL)
 	, SourceColor(Component->SourceColor)
 	, DynamicData(NULL)
 #if WITH_READ
@@ -731,6 +737,7 @@ FLensFlareSceneProxy::FLensFlareSceneProxy(const ULensFlareComponent* Component)
 
 	ScreenPercentageMap = &(Component->Template->ScreenPercentageMap);
 
+#if !UE3_RETAIL_TD
 	static const FLOAT BoundsOffset = 1.0f;
 	static const FLOAT BoundsScale = 1.1f;
 	static const FLOAT BoundsScaledOffset = BoundsOffset * BoundsScale;
@@ -740,6 +747,7 @@ FLensFlareSceneProxy::FLensFlareSceneProxy(const ULensFlareComponent* Component)
 		Component->Bounds.BoxExtent * BoundsScale + BoundsScaledOffsetVector,
 		Component->Bounds.SphereRadius * BoundsScale + BoundsScaledOffset
 		);
+#endif
 
 	// Make a local copy of the template elements...
 	DynamicData = new FLensFlareDynamicData(Component, this);
@@ -926,6 +934,20 @@ void FLensFlareSceneProxy::SetIsActive_RenderThread(UBOOL bInIsActive)
  */
 UBOOL FLensFlareSceneProxy::UpdateAndRenderOcclusionData(FPrimitiveDrawInterface* PDI,const FSceneView* View,UINT DPGIndex,DWORD Flags)
 {
+#if UE3_RETAIL_TD
+	FSceneViewState* const State = static_cast<FSceneViewState*>(View->State);
+	if (!State)
+	{
+		return FALSE;
+	}
+
+	FLOAT ScreenPercentage;
+	if (State->GetPrimitiveCoveragePercentage(PrimitiveSceneInfo->Component, ScreenPercentage))
+	{
+		CoveragePercentage = ScreenPercentageMap ? ScreenPercentageMap->GetValue(ScreenPercentage) : 1.0f;
+	}
+	return TRUE;
+#else
 	FSceneViewState* State = (FSceneViewState*)(View->State);
 	if (State != NULL)
 	{
@@ -988,6 +1010,7 @@ UBOOL FLensFlareSceneProxy::UpdateAndRenderOcclusionData(FPrimitiveDrawInterface
 	}
 
 	return FALSE;
+#endif
 }
 
 /** 

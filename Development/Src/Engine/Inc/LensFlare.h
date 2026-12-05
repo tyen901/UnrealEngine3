@@ -8,7 +8,9 @@
 class FLensFlareSceneProxy;
 
 #include "EngineLensFlareClasses.h"
+#if !UE3_RETAIL_TD
 #include "PrimitiveSceneProxyOcclusionTracker.h"
+#endif
 
 class ULensFlare;
 class ULensFlareComponent;
@@ -223,7 +225,10 @@ protected:
 //
 //	Scene Proxies
 //
-class FLensFlareSceneProxy : public FPrimitiveSceneProxy, public FPrimitiveSceneProxyOcclusionTracker
+class FLensFlareSceneProxy : public FPrimitiveSceneProxy
+#if !UE3_RETAIL_TD
+	, public FPrimitiveSceneProxyOcclusionTracker
+#endif
 {
 public:
 	/** Initialization constructor. */
@@ -291,9 +296,9 @@ public:
 	 */
 	void SetIsActive_RenderThread(UBOOL bInIsActive);
 
-	// This MUST be overriden
 	virtual FLOAT GetOcclusionPercentage(const FSceneView& View) const
 	{
+#if !UE3_RETAIL_TD
 		if (View.Family->ShowFlags & SHOW_Game)
 		{
 #if WITH_REALD
@@ -311,6 +316,7 @@ public:
 			return 1.0f;
 #endif
 		}
+#endif
 		return CoveragePercentage;
 	}
 
@@ -393,6 +399,9 @@ protected:
 
 	FLOAT	MobileOcclusionPercentage;
 
+#if UE3_RETAIL_TD
+	FLOAT CoveragePercentage;
+#endif
 	/** Occlusion mapping - screen percentage coverage will be looked up in here */
 	FRawDistributionFloat* ScreenPercentageMap;
 
