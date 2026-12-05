@@ -22,6 +22,7 @@
 #include "UnPhysicalMaterial.h"
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "UnActorClothPhysics.h"
+#include "SaveGameSummary.h"
 #include "ShaderManager.h"
 #endif
 
@@ -394,7 +395,11 @@ void UWorld::StaticConstructor()
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, PersistentFaceFXAnimSet ) );
 #endif
+#if UE3_RETAIL_NATIVE_LOOKUP
+	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, SaveGameSummary ) );
+#else
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, SaveGameSummary_DEPRECATED ) );
+#endif
 	TheClass->EmitObjectArrayReference( STRUCT_OFFSET( UWorld, Levels ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, CurrentLevel ) );
 	TheClass->EmitObjectReference( STRUCT_OFFSET( UWorld, CurrentLevelPendingVisibility ) );
@@ -441,7 +446,11 @@ void UWorld::Serialize( FArchive& Ar )
 	Ar << EditorViews[1];
 	Ar << EditorViews[2];
 	Ar << EditorViews[3];
+#if UE3_RETAIL_NATIVE_LOOKUP
+	Ar << SaveGameSummary;
+#else
 	Ar << SaveGameSummary_DEPRECATED;
+#endif
 
 	if (Ar.Ver() < VER_REMOVED_DECAL_MANAGER_FROM_UWORLD)
 	{

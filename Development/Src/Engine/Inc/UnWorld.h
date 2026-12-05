@@ -44,8 +44,11 @@ class UWorld : public UObject, public FNetworkNotify
 	/** Saved editor viewport states - one for each view type. Indexed using ELevelViewportType above.							*/
 	FLevelViewportInfo							EditorViews[4];
 
-	/** Reference to last save game info used for serialization. The only time this is non NULL is during UEngine::SaveGame(..) */
+#if UE3_RETAIL_NATIVE_LOOKUP
+	class USaveGameSummary*						SaveGameSummary;
+#else
 	class UDEPRECATED_SaveGameSummary*			SaveGameSummary_DEPRECATED;
+#endif
 
 private:
 	/** The unnamed game connection(s) for client/server communication */

@@ -31,6 +31,12 @@ public:
 	DECLARE_CLASS(UPowerupDataProvider, UInventoryDataProvider, CLASS_Transient, Engine)
 };
 
+class UPickupDataProvider : public UUIDynamicDataProvider
+{
+public:
+	DECLARE_CLASS(UPickupDataProvider, UUIDynamicDataProvider, CLASS_Transient, Engine)
+};
+
 class UPlayerOwnerDataProvider : public UPlayerDataProvider
 {
 public:

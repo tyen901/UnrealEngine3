@@ -266,6 +266,8 @@ void AutoCheckNativeClassSizesEngine( UBOOL& Mismatch )
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 
 #include "ConsoleEntry.h"
+#include "DebugManager.h"
+#include "SaveGameSummary.h"
 #include "EngineCameraClassesProfile.h"
 
 void InitializeRetailCameraAnimRegistrants(INT& Lookup);
@@ -650,7 +652,25 @@ IMPLEMENT_CLASS(UEngineTypes);
 IMPLEMENT_CLASS(UEngineBaseTypes);
 IMPLEMENT_CLASS(UEngine);
 IMPLEMENT_CLASS(UGameEngine);
+#if UE3_RETAIL_NATIVE_LOOKUP
+IMPLEMENT_CLASS(UDebugManager);
+IMPLEMENT_CLASS(USaveGameSummary);
+
+static_assert(sizeof(UDebugManager) == 0x44);
+static_assert(offsetof(UDebugManager, FirstColoredMip) == 0x3c);
+static_assert(offsetof(UEngine, DebugManager) == 0x2e4);
+static_assert(sizeof(USaveGameSummary) == 0x50);
+static_assert(offsetof(USaveGameSummary, BaseLevel) == 0x3c);
+static_assert(offsetof(USaveGameSummary, Description) == 0x44);
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassDebugManager() { return UDebugManager::StaticClass(); }
+UClass* StaticClassSaveGameSummary() { return USaveGameSummary::StaticClass(); }
+}
+#else
 IMPLEMENT_CLASS(UDEPRECATED_SaveGameSummary);
+#endif
 IMPLEMENT_CLASS(UObjectReferencer);
 
 
@@ -916,6 +936,10 @@ void UEngine::Init()
 		// Set colors for selection materials
 		SelectedMaterialColor = DefaultSelectedMaterialColor;
 		UnselectedMaterialColor = FLinearColor::Black;
+#endif
+
+#if UE3_RETAIL_NATIVE_LOOKUP
+		DebugManager = ConstructObject<UDebugManager>(UDebugManager::StaticClass());
 #endif
 
 		// Create the global chart-drawing object.
