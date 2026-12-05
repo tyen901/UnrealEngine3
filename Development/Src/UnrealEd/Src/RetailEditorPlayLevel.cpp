@@ -1,5 +1,10 @@
 #include "RetailEditorFrame.h"
 #include "BusyCursor.h"
+#include "BSPOps.h"
+#include "CrossLevelReferences.h"
+#include "LevelUtils.h"
+#include "RetailEditorModes.h"
+#include "UnConsoleSupportContainer.h"
 #include "EngineDecalClasses.h"
 #include "EngineAudioDeviceClassesProfile.h"
 #include "RetailUnrealEdEngine.h"
@@ -302,5 +307,327 @@ void UEditorEngine::Tick(FLOAT DeltaSeconds)
 		{
 			RestoreEditorWorld(EditorWorld);
 		}
+	}
+}
+
+namespace
+{
+const TCHAR PlayStartTag[] = TEXT("PlayWorldStart");
+
+class FScopedPlayPropagationPause
+{
+public:
+	FScopedPlayPropagationPause() { GObjectPropagator->Pause(); }
+	~FScopedPlayPropagationPause() { GObjectPropagator->Unpause(); }
+};
+
+FString PlayPackagePath(const FString& Directory, const FString& PackageName)
+{
+	return Directory * (PackageName + TEXT(".") + FURL::DefaultMapExt);
+}
+
+class FScopedPlayPackageNames
+{
+public:
+	FScopedPlayPackageNames(const TCHAR* Prefix, const TArray<UWorld*>& Worlds)
+		: Manager(*GCrossLevelReferenceManager), PreviousPrefix(Manager.GetPIEPrefix())
+	{
+		Manager.SetPIEPrefix(Prefix);
+		const FString NamePrefix(Prefix);
+		const TArray<ULevelStreaming*>& Levels = GWorld->GetWorldInfo()->StreamingLevels;
+		for (INT Index = 0; Index < Levels.Num(); ++Index)
+		{
+			if (Levels(Index) && Levels(Index)->PackageName != NAME_None)
+			{
+				PrefixName(Levels(Index)->PackageName, NamePrefix);
+			}
+		}
+		for (INT WorldIndex = 0; WorldIndex < Worlds.Num(); ++WorldIndex)
+		{
+			UPackage* Package = Worlds(WorldIndex)->GetOutermost();
+			const INT SavedIndex = OriginalImports.AddItem(FImportRestore());
+			OriginalImports(SavedIndex).Package = Package;
+			OriginalImports(SavedIndex).Imports = Package->ImportGuids;
+			for (INT ImportIndex = 0; ImportIndex < Package->ImportGuids.Num(); ++ImportIndex)
+			{
+				FName& LevelName = Package->ImportGuids(ImportIndex).LevelName;
+				LevelName = FName(*(NamePrefix + LevelName.ToString()));
+			}
+		}
+	}
+
+	~FScopedPlayPackageNames()
+	{
+		for (INT Index = 0; Index < Names.Num(); ++Index)
+		{
+			*Names(Index).Destination = Names(Index).Original;
+		}
+		for (INT Index = 0; Index < OriginalImports.Num(); ++Index)
+		{
+			OriginalImports(Index).Package->ImportGuids = OriginalImports(Index).Imports;
+		}
+		Manager.SetPIEPrefix(*PreviousPrefix);
+	}
+
+private:
+	void PrefixName(FName& Destination, const FString& Prefix)
+	{
+		FNameRestore Restore = { &Destination, Destination };
+		Names.AddItem(Restore);
+		Destination = FName(*(Prefix + Destination.ToString()));
+	}
+
+	struct FNameRestore
+	{
+		FName* Destination;
+		FName Original;
+	};
+	struct FImportRestore
+	{
+		UPackage* Package;
+		TArray<FLevelGuids> Imports;
+	};
+	FCrossLevelReferenceManager& Manager;
+	FString PreviousPrefix;
+	TArray<FNameRestore> Names;
+	TArray<FImportRestore> OriginalImports;
+};
+}
+
+UBOOL UEditorEngine::SavePlayWorldPackages(const TCHAR* Prefix, UBOOL bConsolePlay)
+{
+	if (bConsolePlay && !GUnrealEd->SaveDirtyPackages(FALSE, FALSE))
+	{
+		return FALSE;
+	}
+
+	GWorld->UpdateCullDistanceVolumes();
+	const FString Directory = FString(appBaseDir()) * AutoSaveDir;
+	GFileManager->MakeDirectory(*Directory, TRUE);
+	TArray<UWorld*> Worlds;
+	FLevelUtils::GetWorlds(Worlds, TRUE);
+	const FScopedPlayPackageNames PlayNames(Prefix, Worlds);
+	UBOOL bSaved = TRUE;
+	for (INT Index = 0; Index < Worlds.Num(); ++Index)
+	{
+		UWorld* World = Worlds(Index);
+		UPackage* Package = World->GetOutermost();
+		const UBOOL bWasDirty = Package->IsDirty();
+		const FString Name = FString(Prefix) + Package->GetName();
+		bSaved &= World->SaveWorld(PlayPackagePath(Directory, Name), FALSE, FALSE, TRUE);
+		Package->MarkPackageDirty(bWasDirty);
+	}
+	return bSaved;
+}
+
+FString UEditorEngine::BuildPlayWorldURL(const TCHAR* MapName)
+{
+	FString URL(MapName);
+	if (bHasPlayWorldPlacement)
+	{
+		URL += TEXT("#");
+		URL += PlayStartTag;
+	}
+	URL += InEditorGameURLOptions;
+	return URL;
+}
+
+UBOOL UEditorEngine::SpawnPlayFromHereTeleporter(UWorld* World, ATeleporter*& PlayerStart)
+{
+	PlayerStart = NULL;
+	if (!bHasPlayWorldPlacement)
+	{
+		return TRUE;
+	}
+
+	AWorldInfo* WorldInfo = World->GetWorldInfo();
+	const UBOOL bPathsWereBuilt = WorldInfo->bPathsRebuilt;
+	PlayerStart = Cast<ATeleporter>(World->SpawnActor(ATeleporter::StaticClass(), NAME_None,
+		PlayWorldLocation, PlayWorldRotation));
+	WorldInfo->bPathsRebuilt = bPathsWereBuilt;
+	if (!PlayerStart)
+	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd("Prompt_22"));
+		return FALSE;
+	}
+	World->PersistentLevel->AddToNavList(PlayerStart);
+	PlayerStart->Tag = FName(PlayStartTag);
+	return TRUE;
+}
+
+void UEditorEngine::PlayInEditor()
+{
+	UE3::RetailUnrealEd::FEditorModeTools& ModeTools = UE3::RetailUnrealEd::GEditorModeTools();
+	if (ModeTools.GetCurrentModeID() == UE3::RetailUnrealEd::EM_InterpEdit)
+	{
+		if (!appMsgf(AMT_YesNo, *LocalizeUnrealEd("PIENeedsToCloseMatineeQ")))
+		{
+			return;
+		}
+		ModeTools.SetCurrentMode(UE3::RetailUnrealEd::EM_Default);
+	}
+
+	const FScopedBusyCursor BusyCursor;
+	const FScopedPlayPropagationPause Pause;
+	if (PlayWorld)
+	{
+		EndPlayMap();
+	}
+
+	UWorld* EditorWorld = GWorld;
+	bWorldPackageWasDirty = EditorWorld->GetOutermost()->IsDirty();
+	const FString PlayMapName = FString(PLAYWORLD_PACKAGE_PREFIX) + EditorWorld->GetOutermost()->GetName();
+	if (!SavePlayWorldPackages(PLAYWORLD_PACKAGE_PREFIX, FALSE))
+	{
+		return;
+	}
+
+	const FString Directory = FString(appBaseDir()) * AutoSaveDir;
+	SetPlayInEditorWorld(NULL);
+	FCrossLevelReferenceManager::SwitchToPIEManager();
+	const AWorldInfo* EditorWorldInfo = EditorWorld->GetWorldInfo();
+	for (INT Index = 0; Index < EditorWorldInfo->StreamingLevels.Num(); ++Index)
+	{
+		ULevelStreaming* StreamingLevel = EditorWorldInfo->StreamingLevels(Index);
+		if (StreamingLevel && StreamingLevel->PackageName != NAME_None)
+		{
+			const FString PackageName = FString(PLAYWORLD_PACKAGE_PREFIX) + StreamingLevel->PackageName.ToString();
+			LoadPackage(NULL, *PlayPackagePath(Directory, PackageName), LOAD_FindIfFail);
+		}
+	}
+	UPackage* Package = LoadPackage(NULL, *PlayPackagePath(Directory, PlayMapName), LOAD_FindIfFail);
+	UWorld* LoadedWorld = Package ? FindObject<UWorld>(Package, TEXT("TheWorld")) : NULL;
+	if (LoadedWorld)
+	{
+		GWorld = LoadedWorld;
+		LoadedWorld->Init();
+		FBSPOps::bspValidateBrush(LoadedWorld->GetBrush()->Brush, FALSE, TRUE);
+	}
+	FCrossLevelReferenceManager::SwitchToStandardManager();
+	RestoreEditorWorld(EditorWorld);
+
+	if (!LoadedWorld)
+	{
+		appMsgf(AMT_OK, *LocalizeUnrealEd("Error_FailedCreateEditorPreviewWorld"));
+		return;
+	}
+
+	PlayWorld = LoadedWorld;
+	PlayWorld->ClearFlags(RF_Standalone);
+	ATeleporter* PlayerStart;
+	if (!SpawnPlayFromHereTeleporter(PlayWorld, PlayerStart))
+	{
+		EndPlayMap();
+		return;
+	}
+
+	SetPlayInEditorWorld(PlayWorld);
+	const FURL URL(NULL, *BuildPlayWorldURL(*PlayMapName), TRAVEL_Absolute);
+	PlayWorld->SetGameInfo(URL);
+	PlayWorld->BeginPlay(URL);
+
+	FString Error;
+	if (Client)
+	{
+		GameViewport = ConstructObject<UGameViewportClient>(GameViewportClientClass, this);
+		GameViewport->bIsPlayInEditorViewport = TRUE;
+		if (!GameViewport->eventInit(Error))
+		{
+			appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_CouldntSpawnPlayer"), *Error));
+			RestoreEditorWorld(EditorWorld);
+			EndPlayMap();
+			return;
+		}
+	}
+	for (FLocalPlayerIterator Player(this); Player; ++Player)
+	{
+		if (!Player->SpawnPlayActor(URL.String(TRUE), Error))
+		{
+			appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("Error_CouldntSpawnPlayer"), *Error));
+			RestoreEditorWorld(EditorWorld);
+			EndPlayMap();
+			return;
+		}
+	}
+	if (Client)
+	{
+		for (INT Index = 0; Index < ViewportClients.Num(); ++Index)
+		{
+			if (FEditorLevelViewportClient* Viewport = ViewportClients(Index))
+			{
+				Viewport->SetRealtime(FALSE, TRUE);
+			}
+		}
+		FViewportFrame* ViewportFrame = Client->CreateViewportFrame(GameViewport,
+			TEXT("In Editor Game"), GSystemSettings.ResX, GSystemSettings.ResY, FALSE);
+		GameViewport->SetViewportFrame(ViewportFrame);
+		if (GameViewport->Viewport)
+		{
+			GameViewport->Viewport->SetPlayInEditorViewport();
+		}
+	}
+	RestoreEditorWorld(EditorWorld);
+}
+
+void UEditorEngine::PlayOnConsole(INT ConsoleIndex)
+{
+	FConsoleSupport* Console = FConsoleSupportContainer::GetConsoleSupportContainer()->GetConsoleSupport(ConsoleIndex);
+	if (!Console)
+	{
+		return;
+	}
+
+	const FScopedPlayPropagationPause Pause;
+	ATeleporter* PlayerStart;
+	if (!SpawnPlayFromHereTeleporter(GWorld, PlayerStart))
+	{
+		return;
+	}
+
+	FString PlatformName(Console->GetPlatformName());
+	if (PlatformName == CONSOLESUPPORT_NAME_360)
+	{
+		PlatformName = CONSOLESUPPORT_NAME_360_SHORT;
+	}
+	const FString Prefix = FString(PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX) + PlatformName;
+	const FString MapName = Prefix + GWorld->GetOutermost()->GetName();
+	const UBOOL bSaved = SavePlayWorldPackages(*Prefix, TRUE);
+	if (PlayerStart)
+	{
+		GWorld->DestroyActor(PlayerStart);
+	}
+	if (!bSaved)
+	{
+		return;
+	}
+
+	const FString Directory = FString(appBaseDir()) * AutoSaveDir;
+	FString MapFiles = FString::Printf(TEXT("\"%s\""), *PlayPackagePath(Directory, MapName));
+	const AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+	for (INT Index = 0; Index < WorldInfo->StreamingLevels.Num(); ++Index)
+	{
+		ULevelStreaming* StreamingLevel = WorldInfo->StreamingLevels(Index);
+		if (StreamingLevel && StreamingLevel->PackageName != NAME_None)
+		{
+			const FString Name = Prefix + StreamingLevel->PackageName.ToString();
+			MapFiles += FString::Printf(TEXT(" \"%s\""), *PlayPackagePath(Directory, Name));
+		}
+	}
+	TCHAR OutputCommand[1024] = {};
+	const FString URL = BuildPlayWorldURL(*MapName);
+
+	// The retail Tools.dll RunGame slot takes no target list, and its buffer
+	// size is bytes. The later UnConsoleTools.h virtual has a different ABI.
+	using FLegacyRunGame = void (__thiscall*)(FConsoleSupport*, const TCHAR*, const TCHAR*, TCHAR*, INT);
+	static_assert(sizeof(void*) == 4 && sizeof(FLegacyRunGame) == sizeof(void*));
+	constexpr INT LegacyRunGameIndex = 0x44 / sizeof(void*);
+	const void* const* ConsoleVTable;
+	appMemcpy(&ConsoleVTable, Console, sizeof(ConsoleVTable));
+	FLegacyRunGame RunGame;
+	appMemcpy(&RunGame, ConsoleVTable + LegacyRunGameIndex, sizeof(RunGame));
+	RunGame(Console, *MapFiles, *URL, OutputCommand, sizeof(OutputCommand));
+	if (OutputCommand[0])
+	{
+		GEngine->Exec(OutputCommand, *GLog);
 	}
 }

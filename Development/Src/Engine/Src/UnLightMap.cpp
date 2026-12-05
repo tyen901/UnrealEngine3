@@ -1570,6 +1570,7 @@ FLightMap2D* FLightMap2D::AllocateLightMap(UObject* LightMapOuter,FLightMapData2
 #if _MSC_VER && !CONSOLE && !UE3_LEAN_AND_MEAN && !DEDICATED_SERVER
 INT CompareLightmaps( FLightMapAllocation* A, FLightMapAllocation* B )
 {
+#if !UE3_RETAIL_TD
 	PTRINT InstancedMeshA = A->Primitive->IsA(UInstancedStaticMeshComponent::StaticClass()) ? PTRINT(A->Primitive) : 0;
 	PTRINT InstancedMeshB = B->Primitive->IsA(UInstancedStaticMeshComponent::StaticClass()) ? PTRINT(B->Primitive) : 0;
 	PTRINT ProcBuildingA = InstancedMeshA ? PTRINT(A->Primitive->GetOuter()) : 0;
@@ -1589,7 +1590,7 @@ INT CompareLightmaps( FLightMapAllocation* A, FLightMapAllocation* B )
 		return InstanceMeshDiff;
 	}
 
-	// Sort on bounding box size third.
+#endif
 	return Max(B->TotalSizeX,B->TotalSizeY) - Max(A->TotalSizeX,A->TotalSizeY);
 }
 IMPLEMENT_COMPARE_POINTER(FLightMapAllocation,UnLightMap,{ return CompareLightmaps(A, B); });

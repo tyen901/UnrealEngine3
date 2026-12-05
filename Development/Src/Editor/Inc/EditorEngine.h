@@ -91,6 +91,9 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	virtual void FinishAllSnaps();
 	virtual void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE);
 	virtual void StartQueuedPlayMapRequest();
+	virtual UBOOL SavePlayWorldPackages(const TCHAR* Prefix, UBOOL bConsolePlay);
+	virtual FString BuildPlayWorldURL(const TCHAR* MapName);
+	virtual UBOOL SpawnPlayFromHereTeleporter(UWorld* World, class ATeleporter*& PlayerStart);
 	virtual void PlayInEditor();
 	virtual void PlayOnConsole(INT ConsoleIndex);
 	virtual void EndPlayMap();

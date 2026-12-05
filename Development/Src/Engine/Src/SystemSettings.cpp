@@ -1717,10 +1717,12 @@ void FSystemSettings::ApplySettings( FSystemSettings& OldSystemSettings )
 		TComponentReattachContext<UDecalComponent> PropagateDecalComponentChanges;
 	}
 
+#if !UE3_RETAIL_TD
 	if( OldSystemSettings.bAllowRadialBlur != bAllowRadialBlur )
 	{
 		TComponentReattachContext<URadialBlurComponent> PropagateRadialBlurComponentChanges;
 	}
+#endif
 
 	// Update the texture detail
 	GSystemSettings.UpdateTextureStreaming();

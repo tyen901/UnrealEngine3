@@ -1996,6 +1996,75 @@ void UPrimitiveComponent::execGetRotation(FFrame& Stack,RESULT_DECL)
 }
 IMPLEMENT_FUNCTION(UPrimitiveComponent,INDEX_NONE,execGetRotation);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+namespace
+{
+const Native* FindPrimitiveComponentNative(const TCHAR* Name)
+{
+	static const struct
+	{
+		const TCHAR* Name;
+		Native Function;
+	} Entries[] =
+	{
+#define BIND_PRIMITIVE_NATIVE(Name) { TEXT("intUPrimitiveComponentexec" #Name), static_cast<Native>(&UPrimitiveComponent::exec##Name) }
+			BIND_PRIMITIVE_NATIVE(GetRotation),
+			BIND_PRIMITIVE_NATIVE(SetAbsolute),
+			BIND_PRIMITIVE_NATIVE(SetScale3D),
+			BIND_PRIMITIVE_NATIVE(SetScale),
+			BIND_PRIMITIVE_NATIVE(SetRotation),
+			BIND_PRIMITIVE_NATIVE(SetTranslation),
+			BIND_PRIMITIVE_NATIVE(SetActorCollision),
+			BIND_PRIMITIVE_NATIVE(SetTraceBlocking),
+			BIND_PRIMITIVE_NATIVE(SetViewOwnerDepthPriorityGroup),
+			BIND_PRIMITIVE_NATIVE(SetDepthPriorityGroup),
+			BIND_PRIMITIVE_NATIVE(SetLightingChannels),
+			BIND_PRIMITIVE_NATIVE(SetCullDistance),
+			BIND_PRIMITIVE_NATIVE(SetLightEnvironment),
+			BIND_PRIMITIVE_NATIVE(SetShadowParent),
+			BIND_PRIMITIVE_NATIVE(SetIgnoreOwnerHidden),
+			BIND_PRIMITIVE_NATIVE(SetOwnerNoSeeWithShadow),
+			BIND_PRIMITIVE_NATIVE(SetOnlyOwnerSee),
+			BIND_PRIMITIVE_NATIVE(SetOwnerNoSee),
+			BIND_PRIMITIVE_NATIVE(SetHidden),
+			BIND_PRIMITIVE_NATIVE(SetRBDominanceGroup),
+			BIND_PRIMITIVE_NATIVE(GetRootBodyInstance),
+			BIND_PRIMITIVE_NATIVE(SetPhysMaterialOverride),
+			BIND_PRIMITIVE_NATIVE(SetNotifyRigidBodyCollision),
+			BIND_PRIMITIVE_NATIVE(SetRBChannel),
+			BIND_PRIMITIVE_NATIVE(SetRBCollidesWithChannel),
+			BIND_PRIMITIVE_NATIVE(SetBlockRigidBody),
+			BIND_PRIMITIVE_NATIVE(RigidBodyIsAwake),
+			BIND_PRIMITIVE_NATIVE(PutRigidBodyToSleep),
+			BIND_PRIMITIVE_NATIVE(WakeRigidBody),
+			BIND_PRIMITIVE_NATIVE(SetRBRotation),
+			BIND_PRIMITIVE_NATIVE(SetRBPosition),
+			BIND_PRIMITIVE_NATIVE(SetRBAngularVelocity),
+			BIND_PRIMITIVE_NATIVE(SetRBLinearVelocity),
+			BIND_PRIMITIVE_NATIVE(AddRadialForce),
+			BIND_PRIMITIVE_NATIVE(AddForce),
+			BIND_PRIMITIVE_NATIVE(AddRadialImpulse),
+			BIND_PRIMITIVE_NATIVE(AddImpulse),
+#undef BIND_PRIMITIVE_NATIVE
+	};
+	for (const auto& Entry : Entries)
+	{
+		if (appStrcmp(Name, Entry.Name) == 0)
+		{
+			return &Entry.Function;
+		}
+	}
+	return NULL;
+}
+}
+
+void InitializeRetailPrimitiveComponentRegistrant(INT& Lookup)
+{
+	UPrimitiveComponent::StaticClass();
+	RegisterRetailNativeLookupProvider(Lookup, FindPrimitiveComponentNative);
+}
+#endif
+
 /**
  *	Setup the information required for rendering LightMap Density mode
  *	for this component.
