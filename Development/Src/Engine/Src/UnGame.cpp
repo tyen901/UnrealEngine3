@@ -66,6 +66,8 @@ static_assert(offsetof(UGameEngine, PackagesToFullyLoad) == 0x4a0);
 #include "GFxUIClasses.h"
 #endif
 
+DECLARE_STATS_GROUP(TEXT("Game"),STATGROUP_Game);
+
 UBOOL GDisallowNetworkTravel = FALSE;
 UNetConnection* GPreLoginConnection = NULL;
 

@@ -22,9 +22,6 @@
 /** Needs LOG_DETAILED_DUMPSTATS to be 1 **/
 UBOOL GLogDetailedDumpStats = TRUE; 
 
-/** Game stats */
-DECLARE_STATS_GROUP(TEXT("Game"),STATGROUP_Game);
-
 DECLARE_CYCLE_STAT(TEXT("AI VisManager Time"),STAT_AIVisManagerTime,STATGROUP_Game);
 
 DECLARE_CYCLE_STAT(TEXT("Async Work Wait"),STAT_AsyncWorkWaitTime,STATGROUP_Game);

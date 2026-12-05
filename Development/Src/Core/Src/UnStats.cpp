@@ -544,7 +544,7 @@ void FStatManager::CreateCanonicalStats(void)
 		if (Factory->StatType == STATTYPE_CycleCounter)
 		{
 			FStatGroup* Group = GetGroup(Factory->GroupId);
-			check(Group);
+			checkf(Group, TEXT("Missing stat group %u for %s (%u)"), Factory->GroupId, Factory->CounterName, Factory->StatId);
 			// Create the canonical stat and add it to the group
 			FCycleStat* Stat = Factory->CreateStat(NULL,FALSE);
 			Group->CanonicalCycleStats.Set(Stat->StatId,Stat);
