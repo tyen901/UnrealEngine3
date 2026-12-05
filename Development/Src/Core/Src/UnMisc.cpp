@@ -3459,7 +3459,7 @@ UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename
 	{
 		return 0;
 	}
-	UBOOL SaveAsUnicode=0, ConvertToAnsi=0, Success=1;
+	UBOOL SaveAsUnicode=0, ConvertToAnsi=0;
 	for( INT i=0; i<String.Len(); i++ )
 	{
 		if( (*String)[i] != FromAnsi(ToAnsi((*String)[i])) )
@@ -3481,24 +3481,27 @@ UBOOL appWriteStringToFileInternal (const FString& String, const TCHAR* Filename
 	{
 		Ar->Serialize( const_cast<TCHAR*>(*String), String.Len()*sizeof(TCHAR) );
 	}
+	else if( ConvertToAnsi )
+	{
+		FTCHARToANSI Convert(*String);
+		Ar->Serialize( (ANSICHAR*)Convert, Convert.Length() );
+	}
 	else
-		if( ConvertToAnsi )
+	{
+		TArray<ANSICHAR> AnsiBuffer(String.Len());
+		for( INT i=0; i<String.Len(); i++ )
 		{
-			FTCHARToANSI Convert(*String);
-			Ar->Serialize( (ANSICHAR*)Convert, Convert.Length() );
+			AnsiBuffer(i) = ToAnsi((*String)[i]);
 		}
-		else
-		{
-			TArray<ANSICHAR> AnsiBuffer(String.Len());
-			for( INT i=0; i<String.Len(); i++ )
-				AnsiBuffer(i) = ToAnsi((*String)[i]);
-			Ar->Serialize( const_cast<ANSICHAR*>(&AnsiBuffer(0)), String.Len() );
-		}
-		delete Ar;
-		if( !Success )
-			GFileManager->Delete( Filename );
-		return Success;
-
+		Ar->Serialize(AnsiBuffer.GetData(), AnsiBuffer.Num());
+	}
+	const UBOOL bWritten = Ar->Close() && !Ar->IsError();
+	delete Ar;
+	if (!bWritten && !Append)
+	{
+		FileManager->Delete(Filename);
+	}
+	return bWritten;
 }
 //
 // Write the FString to a file.
