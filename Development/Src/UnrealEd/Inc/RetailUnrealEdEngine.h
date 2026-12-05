@@ -42,6 +42,22 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
 	virtual UBOOL SaveDirtyPackages(UBOOL bSaveMapPackages, UBOOL bSaveAllWithoutPrompt);
 
+	void SetPivot(FVector Pivot, UBOOL bSnap, UBOOL bAssign, UBOOL bIgnoreAxis) override;
+	void FinishAllSnaps() override;
+	void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE) override;
+	virtual void NoteActorMovement();
+	virtual void ResetPivot();
+	virtual void NoteSelectionChange();
+	virtual void UpdatePropertyWindows();
+	virtual void SelectActor(AActor* Actor, UBOOL bSelect, FViewportClient* Viewport, UBOOL bNotify, UBOOL bSelectEvenIfHidden = FALSE);
+
+	UBOOL Exec_Edit(const TCHAR* Cmd, FOutputDevice& Ar);
+	UBOOL Exec_Actor(const TCHAR* Cmd, FOutputDevice& Ar);
+	UBOOL Exec_SkeletalMesh(const TCHAR* Cmd, FOutputDevice& Ar);
+	UBOOL Exec_Mode(const TCHAR* Cmd, FOutputDevice& Ar);
+	UBOOL Exec_Pivot(const TCHAR* Cmd, FOutputDevice& Ar);
+
+	void AttemptAutosave();
 	UBOOL CanAutosave() const;
 	UBOOL AutoSaveSoon() const;
 	INT GetTimeTillAutosave() const;

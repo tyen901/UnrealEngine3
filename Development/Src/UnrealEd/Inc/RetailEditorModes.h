@@ -32,6 +32,8 @@ public:
 
 	virtual void Enter();
 	virtual void Exit();
+	virtual UBOOL Select(AActor*, UBOOL) { return FALSE; }
+	virtual void ActorSelectionChangeNotify() {}
 	void Serialize(FArchive& Ar) override;
 
 	FToolSettings* Settings;

@@ -45,6 +45,7 @@ public:
 	~FEdModeGeometry() override;
 	void Enter() override;
 	void Exit() override;
+	void ActorSelectionChangeNotify() override { GetFromSource(); }
 	void Serialize(FArchive& Ar) override;
 
 	FGeometryToolSettings* GetSettings() { return static_cast<FGeometryToolSettings*>(Settings); }

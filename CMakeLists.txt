@@ -949,6 +949,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
             "${stock_ue3}/UnrealEd/Src/RetailViewportTemplates.cpp"
             "${stock_ue3}/UnrealEd/Src/ViewportSplitterLayout.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailUnrealEdEngine.cpp"
+            "${stock_ue3}/UnrealEd/Src/RetailEditorPivot.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorModes.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorFrameMenus.cpp"
             "${stock_ue3}/UnrealEd/Src/RetailEditorMainMenu.cpp"
