@@ -2034,7 +2034,11 @@ struct FUIMenuInputMap
     }
 };
 
+#if UE3_RETAIL_TD
+class UUIDataStore_StringAliasMap : public UUIDataStore
+#else
 class UUIDataStore_StringAliasMap : public UUIDataStore_StringBase
+#endif
 {
 public:
     //## BEGIN PROPS UIDataStore_StringAliasMap
@@ -2065,7 +2069,14 @@ public:
         P_FINISH;
         *(INT*)Result=this->GetStringWithFieldName(FieldName,MappedString);
     }
+#if UE3_RETAIL_TD
+    DECLARE_CLASS(UUIDataStore_StringAliasMap,UUIDataStore,CLASS_Transient|CLASS_Config,Engine)
+    UBOOL GetFieldValue(const FString& FieldName,FUIProviderFieldValue& FieldValue,INT ArrayIndex) override;
+    void GetSupportedDataFields(TArray<FUIDataProviderField>& OutFields) override;
+    UBOOL ApplyStringStyle(const FString& Field,FUIStringNodeModifier& Modifier) override;
+#else
     DECLARE_CLASS(UUIDataStore_StringAliasMap,UUIDataStore_StringBase,0|CLASS_Transient|CLASS_Config,Engine)
+#endif
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
 	/* === UIDataProvider interface === */
