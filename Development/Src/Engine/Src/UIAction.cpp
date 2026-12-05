@@ -483,6 +483,14 @@ public:
 	DECLARE_CLASS(UUIAction_RefreshStats, UUIAction, 0, Engine)
 };
 
+class UUIAction_ShowGamercardForServerHost : public UUIAction
+{
+public:
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_ShowGamercardForServerHost, UUIAction, 0, Engine)
+};
+
 class UUIAction_SaveProfileSettings : public UUIAction
 {
 public:
@@ -516,6 +524,7 @@ public:
 IMPLEMENT_CLASS(UUIAction_FindOnlineGames);
 IMPLEMENT_CLASS(UUIAction_JoinOnlineGame);
 IMPLEMENT_CLASS(UUIAction_RefreshStats);
+IMPLEMENT_CLASS(UUIAction_ShowGamercardForServerHost);
 IMPLEMENT_CLASS(UUIAction_SaveProfileSettings);
 IMPLEMENT_CLASS(UUIAction_ShowDeviceSelectionUI);
 
@@ -525,6 +534,7 @@ static_assert(sizeof(UUIAction_JoinOnlineGame) == 0xf4);
 static_assert(offsetof(UUIAction_JoinOnlineGame, PendingGameJoin) == 0xe4);
 static_assert(offsetof(UUIAction_JoinOnlineGame, CachedWorldInfo) == 0xec);
 static_assert(sizeof(UUIAction_RefreshStats) == 0xe4);
+static_assert(sizeof(UUIAction_ShowGamercardForServerHost) == 0xe4);
 static_assert(sizeof(UUIAction_SaveProfileSettings) == 0xe8);
 static_assert(sizeof(UUIAction_ShowDeviceSelectionUI) == 0xfc);
 static_assert(offsetof(UUIAction_ShowDeviceSelectionUI, DeviceID) == 0xec);
@@ -623,6 +633,36 @@ void UUIAction_RefreshStats::Activated()
 	ActivateOutputLink(bSubmitted ? 1 : 0);
 }
 
+void UUIAction_ShowGamercardForServerHost::Activated()
+{
+	UBOOL bShown = FALSE;
+	for (INT TargetIndex = 0; TargetIndex < Targets.Num(); ++TargetIndex)
+	{
+		UUIList* List = Cast<UUIList>(Targets(TargetIndex));
+		if (!List)
+		{
+			continue;
+		}
+
+		const INT SelectedItem = List->GetCurrentItem();
+		if (SelectedItem != INDEX_NONE)
+		{
+			if (UUIDataStore_OnlineGameSearch* Store =
+				Cast<UUIDataStore_OnlineGameSearch>(List->DataSource.ResolvedDataStore))
+			{
+				UIDataStore_OnlineGameSearch_eventShowHostGamercard_Parms Parms(EC_EventParm);
+				Parms.ControllerIndex = static_cast<BYTE>(UUIInteraction::GetPlayerControllerId(PlayerIndex));
+				Parms.ListIndex = SelectedItem;
+				Parms.ReturnValue = FALSE;
+				Store->ProcessEvent(Store->FindFunctionChecked(ENGINE_ShowHostGamercard), &Parms);
+				bShown = Parms.ReturnValue == TRUE;
+			}
+		}
+		break;
+	}
+	ActivateOutputLink(bShown ? 1 : 0);
+}
+
 void UUIAction_SaveProfileSettings::Activated()
 {
 	bIsDone = TRUE;
@@ -693,6 +733,7 @@ namespace UE3::RetailEngine
 UClass* StaticClassUIAction_FindOnlineGames() { return UUIAction_FindOnlineGames::StaticClass(); }
 UClass* StaticClassUIAction_JoinOnlineGame() { return UUIAction_JoinOnlineGame::StaticClass(); }
 UClass* StaticClassUIAction_RefreshStats() { return UUIAction_RefreshStats::StaticClass(); }
+UClass* StaticClassUIAction_ShowGamercardForServerHost() { return UUIAction_ShowGamercardForServerHost::StaticClass(); }
 UClass* StaticClassUIAction_SaveProfileSettings() { return UUIAction_SaveProfileSettings::StaticClass(); }
 }
 
