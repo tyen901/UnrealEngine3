@@ -75,6 +75,7 @@ class UUnrealEdEngine : public UEditorEngine, public FNotifyHook
 	UUnrealEdOptions* GetUnrealEdOptions();
 	UThumbnailManager* GetThumbnailManager();
 	UBrowserManager* GetBrowserManager();
+	UBOOL CanSavePackage(UPackage* Package);
 };
 
 #pragma pack(pop)

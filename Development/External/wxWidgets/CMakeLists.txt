@@ -44,4 +44,5 @@ target_include_directories(UE3WxWidgets SYSTEM INTERFACE "${wx_source}/include" 
 target_compile_definitions(UE3WxWidgets INTERFACE __WXMSW__ WXUSINGDLL)
 target_link_libraries(UE3WxWidgets INTERFACE ${wx_libraries})
 set_property(TARGET UE3WxWidgets PROPERTY UE3_RUNTIME_DLLS "${wx_dlls}")
+set_property(TARGET UE3WxWidgets PROPERTY UE3_GENERATED_HEADERS "${wxsetup}/wx/setup.h")
 add_library(UE3::WxWidgets ALIAS UE3WxWidgets)

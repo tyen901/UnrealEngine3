@@ -387,7 +387,9 @@ private:
 	*/
 	void NavKeyPressed(wxNavigationKeyEvent& Event);
 
+#if !UE3_RETAIL_TD
 	DECLARE_EVENT_TABLE()
+#endif
 };
 
 #endif // __UNREALEDAPP_H__

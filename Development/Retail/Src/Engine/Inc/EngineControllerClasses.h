@@ -871,9 +871,7 @@ public:
 	virtual DWORD SeePawn(APawn *Other, UBOOL bMaySkipChecks = TRUE);
 	virtual DWORD LineOfSightTo(const AActor* Other, INT bUseLOSFlag=0, const FVector* chkLocation = NULL, UBOOL bTryAlternateTargetLoc = FALSE);
 	void CheckEnemyVisible();
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual void TickPlayerVisibility(FLOAT DeltaSeconds);
-#endif
 	virtual void HearNoise(AActor* NoiseMaker, FLOAT Loudness, FName NoiseType);
 
 	AActor* HandleSpecial(AActor *bestPath);
@@ -1796,10 +1794,6 @@ public:
     UBOOL CheckSpeedHack(FLOAT DeltaTime);
     INT FindStairRotation(FLOAT DeltaTime);
     virtual void CleanUpAudioComponents();
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual void TellPeerToTravel(struct FUniqueNetId ToPeerNetId);
-    virtual void TellPeerToTravelToSession(struct FUniqueNetId ToPeerNetId,FName SessionName,class UClass* SearchClass,BYTE* PlatformSpecificInfo,INT PlatformSpecificInfoSize);
-#endif
     virtual UBOOL IsControllerTiltActive() const;
     virtual void SetControllerTiltDesiredIfAvailable(UBOOL bActive);
     virtual void SetControllerTiltActive(UBOOL bActive);
@@ -1919,24 +1913,6 @@ public:
         P_FINISH;
         this->CleanUpAudioComponents();
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execTellPeerToTravel)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,ToPeerNetId);
-        P_FINISH;
-        this->TellPeerToTravel(ToPeerNetId);
-    }
-    DECLARE_FUNCTION(execTellPeerToTravelToSession)
-    {
-        P_GET_STRUCT(struct FUniqueNetId,ToPeerNetId);
-        P_GET_NAME(SessionName);
-        P_GET_OBJECT(UClass,SearchClass);
-        P_GET_ARRAY(BYTE,PlatformSpecificInfo);
-        P_GET_INT(PlatformSpecificInfoSize);
-        P_FINISH;
-        this->TellPeerToTravelToSession(ToPeerNetId,SessionName,SearchClass,PlatformSpecificInfo,PlatformSpecificInfoSize);
-    }
-#endif
     DECLARE_FUNCTION(execIsControllerTiltActive)
     {
         P_FINISH;
@@ -2675,10 +2651,6 @@ AUTOGENERATE_FUNCTION(APlayerController,-1,execSetOnlyUseControllerTiltInput);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetControllerTiltActive);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execSetControllerTiltDesiredIfAvailable);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execIsControllerTiltActive);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravelToSession);
-AUTOGENERATE_FUNCTION(APlayerController,-1,execTellPeerToTravel);
-#endif
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCleanUpAudioComponents);
 AUTOGENERATE_FUNCTION(APlayerController,524,execFindStairRotation);
 AUTOGENERATE_FUNCTION(APlayerController,-1,execCheckSpeedHack);
@@ -2778,10 +2750,6 @@ FNativeFunctionLookup GEngineAPlayerControllerNatives[] =
 	MAP_NATIVE(APlayerController, execSetControllerTiltActive)
 	MAP_NATIVE(APlayerController, execSetControllerTiltDesiredIfAvailable)
 	MAP_NATIVE(APlayerController, execIsControllerTiltActive)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(APlayerController, execTellPeerToTravelToSession)
-	MAP_NATIVE(APlayerController, execTellPeerToTravel)
-#endif
 	MAP_NATIVE(APlayerController, execCleanUpAudioComponents)
 	MAP_NATIVE(APlayerController, execFindStairRotation)
 	MAP_NATIVE(APlayerController, execCheckSpeedHack)

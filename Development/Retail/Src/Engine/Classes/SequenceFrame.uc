@@ -14,10 +14,8 @@ var() Material FillMaterial;
 
 cpptext
 {
-#if WITH_EDITOR || UE3_RETAIL_TD
 	void DrawFrameBox(FCanvas* Canvas, UBOOL bSelected);
 	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
-#endif
 }
 
 defaultproperties

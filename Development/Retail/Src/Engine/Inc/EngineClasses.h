@@ -436,35 +436,17 @@ enum EOnlineGameState
 {
     OGS_NoSession           =0,
     OGS_Pending             =1,
-#if defined(UE3_RETAIL_TD)
     OGS_InProgress          =2,
     OGS_Ending              =3,
     OGS_Ended               =4,
     OGS_MAX                 =5,
-#else
-    OGS_Starting            =2,
-    OGS_InProgress          =3,
-    OGS_Ending              =4,
-    OGS_Ended               =5,
-    OGS_MAX                 =6,
-#endif
 };
-#if defined(UE3_RETAIL_TD)
 #define FOREACH_ENUM_EONLINEGAMESTATE(op) \
     op(OGS_NoSession) \
     op(OGS_Pending) \
     op(OGS_InProgress) \
     op(OGS_Ending) \
     op(OGS_Ended)
-#else
-#define FOREACH_ENUM_EONLINEGAMESTATE(op) \
-    op(OGS_NoSession) \
-    op(OGS_Pending) \
-    op(OGS_Starting) \
-    op(OGS_InProgress) \
-    op(OGS_Ending) \
-    op(OGS_Ended)
-#endif
 enum ENetworkNotificationPosition
 {
     NNP_TopLeft             =0,
@@ -1511,23 +1493,14 @@ enum ESplitScreenType
 struct FTimerData
 {
     BITFIELD bLoop:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bPaused:1;
-#endif
     FName FuncName;
     FLOAT Rate;
     FLOAT Count;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    FLOAT TimerTimeDilation;
-#endif
     class UObject* TimerObj;
 
 		FTimerData(EEventParm)
 		{
 			appMemzero(this, sizeof(FTimerData));
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-			TimerTimeDilation = 1.0f;
-#endif
 		}
 	
 };
@@ -1871,9 +1844,6 @@ struct Actor_eventInterpolationFinished_Parms
 struct Actor_eventInterpolationStarted_Parms
 {
     class USeqAct_Interp* InterpAction;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    class UInterpGroupInst* GroupInst;
-#endif
     Actor_eventInterpolationStarted_Parms(EEventParm)
     {
     }
@@ -1942,23 +1912,11 @@ struct Actor_eventPlayActorFaceFXAnim_Parms
     class UFaceFXAnimSet* AnimSet;
     FString GroupName;
     FString SeqName;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    class USoundCue* SoundCueToPlay;
-#endif
     UBOOL ReturnValue;
     Actor_eventPlayActorFaceFXAnim_Parms(EEventParm)
     {
     }
 };
-#if !UE3_RETAIL_NATIVE_LOOKUP
-struct Actor_eventFinishAnimControl_Parms
-{
-    class UInterpGroup* InInterpGroup;
-    Actor_eventFinishAnimControl_Parms(EEventParm)
-    {
-    }
-};
-#endif
 struct Actor_eventSetAnimPosition_Parms
 {
     FName SlotName;
@@ -1967,20 +1925,13 @@ struct Actor_eventSetAnimPosition_Parms
     FLOAT InPosition;
     UBOOL bFireNotifies;
     UBOOL bLooping;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    UBOOL bEnableRootMotion;
-#endif
     Actor_eventSetAnimPosition_Parms(EEventParm)
     {
     }
 };
 struct Actor_eventBeginAnimControl_Parms
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
     TArray<class UAnimSet*> InAnimSets;
-#else
-    class UInterpGroup* InInterpGroup;
-#endif
     Actor_eventBeginAnimControl_Parms(EEventParm)
     {
     }
@@ -2351,7 +2302,6 @@ class AActor : public UObject
 {
 public:
     //## BEGIN PROPS Actor
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
     BITFIELD bExludeHandMoves:1;
     BITFIELD bExludeFootMoves:1;
     BITFIELD bPhysXMutatable:1;
@@ -2491,177 +2441,12 @@ public:
     TArrayNoInit<class UClass*> SupportedEvents;
     TArrayNoInit<class USequenceEvent*> GeneratedEvents;
     TArrayNoInit<class USeqAct_Latent*> LatentActions;
-#else
-    TArrayNoInit<class UActorComponent*> Components;
-    TArrayNoInit<class UActorComponent*> AllComponents;
-    FVector Location;
-    FRotator Rotation;
-    FLOAT DrawScale;
-    FVector DrawScale3D;
-    FVector PrePivot;
-#if WITH_EDITORONLY_DATA
-    FColor EditorIconColor;
-#endif // WITH_EDITORONLY_DATA
-    FRenderCommandFence DetachFence;
-    FLOAT CustomTimeDilation;
-    BYTE Physics;
-    BYTE RemoteRole;
-    BYTE Role;
-    BYTE CollisionType;
-    BYTE ReplicatedCollisionType;
-    BYTE TickGroup;
-    class AActor* Owner;
-    class AActor* Base;
-    TArrayNoInit<struct FTimerData> Timers;
-private:
-    BITFIELD bStatic:1;
-public:
-    BITFIELD bHidden:1;
-    BITFIELD bNoDelete:1;
-    BITFIELD bDeleteMe:1;
-    BITFIELD bTicked:1;
-    BITFIELD bOnlyOwnerSee:1;
-private:
-    BITFIELD bTickIsDisabled:1;
-public:
-    BITFIELD bWorldGeometry:1;
-    BITFIELD bIgnoreRigidBodyPawns:1;
-    BITFIELD bOrientOnSlope:1;
-    BITFIELD bIgnoreEncroachers:1;
-    BITFIELD bPushedByEncroachers:1;
-    BITFIELD bDestroyedByInterpActor:1;
-    BITFIELD bRouteBeginPlayEvenIfStatic:1;
-    BITFIELD bIsMoving:1;
-    BITFIELD bAlwaysEncroachCheck:1;
-    BITFIELD bHasAlternateTargetLocation:1;
-    BITFIELD bCanStepUpOn:1;
-    BITFIELD bNetTemporary:1;
-    BITFIELD bOnlyRelevantToOwner:1;
-    BITFIELD bNetDirty:1;
-    BITFIELD bAlwaysRelevant:1;
-    BITFIELD bReplicateInstigator:1;
-    BITFIELD bReplicateMovement:1;
-    BITFIELD bSkipActorPropertyReplication:1;
-    BITFIELD bUpdateSimulatedPosition:1;
-    BITFIELD bTearOff:1;
-    BITFIELD bOnlyDirtyReplication:1;
-    BITFIELD bAllowFluidSurfaceInteraction:1;
-    BITFIELD bDemoRecording:1;
-    BITFIELD bDemoOwner:1;
-    BITFIELD bForceDemoRelevant:1;
-    BITFIELD bNetInitialRotation:1;
-    BITFIELD bReplicateRigidBodyLocation:1;
-    BITFIELD bKillDuringLevelTransition:1;
-    BITFIELD bExchangedRoles:1;
-    BITFIELD bConsiderAllStaticMeshComponentsForStreaming:1;
-    BITFIELD bDebug:1;
-    BITFIELD bPostRenderIfNotVisible:1;
-    BITFIELD bForceNetUpdate:1;
-    BITFIELD bPendingNetUpdate:1;
-    BITFIELD bHardAttach:1;
-    BITFIELD bIgnoreBaseRotation:1;
-    BITFIELD bShadowParented:1;
-    BITFIELD bSkipAttachedMoves:1;
-    BITFIELD bCanBeAdheredTo:1;
-    BITFIELD bCanBeFrictionedTo:1;
-    BITFIELD bHurtEntry:1;
-    BITFIELD bGameRelevant:1;
-    BITFIELD bMovable:1;
-    BITFIELD bDestroyInPainVolume:1;
-    BITFIELD bCanBeDamaged:1;
-    BITFIELD bShouldBaseAtStartup:1;
-    BITFIELD bPendingDelete:1;
-    BITFIELD bCanTeleport:1;
-    BITFIELD bAlwaysTick:1;
-    BITFIELD bBlocksNavigation:1;
-    BITFIELD BlockRigidBody:1;
-    BITFIELD bCollideWhenPlacing:1;
-    BITFIELD bCollideActors:1;
-    BITFIELD bCollideWorld:1;
-    BITFIELD bCollideComplex:1;
-    BITFIELD bBlockActors:1;
-    BITFIELD bProjTarget:1;
-    BITFIELD bBlocksTeleport:1;
-    BITFIELD bMoveIgnoresDestruction:1;
-    BITFIELD bProjectileMoveSingleBlocking:1;
-    BITFIELD bNoEncroachCheck:1;
-    BITFIELD bCollideAsEncroacher:1;
-    BITFIELD bPhysRigidBodyOutOfWorldCheck:1;
-    BITFIELD bComponentOutsideWorld:1;
-    BITFIELD bForceOctreeSNFilter:1;
-    BITFIELD bForceOctreeMNFilter:1;
-    BITFIELD bRigidBodyWasAwake:1;
-    BITFIELD bCallRigidBodyWakeEvents:1;
-    BITFIELD bBounce:1;
-    BITFIELD bJustTeleported:1;
-    BITFIELD bEnableMobileTouch:1;
-    BITFIELD bNetInitial:1;
-    BITFIELD bNetOwner:1;
-    BITFIELD bHiddenEd:1;
-    BITFIELD bEditable:1;
-    BITFIELD bHiddenEdGroup_DEPRECATED:1;
-    BITFIELD bHiddenEdLayer:1;
-    BITFIELD bHiddenEdCustom:1;
-    BITFIELD bHiddenEdTemporary:1;
-    BITFIELD bHiddenEdLevel:1;
-    BITFIELD bHiddenEdScene:1;
-    BITFIELD bEdShouldSnap:1;
-    BITFIELD bTempEditor:1;
-    BITFIELD bPathColliding:1;
-    BITFIELD bPathTemp:1;
-    BITFIELD bScriptInitialized:1;
-    BITFIELD bLockLocation:1;
-    BITFIELD bForceAllowKismetModification:1;
-    BITFIELD bDebugEffectIsRelevant:1;
-    INT SkelMeshCompTickTag;
-    INT NetTag;
-    FLOAT NetUpdateTime;
-    FLOAT NetUpdateFrequency;
-    FLOAT NetPriority;
-    FLOAT LastNetUpdateTime;
-    FLOAT TimeSinceLastTick;
-    class APawn* Instigator;
-    class AWorldInfo* WorldInfo;
-    FLOAT LifeSpan;
-    FLOAT CreationTime;
-    FLOAT LastRenderTime;
-    FName Tag;
-    FName InitialState;
-    FName Layer;
-    FName Group_DEPRECATED;
-    QWORD HiddenEditorViews;
-    TArrayNoInit<class AActor*> Touching;
-    TArrayNoInit<class AActor*> Children;
-    FLOAT LatentFloat;
-    class UAnimNodeSequence* LatentSeqNode;
-    class APhysicsVolume* PhysicsVolume;
-    FVector Velocity;
-    FVector Acceleration;
-    FVector AngularVelocity;
-    class USkeletalMeshComponent* BaseSkelComponent;
-    FName BaseBoneName;
-    TArrayNoInit<class AActor*> Attached;
-    FVector RelativeLocation;
-    FRotator RelativeRotation;
-    class UPrimitiveComponent* CollisionComponent;
-    INT OverlapTag;
-    FRotator RotationRate;
-    class AActor* PendingTouch;
-    class UClass* MessageClass;
-    TArrayNoInit<class UClass*> SupportedEvents;
-    TArrayNoInit<class USequenceEvent*> GeneratedEvents;
-    TArrayNoInit<class USeqAct_Latent*> LatentActions;
-#endif
     //## END PROPS Actor
 
     virtual void ForceUpdateComponents(UBOOL bCollisionUpdate=FALSE,UBOOL bTransformOnly=TRUE);
     virtual FString ConsoleCommand(const FString& Command,UBOOL bWriteToLog=TRUE);
     void Sleep(FLOAT Seconds);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
     void FinishAnim(class UAnimNodeSequence* SeqNode);
-#else
-    void FinishAnim(class UAnimNodeSequence* SeqNode,UBOOL bFinishOnBlendOut=FALSE);
-#endif
     void SetCollisionSize(FLOAT NewRadius,FLOAT NewHeight);
     void SetCollisionType(BYTE NewCollisionType);
     void SetDrawScale(FLOAT NewScale);
@@ -2672,9 +2457,6 @@ public:
     virtual BYTE MovingWhichWay(FLOAT& Amount);
     UBOOL SetRelativeRotation(FRotator NewRotation);
     UBOOL SetRelativeLocation(FVector NewLocation);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual void SetShadowParentOnAllAttachedComponents(class UPrimitiveComponent* MyPrimComp,class ULightEnvironmentComponent* MyLightEnv);
-#endif
     INT fixedTurn(INT Current,INT Desired,INT DeltaRate);
     void AutonomousPhysics(FLOAT DeltaSeconds);
     virtual FLOAT GetTerminalVelocity();
@@ -2699,12 +2481,10 @@ public:
     void DrawDebugCone(FVector Origin,FVector Direction,FLOAT Length,FLOAT AngleWidth,FLOAT AngleHeight,INT NumSides,FColor DrawColor,UBOOL bPersistentLines=FALSE) const;
     void DrawDebugString(FVector TextLocation,const FString& Text,class AActor* TestBaseActor=NULL,FColor TextColor=FColor(EC_EventParm),FLOAT Duration=-1.000000) const;
     void DrawDebugFrustrum(const FMatrix& FrustumToWorld,BYTE R,BYTE G,BYTE B,UBOOL bPersistentLines=FALSE) const;
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
     void DrawDebugLineTime(FVector LineStart,FVector LineEnd,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
     void DrawDebugBoxTime(FVector Center,FVector Extent,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
     void DrawDebugSphereTime(FVector Center,FLOAT Radius,INT Segments,BYTE R,BYTE G,BYTE B,FLOAT TimeToLive) const;
     void DrawDebugArc(FVector Origin,FVector Up,FVector Forward,FLOAT Size,INT Degrees,INT ArcDegreesResolution,BYTE R,BYTE G,BYTE B,UBOOL bUseDistanceMarker,UBOOL bPersistentLines) const;
-#endif
     void ChartData(const FString& DataName,FLOAT DataValue);
     void SetHidden(UBOOL bNewHidden);
     void SetOnlyOwnerSee(UBOOL bNewOnlyOwnerSee);
@@ -2714,9 +2494,6 @@ public:
     void DetachComponent(class UActorComponent* ExComponent);
     void ReattachComponent(class UActorComponent* ComponentToReattach);
     void SetTickGroup(BYTE NewTickGroup);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    void SetTickIsDisabled(UBOOL bInDisabled);
-#endif
     UBOOL ClampRotation(FRotator& out_Rot,FRotator rBase,FRotator rUpperLimits,FRotator rLowerLimits);
     UBOOL FindSpot(FVector BoxExtent,FVector& SpotLocation);
     UBOOL ContainsPoint(FVector Spot);
@@ -2724,17 +2501,9 @@ public:
     virtual void GetBoundingCylinder(FLOAT& CollisionRadius,FLOAT& CollisionHeight) const;
     void SetTimer(FLOAT InRate,UBOOL inbLoop=FALSE,FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     void ClearTimer(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    void ClearAllTimers(class UObject* inObj=NULL);
-    void PauseTimer(UBOOL bPause,FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
-#endif
     UBOOL IsTimerActive(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     FLOAT GetTimerCount(FName inTimerFunc=NAME_Timer,class UObject* inObj=NULL);
     FLOAT GetTimerRate(FName TimerFuncName=NAME_Timer,class UObject* inObj=NULL);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    void ModifyTimerTimeDilation(const FName TimerName,const FLOAT InTimerTimeDilation,class UObject* inObj=NULL);
-    void ResetTimerTimeDilation(const FName TimerName,class UObject* inObj=NULL);
-#endif
     class UAudioComponent* CreateAudioComponent(class USoundCue* InSoundCue,UBOOL bPlay=FALSE,UBOOL bStopWhenOwnerDestroyed=FALSE,UBOOL bUseLocation=FALSE,FVector SourceLocation=FVector(EC_EventParm),UBOOL bAttachToSelf=TRUE);
     void MakeNoise(FLOAT Loudness,FName NoiseType=NAME_None);
     UBOOL PlayerCanSeeMe(UBOOL bForceLOSCheck=FALSE);
@@ -2753,9 +2522,6 @@ public:
     FGuid GetPackageGuid(FName PackageName);
     UBOOL IsInPersistentLevel(UBOOL bIncludeLevelStreamingPersistent=FALSE) const;
     virtual class UParticleSystem* GetAnimTrailParticleSystem(const class UAnimNotify_Trails* AnimNotifyData) const;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual UBOOL SupportsKismetModification(class USequenceOp* AskingOp,FString& Reason) const;
-#endif
     FVector GetAvoidanceVector(const TArray<class AActor*>& Obstacles,FVector GoalLocation,FLOAT CollisionRadius,FLOAT MaxSpeed,INT NumSamples=8,FLOAT VelocityStepRate=0.100000,FLOAT MaxTimeTilOverlap=1.000000);
     UBOOL WillOverlap(FVector PosA,FVector VelA,FVector PosB,FVector VelB,FLOAT StepSize,FLOAT Radius,FLOAT& Time);
     virtual UBOOL ShouldBeHiddenBySHOW_NavigationNodes();
@@ -2784,15 +2550,8 @@ public:
     DECLARE_FUNCTION(execFinishAnim)
     {
         P_GET_OBJECT(UAnimNodeSequence,SeqNode);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-        P_GET_UBOOL_OPTX(bFinishOnBlendOut,FALSE);
-#endif
         P_FINISH;
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
         this->FinishAnim(SeqNode);
-#else
-        this->FinishAnim(SeqNode,bFinishOnBlendOut);
-#endif
     }
     DECLARE_FUNCTION(execSetCollision);
     DECLARE_FUNCTION(execSetCollisionSize)
@@ -2858,15 +2617,6 @@ public:
         *(UBOOL*)Result=this->SetRelativeLocation(NewLocation);
     }
     DECLARE_FUNCTION(execSetHardAttach);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execSetShadowParentOnAllAttachedComponents)
-    {
-        P_GET_OBJECT(UPrimitiveComponent,MyPrimComp);
-        P_GET_OBJECT(ULightEnvironmentComponent,MyLightEnv);
-        P_FINISH;
-        this->SetShadowParentOnAllAttachedComponents(MyPrimComp,MyLightEnv);
-    }
-#endif
 
     DECLARE_FUNCTION(execfixedTurn)
     {
@@ -2961,7 +2711,6 @@ public:
         P_FINISH;
         this->FlushPersistentDebugLines();
     }
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
     DECLARE_FUNCTION(execDrawDebugLineTime)
     {
         P_GET_STRUCT(FVector,LineStart);
@@ -3012,7 +2761,6 @@ public:
         P_FINISH;
         this->DrawDebugArc(Origin,Up,Forward,Size,Degrees,ArcDegreesResolution,R,G,B,bUseDistanceMarker,bPersistentLines);
     }
-#endif
     DECLARE_FUNCTION(execDrawDebugLine)
     {
         P_GET_STRUCT(FVector,LineStart);
@@ -3178,14 +2926,6 @@ public:
         P_FINISH;
         this->SetTickGroup(NewTickGroup);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execSetTickIsDisabled)
-    {
-        P_GET_UBOOL(bInDisabled);
-        P_FINISH;
-        this->SetTickIsDisabled(bInDisabled);
-    }
-#endif
     DECLARE_FUNCTION(execClampRotation)
     {
         P_GET_STRUCT_REF(FRotator,out_Rot);
@@ -3245,22 +2985,6 @@ public:
         P_FINISH;
         this->ClearTimer(inTimerFunc,inObj);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execClearAllTimers)
-    {
-        P_GET_OBJECT_OPTX(UObject,inObj,NULL);
-        P_FINISH;
-        this->ClearAllTimers(inObj);
-    }
-    DECLARE_FUNCTION(execPauseTimer)
-    {
-        P_GET_UBOOL(bPause);
-        P_GET_NAME_OPTX(inTimerFunc,NAME_Timer);
-        P_GET_OBJECT_OPTX(UObject,inObj,NULL);
-        P_FINISH;
-        this->PauseTimer(bPause,inTimerFunc,inObj);
-    }
-#endif
     DECLARE_FUNCTION(execIsTimerActive)
     {
         P_GET_NAME_OPTX(inTimerFunc,NAME_Timer);
@@ -3282,23 +3006,6 @@ public:
         P_FINISH;
         *(FLOAT*)Result=this->GetTimerRate(TimerFuncName,inObj);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execModifyTimerTimeDilation)
-    {
-        P_GET_NAME(TimerName);
-        P_GET_FLOAT(InTimerTimeDilation);
-        P_GET_OBJECT_OPTX(UObject,inObj,NULL);
-        P_FINISH;
-        this->ModifyTimerTimeDilation(TimerName,InTimerTimeDilation,inObj);
-    }
-    DECLARE_FUNCTION(execResetTimerTimeDilation)
-    {
-        P_GET_NAME(TimerName);
-        P_GET_OBJECT_OPTX(UObject,inObj,NULL);
-        P_FINISH;
-        this->ResetTimerTimeDilation(TimerName,inObj);
-    }
-#endif
     DECLARE_FUNCTION(execCreateAudioComponent)
     {
         P_GET_OBJECT(USoundCue,InSoundCue);
@@ -3437,15 +3144,6 @@ public:
         P_FINISH;
         *(class UParticleSystem**)Result=this->GetAnimTrailParticleSystem(AnimNotifyData);
     }
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    DECLARE_FUNCTION(execSupportsKismetModification)
-    {
-        P_GET_OBJECT(USequenceOp,AskingOp);
-        P_GET_STR_REF(Reason);
-        P_FINISH;
-        *(UBOOL*)Result=this->SupportsKismetModification(AskingOp,Reason);
-    }
-#endif
     DECLARE_FUNCTION(execGetAvoidanceVector)
     {
         P_GET_TARRAY_REF(class AActor*,Obstacles);
@@ -3614,16 +3312,10 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_InterpolationFinished),&Parms);
     }
     void eventInterpolationStarted(class USeqAct_Interp* InterpAction
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-        , class UInterpGroupInst* GroupInst
-#endif
     )
     {
         Actor_eventInterpolationStarted_Parms Parms(EC_EventParm);
         Parms.InterpAction=InterpAction;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-        Parms.GroupInst=GroupInst;
-#endif
         ProcessEvent(FindFunctionChecked(ENGINE_InterpolationStarted),&Parms);
     }
     void eventSpawnedByKismet()
@@ -3680,9 +3372,6 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_StopActorFaceFXAnim),NULL);
     }
     UBOOL eventPlayActorFaceFXAnim(class UFaceFXAnimSet* AnimSet,const FString& GroupName,const FString& SeqName
-#if !UE3_RETAIL_NATIVE_LOOKUP
-        ,class USoundCue* SoundCueToPlay
-#endif
         )
     {
         Actor_eventPlayActorFaceFXAnim_Parms Parms(EC_EventParm);
@@ -3690,30 +3379,15 @@ public:
         Parms.AnimSet=AnimSet;
         Parms.GroupName=GroupName;
         Parms.SeqName=SeqName;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-        Parms.SoundCueToPlay=SoundCueToPlay;
-#endif
         ProcessEvent(FindFunctionChecked(ENGINE_PlayActorFaceFXAnim),&Parms);
         return Parms.ReturnValue;
     }
-#if UE3_RETAIL_NATIVE_LOOKUP
     void eventFinishAnimControl()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_FinishAnimControl), NULL);
     }
-#else
-    void eventFinishAnimControl(class UInterpGroup* InInterpGroup)
-    {
-        Actor_eventFinishAnimControl_Parms Parms(EC_EventParm);
-        Parms.InInterpGroup=InInterpGroup;
-        ProcessEvent(FindFunctionChecked(ENGINE_FinishAnimControl),&Parms);
-    }
-#endif
     void eventSetAnimPosition(FName SlotName,INT ChannelIndex,FName InAnimSeqName,FLOAT InPosition,
         UBOOL bFireNotifies,UBOOL bLooping
-#if !UE3_RETAIL_NATIVE_LOOKUP
-        ,UBOOL bEnableRootMotion
-#endif
         )
     {
         Actor_eventSetAnimPosition_Parms Parms(EC_EventParm);
@@ -3723,12 +3397,8 @@ public:
         Parms.InPosition=InPosition;
         Parms.bFireNotifies=bFireNotifies ? FIRST_BITFIELD : FALSE;
         Parms.bLooping=bLooping ? FIRST_BITFIELD : FALSE;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-        Parms.bEnableRootMotion=bEnableRootMotion ? FIRST_BITFIELD : FALSE;
-#endif
         ProcessEvent(FindFunctionChecked(ENGINE_SetAnimPosition),&Parms);
     }
-#if UE3_RETAIL_NATIVE_LOOKUP
     void eventSetAnimWeights(const TArray<FAnimSlotInfo>& SlotInfos)
     {
         struct
@@ -3739,16 +3409,9 @@ public:
     }
 
     void eventBeginAnimControl(const TArray<class UAnimSet*>& InAnimSets)
-#else
-    void eventBeginAnimControl(class UInterpGroup* InInterpGroup)
-#endif
     {
         Actor_eventBeginAnimControl_Parms Parms(EC_EventParm);
-#if UE3_RETAIL_NATIVE_LOOKUP
         Parms.InAnimSets=InAnimSets;
-#else
-        Parms.InInterpGroup=InInterpGroup;
-#endif
         ProcessEvent(FindFunctionChecked(ENGINE_BeginAnimControl),&Parms);
     }
     void eventOnAnimPlay(class UAnimNodeSequence* SeqNode)
@@ -4151,7 +3814,6 @@ public:
 	void GetLayers(TArray<FString>& OutLayers) const;
 #endif
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	/**
 	 * Called by ApplyDeltaToActor to perform an actor class-specific operation based on widget manipulation.
 	 * The default implementation is simply to translate the actor's location.
@@ -4170,7 +3832,6 @@ public:
 	 */
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 
-#endif
 
 #if WITH_EDITOR
 	/**
@@ -4221,9 +3882,7 @@ public:
 	 * @return TRUE if the actor was ticked, FALSE if it was aborted (e.g. because it's in stasis)
 	 */
 	virtual UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
-#if UE3_RETAIL_TD
 	virtual UBOOL IsInStasis() const;
-#endif
 	/**
 	 * bFinished is FALSE while the actor is being continually moved, and becomes TRUE on the last call.
 	 * This can be used to defer computationally intensive calculations to the final PostEditMove call of
@@ -4347,11 +4006,7 @@ public:
 	virtual UBOOL FindInterpMoveTrack(class UInterpTrackMove** MoveTrack, class UInterpTrackInstMove** MoveTrackInst, class USeqAct_Interp** OutSeq);
 
 	/** whether this Actor wants to be ticked */
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	FORCEINLINE UBOOL WantsTick() const { return !bStatic; }
-#else
-	FORCEINLINE UBOOL WantsTick() const { return !bStatic && !bTickIsDisabled; }
-#endif
 	/** accessor for the value of bStatic */
 	FORCEINLINE UBOOL IsStatic() const { return bStatic; }
 	/**
@@ -4424,11 +4079,7 @@ public:
 	virtual void physWalking(FLOAT deltaTime, INT Iterations);
 	virtual void physNavMeshWalking(FLOAT deltaTime){}
 	virtual void physCustom(FLOAT deltaTime, INT Iterations) {};
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual void physicsRotation(FLOAT DeltaTime);
-#else
-	virtual void physicsRotation(FLOAT deltaTime, FVector OldVelocity);
-#endif
 	inline void TwoWallAdjust(const FVector &DesiredDir, FVector &Delta, const FVector &HitNormal, const FVector &OldHitNormal, FLOAT HitTime)
 	{
 		if ((OldHitNormal | HitNormal) <= 0.f) //90 or less corner, so use cross product for dir
@@ -4502,9 +4153,7 @@ public:
 	virtual void PostInitRigidBody(NxActor* nActor, NxActorDesc& ActorDesc, UPrimitiveComponent* PrimComp) {}
 	virtual void PreTermRigidBody(NxActor* nActor) {}
 #endif
-#if UE3_RETAIL_NATIVE_LOOKUP || UE3_GENERIC_EDITOR || WITH_NOVODEX
 	virtual void SyncActorToRBPhysics();
-#endif
 #if WITH_NOVODEX
 	void SyncActorToClothPhysics();
 #endif // WITH_NOVODEX
@@ -4568,17 +4217,12 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor *S) { return 0; };
 	virtual void ClearMarker() {};
-#endif
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
 	virtual void CheckForDeprecated();
-#endif
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 
 	/** tells this Actor to set its collision for the path building state
 	 * for normally colliding Actors that AI should path through (e.g. doors) or vice versa
@@ -4586,7 +4230,6 @@ public:
 	 */
 	virtual void SetCollisionForPathBuilding(UBOOL bNowPathBuilding);
 
-#endif
 
 	// path creation
 	virtual void PrePath() {};
@@ -4829,9 +4472,6 @@ public:
     INT PolyFlags;
     BITFIELD bColored:1;
     BITFIELD bSolidWhenSelected:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bPlaceableFromClassBrowser:1;
-#endif
     class UModel* Brush;
     class UBrushComponent* BrushComponent;
     TArrayNoInit<struct FGeomSelection> SavedSelections;
@@ -4883,9 +4523,7 @@ public:
 	virtual void CopyPosRotScaleFrom( ABrush* Other );
 	virtual void InitPosRotScale();
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	/**
 	* Figures out the best color to use for this brushes wireframe drawing.
@@ -4967,9 +4605,7 @@ public:
     //## END PROPS DynamicBlockingVolume
 
     DECLARE_CLASS(ADynamicBlockingVolume,ABlockingVolume,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	/**
 	 * Force TRACE_LevelGeometry to still work with us even though bWorldGeometry is cleared
@@ -5257,9 +4893,7 @@ public:
 
     DECLARE_CLASS(ALevelStreamingVolume,AVolume,0,Engine)
 	virtual void Serialize(FArchive& Ar);
-#if UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 };
 
 class ALightmassCharacterIndirectDetailVolume : public AVolume
@@ -5309,9 +4943,7 @@ public:
     //## END PROPS PathBlockingVolume
 
     DECLARE_CLASS(APathBlockingVolume,AVolume,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void SetCollisionForPathBuilding(UBOOL bNowPathBuilding);
-#endif
 };
 
 struct PhysicsVolume_eventPawnLeavingVolume_Parms
@@ -5415,9 +5047,7 @@ public:
 	void SetZone( UBOOL bTest, UBOOL bForceRefresh );
 	virtual UBOOL ShouldTrace(UPrimitiveComponent* Primitive,AActor *SourceActor, DWORD TraceFlags);
 	virtual UBOOL WillHurt(APawn *P);
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	FLOAT GetVolumeRBGravityZ() { return GetGravityZ(); }
 };
@@ -5470,11 +5100,9 @@ public:
 
     DECLARE_CLASS(ALadderVolume,APhysicsVolume,0,Engine)
 	// Editor modification
-#if WITH_EDITOR || UE3_RETAIL_TD
 	FVector FindTop(FVector V);
 	FVector FindCenter();
 	virtual INT AddMyMarker(AActor *S);
-#endif
 };
 
 static_assert(sizeof(ALadderVolume) == 0x268);
@@ -5719,7 +5347,6 @@ struct FMobilePostProcessSettings
 	
 };
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #pragma pack(push,4)
 struct FCurveInfo
 {
@@ -5851,309 +5478,6 @@ static_assert(sizeof(FTdPostProcessModifier) == 0x25c);
 static_assert(sizeof(FCurveInfo) == 0x1b0);
 static_assert(sizeof(FPostProcessSettings) == 0x2bc);
 #pragma pack(pop)
-#else
-struct FPostProcessSettings
-{
-    BITFIELD bOverride_EnableBloom:1;
-    BITFIELD bOverride_EnableDOF:1;
-    BITFIELD bOverride_EnableMotionBlur:1;
-    BITFIELD bOverride_EnableSceneEffect:1;
-    BITFIELD bOverride_AllowAmbientOcclusion:1;
-    BITFIELD bOverride_OverrideRimShaderColor:1;
-    BITFIELD bOverride_Bloom_Scale:1;
-    BITFIELD bOverride_Bloom_Threshold:1;
-    BITFIELD bOverride_Bloom_Tint:1;
-    BITFIELD bOverride_Bloom_ScreenBlendThreshold:1;
-    BITFIELD bOverride_Bloom_InterpolationDuration:1;
-    BITFIELD bOverride_DOF_FalloffExponent:1;
-    BITFIELD bOverride_DOF_BlurKernelSize:1;
-    BITFIELD bOverride_DOF_BlurBloomKernelSize:1;
-    BITFIELD bOverride_DOF_MaxNearBlurAmount:1;
-    BITFIELD bOverride_DOF_MinBlurAmount:1;
-    BITFIELD bOverride_DOF_MaxFarBlurAmount:1;
-    BITFIELD bOverride_DOF_FocusType:1;
-    BITFIELD bOverride_DOF_FocusInnerRadius:1;
-    BITFIELD bOverride_DOF_FocusDistance:1;
-    BITFIELD bOverride_DOF_FocusPosition:1;
-    BITFIELD bOverride_DOF_InterpolationDuration:1;
-    BITFIELD bOverride_DOF_BokehTexture:1;
-    BITFIELD bOverride_MotionBlur_MaxVelocity:1;
-    BITFIELD bOverride_MotionBlur_Amount:1;
-    BITFIELD bOverride_MotionBlur_FullMotionBlur:1;
-    BITFIELD bOverride_MotionBlur_CameraRotationThreshold:1;
-    BITFIELD bOverride_MotionBlur_CameraTranslationThreshold:1;
-    BITFIELD bOverride_MotionBlur_InterpolationDuration:1;
-    BITFIELD bOverride_Scene_Desaturation:1;
-    BITFIELD bOverride_Scene_Colorize:1;
-    BITFIELD bOverride_Scene_TonemapperScale:1;
-    BITFIELD bOverride_Scene_ImageGrainScale:1;
-    BITFIELD bOverride_Scene_HighLights:1;
-    BITFIELD bOverride_Scene_MidTones:1;
-    BITFIELD bOverride_Scene_Shadows:1;
-    BITFIELD bOverride_Scene_InterpolationDuration:1;
-    BITFIELD bOverride_Scene_ColorGradingLUT:1;
-    BITFIELD bOverride_RimShader_Color:1;
-    BITFIELD bOverride_RimShader_InterpolationDuration:1;
-    BITFIELD bOverride_MobileColorGrading:1;
-    BITFIELD bEnableBloom:1;
-    BITFIELD bEnableDOF:1;
-    BITFIELD bEnableMotionBlur:1;
-    BITFIELD bEnableSceneEffect:1;
-    BITFIELD bAllowAmbientOcclusion:1;
-    BITFIELD bOverrideRimShaderColor:1;
-    FLOAT Bloom_Scale;
-    FLOAT Bloom_Threshold;
-    FColor Bloom_Tint;
-    FLOAT Bloom_ScreenBlendThreshold;
-    FLOAT Bloom_InterpolationDuration;
-    FLOAT DOF_BlurBloomKernelSize;
-    FLOAT DOF_FalloffExponent;
-    FLOAT DOF_BlurKernelSize;
-    FLOAT DOF_MaxNearBlurAmount;
-    FLOAT DOF_MinBlurAmount;
-    FLOAT DOF_MaxFarBlurAmount;
-    BYTE DOF_FocusType;
-    FLOAT DOF_FocusInnerRadius;
-    FLOAT DOF_FocusDistance;
-    FVector DOF_FocusPosition;
-    FLOAT DOF_InterpolationDuration;
-    class UTexture2D* DOF_BokehTexture;
-    FLOAT MotionBlur_MaxVelocity;
-    FLOAT MotionBlur_Amount;
-    BITFIELD MotionBlur_FullMotionBlur:1;
-    FLOAT MotionBlur_CameraRotationThreshold;
-    FLOAT MotionBlur_CameraTranslationThreshold;
-    FLOAT MotionBlur_InterpolationDuration;
-    FLOAT Scene_Desaturation;
-    FVector Scene_Colorize;
-    FLOAT Scene_TonemapperScale;
-    FLOAT Scene_ImageGrainScale;
-    FVector Scene_HighLights;
-    FVector Scene_MidTones;
-    FVector Scene_Shadows;
-    FLOAT Scene_InterpolationDuration;
-    FLinearColor RimShader_Color;
-    FLOAT RimShader_InterpolationDuration;
-    class UTexture* ColorGrading_LookupTable;
-    struct FLUTBlender ColorGradingLUT;
-    struct FMobileColorGradingParams MobileColorGrading;
-    struct FMobilePostProcessSettings MobilePostProcess;
-
-		/* default constructor, for script, values are overwritten by serialization after that */
-		FPostProcessSettings()
-		{}
-
-		/* second constructor, supposed to be used by C++ */
-		FPostProcessSettings(INT A)
-		:	MobilePostProcess(A)
-		{
-			bOverride_EnableBloom = TRUE;
-			bOverride_EnableDOF = TRUE;
-			bOverride_EnableMotionBlur = TRUE;
-			bOverride_EnableSceneEffect = TRUE;
-			bOverride_AllowAmbientOcclusion = TRUE;
-			bOverride_OverrideRimShaderColor = TRUE;
-
-			bOverride_Bloom_Scale = TRUE;
-			bOverride_Bloom_Threshold = TRUE;
-			bOverride_Bloom_Tint = TRUE;
-			bOverride_Bloom_ScreenBlendThreshold = TRUE;
-			bOverride_Bloom_InterpolationDuration = TRUE;
-
-			bOverride_DOF_FalloffExponent = TRUE;
-			bOverride_DOF_BlurKernelSize = TRUE;
-			bOverride_DOF_BlurBloomKernelSize = TRUE;
-			bOverride_DOF_MaxNearBlurAmount = TRUE;
-			bOverride_DOF_MinBlurAmount = FALSE;
-			bOverride_DOF_MaxFarBlurAmount = TRUE;
-			bOverride_DOF_FocusType = TRUE;
-			bOverride_DOF_FocusInnerRadius = TRUE;
-			bOverride_DOF_FocusDistance = TRUE;
-			bOverride_DOF_FocusPosition = TRUE;
-			bOverride_DOF_InterpolationDuration = TRUE;
-			bOverride_DOF_BokehTexture = FALSE;
-
-			bOverride_MotionBlur_MaxVelocity = FALSE;
-			bOverride_MotionBlur_Amount = FALSE;
-			bOverride_MotionBlur_FullMotionBlur = FALSE;
-			bOverride_MotionBlur_CameraRotationThreshold = FALSE;
-			bOverride_MotionBlur_CameraTranslationThreshold = FALSE;
-			bOverride_MotionBlur_InterpolationDuration = FALSE;
-			bOverride_Scene_Desaturation = TRUE;
-			bOverride_Scene_Colorize = FALSE;
-			bOverride_Scene_TonemapperScale = FALSE;
-			bOverride_Scene_ImageGrainScale = FALSE;
-			bOverride_Scene_HighLights = TRUE;
-			bOverride_Scene_MidTones = TRUE;
-			bOverride_Scene_Shadows = TRUE;
-			bOverride_Scene_InterpolationDuration = TRUE;
-			bOverride_Scene_ColorGradingLUT = FALSE;
-			bOverride_RimShader_Color = TRUE;
-			bOverride_RimShader_InterpolationDuration = TRUE;
-			bOverride_MobileColorGrading = FALSE;
-
-			bEnableBloom=TRUE;
-			bEnableDOF=FALSE;
-			bEnableMotionBlur=TRUE;
-			bEnableSceneEffect=TRUE;
-			bAllowAmbientOcclusion=TRUE;
-			bOverrideRimShaderColor=FALSE;
-
-			Bloom_Scale=1;
-			Bloom_Threshold=1;
-			Bloom_Tint=FColor(255,255,255);
-			Bloom_ScreenBlendThreshold=10;
-			Bloom_InterpolationDuration=1;
-
-			DOF_FalloffExponent=4;
-			DOF_BlurKernelSize=16;
-			DOF_BlurBloomKernelSize=16;
-			DOF_MaxNearBlurAmount=1;
-			DOF_MinBlurAmount=0;
-			DOF_MaxFarBlurAmount=1;
-			DOF_FocusType=FOCUS_Distance;
-			DOF_FocusInnerRadius=2000;
-			DOF_FocusDistance=0;
-			DOF_InterpolationDuration=1;
-
-			MotionBlur_MaxVelocity=1.0f;
-			MotionBlur_Amount=0.5f;
-			MotionBlur_FullMotionBlur=TRUE;
-			MotionBlur_CameraRotationThreshold=90.0f;
-			MotionBlur_CameraTranslationThreshold=10000.0f;
-			MotionBlur_InterpolationDuration=1;
-
-			Scene_Desaturation=0;
-			Scene_Colorize=FVector(1,1,1);
-			Scene_TonemapperScale=1.0f;
-			Scene_ImageGrainScale=0.0f;
-			Scene_HighLights=FVector(1,1,1);
-			Scene_MidTones=FVector(1,1,1);
-			Scene_Shadows=FVector(0,0,0);
-			Scene_InterpolationDuration=1;
-
-			RimShader_Color=FLinearColor(0.470440f,0.585973f,0.827726f,1.0f);
-			RimShader_InterpolationDuration=1;
-		}
-
-		/**
-		 * Blends the settings on this structure marked as override setting onto the given settings
-		 *
-		 * @param	ToOverride	The settings that get overridden by the overridable settings on this structure. 
-		 * @param	Alpha		The opacity of these settings. If Alpha is 1, ToOverride will equal this setting structure.
-		 */
-		void OverrideSettingsFor( FPostProcessSettings& ToOverride, FLOAT Alpha=1.f ) const;
-
-		/**
-		 * Enables the override setting for the given post-process setting.
-		 *
-		 * @param	PropertyName	The post-process property name to enable.
-		 */
-		void EnableOverrideSetting( const FName& PropertyName );
-
-		/**
-		 * Checks the override setting for the given post-process setting.
-		 *
-		 * @param	PropertyName	The post-process property name to enable.
-		 */
-		UBOOL IsOverrideSetting( const FName& PropertyName );
-
-		/**
-		 * Disables the override setting for the given post-process setting.
-		 *
-		 * @param	PropertyName	The post-process property name to enable.
-		 */
-		void DisableOverrideSetting( const FName& PropertyName );
-
-		/**
-		 * Sets all override values to false, which prevents overriding of this struct.
-		 *
-		 * @note	Overrides can be enabled again. 
-		 */
-		void DisableAllOverrides();
-
-		/**
-		 * Enables bloom for the post process settings.
-		 */
-		FORCEINLINE void EnableBloom()
-		{
-			bOverride_EnableBloom = TRUE;
-			bEnableBloom = TRUE;
-		}
-
-		/**
-		 * Enables DOF for the post process settings.
-		 */
-		FORCEINLINE void EnableDOF()
-		{
-			bOverride_EnableDOF = TRUE;
-			bEnableDOF = TRUE;
-		}
-
-		/**
-		 * Enables motion blur for the post process settings.
-		 */
-		FORCEINLINE void EnableMotionBlur()
-		{
-			bOverride_EnableMotionBlur = TRUE;
-			bEnableMotionBlur = TRUE;
-		}
-
-		/**
-		 * Enables scene effects for the post process settings.
-		 */
-		FORCEINLINE void EnableSceneEffect()
-		{
-			bOverride_EnableSceneEffect = TRUE;
-			bEnableSceneEffect = TRUE;
-		}
-
-		/**
-		 * Enables rim shader color for the post process settings.
-		 */
-		FORCEINLINE void EnableRimShader()
-		{
-			bOverride_OverrideRimShaderColor = TRUE;
-			bOverrideRimShaderColor = TRUE;
-		}
-
-		/**
-		 * Disables the override to enable bloom if no overrides are set for bloom settings.
-		 */
-		void DisableBloomOverrideConditional();
-
-		/**
-		 * Disables the override to enable DOF if no overrides are set for DOF settings.
-		 */
-		void DisableDOFOverrideConditional();
-
-		/**
-		 * Disables the override to enable motion blur if no overrides are set for motion blur settings.
-		 */
-		void DisableMotionBlurOverrideConditional();
-
-		/**
-		 * Disables the override to enable scene effect if no overrides are set for scene effect settings.
-		 */
-		void DisableSceneEffectOverrideConditional();
-
-		/**
-		 * Disables the override to enable rim shader if no overrides are set for rim shader settings.
-		 */
-		void DisableRimShaderOverrideConditional();
-
-		/**
-		 * Disables the override to enable mobile bloom if no bloom overrides are set.
-		 */
-		void DisableMobileBloomOverrideConditional();
-
-		/**
-		 * Disables the override to enable mobile DOF if no DOF overrides are set.
-		 */
-		void DisableMobileDOFOverrideConditional();
-	
-};
-#endif
 
 class APostProcessVolume : public AVolume
 {
@@ -6208,10 +5532,6 @@ public:
 
 struct FReverbSettings
 {
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    BITFIELD bApplyReverb:1;
-    SCRIPT_ALIGN;
-#endif
     BYTE ReverbType;
     FLOAT Volume;
     FLOAT FadeTime;
@@ -6337,9 +5657,7 @@ public:
 	* Function that gets called from within Map_Check to allow this actor to check itself
 	* for any potential errors and register them with map check dialog.
 	*/
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 protected:
     UBOOL ShouldTraceMover(UPrimitiveComponent* Primitive, AActor* SourceActor, DWORD TraceFlags);
@@ -6382,9 +5700,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 };
 
 struct Emitter_eventSetTemplate_Parms
@@ -6400,13 +5716,7 @@ class AEmitter : public AActor
 public:
     //## BEGIN PROPS Emitter
     class UParticleSystemComponent* ParticleSystemComponent;
-#if !UE3_RETAIL_TD
-    class UDynamicLightEnvironmentComponent* LightEnvironment;
-#endif
     BITFIELD bDestroyOnSystemFinish:1;
-#if !UE3_RETAIL_TD
-    BITFIELD bPostUpdateTickGroup:1;
-#endif
     BITFIELD bCurrentlyActive:1;
     SCRIPT_ALIGN;
     //## END PROPS Emitter
@@ -6424,12 +5734,6 @@ public:
 	void AutoPopulateInstanceProperties();
 
 	// AActor interface.
-#if !UE3_RETAIL_TD
-	virtual void Spawned();
-#endif
-#if !UE3_RETAIL_TD
-	virtual void PostBeginPlay();
-#endif
 	/**
 	 *	ticks the actor
 	 *	@param	DeltaTime	The time slice of this tick
@@ -6437,17 +5741,12 @@ public:
 	 *
 	 *	@return	TRUE if the actor was ticked, FALSE if it was aborted (e.g. because it's in stasis)
 	 */
-#if !UE3_RETAIL_TD
-	virtual UBOOL Tick( FLOAT DeltaTime, enum ELevelTick TickType );
-#endif
 
 	/**
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 #if USE_GAMEPLAY_PROFILER
     /** 
@@ -6479,10 +5778,6 @@ struct FEmitterBaseInfo
     class AActor* Base;
     FVector RelativeLocation;
     FRotator RelativeRotation;
-#if !UE3_RETAIL_TD
-    BITFIELD bInheritBaseScale:1;
-    SCRIPT_ALIGN;
-#endif
 
     /** Constructors */
     FEmitterBaseInfo() {}
@@ -6511,35 +5806,13 @@ public:
     TArrayNoInit<class UMaterialInstanceConstant*> FreeMatInstConsts;
     //## END PROPS EmitterPool
 
-#if !UE3_RETAIL_TD
-    virtual void OnParticleSystemFinished(class UParticleSystemComponent* PSC);
-#endif
     void ClearPoolComponents(UBOOL bClearActive=FALSE);
     void ReturnToPool(class UParticleSystemComponent* PSC);
     void FreeStaticMeshComponents(class UParticleSystemComponent* PSC);
     class UStaticMeshComponent* GetFreeStaticMeshComponent(UBOOL bCreateNewObject=TRUE);
     void FreeMaterialInstanceConstants(class UStaticMeshComponent* SMC);
     class UMaterialInstanceConstant* GetFreeMatInstConsts(UBOOL bCreateNewObject=TRUE);
-#if UE3_RETAIL_TD
     class UParticleSystemComponent* GetPooledComponent(class UParticleSystem* EmitterTemplate);
-#else
-    class UParticleSystemComponent* GetPooledComponent(class UParticleSystem* EmitterTemplate,UBOOL bAutoActivate);
-    virtual class UParticleSystemComponent* SpawnEmitter(class UParticleSystem* EmitterTemplate,FVector SpawnLocation,FRotator SpawnRotation=FRotator(EC_EventParm),class AActor* AttachToActor=NULL,class AActor* InInstigator=NULL,INT MaxDLEPooledReuses=0,UBOOL bInheritScaleFromBase=FALSE);
-    virtual class UParticleSystemComponent* SpawnEmitterMeshAttachment(class UParticleSystem* EmitterTemplate,class USkeletalMeshComponent* Mesh,FName AttachPointName,UBOOL bAttachToSocket=FALSE,FVector RelativeLoc=FVector(EC_EventParm),FRotator RelativeRot=FRotator(EC_EventParm));
-    virtual class UParticleSystemComponent* SpawnEmitterCustomLifetime(class UParticleSystem* EmitterTemplate,UBOOL bSkipAutoActivate=FALSE);
-    DECLARE_FUNCTION(execOnParticleSystemFinished)
-    {
-        P_GET_OBJECT(UParticleSystemComponent,PSC);
-        P_FINISH;
-        this->OnParticleSystemFinished(PSC);
-    }
-    DECLARE_FUNCTION(execClearPoolComponents)
-    {
-        P_GET_UBOOL_OPTX(bClearActive,FALSE);
-        P_FINISH;
-        this->ClearPoolComponents(bClearActive);
-    }
-#endif
     DECLARE_FUNCTION(execReturnToPool)
     {
         P_GET_OBJECT(UParticleSystemComponent,PSC);
@@ -6573,52 +5846,10 @@ public:
     DECLARE_FUNCTION(execGetPooledComponent)
     {
         P_GET_OBJECT(UParticleSystem,EmitterTemplate);
-#if UE3_RETAIL_TD
         P_FINISH;
         *(class UParticleSystemComponent**)Result=this->GetPooledComponent(EmitterTemplate);
-#else
-        P_GET_UBOOL(bAutoActivate);
-        P_FINISH;
-        *(class UParticleSystemComponent**)Result=this->GetPooledComponent(EmitterTemplate,bAutoActivate);
-#endif
     }
-#if !UE3_RETAIL_TD
-    DECLARE_FUNCTION(execSpawnEmitter)
-    {
-        P_GET_OBJECT(UParticleSystem,EmitterTemplate);
-        P_GET_STRUCT(FVector,SpawnLocation);
-        P_GET_STRUCT_OPTX(FRotator,SpawnRotation,FRotator(EC_EventParm));
-        P_GET_OBJECT_OPTX(AActor,AttachToActor,NULL);
-        P_GET_OBJECT_OPTX(AActor,InInstigator,NULL);
-        P_GET_INT_OPTX(MaxDLEPooledReuses,0);
-        P_GET_UBOOL_OPTX(bInheritScaleFromBase,FALSE);
-        P_FINISH;
-        *(class UParticleSystemComponent**)Result=this->SpawnEmitter(EmitterTemplate,SpawnLocation,SpawnRotation,AttachToActor,InInstigator,MaxDLEPooledReuses,bInheritScaleFromBase);
-    }
-    DECLARE_FUNCTION(execSpawnEmitterMeshAttachment)
-    {
-        P_GET_OBJECT(UParticleSystem,EmitterTemplate);
-        P_GET_OBJECT(USkeletalMeshComponent,Mesh);
-        P_GET_NAME(AttachPointName);
-        P_GET_UBOOL_OPTX(bAttachToSocket,FALSE);
-        P_GET_STRUCT_OPTX(FVector,RelativeLoc,FVector(EC_EventParm));
-        P_GET_STRUCT_OPTX(FRotator,RelativeRot,FRotator(EC_EventParm));
-        P_FINISH;
-        *(class UParticleSystemComponent**)Result=this->SpawnEmitterMeshAttachment(EmitterTemplate,Mesh,AttachPointName,bAttachToSocket,RelativeLoc,RelativeRot);
-    }
-    DECLARE_FUNCTION(execSpawnEmitterCustomLifetime)
-    {
-        P_GET_OBJECT(UParticleSystem,EmitterTemplate);
-        P_GET_UBOOL_OPTX(bSkipAutoActivate,FALSE);
-        P_FINISH;
-        *(class UParticleSystemComponent**)Result=this->SpawnEmitterCustomLifetime(EmitterTemplate,bSkipAutoActivate);
-    }
-#endif
-#if UE3_RETAIL_TD
     DECLARE_CLASS(AEmitterPool,AActor,CLASS_Config,Engine)
-#else
-    DECLARE_CLASS(AEmitterPool,AActor,0|CLASS_Transient|CLASS_Config,Engine)
-#endif
     static const TCHAR* StaticConfigName() {return TEXT("Game");}
 
 	virtual void TickSpecial(FLOAT DeltaTime);
@@ -8293,7 +7524,6 @@ struct FFriendsQuery
     }
 };
 
-#if UE3_RETAIL_TD
 #pragma pack(push, 4)
 struct FOnlineFriend
 {
@@ -8322,82 +7552,6 @@ struct FOnlinePlayer
 };
 
 #pragma pack(pop)
-#else
-struct FOnlineFriend
-{
-    struct FUniqueNetId UniqueId;
-    QWORD SessionId;
-    FStringNoInit NickName;
-    FStringNoInit PresenceInfo;
-    BYTE FriendState;
-    SCRIPT_ALIGN;
-    BITFIELD bIsOnline:1;
-    BITFIELD bIsPlaying:1;
-    BITFIELD bIsPlayingThisGame:1;
-    BITFIELD bIsJoinable:1;
-    BITFIELD bHasVoiceSupport:1;
-    BITFIELD bHaveInvited:1;
-    BITFIELD bHasInvitedYou:1;
-    SCRIPT_ALIGN;
-
-		/**
-		 * Zeroes members
-		 */
-		FOnlineFriend(void)
-		{
-			appMemzero(this,sizeof(FOnlineFriend));
-		}
-
-		/**
-		 * Copy constructor. Copies the other into this object
-		 *
-		 * @param Other the other structure to copy
-		 */
-		FOnlineFriend(const FOnlineFriend& Other)
-		{
-			appMemzero(this,sizeof(FOnlineFriend));
-			appMemcpy(&UniqueId,&Other.UniqueId,sizeof(FUniqueNetId));
-			SessionId = Other.SessionId;
-			NickName = Other.NickName;
-			PresenceInfo = Other.PresenceInfo;
-			FriendState = Other.FriendState;
-			bIsOnline = Other.bIsOnline;
-			bIsPlaying = Other.bIsPlaying;
-			bIsPlayingThisGame = Other.bIsPlayingThisGame;
-			bIsJoinable = Other.bIsJoinable;
-			bHasVoiceSupport = Other.bHasVoiceSupport;
-			bHaveInvited = Other.bHaveInvited;
-			bHasInvitedYou = Other.bHasInvitedYou;
-		}
-
-		/**
-		 * Assignment operator. Copies the other into this object
-		 *
-		 * @param Other the other structure to copy
-		 */
-		FOnlineFriend& operator=(const FOnlineFriend& Other)
-		{
-			if (this != &Other)
-			{
-				appMemcpy(&UniqueId,&Other.UniqueId,sizeof(FUniqueNetId));
-				SessionId = Other.SessionId;
-				NickName = Other.NickName;
-				PresenceInfo = Other.PresenceInfo;
-				FriendState = Other.FriendState;
-				bIsOnline = Other.bIsOnline;
-				bIsPlaying = Other.bIsPlaying;
-				bIsPlayingThisGame = Other.bIsPlayingThisGame;
-				bIsJoinable = Other.bIsJoinable;
-				bHasVoiceSupport = Other.bHasVoiceSupport;
-				bHaveInvited = Other.bHaveInvited;
-				bHasInvitedYou = Other.bHasInvitedYou;
-			}
-			return *this;
-		}
-	
-};
-
-#endif
 
 struct FOnlineContent
 {
@@ -8530,9 +7684,7 @@ struct FRemoteTalker
     }
 };
 
-#if UE3_RETAIL_TD
 #pragma pack(push, 4)
-#endif
 struct FOnlineFriendMessage
 {
     struct FUniqueNetId SendingPlayerId;
@@ -8550,11 +7702,8 @@ struct FOnlineFriendMessage
         appMemzero(this, sizeof(FOnlineFriendMessage));
     }
 };
-#if UE3_RETAIL_TD
 #pragma pack(pop)
-#endif
 
-#if UE3_RETAIL_TD
 struct FOnlineFileLockerFileInfo
 {
     FStringNoInit Filename;
@@ -8567,7 +7716,6 @@ struct FOnlineFileLockerFile
     TArrayNoInit<BYTE> Bytes;
     FOnlineFileLockerFileInfo Info;
 };
-#endif
 
 struct FNamedInterface
 {
@@ -9755,17 +8903,12 @@ public:
 
 	virtual void TogglePathRendering(UBOOL bShouldDrawPaths);
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	/** Sets the network ID for this nav and all connected navs. */
 	virtual void SetNetworkID(INT InNetworkID);
 	static void BuildNetworkIDs();
-#endif
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void ReviewPath(APawn* Scout);
 	virtual UBOOL CheckSatisfactoryConnection(ANavigationPoint* Other);
 
@@ -9778,9 +8921,6 @@ public:
 
 	virtual void AddForcedSpecs( AScout *Scout );
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual UReachSpec* ForcePathTo(ANavigationPoint *Nav, AScout *Scout = NULL, UClass* ReachSpecClass = NULL );
-#endif
 	virtual UBOOL ProscribePathTo(ANavigationPoint *Nav, AScout *Scout = NULL);
 
 	/** builds long range paths (> MAXPATHDIST) between this node and all other reachable nodes
@@ -9797,21 +8937,13 @@ public:
 	 * @param bCheckDistance whether or not we should check if Nav is close enough (MAXPATHDIST)
 	 * @return true if a ReachSpec can be built from this node to Nav, false otherwise
 	 */
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
-#endif
 
-#endif
 #if WITH_EDITOR
 	virtual void OnAddToPrefab();
 #endif
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UReachSpec* ForcePathTo(ANavigationPoint *Nav, AScout *Scout = NULL, UClass* ReachSpecClass = NULL );
-#endif
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanConnectTo(ANavigationPoint* Nav, UBOOL bCheckDistance);
-#endif
 	virtual void InitForPathFinding() {};
 	virtual void ClearForPathFinding();
 
@@ -11404,9 +10536,6 @@ struct GameInfo_eventLogin_Parms
 {
     FString Portal;
     FString Options;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    struct FUniqueNetId UniqueId;
-#endif
     FString ErrorMessage;
     class APlayerController* ReturnValue;
     GameInfo_eventLogin_Parms(EEventParm)
@@ -11610,11 +10739,6 @@ public:
         *static_cast<UBOOL*>(Result) = IsPhysXEnhanced();
     }
     void ForceClearUnpauseDelegates(class AActor* PauseActor);
-#if !UE3_RETAIL_TD
-    class UPlayer* PauseLogin();
-    void ResumeLogin(class UPlayer* InPlayer);
-    void RejectLogin(class UPlayer* InPlayer,const FString& Error);
-#endif
     INT GetNextPlayerID();
     void SwapPlayerControllers(class APlayerController* OldPC,class APlayerController* NewPC);
     DECLARE_FUNCTION(execShouldStartInCinematicMode)
@@ -11643,26 +10767,6 @@ public:
         P_FINISH;
         this->ForceClearUnpauseDelegates(PauseActor);
     }
-#if !UE3_RETAIL_TD
-    DECLARE_FUNCTION(execPauseLogin)
-    {
-        P_FINISH;
-        *(class UPlayer**)Result=this->PauseLogin();
-    }
-    DECLARE_FUNCTION(execResumeLogin)
-    {
-        P_GET_OBJECT(UPlayer,InPlayer);
-        P_FINISH;
-        this->ResumeLogin(InPlayer);
-    }
-    DECLARE_FUNCTION(execRejectLogin)
-    {
-        P_GET_OBJECT(UPlayer,InPlayer);
-        P_GET_STR(Error);
-        P_FINISH;
-        this->RejectLogin(InPlayer,Error);
-    }
-#endif
     DECLARE_FUNCTION(execGetNextPlayerID)
     {
         P_FINISH;
@@ -11769,18 +10873,12 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_PostLogin),&Parms);
     }
     class APlayerController* eventLogin(const FString& Portal,const FString& Options,
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-        const struct FUniqueNetId UniqueId,
-#endif
         FString& ErrorMessage)
     {
         GameInfo_eventLogin_Parms Parms(EC_EventParm);
         Parms.ReturnValue=NULL;
         Parms.Portal=Portal;
         Parms.Options=Options;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-        Parms.UniqueId=UniqueId;
-#endif
         Parms.ErrorMessage=ErrorMessage;
         ProcessEvent(FindFunctionChecked(ENGINE_Login),&Parms);
         ErrorMessage=Parms.ErrorMessage;
@@ -12080,16 +11178,12 @@ class AKeypoint : public AActor
 {
 public:
     //## BEGIN PROPS Keypoint
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    class USpriteComponent* SpriteComp;
-#endif
     //## END PROPS Keypoint
 
     DECLARE_ABSTRACT_CLASS(AKeypoint,AActor,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AKeypoint)
 };
 
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 class AClipMarker : public AKeypoint
 {
 public:
@@ -12115,27 +11209,14 @@ public:
     DECLARE_CLASS(AJuicePerformancePoint,AKeypoint,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(AJuicePerformancePoint)
 };
-#endif
 
 class ATargetPoint : public AKeypoint
 {
 public:
     //## BEGIN PROPS TargetPoint
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-#if WITH_EDITORONLY_DATA
-    class UTexture2D* SpawnSpriteTexture;
-#endif // WITH_EDITORONLY_DATA
-    INT SpawnRefCount;
-#endif
     //## END PROPS TargetPoint
 
     DECLARE_CLASS(ATargetPoint,AKeypoint,0,Engine)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	/** Increment the number of spawning systems referencing this target point */
-	void IncrementSpawnRef();
-	/** Decrement the number of spawning systems referencing this target point */
-	void DecrementSpawnRef();
-#endif
 };
 
 class AMaterialInstanceActor : public AActor
@@ -12165,45 +11246,19 @@ public:
     BITFIELD bIsPlaying:1;
     BITFIELD bReversePlayback:1;
     BITFIELD bPaused:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD AllAIGroupsInitialized:1;
-#endif
     FLOAT PlayRate;
     FLOAT Position;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    FName AIGroupNames[10];
-    class APawn* AIGroupPawns[10];
-    INT AIGroupInitStage[10];
-    FLOAT ClientSidePositionErrorTolerance;
-#endif
     //## END PROPS MatineeActor
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual void AddAIGroupActor(class UInterpGroupInstAI* AIGroupInst);
-    DECLARE_FUNCTION(execAddAIGroupActor)
-    {
-        P_GET_OBJECT(UInterpGroupInstAI,AIGroupInst);
-        P_FINISH;
-        this->AddAIGroupActor(AIGroupInst);
-    }
-#endif
     void eventUpdate()
     {
         ProcessEvent(FindFunctionChecked(ENGINE_Update),NULL);
     }
     DECLARE_CLASS(AMatineeActor,AActor,0|CLASS_NativeReplication,Engine)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	virtual FLOAT GetNetPriority(const FVector& ViewPos, const FVector& ViewDir, APlayerController* Viewer, UActorChannel* InChannel, FLOAT Time, UBOOL bLowBandwidth);
-#endif
 	virtual INT* GetOptimizedRepList(BYTE* Recent, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel);
 	virtual void TickSpecial(FLOAT DeltaTime);
 	virtual void PreNetReceive();
 	virtual void PostNetReceive();
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	// returns group index
-	INT GetGroupActor(FName GroupName);
-	UBOOL ClientInitializeAIGroupActors();
-#endif
 };
 
 class ADoorMarker : public ANavigationPoint
@@ -12261,10 +11316,8 @@ public:
     //## END PROPS Ladder
 
     DECLARE_CLASS(ALadder,ANavigationPoint,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual UBOOL CanConnectTo(ANavigationPoint* Dest, UBOOL bCheckDistance);
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
-#endif
 	void InitForPathFinding();
 	void ClearPaths();
 	virtual UBOOL ReachedBy(APawn* P, const FVector& TestPosition, const FVector& Dest);
@@ -12294,10 +11347,8 @@ public:
 
     DECLARE_CLASS(ALiftCenter,ANavigationPoint,0,Engine)
 	virtual UBOOL ShouldBeBased();
-#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged);
 	virtual void ReviewPath(APawn* Scout);
-#endif
 	void FindBase();
 };
 
@@ -12321,9 +11372,7 @@ public:
     //## END PROPS PathNode
 
     DECLARE_CLASS(APathNode,ANavigationPoint,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor *S);
-#endif
 };
 
 class AVolumePathNode : public APathNode
@@ -12338,11 +11387,9 @@ public:
 	virtual UBOOL ReachedBy(APawn* P, const FVector& TestPosition, const FVector& Dest);
 	virtual UBOOL ShouldBeBased();
 	virtual void InitForPathFinding();
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged);
 	virtual void ReviewPath(APawn* Scout);
 	virtual UBOOL CanPrunePath(INT index);
-#endif
 };
 
 class APickupFactory : public ANavigationPoint
@@ -12379,9 +11426,7 @@ public:
 
     DECLARE_CLASS(APlayerStart,ANavigationPoint,0,Engine)
     void Serialize(FArchive& Ar) override;
-#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
-#endif
 };
 
 class APortalMarker : public ANavigationPoint
@@ -12393,9 +11438,7 @@ public:
 
     virtual UBOOL CanTeleport(class AActor* A);
     DECLARE_CLASS(APortalMarker,ANavigationPoint,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void addReachSpecs(AScout* Scout, UBOOL bOnlyChanged);
-#endif
 	virtual UBOOL ReachedBy(APawn* P, const FVector& TestPosition, const FVector& Dest);
 };
 
@@ -12509,9 +11552,7 @@ public:
 
     virtual UBOOL CanTeleport(class AActor* A);
     DECLARE_CLASS(ATeleporter,ANavigationPoint,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	void addReachSpecs(AScout *Scout, UBOOL bOnlyChanged=0);
-#endif
 };
 
 class ANote : public AActor
@@ -12524,9 +11565,7 @@ public:
     //## END PROPS Note
 
     DECLARE_CLASS(ANote,AActor,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 };
 
 class AProjectile : public AActor
@@ -12610,9 +11649,7 @@ public:
 	 * Function that gets called from within Map_Check to allow this actor to check itself
 	 * for any potential errors and register them with map check dialog.
 	 */
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 };
 
 class ASceneCapture2DActor : public ASceneCaptureActor
@@ -12758,12 +11795,8 @@ public:
 	virtual APortalTeleporter* GetAPortalTeleporter() { return this; };
 	virtual void Spawned();
 	virtual void PostLoad();
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual INT AddMyMarker(AActor* S);
-#endif
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 	virtual void TickSpecial(FLOAT DeltaTime);
 	UBOOL CanTeleport(AActor* A);
@@ -12809,9 +11842,7 @@ public:
     virtual void EditorApplyRotation(const FRotator& DeltaRotation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
     virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
 
-#if WITH_EDITOR || UE3_RETAIL_TD
     virtual void CheckForErrors();
-#endif
 };
 
 class AStaticMeshCollectionActor : public AStaticMeshActorBase
@@ -12871,9 +11902,7 @@ public:
     //## END PROPS Trigger
 
     DECLARE_CLASS(ATrigger,AActor,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void EditorApplyScale(const FVector& DeltaScale, const FMatrix& ScaleMatrix, const FVector* PivotLocation, UBOOL bAltDown, UBOOL bShiftDown, UBOOL bCtrlDown);
-#endif
 #if WITH_EDITOR
 	virtual void CheckForErrors();
 #endif
@@ -13286,7 +12315,6 @@ class USceneCaptureComponent : public UActorComponent
 {
 public:
     //## BEGIN PROPS SceneCaptureComponent
-#if UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bEnablePostProcess:1;
     BITFIELD bEnableFog:1;
     BITFIELD bSkipUpdateIfOwnerOccluded:1;
@@ -13301,47 +12329,15 @@ public:
     FLOAT MaxStreamingUpdateDist;
     FCaptureSceneInfo* CaptureInfo;
     FSceneViewStateInterface* ViewState;
-#else
-    BITFIELD bEnabled:1;
-    BITFIELD bEnablePostProcess:1;
-    BITFIELD bEnableFog:1;
-    BITFIELD bUseMainScenePostProcessSettings:1;
-    BITFIELD bSkipUpdateIfTextureUsersOccluded:1;
-    BITFIELD bSkipUpdateIfOwnerOccluded:1;
-    BITFIELD bSkipRenderingDepthPrepass:1;
-    SCRIPT_ALIGN;
-    FColor ClearColor;
-    BYTE ViewMode;
-    INT SceneLOD;
-    FLOAT FrameRate;
-    class UPostProcessChain* PostProcess;
-    FLOAT MaxUpdateDist;
-    FLOAT MaxViewDistanceOverride;
-    FLOAT MaxStreamingUpdateDist;
-    FCaptureSceneInfo* CaptureInfo;
-    FSceneViewStateInterface* ViewState;
-    TArrayNoInit<class FPostProcessSceneProxy*> PostProcessProxies;
-#endif
     //## END PROPS SceneCaptureComponent
 
     void SetFrameRate(FLOAT NewFrameRate);
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    void SetEnabled(UBOOL bEnable);
-#endif
     DECLARE_FUNCTION(execSetFrameRate)
     {
         P_GET_FLOAT(NewFrameRate);
         P_FINISH;
         this->SetFrameRate(NewFrameRate);
     }
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    DECLARE_FUNCTION(execSetEnabled)
-    {
-        P_GET_UBOOL(bEnable);
-        P_FINISH;
-        this->SetEnabled(bEnable);
-    }
-#endif
     DECLARE_ABSTRACT_CLASS(USceneCaptureComponent,UActorComponent,0,Engine)
 protected:
 
@@ -13362,11 +12358,7 @@ protected:
 	*/
 	virtual void Detach( UBOOL bWillReattach = FALSE );
 
-#if UE3_RETAIL_NATIVE_LOOKUP
     virtual void SetParentToWorld(const FMatrix& ParentToWorld) override;
-#else
-	virtual void UpdateTransform();
-#endif
 
 	/**
 	* Tick the component to handle updates
@@ -13387,7 +12379,6 @@ public:
 	virtual EShowFlags GetSceneShowFlags();
 };
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 class USceneCaptureCharacterComponent : public USceneCaptureComponent
 {
 public:
@@ -13420,7 +12411,6 @@ private:
     void ClampCaptureParameters();
     void UpdateProjection();
 };
-#endif
 
 class USceneCapture2DComponent : public USceneCaptureComponent
 {
@@ -13603,9 +12593,6 @@ public:
 	/**
 	* Attach a new portal capture component
 	*/
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void Attach();
-#endif
 
 	// SceneCaptureComponent interface
 
@@ -13621,11 +12608,9 @@ public:
     //## BEGIN PROPS SceneCaptureReflectComponent
     class UTextureRenderTarget2D* TextureTarget;
     FLOAT ScaleFOV;
-#if UE3_RETAIL_NATIVE_LOOKUP
     FLOAT FarCullingDistance;
     BITFIELD bLiteReflection:1;
     SCRIPT_ALIGN;
-#endif
     //## END PROPS SceneCaptureReflectComponent
 
     DECLARE_CLASS(USceneCaptureReflectComponent,USceneCaptureComponent,0,Engine)
@@ -13636,9 +12621,6 @@ public:
 	/**
 	* Attach a new reflect capture component
 	*/
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void Attach();
-#endif
 
 	// SceneCaptureComponent interface
 
@@ -13711,68 +12693,23 @@ public:
     class UClass* GameplayActorClass;
     FStringNoInit MenuName;
     INT MenuPriority;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    INT AlternateMenuPriority_DEPRECATED;
-    FStringNoInit NewActorClassName;
-#endif
     class UClass* NewActorClass;
     BITFIELD bPlaceable:1;
-#if UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bSpawnInSameLevel:1;
     FStringNoInit SpecificGameName;
-#else
-    BITFIELD bShowInEditorQuickMenu:1;
-#endif
     SCRIPT_ALIGN;
     //## END PROPS ActorFactory
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    void eventPostCreateActor(class AActor* NewActor,const class USeqAct_ActorFactory* ActorFactoryData=NULL)
-    {
-        ActorFactory_eventPostCreateActor_Parms Parms(EC_EventParm);
-        Parms.NewActor=NewActor;
-        Parms.ActorFactoryData=ActorFactoryData;
-        ProcessEvent(FindFunctionChecked(ENGINE_PostCreateActor),&Parms);
-    }
-#endif
     DECLARE_ABSTRACT_CLASS(UActorFactory,UObject,0|CLASS_Config,Engine)
     static const TCHAR* StaticConfigName() {return TEXT("Editor");}
 
 	/** Called to actual create an actor at the supplied location/rotation, using the properties in the ActorFactory */
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg);
 	virtual void AutoFillFields(class USelection* Selection) {}
 	virtual FString GetMenuName() { return MenuName; }
 	virtual AActor* GetDefaultActor();
-#else
-	/**
-	 * If the ActorFactory thinks it could create an Actor with the current settings.
-	 * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
-	 *
-	 * @param	OutErrorMsg		Receives localized error string name if returning FALSE.
-	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
-	 * @return	True if the actor can be created with this factory
-	 */
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-
-	/** Fill in parameters automatically, possibly using the specified selection set. */
-	virtual void AutoFillFields(class USelection* Selection) {}
-
-	/**
-	 * Clears references to resources [usually set by the call to AutoFillFields] when the factory has done its work.  The default behavior
-	 * (which is to call AutoFillFields() with an empty selection set) should be sufficient for most factories, but this method is provided
-	 * to allow customized behavior.
-	 */
-	virtual void ClearFields();
-
-	/** Name to put on context menu. */
-	virtual FString GetMenuName() { return MenuName; }
-
-	/** Initialize NewActorClass if necessary, and return default actor for that class. */
-	virtual AActor* GetDefaultActor();
-#endif
 
     protected:
 	/**
@@ -13824,19 +12761,6 @@ public:
     DECLARE_CLASS(UActorFactoryAI,UActorFactory,0|CLASS_Config,Engine)
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/**
-	 * If the ActorFactory thinks it could create an Actor with the current settings.
-	 * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
-	 *
-	 * @param	OutErrorMsg		Receives localized error string name if returning FALSE.
-	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
-	 * @return	True if the actor can be created with this factory
-	 */
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-
-	virtual AActor* GetDefaultActor();
-#endif
 };
 
 class UActorFactoryAmbientSound : public UActorFactory
@@ -13858,11 +12782,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual FString GetMenuName( void );
 	
@@ -13898,11 +12818,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual FString GetMenuName( void );
 	
@@ -13976,11 +12892,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14041,9 +12953,6 @@ public:
     FVector DrawScale3D;
     BITFIELD bNoEncroachCheck:1;
     BITFIELD bNotifyRigidBodyCollision:1;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    BITFIELD bBlockRigidBody:1;
-#endif
     BITFIELD bUseCompartment:1;
     BITFIELD bCastDynamicShadow:1;
     SCRIPT_ALIGN;
@@ -14062,11 +12971,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14090,21 +12995,12 @@ public:
     BITFIELD bStartAwake:1;
     BITFIELD bDamageAppliesImpulse:1;
     BITFIELD bLocalSpaceInitialVelocity:1;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    BITFIELD bEnableStayUprightSpring:1;
-#endif
     SCRIPT_ALIGN;
     FVector InitialVelocity;
     class UDistributionVector* AdditionalVelocity;
     class UDistributionVector* InitialAngularVelocity;
     BYTE RBChannel;
-#if UE3_RETAIL_NATIVE_LOOKUP
     SCRIPT_ALIGN;
-#endif
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    FLOAT StayUprightTorqueFactor;
-    FLOAT StayUprightMaxTorque;
-#endif
     //## END PROPS ActorFactoryRigidBody
 
     DECLARE_CLASS(UActorFactoryRigidBody,UActorFactoryDynamicSM,0|CLASS_Config,Engine)
@@ -14119,11 +13015,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 };
@@ -14133,9 +13025,7 @@ class UActorFactoryEmitter : public UActorFactory
 public:
     //## BEGIN PROPS ActorFactoryEmitter
     class UParticleSystem* ParticleSystem;
-#if UE3_RETAIL_NATIVE_LOOKUP
     class UParticleSystemComponent* ParticleSystemPhysX;
-#endif
     //## END PROPS ActorFactoryEmitter
 
     DECLARE_CLASS(UActorFactoryEmitter,UActorFactory,0|CLASS_Config,Engine)
@@ -14150,11 +13040,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14179,11 +13065,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 	
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14208,11 +13090,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14267,11 +13145,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14333,11 +13207,7 @@ public:
 	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
 	 * @return	True if the actor can be created with this factory
 	 */
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL CanCreateActor(FString& OutErrorMsg) override;
-#else
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual void AutoFillFields(class USelection* Selection);
 	virtual FString GetMenuName();
@@ -14363,17 +13233,6 @@ public:
     DECLARE_CLASS(UActorFactoryVehicle,UActorFactory,0|CLASS_Config,Engine)
 	virtual AActor* CreateActor( const FVector* const Location, const FRotator* const Rotation, const class USeqAct_ActorFactory* const ActorFactoryData );
 	
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/**
-	 * If the ActorFactory thinks it could create an Actor with the current settings.
-	 * Can Used to determine if we should add to context menu or if the factory can be used for drag and drop.
-	 *
-	 * @param	OutErrorMsg		Receives localized error string name if returning FALSE.
-	 * @param	bFromAssetOnly	If true, the actor factory will check that a valid asset has been assigned from selection.  If the factory always requires an asset to be selected, this param does not matter
-	 * @return	True if the actor can be created with this factory
-	 */
-	virtual UBOOL CanCreateActor( FString& OutErrorMsg, UBOOL bFromAssetOnly = FALSE );
-#endif
 
 	virtual AActor* GetDefaultActor();
 };
@@ -14663,11 +13522,7 @@ public:
 	* @param bOneFrameOnly - if TRUE then the decoding is paused after the first frame is processed 
 	* @param bResetOnLastFrame - if TRUE then the movie frame is set to 0 when playback finishes
 	*/
-#if UE3_RETAIL_TD
 	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly) {}
-#else
-	virtual void Play(UBOOL bLooping, UBOOL bOneFrameOnly, UBOOL bResetOnLastFrame) {}
-#endif
 	/** 
 	* Pause or resume the movie playback.
 	*
@@ -14983,13 +13838,6 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
-	virtual UBOOL	UsingLegacyInterpMethod() const;
-
-	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
-	virtual void	UpgradeInterpMethod();
-#endif
 };
 
 class UDistributionFloatUniform : public UDistributionFloat
@@ -15132,13 +13980,6 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
-	virtual UBOOL	UsingLegacyInterpMethod() const;
-
-	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
-	virtual void	UpgradeInterpMethod();
-#endif
 };
 
 class UDistributionFloatUniformRange : public UDistributionFloat
@@ -15360,13 +14201,6 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
-	virtual UBOOL	UsingLegacyInterpMethod() const;
-
-	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
-	virtual void	UpgradeInterpMethod();
-#endif
 
 	// DistributionVector interface
 	virtual	void	GetRange(FVector& OutMin, FVector& OutMax);
@@ -15584,13 +14418,6 @@ public:
 	virtual void	SetKeyInterpMode(INT KeyIndex, EInterpCurveMode NewMode);
 	virtual void	SetTangents(INT SubIndex, INT KeyIndex, FLOAT ArriveTangent, FLOAT LeaveTangent);
 	
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	/** Returns TRUE if this curve uses legacy tangent/interp algorithms and may be 'upgraded' */
-	virtual UBOOL	UsingLegacyInterpMethod() const;
-
-	/** 'Upgrades' this curve to use the latest tangent/interp algorithms (usually, will 'bake' key tangents.) */
-	virtual void	UpgradeInterpMethod();
-#endif
 
 	virtual void	LockAndMirror(FTwoVectors& Val);
 
@@ -16364,9 +15191,6 @@ public:
     INT CurrentSample;
     FLOAT ElapsedTime;
     FLOAT ScaleAllWaveformsBy;
-#if !defined(UE3_RETAIL_TD)
-    class AActor* WaveformInstigator;
-#endif
     //## END PROPS ForceFeedbackManager
 
     DECLARE_ABSTRACT_CLASS(UForceFeedbackManager,UObject,0|CLASS_Transient,Engine)
@@ -16413,22 +15237,11 @@ class UForceFeedbackWaveform : public UObject
 {
 public:
     //## BEGIN PROPS ForceFeedbackWaveform
-#if defined(UE3_RETAIL_TD)
     UBOOL bIsLooping;
     TArray<struct FWaveformSample> Samples;
-#else
-    BITFIELD bIsLooping:1;
-    TArrayNoInit<struct FWaveformSample> Samples;
-    FLOAT WaveformFalloffStartDistance;
-    FLOAT MaxWaveformDistance;
-#endif
     //## END PROPS ForceFeedbackWaveform
 
-#if defined(UE3_RETAIL_TD)
     DECLARE_CLASS_NOEXPORT(UForceFeedbackWaveform,UObject,CLASS_SafeReplace,Engine)
-#else
-    DECLARE_CLASS(UForceFeedbackWaveform,UObject,0,Engine)
-#endif
     void Serialize(FArchive& Ar);
 };
 
@@ -18161,9 +16974,7 @@ public:
     //## END PROPS MapInfo
 
     DECLARE_ABSTRACT_CLASS(UMapInfo,UObject,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors() {}
-#endif
 };
 
 struct FMusicTrackParamStruct
@@ -18328,44 +17139,20 @@ public:
     INT MaxSearchResults;
     struct FLocalizedStringSetting Query;
     BITFIELD bIsLanQuery:1;
-#if UE3_RETAIL_TD
     BITFIELD bIsListPlayQuery:1;
-#endif
     BITFIELD bUsesArbitration:1;
     BITFIELD bIsSearchInProgress:1;
-#if UE3_RETAIL_TD
     BITFIELD bIsListPlaySearchInProgress:1;
     INT NumListPlayServersAvailable;
     INT NumGoldOnlyListPlayServersAvailable;
     INT NumJoinableListPlayServersAvailable;
-#endif
     class UClass* GameSettingsClass;
     TArrayNoInit<struct FOnlineGameSearchResult> Results;
-#if !UE3_RETAIL_TD
-    struct FOverrideSkill ManualSkillOverride;
-#endif
     TArrayNoInit<struct FNamedObjectProperty> NamedProperties;
     struct FOnlineGameSearchQuery FilterQuery;
     FStringNoInit AdditionalSearchCriteria;
-#if !UE3_RETAIL_TD
-    INT PingBucketSize;
-    INT NumPingProbes;
-    INT MaxPingBytes;
-#endif
     //## END PROPS OnlineGameSearch
 
-#if !UE3_RETAIL_TD
-    virtual void SortSearchResults();
-    DECLARE_FUNCTION(execSortSearchResults)
-    {
-        P_FINISH;
-        this->SortSearchResults();
-    }
-    void eventSortSearchResults()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_SortSearchResults),NULL);
-    }
-#endif
     DECLARE_CLASS(UOnlineGameSearch,USettings,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UOnlineGameSearch)
 };
@@ -18863,7 +17650,6 @@ struct OnlineProfileSettings_eventModifyAvailableProfileSettings_Parms
     {
     }
 };
-#if UE3_RETAIL_TD
 class UOnlineProfileSettings : public UObject
 {
 public:
@@ -19197,57 +17983,6 @@ public:
 	static INT GetProfileSaveCount(const TArray<FOnlineProfileSetting>& ProfileSettings,INT SaveCountId);
 };
 
-#else
-class UOnlineProfileSettings : public UOnlinePlayerStorage
-{
-public:
-    //## BEGIN PROPS OnlineProfileSettings
-    TArrayNoInit<INT> ProfileSettingIds;
-    TArrayNoInit<struct FOnlineProfileSetting> DefaultSettings;
-    TArrayNoInit<struct FIdToStringMapping> OwnerMappings;
-    //## END PROPS OnlineProfileSettings
-
-    virtual UBOOL GetProfileSettingDefaultId(INT ProfileSettingId,INT& DefaultId,INT& ListIndex);
-    virtual UBOOL GetProfileSettingDefaultInt(INT ProfileSettingId,INT& DefaultInt);
-    virtual UBOOL GetProfileSettingDefaultFloat(INT ProfileSettingId,FLOAT& DefaultFloat);
-    virtual void SetToDefaults();
-    virtual void AppendVersionToReadIds();
-    DECLARE_FUNCTION(execGetProfileSettingDefaultId)
-    {
-        P_GET_INT(ProfileSettingId);
-        P_GET_INT_REF(DefaultId);
-        P_GET_INT_REF(ListIndex);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetProfileSettingDefaultId(ProfileSettingId,DefaultId,ListIndex);
-    }
-    DECLARE_FUNCTION(execGetProfileSettingDefaultInt)
-    {
-        P_GET_INT(ProfileSettingId);
-        P_GET_INT_REF(DefaultInt);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetProfileSettingDefaultInt(ProfileSettingId,DefaultInt);
-    }
-    DECLARE_FUNCTION(execGetProfileSettingDefaultFloat)
-    {
-        P_GET_INT(ProfileSettingId);
-        P_GET_FLOAT_REF(DefaultFloat);
-        P_FINISH;
-        *(UBOOL*)Result=this->GetProfileSettingDefaultFloat(ProfileSettingId,DefaultFloat);
-    }
-    DECLARE_FUNCTION(execAppendVersionToReadIds)
-    {
-        P_FINISH;
-        this->AppendVersionToReadIds();
-    }
-    void eventModifyAvailableProfileSettings()
-    {
-        ProcessEvent(FindFunctionChecked(ENGINE_ModifyAvailableProfileSettings),NULL);
-    }
-    DECLARE_CLASS(UOnlineProfileSettings,UOnlinePlayerStorage,0,Engine)
-    NO_DEFAULT_CONSTRUCTOR(UOnlineProfileSettings)
-};
-
-#endif
 
 struct FStatPeriodFlags
 {
@@ -21035,9 +19770,6 @@ AUTOGENERATE_FUNCTION(AActor,-1,execGetActorMetrics);
 AUTOGENERATE_FUNCTION(AActor,-1,execShouldBeHiddenBySHOW_NavigationNodes);
 AUTOGENERATE_FUNCTION(AActor,-1,execWillOverlap);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetAvoidanceVector);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AActor,-1,execSupportsKismetModification);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execGetAnimTrailParticleSystem);
 AUTOGENERATE_FUNCTION(AActor,-1,execIsInPersistentLevel);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetPackageGuid);
@@ -21071,17 +19803,9 @@ AUTOGENERATE_FUNCTION(AActor,532,execPlayerCanSeeMe);
 AUTOGENERATE_FUNCTION(AActor,512,execMakeNoise);
 AUTOGENERATE_FUNCTION(AActor,-1,execPlaySound);
 AUTOGENERATE_FUNCTION(AActor,-1,execCreateAudioComponent);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AActor,-1,execResetTimerTimeDilation);
-AUTOGENERATE_FUNCTION(AActor,-1,execModifyTimerTimeDilation);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execGetTimerRate);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetTimerCount);
 AUTOGENERATE_FUNCTION(AActor,-1,execIsTimerActive);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AActor,-1,execPauseTimer);
-AUTOGENERATE_FUNCTION(AActor,-1,execClearAllTimers);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execClearTimer);
 AUTOGENERATE_FUNCTION(AActor,280,execSetTimer);
 AUTOGENERATE_FUNCTION(AActor,279,execDestroy);
@@ -21097,9 +19821,6 @@ AUTOGENERATE_FUNCTION(AActor,-1,execPointCheckComponent);
 AUTOGENERATE_FUNCTION(AActor,-1,execTraceComponent);
 AUTOGENERATE_FUNCTION(AActor,277,execTrace);
 AUTOGENERATE_FUNCTION(AActor,-1,execClampRotation);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AActor,-1,execSetTickIsDisabled);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execSetTickGroup);
 AUTOGENERATE_FUNCTION(AActor,-1,execReattachComponent);
 AUTOGENERATE_FUNCTION(AActor,-1,execDetachComponent);
@@ -21112,25 +19833,17 @@ AUTOGENERATE_FUNCTION(AActor,-1,execSetHidden);
 AUTOGENERATE_FUNCTION(AActor,-1,execChartData);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugFrustrum);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugString);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugArc);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCone);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCylinder);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugSphereTime);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugSphere);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugCoordinateSystem);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugStar);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugBoxTime);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugBox);
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugPoint);
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugLineTime);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execDrawDebugLine);
 AUTOGENERATE_FUNCTION(AActor,-1,execFlushPersistentDebugLines);
 AUTOGENERATE_FUNCTION(AActor,-1,execGetBasedPosition);
@@ -21150,9 +19863,6 @@ AUTOGENERATE_FUNCTION(AActor,-1,execGetTerminalVelocity);
 AUTOGENERATE_FUNCTION(AActor,3971,execAutonomousPhysics);
 AUTOGENERATE_FUNCTION(AActor,3969,execMoveSmooth);
 AUTOGENERATE_FUNCTION(AActor,-1,execfixedTurn);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AActor,-1,execSetShadowParentOnAllAttachedComponents);
-#endif
 AUTOGENERATE_FUNCTION(AActor,-1,execSetHardAttach);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeLocation);
 AUTOGENERATE_FUNCTION(AActor,-1,execSetRelativeRotation);
@@ -21175,27 +19885,12 @@ AUTOGENERATE_FUNCTION(APhysicsVolume,-1,execGetGravityZ);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execRemoveFromNavigation);
 AUTOGENERATE_FUNCTION(ADroppedPickup,-1,execAddToNavigation);
 AUTOGENERATE_FUNCTION(AEmitter,-1,execSetTemplate);
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitterCustomLifetime);
-#endif
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitterMeshAttachment);
-#endif
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AEmitterPool,-1,execSpawnEmitter);
-#endif
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetPooledComponent);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetFreeMatInstConsts);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execFreeMaterialInstanceConstants);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execGetFreeStaticMeshComponent);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execFreeStaticMeshComponents);
 AUTOGENERATE_FUNCTION(AEmitterPool,-1,execReturnToPool);
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AEmitterPool,-1,execClearPoolComponents);
-#endif
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AEmitterPool,-1,execOnParticleSystemFinished);
-#endif
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw2DLine);
 AUTOGENERATE_FUNCTION(AHUD,-1,execDraw3DLine);
 AUTOGENERATE_FUNCTION(AAutoTestManager,-1,execDoMemoryTracking);
@@ -21216,51 +19911,17 @@ AUTOGENERATE_FUNCTION(AFileWriter,-1,execCloseFile);
 AUTOGENERATE_FUNCTION(AFileWriter,-1,execOpenFile);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execSwapPlayerControllers);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNextPlayerID);
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execRejectLogin);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execResumeLogin);
-AUTOGENERATE_FUNCTION(AGameInfo,-1,execPauseLogin);
-#endif
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execForceClearUnpauseDelegates);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execGetNetworkNumber);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execDoNavFearCostFallOff);
 AUTOGENERATE_FUNCTION(AGameInfo,-1,execShouldStartInCinematicMode);
 AUTOGENERATE_FUNCTION(AInventoryManager,-1,execInventoryActors);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(AMatineeActor,-1,execAddAIGroupActor);
-#endif
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execIsOnDifferentNetwork);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetAllNavInRadius);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execCanTeleport);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execIsUsableAnchorFor);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetReachSpecTo);
 AUTOGENERATE_FUNCTION(ANavigationPoint,-1,execGetBoundingCylinder);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-// Retail CoverLink binds its complete named roster in UnCover.cpp.
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetLocationDescription);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execAddCoverSlot);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSwatTurnTarget);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsEnabled);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execAutoAdjustSlot);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotActions);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execHasFireLinkTo);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetFireLinkTo);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotIdxToRight);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotIdxToLeft);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsRightEdgeSlot);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsLeftEdgeSlot);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsEdgeSlot);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execFindSlots);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsValidClaimBetween);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsValidClaim);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execIsExposedTo);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotViewPoint);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotRotation);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetSlotLocation);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execUnPackFireLinkInteractionInfo);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execPackFireLinkInteractionInfo);
-AUTOGENERATE_FUNCTION(ACoverLink,-1,execGetFireLinkTargetCoverInfo);
-#endif
 AUTOGENERATE_FUNCTION(APortalMarker,-1,execCanTeleport);
 AUTOGENERATE_FUNCTION(APylon,-1,execCanReachPylon);
 AUTOGENERATE_FUNCTION(APylon,-1,execFlushDynamicEdges);
@@ -21280,9 +19941,6 @@ AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurOpacity);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurFalloffExponent);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetBlurScale);
 AUTOGENERATE_FUNCTION(URadialBlurComponent,-1,execSetMaterial);
-#if !UE3_RETAIL_NATIVE_LOOKUP
-AUTOGENERATE_FUNCTION(USceneCaptureComponent,-1,execSetEnabled);
-#endif
 AUTOGENERATE_FUNCTION(USceneCaptureComponent,-1,execSetFrameRate);
 AUTOGENERATE_FUNCTION(USceneCapture2DComponent,-1,execSetView);
 AUTOGENERATE_FUNCTION(USceneCapture2DComponent,-1,execSetCaptureParameters);
@@ -21316,9 +19974,6 @@ AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execDeserializeObject);
 AUTOGENERATE_FUNCTION(UCloudSaveSystem,-1,execSerializeObject);
 AUTOGENERATE_FUNCTION(UFaceFXAsset,-1,execUnmountFaceFXAnimSet);
 AUTOGENERATE_FUNCTION(UFaceFXAsset,-1,execMountFaceFXAnimSet);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(UFont,-1,execGetStringHeightAndWidth);
-#endif
 AUTOGENERATE_FUNCTION(UFont,-1,execGetMaxCharHeight);
 AUTOGENERATE_FUNCTION(UFont,-1,execGetAuthoredViewportHeight);
 AUTOGENERATE_FUNCTION(UFont,-1,execGetScalingFactor);
@@ -21457,11 +20112,6 @@ AUTOGENERATE_FUNCTION(UOnlinePlayerStorage,-1,execGetProfileSettingName);
 AUTOGENERATE_FUNCTION(UOnlinePlayerStorage,-1,execGetProfileSettingId);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execAppendVersionToReadIds);
 AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execSetToDefaults);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultFloat);
-AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultInt);
-AUTOGENERATE_FUNCTION(UOnlineProfileSettings,-1,execGetProfileSettingDefaultId);
-#endif
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewName);
 AUTOGENERATE_FUNCTION(UOnlineStats,-1,execGetViewId);
 AUTOGENERATE_FUNCTION(UOnlineStatsWrite,-1,execDecrementIntStat);
@@ -21544,9 +20194,6 @@ AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataDateTime);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataInt);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataFloat);
 AUTOGENERATE_FUNCTION(USettings,-1,execSetSettingsDataString);
-#if !UE3_RETAIL_TD
-AUTOGENERATE_FUNCTION(UOnlineGameSearch,-1,execSortSearchResults);
-#endif
 AUTOGENERATE_FUNCTION(USoundCue,-1,execGetCueDuration);
 AUTOGENERATE_FUNCTION(USurface,-1,execGetSurfaceHeight);
 AUTOGENERATE_FUNCTION(USurface,-1,execGetSurfaceWidth);
@@ -21564,365 +20211,6 @@ AUTOGENERATE_FUNCTION(UUIManager,-1,execGetUIManager);
 #ifndef ENGINE_NATIVE_DEFS
 #define ENGINE_NATIVE_DEFS
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-// UnEngine's retail startup uses UnEngineRetailRegistrants.inl.
-#define AUTO_INITIALIZE_REGISTRANTS_ENGINE \
-	AActor::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Actor"), GEngineAActorNatives); \
-	ABrush::StaticClass(); \
-	ABrushShape::StaticClass(); \
-	AVolume::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Volume"), GEngineAVolumeNatives); \
-	ABlockingVolume::StaticClass(); \
-	ADynamicBlockingVolume::StaticClass(); \
-	ACullDistanceVolume::StaticClass(); \
-	ALevelGridVolume::StaticClass(); \
-	ALevelStreamingVolume::StaticClass(); \
-	ALightmassCharacterIndirectDetailVolume::StaticClass(); \
-	ALightmassImportanceVolume::StaticClass(); \
-	AMassiveLODOverrideVolume::StaticClass(); \
-	APathBlockingVolume::StaticClass(); \
-	APhysicsVolume::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("PhysicsVolume"), GEngineAPhysicsVolumeNatives); \
-	ADefaultPhysicsVolume::StaticClass(); \
-	AGravityVolume::StaticClass(); \
-	ALadderVolume::StaticClass(); \
-	APortalVolume::StaticClass(); \
-	APostProcessVolume::StaticClass(); \
-	APrecomputedVisibilityOverrideVolume::StaticClass(); \
-	APrecomputedVisibilityVolume::StaticClass(); \
-	AReverbVolume::StaticClass(); \
-	ATriggerVolume::StaticClass(); \
-	ADroppedPickup::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("DroppedPickup"), GEngineADroppedPickupNatives); \
-	ADynamicSMActor::StaticClass(); \
-	AInterpActor::StaticClass(); \
-	AEmitter::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Emitter"), GEngineAEmitterNatives); \
-	AEmitterPool::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("EmitterPool"), GEngineAEmitterPoolNatives); \
-	AHUD::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("HUD"), GEngineAHUDNatives); \
-	AInfo::StaticClass(); \
-	AAutoTestManager::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("AutoTestManager"), GEngineAAutoTestManagerNatives); \
-	ACoverGroup::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CoverGroup"), GEngineACoverGroupNatives); \
-	AFileWriter::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("FileWriter"), GEngineAFileWriterNatives); \
-	AFileLog::StaticClass(); \
-	AGameInfo::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameInfo"), GEngineAGameInfoNatives); \
-	AMutator::StaticClass(); \
-	APotentialClimbWatcher::StaticClass(); \
-	ARoute::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Route"), GEngineARouteNatives); \
-	AWindPointSource::StaticClass(); \
-	AZoneInfo::StaticClass(); \
-	AInventory::StaticClass(); \
-	AWeapon::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Weapon"), GEngineAWeaponNatives); \
-	AInventoryManager::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("InventoryManager"), GEngineAInventoryManagerNatives); \
-	AKeypoint::StaticClass(); \
-	ATargetPoint::StaticClass(); \
-	AMaterialInstanceActor::StaticClass(); \
-	AMatineeActor::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("MatineeActor"), GEngineAMatineeActorNatives); \
-	ANavigationPoint::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("NavigationPoint"), GEngineANavigationPointNatives); \
-	ACoverLink::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CoverLink"), GEngineACoverLinkNatives); \
-	ADoorMarker::StaticClass(); \
-	ADynamicAnchor::StaticClass(); \
-	ALadder::StaticClass(); \
-	AAutoLadder::StaticClass(); \
-	ALiftCenter::StaticClass(); \
-	ALiftExit::StaticClass(); \
-	APathNode::StaticClass(); \
-	AVolumePathNode::StaticClass(); \
-	APickupFactory::StaticClass(); \
-	APlayerStart::StaticClass(); \
-	APortalMarker::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("PortalMarker"), GEngineAPortalMarkerNatives); \
-	APylon::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Pylon"), GEngineAPylonNatives); \
-	AAISwitchablePylon::StaticClass(); \
-	ADynamicPylon::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("DynamicPylon"), GEngineADynamicPylonNatives); \
-	ATeleporter::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Teleporter"), GEngineATeleporterNatives); \
-	ANote::StaticClass(); \
-	AProjectile::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Projectile"), GEngineAProjectileNatives); \
-	ARigidBodyBase::StaticClass(); \
-	ASceneCaptureActor::StaticClass(); \
-	ASceneCapture2DActor::StaticClass(); \
-	ASceneCaptureCubeMapActor::StaticClass(); \
-	ASceneCaptureReflectActor::StaticClass(); \
-	ASceneCapturePortalActor::StaticClass(); \
-	APortalTeleporter::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("PortalTeleporter"), GEngineAPortalTeleporterNatives); \
-	AStaticMeshActorBase::StaticClass(); \
-	AStaticMeshActor::StaticClass(); \
-	AStaticMeshCollectionActor::StaticClass(); \
-	AStaticMeshActorBasedOnExtremeContent::StaticClass(); \
-	ATrigger::StaticClass(); \
-	ATrigger_PawnsOnly::StaticClass(); \
-	UActorComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("ActorComponent"), GEngineUActorComponentNatives); \
-	UAudioComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("AudioComponent"), GEngineUAudioComponentNatives); \
-	UHeightFogComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("HeightFogComponent"), GEngineUHeightFogComponentNatives); \
-	UArrowComponent::StaticClass(); \
-	UBrushComponent::StaticClass(); \
-	UCameraConeComponent::StaticClass(); \
-	UCylinderComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CylinderComponent"), GEngineUCylinderComponentNatives); \
-	UDrawBoxComponent::StaticClass(); \
-	UDrawCapsuleComponent::StaticClass(); \
-	UDrawConeComponent::StaticClass(); \
-	UDrawCylinderComponent::StaticClass(); \
-	UDrawFrustumComponent::StaticClass(); \
-	UDrawQuadComponent::StaticClass(); \
-	UDrawSphereComponent::StaticClass(); \
-	UDrawPylonRadiusComponent::StaticClass(); \
-	UDrawSoundRadiusComponent::StaticClass(); \
-	ULevelGridVolumeRenderingComponent::StaticClass(); \
-	ULineBatchComponent::StaticClass(); \
-	UModelComponent::StaticClass(); \
-	USpriteComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SpriteComponent"), GEngineUSpriteComponentNatives); \
-	URadialBlurComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("RadialBlurComponent"), GEngineURadialBlurComponentNatives); \
-	USceneCaptureComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SceneCaptureComponent"), GEngineUSceneCaptureComponentNatives); \
-	USceneCapture2DComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SceneCapture2DComponent"), GEngineUSceneCapture2DComponentNatives); \
-	USceneCapture2DHitMaskComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SceneCapture2DHitMaskComponent"), GEngineUSceneCapture2DHitMaskComponentNatives); \
-	USceneCaptureCubeMapComponent::StaticClass(); \
-	USceneCapturePortalComponent::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SceneCapturePortalComponent"), GEngineUSceneCapturePortalComponentNatives); \
-	USceneCaptureReflectComponent::StaticClass(); \
-	UWindDirectionalSourceComponent::StaticClass(); \
-	UWindPointSourceComponent::StaticClass(); \
-	UActorFactory::StaticClass(); \
-	UActorFactoryActor::StaticClass(); \
-	UActorFactoryAI::StaticClass(); \
-	UActorFactoryAmbientSound::StaticClass(); \
-	UActorFactoryAmbientSoundMovable::StaticClass(); \
-	UActorFactoryAmbientSoundSimple::StaticClass(); \
-	UActorFactoryAmbientSoundNonLoop::StaticClass(); \
-	UActorFactoryAmbientSoundSimpleToggleable::StaticClass(); \
-	UActorFactoryAmbientSoundNonLoopingToggleable::StaticClass(); \
-	UActorFactoryApexDestructible::StaticClass(); \
-	UActorFactoryArchetype::StaticClass(); \
-	UActorFactoryCoverLink::StaticClass(); \
-	UActorFactoryDominantDirectionalLight::StaticClass(); \
-	UActorFactoryDominantDirectionalLightMovable::StaticClass(); \
-	UActorFactoryDynamicSM::StaticClass(); \
-	UActorFactoryMover::StaticClass(); \
-	UActorFactoryRigidBody::StaticClass(); \
-	UActorFactoryEmitter::StaticClass(); \
-	UActorFactoryFracturedStaticMesh::StaticClass(); \
-	UActorFactoryLensFlare::StaticClass(); \
-	UActorFactoryLight::StaticClass(); \
-	UActorFactoryPathNode::StaticClass(); \
-	UActorFactoryPhysicsAsset::StaticClass(); \
-	UActorFactoryPlayerStart::StaticClass(); \
-	UActorFactoryPylon::StaticClass(); \
-	UActorFactorySkeletalMesh::StaticClass(); \
-	UActorFactoryStaticMesh::StaticClass(); \
-	UActorFactoryTrigger::StaticClass(); \
-	UActorFactoryVehicle::StaticClass(); \
-	UBookMark::StaticClass(); \
-	UBookMark2D::StaticClass(); \
-	UKismetBookMark::StaticClass(); \
-	UCanvas::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Canvas"), GEngineUCanvasNatives); \
-	UChannel::StaticClass(); \
-	UActorChannel::StaticClass(); \
-	UControlChannel::StaticClass(); \
-	UFileChannel::StaticClass(); \
-	UVoiceChannel::StaticClass(); \
-	UCheatManager::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CheatManager"), GEngineUCheatManagerNatives); \
-	UClient::StaticClass(); \
-	UClipPadEntry::StaticClass(); \
-	UCloudSaveSystem::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("CloudSaveSystem"), GEngineUCloudSaveSystemNatives); \
-	UCodecMovie::StaticClass(); \
-	UCodecMovieBink::StaticClass(); \
-	UCodecMovieFallback::StaticClass(); \
-	UCurveEdPresetCurve::StaticClass(); \
-	UCustomPropertyItemHandler::StaticClass(); \
-	UDamageType::StaticClass(); \
-	UKillZDamageType::StaticClass(); \
-	UDistributionFloatConstant::StaticClass(); \
-	UDistributionFloatParameterBase::StaticClass(); \
-	UDistributionFloatConstantCurve::StaticClass(); \
-	UDistributionFloatUniform::StaticClass(); \
-	UDistributionFloatUniformCurve::StaticClass(); \
-	UDistributionFloatUniformRange::StaticClass(); \
-	UDistributionVectorConstant::StaticClass(); \
-	UDistributionVectorParameterBase::StaticClass(); \
-	UDistributionVectorConstantCurve::StaticClass(); \
-	UDistributionVectorUniform::StaticClass(); \
-	UDistributionVectorUniformCurve::StaticClass(); \
-	UDistributionVectorUniformRange::StaticClass(); \
-	UDownload::StaticClass(); \
-	UChannelDownload::StaticClass(); \
-	UEdCoordSystem::StaticClass(); \
-	UEditorLinkSelectionInterface::StaticClass(); \
-	UEngineTypes::StaticClass(); \
-	UFaceFXAnimSet::StaticClass(); \
-	UFaceFXAsset::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("FaceFXAsset"), GEngineUFaceFXAssetNatives); \
-	UFont::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Font"), GEngineUFontNatives); \
-	UMultiFont::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("MultiFont"), GEngineUMultiFontNatives); \
-	UFontImportOptions::StaticClass(); \
-	UForceFeedbackManager::StaticClass(); \
-	UForceFeedbackWaveform::StaticClass(); \
-	UGameplayEvents::StaticClass(); \
-	UGameplayEventsReader::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameplayEventsReader"), GEngineUGameplayEventsReaderNatives); \
-	UGameplayEventsWriterBase::StaticClass(); \
-	UGameplayEventsUploadAnalytics::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameplayEventsUploadAnalytics"), GEngineUGameplayEventsUploadAnalyticsNatives); \
-	UGameplayEventsWriter::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameplayEventsWriter"), GEngineUGameplayEventsWriterNatives); \
-	UGameplayEventsHandler::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameplayEventsHandler"), GEngineUGameplayEventsHandlerNatives); \
-	UGenericParamListStatEntry::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GenericParamListStatEntry"), GEngineUGenericParamListStatEntryNatives); \
-	UGuidCache::StaticClass(); \
-	UHttpBaseInterface::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("HttpBaseInterface"), GEngineUHttpBaseInterfaceNatives); \
-	UHttpRequestInterface::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("HttpRequestInterface"), GEngineUHttpRequestInterfaceNatives); \
-	UHttpResponseInterface::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("HttpResponseInterface"), GEngineUHttpResponseInterfaceNatives); \
-	UIniLocPatcher::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("IniLocPatcher"), GEngineUIniLocPatcherNatives); \
-	UInterface_NavigationHandle::StaticClass(); \
-	UInterface_Speaker::StaticClass(); \
-	UInterpCurveEdSetup::StaticClass(); \
-	UInterpTrack::StaticClass(); \
-	UJsonObject::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("JsonObject"), GEngineUJsonObjectNatives); \
-	UKMeshProps::StaticClass(); \
-	ULevelBase::StaticClass(); \
-	ULevel::StaticClass(); \
-	UPendingLevel::StaticClass(); \
-	UDemoPlayPendingLevel::StaticClass(); \
-	UNetPendingLevel::StaticClass(); \
-	ULevelStreaming::StaticClass(); \
-	ULevelStreamingDistance::StaticClass(); \
-	ULevelStreamingKismet::StaticClass(); \
-	ULevelStreamingPersistent::StaticClass(); \
-	ULightmappedSurfaceCollection::StaticClass(); \
-	UDEPRECATED_LightmassLevelSettings::StaticClass(); \
-	ULightmassPrimitiveSettingsObject::StaticClass(); \
-	UMapInfo::StaticClass(); \
-	UModel::StaticClass(); \
-	UMusicTrackDataStructures::StaticClass(); \
-	UNavigationMeshBase::StaticClass(); \
-	UNetDriver::StaticClass(); \
-	UDemoRecDriver::StaticClass(); \
-	UObjectReferencer::StaticClass(); \
-	UOnlineAuthInterface::StaticClass(); \
-	UOnlineMatchmakingStats::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineMatchmakingStats"), GEngineUOnlineMatchmakingStatsNatives); \
-	UOnlinePlayerStorage::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlinePlayerStorage"), GEngineUOnlinePlayerStorageNatives); \
-	UOnlineProfileSettings::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineProfileSettings"), GEngineUOnlineProfileSettingsNatives); \
-	UOnlineStats::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineStats"), GEngineUOnlineStatsNatives); \
-	UOnlineStatsRead::StaticClass(); \
-	UOnlineStatsWrite::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineStatsWrite"), GEngineUOnlineStatsWriteNatives); \
-	UOnlineSubsystem::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineSubsystem"), GEngineUOnlineSubsystemNatives); \
-	UPackageMapLevel::StaticClass(); \
-	UPackageMapSeekFree::StaticClass(); \
-	UPatchScriptCommandlet::StaticClass(); \
-	UMicroTransactionProxy::StaticClass(); \
-	UPlayer::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Player"), GEngineUPlayerNatives); \
-	ULocalPlayer::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("LocalPlayer"), GEngineULocalPlayerNatives); \
-	UNetConnection::StaticClass(); \
-	UChildConnection::StaticClass(); \
-	UDemoRecConnection::StaticClass(); \
-	UPolys::StaticClass(); \
-	UPostProcessChain::StaticClass(); \
-	UPostProcessEffect::StaticClass(); \
-	UAmbientOcclusionEffect::StaticClass(); \
-	UDEPRECATED_BloomEffect::StaticClass(); \
-	UDOFEffect::StaticClass(); \
-	UDOFAndBloomEffect::StaticClass(); \
-	UDOFBloomMotionBlurEffect::StaticClass(); \
-	UUberPostProcessEffect::StaticClass(); \
-	UDwTriovizImplEffect::StaticClass(); \
-	UMaterialEffect::StaticClass(); \
-	UMotionBlurEffect::StaticClass(); \
-	UPrimitiveComponentFactory::StaticClass(); \
-	UMeshComponentFactory::StaticClass(); \
-	UStaticMeshComponentFactory::StaticClass(); \
-	UReachSpec::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("ReachSpec"), GEngineUReachSpecNatives); \
-	UAdvancedReachSpec::StaticClass(); \
-	UCeilingReachSpec::StaticClass(); \
-	UForcedReachSpec::StaticClass(); \
-	UCoverSlipReachSpec::StaticClass(); \
-	UFloorToCeilingReachSpec::StaticClass(); \
-	UMantleReachSpec::StaticClass(); \
-	USlotToSlotReachSpec::StaticClass(); \
-	USwatTurnReachSpec::StaticClass(); \
-	UWallTransReachSpec::StaticClass(); \
-	ULadderReachSpec::StaticClass(); \
-	UProscribedReachSpec::StaticClass(); \
-	UTeleportReachSpec::StaticClass(); \
-	USavedMove::StaticClass(); \
-	UDEPRECATED_SaveGameSummary::StaticClass(); \
-	UGameViewportClient::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("GameViewportClient"), GEngineUGameViewportClientNatives); \
-	USelection::StaticClass(); \
-	UServerCommandlet::StaticClass(); \
-	USettings::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Settings"), GEngineUSettingsNatives); \
-	UOnlineGameSearch::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("OnlineGameSearch"), GEngineUOnlineGameSearchNatives); \
-	UOnlineGameSettings::StaticClass(); \
-	UShaderCache::StaticClass(); \
-	UShadowMap1D::StaticClass(); \
-	UShadowMap2D::StaticClass(); \
-	USmokeTestCommandlet::StaticClass(); \
-	USoundCue::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("SoundCue"), GEngineUSoundCueNatives); \
-	USpeechRecognition::StaticClass(); \
-	UStaticMesh::StaticClass(); \
-	UFracturedStaticMesh::StaticClass(); \
-	USurface::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("Surface"), GEngineUSurfaceNatives); \
-	ULightMapTexture2D::StaticClass(); \
-	UShadowMapTexture2D::StaticClass(); \
-	UTranslationContext::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("TranslationContext"), GEngineUTranslationContextNatives); \
-	UTranslatorTag::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("TranslatorTag"), GEngineUTranslatorTagNatives); \
-	UStringsTag::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("StringsTag"), GEngineUStringsTagNatives); \
-	UUIManager::StaticClass(); \
-	GNativeLookupFuncs.Set(FName("UIManager"), GEngineUUIManagerNatives); \
-	UWaveFormBase::StaticClass(); \
-	UWorld::StaticClass();
-#endif
 
 #endif // ENGINE_NATIVE_DEFS
 
@@ -21934,9 +20222,6 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execShouldBeHiddenBySHOW_NavigationNodes)
 	MAP_NATIVE(AActor, execWillOverlap)
 	MAP_NATIVE(AActor, execGetAvoidanceVector)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AActor, execSupportsKismetModification)
-#endif
 	MAP_NATIVE(AActor, execGetAnimTrailParticleSystem)
 	MAP_NATIVE(AActor, execIsInPersistentLevel)
 	MAP_NATIVE(AActor, execGetPackageGuid)
@@ -21970,17 +20255,9 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execMakeNoise)
 	MAP_NATIVE(AActor, execPlaySound)
 	MAP_NATIVE(AActor, execCreateAudioComponent)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AActor, execResetTimerTimeDilation)
-	MAP_NATIVE(AActor, execModifyTimerTimeDilation)
-#endif
 	MAP_NATIVE(AActor, execGetTimerRate)
 	MAP_NATIVE(AActor, execGetTimerCount)
 	MAP_NATIVE(AActor, execIsTimerActive)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AActor, execPauseTimer)
-	MAP_NATIVE(AActor, execClearAllTimers)
-#endif
 	MAP_NATIVE(AActor, execClearTimer)
 	MAP_NATIVE(AActor, execSetTimer)
 	MAP_NATIVE(AActor, execDestroy)
@@ -21996,9 +20273,6 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execTraceComponent)
 	MAP_NATIVE(AActor, execTrace)
 	MAP_NATIVE(AActor, execClampRotation)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AActor, execSetTickIsDisabled)
-#endif
 	MAP_NATIVE(AActor, execSetTickGroup)
 	MAP_NATIVE(AActor, execReattachComponent)
 	MAP_NATIVE(AActor, execDetachComponent)
@@ -22037,9 +20311,6 @@ FNativeFunctionLookup GEngineAActorNatives[] =
 	MAP_NATIVE(AActor, execAutonomousPhysics)
 	MAP_NATIVE(AActor, execMoveSmooth)
 	MAP_NATIVE(AActor, execfixedTurn)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AActor, execSetShadowParentOnAllAttachedComponents)
-#endif
 	MAP_NATIVE(AActor, execSetHardAttach)
 	MAP_NATIVE(AActor, execSetRelativeLocation)
 	MAP_NATIVE(AActor, execSetRelativeRotation)
@@ -22087,27 +20358,12 @@ FNativeFunctionLookup GEngineAEmitterNatives[] =
 
 FNativeFunctionLookup GEngineAEmitterPoolNatives[] = 
 { 
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AEmitterPool, execSpawnEmitterCustomLifetime)
-#endif
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AEmitterPool, execSpawnEmitterMeshAttachment)
-#endif
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AEmitterPool, execSpawnEmitter)
-#endif
 	MAP_NATIVE(AEmitterPool, execGetPooledComponent)
 	MAP_NATIVE(AEmitterPool, execGetFreeMatInstConsts)
 	MAP_NATIVE(AEmitterPool, execFreeMaterialInstanceConstants)
 	MAP_NATIVE(AEmitterPool, execGetFreeStaticMeshComponent)
 	MAP_NATIVE(AEmitterPool, execFreeStaticMeshComponents)
 	MAP_NATIVE(AEmitterPool, execReturnToPool)
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AEmitterPool, execClearPoolComponents)
-#endif
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AEmitterPool, execOnParticleSystemFinished)
-#endif
 	{NULL, NULL}
 };
 
@@ -22153,11 +20409,6 @@ FNativeFunctionLookup GEngineAGameInfoNatives[] =
 { 
 	MAP_NATIVE(AGameInfo, execSwapPlayerControllers)
 	MAP_NATIVE(AGameInfo, execGetNextPlayerID)
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(AGameInfo, execRejectLogin)
-	MAP_NATIVE(AGameInfo, execResumeLogin)
-	MAP_NATIVE(AGameInfo, execPauseLogin)
-#endif
 	MAP_NATIVE(AGameInfo, execForceClearUnpauseDelegates)
 	MAP_NATIVE(AGameInfo, execGetNetworkNumber)
 	MAP_NATIVE(AGameInfo, execDoNavFearCostFallOff)
@@ -22183,9 +20434,6 @@ FNativeFunctionLookup GEngineAInventoryManagerNatives[] =
 
 FNativeFunctionLookup GEngineAMatineeActorNatives[] = 
 { 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(AMatineeActor, execAddAIGroupActor)
-#endif
 	{NULL, NULL}
 };
 
@@ -22200,35 +20448,6 @@ FNativeFunctionLookup GEngineANavigationPointNatives[] =
 	{NULL, NULL}
 };
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-FNativeFunctionLookup GEngineACoverLinkNatives[] = 
-{ 
-	MAP_NATIVE(ACoverLink, execGetLocationDescription)
-	MAP_NATIVE(ACoverLink, execAddCoverSlot)
-	MAP_NATIVE(ACoverLink, execGetSwatTurnTarget)
-	MAP_NATIVE(ACoverLink, execIsEnabled)
-	MAP_NATIVE(ACoverLink, execAutoAdjustSlot)
-	MAP_NATIVE(ACoverLink, execGetSlotActions)
-	MAP_NATIVE(ACoverLink, execHasFireLinkTo)
-	MAP_NATIVE(ACoverLink, execGetFireLinkTo)
-	MAP_NATIVE(ACoverLink, execGetSlotIdxToRight)
-	MAP_NATIVE(ACoverLink, execGetSlotIdxToLeft)
-	MAP_NATIVE(ACoverLink, execIsRightEdgeSlot)
-	MAP_NATIVE(ACoverLink, execIsLeftEdgeSlot)
-	MAP_NATIVE(ACoverLink, execIsEdgeSlot)
-	MAP_NATIVE(ACoverLink, execFindSlots)
-	MAP_NATIVE(ACoverLink, execIsValidClaimBetween)
-	MAP_NATIVE(ACoverLink, execIsValidClaim)
-	MAP_NATIVE(ACoverLink, execIsExposedTo)
-	MAP_NATIVE(ACoverLink, execGetSlotViewPoint)
-	MAP_NATIVE(ACoverLink, execGetSlotRotation)
-	MAP_NATIVE(ACoverLink, execGetSlotLocation)
-	MAP_NATIVE(ACoverLink, execUnPackFireLinkInteractionInfo)
-	MAP_NATIVE(ACoverLink, execPackFireLinkInteractionInfo)
-	MAP_NATIVE(ACoverLink, execGetFireLinkTargetCoverInfo)
-	{NULL, NULL}
-};
-#endif
 
 FNativeFunctionLookup GEngineAPortalMarkerNatives[] = 
 { 
@@ -22326,9 +20545,6 @@ FNativeFunctionLookup GEngineURadialBlurComponentNatives[] =
 
 FNativeFunctionLookup GEngineUSceneCaptureComponentNatives[] = 
 { 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	MAP_NATIVE(USceneCaptureComponent, execSetEnabled)
-#endif
 	MAP_NATIVE(USceneCaptureComponent, execSetFrameRate)
 	{NULL, NULL}
 };
@@ -22402,9 +20618,6 @@ FNativeFunctionLookup GEngineUFaceFXAssetNatives[] =
 
 FNativeFunctionLookup GEngineUFontNatives[] = 
 { 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(UFont, execGetStringHeightAndWidth)
-#endif
 	MAP_NATIVE(UFont, execGetMaxCharHeight)
 	MAP_NATIVE(UFont, execGetAuthoredViewportHeight)
 	MAP_NATIVE(UFont, execGetScalingFactor)
@@ -22613,11 +20826,6 @@ FNativeFunctionLookup GEngineUOnlineProfileSettingsNatives[] =
 { 
 	MAP_NATIVE(UOnlineProfileSettings, execAppendVersionToReadIds)
 	MAP_NATIVE(UOnlineProfileSettings, execSetToDefaults)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultFloat)
-	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultInt)
-	MAP_NATIVE(UOnlineProfileSettings, execGetProfileSettingDefaultId)
-#endif
 	{NULL, NULL}
 };
 
@@ -22754,9 +20962,6 @@ FNativeFunctionLookup GEngineUSettingsNatives[] =
 
 FNativeFunctionLookup GEngineUOnlineGameSearchNatives[] = 
 { 
-#if !UE3_RETAIL_TD
-	MAP_NATIVE(UOnlineGameSearch, execSortSearchResults)
-#endif
 	{NULL, NULL}
 };
 
@@ -22900,25 +21105,11 @@ VERIFY_CLASS_SIZE_NODIE(AWeapon)
 VERIFY_CLASS_OFFSET_NODIE(AInventoryManager,InventoryManager,InventoryChain)
 VERIFY_CLASS_OFFSET_NODIE(AInventoryManager,InventoryManager,PendingFire)
 VERIFY_CLASS_SIZE_NODIE(AInventoryManager)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-VERIFY_CLASS_OFFSET_NODIE(AKeypoint,Keypoint,SpriteComp)
-#endif
 VERIFY_CLASS_SIZE_NODIE(AKeypoint)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-#if WITH_EDITORONLY_DATA
-VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnSpriteTexture)
-#else
-VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnRefCount)
-#endif
-VERIFY_CLASS_OFFSET_NODIE(ATargetPoint,TargetPoint,SpawnRefCount)
-#endif
 VERIFY_CLASS_SIZE_NODIE(ATargetPoint)
 VERIFY_CLASS_OFFSET_NODIE(AMaterialInstanceActor,MaterialInstanceActor,MatInst)
 VERIFY_CLASS_SIZE_NODIE(AMaterialInstanceActor)
 VERIFY_CLASS_OFFSET_NODIE(AMatineeActor,MatineeActor,InterpAction)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-VERIFY_CLASS_OFFSET_NODIE(AMatineeActor,MatineeActor,ClientSidePositionErrorTolerance)
-#endif
 VERIFY_CLASS_SIZE_NODIE(AMatineeActor)
 VERIFY_CLASS_OFFSET_NODIE(ANavigationPoint,NavigationPoint,NavOctreeObject)
 VERIFY_CLASS_OFFSET_NODIE(ANavigationPoint,NavigationPoint,LastAnchoredPawnTime)

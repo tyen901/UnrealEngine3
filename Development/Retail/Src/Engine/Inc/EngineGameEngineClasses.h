@@ -522,11 +522,7 @@ public:
     UBOOL IsPreparingMapChange();
     UBOOL IsMapChangeReady();
     void CancelPendingMapChange();
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
     void CommitMapChange(UBOOL bShouldSkipLevelStartupEvent=FALSE, UBOOL bShouldSkipLevelBeginningEvent=FALSE);
-#else
-    void CommitMapChange();
-#endif
     void SeamlessTravel(const FString& URL,UBOOL bAbsolute=FALSE,FGuid MapPackageGuid=FGuid(EC_EventParm));
     UBOOL IsInSeamlessTravel();
     void SetSeamlessTravelMidpointPause(UBOOL bNowPaused);
@@ -541,9 +537,6 @@ public:
     struct FWorldFractureSettings GetWorldFractureSettings() const;
     class AWorldInfo* GetWorldInfo();
     class AEnvironmentVolume* FindEnvironmentVolume(FVector TestLocation);
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    virtual UBOOL BeginHostMigration();
-#endif
     void ToggleHostMigration(UBOOL bEnabled);
     void ClearObjectPools();
     DECLARE_FUNCTION(execGetModifiedPostProcessSettings)
@@ -630,15 +623,10 @@ public:
     }
     DECLARE_FUNCTION(execCommitMapChange)
     {
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
         P_GET_UBOOL_OPTX(bShouldSkipLevelStartupEvent,FALSE);
         P_GET_UBOOL_OPTX(bShouldSkipLevelBeginningEvent,FALSE);
         P_FINISH;
         this->CommitMapChange(bShouldSkipLevelStartupEvent, bShouldSkipLevelBeginningEvent);
-#else
-        P_FINISH;
-        this->CommitMapChange();
-#endif
     }
     DECLARE_FUNCTION(execSeamlessTravel)
     {
@@ -739,9 +727,7 @@ public:
 
 	// AActor interface.
 	INT* GetOptimizedRepList( BYTE* InDefault, FPropertyRetirement* Retire, INT* Ptr, UPackageMap* Map, UActorChannel* Channel );
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	// Level functions
 	void SetZone( UBOOL bTest, UBOOL bForceRefresh );
@@ -1596,16 +1582,6 @@ protected:
 		// Intentionally empty.
 	}
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	/**
-	 * Handles frezing/unfreezing of streaming
-	 */
-	 virtual void ProcessToggleFreezeStreamingCommand()
-	 {
-		// Intentionally empty.
-	 }
-
-#endif
 };
 
 struct FURL
@@ -1766,13 +1742,6 @@ public:
 	 */
 	virtual void ProcessToggleFreezeCommand();
 
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	/**
-	 * Handles frezing/unfreezing of streaming
-	 */
-	 virtual void ProcessToggleFreezeStreamingCommand();
-
-#endif
 	// UGameEngine interface.
 	virtual UBOOL Browse( FURL URL, FString& Error );
 	virtual UBOOL LoadMap( const FURL& URL, class UPendingLevel* Pending, FString& Error );
@@ -1844,11 +1813,7 @@ public:
 	 * @return	TRUE if successful, FALSE if there were errors (use GetMapChangeFailureDescription
 	 *			for error description)
 	 */
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	UBOOL CommitMapChange(UBOOL bShouldSkipLevelStartupEvent, UBOOL bShouldSkipLevelBeginningEvent);
-#else
-	UBOOL CommitMapChange();
-#endif
 
 	/**
 	 * Commit map change if requested and map change is pending. Called every frame.

@@ -2253,7 +2253,6 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 					ImportTagger << Class;
 
-#if UE3_RETAIL_TD
 					if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP )
 					{
 						UComponent* Component = Cast<UComponent>(Obj);
@@ -2263,7 +2262,6 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 							ImportTagger << ComponentName;
 						}
 					}
-#endif
 
 					UObject* Template = Obj->GetArchetype();
 					if ( Template && Template != Class->GetDefaultObject() )
@@ -2721,22 +2719,20 @@ UBOOL UObject::SavePackage( UPackage* InOuter, UObject* Base, EObjectFlags TopLe
 
 			GWarn->UpdateProgress( ++CurSaveStep, TotalSaveSteps );
 
-			// Find components referenced by exports.
-			for( INT i=0; i<Linker->ExportMap.Num(); i++ )
+			if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP )
 			{
-				FObjectExport&	Export = Linker->ExportMap(i);
-
-				UComponent* TaggedComponent = Cast<UComponent>(Export._Object);
-				if ( TaggedComponent != NULL && !TaggedComponent->HasAnyFlags(RF_ClassDefaultObject) )
+				for ( INT ExportIndex = 0; ExportIndex < Linker->ExportMap.Num(); ++ExportIndex )
 				{
-					PACKAGE_INDEX OuterMapIndex = Linker->ObjectIndices(TaggedComponent->GetOuter()->GetIndex());
-					check(!IS_IMPORT_INDEX(OuterMapIndex));
-#if UE3_RETAIL_TD
-					if ( Linker->Ver() < VER_REMOVED_COMPONENT_MAP && OuterMapIndex > ROOTPACKAGE_INDEX )
+					UComponent* Component = Cast<UComponent>(Linker->ExportMap(ExportIndex)._Object);
+					if ( Component && !Component->HasAnyFlags(RF_ClassDefaultObject) )
 					{
-						Linker->ExportMap(OuterMapIndex - 1).ComponentMap.Set(TaggedComponent->GetInstanceMapName(), i);
+						const PACKAGE_INDEX OuterIndex = Linker->ObjectIndices(Component->GetOuter()->GetIndex());
+						check(!IS_IMPORT_INDEX(OuterIndex));
+						if ( OuterIndex > ROOTPACKAGE_INDEX )
+						{
+							Linker->ExportMap(OuterIndex - 1).ComponentMap.Set(Component->GetInstanceMapName(), ExportIndex);
+						}
 					}
-#endif
 				}
 			}
 

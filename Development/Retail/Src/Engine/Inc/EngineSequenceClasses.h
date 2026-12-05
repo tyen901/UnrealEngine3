@@ -97,7 +97,6 @@ class USequenceObject : public UObject
 {
 public:
     //## BEGIN PROPS SequenceObject
-#if UE3_RETAIL_NATIVE_LOOKUP
     INT ObjClassVersion;
     INT ObjInstanceVersion;
     class USequence* ParentSequence;
@@ -114,31 +113,6 @@ public:
     BITFIELD bSuppressAutoComment:1;
     INT DrawWidth;
     INT DrawHeight;
-#else
-    INT ObjInstanceVersion;
-    class USequence* ParentSequence;
-#if WITH_EDITORONLY_DATA
-    INT ObjPosX;
-    INT ObjPosY;
-#endif // WITH_EDITORONLY_DATA
-    FStringNoInit ObjName;
-#if WITH_EDITORONLY_DATA
-    FStringNoInit ObjCategory;
-    TArrayNoInit<FString> ObjRemoveInProject;
-    FColor ObjColor;
-#endif // WITH_EDITORONLY_DATA
-    FStringNoInit ObjComment;
-    BITFIELD bDeletable:1;
-    BITFIELD bDrawFirst:1;
-    BITFIELD bDrawLast:1;
-    BITFIELD bOutputObjCommentToScreen:1;
-    BITFIELD bSuppressAutoComment:1;
-    INT DrawWidth;
-    INT DrawHeight;
-#if WITH_EDITORONLY_DATA
-    class USequenceObject* PIESequenceObject;
-#endif // WITH_EDITORONLY_DATA
-#endif
     //## END PROPS SequenceObject
 
     void ScriptLog(const FString& LogText,UBOOL bWarning=TRUE);
@@ -178,9 +152,7 @@ public:
     }
     DECLARE_ABSTRACT_CLASS(USequenceObject,UObject,0,Engine)
 public:
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors() {};
-#endif
 
 	/**
 	 * Notification that this object has been connected to another sequence object via a link.  Called immediately after
@@ -205,9 +177,7 @@ public:
 	virtual void OnExport();
 
 	FString GetSeqObjFullName();
-#if UE3_RETAIL_NATIVE_LOOKUP
 	void DisplayObjectComment() const;
-#endif
 	FString GetSeqObjFullLevelName();
 
 	/**
@@ -328,30 +298,9 @@ public:
 	virtual UBOOL IsInPrefabInstance() const;
 
 	virtual void Initialize() {}
-#if UE3_RETAIL_TD
 	FColor GetBorderColor(UBOOL bSelected, UBOOL bMouseOver);
 	FIntPoint GetTitleBarSize(FCanvas* Canvas);
 	virtual void DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size);
-#elif WITH_EDITOR
-	virtual void PrePathBuild(  AScout* Scout ) {}
-	virtual void PostPathBuild( AScout* Scout ) {}
-
-	FColor GetBorderColor(UBOOL bSelected, UBOOL bMouseOver);
-	FIntPoint GetTitleBarSize(FCanvas* Canvas);
-
-	/** Gives op a chance to customize the title bar text.  e.g. to include important data.  Returns string to display in the title bar. */
-	virtual FString GetDisplayTitle() const;
-	virtual FString GetAutoComment() const;
-	
-	virtual void DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size);
-
-	virtual FIntRect GetSeqObjBoundingBox();
-	
-	// Gives op a chance to add realtime debugging information (when enabled)
-	virtual void GetRealtimeComments(TArray<FString> &OutComments) {}
-
-	void SnapPosition(INT Gridsize, INT MaxSequenceSize);
-#endif
 
 protected:
 	virtual void ConvertObjectInternal(USequenceObject* NewSeqObj, INT LinkIdx = -1) {}
@@ -375,13 +324,11 @@ public:
     //## END PROPS SequenceFrame
 
     DECLARE_CLASS(USequenceFrame,USequenceObject,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	/** Draws the box part of the comment (including handle) */
 	void DrawFrameBox(FCanvas* Canvas, UBOOL bSelected);
 
 	// SequenceObject interface
 	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
-#endif
 };
 
 class USequenceFrameWrapped : public USequenceFrame
@@ -391,14 +338,11 @@ public:
     //## END PROPS SequenceFrameWrapped
 
     DECLARE_CLASS(USequenceFrameWrapped,USequenceFrame,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
-#endif
 };
 
 struct FSeqOpInputLink
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
     FStringNoInit LinkDesc;
     BITFIELD bHasImpulse:1;
     BITFIELD bDisabled:1;
@@ -408,26 +352,6 @@ struct FSeqOpInputLink
     BITFIELD bHidden:1;
     FLOAT ActivateDelay;
 
-#else
-    FStringNoInit LinkDesc;
-    BITFIELD bHasImpulse:1;
-    INT QueuedActivations;
-    BITFIELD bDisabled:1;
-    BITFIELD bDisabledPIE:1;
-    class USequenceOp* LinkedOp;
-    INT DrawY;
-    BITFIELD bHidden:1;
-    FLOAT ActivateDelay;
-    BITFIELD bMoving:1;
-    BITFIELD bClampedMax:1;
-    BITFIELD bClampedMin:1;
-#if WITH_EDITORONLY_DATA
-    INT OverrideDelta;
-#else
-    SCRIPT_ALIGN;
-#endif // WITH_EDITORONLY_DATA
-
-#endif
      /** Constructors */
     FSeqOpInputLink() {}
     FSeqOpInputLink(EEventParm)
@@ -442,13 +366,6 @@ struct FSeqOpInputLink
 	{
 		if ( !bDisabled && !(bDisabledPIE && GIsEditor))
 		{
-#if !UE3_RETAIL_NATIVE_LOOKUP
-			// if already active then mark in the queue, unless it's a latent op since those are handled uniquely currently
-			if (bHasImpulse)
-			{
-				QueuedActivations++;
-			}
-#endif
 			bHasImpulse = TRUE;
 			return TRUE;
 		}
@@ -484,7 +401,6 @@ struct FSeqOpOutputInputLink
 
 struct FSeqOpOutputLink
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<struct FSeqOpOutputInputLink> Links;
     FStringNoInit LinkDesc;
     BITFIELD bHasImpulse:1;
@@ -496,27 +412,6 @@ struct FSeqOpOutputLink
     BITFIELD bHidden:1;
     SCRIPT_ALIGN;
 
-#else
-    TArrayNoInit<struct FSeqOpOutputInputLink> Links;
-    FStringNoInit LinkDesc;
-    BITFIELD bHasImpulse:1;
-    BITFIELD bDisabled:1;
-    BITFIELD bDisabledPIE:1;
-    class USequenceOp* LinkedOp;
-    FLOAT ActivateDelay;
-    INT DrawY;
-    BITFIELD bHidden:1;
-    BITFIELD bMoving:1;
-    BITFIELD bClampedMax:1;
-    BITFIELD bClampedMin:1;
-#if WITH_EDITORONLY_DATA
-    INT OverrideDelta;
-    FLOAT PIEActivationTime;
-#endif // WITH_EDITORONLY_DATA
-    BITFIELD bIsActivated:1;
-    SCRIPT_ALIGN;
-
-#endif
      /** Constructors */
     FSeqOpOutputLink() {}
     FSeqOpOutputLink(EEventParm)
@@ -557,7 +452,6 @@ struct FSeqOpOutputLink
 
 struct FSeqVarLink
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
     class UClass* ExpectedType;
     TArrayNoInit<class USequenceVariable*> LinkedVariables;
     FStringNoInit LinkDesc;
@@ -570,31 +464,6 @@ struct FSeqVarLink
     INT DrawX;
     class UProperty* CachedProperty;
 
-#else
-    class UClass* ExpectedType;
-    TArrayNoInit<class USequenceVariable*> LinkedVariables;
-    FStringNoInit LinkDesc;
-    FName LinkVar;
-    FName PropertyName;
-    BITFIELD bWriteable:1;
-    BITFIELD bSequenceNeverReadsOnlyWritesToThisVar:1;
-    BITFIELD bModifiesLinkedObject:1;
-    BITFIELD bHidden:1;
-    INT MinVars;
-    INT MaxVars;
-    INT DrawX;
-    class UProperty* CachedProperty;
-    BITFIELD bAllowAnyType:1;
-    BITFIELD bMoving:1;
-    BITFIELD bClampedMax:1;
-    BITFIELD bClampedMin:1;
-#if WITH_EDITORONLY_DATA
-    INT OverrideDelta;
-#else
-    SCRIPT_ALIGN;
-#endif // WITH_EDITORONLY_DATA
-
-#endif
     /** Constructors */
     FSeqVarLink() {}
     FSeqVarLink(EEventParm)
@@ -616,7 +485,6 @@ struct FSeqVarLink
 
 struct FSeqEventLink
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
     class UClass* ExpectedType;
     TArrayNoInit<class USequenceEvent*> LinkedEvents;
     FStringNoInit LinkDesc;
@@ -624,22 +492,6 @@ struct FSeqEventLink
     BITFIELD bHidden:1;
     SCRIPT_ALIGN;
 
-#else
-    class UClass* ExpectedType;
-    TArrayNoInit<class USequenceEvent*> LinkedEvents;
-    FStringNoInit LinkDesc;
-    INT DrawX;
-    BITFIELD bHidden:1;
-    BITFIELD bMoving:1;
-    BITFIELD bClampedMax:1;
-    BITFIELD bClampedMin:1;
-#if WITH_EDITORONLY_DATA
-    INT OverrideDelta;
-#else
-    SCRIPT_ALIGN;
-#endif // WITH_EDITORONLY_DATA
-
-#endif
     /** Constructors */
     FSeqEventLink() {}
     FSeqEventLink(EEventParm)
@@ -672,7 +524,6 @@ class USequenceOp : public USequenceObject
 {
 public:
     //## BEGIN PROPS SequenceOp
-#if UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bActive:1;
     BITFIELD bLatentExecution:1;
     BITFIELD bAutoActivateOutputLinks:1;
@@ -685,37 +536,6 @@ public:
 protected:
     INT SearchTag;
 public:
-#else
-    BITFIELD bIsActivated:1;
-    BITFIELD bIsCurrentDebuggerOp:1;
-    BITFIELD bActive:1;
-    BITFIELD bLatentExecution:1;
-    BITFIELD bAutoActivateOutputLinks:1;
-    BITFIELD bHaveMovingVarConnector:1;
-    BITFIELD bHaveMovingInputConnector:1;
-    BITFIELD bHaveMovingOutputConnector:1;
-    BITFIELD bPendingVarConnectorRecalc:1;
-    BITFIELD bPendingInputConnectorRecalc:1;
-    BITFIELD bPendingOutputConnectorRecalc:1;
-    BITFIELD bIsBreakpointSet:1;
-    BITFIELD bIsHiddenBreakpointSet:1;
-#if WITH_EDITORONLY_DATA
-    FLOAT PIEActivationTime;
-    class USequenceOp* ActivatorSeqOp;
-    INT LastActivatedInputLink;
-    INT LastActivatedOutputLink;
-#endif // WITH_EDITORONLY_DATA
-    TArrayNoInit<struct FSeqOpInputLink> InputLinks;
-    TArrayNoInit<struct FSeqOpOutputLink> OutputLinks;
-    TArrayNoInit<struct FSeqVarLink> VariableLinks;
-    TArrayNoInit<struct FSeqEventLink> EventLinks;
-    INT PlayerIndex;
-    BYTE GamepadID;
-    INT ActivateCount;
-protected:
-    INT SearchTag;
-public:
-#endif
     //## END PROPS SequenceOp
 
     UBOOL HasLinkedOps(UBOOL bConsiderInputLinks=FALSE) const;
@@ -769,9 +589,7 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_Activated),NULL);
     }
     DECLARE_ABSTRACT_CLASS(USequenceOp,USequenceObject,0,Engine)
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	// USequenceOp interface
 	virtual UBOOL UpdateOp(FLOAT deltaTime);
@@ -853,11 +671,8 @@ public:
 	/** Called after the object is loaded */
 	virtual void PostLoad();
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	INT VisibleIndexToActualIndex(INT ConnType, INT VisibleIndex);
-#endif
 
-#if UE3_RETAIL_TD
 	virtual FColor GetConnectionColor(INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex);
 	void MakeLinkedObjDrawInfo(struct FLinkedObjDrawInfo& ObjInfo, INT MouseOverConnType = INDEX_NONE, INT MouseOverConnIndex = INDEX_NONE);
 	FIntPoint GetLogicConnectorsSize(FCanvas* Canvas, INT* InputY = NULL, INT* OutputY = NULL);
@@ -869,62 +684,6 @@ public:
 	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
 	void DrawLogicLinks(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex) override;
 	void DrawVariableLinks(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex) override;
-#elif WITH_EDITOR
-	virtual FColor		GetConnectionColor( INT ConnType, INT ConnIndex, INT MouseOverConnType, INT MouseOverConnIndex );
-	/** 
-	 * Sets a pending connector position recalculation on this sequence object.
-	 */
-	void SetPendingConnectorRecalc();
-	
-	void MakeLinkedObjDrawInfo(struct FLinkedObjDrawInfo& ObjInfo, INT MouseOverConnType = -1, INT MouseOverConnIndex = INDEX_NONE);
-
-	// Gives op a chance to add realtime debugging information (when enabled)
-	virtual void GetRealtimeComments(TArray<FString> &OutComments);
-
-	FIntPoint GetLogicConnectorsSize(FCanvas* Canvas, INT* InputY=0, INT* OutputY=0);
-	FIntPoint GetVariableConnectorsSize(FCanvas* Canvas);
-
-	void DrawLogicConnectors(FCanvas* Canvas, const FIntPoint& Pos, const FIntPoint& Size, INT MouseOverConnType, INT MouseOverConnIndex);
-	FColor GetVarConnectorColor(INT LinkIndex);
-
-	void DrawVariableConnectors(FCanvas* Canvas, const FIntPoint& Pos, const FIntPoint& Size, INT MouseOverConnType, INT MouseOverConnIndex, INT VarWidth);
-
-	virtual void DrawLogicLinks(FCanvas* Canvas, TArray<USequenceObject*> &SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex);
-	virtual void DrawVariableLinks(FCanvas* Canvas, TArray<USequenceObject*> &SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex);	
-
-	// USequenceObject interface
-	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
-	virtual FIntPoint	GetConnectionLocation(INT ConnType, INT ConnIndex);
-
-	/**
-	 * Adjusts the postions of a connector based on the Delta position passed in.
-	 * 
-	 * @param ConnType	The connector type to be moved
-	 * @param ConnIndex	The index in the connector array where the connector is located
-	 * @param DeltaX	The amount to move the connector in X
-	 * @param DeltaY	The amount to move the connector in Y	
-	 */
-	virtual void		MoveConnectionLocation(INT ConnType, INT ConnIndex, INT DeltaX, INT DeltaY );
-
-	/**
-	 * Sets the member variable on the connector struct to bMoving so we can perform different calculations in the draw code
-	 * 
-	 * @param ConnType	The connector type to be moved
-	 * @param ConnIndex	The index in the connector array where the connector is located
-	 * @param bMoving	True if the connector is moving
-	 */
-	virtual void		SetConnectorMoving( INT ConnType, INT ConnIndex, UBOOL bMoving );
-
-	virtual void OnVariableConnect(USequenceVariable *Var, INT LinkIdx) {}
-	virtual void OnVariableDisconnect(USequenceVariable *Var, INT LinkIdx) {}
-
-	virtual void DrawExtraInfo(FCanvas* Canvas, const FVector& BoxCenter){}
-
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void SetBreakpoint(UBOOL bBreakpointOn);
-#endif
-	
-#endif
 
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
@@ -953,9 +712,6 @@ struct FActivateOp
 
 struct FQueuedActivationInfo
 {
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    class USequenceEvent* ActivatedEvent;
-#endif
     class AActor* InOriginator;
     class AActor* InInstigator;
     TArrayNoInit<INT> ActivateIndices;
@@ -980,15 +736,9 @@ public:
     TArrayNoInit<class USequence*> NestedSequences;
     TArrayNoInit<class USequenceEvent*> UnregisteredEvents;
     TArrayNoInit<struct FActivateOp> DelayedActivatedOps;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    TArrayNoInit<class USequenceOp*> DelayedLatentOps;
-#endif
 private:
     BITFIELD bEnabled:1;
 public:
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    TArrayNoInit<struct FQueuedActivationInfo> QueuedActivations;
-#endif
     INT DefaultViewX;
     INT DefaultViewY;
     FLOAT DefaultViewZoom;
@@ -996,9 +746,6 @@ public:
 
     void SetEnabled(UBOOL bInEnabled);
     DECLARE_FUNCTION(execFindSeqObjectsByClass);
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    DECLARE_FUNCTION(execFindSeqObjectsByName);
-#endif
     DECLARE_FUNCTION(execSetEnabled)
     {
         P_GET_UBOOL(bInEnabled);
@@ -1010,9 +757,7 @@ public:
 
 	virtual void PostLoad();
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	virtual void CheckForErrors();
-#endif
 
 	/**
 	 * Adds a new SequenceObject to this sequence's list of ops
@@ -1060,11 +805,7 @@ public:
 	 *
 	 * @return	TRUE if the sequence operation was successfully added to the list.
 	*/
-#if UE3_RETAIL_NATIVE_LOOKUP
 	void QueueDelayedSequenceOp( USequenceOp* Activator, const FSeqOpOutputInputLink& Link, FLOAT ActivateDelay );
-#else
-	virtual UBOOL QueueDelayedSequenceOp( USequenceOp* NewSequenceOp, FSeqOpOutputInputLink* Link, FLOAT ActivateDelay );
-#endif
 
 	UBOOL ExecuteActiveOps(FLOAT DeltaTime, INT MaxSteps = 0);
 	UBOOL UpdateOp(FLOAT DeltaTime);
@@ -1252,10 +993,8 @@ public:
 	/** called when the level that contains this sequence object is being removed/unloaded */
 	virtual void CleanUp();
 
-#if WITH_EDITOR || UE3_RETAIL_TD
 	/** Draws this sequence in Kismet. */
 	virtual void DrawSequence(FCanvas* Canvas, TArray<USequenceObject*>& SelectedSeqObjs, USequenceObject* MouseOverSeqObj, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
-#endif
 	
 private:
 	/**
@@ -1781,9 +1520,6 @@ public:
     //## BEGIN PROPS SeqAct_Latent
     TArrayNoInit<class AActor*> LatentActors;
     BITFIELD bAborted:1;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    FLOAT LatentActivationTime;
-#endif
     //## END PROPS SeqAct_Latent
 
     virtual void AbortFor(class AActor* latentActor);
@@ -2004,9 +1740,6 @@ class USeqAct_Interp : public USeqAct_Latent
 public:
     //## BEGIN PROPS SeqAct_Interp
     TMap< AActor*,FSavedTransform > SavedActorTransforms;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    TMap< AActor*,BYTE > SavedActorVisibilities;
-#endif
     FLOAT PlayRate;
     FLOAT Position;
     FLOAT ForceStartPosition;
@@ -2020,28 +1753,14 @@ public:
     BITFIELD bReversePlayback:1;
     BITFIELD bInterpForPathBuilding:1;
     BITFIELD bForceStartPos:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bDisableRadioFilter:1;
-#endif
     BITFIELD bClientSideOnly:1;
     BITFIELD bSkipUpdateIfNotVisible:1;
     BITFIELD bIsSkippable:1;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bShouldShowGore:1;
-#endif
     TArrayNoInit<class ACoverLink*> LinkedCover;
     class UInterpData* InterpData;
     TArrayNoInit<class UInterpGroupInst*> GroupInst;
     class UClass* ReplicatedActorClass;
     class AMatineeActor* ReplicatedActor;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    INT PreferredSplitScreenNum;
-    TArrayNoInit<struct FCameraCutInfo> CameraCuts;
-    FLOAT TerminationTime;
-    struct FRenderingPerformanceOverrides RenderingOverrides;
-    BYTE ConstantCameraAnim;
-    FLOAT ConstantCameraAnimRate;
-#endif
     //## END PROPS SeqAct_Interp
 
     void SetPosition(FLOAT NewPosition,UBOOL bJump=FALSE);
@@ -2092,11 +1811,7 @@ public:
 	 * Begin playback of this sequence. Only called in game.
 	 * Will then advance Position by (PlayRate * Deltatime) each time the SeqAct_Interp is ticked.
 	 */
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void Play();
-#else
-	void Play(UBOOL OnlyAIGroup=FALSE);
-#endif
 
 	/** Similar to play, but the playback will go backwards until the beginning of the sequence is reached. */
 	void Reverse();
@@ -2114,11 +1829,7 @@ public:
 	virtual void StepInterp(FLOAT DeltaTime, UBOOL bPreview=FALSE);
 
 	/** Move interpolation to new position and iterate over each track updating any properties. */
-#if defined(UE3_RETAIL_NATIVE_LOOKUP)
 	void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE);
-#else
-	virtual void UpdateInterp(FLOAT NewPosition, UBOOL bPreview=FALSE, UBOOL bJump=FALSE, UBOOL OnlyAIGroup=FALSE);
-#endif
 
 	/**
 	 *	Updates the streaming system with the camera locations for the upcoming camera cuts, so
@@ -2127,9 +1838,6 @@ public:
 	 *	@param	CurrentTime		Current time within the matinee, in seconds
 	 *	@param	bPreview		If we are previewing sequence (ie. viewing in editor without gameplay running)
 	 */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void UpdateStreamingForCameraCuts(FLOAT CurrentTime, UBOOL bPreview=FALSE);
-#endif
 
 	/** For each InterGroup/Actor combination, create a InterpGroupInst, assign Actor and initialise each track. */
 	void InitInterp();
@@ -2189,14 +1897,8 @@ public:
 	void RestoreActorTransforms();
 
 	/** Saves whether or not this actor is hidden so we can restore it later */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void SaveActorVisibility( AActor* Actor );
-#endif
 
 	/** Applies the saved visibility state for all saved actors */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void RestoreActorVisibilities();
-#endif
 
 	/**
 	 * Stores the current scrub position, restores all saved actor transforms,
@@ -2206,14 +1908,8 @@ public:
 	void RecaptureActorState();
 
 	/** Disables the radio filter effect if "Disable Radio Filter" is checked. */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void DisableRadioFilterIfNeeded();
-#endif
 
 	/** Enables the radio filter */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void EnableRadioFilter();
-#endif
 
 	/** called when the level that contains this sequence object is being removed/unloaded */
 	virtual void CleanUp();
@@ -2232,9 +1928,6 @@ public:
 	 *
 	 * @return TRUE if this Matinee sequence is compatible with the specified player
 	 */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	UBOOL IsMatineeCompatibleWithPlayer( APlayerController* InPC ) const;
-#endif
 
 	/**
 	 * Activates the output for the named event.
@@ -2242,9 +1935,6 @@ public:
 	virtual void NotifyEventTriggered(class UInterpTrackEvent const* EventTrack, INT EventIdx);
 
 	/** Scans the matinee for camera cuts and sets up the CameraCut array. */
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void SetupCameraCuts();
-#endif
 
 	/** Copies the values from all VariableLinks to the member variable [of this sequence op] associated with that VariableLink */
 	virtual void PublishLinkedVariableValues();
@@ -2371,22 +2061,13 @@ public:
     //## BEGIN PROPS SeqAct_PlaySound
     class USoundCue* PlaySound;
     FLOAT ExtraDelay;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    BITFIELD bDelayReached:1;
-    BITFIELD bSuppressSubtitles:1;
-    BITFIELD bStopped:1;
-#endif
     FLOAT SoundDuration;
     FLOAT FadeInTime;
     FLOAT FadeOutTime;
     FLOAT VolumeMultiplier;
     FLOAT PitchMultiplier;
-#if UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bSuppressSubtitles:1;
     BITFIELD bStopped:1;
-#else
-    FLOAT BeforeEndTime;
-#endif
     //## END PROPS SeqAct_PlaySound
 
     DECLARE_CLASS(USeqAct_PlaySound,USeqAct_Latent,0,Engine)
@@ -2395,25 +2076,19 @@ public:
 	void DeActivated();
 	/** stops the sound on all targets */
 	void Stop();
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void CleanUp();
-	void ActivateSound();
-#endif
 
 #if WITH_EDITOR
 	void DrawTitleBar(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, const FIntPoint& Pos, const FIntPoint& Size);
 #endif
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 protected:
 	static void BuildSoundTargets(const TArray<UObject**>& LinkedObjects, TArray<UObject*>& SoundTargets);
 	void StopSoundOnTargets(const TArray<UObject*>& SoundTargets, UBOOL bHasTargets);
 	void BeginSoundDuration();
 	void PlaySoundOnTargets(const TArray<UObject*>& SoundTargets, UBOOL bHasTargets);
-#endif
 };
 
-#if UE3_RETAIL_NATIVE_LOOKUP && _WINDOWS && !PLATFORM_64BITS
+#if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(USeqAct_PlaySound) == 0x10c);
 static_assert(offsetof(USeqAct_PlaySound, PlaySound) == 0xec);
 static_assert(offsetof(USeqAct_PlaySound, SoundDuration) == 0xf4);
@@ -2433,9 +2108,6 @@ public:
     //## END PROPS SeqAct_PrepareMapChange
 
     DECLARE_CLASS(USeqAct_PrepareMapChange,USeqAct_Latent,0,Engine)
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void PostLoad();
-#endif
 
 	/**
 	 * Called when this sequence action is being activated. Kicks off async background loading.
@@ -2695,9 +2367,6 @@ public:
     class UFaceFXAnimSet* FaceFXAnimSetRef;
     FStringNoInit FaceFXGroupName;
     FStringNoInit FaceFXAnimName;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    class USoundCue* SoundCueToPlay;
-#endif
     //## END PROPS SeqAct_PlayFaceFXAnim
 
     DECLARE_CLASS(USeqAct_PlayFaceFXAnim,USequenceAction,0,Engine)
@@ -3970,9 +3639,6 @@ class USequenceEvent : public USequenceOp
 {
 public:
     //## BEGIN PROPS SequenceEvent
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    TArrayNoInit<class USequenceEvent*> DuplicateEvts;
-#endif
     class AActor* Originator;
     class AActor* Instigator;
     FLOAT ActivationTime;
@@ -3986,9 +3652,7 @@ public:
     SCRIPT_ALIGN;
     BYTE Priority;
     INT MaxWidth;
-#if UE3_RETAIL_NATIVE_LOOKUP
     TArrayNoInit<FQueuedActivationInfo> QueuedActivations;
-#endif
     //## END PROPS SequenceEvent
 
     DECLARE_FUNCTION(execCheckActivate);
@@ -4001,10 +3665,8 @@ public:
         ProcessEvent(FindFunctionChecked(ENGINE_RegisterEvent),NULL);
     }
     DECLARE_ABSTRACT_CLASS(USequenceEvent,USequenceOp,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual void DeActivated();
 	virtual void PostDeActivated();
-#endif
 	
 
 	virtual UBOOL CheckActivate(AActor *InOriginator, AActor *InInstigator, UBOOL bTest=FALSE, TArray<INT>* ActivateIndices = NULL, UBOOL bPushTop = FALSE);
@@ -4012,19 +3674,8 @@ public:
 	/**
 	 * Adds an error message to the map check dialog if this SequenceEvent's EventActivator is bStatic
 	 */
-#if UE3_RETAIL_TD
 	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
 	FIntPoint GetCenterPoint(FCanvas* Canvas);
-#elif WITH_EDITOR
-	virtual void CheckForErrors();
-
-	// USequenceObject interface
-	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
-	virtual FIntRect GetSeqObjBoundingBox();
-	FIntPoint GetCenterPoint(FCanvas* Canvas);
-
-	virtual FString GetDisplayTitle() const;
-#endif
 
 	/**
 	 * This is a debug version of ActivateEvent which can be used by automated testing tools to Activate
@@ -4189,7 +3840,6 @@ public:
 	UBOOL CheckInputActivate(INT PlayerIndex, FName InputName, EInputEvent Action);
 };
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 class USeqEvent_LevelBeginning : public USequenceEvent
 {
     DECLARE_CLASS(USeqEvent_LevelBeginning, USequenceEvent, 0, Engine)
@@ -4204,38 +3854,6 @@ class USeqEvent_LevelStartup : public USequenceEvent
 {
     DECLARE_CLASS(USeqEvent_LevelStartup, USequenceEvent, 0, Engine)
 };
-#else
-class UDEPRECATED_SeqEvent_LevelBeginning : public USequenceEvent
-{
-public:
-    //## BEGIN PROPS SeqEvent_LevelBeginning
-    //## END PROPS SeqEvent_LevelBeginning
-
-    DECLARE_CLASS(UDEPRECATED_SeqEvent_LevelBeginning,USequenceEvent,0|CLASS_Deprecated,Engine)
-	virtual USequenceObject* ConvertObject();
-};
-
-class USeqEvent_LevelLoaded : public USequenceEvent
-{
-public:
-    //## BEGIN PROPS SeqEvent_LevelLoaded
-    //## END PROPS SeqEvent_LevelLoaded
-
-    DECLARE_CLASS(USeqEvent_LevelLoaded,USequenceEvent,0,Engine)
-	virtual void UpdateObject();
-};
-
-class UDEPRECATED_SeqEvent_LevelStartup : public USequenceEvent
-{
-public:
-    //## BEGIN PROPS SeqEvent_LevelStartup
-    //## END PROPS SeqEvent_LevelStartup
-
-    DECLARE_CLASS(UDEPRECATED_SeqEvent_LevelStartup,USequenceEvent,0|CLASS_Deprecated,Engine)
-	virtual USequenceObject* ConvertObject();
-};
-
-#endif
 
 class USeqEvent_Mover : public USequenceEvent
 {
@@ -4399,10 +4017,6 @@ public:
     FLOAT InteractDistance;
     FStringNoInit InteractText;
     class UTexture2D* InteractIcon;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    TArrayNoInit<class UClass*> ClassProximityTypes;
-    TArrayNoInit<class UClass*> IgnoredClassProximityTypes;
-#endif
     //## END PROPS SeqEvent_Used
 
     DECLARE_CLASS(USeqEvent_Used,USequenceEvent,0,Engine)
@@ -4420,7 +4034,6 @@ public:
 	// UObject interface
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual INT* GetIntRef() { return NULL; }
 	virtual UBOOL* GetBoolRef() { return NULL; }
 	virtual FLOAT* GetFloatRef() { return NULL; }
@@ -4428,7 +4041,6 @@ public:
 	virtual struct FUIRangeData* GetUIRangeRef() { return NULL; }
 	virtual FString* GetStringRef() { return NULL; }
 	virtual FName* GetNameRef() { return NULL; }
-#endif
 
 	virtual UObject** GetObjectRef( INT Idx )
 	{
@@ -4453,9 +4065,6 @@ public:
 	 * Returns whether this SequenceObject can exist in a sequence without being linked to anything else (i.e. does not require
 	 * another sequence object to activate it)
 	 */
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual UBOOL IsStandalone() const;
-#endif
 
 	/**
 	 * Copies the value stored by this SequenceVariable to the SequenceOp member variable that it's associated with.
@@ -4483,25 +4092,9 @@ public:
 	 */
 	virtual void PostPopulateValue( USequenceOp* SourceOp, FSeqVarLink& VarLink ) {}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-protected:
-	virtual void ConvertObjectInternal(USequenceObject* NewSeqObj, INT LinkIdx = -1);
-public:
-#endif
 
-#if UE3_RETAIL_TD
 	void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime) override;
 	FIntPoint GetVarConnectionLocation();
-#elif WITH_EDITOR
-	// USequenceObject interface
-	virtual void DrawSeqObj(FCanvas* Canvas, UBOOL bSelected, UBOOL bMouseOver, INT MouseOverConnType, INT MouseOverConnIndex, FLOAT MouseOverTime);
-	virtual FIntRect GetSeqObjBoundingBox();
-	
-	FIntPoint GetVarConnectionLocation();
-
-	// USequenceVariable interface
-	virtual void DrawExtraInfo(FCanvas* Canvas, const FVector& CircleCenter) {}
-#endif
 };
 
 struct FAnimSetBakeAndPruneStatus
@@ -4535,21 +4128,9 @@ public:
 #endif // WITH_EDITORONLY_DATA
     FLOAT EdSectionStart;
     FLOAT EdSectionEnd;
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-    BITFIELD bShouldBakeAndPrune:1;
-    TArrayNoInit<struct FAnimSetBakeAndPruneStatus> BakeAndPruneStatus;
-    class UInterpGroupDirector* CachedDirectorGroup;
-#endif
     //## END PROPS InterpData
 
     DECLARE_CLASS(UInterpData,USequenceVariable,0,Engine)
-#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	// UObject interface
-	/**
-	 * This function is being called after all objects referenced by this object have been serialized.
-	 */
-	virtual void PostLoad(void);
-#endif
 
 	// SequenceVariable interface
 	virtual FString GetValueStr();
@@ -4562,9 +4143,6 @@ public:
 	class UInterpGroupDirector* FindDirectorGroup();
 	void GetAllEventNames(TArray<FName>& OutEventNames);
 
-#if WITH_EDITOR && !defined(UE3_RETAIL_NATIVE_LOOKUP)
-	void UpdateBakeAndPruneStatus();
-#endif
 };
 
 class USeqVar_Bool : public USequenceVariable
@@ -4575,11 +4153,7 @@ public:
     //## END PROPS SeqVar_Bool
 
     DECLARE_CLASS(USeqVar_Bool,USequenceVariable,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual UBOOL* GetBoolRef() override
-#else
-	virtual UBOOL* GetRef()
-#endif
 	{
 		return (UBOOL*)&bValue;
 	}
@@ -4632,11 +4206,7 @@ public:
     //## END PROPS SeqVar_Float
 
     DECLARE_CLASS(USeqVar_Float,USequenceVariable,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual FLOAT* GetFloatRef() override
-#else
-	virtual FLOAT* GetRef()
-#endif
 	{
 		return &FloatValue;
 	}
@@ -4665,11 +4235,7 @@ public:
     //## END PROPS SeqVar_RandomFloat
 
     DECLARE_CLASS(USeqVar_RandomFloat,USeqVar_Float,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual FLOAT* GetFloatRef() override
-#else
-	virtual FLOAT* GetRef()
-#endif
 	{
 		FloatValue = Min + appFrand() * (Max - Min);
 		return &FloatValue;
@@ -4694,11 +4260,7 @@ public:
     //## END PROPS SeqVar_Int
 
     DECLARE_CLASS(USeqVar_Int,USequenceVariable,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual INT* GetIntRef() override
-#else
-	virtual INT* GetRef()
-#endif
 	{
 		return &IntValue;
 	}
@@ -4727,11 +4289,7 @@ public:
     //## END PROPS SeqVar_RandomInt
 
     DECLARE_CLASS(USeqVar_RandomInt,USeqVar_Int,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual INT* GetIntRef() override
-#else
-	virtual INT* GetRef()
-#endif
 	{
 		if( Min < Max )
 		{
@@ -4797,9 +4355,6 @@ class USeqVar_Object : public USequenceVariable
 public:
     //## BEGIN PROPS SeqVar_Object
     class UObject* ObjValue;
-#if !UE3_RETAIL_NATIVE_LOOKUP
-    FVector ActorLocation;
-#endif
     TArrayNoInit<class UClass*> SupportedClasses;
     //## END PROPS SeqVar_Object
 
@@ -4813,9 +4368,6 @@ public:
 		return &ObjValue;
 	}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual FVector* GetRef();
-#endif
 
 	// Moved to CPP
 	virtual FString GetValueStr();
@@ -4831,9 +4383,6 @@ public:
 				(Property->IsA(UArrayProperty::StaticClass()) && ((UArrayProperty*)Property)->Inner->IsA(UObjectProperty::StaticClass())));
 	}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
-#endif
 
 	virtual void PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
 	virtual void PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
@@ -4844,7 +4393,6 @@ public:
 #endif
 };
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 class USeqVar_Union : public USequenceVariable
 {
 public:
@@ -4870,7 +4418,6 @@ public:
 private:
 	UClass* GetSupportedClass(UClass* ExpectedType) const;
 };
-#endif
 
 class USeqVar_Character : public USeqVar_Object
 {
@@ -4942,9 +4489,6 @@ public:
 		return FALSE;
 	}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent);
-#endif
 };
 
 class USeqVar_ObjectVolume : public USeqVar_Object
@@ -5009,11 +4553,7 @@ public:
     //## END PROPS SeqVar_String
 
     DECLARE_CLASS(USeqVar_String,USequenceVariable,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	virtual FString* GetStringRef() override
-#else
-	virtual FString* GetRef()
-#endif
 	{
 		return &StrValue;
 	}
@@ -5025,25 +4565,7 @@ public:
 
 	virtual UBOOL SupportsProperty(UProperty *Property)
 	{
-#if UE3_RETAIL_NATIVE_LOOKUP
 		return Property->IsA(UStrProperty::StaticClass());
-#else
-		if (Cast<UStrProperty>(Property))
-		{
-			return TRUE;
-		}
-
-		UArrayProperty* ArrayProp = Cast<UArrayProperty>(Property);
-		if (ArrayProp)
-		{
-			if (Cast<UStrProperty>(ArrayProp->Inner))
-			{
-				return TRUE;
-			}
-		}
-
-		return FALSE;
-#endif
 	}
 
 	virtual void PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
@@ -5058,11 +4580,7 @@ public:
     //## END PROPS SeqVar_Vector
 
     DECLARE_CLASS(USeqVar_Vector,USequenceVariable,0,Engine)
-#if UE3_RETAIL_NATIVE_LOOKUP
 	FVector* GetVectorRef() override
-#else
-	FVector* GetRef()
-#endif
 	{
 		return &VectValue;
 	}
@@ -5072,42 +4590,7 @@ public:
 		return VectValue.ToString();
 	}
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 	UBOOL SupportsProperty(UProperty* Property) override;
-#else
-	virtual UBOOL SupportsProperty(UProperty *Property)
-	{
-		UStructProperty* StructProp = Cast<UStructProperty>(Property);
-		if (StructProp)
-		{
-			if (StructProp->Struct)
-			{
-				if (appStricmp(*(StructProp->Struct->GetName()), TEXT("Vector")) == 0)
-				{
-					return TRUE;
-				}
-			}
-		}
-
-		UArrayProperty* ArrayProp = Cast<UArrayProperty>(Property);
-		if (ArrayProp)
-		{
-			UStructProperty* StructProp = Cast<UStructProperty>(ArrayProp->Inner);
-			if (StructProp && StructProp->Struct)
-			{
-				if (appStricmp(*(StructProp->Struct->GetName()), TEXT("Vector")) == 0)
-				{
-					return TRUE;
-				}
-			}
-		}
-
-		return FALSE;
-	}
-
-	virtual void PublishValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
-	virtual void PopulateValue(USequenceOp *Op, UProperty *Property, FSeqVarLink &VarLink);
-#endif
 };
 
 #undef DECLARE_CLASS
@@ -5127,9 +4610,6 @@ AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetObjectVars);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execGetLinkedObjects);
 AUTOGENERATE_FUNCTION(USequenceOp,-1,execHasLinkedOps);
 AUTOGENERATE_FUNCTION(USequence,-1,execSetEnabled);
-#if !UE3_RETAIL_NATIVE_LOOKUP
-AUTOGENERATE_FUNCTION(USequence,-1,execFindSeqObjectsByName);
-#endif
 AUTOGENERATE_FUNCTION(USequence,-1,execFindSeqObjectsByClass);
 AUTOGENERATE_FUNCTION(UPrefabSequence,-1,execGetOwnerPrefab);
 AUTOGENERATE_FUNCTION(UPrefabSequence,-1,execSetOwnerPrefab);
@@ -5137,9 +4617,6 @@ AUTOGENERATE_FUNCTION(USeqAct_Latent,-1,execAbortFor);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execAddPlayerToDirectorTracks);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execStop);
 AUTOGENERATE_FUNCTION(USeqAct_Interp,-1,execSetPosition);
-#if !UE3_RETAIL_NATIVE_LOOKUP
-AUTOGENERATE_FUNCTION(USequenceEvent,-1,execCheckActivate);
-#endif
 AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckUnTouchActivate);
 AUTOGENERATE_FUNCTION(USeqEvent_Touch,-1,execCheckTouchActivate);
 
@@ -5341,9 +4818,6 @@ FNativeFunctionLookup GEngineUSequenceOpNatives[] =
 FNativeFunctionLookup GEngineUSequenceNatives[] = 
 { 
 	MAP_NATIVE(USequence, execSetEnabled)
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	MAP_NATIVE(USequence, execFindSeqObjectsByName)
-#endif
 	MAP_NATIVE(USequence, execFindSeqObjectsByClass)
 	{NULL, NULL}
 };
@@ -5369,13 +4843,6 @@ FNativeFunctionLookup GEngineUSeqAct_InterpNatives[] =
 	{NULL, NULL}
 };
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-FNativeFunctionLookup GEngineUSequenceEventNatives[] = 
-{ 
-	MAP_NATIVE(USequenceEvent, execCheckActivate)
-	{NULL, NULL}
-};
-#endif
 
 FNativeFunctionLookup GEngineUSeqEvent_TouchNatives[] = 
 { 
@@ -5466,9 +4933,6 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_HeadTrackingControl,SeqAct_HeadTrackingControl
 VERIFY_CLASS_SIZE_NODIE(USeqAct_HeadTrackingControl)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_IsInObjectList)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_Latent,SeqAct_Latent,LatentActors)
-#if !UE3_RETAIL_NATIVE_LOOKUP
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_Latent,SeqAct_Latent,LatentActivationTime)
-#endif
 VERIFY_CLASS_SIZE_NODIE(USeqAct_Latent)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_ActorFactory,SeqAct_ActorFactory,Factory)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_ActorFactory,SeqAct_ActorFactory,RemainingDelay)
@@ -5533,9 +4997,6 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayCameraAnim,SeqAct_PlayCameraAnim,CameraAni
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayCameraAnim,SeqAct_PlayCameraAnim,AnimTimeRemaining)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_PlayCameraAnim)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayFaceFXAnim,SeqAct_PlayFaceFXAnim,FaceFXAnimSetRef)
-#if !UE3_RETAIL_NATIVE_LOOKUP
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayFaceFXAnim,SeqAct_PlayFaceFXAnim,SoundCueToPlay)
-#endif
 VERIFY_CLASS_SIZE_NODIE(USeqAct_PlayFaceFXAnim)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayMusicTrack,SeqAct_PlayMusicTrack,MusicTrack)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_PlayMusicTrack)
@@ -5664,11 +5125,7 @@ VERIFY_CLASS_SIZE_NODIE(USeqCond_SwitchClass)
 VERIFY_CLASS_OFFSET_NODIE(USeqCond_SwitchObject,SeqCond_SwitchObject,SupportedValues)
 VERIFY_CLASS_SIZE_NODIE(USeqCond_SwitchObject)
 VERIFY_CLASS_SIZE_NODIE(USeqCond_SwitchPlatform)
-#if UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_OFFSET_NODIE(USequenceEvent,SequenceEvent,QueuedActivations)
-#else
-VERIFY_CLASS_OFFSET_NODIE(USequenceEvent,SequenceEvent,DuplicateEvts)
-#endif
 VERIFY_CLASS_OFFSET_NODIE(USequenceEvent,SequenceEvent,MaxWidth)
 VERIFY_CLASS_SIZE_NODIE(USequenceEvent)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_AISeeEnemy,SeqEvent_AISeeEnemy,MaxSightDistance)
@@ -5687,15 +5144,9 @@ VERIFY_CLASS_SIZE_NODIE(USeqEvent_GetInventory)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_Input,SeqEvent_Input,AllowedPlayerIndex)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_Input,SeqEvent_Input,InputNames)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_Input)
-#if UE3_RETAIL_NATIVE_LOOKUP
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_LevelBeginning)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_LevelLoaded)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_LevelStartup)
-#else
-VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SeqEvent_LevelBeginning)
-VERIFY_CLASS_SIZE_NODIE(USeqEvent_LevelLoaded)
-VERIFY_CLASS_SIZE_NODIE(UDEPRECATED_SeqEvent_LevelStartup)
-#endif
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_Mover,SeqEvent_Mover,StayOpenTime)
 VERIFY_CLASS_SIZE_NODIE(USeqEvent_Mover)
 VERIFY_CLASS_OFFSET_NODIE(USeqEvent_ParticleEvent,SeqEvent_ParticleEvent,EventType)

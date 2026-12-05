@@ -16,6 +16,8 @@ class WxPropertyWindowHost;
 #include "FileHelpers.h"
 #include "StartupTipDialog.h"
 #include "UnTexAlignTools.h"
+#include "Properties.h"
+#include "PropertyWindowManager.h"
 #include "SplashScreen.h"
 #include <wx/tooltip.h>
 
@@ -234,4 +236,184 @@ bool WxUnrealEdApp::OnInit()
 
 	GWarn->MapCheck_ShowConditionally();
 	return true;
+}
+
+
+int WxUnrealEdApp::OnExit()
+{
+	for (const FLastDirectorySetting& Setting : LastDirectorySettings)
+	{
+		GConfig->SetString(TEXT("Directories"), Setting.Key, *LastDir[Setting.Directory], GEditorIni);
+	}
+	GCallbackEvent->UnregisterAll(this);
+	if (GLogConsole)
+	{
+		GLogConsole->Show(FALSE);
+	}
+	GApp = NULL;
+	return WxLaunchApp::OnExit();
+}
+
+void WxUnrealEdApp::ShutdownAfterError()
+{
+	WxLaunchApp::ShutdownAfterError();
+}
+
+void WxUnrealEdApp::CB_SelectedProps()
+{
+	if (GUnrealEd->GetSelectedActors()->Num())
+	{
+		for (WxPropertyWindowFrame* Window : GUnrealEd->ActorProperties)
+		{
+			if (!Window->IsLocked())
+			{
+				Window->Show();
+				Window->Raise();
+				return;
+			}
+		}
+		WxPropertyWindowFrame* Window = new WxPropertyWindowFrame;
+		Window->Create(EditorFrame, wxID_ANY, TRUE, GUnrealEd);
+		GUnrealEd->ActorProperties.AddItem(Window);
+		GUnrealEd->UpdatePropertyWindows();
+		Window->Show();
+		return;
+	}
+	for (ULevel* Level : GWorld->Levels)
+	{
+		for (const FBspSurf& Surface : Level->Model->Surfs)
+		{
+			if (Surface.PolyFlags & PF_Selected)
+			{
+				DlgSurfaceProperties->Show();
+				return;
+			}
+		}
+	}
+}
+
+void WxUnrealEdApp::CB_RefreshEditor()
+{
+	GCallbackEvent->Send(CALLBACK_RefreshEditor_AllBrowsers);
+	if (DlgActorSearch)
+	{
+		DlgActorSearch->UpdateResults();
+	}
+}
+
+void WxUnrealEdApp::CB_MapChange(DWORD Flags)
+{
+	if (Flags != MapChangeEventFlags::Default)
+	{
+		GEditor->ClearComponents();
+		GWorld->CleanupWorld();
+	}
+	GEditor->UpdateComponents();
+	CB_RefreshEditor();
+	if (Flags & MapChangeEventFlags::NewMap)
+	{
+		GUnrealEd->ResetAutosaveTimer();
+	}
+}
+
+void WxUnrealEdApp::Send(ECallbackEventType Event)
+{
+	switch (Event)
+	{
+	case CALLBACK_SelChange:
+		DlgSurfaceProperties->MarkDirty();
+		EditorFrame->UpdateUI();
+		break;
+	case CALLBACK_SurfProps:
+		DlgSurfaceProperties->Show();
+		break;
+	case CALLBACK_SelectedProps:
+		CB_SelectedProps();
+		break;
+	case CALLBACK_DisplayLoadErrors:
+		DlgLoadErrors->Update();
+		DlgLoadErrors->Show();
+		break;
+	case CALLBACK_RedrawAllViewports:
+		GUnrealEd->RedrawLevelEditingViewports();
+		break;
+	case CALLBACK_UpdateUI:
+		EditorFrame->UpdateUI();
+		break;
+	case CALLBACK_Undo:
+		UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode()->ActorSelectionChangeNotify();
+		break;
+	case CALLBACK_RefreshPropertyWindows:
+		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		{
+			Window->Refresh();
+		}
+		break;
+	case CALLBACK_DeferredRefreshPropertyWindows:
+		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		{
+			Window->DeferRefresh();
+		}
+		break;
+	case CALLBACK_RefreshEditor:
+		CB_RefreshEditor();
+		break;
+	}
+}
+
+void WxUnrealEdApp::Send(ECallbackEventType Event, DWORD Flags)
+{
+	switch (Event)
+	{
+	case CALLBACK_MapChange:
+		CB_MapChange(Flags);
+		break;
+	case CALLBACK_ChangeEditorMode:
+		UE3::RetailUnrealEd::GEditorModeTools().SetCurrentMode(
+			static_cast<UE3::RetailUnrealEd::EEditorMode>(Flags));
+		break;
+	}
+}
+
+void WxUnrealEdApp::Send(ECallbackEventType Event, UObject* Object)
+{
+	switch (Event)
+	{
+	case CALLBACK_ObjectPropertyChanged:
+		if (AActor* Actor = Cast<AActor>(Object))
+		{
+			Actor->InvalidateLightingCache();
+		}
+		break;
+	case CALLBACK_ForcePropertyWindowRebuild:
+		for (WxPropertyWindow* Window : GPropertyWindowManager->PropertyWindows)
+		{
+			Window->RefreshObject(Object);
+		}
+		break;
+	}
+}
+
+void WxUnrealEdApp::Send(ECallbackEventType Event, FEdMode* Mode)
+{
+	if (Event == CALLBACK_EditorModeEnter)
+	{
+		UE3::RetailUnrealEd::FEdMode* Current = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode();
+		for (UE3::RetailUnrealEd::FEdMode* EditorMode : UE3::RetailUnrealEd::GEditorModeTools().Modes)
+		{
+			if (EditorMode->ModeBar)
+			{
+				EditorMode->ModeBar->Show(EditorMode == Current);
+			}
+		}
+		EditorFrame->Layout();
+	}
+}
+
+void WxUnrealEdApp::Send(ECallbackEventType Event, const FString&, UObject*)
+{
+	if (Event == CALLBACK_PackageSaved)
+	{
+		SaveLocalShaderCaches();
+	}
 }

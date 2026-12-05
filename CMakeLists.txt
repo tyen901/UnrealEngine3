@@ -4,6 +4,17 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 endif()
 
 option(UE3_BUILD_RETAIL_RUNTIME "Build the Win32 retail-format UE3 runtime" OFF)
+option(UE3_EXPORT_WIN32_RUNTIME_SDK "Prepare the Win32 engine runtime for UnrealBuildTool" OFF)
+if(UE3_EXPORT_WIN32_RUNTIME_SDK)
+    if(NOT UE3_BUILD_RETAIL_RUNTIME OR NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4
+            OR NOT MSVC OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+            OR NOT CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_CONFIGURATION_TYPES)
+        message(FATAL_ERROR "The runtime SDK requires a single-configuration Win32 Release clang-cl build.")
+    endif()
+    set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+    add_compile_options(/arch:SSE2 "$<$<COMPILE_LANGUAGE:CXX>:/EHsc>"
+        "$<$<COMPILE_LANGUAGE:CXX>:-Wno-deprecated-builtins>")
+endif()
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(NOT MSVC OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
         message(FATAL_ERROR "Retail PhysX requires the Microsoft x86 C++ ABI (MSVC or clang-cl Win32).")
@@ -320,6 +331,12 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/D3D9Drv/Src/D3D9VertexDeclaration.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Viewport.cpp"
     )
+    set(launch_entry_sources
+        "${stock_ue3}/Launch/Src/Launch.cpp"
+        "${stock_ue3}/Launch/Src/LaunchEngineLoop.cpp")
+    if(NOT UE3_EXPORT_WIN32_RUNTIME_SDK)
+        set(runtime_launch_sources ${launch_entry_sources})
+    endif()
     add_library(UE3RetailRuntime OBJECT
         "${stock_ue3}/Core/Src/Color.cpp"
         "${stock_ue3}/Core/Src/ColorList.cpp"
@@ -444,8 +461,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/UnAnalyzeContent.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEd.cpp"
         "${stock_ue3}/UnrealEd/Src/UnrealEdNames.cpp"
-        "${stock_ue3}/Launch/Src/Launch.cpp"
-        "${stock_ue3}/Launch/Src/LaunchEngineLoop.cpp"
+        ${runtime_launch_sources}
         "${stock_ue3}/Launch/Src/LaunchMisc.cpp"
         "${stock_ue3}/Engine/Src/BatchedElements.cpp"
         "${stock_ue3}/Engine/Src/BoundShaderStateCache.cpp"
@@ -995,7 +1011,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     ue3_add_win32_import_library(RetailXInput "${ue3_source}/WinDrv/Src/XInput1_3.def")
     ue3_add_win32_import_library(RetailD3DXMath
         "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/DirectX9/d3dx10_35.def")
-    target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1)
+    target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1 UE3_WITH_DESKTOP_EDITOR=1)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(UE3RetailRuntime PUBLIC -fms-extensions)
         set_property(SOURCE "${stock_ue3}/Engine/Src/PrimitiveComponent.cpp" "${stock_ue3}/Engine/Src/UnAnimatedCamera.cpp" "${stock_ue3}/Engine/Src/UnCameraAnimInst.cpp" "${stock_ue3}/Engine/Src/UnModelFastLineCheck.cpp" "${stock_ue3}/Engine/Src/UnModelRender.cpp" "${stock_ue3}/Engine/Src/UnLOI.cpp"
@@ -1061,6 +1077,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_library(RetailUnrealEdDesktop STATIC
         "${stock_ue3}/Engine/Src/SplashScreen.cpp"
         "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
+        "${stock_ue3}/UnrealEd/Src/FCallbackDeviceEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
         "${stock_ue3}/UnrealEd/Src/CurveEdPresets.cpp"
         "${stock_ue3}/UnrealEd/Src/WindowPlacement.cpp"
@@ -1236,4 +1253,9 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
     target_link_libraries(UE3RetailRuntime INTERFACE $<TARGET_OBJECTS:RetailCoreCompression>)
     add_library(UE3::RetailRuntime ALIAS UE3RetailRuntime)
+    if(UE3_EXPORT_WIN32_RUNTIME_SDK)
+        include(Toolchains/Win32RuntimeSDK.cmake)
+        ue3_export_win32_runtime_sdk(UE3RetailRuntime RetailCoreCompression
+            "${launch_entry_sources}" UE3::DirtySDK UE3::RetailFbxExport)
+    endif()
 endif()

@@ -120,7 +120,6 @@ public:
 	AGameInfo *GetDefaultGameInfo();
 };
 
-#if UE3_RETAIL_NATIVE_LOOKUP
 static_assert(sizeof(AReplicationInfo) == 0x1c0);
 static_assert(sizeof(AGameReplicationInfo) == 0x254);
 static_assert(offsetof(AGameReplicationInfo, GameClass) == 0x1c0);
@@ -130,7 +129,6 @@ static_assert(offsetof(AGameReplicationInfo, ServerName) == 0x1f4);
 static_assert(offsetof(AGameReplicationInfo, Winner) == 0x234);
 static_assert(offsetof(AGameReplicationInfo, PRIArray) == 0x238);
 static_assert(offsetof(AGameReplicationInfo, MatchID) == 0x250);
-#endif
 
 struct FAutomatedTestingDatum
 {

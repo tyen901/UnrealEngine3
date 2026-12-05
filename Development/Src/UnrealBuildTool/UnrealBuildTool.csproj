@@ -10,6 +10,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>UnrealBuildTool</RootNamespace>
     <AssemblyName>UnrealBuildTool</AssemblyName>
+    <BaseIntermediateOutputPath>..\..\Intermediate\UnrealBuildTool\obj\</BaseIntermediateOutputPath>
     <SccProjectName>
     </SccProjectName>
     <SccLocalPath>
@@ -74,9 +75,10 @@
     <ErrorReport>prompt</ErrorReport>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="RPCUtility">
-      <HintPath>..\..\..\Binaries\RPCUtility.exe</HintPath>
-    </Reference>
+    <ProjectReference Include="..\..\Tools\Mobile\RPCUtility\RPCUtility.csproj">
+      <Project>{CDD574FE-15C6-4BE8-9FE4-2631BF65442D}</Project>
+      <Name>RPCUtility</Name>
+    </ProjectReference>
     <Reference Include="System" />
     <Reference Include="System.Core">
       <RequiredTargetFramework>3.5</RequiredTargetFramework>
@@ -212,6 +214,7 @@
     <Compile Include="Configuration\UE3BuildUnrealEd.cs" />
     <Compile Include="Configuration\UE3BuildExampleGame.cs" />
     <Compile Include="Configuration\UE3BuildExternal.cs" />
+    <Compile Include="Configuration\ExternalGameProject.cs" />
     <Compile Include="Configuration\UE3BuildTarget.cs" />
     <Compile Include="Configuration\UE3BuildUTGame.cs" />
     <Compile Include="Configuration\UE3BuildWin32.cs" />

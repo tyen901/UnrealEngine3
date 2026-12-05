@@ -236,7 +236,7 @@ struct FMixGroupInfo
     BITFIELD SloMo:1;
 };
 
-#if UE3_RETAIL_TD && _WINDOWS
+#if _WINDOWS
 static_assert(sizeof(FModeSettings) == 0x08, "Unexpected retail mode settings layout");
 static_assert(sizeof(FSoundGroupProperties) == 0x1c, "Unexpected retail sound group properties layout");
 static_assert(sizeof(FSoundGroup) == 0x30, "Unexpected retail sound group layout");
@@ -259,7 +259,7 @@ struct FAudioClassInfo
     }
 };
 
-#if UE3_RETAIL_TD && _WINDOWS
+#if _WINDOWS
 #pragma pack(push, 4)
 #endif
 class UAudioDevice : public USubsystem
@@ -322,7 +322,7 @@ public:
 
     #include "UAudioDevice.h"
 };
-#if UE3_RETAIL_TD && _WINDOWS
+#if _WINDOWS
 #pragma pack(pop)
 #endif
 
@@ -340,7 +340,6 @@ struct FAudioEQEffect
 		// Cannot use strcutdefaultproperties here as this class is a member of a native class
 		FAudioEQEffect( void ) :
 			RootTime( 0.0 ),
-#if UE3_RETAIL_TD
 			HFFrequency( 12000.0f ),
 			HFGain( 1.0f ),
 			MFCutoffFrequency( 8000.0f ),
@@ -348,15 +347,6 @@ struct FAudioEQEffect
 			MFGain( 1.0f ),
 			LFFrequency( 2000.0f ),
 			LFGain( 1.0f )
-#else
-			HFFrequency( DEFAULT_HIGH_FREQUENCY ),
-			HFGain( 1.0f ),
-			MFCutoffFrequency( DEFAULT_MID_FREQUENCY ),
-			MFBandwidth( 1.0f ),
-			MFGain( 1.0f ),
-			LFFrequency( DEFAULT_LOW_FREQUENCY ),
-			LFGain( 1.0f )
-#endif
 		{
 		}
 

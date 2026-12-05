@@ -1311,6 +1311,11 @@ FString appEngineConfigDir();
 /** @return the root directory of the engine directory tree */
 FString appRootDir();
 
+#if _WINDOWS && !CONSOLE
+/** @return the path from the executable directory to the installation root */
+const TCHAR* appRootDirRelative();
+#endif
+
 /**
  * Returns the base directory of the current game by looking at the global
  * GGameName variable. This is usually a subdirectory of the installation

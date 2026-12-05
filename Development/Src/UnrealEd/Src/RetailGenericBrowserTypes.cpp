@@ -476,3 +476,19 @@ UBOOL UGenericBrowserType_UIScene::NotifyPreDeleteObject(UObject* Object)
 	}
 	return TRUE;
 }
+
+
+UBOOL UUnrealEdEngine::CanSavePackage(UPackage* Package)
+{
+	if (GetBrowserManager()->GetBrowserPane(TEXT("GenericBrowser")))
+	{
+		for (TObjectIterator<UGenericBrowserType_All> BrowserType; BrowserType; ++BrowserType)
+		{
+			if (!BrowserType->HasAnyFlags(RF_ClassDefaultObject))
+			{
+				return BrowserType->IsSavePackageAllowed(Package);
+			}
+		}
+	}
+	return TRUE;
+}

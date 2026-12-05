@@ -9,6 +9,9 @@
 #include "UE3GameStartup.h"
 #endif
 #include "NvApexManager.h"
+#if UE3_WITH_DESKTOP_EDITOR
+#include "DesktopEditorLaunch.h"
+#endif
 
 #if PLATFORM_DESKTOP && !CONSOLE
 
@@ -19,7 +22,7 @@
 
 #if HAVE_WXWIDGETS
 // use wxWidgets as a DLL
-#include <wx/evtloop.h>  // has our base callback class
+#include "WxLaunchCallbacks.h"
 #endif
 
 #if _WINDOWS && defined(_DEBUG)
@@ -65,8 +68,6 @@ void UE3::Platform::RequestRetailRelaunch()
 extern TCHAR MiniDumpFilenameW[1024];
 extern INT CreateMiniDump( LPEXCEPTION_POINTERS ExceptionInfo );
 
-// use wxWidgets as a DLL
-extern bool IsUnrealWindowHandle( HWND hWnd );
 #endif
 
 
@@ -84,7 +85,9 @@ static void StaticShutdownAfterError()
 	UnShutdownFaceFX();
 #endif // WITH_FACEFX_SDK
 
-#if HAVE_WXWIDGETS
+#if UE3_WITH_DESKTOP_EDITOR
+	UE3::Launch::ShutdownDesktopEditorApplicationAfterError();
+#elif HAVE_WXWIDGETS
 	// Unbind DLLs (e.g. SCC integration)
 	WxLaunchApp* LaunchApp = (WxLaunchApp*) wxTheApp;
 	if( LaunchApp )
@@ -97,53 +100,7 @@ static void StaticShutdownAfterError()
 
 
 #if HAVE_WXWIDGETS
-class WxUnrealCallbacks : public wxUnrealCallbacks
-{
-public:
-
-	virtual bool IsUnrealWindowHandle(HWND hwnd) const
-	{
-		return ::IsUnrealWindowHandle(hwnd);
-	}
-
-	virtual bool IsRequestingExit() const 
-	{ 
-		return GIsRequestingExit ? true : false; 
-	}
-
-	virtual void SetRequestingExit( bool bRequestingExit ) 
-	{ 
-		GIsRequestingExit = bRequestingExit ? true : false; 
-	}
-
-
-	/** Called by WxWidgets if it catches an SEH exception within a WndProc */
-	virtual INT WndProcExceptionFilter( LPEXCEPTION_POINTERS ExceptionInfo )
-	{
-		if( IsDebuggerPresent() )
-		{
-			// Break on exception thrown from WxWidgets as WndProc will sometimes swallow the
-			// exception and we otherwise wouldn't get a chance to break.  Note that this is
-			// likely a fatal error and if you opt to continue execution, state may be corrupt!
-			appDebugBreak();
-			return EXCEPTION_CONTINUE_SEARCH;
-		}
-
-		return CreateMiniDump( ExceptionInfo );
-	}
-
-
-
-	/** Called for unhandled exceptions from WxWidgets WndProc functions */
-	virtual void WndProcUnhandledExceptionCallback()
-	{
-		GError->HandleError();
-		StaticShutdownAfterError();
-	}
-
-};
-
-static WxUnrealCallbacks s_UnrealCallbacks;
+static WxUnrealCallbacks s_UnrealCallbacks(CreateMiniDump, StaticShutdownAfterError);
 #endif //HAVE_WXWIDGETS
 
 
@@ -281,7 +238,7 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 	INT ErrorLevel = EnginePreInit( CmdLine );
 
 	GUsewxWindows = 0;
-#if HAVE_WXWIDGETS
+#if HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR
 	GUsewxWindows	= GIsEditor || ParseParam(appCmdLine(),TEXT("WXWINDOWS")) || ParseParam(appCmdLine(),TEXT("REMOTECONTROL"));
 #endif
 
@@ -293,7 +250,10 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 
 	if( GUsewxWindows )
 	{
-#if HAVE_WXWIDGETS
+#if UE3_WITH_DESKTOP_EDITOR
+		ErrorLevel = UE3::Launch::RunDesktopEditorApplication(hInInstance, hPrevInstance, nCmdShow,
+			CreateMiniDump, StaticShutdownAfterError);
+#elif HAVE_WXWIDGETS
 		// use wxWidgets as a DLL
 		// set the call back class here
 		SetUnrealCallbacks( &s_UnrealCallbacks );

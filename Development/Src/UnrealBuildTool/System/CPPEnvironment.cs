@@ -140,6 +140,8 @@ namespace UnrealBuildTool
 
 		/** Additional arguments to pass to the compiler. */
 		public string AdditionalArguments = "";
+		public string CompilerPath;
+		public List<FileItem> PrerequisiteFiles = new List<FileItem>();
 
 		/** Default constructor. */
 		public CPPEnvironment()
@@ -164,6 +166,8 @@ namespace UnrealBuildTool
 			PrivateAssemblyDependencies.AddRange(InCopyEnvironment.PrivateAssemblyDependencies);
 			Definitions.AddRange(InCopyEnvironment.Definitions);
 			AdditionalArguments = InCopyEnvironment.AdditionalArguments;
+			CompilerPath = InCopyEnvironment.CompilerPath;
+			PrerequisiteFiles.AddRange(InCopyEnvironment.PrerequisiteFiles);
 		}
 
 		/**

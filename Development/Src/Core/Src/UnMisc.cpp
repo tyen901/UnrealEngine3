@@ -4253,6 +4253,53 @@ const TCHAR* RemoveExeName(const TCHAR* CmdLine)
 	Game/ mode specific directories.
 -----------------------------------------------------------------------------*/
 
+#if _WINDOWS && !CONSOLE
+namespace
+{
+struct FWindowsInstallationPaths
+{
+	FString RootDir;
+	FString RelativeRootDir;
+
+	FWindowsInstallationPaths()
+	{
+		const FString BaseDir = FString(appBaseDir()).Replace(TEXT("/"), PATH_SEPARATOR);
+		INT RootLength = BaseDir.InStr(PATH_SEPARATOR TEXT("Binaries") PATH_SEPARATOR, TRUE, TRUE) + 1;
+		if (!RootLength)
+		{
+			const INT LastComponentEnd = BaseDir.EndsWith(PATH_SEPARATOR) ? BaseDir.Len() - 1 : BaseDir.Len();
+			RootLength = BaseDir.InStr(PATH_SEPARATOR, TRUE, FALSE, LastComponentEnd) + 1;
+		}
+
+		RootDir = BaseDir.Left(RootLength);
+		for (INT Index = RootLength; Index < BaseDir.Len(); ++Index)
+		{
+			if (BaseDir(Index) == PATH_SEPARATOR[0])
+			{
+				RelativeRootDir += TEXT("..") PATH_SEPARATOR;
+			}
+		}
+	}
+};
+
+const FWindowsInstallationPaths& GetWindowsInstallationPaths()
+{
+	static const FWindowsInstallationPaths Paths;
+	return Paths;
+}
+}
+
+const TCHAR* appRootDirRelative()
+{
+	return *GetWindowsInstallationPaths().RelativeRootDir;
+}
+#else
+static const TCHAR* appRootDirRelative()
+{
+	return TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR;
+}
+#endif
+
 /**
  * Returns the base directory of the current game by looking at the global
  * GGameName variable. This is usually a subdirectory of the installation
@@ -4263,11 +4310,7 @@ const TCHAR* RemoveExeName(const TCHAR* CmdLine)
  */
 FString appGameDir()
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
-	return FString::Printf(TEXT("..") PATH_SEPARATOR TEXT("%sGame") PATH_SEPARATOR, GGameName);
-#else
-	return FString::Printf( TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("%sGame") PATH_SEPARATOR, GGameName );
-#endif
+	return FString::Printf(TEXT("%s%sGame") PATH_SEPARATOR, appRootDirRelative(), GGameName);
 }
 
 /**
@@ -4331,11 +4374,7 @@ FString appGameLogDir()
  */
 FString appEngineDir()
 {
-#if UE3_RETAIL_NATIVE_LOOKUP
-	return TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR;
-#else
-	return TEXT("..") PATH_SEPARATOR TEXT("..") PATH_SEPARATOR TEXT("Engine") PATH_SEPARATOR;
-#endif
+	return FString(appRootDirRelative()) + TEXT("Engine") PATH_SEPARATOR;
 }
 
 /**
@@ -4354,6 +4393,9 @@ FString appEngineConfigDir()
 /** @return the root directory of the engine directory tree */
 FString appRootDir()
 {
+#if _WINDOWS && !CONSOLE
+	return GetWindowsInstallationPaths().RootDir;
+#else
 	static FString Path;
 	if ( Path.Len() == 0 )
 	{
@@ -4381,6 +4423,7 @@ FString appRootDir()
 	}
 
 	return Path;
+#endif
 }
 #endif
 

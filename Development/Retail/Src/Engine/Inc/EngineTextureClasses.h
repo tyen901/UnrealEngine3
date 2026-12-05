@@ -90,53 +90,17 @@ enum TextureGroup
     TEXTUREGROUP_VehicleSpecular=11,
     TEXTUREGROUP_Cinematic  =12,
     TEXTUREGROUP_Effects    =13,
-#if UE3_RETAIL_NATIVE_LOOKUP
     TEXTUREGROUP_Skybox     =14,
     TEXTUREGROUP_UI         =15,
     TEXTUREGROUP_LightAndShadowMap=16,
     TEXTUREGROUP_RenderTarget=17,
     TEXTUREGROUP_MAX        =18,
-#else
-    TEXTUREGROUP_EffectsNotFiltered=14,
-    TEXTUREGROUP_Skybox     =15,
-    TEXTUREGROUP_UI         =16,
-    TEXTUREGROUP_Lightmap   =17,
-    TEXTUREGROUP_RenderTarget=18,
-    TEXTUREGROUP_MobileFlattened=19,
-    TEXTUREGROUP_ProcBuilding_Face=20,
-    TEXTUREGROUP_ProcBuilding_LightMap=21,
-    TEXTUREGROUP_Shadowmap  =22,
-    TEXTUREGROUP_ColorLookupTable=23,
-    TEXTUREGROUP_Terrain_Heightmap=24,
-    TEXTUREGROUP_Terrain_Weightmap=25,
-    TEXTUREGROUP_ImageBasedReflection=26,
-    TEXTUREGROUP_Bokeh      =27,
-    TEXTUREGROUP_MAX        =28,
-#endif
 };
-#if UE3_RETAIL_NATIVE_LOOKUP
 #define FOREACH_TEXTUREGROUP_TAIL(op) \
     op(TEXTUREGROUP_Skybox) \
     op(TEXTUREGROUP_UI) \
     op(TEXTUREGROUP_LightAndShadowMap) \
     op(TEXTUREGROUP_RenderTarget)
-#else
-#define FOREACH_TEXTUREGROUP_TAIL(op) \
-    op(TEXTUREGROUP_EffectsNotFiltered) \
-    op(TEXTUREGROUP_Skybox) \
-    op(TEXTUREGROUP_UI) \
-    op(TEXTUREGROUP_Lightmap) \
-    op(TEXTUREGROUP_RenderTarget) \
-    op(TEXTUREGROUP_MobileFlattened) \
-    op(TEXTUREGROUP_ProcBuilding_Face) \
-    op(TEXTUREGROUP_ProcBuilding_LightMap) \
-    op(TEXTUREGROUP_Shadowmap) \
-    op(TEXTUREGROUP_ColorLookupTable) \
-    op(TEXTUREGROUP_Terrain_Heightmap) \
-    op(TEXTUREGROUP_Terrain_Weightmap) \
-    op(TEXTUREGROUP_ImageBasedReflection) \
-    op(TEXTUREGROUP_Bokeh)
-#endif
 #define FOREACH_ENUM_TEXTUREGROUP(op) \
     op(TEXTUREGROUP_World) \
     op(TEXTUREGROUP_WorldNormalMap) \
@@ -333,7 +297,6 @@ class UTexture : public USurface
 {
 public:
     //## BEGIN PROPS Texture
-#if UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD SRGB:1;
     BITFIELD RGBE:1;
     BITFIELD CompressionNoAlpha:1;
@@ -360,52 +323,6 @@ public:
     FStringNoInit SourceFilePath;
     FStringNoInit SourceFileTimestamp;
     FTextureResource* Resource;
-#else
-    BITFIELD SRGB:1;
-    BITFIELD RGBE:1;
-    BITFIELD bIsSourceArtUncompressed:1;
-    BITFIELD CompressionNoAlpha:1;
-    BITFIELD CompressionNone:1;
-    BITFIELD CompressionNoMipmaps_DEPRECATED:1;
-    BITFIELD CompressionFullDynamicRange:1;
-    BITFIELD DeferCompression:1;
-    BITFIELD NeverStream:1;
-    BITFIELD bDitherMipMapAlpha:1;
-    BITFIELD bPreserveBorderR:1;
-    BITFIELD bPreserveBorderG:1;
-    BITFIELD bPreserveBorderB:1;
-    BITFIELD bPreserveBorderA:1;
-    BITFIELD bNoTiling:1;
-    BITFIELD bForcePVRTC4:1;
-    BITFIELD bAsyncResourceReleaseHasBeenStarted:1;
-    BITFIELD bUseCinematicMipLevels:1;
-    FLOAT UnpackMin[4];
-    FLOAT UnpackMax[4];
-    FByteBulkData SourceArt;
-    BYTE CompressionSettings;
-    BYTE Filter;
-    BYTE LODGroup;
-    BYTE CachedLODGroup;
-    BYTE MipGenSettings;
-    INT LODBias;
-    INT CachedCombinedLODBias;
-    INT NumCinematicMipLevels;
-#if WITH_EDITORONLY_DATA
-    FStringNoInit SourceFilePath;
-    FStringNoInit SourceFileTimestamp;
-#endif // WITH_EDITORONLY_DATA
-    FTextureResource* Resource;
-#if WITH_EDITORONLY_DATA
-    FGuid LightingGuid;
-#endif // WITH_EDITORONLY_DATA
-    FLOAT AdjustBrightness;
-    FLOAT AdjustBrightnessCurve;
-    FLOAT AdjustVibrance;
-    FLOAT AdjustSaturation;
-    FLOAT AdjustRGBCurve;
-    FLOAT AdjustHue;
-    INT InternalFormatLODBias;
-#endif
     //## END PROPS Texture
 
     DECLARE_ABSTRACT_CLASS(UTexture,USurface,0,Engine)
@@ -563,24 +480,6 @@ public:
 		return 0;
 	}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-	virtual const FGuid& GetLightingGuid() const
-	{
-#if WITH_EDITORONLY_DATA
-		return LightingGuid;
-#else
-		static const FGuid NullGuid( 0, 0, 0, 0 );
-		return NullGuid; 
-#endif // WITH_EDITORONLY_DATA
-	}
-
-	virtual void SetLightingGuid()
-	{
-#if WITH_EDITORONLY_DATA
-		LightingGuid = appCreateGuid();
-#endif // WITH_EDITORONLY_DATA
-	}
-#endif
 };
 
 struct FTexture2DMipMap
@@ -1343,9 +1242,6 @@ public:
     BITFIELD Paused:1;
     BITFIELD Stopped:1;
     BITFIELD Looping:1;
-#if !UE3_RETAIL_TD
-    BITFIELD ResetOnLastFrame:1;
-#endif
     BITFIELD AutoPlay:1;
     SCRIPT_ALIGN;
     FByteBulkData Data;

@@ -4,6 +4,9 @@
 =============================================================================*/
 
 #include "LaunchPrivate.h"
+#if UE3_WITH_DESKTOP_EDITOR
+#include "DesktopEditorLaunch.h"
+#endif
 
 #if defined(UE3_RETAIL_TD)
 #include "UE3GameStartup.h"
@@ -2127,7 +2130,13 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// VC++ tends to do this in its "external tools" config
 	Token = Token.Trim();
 
-	const UBOOL bHasMakeToken = Token == TEXT("MAKE") || Token == TEXT("MAKECOMMANDLET");
+	FString CommandletToken = Token;
+	if (Token == TEXT("RUN"))
+	{
+		const TCHAR* CommandletCmdLine = ParsedCmdLine;
+		CommandletToken = ParseToken(CommandletCmdLine, FALSE);
+	}
+	const UBOOL bHasMakeToken = CommandletToken == TEXT("MAKE") || CommandletToken == TEXT("MAKECOMMANDLET");
 	bHasEditorToken = Token == TEXT("EDITOR");
 #if UE3_GENERIC_EDITOR
 	bHasEditorToken = bHasEditorToken || (!bHasMakeToken && !ParseParam(CmdLine, TEXT("game")));
@@ -2726,7 +2735,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		appErrorf(TEXT("Editor not supported in demo version."));
 #endif
 
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_WITH_DESKTOP_EDITOR
 		// release our .com launcher -- this is to mimic previous behavior of detaching the console we launched from
 		InheritedLogConsole.DisconnectInherited();
 
@@ -2744,10 +2753,13 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 		GIsUCC		= 0;
 		GGameIcon	= GEditorIcon;
 
-		// UnrealEd requires a special callback handler and feedback context.		
+#if UE3_WITH_DESKTOP_EDITOR
+		UE3::Launch::InitializeDesktopEditorServices();
+#else
 		GCallbackEvent	= new FCallbackEventDeviceEditor();
 		GCallbackQuery	= new FCallbackQueryDeviceEditor();
 		GWarn		= &UnrealEdWarn;
+#endif
 
 		// Remove "EDITOR" from command line.
 		const TCHAR* pCmdLine = GCmdLine;
@@ -2837,7 +2849,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 				bNoFail = TRUE;
 				if ( Token == TEXT("MAKE") || Token == TEXT("MAKECOMMANDLET") )
 				{
-#if WITH_EDITOR
+#if WITH_EDITOR || UE3_WITH_DESKTOP_EDITOR
 					// We can't bind to .u files if we want to build them via the make commandlet, hence the LOAD_DisallowFiles.
 					CommandletLoadFlags |= LOAD_DisallowFiles;
 
@@ -3654,7 +3666,9 @@ INT FEngineLoop::Init()
 	}
 	else
 	{
-#if WITH_EDITOR && !PLATFORM_UNIX
+#if UE3_WITH_DESKTOP_EDITOR
+		UE3::Launch::ConstructDesktopEditorEngine();
+#elif WITH_EDITOR && !PLATFORM_UNIX
 		// We're UnrealEd.
 		EngineClass = UObject::StaticLoadClass( UUnrealEdEngine::StaticClass(), NULL, TEXT("engine-ini:Engine.Engine.UnrealEdEngine"), NULL, LOAD_None, NULL );
 		GEngine = GEditor = GUnrealEd = ConstructObject<UUnrealEdEngine>( EngineClass );

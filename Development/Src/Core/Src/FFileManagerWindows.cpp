@@ -274,50 +274,28 @@ void FArchiveFileWriterWindows::Flush()
  */
 FString FFileManagerWindows::ConvertToRelativePath( const TCHAR* Filename )
 {
-	//default to the full absolute path of this file
-	FString RelativePath = Filename;
-
-	// See whether it is a relative path.
+	const FString FullPath = Filename;
 	FString RootDir = appRootDir();
-	//the default relative directory it to the app root which is 2 directories up from the starting directory
-	//Drive:\Build\UnrealEngine3\ from Drive:\Build\UnrealEngine3\Binaries\Win32
-	INT NumberOfDirectoriesToGoUp = 2;
+	FString RelativeRoot = appRootDirRelative();
 
-	//temp holder for current position of the slash
-	INT CurrentSlashPosition;
-
-	//while we haven't run out of parent directories until we which a drive name
-	const UBOOL bStartFromEnd = TRUE;
-	const UBOOL bIgnoreCase = TRUE;
-	while ( (CurrentSlashPosition = RootDir.InStr(TEXT("\\"), bStartFromEnd)) != INDEX_NONE)
+	while (RootDir.Len())
 	{
-		if( RelativePath.StartsWith( RootDir ) )
+		if (FullPath.StartsWith(RootDir))
 		{
-			// And if that's the case append the base dir.
-			RelativePath = RelativePath.Right(RelativePath.Len() - RootDir.Len());
-			for (INT ParentDirectoryLoopIndex = 0; ParentDirectoryLoopIndex < NumberOfDirectoriesToGoUp; ParentDirectoryLoopIndex++)
-			{
-				RelativePath = 	FString::Printf( TEXT("..") PATH_SEPARATOR TEXT("%s"), *RelativePath);
-			}
+			return RelativeRoot + FullPath.Mid(RootDir.Len());
+		}
+
+		const INT ParentSlash = RootDir.InStr(PATH_SEPARATOR, TRUE, FALSE, RootDir.Len() - 1);
+		if (ParentSlash == INDEX_NONE)
+		{
 			break;
 		}
-		INT PositionOfNextSlash = RootDir.InStr(TEXT("\\"), bStartFromEnd, bIgnoreCase, CurrentSlashPosition);
-		//if there is another slash to find
-		if (PositionOfNextSlash != INDEX_NONE)
-		{
-			//move up a directory and on an extra .. PATH_SEPARATOR
-			// the +1 from "InStr" moves to include the "\" at the end of the directory name
-			NumberOfDirectoriesToGoUp++;
-			RootDir = RootDir.Left( PositionOfNextSlash + 1 );
-		}
-		else
-		{
-			RootDir.Empty();
-		}
+
+		RootDir = RootDir.Left(ParentSlash + 1);
+		RelativeRoot += TEXT("..") PATH_SEPARATOR;
 	}
 
-	
-	return RelativePath;
+	return FullPath;
 }
 
 /**
@@ -468,10 +446,7 @@ void FFileManagerWindows::Init(UBOOL Startup)
 #endif
 							+ TEXT("\\");
 
-		// find out our executable path
-		WindowsRootDir = appBaseDir();
-		// strip off the Binaries directory
-		WindowsRootDir = WindowsRootDir.Left(WindowsRootDir.InStr(TEXT("\\Binaries\\"), TRUE, TRUE) + 1);
+		WindowsRootDir = appRootDir();
 
 		// Now that the root directory has been set, create directories at startup.
 		// Note this must come after the above because MakeDirectory calls
