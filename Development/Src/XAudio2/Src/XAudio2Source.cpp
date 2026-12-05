@@ -359,8 +359,7 @@ UBOOL FXAudio2SoundSource::Init( FWaveInstance* InWaveInstance )
 		WaveInstance = InWaveInstance;
 
 		// Set whether to apply reverb
-		bReverbApplied = Effects->ReverbEffectVoice && WaveInstance->bReverb
-			&& (WaveInstance->bUseSpatialization || Buffer->NumChannels == 1);
+		SetReverbApplied( Effects->ReverbEffectVoice != NULL );
 
 		// Create a new source
 		if( !CreateSource() )
