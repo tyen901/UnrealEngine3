@@ -12,6 +12,11 @@
  */
 namespace D3D9MeshUtilities
 {
+#if UE3_RETAIL_TD
+	enum { MaxUVChannels = 4 };
+	UBOOL GenerateUVs(UStaticMesh* StaticMesh, UINT LODIndex, UINT TexCoordIndex,
+		FLOAT& MaxDesiredStretch, UINT& NumCharts);
+#else
 	/**
 	 * Generates a unique UV layout for a static mesh
 	 * @param StaticMesh - The input/output mesh
@@ -52,6 +57,7 @@ namespace D3D9MeshUtilities
 		UINT LODIndex,
 		UINT TexCoordIndex
 		);
+#endif
 }
 
 #endif

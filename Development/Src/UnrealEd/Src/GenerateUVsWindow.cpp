@@ -2,6 +2,7 @@
 Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
+#if !UE3_RETAIL_TD
 #include "UnrealEd.h"
 #include "GenerateUVsWindow.h"
 #include "StaticMeshEditor.h"
@@ -415,3 +416,5 @@ void WxGenerateUVsWindow::OnChangeChartMethodRadio( wxCommandEvent& In )
 {
 	UpdateControlStates();
 }
+
+#endif

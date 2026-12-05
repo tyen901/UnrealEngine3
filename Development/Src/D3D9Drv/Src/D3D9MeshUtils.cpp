@@ -5,6 +5,9 @@
 
 #if !UE3_LEAN_AND_MEAN
 #include "D3D9MeshUtils.h"
+#if UE3_RETAIL_TD
+#include "D3D9MeshUtilsRetail.inl"
+#else
 #include "EditorUVAtlas.h"
 
 namespace D3D9MeshUtilities
@@ -204,4 +207,5 @@ namespace D3D9MeshUtilities
 			BorderSpacingPercent, UseStretch, SelectedEdges, MaxCharts, MaxDesiredStretch);
 	}
 }
+#endif
 #endif

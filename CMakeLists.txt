@@ -309,6 +309,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/D3D9Drv/Src/D3D9Device.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Drv.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9IndexBuffer.cpp"
+        "${stock_ue3}/D3D9Drv/Src/D3D9MeshUtils.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Query.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9RenderTarget.cpp"
         "${stock_ue3}/D3D9Drv/Src/D3D9Shaders.cpp"

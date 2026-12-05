@@ -24,7 +24,9 @@
 #include "StaticMeshEditor.h"
 #include "DlgGenericComboEntry.h"
 #include "DlgSimplifyLOD.h"
+#if !UE3_RETAIL_TD
 #include "GenerateUVsWindow.h"
+#endif
 #include "GeomTools.h"
 #include "UnFracturedStaticMesh.h"
 #include "EngineMeshClasses.h"
@@ -1679,7 +1681,9 @@ WxStaticMeshEditor::WxStaticMeshEditor( wxWindow* Parent, wxWindowID id, UStatic
 #if WITH_SIMPLYGON
 	,   MeshSimplificationWindow(NULL)
 #endif // #if WITH_SIMPLYGON
+#if !UE3_RETAIL_TD
 	,	GenerateUVsWindow(NULL)
+#endif
 	,	CurrentViewChunk(0)
 	,	CurrentChunkViewMode(ECVM_ViewOnly)
 	,	bViewChunkChanged(FALSE)
@@ -1914,12 +1918,14 @@ WxStaticMeshEditor::~WxStaticMeshEditor()
 	}
 #endif // #if WITH_SIMPLYGON
 
+#if !UE3_RETAIL_TD
 	if( GenerateUVsWindow != NULL )
 	{
 		UnbindDockingWindow( GenerateUVsWindow );
 		GenerateUVsWindow->Destroy();
 		GenerateUVsWindow = NULL;
 	}
+#endif
 
 	GEngine->Client->CloseViewport( ViewportClient->Viewport );
 	ViewportClient->Viewport = NULL;
@@ -1935,11 +1941,13 @@ void WxStaticMeshEditor::SetEditorMesh(UStaticMesh* NewMesh)
 	SetTitle( *FString::Printf(LocalizeSecure(LocalizeUnrealEd("StaticMeshEditorCaption_F"), *StaticMesh->GetPathName())) );
 	this->UpdatePropertyView();
 
+#if !UE3_RETAIL_TD
 	if( GenerateUVsWindow != NULL )
 	{
 		// Let the UV generation window know that we've switched static meshes
 		GenerateUVsWindow->OnStaticMeshChanged();
 	}
+#endif
 
 	// We're switching the mesh out, so make sure the forced LOD settings get reset
 	ViewportClient->StaticMeshComponent->ForcedLodModel = 0;
@@ -2705,11 +2713,13 @@ void WxStaticMeshEditor::OnRemoveLOD(wxCommandEvent &In)
 			}
 #endif // #if WITH_SIMPLYGON
 
+#if !UE3_RETAIL_TD
 			if( GenerateUVsWindow != NULL )
 			{
 				// Let the UV generation window know that we've removed an LOD
 				GenerateUVsWindow->OnStaticMeshChanged();
 			}
+#endif
 		}
 	}
 }
@@ -2752,11 +2762,13 @@ void WxStaticMeshEditor::OnGenerateLOD( wxCommandEvent& In )
 					}
 
 					UpdateToolbars();
+#if !UE3_RETAIL_TD
 					if( GenerateUVsWindow != NULL )
 					{
 						// Let the UV generation window know that we've added a new LOD
 						GenerateUVsWindow->OnStaticMeshChanged();
 					}
+#endif
 				}
 				GWarn->EndSlowTask();
 				if ( MeshSimplificationWindow )
@@ -2868,22 +2880,102 @@ void WxStaticMeshEditor::OnRemoveZeroTriangleElements( wxCommandEvent& In )
 	}
 }
 
+#if UE3_RETAIL_TD
+namespace
+{
+	class WxDlgGenerateUVOptions : public wxDialog
+	{
+		const UStaticMesh& StaticMesh;
+		wxChoice* LODChoice;
+		wxChoice* ChannelChoice;
+		wxTextCtrl* StretchEdit;
+
+		void OnLODChanged(wxCommandEvent&)
+		{
+			RefreshChannels();
+		}
+
+		void RefreshChannels()
+		{
+			ChannelChoice->Clear();
+			const UINT NumUVs = StaticMesh.LODModels(LODChoice->GetSelection()).VertexBuffer.GetNumTexCoords();
+			const UINT NumChoices = Min<UINT>(NumUVs + 1, D3D9MeshUtilities::MaxUVChannels);
+			for (UINT Channel = 0; Channel < NumChoices; ++Channel)
+			{
+				ChannelChoice->Append(*FString::Printf(TEXT("%u"), Channel));
+			}
+			ChannelChoice->SetSelection(0);
+		}
+
+	public:
+		WxDlgGenerateUVOptions(wxWindow* Parent, const UStaticMesh& InStaticMesh)
+			: wxDialog(Parent, wxID_ANY, *LocalizeUnrealEd("GenerateUVsTitle"))
+			, StaticMesh(InStaticMesh)
+		{
+			LODChoice = new wxChoice(this, wxID_ANY);
+			ChannelChoice = new wxChoice(this, wxID_ANY);
+			StretchEdit = new wxTextCtrl(this, wxID_ANY, *FString::Printf(TEXT("%f"), 0.9f));
+			for (INT LODIndex = 0; LODIndex < StaticMesh.LODModels.Num(); ++LODIndex)
+			{
+				LODChoice->Append(*FString::Printf(TEXT("%d"), LODIndex));
+			}
+			LODChoice->SetSelection(0);
+			RefreshChannels();
+			Connect(LODChoice->GetId(), wxEVT_COMMAND_CHOICE_SELECTED,
+				wxCommandEventHandler(WxDlgGenerateUVOptions::OnLODChanged));
+
+			wxFlexGridSizer* Options = new wxFlexGridSizer(2, 6, 8);
+			Options->AddGrowableCol(1);
+			Options->Add(new wxStaticText(this, wxID_ANY, *LocalizeUnrealEd("LODChooseText")), 0, wxALIGN_CENTER_VERTICAL);
+			Options->Add(LODChoice, 1, wxEXPAND);
+			Options->Add(new wxStaticText(this, wxID_ANY, *LocalizeUnrealEd("UVChannelText")), 0, wxALIGN_CENTER_VERTICAL);
+			Options->Add(ChannelChoice, 1, wxEXPAND);
+			Options->Add(new wxStaticText(this, wxID_ANY, *LocalizeUnrealEd("MaxUVStretchingText")), 0, wxALIGN_CENTER_VERTICAL);
+			Options->Add(StretchEdit, 1, wxEXPAND);
+
+			wxBoxSizer* Layout = new wxBoxSizer(wxVERTICAL);
+			Layout->Add(Options, 1, wxEXPAND | wxALL, 8);
+			Layout->Add(CreateSeparatedButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);
+			SetSizerAndFit(Layout);
+			CentreOnParent();
+		}
+
+		INT GetLODIndex() const { return LODChoice->GetSelection(); }
+		INT GetUVChannel() const { return ChannelChoice->GetSelection(); }
+		FLOAT GetMaxStretch() const { return appAtof(StretchEdit->GetValue()); }
+	};
+}
+#endif
+
 /** Event for generating UVs */
 void WxStaticMeshEditor::OnGenerateUVs( wxCommandEvent& In )
 {
 #if UE3_RETAIL_TD
-	if (GenerateUVsWindow == NULL)
+	if (StaticMesh->LODModels.Num() == 0)
 	{
-		GenerateUVsWindow = new WxGenerateUVsWindow(this);
-		AddDockingWindow(GenerateUVsWindow, FDockingParent::DH_Right,
-			*LocalizeUnrealEd("GenerateUVs"), TEXT("GenerateUVs"));
+		return;
 	}
-#endif
+
+	WxDlgGenerateUVOptions Options(this, *StaticMesh);
+	if (Options.ShowModal() == wxID_OK)
+	{
+		FLOAT MaxStretch = Options.GetMaxStretch();
+		UINT NumCharts = 0;
+		if (D3D9MeshUtilities::GenerateUVs(StaticMesh, Options.GetLODIndex(), Options.GetUVChannel(),
+			MaxStretch, NumCharts))
+		{
+			UpdateToolbars();
+			InvalidateViewport();
+			appMsgf(AMT_OK, LocalizeSecure(LocalizeUnrealEd("UVGenerationSuccessful"), MaxStretch, NumCharts));
+		}
+	}
+#else
 	// Make sure the Generate UVs window is visible
 	if( GenerateUVsWindow != NULL )
 	{
 		ShowDockingWindow( GenerateUVsWindow, TRUE );
 	}
+#endif
 }
 
 
@@ -4097,6 +4189,7 @@ void WxStaticMeshEditor::SliceMesh()
 				NewFracturedMesh->LightMapCoordinateIndex = SourceMesh->LightMapCoordinateIndex;
 			}
 			
+#if !UE3_RETAIL_TD
 			// Copy light-map info.
 			if(NewFracturedMesh->LightMapResolution > 0)
 			{
@@ -4111,6 +4204,7 @@ void WxStaticMeshEditor::SliceMesh()
 				D3D9MeshUtilities::GenerateUVs(NewFracturedMesh, 0, NewFracturedMesh->LightMapCoordinateIndex, TRUE, MinChartSpacingPercent, BorderSpacingPercent, bUseMaxStretch, NULL, MaxCharts, MaxStretch );
 			}
 
+#endif
 			// Update slicing version number
 			NewFracturedMesh->NonCriticalBuildVersion = FSMNonCriticalBuildVersion;
 			NewFracturedMesh->LicenseeNonCriticalBuildVersion = LicenseeFSMNonCriticalBuildVersion;

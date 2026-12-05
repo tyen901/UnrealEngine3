@@ -82,7 +82,9 @@ public:
 #if WITH_SIMPLYGON
 	class WxMeshSimplificationWindow* MeshSimplificationWindow;
 #endif // #if WITH_SIMPLYGON
+#if !UE3_RETAIL_TD
 	WxGenerateUVsWindow* GenerateUVsWindow;
+#endif
 
 	INT LightMapCoordinateIndex;
 
