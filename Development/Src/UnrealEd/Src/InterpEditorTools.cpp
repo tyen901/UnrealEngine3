@@ -7,10 +7,13 @@
 #include "EngineSequenceClassesProfile.h"
 #include "EngineInterpolationClasses.h"
 #include "EngineAnimClasses.h"
+#include "DlgGenericComboEntry.h"
+#if UE3_RETAIL_TD
+#include "RetailMatineeTrackSelection.h"
+#else
 #include "UnLinkedObjDrawUtils.h"
 #include "InterpEditor.h"
 #include "PropertyWindow.h"
-#include "DlgGenericComboEntry.h"
 #include "LevelViewportToolbar.h"
 
 static const FColor ActiveCamColor(255, 255, 0);
@@ -4503,6 +4506,8 @@ void WxInterpEd::InterpEdRedo()
 	}
 }
 
+#endif
+
 /*******************************************************************************
 * InterpTrack methods used only in the editor.
 *******************************************************************************/
@@ -4510,13 +4515,19 @@ void WxInterpEd::InterpEdRedo()
 // Common FName used just for storing name information while adding Keyframes to tracks.
 static FName		KeyframeAddDataName = NAME_None;
 static USoundCue	*KeyframeAddSoundCue = NULL;
+#if !UE3_RETAIL_TD
 static UClass		*KeyframeNotifyClass = NULL;
+#endif
 static FName		TrackAddPropName = NAME_None;
 static FName		AnimSlotName = NAME_None;
 static FString		FaceFXGroupName = FString(TEXT(""));
 static FString		FaceFXAnimName = FString(TEXT(""));
 
 
+#if UE3_RETAIL_TD
+using UE3::RetailUnrealEd::FMatineeTrackSelection;
+using UE3::RetailUnrealEd::GetMatineeTrackSelection;
+#else
 /**
  * Sets the global property name to use for newly created property tracks
  *
@@ -4527,6 +4538,7 @@ void WxInterpEd::SetTrackAddPropName( const FName NewName )
 	TrackAddPropName = NewName;
 }
 
+#endif
 
 IMPLEMENT_CLASS(UInterpTrackHelper);
 
@@ -4534,6 +4546,14 @@ IMPLEMENT_CLASS(UInterpTrackHelper);
  * @param  Track	The track to get the actor for.
  * @return Returns the actor for the group's track if one exists, NULL otherwise.
  */
+#if UE3_RETAIL_TD
+AActor* UInterpTrackHelper::GetGroupActor() const
+{
+	const FMatineeTrackSelection Selection = GetMatineeTrackSelection();
+	UInterpGroupInst* GroupInst = Selection.Action.FindFirstGroupInst(Selection.Group);
+	return GroupInst ? GroupInst->GetGroupActor() : NULL;
+}
+#else
 AActor* UInterpTrackHelper::GetGroupActor(const UInterpTrack* Track) const
 {
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
@@ -4556,6 +4576,7 @@ AActor* UInterpTrackHelper::GetGroupActor(const UInterpTrack* Track) const
 	
 	return ( GrInst != NULL ) ? GrInst->GetGroupActor() : NULL;
 }
+#endif
 
 
 /** Checks track-dependent criteria prior to adding a new track.
@@ -4573,6 +4594,9 @@ UBOOL UInterpTrackAnimControlHelper::PreCreateTrack( UInterpGroup* Group, const 
 	// For AnimControl tracks - pop up a dialog to choose slot name.
 	AnimSlotName = NAME_None;
 
+#if UE3_RETAIL_TD
+	UInterpGroupInst* GrInst = GetMatineeTrackSelection().Action.FindFirstGroupInst(Group);
+#else
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 	check(mode != NULL);
 
@@ -4580,6 +4604,7 @@ UBOOL UInterpTrackAnimControlHelper::PreCreateTrack( UInterpGroup* Group, const 
 	check(InterpEd != NULL);
 
 	UInterpGroupInst* GrInst = InterpEd->Interp->FindFirstGroupInst(Group);
+#endif
 	check(GrInst);
 
 	AActor* Actor = GrInst->GetGroupActor();
@@ -4735,6 +4760,29 @@ IMPLEMENT_CLASS(UInterpTrackAnimControlHelper);
 * @param	KeyTime	The time that this Key becomes active.
 * @return	Returns TRUE if this key can be created and FALSE if some criteria is not met (i.e. No related item selected in browser).
 */
+#if UE3_RETAIL_TD
+UBOOL UInterpTrackDirectorHelper::PreCreateKeyframe(UInterpTrack* Track, FLOAT KeyTime) const
+{
+	KeyframeAddDataName = NAME_None;
+	const UInterpData& Data = GetMatineeTrackSelection().Data;
+	TArray<FString> GroupNames;
+	for (INT Index = 0; Index < Data.InterpGroups.Num(); ++Index)
+	{
+		const UInterpGroup* Group = Data.InterpGroups(Index);
+		if (!Group->bIsFolder)
+		{
+			GroupNames.AddItem(Group->GroupName.ToString());
+		}
+	}
+	WxDlgGenericComboEntry Dialog;
+	if (Dialog.ShowModal(TEXT("NewCut"), TEXT("CutToGroup"), GroupNames, 0, TRUE) != wxID_OK)
+	{
+		return FALSE;
+	}
+	KeyframeAddDataName = FName(*Dialog.GetSelectedString());
+	return TRUE;
+}
+#else
 UBOOL UInterpTrackDirectorHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT KeyTime ) const
 {
 	// If adding a cut, bring up combo to let user choose group to cut to.
@@ -4771,6 +4819,7 @@ UBOOL UInterpTrackDirectorHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT 
 
 	return FALSE;
 }
+#endif
 
 /** Uses the key-specific data object from PreCreateKeyframe to initialize the newly added key.
 *
@@ -4824,6 +4873,11 @@ void  UInterpTrackEventHelper::PostCreateKeyframe( UInterpTrack *Track, INT KeyI
 	FEventTrackKey& NewEventKey = EventTrack->EventTrack( KeyIndex );
 	NewEventKey.EventName = KeyframeAddDataName;
 
+#if UE3_RETAIL_TD
+	USequence* RootSequence = GetMatineeTrackSelection().Action.GetRootSequence();
+	check(RootSequence);
+	RootSequence->UpdateInterpActionConnectors();
+#else
 	// Now ensure all Matinee actions (including 'Interp') are updated with a new connector to match the data.
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 	check(mode != NULL);
@@ -4837,6 +4891,7 @@ void  UInterpTrackEventHelper::PostCreateKeyframe( UInterpTrack *Track, INT KeyI
 	{
 	}
 
+#endif
 	KeyframeAddDataName = NAME_None;
 }
 
@@ -4852,6 +4907,7 @@ IMPLEMENT_CLASS(UInterpTrackEventHelper);
 * @param bAllowPrompts When TRUE, we'll prompt for more information from the user with a dialog box if we need to
 * @return Returns true if this track can be created and false if some criteria is not met (i.e. A named property is already controlled for this group).
 */
+#if !UE3_RETAIL_TD
 UBOOL UInterpTrackNotifyHelper::PreCreateTrack( UInterpGroup* Group, const UInterpTrack *TrackDef, UBOOL bDuplicatingTrack, UBOOL bAllowPrompts ) const
 {
 	// For Notify tracks - pop up a dialog to choose slot name.
@@ -5031,6 +5087,7 @@ void UInterpTrackNotifyHelper::PostCreateKeyframe( UInterpTrack *Track, INT KeyI
 }
 
 IMPLEMENT_CLASS(UInterpTrackNotifyHelper);
+#endif
 
 /** Checks track-dependent criteria prior to adding a new keyframe.
 * Responsible for any message-boxes or dialogs for selecting key-specific parameters.
@@ -5042,7 +5099,9 @@ IMPLEMENT_CLASS(UInterpTrackNotifyHelper);
 */
 UBOOL UInterpTrackSoundHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT KeyTime ) const
 {
+#if !UE3_RETAIL_TD
 	GCallbackEvent->Send( CALLBACK_LoadSelectedAssetsIfNeeded );
+#endif
 	KeyframeAddSoundCue = GEditor->GetSelectedObjects()->GetTop<USoundCue>();
 	if ( KeyframeAddSoundCue )
 	{
@@ -5087,6 +5146,9 @@ UBOOL UInterpTrackFloatPropHelper::PreCreateTrack( UInterpGroup* Group, const UI
 		// For Property tracks - pop up a dialog to choose property name.
 		TrackAddPropName = NAME_None;
 
+#if UE3_RETAIL_TD
+		UInterpGroupInst* GrInst = GetMatineeTrackSelection().Action.FindFirstGroupInst(Group);
+#else
 		FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 		check(mode != NULL);
 
@@ -5094,6 +5156,7 @@ UBOOL UInterpTrackFloatPropHelper::PreCreateTrack( UInterpGroup* Group, const UI
 		check(InterpEd != NULL);
 
 		UInterpGroupInst* GrInst = InterpEd->Interp->FindFirstGroupInst(Group);
+#endif
 		check(GrInst);
 
 		AActor* Actor = GrInst->GetGroupActor();
@@ -5186,6 +5249,7 @@ IMPLEMENT_CLASS(UInterpTrackFloatPropHelper);
  * 
  * @return  TRUE if this track can be created; FALSE if some criteria is not met (i.e. A named property is already controlled for this group).
  */
+#if !UE3_RETAIL_TD
 UBOOL UInterpTrackBoolPropHelper::PreCreateTrack( UInterpGroup* Group, const UInterpTrack* TrackDef, UBOOL bDuplicatingTrack, UBOOL bAllowPrompts ) const
 {
 	if( bAllowPrompts && bDuplicatingTrack == FALSE )
@@ -5275,6 +5339,7 @@ void UInterpTrackBoolPropHelper::PostCreateTrack( UInterpTrack* Track, UBOOL bDu
 }
 
 IMPLEMENT_CLASS(UInterpTrackBoolPropHelper);
+#endif
 
 //////////////////////////////////////////////////////////////////////////
 // UInterpTrackToggleHelper
@@ -5294,7 +5359,12 @@ IMPLEMENT_CLASS(UInterpTrackToggleHelper);
 UBOOL UInterpTrackToggleHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT KeyTime ) const
 {
 	UBOOL bResult = FALSE;
-
+#if UE3_RETAIL_TD
+	GetMatineeTrackSelection();
+	TArray<FString> PropStrings;
+	PropStrings.AddItem(TEXT("On"));
+	PropStrings.AddItem(TEXT("Off"));
+#else
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 	check(mode != NULL);
 
@@ -5306,6 +5376,7 @@ UBOOL UInterpTrackToggleHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT Ke
 	PropStrings(0) = TEXT("Trigger");
 	PropStrings(1) = TEXT("On");
 	PropStrings(2) = TEXT("Off");
+#endif
 
 	WxDlgGenericComboEntry dlg;
 	if( dlg.ShowModal( TEXT("ChooseToggleAction"), TEXT("ToggleAction"), PropStrings, 0, TRUE ) == wxID_OK )
@@ -5332,11 +5403,12 @@ void  UInterpTrackToggleHelper::PostCreateKeyframe( UInterpTrack *Track, INT Key
 	{
 		NewToggleKey.ToggleAction = ETTA_On;
 	}
-	else
-	if (KeyframeAddDataName == FName(TEXT("Trigger")))
+#if !UE3_RETAIL_TD
+	else if (KeyframeAddDataName == FName(TEXT("Trigger")))
 	{
 		NewToggleKey.ToggleAction = ETTA_Trigger;
 	}
+#endif
 	else
 	{
 		NewToggleKey.ToggleAction = ETTA_Off;
@@ -5354,6 +5426,10 @@ UBOOL UInterpTrackVectorPropHelper::ChooseProperty(TArray<FName> &PropNames) con
 {
 	UBOOL bResult = FALSE;
 
+#if UE3_RETAIL_TD
+	UInterpGroup* Group = GetMatineeTrackSelection().Group;
+	check(Group);
+#else
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 	check(mode != NULL);
 
@@ -5362,6 +5438,7 @@ UBOOL UInterpTrackVectorPropHelper::ChooseProperty(TArray<FName> &PropNames) con
 	check( InterpEd->GetSelectedGroupCount() == 1 );
 
 	UInterpGroup* Group = *(InterpEd->GetSelectedGroupIterator());
+#endif
 
 	TArray<FString> PropStrings;
 	PropStrings.AddZeroed( PropNames.Num() );
@@ -5416,6 +5493,9 @@ UBOOL UInterpTrackVectorPropHelper::PreCreateTrack( UInterpGroup* Group, const U
 		// For Property tracks - pop up a dialog to choose property name.
 		TrackAddPropName = NAME_None;
 
+#if UE3_RETAIL_TD
+		UInterpGroupInst* GrInst = GetMatineeTrackSelection().Action.FindFirstGroupInst(Group);
+#else
 		FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 		check(mode != NULL);
 
@@ -5423,6 +5503,7 @@ UBOOL UInterpTrackVectorPropHelper::PreCreateTrack( UInterpGroup* Group, const U
 		check(InterpEd != NULL);
 
 		UInterpGroupInst* GrInst = InterpEd->Interp->FindFirstGroupInst(Group);
+#endif
 		check(GrInst);
 
 		AActor* Actor = GrInst->GetGroupActor();
@@ -5489,6 +5570,9 @@ UBOOL UInterpTrackColorPropHelper::PreCreateTrack( UInterpGroup* Group, const UI
 		// For Property tracks - pop up a dialog to choose property name.
 		TrackAddPropName = NAME_None;
 
+#if UE3_RETAIL_TD
+		UInterpGroupInst* GrInst = GetMatineeTrackSelection().Action.FindFirstGroupInst(Group);
+#else
 		FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 		check(mode != NULL);
 
@@ -5496,6 +5580,7 @@ UBOOL UInterpTrackColorPropHelper::PreCreateTrack( UInterpGroup* Group, const UI
 		check(InterpEd != NULL);
 
 		UInterpGroupInst* GrInst = InterpEd->Interp->FindFirstGroupInst(Group);
+#endif
 		check(GrInst);
 
 		AActor* Actor = GrInst->GetGroupActor();
@@ -5541,6 +5626,7 @@ void  UInterpTrackColorPropHelper::PostCreateTrack( UInterpTrack *Track, UBOOL b
 //////////////////////////////////////////////////////////////////////////
 // UInterpTrackColorPropHelper
 //////////////////////////////////////////////////////////////////////////
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UInterpTrackLinearColorPropHelper);
 
 /** Checks track-dependent criteria prior to adding a new track.
@@ -5614,6 +5700,7 @@ void  UInterpTrackLinearColorPropHelper::PostCreateTrack( UInterpTrack *Track, U
 
 
 //////////////////////////////////////////////////////////////////////////
+#endif
 // UInterpTrackFaceFXHelper
 //////////////////////////////////////////////////////////////////////////
 
@@ -5623,6 +5710,9 @@ UBOOL UInterpTrackFaceFXHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT fT
 	FaceFXGroupName = FString(TEXT(""));
 	FaceFXAnimName = FString(TEXT(""));
 
+#if UE3_RETAIL_TD
+	AActor* Actor = GetGroupActor();
+#else
 	// Get the Actor for the active Group - we need this to get a list of FaceFX animations to choose from.
 	FEdModeInterpEdit* mode = (FEdModeInterpEdit*)GEditorModeTools().GetActiveMode( EM_InterpEdit );
 	check(mode != NULL);
@@ -5635,6 +5725,7 @@ UBOOL UInterpTrackFaceFXHelper::PreCreateKeyframe( UInterpTrack *Track, FLOAT fT
 	check(GrInst);
 
 	AActor* Actor = GrInst->GetGroupActor();
+#endif
 
 	// If no Actor, warn and fail
 	if(!Actor)
@@ -5709,6 +5800,7 @@ IMPLEMENT_CLASS(UInterpTrackFaceFXHelper);
 //////////////////////////////////////////////////////////////////////////
 // UInterpTrackVisibilityHelper
 //////////////////////////////////////////////////////////////////////////
+#if !UE3_RETAIL_TD
 IMPLEMENT_CLASS(UInterpTrackVisibilityHelper);
 
 /** 
@@ -5884,3 +5976,29 @@ void  UInterpTrackParticleReplayHelper::PostCreateKeyframe( UInterpTrack *Track,
 {
 	// We don't currently need to do anything here
 }
+
+#else
+namespace UE3::RetailUnrealEd
+{
+static_assert(sizeof(UInterpTrackAnimControlHelper) == 0x3c);
+UClass* StaticClassInterpTrackAnimControlHelper() { return UInterpTrackAnimControlHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackColorPropHelper) == 0x3c);
+UClass* StaticClassInterpTrackColorPropHelper() { return UInterpTrackColorPropHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackDirectorHelper) == 0x3c);
+UClass* StaticClassInterpTrackDirectorHelper() { return UInterpTrackDirectorHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackEventHelper) == 0x3c);
+UClass* StaticClassInterpTrackEventHelper() { return UInterpTrackEventHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackFaceFXHelper) == 0x3c);
+UClass* StaticClassInterpTrackFaceFXHelper() { return UInterpTrackFaceFXHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackFloatPropHelper) == 0x3c);
+UClass* StaticClassInterpTrackFloatPropHelper() { return UInterpTrackFloatPropHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackHelper) == 0x3c);
+UClass* StaticClassInterpTrackHelper() { return UInterpTrackHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackSoundHelper) == 0x3c);
+UClass* StaticClassInterpTrackSoundHelper() { return UInterpTrackSoundHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackToggleHelper) == 0x3c);
+UClass* StaticClassInterpTrackToggleHelper() { return UInterpTrackToggleHelper::StaticClass(); }
+static_assert(sizeof(UInterpTrackVectorPropHelper) == 0x3c);
+UClass* StaticClassInterpTrackVectorPropHelper() { return UInterpTrackVectorPropHelper::StaticClass(); }
+}
+#endif

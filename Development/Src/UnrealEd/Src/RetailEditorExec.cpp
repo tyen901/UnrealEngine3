@@ -4,6 +4,7 @@
 #include "ScopedTransaction.h"
 #include "BusyCursor.h"
 #include "EngineSoundClasses.h"
+#include "LevelUtils.h"
 #include "EnginePrefabClasses.h"
 #include "LocalizationExport.h"
 #include "SurfaceIterators.h"
@@ -274,6 +275,354 @@ void CheckSounds()
 	debugf( TEXT("=================================================================================") );
 	debugf( TEXT("Total Clusterd: %10.2fMB"), ((FLOAT)TotalClusteredSize)/(1024.f*1024.f) );
 }
+
+template<typename Predicate>
+void SelectStaticBrushes(const UEditorEngine& Editor, Predicate Matches)
+{
+	ULevel* Level = GWorld->CurrentLevel;
+	for (INT Index = 0; Index < Level->Actors.Num(); ++Index)
+	{
+		AActor* Actor = Level->Actors(Index);
+		if (Actor && Actor->IsStaticBrush() && (!Editor.bPrefabsLocked || !Actor->IsInPrefabInstance()))
+		{
+			ABrush* Brush = static_cast<ABrush*>(Actor);
+			GUnrealEd->SelectActor(Brush, Matches(*Brush), NULL, FALSE);
+		}
+	}
+	GUnrealEd->NoteSelectionChange();
+}
+
+void CopyBrushShape(ABrush& Dest, ABrush& Source)
+{
+	Dest.Modify();
+	Dest.Brush->Polys->Element = Source.Brush->Polys->Element;
+	Dest.CopyPosRotScaleFrom(&Source);
+	Dest.ClearComponents();
+	Dest.ConditionalUpdateComponents();
+}
+
+void SendSelectedActors(UBOOL bToBack)
+{
+	ULevel* Level = GWorld->CurrentLevel;
+	Level->Actors.ModifyAllItems();
+	TArray<AActor*> Ordered[2];
+	for (INT Index = 2; Index < Level->Actors.Num(); ++Index)
+	{
+		if (AActor* Actor = Level->Actors(Index))
+		{
+			Ordered[Actor->IsSelected() ? bToBack : !bToBack].AddItem(Actor);
+			Actor->MarkPackageDirty();
+		}
+	}
+
+	check(Level->Actors.Num() >= 2);
+	Level->Actors.Remove(2, Level->Actors.Num() - 2);
+	for (INT Group = 0; Group < ARRAY_COUNT(Ordered); ++Group)
+	{
+		for (INT Index = 0; Index < Ordered[Group].Num(); ++Index)
+		{
+			Level->Actors.AddItem(Ordered[Group](Index));
+		}
+	}
+	if (Ordered[0].Num() || Ordered[1].Num())
+	{
+		GCallbackEvent->Send(CALLBACK_LevelDirtied);
+	}
+}
+
+void SwapSelectedActors()
+{
+	ULevel* Level = GWorld->CurrentLevel;
+	INT Selected[2];
+	INT NumSelected = 0;
+	for (INT Index = 2; Index < Level->Actors.Num() && NumSelected < ARRAY_COUNT(Selected); ++Index)
+	{
+		AActor* Actor = Level->Actors(Index);
+		if (Actor && Actor->IsSelected())
+		{
+			Selected[NumSelected++] = Index;
+			Actor->MarkPackageDirty();
+		}
+	}
+	if (NumSelected == ARRAY_COUNT(Selected))
+	{
+		Level->Actors.ModifyAllItems();
+		Exchange(Level->Actors(Selected[0]), Level->Actors(Selected[1]));
+	}
+	if (NumSelected)
+	{
+		GCallbackEvent->Send(CALLBACK_LevelDirtied);
+	}
+}
+
+void CheckMapTrashcanReferences()
+{
+	UObject::CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+
+	TArray<UWorld*> Worlds;
+	FLevelUtils::GetWorlds(Worlds, TRUE);
+	TArray<UPackage*> WorldPackages;
+	for (INT Index = 0; Index < Worlds.Num(); ++Index)
+	{
+		WorldPackages.AddUniqueItem(Worlds(Index)->GetOutermost());
+	}
+
+	TArray<UPackage*> TrashcanPackages;
+	TArray<FString> PackageFiles = GPackageFileCache->GetPackageFileList();
+	for (INT Index = 0; Index < PackageFiles.Num(); ++Index)
+	{
+		const FString& File = PackageFiles(Index);
+		if (File.InStr(TRASHCAN_DIRECTORY_NAME) != INDEX_NONE)
+		{
+			if (UPackage* Package = FindObject<UPackage>(ANY_PACKAGE, *FFilename(File).GetBaseFilename()))
+			{
+				TrashcanPackages.AddUniqueItem(Package);
+			}
+		}
+	}
+	if (!TrashcanPackages.Num())
+	{
+		return;
+	}
+
+	for (TObjectIterator<UObject> It; It; ++It)
+	{
+		UObject* Object = *It;
+		if (Object == Object->GetOutermost() || !WorldPackages.ContainsItem(Object->GetOutermost()))
+		{
+			continue;
+		}
+
+		TArray<UObject*> References;
+		FArchiveObjectReferenceCollector Collector(&References, NULL, TRUE, FALSE, FALSE, TRUE);
+		Object->Serialize(Collector);
+		for (INT Index = 0; Index < References.Num(); ++Index)
+		{
+			UObject* Ref = References(Index);
+			UPackage* Trashcan = Ref->GetOutermost();
+			if (Ref != Trashcan && TrashcanPackages.ContainsItem(Trashcan))
+			{
+				const FString Message = FString::Printf(TEXT("%s -> %s  :  %s  ->  %s"),
+					*Object->GetOutermost()->GetName(), *Trashcan->GetName(), *Object->GetPathName(), *Ref->GetPathName());
+				GWarn->MapCheck_Add(MCTYPE_ERROR, NULL, *Message, TEXT(""));
+			}
+		}
+	}
+}
+}
+
+UBOOL UEditorEngine::Map_Select(const TCHAR* Cmd, FOutputDevice&)
+{
+	const FScopedTransaction Transaction(TEXT("Select Brushes"));
+	GetSelectedActors()->Modify();
+	if (ParseCommand(&Cmd, TEXT("ADDS")))
+	{
+		SelectStaticBrushes(*this, [](const ABrush& Brush)
+		{
+			return Brush.CsgOper == CSG_Add && !(Brush.PolyFlags & (PF_NotSolid | PF_Semisolid));
+		});
+	}
+	else if (ParseCommand(&Cmd, TEXT("SUBTRACTS")))
+	{
+		SelectStaticBrushes(*this, [](const ABrush& Brush)
+		{
+			return Brush.CsgOper == CSG_Subtract && !(Brush.PolyFlags & (PF_NotSolid | PF_Semisolid));
+		});
+	}
+	else if (ParseCommand(&Cmd, TEXT("SEMISOLIDS")))
+	{
+		SelectStaticBrushes(*this, [](const ABrush& Brush) { return Brush.PolyFlags & PF_Semisolid; });
+	}
+	else if (ParseCommand(&Cmd, TEXT("NONSOLIDS")))
+	{
+		SelectStaticBrushes(*this, [](const ABrush& Brush) { return Brush.PolyFlags & PF_NotSolid; });
+	}
+	RedrawLevelEditingViewports();
+	return TRUE;
+}
+
+UBOOL UEditorEngine::Map_Brush(const TCHAR* Cmd, FOutputDevice&)
+{
+	if (ParseCommand(&Cmd, TEXT("GET")))
+	{
+		const FScopedTransaction Transaction(TEXT("Brush Get"));
+		GetSelectedActors()->Modify();
+		ABrush* BuilderBrush = GWorld->GetBrush();
+		for (FSelectionIterator It(*GetSelectedActors()); It; ++It)
+		{
+			AActor* Actor = CastChecked<AActor>(*It);
+			if (Actor->IsABrush() && !Actor->IsABuilderBrush())
+			{
+				CopyBrushShape(*BuilderBrush, *static_cast<ABrush*>(Actor));
+				break;
+			}
+		}
+		DeselectActorsAndSurfaces(*this, FALSE);
+		GUnrealEd->SelectActor(BuilderBrush, TRUE, NULL, TRUE);
+		RedrawLevelEditingViewports();
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("PUT")))
+	{
+		const FScopedTransaction Transaction(TEXT("Brush Put"));
+		ABrush* BuilderBrush = GWorld->GetBrush();
+		for (FSelectionIterator It(*GetSelectedActors()); It; ++It)
+		{
+			AActor* Actor = CastChecked<AActor>(*It);
+			if (Actor->IsABrush() && !Actor->IsABuilderBrush())
+			{
+				CopyBrushShape(*static_cast<ABrush*>(Actor), *BuilderBrush);
+			}
+		}
+		RedrawLevelEditingViewports();
+		return TRUE;
+	}
+	return FALSE;
+}
+
+UBOOL UEditorEngine::Map_Sendto(const TCHAR* Cmd, FOutputDevice&)
+{
+	if (ParseCommand(&Cmd, TEXT("FIRST")))
+	{
+		const FScopedTransaction Transaction(TEXT("Map SendTo Front"));
+		SendSelectedActors(FALSE);
+		RedrawLevelEditingViewports();
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("LAST")))
+	{
+		const FScopedTransaction Transaction(TEXT("Map SendTo Back"));
+		SendSelectedActors(TRUE);
+		RedrawLevelEditingViewports();
+		return TRUE;
+	}
+	if (ParseCommand(&Cmd, TEXT("SWAP")))
+	{
+		const FScopedTransaction Transaction(TEXT("Map SendTo Swap"));
+		SwapSelectedActors();
+		RedrawLevelEditingViewports();
+		return TRUE;
+	}
+	return FALSE;
+}
+
+UBOOL UEditorEngine::Map_Setbrush(const TCHAR* Cmd, FOutputDevice&)
+{
+	const FScopedTransaction Transaction(*LocalizeUnrealEd(TEXT("SetBrushProperties")));
+	INT CsgOper = 0;
+	const UBOOL bSetCsgOper = Parse(Cmd, TEXT("CSGOPER="), CsgOper);
+	WORD BrushColor = 0;
+	Parse(Cmd, TEXT("COLOR="), BrushColor);
+	FName Group = NAME_None;
+	Parse(Cmd, TEXT("GROUP="), Group);
+	INT SetFlags = 0;
+	INT ClearFlags = 0;
+	const UBOOL bSetFlags = Parse(Cmd, TEXT("SETFLAGS="), SetFlags);
+	const UBOOL bClearFlags = Parse(Cmd, TEXT("CLEARFLAGS="), ClearFlags);
+
+	ULevel* Level = GWorld->CurrentLevel;
+	UBOOL bModified = FALSE;
+	for (INT Index = 0; Index < Level->Actors.Num(); ++Index)
+	{
+		AActor* Actor = Level->Actors(Index);
+		if (!Actor || !Actor->IsStaticBrush() || Actor->IsABuilderBrush() || !Actor->IsSelected())
+		{
+			continue;
+		}
+
+		ABrush* Brush = static_cast<ABrush*>(Actor);
+		if (bSetFlags || bClearFlags)
+		{
+			Brush->Modify();
+			Brush->PolyFlags = (Brush->PolyFlags & ~ClearFlags) | SetFlags;
+			Brush->MarkPackageDirty();
+			bModified = TRUE;
+		}
+		if (bSetCsgOper)
+		{
+			Brush->Modify();
+			Brush->CsgOper = CsgOper;
+			Brush->MarkPackageDirty();
+			bModified = TRUE;
+		}
+	}
+	if (bModified)
+	{
+		GCallbackEvent->Send(CALLBACK_LevelDirtied);
+	}
+	RedrawLevelEditingViewports();
+	return TRUE;
+}
+
+UBOOL UEditorEngine::Map_Check(const TCHAR*, FOutputDevice&, UBOOL bDeprecated, UBOOL bClearMessages, UBOOL bDisplayResultDialog)
+{
+	const FScopedBusyCursor BusyCursor;
+	GWarn->BeginSlowTask(TEXT("Checking map"), FALSE);
+	GWarn->MapCheck_BeginBulkAdd();
+	if (bClearMessages)
+	{
+		GWarn->MapCheck_Clear();
+	}
+
+	if (!bDeprecated)
+	{
+		CheckMapTrashcanReferences();
+		const INT NumReferences = CleanBSPMaterials(TRUE, FALSE);
+		if (NumReferences > 0)
+		{
+			const FString Message = FString::Printf(
+				TEXT("Run 'Clean BSP Materials' to clear %i unnecessary materal references"), NumReferences);
+			GWarn->MapCheck_Add(MCTYPE_WARNING, NULL, *Message, TEXT("CleanBSPMaterials"));
+		}
+	}
+
+	TMap<FGuid, ALight*> LightGuids;
+	const INT Total = FActorIteratorBase::GetProgressDenominator();
+	const FString CheckingMap = LocalizeUnrealEd(TEXT("CheckingMap"));
+	for (FActorIterator It; It; ++It)
+	{
+		GWarn->StatusUpdatef(It.GetProgressNumerator(), Total, *CheckingMap);
+		AActor* Actor = *It;
+		if (bDeprecated)
+		{
+			Actor->CheckForDeprecated();
+			continue;
+		}
+
+		Actor->CheckForErrors();
+		ALight* Light = Cast<ALight>(Actor);
+		if (Light && Light->LightComponent)
+		{
+			const FGuid& Guid = Light->LightComponent->LightGuid;
+			if (ALight* Existing = LightGuids.FindRef(Guid))
+			{
+				const FString First = FString::Printf(TEXT("%s has same light GUID as %s"),
+					*Light->GetName(), *Existing->GetName());
+				const FString Second = FString::Printf(TEXT("%s has same light GUID as %s"),
+					*Existing->GetName(), *Light->GetName());
+				GWarn->MapCheck_Add(MCTYPE_WARNING, Light, *First, TEXT(""));
+				GWarn->MapCheck_Add(MCTYPE_WARNING, Existing, *Second, TEXT(""));
+			}
+			else
+			{
+				LightGuids.Set(Guid, Light);
+			}
+		}
+	}
+	GWarn->MapCheck_EndBulkAdd();
+	GWarn->EndSlowTask();
+	if (bDisplayResultDialog)
+	{
+		if (bDeprecated)
+		{
+			GWarn->MapCheck_ShowConditionally();
+		}
+		else
+		{
+			GWarn->MapCheck_Show();
+		}
+	}
+	return TRUE;
 }
 
 UBOOL UEditorEngine::Exec(const TCHAR* Stream, FOutputDevice& Ar)

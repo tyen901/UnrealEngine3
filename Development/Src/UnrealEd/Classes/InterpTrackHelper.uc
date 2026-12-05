@@ -13,7 +13,11 @@ cpptext
 	 * @param  Track	The track to get the actor for.
 	 * @return Returns the actor for the group's track if one exists, NULL otherwise.
 	 */
+#if UE3_RETAIL_TD
+	virtual AActor* GetGroupActor() const;
+#else
 	virtual AActor* GetGroupActor(const UInterpTrack* Track) const;
+#endif
 
 	/** Checks track-dependent criteria prior to adding a new track.
 	 * Responsible for any message-boxes or dialogs for selecting track-specific parameters.

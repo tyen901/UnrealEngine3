@@ -28,7 +28,7 @@ WxDlgGenericComboEntry::WxDlgGenericComboEntry(UBOOL bDisableCancelButton, UBOOL
 
 	bIsReadOnly = bReadOnlyComboBox;
 
-	const bool bSuccess = wxXmlResource::Get()->LoadDialog( this, GApp->EditorFrame, *ComboDlgID );
+	const bool bSuccess = wxXmlResource::Get()->LoadDialog( this, GetEditorFrame(), *ComboDlgID );
 	check( bSuccess );
 
 	ComboBox = (wxComboBox*)FindWindow( XRCID( "IDEC_COMBOENTRY" ) );
@@ -119,7 +119,7 @@ void WxDlgGenericComboEntry::UpdateSelectedString()
 	SelectedIndex = ComboBox->GetSelection();
 	if ( SelectedIndex >= 0 )
 	{
-		SelectedString = ComboBox->GetString(SelectedIndex);
+		SelectedString = ComboBox->GetString(SelectedIndex).c_str();
 	}
 	else
 	{

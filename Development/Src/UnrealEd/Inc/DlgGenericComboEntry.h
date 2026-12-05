@@ -22,7 +22,7 @@ public:
 	* @return		The string the user either entered or selected from the list
 	*/
 
-	FString WxDlgGenericComboEntry::GetComboBoxString();
+	FString GetComboBoxString();
 
 	/**
 	 * @return		The contents of the selected item.
