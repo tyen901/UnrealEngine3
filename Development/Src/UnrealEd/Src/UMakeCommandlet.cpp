@@ -3029,7 +3029,7 @@ void FNativeClassHeaderGenerator::ExportUpdatedHeaders( UBOOL bAutoExport, FStri
 			{
 				if( GFileManager->IsReadOnly( *Filename ) )
 				{
-				#if HAVE_SCC
+				#if HAVE_SCC && !UE3_RETAIL_TD
 					if( bAutoExport || GWarn->YesNof(LocalizeSecure(LocalizeQuery(TEXT("CheckoutPerforce"),TEXT("Core")), *Filename)) )
 					{
 						// source control object
@@ -3185,7 +3185,7 @@ void FNativeClassHeaderGenerator::ExportPackageNames()
 			{
 				if( GFileManager->IsReadOnly( *HeaderPath ) )
 				{
-#if HAVE_SCC
+#if HAVE_SCC && !UE3_RETAIL_TD
 					if( bAutoExport || GWarn->YesNof(LocalizeSecure(LocalizeQuery(TEXT("CheckoutPerforce"),TEXT("Core")), *HeaderPath)) )
 					{
 						// source control object

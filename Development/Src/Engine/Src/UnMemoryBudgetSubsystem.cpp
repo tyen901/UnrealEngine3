@@ -3,6 +3,9 @@
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 
+#include "EngineAnimClasses.h"
+#include "EngineSoundClasses.h"
+
 #pragma pack(push, 4)
 class UMemoryBudgetSubsystem : public USubsystem
 {
