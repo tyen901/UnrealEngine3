@@ -253,9 +253,9 @@ UBOOL UGameViewportClient::Exec(const TCHAR* Cmd, FOutputDevice& Ar)
 		return TRUE;
 	}
 
-	if (ParseCommand(&Cmd, TEXT("STAT")) && ExecRetailViewportStat(Cmd))
+	if (ParseCommand(&Cmd, TEXT("STAT")))
 	{
-		return TRUE;
+		return ExecRetailViewportStat(Cmd);
 	}
 	if (ParseCommand(&Cmd, TEXT("DUMPDYNAMICSHADOWSTATS")))
 	{

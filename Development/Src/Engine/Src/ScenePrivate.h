@@ -508,12 +508,14 @@ public:
 		delete CachedVisibilityChunk;
 	}
 
+#if !UE3_RETAIL_TD
 	/** 
 	 * Returns an array of visibility data for the given view, or NULL if none exists. 
 	 * The data bits are indexed by VisibilityId of each primitive in the scene.
 	 * This method decompresses data if necessary and caches it based on the bucket and chunk index in the view state.
 	 */
 	BYTE* GetPrecomputedVisibilityData(FViewInfo& View, const FScene* Scene);
+#endif
 
 	/**
 	 * Cleans out old entries from the primitive occlusion history, and resets unused pending occlusion queries.
@@ -571,6 +573,7 @@ public:
 		// With SLI enabled, occlusion queries for visibility culling leads to a lot of popping due to the buffering required.
 		const UBOOL bIsOccludable = Primitive.IsOccludable(View) && (GNumActiveGPUsForRendering == 1 || Primitive.RequiresOcclusionForCorrectness());
 
+#if !UE3_RETAIL_TD
 		if (View.PrecomputedVisibilityData && bIsOccludable)
 		{
 		const INT VisibilityId = Primitive.GetVisibilityId();
@@ -590,6 +593,7 @@ public:
 			}
 		}
 		}
+#endif
 
 		extern UBOOL GIgnoreAllOcclusionQueries;
 		if( GIgnoreAllOcclusionQueries )

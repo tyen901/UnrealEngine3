@@ -47,7 +47,9 @@ static_assert(offsetof(UGameEngine, ObjectReferencers) == 0x494);
 static_assert(offsetof(UGameEngine, PackagesToFullyLoad) == 0x4a0);
 #endif
 
+#if !UE3_RETAIL_TD
 #include "AVIWriter.h"
+#endif
 #include "StreamingPauseRendering.h"
 #include "FScopedMemoryStats.h"
 
@@ -63,8 +65,6 @@ static_assert(offsetof(UGameEngine, PackagesToFullyLoad) == 0x4a0);
 #if WITH_GFx
 #include "GFxUIClasses.h"
 #endif
-
-#include "AVIWriter.h"
 
 UBOOL GDisallowNetworkTravel = FALSE;
 UNetConnection* GPreLoginConnection = NULL;
@@ -483,11 +483,13 @@ void UGameEngine::PreExit()
 	UAnimSet::OutputAnimationUsage();
 	UAnimSet::CleanUpAnimationUsage();
 
+#if !UE3_RETAIL_TD
 	FAVIWriter* AVIWriter = FAVIWriter::GetInstance();
 	if (AVIWriter)
 	{
 		AVIWriter->Close();
 	}
+#endif
 
 	Super::PreExit();
 
@@ -3781,7 +3783,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	}
 #endif
 
-#if MOBILESHADER_THREADED_INIT
+#if WITH_ES2_RHI && MOBILESHADER_THREADED_INIT
 	GMobileShaderInitialization.Tick();
 #endif
 
@@ -3893,7 +3895,9 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	UNCLOCK_CYCLES(LocalTickCycles);
 	TickCycles=LocalTickCycles;
 
+#if !UE3_RETAIL_TD
 	AI_PROFILER( FAIProfiler::GetInstance().Tick(); )
+#endif
 
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	if ( GMemLeakCheckEnabled )
@@ -3935,13 +3939,13 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 	}
 	
 
+#if !UE3_RETAIL_TD
 	FAVIWriter* AVIWriter = FAVIWriter::GetInstance();
 	if (AVIWriter)
 	{
 		AVIWriter->Update();
 	}
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
 	// Start the movie capture if needed
 	if (bCheckForMovieCapture && GEngine->bStartWithMatineeCapture && GEngine->MatineeCaptureType == 0)
 	{

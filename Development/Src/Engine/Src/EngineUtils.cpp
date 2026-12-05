@@ -3,9 +3,96 @@
 =============================================================================*/
 #include "EnginePrivate.h"
 #include "EngineUtils.h"
+#include "ProfilingHelpers.h"
 
 #include "UnFile.h"
 #include "DiagnosticTable.h"
+
+void GetLevelStremingStatus(TMap<FName, INT>& StreamingLevels, FString& LevelPlayerIsInName)
+{
+	AWorldInfo* WorldInfo = GWorld->GetWorldInfo();
+	const FName PersistentPackage = GWorld->GetOutermost()->GetFName();
+
+	for (INT Index = 0; Index < WorldInfo->StreamingLevels.Num(); ++Index)
+	{
+		ULevelStreaming* Streaming = WorldInfo->StreamingLevels(Index);
+		if (Streaming == NULL || Streaming->PackageName == NAME_None || Streaming->PackageName == PersistentPackage)
+		{
+			continue;
+		}
+
+#if !UE3_RETAIL_TD
+		const ULevelStreamingAlwaysLoaded* AlwaysLoaded = Cast<ULevelStreamingAlwaysLoaded>(Streaming);
+		if (AlwaysLoaded != NULL && AlwaysLoaded->bIsProceduralBuildingLODLevel)
+		{
+			continue;
+		}
+#endif
+
+		const FName PackageName = Streaming->PackageName;
+		ULevel* LoadedLevel = Streaming->LoadedLevel;
+		if (LoadedLevel != NULL && !Streaming->bHasUnloadRequestPending)
+		{
+			const UBOOL bInWorld = GWorld->Levels.FindItemIndex(LoadedLevel) != INDEX_NONE;
+			StreamingLevels.Set(PackageName, !bInWorld ? LEVEL_Loaded :
+				(LoadedLevel->bHasVisibilityRequestPending ? LEVEL_MakingVisible : LEVEL_Visible));
+		}
+		else
+		{
+			UPackage* Package = Cast<UPackage>(UObject::StaticFindObjectFast(UPackage::StaticClass(), NULL, PackageName));
+			if (Package != NULL && UObject::StaticFindObjectFast(UWorld::StaticClass(), Package, NAME_TheWorld) != NULL)
+			{
+				StreamingLevels.Set(PackageName, LEVEL_UnloadedButStillAround);
+			}
+#if !UE3_RETAIL_TD
+			else if (UObject::GetAsyncLoadPercentage(*PackageName.ToString()) >= 0)
+			{
+				StreamingLevels.Set(PackageName, LEVEL_Loading);
+			}
+#endif
+			else
+			{
+				StreamingLevels.Set(PackageName, LEVEL_Unloaded);
+			}
+		}
+	}
+
+	if (UGameEngine* GameEngine = Cast<UGameEngine>(GEngine))
+	{
+		for (INT Index = 0; Index < GameEngine->LevelsToLoadForPendingMapChange.Num(); ++Index)
+		{
+			StreamingLevels.Set(GameEngine->LevelsToLoadForPendingMapChange(Index), LEVEL_Preloading);
+		}
+	}
+
+	ULevel* PlayerLevel = NULL;
+	const FLOAT GroundTraceDistance = 256.0f;
+	for (AController* Controller = WorldInfo->ControllerList; Controller != NULL; Controller = Controller->NextController)
+	{
+		APlayerController* Player = Cast<APlayerController>(Controller);
+		if (Player != NULL && Player->Pawn != NULL)
+		{
+			FCheckResult Hit(1.0f);
+			const FVector Location = Player->Pawn->Location;
+			GWorld->SingleLineCheck(Hit, Player->Pawn, Location - FVector(0, 0, GroundTraceDistance), Location,
+				TRACE_World, FVector(0, 0, 0));
+
+			if (Hit.Level != NULL)
+			{
+				PlayerLevel = Hit.Level;
+			}
+			else if (Hit.Actor != NULL)
+			{
+				PlayerLevel = Hit.Actor->GetLevel();
+			}
+			else if (Hit.Component != NULL)
+			{
+				PlayerLevel = Hit.Component->GetOwner()->GetLevel();
+			}
+		}
+	}
+	LevelPlayerIsInName = PlayerLevel != NULL ? PlayerLevel->GetOutermost()->GetName() : TEXT("None");
+}
 
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 FContentComparisonHelper::FContentComparisonHelper()

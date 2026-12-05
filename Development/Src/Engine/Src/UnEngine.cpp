@@ -44,7 +44,9 @@
 #include "UnLinkedObjDrawUtils.h"
 #include "PrimitiveSceneInfo.h"
 #include "IConsoleManager.h"
+#if !UE3_RETAIL_TD
 #include "AVIWriter.h"
+#endif
 #include "ChartCreation.h"
 #if !UE3_RETAIL_TD
 #include "AES.h"
@@ -1947,6 +1949,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return 1;
 	}
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("STARTMOVIECAPTURE")) )
 	{
 		FAVIWriter* AVIWriter = FAVIWriter::GetInstance();
@@ -1968,6 +1971,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		}
 		return FALSE;
 	}
+#endif
 #if WITH_ES2_RHI
 	else if( ParseCommand(&Cmd,TEXT("PRINTMISSINGSHADERKEYS")) )
 	{
@@ -2227,6 +2231,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // DO_CHARTING
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("LOWRESTRANSLUCENCY")) )
 	{
 		extern FLOAT GDownsampledTransluencyDistanceThreshold;
@@ -2252,6 +2257,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf(TEXT("GSkipShadowDepthRendering %u"), GSkipShadowDepthRendering);
 		return TRUE;
 	}
+#endif
 	else if( ParseCommand(&Cmd,TEXT("TOGGLEDEFERRED")) )
 	{
 		// Have to repopulate static draw lists to propagate the change
@@ -3491,6 +3497,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT("GMinScreenRadiusForShadowDepth = %g"), appSqrt(GMinScreenRadiusForShadowDepthSquared) );
 		return TRUE;
 	}
+#if !UE3_RETAIL_TD
 	else if (ParseCommand(&Cmd, TEXT("PreshadowNearPlaneExtension")))
 	{
 		extern FLOAT GDirectionalLightPreshadowNearPlaneExtensionFactor;
@@ -3535,6 +3542,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT("GLogNextFrameShadowGenerationData = %s"), GLogNextFrameShadowGenerationData ? TEXT("TRUE") : TEXT("FALSE") );
 		return TRUE;
 	}
+#endif
 #endif // !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 
 #if !CONSOLE && defined(_MSC_VER)
@@ -3633,6 +3641,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // !FINAL_RELEASE
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("TOGGLEMINDISTORT")) )
 	{
 		extern UBOOL GRenderMinimalDistortion;
@@ -3651,6 +3660,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GRenderMinimalTranslucency ? TEXT("TRUE") : TEXT("FALSE"));
 		return TRUE;
 	}
+#endif
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	else if( ParseCommand(&Cmd,TEXT("LISTSPAWNEDACTORS")) )
 	{
@@ -4003,6 +4013,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif
+#if !UE3_RETAIL_TD
 	else if( ParseCommand(&Cmd,TEXT("STAT")) )
 	{
 		const TCHAR* Temp = Cmd;
@@ -4011,19 +4022,12 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GShowVersion ^= TRUE;
 			return TRUE;
 		}
-#if UE3_RETAIL_TD
-		else if (ExecRetailViewportStat(Temp))
-		{
-			return TRUE;
-		}
-#else
 		// Check for FPS counter
 		else if (ParseCommand(&Temp,TEXT("FPS")))
 		{
 			GShowFpsCounter ^= TRUE;
 			return TRUE;
 		}
-#endif
 		else if( ParseCommand(&Temp,TEXT("HITCHES")) )
 		{
 			GShowHitches ^= TRUE;
@@ -4051,7 +4055,6 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				GForceEnableScopedCycleStats--;
 			}
 		}
-#if !UE3_RETAIL_TD
 		// Check for Level stats.
 		else if (ParseCommand(&Temp,TEXT("LEVELS")))
 		{
@@ -4082,7 +4085,6 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GShowUnitMaxTimes = FALSE;
 			return TRUE;
 		}
-#endif // UE3_RETAIL_TD
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 		else if (ParseCommand(&Temp,TEXT("UNITMAX")))
 		{
@@ -4201,6 +4203,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return FALSE;
 #endif
 	}
+#endif
 #if !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
 	else if (ParseCommand(&Cmd,TEXT("PRIM")))
 	{
@@ -4690,7 +4693,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		return TRUE;
 	}
 #endif // !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE
-#if USE_AI_PROFILER
+#if USE_AI_PROFILER && !UE3_RETAIL_TD
 	else if ( FAIProfiler::Exec( Cmd, Ar ) )
 	{
 		return TRUE;
@@ -4701,7 +4704,7 @@ UBOOL UEngine::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		// console variable interaction (get value, set value or get help)
 		return TRUE;
 	}
-#if USE_UNIT_TESTS
+#if USE_UNIT_TESTS && !UE3_RETAIL_TD
 	// Handle unit test functionality
 	else if ( ParseCommand( &Cmd, TEXT("UNITTEST") ) )
 	{
@@ -6131,6 +6134,22 @@ INT SmokeTest_RunServer( const TCHAR* Parms );
  */
 INT USmokeTestCommandlet::Main( const FString& Params )
 {
+#if UE3_RETAIL_TD
+	if (ParseParam(appCmdLine(), TEXT("SERVER")))
+	{
+		const INT Result = SmokeTest_RunServer(*Params);
+		GIsRequestingExit = TRUE;
+		return Result;
+	}
+
+	if (ParseParam(appCmdLine(), TEXT("CHECK_NATIVE_CLASS_SIZES")))
+	{
+		return SmokeTest_CheckNativeClassSizes(*Params);
+	}
+
+	GIsRequestingExit = TRUE;
+	return 0;
+#else
 	const TCHAR* Parms = *Params;
 
 	INT Retval = 0;
@@ -6160,6 +6179,7 @@ INT USmokeTestCommandlet::Main( const FString& Params )
 
 
 	return Retval;
+#endif
 }
 IMPLEMENT_CLASS(USmokeTestCommandlet)
 
@@ -6850,7 +6870,9 @@ void DrawLevelStatusMap(FCanvas* Canvas, const FVector2D& MapOrigin, const FVect
 INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 {
 	// Render level stats.
+#if !UE3_RETAIL_TD
 	INT MaxY = Y;
+#endif
 	if( GShowLevelStats )
 	{
 		TMap<FName,INT> StreamingLevels;	
@@ -6889,11 +6911,14 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 
 		Y+=FontSize;
 
+#if !UE3_RETAIL_TD
 		INT BaseY = Y;
+#endif
 
 		// now draw the levels
 		for( TMap<FName,INT>::TIterator It(StreamingLevels); It; ++It )
 		{	
+#if !UE3_RETAIL_TD
 			// Wrap around at the bottom.
 #if MOBILE
 			if( Y > GScreenHeight - 30 )
@@ -6906,11 +6931,13 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 				X += 250;
 			}
 
+#endif
+
 			FString	LevelName	= It.Key().ToString();
 			INT		Status		= It.Value();
 #if UE3_RETAIL_TD
-			if ((GShowLevelStats == RLS_Unloaded && Status != LEVEL_Unloaded)
-				|| (GShowLevelStats == RLS_Loaded && Status == LEVEL_Unloaded))
+			if (((GShowLevelStats & RLS_Unloaded) && Status != LEVEL_Unloaded)
+				|| ((GShowLevelStats & RLS_Loaded) && Status == LEVEL_Unloaded))
 			{
 				continue;
 			}
@@ -6949,7 +6976,11 @@ INT DrawLevelStats( FViewport* Viewport, FCanvas* Canvas, INT X, INT Y )
 #endif
 	}
 
+#if UE3_RETAIL_TD
+	return Y;
+#else
 	return Max( MaxY, Y);
+#endif
 }
 
 /**
@@ -7960,6 +7991,7 @@ void DrawRetailViewportStats(FViewport* Viewport, FCanvas* Canvas)
 }
 #endif
 
+#if !UE3_RETAIL_TD
 /**
  *	Renders stats
  *
@@ -8249,10 +8281,8 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 			Y = DrawMemorySummaryStats( Viewport, Canvas, X, Y );
 		}
 
-#if !UE3_RETAIL_TD
 		// Render CPU thread and GPU frame times.
 		Y = DrawUnitTimes( Viewport, Canvas, X, Y );
-#endif
 
 		// Render the Hitches.
 		if( GShowHitches )
@@ -8465,8 +8495,7 @@ void DrawStatsHUD( FViewport* Viewport, FCanvas* Canvas, UCanvas* CanvasObject, 
 	SET_CYCLE_COUNTER(STAT_DrawStats, DrawStatsEndTime - DrawStatsBeginTime, 1);
 #endif
 }
-
-
+#endif
 
 /**
  * Stats objects for Engine

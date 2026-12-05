@@ -3020,7 +3020,9 @@ FVector AAIController::DesiredDirection()
 void AAIController::PostScriptDestroyed()
 {
 	Super::PostScriptDestroyed();
+#if !UE3_RETAIL_TD
 	AI_PROFILER_CONTROLLER_DESTROYED( this, NULL, NAME_None );
+#endif
 }
 
 /**

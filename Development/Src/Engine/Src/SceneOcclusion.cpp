@@ -359,6 +359,7 @@ void FOcclusionQueryPool::ReleaseQuery( FOcclusionQueryRHIRef &Query )
 
 FGlobalBoundShaderState FSceneRenderer::OcclusionTestBoundShaderState;
 
+#if !UE3_RETAIL_TD
 /** 
  * Returns an array of visibility data for the given view position, or NULL if none exists. 
  * The data bits are indexed by VisibilityId of each primitive in the scene.
@@ -473,6 +474,7 @@ BYTE* FSceneViewState::GetPrecomputedVisibilityData(FViewInfo& View, const FScen
 	}
 	return PrecomputedVisibilityData;
 }
+#endif
 
 #if UE3_RETAIL_TD
 void FSceneViewState::TrimOcclusionHistory(FLOAT MinHistoryTime,FLOAT MinQueryTime)
