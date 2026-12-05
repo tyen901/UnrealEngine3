@@ -84,10 +84,15 @@ class UEditorEngine : public UEngine, public FCallbackEventDevice
 	void Tick(FLOAT DeltaSeconds) override;
 	void SetClientTravel(const TCHAR* NextURL, ETravelType TravelType) override;
 	UBOOL Exec(const TCHAR* Cmd, FOutputDevice& Ar) override;
+	UBOOL Exec_Class(const TCHAR* Cmd, FOutputDevice& Ar);
+	UBOOL Map_Rotgrid(const TCHAR* Cmd, FOutputDevice& Ar);
 	UBOOL Exec_Obj(const TCHAR* Cmd, FOutputDevice& Ar);
 	virtual void SetPivot(FVector NewPivot, UBOOL SnapPivotToGrid, UBOOL MoveActors, UBOOL bIgnoreAxis);
 	virtual void FinishAllSnaps();
 	virtual void RedrawLevelEditingViewports(UBOOL bInvalidateHitProxies = TRUE);
+	virtual void StartQueuedPlayMapRequest();
+	virtual void PlayInEditor();
+	virtual void PlayOnConsole(INT ConsoleIndex);
 	virtual void EndPlayMap();
 	void RestoreRealtimeViewports();
 

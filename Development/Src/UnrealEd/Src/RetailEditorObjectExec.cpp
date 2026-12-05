@@ -235,3 +235,40 @@ UBOOL UEditorEngine::SafeExec(const TCHAR* InCmd, FOutputDevice& Ar)
 	}
 	return TRUE;
 }
+
+UBOOL UEditorEngine::Map_Rotgrid(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	FinishAllSnaps();
+	if (GetFROTATOR(Cmd, Constraints.RotGridSize, 1))
+	{
+		RedrawLevelEditingViewports(TRUE);
+	}
+	GCallbackEvent->Send(CALLBACK_UpdateUI);
+	return TRUE;
+}
+
+UBOOL UEditorEngine::Exec_Class(const TCHAR* Cmd, FOutputDevice& Ar)
+{
+	if (!ParseCommand(&Cmd, TEXT("SPEW")))
+	{
+		return FALSE;
+	}
+
+	const FScopedBusyCursor BusyCursor;
+	GWarn->BeginSlowTask(*LocalizeUnrealEd("ExportingScripts"), FALSE);
+	UObject* Package = NULL;
+	ParseObject(Cmd, TEXT("PACKAGE="), Package, ANY_PACKAGE);
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (!It->ScriptText || (Package && It->GetOutermost() != Package))
+		{
+			continue;
+		}
+		const FString Directory = appGameDir() + TEXT("ExportedScript\\") + It->GetOuter()->GetName() + TEXT("\\Classes\\");
+		GFileManager->MakeDirectory(*Directory, TRUE);
+		const FString Filename = Directory + It->GetName() + TEXT(".uc");
+		UExporter::ExportToFile(*It, NULL, *Filename, FALSE);
+	}
+	GWarn->EndSlowTask();
+	return TRUE;
+}
