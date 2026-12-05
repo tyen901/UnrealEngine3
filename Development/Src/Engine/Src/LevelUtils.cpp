@@ -192,6 +192,7 @@ UBOOL FLevelUtils::RemoveLevelFromWorld(ULevel* Level)
  */
 UBOOL FLevelUtils::IsLevelLocked(ULevel* Level)
 {
+#if !UE3_RETAIL_TD
 	// Don't permit spawning in read only levels if they are locked
 	if ( GIsEditor && !GIsEditorLoadingMap )
 	{
@@ -213,6 +214,7 @@ UBOOL FLevelUtils::IsLevelLocked(ULevel* Level)
 			}
 		}
 	}
+#endif
 
 	// PIE levels, the persistent level, and transient move levels are usually never locked.
 	if ( Level->IsInPIEPackage() || Level == GWorld->PersistentLevel || Level->GetName() == TEXT("TransLevelMoveBuffer") )
@@ -329,6 +331,7 @@ UBOOL FLevelUtils::IsLevelVisible(ULevelStreaming* StreamingLevel)
 	return bVisible;
 }
 
+#if !UE3_RETAIL_TD
 /**
  * Returns TRUE if the specified level is visible in the editor, FALSE otherwise.
  *
@@ -483,3 +486,4 @@ void FLevelUtils::SetLevelVisibility(ULevelStreaming* StreamingLevel, ULevel* Le
 	GCallbackEvent->Send( CALLBACK_RefreshEditor_LayerBrowser );
 #endif // WITH_EDITORONLY_DATA
 }
+#endif

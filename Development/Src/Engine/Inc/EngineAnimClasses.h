@@ -2854,21 +2854,33 @@ class UAnimNodeBlendPerBone : public UAnimNodeBlend
 public:
     //## BEGIN PROPS AnimNodeBlendPerBone
     BITFIELD bForceLocalSpaceBlend:1;
+#if UE3_RETAIL_NATIVE_LOOKUP
+    BITFIELD bOnlyJointsBelowParent:1;
+#endif
     TArrayNoInit<FName> BranchStartBoneName;
     TArrayNoInit<FLOAT> Child2PerBoneWeight;
     TArrayNoInit<BYTE> LocalToCompReqBones;
     //## END PROPS AnimNodeBlendPerBone
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
     virtual void SetBlendTarget(FLOAT BlendTarget,FLOAT BlendTime);
+#endif
     DECLARE_CLASS(UAnimNodeBlendPerBone,UAnimNodeBlend,0,Engine)
 	/** Do any initialisation, and then call InitAnim on all children. Should not discard any existing anim state though. */
 	virtual void InitAnim(USkeletalMeshComponent* meshComp, UAnimNodeBlendBase* Parent);
-	// AnimNode interface
-	virtual	void TickAnim(FLOAT DeltaSeconds);
+#if !UE3_RETAIL_NATIVE_LOOKUP
+	virtual void TickAnim(FLOAT DeltaSeconds);
+#endif
 	// AnimNode interface
 	virtual void GetBoneAtoms(FBoneAtomArray& Atoms, const TArray<BYTE>& DesiredBones, FBoneAtom& RootMotionDelta, INT& bHasRootMotion, FCurveKeyArray& CurveKeys);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);
+#if UE3_RETAIL_NATIVE_LOOKUP
+protected:
+	virtual void UpdateChildWeight(INT ChildIndex) override;
+	void BuildWeightList();
+#else
 	virtual void BuildWeightList();
+#endif
 };
 
 class UAnimNodeCrossfader : public UAnimNodeBlend
@@ -3250,9 +3262,11 @@ public:
     FLOAT DirDegreesPerSecond;
     FLOAT DirAngle;
     INT SingleAnimAtOrAboveLOD;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FRotator RotationOffset;
     BITFIELD bUseAcceleration:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS AnimNodeBlendDirectional
 
     DECLARE_CLASS(UAnimNodeBlendDirectional,UAnimNodeBlendBase,0,Engine)
@@ -3448,10 +3462,14 @@ struct FRandomAnimInfo
     BYTE LoopCountMax;
     FLOAT BlendInTime;
     FVector2D PlayRateRange;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bStillFrame:1;
     SCRIPT_ALIGN;
+#endif
     BYTE LoopCount;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FLOAT LastPosition;
+#endif
 
     /** Constructors */
     FRandomAnimInfo() {}
@@ -3468,8 +3486,10 @@ public:
     TArrayNoInit<struct FRandomAnimInfo> RandomInfo;
     class UAnimNodeSequence* PlayingSeqNode;
     INT PendingChildIndex;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bPickedPendingChildIndex:1;
     SCRIPT_ALIGN;
+#endif
     //## END PROPS AnimNodeRandom
 
     DECLARE_CLASS(UAnimNodeRandom,UAnimNodeBlendList,0,Engine)
@@ -3483,8 +3503,10 @@ public:
 	/** Notification to this blend that a child UAnimNodeSequence has reached the end and stopped playing. Not called if child has bLooping set to true or if user calls StopAnim. */
 	virtual void OnChildAnimEnd(UAnimNodeSequence* Child, FLOAT PlayedTime, FLOAT ExcessTime);
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 	/** Notification when node becomes relevant. */
 	virtual void OnBecomeRelevant();
+#endif
 
 	INT		PickNextAnimIndex();
 	void	PlayPendingAnimation(FLOAT BlendTime=0.f, FLOAT StartTime=0.f);
@@ -5299,14 +5321,20 @@ public:
     SCRIPT_ALIGN;
     BITFIELD bInvertChainBoneAxis:1;
     BITFIELD bLimitStretch:1;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     BITFIELD bActorSpaceFakeVel:1;
+#endif
     BITFIELD bHadValidStrength:1;
     FLOAT TrailRelaxation;
     FLOAT StretchLimit;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FVector FakeVelocity;
+#endif
     FLOAT ThisTimstep;
     TArrayNoInit<FVector> TrailBoneLocations;
+#if !UE3_RETAIL_NATIVE_LOOKUP
     FMatrix OldLocalToWorld;
+#endif
     //## END PROPS SkelControlTrail
 
     DECLARE_CLASS(USkelControlTrail,USkelControlBase,0,Engine)

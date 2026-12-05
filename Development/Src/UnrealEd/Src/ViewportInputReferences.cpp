@@ -2,6 +2,9 @@
 #include "../Inc/Editor.h"
 #include "../Inc/UnEdViewport.h"
 #include "../../Editor/Inc/EditorViewportInput.h"
+
+FEditorLevelViewportClient* GCurrentLevelEditingViewportClient = NULL;
+FEditorLevelViewportClient* GLastKeyLevelEditingViewportClient = NULL;
 #else
 #include "UnrealEd.h"
 #endif

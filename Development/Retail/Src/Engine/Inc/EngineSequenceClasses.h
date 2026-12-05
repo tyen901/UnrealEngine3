@@ -2668,23 +2668,25 @@ public:
 	}
 };
 
-class USeqAct_PlayCameraAnim : public USequenceAction
+class USeqAct_PlayCameraAnim : public USeqAct_Latent
 {
 public:
     //## BEGIN PROPS SeqAct_PlayCameraAnim
     class UCameraAnim* CameraAnim;
     BITFIELD bLoop:1;
     BITFIELD bRandomStartTime:1;
+    BITFIELD bStopped:1;
     FLOAT BlendInTime;
     FLOAT BlendOutTime;
     FLOAT Rate;
     FLOAT IntensityScale;
-    BYTE PlaySpace;
-    class AActor* UserDefinedSpaceActor;
+    FLOAT AnimTimeRemaining;
     //## END PROPS SeqAct_PlayCameraAnim
 
-    DECLARE_CLASS(USeqAct_PlayCameraAnim,USequenceAction,0,Engine)
-	void Activated();
+    DECLARE_CLASS(USeqAct_PlayCameraAnim,USeqAct_Latent,0,Engine)
+    virtual void Activated() override;
+    virtual UBOOL UpdateOp(FLOAT DeltaTime) override;
+    virtual void DeActivated() override;
 };
 
 class USeqAct_PlayFaceFXAnim : public USequenceAction
@@ -5551,7 +5553,7 @@ VERIFY_CLASS_OFFSET_NODIE(USeqAct_ParticleEventGenerator,SeqAct_ParticleEventGen
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_ParticleEventGenerator,SeqAct_ParticleEventGenerator,EventNormal)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_ParticleEventGenerator)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayCameraAnim,SeqAct_PlayCameraAnim,CameraAnim)
-VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayCameraAnim,SeqAct_PlayCameraAnim,UserDefinedSpaceActor)
+VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayCameraAnim,SeqAct_PlayCameraAnim,AnimTimeRemaining)
 VERIFY_CLASS_SIZE_NODIE(USeqAct_PlayCameraAnim)
 VERIFY_CLASS_OFFSET_NODIE(USeqAct_PlayFaceFXAnim,SeqAct_PlayFaceFXAnim,FaceFXAnimSetRef)
 #if !UE3_RETAIL_NATIVE_LOOKUP

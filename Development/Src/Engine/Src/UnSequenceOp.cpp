@@ -18,6 +18,7 @@ static_assert(sizeof(USeqAct_PlayFaceFXAnim) == 0xf8);
 #include "UnCoreNative.h"
 #include "UnSequenceQueries.inl"
 #include "UnSequenceEditing.inl"
+#include "UnPrefabSequenceLinks.inl"
 
 IMPLEMENT_CLASS(USequenceOp);
 

@@ -1,3 +1,93 @@
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+#include "ResourceIDs.h"
+#include "LevelViewportToolBar.h"
+
+void WxLevelViewportToolBar::UpdateToolBarButtonEnabledStates()
+{
+	static constexpr int ViewportTypeTools[] = {IDM_PERSPECTIVE, IDM_TOP, IDM_FRONT, IDM_SIDE};
+	for (int Tool : ViewportTypeTools)
+	{
+		ToggleTool(Tool, false);
+	}
+
+	switch (ViewportClient->ViewportType)
+	{
+	case LVT_Perspective: ToggleTool(IDM_PERSPECTIVE, true); break;
+	case LVT_OrthoXY: ToggleTool(IDM_TOP, true); break;
+	case LVT_OrthoYZ: ToggleTool(IDM_FRONT, true); break;
+	case LVT_OrthoXZ: ToggleTool(IDM_SIDE, true); break;
+	default: break;
+	}
+
+	const bool bPerspective = ViewportClient->ViewportType == LVT_Perspective;
+	EnableTool(IDM_LevelStreamingVolumePreVis, bPerspective);
+	EnableTool(IDM_PostProcessVolumePreVis, bPerspective);
+	EnableTool(IDM_MakeOcclusionParent, bPerspective);
+	EnableTool(IDM_MOVEUNLIT, bPerspective);
+	if (bPerspective)
+	{
+		ToggleTool(IDM_LevelStreamingVolumePreVis, ViewportClient->bLevelStreamingVolumePrevis == TRUE);
+		ToggleTool(IDM_PostProcessVolumePreVis, ViewportClient->bPostProcessVolumePrevis == TRUE);
+		ToggleTool(IDM_MakeOcclusionParent, ViewportClient->ViewState->IsViewParent());
+	}
+	ToggleTool(IDM_MOVEUNLIT, bPerspective && ViewportClient->bMoveUnlit);
+}
+
+namespace
+{
+struct FViewportModeTool
+{
+	const EShowFlags* Flags;
+	int Tool;
+};
+
+const FViewportModeTool ViewportModeTools[] =
+{
+	{&SHOW_ViewMode_BrushWireframe, IDM_BRUSHWIREFRAME},
+	{&SHOW_ViewMode_Wireframe, IDM_WIREFRAME},
+	{&SHOW_ViewMode_Unlit, IDM_UNLIT},
+	{&SHOW_ViewMode_Lit, IDM_LIT},
+	{&SHOW_ViewMode_LightingOnly, IDM_LIGHTINGONLY},
+	{&SHOW_ViewMode_LightComplexity, IDM_LIGHTCOMPLEXITY},
+	{&SHOW_ViewMode_TextureDensity, IDM_TEXTUREDENSITY},
+	{&SHOW_ViewMode_ShaderComplexity, IDM_SHADERCOMPLEXITY},
+	{NULL, IDM_LIGHTMAPDENSITY},
+};
+}
+
+void WxLevelViewportToolBar::SetViewModeUI(INT ViewModeID)
+{
+	for (const FViewportModeTool& Mode : ViewportModeTools)
+	{
+		ToggleTool(Mode.Tool, false);
+	}
+	if (ViewModeID >= 0 && ViewModeID < ARRAY_COUNT(ViewportModeTools))
+	{
+		ToggleTool(ViewportModeTools[ViewModeID].Tool, true);
+	}
+}
+
+void WxLevelViewportToolBar::UpdateUI()
+{
+	ToggleTool(IDM_REALTIME, ViewportClient->IsRealtime() == TRUE);
+	ToggleTool(IDM_VIEWPORT_SHOW_GAMEVIEW, GetInGameViewMode() == TRUE);
+	UpdateToolBarButtonEnabledStates();
+
+	const EShowFlags Flags = ViewportClient->ShowFlags & SHOW_ViewMode_Mask;
+	INT ViewModeID = INDEX_NONE;
+	for (INT Index = 0; Index < ARRAY_COUNT(ViewportModeTools); ++Index)
+	{
+		if (ViewportModeTools[Index].Flags && Flags == *ViewportModeTools[Index].Flags)
+		{
+			ViewModeID = Index;
+			break;
+		}
+	}
+	SetViewModeUI(ViewModeID);
+}
+
+#else
 /*=============================================================================
 	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
@@ -2201,3 +2291,5 @@ WxShowFlagsDialog::~WxShowFlagsDialog( )
 {
 	ShowFlagsCheckBoxes.Empty();
 }
+
+#endif

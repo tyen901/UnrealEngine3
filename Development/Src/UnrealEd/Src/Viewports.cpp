@@ -1,3 +1,56 @@
+#if UE3_RETAIL_TD
+#include "RetailEditorFrame.h"
+
+void FViewportConfig_Data::Save()
+{
+	for (INT Index = 0; Index < GetViewportCount(); ++Index)
+	{
+		FVCD_Viewport& View = AccessViewport(Index);
+		if (View.bEnabled)
+		{
+			View.ViewportType = View.ViewportWindow->ViewportType;
+			const EShowFlags& Flags = View.ViewportWindow->bInGameViewMode
+				? View.ViewportWindow->LastShowFlags : View.ViewportWindow->ShowFlags;
+			appMemcpy(&View.ShowFlags, &Flags, sizeof(View.ShowFlags));
+		}
+	}
+}
+
+void FViewportConfig_Data::SaveToINI()
+{
+	static_assert(sizeof(EShowFlags) == sizeof(QWORD));
+
+	const TCHAR* Section = TEXT("ViewportConfig");
+	Save();
+	GConfig->EmptySection(Section, GEditorIni);
+	GConfig->SetInt(Section, TEXT("Template"), Template, GEditorIni);
+
+	if (MaximizedViewport < 0)
+	{
+		for (INT Index = 0; Index < SplitterWindows.Num(); ++Index)
+		{
+			const FString Key = FString::Printf(TEXT("Splitter%d"), Index);
+			GConfig->SetInt(Section, *Key, SplitterWindows(Index)->GetSashPosition(), GEditorIni);
+		}
+	}
+
+	for (INT Index = 0; Index < ARRAY_COUNT(Viewports); ++Index)
+	{
+		const FVCD_Viewport& View = Viewports[Index];
+		const FString Key = FString::Printf(TEXT("Viewport%d"), Index);
+		GConfig->SetBool(Section, *(Key + TEXT("_Enabled")), View.bEnabled, GEditorIni);
+		if (View.bEnabled)
+		{
+			const QWORD Mask = View.ShowFlags;
+			GConfig->SetInt(Section, *(Key + TEXT("_ViewportType")), View.ViewportType, GEditorIni);
+			GConfig->SetInt(Section, *(Key + TEXT("_ShowFlagsLower")), static_cast<INT>(Mask), GEditorIni);
+			GConfig->SetInt(Section, *(Key + TEXT("_ShowFlagsUpper")), static_cast<INT>(Mask >> 32), GEditorIni);
+			GConfig->SetFloat(Section, *(Key + TEXT("_CameraSpeed")), View.ViewportWindow->CameraSpeed, GEditorIni);
+		}
+	}
+}
+
+#else
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
@@ -1853,3 +1906,5 @@ void WxPIEContainerWindow::Send( ECallbackEventType InType )
 		Destroy();
 	}
 }
+
+#endif
