@@ -126,20 +126,6 @@ namespace UnrealBuildTool
             // Compile and link with PN-AEN library
             GlobalCPPEnvironment.SystemIncludePaths.Add("../External/nvtesslib/inc");
 
-			// Compile and link with lzo.
-			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/lzopro/include");
-			FinalLinkEnvironment.LibraryPaths.Add("../External/lzopro/lib");
-			if( Platform == UnrealTargetPlatform.Win64 )
- 			{
-				// @todo win64: Enable LZOPro once we have 64-bit support
- 				FinalLinkEnvironment.AdditionalLibraries.Add( "lzopro_64.lib" );
- 			}
-			else
- 			{
-				if (!(Game is UE3BuildUnrealEd))
-					FinalLinkEnvironment.AdditionalLibraries.Add( "lzopro.lib" );
- 			}
-
 			// Compile and link with zlib.
 			GlobalCPPEnvironment.SystemIncludePaths.Add("../External/zlib/inc");
 			FinalLinkEnvironment.LibraryPaths.Add("../External/zlib/Lib");
