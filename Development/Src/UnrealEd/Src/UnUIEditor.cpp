@@ -7,6 +7,7 @@
 #include "ScopedTransaction.h"
 #include "UITabControl.h"
 #include "UIObject.h"
+#include "UIKismetWindow.h"
 #include "UIScene.h"
 #include "UnLinkedObjDrawUtils.h"
 
@@ -36,7 +37,8 @@ enum
 {
 	ID_UIEDITOR_WIDGETS = wxID_HIGHEST + 1,
 	ID_UIEDITOR_PLACE_WIDGET,
-	ID_UIEDITOR_DELETE_WIDGET
+	ID_UIEDITOR_DELETE_WIDGET,
+	ID_UIEDITOR_OPEN_KISMET = 0x48ee
 };
 }
 
@@ -59,6 +61,7 @@ private:
 	void OnSelectWidget(wxTreeEvent& Event);
 	void OnPlaceWidget(wxCommandEvent& Event);
 	void OnDeleteWidget(wxCommandEvent& Event);
+	void OnOpenKismet(wxCommandEvent& Event);
 	void OnClose(wxCloseEvent& Event);
 	void SelectWidgetAt(INT X, INT Y);
 	wxTreeItemId FindWidgetItem(const wxTreeItemId& Node, const UUIScreenObject* Widget) const;
@@ -69,6 +72,7 @@ private:
 	WxPropertyWindow* PropertyWindow;
 	wxTreeCtrl* Widgets;
 	UUIScreenObject* Selected;
+	UE3::RetailUnrealEd::FUIKismetWindows KismetWindows;
 	DECLARE_EVENT_TABLE()
 };
 
@@ -76,6 +80,7 @@ BEGIN_EVENT_TABLE(WxUIEditor, wxFrame)
 	EVT_TREE_SEL_CHANGED(ID_UIEDITOR_WIDGETS, WxUIEditor::OnSelectWidget)
 	EVT_MENU(ID_UIEDITOR_PLACE_WIDGET, WxUIEditor::OnPlaceWidget)
 	EVT_MENU(ID_UIEDITOR_DELETE_WIDGET, WxUIEditor::OnDeleteWidget)
+	EVT_MENU(ID_UIEDITOR_OPEN_KISMET, WxUIEditor::OnOpenKismet)
 	EVT_CLOSE(WxUIEditor::OnClose)
 END_EVENT_TABLE()
 
@@ -111,6 +116,7 @@ WxUIEditor::WxUIEditor(UEditorUISceneClient& InClient)
 	wxMenu* SceneMenu = new wxMenu;
 	SceneMenu->Append(ID_UIEDITOR_PLACE_WIDGET, *LocalizeUnrealEd(TEXT("UIEditor_MenuItem_PlaceWidget")));
 	SceneMenu->Append(ID_UIEDITOR_DELETE_WIDGET, *LocalizeUnrealEd(TEXT("UIEditor_MenuItem_DeleteSelectedWidgets")));
+	SceneMenu->Append(ID_UIEDITOR_OPEN_KISMET, *LocalizeUnrealEd(TEXT("UIEditor_MenuItem_KismetEditor")));
 	wxMenuBar* MenuBar = new wxMenuBar;
 	MenuBar->Append(SceneMenu, *LocalizeUnrealEd(TEXT("UIEditor_Scene")));
 	SetMenuBar(MenuBar);
@@ -139,6 +145,7 @@ UBOOL WxUIEditor::OpenViewport()
 
 void WxUIEditor::CloseViewport()
 {
+	KismetWindows.CloseAll();
 	if (Client)
 	{
 		PropertyWindow->SetObject(NULL, FALSE, FALSE, FALSE, FALSE);
@@ -181,6 +188,7 @@ void WxUIEditor::RefreshWidgets()
 	Widgets->Expand(Root);
 	Widgets->SelectItem(Root);
 	Widgets->Thaw();
+	KismetWindows.RefreshHierarchy();
 }
 
 wxTreeItemId WxUIEditor::FindWidgetItem(const wxTreeItemId& Node, const UUIScreenObject* Widget) const
@@ -273,8 +281,17 @@ void WxUIEditor::OnDeleteWidget(wxCommandEvent&)
 		Transaction.Cancel();
 		return;
 	}
+	KismetWindows.CloseForWidget(*Widget);
 	Client->Scene->MarkPackageDirty();
 	RefreshWidgets();
+}
+
+void WxUIEditor::OnOpenKismet(wxCommandEvent&)
+{
+	if (Client)
+	{
+		KismetWindows.Open(*this, Selected ? *Selected : *Client->Scene);
+	}
 }
 
 void WxUIEditor::SelectWidgetAt(INT X, INT Y)

@@ -186,7 +186,6 @@ UBOOL UUISkin::AddCursorResource(FName CursorName, const FUIMouseCursor& Cursor)
 	return TRUE;
 }
 
-#if WITH_EDITOR
 UBOOL UUISkin::RemoveCursorResource(FName CursorName)
 {
 	if (!CursorMap.Find(CursorName))
@@ -206,7 +205,6 @@ UBOOL UUISkin::RenameCursorResource(FName OldName, FName NewName)
 	CursorMap.Set(NewName, Cursor);
 	return TRUE;
 }
-#endif
 
 void UUISkin::GetAvailableStyles(TArray<UUIStyle*>& OutStyles, UBOOL bIncludeInheritedStyles) const
 {
