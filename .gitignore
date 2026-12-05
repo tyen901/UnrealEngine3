@@ -1,6 +1,7 @@
 /out/
 /Development/Intermediate/
 /Binaries/Win32/UnrealEd.*
+!/Binaries/Win32/UnrealEd.exe.config
 /Binaries/Win32/UE3ShaderCompileWorker.exe
 /Binaries/Win32/UE3ShaderCompileWorker.pdb
 /Binaries/Win32/AgentInterface.*
@@ -13,3 +14,5 @@
 /UnrealEdGame/Config/UnrealEd*.ini
 /UnrealEdGame/Script/
 /UnrealEdGame/ScriptFinalRelease/
+/UnrealEdGame/CookedPC/
+/Engine/Shaders/WorkingDirectory/UnrealEd/

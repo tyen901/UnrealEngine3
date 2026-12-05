@@ -15,6 +15,15 @@ Setup fetches the pinned dependencies. The build produces
 `Binaries/Win32/UnrealEd.exe` and its shader worker. For build-only checks, stop
 there; building does not launch the editor.
 
+Compile the editor's UnrealScript packages before the first launch:
+
+```cmd
+pushd Binaries\Win32
+UnrealEd.exe make -unattended -nopause
+UnrealEd.exe editor
+popd
+```
+
 A list of useful references that people may need.
 
 ## Variables
