@@ -469,18 +469,7 @@ class USoundClassFactory : public UFactory
 	UObject* FactoryCreateNew( UClass* InClass, UObject* InParent, FName InName, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn );
 };
 
-class UFonixFactory : public UFactory
-{
-	DECLARE_CLASS_INTRINSIC( UFonixFactory, UFactory, 0, UnrealEd )
-	UFonixFactory( void );
-	void StaticConstructor( void );
-	/**
-	 * Initializes property values for intrinsic classes.  It is called immediately after the class default object
-	 * is initialized against its archetype, but before any objects of this class are created.
-	 */
-	void InitializeIntrinsicPropertyValues( void );
-	UObject* FactoryCreateNew( UClass* InClass, UObject* InParent, FName InName, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn );
-};
+#include "UnEdFonixFactory.h"
 
 class ULensFlareFactoryNew : public UFactory
 {

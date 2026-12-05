@@ -2962,39 +2962,6 @@ UObject* USoundClassFactory::FactoryCreateNew( UClass* InClass, UObject* InParen
 
 IMPLEMENT_CLASS( USoundClassFactory );
 
-/*-----------------------------------------------------------------------------
-	UFonixFactory.
------------------------------------------------------------------------------*/
-
-void UFonixFactory::StaticConstructor( void )
-{
-	new( GetClass()->HideCategories ) FName( NAME_Object );
-}
-
-UFonixFactory::UFonixFactory( void )
-{
-}
-
-/**
-* Initializes property values for intrinsic classes.  It is called immediately after the class default object
-* is initialized against its archetype, but before any objects of this class are created.
-*/
-void UFonixFactory::InitializeIntrinsicPropertyValues( void )
-{
-	SupportedClass = USpeechRecognition::StaticClass();
-	Description = SupportedClass->GetName();
-	bCreateNew = TRUE;
-	bEditAfterNew = TRUE;
-}
-
-UObject* UFonixFactory::FactoryCreateNew( UClass* InClass, UObject* InParent, FName InName, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn )
-{
-	USpeechRecognition* Recognizer = ConstructObject<USpeechRecognition>( USpeechRecognition::StaticClass(), InParent, InName, Flags );
-	return( Recognizer );
-}
-
-IMPLEMENT_CLASS( UFonixFactory );
-
 /*------------------------------------------------------------------------------
 	ULensFlareFactoryNew.
 ------------------------------------------------------------------------------*/

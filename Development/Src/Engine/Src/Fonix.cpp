@@ -799,4 +799,18 @@ FString USpeechRecognition::GetStringFromWordId( DWORD WordId )
 
 IMPLEMENT_CLASS( USpeechRecognition );
 
-// end
+#if UE3_RETAIL_TD
+static_assert(sizeof(FRecognisableWord) == 0x1c);
+static_assert(sizeof(FRecogVocabulary) == 0x48);
+static_assert(sizeof(FRecogUserData) == 0x10);
+static_assert(sizeof(USpeechRecognition) == 0xc4);
+static_assert(offsetof(USpeechRecognition, Language) == 0x3c);
+static_assert(offsetof(USpeechRecognition, Vocabularies) == 0x4c);
+static_assert(offsetof(USpeechRecognition, InstanceData) == 0x7c);
+static_assert(offsetof(USpeechRecognition, FnxVoiceData) == 0xc0);
+
+namespace UE3::RetailEngine
+{
+	UClass* StaticClassSpeechRecognition() { return USpeechRecognition::StaticClass(); }
+}
+#endif

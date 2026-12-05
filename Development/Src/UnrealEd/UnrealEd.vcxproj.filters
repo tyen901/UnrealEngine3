@@ -561,6 +561,9 @@
     <ClCompile Include="Src\UnEdBrushFactories.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\UnEdFonixFactory.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\UnEdFact.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -1194,6 +1197,9 @@
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\UnEdBrushFactories.h">
+      <Filter>Inc</Filter>
+    </ClInclude>
+    <ClInclude Include="Inc\UnEdFonixFactory.h">
       <Filter>Inc</Filter>
     </ClInclude>
     <ClInclude Include="Inc\UnEdTextureFactories.h">
