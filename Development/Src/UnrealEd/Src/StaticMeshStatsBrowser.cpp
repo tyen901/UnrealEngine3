@@ -7,8 +7,6 @@
 #include "RetailUnrealEdEngine.h"
 #include "RetailEditorResourceIds.h"
 #include "Docking.h"
-#include "EngineSpeedTreeClasses.h"
-#include "UnLightMap.h"
 
 namespace
 {

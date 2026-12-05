@@ -1,6 +1,5 @@
-#include "EnginePrivate.h"
+#include "Editor.h"
 #include "RetailEditorOptions.h"
-#include "RetailEditorFrame.h"
 #include "RetailUnrealEdEngine.h"
 
 IMPLEMENT_CLASS(UCascadeOptions);
