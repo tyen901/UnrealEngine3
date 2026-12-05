@@ -1463,12 +1463,11 @@ struct FSceneInputModifiers
 	UBOOL bCtrl;
 	UBOOL bShift;
 
-	explicit FSceneInputModifiers(const UUIScene& Scene)
+	FSceneInputModifiers(UUIScene& Scene, INT ControllerId)
 	{
-		FViewport* Viewport = Scene.SceneClient ? Scene.SceneClient->RenderViewport : NULL;
-		bShift = Viewport && IsShiftDown(Viewport);
-		bCtrl = Viewport && IsCtrlDown(Viewport);
-		bAlt = Viewport && IsAltDown(Viewport);
+		bShift = Scene.IsHoldingShift(ControllerId);
+		bCtrl = Scene.IsHoldingCtrl(ControllerId);
+		bAlt = Scene.IsHoldingAlt(ControllerId);
 	}
 };
 
@@ -1503,7 +1502,7 @@ UBOOL UUIScene::InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT A
 	UBOOL bHandled = FALSE;
 	if (const FInputEventSubscription* Subscription = FindInputEventSubscription(Key, PlayerIndex))
 	{
-		const FSceneInputModifiers Modifiers(*this);
+		const FSceneInputModifiers Modifiers(*this, ControllerId);
 		const FInputEventParameters Params(PlayerIndex, ControllerId, Key, Event,
 			Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift, AmountDepressed);
 		bHandled = DispatchInputSubscriptions(*Subscription, Params);
@@ -1512,7 +1511,7 @@ UBOOL UUIScene::InputKey(INT ControllerId, FName Key, EInputEvent Event, FLOAT A
 
 	if (!bHandled && __OnRawInputKey__Delegate.IsCallable(this))
 	{
-		const FSceneInputModifiers Modifiers(*this);
+		const FSceneInputModifiers Modifiers(*this, ControllerId);
 		FSceneRawInputParameters Params = {
 			FInputEventParameters(PlayerIndex, ControllerId, Key, Event,
 				Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift, AmountDepressed),
@@ -1541,7 +1540,7 @@ UBOOL UUIScene::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaT
 
 	if (const FInputEventSubscription* Subscription = FindInputEventSubscription(Key, PlayerIndex))
 	{
-		const FSceneInputModifiers Modifiers(*this);
+		const FSceneInputModifiers Modifiers(*this, ControllerId);
 		const FInputEventParameters Params(PlayerIndex, ControllerId, Key, Delta, DeltaTime,
 			Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift);
 		if (DispatchInputSubscriptions(*Subscription, Params))
@@ -1553,7 +1552,7 @@ UBOOL UUIScene::InputAxis(INT ControllerId, FName Key, FLOAT Delta, FLOAT DeltaT
 	UBOOL bHandled = bCursorConsumesAxis;
 	if (!bHandled && __OnRawInputAxis__Delegate.IsCallable(this))
 	{
-		const FSceneInputModifiers Modifiers(*this);
+		const FSceneInputModifiers Modifiers(*this, ControllerId);
 		FSceneRawInputParameters Params = {
 			FInputEventParameters(PlayerIndex, ControllerId, Key, Delta, DeltaTime,
 				Modifiers.bAlt, Modifiers.bCtrl, Modifiers.bShift),

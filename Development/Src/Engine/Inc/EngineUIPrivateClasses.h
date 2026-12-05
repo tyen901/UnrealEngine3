@@ -2528,12 +2528,14 @@ public:
 	 */
 	UBOOL ShouldSimulateDoubleClick() const;
 
+#if !UE3_RETAIL_TD
 	/**
-	 * Determines whether the any active scenes process axis input.
+	 * Determines whether any active scenes process axis input.
 	 *
 	 * @param	bProcessAxisInput	receives the flags for whether axis input is needed for each player.
 	 */
 	virtual void CheckAxisInputSupport( UBOOL* bProcessAxisInput[UCONST_MAX_SUPPORTED_GAMEPADS] ) const;
+#endif
 
 	/**
 	 * Called once a frame to update the UI's state.
