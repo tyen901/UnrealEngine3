@@ -287,6 +287,170 @@ UClass* StaticClassUIAction_GetValue()
 }
 }
 
+class UUIAction_GetLoggedInPlayerCount : public UUIAction
+{
+public:
+	INT TotalLoggedIn;
+	INT NumOnlineEnabled;
+	INT NumLocalOnly;
+	INT MaxPlayers;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetLoggedInPlayerCount, UUIAction, 0, Engine)
+};
+
+class UUIAction_GetNATType : public UUIAction
+{
+public:
+	BITFIELD bAlwaysOpen : 1;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetNATType, UUIAction, CLASS_Config, Engine)
+	static const TCHAR* StaticConfigName() { return TEXT("UI"); }
+};
+
+class UUIAction_GetPrivilegeLevel : public UUIAction
+{
+public:
+	INT PlayerId;
+	BYTE PrivMode;
+
+	void Activated() override;
+
+	DECLARE_CLASS(UUIAction_GetPrivilegeLevel, UUIAction, 0, Engine)
+};
+
+class UUIAction_ShowKeyboardUI : public UUIAction
+{
+public:
+	FStringNoInit TitleText;
+	FStringNoInit DefaultText;
+	FStringNoInit DescriptionText;
+	BITFIELD bShouldValidate : 1;
+	BITFIELD bIsPassword : 1;
+	BITFIELD bIsDone : 1;
+	FStringNoInit StringReturnValue;
+	FStringNoInit TempStringReturnValue;
+
+	void Activated() override;
+	UBOOL UpdateOp(FLOAT DeltaTime) override;
+	void DeActivated() override;
+
+	DECLARE_CLASS(UUIAction_ShowKeyboardUI, UUIAction, 0, Engine)
+};
+
+class UUIAction_ShowLoginUI : public UUIAction
+{
+public:
+	BITFIELD bIsDone : 1;
+	BITFIELD bShowOnlineOnly : 1;
+
+	void Activated() override;
+	UBOOL UpdateOp(FLOAT DeltaTime) override;
+
+	DECLARE_CLASS(UUIAction_ShowLoginUI, UUIAction, 0, Engine)
+};
+
+IMPLEMENT_CLASS(UUIAction_GetLoggedInPlayerCount);
+IMPLEMENT_CLASS(UUIAction_GetNATType);
+IMPLEMENT_CLASS(UUIAction_GetPrivilegeLevel);
+IMPLEMENT_CLASS(UUIAction_ShowKeyboardUI);
+IMPLEMENT_CLASS(UUIAction_ShowLoginUI);
+
+static_assert(sizeof(UUIAction_GetLoggedInPlayerCount) == 0xf4);
+static_assert(offsetof(UUIAction_GetLoggedInPlayerCount, MaxPlayers) == 0xf0);
+static_assert(sizeof(UUIAction_GetNATType) == 0xe8);
+static_assert(sizeof(UUIAction_GetPrivilegeLevel) == 0xec);
+static_assert(offsetof(UUIAction_GetPrivilegeLevel, PlayerId) == 0xe4);
+static_assert(sizeof(UUIAction_ShowKeyboardUI) == 0x124);
+static_assert(offsetof(UUIAction_ShowKeyboardUI, StringReturnValue) == 0x10c);
+static_assert(offsetof(UUIAction_ShowKeyboardUI, TempStringReturnValue) == 0x118);
+static_assert(sizeof(UUIAction_ShowLoginUI) == 0xe8);
+
+void UUIAction_GetLoggedInPlayerCount::Activated()
+{
+	ProcessEvent(FindFunctionChecked(ENGINE_GetLoginStatus), NULL);
+	Super::Activated();
+}
+
+void UUIAction_GetNATType::Activated()
+{
+	INT OutputIndex = NAT_Unknown;
+	if (bAlwaysOpen)
+	{
+		OutputIndex = NAT_Open;
+	}
+	else
+	{
+		struct
+		{
+			BYTE OutNATType;
+			UBOOL ReturnValue;
+		} Parms{NAT_Unknown, FALSE};
+		ProcessEvent(FindFunctionChecked(ENGINE_GetNATType), &Parms);
+		if (Parms.ReturnValue && Parms.OutNATType < NAT_MAX)
+		{
+			OutputIndex = Parms.OutNATType;
+		}
+	}
+	ActivateOutputLink(OutputIndex);
+}
+
+void UUIAction_GetPrivilegeLevel::Activated()
+{
+	struct
+	{
+		INT ControllerId;
+		BYTE ReturnValue;
+	} Parms{UUIInteraction::GetPlayerControllerId(PlayerId), FPL_Disabled};
+	ProcessEvent(FindFunctionChecked(ENGINE_GetPrivilegeLevel), &Parms);
+	ActivateOutputLink(Parms.ReturnValue < FPL_MAX ? Parms.ReturnValue : FPL_Disabled);
+	Super::Activated();
+}
+
+void UUIAction_ShowKeyboardUI::Activated()
+{
+	bIsDone = FALSE;
+	ProcessEvent(FindFunctionChecked(ENGINE_ReadKeyboardInput), NULL);
+	ActivateOutputLink(0);
+}
+
+UBOOL UUIAction_ShowKeyboardUI::UpdateOp(FLOAT DeltaTime)
+{
+	if (bIsDone)
+	{
+		StringReturnValue = static_cast<const FString&>(TempStringReturnValue);
+	}
+	return bIsDone;
+}
+
+void UUIAction_ShowKeyboardUI::DeActivated()
+{
+	ActivateOutputLink(1);
+}
+
+void UUIAction_ShowLoginUI::Activated()
+{
+	bIsDone = FALSE;
+	ProcessEvent(FindFunctionChecked(ENGINE_ShowUI), NULL);
+}
+
+UBOOL UUIAction_ShowLoginUI::UpdateOp(FLOAT DeltaTime)
+{
+	return bIsDone;
+}
+
+namespace UE3::RetailEngine
+{
+UClass* StaticClassUIAction_GetLoggedInPlayerCount() { return UUIAction_GetLoggedInPlayerCount::StaticClass(); }
+UClass* StaticClassUIAction_GetNATType() { return UUIAction_GetNATType::StaticClass(); }
+UClass* StaticClassUIAction_GetPrivilegeLevel() { return UUIAction_GetPrivilegeLevel::StaticClass(); }
+UClass* StaticClassUIAction_ShowKeyboardUI() { return UUIAction_ShowKeyboardUI::StaticClass(); }
+UClass* StaticClassUIAction_ShowLoginUI() { return UUIAction_ShowLoginUI::StaticClass(); }
+}
+
 class UUIAction_ActivateLevelEvent : public UUIAction
 {
 public:
