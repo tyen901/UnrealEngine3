@@ -1732,10 +1732,15 @@ void FSceneRenderTargets::InitBicubicLightMapTexture()
 	RHIUnlockTexture2D(BicubicLightMapTexture,0,FALSE);
 }
 
-void FSceneRenderTargets::InitToneMappingTargets()
+FToneMappingRenderTargets& FToneMappingRenderTargets::Get()
+{
+	return GSceneRenderTargets.GetToneMappingTargets();
+}
+
+void FToneMappingRenderTargets::Init()
 {
 	constexpr EPixelFormat ExposureFormat = PF_A16B16G16R16;
-	auto AllocateTarget = [](FSceneRenderTargetItem& Target, UINT Dimension, const TCHAR* Name)
+	auto AllocateTarget = [](FTarget& Target, UINT Dimension, const TCHAR* Name)
 	{
 		Target.Texture = RHICreateTexture2D(Dimension, Dimension, ExposureFormat, 1, TexCreate_ResolveTargetable, NULL);
 		Target.Surface = RHICreateTargetableSurface(Dimension, Dimension, ExposureFormat, Target.Texture,
@@ -1789,9 +1794,9 @@ void FSceneRenderTargets::InitToneMappingTargets()
 	bResetToneMappingExposure = TRUE;
 }
 
-void FSceneRenderTargets::ReleaseToneMappingTargets()
+void FToneMappingRenderTargets::Release()
 {
-	auto ReleaseTargets = [](FSceneRenderTargetItem* Targets, UINT Count)
+	auto ReleaseTargets = [](FTarget* Targets, UINT Count)
 	{
 		for (UINT Index = 0; Index < Count; ++Index)
 		{
@@ -1833,7 +1838,7 @@ void FSceneRenderTargets::InitDynamicRHI()
 #if UE3_RETAIL_NATIVE_LOOKUP
 		InitBicubicLightMapTexture();
 		if (!GUsingNullRHI)
-			InitToneMappingTargets();
+			ToneMappingTargets.Init();
 #endif
 
 		const DWORD MultiSampleFlag = TargetSurfCreate_Multisample;
@@ -2833,7 +2838,7 @@ void FSceneRenderTargets::ReleaseDynamicRHI()
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	BicubicLightMapTexture.SafeRelease();
-	ReleaseToneMappingTargets();
+	ToneMappingTargets.Release();
 #endif
 
 	PrevPerBoneMotionBlur.ReleaseResources();
@@ -3868,4 +3873,28 @@ UBOOL TestProfileExState(UINT LocalFeatureMask, FLOAT CurrentRealTime)
 	return TRUE;
 }
 
+#endif
+#if UE3_RETAIL_TD
+FSceneView& GetPostProcessSceneView(FViewInfo& RendererView)
+{
+	return RendererView;
+}
+
+namespace PostProcessRendering
+{
+	FIntPoint GetSceneSize() { return FIntPoint(GSceneRenderTargets.GetBufferSizeX(), GSceneRenderTargets.GetBufferSizeY()); }
+	FIntPoint GetFilterSize() { return FIntPoint(GSceneRenderTargets.GetFilterBufferSizeX(), GSceneRenderTargets.GetFilterBufferSizeY()); }
+	UINT GetFilterDownsampleFactor() { return GSceneRenderTargets.GetFilterDownsampleFactor(); }
+	const FTexture2DRHIRef& GetSceneColor() { return GSceneRenderTargets.GetEffectiveSceneColorTexture(); }
+	const FTexture2DRHIRef& GetUITexture() { return GSceneRenderTargets.GetSceneColorUITexture(); }
+	const FTexture2DRHIRef& GetFilterTexture() { return GSceneRenderTargets.GetFilterColorTexture(SRTI_FilterColor0); }
+	void BeginSceneColor() { GSceneRenderTargets.BeginRenderingSceneColor(); }
+	void FinishSceneColor() { GSceneRenderTargets.FinishRenderingSceneColor(); }
+	void BeginLDR() { GSceneRenderTargets.BeginRenderingSceneColorLDR(); }
+	void FinishLDR(const FResolveRect& Rect) { GSceneRenderTargets.FinishRenderingSceneColorLDR(TRUE, Rect); }
+	void BeginUI() { GSceneRenderTargets.BeginRenderingSceneColorUI(); }
+	void FinishUI() { GSceneRenderTargets.FinishRenderingSceneColorUI(); }
+	void BeginFilter() { GSceneRenderTargets.BeginRenderingFilter(SRTI_FilterColor0); }
+	void FinishFilter() { GSceneRenderTargets.FinishRenderingFilter(SRTI_FilterColor0); }
+}
 #endif

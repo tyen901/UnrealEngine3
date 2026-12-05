@@ -11,6 +11,13 @@
 /** Vertex declaration for the light function fullscreen 2D quad. */
 TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
+#if UE3_RETAIL_TD
+void SetFilterBoundShaderState(FGlobalBoundShaderState& State, FShader* VertexShader, FShader* PixelShader)
+{
+	SetGlobalBoundShaderState(State, GFilterVertexDeclaration.VertexDeclarationRHI, VertexShader, PixelShader, sizeof(FFilterVertex));
+}
+#endif
+
 #if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_SHADER_TYPE(,VisualizeTexturePixelShader,TEXT("FilterPixelShader"),TEXT("VisualizeTexturePS"),SF_Pixel,0,0);
 IMPLEMENT_SHADER_TYPE(,FDownsampleScene,TEXT("FilterPixelShader"),TEXT("DownsampleScene"),SF_Pixel,0,0);

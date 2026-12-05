@@ -6,7 +6,7 @@
 #ifndef _INC_SCENEFILTERRENDERING
 #define _INC_SCENEFILTERRENDERING
 
-#define MAX_FILTER_SAMPLES	16
+#include "PostProcessRendering.h"
 
 #include "SceneRenderTargets.h"
 
@@ -288,13 +288,6 @@ private:
 	FShaderParameter SampleOffsetsParameter;
 };
 
-/** The vertex data used to filter a texture. */
-struct FFilterVertex
-{
-	FVector4 Position;
-	FVector2D UV;
-};
-
 /** The filter vertex declaration resource type. */
 class FFilterVertexDeclaration : public FRenderResource
 {
@@ -317,38 +310,6 @@ public:
 		VertexDeclarationRHI.SafeRelease();
 	}
 };
-
-/**
- * Draws a quad with the given vertex positions and UVs in denormalized pixel/texel coordinates.
- * The platform-dependent mapping from pixels to texels is done automatically.
- * Note that the positions are affected by the current viewport.
- * X, Y							Position in screen pixels of the top left corner of the quad
- * SizeX, SizeY					Size in screen pixels of the quad
- * U, V							Position in texels of the top left corner of the quad's UV's
- * SizeU, SizeV					Size in texels of the quad's UV's
- * TargetSizeX, TargetSizeY		Size in screen pixels of the target surface
- * TextureSizeX, TextureSizeY	Size in texels of the source texture
- */
-extern void DrawDenormalizedQuad(
-	FLOAT X,
-	FLOAT Y,
-	FLOAT SizeX,
-	FLOAT SizeY,
-	FLOAT U,
-	FLOAT V,
-	FLOAT SizeU,
-	FLOAT SizeV,
-	UINT TargetSizeX,
-	UINT TargetSizeY,
-	UINT TextureSizeX,
-	UINT TextureSizeY,
-	FLOAT ClipSpaceQuadZ = 0.0f
-	);
-
-#if UE3_RETAIL_NATIVE_LOOKUP
-void SetFilterShaders(FSamplerStateRHIParamRef SamplerStateRHI, FTextureRHIParamRef TextureRHI,
-	const FVector2D* SampleOffsets, const FLinearColor* SampleWeights, UINT NumSamples);
-#endif
 
 #if !UE3_RETAIL_NATIVE_LOOKUP
 /**
@@ -442,16 +403,10 @@ extern void CombineFilterBuffer(
 extern void SetupSceneColorGaussianBlurStep(FVector2D Direction,FLOAT KernelRadius, UBOOL bRenderingToLDR);
 #endif
 
-#if UE3_RETAIL_NATIVE_LOOKUP
-void GaussianBlurFilterBuffer(UINT SizeX, UINT SizeY, FLOAT KernelRadius);
-#endif
 
 extern TGlobalResource<FFilterVertexDeclaration> GFilterVertexDeclaration;
 
-#if UE3_RETAIL_TD
-void BindRetailFourTapGatherVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, UINT Width, UINT Height);
-void BindRetailDOFBlendVertexShader(FGlobalBoundShaderState& State, FShader* PixelShader, const FVector4& ScaleBias);
-#endif
+
 
 
 
