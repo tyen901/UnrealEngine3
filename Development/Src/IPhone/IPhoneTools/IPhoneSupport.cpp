@@ -8,7 +8,7 @@
 #include "..\..\Engine\Classes\PixelFormatEnum.uci"
 
 #include <vcclr.h>
-#include <Mmreg.h>
+#include <mmreg.h>
 
 #undef GetEnvironmentVariable
 

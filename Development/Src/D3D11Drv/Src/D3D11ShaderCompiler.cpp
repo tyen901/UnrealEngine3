@@ -14,7 +14,7 @@
 #endif
 #define D3D_OVERLOADS 1
 #include "D3Dcompiler.h"
-#include <d3d11Shader.h>
+#include <d3d11shader.h>
 #pragma pack(pop)
 
 /**

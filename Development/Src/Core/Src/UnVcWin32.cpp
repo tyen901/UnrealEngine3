@@ -25,8 +25,8 @@
 #include <sys/stat.h>
 
 #include <string.h>
-#include <ShellAPI.h>
-#include <MMSystem.h>
+#include <shellapi.h>
+#include <mmsystem.h>
 
 #include <rpcsal.h>					// from DXSDK
 #include <gameux.h>					// from DXSDK For IGameExplorer
@@ -39,8 +39,8 @@ __CRT_UUID_DECL(IGameExplorer, 0xe7b2fb72, 0xd728, 0x49b3, 0xa5, 0xf2, 0x18, 0xe
 #include <intshcut.h>
 
 // For getting the MAC address
-#include <WinSock.h>
-#include <Iphlpapi.h>
+#include <winsock.h>
+#include <iphlpapi.h>
 
 #include <wincrypt.h>
 #pragma pack(pop)

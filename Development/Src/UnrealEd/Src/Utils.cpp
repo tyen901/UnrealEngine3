@@ -11,7 +11,7 @@
 #if _WINDOWS
 #pragma pack(push,8)
 // Needed for showing balloon messages
-#include <ShellAPI.h>
+#include <shellapi.h>
 #pragma pack(pop)
 #endif
 

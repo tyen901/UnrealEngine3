@@ -12,7 +12,7 @@ UnWTInterface.cpp: Debugger Interface Interface
 #include "UnWTInterface.h"
 
 #include "PreWindowsApi.h"
-#include <ShellApi.h>
+#include <shellapi.h>
 #include "PostWindowsApi.h"
 
 #define UCSIDE

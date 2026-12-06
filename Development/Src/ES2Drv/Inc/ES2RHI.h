@@ -17,7 +17,7 @@
 	#define GL_DEPTH24_STENCIL8_OES			0x88F0
 
 	#include <GL/wglext.h>
-	#include <WinGDI.h>
+	#include <wingdi.h>
 	#define WITH_WGL 1
 #elif IPHONE
 	#include <OpenGLES/ES2/gl.h>

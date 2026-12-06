@@ -71,7 +71,7 @@
 #if _WINDOWS
 // Needed for balloon message handling
 #pragma pack(push,8)
-#include <ShellAPI.h>
+#include <shellapi.h>
 #pragma pack(pop)
 
 extern UBOOL IsDirect3D11Supported(UBOOL& OutSupportsD3D11Features);

@@ -10,7 +10,7 @@
 
 #include <WinLive.h>
 #include <IPTypes.h>
-#include <Iphlpapi.h>
+#include <iphlpapi.h>
 
 /** Global used to determine if Panoram hooks are turned on */
 UBOOL GIsUsingPanorama = FALSE;
