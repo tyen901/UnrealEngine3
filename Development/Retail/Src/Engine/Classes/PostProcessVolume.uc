@@ -24,7 +24,7 @@ struct native CurveInfo
 	var array<Vector2D> ControlPointsB;
 	var array<Vector2D> ControlPointsA;
 
-	cppstruct
+	structcpptext
 	{
 		FCurveInfo();
 	}
@@ -180,7 +180,7 @@ struct native TdPostProcessModifier
 	var() float TdMotionBlurStartPlayerSpeed;
 	var() editinline CurveInfo Curves;
 
-	cppstruct
+	structcpptext
 	{
 		void Apply(const FPostProcessSettings& Base, FPostProcessSettings& Result,
 			const FTdPostProcessModifier* Fallback=NULL, UBOOL bOverrideCurves=FALSE) const;

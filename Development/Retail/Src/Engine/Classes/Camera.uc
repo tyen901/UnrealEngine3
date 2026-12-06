@@ -3,7 +3,7 @@
 class Camera extends Actor
 	notplaceable
 	native(Camera)
-	dependson(EngineBaseTypes, PostProcessVolume);
+	dependson(PostProcessVolume);
 
 struct native TCameraCache
 {

@@ -44,7 +44,7 @@ struct native NetViewer
 	var vector ViewLocation;
 	var vector ViewDir;
 
-	cppstruct
+	structcpptext
 	{
 		FNetViewer(UNetConnection* InConnection, FLOAT DeltaSeconds);
 	}
