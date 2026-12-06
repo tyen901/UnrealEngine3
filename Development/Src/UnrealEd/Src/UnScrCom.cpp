@@ -997,6 +997,14 @@ extern TMap<class UFunction*,INT> FuncEmitCountMap;
 void FScriptCompiler::EmitStackNodeLinkFunction( UFunction* Node, UBOOL ForceFinal, UBOOL Global, UProperty *DelegateProp )
 {
 	UBOOL IsFinal = (Node->FunctionFlags & FUNC_Final) || ForceFinal;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	// Native interface declarations carry Final in retail packages, but an interface
+	// call must still dispatch to the implementing object.
+	if (Node->GetOwnerClass()->HasAnyClassFlags(CLASS_Interface))
+	{
+		IsFinal = FALSE;
+	}
+#endif
 
 	INT *EmitCnt = FuncEmitCountMap.Find(Node);
 	if (EmitCnt == NULL)
@@ -10017,10 +10025,6 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 			// This is a final (prebinding, non-overridable) function or operator.
 			FuncInfo.FunctionFlags |= FUNC_Final;
 			FuncInfo.FunctionExportFlags |= FUNCEXPORT_Final;
-			if (Class->HasAnyClassFlags(CLASS_Interface))
-			{
-				ScriptErrorf(SCEL_Restricted, TEXT("Interface functions cannot be declared 'final'"));
-			}
 		}
 		else if ( Token.Matches(NAME_Server) )
 		{
@@ -10213,6 +10217,14 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 	}
 
 	// Validate flag combinations.
+	if (Class->HasAnyClassFlags(CLASS_Interface) && (FuncInfo.FunctionExportFlags & FUNCEXPORT_Final)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		&& (!(FuncInfo.FunctionFlags & FUNC_Native) || !Class->HasAnyClassFlags(CLASS_Native) || FuncInfo.iNative != 0)
+#endif
+		)
+	{
+		ScriptErrorf(SCEL_Restricted, TEXT("Interface functions cannot be declared 'final'"));
+	}
 	if( FuncInfo.FunctionFlags & FUNC_Native )
 	{
 		if( FuncInfo.iNative && !(FuncInfo.FunctionFlags & FUNC_Final) )

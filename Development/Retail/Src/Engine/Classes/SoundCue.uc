@@ -36,7 +36,7 @@ var() float timeToLive;
 var() int AbsoluteMaxConcurrentPlayCount;
 var native const transient duplicatetransient Map{UAudioComponent*,FLOAT} CurrentPlayInstances;
 
-native final function float GetCueDuration();
+native function float GetCueDuration();
 
 defaultproperties
 {

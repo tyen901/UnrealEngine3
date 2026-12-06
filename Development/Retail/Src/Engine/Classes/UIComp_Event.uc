@@ -6,5 +6,5 @@ var editinline export UISequence EventContainer;
 var transient UIEvent_ProcessInput InputProcessor;
 var array<name> DisabledEventAliases;
 
-native function RegisterInputEvents(UIState InputEventOwner, int PlayerIndex);
-native function UnregisterInputEvents(UIState InputEventOwner, int PlayerIndex);
+native final function RegisterInputEvents(UIState InputEventOwner, int PlayerIndex);
+native final function UnregisterInputEvents(UIState InputEventOwner, int PlayerIndex);

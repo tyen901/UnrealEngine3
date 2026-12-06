@@ -15,7 +15,7 @@ event bool IsWidgetClassSupported(class<UIScreenObject> WidgetClass)
 	return WidgetClass != None;
 }
 
-native function bool IsActiveForPlayer(int PlayerIndex);
+native final function bool IsActiveForPlayer(int PlayerIndex);
 
 event bool ActivateState(UIScreenObject Target, int PlayerIndex)
 {
@@ -35,10 +35,10 @@ event bool IsStateAllowed(UIScreenObject Target, UIState NewState, int PlayerInd
 	return true;
 }
 
-native function GetUIEvents(out array<UIEvent> out_Events, optional class<UIEvent> LimitClass);
-native function bool AddSequenceObject(SequenceObject NewObj, optional bool bRecurse);
-native function RemoveSequenceObject(SequenceObject ObjectToRemove);
-native function RemoveSequenceObjects(const out array<SequenceObject> ObjectsToRemove);
+native final function GetUIEvents(out array<UIEvent> out_Events, optional class<UIEvent> LimitClass);
+native final function bool AddSequenceObject(SequenceObject NewObj, optional bool bRecurse);
+native final function RemoveSequenceObject(SequenceObject ObjectToRemove);
+native final function RemoveSequenceObjects(const out array<SequenceObject> ObjectsToRemove);
 
 defaultproperties
 {

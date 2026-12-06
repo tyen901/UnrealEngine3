@@ -15,24 +15,24 @@ delegate bool AllowEventActivation(
 	bool bActivateImmediately,
 	const out array<int> IndicesToActivate);
 
-native function UIScreenObject GetOwner();
-native function UIScene GetOwnerScene();
+native final function UIScreenObject GetOwner();
+native final function UIScene GetOwnerScene();
 
-native function bool CanBeActivated(
+native final function bool CanBeActivated(
 	int ControllerIndex,
 	UIScreenObject InEventOwner,
 	optional Object InEventActivator,
 	optional bool bActivateImmediately,
 	optional const out array<int> IndicesToActivate);
 
-native function bool ConditionalActivateUIEvent(
+native final function bool ConditionalActivateUIEvent(
 	int ControllerIndex,
 	UIScreenObject InEventOwner,
 	optional Object InEventActivator,
 	optional bool bActivateImmediately,
 	optional const out array<int> IndicesToActivate);
 
-native function bool ActivateUIEvent(
+native final function bool ActivateUIEvent(
 	int ControllerIndex,
 	UIScreenObject InEventOwner,
 	optional Object InEventActivator,
