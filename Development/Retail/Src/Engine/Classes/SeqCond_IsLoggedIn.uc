@@ -14,7 +14,7 @@ event bool CheckLogins()
 	if(OnlineSub != none)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if((PlayerInt != OnlinePlayerInterface(none)))
+		if((PlayerInt != None))
 		{
 			Count = 0;
 			J0x51:

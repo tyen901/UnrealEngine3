@@ -16,7 +16,7 @@ event bool GetNATType(out OnlineSubsystem.ENATType OutNATType)
 	if (OnlineSub != None)
 	{
 		SystemInterface = OnlineSub.SystemInterface;
-		if (SystemInterface != OnlineSystemInterface(None))
+		if (SystemInterface != None)
 		{
 			OutNATType = SystemInterface.GetNATType();
 			Result = true;

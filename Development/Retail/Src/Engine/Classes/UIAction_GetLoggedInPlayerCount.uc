@@ -21,7 +21,7 @@ event GetLoginStatus()
 	if (OnlineSub != None)
 	{
 		PlayerInterface = OnlineSub.PlayerInterface;
-		if (PlayerInterface != OnlinePlayerInterface(None))
+		if (PlayerInterface != None)
 		{
 			for (PlayerIdx = 0; PlayerIdx < MaxPlayers; ++PlayerIdx)
 			{

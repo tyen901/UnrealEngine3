@@ -18,7 +18,7 @@ event JoinOnlineGame(byte ControllerId, OnlineGameSearch.OnlineGameSearchResult 
 		if (OnlineSub != None)
 		{
 			GameInterface = OnlineSub.GameInterface;
-			if (GameInterface != OnlineGameInterface(None))
+			if (GameInterface != None)
 			{
 				CachedWorldInfo = InWorldInfo;
 				PendingGameJoin = GameToJoin;
@@ -44,7 +44,7 @@ function OnJoinGameComplete(bool bWasSuccessful)
 	bIsDone = true;
 	bResult = bWasSuccessful;
 	OnlineSub = class'GameEngine'.static.GetOnlineSubsystem();
-	if ((OnlineSub != None) && (OnlineSub.GameInterface != OnlineGameInterface(None)))
+	if ((OnlineSub != None) && (OnlineSub.GameInterface != None))
 	{
 		if (bWasSuccessful)
 		{
