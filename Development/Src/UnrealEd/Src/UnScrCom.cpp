@@ -1183,10 +1183,11 @@ void FScriptCompiler::EmitChainAddressValue( FNestInfo* Nest )
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 VariableSizeType FScriptCompiler::ContextResultSize(const FToken& Value, const TCHAR* Tag)
 {
+	const INT MaxSize = MAX_VARIABLE_SIZE;
 	const INT Size = Value.GetSize();
-	if (Size > MAX_VARIABLE_SIZE)
+	if (Size < 0 || Size > MaxSize)
 	{
-		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MAX_VARIABLE_SIZE);
+		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxSize);
 	}
 	return static_cast<VariableSizeType>(Size);
 }
