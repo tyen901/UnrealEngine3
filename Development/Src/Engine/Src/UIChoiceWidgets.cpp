@@ -39,10 +39,7 @@ namespace
 template<class Widget>
 TScriptInterface<IUIDataStoreSubscriber> SubscriberOf(Widget& Object)
 {
-	TScriptInterface<IUIDataStoreSubscriber> Interface;
-	Interface.SetObject(&Object);
-	Interface.SetInterface(&Object);
-	return Interface;
+	return TScriptInterface<IUIDataStoreSubscriber>(&Object);
 }
 
 template<class ComponentType>
@@ -50,10 +47,7 @@ void AddStyleComponent(UUIObject& Widget, ComponentType* Component)
 {
 	if (Component)
 	{
-		TScriptInterface<IUIStyleResolver> Resolver;
-		Resolver.SetObject(Component);
-		Resolver.SetInterface(Component);
-		Widget.StyleSubscribers.AddUniqueItem(Resolver);
+		Widget.StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(Component));
 	}
 }
 

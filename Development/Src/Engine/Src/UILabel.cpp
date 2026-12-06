@@ -18,10 +18,7 @@ namespace
 {
 TScriptInterface<IUIDataStoreSubscriber> LabelSubscriber(UUILabel& Label)
 {
-	TScriptInterface<IUIDataStoreSubscriber> Subscriber;
-	Subscriber.SetObject(&Label);
-	Subscriber.SetInterface(&Label);
-	return Subscriber;
+	return TScriptInterface<IUIDataStoreSubscriber>(&Label);
 }
 
 void AddStyleComponent(UUIObject& Owner, UObject* Object, IUIStyleResolver* Interface)

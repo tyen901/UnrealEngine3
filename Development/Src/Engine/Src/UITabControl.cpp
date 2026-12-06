@@ -210,9 +210,7 @@ void UUITabPage::ClearBoundDataStores()
 
 	TArray<UUIDataStore*> Stores;
 	GetBoundDataStores(Stores);
-	TScriptInterface<IUIDataStoreSubscriber> Subscriber;
-	Subscriber.SetObject(this);
-	Subscriber.SetInterface(this);
+	TScriptInterface<IUIDataStoreSubscriber> Subscriber(this);
 	for (INT Index = 0; Index < Stores.Num(); ++Index)
 	{
 		Stores(Index)->eventSubscriberDetached(Subscriber);

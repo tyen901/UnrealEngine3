@@ -14,10 +14,7 @@ namespace
 {
 TScriptInterface<IUIDataStoreSubscriber> ImageSubscriber(UUIImage& Image)
 {
-	TScriptInterface<IUIDataStoreSubscriber> Subscriber;
-	Subscriber.SetObject(&Image);
-	Subscriber.SetInterface(&Image);
-	return Subscriber;
+	return TScriptInterface<IUIDataStoreSubscriber>(&Image);
 }
 }
 
@@ -25,10 +22,7 @@ void UUIImage::InitializeWidgetComponents()
 {
 	if (ImageComponent)
 	{
-		TScriptInterface<IUIStyleResolver> Resolver;
-		Resolver.SetObject(ImageComponent);
-		Resolver.SetInterface(ImageComponent);
-		StyleSubscribers.AddUniqueItem(Resolver);
+		StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(ImageComponent));
 	}
 }
 
