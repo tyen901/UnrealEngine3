@@ -11,6 +11,82 @@
 #include "EngineAIClasses.h"
 #include "EngineUserInterfaceClasses.h"
 
+DECLARE_CYCLE_STAT(TEXT("World Tick Time"),STAT_WorldTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Tick Time"),STAT_TickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Kismet Time"),STAT_KismetTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Async Work Wait"),STAT_AsyncWorkWaitTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Async Physics Time"),STAT_PhysicsTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Update Particle Data"),STAT_ParticleManagerUpdateData,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("GC Sweep Time"),STAT_GCSweepTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("GC Mark Time"),STAT_GCMarkTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Post Tick Component Update"),STAT_PostTickComponentUpdate,STATGROUP_Game);
+
+#if STATS
+namespace
+{
+enum
+{
+	STAT_PostUpdateWorkComponentsTicked = STAT_PawnPhysics + 1,
+#if !UE3_RETAIL_TD
+	STAT_EffectsUpdateTickTime,
+	STAT_EffectsUpdateComponentTickTime,
+	STAT_EffectsUpdateWorkActorsTicked,
+	STAT_EffectsUpdateWorkComponentsTicked,
+#endif
+	STAT_WorldTickStatEnd
+};
+static_assert((DWORD)STAT_WorldTickStatEnd <= (DWORD)STAT_NetFirstStat);
+
+DECLARE_CYCLE_STAT(TEXT("Pre AW Actor Tick"),STAT_PreAsyncTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("During AW Actor Tick"),STAT_DuringAsyncTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Post AW Actor Tick"),STAT_PostAsyncTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Post Update Actor Tick"),STAT_PostUpdateTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Pre AW Comp Tick"),STAT_PreAsyncComponentTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("During AW Comp Tick"),STAT_DuringAsyncComponentTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Post AW Comp Tick"),STAT_PostAsyncComponentTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Post Update Comp Tick"),STAT_PostUpdateComponentTickTime,STATGROUP_Game);
+
+DECLARE_DWORD_COUNTER_STAT(TEXT("Pre AW Actors Ticked"),STAT_PreAsyncActorsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("During AW Actors Ticked"),STAT_DuringAsyncActorsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Post AW Actors Ticked"),STAT_PostAsyncActorsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Post UW Actors Ticked"),STAT_PostUpdateWorkActorsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Pre AW Comps Ticked"),STAT_PreAsyncComponentsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("During AW Comps Ticked"),STAT_DuringAsyncComponentsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Post AW Comps Ticked"),STAT_PostAsyncComponentsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Post UW Comps Ticked"),STAT_PostUpdateWorkComponentsTicked,STATGROUP_Game);
+
+struct FTickGroupStats
+{
+	DWORD ActorTime;
+	DWORD ActorCount;
+	DWORD ComponentTime;
+	DWORD ComponentCount;
+};
+
+static_assert(TG_PreAsyncWork == 0 && TG_DuringAsyncWork == 1 &&
+	TG_PostAsyncWork == 2 && TG_PostUpdateWork == 3);
+
+#if !UE3_RETAIL_TD
+static_assert(TG_EffectsUpdateWork == 4);
+DECLARE_CYCLE_STAT(TEXT("Effects Update Actor Tick"),STAT_EffectsUpdateTickTime,STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Effects Update Comp Tick"),STAT_EffectsUpdateComponentTickTime,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Effects Update Actors Ticked"),STAT_EffectsUpdateWorkActorsTicked,STATGROUP_Game);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Effects Update Comps Ticked"),STAT_EffectsUpdateWorkComponentsTicked,STATGROUP_Game);
+#endif
+
+const FTickGroupStats TickGroupStats[] =
+{
+	{STAT_PreAsyncTickTime, STAT_PreAsyncActorsTicked, STAT_PreAsyncComponentTickTime, STAT_PreAsyncComponentsTicked},
+	{STAT_DuringAsyncTickTime, STAT_DuringAsyncActorsTicked, STAT_DuringAsyncComponentTickTime, STAT_DuringAsyncComponentsTicked},
+	{STAT_PostAsyncTickTime, STAT_PostAsyncActorsTicked, STAT_PostAsyncComponentTickTime, STAT_PostAsyncComponentsTicked},
+	{STAT_PostUpdateTickTime, STAT_PostUpdateWorkActorsTicked, STAT_PostUpdateComponentTickTime, STAT_PostUpdateWorkComponentsTicked},
+#if !UE3_RETAIL_TD
+	{STAT_EffectsUpdateTickTime, STAT_EffectsUpdateWorkActorsTicked, STAT_EffectsUpdateComponentTickTime, STAT_EffectsUpdateWorkComponentsTicked},
+#endif
+};
+}
+#endif
+
 #if !UE3_RETAIL_TD
 //@todo hack: Remove this hackiness after we have played with the decrease tick frequency stuff
 FVector HACK_PlayerLocation;
@@ -491,8 +567,8 @@ void TickActorComponents(AActor* Actor,FLOAT DeltaSeconds,ELevelTick TickType,
 	FDeferredTickList* DeferredList)
 {
 #if STATS
-	const DWORD Counter = (DWORD)STAT_PreAsyncComponentTickTime - GWorld->TickGroup;
-	SCOPE_CYCLE_COUNTER(Counter);
+	const FTickGroupStats& GroupStats = TickGroupStats[GWorld->TickGroup];
+	SCOPE_CYCLE_COUNTER(GroupStats.ComponentTime);
 #endif
 	const UBOOL bShouldTick = ((TickType != LEVELTICK_ViewportsOnly) ||
 		Actor->PlayerControlled());
@@ -517,8 +593,7 @@ void TickActorComponents(AActor* Actor,FLOAT DeltaSeconds,ELevelTick TickType,
 					DeferredList->ConditionalDefer(ActorComp) == FALSE)
 				{
 #if STATS
-					const DWORD Counter2 = (DWORD)STAT_PreAsyncComponentsTicked - GWorld->TickGroup;
-					INC_DWORD_STAT(Counter2);
+					INC_DWORD_STAT(GroupStats.ComponentCount);
 #endif
 					{
 						// Tick the component
@@ -605,8 +680,8 @@ template<typename ITER> void TickActors(UWorld* World,FLOAT DeltaSeconds,
 	ELevelTick TickType,FDeferredTickList& DeferredList)
 {
 #if STATS
-	const DWORD Counter = (DWORD)STAT_PreAsyncTickTime - World->TickGroup;
-	SCOPE_CYCLE_COUNTER(Counter);
+	const FTickGroupStats& GroupStats = TickGroupStats[World->TickGroup];
+	SCOPE_CYCLE_COUNTER(GroupStats.ActorTime);
 #endif
 	World->NewlySpawned.Reset();
 	// Use the specified iterator to iterate through the list of actors
@@ -640,8 +715,7 @@ template<typename ITER> void TickActors(UWorld* World,FLOAT DeltaSeconds,
 			{
 				debugfSlow(NAME_DevTick,TEXT("Ticked actor (%s) in group (%d)"), *Actor->GetName(),(INT)World->TickGroup);
 #if STATS
-				const DWORD Counter2 = (DWORD)STAT_PreAsyncActorsTicked - World->TickGroup;
-				INC_DWORD_STAT(Counter2);
+				INC_DWORD_STAT(GroupStats.ActorCount);
 #endif
 				TickActorComponents(Actor,DeltaSeconds,TickType,&DeferredList);
 			}

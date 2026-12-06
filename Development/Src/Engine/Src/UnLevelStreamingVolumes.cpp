@@ -4,6 +4,9 @@
 
 #include "EnginePrivate.h"
 
+DECLARE_CYCLE_STAT(TEXT("Volume Streaming Tick"),STAT_VolumeStreamingTickTime,STATGROUP_StreamingDetails);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Streaming Volumes"),STAT_VolumeStreamingChecks,STATGROUP_StreamingDetails);
+
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
 #if _WINDOWS && !PLATFORM_64BITS
 static_assert(sizeof(ALevelStreamingVolume) == 0x210);

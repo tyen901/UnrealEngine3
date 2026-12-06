@@ -67,6 +67,7 @@ static_assert(offsetof(UGameEngine, PackagesToFullyLoad) == 0x4a0);
 #endif
 
 DECLARE_STATS_GROUP(TEXT("Game"),STATGROUP_Game);
+DECLARE_CYCLE_STAT(TEXT("Script Time"),STAT_UnrealScriptTime,STATGROUP_Game);
 
 UBOOL GDisallowNetworkTravel = FALSE;
 UNetConnection* GPreLoginConnection = NULL;
