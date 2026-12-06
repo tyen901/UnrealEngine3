@@ -40,8 +40,8 @@ FDynamicRHI* D3D9CreateRHI()
 }
 
 FD3D9DynamicRHI::FD3D9DynamicRHI():
-    AdapterIndex(D3DADAPTER_DEFAULT),
-    DeviceType(D3DDEVTYPE_HAL),
+	AdapterIndex(D3DADAPTER_DEFAULT),
+	DeviceType(DEBUG_SHADERS ? D3DDEVTYPE_REF : D3DDEVTYPE_HAL),
 	bDeviceLost(FALSE),
 	DeviceSizeX(0),
 	DeviceSizeY(0),
@@ -131,31 +131,27 @@ FD3D9DynamicRHI::FD3D9DynamicRHI():
 			);
 	}
 
-	AdapterIndex = D3DADAPTER_DEFAULT;
-	DeviceType = DEBUG_SHADERS ? D3DDEVTYPE_REF : D3DDEVTYPE_HAL;
-	if(SUCCEEDED(Direct3D->GetDeviceCaps(AdapterIndex,DeviceType,&DeviceCaps)))
+	VERIFYD3D9RESULT(Direct3D->GetDeviceCaps(AdapterIndex,DeviceType,&DeviceCaps));
+	if ( (DeviceCaps.PixelShaderVersion & 0xff00) < 0x0300 )
 	{
-		if ( (DeviceCaps.PixelShaderVersion & 0xff00) < 0x0300 )
-		{
 #if UE3_RETAIL_TD
-			GRHIShaderPlatform = SP_PCD3D_SM2;
+		GRHIShaderPlatform = SP_PCD3D_SM2;
 #else
-			appErrorf(
-				NAME_FriendlyError,
-				TEXT("This game requires at least Shader Model 3.0")
-				);
+		appErrorf(
+			NAME_FriendlyError,
+			TEXT("This game requires at least Shader Model 3.0")
+			);
 #endif
-		}
-
-		// Flag each of the vertex element types supported based on cap bits
-		GVertexElementTypeSupport.SetSupported( VET_PackedNormal, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4 ) ? TRUE : FALSE );
-		GVertexElementTypeSupport.SetSupported( VET_UByte4, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4 ) ? TRUE : FALSE );
-		GVertexElementTypeSupport.SetSupported( VET_UByte4N, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4N ) ? TRUE : FALSE );
-		GVertexElementTypeSupport.SetSupported( VET_Short2N, ( DeviceCaps.DeclTypes & D3DDTCAPS_SHORT2N ) ? TRUE : FALSE );
-		GVertexElementTypeSupport.SetSupported( VET_Half2, ( DeviceCaps.DeclTypes & D3DDTCAPS_FLOAT16_2 ) ? TRUE : FALSE );
-
-		GMaxWholeSceneDominantShadowDepthBufferSize = Min<INT>(Min<INT>(DeviceCaps.MaxTextureWidth, DeviceCaps.MaxTextureHeight), 4096);
 	}
+
+	// Flag each of the vertex element types supported based on cap bits
+	GVertexElementTypeSupport.SetSupported( VET_PackedNormal, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4 ) ? TRUE : FALSE );
+	GVertexElementTypeSupport.SetSupported( VET_UByte4, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4 ) ? TRUE : FALSE );
+	GVertexElementTypeSupport.SetSupported( VET_UByte4N, ( DeviceCaps.DeclTypes & D3DDTCAPS_UBYTE4N ) ? TRUE : FALSE );
+	GVertexElementTypeSupport.SetSupported( VET_Short2N, ( DeviceCaps.DeclTypes & D3DDTCAPS_SHORT2N ) ? TRUE : FALSE );
+	GVertexElementTypeSupport.SetSupported( VET_Half2, ( DeviceCaps.DeclTypes & D3DDTCAPS_FLOAT16_2 ) ? TRUE : FALSE );
+
+	GMaxWholeSceneDominantShadowDepthBufferSize = Min<INT>(Min<INT>(DeviceCaps.MaxTextureWidth, DeviceCaps.MaxTextureHeight), 4096);
 
 #if UE3_RETAIL_TD
 	if (ParseParam(appCmdLine(), TEXT("FORCESHADERMODEL2")) || ParseParam(appCmdLine(), TEXT("SM2")))
@@ -390,10 +386,6 @@ void FD3D9DynamicRHI::UpdateD3DDeviceFromViewports()
 			}
 		}
 		
-		// Determine the adapter and device type to use.
-		UINT AdapterIndex = D3DADAPTER_DEFAULT;
-		D3DDEVTYPE DeviceType = DEBUG_SHADERS ? D3DDEVTYPE_REF : D3DDEVTYPE_HAL;
-
 		// Setup the needed device parameters.
 		UINT NewDeviceSizeX = MaxViewportSizeX;
 		UINT NewDeviceSizeY = MaxViewportSizeY;
