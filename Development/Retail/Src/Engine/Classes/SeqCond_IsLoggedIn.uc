@@ -20,7 +20,7 @@ event bool CheckLogins()
 			J0x51:
 			if(Count < NumNeededLoggedIn)
 			{
-				if(int(PlayerInt.GetLoginStatus(byte(Count))) >= int(1))
+				if(PlayerInt.GetLoginStatus(byte(Count)) >= LS_UsingLocalProfile)
 				{
 					LoggedInCount++;
 				}

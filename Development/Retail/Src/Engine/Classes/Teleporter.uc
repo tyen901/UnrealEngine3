@@ -112,7 +112,7 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 	{
 		if(bChangesYaw)
 		{
-			if(int(Incoming.Physics) == int(1))
+			if(Incoming.Physics == PHYS_Walking)
 			{
 				oldRot.Pitch = 0;
 			}

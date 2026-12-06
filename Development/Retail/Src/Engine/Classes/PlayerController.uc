@@ -2173,7 +2173,10 @@ exec function QuickLoad()
 
 delegate bool CanUnpause()
 {
-	return WorldInfo.Pauser == self;
+	local Object ControllerObject;
+
+	ControllerObject = self;
+	return WorldInfo.Pauser == ControllerObject;
 }
 
 function bool SetPause(bool bPause, optional delegate<CanUnpause> CanUnpauseDelegate)
