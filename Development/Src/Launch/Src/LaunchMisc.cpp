@@ -91,12 +91,19 @@ bool WxLaunchApp::OnInit()
 	{
 		// Ensure that the required *.exe.config file is found and warn the user if it is not before exiting
 		// (It would cause a crash later if it were missing)
-		FFilename ConfigFileName =  FString::Printf( TEXT("%s.exe.config"), appExecutableName() );
+		FFilename ConfigFileName = FString(appBaseDir()) * FString::Printf(TEXT("%s.exe.config"), appExecutableName());
 		if ( GFileManager->FileSize( *ConfigFileName ) == INDEX_NONE )
 		{
 			// Warn the user
 			FString ErrorString = FString::Printf( LocalizeSecure( LocalizeError( TEXT("MissingExeConfigFileError"), TEXT("CORE") ), *ConfigFileName ) );
-			appMsgf( AMT_OK, *ErrorString );
+			if (GIsUnattended)
+			{
+				warnf(NAME_Error, TEXT("%s"), *ErrorString);
+			}
+			else
+			{
+				appMsgf(AMT_OK, TEXT("%s"), *ErrorString);
+			}
 
 			return 0;
 		}
