@@ -35,7 +35,7 @@ event bool Build()
 		J0x96:
 		if(J < YSegments)
 		{
-			if(int(Axis) == int(0))
+			if(Axis == AX_Horizontal)
 			{
 				Vertex3f(float((I * XStep) - (X / 2)), float((J * YStep) - (Y / 2)), 0.0000000);
 				Vertex3f(float((I * XStep) - (X / 2)), float(((J + 1) * YStep) - (Y / 2)), 0.0000000);
@@ -44,7 +44,7 @@ event bool Build()
 			}
 			else
 			{
-				if(int(Axis) == int(1))
+				if(Axis == AX_XAxis)
 				{
 					Vertex3f(0.0000000, float((I * XStep) - (X / 2)), float((J * YStep) - (Y / 2)));
 					Vertex3f(0.0000000, float((I * XStep) - (X / 2)), float(((J + 1) * YStep) - (Y / 2)));
