@@ -25,6 +25,8 @@ UnrealEd.exe editor
 popd
 ```
 
+After changing native UnrealScript declarations, run `UnrealEd.exe make -auto -unattended -nopause` to update the generated headers, then rebuild UnrealEd.
+
 `BuildUnrealEd.cmd Debug` builds `Binaries/Win32/UnrealEd-Win32-Debug.exe`.
 `RunUnrealEd.cmd [Debug|Release]` launches the editor.
 
