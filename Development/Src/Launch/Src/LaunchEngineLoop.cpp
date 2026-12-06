@@ -1055,11 +1055,11 @@ void LoadPackageList(const TArray<FString>& PackageNames)
 void LoadAllNativeScriptPackages()
 {
 	TArray<FString> PackageNames;
-
-	// call the shared function to get all native script package names
+#if defined(UE3_RETAIL_TD)
+	UE3::Launch::AppendNativeStartupPackages(PackageNames, GUseSeekFreeLoading, FALSE);
+#else
 	appGetScriptPackageNames(PackageNames, SPT_Native | (!GUseSeekFreeLoading ? SPT_Editor : 0));
-
-	// load them
+#endif
 	LoadPackageList(PackageNames);
 }
 
