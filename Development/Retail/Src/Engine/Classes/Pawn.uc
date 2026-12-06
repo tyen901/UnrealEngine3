@@ -1805,13 +1805,13 @@ simulated function TurnOff()
 	}
 }
 
-simulated function PlayWeaponSwitch(Weapon OldWeapon, Weapon NewWeapon);
-
 state Dying
 {
-	ignores BreathTimer, FellOutOfWorld, PlayWeaponSwitch, PlayNextAnimation, Died,
+	ignores BreathTimer, FellOutOfWorld, Died,
 		HitWall, Falling, PhysicsVolumeChange, HeadVolumeChange, Bump;
 
+	simulated function PlayWeaponSwitch(Weapon OldWeapon, Weapon NewWeapon);
+	simulated function PlayNextAnimation();
 	singular event BaseChange();
 	event Landed(vector HitNormal, Actor FloorActor);
 
@@ -2071,6 +2071,8 @@ simulated function SetActiveWeapon(Weapon NewWeapon)
 		InvManager.SetCurrentWeapon(NewWeapon);
 	}
 }
+
+simulated function PlayWeaponSwitch(Weapon OldWeapon, Weapon NewWeapon);
 
 function bool CheatWalk()
 {
