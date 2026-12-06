@@ -54,7 +54,7 @@ struct FCookPackagesOptions
 	UBOOL bMergeJobs = FALSE;
 	UBOOL bCookMapsOnly = FALSE;
 	UBOOL bDumpBulkData = FALSE;
-	UBOOL bCookUserMod = TRUE;
+	UBOOL bCookUserMod = FALSE;
 	FString UserModName;
 	FString CookedOutputDirectory;
 	FString JobName;
