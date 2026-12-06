@@ -19,6 +19,7 @@ public:
 	FCollectionFields PersistentCollectionData;
 	FCollectionFields RuntimeCollectionData;
 
+	void Serialize(FArchive& Ar) override;
 	virtual void InitializeRuntimeFields();
 	virtual UBOOL RemoveField(FName FieldName);
 	virtual INT FindFieldIndex(FName FieldName, UBOOL bSearchPersistentFields = FALSE) const;

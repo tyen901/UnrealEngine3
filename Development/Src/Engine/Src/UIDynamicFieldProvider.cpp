@@ -11,6 +11,30 @@ static_assert(offsetof(UUIDynamicFieldProvider, RuntimeDataFields) == 0x64);
 static_assert(offsetof(UUIDynamicFieldProvider, PersistentCollectionData) == 0x70);
 static_assert(offsetof(UUIDynamicFieldProvider, RuntimeCollectionData) == 0xac);
 
+void UUIDynamicFieldProvider::Serialize(FArchive& Ar)
+{
+	Super::Serialize(Ar);
+
+	if (Ar.IsLoading() && Ar.Ver() < VER_ADDED_MULTICOLUMN_SUPPORT)
+	{
+		TMap<FName, TLookupMap<FString>> SingleColumnFields;
+		Ar << SingleColumnFields;
+		for (TMap<FName, TLookupMap<FString>>::TConstIterator It(SingleColumnFields); It; ++It)
+		{
+			PersistentCollectionData.FindOrAdd(It.Key()).Set(It.Key(), It.Value().GetUniqueElements());
+		}
+	}
+	else
+	{
+		Ar << PersistentCollectionData;
+	}
+
+	if (!Ar.IsPersistent() || Ar.HasAnyPortFlags(PPF_Duplicate))
+	{
+		Ar << RuntimeCollectionData;
+	}
+}
+
 TArray<FUIProviderScriptFieldValue>& UUIDynamicFieldProvider::GetDataFields(UBOOL bPersistent)
 {
 	return GIsGame && !bPersistent ? RuntimeDataFields : PersistentDataFields;
