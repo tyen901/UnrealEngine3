@@ -1,4 +1,4 @@
-class UIStyle extends UIRoot
+class UIStyle extends UIRoot within UISkin
 	native(UserInterface)
 	localized
 	perobjectconfig;

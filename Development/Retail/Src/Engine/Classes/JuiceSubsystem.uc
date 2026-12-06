@@ -1,7 +1,8 @@
 class JuiceSubsystem extends Subsystem
 	native
 	config(Juice)
-	transient;
+	transient
+	perobjectconfig;
 
 var config string ServerIP;
 var config string BackupServerIP;

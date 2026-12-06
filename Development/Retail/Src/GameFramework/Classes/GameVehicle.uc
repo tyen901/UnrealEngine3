@@ -2,7 +2,8 @@ class GameVehicle extends SVehicle
 	abstract
 	native
 	config(Game)
-	hidecategories(Navigation);
+	hidecategories(Navigation)
+	notplaceable;
 
 defaultproperties
 {

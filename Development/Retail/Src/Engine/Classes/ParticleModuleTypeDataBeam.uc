@@ -15,9 +15,17 @@ enum EBeamMethod
     PEBM_UserSet_EndPoints,
     PEBM_UserSet_EndPoints_Interpolated
 };
+enum EBeamEndPointMethod
+{
+	PEBEPM_Calculated,
+	PEBEPM_Distribution,
+	PEBEPM_Distribution_Constant
+};
+
 var(Beam)					EBeamMethod				BeamMethod;
 
 // Distance is only used if BeamMethod is Distance
+var(Beam)					EBeamEndPointMethod		EndPointMethod;
 var(Beam)					rawdistributionfloat	Distance;
 // Default end-point to use...
 var(Beam)					rawdistributionvector	EndPoint;
@@ -25,13 +33,6 @@ var(Beam)					int						TessellationFactor;
 var(Beam)					rawdistributionfloat	EmitterStrength;
 var(Beam)					rawdistributionfloat	TargetStrength;
 
-enum EBeamEndPointMethod
-{
-	PEBEPM_Calculated,
-	PEBEPM_Distribution,
-	PEBEPM_Distribution_Constant
-};
-var(Beam)					EBeamEndPointMethod		EndPointMethod;
 var(Beam)					rawdistributionvector	EndPointDirection;
 
 // Texture settings

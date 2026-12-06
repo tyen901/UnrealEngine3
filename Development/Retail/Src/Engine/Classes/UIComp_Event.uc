@@ -1,4 +1,4 @@
-class UIComp_Event extends UIComponent
+class UIComp_Event extends UIComponent within UIScreenObject
 	native(UIPrivate);
 
 var array<DefaultEventSpecification> DefaultEvents;

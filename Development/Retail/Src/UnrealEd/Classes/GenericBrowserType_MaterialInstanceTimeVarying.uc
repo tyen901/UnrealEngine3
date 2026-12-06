@@ -3,5 +3,5 @@ class GenericBrowserType_MaterialInstanceTimeVarying extends GenericBrowserType
 
 defaultproperties
 {
-	Description="Material Instances (Time Varying)"
+	Description="Material Instance Time Varying"
 }

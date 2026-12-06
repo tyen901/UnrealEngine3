@@ -2,9 +2,9 @@ class UIString extends UIRoot within UIScreenObject
 	native(UserInterface)
 	transient;
 
-var transient Vector2D StringExtent;
-var transient UICombinedStyleData StringStyleData;
 var native transient array<Pointer> Nodes;
+var transient UICombinedStyleData StringStyleData;
+var transient Vector2D StringExtent;
 
 native final function bool SetValue(string InputString, bool bIgnoreMarkup);
 native final function string GetValue(optional bool bReturnProcessedText);

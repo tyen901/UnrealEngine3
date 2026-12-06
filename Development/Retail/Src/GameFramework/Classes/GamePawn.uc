@@ -2,7 +2,8 @@ class GamePawn extends Pawn
 	abstract
 	native
 	config(Game)
-	hidecategories(Navigation);
+	hidecategories(Navigation)
+	notplaceable;
 
 simulated function GetTargetFrictionCylinder(out float CylinderRadius, out float CylinderHeight)
 {

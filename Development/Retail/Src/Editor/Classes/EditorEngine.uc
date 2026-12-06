@@ -92,7 +92,7 @@ defaultproperties
 	TexPropSphere=StaticMesh'EditorMeshes.TexPropSphere'
 	TexPropPlane=StaticMesh'EditorMeshes.TexPropPlane'
 	TexPropCylinder=StaticMesh'EditorMeshes.TexPropCylinder'
-	DetailMode=None
+	DetailMode=3
 	ConstraintsVtbl=()
 	GridEnabled=true
 	SnapScaleEnabled=true

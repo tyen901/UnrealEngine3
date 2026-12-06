@@ -1,6 +1,6 @@
 class UIComp_ContextMenuListPresenter extends UIComp_ListPresenterCascade
 	native(UIPrivate)
-	editinlinenew
+	noteditinlinenew
 	within UIContextMenu;
 
 defaultproperties

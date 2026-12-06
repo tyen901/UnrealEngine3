@@ -3,5 +3,5 @@ class GenericBrowserType_Material extends GenericBrowserType
 
 defaultproperties
 {
-	Description="Materials"
+	Description="Material"
 }

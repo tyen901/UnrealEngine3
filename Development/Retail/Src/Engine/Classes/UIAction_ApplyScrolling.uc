@@ -1,8 +1,8 @@
 class UIAction_ApplyScrolling extends UIAction;
 
-var() bool bFullPage;
-var() bool bIncreaseScroll;
 var() EUIOrientation ScrollOrientation;
+var() bool bIncreaseScroll;
+var() bool bFullPage;
 
 defaultproperties
 {

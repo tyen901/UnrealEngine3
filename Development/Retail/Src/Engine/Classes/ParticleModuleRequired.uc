@@ -37,7 +37,7 @@ defaultproperties
 	end object
 	bUseMaxDrawCount=true
 	EmitterDuration=1.0000000
-	SpawnRate=(Distribution=Distribution=RequiredDistributionSpawnRate,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(0.0000000,0.0000000,0.0000000,0.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
+	SpawnRate=(Distribution=RequiredDistributionSpawnRate,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(0.0000000,0.0000000,0.0000000,0.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
 	SubImages_Horizontal=1
 	SubImages_Vertical=1
 	MaxDrawCount=500

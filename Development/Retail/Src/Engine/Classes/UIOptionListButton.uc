@@ -1,4 +1,4 @@
-class UIOptionListButton extends UIButton
+class UIOptionListButton extends UIButton within UIOptionListBase
 	native(UIPrivate)
 	notplaceable;
 

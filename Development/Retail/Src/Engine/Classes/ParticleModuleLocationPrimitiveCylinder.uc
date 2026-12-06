@@ -28,10 +28,10 @@ defaultproperties
 	begin object name="DistributionStartLocation"
 	end object
 	RadialVelocity=true
-	StartRadius=(Distribution=Distribution=DistributionStartRadius,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(50.0000000,50.0000000,50.0000000,50.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
-	StartHeight=(Distribution=Distribution=DistributionStartHeight,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(50.0000000,50.0000000,50.0000000,50.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
+	StartRadius=(Distribution=DistributionStartRadius,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(50.0000000,50.0000000,50.0000000,50.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
+	StartHeight=(Distribution=DistributionStartHeight,Type=0,Op=1,LookupTableNumElements=1,LookupTableChunkSize=1,LookupTable=(50.0000000,50.0000000,50.0000000,50.0000000),LookupTableTimeScale=0.0000000,LookupTableStartTime=0.0000000)
 	HeightAxis=PMLPC_HEIGHTAXIS_Z
-	VelocityScale=(Distribution=Distribution=DistributionVelocityScale)
-	StartLocation=(Distribution=Distribution=DistributionStartLocation)
+	VelocityScale=(Distribution=DistributionVelocityScale)
+	StartLocation=(Distribution=DistributionStartLocation)
 	bSupported3DDrawMode=true
 }

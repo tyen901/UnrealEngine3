@@ -1,5 +1,4 @@
 class OnlineProfileSettings extends Object
-	abstract
 	native;
 
 enum EOnlineProfilePropertyOwner

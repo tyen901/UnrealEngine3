@@ -6,14 +6,14 @@ defaultproperties
 {
 	begin object name="NormalOverlayTemplate"
 	end object
-	ListItemOverlay=NormalOverlayTemplate
+	ListItemOverlay(0)=NormalOverlayTemplate
 	begin object name="ActiveOverlayTemplate"
 	end object
-	ListItemOverlay=ActiveOverlayTemplate
+	ListItemOverlay(1)=ActiveOverlayTemplate
 	begin object name="SelectionOverlayTemplate"
 	end object
-	ListItemOverlay=SelectionOverlayTemplate
+	ListItemOverlay(2)=SelectionOverlayTemplate
 	begin object name="HoverOverlayTemplate"
 	end object
-	ListItemOverlay=HoverOverlayTemplate
+	ListItemOverlay(3)=HoverOverlayTemplate
 }

@@ -14,10 +14,10 @@ var(Trail)	bool								RenderTessellation;
 //@todo. Remove these once trails are finialized - END
 
 var(Trail)	bool								Tapered;
+var(Trail)	bool								SpawnByDistance;
 var(Trail)	int									TessellationFactor;
 var(Trail)	rawdistributionfloat				Tension;
 
-var(Trail)	bool								SpawnByDistance;
 var(Trail)	vector								SpawnDistance;
 
 cpptext

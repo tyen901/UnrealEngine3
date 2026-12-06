@@ -3,5 +3,5 @@ class GenericBrowserType_MaterialInstanceConstant extends GenericBrowserType
 
 defaultproperties
 {
-	Description="Material Instances (Constant)"
+	Description="Material Instance Constant"
 }
