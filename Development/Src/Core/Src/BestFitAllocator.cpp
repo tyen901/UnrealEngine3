@@ -7,8 +7,6 @@
 #include "BestFitAllocator.h"
 
 
-DECLARE_STATS_GROUP(TEXT("TexturePool"),STATGROUP_TexturePool);
-
 DECLARE_CYCLE_STAT(TEXT("Defragmentation"),STAT_TexturePool_DefragTime,STATGROUP_TexturePool);
 DECLARE_CYCLE_STAT(TEXT("Blocked By GPU Relocation"),STAT_TexturePool_Blocked,STATGROUP_TexturePool);
 DECLARE_MEMORY_STAT2(TEXT("Allocated"),STAT_TexturePool_Allocated,STATGROUP_TexturePool,MCR_TexturePool1,TRUE);

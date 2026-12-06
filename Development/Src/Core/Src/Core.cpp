@@ -724,6 +724,7 @@ DECLARE_STATS_GROUP(TEXT("Object"),STATGROUP_Object);
 DECLARE_STATS_GROUP(TEXT("Memory"),STATGROUP_Memory);
 DECLARE_STATS_GROUP(TEXT("MemoryStaticMesh"),STATGROUP_MemoryStaticMesh);
 DECLARE_STATS_GROUP(TEXT("XboxMemory"),STATGROUP_XboxMemory);
+DECLARE_STATS_GROUP(TEXT("TexturePool"),STATGROUP_TexturePool);
 DECLARE_MEMORY_STAT(TEXT("Physical Memory Used"),STAT_PhysicalAllocSize,STATGROUP_Memory);
 #if !PS3 // PS3 doesn't have a need for virtual memory stat
 DECLARE_MEMORY_STAT(TEXT("Virtual Memory Used"),STAT_VirtualAllocSize,STATGROUP_Memory);
