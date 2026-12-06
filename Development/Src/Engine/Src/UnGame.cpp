@@ -2830,8 +2830,8 @@ UBOOL UGameEngine::PrepareMapChange(const TArray<FName>& LevelNames)
 		LevelsToLoadForPendingMapChange.Empty();
 		LevelsToLoadForPendingMapChange += LevelNames;
 
-#if !FINAL_RELEASE
-		// Verify that all levels specified are in the package file cache.
+#if !FINAL_RELEASE || defined(UE3_RETAIL_NATIVE_LOOKUP)
+		// Verify that all levels specified are in the package file cache before queuing any loads.
 		FString Dummy;
 		for( INT LevelIndex=0; LevelIndex<LevelsToLoadForPendingMapChange.Num(); LevelIndex++ )
 		{
@@ -2843,9 +2843,11 @@ UBOOL UGameEngine::PrepareMapChange(const TArray<FName>& LevelNames)
 				// write it out immediately so make sure it's in the log even without a CommitMapChange happening
 				debugf(NAME_Warning, TEXT("PREPAREMAPCHANGE: %s"), *PendingMapChangeFailureDescription);
 
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 				// tell user on screen!
 				extern UBOOL GIsPrepareMapChangeBroken;
 				GIsPrepareMapChangeBroken = TRUE;
+#endif
 
 				return FALSE;
 			}
@@ -2989,6 +2991,31 @@ UBOOL UGameEngine::CommitMapChange()
 	}
 	else
 	{
+		const auto FindLoadedPersistentLevel = [this](FName PackageName) -> ULevel*
+		{
+			for (INT LevelIndex = 0; LevelIndex < LoadedLevelsForPendingMapChange.Num(); ++LevelIndex)
+			{
+				ULevel* Level = LoadedLevelsForPendingMapChange(LevelIndex);
+				if (Level && Level->GetOutermost()->GetFName() == PackageName)
+				{
+					return Level;
+				}
+			}
+			return NULL;
+		};
+
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const FName FakePersistentLevelName = LevelsToLoadForPendingMapChange(0);
+		ULevel* const FakePersistentLevel = FindLoadedPersistentLevel(FakePersistentLevelName);
+		if (!FakePersistentLevel)
+		{
+			CancelPendingMapChange();
+			PendingMapChangeFailureDescription = FString::Printf(
+				TEXT("Couldn't find persistent level in package '%s'"), *FakePersistentLevelName.ToString());
+			return FALSE;
+		}
+#endif
+
 #if DO_CHARTING
 		// Dump and reset the FPS chart on map changes.
 		DumpFPSChart();
@@ -3058,28 +3085,13 @@ UBOOL UGameEngine::CommitMapChange()
 		// Collect garbage. @todo streaming: make sure that this doesn't stall due to async loading in the background
 		UObject::CollectGarbage( GARBAGE_COLLECTION_KEEPFLAGS, TRUE );
 
-		// The new fake persistent level is first in the LevelsToLoadForPendingMapChange array.
-		FName	FakePersistentLevelName = LevelsToLoadForPendingMapChange(0);
-		ULevel*	FakePersistentLevel		= NULL;
-		// copy to WorldInfo to keep track of the last map change we performed (primarily for servers so clients that join in progress can be notified)
-		// we don't need to remember secondary levels as the join code iterates over all streaming levels and updates them
-#if !UE3_RETAIL_NATIVE_LOOKUP
+#if !defined(UE3_RETAIL_NATIVE_LOOKUP)
+		const FName FakePersistentLevelName = LevelsToLoadForPendingMapChange(0);
+		// The client receives secondary levels through the usual streaming updates.
 		GWorld->GetWorldInfo()->CommittedPersistentLevelName = FakePersistentLevelName;
-#endif
-
-		// Find level package in loaded levels array.
-		for( INT LevelIndex=0; LevelIndex<LoadedLevelsForPendingMapChange.Num(); LevelIndex++ )
-		{
-			ULevel* Level = LoadedLevelsForPendingMapChange(LevelIndex);
-
-			// NULL levels can happen if existing package but not level is specified as a level name.
-			if( Level && (FakePersistentLevelName == Level->GetOutermost()->GetFName()) )
-			{
-				FakePersistentLevel = Level;
-				break;
-			}
-		}
+		ULevel* const FakePersistentLevel = FindLoadedPersistentLevel(FakePersistentLevelName);
 		check( FakePersistentLevel );
+#endif
 #if WITH_FACEFX && !defined(UE3_RETAIL_NATIVE_LOOKUP)
 		FString PersistentPackageName = FakePersistentLevel->GetOutermost()->GetName();
 		FString PFFXAnimSetName = FakePersistentLevel->GetOutermost()->GetName() + TEXT("_FaceFXAnimSet");
