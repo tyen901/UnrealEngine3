@@ -24,6 +24,9 @@
     <ClCompile Include="Src\LaunchMisc.cpp">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\WxLaunchApp.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\PIB.cpp">
       <Filter>Src</Filter>
     </ClCompile>

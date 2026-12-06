@@ -1064,7 +1064,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_subdirectory(Development/External/ConvexDecomposition)
     add_library(RetailUnrealEdDesktop STATIC
         "${stock_ue3}/Engine/Src/SplashScreen.cpp"
-        "${stock_ue3}/Launch/Src/RetailWxLaunchApp.cpp"
+        "${stock_ue3}/Launch/Src/WxLaunchApp.cpp"
         "${stock_ue3}/UnrealEd/Src/FCallbackDeviceEditor.cpp"
         "${stock_ue3}/UnrealEd/Src/EditorBitmap.cpp"
         "${stock_ue3}/UnrealEd/Src/CurveEdPresets.cpp"
@@ -1103,7 +1103,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/UnrealEd/Src/EditorViewportActorTransform.cpp"
         "${stock_ue3}/UnrealEd/Src/EditorViewportClient.cpp"
         "${stock_ue3}/UnrealEd/Src/EditorViewportWidget.cpp"
-        "${stock_ue3}/UnrealEd/Src/Utils.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorMenuButton.cpp"
         "${stock_ue3}/UnrealEd/Src/RetailEditorStatusBars.cpp"
         "${stock_ue3}/UnrealEd/Src/EditorFrameCommands.cpp"

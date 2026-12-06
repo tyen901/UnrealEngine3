@@ -6,7 +6,7 @@
 #include "LaunchPrivate.h"
 
 #include "NvApexManager.h"
-#if UE3_WITH_DESKTOP_EDITOR
+#if _WINDOWS && (HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR)
 #include "DesktopEditorLaunch.h"
 #endif
 
@@ -15,11 +15,6 @@
 #include "SplashScreen.h"
 #if WITH_OPEN_AUTOMATE
 #include "OpenAutomate.h"
-#endif
-
-#if HAVE_WXWIDGETS
-// use wxWidgets as a DLL
-#include "WxLaunchCallbacks.h"
 #endif
 
 #if _WINDOWS && defined(_DEBUG)
@@ -82,23 +77,11 @@ static void StaticShutdownAfterError()
 	UnShutdownFaceFX();
 #endif // WITH_FACEFX_SDK
 
-#if UE3_WITH_DESKTOP_EDITOR
+#if _WINDOWS && (HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR)
 	UE3::Launch::ShutdownDesktopEditorApplicationAfterError();
-#elif HAVE_WXWIDGETS
-	// Unbind DLLs (e.g. SCC integration)
-	WxLaunchApp* LaunchApp = (WxLaunchApp*) wxTheApp;
-	if( LaunchApp )
-	{
-		LaunchApp->ShutdownAfterError();
-	}
 #endif
 }
 
-
-
-#if HAVE_WXWIDGETS
-static WxUnrealCallbacks s_UnrealCallbacks(CreateMiniDump, StaticShutdownAfterError);
-#endif //HAVE_WXWIDGETS
 
 
 
@@ -235,7 +218,7 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 	INT ErrorLevel = EnginePreInit( CmdLine );
 
 	GUsewxWindows = 0;
-#if HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR
+#if _WINDOWS && (HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR)
 	GUsewxWindows	= GIsEditor || ParseParam(appCmdLine(),TEXT("WXWINDOWS")) || ParseParam(appCmdLine(),TEXT("REMOTECONTROL"));
 #endif
 
@@ -247,16 +230,9 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 
 	if( GUsewxWindows )
 	{
-#if UE3_WITH_DESKTOP_EDITOR
+#if _WINDOWS && (HAVE_WXWIDGETS || UE3_WITH_DESKTOP_EDITOR)
 		ErrorLevel = UE3::Launch::RunDesktopEditorApplication(hInInstance, hPrevInstance, nCmdShow,
 			CreateMiniDump, StaticShutdownAfterError);
-#elif HAVE_WXWIDGETS
-		// use wxWidgets as a DLL
-		// set the call back class here
-		SetUnrealCallbacks( &s_UnrealCallbacks );
-
-		// UnrealEd of game with wxWindows.
-		ErrorLevel = wxEntry( hInInstance, hPrevInstance, "", nCmdShow);
 #endif
 	}
 #if WITH_OPEN_AUTOMATE

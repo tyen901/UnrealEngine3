@@ -353,6 +353,10 @@
 				RelativePath=".\Src\LaunchMisc.cpp"
 				>
 			</File>
+			<File
+				RelativePath=".\Src\WxLaunchApp.cpp"
+				>
+			</File>
 		</Filter>
 		<Filter
 			Name="Resources"

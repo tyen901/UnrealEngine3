@@ -1065,7 +1065,7 @@ namespace UnrealBuildTool
 			OutputFiles.AddRange( GetCopiedPrivateAssemblyItems() );
 			if (InstalledEngine == null ? UE3BuildConfiguration.bAllowManagedCode : GlobalCPPEnvironment.Definitions.Contains("WITH_MANAGED_CODE=1"))
 			{
-				// LaunchMisc.cpp requires <executable>.exe.config when WITH_MANAGED_CODE is set.
+				// The desktop launcher requires <executable>.exe.config when WITH_MANAGED_CODE is set.
 				FileItem ConfigFile = FileItem.GetItemByPath(EXEFile.AbsolutePath + ".config");
 				CreateFileCopyAction(FileItem.GetExistingItemByPath("Launch/Resources/UnrealEd.exe.config"), ConfigFile);
 				OutputFiles.Add(ConfigFile);

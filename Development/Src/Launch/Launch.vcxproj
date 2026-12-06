@@ -50,6 +50,7 @@
     <ClCompile Include="Src\Launch.cpp" />
     <ClCompile Include="Src\LaunchEngineLoop.cpp" />
     <ClCompile Include="Src\LaunchMisc.cpp" />
+    <ClCompile Include="Src\WxLaunchApp.cpp" />
     <ClCompile Include="Src\PIB.cpp" />
   </ItemGroup>
   <ItemGroup>
