@@ -36,8 +36,43 @@ static_assert(sizeof(UMergePackagesCommandlet) == 0x7c);
 
 namespace
 {
+UBOOL VerifyCoreClamp(UPackage* Package)
+{
+	UClass* Object = FindObject<UClass>(Package, TEXT("Object"), TRUE);
+	UFunction* Clamp = Object ? FindObject<UFunction>(Object, TEXT("Clamp"), TRUE) : NULL;
+	const TCHAR* Names[] = { TEXT("V"), TEXT("A"), TEXT("B") };
+	const INT ScriptSize = ARRAY_COUNT(Names) * (sizeof(BYTE) + sizeof(DWORD)) + 2;
+	if (!Clamp || !(Clamp->FunctionFlags & FUNC_Native) || Clamp->iNative != 251 ||
+		sizeof(ScriptPointerType) != sizeof(DWORD) || Clamp->Script.Num() != ScriptSize)
+		return FALSE;
+
+	FFrame Stack(Object, Clamp, 0, NULL);
+	TFieldIterator<UProperty> Field(Clamp, FALSE);
+	for (const TCHAR* Name : Names)
+	{
+		if (!Field || !Field->IsA(UIntProperty::StaticClass()) || Field->GetName() != Name ||
+			(Field->PropertyFlags & (CPF_Parm | CPF_ReturnParm)) != CPF_Parm ||
+			*Stack.Code++ != EX_NativeParm || Stack.ReadObject() != *Field)
+			return FALSE;
+		++Field;
+	}
+	if (!Field || !Field->IsA(UIntProperty::StaticClass()) ||
+		(Field->PropertyFlags & (CPF_Parm | CPF_ReturnParm)) != (CPF_Parm | CPF_ReturnParm))
+		return FALSE;
+	++Field;
+	return !Field && *Stack.Code++ == EX_Nothing && *Stack.Code++ == EX_EndOfScript &&
+		Stack.Code == Clamp->Script.GetData() + Clamp->Script.Num();
+}
+
 void RecordScriptContract(UPackage* Package)
 {
+	if (Package->GetFName() == FName(TEXT("Core")))
+	{
+		if (!VerifyCoreClamp(Package))
+			warnf(NAME_Error, TEXT("Core.Object.Clamp did not resolve native 251, V/A/B and its Win32 script terminators"));
+		else
+			debugf(TEXT("RetailContract bytecode Core.Object.Clamp = 251 NativeParm(V) NativeParm(A) NativeParm(B) Nothing EndOfScript"));
+	}
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
 		UClass* Class = *It;
