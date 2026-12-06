@@ -347,10 +347,10 @@ extern FShaderCache* GetGlobalShaderCache( EShaderPlatform Platform );
  * @param	Platform	Platform to save shader cache for.
  * @param	OverrideCacheFilename If non-NULL, then the shader cache will be saved to the given path
  */
-extern void SaveLocalShaderCache( EShaderPlatform Platform, const TCHAR* OverrideCacheFilename=NULL );
+extern UBOOL SaveLocalShaderCache( EShaderPlatform Platform, const TCHAR* OverrideCacheFilename=NULL );
 
 /** Saves all local shader caches. */
-extern void SaveLocalShaderCaches();
+extern UBOOL SaveLocalShaderCaches();
 
 /** @return The filename for the local shader cache file on the specified platform. */
 extern FString GetLocalShaderCacheFilename( EShaderPlatform Platform );

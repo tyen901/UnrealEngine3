@@ -329,7 +329,10 @@ UBOOL FCookPackagesMain::CookPackages(const FCookPackagesOptions& Options, UGuid
 	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
 	{
 		CollectCookerGarbage();
-		SaveLocalShaderCaches();
+		if (!SaveLocalShaderCaches())
+		{
+			return FALSE;
+		}
 		if (PackageIndex == Plan.FirstMultiplayerMapPackage &&
 			!CookMultiplayerSounds(Options, Assets, CookerData, TextureCache))
 		{

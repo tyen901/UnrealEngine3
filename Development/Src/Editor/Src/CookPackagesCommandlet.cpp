@@ -135,7 +135,7 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 		bSucceeded = Cooker.CookPackages(Options, *GuidCache, Assets, *Data, Textures);
 	}
 	bSucceeded = Textures.Close() && bSucceeded;
-	SaveLocalShaderCaches();
+	bSucceeded = SaveLocalShaderCaches() && bSucceeded;
 	GuidCache->RemoveFromRoot();
 	Data->RemoveFromRoot();
 	if (ShippingData)

@@ -1722,7 +1722,7 @@ FShaderCache* GetGlobalShaderCache( EShaderPlatform Platform )
  * @param	Platform	Platform to save shader cache for.
  * @param	OverrideCacheFilename If non-NULL, then the shader cache will be saved to the given path
  */
-void SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFilename)
+UBOOL SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFilename)
 {
 #if !SHIPPING_PC_GAME
 	// Only save the shader cache for the first instance running.
@@ -1759,21 +1759,23 @@ void SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFi
 			}
 #endif
 
-			if( OverrideCacheFilename )
+			const FString Filename = OverrideCacheFilename ? FString(OverrideCacheFilename) : GetLocalShaderCacheFilename(Platform);
+			if (OverrideCacheFilename)
 			{
-				debugf(TEXT("saving '%s'"),OverrideCacheFilename);
+				debugf(TEXT("saving '%s'"), *Filename);
+			}
+			DWORD SaveFlags = SAVE_NoError;
 #if UE3_RETAIL_NATIVE_LOOKUP
-				UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, OverrideCacheFilename, GWarn, NULL, FALSE, TRUE, SAVE_None);
-#else
-				UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, OverrideCacheFilename, GWarn, NULL, FALSE, TRUE, SAVE_NoError);
-#endif
-			}
-			else
+			if (OverrideCacheFilename)
 			{
-				UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *GetLocalShaderCacheFilename(Platform), GWarn, NULL, FALSE, TRUE, SAVE_NoError);
+				SaveFlags = SAVE_None;
 			}
-
-			// mark it as clean, as its been saved!
+#endif
+			if (!UObject::SavePackage(ShaderCachePackage, ShaderCache, 0, *Filename, GWarn, NULL, FALSE, TRUE, SaveFlags))
+			{
+				warnf(NAME_Error, TEXT("Could not save shader cache %s"), *Filename);
+				return FALSE;
+			}
 			ShaderCache->MarkClean();
 
 			// release memory held by cached shader files
@@ -1784,6 +1786,10 @@ void SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFi
 	}
 	else
 	{
+		if (!GShaderCaches[SC_Local][Platform] || !GShaderCaches[SC_Local][Platform]->IsDirty())
+		{
+			return TRUE;
+		}
 		// Only warn once.
 		static UBOOL bAlreadyWarned = FALSE;
 		if( !bAlreadyWarned )
@@ -1791,25 +1797,28 @@ void SaveLocalShaderCache(EShaderPlatform Platform, const TCHAR* OverrideCacheFi
 			bAlreadyWarned = TRUE;
 			debugf( NAME_Warning, TEXT("Skipping saving the shader cache as another instance of the game is running.") );
 		}
+		return FALSE;
 	}
 #endif
+	return TRUE;
 }
 
 /**
  * Saves all local shader caches.
  */
-void SaveLocalShaderCaches()
+UBOOL SaveLocalShaderCaches()
 {
+	UBOOL bSaved = TRUE;
 #if UE3_RETAIL_NATIVE_LOOKUP
 	for (EShaderPlatform Platform : UE3::RetailShaderArchive::Platforms)
 	{
-		SaveLocalShaderCache(Platform);
+		bSaved &= SaveLocalShaderCache(Platform);
 	}
 #else
 	// Don't save shader caches when cooking dedicated servers
 	if (GCookingTarget & UE3::PLATFORM_WindowsServer)
 	{
-		return;
+		return TRUE;
 	}
 
 	// make sure the PC shader caches are always saved with PC compression when cooking for ES2 platforms 
@@ -1822,12 +1831,13 @@ void SaveLocalShaderCaches()
 
 	for( INT PlatformIndex=0; PlatformIndex<SP_NumPlatforms; PlatformIndex++ )
 	{
-		SaveLocalShaderCache( (EShaderPlatform)PlatformIndex );
+		bSaved &= SaveLocalShaderCache( (EShaderPlatform)PlatformIndex );
 	}
 
 	// restore the compression type 
 	GBaseCompressionMethod = SavedCompressionType;
 #endif
+	return bSaved;
 }
 
 FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShaderPlatform Platform)
