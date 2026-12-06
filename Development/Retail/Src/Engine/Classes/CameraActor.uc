@@ -7,7 +7,8 @@
 class CameraActor extends Actor
 	native(Camera)
 	ClassGroup(Common)
-	placeable;
+	placeable
+	dependson(PostProcessVolume);
 
 var() bool bConstrainAspectRatio;
 var() bool bCamOverridePostProcess;

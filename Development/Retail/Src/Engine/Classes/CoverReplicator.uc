@@ -1,6 +1,7 @@
 class CoverReplicator extends ReplicationInfo
 	notplaceable
-	hidecategories(Navigation, Movement, Collision);
+	hidecategories(Navigation, Movement, Collision)
+	dependson(CoverLink);
 
 struct ManualCoverTypeInfo
 {

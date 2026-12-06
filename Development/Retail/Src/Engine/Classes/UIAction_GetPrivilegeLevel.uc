@@ -1,5 +1,6 @@
 class UIAction_GetPrivilegeLevel extends UIAction
-	native;
+	native
+	dependson(OnlineSubsystem);
 
 enum EFeaturePrivilegeMode
 {

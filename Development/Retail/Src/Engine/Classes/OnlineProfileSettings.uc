@@ -1,5 +1,6 @@
 class OnlineProfileSettings extends Object
-	native;
+	native
+	dependson(Settings);
 
 enum EOnlineProfilePropertyOwner
 {

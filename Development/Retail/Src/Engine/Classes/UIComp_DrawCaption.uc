@@ -1,7 +1,6 @@
-class UIComp_DrawCaption extends UIComp_DrawString
+class UIComp_DrawCaption extends UIComp_DrawString within UIObject
 	native(UIPrivate)
-	editinlinenew
-	within UIObject;
+	editinlinenew;
 
 defaultproperties
 {

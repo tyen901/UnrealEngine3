@@ -1,5 +1,6 @@
 class UIAction_GetLoggedInPlayerCount extends UIAction
-	native;
+	native
+	dependson(OnlineSubsystem);
 
 var int TotalLoggedIn;
 var int NumOnlineEnabled;

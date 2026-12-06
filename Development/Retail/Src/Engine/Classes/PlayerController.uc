@@ -4,7 +4,7 @@ class PlayerController extends Controller
 	config(Game)
 	native(Controller)
 	nativereplication
-	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture)
+	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture, Camera)
 	hidecategories(Navigation);
 
 const MAXCLIENTUPDATEINTERVAL = 0.25;

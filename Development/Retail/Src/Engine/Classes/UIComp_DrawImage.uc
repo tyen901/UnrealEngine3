@@ -1,8 +1,8 @@
-class UIComp_DrawImage extends UIComp_DrawComponents
+class UIComp_DrawImage extends UIComp_DrawComponents within UIObject
 	native(UIPrivate)
-	within(UIObject)
 	editinlinenew
-	implements(UIStyleResolver, CustomPropertyItemHandler);
+	implements(UIStyleResolver, CustomPropertyItemHandler)
+	dependson(UIRoot);
 
 var name StyleResolverTag;
 var(StyleOverride) export editinlineuse UITexture ImageRef;

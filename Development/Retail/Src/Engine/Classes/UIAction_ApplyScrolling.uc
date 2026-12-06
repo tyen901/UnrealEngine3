@@ -1,4 +1,5 @@
-class UIAction_ApplyScrolling extends UIAction;
+class UIAction_ApplyScrolling extends UIAction
+	dependson(UIRoot);
 
 var() EUIOrientation ScrollOrientation;
 var() bool bIncreaseScroll;

@@ -1,7 +1,8 @@
 class LocalPlayer extends Player within Engine
 	transient
 	native
-	config(Engine);
+	config(Engine)
+	dependson(PostProcessVolume);
 
 struct SynchronizedActorVisibilityHistory
 {

@@ -2,7 +2,8 @@ class GameUISceneClient extends UISceneClient
 	within UIInteraction
 	native
 	config(UI)
-	transient;
+	transient
+	dependson(OnlineSubsystem);
 
 var const transient array<UIScene> ActiveScenes;
 var const transient UITexture CurrentMouseCursor;

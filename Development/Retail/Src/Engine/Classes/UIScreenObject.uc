@@ -2,7 +2,8 @@ class UIScreenObject extends UIRoot
 	native(UserInterface)
 	abstract
 	placeable
-	hidecategories(Object, UIRoot);
+	hidecategories(Object, UIRoot)
+	dependson(OnlineSubsystem);
 
 var(Presentation) UIScreenValue_Bounds Position;
 var(Presentation) float ZDepth;

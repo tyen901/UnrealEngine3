@@ -2,7 +2,8 @@
 
 class AnimNodeSlot extends AnimNodeBlendBase
 	native(Anim)
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(AnimNodeSequence);
 
 var const bool bIsPlayingCustomAnim;
 var const float PendingBlendOutTime;
@@ -21,8 +22,8 @@ native final function StopCustomAnim(float BlendOutTime);
 native final function SetCustomAnim(name AnimName);
 native final function SetActorAnimEndNotification(bool bNewStatus);
 native final function AnimNodeSequence GetCustomAnimNodeSeq();
-native final function SetRootBoneAxisOption(optional ERootBoneAxis AxisX,
-	optional ERootBoneAxis AxisY, optional ERootBoneAxis AxisZ);
+native final function SetRootBoneAxisOption(optional AnimNodeSequence.ERootBoneAxis AxisX,
+	optional AnimNodeSequence.ERootBoneAxis AxisY, optional AnimNodeSequence.ERootBoneAxis AxisZ);
 native final function AddToSynchGroup(name GroupName);
 
 defaultproperties

@@ -17695,7 +17695,7 @@ public:
     void AddSettingFloat(INT SettingId);
     void eventScriptSetToDefaults();
 
-    DECLARE_ABSTRACT_CLASS(UOnlineProfileSettings,UObject,0,Engine)
+    DECLARE_CLASS(UOnlineProfileSettings,UObject,0,Engine)
     NO_DEFAULT_CONSTRUCTOR(UOnlineProfileSettings)
 
     DECLARE_FUNCTION(execGetProfileSettingId)

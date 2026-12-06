@@ -1,4 +1,5 @@
-interface OnlineFileLockerInterface;
+interface OnlineFileLockerInterface
+	dependson(OnlineSubsystem);
 
 function array<OnlineSubsystem.OnlineFileLockerFileInfo> ListFileLocker();
 

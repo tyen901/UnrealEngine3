@@ -2,7 +2,8 @@ class PlayerReplicationInfo extends ReplicationInfo
 	native
 	nativereplication
 	notplaceable
-	hidecategories(Navigation, Movement, Collision);
+	hidecategories(Navigation, Movement, Collision)
+	dependson(OnlineSubsystem);
 
 struct native AutomatedTestingDatum
 {

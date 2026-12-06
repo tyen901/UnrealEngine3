@@ -1,6 +1,7 @@
 class OnlineStats extends Object
 	native
-	abstract;
+	abstract
+	dependson(Settings);
 
 struct native StatPeriodFlags
 {

@@ -1,7 +1,8 @@
 class SoundNodeAmbient extends SoundNode
 	native(Sound)
 	editinlinenew
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(SoundNodeAttenuation);
 
 var() SoundNodeAttenuation.SoundDistanceModel DistanceModel;
 var() DistributionFloat.RawDistributionFloat MinRadius;

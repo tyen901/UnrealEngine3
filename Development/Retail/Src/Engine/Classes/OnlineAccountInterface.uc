@@ -1,4 +1,5 @@
-interface OnlineAccountInterface;
+interface OnlineAccountInterface
+	dependson(OnlineSubsystem);
 
 function bool CreateOnlineAccount(string UserName, string Password, string EmailAddress, optional string ProductKey);
 

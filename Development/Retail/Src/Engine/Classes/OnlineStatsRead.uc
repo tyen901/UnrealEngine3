@@ -1,6 +1,7 @@
 class OnlineStatsRead extends OnlineStats
 	native
-	abstract;
+	abstract
+	dependson(OnlineSubsystem);
 
 struct native OnlineStatsColumn
 {

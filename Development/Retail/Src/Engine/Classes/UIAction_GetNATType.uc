@@ -1,6 +1,7 @@
 class UIAction_GetNATType extends UIAction
 	native
-	config(UI);
+	config(UI)
+	dependson(OnlineSubsystem);
 
 var config bool bAlwaysOpen;
 

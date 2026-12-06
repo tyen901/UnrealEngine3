@@ -1,7 +1,8 @@
 class UIDataProvider_OnlinePlayers extends UIDataProvider_OnlinePlayerDataBase
 	implements(UIListElementCellProvider)
 	native(UIPrivate)
-	transient;
+	transient
+	dependson(OnlineSubsystem);
 
 var array<OnlineSubsystem.OnlinePlayer> PlayersList;
 var const localized string NickNameCol;

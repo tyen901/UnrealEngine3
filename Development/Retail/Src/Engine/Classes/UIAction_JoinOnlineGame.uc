@@ -1,5 +1,6 @@
 class UIAction_JoinOnlineGame extends UIAction
-	native;
+	native
+	dependson(OnlineGameSearch);
 
 var OnlineGameSearch.OnlineGameSearchResult PendingGameJoin;
 var WorldInfo CachedWorldInfo;

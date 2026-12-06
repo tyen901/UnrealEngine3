@@ -1,6 +1,7 @@
 class SeqVar_UIRange extends SequenceVariable
 	native(Sequence)
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(UIRoot);
 
 var() UIRoot.UIRangeData RangeValue;
 

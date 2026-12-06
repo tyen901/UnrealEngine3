@@ -1,7 +1,8 @@
 class UIDataProvider_OnlineFriends extends UIDataProvider_OnlinePlayerDataBase
 	implements(UIListElementCellProvider)
 	native(UIPrivate)
-	transient;
+	transient
+	dependson(OnlineSubsystem);
 
 var array<OnlineSubsystem.OnlineFriend> FriendsList;
 var const localized string NickNameCol;

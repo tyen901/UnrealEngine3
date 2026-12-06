@@ -1,6 +1,5 @@
 class UIEvent_SceneActivated extends UIEvent_Scene
 	placeable
-	localized
 	hidecategories(Object);
 
 var bool bInitialActivation;

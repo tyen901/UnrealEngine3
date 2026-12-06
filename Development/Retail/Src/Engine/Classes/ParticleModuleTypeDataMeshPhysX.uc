@@ -2,7 +2,8 @@ class ParticleModuleTypeDataMeshPhysX extends ParticleModuleTypeDataMesh
 	native
 	editinlinenew
 	collapsecategories
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(ParticleModuleTypeDataPhysX);
 
 enum EPhysXMeshRotationMethod
 {

@@ -1,4 +1,5 @@
-interface OnlinePlayerInterface;
+interface OnlinePlayerInterface
+	dependson(OnlineSubsystem);
 
 delegate OnLoginChange();
 

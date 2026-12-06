@@ -1,6 +1,7 @@
 class MantleMarker extends NavigationPoint
 	native
-	hidecategories(Navigation, Lighting, LightColor, Force);
+	hidecategories(Navigation, Lighting, LightColor, Force)
+	dependson(CoverLink);
 
 var(Cover) CoverLink.CoverInfo OwningSlot;
 

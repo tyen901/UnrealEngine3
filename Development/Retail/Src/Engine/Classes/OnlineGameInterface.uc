@@ -1,4 +1,5 @@
-interface OnlineGameInterface;
+interface OnlineGameInterface
+	dependson(OnlineSubsystem, OnlineGameSearch);
 
 function bool CreateOnlineGame(byte HostingPlayerNum, OnlineGameSettings NewGameSettings);
 

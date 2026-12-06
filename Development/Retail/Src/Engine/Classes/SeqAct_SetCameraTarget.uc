@@ -1,6 +1,7 @@
 class SeqAct_SetCameraTarget extends SequenceAction
 	native
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(Camera);
 
 var transient Actor CameraTarget;
 var() const Camera.ViewTargetTransitionParams TransitionParams;

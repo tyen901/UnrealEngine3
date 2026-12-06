@@ -1,7 +1,8 @@
 class UIComp_ListPresenter extends UIComp_ListComponentBase
 	native(UIPrivate)
 	noteditinlinenew
-	implements(CustomPropertyItemHandler);
+	implements(CustomPropertyItemHandler)
+	dependson(UIRoot);
 
 struct native UIListElementCell
 {

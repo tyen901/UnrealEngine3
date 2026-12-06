@@ -4,7 +4,8 @@ class Actor extends Object
 	abstract
 	native
 	nativereplication
-	hidecategories(Navigation);
+	hidecategories(Navigation)
+	dependson(AnimNode);
 
 const TRACEFLAG_Bullet = 1;
 const TRACEFLAG_PhysicsVolumes = 2;

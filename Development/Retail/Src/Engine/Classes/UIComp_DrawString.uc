@@ -1,7 +1,8 @@
 class UIComp_DrawString extends UIComp_DrawComponents
 	native(UIPrivate)
 	editinlinenew
-	implements(UIStyleResolver);
+	implements(UIStyleResolver)
+	dependson(UIRoot);
 
 var transient UIDataStoreSubscriber SubscriberOwner;
 var name StyleResolverTag;

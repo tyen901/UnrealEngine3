@@ -1,5 +1,6 @@
 class SeqAct_ModifyCover extends SequenceAction
-	hidecategories(Object);
+	hidecategories(Object)
+	dependson(CoverLink);
 
 var() array<int> Slots;
 var() CoverLink.ECoverType ManualCoverType;

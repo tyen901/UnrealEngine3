@@ -1,7 +1,7 @@
-class UIComp_AutoAlignment extends UIComponent
+class UIComp_AutoAlignment extends UIComponent within UIObject
 	native(UIPrivate)
 	editinlinenew
-	within(UIObject);
+	dependson(UIRoot);
 
 var() EUIAlignment HorzAlignment, VertAlignment;
 

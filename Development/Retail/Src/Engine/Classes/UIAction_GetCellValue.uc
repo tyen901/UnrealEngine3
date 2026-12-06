@@ -1,5 +1,6 @@
 class UIAction_GetCellValue extends UIAction_DataStore
-	native;
+	native
+	dependson(UIRoot);
 
 var() int CollectionIndex;
 var() name CellFieldName;

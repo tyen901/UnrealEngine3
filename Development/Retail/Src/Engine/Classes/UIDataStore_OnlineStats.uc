@@ -2,7 +2,8 @@ class UIDataStore_OnlineStats extends UIDataStore_Remote
 	native
 	implements(UIListElementProvider, UIListElementCellProvider)
 	transient
-	abstract;
+	abstract
+	dependson(OnlineSubsystem);
 
 enum EStatsFetchType
 {

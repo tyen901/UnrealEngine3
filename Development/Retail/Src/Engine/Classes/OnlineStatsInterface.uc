@@ -1,4 +1,5 @@
-interface OnlineStatsInterface;
+interface OnlineStatsInterface
+	dependson(OnlineSubsystem);
 
 function bool ReadOnlineStats(const out array<OnlineSubsystem.UniqueNetId> Players, OnlineStatsRead StatsRead);
 

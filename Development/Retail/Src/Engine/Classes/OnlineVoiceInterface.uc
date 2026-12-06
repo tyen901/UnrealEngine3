@@ -1,4 +1,5 @@
-interface OnlineVoiceInterface;
+interface OnlineVoiceInterface
+	dependson(OnlineSubsystem);
 
 function bool RegisterLocalTalker(byte LocalUserNum);
 

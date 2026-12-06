@@ -1,4 +1,5 @@
-interface OnlinePlayerInterfaceEx;
+interface OnlinePlayerInterfaceEx
+	dependson(OnlineSubsystem);
 
 function bool ShowFeedbackUI(byte LocalUserNum, OnlineSubsystem.UniqueNetId PlayerId);
 

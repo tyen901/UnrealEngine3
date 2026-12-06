@@ -1,4 +1,5 @@
-interface OnlineSystemInterface;
+interface OnlineSystemInterface
+	dependson(OnlineSubsystem);
 
 function bool HasLinkConnection();
 

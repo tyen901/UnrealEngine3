@@ -1,5 +1,6 @@
 class UIComp_Event extends UIComponent within UIScreenObject
-	native(UIPrivate);
+	native(UIPrivate)
+	dependson(UIRoot);
 
 var array<DefaultEventSpecification> DefaultEvents;
 var editinline export UISequence EventContainer;

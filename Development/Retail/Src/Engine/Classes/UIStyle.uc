@@ -1,6 +1,5 @@
 class UIStyle extends UIRoot within UISkin
 	native(UserInterface)
-	localized
 	perobjectconfig;
 
 var STYLE_ID StyleID;

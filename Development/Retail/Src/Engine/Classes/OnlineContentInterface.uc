@@ -1,4 +1,5 @@
-interface OnlineContentInterface;
+interface OnlineContentInterface
+	dependson(OnlineSubsystem);
 
 delegate OnContentChange();
 

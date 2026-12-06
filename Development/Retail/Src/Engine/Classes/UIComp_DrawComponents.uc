@@ -1,6 +1,5 @@
-class UIComp_DrawComponents extends UIComponent
-	native(UIPrivate)
-	within(UIObject);
+class UIComp_DrawComponents extends UIComponent within UIObject
+	native(UIPrivate);
 
 enum EFadeType
 {
