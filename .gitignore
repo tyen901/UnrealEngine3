@@ -4,3 +4,6 @@
 /build/
 /Toolchains/Dependencies/
 Development/Tools/Mobile/RPCUtility/obj
+/Engine/Shaders/Binaries/**/*.bin
+/out/
+/UnrealEdGame/Content/SoundClassesAndModes.upk
