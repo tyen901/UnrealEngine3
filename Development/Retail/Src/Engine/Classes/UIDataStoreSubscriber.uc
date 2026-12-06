@@ -1,6 +1,6 @@
-interface UIDataStoreSubscriber extends Interface
-	abstract
-	native;
+interface UIDataStoreSubscriber
+	dependsOn(UIRoot)
+	native(UIPrivate);
 
 native function SetDataStoreBinding(string MarkupText, optional int BindingIndex);
 
