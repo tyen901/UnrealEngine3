@@ -23,11 +23,17 @@ FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FF
 		return Options.CookedOutputDirectory + SourceFilename.GetBaseFilename() + TEXT(".xxx");
 	}
 
-	const FString EngineDirectory(TEXT("..\\Engine\\"));
-	const FString Root = SourceFilename.StartsWith(EngineDirectory) ? EngineDirectory : appGameDir();
-	const FString Relative = SourceFilename.Right(SourceFilename.Len() - Root.Len());
-	const INT TopLevelSeparator = Relative.InStr(TEXT("\\"));
-	return Options.CookedOutputDirectory + Relative.Right(Relative.Len() - TopLevelSeparator);
+	const FString Source = appConvertRelativePathToFull(SourceFilename);
+	const FString EngineRoot = appConvertRelativePathToFull(appEngineDir());
+	const FString GameRoot = appConvertRelativePathToFull(appGameDir());
+	const FString* Root = Source.StartsWith(EngineRoot) ? &EngineRoot : Source.StartsWith(GameRoot) ? &GameRoot : NULL;
+	if (!Root)
+	{
+		return FFilename();
+	}
+	const FString Relative = Source.Mid(Root->Len());
+	const INT Separator = Relative.InStr(PATH_SEPARATOR);
+	return Options.CookedOutputDirectory * Relative.Mid(Separator + 1);
 }
 }
 

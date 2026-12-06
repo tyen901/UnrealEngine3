@@ -12,6 +12,6 @@ namespace UE3::RetailEditor
 {
 struct FCookPackagesOptions;
 
-void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
+UBOOL MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
 	FCookerTextureFileCache& TextureCache);
 }

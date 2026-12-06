@@ -29,7 +29,8 @@ FArchive* FCookerTextureFileCache::GetArchive(const FName& CacheName)
 		Writer = GFileManager->CreateFileWriter(*Filename, FILEWRITE_Append);
 		if (!Writer)
 		{
-			appMsgf(AMT_OK, TEXT("Failed to open %s - make sure it's not in use by another program or console"), *Filename);
+			warnf(NAME_Error, TEXT("Cannot write texture cache %s"), *Filename);
+			bFailed = TRUE;
 			return NULL;
 		}
 
@@ -40,19 +41,23 @@ FArchive* FCookerTextureFileCache::GetArchive(const FName& CacheName)
 	return Writer;
 }
 
-void FCookerTextureFileCache::Flush()
+UBOOL FCookerTextureFileCache::Flush()
 {
 	for (TMap<FName, FArchive*>::TIterator It(Writers); It; ++It)
 	{
 		It.Value()->Flush();
+		bFailed |= It.Value()->IsError();
 	}
+	return !bFailed;
 }
 
-void FCookerTextureFileCache::Close()
+UBOOL FCookerTextureFileCache::Close()
 {
 	for (TMap<FName, FArchive*>::TIterator It(Writers); It; ++It)
 	{
+		bFailed |= !It.Value()->Close();
 		delete It.Value();
 	}
 	Writers.Empty();
+	return !bFailed;
 }

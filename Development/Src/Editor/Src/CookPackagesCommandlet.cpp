@@ -8,6 +8,7 @@
 #include "ShaderCache.h"
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/CookPackagesMain.h"
+#include "../Inc/CookJobs.h"
 #include "../Inc/CookPackageAssets.h"
 #include "../Inc/CookerTextureFileCache.h"
 #include "../Inc/PersistentCookerData.h"
@@ -95,14 +96,8 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 	{
 		return 0;
 	}
-	if (Options.bMergeJobs)
-	{
-		warnf(NAME_Error, TEXT("Distributed result merging requires completed cook jobs."));
-		return 1;
-	}
-
 	UPersistentCookerData* ShippingData = NULL;
-	if (Options.bCookUserMod)
+	if (Options.bCookUserMod && !Options.bMergeJobs)
 	{
 		const FString Source = (appGameDir() + TEXT("CookedPC")) * Options.GetPersistentCookerFilename();
 		ShippingData = UPersistentCookerData::CreateInstance(*Source, FALSE);
@@ -117,21 +112,29 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 	const FString GuidFile = Options.CookedOutputDirectory * Options.GetGuidCacheFilename();
 	UGuidCache* GuidCache = UGuidCache::CreateInstance(*GuidFile);
 
-	FCookPackageSelection Selection;
-	if (Options.bCookUserMod)
+	FCookerTextureFileCache Textures(Options.CookedOutputDirectory, FALSE);
+	UBOOL bSucceeded;
+	if (Options.bMergeJobs)
 	{
-		Selection.InitializeUserCook(Options, GEngineIni, *GuidCache);
+		bSucceeded = MergeCookJobs(Options, *Data, *GuidCache, Textures);
 	}
 	else
 	{
-		Selection.InitializeStandardCook(Options, Options.GetTokens(), GEngineIni);
+		FCookPackageSelection Selection;
+		if (Options.bCookUserMod)
+		{
+			Selection.InitializeUserCook(Options, GEngineIni, *GuidCache);
+		}
+		else
+		{
+			Selection.InitializeStandardCook(Options, Options.GetTokens(), GEngineIni);
+		}
+		FCookPackagesMain Cooker(Options, Selection, GEngineIni, *Data);
+		FCookPackageAssets Assets(Options, GSystemSettings.TextureLODSettings, GSystemSettings.DetailMode,
+			Cooker.bUseTextureFileCache, *Data, Textures, ShippingData, GEngineIni);
+		bSucceeded = Cooker.CookPackages(Options, *GuidCache, Assets, *Data, Textures);
 	}
-	FCookPackagesMain Cooker(Options, Selection, GEngineIni, *Data);
-	FCookerTextureFileCache Textures(Options.CookedOutputDirectory, FALSE);
-	FCookPackageAssets Assets(Options, GSystemSettings.TextureLODSettings, GSystemSettings.DetailMode,
-		Cooker.bUseTextureFileCache, *Data, Textures, ShippingData, GEngineIni);
-	const UBOOL bSucceeded = Cooker.CookPackages(Options, *GuidCache, Assets, *Data, Textures);
-	Textures.Close();
+	bSucceeded = Textures.Close() && bSucceeded;
 	SaveLocalShaderCaches();
 	GuidCache->RemoveFromRoot();
 	Data->RemoveFromRoot();

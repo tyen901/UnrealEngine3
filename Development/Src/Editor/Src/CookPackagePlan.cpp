@@ -143,7 +143,7 @@ FCookPackagePlan GeneratePackageList(const FCookPackagesOptions& Options, const 
 			const FFilename& Source = Files.SourceFilename;
 			const FFilename& Destination = Files.DestinationFilename;
 			const FString Name = Source.GetBaseFilename();
-			if (!Options.IsSelectedPackage(Source))
+			if (!Options.IsSelectedPackage(Source) || !Destination.Len())
 			{
 				continue;
 			}

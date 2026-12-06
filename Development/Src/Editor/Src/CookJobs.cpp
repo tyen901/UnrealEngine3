@@ -6,6 +6,7 @@
 #include "ShaderCache.h"
 #include "UnNet.h"
 #include "../Inc/CookJobs.h"
+#include "../Inc/CookerTextureFileCache.h"
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/PersistentCookerData.h"
 
@@ -38,24 +39,34 @@ UBOOL FindJobShaderPlatform(const FFilename& Filename, EPlatformType Platform, E
 }
 }
 
-void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
+UBOOL MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& CookerData, UGuidCache& GuidCache,
 	FCookerTextureFileCache& TextureCache)
 {
 	const FString GameDirectory = appGameDir();
 	const FString JobsDirectory = GameDirectory + TEXT("Jobs-") + Options.GetPlatformName();
 	const FString CookedDirectory = Options.GetCookedDirectory();
-	const FString Destination = GameDirectory + CookedDirectory;
+	const FString& Destination = Options.CookedOutputDirectory;
 	const FString PersistentCookerFilename = Options.GetPersistentCookerFilename();
 	const FString GuidCacheFilename = Options.GetGuidCacheFilename();
 
 	TArray<FString> Jobs;
 	GFileManager->FindFiles(Jobs, *(JobsDirectory * TEXT("*.*")), FALSE, TRUE);
+	if (!Jobs.Num())
+	{
+		warnf(NAME_Error, TEXT("No cook jobs in %s"), *JobsDirectory);
+		return FALSE;
+	}
 	for (INT JobIndex = 0; JobIndex < Jobs.Num(); ++JobIndex)
 	{
 		const FString JobDirectory = JobsDirectory * Jobs(JobIndex);
 		const FString ChildCookedDirectory = JobDirectory * CookedDirectory;
 		TArray<FString> Files;
-		appFindFilesInDirectory(Files, *JobDirectory, TRUE, TRUE);
+		appFindFilesInDirectory(Files, *ChildCookedDirectory, TRUE, TRUE);
+		if (!Files.Num())
+		{
+			warnf(NAME_Error, TEXT("No cooked output in %s"), *ChildCookedDirectory);
+			return FALSE;
+		}
 
 		for (INT FileIndex = 0; FileIndex < Files.Num(); ++FileIndex)
 		{
@@ -64,14 +75,22 @@ void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& C
 			EShaderPlatform CachePlatform = Options.ShaderPlatform;
 			if (Leaf == PersistentCookerFilename)
 			{
-				CookerData.MergeJob(*Filename, ChildCookedDirectory, JobIndex, FileIndex, TextureCache);
+				if (!CookerData.MergeJob(*Filename, ChildCookedDirectory, JobIndex, FileIndex, TextureCache))
+				{
+					warnf(NAME_Error, TEXT("Could not merge %s"), *Filename);
+					return FALSE;
+				}
 			}
 			else if (Leaf == GuidCacheFilename)
 			{
-				if (UPackage* Package = LoadCookJobPackage(TEXT("GuidCache"), *Filename, JobIndex, FileIndex))
+				UPackage* Package = LoadCookJobPackage(TEXT("GuidCache"), *Filename, JobIndex, FileIndex);
+				UGuidCache* Child = Package ? FindObject<UGuidCache>(Package, TEXT("GuidCache")) : NULL;
+				if (!Child)
 				{
-					GuidCache.Merge(FindObject<UGuidCache>(Package, TEXT("GuidCache")));
+					warnf(NAME_Error, TEXT("Missing GuidCache in %s"), *Filename);
+					return FALSE;
 				}
+				GuidCache.Merge(Child);
 			}
 			else if (Filename.GetExtension() == GSys->TextureFileCacheExtension)
 			{
@@ -79,24 +98,28 @@ void MergeCookJobs(const FCookPackagesOptions& Options, UPersistentCookerData& C
 			}
 			else if (FindJobShaderPlatform(Leaf, Options.Platform, CachePlatform))
 			{
-				UPackage* UniquePackage = UObject::CreatePackage(NULL,
-					*FString::Printf(TEXT("ShaderCache_%d_%d"), JobIndex, FileIndex));
-				UShaderCache* ParentCache = GetLocalShaderCache(CachePlatform);
-				if (UPackage* Package = UObject::LoadPackage(UniquePackage, *Filename, LOAD_NoWarn))
+				UPackage* Package = LoadCookJobPackage(TEXT("ShaderCache"), *Filename, JobIndex, FileIndex);
+				UShaderCache* Child = Package ? FindObject<UShaderCache>(Package, TEXT("CacheObject")) : NULL;
+				if (!GetLocalShaderCache(CachePlatform)->Merge(Child))
 				{
-					ParentCache->Merge(FindObject<UShaderCache>(Package, TEXT("CacheObject")));
+					warnf(NAME_Error, TEXT("Invalid shader cache in %s"), *Filename);
+					return FALSE;
 				}
 			}
 			else
 			{
-				const FString Target = Filename.Replace(*ChildCookedDirectory, *Destination, FALSE);
-				GFileManager->Copy(*Target, *Filename, FALSE, FALSE, FALSE, NULL);
+				const FFilename Target(Destination * Filename.Mid(ChildCookedDirectory.Len() + 1));
+				if (!GFileManager->MakeDirectory(*Target.GetPath(), TRUE)
+					|| GFileManager->Copy(*Target, *Filename) != COPY_OK)
+				{
+					warnf(NAME_Error, TEXT("Could not copy %s to %s"), *Filename, *Target);
+					return FALSE;
+				}
 			}
 		}
 	}
 
-	CookerData.SaveToDisk();
-	GuidCache.SaveToDisk(Options.Platform == PLATFORM_Xbox360 || Options.Platform == PLATFORM_PS3);
-	SaveLocalShaderCaches();
+	return TextureCache.Flush() && CookerData.SaveToDisk()
+		&& GuidCache.SaveToDisk(Options.Platform == PLATFORM_Xbox360 || Options.Platform == PLATFORM_PS3);
 }
 }

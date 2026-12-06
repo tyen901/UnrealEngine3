@@ -457,9 +457,12 @@ void UShaderCache::FlushId(const class FStaticParameterSet& StaticParameters)
  *
  * @param OtherCache	Shader cache to merge
  */
-void UShaderCache::Merge(UShaderCache* OtherCache)
+UBOOL UShaderCache::Merge(UShaderCache* OtherCache)
 {
-	check(OtherCache && Platform == OtherCache->Platform);
+	if (!OtherCache || Platform != OtherCache->Platform)
+	{
+		return FALSE;
+	}
 
 	//copy over all the material shader maps, overwriting existing ones with incoming ones when necessary
 	for( TMap<FStaticParameterSet,TRefCountPtr<FMaterialShaderMap> >::TIterator MaterialIt(OtherCache->MaterialShaderMap); MaterialIt; ++MaterialIt )
@@ -472,6 +475,7 @@ void UShaderCache::Merge(UShaderCache* OtherCache)
 	CopyMissingRetailShaderCRCs(ShaderTypeCRCs,OtherCache->ShaderTypeCRCs);
 	CopyMissingRetailShaderCRCs(VertexFactoryTypeCRCs,OtherCache->VertexFactoryTypeCRCs);
 #endif
+	return TRUE;
 }
 
 #if UE3_RETAIL_NATIVE_LOOKUP

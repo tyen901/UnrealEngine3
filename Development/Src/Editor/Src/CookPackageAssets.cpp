@@ -565,7 +565,10 @@ void FCookPackageAssets::StoreTextureMip(UTexture2D& Texture, INT MipIndex, cons
 	UBOOL bStoreInSeparateFile)
 {
 	FArchive* Archive = TextureCache.GetArchive(Texture.TextureFileCacheName);
-	check(Archive);
+	if (!Archive)
+	{
+		return;
+	}
 
 	const UBOOL bByteSwap = IsConsoleCook(Options.Platform);
 	FTextureMipBulkData& Bulk = Texture.Mips(MipIndex).Data;
@@ -601,7 +604,7 @@ void FCookPackageAssets::StoreTextureMip(UTexture2D& Texture, INT MipIndex, cons
 	}
 	Archive->Seek(Archive->TotalSize());
 	Bulk.ClearBulkDataFlags(BULKDATA_StoreOnlyPayload);
-	check(!Archive->IsError());
+
 }
 
 UBOOL FCookPackageAssets::WriteTextureOnlyExports(UPackage& Package)

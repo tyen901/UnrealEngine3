@@ -92,7 +92,7 @@ class UGuidCache : public UObject
 	 *
 	 * @param bShouldByteSwapData If TRUE, this will byteswap on save
 	 */
-	void SaveToDisk(UBOOL bShouldByteSwapData);
+	UBOOL SaveToDisk(UBOOL bShouldByteSwapData);
 
 	/**
 	 * Serialize function.

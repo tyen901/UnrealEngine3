@@ -22,9 +22,9 @@ class UPersistentCookerData : public UObject
 	void GatherCookedBulkDataInfos(UObject* Outer);
 	void ClearCookedBulkDataInfos();
 	void AddTextureFileCacheWaste(INT Bytes) { TextureFileCacheWaste += Bytes; }
-	void MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
+	UBOOL MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
 		INT JobIndex, INT FileIndex, FCookerTextureFileCache& TextureCache);
-	void Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
+	UBOOL Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
 		const FString& OtherCookedDirectory);
 
 	void UpdateCookTimestamp();

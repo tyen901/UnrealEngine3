@@ -33,12 +33,12 @@ UGuidCache* UGuidCache::CreateInstance(const TCHAR* Filename)
 	return Instance;
 }
 
-void UGuidCache::SaveToDisk(UBOOL bShouldByteSwapData)
+UBOOL UGuidCache::SaveToDisk(UBOOL bShouldByteSwapData)
 {
 #if !defined(UE3_RETAIL_TD)
 	GetOutermost()->PackageFlags |= PKG_Cooked;
 #endif
-	SavePackage(GetOutermost(), this, 0, *Filename, GError, NULL, bShouldByteSwapData);
+	return SavePackage(GetOutermost(), this, 0, *Filename, GError, NULL, bShouldByteSwapData);
 }
 
 void UGuidCache::Serialize(FArchive& Ar)

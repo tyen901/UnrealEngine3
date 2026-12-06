@@ -80,18 +80,16 @@ void UPersistentCookerData::ClearCookedBulkDataInfos()
 	CookedBulkDataInfoMap.Empty();
 }
 
-void UPersistentCookerData::MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
+UBOOL UPersistentCookerData::MergeJob(const TCHAR* Filename, const FString& ChildCookedDirectory,
 	INT JobIndex, INT FileIndex, FCookerTextureFileCache& TextureCache)
 {
 	UPackage* JobPackage = CreatePackage(NULL, *FString::Printf(TEXT("PersistentCooker_%d_%d"), JobIndex, FileIndex));
-	if (UPackage* Package = LoadPackage(JobPackage, Filename, LOAD_NoWarn))
-	{
-		UPersistentCookerData* Other = FindObject<UPersistentCookerData>(Package, TEXT("PersistentCookerData"));
-		Merge(*Other, TextureCache, ChildCookedDirectory);
-	}
+	UPackage* Package = LoadPackage(JobPackage, Filename, LOAD_NoWarn);
+	UPersistentCookerData* Other = Package ? FindObject<UPersistentCookerData>(Package, TEXT("PersistentCookerData")) : NULL;
+	return Other && Merge(*Other, TextureCache, ChildCookedDirectory);
 }
 
-void UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
+UBOOL UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFileCache& TextureCache,
 	const FString& OtherCookedDirectory)
 {
 	for (TMap<FString, FCookedBulkDataInfo>::TIterator It(Other.CookedBulkDataInfoMap); It; ++It)
@@ -101,22 +99,42 @@ void UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFi
 			continue;
 		}
 
-		FCookedBulkDataInfo& Info = It.Value();
+		FCookedBulkDataInfo Info = It.Value();
 		if (Info.TextureFileCacheName != NAME_None)
 		{
 			FArchive* Destination = TextureCache.GetArchive(Info.TextureFileCacheName);
 			const FString SourceFilename = FCookerTextureFileCache::GetFilename(OtherCookedDirectory, Info.TextureFileCacheName);
 			TScopedPointer<FArchive> Source(GFileManager->CreateFileReader(*SourceFilename));
-			Source->Seek(Info.SavedBulkDataOffsetInFile);
-
-			const INT Size = Align(Info.SavedBulkDataSizeOnDisk, DVD_ECC_BLOCK_SIZE);
-			TArray<BYTE> Payload;
-			Payload.Add(Size);
-			Source->Serialize(Payload.GetData(), Size);
-
+			const INT Offset = Info.SavedBulkDataOffsetInFile;
+			const INT Count = Info.SavedBulkDataSizeOnDisk;
+			if (!Source || !Destination || Offset < 0 || Count < 0 || Count > MAXINT - (DVD_ECC_BLOCK_SIZE - 1))
+			{
+				warnf(NAME_Error, TEXT("Invalid texture cache entry %s in %s"), *It.Key(), *SourceFilename);
+				return FALSE;
+			}
+			INT Remaining = Align(Count, DVD_ECC_BLOCK_SIZE);
+			if (Offset > Source->TotalSize() - Remaining)
+			{
+				warnf(NAME_Error, TEXT("Incomplete texture cache entry %s in %s"), *It.Key(), *SourceFilename);
+				return FALSE;
+			}
+			Source->Seek(Offset);
 			Info.SavedBulkDataOffsetInFile = Destination->Tell();
-			Destination->Serialize(Payload.GetData(), Size);
-			Source.Reset();
+			BYTE Block[DVD_ECC_BLOCK_SIZE];
+			while (Remaining > 0)
+			{
+				Source->Serialize(Block, sizeof(Block));
+				if (Source->IsError())
+				{
+					return FALSE;
+				}
+				Destination->Serialize(Block, sizeof(Block));
+				if (Destination->IsError())
+				{
+					return FALSE;
+				}
+				Remaining -= sizeof(Block);
+			}
 		}
 		CookedBulkDataInfoMap.Set(It.Key(), Info);
 	}
@@ -137,6 +155,7 @@ void UPersistentCookerData::Merge(UPersistentCookerData& Other, FCookerTextureFi
 	}
 	TextureFileCacheWaste += Other.TextureFileCacheWaste;
 	CookTimestamp = Max(CookTimestamp, Other.CookTimestamp);
+	return TRUE;
 }
 
 void UPersistentCookerData::UpdateCookTimestamp()

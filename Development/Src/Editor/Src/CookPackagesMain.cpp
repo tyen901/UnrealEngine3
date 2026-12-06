@@ -736,6 +736,10 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	}
 	else if (!Work.bStripEverythingButTextures || TextureOnly.bContainsTextures)
 	{
+		if (!TextureCache.Flush())
+		{
+			return ECookPackageWrite::Failed;
+		}
 		UObject* SaveRoot = Work.ExportRoot ? static_cast<UObject*>(Work.ExportRoot) : Work.World;
 		const FCookerConformSource Conform = LoadCookerConformSource(Work.DestinationFilename, SaveRoot);
 		if (Conform.bAbort)
@@ -749,11 +753,10 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	}
 
 	CookerData.GatherCookedBulkDataInfos(&Package);
-	if (Result == ECookPackageWrite::Failed || !CookerData.SaveToDisk())
+	if (Result == ECookPackageWrite::Failed || (Result == ECookPackageWrite::PayloadsSaved && !TextureCache.Flush()) || !CookerData.SaveToDisk())
 	{
 		return ECookPackageWrite::Failed;
 	}
-	TextureCache.Flush();
 	if (Work.bSeekFree)
 	{
 		Assets.FinishSeekFreeExports(Work.bNativeScript || Work.bStartup, Work.ShaderCache);

@@ -208,7 +208,7 @@ public:
 	 *
 	 * @param OtherCache	Shader cache to merge
 	 */
-	void Merge(UShaderCache* OtherCache);
+	UBOOL Merge(UShaderCache* OtherCache);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	static void RecordShaderTypeCRC(EShaderPlatform Platform,FShaderType* Type,DWORD CRC);

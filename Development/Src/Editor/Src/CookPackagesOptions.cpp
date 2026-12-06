@@ -191,7 +191,7 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::PrepareOutput(const 
 		return EInitialization::Failed;
 	}
 
-	if (bDistributed)
+	if (bDistributed && !bMergeJobs)
 	{
 		const EInitialization JobResult = PrepareDistributedJob(*Params);
 		if (JobResult != EInitialization::Ready)
@@ -200,6 +200,11 @@ FCookPackagesOptions::EInitialization FCookPackagesOptions::PrepareOutput(const 
 		}
 		const FString JobDirectory = (appGameDir() + TEXT("Jobs-") + GetPlatformName()) * JobName;
 		CookedOutputDirectory = (JobDirectory * GetCookedDirectory()) + PATH_SEPARATOR;
+		if (!GFileManager->MakeDirectory(*CookedOutputDirectory, TRUE))
+		{
+			warnf(NAME_Error, TEXT("Could not create %s"), *CookedOutputDirectory);
+			return EInitialization::Failed;
+		}
 	}
 
 	return EInitialization::Ready;

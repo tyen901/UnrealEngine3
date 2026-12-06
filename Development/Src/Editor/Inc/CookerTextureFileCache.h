@@ -13,8 +13,8 @@ public:
 	~FCookerTextureFileCache();
 
 	FArchive* GetArchive(const FName& CacheName);
-	void Flush();
-	void Close();
+	UBOOL Flush();
+	UBOOL Close();
 
 	static FString GetFilename(const FString& CookedDirectory, const FName& CacheName);
 
@@ -24,5 +24,6 @@ private:
 
 	FString CookedDirectory;
 	UBOOL bByteSwap;
+	UBOOL bFailed = FALSE;
 	TMap<FName, FArchive*> Writers;
 };
