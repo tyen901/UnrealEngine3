@@ -1,4 +1,6 @@
 # The retail SDK exposes C++ interfaces built with the Microsoft x86 ABI.
+include("${CMAKE_CURRENT_LIST_DIR}/../Development/External/PhysXRuntimeWin32.cmake")
+
 function(ue3_find_retail_physx)
     set(physx "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../Development/External/PhysX")
     if(NOT EXISTS "${physx}/FC7-ORIGIN.json")
@@ -53,11 +55,6 @@ function(ue3_link_retail_physx target)
     target_link_libraries(${target} PUBLIC "${retail_physx_loader}" RetailPhysXExtensions
         "${retail_physx_nxd_library}" legacy_stdio_definitions delayimp)
     target_link_options(${target} INTERFACE /DELAYLOAD:PhysXLoader.dll)
-    set_property(TARGET ${target} APPEND PROPERTY UE3_STEAM_RUNTIME_DLLS
-        Binaries/PhysXLocal/PhysXLoader.dll
-        Binaries/PhysXExtensions.dll
-        Binaries/PhysXCore.dll
-        Binaries/PhysXDevice.dll
-        Binaries/NxCooking.dll
-        Binaries/NxCharacter.dll)
+    ue3_physx_runtime_files(runtime_dlls)
+    set_property(TARGET ${target} APPEND PROPERTY UE3_RUNTIME_DLLS ${runtime_dlls})
 endfunction()
