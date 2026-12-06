@@ -67,11 +67,11 @@ simulated function OnToggle(SeqAct_Toggle action)
 	ForceNetRelevant();
 }
 
-simulated function SetFloatParameter(name ParameterName, float Param) {}
-simulated function SetVectorParameter(name ParameterName, vector Param) {}
-simulated function SetColorParameter(name ParameterName, linearcolor Param) {}
-simulated function SetExtColorParameter(name ParameterName, float Red, float Green, float Blue, float Alpha) {}
-simulated function SetActorParameter(name ParameterName, actor Param) {}
+simulated function SetFloatParameter(name ParameterName, float Param);
+simulated function SetVectorParameter(name ParameterName, vector Param);
+simulated function SetColorParameter(name ParameterName, linearcolor Param);
+simulated function SetExtColorParameter(name ParameterName, float Red, float Green, float Blue, float Alpha);
+simulated function SetActorParameter(name ParameterName, actor Param);
 
 defaultproperties
 {

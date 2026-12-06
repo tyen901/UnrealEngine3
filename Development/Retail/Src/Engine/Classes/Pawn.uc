@@ -1807,7 +1807,11 @@ simulated function TurnOff()
 
 state Dying
 {
-	ignores BreathTimer, FellOutOfWorld, PlayWeaponSwitch, PlayNextAnimation, BaseChange, Landed, Died;
+	ignores BreathTimer, FellOutOfWorld, PlayWeaponSwitch, PlayNextAnimation, Died,
+		HitWall, Falling, PhysicsVolumeChange, HeadVolumeChange, Bump;
+
+	singular event BaseChange();
+	event Landed(vector HitNormal, Actor FloorActor);
 
 	singular simulated event OutsideWorldBounds()
 	{

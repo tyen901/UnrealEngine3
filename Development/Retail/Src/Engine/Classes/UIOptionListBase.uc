@@ -21,7 +21,7 @@ const UIKEY_MoveCursorRight = 'MoveCursorRight';
 
 native final function SetDataStoreBinding(string MarkupText, optional int BindingIndex=INDEX_NONE);
 native final function string GetDataStoreBinding(optional int BindingIndex=INDEX_NONE);
-native function bool RefreshSubscriberValue(optional int BindingIndex=INDEX_NONE);
+native final function bool RefreshSubscriberValue(optional int BindingIndex=INDEX_NONE);
 native final function NotifyDataStoreValueUpdated(UIDataStore SourceDataStore, bool bValuesInvalidated,
 	name PropertyTag, UIDataProvider SourceProvider, int ArrayIndex);
 native final function GetBoundDataStores(out array<UIDataStore> OutBoundDataStores);
@@ -32,12 +32,12 @@ native function bool HasNextValue();
 native function OnMoveSelectionLeft(int PlayerIndex);
 native function OnMoveSelectionRight(int PlayerIndex);
 
-delegate UIOptionListButton CreateCustomDecrementButton(UIObject ButtonOwner);
-delegate UIOptionListButton CreateCustomIncrementButton(UIObject ButtonOwner);
+delegate UIOptionListButton CreateCustomDecrementButton(UIOptionListBase ButtonOwner);
+delegate UIOptionListButton CreateCustomIncrementButton(UIOptionListBase ButtonOwner);
 
 function Created(UIObject CreatedWidget, UIScreenObject CreatorContainer)
 {
-	if (CreatorContainer != None)
+	if (CreatedWidget == self)
 	{
 		InitializeInternalControls();
 	}
@@ -55,35 +55,31 @@ function InitializeInternalControls()
 	{
 		if (DecrementButton.BackgroundImageComponent != None)
 		{
-			DecrementButton.BackgroundImageComponent.ImageStyle=IncrementStyle;
+			DecrementButton.BackgroundImageComponent.StyleResolverTag = 'DecrementStyle';
 		}
 		DecrementButton.SetDockTarget(UIFACE_Top, self, UIFACE_Top);
 		DecrementButton.SetDockTarget(UIFACE_Bottom, self, UIFACE_Bottom);
-		DecrementButton.SetDockTarget(UIFACE_Right, self, UIFACE_Right);
+		DecrementButton.SetDockTarget(UIFACE_Left, self, UIFACE_Left);
 		DecrementButton.OnClicked=OnButtonClicked;
 	}
 	if (IncrementButton != None)
 	{
 		if (IncrementButton.BackgroundImageComponent != None)
 		{
-			IncrementButton.BackgroundImageComponent.ImageStyle=DecrementStyle;
+			IncrementButton.BackgroundImageComponent.StyleResolverTag = 'IncrementStyle';
 		}
 		IncrementButton.SetDockTarget(UIFACE_Top, self, UIFACE_Top);
 		IncrementButton.SetDockTarget(UIFACE_Bottom, self, UIFACE_Bottom);
-		IncrementButton.SetDockTarget(UIFACE_Left, self, UIFACE_Left);
+		IncrementButton.SetDockTarget(UIFACE_Right, self, UIFACE_Right);
 		IncrementButton.OnClicked=OnButtonClicked;
 	}
 }
 
 function bool OnButtonClicked(UIScreenObject Sender, int PlayerIndex)
 {
-	if (Sender == None)
+	if (!IsFocused(PlayerIndex) && !SetFocus(None))
 	{
 		return false;
-	}
-	if (!Super.IsFocused(PlayerIndex))
-	{
-		SetFocus(None, PlayerIndex);
 	}
 	if (Sender == DecrementButton)
 	{

@@ -81,11 +81,7 @@ final event NotifyGameSessionEnded()
 	}
 }
 
-final function DebugDumpDataStoreInfo(bool bVerbose)
-{
-	// The retail cooked body omits the debug-only dump.
-	return;
-}
+final function DebugDumpDataStoreInfo(bool bVerbose);
 
 defaultproperties
 {
