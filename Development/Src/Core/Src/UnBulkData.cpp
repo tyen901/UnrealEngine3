@@ -89,9 +89,7 @@ FUntypedBulkData::FUntypedBulkData( const FUntypedBulkData& Other )
 FUntypedBulkData::~FUntypedBulkData()
 {
 	check( LockStatus == LOCKSTATUS_Unlocked );
-#if !UE3_RETAIL_TD
 	if( ShouldFreeOnEmpty() )
-#endif
 	{
 		appFree( BulkData );
 	}

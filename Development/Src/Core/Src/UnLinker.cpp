@@ -408,22 +408,18 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		Ar << Sum.ImportCount   << Sum.ImportOffset;
 		Ar << Sum.DependsOffset;
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (Sum.GetFileVersion() >= VER_ADDED_CROSSLEVEL_REFERENCES)
 		{
 			Ar << Sum.ImportExportGuidsOffset << Sum.ImportGuidsCount << Sum.ExportGuidsCount;
 		}
 		else
-#endif
 		{
 			Sum.ImportExportGuidsOffset = INDEX_NONE;
 		}
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (Sum.GetFileVersion() >= VER_ASSET_THUMBNAILS_IN_PACKAGES)
 		{
 			Ar << Sum.ThumbnailTableOffset;
 		}
-#endif
 
 		INT GenerationCount = Sum.Generations.Num();
 		Ar << Sum.Guid << GenerationCount;
@@ -457,12 +453,10 @@ FArchive& operator<<( FArchive& Ar, FPackageFileSummary& Sum )
 		{
 			Ar << Sum.AdditionalPackagesToCook;
 		}
-#if !UE3_RETAIL_NATIVE_LOOKUP
 		if (Sum.GetFileVersion() >= VER_TEXTURE_PREALLOCATION)
 		{
 			Ar << Sum.TextureAllocations;
 		}
-#endif
 	}
 
 	return Ar;
