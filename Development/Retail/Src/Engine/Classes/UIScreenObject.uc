@@ -37,7 +37,7 @@ delegate NotifyPositionChanged(UIScreenObject Sender);
 
 delegate NotifyResolutionChanged(const out Vector2D OldViewportsize, const out Vector2D NewViewportSize);
 
-transient delegate NotifyActiveStateChanged(
+delegate transient NotifyActiveStateChanged(
 	UIScreenObject Sender,
 	int PlayerIndex,
 	UIState NewlyActiveState,

@@ -5,8 +5,8 @@ class DataStoreClient extends UIRoot
 
 struct native transient PlayerDataStoreGroup
 {
-	var const transient alwaysinit LocalPlayer PlayerOwner;
-	var const transient alwaysinit array<UIDataStore> DataStores;
+	var const transient LocalPlayer PlayerOwner;
+	var const transient array<UIDataStore> DataStores;
 };
 
 var config array<string> GlobalDataStoreClasses;
