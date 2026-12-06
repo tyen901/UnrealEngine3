@@ -393,7 +393,6 @@ defaultproperties
 	DefaultPostProcessSettingsModifierXbox360=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
 	DefaultPostProcessSettingsModifierPS3=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
 	DefaultPostProcessSettingsModifierPC=`RETAIL_NEUTRAL_POST_PROCESS_MODIFIER
-	SquintModeKernelSize=128
 	TimeDilation=1
 	DemoPlayTimeDilation=1
 	TdTimeDilation=1
@@ -404,13 +403,9 @@ defaultproperties
 	BSPVertex=Texture2D'EngineResources.BSPVertex'
 	PointLightRadiusGlobalModifyer=1
 	StallZ=1000000
-	DefaultGravityZ=-800
-	RBPhysicsGravityScaling=1
 	MoveRepSize=42
 	PackedLightAndShadowMapTextureSize=1024
 	DefaultColorScale=(X=1,Y=1,Z=1)
-	EmitterPoolClassPath="TdGame.TdEmitterPool"
-	DecalManagerClassPath="Engine.DecalManager"
 	MaxPhysicsDeltaTime=0.333333343
 	Begin Object Class=PhysicsLODVerticalEmitter Name=PhysicsLODVerticalEmitter0
 	End Object

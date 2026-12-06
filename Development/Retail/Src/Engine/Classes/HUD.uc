@@ -912,15 +912,9 @@ defaultproperties
 	RedColor=(R=255,G=0,B=0,A=255)
 	ProgressFadeTime=1.0
 	MOTDColor=(R=255,G=255,B=255,A=255)
-	bShowHUD=True
-	bMessageBeep=True
-	HudCanvasScale=0.95
 	ConsoleColor=(R=153,G=216,B=253,A=255)
-	ConsoleMessageCount=16
-	ConsoleFontSize=5
 	MaxHUDAreaMessageCount=3
 	ConsoleMessagePosY=0.8
-	DebugDisplay(0)=AI
 	bHidden=True
 	TickGroup=TG_DuringAsyncWork
 }

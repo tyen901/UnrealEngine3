@@ -9,6 +9,5 @@ var config int MaxLightComponents;
 
 defaultproperties
 {
-	MaxLightComponents=1000
 	Components=()
 }

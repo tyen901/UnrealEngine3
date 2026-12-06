@@ -27,10 +27,6 @@ static function string GetString(optional int Switch, optional bool bPRI1HUD, op
 
 defaultproperties
 {
-	FailMessage(0)="FAILED TO JOIN GAME.  NEED PASSWORD."
-	FailMessage(1)="FAILED TO JOIN GAME.  WRONG PASSWORD."
-	FailMessage(2)="FAILED TO JOIN GAME.  GAME HAS STARTED."
-	FailMessage(3)="FAILED TO JOIN GAME."
 	bIsUnique=true
 	DrawColor=(R=255,G=0,B=128,A=255)
 	FontSize=1

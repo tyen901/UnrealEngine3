@@ -11,8 +11,3 @@ cpptext
 protected:
 	virtual void UpdateComponentsInternal(UBOOL bCollisionUpdate = FALSE);
 }
-
-defaultproperties
-{
-	MaxStaticMeshComponents=1000
-}

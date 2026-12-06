@@ -241,9 +241,3 @@ delegate OnGameInviteAccepted(OnlineGameSettings GameInviteSettings);
 function bool AcceptGameInvite(byte LocalUserNum);
 
 function bool RecalculateSkillRating(const out array<OnlineSubsystem.UniqueNetId> Players);
-
-defaultproperties
-{
-	LanAnnouncePort=14001
-	LanQueryTimeout=5.0000000
-}

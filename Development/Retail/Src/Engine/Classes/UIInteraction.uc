@@ -236,40 +236,6 @@ function NotifyGameSessionEnded()
 defaultproperties
 {
 	SceneClientClass=class'GameUISceneClient'
-	UISkinName="UI_Skins.UI_Skins_TDUISkins2"
-	UISoundCueNames(0)=GenericError
-	UISoundCueNames(1)=MouseEnter
-	UISoundCueNames(2)=MouseExit
-	UISoundCueNames(3)=Clicked
-	UISoundCueNames(4)=Focused
-	UISoundCueNames(5)=SceneOpened
-	UISoundCueNames(6)=SceneClosed
-	UISoundCueNames(7)=ListSubmit
-	UISoundCueNames(8)=ListUp
-	UISoundCueNames(9)=ListDown
-	UISoundCueNames(10)=SliderIncrement
-	UISoundCueNames(11)=SliderDecrement
-	UISoundCueNames(12)=NavigateUp
-	UISoundCueNames(13)=NavigateDown
-	UISoundCueNames(14)=NavigateLeft
-	UISoundCueNames(15)=NavigateRight
-	UISoundCueNames(16)=CheckboxChecked
-	UISoundCueNames(17)=CheckboxUnchecked
-	UISoundCueNames(18)=Accept
-	UISoundCueNames(19)=Cancel
-	UISoundCueNames(20)=Default
-	UISoundCueNames(21)=Dialogue
-	UISoundCueNames(22)=TabChangeLeft
-	UISoundCueNames(23)=TabChangeRight
-	bCaptureUnprocessedInput=true
-	UIJoystickDeadZone=0.9
-	UIAxisMultiplier=1.0
-	AxisRepeatDelay=0.2
-	MouseButtonRepeatDelay=0.15
-	DoubleClickTriggerSeconds=0.5
-	DoubleClickPixelTolerance=1
-	ToolTipInitialDelaySeconds=0.25
-	ToolTipExpirationSeconds=5.0
 	AxisInputEmulation(0)=(bEnabled=true)
 	AxisInputEmulation(1)=(bEnabled=true)
 	AxisInputEmulation(2)=(bEnabled=true)

@@ -86,29 +86,3 @@ static function string GetString(optional int Switch, optional bool bPRI1HUD, op
 	}
 	return "";
 }
-
-defaultproperties
-{
-	SwitchLevelMessage="Switching Levels"
-	LeftMessage=" left the game."
-	FailedTeamMessage="Could not find team for player"
-	FailedPlaceMessage="Could not find a starting spot"
-	FailedSpawnMessage="Could not spawn player"
-	EnteredMessage=" entered the game."
-	MaxedOutMessage="Server is already at capacity."
-	ArbitrationMessage="Arbitration Message (c.f. GameInfo.uc)"
-	OvertimeMessage="Score tied at the end of regulation. Sudden Death Overtime!!!"
-	GlobalNameChange="changed name to"
-	NewTeamMessage="is now on"
-	NoNameChange="Name is already in use."
-	VoteStarted="started a vote."
-	VotePassed="Vote passed."
-	MustHaveStats="Must have stats enabled to join this server."
-	CantBeSpectator="Sorry, you cannot become a spectator at this time."
-	CantBePlayer="Sorry, you cannot become an active player at this time."
-	BecameSpectator="became a spectator."
-	NewPlayerMessage="A new player entered the game."
-	KickWarning="You are about to be kicked for idling!"
-	NewSpecMessage="A spectator entered the game/"
-	SpecEnteredMessage=" joined as a spectator."
-}

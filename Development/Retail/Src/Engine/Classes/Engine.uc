@@ -211,64 +211,6 @@ event DispatchExternalUIChange(bool bIsOpening);
 
 defaultproperties
 {
-	TinyFontName="UI_Fonts_Final.Helvetica_Small_Normal"
-	SmallFontName="EngineFonts.SmallFont"
-	MediumFontName="UI_Fonts_Final.Helvetica_Small_Normal"
-	LargeFontName="EngineFonts.LargeFont"
-	SubtitleFontName="UI_Fonts_Final.Helvetica_Small_Bold"
-	ConsoleClassName="TdGame.TdConsole"
-	GameViewportClientClassName="TdGame.TdGameViewportClient"
-	DataStoreClientClassName="Engine.DataStoreClient"
-	LocalPlayerClassName="Engine.LocalPlayer"
-	DefaultMaterialName="EngineMaterials.DefaultMaterial"
-	WireframeMaterialName="EngineMaterials.WireframeMaterial"
-	EmissiveTexturedMaterialName="EngineMaterials.EmissiveTexturedMaterial"
-	GeomMaterialName="EngineMaterials.GeomMaterial"
-	DefaultFogVolumeMaterialName="EngineMaterials.FogVolumeMaterial"
-	TickMaterialName="EditorMaterials.Tick_Mat"
-	CrossMaterialName="EditorMaterials.Cross_Mat"
-	LevelColorationLitMaterialName="EngineMaterials.LevelColorationLitMaterial"
-	LevelColorationUnlitMaterialName="EngineMaterials.LevelColorationUnlitMaterial"
-	RemoveSurfaceMaterialName="EngineMaterials.RemoveSurfaceMaterial"
-	LightComplexityColors=((B=0,G=0,R=0,A=1),(B=0,G=255,R=0,A=1),(B=0,G=191,R=63,A=1),(B=0,G=127,R=127,A=1),(B=0,G=63,R=191,A=1),(B=0,G=0,R=255,A=1))
-	ShaderComplexityColors=((B=100,G=255,R=0,A=1),(B=0,G=255,R=0,A=1),(B=0,G=191,R=63,A=1),(B=0,G=127,R=127,A=1),(B=0,G=63,R=191,A=1),(B=0,G=0,R=255,A=1))
-	bUsePixelShaderComplexity=true
-	bUseAdditiveComplexity=true
-	bCaptureCharacterLighting=true
-	bUseSound=true
-	bUseTextureStreaming=true
-	bUseBackgroundLevelStreaming=true
-	bSubtitlesEnabled=true
-	bOnScreenKismetWarnings=true
-	bEnableVSMShadows=true
-	bAllowBetterModulatedShadows=true
-	bDisablePhysXHardwareSupport=true
-	MaxPixelShaderAdditiveComplexityCount=300.0
-	MaxPixelShaderOpaqueComplexityCount=100.0
-	MaxVertexShaderComplexityCount=100.0
-	IdealTextureDensity=13.0
-	MaxTextureDensity=55.0
-	MinLightmapTextureDensity=0.001
-	IdealLightmapTextureDensity=0.05
-	MaxLightmapTextureDensity=2.5
-	EditorBrushMaterialName="EngineMaterials.EditorBrushMaterial"
-	DefaultPhysMaterialName="EngineMaterials.DefaultPhysicalMaterial"
-	TerrainErrorMaterialName="EngineMaterials.MaterialError_Mat"
-	TerrainMaterialMaxTextureCount=16
-	TerrainTessellationCheckCount=6
-	TerrainTessellationCheckDistance=4096.0
-	DefaultOnlineSubsystemName="Tp.TpSystem"
-	DefaultPostProcessName="FX_PostProcess.FX_PostProcess"
-	ThumbnailSkeletalMeshPostProcessName="EngineMaterials.DefaultThumbnailPostProcess"
-	ThumbnailParticleSystemPostProcessName="EngineMaterials.DefaultThumbnailPostProcess"
-	ThumbnailMaterialPostProcessName="EngineMaterials.DefaultThumbnailPostProcess"
-	DefaultUIScenePostProcessName="FX_PostProcess.FX_PostProcessUI"
-	DefaultUICaretMaterialName="EngineMaterials.BlinkingCaret"
-	SceneCaptureReflectActorMaterialName="EngineMaterials.ScreenMaterial"
-	SceneCaptureCubeActorMaterialName="EngineMaterials.CubeMaterial"
-	RandomAngleTextureName="EngineMaterials.RandomAngles"
-	RandomNormalTextureName="EngineMaterials.RandomNormal"
-	TimeBetweenPurgingPendingKillObjects=60.0
 	C_WorldBox=(B=40,G=0,R=0,A=255)
 	C_BrushWire=(B=0,G=0,R=192,A=255)
 	C_AddWire=(B=255,G=127,R=127,A=255)
@@ -281,17 +223,4 @@ defaultproperties
 	C_BSPCollision=(B=223,G=157,R=149,A=255)
 	C_OrthoBackground=(B=163,G=163,R=163,A=255)
 	C_Volume=(B=255,G=196,R=255,A=255)
-	ScoutClassName="TdGame.TdScout"
-	ShadowFilterRadius=2.0
-	DepthBias=0.02
-	ModShadowFadeDistanceExponent=0.2
-	CameraRotationThreshold=45.0
-	CameraTranslationThreshold=10000.0
-	PrimitiveProbablyVisibleTime=8.0
-	PercentUnoccludedRequeries=0.125
-	ShadowVolumeLightRadiusThreshold=1000.0
-	ShadowVolumePrimitiveScreenSpacePercentageThreshold=0.25
-	TerrainCollisionMaterialName="EngineMaterials.TerrainCollisionMaterial"
-	BeginUPTryCount=200000
-	NetClientTicksPerSecond=200.0
 }

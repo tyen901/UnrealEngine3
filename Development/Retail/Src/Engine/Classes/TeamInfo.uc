@@ -131,7 +131,6 @@ simulated native function byte GetTeamNum();
 
 defaultproperties
 {
-	TeamName="Team"
 	TeamIndex=-1
 	TeamColor=(R=255,G=64,B=64,A=255)
 	TickGroup=TG_DuringAsyncWork

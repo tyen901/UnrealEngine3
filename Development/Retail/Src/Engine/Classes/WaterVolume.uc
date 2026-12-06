@@ -65,7 +65,6 @@ defaultproperties
 
 	bWaterVolume=True
 	FluidFriction=2.4
-	LocationName="under water"
 	BrushComponent=BrushComponent0
 	Components(0)=BrushComponent0
 	CollisionComponent=BrushComponent0

@@ -16,8 +16,3 @@ event UIStyle_Data GetDefaultStyle()
 {
 	return GetStyleForStateByClass(class'UIState_Enabled');
 }
-
-defaultproperties
-{
-	StyleName="Default Style"
-}

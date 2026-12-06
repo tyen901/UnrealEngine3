@@ -39,16 +39,3 @@ var config bool bSnapToGrid;
 var config bool bShowDockHandles;
 var config int ToolMode;
 var config int GridSize;
-
-defaultproperties
-{
-	WindowPosition=(X=256,Y=256,Width=1024,Height=768)
-	bRenderViewportOutline=true
-	bRenderContainerOutline=true
-	bRenderSelectionOutline=true
-	bRenderPerWidgetSelectionOutline=true
-	mViewDrawGrid=true
-	bSnapToGrid=true
-	bShowDockHandles=true
-	GridSize=8
-}

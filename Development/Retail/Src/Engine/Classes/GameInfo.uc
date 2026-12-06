@@ -2440,18 +2440,12 @@ defaultproperties
 	bRestartLevel=true
 	bPauseable=true
 	bDelayedStart=true
-	bChangeLevels=true
 	PauseGameSpeed=0.0000001
-	GameDifficulty=1.0
 	GameSpeed=1.0
 	HUDType=class'HUD'
-	MaxSpectators=2
 	MaxSpectatorsAllowed=32
-	MaxPlayers=16
 	MaxPlayersAllowed=32
 	CurrentID=1
-	DefaultPlayerName="Player"
-	GameName="Game"
 	FearCostFallOff=0.95
 	DeathMessageClass=class'LocalMessage'
 	GameMessageClass=class'GameMessage'
@@ -2460,7 +2454,5 @@ defaultproperties
 	PlayerControllerClass=class'PlayerController'
 	PlayerReplicationInfoClass=class'PlayerReplicationInfo'
 	GameReplicationInfoClass=class'GameReplicationInfo'
-	TimeMarginSlack=1.35
-	MinTimeMargin=-1.0
 	Components.Remove(Sprite)
 }

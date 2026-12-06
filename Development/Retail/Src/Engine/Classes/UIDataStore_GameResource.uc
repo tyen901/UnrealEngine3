@@ -16,6 +16,4 @@ var const private native transient MultiMap_Mirror ListElementProviders{TMultiMa
 defaultproperties
 {
 	Tag=GameResources
-	ElementProviderTypes(0)=(ProviderTag=GameTypes,ProviderClassName="Engine.UIGameInfoSummary")
-	ElementProviderTypes(1)=(ProviderTag=KeyBindings,ProviderClassName="TdGame.UIDataProvider_TdKeyBinding")
 }

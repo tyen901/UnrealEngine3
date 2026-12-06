@@ -40,15 +40,4 @@ var config array<config ClassMoveInfo> ClassRelocationInfo;
 defaultproperties
 {
 	NotifyVtbl=()
-	AutoSave=true
-	AutosaveTimeMinutes=10
-	PackagesToBeFullyLoadedAtStartup(0)="EditorMaterials"
-	PackagesToBeFullyLoadedAtStartup(1)="EditorMeshes"
-	PackagesToBeFullyLoadedAtStartup(2)="EditorResources"
-	PackagesToBeFullyLoadedAtStartup(3)="EngineMaterials"
-	PackagesToBeFullyLoadedAtStartup(4)="EngineFonts"
-	PackagesToBeFullyLoadedAtStartup(5)="EngineScenes"
-	PackagesToBeFullyLoadedAtStartup(6)="EngineResources"
-	PackagesToBeFullyLoadedAtStartup(7)="DefaultUISkin"
-	PackagesToBeFullyLoadedAtStartup(8)="Engine_MI_Shaders"
 }

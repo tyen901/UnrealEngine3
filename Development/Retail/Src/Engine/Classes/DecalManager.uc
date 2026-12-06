@@ -132,7 +132,5 @@ defaultproperties
 	Begin Object Class=DecalComponent Name=BaseDecal
 	End Object
 	DecalTemplate=BaseDecal
-	MaxActiveDecals=100
-	DecalLifeSpan=30.0
 	TickGroup=TG_DuringAsyncWork
 }

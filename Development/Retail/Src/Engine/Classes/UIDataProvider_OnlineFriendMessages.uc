@@ -94,12 +94,3 @@ function OnGameInviteReceived(byte LocalUserNum, string InviterName)
 	LastInviteFrom = InviterName;
 	ReadMessages();
 }
-
-defaultproperties
-{
-	SendingPlayerNameCol="Sender's Name"
-	bIsFriendInviteCol="Friend Invitation"
-	bWasAcceptedCol="Friend Was Accepted"
-	bWasDeniedCol="Friend Was Denied"
-	MessageCol="Message"
-}

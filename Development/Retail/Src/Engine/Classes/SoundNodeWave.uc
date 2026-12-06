@@ -30,12 +30,6 @@ struct native SubtitleCue
 {
 	var() const localized string Text;
 	var() const localized float Time;
-
-	structdefaultproperties
-	{
-		Text=""
-		Time=0.0000000
-	}
 };
 
 var(Compression) int CompressionQuality;

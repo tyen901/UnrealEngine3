@@ -8,6 +8,5 @@ class ActorFactoryPlayerStart extends ActorFactory
 defaultproperties
 {
 	MenuName="Add PlayerStart"
-	MenuPriority=1
 	NewActorClass=Class'Engine.PlayerStart'
 }

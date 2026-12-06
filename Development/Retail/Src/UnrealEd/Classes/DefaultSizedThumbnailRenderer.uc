@@ -5,9 +5,3 @@ class DefaultSizedThumbnailRenderer extends ThumbnailRenderer
 
 var config int DefaultSizeX;
 var config int DefaultSizeY;
-
-defaultproperties
-{
-	DefaultSizeX=512
-	DefaultSizeY=512
-}

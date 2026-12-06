@@ -55,9 +55,6 @@ static function float VehicleDamageScalingFor(Vehicle V)
 
 defaultproperties
 {
-	DeathString="`o was killed by `k."
-	FemaleSuicide="`o killed herself."
-	MaleSuicide="`o killed himself."
 	bArmorStops=True
 	bLocationalHit=True
 	bCausesBlood=True

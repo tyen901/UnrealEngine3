@@ -46,14 +46,3 @@ function OnPlayersReadComplete()
 		}
 	}
 }
-
-defaultproperties
-{
-	NickNameCol="Name"
-	PresenceInfoCol="Online Status"
-	bIsOnlineCol="Is Online"
-	bIsPlayingCol="Is Playing"
-	bIsPlayingThisGameCol="Is Playing This Game"
-	bIsJoinableCol="Is Joinable"
-	bHasVoiceSupportCol="Has Voice Support"
-}

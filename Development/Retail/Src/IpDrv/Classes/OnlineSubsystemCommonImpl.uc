@@ -11,9 +11,3 @@ var OnlineGameInterfaceImpl GameInterfaceImpl;
 event string GetPlayerNicknameFromIndex(int UserIndex);
 
 event UniqueNetId GetPlayerUniqueNetIdFromIndex(int UserIndex);
-
-defaultproperties
-{
-	MaxLocalTalkers=1
-	MaxRemoteTalkers=16
-}

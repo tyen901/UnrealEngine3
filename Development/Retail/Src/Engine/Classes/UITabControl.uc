@@ -502,7 +502,6 @@ defaultproperties
 	TabButtonPadding(1)=(Value=0.02,ScaleType=UIEXTENTEVAL_PercentOwner,Orientation=UIORIENT_Vertical)
 	TabButtonBackgroundStyle=(DefaultStyleTag=TabButtonBackgroundStyle,RequiredStyleClass=class'UIStyle_Image')
 	TabButtonCaptionStyle=(DefaultStyleTag=DefaultTabButtonStringStyle,RequiredStyleClass=class'UIStyle_Combo')
-	bAllowPagePreviews=true
 	bUpdateLayout=true
 	bSupportsPrimaryStyle=false
 	DefaultStates(0)=class'UIState_Enabled'

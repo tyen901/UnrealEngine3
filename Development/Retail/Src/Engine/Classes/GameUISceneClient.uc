@@ -538,20 +538,7 @@ function UIAnimationSeq AnimLookupSequence(name SequenceName)
 
 defaultproperties
 {
-	bEnableDebugInput=True
-	bRenderDebugInfoAtTop=True
-	bRenderActiveControlInfo=True
-	bRenderFocusedControlInfo=True
-	bRenderTargetControlInfo=True
-	bSelectVisibleTargetsOnly=True
-	bDisplayFullPaths=True
-	bShowWidgetPath=True
-	bShowRenderBounds=True
-	bShowCurrentState=True
-	bShowMousePos=True
-	bRestrictActiveControlToFocusedScene=True
 	DefaultUITexture(0)=Texture2D'EngineResources.White'
 	DefaultUITexture(1)=Texture2D'EngineResources.Black'
 	DefaultUITexture(2)=Texture2D'EngineResources.Gray'
-	OverlaySceneAlphaModulation=0.25
 }

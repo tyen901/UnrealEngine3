@@ -30,18 +30,6 @@ var(Snap) config float LinearSnap;
 defaultproperties
 {
 	PhysicsBlend=1.0
-	bPromptOnBoneDelete=true
-	bShowNamesInHierarchy=true
-	PokePauseTime=0.5
-	PokeBlendTime=0.5
 	AngularSpringScale=1.0
 	AngularDampingScale=1.0
-	SimSpeed=1.0
-	FloorGap=25.0
-	GravScale=1.0
-	PokeStrength=100.0
-	SkyBrightness=0.25
-	Brightness=1.0
-	AngularSnap=15.0
-	LinearSnap=2.0
 }

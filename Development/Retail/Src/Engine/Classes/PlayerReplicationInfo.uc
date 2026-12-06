@@ -476,9 +476,6 @@ function SetPlayerAlias(string NewAlias)
 defaultproperties
 {
 	bControllerVibrationAllowed=True
-	StringDead="Dead"
-	StringSpectating="Spectating"
-	StringUnknown="Unknown"
 	GameMessageClass=class'GameMessage'
 	TickGroup=TG_DuringAsyncWork
 	NetUpdateFrequency=1

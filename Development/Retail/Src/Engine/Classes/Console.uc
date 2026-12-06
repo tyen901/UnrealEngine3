@@ -724,9 +724,6 @@ defaultproperties
 {
 	DefaultTexture_Black=Texture2D'EngineResources.Black'
 	DefaultTexture_White=Texture2D'EngineResources.White'
-	ConsoleKey=Tilde
-	MaxScrollbackSize=1024
-	HistoryBot=-1
 	OnReceivedNativeInputKey=InputKey
 	OnReceivedNativeInputChar=InputChar
 }

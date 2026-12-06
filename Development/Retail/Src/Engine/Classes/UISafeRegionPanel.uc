@@ -17,8 +17,6 @@ var(Safe) bool bForce16x9AspectRatio;
 
 defaultproperties
 {
-	RegionPercentages(0)=0.85
-	RegionPercentages(1)=0.8
 	Begin Object Name=WidgetEventComponent
 	End Object
 	EventProvider=WidgetEventComponent

@@ -14,13 +14,3 @@ var config float PP_MidTonesMultiplier;
 var config float PP_ShadowsMultiplier;
 
 native function SwitchController(PlayerController PC);
-
-defaultproperties
-{
-	ConfiguredInternetSpeed=10000
-	ConfiguredLanSpeed=20000
-	PP_DesaturationMultiplier=1.0000000
-	PP_HighlightsMultiplier=1.0000000
-	PP_MidTonesMultiplier=1.0000000
-	PP_ShadowsMultiplier=1.0000000
-}

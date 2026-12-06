@@ -99,7 +99,4 @@ defaultproperties
 {
 	LastURL=(Protocol="",Host="",Port=0,Map="",Op=(),Portal="",Valid=1)
 	LastRemoteURL=(Protocol="",Host="",Port=0,Map="",Op=(),Portal="",Valid=1)
-	bSmoothFrameRate=true
-	MaxSmoothedFrameRate=62.0000000
-	MinSmoothedFrameRate=22.0000000
 }

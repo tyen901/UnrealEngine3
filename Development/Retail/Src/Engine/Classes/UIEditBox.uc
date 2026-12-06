@@ -106,7 +106,6 @@ defaultproperties
 	BackgroundImageComponent=EditboxBackgroundTemplate
 
 	DataSource=(Subscriber=None,RequiredFieldType=DATATYPE_Property,MarkupString="",BindingIndex=-1,DataStoreName=None,DataStoreField=None,ResolvedDataStore=None)
-	InitialValue="Initial Editbox Value"
 	PrimaryStyle=(DefaultStyleTag=DefaultEditboxStyle,RequiredStyleClass=class'UIStyle_Combo')
 	bSupportsPrimaryStyle=false
 	DefaultStates=(class'UIState_Enabled',class'UIState_Disabled',class'UIState_Focused',class'UIState_Active',class'UIState_Pressed')
