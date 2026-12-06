@@ -86,7 +86,7 @@ final function SetControllerId(int NewControllerId)
 		OtherPlayer = ViewportClient.FindPlayerByControllerId(NewControllerId);
 		if(OtherPlayer != none)
 		{
-			OtherPlayer.super(LocalPlayer).SetControllerId(CurrentControllerId);
+			OtherPlayer.SetControllerId(CurrentControllerId);
 		}
 		ControllerId = NewControllerId;
 		if(Actor != none)

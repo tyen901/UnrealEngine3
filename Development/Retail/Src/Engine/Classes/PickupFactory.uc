@@ -160,7 +160,7 @@ function StartSleeping()
 
 event float DetourWeight(Pawn Other, float PathWeight)
 {
-	return ReplacementFactory != None ? ReplacementFactory.DetourWeight(Other, PathWeight) : 0;
+	return ReplacementFactory != None ? ReplacementFactory.DetourWeight(Other, PathWeight) : 0.0;
 }
 
 function SpawnCopyFor(Pawn Recipient)

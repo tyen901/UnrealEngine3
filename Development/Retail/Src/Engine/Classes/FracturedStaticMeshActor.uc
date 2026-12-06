@@ -60,7 +60,7 @@ function array<byte> BreakOffIsolatedIslands(array<byte> FragmentVis, array<int>
 	while(GroupIdx < FragGroups.Length)
 	{
 		FragGroup = FragGroups[GroupIdx];
-		if(!FragGroup.bGroupIsRooted || (int(Physics) == int(10)) && GroupIdx > 0)
+		if(!FragGroup.bGroupIsRooted || (Physics == PHYS_RigidBody) && GroupIdx > 0)
 		{
 			ChunkAngVel = (0.2500000 * VRand()) * FracMesh.ChunkAngVel;
 			ChunkAngVel.Z *= 0.5000000;
@@ -112,12 +112,12 @@ event TakeDamage(int Damage, Controller EventInstigator, Vector HitLocation, Vec
 	{
 		FracMesh = FracturedStaticMesh(FracturedStaticMeshComponent.StaticMesh);
 		FragmentVis = FracturedStaticMeshComponent.GetVisibleFragments();
-		if(int(Physics) == int(10))
+		if(Physics == PHYS_RigidBody)
 		{
 			I = 0;
 			while(I < FragmentVis.Length)
 			{
-				if(int(FragmentVis[I]) != int(0))
+				if(FragmentVis[I] != 0)
 				{
 					TotalVisible++;
 				}
@@ -158,7 +158,7 @@ event TakeDamage(int Damage, Controller EventInstigator, Vector HitLocation, Vec
 			FragmentVis = BreakOffIsolatedIslands(FragmentVis, IgnoreFrags, ChunkDir, NoCollParts);
 		}
 		FracturedStaticMeshComponent.SetVisibleFragments(FragmentVis);
-		if(int(Physics) == int(10))
+		if(Physics == PHYS_RigidBody)
 		{
 			RecreatePhysState();
 		}
@@ -179,7 +179,7 @@ event Explode()
 	I = 0;
 	while(I < FragmentVis.Length)
 	{
-		if((int(FragmentVis[I]) != int(0)) && I != FracturedStaticMeshComponent.GetCoreFragmentIndex())
+		if((FragmentVis[I] != 0) && I != FracturedStaticMeshComponent.GetCoreFragmentIndex())
 		{
 			SpawnDir = FracturedStaticMeshComponent.GetFragmentAverageExteriorNormal(I);
 			FracPart = SpawnPart(I, ((0.5000000 * SpawnDir) * FracMesh.ChunkLinVel) + Velocity, (0.5000000 * VRand()) * FracMesh.ChunkAngVel);
@@ -188,7 +188,7 @@ event Explode()
 		}
 		I++;
 	}
-	if(int(Physics) == int(10))
+	if(Physics == PHYS_RigidBody)
 	{
 		Destroy();
 	}
@@ -215,7 +215,7 @@ event BreakOffPartsInRadius(Vector Origin, float Radius, float RBStrength)
 	I = 0;
 	while(I < FragmentVis.Length)
 	{
-		if((int(FragmentVis[I]) != int(0)) && I != FracturedStaticMeshComponent.GetCoreFragmentIndex())
+		if((FragmentVis[I] != 0) && I != FracturedStaticMeshComponent.GetCoreFragmentIndex())
 		{
 			FracBox = FracturedStaticMeshComponent.GetFragmentBox(I);
 			FracCenter = 0.5000000 * (FracBox.Max + FracBox.Min);
@@ -241,7 +241,7 @@ event BreakOffPartsInRadius(Vector Origin, float Radius, float RBStrength)
 		FragmentVis = BreakOffIsolatedIslands(FragmentVis, IgnoreFrags, ApproxExploDir, NoCollParts);
 	}
 	FracturedStaticMeshComponent.SetVisibleFragments(FragmentVis);
-	if(int(Physics) == int(10))
+	if(Physics == PHYS_RigidBody)
 	{
 		RecreatePhysState();
 	}

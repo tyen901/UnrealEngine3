@@ -440,7 +440,7 @@ static function int GetIntOption(string Options, string ParseString, int Current
 
 static event class<GameInfo> SetGameType(string MapName, string Options, string Portal)
 {
-	return Class;
+	return default.Class;
 }
 
 event InitGame(string Options, out string ErrorMessage)
@@ -964,7 +964,7 @@ function RestartPlayer(Controller NewPlayer)
 		return;
 	}
 
-	TeamNum = NewPlayer.PlayerReplicationInfo == None || NewPlayer.PlayerReplicationInfo.Team == None
+	TeamNum = (NewPlayer.PlayerReplicationInfo == None || NewPlayer.PlayerReplicationInfo.Team == None)
 		? 255 : NewPlayer.PlayerReplicationInfo.Team.TeamIndex;
 	StartSpot = FindPlayerStart(NewPlayer, byte(TeamNum));
 	if (StartSpot == None)
@@ -1702,7 +1702,7 @@ function PlayerStart ChoosePlayerStart(Controller Player, optional byte InTeam)
 	local float NewRating;
 	local byte Team;
 
-	Team = Player != None && Player.PlayerReplicationInfo != None && Player.PlayerReplicationInfo.Team != None
+	Team = (Player != None && Player.PlayerReplicationInfo != None && Player.PlayerReplicationInfo.Team != None)
 		? byte(Player.PlayerReplicationInfo.Team.TeamIndex) : InTeam;
 	foreach WorldInfo.AllNavigationPoints(class'PlayerStart', P)
 	{

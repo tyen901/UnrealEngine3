@@ -13,10 +13,10 @@ var float Position;
 
 replication
 {
-	if(bNetInitial && int(Role) == int(ROLE_Authority))
+	if(bNetInitial && Role == ROLE_Authority)
 		InterpAction;
 
-	if(bNetDirty && int(Role) == int(ROLE_Authority))
+	if(bNetDirty && Role == ROLE_Authority)
 		PlayRate, Position,
 		bIsPlaying, bPaused,
 		bReversePlayback;

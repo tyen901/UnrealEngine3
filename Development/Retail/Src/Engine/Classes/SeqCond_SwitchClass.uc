@@ -26,7 +26,7 @@ event VerifyDefaultCaseValue()
 
 event bool IsFallThruEnabled(int ValueIndex)
 {
-	return ((ValueIndex >= 0) && ValueIndex < ClassArray.Length) && int(ClassArray[ValueIndex].bFallThru) != int(0);
+	return ((ValueIndex >= 0) && ValueIndex < ClassArray.Length) && ClassArray[ValueIndex].bFallThru != 0;
 }
 
 event InsertValueEntry(int InsertIndex)

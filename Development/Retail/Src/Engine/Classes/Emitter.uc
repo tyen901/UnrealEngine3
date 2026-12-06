@@ -18,7 +18,7 @@ native event SetTemplate(ParticleSystem NewTemplate, optional bool bDestroyOnFin
 simulated event PostBeginPlay()
 {
 	super.PostBeginPlay();
-	if(int(WorldInfo.NetMode) == int(NM_DedicatedServer))
+	if(WorldInfo.NetMode == NM_DedicatedServer)
 	{
 		LifeSpan = 0.2000000;
 	}
@@ -96,7 +96,7 @@ simulated function SetFloatParameter(name ParameterName, float Param)
 {
 	if(ParticleSystemComponent != none)
 	{
-		ParticleSystemComponent.super(Emitter).SetFloatParameter(ParameterName, Param);
+		ParticleSystemComponent.SetFloatParameter(ParameterName, Param);
 	}
 }
 
@@ -104,7 +104,7 @@ simulated function SetVectorParameter(name ParameterName, Vector Param)
 {
 	if(ParticleSystemComponent != none)
 	{
-		ParticleSystemComponent.super(Emitter).SetVectorParameter(ParameterName, Param);
+		ParticleSystemComponent.SetVectorParameter(ParameterName, Param);
 	}
 }
 
@@ -112,7 +112,7 @@ simulated function SetColorParameter(name ParameterName, Color Param)
 {
 	if(ParticleSystemComponent != none)
 	{
-		ParticleSystemComponent.super(Emitter).SetColorParameter(ParameterName, Param);
+		ParticleSystemComponent.SetColorParameter(ParameterName, Param);
 	}
 }
 
@@ -134,7 +134,7 @@ simulated function SetActorParameter(name ParameterName, Actor Param)
 {
 	if(ParticleSystemComponent != none)
 	{
-		ParticleSystemComponent.super(Emitter).SetActorParameter(ParameterName, Param);
+		ParticleSystemComponent.SetActorParameter(ParameterName, Param);
 	}
 }
 
@@ -148,7 +148,7 @@ simulated function OnSetParticleSysParam(SeqAct_SetParticleSysParam Action)
 		J0x2A:
 		if(Idx < Action.InstanceParameters.Length)
 		{
-			if(int(Action.InstanceParameters[Idx].ParamType) != int(0))
+			if(Action.InstanceParameters[Idx].ParamType != PSPT_None)
 			{
 				ParamIdx = ParticleSystemComponent.InstanceParameters.Find('Name', Action.InstanceParameters[Idx].Name);
 				if(ParamIdx == -1)

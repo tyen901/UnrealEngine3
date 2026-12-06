@@ -7,7 +7,7 @@ var repnotify bool bEnabled;
 
 replication
 {
-	if(int(Role) == int(ROLE_Authority))
+	if(Role == ROLE_Authority)
 		bEnabled;
 }
 

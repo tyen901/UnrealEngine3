@@ -88,7 +88,7 @@ reliable server function ServerSendInitialCoverReplicationInfo(int Index)
 		NumSlotsDisabled = byte(Clamp(CoverReplicationData[Index].SlotsDisabled.Length - int(SlotsArrayIndex), 0, 8));
 		NumSlotsAdjusted = byte(Clamp(CoverReplicationData[Index].SlotsAdjusted.Length - int(SlotsArrayIndex), 0, 8));
 		NumCoverTypesChanged = byte(Clamp(CoverReplicationData[Index].SlotsCoverTypeChanged.Length - int(SlotsArrayIndex), 0, 8));
-		if(int(NumSlotsEnabled) == int(0))
+		if(NumSlotsEnabled == 0)
 		{
 			I = 0;
 			J0x120:
@@ -110,7 +110,7 @@ reliable server function ServerSendInitialCoverReplicationInfo(int Index)
 				goto J0x14E;
 			}
 		}
-		if(int(NumSlotsDisabled) == int(0))
+		if(NumSlotsDisabled == 0)
 		{
 			I = 0;
 			J0x1B1:
@@ -132,7 +132,7 @@ reliable server function ServerSendInitialCoverReplicationInfo(int Index)
 				goto J0x1DF;
 			}
 		}
-		if(int(NumSlotsAdjusted) == int(0))
+		if(NumSlotsAdjusted == 0)
 		{
 			I = 0;
 			J0x242:
@@ -154,7 +154,7 @@ reliable server function ServerSendInitialCoverReplicationInfo(int Index)
 				goto J0x270;
 			}
 		}
-		if(int(NumCoverTypesChanged) == int(0))
+		if(NumCoverTypesChanged == 0)
 		{
 			I = 0;
 			J0x2D3:

@@ -17,10 +17,10 @@ var float LastFired;
 
 replication
 {
-	if(int(Role) == int(ROLE_Authority))
+	if(Role == ROLE_Authority)
 		URL, bEnabled;
 
-	if(bNetInitial && int(Role) == int(ROLE_Authority))
+	if(bNetInitial && Role == ROLE_Authority)
 		TargetVelocity, bChangesVelocity,
 		bChangesYaw, bReversesX,
 		bReversesY, bReversesZ;
@@ -61,7 +61,7 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 	}
 	if(Pawn(Incoming) != none)
 	{
-		if(int(Role) == int(ROLE_Authority))
+		if(Role == ROLE_Authority)
 		{
 			foreach WorldInfo.AllControllers(Class'Engine.Controller', C)
 			{
@@ -75,7 +75,7 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 		{
 			return false;
 		}
-		if((int(Role) == int(ROLE_Authority)) || (WorldInfo.TimeSeconds - LastFired) > 0.5000000)
+		if((Role == ROLE_Authority) || (WorldInfo.TimeSeconds - LastFired) > 0.5000000)
 		{
 			NewRot.Roll = 0;
 			Pawn(Incoming).SetRotation(NewRot);
@@ -157,7 +157,7 @@ simulated event PostTouch(Actor Other)
 
 	if((InStr(URL, "/") >= 0) || InStr(URL, "#") >= 0)
 	{
-		if(((int(Role) == int(ROLE_Authority)) && Pawn(Other) != none) && Pawn(Other).IsHumanControlled())
+		if(((Role == ROLE_Authority) && Pawn(Other) != none) && Pawn(Other).IsHumanControlled())
 		{
 			WorldInfo.Game.SendPlayer(PlayerController(Pawn(Other).Controller), URL);
 		}
