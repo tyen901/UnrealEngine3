@@ -1155,7 +1155,8 @@ void UStruct::Serialize( FArchive& Ar )
 	// the linker should have a mapping of ExportMap index => bytecode patches, so we can check with negligable performance impact 
 	FScriptPatchData* PatchedBytecode = NULL;
 	
-	// Script code.
+	// Older packages store only the bytecode size.
+	const UBOOL bHasScriptStorageSize = Ar.Ver() >= VER_USTRUCT_SERIALIZE_ONDISK_SCRIPTSIZE;
 	INT ScriptBytecodeSize = Script.Num();
 	INT ScriptStorageSize = 0;
 	INT ScriptStorageSizeOffset = 0;
@@ -1163,7 +1164,7 @@ void UStruct::Serialize( FArchive& Ar )
 	{
 		Ar << ScriptBytecodeSize;
 
-		if (Ar.Ver() >= VER_USTRUCT_SERIALIZE_ONDISK_SCRIPTSIZE)
+		if (bHasScriptStorageSize)
 		{
 			Ar << ScriptStorageSize;
 		}
@@ -1226,9 +1227,11 @@ void UStruct::Serialize( FArchive& Ar )
 
 		Ar << ScriptBytecodeSize;
 
-		// drop a zero here.  will seek back later and re-write it when we know it
-		ScriptStorageSizeOffset = Ar.Tell();
-		Ar << ScriptStorageSize;
+		if (bHasScriptStorageSize)
+		{
+			ScriptStorageSizeOffset = Ar.Tell();
+			Ar << ScriptStorageSize;
+		}
 	}
 
 	//@script patcher: if there is a bytecode patch for this struct, we'll serialize from there instead of the linker's file reader.  But, we'll need to make sure to
@@ -1239,7 +1242,7 @@ void UStruct::Serialize( FArchive& Ar )
 		INT iCode = 0;
 		INT const BytecodeStartOffset = Ar.Tell();
 
-		if (Ar.IsPersistent() && Ar.GetLinker())
+		if (bHasScriptStorageSize && Ar.IsPersistent() && Ar.GetLinker())
 		{
 			if (Ar.IsLoading())
 			{
@@ -1312,7 +1315,7 @@ void UStruct::Serialize( FArchive& Ar )
 			appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode, ScriptBytecodeSize );
 		}
 
-		if (Ar.IsSaving())
+		if (Ar.IsSaving() && bHasScriptStorageSize)
 		{
 			INT const BytecodeEndOffset = Ar.Tell();
 
