@@ -13240,15 +13240,13 @@ UBOOL FScriptCompiler::CompileDefaultProperties( const FClassTree& AllClasses, U
 		UBOOL ImportSuccess = ResultBuffer !=NULL || !Class->DefaultPropText.Len();
 		InDefaultPropContext = 0;
 
-		// if import failed, return 1.
+		if ( GWarn->Errors.Num() != ErrorCount )
+		{
+			return FALSE;
+		}
+
 		if( !ImportSuccess )
 		{
-			if ( GWarn->Errors.Num() != ErrorCount )
-			{
-				Class->ClassFlags &= ~CLASS_NeedsDefProps;
-				return 1;
-			}
-
 			if ( bVerboseLogging )
 			{
 				warnf(TEXT("... deferring"));
@@ -13267,7 +13265,7 @@ UBOOL FScriptCompiler::CompileDefaultProperties( const FClassTree& AllClasses, U
 	// Record the fact that we've imported the properties for this class.
 	Class->ClassFlags &= ~(CLASS_NeedsDefProps);
 
-	// Import properties in subclasses.
+	UBOOL Success = TRUE;
 	if (MakeSubclasses)
 	{
 		TArray<const FClassTree*> ChildLeaves;
@@ -13277,13 +13275,11 @@ UBOOL FScriptCompiler::CompileDefaultProperties( const FClassTree& AllClasses, U
 			const FClassTree* ChildLeaf = ChildLeaves(ClassIndex);
 			if ( !CompileDefaultProperties( *ChildLeaf, MakeSubclasses ) )
 			{
-				return 0;
+				Success = FALSE;
 			}
 		}
 	}
-
-	// Success.
-	return 1;
+	return Success;
 }
 
 /**
