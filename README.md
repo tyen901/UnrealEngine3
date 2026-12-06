@@ -2,12 +2,10 @@
 
 ## Build
 
-The supported build is CMake/Ninja through the
-[Mirror’s Edge Retail consumer](https://github.com/tyen901/mirrorsedge-retail).
-Its Win32 and Linux host presets share the same target graph. The Win32
-preset uses the Microsoft x86 ABI with clang-cl; UE3 owns the pinned
-toolchain and dependencies. The upstream solution and UBT are historical
-source, not a second supported build route.
+The [Mirror’s Edge Retail project](https://github.com/tyen901/mirrorsedge-retail)
+owns its game solution and package projects. On Windows it builds the game with
+UnrealBuildTool; on Linux its cross-build evaluates the same native projects
+and links the engine with clang-cl and the Microsoft x86 SDK.
 
 Generic dependency pins and toolchain updates land on `main` and merge
 into `faithful`, which carries Mirror’s Edge integration.

@@ -48,15 +48,33 @@ IMPLEMENT_COMPARE_CONSTREF( FString, UMakeCommandlet, { return appStricmp(*A,*B)
 
 FCompilerMetadataManager*	GScriptHelper = NULL;
 
-static UBOOL GeneratedHeaderTextMatches(const FString& Original, const FString& Generated)
-{
-	const FString NormalizedOriginal = Original.Replace(TEXT("\r\n"), TEXT("\n"));
-	const FString NormalizedGenerated = Generated.Replace(TEXT("\r\n"), TEXT("\n"));
-	return appStrcmp(*NormalizedOriginal, *NormalizedGenerated) == 0;
-}
-
 #define PROP_MARKER_BEGIN TEXT("//## BEGIN PROPS")
 #define PROP_MARKER_END	TEXT("//## END PROPS")
+
+static UBOOL GeneratedHeaderMatches(const TCHAR* Original, const TCHAR* Generated, UBOOL bIgnoreCase = FALSE)
+{
+	for (;;)
+	{
+		if (Original[0] == '\r' && Original[1] == '\n')
+		{
+			++Original;
+		}
+		if (Generated[0] == '\r' && Generated[1] == '\n')
+		{
+			++Generated;
+		}
+		if (*Original != *Generated && (!bIgnoreCase || appStrnicmp(Original, Generated, 1) != 0))
+		{
+			return FALSE;
+		}
+		if (*Original == 0)
+		{
+			return TRUE;
+		}
+		++Original;
+		++Generated;
+	}
+}
 
 template<UBOOL bMatchInterfaceClasses>
 class TInterfaceComparator
@@ -276,7 +294,7 @@ UBOOL FNativeClassHeaderGenerator::HavePropertiesChanged()
 	FString OriginalPropertyLayout = OriginalHeader.Mid(OriginalStart, OriginalEnd - OriginalStart);
 	FString CurrentPropertyLayout = HeaderText.Mid(CurrentStart, CurrentEnd - CurrentStart);
 
-	return !GeneratedHeaderTextMatches(OriginalPropertyLayout, CurrentPropertyLayout);
+	return !GeneratedHeaderMatches(*OriginalPropertyLayout, *CurrentPropertyLayout, TRUE);
 }
 
 /**
@@ -2937,7 +2955,7 @@ FNativeClassHeaderGenerator::FNativeClassHeaderGenerator( UPackage* InPackage, F
 			*HeaderAPI,
 			*HeaderText);
 
-		if(OriginalHeader.Len() == 0 || !GeneratedHeaderTextMatches(OriginalHeader, FullHeader))
+		if(OriginalHeader.Len() == 0 || !GeneratedHeaderMatches(*OriginalHeader, *FullHeader))
 		{
 			if ( OriginalHeader.Len() > 0 && !bAutoExport
 			&&	(GIsSilent || GIsUnattended) )
@@ -3148,7 +3166,7 @@ void FNativeClassHeaderGenerator::ExportPackageNames()
 	FString	HeaderPath = HeaderFileLocation * PackageNamesHeaderFilename;
 	appLoadFileToString(OriginalNamesHeader,*HeaderPath);
 
-	if(OriginalNamesHeader.Len() == 0 || !GeneratedHeaderTextMatches(OriginalNamesHeader, PackageNamesText))
+	if(OriginalNamesHeader.Len() == 0 || !GeneratedHeaderMatches(*OriginalNamesHeader, *PackageNamesText))
 	{
 		if ( OriginalNamesHeader.Len() > 0 && !bAutoExport
 		&&	(GIsSilent || GIsUnattended) )
