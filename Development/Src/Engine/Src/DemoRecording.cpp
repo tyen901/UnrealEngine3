@@ -109,6 +109,14 @@ UBOOL UDemoRecDriver::InitBase( UBOOL Connect, FNetworkNotify* InNotify, const F
 }
 
 #if UE3_RETAIL_TD
+static void SendDemoHello(UNetConnection* Connection)
+{
+	UControlChannel* Control = static_cast<UControlChannel*>(Connection->CreateChannel(CHTYPE_Control, TRUE, 0));
+	Control->SendControlText(FString::Printf(TEXT("HELLO P=%i REVISION=0 MINVER=%i VER=%i"),
+		INT(appGetPlatformType()), GEngineMinNetVersion, GEngineVersion));
+	Connection->FlushNet();
+}
+
 void UDemoRecDriver::CloseDemoArchive()
 {
 	delete FileAr;
@@ -141,16 +149,13 @@ UBOOL UDemoRecDriver::InitMemoryRecording(FNetworkNotify* InNotify, FURL& URL, T
 	ClientConnections.AddItem(Connection);
 	ComputeMemoryDemoPackageMap(MasterMap);
 
-	UControlChannel* Control = static_cast<UControlChannel*>(Connection->CreateChannel(CHTYPE_Control, TRUE, 0));
-	Control->SendControlText(FString::Printf(TEXT("HELLO P=%i REVISION=0 MINVER=%i VER=%i"),
-		INT(appGetPlatformType()), GEngineMinNetVersion, GEngineVersion));
-	Connection->FlushNet();
+	SendDemoHello(Connection);
 	Connection->PackageMap->Copy(MasterMap);
 	UPackage* WorldPackage = GWorld->GetOutermost();
 	Connection->ClientWorldPackageName = WorldPackage->GetIndex() == INDEX_NONE
 		? FName(TEXT("<uninitialized>")) : WorldPackage->GetFName();
 	const FString LevelName = GWorld->PersistentLevel->GetOutermost()->GetName();
-	Control->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s"), *LevelName));
+	Connection->GetControlChannel()->SendControlText(FString::Printf(TEXT("WELCOME LEVEL=%s"), *LevelName));
 	Connection->FlushNet();
 	Connection->bWelcomed = TRUE;
 	return TRUE;
@@ -193,6 +198,9 @@ UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, const FURL& Connect
 		return 0;
 	}
 
+#if UE3_RETAIL_TD
+	PlaybackTotalFrames = INDEX_NONE;
+#else
 	// use the same byte format regardless of platform so that the demos are cross platform
 	//@note: swap on non console platforms as the console archives have byte swapping compiled out by default
 #if !XBOX && !PS3
@@ -209,6 +217,7 @@ UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, const FURL& Connect
 	debugf(TEXT("Starting demo playback with demo %s recorded with version %i, changelist %i"), *DemoFilename, EngineVersion, ChangeList);
 #endif
 	(*FileAr) << PlaybackTotalFrames;
+#endif
 
 	LoopURL								= ConnectURL;
 	bNoFrameCap							= ConnectURL.HasOption(TEXT("timedemo"));
@@ -280,6 +289,7 @@ UBOOL UDemoRecDriver::InitListen( FNetworkNotify* InNotify, FURL& ConnectURL, FS
 		return 0;
 	}
 
+#if !UE3_RETAIL_TD
 	// use the same byte format regardless of platform so that the demos are cross platform
 	//@note: swap on non console platforms as the console archives have byte swapping compiled out by default
 #if !XBOX && !PS3
@@ -298,6 +308,7 @@ UBOOL UDemoRecDriver::InitListen( FNetworkNotify* InNotify, FURL& ConnectURL, FS
 
 	// Setup
 	UGameEngine* GameEngine = CastChecked<UGameEngine>(GEngine);
+#endif
 
 	// Build package map.
 	MasterMap->AddNetPackages();
@@ -310,6 +321,16 @@ UBOOL UDemoRecDriver::InitListen( FNetworkNotify* InNotify, FURL& ConnectURL, FS
 
 	UPackage::NetObjectNotifies.AddItem(this);
 
+#if UE3_RETAIL_TD
+	SendDemoHello(Connection);
+	const BYTE NetMode = WorldInfo->NetMode;
+	const TCHAR* DemoMode = NetMode == NM_Client ? TEXT("NETCLIENTDEMO")
+		: NetMode == NM_Standalone ? TEXT("CLIENTDEMO") : TEXT("SERVERDEMO");
+	const INT TickRate = NetMode == NM_DedicatedServer
+		? appRound(GEngine->GetMaxTickRate(0.f, FALSE)) : NetServerMaxTickRate;
+	const FString WelcomeOptions = FString::Printf(TEXT("%s TICKRATE=%d"), DemoMode, TickRate);
+	GWorld->WelcomePlayer(Connection, *WelcomeOptions);
+#else
 	// Create the control channel.
 	Connection->CreateChannel( CHTYPE_Control, 1, 0 );
 
@@ -320,6 +341,7 @@ UBOOL UDemoRecDriver::InitListen( FNetworkNotify* InNotify, FURL& ConnectURL, FS
 
 	// Welcome the player to the level.
 	GWorld->WelcomePlayer(Connection);
+#endif
 
 	// Spawn the demo recording spectator.
 	SpawnDemoRecSpectator(Connection);
@@ -1121,6 +1143,7 @@ UBOOL UDemoRecDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		Ar.Logf( TEXT("Demo %s stopped at frame %d"), *DemoFilename, FrameNum );//@todo demorec: localize
 		if( !ServerConnection )
 		{
+#if !UE3_RETAIL_TD
 			// write the total number of frames in the placeholder at the beginning of the file
 			if (FileAr != NULL && GWorld != NULL)
 			{
@@ -1130,6 +1153,7 @@ UBOOL UDemoRecDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				(*FileAr) << PlaybackTotalFrames;
 				FileAr->Seek(OldPos);
 			}
+#endif
 			// let GC cleanup the object
 			if (ClientConnections.Num() > 0 && ClientConnections(0) != NULL)
 			{
@@ -1147,8 +1171,12 @@ UBOOL UDemoRecDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			GEngine->SetClientTravel(TEXT("?closed"), TRAVEL_Absolute);
 		}
 
+#if UE3_RETAIL_TD
+		CloseDemoArchive();
+#else
 		delete FileAr;
 		FileAr = NULL;
+#endif
 		return TRUE;
 	}
 	else if (ParseCommand(&Cmd, TEXT("DEMOREWIND")))
