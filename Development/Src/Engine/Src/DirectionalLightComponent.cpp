@@ -63,7 +63,7 @@ public:
 #if UE3_RETAIL_TD
 		void Bind(const FShaderParameterMap& ParameterMap)
 		{
-			LightColorParameter.Bind(ParameterMap, TEXT("LightColor"));
+			LightColorParameter.Bind(ParameterMap, TEXT("LightColor"), TRUE);
 		}
 
 		void SetLight(FShader* PixelShader, const SceneInfoType* Light, const FSceneView* View) const
