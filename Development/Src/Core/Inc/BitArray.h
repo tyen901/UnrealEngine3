@@ -52,11 +52,6 @@ public:
 		}
 	}
 
-	FORCEINLINE void operator=(const FBitReference& Other)
-	{
-		*this = static_cast<UBOOL>(Other);
-	}
-
 private:
 	DWORD& Data;
 	DWORD Mask;
