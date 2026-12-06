@@ -264,7 +264,7 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 	{
 		ErrorLevel = EngineInit( TEXT( "PC\\Splash.bmp" ) );
 
-		if( GOpenAutomate->Init( CmdLine ) )
+		if( ErrorLevel == 0 && GOpenAutomate->Init( CmdLine ) )
 		{
 			GIsRequestingExit = GOpenAutomate->ProcessLoop();
 
@@ -287,7 +287,7 @@ INT GuardedMain( const TCHAR* CmdLine, HINSTANCE hInInstance, HINSTANCE hPrevIns
 		ErrorLevel = EngineInit( GIsEditor ? TEXT("PC\\EdSplash.bmp") : TEXT("PC\\Splash.bmp") );
 #endif
 
-		while( !GIsRequestingExit )
+		while( ErrorLevel == 0 && !GIsRequestingExit )
 		{
 			EngineTick();
 		}
