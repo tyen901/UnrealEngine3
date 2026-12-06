@@ -51,7 +51,7 @@ void RecordScriptContract(UPackage* Package)
 			{
 				FString Value;
 				Property->ExportText(I, Value, reinterpret_cast<const BYTE*>(Default), NULL,
-					const_cast<UObject*>(Default), PPF_None);
+					const_cast<UObject*>(Default), 0);
 				Value = Value.Replace(TEXT("\\"), TEXT("\\\\"))
 					.Replace(TEXT("\r"), TEXT("\\r")).Replace(TEXT("\n"), TEXT("\\n"));
 				debugf(TEXT("RetailContract default %s[%d] = %s"), *Property->GetPathName(), I, *Value);
