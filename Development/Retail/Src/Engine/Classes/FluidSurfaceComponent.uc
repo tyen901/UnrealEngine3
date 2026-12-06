@@ -1,5 +1,6 @@
 class FluidSurfaceComponent extends PrimitiveComponent
-	native(Fluid);
+	native(Fluid)
+	editinlinenew;
 
 var() MaterialInterface FluidMaterial;
 var() float FluidSpeed;
@@ -32,7 +33,7 @@ defaultproperties
 	FluidSpeed=100.0
 	FluidDamping=0.1
 	HeightScale=1.0
-	GridSpacing=3.0
+	GridSpacing=6.0
 	bAnimate=true
 	TestRippleSpeed=1.0
 	TestRippleStrength=10.0

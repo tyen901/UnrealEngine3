@@ -1,5 +1,6 @@
 class OnlineGameSettings extends Settings
-	native;
+	native
+	dependson(OnlineSubsystem);
 
 var databinding int NumPublicConnections;
 var databinding int NumPrivateConnections;

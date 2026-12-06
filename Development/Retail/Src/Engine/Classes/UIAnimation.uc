@@ -65,32 +65,3 @@ struct native UIAnimSeqRef
 	var Vector InitialRenderOffset;
 	var Rotator InitialRotation;
 };
-
-
-
-
-struct native UIAnimationKeyFrame
-{
-	var float TimeMark;
-	var UIAnimationRawData Data;
-};
-
-struct native UIAnimTrack
-{
-	var EUIAnimType TrackType;
-	var name TrackWidgetTag;
-	var array<UIAnimationKeyFrame> KeyFrames;
-	var transient UIObject TargetWidget;
-};
-
-struct native UIAnimSeqRef
-{
-	var UIAnimationSeq SeqRef;
-	var float PlaybackRate;
-	var float AnimTime;
-	var bool bIsPlaying;
-	var bool bIsLooping;
-	var int LoopCount;
-	var Vector InitialRenderOffset;
-	var Rotator InitialRotation;
-};

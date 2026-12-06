@@ -2,6 +2,7 @@
 #include "UICompDrawImage.h"
 #include "UIScrollbar.h"
 #include "UIState.h"
+#include "UIStyle.h"
 #include "UnCoreNative.h"
 
 #if UE3_RETAIL_TD
@@ -84,6 +85,47 @@ void UUIScrollbar::Initialize(UUIScene* InOwnerScene, UUIObject* InOwner)
 	InsertChild(MarkerButton, INDEX_NONE, TRUE);
 
 	Super::Initialize(InOwnerScene, InOwner);
+}
+
+void UUIScrollbar::OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName, INT StyleIndex, UBOOL)
+{
+	if (StyleIndex != INDEX_NONE && StyleIndex != 0)
+	{
+		return;
+	}
+
+	static const FName IncrementStyleName(TEXT("IncrementStyle"));
+	static const FName DecrementStyleName(TEXT("DecrementStyle"));
+	static const FName MarkerStyleName(TEXT("MarkerStyle"));
+	UUIScrollbarButton* Button = NULL;
+	if (StylePropertyName == IncrementStyleName)
+	{
+		Button = IncrementButton;
+	}
+	else if (StylePropertyName == DecrementStyleName)
+	{
+		Button = DecrementButton;
+	}
+	else if (StylePropertyName == MarkerStyleName)
+	{
+		Button = MarkerButton;
+	}
+	if (!Button || !Button->BackgroundImageComponent)
+	{
+		return;
+	}
+
+	FUIStyleReference& Reference = Button->BackgroundImageComponent->ImageStyle;
+	if (Style && (!Style->StyleDataClass ||
+		(Reference.RequiredStyleClass && !Style->StyleDataClass->IsChildOf(Reference.RequiredStyleClass))))
+	{
+		return;
+	}
+	if (Style || Reference.AssignedStyleID.IsValid())
+	{
+		Reference.ResolvedStyle = Style;
+	}
+	Reference.AssignedStyleID.Invalidate();
 }
 
 

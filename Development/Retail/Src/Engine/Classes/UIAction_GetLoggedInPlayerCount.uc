@@ -1,5 +1,6 @@
 class UIAction_GetLoggedInPlayerCount extends UIAction
-	native;
+	native
+	dependson(OnlineSubsystem);
 
 var int TotalLoggedIn;
 var int NumOnlineEnabled;
@@ -20,7 +21,7 @@ event GetLoginStatus()
 	if (OnlineSub != None)
 	{
 		PlayerInterface = OnlineSub.PlayerInterface;
-		if (PlayerInterface != OnlinePlayerInterface(None))
+		if (PlayerInterface != None)
 		{
 			for (PlayerIdx = 0; PlayerIdx < MaxPlayers; ++PlayerIdx)
 			{

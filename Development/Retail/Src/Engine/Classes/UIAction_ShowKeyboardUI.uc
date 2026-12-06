@@ -19,7 +19,7 @@ event ReadKeyboardInput()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			PlayerInt.AddKeyboardInputDoneDelegate(OnKeyboardInputDone);
 			if (!PlayerInt.ShowKeyboardUI(byte(class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex)), TitleText, DescriptionText, bIsPassword, bShouldValidate, DefaultText))
@@ -40,7 +40,7 @@ function OnKeyboardInputDone(bool bWasSuccessful)
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None) && bWasSuccessful)
+		if (PlayerInt != None && bWasSuccessful)
 		{
 			TempStringReturnValue = PlayerInt.GetKeyboardInputResults(bWasCancelled);
 		}

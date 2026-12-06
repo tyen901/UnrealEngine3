@@ -5125,8 +5125,10 @@ void appInit( const TCHAR* InCmdLine, FOutputDevice* InLog, FOutputDeviceConsole
 #if _WINDOWS
 	extern TCHAR MiniDumpFilenameW[1024];
 
-	// update the minidump filename now that we have enough info to point it to the log folder even in installed builds
-	appStrcpy( MiniDumpFilenameW, *GFileManager->ConvertAbsolutePathToUserPath( *GFileManager->ConvertToAbsolutePath( *FString::Printf( TEXT("%sunreal-v%i-%s.dmp"), *appGameLogDir(), GEngineVersion, *appSystemTimeString() )) ) );
+	const FString CrashLogDirectory = appGameLogDir();
+	GFileManager->MakeDirectory(*CrashLogDirectory, TRUE);
+	const FString DumpFilename = FString::Printf(TEXT("%sunreal-v%i-%s.dmp"), *CrashLogDirectory, GEngineVersion, *appSystemTimeString());
+	appStrcpy(MiniDumpFilenameW, *GFileManager->ConvertAbsolutePathToUserPath(*GFileManager->ConvertToAbsolutePath(*DumpFilename)));
 #endif
 
 	if( ParseParam(appCmdLine(),TEXT("BUILDMACHINE")) == TRUE )

@@ -15,10 +15,7 @@ void UUIFrameBox::InitializeWidgetComponents()
 	{
 		if (Component)
 		{
-			TScriptInterface<IUIStyleResolver> Resolver;
-			Resolver.SetObject(Component);
-			Resolver.SetInterface(Component);
-			StyleSubscribers.AddUniqueItem(Resolver);
+			StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(Component));
 		}
 	}
 }

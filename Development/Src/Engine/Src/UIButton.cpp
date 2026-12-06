@@ -35,19 +35,13 @@ void AddButtonStyleComponent(UUIObject& Button, ComponentType* Component)
 {
 	if (Component)
 	{
-		TScriptInterface<IUIStyleResolver> Resolver;
-		Resolver.SetObject(Component);
-		Resolver.SetInterface(Component);
-		Button.StyleSubscribers.AddUniqueItem(Resolver);
+		Button.StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(Component));
 	}
 }
 
 TScriptInterface<IUIDataStoreSubscriber> CaptionSubscriber(UUILabelButton& Button)
 {
-	TScriptInterface<IUIDataStoreSubscriber> Subscriber;
-	Subscriber.SetObject(&Button);
-	Subscriber.SetInterface(&Button);
-	return Subscriber;
+	return TScriptInterface<IUIDataStoreSubscriber>(&Button);
 }
 
 void CallButtonDelegate(UUIButton& Button, FName Name, FScriptDelegate& Delegate, INT PlayerIndex)

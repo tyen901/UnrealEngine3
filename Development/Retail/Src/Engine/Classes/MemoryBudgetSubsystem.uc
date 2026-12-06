@@ -6,7 +6,7 @@ class MemoryBudgetSubsystem extends Subsystem
 var float MemoryBudgetRefreshRate;
 var float MemoryBudgetTimeSinceLastRefresh;
 
-static native final function MemoryBudgetSubsystem GetSubsystem();
+static native event MemoryBudgetSubsystem GetSubsystem();
 native function RenderAllocations(Canvas Canvas);
 native function DumpAllocations();
 native function DumpAudioAllocationsByType();

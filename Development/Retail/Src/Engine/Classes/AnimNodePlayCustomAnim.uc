@@ -1,7 +1,8 @@
 // Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
 
 class AnimNodePlayCustomAnim extends AnimNodeBlend
-	native(Anim);
+	native(Anim)
+	dependson(AnimNodeSequence);
 
 var bool bIsPlayingCustomAnim;
 var float CustomPendingBlendOutTime;
@@ -39,8 +40,8 @@ final function AnimNodeSequence GetCustomAnimNodeSeq()
 	return AnimNodeSequence(Children[1].Anim);
 }
 
-final function SetRootBoneAxisOption(optional ERootBoneAxis AxisX=RBA_Default,
-	optional ERootBoneAxis AxisY=RBA_Default, optional ERootBoneAxis AxisZ=RBA_Default)
+final function SetRootBoneAxisOption(optional AnimNodeSequence.ERootBoneAxis AxisX=RBA_Default,
+	optional AnimNodeSequence.ERootBoneAxis AxisY=RBA_Default, optional AnimNodeSequence.ERootBoneAxis AxisZ=RBA_Default)
 {
 	local AnimNodeSequence AnimSeq;
 

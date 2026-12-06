@@ -23,7 +23,7 @@ event bool CreateGame(byte ControllerIndex)
 	if (OnlineSub != None)
 	{
 		GameInterface = OnlineSub.GameInterface;
-		if (GameInterface != OnlineGameInterface(None))
+		if (GameInterface != None)
 		{
 			return GameInterface.CreateOnlineGame(ControllerIndex, GameSettingsCfgList[SelectedIndex].GameSettings);
 		}

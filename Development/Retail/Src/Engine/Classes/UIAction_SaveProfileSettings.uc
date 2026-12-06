@@ -14,7 +14,7 @@ event RegisterDelegate()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			bIsDone = false;
 			ControllerId = class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex);
@@ -36,7 +36,7 @@ event ClearDelegate()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			ControllerId = class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex);
 			if (ControllerId != INDEX_NONE)

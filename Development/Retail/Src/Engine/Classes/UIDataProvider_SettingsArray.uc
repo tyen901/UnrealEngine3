@@ -1,7 +1,8 @@
 class UIDataProvider_SettingsArray extends UIDataProvider
 	native
 	implements(UIListElementProvider, UIListElementCellProvider)
-	transient;
+	transient
+	dependson(Settings);
 
 var Settings Settings;
 var int SettingsId;

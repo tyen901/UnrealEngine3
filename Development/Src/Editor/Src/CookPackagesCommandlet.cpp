@@ -4,6 +4,7 @@
 
 #include "EnginePrivate.h"
 #include "UnNet.h"
+#include "ScopedPointer.h"
 #include "SystemSettings.h"
 #include "ShaderCache.h"
 #include "../Inc/CookPackagesOptions.h"
@@ -39,6 +40,36 @@ UBOOL GeneratePCConfig()
 	}
 	return TRUE;
 }
+UBOOL ValidateSourcePackages(const TArray<FString>& Tokens)
+{
+	for (INT Index = 0; Index < Tokens.Num(); ++Index)
+	{
+		const FString& Token = Tokens(Index);
+		if (Token.InStr(TEXT("=")) != INDEX_NONE)
+		{
+			continue;
+		}
+		FString Source;
+		if (!GPackageFileCache->FindPackageFile(*Token, NULL, Source))
+		{
+			warnf(NAME_Error, TEXT("Cook source package not found: %s"), *Token);
+			return FALSE;
+		}
+		TScopedPointer<FArchive> Reader(GFileManager->CreateFileReader(*Source));
+		FPackageFileSummary Summary;
+		if (Reader)
+		{
+			*Reader << Summary;
+		}
+		if (!Reader || Reader->IsError() || (Summary.PackageFlags & PKG_Cooked))
+		{
+			warnf(NAME_Error, TEXT("Expected an uncooked package: %s"), *Source);
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 }
 
 class UCookPackagesCommandlet : public UCommandlet
@@ -96,6 +127,10 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 	{
 		return 0;
 	}
+	if (!Options.bMergeJobs && !Options.bCookUserMod && !ValidateSourcePackages(Options.GetTokens()))
+	{
+		return 1;
+	}
 	UPersistentCookerData* ShippingData = NULL;
 	if (Options.bCookUserMod && !Options.bMergeJobs)
 	{
@@ -108,7 +143,23 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 		}
 	}
 	const FString DataFile = Options.CookedOutputDirectory * Options.GetPersistentCookerFilename();
-	UPersistentCookerData* Data = UPersistentCookerData::CreateInstance(*DataFile, TRUE);
+	UPersistentCookerData* Data = UPersistentCookerData::CreateInstance(*DataFile, ShippingData == NULL);
+	if (!Data && ShippingData)
+	{
+		Data = UPersistentCookerData::CreateInstance(*ShippingData->Filename, FALSE);
+		if (Data)
+		{
+			Data->Filename = DataFile;
+		}
+	}
+	if (!Data)
+	{
+		if (ShippingData)
+		{
+			ShippingData->RemoveFromRoot();
+		}
+		return 1;
+	}
 	const FString GuidFile = Options.CookedOutputDirectory * Options.GetGuidCacheFilename();
 	UGuidCache* GuidCache = UGuidCache::CreateInstance(*GuidFile);
 
@@ -121,20 +172,28 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 	else
 	{
 		FCookPackageSelection Selection;
+		bSucceeded = TRUE;
 		if (Options.bCookUserMod)
 		{
-			Selection.InitializeUserCook(Options, GEngineIni, *GuidCache);
+			bSucceeded = Selection.InitializeUserCook(Options, GEngineIni, *GuidCache);
 		}
 		else
 		{
 			Selection.InitializeStandardCook(Options, Options.GetTokens(), GEngineIni);
 		}
-		FCookPackagesMain Cooker(Options, Selection, GEngineIni, *Data);
-		FCookPackageAssets Assets(Options, GSystemSettings.TextureLODSettings, GSystemSettings.DetailMode,
-			Cooker.bUseTextureFileCache, *Data, Textures, ShippingData, GEngineIni);
-		bSucceeded = Cooker.CookPackages(Options, *GuidCache, Assets, *Data, Textures);
+		if (bSucceeded)
+		{
+			FCookPackagesMain Cooker(Options, Selection, GEngineIni, *Data);
+			FCookPackageAssets Assets(Options, GSystemSettings.TextureLODSettings, GSystemSettings.DetailMode,
+				Cooker.bUseTextureFileCache, *Data, Textures, ShippingData, GEngineIni);
+			bSucceeded = Cooker.CookPackages(Options, *GuidCache, Assets, *Data, Textures);
+		}
 	}
 	bSucceeded = Textures.Close() && bSucceeded;
+	if (bSucceeded && !Options.bMergeJobs)
+	{
+		bSucceeded = GuidCache->SaveToDisk(FALSE) && Data->SaveToDisk();
+	}
 	bSucceeded = SaveLocalShaderCaches() && bSucceeded;
 	GuidCache->RemoveFromRoot();
 	Data->RemoveFromRoot();

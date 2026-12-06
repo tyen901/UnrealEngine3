@@ -1,7 +1,8 @@
 class ParticleSystemComponent extends PrimitiveComponent
 	native
 	editinlinenew
-	hidecategories(Object, Physics, Collision);
+	hidecategories(Object, Physics, Collision)
+	dependson(ParticleSystem);
 
 enum EParticleSysParamType
 {

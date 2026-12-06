@@ -1,6 +1,7 @@
 class CoverSlotMarker extends NavigationPoint
 	native
-	hidecategories(Navigation, Lighting, LightColor, Force);
+	hidecategories(Navigation, Lighting, LightColor, Force)
+	dependson(CoverLink);
 
 var() editconst CoverLink.CoverInfo OwningSlot;
 

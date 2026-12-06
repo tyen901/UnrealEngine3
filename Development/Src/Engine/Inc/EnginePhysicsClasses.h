@@ -521,7 +521,11 @@ private:
 #endif
 };
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+class ARB_ConstraintActor : public AActor
+#else
 class ARB_ConstraintActor : public ARigidBodyBase
+#endif
 {
 public:
     //## BEGIN PROPS RB_ConstraintActor
@@ -560,7 +564,11 @@ public:
         P_FINISH;
         this->TermConstraint();
     }
+#if UE3_RETAIL_NATIVE_LOOKUP
+    DECLARE_ABSTRACT_CLASS(ARB_ConstraintActor,AActor,0,Engine)
+#else
     DECLARE_ABSTRACT_CLASS(ARB_ConstraintActor,ARigidBodyBase,0,Engine)
+#endif
 	virtual void physRigidBody(FLOAT DeltaTime) {};
 	virtual void PostEditMove(UBOOL bFinished);
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent);

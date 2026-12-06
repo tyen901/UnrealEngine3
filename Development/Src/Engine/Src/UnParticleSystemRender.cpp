@@ -3722,6 +3722,9 @@ UBOOL FDynamicBeam2EmitterData::CreateRenderThreadResources(const FParticleSyste
 	//@todo. Cache these??
 	if (VertexFactory == NULL)
 	{
+#if UE3_RETAIL_TD
+		VertexFactory = static_cast<FParticleBeamTrailVertexFactory*>(GParticleVertexFactoryPool.GetParticleVertexFactory(PVFT_BeamTrail));
+#else
 		if (bUsesDynamicParameter == FALSE)
 		{
 			VertexFactory = (FParticleBeamTrailVertexFactory*)(GParticleVertexFactoryPool.GetParticleVertexFactory(PVFT_BeamTrail));
@@ -3730,6 +3733,7 @@ UBOOL FDynamicBeam2EmitterData::CreateRenderThreadResources(const FParticleSyste
 		{
 			VertexFactory = (FParticleBeamTrailDynamicParameterVertexFactory*)(GParticleVertexFactoryPool.GetParticleVertexFactory(PVFT_BeamTrail_DynamicParameter));
 		}
+#endif
 		check(VertexFactory);
 	}
 

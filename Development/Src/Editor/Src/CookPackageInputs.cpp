@@ -23,17 +23,22 @@ FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FF
 		return Options.CookedOutputDirectory + SourceFilename.GetBaseFilename() + TEXT(".xxx");
 	}
 
-	const FString Source = appConvertRelativePathToFull(SourceFilename);
-	const FString EngineRoot = appConvertRelativePathToFull(appEngineDir());
-	const FString GameRoot = appConvertRelativePathToFull(appGameDir());
-	const FString* Root = Source.StartsWith(EngineRoot) ? &EngineRoot : Source.StartsWith(GameRoot) ? &GameRoot : NULL;
-	if (!Root)
+	const FString Source = appConvertRelativePathToFull(SourceFilename).Replace(TEXT("/"), TEXT("\\"));
+	for (const FString& Directory : { appEngineDir(), appGameDir() })
 	{
-		return FFilename();
+		FString Root = appConvertRelativePathToFull(Directory).Replace(TEXT("/"), TEXT("\\"));
+		if (!Root.EndsWith(TEXT("\\")))
+		{
+			Root += TEXT("\\");
+		}
+		if (Source.StartsWith(Root))
+		{
+			const FString Relative = Source.Mid(Root.Len());
+			const INT Separator = Relative.InStr(TEXT("\\"));
+			return Options.CookedOutputDirectory * Relative.Mid(Separator + 1);
+		}
 	}
-	const FString Relative = Source.Mid(Root->Len());
-	const INT Separator = Relative.InStr(PATH_SEPARATOR);
-	return Options.CookedOutputDirectory * Relative.Mid(Separator + 1);
+	return Options.CookedOutputDirectory * SourceFilename.GetCleanFilename();
 }
 }
 

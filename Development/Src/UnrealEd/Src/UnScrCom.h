@@ -731,7 +731,10 @@ public:
 	void			EmitPlaceholderForChainAddress( FNestInfo* Nest );
 	void			EmitChainAddressValue( FNestInfo* Nest );
 private:
-	void			EmitFieldPlaceholderFixup( TArray<BYTE>& NodeScript, INT FixupLocation, UField** Property );
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	VariableSizeType ContextResultSize(const FToken& Value, const TCHAR* Tag);
+#endif
+	void			FixupOuterContextResult(TArray<BYTE>& NodeScript, INT FixupLocation, UField* Field, const FToken& Value);
 public:
 	void			EmitProperty( FToken& ExpressionToken, const TCHAR* Tag );
 	void			EmitLet( const FPropertyBase& Type, const TCHAR* Tag );
@@ -739,10 +742,7 @@ public:
 	/**
 	 * Emit bytecodes corresponding to an Outer context reference.
 	 * 
-	 * @return	the index into the current node's bytecode (Script array) for
-	 *			the context skip-over placeholder value (once the size of the
-	 *			field being referenced through the context expression is known,
-	 *			the placeholder at this index should be replaced with that size)
+	 * @return	the position of the skip operand, before the context result descriptor.
 	 */
 	INT				EmitOuterContext( FScriptLocation& StartOfExpression, UBOOL bHasExistingContext );
 

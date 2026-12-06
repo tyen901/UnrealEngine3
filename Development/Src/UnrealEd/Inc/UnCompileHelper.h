@@ -919,7 +919,9 @@ public:
 	}
 	UBOOL GetConstObject( UClass* DesiredClass, UObject*& Ob ) const
 	{
-		if( TokenType==TOKEN_Const && Type==CPT_ObjectReference && (DesiredClass==NULL || PropertyClass->IsChildOf(DesiredClass)) )
+		// An untyped None constant is valid for any object class.
+		if ( TokenType == TOKEN_Const && Type == CPT_ObjectReference
+			&& (DesiredClass == NULL || PropertyClass == NULL || PropertyClass->IsChildOf(DesiredClass)) )
 		{
 			Ob = Object;
 			return 1;

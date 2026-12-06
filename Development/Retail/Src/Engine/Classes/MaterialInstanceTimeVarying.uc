@@ -118,12 +118,12 @@ cpptext
 
 native function SetParent(MaterialInterface NewParent);
 native function SetScalarParameterValue(name ParameterName, float Value);
-native function SetScalarCurveParameterValue(name ParameterName, const out InterpCurveFloat Value);
+native function SetScalarCurveParameterValue(name ParameterName, InterpCurveFloat Value);
 native function SetScalarStartTime(name ParameterName, float Value);
 native function SetDuration(float Value);
 native function SetTextureParameterValue(name ParameterName, Texture Value);
-native function SetVectorParameterValue(name ParameterName, const out LinearColor Value);
-native function SetVectorCurveParameterValue(name ParameterName, const out InterpCurveVector Value);
+native function SetVectorParameterValue(name ParameterName, LinearColor Value);
+native function SetVectorCurveParameterValue(name ParameterName, InterpCurveVector Value);
 native function SetVectorStartTime(name ParameterName, float Value);
 native function SetFontParameterValue(name ParameterName, Font FontValue, int FontPage);
 native function ClearParameterValues();

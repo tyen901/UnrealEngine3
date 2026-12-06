@@ -23,6 +23,8 @@
 // LOOKING_FOR_PERF_ISSUES
 #define PERF_MOVEACTOR_STATS (0)
 
+DECLARE_CYCLE_STAT(TEXT("Farmove Actor Time"),STAT_FarMoveActorTime,STATGROUP_Game);
+
 #if LINE_CHECK_TRACING
 
 /** Is tracking enabled */

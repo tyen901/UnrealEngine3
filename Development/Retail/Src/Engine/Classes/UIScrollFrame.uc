@@ -21,7 +21,7 @@ native final function float GetClientRegionPosition(EUIOrientation Orientation);
 native final function float GetClientRegionSize(EUIOrientation Orientation);
 native final function Vector2D GetClientRegionPositionVector();
 native final function Vector2D GetClientRegionSizeVector();
-native protected function GetClipRegion(out float MinX, out float MinY, out float MaxX, out float MaxY);
+native function GetClipRegion(out float MinX, out float MinY, out float MaxX, out float MaxY);
 native final function float GetVisibleRegionPercentage(EUIOrientation Orientation);
 
 event AddedChild(UIScreenObject WidgetOwner, UIObject NewChild)

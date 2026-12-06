@@ -41,7 +41,7 @@ function SetTargetLocation(Vector NewTargetLocation)
 	}
 }
 
-final function InterpolateTargetLocation(float DeltaTime)
+simulated function InterpolateTargetLocation(float DeltaTime)
 {
 	TargetLocation = VInterpTo(TargetLocation, DesiredTargetLocation, DeltaTime, TargetLocationInterpSpeed);
 }

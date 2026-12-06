@@ -1,5 +1,6 @@
 class RB_RadialForceActor extends Actor
 	native(ForceField)
+	dependson(PrimitiveComponent)
 	placeable;
 
 enum ERadialForceType
@@ -91,7 +92,7 @@ defaultproperties
 	Components.Add(DrawSphere0)
 
 	Begin Object Class=SpriteComponent Name=Sprite
-		Sprite=Texture2D'EditorResources.S_RadForce'
+		Sprite=Texture2D'EngineResources.S_RadForce'
 		HiddenGame=True
 		AlwaysLoadOnClient=False
 		AlwaysLoadOnServer=False

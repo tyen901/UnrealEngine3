@@ -1,7 +1,8 @@
 class UIDataProvider_OnlineFriends extends UIDataProvider_OnlinePlayerDataBase
 	implements(UIListElementCellProvider)
 	native(UIPrivate)
-	transient;
+	transient
+	dependson(OnlineSubsystem);
 
 var array<OnlineSubsystem.OnlineFriend> FriendsList;
 var const localized string NickNameCol;
@@ -109,15 +110,4 @@ event RefreshFriendsList()
 			}
 		}
 	}
-}
-
-defaultproperties
-{
-	NickNameCol="Name"
-	PresenceInfoCol="Online Status"
-	bIsOnlineCol="Is Online"
-	bIsPlayingCol="Is Playing"
-	bIsPlayingThisGameCol="Is Playing This Game"
-	bIsJoinableCol="Is Joinable"
-	bHasVoiceSupportCol="Has Voice Support"
 }

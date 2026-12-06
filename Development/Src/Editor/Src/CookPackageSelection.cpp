@@ -38,16 +38,16 @@ void AppendLegacyStreamingPackages(TArray<FString>& Filenames, const FString& So
 }
 }
 
-void FCookPackageSelection::InitializeUserCook(const FCookPackagesOptions& Options,
+UBOOL FCookPackageSelection::InitializeUserCook(const FCookPackagesOptions& Options,
 	const TCHAR* EngineConfigFilename, UGuidCache& GuidCache)
 {
 	bOnlyCookDependencies = TRUE;
-	TSet<FString> ExistingPackages;
+	TSet<FString> LoadedAtStartup;
 	for (FObjectIterator It; It; ++It)
 	{
 		if (ULinkerLoad* Linker = It->GetLinker())
 		{
-			ExistingPackages.Add(Linker->Filename);
+			LoadedAtStartup.Add(Linker->Filename);
 		}
 	}
 
@@ -56,59 +56,90 @@ void FCookPackageSelection::InitializeUserCook(const FCookPackagesOptions& Optio
 		TEXT("Package"), ForcedPackages, EngineConfigFilename);
 	for (INT Index = 0; Index < Options.GetTokens().Num(); ++Index)
 	{
-		FString Filename;
-		if (!GPackageFileCache->FindPackageFile(*Options.GetTokens()(Index), NULL, Filename))
+		const FString& Token = Options.GetTokens()(Index);
+		if (Token.InStr(TEXT("=")) != INDEX_NONE)
 		{
 			continue;
 		}
-		UPackage* Package = LoadPackageForCooking(*Filename, Options, GuidCache);
-		if (!Package)
+
+		FString Filename;
+		if (!GPackageFileCache->FindPackageFile(*Token, NULL, Filename))
 		{
-			continue;
+			warnf(NAME_Error, TEXT("Cook source package not found: %s"), *Token);
+			return FALSE;
+		}
+		UPackage* Package = LoadPackageForCooking(*Filename, Options, GuidCache);
+		if (!Package || (Package->PackageFlags & PKG_Cooked))
+		{
+			warnf(NAME_Error, TEXT("Expected an uncooked package: %s"), *Filename);
+			return FALSE;
 		}
 		TArray<FString>& Selected = (Package->PackageFlags & PKG_ContainsMap) ? TokenMaps
 			: (Package->PackageFlags & PKG_ContainsScript) ? TokenScripts : TokenContent;
-		Selected.AddItem(Filename);
+		Selected.AddUniqueItem(Filename);
 		if (const TArray<FName>* Forced = ForcedPackages.Find(Package->GetFName()))
 		{
 			for (INT ForcedIndex = 0; ForcedIndex < Forced->Num(); ++ForcedIndex)
 			{
-				if (GPackageFileCache->FindPackageFile(*(*Forced)(ForcedIndex).ToString(), NULL, Filename))
+				const FString Name = (*Forced)(ForcedIndex).ToString();
+				FString ForcedFilename;
+				if (!GPackageFileCache->FindPackageFile(*Name, NULL, ForcedFilename)
+					|| !LoadPackageForCooking(*ForcedFilename, Options, GuidCache))
 				{
-					LoadPackageForCooking(*Filename, Options, GuidCache);
+					warnf(NAME_Error, TEXT("Could not load forced cook package: %s"), *Name);
+					return FALSE;
 				}
 			}
 		}
-	}
 
-	TArray<FString> Streaming;
-	for (TObjectIterator<UWorld> It; It; ++It)
-	{
-		AWorldInfo* WorldInfo = It->GetWorldInfo();
-		for (INT Index = 0; Index < WorldInfo->StreamingLevels.Num(); ++Index)
+		// Load sublevels before collecting live linker dependencies.
+		TArray<FString> Sublevels;
+		for (TObjectIterator<UWorld> World; World; ++World)
 		{
-			const ULevelStreaming* Level = WorldInfo->StreamingLevels(Index);
-			FString Filename;
-			if (Level && GPackageFileCache->FindPackageFile(*Level->PackageName.ToString(), NULL, Filename))
+			if (!World->IsIn(Package) || !World->PersistentLevel)
+				continue;
+			AWorldInfo* Info = World->GetWorldInfo();
+			for (INT LevelIndex = 0; LevelIndex < Info->StreamingLevels.Num(); ++LevelIndex)
 			{
-				Streaming.AddUniqueItem(Filename);
+				ULevelStreaming* Level = Info->StreamingLevels(LevelIndex);
+				if (!Level || Level->PackageName == NAME_None)
+					continue;
+				FString Sublevel;
+				if (!GPackageFileCache->FindPackageFile(*Level->PackageName.ToString(), NULL, Sublevel))
+				{
+					warnf(NAME_Error, TEXT("Cannot resolve streaming level %s in %s"),
+						*Level->PackageName.ToString(), *Filename);
+					return FALSE;
+				}
+				Sublevels.AddUniqueItem(Sublevel);
 			}
 		}
-	}
-	for (INT Index = 0; Index < Streaming.Num(); ++Index)
-	{
-		LoadPackageForCooking(*Streaming(Index), Options, GuidCache);
-	}
-
-	for (FObjectIterator It; It; ++It)
-	{
-		ULinkerLoad* Linker = It->GetLinker();
-		if (Linker && !ExistingPackages.Contains(Linker->Filename)
-			&& !(It->GetOutermost()->PackageFlags & PKG_Cooked) && !(Linker->Summary.PackageFlags & PKG_Cooked))
+		for (INT SubIndex = 0; SubIndex < Sublevels.Num(); ++SubIndex)
 		{
-			Dependencies.Set(Linker->Filename, 0);
+			if (!LoadPackageForCooking(*Sublevels(SubIndex), Options, GuidCache))
+			{
+				warnf(NAME_Error, TEXT("Could not load cook sublevel: %s"), *Sublevels(SubIndex));
+				return FALSE;
+			}
+			TokenMaps.AddUniqueItem(Sublevels(SubIndex));
 		}
+		for (FObjectIterator It; It; ++It)
+		{
+			ULinkerLoad* Linker = It->GetLinker();
+			if (Linker && !LoadedAtStartup.Contains(Linker->Filename) &&
+				!(Linker->Summary.PackageFlags & PKG_Cooked) && !(It->GetOutermost()->PackageFlags & PKG_Cooked))
+			{
+				Dependencies.Set(Linker->Filename, 0);
+			}
+		}
+		CollectCookerGarbage();
 	}
+	if (!TokenMaps.Num() && !TokenScripts.Num() && !TokenContent.Num())
+	{
+		warnf(NAME_Error, TEXT("Specify an authored PC package to cook."));
+		return FALSE;
+	}
+	return TRUE;
 }
 
 void FCookPackageSelection::InitializeStandardCook(const FCookPackagesOptions& Options,

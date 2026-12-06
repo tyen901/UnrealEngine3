@@ -7,21 +7,10 @@ IMPLEMENT_CLASS(UUIPanel);
 static_assert(sizeof(UUIPanel) == 0x3f0);
 static_assert(offsetof(UUIPanel, BackgroundImageComponent) == 0x3e0);
 
-namespace
-{
-TScriptInterface<IUIStyleResolver> BackgroundResolver(UUIComp_DrawImage* Component)
-{
-	TScriptInterface<IUIStyleResolver> Resolver;
-	Resolver.SetObject(Component);
-	Resolver.SetInterface(Component);
-	return Resolver;
-}
-}
-
 void UUIPanel::InitializeWidgetComponents()
 {
 	if (BackgroundImageComponent)
-		StyleSubscribers.AddUniqueItem(BackgroundResolver(BackgroundImageComponent));
+		StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(BackgroundImageComponent));
 }
 
 void UUIPanel::Render_Widget(FCanvas* Canvas)

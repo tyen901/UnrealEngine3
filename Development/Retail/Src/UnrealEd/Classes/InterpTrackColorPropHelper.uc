@@ -1,0 +1,2 @@
+class InterpTrackColorPropHelper extends InterpTrackVectorPropHelper
+	native;

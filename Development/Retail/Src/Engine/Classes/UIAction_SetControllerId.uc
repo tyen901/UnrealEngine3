@@ -1,0 +1,12 @@
+class UIAction_SetControllerId extends UIAction
+	hidecategories(Object);
+
+defaultproperties
+{
+	bAutoTargetOwner=true
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Target",LinkVar="None",PropertyName="Targets",bWriteable=false,bHidden=false,MinVars=1,MaxVars=1,DrawX=0,CachedProperty=none)
+	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Player Index",LinkVar="None",PropertyName="None",bWriteable=true,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(2)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Gamepad Id",LinkVar="None",PropertyName="GamepadID",bWriteable=true,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	ObjName="Set Controller ID"
+	ObjCategory="Player"
+}

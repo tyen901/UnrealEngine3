@@ -1,0 +1,41 @@
+class SeqCond_IsLoggedIn extends SequenceCondition
+	native
+	hidecategories(Object);
+
+var() int NumNeededLoggedIn;
+
+event bool CheckLogins()
+{
+	local int LoggedInCount, Count;
+	local OnlineSubsystem OnlineSub;
+	local OnlinePlayerInterface PlayerInt;
+
+	OnlineSub = Class'Engine.GameEngine'.static.GetOnlineSubsystem();
+	if(OnlineSub != none)
+	{
+		PlayerInt = OnlineSub.PlayerInterface;
+		if((PlayerInt != None))
+		{
+			Count = 0;
+			J0x51:
+			if(Count < NumNeededLoggedIn)
+			{
+				if(PlayerInt.GetLoginStatus(byte(Count)) >= LS_UsingLocalProfile)
+				{
+					LoggedInCount++;
+				}
+				Count++;
+				goto J0x51;
+			}
+		}
+	}
+	return LoggedInCount >= NumNeededLoggedIn;
+}
+
+defaultproperties
+{
+	OutputLinks(0)=(Links=(),LinkDesc="True",bHasImpulse=false,bDisabled=false,bDisabledPIE=false,LinkedOp=none,ActivateDelay=0.0000000,DrawY=0,bHidden=false)
+	OutputLinks(1)=(Links=(),LinkDesc="False",bHasImpulse=false,bDisabled=false,bDisabledPIE=false,LinkedOp=none,ActivateDelay=0.0000000,DrawY=0,bHidden=false)
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="NeededLoggedIn",LinkVar="None",PropertyName="NumNeededLoggedIn",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	ObjName="Is Logged In"
+}

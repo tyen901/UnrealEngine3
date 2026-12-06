@@ -1,4 +1,5 @@
-interface OnlineStatsInterface;
+interface OnlineStatsInterface
+	dependson(OnlineSubsystem);
 
 function bool ReadOnlineStats(const out array<OnlineSubsystem.UniqueNetId> Players, OnlineStatsRead StatsRead);
 
@@ -16,11 +17,11 @@ function bool ReadOnlineStatsByRankAroundPlayer(
 	optional int NumRows = 10
 );
 
+delegate OnReadOnlineStatsComplete(bool bWasSuccessful);
+
 function AddReadOnlineStatsCompleteDelegate(delegate<OnReadOnlineStatsComplete> ReadOnlineStatsCompleteDelegate);
 
 function ClearReadOnlineStatsCompleteDelegate(delegate<OnReadOnlineStatsComplete> ReadOnlineStatsCompleteDelegate);
-
-delegate OnReadOnlineStatsComplete(bool bWasSuccessful);
 
 function FreeStats(OnlineStatsRead StatsRead);
 

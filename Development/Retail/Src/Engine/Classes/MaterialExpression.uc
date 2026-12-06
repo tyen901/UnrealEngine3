@@ -1,7 +1,7 @@
 /**
  * Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
  */
-class MaterialExpression extends Object
+class MaterialExpression extends Object within Material
 	native(Material)
 	abstract;
 

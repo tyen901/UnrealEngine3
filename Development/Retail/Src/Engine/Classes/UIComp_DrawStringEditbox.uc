@@ -33,8 +33,6 @@ defaultproperties
 {
 	StringCaret=(bDisplayCaret=false,CaretType=UIPEN_White,CaretWidth=1.0,CaretStyle=DefaultCaretStyle,CaretPosition=0,CaretMaterial=None)
 	SelectionRegion=(SelectionStartCharIndex=-1,SelectionEndCharIndex=-1)
-	SelectionTextColor=(R=1.0,G=1.0,B=1.0,A=1.0)
-	SelectionBackgroundColor=(R=0.0,G=0.0,B=0.0,A=1.0)
 	StringClass=class'UIEditboxString'
 	TextStyleCustomization=(ClipMode=CLIP_Normal,ClipAlignment=UIALIGN_Right,bOverrideClipMode=true,bOverrideClipAlignment=true)
 	StringStyle=(DefaultStyleTag=DefaultEditboxStyle)

@@ -95,10 +95,7 @@ void UUIScrollFrame::InitializeWidgetComponents()
 	Super::InitializeWidgetComponents();
 	if (StaticBackgroundImage)
 	{
-		TScriptInterface<IUIStyleResolver> Subscriber;
-		Subscriber.SetObject(StaticBackgroundImage);
-		Subscriber.SetInterface(StaticBackgroundImage);
-		StyleSubscribers.AddUniqueItem(Subscriber);
+		StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(StaticBackgroundImage));
 	}
 }
 

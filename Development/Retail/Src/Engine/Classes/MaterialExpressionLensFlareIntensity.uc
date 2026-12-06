@@ -1,0 +1,2 @@
+class MaterialExpressionLensFlareIntensity extends MaterialExpression within Material
+	native;

@@ -301,19 +301,5 @@ function bool IsIDBanned(const out UniqueNetId NetID)
 
 defaultproperties
 {
-	IPPolicies(0)="ACCEPT;*"
-	IPBanned="Your IP address has been banned on this server."
-	WrongPassword="The password you entered is incorrect."
-	NeedPassword="You need to enter a password to join this game."
-	SessionBanned="Your IP address has been banned from the current game session."
-	KickedMsg="You have been forcibly removed from the game."
-	DefaultKickReason="None specified"
-	IdleKickReason="Kicked for idling."
 	AdminClass=class'Admin'
-	ACDisplayText(0)="Game Password"
-	ACDisplayText(1)="Access Policies"
-	ACDisplayText(2)="Admin Password"
-	ACDescText(0)="If this password is set, players will have to enter it to join this server."
-	ACDescText(1)="Specifies IP addresses or address ranges which have been banned."
-	ACDescText(2)="Password required to login with administrator privileges on this server."
 }

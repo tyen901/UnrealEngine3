@@ -1,0 +1,2 @@
+class SkeletalMeshLabelRenderer extends ThumbnailLabelRenderer
+	native;

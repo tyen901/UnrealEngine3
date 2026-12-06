@@ -71,7 +71,7 @@ simulated event ReplicatedEvent( name VarName )
 /**
  * Default behaviour when shot is to apply an impulse and kick the KActor.
  */
-simulated event TakeDamage(int Damage, Controller EventInstigator, vector HitLocation, vector Momentum, class<DamageType> DamageType, optional TraceHitInfo HitInfo, optional Actor DamageCauser)
+event TakeDamage(int Damage, Controller EventInstigator, vector HitLocation, vector Momentum, class<DamageType> DamageType, optional TraceHitInfo HitInfo, optional Actor DamageCauser)
 {
 	local vector ApplyImpulse;
 

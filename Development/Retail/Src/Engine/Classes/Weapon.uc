@@ -1066,9 +1066,7 @@ defaultproperties
 	ClothImpulseRadius=0.5
 	ClothImpulseScale=400
 	DefaultAnimSpeed=1
-	Priority=-1
 	AIRating=0.5
-	ItemName="Weapon"
 	RespawnTime=30
 	bReplicateInstigator=True
 	bOnlyDirtyReplication=False

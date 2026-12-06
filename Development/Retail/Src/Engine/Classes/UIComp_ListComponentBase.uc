@@ -1,4 +1,3 @@
-class UIComp_ListComponentBase extends UIComponent
+class UIComp_ListComponentBase extends UIComponent within UIList
 	native(UIPrivate)
-	abstract
-	within UIList;
+	abstract;

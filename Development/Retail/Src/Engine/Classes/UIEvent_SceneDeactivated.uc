@@ -1,6 +1,5 @@
 class UIEvent_SceneDeactivated extends UIEvent_Scene
 	placeable
-	localized
 	hidecategories(Object);
 
 defaultproperties

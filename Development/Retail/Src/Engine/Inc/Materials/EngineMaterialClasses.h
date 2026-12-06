@@ -116,19 +116,6 @@ enum EMaterialVectorCoordTransform
     op(TRANSFORM_World) \
     op(TRANSFORM_View) \
     op(TRANSFORM_Local) 
-enum EMaterialVectorCoordTransformSource
-{
-    TRANSFORMSOURCE_World   =0,
-    TRANSFORMSOURCE_Local   =1,
-    TRANSFORMSOURCE_Tangent =2,
-    TRANSFORMSOURCE_View    =3,
-    TRANSFORMSOURCE_MAX     =4,
-};
-#define FOREACH_ENUM_EMATERIALVECTORCOORDTRANSFORMSOURCE(op) \
-    op(TRANSFORMSOURCE_World) \
-    op(TRANSFORMSOURCE_Local) \
-    op(TRANSFORMSOURCE_Tangent) \
-    op(TRANSFORMSOURCE_View) 
 enum EMaterialPositionTransform
 {
     TRANSFORMPOS_World      =0,
@@ -138,55 +125,29 @@ enum EMaterialPositionTransform
     op(TRANSFORMPOS_World) 
 enum EMaterialUsage
 {
-    MATUSAGE_SkeletalMesh   =0,
-    MATUSAGE_FracturedMeshes=1,
-    MATUSAGE_ParticleSprites=2,
-    MATUSAGE_BeamTrails     =3,
-    MATUSAGE_ParticleSubUV  =4,
-    MATUSAGE_SpeedTree      =5,
-    MATUSAGE_StaticLighting =6,
-    MATUSAGE_GammaCorrection=7,
-    MATUSAGE_LensFlare      =8,
-    MATUSAGE_InstancedMeshParticles=9,
-    MATUSAGE_FluidSurface   =10,
-    MATUSAGE_Decals         =11,
-    MATUSAGE_MaterialEffect =12,
-    MATUSAGE_MorphTargets   =13,
-    MATUSAGE_FogVolumes     =14,
-    MATUSAGE_RadialBlur     =15,
-    MATUSAGE_InstancedMeshes=16,
-    MATUSAGE_SplineMesh     =17,
-    MATUSAGE_ScreenDoorFade =18,
-    MATUSAGE_APEXMesh       =19,
-    MATUSAGE_Terrain        =20,
-    MATUSAGE_Landscape      =21,
-    MATUSAGE_MobileLandscape=22,
-    MATUSAGE_MAX            =23,
+    MATUSAGE_SkeletalMesh             =0,
+    MATUSAGE_ParticleSprites          =1,
+    MATUSAGE_BeamTrails               =2,
+    MATUSAGE_ParticleSubUV            =3,
+    MATUSAGE_Foliage                  =4,
+    MATUSAGE_SpeedTree                =5,
+    MATUSAGE_StaticLighting           =6,
+    MATUSAGE_GammaCorrection          =7,
+    MATUSAGE_LensFlare                =8,
+    MATUSAGE_InstancedMeshParticles   =9,
+    MATUSAGE_MAX                      =10,
 };
 #define FOREACH_ENUM_EMATERIALUSAGE(op) \
     op(MATUSAGE_SkeletalMesh) \
-    op(MATUSAGE_FracturedMeshes) \
     op(MATUSAGE_ParticleSprites) \
     op(MATUSAGE_BeamTrails) \
     op(MATUSAGE_ParticleSubUV) \
+    op(MATUSAGE_Foliage) \
     op(MATUSAGE_SpeedTree) \
     op(MATUSAGE_StaticLighting) \
     op(MATUSAGE_GammaCorrection) \
     op(MATUSAGE_LensFlare) \
-    op(MATUSAGE_InstancedMeshParticles) \
-    op(MATUSAGE_FluidSurface) \
-    op(MATUSAGE_Decals) \
-    op(MATUSAGE_MaterialEffect) \
-    op(MATUSAGE_MorphTargets) \
-    op(MATUSAGE_FogVolumes) \
-    op(MATUSAGE_RadialBlur) \
-    op(MATUSAGE_InstancedMeshes) \
-    op(MATUSAGE_SplineMesh) \
-    op(MATUSAGE_ScreenDoorFade) \
-    op(MATUSAGE_APEXMesh) \
-    op(MATUSAGE_Terrain) \
-    op(MATUSAGE_Landscape) \
-    op(MATUSAGE_MobileLandscape) 
+    op(MATUSAGE_InstancedMeshParticles)
 
 #endif // !INCLUDED_ENGINE_MATERIAL_ENUMS
 #endif // !NO_ENUMS
@@ -3149,10 +3110,9 @@ public:
 	 * Checks if the material can be used with the given usage flag.  
 	 * If the flag isn't set in the editor, it will be set and the material will be recompiled with it.
 	 * @param Usage - The usage flag to check
-	 * @param bSkipPrim - Bypass the primitive type checks
 	 * @return UBOOL - TRUE if the material can be used for rendering with the given type.
 	 */
-	virtual UBOOL CheckMaterialUsage(const EMaterialUsage Usage, const UBOOL bSkipPrim = FALSE) PURE_VIRTUAL(UMaterialInterface::CheckMaterialUsage,return FALSE;);
+	virtual UBOOL CheckMaterialUsage(EMaterialUsage Usage) PURE_VIRTUAL(UMaterialInterface::CheckMaterialUsage,return FALSE;);
 
 	/**
 	* Allocates a new material resource
@@ -3460,19 +3420,17 @@ public:
 	 * Checks if the material can be used with the given usage flag.
 	 * If the flag isn't set in the editor, it will be set and the material will be recompiled with it.
 	 * @param Usage - The usage flag to check
-	 * @param bSkipPrim - Bypass the primitive type checks
 	 * @return UBOOL - TRUE if the material can be used for rendering with the given type.
 	 */
-	virtual UBOOL CheckMaterialUsage(const EMaterialUsage Usage, const UBOOL bSkipPrim = FALSE);
+	virtual UBOOL CheckMaterialUsage(EMaterialUsage Usage);
 
 	/**
 	 * Sets the given usage flag.
 	 * @param bNeedsRecompile - TRUE if the material was recompiled for the usage change
 	 * @param Usage - The usage flag to set
-	 * @param bSkipPrim - Bypass the primitive type checks
 	 * @return UBOOL - TRUE if the material can be used for rendering with the given type.
 	 */
-	UBOOL SetMaterialUsage(UBOOL &bNeedsRecompile, const EMaterialUsage Usage, const UBOOL bSkipPrim = FALSE);
+	UBOOL SetMaterialUsage(UBOOL& bNeedsRecompile, EMaterialUsage Usage);
 
 	/**
 	 * @param	OutParameterNames		Storage array for the parameter names we are returning.
@@ -4007,10 +3965,9 @@ public:
 	 * Checks if the material can be used with the given usage flag.
 	 * If the flag isn't set in the editor, it will be set and the material will be recompiled with it.
 	 * @param Usage - The usage flag to check
-	 * @param bSkipPrim - Bypass the primitive type checks
 	 * @return UBOOL - TRUE if the material can be used for rendering with the given type.
 	 */
-	virtual UBOOL CheckMaterialUsage(const EMaterialUsage Usage, const UBOOL bSkipPrim = FALSE);
+	virtual UBOOL CheckMaterialUsage(EMaterialUsage Usage);
 
 	/**
 	* Gets the value of the given static switch parameter.  If it is not found in this instance then

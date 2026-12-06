@@ -1,5 +1,6 @@
 class UIAction_GetPrivilegeLevel extends UIAction
-	native;
+	native
+	dependson(OnlineSubsystem);
 
 enum EFeaturePrivilegeMode
 {
@@ -23,7 +24,7 @@ event OnlineSubsystem.EFeaturePrivilegeLevel GetPrivilegeLevel(int ControllerId)
 	if (OnlineSub != None)
 	{
 		PlayerInterface = OnlineSub.PlayerInterface;
-		if (PlayerInterface != OnlinePlayerInterface(None))
+		if (PlayerInterface != None)
 		{
 			switch (PrivMode)
 			{

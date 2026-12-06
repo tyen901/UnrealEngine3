@@ -1,6 +1,5 @@
-class UIStyle extends UIRoot
+class UIStyle extends UIRoot within UISkin
 	native(UserInterface)
-	localized
 	perobjectconfig;
 
 var STYLE_ID StyleID;
@@ -16,9 +15,4 @@ native final function UIStyle_Data GetStyleForStateByClass(class<UIState> StateC
 event UIStyle_Data GetDefaultStyle()
 {
 	return GetStyleForStateByClass(class'UIState_Enabled');
-}
-
-defaultproperties
-{
-	StyleName="Default Style"
 }

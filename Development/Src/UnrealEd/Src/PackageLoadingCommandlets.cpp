@@ -36,6 +36,68 @@ static_assert(sizeof(UMergePackagesCommandlet) == 0x7c);
 
 namespace
 {
+UBOOL VerifyCoreClamp(UPackage* Package)
+{
+	UClass* Object = FindObject<UClass>(Package, TEXT("Object"), TRUE);
+	UFunction* Clamp = Object ? FindObject<UFunction>(Object, TEXT("Clamp"), TRUE) : NULL;
+	const TCHAR* Names[] = { TEXT("V"), TEXT("A"), TEXT("B") };
+	const INT ScriptSize = ARRAY_COUNT(Names) * (sizeof(BYTE) + sizeof(DWORD)) + 2;
+	if (!Clamp || !(Clamp->FunctionFlags & FUNC_Native) || Clamp->iNative != 251 ||
+		sizeof(ScriptPointerType) != sizeof(DWORD) || Clamp->Script.Num() != ScriptSize)
+		return FALSE;
+
+	FFrame Stack(Object, Clamp, 0, NULL);
+	TFieldIterator<UProperty> Field(Clamp, FALSE);
+	for (const TCHAR* Name : Names)
+	{
+		if (!Field || !Field->IsA(UIntProperty::StaticClass()) || Field->GetName() != Name ||
+			(Field->PropertyFlags & (CPF_Parm | CPF_ReturnParm)) != CPF_Parm ||
+			*Stack.Code++ != EX_NativeParm || Stack.ReadObject() != *Field)
+			return FALSE;
+		++Field;
+	}
+	if (!Field || !Field->IsA(UIntProperty::StaticClass()) ||
+		(Field->PropertyFlags & (CPF_Parm | CPF_ReturnParm)) != (CPF_Parm | CPF_ReturnParm))
+		return FALSE;
+	++Field;
+	return !Field && *Stack.Code++ == EX_Nothing && *Stack.Code++ == EX_EndOfScript &&
+		Stack.Code == Clamp->Script.GetData() + Clamp->Script.Num();
+}
+
+void RecordScriptContract(UPackage* Package)
+{
+	if (Package->GetFName() == FName(TEXT("Core")))
+	{
+		if (!VerifyCoreClamp(Package))
+			warnf(NAME_Error, TEXT("Core.Object.Clamp did not resolve native 251, V/A/B and its Win32 script terminators"));
+		else
+			debugf(TEXT("RetailContract bytecode Core.Object.Clamp = 251 NativeParm(V) NativeParm(A) NativeParm(B) Nothing EndOfScript"));
+	}
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		UClass* Class = *It;
+		if (Class->GetOutermost() != Package) continue;
+		const UObject* Default = Class->GetDefaultObject();
+		debugf(TEXT("RetailContract class %s = %s"), *Class->GetPathName(), Class->GetSuperClass() ? *Class->GetSuperClass()->GetPathName() : TEXT("None"));
+		for (TFieldIterator<UProperty> Property(Class, FALSE); Property; ++Property)
+		{
+			if (Property->PropertyFlags & (CPF_Transient | CPF_Config | CPF_Localized | CPF_EditorOnly)) continue;
+			for (INT I = 0; I < Property->ArrayDim; ++I)
+			{
+				FString Value;
+				Property->ExportText(I, Value, reinterpret_cast<const BYTE*>(Default), NULL,
+					const_cast<UObject*>(Default), 0);
+				Value = Value.Replace(TEXT("\\"), TEXT("\\\\"))
+					.Replace(TEXT("\r"), TEXT("\\r")).Replace(TEXT("\n"), TEXT("\\n"));
+				debugf(TEXT("RetailContract default %s[%d] = %s"), *Property->GetPathName(), I, *Value);
+			}
+		}
+	}
+	for (TObjectIterator<UFunction> Function; Function; ++Function)
+		if (Function->GetOutermost() == Package && (Function->FunctionFlags & FUNC_Native))
+			debugf(TEXT("RetailContract native %s = %d"), *Function->GetPathName(), Function->iNative);
+}
+
 void FindPackageFiles(const FFilename& Wildcard, TArray<FString>& Filenames)
 {
 	TArray<FString> Found;
@@ -181,7 +243,23 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 				ResetLoaders(Package);
 			}
 		}
-		if (!LoadPackage(NULL, *Filename, LOAD_None))
+		if (UPackage* Loaded = LoadPackage(NULL, *Filename, LOAD_None))
+		{
+			if (ParseParam(*Params, TEXT("VERIFYSOURCE")))
+			{
+				ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Loaded);
+				const FString Expected = appCollapseRelativeDirectories(appConvertRelativePathToFull(Filename));
+				const FString Actual = Linker ? appCollapseRelativeDirectories(appConvertRelativePathToFull(Linker->Filename)) : FString();
+				if (!Linker || appStricmp(*Expected, *Actual) != 0)
+					warnf(NAME_Error, TEXT("Package source mismatch: expected %s, loaded %s"), *Expected, *Actual);
+				else
+					debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Actual);
+			}
+			else
+				debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Filename);
+			if (ParseParam(*Params, TEXT("SCRIPTCONTRACT"))) RecordScriptContract(Loaded);
+		}
+		else
 		{
 			warnf(NAME_Error, TEXT("Error loading %s!"), *Filename);
 		}

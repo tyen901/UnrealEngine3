@@ -515,11 +515,13 @@ void USeqAct_SetMaterial::PostEditChangeProperty(FPropertyChangedEvent& Property
 		{
 			NewMaterial->CheckMaterialUsage(MATUSAGE_SkeletalMesh);
 
+#if !UE3_RETAIL_TD
 			USkeletalMeshComponent* SkelMeshComp = SkeletalMeshActor->SkeletalMeshComponent;
 			if( SkelMeshComp && SkelMeshComp->ActiveMorphs.Num() > 0 )
 			{
 				NewMaterial->CheckMaterialUsage(MATUSAGE_MorphTargets);
 			}
+#endif
 
 			break;
 		}

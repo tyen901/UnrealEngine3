@@ -12,6 +12,8 @@
 #define PERF_LOG_DETAILED_COMPONENT_UPDATE_STATS !FINAL_RELEASE && (LOOKING_FOR_PERF_ISSUES || 0)
 #define PERF_LOG_DETAILED_ACTOR_UPDATE_STATS		!FINAL_RELEASE && (LOOKING_FOR_PERF_ISSUES || 0)
 
+DECLARE_CYCLE_STAT(TEXT("Update Components Time"),STAT_UpdateComponentsTime,STATGROUP_Game);
+
 /** Global boolean to toggle the log of detailed tick stats. */
 /** Needs PERF_LOG_DETAILED_COMPONENT_UPDATE_STATS to be 1 **/
 UBOOL GLogDetailedComponentUpdateStats = TRUE; 

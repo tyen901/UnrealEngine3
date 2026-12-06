@@ -1,0 +1,2 @@
+class MaterialExpressionLensFlareRayDistance extends MaterialExpression within Material
+	native;

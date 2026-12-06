@@ -75,6 +75,7 @@ public:
 /** The simple element vertex declaration. */
 static TGlobalResource<FParticleSystemSubUVVertexDeclaration> GParticleSystemSubUVVertexDeclaration;
 
+#if !UE3_RETAIL_TD
 /**
  * The particle system sub UV dynamic parameter vertex declaration resource type.
  */
@@ -95,6 +96,7 @@ public:
 
 /** The simple element vertex declaration. */
 static TGlobalResource<FParticleSystemSubUVDynamicParamVertexDeclaration> GParticleSystemSubUVDynamicParameterVertexDeclaration;
+#endif
 
 UBOOL FParticleSubUVVertexFactory::ShouldCache(EShaderPlatform Platform, const class FMaterial* Material, const class FShaderType* ShaderType)
 {

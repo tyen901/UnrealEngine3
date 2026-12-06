@@ -2,7 +2,8 @@ class UIScreenObject extends UIRoot
 	native(UserInterface)
 	abstract
 	placeable
-	hidecategories(Object, UIRoot);
+	hidecategories(Object, UIRoot)
+	dependson(OnlineSubsystem);
 
 var(Presentation) UIScreenValue_Bounds Position;
 var(Presentation) float ZDepth;
@@ -11,7 +12,7 @@ var transient bool bInitialized;
 var(Focus) const bool bNeverFocus;
 var const bool bSupports3DPrimitives;
 var noimport array<UIObject> Children;
-var const array<class<UIState>> DefaultStates;
+var const array<class<UIState> > DefaultStates;
 var class<UIState> InitialState;
 var(States) const export editinline array<UIState> InactiveStates;
 var const transient array<UIState> StateStack;
@@ -36,7 +37,7 @@ delegate NotifyPositionChanged(UIScreenObject Sender);
 
 delegate NotifyResolutionChanged(const out Vector2D OldViewportsize, const out Vector2D NewViewportSize);
 
-transient delegate NotifyActiveStateChanged(
+delegate transient NotifyActiveStateChanged(
 	UIScreenObject Sender,
 	int PlayerIndex,
 	UIState NewlyActiveState,

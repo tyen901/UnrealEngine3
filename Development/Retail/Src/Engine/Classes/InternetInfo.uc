@@ -2,12 +2,6 @@ class InternetInfo extends Info
     native
     transient;
 
-function string GetBeaconAddress()
-{
-    return "";
-}
+function string GetBeaconAddress();
 
-function string GetBeaconText()
-{
-    return "";
-}
+function string GetBeaconText();

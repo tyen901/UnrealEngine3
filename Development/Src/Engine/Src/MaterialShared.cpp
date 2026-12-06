@@ -6142,11 +6142,13 @@ protected:
 	/**
 	* Generate shader code for transforming a vector
 	*/
+#if UE3_RETAIL_TD
+	virtual INT TransformVector(BYTE DestCoordType, INT A)
+#else
 	virtual INT TransformVector(BYTE SourceCoordType,BYTE DestCoordType,INT A)
+#endif
 	{
 #if UE3_RETAIL_TD
-		// Retail Transform inputs are in tangent space; only the destination is authored.
-		(void)SourceCoordType;
 		if (A == INDEX_NONE)
 		{
 			return INDEX_NONE;

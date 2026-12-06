@@ -1,7 +1,6 @@
-class UIConfigSectionProvider extends UIConfigProvider
+class UIConfigSectionProvider extends UIConfigProvider within UIConfigFileProvider
 	native(UIPrivate)
 	transient
-	hidecategories(Object,UIRoot)
-	within UIConfigFileProvider;
+	hidecategories(Object,UIRoot);
 
 var transient string SectionName;

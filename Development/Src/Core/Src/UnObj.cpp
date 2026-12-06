@@ -2468,6 +2468,13 @@ static UBOOL UsesPerObjectConfig( UObject* SourceObject )
 	return (SourceObject->GetClass()->HasAnyClassFlags(CLASS_PerObjectConfig) && !SourceObject->HasAnyFlags(RF_ClassDefaultObject));
 }
 
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+static FString GetRetailPerObjectConfigSection(const UObject* Object)
+{
+	return Object->GetName() + TEXT(" ") + Object->GetClass()->GetName();
+}
+#endif
+
 /**
  * Returns the file to load ini values from for the specified object, taking into account PerObjectConfig-ness
  */
@@ -2648,6 +2655,9 @@ void UObject::LoadConfig( UClass* ConfigClass/*=NULL*/, const TCHAR* InFilename/
 	FString ClassSection;
 	if ( bPerObject == TRUE )
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		ClassSection = GetRetailPerObjectConfigSection(this);
+#else
 		FString PathNameString;
 		if ( GetOutermost() == GetTransientPackage() )
 		{
@@ -2658,6 +2668,7 @@ void UObject::LoadConfig( UClass* ConfigClass/*=NULL*/, const TCHAR* InFilename/
 			GetPathName(GetOutermost(), PathNameString);
 		}
 		ClassSection = PathNameString + TEXT(" ") + GetClass()->GetName();
+#endif
 	}
 
 	// If any of my properties are class variables, then LoadConfig() would also be called for each one of those classes.
@@ -3257,9 +3268,13 @@ void UObject::SaveConfig( QWORD Flags, const TCHAR* InFilename )
 	FString Section;
 	if ( bPerObject == TRUE )
 	{
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		Section = GetRetailPerObjectConfigSection(this);
+#else
 		FString PathNameString;
 		GetPathName(GetOutermost(), PathNameString);
 		Section = PathNameString + TEXT(" ") + GetClass()->GetName();
+#endif
 	}
 
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)

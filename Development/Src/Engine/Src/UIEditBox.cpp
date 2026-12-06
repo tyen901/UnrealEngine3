@@ -24,10 +24,7 @@ void UUIEditBox::Initialize(UUIScene* InOwnerScene, UUIObject* InOwner)
 {
 	if (StringRenderComponent)
 	{
-		TScriptInterface<IUIDataStoreSubscriber> Subscriber;
-		Subscriber.SetObject(this);
-		Subscriber.SetInterface(this);
-		StringRenderComponent->InitializeComponent(Subscriber);
+		StringRenderComponent->InitializeComponent(TScriptInterface<IUIDataStoreSubscriber>(this));
 	}
 	Super::Initialize(InOwnerScene, InOwner);
 }

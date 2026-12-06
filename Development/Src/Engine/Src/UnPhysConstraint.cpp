@@ -14,7 +14,9 @@
 #include "UnNovodexSupport.h"
 #endif // WITH_NOVODEX
 
+#if !UE3_RETAIL_NATIVE_LOOKUP
 IMPLEMENT_CLASS(ARigidBodyBase);
+#endif
 IMPLEMENT_CLASS(ARB_ConstraintActor);
 
 IMPLEMENT_CLASS(URB_ConstraintSetup);

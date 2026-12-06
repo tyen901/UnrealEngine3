@@ -5,8 +5,8 @@ class DataStoreClient extends UIRoot
 
 struct native transient PlayerDataStoreGroup
 {
-	var const transient alwaysinit LocalPlayer PlayerOwner;
-	var const transient alwaysinit array<UIDataStore> DataStores;
+	var const transient LocalPlayer PlayerOwner;
+	var const transient array<UIDataStore> DataStores;
 };
 
 var config array<string> GlobalDataStoreClasses;
@@ -81,38 +81,4 @@ final event NotifyGameSessionEnded()
 	}
 }
 
-final function DebugDumpDataStoreInfo(bool bVerbose)
-{
-	// The retail cooked body omits the debug-only dump.
-	return;
-}
-
-defaultproperties
-{
-	GlobalDataStoreClasses(0)="Engine.UIDataStore_Strings"
-	GlobalDataStoreClasses(1)="Engine.UIDataStore_Images"
-	GlobalDataStoreClasses(2)="Engine.UIDataStore_GameResource"
-	GlobalDataStoreClasses(3)="Engine.CurrentGameDataStore"
-	GlobalDataStoreClasses(4)="Engine.UIDataStore_SessionSettings"
-	GlobalDataStoreClasses(5)="Engine.UIDataStore_Fonts"
-	GlobalDataStoreClasses(6)="Engine.UIDataStore_Color"
-	GlobalDataStoreClasses(7)="Engine.UIDataStore_Gamma"
-	GlobalDataStoreClasses(8)="Engine.UIDataStore_Registry"
-	GlobalDataStoreClasses(9)="TdGame.UIDataStore_TdMPData"
-	GlobalDataStoreClasses(10)="TdGame.UIDataStore_TdGameData"
-	GlobalDataStoreClasses(11)="TdGame.UIDataStore_TdMiniMenuData"
-	GlobalDataStoreClasses(12)="TdGame.UIDataStore_TdGameSearch_Pursuit"
-	GlobalDataStoreClasses(13)="TdGame.UIDataStore_TdMenuItems"
-	GlobalDataStoreClasses(14)="TdGame.UIDataStore_TdOnlineStats"
-	GlobalDataStoreClasses(15)="TdGame.UIDataStore_TdTimeTrialData"
-	GlobalDataStoreClasses(16)="TdGame.UIDataStore_TdLoginData"
-	GlobalDataStoreClasses(17)="TdGame.UIDataStore_TdStringAliasMap"
-	GlobalDataStoreClasses(18)="TdGame.UIDataStore_TdStringList"
-	GlobalDataStoreClasses(19)="TdGame.UIDataStore_TdGameObjectivesData"
-	GlobalDataStoreClasses(20)="TdGame.UIDataStore_TdUnlocksData"
-	PlayerDataStoreClassNames(0)="Engine.PlayerOwnerDataStore"
-	PlayerDataStoreClassNames(1)="Engine.UIDataStore_PlayerSettings"
-	PlayerDataStoreClassNames(2)="TdGame.UIDataStore_TdTutorialData"
-	PlayerDataStoreClassNames(3)="Engine.UIDataStore_OnlinePlayerData"
-	PlayerDataStoreClassNames(4)="TdGame.UIDataStore_TdStringAliasBindingsMap"
-}
+final function DebugDumpDataStoreInfo(bool bVerbose);

@@ -151,8 +151,5 @@ event bool SaveProfileData()
 defaultproperties
 {
 	PlayerNick="PlayerNickNameHere"
-	ProfileSettingsClassName="TdGame.TdProfileSettings"
-	FriendsProviderClassName="TdGame.UIDataProvider_TdOnlineFriends"
-	FriendMessagesProviderClassName="TdGame.UIDataProvider_TdOnlineFriendMessages"
 	Tag='OnlinePlayerData'
 }

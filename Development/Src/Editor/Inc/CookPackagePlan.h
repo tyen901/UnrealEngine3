@@ -12,15 +12,15 @@ class UGuidCache;
 namespace UE3::RetailEditor
 {
 struct FCookPackagesOptions;
+
 struct FCookPackageInputs;
 
 struct FCookPackageSelection
 {
+	UBOOL InitializeUserCook(const FCookPackagesOptions& Options, const TCHAR* EngineConfigFilename,
+		UGuidCache& GuidCache);
 	void InitializeStandardCook(const FCookPackagesOptions& Options,
 		const TArray<FString>& Tokens, const TCHAR* PlatformEngineConfigFilename);
-
-	void InitializeUserCook(const FCookPackagesOptions& Options, const TCHAR* EngineConfigFilename,
-		UGuidCache& GuidCache);
 
 	TMap<FString,INT> Dependencies;
 	TArray<FString> TokenMaps;

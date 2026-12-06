@@ -90,10 +90,6 @@ function OnGetTextValue(UIAction_GetTextValue Action)
 
 defaultproperties
 {
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
-
 	Begin Object Class=UIComp_DrawStringEditbox Name=EditboxStringRenderer
 		StringCaret=(bDisplayCaret=true)
 		bIgnoreMarkup=true
@@ -106,7 +102,6 @@ defaultproperties
 	BackgroundImageComponent=EditboxBackgroundTemplate
 
 	DataSource=(Subscriber=None,RequiredFieldType=DATATYPE_Property,MarkupString="",BindingIndex=-1,DataStoreName=None,DataStoreField=None,ResolvedDataStore=None)
-	InitialValue="Initial Editbox Value"
 	PrimaryStyle=(DefaultStyleTag=DefaultEditboxStyle,RequiredStyleClass=class'UIStyle_Combo')
 	bSupportsPrimaryStyle=false
 	DefaultStates=(class'UIState_Enabled',class'UIState_Disabled',class'UIState_Focused',class'UIState_Active',class'UIState_Pressed')

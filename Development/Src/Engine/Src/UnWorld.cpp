@@ -43,6 +43,7 @@ static_assert(sizeof(UWorld) == 0x254 && alignof(UWorld) == 4);
 #endif
 
 IMPLEMENT_CLASS(UWorld);
+DECLARE_CYCLE_STAT(TEXT("Spawn Actor Time"),STAT_SpawnActorTime,STATGROUP_Game);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 #include "UnWorldSpawn.inl"

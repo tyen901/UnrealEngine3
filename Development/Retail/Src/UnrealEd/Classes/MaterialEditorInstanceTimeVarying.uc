@@ -84,3 +84,9 @@ cpptext
 	void CopyToSourceInstance();
 	void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
 }
+
+defaultproperties
+{
+	BakerBleedBounceAmount=1.0
+	BakerAlpha=1.0
+}

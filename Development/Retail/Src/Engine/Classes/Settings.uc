@@ -78,11 +78,6 @@ struct native LocalizedStringSettingMetaData
 	var const name Name;
 	var const localized string ColumnHeaderText;
 	var const array<StringIdToStringMapping> ValueMappings;
-
-	structdefaultproperties
-	{
-		ColumnHeaderText=""
-	}
 };
 
 struct native IdToStringMapping
@@ -105,7 +100,6 @@ struct native SettingsPropertyPropertyMetaData
 
 	structdefaultproperties
 	{
-		ColumnHeaderText=""
 		MappingType=PVMT_RawValue
 	}
 };

@@ -25,10 +25,7 @@ void UUIProgressBar::InitializeWidgetComponents()
 	{
 		if (Image)
 		{
-			TScriptInterface<IUIStyleResolver> Entry;
-			Entry.SetObject(Image);
-			Entry.SetInterface(Image);
-			StyleSubscribers.AddUniqueItem(Entry);
+			StyleSubscribers.AddUniqueItem(TScriptInterface<IUIStyleResolver>(Image));
 		}
 	}
 }

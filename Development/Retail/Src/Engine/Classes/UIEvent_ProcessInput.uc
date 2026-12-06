@@ -13,7 +13,6 @@ event bool IsValidUISequenceObject(optional UIScreenObject TargetObject)
 
 defaultproperties
 {
-	Description="Executes actions in response to an input event, such as a keypress or mouse movement"
 	bShouldRegisterEvent=false
 	bPropagateEvent=false
 	ObjName="Handle Input"

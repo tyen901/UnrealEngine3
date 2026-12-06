@@ -1,8 +1,9 @@
-class UIAction_ApplyScrolling extends UIAction;
+class UIAction_ApplyScrolling extends UIAction
+	dependson(UIRoot);
 
-var() bool bFullPage;
-var() bool bIncreaseScroll;
 var() EUIOrientation ScrollOrientation;
+var() bool bIncreaseScroll;
+var() bool bFullPage;
 
 defaultproperties
 {

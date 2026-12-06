@@ -29,8 +29,8 @@ struct StaticMeshComponentLODInfo
 
 var native const array<StaticMeshComponentLODInfo> LODData;
 
-simulated native final function bool SetStaticMesh(StaticMesh NewMesh);
-simulated native final function DisableRBCollisionWithSMC(StaticMeshComponent OtherSMC, bool bDisabled);
+simulated native function bool SetStaticMesh(StaticMesh NewMesh);
+simulated native function DisableRBCollisionWithSMC(StaticMeshComponent OtherSMC, bool bDisabled);
 
 defaultproperties
 {

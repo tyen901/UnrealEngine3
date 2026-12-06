@@ -1,0 +1,2 @@
+class MaterialExpressionLensFlareOcclusion extends MaterialExpression within Material
+	native;

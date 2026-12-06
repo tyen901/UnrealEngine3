@@ -71,6 +71,7 @@ public:
 /** The simple element vertex declaration. */
 static TGlobalResource<FParticleSystemVertexDeclaration> GParticleSystemVertexDeclaration;
 
+#if !UE3_RETAIL_TD
 /**
  * The particle system dynamic parameter vertex declaration resource type.
  */
@@ -91,6 +92,7 @@ public:
 
 /** The simple element vertex declaration. */
 static TGlobalResource<FParticleSystemDynamicParameterVertexDeclaration> GParticleSystemDynamicParameterVertexDeclaration;
+#endif
 
 /**
  * The particle system point sprite vertex declaration resource type.

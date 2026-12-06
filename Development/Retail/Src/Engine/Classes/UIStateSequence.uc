@@ -1,4 +1,4 @@
 class UIStateSequence extends UISequence
 	native(UserInterface);
 
-native function UIState GetOwnerState();
+native final function UIState GetOwnerState();

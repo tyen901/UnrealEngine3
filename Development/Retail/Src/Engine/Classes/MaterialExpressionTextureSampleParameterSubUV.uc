@@ -1,0 +1,4 @@
+class MaterialExpressionTextureSampleParameterSubUV extends MaterialExpressionTextureSampleParameter2D within Material
+	native
+	collapsecategories
+	hidecategories(Object);

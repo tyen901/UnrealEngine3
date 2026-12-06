@@ -428,8 +428,5 @@ simulated function bool ShouldShowGore()
 defaultproperties
 {
 	bStopCountDown=True
-	ServerName="Mirror's Edge Server"
-	ShortName="ME Server"
-	MessageOfTheDay="Welcome to Mirror's Edge!"
 	TickGroup=TG_DuringAsyncWork
 }

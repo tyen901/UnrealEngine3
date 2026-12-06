@@ -8,10 +8,7 @@ var Camera CameraOwner;
 
 function Init();
 
-function bool ModifyCamera(Camera Camera, float DeltaTime, out TPOV OutPOV)
-{
-	return false;
-}
+function bool ModifyCamera(Camera Camera, float DeltaTime, out TPOV OutPOV);
 
 function bool AddCameraModifier(Camera Camera)
 {
@@ -34,7 +31,7 @@ function bool RemoveCameraModifier(Camera Camera)
 	return false;
 }
 
-function bool IsDisabled() const
+simulated function bool IsDisabled()
 {
 	return bDisabled;
 }
@@ -63,7 +60,4 @@ function ToggleModifier()
 	}
 }
 
-simulated function bool ProcessViewRotation(Actor ViewTarget, float DeltaTime, out Rotator out_ViewRotation, out Rotator out_DeltaRot)
-{
-	return false;
-}
+simulated function bool ProcessViewRotation(Actor ViewTarget, float DeltaTime, out Rotator out_ViewRotation, out Rotator out_DeltaRot);

@@ -4,7 +4,7 @@ class PlayerController extends Controller
 	config(Game)
 	native(Controller)
 	nativereplication
-	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture)
+	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture, Camera, MusicTrackDataStructures)
 	hidecategories(Navigation);
 
 const MAXCLIENTUPDATEINTERVAL = 0.25;
@@ -2173,7 +2173,10 @@ exec function QuickLoad()
 
 delegate bool CanUnpause()
 {
-	return WorldInfo.Pauser == self;
+	local Object ControllerObject;
+
+	ControllerObject = self;
+	return WorldInfo.Pauser == ControllerObject;
 }
 
 function bool SetPause(bool bPause, optional delegate<CanUnpause> CanUnpauseDelegate)
@@ -3706,7 +3709,9 @@ state Spectating extends BaseSpectating
 
 auto state PlayerWaiting extends BaseSpectating
 {
-	ignores PhysicsVolumeChange, SeePlayer, HearNoise, NotifyBump, TakeDamage, NextWeapon, PrevWeapon, SwitchToBestWeapon, Jump, Suicide, ServerSuicide;
+	ignores PhysicsVolumeChange, SeePlayer, HearNoise, NotifyBump, TakeDamage, NextWeapon, PrevWeapon, SwitchToBestWeapon, Suicide, ServerSuicide;
+
+	exec function Jump();
 
 	reliable server function ServerChangeTeam(int N)
 	{
@@ -5335,31 +5340,20 @@ defaultproperties
 	CameraClass=class'Camera'
 	DebugCameraControllerClass=class'DebugCameraController'
 	PlayerOwnerDataStoreClass=class'PlayerOwnerDataStore'
-	bDynamicNetSpeed=True
 	bIsUsingStreamingVolumes=True
-	bLogHearSoundOverflow=True
-	bCheckRelevancyThroughPortals=True
 	MaxResponseTime=0.125
 	FOVAngle=85
 	DesiredFOV=85
 	DefaultFOV=85
 	LODDistanceFactor=1
 	SavedMoveClass=class'SavedMove'
-	DynamicPingThreshold=400
 	LastSpeedHackLog=-100
 	ProgressTimeOut=8
-	QuickSaveString="Quick Saving"
-	NoPauseMessage="Game is not pauseable"
-	ViewingFrom="Now viewing from"
-	OwnCamera="Now viewing from own camera"
 	CheatClass=class'CheatManager'
 	InputClass=class'PlayerInput'
 	CylinderComponent=CollisionCylinder
-	ForceFeedbackManagerClassName="WinDrv.XnaForceFeedbackManager"
-	InteractDistance=512
 	SpectatorCameraSpeed=600
 	MinRespawnDelay=1
-	MaxConcurrentHearSounds=64
 	bIsPlayer=True
 	bCanDoSpecial=True
 	Components(0)=Sprite

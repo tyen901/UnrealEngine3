@@ -1,0 +1,2 @@
+class InterpTrackVectorPropHelper extends InterpTrackHelper
+	native;

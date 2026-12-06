@@ -1,4 +1,5 @@
-interface OnlineGameInterface;
+interface OnlineGameInterface
+	dependson(OnlineSubsystem, OnlineGameSearch);
 
 function bool CreateOnlineGame(byte HostingPlayerNum, OnlineGameSettings NewGameSettings);
 
@@ -94,11 +95,11 @@ function ClearArbitrationRegistrationCompleteDelegate(delegate<OnArbitrationRegi
 
 function array<OnlineSubsystem.OnlineArbitrationRegistrant> GetArbitratedPlayers();
 
+delegate OnGameInviteAccepted(OnlineGameSettings GameInviteSettings);
+
 function AddGameInviteAcceptedDelegate(byte LocalUserNum, delegate<OnGameInviteAccepted> GameInviteAcceptedDelegate);
 
 function ClearGameInviteAcceptedDelegate(byte LocalUserNum, delegate<OnGameInviteAccepted> GameInviteAcceptedDelegate);
-
-delegate OnGameInviteAccepted(OnlineGameSettings GameInviteSettings);
 
 function bool AcceptGameInvite(byte LocalUserNum);
 

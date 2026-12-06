@@ -1,7 +1,8 @@
 class UIRoot extends Object
 	native(UserInterface)
 	hidecategories(Object, UIRoot)
-	abstract;
+	abstract
+	dependson(WorldInfo);
 
 const DEFAULT_SIZE_X = 1024;
 const DEFAULT_SIZE_Y = 768;
@@ -67,6 +68,12 @@ enum EPositionEvalType
 	EVALPOS_PercentageScene
 };
 
+enum EUIAutoSizeConstraintType
+{
+	UIAUTOSIZEREGION_Minimum,
+	UIAUTOSIZEREGION_Maximum
+};
+
 enum EUIAspectRatioConstraint
 {
 	UIASPECTRATIO_AdjustNone,
@@ -120,12 +127,25 @@ enum EUIOrientation
 	UIORIENT_Vertical
 };
 
+enum EColumnHeaderState
+{
+	COLUMNHEADER_Normal,
+	COLUMNHEADER_PrimarySort,
+	COLUMNHEADER_SecondarySort
+};
+
 enum EUIWidgetFace
 {
 	UIFACE_Left,
 	UIFACE_Top,
 	UIFACE_Right,
 	UIFACE_Bottom
+};
+
+enum ENavigationLinkType
+{
+	NAVLINK_Automatic,
+	NAVLINK_Manual
 };
 
 enum EUIDataProviderFieldType
@@ -207,6 +227,19 @@ struct native UIScreenValue
 	{
 		Value=0.0
 		ScaleType=EVALPOS_PixelViewport
+		Orientation=UIORIENT_Horizontal
+	}
+};
+
+struct native UIScreenValue_Extent
+{
+	var() float Value;
+	var() EUIExtentEvalType ScaleType;
+	var() EUIOrientation Orientation;
+
+	structdefaultproperties
+	{
+		ScaleType=UIEXTENTEVAL_Pixels
 		Orientation=UIORIENT_Horizontal
 	}
 };
@@ -487,6 +520,39 @@ struct native TextureCoordinates
 	var() float U, V, UL, VL;
 };
 
+struct native transient UIStyleSubscriberReference
+{
+	var init name SubscriberId;
+	var init UIStyleResolver Subscriber;
+};
+
+struct native transient StyleReferenceId
+{
+	var init name StyleReferenceTag;
+	var init Property StyleProperty;
+};
+
+struct native transient RenderParameters
+{
+	var init float DrawX, DrawY, DrawXL, DrawYL;
+	var init Vector2D Scaling;
+	var init Font DrawFont;
+	var init EUIAlignment TextAlignment[EUIOrientation];
+	var init Vector2D ImageExtent;
+	var init TextureCoordinates DrawCoords;
+	var init Vector2D SpacingAdjust;
+	var init float ViewportHeight;
+	var init bool bForcePixelAlignment, bForceRenderColor;
+	var init LinearColor ForcedColor;
+
+	structdefaultproperties
+	{
+		TextAlignment[0]=UIALIGN_Left
+		TextAlignment[1]=UIALIGN_Left
+		ForcedColor=(A=1.0)
+	}
+};
+
 struct native UIStyleOverride
 {
 	var() LinearColor DrawColor;
@@ -586,8 +652,85 @@ struct native transient UICombinedStyleData
 
 	structdefaultproperties
 	{
+		TextColor=(A=1.0)
+		ImageColor=(A=1.0)
 		TextScale=(X=1.0,Y=1.0)
 	}
+};
+
+struct native transient UIStringNodeModifier
+{
+	struct native transient ModifierData
+	{
+		var init const transient UIStyle_Data Style;
+		var init const transient array<Font> InlineFontStack;
+	};
+
+	var init const transient UICombinedStyleData CustomStyleData;
+	var init const transient UICombinedStyleData BaseStyleData;
+	var init private const transient array<ModifierData> ModifierStack;
+	var init private const transient UIState CurrentMenuState;
+};
+
+struct native transient UIStringNode
+{
+	var init native const noexport transient Pointer VfTable;
+	var init const transient UIDataStore NodeDataStore;
+	var init native const transient Pointer ParentNode;
+	var() init string SourceText;
+	var() init Vector2D Extent;
+	var() init Vector2D Scaling;
+	var init bool bForceWrap;
+
+	structdefaultproperties
+	{
+		Scaling=(X=1.0,Y=1.0)
+	}
+};
+
+struct native transient UIStringNode_Text extends UIStringNode
+{
+	var() init string RenderedText;
+	var init UICombinedStyleData NodeStyleParameters;
+
+	structdefaultproperties
+	{
+		Scaling=(X=0.0,Y=0.0)
+	}
+};
+
+struct native transient UIStringNode_Image extends UIStringNode
+{
+	var() init Vector2D ForcedExtent;
+	var() init TextureCoordinates TexCoords;
+	var() init UITexture RenderedImage;
+
+	structdefaultproperties
+	{
+		Scaling=(X=0.0,Y=0.0)
+	}
+};
+
+struct native transient UIStringNode_NestedMarkupParent extends UIStringNode
+{
+	structdefaultproperties
+	{
+		Scaling=(X=0.0,Y=0.0)
+	}
+};
+
+struct native transient UIStringNode_FormattedNodeParent extends UIStringNode_Text
+{
+	structdefaultproperties
+	{
+		NodeStyleParameters=(TextColor=(A=0.0),ImageColor=(A=0.0),AdjustmentType=(ProtectedRegion=(ScaleType[0]=EVALPOS_None,ScaleType[1]=EVALPOS_None),AdjustmentType=ADJUST_None),AdjustmentType[1]=(ProtectedRegion=(ScaleType[0]=EVALPOS_None,ScaleType[1]=EVALPOS_None),AdjustmentType=ADJUST_None),TextAutoScaling=(MinScale=0.0),TextScale=(X=0.0,Y=0.0))
+	}
+};
+
+struct native transient WrappedStringElement
+{
+	var init string Value;
+	var init Vector2D LineExtent;
 };
 
 struct native export UIMouseCursor

@@ -1,6 +1,7 @@
 class UIAction_GetNATType extends UIAction
 	native
-	config(UI);
+	config(UI)
+	dependson(OnlineSubsystem);
 
 var config bool bAlwaysOpen;
 
@@ -15,7 +16,7 @@ event bool GetNATType(out OnlineSubsystem.ENATType OutNATType)
 	if (OnlineSub != None)
 	{
 		SystemInterface = OnlineSub.SystemInterface;
-		if (SystemInterface != OnlineSystemInterface(None))
+		if (SystemInterface != None)
 		{
 			OutNATType = SystemInterface.GetNATType();
 			Result = true;

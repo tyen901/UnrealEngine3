@@ -1,5 +1,6 @@
 class UIAction_AddDataField extends UIAction_DataStoreField
-	native;
+	native
+	dependson(UIRoot);
 
 var() bool bPersistentField;
 var() UIRoot.EUIDataProviderFieldType FieldType;

@@ -1,4 +1,5 @@
-interface OnlinePlayGroupInterface;
+interface OnlinePlayGroupInterface
+	dependson(OnlineSubsystem);
 
 function bool IsInPlayGroup();
 

@@ -17,7 +17,7 @@ event SelectDevice()
 	if (OnlineSub != None)
 	{
 		PlayerIntEx = OnlineSub.PlayerInterfaceEx;
-		if (PlayerIntEx != OnlinePlayerInterfaceEx(None))
+		if (PlayerIntEx != None)
 		{
 			PlayerIntEx.AddDeviceSelectionDoneDelegate(byte(class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex)), OnDeviceSelectionComplete);
 			if (PlayerIntEx.ShowDeviceSelectionUI(byte(class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex)), SizeNeeded, bForceShowUI) == false)
@@ -46,7 +46,7 @@ function OnDeviceSelectionComplete(bool bWasSuccessful)
 	if (OnlineSub != None)
 	{
 		PlayerIntEx = OnlineSub.PlayerInterfaceEx;
-		if (PlayerIntEx != OnlinePlayerInterfaceEx(None))
+		if (PlayerIntEx != None)
 		{
 			PlayerIntEx.ClearDeviceSelectionDoneDelegate(byte(class'UIInteraction'.static.GetPlayerControllerId(PlayerIndex)), OnDeviceSelectionComplete);
 			if (bWasSuccessful == true)

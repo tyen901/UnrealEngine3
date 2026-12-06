@@ -1,0 +1,66 @@
+class UIAction_InsertPage extends UIAction_TabControl
+	hidecategories(Object);
+
+var() Class<UITabPage> TabPageClass;
+var() int InsertIndex;
+var() bool bFocusPage;
+var UITabPage PageToInsert;
+var UITabPage PagePrefab;
+
+event Activated()
+{
+	local bool bSuccess;
+	local UITabPage NewPage;
+	local SeqVar_Object ObjVar;
+
+	super(SequenceOp).Activated();
+	if(TabControl != none && (TabPageClass != none || PageToInsert != none))
+	{
+		NewPage = PageToInsert;
+		if(NewPage == none)
+		{
+			if(PagePrefab != none)
+			{
+				TabPageClass = PagePrefab.Class;
+			}
+			NewPage = TabControl.CreateTabPage(TabPageClass, PagePrefab);
+		}
+		if(NewPage != none)
+		{
+			bSuccess = TabControl.InsertPage(NewPage, PlayerIndex, InsertIndex, bFocusPage);
+			foreach LinkedVariables(Class'Engine.SeqVar_Object', ObjVar, "New Page")
+			{
+				ObjVar.SetObjectValue(NewPage);
+			}
+		}
+	}
+	if(bSuccess)
+	{
+		if(!OutputLinks[0].bDisabled)
+		{
+			OutputLinks[0].bHasImpulse = true;
+		}
+	}
+	else
+	{
+		if(!OutputLinks[1].bDisabled)
+		{
+			OutputLinks[1].bHasImpulse = true;
+		}
+	}
+}
+
+defaultproperties
+{
+	TabPageClass=Class'Engine.UITabPage'
+	InsertIndex=-1
+	bFocusPage=true
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Player Index",LinkVar="None",PropertyName="None",bWriteable=true,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Gamepad Id",LinkVar="None",PropertyName="GamepadID",bWriteable=true,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(2)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Tab Control",LinkVar="None",PropertyName="TabControl",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(3)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Position",LinkVar="None",PropertyName="InsertIndex",bWriteable=false,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(4)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Page To Insert",LinkVar="None",PropertyName="PageToInsert",bWriteable=false,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(5)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Page Prefab",LinkVar="None",PropertyName="PagePrefab",bWriteable=false,bHidden=true,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(6)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="New Page",LinkVar="None",PropertyName="None",bWriteable=true,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	ObjName="Add Page"
+}

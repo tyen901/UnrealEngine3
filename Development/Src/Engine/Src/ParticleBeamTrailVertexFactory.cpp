@@ -70,6 +70,7 @@ static TGlobalResource<FParticleBeamTrailVertexDeclaration> GParticleBeamTrailVe
 
 ///////////////////////////////////////////////////////////////////////////////
 
+#if !UE3_RETAIL_TD
 /**
  * The particle system dynamic parameter vertex declaration resource type.
  */
@@ -90,6 +91,7 @@ public:
 
 /** The simple element vertex declaration. */
 static TGlobalResource<FParticleBeamTrailDynamicParameterVertexDeclaration> GParticleBeamTrailVertexDynamicParameterDeclaration;
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////
 

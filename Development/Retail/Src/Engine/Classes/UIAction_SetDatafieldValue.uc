@@ -1,5 +1,6 @@
 class UIAction_SetDatafieldValue extends UIAction_DataStoreField
-	native;
+	native
+	dependson(UIRoot);
 
 var() string DataFieldStringValue;
 var() Surface DataFieldImageValue;

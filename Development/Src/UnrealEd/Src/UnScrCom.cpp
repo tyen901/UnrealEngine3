@@ -815,7 +815,6 @@ INT FScriptCompiler::EmitOuterContext( FScriptLocation& StartOfExpression, UBOOL
 	Writer << EX_Context;
 	MoveCompiledCode(StartOfExpression, CurrentLocation);
 
-	BYTE NullPropertyType=CPT_None;
 	if ( !bHasExistingContext )
 	{
 		// if do not have an existing context, we need an expression to switch contexts
@@ -830,8 +829,13 @@ INT FScriptCompiler::EmitOuterContext( FScriptLocation& StartOfExpression, UBOOL
 	CodeSkipSizeType wSize = DEFAULT_OUTERCONTEXT_SIZE;
 	Writer << wSize;
 
-	// used to determine the amount of memory that must be zeroed if context is null
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	FToken OuterValue(OuterProp);
+	EmitProperty(OuterValue, TEXT("Outer context expression"));
+#else
+	BYTE NullPropertyType = CPT_None;
 	Writer << OuterProp << NullPropertyType;
+#endif
 
 	// when we already have a context, the next expression in the chain needs to be one that switches
 	// context to the Outer object
@@ -997,6 +1001,14 @@ extern TMap<class UFunction*,INT> FuncEmitCountMap;
 void FScriptCompiler::EmitStackNodeLinkFunction( UFunction* Node, UBOOL ForceFinal, UBOOL Global, UProperty *DelegateProp )
 {
 	UBOOL IsFinal = (Node->FunctionFlags & FUNC_Final) || ForceFinal;
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	// Native interface declarations carry Final in retail packages, but an interface
+	// call must still dispatch to the implementing object.
+	if (Node->GetOwnerClass()->HasAnyClassFlags(CLASS_Interface))
+	{
+		IsFinal = FALSE;
+	}
+#endif
 
 	INT *EmitCnt = FuncEmitCountMap.Find(Node);
 	if (EmitCnt == NULL)
@@ -1168,29 +1180,37 @@ void FScriptCompiler::EmitChainAddressValue( FNestInfo* Nest )
 	}
 }
 
-//( TArray<BYTE>& NodeScript, INT SkipoverSizePos, UField** Field )
-void FScriptCompiler::EmitFieldPlaceholderFixup( TArray<BYTE>& NodeScript, INT FixupLocation, UField** Field )
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+VariableSizeType FScriptCompiler::ContextResultSize(const FToken& Value, const TCHAR* Tag)
+{
+	const INT MaxSize = MAX_VARIABLE_SIZE;
+	const INT Size = Value.GetSize();
+	if (Size < 0 || Size > MaxSize)
+	{
+		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxSize);
+	}
+	return static_cast<VariableSizeType>(Size);
+}
+#endif
+
+void FScriptCompiler::FixupOuterContextResult(TArray<BYTE>& NodeScript, INT FixupLocation, UField* Field, const FToken& Value)
 {
 	check(NodeScript.IsValidIndex(FixupLocation));
 
-	const INT FieldPos = FixupLocation + sizeof(CodeSkipSizeType);
-	check(NodeScript.IsValidIndex(FieldPos));
-	check(NodeScript.IsValidIndex(FieldPos + sizeof(ScriptPointerType) - 1));
-
-	ScriptPointerType ScriptProperty = appPointerToSPtr(*Field);
-	appMemcpy( &NodeScript(FieldPos), &ScriptProperty, sizeof(ScriptPointerType) );
+	const INT ResultPos = FixupLocation + sizeof(CodeSkipSizeType);
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+	const VariableSizeType EncodedResult = ContextResultSize(Value, TEXT("Outer context expression"));
+#else
+	const ScriptPointerType EncodedResult = appPointerToSPtr(Field);
+#endif
+	check(NodeScript.IsValidIndex(ResultPos + sizeof(EncodedResult) - 1));
+	appMemcpy(&NodeScript(ResultPos), &EncodedResult, sizeof(EncodedResult));
 }
 
 void FScriptCompiler::EmitProperty( FToken& ExpressionToken, const TCHAR* Tag )
 {
 #if defined(UE3_RETAIL_NATIVE_LOOKUP)
-	const INT MaxExpressionSize = 0x0fff;
-	const INT Size = ExpressionToken.GetSize();
-	VariableSizeType EncodedSize = static_cast<VariableSizeType>(Size & MaxExpressionSize);
-	if (EncodedSize != Size)
-	{
-		ScriptErrorf(SCEL_Restricted, TEXT("%s: Variable is too large (%i bytes, %i max)"), Tag, Size, MaxExpressionSize);
-	}
+	VariableSizeType EncodedSize = ContextResultSize(ExpressionToken, Tag);
 	Writer << EncodedSize;
 #else
 	BYTE NullPropertyType = CPT_None;
@@ -3459,7 +3479,7 @@ UBOOL FScriptCompiler::CompileFieldExpr
 
 		if ( SkipoverSizePos > 0 )
 		{
-			EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, &Field);
+			FixupOuterContextResult(TopNode->Script, SkipoverSizePos, Field, ResultType);
 		}
 
 		return 1;
@@ -3469,12 +3489,6 @@ UBOOL FScriptCompiler::CompileFieldExpr
 		// Check validity.
 		UProperty* Property = (UProperty*)Field;
 		UClass* OwnerClass = Property->GetOwnerClass();
-
-		if ( SkipoverSizePos > 0 )
-		{
-			EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, &Field);
-			SkipoverSizePos = 0;
-		}
 
 		const UBOOL bIsMemberProperty = Property->GetOuter()->GetClass() == UClass::StaticClass();
 		const UBOOL bIsLocalProperty = !bIsMemberProperty && Property->GetOuter()->GetClass() == UFunction::StaticClass();
@@ -3561,6 +3575,10 @@ UBOOL FScriptCompiler::CompileFieldExpr
 		// Return the type.
 		ResultType = FToken( Property );
 		ResultType.PropertyFlags |= CPF_OutParm;
+		if ( SkipoverSizePos > 0 )
+		{
+			FixupOuterContextResult(TopNode->Script, SkipoverSizePos, Property, ResultType);
+		}
 
 		if ( Property->GetOuter() == UObject::StaticClass() )
 		{
@@ -3723,15 +3741,12 @@ UBOOL FScriptCompiler::CompileFieldExpr
 			Writer << DelegateProp;
 #endif
 
-			if( SkipoverSizePos )
-			{
-				//@todo ronp - should we be emitting DelegateProp here?  perhaps we should emit the function instead?
-				EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, (UField**)&DelegateProp);
-				SkipoverSizePos = 0;
-			}
-
 			ResultType = FToken(FPropertyBase(CPT_Delegate));
 			ResultType.Function = FieldFunction;
+			if( SkipoverSizePos )
+			{
+				FixupOuterContextResult(TopNode->Script, SkipoverSizePos, DelegateProp, ResultType);
+			}
 			return 1;
 		}
 		else
@@ -3986,23 +4001,21 @@ UBOOL FScriptCompiler::CompileFieldExpr
 
 			if( SkipoverSizePos )
 			{
-				EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, (UField**)&AffectorReturnProperty);
+				FixupOuterContextResult(TopNode->Script, SkipoverSizePos, AffectorReturnProperty, ResultType);
 				SkipoverSizePos = 0;
 			}
 		}
 		else
 		{
 			// Token represents a literal reference to a function object; used in delegate boolean comparisons
-			if( SkipoverSizePos )
-			{
-				EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, (UField**)&FieldFunction);
-				SkipoverSizePos = 0;
-			}
-
 			// FToken doesn't have a copy ctor, so we call Clone to copy all the data from Token to ResultType
 			ResultType.Clone(Token);
 			ResultType.Type = CPT_Delegate;
 			ResultType.TokenType = TOKEN_Const;
+			if( SkipoverSizePos )
+			{
+				FixupOuterContextResult(TopNode->Script, SkipoverSizePos, FieldFunction, ResultType);
+			}
 
 			// this bytecode is necessary so that expressions like 'if ( MyDelegate == SomeObject.SomeFunction )' can work correctly.
 			// Otherwise, we have no way to determine which object to compare the delegate's object to
@@ -4042,7 +4055,7 @@ UBOOL FScriptCompiler::CompileFieldExpr
 		EmitConstant( ResultType );
 		if ( SkipoverSizePos > 0 )
 		{
-			EmitFieldPlaceholderFixup(TopNode->Script, SkipoverSizePos, &Field);
+			FixupOuterContextResult(TopNode->Script, SkipoverSizePos, Field, ResultType);
 		}
 		return 1;
 	}
@@ -8052,7 +8065,11 @@ UBOOL FScriptCompiler::GetVarType
 			{
 				ScriptErrorf(SCEL_Restricted, TEXT("'ProtectedWrite' is only allowed on class member variables"));
 			}
-			else if (VarProperty.PropertyFlags & CPF_DuplicateTransient)
+			else if ((VarProperty.PropertyFlags & CPF_DuplicateTransient)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				&& Cast<UScriptStruct>(Scope) == NULL
+#endif
+			)
 			{
 				ScriptErrorf(SCEL_Restricted, TEXT("'DuplicateTransient' is only allowed on class member variables"));
 			}
@@ -10017,10 +10034,6 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 			// This is a final (prebinding, non-overridable) function or operator.
 			FuncInfo.FunctionFlags |= FUNC_Final;
 			FuncInfo.FunctionExportFlags |= FUNCEXPORT_Final;
-			if (Class->HasAnyClassFlags(CLASS_Interface))
-			{
-				ScriptErrorf(SCEL_Restricted, TEXT("Interface functions cannot be declared 'final'"));
-			}
 		}
 		else if ( Token.Matches(NAME_Server) )
 		{
@@ -10213,6 +10226,14 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 	}
 
 	// Validate flag combinations.
+	if (Class->HasAnyClassFlags(CLASS_Interface) && (FuncInfo.FunctionExportFlags & FUNCEXPORT_Final)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+		&& (!(FuncInfo.FunctionFlags & FUNC_Native) || !Class->HasAnyClassFlags(CLASS_Native) || FuncInfo.iNative != 0)
+#endif
+		)
+	{
+		ScriptErrorf(SCEL_Restricted, TEXT("Interface functions cannot be declared 'final'"));
+	}
 	if( FuncInfo.FunctionFlags & FUNC_Native )
 	{
 		if( FuncInfo.iNative && !(FuncInfo.FunctionFlags & FUNC_Final) )

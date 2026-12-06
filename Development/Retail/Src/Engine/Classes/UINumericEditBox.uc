@@ -46,16 +46,6 @@ event PostInitialize()
 
 defaultproperties
 {
-	Begin Object Name=EditboxStringRenderer
-	End Object
-	StringRenderComponent=EditboxStringRenderer
-	Begin Object Name=EditboxBackgroundTemplate
-	End Object
-	BackgroundImageComponent=EditboxBackgroundTemplate
-	Begin Object Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
-
 	IncrementStyle=(DefaultStyleTag=ButtonBackground,RequiredStyleClass=class'UIStyle_Image')
 	DecrementStyle=(DefaultStyleTag=ButtonBackground,RequiredStyleClass=class'UIStyle_Image')
 	NumericValue=(CurrentValue=0.0,MinValue=0.0,MaxValue=100.0,NudgeValue=1.0,bIntRange=false)

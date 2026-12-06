@@ -4,7 +4,8 @@ class Actor extends Object
 	abstract
 	native
 	nativereplication
-	hidecategories(Navigation);
+	hidecategories(Navigation)
+	dependson(AnimNode);
 
 const TRACEFLAG_Bullet = 1;
 const TRACEFLAG_PhysicsVolumes = 2;
@@ -611,7 +612,7 @@ native final function GetComponentsBoundingBox(out Box ActorBox);
 
 native function GetBoundingCylinder(out float CollisionRadius, out float CollisionHeight);
 
-native final function Actor Spawn(
+native final function coerce Actor Spawn(
 	class<Actor> SpawnClass,
 	optional Actor SpawnOwner,
 	optional name SpawnTag,

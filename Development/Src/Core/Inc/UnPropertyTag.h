@@ -83,7 +83,7 @@ struct FPropertyTag
 		{
 			if (Ar.Ver() < VER_PROPERTYTAG_BOOL_OPTIMIZATION)
 			{
-				UBOOL Value = 0;
+				UBOOL Value = Ar.IsSaving() ? Tag.BoolVal : 0;
 				Ar << Value;
 				Tag.BoolVal = BYTE(Value);
 			}

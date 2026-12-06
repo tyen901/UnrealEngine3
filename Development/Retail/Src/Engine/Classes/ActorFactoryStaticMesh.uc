@@ -18,6 +18,5 @@ defaultproperties
 {
 	DrawScale3D=(X=1,Y=1,Z=1)
 	MenuName="Add StaticMesh"
-	MenuPriority=2
 	NewActorClass=class'StaticMeshActor'
 }

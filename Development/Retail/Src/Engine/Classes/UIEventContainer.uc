@@ -1,7 +1,7 @@
 interface UIEventContainer
 	native(UserInterface);
 
-native function GetUIEvents(out array<UIEvent> out_Events, optional class<UIEvent> LimitClass);
-native function bool AddSequenceObject(SequenceObject NewObj, optional bool bRecurse);
-native function RemoveSequenceObject(SequenceObject ObjectToRemove);
-native function RemoveSequenceObjects(array<SequenceObject> ObjectsToRemove);
+native final function GetUIEvents(out array<UIEvent> out_Events, optional class<UIEvent> LimitClass);
+native final function bool AddSequenceObject(SequenceObject NewObj, optional bool bRecurse);
+native final function RemoveSequenceObject(SequenceObject ObjectToRemove);
+native final function RemoveSequenceObjects(array<SequenceObject> ObjectsToRemove);

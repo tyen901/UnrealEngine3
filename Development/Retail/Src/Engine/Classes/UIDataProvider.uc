@@ -9,11 +9,11 @@ enum EProviderAccessType
 	ACCESS_WriteAll
 };
 
-struct UIDataProviderField
+struct native transient UIDataProviderField
 {
-	var alwaysinit name FieldTag;
-	var alwaysinit EUIDataProviderFieldType FieldType;
-	var alwaysinit array<UIDataProvider> FieldProviders;
+	var name FieldTag;
+	var EUIDataProviderFieldType FieldType;
+	var array<UIDataProvider> FieldProviders;
 
 	structdefaultproperties
 	{

@@ -160,7 +160,7 @@ function StartSleeping()
 
 event float DetourWeight(Pawn Other, float PathWeight)
 {
-	return ReplacementFactory != None ? ReplacementFactory.DetourWeight(Other, PathWeight) : 0;
+	return ReplacementFactory != None ? ReplacementFactory.DetourWeight(Other, PathWeight) : 0.0;
 }
 
 function SpawnCopyFor(Pawn Recipient)
@@ -326,14 +326,12 @@ function bool ShouldRespawn()
 
 state Sleeping
 {
-	ignores Touch;
+	ignores Touch, StartSleeping;
 
 	function bool ReadyToPickup(float MaxWait)
 	{
 		return bPredictRespawns && LatentFloat <= MaxWait && LatentFloat > 0;
 	}
-
-	function StartSleeping() {}
 
 	event BeginState(name PreviousStateName)
 	{
@@ -347,6 +345,7 @@ state Sleeping
 
 Begin:
 	Sleep(GetRespawnTime() - RespawnEffectTime);
+Respawn:
 	RespawnEffect();
 	Sleep(RespawnEffectTime);
 	if (ShouldRespawn())
@@ -366,8 +365,8 @@ state Disabled
 		return false;
 	}
 
-	function Reset() {}
-	function StartSleeping() {}
+	function Reset();
+	function StartSleeping();
 
 	simulated event SetInitialState()
 	{

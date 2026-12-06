@@ -1,5 +1,6 @@
 class UIAction_GetDatafieldValue extends UIAction_DataStoreField
-	native;
+	native
+	dependson(UIRoot);
 
 var string DataFieldStringValue;
 var Surface DataFieldImageValue;

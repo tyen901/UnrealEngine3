@@ -687,17 +687,10 @@ defaultproperties
 {
 	UIControllerClass=class'Engine.UIInteraction'
 	ShowFlags=(A=10091,B=0)
-	LoadingMessage="LOADING"
-	SavingMessage="SAVING"
-	ConnectingMessage="CONNECTING"
-	PausedMessage="PAUSED"
-	PrecachingMessage="PRECACHING"
 	TitleSafeZone=(MaxPercentX=0.9,MaxPercentY=0.9,RecommendedPercentX=0.8,RecommendedPercentY=0.8)
 	SplitscreenType=eSST_NOVALUE
 	Default2PSplitType=eSST_2P_HORIZONTAL
 	Default3PSplitType=eSST_3P_FAVOR_TOP
-	SubtitleMinRegion=(X=0.0,Y=0.15)
-	SubtitleMaxRegion=(X=1.0,Y=0.85)
 
 	SplitscreenInfo(eSST_NONE)=(PlayerData=((SizeX=1.0,SizeY=1.0)))
 	SplitscreenInfo(eSST_2P_HORIZONTAL)=(PlayerData=((SizeX=1.0,SizeY=0.5),(SizeX=1.0,SizeY=0.5,OriginY=0.5)))

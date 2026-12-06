@@ -1,5 +1,6 @@
 class RB_CylindricalForceActor extends Actor
 	native(ForceField)
+	dependson(PrimitiveComponent)
 	placeable;
 
 /** Used to preview the radius of the force. */
@@ -95,7 +96,7 @@ defaultproperties
 	Components.Add(DrawCylinder0)
 
 	Begin Object Class=SpriteComponent Name=Sprite
-		Sprite=Texture2D'EditorResources.S_RadForce'
+		Sprite=Texture2D'EngineResources.S_RadForce'
 		HiddenGame=True
 		AlwaysLoadOnClient=False
 		AlwaysLoadOnServer=False

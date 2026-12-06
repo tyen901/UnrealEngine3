@@ -13,7 +13,7 @@ event ShowUI()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			PlayerInt.AddLoginChangeDelegate(OnLoginChanged);
 			PlayerInt.AddLoginCancelledDelegate(OnLoginCancelled);
@@ -44,7 +44,7 @@ function OnLoginChanged()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			PlayerInt.ClearLoginChangeDelegate(OnLoginChanged);
 			PlayerInt.ClearLoginCancelledDelegate(OnLoginCancelled);
@@ -62,7 +62,7 @@ function OnLoginCancelled()
 	if (OnlineSub != None)
 	{
 		PlayerInt = OnlineSub.PlayerInterface;
-		if (PlayerInt != OnlinePlayerInterface(None))
+		if (PlayerInt != None)
 		{
 			PlayerInt.ClearLoginChangeDelegate(OnLoginChanged);
 			PlayerInt.ClearLoginCancelledDelegate(OnLoginCancelled);

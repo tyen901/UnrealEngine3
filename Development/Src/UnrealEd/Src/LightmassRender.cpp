@@ -118,7 +118,11 @@ struct FLightmassMaterialCompiler : public FProxyMaterialCompiler
 	/**
 	 *	Generate shader code for transforming a vector
 	 */
+#if UE3_RETAIL_TD
+	virtual INT TransformVector(BYTE DestCoordType, INT A)
+#else
 	virtual INT TransformVector(BYTE SourceCoordType,BYTE DestCoordType,INT A)
+#endif
 	{
 		debugfSlow(TEXT("Lightmass material compiler has encountered TransformVector... Passing thru source vector untouched."));
 		return A;

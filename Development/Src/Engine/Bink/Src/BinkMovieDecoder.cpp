@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#pragma pack(push, 8)
 extern "C"
 {
 #include <libavcodec/avcodec.h>
@@ -13,6 +14,7 @@ extern "C"
 #include <libavutil/mem.h>
 #include <libswresample/swresample.h>
 }
+#pragma pack(pop)
 
 namespace
 {

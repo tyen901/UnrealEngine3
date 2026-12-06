@@ -9,22 +9,13 @@ class MaterialExpressionTransform extends MaterialExpression
 /** input expression for this transform */
 var ExpressionInput	Input;
 
-/** Source coordinate space of the vector */
-var() const enum EMaterialVectorCoordTransformSource
-{
-	TRANSFORMSOURCE_World<DisplayName=World>,
-	TRANSFORMSOURCE_Local<DisplayName=Local>,
-	TRANSFORMSOURCE_Tangent<DisplayName=Tangent>,
-	TRANSFORMSOURCE_View<DisplayName=View>,
-} TransformSourceType<DisplayName=Source>;
-
-/** Destination coordinate space of the vector */
+/** Destination of the tangent-space input. */
 var() const enum EMaterialVectorCoordTransform
 {
-	TRANSFORM_World<DisplayName=World>,
-	TRANSFORM_View<DisplayName=View>,
-	TRANSFORM_Local<DisplayName=Local>,
-} TransformType<DisplayName=Destination>;
+	TRANSFORM_World,
+	TRANSFORM_View,
+	TRANSFORM_Local
+} TransformType;
 
 cpptext
 {

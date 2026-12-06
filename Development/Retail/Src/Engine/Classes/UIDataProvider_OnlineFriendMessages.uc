@@ -1,7 +1,8 @@
 class UIDataProvider_OnlineFriendMessages extends UIDataProvider_OnlinePlayerDataBase
 	implements(UIListElementCellProvider)
 	native(UIPrivate)
-	transient;
+	transient
+	dependson(OnlineSubsystem);
 
 var array<OnlineSubsystem.OnlineFriendMessage> Messages;
 var const localized string SendingPlayerNameCol;
@@ -73,12 +74,12 @@ function ReadMessages()
 	NotifyPropertyChanged();
 }
 
-function OnFriendInviteReceived(- LocalUserNum, OnlineSubsystem.UniqueNetId RequestingPlayer, string RequestingNick, string Message)
+function OnFriendInviteReceived(byte LocalUserNum, OnlineSubsystem.UniqueNetId RequestingPlayer, string RequestingNick, string Message)
 {
 	ReadMessages();
 }
 
-function OnFriendMessageReceived(- LocalUserNum, OnlineSubsystem.UniqueNetId SendingPlayer, string SendingNick, string Message)
+function OnFriendMessageReceived(byte LocalUserNum, OnlineSubsystem.UniqueNetId SendingPlayer, string SendingNick, string Message)
 {
 	ReadMessages();
 }
@@ -88,17 +89,8 @@ function OnLoginChange()
 	ReadMessages();
 }
 
-function OnGameInviteReceived(- LocalUserNum, string InviterName)
+function OnGameInviteReceived(byte LocalUserNum, string InviterName)
 {
 	LastInviteFrom = InviterName;
 	ReadMessages();
-}
-
-defaultproperties
-{
-	SendingPlayerNameCol="Sender's Name"
-	bIsFriendInviteCol="Friend Invitation"
-	bWasAcceptedCol="Friend Was Accepted"
-	bWasDeniedCol="Friend Was Denied"
-	MessageCol="Message"
 }

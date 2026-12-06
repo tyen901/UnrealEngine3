@@ -115,7 +115,7 @@ FMemoryCounter::FMemoryCounter(const TCHAR* InCounterName,DWORD InStatId,
 {
 	// Get the group for this stat
 	FStatGroup* Group = GStatManager.GetGroup(InGroupId);
-	check(Group);
+	checkf(Group, TEXT("Missing stat group %u for %s (%u)"), InGroupId, InCounterName, InStatId);
 	// And add us to it
 	Group->AddToGroup(this);
 }

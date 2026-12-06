@@ -1398,7 +1398,9 @@ void FScene::AddLight(ULightComponent* Light)
 		check(LightSceneInfo);
 		
 		INC_DWORD_STAT(STAT_SceneLights);
+#if !UE3_RETAIL_TD
 		INC_DWORD_STAT(STAT_NumSceneLights);
+#endif
 
 		// Send a command to the rendering thread to add the light to the scene.
 		ENQUEUE_UNIQUE_RENDER_COMMAND_TWOPARAMETER(
@@ -1535,7 +1537,9 @@ void FScene::RemoveLight(ULightComponent* Light)
 	if(LightSceneInfo)
 	{
 		DEC_DWORD_STAT(STAT_SceneLights);
+#if !UE3_RETAIL_TD
 		DEC_DWORD_STAT(STAT_NumSceneLights);
+#endif
 
 		// Disassociate the primitive's render info.
 		Light->SceneInfo = NULL;
