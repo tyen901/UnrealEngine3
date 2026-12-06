@@ -77,7 +77,24 @@ FD3D9VertexDeclaration* FD3D9VertexDeclarationCache::GetVertexDeclaration(const 
 	if (!Value)
 	{
 		TRefCountPtr<IDirect3DVertexDeclaration9> NewDeclaration;
-		VERIFYD3D9RESULT(D3DRHI->GetDevice()->CreateVertexDeclaration(Declaration.GetVertexElements(),NewDeclaration.GetInitReference()));
+		const D3DVERTEXELEMENT9* Elements = Declaration.GetVertexElements();
+		const HRESULT Result = D3DRHI->GetDevice()->CreateVertexDeclaration(Elements,NewDeclaration.GetInitReference());
+		if (FAILED(Result))
+		{
+			const D3DVERTEXELEMENT9 End = D3DDECL_END();
+			FString Layout;
+			for (UINT Index = 0; Index <= MaxVertexElementCount; ++Index)
+			{
+				const D3DVERTEXELEMENT9& Element = Elements[Index];
+				Layout += FString::Printf(TEXT(" (%u,%u,%u,%u,%u,%u)"),Element.Stream,Element.Offset,Element.Type,Element.Method,Element.Usage,Element.UsageIndex);
+				if (Element.Stream == End.Stream)
+				{
+					break;
+				}
+			}
+			warnf(TEXT("D3D9 vertex declaration (stream,offset,type,method,usage,index):%s"),*Layout);
+		}
+		VerifyD3D9Result(Result,"IDirect3DDevice9::CreateVertexDeclaration",__FILE__,__LINE__);
 		Value = &VertexDeclarationMap.Set(Declaration, (FD3D9VertexDeclaration*)NewDeclaration.GetReference());
 	}
 	return *Value;
