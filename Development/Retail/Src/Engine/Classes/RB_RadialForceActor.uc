@@ -1,5 +1,6 @@
 class RB_RadialForceActor extends Actor
 	native(ForceField)
+	dependson(PrimitiveComponent)
 	placeable;
 
 enum ERadialForceType

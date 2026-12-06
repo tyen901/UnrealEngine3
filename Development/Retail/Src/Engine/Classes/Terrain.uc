@@ -1,6 +1,7 @@
 class Terrain extends Info
 	native
 	placeable
+	dependson(LightComponent)
 	hidecategories(Navigation);
 
 struct TerrainHeight
@@ -170,7 +171,7 @@ var bool bLocked;
 var bool bHeightmapLocked;
 var bool bShowingCollision;
 var() bool bShowWireframe;
-var(Lighting) const LightComponent.LightingChannelContainer LightingChannels;
+var(Lighting) const LightingChannelContainer LightingChannels;
 var native const Pointer ReleaseResourcesFence;
 var() transient int EditorTessellationLevel;
 var transient array<SelectedTerrainVertex> SelectedVertices;

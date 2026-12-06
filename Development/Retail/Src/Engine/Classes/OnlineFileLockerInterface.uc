@@ -3,34 +3,34 @@ interface OnlineFileLockerInterface
 
 function array<OnlineSubsystem.OnlineFileLockerFileInfo> ListFileLocker();
 
+delegate OnDeleteFileFromLockerComplete(bool bWasSuccessful);
+
 function ClearOnDeleteFileFromLockerCompleteDelegate(delegate<OnDeleteFileFromLockerComplete> DeleteFileFromLockerDelegate);
 
 function AddOnDeleteFileFromLockerCompleteDelegate(delegate<OnDeleteFileFromLockerComplete> DeleteFileFromLockerDelegate);
 
-delegate OnDeleteFileFromLockerComplete(bool bWasSuccessful);
-
 function bool DeleteFileFromLocker(out OnlineSubsystem.OnlineFileLockerFile File);
+
+delegate OnWriteFileToLockerComplete(bool bWasSuccessful);
 
 function ClearOnWriteFileToLockerCompleteDelegate(delegate<OnWriteFileToLockerComplete> WriteFileToLockerDelegate);
 
 function AddOnWriteFileToLockerCompleteDelegate(delegate<OnWriteFileToLockerComplete> WriteFileToLockerDelegate);
 
-delegate OnWriteFileToLockerComplete(bool bWasSuccessful);
-
 function bool WriteFileToLocker(out OnlineSubsystem.OnlineFileLockerFile File);
+
+delegate OnReadFileFromLockerComplete(bool bWasSuccessful);
 
 function ClearOnReadFileFromLockerCompleteDelegate(delegate<OnReadFileFromLockerComplete> ReadFileFromLockerDelegate);
 
 function AddOnReadFileFromLockerCompleteDelegate(delegate<OnReadFileFromLockerComplete> ReadFileFromLockerDelegate);
 
-delegate OnReadFileFromLockerComplete(bool bWasSuccessful);
-
 function bool ReadFileFromLocker(out OnlineSubsystem.OnlineFileLockerFile File);
+
+delegate OnFetchLockerComplete(bool bWasSuccessful);
 
 function ClearOnFetchLockerCompleteDelegate(delegate<OnFetchLockerComplete> FetchLockerDelegate);
 
 function AddOnFetchLockerCompleteDelegate(delegate<OnFetchLockerComplete> FetchLockerDelegate);
-
-delegate OnFetchLockerComplete(bool bWasSuccessful);
 
 function bool FetchLocker(string UserName);

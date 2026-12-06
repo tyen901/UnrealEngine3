@@ -1,6 +1,7 @@
 class FracturedStaticMeshActor extends Actor
 	native
 	placeable
+	dependson(FracturedStaticMeshComponent)
 	hidecategories(Navigation);
 
 var() const editconst export editinline FracturedStaticMeshComponent FracturedStaticMeshComponent;

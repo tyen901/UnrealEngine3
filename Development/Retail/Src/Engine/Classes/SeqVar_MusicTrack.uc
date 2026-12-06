@@ -1,5 +1,6 @@
 class SeqVar_MusicTrack extends SeqVar_Object
 	native
+	dependson(MusicTrackDataStructures)
 	hidecategories(Object);
 
 var() MusicTrackDataStructures.MusicTrackStruct MusicTrack;

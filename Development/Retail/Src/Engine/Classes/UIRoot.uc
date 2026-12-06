@@ -537,7 +537,7 @@ struct native transient RenderParameters
 	var init float DrawX, DrawY, DrawXL, DrawYL;
 	var init Vector2D Scaling;
 	var init Font DrawFont;
-	var init EUIAlignment TextAlignment[UIORIENT_MAX];
+	var init EUIAlignment TextAlignment[EUIOrientation];
 	var init Vector2D ImageExtent;
 	var init TextureCoordinates DrawCoords;
 	var init Vector2D SpacingAdjust;

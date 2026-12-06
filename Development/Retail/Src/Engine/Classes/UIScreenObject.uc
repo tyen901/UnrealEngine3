@@ -12,7 +12,7 @@ var transient bool bInitialized;
 var(Focus) const bool bNeverFocus;
 var const bool bSupports3DPrimitives;
 var noimport array<UIObject> Children;
-var const array<class<UIState>> DefaultStates;
+var const array<class<UIState> > DefaultStates;
 var class<UIState> InitialState;
 var(States) const export editinline array<UIState> InactiveStates;
 var const transient array<UIState> StateStack;

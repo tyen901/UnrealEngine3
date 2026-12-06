@@ -6,7 +6,6 @@
 
 class CameraActor extends Actor
 	native(Camera)
-	ClassGroup(Common)
 	placeable
 	dependson(PostProcessVolume);
 

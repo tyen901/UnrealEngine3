@@ -1,5 +1,6 @@
 class SeqAct_CrowdSpawner extends SeqAct_Latent
 	native
+	dependson(LightComponent)
 	hidecategories(Object);
 
 struct native RandomCrowdAgentData
@@ -80,7 +81,7 @@ var() int Health;
 var() ParticleSystem ExplosiveDeathEffect;
 var() float ExplosiveDeathEffectScale;
 var array<CrowdAgent> SpawnedList;
-var(Lighting) LightComponent.LightingChannelContainer FlockLighting;
+var(Lighting) LightingChannelContainer FlockLighting;
 var() array<CrowdAttachmentList> Attachments;
 var CrowdReplicationActor RepActor;
 

@@ -210,7 +210,7 @@ var string NextURL;
 var float NextSwitchCountdown;
 var() int PackedLightAndShadowMapTextureSize;
 var() vector DefaultColorScale;
-var() array<class<GameInfo>> GameTypesSupportedOnThisMap;
+var() array<class<GameInfo> > GameTypesSupportedOnThisMap;
 var const transient array<name> PreparingLevelNames;
 var const transient array<name> CommittedLevelNames;
 var SeqAct_CrossFadeMusicTracks LastMusicAction;

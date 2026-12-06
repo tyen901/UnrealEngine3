@@ -8060,7 +8060,11 @@ UBOOL FScriptCompiler::GetVarType
 			{
 				ScriptErrorf(SCEL_Restricted, TEXT("'ProtectedWrite' is only allowed on class member variables"));
 			}
-			else if (VarProperty.PropertyFlags & CPF_DuplicateTransient)
+			else if ((VarProperty.PropertyFlags & CPF_DuplicateTransient)
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+				&& Cast<UScriptStruct>(Scope) == NULL
+#endif
+			)
 			{
 				ScriptErrorf(SCEL_Restricted, TEXT("'DuplicateTransient' is only allowed on class member variables"));
 			}

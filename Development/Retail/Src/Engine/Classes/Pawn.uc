@@ -1805,6 +1805,8 @@ simulated function TurnOff()
 	}
 }
 
+simulated function PlayWeaponSwitch(Weapon OldWeapon, Weapon NewWeapon);
+
 state Dying
 {
 	ignores BreathTimer, FellOutOfWorld, PlayWeaponSwitch, PlayNextAnimation, Died,
@@ -2069,8 +2071,6 @@ simulated function SetActiveWeapon(Weapon NewWeapon)
 		InvManager.SetCurrentWeapon(NewWeapon);
 	}
 }
-
-simulated function PlayWeaponSwitch(Weapon OldWeapon, Weapon NewWeapon);
 
 function bool CheatWalk()
 {

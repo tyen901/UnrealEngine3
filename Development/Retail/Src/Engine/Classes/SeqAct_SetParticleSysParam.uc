@@ -1,7 +1,8 @@
 class SeqAct_SetParticleSysParam extends SequenceAction
+	dependson(ParticleSystemComponent)
 	hidecategories(Object);
 
-var() export editinline array<export editinline ParticleSysParam> InstanceParameters;
+var() export editinline array<export editinline ParticleSystemComponent.ParticleSysParam> InstanceParameters;
 var() bool bOverrideScalar;
 var() float ScalarValue;
 

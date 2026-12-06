@@ -1,5 +1,6 @@
 class RB_CylindricalForceActor extends Actor
 	native(ForceField)
+	dependson(PrimitiveComponent)
 	placeable;
 
 /** Used to preview the radius of the force. */

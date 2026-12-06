@@ -5,11 +5,11 @@ function bool ShowFeedbackUI(byte LocalUserNum, OnlineSubsystem.UniqueNetId Play
 
 function bool ShowGamerCardUI(byte LocalUserNum, OnlineSubsystem.UniqueNetId PlayerId);
 
+delegate OnShowGamerCardResult(bool bWasSuccessful);
+
 function AddShowGamerCardResultDelegate(delegate<OnShowGamerCardResult> GamerCardDelegate);
 
 function ClearShowGamerCardResultDelegate(delegate<OnShowGamerCardResult> GamerCardDelegate);
-
-delegate OnShowGamerCardResult(bool bWasSuccessful);
 
 function CancelShowGamerCardUI();
 
@@ -25,23 +25,23 @@ function bool ShowMembershipMarketplaceUI(byte LocalUserNum);
 
 function bool ShowDeviceSelectionUI(byte LocalUserNum, int SizeNeeded, optional bool bForceShowUI=false);
 
+delegate OnDeviceSelectionComplete(bool bWasSuccessful);
+
 function AddDeviceSelectionDoneDelegate(byte LocalUserNum, delegate<OnDeviceSelectionComplete> DeviceDelegate);
 
 function ClearDeviceSelectionDoneDelegate(byte LocalUserNum, delegate<OnDeviceSelectionComplete> DeviceDelegate);
 
 function int GetDeviceSelectionResults(byte LocalUserNum, out string DeviceName);
 
-delegate OnDeviceSelectionComplete(bool bWasSuccessful);
-
 function bool IsDeviceValid(int DeviceID);
 
 function bool UnlockAchievement(byte LocalUserNum, int AchievementId);
 
+delegate OnUnlockAchievementComplete(bool bWasSuccessful);
+
 function AddUnlockAchievementCompleteDelegate(byte LocalUserNum, delegate<OnUnlockAchievementComplete> UnlockAchievementCompleteDelegate);
 
 function ClearUnlockAchievementCompleteDelegate(byte LocalUserNum, delegate<OnUnlockAchievementComplete> UnlockAchievementCompleteDelegate);
-
-delegate OnUnlockAchievementComplete(bool bWasSuccessful);
 
 function bool UnlockGamerPicture(byte LocalUserNum, int PictureId);
 

@@ -103,13 +103,13 @@ function SetOnlineStatus(byte LocalUserNum, int StatusId, const out array<Settin
 
 function bool ShowKeyboardUI(byte LocalUserNum, string TitleText, string DescriptionText, optional bool bIsPassword=false, optional bool bShouldValidate=true, optional string DefaultText, optional int MaxResultLength=256);
 
+delegate OnKeyboardInputComplete(bool bWasSuccessful);
+
 function AddKeyboardInputDoneDelegate(delegate<OnKeyboardInputComplete> InputDelegate);
 
 function ClearKeyboardInputDoneDelegate(delegate<OnKeyboardInputComplete> InputDelegate);
 
 function string GetKeyboardInputResults(out byte bWasCanceled);
-
-delegate OnKeyboardInputComplete(bool bWasSuccessful);
 
 function bool AddFriend(byte LocalUserNum, OnlineSubsystem.UniqueNetId NewFriend, optional string Message);
 

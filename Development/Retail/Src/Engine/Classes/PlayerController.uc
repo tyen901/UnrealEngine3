@@ -4,7 +4,7 @@ class PlayerController extends Controller
 	config(Game)
 	native(Controller)
 	nativereplication
-	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture, Camera)
+	dependson(OnlineSubsystem, OnlineGameSearch, SeqAct_ControlMovieTexture, Camera, MusicTrackDataStructures)
 	hidecategories(Navigation);
 
 const MAXCLIENTUPDATEINTERVAL = 0.25;
@@ -3706,7 +3706,9 @@ state Spectating extends BaseSpectating
 
 auto state PlayerWaiting extends BaseSpectating
 {
-	ignores PhysicsVolumeChange, SeePlayer, HearNoise, NotifyBump, TakeDamage, NextWeapon, PrevWeapon, SwitchToBestWeapon, Jump, Suicide, ServerSuicide;
+	ignores PhysicsVolumeChange, SeePlayer, HearNoise, NotifyBump, TakeDamage, NextWeapon, PrevWeapon, SwitchToBestWeapon, Suicide, ServerSuicide;
+
+	exec function Jump();
 
 	reliable server function ServerChangeTeam(int N)
 	{

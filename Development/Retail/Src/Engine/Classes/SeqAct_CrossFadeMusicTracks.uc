@@ -1,5 +1,6 @@
 class SeqAct_CrossFadeMusicTracks extends SeqAct_Latent
 	native
+	dependson(MusicTrackDataStructures)
 	hidecategories(Object);
 
 var() name TrackBankName;
