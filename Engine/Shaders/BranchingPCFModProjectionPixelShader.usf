@@ -1,11 +1,11 @@
 /*=============================================================================
 	BranchingPCFModProjectionPixelShader.usf: Contains pixel shaders that project a shadow depth buffer onto the scene
 		using modulative lighting, and then take advantage of dynamic branching to do efficient PCF.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "BranchingPCFCommon.usf"
-#include "ModShadowCommon.usf" 
+#include "ModShadowCommon.usf"
 
 /**
 * Entry point for branching manual PCF that supports lights using modulative shadows.

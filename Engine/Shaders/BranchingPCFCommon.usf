@@ -1,6 +1,6 @@
 /*=============================================================================
 	BranchingPCFCommon.usf: Contains functions that filter a depth buffer.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 #include "Common.usf"
 
@@ -31,7 +31,7 @@ float2 ShadowBufferSize;
 */
 void CalculateShadowPosition(float4 ScreenPosition, out float4 ShadowPosition, out half SceneW)
 {
-	SceneW = PreviousDepthForShadows(ScreenPosition);
+	SceneW = PreviousDepth(ScreenPosition);
 	
 	ShadowPosition = MulMatrix(ScreenToShadowMatrix,float4(ScreenPosition.xy / ScreenPosition.w * SceneW,SceneW,1));
 	ShadowPosition.xy /= ShadowPosition.w;

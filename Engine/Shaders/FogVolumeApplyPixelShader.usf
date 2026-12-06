@@ -1,6 +1,6 @@
 /*=============================================================================
 	FogVolumeApplyPixelShader.usf: looks up the integral accumulation and applies the fog to scene color
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
@@ -40,15 +40,16 @@ float DecodeIntegral(float4 EncodedIntegral)
 * The material's emssive is used as the fog color, and the opacity is used to modulate the fog factor.
 */
 void Main(
-	FVertexFactoryInterpolantsVSToPS Interpolants,
+	FVertexFactoryInterpolants Interpolants,
 	float4	PixelPosition	: TEXCOORD5,
-	in float4 CameraVectorOrVertexColor : TEXCOORD6,
+	float3	CameraVector	: TEXCOORD6,
+	half4	HeightFog		: TEXCOORD7,
 	OPTIONAL_FacingSign
 	out float4 OutColor		: COLOR0
 	)
 {
-	FMaterialPixelParameters MaterialParameters = GetMaterialPixelParameters(Interpolants);
-	CalcMaterialParameters(MaterialParameters,FacingSign,CameraVectorOrVertexColor,PixelPosition);
+	FMaterialParameters MaterialParameters = GetMaterialParameters(Interpolants);
+	CalcMaterialParameters(MaterialParameters,FacingSign,CameraVector,PixelPosition);
 	
 	//use the material's emissive input as fog color
 	half3 FogColor = GetMaterialEmissive(MaterialParameters);
@@ -57,7 +58,7 @@ void Main(
 	//since texture coordinates do not factor in texture size.
 	float2 PerspectiveCorrectScreenPosition = MaterialParameters.ScreenPosition.xy / MaterialParameters.ScreenPosition.w * ScreenPositionScaleBias.xy + ScreenPositionScaleBias.wz;
 
-#if XBOX
+#if SM2_PROFILE || XBOX
 	float FrontfacesIntegral = DecodeIntegral(tex2D(AccumulatedFrontfacesLineIntegralTexture,PerspectiveCorrectScreenPosition));
 	float BackfacesIntegral = DecodeIntegral(tex2D(AccumulatedBackfacesLineIntegralTexture,PerspectiveCorrectScreenPosition));
 	float AccumulatedLineIntegral = BackfacesIntegral - FrontfacesIntegral;
@@ -69,8 +70,9 @@ void Main(
 	//use material opacity to scale the fog integral
 	float FogFactor = saturate(exp2(-AccumulatedLineIntegral * GetMaterialOpacity(MaterialParameters)));
 
-	//combine with scene color, (1-f) * FogColor + DestColor * f
-	OutColor = RETURN_COLOR(half4(FogColor, FogFactor));
+	//filter fog volume color by height fog color, which was calculated per-vertex
+	//combine with scene color, SrcColor * f + (1-f) * FogColor
+	OutColor = RETURN_COLOR(half4(FogColor * HeightFog.a + HeightFog.rgb, FogFactor));
 }
 
 

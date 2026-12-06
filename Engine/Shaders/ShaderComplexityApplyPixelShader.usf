@@ -1,6 +1,6 @@
 /*=============================================================================
 	ShaderComplexityApplyPixelShader.usf: Maps accumulated shader complexity into color.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
@@ -12,11 +12,9 @@ void Main(
 	out float4 OutColor : COLOR0
 	)
 {
-	float3 SceneColor = clamp(CalcSceneColor(ScreenPosition), 0.0f, .999f);
-	//expand the stored complexity from [0, 1/3] into [0, NUM_COMPLEXITY_COLORS - 3] 
-	//the first third of the maximum complexity gets NUM_COMPLEXITY_COLORS - 3 unique colors to blend between,
-	//and ShaderComplexityColors[6] represents 1/3rd of the maximum complexity.
-	float FinalShaderComplexity = SceneColor.r * 3.0f * (NUM_COMPLEXITY_COLORS - 3);
+	float3 SceneColor = CalcSceneColor(ScreenPosition);
+	//expand the stored complexity into the [0, NUM_COMPLEXITY_COLORS] range
+	float FinalShaderComplexity = SceneColor.r * NUM_COMPLEXITY_COLORS / MAX_SCENE_COLOR;
 	
 	half3 LowerColor = half3(0,0,0);
 	half3 HigherColor = half3(0,0,0);
@@ -47,26 +45,10 @@ void Main(
 		LowerColor = ShaderComplexityColors[4];
 		HigherColor = ShaderComplexityColors[5];
 	}
-	else if (FinalShaderComplexity > 5 && FinalShaderComplexity <= 6)
-	{
-		LowerColor = ShaderComplexityColors[5];
-		HigherColor = ShaderComplexityColors[6];
-	}
 	else
 	{
-		//transform complexity from [1/3,1] to [0,2]
-		//ShaderComplexityColors[8] represents the maximum complexity.
-		FinalShaderComplexity = (SceneColor.r - .33333333f) * 3.0f;
-		if (FinalShaderComplexity <= 1)
-		{
-			LowerColor = ShaderComplexityColors[6];
-			HigherColor = ShaderComplexityColors[7];
-		}
-		else
-		{
-			LowerColor = ShaderComplexityColors[7];
-			HigherColor = ShaderComplexityColors[8];
-		}
+		LowerColor = ShaderComplexityColors[5];
+		HigherColor = ShaderComplexityColors[5];
 	}
 
 	float ComplexityFraction = frac(FinalShaderComplexity);

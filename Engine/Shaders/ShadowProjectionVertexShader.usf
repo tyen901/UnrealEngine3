@@ -1,6 +1,6 @@
 /*=============================================================================
 	ShadowProjectionVertexShader.usf: Vertex shader for projecting a shadow depth buffer onto the scene.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
@@ -11,12 +11,6 @@ void Main(
 	out float4 OutPosition : POSITION
 	)
 {
-#if WITH_REALD
-	FDepthAllocateOutput DBAResult = DepthAllocate(InPosition);
-	OutPosition = DBAResult.DBAPixelPosition;
-	OutScreenPosition = DBAResult.PixelPosition;
-#else
 	OutPosition = OutScreenPosition = MulMatrix(ViewProjectionMatrix,InPosition);
-#endif
 }
 

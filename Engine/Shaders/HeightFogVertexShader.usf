@@ -1,6 +1,6 @@
 /*=============================================================================
 	HeightFogVertexShader.usf: Scene fogging vertex shader.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
@@ -11,8 +11,6 @@ float4 FogMinHeight;
 float4 FogMaxHeight;
 /** transform from [-1,1] screen space to world */
 float4x4 ScreenToWorld;
-/** To move the rasterized quad away from the camera to cull pixels that are nearer than the FogStartDistance. */
-float FogStartZ;
 
 void OneLayerMain(
 	in float2 InPosition : POSITION,
@@ -22,15 +20,15 @@ void OneLayerMain(
 	)
 {	
 	// screenspace position from vb
-	OutPosition = float4(InPosition, FogStartZ, 1);
+	OutPosition = float4(InPosition,0,1);
 	// texture coord from vb
 	OutTexCoordAndHeightRelativeZ.xy = InPosition * ScreenPositionScaleBias.xy + ScreenPositionScaleBias.wz;
 	// z distance from fog min to camera position in z
 	// z distance from fog max to camera position in w
-	OutTexCoordAndHeightRelativeZ.zw = float2(FogMinHeight.x, FogMaxHeight.x) - CameraPositionVS.zz;
+	OutTexCoordAndHeightRelativeZ.zw = float2(FogMinHeight.x, FogMaxHeight.x) - CameraPosition.zz;
 
 	// deproject to world space
-	OutScreenVector = MulMatrix(ScreenToWorld,float4(InPosition,1,0));
+	OutScreenVector = MulMatrix(ScreenToWorld,float4(InPosition,1,0));	
 }
 
 void FourLayerMain(
@@ -43,13 +41,13 @@ void FourLayerMain(
 	)
 {	
 	// screenspace position from vb
-	OutPosition = float4(InPosition, FogStartZ, 1);
+	OutPosition = float4(InPosition,0,1);
 	// texture coord from vb
 	OutTexCoord = InPosition * ScreenPositionScaleBias.xy + ScreenPositionScaleBias.wz;
 	// deproject to world space
 	OutScreenVector = MulMatrix(ScreenToWorld,float4(InPosition,1,0));	
 	// z distance from fog min to camera position
-	OutMinHeightRelativeZ = FogMinHeight + PreViewTranslation.z - CameraPositionVS.z;
+	OutMinHeightRelativeZ = FogMinHeight - CameraPosition.z;
 	// z distance from fog max to camera position
-	OutMaxHeightRelativeZ = FogMaxHeight + PreViewTranslation.z - CameraPositionVS.z;
+	OutMaxHeightRelativeZ = FogMaxHeight - CameraPosition.z;
 }

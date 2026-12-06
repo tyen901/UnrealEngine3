@@ -1,40 +1,35 @@
 /*=============================================================================
 	TerrainVertexFactory.hlsl: Local vertex factory shader code.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
-#include "DecalFactoryCommon.usf"
-
-#define TERRAIN_VERTEX_FACTORY 1
-
+float4x4	LocalToWorld;
+float4x4	PreviousLocalToWorld;
 #if	TERRAIN_MORPHING_ENABLED
 float4x4	LocalToView;
 #endif	//TERRAIN_MORPHING_ENABLED
-float4x4	PreviousLocalToWorld;
-float4 LightmapCoordinateScaleBias;
-float4 ShadowmapCoordinateScaleBias;
-float4 TerrainLightmapCoordinateScaleBias;
-float3 TerrainLayerCoordinateOffset;
+float4		ShadowCoordinateScaleBias;
 
-// SM5 needs the gradients to come in as ints.
-#if !SM5_PROFILE
+#if TERRAIN_DECAL_ENABLED
+float4x4	WorldToDecal;
+float3		DecalLocation;
+float2		DecalOffset;
+float3		DecalLocalBinormal;
+float3		DecalLocalTangent;
+#endif	//TERRAIN_DECAL_ENABLED
+
+// Only SM4 needs the gradients to come in as ints.
+#if !SM4_PROFILE
 	#define int2 float2
 #endif
 
 struct FVertexFactoryInput
 {
-#if WIIU
-	float4	Position				: POSITION;
-#else
 	uint4	Position				: POSITION;
-#endif
+	float	Displacement			: BLENDWEIGHT;
 	int2	Gradients				: TANGENT;
 #if	TERRAIN_MORPHING_ENABLED
-#if WIIU
-	float4	HeightTransitionValues	: NORMAL;		// TessDataIndices (xy) & Height (zw)
-#else
 	uint4	HeightTransitionValues	: NORMAL;		// TessDataIndices (xy) & Height (zw)
-#endif
 #if TERRAIN_MORPHING_GRADIENTS
 	int2	GradientTransitionValues: BINORMAL;		// Gradients (xy)
 #endif	//TERRAIN_MORPHING_GRADIENTS
@@ -43,10 +38,11 @@ struct FVertexFactoryInput
 
 float4	InvMaxTesselationLevel_ZScale;
 float4	InvTerrainSize_SectionBase;
+float4	LightMapCoordinateScaleBias;
 #if TERRAIN_MORPHING_ENABLED
-#if PS3 || OPENGL
+#if PS3
 float4 TessInterpDistanceValues[5];	// Set at run-time.
-#else	//#if PS3 || OPENGL
+#else	//#if PS3
 static const float2 TessInterpDistanceValues[] = 
 {
 	{     0.0f,    -1.0f},		// Highest tessellation level - NEVER goes away
@@ -62,85 +58,70 @@ float4	TessellationDistanceScale;
 
 #define TERRAIN_WEIGHTMAP_RESOLUTION	1.0
 
-struct FVertexFactoryInterpolantsVSToPS
+struct FVertexFactoryInterpolants
 {
 #if WORLD_COORDS
-	// First row of the tangent to world matrix
-	float3	TangentToWorld0	: TANGENTTOWORLD0;
-	// Last row of the tangent to world matrix in xyz, determinant of tangent basis in w
-	float4	TangentToWorld2	: TANGENTTOWORLD2;
+	// xyz=normal w=determinant
+	float4	TangentBasisNormal	: COLOR0;
+	float3	TangentBasisTangent	: COLOR1;
 #endif
-	float3	LayerTexCoord		: TEXCOORD0;
-#if	DECAL_FACTORY
-	float4	WeightMapTexCoord	: TEXCOORD1;
-#else
+	float3	LocalPosition		: TEXCOORD0;
 	float2	WeightMapTexCoord	: TEXCOORD1;
-#endif
 #if NEEDS_LIGHTMAP_COORDINATE
 	float2	LightMapCoordinate	: TEXCOORD2;
+	#if TERRAIN_DECAL_ENABLED
+		// Decals pack the tangent and binormal transforms into this interpolant.
+		float4 DecalTangents : TEXCOORD3;
+	#endif
+#else
+	#if TERRAIN_DECAL_ENABLED
+		// Decals pack the tangent and binormal transforms into this interpolant.
+		float4 DecalTangents : TEXCOORD2;
+	#endif
 #endif // NEEDS_LIGHTMAP_COORDINATE
 };
 
-struct FVertexFactoryIntermediates
+FMaterialParameters GetMaterialParameters(FVertexFactoryInterpolants Interpolants)
 {
-	float Dummy;
-};
-
-/** Converts from vertex factory specific interpolants to a FMaterialPixelParameters, which is used by material inputs. */
-FMaterialPixelParameters GetMaterialPixelParameters(FVertexFactoryInterpolantsVSToPS Interpolants)
-{
-	FMaterialPixelParameters	Result;
+	FMaterialParameters	Result;
 
 #if NUM_MATERIAL_TEXCOORDS
+#if TERRAIN_DECAL_ENABLED
+
+	// Copy over the base texture coordinates.
 	#if NUM_MATERIAL_TEXCOORDS >= 1
-		Result.TexCoords[0] = Interpolants.WeightMapTexCoord.xy;
-		{UNROLL
-		for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-		{
-			Result.SampleTexCoords[SampleIndex][0] = EvaluateAttributeAtSample(Interpolants.WeightMapTexCoord.xy,SampleIndex);
-		}}
+		Result.TexCoords[0] = Interpolants.WeightMapTexCoord;
+	#if NUM_MATERIAL_TEXCOORDS >= 2
+		Result.TexCoords[1] = Interpolants.DecalTangents.xy;
+	#if NUM_MATERIAL_TEXCOORDS >= 3
+		Result.TexCoords[2] = Interpolants.DecalTangents.wz;
+	#endif
+	#endif
+	#endif
+
+#else // TERRAIN_DECAL_ENABLED
+
+	#if NUM_MATERIAL_TEXCOORDS >= 1
+		Result.TexCoords[0] = Interpolants.WeightMapTexCoord;
 	#if NUM_MATERIAL_TEXCOORDS >= 2
 		#if NEEDS_LIGHTMAP_COORDINATE
 			Result.TexCoords[1] = Interpolants.LightMapCoordinate;
-			{UNROLL
-			for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-			{
-				Result.SampleTexCoords[SampleIndex][1] = EvaluateAttributeAtSample(Interpolants.LightMapCoordinate,SampleIndex);
-			}}
 		#else	//#if NEEDS_LIGHTMAP_COORDINATE
-			Result.TexCoords[1] = Interpolants.WeightMapTexCoord.xy;
-			{UNROLL
-			for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-			{
-				Result.SampleTexCoords[SampleIndex][1] = EvaluateAttributeAtSample(Interpolants.WeightMapTexCoord.xy,SampleIndex);
-			}}
+			Result.TexCoords[1] = Interpolants.WeightMapTexCoord;
 		#endif	//#if NEEDS_LIGHTMAP_COORDINATE
 	#if NUM_MATERIAL_TEXCOORDS >= 3
-		Result.TexCoords[2] = Interpolants.LayerTexCoord.xy;
-		{UNROLL
-		for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-		{
-			Result.SampleTexCoords[SampleIndex][2] = EvaluateAttributeAtSample(Interpolants.LayerTexCoord.xy,SampleIndex);
-		}}
+		Result.TexCoords[2] = Interpolants.LocalPosition.xy;
 	#if NUM_MATERIAL_TEXCOORDS >= 4
-		Result.TexCoords[3] = Interpolants.LayerTexCoord.xz;
-		{UNROLL
-		for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-		{
-			Result.SampleTexCoords[SampleIndex][3] = EvaluateAttributeAtSample(Interpolants.LayerTexCoord.xz,SampleIndex);
-		}}
+		Result.TexCoords[3] = Interpolants.LocalPosition.xz;
 	#if NUM_MATERIAL_TEXCOORDS >= 5
-		Result.TexCoords[4] = Interpolants.LayerTexCoord.yz;
-		{UNROLL
-		for(uint SampleIndex = 0;SampleIndex < NUM_TEXCOORD_SAMPLES;++SampleIndex)
-		{
-			Result.SampleTexCoords[SampleIndex][4] = EvaluateAttributeAtSample(Interpolants.LayerTexCoord.yz,SampleIndex);
-		}}
+		Result.TexCoords[4] = Interpolants.LocalPosition.yz;
 	#endif
 	#endif
 	#endif
 	#endif
 	#endif
+
+#endif // TERRAIN_DECAL_ENABLED
 #endif // NUM_MATERIAL_TEXCOORDS
  
 	Result.VertexColor = 1;
@@ -149,93 +130,27 @@ FMaterialPixelParameters GetMaterialPixelParameters(FVertexFactoryInterpolantsVS
 	Result.TangentCameraVector = 0;
 	Result.TangentLightVector = 0;
 	Result.ScreenPosition = 0;
-
-#if MATERIAL_DECAL
-	#if DECAL_FACTORY
-		Result.DecalAttenuation   = Interpolants.WeightMapTexCoord.z;
-		Result.DecalPlaneDistance = Interpolants.WeightMapTexCoord.w;
-	#else
-		Result.DecalAttenuation = 1;
-		Result.DecalPlaneDistance = 0;
-	#endif
-#endif
-#if WORLD_COORDS	
-	#if DECAL_FACTORY
-		half3 TangentToWorld0 = UnpackColor3( Interpolants.TangentToWorld0.xyz );
-		Result.TangentToWorld = CalcInvTangentBasisDecal( TangentToWorld0 );
-#else
-		half3 TangentToWorld0 = UnpackColor3( Interpolants.TangentToWorld0.xyz );
-		half4 TangentToWorld2 = UnpackColor4( Interpolants.TangentToWorld2 );
-		Result.TangentToWorld = CalcTangentToWorld( TangentToWorld0, TangentToWorld2 );
-	#endif
-	Result.UnMirrored = 1;
-#endif
-
-#if LIGHTMAP_UV_ACCESS
-#if NEEDS_LIGHTMAP_COORDINATE	//TEXTURE_LIGHTMAP || SIMPLE_TEXTURE_LIGHTMAP
-	Result.LightmapUVs = Interpolants.LightMapCoordinate;
-#else
-	Result.LightmapUVs = Interpolants.WeightMapTexCoord.xy;
-#endif
-#endif
-
-	Result.TwoSidedSign = 1;
-	return Result;
-}
-
-float4 VertexFactoryGetVertexColor(FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates)
-{
-	return 1;
-}
-
-/** Converts from vertex factory specific input to a FMaterialVertexParameters, which is used by vertex shader material inputs. */
-FMaterialVertexParameters GetMaterialVertexParameters( FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates, float3 WorldPosition, float3x3 TangentBasis )
-{
-	FMaterialVertexParameters Result;
-	Result.WorldPosition = WorldPosition - PreViewTranslation.xyz;
-	Result.VertexColor = VertexFactoryGetVertexColor(Input, Intermediates);
-
-	float3x3 TangentToLocal = transpose(TangentBasis);
-
-	#if ROW_MAJOR
-		// does not handle instancing!
-		float3x3 TangentToWorld = mul((float3x3)LocalToWorld, TangentToLocal); 
-	#else
-		float3x3 TangentToWorld = mul(transpose((float3x3)LocalToWorld), TangentToLocal); 
-	#endif
-
-	Result.TangentToWorld = TangentToWorld;
-#if NUM_MATERIAL_TEXCOORDS && !(DECAL_FACTORY && MATERIAL_DECAL)
-	for(int CoordinateIndex = 0; CoordinateIndex < NUM_MATERIAL_TEXCOORDS; CoordinateIndex++)
-	{
-		// TexCoords for the vertex shader for this VertexFactory are not implemented.
-		Result.TexCoords[CoordinateIndex] = 0.0f;
-	}
+#if WORLD_COORDS
+	Result.TangentBasisInverse = CalcInvTangentBasis(Interpolants.TangentBasisNormal,Interpolants.TangentBasisTangent);
 #endif
 	return Result;
 }
 
-float2 GetLightMapCoordinate(FVertexFactoryInterpolantsVSToPS Interpolants)
+float2 GetLightMapCoordinate(FVertexFactoryInterpolants Interpolants)
 {
 #if NEEDS_LIGHTMAP_COORDINATE
-	return Interpolants.LightMapCoordinate.xy;
+	return Interpolants.LightMapCoordinate;
 #else	//#if NEEDS_LIGHTMAP_COORDINATE
-	return Interpolants.WeightMapTexCoord.xy;
+	return Interpolants.WeightMapTexCoord;
 #endif	//#if NEEDS_LIGHTMAP_COORDINATE
 }
 
-#if NEEDS_SHADOWMAP_COORDINATE && NEEDS_LIGHTMAP_COORDINATE
-float2 GetShadowMapCoordinate(FVertexFactoryInterpolantsVSToPS Interpolants)
-{
-	return Interpolants.LightMapCoordinate.xy * ShadowmapCoordinateScaleBias.xy + ShadowmapCoordinateScaleBias.zw;
-}
-#endif
-
 #if NEEDS_VERTEX_LIGHTMAP
-void VertexFactoryGetVertexLightMap(FVertexFactoryInput Input,out float4 LightMapA,out float4 LightMapB)
+void VertexFactoryGetVertexLightMap(FVertexFactoryInput Input,out float4 LightMapA,out float4 LightMapB,out float4 LightMapC)
 {
 	LightMapA = 1;
 	LightMapB = 1;
+	LightMapC = 1;
 }
 #elif NEEDS_SIMPLE_VERTEX_LIGHTMAP
 void VertexFactoryGetSimpleVertexLightMap(FVertexFactoryInput Input,out float4 LightMapA)
@@ -284,17 +199,19 @@ float3x3 CalcTangentBasis(FVertexFactoryInput Input)
 	LocalTangentX = normalize(LocalTangentX);
 	LocalTangentY = normalize(LocalTangentY);
 	float3	LocalTangentZ = cross(LocalTangentX,LocalTangentY);
+
 	return float3x3(LocalTangentX,LocalTangentY,LocalTangentZ);
 }
 
-FVertexFactoryIntermediates GetVertexFactoryIntermediates(FVertexFactoryInput Input)
+#if	TERRAIN_DECAL_ENABLED
+float2 ComputeDecalTexCoord(float4 WorldSpacePos)
 {
-	FVertexFactoryIntermediates Intermediates;
-	Intermediates.Dummy = 0;
-	return Intermediates;
+	float2	OutPos = MulMatrix(WorldToDecal, WorldSpacePos-float4(DecalLocation,1)).xy;
+	return float2(-OutPos.x+0.5+DecalOffset.x, -OutPos.y+0.5+DecalOffset.y );
 }
+#endif	//TERRAIN_DECAL_ENABLED
 
-float4 VertexFactoryGetWorldPosition(FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates)
+float4 VertexFactoryGetWorldPosition(FVertexFactoryInput Input)
 {
 	ISOLATE
 	{
@@ -326,23 +243,23 @@ float4 VertexFactoryGetWorldPosition(FVertexFactoryInput Input, FVertexFactoryIn
 		LocalTangentY = normalize(LocalTangentY);
 		float3	LocalTangentZ = cross(LocalTangentX,LocalTangentY);
 
-		return MulMatrix(LocalToWorld,float4(LocalPosition,1));
+		return MulMatrix(LocalToWorld,float4(LocalPosition + LocalTangentZ * Input.Displacement,1));
 	}
 }
 
-FVertexFactoryInterpolantsVSToPS VertexFactoryGetInterpolantsVSToPS(FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates)
+FVertexFactoryInterpolants VertexFactoryGetInterpolants(FVertexFactoryInput Input)
 {
-	FVertexFactoryInterpolantsVSToPS Interpolants;
+	FVertexFactoryInterpolants Interpolants;
 #if	TERRAIN_MORPHING_ENABLED
 	float LocalPositionZ;
 	float TessInterp = CalcTessInterp(Input, LocalPositionZ);
 
 	float InterpHeight = (-32768 + (Input.HeightTransitionValues.z + 256.0 * Input.HeightTransitionValues.w)) * InvMaxTesselationLevel_ZScale.y;
-	LocalPositionZ = LocalPositionZ + (InterpHeight - LocalPositionZ) * TessInterp;
+	LocalPositionZ = (LocalPositionZ * (1.0f - TessInterp)) + (InterpHeight * TessInterp);
 
 	float3	LocalPosition = float3(Input.Position.xy * InvMaxTesselationLevel_ZScale.x,LocalPositionZ);
 	
-#if TERRAIN_MORPHING_GRADIENTS
+#if	TERRAIN_MORPHING_GRADIENTS
 	float GradientX = (Input.Gradients.x * (1.0f - TessInterp)) + (Input.GradientTransitionValues.x * TessInterp);
 	float GradientY = (Input.Gradients.y * (1.0f - TessInterp)) + (Input.GradientTransitionValues.y * TessInterp);
 	
@@ -360,52 +277,17 @@ FVertexFactoryInterpolantsVSToPS VertexFactoryGetInterpolantsVSToPS(FVertexFacto
 	LocalTangentX = normalize(LocalTangentX);
 	LocalTangentY = normalize(LocalTangentY);
 	float3 LocalTangentZ = cross(LocalTangentX,LocalTangentY);
-	float3 LayerTexCoordBase = float3(InvTerrainSize_SectionBase.zw,0) + LocalPosition;
-
-	Interpolants.LayerTexCoord = LayerTexCoordBase + TerrainLayerCoordinateOffset;
-
-#if	DECAL_FACTORY
-	float4 WorldSpacePos = MulMatrix(LocalToWorld,float4(LocalPosition,1));
-	Interpolants.WeightMapTexCoord.xy = ComputeDecalTexCoord( WorldSpacePos );
-	Interpolants.WeightMapTexCoord.z = CalcDecalAttenuation(LocalTangentZ);
-	Interpolants.WeightMapTexCoord.w = CalcDistanceToDecalOrigin(Input.Position.xyz);
-#else	//DECAL_FACTORY
-	Interpolants.WeightMapTexCoord = (LayerTexCoordBase.xy + 0.5 / TERRAIN_WEIGHTMAP_RESOLUTION) * InvTerrainSize_SectionBase.xy;
-#endif	//DECAL_FACTORY
-
-#if WORLD_COORDS
-	#if DECAL_FACTORY
-		float3x3 TangentBasis = float3x3(LocalTangentX,LocalTangentY,LocalTangentZ);
-		// pass through the vertex normal (note the misnomer)
-		Interpolants.TangentToWorld0 = TangentBasis[2];
-		// pass 2x2 matrix for transforming normals as interpolant
-		Interpolants.TangentToWorld2 = CalcDecal2x2NormalTransform(TangentBasis[0], TangentBasis[2], determinant(TangentBasis));
-	#else
-		float3x3 LocalToTangent = float3x3(LocalTangentX,LocalTangentY,LocalTangentZ);
-		float3x3 TangentToLocal = transpose(LocalToTangent);
-
-		// Calculate the transform from tangent to world space
-		#if ROW_MAJOR
-			float3x3 TangentToWorld = mul((float3x3)LocalToWorld, TangentToLocal); 
-		#else
-			float3x3 TangentToWorld = mul(transpose((float3x3)LocalToWorld), TangentToLocal); 
-		#endif
-
-		Interpolants.TangentToWorld0 = TangentToWorld[0];
-		Interpolants.TangentToWorld2 = float4(TangentToWorld[2], sign(determinant(LocalToTangent)));
-	#endif
-	Interpolants.TangentToWorld0 = PackColor3( Interpolants.TangentToWorld0.xyz );
-	Interpolants.TangentToWorld2 = PackColor4( Interpolants.TangentToWorld2 );
-#endif
+	
+	Interpolants.LocalPosition = float3(InvTerrainSize_SectionBase.zw,0) + LocalPosition;
 
 #if NEEDS_LIGHTMAP_COORDINATE
-	Interpolants.LightMapCoordinate.xy = (LocalPosition.xy * TerrainLightmapCoordinateScaleBias.xy + TerrainLightmapCoordinateScaleBias.wz) * LightmapCoordinateScaleBias.xy + LightmapCoordinateScaleBias.wz;
+	Interpolants.LightMapCoordinate = (LocalPosition.xy * LightMapCoordinateScaleBias.xy + LightMapCoordinateScaleBias.wz) * ShadowCoordinateScaleBias.xy + ShadowCoordinateScaleBias.wz;
 #endif	//#if NEEDS_LIGHTMAP_COORDINATE
 
 	return Interpolants;
 }
 
-half3 VertexFactoryGetWorldNormal(FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates)
+half3 VertexFactoryGetWorldNormal(FVertexFactoryInput Input)
 {
 	half3	LocalTangentX = float3(1,0,Input.Gradients.x * InvMaxTesselationLevel_ZScale.y * InvMaxTesselationLevel_ZScale.z);
 	half3	LocalTangentY = float3(0,1,Input.Gradients.y * InvMaxTesselationLevel_ZScale.y * InvMaxTesselationLevel_ZScale.w);
@@ -413,10 +295,10 @@ half3 VertexFactoryGetWorldNormal(FVertexFactoryInput Input, FVertexFactoryInter
 	LocalTangentY = normalize(LocalTangentY);
 	half3	LocalTangentZ = cross(LocalTangentX,LocalTangentY);
 
-	return MulMatrix( LocalToWorld, half4(LocalTangentZ, 0) ).xyz;
+	return MulMatrix( LocalToWorld, half4(LocalTangentZ, 0) );
 }
 
-float4 VertexFactoryGetPreviousWorldPosition(FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates)
+float4 VertexFactoryGetPreviousWorldPosition(FVertexFactoryInput Input)
 {
 #if	TERRAIN_MORPHING_ENABLED
 	float LocalPositionZ;
@@ -446,7 +328,7 @@ float4 VertexFactoryGetPreviousWorldPosition(FVertexFactoryInput Input, FVertexF
 	LocalTangentY = normalize(LocalTangentY);
 	float3	LocalTangentZ = cross(LocalTangentX,LocalTangentY);
 
-	return MulMatrix(PreviousLocalToWorld,float4(LocalPosition,1));
+	return MulMatrix(PreviousLocalToWorld,float4(LocalPosition + LocalTangentZ * Input.Displacement,1));
 }
 
 /**
@@ -455,15 +337,9 @@ float4 VertexFactoryGetPreviousWorldPosition(FVertexFactoryInput Input, FVertexF
 * @param Input - vertex input stream structure
 * @return 3x3 matrix
 */
-float3x3 VertexFactoryGetTangentBasis( FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates )
+float3x3 VertexFactoryGetTangentBasis( FVertexFactoryInput Input )
 {
-	float3x3 Result = CalcTangentBasis(Input);
-
-#if DECAL_FACTORY
-	Result = ProjectDecalTangents(Result[2]);
-#endif
-
-	return Result;
+	return CalcTangentBasis(Input);
 }
 
 /**
@@ -474,7 +350,7 @@ float3x3 VertexFactoryGetTangentBasis( FVertexFactoryInput Input, FVertexFactory
 * @param WorldVector - vector in world space to transform 
 * @return vector in tangent space
 */
-float3 VertexFactoryWorldToTangentSpace( FVertexFactoryInput Input, FVertexFactoryIntermediates Intermediates, float3x3 TangentBasis, float3 WorldVector )
+float3 VertexFactoryWorldToTangentSpace( FVertexFactoryInput Input, float3x3 TangentBasis, float3 WorldVector )
 {
 	// we use a straight mul here because we are generating the matrix, so we don't worry about column major vs row major (which is what MulMatrix manages per-platform)
 	WorldVector.x *= InvMaxTesselationLevel_ZScale.z;

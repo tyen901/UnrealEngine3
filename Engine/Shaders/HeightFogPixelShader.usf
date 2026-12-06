@@ -1,63 +1,11 @@
 /*=============================================================================
 	HeightFogPixelShader.usf: Scene fogging pixel shader.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
-#include "HeightFogCommon.usf"
 
-float3 CameraWorldPosition;
-
-/** If the pixel has different enough depth samples, discard it so it will be written by the per-sample shader. */
-void DiscardPixelIfMultisampled(float2 ScreenUV)
-{
-	#if !PER_FRAGMENT && MSAA_ENABLED
-		// Find the minimum and maximum depth samples for the pixel.
-		float MinDepth = 1000000;
-		float MaxDepth = 0;
-		for(uint SampleIndex = 0;SampleIndex < 4;++SampleIndex)
-		{
-			float SampleDepth = CalcSceneDepthMSAA(ScreenUV,SampleIndex);
-			MinDepth = min(MinDepth,SampleDepth);
-			MaxDepth = max(MaxDepth,SampleDepth);
-		}
-		// If the range of the depth samples for the pixel is large enough, discard the pixel so it will be written by the per-sample shader instead.
-		if((MaxDepth - MinDepth) / (.5f * (MinDepth + MaxDepth)) > .04f)
-		{
-			discard;
-		}
-	#endif
-}
-
-#if PER_FRAGMENT
-	#define SAMPLE_INDEX_DECLARATION	,in uint SampleIndex : SV_SampleIndex
-	#define CALC_SCENE_DEPTH(TexCoord)	CalcSceneDepthMSAA(TexCoord,SampleIndex)
-#else
-	#define SAMPLE_INDEX_DECLARATION
-	#define CALC_SCENE_DEPTH(TexCoord)	CalcSceneDepth(TexCoord)
-#endif
-
-#if PER_FRAGMENT
-EARLYDEPTHSTENCIL
-#endif
-void ExponentialPixelMain(
-	float4 TexCoordAndHeightRelativeZ : TEXCOORD0,
-	float4 ScreenVector : TEXCOORD1,
-	out float4 OutColor : COLOR0
-
-	SAMPLE_INDEX_DECLARATION
-	)
-{
-	DiscardPixelIfMultisampled(TexCoordAndHeightRelativeZ.xy);
-
-	float SceneDepth = CALC_SCENE_DEPTH(TexCoordAndHeightRelativeZ.xy);
-
-	float3 CameraToReceiver = ScreenVector.xyz * SceneDepth;
-	float3 ReceiverPosition = CameraToReceiver + CameraWorldPosition; 
-
-	float4 ExponentialFog = GetExponentialHeightFog(ReceiverPosition, CameraWorldPosition);
-	OutColor = RETURN_COLOR(float4(ExponentialFog.rgb, ExponentialFog.w));
-}
+static const float FLT_EPSILON = 0.001f;
 
 /** calculate ratio of distance between world z height and relative fog height */
 float2 LinePlaneIntersection(float RelativeB,float2 RelativeZ)
@@ -65,29 +13,36 @@ float2 LinePlaneIntersection(float RelativeB,float2 RelativeZ)
 	return RelativeZ / (abs(RelativeB) <= FLT_EPSILON ? FLT_EPSILON : RelativeB);
 }
 
+/** used to scale fog layer distance */
+float4	FogDistanceScale;
+/** any layer distance beyond this is clamped to full fog */
+float4	FogExtinctionDistance;
+/** lighting contribution from fog.  This uses 4 components to avoid platform-specific alignment of each element of the array. */
+half4	FogInScattering[4];
+/** distance at which fog will start */
+float4	FogStartDistance;
 /** minimum fog start distance for all fog layers */
 float	FogMinStartDistance;
 
 // Alpha-blended Method --- 1 Layer
-#if PER_FRAGMENT
-EARLYDEPTHSTENCIL
-#endif
+
 void OneLayerMain(
-	float4 TexCoordAndHeightRelativeZ : TEXCOORD0,
+	float4 OutTexCoordAndHeightRelativeZ : TEXCOORD0,
 	float4 ScreenVector : TEXCOORD1,
 	out float4 OutColor : COLOR0
-
-	SAMPLE_INDEX_DECLARATION
 	)
 {
-	DiscardPixelIfMultisampled(TexCoordAndHeightRelativeZ.xy);
-
-	float SceneDepth = CALC_SCENE_DEPTH(TexCoordAndHeightRelativeZ.xy);
-
-	float DistInFront = SceneDepth - FogStartDistance.x;	
+	half	SceneDepth = CalcSceneDepth(OutTexCoordAndHeightRelativeZ.xy);
+#if SUPPORTS_DEPTH_TEXTURES
+	half	ClampedSceneDepth = clamp(SceneDepth,1,65535);
+#else
+	half	ClampedSceneDepth = clamp(SceneDepth,1,65535);
+#endif
+	
+	float DistInFront = ClampedSceneDepth - FogStartDistance.x;	
 
 	// use dynamic branching to early out if the current pixel is in front of the fog layer's start distances
-#if !PS3
+#if !SM2_PROFILE && !PS3
 	IFALL
 	if( DistInFront < 0 )
 	{
@@ -97,9 +52,9 @@ void OneLayerMain(
 #endif
 	{
 		// calculate the world position using the deprojected screen vector by multiplying with scene w
-		float3	WorldPosition = ScreenVector.xyz * SceneDepth; 
+		float3	WorldPosition = ScreenVector.xyz * ClampedSceneDepth; 
 
-		float2	HeightPercent = saturate(LinePlaneIntersection(WorldPosition.z,TexCoordAndHeightRelativeZ.zw));
+		float2	HeightPercent = saturate(LinePlaneIntersection(WorldPosition.z,OutTexCoordAndHeightRelativeZ.zw));
 
 		// fog layer distance based on % over max/min fog heights
 		float	LayerDistance = DistInFront * abs(HeightPercent.y - HeightPercent.x);
@@ -112,7 +67,7 @@ void OneLayerMain(
 		// ratio of the inscattering color to be used
 		half	InScattering = Scattering - 1;	
 
-		half3 FogColor = InScattering * FogInScattering[0].xyz;	
+		half3 FogColor = InScattering * FogInScattering[0];	
 
 		//discard pixels with negligible fog contribution to save frame buffer bandwidth
 		clip(-NegFogLineIntegral - FLT_EPSILON);
@@ -122,30 +77,35 @@ void OneLayerMain(
 	}	
 }
 
+/** calculate ratio of distance between world z height and relative fog height */
+float4 LinePlaneIntersection(float RelativeB,float4 RelativeZ)
+{
+	return RelativeZ / (abs(RelativeB) <= FLT_EPSILON ? FLT_EPSILON : RelativeB);
+}
+
 // Alpha-blended Method --- 4 Layers
-#if PER_FRAGMENT
-EARLYDEPTHSTENCIL 
-#endif
+
 void FourLayerMain(
 	float2 TexCoord : TEXCOORD0,
 	float4 ScreenVector : TEXCOORD1,
 	float4 MinHeightRelativeZ : TEXCOORD2,
 	float4 MaxHeightRelativeZ : TEXCOORD3,
 	out float4 OutColor : COLOR0
-		
-	SAMPLE_INDEX_DECLARATION
 	)
 {
-	DiscardPixelIfMultisampled(TexCoord);
-
-	float SceneDepth = CALC_SCENE_DEPTH(TexCoord);
+	half	SceneDepth = CalcSceneDepth(TexCoord);
+#if SUPPORTS_DEPTH_TEXTURES
+	float	ClampedSceneDepth = clamp(SceneDepth,1,65535);
+#else
+	float	ClampedSceneDepth = clamp(SceneDepth,1,65535);
+#endif
 
 	// clip fog pixels in front of ALL of the fog layer's start distances to save frame buffer bandwidth
-	float MinDistInFront = SceneDepth - FogMinStartDistance;
+	float MinDistInFront = ClampedSceneDepth - FogMinStartDistance;
 	clip(MinDistInFront);
 
 	// use dynamic branching to early out if the current pixel is in front of ALL the fog layer's start distances
-#if !PS3
+#if !SM2_PROFILE && !PS3
 	IFALL
 	if( MinDistInFront < 0 )
 	{		
@@ -155,14 +115,14 @@ void FourLayerMain(
 #endif
 	{
 		// calculate the world position using the deprojected screen vector by multiplying with scene w
-		float3	WorldPosition = ScreenVector.xyz * SceneDepth;
+		float3	WorldPosition = ScreenVector.xyz * ClampedSceneDepth;
 
 		// maxfog - camera / z height
-		float4	MinHeightPercent = LinePlaneIntersection(WorldPosition,MinHeightRelativeZ);
+		float4	MinHeightPercent = LinePlaneIntersection(WorldPosition.z,MinHeightRelativeZ);
 		// minfog - camera / z height
-		float4	MaxHeightPercent = LinePlaneIntersection(WorldPosition,MaxHeightRelativeZ);
+		float4	MaxHeightPercent = LinePlaneIntersection(WorldPosition.z,MaxHeightRelativeZ);
 		// fog layer distance based on % over max/min fog heights
-		float4	LayerDistance = max(float4(0,0,0,0),SceneDepth.xxxx - FogStartDistance) * abs(saturate(MaxHeightPercent) - saturate(MinHeightPercent));
+		float4	LayerDistance = max(float4(0,0,0,0),ClampedSceneDepth.xxxx - FogStartDistance) * abs(saturate(MaxHeightPercent) - saturate(MinHeightPercent));
 
 		// clamp anything beyond the extinction distance to 0 scattering
 		// scattering falloff is exponential based on normalized layer distance
@@ -198,63 +158,12 @@ void FourLayerMain(
 
 		float3 FogColor;
 
-		FogColor =                     InScattering[3] * FogInScattering[3].xyz;
-		FogColor = FogColor +     A4 * InScattering[2] * FogInScattering[2].xyz;
-		FogColor = FogColor +   A3A4 * InScattering[1] * FogInScattering[1].xyz;
-		FogColor = FogColor + A2A3A4 * InScattering[0] * FogInScattering[0].xyz;	
+		FogColor =                     InScattering[3] * FogInScattering[3];
+		FogColor = FogColor +     A4 * InScattering[2] * FogInScattering[2];
+		FogColor = FogColor +   A3A4 * InScattering[1] * FogInScattering[1];
+		FogColor = FogColor + A2A3A4 * InScattering[0] * FogInScattering[0];	
 
 		// return fog color as well as blending factor
 		OutColor = RETURN_COLOR(half4(FogColor,A1A2A3A4));
 	}	
 }
-
-#if XBOX
-static const half2 ScreenOffsets[4] = {{0,0},{1,0},{0,1},{1,1}};
-
-/** Power to apply to the fog factor to increase nearby precision, while hurting distant precision. */
-half EncodePower;
-
-void DownsampleDepthAndFogMain(
-	float4 OutTexCoordAndHeightRelativeZAndHeightRelativeZ : TEXCOORD0,
-	float4 ScreenVector : TEXCOORD1,
-	out float4 OutColor0 : COLOR0,
-	out float4 OutColor1 : COLOR1
-	)
-{
-	half4 SceneDepths;
-	for(int i = 0; i < 4; i++)
-	{
-		half4 SceneDepthTex;
-		half ScreenOffsetX = ScreenOffsets[i].x;
-		half ScreenOffsetY = ScreenOffsets[i].y;
-		asm
-		{
-			tfetch2D SceneDepthTex, OutTexCoordAndHeightRelativeZAndHeightRelativeZ.xy, SceneDepthTexture, OffsetX=ScreenOffsetX, OffsetY=ScreenOffsetY
-		};
-		SceneDepths[i] = ConvertFromDeviceZ(SceneDepthTex.r);
-		float DistInFront = SceneDepths[i] - FogStartDistance.x;	
-
-		// calculate the world position using the deprojected screen vector by multiplying with scene w
-		float3	WorldPosition = ScreenVector.xyz * SceneDepths[i]; 
-
-		float2	HeightPercent = saturate(LinePlaneIntersection(WorldPosition.z,OutTexCoordAndHeightRelativeZAndHeightRelativeZ.zw));
-
-		// fog layer distance based on % over max/min fog heights
-		float	LayerDistance = DistInFront * abs(HeightPercent.y - HeightPercent.x);
-
-		float	NegFogLineIntegral = FogDistanceScale.x * LayerDistance;
-
-		// clamp anything beyond the extinction distance to 0 scattering
-		// scattering falloff is exponential based on normalized layer distance
-		// scaling by 8 remaps the output values to better suit the 8-bit encoding space
-		OutColor1[i] = LayerDistance < FogExtinctionDistance.x ? exp2(NegFogLineIntegral * EncodePower) : 0.0f;
-	}
-	float4 MaxDepth;
-	asm
-	{
-		max4 MaxDepth, SceneDepths
-	};	
-	OutColor0 = float4(0.0f, MaxDepth.x, 0.0f, 0.0f);
-}
-
-#endif

@@ -1,6 +1,6 @@
 /*=============================================================================
 	ModShadowCommon.usf: modulated shadow helper functions.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #ifndef MODSHADOW_LIGHTTYPE_DIRECTIONAL
@@ -21,11 +21,10 @@ float4	ShadowModulateColor;
 float4	LightPosition;
 /** needed to get world positions from deferred scene depth values */
 float4x4 ScreenToWorld;
-/** Falloff parameters for light casting a shadow */
-half3 FalloffParameters;
-#define FalloffExponent FalloffParameters.x
-#define FalloffDistanceScale FalloffParameters.y
-#define FalloffDistanceBias FalloffParameters.z
+/** 1.0 if attenuation is needed, 0.0 otherwise */
+float	bAllowAttenuation;
+/** attenuation exponent for light casting a shadow */
+float	FalloffExponent;
 /** spot light direction vector in world space */
 float3	SpotDirection;
 /** spot light cone cut-off angles */
@@ -38,8 +37,8 @@ float ShadowAttenuation(float4 ScreenPositionVec,float SceneDepth)
 	// vector from world position to light
 	float4 WorldLightVector = float4((LightPosition.xyz - WorldPosition.xyz),0) * LightPosition.w;	
 	// mul world vector by 1/radius to get distance attenuation
-	half Attenuation = pow(
-		saturate(1.0f - Square(max(0,length(WorldLightVector) * FalloffDistanceScale + FalloffDistanceBias)) ),
+	float Attenuation = pow(
+		saturate(1.0f - dot(WorldLightVector,WorldLightVector)),
 		FalloffExponent
 		);
 	
@@ -51,5 +50,4 @@ float ShadowAttenuation(float4 ScreenPositionVec,float SceneDepth)
 	// attenuation result as a percentage of world light vector length to light radius 
 	return Attenuation;
 }
-
 

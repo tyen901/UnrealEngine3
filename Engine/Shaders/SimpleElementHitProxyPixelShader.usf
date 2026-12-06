@@ -1,24 +1,18 @@
 /*=============================================================================
 	SimpleElementHitProxyPixelShader.hlsl: Pixel shader for drawing simple element hit proxies.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "Common.usf"
 
-sampler2D InTexture;
+sampler2D Texture;
 
 void Main(
 	in float2 TextureCoordinate : TEXCOORD0,
 	in float4 Color : TEXCOORD1,
-	in float4 HitProxyId : TEXCOORD2,
+	in float4 HitProxyId : COLOR1,
 	out float4 OutColor : COLOR0
 	)
 {
-	float alpha = tex2D(InTexture,TextureCoordinate).a;
-	OutColor = float4(HitProxyId.rgb,alpha);
-
-#if SM5_PROFILE
-	// Dx11 doesn't do alpha test, so manually clip.
-	clip(alpha - 1.f/255.f);
-#endif
+	OutColor = float4(HitProxyId.rgb,tex2D(Texture,TextureCoordinate).a * Color.a);
 }

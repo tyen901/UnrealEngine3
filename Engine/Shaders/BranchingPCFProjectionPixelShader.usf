@@ -1,12 +1,10 @@
 /*=============================================================================
 	BranchingPCFProjectionPixelShader.usf: Contains pixel shaders that project a shadow depth buffer onto the scene
 		using normal lighting, and then take advantage of dynamic branching to do efficient PCF.
-	Copyright 1998-2013 Epic Games, Inc. All Rights Reserved.
+	Copyright 1998-2008 Epic Games, Inc. All Rights Reserved.
 =============================================================================*/
 
 #include "BranchingPCFCommon.usf"
-
-float ShadowFadeFraction;
 
 /**
 * Entry point for branching manual PCF that supports all light types that use normal shadows.
@@ -34,8 +32,7 @@ void Main(
 
 	// RETURN_COLOR not needed unless writing to SceneColor;
 	// ShadowCoverage raised to the 3rd power helps the penumbra edges blend into the surrounding shadow
-	half FadedShadow = lerp(1.0f, Square(ShadowCoverage * ShadowCoverage * ShadowCoverage), ShadowFadeFraction);
-	OutColor = EncodeLightAttenuation(FadedShadow);
+	OutColor = ShadowCoverage * ShadowCoverage * ShadowCoverage;
 }
 
 
@@ -65,8 +62,7 @@ void HardwarePCFMain(
 
 	// RETURN_COLOR not needed unless writing to SceneColor;
 	// ShadowCoverage raised to the 3rd power helps the penumbra edges blend into the surrounding shadow
-	half FadedShadow = lerp(1.0f, Square(ShadowCoverage * ShadowCoverage * ShadowCoverage), ShadowFadeFraction);
-	OutColor = EncodeLightAttenuation(FadedShadow);
+	OutColor = ShadowCoverage * ShadowCoverage * ShadowCoverage;
 }
 
 /**
@@ -95,8 +91,7 @@ void Fetch4Main(
 
 	// RETURN_COLOR not needed unless writing to SceneColor;
 	// ShadowCoverage raised to the 3rd power helps the penumbra edges blend into the surrounding shadow
-	half FadedShadow = lerp(1.0f, Square(ShadowCoverage * ShadowCoverage * ShadowCoverage), ShadowFadeFraction);
-	OutColor = EncodeLightAttenuation(FadedShadow);
+	OutColor = ShadowCoverage * ShadowCoverage * ShadowCoverage;
 }
 
 
