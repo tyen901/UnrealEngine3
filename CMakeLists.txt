@@ -21,7 +21,7 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
     add_compile_options(/arch:SSE2 "$<$<COMPILE_LANGUAGE:CXX>:/EHsc>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:-Wno-deprecated-builtins>"
-        "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-fno-caret-diagnostics>")
+        "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/diagnostics:column>")
     include(Toolchains/Win32ImportLibrary.cmake)
     include(Toolchains/RetailPhysXWin32.cmake)
     ue3_find_retail_physx()
