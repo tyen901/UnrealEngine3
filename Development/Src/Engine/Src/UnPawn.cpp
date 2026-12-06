@@ -21,6 +21,7 @@
 #include "UnCoreNative.h"
 
 static_assert(sizeof(APawn) == 0x3c4);
+static_assert(offsetof(APawn, RBPushStrength) == 0x370);
 static_assert(offsetof(APawn, Controller) == 0x1cc);
 static_assert(offsetof(APawn, CrouchHeight) == 0x1ec);
 static_assert(offsetof(APawn, CrouchRadius) == 0x1f0);

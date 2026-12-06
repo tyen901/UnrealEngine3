@@ -331,29 +331,6 @@ void APawn::UpdatePushBody()
 
 #endif
 
-/** Called when the push body 'sensor' overlaps a physics body. Allows you to add a force to that body to move it. */
-#if !UE3_RETAIL_NATIVE_LOOKUP
-void APawn::ProcessPushNotify(const FRigidBodyCollisionInfo& PushedInfo, const TArray<FRigidBodyContactInfo>& ContactInfos)
-{
-	for(INT i=0; i<ContactInfos.Num(); i++)
-	{
-		const FRigidBodyContactInfo& Info = ContactInfos(i);
-		FVector ToContact = Info.ContactPosition - Location;
-		ToContact.Z = 0;
-		ToContact.Normalize();
-
-		check(PushedInfo.Component);
-		PushedInfo.Component->AddForce(ToContact * RBPushStrength, Info.ContactPosition, NAME_None);
-
-		if(FALSE)
-		{
-			DrawWireStar(GWorld->LineBatcher, Info.ContactPosition, 5.f, FColor(0,255,255), SDPG_World);
-			GWorld->LineBatcher->DrawLine(Info.ContactPosition, Info.ContactPosition + (50.f * ToContact), FColor(0,255,255), SDPG_World);
-		}
-	}
-}
-#endif
-
 #if !UE3_RETAIL_NATIVE_LOOKUP
 #include "UnPawnRagdoll.inl"
 #endif

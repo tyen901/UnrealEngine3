@@ -100,7 +100,6 @@ void UWorld::TermWorldRBPhys()
 }
 
 /** Fire off physics engine thread. */
-#if !UE3_RETAIL_NATIVE_LOOKUP
 void UWorld::TickWorldRBPhys(FLOAT DeltaSeconds)
 {
 
@@ -120,7 +119,13 @@ void UWorld::TickWorldRBPhys(FLOAT DeltaSeconds)
 
 	UseScene->SetGravity(DefaultGravity);
 
+#if UE3_RETAIL_NATIVE_LOOKUP
+	const AWorldInfo* Info = GetWorldInfo();
+	const FPhysXTiming& Timing = Info->PhysicsTimings.PrimarySceneTiming;
+	TickRBPhysScene(UseScene, Min(DeltaSeconds, Info->MaxPhysicsDeltaTime), Timing.TimeStep, Timing.bFixedTimeStep);
+#else
 	TickRBPhysScene(UseScene, DeltaSeconds);
+#endif
 #endif // WITH_NOVODEX
 }
 
@@ -138,7 +143,7 @@ void UWorld::WaitWorldRBPhys()
 #if UE3_GENERIC_EDITOR
 	DispatchEditorConstraintBreaks(RBPhysScene);
 	AddEditorPhysicsDebugLines(RBPhysScene, LineBatcher);
-#elif WITH_NOVODEX && (!FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE)
+#elif WITH_NOVODEX && (UE3_RETAIL_NATIVE_LOOKUP || !FINAL_RELEASE || FINAL_RELEASE_DEBUGCONSOLE)
 	if(!RBPhysScene->UsingBufferedScene)
 	{
 		RBPhysScene->AddNovodexDebugLines(GWorld->LineBatcher);
@@ -147,7 +152,6 @@ void UWorld::WaitWorldRBPhys()
 
 #endif // WITH_NOVODEX
 }
-#endif
 
 /**
  *  Get a new BodyInstance from the pool, copying the values from the supplied BodyInstance.

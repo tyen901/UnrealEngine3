@@ -147,9 +147,30 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("Shared"),STAT_PhysicsGpuMemShared,STATGROUP_Phy
 #endif // WITH_NOVODEX
 
 
-#if !UE3_RETAIL_NATIVE_LOOKUP
-#include "UnPhysContactValidity.inl"
+#if UE3_RETAIL_NATIVE_LOOKUP
+static_assert(sizeof(FCollisionNotifyInfo) == 0x44);
+static_assert(offsetof(FCollisionNotifyInfo, Info0) == 0x08);
+static_assert(offsetof(FCollisionNotifyInfo, Info1) == 0x14);
+static_assert(offsetof(FCollisionNotifyInfo, RigidCollisionData) == 0x20);
+static_assert(sizeof(FPushNotifyInfo) == 0x1c);
+static_assert(offsetof(FPushNotifyInfo, PushedInfo) == 0x04);
+static_assert(offsetof(FPushNotifyInfo, ContactInfos) == 0x10);
 #endif
+
+UBOOL FCollisionNotifyInfo::IsValidForNotify() const
+{
+	if(Info0.Actor && Info0.Actor->bDeleteMe)
+	{
+		return FALSE;
+	}
+
+	if(Info1.Actor && Info1.Actor->bDeleteMe)
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
 
 /** Iterate over ContactInfos array and swap order of information */
 void FCollisionImpactData::SwapContactOrders()
@@ -2764,7 +2785,6 @@ void WaitPhysCompartments(FRBPhysScene* Scene)
  *
  * @param RBPhysScene - the scene to process deferred collision events
  */
-#if !UE3_RETAIL_NATIVE_LOOKUP
 void DispatchRBCollisionNotifies(FRBPhysScene* RBPhysScene)
 {
 	SCOPE_CYCLE_COUNTER(STAT_PhysicsEventTime);
@@ -2783,8 +2803,12 @@ void DispatchRBCollisionNotifies(FRBPhysScene* RBPhysScene)
 			// Need to check IsValidForNotify again in case first call broke something.
 			if(NotifyInfo.bCallEvent1 && NotifyInfo.Info1.Actor && NotifyInfo.IsValidForNotify())
 			{
+#if UE3_RETAIL_NATIVE_LOOKUP
+				NotifyInfo.Info1.Actor->OnRigidBodyCollision(NotifyInfo.Info0, NotifyInfo.Info1, NotifyInfo.RigidCollisionData);
+#else
 				NotifyInfo.RigidCollisionData.SwapContactOrders();
 				NotifyInfo.Info1.Actor->OnRigidBodyCollision(NotifyInfo.Info1, NotifyInfo.Info0, NotifyInfo.RigidCollisionData);
+#endif
 			}
 		}
 	}
@@ -2801,7 +2825,6 @@ void DispatchRBCollisionNotifies(FRBPhysScene* RBPhysScene)
 	}
 	RBPhysScene->PendingPushNotifies.Empty();
 }
-#endif
 
 #if !UE3_GENERIC_EDITOR
 void FRBPhysScene::SetGravity(const FVector& NewGrav)

@@ -1875,3 +1875,22 @@ void APawn::physSpider(FLOAT deltaTime, INT Iterations)
 		Controller->PostPhysSpider( deltaTime );
 	}
 }
+
+
+void APawn::ProcessPushNotify(const FRigidBodyCollisionInfo& PushedInfo, const TArray<FRigidBodyContactInfo>& ContactInfos)
+{
+	check(PushedInfo.Component || !ContactInfos.Num());
+	for (INT Index = 0; Index < ContactInfos.Num(); ++Index)
+	{
+		const FVector& Position = ContactInfos(Index).ContactPosition;
+		FVector ToContact = Position - Location;
+		ToContact.Z = 0.0f;
+		ToContact.Normalize();
+		PushedInfo.Component->AddForce(ToContact * RBPushStrength, Position, NAME_None);
+#if UE3_RETAIL_NATIVE_LOOKUP
+		const FColor Color(0, 255, 255);
+		DrawWireStar(GWorld->LineBatcher, Position, 5.0f, Color, SDPG_World);
+		GWorld->LineBatcher->DrawLine(Position, Position + 50.0f * ToContact, Color, SDPG_World);
+#endif
+	}
+}
