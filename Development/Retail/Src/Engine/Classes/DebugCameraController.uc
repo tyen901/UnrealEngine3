@@ -47,7 +47,7 @@ function OnDeactivate(PlayerController PC)
 exec function SetFreezeRendering()
 {
 	ConsoleCommand("FreezeRendering");
-	bIsFrozenRendering = bIsFrozenRendering!;
+	bIsFrozenRendering = !bIsFrozenRendering;
 }
 
 exec function MoreSpeed()

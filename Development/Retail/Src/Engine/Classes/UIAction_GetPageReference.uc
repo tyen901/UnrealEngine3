@@ -11,14 +11,14 @@ event Activated()
 	if((TabControl != none) && PageReference != none)
 	{
 		PageIndex = TabControl.FindPageIndexByPageRef(PageReference);
-		if(OutputLinks[0].bDisabled!)
+		if(!OutputLinks[0].bDisabled)
 		{
 			OutputLinks[0].bHasImpulse = true;
 		}
 	}
 	else
 	{
-		if(OutputLinks[1].bDisabled!)
+		if(!OutputLinks[1].bDisabled)
 		{
 			OutputLinks[1].bHasImpulse = true;
 		}

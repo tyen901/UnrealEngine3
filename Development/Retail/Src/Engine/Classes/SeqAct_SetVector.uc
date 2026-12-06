@@ -14,7 +14,7 @@ event Activated()
 		bIgnoreDefault = true;
 		Value += VectVar.VectValue;
 	}
-	if(bIgnoreDefault!)
+	if(!bIgnoreDefault)
 	{
 		Value = DefaultValue;
 	}

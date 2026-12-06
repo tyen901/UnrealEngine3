@@ -28,11 +28,11 @@ function Extrapolate(int A, int B, int C, int Count, float InRadius)
 function BuildTetrahedron(float R, int InSphereExtrapolation)
 {
 	Vertex3f(R, 0.0000000, 0.0000000);
-	Vertex3f(R-, 0.0000000, 0.0000000);
+	Vertex3f(-R, 0.0000000, 0.0000000);
 	Vertex3f(0.0000000, R, 0.0000000);
-	Vertex3f(0.0000000, R-, 0.0000000);
+	Vertex3f(0.0000000, -R, 0.0000000);
 	Vertex3f(0.0000000, 0.0000000, R);
-	Vertex3f(0.0000000, 0.0000000, R-);
+	Vertex3f(0.0000000, 0.0000000, -R);
 	Extrapolate(2, 1, 4, InSphereExtrapolation, Radius);
 	Extrapolate(1, 3, 4, InSphereExtrapolation, Radius);
 	Extrapolate(3, 0, 4, InSphereExtrapolation, Radius);

@@ -45,7 +45,7 @@ simulated function OnToggle(SeqAct_Toggle Action)
 		{
 			if(Action.InputLinks[2].bHasImpulse)
 			{
-				Component.SetEnabled(Component.bEnabled!);
+				Component.SetEnabled(!Component.bEnabled);
 			}
 		}
 	}

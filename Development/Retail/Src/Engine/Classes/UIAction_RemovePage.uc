@@ -10,14 +10,14 @@ event Activated()
 	{
 		if(TabControl.RemovePage(PageToRemove, PlayerIndex))
 		{
-			if(OutputLinks[0].bDisabled!)
+			if(!OutputLinks[0].bDisabled)
 			{
 				OutputLinks[0].bHasImpulse = true;
 			}
 		}
 		else
 		{
-			if(OutputLinks[1].bDisabled!)
+			if(!OutputLinks[1].bDisabled)
 			{
 				OutputLinks[1].bHasImpulse = true;
 			}

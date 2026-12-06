@@ -47,7 +47,7 @@ simulated function OnToggle(SeqAct_Toggle Action)
 		{
 			if(Action.InputLinks[2].bHasImpulse)
 			{
-				DensityComponent.SetEnabled(DensityComponent.bEnabled!);
+				DensityComponent.SetEnabled(!DensityComponent.bEnabled);
 			}
 		}
 	}

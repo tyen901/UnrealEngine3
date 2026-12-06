@@ -30,7 +30,7 @@ simulated event ReplicatedEvent(name VarName)
 
 simulated function OnToggle(SeqAct_Toggle Action)
 {
-	if(bStatic!)
+	if(!bStatic)
 	{
 		if(Action.InputLinks[0].bHasImpulse)
 		{
@@ -46,7 +46,7 @@ simulated function OnToggle(SeqAct_Toggle Action)
 			{
 				if(Action.InputLinks[2].bHasImpulse)
 				{
-					LightComponent.SetEnabled(LightComponent.bEnabled!);
+					LightComponent.SetEnabled(!LightComponent.bEnabled);
 				}
 			}
 		}

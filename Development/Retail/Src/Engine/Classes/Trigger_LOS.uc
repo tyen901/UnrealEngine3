@@ -25,7 +25,7 @@ simulated event Tick(float DeltaTime)
 				if(Idx < losEvents.Length)
 				{
 					Evt = SeqEvent_LOS(losEvents[Idx]);
-					if((((cameraDist <= Evt.ScreenCenterDistance) && VSize(Player.Pawn.Location - Location) <= Evt.TriggerDistance) && (Normal(Location - cameraLoc) Dot Vector(cameraRot)) > 0.0000000) && Evt.bCheckForObstructions! || Player.LineOfSightTo(self, cameraLoc))
+					if(cameraDist <= Evt.ScreenCenterDistance && VSize(Player.Pawn.Location - Location) <= Evt.TriggerDistance && Normal(Location - cameraLoc) Dot Vector(cameraRot) > 0.0000000 && (!Evt.bCheckForObstructions || Player.LineOfSightTo(self, cameraLoc)))
 					{
 						losEvents[Idx].CheckActivate(self, Player.Pawn, false);
 					}

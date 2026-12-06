@@ -71,7 +71,7 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 				}
 			}
 		}
-		if(Pawn(Incoming).SetLocation(Location)!)
+		if(!Pawn(Incoming).SetLocation(Location))
 		{
 			return false;
 		}
@@ -93,7 +93,7 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 	}
 	else
 	{
-		if(Incoming.SetLocation(Location)!)
+		if(!Incoming.SetLocation(Location))
 		{
 			Enable('Touch');
 			return false;
@@ -139,11 +139,11 @@ simulated event bool Accept(Actor Incoming, Actor Source)
 
 event Touch(Actor Other, PrimitiveComponent OtherComp, Vector HitLocation, Vector HitNormal)
 {
-	if(bEnabled! || Other == none)
+	if(!bEnabled || Other == none)
 	{
 		return;
 	}
-	if((CanTeleport(Other)) && Other.PreTeleport(self)!)
+	if(CanTeleport(Other) && !Other.PreTeleport(self))
 	{
 		PendingTouch = Other.PendingTouch;
 		Other.PendingTouch = self;
