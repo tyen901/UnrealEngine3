@@ -1,7 +1,7 @@
 class SceneDataStore extends UIDataStore
 	native(UIPrivate)
 	implements(UIListElementProvider, UIListElementCellProvider)
-	notransient;
+	nontransient;
 
 var const transient UIScene OwnerScene;
 var UIDynamicFieldProvider SceneDataProvider;

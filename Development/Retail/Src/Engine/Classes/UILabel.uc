@@ -3,8 +3,6 @@ class UILabel extends UIObject
 	hidecategories(Object, UIRoot)
 	implements(UIDataStoreSubscriber,UIStringRenderer);
 
-var private native const noexport Pointer VfTable_IUIDataStoreSubscriber;
-var private native const noexport Pointer VfTable_IUIStringRenderer;
 var(Data) private UIDataStoreBinding DataSource;
 var(Data) noclear const export editinline UIComp_DrawString StringRenderComponent;
 var(Image) const export editinline UIComp_DrawImage LabelBackground;
@@ -35,7 +33,7 @@ final function SetArrayValue(array<string> ValueArray)
 
 function string GetValue()
 {
-	return StringRenderComponent.super(UILabel).GetValue();
+	return StringRenderComponent.GetValue();
 }
 
 final function IgnoreMarkup(bool bShouldIgnoreMarkup)

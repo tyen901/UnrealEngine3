@@ -2,7 +2,7 @@ class UIDynamicFieldProvider extends UIDataProvider
 	native(UIPrivate)
 	config(UI)
 	perobjectconfig
-	notransient;
+	nontransient;
 
 var const config array<UIProviderScriptFieldValue> PersistentDataFields;
 var const transient array<UIProviderScriptFieldValue> RuntimeDataFields;

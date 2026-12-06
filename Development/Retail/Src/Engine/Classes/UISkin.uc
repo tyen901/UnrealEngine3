@@ -1,6 +1,6 @@
 class UISkin extends UIDataStore
 	native(UserInterface)
-	notransient;
+	nontransient;
 
 struct UISoundCue
 {

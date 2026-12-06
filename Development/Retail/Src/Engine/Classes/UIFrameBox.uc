@@ -27,7 +27,7 @@ struct CornerSizes
 	var(CornerSizes) float CenterRightWidth;
 };
 
-var(Image) const editinline export noclear UIComp_DrawImage BackgroundImageComponent[FBI_MAX];
+var(Image) const editinline export noclear UIComp_DrawImage BackgroundImageComponent[9];
 var(Image) editinline CornerSizes BackgroundCornerSizes;
 
 final function SetBackgroundImage(EFrameBoxImage ImageToSet, Surface NewImage)
