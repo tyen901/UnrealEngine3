@@ -31,7 +31,7 @@ event PostInitialize()
 
 function SetValue(string NewValue)
 {
-	InputBox.super(ScriptConsoleEntry).SetValue("(> " $ NewValue);
+	InputBox.SetValue("(> " $ NewValue);
 }
 
 function OnCreateChild(UIObject CreatedWidget, UIScreenObject CreatorContainer)
