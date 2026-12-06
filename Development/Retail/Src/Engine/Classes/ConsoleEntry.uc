@@ -92,15 +92,11 @@ defaultproperties
 		DockTargets=(bLockHeightWhenDocked=true)
 	End Object
 
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-
 	InputBox=InputBoxTemplate
 	ConsolePromptBackground=ConsolePromptBackgroundTemplate
 	ConsolePromptLabel=ConsolePromptTemplate
 	LowerConsoleBorder=LowerConsoleBorderTemplate
 	UpperConsoleBorder=UpperConsoleBorderTemplate
-	EventProvider=WidgetEventComponent
 
 	WidgetTag=ConsoleEntry
 	PrimaryStyle=(DefaultStyleTag=ConsoleStyle)

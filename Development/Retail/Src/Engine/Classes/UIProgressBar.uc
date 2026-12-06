@@ -81,10 +81,6 @@ defaultproperties
 	End Object
 	OverlayImageComponent=ProgressBarOverlayImageTemplate
 
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
-
 	DataSource=(Subscriber=None,RequiredFieldType=DATATYPE_RangeProperty,MarkupString="",BindingIndex=-1,DataStoreName=None,DataStoreField=None,ResolvedDataStore=None)
 	ProgressBarValue=(CurrentValue=33.0,MinValue=0.0,MaxValue=100.0,NudgeValue=1.0,bIntRange=false)
 	PrimaryStyle=(DefaultStyleTag=DefaultSliderStyle,RequiredStyleClass=class'UIStyle_Image')

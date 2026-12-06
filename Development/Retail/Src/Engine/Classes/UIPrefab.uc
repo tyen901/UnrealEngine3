@@ -13,10 +13,3 @@ struct native ArchetypeInstancePair
 var const int PrefabVersion, InternalPrefabVersion;
 var const editoronly Texture2D PrefabPreview;
 var const transient int ModificationCounter;
-
-defaultproperties
-{
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
-}

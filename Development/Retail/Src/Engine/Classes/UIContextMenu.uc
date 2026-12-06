@@ -257,7 +257,4 @@ defaultproperties
 	Begin Object Class=UIComp_ContextMenuListPresenter Name=ContextMenuDataComponent
 	End Object
 	CellDataComponent=ContextMenuDataComponent
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
 }

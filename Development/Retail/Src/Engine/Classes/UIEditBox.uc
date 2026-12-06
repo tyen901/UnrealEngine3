@@ -90,10 +90,6 @@ function OnGetTextValue(UIAction_GetTextValue Action)
 
 defaultproperties
 {
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
-
 	Begin Object Class=UIComp_DrawStringEditbox Name=EditboxStringRenderer
 		StringCaret=(bDisplayCaret=true)
 		bIgnoreMarkup=true

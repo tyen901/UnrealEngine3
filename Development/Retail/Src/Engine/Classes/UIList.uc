@@ -345,7 +345,4 @@ defaultproperties
 	Begin Object Class=UIComp_ListPresenter Name=ListPresentationComponent
 	End Object
 	CellDataComponent=ListPresentationComponent
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
 }

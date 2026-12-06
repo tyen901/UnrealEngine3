@@ -134,7 +134,4 @@ defaultproperties
 	IncrementButton=IncrementButtonTemplate
 	Children(1)=IncrementButtonTemplate
 
-	Begin Object Class=UIComp_Event Name=WidgetEventComponent
-	End Object
-	EventProvider=WidgetEventComponent
 }
