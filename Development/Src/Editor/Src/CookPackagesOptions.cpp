@@ -145,6 +145,11 @@ void FCookPackagesOptions::ParseCommandLine(const FString& Params)
 {
 	appParseCommandLine(*Params, Tokens, Switches);
 
+#if SHIPPING_PC_GAME
+	bCookUserMod = TRUE;
+#else
+	bCookUserMod = HasSwitch(Switches, TEXT("INSTALLED"));
+#endif
 	bSkipCookingMaps = HasSwitch(Switches, TEXT("SKIPMAPS"));
 	bIniFilesOnly = HasSwitch(Switches, TEXT("INISONLY"));
 	bSkipSavingMaps = HasSwitch(Switches, TEXT("SKIPSAVINGMAPS"));

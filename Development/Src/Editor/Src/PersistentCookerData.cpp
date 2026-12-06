@@ -28,9 +28,9 @@ UPersistentCookerData* UPersistentCookerData::CreateInstance(const TCHAR* Filena
 	return Instance;
 }
 
-void UPersistentCookerData::SaveToDisk()
+UBOOL UPersistentCookerData::SaveToDisk()
 {
-	SavePackage(GetOutermost(), this, 0, *Filename);
+	return SavePackage(GetOutermost(), this, 0, *Filename);
 }
 
 void UPersistentCookerData::Serialize(FArchive& Ar)

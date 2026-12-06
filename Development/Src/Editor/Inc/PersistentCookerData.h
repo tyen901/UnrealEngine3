@@ -14,7 +14,7 @@ class UPersistentCookerData : public UObject
 	DECLARE_CLASS_INTRINSIC(UPersistentCookerData,UObject,0,Editor);
 
 	static UPersistentCookerData* CreateInstance(const TCHAR* Filename, UBOOL bCreateIfNotFoundOnDisk);
-	void SaveToDisk();
+	UBOOL SaveToDisk();
 	void Serialize(FArchive& Ar) override;
 
 	void SetBulkDataInfo(UObject* Object, const TCHAR* BulkDataName, const FCookedBulkDataInfo& Info);

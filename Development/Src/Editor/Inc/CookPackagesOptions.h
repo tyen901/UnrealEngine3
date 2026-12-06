@@ -27,6 +27,7 @@ struct FCookPackagesOptions
 	UBOOL SelectPlatform(const TCHAR* Params);
 	void ParseCommandLine(const FString& Params);
 	UBOOL GeneratesJobs() const;
+	const TArray<FString>& GetTokens() const { return Tokens; }
 	EInitialization PrepareOutput(const FString& Params);
 	UBOOL IsSelectedPackage(const FFilename& Filename) const;
 
@@ -53,7 +54,7 @@ struct FCookPackagesOptions
 	UBOOL bMergeJobs = FALSE;
 	UBOOL bCookMapsOnly = FALSE;
 	UBOOL bDumpBulkData = FALSE;
-	UBOOL bCookUserMod = TRUE;
+	UBOOL bCookUserMod = FALSE;
 	FString UserModName;
 	FString CookedOutputDirectory;
 	FString JobName;

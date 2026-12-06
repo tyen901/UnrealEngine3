@@ -38,6 +38,79 @@ void AppendLegacyStreamingPackages(TArray<FString>& Filenames, const FString& So
 }
 }
 
+void FCookPackageSelection::InitializeUserCook(const FCookPackagesOptions& Options,
+	const TCHAR* EngineConfigFilename, UGuidCache& GuidCache)
+{
+	bOnlyCookDependencies = TRUE;
+	TSet<FString> ExistingPackages;
+	for (FObjectIterator It; It; ++It)
+	{
+		if (ULinkerLoad* Linker = It->GetLinker())
+		{
+			ExistingPackages.Add(Linker->Filename);
+		}
+	}
+
+	TMap<FName, TArray<FName> > ForcedPackages;
+	GConfig->Parse1ToNSectionOfNames(TEXT("Engine.PackagesToForceCookPerMap"), TEXT("Map"),
+		TEXT("Package"), ForcedPackages, EngineConfigFilename);
+	for (INT Index = 0; Index < Options.GetTokens().Num(); ++Index)
+	{
+		FString Filename;
+		if (!GPackageFileCache->FindPackageFile(*Options.GetTokens()(Index), NULL, Filename))
+		{
+			continue;
+		}
+		UPackage* Package = LoadPackageForCooking(*Filename, Options, GuidCache);
+		if (!Package)
+		{
+			continue;
+		}
+		TArray<FString>& Selected = (Package->PackageFlags & PKG_ContainsMap) ? TokenMaps
+			: (Package->PackageFlags & PKG_ContainsScript) ? TokenScripts : TokenContent;
+		Selected.AddItem(Filename);
+		if (const TArray<FName>* Forced = ForcedPackages.Find(Package->GetFName()))
+		{
+			for (INT ForcedIndex = 0; ForcedIndex < Forced->Num(); ++ForcedIndex)
+			{
+				if (GPackageFileCache->FindPackageFile(*(*Forced)(ForcedIndex).ToString(), NULL, Filename))
+				{
+					LoadPackageForCooking(*Filename, Options, GuidCache);
+				}
+			}
+		}
+	}
+
+	TArray<FString> Streaming;
+	for (TObjectIterator<UWorld> It; It; ++It)
+	{
+		AWorldInfo* WorldInfo = It->GetWorldInfo();
+		for (INT Index = 0; Index < WorldInfo->StreamingLevels.Num(); ++Index)
+		{
+			const ULevelStreaming* Level = WorldInfo->StreamingLevels(Index);
+			FString Filename;
+			if (Level && GPackageFileCache->FindPackageFile(*Level->PackageName.ToString(), NULL, Filename))
+			{
+				Streaming.AddUniqueItem(Filename);
+			}
+		}
+	}
+	for (INT Index = 0; Index < Streaming.Num(); ++Index)
+	{
+		LoadPackageForCooking(*Streaming(Index), Options, GuidCache);
+	}
+
+	for (FObjectIterator It; It; ++It)
+	{
+		ULinkerLoad* Linker = It->GetLinker();
+		if (Linker && !ExistingPackages.Contains(Linker->Filename)
+			&& !(It->GetOutermost()->PackageFlags & PKG_Cooked) && !(Linker->Summary.PackageFlags & PKG_Cooked))
+		{
+			Dependencies.Set(Linker->Filename, 0);
+		}
+	}
+}
+
 void FCookPackageSelection::InitializeStandardCook(const FCookPackagesOptions& Options,
 	const TArray<FString>& Tokens, const TCHAR* PlatformEngineConfigFilename)
 {

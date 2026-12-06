@@ -251,7 +251,7 @@ void GetMultiplayerSoundObjects(const TArray<FString>& CueNames, TArray<FString>
 }
 
 FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookPackageSelection& Selection,
-	const TArray<FString>& StandardCookTokens, const TCHAR* PlatformEngineConfigFilename,
+	const TCHAR* PlatformEngineConfigFilename,
 	UPersistentCookerData& CookerData)
 	: StartupPackage(NULL)
 	, StartupReferencer(NULL)
@@ -268,10 +268,6 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 		}
 	}
 
-	if (!Options.bCookUserMod)
-	{
-		Selection.InitializeStandardCook(Options, StandardCookTokens, PlatformEngineConfigFilename);
-	}
 	GConfig->GetBool(TEXT("TextureStreaming"), TEXT("UseTextureFileCache"),
 		bUseTextureFileCache, PlatformEngineConfigFilename);
 	if (Options.bIniFilesOnly || Options.bMergeJobs)
@@ -315,10 +311,21 @@ FCookPackagesMain::FCookPackagesMain(const FCookPackagesOptions& Options, FCookP
 	FirstPackageToProcess = Options.bSkipNotRequiredPackages ? Plan.FirstRequiredPackage : 0;
 }
 
-UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+FCookPackagesMain::~FCookPackagesMain()
+{
+	if (StartupReferencer)
+	{
+		StartupReferencer->RemoveFromRoot();
+	}
+	if (StartupPackage)
+	{
+		StartupPackage->RemoveFromRoot();
+	}
+}
+
+UBOOL FCookPackagesMain::CookPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 	FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache)
 {
-	check(!Options.bCookUserMod);
 	for (INT PackageIndex = FirstPackageToProcess; PackageIndex < Plan.Packages.Num();)
 	{
 		CollectCookerGarbage();
@@ -330,7 +337,7 @@ UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Option
 		}
 
 		FOpenCookPackage Work;
-		switch (OpenNextStandardPackage(Options, GuidCache, Assets, PackageIndex, Work))
+		switch (OpenNextPackage(Options, GuidCache, Assets, PackageIndex, Work))
 		{
 		case ECookPackageOpen::Cook:
 			TagPackageExports(Work);
@@ -350,7 +357,7 @@ UBOOL FCookPackagesMain::CookStandardPackages(const FCookPackagesOptions& Option
 	return TRUE;
 }
 
-ECookPackageOpen FCookPackagesMain::OpenNextStandardPackage(const FCookPackagesOptions& Options,
+ECookPackageOpen FCookPackagesMain::OpenNextPackage(const FCookPackagesOptions& Options,
 	UGuidCache& GuidCache, FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result)
 {
 	const INT FirstIndex = PackageIndex;
@@ -742,7 +749,10 @@ ECookPackageWrite FCookPackagesMain::WritePreparedPackage(const FCookPackagesOpt
 	}
 
 	CookerData.GatherCookedBulkDataInfos(&Package);
-	CookerData.SaveToDisk();
+	if (Result == ECookPackageWrite::Failed || !CookerData.SaveToDisk())
+	{
+		return ECookPackageWrite::Failed;
+	}
 	TextureCache.Flush();
 	if (Work.bSeekFree)
 	{
