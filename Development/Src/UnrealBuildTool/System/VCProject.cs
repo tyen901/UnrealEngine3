@@ -21,25 +21,25 @@ namespace UnrealBuildTool
 		[DataContract]
 		internal sealed class SourceItem
 		{
-			[DataMember(IsRequired = true)] public string FullPath;
-			[DataMember] public string ExcludedFromBuild;
-			[DataMember] public string FloatingPointModel;
+			[DataMember(IsRequired = true)] public string FullPath { get; set; }
+			[DataMember] public string ExcludedFromBuild { get; set; }
+			[DataMember] public string FloatingPointModel { get; set; }
 			public bool Included { get { return !String.Equals(ExcludedFromBuild, "true", StringComparison.OrdinalIgnoreCase); } }
 		}
 
 		[DataContract]
 		internal sealed class Inventory
 		{
-			[DataMember] public SourceItem[] ClCompile;
-			[DataMember] public SourceItem[] ResourceCompile;
-			[DataMember] public SourceItem[] ProjectReference;
+			[DataMember] public SourceItem[] ClCompile { get; set; }
+			[DataMember] public SourceItem[] ResourceCompile { get; set; }
+			[DataMember] public SourceItem[] ProjectReference { get; set; }
 			public IEnumerable<SourceItem> Sources { get { return (ClCompile ?? new SourceItem[0]).Concat(ResourceCompile ?? new SourceItem[0]).Where(i => i.Included); } }
 		}
 
 		[DataContract]
 		sealed class Evaluation
 		{
-			[DataMember(IsRequired = true)] public Inventory Items;
+			[DataMember(IsRequired = true)] public Inventory Items { get; set; }
 		}
 
 		static Inventory Evaluate(string project, string configuration)

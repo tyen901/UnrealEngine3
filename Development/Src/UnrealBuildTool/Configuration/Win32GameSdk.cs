@@ -10,18 +10,18 @@ namespace UnrealBuildTool
 	[DataContract]
 	class EngineRuntimeSdk
 	{
-		[DataMember(IsRequired = true)] public string configuration;
-		[DataMember(IsRequired = true)] public string compiler;
-		[DataMember(IsRequired = true)] public string linker;
-		[DataMember(IsRequired = true)] public string[] compileOptions;
-		[DataMember(IsRequired = true)] public string[] linkOptions;
-		[DataMember(IsRequired = true)] public string[] includes;
-		[DataMember(IsRequired = true)] public string[] definitions;
-		[DataMember(IsRequired = true)] public string[] linkInputs;
-		[DataMember] public string[] systemIncludes;
-		[DataMember] public string[] wholeArchiveInputs;
-		[DataMember] public string[] generatedInputs;
-		[DataMember(IsRequired = true)] public string[] runtimeDlls;
+		[DataMember(IsRequired = true)] public string configuration { get; set; }
+		[DataMember(IsRequired = true)] public string compiler { get; set; }
+		[DataMember(IsRequired = true)] public string linker { get; set; }
+		[DataMember(IsRequired = true)] public string[] compileOptions { get; set; }
+		[DataMember(IsRequired = true)] public string[] linkOptions { get; set; }
+		[DataMember(IsRequired = true)] public string[] includes { get; set; }
+		[DataMember(IsRequired = true)] public string[] definitions { get; set; }
+		[DataMember(IsRequired = true)] public string[] linkInputs { get; set; }
+		[DataMember] public string[] systemIncludes { get; set; }
+		[DataMember] public string[] wholeArchiveInputs { get; set; }
+		[DataMember] public string[] generatedInputs { get; set; }
+		[DataMember(IsRequired = true)] public string[] runtimeDlls { get; set; }
 
 		public static EngineRuntimeSdk Read(string manifest, UnrealTargetConfiguration configuration)
 		{

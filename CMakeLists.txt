@@ -197,7 +197,9 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
 endif()
 if(WIN32)
     target_sources(UE3NativeCore PRIVATE "${ue3_core}/Src/WindowsNameText.cpp")
-    target_include_directories(UE3NativeCore PUBLIC ${runtime}/Platform/Windows)
+    target_include_directories(UE3NativeCore
+        PUBLIC "${runtime}/Platform/Windows"
+        PRIVATE "${runtime}")
 endif()
 if(MSVC)
     set_source_files_properties(${math}/Interpolation.cpp ${math}/Transform.cpp PROPERTIES COMPILE_OPTIONS /fp:strict)
