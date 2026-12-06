@@ -955,8 +955,9 @@ void FUntypedBulkData::SerializeBulkData( FArchive& Ar, void* Data )
 				// Serialize data with passed in archive and compress.
 				Ar.SerializeCompressed( SerializedData.GetData(), SerializedData.Num(), GetDecompressionFlags());
 				
-				// Initialize memory reader with uncompressed data array and propagate forced byte swapping
 				FMemoryReader MemoryReader( SerializedData, TRUE );
+				MemoryReader.SetVer( Ar.Ver() );
+				MemoryReader.SetLicenseeVer( Ar.LicenseeVer() );
 				MemoryReader.SetByteSwapping( Ar.ForceByteSwapping() );
 
 				// Serialize each element individually via memory reader.				
@@ -968,8 +969,9 @@ void FUntypedBulkData::SerializeBulkData( FArchive& Ar, void* Data )
 			// Saving, data is uncompressed in memory and needs to be compressed.
 			else if( Ar.IsSaving() )
 			{			
-				// Initialize memory writer with blank data array and propagate forced byte swapping
 				FMemoryWriter MemoryWriter( SerializedData, TRUE );
+				MemoryWriter.SetVer( Ar.Ver() );
+				MemoryWriter.SetLicenseeVer( Ar.LicenseeVer() );
 				MemoryWriter.SetByteSwapping( Ar.ForceByteSwapping() );
 
 				// Serialize each element individually via memory writer.				

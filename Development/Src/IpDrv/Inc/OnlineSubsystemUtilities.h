@@ -1104,31 +1104,32 @@ public:
 		{
 			TempBuffer << ProfileSettings(Index);
 		}
-		// Store the uncompressed size
-		DWORD UncompressedSize = TempBuffer.GetByteCount();
-		// Reserve space for the hash in the final buffer
+		const DWORD UncompressedSize = TempBuffer.GetByteCount();
+		const DWORD PayloadOffset = FinalBuffer.GetByteCount() + (bUseDigitalSignature ? HashLength : 0) + sizeof(UncompressedSize);
+		if (PayloadOffset >= FinalBuffer.GetBufferSize())
+		{
+			return FALSE;
+		}
+
+		INT CompressedSize = FinalBuffer.GetBufferSize() - PayloadOffset;
+		if (!appCompressMemory(GetCompressionMethod(),
+			FinalBuffer.GetRawBuffer(PayloadOffset), CompressedSize,
+			TempBuffer.GetRawBuffer(0), UncompressedSize))
+		{
+			return FALSE;
+		}
+
 		if (bUseDigitalSignature)
 		{
 			FinalBuffer.SkipAheadBy(HashLength);
 		}
-		// Write the uncompressed size
 		FinalBuffer << UncompressedSize;
-		INT CompressedSize = FinalBuffer.GetBufferSize() - FinalBuffer.GetByteCount();
-		check(TempBuffer.GetByteCount() <= MaxUncompressedProfileSize);
-		// Compress the resulting data
-		UBOOL bSuccess = appCompressMemory(GetCompressionMethod(),
-			FinalBuffer.GetRawBuffer(FinalBuffer.GetByteCount()),
-			CompressedSize,
-			TempBuffer.GetRawBuffer(0),
-			TempBuffer.GetByteCount());
-		// Move to the end of the compressed data
 		FinalBuffer.SkipAheadBy(CompressedSize);
-		if (bSuccess && bUseDigitalSignature)
+		if (bUseDigitalSignature)
 		{
-			// Sign the buffer
 			HashBuffer();
 		}
-		return bSuccess;
+		return TRUE;
 	}
 
 	/**
