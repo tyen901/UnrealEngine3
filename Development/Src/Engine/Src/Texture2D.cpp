@@ -106,6 +106,14 @@ public:
 
 DECLARE_MEMORY_STAT2(TEXT("Packed Mip-Tail Savings"),STAT_TexturePool_PackMipTailSavings,STATGROUP_TexturePool,MCR_TexturePool1,FALSE);
 
+DECLARE_CYCLE_STAT(TEXT("Rendering Thread Update Time"),STAT_RenderingThreadUpdateTime,STATGROUP_StreamingDetails);
+DECLARE_CYCLE_STAT(TEXT("Rendering Thread Finalize Time"),STAT_RenderingThreadFinalizeTime,STATGROUP_StreamingDetails);
+
+DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Growing Reallocations"),STAT_GrowingReallocations,STATGROUP_StreamingDetails);
+DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Shrinking Reallocations"),STAT_ShrinkingReallocations,STATGROUP_StreamingDetails);
+DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Full Reallocations"),STAT_FullReallocations,STATGROUP_StreamingDetails);
+DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Failed Reallocations"),STAT_FailedReallocations,STATGROUP_StreamingDetails);
+
 DECLARE_STATS_GROUP( TEXT("TextureGroup"), STATGROUP_TextureGroup );
 
 #define TEXGROUPSTAT(g) DECLARE_MEMORY_STAT2(TEXT(#g),STAT_##g,STATGROUP_TextureGroup,MCR_TexturePool1,FALSE);

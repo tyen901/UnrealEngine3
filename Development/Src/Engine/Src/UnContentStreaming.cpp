@@ -73,9 +73,6 @@ DECLARE_DWORD_ACCUMULATOR_STAT_FAST(TEXT("Num Wanting Textures"),STAT_NumWanting
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Streaming Textures"),STAT_StreamingTextures,STATGROUP_Streaming);
 DECLARE_FLOAT_ACCUMULATOR_STAT(TEXT("Streaming Fudge Factor"),STAT_StreamingFudgeFactor,STATGROUP_Streaming);
 
-DECLARE_CYCLE_STAT(TEXT("Rendering Thread Update Time"),STAT_RenderingThreadUpdateTime,STATGROUP_StreamingDetails);
-DECLARE_CYCLE_STAT(TEXT("Rendering Thread Finalize Time"),STAT_RenderingThreadFinalizeTime,STATGROUP_StreamingDetails);
-
 DECLARE_MEMORY_STAT2(TEXT("Static Textures In Memory"),STAT_TotalStaticTextureHeuristicSize,STATGROUP_StreamingDetails,MCR_TexturePool1,FALSE);
 DECLARE_MEMORY_STAT2(TEXT("Dynamic Textures In Memory"),STAT_TotalDynamicHeuristicSize,STATGROUP_StreamingDetails,MCR_TexturePool1,FALSE);
 DECLARE_MEMORY_STAT2(TEXT("LastRenderTime Textures In Memory"),STAT_TotalLastRenderHeuristicSize,STATGROUP_StreamingDetails,MCR_TexturePool1,FALSE);
@@ -94,10 +91,6 @@ DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Requests In Update Phase"),STAT_RequestsInU
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Requests in Finalize Phase"),STAT_RequestsInFinalizePhase,STATGROUP_StreamingDetails);
 DECLARE_FLOAT_ACCUMULATOR_STAT(TEXT("Streaming Latency, Average (sec)"),STAT_StreamingLatency,STATGROUP_StreamingDetails);
 DECLARE_FLOAT_ACCUMULATOR_STAT(TEXT("Streaming Bandwidth, Average (MB/s)"),STAT_StreamingBandwidth,STATGROUP_StreamingDetails);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Growing Reallocations"),STAT_GrowingReallocations,STATGROUP_StreamingDetails);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Shrinking Reallocations"),STAT_ShrinkingReallocations,STATGROUP_StreamingDetails);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Full Reallocations"),STAT_FullReallocations,STATGROUP_StreamingDetails);
-DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Failed Reallocations"),STAT_FailedReallocations,STATGROUP_StreamingDetails);
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Panic Defragmentations"),STAT_PanicDefragmentations,STATGROUP_StreamingDetails);
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Num Texture Instances"),STAT_NumStreamingTextureInstances,STATGROUP_StreamingDetails);
 DECLARE_DWORD_ACCUMULATOR_STAT(TEXT("Num Lightmap Instances"),STAT_NumStreamingLightmapInstances,STATGROUP_StreamingDetails);
