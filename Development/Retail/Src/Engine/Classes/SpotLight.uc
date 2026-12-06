@@ -5,10 +5,17 @@ class SpotLight extends Light
 
 defaultproperties
 {
+	begin object name="DrawLightRadius0" class=Engine.DrawLightRadiusComponent
+	end object
+	begin object name="DrawInnerCone0" class=Engine.DrawLightConeComponent
+	end object
+	begin object name="DrawOuterCone0" class=Engine.DrawLightConeComponent
+		ConeColor=(R=200,G=255,B=255,A=255)
+	end object
 	begin object name="SpotLightComponent0" class=Engine.SpotLightComponent
-		PreviewInnerCone=DrawLightConeComponent'Engine.Default__SpotLight.DrawInnerCone0'
-		PreviewOuterCone=DrawLightConeComponent'Engine.Default__SpotLight.DrawOuterCone0'
-		PreviewLightRadius=DrawLightRadiusComponent'Engine.Default__SpotLight.DrawLightRadius0'
+		PreviewInnerCone=DrawInnerCone0
+		PreviewOuterCone=DrawOuterCone0
+		PreviewLightRadius=DrawLightRadius0
 		CastDynamicShadows=false
 		UseDirectLightMap=true
 		LightingChannels=(Dynamic=false)
@@ -19,15 +26,8 @@ defaultproperties
 		Sprite=Texture2D'EngineResources.LightIcons.Light_Spot_Stationary_Statics'
 	end object
 	Components(0)=Sprite
-	begin object name="DrawLightRadius0" class=Engine.DrawLightRadiusComponent
-	end object
 	Components(1)=DrawLightRadius0
-	begin object name="DrawInnerCone0" class=Engine.DrawLightConeComponent
-	end object
 	Components(2)=DrawInnerCone0
-	begin object name="DrawOuterCone0" class=Engine.DrawLightConeComponent
-		ConeColor=(R=200,G=255,B=255,A=255)
-	end object
 	Components(3)=DrawOuterCone0
 	Components(4)=SpotLightComponent0
 	begin object name="ArrowComponent0" class=Engine.ArrowComponent

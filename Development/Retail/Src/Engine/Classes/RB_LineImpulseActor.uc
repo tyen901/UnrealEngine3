@@ -74,7 +74,7 @@ defaultproperties
 	Components.Add(ArrowComponent0)
 
 	Begin Object Class=SpriteComponent Name=Sprite
-		Sprite=Texture2D'EditorResources.S_LineImpulse'
+		Sprite=Texture2D'EngineResources.S_LineImpulse'
 		HiddenGame=True
 		AlwaysLoadOnClient=False
 		AlwaysLoadOnServer=False

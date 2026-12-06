@@ -59,7 +59,7 @@ defaultproperties
 	Components.Add(ImpulseComponent0)
 
 	Begin Object Class=SpriteComponent Name=Sprite
-		Sprite=Texture2D'EditorResources.S_RadImpulse'
+		Sprite=Texture2D'EngineResources.S_RadImpulse'
 		HiddenGame=True
 		AlwaysLoadOnClient=False
 		AlwaysLoadOnServer=False

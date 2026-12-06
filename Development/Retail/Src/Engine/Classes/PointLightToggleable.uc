@@ -5,8 +5,10 @@ class PointLightToggleable extends PointLight
 
 defaultproperties
 {
+	begin object name="DrawLightRadius0"
+	end object
 	begin object name="PointLightComponent0"
-		PreviewLightRadius=DrawLightRadiusComponent'Engine.Default__PointLightToggleable.DrawLightRadius0'
+		PreviewLightRadius=DrawLightRadius0
 		UseDirectLightMap=false
 	end object
 	LightComponent=PointLightComponent0
@@ -16,8 +18,6 @@ defaultproperties
 		Sprite=Texture2D'EngineResources.LightIcons.Light_Point_Toggleable_Statics'
 	end object
 	Components(0)=Sprite
-	begin object name="DrawLightRadius0"
-	end object
 	Components(1)=DrawLightRadius0
 	Components(2)=PointLightComponent0
 	TickGroup=TG_DuringAsyncWork

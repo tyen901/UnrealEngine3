@@ -51,7 +51,7 @@ defaultproperties
 	Components.Add(ArrowComponent0)
 
 	Begin Object Class=SpriteComponent Name=Sprite
-		Sprite=Texture2D'EditorResources.S_Thruster'
+		Sprite=Texture2D'EngineResources.S_Thruster'
 		HiddenGame=True
 		AlwaysLoadOnClient=False
 		AlwaysLoadOnServer=False

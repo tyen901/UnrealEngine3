@@ -5,8 +5,10 @@ class PointLightMovable extends PointLight
 
 defaultproperties
 {
+	begin object name="DrawLightRadius0"
+	end object
 	begin object name="PointLightComponent0"
-		PreviewLightRadius=DrawLightRadiusComponent'Engine.Default__PointLightMovable.DrawLightRadius0'
+		PreviewLightRadius=DrawLightRadius0
 		CastDynamicShadows=true
 		UseDirectLightMap=false
 		LightingChannels=(Dynamic=true)
@@ -20,8 +22,6 @@ defaultproperties
 		Sprite=Texture2D'EngineResources.LightIcons.Light_Point_Moveable_DynamicsAndStatics'
 	end object
 	Components(0)=Sprite
-	begin object name="DrawLightRadius0"
-	end object
 	Components(1)=DrawLightRadius0
 	Components(2)=PointLightComponent0
 	TickGroup=TG_DuringAsyncWork
