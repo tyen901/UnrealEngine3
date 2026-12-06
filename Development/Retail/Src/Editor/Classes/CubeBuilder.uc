@@ -69,7 +69,7 @@ event bool Build()
 	{
 		return BadParameters();
 	}
-	if(Hollow && ((Z <= WallThickness) || Y <= WallThickness) || X <= WallThickness)
+	if(Hollow && (Z <= WallThickness || Y <= WallThickness || X <= WallThickness))
 	{
 		return BadParameters();
 	}

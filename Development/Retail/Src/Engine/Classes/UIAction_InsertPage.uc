@@ -14,7 +14,7 @@ event Activated()
 	local SeqVar_Object ObjVar;
 
 	super(SequenceOp).Activated();
-	if((TabControl != none) && (TabPageClass != none) || PageToInsert != none)
+	if(TabControl != none && (TabPageClass != none || PageToInsert != none))
 	{
 		NewPage = PageToInsert;
 		if(NewPage == none)

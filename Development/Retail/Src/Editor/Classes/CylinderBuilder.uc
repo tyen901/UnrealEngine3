@@ -56,7 +56,7 @@ event bool Build()
 	{
 		return BadParameters();
 	}
-	if(Hollow && (InnerRadius <= float(0)) || InnerRadius >= OuterRadius)
+	if(Hollow && (InnerRadius <= float(0) || InnerRadius >= OuterRadius))
 	{
 		return BadParameters();
 	}
