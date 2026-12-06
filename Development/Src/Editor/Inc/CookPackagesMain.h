@@ -59,11 +59,11 @@ struct FCookPackagesMain
 		const TArray<FString>& StandardCookTokens, const TCHAR* PlatformEngineConfigFilename,
 		UPersistentCookerData& CookerData);
 
-	UBOOL CookStandardPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+	UBOOL CookPackages(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 		FCookPackageAssets& Assets, UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache);
 
 private:
-	ECookPackageOpen OpenNextStandardPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
+	ECookPackageOpen OpenNextPackage(const FCookPackagesOptions& Options, UGuidCache& GuidCache,
 		FCookPackageAssets& Assets, INT& PackageIndex, FOpenCookPackage& Result);
 	UBOOL CookMultiplayerSounds(const FCookPackagesOptions& Options, FCookPackageAssets& Assets,
 		UPersistentCookerData& CookerData, FCookerTextureFileCache& TextureCache) const;

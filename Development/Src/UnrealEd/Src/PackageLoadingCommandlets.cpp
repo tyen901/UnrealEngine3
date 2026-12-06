@@ -36,6 +36,33 @@ static_assert(sizeof(UMergePackagesCommandlet) == 0x7c);
 
 namespace
 {
+void RecordScriptContract(UPackage* Package)
+{
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		UClass* Class = *It;
+		if (Class->GetOutermost() != Package) continue;
+		const UObject* Default = Class->GetDefaultObject();
+		debugf(TEXT("RetailContract class %s = %s"), *Class->GetPathName(), Class->GetSuperClass() ? *Class->GetSuperClass()->GetPathName() : TEXT("None"));
+		for (TFieldIterator<UProperty> Property(Class, FALSE); Property; ++Property)
+		{
+			if (Property->PropertyFlags & (CPF_Transient | CPF_Config | CPF_Localized | CPF_EditorOnly)) continue;
+			for (INT I = 0; I < Property->ArrayDim; ++I)
+			{
+				FString Value;
+				Property->ExportText(I, Value, reinterpret_cast<const BYTE*>(Default), NULL,
+					const_cast<UObject*>(Default), PPF_None);
+				Value = Value.Replace(TEXT("\\"), TEXT("\\\\"))
+					.Replace(TEXT("\r"), TEXT("\\r")).Replace(TEXT("\n"), TEXT("\\n"));
+				debugf(TEXT("RetailContract default %s[%d] = %s"), *Property->GetPathName(), I, *Value);
+			}
+		}
+	}
+	for (TObjectIterator<UFunction> Function; Function; ++Function)
+		if (Function->GetOutermost() == Package && (Function->FunctionFlags & FUNC_Native))
+			debugf(TEXT("RetailContract native %s = %d"), *Function->GetPathName(), Function->iNative);
+}
+
 void FindPackageFiles(const FFilename& Wildcard, TArray<FString>& Filenames)
 {
 	TArray<FString> Found;
@@ -181,7 +208,23 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 				ResetLoaders(Package);
 			}
 		}
-		if (!LoadPackage(NULL, *Filename, LOAD_None))
+		if (UPackage* Loaded = LoadPackage(NULL, *Filename, LOAD_None))
+		{
+			if (ParseParam(*Params, TEXT("VERIFYSOURCE")))
+			{
+				ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Loaded);
+				const FString Expected = appCollapseRelativeDirectories(appConvertRelativePathToFull(Filename));
+				const FString Actual = Linker ? appCollapseRelativeDirectories(appConvertRelativePathToFull(Linker->Filename)) : FString();
+				if (!Linker || appStricmp(*Expected, *Actual) != 0)
+					warnf(NAME_Error, TEXT("Package source mismatch: expected %s, loaded %s"), *Expected, *Actual);
+				else
+					debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Actual);
+			}
+			else
+				debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Filename);
+			if (ParseParam(*Params, TEXT("SCRIPTCONTRACT"))) RecordScriptContract(Loaded);
+		}
+		else
 		{
 			warnf(NAME_Error, TEXT("Error loading %s!"), *Filename);
 		}

@@ -155,6 +155,14 @@ void FCookPackagesOptions::ParseCommandLine(const FString& Params)
 	bMergeJobs = HasSwitch(Switches, TEXT("MERGEJOBS"));
 	bCookMapsOnly = HasSwitch(Switches, TEXT("MAPSONLY"));
 	bDumpBulkData = HasSwitch(Switches, TEXT("DUMPBULK"));
+	// Shipping PC cooks installed add-ons. A developer build publishes the title
+	// unless an installed/mod cook was requested (UnContentCookers).
+#if SHIPPING_PC_GAME && !DEDICATED_SERVER
+	bCookUserMod = TRUE;
+#else
+	bCookUserMod = HasSwitch(Switches, TEXT("INSTALLED")) || Parse(*Params, TEXT("DLCName="), UserModName);
+#endif
+
 
 	if (bCookUserMod && Platform == PLATFORM_PS3 && !Parse(*Params, TEXT("UserModName="), UserModName))
 	{

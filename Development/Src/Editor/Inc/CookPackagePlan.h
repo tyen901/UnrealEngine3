@@ -7,14 +7,17 @@
 #include "Core.h"
 
 class UPersistentCookerData;
+class UGuidCache;
 
 namespace UE3::RetailEditor
 {
 struct FCookPackagesOptions;
+
 struct FCookPackageInputs;
 
 struct FCookPackageSelection
 {
+	UBOOL InitializeUserCook(const FCookPackagesOptions& Options, UGuidCache& GuidCache);
 	void InitializeStandardCook(const FCookPackagesOptions& Options,
 		const TArray<FString>& Tokens, const TCHAR* PlatformEngineConfigFilename);
 

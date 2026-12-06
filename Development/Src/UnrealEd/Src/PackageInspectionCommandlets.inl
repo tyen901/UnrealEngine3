@@ -232,8 +232,18 @@ INT UTestWordWrapCommandlet::Main(const FString& Params)
 	ParseToken(Parms, WrapWidthString, FALSE);
 	WrapWidth = appAtoi(*WrapWidthString);
 
-	// advance past the space between the width and the test string
-	Parms++;
+	FString InputFilename, InputText;
+	if (Parse(*Params, TEXT("WRAPFILE="), InputFilename))
+	{
+		if (!appLoadFileToString(InputText, *InputFilename))
+		{
+			warnf(NAME_Error, TEXT("Unable to open word-wrap input: %s"), *InputFilename);
+			return 1;
+		}
+		Parms = *InputText;
+	}
+	else if (*Parms)
+		++Parms;
 	warnf(TEXT("WrapWidth: %i  WrapText: '%s'"), WrapWidth, Parms);
 	UFont* DrawFont = GEngine->GetTinyFont();
 

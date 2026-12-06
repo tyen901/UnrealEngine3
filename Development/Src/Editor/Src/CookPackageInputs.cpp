@@ -4,6 +4,7 @@
 
 #include "EnginePrivate.h"
 #include "StartupPackages.h"
+#include "ScopedPointer.h"
 #include "../Inc/CookPackageInputs.h"
 #include "../Inc/CookPackagesOptions.h"
 #include "../Inc/PersistentCookerData.h"
@@ -38,11 +39,18 @@ FFilename GetCookedPackageFilename(const FCookPackagesOptions& Options, const FF
 		return Options.CookedOutputDirectory + SourceFilename.GetBaseFilename() + TEXT(".xxx");
 	}
 
-	const FString EngineDirectory(TEXT("..\\Engine\\"));
-	const FString Root = SourceFilename.StartsWith(EngineDirectory) ? EngineDirectory : appGameDir();
-	const FString Relative = SourceFilename.Right(SourceFilename.Len() - Root.Len());
-	const INT TopLevelSeparator = Relative.InStr(TEXT("\\"));
-	return Options.CookedOutputDirectory + Relative.Right(Relative.Len() - TopLevelSeparator);
+	const FString Full = appCollapseRelativeDirectories(appConvertRelativePathToFull(SourceFilename)).Replace(TEXT("/"), TEXT("\\"));
+	for (const FString& Directory : { FString(TEXT("..\\Engine")), appGameDir() })
+	{
+		FString Root = appCollapseRelativeDirectories(appConvertRelativePathToFull(Directory)).Replace(TEXT("/"), TEXT("\\"));
+		if (!Root.EndsWith(TEXT("\\"))) Root += TEXT("\\");
+		if (Full.Left(Root.Len()) != Root) continue;
+		const FString Relative = Full.Mid(Root.Len());
+		const INT Separator = Relative.InStr(TEXT("\\"));
+		if (Separator != INDEX_NONE)
+			return Options.CookedOutputDirectory * Relative.Mid(Separator + 1);
+	}
+	return Options.CookedOutputDirectory * SourceFilename.GetCleanFilename();
 }
 }
 
@@ -79,7 +87,16 @@ FCookPackageInputs::FCookPackageInputs(const FCookPackagesOptions& Options, cons
 		TEXT("SeekFreePackage"), PlatformEngineConfigFilename);
 	GetConfiguredCookPackages(NeverCompress, TEXT("Engine.PackagesToNeverCompress"),
 		TEXT("Package"), PlatformEngineConfigFilename);
-	SourceFiles = GPackageFileCache->GetPackageFileList();
+	const TArray<FString> Candidates = GPackageFileCache->GetPackageFileList();
+	for (INT Index = 0; Index < Candidates.Num(); ++Index)
+	{
+		TScopedPointer<FArchive> Input(GFileManager->CreateFileReader(*Candidates(Index)));
+		if (!Input) continue;
+		FPackageFileSummary Summary;
+		*Input << Summary;
+		if (!Input->IsError() && !(Summary.PackageFlags & PKG_Cooked))
+			SourceFiles.AddItem(Candidates(Index));
+	}
 }
 
 FCookPackageFiles::FCookPackageFiles(const FCookPackagesOptions& Options, const FFilename& InSourceFilename)
