@@ -11,34 +11,6 @@ defaultproperties
 	End Object
 
 	Begin Object Class=SoundNodeAmbientNonLoop Name=SoundNodeAmbientNonLoop0
-		Begin Object Name=DistributionDelayTime
-		End Object
-
-		Begin Object Name=DistributionLPFMaxRadius
-		End Object
-
-		Begin Object Name=DistributionLPFMinRadius
-		End Object
-
-		Begin Object Name=DistributionMaxRadius
-		End Object
-
-		Begin Object Name=DistributionMinRadius
-		End Object
-
-		Begin Object Name=DistributionPitch
-		End Object
-
-		Begin Object Name=DistributionVolume
-		End Object
-
-		DelayTime=(Distribution=DistributionDelayTime)
-		MinRadius=(Distribution=DistributionMinRadius)
-		MaxRadius=(Distribution=DistributionMaxRadius)
-		LPFMinRadius=(Distribution=DistributionLPFMinRadius)
-		LPFMaxRadius=(Distribution=DistributionLPFMaxRadius)
-		VolumeModulation=(Distribution=DistributionVolume)
-		PitchModulation=(Distribution=DistributionPitch)
 	End Object
 
 	Begin Object Name=Sprite

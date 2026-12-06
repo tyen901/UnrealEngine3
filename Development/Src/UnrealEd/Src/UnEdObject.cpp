@@ -788,6 +788,11 @@ static const TCHAR* ImportProperties(
 					ContextSupplier ? ContextSupplier->CurrentLine : 0,
 					&InstanceGraph
 					);
+				if ( SourceText == NULL )
+				{
+					return NULL;
+				}
+
 
 				ComponentNameToInstanceMap.Set(TemplateName,ComponentTemplate);
 				if ( GIsUCCMake == TRUE )
@@ -952,6 +957,11 @@ static const TCHAR* ImportProperties(
 					ContextSupplier ? ContextSupplier->CurrentLine : 0,
 					&InstanceGraph
 					);
+				if ( SourceText == NULL )
+				{
+					return NULL;
+				}
+
 
 				UComponent* ComponentSubobject = Cast<UComponent>(TemplateObject);
 				if( ComponentSubobject != NULL )

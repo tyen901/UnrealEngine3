@@ -8,7 +8,7 @@ defaultproperties
 	end object
 	LightEnvironment=MyLightEnvironment
 	begin object name="KAssetSkelMeshComponent"
-		LightEnvironment=DynamicLightEnvironmentComponent'Engine.Default__KAssetSpawnable.MyLightEnvironment'
+		LightEnvironment=MyLightEnvironment
 	end object
 	SkeletalMeshComponent=KAssetSkelMeshComponent
 	bNoDelete=false
