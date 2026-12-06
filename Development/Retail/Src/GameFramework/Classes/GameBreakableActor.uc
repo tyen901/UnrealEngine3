@@ -121,7 +121,7 @@ function BreakStepApart(int BrokenStep)
 	local int I;
 	local Vector SpawnLocation;
 
-	if((int(WorldInfo.NetMode) != int(NM_DedicatedServer)) && BreakableSteps[BrokenStep].ParticleEmitters.Length > 0)
+	if(WorldInfo.NetMode != NM_DedicatedServer && BreakableSteps[BrokenStep].ParticleEmitters.Length > 0)
 	{
 		I = 0;
 		while(I < BreakableSteps[BrokenStep].ParticleEmitters.Length)
@@ -159,7 +159,7 @@ function BreakLastApart(Controller EventInstigator)
 	local int I;
 	local Vector SpawnLocation;
 
-	if((int(WorldInfo.NetMode) != int(NM_DedicatedServer)) && BreakableSteps[CurrentBreakableStep].ParticleEmitters.Length > 0)
+	if(WorldInfo.NetMode != NM_DedicatedServer && BreakableSteps[CurrentBreakableStep].ParticleEmitters.Length > 0)
 	{
 		I = 0;
 		while(I < BreakableSteps[CurrentBreakableStep].ParticleEmitters.Length)
