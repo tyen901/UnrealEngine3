@@ -26,3 +26,4 @@
 /ExampleGame/Config/Example*.ini
 /ExampleGame/Cloud/
 /Engine/Shaders/WorkingDirectory/Example/
+/Engine/Shaders/Binaries/**/*.bin
