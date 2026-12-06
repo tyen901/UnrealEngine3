@@ -7567,7 +7567,7 @@ UBOOL FScriptCompiler::GetVarType
 			Flags      |= CPF_EditTextBox;
 			IsVariable  = TRUE;
 		}
-		else if( Specifier.Matches(NAME_Input) )
+		else if( Specifier.Matches(NAME_Input) && !PeekSymbol(TEXT(".")) )
 		{
 			Flags      |= CPF_Input;
 			IsVariable  = TRUE;
@@ -10718,7 +10718,11 @@ void FScriptCompiler::CompileFunctionDeclaration( FToken& Token, UBOOL& NeedSemi
 							ReturnToLocation(FuncNameRetry);
 							ScriptErrorf(SCEL_Restricted, TEXT("Redefinition of '%s %s' differs from original - 'out' mismatch on parameter %i"), NestName, FuncInfo.Function.Identifier, Count + 1);
 						}
+#if defined(UE3_RETAIL_NATIVE_LOOKUP)
+						else if (SuperFuncParam->HasAnyPropertyFlags(CPF_OptionalParm) && !CurrentFuncParam->HasAnyPropertyFlags(CPF_OptionalParm))
+#else
 						else if (CurrentFuncParam->HasAnyPropertyFlags(CPF_OptionalParm) != SuperFuncParam->HasAnyPropertyFlags(CPF_OptionalParm))
+#endif
 						{
 							ReturnToLocation(FuncNameRetry);
 							ScriptErrorf(SCEL_Restricted, TEXT("Redefinition of '%s %s' differs from original - 'optional' mismatch on parameter %i"), NestName, FuncInfo.Function.Identifier, Count + 1);
