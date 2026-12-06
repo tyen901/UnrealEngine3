@@ -1,0 +1,2 @@
+class PostProcessLabelRenderer extends ThumbnailLabelRenderer
+	native;

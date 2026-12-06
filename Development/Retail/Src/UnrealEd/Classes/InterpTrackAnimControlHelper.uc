@@ -1,0 +1,2 @@
+class InterpTrackAnimControlHelper extends InterpTrackHelper
+	native;

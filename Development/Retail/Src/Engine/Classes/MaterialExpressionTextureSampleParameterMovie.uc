@@ -1,0 +1,4 @@
+class MaterialExpressionTextureSampleParameterMovie extends MaterialExpressionTextureSampleParameter within Material
+	native
+	collapsecategories
+	hidecategories(Object);

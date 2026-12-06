@@ -1,0 +1,1 @@
+class DecalLifetimeAge extends DecalLifetime;

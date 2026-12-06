@@ -1,0 +1,2 @@
+class GenericThumbnailLabelRenderer extends ThumbnailLabelRenderer
+	native;
