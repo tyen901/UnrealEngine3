@@ -11607,16 +11607,6 @@ public:
 	virtual void physProjectile(FLOAT DeltaTime, INT Iterations);
 };
 
-class ARigidBodyBase : public AActor
-{
-public:
-    //## BEGIN PROPS RigidBodyBase
-    //## END PROPS RigidBodyBase
-
-    DECLARE_ABSTRACT_CLASS(ARigidBodyBase,AActor,0,Engine)
-    NO_DEFAULT_CONSTRUCTOR(ARigidBodyBase)
-};
-
 class ASceneCaptureActor : public AActor
 {
 public:
