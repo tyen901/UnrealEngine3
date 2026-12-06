@@ -465,6 +465,9 @@ UBOOL UMaterial::GetUsageByFlag(EMaterialUsage Usage) const
 		case MATUSAGE_ParticleSprites: UsageValue = bUsedWithParticleSprites; break;
 		case MATUSAGE_BeamTrails: UsageValue = bUsedWithBeamTrails; break;
 		case MATUSAGE_ParticleSubUV: UsageValue = bUsedWithParticleSubUV; break;
+#if UE3_RETAIL_TD
+		case MATUSAGE_Foliage: UsageValue = bUsedWithFoliage; break;
+#endif
 		case MATUSAGE_SpeedTree: UsageValue = bUsedWithSpeedTree; break;
 		case MATUSAGE_StaticLighting: UsageValue = bUsedWithStaticLighting; break;
 		case MATUSAGE_GammaCorrection: UsageValue = bUsedWithGammaCorrection; break;
@@ -475,16 +478,16 @@ UBOOL UMaterial::GetUsageByFlag(EMaterialUsage Usage) const
 		case MATUSAGE_Decals: UsageValue = bUsedWithDecals; break;
 		case MATUSAGE_MaterialEffect: UsageValue = bUsedWithMaterialEffect; break;
 		case MATUSAGE_MorphTargets: UsageValue = bUsedWithMorphTargets; break;
-#endif
 		case MATUSAGE_FogVolumes: UsageValue = bUsedWithFogVolumes; break;
-#if !UE3_RETAIL_TD
 		case MATUSAGE_RadialBlur: UsageValue = bUsedWithRadialBlur; break;
 		case MATUSAGE_InstancedMeshes: UsageValue = bUsedWithInstancedMeshes; break;
 		case MATUSAGE_SplineMesh: UsageValue = bUsedWithSplineMeshes; break;
 		case MATUSAGE_ScreenDoorFade: UsageValue = bUsedWithScreenDoorFade; break;
 		case MATUSAGE_APEXMesh: UsageValue = bUsedWithAPEXMeshes; break;
-#endif
 		default: appErrorf(TEXT("Unknown material usage: %u"), (INT)Usage);
+#else
+		default: break;
+#endif
 	};
 	return UsageValue;
 }
@@ -504,6 +507,9 @@ void UMaterial::SetUsageByFlag(EMaterialUsage Usage, UBOOL NewValue)
 		case MATUSAGE_ParticleSprites: bUsedWithParticleSprites = NewValue; break;
 		case MATUSAGE_BeamTrails: bUsedWithBeamTrails = NewValue; break;
 		case MATUSAGE_ParticleSubUV: bUsedWithParticleSubUV = NewValue; break;
+#if UE3_RETAIL_TD
+		case MATUSAGE_Foliage: bUsedWithFoliage = NewValue; break;
+#endif
 		case MATUSAGE_SpeedTree: bUsedWithSpeedTree = NewValue; break;
 		case MATUSAGE_StaticLighting: bUsedWithStaticLighting = NewValue; break;
 		case MATUSAGE_GammaCorrection: bUsedWithGammaCorrection = NewValue; break;
@@ -514,16 +520,16 @@ void UMaterial::SetUsageByFlag(EMaterialUsage Usage, UBOOL NewValue)
 		case MATUSAGE_Decals: bUsedWithDecals = NewValue; break;
 		case MATUSAGE_MaterialEffect: bUsedWithMaterialEffect = NewValue; break;
 		case MATUSAGE_MorphTargets: bUsedWithMorphTargets = NewValue; break;
-#endif
 		case MATUSAGE_FogVolumes: bUsedWithFogVolumes = NewValue; break;
-#if !UE3_RETAIL_TD
 		case MATUSAGE_RadialBlur: bUsedWithRadialBlur = NewValue; break;
 		case MATUSAGE_InstancedMeshes: bUsedWithInstancedMeshes = NewValue; break;
 		case MATUSAGE_SplineMesh: bUsedWithSplineMeshes = NewValue; break;
 		case MATUSAGE_ScreenDoorFade: bUsedWithScreenDoorFade = NewValue; break;
 		case MATUSAGE_APEXMesh: bUsedWithAPEXMeshes = NewValue; break;
-#endif
 		default: appErrorf(TEXT("Unknown material usage: %u"), (INT)Usage);
+#else
+		default: break;
+#endif
 	};
 }
 
@@ -534,18 +540,24 @@ FString UMaterial::GetUsageName(EMaterialUsage Usage) const
 	switch(Usage)
 	{
 		case MATUSAGE_SkeletalMesh: UsageName = TEXT("bUsedWithSkeletalMesh"); break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_Terrain: UsageName = TEXT("bUsedWithTerrain"); break;
 		case MATUSAGE_Landscape: UsageName = TEXT("bUsedWithLandscape"); break;
 		case MATUSAGE_MobileLandscape: UsageName = TEXT("bUsedWithMobileLandscape"); break;
 		case MATUSAGE_FracturedMeshes: UsageName = TEXT("bUsedWithFracturedMeshes"); break;
+#endif
 		case MATUSAGE_ParticleSprites: UsageName = TEXT("bUsedWithParticleSprites"); break;
 		case MATUSAGE_BeamTrails: UsageName = TEXT("bUsedWithBeamTrails"); break;
 		case MATUSAGE_ParticleSubUV: UsageName = TEXT("bUsedWithParticleSubUV"); break;
+#if UE3_RETAIL_TD
+		case MATUSAGE_Foliage: UsageName = TEXT("bUsedWithFoliage"); break;
+#endif
 		case MATUSAGE_SpeedTree: UsageName = TEXT("bUsedWithSpeedTree"); break;
 		case MATUSAGE_StaticLighting: UsageName = TEXT("bUsedWithStaticLighting"); break;
 		case MATUSAGE_GammaCorrection: UsageName = TEXT("bUsedWithGammaCorrection"); break;
 		case MATUSAGE_LensFlare: UsageName = TEXT("bUsedWithLensFlare"); break;
 		case MATUSAGE_InstancedMeshParticles: UsageName = TEXT("bUsedWithInstancedMeshParticles"); break;
+#if !UE3_RETAIL_TD
 		case MATUSAGE_FluidSurface: UsageName = TEXT("bUsedWithFluidSurfaces"); break;
 		case MATUSAGE_Decals: UsageName = TEXT("bUsedWithDecals"); break;
 		case MATUSAGE_MaterialEffect: UsageName = TEXT("bUsedWithMaterialEffect"); break;
@@ -557,6 +569,9 @@ FString UMaterial::GetUsageName(EMaterialUsage Usage) const
 		case MATUSAGE_ScreenDoorFade: UsageName = TEXT("bUsedWithScreenDoorFade"); break;
 		case MATUSAGE_APEXMesh: UsageName = TEXT("bUsedWithAPEXMeshes"); break;
 		default: appErrorf(TEXT("Unknown material usage: %u"), (INT)Usage);
+#else
+		default: break;
+#endif
 	};
 	return UsageName;
 }
@@ -568,6 +583,35 @@ FString UMaterial::GetUsageName(EMaterialUsage Usage) const
  * @param bSkipPrim - Bypass the primitive type checks
  * @return UBOOL - TRUE if the material can be used for rendering with the given type.
  */
+#if UE3_RETAIL_TD
+UBOOL UMaterial::CheckMaterialUsage(EMaterialUsage Usage)
+{
+	UBOOL bNeedsRecompile = FALSE;
+	return SetMaterialUsage(bNeedsRecompile, Usage);
+}
+
+UBOOL UMaterial::SetMaterialUsage(UBOOL& bNeedsRecompile, EMaterialUsage Usage)
+{
+	bNeedsRecompile = FALSE;
+	UBOOL bSupported = TRUE;
+	if (FallbackMaterial && !bIsFallbackMaterial)
+	{
+		bSupported = FallbackMaterial->SetMaterialUsage(bNeedsRecompile, Usage);
+	}
+	if (!GetUsageByFlag(Usage) && !bUsedAsSpecialEngineMaterial)
+	{
+		if (!GIsEditor)
+		{
+			return FALSE;
+		}
+		SetUsageByFlag(Usage, TRUE);
+		bNeedsRecompile = TRUE;
+		CacheResourceShaders(GRHIShaderPlatform);
+		MarkPackageDirty();
+	}
+	return bSupported;
+}
+#else
 UBOOL UMaterial::CheckMaterialUsage(EMaterialUsage Usage, const UBOOL bSkipPrim)
 {
 	checkSlow(IsInGameThread());
@@ -685,6 +729,7 @@ UBOOL UMaterial::SetMaterialUsage(UBOOL &bNeedsRecompile, EMaterialUsage Usage, 
 	}
 	return TRUE;
 }
+#endif
 
 /**
 * @param	OutParameterNames		Storage array for the parameter names we are returning.

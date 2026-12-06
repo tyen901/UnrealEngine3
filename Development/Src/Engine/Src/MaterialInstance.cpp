@@ -512,13 +512,17 @@ void UMaterialInstance::OverrideTexture( const UTexture* InTextureToOverride, UT
  * @param bSkipPrim - Bypass the primitive type checks
  * @return UBOOL - TRUE if the material can be used for rendering with the given type.
  */
+#if UE3_RETAIL_TD
+UBOOL UMaterialInstance::CheckMaterialUsage(EMaterialUsage Usage)
+#else
 UBOOL UMaterialInstance::CheckMaterialUsage(const EMaterialUsage Usage, const UBOOL bSkipPrim)
+#endif
 {
 	checkSlow(IsInGameThread());
 	UMaterial* Material = GetMaterial();
 	if(Material)
 	{
-#if WITH_EDITOR
+#if WITH_EDITOR && !UE3_RETAIL_TD
 		if (GEmulateMobileRendering && !GForceDisableEmulateMobileRendering)
 		{
 			// If we're in mobile emulation mode and there's a mobile emulation material for this material then we will be using that for rendering, so we need to check its usage flags not ours
@@ -542,7 +546,11 @@ UBOOL UMaterialInstance::CheckMaterialUsage(const EMaterialUsage Usage, const UB
 #endif
 
 		UBOOL bNeedsRecompile = FALSE;
+#if UE3_RETAIL_TD
+		UBOOL bUsageSetSuccessfully = Material->SetMaterialUsage(bNeedsRecompile, Usage);
+#else
 		UBOOL bUsageSetSuccessfully = Material->SetMaterialUsage(bNeedsRecompile, Usage, bSkipPrim);
+#endif
 		if (bNeedsRecompile)
 		{
 			CacheResourceShaders(GRHIShaderPlatform, FALSE);

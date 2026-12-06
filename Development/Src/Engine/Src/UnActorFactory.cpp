@@ -1921,7 +1921,11 @@ static inline UBOOL IsValidFogMaterial(UMaterialInterface* MaterialInterface)
 	{
 		// Require that the selected material has a fog usage
 		UMaterial* BaseSelectedMaterial = MaterialInterface->GetMaterial();
+#if UE3_RETAIL_TD
+		if (BaseSelectedMaterial->bUsedWithFogVolumes)
+#else
 		if (BaseSelectedMaterial->GetUsageByFlag(MATUSAGE_FogVolumes))
+#endif
 		{
 			return TRUE;
 		}
