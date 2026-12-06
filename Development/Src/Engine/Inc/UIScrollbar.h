@@ -56,6 +56,7 @@ public:
 	FScriptDelegate __OnClickedScrollZone__Delegate;
 
 	void Initialize(UUIScene* InOwnerScene, UUIObject* InOwner) override;
+	void OnStyleResolved(UUIStyle* Style, const FName& StylePropertyName, INT StyleIndex, UBOOL bChanged) override;
 
 	FLOAT GetMarkerButtonPosition();
 	FLOAT GetScrollZoneExtent(FLOAT* OutStart = NULL);
