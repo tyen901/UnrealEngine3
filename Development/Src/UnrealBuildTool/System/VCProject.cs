@@ -7,12 +7,81 @@ using System.Collections.Generic;
 using System.IO;
 using System.Xml;
 using System.Xml.XPath;
+using System.Linq;
+using System.Diagnostics;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 
 namespace UnrealBuildTool
 {
 	/** A Visual C++ project. */
 	class VCProject
 	{
+		[DataContract]
+		internal sealed class SourceItem
+		{
+			[DataMember(IsRequired = true)] public string FullPath;
+			[DataMember] public string ExcludedFromBuild;
+			[DataMember] public string FloatingPointModel;
+			public bool Included { get { return !String.Equals(ExcludedFromBuild, "true", StringComparison.OrdinalIgnoreCase); } }
+		}
+
+		[DataContract]
+		internal sealed class Inventory
+		{
+			[DataMember] public SourceItem[] ClCompile;
+			[DataMember] public SourceItem[] ResourceCompile;
+			[DataMember] public SourceItem[] ProjectReference;
+			public IEnumerable<SourceItem> Sources { get { return (ClCompile ?? new SourceItem[0]).Concat(ResourceCompile ?? new SourceItem[0]).Where(i => i.Included); } }
+		}
+
+		[DataContract]
+		sealed class Evaluation
+		{
+			[DataMember(IsRequired = true)] public Inventory Items;
+		}
+
+		static Inventory Evaluate(string project, string configuration)
+		{
+			var start = new ProcessStartInfo(VCToolChain.GetDotNetFrameworkToolPath(CPPTargetPlatform.Win32, "MSBuild"),
+				"\"" + project + "\" -nologo -verbosity:quiet -getItem:ClCompile,ResourceCompile,ProjectReference -p:Platform=Win32 -p:Configuration=\"" + configuration + "\"");
+			start.WorkingDirectory = Path.GetDirectoryName(project);
+			start.UseShellExecute = false;
+			start.CreateNoWindow = true;
+			start.RedirectStandardOutput = start.RedirectStandardError = true;
+			var errors = new StringBuilder();
+			using (var process = new Process { StartInfo = start })
+			{
+				process.ErrorDataReceived += (sender, e) => { if (e.Data != null) errors.AppendLine(e.Data); };
+				process.Start();
+				process.BeginErrorReadLine();
+				string json = process.StandardOutput.ReadToEnd();
+				process.WaitForExit();
+				if (process.ExitCode != 0)
+					throw new BuildException("Cannot evaluate {0} ({1}|Win32): {2} {3}", project, configuration, errors, json);
+				using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+					return ((Evaluation)new DataContractJsonSerializer(typeof(Evaluation)).ReadObject(stream)).Items;
+			}
+		}
+
+		public static void ResolveReferences(List<UE3ProjectDesc> projects, string configuration)
+		{
+			var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			for (int i = 0; i < projects.Count; ++i)
+			{
+				var project = projects[i];
+				project.ProjectPath = Path.GetFullPath(project.ProjectPath);
+				known.Add(project.ProjectPath);
+				project.BuildItems = Evaluate(project.ProjectPath, configuration);
+				foreach (var reference in project.BuildItems.ProjectReference ?? new SourceItem[0])
+				{
+					if (reference.Included && known.Add(reference.FullPath))
+						projects.Add(new UE3ProjectDesc(reference.FullPath));
+				}
+			}
+		}
+
 		/** Reads the list of files in a project from the specified project file. */
 		public static List<string> GetProjectFiles(string ProjectPath)
 		{

@@ -611,6 +611,7 @@ namespace UnrealBuildTool
 				CompileAction.CommandArguments += string.Format(" \"{0}\"", RCFile.AbsolutePath);
 
 				// Add the files included by the RC file as prerequisites of the action.
+				CompileAction.PrerequisiteItems.AddRange(Environment.PrerequisiteFiles);
 				foreach (FileItem IncludedFile in Environment.GetIncludeDependencies(RCFile))
 				{
 					CompileAction.PrerequisiteItems.Add(IncludedFile);
@@ -857,7 +858,7 @@ namespace UnrealBuildTool
 		}
 
 		/** Accesses the directory for .NET Framework binaries such as MSBuild */
-		static string GetDotNetFrameworkToolPath(CPPTargetPlatform Platform, string ToolName)
+		internal static string GetDotNetFrameworkToolPath(CPPTargetPlatform Platform, string ToolName)
 		{
 			// Initialize environment variables required for spawned tools.
 			InitializeEnvironmentVariables(Platform);

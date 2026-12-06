@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace UnrealBuildTool
@@ -130,7 +131,17 @@ namespace UnrealBuildTool
 
 		    // Load the list of files from the specified project file.
 		    string ProjectDirectory = Path.GetDirectoryName( ProjectDesc.ProjectPath );
-		    List<string> ProjectFilePaths = VCProject.GetProjectFiles(ProjectDesc.ProjectPath);
+		    var evaluatedSources = ProjectDesc.BuildItems == null ? null :
+		        ProjectDesc.BuildItems.Sources.ToDictionary(item => item.FullPath, StringComparer.OrdinalIgnoreCase);
+		    if (evaluatedSources != null && evaluatedSources.Count == 0)
+			    throw new BuildException("Native project has no build inputs: {0}", ProjectDesc.ProjectPath);
+		    List<string> ProjectFilePaths = evaluatedSources == null ? VCProject.GetProjectFiles(ProjectDesc.ProjectPath) : evaluatedSources.Keys.ToList();
+		    var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		    var duplicates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		    foreach (string path in ProjectFilePaths)
+			    if (!fileNames.Add(Path.GetFileName(path))) duplicates.Add(Path.GetFileName(path));
+		    if (evaluatedSources != null)
+			    LinkEnvironment.PrerequisiteFiles.Add(FileItem.GetExistingItemByPath(ProjectDesc.ProjectPath));
 		    bool bCheckConditionalPreambles = CompileEnvironment.Definitions.Contains("UE3_GENERIC_EDITOR=1") &&
 		        (BuildConfiguration.bUseUnityBuild || CompileEnvironment.ShouldUsePCHs());
 
@@ -144,8 +155,30 @@ namespace UnrealBuildTool
 		    {
 			    string Extension = Path.GetExtension(ProjectFilePath).ToUpperInvariant();
 			    FileItem FileItem = FileItem.GetExistingItemByPath(Path.Combine(ProjectDirectory, ProjectFilePath));
+			    if (FileItem == null && evaluatedSources != null)
+				    throw new BuildException("{0} specifies missing input {1}", ProjectDesc.ProjectPath, ProjectFilePath);
 			    if (FileItem != null)
 			    {
+				    if (evaluatedSources != null)
+				    {
+					    var item = evaluatedSources[ProjectFilePath];
+					    string mode = (item.FloatingPointModel ?? "").ToLowerInvariant();
+					    if (mode != "" && mode != "default" && mode != "precise" && mode != "strict" && mode != "fast")
+						    throw new BuildException("{0}: unknown floating point mode {1}", item.FullPath, mode);
+					    if ((mode != "" && mode != "default") || duplicates.Contains(Path.GetFileName(item.FullPath)))
+					    {
+						    var env = new CPPEnvironment(ProjectCPPEnvironment);
+						    if (mode != "" && mode != "default") env.AdditionalArguments += " /fp:" + mode;
+						    var directory = new Uri(Path.GetFullPath(ProjectDirectory) + Path.DirectorySeparatorChar)
+							    .MakeRelativeUri(new Uri(Path.GetDirectoryName(item.FullPath) + Path.DirectorySeparatorChar));
+						    // Keep similarly named source files distinct even for projects that reference external directories.
+						    env.OutputDirectory = Path.Combine(env.OutputDirectory, Uri.EscapeDataString(directory.ToString()));
+						    var files = new List<FileItem> { FileItem };
+						    var compiled = Extension == ".RC" ? env.CompileRCFiles(files) : env.CompileFiles(files);
+						    LinkEnvironment.InputFiles.AddRange(compiled.ObjectFiles);
+						    continue;
+					    }
+				    }
 				    if (Extension == ".CPP")
 				    {
 					    // The first lexical include can belong to the other editor target. MSVC

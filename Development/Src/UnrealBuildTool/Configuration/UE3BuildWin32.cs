@@ -22,7 +22,13 @@ namespace UnrealBuildTool
 		}
 
 		void SetUpWindowsEnvironment()
-        {            
+        {
+			if (InstalledEngine != null)
+			{
+				InstalledEngine.Configure(GlobalCPPEnvironment, FinalLinkEnvironment, Configuration);
+				return;
+			}
+            
             GlobalCPPEnvironment.Definitions.Add("_WINDOWS=1");
 			GlobalCPPEnvironment.Definitions.Add("WIN32=1");
 			GlobalCPPEnvironment.Definitions.Add("_WIN32_WINNT=" + (Game is UE3BuildUnrealEd ? "0x0A00" : "0x0502"));
@@ -995,6 +1001,7 @@ namespace UnrealBuildTool
 
 			// Put the non-executable output files (PDB, import library, etc) in the same directory as the executables
 			FinalLinkEnvironment.OutputDirectory = Path.GetDirectoryName(OutputPath);
+			Directory.CreateDirectory(FinalLinkEnvironment.OutputDirectory);
 
             if (AdditionalDefinitions.Contains("USE_MALLOC_PROFILER=1"))
             {
@@ -1056,7 +1063,7 @@ namespace UnrealBuildTool
 			
 			// Also return any private assemblies that we copied to the output folder
 			OutputFiles.AddRange( GetCopiedPrivateAssemblyItems() );
-			if (UE3BuildConfiguration.bAllowManagedCode)
+			if (InstalledEngine == null ? UE3BuildConfiguration.bAllowManagedCode : GlobalCPPEnvironment.Definitions.Contains("WITH_MANAGED_CODE=1"))
 			{
 				// LaunchMisc.cpp requires <executable>.exe.config when WITH_MANAGED_CODE is set.
 				FileItem ConfigFile = FileItem.GetItemByPath(EXEFile.AbsolutePath + ".config");
