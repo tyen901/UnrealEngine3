@@ -177,7 +177,7 @@ simulated event ReplicatedEvent(name VarName)
 	else if (VarName == 'UniqueId')
 	{
 		Online = class'GameEngine'.static.GetOnlineSubsystem();
-		if (((Online != None) && NotEqual_InterfaceInterface(Online.GameInterface, OnlineGameInterface(None))) && (Online.GameInterface.GetGameSettings() != None))
+		if (((Online != None) && (Online.GameInterface != OnlineGameInterface(None))) && (Online.GameInterface.GetGameSettings() != None))
 		{
 			Online.GameInterface.RegisterPlayer(UniqueId, false);
 		}
@@ -214,7 +214,7 @@ simulated event Destroyed()
 		}
 	}
 	OnlineSub = class'GameEngine'.static.GetOnlineSubsystem();
-	if (((((WorldInfo.NetMode == NM_Client) && (OnlineSub != None)) && NotEqual_InterfaceInterface(OnlineSub.GameInterface, OnlineGameInterface(None))) && (OnlineSub.GameInterface.GetGameSettings() != None)) && (UniqueId != ZeroId))
+	if (((((WorldInfo.NetMode == NM_Client) && (OnlineSub != None)) && (OnlineSub.GameInterface != OnlineGameInterface(None))) && (OnlineSub.GameInterface.GetGameSettings() != None)) && (UniqueId != ZeroId))
 	{
 		OnlineSub.GameInterface.UnregisterPlayer(UniqueId);
 	}
@@ -450,7 +450,7 @@ simulated function bool IsInvalidName()
 		if (PC != None)
 		{
 			LocPlayer = LocalPlayer(PC.Player);
-			if (((LocPlayer != None) && NotEqual_InterfaceInterface(OnlineSub.GameInterface, OnlineGameInterface(None))) && NotEqual_InterfaceInterface(OnlineSub.PlayerInterface, OnlinePlayerInterface(None)))
+			if (((LocPlayer != None) && (OnlineSub.GameInterface != OnlineGameInterface(None))) && (OnlineSub.PlayerInterface != OnlinePlayerInterface(None)))
 			{
 				if (int(OnlineSub.PlayerInterface.GetLoginStatus(byte(LocPlayer.ControllerId))) == 2)
 				{
