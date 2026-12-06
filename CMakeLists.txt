@@ -185,6 +185,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_compile_definitions(UE3NativeCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
     if(UE3_BUILD_RETAIL_RUNTIME)
         target_compile_definitions(UE3NativeCore PUBLIC UE3_RETAIL_TD=1)
+        target_compile_options(UE3NativeCore PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:-msse2>")
     endif()
     set_property(SOURCE "${ue3_core}/Src/UnCoreNative.cpp" "${ue3_core}/Src/UnClass.cpp" "${ue3_core}/Src/UnCorSc.cpp" "${ue3_core}/Src/UHelpCommandlet.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS FINAL_RELEASE=0)
