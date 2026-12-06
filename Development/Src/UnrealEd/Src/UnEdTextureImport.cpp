@@ -4,6 +4,7 @@
 =============================================================================*/
 #include "../Inc/Editor.h"
 #include "EngineMaterialClasses.h"
+#include "UnPNG.h"
 #include "../Inc/EditorImageClasses.h"
 #include "../Inc/UnEdTextureImport.h"
 #include "../../Editor/Inc/MaterialFactoryNew.h"
@@ -79,6 +80,9 @@ void UTextureFactory::InitializeIntrinsicPropertyValues()
 {
 	SupportedClass = UTexture2D::StaticClass();
 	new(Formats) FString(TEXT("bmp;Texture"));
+#if _WINDOWS && !CONSOLE
+	new(Formats) FString(TEXT("png;Texture"));
+#endif
 	new(Formats) FString(TEXT("pcx;Texture"));
 	new(Formats) FString(TEXT("tga;Texture"));
 	new(Formats) FString(TEXT("float;Texture"));
@@ -440,6 +444,38 @@ UObject* UTextureFactory::FactoryCreateBinary(UClass* Class, UObject* InParent, 
 		}
 		Mip.Data.Unlock();
 	}
+#if _WINDOWS && !CONSOLE
+	else if (appStricmp(Type, TEXT("PNG")) == 0)
+	{
+		const BYTE Signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
+		// FPNGLoader decodes RGB/RGBA into four 8-bit components per pixel.
+		constexpr INT BitDepthOffset = 24;
+		if (Length <= BitDepthOffset || appMemcmp(Buffer, Signature, sizeof(Signature)) != 0
+			|| Buffer[BitDepthOffset] != 8)
+		{
+			Warn->Logf(NAME_Error, TEXT("Expected an 8-bit RGB or RGBA PNG texture"));
+			return NULL;
+		}
+
+		FPNGLoader Loader(Buffer, Length);
+		if (!ValidTextureDimensions(Loader.Width(), Loader.Height()))
+		{
+			Warn->Logf(NAME_Error, TEXT("Texture dimensions are not valid powers of two"));
+			return NULL;
+		}
+
+		Texture->Init(Loader.Width(), Loader.Height(), PF_A8R8G8B8);
+		FTexture2DMipMap& Mip = Texture->Mips(0);
+		const UBOOL bDecoded = Loader.Decode(static_cast<BYTE*>(Mip.Data.Lock(LOCK_READ_WRITE)));
+		Mip.Data.Unlock();
+		if (!bDecoded)
+		{
+			Texture->MarkPendingKill();
+			Warn->Logf(NAME_Error, TEXT("Failed to decode PNG texture"));
+			return NULL;
+		}
+	}
+#endif
 	else if (Length >= INT(sizeof(FBitmapFileHeader) + sizeof(FBitmapInfoHeader)) && Buffer[0] == 'B' && Buffer[1] == 'M')
 	{
 		const FBitmapFileHeader& File = *reinterpret_cast<const FBitmapFileHeader*>(Buffer);
