@@ -1,6 +1,6 @@
 #include "Engine.h"
 
-#if WITH_FBX
+#if WITH_FBX || UE3_RETAIL_TD
 
 #include "UnFbxStaticGeometry.h"
 #include "UnFbxSourceData.h"
@@ -19,6 +19,7 @@ FColor ToUnrealColor(const ufbx_vec4& V)
 	return FColor(BYTE(255.0 * V.x), BYTE(255.0 * V.y), BYTE(255.0 * V.z), BYTE(255.0 * V.w));
 }
 
+#if !UE3_RETAIL_TD
 ufbx_vec3 TransformNormal(const ufbx_matrix& Inverse, const ufbx_vec3& Normal)
 {
 	ufbx_vec3 Result;
@@ -27,6 +28,7 @@ ufbx_vec3 TransformNormal(const ufbx_matrix& Inverse, const ufbx_vec3& Normal)
 	Result.z = Inverse.m02 * Normal.x + Inverse.m12 * Normal.y + Inverse.m22 * Normal.z;
 	return Result;
 }
+#endif
 
 }
 
@@ -198,18 +200,26 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 		return FALSE;
 	}
 	TArray<DWORD> Smoothing;
-	if (!GetMeshSmoothingMasks(Mesh, Smoothing))
+	if (!GetMeshSmoothingMasks(Mesh, Smoothing,
+#if UE3_RETAIL_TD
+		bExplicitNormals
+#else
+		FALSE
+#endif
+		))
 	{
 		warnf(NAME_Error, TEXT("The smoothing groups in '%s' cannot fit the UE3 face mask."), UTF8_TO_TCHAR(Node.name.data));
 		return FALSE;
 	}
 
 	const ufbx_matrix& Transform = Node.geometry_to_world;
-	const ufbx_matrix Inverse = ufbx_matrix_invert(&Transform);
 	const UBOOL bReverse = ufbx_matrix_determinant(&Transform) < 0;
+#if !UE3_RETAIL_TD
+	const ufbx_matrix Inverse = ufbx_matrix_invert(&Transform);
 	const UBOOL bUseBasis = bOverrideTangents && Mesh.vertex_normal.exists &&
 		Mesh.vertex_tangent.exists && Mesh.vertex_bitangent.exists;
 	const UBOOL bUseNormals = bExplicitNormals && Mesh.vertex_normal.exists;
+#endif
 	TArray<const ufbx_vertex_vec2*> UVs;
 	TArray<FString> Names;
 	GetMeshUVSets(Mesh, UVs, Names);
@@ -230,8 +240,10 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 			FStaticMeshTriangle Triangle = {};
 			Triangle.SmoothingMask = Smoothing(INT(FaceIndex));
 			Triangle.MaterialIndex = Slot < uint32_t(MaterialSlots.Num()) ? MaterialSlots(INT(Slot)) : 0;
+#if !UE3_RETAIL_TD
 			Triangle.bOverrideTangentBasis = bUseBasis;
 			Triangle.bExplicitNormals = bUseNormals;
+#endif
 			Triangle.NumUVs = Clamp(UVs.Num(), 1, INT(ARRAY_COUNT(Triangle.UVs[0])));
 			for (INT Vert = 0; Vert < 3; ++Vert)
 			{
@@ -240,6 +252,7 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 				const ufbx_vec3 Position = ufbx_get_vertex_vec3(&Mesh.vertex_position, Corner);
 				Triangle.Vertices[OutVert] = ToUnrealVector(ufbx_transform_position(&Transform, Position));
 				Triangle.Colors[OutVert] = FColor(255, 255, 255, 255);
+#if !UE3_RETAIL_TD
 				Triangle.TangentX[OutVert] = FVector(0, 0, 0);
 				Triangle.TangentY[OutVert] = FVector(0, 0, 0);
 				Triangle.TangentZ[OutVert] = FVector(0, 0, 0);
@@ -254,6 +267,7 @@ UBOOL AppendStaticTriangles(const ufbx_node& Node, UBOOL bOverrideTangents, UBOO
 					const ufbx_vec3 Normal = ufbx_get_vertex_vec3(&Mesh.vertex_normal, Corner);
 					Triangle.TangentZ[OutVert] = ToUnrealVector(TransformNormal(Inverse, Normal));
 				}
+#endif
 				if (ExistingColors != NULL)
 				{
 					if (const FColor* Color = ExistingColors->Find(Triangle.Vertices[OutVert]))

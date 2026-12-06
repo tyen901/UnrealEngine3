@@ -5,9 +5,23 @@
 struct ufbx_node;
 class UFbxImportUI;
 class UStaticMesh;
+class FStaticMeshElement;
 
 namespace UnFbx
 {
+#if UE3_RETAIL_TD
+// Manifest-owned slots stay distinct even when the FBX has empty sections or repeated materials.
+struct FAuthoredStaticLOD
+{
+	FString Filename;
+	INT UVChannels;
+	TArray<FStaticMeshElement> Sections;
+};
+
+UBOOL ImportAuthoredStaticMesh(UStaticMesh& Mesh, const TArray<FAuthoredStaticLOD>& Sources,
+	FFeedbackContext& Warn);
+#endif
+
 UObject* ImportStaticScene(const TCHAR* Filename, UObject* InParent, FName InName,
 	EObjectFlags Flags, const UFbxImportUI& Options, FFeedbackContext& Warn);
 UBOOL ReimportStaticScene(UStaticMesh& Mesh, const TCHAR* Filename, const UFbxImportUI& Options,

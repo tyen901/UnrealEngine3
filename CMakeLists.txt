@@ -1219,10 +1219,16 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_link_libraries(UE3RetailRuntime INTERFACE RetailUnrealEdDesktop)
     add_library(RetailFbxExport STATIC
         Development/External/ufbx-write/ufbx_write.c
+        Development/External/ufbx/ufbx.c
+        "${stock_ue3}/UnrealEd/Src/UnFbxSource.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxStaticGeometry.cpp"
+        "${stock_ue3}/UnrealEd/Src/UnFbxStaticMeshImport.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxStaticMeshExport.cpp"
         "${stock_ue3}/UnrealEd/Src/UnFbxRetailLevelScene.cpp")
     ue3_configure_retail_editor_library(RetailFbxExport)
-    target_include_directories(RetailFbxExport PUBLIC Development/External/ufbx-write)
+    target_include_directories(RetailFbxExport PUBLIC Development/External/ufbx-write
+        PRIVATE Development/External/ufbx)
+    set_property(SOURCE Development/External/ufbx/ufbx.c APPEND PROPERTY COMPILE_OPTIONS "/Zp8")
     add_library(UE3::RetailFbxExport ALIAS RetailFbxExport)
 
     get_target_property(retail_wx_runtime_dlls UE3::WxWidgets UE3_RUNTIME_DLLS)
