@@ -142,8 +142,12 @@ typedef UINT				UPTRINT;		// Unsigned integer large enough to hold a pointer
 // Bitfield type.
 typedef unsigned long       BITFIELD;	// For bitfields.
 
-/** Represents a serializable object pointer in UnrealScript.  This is always 64-bits, even on 32-bit platforms. */
-typedef	QWORD				ScriptPointerType;
+/** Object-reference slot shared by the UnrealScript compiler, serializer and VM. */
+#if UE3_RETAIL_TD && defined(_M_IX86)
+typedef DWORD                ScriptPointerType;
+#else
+typedef QWORD                ScriptPointerType;
+#endif
 
 
 #define DECLARE_UINT64(x)	x
