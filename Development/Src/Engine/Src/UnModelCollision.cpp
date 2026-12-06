@@ -67,7 +67,7 @@ inline FBspPlane PointTraversalPlane(FBspPlane P)
 {
     const float Squared = DotZYX(P.Normal, P.Normal);
     const auto Unit = Squared > NormalizeToleranceSquared
-        ? Scale(P.Normal, Core::ReciprocalSquareRoot(Squared)) : Vector{};
+        ? Scale(P.Normal, Core::appInvSqrt(Squared)) : Vector{};
     return {Unit, DotZYX(Scale(P.Normal, P.Distance), Unit)};
 }
 
@@ -89,7 +89,7 @@ inline void IntersectPlanes(FBspPlane A, FBspPlane B, Vector& Point, Vector& Dir
     Point = Scale(Scale(Cross(B.Normal, Direction), A.Distance) +
         Scale(Cross(Direction, A.Normal), B.Distance), 1.0f / Squared);
     if (Squared > NormalizeToleranceSquared)
-        Direction = Scale(Direction, Core::ReciprocalSquareRoot(Squared));
+        Direction = Scale(Direction, Core::appInvSqrt(Squared));
 }
 
 bool ClipEdge(FBspPlane A, FBspPlane B, Vector Axis, auto&& Clip)
@@ -99,7 +99,7 @@ bool ClipEdge(FBspPlane A, FBspPlane B, Vector Axis, auto&& Clip)
     Vector PointOnEdge, Direction;
     IntersectPlanes(A, B, PointOnEdge, Direction);
     Vector Normal = Cross(Axis, Direction);
-    Normal = Scale(Normal, Core::ReciprocalSquareRoot(DotZYX(Normal, Normal)));
+    Normal = Scale(Normal, Core::appInvSqrt(DotZYX(Normal, Normal)));
     if (DotZYX(A.Normal, Normal) < 0.0f)
         Normal = Scale(Normal, -1.0f);
     return Clip({Normal, DotZYX(PointOnEdge, Normal)}, NoIndex);

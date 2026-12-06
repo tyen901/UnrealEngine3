@@ -9,14 +9,15 @@
 
 #include "ActorMovement.h"
 #include "CollisionHit.h"
+#include "VectorMath.h"
+
+using UE3::Core::appInvSqrt;
 
 #else
 
 #include "EnginePrivate.h"
 
 #endif
-
-#include "VectorMath.h"
 
 #include <algorithm>
 #include <bit>
@@ -33,7 +34,7 @@ Vector SafeNormal(Vector V)
     if (SizeSquared < 1e-8f)
         return {0, 0, 0};
 
-    const float Refined = UE3::Core::ReciprocalSquareRoot(SizeSquared);
+    const float Refined = appInvSqrt(SizeSquared);
     return {Refined * V.X, V.Y * Refined, V.Z * Refined};
 }
 float CylinderSphereRadius(float Radius, float Height)
@@ -123,7 +124,7 @@ bool CylinderLineHit(HitType& Hit, Vector Origin, float CollisionRadius, float C
             const float SizeSquared = Hit.Normal.X * Hit.Normal.X + Hit.Normal.Y * Hit.Normal.Y;
             if (SizeSquared > MinNormalSquared)
             {
-                const float Inv = UE3::Core::ReciprocalSquareRoot(SizeSquared);
+                const float Inv = appInvSqrt(SizeSquared);
                 Hit.Normal = {Hit.Normal.X * Inv, Hit.Normal.Y * Inv, Hit.Normal.Z * Inv};
             }
         }

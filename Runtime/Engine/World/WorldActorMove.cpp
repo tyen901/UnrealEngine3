@@ -44,7 +44,7 @@ Vector WorldActorMovement::NormalizeContactNormal(Vector V)
     const float LengthSquared = (V.X * V.X + V.Y * V.Y) + V.Z * V.Z;
     if (!(LengthSquared > NormalToleranceSquared))
         return V;
-    return Scale(V, Core::ReciprocalSquareRoot(LengthSquared));
+    return Scale(V, Core::appInvSqrt(LengthSquared));
 }
 
 namespace
