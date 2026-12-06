@@ -11,6 +11,7 @@
 #include "RetailUnrealEdEngine.h"
 #include "ScopedTransaction.h"
 #include "UnAudio.h"
+#include "NativeEditorFixture.inl"
 
 UWorld* SetPlayInEditorWorld(UWorld* PlayWorld)
 {
@@ -383,6 +384,7 @@ void UEditorEngine::Tick(FLOAT DeltaSeconds)
 			RestoreEditorWorld(EditorWorld);
 		}
 	}
+	TickNativeEditorFixture(*this);
 	TestEditorMap(*this);
 }
 
