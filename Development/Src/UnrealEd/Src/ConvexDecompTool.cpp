@@ -18,8 +18,7 @@
 #pragma pack( pop )
 #include "ConvexDecompTool.h"
 
-#if !UE3_RETAIL_TD
-// Link in the util library
+#if !UE3_RETAIL_TD && !UE3_GENERIC_EDITOR
 #ifdef _DEBUG
 #if _WIN64
 	#pragma comment(lib, "ConvexDecompositionDEBUG_64.lib")
@@ -33,8 +32,6 @@
 	#pragma comment(lib, "ConvexDecomposition.lib")
 #endif
 #endif
-#endif
-
 #endif
 
 using namespace ConvexDecomposition;
