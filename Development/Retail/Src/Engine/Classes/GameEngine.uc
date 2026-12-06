@@ -27,7 +27,7 @@ struct native transient URL
 		Host=""
 		Port=0
 		Map=""
-		Op=none
+		Op=()
 		Portal=""
 		Valid=0
 	}
@@ -58,8 +58,8 @@ struct native FullyLoadedPackagesInfo
 	{
 		FullyLoadType=FULLYLOAD_Map
 		Tag=""
-		PackagesToLoad=none
-		LoadedObjects=none
+		PackagesToLoad=()
+		LoadedObjects=()
 	}
 };
 
@@ -97,8 +97,8 @@ event DispatchExternalUIChange(bool bIsOpening)
 
 defaultproperties
 {
-	LastURL=(Protocol="",Host="",Port=0,Map="",Op=none,Portal="",Valid=1)
-	LastRemoteURL=(Protocol="",Host="",Port=0,Map="",Op=none,Portal="",Valid=1)
+	LastURL=(Protocol="",Host="",Port=0,Map="",Op=(),Portal="",Valid=1)
+	LastRemoteURL=(Protocol="",Host="",Port=0,Map="",Op=(),Portal="",Valid=1)
 	bSmoothFrameRate=true
 	MaxSmoothedFrameRate=62.0000000
 	MinSmoothedFrameRate=22.0000000

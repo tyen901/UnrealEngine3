@@ -10,7 +10,7 @@ defaultproperties
 	TotalDisplayTime=6.0000000
 	TotalFadeTime=2.0000000
 	bCallHandler=false
-	VariableLinks=none
+	VariableLinks=()
 	ObjClassVersion=2
 	ObjName="Display Chapter Title"
 }

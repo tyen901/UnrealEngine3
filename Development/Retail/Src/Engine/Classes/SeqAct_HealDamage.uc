@@ -7,9 +7,9 @@ var Actor Instigator;
 
 defaultproperties
 {
-	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=none,LinkDesc="Target",LinkVar="None",PropertyName="Targets",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
-	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=none,LinkDesc="Amount",LinkVar="None",PropertyName="HealAmount",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
-	VariableLinks(2)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=none,LinkDesc="Instigator",LinkVar="None",PropertyName="Instigator",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Target",LinkVar="None",PropertyName="Targets",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Int',LinkedVariables=(),LinkDesc="Amount",LinkVar="None",PropertyName="HealAmount",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(2)=(ExpectedType=Class'Engine.SeqVar_Object',LinkedVariables=(),LinkDesc="Instigator",LinkVar="None",PropertyName="Instigator",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
 	ObjName="Heal Damage"
 	ObjCategory="Actor"
 }

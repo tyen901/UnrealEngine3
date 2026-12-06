@@ -23,7 +23,7 @@ struct native FragmentGroup
 
 	structdefaultproperties
 	{
-		FragmentIndices=none
+		FragmentIndices=()
 		bGroupIsRooted=false
 	}
 };

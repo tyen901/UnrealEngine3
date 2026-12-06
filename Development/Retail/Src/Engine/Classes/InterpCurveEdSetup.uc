@@ -39,7 +39,7 @@ struct native CurveEdTab
 	structdefaultproperties
 	{
 		TabName=""
-		Curves=none
+		Curves=()
 		ViewStartInput=0.0000000
 		ViewEndInput=0.0000000
 		ViewStartOutput=0.0000000
@@ -52,5 +52,5 @@ var int ActiveTab;
 
 defaultproperties
 {
-	Tabs(0)=(TabName="Default",Curves=none,ViewStartInput=0.0000000,ViewEndInput=1.0000000,ViewStartOutput=-1.0000000,ViewEndOutput=1.0000000)
+	Tabs(0)=(TabName="Default",Curves=(),ViewStartInput=0.0000000,ViewEndInput=1.0000000,ViewStartOutput=-1.0000000,ViewEndOutput=1.0000000)
 }

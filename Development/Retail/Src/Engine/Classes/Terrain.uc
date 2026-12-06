@@ -87,7 +87,7 @@ struct TerrainDecoration
 		Density=0.0100000
 		SlopeRotationBlend=0.0000000
 		RandSeed=0
-		Instances=none
+		Instances=()
 	}
 };
 
@@ -100,7 +100,7 @@ struct TerrainDecoLayer
 	structdefaultproperties
 	{
 		Name=""
-		Decorations=none
+		Decorations=()
 		AlphaMapIndex=-1
 	}
 };

@@ -27,7 +27,7 @@ event Activated()
 defaultproperties
 {
 	bCallHandler=false
-	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Vector',LinkedVariables=none,LinkDesc="Target",LinkVar="None",PropertyName="None",bWriteable=true,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
-	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Vector',LinkedVariables=none,LinkDesc="Value",LinkVar="None",PropertyName="None",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Vector',LinkedVariables=(),LinkDesc="Target",LinkVar="None",PropertyName="None",bWriteable=true,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(1)=(ExpectedType=Class'Engine.SeqVar_Vector',LinkedVariables=(),LinkDesc="Value",LinkVar="None",PropertyName="None",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
 	ObjName="Vector"
 }

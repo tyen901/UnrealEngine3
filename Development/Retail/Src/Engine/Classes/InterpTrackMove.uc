@@ -33,7 +33,7 @@ struct native InterpLookupTrack
 
 	structdefaultproperties
 	{
-		Points=none
+		Points=()
 	}
 };
 

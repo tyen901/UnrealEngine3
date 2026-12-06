@@ -12,7 +12,7 @@ struct BuilderPoly
 
 	structdefaultproperties
 	{
-		VertexIndices=none
+		VertexIndices=()
 		Direction=0
 		Item="None"
 		PolyFlags=0

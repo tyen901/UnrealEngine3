@@ -8,6 +8,6 @@ event bool IsValidUISequenceObject(optional UIScreenObject TargetObject)
 
 defaultproperties
 {
-	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Player',LinkedVariables=none,LinkDesc="Target",LinkVar="None",PropertyName="Targets",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
+	VariableLinks(0)=(ExpectedType=Class'Engine.SeqVar_Player',LinkedVariables=(),LinkDesc="Target",LinkVar="None",PropertyName="Targets",bWriteable=false,bHidden=false,MinVars=1,MaxVars=255,DrawX=0,CachedProperty=none)
 	ObjName="Play Sound UI"
 }

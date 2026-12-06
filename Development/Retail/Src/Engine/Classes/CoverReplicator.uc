@@ -25,10 +25,10 @@ struct CoverReplicationInfo
 	structdefaultproperties
 	{
 		Link=none
-		SlotsEnabled=none
-		SlotsDisabled=none
-		SlotsAdjusted=none
-		SlotsCoverTypeChanged=none
+		SlotsEnabled=()
+		SlotsDisabled=()
+		SlotsAdjusted=()
+		SlotsCoverTypeChanged=()
 	}
 };
 

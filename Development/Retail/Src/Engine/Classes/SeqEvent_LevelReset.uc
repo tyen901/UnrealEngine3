@@ -4,6 +4,6 @@ class SeqEvent_LevelReset extends SequenceEvent
 defaultproperties
 {
 	bPlayerOnly=false
-	VariableLinks=none
+	VariableLinks=()
 	ObjName="Level Reset"
 }
