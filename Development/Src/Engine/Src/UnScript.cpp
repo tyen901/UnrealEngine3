@@ -1068,7 +1068,7 @@ void AActor::execSpawn( FFrame& Stack, RESULT_DECL )
 	const DOUBLE MSec = ( DOUBLE )SpawnTime * GSecondsPerCycle * 1000.0f;
 	if( MSec > PERF_SHOW_SLOW_SPAWN_CALLS_TAKING_LONG_TIME_AMOUNT )
 	{
-		debugf( NAME_PerfWarning, TEXT( "Time: %10f  Spawning: %s  For: %s " ), MSec, *SpawnClass->GetName(), *SpawnOwner->GetName() );
+		debugf( NAME_PerfWarning, TEXT( "Time: %10f  Spawning: %s  For: %s " ), MSec, *GetNameSafe(SpawnClass), *GetNameSafe(SpawnOwner) );
 	}
 #endif
 }

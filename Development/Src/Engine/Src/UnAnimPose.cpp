@@ -1001,7 +1001,7 @@ void UAnimNodeSequence::GetAnimationPose(UAnimSequence* InAnimSeq, INT& InAnimLi
 	// @remove me, trying to figure out why this is failing
 	if( AnimLinkup->BoneToTrackTable.Num() != NumBones )
 	{
-		debugf(TEXT("AnimLinkup->BoneToTrackTable.Num() != NumBones, BoneToTrackTable.Num(): %d, NumBones: %d, AnimName: %s, Owner: %s, Mesh: %s"), AnimLinkup->BoneToTrackTable.Num(), NumBones, *InAnimSeq->SequenceName.ToString(), *SkelComponent->GetOwner()->GetName(), *SkelComponent->SkeletalMesh->GetName());
+		debugf(TEXT("AnimLinkup->BoneToTrackTable.Num() != NumBones, BoneToTrackTable.Num(): %d, NumBones: %d, AnimName: %s, Owner: %s, Mesh: %s"), AnimLinkup->BoneToTrackTable.Num(), NumBones, *InAnimSeq->SequenceName.ToString(), *GetNameSafe(SkelComponent->GetOwner()), *SkelComponent->SkeletalMesh->GetName());
 	}
 	check(AnimLinkup->BoneToTrackTable.Num() == NumBones);
 
@@ -1435,7 +1435,7 @@ void UAnimNodeSequence::ExtractRootMotionUsingSpecifiedTimespan (UAnimSequence* 
 					DeltaMotionAtom.SetTranslation(MeshToCompTM.InverseTransformNormal(CompDeltaTranslation));
 				}
 #if 0
-				debugf(TEXT("%3.2f [%s] [%s] Extracted Root Motion Trans: %3.3f, Vect: %s, StartTime: %3.3f, EndTime: %3.3f, Weight : %0.3f"), GWorld->GetTimeSeconds(), *SkelComponent->GetOwner()->GetName(), *AnimSeqName.ToString(), DeltaMotionAtom.GetTranslation().Size(), *DeltaMotionAtom.GetTranslation().ToString(), StartTime, EndTime, NodeTotalWeight);
+				debugf(TEXT("%3.2f [%s] [%s] Extracted Root Motion Trans: %3.3f, Vect: %s, StartTime: %3.3f, EndTime: %3.3f, Weight : %0.3f"), GWorld->GetTimeSeconds(), *GetNameSafe(SkelComponent->GetOwner()), *AnimSeqName.ToString(), DeltaMotionAtom.GetTranslation().Size(), *DeltaMotionAtom.GetTranslation().ToString(), StartTime, EndTime, NodeTotalWeight);
 #endif
 			}
 			else

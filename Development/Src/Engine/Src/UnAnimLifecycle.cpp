@@ -267,7 +267,7 @@ void UAnimNodeSequence::SetAnim(FName InSequenceName)
 				   *GetName(),
 				   *InSequenceName.ToString(),
 				   *SkelComponent->GetName(),
-				   *SkelComponent->GetOwner()->GetName(),
+				   *GetNameSafe(SkelComponent->GetOwner()),
 				   *SkelComponent->SkeletalMesh->GetPathName()
 				   );
 		}

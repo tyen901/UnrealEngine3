@@ -2261,7 +2261,7 @@ void USkeletalMeshComponent::Tick(FLOAT DeltaTime)
 			debugf(NAME_DevAnim,TEXT( "SkelMeshComp: Name SkelMeshName Owner TickTotal UpdatePoseTotal TickNodesTotal UpdateTransformTotal UpdateRBTotal" ) );
 		}
 
-		debugf(NAME_DevAnim,TEXT( "SkelMeshComp: %s %s %s %f %f %f %f %f" ), *this->GetPathName(), *SkeletalMesh->GetPathName(), *GetOwner()->GetName(), TickTotal, UpdatePoseTotal, TickNodesTotal, UpdateTransformTotal, UpdateRBTotal );
+		debugf(NAME_DevAnim,TEXT( "SkelMeshComp: %s %s %s %f %f %f %f %f" ), *this->GetPathName(), *SkeletalMesh->GetPathName(), *GetNameSafe(GetOwner()), TickTotal, UpdatePoseTotal, TickNodesTotal, UpdateTransformTotal, UpdateRBTotal );
 	}
 #endif
 #if WITH_APEX

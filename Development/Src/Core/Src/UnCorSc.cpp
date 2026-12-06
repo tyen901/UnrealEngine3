@@ -1284,7 +1284,7 @@ void UObject::execDynArraySort( FFrame& Stack, RESULT_DECL )
 		}
 		else
 		{
-			Stack.Logf(NAME_ScriptWarning, TEXT("Dynamic array Sort: Failed to find comparison function '%s' in object '%s'"), *SortDelegate.FunctionName.ToString(), *SortDelegate.Object->GetName());
+			Stack.Logf(NAME_ScriptWarning, TEXT("Dynamic array Sort: Failed to find comparison function '%s' in object '%s'"), *SortDelegate.FunctionName.ToString(), *GetNameSafe(SortDelegate.Object));
 		}
 	}
 	else
@@ -2484,14 +2484,14 @@ IMPLEMENT_CAST_FUNCTION( UObject, CST_ObjectToInterface, execObjectToInterface )
 void UObject::execObjectToString( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_OBJECT(UObject,Obj);
-	*(FString*)Result = Obj->GetName();
+	*(FString*)Result = GetNameSafe(Obj);
 }
 IMPLEMENT_CAST_FUNCTION( UObject, CST_ObjectToString, execObjectToString );
 
 void UObject::execInterfaceToString( FFrame& Stack, RESULT_DECL )
 {
 	P_GET_INTERFACE(InterfaceValue);
-	*(FString*)Result = InterfaceValue.GetInterface() != NULL ? InterfaceValue.GetObject()->GetName() : TEXT("None");
+	*(FString*)Result = InterfaceValue.GetInterface() != NULL ? GetNameSafe(InterfaceValue.GetObject()) : FString(TEXT("None"));
 }
 IMPLEMENT_CAST_FUNCTION( UObject, CST_InterfaceToString, execInterfaceToString );
 

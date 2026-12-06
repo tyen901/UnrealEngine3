@@ -1997,7 +1997,7 @@ void URB_BodyInstance::SetPhysMaterialOverride( UPhysicalMaterial* NewPhysMateri
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *OwnerComponent->GetOwner()->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *GetNameSafe(OwnerComponent ? OwnerComponent->GetOwner() : NULL), *GetName());
 		return;
 	}
 #endif

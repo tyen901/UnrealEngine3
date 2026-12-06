@@ -340,7 +340,7 @@ void USkeletalMeshComponent::UpdateRBBonesFromSpaceBases(const FMatrix& CurrentL
 	// Check to see if this physics call is illegal during this tick group
 	if( GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork )
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdateRBBonesFromSpaceBases() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdateRBBonesFromSpaceBases() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -529,7 +529,7 @@ void USkeletalMeshComponent::UpdateRBJointMotors()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdateRBJointMotors() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdateRBJointMotors() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 

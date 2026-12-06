@@ -1581,7 +1581,7 @@ void USkeletalMeshComponent::AttachComponent(UActorComponent* Component,FName Bo
 		else
 		{
 #if !PS3 // hopefully will be found on PC
-			debugf(NAME_DevAnim,TEXT("USkeletalMeshComponent::AttachComponent : Could not find bone '%s' index: %d SpaceBases: %d in %s attaching: %s (%s %s)"), *BoneName.ToString(), BoneIndex, SpaceBases.Num(), *GetOwner()->GetName(), *Component->TemplateName.ToString(), *Component->GetName(), *Component->GetDetailedInfo() );
+			debugf(NAME_DevAnim,TEXT("USkeletalMeshComponent::AttachComponent : Could not find bone '%s' index: %d SpaceBases: %d in %s attaching: %s (%s %s)"), *BoneName.ToString(), BoneIndex, SpaceBases.Num(), *GetNameSafe(GetOwner()), *Component->TemplateName.ToString(), *Component->GetName(), *Component->GetDetailedInfo() );
 #endif
 		}
 	}

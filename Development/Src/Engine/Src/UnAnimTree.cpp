@@ -267,7 +267,7 @@ private:
 
 #if DEBUG_SLOTNODE_ANIMSEQPOOL
 		USkeletalMeshComponent * SkelComponent = Node->SkelComponent;
-		DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("Releasing SlotNode %x (%s) for SkeletalMesh %s"), Node, *Node->AnimSeqName.GetNameString(), (SkelComponent)?*SkelComponent->SkeletalMesh->GetName(): TEXT("NONE")));
+		DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("Releasing SlotNode %x (%s) for SkeletalMesh %s"), Node, *Node->AnimSeqName.GetNameString(), (SkelComponent) ? *GetNameSafe(SkelComponent->SkeletalMesh) : TEXT("NONE")));
 #endif 
 
 		INT IndexToRelease = Index;
@@ -428,7 +428,7 @@ UAnimNodeSequence * FSlotNodeAnimSequencePool::GetAnimNodeSequence( USkeletalMes
 	{
 #if DEBUG_SLOTNODE_ANIMSEQPOOL
 		// This function already has it, but I'd like to avoid Printf if possible
-		DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("Returning SlotNode %x for SkeletalMesh %s"), NewSeqNode, (SkelComponent)?*SkelComponent->SkeletalMesh->GetName(): TEXT("NONE")));
+		DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("Returning SlotNode %x for SkeletalMesh %s"), NewSeqNode, (SkelComponent) ? *GetNameSafe(SkelComponent->SkeletalMesh) : TEXT("NONE")));
 #endif
 
 		// Set Skelcomponent, and initialize and add ParentNodes
@@ -622,7 +622,7 @@ void FSlotNodeAnimSequencePool::FlushReleasedSlots(const USkeletalMeshComponent 
 			AnimSlotNodeSequencePool(I).SeqNode->SkelComponent == SkelComponent )
 		{
 #if DEBUG_SLOTNODE_ANIMSEQPOOL
-			debugf(TEXT("%s mesh is clearing slotnode(%x)"), (SkelComponent)?*SkelComponent->SkeletalMesh->GetName(): TEXT("NONE"), AnimSlotNodeSequencePool(I).SeqNode);
+			debugf(TEXT("%s mesh is clearing slotnode(%x)"), (SkelComponent) ? *GetNameSafe(SkelComponent->SkeletalMesh) : TEXT("NONE"), AnimSlotNodeSequencePool(I).SeqNode);
 #endif
 			ClearAnimNodeSequence(I);
 
@@ -648,7 +648,7 @@ void FSlotNodeAnimSequencePool::FlushReleasedSlots(const USkeletalMeshComponent 
 void FSlotNodeAnimSequencePool::ReleaseAllSlotNodeSequences(const USkeletalMeshComponent * SkelComponent)
 {
 #if DEBUG_SLOTNODE_ANIMSEQPOOL
-	DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("%s mesh is releasing all slotnodes"), (SkelComponent)?*SkelComponent->SkeletalMesh->GetName(): TEXT("NONE")));
+	DebugOutputAnimNodeSequencePool(FString::Printf(TEXT("%s mesh is releasing all slotnodes"), (SkelComponent) ? *GetNameSafe(SkelComponent->SkeletalMesh) : TEXT("NONE")));
 #endif
 
 	// for now brute forse

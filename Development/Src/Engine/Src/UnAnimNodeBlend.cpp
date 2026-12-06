@@ -470,7 +470,7 @@ void UAnimNodeCrossfader::execPlayOneShotAnim( FFrame& Stack, RESULT_DECL )
 			*GetName(),
 			*AnimSeqName.ToString(),
 			*SkelComponent->GetName(),
-			*SkelComponent->GetOwner()->GetName(),
+			*GetNameSafe(SkelComponent->GetOwner()),
 			*SkelComponent->TemplateName.ToString()
 			);
 #endif
@@ -517,7 +517,7 @@ void UAnimNodeCrossfader::execBlendToLoopingAnim( FFrame& Stack, RESULT_DECL )
 			*GetName(),
 			*AnimSeqName.ToString(),
 			*SkelComponent->GetName(),
-			*SkelComponent->GetOwner()->GetName(),
+			*GetNameSafe(SkelComponent->GetOwner()),
 			*SkelComponent->TemplateName.ToString()
 			);
 #endif

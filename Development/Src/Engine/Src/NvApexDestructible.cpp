@@ -268,7 +268,7 @@ void UApexStaticDestructibleComponent::UpdatePhysicsToRBChannels()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld && GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif // !FINAL_RELEASE
 	UApexDestructibleAsset *DestructibleAsset = Asset ? Cast<UApexDestructibleAsset>(Asset) : NULL;
@@ -811,7 +811,7 @@ void UApexStaticDestructibleComponent::UpdateRBKinematicData()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdateRBKinematicData() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdateRBKinematicData() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 

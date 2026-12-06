@@ -2562,57 +2562,28 @@ public:
 	 */
 	FString GetName() const
 	{
-		if( this == NULL )
-		{
-			return TEXT("None");
-		}
-		else
-		{
-			if (Index == INDEX_NONE)
-			{
-				return TEXT("<uninitialized>"); 
-			}
-			else
-			{
-				return Name.ToString();
-			}
-		}
+		return Index == INDEX_NONE ? FString(TEXT("<uninitialized>")) : Name.ToString();
 	}
-	// GetFullName optimization
-	void GetName(FString &ResultString) const
+	void GetName(FString& ResultString) const
 	{
-		if( this == NULL )
+		if (Index == INDEX_NONE)
 		{
-			ResultString = TEXT("None");
+			ResultString = TEXT("<uninitialized>");
 		}
 		else
 		{
-			if (Index == INDEX_NONE)
-			{
-				ResultString = TEXT("<uninitialized>"); 
-			}
-			else
-			{
-				Name.ToString(ResultString);
-			}
+			Name.ToString(ResultString);
 		}
 	}
 	void AppendName(FString& ResultString) const
 	{
-		if( this == NULL )
+		if (Index == INDEX_NONE)
 		{
-			ResultString += TEXT("None");
+			ResultString += TEXT("<uninitialized>");
 		}
 		else
 		{
-			if (Index == INDEX_NONE)
-			{
-				ResultString += TEXT("<uninitialized>"); 
-			}
-			else
-			{
-				Name.AppendString(ResultString);
-			}
+			Name.AppendString(ResultString);
 		}
 	}
 	FORCEINLINE const FName GetFName() const
@@ -3370,6 +3341,12 @@ public:
 #pragma pack(pop)
 static_assert(sizeof(UObject) == 0x3c && alignof(UObject) == 4);
 #endif
+
+/** Returns the object's name, or "None" for an absent object reference. */
+inline FString GetNameSafe(const UObject* Object)
+{
+	return Object ? Object->GetName() : FString(TEXT("None"));
+}
 
 /*-----------------------------------------------------------------------------
 	FObjectDuplicationParameters.

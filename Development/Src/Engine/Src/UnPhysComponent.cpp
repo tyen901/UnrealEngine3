@@ -487,7 +487,7 @@ void UPrimitiveComponent::SetPhysMaterialOverride(UPhysicalMaterial* NewPhysMate
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		return;
 	}
 #endif
@@ -798,7 +798,7 @@ void UPrimitiveComponent::AddImpulse(FVector Impulse, FVector Position, FName Bo
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddImpulse() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddImpulse() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		NxVec3 nImpulse = U2NPosition(Impulse);
@@ -901,7 +901,7 @@ void UPrimitiveComponent::AddRadialImpulse(const FVector& Origin, FLOAT Radius, 
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddRadialImpulse() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddRadialImpulse() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		AddRadialImpulseToBody(nActor, Origin, Radius, Strength, Falloff, bVelChange);
@@ -937,7 +937,7 @@ void UPrimitiveComponent::AddRadialForce(const FVector& Origin, FLOAT Radius, FL
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddRadialForce() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddRadialForce() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		AddRadialForceToBody(nActor, Origin, Radius, Strength, Falloff);
@@ -992,7 +992,7 @@ void UPrimitiveComponent::AddForceField(FForceApplicator* Applicator, const FBox
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call AddForceField) on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call AddForceField) on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -1027,7 +1027,7 @@ void UPrimitiveComponent::AddForce(FVector Force, FVector Position, FName BoneNa
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddForce() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddForce() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		NxVec3 nForce = U2NVectorCopy(Force);
@@ -1075,7 +1075,7 @@ void UPrimitiveComponent::AddTorque(FVector Torque, FName BoneName)
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddTorque() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddTorque() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		NxVec3 nTorque = U2NVectorCopy(Torque);
@@ -1152,7 +1152,7 @@ void UPrimitiveComponent::UpdateRBKinematicData()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdateRBKinematicData() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdateRBKinematicData() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -1165,7 +1165,7 @@ void UPrimitiveComponent::UpdateRBKinematicData()
 	const UBOOL bContainsNaN = PrimTM.ContainsNaN();
 	if( bContainsNaN == TRUE )
 	{
-		warnf( TEXT("PrimTM.ContainsNaN(): %s %s"), *Owner->GetName(), *GetName() );
+		warnf( TEXT("PrimTM.ContainsNaN(): %s %s"), *GetNameSafe(Owner), *GetName() );
 		check(!bContainsNaN && "Check log for the name of the asset having the NaN");
 	}
 #else
@@ -1433,7 +1433,7 @@ void UPrimitiveComponent::UpdatePhysicsToRBChannels()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld && GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif // !FINAL_RELEASE
 
@@ -1482,7 +1482,7 @@ void USkeletalMeshComponent::UpdatePhysicsToRBChannels()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld && GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call UpdatePhysicsToRBChannels() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif // !FINAL_RELEASE
 	
@@ -1552,7 +1552,7 @@ void USkeletalMeshComponent::WakeRigidBody(FName BoneName)
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call WakeRigidBody() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call WakeRigidBody() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 	if (BoneName == NAME_None && PhysicsAssetInstance)
@@ -1590,7 +1590,7 @@ void USkeletalMeshComponent::PutRigidBodyToSleep(FName BoneName)
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call PutRigidBodyToSleep() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call PutRigidBodyToSleep() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 	if (BoneName == NAME_None && PhysicsAssetInstance)
@@ -1704,7 +1704,7 @@ void USkeletalMeshComponent::SetBlockRigidBody(UBOOL bNewBlockRigidBody)
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call SetBlockRigidBody() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call SetBlockRigidBody() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		for (int i = 0; i < PhysicsAssetInstance->Bodies.Num(); i++)
@@ -1781,7 +1781,7 @@ void USkeletalMeshComponent::SetPhysMaterialOverride(UPhysicalMaterial* NewPhysM
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call SetPhysMaterialOverride() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		return;
 	}
 #endif
@@ -1898,7 +1898,7 @@ void USkeletalMeshComponent::SetRBLinearVelocity(const FVector& NewVel, UBOOL bA
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call SetRBLinearVelocity() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call SetRBLinearVelocity() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		for (INT i = 0; i < PhysicsAssetInstance->Bodies.Num(); i++)
@@ -1960,7 +1960,7 @@ void USkeletalMeshComponent::SetRBAngularVelocity(const FVector& NewAngVel, UBOO
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call SetRBAngularVelocity() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call SetRBAngularVelocity() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		// Find the root actor. We use its location as the center of the rotation.
@@ -2038,7 +2038,7 @@ void USkeletalMeshComponent::RetardRBLinearVelocity(const FVector& RetardDir, FL
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call RetardRBLinearVelocity() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call RetardRBLinearVelocity() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 
@@ -3667,7 +3667,7 @@ void USkeletalMeshComponent::AddRadialImpulse(const FVector& Origin, FLOAT Radiu
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddRadialImpulse() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddRadialImpulse() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		for(INT i=0; i<PhysicsAssetInstance->Bodies.Num(); i++)
@@ -3702,7 +3702,7 @@ void USkeletalMeshComponent::AddRadialForce(const FVector& Origin, FLOAT Radius,
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call AddRadialForce() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call AddRadialForce() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		for(INT i=0; i<PhysicsAssetInstance->Bodies.Num(); i++)
@@ -3739,7 +3739,7 @@ void USkeletalMeshComponent::AddForceField(FForceApplicator* Applicator, const F
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call AddForceField() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call AddForceField() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -5321,12 +5321,12 @@ void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 		// If you see these during gameplay (e.g. when ever you shoot and your projectile's mesh doesn't
 		// have the correct flags set, then that should be rectified asap)
 #if LOOKING_FOR_PERF_ISSUES
-		debugf(NAME_PerfWarning, TEXT("UStaticMeshComponent::InitComponentRBPhys: %s %s"), *StaticMesh->GetName(), *GetOwner()->GetName() );
+		debugf(NAME_PerfWarning, TEXT("UStaticMeshComponent::InitComponentRBPhys: %s %s"), *StaticMesh->GetName(), *GetNameSafe(GetOwner()) );
 #endif
 
 		if(!bFixed)
 		{
-			debugf( TEXT("InitComponentRBPhys : Trying to make a non-fixed per-triangle StaticMesh: Name: %s Owner: %s"), *StaticMesh->GetName(), *GetOwner()->GetName() );
+			debugf( TEXT("InitComponentRBPhys : Trying to make a non-fixed per-triangle StaticMesh: Name: %s Owner: %s"), *StaticMesh->GetName(), *GetNameSafe(GetOwner()) );
 			return;
 		}
 
@@ -5393,12 +5393,12 @@ void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 				//On iphone, temporarily do all cooking on device (lacking PhysX extensions)
 #if CONSOLE && !IPHONE && !ANDROID && !NGP && !PLATFORM_MACOSX
 				// Never cook tri-mesh on console (sloow) - just output a warning
-				debugf( TEXT("No Cached Per-Tri StaticMesh Physics Data Found Or Out Of Date (%s) (Owner: %s) - Aborting on console!"), *StaticMesh->GetName(), *Owner->GetName() );
+				debugf( TEXT("No Cached Per-Tri StaticMesh Physics Data Found Or Out Of Date (%s) (Owner: %s) - Aborting on console!"), *StaticMesh->GetName(), *GetNameSafe(Owner) );
 				GWorld->ReturnRBBody(BodyInstance);
 				BodyInstance = NULL;				
 				return;
 #else
-				debugf( TEXT("No Cached Per-Tri StaticMesh Physics Data Found Or Out Of Date (%s) (Owner: %s) - Cooking Now."), *StaticMesh->GetName(), *Owner->GetName() );
+				debugf( TEXT("No Cached Per-Tri StaticMesh Physics Data Found Or Out Of Date (%s) (Owner: %s) - Cooking Now."), *StaticMesh->GetName(), *GetNameSafe(Owner) );
 				MakeCachedPerTriMeshDataForStaticMesh(&TempTriData, StaticMesh, TotalScale, NULL);
 				CachedTriData = &TempTriData;
 #endif
@@ -5411,7 +5411,7 @@ void UStaticMeshComponent::InitComponentRBPhys(UBOOL bFixed)
 
 			if(!nTriMesh)
 			{
-				debugf( TEXT("No mesh was created (%s) (Owner: %s)."), *StaticMesh->GetName(), *Owner->GetName() );
+				debugf( TEXT("No mesh was created (%s) (Owner: %s)."), *StaticMesh->GetName(), *GetNameSafe(Owner) );
 				GWorld->ReturnRBBody(BodyInstance);
 				BodyInstance = NULL;
 				return;
@@ -5768,7 +5768,7 @@ void UBrushComponent::InitComponentRBPhys(UBOOL bFixed)
 		{
 			checkMsg(Brush != NULL, "Cannot recook brush data that has already been cooked (the model has been stripped out)");
 
-			debugf( TEXT("No Cached Brush Physics Data Found Or Out Of Date (%s) (Owner: %s) - Cooking Now."), *Brush->GetName(), *Owner->GetName() );
+			debugf( TEXT("No Cached Brush Physics Data Found Or Out Of Date (%s) (Owner: %s) - Cooking Now."), *Brush->GetName(), *GetNameSafe(Owner) );
 
 			BuildSimpleBrushCollision();
 			BuildPhysBrushData();
@@ -6410,7 +6410,7 @@ void URB_Handle::Detach( UBOOL bWillReattach )
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call RB_Handle::Detach() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call RB_Handle::Detach() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		// use correct scene
@@ -6510,7 +6510,7 @@ void URB_Handle::GrabComponent(UPrimitiveComponent* InComponent, FName InBoneNam
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call GrabComponent() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call GrabComponent() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -6661,7 +6661,7 @@ void URB_Handle::ReleaseComponent()
 			// Check to see if this physics call is illegal during this tick group
 			if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 			{
-				debugf(NAME_Error,TEXT("Can't call ReleaseComponent() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+				debugf(NAME_Error,TEXT("Can't call ReleaseComponent() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 			}
 #endif
 
@@ -6711,7 +6711,7 @@ void URB_Handle::SetLocation(FVector NewLocation)
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call SetLocation() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call SetLocation() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 	Location = NewLocation;
@@ -6787,7 +6787,7 @@ void URB_Handle::SetOrientation(const FQuat & NewOrientation)
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call SetOrientation() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call SetOrientation() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 	NxActor* KinActor = (NxActor*)KinActorData;
@@ -6900,7 +6900,7 @@ void URB_Spring::SetComponents(UPrimitiveComponent* InComponent1, FName InBoneNa
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call URB_Spring::SetComponents() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call URB_Spring::SetComponents() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 
@@ -7016,7 +7016,7 @@ void URB_Spring::Clear()
 	// Check to see if this physics call is illegal during this tick group
 	if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 	{
-		debugf(NAME_Error,TEXT("Can't call URB_Spring::Clear() on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+		debugf(NAME_Error,TEXT("Can't call URB_Spring::Clear() on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 	}
 #endif
 	// Turning off the spring may have some affect, so wake the bodies now.
@@ -7072,7 +7072,7 @@ void URB_Spring::Tick(FLOAT DeltaTime)
 		// Check to see if this physics call is illegal during this tick group
 		if (GWorld->InTick && GWorld->TickGroup == TG_DuringAsyncWork)
 		{
-			debugf(NAME_Error,TEXT("Can't call physics functions on (%s)->(%s) during async work!"), *Owner->GetName(), *GetName());
+			debugf(NAME_Error,TEXT("Can't call physics functions on (%s)->(%s) during async work!"), *GetNameSafe(Owner), *GetName());
 		}
 #endif
 		NxSpringAndDamperEffector* Spring = (NxSpringAndDamperEffector*)SpringData;
