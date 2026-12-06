@@ -4,7 +4,6 @@
 =============================================================================*/
 #include "../Inc/Editor.h"
 #include "EngineMaterialClasses.h"
-#include "UnPNG.h"
 #include "../Inc/EditorImageClasses.h"
 #include "../Inc/UnEdTextureImport.h"
 #include "../../Editor/Inc/MaterialFactoryNew.h"
