@@ -1,0 +1,26 @@
+float4x4 InvViewProj;
+float4	 ViewOrigin;
+
+#include "Common.usf"
+
+/** 
+* pass through the screenspace position/UV 
+*/
+void Main(
+	in float4 InPosition : POSITION,
+	in float2 InTexCoord : TEXCOORD0,
+	out float2 OutTexCoord : TEXCOORD0,
+	out float4 Forward : TEXCOORD1,
+	out float4 WorldVector : TEXCOORD2,
+	out float4 OutPosition : POSITION
+	)
+{
+	OutPosition = InPosition;
+	//OutSceneTexCoord = InPosition.xy / InPosition.w * ScreenPositionScaleBias.xy + ScreenPositionScaleBias.wz;
+	OutTexCoord = InTexCoord;
+
+	Forward = MulMatrix(InvViewProj,float4(0,0,0,1));
+	Forward = Forward/Forward.a-ViewOrigin;
+	WorldVector = MulMatrix(InvViewProj,InPosition);
+	WorldVector = WorldVector/WorldVector.a-ViewOrigin;
+}

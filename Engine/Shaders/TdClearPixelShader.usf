@@ -1,0 +1,12 @@
+#include "Common.usf"
+
+
+
+void Main(
+	in float2 SceneTexCoord : TEXCOORD0,
+	out float4 OutColor : COLOR0
+	)
+{
+	OutColor = float4(0.5,0.5,0.5,1);
+}
+

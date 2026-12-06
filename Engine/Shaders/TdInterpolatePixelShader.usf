@@ -1,0 +1,14 @@
+sampler2D TextureA;
+sampler2D TextureB;
+
+float iT;
+
+void Main(
+	in float2 TexCoord : TEXCOORD0,
+	out float4 OutColor : COLOR0
+	)
+{
+	float t = iT*2;
+	OutColor = tex2D(TextureA,TexCoord)*t + tex2D(TextureB,TexCoord)*(1.0-t);
+}
+

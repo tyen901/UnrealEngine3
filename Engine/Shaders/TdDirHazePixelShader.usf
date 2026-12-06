@@ -1,0 +1,48 @@
+#include "Common.usf"
+
+float4	 SunVector;
+
+float4	HazeColor;
+float4 HazePacked;
+
+/*
+float	AngleCurve = HazePacked.r;
+float	AngleStart = HazePacked.g;
+float	DistanceCurve = HazePacked.b;
+float	DistanceDivider = HazePacked.a;
+*/
+float4 HazePacked2;
+/*
+float	AngleClampHigh = HazePacked2.r;
+float	TotalClampCloseHigh	= HazePacked2.g;
+float	TotalClampFarHigh = HazePacked.b;
+float	TotalClampFarDistance = HazePacked.a;
+*/
+
+float Multiplier;
+float TotalClampLow;
+
+void Main(
+	in float2 TexCoord : TEXCOORD0,
+	in float4 Forward : TEXCOORD1,
+	in float4 WorldVector : TEXCOORD2,
+	out float4 OutColor : COLOR0
+
+	)
+{
+	float vsize	= length(WorldVector);
+	float ZCorrection = vsize/length(Forward);
+	WorldVector = WorldVector/vsize;
+	
+	float4 Color = tex2D(SceneColorTexture,TexCoord);
+	float DeviceZ = min(65536-1,CalcSceneDepth(TexCoord)*ZCorrection);
+	float ScaledDeviceZ = DeviceZ/(HazePacked.a);
+	float SceneDepth = clamp(pow(ScaledDeviceZ,HazePacked.b),0,500);
+	
+	float4 sunview = pow(clamp((dot(SunVector,WorldVector)+HazePacked.g)/(1+HazePacked.g),0,HazePacked2.r),HazePacked.r);	
+	OutColor.rgb = Multiplier*clamp(sunview.rgb*HazeColor*SceneDepth,TotalClampLow,DeviceZ>HazePacked2.a?HazePacked2.b:HazePacked2.g)+Color.rgb;
+	
+	OutColor.a = Color.a; // preserv depth
+	OutColor = RETURN_COLOR(OutColor);
+}
+

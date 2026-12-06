@@ -1,0 +1,18 @@
+#include "Common.usf"
+
+sampler2D	SceneColorUITexture;
+float fade;
+
+void Main(
+	in float4 ScreenPosition : TEXCOORD2,
+	in float2 SceneTexCoord : TEXCOORD0,
+	in float2 TexCoord : TEXCOORD1,
+	out float4 OutColor : COLOR0
+	)
+{
+	float4 Color = tex2D(SceneColorTexture,SceneTexCoord);
+	float4 ColorUI = tex2D(SceneColorUITexture,SceneTexCoord);
+
+	OutColor = RETURN_COLOR(lerp(Color, ColorUI, ColorUI.a));	
+}
+

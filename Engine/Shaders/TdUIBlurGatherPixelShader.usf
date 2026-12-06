@@ -1,0 +1,39 @@
+#include "Common.usf"
+
+/** The number of float4s the 2D sample offsets are packed into. */
+#define NUM_CHUNKS ((NUM_SAMPLES + 1) / 2)
+
+void Main(
+	in float4 OffsetUVs[NUM_CHUNKS] : TEXCOORD0,
+	out float4 OutColor : COLOR0
+	)
+{
+	float3 AvgBloomColor = 0.0f; 
+	float3 AvgSceneColor = 0.0f;
+	float AvgAlpha = 0.0f;
+
+	//Go through each chunk and take samples.  NUM_SAMPLES must be a factor of 2.
+	for(int ChunkIndex = 0;ChunkIndex < NUM_SAMPLES / 2;ChunkIndex++)
+	{
+		float4 SceneColorAndAlpha1 = CalcFullSceneColor(OffsetUVs[ChunkIndex].xy);
+
+		if(SceneColorAndAlpha1.a > 0.0f)
+		{
+			AvgSceneColor += SceneColorAndAlpha1.rgb*SceneColorAndAlpha1.a;
+			AvgAlpha += SceneColorAndAlpha1.a;
+			AvgBloomColor += any(SceneColorAndAlpha1.rgb > 1) ? SceneColorAndAlpha1.rgb*SceneColorAndAlpha1.a : 0.0f;
+		}
+		
+		float4 SceneColorAndAlpha2 = CalcFullSceneColor(OffsetUVs[ChunkIndex].wz);
+		if(SceneColorAndAlpha2.a > 0.0f)
+		{
+			AvgSceneColor += SceneColorAndAlpha2.rgb*SceneColorAndAlpha2.a;
+			AvgAlpha += SceneColorAndAlpha2.a;
+			AvgBloomColor += any(SceneColorAndAlpha2.rgb > 1) ? SceneColorAndAlpha2.rgb*SceneColorAndAlpha2.a : 0.0f;
+		}
+	}
+
+	OutColor = float4((AvgSceneColor + AvgBloomColor) / AvgAlpha, AvgAlpha/NUM_SAMPLES);
+}
+
+

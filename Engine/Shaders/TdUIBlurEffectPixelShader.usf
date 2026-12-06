@@ -1,0 +1,38 @@
+#include "Common.usf"
+
+sampler2D 	BlurredUITexture;
+sampler2D 	SceneColorUITexture;
+float BlurAmount;
+
+static const float ZoomPercent = 0.03f;
+static const float FadeStart = 0.5f;
+
+void Main(
+	in float4 ScreenPosition : TEXCOORD2,
+	in float2 SceneTexCoord : TEXCOORD0,
+	in float2 TexCoord : TEXCOORD1,
+	out float4 OutColor : COLOR0
+	)
+{
+	// Claculate new tex coords for zoom effect.
+	float2 ScaledCoords = (1.0f - ZoomPercent*BlurAmount)*(SceneTexCoord-0.5f) + 0.5f;
+
+	// Get texture values
+	float4 BlurredUI = tex2D(BlurredUITexture,ScaledCoords);
+	float4 ColorUI = tex2D(SceneColorUITexture,SceneTexCoord);
+
+	// Calculate alpha for sharp UI
+	float SharpAlpha = clamp((1.0f - 2.0f*BlurAmount + BlurAmount*BlurAmount), 0.0f, 1.0f);
+
+	// Calculate final color
+	OutColor = lerp(BlurredUI, ColorUI, SharpAlpha);
+
+	// Calculate fade out alpha
+	if(OutColor.a >0.01f && BlurAmount > FadeStart)
+	{
+		float ShiftedBlurAmount = (BlurAmount - FadeStart)/(1-FadeStart);		
+		OutColor.a *= clamp(1.0f-(ShiftedBlurAmount*ShiftedBlurAmount),0.0f, 1.0f);
+	}
+
+	OutColor = RETURN_COLOR(OutColor);	
+}

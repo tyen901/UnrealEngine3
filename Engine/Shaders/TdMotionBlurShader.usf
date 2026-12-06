@@ -1,0 +1,79 @@
+/*=============================================================================
+	MotionBlurPixelShader.usf: Blurs based on velocity vector.
+	Copyright © 1998-2007 Epic Games, Inc. All Rights Reserved.
+=============================================================================*/
+
+#include "Common.usf"
+
+#ifndef NUM_SAMPLES
+#define NUM_SAMPLES 8
+#define INV_NUM_SAMPLES 0.125		//(1/NUMSAMPLES)
+#define INV_TOTAL_WEIGHT 0.222222	//1/(NUM_SAMPLES*(NUM_SAMPLES+1)/2) 
+#endif
+
+float4 MotionPacked;
+float4 Destination;
+sampler2D MaskTexture;
+float4 RenderTargetClampParameter;
+
+/*=============================================================================
+ * Vertex Shader
+ *============================================================================*/
+
+void MainVertexShader(
+	float4 InPosition : POSITION,
+	float2 InScreenUV : TEXCOORD0,
+	out float4 OutScreenPositionAndUV : TEXCOORD0,
+	out float4 OutPosition : POSITION
+	)
+{
+	OutPosition = float4(InPosition.r,InPosition.g,0,1);								// Target position
+	OutScreenPositionAndUV = float4(InPosition.zw,InScreenUV);	// Background UV and position
+}
+
+
+void MainFallbackPixelShader( float4 ScreenPosition : TEXCOORD0, float2 InOther : TEXCOORD1, out float4 OutColor : COLOR0 )
+{
+
+	float2	ScreenUV			= ScreenPosition.zw;
+	OutColor = RETURN_COLOR( tex2D( SceneColorTexture, ScreenUV) );
+}
+
+float2 ClampUV(float2 UV)
+{
+	// Clamp the sampling UVs to avoid sampling from outside viewport region
+	// (hence render target size can be bigger than viewport region)
+	UV.x = clamp(UV.x, RenderTargetClampParameter.x, RenderTargetClampParameter.z);
+	UV.y = clamp(UV.y, RenderTargetClampParameter.y, RenderTargetClampParameter.w);
+	return UV;
+}
+
+void MainPixelShader( float4 ScreenPosition : TEXCOORD0, out float4 OutColor : COLOR0 )
+{
+	float2 DestinationScreenVector = (-0.5+float2(1-ScreenPosition.g,ScreenPosition.r))*2;
+	DestinationScreenVector.y = -DestinationScreenVector.y; // optimize the switching of the y
+	
+	float2	ScreenUV			= ScreenPosition.zw;
+	
+	float	ScreenCenterDistance = length(DestinationScreenVector);
+	DestinationScreenVector = DestinationScreenVector/ScreenCenterDistance;
+	ScreenCenterDistance = exp2(0.1 * log2(ScreenCenterDistance)) - 0.95;//
+	//ScreenCenterDistance = pow(ScreenCenterDistance,0.1)-0.95;
+	ScreenCenterDistance = clamp(ScreenCenterDistance,0,0.07);
+	
+	float amount = ScreenCenterDistance*MotionPacked.r;
+	
+	float4 Result = float4(0,0,0,0);
+	float2 uv = ScreenUV;
+	float offset = DestinationScreenVector*amount*INV_NUM_SAMPLES;
+	float Weight = 1.0f;
+	for (int k = 0; k < NUM_SAMPLES; k++) // get both depth and color simultaneously 
+	{
+		float4 tmpresult = tex2D( SceneColorTexture,ClampUV(uv));
+		uv+= offset;
+		Result += tmpresult*Weight;
+		Weight -= INV_NUM_SAMPLES;
+	}
+	
+	OutColor = RETURN_COLOR( float4(Result.rgb*INV_TOTAL_WEIGHT, 1) );
+}

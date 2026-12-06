@@ -1,0 +1,81 @@
+#include "Common.usf"
+
+
+#if !XBOX
+sampler2D ColorCurvesKTexture;
+sampler2D ColorCurvesMTexture;
+#endif
+
+sampler2D ExposureTexture;
+sampler2D SaturationMaskTexture;
+float4 SceneShadowsAndDesaturation;  // RGB = SceneShadows, A = (1-SceneDesaturation)
+float4 SceneInverseHighLights;       // RGB = 1 / SceneHighLights
+float4 SceneMidTones;                // RGB = SceneMidTones
+float4 SceneScaledLuminanceWeights;  // RGB = LuminanceWeights * SceneDesaturation
+float	   Debug;
+float	   UseMask;
+
+static float3 SceneShadows      = SceneShadowsAndDesaturation.rgb;
+static float  SceneDesaturation = SceneShadowsAndDesaturation.a;
+
+float4 GammaColorScaleAndInverse;
+float4 GammaOverlayColor;
+
+static float3 GammaColorScale = GammaColorScaleAndInverse.rgb; 
+static float  GammaInverse    = GammaColorScaleAndInverse.a;
+
+#define NUM_CURVE_SEGMENTS 16
+float3 Ms[NUM_CURVE_SEGMENTS];
+float3 Bs[NUM_CURVE_SEGMENTS];
+
+
+void Main(
+	in float2 SceneTexCoord : TEXCOORD0,
+	out float4 OutColor : COLOR0
+	)
+{
+	half3 Color = tex2D(SceneColorTexture,SceneTexCoord).rgb;
+		
+	half Exposure = tex2D(ExposureTexture, float2(0.5, 0.5)).r*64;
+	
+	Color = pow(saturate(Color * Exposure) * SceneInverseHighLights - SceneShadows, SceneMidTones.rgb);
+	
+	float4 SceneScaledLuminanceWeightsMasked = SceneScaledLuminanceWeights;
+	float SceneDesaturationMasked = SceneDesaturation;
+
+	half3 ScaledLuminance = dot(Color.rgb, SceneScaledLuminanceWeightsMasked.rgb);
+	half3 MaterialResult = GammaOverlayColor.rgb + Color * SceneDesaturationMasked  + ScaledLuminance;
+
+	OutColor.rgb = pow(saturate(MaterialResult.rgb * GammaColorScale.rgb), GammaInverse);
+
+#if XBOX
+	
+	int SegmentR = trunc(OutColor.r*(NUM_CURVE_SEGMENTS-1));
+	SegmentR = clamp(SegmentR,0,NUM_CURVE_SEGMENTS-2);
+	OutColor.r = OutColor.r*Ms[SegmentR].r+Bs[SegmentR].r;
+
+	int SegmentG = trunc(OutColor.g*(NUM_CURVE_SEGMENTS-1));
+	SegmentG = clamp(SegmentG,0,NUM_CURVE_SEGMENTS-2);
+	OutColor.g = OutColor.g*Ms[SegmentG].g+Bs[SegmentG].g;
+	
+	int SegmentB = trunc(OutColor.b*(NUM_CURVE_SEGMENTS-1));
+	SegmentB = clamp(SegmentB,0,NUM_CURVE_SEGMENTS-2);
+	OutColor.b = OutColor.b*Ms[SegmentB].b+Bs[SegmentB].b;
+
+
+#else
+
+	float Correction = 15.0f/16.0f;
+
+	float4 rCurve = tex2D(ColorCurvesKTexture, float2(saturate(OutColor.r*Correction), 0.0f)); //Ktex.r = Curves
+	float4 gCurve = tex2D(ColorCurvesKTexture, float2(saturate(OutColor.g*Correction), 0.0f));
+	float4 bCurve = tex2D(ColorCurvesMTexture, float2(saturate(OutColor.b*Correction), 0.0f));
+	OutColor.r = OutColor.r*rCurve.r + rCurve.g; //KTexture.r = Ms.r   KTexture.g = Bs.r
+	OutColor.g = OutColor.g*gCurve.b + gCurve.a; //KTexture.b = Ms.g   KTexture.a = Bs.g
+	OutColor.b = OutColor.b*bCurve.r + bCurve.g; //MTexture.r = Ms.b   MTexture.g = Bs.b
+
+#endif
+
+	OutColor.a = 1;
+}
+

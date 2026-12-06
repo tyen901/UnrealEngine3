@@ -1,0 +1,65 @@
+#include "Common.usf"
+
+sampler2D	SceneColorUITexture;
+float fade;
+
+float4 ComputeColorWithFakeAlpha(float4 SceneColor)
+{
+	float4 output = SceneColor;
+	
+	// Alpha can never be smaller than the red channel
+	float MinAlpha = output.r;
+	float OriginalAlpha = output.a;	
+	
+	// We have three cases:
+	// More G than B, more B than G, or equal amounts of B and G.
+	if(output.g == output.b)
+	{
+		//Assume this is the ClearColor showing. 
+		//If it is 1 we must assume alpha is 0 or use R as alpha.
+		output.a = 1.0f - output.g;
+	}
+	else if(output.g > output.b)
+	{
+		//Some green must be coming from the UI. 
+		//Assume all blue is coming from ClearColor.
+		output.a = 1.0f - output.b;
+	}
+	else
+	{
+		//Some blue must be coming from the UI. 
+		//Assume all green is coming from ClearColor.
+		output.a = 1.0f - output.g;
+	}
+	
+	// Calculate final alpha
+	output.a = max(output.a, MinAlpha); 	
+	
+	if(output.a > 0.0f && output.a < 1.0f) 
+	{
+		// Color Correction
+		output.r = output.r/output.a;
+		output.b = 1 + (output.b - 1)/output.a;
+		output.g = 1 + (output.g - 1)/output.a;
+		
+		// Desaturation hack
+		float sum = output.r + output.b + output.g;
+		float3 avg3 = sum/3.0f;
+		output.rgb = lerp(avg3, output.rgb, output.a*output.a);
+
+		// Fade out hack
+		output.a *= output.a;
+	}
+	
+	return output;
+}
+
+void Main(
+	in float4 ScreenPosition : TEXCOORD2,
+	in float2 SceneTexCoord : TEXCOORD0,
+	in float2 TexCoord : TEXCOORD1,
+	out float4 OutColor : COLOR0
+	)
+{
+	OutColor = RETURN_COLOR(ComputeColorWithFakeAlpha (tex2D(SceneColorUITexture,SceneTexCoord)));
+}

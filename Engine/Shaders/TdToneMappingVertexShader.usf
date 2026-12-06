@@ -1,0 +1,19 @@
+
+
+#include "Common.usf"
+
+half4 SceneCoordinateScaleBias;
+
+/** 
+* pass through the screenspace position/UV 
+*/
+void Main(
+	in float4 InPosition : POSITION,
+	in float2 InTexCoord : TEXCOORD0,
+	out float2 OutSceneTexCoord : TEXCOORD0,
+	out float4 OutPosition : POSITION
+	)
+{
+	OutPosition = float4(InPosition.rg,0,1);
+	OutSceneTexCoord = InTexCoord.xy * SceneCoordinateScaleBias.xy + SceneCoordinateScaleBias.wz;
+}
