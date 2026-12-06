@@ -1649,9 +1649,80 @@ void appShowGameWindow()
 #endif
 }
 
+#if UE3_RETAIL_TD
+static const TCHAR* GetInstalledRetailLanguage()
+{
+	HKEY Key = NULL;
+	if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, TEXT("SOFTWARE\\EA Games\\Mirror's Edge"), 0, KEY_READ, &Key) != ERROR_SUCCESS)
+	{
+		return NULL;
+	}
+
+	TArray<TCHAR> Locale;
+	DWORD Type = 0;
+	DWORD Size = 0;
+	LONG Result = RegQueryValueExW(Key, TEXT("Locale"), NULL, &Type, NULL, &Size);
+	if (Result == ERROR_SUCCESS && (Type == REG_SZ || Type == REG_EXPAND_SZ) && Size >= sizeof(TCHAR) && Size % sizeof(TCHAR) == 0)
+	{
+		Locale.AddZeroed(Size / sizeof(TCHAR) + 1);
+		Result = RegQueryValueExW(Key, TEXT("Locale"), NULL, &Type, reinterpret_cast<BYTE*>(Locale.GetData()), &Size);
+	}
+	RegCloseKey(Key);
+	if (Result != ERROR_SUCCESS || Locale.Num() == 0 || (Type != REG_SZ && Type != REG_EXPAND_SZ))
+	{
+		return NULL;
+	}
+
+	const TCHAR* Value = Locale.GetData();
+	if (appStricmp(Value, TEXT("zh_TW")) == 0)
+	{
+		return TEXT("CHT");
+	}
+
+	static const struct
+	{
+		const TCHAR* Prefix;
+		const TCHAR* Language;
+	} Languages[] =
+	{
+		{ TEXT("en"), TEXT("INT") },
+		{ TEXT("fr"), TEXT("FRA") },
+		{ TEXT("es"), TEXT("ESN") },
+		{ TEXT("de"), TEXT("DEU") },
+		{ TEXT("it"), TEXT("ITA") },
+		{ TEXT("ru"), TEXT("RUS") },
+		{ TEXT("pl"), TEXT("POL") },
+		{ TEXT("pt"), TEXT("POR") },
+		{ TEXT("cs"), TEXT("CZE") },
+		{ TEXT("hu"), TEXT("HUN") },
+		{ TEXT("jp"), TEXT("JPN") },
+		{ TEXT("ko"), TEXT("KOR") },
+		{ TEXT("zh"), TEXT("CHS") },
+	};
+	for (const auto& Entry : Languages)
+	{
+		if (appStrnicmp(Value, Entry.Prefix, 2) == 0)
+		{
+			return Entry.Language;
+		}
+	}
+	return NULL;
+}
+#endif
+
 /** Returns the language setting that is configured for the platform */
 FString appGetLanguageExt(void)
 {
+#if UE3_RETAIL_TD
+	if (const TCHAR* Language = GetInstalledRetailLanguage())
+	{
+		return FString(Language);
+	}
+
+	FString Language;
+	GConfig->GetString(TEXT("Engine.Engine"), TEXT("Language"), Language, GEngineIni);
+	return Language.Len() ? Language : FString(TEXT("INT"));
+#else
 	static FString LangExt = TEXT("");
 	if (LangExt.Len())
 	{
@@ -1684,6 +1755,7 @@ FString appGetLanguageExt(void)
 		LangExt = TEXT("INT");
 	}
 	return LangExt;
+#endif
 }
 
 

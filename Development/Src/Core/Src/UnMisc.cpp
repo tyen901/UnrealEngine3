@@ -949,12 +949,14 @@ FString FFilename::GetLocalizedFilename( const TCHAR* Language ) const
 
 	FString BaseName = GetBaseFilename();
 
+#if !UE3_RETAIL_TD
 	// If the name already has a language appended, remove it
 	INT Offset = BaseName.InStr( TEXT( "_LOC_" ), FALSE, TRUE );
 	if( Offset >= 0 )
 	{
 		BaseName = BaseName.Left( Offset + 4 );
 	}
+#endif
 
 	// Append _LANG to filename.
 	LocalizedFilename += BaseName + TEXT( "_" ) + Language;
