@@ -30,6 +30,10 @@ foreach(dir IN ITEMS crt/include sdk/include/ucrt sdk/include/shared sdk/include
     string(APPEND compile_flags " -imsvc\"${sdk_root}/${dir}\"")
 endforeach()
 
+# The Windows SDK must supply shared headers such as rpcsal.h before legacy DirectX.
+cmake_path(SET legacy_directx NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../Development/External/DirectX9/Include")
+string(APPEND compile_flags " -imsvc\"${legacy_directx}\"")
+
 set(link_flags)
 foreach(dir IN ITEMS crt/lib/x86 sdk/lib/ucrt/x86 sdk/lib/um/x86)
     if(NOT IS_DIRECTORY "${sdk_root}/${dir}")

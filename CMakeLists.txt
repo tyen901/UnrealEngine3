@@ -1000,8 +1000,6 @@ if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
         "${stock_ue3}/Engine/Src/UnPhysLevel.cpp")
     ue3_link_retail_physx(UE3RetailRuntime)
     ue3_add_win32_import_library(RetailXInput "${ue3_source}/WinDrv/Src/XInput1_3.def")
-    target_include_directories(UE3RetailRuntime SYSTEM PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/DirectX9/Include")
     ue3_add_win32_import_library(RetailD3DXMath
         "${CMAKE_CURRENT_SOURCE_DIR}/Development/External/DirectX9/d3dx10_35.def")
     target_compile_definitions(UE3RetailRuntime PUBLIC _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0 WITH_WINTAB=0 UE3_RETAIL_NATIVE_LOOKUP=1 UE3_RETAIL_BINK_MOVIES=1 UE3_WITH_DESKTOP_EDITOR=1)
