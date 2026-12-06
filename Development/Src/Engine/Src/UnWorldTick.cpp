@@ -568,7 +568,8 @@ void TickActorComponents(AActor* Actor,FLOAT DeltaSeconds,ELevelTick TickType,
 {
 #if STATS
 	const FTickGroupStats& GroupStats = TickGroupStats[GWorld->TickGroup];
-	SCOPE_CYCLE_COUNTER(GroupStats.ComponentTime);
+	const DWORD ComponentTimeStat = GroupStats.ComponentTime;
+	SCOPE_CYCLE_COUNTER(ComponentTimeStat);
 #endif
 	const UBOOL bShouldTick = ((TickType != LEVELTICK_ViewportsOnly) ||
 		Actor->PlayerControlled());
@@ -681,7 +682,8 @@ template<typename ITER> void TickActors(UWorld* World,FLOAT DeltaSeconds,
 {
 #if STATS
 	const FTickGroupStats& GroupStats = TickGroupStats[World->TickGroup];
-	SCOPE_CYCLE_COUNTER(GroupStats.ActorTime);
+	const DWORD ActorTimeStat = GroupStats.ActorTime;
+	SCOPE_CYCLE_COUNTER(ActorTimeStat);
 #endif
 	World->NewlySpawned.Reset();
 	// Use the specified iterator to iterate through the list of actors
