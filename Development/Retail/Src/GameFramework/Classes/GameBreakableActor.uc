@@ -147,7 +147,7 @@ function BreakStepApart(int BrokenStep)
 		StaticMeshComponent.SetStaticMesh(BreakableSteps[BrokenStep].BreakMesh);
 	}
 	SetPhysics(BreakableSteps[BrokenStep].Physics);
-	if(int(BreakableSteps[BrokenStep].Physics) == int(10))
+	if(BreakableSteps[BrokenStep].Physics == PHYS_RigidBody)
 	{
 		StaticMeshComponent.WakeRigidBody();
 	}
