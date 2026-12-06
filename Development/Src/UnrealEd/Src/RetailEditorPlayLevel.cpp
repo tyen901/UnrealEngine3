@@ -189,7 +189,7 @@ void UEditorEngine::StartQueuedPlayMapRequest()
 
 namespace
 {
-void TestEditorMap(UEditorEngine& Editor)
+void TestEditorMap(UUnrealEdEngine& Editor)
 {
 	static UBOOL Initialized = FALSE, Finished = FALSE;
 	static FString Source, Destination, ActorName;
@@ -385,7 +385,10 @@ void UEditorEngine::Tick(FLOAT DeltaSeconds)
 		}
 	}
 	TickNativeEditorFixture(*this);
-	TestEditorMap(*this);
+	if (GUnrealEd == this)
+	{
+		TestEditorMap(*GUnrealEd);
+	}
 }
 
 namespace
