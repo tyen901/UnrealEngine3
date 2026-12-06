@@ -35,6 +35,29 @@ void UEditorEngine::StaticConstructor()
 {
 }
 
+namespace UE3::EngineStartup
+{
+void InitializeBase(UEngine& Engine);
+}
+
+namespace UE3::RetailEditor
+{
+void CreateAssetOnlyEngine()
+{
+	UClass* Class = UObject::StaticLoadClass(UEditorEngine::StaticClass(), NULL,
+		TEXT("engine-ini:Engine.Engine.EditorEngine"), NULL, LOAD_None, NULL);
+	if (!Class)
+	{
+		appErrorf(TEXT("No editor engine is configured for asset authoring"));
+	}
+	Class->GetDefaultObject(TRUE);
+	Class->ConditionalLink();
+	GEngine = GEditor = ConstructObject<UEditorEngine>(Class);
+	// Source factories need the editor and core services, not a rendered world.
+	EngineStartup::InitializeBase(*GEditor);
+}
+}
+
 void UEditorEngine::InitEditor()
 {
 	UEngine::Init();
@@ -77,7 +100,7 @@ void UEditorEngine::FinishDestroy()
 		delete InEditorPropagator;
 		delete RemotePropagator;
 
-		if (!GIsUCCMake)
+		if (!GIsUCCMake && GWorld)
 		{
 			if (UE3::RetailUnrealEd::FEdMode* Mode = UE3::RetailUnrealEd::GEditorModeTools().GetCurrentMode())
 			{

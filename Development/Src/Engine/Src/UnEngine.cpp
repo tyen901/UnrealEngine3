@@ -834,9 +834,9 @@ void UEngine::StaticConstructor()
 }
 
 //
-// Initialize the engine.
-//
-void UEngine::Init()
+namespace UE3::EngineStartup
+{
+void InitializeBase(UEngine& Engine)
 {
 	// Add input key names.
 	#define DEFINE_KEY(Name, Unused) KEY_##Name = FName(TEXT(#Name));
@@ -878,7 +878,15 @@ void UEngine::Init()
 	}
 
 	// Add to root.
-	AddToRoot();
+	Engine.AddToRoot();
+}
+}
+
+// Initialize the engine.
+//
+void UEngine::Init()
+{
+	UE3::EngineStartup::InitializeBase(*this);
 
 #if UE3_RETAIL_NATIVE_LOOKUP
 	if (GIsUCCMake)
