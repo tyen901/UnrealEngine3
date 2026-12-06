@@ -56,7 +56,13 @@ set(core ${runtime}/Core/Serialization)
 set(script ${runtime}/Core/Script)
 set(objects ${runtime}/Core/Object)
 set(math ${runtime}/Core/Math)
-add_library(RetailCore STATIC
+add_library(UE3NativeCore STATIC
+    "${ue3_core}/Src/UnArcMemory.cpp"
+    "${ue3_core}/Src/UnName.cpp")
+target_include_directories(UE3NativeCore PUBLIC "${ue3_core}/Inc")
+target_compile_features(UE3NativeCore PUBLIC cxx_std_20)
+
+add_library(RetailCore STATIC EXCLUDE_FROM_ALL
     ${config}/UnConfig.cpp
     ${core}/PackageArchive.cpp
     ${core}/PackageClassConfig.cpp
@@ -82,8 +88,6 @@ add_library(RetailCore STATIC
     ${objects}/ObjectHash.cpp
     ${objects}/PackageClassObjects.cpp
     ${objects}/UnObj.cpp
-    "${ue3_core}/Src/UnArcMemory.cpp"
-    "${ue3_core}/Src/UnName.cpp"
     "${ue3_core}/Src/UnScriptScalar.cpp"
     ${script}/NativeFunctionBinding.cpp
     ${script}/ScriptFrame.cpp
@@ -92,7 +96,7 @@ add_library(RetailCore STATIC
 )
 target_include_directories(RetailCore PUBLIC "${runtime}" "${ue3_core}/Inc" ${config} ${core} ${script} ${objects} ${math})
 target_compile_features(RetailCore PUBLIC cxx_std_20)
-target_link_libraries(RetailCore PRIVATE RetailLzo)
+target_link_libraries(RetailCore PUBLIC UE3NativeCore PRIVATE RetailLzo)
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(retained_core_sources
         "${ue3_core}/Src/Core.cpp"
@@ -167,7 +171,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_link_libraries(RetailPNG PUBLIC RetailZlib)
     add_library(RetailCoreCompression OBJECT "${ue3_core}/Src/UnCompression.cpp")
     set_target_properties(RetailCoreCompression PROPERTIES EXCLUDE_FROM_ALL TRUE)
-    target_link_libraries(RetailCoreCompression PRIVATE RetailCore PUBLIC RetailLzo RetailZlib)
+    target_link_libraries(RetailCoreCompression PRIVATE UE3NativeCore PUBLIC RetailLzo RetailZlib)
     target_compile_definitions(RetailCoreCompression PRIVATE _WINDOWS WIN32 UNICODE _UNICODE WITH_APEX=0 WITH_GFx=0)
     target_include_directories(RetailCoreCompression PRIVATE
         "${ue3_core}/Inc/Licensee" "${ue3_engine}/Inc" "${ue3_source}/WinDrv/Inc")
@@ -177,11 +181,11 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     if(UE3_BUILD_RETAIL_RUNTIME)
         list(APPEND retained_core_sources "${ue3_core}/Src/UnScriptPatcher.cpp")
     endif()
-    target_sources(RetailCore PRIVATE ${retained_core_sources})
-    target_link_libraries(RetailCore PRIVATE crypt32 dbghelp iphlpapi ole32 oleaut32 psapi shell32 winmm)
-    target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
+    target_sources(UE3NativeCore PRIVATE ${retained_core_sources})
+    target_link_libraries(UE3NativeCore PRIVATE crypt32 dbghelp iphlpapi ole32 oleaut32 psapi shell32 winmm)
+    target_compile_definitions(UE3NativeCore PUBLIC UE3_RETAIL_OPEN_FACEFX=1)
     if(UE3_BUILD_RETAIL_RUNTIME)
-        target_compile_definitions(RetailCore PUBLIC UE3_RETAIL_TD=1)
+        target_compile_definitions(UE3NativeCore PUBLIC UE3_RETAIL_TD=1)
     endif()
     set_property(SOURCE "${ue3_core}/Src/UnCoreNative.cpp" "${ue3_core}/Src/UnClass.cpp" "${ue3_core}/Src/UnCorSc.cpp" "${ue3_core}/Src/UHelpCommandlet.cpp"
         APPEND PROPERTY COMPILE_DEFINITIONS FINAL_RELEASE=0)
@@ -194,8 +198,8 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     endif()
 endif()
 if(WIN32)
-    target_sources(RetailCore PRIVATE "${ue3_core}/Src/WindowsNameText.cpp")
-    target_include_directories(RetailCore PUBLIC ${runtime}/Platform/Windows)
+    target_sources(UE3NativeCore PRIVATE "${ue3_core}/Src/WindowsNameText.cpp")
+    target_include_directories(UE3NativeCore PUBLIC ${runtime}/Platform/Windows)
 endif()
 if(MSVC)
     set_source_files_properties(${math}/Interpolation.cpp ${math}/Transform.cpp PROPERTIES COMPILE_OPTIONS /fp:strict)
@@ -204,7 +208,7 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 set(sequence ${runtime}/Engine/Sequence)
-add_library(RetailSequence STATIC
+add_library(RetailSequence STATIC EXCLUDE_FROM_ALL
     ${sequence}/CookedSequence.cpp
     ${sequence}/Sequence.cpp
     ${sequence}/SequenceEvent.cpp
@@ -217,7 +221,7 @@ target_compile_features(RetailSequence PUBLIC cxx_std_20)
 target_link_libraries(RetailSequence PUBLIC RetailCore)
 
 set(matinee ${runtime}/Engine/Matinee)
-add_library(RetailMatinee STATIC
+add_library(RetailMatinee STATIC EXCLUDE_FROM_ALL
     ${matinee}/CookedMatinee.cpp
     ${matinee}/InterpGroup.cpp
     ${matinee}/InterpTrackEvent.cpp
@@ -231,7 +235,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 set(world ${runtime}/Engine/World)
-add_library(RetailActorMovement STATIC
+add_library(RetailActorMovement STATIC EXCLUDE_FROM_ALL
     ${world}/ActorMovement.cpp
     "${ue3_engine}/Src/PrimitiveComponent.cpp"
     "${ue3_engine}/Src/UnOctree.cpp"
@@ -254,13 +258,13 @@ target_include_directories(RetailActorMovement PUBLIC ${world} "${ue3_engine}/In
 target_compile_definitions(RetailActorMovement PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
 target_link_libraries(RetailActorMovement PUBLIC RetailCore RetailLevel)
 
-add_library(RetailTravel STATIC "${ue3_engine}/Src/UnURL.cpp")
+add_library(RetailTravel STATIC EXCLUDE_FROM_ALL "${ue3_engine}/Src/UnURL.cpp")
 target_include_directories(RetailTravel PUBLIC "${ue3_engine}/Inc")
 target_compile_features(RetailTravel PUBLIC cxx_std_20)
 target_compile_definitions(RetailTravel PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
 target_link_libraries(RetailTravel PUBLIC RetailCore)
 
-add_library(RetailLevel STATIC "${ue3_engine}/Src/UnLevel.cpp")
+add_library(RetailLevel STATIC EXCLUDE_FROM_ALL "${ue3_engine}/Src/UnLevel.cpp")
 target_include_directories(RetailLevel PUBLIC "${ue3_engine}/Inc")
 target_compile_features(RetailLevel PUBLIC cxx_std_20)
 target_compile_definitions(RetailLevel PRIVATE UE3_RETAIL_RECONSTRUCTION=1)
@@ -281,7 +285,7 @@ if(BUILD_TESTING)
 endif()
 if(WIN32)
     include("${runtime}/Platform/Windows/WindowsStructuredException.cmake")
-    ue3_add_structured_exception_source(RetailCore)
+    ue3_add_structured_exception_source(UE3NativeCore)
 endif()
 
 add_library(UE3::Core ALIAS RetailCore)
@@ -293,9 +297,7 @@ add_library(UE3::ActorMovement ALIAS RetailActorMovement)
 add_library(UE3::BitCopy ALIAS RetailUE3BitCopy)
 
 add_library(RetailEngine INTERFACE)
-target_link_libraries(RetailEngine INTERFACE
-    RetailCore RetailSequence RetailMatinee RetailActorMovement RetailUE3BitCopy
-)
+target_link_libraries(RetailEngine INTERFACE UE3NativeCore RetailUE3BitCopy)
 add_library(UE3::Engine ALIAS RetailEngine)
 
 if(UE3_BUILD_RETAIL_RUNTIME AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
