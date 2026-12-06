@@ -5639,7 +5639,7 @@ INT FDynamicBeam2EmitterData::FillData_Noise(FAsyncBufferFillData& Me)
 				}
 				else
 				{
-					LastUp == THE_Up;
+					LastUp = THE_Up;
 				}
 
 				if (SheetIndex)

@@ -21,7 +21,7 @@ class WxRect : public wxRect
 {
 public:
 	/** Default constructor */
-	WxRect() : wxRect(x, y, width, height)
+	WxRect() : wxRect()
 	{}
 
 	/** Copy constructor */

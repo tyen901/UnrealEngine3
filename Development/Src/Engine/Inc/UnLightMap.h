@@ -846,7 +846,7 @@ struct FLightMapCoefficients
 	UBOOL operator==( const FLightMapCoefficients& RHS ) const
 	{
 		return Coverage == RHS.Coverage &&
-			   Coefficients == RHS.Coefficients;
+			   appMemcmp(Coefficients, RHS.Coefficients, sizeof(Coefficients)) == 0;
 	}
 };
 

@@ -41,7 +41,7 @@ struct FDatabaseColumnInfo
 
 	UBOOL operator==(const FDatabaseColumnInfo& OtherFDatabaseColumnInfo) const  
 	{  
-		return (ColumnName==ColumnName) && (DataType==DataType);  
+		return (ColumnName == OtherFDatabaseColumnInfo.ColumnName) && (DataType == OtherFDatabaseColumnInfo.DataType);  
 	}  
 
 };   

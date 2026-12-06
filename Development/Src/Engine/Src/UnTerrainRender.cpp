@@ -1288,7 +1288,7 @@ UBOOL FTerrainVertexBuffer::FillData(INT TessellationLevel)
 					DestVertex->GradientX = (SWORD)appTrunc((HeightPosX - HeightNegX) / (FLOAT)GridLength / 2.0f * ScaleX);
 					DestVertex->GradientY = (SWORD)appTrunc((HeightPosY - HeightNegY) / (FLOAT)GridLength / 2.0f * ScaleY);
 
-					if ((MorphingFlags && ETMORPH_Height) != 0)
+					if ((MorphingFlags & ETMORPH_Height) != 0)
 					{
 						FTerrainMorphingVertex* DestMorphVert = (FTerrainMorphingVertex*)Buffer;
 
