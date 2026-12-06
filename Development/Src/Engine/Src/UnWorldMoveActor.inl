@@ -146,10 +146,12 @@ UBOOL UWorld::MoveActor
 				TraceFlags |= TRACE_Material;
 			}
 
+#if !UE3_RETAIL_TD
 			if( MoveFlags & MOVE_SingleBlocking )
 			{
 				TraceFlags |= TRACE_SingleResult | TRACE_Blocking;
 			}
+#endif
 
 			if( Actor->bCollideActors )
 			{
@@ -173,6 +175,11 @@ UBOOL UWorld::MoveActor
 			}
 #endif
 
+#if UE3_RETAIL_TD
+			const UPrimitiveComponent* Collision = Actor->CollisionComponent;
+			const FVector ColCenter = Collision->IsValidComponent() ? Collision->Bounds.Origin : Actor->Location;
+			const FVector SweepExtent = Actor->GetCylinderExtent();
+#else
 			FVector ColCenter;
 
 			if( Actor->CollisionComponent->IsValidComponent() )
@@ -202,6 +209,8 @@ UBOOL UWorld::MoveActor
 			{
 				ColCenter = Actor->Location;
 			}
+			const FVector SweepExtent = Actor->GetCylinderExtent() * FVector(1.001f, 1.001f, 1.0f);
+#endif
 
 #if !FINAL_RELEASE && PERF_MOVEACTOR_STATS
 			MoveTimer.bDidLineCheck = TRUE;
@@ -212,7 +221,7 @@ UBOOL UWorld::MoveActor
 				GMainThreadMemStack,
 				ColCenter + Delta,
 				ColCenter,
-				Actor->GetCylinderExtent()*FVector(1.001f,1.001f,1.0f), // scale up radius a bit to give us some buffer for floating point accuracy pain
+				SweepExtent,
 				TraceFlags,
 				Actor
 			);
@@ -233,15 +242,15 @@ UBOOL UWorld::MoveActor
 						}
 					}
 				}
-				/* logging for stuck in collision
-				if ( Hit.bStartPenetrating && Actor->GetAPawn() )
+#if UE3_RETAIL_TD
+				if (Hit.bStartPenetrating && Actor->GetPlayerPawn())
 				{
-					if ( Hit.Actor )
-						debugf(TEXT("Started penetrating %s time %f dot %f"), *Hit.Actor->GetName(), Hit.Time, (Delta.SafeNormal() | Hit.Normal));
-					else
-						debugf(TEXT("Started penetrating no actor time %f dot %f"), Hit.Time, (Delta.SafeNormal() | Hit.Normal));
+					constexpr FLOAT PenetrationUpBias = 2.0f;
+					FVector Recovery = Hit.Normal + FVector(0.0f, 0.0f, PenetrationUpBias);
+					Recovery.Normalize();
+					Actor->SetLocation(Actor->Location + Recovery);
 				}
-				*/
+#endif
 				FinalDelta = Delta * Hit.Time;
 			}
 		}
