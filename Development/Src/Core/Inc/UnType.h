@@ -1894,7 +1894,7 @@ inline UBOOL UObject::IsInA( const UClass* SomeBaseClass ) const
  */
 inline UBOOL UObject::IsBasedOnArchetype(  const UObject* const SomeObject ) const
 {
-	if ( this && SomeObject != this )
+	if ( SomeObject != this )
 	{
 		for ( UObject* Template = ObjectArchetype; Template; Template = Template->GetArchetype() )
 		{
@@ -1917,7 +1917,7 @@ inline UBOOL UObject::IsBasedOnArchetype(  const UObject* const SomeObject ) con
 */
 inline UBOOL UObject::RootPackageHasAnyFlags( DWORD CheckFlagMask ) const
 {
-	return (NULL != this && (GetOutermost()->PackageFlags&CheckFlagMask) != 0);
+	return ((GetOutermost()->PackageFlags&CheckFlagMask) != 0);
 }
 /**
 * Checks whether this object's top-most package has the specified flags
@@ -1928,7 +1928,7 @@ inline UBOOL UObject::RootPackageHasAnyFlags( DWORD CheckFlagMask ) const
 */
 inline UBOOL UObject::RootPackageHasAllFlags( DWORD CheckFlagMask ) const
 {
-	return (NULL != this && (GetOutermost()->PackageFlags&CheckFlagMask) == CheckFlagMask);
+	return ((GetOutermost()->PackageFlags&CheckFlagMask) == CheckFlagMask);
 }
 
 //

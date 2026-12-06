@@ -622,7 +622,7 @@ UBOOL UTransBuffer::DisableObjectSerialization()
 
 #endif
 
-FTransactionBase* UTransBuffer::CreateInternalTransaction()
+FTransaction* UTransBuffer::CreateInternalTransaction()
 {
 	return new FTransaction( TEXT("Internal"), 0 );
 }

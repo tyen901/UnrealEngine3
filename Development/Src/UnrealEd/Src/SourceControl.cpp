@@ -724,7 +724,7 @@ UBOOL FSourceControl::IsPackageValidForAutoAdding(UPackage* InPackage, const FSt
 		if ( bPackageIsValid )
 		{
 			const UBOOL bIsPlayOnConsolePackage = InFilename.StartsWith( PLAYWORLD_CONSOLE_BASE_PACKAGE_PREFIX );
-			const UBOOL bIsPIEOrScriptPackage = InPackage->RootPackageHasAnyFlags( PKG_ContainsScript | PKG_PlayInEditor );
+			const UBOOL bIsPIEOrScriptPackage = InPackage && InPackage->RootPackageHasAnyFlags( PKG_ContainsScript | PKG_PlayInEditor );
 			const UBOOL bIsAutosave = GUnrealEd->bIsAutoSaving;
 
 			if ( bIsPlayOnConsolePackage || bIsPIEOrScriptPackage || bIsAutosave )

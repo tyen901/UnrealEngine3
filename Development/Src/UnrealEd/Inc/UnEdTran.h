@@ -12,6 +12,8 @@
 /**
  * Base class for tracking transactions for undo/redo.
  */
+class FTransaction;
+
 class UTransactor : public UObject
 {
 #if UE3_RETAIL_NATIVE_LOOKUP
@@ -151,7 +153,7 @@ class UTransactor : public UObject
 
 #endif
 
-	virtual FTransactionBase* CreateInternalTransaction() PURE_VIRTUAL(UTransactor::CreateInternalTransaction,return NULL;);
+	virtual FTransaction* CreateInternalTransaction() PURE_VIRTUAL(UTransactor::CreateInternalTransaction,return NULL;);
 };
 
 /*-----------------------------------------------------------------------------
@@ -572,7 +574,7 @@ public:
 
 #endif
 
-	virtual FTransactionBase* CreateInternalTransaction();
+	virtual FTransaction* CreateInternalTransaction();
 
 	/**
 	 * Determines the amount of data currently stored by the transaction buffer.

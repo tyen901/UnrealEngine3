@@ -13523,7 +13523,7 @@ UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBO
 	constexpr UBOOL bHeaders = FALSE;
 #endif
 	FMemMark Mark(GMainThreadMemStack);
-	FTransactionBase* Transaction = Trans ? Trans->CreateInternalTransaction() : NULL;
+	FTransaction* Transaction = Trans ? Trans->CreateInternalTransaction() : NULL;
 	FScriptCompiler	Compiler( Warn, bParseOnly );
 	Compiler.InDefaultPropContext = 0;
 

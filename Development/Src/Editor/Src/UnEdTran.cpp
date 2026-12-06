@@ -411,7 +411,7 @@ UBOOL UTransBuffer::Redo()
 
 	return 1;
 }
-FTransactionBase* UTransBuffer::CreateInternalTransaction()
+FTransaction* UTransBuffer::CreateInternalTransaction()
 {
 	return new FTransaction( TEXT("Internal"), 0 );
 }

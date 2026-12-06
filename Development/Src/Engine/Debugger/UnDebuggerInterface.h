@@ -235,6 +235,8 @@ public:
 	 */
 	virtual void UpdateClassTree() {}
 
+	virtual ~UDebuggerInterface() {}
+
 protected:
 	class UDebuggerCore* Debugger;
 };

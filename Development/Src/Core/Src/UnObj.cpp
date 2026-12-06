@@ -1117,8 +1117,9 @@ void UObject::GetPathName( const UObject* StopOuter, FString& ResultString ) con
 			Outer->GetPathName( StopOuter, ResultString );
 
 			// SUBOBJECT_DELIMITER is used to indicate that this object's outer is not a UPackage
+			const UObject* ParentOuter = Outer->GetOuter();
 			if (Outer->GetClass() != UPackage::StaticClass()
-			&&	Outer->GetOuter()->GetClass() == UPackage::StaticClass())
+			&&	ParentOuter && ParentOuter->GetClass() == UPackage::StaticClass())
 			{
 				ResultString += SUBOBJECT_DELIMITER;
 			}

@@ -6376,7 +6376,7 @@ IMPLEMENT_COMPARE_POINTER( UClass, UnScrCom, { return appStricmp(A->GetName(),B-
 UBOOL UEditorEngine::MakeScripts( UClass* BaseClass, FFeedbackContext* Warn, UBOOL MakeAll, UBOOL Booting, UBOOL MakeSubclasses )
 {
 	FMemMark Mark(GMem);
-	FTransactionBase* Transaction = Trans ? Trans->CreateInternalTransaction() : NULL;
+	FTransaction* Transaction = Trans ? Trans->CreateInternalTransaction() : NULL;
 	FScriptCompiler	Compiler( Warn );
 	Compiler.InDefaultPropContext = 0;
 

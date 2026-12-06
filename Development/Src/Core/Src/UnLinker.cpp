@@ -4646,7 +4646,7 @@ void ULinkerLoad::DetachExport( INT i )
 {
 	FObjectExport& E = ExportMap( i );
 	check(E._Object);
-	if( !E._Object->IsValid() )
+	if( !E._Object || !E._Object->IsValid() )
 	{
 		appErrorf( TEXT("Linker object %s %s.%s is invalid"), *GetExportClassName(i).ToString(), *LinkerRoot->GetName(), *E.ObjectName.ToString() );
 	}
@@ -4661,8 +4661,10 @@ void ULinkerLoad::DetachExport( INT i )
 	{
 		UObject* Object = E._Object;
 		debugf(TEXT("Object            : %s"), *Object->GetFullName() );
-		debugf(TEXT("Object Linker     : %s"), *Object->GetLinker()->GetFullName() );
-		debugf(TEXT("Linker LinkerRoot : %s"), Object->GetLinker() ? *Object->GetLinker()->LinkerRoot->GetFullName() : TEXT("None") );
+		const ULinkerLoad* ObjectLinker = Object->GetLinker();
+		const UObject* ObjectLinkerRoot = ObjectLinker ? ObjectLinker->LinkerRoot : NULL;
+		debugf(TEXT("Object Linker     : %s"), ObjectLinker ? *ObjectLinker->GetFullName() : TEXT("None") );
+		debugf(TEXT("Linker LinkerRoot : %s"), ObjectLinkerRoot ? *ObjectLinkerRoot->GetFullName() : TEXT("None") );
 		debugf(TEXT("Detach Linker     : %s"), *GetFullName() );
 		debugf(TEXT("Detach LinkerRoot : %s"), *LinkerRoot->GetFullName() );
 		appErrorf( TEXT("Linker object %s %s.%s mislinked!"), *GetExportClassName(i).ToString(), *LinkerRoot->GetName(), *E.ObjectName.ToString() );

@@ -1677,7 +1677,7 @@ void UObjectProperty::InstanceSubobjects( void* Value, void* DefaultValue, UObje
 			if ( DefaultObj != NULL && CurrentObj != NULL && CurrentObj->IsTemplate() )
 			{
 				UBOOL bShouldInstance = CurrentObj == DefaultObj;
-				if ( !bShouldInstance && OwnerObject->GetArchetype()->HasAnyFlags(RF_ArchetypeObject) && DefaultObj->IsBasedOnArchetype(CurrentObj) )
+				if ( !bShouldInstance && OwnerObject->GetArchetype()->HasAnyFlags(RF_ArchetypeObject) && DefaultObj && DefaultObj->IsBasedOnArchetype(CurrentObj) )
 				{
 					/*
 					This block of code is intended to catch cases where the InitProperties() was called on OwnerObject before OwnerObject's archetype
@@ -2490,7 +2490,7 @@ void UComponentProperty::InstanceComponents( BYTE* Data, BYTE* DefaultData, UObj
 				// for this component property it means that the archetype didn't instance its component, so we shouldn't either.
 				//@fixme components: it seems like we're basically trying to figure out whether ComponentTemplate is NULL because this our archetype doesn't have a value, or if
 				// it's NULL simply because this property is defined in Owner's class and Owner is a CDO.
-				if (ComponentTemplate == NULL && Owner->IsBasedOnArchetype(CurrentValue->GetOuter()))
+				if (ComponentTemplate == NULL && Owner && Owner->IsBasedOnArchetype(CurrentValue->GetOuter()))
 				{
 #if !defined(UE3_RETAIL_NATIVE_LOOKUP)
 					debugfSuppressed(NAME_DevComponents, TEXT("Clearing component reference for component '%s' (archetype '%s'), owner '%s' (archetype '%s'), property '%s'"),*CurrentValue->GetFullName(),*CurrentValue->GetArchetype()->GetFullName(),*Owner->GetFullName(),*Owner->GetArchetype()->GetFullName(),*GetFullName());

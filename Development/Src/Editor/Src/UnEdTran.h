@@ -13,6 +13,8 @@
 //
 // Object responsible for tracking transactions for undo/redo.
 //
+class FTransaction;
+
 class UTransactor : public UObject
 {
 	DECLARE_ABSTRACT_CLASS(UTransactor,UObject,CLASS_Transient,Editor)
@@ -28,7 +30,7 @@ class UTransactor : public UObject
 	virtual FString GetRedoDesc()=0;
 	virtual UBOOL Undo()=0;
 	virtual UBOOL Redo()=0;
-	virtual FTransactionBase* CreateInternalTransaction()=0;
+	virtual FTransaction* CreateInternalTransaction()=0;
 	virtual UBOOL IsActive()=0;
 };
 
@@ -265,7 +267,7 @@ class UTransBuffer : public UTransactor
 
 	UBOOL Undo();
 	UBOOL Redo();
-	FTransactionBase* CreateInternalTransaction();
+	FTransaction* CreateInternalTransaction();
 	
 	// Functions.
 	void FinishDo();
