@@ -210,7 +210,18 @@ INT ULoadPackageCommandlet::Main(const FString& Params)
 		}
 		if (UPackage* Loaded = LoadPackage(NULL, *Filename, LOAD_None))
 		{
-			debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Filename);
+			if (ParseParam(*Params, TEXT("VERIFYSOURCE")))
+			{
+				ULinkerLoad* Linker = ULinkerLoad::FindExistingLinkerForPackage(Loaded);
+				const FString Expected = appCollapseRelativeDirectories(appConvertRelativePathToFull(Filename));
+				const FString Actual = Linker ? appCollapseRelativeDirectories(appConvertRelativePathToFull(Linker->Filename)) : FString();
+				if (!Linker || appStricmp(*Expected, *Actual) != 0)
+					warnf(NAME_Error, TEXT("Package source mismatch: expected %s, loaded %s"), *Expected, *Actual);
+				else
+					debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Actual);
+			}
+			else
+				debugf(TEXT("Loaded package %s from %s"), *Loaded->GetName(), *Filename);
 			if (ParseParam(*Params, TEXT("SCRIPTCONTRACT"))) RecordScriptContract(Loaded);
 		}
 		else
