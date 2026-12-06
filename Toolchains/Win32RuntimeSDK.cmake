@@ -58,8 +58,11 @@ function(ue3_collect_win32_sdk_links out_inputs out_targets out_system_includes)
 endfunction()
 
 function(ue3_compile_launch_messages source_dir out_resource)
-    find_program(UE3_WIN32_MC NAMES mc REQUIRED)
-    find_program(UE3_WIN32_RC NAMES rc REQUIRED)
+    if(CMAKE_HOST_WIN32)
+        find_program(UE3_WIN32_MC NAMES mc REQUIRED)
+    else()
+        find_program(UE3_WIN32_MC NAMES i686-w64-mingw32-windmc windmc REQUIRED)
+    endif()
     set(output_dir "${CMAKE_CURRENT_BINARY_DIR}/LaunchResources")
     set(messages "${source_dir}/Messages.mc")
     set(resource "${output_dir}/LaunchMessages.res")
@@ -67,7 +70,7 @@ function(ue3_compile_launch_messages source_dir out_resource)
     add_custom_command(OUTPUT "${resource}"
         BYPRODUCTS "${output_dir}/Messages.rc" "${output_dir}/Messages.h" "${output_dir}/MSG00409.bin"
         COMMAND "${UE3_WIN32_MC}" -h "${output_dir}" -r "${output_dir}" "${messages}"
-        COMMAND "${UE3_WIN32_RC}" /nologo /fo "${resource}" "${output_dir}/Messages.rc"
+        COMMAND "${CMAKE_RC_COMPILER}" /fo LaunchMessages.res Messages.rc
         WORKING_DIRECTORY "${output_dir}"
         DEPENDS "${messages}"
         VERBATIM)
