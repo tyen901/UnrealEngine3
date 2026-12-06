@@ -56,7 +56,7 @@ void UWorld::TermWorldRBPhys()
 #if UE3_GENERIC_EDITOR || WITH_NOVODEX
 	if(RBPhysScene)
 	{
-		WaitRBPhysScene(RBPhysScene);
+		WaitPhysCompartments(RBPhysScene);
 		// Ensure all actors in the world are terminated before we clean up the scene.
 		// If we don't do this, we'll have pointers to garbage NxActors and stuff.
 
