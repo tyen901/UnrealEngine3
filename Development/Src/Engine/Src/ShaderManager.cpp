@@ -1393,7 +1393,9 @@ void FlushShaderFileCache()
 #endif
 	GShaderFileCache.Empty();
 
+#if !UE3_RETAIL_TD
 	GenerateBinaryShaderFiles();
+#endif
 }
 
 /** Timer class used to report information on the 'recompileshaders' console command. */
@@ -1542,6 +1544,7 @@ UBOOL RecompileShaders(const TCHAR* Cmd, FOutputDevice& Ar)
 	return 1;
 }
 
+#if !UE3_RETAIL_TD
 // IMPORTANT: Must match ShaderCompileWorker.cpp
 #define BINARY_SHADER_FILE_VERSION		1
 #define BINARY_SHADER_FILE_HEADER_SIZE	24
@@ -1626,6 +1629,7 @@ void GenerateBinaryShaderFiles( )
 
 	DOUBLE Duration = appSeconds() - StartTime;
 }
+#endif
 
 /**
  * Loads the shader file with the given name.

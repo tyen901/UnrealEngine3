@@ -248,11 +248,13 @@ struct FShaderCompilerOutput
 	UINT NumInstructions;
 };
 
+#if !UE3_RETAIL_TD
 /**
  * Generates binary version of the shader files in Engine\Shaders\Binary\*.bin,
  * if they're out of date.
  */
 void GenerateBinaryShaderFiles( );
+#endif
 
 /**
  * Loads the shader file with the given name.

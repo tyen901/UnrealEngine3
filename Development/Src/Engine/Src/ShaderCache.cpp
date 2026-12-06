@@ -1127,7 +1127,26 @@ static void LoadShaderCaches( EShaderPlatform Platform )
 		// only look for the shader cache object if the package exists (avoids a throw inside the code)
 		FFilename PackageName = (TypeIndex == SC_Local ? GetLocalShaderCacheFilename(Platform) : GetReferenceShaderCacheFilename(Platform));
 		FString Filename;
-		if (GPackageFileCache->FindPackageFile(*PackageName, NULL, Filename))
+#if UE3_RETAIL_TD
+		UBOOL bFoundCache;
+		if (TypeIndex == SC_Local)
+		{
+			// A missing local cache must not resolve to a same-named package in a shared input directory.
+			Filename = PackageName;
+			bFoundCache = GFileManager->FileSize(*Filename) > 0;
+			if (bFoundCache)
+			{
+				GPackageFileCache->CachePackage(*Filename, TRUE, FALSE);
+			}
+		}
+		else
+		{
+			bFoundCache = GPackageFileCache->FindPackageFile(*PackageName, NULL, Filename);
+		}
+#else
+		const UBOOL bFoundCache = GPackageFileCache->FindPackageFile(*PackageName, NULL, Filename);
+#endif
+		if (bFoundCache)
 		{
 			// if another instance is writing the shader cache while we are reading, then opening will fail, and 
 			// that's not good, so retry until we can open it
@@ -1826,6 +1845,7 @@ void SaveLocalShaderCaches()
 #endif
 }
 
+#if !UE3_RETAIL_TD
 FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShaderPlatform Platform)
 {
 #if !UE3_RETAIL_NATIVE_LOOKUP
@@ -1875,15 +1895,27 @@ FString GetShaderCacheFilename(const TCHAR* Name, const TCHAR* Extension, EShade
 		return TEXT("");
 	}
 }
+#endif
 
 FString GetLocalShaderCacheFilename( EShaderPlatform Platform )
 {
+#if UE3_RETAIL_TD
+	FString Directory;
+	appGetCookedContentPath(UE3::PLATFORM_Windows, Directory);
+	return Directory * FString::Printf(TEXT("LocalShaderCache-%s.upk"), ShaderPlatformToText(Platform));
+#else
 	return GetShaderCacheFilename(TEXT("LocalShaderCache"), TEXT("upk"), Platform);
+#endif
 }
 
 FString GetReferenceShaderCacheFilename( EShaderPlatform Platform )
 {
+#if UE3_RETAIL_TD
+	// Resolve the reference package through the configured content roots.
+	return FString::Printf(TEXT("RefShaderCache-%s.upk"), ShaderPlatformToText(Platform));
+#else
 	return GetShaderCacheFilename(TEXT("RefShaderCache"), TEXT("upk"), Platform);
+#endif
 }
 
 #if !UE3_RETAIL_NATIVE_LOOKUP

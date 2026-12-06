@@ -2486,7 +2486,7 @@ INT FEngineLoop::PreInit( const TCHAR* CmdLine )
 	// is not using NAME_Init to make sure this is never suppressed
 	debugf(TEXT("Shader platform (RHI): %s"), ShaderPlatformToText(GRHIShaderPlatform));
 
-#if !CONSOLE
+#if !CONSOLE && !UE3_RETAIL_TD
 	// Generate the binary shader files if we need to.
 	GenerateBinaryShaderFiles();
 #endif
