@@ -290,7 +290,7 @@ INT UMaterialExpressionTransform::Compile(FMaterialCompiler* Compiler, INT Outpu
 	{
 		return Compiler->Errorf(TEXT("Missing Transform input vector"));
 	}
-	return Compiler->TransformVector(TRANSFORMSOURCE_Tangent, TransformType, Input.Compile(Compiler));
+	return Compiler->TransformVector(TransformType, Input.Compile(Compiler));
 #else
 	INT Result=INDEX_NONE;
 

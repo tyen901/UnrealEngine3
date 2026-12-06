@@ -116,19 +116,6 @@ enum EMaterialVectorCoordTransform
     op(TRANSFORM_World) \
     op(TRANSFORM_View) \
     op(TRANSFORM_Local) 
-enum EMaterialVectorCoordTransformSource
-{
-    TRANSFORMSOURCE_World   =0,
-    TRANSFORMSOURCE_Local   =1,
-    TRANSFORMSOURCE_Tangent =2,
-    TRANSFORMSOURCE_View    =3,
-    TRANSFORMSOURCE_MAX     =4,
-};
-#define FOREACH_ENUM_EMATERIALVECTORCOORDTRANSFORMSOURCE(op) \
-    op(TRANSFORMSOURCE_World) \
-    op(TRANSFORMSOURCE_Local) \
-    op(TRANSFORMSOURCE_Tangent) \
-    op(TRANSFORMSOURCE_View) 
 enum EMaterialPositionTransform
 {
     TRANSFORMPOS_World      =0,
