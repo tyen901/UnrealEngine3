@@ -4,6 +4,7 @@
 
 #include "EnginePrivate.h"
 #include "UnNet.h"
+#include "ScopedPointer.h"
 #include "SystemSettings.h"
 #include "../Inc/CookJobs.h"
 #include "../Inc/CookPackageAssets.h"
@@ -103,6 +104,25 @@ INT UCookPackagesCommandlet::Main(const FString& Params)
 		return 1;
 	}
 
+	const TArray<FString>& Tokens = Options.GetPackageTokens();
+	for (INT Index = 0; Index < Tokens.Num(); ++Index)
+	{
+		if (Tokens(Index).InStr(TEXT("=")) != INDEX_NONE) continue;
+		FString Source;
+		if (!GPackageFileCache->FindPackageFile(*Tokens(Index), NULL, Source))
+		{
+			warnf(NAME_Error, TEXT("Cook source package not found: %s"), *Tokens(Index));
+			return 1;
+		}
+		TScopedPointer<FArchive> Reader(GFileManager->CreateFileReader(*Source));
+		FPackageFileSummary Summary;
+		if (Reader) *Reader << Summary;
+		if (!Reader || Reader->IsError() || (Summary.PackageFlags & PKG_Cooked))
+		{
+			warnf(NAME_Error, TEXT("Expected an uncooked package: %s"), *Source);
+			return 1;
+		}
+	}
 	FCookPackageSelection Selection;
 	if (Options.bCookUserMod && !Selection.InitializeUserCook(Options, *Guids))
 		return 1;
